@@ -27,6 +27,18 @@ Instead of hand-writing each activity, items carry **tags** (properties) and the
 - Cheap NPCs (no physics bodies, sleep when far away), MultiMesh for repeated details, one collider body for the whole city, parked vehicles skip physics.
 - Performance target: smooth on a MacBook Air M1 (8 GB) and a mid-range phone.
 
+## Art direction: semi-realistic
+
+Chosen after comparing six styles on the same street (see `docs/art-styles/comparison.png` and `prototypes/style_showcase/`).
+
+- Real-world materials (painted plaster, asphalt, glass, metal, plastic) with grime and normal detail, instead of flat colors.
+- Dense street detail is the signature: shop signs, awnings, window grilles, AC units, water tanks, tangled power lines, parked scooters, street vendors.
+- Warm, atmospheric lighting: golden hour, long soft shadows, aerial haze in the distance.
+- Quality tiers keep it playable everywhere:
+  - **High** (laptops/desktops): Forward+ renderer, soft shadows, SSAO, SSIL, glow, fog.
+  - **Low** (phones, browser): Compatibility renderer, same scene with simpler lighting and fewer effects.
+- Contributor rules follow from this: models need realistic proportions and a material `kind` per part, and they still respect the polygon budget.
+
 ## Architecture
 
 ```text
