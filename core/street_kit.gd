@@ -236,6 +236,56 @@ func tower(size: Vector3) -> void:
 		add("box", Vector3(size.x + 0.06, 1.2, size.z * 0.86), Vector3(0, y, 0), "glass", kind)
 
 
+## A detached house with a pitched roof, facade on z = 0 facing -Z, centered on x = 0.
+## Region style keys: house_wall_colors, roof_colors.
+func house(width: float, depth: float, floors: int) -> void:
+	var floor_h := 3.0
+	var wall_h := floors * floor_h
+	var wall := _color(_pick("house_wall_colors", ["wall_white", "wall_cream", "wall_sand"]))
+	var roof := _color(_pick("roof_colors", ["#8a3b2e", "#4a4f57", "#6b4a3a"]))
+	var trim := wall.darkened(0.25)
+	add("box", Vector3(width + 0.3, 0.4, depth + 0.3), Vector3(0, 0.2, depth * 0.5), "concrete", "concrete")
+	add("box", Vector3(width, wall_h, depth), Vector3(0, 0.4 + wall_h * 0.5, depth * 0.5), wall)
+	solid(Vector3(width, wall_h + 0.4, depth), Vector3(0, (wall_h + 0.4) * 0.5, depth * 0.5))
+	# Pitched roof, gable toward the street, with a little overhang.
+	var roof_h := minf(width, depth) * 0.32
+	add("prism", Vector3(width + 0.7, roof_h, depth + 0.8), Vector3(0, 0.4 + wall_h + roof_h * 0.5, depth * 0.5), roof, "paint")
+	add("box", Vector3(width + 0.1, 0.18, depth + 0.1), Vector3(0, 0.4 + wall_h, depth * 0.5), trim)
+	# Front door with a small porch roof, windows on every floor.
+	var door_x := width * 0.22 * (1.0 if rng.randf() < 0.5 else -1.0)
+	add("box", Vector3(1.0, 2.1, 0.08), Vector3(door_x, 1.45, -0.04), "#5a3b26", "wood")
+	add("box", Vector3(1.8, 0.12, 1.2), Vector3(door_x, 2.75, -0.55), trim)
+	for f in floors:
+		var y := 0.4 + f * floor_h + 1.6
+		for x in [-width * 0.28, width * 0.28]:
+			if f == 0 and absf(x - door_x) < 1.0:
+				continue
+			add("box", Vector3(1.2, 1.2, 0.06), Vector3(x, y, -0.03), "glass", "window" if rng.randf() < 0.6 else "glass")
+			add("box", Vector3(1.4, 0.1, 0.16), Vector3(x, y - 0.66, -0.06), trim)
+		for side in [-1.0, 1.0]:
+			add("box", Vector3(0.06, 1.1, 1.1), Vector3(side * (width * 0.5 + 0.03), y, depth * 0.5), "glass", "window" if rng.randf() < 0.4 else "glass")
+	# A chimney on some roofs.
+	if rng.randf() < 0.5:
+		add("box", Vector3(0.6, roof_h + 1.0, 0.6), Vector3(width * 0.25, 0.4 + wall_h + roof_h * 0.5 + 0.5, depth * 0.7), "brick")
+
+
+## A free-standing street lamp: pole plus arm reaching toward the road.
+func lamp_post(pos: Vector3, toward: Vector3) -> void:
+	add("cylinder", Vector3(0.16, 6.6, 0.16), pos + Vector3(0, 3.3, 0), "#6b6f75", "metal")
+	solid(Vector3(0.2, 6.6, 0.2), pos + Vector3(0, 3.3, 0))
+	street_lamp(pos, toward)
+
+
+## A green place-name sign on two posts, facing -Z.
+func place_sign(text: String) -> void:
+	for x in [-1.3, 1.3]:
+		add("cylinder", Vector3(0.1, 2.6, 0.1), Vector3(x, 1.3, 0.05), "#8a8f95", "metal")
+	add("box", Vector3(3.2, 1.0, 0.08), Vector3(0, 2.3, 0), "#1f6b3a", "sign")
+	add("box", Vector3(3.0, 0.82, 0.02), Vector3(0, 2.3, -0.045), "#2a7d46", "sign")
+	solid(Vector3(3.2, 2.8, 0.2), Vector3(0, 1.4, 0))
+	sign_text(text, Vector3(0, 2.3, -0.07), Color.WHITE, 64)
+
+
 # --- Street furniture --------------------------------------------------------------------
 
 func power_pole(pos: Vector3) -> void:

@@ -21,6 +21,10 @@ func _ready() -> void:
 func _shot(shot_name: String) -> void:
 	for i in 3:
 		await RenderingServer.frame_post_draw
+	print("RENDER %s draw_calls=%d primitives=%d objects=%d" % [shot_name,
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME)])
 	get_viewport().get_texture().get_image().save_png(_out + "/" + _prefix + shot_name + ".png")
 	print("saved ", _prefix, shot_name)
 
@@ -191,14 +195,35 @@ func _world_shots(main: Node) -> void:
 	cam.look_at(gate + out_dir * 80.0)
 	await _wait(10)
 	await _shot("10b_city_exit")
-	# 11: a town from the air.
-	var town: Dictionary = net.settlements[0]
-	var c := Vector3(town["center"].x, town["height"], town["center"].y)
-	main.terrain.build_near_now(c)
-	cam.global_position = c + Vector3(150, 90, 150)
-	cam.look_at(c)
-	await _wait(10)
-	await _shot("11_town_air")
+	# 11-12: each town from the air and from its main street; 13: a village.
+	var shots := 0
+	for town in net.settlements:
+		var c := Vector3(town["center"].x, town["height"], town["center"].y)
+		var tag := "town" if town["kind"] == "town" else "village"
+		if tag == "village" and shots >= 3:
+			continue
+		main.terrain.build_near_now(c)
+		cam.global_position = c + Vector3(110, 75, 110)
+		cam.look_at(c)
+		await _wait(10)
+		await _shot("11_%s_%s_air" % [tag, String(town["name"]).to_lower().replace(" ", "_")])
+		shots += 1
+		if tag == "village":
+			continue
+		var line: Array = []
+		for e in net.edges:
+			if net.nodes[e["a"]] == town["center"] or net.nodes[e["b"]] == town["center"]:
+				line = Array(e["points"])
+				if net.nodes[e["b"]] == town["center"]:
+					line.reverse()
+				break
+		if line.size() > 12:
+			var street: Vector3 = line[11]
+			var heading: Vector3 = (street - line[10]).normalized()
+			cam.global_position = street + Vector3(0, 2.2, 0) + Vector3(heading.z, 0, -heading.x) * 2.0
+			cam.look_at(line[1] + Vector3(0, 2.0, 0))
+			await _wait(10)
+			await _shot("12_town_%s_street" % String(town["name"]).to_lower().replace(" ", "_"))
 
 
 func _find_beach(gen) -> Vector3:

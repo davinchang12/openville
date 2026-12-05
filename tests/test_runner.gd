@@ -145,6 +145,34 @@ func _run() -> void:
 		player.velocity = Vector3.ZERO
 		_main.terrain.build_near_now(player.global_position)
 		await frames(10)
+	var places: Node3D = _main.settlements
+	var built_ok := true
+	for node in places.get_children():
+		var count: int = node.get_meta("buildings")
+		built_ok = built_ok and count >= 5
+	check(built_ok, "every town and village has buildings (%s)" % ", ".join(places.get_children().map(func(n): return "%s %d" % [n.name, n.get_meta("buildings")])))
+	var town_shops: Array = []
+	for s in net.settlements:
+		if s["kind"] == "town":
+			town_shops.append(places.get_node(String(s["name"]).replace(" ", "")).get_meta("shops"))
+	check(town_shops.size() == 2 and town_shops.min() >= 8, "town centers have rows of shops %s" % [town_shops])
+	var clear_of_roads := true
+	for b in places.get_meta("buildings"):
+		for c in b["corners"]:
+			clear_of_roads = clear_of_roads and net.distance(c.x, c.y) > net.HALF_WIDTH + 1.0
+	check(clear_of_roads, "no building stands on a road (%d buildings)" % places.get_meta("buildings").size())
+	var town_vendors := 0
+	for item in get_tree().get_nodes_in_group("world_item"):
+		if String(item.key).begins_with("town:") and item.has_tag("vendor"):
+			town_vendors += 1
+	check(town_vendors == 2, "each town has a street vendor (%d)" % town_vendors)
+	var sign_texts := {}
+	for label in places.find_children("*", "Label3D", true, false):
+		sign_texts[label.text] = true
+	var signed := true
+	for s in net.settlements:
+		signed = signed and sign_texts.has(String(s["name"]).to_upper())
+	check(signed, "a name sign stands on the road into every town and village")
 	var again: RefCounted = gen.get_script().new(_main.region["world"], gen.city_rect, CityBuilderScript.gates(_main.city_cfg))
 	check(again.roads.edges.size() == net.edges.size() and again.roads.settlements[0]["center"] == net.settlements[0]["center"], "the same seed gives the same towns and roads")
 

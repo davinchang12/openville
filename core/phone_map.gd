@@ -1,6 +1,6 @@
 extends Control
-## Full city map for the phone: north is up, the whole district fits on screen.
-## Shows the player, street vendors and the current job's pickup and drop-off.
+## Full map for the phone: north is up, the whole island fits on screen. Shows the
+## player, town names, street vendors and the current job's pickup and drop-off.
 
 var world: Node
 var jobs: Node
@@ -42,6 +42,16 @@ func _draw() -> void:
 		var full: Rect2 = world.minimap.map_rect
 		draw_texture_rect(texture, Rect2(offset + (full.position - lo) * scale, full.size * scale), false)
 
+	# Town and village names.
+	if world.world_gen and world.world_gen.roads:
+		var font := ThemeDB.fallback_font
+		for town in world.world_gen.roads.settlements:
+			var at: Vector2 = to_map.call(Vector3(town["center"].x, 0, town["center"].y))
+			var text := String(town["name"])
+			var font_size := 13 if town["kind"] == "town" else 11
+			var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+			draw_string_outline(font, at + Vector2(-width * 0.5, -6), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 3, Color(0, 0, 0, 0.7))
+			draw_string(font, at + Vector2(-width * 0.5, -6), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color.WHITE)
 	for corners in blocks:
 		var points := PackedVector2Array()
 		for c in corners:

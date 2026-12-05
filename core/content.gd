@@ -169,6 +169,10 @@ func unit_mesh(type: String) -> Mesh:
 				s.radial_segments = 16
 				s.rings = 8
 				mesh = s
+			"prism":
+				var prism := PrismMesh.new()
+				prism.size = Vector3.ONE
+				mesh = prism
 			"capsule":
 				var cap := CapsuleMesh.new()
 				cap.radius = 0.5
