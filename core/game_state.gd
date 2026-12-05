@@ -21,6 +21,8 @@ var region_id := ""
 var money := 0
 var energy := MAX_ENERGY
 var carrying := ""
+## True when what the player carries is the parcel of their current phone job.
+var carrying_job := false
 
 
 func region() -> Dictionary:
@@ -31,6 +33,7 @@ func reset_for_region() -> void:
 	money = int(region().get("start_money", 300))
 	energy = MAX_ENERGY
 	carrying = ""
+	carrying_job = false
 	changed.emit()
 
 
@@ -104,6 +107,7 @@ func carry(item_id: String) -> bool:
 func put_down() -> String:
 	var item_id := carrying
 	carrying = ""
+	carrying_job = false
 	changed.emit()
 	return item_id
 

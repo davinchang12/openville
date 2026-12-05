@@ -7,11 +7,21 @@
 		"saved": "Game saved",
 		"loaded": "Game loaded",
 		"no_save": "No saved game yet",
-		"help": "CONTROLS\n\nWASD  move   ·   Shift  run   ·   Space  jump\nMouse  look (click to capture, Esc to release)\nE  use whatever glows: buy, pick up, ride, get off\nQ  ask a seller about something else · honk while driving\nG  put down what you carry\nTab  check money and time\nF5  save   ·   F9  load   ·   H  close",
+		"help": "CONTROLS\n\nWASD  move   ·   Shift  run   ·   Space  jump\nMouse  look (click to capture, Esc to release)\nE  use whatever glows: buy, pick up, ride, get off\nQ  ask a seller about something else · honk while driving\nG  put down what you carry\nTab  check money and time · P  phone (map, jobs)\nF5  save   ·   F9  load   ·   H  close",
 		"driver": "Driver",
 		"carjacked": "Hey! That's my car!",
 		"driver_move": "Come on, move!",
-		"driver_watch": "Hey! Watch where you're going!"
+		"driver_watch": "Hey! Watch where you're going!",
+		"phone_map": "Map",
+		"phone_jobs": "Jobs",
+		"job_offers": "Delivery work nearby",
+		"job_active": "Current job",
+		"job_go_pickup": "Pick up the parcel outside {0}.",
+		"job_go_drop": "Bring the parcel to the drop-off.",
+		"job_cancel": "Cancel job",
+		"job_started": "Job accepted: parcel at {0}",
+		"job_cancelled": "Job cancelled",
+		"job_done": "Job complete"
 	},
 	"id": {
 		"vendor_offer": "{0}, Bang? {1} aja.",
@@ -20,10 +30,20 @@
 		"saved": "Game tersimpan",
 		"loaded": "Game dimuat",
 		"no_save": "Belum ada save",
-		"help": "KONTROL\n\nWASD  jalan   ·   Shift  lari   ·   Spasi  lompat\nMouse  lihat sekitar (klik untuk kunci, Esc untuk lepas)\nE  pakai yang bersinar: beli, ambil, naik, turun\nQ  tanya penjual barang lain · klakson saat nyetir\nG  taruh barang yang dibawa\nTab  cek uang dan jam\nF5  simpan   ·   F9  muat   ·   H  tutup",
+		"help": "KONTROL\n\nWASD  jalan   ·   Shift  lari   ·   Spasi  lompat\nMouse  lihat sekitar (klik untuk kunci, Esc untuk lepas)\nE  pakai yang bersinar: beli, ambil, naik, turun\nQ  tanya penjual barang lain · klakson saat nyetir\nG  taruh barang yang dibawa\nTab  cek uang dan jam · P  HP (peta, kerjaan)\nF5  simpan   ·   F9  muat   ·   H  tutup",
 		"driver": "Sopir",
 		"carjacked": "Woi! Itu mobil saya!",
 		"driver_move": "Woi, minggir dong!",
-		"driver_watch": "Heh! Hati-hati dong!"
+		"driver_watch": "Heh! Hati-hati dong!",
+		"phone_map": "Peta",
+		"phone_jobs": "Kerjaan",
+		"job_offers": "Kerjaan antar di sekitar",
+		"job_active": "Kerjaan sekarang",
+		"job_go_pickup": "Ambil paket di depan {0}.",
+		"job_go_drop": "Antar paket ke titik antar.",
+		"job_cancel": "Batalkan",
+		"job_started": "Kerjaan diterima: paket di {0}",
+		"job_cancelled": "Kerjaan dibatalkan",
+		"job_done": "Kerjaan selesai"
 	}
 }

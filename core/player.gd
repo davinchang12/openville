@@ -205,8 +205,13 @@ func exit_vehicle() -> void:
 func drop_carried() -> void:
 	if vehicle or GameState.carrying == "":
 		return
+	var job := GameState.carrying_job
 	var item_id := GameState.put_down()
 	var forward := Vector3(0, 0, -1).rotated(Vector3.UP, facing())
 	var pos := global_position + forward * 0.9
 	pos.y = global_position.y
-	get_tree().get_first_node_in_group("world_root").spawn_dropped_item(item_id, pos, facing())
+	var world := get_tree().get_first_node_in_group("world_root")
+	var dropped: Node3D = world.spawn_dropped_item(item_id, pos, facing())
+	if job and dropped:
+		dropped.set_meta("job_parcel", true)
+		world.jobs.track_parcel(dropped)

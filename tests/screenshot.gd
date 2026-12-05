@@ -73,6 +73,18 @@ func _run() -> void:
 	await _wait(25)
 	await _shot("02b_carrying")
 	player.drop_carried()
+
+	# 2c: the phone: jobs app with offers, then the map with an active job.
+	main.phone.toggle()
+	main.phone._show("jobs")
+	await _wait(10)
+	await _shot("02c_phone_jobs")
+	main.jobs.accept(0)
+	main.phone._show("map")
+	await _wait(10)
+	await _shot("02d_phone_map")
+	main.phone.toggle()
+	main.jobs.cancel()
 	if _prefix != "":
 		get_tree().quit()
 		return

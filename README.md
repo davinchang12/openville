@@ -20,6 +20,8 @@ Openville is for them: a living city you can explore for free on modest hardware
 - **Sound**: engines that rev with speed, horns, footsteps, a city that hums by day and chirps with crickets at night
 - **Drive, ride, or take a car**: scooter, hatchback and taxi; walk up to a car in traffic and press E to take it (it stays yours in your save)
 - **Minimap**: turns with the camera, shows street vendors and parcels, and points to the drop-off while you carry one
+- **A phone (P)**: a map of the whole city and a jobs app with delivery work from shop to shop, paid by distance
+- **Pedestrians** stroll the blocks and cross the street at zebra crossings when the cars have red
 - **No inventory screens, no button prompts**: you carry things in your hands, food is eaten on the spot, sellers talk to you, and whatever you can use glows softly
 - **Earn and spend**: deliver parcels by carrying them to the drop-off, buy hot dogs and coffee from street vendors
 - **Your world, saved locally**: only what changed is saved (a save is under 1 KB), works offline
@@ -29,6 +31,7 @@ Openville is for them: a living city you can explore for free on modest hardware
 |---|---|
 | ![Street vendor](docs/screenshots/vendor.png) | ![Carrying a parcel](docs/screenshots/carrying.png) |
 | ![Riding a scooter](docs/screenshots/riding.png) | ![Night](docs/screenshots/night.png) |
+| ![Phone: jobs](docs/screenshots/phone_jobs.png) | ![Phone: map](docs/screenshots/phone_map.png) |
 
 ![Overview](docs/screenshots/overview.png)
 
@@ -46,6 +49,7 @@ Openville is for them: a living city you can explore for free on modest hardware
 | Ask a seller about something else · honk while driving | Q |
 | Put down what you carry | G |
 | Check money and time | Tab |
+| Phone (map, jobs) | P |
 | Save · load | F5 · F9 |
 | Controls card | H |
 

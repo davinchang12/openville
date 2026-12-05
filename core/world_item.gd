@@ -98,6 +98,7 @@ func interact(player: Node) -> void:
 			_consume(def)
 			get_tree().get_first_node_in_group("world_root").remove_item(self)
 		elif GameState.carry(item_id):
+			GameState.carrying_job = key == "job:parcel" or bool(get_meta("job_parcel", false))
 			get_tree().get_first_node_in_group("world_root").remove_item(self)
 
 
@@ -160,5 +161,13 @@ func _consume(food: Dictionary) -> void:
 func deliver(_player: Node) -> void:
 	if not GameState.carrying_tag("deliverable"):
 		return
+	var is_job_dropoff := bool(get_meta("job", false))
+	# A job parcel only goes to its job's drop-off, and job drop-offs only take that parcel.
+	if is_job_dropoff != GameState.carrying_job:
+		return
 	var delivered: Dictionary = Content.items.get(GameState.put_down(), {})
-	GameState.earn(int(delivered.get("deliverable", {}).get("reward", 0)))
+	if is_job_dropoff:
+		var jobs: Node = get_tree().get_first_node_in_group("world_root").jobs
+		GameState.earn(jobs.complete())
+	else:
+		GameState.earn(int(delivered.get("deliverable", {}).get("reward", 0)))

@@ -63,6 +63,9 @@ core/
   traffic.gd       road grid, lanes per driving side, spawning traffic
   traffic_car.gd   one traffic car: follows lanes, brakes, can be taken over
   minimap.gd       rotating minimap with blips
+  phone.gd         in-game phone (P): home screen, map app, jobs app
+  phone_map.gd     north-up map of the whole district
+  jobs.gd          delivery jobs between shops, paid by distance
   audio.gd         autoload: loads WAVs from content/sounds, positional and UI playback
   player.gd        movement, glow focus, carrying, vehicles
   npc.gd           sidewalk pedestrians
@@ -93,8 +96,9 @@ Prices are in dollars (`$4` hot dog, `$15` per delivery). Internally they are "c
 - [ ] Touch controls + web export published on itch.io / GitHub Pages
 - [x] v0.3: traffic that keeps to the region's driving side, taking cars from traffic, GTA-style minimap
 - [x] v0.4: sound (engines, horns, footsteps, day/night ambience, cash), traffic lights with per-region compliance, drivers who honk and complain
-- [ ] Pedestrians crossing at zebra crossings
-- [ ] A phone (map, time, jobs) instead of HUD panels
+- [x] v0.5: pedestrians crossing at zebra crossings on red (cars yield), in-game phone with a city map and delivery jobs
+- [ ] Web version on GitHub Pages / itch.io (needs Pages enabled in the repo settings)
+- [ ] More jobs (taxi fares, food delivery), shops you can enter
 - [ ] Shop opening hours from region data
 - [ ] Real character models and animations (CC0 assets)
 - [ ] More verbs: sit, push carts, work shifts, rent a room

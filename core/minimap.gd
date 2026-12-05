@@ -31,6 +31,10 @@ func setup(p_world: Node, cfg: Dictionary) -> void:
 			_blocks.append(PackedVector3Array([Vector3(x0, 0, z0), Vector3(x0 + block, 0, z0), Vector3(x0 + block, 0, z0 + block), Vector3(x0, 0, z0 + block)]))
 
 
+func block_corners() -> Array[PackedVector3Array]:
+	return _blocks
+
+
 func _ready() -> void:
 	custom_minimum_size = MAP_SIZE
 	size = MAP_SIZE
@@ -77,6 +81,8 @@ func _draw() -> void:
 		draw_colored_polygon(points, COLOR_BLOCK)
 
 	var carrying_parcel := GameState.carrying_tag("deliverable")
+	var jobs: Node = world.get("jobs")
+	var job_active: bool = jobs != null and not jobs.active.is_empty()
 	for item in get_tree().get_nodes_in_group("world_item"):
 		if item.is_queued_for_deletion():
 			continue
@@ -85,9 +91,14 @@ func _draw() -> void:
 			if Rect2(Vector2.ZERO, MAP_SIZE).has_point(p):
 				draw_circle(p, 4.0, COLOR_VENDOR)
 		elif item.has_tag("deliverable") and not carrying_parcel and GameState.carrying == "":
-			if Rect2(Vector2.ZERO, MAP_SIZE).has_point(p):
+			var job_parcel: bool = job_active and item == jobs.parcel_node()
+			if job_parcel:
+				var edge_p := _clamp_to_edge(p, 8.0)
+				draw_rect(Rect2(edge_p - Vector2(5, 5), Vector2(10, 10)), Color(0, 0, 0, 0.6))
+				draw_rect(Rect2(edge_p - Vector2(4, 4), Vector2(8, 8)), COLOR_PARCEL)
+			elif Rect2(Vector2.ZERO, MAP_SIZE).has_point(p):
 				draw_rect(Rect2(p - Vector2(3, 3), Vector2(6, 6)), COLOR_PARCEL)
-		elif item.has_tag("dropoff") and carrying_parcel:
+		elif item.has_tag("dropoff") and carrying_parcel and bool(item.get_meta("job", false)) == GameState.carrying_job:
 			var edge := _clamp_to_edge(p, 8.0)
 			draw_circle(edge, 6.5, Color(0, 0, 0, 0.6))
 			draw_circle(edge, 5.0, COLOR_DROPOFF)

@@ -83,12 +83,10 @@ func _ready() -> void:
 	_subtitle.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_subtitle)
 
-	# System notices, bottom-right.
-	_notice = _label("", 16, HORIZONTAL_ALIGNMENT_RIGHT)
-	_notice.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	_notice.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_notice.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_notice.position += Vector2(-28, -30)
+	# System notices (game saved, job accepted...), top-left like phone notifications.
+	_notice = _label("", 17, HORIZONTAL_ALIGNMENT_LEFT)
+	_notice.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_notice.position = Vector2(28, 24)
 	root.add_child(_notice)
 
 	# Controls card (H).
@@ -142,6 +140,16 @@ func add_minimap(map: Control) -> void:
 	map.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	map.position += Vector2(24, -map.custom_minimum_size.y - 38)
 	_root.add_child(map)
+
+
+## The phone slides up in the bottom-right corner.
+func add_phone(phone: Control) -> void:
+	_root.add_child(phone)
+	phone.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	phone.offset_left = -326
+	phone.offset_top = -594
+	phone.offset_right = -26
+	phone.offset_bottom = -26
 
 
 func _on_money_changed(amount: int) -> void:

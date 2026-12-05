@@ -212,6 +212,10 @@ func _blocked() -> bool:
 		var p: Vector3 = player.vehicle.global_position if player.vehicle else player.global_position
 		if _ahead(origin, forward, p, look):
 			return true
+	# Pedestrians on the road (crossing at a zebra).
+	for npc in get_tree().get_nodes_in_group("npc"):
+		if npc.global_position.y < 0.1 and _ahead(origin, forward, npc.global_position, look):
+			return true
 	return false
 
 

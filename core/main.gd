@@ -17,6 +17,8 @@ const HudScript := preload("res://core/hud.gd")
 const DayNightScript := preload("res://core/day_night.gd")
 const TrafficScript := preload("res://core/traffic.gd")
 const MinimapScript := preload("res://core/minimap.gd")
+const JobsScript := preload("res://core/jobs.gd")
+const PhoneScript := preload("res://core/phone.gd")
 
 const DEFAULT_REGION := "bayport"
 const RESPAWN_SECONDS := 45.0
@@ -30,6 +32,8 @@ var npc_root: Node3D
 var day_night: Node
 var traffic: Node3D
 var minimap: Control
+var jobs: Node
+var phone: Control
 var city_cfg: Dictionary = {}
 var _taken_counter := 0
 
@@ -50,7 +54,8 @@ func _ready() -> void:
 
 	city_cfg = region.get("city", {})
 	_setup_environment()
-	add_child(CityBuilder.build(city_cfg, _spawn_points()))
+	var city := CityBuilder.build(city_cfg, _spawn_points())
+	add_child(city)
 
 	dynamic_root = Node3D.new()
 	dynamic_root.name = "Dynamic"
@@ -88,6 +93,16 @@ func _ready() -> void:
 	minimap.name = "Minimap"
 	minimap.setup(self, city_cfg)
 	hud.add_minimap(minimap)
+
+	jobs = JobsScript.new()
+	jobs.name = "Jobs"
+	add_child(jobs)
+	jobs.setup(self, city.get_meta("shops", [] as Array[Dictionary]))
+
+	phone = PhoneScript.new()
+	phone.name = "Phone"
+	phone.setup(self, jobs)
+	hud.add_phone(phone)
 
 
 func _choose_region() -> String:
@@ -264,26 +279,15 @@ func _spawn_npcs() -> void:
 	var cfg: Dictionary = region.get("city", {})
 	var blocks_x := int(cfg.get("blocks_x", 3))
 	var blocks_z := int(cfg.get("blocks_z", 3))
-	var block := float(cfg.get("block_size", 40.0))
-	var road := float(cfg.get("road_width", 12.0))
 	var walk := float(cfg.get("sidewalk_width", 3.0))
-	var cell := block + road
 	var colors: Array = region.get("npc_colors", ["blue"])
 	var skins: Array = region.get("npc_skins", ["skin"])
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(cfg.get("seed", 1)) + 7
 	for n in int(region.get("npc_count", 20)):
-		var bx := rng.randi_range(0, blocks_x - 1)
-		var bz := rng.randi_range(0, blocks_z - 1)
-		var lane := rng.randf_range(0.6, walk - 0.6)
-		var x0 := bx * cell + road * 0.5 + lane
-		var z0 := bz * cell + road * 0.5 + lane
-		var x1 := (bx + 1) * cell - road * 0.5 - lane
-		var z1 := (bz + 1) * cell - road * 0.5 - lane
-		var y := CityBuilder.CURB_HEIGHT
-		var points: Array[Vector3] = [Vector3(x0, y, z0), Vector3(x1, y, z0), Vector3(x1, y, z1), Vector3(x0, y, z1)]
 		var npc: Node3D = NpcScript.new()
-		npc.setup(points, rng.randi_range(0, 3), rng.randf_range(1.1, 1.8), String(colors[rng.randi() % colors.size()]), 1 if rng.randf() < 0.5 else -1,
+		npc.setup(cfg, Vector2i(rng.randi_range(0, blocks_x - 1), rng.randi_range(0, blocks_z - 1)), rng.randf_range(0.9, walk - 0.6),
+				rng.randi_range(0, 3), rng.randf_range(1.1, 1.8), String(colors[rng.randi() % colors.size()]), 1 if rng.randf() < 0.5 else -1,
 				String(skins[rng.randi() % skins.size()]), rng.randf() < 0.25)
 		npc_root.add_child(npc)
 
@@ -300,7 +304,9 @@ func _place_player_at_start() -> void:
 # --- Save / load ------------------------------------------------------------------------
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("save_game"):
+	if event.is_action_pressed("phone") and phone:
+		phone.toggle()
+	elif event.is_action_pressed("save_game"):
 		save_game()
 	elif event.is_action_pressed("load_game"):
 		load_game()

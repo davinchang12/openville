@@ -17,6 +17,7 @@ const BINDINGS := {
 	"load_game": [KEY_F9],
 	"toggle_help": [KEY_H],
 	"show_status": [KEY_TAB],
+	"phone": [KEY_P],
 	"release_mouse": [KEY_ESCAPE],
 }
 
@@ -26,6 +27,7 @@ const JOYPAD := {
 	"run": JOY_BUTTON_LEFT_SHOULDER,
 	"drop": JOY_BUTTON_B,
 	"cycle": JOY_BUTTON_Y,
+	"phone": JOY_BUTTON_DPAD_UP,
 }
 
 

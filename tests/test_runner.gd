@@ -115,6 +115,32 @@ func _run() -> void:
 	check(honked, "a driver honks and shouts when the player blocks the road")
 	check(Audio.stream("sounds/engine_car.wav", true) != null and Audio.stream("sounds/engine_car.wav", true).loop_mode == AudioStreamWAV.LOOP_FORWARD, "engine sound loads and loops")
 	check(_first_vehicle("base.scooter")._engine != null, "vehicles have an engine sound")
+
+	print("== Pedestrians crossing ==")
+	var walker: Node3D = get_tree().get_nodes_in_group("npc")[0]
+	walker.block = Vector2i(1, 1)
+	walker._ring = walker._ring_points(walker.block)
+	walker.position = walker._ring[0]
+	walker._index = 1
+	walker.speed = 3.0
+	walker.cross_chance = 0.0  # only the crossing we ask for
+	var west: Array = walker._crossings_at(0).filter(func(o): return o[0] == Vector2i(0, 1))[0]
+	traffic.signal_time = 0.0  # cars on that road have green: the pedestrian must wait
+	walker.plan_crossing(west)
+	await frames(150)
+	check(walker.is_crossing() and walker.block == Vector2i(1, 1) and walker.global_position.distance_to(west[1]) < 0.3, "a pedestrian waits at the curb while cars have green")
+	traffic.signal_time = 14.0  # now the cars on that road have red
+	await frames(600)
+	check(walker.block == Vector2i(0, 1) and not walker.is_crossing(), "the pedestrian crosses the zebra to the next block on red")
+	walker.position = test_car.global_position - test_car.global_transform.basis.z * 5.0
+	walker.position.y = 0.0
+	walker._path.assign([walker.position])  # standing on the road
+	walker._wait_axis = "z"
+	test_car._impatient = 0.0
+	check(test_car._blocked(), "cars brake for a pedestrian on the road")
+	walker._path.clear()
+	walker._wait_axis = ""
+	walker._ring = walker._ring_points(walker.block)
 	test_car.queue_free()
 
 	print("== Carry & deliver ==")
@@ -133,6 +159,39 @@ func _run() -> void:
 	await frames(20)
 	check(GameState.money == money_before + 15, "walking up to the drop-off delivers automatically (+$15)")
 	check(GameState.carrying == "", "hands are empty after delivering")
+
+	print("== Phone & jobs ==")
+	var phone: Control = _main.phone
+	phone.toggle()
+	check(phone.visible, "P opens the phone")
+	phone.toggle()
+	check(not phone.visible, "P closes the phone")
+	var jobs: Node = _main.jobs
+	check(jobs.offers.size() == 3, "the jobs app offers 3 deliveries (%d)" % jobs.offers.size())
+	var offer: Dictionary = jobs.offers[0]
+	jobs.accept(0)
+	check(not jobs.active.is_empty() and jobs.parcel_node() != null and jobs.dropoff_node() != null, "accepting a job puts a parcel and a drop-off in the city")
+	var job_parcel: Node3D = jobs.parcel_node()
+	player.global_position = job_parcel.global_position + Vector3(-1.0, 0, 0)
+	player.update_focus()
+	player.focus.interact(player)
+	check(GameState.carrying_job, "the player picks up the job parcel")
+	player.drop_carried()
+	await frames(2)
+	check(not jobs.active.is_empty() and jobs.parcel_node() != null, "putting the job parcel down keeps the job going")
+	player.global_position = jobs.parcel_node().global_position + Vector3(-0.8, 0, 0)
+	player.update_focus()
+	player.focus.interact(player)
+	check(GameState.carrying_job, "and picking it up again still counts")
+	money_before = GameState.money
+	var region_drop := _first_item("base.delivery_point")
+	player.global_position = region_drop.global_position + Vector3(-1.0, 0, 0)
+	await frames(20)
+	check(GameState.money == money_before and GameState.carrying_job, "other drop-offs don't take a job parcel")
+	player.global_position = jobs.dropoff_node().global_position + Vector3(-1.0, 0, 0)
+	await frames(20)
+	check(GameState.money == money_before + int(offer["reward"]), "delivering to the job's drop-off pays the job (+%s)" % GameState.format_money(int(offer["reward"])))
+	check(jobs.active.is_empty() and jobs.completed == 1 and jobs.offers.size() == 3, "the job is done and new offers appear")
 
 	print("== Buy & eat ==")
 	var cart := _first_item("bayport.hotdog_cart")

@@ -90,6 +90,9 @@ static func build(cfg: Dictionary, avoid: Array[Vector3] = []) -> Node3D:
 	# --- Blocks: one mesh per block so off-screen blocks are culled -------------------------
 	var names: Array = style.get("shop_names", ["SHOP"]).duplicate()
 	var name_index := 0
+	# Every shop's name and the sidewalk spot in front of it (used for delivery jobs).
+	var shops: Array[Dictionary] = []
+	root.set_meta("shops", shops)
 	var floors: Array = style.get("floors", [1, 3])
 	for ix in range(-1, blocks_x + 1):
 		for iz in range(-1, blocks_z + 1):
@@ -102,7 +105,7 @@ static func build(cfg: Dictionary, avoid: Array[Vector3] = []) -> Node3D:
 			var inner := block - walk * 2.0
 			var ring := ix < 0 or iz < 0 or ix >= blocks_x or iz >= blocks_z
 			if ring:
-				name_index = _edge_block(kit, rng, ix, iz, blocks_x, blocks_z, ix0, iz0, inner, floors, names, name_index)
+				name_index = _edge_block(kit, rng, ix, iz, blocks_x, blocks_z, ix0, iz0, inner, floors, names, name_index, shops)
 				root.add_child(batch.build("Edge_%d_%d" % [ix, iz]))
 				continue
 			if rng.randf() < park_chance:
@@ -132,6 +135,7 @@ static func build(cfg: Dictionary, avoid: Array[Vector3] = []) -> Node3D:
 						var corner: bool = row["yaw"] == 0.0 or row["yaw"] == 180.0
 						kit.ruko(w, rng.randi_range(int(floors[0]), int(floors[1])), String(names[name_index % names.size()]),
 								corner and k == 0, corner and k == count - 1)
+						_record_shop(shops, String(names[name_index % names.size()]), pos, row["yaw"])
 						name_index += 1
 						kit.pop()
 				var core := inner - depth * 2.0
@@ -144,9 +148,14 @@ static func build(cfg: Dictionary, avoid: Array[Vector3] = []) -> Node3D:
 	return root
 
 
+static func _record_shop(shops: Array[Dictionary], shop_name: String, facade: Vector3, yaw: float) -> void:
+	var forward := Vector3(-sin(deg_to_rad(yaw)), 0, -cos(deg_to_rad(yaw)))
+	shops.append({"name": shop_name, "pos": facade + forward * 1.6})
+
+
 ## Edge blocks: a full row of shophouses facing the playable grid, taller buildings behind.
 static func _edge_block(kit: StreetKit, rng: RandomNumberGenerator, ix: int, iz: int, blocks_x: int, blocks_z: int,
-		ix0: float, iz0: float, inner: float, floors: Array, names: Array, name_index: int) -> int:
+		ix0: float, iz0: float, inner: float, floors: Array, names: Array, name_index: int, shops: Array[Dictionary]) -> int:
 	var row := {}
 	if ix == -1 and iz >= 0 and iz < blocks_z:
 		row = {"start": Vector3(ix0 + inner, 0, iz0), "dir": Vector3.BACK, "yaw": -90.0}
@@ -164,6 +173,7 @@ static func _edge_block(kit: StreetKit, rng: RandomNumberGenerator, ix: int, iz:
 			pos.y = CURB_HEIGHT
 			kit.push(StreetKit.at(pos, row["yaw"]))
 			kit.ruko(w, rng.randi_range(int(floors[0]), int(floors[1])), String(names[name_index % names.size()]))
+			_record_shop(shops, String(names[name_index % names.size()]), pos, row["yaw"])
 			name_index += 1
 			kit.pop()
 	# Taller buildings fill the rest of the block (behind the row, or the whole corner block).
