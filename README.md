@@ -1,40 +1,33 @@
-# Kota
+# Openville
 
-**A free, open source, modern-city sandbox that runs on the devices people already own, and that anyone can help build.**
+**A free, open source, semi-realistic open-world city that runs on the devices people already own, and that anyone can help build.**
 
-![Buying bakso from a street cart](docs/screenshots/bakso_cart.png)
-
-> *Kota* is Indonesian for "city". The name is a placeholder until the community picks a real one.
+![A street in Bayport at golden hour](docs/screenshots/street.png)
 
 ## Why
 
 Big open-world games are amazing, but playing them means owning a recent console or gaming PC *and* buying the game. Most people in the world have a phone or an ordinary laptop instead.
 
-Kota is for them: an open world you can play for free on modest hardware, where the world grows through contributions from people who know their own cities best.
+Openville is for them: a living city you can explore for free on modest hardware, where the world grows through contributions from people everywhere.
 
-## What works today (v0.1 prototype)
+## What works today
 
-- A procedurally laid out city grid (deterministic, built from region data)
-- Walking, running (uses energy), jumping, third-person camera
-- Riding a scooter or driving a small car (arcade handling)
-- Pedestrians walking around the blocks
-- **Data-driven items**: buy bakso and iced tea from vendors, eat to restore energy, pick up parcels and deliver them for money, drop things anywhere
-- **Delta save files**: only what changed from the starting world is saved (a typical save is under 1 KB)
-- UI text in English and Indonesian, picked from the system language
-- Headless test suite plus a content validator, both run in CI
+- **Bayport**, a fictional sunny coastal city: shophouse rows with glass storefronts, awnings and shop signs, power lines and street lamps, taller buildings and a skyline on the horizon
+- **Semi-realistic look** with quality tiers: soft shadows, ambient occlusion, bounce light and haze on laptops; a lighter version for phones and the browser
+- **Day and night**: golden hour, dusk, glowing windows and street lights at night
+- **People who move like people**: walking animations for you and the pedestrians
+- **Drive and ride**: scooter, hatchback and taxi, and you can roll up onto the sidewalk
+- **No inventory screens, no button prompts**: you carry things in your hands, food is eaten on the spot, sellers talk to you, and whatever you can use glows softly
+- **Earn and spend**: deliver parcels by carrying them to the drop-off, buy hot dogs and coffee from street vendors
+- **Your world, saved locally**: only what changed is saved (a save is under 1 KB), works offline
+- **Regions**: Bayport is the default; a Jakarta-inspired district shows how the community can add their own cities
 
 | | |
 |---|---|
-| ![Riding a scooter](docs/screenshots/riding.png) | ![City overview](docs/screenshots/overview.png) |
+| ![Street vendor](docs/screenshots/vendor.png) | ![Carrying a parcel](docs/screenshots/carrying.png) |
+| ![Riding a scooter](docs/screenshots/riding.png) | ![Night](docs/screenshots/night.png) |
 
-## The four pillars
-
-1. **Modern city, open world**: streets, shops, vehicles, people.
-2. **Do (almost) anything**: behaviour comes from *systems* (item tags + player verbs), not hand-scripted missions, so every new item adds new possibilities.
-3. **Your world, saved locally**: local-first, works offline, no account, no server.
-4. **Light enough for any device**: low-poly style, one shared color palette, GL Compatibility renderer, lighter settings on phones and the web.
-
-Read more in [docs/DESIGN.md](docs/DESIGN.md).
+![Overview](docs/screenshots/overview.png)
 
 ## Play it
 
@@ -46,26 +39,31 @@ Read more in [docs/DESIGN.md](docs/DESIGN.md).
 |---|---|
 | Move / run / jump | WASD · Shift · Space |
 | Look | Mouse (click to capture, Esc to release) |
-| Interact, ride, get off | E |
-| Next item at a vendor | Q |
-| Select slot · use or eat · drop | 1–6 · U · G |
+| Use whatever glows (buy, pick up, ride, get off) | E |
+| Ask a seller about something else | Q |
+| Put down what you carry | G |
+| Check money and time | Tab |
 | Save · load | F5 · F9 |
+| Controls card | H |
 
 A gamepad works for movement and the main actions too.
 
+Other regions: `godot --path . -- --region=jakarta`. Force the lighter graphics: `-- --quality=low`.
+
 ## Contribute
 
-The easiest way to help is adding **content**: a new item is one JSON file, and no programming is needed. See [CONTRIBUTING.md](CONTRIBUTING.md).
+The easiest way to help is adding **content**: a new item, vehicle or vendor is one JSON file, no programming needed. A whole new city is a folder. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ```text
 content/
-  palette.json        shared colors (every model uses these)
+  palette.json        shared colors
   ui/strings.json     UI text per language
   base/               items and vehicles used everywhere
-  regions/<region>/   a city: region.json (currency, layout, spawns) + local items
+  regions/<region>/   a city: region.json (layout, building style, spawns) + local items and vehicles
 core/                 engine code (GDScript)
 tests/                headless tests and screenshot tool
 tools/                content validator (runs in CI)
+prototypes/           experiments, like the art style comparison
 ```
 
 ## Run the tests
@@ -78,9 +76,3 @@ godot --headless --path . res://tests/test_runner.tscn
 ## License
 
 Code: [MIT](LICENSE). Content (`content/`, screenshots): [CC BY 4.0](LICENSE-CONTENT.md).
-
----
-
-### Bahasa Indonesia
-
-Kota adalah game sandbox kota modern yang **gratis, open source, dan ringan**. Bisa dimainkan di laptop atau HP biasa tanpa konsol, dan dunianya dibangun bareng komunitas. Mau nambah barang atau kotamu sendiri? Cukup satu file JSON, lihat [CONTRIBUTING.md](CONTRIBUTING.md).

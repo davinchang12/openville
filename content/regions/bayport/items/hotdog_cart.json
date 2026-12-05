@@ -1,0 +1,215 @@
+{
+	"id": "bayport.hotdog_cart",
+	"name": {
+		"en": "Hot Dog Cart",
+		"id": "Gerobak Hot Dog"
+	},
+	"model": {
+		"parts": [
+			{
+				"type": "box",
+				"size": [
+					1.6,
+					0.85,
+					0.8
+				],
+				"color": "silver",
+				"offset": [
+					0,
+					0.75,
+					0
+				],
+				"material": "metal"
+			},
+			{
+				"type": "box",
+				"size": [
+					1.62,
+					0.06,
+					0.82
+				],
+				"color": "chrome",
+				"offset": [
+					0,
+					1.2,
+					0
+				],
+				"material": "metal"
+			},
+			{
+				"type": "box",
+				"size": [
+					0.7,
+					0.12,
+					0.5
+				],
+				"color": "dark",
+				"offset": [
+					-0.35,
+					1.29,
+					0
+				],
+				"material": "metal"
+			},
+			{
+				"type": "cylinder",
+				"size": [
+					0.32,
+					0.3,
+					0.32
+				],
+				"color": "chrome",
+				"offset": [
+					0.45,
+					1.38,
+					0
+				],
+				"material": "metal"
+			},
+			{
+				"type": "cylinder",
+				"size": [
+					0.5,
+					0.08,
+					0.5
+				],
+				"color": "rubber",
+				"offset": [
+					0.45,
+					0.25,
+					-0.42
+				],
+				"rot": [
+					90,
+					0,
+					0
+				]
+			},
+			{
+				"type": "cylinder",
+				"size": [
+					0.5,
+					0.08,
+					0.5
+				],
+				"color": "rubber",
+				"offset": [
+					0.45,
+					0.25,
+					0.42
+				],
+				"rot": [
+					90,
+					0,
+					0
+				]
+			},
+			{
+				"type": "box",
+				"size": [
+					0.06,
+					0.5,
+					0.06
+				],
+				"color": "dark",
+				"offset": [
+					-0.7,
+					0.25,
+					0
+				],
+				"material": "metal"
+			},
+			{
+				"type": "box",
+				"size": [
+					0.5,
+					0.04,
+					0.04
+				],
+				"color": "dark",
+				"offset": [
+					-1.0,
+					0.95,
+					-0.3
+				],
+				"material": "metal"
+			},
+			{
+				"type": "box",
+				"size": [
+					0.5,
+					0.04,
+					0.04
+				],
+				"color": "dark",
+				"offset": [
+					-1.0,
+					0.95,
+					0.3
+				],
+				"material": "metal"
+			},
+			{
+				"type": "cylinder",
+				"size": [
+					0.05,
+					1.5,
+					0.05
+				],
+				"color": "chrome",
+				"offset": [
+					0,
+					1.95,
+					0
+				],
+				"material": "metal"
+			},
+			{
+				"type": "cone",
+				"size": [
+					2.2,
+					0.55,
+					2.2
+				],
+				"color": "red",
+				"offset": [
+					0,
+					2.85,
+					0
+				],
+				"material": "cloth"
+			},
+			{
+				"type": "box",
+				"size": [
+					1.2,
+					0.3,
+					0.02
+				],
+				"color": "yellow",
+				"offset": [
+					0,
+					0.85,
+					-0.41
+				],
+				"material": "sign"
+			}
+		]
+	},
+	"tags": [
+		"vendor"
+	],
+	"solid": true,
+	"vendor": {
+		"sells": [
+			"bayport.hot_dog",
+			"bayport.soda"
+		],
+		"speaker": {
+			"en": "Hot dog vendor",
+			"id": "Penjual hot dog"
+		}
+	},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

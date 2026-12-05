@@ -1,0 +1,265 @@
+{
+	"id": "bayport",
+	"name": {
+		"en": "Bayport",
+		"id": "Bayport"
+	},
+	"currency": {
+		"code": "USD",
+		"symbol": "$",
+		"credit_value": 1,
+		"round_to": 1,
+		"thousands_sep": ","
+	},
+	"driving_side": "right",
+	"traffic_light_compliance": 0.6,
+	"start_money": 50,
+	"npc_count": 24,
+	"npc_colors": [
+		"red",
+		"blue",
+		"green",
+		"orange",
+		"white",
+		"navy",
+		"teal_dark",
+		"dark",
+		"mustard",
+		"wall_sky"
+	],
+	"city": {
+		"seed": 2026,
+		"blocks_x": 3,
+		"blocks_z": 3,
+		"block_size": 40,
+		"road_width": 12,
+		"sidewalk_width": 3,
+		"park_chance": 0.08,
+		"buildings": {
+			"style": "shophouse",
+			"floors": [
+				1,
+				4
+			],
+			"tower_chance": 0.7,
+			"shopfront": "glass",
+			"balcony_laundry": false,
+			"water_tank_chance": 0.15,
+			"curb": "plain",
+			"service_drops": 0,
+			"wall_colors": [
+				"brick",
+				"wall_cream",
+				"wall_sand",
+				"wall_white",
+				"wall_grey",
+				"wall_sky",
+				"wall_mint",
+				"wall_salmon",
+				"wall_terracotta",
+				"navy",
+				"teal_dark"
+			],
+			"awning_colors": [
+				"awning_blue",
+				"awning_green",
+				"awning_red",
+				"awning_orange",
+				"navy",
+				"teal_dark",
+				"stripe"
+			],
+			"sign_colors": [
+				[
+					"dark",
+					"yellow"
+				],
+				[
+					"white",
+					"red"
+				],
+				[
+					"navy",
+					"white"
+				],
+				[
+					"sign_red",
+					"white"
+				],
+				[
+					"teal_dark",
+					"white"
+				],
+				[
+					"wall_cream",
+					"dark"
+				]
+			],
+			"shop_names": [
+				"CORNER DELI",
+				"PHARMACY",
+				"LAUNDROMAT",
+				"PIZZA SLICE",
+				"HARDWARE",
+				"BARBER SHOP",
+				"BAYPORT COFFEE",
+				"USED BOOKS",
+				"SUNSET DINER",
+				"TACO STAND",
+				"PAWN SHOP",
+				"PHONE REPAIR",
+				"BAKERY",
+				"FLOWERS",
+				"24H MARKET",
+				"NOODLE BAR",
+				"THRIFT STORE",
+				"TATTOO",
+				"BIKE SHOP",
+				"DRY CLEANING",
+				"SUSHI",
+				"RECORDS",
+				"SHOE REPAIR",
+				"ARCADE"
+			]
+		}
+	},
+	"spawns": {
+		"player": {
+			"pos": [
+				2.5,
+				0,
+				22
+			],
+			"rot": 0
+		},
+		"items": [
+			{
+				"item": "bayport.hotdog_cart",
+				"pos": [
+					7.6,
+					0,
+					16
+				],
+				"rot": 90
+			},
+			{
+				"item": "bayport.coffee_kiosk",
+				"pos": [
+					44.3,
+					0,
+					30
+				],
+				"rot": -90
+			},
+			{
+				"item": "base.bench",
+				"pos": [
+					7.4,
+					0,
+					30
+				],
+				"rot": 90
+			},
+			{
+				"item": "base.parcel_box",
+				"pos": [
+					7.5,
+					0,
+					36
+				],
+				"respawn": true
+			},
+			{
+				"item": "base.parcel_box",
+				"pos": [
+					8.2,
+					0,
+					37
+				],
+				"respawn": true
+			},
+			{
+				"item": "base.parcel_box",
+				"pos": [
+					7.5,
+					0,
+					38
+				],
+				"respawn": true
+			},
+			{
+				"item": "base.water_bottle",
+				"pos": [
+					7.2,
+					0.49,
+					30.2
+				]
+			},
+			{
+				"item": "base.delivery_point",
+				"pos": [
+					59.5,
+					0,
+					80
+				]
+			},
+			{
+				"item": "base.delivery_point",
+				"pos": [
+					111.5,
+					0,
+					30
+				]
+			},
+			{
+				"item": "base.bench",
+				"pos": [
+					59.4,
+					0,
+					70
+				],
+				"rot": 90
+			}
+		],
+		"vehicles": [
+			{
+				"vehicle": "base.scooter",
+				"pos": [
+					3.5,
+					0,
+					28
+				],
+				"rot": 0
+			},
+			{
+				"vehicle": "base.hatchback",
+				"pos": [
+					-3,
+					0,
+					60
+				],
+				"rot": 180
+			},
+			{
+				"vehicle": "bayport.taxi",
+				"pos": [
+					3.0,
+					0,
+					70
+				],
+				"rot": 180
+			}
+		]
+	},
+	"npc_skins": [
+		"skin_light",
+		"skin_tan",
+		"skin_medium",
+		"skin_dark"
+	],
+	"start_time": 16.5,
+	"description": {
+		"en": "A fictional sunny coastal city, the default Openville region.",
+		"id": "Kota pesisir fiktif yang cerah, region bawaan Openville."
+	}
+}

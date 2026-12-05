@@ -1,6 +1,7 @@
 extends CharacterBody3D
-## The player: walks relative to the camera, runs (costs energy), jumps, interacts with
-## the nearest interactable, rides vehicles and uses inventory items.
+## The player: walks relative to the camera, runs (costs energy), jumps, uses the nearest
+## interactable (which glows softly; there are no on-screen prompts), rides vehicles and
+## carries one thing at a time in their hands.
 
 const WALK_SPEED := 4.0
 const RUN_SPEED := 8.0
@@ -8,6 +9,7 @@ const JUMP_VELOCITY := 6.5
 const GRAVITY := 20.0
 const INTERACT_RANGE := 2.6
 const RUN_ENERGY_PER_SECOND := 4.0
+const Humanoid := preload("res://core/humanoid.gd")
 
 var camera_rig: Node3D
 var vehicle: Node3D = null
@@ -15,6 +17,9 @@ var focus: Node3D = null
 
 var _model: Node3D
 var _collider: CollisionShape3D
+var _held: Node3D
+var _highlighted: Node3D
+static var _glow: StandardMaterial3D
 
 
 func _ready() -> void:
@@ -31,18 +36,18 @@ func _ready() -> void:
 	_collider.position.y = 0.9
 	add_child(_collider)
 
-	_model = Content.build_model({"parts": [
-		{"type": "box", "size": [0.22, 0.8, 0.3], "color": "dark", "offset": [0, 0.4, 0]},
-		{"type": "box", "size": [0.5, 0.65, 0.3], "color": "blue", "offset": [0, 1.15, 0]},
-		{"type": "sphere", "size": [0.32, 0.36, 0.32], "color": "skin", "offset": [0, 1.65, 0]},
-		{"type": "box", "size": [0.3, 0.08, 0.12], "color": "dark", "offset": [0, 1.78, -0.12]},
-	]})
+	_model = Humanoid.new()
+	_model.configure("blue", "denim", "skin_tan")
 	add_child(_model)
+	GameState.changed.connect(_refresh_held)
 
 
 func _physics_process(delta: float) -> void:
 	if vehicle:
-		global_position = vehicle.global_position
+		# Sit on the vehicle's seat (or ride hidden inside a car).
+		var seat := Content.vec3(vehicle.def.get("seat", [0, 0, 0]))
+		global_position = vehicle.global_transform * seat
+		_model.rotation.y = vehicle.global_rotation.y
 		focus = null
 		return
 
@@ -50,7 +55,7 @@ func _physics_process(delta: float) -> void:
 	var yaw: float = camera_rig.yaw if camera_rig else 0.0
 	var direction := Vector3(input.x, 0, input.y).rotated(Vector3.UP, yaw)
 	var moving := direction.length() > 0.1
-	var running := moving and Input.is_action_pressed("run") and GameState.energy > 0.0
+	var running := moving and Input.is_action_pressed("run") and GameState.energy > 0.0 and GameState.carrying == ""
 	var move_speed := RUN_SPEED if running else WALK_SPEED
 	if running:
 		GameState.drain_energy(RUN_ENERGY_PER_SECOND * delta)
@@ -67,10 +72,11 @@ func _physics_process(delta: float) -> void:
 	if moving:
 		var target_angle := atan2(-direction.x, -direction.z)
 		_model.rotation.y = lerp_angle(_model.rotation.y, target_angle, 12.0 * delta)
+	_model.animate(Vector2(velocity.x, velocity.z).length(), delta)
 	update_focus()
 
 
-## Finds the closest interactable within reach.
+## Finds the closest usable thing within reach and makes it glow softly.
 func update_focus() -> void:
 	var best: Node3D = null
 	var best_distance := INTERACT_RANGE
@@ -80,10 +86,52 @@ func update_focus() -> void:
 		var offset: Vector3 = node.global_position - global_position
 		offset.y = 0.0
 		var distance := offset.length()
-		if distance < best_distance and node.get_prompt(self) != "":
+		if distance < best_distance and node.can_interact(self):
 			best = node
 			best_distance = distance
 	focus = best
+	_set_highlight(best)
+
+
+func _set_highlight(node: Node3D) -> void:
+	if node == _highlighted:
+		return
+	if is_instance_valid(_highlighted):
+		_apply_overlay(_highlighted, null)
+	_highlighted = node
+	if node:
+		if _glow == null:
+			_glow = StandardMaterial3D.new()
+			_glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			_glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			_glow.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+			_glow.albedo_color = Color(1.0, 0.92, 0.7, 0.16)
+		_apply_overlay(node, _glow)
+
+
+static func _apply_overlay(node: Node, material: Material) -> void:
+	for child in node.get_children():
+		if child is MeshInstance3D:
+			child.material_overlay = material
+		_apply_overlay(child, material)
+
+
+## Shows whatever the player carries in their hands.
+func _refresh_held() -> void:
+	var item_id := GameState.carrying
+	if _held and String(_held.get_meta("item_id", "")) == item_id:
+		return
+	if _held:
+		_held.queue_free()
+		_held = null
+	_model.carrying = item_id != ""
+	if item_id == "":
+		return
+	_held = Content.build_model(Content.items.get(item_id, {}).get("model", {}))
+	_held.set_meta("item_id", item_id)
+	var bounds: AABB = _held.get_meta("aabb")
+	_held.position = Vector3(0, 1.05 - bounds.get_center().y, -0.38)
+	_model.add_child(_held)
 
 
 func facing() -> float:
@@ -102,14 +150,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			focus.interact(self)
 	elif event.is_action_pressed("cycle") and focus and focus.has_method("cycle"):
 		focus.cycle()
-	elif event.is_action_pressed("use"):
-		use_selected()
 	elif event.is_action_pressed("drop"):
-		drop_selected()
-	else:
-		for i in GameState.INVENTORY_SIZE:
-			if event.is_action_pressed("slot_%d" % (i + 1)):
-				GameState.select_slot(i)
+		drop_carried()
 
 
 # --- Vehicles ---------------------------------------------------------------------------
@@ -117,7 +159,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func enter_vehicle(v: Node3D) -> void:
 	vehicle = v
 	v.driver = self
-	visible = false
+	visible = bool(v.def.get("rider_visible", false))
+	_model.set_pose("ride")
 	_collider.disabled = true
 	velocity = Vector3.ZERO
 	if camera_rig:
@@ -133,39 +176,21 @@ func exit_vehicle() -> void:
 	# Step off on the right-hand side of the vehicle.
 	global_position = v.global_position + v.global_transform.basis.x * 1.6 + Vector3.UP * 0.2
 	set_facing(v.rotation.y)
+	_model.set_pose("stand")
 	visible = true
 	_collider.disabled = false
 	if camera_rig:
 		camera_rig.target = self
 
 
-# --- Inventory --------------------------------------------------------------------------
+# --- Carrying ---------------------------------------------------------------------------
 
-func use_selected() -> void:
-	var slot := GameState.selected_slot
-	if slot >= GameState.inventory.size():
-		GameState.notify(Content.t("nothing_selected"))
+## Puts down whatever is in the player's hands, just in front of them.
+func drop_carried() -> void:
+	if vehicle or GameState.carrying == "":
 		return
-	var def: Dictionary = Content.items.get(GameState.inventory[slot], {})
-	if "edible" in def.get("tags", []):
-		var amount := float(def.get("effects", {}).get("energy", 0))
-		GameState.remove_slot(slot)
-		GameState.restore_energy(amount)
-		GameState.notify(Content.t("ate", [Content.display_name(def), int(amount)]))
-	else:
-		GameState.notify(Content.t("cannot_use", [Content.display_name(def)]))
-
-
-func drop_selected() -> void:
-	if vehicle:
-		return
-	var slot := GameState.selected_slot
-	if slot >= GameState.inventory.size():
-		GameState.notify(Content.t("nothing_selected"))
-		return
-	var item_id := GameState.remove_slot(slot)
+	var item_id := GameState.put_down()
 	var forward := Vector3(0, 0, -1).rotated(Vector3.UP, facing())
 	var pos := global_position + forward * 0.9
-	pos.y = 0.0
-	get_tree().get_first_node_in_group("world_root").spawn_dropped_item(item_id, pos)
-	GameState.notify(Content.t("dropped", [Content.display_name(Content.items.get(item_id, {}))]))
+	pos.y = global_position.y
+	get_tree().get_first_node_in_group("world_root").spawn_dropped_item(item_id, pos, facing())

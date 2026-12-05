@@ -1,17 +1,18 @@
 ; Engine configuration file.
-; Kota — a lightweight, open source, community-built modern city sandbox.
+; Openville — a free, open source, community-built open-world city.
 
 config_version=5
 
 [application]
 
-config/name="Kota"
-config/description="A lightweight, open source modern city sandbox that anyone can play and extend."
+config/name="Openville"
+config/description="A free, open source, semi-realistic open-world city that anyone can play and extend."
 run/main_scene="res://scenes/main.tscn"
-config/features=PackedStringArray("4.7", "GL Compatibility")
+config/features=PackedStringArray("4.7", "Forward Plus")
 
 [autoload]
 
+Materials="*res://core/materials.gd"
 Content="*res://core/content.gd"
 GameState="*res://core/game_state.gd"
 
@@ -26,6 +27,9 @@ common/physics_ticks_per_second=60
 
 [rendering]
 
-renderer/rendering_method="gl_compatibility"
+anti_aliasing/quality/msaa_3d=2
+
+renderer/rendering_method="forward_plus"
 renderer/rendering_method.mobile="gl_compatibility"
+renderer/rendering_method.web="gl_compatibility"
 textures/vram_compression/import_etc2_astc=true

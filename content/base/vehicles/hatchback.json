@@ -9,57 +9,79 @@
 			{
 				"type": "box",
 				"size": [
-					1.6,
-					0.7,
-					3.4
+					1.75,
+					0.62,
+					3.9
 				],
-				"color": "blue",
+				"color": "silver",
 				"offset": [
 					0,
-					0.65,
+					0.55,
 					0
-				]
+				],
+				"material": "metal"
 			},
 			{
 				"type": "box",
 				"size": [
-					1.4,
-					0.6,
-					1.8
+					1.55,
+					0.55,
+					2.0
 				],
 				"color": "glass",
 				"offset": [
 					0,
-					1.3,
-					0.2
+					1.12,
+					0.25
 				]
 			},
 			{
 				"type": "box",
 				"size": [
-					1.42,
+					1.58,
 					0.06,
-					1.7
+					1.8
 				],
-				"color": "blue",
+				"color": "silver",
 				"offset": [
 					0,
-					1.62,
-					0.2
-				]
+					1.42,
+					0.3
+				],
+				"material": "metal"
+			},
+			{
+				"type": "box",
+				"size": [
+					1.6,
+					0.3,
+					0.5
+				],
+				"color": "silver",
+				"offset": [
+					0,
+					0.98,
+					-1.0
+				],
+				"rot": [
+					-20,
+					0,
+					0
+				],
+				"material": "metal"
 			},
 			{
 				"type": "cylinder",
 				"size": [
-					0.6,
-					0.25,
-					0.6
+					0.62,
+					0.22,
+					0.62
 				],
 				"color": "rubber",
 				"offset": [
-					-0.75,
-					0.3,
-					-1.1
+					-0.78,
+					0.31,
+					-1.25
 				],
 				"rot": [
 					0,
@@ -70,15 +92,15 @@
 			{
 				"type": "cylinder",
 				"size": [
-					0.6,
-					0.25,
-					0.6
+					0.62,
+					0.22,
+					0.62
 				],
 				"color": "rubber",
 				"offset": [
-					0.75,
-					0.3,
-					-1.1
+					0.78,
+					0.31,
+					-1.25
 				],
 				"rot": [
 					0,
@@ -89,15 +111,15 @@
 			{
 				"type": "cylinder",
 				"size": [
-					0.6,
-					0.25,
-					0.6
+					0.62,
+					0.22,
+					0.62
 				],
 				"color": "rubber",
 				"offset": [
-					-0.75,
-					0.3,
-					1.1
+					-0.78,
+					0.31,
+					1.25
 				],
 				"rot": [
 					0,
@@ -108,15 +130,15 @@
 			{
 				"type": "cylinder",
 				"size": [
-					0.6,
-					0.25,
-					0.6
+					0.62,
+					0.22,
+					0.62
 				],
 				"color": "rubber",
 				"offset": [
-					0.75,
-					0.3,
-					1.1
+					0.78,
+					0.31,
+					1.25
 				],
 				"rot": [
 					0,
@@ -127,58 +149,92 @@
 			{
 				"type": "box",
 				"size": [
-					0.3,
+					0.35,
 					0.12,
 					0.05
 				],
-				"color": "yellow",
+				"color": "headlight",
 				"offset": [
-					-0.5,
-					0.75,
-					-1.71
-				]
+					-0.6,
+					0.68,
+					-1.96
+				],
+				"material": "light"
 			},
 			{
 				"type": "box",
 				"size": [
-					0.3,
+					0.35,
 					0.12,
 					0.05
 				],
-				"color": "yellow",
+				"color": "headlight",
 				"offset": [
-					0.5,
-					0.75,
-					-1.71
-				]
+					0.6,
+					0.68,
+					-1.96
+				],
+				"material": "light"
 			},
 			{
 				"type": "box",
 				"size": [
-					0.3,
+					0.35,
 					0.12,
 					0.05
 				],
 				"color": "red",
 				"offset": [
-					-0.5,
-					0.75,
-					1.71
-				]
+					-0.6,
+					0.72,
+					1.96
+				],
+				"material": "light"
 			},
 			{
 				"type": "box",
 				"size": [
-					0.3,
+					0.35,
 					0.12,
 					0.05
 				],
 				"color": "red",
 				"offset": [
-					0.5,
-					0.75,
-					1.71
-				]
+					0.6,
+					0.72,
+					1.96
+				],
+				"material": "light"
+			},
+			{
+				"type": "box",
+				"size": [
+					1.8,
+					0.16,
+					0.12
+				],
+				"color": "dark",
+				"offset": [
+					0,
+					0.32,
+					-1.98
+				],
+				"material": "plastic"
+			},
+			{
+				"type": "box",
+				"size": [
+					1.8,
+					0.16,
+					0.12
+				],
+				"color": "dark",
+				"offset": [
+					0,
+					0.32,
+					1.98
+				],
+				"material": "plastic"
 			}
 		]
 	},
@@ -187,6 +243,7 @@
 	"braking": 12,
 	"steering": 1.6,
 	"seats": 4,
+	"rider_visible": false,
 	"license": "CC-BY-4.0",
-	"author": "kota-contributors"
+	"author": "openville-contributors"
 }

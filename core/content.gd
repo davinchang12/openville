@@ -14,8 +14,6 @@ var strings: Dictionary = {}    # language -> { key -> text }
 var language := "en"
 var errors: PackedStringArray = []
 
-var _materials: Dictionary = {}
-
 
 func _ready() -> void:
 	language = OS.get_locale_language()
@@ -29,7 +27,6 @@ func load_all() -> void:
 	regions.clear()
 	strings.clear()
 	errors.clear()
-	_materials.clear()
 
 	var raw_palette = _read_json(CONTENT_ROOT + "/palette.json")
 	if raw_palette is Dictionary:
@@ -117,21 +114,16 @@ func color(color_name: String) -> Color:
 	return palette.get(color_name, Color.MAGENTA)
 
 
-## One shared material per palette color keeps draw state changes and memory low.
-func material(color_name: String) -> StandardMaterial3D:
-	if not _materials.has(color_name):
-		var m := StandardMaterial3D.new()
-		m.albedo_color = color(color_name)
-		m.roughness = 1.0
-		# Flat, matte look: no specular highlights (cheaper, and keeps colors true).
-		m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-		m.metallic_specular = 0.0
-		_materials[color_name] = m
-	return _materials[color_name]
+## Shared material for a palette color. kind (paint, glass, metal...) defaults to a guess
+## based on the color name; see core/materials.gd.
+func material(color_name: String, kind := "") -> StandardMaterial3D:
+	if kind == "":
+		kind = Materials.kind_for_color(color_name)
+	return Materials.get_material(color(color_name), kind)
 
 
-## Builds a low-poly model from a list of primitive parts. The returned node carries an
-## "aabb" meta value (its bounding box) that callers use to create a collision shape.
+## Builds a model from a list of primitive parts. The returned node carries an "aabb" meta
+## value (its bounding box) that callers use to create a collision shape.
 func build_model(model: Dictionary) -> Node3D:
 	var root := Node3D.new()
 	root.name = "Model"
@@ -139,39 +131,55 @@ func build_model(model: Dictionary) -> Node3D:
 	var first := true
 	for raw_part in model.get("parts", []):
 		var part: Dictionary = raw_part
+		var type := String(part.get("type", "box"))
 		var size := vec3(part.get("size", [1, 1, 1]))
-		var mesh: PrimitiveMesh
-		match String(part.get("type", "box")):
-			"cylinder", "cone":
-				var cylinder := CylinderMesh.new()
-				cylinder.bottom_radius = size.x * 0.5
-				cylinder.top_radius = 0.0 if part.get("type") == "cone" else size.x * 0.5
-				cylinder.height = size.y
-				cylinder.radial_segments = 10
-				cylinder.rings = 1
-				mesh = cylinder
-			"sphere":
-				var sphere := SphereMesh.new()
-				sphere.radius = size.x * 0.5
-				sphere.height = size.y
-				sphere.radial_segments = 10
-				sphere.rings = 6
-				mesh = sphere
-			_:
-				var box := BoxMesh.new()
-				box.size = size
-				mesh = box
+		var unit_scale := Vector3(size.x, size.y * 0.5, size.z) if type == "capsule" else size
 		var instance := MeshInstance3D.new()
-		instance.mesh = mesh
-		instance.material_override = material(String(part.get("color", "white")))
-		instance.position = vec3(part.get("offset", [0, 0, 0]))
-		instance.rotation_degrees = vec3(part.get("rot", [0, 0, 0]))
+		instance.mesh = unit_mesh(type)
+		instance.material_override = material(String(part.get("color", "white")), String(part.get("material", "")))
+		instance.transform = Transform3D(Basis.from_euler(vec3(part.get("rot", [0, 0, 0])) * PI / 180.0), vec3(part.get("offset", [0, 0, 0]))) \
+				* Transform3D(Basis.from_scale(unit_scale), Vector3.ZERO)
 		root.add_child(instance)
-		var part_bounds: AABB = instance.transform * mesh.get_aabb()
+		var part_bounds: AABB = instance.transform * instance.mesh.get_aabb()
 		bounds = part_bounds if first else bounds.merge(part_bounds)
 		first = false
 	root.set_meta("aabb", bounds)
 	return root
+
+
+var _unit_meshes: Dictionary = {}
+
+## Shared unit-size primitive meshes (1 m box, 1 m diameter cylinder/sphere, capsule 1x2).
+func unit_mesh(type: String) -> Mesh:
+	if not _unit_meshes.has(type):
+		var mesh: PrimitiveMesh
+		match type:
+			"cylinder", "cone":
+				var c := CylinderMesh.new()
+				c.top_radius = 0.0 if type == "cone" else 0.5
+				c.bottom_radius = 0.5
+				c.height = 1.0
+				c.radial_segments = 14
+				c.rings = 1
+				mesh = c
+			"sphere":
+				var s := SphereMesh.new()
+				s.radius = 0.5
+				s.height = 1.0
+				s.radial_segments = 16
+				s.rings = 8
+				mesh = s
+			"capsule":
+				var cap := CapsuleMesh.new()
+				cap.radius = 0.5
+				cap.height = 2.0
+				cap.radial_segments = 12
+				cap.rings = 4
+				mesh = cap
+			_:
+				mesh = BoxMesh.new()
+		_unit_meshes[type] = mesh
+	return _unit_meshes[type]
 
 
 static func vec3(value: Variant) -> Vector3:

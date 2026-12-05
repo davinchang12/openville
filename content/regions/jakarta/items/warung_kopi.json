@@ -161,8 +161,12 @@
 		"sells": [
 			"jakarta.es_teh",
 			"jakarta.kopi_tubruk"
-		]
+		],
+		"speaker": {
+			"en": "Coffee stall owner",
+			"id": "Ibu warung"
+		}
 	},
 	"license": "CC-BY-4.0",
-	"author": "kota-contributors"
+	"author": "openville-contributors"
 }

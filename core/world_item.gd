@@ -1,10 +1,11 @@
 extends Node3D
 ## An item placed in the world. Its behaviour comes entirely from its JSON tags:
-##   pickable    -> can be put in the inventory
-##   edible      -> restores energy when used ("effects": {"energy": N})
-##   vendor      -> sells the items listed in "vendor": {"sells": [...]}
-##   deliverable -> can be handed in at a dropoff for "deliverable": {"reward": N}
-##   dropoff     -> accepts deliverables
+##   pickable    -> picked up into the player's hands (one thing at a time)
+##   edible      -> eaten or drunk on the spot ("effects": {"energy": N})
+##   vendor      -> sells the items in "vendor": {"sells": [...]}; the seller talks to you
+##   deliverable -> pays "deliverable": {"reward": N} when carried to a dropoff
+##   dropoff     -> takes deliverables automatically when you walk up to it
+## There are no on-screen prompts: the nearest usable thing glows softly, and E uses it.
 ## New behaviours are added by teaching this script (or a new system) a new tag.
 
 var item_id := ""
@@ -15,9 +16,13 @@ var key := ""
 var respawn := false
 var spawn_data: Dictionary = {}
 
+const DROPOFF_RADIUS := 2.0
+
 var _product_index := 0
 var _time := 0.0
 var _model: Node3D
+var _greeted := false
+var _check_timer := 0.0
 
 
 func setup(p_item_id: String, p_def: Dictionary, p_key: String) -> void:
@@ -25,7 +30,7 @@ func setup(p_item_id: String, p_def: Dictionary, p_key: String) -> void:
 	def = p_def
 	key = p_key
 	add_to_group("world_item")
-	if has_tag("pickable") or has_tag("vendor") or has_tag("dropoff"):
+	if has_tag("pickable") or has_tag("vendor"):
 		add_to_group("interactable")
 	_model = Content.build_model(def.get("model", {}))
 	add_child(_model)
@@ -39,13 +44,31 @@ func setup(p_item_id: String, p_def: Dictionary, p_key: String) -> void:
 		shape.position = bounds.get_center()
 		body.add_child(shape)
 		add_child(body)
-	set_process(def.get("animate", "") == "bob")
+	set_process(def.get("animate", "") == "bob" or has_tag("dropoff") or has_tag("vendor"))
 
 
 func _process(delta: float) -> void:
-	_time += delta
-	_model.position.y = sin(_time * 2.0) * 0.12
-	_model.rotation.y += delta
+	if def.get("animate", "") == "bob":
+		_time += delta
+		_model.position.y = sin(_time * 2.0) * 0.12
+		_model.rotation.y += delta
+	_check_timer -= delta
+	if _check_timer > 0.0:
+		return
+	_check_timer = 0.2
+	var player := get_tree().get_first_node_in_group("player") as Node3D
+	if player == null or player.get("vehicle") != null:
+		return
+	var distance := Vector2(player.global_position.x - global_position.x, player.global_position.z - global_position.z).length()
+	if has_tag("dropoff") and distance < DROPOFF_RADIUS and GameState.carrying_tag("deliverable"):
+		deliver(player)
+	if has_tag("vendor"):
+		# The seller calls out when you walk up, like a real street vendor.
+		if distance < 3.0 and not _greeted:
+			_greeted = true
+			_offer()
+		elif distance > 6.0:
+			_greeted = false
 
 
 func has_tag(tag: String) -> bool:
@@ -58,38 +81,46 @@ func display_name() -> String:
 
 # --- Interaction (called by the player) -------------------------------------------------
 
-func get_prompt(_player: Node) -> String:
+## Whether pressing E would do something right now (used to pick what glows).
+func can_interact(_player: Node) -> bool:
 	if has_tag("vendor"):
-		var product: Dictionary = Content.items.get(_current_product(), {})
-		if product.is_empty():
-			return ""
-		var price := int(product.get("economy", {}).get("price", 0))
-		var text := "[E] " + Content.t("buy", [Content.display_name(product), GameState.format_money(price)])
-		if _products().size() > 1:
-			text += "    [Q] " + Content.t("next_product")
-		return text
-	if has_tag("dropoff"):
-		if GameState.find_slot_with_tag("deliverable") >= 0:
-			return "[E] " + Content.t("deliver")
-		return Content.t("dropoff_hint", [display_name()])
+		return not _products().is_empty()
 	if has_tag("pickable"):
-		return "[E] " + Content.t("pick_up", [display_name()])
-	return ""
+		return has_tag("edible") or GameState.carrying == ""
+	return false
 
 
-func interact(_player: Node) -> void:
+func interact(player: Node) -> void:
 	if has_tag("vendor"):
-		_buy()
-	elif has_tag("dropoff"):
-		_accept_delivery()
+		_buy(player)
 	elif has_tag("pickable"):
-		if GameState.add_item(item_id):
+		if has_tag("edible"):
+			_consume(def)
+			get_tree().get_first_node_in_group("world_root").remove_item(self)
+		elif GameState.carry(item_id):
 			get_tree().get_first_node_in_group("world_root").remove_item(self)
 
 
+## Ask the seller about the next thing they sell.
 func cycle() -> void:
 	if has_tag("vendor") and _products().size() > 0:
 		_product_index = (_product_index + 1) % _products().size()
+		_offer()
+
+
+func _speaker() -> String:
+	var names = def.get("vendor", {}).get("speaker", {})
+	if names is Dictionary and not names.is_empty():
+		return String(names.get(Content.language, names.get("en", "")))
+	return display_name()
+
+
+func _offer() -> void:
+	var product: Dictionary = Content.items.get(_current_product(), {})
+	if product.is_empty():
+		return
+	var price := int(product.get("economy", {}).get("price", 0))
+	GameState.say(_speaker(), Content.t("vendor_offer", [Content.display_name(product), GameState.format_money(price)]))
 
 
 func _products() -> Array:
@@ -103,26 +134,31 @@ func _current_product() -> String:
 	return String(products[_product_index % products.size()])
 
 
-func _buy() -> void:
+func _buy(_player: Node) -> void:
 	var product_id := _current_product()
 	var product: Dictionary = Content.items.get(product_id, {})
 	if product.is_empty():
 		return
 	var price := int(product.get("economy", {}).get("price", 0))
-	if GameState.inventory.size() >= GameState.INVENTORY_SIZE:
-		GameState.notify(Content.t("inventory_full"))
-	elif not GameState.try_spend(price):
-		GameState.notify(Content.t("not_enough_money"))
-	else:
-		GameState.add_item(product_id)
-		GameState.notify(Content.t("bought", [Content.display_name(product)]))
-
-
-func _accept_delivery() -> void:
-	var slot := GameState.find_slot_with_tag("deliverable")
-	if slot < 0:
+	var edible: bool = "edible" in product.get("tags", [])
+	if not edible and GameState.carrying != "":
+		return  # Hands are full.
+	if not GameState.try_spend(price):
+		GameState.say(_speaker(), Content.t("vendor_short"))
 		return
-	var delivered: Dictionary = Content.items.get(GameState.remove_slot(slot), {})
-	var reward := int(delivered.get("deliverable", {}).get("reward", 0))
-	GameState.earn(reward)
-	GameState.notify(Content.t("delivered", [GameState.format_money(reward)]))
+	GameState.say(_speaker(), Content.t("vendor_thanks"))
+	if edible:
+		_consume(product)
+	else:
+		GameState.carry(product_id)
+
+
+func _consume(food: Dictionary) -> void:
+	GameState.restore_energy(float(food.get("effects", {}).get("energy", 0)))
+
+
+func deliver(_player: Node) -> void:
+	if not GameState.carrying_tag("deliverable"):
+		return
+	var delivered: Dictionary = Content.items.get(GameState.put_down(), {})
+	GameState.earn(int(delivered.get("deliverable", {}).get("reward", 0)))

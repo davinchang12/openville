@@ -1,23 +1,26 @@
 extends Node
-## Autoload "GameState": the player's own progress (money, energy, inventory) and the save file.
+## Autoload "GameState": the player's own progress (money, energy, what they carry) and the save file.
 ##
-## Money is stored in neutral "credits" (1 credit ≈ 1 US cent). Each region converts
-## credits to its own currency for display, so base items can be priced once for the world.
+## Money is stored in credits; every region currently shows them as US dollars (1 credit = $1).
+## Regions could convert to another currency through their "currency" settings.
 
 signal changed
-signal toast(text: String)
+## Something someone says, shown as a subtitle (speaker can be empty).
+signal subtitle(speaker: String, text: String)
+## Money went up or down by this many credits.
+signal money_changed(delta: int)
+## A small system notice (game saved, ...), shown briefly in a corner.
+signal notice(text: String)
 
 const SAVE_DIR := "user://saves"
 const SAVE_PATH := "user://saves/slot1.json"
 const SAVE_VERSION := 1
-const INVENTORY_SIZE := 6
 const MAX_ENERGY := 100.0
 
 var region_id := ""
 var money := 0
 var energy := MAX_ENERGY
-var inventory: Array[String] = []
-var selected_slot := 0
+var carrying := ""
 
 
 func region() -> Dictionary:
@@ -27,19 +30,22 @@ func region() -> Dictionary:
 func reset_for_region() -> void:
 	money = int(region().get("start_money", 300))
 	energy = MAX_ENERGY
-	inventory.clear()
-	selected_slot = 0
+	carrying = ""
 	changed.emit()
 
 
+func say(speaker: String, text: String) -> void:
+	subtitle.emit(speaker, text)
+
+
 func notify(text: String) -> void:
-	toast.emit(text)
+	notice.emit(text)
 
 
 # --- Money ------------------------------------------------------------------------------
 
 func format_money(credits: int) -> String:
-	var currency: Dictionary = region().get("currency", {})
+	var currency: Dictionary = region().get("currency", {"symbol": "$", "credit_value": 1, "thousands_sep": ","})
 	var value := float(credits) * float(currency.get("credit_value", 1.0))
 	var round_to := float(currency.get("round_to", 1.0))
 	if round_to > 0.0:
@@ -52,7 +58,8 @@ func format_money(credits: int) -> String:
 			grouped += separator
 		grouped += digits[i]
 	var sign_text := "-" if value < 0.0 else ""
-	return "%s%s %s" % [sign_text, String(currency.get("symbol", "¤")), grouped]
+	var space := " " if bool(currency.get("space", false)) else ""
+	return "%s%s%s%s" % [sign_text, String(currency.get("symbol", "$")), space, grouped]
 
 
 func try_spend(credits: int) -> bool:
@@ -60,12 +67,14 @@ func try_spend(credits: int) -> bool:
 		return false
 	money -= credits
 	changed.emit()
+	money_changed.emit(-credits)
 	return true
 
 
 func earn(credits: int) -> void:
 	money += credits
 	changed.emit()
+	money_changed.emit(credits)
 
 
 # --- Energy -----------------------------------------------------------------------------
@@ -80,55 +89,40 @@ func restore_energy(amount: float) -> void:
 	changed.emit()
 
 
-# --- Inventory --------------------------------------------------------------------------
+# --- Carrying ---------------------------------------------------------------------------
+# Like in big open-world games there is no inventory screen: the player carries at most one
+# thing in their hands, visible on the character. Food and drinks are consumed on the spot.
 
-func add_item(item_id: String) -> bool:
-	if inventory.size() >= INVENTORY_SIZE:
-		notify(Content.t("inventory_full"))
+func carry(item_id: String) -> bool:
+	if carrying != "":
 		return false
-	inventory.append(item_id)
+	carrying = item_id
 	changed.emit()
 	return true
 
 
-func remove_slot(index: int) -> String:
-	if index < 0 or index >= inventory.size():
-		return ""
-	var item_id := inventory[index]
-	inventory.remove_at(index)
-	selected_slot = clampi(selected_slot, 0, maxi(0, inventory.size() - 1))
+func put_down() -> String:
+	var item_id := carrying
+	carrying = ""
 	changed.emit()
 	return item_id
 
 
-## Index of the first inventory item carrying a tag, or -1.
-func find_slot_with_tag(tag: String) -> int:
-	for i in inventory.size():
-		var def: Dictionary = Content.items.get(inventory[i], {})
-		if tag in def.get("tags", []):
-			return i
-	return -1
-
-
-func select_slot(index: int) -> void:
-	selected_slot = clampi(index, 0, INVENTORY_SIZE - 1)
-	changed.emit()
+func carrying_tag(tag: String) -> bool:
+	return carrying != "" and tag in Content.items.get(carrying, {}).get("tags", [])
 
 
 # --- Save file --------------------------------------------------------------------------
 
 func stats_to_dict() -> Dictionary:
-	return {"money": money, "energy": energy, "inventory": inventory.duplicate(), "selected_slot": selected_slot}
+	return {"money": money, "energy": energy, "carrying": carrying}
 
 
 func stats_from_dict(data: Dictionary) -> void:
 	money = int(data.get("money", money))
 	energy = float(data.get("energy", MAX_ENERGY))
-	inventory.clear()
-	for item_id in data.get("inventory", []):
-		if Content.items.has(String(item_id)):
-			inventory.append(String(item_id))
-	selected_slot = clampi(int(data.get("selected_slot", 0)), 0, INVENTORY_SIZE - 1)
+	var held := String(data.get("carrying", ""))
+	carrying = held if Content.items.has(held) else ""
 	changed.emit()
 
 

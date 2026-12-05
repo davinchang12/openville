@@ -14,8 +14,9 @@ const WorldItemScript := preload("res://core/world_item.gd")
 const NpcScript := preload("res://core/npc.gd")
 const CameraRigScript := preload("res://core/camera_rig.gd")
 const HudScript := preload("res://core/hud.gd")
+const DayNightScript := preload("res://core/day_night.gd")
 
-const DEFAULT_REGION := "jakarta"
+const DEFAULT_REGION := "bayport"
 const RESPAWN_SECONDS := 45.0
 
 var region: Dictionary = {}
@@ -24,6 +25,8 @@ var camera_rig: Node3D
 var hud: CanvasLayer
 var dynamic_root: Node3D
 var npc_root: Node3D
+var day_night: Node
+var city_cfg: Dictionary = {}
 
 var _dynamic_counter := 0
 var _respawn_queue: Array[Dictionary] = []  # {key, spawn, index, time}
@@ -40,8 +43,9 @@ func _ready() -> void:
 		push_error("No region found in res://content/regions")
 		return
 
+	city_cfg = region.get("city", {})
 	_setup_environment()
-	add_child(CityBuilder.build(region.get("city", {})))
+	add_child(CityBuilder.build(city_cfg, _spawn_points()))
 
 	dynamic_root = Node3D.new()
 	dynamic_root.name = "Dynamic"
@@ -62,6 +66,7 @@ func _ready() -> void:
 	hud = HudScript.new()
 	hud.name = "HUD"
 	hud.player = player
+	hud.day_night = day_night
 	add_child(hud)
 
 	GameState.reset_for_region()
@@ -84,37 +89,69 @@ func _choose_region() -> String:
 func _apply_device_profile() -> void:
 	var low_end := OS.has_feature("mobile") or OS.has_feature("web")
 	Engine.max_fps = 30 if low_end else 60
-	set_meta("shadows", not low_end)
 
 
 func _setup_environment() -> void:
+	var high := Materials.high_quality
 	var sky_material := ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = Color("5d93c9")
-	sky_material.sky_horizon_color = Color("cfe0ee")
-	sky_material.ground_bottom_color = Color("6b7a6a")
-	sky_material.ground_horizon_color = Color("cfe0ee")
+	sky_material.ground_bottom_color = Color("5b5a55")
+	sky_material.sun_angle_max = 20.0
 	var sky := Sky.new()
 	sky.sky_material = sky_material
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("aab8c8")
-	env.ambient_light_energy = 0.4
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	# No fog: it washes out the flat colors and costs fill rate on low-end devices.
-	env.fog_enabled = false
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX
+	env.glow_enabled = true
+	env.glow_intensity = 0.5
+	env.glow_bloom = 0.04
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 1.1
+	env.adjustment_contrast = 1.05
+	if high:
+		# "High" preset: soft contact shadows, bounce light and distance haze.
+		env.ssao_enabled = true
+		env.ssao_radius = 1.4
+		env.ssao_intensity = 2.0
+		env.ssil_enabled = true
+		env.fog_enabled = true
+		env.fog_light_color = Color("e9c4a6")
+		env.fog_density = 0.003
+		env.fog_aerial_perspective = 0.7
+		env.fog_sky_affect = 0.15
 	var world_env := WorldEnvironment.new()
 	world_env.environment = env
 	add_child(world_env)
 
 	var sun := DirectionalLight3D.new()
 	sun.name = "Sun"
-	sun.rotation_degrees = Vector3(-50, -35, 0)
-	sun.light_energy = 0.75
-	sun.shadow_enabled = get_meta("shadows", true)
-	sun.directional_shadow_max_distance = 60.0
+	sun.shadow_enabled = high or not (OS.has_feature("mobile") or OS.has_feature("web"))
+	sun.directional_shadow_max_distance = 120.0 if high else 50.0
+	sun.shadow_blur = 1.4
 	add_child(sun)
+
+	day_night = DayNightScript.new()
+	day_night.name = "DayNight"
+	add_child(day_night)
+	day_night.setup(sun, sky_material, env)
+	day_night.set_time(float(region.get("start_time", 16.5)))
+
+
+## Where the region places things; the city keeps poles, trees and parked scooters away.
+func _spawn_points() -> Array[Vector3]:
+	var points: Array[Vector3] = []
+	var spawns: Dictionary = region.get("spawns", {})
+	for entry in spawns.get("items", []) + spawns.get("vehicles", []):
+		points.append(Content.vec3(entry.get("pos")))
+	points.append(Content.vec3(spawns.get("player", {}).get("pos", [0, 0, 0])))
+	return points
+
+
+## Spawn heights in region data are relative to the ground (road or raised sidewalk).
+func on_ground(pos: Vector3) -> Vector3:
+	return pos + Vector3(0, CityBuilder.ground_height(city_cfg, pos), 0)
 
 
 # --- Spawning ---------------------------------------------------------------------------
@@ -133,11 +170,11 @@ func spawn_region_state() -> void:
 	var vehicle_spawns: Array = spawns.get("vehicles", [])
 	for i in vehicle_spawns.size():
 		var entry: Dictionary = vehicle_spawns[i]
-		spawn_vehicle(String(entry.get("vehicle", "")), Content.vec3(entry.get("pos")), deg_to_rad(float(entry.get("rot", 0))), "vehicle:%d" % i)
+		spawn_vehicle(String(entry.get("vehicle", "")), on_ground(Content.vec3(entry.get("pos"))), deg_to_rad(float(entry.get("rot", 0))), "vehicle:%d" % i)
 
 
 func _spawn_from_entry(entry: Dictionary, index: int) -> Node3D:
-	var node := spawn_item(String(entry.get("item", "")), Content.vec3(entry.get("pos")), "spawn:%d" % index, deg_to_rad(float(entry.get("rot", 0))))
+	var node := spawn_item(String(entry.get("item", "")), on_ground(Content.vec3(entry.get("pos"))), "spawn:%d" % index, deg_to_rad(float(entry.get("rot", 0))))
 	if node:
 		node.respawn = bool(entry.get("respawn", false))
 		node.spawn_data = entry
@@ -210,6 +247,7 @@ func _spawn_npcs() -> void:
 	var walk := float(cfg.get("sidewalk_width", 3.0))
 	var cell := block + road
 	var colors: Array = region.get("npc_colors", ["blue"])
+	var skins: Array = region.get("npc_skins", ["skin"])
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(cfg.get("seed", 1)) + 7
 	for n in int(region.get("npc_count", 20)):
@@ -220,15 +258,17 @@ func _spawn_npcs() -> void:
 		var z0 := bz * cell + road * 0.5 + lane
 		var x1 := (bx + 1) * cell - road * 0.5 - lane
 		var z1 := (bz + 1) * cell - road * 0.5 - lane
-		var points: Array[Vector3] = [Vector3(x0, 0, z0), Vector3(x1, 0, z0), Vector3(x1, 0, z1), Vector3(x0, 0, z1)]
+		var y := CityBuilder.CURB_HEIGHT
+		var points: Array[Vector3] = [Vector3(x0, y, z0), Vector3(x1, y, z0), Vector3(x1, y, z1), Vector3(x0, y, z1)]
 		var npc: Node3D = NpcScript.new()
-		npc.setup(points, rng.randi_range(0, 3), rng.randf_range(1.1, 1.8), String(colors[rng.randi() % colors.size()]), 1 if rng.randf() < 0.5 else -1)
+		npc.setup(points, rng.randi_range(0, 3), rng.randf_range(1.1, 1.8), String(colors[rng.randi() % colors.size()]), 1 if rng.randf() < 0.5 else -1,
+				String(skins[rng.randi() % skins.size()]), rng.randf() < 0.25)
 		npc_root.add_child(npc)
 
 
 func _place_player_at_start() -> void:
 	var start: Dictionary = region.get("spawns", {}).get("player", {})
-	player.global_position = Content.vec3(start.get("pos", [0, 0, 0]))
+	player.global_position = on_ground(Content.vec3(start.get("pos", [0, 0, 0])))
 	var angle := deg_to_rad(float(start.get("rot", 0)))
 	player.set_facing(angle)
 	camera_rig.yaw = angle
@@ -266,6 +306,7 @@ func build_save_data() -> Dictionary:
 		"saved_at": Time.get_datetime_string_from_system(true),
 		"player": {"pos": _vec_to_array(player.global_position), "rot": rad_to_deg(player.facing())},
 		"stats": GameState.stats_to_dict(),
+		"time_of_day": snappedf(day_night.time_of_day, 0.01),
 		"world": {"removed": removed, "added": added, "vehicles": vehicle_states},
 	}
 
@@ -311,6 +352,8 @@ func load_game() -> bool:
 	camera_rig.yaw = player.facing()
 	camera_rig.snap_to_target()
 	GameState.stats_from_dict(data.get("stats", {}))
+	if data.has("time_of_day"):
+		day_night.set_time(float(data["time_of_day"]))
 	GameState.notify(Content.t("loaded"))
 	return true
 

@@ -1,0 +1,278 @@
+{
+	"id": "jakarta.angkot",
+	"name": {
+		"en": "Angkot Minibus",
+		"id": "Angkot"
+	},
+	"description": {
+		"en": "A shared minibus that runs fixed routes around the city.",
+		"id": "Angkutan kota yang lewat trayek tetap."
+	},
+	"model": {
+		"parts": [
+			{
+				"type": "box",
+				"size": [
+					1.7,
+					1.45,
+					3.4
+				],
+				"color": "angkot_blue",
+				"offset": [
+					0,
+					1.15,
+					0.3
+				],
+				"material": "plastic"
+			},
+			{
+				"type": "box",
+				"size": [
+					1.66,
+					0.75,
+					0.9
+				],
+				"color": "angkot_blue",
+				"offset": [
+					0,
+					0.8,
+					-1.8
+				],
+				"material": "plastic"
+			},
+			{
+				"type": "box",
+				"size": [
+					1.56,
+					0.7,
+					0.06
+				],
+				"color": "glass",
+				"offset": [
+					0,
+					1.5,
+					-1.42
+				],
+				"rot": [
+					-28,
+					0,
+					0
+				]
+			},
+			{
+				"type": "box",
+				"size": [
+					0.04,
+					0.55,
+					2.7
+				],
+				"color": "glass",
+				"offset": [
+					-0.86,
+					1.5,
+					0.35
+				]
+			},
+			{
+				"type": "box",
+				"size": [
+					0.04,
+					0.55,
+					2.7
+				],
+				"color": "glass",
+				"offset": [
+					0.86,
+					1.5,
+					0.35
+				]
+			},
+			{
+				"type": "box",
+				"size": [
+					0.03,
+					0.14,
+					4.2
+				],
+				"color": "orange",
+				"offset": [
+					-0.86,
+					0.92,
+					-0.1
+				]
+			},
+			{
+				"type": "box",
+				"size": [
+					0.03,
+					0.14,
+					4.2
+				],
+				"color": "orange",
+				"offset": [
+					0.86,
+					0.92,
+					-0.1
+				]
+			},
+			{
+				"type": "box",
+				"size": [
+					0.03,
+					1.1,
+					0.85
+				],
+				"color": "dark",
+				"offset": [
+					0.87,
+					1.05,
+					-0.95
+				]
+			},
+			{
+				"type": "box",
+				"size": [
+					1.7,
+					0.08,
+					3.3
+				],
+				"color": "blue",
+				"offset": [
+					0,
+					1.9,
+					0.3
+				],
+				"material": "plastic"
+			},
+			{
+				"type": "cylinder",
+				"size": [
+					0.62,
+					0.22,
+					0.62
+				],
+				"color": "rubber",
+				"offset": [
+					-0.8,
+					0.31,
+					-1.5
+				],
+				"rot": [
+					0,
+					0,
+					90
+				]
+			},
+			{
+				"type": "cylinder",
+				"size": [
+					0.62,
+					0.22,
+					0.62
+				],
+				"color": "rubber",
+				"offset": [
+					0.8,
+					0.31,
+					-1.5
+				],
+				"rot": [
+					0,
+					0,
+					90
+				]
+			},
+			{
+				"type": "cylinder",
+				"size": [
+					0.62,
+					0.22,
+					0.62
+				],
+				"color": "rubber",
+				"offset": [
+					-0.8,
+					0.31,
+					1.4
+				],
+				"rot": [
+					0,
+					0,
+					90
+				]
+			},
+			{
+				"type": "cylinder",
+				"size": [
+					0.62,
+					0.22,
+					0.62
+				],
+				"color": "rubber",
+				"offset": [
+					0.8,
+					0.31,
+					1.4
+				],
+				"rot": [
+					0,
+					0,
+					90
+				]
+			},
+			{
+				"type": "box",
+				"size": [
+					0.3,
+					0.14,
+					0.05
+				],
+				"color": "headlight",
+				"offset": [
+					-0.55,
+					0.9,
+					-2.26
+				],
+				"material": "light"
+			},
+			{
+				"type": "box",
+				"size": [
+					0.3,
+					0.14,
+					0.05
+				],
+				"color": "headlight",
+				"offset": [
+					0.55,
+					0.9,
+					-2.26
+				],
+				"material": "light"
+			},
+			{
+				"type": "box",
+				"size": [
+					1.75,
+					0.18,
+					0.1
+				],
+				"color": "chrome",
+				"offset": [
+					0,
+					0.45,
+					-2.27
+				],
+				"material": "metal"
+			}
+		]
+	},
+	"max_speed": 17,
+	"acceleration": 4,
+	"braking": 10,
+	"steering": 1.4,
+	"seats": 10,
+	"rider_visible": false,
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

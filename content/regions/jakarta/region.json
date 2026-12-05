@@ -1,19 +1,19 @@
 {
 	"id": "jakarta",
 	"name": {
-		"en": "Jakarta (prototype block)",
-		"id": "Jakarta (blok prototipe)"
+		"en": "Jakarta (prototype district)",
+		"id": "Jakarta (distrik prototipe)"
 	},
 	"currency": {
-		"code": "IDR",
-		"symbol": "Rp",
-		"credit_value": 160,
-		"round_to": 500,
-		"thousands_sep": "."
+		"code": "USD",
+		"symbol": "$",
+		"credit_value": 1,
+		"round_to": 1,
+		"thousands_sep": ","
 	},
 	"driving_side": "left",
 	"traffic_light_compliance": 0.6,
-	"start_money": 300,
+	"start_money": 50,
 	"npc_count": 24,
 	"npc_colors": [
 		"red",
@@ -23,7 +23,9 @@
 		"white",
 		"wall_yellow",
 		"wall_teal",
-		"dark"
+		"dark",
+		"awning_green",
+		"sign_yellow"
 	],
 	"city": {
 		"seed": 1945,
@@ -32,20 +34,88 @@
 		"block_size": 40,
 		"road_width": 12,
 		"sidewalk_width": 3,
-		"building_height": [
-			5,
-			28
-		],
-		"park_chance": 0.15,
-		"building_colors": [
-			"wall_cream",
-			"wall_terracotta",
-			"wall_teal",
-			"wall_white",
-			"wall_grey",
-			"wall_yellow",
-			"wall_pink"
-		]
+		"park_chance": 0.08,
+		"buildings": {
+			"style": "ruko",
+			"floors": [
+				1,
+				3
+			],
+			"tower_chance": 0.6,
+			"wall_colors": [
+				"wall_sand",
+				"wall_mint",
+				"wall_yellow",
+				"wall_salmon",
+				"wall_sky",
+				"wall_white",
+				"wall_grey",
+				"wall_terracotta",
+				"wall_pink",
+				"wall_olive",
+				"wall_cream"
+			],
+			"awning_colors": [
+				"awning_blue",
+				"awning_green",
+				"awning_red",
+				"awning_orange",
+				"awning_yellow",
+				"stripe"
+			],
+			"sign_colors": [
+				[
+					"sign_red",
+					"white"
+				],
+				[
+					"sign_yellow",
+					"red"
+				],
+				[
+					"sign_blue",
+					"white"
+				],
+				[
+					"sign_green",
+					"white"
+				],
+				[
+					"white",
+					"red"
+				],
+				[
+					"dark",
+					"yellow"
+				]
+			],
+			"shop_names": [
+				"TOKO MAJU JAYA",
+				"WARUNG BU SRI",
+				"BENGKEL MOTOR",
+				"APOTEK SEHAT",
+				"LAUNDRY KILAT",
+				"FOTOKOPI 24 JAM",
+				"TOKO EMAS MULIA",
+				"RUMAH MAKAN PADANG",
+				"KONTER PULSA",
+				"MARTABAK BANGKA",
+				"TOKO BANGUNAN",
+				"SALON CANTIK",
+				"PERCETAKAN",
+				"BAKMI AYAM",
+				"SEMBAKO MURAH",
+				"SERVIS HP",
+				"SOTO BETAWI",
+				"TOKO KUE",
+				"WARTEG BAHARI",
+				"KEDAI KOPI",
+				"ES CENDOL",
+				"TOKO SEPATU",
+				"BENGKEL LAS",
+				"GROSIR PLASTIK"
+			]
+		}
 	},
 	"spawns": {
 		"player": {
@@ -163,7 +233,27 @@
 					60
 				],
 				"rot": 180
+			},
+			{
+				"vehicle": "jakarta.angkot",
+				"pos": [
+					3.0,
+					0,
+					70
+				],
+				"rot": 180
 			}
 		]
+	},
+	"npc_skins": [
+		"skin_light",
+		"skin_tan",
+		"skin_medium",
+		"skin_dark"
+	],
+	"start_time": 16.5,
+	"description": {
+		"en": "A Jakarta-inspired district: shophouses, street food carts and angkot minibuses.",
+		"id": "Distrik ala Jakarta: ruko, gerobak jajanan, dan angkot."
 	}
 }

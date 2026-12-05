@@ -1,0 +1,61 @@
+{
+	"id": "bayport.hot_dog",
+	"name": {
+		"en": "Hot Dog",
+		"id": "Hot Dog"
+	},
+	"model": {
+		"parts": [
+			{
+				"type": "capsule",
+				"size": [
+					0.07,
+					0.2,
+					0.07
+				],
+				"color": "bun",
+				"offset": [
+					0,
+					0.04,
+					0
+				],
+				"rot": [
+					0,
+					0,
+					90
+				]
+			},
+			{
+				"type": "capsule",
+				"size": [
+					0.04,
+					0.24,
+					0.04
+				],
+				"color": "sausage",
+				"offset": [
+					0,
+					0.06,
+					0
+				],
+				"rot": [
+					0,
+					0,
+					90
+				]
+			}
+		]
+	},
+	"tags": [
+		"pickable",
+		"edible"
+	],
+	"effects": {
+		"energy": 40
+	},
+	"economy": {
+		"price": 4
+	},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

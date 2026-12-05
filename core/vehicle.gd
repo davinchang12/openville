@@ -35,10 +35,8 @@ func display_name() -> String:
 	return Content.display_name(def)
 
 
-func get_prompt(_player: Node) -> String:
-	if driver:
-		return ""
-	return "[E] " + Content.t("ride", [display_name()])
+func can_interact(_player: Node) -> bool:
+	return driver == null
 
 
 func interact(player: Node) -> void:

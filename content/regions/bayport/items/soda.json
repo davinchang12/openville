@@ -1,0 +1,38 @@
+{
+	"id": "bayport.soda",
+	"name": {
+		"en": "Soda",
+		"id": "Minuman Soda"
+	},
+	"model": {
+		"parts": [
+			{
+				"type": "cylinder",
+				"size": [
+					0.07,
+					0.12,
+					0.07
+				],
+				"color": "soda_red",
+				"offset": [
+					0,
+					0.06,
+					0
+				],
+				"material": "metal"
+			}
+		]
+	},
+	"tags": [
+		"pickable",
+		"edible"
+	],
+	"effects": {
+		"energy": 15
+	},
+	"economy": {
+		"price": 2
+	},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

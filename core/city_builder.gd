@@ -1,5 +1,7 @@
 extends RefCounted
-## Builds a low-poly city grid from a region's "city" settings.
+## Builds the city from a region's "city" settings: roads with painted curbs and crossings,
+## raised sidewalks, rows of shophouses around every block, power lines, trees and parked
+## scooters.
 ##
 ## The layout is deterministic (seeded), so every player with the same region data gets the
 ## same city. That is what lets save files store only *changes* instead of the whole world.
@@ -7,13 +9,37 @@ extends RefCounted
 ## Grid: roads are centered on x/z = i * cell (cell = block_size + road_width). Block (i, j)
 ## spans [i * cell + road/2, (i + 1) * cell - road/2] on each axis.
 
+const MeshBatcher := preload("res://core/mesh_batcher.gd")
+const StreetKit := preload("res://core/street_kit.gd")
 
-static func build(cfg: Dictionary) -> Node3D:
+const CURB_HEIGHT := 0.15
+
+
+## Height of the walkable surface at a position: sidewalks are raised, roads are not.
+static func ground_height(cfg: Dictionary, pos: Vector3) -> float:
+	var block := float(cfg.get("block_size", 40.0))
+	var road := float(cfg.get("road_width", 12.0))
+	var cell := block + road
+	var fx := pos.x - road * 0.5
+	var fz := pos.z - road * 0.5
+	var ix := floori(fx / cell)
+	var iz := floori(fz / cell)
+	if ix < -1 or iz < -1 or ix > int(cfg.get("blocks_x", 3)) or iz > int(cfg.get("blocks_z", 3)):
+		return 0.0
+	if fx - ix * cell <= block and fz - iz * cell <= block:
+		return CURB_HEIGHT
+	return 0.0
+
+
+static func build(cfg: Dictionary, avoid: Array[Vector3] = []) -> Node3D:
 	var root := Node3D.new()
 	root.name = "City"
 	var collision := StaticBody3D.new()
 	collision.name = "CityCollision"
 	root.add_child(collision)
+	var labels := Node3D.new()
+	labels.name = "Signs"
+	root.add_child(labels)
 
 	var blocks_x := int(cfg.get("blocks_x", 3))
 	var blocks_z := int(cfg.get("blocks_z", 3))
@@ -21,143 +47,273 @@ static func build(cfg: Dictionary) -> Node3D:
 	var road := float(cfg.get("road_width", 12.0))
 	var walk := float(cfg.get("sidewalk_width", 3.0))
 	var cell := block + road
-	var heights: Array = cfg.get("building_height", [5, 25])
-	var colors: Array = cfg.get("building_colors", ["wall_cream"])
-	var park_chance := float(cfg.get("park_chance", 0.15))
+	var style: Dictionary = cfg.get("buildings", {})
+	var park_chance := float(cfg.get("park_chance", 0.1))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(cfg.get("seed", 1))
 
-	# Ground: asphalt under the whole grid, grass beyond it. One collider for everything.
-	var min_xz := -road * 0.5
-	var max_x := blocks_x * cell + road * 0.5
-	var max_z := blocks_z * cell + road * 0.5
-	var margin := 40.0
+	# --- Ground, roads, sidewalks ---------------------------------------------------------
+	var ground := MeshBatcher.new()
+	var g := StreetKit.new(ground, collision, labels, rng, style)
+	# The playable grid is surrounded by a ring of "edge" blocks (buildings facing inward),
+	# so the city never ends in an empty field.
+	var min_xz := -cell + road * 0.5
+	var max_x := (blocks_x + 1) * cell - road * 0.5
+	var max_z := (blocks_z + 1) * cell - road * 0.5
+	var margin := 30.0
 	var size_x := max_x - min_xz
 	var size_z := max_z - min_xz
-	var center := Vector3((min_xz + max_x) * 0.5, -0.05, (min_xz + max_z) * 0.5)
-	_box(root, center + Vector3(0, -0.01, 0), Vector3(size_x + margin * 2, 0.1, size_z + margin * 2), "grass")
-	_box(root, center, Vector3(size_x, 0.1, size_z), "asphalt")
-	_collider(collision, center + Vector3(0, -0.45, 0), Vector3(size_x + margin * 2, 1.0, size_z + margin * 2))
-	# Invisible walls at the edge of the grass so nobody falls off the world.
+	var center := Vector3((min_xz + max_x) * 0.5, 0, (min_xz + max_z) * 0.5)
+	g.add("box", Vector3(size_x + margin * 2, 0.1, size_z + margin * 2), center + Vector3(0, -0.07, 0), "grass", "foliage")
+	g.add("box", Vector3(size_x, 0.1, size_z), center + Vector3(0, -0.05, 0), "asphalt", "asphalt")
+	g.solid(Vector3(size_x + margin * 2, 1.0, size_z + margin * 2), center + Vector3(0, -0.5, 0))
 	var wall_h := 6.0
 	var outer_x := size_x + margin * 2
 	var outer_z := size_z + margin * 2
-	_collider(collision, center + Vector3(0, wall_h * 0.5, outer_z * 0.5), Vector3(outer_x, wall_h, 1))
-	_collider(collision, center + Vector3(0, wall_h * 0.5, -outer_z * 0.5), Vector3(outer_x, wall_h, 1))
-	_collider(collision, center + Vector3(outer_x * 0.5, wall_h * 0.5, 0), Vector3(1, wall_h, outer_z))
-	_collider(collision, center + Vector3(-outer_x * 0.5, wall_h * 0.5, 0), Vector3(1, wall_h, outer_z))
+	g.solid(Vector3(outer_x, wall_h, 1), center + Vector3(0, wall_h * 0.5, outer_z * 0.5))
+	g.solid(Vector3(outer_x, wall_h, 1), center + Vector3(0, wall_h * 0.5, -outer_z * 0.5))
+	g.solid(Vector3(1, wall_h, outer_z), center + Vector3(outer_x * 0.5, wall_h * 0.5, 0))
+	g.solid(Vector3(1, wall_h, outer_z), center + Vector3(-outer_x * 0.5, wall_h * 0.5, 0))
 
-	for ix in blocks_x:
-		for iz in blocks_z:
+	for ix in range(-1, blocks_x + 1):
+		for iz in range(-1, blocks_z + 1):
 			var x0 := ix * cell + road * 0.5
 			var z0 := iz * cell + road * 0.5
-			# Sidewalk: a thin visual slab. It has no collider of its own, so walking and
-			# driving onto it is seamless (no curb to get stuck on).
-			_box(root, Vector3(x0 + block * 0.5, 0.03, z0 + block * 0.5), Vector3(block, 0.06, block), "sidewalk")
-			var inner := block - walk * 2.0
+			var mid := Vector3(x0 + block * 0.5, 0, z0 + block * 0.5)
+			g.add("box", Vector3(block, CURB_HEIGHT, block), mid + Vector3(0, CURB_HEIGHT * 0.5, 0), "sidewalk", "concrete")
+			_sidewalk_collision(collision, x0, z0, block)
+			_painted_curb(g, x0, z0, block, String(style.get("curb", "painted")) == "painted")
+	_road_markings(g, blocks_x, blocks_z, cell, road)
+	_skyline(g, rng, center, maxf(size_x, size_z))
+	root.add_child(ground.build("Ground"))
+
+	# --- Blocks: one mesh per block so off-screen blocks are culled -------------------------
+	var names: Array = style.get("shop_names", ["SHOP"]).duplicate()
+	var name_index := 0
+	var floors: Array = style.get("floors", [1, 3])
+	for ix in range(-1, blocks_x + 1):
+		for iz in range(-1, blocks_z + 1):
+			var batch := MeshBatcher.new()
+			var kit := StreetKit.new(batch, collision, labels, rng, style)
+			var x0 := ix * cell + road * 0.5
+			var z0 := iz * cell + road * 0.5
 			var ix0 := x0 + walk
 			var iz0 := z0 + walk
-			if rng.randf() < park_chance:
-				_box(root, Vector3(ix0 + inner * 0.5, 0.07, iz0 + inner * 0.5), Vector3(inner, 0.04, inner), "grass")
-				for t in 6:
-					var pos := Vector3(ix0 + rng.randf_range(3, inner - 3), 0, iz0 + rng.randf_range(3, inner - 3))
-					_tree(root, collision, pos, rng.randf_range(0.8, 1.3))
+			var inner := block - walk * 2.0
+			var ring := ix < 0 or iz < 0 or ix >= blocks_x or iz >= blocks_z
+			if ring:
+				name_index = _edge_block(kit, rng, ix, iz, blocks_x, blocks_z, ix0, iz0, inner, floors, names, name_index)
+				root.add_child(batch.build("Edge_%d_%d" % [ix, iz]))
 				continue
-			# Split the block into lots, each with one building.
-			var lots_x := rng.randi_range(2, 3)
-			var lots_z := rng.randi_range(2, 3)
-			var lot_w := inner / lots_x
-			var lot_d := inner / lots_z
-			for lx in lots_x:
-				for lz in lots_z:
-					var gap := 0.6
-					var w := lot_w - gap
-					var d := lot_d - gap
-					var h := rng.randf_range(float(heights[0]), float(heights[1]))
-					var base := Vector3(ix0 + lot_w * (lx + 0.5), 0, iz0 + lot_d * (lz + 0.5))
-					var wall := String(colors[rng.randi() % colors.size()])
-					_box(root, base + Vector3(0, h * 0.5, 0), Vector3(w, h, d), wall)
-					_box(root, base + Vector3(0, h + 0.15, 0), Vector3(w + 0.3, 0.3, d + 0.3), "roof")
-					# A dark band at street level reads as shop fronts from a distance.
-					_box(root, base + Vector3(0, 1.4, 0), Vector3(w + 0.02, 1.6, d + 0.02), "glass")
-					_collider(collision, base + Vector3(0, h * 0.5, 0), Vector3(w, h, d))
-
-	_road_markings(root, blocks_x, blocks_z, cell, road)
+			if rng.randf() < park_chance:
+				kit.add("box", Vector3(inner, 0.04, inner), Vector3(ix0 + inner * 0.5, CURB_HEIGHT + 0.02, iz0 + inner * 0.5), "grass", "foliage")
+				for t in 6:
+					kit.tree(Vector3(ix0 + rng.randf_range(3, inner - 3), CURB_HEIGHT, iz0 + rng.randf_range(3, inner - 3)))
+			else:
+				var depth := 12.0
+				# Rows on all four sides. North/south rows run the full width; east/west rows
+				# fill the gap between them.
+				var rows := [
+					{"start": Vector3(ix0, 0, iz0), "dir": Vector3.RIGHT, "yaw": 0.0, "length": inner},
+					{"start": Vector3(ix0 + inner, 0, iz0 + inner), "dir": Vector3.LEFT, "yaw": 180.0, "length": inner},
+					{"start": Vector3(ix0, 0, iz0 + inner - depth), "dir": Vector3.BACK * -1.0, "yaw": 90.0, "length": inner - depth * 2.0},
+					{"start": Vector3(ix0 + inner, 0, iz0 + depth), "dir": Vector3.BACK, "yaw": -90.0, "length": inner - depth * 2.0},
+				]
+				for row in rows:
+					var length: float = row["length"]
+					var count := maxi(1, int(round(length / 5.6)))
+					var w := length / count
+					for k in count:
+						var pos: Vector3 = row["start"] + row["dir"] * (w * (k + 0.5))
+						pos.y = CURB_HEIGHT
+						kit.push(StreetKit.at(pos, row["yaw"]))
+						# The first and last shophouse of the long rows stand on a corner: their
+						# side wall faces a street, so it gets windows and a side shop too.
+						var corner: bool = row["yaw"] == 0.0 or row["yaw"] == 180.0
+						kit.ruko(w, rng.randi_range(int(floors[0]), int(floors[1])), String(names[name_index % names.size()]),
+								corner and k == 0, corner and k == count - 1)
+						name_index += 1
+						kit.pop()
+				var core := inner - depth * 2.0
+				if core > 2.0 and rng.randf() < float(style.get("tower_chance", 0.6)):
+					kit.push(StreetKit.at(Vector3(ix0 + inner * 0.5, CURB_HEIGHT, iz0 + inner * 0.5)))
+					kit.tower(Vector3(core - 0.5, rng.randf_range(14, 34), core - 0.5))
+					kit.pop()
+			_street_furniture(kit, rng, x0, z0, block, walk, avoid)
+			root.add_child(batch.build("Block_%d_%d" % [ix, iz]))
 	return root
 
 
-static func _box(parent: Node3D, pos: Vector3, size: Vector3, color_name: String) -> MeshInstance3D:
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	var instance := MeshInstance3D.new()
-	instance.mesh = mesh
-	instance.material_override = Content.material(color_name)
-	instance.position = pos
-	parent.add_child(instance)
-	return instance
+## Edge blocks: a full row of shophouses facing the playable grid, taller buildings behind.
+static func _edge_block(kit: StreetKit, rng: RandomNumberGenerator, ix: int, iz: int, blocks_x: int, blocks_z: int,
+		ix0: float, iz0: float, inner: float, floors: Array, names: Array, name_index: int) -> int:
+	var row := {}
+	if ix == -1 and iz >= 0 and iz < blocks_z:
+		row = {"start": Vector3(ix0 + inner, 0, iz0), "dir": Vector3.BACK, "yaw": -90.0}
+	elif ix == blocks_x and iz >= 0 and iz < blocks_z:
+		row = {"start": Vector3(ix0, 0, iz0 + inner), "dir": Vector3.FORWARD, "yaw": 90.0}
+	elif iz == -1 and ix >= 0 and ix < blocks_x:
+		row = {"start": Vector3(ix0 + inner, 0, iz0 + inner), "dir": Vector3.LEFT, "yaw": 180.0}
+	elif iz == blocks_z and ix >= 0 and ix < blocks_x:
+		row = {"start": Vector3(ix0, 0, iz0), "dir": Vector3.RIGHT, "yaw": 0.0}
+	if not row.is_empty():
+		var count := maxi(1, int(round(inner / 5.6)))
+		var w := inner / count
+		for k in count:
+			var pos: Vector3 = row["start"] + row["dir"] * (w * (k + 0.5))
+			pos.y = CURB_HEIGHT
+			kit.push(StreetKit.at(pos, row["yaw"]))
+			kit.ruko(w, rng.randi_range(int(floors[0]), int(floors[1])), String(names[name_index % names.size()]))
+			name_index += 1
+			kit.pop()
+	# Taller buildings fill the rest of the block (behind the row, or the whole corner block).
+	var spots := [Vector3(0.3, 0, 0.3), Vector3(0.72, 0, 0.3), Vector3(0.3, 0, 0.72), Vector3(0.72, 0, 0.72)]
+	for spot in spots:
+		var p := Vector3(ix0 + inner * spot.x, CURB_HEIGHT, iz0 + inner * spot.z)
+		# Leave the street-facing row clear.
+		if not row.is_empty():
+			var facade: Vector3 = row["start"]
+			var normal := Vector3(-row["dir"].z, 0, row["dir"].x)  # points into the block
+			if (p - facade).dot(normal) < 15.0:
+				continue
+		kit.push(StreetKit.at(p))
+		kit.tower(Vector3(rng.randf_range(9, 13), rng.randf_range(12, 40), rng.randf_range(9, 13)))
+		kit.pop()
+	return name_index
 
 
-static func _collider(body: StaticBody3D, pos: Vector3, size: Vector3) -> void:
-	var shape := BoxShape3D.new()
-	shape.size = size
-	var node := CollisionShape3D.new()
-	node.shape = shape
-	node.position = pos
-	body.add_child(node)
+## Distant towers all around, so the horizon reads as a big city. Visual only.
+static func _skyline(g: StreetKit, rng: RandomNumberGenerator, center: Vector3, city_size: float) -> void:
+	for i in 70:
+		var angle := rng.randf() * TAU
+		var distance := city_size * 0.8 + rng.randf_range(40, 240)
+		var pos := center + Vector3(cos(angle), 0, sin(angle)) * distance
+		var size := Vector3(rng.randf_range(16, 32), rng.randf_range(25, 110), rng.randf_range(16, 32))
+		var tone := Color.from_hsv(0.58 + rng.randf_range(-0.04, 0.04), rng.randf_range(0.06, 0.18), rng.randf_range(0.5, 0.78))
+		g.add("box", size, pos + Vector3(0, size.y * 0.5, 0), tone, "glass")
+		var floors := int(size.y / 6.0)
+		for f in floors:
+			if rng.randf() < 0.5:
+				g.add("box", size + Vector3(0.1, -size.y + 1.2, 0.1), pos + Vector3(0, 3.0 + f * 6.0, 0), "glass", "window")
 
 
-static func _tree(parent: Node3D, collision: StaticBody3D, pos: Vector3, scale_factor: float) -> void:
-	var trunk := CylinderMesh.new()
-	trunk.top_radius = 0.15 * scale_factor
-	trunk.bottom_radius = 0.2 * scale_factor
-	trunk.height = 2.2 * scale_factor
-	trunk.radial_segments = 6
-	var trunk_node := MeshInstance3D.new()
-	trunk_node.mesh = trunk
-	trunk_node.material_override = Content.material("trunk")
-	trunk_node.position = pos + Vector3(0, trunk.height * 0.5, 0)
-	parent.add_child(trunk_node)
-	var crown := SphereMesh.new()
-	crown.radius = 1.4 * scale_factor
-	crown.height = 2.4 * scale_factor
-	crown.radial_segments = 8
-	crown.rings = 4
-	var crown_node := MeshInstance3D.new()
-	crown_node.mesh = crown
-	crown_node.material_override = Content.material("leaf")
-	crown_node.position = pos + Vector3(0, trunk.height + 0.8 * scale_factor, 0)
-	parent.add_child(crown_node)
-	_collider(collision, pos + Vector3(0, 1.0, 0), Vector3(0.4, 2.0, 0.4) * scale_factor)
+## Raised sidewalk collision with sloped edges, so people and vehicles roll up the curb
+## instead of getting stuck on a 15 cm step.
+static func _sidewalk_collision(body: StaticBody3D, x0: float, z0: float, block: float) -> void:
+	var slope := 0.35
+	var top := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(block - slope * 2, CURB_HEIGHT, block - slope * 2)
+	top.shape = box
+	top.position = Vector3(x0 + block * 0.5, CURB_HEIGHT * 0.5, z0 + block * 0.5)
+	body.add_child(top)
+	var x1 := x0 + block
+	var z1 := z0 + block
+	var h := CURB_HEIGHT
+	var wedges := [
+		[Vector3(x0, 0, z0), Vector3(x1, 0, z0), Vector3(x0 + slope, h, z0 + slope), Vector3(x1 - slope, h, z0 + slope), Vector3(x0 + slope, 0, z0 + slope), Vector3(x1 - slope, 0, z0 + slope)],
+		[Vector3(x0, 0, z1), Vector3(x1, 0, z1), Vector3(x0 + slope, h, z1 - slope), Vector3(x1 - slope, h, z1 - slope), Vector3(x0 + slope, 0, z1 - slope), Vector3(x1 - slope, 0, z1 - slope)],
+		[Vector3(x0, 0, z0), Vector3(x0, 0, z1), Vector3(x0 + slope, h, z0 + slope), Vector3(x0 + slope, h, z1 - slope), Vector3(x0 + slope, 0, z0 + slope), Vector3(x0 + slope, 0, z1 - slope)],
+		[Vector3(x1, 0, z0), Vector3(x1, 0, z1), Vector3(x1 - slope, h, z0 + slope), Vector3(x1 - slope, h, z1 - slope), Vector3(x1 - slope, 0, z0 + slope), Vector3(x1 - slope, 0, z1 - slope)],
+	]
+	for points in wedges:
+		var shape := ConvexPolygonShape3D.new()
+		shape.points = PackedVector3Array(points)
+		var node := CollisionShape3D.new()
+		node.shape = shape
+		body.add_child(node)
 
 
-## Dashed center lines drawn with one MultiMesh: thousands of dashes, a single draw call.
-static func _road_markings(root: Node3D, blocks_x: int, blocks_z: int, cell: float, road: float) -> void:
-	var dash := BoxMesh.new()
-	dash.size = Vector3(0.15, 0.02, 2.0)
-	var spacing := 5.0
-	var transforms: Array[Transform3D] = []
+static func _painted_curb(g: StreetKit, x0: float, z0: float, block: float, painted: bool) -> void:
+	var segments := int(block)
+	var step := block / segments
+	for k in segments:
+		var c := ("white" if k % 2 == 0 else "dark") if painted else "concrete"
+		var t := x0 + step * (k + 0.5)
+		var u := z0 + step * (k + 0.5)
+		g.add("box", Vector3(step, 0.17, 0.2), Vector3(t, 0.085, z0 + 0.1), c, "concrete")
+		g.add("box", Vector3(step, 0.17, 0.2), Vector3(t, 0.085, z0 + block - 0.1), c, "concrete")
+		g.add("box", Vector3(0.2, 0.17, step), Vector3(x0 + 0.1, 0.085, u), c, "concrete")
+		g.add("box", Vector3(0.2, 0.17, step), Vector3(x0 + block - 0.1, 0.085, u), c, "concrete")
+
+
+static func _road_markings(g: StreetKit, blocks_x: int, blocks_z: int, cell: float, road: float) -> void:
 	var length_x := blocks_x * cell
 	var length_z := blocks_z * cell
+	var spacing := 5.0
 	for i in blocks_x + 1:
 		var z := road * 0.5
 		while z < length_z - road * 0.5:
-			if fposmod(z, cell) > road * 0.5 and fposmod(z, cell) < cell - road * 0.5:
-				transforms.append(Transform3D(Basis(), Vector3(i * cell, 0.01, z)))
+			if fposmod(z, cell) > road * 0.5 + 4.0 and fposmod(z, cell) < cell - road * 0.5 - 1.0:
+				g.add("box", Vector3(0.14, 0.012, 2.4), Vector3(i * cell, 0.006, z), "road_line", "paint")
 			z += spacing
 	for j in blocks_z + 1:
 		var x := road * 0.5
 		while x < length_x - road * 0.5:
-			if fposmod(x, cell) > road * 0.5 and fposmod(x, cell) < cell - road * 0.5:
-				transforms.append(Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(x, 0.01, j * cell)))
+			if fposmod(x, cell) > road * 0.5 + 4.0 and fposmod(x, cell) < cell - road * 0.5 - 1.0:
+				g.add("box", Vector3(2.4, 0.012, 0.14), Vector3(x, 0.006, j * cell), "road_line", "paint")
 			x += spacing
-	var multimesh := MultiMesh.new()
-	multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	multimesh.mesh = dash
-	multimesh.instance_count = transforms.size()
-	for k in transforms.size():
-		multimesh.set_instance_transform(k, transforms[k])
-	var node := MultiMeshInstance3D.new()
-	node.name = "RoadMarkings"
-	node.multimesh = multimesh
-	node.material_override = Content.material("road_line")
-	root.add_child(node)
+	# Zebra crossings next to every intersection.
+	var stripes := int((road - 1.2) / 1.0)
+	for i in blocks_x + 1:
+		for j in blocks_z:
+			var z := j * cell + road * 0.5 + 2.0
+			for k in stripes:
+				g.add("box", Vector3(0.6, 0.012, 3.0), Vector3(i * cell - road * 0.5 + 1.1 + k, 0.007, z), "white", "paint")
+	for j in blocks_z + 1:
+		for i in blocks_x:
+			var x := i * cell + road * 0.5 + 2.0
+			for k in stripes:
+				g.add("box", Vector3(3.0, 0.012, 0.6), Vector3(x, 0.007, j * cell - road * 0.5 + 1.1 + k), "white", "paint")
+
+
+static func _clear_of(pos: Vector3, avoid: Array[Vector3], radius: float) -> bool:
+	for a in avoid:
+		if Vector2(a.x - pos.x, a.z - pos.z).length() < radius:
+			return false
+	return true
+
+
+## Power poles and cables along the south and west edges, trees along the north and east
+## edges, and scooters parked at the curb.
+static func _street_furniture(kit: StreetKit, rng: RandomNumberGenerator, x0: float, z0: float, block: float, walk: float, avoid: Array[Vector3]) -> void:
+	var h := CURB_HEIGHT
+	var edges := [
+		{"from": Vector3(x0 + 3, h, z0 + 0.5), "to": Vector3(x0 + block - 3, h, z0 + 0.5), "facade": Vector3(0, 0, walk - 0.5)},
+		{"from": Vector3(x0 + 0.5, h, z0 + block - 3), "to": Vector3(x0 + 0.5, h, z0 + 3), "facade": Vector3(walk - 0.5, 0, 0)},
+	]
+	for edge in edges:
+		var a: Vector3 = edge["from"]
+		var b: Vector3 = edge["to"]
+		var poles: Array[Vector3] = []
+		for k in 3:
+			var p := a.lerp(b, k / 2.0)
+			if _clear_of(p, avoid, 2.5):
+				kit.power_pole(p)
+				poles.append(p)
+		var along := (b - a).normalized()
+		var across := Vector3(-along.z, 0, along.x)
+		for k in poles.size() - 1:
+			kit.pole_cables(poles[k], poles[k + 1], across)
+		for p in poles:
+			kit.street_lamp(p, -(edge["facade"] as Vector3).normalized())
+		var drops := int(kit.style.get("service_drops", 2))
+		for p in poles:
+			for k in drops:
+				var target: Vector3 = p + edge["facade"] + along * rng.randf_range(-4.0, 4.0)
+				target.y = rng.randf_range(4.4, 5.4)
+				kit.cable(p + Vector3(0, 7.0, 0), target, 0.4, 0.02)
+	# Trees near the curb on the other two edges.
+	for k in 3:
+		var tree_spots := [Vector3(x0 + 8 + k * 12, h, z0 + block - 1.0), Vector3(x0 + block - 1.0, h, z0 + 8 + k * 12)]
+		for spot in tree_spots:
+			if rng.randf() < 0.55 and _clear_of(spot, avoid, 2.5):
+				kit.tree(spot)
+	# Scooters parked at the curb in small groups.
+	for k in rng.randi_range(1, 3):
+		var south := rng.randf() < 0.5
+		var start := Vector3(x0 + rng.randf_range(4, block - 8), h, z0 + 1.4) if south else Vector3(x0 + 1.4, h, z0 + rng.randf_range(4, block - 8))
+		for j in rng.randi_range(2, 4):
+			var pos := start + (Vector3(0.9 * j, 0, 0) if south else Vector3(0, 0, 0.9 * j))
+			if _clear_of(pos, avoid, 3.0):
+				kit.parked_scooter(pos, (25.0 if south else -65.0) + rng.randf_range(-8, 8))

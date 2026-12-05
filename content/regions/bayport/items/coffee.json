@@ -1,0 +1,53 @@
+{
+	"id": "bayport.coffee",
+	"name": {
+		"en": "Coffee",
+		"id": "Kopi"
+	},
+	"model": {
+		"parts": [
+			{
+				"type": "cylinder",
+				"size": [
+					0.08,
+					0.13,
+					0.08
+				],
+				"color": "cup_white",
+				"offset": [
+					0,
+					0.065,
+					0
+				],
+				"material": "plastic"
+			},
+			{
+				"type": "cylinder",
+				"size": [
+					0.085,
+					0.02,
+					0.085
+				],
+				"color": "dark",
+				"offset": [
+					0,
+					0.135,
+					0
+				],
+				"material": "plastic"
+			}
+		]
+	},
+	"tags": [
+		"pickable",
+		"edible"
+	],
+	"effects": {
+		"energy": 25
+	},
+	"economy": {
+		"price": 3
+	},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

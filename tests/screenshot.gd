@@ -1,58 +1,115 @@
 extends Node
-## Captures screenshots for docs/PRs. Needs a real renderer (not --headless):
-##   godot --path . res://tests/screenshot.tscn -- --out=/tmp/shots
+## Captures screenshots for docs and PRs. Needs a real renderer (not --headless):
+##   godot --path . res://tests/screenshot.tscn -- --out=/tmp/shots [--quality=low]
 var _out := "user://screenshots"
+var _prefix := ""
+
 
 func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--out="):
 			_out = arg.trim_prefix("--out=")
+		elif arg == "--quality=low":
+			_prefix = "low_"
 	DirAccess.make_dir_recursive_absolute(_out)
 	_run.call_deferred()
 
-func _shot(name: String) -> void:
-	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png(_out + "/" + name + ".png")
-	print("saved ", name)
+
+func _shot(shot_name: String) -> void:
+	for i in 3:
+		await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(_out + "/" + _prefix + shot_name + ".png")
+	print("saved ", _prefix, shot_name)
+
+
+func _wait(frames: int) -> void:
+	for i in frames:
+		await get_tree().physics_frame
+
 
 func _run() -> void:
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	get_tree().root.add_child(main)
 	var player = main.player
 	var rig = main.camera_rig
-	for i in 30: await get_tree().process_frame
-	# 1: start position, looking down the street toward the bakso cart.
-	rig.yaw = 0.0
-	rig.pitch = -0.25
-	for i in 30: await get_tree().process_frame
-	await _shot("01_start")
-	# 2: at the bakso cart with the buy prompt.
-	player.global_position = Vector3(5.6, 0, 17.5)
-	player.set_facing(deg_to_rad(-60))
-	rig.yaw = deg_to_rad(-120)
-	rig.pitch = -0.3
+	var clock = main.day_night
+	clock.paused = true
+	clock.set_time(17.0)
+	await _wait(20)
+
+	# 1: street level near the start, golden hour.
+	player.global_position = Vector3(1.5, 0, 24)
+	player.set_facing(0.0)
+	rig.yaw = deg_to_rad(-8)
+	rig.pitch = -0.12
 	rig.snap_to_target()
-	for i in 20: await get_tree().physics_frame
+	await _wait(30)
+	await _shot("01_street")
+
+	# 2: at the bakso cart: it glows softly and the seller calls out.
+	player.global_position = Vector3(6.2, 0.15, 17.2)
+	player.set_facing(deg_to_rad(-90))
+	rig.yaw = deg_to_rad(-130)
+	rig.pitch = -0.25
+	rig.snap_to_target()
+	await _wait(25)
+	player.update_focus()
+	await _wait(5)
 	await _shot("02_bakso_cart")
+
+	# 2b: carrying a parcel.
+	var box
+	for item in get_tree().get_nodes_in_group("world_item"):
+		if item.item_id == "base.parcel_box":
+			box = item
+	player.global_position = box.global_position + Vector3(-1, 0, 0)
+	player.update_focus()
+	player.focus.interact(player)
+	player.global_position = Vector3(5.4, 0.15, 33.0)
+	player.set_facing(deg_to_rad(180))
+	rig.yaw = deg_to_rad(150)
+	rig.pitch = -0.2
+	rig.snap_to_target()
+	await _wait(25)
+	await _shot("02b_carrying")
+	player.drop_carried()
+	if _prefix != "":
+		get_tree().quit()
+		return
+
 	# 3: riding the scooter.
 	var scooter
 	for v in get_tree().get_nodes_in_group("vehicle"):
-		if v.vehicle_id == "base.scooter": scooter = v
+		if v.vehicle_id == "base.scooter":
+			scooter = v
+	GameState.earn(80)  # shows the money corner, like after a delivery
 	player.global_position = scooter.global_position + Vector3(-1, 0, 0)
 	player.enter_vehicle(scooter)
 	Input.action_press("move_forward")
-	for i in 70: await get_tree().physics_frame
+	await _wait(50)
 	Input.action_release("move_forward")
-	for i in 10: await get_tree().physics_frame
+	await _wait(25)
 	await _shot("03_riding")
-	# 4: overview from above with a free camera.
 	player.exit_vehicle()
+
+	# 4: the same street at night.
+	clock.set_time(20.5)
+	player.global_position = Vector3(1.5, 0, 24)
+	player.set_facing(0.0)
+	rig.yaw = deg_to_rad(-8)
+	rig.pitch = -0.12
+	rig.snap_to_target()
+	await _wait(30)
+	await _shot("04_night")
+
+	# 5: aerial overview in the afternoon.
+	clock.set_time(16.0)
 	var cam := Camera3D.new()
 	main.add_child(cam)
-	cam.global_position = Vector3(-30, 55, -30)
-	cam.look_at(Vector3(60, 0, 60))
-	cam.far = 400.0
+	cam.global_position = Vector3(-35, 70, -35)
+	cam.look_at(Vector3(70, 0, 70))
+	cam.far = 500.0
 	cam.make_current()
-	for i in 10: await get_tree().process_frame
-	await _shot("04_overview")
+	await _wait(10)
+	await _shot("05_overview")
 	get_tree().quit()

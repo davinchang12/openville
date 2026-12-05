@@ -7,7 +7,7 @@ Everything in `content/` (item, vehicle and region definitions, palette, UI text
 
 Individual content files may instead declare `"license": "CC0-1.0"` (public domain dedication) in their JSON.
 
-Credit goes to the author named in each file's `author` field and to the Kota contributors.
+Credit goes to the author named in each file's `author` field and to the Openville contributors.
 
 ## Rules for contributed content
 

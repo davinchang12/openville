@@ -212,8 +212,12 @@
 		"sells": [
 			"jakarta.bakso",
 			"base.water_bottle"
-		]
+		],
+		"speaker": {
+			"en": "Bakso seller",
+			"id": "Tukang bakso"
+		}
 	},
 	"license": "CC-BY-4.0",
-	"author": "kota-contributors"
+	"author": "openville-contributors"
 }

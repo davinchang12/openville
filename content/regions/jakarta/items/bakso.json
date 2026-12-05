@@ -90,8 +90,8 @@
 		"energy": 40
 	},
 	"economy": {
-		"price": 100
+		"price": 3
 	},
 	"license": "CC-BY-4.0",
-	"author": "kota-contributors"
+	"author": "openville-contributors"
 }

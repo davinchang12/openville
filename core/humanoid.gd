@@ -1,0 +1,129 @@
+extends Node3D
+## A low-poly person with realistic proportions and simple procedural animation
+## (walk cycle, idle breathing, sitting and riding poses). Faces -Z.
+##
+## Limbs hang from pivot nodes at the hips and shoulders, so swinging a pivot moves the
+## whole limb naturally.
+
+var shirt := "blue"
+var pants := "denim"
+var skin := "skin"
+var hair := "hair"
+var hijab := false
+
+var pose := "stand"  # stand, sit, ride
+## Arms held forward, holding something in front of the chest.
+var carrying := false:
+	set(value):
+		carrying = value
+		set_pose(pose)
+var _phase := 0.0
+var _hips: Array[Node3D] = []
+var _knees: Array[Node3D] = []
+var _shoulders: Array[Node3D] = []
+var _torso: Node3D
+var _pelvis: Node3D
+
+
+func configure(p_shirt: String, p_pants: String, p_skin: String, p_hijab := false) -> void:
+	shirt = p_shirt
+	pants = p_pants
+	skin = p_skin
+	hijab = p_hijab
+
+
+func _ready() -> void:
+	_pelvis = Node3D.new()
+	_pelvis.position.y = 0.92
+	add_child(_pelvis)
+	for side in [-1, 1]:
+		var hip := Node3D.new()
+		hip.position = Vector3(side * 0.1, 0, 0)
+		_pelvis.add_child(hip)
+		_part(hip, "capsule", Vector3(0.17, 0.48, 0.17), Vector3(0, -0.22, 0), pants)
+		var knee := Node3D.new()
+		knee.position.y = -0.44
+		hip.add_child(knee)
+		_part(knee, "capsule", Vector3(0.15, 0.48, 0.15), Vector3(0, -0.22, 0), pants)
+		_part(knee, "box", Vector3(0.12, 0.08, 0.26), Vector3(0, -0.44, -0.05), "dark", "rubber")
+		_hips.append(hip)
+		_knees.append(knee)
+	_torso = Node3D.new()
+	_pelvis.add_child(_torso)
+	_part(_torso, "capsule", Vector3(0.4, 0.66, 0.25), Vector3(0, 0.3, 0), shirt, "cloth")
+	_part(_torso, "cylinder", Vector3(0.1, 0.12, 0.1), Vector3(0, 0.66, 0), skin, "skin")
+	_part(_torso, "sphere", Vector3(0.23, 0.27, 0.24), Vector3(0, 0.84, 0), skin, "skin")
+	if hijab:
+		_part(_torso, "sphere", Vector3(0.28, 0.33, 0.29), Vector3(0, 0.86, 0.02), "hijab", "cloth")
+		_part(_torso, "capsule", Vector3(0.36, 0.3, 0.28), Vector3(0, 0.64, 0), "hijab", "cloth")
+	else:
+		_part(_torso, "sphere", Vector3(0.25, 0.15, 0.26), Vector3(0, 0.93, 0.02), hair, "cloth")
+	for side in [-1, 1]:
+		var shoulder := Node3D.new()
+		shoulder.position = Vector3(side * 0.26, 0.56, 0)
+		_torso.add_child(shoulder)
+		_part(shoulder, "capsule", Vector3(0.11, 0.34, 0.11), Vector3(0, -0.15, 0), shirt, "cloth")
+		_part(shoulder, "capsule", Vector3(0.09, 0.34, 0.09), Vector3(0, -0.44, 0), skin, "skin")
+		_shoulders.append(shoulder)
+	set_pose(pose)
+
+
+func _part(parent: Node3D, type: String, size: Vector3, pos: Vector3, color: String, kind := "") -> void:
+	var mi := MeshInstance3D.new()
+	mi.mesh = Content.unit_mesh(type)
+	var scale := Vector3(size.x, size.y * 0.5, size.z) if type == "capsule" else size
+	mi.transform = Transform3D(Basis.from_scale(scale), pos)
+	mi.material_override = Content.material(color, kind)
+	parent.add_child(mi)
+
+
+func set_pose(p_pose: String) -> void:
+	pose = p_pose
+	if _hips.is_empty():
+		return
+	for i in 2:
+		_hips[i].rotation = Vector3.ZERO
+		_knees[i].rotation = Vector3.ZERO
+		_shoulders[i].rotation = Vector3(0, 0, (0.08 if i == 0 else -0.08))
+	_torso.rotation = Vector3.ZERO
+	_pelvis.position.y = 0.92
+	if carrying:
+		for i in 2:
+			_shoulders[i].rotation = Vector3(deg_to_rad(-62), 0, deg_to_rad(18 if i == 0 else -18))
+	match pose:
+		"sit":
+			_pelvis.position.y = 0.47
+			for i in 2:
+				_hips[i].rotation.x = deg_to_rad(90)
+				_knees[i].rotation.x = deg_to_rad(-90)
+		"ride":
+			_pelvis.position.y = 0.86
+			_torso.rotation.x = deg_to_rad(-12)
+			for i in 2:
+				_hips[i].rotation = Vector3(deg_to_rad(75), 0, deg_to_rad(-12 if i == 0 else 12))
+				_knees[i].rotation.x = deg_to_rad(-80)
+				_shoulders[i].rotation = Vector3(deg_to_rad(-55), 0, 0)
+
+
+## speed in m/s. Call every frame.
+func animate(speed: float, delta: float) -> void:
+	if pose != "stand" or _hips.is_empty():
+		return
+	if speed > 0.2:
+		_phase += delta * (4.0 + speed * 1.6)
+		var swing := clampf(speed / 4.0, 0.3, 1.0) * 0.6
+		for i in 2:
+			var s := sin(_phase + PI * i) * swing
+			_hips[i].rotation.x = s
+			_knees[i].rotation.x = -maxf(0.0, -sin(_phase + PI * i + 0.6)) * swing * 1.4
+			if not carrying:
+				_shoulders[i].rotation.x = -s * 0.8
+		_pelvis.position.y = 0.92 + absf(sin(_phase)) * 0.03
+	else:
+		_phase += delta * 1.5
+		for i in 2:
+			_hips[i].rotation.x = lerpf(_hips[i].rotation.x, 0.0, 10.0 * delta)
+			_knees[i].rotation.x = lerpf(_knees[i].rotation.x, 0.0, 10.0 * delta)
+			if not carrying:
+				_shoulders[i].rotation.x = lerpf(_shoulders[i].rotation.x, 0.0, 10.0 * delta)
+		_torso.scale.y = 1.0 + sin(_phase) * 0.006

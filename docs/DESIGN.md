@@ -1,29 +1,35 @@
-# Kota design notes
+# Openville design notes
 
 ## Vision
 
 An open-world modern city that anyone can play for free on the devices they already own, and that grows through community contributions, region by region.
 
+The default region is **Bayport**, a fictional sunny coastal city. Prices are in US dollars everywhere. Other regions (like the Jakarta-inspired district) show how communities can add their own cities.
+
 It is not trying to match AAA games on graphics or cinematic story. Its strengths are different: accessible to almost everyone, owned by its community, and impossible to shut down.
 
-## Four pillars
+## Pillars
 
 ### 1. Modern city, open world
 Streets, shops, vehicles and people. A shared **core** provides universal mechanics (movement, vehicles, economy, NPCs); **region packs** provide local cities, items and rules.
 
-### 2. Do (almost) anything, through systems instead of scripts
+### 2. Feels like a real place: no inventory screens, no button prompts
+Inspired by big open-world games: the player carries one thing at a time, visible in their hands; food is eaten on the spot; street vendors call out what they sell (subtitles); deliveries complete when you walk up with the parcel. Usable things glow softly instead of showing "press E" text. The HUD stays out of the way: money and the clock appear only when money changes (or on Tab), the energy bar only when it matters.
+
+### 3. Do (almost) anything, through systems instead of scripts
 Instead of hand-writing each activity, items carry **tags** (properties) and the player has a few general **verbs** (pick up, use, buy, deliver, ride, drop). Activities emerge from combinations. A new item with existing tags automatically creates new possibilities without any code.
 
-### 3. Your world, saved locally (local-first)
+### 4. Your world, saved locally (local-first)
 - The world runs entirely on the device: offline, no account, no server costs.
 - The city is regenerated deterministically from region data, so saves store only the **delta**: removed spawns, items the player added, vehicle positions, player state. Typical size: well under 1 KB.
 - Each player's world diverges based on what they do.
 - Later: export/import worlds as files, visit a friend's world. Real-time multiplayer is intentionally last.
 
-### 4. Light enough for any device
+### 5. Light enough for any device
 - Low-poly primitives and a single shared palette (also solves visual consistency across contributors).
-- Godot **GL Compatibility** renderer: the one that runs on the web, older GPUs and phones.
-- Device profile: 30 FPS cap and no shadows on mobile and web; full settings on desktop.
+- Forward+ renderer on desktop ("High": SSAO, SSIL, glow, fog); GL Compatibility on phones and the web ("Low": no normal maps or screen-space effects).
+- Device profile: 30 FPS cap on mobile and web.
+- Static geometry is merged per city block (`core/mesh_batcher.gd`): thousands of parts become one mesh and a few dozen draw calls.
 - Cheap NPCs (no physics bodies, sleep when far away), MultiMesh for repeated details, one collider body for the whole city, parked vehicles skip physics.
 - Performance target: smooth on a MacBook Air M1 (8 GB) and a mid-range phone.
 
@@ -43,22 +49,27 @@ Chosen after comparing six styles on the same street (see `docs/art-styles/compa
 
 ```text
 core/
+  materials.gd     autoload: quality tier, shared materials per (color, kind), night glow
   content.gd       autoload: loads palette, items, vehicles, regions, UI strings; builds models
-  game_state.gd    autoload: money (credits), energy, inventory, save file I/O
-  main.gd          boots a region, spawns everything, builds/applies save deltas
-  city_builder.gd  deterministic city grid from region "city" settings
+  game_state.gd    autoload: money, energy, carried item, subtitles, save file I/O
+  main.gd          boots a region, environment, spawns everything, builds/applies save deltas
+  city_builder.gd  deterministic city grid, edge blocks and skyline from region "city" settings
+  street_kit.gd    shophouses, towers, power poles, lamps, trees, parked scooters
+  mesh_batcher.gd  merges static parts into one mesh per block
+  day_night.gd     sun, sky, light colors, window and street light glow
+  humanoid.gd      people with walking/sitting/riding/carrying poses
   world_item.gd    behaviour for every item, driven by tags
   vehicle.gd       arcade driving from JSON stats
-  player.gd        movement, interaction, vehicles, inventory actions
+  player.gd        movement, glow focus, carrying, vehicles
   npc.gd           sidewalk pedestrians
   camera_rig.gd    third-person camera
-  hud.gd           UI
+  hud.gd           minimal HUD: money corner, subtitles, notices, controls card
   input_setup.gd   input actions (keyboard + gamepad); gameplay never reads raw keys
 content/           all data (see CONTRIBUTING.md)
 ```
 
 ### Money
-Prices are in neutral **credits** (1 credit ≈ 1 US cent). Each region defines `credit_value` and rounding, so base items are priced once for the whole world and still display naturally (`Rp 16.000`, `฿5`, `¥150`).
+Prices are in dollars (`$4` hot dog, `$15` per delivery). Internally they are "credits" with a region `currency` block, so a region could display another currency later without touching item files.
 
 ### Contribution pipeline
 1. Contributor adds JSON (and later `.glb` models).
@@ -74,10 +85,12 @@ Prices are in neutral **credits** (1 credit ≈ 1 US cent). Each region defines 
 ## Roadmap (rough)
 
 - [x] v0.1: city grid, walking, vehicles, NPCs, data-driven items, delta saves, tests
+- [x] v0.2: semi-realistic look with quality tiers, shophouse generator, day/night, animated people, riders on scooters, no-inventory/no-prompt interactions, Bayport as the default city
 - [ ] Touch controls + web export published on itch.io / GitHub Pages
-- [ ] Rider shown on vehicles, simple animations
 - [ ] Traffic (cars following lanes, `driving_side` + `traffic_light_compliance` from region data)
-- [ ] Day/night cycle, shop opening hours from region data
+- [ ] Minimap and a phone (map, time, jobs) instead of HUD panels
+- [ ] Shop opening hours from region data
+- [ ] Real character models and animations (CC0 assets)
 - [ ] More verbs: sit, push carts, work shifts, rent a room
 - [ ] `.glb` model support with automatic polygon budget checks
 - [ ] Hand-authored region maps (OpenStreetMap import as a starting point, respecting ODbL)

@@ -34,8 +34,8 @@
 		"energy": 25
 	},
 	"economy": {
-		"price": 25
+		"price": 1
 	},
 	"license": "CC-BY-4.0",
-	"author": "kota-contributors"
+	"author": "openville-contributors"
 }

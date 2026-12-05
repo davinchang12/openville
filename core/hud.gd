@@ -1,17 +1,30 @@
 extends CanvasLayer
-## Minimal on-screen UI built in code: money, energy, inventory, interaction prompt,
-## notifications and a help box.
+## A minimal, mostly invisible HUD in the style of big open-world games:
+## - money and the clock appear in the top-right corner only when money changes,
+##   with a "+Rp 13.000" style line;
+## - an energy bar appears only while it is changing or running low;
+## - subtitles for people talking (street vendors...);
+## - small system notices (game saved...);
+## - a controls card, hidden until H is pressed.
+## There are no "press E to ..." prompts: usable things glow softly in the world instead.
 
 var player: Node
+var day_night: Node
 
+var _corner: VBoxContainer
+var _clock: Label
 var _money: Label
+var _delta: Label
 var _energy: ProgressBar
-var _energy_label: Label
-var _slots: Array[Label] = []
-var _prompt: Label
-var _toast: Label
-var _help: Label
-var _toast_time := 0.0
+var _subtitle: RichTextLabel
+var _notice: Label
+var _help: PanelContainer
+
+var _corner_time := 0.0
+var _energy_time := 0.0
+var _subtitle_time := 0.0
+var _notice_time := 0.0
+var _last_energy := -1.0
 
 
 func _ready() -> void:
@@ -20,131 +33,140 @@ func _ready() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
 
-	# Top-left: region, money, energy.
-	var stats := _panel(root)
-	stats.position = Vector2(16, 16)
-	var stats_box := VBoxContainer.new()
-	stats.add_child(stats_box)
-	var region_label := _label(Content.display_name(GameState.region()), 15)
-	region_label.modulate = Color(1, 1, 1, 0.7)
-	stats_box.add_child(region_label)
-	_money = _label("", 24)
-	stats_box.add_child(_money)
-	_energy_label = _label(Content.t("energy"), 14)
-	stats_box.add_child(_energy_label)
+	# Top-right corner: clock, money and the last change.
+	_corner = VBoxContainer.new()
+	_corner.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_corner.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_corner.position += Vector2(-28, 22)
+	root.add_child(_corner)
+	_clock = _label("", 18, HORIZONTAL_ALIGNMENT_RIGHT)
+	_money = _label("", 30, HORIZONTAL_ALIGNMENT_RIGHT)
+	_money.add_theme_color_override("font_color", Color("e9f5e1"))
+	_delta = _label("", 22, HORIZONTAL_ALIGNMENT_RIGHT)
+	for node in [_clock, _money, _delta]:
+		_corner.add_child(node)
+	_corner.modulate.a = 0.0
+
+	# Energy bar, bottom-left, only when relevant.
 	_energy = ProgressBar.new()
-	_energy.custom_minimum_size = Vector2(200, 14)
+	_energy.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_energy.position += Vector2(28, -40)
+	_energy.custom_minimum_size = Vector2(180, 8)
 	_energy.max_value = GameState.MAX_ENERGY
 	_energy.show_percentage = false
 	var fill := StyleBoxFlat.new()
 	fill.bg_color = Color("f2c94c")
 	fill.set_corner_radius_all(4)
 	var track := StyleBoxFlat.new()
-	track.bg_color = Color(1, 1, 1, 0.15)
+	track.bg_color = Color(0, 0, 0, 0.45)
 	track.set_corner_radius_all(4)
 	_energy.add_theme_stylebox_override("fill", fill)
 	_energy.add_theme_stylebox_override("background", track)
-	stats_box.add_child(_energy)
+	_energy.modulate.a = 0.0
+	root.add_child(_energy)
 
-	# Bottom: inventory slots.
-	var bar := HBoxContainer.new()
-	bar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	bar.position.y -= 16
-	bar.add_theme_constant_override("separation", 6)
-	root.add_child(bar)
-	for i in GameState.INVENTORY_SIZE:
-		var slot := _panel(bar)
-		slot.custom_minimum_size = Vector2(118, 0)
-		var label := _label("", 14)
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		slot.add_child(label)
-		_slots.append(label)
+	# Subtitles.
+	_subtitle = RichTextLabel.new()
+	_subtitle.bbcode_enabled = true
+	_subtitle.fit_content = true
+	_subtitle.scroll_active = false
+	_subtitle.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_subtitle.custom_minimum_size = Vector2(900, 0)
+	_subtitle.position += Vector2(-450, -120)
+	_subtitle.add_theme_font_size_override("normal_font_size", 22)
+	_subtitle.add_theme_font_size_override("bold_font_size", 22)
+	_subtitle.add_theme_constant_override("outline_size", 6)
+	_subtitle.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	_subtitle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_subtitle)
 
-	# Center-bottom: interaction prompt.
-	_prompt = _label("", 20)
-	_prompt.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_prompt.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_prompt.position.y -= 90
-	_prompt.add_theme_constant_override("outline_size", 6)
-	_prompt.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
-	root.add_child(_prompt)
+	# System notices, bottom-right.
+	_notice = _label("", 16, HORIZONTAL_ALIGNMENT_RIGHT)
+	_notice.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_notice.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_notice.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_notice.position += Vector2(-28, -30)
+	root.add_child(_notice)
 
-	# Top-center: notifications.
-	_toast = _label("", 20)
-	_toast.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_toast.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_toast.position.y += 24
-	_toast.add_theme_constant_override("outline_size", 6)
-	_toast.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
-	root.add_child(_toast)
+	# Controls card (H).
+	_help = PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.06, 0.07, 0.09, 0.8)
+	style.set_corner_radius_all(10)
+	style.set_content_margin_all(16)
+	_help.add_theme_stylebox_override("panel", style)
+	_help.set_anchors_preset(Control.PRESET_CENTER)
+	_help.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_help.add_child(_label(Content.t("help"), 16, HORIZONTAL_ALIGNMENT_LEFT))
+	_help.visible = false
+	root.add_child(_help)
 
-	# Top-right: controls.
-	var help_panel := _panel(root)
-	help_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	help_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	help_panel.position += Vector2(-16, 16)
-	_help = _label(Content.t("help"), 13)
-	help_panel.add_child(_help)
-
-	GameState.changed.connect(_refresh)
-	GameState.toast.connect(show_toast)
-	_refresh()
+	_last_energy = GameState.energy
+	GameState.money_changed.connect(_on_money_changed)
+	GameState.subtitle.connect(show_subtitle)
+	GameState.notice.connect(show_notice)
 
 
 func _process(delta: float) -> void:
-	var text := ""
-	if player:
-		if player.vehicle:
-			text = "[E] " + Content.t("get_off")
-		elif player.focus:
-			text = player.focus.get_prompt(player)
-	_prompt.text = text
-	if _toast_time > 0.0:
-		_toast_time -= delta
-		_toast.modulate.a = clampf(_toast_time, 0.0, 1.0)
+	_corner_time -= delta
+	_corner.modulate.a = clampf(_corner_time, 0.0, 1.0)
+	if _corner.modulate.a > 0.0 and day_night:
+		_clock.text = day_night.clock_text()
+
+	var energy := GameState.energy
+	if absf(energy - _last_energy) > 0.01:
+		_energy_time = 2.5
+		_last_energy = energy
+	_energy_time -= delta
+	_energy.value = energy
+	_energy.modulate.a = 1.0 if energy < 25.0 else clampf(_energy_time, 0.0, 1.0)
+
+	_subtitle_time -= delta
+	_subtitle.modulate.a = clampf(_subtitle_time * 2.0, 0.0, 1.0)
+	_notice_time -= delta
+	_notice.modulate.a = clampf(_notice_time, 0.0, 1.0)
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("toggle_help"):
-		_help.get_parent().visible = not _help.get_parent().visible
+		_help.visible = not _help.visible
+	elif event.is_action_pressed("show_status"):
+		flash_status()
 
 
-func show_toast(text: String) -> void:
-	_toast.text = text
-	_toast_time = 2.5
-	_toast.modulate.a = 1.0
-
-
-func _refresh() -> void:
+func _on_money_changed(amount: int) -> void:
 	_money.text = GameState.format_money(GameState.money)
-	_energy.value = GameState.energy
-	for i in _slots.size():
-		var name_text := Content.t("empty")
-		if i < GameState.inventory.size():
-			name_text = Content.display_name(Content.items.get(GameState.inventory[i], {}))
-		_slots[i].text = "%d  %s" % [i + 1, name_text]
-		_slots[i].get_parent().modulate = Color(1, 0.9, 0.5) if i == GameState.selected_slot else Color(1, 1, 1, 0.85)
+	_delta.text = ("+" if amount >= 0 else "-") + GameState.format_money(absi(amount))
+	_delta.add_theme_color_override("font_color", Color("7ee08a") if amount >= 0 else Color("ff8a7a"))
+	_corner_time = 4.0
 
 
-func _panel(parent: Control) -> PanelContainer:
-	var panel := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.08, 0.09, 0.11, 0.72)
-	style.set_corner_radius_all(8)
-	style.set_content_margin_all(10)
-	panel.add_theme_stylebox_override("panel", style)
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	parent.add_child(panel)
-	return panel
+## Shows money and the time for a moment (Tab), like glancing at your wallet and watch.
+func flash_status() -> void:
+	_money.text = GameState.format_money(GameState.money)
+	_delta.text = ""
+	_corner_time = 3.0
 
 
-func _label(text: String, font_size: int) -> Label:
+func show_subtitle(speaker: String, text: String) -> void:
+	var line := text
+	if speaker != "":
+		line = "[color=#f2c94c][b]%s:[/b][/color] %s" % [speaker, text]
+	_subtitle.text = "[center]%s[/center]" % line
+	_subtitle_time = 3.5
+
+
+func show_notice(text: String) -> void:
+	_notice.text = text
+	_notice_time = 2.5
+
+
+func _label(text: String, font_size: int, align: HorizontalAlignment) -> Label:
 	var label := Label.new()
 	label.text = text
+	label.horizontal_alignment = align
 	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_constant_override("outline_size", 6)
+	label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return label

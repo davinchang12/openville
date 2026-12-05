@@ -11,7 +11,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent / "content"
 
 KNOWN_TAGS = {"pickable", "edible", "vendor", "deliverable", "dropoff"}
-PART_TYPES = {"box", "cylinder", "cone", "sphere"}
+PART_TYPES = {"box", "cylinder", "cone", "sphere", "capsule"}
+MATERIALS = {"paint", "concrete", "asphalt", "glass", "window", "light", "metal", "plastic", "wood", "foliage", "cloth", "skin", "rubber", "dark", "sign"}
 ALLOWED_LICENSES = {"CC-BY-4.0", "CC0-1.0"}
 MAX_PARTS = 16          # keeps models low-poly and cheap to draw
 MAX_ITEM_SIZE = 6.0     # meters, any axis
@@ -59,6 +60,8 @@ def check_model(path: Path, model, palette: set, max_size: float) -> None:
             check_vec3(path, part["rot"], f"{where}.rot")
         if part.get("color") not in palette:
             err(path, f"{where}.color '{part.get('color')}' is not in content/palette.json")
+        if "material" in part and part["material"] not in MATERIALS:
+            err(path, f"{where}.material must be one of {sorted(MATERIALS)}")
 
 
 def check_common(path: Path, d: dict, prefix: str) -> None:
@@ -126,6 +129,10 @@ def main() -> int:
                 err(path, f"{key} must be a positive number")
         if d.get("max_speed", 0) > 60:
             err(path, "max_speed above 60 m/s is not allowed")
+        if "seat" in d:
+            check_vec3(path, d["seat"], "seat")
+        if "rider_visible" in d and not isinstance(d["rider_visible"], bool):
+            err(path, "rider_visible must be true or false")
 
     # Region checks.
     for region_dir in region_dirs:
@@ -142,9 +149,24 @@ def main() -> int:
                 err(path, f"currency.{key} is required")
         if region.get("driving_side") not in ("left", "right"):
             err(path, "driving_side must be 'left' or 'right'")
-        for color in region.get("city", {}).get("building_colors", []) + region.get("npc_colors", []):
+        buildings = region.get("city", {}).get("buildings", {})
+        colors = list(buildings.get("wall_colors", [])) + region.get("npc_colors", []) + region.get("npc_skins", [])
+        colors += [c for c in buildings.get("awning_colors", []) if c != "stripe"]
+        for pair in buildings.get("sign_colors", []):
+            if not (isinstance(pair, list) and len(pair) == 2):
+                err(path, "city.buildings.sign_colors entries must be [background, text] pairs")
+                continue
+            colors += pair
+        for color in colors:
             if color not in palette:
                 err(path, f"color '{color}' is not in content/palette.json")
+        floors = buildings.get("floors", [1, 3])
+        if not (isinstance(floors, list) and len(floors) == 2 and 1 <= floors[0] <= floors[1] <= 6):
+            err(path, "city.buildings.floors must be [min, max] between 1 and 6")
+        if not buildings.get("shop_names"):
+            err(path, "city.buildings.shop_names needs at least one name")
+        if not 0 <= region.get("start_time", 12) < 24:
+            err(path, "start_time must be an hour between 0 and 24")
         spawns = region.get("spawns", {})
         for i, spawn in enumerate(spawns.get("items", [])):
             if spawn.get("item") not in items:

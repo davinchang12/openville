@@ -1,0 +1,295 @@
+extends RefCounted
+## Procedural street furniture and buildings: shophouses (ruko), power lines, trees,
+## parked scooters. Everything is emitted as primitives into a MeshBatcher, plus
+## collision boxes and shop-sign labels.
+##
+## Coordinates use a transform stack (push/pop), so a building can be authored in its own
+## local space: facade on the z = 0 plane facing -Z, width along X, depth along +Z.
+
+const MeshBatcher := preload("res://core/mesh_batcher.gd")
+
+var batcher: MeshBatcher
+var collision: StaticBody3D
+var labels: Node3D
+var rng: RandomNumberGenerator
+var style: Dictionary = {}   # region "city.buildings" settings
+
+var _stack: Array[Transform3D] = [Transform3D.IDENTITY]
+
+
+func _init(p_batcher: MeshBatcher, p_collision: StaticBody3D, p_labels: Node3D, p_rng: RandomNumberGenerator, p_style: Dictionary) -> void:
+	batcher = p_batcher
+	collision = p_collision
+	labels = p_labels
+	rng = p_rng
+	style = p_style
+
+
+func push(t: Transform3D) -> void:
+	_stack.append(_stack[-1] * t)
+
+
+func pop() -> void:
+	_stack.pop_back()
+
+
+static func at(pos: Vector3, yaw_deg := 0.0) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, deg_to_rad(yaw_deg)), pos)
+
+
+## Color: a palette name, a "#hex" string or a Color.
+func _color(value: Variant) -> Color:
+	if value is Color:
+		return value
+	var text := String(value)
+	if text.begins_with("#"):
+		return Color(text)
+	return Content.color(text)
+
+
+func add(type: String, size: Vector3, pos: Vector3, color: Variant, kind := "paint", rot := Vector3.ZERO) -> void:
+	var scale := Vector3(size.x, size.y * 0.5, size.z) if type == "capsule" else size
+	var xf := _stack[-1] * Transform3D(Basis.from_euler(rot * PI / 180.0), pos) * Transform3D(Basis.from_scale(scale), Vector3.ZERO)
+	batcher.add(type, xf, Materials.get_material(_color(color), kind))
+
+
+func solid(size: Vector3, pos: Vector3) -> void:
+	var shape := BoxShape3D.new()
+	shape.size = size
+	var node := CollisionShape3D.new()
+	node.shape = shape
+	node.transform = _stack[-1] * Transform3D(Basis(), pos)
+	collision.add_child(node)
+
+
+func segment(a: Vector3, b: Vector3, diameter: float, color: Variant, kind := "rubber") -> void:
+	var dir := b - a
+	var length := dir.length()
+	if length < 0.001:
+		return
+	var basis := Basis(Quaternion(Vector3.UP, dir / length))
+	var xf := _stack[-1] * Transform3D(basis, (a + b) * 0.5) * Transform3D(Basis.from_scale(Vector3(diameter, length, diameter)), Vector3.ZERO)
+	batcher.add("cylinder", xf, Materials.get_material(_color(color), kind))
+
+
+func cable(a: Vector3, b: Vector3, sag: float, diameter := 0.025) -> void:
+	var steps := 8
+	var prev := a
+	for i in range(1, steps + 1):
+		var t := float(i) / steps
+		var p := a.lerp(b, t) - Vector3(0, sag * 4.0 * t * (1.0 - t), 0)
+		segment(prev, p, diameter, "#151515")
+		prev = p
+
+
+func sign_text(text: String, pos: Vector3, color: Color, font_size: int, yaw := 180.0) -> void:
+	var label := Label3D.new()
+	label.text = text
+	label.font_size = font_size
+	label.pixel_size = 0.0055
+	label.modulate = color
+	label.outline_size = 0
+	label.double_sided = false
+	# Labels face +Z by default; signs face the street (-Z in building space).
+	label.transform = _stack[-1] * at(pos, yaw)
+	labels.add_child(label)
+
+
+func _pick(key: String, fallback: Array) -> Variant:
+	var options: Array = style.get(key, fallback)
+	return options[rng.randi() % options.size()]
+
+
+# --- Shophouse ---------------------------------------------------------------------------
+
+## A shophouse with its facade on z = 0 (facing -Z), centered on x = 0, standing on y = 0.
+## left/right_exposed: the side wall faces a street (corner unit) and gets a side shop,
+## awning, sign and windows.
+func ruko(width: float, floors: int, shop_name: String, left_exposed := false, right_exposed := false) -> void:
+	var floor_h := 3.5
+	var depth := 12.0
+	var h := floors * floor_h + 0.5
+	var half := width * 0.5
+	var wall := _color(_pick("wall_colors", ["wall_cream"]))
+	var trim := wall.darkened(0.18)
+	add("box", Vector3(width, h, depth), Vector3(0, h * 0.5, depth * 0.5), wall)
+	solid(Vector3(width, h, depth), Vector3(0, h * 0.5, depth * 0.5))
+	for x in [-half + 0.12, half - 0.12]:
+		add("box", Vector3(0.24, h, 0.2), Vector3(x, h * 0.5, -0.08), trim)
+
+	# Ground floor shop. Regions choose the shopfront: an open front with a half-raised
+	# rolling shutter (common in Asian cities) or a glass storefront with a door.
+	var open_w := width - 0.7
+	add("box", Vector3(open_w, 2.9, 0.06), Vector3(0, 1.45, -0.03), "#24211f", "dark")
+	if String(style.get("shopfront", "shutter")) == "glass":
+		var door_x := (half - 1.1) * (1.0 if rng.randf() < 0.5 else -1.0)
+		add("box", Vector3(open_w, 0.25, 0.12), Vector3(0, 2.78, -0.08), "#2b2b2b", "metal")
+		add("box", Vector3(open_w, 0.4, 0.14), Vector3(0, 0.2, -0.09), wall.darkened(0.3))
+		add("box", Vector3(open_w - 0.1, 2.25, 0.05), Vector3(0, 1.53, -0.06), "glass", "window" if rng.randf() < 0.8 else "glass")
+		add("box", Vector3(1.0, 2.3, 0.08), Vector3(door_x, 1.15, -0.1), "#3b3b3b", "metal")
+		add("box", Vector3(0.8, 1.9, 0.04), Vector3(door_x, 1.2, -0.14), "glass", "glass")
+		for x in [-open_w * 0.25, open_w * 0.25]:
+			add("box", Vector3(0.06, 2.25, 0.1), Vector3(x, 1.53, -0.09), "#2b2b2b", "metal")
+	else:
+		add("box", Vector3(open_w, 0.75, 0.1), Vector3(0, 2.55, -0.08), "#9ea3a8", "metal")
+		for k in 4:
+			add("box", Vector3(open_w, 0.03, 0.12), Vector3(0, 2.25 + k * 0.18, -0.09), "#7d8288", "metal")
+	add("box", Vector3(open_w * 0.8, 0.08, 0.9), Vector3(0, 2.15, 0.6), "#fff3c4", "light")  # ceiling lamp strip
+	for k in rng.randi_range(2, 4):
+		var gx := rng.randf_range(-half + 0.8, half - 0.8)
+		var gh := rng.randf_range(0.5, 1.6)
+		add("box", Vector3(0.9, gh, 0.45), Vector3(gx, gh * 0.5, 0.4), "#6b5a48", "wood")
+		for j in 3:
+			add("box", Vector3(0.22, 0.22, 0.2), Vector3(gx - 0.28 + j * 0.28, gh + 0.11, 0.35), Color.from_hsv(rng.randf(), 0.55, 0.85), "plastic")
+
+	# Awning on two thin posts.
+	var awning: String = _pick("awning_colors", ["awning_blue"])
+	if awning == "stripe":
+		var stripes := int(width / 0.6)
+		var sw := width / stripes
+		for k in stripes:
+			add("box", Vector3(sw, 0.05, 1.7), Vector3(-half + sw * (k + 0.5), 3.2, -0.82), "red" if k % 2 == 0 else "white", "cloth", Vector3(-14, 0, 0))
+	else:
+		add("box", Vector3(width, 0.05, 1.7), Vector3(0, 3.2, -0.82), awning, "cloth", Vector3(-14, 0, 0))
+	for x in [-half + 0.2, half - 0.2]:
+		segment(Vector3(x, 3.05, -1.55), Vector3(x, 3.6, 0.0), 0.04, "#5c6066", "metal")
+
+	# Shop sign.
+	var sign_pair: Array = _pick("sign_colors", [["sign_red", "white"]])
+	add("box", Vector3(width - 0.6, 0.75, 0.12), Vector3(0, 3.95, -0.14), sign_pair[0], "sign")
+	sign_text(shop_name, Vector3(0, 3.95, -0.21), _color(sign_pair[1]), 72 if shop_name.length() < 14 else 58)
+
+	# Upper floors: windows with grilles, balconies with laundry, AC units.
+	for f in range(1, floors):
+		var y0 := f * floor_h
+		add("box", Vector3(width + 0.1, 0.18, 0.35), Vector3(0, y0, -0.12), trim)
+		var lit := rng.randf() < 0.6
+		var count := 2 if width < 6.5 else 3
+		for wi in count:
+			var x := -half + width * (wi + 0.5) / count
+			add("box", Vector3(1.55, 1.7, 0.05), Vector3(x, y0 + 1.75, -0.02), "#f0efe9")
+			add("box", Vector3(1.35, 1.5, 0.05), Vector3(x, y0 + 1.75, -0.045), "glass", "window" if lit else "glass")
+			for g in 4:
+				add("box", Vector3(0.025, 1.5, 0.025), Vector3(x - 0.5 + g * 0.33, y0 + 1.75, -0.09), "#2b2b2b", "metal")
+		if rng.randf() < 0.45:
+			add("box", Vector3(width, 0.12, 0.95), Vector3(0, y0 + 0.06, -0.48), trim)
+			add("box", Vector3(width, 0.05, 0.05), Vector3(0, y0 + 1.05, -0.93), "#2b2b2b", "metal")
+			var bars := int(width / 0.4)
+			for k in bars + 1:
+				add("box", Vector3(0.03, 0.95, 0.03), Vector3(-half + 0.1 + k * (width - 0.2) / bars, y0 + 0.57, -0.93), "#2b2b2b", "metal")
+			if style.get("balcony_laundry", true):
+				for k in rng.randi_range(2, 5):
+					add("box", Vector3(rng.randf_range(0.3, 0.55), rng.randf_range(0.45, 0.8), 0.02), Vector3(-half + 0.6 + k * 0.85, y0 + 0.7, -0.96), Color.from_hsv(rng.randf(), 0.6, 0.9), "cloth")
+			else:
+				for k in 2:
+					add("box", Vector3(0.45, 0.35, 0.4), Vector3(-half + 0.8 + k * (width - 1.6), y0 + 0.3, -0.7), "#7a5a3a", "plastic")
+					add("sphere", Vector3(0.55, 0.45, 0.55), Vector3(-half + 0.8 + k * (width - 1.6), y0 + 0.65, -0.7), "leaf", "foliage")
+		if rng.randf() < 0.6:
+			var ax := (half - 0.6) * (1.0 if rng.randf() < 0.5 else -1.0)
+			add("box", Vector3(0.75, 0.55, 0.32), Vector3(ax, y0 + 0.75, -0.2), "#e4e4e0", "metal")
+			add("cylinder", Vector3(0.4, 0.04, 0.4), Vector3(ax, y0 + 0.75, -0.37), "#3a3a3a", "metal", Vector3(90, 0, 0))
+
+	# Corner units: dress the street-facing side wall.
+	for side in [-1, 1]:
+		if (side == -1 and not left_exposed) or (side == 1 and not right_exposed):
+			continue
+		var sx: float = side * half
+		var span := depth * 0.55
+		var zc := depth * 0.42
+		add("box", Vector3(0.06, 2.9, span), Vector3(sx + side * 0.03, 1.45, zc), "#24211f", "dark")
+		add("box", Vector3(0.1, 0.75, span), Vector3(sx + side * 0.08, 2.55, zc), "#9ea3a8", "metal")
+		add("box", Vector3(1.6, 0.05, span + 0.4), Vector3(sx + side * 0.8, 3.2, zc), awning if awning != "stripe" else "red", "cloth", Vector3(0, 0, -14 * side))
+		add("box", Vector3(0.12, 0.75, span), Vector3(sx + side * 0.14, 3.95, zc), sign_pair[0], "sign")
+		sign_text(shop_name, Vector3(sx + side * 0.21, 3.95, zc), _color(sign_pair[1]), 72 if shop_name.length() < 14 else 58, 90.0 * side)
+		for f in range(1, floors):
+			for zw in [2.5, 6.0, 9.5]:
+				add("box", Vector3(0.05, 1.7, 1.55), Vector3(sx + side * 0.02, f * floor_h + 1.75, zw), "#f0efe9")
+				add("box", Vector3(0.05, 1.5, 1.35), Vector3(sx + side * 0.045, f * floor_h + 1.75, zw), "glass", "window" if rng.randf() < 0.5 else "glass")
+
+	# Roof: parapet, water tank, sometimes a TV antenna.
+	add("box", Vector3(width + 0.2, 0.3, 0.3), Vector3(0, h, -0.1), trim)
+	if rng.randf() < float(style.get("water_tank_chance", 0.75)):
+		add("box", Vector3(1.1, 0.5, 1.1), Vector3(half * 0.4, h + 0.25, 4.0), "#6b6f75", "metal")
+		add("cylinder", Vector3(1.05, 1.3, 1.05), Vector3(half * 0.4, h + 1.15, 4.0), "tank_orange" if rng.randf() < 0.5 else "tank_blue", "plastic")
+	if rng.randf() < 0.5:
+		segment(Vector3(-half * 0.5, h, 3.0), Vector3(-half * 0.5, h + 3.0, 3.0), 0.04, "#8a8f96", "metal")
+		for k in 3:
+			segment(Vector3(-half * 0.5 - 0.6, h + 2.2 + k * 0.3, 3.0), Vector3(-half * 0.5 + 0.6, h + 2.2 + k * 0.3, 3.0), 0.025, "#8a8f96", "metal")
+
+
+## A plain taller building with window bands, used for block interiors and skyline variety.
+func tower(size: Vector3) -> void:
+	var wall := _color(_pick("wall_colors", ["wall_cream"]))
+	add("box", size, Vector3(0, size.y * 0.5, 0), wall)
+	solid(size, Vector3(0, size.y * 0.5, 0))
+	add("box", Vector3(size.x + 0.3, 0.3, size.z + 0.3), Vector3(0, size.y + 0.15, 0), wall.darkened(0.2))
+	var floors := int(size.y / 3.2)
+	for f in range(1, floors):
+		var y := f * 3.2 + 0.4
+		var kind := "window" if rng.randf() < 0.55 else "glass"
+		add("box", Vector3(size.x * 0.86, 1.2, size.z + 0.06), Vector3(0, y, 0), "glass", kind)
+		add("box", Vector3(size.x + 0.06, 1.2, size.z * 0.86), Vector3(0, y, 0), "glass", kind)
+
+
+# --- Street furniture --------------------------------------------------------------------
+
+func power_pole(pos: Vector3) -> void:
+	add("cylinder", Vector3(0.26, 9.0, 0.26), pos + Vector3(0, 4.5, 0), "concrete", "concrete")
+	add("box", Vector3(1.8, 0.12, 0.12), pos + Vector3(0, 8.3, 0), "#6b6f75", "metal")
+	add("box", Vector3(1.2, 0.1, 0.1), pos + Vector3(0, 7.1, 0), "#6b6f75", "metal")
+	solid(Vector3(0.3, 9.0, 0.3), pos + Vector3(0, 4.5, 0))
+
+
+## A street lamp arm on a pole, reaching toward the road (toward = unit direction).
+func street_lamp(pos: Vector3, toward: Vector3) -> void:
+	var arm_end := pos + toward * 1.6 + Vector3(0, 6.6, 0)
+	segment(pos + Vector3(0, 6.2, 0), arm_end, 0.07, "#6b6f75", "metal")
+	add("box", Vector3(0.5, 0.12, 0.28), arm_end + toward * 0.15 - Vector3(0, 0.05, 0), "#4a4e54", "metal")
+	add("box", Vector3(0.42, 0.04, 0.22), arm_end + toward * 0.15 - Vector3(0, 0.12, 0), "headlight", "light")
+	if Materials.high_quality:
+		var light := OmniLight3D.new()
+		light.add_to_group("street_light")
+		light.light_color = Color("ffc98a")
+		light.light_energy = 0.0
+		light.omni_range = 18.0
+		light.omni_attenuation = 1.2
+		light.shadow_enabled = false
+		light.position = (_stack[-1] * Transform3D(Basis(), arm_end + toward * 0.15 - Vector3(0, 0.4, 0))).origin
+		labels.add_child(light)
+
+
+## Cables between two poles (pole positions at ground level). along = unit direction.
+func pole_cables(a: Vector3, b: Vector3, across: Vector3) -> void:
+	for d in [-0.8, 0.0, 0.8]:
+		cable(a + across * d + Vector3(0, 8.35, 0), b + across * d + Vector3(0, 8.35, 0), 0.55)
+	for d in [-0.5, 0.5]:
+		cable(a + across * d + Vector3(0, 7.15, 0), b + across * d + Vector3(0, 7.15, 0), 0.75, 0.035)
+
+
+func tree(pos: Vector3) -> void:
+	add("box", Vector3(1.2, 0.3, 1.2), pos + Vector3(0, 0.15, 0), "#8d8a83", "concrete")
+	add("cylinder", Vector3(0.32, 3.6, 0.32), pos + Vector3(0, 1.8, 0), "trunk", "wood")
+	segment(pos + Vector3(0, 2.8, 0), pos + Vector3(0.9, 3.9, 0.3), 0.16, "trunk", "wood")
+	segment(pos + Vector3(0, 2.6, 0), pos + Vector3(-0.8, 3.6, -0.5), 0.14, "trunk", "wood")
+	var greens := ["#3f7a35", "#4a8a3c", "#356b2e", "#5a9a45"]
+	for k in 6:
+		var offset := Vector3(rng.randf_range(-1.3, 1.3), rng.randf_range(3.6, 5.2), rng.randf_range(-1.3, 1.3))
+		var s := rng.randf_range(1.8, 2.8)
+		add("sphere", Vector3(s, s * 0.85, s), pos + offset, String(greens[k % greens.size()]), "foliage")
+	solid(Vector3(0.4, 3.0, 0.4), pos + Vector3(0, 1.5, 0))
+
+
+func parked_scooter(pos: Vector3, yaw: float) -> void:
+	var colors := ["#c0392b", "#ecf0f1", "#2c3e50", "#2980b9", "#7f8c8d", "#f39c12"]
+	var body := String(colors[rng.randi() % colors.size()])
+	push(Transform3D(Basis(Vector3.UP, deg_to_rad(yaw)) * Basis(Vector3.FORWARD, deg_to_rad(7.0)), pos))
+	for z in [-0.62, 0.62]:
+		add("cylinder", Vector3(0.46, 0.11, 0.46), Vector3(0, 0.23, z), "rubber", "rubber", Vector3(0, 0, 90))
+		add("cylinder", Vector3(0.26, 0.12, 0.26), Vector3(0, 0.23, z), "chrome", "metal", Vector3(0, 0, 90))
+	add("box", Vector3(0.3, 0.06, 0.45), Vector3(0, 0.34, -0.12), "#2a2a2c", "plastic")
+	add("box", Vector3(0.36, 0.62, 0.14), Vector3(0, 0.62, -0.42), body, "plastic", Vector3(-14, 0, 0))
+	add("sphere", Vector3(0.38, 0.42, 0.9), Vector3(0, 0.62, 0.35), body, "plastic")
+	add("sphere", Vector3(0.32, 0.14, 0.62), Vector3(0, 0.84, 0.22), "#1e1e20", "plastic")
+	add("box", Vector3(0.28, 0.24, 0.2), Vector3(0, 1.02, -0.52), body, "plastic")
+	add("box", Vector3(0.64, 0.05, 0.05), Vector3(0, 1.12, -0.48), "#1e1e20", "metal")
+	pop()

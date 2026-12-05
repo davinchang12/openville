@@ -12,17 +12,11 @@ const BINDINGS := {
 	"jump": [KEY_SPACE],
 	"interact": [KEY_E],
 	"cycle": [KEY_Q],
-	"use": [KEY_U],
 	"drop": [KEY_G],
-	"slot_1": [KEY_1],
-	"slot_2": [KEY_2],
-	"slot_3": [KEY_3],
-	"slot_4": [KEY_4],
-	"slot_5": [KEY_5],
-	"slot_6": [KEY_6],
 	"save_game": [KEY_F5],
 	"load_game": [KEY_F9],
 	"toggle_help": [KEY_H],
+	"show_status": [KEY_TAB],
 	"release_mouse": [KEY_ESCAPE],
 }
 
@@ -30,8 +24,8 @@ const JOYPAD := {
 	"interact": JOY_BUTTON_X,
 	"jump": JOY_BUTTON_A,
 	"run": JOY_BUTTON_LEFT_SHOULDER,
-	"use": JOY_BUTTON_Y,
 	"drop": JOY_BUTTON_B,
+	"cycle": JOY_BUTTON_Y,
 }
 
 

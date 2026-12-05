@@ -1,0 +1,151 @@
+{
+	"id": "bayport.coffee_kiosk",
+	"name": {
+		"en": "Coffee Kiosk",
+		"id": "Kios Kopi"
+	},
+	"model": {
+		"parts": [
+			{
+				"type": "box",
+				"size": [
+					2.2,
+					2.4,
+					1.4
+				],
+				"color": "teal_dark",
+				"offset": [
+					0,
+					1.2,
+					0.2
+				]
+			},
+			{
+				"type": "box",
+				"size": [
+					1.6,
+					0.9,
+					0.05
+				],
+				"color": "glass",
+				"offset": [
+					0,
+					1.6,
+					-0.52
+				],
+				"material": "window"
+			},
+			{
+				"type": "box",
+				"size": [
+					2.0,
+					0.08,
+					0.5
+				],
+				"color": "wood",
+				"offset": [
+					0,
+					1.05,
+					-0.75
+				],
+				"material": "wood"
+			},
+			{
+				"type": "box",
+				"size": [
+					2.4,
+					0.06,
+					1.0
+				],
+				"color": "wall_cream",
+				"offset": [
+					0,
+					2.55,
+					-0.35
+				],
+				"rot": [
+					-12,
+					0,
+					0
+				],
+				"material": "cloth"
+			},
+			{
+				"type": "box",
+				"size": [
+					1.8,
+					0.35,
+					0.06
+				],
+				"color": "white",
+				"offset": [
+					0,
+					2.85,
+					-0.5
+				],
+				"material": "sign"
+			},
+			{
+				"type": "cylinder",
+				"size": [
+					0.12,
+					0.16,
+					0.12
+				],
+				"color": "cup_white",
+				"offset": [
+					-0.5,
+					1.17,
+					-0.75
+				],
+				"material": "plastic"
+			},
+			{
+				"type": "cylinder",
+				"size": [
+					0.12,
+					0.16,
+					0.12
+				],
+				"color": "cup_white",
+				"offset": [
+					-0.3,
+					1.17,
+					-0.75
+				],
+				"material": "plastic"
+			},
+			{
+				"type": "box",
+				"size": [
+					0.3,
+					0.45,
+					0.3
+				],
+				"color": "dark",
+				"offset": [
+					0.6,
+					1.32,
+					-0.7
+				],
+				"material": "metal"
+			}
+		]
+	},
+	"tags": [
+		"vendor"
+	],
+	"solid": true,
+	"vendor": {
+		"sells": [
+			"bayport.coffee",
+			"base.water_bottle"
+		],
+		"speaker": {
+			"en": "Barista",
+			"id": "Barista"
+		}
+	},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}
