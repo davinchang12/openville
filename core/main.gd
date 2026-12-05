@@ -19,6 +19,9 @@ const TrafficScript := preload("res://core/traffic.gd")
 const MinimapScript := preload("res://core/minimap.gd")
 const JobsScript := preload("res://core/jobs.gd")
 const PhoneScript := preload("res://core/phone.gd")
+const WorldGen := preload("res://core/world_gen.gd")
+const TerrainScript := preload("res://core/terrain.gd")
+const WaterScript := preload("res://core/water.gd")
 
 const DEFAULT_REGION := "bayport"
 const RESPAWN_SECONDS := 45.0
@@ -34,6 +37,9 @@ var traffic: Node3D
 var minimap: Control
 var jobs: Node
 var phone: Control
+var world_gen: RefCounted
+var terrain: Node3D
+var water: MeshInstance3D
 var city_cfg: Dictionary = {}
 var _taken_counter := 0
 
@@ -52,10 +58,14 @@ func _ready() -> void:
 		push_error("No region found in res://content/regions")
 		return
 
-	city_cfg = region.get("city", {})
+	city_cfg = region.get("city", {}).duplicate()
+	if region.has("world"):
+		city_cfg["standalone"] = false
 	_setup_environment()
 	var city := CityBuilder.build(city_cfg, _spawn_points())
 	add_child(city)
+	if region.has("world"):
+		_build_world()
 
 	dynamic_root = Node3D.new()
 	dynamic_root.name = "Dynamic"
@@ -83,6 +93,10 @@ func _ready() -> void:
 	spawn_region_state()
 	_spawn_npcs()
 	_place_player_at_start()
+	if terrain:
+		water.follow = player
+		terrain.build_near_now(player.global_position)
+		camera_rig.far_distance = 3000.0
 
 	traffic = TrafficScript.new()
 	traffic.name = "Traffic"
@@ -92,6 +106,9 @@ func _ready() -> void:
 	minimap = MinimapScript.new()
 	minimap.name = "Minimap"
 	minimap.setup(self, city_cfg)
+	if world_gen:
+		minimap.map_texture = ImageTexture.create_from_image(world_gen.map_image(256))
+		minimap.map_rect = world_gen.map_rect()
 	hud.add_minimap(minimap)
 
 	jobs = JobsScript.new()
@@ -148,7 +165,7 @@ func _setup_environment() -> void:
 		env.ssil_enabled = true
 		env.fog_enabled = true
 		env.fog_light_color = Color("e9c4a6")
-		env.fog_density = 0.003
+		env.fog_density = 0.0011 if region.has("world") else 0.003
 		env.fog_aerial_perspective = 0.7
 		env.fog_sky_affect = 0.15
 	var world_env := WorldEnvironment.new()
@@ -167,6 +184,19 @@ func _setup_environment() -> void:
 	add_child(day_night)
 	day_night.setup(sun, sky_material, env)
 	day_night.set_time(float(region.get("start_time", 16.5)))
+
+
+## The island around the city: terrain streaming in around the player, and the sea.
+func _build_world() -> void:
+	world_gen = WorldGen.new(region["world"], CityBuilder.footprint(city_cfg))
+	terrain = TerrainScript.new()
+	terrain.name = "Terrain"
+	add_child(terrain)
+	terrain.setup(world_gen)
+	water = WaterScript.new()
+	water.name = "Sea"
+	add_child(water)
+	water.setup(world_gen.sea_level)
 
 
 ## Where the region places things; the city keeps poles, trees and parked scooters away.

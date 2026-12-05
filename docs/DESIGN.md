@@ -45,6 +45,12 @@ Chosen after comparing six styles on the same street (see `docs/art-styles/compa
   - **Low** (phones, browser): Compatibility renderer, same scene with simpler lighting and fewer effects.
 - Contributor rules follow from this: models need realistic proportions and a material `kind` per part, and they still respect the polygon budget.
 
+## The world
+
+A region can describe a generated world around its city (`"world"` in `region.json`). The generator is deterministic: the same seed always produces the same island, so save files still only store what the player changed. The island combines a warped coastline, small offshore islands, rolling hills, ridged mountain ranges, rivers carved below sea level (so the sea fills them), flat swamps at the water line, and flattened ground for the city.
+
+Terrain streams in 256 m tiles: a coarse version of every tile (one vertex every 16 m) is built at start for the horizon; the 3x3 tiles around the player are rebuilt in detail (one vertex every 4 m) with collision and trees, computed on a worker thread.
+
 ## Architecture
 
 ```text
@@ -63,6 +69,9 @@ core/
   traffic.gd       road grid, lanes per driving side, spawning traffic
   traffic_car.gd   one traffic car: follows lanes, brakes, can be taken over
   minimap.gd       rotating minimap with blips
+  world_gen.gd     deterministic island: height, ground color, vegetation, map picture
+  terrain.gd       terrain streaming: coarse tiles everywhere, detailed tiles near the player
+  water.gd         the sea (rivers and swamps are carved below sea level and share it)
   phone.gd         in-game phone (P): home screen, map app, jobs app
   phone_map.gd     north-up map of the whole district
   jobs.gd          delivery jobs between shops, paid by distance
@@ -97,6 +106,9 @@ Prices are in dollars (`$4` hot dog, `$15` per delivery). Internally they are "c
 - [x] v0.3: traffic that keeps to the region's driving side, taking cars from traffic, GTA-style minimap
 - [x] v0.4: sound (engines, horns, footsteps, day/night ambience, cash), traffic lights with per-region compliance, drivers who honk and complain
 - [x] v0.5: pedestrians crossing at zebra crossings on red (cars yield), in-game phone with a city map and delivery jobs
+- [x] World phase 1: generated island (mountains, hills, rivers, swamps, beaches, small islands), streaming terrain with threaded detail tiles, sea, forests and palms, island map in the minimap and phone
+- [ ] World phase 2: villages and small towns, highways between them, traffic between towns
+- [ ] World phase 3: bridges, boats, vehicles that tilt with slopes
 - [ ] Web version on GitHub Pages / itch.io (needs Pages enabled in the repo settings)
 - [ ] More jobs (taxi fares, food delivery), shops you can enter
 - [ ] Shop opening hours from region data

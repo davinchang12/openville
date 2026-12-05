@@ -46,6 +46,33 @@ func _run() -> void:
 	var said: Array = []
 	GameState.subtitle.connect(func(speaker, text): said.append([speaker, text]))
 
+	print("== Island ==")
+	var gen: RefCounted = _main.world_gen
+	check(gen != null and _main.terrain != null, "Bayport stands on a generated island")
+	check(is_equal_approx(gen.height(80, 80), -0.3), "the city ground is flattened")
+	check(gen.height(gen.center.x, gen.center.y + 3000.0) < gen.sea_level, "far from the island there is open sea")
+	var highest := -INF
+	for i in 40:
+		for j in 40:
+			highest = maxf(highest, gen.height(gen.center.x - 1500 + i * 75, gen.center.y - 1500 + j * 75))
+	check(highest > 120.0, "the island has mountains (highest %.0f m)" % highest)
+	check(_main.terrain._near.size() == 9 and _main.terrain._far.size() > 100, "detailed terrain around the player, coarse terrain everywhere else")
+	var inland := Vector3(-520, 0, 120)
+	inland.y = gen.height(inland.x, inland.z)
+	player.global_position = inland + Vector3(0, 4, 0)
+	player.velocity = Vector3.ZERO
+	await frames(10)
+	for i in 400:
+		await get_tree().physics_frame
+		if _main.terrain._near.has(_main.terrain.tile_of(inland)) and i > 30:
+			break
+	await frames(60)
+	check(absf(player.global_position.y - inland.y) < 0.6, "the player stands on the hills outside the city (%.1f vs %.1f)" % [player.global_position.y, inland.y])
+	check(_main.terrain._near.has(_main.terrain.tile_of(inland)), "terrain streams in where the player goes")
+	player.global_position = Vector3(2.5, 0, 22)
+	player.velocity = Vector3.ZERO
+	await frames(5)
+
 	print("== Traffic & minimap ==")
 	var traffic_cars := get_tree().get_nodes_in_group("traffic")
 	check(traffic_cars.size() == 14, "14 cars drive around Bayport (%d)" % traffic_cars.size())

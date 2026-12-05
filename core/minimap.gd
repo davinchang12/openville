@@ -14,6 +14,9 @@ const COLOR_DROPOFF := Color("f2d14c")
 
 var world: Node
 var _blocks: Array[PackedVector3Array] = []
+## Picture of the whole island (when the region has a generated world).
+var map_texture: Texture2D
+var map_rect := Rect2()
 
 
 func setup(p_world: Node, cfg: Dictionary) -> void:
@@ -74,6 +77,11 @@ func _draw() -> void:
 	var origin := subject.global_position
 	var yaw: float = world.camera_rig.yaw
 
+	if map_texture:
+		# Draw the island picture in world space, turned and scaled like the rest of the map.
+		draw_set_transform(_center(), yaw, Vector2.ONE * PIXELS_PER_METER)
+		draw_texture_rect(map_texture, Rect2(map_rect.position - Vector2(origin.x, origin.z), map_rect.size), false)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	for corners in _blocks:
 		var points := PackedVector2Array()
 		for c in corners:

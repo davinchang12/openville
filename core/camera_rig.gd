@@ -4,6 +4,11 @@ extends Node3D
 const MOUSE_SENSITIVITY := 0.0035
 
 var target: Node3D
+var far_distance := 350.0:
+	set(value):
+		far_distance = value
+		if _camera:
+			_camera.far = value
 var yaw := 0.0
 var pitch := -0.35
 
@@ -20,7 +25,7 @@ func _ready() -> void:
 	add_child(_spring)
 	_camera = Camera3D.new()
 	_camera.fov = 70.0
-	_camera.far = 350.0
+	_camera.far = far_distance
 	_spring.add_child(_camera)
 	_camera.make_current()
 

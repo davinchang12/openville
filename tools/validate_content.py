@@ -168,6 +168,16 @@ def main() -> int:
             err(path, "city.buildings.floors must be [min, max] between 1 and 6")
         if not buildings.get("shop_names"):
             err(path, "city.buildings.shop_names needs at least one name")
+        world = region.get("world")
+        if world is not None:
+            if not isinstance(world.get("seed"), int):
+                err(path, "world.seed must be a whole number")
+            if not 1024 <= world.get("size", 0) <= 16384:
+                err(path, "world.size must be between 1024 and 16384 meters")
+            if not (isinstance(world.get("island_center"), list) and len(world["island_center"]) == 2):
+                err(path, "world.island_center must be [x, z]")
+            if not 200 <= world.get("island_radius", 0) <= world.get("size", 0) * 0.5:
+                err(path, "world.island_radius must be between 200 m and half the world size")
         traffic = region.get("traffic", {})
         for vid in traffic.get("vehicles", []):
             if vid not in vehicles:

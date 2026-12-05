@@ -31,6 +31,14 @@ static func ground_height(cfg: Dictionary, pos: Vector3) -> float:
 	return 0.0
 
 
+## The area the city covers (including its edge blocks), for flattening the terrain.
+static func footprint(cfg: Dictionary) -> Rect2:
+	var road := float(cfg.get("road_width", 12.0))
+	var cell := float(cfg.get("block_size", 40.0)) + road
+	var min_xz := -cell + road * 0.5
+	return Rect2(min_xz, min_xz, (int(cfg.get("blocks_x", 3)) + 1) * cell - road * 0.5 - min_xz, (int(cfg.get("blocks_z", 3)) + 1) * cell - road * 0.5 - min_xz)
+
+
 static func build(cfg: Dictionary, avoid: Array[Vector3] = []) -> Node3D:
 	var root := Node3D.new()
 	root.name = "City"
@@ -60,20 +68,25 @@ static func build(cfg: Dictionary, avoid: Array[Vector3] = []) -> Node3D:
 	var min_xz := -cell + road * 0.5
 	var max_x := (blocks_x + 1) * cell - road * 0.5
 	var max_z := (blocks_z + 1) * cell - road * 0.5
-	var margin := 30.0
+	# Standalone cities (no world around them) get a grass margin, invisible walls and a
+	# painted skyline. Cities placed in a generated world sit on its terrain instead.
+	var standalone := bool(cfg.get("standalone", true))
+	var margin := 30.0 if standalone else 0.0
 	var size_x := max_x - min_xz
 	var size_z := max_z - min_xz
 	var center := Vector3((min_xz + max_x) * 0.5, 0, (min_xz + max_z) * 0.5)
-	g.add("box", Vector3(size_x + margin * 2, 0.1, size_z + margin * 2), center + Vector3(0, -0.07, 0), "grass", "foliage")
+	if standalone:
+		g.add("box", Vector3(size_x + margin * 2, 0.1, size_z + margin * 2), center + Vector3(0, -0.07, 0), "grass", "foliage")
 	g.add("box", Vector3(size_x, 0.1, size_z), center + Vector3(0, -0.05, 0), "asphalt", "asphalt")
 	g.solid(Vector3(size_x + margin * 2, 1.0, size_z + margin * 2), center + Vector3(0, -0.5, 0))
-	var wall_h := 6.0
-	var outer_x := size_x + margin * 2
-	var outer_z := size_z + margin * 2
-	g.solid(Vector3(outer_x, wall_h, 1), center + Vector3(0, wall_h * 0.5, outer_z * 0.5))
-	g.solid(Vector3(outer_x, wall_h, 1), center + Vector3(0, wall_h * 0.5, -outer_z * 0.5))
-	g.solid(Vector3(1, wall_h, outer_z), center + Vector3(outer_x * 0.5, wall_h * 0.5, 0))
-	g.solid(Vector3(1, wall_h, outer_z), center + Vector3(-outer_x * 0.5, wall_h * 0.5, 0))
+	if standalone:
+		var wall_h := 6.0
+		var outer_x := size_x + margin * 2
+		var outer_z := size_z + margin * 2
+		g.solid(Vector3(outer_x, wall_h, 1), center + Vector3(0, wall_h * 0.5, outer_z * 0.5))
+		g.solid(Vector3(outer_x, wall_h, 1), center + Vector3(0, wall_h * 0.5, -outer_z * 0.5))
+		g.solid(Vector3(1, wall_h, outer_z), center + Vector3(outer_x * 0.5, wall_h * 0.5, 0))
+		g.solid(Vector3(1, wall_h, outer_z), center + Vector3(-outer_x * 0.5, wall_h * 0.5, 0))
 
 	for ix in range(-1, blocks_x + 1):
 		for iz in range(-1, blocks_z + 1):
@@ -84,7 +97,8 @@ static func build(cfg: Dictionary, avoid: Array[Vector3] = []) -> Node3D:
 			_sidewalk_collision(collision, x0, z0, block)
 			_painted_curb(g, x0, z0, block, String(style.get("curb", "painted")) == "painted")
 	_road_markings(g, blocks_x, blocks_z, cell, road)
-	_skyline(g, rng, center, maxf(size_x, size_z))
+	if standalone:
+		_skyline(g, rng, center, maxf(size_x, size_z))
 	root.add_child(ground.build("Ground"))
 
 	# --- Blocks: one mesh per block so off-screen blocks are culled -------------------------

@@ -2,7 +2,7 @@
 
 **A free, open source, semi-realistic open-world city that runs on the devices people already own, and that anyone can help build.**
 
-![A street in Bayport at golden hour](docs/screenshots/street.png)
+![Bayport and the island from the air](docs/screenshots/island.png)
 
 ## Why
 
@@ -12,7 +12,8 @@ Openville is for them: a living city you can explore for free on modest hardware
 
 ## What works today
 
-- **Bayport**, a fictional sunny coastal city: shophouse rows with glass storefronts, awnings and shop signs, power lines and street lamps, taller buildings and a skyline on the horizon
+- **An island to explore**: a generated island over 4 km across with mountain ranges, hills, forests, rivers, swamps with mangroves, palm beaches, the open sea and small islands offshore. Terrain streams in around you, so it stays light
+- **Bayport**, a fictional sunny coastal city on its east shore: shophouse rows with glass storefronts, awnings and shop signs, power lines and street lamps, taller buildings
 - **Semi-realistic look** with quality tiers: soft shadows, ambient occlusion, bounce light and haze on laptops; a lighter version for phones and the browser
 - **Day and night**: golden hour, dusk, glowing windows and street lights at night
 - **People who move like people**: walking animations for you and the pedestrians
@@ -32,8 +33,9 @@ Openville is for them: a living city you can explore for free on modest hardware
 | ![Street vendor](docs/screenshots/vendor.png) | ![Carrying a parcel](docs/screenshots/carrying.png) |
 | ![Riding a scooter](docs/screenshots/riding.png) | ![Night](docs/screenshots/night.png) |
 | ![Phone: jobs](docs/screenshots/phone_jobs.png) | ![Phone: map](docs/screenshots/phone_map.png) |
+| ![Countryside and mountains](docs/screenshots/countryside.png) | ![Beach](docs/screenshots/beach.png) |
 
-![Overview](docs/screenshots/overview.png)
+![A street in Bayport](docs/screenshots/street.png)
 
 ## Play it
 

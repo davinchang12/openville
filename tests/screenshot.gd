@@ -124,4 +124,42 @@ func _run() -> void:
 	cam.make_current()
 	await _wait(10)
 	await _shot("05_overview")
+
+	if main.terrain:
+		# 6: the island from the air, looking inland from above the city.
+		clock.set_time(16.5)
+		cam.global_position = Vector3(380, 260, 300)
+		cam.look_at(Vector3(-1500, 60, -100))
+		cam.far = 6000.0
+		await _wait(10)
+		await _shot("06_island")
+		# 7: on the ground among the hills and forest, west of the city.
+		var spot := Vector3(-520, 0, 120)
+		spot.y = main.world_gen.height(spot.x, spot.z)
+		main.terrain.build_near_now(spot)
+		cam.global_position = spot + Vector3(0, 3.0, 0)
+		cam.look_at(Vector3(-1600, 120, 60))
+		await _wait(10)
+		await _shot("07_countryside")
+		# 8: a beach, looking out to sea.
+		var beach := _find_beach(main.world_gen)
+		main.terrain.build_near_now(beach)
+		cam.global_position = beach + Vector3(0, 2.2, 0)
+		var out := (Vector3(beach.x, 0, beach.z) - Vector3(main.world_gen.center.x, 0, main.world_gen.center.y)).normalized()
+		cam.look_at(beach + out * 40.0 + Vector3(0, 1.0, 0) + out.cross(Vector3.UP) * 25.0)
+		await _wait(10)
+		await _shot("08_beach")
 	get_tree().quit()
+
+
+func _find_beach(gen) -> Vector3:
+	# Walk outward from the island center to the south-west until the ground meets the sea.
+	var dir := Vector2(-0.6, 0.8).normalized()
+	var p: Vector2 = gen.center
+	var last := p
+	for i in 4000:
+		p = gen.center + dir * i
+		if gen.height(p.x, p.y) < gen.sea_level + 0.5:
+			break
+		last = p
+	return Vector3(last.x, gen.height(last.x, last.y), last.y)

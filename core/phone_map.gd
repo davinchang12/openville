@@ -6,6 +6,10 @@ var world: Node
 var jobs: Node
 
 
+func _ready() -> void:
+	clip_contents = true
+
+
 func _process(_delta: float) -> void:
 	if is_visible_in_tree():
 		queue_redraw()
@@ -20,13 +24,23 @@ func _draw() -> void:
 		return
 	var lo := Vector2(INF, INF)
 	var hi := Vector2(-INF, -INF)
-	for corners in blocks:
-		for c in corners:
-			lo = Vector2(minf(lo.x, c.x), minf(lo.y, c.z))
-			hi = Vector2(maxf(hi.x, c.x), maxf(hi.y, c.z))
+	var texture: Texture2D = world.minimap.map_texture
+	if texture:
+		# Whole island; trim the empty sea around it a little.
+		var r: Rect2 = world.minimap.map_rect.grow(-world.minimap.map_rect.size.x * 0.12)
+		lo = r.position
+		hi = r.end
+	else:
+		for corners in blocks:
+			for c in corners:
+				lo = Vector2(minf(lo.x, c.x), minf(lo.y, c.z))
+				hi = Vector2(maxf(hi.x, c.x), maxf(hi.y, c.z))
 	var scale := minf((size.x - 16) / (hi.x - lo.x), (size.y - 16) / (hi.y - lo.y))
 	var offset := (size - (hi - lo) * scale) * 0.5
 	var to_map := func(p: Vector3) -> Vector2: return offset + (Vector2(p.x, p.z) - lo) * scale
+	if texture:
+		var full: Rect2 = world.minimap.map_rect
+		draw_texture_rect(texture, Rect2(offset + (full.position - lo) * scale, full.size * scale), false)
 
 	for corners in blocks:
 		var points := PackedVector2Array()
