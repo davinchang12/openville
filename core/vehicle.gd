@@ -3,6 +3,8 @@ extends CharacterBody3D
 ## max_speed (m/s), acceleration, braking, steering. Models face -Z.
 
 const GRAVITY := 20.0
+## Boats need at least this much water (m below sea level) under the bow.
+const SHALLOW := 0.6
 
 var vehicle_id := ""
 var def: Dictionary = {}
@@ -13,6 +15,9 @@ var _engine: AudioStreamPlayer3D
 ## The visual model leans with the ground (pitch and roll); the body stays upright so
 ## driving and collisions behave the same on any slope.
 var _model: Node3D
+## Boats ("water": true) float at sea level and stop where the water gets shallow.
+var water := false
+var _bob_time := 0.0
 
 
 func setup(p_vehicle_id: String, p_def: Dictionary, p_key: String) -> void:
@@ -24,6 +29,9 @@ func setup(p_vehicle_id: String, p_def: Dictionary, p_key: String) -> void:
 	collision_layer = 4
 	collision_mask = 1 | 4
 	floor_snap_length = 0.3
+	water = bool(def.get("water", false))
+	if water:
+		floor_snap_length = 0.0
 	var model := Content.build_model(def.get("model", {}))
 	add_child(model)
 	_model = model
@@ -55,6 +63,26 @@ func _update_engine_sound(max_speed: float) -> void:
 	var load_factor := absf(speed) / maxf(1.0, max_speed)
 	_engine.pitch_scale = float(def.get("engine_pitch", 1.0)) * (0.75 + load_factor * 1.1)
 	_engine.volume_db = -8.0 + load_factor * 6.0
+
+
+## Boats: hold the water line with a gentle bob, and run aground before reaching land.
+func _sail(delta: float, forward: Vector3) -> void:
+	var world := get_tree().get_first_node_in_group("world_root")
+	var gen: RefCounted = world.world_gen if world else null
+	if gen == null:
+		return
+	_bob_time += delta
+	if absf(speed) > 0.1:
+		var bow: Vector3 = global_position + forward * signf(speed) * 3.2 + forward * speed * delta
+		if gen.height(bow.x, bow.z) > gen.sea_level - SHALLOW:
+			speed = 0.0  # too shallow ahead: the boat stops short of the shore
+	var level: float = gen.sea_level + float(def.get("float_height", 0.0)) + sin(_bob_time * 1.4) * 0.05
+	velocity = forward * speed
+	velocity.y = (level - global_position.y) * 4.0
+	move_and_slide()
+	# Nose lifts a little with speed; the hull rocks on the swell.
+	_model.rotation.x = -absf(speed) * 0.006 + sin(_bob_time * 1.1) * 0.02
+	_model.rotation.z = sin(_bob_time * 0.9) * 0.03
 
 
 ## Ease the model toward the slope under the vehicle.
@@ -110,6 +138,9 @@ func _physics_process(delta: float) -> void:
 
 	_update_engine_sound(max_speed)
 	var forward := -global_transform.basis.z
+	if water:
+		_sail(delta, forward)
+		return
 	velocity.x = forward.x * speed
 	velocity.z = forward.z * speed
 	if is_on_floor():

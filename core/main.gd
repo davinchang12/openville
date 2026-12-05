@@ -25,6 +25,7 @@ const RoadMeshScript := preload("res://core/road_mesh.gd")
 const SettlementBuilder := preload("res://core/settlement_builder.gd")
 const HighwayTrafficScript := preload("res://core/highway_traffic.gd")
 const BridgeBuilder := preload("res://core/bridge_builder.gd")
+const PierBuilder := preload("res://core/pier_builder.gd")
 const WaterScript := preload("res://core/water.gd")
 
 const DEFAULT_REGION := "bayport"
@@ -49,6 +50,8 @@ var settlements: Node3D
 var highway: Node3D
 ## Bridges where roads cross water (null if none).
 var bridges: Node3D
+## The pier off the city's sea side (null if the city has no coast).
+var pier: Node3D
 var water: MeshInstance3D
 var city_cfg: Dictionary = {}
 var _taken_counter := 0
@@ -211,6 +214,14 @@ func _build_world() -> void:
 		bridges = BridgeBuilder.build(world_gen.roads, world_gen)
 		if bridges:
 			add_child(bridges)
+	# A pier where the city meets the sea, with a boat moored at the end.
+	for gate in CityBuilder.gates(city_cfg):
+		var out: Vector2 = gate["pos"] + gate["dir"] * 160.0
+		if world_gen.land(out.x, out.y) < 0.6:
+			pier = PierBuilder.build(world_gen, gate["pos"], gate["dir"])
+			if pier:
+				add_child(pier)
+				break
 		var world_cfg: Dictionary = region["world"]
 		settlements = SettlementBuilder.build(world_gen.roads, city_cfg.get("buildings", {}),
 			world_cfg.get("settlements", {}).get("town_vendors", []), int(world_cfg.get("seed", 1)))
@@ -258,6 +269,9 @@ func spawn_region_state() -> void:
 	for i in vehicle_spawns.size():
 		var entry: Dictionary = vehicle_spawns[i]
 		spawn_vehicle(String(entry.get("vehicle", "")), on_ground(Content.vec3(entry.get("pos"))), deg_to_rad(float(entry.get("rot", 0))), "vehicle:%d" % i)
+	if pier:
+		var mooring: Dictionary = pier.get_meta("mooring")
+		spawn_vehicle("base.boat", mooring["pos"], mooring["yaw"], "vehicle:boat")
 	if settlements:
 		for spot in settlements.get_meta("vendor_spots"):
 			spawn_item(spot["item"], spot["pos"], spot["key"], deg_to_rad(spot["yaw"]))

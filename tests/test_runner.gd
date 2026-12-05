@@ -43,7 +43,7 @@ func _run() -> void:
 	check(GameState.format_money(1500) == "$1,500", "money shows in dollars (%s)" % GameState.format_money(1500))
 	check(player.is_on_floor(), "player stands on the ground (y=%.2f)" % player.global_position.y)
 	check(get_tree().get_nodes_in_group("npc").size() == 24, "24 pedestrians spawned")
-	check(get_tree().get_nodes_in_group("vehicle").size() == 3, "3 parked vehicles spawned")
+	check(get_tree().get_nodes_in_group("vehicle").size() == 4, "3 parked vehicles and a boat spawned")
 
 	var said: Array = []
 	GameState.subtitle.connect(func(speaker, text): said.append([speaker, text]))
@@ -327,6 +327,45 @@ func _run() -> void:
 		if car.global_position.distance_to(player.global_position) > highway.DESPAWN:
 			hw_far += 1
 	check(hw_far == 0, "cars far behind the player are dropped")
+
+	print("== Boats ==")
+	var boat: Node3D = _first_vehicle("base.boat")
+	check(_main.pier != null and boat != null, "a boat is moored at a pier off Bayport")
+	if boat:
+		var pier_end: Vector3 = _main.pier.get_meta("end")
+		check(gen.height(pier_end.x, pier_end.z) < gen.sea_level - 1.5, "the pier reaches deep water (%.1f m below the sea)" % (gen.sea_level - gen.height(pier_end.x, pier_end.z)))
+		await frames(30)
+		check(absf(boat.global_position.y - gen.sea_level) < 0.25, "the boat floats on the water (y=%.2f, sea %.2f)" % [boat.global_position.y, gen.sea_level])
+		player.global_position = boat.global_position + Vector3(0, 1, 0)
+		player.enter_vehicle(boat)
+		var boat_start: Vector3 = boat.global_position
+		Input.action_press("move_forward")
+		await frames(240)
+		Input.action_release("move_forward")
+		var sailed := Vector2(boat.global_position.x - boat_start.x, boat.global_position.z - boat_start.z).length()
+		check(sailed > 20.0 and absf(boat.global_position.y - gen.sea_level) < 0.3, "the boat sails out to sea (%.0f m)" % sailed)
+		player.exit_vehicle()
+		check(player.vehicle == boat, "you can't step off into open water")
+		# Head back to land at full throttle: the boat stops short of the shore.
+		boat.rotation.y += PI
+		boat.speed = 0.0
+		Input.action_press("move_forward")
+		var lowest_depth := INF
+		for i in 900:
+			await get_tree().physics_frame
+			lowest_depth = minf(lowest_depth, gen.sea_level - gen.height(boat.global_position.x, boat.global_position.z))
+		Input.action_release("move_forward")
+		check(lowest_depth > 0.0, "the boat never runs onto land (shallowest %.1f m of water)" % lowest_depth)
+		var mooring: Dictionary = _main.pier.get_meta("mooring")
+		boat.global_position = mooring["pos"]
+		boat.rotation.y = mooring["yaw"]
+		boat.speed = 0.0
+		await frames(10)
+		player.exit_vehicle()
+		check(player.vehicle == null and absf(player.global_position.y - (pier_end.y + 0.2)) < 0.5, "step off the boat onto the pier (y=%.2f, deck %.2f)" % [player.global_position.y, pier_end.y])
+		player.global_position = Vector3(2.5, 0, 22)
+		player.velocity = Vector3.ZERO
+		await frames(5)
 
 	print("== Traffic & minimap ==")
 	var traffic_cars := get_tree().get_nodes_in_group("traffic")

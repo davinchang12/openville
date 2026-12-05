@@ -1,0 +1,35 @@
+{
+	"id": "base.boat",
+	"name": {
+		"en": "Motorboat",
+		"id": "Perahu Motor"
+	},
+	"water": true,
+	"float_height": 0.05,
+	"max_speed": 16,
+	"acceleration": 3.5,
+	"braking": 5,
+	"steering": 1.1,
+	"seats": 4,
+	"rider_visible": true,
+	"seat": [0, 0.75, 0.6],
+	"engine_sound": "sounds/engine_car.wav",
+	"engine_pitch": 0.7,
+	"horn_sound": "sounds/horn_car.wav",
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors",
+	"model": {
+		"parts": [
+			{"type": "box", "size": [2.2, 0.9, 4.6], "color": "white", "offset": [0, 0.15, 0.3], "material": "plastic"},
+			{"type": "prism", "size": [2.2, 1.6, 0.9], "color": "white", "offset": [0, 0.15, -2.8], "rot": [-90, 0, 0], "material": "plastic"},
+			{"type": "box", "size": [2.24, 0.18, 4.62], "color": "navy", "offset": [0, 0.35, 0.3], "material": "paint"},
+			{"type": "box", "size": [2.0, 0.08, 4.3], "color": "wood", "offset": [0, 0.62, 0.35], "material": "wood"},
+			{"type": "box", "size": [0.9, 0.7, 0.6], "color": "white", "offset": [0, 0.95, -0.4], "material": "plastic"},
+			{"type": "box", "size": [1.0, 0.45, 0.06], "color": "glass", "offset": [0, 1.45, -0.62], "rot": [-25, 0, 0], "material": "glass"},
+			{"type": "cylinder", "size": [0.35, 0.08, 0.35], "color": "dark", "offset": [0, 1.32, -0.25], "rot": [-60, 0, 0], "material": "rubber"},
+			{"type": "box", "size": [1.6, 0.4, 0.5], "color": "navy", "offset": [0, 0.85, 1.4], "material": "cloth"},
+			{"type": "box", "size": [0.45, 0.9, 0.5], "color": "dark", "offset": [0, 0.75, 2.75], "material": "plastic"},
+			{"type": "box", "size": [0.12, 0.7, 0.25], "color": "dark", "offset": [0, 0.1, 2.85], "material": "metal"}
+		]
+	}
+}

@@ -187,16 +187,40 @@ func exit_vehicle() -> void:
 	if vehicle == null:
 		return
 	var v := vehicle
+	var step_off: Vector3 = v.global_position + v.global_transform.basis.x * 1.6 + Vector3.UP * 0.2
+	if v.get("water"):
+		# Off a boat only where there is something to stand on: a pier or the shore.
+		step_off = _landing_near(v)
+		if step_off == Vector3.INF:
+			GameState.notify(Content.t("boat_no_landing"))
+			return
 	v.driver = null
 	vehicle = null
 	# Step off on the right-hand side of the vehicle.
-	global_position = v.global_position + v.global_transform.basis.x * 1.6 + Vector3.UP * 0.2
+	global_position = step_off
 	set_facing(v.rotation.y)
 	_model.set_pose("stand")
 	visible = true
 	_collider.disabled = false
 	if camera_rig:
 		camera_rig.target = self
+
+
+## Somewhere dry within a few meters of a boat (pier deck or shore), or INF.
+func _landing_near(v: Node3D) -> Vector3:
+	var world := get_tree().get_first_node_in_group("world_root")
+	var sea: float = world.world_gen.sea_level if world and world.world_gen else 0.0
+	var space := get_world_3d().direct_space_state
+	var right: Vector3 = v.global_transform.basis.x
+	var ahead: Vector3 = -v.global_transform.basis.z
+	for offset in [right * 2.2, -right * 2.2, right * 3.5, -right * 3.5, ahead * 4.0, -ahead * 4.0, right * 5.0, -right * 5.0]:
+		var p: Vector3 = v.global_position + offset
+		var query := PhysicsRayQueryParameters3D.create(p + Vector3(0, 4, 0), p - Vector3(0, 6, 0))
+		query.exclude = [v.get_rid()]
+		var hit := space.intersect_ray(query)
+		if not hit.is_empty() and hit["position"].y > sea + 0.15:
+			return hit["position"] + Vector3.UP * 0.2
+	return Vector3.INF
 
 
 # --- Carrying ---------------------------------------------------------------------------

@@ -13,6 +13,8 @@ Openville is for them: a living city you can explore for free on modest hardware
 ## What works today
 
 - **An island to explore**: a generated island over 4 km across with mountain ranges, hills, forests, rivers, swamps with mangroves, palm beaches, the open sea and small islands offshore. Terrain streams in around you, so it stays light
+- **Towns, villages and the roads between them**: highways leave Bayport and wind across the island to two towns and five villages, with houses, shop rows, street vendors and name signs. Bridges carry the roads over rivers and lakes, and other cars drive them with you
+- **Boats**: a motorboat waits at a pier off Bayport. It floats, rocks on the swell, and stops before it runs aground
 - **Bayport**, a fictional sunny coastal city on its east shore: shophouse rows with glass storefronts, awnings and shop signs, power lines and street lamps, taller buildings
 - **Semi-realistic look** with quality tiers: soft shadows, ambient occlusion, bounce light and haze on laptops; a lighter version for phones and the browser
 - **Day and night**: golden hour, dusk, glowing windows and street lights at night

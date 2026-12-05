@@ -21,7 +21,8 @@
 		"job_cancel": "Cancel job",
 		"job_started": "Job accepted: parcel at {0}",
 		"job_cancelled": "Job cancelled",
-		"job_done": "Job complete"
+		"job_done": "Job complete",
+		"boat_no_landing": "Nowhere to step off here. Bring the boat alongside a pier or the shore."
 	},
 	"id": {
 		"vendor_offer": "{0}, Bang? {1} aja.",
@@ -44,6 +45,7 @@
 		"job_cancel": "Batalkan",
 		"job_started": "Kerjaan diterima: paket di {0}",
 		"job_cancelled": "Kerjaan dibatalkan",
-		"job_done": "Kerjaan selesai"
+		"job_done": "Kerjaan selesai",
+		"boat_no_landing": "Belum bisa turun di sini. Merapat dulu ke dermaga atau pantai."
 	}
 }

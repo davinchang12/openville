@@ -49,6 +49,8 @@ Chosen after comparing six styles on the same street (see `docs/art-styles/compa
 
 A region can describe a generated world around its city (`"world"` in `region.json`). The generator is deterministic: the same seed always produces the same island, so save files still only store what the player changed. The island combines a warped coastline, small offshore islands, rolling hills, ridged mountain ranges, rivers carved below sea level (so the sea fills them), flat swamps at the water line, and flattened ground for the city.
 
+Towns and villages (`"world.settlements"`) sit on flat, dry ground and are linked to the city by roads: a spanning tree plus one loop, each road an A* path that avoids steep ground and water and pays for sharp turns, then smoothed and graded to at most 10 %. The ground is shaped to fit them (`RoadNetwork.shape()`), so terrain, collision, trees and the map follow without extra work. Where a road crosses water for 24 m or more it becomes a bridge and the water stays underneath. A few cars drive the roads near the player (`"world.traffic"`), and a pier off the city's sea side has a boat moored at it.
+
 Terrain streams in 256 m tiles: a coarse version of every tile (one vertex every 16 m) is built at start for the horizon; the 3x3 tiles around the player are rebuilt in detail (one vertex every 4 m) with collision and trees, computed on a worker thread.
 
 ## Architecture
@@ -70,6 +72,13 @@ core/
   traffic_car.gd   one traffic car: follows lanes, brakes, can be taken over
   minimap.gd       rotating minimap with blips
   world_gen.gd     deterministic island: height, ground color, vegetation, map picture
+  road_network.gd  towns, villages and the graded roads between them (bridges flagged)
+  road_mesh.gd     asphalt ribbons with markings (road.gdshader keeps far roads visible)
+  settlement_builder.gd  houses, shop rows, lamps and name signs in towns and villages
+  bridge_builder.gd      bridge decks, railings and piers
+  pier_builder.gd        a pier from the shore out to deep water
+  highway_traffic.gd     cars on the roads between towns, near the player
+  highway_car.gd         a traffic car that follows the road network
   terrain.gd       terrain streaming: coarse tiles everywhere, detailed tiles near the player
   water.gd         the sea (rivers and swamps are carved below sea level and share it)
   phone.gd         in-game phone (P): home screen, map app, jobs app
@@ -107,8 +116,8 @@ Prices are in dollars (`$4` hot dog, `$15` per delivery). Internally they are "c
 - [x] v0.4: sound (engines, horns, footsteps, day/night ambience, cash), traffic lights with per-region compliance, drivers who honk and complain
 - [x] v0.5: pedestrians crossing at zebra crossings on red (cars yield), in-game phone with a city map and delivery jobs
 - [x] World phase 1: generated island (mountains, hills, rivers, swamps, beaches, small islands), streaming terrain with threaded detail tiles, sea, forests and palms, island map in the minimap and phone
-- [ ] World phase 2: villages and small towns, highways between them, traffic between towns
-- [ ] World phase 3: bridges, boats, vehicles that tilt with slopes
+- [x] World phase 2: villages and small towns, highways between them, traffic between towns (`docs/plans/world-phase-2.md`)
+- [x] World phase 3: bridges, boats, vehicles that tilt with slopes (`docs/plans/world-phase-3.md`)
 - [ ] Web version on GitHub Pages / itch.io (needs Pages enabled in the repo settings)
 - [ ] More jobs (taxi fares, food delivery), shops you can enter
 - [ ] Shop opening hours from region data
