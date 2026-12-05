@@ -1,0 +1,97 @@
+{
+	"id": "jakarta.bakso",
+	"name": {
+		"en": "Bakso",
+		"id": "Bakso"
+	},
+	"description": {
+		"en": "Meatball soup in a bowl.",
+		"id": "Semangkuk bakso hangat."
+	},
+	"model": {
+		"parts": [
+			{
+				"type": "cylinder",
+				"size": [
+					0.18,
+					0.08,
+					0.18
+				],
+				"color": "white",
+				"offset": [
+					0,
+					0.04,
+					0
+				]
+			},
+			{
+				"type": "cylinder",
+				"size": [
+					0.16,
+					0.01,
+					0.16
+				],
+				"color": "broth",
+				"offset": [
+					0,
+					0.085,
+					0
+				]
+			},
+			{
+				"type": "sphere",
+				"size": [
+					0.05,
+					0.05,
+					0.05
+				],
+				"color": "meatball",
+				"offset": [
+					0.03,
+					0.095,
+					0
+				]
+			},
+			{
+				"type": "sphere",
+				"size": [
+					0.05,
+					0.05,
+					0.05
+				],
+				"color": "meatball",
+				"offset": [
+					-0.03,
+					0.095,
+					0.02
+				]
+			},
+			{
+				"type": "sphere",
+				"size": [
+					0.05,
+					0.05,
+					0.05
+				],
+				"color": "meatball",
+				"offset": [
+					0,
+					0.095,
+					-0.035
+				]
+			}
+		]
+	},
+	"tags": [
+		"pickable",
+		"edible"
+	],
+	"effects": {
+		"energy": 40
+	},
+	"economy": {
+		"price": 100
+	},
+	"license": "CC-BY-4.0",
+	"author": "kota-contributors"
+}

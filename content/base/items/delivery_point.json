@@ -1,0 +1,45 @@
+{
+	"id": "base.delivery_point",
+	"name": {
+		"en": "Delivery Point",
+		"id": "Titik Antar"
+	},
+	"model": {
+		"parts": [
+			{
+				"type": "cylinder",
+				"size": [
+					1.6,
+					0.04,
+					1.6
+				],
+				"color": "marker",
+				"offset": [
+					0,
+					0.02,
+					0
+				]
+			},
+			{
+				"type": "sphere",
+				"size": [
+					0.35,
+					0.35,
+					0.35
+				],
+				"color": "marker",
+				"offset": [
+					0,
+					1.6,
+					0
+				]
+			}
+		]
+	},
+	"tags": [
+		"dropoff"
+	],
+	"animate": "bob",
+	"license": "CC-BY-4.0",
+	"author": "kota-contributors"
+}

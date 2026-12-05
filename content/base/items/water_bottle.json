@@ -1,0 +1,51 @@
+{
+	"id": "base.water_bottle",
+	"name": {
+		"en": "Water Bottle",
+		"id": "Air Mineral"
+	},
+	"model": {
+		"parts": [
+			{
+				"type": "cylinder",
+				"size": [
+					0.08,
+					0.24,
+					0.08
+				],
+				"color": "glass",
+				"offset": [
+					0,
+					0.12,
+					0
+				]
+			},
+			{
+				"type": "cylinder",
+				"size": [
+					0.04,
+					0.03,
+					0.04
+				],
+				"color": "blue",
+				"offset": [
+					0,
+					0.255,
+					0
+				]
+			}
+		]
+	},
+	"tags": [
+		"pickable",
+		"edible"
+	],
+	"effects": {
+		"energy": 15
+	},
+	"economy": {
+		"price": 25
+	},
+	"license": "CC-BY-4.0",
+	"author": "kota-contributors"
+}

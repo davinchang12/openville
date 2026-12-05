@@ -1,0 +1,71 @@
+{
+	"id": "base.bench",
+	"name": {
+		"en": "Bench",
+		"id": "Bangku"
+	},
+	"model": {
+		"parts": [
+			{
+				"type": "box",
+				"size": [
+					1.6,
+					0.08,
+					0.45
+				],
+				"color": "wood",
+				"offset": [
+					0,
+					0.45,
+					0
+				]
+			},
+			{
+				"type": "box",
+				"size": [
+					0.08,
+					0.45,
+					0.4
+				],
+				"color": "metal",
+				"offset": [
+					-0.7,
+					0.225,
+					0
+				]
+			},
+			{
+				"type": "box",
+				"size": [
+					0.08,
+					0.45,
+					0.4
+				],
+				"color": "metal",
+				"offset": [
+					0.7,
+					0.225,
+					0
+				]
+			},
+			{
+				"type": "box",
+				"size": [
+					1.6,
+					0.4,
+					0.06
+				],
+				"color": "wood",
+				"offset": [
+					0,
+					0.75,
+					0.2
+				]
+			}
+		]
+	},
+	"tags": [],
+	"solid": true,
+	"license": "CC-BY-4.0",
+	"author": "kota-contributors"
+}

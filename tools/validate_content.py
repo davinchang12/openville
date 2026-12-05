@@ -1,0 +1,178 @@
+#!/usr/bin/env python3
+"""Validates everything under content/. Runs in CI on every pull request.
+
+Usage: python tools/validate_content.py
+Exits with 1 and prints every problem if anything is wrong.
+"""
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent / "content"
+
+KNOWN_TAGS = {"pickable", "edible", "vendor", "deliverable", "dropoff"}
+PART_TYPES = {"box", "cylinder", "cone", "sphere"}
+ALLOWED_LICENSES = {"CC-BY-4.0", "CC0-1.0"}
+MAX_PARTS = 16          # keeps models low-poly and cheap to draw
+MAX_ITEM_SIZE = 6.0     # meters, any axis
+MAX_VEHICLE_SIZE = 8.0
+
+errors: list[str] = []
+
+
+def err(path: Path, message: str) -> None:
+    errors.append(f"{path.relative_to(ROOT.parent)}: {message}")
+
+
+def load(path: Path):
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as e:
+        err(path, f"invalid JSON ({e})")
+        return None
+
+
+def check_vec3(path: Path, value, label: str) -> bool:
+    if not (isinstance(value, list) and len(value) == 3 and all(isinstance(v, (int, float)) for v in value)):
+        err(path, f"{label} must be [x, y, z] numbers")
+        return False
+    return True
+
+
+def check_model(path: Path, model, palette: set, max_size: float) -> None:
+    if not isinstance(model, dict) or not isinstance(model.get("parts"), list) or not model["parts"]:
+        err(path, "model.parts must be a non-empty list")
+        return
+    parts = model["parts"]
+    if len(parts) > MAX_PARTS:
+        err(path, f"model has {len(parts)} parts (max {MAX_PARTS})")
+    for i, part in enumerate(parts):
+        where = f"model.parts[{i}]"
+        if part.get("type", "box") not in PART_TYPES:
+            err(path, f"{where}.type must be one of {sorted(PART_TYPES)}")
+        if check_vec3(path, part.get("size"), f"{where}.size"):
+            if any(v <= 0 or v > max_size for v in part["size"]):
+                err(path, f"{where}.size values must be between 0 and {max_size} m")
+        if "offset" in part:
+            check_vec3(path, part["offset"], f"{where}.offset")
+        if "rot" in part:
+            check_vec3(path, part["rot"], f"{where}.rot")
+        if part.get("color") not in palette:
+            err(path, f"{where}.color '{part.get('color')}' is not in content/palette.json")
+
+
+def check_common(path: Path, d: dict, prefix: str) -> None:
+    item_id = d.get("id", "")
+    if not item_id.startswith(prefix + "."):
+        err(path, f"id '{item_id}' must start with '{prefix}.'")
+    if path.stem != item_id.split(".", 1)[-1]:
+        err(path, f"file name should be '{item_id.split('.', 1)[-1]}.json' to match the id")
+    name = d.get("name")
+    if not isinstance(name, dict) or not name.get("en"):
+        err(path, "name must include at least an English ('en') entry")
+    if d.get("license") not in ALLOWED_LICENSES:
+        err(path, f"license must be one of {sorted(ALLOWED_LICENSES)}")
+    if not d.get("author"):
+        err(path, "author is required")
+
+
+def main() -> int:
+    palette_raw = load(ROOT / "palette.json") or {}
+    palette = {k for k in palette_raw if not k.startswith("_")}
+
+    items: dict[str, tuple[Path, dict]] = {}
+    vehicles: dict[str, tuple[Path, dict]] = {}
+
+    def collect(folder: Path, prefix: str, target: dict, max_size: float) -> None:
+        if not folder.is_dir():
+            return
+        for path in sorted(folder.glob("*.json")):
+            d = load(path)
+            if not isinstance(d, dict):
+                continue
+            check_common(path, d, prefix)
+            check_model(path, d.get("model"), palette, max_size)
+            if d.get("id") in target:
+                err(path, f"duplicate id '{d.get('id')}'")
+            target[d.get("id")] = (path, d)
+
+    collect(ROOT / "base" / "items", "base", items, MAX_ITEM_SIZE)
+    collect(ROOT / "base" / "vehicles", "base", vehicles, MAX_VEHICLE_SIZE)
+    region_dirs = sorted(p for p in (ROOT / "regions").iterdir() if p.is_dir())
+    for region_dir in region_dirs:
+        collect(region_dir / "items", region_dir.name, items, MAX_ITEM_SIZE)
+        collect(region_dir / "vehicles", region_dir.name, vehicles, MAX_VEHICLE_SIZE)
+
+    # Item behaviour checks.
+    for item_id, (path, d) in items.items():
+        tags = d.get("tags", [])
+        for tag in tags:
+            if tag not in KNOWN_TAGS:
+                err(path, f"unknown tag '{tag}' (known: {sorted(KNOWN_TAGS)})")
+        if "edible" in tags and not isinstance(d.get("effects", {}).get("energy"), (int, float)):
+            err(path, "edible items need effects.energy")
+        if "vendor" in tags:
+            for product in d.get("vendor", {}).get("sells", []):
+                if product not in items:
+                    err(path, f"vendor sells unknown item '{product}'")
+                elif not isinstance(items[product][1].get("economy", {}).get("price"), (int, float)):
+                    err(path, f"'{product}' is sold here but has no economy.price")
+        if "deliverable" in tags and not isinstance(d.get("deliverable", {}).get("reward"), (int, float)):
+            err(path, "deliverable items need deliverable.reward")
+
+    for vehicle_id, (path, d) in vehicles.items():
+        for key in ("max_speed", "acceleration", "braking", "steering"):
+            if not isinstance(d.get(key), (int, float)) or d[key] <= 0:
+                err(path, f"{key} must be a positive number")
+        if d.get("max_speed", 0) > 60:
+            err(path, "max_speed above 60 m/s is not allowed")
+
+    # Region checks.
+    for region_dir in region_dirs:
+        path = region_dir / "region.json"
+        region = load(path) if path.exists() else None
+        if not isinstance(region, dict):
+            err(path, "missing or invalid region.json")
+            continue
+        if region.get("id") != region_dir.name:
+            err(path, f"id must be '{region_dir.name}'")
+        currency = region.get("currency", {})
+        for key in ("code", "symbol", "credit_value"):
+            if key not in currency:
+                err(path, f"currency.{key} is required")
+        if region.get("driving_side") not in ("left", "right"):
+            err(path, "driving_side must be 'left' or 'right'")
+        for color in region.get("city", {}).get("building_colors", []) + region.get("npc_colors", []):
+            if color not in palette:
+                err(path, f"color '{color}' is not in content/palette.json")
+        spawns = region.get("spawns", {})
+        for i, spawn in enumerate(spawns.get("items", [])):
+            if spawn.get("item") not in items:
+                err(path, f"spawns.items[{i}] uses unknown item '{spawn.get('item')}'")
+            check_vec3(path, spawn.get("pos"), f"spawns.items[{i}].pos")
+        for i, spawn in enumerate(spawns.get("vehicles", [])):
+            if spawn.get("vehicle") not in vehicles:
+                err(path, f"spawns.vehicles[{i}] uses unknown vehicle '{spawn.get('vehicle')}'")
+            check_vec3(path, spawn.get("pos"), f"spawns.vehicles[{i}].pos")
+
+    # UI strings: every language must only use keys that English defines.
+    strings = load(ROOT / "ui" / "strings.json") or {}
+    english = set(strings.get("en", {}))
+    for lang, table in strings.items():
+        if lang.startswith("_"):
+            continue
+        for key in table:
+            if key not in english:
+                err(ROOT / "ui" / "strings.json", f"'{lang}.{key}' has no English version")
+
+    if errors:
+        print(f"Found {len(errors)} problem(s):")
+        for e in errors:
+            print("  -", e)
+        return 1
+    print(f"Content OK: {len(items)} items, {len(vehicles)} vehicles, {len(region_dirs)} region(s), {len(palette)} colors.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

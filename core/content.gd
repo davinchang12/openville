@@ -1,0 +1,180 @@
+extends Node
+## Autoload "Content": loads every piece of data-driven content from res://content.
+##
+## Nothing here knows about specific items. Items, vehicles, regions, colors and UI text
+## are all plain JSON files, so contributors can extend the world without touching code.
+
+const CONTENT_ROOT := "res://content"
+
+var palette: Dictionary = {}    # color name -> Color
+var items: Dictionary = {}      # item id -> definition
+var vehicles: Dictionary = {}   # vehicle id -> definition
+var regions: Dictionary = {}    # region id -> definition
+var strings: Dictionary = {}    # language -> { key -> text }
+var language := "en"
+var errors: PackedStringArray = []
+
+var _materials: Dictionary = {}
+
+
+func _ready() -> void:
+	language = OS.get_locale_language()
+	load_all()
+
+
+func load_all() -> void:
+	palette.clear()
+	items.clear()
+	vehicles.clear()
+	regions.clear()
+	strings.clear()
+	errors.clear()
+	_materials.clear()
+
+	var raw_palette = _read_json(CONTENT_ROOT + "/palette.json")
+	if raw_palette is Dictionary:
+		for key in raw_palette:
+			if not String(key).begins_with("_"):
+				palette[key] = Color.html(String(raw_palette[key]))
+
+	var raw_strings = _read_json(CONTENT_ROOT + "/ui/strings.json")
+	if raw_strings is Dictionary:
+		strings = raw_strings
+
+	_load_definitions(CONTENT_ROOT + "/base/items", "base", items)
+	_load_definitions(CONTENT_ROOT + "/base/vehicles", "base", vehicles)
+
+	var regions_dir := DirAccess.open(CONTENT_ROOT + "/regions")
+	if regions_dir:
+		for region_id in regions_dir.get_directories():
+			var region_path := CONTENT_ROOT + "/regions/" + region_id
+			var region = _read_json(region_path + "/region.json")
+			if region is Dictionary:
+				regions[region_id] = region
+			else:
+				errors.append("Region '%s' has no valid region.json" % region_id)
+			_load_definitions(region_path + "/items", region_id, items)
+			_load_definitions(region_path + "/vehicles", region_id, vehicles)
+
+	for message in errors:
+		push_warning("[content] " + message)
+	print("[content] %d items, %d vehicles, %d regions, %d colors (language: %s)" % [
+		items.size(), vehicles.size(), regions.size(), palette.size(), language])
+
+
+func _load_definitions(path: String, id_prefix: String, target: Dictionary) -> void:
+	var dir := DirAccess.open(path)
+	if dir == null:
+		return
+	for file_name in dir.get_files():
+		if not file_name.ends_with(".json"):
+			continue
+		var def = _read_json(path + "/" + file_name)
+		if not def is Dictionary:
+			continue
+		var id := String(def.get("id", ""))
+		if not id.begins_with(id_prefix + "."):
+			errors.append("%s/%s: id '%s' must start with '%s.'" % [path, file_name, id, id_prefix])
+			continue
+		if target.has(id):
+			errors.append("Duplicate id '%s' in %s" % [id, path])
+			continue
+		target[id] = def
+
+
+func _read_json(path: String) -> Variant:
+	if not FileAccess.file_exists(path):
+		return null
+	var parser := JSON.new()
+	if parser.parse(FileAccess.get_file_as_string(path)) != OK:
+		errors.append("%s: JSON error on line %d: %s" % [path, parser.get_error_line(), parser.get_error_message()])
+		return null
+	return parser.data
+
+
+# --- Text -------------------------------------------------------------------------------
+
+## Returns a definition's name in the player's language, falling back to English.
+func display_name(def: Dictionary) -> String:
+	var names = def.get("name", {})
+	if names is Dictionary:
+		return String(names.get(language, names.get("en", def.get("id", "?"))))
+	return String(def.get("id", "?"))
+
+
+## Translates a UI string key. "{0}", "{1}" ... are replaced by args.
+func t(key: String, args: Array = []) -> String:
+	var table: Dictionary = strings.get(language, {})
+	var text := String(table.get(key, strings.get("en", {}).get(key, key)))
+	for i in args.size():
+		text = text.replace("{%d}" % i, str(args[i]))
+	return text
+
+
+# --- Visuals ----------------------------------------------------------------------------
+
+func color(color_name: String) -> Color:
+	return palette.get(color_name, Color.MAGENTA)
+
+
+## One shared material per palette color keeps draw state changes and memory low.
+func material(color_name: String) -> StandardMaterial3D:
+	if not _materials.has(color_name):
+		var m := StandardMaterial3D.new()
+		m.albedo_color = color(color_name)
+		m.roughness = 1.0
+		# Flat, matte look: no specular highlights (cheaper, and keeps colors true).
+		m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+		m.metallic_specular = 0.0
+		_materials[color_name] = m
+	return _materials[color_name]
+
+
+## Builds a low-poly model from a list of primitive parts. The returned node carries an
+## "aabb" meta value (its bounding box) that callers use to create a collision shape.
+func build_model(model: Dictionary) -> Node3D:
+	var root := Node3D.new()
+	root.name = "Model"
+	var bounds := AABB()
+	var first := true
+	for raw_part in model.get("parts", []):
+		var part: Dictionary = raw_part
+		var size := vec3(part.get("size", [1, 1, 1]))
+		var mesh: PrimitiveMesh
+		match String(part.get("type", "box")):
+			"cylinder", "cone":
+				var cylinder := CylinderMesh.new()
+				cylinder.bottom_radius = size.x * 0.5
+				cylinder.top_radius = 0.0 if part.get("type") == "cone" else size.x * 0.5
+				cylinder.height = size.y
+				cylinder.radial_segments = 10
+				cylinder.rings = 1
+				mesh = cylinder
+			"sphere":
+				var sphere := SphereMesh.new()
+				sphere.radius = size.x * 0.5
+				sphere.height = size.y
+				sphere.radial_segments = 10
+				sphere.rings = 6
+				mesh = sphere
+			_:
+				var box := BoxMesh.new()
+				box.size = size
+				mesh = box
+		var instance := MeshInstance3D.new()
+		instance.mesh = mesh
+		instance.material_override = material(String(part.get("color", "white")))
+		instance.position = vec3(part.get("offset", [0, 0, 0]))
+		instance.rotation_degrees = vec3(part.get("rot", [0, 0, 0]))
+		root.add_child(instance)
+		var part_bounds: AABB = instance.transform * mesh.get_aabb()
+		bounds = part_bounds if first else bounds.merge(part_bounds)
+		first = false
+	root.set_meta("aabb", bounds)
+	return root
+
+
+static func vec3(value: Variant) -> Vector3:
+	if value is Array and value.size() >= 3:
+		return Vector3(float(value[0]), float(value[1]), float(value[2]))
+	return Vector3.ZERO

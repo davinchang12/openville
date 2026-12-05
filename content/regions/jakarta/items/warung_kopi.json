@@ -1,0 +1,168 @@
+{
+	"id": "jakarta.warung_kopi",
+	"name": {
+		"en": "Coffee Stall",
+		"id": "Warung Kopi"
+	},
+	"model": {
+		"parts": [
+			{
+				"type": "box",
+				"size": [
+					2.0,
+					1.0,
+					0.8
+				],
+				"color": "wood",
+				"offset": [
+					0,
+					0.5,
+					0
+				]
+			},
+			{
+				"type": "box",
+				"size": [
+					2.0,
+					1.6,
+					0.3
+				],
+				"color": "wood",
+				"offset": [
+					0,
+					0.8,
+					0.6
+				]
+			},
+			{
+				"type": "cylinder",
+				"size": [
+					0.06,
+					2.2,
+					0.06
+				],
+				"color": "metal",
+				"offset": [
+					-1.1,
+					1.1,
+					-0.6
+				]
+			},
+			{
+				"type": "cylinder",
+				"size": [
+					0.06,
+					2.2,
+					0.06
+				],
+				"color": "metal",
+				"offset": [
+					1.1,
+					1.1,
+					-0.6
+				]
+			},
+			{
+				"type": "cylinder",
+				"size": [
+					0.06,
+					2.2,
+					0.06
+				],
+				"color": "metal",
+				"offset": [
+					-1.1,
+					1.1,
+					0.9
+				]
+			},
+			{
+				"type": "cylinder",
+				"size": [
+					0.06,
+					2.2,
+					0.06
+				],
+				"color": "metal",
+				"offset": [
+					1.1,
+					1.1,
+					0.9
+				]
+			},
+			{
+				"type": "box",
+				"size": [
+					2.4,
+					0.05,
+					1.8
+				],
+				"color": "blue",
+				"offset": [
+					0,
+					2.2,
+					0.15
+				],
+				"rot": [
+					-8,
+					0,
+					0
+				]
+			},
+			{
+				"type": "box",
+				"size": [
+					1.6,
+					0.4,
+					0.02
+				],
+				"color": "yellow",
+				"offset": [
+					0,
+					1.75,
+					-0.62
+				]
+			},
+			{
+				"type": "cylinder",
+				"size": [
+					0.15,
+					0.2,
+					0.15
+				],
+				"color": "glass",
+				"offset": [
+					-0.5,
+					1.1,
+					0
+				]
+			},
+			{
+				"type": "cylinder",
+				"size": [
+					0.15,
+					0.2,
+					0.15
+				],
+				"color": "glass",
+				"offset": [
+					0,
+					1.1,
+					0
+				]
+			}
+		]
+	},
+	"tags": [
+		"vendor"
+	],
+	"solid": true,
+	"vendor": {
+		"sells": [
+			"jakarta.es_teh",
+			"jakarta.kopi_tubruk"
+		]
+	},
+	"license": "CC-BY-4.0",
+	"author": "kota-contributors"
+}
