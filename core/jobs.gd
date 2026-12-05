@@ -100,6 +100,46 @@ func _clear() -> void:
 	changed.emit()
 
 
+## The active job for the save file: {} when there is none.
+func to_dict() -> Dictionary:
+	if active.is_empty():
+		return {}
+	var parcel := parcel_node()
+	return {
+		"from": active["from"], "to": active["to"], "reward": active["reward"], "distance": active.get("distance", 0.0),
+		"pickup": _vec(active["pickup"]), "dropoff": _vec(active["dropoff"]),
+		"carried": GameState.carrying_job,
+		"parcel": _vec(parcel.global_position) if parcel and not GameState.carrying_job else [],
+	}
+
+
+## Brings back a job from a save (or clears the current one when `data` is empty). Call
+## after the world and the player's hands are restored.
+func restore(data: Dictionary) -> void:
+	_parcel = null
+	_dropoff = null
+	active = {}
+	if data.is_empty():
+		refresh_offers()
+		return
+	active = data.duplicate()
+	active["pickup"] = Content.vec3(data["pickup"])
+	active["dropoff"] = Content.vec3(data["dropoff"])
+	active.erase("carried")
+	active.erase("parcel")
+	_dropoff = world.spawn_item(DROPOFF, active["dropoff"], "job:dropoff")
+	_dropoff.set_meta("job", true)
+	if bool(data.get("carried", false)):
+		GameState.carrying_job = true
+	elif not (data.get("parcel", []) as Array).is_empty():
+		_parcel = world.spawn_item(PARCEL, Content.vec3(data["parcel"]), "job:parcel")
+	changed.emit()
+
+
+static func _vec(v: Vector3) -> Array:
+	return [snappedf(v.x, 0.01), snappedf(v.y, 0.01), snappedf(v.z, 0.01)]
+
+
 ## The job parcel was put down somewhere else: follow it.
 func track_parcel(node: Node3D) -> void:
 	_parcel = node

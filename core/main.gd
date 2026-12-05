@@ -407,6 +407,8 @@ func build_save_data() -> Dictionary:
 	var added: Array[Dictionary] = []
 	var vehicle_states: Dictionary = {}
 	for child in dynamic_root.get_children():
+		if child == jobs.parcel_node():
+			continue  # saved with the job
 		if child.is_in_group("world_item") and String(child.key).begins_with("dyn:"):
 			added.append({"item": child.item_id, "pos": _vec_to_array(child.position), "rot": rad_to_deg(child.rotation.y)})
 		elif child.is_in_group("vehicle"):
@@ -422,6 +424,7 @@ func build_save_data() -> Dictionary:
 		"stats": GameState.stats_to_dict(),
 		"time_of_day": snappedf(day_night.time_of_day, 0.01),
 		"world": {"removed": removed, "added": added, "vehicles": vehicle_states},
+		"job": jobs.to_dict(),
 	}
 
 
@@ -470,6 +473,7 @@ func load_game() -> bool:
 	camera_rig.yaw = player.facing()
 	camera_rig.snap_to_target()
 	GameState.stats_from_dict(data.get("stats", {}))
+	jobs.restore(data.get("job", {}))
 	if data.has("time_of_day"):
 		day_night.set_time(float(data["time_of_day"]))
 	GameState.notify(Content.t("loaded"))

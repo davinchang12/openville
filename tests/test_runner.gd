@@ -726,6 +726,28 @@ func _run() -> void:
 	check(_first_item("base.water_bottle", true) == null, "drunk water bottle stays gone")
 	check(_first_vehicle("base.scooter").global_position.distance_to(parked_scooter) < 0.5, "scooter stays where it was parked")
 
+	print("== Saved jobs ==")
+	jobs.refresh_offers()
+	jobs.accept(0)
+	var saved_job: Dictionary = jobs.active.duplicate()
+	player.global_position = jobs.parcel_node().global_position + Vector3(-1.0, 0, 0)
+	player.update_focus()
+	player.focus.interact(player)
+	check(_main.save_game(), "game saved mid-job, parcel in hand")
+	jobs.cancel()
+	check(_main.load_game(), "game loaded")
+	check(jobs.active.get("to", "") == saved_job["to"] and int(jobs.active.get("reward", 0)) == int(saved_job["reward"]) and GameState.carrying_job and jobs.dropoff_node() != null, "the job and the parcel in hand come back (%s)" % jobs.active.get("to", "none"))
+	player.drop_carried()
+	await frames(2)
+	var dropped_at: Vector3 = jobs.parcel_node().global_position
+	check(_main.save_game(), "saved again with the parcel put down")
+	jobs.cancel()
+	_main.load_game()
+	await frames(2)
+	check(not jobs.active.is_empty() and jobs.parcel_node() != null and jobs.parcel_node().global_position.distance_to(dropped_at) < 0.3 and not GameState.carrying_job, "the put-down job parcel comes back where it was")
+	check(_count_dynamic_items() == 1, "and isn't also restored as a plain box (%d dropped items)" % _count_dynamic_items())
+	jobs.cancel()
+
 	await frames(60)
 	print("")
 	if _failures == 0:
