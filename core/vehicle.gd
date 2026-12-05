@@ -10,6 +10,9 @@ var key := ""
 var driver: Node = null
 var speed := 0.0
 var _engine: AudioStreamPlayer3D
+## The visual model leans with the ground (pitch and roll); the body stays upright so
+## driving and collisions behave the same on any slope.
+var _model: Node3D
 
 
 func setup(p_vehicle_id: String, p_def: Dictionary, p_key: String) -> void:
@@ -23,6 +26,7 @@ func setup(p_vehicle_id: String, p_def: Dictionary, p_key: String) -> void:
 	floor_snap_length = 0.3
 	var model := Content.build_model(def.get("model", {}))
 	add_child(model)
+	_model = model
 	var bounds: AABB = model.get_meta("aabb")
 	var shape := BoxShape3D.new()
 	shape.size = bounds.size
@@ -51,6 +55,18 @@ func _update_engine_sound(max_speed: float) -> void:
 	var load_factor := absf(speed) / maxf(1.0, max_speed)
 	_engine.pitch_scale = float(def.get("engine_pitch", 1.0)) * (0.75 + load_factor * 1.1)
 	_engine.volume_db = -8.0 + load_factor * 6.0
+
+
+## Ease the model toward the slope under the vehicle.
+func _lean(delta: float) -> void:
+	if not is_on_floor():
+		return
+	var n := global_transform.basis.inverse() * get_floor_normal()
+	var pitch := atan2(n.z, n.y)
+	var roll := atan2(-n.x, n.y)
+	var rate := minf(1.0, 10.0 * delta)
+	_model.rotation.x = lerp_angle(_model.rotation.x, pitch, rate)
+	_model.rotation.z = lerp_angle(_model.rotation.z, roll, rate)
 
 
 func display_name() -> String:
@@ -101,6 +117,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		velocity.y -= GRAVITY * delta
 
+	_lean(delta)
 	if driver == null and is_zero_approx(speed) and is_on_floor():
 		return  # Parked: skip physics work entirely.
 	move_and_slide()
