@@ -15,6 +15,8 @@ const NpcScript := preload("res://core/npc.gd")
 const CameraRigScript := preload("res://core/camera_rig.gd")
 const HudScript := preload("res://core/hud.gd")
 const DayNightScript := preload("res://core/day_night.gd")
+const TrafficScript := preload("res://core/traffic.gd")
+const MinimapScript := preload("res://core/minimap.gd")
 
 const DEFAULT_REGION := "bayport"
 const RESPAWN_SECONDS := 45.0
@@ -26,7 +28,10 @@ var hud: CanvasLayer
 var dynamic_root: Node3D
 var npc_root: Node3D
 var day_night: Node
+var traffic: Node3D
+var minimap: Control
 var city_cfg: Dictionary = {}
+var _taken_counter := 0
 
 var _dynamic_counter := 0
 var _respawn_queue: Array[Dictionary] = []  # {key, spawn, index, time}
@@ -73,6 +78,16 @@ func _ready() -> void:
 	spawn_region_state()
 	_spawn_npcs()
 	_place_player_at_start()
+
+	traffic = TrafficScript.new()
+	traffic.name = "Traffic"
+	add_child(traffic)
+	traffic.setup(region)
+
+	minimap = MinimapScript.new()
+	minimap.name = "Minimap"
+	minimap.setup(self, city_cfg)
+	hud.add_minimap(minimap)
 
 
 func _choose_region() -> String:
@@ -163,6 +178,7 @@ func spawn_region_state() -> void:
 		child.queue_free()
 	_respawn_queue.clear()
 	_dynamic_counter = 0
+	_taken_counter = 0
 	var spawns: Dictionary = region.get("spawns", {})
 	var item_spawns: Array = spawns.get("items", [])
 	for i in item_spawns.size():
@@ -198,6 +214,12 @@ func spawn_item(item_id: String, pos: Vector3, key: String, rot_y := 0.0) -> Nod
 func spawn_dropped_item(item_id: String, pos: Vector3, rot_y := 0.0) -> Node3D:
 	_dynamic_counter += 1
 	return spawn_item(item_id, pos, "dyn:%d" % _dynamic_counter, rot_y)
+
+
+## A car the player took from traffic. It is kept in save files like region vehicles.
+func spawn_taken_vehicle(vehicle_id: String, pos: Vector3, rot_y: float) -> Node3D:
+	_taken_counter += 1
+	return spawn_vehicle(vehicle_id, pos, rot_y, "taken:%d" % _taken_counter)
 
 
 func spawn_vehicle(vehicle_id: String, pos: Vector3, rot_y: float, key: String) -> Node3D:
@@ -299,7 +321,10 @@ func build_save_data() -> Dictionary:
 		if child.is_in_group("world_item") and String(child.key).begins_with("dyn:"):
 			added.append({"item": child.item_id, "pos": _vec_to_array(child.position), "rot": rad_to_deg(child.rotation.y)})
 		elif child.is_in_group("vehicle"):
-			vehicle_states[child.key] = {"pos": _vec_to_array(child.global_position), "rot": rad_to_deg(child.rotation.y)}
+			var state := {"pos": _vec_to_array(child.global_position), "rot": rad_to_deg(child.rotation.y)}
+			if String(child.key).begins_with("taken:"):
+				state["vehicle"] = child.vehicle_id
+			vehicle_states[child.key] = state
 	return {
 		"version": GameState.SAVE_VERSION,
 		"region": GameState.region_id,
@@ -340,6 +365,10 @@ func load_game() -> bool:
 		spawn_dropped_item(String(entry.get("item", "")), Content.vec3(entry.get("pos")), deg_to_rad(float(entry.get("rot", 0))))
 	var vehicle_states: Dictionary = world.get("vehicles", {})
 	for vehicle_key in vehicle_states:
+		var state: Dictionary = vehicle_states[vehicle_key]
+		if String(vehicle_key).begins_with("taken:"):
+			spawn_taken_vehicle(String(state.get("vehicle", "")), Content.vec3(state.get("pos")), deg_to_rad(float(state.get("rot", 0))))
+			continue
 		var vehicle := _find_by_key(String(vehicle_key))
 		if vehicle:
 			vehicle.global_position = Content.vec3(vehicle_states[vehicle_key].get("pos"))

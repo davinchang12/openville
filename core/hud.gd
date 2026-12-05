@@ -5,6 +5,7 @@ extends CanvasLayer
 ## - an energy bar appears only while it is changing or running low;
 ## - subtitles for people talking (street vendors...);
 ## - small system notices (game saved...);
+## - a minimap in the bottom-left corner;
 ## - a controls card, hidden until H is pressed.
 ## There are no "press E to ..." prompts: usable things glow softly in the world instead.
 
@@ -19,6 +20,7 @@ var _energy: ProgressBar
 var _subtitle: RichTextLabel
 var _notice: Label
 var _help: PanelContainer
+var _root: Control
 
 var _corner_time := 0.0
 var _energy_time := 0.0
@@ -50,8 +52,8 @@ func _ready() -> void:
 	# Energy bar, bottom-left, only when relevant.
 	_energy = ProgressBar.new()
 	_energy.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	_energy.position += Vector2(28, -40)
-	_energy.custom_minimum_size = Vector2(180, 8)
+	_energy.position += Vector2(24, -30)
+	_energy.custom_minimum_size = Vector2(260, 7)
 	_energy.max_value = GameState.MAX_ENERGY
 	_energy.show_percentage = false
 	var fill := StyleBoxFlat.new()
@@ -64,6 +66,7 @@ func _ready() -> void:
 	_energy.add_theme_stylebox_override("background", track)
 	_energy.modulate.a = 0.0
 	root.add_child(_energy)
+	_root = root
 
 	# Subtitles.
 	_subtitle = RichTextLabel.new()
@@ -132,6 +135,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		_help.visible = not _help.visible
 	elif event.is_action_pressed("show_status"):
 		flash_status()
+
+
+## The minimap sits in the bottom-left corner, just above the energy bar.
+func add_minimap(map: Control) -> void:
+	map.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	map.position += Vector2(24, -map.custom_minimum_size.y - 38)
+	_root.add_child(map)
 
 
 func _on_money_changed(amount: int) -> void:

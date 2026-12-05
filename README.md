@@ -16,7 +16,9 @@ Openville is for them: a living city you can explore for free on modest hardware
 - **Semi-realistic look** with quality tiers: soft shadows, ambient occlusion, bounce light and haze on laptops; a lighter version for phones and the browser
 - **Day and night**: golden hour, dusk, glowing windows and street lights at night
 - **People who move like people**: walking animations for you and the pedestrians
-- **Drive and ride**: scooter, hatchback and taxi, and you can roll up onto the sidewalk
+- **Traffic**: cars drive the streets in their lanes, turn at intersections and brake for you
+- **Drive, ride, or take a car**: scooter, hatchback and taxi; walk up to a car in traffic and press E to take it (it stays yours in your save)
+- **Minimap**: turns with the camera, shows street vendors and parcels, and points to the drop-off while you carry one
 - **No inventory screens, no button prompts**: you carry things in your hands, food is eaten on the spot, sellers talk to you, and whatever you can use glows softly
 - **Earn and spend**: deliver parcels by carrying them to the drop-off, buy hot dogs and coffee from street vendors
 - **Your world, saved locally**: only what changed is saved (a save is under 1 KB), works offline
@@ -39,7 +41,7 @@ Openville is for them: a living city you can explore for free on modest hardware
 |---|---|
 | Move / run / jump | WASD · Shift · Space |
 | Look | Mouse (click to capture, Esc to release) |
-| Use whatever glows (buy, pick up, ride, get off) | E |
+| Use whatever glows (buy, pick up, ride, take a car, get off) | E |
 | Ask a seller about something else | Q |
 | Put down what you carry | G |
 | Check money and time | Tab |

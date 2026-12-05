@@ -165,6 +165,12 @@ def main() -> int:
             err(path, "city.buildings.floors must be [min, max] between 1 and 6")
         if not buildings.get("shop_names"):
             err(path, "city.buildings.shop_names needs at least one name")
+        traffic = region.get("traffic", {})
+        for vid in traffic.get("vehicles", []):
+            if vid not in vehicles:
+                err(path, f"traffic uses unknown vehicle '{vid}'")
+        if not 0 <= traffic.get("count", 0) <= 60:
+            err(path, "traffic.count must be between 0 and 60")
         if not 0 <= region.get("start_time", 12) < 24:
             err(path, "start_time must be an hour between 0 and 24")
         spawns = region.get("spawns", {})

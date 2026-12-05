@@ -60,6 +60,9 @@ core/
   humanoid.gd      people with walking/sitting/riding/carrying poses
   world_item.gd    behaviour for every item, driven by tags
   vehicle.gd       arcade driving from JSON stats
+  traffic.gd       road grid, lanes per driving side, spawning traffic
+  traffic_car.gd   one traffic car: follows lanes, brakes, can be taken over
+  minimap.gd       rotating minimap with blips
   player.gd        movement, glow focus, carrying, vehicles
   npc.gd           sidewalk pedestrians
   camera_rig.gd    third-person camera
@@ -87,8 +90,9 @@ Prices are in dollars (`$4` hot dog, `$15` per delivery). Internally they are "c
 - [x] v0.1: city grid, walking, vehicles, NPCs, data-driven items, delta saves, tests
 - [x] v0.2: semi-realistic look with quality tiers, shophouse generator, day/night, animated people, riders on scooters, no-inventory/no-prompt interactions, Bayport as the default city
 - [ ] Touch controls + web export published on itch.io / GitHub Pages
-- [ ] Traffic (cars following lanes, `driving_side` + `traffic_light_compliance` from region data)
-- [ ] Minimap and a phone (map, time, jobs) instead of HUD panels
+- [x] v0.3: traffic that keeps to the region's driving side, taking cars from traffic, GTA-style minimap
+- [ ] Traffic lights (`traffic_light_compliance` from region data) and pedestrians crossing
+- [ ] A phone (map, time, jobs) instead of HUD panels
 - [ ] Shop opening hours from region data
 - [ ] Real character models and animations (CC0 assets)
 - [ ] More verbs: sit, push carts, work shifts, rent a room

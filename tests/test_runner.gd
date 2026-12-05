@@ -41,7 +41,41 @@ func _run() -> void:
 	check(GameState.format_money(1500) == "$1,500", "money shows in dollars (%s)" % GameState.format_money(1500))
 	check(player.is_on_floor(), "player stands on the ground (y=%.2f)" % player.global_position.y)
 	check(get_tree().get_nodes_in_group("npc").size() == 24, "24 pedestrians spawned")
-	check(get_tree().get_nodes_in_group("vehicle").size() == 3, "3 vehicles spawned")
+	check(get_tree().get_nodes_in_group("vehicle").size() == 3, "3 parked vehicles spawned")
+
+	print("== Traffic & minimap ==")
+	var traffic_cars := get_tree().get_nodes_in_group("traffic")
+	check(traffic_cars.size() == 14, "14 cars drive around Bayport (%d)" % traffic_cars.size())
+	var starts := {}
+	for car in traffic_cars:
+		starts[car] = car.global_position
+	await frames(90)
+	var moved := 0
+	var on_right := 0
+	for car in traffic_cars:
+		if car.global_position.distance_to(starts[car]) > 3.0:
+			moved += 1
+		var forward: Vector3 = -car.global_transform.basis.z
+		var right := Vector3(-forward.z, 0, forward.x)
+		# Distance from the nearest road center line, measured to the car's right.
+		var cell: float = _main.traffic.cell
+		var dx: float = car.global_position.x - roundf(car.global_position.x / cell) * cell
+		var dz: float = car.global_position.z - roundf(car.global_position.z / cell) * cell
+		var offset := Vector3(dx, 0, 0) if absf(forward.z) > 0.9 else Vector3(0, 0, dz)
+		if offset.dot(right) > 1.0:
+			on_right += 1
+	check(moved >= 10, "most cars are moving (%d/14)" % moved)
+	check(on_right >= 10, "cars keep to the right-hand lane (%d/14)" % on_right)
+	check(_main.minimap != null and _main.minimap.is_visible_in_tree(), "the minimap is on screen")
+	var victim: Node3D = get_tree().get_nodes_in_group("traffic")[0]
+	player.global_position = victim.global_position + Vector3(1.5, 0, 0)
+	victim.interact(player)
+	await frames(2)
+	check(player.vehicle != null and String(player.vehicle.key).begins_with("taken:"), "the player takes a car from traffic")
+	var taken_id: String = player.vehicle.vehicle_id
+	player.exit_vehicle()
+	await frames(2)
+	check(get_tree().get_nodes_in_group("traffic").size() == 13, "the taken car left the traffic")
 
 	print("== Carry & deliver ==")
 	var box := _first_item("base.parcel_box")
@@ -145,6 +179,7 @@ func _run() -> void:
 	var save_data := GameState.read_save()
 	check(save_data.get("world", {}).get("removed", []).size() == 1, "save records the drunk water bottle")
 	check(save_data.get("world", {}).get("added", []).size() == 1, "save records the put-down parcel")
+	check(save_data.get("world", {}).get("vehicles", {}).has("taken:1"), "save records the car taken from traffic")
 	check(FileAccess.get_file_as_string(GameState.SAVE_PATH).length() < 4000, "save file is small (%d bytes)" % FileAccess.get_file_as_string(GameState.SAVE_PATH).length())
 
 	player.global_position = Vector3(100, 0, 100)
@@ -156,6 +191,11 @@ func _run() -> void:
 	check(player.global_position.distance_to(saved_pos) < 0.1, "player position restored")
 	check(GameState.money == saved_money, "money restored")
 	check(absf(_main.day_night.time_of_day - 21.0) < 0.05, "time of day restored")
+	var restored_taken := false
+	for v in get_tree().get_nodes_in_group("vehicle"):
+		if String(v.key).begins_with("taken:") and v.vehicle_id == taken_id:
+			restored_taken = true
+	check(restored_taken, "the taken car is still yours after loading")
 	check(_count_dynamic_items() == 1, "put-down parcel restored")
 	check(GameState.carrying == "", "empty hands restored")
 	check(_first_item("base.water_bottle", true) == null, "drunk water bottle stays gone")

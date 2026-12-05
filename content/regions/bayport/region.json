@@ -261,5 +261,17 @@
 	"description": {
 		"en": "A fictional sunny coastal city, the default Openville region.",
 		"id": "Kota pesisir fiktif yang cerah, region bawaan Openville."
+	},
+	"traffic": {
+		"count": 14,
+		"vehicles": [
+			"base.hatchback",
+			"bayport.taxi",
+			"base.hatchback"
+		],
+		"speed": [
+			7,
+			11
+		]
 	}
 }

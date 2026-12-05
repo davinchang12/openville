@@ -7,7 +7,9 @@
 		"saved": "Game saved",
 		"loaded": "Game loaded",
 		"no_save": "No saved game yet",
-		"help": "CONTROLS\n\nWASD  move   ·   Shift  run   ·   Space  jump\nMouse  look (click to capture, Esc to release)\nE  use whatever glows: buy, pick up, ride, get off\nQ  ask a seller about something else\nG  put down what you carry\nTab  check money and time\nF5  save   ·   F9  load   ·   H  close"
+		"help": "CONTROLS\n\nWASD  move   ·   Shift  run   ·   Space  jump\nMouse  look (click to capture, Esc to release)\nE  use whatever glows: buy, pick up, ride, get off\nQ  ask a seller about something else\nG  put down what you carry\nTab  check money and time\nF5  save   ·   F9  load   ·   H  close",
+		"driver": "Driver",
+		"carjacked": "Hey! That's my car!"
 	},
 	"id": {
 		"vendor_offer": "{0}, Bang? {1} aja.",
@@ -16,6 +18,8 @@
 		"saved": "Game tersimpan",
 		"loaded": "Game dimuat",
 		"no_save": "Belum ada save",
-		"help": "KONTROL\n\nWASD  jalan   ·   Shift  lari   ·   Spasi  lompat\nMouse  lihat sekitar (klik untuk kunci, Esc untuk lepas)\nE  pakai yang bersinar: beli, ambil, naik, turun\nQ  tanya penjual barang lain\nG  taruh barang yang dibawa\nTab  cek uang dan jam\nF5  simpan   ·   F9  muat   ·   H  tutup"
+		"help": "KONTROL\n\nWASD  jalan   ·   Shift  lari   ·   Spasi  lompat\nMouse  lihat sekitar (klik untuk kunci, Esc untuk lepas)\nE  pakai yang bersinar: beli, ambil, naik, turun\nQ  tanya penjual barang lain\nG  taruh barang yang dibawa\nTab  cek uang dan jam\nF5  simpan   ·   F9  muat   ·   H  tutup",
+		"driver": "Sopir",
+		"carjacked": "Woi! Itu mobil saya!"
 	}
 }

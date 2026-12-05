@@ -35,7 +35,7 @@ func _run() -> void:
 	var clock = main.day_night
 	clock.paused = true
 	clock.set_time(17.0)
-	await _wait(20)
+	await _wait(240)
 
 	# 1: street level near the start, golden hour.
 	player.global_position = Vector3(1.5, 0, 24)

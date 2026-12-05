@@ -197,7 +197,12 @@ func ruko(width: float, floors: int, shop_name: String, left_exposed := false, r
 		var span := depth * 0.55
 		var zc := depth * 0.42
 		add("box", Vector3(0.06, 2.9, span), Vector3(sx + side * 0.03, 1.45, zc), "#24211f", "dark")
-		add("box", Vector3(0.1, 0.75, span), Vector3(sx + side * 0.08, 2.55, zc), "#9ea3a8", "metal")
+		if String(style.get("shopfront", "shutter")) == "glass":
+			add("box", Vector3(0.05, 2.25, span - 0.1), Vector3(sx + side * 0.06, 1.53, zc), "glass", "window" if rng.randf() < 0.8 else "glass")
+			add("box", Vector3(0.12, 0.25, span), Vector3(sx + side * 0.08, 2.78, zc), "#2b2b2b", "metal")
+			add("box", Vector3(0.14, 0.4, span), Vector3(sx + side * 0.09, 0.2, zc), wall.darkened(0.3))
+		else:
+			add("box", Vector3(0.1, 0.75, span), Vector3(sx + side * 0.08, 2.55, zc), "#9ea3a8", "metal")
 		add("box", Vector3(1.6, 0.05, span + 0.4), Vector3(sx + side * 0.8, 3.2, zc), awning if awning != "stripe" else "red", "cloth", Vector3(0, 0, -14 * side))
 		add("box", Vector3(0.12, 0.75, span), Vector3(sx + side * 0.14, 3.95, zc), sign_pair[0], "sign")
 		sign_text(shop_name, Vector3(sx + side * 0.21, 3.95, zc), _color(sign_pair[1]), 72 if shop_name.length() < 14 else 58, 90.0 * side)

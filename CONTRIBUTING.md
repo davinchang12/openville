@@ -89,6 +89,8 @@ Same idea, in `content/base/vehicles/` or `content/regions/<region>/vehicles/`, 
 | `shop_names` | Text on the shop signs |
 | `tower_chance` | How often a taller building fills the middle of a block |
 
+`traffic` sets the cars on the streets: `count`, `vehicles` (vehicle ids) and `speed` (`[min, max]` m/s). Cars keep to the region's `driving_side`.
+
 Regions are best made by people who know the place. Please avoid stereotypes and keep things respectful.
 
 ## Add a language

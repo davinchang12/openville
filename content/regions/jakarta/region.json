@@ -255,5 +255,18 @@
 	"description": {
 		"en": "A Jakarta-inspired district: shophouses, street food carts and angkot minibuses.",
 		"id": "Distrik ala Jakarta: ruko, gerobak jajanan, dan angkot."
+	},
+	"traffic": {
+		"count": 16,
+		"vehicles": [
+			"jakarta.angkot",
+			"base.hatchback",
+			"base.scooter",
+			"base.scooter"
+		],
+		"speed": [
+			6,
+			10
+		]
 	}
 }
