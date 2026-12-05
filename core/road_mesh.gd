@@ -11,9 +11,9 @@ const DASH := 4.0
 
 
 func setup(network: RefCounted) -> void:
-	var asphalt := Content.material("asphalt", "asphalt")
-	var white := Content.material("road_line", "paint")
-	var yellow := Content.material("yellow", "paint")
+	var asphalt := _material(Content.color("asphalt"), 1.0)
+	var white := _material(Content.color("road_line"), 0.0)
+	var yellow := _material(Content.color("yellow"), 0.0)
 	var half: float = network.HALF_WIDTH
 	var index := 0
 	for edge in network.edges:
@@ -50,9 +50,19 @@ func setup(network: RefCounted) -> void:
 			instance.name = "Road_%d" % index
 			instance.mesh = mesh
 			instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			instance.extra_cull_margin = 3.0  # the shader lifts far road pieces
 			add_child(instance)
 			index += 1
 			start = end
+
+
+static func _material(color: Color, grain: float) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://core/road.gdshader")
+	m.set_shader_parameter("albedo", color)
+	m.set_shader_parameter("grain_amount", grain)
+	m.set_shader_parameter("grain", Materials.noise_texture("asphalt", 512, 0.08, false))
+	return m
 
 
 ## Unit vector across the road at point k (pointing to the right of travel).
