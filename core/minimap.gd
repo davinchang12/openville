@@ -111,6 +111,12 @@ func _draw() -> void:
 			draw_circle(edge, 6.5, Color(0, 0, 0, 0.6))
 			draw_circle(edge, 5.0, COLOR_DROPOFF)
 
+	# Objectives (a taxi caller, a fare's destination), pinned to the edge when far.
+	for target in get_tree().get_nodes_in_group("objective"):
+		var edge := _clamp_to_edge(to_map(target.global_position, origin, yaw), 8.0)
+		draw_circle(edge, 6.5, Color(0, 0, 0, 0.6))
+		draw_circle(edge, 5.0, COLOR_DROPOFF)
+
 	# North marker on the edge.
 	var north := _clamp_to_edge(_center() + Vector2(0, -400).rotated(yaw), 10.0)
 	draw_circle(north, 8.0, Color(0, 0, 0, 0.55))

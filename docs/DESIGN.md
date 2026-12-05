@@ -83,7 +83,9 @@ core/
   water.gd         the sea (rivers and swamps are carved below sea level and share it)
   phone.gd         in-game phone (P): home screen, map app, jobs app
   phone_map.gd     north-up map of the whole district
-  jobs.gd          delivery jobs between shops, paid by distance
+  jobs.gd          delivery jobs between shops (and out to towns), paid by distance
+  taxi_fares.gd    taxi fares: someone hails, you pull up, they pay at the curb
+  touch_controls.gd  on-screen joystick, look drag and buttons for touch screens
   audio.gd         autoload: loads WAVs from content/sounds, positional and UI playback
   player.gd        movement, glow focus, carrying, vehicles
   npc.gd           sidewalk pedestrians
@@ -119,7 +121,9 @@ Prices are in dollars (`$4` hot dog, `$15` per delivery). Internally they are "c
 - [x] World phase 2: villages and small towns, highways between them, traffic between towns (`docs/plans/world-phase-2.md`)
 - [x] World phase 3: bridges, boats, vehicles that tilt with slopes (`docs/plans/world-phase-3.md`)
 - [ ] Web version on GitHub Pages / itch.io (needs Pages enabled in the repo settings)
-- [ ] More jobs (taxi fares, food delivery), shops you can enter
+- [x] Taxi fares in the city and out to the towns; delivery runs out of town
+- [x] Touch controls; the web build publishes to GitHub Pages
+- [ ] More jobs (food delivery), shops you can enter
 - [ ] Shop opening hours from region data
 - [ ] Real character models and animations (CC0 assets)
 - [ ] More verbs: sit, push carts, work shifts, rent a room

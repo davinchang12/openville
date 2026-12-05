@@ -635,6 +635,41 @@ func _run() -> void:
 	check(is_equal_approx(GameState.energy, 80.0), "the hot dog is eaten on the spot (+40 energy, now %.1f)" % GameState.energy)
 	check(GameState.carrying == "", "food does not end up in the player's hands")
 
+	print("== Taxi fares ==")
+	var cab := _first_vehicle("bayport.taxi")
+	var fares: Node = _main.taxi_fares
+	player.global_position = cab.global_position + Vector3(-1.0, 0, 0)
+	player.enter_vehicle(cab)
+	fares.cooldown = 0.0
+	said.clear()
+	for i in 240:
+		await get_tree().physics_frame
+		if fares.state == fares.State.HAILING:
+			break
+	var hailer: Node3D = fares.caller
+	check(fares.state == fares.State.HAILING and hailer != null and hailer.is_in_group("objective"), "someone on the sidewalk hails the taxi")
+	check(said.size() > 0 and said[-1][1] == Content.t("taxi_hail"), "and calls out \"Taxi!\"")
+	if hailer:
+		cab.global_position = hailer.global_position + Vector3(0, 0.8, 0)
+		cab.speed = 0.0
+		await frames(30)
+		check(fares.state == fares.State.RIDING and not hailer.visible and fares.destination != null, "pulling up beside them, the passenger gets in and says where to (%s)" % [said[-1][1] if said.size() > 0 else ""])
+		var fare_due: int = fares.fare
+		var drop_at: Vector3 = fares.destination.global_position
+		money_before = GameState.money
+		_main.terrain.build_near_now(drop_at)
+		cab.global_position = drop_at + Vector3(0, 0.8, 0)
+		cab.speed = 0.0
+		await frames(30)
+		check(fares.state == fares.State.IDLE and GameState.money == money_before + fare_due and hailer.is_processing(), "stopping there, they pay the fare (+%s)" % GameState.format_money(fare_due))
+	player.exit_vehicle()
+	await frames(3)
+	check(fares.state == fares.State.IDLE, "no fares outside the taxi")
+	player.global_position = Vector3(2.5, 0, 22)
+	player.velocity = Vector3.ZERO
+	_main.terrain.build_near_now(player.global_position)
+	await frames(5)
+
 	print("== Drive ==")
 	var scooter := _first_vehicle("base.scooter")
 	var scooter_start := scooter.global_position

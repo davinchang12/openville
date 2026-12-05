@@ -70,6 +70,10 @@ func _draw() -> void:
 			var d: Vector2 = to_map.call(drop.global_position)
 			draw_circle(d, 7.0, Color(0, 0, 0, 0.6))
 			draw_circle(d, 5.5, Color("f2d14c"))
+	for target in get_tree().get_nodes_in_group("objective"):
+		var o: Vector2 = to_map.call(target.global_position)
+		draw_circle(o, 7.0, Color(0, 0, 0, 0.6))
+		draw_circle(o, 5.5, Color("f2d14c"))
 	var player: Node3D = world.player
 	var subject: Node3D = player.vehicle if player.vehicle else player
 	var c: Vector2 = to_map.call(subject.global_position)
