@@ -176,6 +176,11 @@ func _world_shots(main: Node) -> void:
 	main.add_child(cam)
 	cam.far = 6000.0
 	cam.make_current()
+	# 10a: Bayport from 900 m out (blocks this far are drawn as one plain surface each).
+	cam.global_position = Vector3(-820, 60, 420)
+	cam.look_at(Vector3(80, 10, 80))
+	await _wait(10)
+	await _shot("10a_city_from_afar")
 	# 10: a road climbing out across the country, seen from just above it.
 	var points: PackedVector3Array = net.edges[0]["points"]
 	var at: Vector3 = points[mini(60, points.size() - 2)]
@@ -250,6 +255,25 @@ func _world_shots(main: Node) -> void:
 			cam.look_at(line[1] + Vector3(0, 2.0, 0))
 			await _wait(10)
 			await _shot("12_town_%s_street" % String(town["name"]).to_lower().replace(" ", "_"))
+			if OS.get_environment("OPENVILLE_COUNT") != "":
+				var counts := {}
+				for g in main.find_children("*", "GeometryInstance3D", true, false):
+					if not g.is_visible_in_tree():
+						continue
+					var aabb: AABB = g.global_transform * g.get_aabb()
+					var dist := cam.global_position.distance_to(aabb.get_center())
+					if g.visibility_range_end > 0.0 and dist > g.visibility_range_end:
+						continue
+					if not cam.is_position_in_frustum(aabb.get_center()) and aabb.size.length() < 50.0:
+						continue
+					var surfaces: int = g.mesh.get_surface_count() if g is MeshInstance3D and g.mesh else 1
+					var path := str(g.get_path()).split("/")
+					var key := "%s/%s" % [path[3] if path.size() > 3 else "?", g.get_class()]
+					counts[key] = counts.get(key, 0) + surfaces
+				var keys := counts.keys()
+				keys.sort_custom(func(a, b): return counts[a] > counts[b])
+				for k in keys.slice(0, 12):
+					print("COUNT ", k, " ", counts[k])
 
 
 func _find_beach(gen) -> Vector3:

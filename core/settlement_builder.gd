@@ -129,9 +129,7 @@ static func build(net: RefCounted, style: Dictionary, vendors: Array, seed_value
 		for b in placed:
 			b["settlement"] = town["name"]
 			buildings.append(b)
-		var mesh := batch.build("Buildings")
-		mesh.visibility_range_end = 2600.0
-		node.add_child(mesh)
+		node.add_child(batch.build_with_far("Buildings", 400.0))
 		node.set_meta("buildings", placed.size())
 		node.set_meta("shops", shops)
 		root.add_child(node)
