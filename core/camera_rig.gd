@@ -35,6 +35,13 @@ func snap_to_target() -> void:
 		global_position = target.global_position + Vector3.UP * 1.5
 
 
+## Turns the camera (radians), e.g. from a touch drag.
+func look(delta: Vector2) -> void:
+	yaw -= delta.x
+	pitch = clampf(pitch - delta.y, -1.2, 0.35)
+	_mouse_idle = 0.0
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		yaw -= event.relative.x * MOUSE_SENSITIVITY

@@ -563,6 +563,63 @@ func _run() -> void:
 	_main.terrain.build_near_now(player.global_position)
 	await frames(5)
 
+	print("== Touch controls ==")
+	var touch: Control = _main.touch
+	get_tree().root.size = Vector2i(1280, 720)  # headless starts at 64x64
+	await _input_frames()
+	var screen: Vector2 = touch.get_viewport_rect().size
+	var down := InputEventScreenTouch.new()
+	down.index = 0
+	down.position = Vector2(screen.x * 0.2, screen.y * 0.55)
+	down.pressed = true
+	Input.parse_input_event(down)
+	var drag := InputEventScreenDrag.new()
+	drag.index = 0
+	drag.position = down.position + Vector2(0, -90)
+	drag.relative = Vector2(0, -90)
+	Input.parse_input_event(drag)
+	await _input_frames()
+	check(touch.visible, "touch controls show up at the first touch")
+	check(Input.is_action_pressed("move_forward") and Input.get_action_strength("move_forward") > 0.9, "pushing the left stick up walks forward (%.2f)" % Input.get_action_strength("move_forward"))
+	var up := InputEventScreenTouch.new()
+	up.index = 0
+	up.position = drag.position
+	up.pressed = false
+	Input.parse_input_event(up)
+	await _input_frames()
+	check(not Input.is_action_pressed("move_forward"), "letting go stops")
+	var yaw_before: float = _main.camera_rig.yaw
+	var look_down := InputEventScreenTouch.new()
+	look_down.index = 1
+	look_down.position = Vector2(screen.x * 0.6, screen.y * 0.4)
+	look_down.pressed = true
+	Input.parse_input_event(look_down)
+	var look_drag := InputEventScreenDrag.new()
+	look_drag.index = 1
+	look_drag.position = look_down.position + Vector2(120, 0)
+	look_drag.relative = Vector2(120, 0)
+	Input.parse_input_event(look_drag)
+	var look_up := InputEventScreenTouch.new()
+	look_up.index = 1
+	look_up.position = look_drag.position
+	look_up.pressed = false
+	Input.parse_input_event(look_up)
+	await _input_frames()
+	check(absf(_main.camera_rig.yaw - yaw_before) > 0.5, "dragging on the right turns the camera")
+	var phone_button: Rect2 = touch._button_rect(4)
+	var tap := InputEventScreenTouch.new()
+	tap.index = 2
+	tap.position = phone_button.get_center()
+	tap.pressed = true
+	Input.parse_input_event(tap)
+	tap = tap.duplicate()
+	tap.pressed = false
+	Input.parse_input_event(tap)
+	await _input_frames()
+	check(_main.phone.visible, "the phone button opens the phone")
+	_main.phone.toggle()
+	await _input_frames()
+
 	print("== Buy & eat ==")
 	var cart := _first_item("bayport.hotdog_cart")
 	said.clear()
@@ -757,3 +814,10 @@ func _bridge_middle(net: RefCounted) -> Vector3:
 				best = pts[(first + k) / 2]
 			k += 1
 	return best
+
+
+## Injected input reaches nodes on the next process frame (physics frames can run several
+## times before one), so wait for process frames after Input.parse_input_event().
+func _input_frames() -> void:
+	for i in 3:
+		await get_tree().process_frame

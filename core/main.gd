@@ -18,6 +18,7 @@ const DayNightScript := preload("res://core/day_night.gd")
 const TrafficScript := preload("res://core/traffic.gd")
 const MinimapScript := preload("res://core/minimap.gd")
 const JobsScript := preload("res://core/jobs.gd")
+const TouchControlsScript := preload("res://core/touch_controls.gd")
 const PhoneScript := preload("res://core/phone.gd")
 const WorldGen := preload("res://core/world_gen.gd")
 const TerrainScript := preload("res://core/terrain.gd")
@@ -41,6 +42,7 @@ var day_night: Node
 var traffic: Node3D
 var minimap: Control
 var jobs: Node
+var touch: Control
 var phone: Control
 var world_gen: RefCounted
 var terrain: Node3D
@@ -135,6 +137,11 @@ func _ready() -> void:
 	phone = PhoneScript.new()
 	phone.name = "Phone"
 	phone.setup(self, jobs)
+	touch = TouchControlsScript.new()
+	touch.name = "TouchControls"
+	touch.camera_rig = camera_rig
+	touch.phone = phone
+	hud.add_touch_controls(touch)
 	hud.add_phone(phone)
 
 
