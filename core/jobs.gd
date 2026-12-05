@@ -1,6 +1,7 @@
 extends Node
 ## Delivery jobs offered on the in-game phone: pick up a parcel in front of one shop and
-## bring it to another. Pay grows with distance. Only one job at a time.
+## bring it to another. Pay grows with distance. Only one job at a time. When the world has
+## towns and villages, one offer is a run out of the city to a shop or house there.
 
 signal changed
 
@@ -9,6 +10,8 @@ const DROPOFF := "base.delivery_point"
 
 var world: Node
 var shops: Array[Dictionary] = []
+## Out-of-town destinations: {name, place, pos} (see SettlementBuilder).
+var destinations: Array[Dictionary] = []
 var offers: Array[Dictionary] = []
 var active: Dictionary = {}  # {from, to, pickup, dropoff, reward}
 var completed := 0
@@ -19,9 +22,10 @@ var _check := 0.0
 var _rng := RandomNumberGenerator.new()
 
 
-func setup(p_world: Node, p_shops: Array[Dictionary]) -> void:
+func setup(p_world: Node, p_shops: Array[Dictionary], p_destinations: Array[Dictionary] = []) -> void:
 	world = p_world
 	shops = p_shops
+	destinations = p_destinations
 	_rng.randomize()
 	refresh_offers()
 
@@ -40,6 +44,19 @@ func refresh_offers() -> void:
 			continue
 		offers.append({"from": a["name"], "to": b["name"], "pickup": a["pos"], "dropoff": b["pos"], "distance": distance,
 				"reward": 8 + int(round(distance / 12.0))})
+	# One longer run out of town: quick on the highway, so it pays less per meter.
+	attempts = 0
+	while not destinations.is_empty() and attempts < 40:
+		attempts += 1
+		var a: Dictionary = shops[_rng.randi() % shops.size()]
+		var b: Dictionary = destinations[_rng.randi() % destinations.size()]
+		var distance := (a["pos"] as Vector3).distance_to(b["pos"])
+		if distance < 600.0:
+			continue
+		var to := String(b["place"]) if String(b["name"]) == "" else "%s, %s" % [b["name"], b["place"]]
+		offers.append({"from": a["name"], "to": to, "pickup": a["pos"], "dropoff": b["pos"], "distance": distance,
+				"reward": 20 + int(round(distance / 25.0))})
+		break
 	changed.emit()
 
 
