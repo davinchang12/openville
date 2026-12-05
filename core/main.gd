@@ -21,6 +21,7 @@ const JobsScript := preload("res://core/jobs.gd")
 const PhoneScript := preload("res://core/phone.gd")
 const WorldGen := preload("res://core/world_gen.gd")
 const TerrainScript := preload("res://core/terrain.gd")
+const RoadMeshScript := preload("res://core/road_mesh.gd")
 const WaterScript := preload("res://core/water.gd")
 
 const DEFAULT_REGION := "bayport"
@@ -193,6 +194,11 @@ func _build_world() -> void:
 	terrain.name = "Terrain"
 	add_child(terrain)
 	terrain.setup(world_gen)
+	if world_gen.roads:
+		var road_mesh := RoadMeshScript.new()
+		road_mesh.name = "Roads"
+		add_child(road_mesh)
+		road_mesh.setup(world_gen.roads)
 	water = WaterScript.new()
 	water.name = "Sea"
 	add_child(water)

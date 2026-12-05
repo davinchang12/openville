@@ -140,8 +140,11 @@ func is_forest(x: float, z: float) -> bool:
 func ground_color(x: float, z: float, h: float, slope: float) -> Color:
 	if _rect_distance(Vector2(x, z), city_rect) <= 0.0:
 		return Color("6b6b66")
-	if road_distance(x, z) < RoadNetwork.HALF_WIDTH:
+	var to_road := road_distance(x, z)
+	if to_road < RoadNetwork.HALF_WIDTH:
 		return Color("4a4a48")
+	if to_road < RoadNetwork.HALF_WIDTH + RoadNetwork.SHOULDER + 1.0:
+		return Color("8c8270")  # gravel shoulder
 	if h < sea_level - 0.4:
 		return Color("b49e74").darkened(clampf((sea_level - h) / 30.0, 0.0, 0.6))
 	var l := land(x, z)
