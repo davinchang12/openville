@@ -20,6 +20,9 @@ const HALF_WIDTH := 4.5
 const SHOULDER := 2.0
 const BLEND := 14.0
 const MAX_GRADE := 0.10
+## Extra cost of a 45° turn on the A* grid, in grid steps; it grows with the square of the
+## angle, so sharp turns are rare and U-turns almost never happen.
+const TURN_COST := 0.35
 const MERGE_GRADE := 0.15
 ## The city's streets are at y = 0; roads leave a gate at that level.
 const GATE_HEIGHT := 0.0
@@ -286,20 +289,27 @@ func _route(a: int, b: int, gates: Array) -> PackedVector3Array:
 	if a < gates.size():
 		# Start just outside the city and leave straight along its road before finding a
 		# way across country.
-		lead = [start + gates[a]["dir"] * 0.5, start + gates[a]["dir"] * 48.0]
-	var path := _astar(lead[-1], nodes[b])
+		lead = [start + gates[a]["dir"] * 0.5, start + gates[a]["dir"] * 80.0]
+	var heading := Vector2i.ZERO
+	if lead.size() > 1:
+		heading = Vector2i(roundi(gates[a]["dir"].x), roundi(gates[a]["dir"].y))
+	var path := _simplify(_astar(lead[-1], nodes[b], heading), 5.0)
 	if path.is_empty():
 		return PackedVector3Array()
 	var line: Array[Vector2] = lead.duplicate()
 	for k in range(1, path.size() - 1):
 		line.append(path[k])
 	line.append(nodes[b])
-	line = _smooth(line, lead.size() - 1)
-	return _grade(_resample(line), a < gates.size())
+	line = _smooth(line, maxi(0, lead.size() - 2))
+	var fixed_start := 4 if a < gates.size() else 1
+	line = _resample(_relax(_resample(line), fixed_start, 2))
+	return _grade(line, a < gates.size())
 
 
 ## Cheapest path over a GRID-meter lattice. Steep steps and water cost extra.
-func _astar(from: Vector2, to: Vector2) -> Array[Vector2]:
+## heading: the grid direction the road arrives at `from` with (zero if none), so the first
+## step doesn't turn back on it.
+func _astar(from: Vector2, to: Vector2, heading := Vector2i.ZERO) -> Array[Vector2]:
 	var origin: Vector2 = _gen.origin - Vector2.ONE * _gen.size * 0.5
 	var n := int(_gen.size / GRID)
 	var cell_of := func(p: Vector2) -> Vector2i:
@@ -338,6 +348,13 @@ func _astar(from: Vector2, to: Vector2) -> Array[Vector2]:
 				cost *= 6.0  # causeway
 			if h1 > 120.0:
 				cost *= 3.0
+			# Turning costs extra, so roads sweep instead of zigzagging or doubling back.
+			var before := heading if current == start else Vector2i.ZERO
+			if came.has(current):
+				before = current - came[current]
+			if before != Vector2i.ZERO:
+				var turn := Vector2(before).angle_to(Vector2(d))
+				cost += GRID * TURN_COST * pow(absf(turn) / (PI * 0.25), 2.0)
 			var tentative: float = g_score[current] + cost
 			if tentative < g_score.get(next, INF):
 				g_score[next] = tentative
@@ -355,10 +372,41 @@ func _astar(from: Vector2, to: Vector2) -> Array[Vector2]:
 	return out
 
 
+## Douglas-Peucker: drop points within `tolerance` meters of the line through their
+## neighbors, so smoothing works on long straights instead of grid steps.
+static func _simplify(line: Array[Vector2], tolerance: float) -> Array[Vector2]:
+	if line.size() < 3:
+		return line
+	var a := line[0]
+	var b := line[-1]
+	var worst := 0.0
+	var worst_index := 0
+	for k in range(1, line.size() - 1):
+		var d := _point_line_distance(line[k], a, b)
+		if d > worst:
+			worst = d
+			worst_index = k
+	if worst <= tolerance:
+		return [a, b]
+	var left := _simplify(line.slice(0, worst_index + 1), tolerance)
+	var right := _simplify(line.slice(worst_index), tolerance)
+	left.pop_back()
+	left.append_array(right)
+	return left
+
+
+static func _point_line_distance(p: Vector2, a: Vector2, b: Vector2) -> float:
+	var ab := b - a
+	if ab.length_squared() < 0.0001:
+		return p.distance_to(a)
+	var t := clampf((p - a).dot(ab) / ab.length_squared(), 0.0, 1.0)
+	return p.distance_to(a + ab * t)
+
+
 ## Chaikin corner cutting; the first `keep` segments (the straight exit) stay as they are.
 static func _smooth(line: Array[Vector2], keep: int) -> Array[Vector2]:
 	var out := line
-	for iteration in 3:
+	for iteration in 4:
 		var next: Array[Vector2] = []
 		for k in keep + 1:
 			next.append(out[k])
@@ -370,6 +418,18 @@ static func _smooth(line: Array[Vector2], keep: int) -> Array[Vector2]:
 			if k < out.size() - 2:
 				next.append(p.lerp(q, 0.75))
 		next.append(out[-1])
+		out = next
+	return out
+
+
+## Pulls each point toward its neighbors' midpoint, many times over: tight curves open up,
+## straights stay straight. The first and last few points stay where they are.
+static func _relax(line: Array[Vector2], fixed_start: int, fixed_end: int) -> Array[Vector2]:
+	var out := line.duplicate()
+	for iteration in 40:
+		var next := out.duplicate()
+		for k in range(fixed_start, out.size() - fixed_end):
+			next[k] = out[k].lerp((out[k - 1] + out[k + 1]) * 0.5, 0.5)
 		out = next
 	return out
 
