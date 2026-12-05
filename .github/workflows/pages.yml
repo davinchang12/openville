@@ -1,0 +1,71 @@
+name: Web build
+
+# Builds the browser version on every pull request, and on main also publishes it to
+# GitHub Pages. Publishing needs Pages turned on once: repository Settings > Pages >
+# Source: GitHub Actions.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Export for the web
+    runs-on: ubuntu-latest
+    env:
+      GODOT_VERSION: 4.7.2-stable
+      TEMPLATES_DIR: 4.7.2.stable
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache Godot and the web export template
+        uses: actions/cache@v4
+        with:
+          path: ~/godot-cache
+          key: godot-${{ env.GODOT_VERSION }}-web
+      - name: Download Godot and the web export template
+        run: |
+          mkdir -p ~/godot-cache && cd ~/godot-cache
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}"
+          if [ ! -f godot ]; then
+            curl -sSL -o godot.zip "${base}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+            unzip -q godot.zip && mv "Godot_v${GODOT_VERSION}_linux.x86_64" godot && rm godot.zip
+          fi
+          if [ ! -f web_nothreads_release.zip ]; then
+            curl -sSL -o templates.tpz "${base}/Godot_v${GODOT_VERSION}_export_templates.tpz"
+            unzip -q -j templates.tpz templates/web_nothreads_release.zip templates/version.txt && rm templates.tpz
+          fi
+          mkdir -p ~/.local/share/godot/export_templates/${TEMPLATES_DIR}
+          cp web_nothreads_release.zip version.txt ~/.local/share/godot/export_templates/${TEMPLATES_DIR}/
+      - name: Export
+        run: |
+          mkdir -p build/web
+          ~/godot-cache/godot --headless --path . --import
+          ~/godot-cache/godot --headless --path . --export-release "Web" build/web/index.html
+          test -f build/web/index.pck
+          ls -la build/web
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+
+  deploy:
+    name: Publish to GitHub Pages
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -10,6 +10,10 @@ Big open-world games are amazing, but playing them means owning a recent console
 
 Openville is for them: a living city you can explore for free on modest hardware, where the world grows through contributions from people everywhere.
 
+## Play in your browser
+
+Once GitHub Pages is on for this repository (Settings > Pages > Source: GitHub Actions), every push to `main` publishes the browser version to **https://davinchang12.github.io/openville/**. It runs on WebGL 2 in the lighter quality tier, so phones, Chromebooks and old laptops can play too. Click the game once to turn the sound on (browsers start audio only after a click).
+
 ## What works today
 
 - **An island to explore**: a generated island over 4 km across with mountain ranges, hills, forests, rivers, swamps with mangroves, palm beaches, the open sea and small islands offshore. Terrain streams in around you, so it stays light

@@ -13,7 +13,16 @@ func stream(path: String, loop := false) -> AudioStreamWAV:
 	var key := path + ("#loop" if loop else "")
 	if _streams.has(key):
 		return _streams[key]
-	var s := AudioStreamWAV.load_from_file(SOUND_ROOT + path)
+	# Exported games (the web build included) keep the imported copy of each WAV, not the
+	# file itself, so load that when it exists and read the raw file otherwise.
+	var full := SOUND_ROOT + path
+	var s: AudioStreamWAV = null
+	if ResourceLoader.exists(full):
+		s = load(full) as AudioStreamWAV
+		if s and loop:
+			s = s.duplicate()
+	if s == null:
+		s = AudioStreamWAV.load_from_file(full)
 	if s and loop:
 		s.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		s.loop_begin = 0
