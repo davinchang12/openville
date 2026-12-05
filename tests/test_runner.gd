@@ -116,6 +116,8 @@ func _run() -> void:
 	check(worst_grade <= 0.101, "no road is steeper than 10%% (steepest %.1f%%)" % (worst_grade * 100.0))
 	check(worst_merge <= 0.151, "where roads join, the ramp stays under 15%% (steepest %.1f%%)" % (worst_merge * 100.0))
 	check(lowest_road >= gen.sea_level + 0.5, "roads stay above the sea (lowest %.2f m)" % lowest_road)
+	var exit: Vector3 = net.edges[0]["points"][0]
+	check(absf(exit.y) < 0.01 and gen.city_rect.grow(1.0).has_point(Vector2(exit.x, exit.z)), "roads leave the city level with its streets (y=%.2f)" % exit.y)
 	check(worst_fit < 0.05, "the ground follows every road (worst gap %.3f m)" % worst_fit)
 	var again: RefCounted = gen.get_script().new(_main.region["world"], gen.city_rect, CityBuilderScript.gates(_main.city_cfg))
 	check(again.roads.edges.size() == net.edges.size() and again.roads.settlements[0]["center"] == net.settlements[0]["center"], "the same seed gives the same towns and roads")

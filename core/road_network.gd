@@ -21,6 +21,8 @@ const SHOULDER := 2.0
 const BLEND := 14.0
 const MAX_GRADE := 0.10
 const MERGE_GRADE := 0.15
+## The city's streets are at y = 0; roads leave a gate at that level.
+const GATE_HEIGHT := 0.0
 const KINDS := {
 	"town": {"radius": 110.0, "flatness": 12.0, "city_gap": 700.0},
 	"village": {"radius": 65.0, "flatness": 9.0, "city_gap": 500.0},
@@ -282,8 +284,9 @@ func _route(a: int, b: int, gates: Array) -> PackedVector3Array:
 	var start: Vector2 = nodes[a]
 	var lead: Array[Vector2] = [start]
 	if a < gates.size():
-		# Leave the city straight along its road before finding a way across country.
-		lead.append(start + gates[a]["dir"] * 48.0)
+		# Start just outside the city and leave straight along its road before finding a
+		# way across country.
+		lead = [start + gates[a]["dir"] * 0.5, start + gates[a]["dir"] * 48.0]
 	var path := _astar(lead[-1], nodes[b])
 	if path.is_empty():
 		return PackedVector3Array()
@@ -417,7 +420,7 @@ func _grade(line: Array[Vector2], from_gate: bool) -> PackedVector3Array:
 			y[k] = s["height"]
 			pinned[k] = 1
 		elif from_gate and k <= 6:
-			y[k] = _gen.city_height
+			y[k] = GATE_HEIGHT
 			pinned[k] = 1
 		else:
 			# Where this road runs alongside one built earlier, they share one surface.
