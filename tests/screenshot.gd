@@ -3,12 +3,15 @@ extends Node
 ##   godot --path . res://tests/screenshot.tscn -- --out=/tmp/shots [--quality=low]
 var _out := "user://screenshots"
 var _prefix := ""
+var _only := ""
 
 
 func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--out="):
 			_out = arg.trim_prefix("--out=")
+		elif arg.begins_with("--only="):
+			_only = arg.trim_prefix("--only=")
 		elif arg == "--quality=low":
 			_prefix = "low_"
 	DirAccess.make_dir_recursive_absolute(_out)
@@ -36,6 +39,10 @@ func _run() -> void:
 	clock.paused = true
 	clock.set_time(17.0)
 	await _wait(240)
+	if _only == "world":
+		await _world_shots(main)
+		get_tree().quit()
+		return
 
 	# 1: street level near the start, golden hour.
 	player.global_position = Vector3(1.5, 0, 24)
@@ -150,6 +157,39 @@ func _run() -> void:
 		await _wait(10)
 		await _shot("08_beach")
 	get_tree().quit()
+
+
+## Towns, villages and the roads between them (run alone with --only=world).
+func _world_shots(main: Node) -> void:
+	var gen = main.world_gen
+	var net = gen.roads
+	main.phone.toggle()
+	main.phone._show("map")
+	await _wait(10)
+	await _shot("09_roads_map")
+	main.phone.toggle()
+	var cam := Camera3D.new()
+	main.add_child(cam)
+	cam.far = 6000.0
+	cam.make_current()
+	# 10: a road climbing out across the country, seen from just above it.
+	var points: PackedVector3Array = net.edges[0]["points"]
+	var at: Vector3 = points[mini(60, points.size() - 2)]
+	var ahead: Vector3 = points[mini(75, points.size() - 1)]
+	main.terrain.build_near_now(at)
+	var back := (at - ahead).normalized()
+	cam.global_position = at + back * 14.0 + Vector3(0, 5.0, 0)
+	cam.look_at(ahead + Vector3(0, 1.0, 0))
+	await _wait(10)
+	await _shot("10_road_country")
+	# 11: a town from the air.
+	var town: Dictionary = net.settlements[0]
+	var c := Vector3(town["center"].x, town["height"], town["center"].y)
+	main.terrain.build_near_now(c)
+	cam.global_position = c + Vector3(150, 90, 150)
+	cam.look_at(c)
+	await _wait(10)
+	await _shot("11_town_air")
 
 
 func _find_beach(gen) -> Vector3:

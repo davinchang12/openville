@@ -5,7 +5,10 @@ extends RefCounted
 ##
 ## Shapes: one big island with a warped coastline plus small islands, rolling hills,
 ## mountain ranges with ridges, rivers carved down to the sea, flat swamps near the coast,
-## and a flattened area where the city stands.
+## and a flattened area where the city stands. Towns, villages and the roads between them
+## come from core/road_network.gd and shape the ground too.
+
+const RoadNetwork := preload("res://core/road_network.gd")
 
 var sea_level := -1.0
 var size := 6144.0
@@ -27,9 +30,12 @@ var _swamp := FastNoiseLite.new()
 var _forest := FastNoiseLite.new()
 var _detail := FastNoiseLite.new()
 var _islands: Array[Vector3] = []  # x, z, radius
+## Settlements and roads; null for worlds without them.
+var roads: RefCounted
 
 
-func _init(settings: Dictionary, p_city_rect: Rect2) -> void:
+## gates: where the city's roads reach its edge (see CityBuilder.gates()).
+func _init(settings: Dictionary, p_city_rect: Rect2, gates: Array = []) -> void:
 	var seed_value := int(settings.get("seed", 1))
 	sea_level = float(settings.get("sea_level", -1.0))
 	size = float(settings.get("size", 6144.0))
@@ -56,6 +62,10 @@ func _init(settings: Dictionary, p_city_rect: Rect2) -> void:
 		var pos := center + Vector2(cos(angle), sin(angle)) * distance
 		if absf(pos.x - center.x) < size * 0.46 and absf(pos.y - center.y) < size * 0.46:
 			_islands.append(Vector3(pos.x, pos.y, rng.randf_range(90, 260)))
+	if settings.has("settlements"):
+		var network := RoadNetwork.new()
+		network.build(self, settings, gates)
+		roads = network
 
 
 static func _setup(noise: FastNoiseLite, seed_value: int, frequency: float, octaves: int) -> void:
@@ -104,7 +114,14 @@ func height(x: float, z: float) -> float:
 		return city_height
 	if dc < city_blend:
 		h = lerpf(0.0, h, smoothstep(0.0, city_blend, dc))
+	if roads:
+		h = roads.shape(x, z, h)
 	return h
+
+
+## How far a point is from the nearest road's center line (INF when no road is near).
+func road_distance(x: float, z: float) -> float:
+	return INF if roads == null else roads.distance(x, z)
 
 
 static func _rect_distance(p: Vector2, r: Rect2) -> float:
@@ -123,6 +140,8 @@ func is_forest(x: float, z: float) -> bool:
 func ground_color(x: float, z: float, h: float, slope: float) -> Color:
 	if _rect_distance(Vector2(x, z), city_rect) <= 0.0:
 		return Color("6b6b66")
+	if road_distance(x, z) < RoadNetwork.HALF_WIDTH:
+		return Color("4a4a48")
 	if h < sea_level - 0.4:
 		return Color("b49e74").darkened(clampf((sea_level - h) / 30.0, 0.0, 0.6))
 	var l := land(x, z)
@@ -143,6 +162,8 @@ func ground_color(x: float, z: float, h: float, slope: float) -> Color:
 ## What grows here: "" (nothing), "palm", "tree", "mangrove".
 func vegetation(x: float, z: float, h: float, slope: float) -> String:
 	if h < sea_level + 0.2 or slope > 0.7 or h > 160.0 or _rect_distance(Vector2(x, z), city_rect) < 25.0:
+		return ""
+	if road_distance(x, z) < RoadNetwork.HALF_WIDTH + RoadNetwork.SHOULDER + 3.0:
 		return ""
 	var l := land(x, z)
 	if swamp(x, z, h, l) > 0.45:
@@ -180,4 +201,19 @@ func map_image(resolution: int) -> Image:
 				c = ground_color(x, z, h, slope)
 				c = c.lightened(clampf(h / 600.0, 0.0, 0.3))
 			image.set_pixel(ix, iy, c)
+	if roads:
+		var to_pixel := func(x: float, z: float) -> Vector2:
+			return Vector2((x - origin.x + size * 0.5) / step, (z - origin.y + size * 0.5) / step)
+		for s in roads.settlements:
+			var c: Vector2 = to_pixel.call(s["center"].x, s["center"].y)
+			var r: float = s["radius"] / step
+			for py in range(int(c.y - r), int(c.y + r) + 1):
+				for px in range(int(c.x - r), int(c.x + r) + 1):
+					if Vector2(px, py).distance_to(c) <= r and px >= 0 and py >= 0 and px < resolution and py < resolution:
+						image.set_pixel(px, py, Color("a9a59a"))
+		for edge in roads.edges:
+			for p in edge["points"]:
+				var q: Vector2 = to_pixel.call(p.x, p.z)
+				if q.x >= 0 and q.y >= 0 and q.x < resolution and q.y < resolution:
+					image.set_pixel(int(q.x), int(q.y), Color("3c3c3a"))
 	return image

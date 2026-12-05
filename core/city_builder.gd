@@ -39,6 +39,20 @@ static func footprint(cfg: Dictionary) -> Rect2:
 	return Rect2(min_xz, min_xz, (int(cfg.get("blocks_x", 3)) + 1) * cell - road * 0.5 - min_xz, (int(cfg.get("blocks_z", 3)) + 1) * cell - road * 0.5 - min_xz)
 
 
+## Where the city's roads reach its edge: the middle road on each side, pointing outward.
+static func gates(cfg: Dictionary) -> Array:
+	var cell := float(cfg.get("block_size", 40.0)) + float(cfg.get("road_width", 12.0))
+	var area := footprint(cfg)
+	var gx := roundi(int(cfg.get("blocks_x", 3)) / 2.0) * cell
+	var gz := roundi(int(cfg.get("blocks_z", 3)) / 2.0) * cell
+	return [
+		{"pos": Vector2(gx, area.position.y), "dir": Vector2(0, -1)},
+		{"pos": Vector2(gx, area.end.y), "dir": Vector2(0, 1)},
+		{"pos": Vector2(area.position.x, gz), "dir": Vector2(-1, 0)},
+		{"pos": Vector2(area.end.x, gz), "dir": Vector2(1, 0)},
+	]
+
+
 static func build(cfg: Dictionary, avoid: Array[Vector3] = []) -> Node3D:
 	var root := Node3D.new()
 	root.name = "City"
