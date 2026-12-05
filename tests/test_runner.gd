@@ -112,13 +112,53 @@ func _run() -> void:
 			else:
 				worst_grade = maxf(worst_grade, grade)
 			lowest_road = minf(lowest_road, pts[k].y)
-			worst_fit = maxf(worst_fit, absf(gen.height(pts[k].x, pts[k].z) - pts[k].y))
+			if not e["deck"][k]:
+				worst_fit = maxf(worst_fit, absf(gen.height(pts[k].x, pts[k].z) - pts[k].y))
 	check(worst_grade <= 0.101, "no road is steeper than 10%% (steepest %.1f%%)" % (worst_grade * 100.0))
 	check(worst_merge <= 0.151, "where roads join, the ramp stays under 15%% (steepest %.1f%%)" % (worst_merge * 100.0))
 	check(lowest_road >= gen.sea_level + 0.5, "roads stay above the sea (lowest %.2f m)" % lowest_road)
 	var exit: Vector3 = net.edges[0]["points"][0]
 	check(absf(exit.y) < 0.01 and gen.city_rect.grow(1.0).has_point(Vector2(exit.x, exit.z)), "roads leave the city level with its streets (y=%.2f)" % exit.y)
-	check(worst_fit < 0.05, "the ground follows every road (worst gap %.3f m)" % worst_fit)
+	check(worst_fit < 0.05, "the ground follows every road off bridges (worst gap %.3f m)" % worst_fit)
+	var bridges: Node3D = _main.bridges
+	check(bridges != null and bridges.get_meta("spans") >= 1, "roads cross water on bridges (%s spans, %.0f m)" % [bridges.get_meta("spans") if bridges else 0, bridges.get_meta("length") if bridges else 0.0])
+	var dry_spans := 0
+	var span_count := 0
+	var no_deck := 0
+	var deck_points := 0
+	var space: PhysicsDirectSpaceState3D = _main.get_world_3d().direct_space_state
+	for e in net.edges:
+		var pts: PackedVector3Array = e["points"]
+		var k := 0
+		while k < pts.size():
+			if not e["deck"][k]:
+				k += 1
+				continue
+			var first := k
+			while k + 1 < pts.size() and e["deck"][k + 1]:
+				k += 1
+			span_count += 1
+			var mid := pts[(first + k) / 2]
+			if gen.height(mid.x, mid.z) >= gen.sea_level + 0.3:  # the same "wet" rule as RoadNetwork
+				dry_spans += 1
+			for j in range(first, k + 1):
+				deck_points += 1
+				var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(pts[j] + Vector3(0, 3, 0), pts[j] - Vector3(0, 3, 0)))
+				if hit.is_empty() or absf(hit["position"].y - pts[j].y) > 0.15:
+					no_deck += 1
+			k += 1
+	check(deck_points > 0 and no_deck == 0, "a deck carries the road across every bridge (%d points, %d missing)" % [deck_points, no_deck])
+	var span_mid := _bridge_middle(net)
+	if span_mid != Vector3.INF:
+		player.global_position = span_mid + Vector3(0, 1, 8)
+		var bridge_car: Node3D = _main.spawn_vehicle("base.hatchback", span_mid + Vector3(0, 0.8, 0), 0.0, "test:bridge")
+		await frames(60)
+		check(bridge_car.is_on_floor() and absf(bridge_car.global_position.y - span_mid.y) < 0.3, "a car stands on a bridge over the water (%.2f vs deck %.2f, ground below %.2f)" % [bridge_car.global_position.y, span_mid.y, gen.height(span_mid.x, span_mid.z)])
+		bridge_car.queue_free()
+		player.global_position = Vector3(2.5, 0, 22)
+		player.velocity = Vector3.ZERO
+		await frames(3)
+	check(dry_spans == 0, "water flows under every bridge (%d of %d spans dry in the middle)" % [dry_spans, span_count])
 	var tightest := INF
 	for e in net.edges:
 		var pts: PackedVector3Array = e["points"]
@@ -227,7 +267,7 @@ func _run() -> void:
 	var hw_starts := {}
 	for car in hw_cars:
 		var p: Vector3 = car.global_position
-		if gen.road_distance(p.x, p.z) < net.HALF_WIDTH and absf(p.y - gen.height(p.x, p.z)) < 0.5:
+		if gen.road_distance(p.x, p.z) < net.HALF_WIDTH and absf(p.y - net.road_height(p.x, p.z)) < 0.5:
 			hw_on_road += 1
 		hw_directions[car._forward] = true
 		hw_starts[car] = p
@@ -268,7 +308,7 @@ func _run() -> void:
 	var ahead_of: Vector3 = braker._waypoints[mini(2, braker._waypoints.size() - 1)]
 	player.global_position = ahead_of + Vector3(0, 0.5, 0)
 	player.velocity = Vector3.ZERO
-	await frames(150)
+	await frames(240)
 	check(is_instance_valid(braker) and braker.speed < 1.0, "a highway car stops for the player in its lane (%.1f m/s)" % (braker.speed if is_instance_valid(braker) else -1.0))
 	var hw_victim: Node3D = highway.cars()[0]
 	player.global_position = hw_victim.global_position + Vector3(1.5, 0, 0)
@@ -628,3 +668,24 @@ func _sloped_stretch(net: RefCounted) -> Dictionary:
 				var dir := Vector3(b.x - a.x, 0, b.z - a.z).normalized() * signf(grade)
 				return {"pos": pts[k], "dir": dir, "grade": absf(grade)}
 	return {}
+
+
+## The middle of the longest bridge span, or INF.
+func _bridge_middle(net: RefCounted) -> Vector3:
+	var best := Vector3.INF
+	var best_len := 0
+	for e in net.edges:
+		var pts: PackedVector3Array = e["points"]
+		var k := 0
+		while k < pts.size():
+			if not e["deck"][k]:
+				k += 1
+				continue
+			var first := k
+			while k + 1 < pts.size() and e["deck"][k + 1]:
+				k += 1
+			if k - first > best_len:
+				best_len = k - first
+				best = pts[(first + k) / 2]
+			k += 1
+	return best

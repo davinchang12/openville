@@ -241,6 +241,35 @@ func _world_shots(main: Node) -> void:
 		await _wait(2)
 		await _shot("10e_car_on_slope")
 		hill_car.queue_free()
+	# 10f: the longest bridge, from the bank.
+	if main.bridges:
+		var best_len := 0
+		var span: Array = []
+		for e in net.edges:
+			var pts: PackedVector3Array = e["points"]
+			var k := 0
+			while k < pts.size():
+				if not e["deck"][k]:
+					k += 1
+					continue
+				var first := k
+				while k + 1 < pts.size() and e["deck"][k + 1]:
+					k += 1
+				if k - first > best_len:
+					best_len = k - first
+					span = [pts[first], pts[(first + k) / 2], pts[k]]
+				k += 1
+		if not span.is_empty():
+			var mid: Vector3 = span[1]
+			var along: Vector3 = (span[2] - span[0]).normalized()
+			var across := Vector3(-along.z, 0, along.x)
+			main.terrain.build_near_now(mid)
+			cam.global_position = mid + across * 45.0 - along * 25.0 + Vector3(0, 6.0, 0)
+			if main.world_gen.height(cam.global_position.x, cam.global_position.z) > cam.global_position.y - 2.0:
+				cam.global_position = mid - across * 45.0 - along * 25.0 + Vector3(0, 6.0, 0)
+			cam.look_at(mid)
+			await _wait(10)
+			await _shot("10f_bridge")
 	# 11-12: each town from the air and from its main street; 13: a village.
 	var shots := 0
 	for town in net.settlements:

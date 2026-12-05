@@ -45,9 +45,10 @@ func cars() -> Array[Node]:
 	return get_tree().get_nodes_in_group("highway_traffic")
 
 
-## Height of the ground (the road surface, on a road).
+## Height under a car: the road surface (bridge decks included), else the ground.
 func ground(x: float, z: float) -> float:
-	return gen.height(x, z)
+	var road: float = network.road_height(x, z)
+	return road if road != INF else gen.height(x, z)
 
 
 ## Lane center points for driving a road in one direction, on the region's side.
