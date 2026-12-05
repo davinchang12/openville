@@ -4,8 +4,14 @@ extends Node3D
 ## anything in front of them. Walk up to one and press E to take it over.
 ##
 ## Region settings ("traffic"): count, vehicles (vehicle ids), speed [min, max] in m/s.
+## Every intersection has traffic lights; region "traffic_light_compliance" (0..1) is the
+## share of drivers who actually stop on red.
+
+## Signal cycle in seconds: roads along Z go first, then roads along X.
+const CYCLE := [["z", "green", 10.0], ["z", "yellow", 2.0], ["", "red", 1.0], ["x", "green", 10.0], ["x", "yellow", 2.0], ["", "red", 1.0]]
 
 const TrafficCar := preload("res://core/traffic_car.gd")
+const MeshBatcher := preload("res://core/mesh_batcher.gd")
 
 const LANE_OFFSET := 2.8
 const RESPAWN_SECONDS := 8.0
@@ -20,6 +26,9 @@ var side := 1.0  # +1 drive on the right, -1 on the left
 var rng := RandomNumberGenerator.new()
 
 var _respawn_timer := 0.0
+var compliance := 1.0
+var signal_time := 0.0
+var _lamps: Dictionary = {}  # "z_red" -> StandardMaterial3D
 
 
 func setup(region: Dictionary) -> void:
@@ -31,6 +40,8 @@ func setup(region: Dictionary) -> void:
 	cell = float(cfg.get("block_size", 40.0)) + road
 	side = -1.0 if String(region.get("driving_side", "right")) == "left" else 1.0
 	rng.seed = int(cfg.get("seed", 1)) + 99
+	compliance = float(region.get("traffic_light_compliance", 1.0))
+	_build_traffic_lights()
 	for i in int(settings.get("count", 0)):
 		spawn_car(Vector3.INF)
 
@@ -40,6 +51,8 @@ func cars() -> Array[Node]:
 
 
 func _process(delta: float) -> void:
+	signal_time += delta
+	_update_lamps()
 	# Keep the street busy: replace cars the player has taken.
 	if cars().size() >= int(settings.get("count", 0)):
 		_respawn_timer = RESPAWN_SECONDS
@@ -49,6 +62,72 @@ func _process(delta: float) -> void:
 		_respawn_timer = RESPAWN_SECONDS
 		var player := get_tree().get_first_node_in_group("player") as Node3D
 		spawn_car(player.global_position if player else Vector3.INF)
+
+
+# --- Traffic lights ---------------------------------------------------------------------
+
+## "green", "yellow" or "red" for cars driving along an axis ("x" or "z").
+func signal_for(axis: String) -> String:
+	var total := 0.0
+	for phase in CYCLE:
+		total += phase[2]
+	var t := fposmod(signal_time, total)
+	for phase in CYCLE:
+		if t < phase[2]:
+			return phase[1] if phase[0] == axis else "red"
+		t -= phase[2]
+	return "red"
+
+
+func _lamp(axis: String, color: String) -> StandardMaterial3D:
+	var key := axis + "_" + color
+	if not _lamps.has(key):
+		var m := StandardMaterial3D.new()
+		var tint := {"red": Color("ff3b2f"), "yellow": Color("ffc21a"), "green": Color("2ee86a")}[color] as Color
+		m.albedo_color = tint.darkened(0.6)
+		m.emission_enabled = true
+		m.emission = tint
+		_lamps[key] = m
+	return _lamps[key]
+
+
+func _update_lamps() -> void:
+	for axis in ["x", "z"]:
+		var state := signal_for(axis)
+		for color in ["red", "yellow", "green"]:
+			_lamp(axis, color).emission_energy_multiplier = 3.0 if state == color else 0.0
+
+
+## A signal pole at the near-right corner of every approach, facing the waiting cars.
+func _build_traffic_lights() -> void:
+	var batch := MeshBatcher.new()
+	var body := StaticBody3D.new()
+	add_child(body)
+	var pole_mat := Materials.get_material(Color("3a3d42"), "metal")
+	var housing_mat := Materials.get_material(Color("1c1d20"), "plastic")
+	for ix in blocks_x + 1:
+		for iz in blocks_z + 1:
+			var n := Vector2i(ix, iz)
+			for m in neighbors(n):
+				var d := (node_position(n) - node_position(m)).normalized()  # direction of travel
+				var axis := "x" if absf(d.x) > 0.5 else "z"
+				var right := Vector3(-d.z, 0, d.x) * side
+				var corner := node_position(n) - d * (road * 0.5 + 0.8) + right * (road * 0.5 + 0.8)
+				corner.y = 0.15
+				var basis := Basis(Vector3.UP, atan2(d.x, d.z))  # local -Z faces the cars
+				var at := func(local: Vector3) -> Vector3: return corner + basis * local
+				batch.add("cylinder", Transform3D(basis.scaled(Vector3(0.14, 3.2, 0.14)), at.call(Vector3(0, 1.6, 0))), pole_mat)
+				batch.add("box", Transform3D(basis.scaled(Vector3(0.36, 1.0, 0.3)), at.call(Vector3(0, 3.5, 0))), housing_mat)
+				var colors := ["red", "yellow", "green"]
+				for k in 3:
+					batch.add("sphere", Transform3D(basis.scaled(Vector3(0.22, 0.22, 0.1)), at.call(Vector3(0, 3.82 - k * 0.31, -0.16))), _lamp(axis, colors[k]))
+				var shape := CollisionShape3D.new()
+				var box := BoxShape3D.new()
+				box.size = Vector3(0.2, 3.2, 0.2)
+				shape.shape = box
+				shape.position = corner + Vector3(0, 1.6, 0)
+				body.add_child(shape)
+	add_child(batch.build("TrafficLights"))
 
 
 # --- Road grid --------------------------------------------------------------------------
@@ -130,6 +209,7 @@ func spawn_car(avoid: Vector3) -> Node3D:
 		var speeds: Array = settings.get("speed", [7, 11])
 		var car: Node3D = TrafficCar.new()
 		car.setup(self, vehicle_id, def, a, b, pos, rng.randf_range(float(speeds[0]), float(speeds[1])))
+		car.runs_reds = rng.randf() > compliance
 		add_child(car)
 		return car
 	return null

@@ -133,6 +133,9 @@ def main() -> int:
             check_vec3(path, d["seat"], "seat")
         if "rider_visible" in d and not isinstance(d["rider_visible"], bool):
             err(path, "rider_visible must be true or false")
+        for key in ("engine_sound", "horn_sound"):
+            if key in d and not (ROOT / d[key]).is_file():
+                err(path, f"{key} '{d[key]}' not found under content/")
 
     # Region checks.
     for region_dir in region_dirs:
@@ -169,6 +172,8 @@ def main() -> int:
         for vid in traffic.get("vehicles", []):
             if vid not in vehicles:
                 err(path, f"traffic uses unknown vehicle '{vid}'")
+        if not 0 <= region.get("traffic_light_compliance", 1) <= 1:
+            err(path, "traffic_light_compliance must be between 0 and 1")
         if not 0 <= traffic.get("count", 0) <= 60:
             err(path, "traffic.count must be between 0 and 60")
         if not 0 <= region.get("start_time", 12) < 24:

@@ -9,6 +9,8 @@ var vehicle_id := ""
 var def: Dictionary = {}
 var cruise := 9.0
 var speed := 0.0
+## Some drivers ignore red lights (region "traffic_light_compliance").
+var runs_reds := false
 
 var _previous: Vector2i
 var _current: Vector2i  # the intersection we are driving toward
@@ -16,6 +18,10 @@ var _waypoints: Array[Vector3] = []
 var _turning: Array[bool] = []
 var _stuck := 0.0
 var _impatient := 0.0
+var _blocked_by_player := 0.0
+var _complain_cooldown := 0.0
+var _stunned := 0.0
+var _engine: AudioStreamPlayer3D
 
 
 func setup(p_traffic: Node, p_vehicle_id: String, p_def: Dictionary, from: Vector2i, to: Vector2i, pos: Vector3, p_cruise: float) -> void:
@@ -47,6 +53,10 @@ func setup(p_traffic: Node, p_vehicle_id: String, p_def: Dictionary, from: Vecto
 		rider.pose = "ride"
 		rider.position = Content.vec3(def.get("seat", [0, 0, 0]))
 		add_child(rider)
+	if def.has("engine_sound"):
+		_engine = Audio.loop_player(String(def["engine_sound"]), -10.0, 35.0)
+		_engine.autoplay = true
+		add_child(_engine)
 	position = pos
 	var ends: Array[Vector3] = traffic.lane(from, to)
 	_push(ends[1], false)
@@ -107,7 +117,16 @@ func _physics_process(delta: float) -> void:
 	var target_speed := cruise
 	if _turning[0] or (_turning.size() > 1 and _turning[1] and to_target.length() < 10.0):
 		target_speed = minf(cruise, 4.5)
+	var stop_at := INF
+	if _red_light_ahead(to_target.length()):
+		# Roll up to the stop line and wait there.
+		target_speed = minf(target_speed, sqrt(2.0 * 3.0 * maxf(0.0, to_target.length() - 1.0)))
+		stop_at = to_target.length()
 	if _blocked():
+		target_speed = 0.0
+	_react_to_player(delta)
+	if _stunned > 0.0:
+		_stunned -= delta
 		target_speed = 0.0
 	if target_speed == 0.0 and speed < 0.3:
 		_stuck += delta
@@ -118,13 +137,64 @@ func _physics_process(delta: float) -> void:
 		_stuck = 0.0
 	_impatient = maxf(0.0, _impatient - delta)
 
-	var rate := 10.0 if target_speed < speed else 3.5
+	var rate := 10.0 if target_speed < speed - 1.0 else 3.5
 	speed = move_toward(speed, target_speed, rate * delta)
+	if stop_at != INF:
+		speed = minf(speed, target_speed + 0.3)
 	var step := minf(speed * delta, to_target.length())
+	if stop_at != INF:
+		step = minf(step, maxf(0.0, stop_at - 0.9))
+	if _engine:
+		_engine.pitch_scale = float(def.get("engine_pitch", 1.0)) * (0.7 + speed / 14.0)
 	var dir := to_target.normalized()
 	global_position += dir * step
 	var heading := atan2(-dir.x, -dir.z)
 	rotation.y = lerp_angle(rotation.y, heading, minf(1.0, 8.0 * delta))
+
+
+## True while we are on a straight lane approaching an intersection whose light is not ours.
+func _red_light_ahead(distance_to_stop_line: float) -> bool:
+	if runs_reds or _turning[0] or _turning.size() < 2 or not _turning[1]:
+		return false
+	var axis := "x" if _current.x != _previous.x else "z"
+	var state: String = traffic.signal_for(axis)
+	if state == "green":
+		return false
+	var braking_distance := speed * speed / (2.0 * 8.0) + 1.0
+	if state == "yellow" and distance_to_stop_line < braking_distance:
+		return false  # Too close to stop: go through.
+	return distance_to_stop_line < maxf(braking_distance + 6.0, 12.0)
+
+
+## Honk at a player standing in the way, and complain when the player rams us.
+func _react_to_player(delta: float) -> void:
+	_complain_cooldown = maxf(0.0, _complain_cooldown - delta)
+	var player := get_tree().get_first_node_in_group("player") as Node3D
+	if player == null:
+		return
+	var forward := -global_transform.basis.z
+	var p: Vector3 = player.vehicle.global_position if player.vehicle else player.global_position
+	if _ahead(global_position, forward, p, 7.0):
+		_blocked_by_player += delta
+	else:
+		_blocked_by_player = 0.0
+	if _blocked_by_player > 1.5 and _complain_cooldown == 0.0:
+		honk()
+		GameState.say(Content.t("driver"), Content.t("driver_move"))
+		_complain_cooldown = 5.0
+	if player.vehicle and _complain_cooldown == 0.0:
+		var gap := Vector2(p.x - global_position.x, p.z - global_position.z).length()
+		if gap < 3.4 and absf(player.vehicle.speed) > 4.0:
+			honk()
+			GameState.say(Content.t("driver"), Content.t("driver_watch"))
+			_complain_cooldown = 5.0
+			_stunned = 2.5
+			speed = 0.0
+
+
+func honk() -> void:
+	if def.has("horn_sound"):
+		Audio.play_at(String(def["horn_sound"]), global_position, 0.0, randf_range(0.95, 1.05))
 
 
 ## Something close in front of us: another car, the player, or the player's vehicle.

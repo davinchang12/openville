@@ -9,6 +9,7 @@ var def: Dictionary = {}
 var key := ""
 var driver: Node = null
 var speed := 0.0
+var _engine: AudioStreamPlayer3D
 
 
 func setup(p_vehicle_id: String, p_def: Dictionary, p_key: String) -> void:
@@ -29,6 +30,27 @@ func setup(p_vehicle_id: String, p_def: Dictionary, p_key: String) -> void:
 	collider.shape = shape
 	collider.position = bounds.get_center()
 	add_child(collider)
+	if def.has("engine_sound"):
+		_engine = Audio.loop_player(String(def["engine_sound"]), -4.0)
+		add_child(_engine)
+
+
+func honk() -> void:
+	if def.has("horn_sound"):
+		Audio.play_at(String(def["horn_sound"]), global_position, 2.0)
+
+
+func _update_engine_sound(max_speed: float) -> void:
+	if _engine == null:
+		return
+	var running := driver != null or absf(speed) > 0.3
+	if running and not _engine.playing:
+		_engine.play()
+	elif not running and _engine.playing:
+		_engine.stop()
+	var load_factor := absf(speed) / maxf(1.0, max_speed)
+	_engine.pitch_scale = float(def.get("engine_pitch", 1.0)) * (0.75 + load_factor * 1.1)
+	_engine.volume_db = -8.0 + load_factor * 6.0
 
 
 func display_name() -> String:
@@ -70,6 +92,7 @@ func _physics_process(delta: float) -> void:
 	var grip := clampf(absf(speed) / 4.0, 0.0, 1.0)
 	rotation.y += turn * steering * grip * signf(speed) * delta
 
+	_update_engine_sound(max_speed)
 	var forward := -global_transform.basis.z
 	velocity.x = forward.x * speed
 	velocity.z = forward.z * speed

@@ -1,0 +1,156 @@
+#!/usr/bin/env python3
+"""Generates Openville's placeholder sound effects procedurally (no recordings), so they are
+free to use under CC0. Re-run to regenerate content/sounds/*.wav:
+
+    python tools/generate_sounds.py
+
+Replace any file with a better recording (same name, CC0/CC BY) whenever you like.
+"""
+from pathlib import Path
+import wave
+
+import numpy as np
+from scipy import signal
+
+RATE = 22050
+OUT = Path(__file__).resolve().parent.parent / "content" / "sounds"
+rng = np.random.default_rng(2026)
+
+
+def save(name: str, samples: np.ndarray, peak: float = 0.8) -> None:
+    samples = samples / max(1e-9, np.max(np.abs(samples))) * peak
+    data = (samples * 32767).astype(np.int16)
+    OUT.mkdir(parents=True, exist_ok=True)
+    with wave.open(str(OUT / f"{name}.wav"), "wb") as f:
+        f.setnchannels(1)
+        f.setsampwidth(2)
+        f.setframerate(RATE)
+        f.writeframes(data.tobytes())
+    print(f"{name}.wav  {len(samples) / RATE:.2f}s")
+
+
+def t(seconds: float) -> np.ndarray:
+    return np.arange(int(seconds * RATE)) / RATE
+
+
+def lowpass(x: np.ndarray, cutoff: float, order: int = 4) -> np.ndarray:
+    b, a = signal.butter(order, cutoff / (RATE / 2), "low")
+    return signal.filtfilt(b, a, x)
+
+
+def highpass(x: np.ndarray, cutoff: float, order: int = 2) -> np.ndarray:
+    b, a = signal.butter(order, cutoff / (RATE / 2), "high")
+    return signal.filtfilt(b, a, x)
+
+
+def bandpass(x: np.ndarray, lo: float, hi: float, order: int = 2) -> np.ndarray:
+    b, a = signal.butter(order, [lo / (RATE / 2), hi / (RATE / 2)], "band")
+    return signal.filtfilt(b, a, x)
+
+
+def loopable(x: np.ndarray, fade: float = 0.25) -> np.ndarray:
+    """Crossfade the tail into the head so the sound loops without a click."""
+    n = int(fade * RATE)
+    head, body, tail = x[:n], x[n:-n], x[-n:]
+    ramp = np.linspace(0, 1, n)
+    return np.concatenate([tail * (1 - ramp) + head * ramp, body])
+
+
+def engine(base: float, seconds: float, buzz: float) -> np.ndarray:
+    """Firing pulses: harmonics of the base frequency with a little wobble and rumble.
+    Frequencies are whole cycles per loop so the loop is seamless."""
+    time = t(seconds)
+    out = np.zeros_like(time)
+    for k in range(1, 12):
+        f = round(base * k * seconds) / seconds
+        amp = (1.0 / k) ** (1.0 - buzz) * (1.0 + 0.15 * np.sin(2 * np.pi * (1 / seconds) * k * time + k))
+        out += amp * np.sin(2 * np.pi * f * time + rng.uniform(0, 2 * np.pi))
+    rumble = lowpass(rng.standard_normal(len(time)), 180) * 0.6
+    return loopable(out + rumble, 0.1)
+
+
+def horn(freqs: list[float], seconds: float) -> np.ndarray:
+    time = t(seconds)
+    out = sum(signal.square(2 * np.pi * f * time, duty=0.45) for f in freqs)
+    out = lowpass(out, 2400)
+    env = np.minimum(1, time / 0.02) * np.minimum(1, (seconds - time) / 0.06)
+    return out * env
+
+
+def footstep(seed: int) -> np.ndarray:
+    local = np.random.default_rng(seed)
+    time = t(0.12)
+    thump = np.sin(2 * np.pi * local.uniform(70, 95) * time) * np.exp(-time * 45)
+    scuff = bandpass(local.standard_normal(len(time)), 400, local.uniform(1800, 2600)) * np.exp(-time * 38)
+    return thump * 0.8 + scuff * 0.6
+
+
+def city_day(seconds: float) -> np.ndarray:
+    time = t(seconds)
+    n = len(time)
+    rumble = lowpass(np.cumsum(rng.standard_normal(n)), 300)  # brown noise
+    rumble = highpass(rumble, 30)
+    rumble /= np.max(np.abs(rumble))
+    hiss = bandpass(rng.standard_normal(n), 300, 3000) * 0.08
+    out = rumble * 0.7 + hiss
+    # Distant cars passing: noise swells.
+    for _ in range(7):
+        start = rng.uniform(0, seconds - 3)
+        length = rng.uniform(2.0, 3.5)
+        mask = (time >= start) & (time < start + length)
+        phase = (time[mask] - start) / length
+        swell = np.sin(np.pi * phase) ** 2
+        noise = bandpass(rng.standard_normal(mask.sum()), 150, 1200)
+        out[mask] += noise * swell * 0.35
+    # A few birds: quick chirps that sweep up.
+    for _ in range(9):
+        start = rng.uniform(0.5, seconds - 1.0)
+        for c in range(rng.integers(2, 5)):
+            s = start + c * 0.14
+            length = 0.08
+            mask = (time >= s) & (time < s + length)
+            local_t = time[mask] - s
+            f0 = rng.uniform(2800, 3600)
+            chirp = np.sin(2 * np.pi * (f0 * local_t + 9000 * local_t**2)) * np.sin(np.pi * local_t / length)
+            out[mask] += chirp * 0.12
+    return loopable(out, 0.5)
+
+
+def city_night(seconds: float) -> np.ndarray:
+    time = t(seconds)
+    n = len(time)
+    rumble = lowpass(np.cumsum(rng.standard_normal(n)), 200)
+    rumble = highpass(rumble, 30)
+    rumble /= np.max(np.abs(rumble))
+    out = rumble * 0.35
+    # Crickets: fast trills of a high tone, a few insects at slightly different pitches.
+    for _ in range(4):
+        f = rng.uniform(4200, 5200)
+        rate = rng.uniform(28, 40)
+        gate = (np.sin(2 * np.pi * rate * time + rng.uniform(0, 6)) > 0.3).astype(float)
+        chirps = (np.sin(2 * np.pi * 0.7 * time + rng.uniform(0, 6)) > -0.2).astype(float)
+        out += np.sin(2 * np.pi * f * time) * lowpass(gate * chirps, 400) * 0.18
+    return loopable(out, 0.5)
+
+
+def cash() -> np.ndarray:
+    time = t(0.7)
+    click = bandpass(rng.standard_normal(len(time)), 2000, 6000) * np.exp(-time * 60) * 0.6
+    bell = np.zeros_like(time)
+    for start, f in [(0.03, 1318.5), (0.12, 1975.5)]:
+        local = np.clip(time - start, 0, None)
+        on = (time >= start).astype(float)
+        bell += on * (np.sin(2 * np.pi * f * local) + 0.4 * np.sin(2 * np.pi * f * 2.76 * local)) * np.exp(-local * 7)
+    return click + bell * 0.7
+
+
+if __name__ == "__main__":
+    save("engine_car", engine(42, 2.0, 0.2), 0.7)
+    save("engine_scooter", engine(88, 1.0, 0.6), 0.6)
+    save("horn_car", horn([415, 523], 0.55))
+    save("horn_scooter", horn([660], 0.3), 0.6)
+    for i in range(3):
+        save(f"footstep_{i + 1}", footstep(i), 0.6)
+    save("ambience_day", city_day(16.0), 0.5)
+    save("ambience_night", city_night(12.0), 0.45)
+    save("cash", cash(), 0.7)

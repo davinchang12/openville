@@ -43,6 +43,9 @@ func _run() -> void:
 	check(get_tree().get_nodes_in_group("npc").size() == 24, "24 pedestrians spawned")
 	check(get_tree().get_nodes_in_group("vehicle").size() == 3, "3 parked vehicles spawned")
 
+	var said: Array = []
+	GameState.subtitle.connect(func(speaker, text): said.append([speaker, text]))
+
 	print("== Traffic & minimap ==")
 	var traffic_cars := get_tree().get_nodes_in_group("traffic")
 	check(traffic_cars.size() == 14, "14 cars drive around Bayport (%d)" % traffic_cars.size())
@@ -77,6 +80,43 @@ func _run() -> void:
 	await frames(2)
 	check(get_tree().get_nodes_in_group("traffic").size() == 13, "the taken car left the traffic")
 
+	print("== Traffic lights, horns & sound ==")
+	var traffic: Node3D = _main.traffic
+	traffic.signal_time = 0.0
+	check(traffic.signal_for("z") == "green" and traffic.signal_for("x") == "red", "lights start green for one road, red for the other")
+	traffic.signal_time = 14.0
+	check(traffic.signal_for("x") == "green" and traffic.signal_for("z") == "red", "then they swap")
+	traffic.set_process(false)  # hold the lights and stop respawns while we test
+	for car in get_tree().get_nodes_in_group("traffic"):
+		car.remove_from_group("traffic")
+		car.queue_free()
+	var test_car: Node3D = load("res://core/traffic_car.gd").new()
+	var lane: Array = traffic.lane(Vector2i(1, 0), Vector2i(1, 1))
+	test_car.setup(traffic, "base.hatchback", Content.vehicles["base.hatchback"], Vector2i(1, 0), Vector2i(1, 1), lane[0], 9.0)
+	test_car.runs_reds = false
+	traffic.add_child(test_car)
+	player.global_position = Vector3(-20, 0, -20)
+	await frames(480)
+	var stop_line: Vector3 = lane[1]
+	check(test_car.speed < 0.3 and test_car.global_position.distance_to(stop_line) < 2.0, "a car stops at the red light (%.1f m from the line)" % test_car.global_position.distance_to(stop_line))
+	traffic.signal_time = 0.0
+	await frames(180)
+	check(test_car.global_position.z > traffic.node_position(Vector2i(1, 1)).z - 2.0, "it drives on when the light turns green")
+	said.clear()
+	await frames(5)
+	var fwd: Vector3 = -test_car.global_transform.basis.z
+	player.global_position = test_car.global_position + fwd * 4.5
+	player.velocity = Vector3.ZERO
+	await frames(140)
+	var honked := false
+	for line in said:
+		if line[1] == Content.t("driver_move"):
+			honked = true
+	check(honked, "a driver honks and shouts when the player blocks the road")
+	check(Audio.stream("sounds/engine_car.wav", true) != null and Audio.stream("sounds/engine_car.wav", true).loop_mode == AudioStreamWAV.LOOP_FORWARD, "engine sound loads and loops")
+	check(_first_vehicle("base.scooter")._engine != null, "vehicles have an engine sound")
+	test_car.queue_free()
+
 	print("== Carry & deliver ==")
 	var box := _first_item("base.parcel_box")
 	player.global_position = box.global_position + Vector3(-1.0, 0, 0)
@@ -96,8 +136,7 @@ func _run() -> void:
 
 	print("== Buy & eat ==")
 	var cart := _first_item("bayport.hotdog_cart")
-	var said: Array = []
-	GameState.subtitle.connect(func(speaker, text): said.append([speaker, text]))
+	said.clear()
 	player.global_position = cart.global_position + Vector3(-1.4, 0, 0)
 	await frames(20)
 	check(said.size() > 0 and "$4" in String(said[-1][1]), "the hot dog vendor calls out the price (%s)" % [said])

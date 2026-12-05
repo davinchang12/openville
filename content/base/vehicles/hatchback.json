@@ -245,5 +245,8 @@
 	"seats": 4,
 	"rider_visible": false,
 	"license": "CC-BY-4.0",
-	"author": "openville-contributors"
+	"author": "openville-contributors",
+	"engine_sound": "sounds/engine_car.wav",
+	"horn_sound": "sounds/horn_car.wav",
+	"engine_pitch": 1.0
 }

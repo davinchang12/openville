@@ -82,7 +82,7 @@ func _run() -> void:
 	for v in get_tree().get_nodes_in_group("vehicle"):
 		if v.vehicle_id == "base.scooter":
 			scooter = v
-	GameState.earn(80)  # shows the money corner, like after a delivery
+	GameState.earn(15)  # shows the money corner, like after a delivery
 	player.global_position = scooter.global_position + Vector3(-1, 0, 0)
 	player.enter_vehicle(scooter)
 	Input.action_press("move_forward")

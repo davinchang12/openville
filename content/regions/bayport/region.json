@@ -12,7 +12,7 @@
 		"thousands_sep": ","
 	},
 	"driving_side": "right",
-	"traffic_light_compliance": 0.6,
+	"traffic_light_compliance": 0.95,
 	"start_money": 50,
 	"npc_count": 24,
 	"npc_colors": [

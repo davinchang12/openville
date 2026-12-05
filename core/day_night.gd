@@ -15,6 +15,8 @@ var sky_material: ProceduralSkyMaterial
 var environment: Environment
 
 var _last_hour := -1
+var _ambience_day: AudioStreamPlayer
+var _ambience_night: AudioStreamPlayer
 
 # hour -> [sky top, sky horizon, light color, light energy, ambient energy]
 const KEYS := [
@@ -34,7 +36,18 @@ func setup(p_sun: DirectionalLight3D, p_sky: ProceduralSkyMaterial, p_env: Envir
 	sun = p_sun
 	sky_material = p_sky
 	environment = p_env
+	_ambience_day = _ambience("sounds/ambience_day.wav")
+	_ambience_night = _ambience("sounds/ambience_night.wav")
 	apply()
+
+
+func _ambience(path: String) -> AudioStreamPlayer:
+	var player := AudioStreamPlayer.new()
+	player.stream = Audio.stream(path, true)
+	player.volume_db = -80.0
+	player.autoplay = true
+	add_child(player)
+	return player
 
 
 func _process(delta: float) -> void:
@@ -76,6 +89,10 @@ func apply() -> void:
 
 	var night := 1.0 - smoothstep(5.6, 7.0, time_of_day) + smoothstep(17.8, 19.2, time_of_day)
 	Materials.set_night(clampf(night, 0.0, 1.0))
+	if _ambience_day:
+		var n := clampf(night, 0.0, 1.0)
+		_ambience_day.volume_db = linear_to_db(maxf(0.001, (1.0 - n) * 0.55))
+		_ambience_night.volume_db = linear_to_db(maxf(0.001, n * 0.6 + 0.05))
 	if is_inside_tree():
 		for light in get_tree().get_nodes_in_group("street_light"):
 			light.light_energy = clampf(night, 0.0, 1.0) * 4.0

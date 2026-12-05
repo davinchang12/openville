@@ -251,5 +251,8 @@
 	],
 	"rider_visible": true,
 	"license": "CC-BY-4.0",
-	"author": "openville-contributors"
+	"author": "openville-contributors",
+	"engine_sound": "sounds/engine_scooter.wav",
+	"horn_sound": "sounds/horn_scooter.wav",
+	"engine_pitch": 1.0
 }

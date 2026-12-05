@@ -19,6 +19,7 @@ var _model: Node3D
 var _collider: CollisionShape3D
 var _held: Node3D
 var _highlighted: Node3D
+var _step_timer := 0.0
 static var _glow: StandardMaterial3D
 
 
@@ -72,8 +73,20 @@ func _physics_process(delta: float) -> void:
 	if moving:
 		var target_angle := atan2(-direction.x, -direction.z)
 		_model.rotation.y = lerp_angle(_model.rotation.y, target_angle, 12.0 * delta)
-	_model.animate(Vector2(velocity.x, velocity.z).length(), delta)
+	var ground_speed := Vector2(velocity.x, velocity.z).length()
+	_model.animate(ground_speed, delta)
+	_footsteps(ground_speed, delta)
 	update_focus()
+
+
+func _footsteps(ground_speed: float, delta: float) -> void:
+	if ground_speed < 0.5 or not is_on_floor():
+		_step_timer = 0.0
+		return
+	_step_timer -= delta
+	if _step_timer <= 0.0:
+		_step_timer = 0.3 if ground_speed > WALK_SPEED + 0.5 else 0.48
+		Audio.play_at("sounds/footstep_%d.wav" % randi_range(1, 3), global_position, -10.0, randf_range(0.9, 1.1))
 
 
 ## Finds the closest usable thing within reach and makes it glow softly.
@@ -148,8 +161,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			exit_vehicle()
 		elif focus:
 			focus.interact(self)
-	elif event.is_action_pressed("cycle") and focus and focus.has_method("cycle"):
-		focus.cycle()
+	elif event.is_action_pressed("cycle"):
+		if vehicle and vehicle.has_method("honk"):
+			vehicle.honk()
+		elif focus and focus.has_method("cycle"):
+			focus.cycle()
 	elif event.is_action_pressed("drop"):
 		drop_carried()
 

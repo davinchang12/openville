@@ -145,6 +145,8 @@ func add_minimap(map: Control) -> void:
 
 
 func _on_money_changed(amount: int) -> void:
+	if amount > 0:
+		Audio.play_ui("sounds/cash.wav", -6.0)
 	_money.text = GameState.format_money(GameState.money)
 	_delta.text = ("+" if amount >= 0 else "-") + GameState.format_money(absi(amount))
 	_delta.add_theme_color_override("font_color", Color("7ee08a") if amount >= 0 else Color("ff8a7a"))

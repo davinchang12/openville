@@ -16,7 +16,8 @@ Openville is for them: a living city you can explore for free on modest hardware
 - **Semi-realistic look** with quality tiers: soft shadows, ambient occlusion, bounce light and haze on laptops; a lighter version for phones and the browser
 - **Day and night**: golden hour, dusk, glowing windows and street lights at night
 - **People who move like people**: walking animations for you and the pedestrians
-- **Traffic**: cars drive the streets in their lanes, turn at intersections and brake for you
+- **Traffic**: cars drive the streets in their lanes, stop at traffic lights, turn at intersections, brake for you, and honk (and complain) if you block or ram them
+- **Sound**: engines that rev with speed, horns, footsteps, a city that hums by day and chirps with crickets at night
 - **Drive, ride, or take a car**: scooter, hatchback and taxi; walk up to a car in traffic and press E to take it (it stays yours in your save)
 - **Minimap**: turns with the camera, shows street vendors and parcels, and points to the drop-off while you carry one
 - **No inventory screens, no button prompts**: you carry things in your hands, food is eaten on the spot, sellers talk to you, and whatever you can use glows softly
@@ -42,7 +43,7 @@ Openville is for them: a living city you can explore for free on modest hardware
 | Move / run / jump | WASD · Shift · Space |
 | Look | Mouse (click to capture, Esc to release) |
 | Use whatever glows (buy, pick up, ride, take a car, get off) | E |
-| Ask a seller about something else | Q |
+| Ask a seller about something else · honk while driving | Q |
 | Put down what you carry | G |
 | Check money and time | Tab |
 | Save · load | F5 · F9 |
@@ -67,6 +68,10 @@ tests/                headless tests and screenshot tool
 tools/                content validator (runs in CI)
 prototypes/           experiments, like the art style comparison
 ```
+
+## Export
+
+Openville reads its content (JSON and WAV files) at runtime, so exports must include them: in **Project → Export**, add `content/*` to *Filters to export non-resource files/folders*.
 
 ## Run the tests
 
