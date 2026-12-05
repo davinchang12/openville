@@ -176,6 +176,85 @@ func _run() -> void:
 	var again: RefCounted = gen.get_script().new(_main.region["world"], gen.city_rect, CityBuilderScript.gates(_main.city_cfg))
 	check(again.roads.edges.size() == net.edges.size() and again.roads.settlements[0]["center"] == net.settlements[0]["center"], "the same seed gives the same towns and roads")
 
+	print("== Highway traffic ==")
+	var highway: Node3D = _main.highway
+	var country := _straight_stretch(net, gen)
+	player.global_position = country[0] + Vector3(0, 1, 0)
+	player.velocity = Vector3.ZERO
+	_main.terrain.build_near_now(country[0])
+	for i in 600:
+		await get_tree().physics_frame
+		if highway.cars().size() >= highway.count:
+			break
+	var hw_cars: Array = highway.cars()
+	check(hw_cars.size() >= 4, "cars drive the roads near the player (%d)" % hw_cars.size())
+	var hw_on_road := 0
+	var hw_right := 0
+	var hw_directions := {}
+	var hw_starts := {}
+	for car in hw_cars:
+		var p: Vector3 = car.global_position
+		if gen.road_distance(p.x, p.z) < net.HALF_WIDTH and absf(p.y - gen.height(p.x, p.z)) < 0.5:
+			hw_on_road += 1
+		hw_directions[car._forward] = true
+		hw_starts[car] = p
+	check(hw_on_road == hw_cars.size(), "they drive on the road surface (%d/%d)" % [hw_on_road, hw_cars.size()])
+	await frames(150)
+	var hw_moved := 0
+	for car in hw_starts:
+		if is_instance_valid(car) and car.is_inside_tree():
+			var p: Vector3 = car.global_position
+			var forward: Vector3 = -car.global_transform.basis.z
+			var right := Vector3(-forward.z, 0, forward.x).normalized()
+			var lane_side := 0.0
+			var lane: PackedVector3Array = highway.lane_points(car._edge, car._forward)
+			var nearest := 0
+			for k in lane.size():
+				if lane[k].distance_to(p) < lane[nearest].distance_to(p):
+					nearest = k
+			var road_pts: PackedVector3Array = net.edges[car._edge]["points"]
+			var road_k := nearest if car._forward else road_pts.size() - 1 - nearest
+			lane_side = (p - road_pts[road_k]).dot(right)
+			if lane_side > 0.8:
+				hw_right += 1
+			if p.distance_to(hw_starts[car]) > 15.0:
+				hw_moved += 1
+	check(hw_moved >= hw_starts.size() - 1, "and make progress along them (%d/%d)" % [hw_moved, hw_starts.size()])
+	check(hw_right >= hw_starts.size() - 1, "keeping to the right-hand lane (%d/%d)" % [hw_right, hw_starts.size()])
+	var samples: Array = []
+	for i in 12:
+		var extra: Node3D = highway.spawn_near(player.global_position, 0.0, 2000.0)
+		if extra:
+			hw_directions[extra._forward] = true
+			samples.append(extra)
+	for extra in samples:
+		highway.retire(extra)
+	check(hw_directions.size() == 2, "traffic goes both ways")
+	var braker: Node3D = highway.cars()[0]
+	# Stand on the car's own lane a little way ahead of it.
+	var ahead_of: Vector3 = braker._waypoints[mini(2, braker._waypoints.size() - 1)]
+	player.global_position = ahead_of + Vector3(0, 0.5, 0)
+	player.velocity = Vector3.ZERO
+	await frames(150)
+	check(is_instance_valid(braker) and braker.speed < 1.0, "a highway car stops for the player in its lane (%.1f m/s)" % (braker.speed if is_instance_valid(braker) else -1.0))
+	var hw_victim: Node3D = highway.cars()[0]
+	player.global_position = hw_victim.global_position + Vector3(1.5, 0, 0)
+	hw_victim.interact(player)
+	await frames(2)
+	check(player.vehicle != null and String(player.vehicle.key).begins_with("taken:"), "the player can take a car on the highway")
+	if player.vehicle:
+		player.vehicle.queue_free()
+		player.exit_vehicle()
+	player.global_position = Vector3(2.5, 0, 22)
+	player.velocity = Vector3.ZERO
+	_main.terrain.build_near_now(player.global_position)
+	await frames(5)
+	var hw_far := 0
+	for car in highway.cars():
+		if car.global_position.distance_to(player.global_position) > highway.DESPAWN:
+			hw_far += 1
+	check(hw_far == 0, "cars far behind the player are dropped")
+
 	print("== Traffic & minimap ==")
 	var traffic_cars := get_tree().get_nodes_in_group("traffic")
 	check(traffic_cars.size() == 14, "14 cars drive around Bayport (%d)" % traffic_cars.size())
@@ -206,6 +285,7 @@ func _run() -> void:
 	victim.interact(player)
 	await frames(2)
 	check(player.vehicle != null and String(player.vehicle.key).begins_with("taken:"), "the player takes a car from traffic")
+	var taken_key := String(player.vehicle.key) if player.vehicle else ""
 	var taken_id: String = player.vehicle.vehicle_id
 	player.exit_vehicle()
 	await frames(2)
@@ -426,7 +506,7 @@ func _run() -> void:
 	var save_data := GameState.read_save()
 	check(save_data.get("world", {}).get("removed", []).size() == 1, "save records the drunk water bottle")
 	check(save_data.get("world", {}).get("added", []).size() == 1, "save records the put-down parcel")
-	check(save_data.get("world", {}).get("vehicles", {}).has("taken:1"), "save records the car taken from traffic")
+	check(save_data.get("world", {}).get("vehicles", {}).has(taken_key), "save records the car taken from traffic (%s)" % taken_key)
 	check(FileAccess.get_file_as_string(GameState.SAVE_PATH).length() < 4000, "save file is small (%d bytes)" % FileAccess.get_file_as_string(GameState.SAVE_PATH).length())
 
 	player.global_position = Vector3(100, 0, 100)

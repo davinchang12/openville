@@ -304,6 +304,13 @@
 				"bayport.coffee_kiosk",
 				"bayport.hotdog_cart"
 			]
+		},
+		"traffic": {
+			"count": 6,
+			"speed": [
+				13,
+				18
+			]
 		}
 	}
 }

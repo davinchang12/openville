@@ -23,6 +23,7 @@ const WorldGen := preload("res://core/world_gen.gd")
 const TerrainScript := preload("res://core/terrain.gd")
 const RoadMeshScript := preload("res://core/road_mesh.gd")
 const SettlementBuilder := preload("res://core/settlement_builder.gd")
+const HighwayTrafficScript := preload("res://core/highway_traffic.gd")
 const WaterScript := preload("res://core/water.gd")
 
 const DEFAULT_REGION := "bayport"
@@ -43,6 +44,8 @@ var world_gen: RefCounted
 var terrain: Node3D
 ## Towns and villages outside the city (null without a world).
 var settlements: Node3D
+## Cars on the roads between towns (null without a world).
+var highway: Node3D
 var water: MeshInstance3D
 var city_cfg: Dictionary = {}
 var _taken_counter := 0
@@ -206,6 +209,10 @@ func _build_world() -> void:
 		settlements = SettlementBuilder.build(world_gen.roads, city_cfg.get("buildings", {}),
 			world_cfg.get("settlements", {}).get("town_vendors", []), int(world_cfg.get("seed", 1)))
 		add_child(settlements)
+		highway = HighwayTrafficScript.new()
+		highway.name = "HighwayTraffic"
+		add_child(highway)
+		highway.setup(world_gen, region)
 	water = WaterScript.new()
 	water.name = "Sea"
 	add_child(water)

@@ -58,6 +58,11 @@ func setup(p_traffic: Node, p_vehicle_id: String, p_def: Dictionary, from: Vecto
 		_engine.autoplay = true
 		add_child(_engine)
 	position = pos
+	_start(from, to, pos)
+
+
+## First waypoint: the end of the lane we start on. Highway cars plan their own route.
+func _start(from: Vector2i, to: Vector2i, pos: Vector3) -> void:
 	var ends: Array[Vector3] = traffic.lane(from, to)
 	_push(ends[1], false)
 	look_at_direction(ends[1] - pos)
