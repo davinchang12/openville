@@ -122,13 +122,31 @@ func _run() -> void:
 	test_car.setup(traffic, "base.hatchback", Content.vehicles["base.hatchback"], Vector2i(1, 0), Vector2i(1, 1), lane[0], 9.0)
 	test_car.runs_reds = false
 	traffic.add_child(test_car)
+	# Two more cars on parallel roads; each picks its own way on through the junction, so
+	# between them some will be about to turn.
+	var others: Array[Node3D] = []
+	for x in [2, 3]:
+		var other: Node3D = load("res://core/traffic_car.gd").new()
+		var other_lane: Array = traffic.lane(Vector2i(x, 0), Vector2i(x, 1))
+		other.setup(traffic, "base.hatchback", Content.vehicles["base.hatchback"], Vector2i(x, 0), Vector2i(x, 1), other_lane[0], 9.0)
+		other.runs_reds = false
+		other.set_meta("stop_line", other_lane[1])
+		traffic.add_child(other)
+		others.append(other)
 	player.global_position = Vector3(-20, 0, -20)
 	await frames(480)
 	var stop_line: Vector3 = lane[1]
 	check(test_car.speed < 0.3 and test_car.global_position.distance_to(stop_line) < 2.0, "a car stops at the red light (%.1f m from the line)" % test_car.global_position.distance_to(stop_line))
+	var stopped := 0
+	for other in others:
+		if other.speed < 0.3 and other.global_position.distance_to(other.get_meta("stop_line")) < 2.0:
+			stopped += 1
+		other.remove_from_group("traffic")
+		other.queue_free()
+	check(stopped == 2, "cars stop at red whether they go straight or turn next (%d/2)" % stopped)
 	traffic.signal_time = 0.0
 	await frames(180)
-	check(test_car.global_position.z > traffic.node_position(Vector2i(1, 1)).z - 2.0, "it drives on when the light turns green")
+	check(test_car.global_position.distance_to(stop_line) > 4.0, "it drives on when the light turns green (%.1f m past the line)" % test_car.global_position.distance_to(stop_line))
 	said.clear()
 	await frames(5)
 	var fwd: Vector3 = -test_car.global_transform.basis.z

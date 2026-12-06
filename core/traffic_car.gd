@@ -156,7 +156,10 @@ func _physics_process(delta: float) -> void:
 func _red_light_ahead(distance_to_stop_line: float) -> bool:
 	if runs_reds or _turning[0] or _turning.size() < 2 or not _turning[1]:
 		return false
-	var axis := "x" if _current.x != _previous.x else "z"
+	# The light that counts is the one for the way we are driving now. (_previous and
+	# _current already describe the road after this junction.)
+	var to_line := _waypoints[0] - global_position
+	var axis := "x" if absf(to_line.x) > absf(to_line.z) else "z"
 	var state: String = traffic.signal_for(axis)
 	if state == "green":
 		return false
