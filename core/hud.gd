@@ -143,6 +143,10 @@ func add_minimap(map: Control) -> void:
 
 
 ## The phone slides up in the bottom-right corner.
+func add_touch_controls(controls: Control) -> void:
+	_root.add_child(controls)
+
+
 func add_phone(phone: Control) -> void:
 	_root.add_child(phone)
 	phone.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
