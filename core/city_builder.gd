@@ -126,6 +126,9 @@ static func build(cfg: Dictionary, avoid: Array[Vector3] = []) -> Node3D:
 	# Walk-in shops: {shop, item, hours, counter, clerk, door: Transform3D}.
 	var counters: Array[Dictionary] = []
 	root.set_meta("counters", counters)
+	# Landmarks (police station, hospital): {role, name, pos (sidewalk in front), yaw}.
+	var landmarks: Array[Dictionary] = []
+	root.set_meta("landmarks", landmarks)
 	var floors: Array = style.get("floors", [1, 3])
 	for ix in range(-1, blocks_x + 1):
 		for iz in range(-1, blocks_z + 1):
@@ -170,6 +173,10 @@ static func build(cfg: Dictionary, avoid: Array[Vector3] = []) -> Node3D:
 						# side wall faces a street, so it gets windows and a side shop too.
 						var corner: bool = row["yaw"] == 0.0 or row["yaw"] == 180.0
 						var shop_name := String(names[name_index % names.size()])
+						var landmark := _claim_landmark(cfg, landmarks, Vector2i(ix, iz))
+						if not landmark.is_empty():
+							shop_name = String(landmark["name"])
+							_record_landmark(landmarks, landmark, pos, row["yaw"])
 						var walk_in := _claim_walk_in(cfg, counters, shop_name)
 						kit.ruko(w, rng.randi_range(int(floors[0]), int(floors[1])), shop_name,
 								corner and k == 0, corner and k == count - 1, walk_in)
@@ -189,6 +196,25 @@ static func build(cfg: Dictionary, avoid: Array[Vector3] = []) -> Node3D:
 			if occ:
 				root.add_child(occ)
 	return root
+
+
+## The region's city "landmarks" ([{name, role, block: [x, z]}]) take over the first
+## shophouse in their block, or in the next built-up block if that one is a park.
+static func _claim_landmark(cfg: Dictionary, landmarks: Array[Dictionary], at: Vector2i) -> Dictionary:
+	var blocks_z := int(cfg.get("blocks_z", 3))
+	for spec in cfg.get("landmarks", []):
+		var placed := false
+		for l in landmarks:
+			placed = placed or l["role"] == spec["role"]
+		var want := Vector2i(int(spec["block"][0]), int(spec["block"][1]))
+		if not placed and at.x * blocks_z + at.y >= want.x * blocks_z + want.y:
+			return spec
+	return {}
+
+
+static func _record_landmark(landmarks: Array[Dictionary], spec: Dictionary, facade: Vector3, yaw: float) -> void:
+	var forward := Vector3(-sin(deg_to_rad(yaw)), 0, -cos(deg_to_rad(yaw)))
+	landmarks.append({"role": String(spec["role"]), "name": String(spec["name"]), "pos": facade + forward * 2.0, "yaw": deg_to_rad(yaw)})
 
 
 ## True the first time a shop name with "walk_in" in the region's city "shops" table comes

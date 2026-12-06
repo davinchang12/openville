@@ -235,6 +235,21 @@ func _world_shots(main: Node) -> void:
 		if main.get("weather"):
 			main.weather.forced = ""
 		await _wait(3)
+	# 08w: wanted, two stars: an officer runs after you; stars blink when they lose sight.
+	if main.get("wanted"):
+		var beat: Node3D = get_tree().get_nodes_in_group("police")[0]
+		main.player.global_position = beat.global_position + Vector3(0, 0.3, -9)
+		main.player.set_facing(0.0)
+		main.camera_rig.yaw = PI
+		main.camera_rig.snap_to_target()
+		main.wanted.heat = 3.0
+		main.wanted._set_stars(2)
+		main.wanted.last_seen = main.player.global_position
+		await _wait(25)
+		await _shot("08w_wanted")
+		main.wanted.clear()
+		main.camera_rig.yaw = 0.0
+		await _wait(5)
 	main.phone.toggle()
 	main.phone._show("map")
 	await _wait(10)

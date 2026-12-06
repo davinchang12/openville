@@ -117,6 +117,28 @@ func _draw() -> void:
 			draw_rect(Rect2(g - Vector2(4, 4), Vector2(8, 8)), Color(0, 0, 0, 0.6))
 			draw_rect(Rect2(g - Vector2(3, 3), Vector2(6, 6)), Color("e04a3a"))
 
+	# Police station (blue) and hospital (white with a red cross).
+	if world.get("landmarks"):
+		for l in world.landmarks:
+			var m := to_map(l["pos"], origin, yaw)
+			if not Rect2(Vector2.ZERO, MAP_SIZE).has_point(m):
+				continue
+			draw_rect(Rect2(m - Vector2(5, 5), Vector2(10, 10)), Color(0, 0, 0, 0.6))
+			if l["role"] == "hospital":
+				draw_rect(Rect2(m - Vector2(4, 4), Vector2(8, 8)), Color.WHITE)
+				draw_rect(Rect2(m - Vector2(1, 3), Vector2(2, 6)), Color("d94a4a"))
+				draw_rect(Rect2(m - Vector2(3, 1), Vector2(6, 2)), Color("d94a4a"))
+			else:
+				draw_rect(Rect2(m - Vector2(4, 4), Vector2(8, 8)), Color("3a6ee0"))
+	# Officers show up while you're wanted.
+	var wanted_node := get_tree().get_first_node_in_group("wanted")
+	if wanted_node and wanted_node.stars > 0:
+		for cop in get_tree().get_nodes_in_group("police"):
+			var c := to_map(cop.global_position, origin, yaw)
+			if Rect2(Vector2.ZERO, MAP_SIZE).has_point(c):
+				draw_circle(c, 4.0, Color(0, 0, 0, 0.6))
+				draw_circle(c, 3.0, Color("3a6ee0") if fmod(Time.get_ticks_msec() / 250.0, 2.0) < 1.0 else Color("e04a3a"))
+
 	# Objectives (a taxi caller, a fare's destination), pinned to the edge when far.
 	for target in get_tree().get_nodes_in_group("objective"):
 		var edge := _clamp_to_edge(to_map(target.global_position, origin, yaw), 8.0)

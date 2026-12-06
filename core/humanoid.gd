@@ -35,6 +35,10 @@ func set_shirt(color_name: String) -> void:
 		part.material_override = Content.material(color_name, "cloth")
 
 
+## A cap's colour instead of hair (set before the body is built); "" for none.
+var cap := ""
+
+
 func configure(p_shirt: String, p_pants: String, p_skin: String, p_hijab := false) -> void:
 	shirt = p_shirt
 	pants = p_pants
@@ -66,6 +70,10 @@ func _ready() -> void:
 	if hijab:
 		_part(_torso, "sphere", Vector3(0.28, 0.33, 0.29), Vector3(0, 0.86, 0.02), "hijab", "cloth")
 		_part(_torso, "capsule", Vector3(0.36, 0.3, 0.28), Vector3(0, 0.64, 0), "hijab", "cloth")
+	elif cap != "":
+		# A peaked cap (police).
+		_part(_torso, "cylinder", Vector3(0.27, 0.1, 0.28), Vector3(0, 0.97, 0.0), cap, "cloth")
+		_part(_torso, "box", Vector3(0.22, 0.02, 0.12), Vector3(0, 0.93, -0.16), "dark", "cloth")
 	else:
 		_part(_torso, "sphere", Vector3(0.25, 0.15, 0.26), Vector3(0, 0.93, 0.02), hair, "cloth")
 	for side in [-1, 1]:

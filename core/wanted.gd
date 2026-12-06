@@ -1,0 +1,152 @@
+extends Node
+## The wanted level. Crimes the police hear about add heat; heat sets the stars (0-5).
+## While wanted, every officer chases: towards the player when any of them can see the
+## player (they share it by radio), otherwise towards where the player was last seen.
+## Out of every officer's sight for long enough, the police give up and the stars clear.
+##
+## A crime counts when an officer sees it, or a pedestrian close by does (and calls it in).
+
+signal stars_changed(stars: int)
+
+## Heat per crime the police hear about.
+const CRIME_HEAT := {"assault": 1.0, "assault_cop": 2.0, "carjack": 1.0}
+## Heat needed for each star.
+const STAR_HEAT := [1.0, 3.0, 6.0, 10.0, 15.0]
+## Seconds out of sight before the police give up, per star.
+const LOSE_SECONDS := [0.0, 12.0, 16.0, 20.0, 25.0, 30.0]
+const COP_SIGHT := 35.0
+const WITNESS_RANGE := 20.0
+const CHECK_EVERY := 0.25
+## Officers chasing at each star (the foot patrol plus backup).
+const RESPONDERS := [0, 2, 4, 6, 8, 10]
+
+var world: Node
+var heat := 0.0
+var stars := 0
+var last_seen := Vector3.ZERO
+## True while at least one officer can see the player.
+var seen := false
+var unseen_time := 0.0
+var _check := 0.0
+var _backup_check := 0.0
+
+
+func setup(p_world: Node) -> void:
+	world = p_world
+	add_to_group("wanted")
+	GameState.crime.connect(_on_crime)
+
+
+func _on_crime(kind: String, where: Vector3, by: Node) -> void:
+	if by == null or not by.is_in_group("player"):
+		return
+	var amount: float = CRIME_HEAT.get(kind, 0.0)
+	if amount <= 0.0 or not witnessed(where):
+		return
+	heat += amount
+	last_seen = where
+	unseen_time = 0.0
+	_set_stars(_stars_for(heat))
+
+
+func witnessed(where: Vector3) -> bool:
+	for cop in get_tree().get_nodes_in_group("police"):
+		if cop.state != "down" and cop.global_position.distance_to(where) < COP_SIGHT and _clear_line(cop.global_position, where):
+			return true
+	for npc in get_tree().get_nodes_in_group("npc"):
+		if not npc.is_in_group("police") and npc.state != "down" and npc.global_position.distance_to(where) < WITNESS_RANGE:
+			return true
+	return false
+
+
+static func _stars_for(amount: float) -> int:
+	var count := 0
+	for need in STAR_HEAT:
+		if amount >= need:
+			count += 1
+	return count
+
+
+func _set_stars(value: int) -> void:
+	value = clampi(value, 0, 5)
+	if value == stars:
+		return
+	var was := stars
+	stars = value
+	stars_changed.emit(stars)
+	if stars == 0 and was > 0:
+		heat = 0.0
+		GameState.notify(Content.t("lost_police"))
+
+
+## Clears the stars without a "lost them" notice (busted, wasted, a fresh game).
+func clear() -> void:
+	heat = 0.0
+	unseen_time = 0.0
+	if stars != 0:
+		stars = 0
+		stars_changed.emit(0)
+
+
+func player_position() -> Vector3:
+	var player: Node3D = world.player
+	return player.vehicle.global_position if player.vehicle else player.global_position
+
+
+## Where officers head: the player while seen, otherwise the last place they were seen.
+func target() -> Vector3:
+	return player_position() if seen else last_seen
+
+
+func _process(delta: float) -> void:
+	if stars == 0:
+		seen = false
+		return
+	_check -= delta
+	if _check <= 0.0:
+		_check = CHECK_EVERY
+		seen = _any_cop_sees(player_position())
+		if seen:
+			last_seen = player_position()
+	if seen:
+		unseen_time = 0.0
+	else:
+		unseen_time += delta
+		if unseen_time > LOSE_SECONDS[stars]:
+			_set_stars(0)
+			return
+	_backup_check -= delta
+	if _backup_check <= 0.0:
+		_backup_check = 1.0
+		_call_backup()
+
+
+func _any_cop_sees(where: Vector3) -> bool:
+	for cop in get_tree().get_nodes_in_group("police"):
+		if cop.state == "down":
+			continue
+		var distance: float = cop.global_position.distance_to(where)
+		if distance < 3.0 or (distance < COP_SIGHT and _clear_line(cop.global_position, where)):
+			return true
+	return false
+
+
+## Nothing solid (a building, a wall) between two points at head height.
+func _clear_line(from: Vector3, to: Vector3) -> bool:
+	var space: PhysicsDirectSpaceState3D = world.get_world_3d().direct_space_state
+	var query := PhysicsRayQueryParameters3D.create(from + Vector3.UP * 1.5, to + Vector3.UP * 1.5, 1)
+	var player: CollisionObject3D = world.player
+	query.exclude = [player.get_rid()]
+	if player.vehicle is CollisionObject3D:
+		query.exclude.append(player.vehicle.get_rid())
+	return space.intersect_ray(query).is_empty()
+
+
+## More officers join the chase as the stars go up, arriving from out of sight.
+func _call_backup() -> void:
+	var active := 0
+	for cop in get_tree().get_nodes_in_group("police"):
+		if cop.state != "down":
+			active += 1
+	if active < RESPONDERS[stars]:
+		world.spawn_backup_cop(last_seen)

@@ -197,8 +197,15 @@ func _brawl(delta: float) -> bool:
 	return false
 
 
+## Back to a sidewalk loop: the block they ended up next to, from its nearest corner.
 func _back_to_walking() -> void:
 	state = "walk"
+	_path.clear()
+	_wait_axis = ""
+	var cell := float(_cfg.get("block_size", 40.0)) + float(_cfg.get("road_width", 12.0))
+	block = Vector2i(floori(position.x / cell), floori(position.z / cell)).clamp(
+			Vector2i.ZERO, Vector2i(int(_cfg.get("blocks_x", 3)) - 1, int(_cfg.get("blocks_z", 3)) - 1))
+	_ring = _ring_points(block)
 	var best := 0
 	for i in 4:
 		if _ring[i].distance_to(position) < _ring[best].distance_to(position):
