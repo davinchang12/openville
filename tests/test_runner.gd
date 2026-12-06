@@ -48,6 +48,13 @@ func _run() -> void:
 	var said: Array = []
 	GameState.subtitle.connect(func(speaker, text): said.append([speaker, text]))
 
+	var batcher: RefCounted = load("res://core/mesh_batcher.gd").new()
+	for i in 300:
+		batcher.add("box", Transform3D(Basis(), Vector3(i, 0, 0)), StandardMaterial3D.new())
+	var big: MeshInstance3D = batcher.build("Big")
+	check(big.mesh.get_surface_count() == 256 and big.get_child_count() == 1 and big.get_child(0).mesh.get_surface_count() == 44, "a batch with 300 materials is split into meshes of at most 256 surfaces")
+	big.free()
+
 	print("== Island ==")
 	var gen: RefCounted = _main.world_gen
 	check(gen != null and _main.terrain != null, "Bayport stands on a generated island")

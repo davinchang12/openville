@@ -77,9 +77,18 @@ func is_empty() -> bool:
 	return _surfaces.is_empty()
 
 
+## One mesh holds at most MAX_SURFACES surfaces (a renderer limit); a batch with more
+## materials than that gets extra child meshes for the rest.
+const MAX_SURFACES := 256
+
+
 func build(node_name := "Batch") -> MeshInstance3D:
+	var instance: MeshInstance3D = null
 	var mesh := ArrayMesh.new()
 	for material in _surfaces:
+		if mesh.get_surface_count() == MAX_SURFACES:
+			instance = _attach(instance, mesh, node_name)
+			mesh = ArrayMesh.new()
 		var verts := PackedVector3Array()
 		var normals := PackedVector3Array()
 		for chunk in _surfaces[material]["v"]:
@@ -92,9 +101,18 @@ func build(node_name := "Batch") -> MeshInstance3D:
 		arrays[Mesh.ARRAY_NORMAL] = normals
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		mesh.surface_set_material(mesh.get_surface_count() - 1, material)
-	var instance := MeshInstance3D.new()
-	instance.name = node_name
-	instance.mesh = mesh
+	return _attach(instance, mesh, node_name)
+
+
+## The first mesh becomes the batch's node; any further mesh is a child of it.
+static func _attach(instance: MeshInstance3D, mesh: ArrayMesh, node_name: String) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	node.mesh = mesh
+	if instance == null:
+		node.name = node_name
+		return node
+	node.name = "%s_%d" % [node_name, instance.get_child_count() + 1]
+	instance.add_child(node)
 	return instance
 
 
@@ -140,8 +158,9 @@ func build_with_far(node_name: String, detail_range: float) -> Node3D:
 	var root := Node3D.new()
 	root.name = node_name
 	var near := build("Detail")
-	near.visibility_range_end = detail_range
-	near.visibility_range_end_margin = 20.0
+	for part in [near] + near.get_children():
+		part.visibility_range_end = detail_range
+		part.visibility_range_end_margin = 20.0
 	root.add_child(near)
 	var far := build_far("Far")
 	far.visibility_range_begin = detail_range
