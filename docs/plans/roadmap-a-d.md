@@ -38,7 +38,7 @@ no gore.
 6. ✅ `feat(combat): fists`: punch, NPCs react (flee, fight back, call the police).
 7. ✅ `feat(police): wanted level`: stars, officers on foot chase (backup arrives out of
    sight), bust, lose them out of sight; hospital and police station respawns.
-7b. `feat(police): patrol cars and tickets`: patrol cars in traffic respond and chase,
+7b. ✅ `feat(police): patrol cars and tickets`: patrol cars in traffic respond and chase,
    officers get out; carjacking is a crime; tickets for running red lights near a
    patrol car.
 7c. ✅ `fix(minimap): match the world`: sharper island picture, every road (towns,

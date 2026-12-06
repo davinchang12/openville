@@ -151,6 +151,15 @@ def punch() -> np.ndarray:
     return thud + body
 
 
+def siren(seconds: float) -> np.ndarray:
+    # A wail: the pitch sweeps 650-1300 Hz and back, twice in the loop.
+    time = t(seconds)
+    sweep = 975 + 325 * np.sin(2 * np.pi * (2.0 / seconds) * time - np.pi / 2)
+    phase = 2 * np.pi * np.cumsum(sweep) / RATE
+    tone = np.sin(phase) + 0.3 * np.sin(2 * phase)
+    return tone * 0.8
+
+
 if __name__ == "__main__":
     save("engine_car", engine(42, 2.0, 0.2), 0.7)
     save("engine_scooter", engine(88, 1.0, 0.6), 0.6)
@@ -162,3 +171,4 @@ if __name__ == "__main__":
     save("ambience_night", city_night(12.0), 0.45)
     save("cash", cash(), 0.7)
     save("punch", punch(), 0.8)
+    save("siren", siren(4.0), 0.5)

@@ -1,0 +1,281 @@
+{
+	"id": "base.police_car",
+	"name": {
+		"en": "Police car",
+		"id": "Mobil polisi"
+	},
+	"model": {
+		"parts": [
+			{
+				"type": "box",
+				"size": [
+					1.8,
+					0.62,
+					4.4
+				],
+				"color": "white",
+				"offset": [
+					0,
+					0.55,
+					0
+				],
+				"material": "metal"
+			},
+			{
+				"type": "box",
+				"size": [
+					1.6,
+					0.55,
+					2.2
+				],
+				"color": "glass",
+				"offset": [
+					0,
+					1.12,
+					0.1
+				]
+			},
+			{
+				"type": "box",
+				"size": [
+					1.62,
+					0.06,
+					2.0
+				],
+				"color": "white",
+				"offset": [
+					0,
+					1.42,
+					0.15
+				],
+				"material": "metal"
+			},
+			{
+				"type": "box",
+				"size": [
+					0.02,
+					0.3,
+					3.6
+				],
+				"color": "navy",
+				"offset": [
+					-0.91,
+					0.6,
+					0
+				],
+				"material": "paint"
+			},
+			{
+				"type": "box",
+				"size": [
+					0.02,
+					0.3,
+					3.6
+				],
+				"color": "navy",
+				"offset": [
+					0.91,
+					0.6,
+					0
+				],
+				"material": "paint"
+			},
+			{
+				"type": "cylinder",
+				"size": [
+					0.64,
+					0.22,
+					0.64
+				],
+				"color": "rubber",
+				"offset": [
+					-0.8,
+					0.32,
+					-1.4
+				],
+				"rot": [
+					0,
+					0,
+					90
+				]
+			},
+			{
+				"type": "cylinder",
+				"size": [
+					0.64,
+					0.22,
+					0.64
+				],
+				"color": "rubber",
+				"offset": [
+					0.8,
+					0.32,
+					-1.4
+				],
+				"rot": [
+					0,
+					0,
+					90
+				]
+			},
+			{
+				"type": "cylinder",
+				"size": [
+					0.64,
+					0.22,
+					0.64
+				],
+				"color": "rubber",
+				"offset": [
+					-0.8,
+					0.32,
+					1.4
+				],
+				"rot": [
+					0,
+					0,
+					90
+				]
+			},
+			{
+				"type": "cylinder",
+				"size": [
+					0.64,
+					0.22,
+					0.64
+				],
+				"color": "rubber",
+				"offset": [
+					0.8,
+					0.32,
+					1.4
+				],
+				"rot": [
+					0,
+					0,
+					90
+				]
+			},
+			{
+				"type": "box",
+				"size": [
+					0.35,
+					0.12,
+					0.05
+				],
+				"color": "headlight",
+				"offset": [
+					-0.6,
+					0.68,
+					-2.21
+				],
+				"material": "light"
+			},
+			{
+				"type": "box",
+				"size": [
+					0.35,
+					0.12,
+					0.05
+				],
+				"color": "headlight",
+				"offset": [
+					0.6,
+					0.68,
+					-2.21
+				],
+				"material": "light"
+			},
+			{
+				"type": "box",
+				"size": [
+					0.35,
+					0.12,
+					0.05
+				],
+				"color": "red",
+				"offset": [
+					-0.6,
+					0.72,
+					2.21
+				],
+				"material": "light"
+			},
+			{
+				"type": "box",
+				"size": [
+					0.35,
+					0.12,
+					0.05
+				],
+				"color": "red",
+				"offset": [
+					0.6,
+					0.72,
+					2.21
+				],
+				"material": "light"
+			},
+			{
+				"type": "box",
+				"size": [
+					1.1,
+					0.08,
+					0.3
+				],
+				"color": "dark",
+				"offset": [
+					0,
+					1.49,
+					0.15
+				],
+				"material": "metal"
+			},
+			{
+				"type": "box",
+				"size": [
+					0.5,
+					0.14,
+					0.26
+				],
+				"color": "red",
+				"offset": [
+					-0.28,
+					1.6,
+					0.15
+				],
+				"material": "light"
+			},
+			{
+				"type": "box",
+				"size": [
+					0.5,
+					0.14,
+					0.26
+				],
+				"color": "blue",
+				"offset": [
+					0.28,
+					1.6,
+					0.15
+				],
+				"material": "light"
+			}
+		]
+	},
+	"max_speed": 30,
+	"acceleration": 7.0,
+	"braking": 14,
+	"steering": 1.7,
+	"seats": 4,
+	"rider_visible": false,
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors",
+	"engine_sound": "sounds/engine_car.wav",
+	"horn_sound": "sounds/horn_car.wav",
+	"engine_pitch": 0.95,
+	"siren_sound": "sounds/siren.wav",
+	"police": true,
+	"fuel_capacity": 60,
+	"fuel_per_km": 2.6
+}

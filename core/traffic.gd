@@ -44,17 +44,26 @@ func setup(region: Dictionary) -> void:
 	_build_traffic_lights()
 	for i in int(settings.get("count", 0)):
 		spawn_car(Vector3.INF)
+	var police: Dictionary = region.get("police", {})
+	_red_light_fine = int(police.get("red_light_fine", 0))
+	for i in int(police.get("patrol_cars", 0)):
+		spawn_car(Vector3.INF, String(police.get("car", "base.police_car")))
 
 
 func cars() -> Array[Node]:
 	return get_tree().get_nodes_in_group("traffic")
 
 
+func patrol_cars() -> Array[Node]:
+	return cars().filter(func(c: Node) -> bool: return c.police)
+
+
 func _process(delta: float) -> void:
 	signal_time += delta
 	_update_lamps()
+	_check_red_light(delta)
 	# Keep the street busy: replace cars the player has taken.
-	if cars().size() >= int(settings.get("count", 0)):
+	if cars().size() - patrol_cars().size() >= int(settings.get("count", 0)):
 		_respawn_timer = RESPAWN_SECONDS
 		return
 	_respawn_timer -= delta
@@ -179,6 +188,21 @@ func turn_points(a: Vector2i, b: Vector2i, c: Vector2i) -> Array[Vector3]:
 	return points
 
 
+## The next intersection that gets closest to a target (a patrol car on a chase).
+func pick_toward(previous: Vector2i, current: Vector2i, target: Vector3) -> Vector2i:
+	var options := neighbors(current)
+	if options.size() > 1:
+		options.erase(previous)
+	var best: Vector2i = options[0]
+	for n in options:
+		if node_position(n).distance_to(target) < node_position(best).distance_to(target):
+			best = n
+	# Turning back is fine when the target is behind us.
+	if node_position(previous).distance_to(target) + cell * 0.5 < node_position(best).distance_to(target):
+		best = previous
+	return best
+
+
 func pick_next(previous: Vector2i, current: Vector2i) -> Vector2i:
 	var options := neighbors(current)
 	if options.size() > 1:
@@ -188,8 +212,8 @@ func pick_next(previous: Vector2i, current: Vector2i) -> Vector2i:
 
 # --- Cars -------------------------------------------------------------------------------
 
-func spawn_car(avoid: Vector3) -> Node3D:
-	var vehicle_ids: Array = settings.get("vehicles", [])
+func spawn_car(avoid: Vector3, only_id := "") -> Node3D:
+	var vehicle_ids: Array = [only_id] if only_id != "" else settings.get("vehicles", [])
 	if vehicle_ids.is_empty():
 		return null
 	var vehicle_id := String(vehicle_ids[rng.randi() % vehicle_ids.size()])
@@ -209,10 +233,58 @@ func spawn_car(avoid: Vector3) -> Node3D:
 		var speeds: Array = settings.get("speed", [7, 11])
 		var car: Node3D = TrafficCar.new()
 		car.setup(self, vehicle_id, def, a, b, pos, rng.randf_range(float(speeds[0]), float(speeds[1])))
-		car.runs_reds = rng.randf() > compliance
+		car.runs_reds = not car.police and rng.randf() > compliance
 		add_child(car)
 		return car
 	return null
+
+
+# --- Red-light tickets --------------------------------------------------------------------
+
+## Driving into an intersection on red with a patrol car watching (and not already wanted)
+## costs a ticket: region police "red_light_fine".
+const TICKET_WATCH := 40.0
+var _red_light_fine := 0
+var _in_junction := Vector2i(-1, -1)
+var _ticket_cool := 0.0
+## The last ticket's intersection (for tests and the notice).
+var last_ticket := Vector2i(-1, -1)
+
+
+func _check_red_light(delta: float) -> void:
+	_ticket_cool -= delta
+	if _red_light_fine <= 0:
+		return
+	var player := get_tree().get_first_node_in_group("player") as Node3D
+	var car: Node3D = player.vehicle if player else null
+	if car == null:
+		_in_junction = Vector2i(-1, -1)
+		return
+	var p := car.global_position
+	var n := Vector2i(roundi(p.x / cell), roundi(p.z / cell))
+	var inside := n.x >= 0 and n.y >= 0 and n.x <= blocks_x and n.y <= blocks_z \
+			and absf(p.x - n.x * cell) < road * 0.5 and absf(p.z - n.y * cell) < road * 0.5
+	if not inside:
+		_in_junction = Vector2i(-1, -1)
+		return
+	if n == _in_junction:
+		return
+	_in_junction = n
+	var forward: Vector3 = -car.global_transform.basis.z * signf(car.speed if absf(car.speed) > 0.1 else 1.0)
+	var axis := "x" if absf(forward.x) > absf(forward.z) else "z"
+	if signal_for(axis) != "red" or absf(car.speed) < 2.0 or _ticket_cool > 0.0:
+		return
+	var wanted := get_tree().get_first_node_in_group("wanted")
+	if wanted and wanted.stars > 0:
+		return
+	for cop in patrol_cars():
+		if cop.global_position.distance_to(p) < TICKET_WATCH and wanted._clear_line(cop.global_position, p):
+			_ticket_cool = 10.0
+			last_ticket = n
+			var fine := mini(GameState.money, _red_light_fine)
+			GameState.try_spend(fine)
+			GameState.notify(Content.t("ticket_red_light", [GameState.format_money(fine)]))
+			return
 
 
 func _occupied(pos: Vector3) -> bool:
