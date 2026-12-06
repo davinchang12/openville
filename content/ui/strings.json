@@ -57,7 +57,9 @@
 		"weather_rain": "Rain",
 		"weather_storm": "Storm",
 		"weather_fog": "Fog",
-		"shop_closed": "CLOSED"
+		"shop_closed": "CLOSED",
+		"fuel_attendant": "Attendant",
+		"fuel_done": "All filled up. That's {0}."
 	},
 	"id": {
 		"vendor_offer": "{0}, Bang? {1} aja.",
@@ -116,6 +118,8 @@
 		"weather_rain": "Hujan",
 		"weather_storm": "Badai",
 		"weather_fog": "Berkabut",
-		"shop_closed": "TUTUP"
+		"shop_closed": "TUTUP",
+		"fuel_attendant": "Petugas SPBU",
+		"fuel_done": "Sudah penuh ya. Totalnya {0}."
 	}
 }

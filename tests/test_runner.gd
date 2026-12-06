@@ -367,6 +367,44 @@ func _run() -> void:
 			hw_far += 1
 	check(hw_far == 0, "cars far behind the player are dropped")
 
+	print("== Fuel ==")
+	var stations: Node3D = _main.gas_stations
+	check(stations != null and stations.pumps.size() >= 6, "gas stations stand by the roads (%d pumps)" % (stations.pumps.size() if stations else 0))
+	var thirsty := _first_vehicle("base.hatchback")
+	# Away from any pump first: an empty tank won't pull.
+	player.global_position = thirsty.global_position + Vector3(-1.5, 0, 0)
+	player.enter_vehicle(thirsty)
+	thirsty.fuel = 0.0
+	thirsty.speed = 0.0
+	Input.action_press("move_forward")
+	await frames(90)
+	Input.action_release("move_forward")
+	check(absf(thirsty.speed) < 0.5, "an empty tank won't pull (%.1f m/s)" % thirsty.speed)
+	player.exit_vehicle()
+	var pump: Vector3 = stations.pumps[0]
+	_main.terrain.build_near_now(pump)
+	player.global_position = pump + Vector3(0, 1, 6)
+	thirsty.global_position = pump + Vector3(0, 0.8, 0) + (stations.pumps[1] - pump).normalized().cross(Vector3.UP) * 1.8
+	thirsty.rotation.y = atan2(-(stations.pumps[1] - pump).x, -(stations.pumps[1] - pump).z)
+	thirsty.speed = 0.0
+	await frames(20)
+	player.enter_vehicle(thirsty)
+	thirsty.fuel = 10.0
+	GameState.money = 200
+	await frames(360)
+	check(thirsty.fuel > thirsty.fuel_capacity - 0.1 and GameState.money == 200 - int(ceil((thirsty.fuel_capacity - 10.0) * stations.price)), "stopping at a pump fills the tank, paid by the litre ($%d left)" % GameState.money)
+	var full: float = thirsty.fuel
+	Input.action_press("move_forward")
+	await frames(240)
+	Input.action_release("move_forward")
+	check(thirsty.fuel < full - 0.05, "driving burns fuel (%.2f L used)" % (full - thirsty.fuel))
+	player.exit_vehicle()
+	thirsty.fuel = thirsty.fuel_capacity
+	player.global_position = Vector3(2.5, 0, 22)
+	player.velocity = Vector3.ZERO
+	_main.terrain.build_near_now(player.global_position)
+	await frames(5)
+
 	print("== Boats ==")
 	var boat: Node3D = _first_vehicle("base.boat")
 	check(_main.pier != null and boat != null, "a boat is moored at a pier off Bayport")

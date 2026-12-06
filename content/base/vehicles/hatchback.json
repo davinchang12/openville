@@ -248,5 +248,7 @@
 	"author": "openville-contributors",
 	"engine_sound": "sounds/engine_car.wav",
 	"horn_sound": "sounds/horn_car.wav",
-	"engine_pitch": 1.0
+	"engine_pitch": 1.0,
+	"fuel_capacity": 40,
+	"fuel_per_km": 2.0
 }

@@ -274,5 +274,7 @@
 	"engine_sound": "sounds/engine_car.wav",
 	"horn_sound": "sounds/horn_car.wav",
 	"engine_pitch": 1.08,
-	"fares": true
+	"fares": true,
+	"fuel_capacity": 45,
+	"fuel_per_km": 2.2
 }
