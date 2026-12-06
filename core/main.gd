@@ -581,6 +581,18 @@ func spawn_backup_cop(near: Vector3) -> Node3D:
 	return null
 
 
+## Officers getting out of a patrol car: backup that heads home when the chase is over.
+func spawn_cop_at(pos: Vector3) -> Node3D:
+	var cfg: Dictionary = region.get("city", {})
+	var cell := float(cfg.get("block_size", 40.0)) + float(cfg.get("road_width", 12.0))
+	var block := Vector2i(floori(pos.x / cell), floori(pos.z / cell)).clamp(Vector2i.ZERO,
+			Vector2i(int(cfg.get("blocks_x", 3)) - 1, int(cfg.get("blocks_z", 3)) - 1))
+	var cop: Node3D = _add_cop(block, true)
+	cop.global_position = Vector3(pos.x, 0.0, pos.z)
+	cop.state = "chase"
+	return cop
+
+
 func landmark(role: String) -> Dictionary:
 	for l in landmarks:
 		if l["role"] == role:

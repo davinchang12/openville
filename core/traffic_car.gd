@@ -23,6 +23,22 @@ var _complain_cooldown := 0.0
 var _stunned := 0.0
 var _engine: AudioStreamPlayer3D
 
+## Patrol cars: drive with traffic; while the player is wanted they chase along the
+## streets (lights flashing, siren on, through red lights), and close to the player they
+## stop and two officers get out.
+var police := false
+var state := "walk"  # "walk" (patrol) or "chase"; read by the wanted level like an officer
+var _wanted: Node
+var _deploy_cool := 0.0
+var _parked := 0.0
+var _siren: AudioStreamPlayer3D
+var _flashers: Array[MeshInstance3D] = []
+var _flash_time := 0.0
+var _ran_reds_before := false
+const CHASE_CRUISE := 15.0
+const DEPLOY_RANGE := 18.0
+const DEPLOY_EVERY := 20.0
+
 
 func setup(p_traffic: Node, p_vehicle_id: String, p_def: Dictionary, from: Vector2i, to: Vector2i, pos: Vector3, p_cruise: float) -> void:
 	traffic = p_traffic
@@ -59,6 +75,32 @@ func setup(p_traffic: Node, p_vehicle_id: String, p_def: Dictionary, from: Vecto
 		add_child(_engine)
 	position = pos
 	_start(from, to, pos)
+	if def.get("police", false):
+		_make_patrol()
+
+
+func _make_patrol() -> void:
+	police = true
+	_ran_reds_before = runs_reds
+	add_to_group("police")
+	_wanted = get_tree().get_first_node_in_group("wanted") if is_inside_tree() else null
+	if def.has("siren_sound"):
+		_siren = Audio.loop_player(String(def["siren_sound"]), -4.0, 90.0)
+		add_child(_siren)
+	# Bright copies of the light bar, flashed in turn during a chase.
+	for x in [-0.28, 0.28]:
+		var flash := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3(0.52, 0.16, 0.28)
+		flash.mesh = box
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_color = Color(1.0, 0.15, 0.1) if x < 0 else Color(0.2, 0.4, 1.0)
+		flash.material_override = mat
+		flash.position = Vector3(x, 1.6, 0.15)
+		flash.visible = false
+		add_child(flash)
+		_flashers.append(flash)
 
 
 ## First waypoint: the end of the lane we start on. Highway cars plan their own route.
@@ -85,6 +127,7 @@ func can_interact(_player: Node) -> bool:
 func interact(player: Node) -> void:
 	var world := get_tree().get_first_node_in_group("world_root")
 	GameState.say(Content.t("driver"), Content.t("carjacked"))
+	GameState.report_crime("carjack_cop" if police else "carjack", global_position, player)
 	# Leave the world before the replacement appears: for one physics step the two would
 	# overlap, and the drivable car could be pushed down through the road.
 	var spot := global_transform
@@ -103,7 +146,7 @@ func _push(point: Vector3, turning: bool) -> void:
 
 
 func _plan_next() -> void:
-	var next: Vector2i = traffic.pick_next(_previous, _current)
+	var next: Vector2i = traffic.pick_toward(_previous, _current, _wanted.target()) if _chasing() else traffic.pick_next(_previous, _current)
 	for p in traffic.turn_points(_previous, _current, next):
 		_push(p, true)
 	var ends: Array[Vector3] = traffic.lane(_current, next)
@@ -112,7 +155,50 @@ func _plan_next() -> void:
 	_current = next
 
 
+func _chasing() -> bool:
+	return police and _wanted != null and _wanted.stars > 0
+
+
+## Patrol car duties before driving. Returns true while parked (officers out).
+func _patrol(delta: float) -> bool:
+	if _wanted == null:
+		_wanted = get_tree().get_first_node_in_group("wanted")
+	var chasing := _chasing()
+	var was := state
+	state = "chase" if chasing else "walk"
+	if state != was:
+		# The route already planned stays; from the next junction on it heads for the player.
+		if _siren:
+			_siren.playing = chasing
+		runs_reds = chasing or _ran_reds_before
+		for f in _flashers:
+			f.visible = false
+	if not chasing:
+		return false
+	_flash_time += delta
+	var lit := int(_flash_time * 4.0) % 2
+	_flashers[0].visible = lit == 0
+	_flashers[1].visible = lit == 1
+	_deploy_cool -= delta
+	if _parked > 0.0:
+		_parked -= delta
+		speed = move_toward(speed, 0.0, 14.0 * delta)
+		return true
+	var gap := global_position.distance_to(_wanted.player_position())
+	if gap < DEPLOY_RANGE and _deploy_cool <= 0.0 and _wanted.seen:
+		_deploy_cool = DEPLOY_EVERY
+		_parked = 6.0
+		var world := get_tree().get_first_node_in_group("world_root")
+		var right := global_transform.basis.x
+		for k in 2:
+			world.spawn_cop_at(global_position + right * (1.6 if k == 0 else -1.6) + global_transform.basis.z * (0.8 - k * 1.6))
+		return true
+	return false
+
+
 func _physics_process(delta: float) -> void:
+	if police and _patrol(delta):
+		return
 	if _waypoints.size() < 3:
 		_plan_next()
 	var target := _waypoints[0]
@@ -123,9 +209,9 @@ func _physics_process(delta: float) -> void:
 		_turning.pop_front()
 		return
 
-	var target_speed := cruise
+	var target_speed := CHASE_CRUISE if _chasing() else cruise
 	if _turning[0] or (_turning.size() > 1 and _turning[1] and to_target.length() < 10.0):
-		target_speed = minf(cruise, 4.5)
+		target_speed = minf(target_speed, 6.0 if _chasing() else 4.5)
 	var stop_at := INF
 	if _red_light_ahead(to_target.length()):
 		# Roll up to the stop line and wait there.
@@ -133,7 +219,10 @@ func _physics_process(delta: float) -> void:
 		stop_at = to_target.length()
 	if _blocked():
 		target_speed = 0.0
-	_react_to_player(delta)
+		if _chasing():
+			_stuck += delta * 2.0  # a patrol car in a hurry pushes through sooner
+	if not _chasing():
+		_react_to_player(delta)
 	if _stunned > 0.0:
 		_stunned -= delta
 		target_speed = 0.0

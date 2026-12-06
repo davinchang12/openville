@@ -398,6 +398,9 @@
 	"hospital_fee": 50,
 	"police": {
 		"foot_patrol": 3,
-		"fine_per_star": 100
+		"fine_per_star": 100,
+		"patrol_cars": 2,
+		"car": "base.police_car",
+		"red_light_fine": 50
 	}
 }

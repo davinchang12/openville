@@ -468,7 +468,7 @@ func _run() -> void:
 
 	print("== Police ==")
 	var wanted: Node = _main.wanted
-	var cops := get_tree().get_nodes_in_group("police").filter(func(c: Node) -> bool: return not c.backup)
+	var cops := get_tree().get_nodes_in_group("police").filter(func(c: Node) -> bool: return c.get("backup") == false)
 	check(cops.size() == int(_main.region["police"]["foot_patrol"]), "officers walk a beat (%d)" % cops.size())
 	var station: Dictionary = _main.landmark("police_station")
 	check(not station.is_empty() and not _main.landmark("hospital").is_empty(), "the city has a police station and a hospital")
@@ -506,7 +506,7 @@ func _run() -> void:
 	wanted._set_stars(2)
 	wanted.last_seen = Vector3(2.5, 0, 22)
 	await frames(200)
-	var on_duty := get_tree().get_nodes_in_group("police").size()
+	var on_duty := get_tree().get_nodes_in_group("police").filter(func(c: Node) -> bool: return c.get("backup") != null).size()
 	check(on_duty > cops.size(), "backup joins the chase (%d officers)" % on_duty)
 	var lost := 0
 	while wanted.stars > 0 and lost < 1500:
@@ -514,8 +514,109 @@ func _run() -> void:
 		lost += 10
 	check(wanted.stars == 0, "out of sight long enough, they give up (%.1f s)" % (lost / 60.0))
 	await frames(5)
-	var stayed := get_tree().get_nodes_in_group("police").filter(func(c: Node) -> bool: return c.backup)
+	var stayed := get_tree().get_nodes_in_group("police").filter(func(c: Node) -> bool: return c.get("backup") == true)
 	check(stayed.is_empty(), "backup goes home (%s)" % ", ".join(stayed.map(func(c: Node) -> String: return "%s %.0fm" % [c.state, c.global_position.distance_to(player.global_position)])))
+	player.global_position = Vector3(2.5, 0, 22)
+	player.velocity = Vector3.ZERO
+	_main.terrain.build_near_now(player.global_position)
+	await frames(5)
+
+	print("== Patrol cars & tickets ==")
+	var traffic_node: Node3D = _main.traffic
+	var patrols: Array = traffic_node.patrol_cars()
+	check(patrols.size() == int(_main.region["police"]["patrol_cars"]) and patrols.all(func(c: Node) -> bool: return c.is_in_group("police")), "patrol cars drive with the traffic (%d)" % patrols.size())
+	wanted.clear()
+	var jacked: Node3D = traffic_node.cars().filter(func(c: Node) -> bool: return not c.police)[0]
+	var onlooker: Node3D = get_tree().get_nodes_in_group("npc").filter(func(n: Node) -> bool: return not n.is_in_group("police"))[5]
+	onlooker.state = "walk"
+	onlooker.global_position = jacked.global_position + Vector3(8, 0, 0)
+	player.global_position = jacked.global_position + Vector3(1.5, 0, 0)
+	jacked.interact(player)
+	await frames(2)
+	check(wanted.stars >= 1, "taking a car with people watching is a crime (%d stars)" % wanted.stars)
+	player.exit_vehicle()
+	wanted.clear()
+	# A chase by car alone: the officers on foot sit this one out.
+	var on_foot := get_tree().get_nodes_in_group("police").filter(func(c: Node) -> bool: return c.get("backup") != null)
+	for c in on_foot:
+		c.set_process(false)
+	var cell_size: float = traffic_node.cell
+	var far_node := Vector3.ZERO
+	for nx in 4:
+		for nz in 4:
+			var spot := Vector3(nx * cell_size, 0, nz * cell_size)
+			var spot_gap := INF
+			for car in patrols:
+				spot_gap = minf(spot_gap, car.global_position.distance_to(spot))
+			var best_nearest := INF
+			for car in patrols:
+				best_nearest = minf(best_nearest, car.global_position.distance_to(far_node))
+			if spot_gap > best_nearest:
+				far_node = spot
+	var start_gap := INF
+	for car in patrols:
+		start_gap = minf(start_gap, car.global_position.distance_to(far_node))
+	player.global_position = far_node + Vector3(0, 0.2, 0)
+	player.velocity = Vector3.ZERO
+	_main.camera_rig.snap_to_target()
+	wanted.heat = 3.0
+	wanted._set_stars(2)
+	wanted.last_seen = player.global_position
+	var deployed: Node3D = null
+	var chase_time := 0
+	while deployed == null and chase_time < 2400 and wanted.stars > 0:
+		await frames(10)
+		chase_time += 10
+		wanted.unseen_time = 0.0  # the cars may need a while to get here
+		for car in patrols:
+			if car._deploy_cool > 0.0:
+				deployed = car
+	check(patrols.all(func(c: Node) -> bool: return c.state == "chase") and (deployed == null or deployed._siren == null or deployed._siren.playing), "on a chase, patrol cars turn their sirens on")
+	check(deployed != null and deployed.global_position.distance_to(player.global_position) < 20.0, "a patrol car runs you down and stops (from %.0f m away in %.1f s)" % [start_gap, chase_time / 60.0])
+	var out_of_car := get_tree().get_nodes_in_group("police").filter(func(c: Node) -> bool: return c.get("backup") == true and deployed != null and c.global_position.distance_to(deployed.global_position) < 6.0)
+	check(out_of_car.size() >= 2, "and two officers get out (%d)" % out_of_car.size())
+	wanted.clear()
+	for c in on_foot:
+		c.set_process(true)
+	await frames(5)
+	# Red light, with a patrol car watching: a ticket.
+	var ride := _first_vehicle("base.hatchback")
+	var junction := Vector3(cell_size, 0, cell_size)
+	var watcher: Node3D = patrols[0]
+	var other_patrol: Node3D = patrols[1]
+	watcher.set_physics_process(false)
+	other_patrol.set_physics_process(false)
+	var watcher_home: Vector3 = watcher.global_position
+	var other_home: Vector3 = other_patrol.global_position
+	watcher.global_position = junction + Vector3(-cell_size * 0.5, 0, 2.8)
+	other_patrol.global_position = Vector3(2000, 0, 2000)
+	ride.global_position = junction + Vector3(2.8, 0.6, 16)
+	ride.rotation.y = 0.0
+	player.enter_vehicle(ride)
+	ride.speed = 10.0
+	traffic_node.signal_time = 14.0  # roads along X have green, so along Z it's red
+	traffic_node._ticket_cool = 0.0
+	GameState.money = 300
+	Input.action_press("move_forward")
+	await frames(90)
+	Input.action_release("move_forward")
+	check(GameState.money == 300 - int(_main.region["police"]["red_light_fine"]) and traffic_node.last_ticket == Vector2i(1, 1), "running a red light near a patrol car: a ticket ($%d left)" % GameState.money)
+	watcher.global_position = Vector3(-2000, 0, -2000)
+	traffic_node._ticket_cool = 0.0
+	ride.global_position = junction + Vector3(2.8, 0.6, 16)
+	ride.rotation.y = 0.0
+	ride.speed = 10.0
+	traffic_node.signal_time = 14.0
+	traffic_node._in_junction = Vector2i(-1, -1)
+	Input.action_press("move_forward")
+	await frames(90)
+	Input.action_release("move_forward")
+	check(GameState.money == 300 - int(_main.region["police"]["red_light_fine"]), "with no patrol car around, nobody writes one ($%d)" % GameState.money)
+	player.exit_vehicle()
+	watcher.global_position = watcher_home
+	other_patrol.global_position = other_home
+	watcher.set_physics_process(true)
+	other_patrol.set_physics_process(true)
 	player.global_position = Vector3(2.5, 0, 22)
 	player.velocity = Vector3.ZERO
 	_main.terrain.build_near_now(player.global_position)
@@ -561,7 +662,7 @@ func _run() -> void:
 		await frames(5)
 
 	print("== Traffic & minimap ==")
-	var traffic_cars := get_tree().get_nodes_in_group("traffic")
+	var traffic_cars: Array = _main.traffic.cars().filter(func(c: Node) -> bool: return not c.police)
 	check(traffic_cars.size() == 14, "14 cars drive around Bayport (%d)" % traffic_cars.size())
 	var starts := {}
 	for car in traffic_cars:
@@ -592,7 +693,7 @@ func _run() -> void:
 		await frames(30)
 		fine_wait += 30
 	check(mini.map_texture.get_width() == mini.FINE_MAP, "the sharper island picture is built in the background (%d px, %.1f s more)" % [mini.map_texture.get_width(), fine_wait / 60.0])
-	var victim: Node3D = get_tree().get_nodes_in_group("traffic")[0]
+	var victim: Node3D = traffic_cars[0]
 	player.global_position = victim.global_position + Vector3(1.5, 0, 0)
 	victim.interact(player)
 	await frames(2)
@@ -601,7 +702,8 @@ func _run() -> void:
 	var taken_id: String = player.vehicle.vehicle_id
 	player.exit_vehicle()
 	await frames(2)
-	check(get_tree().get_nodes_in_group("traffic").size() == 13, "the taken car left the traffic")
+	check(_main.traffic.cars().filter(func(c: Node) -> bool: return not c.police).size() == 13 and not is_instance_valid(victim), "the taken car left the traffic")
+	_main.wanted.clear()
 
 	print("== Traffic lights, horns & sound ==")
 	var traffic: Node3D = _main.traffic

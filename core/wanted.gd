@@ -9,7 +9,7 @@ extends Node
 signal stars_changed(stars: int)
 
 ## Heat per crime the police hear about.
-const CRIME_HEAT := {"assault": 1.0, "assault_cop": 2.0, "carjack": 1.0}
+const CRIME_HEAT := {"assault": 1.0, "assault_cop": 2.0, "carjack": 1.0, "carjack_cop": 3.0}
 ## Heat needed for each star.
 const STAR_HEAT := [1.0, 3.0, 6.0, 10.0, 15.0]
 ## Seconds out of sight before the police give up, per star.
@@ -51,7 +51,7 @@ func _on_crime(kind: String, where: Vector3, by: Node) -> void:
 
 func witnessed(where: Vector3) -> bool:
 	for cop in get_tree().get_nodes_in_group("police"):
-		if cop.state != "down" and cop.global_position.distance_to(where) < COP_SIGHT and _clear_line(cop.global_position, where):
+		if cop.state != "down" and cop.global_position.distance_to(where) < COP_SIGHT and cop.global_position.distance_to(where) > 0.5 and _clear_line(cop.global_position, where):
 			return true
 	for npc in get_tree().get_nodes_in_group("npc"):
 		if not npc.is_in_group("police") and npc.state != "down" and npc.global_position.distance_to(where) < WITNESS_RANGE:

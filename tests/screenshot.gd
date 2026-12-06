@@ -250,6 +250,28 @@ func _world_shots(main: Node) -> void:
 		main.wanted.clear()
 		main.camera_rig.yaw = 0.0
 		await _wait(5)
+	# 08p: a patrol car on a chase, lights flashing, officers getting out.
+	if main.get("traffic") and main.traffic.has_method("patrol_cars") and not main.traffic.patrol_cars().is_empty():
+		var unit: Node3D = main.traffic.patrol_cars()[0]
+		var fwd: Vector3 = -unit.global_transform.basis.z
+		main.player.global_position = unit.global_position + fwd * 14.0 + unit.global_transform.basis.x * 4.0 + Vector3(0, 0.3, 0)
+		main.wanted.heat = 3.0
+		main.wanted._set_stars(2)
+		main.wanted.last_seen = main.player.global_position
+		var cam2 := Camera3D.new()
+		main.add_child(cam2)
+		await _wait(50)
+		var side: Vector3 = unit.global_transform.basis.x
+		var ahead: Vector3 = -unit.global_transform.basis.z
+		cam2.global_position = unit.global_position + ahead * 9.0 - side * 7.0 + Vector3(0, 2.4, 0)
+		cam2.look_at(unit.global_position + ahead * 3.0 + Vector3.UP)
+		cam2.make_current()
+		await _wait(5)
+		await _shot("08p_patrol_chase")
+		cam2.queue_free()
+		main.camera_rig.get_child(0).get_child(0).make_current()
+		main.wanted.clear()
+		await _wait(5)
 	main.phone.toggle()
 	main.phone._show("map")
 	await _wait(10)
