@@ -48,6 +48,7 @@ var npc_root: Node3D
 var wanted: Node
 ## Police station, hospital: {role, name, pos, yaw} (see CityBuilder landmarks).
 var landmarks: Array = []
+var city_parks: Array = []
 var _cop_rng := RandomNumberGenerator.new()
 var day_night: Node
 var weather: Node3D
@@ -99,6 +100,7 @@ func _ready() -> void:
 	add_child(city)
 	shop_counters = city.get_meta("counters", [])
 	landmarks = city.get_meta("landmarks", [])
+	city_parks = city.get_meta("parks", [])
 	_build_shop_doors()
 	if region.has("world"):
 		_build_world()
@@ -150,6 +152,7 @@ func _ready() -> void:
 	if world_gen:
 		minimap.map_texture = ImageTexture.create_from_image(world_gen.map_image(256))
 		minimap.map_rect = world_gen.map_rect()
+		minimap.refine_map(world_gen)
 	hud.add_minimap(minimap)
 
 	jobs = JobsScript.new()
@@ -297,6 +300,14 @@ func _spawn_points() -> Array[Vector3]:
 ## Spawn heights in region data are relative to the ground (road or raised sidewalk).
 func on_ground(pos: Vector3) -> Vector3:
 	return pos + Vector3(0, CityBuilder.ground_height(city_cfg, pos), 0)
+
+
+## The walkable surface at a spot: the ground (city curbs included), or the sea's surface.
+func surface_at(x: float, z: float) -> Vector3:
+	var spot := on_ground(Vector3(x, 0, z))
+	if world_gen and not world_gen.city_rect.has_point(Vector2(x, z)):
+		spot.y = maxf(world_gen.height(x, z), world_gen.sea_level)
+	return spot
 
 
 # --- Spawning ---------------------------------------------------------------------------

@@ -28,4 +28,6 @@ jobs:
           unzip -q godot.zip
           mv "Godot_v${GODOT_VERSION}_linux.x86_64" godot
       - name: Run tests
+        # Godot can hang on a script error instead of exiting: fail after 15 minutes.
+        timeout-minutes: 15
         run: ./godot --headless --path . res://tests/test_runner.tscn

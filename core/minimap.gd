@@ -3,6 +3,7 @@ extends Control
 ## street vendors, parcels to pick up, and the drop-off point while you carry a parcel
 ## (pinned to the edge when it is off the map).
 
+const RoadNetwork := preload("res://core/road_network.gd")
 const MAP_SIZE := Vector2(260, 170)
 const PIXELS_PER_METER := 1.0
 
@@ -11,12 +12,24 @@ const COLOR_BLOCK := Color(0.36, 0.37, 0.35, 0.95)
 const COLOR_VENDOR := Color("f39c4a")
 const COLOR_PARCEL := Color("c49a6c")
 const COLOR_DROPOFF := Color("f2d14c")
+const COLOR_PARK := Color(0.29, 0.45, 0.25, 0.95)
+const COLOR_HOUSE := Color(0.5, 0.48, 0.44, 0.95)
+## The sharper island picture (built off the main thread after boot): 6 m per pixel.
+const FINE_MAP := 1024
 
 var world: Node
 var _blocks: Array[PackedVector3Array] = []
 ## Picture of the whole island (when the region has a generated world).
 var map_texture: Texture2D
 var map_rect := Rect2()
+## The whole city, ring blocks included: its streets are drawn dark like the roads.
+var _city := Rect2()
+## Roads outside the city: [{points: PackedVector3Array, bounds: Rect2}].
+var _roads: Array[Dictionary] = []
+## Town and village buildings: {center: Vector2, radius}.
+var _houses: Array[Dictionary] = []
+var _fine_task := -1
+var _fine_image: Image
 
 
 func setup(p_world: Node, cfg: Dictionary) -> void:
@@ -32,6 +45,33 @@ func setup(p_world: Node, cfg: Dictionary) -> void:
 			var x0 := ix * cell + road * 0.5
 			var z0 := iz * cell + road * 0.5
 			_blocks.append(PackedVector3Array([Vector3(x0, 0, z0), Vector3(x0 + block, 0, z0), Vector3(x0 + block, 0, z0 + block), Vector3(x0, 0, z0 + block)]))
+	_city = Rect2(-cell + road * 0.5, -cell + road * 0.5, (blocks_x + 2) * cell - road, (blocks_z + 2) * cell - road)
+	var gen = world.get("world_gen")
+	if gen and gen.roads:
+		for edge in gen.roads.edges:
+			var points: PackedVector3Array = edge["points"]
+			var bounds := Rect2(points[0].x, points[0].z, 0, 0)
+			for p in points:
+				bounds = bounds.expand(Vector2(p.x, p.z))
+			_roads.append({"points": points, "bounds": bounds.grow(RoadNetwork.HALF_WIDTH)})
+	var places: Node = world.get("settlements")
+	if places:
+		for b in places.get_meta("buildings", []):
+			_houses.append({"center": b["center"], "radius": float(b["radius"])})
+
+
+## Builds the sharper island picture on a worker thread and swaps it in when done. Skipped
+## where threads aren't available (the web build), which keeps the boot-time picture.
+func refine_map(gen: RefCounted) -> void:
+	if OS.has_feature("web") or OS.get_processor_count() < 2:
+		return
+	_fine_task = WorkerThreadPool.add_task(func() -> void: _fine_image = gen.map_image(FINE_MAP), false, "fine minimap")
+
+
+func _exit_tree() -> void:
+	if _fine_task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_fine_task)
+		_fine_task = -1
 
 
 func block_corners() -> Array[PackedVector3Array]:
@@ -42,10 +82,16 @@ func _ready() -> void:
 	custom_minimum_size = MAP_SIZE
 	size = MAP_SIZE
 	clip_contents = true
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR  # the island picture: smooth, not blocky
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
 func _process(_delta: float) -> void:
+	if _fine_task >= 0 and WorkerThreadPool.is_task_completed(_fine_task):
+		WorkerThreadPool.wait_for_task_completion(_fine_task)
+		_fine_task = -1
+		map_texture = ImageTexture.create_from_image(_fine_image)
+		_fine_image = null
 	queue_redraw()
 
 
@@ -56,6 +102,12 @@ func _center() -> Vector2:
 ## World position -> map pixel. The map turns with the camera so "up" is where you look.
 func to_map(p: Vector3, origin: Vector3, yaw: float) -> Vector2:
 	return _center() + (Vector2(p.x - origin.x, p.z - origin.z) * PIXELS_PER_METER).rotated(yaw)
+
+
+func _corners(r: Rect2, origin: Vector3, yaw: float) -> PackedVector2Array:
+	return PackedVector2Array([
+		to_map(Vector3(r.position.x, 0, r.position.y), origin, yaw), to_map(Vector3(r.end.x, 0, r.position.y), origin, yaw),
+		to_map(Vector3(r.end.x, 0, r.end.y), origin, yaw), to_map(Vector3(r.position.x, 0, r.end.y), origin, yaw)])
 
 
 func _clamp_to_edge(point: Vector2, margin: float) -> Vector2:
@@ -82,11 +134,32 @@ func _draw() -> void:
 		draw_set_transform(_center(), yaw, Vector2.ONE * PIXELS_PER_METER)
 		draw_texture_rect(map_texture, Rect2(map_rect.position - Vector2(origin.x, origin.z), map_rect.size), false)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	for corners in _blocks:
-		var points := PackedVector2Array()
-		for c in corners:
-			points.append(to_map(c, origin, yaw))
-		draw_colored_polygon(points, COLOR_BLOCK)
+	# What the map window covers, in world metres (generous: the map turns).
+	var reach := MAP_SIZE.length() / PIXELS_PER_METER
+	var view := Rect2(origin.x - reach, origin.z - reach, reach * 2.0, reach * 2.0)
+	var road_width := RoadNetwork.HALF_WIDTH * 2.0 * PIXELS_PER_METER
+	for road in _roads:
+		if not view.intersects(road["bounds"]):
+			continue
+		var line := PackedVector2Array()
+		for p in road["points"]:
+			line.append(to_map(p, origin, yaw))
+		draw_polyline(line, COLOR_ROAD, road_width)
+	for house in _houses:
+		var c: Vector2 = house["center"]
+		if view.has_point(c):
+			var r: float = house["radius"] * 0.75 * PIXELS_PER_METER
+			draw_rect(Rect2(to_map(Vector3(c.x, 0, c.y), origin, yaw) - Vector2(r, r), Vector2(r, r) * 2.0), COLOR_HOUSE)
+	if view.intersects(_city):
+		draw_colored_polygon(_corners(_city, origin, yaw), COLOR_ROAD)
+		for corners in _blocks:
+			var points := PackedVector2Array()
+			for c in corners:
+				points.append(to_map(c, origin, yaw))
+			draw_colored_polygon(points, COLOR_BLOCK)
+		var parks: Array = world.get("city_parks") if world.get("city_parks") != null else []
+		for park in parks:
+			draw_colored_polygon(_corners(park, origin, yaw), COLOR_PARK)
 
 	var carrying_parcel := GameState.carrying_tag("deliverable")
 	var jobs: Node = world.get("jobs")

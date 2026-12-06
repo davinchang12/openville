@@ -41,7 +41,7 @@ no gore.
 7b. `feat(police): patrol cars and tickets`: patrol cars in traffic respond and chase,
    officers get out; carjacking is a crime; tickets for running red lights near a
    patrol car.
-7c. `fix(minimap): match the world`: sharper island picture, every road (towns,
+7c. ✅ `fix(minimap): match the world`: sharper island picture, every road (towns,
    villages, bridges) drawn from the road network, parks.
 8. `feat(combat): weapons`: a gun store with opening hours; pistol and ammo; aiming.
 9. `feat(crime): robberies`: hold up a shop's register for cash and heat.

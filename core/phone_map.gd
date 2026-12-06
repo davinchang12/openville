@@ -49,6 +49,8 @@ func _draw() -> void:
 			var at: Vector2 = to_map.call(Vector3(town["center"].x, 0, town["center"].y))
 			var text := String(town["name"])
 			var font_size := 13 if town["kind"] == "town" else 11
+			draw_circle(at, 4.5 if town["kind"] == "town" else 3.5, Color(0, 0, 0, 0.6))
+			draw_circle(at, 3.5 if town["kind"] == "town" else 2.5, Color("d8d4c8"))
 			var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 			draw_string_outline(font, at + Vector2(-width * 0.5, -6), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 3, Color(0, 0, 0, 0.7))
 			draw_string(font, at + Vector2(-width * 0.5, -6), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color.WHITE)

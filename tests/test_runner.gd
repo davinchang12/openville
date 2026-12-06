@@ -585,6 +585,13 @@ func _run() -> void:
 	check(moved >= 10, "most cars are moving (%d/14)" % moved)
 	check(on_right >= 10, "cars keep to the right-hand lane (%d/14)" % on_right)
 	check(_main.minimap != null and _main.minimap.is_visible_in_tree(), "the minimap is on screen")
+	var mini: Control = _main.minimap
+	check(mini._roads.size() == _main.world_gen.roads.edges.size() and mini._houses.size() > 50, "the minimap knows every road and town building (%d roads, %d buildings)" % [mini._roads.size(), mini._houses.size()])
+	var fine_wait := 0
+	while mini._fine_task >= 0 and fine_wait < 1800:
+		await frames(30)
+		fine_wait += 30
+	check(mini.map_texture.get_width() == mini.FINE_MAP, "the sharper island picture is built in the background (%d px, %.1f s more)" % [mini.map_texture.get_width(), fine_wait / 60.0])
 	var victim: Node3D = get_tree().get_nodes_in_group("traffic")[0]
 	player.global_position = victim.global_position + Vector3(1.5, 0, 0)
 	victim.interact(player)
@@ -904,7 +911,9 @@ func _run() -> void:
 		cab.global_position = hailer.global_position + Vector3(0, 0.8, 0)
 		cab.speed = 0.0
 		await frames(30)
-		check(fares.state == fares.State.RIDING and not hailer.visible and fares.destination != null, "pulling up beside them, the passenger gets in and says where to (%s)" % [said[-1][1] if said.size() > 0 else ""])
+		check(fares.state == fares.State.RIDING and not hailer.visible and fares.destination != null, "pulling up beside them, the passenger gets in and says where to (%s; state %d, %.1f m away, %.1f m/s)" % [
+			said[-1][1] if said.size() > 0 else "", fares.state, Vector2(cab.global_position.x - hailer.global_position.x, cab.global_position.z - hailer.global_position.z).length(), cab.speed])
+	if hailer and fares.destination != null:
 		var fare_due: int = fares.fare
 		var drop_at: Vector3 = fares.destination.global_position
 		money_before = GameState.money
@@ -921,16 +930,19 @@ func _run() -> void:
 	_main.terrain.build_near_now(player.global_position)
 	await frames(5)
 
+	print("== Fallen vehicles ==")
+	var faller := _first_vehicle("base.hatchback")
+	var fall_spot := Vector3(faller.global_position.x, -5000.0, faller.global_position.z)
+	faller.global_position = fall_spot
+	await frames(3)
+	check(absf(faller.global_position.y - _main.surface_at(fall_spot.x, fall_spot.z).y) < 2.0, "a vehicle that falls out of the world is put back on the ground (y=%.1f)" % faller.global_position.y)
+
 	print("== Drive ==")
 	var scooter := _first_vehicle("base.scooter")
-	# The car taken from traffic earlier stays where that traffic car happened to be, which
-	# depends on how long the tests before ran: keep it from parking next to the scooter.
-	for other in get_tree().get_nodes_in_group("vehicle"):
-		if other != scooter and other.global_position.distance_to(scooter.global_position) < 6.0:
-			other.global_position += Vector3(0, 0, 14)
-	await frames(2)
 	var scooter_start := scooter.global_position
-	player.global_position = scooter.global_position + Vector3(-1.0, 0, 0)
+	# From the curb side: the lane side may hold the car taken from traffic earlier, parked
+	# wherever that traffic car happened to be.
+	player.global_position = scooter.global_position + Vector3(1.0, 0, 0)
 	player.update_focus()
 	var focused: Node3D = player.focus
 	check(focused == scooter, "scooter is focused (got %s at %s; scooter %s %s; player %s)" % [

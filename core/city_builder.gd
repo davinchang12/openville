@@ -126,6 +126,9 @@ static func build(cfg: Dictionary, avoid: Array[Vector3] = []) -> Node3D:
 	# Walk-in shops: {shop, item, hours, counter, clerk, door: Transform3D}.
 	var counters: Array[Dictionary] = []
 	root.set_meta("counters", counters)
+	# Park blocks (their grassy inner area), for the maps.
+	var parks: Array[Rect2] = []
+	root.set_meta("parks", parks)
 	# Landmarks (police station, hospital): {role, name, pos (sidewalk in front), yaw}.
 	var landmarks: Array[Dictionary] = []
 	root.set_meta("landmarks", landmarks)
@@ -148,6 +151,7 @@ static func build(cfg: Dictionary, avoid: Array[Vector3] = []) -> Node3D:
 					root.add_child(occ)
 				continue
 			if rng.randf() < park_chance:
+				parks.append(Rect2(ix0, iz0, inner, inner))
 				kit.add("box", Vector3(inner, 0.04, inner), Vector3(ix0 + inner * 0.5, CURB_HEIGHT + 0.02, iz0 + inner * 0.5), "grass", "foliage")
 				for t in 6:
 					kit.tree(Vector3(ix0 + rng.randf_range(3, inner - 3), CURB_HEIGHT, iz0 + rng.randf_range(3, inner - 3)))
