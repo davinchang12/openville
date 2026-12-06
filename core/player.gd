@@ -105,6 +105,8 @@ func update_focus() -> void:
 		if node.is_queued_for_deletion():
 			continue
 		var offset: Vector3 = node.global_position - global_position
+		if absf(offset.y) > 3.0:
+			continue  # on another floor (or fallen out of the world)
 		offset.y = 0.0
 		var distance := offset.length()
 		if distance < best_distance and node.can_interact(self):

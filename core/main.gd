@@ -302,6 +302,14 @@ func on_ground(pos: Vector3) -> Vector3:
 	return pos + Vector3(0, CityBuilder.ground_height(city_cfg, pos), 0)
 
 
+## The walkable surface at a spot: the ground (city curbs included), or the sea's surface.
+func surface_at(x: float, z: float) -> Vector3:
+	var spot := on_ground(Vector3(x, 0, z))
+	if world_gen and not world_gen.city_rect.has_point(Vector2(x, z)):
+		spot.y = maxf(world_gen.height(x, z), world_gen.sea_level)
+	return spot
+
+
 # --- Spawning ---------------------------------------------------------------------------
 
 ## (Re)creates every item and vehicle exactly as the region defines them.

@@ -928,14 +928,15 @@ func _run() -> void:
 	_main.terrain.build_near_now(player.global_position)
 	await frames(5)
 
+	print("== Fallen vehicles ==")
+	var faller := _first_vehicle("base.hatchback")
+	var fall_spot := Vector3(faller.global_position.x, -5000.0, faller.global_position.z)
+	faller.global_position = fall_spot
+	await frames(3)
+	check(absf(faller.global_position.y - _main.surface_at(fall_spot.x, fall_spot.z).y) < 2.0, "a vehicle that falls out of the world is put back on the ground (y=%.1f)" % faller.global_position.y)
+
 	print("== Drive ==")
 	var scooter := _first_vehicle("base.scooter")
-	# The car taken from traffic earlier stays where that traffic car happened to be, which
-	# depends on how long the tests before ran: keep it from parking next to the scooter.
-	for other in get_tree().get_nodes_in_group("vehicle"):
-		if other != scooter and other.global_position.distance_to(scooter.global_position) < 6.0:
-			other.global_position += Vector3(0, 0, 14)
-	await frames(2)
 	var scooter_start := scooter.global_position
 	player.global_position = scooter.global_position + Vector3(-1.0, 0, 0)
 	player.update_focus()

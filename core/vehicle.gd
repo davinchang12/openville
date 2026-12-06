@@ -122,7 +122,26 @@ func interact(player: Node) -> void:
 		player.enter_vehicle(self)
 
 
+## Below anything in the world (the sea floor is around -30 m): something pushed us
+## through the ground. Put the vehicle back on it rather than let it fall forever.
+const FELL_OUT_Y := -120.0
+
+
+func _rescue_if_fallen() -> bool:
+	if global_position.y > FELL_OUT_Y:
+		return false
+	var world := get_tree().get_first_node_in_group("world_root")
+	if world == null:
+		return false
+	global_position = world.surface_at(global_position.x, global_position.z) + Vector3.UP
+	velocity = Vector3.ZERO
+	speed = 0.0
+	return true
+
+
 func _physics_process(delta: float) -> void:
+	if _rescue_if_fallen():
+		return
 	var max_speed := float(def.get("max_speed", 15.0))
 	var acceleration := float(def.get("acceleration", 6.0))
 	var braking := float(def.get("braking", 12.0)) * _road_grip()

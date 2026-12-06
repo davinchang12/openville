@@ -85,10 +85,14 @@ func can_interact(_player: Node) -> bool:
 func interact(player: Node) -> void:
 	var world := get_tree().get_first_node_in_group("world_root")
 	GameState.say(Content.t("driver"), Content.t("carjacked"))
-	var taken: Node3D = world.spawn_taken_vehicle(vehicle_id, global_position, rotation.y)
-	queue_free()
+	# Leave the world before the replacement appears: for one physics step the two would
+	# overlap, and the drivable car could be pushed down through the road.
+	var spot := global_transform
 	remove_from_group("traffic")
 	remove_from_group("interactable")
+	get_parent().remove_child(self)
+	queue_free()
+	var taken: Node3D = world.spawn_taken_vehicle(vehicle_id, spot.origin, spot.basis.get_euler().y)
 	if taken:
 		player.enter_vehicle(taken)
 
