@@ -685,6 +685,16 @@ func _run() -> void:
 			on_right += 1
 	check(moved >= 10, "most cars are moving (%d/14)" % moved)
 	check(on_right >= 10, "cars keep to the right-hand lane (%d/14)" % on_right)
+	var signalled := 0
+	var braked := 0
+	for i in 40:
+		await frames(15)
+		for car in traffic_cars:
+			if is_instance_valid(car) and car.lights.signalling() != 0:
+				signalled += 1
+			if is_instance_valid(car) and car.lights.braking:
+				braked += 1
+	check(signalled > 0 and braked > 0, "traffic signals before turns and shows brake lights (%d, %d samples)" % [signalled, braked])
 	check(_main.minimap != null and _main.minimap.is_visible_in_tree(), "the minimap is on screen")
 	var mini: Control = _main.minimap
 	check(mini._roads.size() == _main.world_gen.roads.edges.size() and mini._houses.size() > 50, "the minimap knows every road and town building (%d roads, %d buildings)" % [mini._roads.size(), mini._houses.size()])
@@ -1059,6 +1069,37 @@ func _run() -> void:
 	check(travelled > 8.0, "scooter drove forward (%.1f m)" % travelled)
 	player.exit_vehicle()
 	check(player.vehicle == null and player.visible, "player got off")
+
+	print("== Vehicle lights & speedometer ==")
+	var lit_car := _first_vehicle("base.hatchback")
+	_main.terrain.build_near_now(lit_car.global_position)
+	player.global_position = lit_car.global_position + Vector3(1.5, 0, 0)
+	player.enter_vehicle(lit_car)
+	check(lit_car.lights.brake_glow() > 0.0 and lit_car.lights._reverse.size() == 2, "a car has brake lights (its tail lights) and reverse lights")
+	Input.action_press("move_forward")
+	await frames(60)
+	check(_main.hud._speed.visible and _main.hud._speed.text.ends_with(" mph"), "the speedometer shows while driving (%s)" % _main.hud._speed.text)
+	Input.action_press("move_left")
+	await frames(10)
+	check(lit_car.lights.signalling() == -1, "steering left blinks the left signal")
+	Input.action_release("move_left")
+	Input.action_release("move_forward")
+	Input.action_press("move_back")
+	await frames(5)
+	check(lit_car.lights.braking and lit_car.lights.brake_glow() >= lit_car.lights.BRAKE_GLOW, "braking lights up the brake lights")
+	var reversed := false
+	for i in 180:
+		await get_tree().physics_frame
+		if lit_car.speed < -0.5:
+			reversed = true
+			break
+	await _input_frames()
+	check(reversed and lit_car.lights._reverse[0].visible, "backing up turns the reverse lights on")
+	Input.action_release("move_back")
+	check(_main.hud.speed_text(10.0, "mph") == "22 mph" and _main.hud.speed_text(10.0, "km/h") == "36 km/h", "speed shows in the region's unit (10 m/s = 22 mph = 36 km/h)")
+	player.exit_vehicle()
+	await _input_frames()
+	check(not _main.hud._speed.visible, "and hides on foot")
 
 	print("== Curbs, riders & time ==")
 	_main.camera_rig.yaw = 0.0

@@ -272,6 +272,54 @@ func _world_shots(main: Node) -> void:
 		main.camera_rig.get_child(0).get_child(0).make_current()
 		main.wanted.clear()
 		await _wait(5)
+	# 08n: night drive: brake lights and the left signal on, the headlight beam ahead.
+	var night_car: Node3D = null
+	for v in get_tree().get_nodes_in_group("vehicle"):
+		if v.vehicle_id == "base.hatchback":
+			night_car = v
+	if night_car and night_car.get("lights"):
+		main.day_night.set_time(22.5)
+		for other in get_tree().get_nodes_in_group("vehicle"):
+			if other != night_car and other.global_position.distance_to(Vector3(2.8, 0, 30)) < 25.0:
+				other.global_position += Vector3(30, 0, 0)
+		for other in get_tree().get_nodes_in_group("traffic"):
+			if other.global_position.distance_to(Vector3(2.8, 0, 30)) < 40.0:
+				other.remove_from_group("traffic")
+				other.queue_free()
+		night_car.global_position = Vector3(2.8, 0.6, 30)
+		night_car.rotation.y = 0.0
+		main.player.global_position = night_car.global_position + Vector3(1.5, 0, 0)
+		main.player.enter_vehicle(night_car)
+		main.camera_rig.yaw = 0.0
+		main.camera_rig.snap_to_target()
+		Input.action_press("move_forward")
+		await _wait(100)
+		Input.action_release("move_forward")
+		Input.action_press("move_back")
+		Input.action_press("move_left")
+		await _wait(2)
+		var night_cam := Camera3D.new()
+		main.add_child(night_cam)
+		night_cam.global_position = night_car.global_transform * Vector3(-2.0, 1.5, 5.5)
+		night_cam.look_at(night_car.global_transform * Vector3(0, 0.6, -3.0))
+		night_cam.make_current()
+		await _wait(1)
+		# Freeze the lights on the signal's lit half of the blink (software rendering is slow
+		# enough that the real blink could land on either half).
+		night_car.lights.set_process(false)
+		for lamp in night_car.lights._left:
+			lamp.visible = true
+		for m in night_car.lights._brake_materials:
+			m.emission_energy_multiplier = night_car.lights.BRAKE_GLOW
+		await _shot("08n_night_lights")
+		Input.action_release("move_back")
+		Input.action_release("move_left")
+		night_car.lights.set_process(true)
+		night_cam.queue_free()
+		main.camera_rig.get_child(0).get_child(0).make_current()
+		main.player.exit_vehicle()
+		main.day_night.set_time(17.0)
+		await _wait(5)
 	main.phone.toggle()
 	main.phone._show("map")
 	await _wait(10)

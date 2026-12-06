@@ -3,6 +3,7 @@ extends AnimatableBody3D
 ## toward a target (slower in turns, zero when something is in the way) and can be taken over.
 
 const Humanoid := preload("res://core/humanoid.gd")
+const VehicleLights := preload("res://core/vehicle_lights.gd")
 
 var traffic: Node
 var vehicle_id := ""
@@ -22,6 +23,7 @@ var _blocked_by_player := 0.0
 var _complain_cooldown := 0.0
 var _stunned := 0.0
 var _engine: AudioStreamPlayer3D
+var lights: Node3D
 
 ## Patrol cars: drive with traffic; while the player is wanted they chase along the
 ## streets (lights flashing, siren on, through red lights), and close to the player they
@@ -56,6 +58,9 @@ func setup(p_traffic: Node, p_vehicle_id: String, p_def: Dictionary, from: Vecto
 	sync_to_physics = false
 	var model := Content.build_model(def.get("model", {}))
 	add_child(model)
+	lights = VehicleLights.new()
+	lights.setup(model, def)
+	model.add_child(lights)
 	var bounds: AABB = model.get_meta("aabb")
 	var shape := BoxShape3D.new()
 	shape.size = bounds.size
@@ -236,6 +241,8 @@ func _physics_process(delta: float) -> void:
 	_impatient = maxf(0.0, _impatient - delta)
 
 	var rate := 10.0 if target_speed < speed - 1.0 else 3.5
+	lights.braking = target_speed < speed - 0.5 or (speed < 0.3 and target_speed < 0.3)
+	lights.signal_dir = _upcoming_turn()
 	speed = move_toward(speed, target_speed, rate * delta)
 	if stop_at != INF:
 		speed = minf(speed, target_speed + 0.3)
@@ -248,6 +255,28 @@ func _physics_process(delta: float) -> void:
 	global_position += dir * step
 	var heading := atan2(-dir.x, -dir.z)
 	rotation.y = lerp_angle(rotation.y, heading, minf(1.0, 8.0 * delta))
+
+
+## Which way the next turn goes (-1 left, +1 right) once it is near, for the signals.
+func _upcoming_turn() -> int:
+	var first := -1
+	for k in mini(3, _turning.size()):
+		if _turning[k]:
+			first = k
+			break
+	if first < 0 or _waypoints[first].distance_to(global_position) > 25.0:
+		return 0
+	var after := first
+	while after < _turning.size() - 1 and _turning[after]:
+		after += 1
+	if after == 0:
+		return 0
+	var out := _waypoints[after] - _waypoints[after - 1]
+	var heading := -global_transform.basis.z
+	var cross := heading.x * out.z - heading.z * out.x
+	if absf(cross) < 0.3 * out.length():
+		return 0
+	return 1 if cross > 0.0 else -1
 
 
 ## True while we are on a straight lane approaching an intersection whose light is not ours.

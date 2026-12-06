@@ -30,6 +30,31 @@ weather come first because opening hours, events and police shifts all hang off 
 
 Also done along the way: `perf(render): occlusion culling behind buildings` (#20).
 
+## Phase R, real-world logic (before weapons)
+
+Asked for after playing: things should behave the way they would in real life. Weapons
+and robberies come after, because they lean on collisions, injuries and doors.
+
+R1. ✅ `feat(vehicles): lights and speedometer`: brake lights, reverse lights, turn signals
+    (traffic signals before its turns too), a headlight beam for your car at night,
+    speedometer in the region's unit.
+R2. `feat(vehicles): collisions and damage`: crashes slow you by how hard you hit, with
+    sound and a camera shake; poles, signs and bins get knocked over; cars dent, smoke,
+    burn and explode; flat tyres; repairs at a garage.
+R3. `feat(vehicles): suspension`: each wheel follows the ground, so curbs and bumps don't
+    snag the car and the body tilts with the road.
+R4. `feat(world): water is water`: cars and scooters stall and sink; you swim (stamina,
+    drowning).
+R5. `feat(people): hits and injuries`: pedestrians hit by a car are thrown and hurt (a
+    hit-and-run with witnesses is a crime); you get hurt by falls, crashes and being
+    thrown off a scooter.
+R6. `feat(vehicles): doors`: walk to the driver's door, open it, pull the driver out (who
+    may fight, flee or lock the doors); parked cars are locked: break a window, set off
+    the alarm; your own car also through the door.
+R7. `feat(buildings): homes`: a home of your own (safe, sleep, save), locked homes you can
+    break into (a crime), visible doors and simple interiors.
+R8. `feat(world): street life`: more building variety and street props you can bump into.
+
 ## Phase D, a world where anything goes
 
 Violence is GTA-style and semi-realistic: people stagger, fall and get up or stay down;

@@ -20,6 +20,8 @@ var _energy: ProgressBar
 ## Fuel gauge: only while driving, and only when it matters (low, filling up, or Tab).
 var _fuel: ProgressBar
 var _health: ProgressBar
+## Speedometer, bottom-right, while driving: "42 mph" (region "speed_unit": "mph" or "km/h").
+var _speed: Label
 ## Wanted stars, top-right under the money; they blink while no officer can see you.
 var _stars: Control
 var _blink := 0.0
@@ -137,6 +139,14 @@ func _ready() -> void:
 	root.add_child(_health)
 	GameState.health_changed.connect(func(_a: float) -> void: _health_time = 3.0)
 
+	_speed = _label("", 34, HORIZONTAL_ALIGNMENT_RIGHT)
+	_speed.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_speed.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_speed.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_speed.position += Vector2(-28, -70)
+	_speed.visible = false
+	root.add_child(_speed)
+
 	_stars = Control.new()
 	_stars.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	_stars.position += Vector2(-28 - STAR_STEP * 5, 128)
@@ -168,6 +178,9 @@ func _process(delta: float) -> void:
 	_fuel_time -= delta
 	var player := get_tree().get_first_node_in_group("player")
 	var car: Node = player.vehicle if player else null
+	_speed.visible = car != null
+	if car:
+		_speed.text = speed_text(car.speed, String(GameState.region().get("speed_unit", "km/h")))
 	if car and car.fuel_capacity > 0.0:
 		var ratio: float = car.fuel / car.fuel_capacity
 		_fuel.value = ratio * 100.0
@@ -247,6 +260,12 @@ func show_subtitle(speaker: String, text: String) -> void:
 func show_notice(text: String) -> void:
 	_notice.text = text
 	_notice_time = 2.5
+
+
+## m/s -> "42 mph" / "68 km/h".
+static func speed_text(metres_per_second: float, unit: String) -> String:
+	var factor := 2.23694 if unit == "mph" else 3.6
+	return "%d %s" % [roundi(absf(metres_per_second) * factor), unit]
 
 
 const STAR_STEP := 30.0
