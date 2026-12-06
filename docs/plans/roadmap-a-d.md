@@ -1,5 +1,9 @@
 # Roadmap: phases A to D
 
+What comes after Phase R, and where items 8 to 18 below now sit, is in
+`mechanics-parity.md`: the same items placed in milestones, measured against the
+genre's benchmark.
+
 Four phases after world phase 3. Each line is one PR: small, tested, with screenshots,
 merged once CI is green. Order is by dependency, not by phase letter: the calendar and
 weather come first because opening hours, events and police shifts all hang off them.

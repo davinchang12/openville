@@ -121,3 +121,4 @@ Prices are in dollars (`$4` hot dog, `$15` per delivery). Internally they are "c
 - [x] World phase 3: bridges, boats, vehicles that tilt with slopes (`docs/plans/world-phase-3.md`)
 - [x] Taxi fares, delivery runs out of town, saved jobs, touch controls, web build for GitHub Pages
 - [ ] Phases A to D: daily life, a world where anything goes (police, heists, military, weather, events), character models, community tools (`docs/plans/roadmap-a-d.md`)
+- [ ] Mechanical parity with the genre's benchmark, milestone by milestone, with a scorecard (`docs/plans/mechanics-parity.md`)
