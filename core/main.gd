@@ -48,6 +48,7 @@ var npc_root: Node3D
 var wanted: Node
 ## Police station, hospital: {role, name, pos, yaw} (see CityBuilder landmarks).
 var landmarks: Array = []
+var city_parks: Array = []
 var _cop_rng := RandomNumberGenerator.new()
 var day_night: Node
 var weather: Node3D
@@ -99,6 +100,7 @@ func _ready() -> void:
 	add_child(city)
 	shop_counters = city.get_meta("counters", [])
 	landmarks = city.get_meta("landmarks", [])
+	city_parks = city.get_meta("parks", [])
 	_build_shop_doors()
 	if region.has("world"):
 		_build_world()
@@ -150,6 +152,7 @@ func _ready() -> void:
 	if world_gen:
 		minimap.map_texture = ImageTexture.create_from_image(world_gen.map_image(256))
 		minimap.map_rect = world_gen.map_rect()
+		minimap.refine_map(world_gen)
 	hud.add_minimap(minimap)
 
 	jobs = JobsScript.new()

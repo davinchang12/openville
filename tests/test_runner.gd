@@ -585,6 +585,13 @@ func _run() -> void:
 	check(moved >= 10, "most cars are moving (%d/14)" % moved)
 	check(on_right >= 10, "cars keep to the right-hand lane (%d/14)" % on_right)
 	check(_main.minimap != null and _main.minimap.is_visible_in_tree(), "the minimap is on screen")
+	var mini: Control = _main.minimap
+	check(mini._roads.size() == _main.world_gen.roads.edges.size() and mini._houses.size() > 50, "the minimap knows every road and town building (%d roads, %d buildings)" % [mini._roads.size(), mini._houses.size()])
+	var fine_wait := 0
+	while mini._fine_task >= 0 and fine_wait < 1800:
+		await frames(30)
+		fine_wait += 30
+	check(mini.map_texture.get_width() == mini.FINE_MAP, "the sharper island picture is built in the background (%d px, %.1f s more)" % [mini.map_texture.get_width(), fine_wait / 60.0])
 	var victim: Node3D = get_tree().get_nodes_in_group("traffic")[0]
 	player.global_position = victim.global_position + Vector3(1.5, 0, 0)
 	victim.interact(player)

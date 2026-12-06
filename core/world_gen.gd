@@ -211,13 +211,6 @@ func map_image(resolution: int) -> Image:
 	if roads:
 		var to_pixel := func(x: float, z: float) -> Vector2:
 			return Vector2((x - origin.x + size * 0.5) / step, (z - origin.y + size * 0.5) / step)
-		for s in roads.settlements:
-			var c: Vector2 = to_pixel.call(s["center"].x, s["center"].y)
-			var r: float = s["radius"] / step
-			for py in range(int(c.y - r), int(c.y + r) + 1):
-				for px in range(int(c.x - r), int(c.x + r) + 1):
-					if Vector2(px, py).distance_to(c) <= r and px >= 0 and py >= 0 and px < resolution and py < resolution:
-						image.set_pixel(px, py, Color("a9a59a"))
 		for edge in roads.edges:
 			for p in edge["points"]:
 				var q: Vector2 = to_pixel.call(p.x, p.z)
