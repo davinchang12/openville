@@ -45,6 +45,11 @@ func _run() -> void:
 	var walkers := get_tree().get_nodes_in_group("npc").filter(func(n: Node) -> bool: return not n.is_in_group("police"))
 	check(walkers.size() == 24, "24 pedestrians spawned (%d)" % walkers.size())
 	check(get_tree().get_nodes_in_group("vehicle").size() == 4, "3 parked vehicles and a boat spawned")
+	var parked_high := 0.0
+	for parked in get_tree().get_nodes_in_group("vehicle"):
+		if not parked.water:
+			parked_high = maxf(parked_high, absf(parked.global_position.y - parked.home.origin.y))
+	check(parked_high < 0.05, "every parked vehicle stands on the road where it was put (furthest off: %.2f m)" % parked_high)
 
 	var said: Array = []
 	GameState.subtitle.connect(func(speaker, text): said.append([speaker, text]))
@@ -564,10 +569,18 @@ func _run() -> void:
 	wanted.last_seen = player.global_position
 	var deployed: Node3D = null
 	var chase_time := 0
-	while deployed == null and chase_time < 2400 and wanted.stars > 0:
+	# A patrol car averages about 8 m/s on a chase (15 on the straights, 6 through every
+	# junction) and may have 360 m to drive: across the grid both ways, after finishing the
+	# lane it is on. That is 45 s; the limit used to be 40, and runs took up to 38.
+	while deployed == null and chase_time < 3600 and wanted.stars > 0:
 		await frames(10)
 		chase_time += 10
 		wanted.unseen_time = 0.0  # the cars may need a while to get here
+		# Backup called in on foot while we wait sits it out too (it would get here first).
+		for c in get_tree().get_nodes_in_group("police"):
+			if c.get("backup") != null and not on_foot.has(c):
+				on_foot.append(c)
+				c.set_process(false)
 		for car in patrols:
 			if car._deploy_cool > 0.0:
 				deployed = car
@@ -786,8 +799,14 @@ func _run() -> void:
 		await frames(5)
 
 	print("== Traffic & minimap ==")
+	# The sections above cleared cars out of their way and took one. The street refills at
+	# one car every few seconds: wait for that, not for however many happened to be missing.
+	var refill := 0
+	while _main.traffic.cars().filter(func(c: Node) -> bool: return not c.police).size() < 14 and refill < 3600:
+		await frames(30)
+		refill += 30
 	var traffic_cars: Array = _main.traffic.cars().filter(func(c: Node) -> bool: return not c.police)
-	check(traffic_cars.size() == 14, "14 cars drive around Bayport (%d)" % traffic_cars.size())
+	check(traffic_cars.size() == 14, "14 cars drive around Bayport, refilled after %.0f s (%d)" % [refill / 60.0, traffic_cars.size()])
 	var starts := {}
 	for car in traffic_cars:
 		starts[car] = car.global_position

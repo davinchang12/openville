@@ -146,7 +146,10 @@ func _clear_line(from: Vector3, to: Vector3) -> bool:
 func _call_backup() -> void:
 	var active := 0
 	for cop in get_tree().get_nodes_in_group("police"):
-		if cop.state != "down":
+		# Officers on foot only. Patrol cars are "police" too (they see you and give chase),
+		# and counting them as responders meant two patrol cars used up the backup for two
+		# stars: nobody else ever came.
+		if cop.get("backup") != null and cop.state != "down":
 			active += 1
 	if active < RESPONDERS[stars]:
 		world.spawn_backup_cop(last_seen)
