@@ -256,5 +256,6 @@
 	"horn_sound": "sounds/horn_scooter.wav",
 	"engine_pitch": 1.0,
 	"fuel_capacity": 8,
-	"fuel_per_km": 0.4
+	"fuel_per_km": 0.4,
+	"toughness": 0.6
 }

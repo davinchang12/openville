@@ -590,6 +590,13 @@ func _run() -> void:
 	var other_home: Vector3 = other_patrol.global_position
 	watcher.global_position = junction + Vector3(-cell_size * 0.5, 0, 2.8)
 	other_patrol.global_position = Vector3(2000, 0, 2000)
+	# Nothing queued at the light in our lane (we'd crash into it now).
+	for car in traffic_node.cars():
+		if not car.police and car.global_position.distance_to(junction) < 45.0:
+			car.remove_from_group("traffic")
+			car.queue_free()
+	GameState.health = GameState.MAX_HEALTH
+	ride.repair()
 	ride.global_position = junction + Vector3(2.8, 0.6, 16)
 	ride.rotation.y = 0.0
 	player.enter_vehicle(ride)
@@ -617,6 +624,123 @@ func _run() -> void:
 	other_patrol.global_position = other_home
 	watcher.set_physics_process(true)
 	other_patrol.set_physics_process(true)
+	player.global_position = Vector3(2.5, 0, 22)
+	player.velocity = Vector3.ZERO
+	_main.terrain.build_near_now(player.global_position)
+	await frames(5)
+
+	print("== Crashes & damage ==")
+	var wreck_car := _first_vehicle("base.hatchback")
+	_main.terrain.build_near_now(wreck_car.global_position)
+	wreck_car.repair()
+	var lane_pos: Vector3 = wreck_car.global_position
+	var crash_heading: Vector3 = -wreck_car.global_transform.basis.z
+	var wall := StaticBody3D.new()
+	var wall_shape := CollisionShape3D.new()
+	wall_shape.shape = BoxShape3D.new()
+	wall_shape.shape.size = Vector3(6, 3, 1)
+	wall.add_child(wall_shape)
+	_main.add_child(wall)
+	wall.global_position = lane_pos + crash_heading * 14.0 + Vector3(0, 1.5, 0)
+	wall.look_at(wall.global_position + crash_heading, Vector3.UP)
+	player.global_position = lane_pos + Vector3(1.5, 0, 0)
+	player.enter_vehicle(wreck_car)
+	GameState.health = GameState.MAX_HEALTH
+	wreck_car.speed = 16.0
+	var hardest_hit := 0.0
+	Input.action_press("move_forward")
+	for i in 120:
+		await get_tree().physics_frame
+		hardest_hit = maxf(hardest_hit, wreck_car.last_impact)
+		if hardest_hit > 0.0 and i > 5:
+			break
+	Input.action_release("move_forward")
+	await frames(2)
+	check(hardest_hit > 10.0 and wreck_car.health < 100.0 and wreck_car.speed < 2.0, "a head-on crash stops the car and damages it (hit at %.1f m/s, health %.0f)" % [hardest_hit, wreck_car.health])
+	check(GameState.health < GameState.MAX_HEALTH, "and hurts the driver (%.0f health)" % GameState.health)
+	player.exit_vehicle()
+	wall.queue_free()
+	# Bins and signs get knocked over.
+	var bins := get_tree().get_nodes_in_group("prop")
+	check(bins.size() > 20, "the city has bins and sign posts to knock over (%d)" % bins.size())
+	var bin: RigidBody3D = bins.filter(func(b: Node) -> bool: return b.kind == "bin")[0]
+	# Stood in the road (the curb would stop the car first: suspension is the next step).
+	wreck_car.repair()
+	wreck_car.global_position = wreck_car.home.origin + Vector3(0, 0.6, 0)
+	wreck_car.global_transform.basis = wreck_car.home.basis
+	bin.global_position = wreck_car.global_position - wreck_car.global_transform.basis.z * 9.0 - Vector3(0, 0.6, 0)
+	var bin_home := bin.global_position
+	wreck_car.velocity = Vector3.ZERO
+	player.global_position = wreck_car.global_position + Vector3(1.5, 0, 0)
+	player.enter_vehicle(wreck_car)
+	wreck_car.speed = 9.0
+	Input.action_press("move_forward")
+	await frames(90)
+	Input.action_release("move_forward")
+	check(bin.knocked and bin.global_position.distance_to(bin_home) > 1.0, "driving into a bin knocks it flying (%.1f m)" % bin.global_position.distance_to(bin_home))
+	check(wreck_car.health > 95.0, "without much harm to the car (health %.0f)" % wreck_car.health)
+	check(absf(wreck_car.global_position.y - wreck_car.home.origin.y) < 1.0, "and the car stays on the road (y %.1f)" % wreck_car.global_position.y)
+	player.exit_vehicle()
+	# Smoke, fire, explosion.
+	wreck_car.speed = 0.0
+	wreck_car.set_condition(35.0)
+	await frames(2)
+	check(wreck_car.damage._smoke != null and wreck_car.damage._fire == null, "a beaten-up car smokes")
+	var bystander_npc: Node3D = get_tree().get_nodes_in_group("npc").filter(func(n: Node) -> bool: return not n.is_in_group("police"))[2]
+	bystander_npc.state = "walk"
+	bystander_npc.global_position = wreck_car.global_position + Vector3(3, 0, 0)
+	bystander_npc.set_process(false)  # stays put to watch the fire
+	player.global_position = wreck_car.global_position + Vector3(0, 0.2, 5.0)
+	GameState.health = GameState.MAX_HEALTH
+	wreck_car.health = 10.0
+	await frames(10)
+	check(wreck_car.damage._fire != null, "a wrecked-enough car catches fire")
+	var burn := 0
+	while not wreck_car.wrecked and burn < 600:
+		await frames(10)
+		burn += 10
+	check(wreck_car.wrecked and not wreck_car.can_interact(player), "and explodes, leaving a wreck you can't drive (%.1f s)" % (burn / 60.0))
+	check(bystander_npc.state == "down" and GameState.health < GameState.MAX_HEALTH, "the blast knocks people over and hurts you (%s, %.0f health; blast at %s, npc %.1f m, you %.1f m)" % [bystander_npc.state, GameState.health,
+		wreck_car.damage.last_blast, bystander_npc.global_position.distance_to(wreck_car.damage.last_blast), player.global_position.distance_to(wreck_car.damage.last_blast)])
+	bystander_npc.set_process(true)
+	# The wreck is far away, but you are standing where it would come back: not yet.
+	var wreck_far: Vector3 = wreck_car.home.origin + Vector3(0, 0, 300)
+	wreck_car.global_position = wreck_far
+	wreck_car._wrecked_for = wreck_car.TOW_AFTER
+	player.global_position = wreck_car.home.origin + Vector3(3, 0.2, 0)
+	_main.camera_rig.snap_to_target()
+	await frames(5)
+	check(wreck_car.wrecked and wreck_car.global_position.distance_to(wreck_far) < 0.5, "a wreck isn't towed home while you stand at its home")
+	player.global_position = Vector3(2.5, 0, 22) + Vector3(0, 0, -300)
+	_main.camera_rig.snap_to_target()
+	await frames(5)
+	check(not wreck_car.wrecked and wreck_car.global_position.distance_to(wreck_car.home.origin) < 0.5, "out of sight, the wreck is towed home, good as new")
+	# Repairs at the pumps.
+	var shop_pump: Vector3 = _main.gas_stations.pumps[0]
+	_main.terrain.build_near_now(shop_pump)
+	wreck_car.global_position = shop_pump + Vector3(0, 0.8, 0) + (_main.gas_stations.pumps[1] - shop_pump).normalized().cross(Vector3.UP) * 1.8
+	wreck_car.speed = 0.0
+	wreck_car.fuel = wreck_car.fuel_capacity
+	wreck_car.set_condition(60.0)
+	player.global_position = wreck_car.global_position + Vector3(1.5, 0.5, 0)
+	await frames(10)
+	player.enter_vehicle(wreck_car)
+	GameState.money = 200
+	await frames(30)
+	check(wreck_car.health == 100.0 and GameState.money == 160, "stopped at a pump with the tank full, the dents get fixed ($%d left)" % GameState.money)
+	# A vehicle with no tank at all (fuel_capacity 0, like a region's minibus) is fixed too.
+	var tank_size: float = wreck_car.fuel_capacity
+	wreck_car.fuel_capacity = 0.0
+	wreck_car.fuel = 0.0
+	wreck_car.set_condition(80.0)
+	await frames(30)
+	check(wreck_car.health == 100.0 and GameState.money == 140, "a vehicle without a fuel tank gets its dents fixed too ($%d left)" % GameState.money)
+	wreck_car.fuel_capacity = tank_size
+	wreck_car.fuel = tank_size
+	player.exit_vehicle()
+	wreck_car.global_position = wreck_car.home.origin
+	wreck_car.global_transform = wreck_car.home
+	GameState.health = GameState.MAX_HEALTH
 	player.global_position = Vector3(2.5, 0, 22)
 	player.velocity = Vector3.ZERO
 	_main.terrain.build_near_now(player.global_position)

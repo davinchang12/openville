@@ -18,6 +18,7 @@ var _mouse_idle := 10.0
 
 
 func _ready() -> void:
+	add_to_group("camera_rig")
 	_spring = SpringArm3D.new()
 	_spring.collision_mask = 1  # Only buildings/ground push the camera in, not people or cars.
 	_spring.margin = 0.2
@@ -53,9 +54,21 @@ func _unhandled_input(event: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
+## A jolt (a crash): 0..1, fades out in about half a second.
+func shake(strength: float) -> void:
+	_shake = maxf(_shake, strength)
+
+
+var _shake := 0.0
+
+
 func _process(delta: float) -> void:
 	if target == null:
 		return
+	if _camera:
+		_shake = maxf(0.0, _shake - delta * 2.0)
+		_camera.h_offset = randf_range(-1.0, 1.0) * _shake * 0.25
+		_camera.v_offset = randf_range(-1.0, 1.0) * _shake * 0.25
 	_mouse_idle += delta
 	var driving := target.is_in_group("vehicle")
 	var focus_point := target.global_position + Vector3.UP * (1.8 if driving else 1.5)

@@ -38,9 +38,12 @@ and robberies come after, because they lean on collisions, injuries and doors.
 R1. ✅ `feat(vehicles): lights and speedometer`: brake lights, reverse lights, turn signals
     (traffic signals before its turns too), a headlight beam for your car at night,
     speedometer in the region's unit.
-R2. `feat(vehicles): collisions and damage`: crashes slow you by how hard you hit, with
-    sound and a camera shake; poles, signs and bins get knocked over; cars dent, smoke,
-    burn and explode; flat tyres; repairs at a garage.
+R2. ✅ `feat(vehicles): collisions and damage`: crashes slow you by how hard you hit, with
+    sound and a camera shake, and hurt the driver; signs and bins get knocked over; cars
+    scuff, smoke, burn and explode, leaving a wreck that is towed home out of sight;
+    repairs at the gas station pumps; condition saved. Not in this PR: flat tyres (they
+    need wheels that exist on their own, so after R3) and poles that fall (they carry the
+    street's cables and lamps).
 R3. `feat(vehicles): suspension`: each wheel follows the ground, so curbs and bumps don't
     snag the car and the body tilts with the road.
 R4. `feat(world): water is water`: cars and scooters stall and sink; you swim (stamina,

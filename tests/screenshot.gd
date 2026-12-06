@@ -320,6 +320,58 @@ func _world_shots(main: Node) -> void:
 		main.player.exit_vehicle()
 		main.day_night.set_time(17.0)
 		await _wait(5)
+	# 08c: after a crash: a smoking car, a burnt-out wreck behind it, a bin knocked over.
+	var hurt_car: Node3D = null
+	var burnt: Node3D = null
+	for v in get_tree().get_nodes_in_group("vehicle"):
+		if v.vehicle_id == "base.hatchback":
+			hurt_car = v
+		elif v.vehicle_id == "bayport.taxi":
+			burnt = v
+	if hurt_car and burnt and hurt_car.get("damage"):
+		main.day_night.set_time(16.0)
+		# Everything moved for this shot goes back after it, so the shots that follow (the
+		# taxi's, the phone's) are taken from where they always were.
+		var hurt_car_was: Transform3D = hurt_car.global_transform
+		var burnt_was: Transform3D = burnt.global_transform
+		var player_was: Vector3 = main.player.global_position
+		var spot := Vector3(2.8, 0.6, 34)
+		for other in get_tree().get_nodes_in_group("traffic"):
+			if other.global_position.distance_to(spot) < 45.0:
+				other.remove_from_group("traffic")
+				other.queue_free()
+		# The hatchback is still rolling from the night drive above (you got out at speed):
+		# stop it, or it coasts out of the frame. Both cars go straight onto the road: a
+		# parked car does no physics, so one put down in the air would hang there.
+		hurt_car.speed = 0.0
+		hurt_car.velocity = Vector3.ZERO
+		var on_road := Vector3(spot.x, 0.0, spot.z)
+		hurt_car.global_position = on_road
+		hurt_car.rotation.y = 0.3
+		hurt_car.set_condition(25.0)
+		burnt.global_position = on_road + Vector3(-1.5, 0, 9)
+		burnt.rotation.y = 2.4
+		burnt.set_condition(0.0)
+		var tipped: Node3D = get_tree().get_nodes_in_group("prop")[0]
+		tipped.global_position = spot + Vector3(2.2, -0.3, -2.5)
+		tipped.knock(Vector3(4, 0, -2), tipped.global_position)
+		main.player.global_position = spot + Vector3(4.0, 0.2, 3.0)
+		var crash_cam := Camera3D.new()
+		main.add_child(crash_cam)
+		crash_cam.global_position = spot + Vector3(-4.5, 2.6, -8.0)
+		crash_cam.look_at(spot + Vector3(-0.5, 0.5, 3.5))
+		crash_cam.make_current()
+		await _wait(240)  # a few seconds: the smoke needs time to rise into a column
+		await _shot("08c_crash_damage")
+		crash_cam.queue_free()
+		main.camera_rig.get_child(0).get_child(0).make_current()
+		hurt_car.repair()
+		burnt.repair()
+		hurt_car.global_transform = hurt_car_was
+		burnt.global_transform = burnt_was
+		main.player.global_position = player_was
+		main.day_night.set_time(17.0)
+		await _wait(5)
 	main.phone.toggle()
 	main.phone._show("map")
 	await _wait(10)

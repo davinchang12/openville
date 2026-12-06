@@ -1,5 +1,11 @@
 extends CharacterBody3D
 const VehicleLights := preload("res://core/vehicle_lights.gd")
+const VehicleDamage := preload("res://core/vehicle_damage.gd")
+
+## Crashes: an impact (speed into whatever was hit) above this does damage.
+const CRASH_FROM := 2.5
+const CRASH_DAMAGE := 5.0       # health lost per m/s above CRASH_FROM (divided by "toughness")
+const HURT_DRIVER_FROM := 12.0  # m/s: hard enough to hurt whoever drives
 ## Arcade vehicle driven by values from its JSON definition:
 ## max_speed (m/s), acceleration, braking, steering. Models face -Z.
 
@@ -24,6 +30,19 @@ var fuel := 0.0
 var fuel_capacity := 0.0
 var _bob_time := 0.0
 var lights: Node3D
+## 100 = new, 0 = burnt out. Low health smokes, then burns, then explodes (VehicleDamage).
+var health := 100.0
+var wrecked := false
+var damage: Node3D
+## The hardest impact this physics frame (for tests and effects).
+var last_impact := 0.0
+var _crash_cool := 0.0
+## Where this vehicle belongs: a wreck is towed back here (new again) once nobody's
+## looking; a wrecked car the player took from traffic just disappears.
+var home := Transform3D()
+var _wrecked_for := 0.0
+const TOW_AFTER := 90.0
+const TOW_UNSEEN := 60.0  # m from the camera: far enough that nobody sees it go or come back
 
 
 func setup(p_vehicle_id: String, p_def: Dictionary, p_key: String) -> void:
@@ -33,7 +52,7 @@ func setup(p_vehicle_id: String, p_def: Dictionary, p_key: String) -> void:
 	add_to_group("vehicle")
 	add_to_group("interactable")
 	collision_layer = 4
-	collision_mask = 1 | 4
+	collision_mask = 1 | 4 | 8
 	floor_snap_length = 0.3
 	water = bool(def.get("water", false))
 	fuel_capacity = float(def.get("fuel_capacity", 0.0))
@@ -47,6 +66,9 @@ func setup(p_vehicle_id: String, p_def: Dictionary, p_key: String) -> void:
 		lights = VehicleLights.new()
 		lights.setup(model, def)
 		model.add_child(lights)
+	damage = VehicleDamage.new()
+	damage.setup(self, model)
+	add_child(damage)
 	var bounds: AABB = model.get_meta("aabb")
 	var shape := BoxShape3D.new()
 	shape.size = bounds.size
@@ -120,7 +142,58 @@ func display_name() -> String:
 
 
 func can_interact(_player: Node) -> bool:
-	return driver == null
+	return driver == null and not wrecked
+
+
+## Damage from outside (an explosion nearby, another car hitting us).
+func take_damage(amount: float) -> void:
+	if wrecked or amount <= 0.0:
+		return
+	health = maxf(0.0, health - amount)
+	if health <= 0.0:
+		damage.explode()
+
+
+func _ready() -> void:
+	home = global_transform
+
+
+## Health as saved: 0 means a wreck (no explosion on load).
+func set_condition(value: float) -> void:
+	health = clampf(value, 0.0, 100.0)
+	wrecked = health <= 0.0
+	damage.reset()
+	if wrecked and lights:
+		lights.visible = false
+		lights.set_process(false)
+
+
+func _tow_wreck(delta: float) -> void:
+	_wrecked_for += delta
+	if _wrecked_for < TOW_AFTER or driver != null:
+		return
+	var camera := get_viewport().get_camera_3d()
+	if camera and camera.global_position.distance_to(global_position) < TOW_UNSEEN:
+		return
+	if key.begins_with("taken:"):
+		queue_free()
+		return
+	# Nor may anyone be standing where it comes back: a new car would pop up in front of them.
+	if camera and camera.global_position.distance_to(home.origin) < TOW_UNSEEN:
+		return
+	_wrecked_for = 0.0
+	global_transform = home
+	speed = 0.0
+	velocity = Vector3.ZERO
+	fuel = fuel_capacity
+	repair()
+
+
+## Back to new: repaired, or put back at its spawn.
+func repair() -> void:
+	health = 100.0
+	wrecked = false
+	damage.reset()
 
 
 func interact(player: Node) -> void:
@@ -155,7 +228,13 @@ func _physics_process(delta: float) -> void:
 
 	var throttle := 0.0
 	var turn := 0.0
-	if driver:
+	_crash_cool -= delta
+	last_impact = 0.0
+	if health < 30.0:
+		max_speed *= 0.6  # the engine coughs and loses power
+	if wrecked:
+		_tow_wreck(delta)
+	elif driver:
 		throttle = Input.get_axis("move_back", "move_forward")
 		turn = Input.get_axis("move_right", "move_left")
 
@@ -198,6 +277,51 @@ func _physics_process(delta: float) -> void:
 	_lean(delta)
 	if driver == null and is_zero_approx(speed) and is_on_floor():
 		return  # Parked: skip physics work entirely.
+	var before := velocity
 	move_and_slide()
-	if is_on_wall():
-		speed *= 0.6
+	_crashes(before)
+
+
+## What we hit this frame, and how hard: the part of our velocity going into it.
+func _crashes(before: Vector3) -> void:
+	var hardest := 0.0
+	var hit: Object = null
+	var knocked: Array[Object] = []
+	for i in get_slide_collision_count():
+		var c := get_slide_collision(i)
+		var normal := c.get_normal()
+		if normal.y > 0.6:
+			continue  # the ground
+		var collider := c.get_collider()
+		if collider and collider.has_method("knock"):
+			# One slide can touch the same prop several times: it is still one hit.
+			if not knocked.has(collider):
+				knocked.append(collider)
+				collider.knock(before, c.get_position())
+				speed *= 0.9  # a bin or a sign barely slows a car down
+			continue
+		var impact := -Vector3(before.x, 0, before.z).dot(normal)
+		if impact > hardest:
+			hardest = impact
+			hit = collider
+	if hardest <= 0.5:
+		return
+	last_impact = hardest
+	var flat_speed := Vector2(before.x, before.z).length()
+	var head_on := clampf(hardest / maxf(flat_speed, 0.01), 0.0, 1.0)
+	# Glancing blows scrape along; head-on ones stop the car dead and bounce it back a bit.
+	speed = -speed * 0.15 if head_on > 0.8 else speed * (1.0 - 0.8 * head_on)
+	if hardest < CRASH_FROM or _crash_cool > 0.0:
+		return
+	_crash_cool = 0.4
+	var amount := (hardest - CRASH_FROM) * CRASH_DAMAGE / float(def.get("toughness", 1.0))
+	take_damage(amount)
+	if hit and hit != self and hit.has_method("take_damage"):
+		hit.take_damage(amount * 0.8)
+	Audio.play_at("sounds/crash.wav", global_position, clampf(-12.0 + hardest, -12.0, 6.0), randf_range(0.9, 1.1))
+	if driver:
+		var rig := get_tree().get_first_node_in_group("camera_rig")
+		if rig:
+			rig.shake(clampf(hardest / 20.0, 0.1, 1.0))
+		if hardest > HURT_DRIVER_FROM:
+			GameState.hurt((hardest - HURT_DRIVER_FROM) * 3.0)

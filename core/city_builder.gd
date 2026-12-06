@@ -126,6 +126,9 @@ static func build(cfg: Dictionary, avoid: Array[Vector3] = []) -> Node3D:
 	# Walk-in shops: {shop, item, hours, counter, clerk, door: Transform3D}.
 	var counters: Array[Dictionary] = []
 	root.set_meta("counters", counters)
+	# Knockable street props: {kind, pos, yaw}.
+	var props: Array[Dictionary] = []
+	root.set_meta("props", props)
 	# Park blocks (their grassy inner area), for the maps.
 	var parks: Array[Rect2] = []
 	root.set_meta("parks", parks)
@@ -194,7 +197,7 @@ static func build(cfg: Dictionary, avoid: Array[Vector3] = []) -> Node3D:
 					kit.push(StreetKit.at(Vector3(ix0 + inner * 0.5, CURB_HEIGHT, iz0 + inner * 0.5)))
 					kit.tower(Vector3(core - 0.5, rng.randf_range(14, 34), core - 0.5))
 					kit.pop()
-			_street_furniture(kit, rng, x0, z0, block, walk, avoid)
+			_street_furniture(kit, rng, x0, z0, block, walk, avoid, props, counters)
 			root.add_child(batch.build_with_far("Block_%d_%d" % [ix, iz], DETAIL_RANGE))
 			var occ := kit.build_occluder()
 			if occ:
@@ -384,7 +387,11 @@ static func _clear_of(pos: Vector3, avoid: Array[Vector3], radius: float) -> boo
 
 ## Power poles and cables along the south and west edges, trees along the north and east
 ## edges, and scooters parked at the curb.
-static func _street_furniture(kit: StreetKit, rng: RandomNumberGenerator, x0: float, z0: float, block: float, walk: float, avoid: Array[Vector3]) -> void:
+static func _street_furniture(kit: StreetKit, rng: RandomNumberGenerator, x0: float, z0: float, block: float, walk: float, avoid: Array[Vector3], props: Array[Dictionary] = [], counters: Array[Dictionary] = []) -> void:
+	# Props keep clear of the walk-in shops' doors.
+	var doors: Array[Vector3] = []
+	for c in counters:
+		doors.append((c["door"] as Transform3D).origin)
 	var h := CURB_HEIGHT
 	var edges := [
 		{"from": Vector3(x0 + 3, h, z0 + 0.5), "to": Vector3(x0 + block - 3, h, z0 + 0.5), "facade": Vector3(0, 0, walk - 0.5)},
@@ -405,12 +412,22 @@ static func _street_furniture(kit: StreetKit, rng: RandomNumberGenerator, x0: fl
 			kit.pole_cables(poles[k], poles[k + 1], across)
 		for p in poles:
 			kit.street_lamp(p, -(edge["facade"] as Vector3).normalized())
+		# Bins between the poles, a step in from the curb.
+		var inward := (edge["facade"] as Vector3).normalized()
+		for t in [0.25, 0.75]:
+			var spot := a.lerp(b, t) + inward * 0.6
+			if _clear_of(spot, avoid, 2.0) and _clear_of(spot, doors, 4.5):
+				props.append({"kind": "bin", "pos": spot, "yaw": fposmod(spot.x * 37.0 + spot.z * 11.0, 360.0)})  # not rng: keeps the city's layout
 		var drops := int(kit.style.get("service_drops", 2))
 		for p in poles:
 			for k in drops:
 				var target: Vector3 = p + edge["facade"] + along * rng.randf_range(-4.0, 4.0)
 				target.y = rng.randf_range(4.4, 5.4)
 				kit.cable(p + Vector3(0, 7.0, 0), target, 0.4, 0.02)
+	# A sign post at the block's corner by the crossing.
+	var corner := Vector3(x0 + 1.2, h, z0 + 1.2)
+	if _clear_of(corner, avoid, 2.0) and _clear_of(corner, doors, 4.5):
+		props.append({"kind": "sign", "pos": corner, "yaw": 45.0})
 	# Trees near the curb on the other two edges.
 	for k in 3:
 		var tree_spots := [Vector3(x0 + 8 + k * 12, h, z0 + block - 1.0), Vector3(x0 + block - 1.0, h, z0 + 8 + k * 12)]
