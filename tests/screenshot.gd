@@ -195,6 +195,32 @@ func _world_shots(main: Node) -> void:
 	cam.look_at(gate + out_dir * 80.0)
 	await _wait(10)
 	await _shot("10b_city_exit")
+	# 10d: traffic on the highway, seen from the roadside.
+	if main.highway:
+		var lane: PackedVector3Array = main.highway.lane_points(1, true)
+		var stand: Vector3 = lane[mini(40, lane.size() - 1)]
+		main.player.global_position = stand + Vector3(0, 1, 0)
+		main.terrain.build_near_now(stand)
+		for i in 2400:
+			await get_tree().physics_frame
+			var close := 0
+			for car in main.highway.cars():
+				if car.global_position.distance_to(stand) < 45.0:
+					close += 1
+			if close >= 1 and i > 120:
+				break
+		var nearest: Node3D = null
+		for car in main.highway.cars():
+			if nearest == null or car.global_position.distance_to(stand) < nearest.global_position.distance_to(stand):
+				nearest = car
+		if nearest:
+			var dir: Vector3 = (nearest.global_position - stand)
+			dir.y = 0.0
+			dir = dir.normalized()
+			cam.global_position = stand + Vector3(-dir.z, 0, dir.x) * 9.0 + Vector3(0, 2.5, 0)
+			cam.look_at(nearest.global_position + Vector3(0, 1.0, 0))
+			await _wait(2)
+			await _shot("10d_highway_traffic")
 	# 11-12: each town from the air and from its main street; 13: a village.
 	var shots := 0
 	for town in net.settlements:
