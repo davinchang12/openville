@@ -508,7 +508,13 @@ func _run() -> void:
 	phone.toggle()
 	check(not phone.visible, "P closes the phone")
 	var jobs: Node = _main.jobs
-	check(jobs.offers.size() == 3, "the jobs app offers 3 deliveries (%d)" % jobs.offers.size())
+	check(jobs.offers.size() == 4, "the jobs app offers 3 deliveries in town and 1 out of town (%d)" % jobs.offers.size())
+	var far_offer: Dictionary = jobs.offers[3]
+	var far_town := ""
+	for s in net.settlements:
+		if Vector2(far_offer["dropoff"].x, far_offer["dropoff"].z).distance_to(s["center"]) < s["radius"]:
+			far_town = s["name"]
+	check(far_offer["distance"] >= 600.0 and far_town != "" and far_town in String(far_offer["to"]), "the out-of-town job goes to %s (%s, %d m, %s)" % [far_town, far_offer["to"], int(far_offer["distance"]), GameState.format_money(far_offer["reward"])])
 	var offer: Dictionary = jobs.offers[0]
 	jobs.accept(0)
 	check(not jobs.active.is_empty() and jobs.parcel_node() != null and jobs.dropoff_node() != null, "accepting a job puts a parcel and a drop-off in the city")
@@ -532,7 +538,23 @@ func _run() -> void:
 	player.global_position = jobs.dropoff_node().global_position + Vector3(-1.0, 0, 0)
 	await frames(20)
 	check(GameState.money == money_before + int(offer["reward"]), "delivering to the job's drop-off pays the job (+%s)" % GameState.format_money(int(offer["reward"])))
-	check(jobs.active.is_empty() and jobs.completed == 1 and jobs.offers.size() == 3, "the job is done and new offers appear")
+	check(jobs.active.is_empty() and jobs.completed == 1 and jobs.offers.size() == 4, "the job is done and new offers appear")
+	# The out-of-town run, start to finish.
+	jobs.accept(3)
+	var far_job: Dictionary = jobs.active
+	player.global_position = jobs.parcel_node().global_position + Vector3(-1.0, 0, 0)
+	player.update_focus()
+	player.focus.interact(player)
+	money_before = GameState.money
+	var far_drop: Vector3 = jobs.dropoff_node().global_position
+	_main.terrain.build_near_now(far_drop)
+	player.global_position = far_drop + Vector3(-1.0, 0.5, 0)
+	await frames(30)
+	check(GameState.money == money_before + int(far_job["reward"]), "delivering out of town pays the job (+%s)" % GameState.format_money(int(far_job["reward"])))
+	player.global_position = Vector3(2.5, 0, 22)
+	player.velocity = Vector3.ZERO
+	_main.terrain.build_near_now(player.global_position)
+	await frames(5)
 
 	print("== Buy & eat ==")
 	var cart := _first_item("bayport.hotdog_cart")

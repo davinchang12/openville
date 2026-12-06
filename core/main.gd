@@ -127,7 +127,10 @@ func _ready() -> void:
 	jobs = JobsScript.new()
 	jobs.name = "Jobs"
 	add_child(jobs)
-	jobs.setup(self, city.get_meta("shops", [] as Array[Dictionary]))
+	var out_of_town: Array[Dictionary] = []
+	if settlements:
+		out_of_town = settlements.get_meta("destinations")
+	jobs.setup(self, city.get_meta("shops", [] as Array[Dictionary]), out_of_town)
 
 	phone = PhoneScript.new()
 	phone.name = "Phone"

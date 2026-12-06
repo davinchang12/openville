@@ -19,12 +19,15 @@ const SHOP_DEPTH := 12.0
 ## Returns a node holding every settlement (each child has "buildings" and "shops" counts
 ## as meta). Its "vendor_spots" meta lists
 ## {item, pos, yaw, key} for the caller to spawn, its "buildings" meta every footprint as
-## {center: Vector2, radius, settlement}.
+## {center: Vector2, radius, settlement}, its "destinations" meta every delivery spot as
+## {name (shop, or "" for a house), place (settlement), pos}.
 static func build(net: RefCounted, style: Dictionary, vendors: Array, seed_value: int) -> Node3D:
 	var root := Node3D.new()
 	root.name = "Settlements"
 	var vendor_spots: Array[Dictionary] = []
 	var buildings: Array[Dictionary] = []
+	# Places a delivery can go: {name, place, pos} in front of a town shop or village house.
+	var destinations: Array[Dictionary] = []
 	var gate_count: int = net.nodes.size() - net.settlements.size()
 	var shop_names: Array = style.get("shop_names", ["SHOP"])
 	var name_index := 7
@@ -62,6 +65,8 @@ static func build(net: RefCounted, style: Dictionary, vendors: Array, seed_value
 						kit.push(StreetKit.at(Vector3(facade.x, h, facade.z), rad_to_deg(atan2(s.x, s.z))))
 						kit.ruko(SHOP_WIDTH, rng.randi_range(2, 3), String(shop_names[name_index % shop_names.size()]))
 						kit.pop()
+						var front: Vector3 = spot["pos"] + s * (net.HALF_WIDTH + 2.4)
+						destinations.append({"name": String(shop_names[name_index % shop_names.size()]), "place": town["name"], "pos": Vector3(front.x, h + 0.12, front.z)})
 						name_index += 1
 						shops += 1
 						_claim(placed, facade, s, SHOP_WIDTH, SHOP_DEPTH)
@@ -85,6 +90,8 @@ static func build(net: RefCounted, style: Dictionary, vendors: Array, seed_value
 						kit.push(StreetKit.at(Vector3(facade.x, h, facade.z), rad_to_deg(atan2(s.x, s.z))))
 						kit.house(w, d, 1 if rng.randf() < 0.65 else 2)
 						kit.pop()
+						var door: Vector3 = facade - s * 2.0
+						destinations.append({"name": "", "place": town["name"], "pos": Vector3(door.x, h, door.z)})
 						_claim(placed, facade, s, w, d)
 					along += rng.randf_range(15.0, 19.0)
 			# Lamps on the right-hand side, and the name sign where the road comes in.
@@ -134,6 +141,7 @@ static func build(net: RefCounted, style: Dictionary, vendors: Array, seed_value
 		node.set_meta("shops", shops)
 		root.add_child(node)
 	root.set_meta("vendor_spots", vendor_spots)
+	root.set_meta("destinations", destinations)
 	root.set_meta("buildings", buildings)
 	return root
 
