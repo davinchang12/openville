@@ -22,6 +22,10 @@ var high_quality := true
 var night := 0.0
 
 var _cache: Dictionary = {}
+## Road surfaces, which turn glossy and darker in the rain (see set_wet()).
+var _roads: Array[StandardMaterial3D] = []
+var _road_colors: Dictionary = {}  # material -> dry albedo
+var wet := 0.0
 var _textures: Dictionary = {}
 var _windows: Array[StandardMaterial3D] = []
 var _lamps: Array[StandardMaterial3D] = []
@@ -65,6 +69,8 @@ func get_material(color: Color, kind: String) -> StandardMaterial3D:
 			m.albedo_texture = noise_texture("asphalt", 512, 0.08, false)
 			_normal(m, "asphalt_n", 0.15, 0.6)
 			m.roughness = 0.95
+			_roads.append(m)
+			_road_colors[m] = color
 		"glass":
 			m.metallic = 0.75 if high_quality else 0.3
 			m.roughness = 0.06 if high_quality else 0.25
@@ -110,6 +116,17 @@ func _normal(m: StandardMaterial3D, texture_name: String, frequency: float, stre
 
 
 ## Windows glow warmly at night; lamps get brighter.
+## Rain on the roads: 0 dry, 1 soaked (darker and glossier).
+func set_wet(amount: float) -> void:
+	amount = clampf(amount, 0.0, 1.0)
+	if absf(amount - wet) < 0.01:
+		return
+	wet = amount
+	for m in _roads:
+		m.roughness = lerpf(0.95, 0.35, wet)
+		m.albedo_color = (_road_colors[m] as Color).darkened(wet * 0.3)
+
+
 func set_night(amount: float) -> void:
 	night = clampf(amount, 0.0, 1.0)
 	_apply_night()

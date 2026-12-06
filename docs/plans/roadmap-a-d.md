@@ -1,0 +1,68 @@
+# Roadmap: phases A to D
+
+Four phases after world phase 3. Each line is one PR: small, tested, with screenshots,
+merged once CI is green. Order is by dependency, not by phase letter: the calendar and
+weather come first because opening hours, events and police shifts all hang off them.
+
+## Data shapes first
+
+- **Calendar** (`GameState.date`): day count since the start, so a save knows the date;
+  day of week, month and season derive from it. Time of day stays where it is.
+- **Weather** (`Weather` node): one current state (clear, cloudy, rain, storm, fog) with a
+  0–1 intensity, changing on a seeded schedule per region climate. Everything that cares
+  (sky, road grip, NPCs, events) reads it; nothing else owns weather.
+- **Heat** (`Wanted` node): 0–5 stars plus a "last seen" position. Crimes add heat with a
+  witness check; police and later the military respond by star level.
+- **Health** (`GameState.health`): player and NPCs; zero means "wasted": wake at the
+  nearest hospital minus a fee. Arrested means "busted": wake at the police station
+  minus a fine.
+
+## Phase B, daily life (with the calendar and weather foundation)
+
+1. `feat(world): calendar and weather`: date and day of week on the phone, weather
+   states with rain, fog and storms, wet roads lose grip, saved with the game.
+2. `feat(shops): opening hours and shops you can walk into`: hours from region data,
+   shutters down when closed, a counter inside where you buy (snacks, drinks, clothes).
+3. `feat(vehicles): fuel and gas stations`: cars burn fuel, stations in the city and
+   the towns, refuel by stopping at a pump.
+4. `feat(life): rent a room`: a motel room to sleep (skip to morning) and save.
+5. `feat(traffic): traffic tickets`: running a red light or speeding near a police car
+   costs a fine.
+
+## Phase D, a world where anything goes
+
+Violence is GTA-style and semi-realistic: people stagger, fall and get up or stay down;
+no gore.
+
+6. `feat(combat): fists`: punch, NPCs react (flee, fight back, call the police).
+7. `feat(police): wanted level`: stars, patrol cars respond, chase, bust, lose them out
+   of sight; hospital and police station respawns.
+8. `feat(combat): weapons`: a gun store with opening hours; pistol and ammo; aiming.
+9. `feat(crime): robberies`: hold up a shop's register for cash and heat.
+10. `feat(crime): heists`: a planned bank job in steps (scout, gear, getaway car,
+    vault, escape) with a big payout.
+11. `feat(police): military`: at 5 stars, roadblocks and army trucks.
+12. `feat(world): random events`: street encounters (a fender-bender, a mugging, a
+    broken-down car, a street performer).
+13. `feat(world): events calendar`: festivals and markets on dates, with crowds and
+    stalls.
+
+## Phase A, characters and models
+
+14. `feat(models): .glb support with polygon budgets`: content can reference a glTF
+    model; the validator rejects models over the budget for their kind.
+15. `feat(people): character models and animations`: CC0 humanoids with walk, run,
+    sit, drive and fall animations, replacing the block people.
+
+## Phase C, community
+
+16. `docs: contributing guide and templates`: step by step for items, vehicles,
+    models and regions.
+17. `feat(tools): OpenStreetMap import`: turn a user-supplied `.osm` extract into a
+    region's road layout (data stays ODbL with attribution).
+18. `feat(save): world export and import`: share a world (region plus save) as one
+    file.
+
+## Not planned
+
+Multiplayer (each player owns their world locally).

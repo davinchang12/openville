@@ -167,6 +167,20 @@ func _run() -> void:
 func _world_shots(main: Node) -> void:
 	var gen = main.world_gen
 	var net = gen.roads
+	# 08r: a rainy afternoon in Bayport, wet streets.
+	if main.get("weather"):
+		main.weather.forced = "rain"
+		main.weather.wet = 1.0
+		main.weather._cloud = 0.8
+		main.weather._rain = 0.7
+		main.weather._fog = 0.35
+		main.day_night.set_time(15.0)
+		await _wait(30)
+		await _shot("08r_rain")
+		main.weather.forced = ""
+		main.weather.wet = 0.0
+		main.day_night.set_time(17.0)
+		await _wait(5)
 	main.phone.toggle()
 	main.phone._show("map")
 	await _wait(10)

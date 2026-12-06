@@ -113,21 +113,11 @@ Prices are in dollars (`$4` hot dog, `$15` per delivery). Internally they are "c
 
 - [x] v0.1: city grid, walking, vehicles, NPCs, data-driven items, delta saves, tests
 - [x] v0.2: semi-realistic look with quality tiers, shophouse generator, day/night, animated people, riders on scooters, no-inventory/no-prompt interactions, Bayport as the default city
-- [ ] Touch controls + web export published on itch.io / GitHub Pages
 - [x] v0.3: traffic that keeps to the region's driving side, taking cars from traffic, GTA-style minimap
 - [x] v0.4: sound (engines, horns, footsteps, day/night ambience, cash), traffic lights with per-region compliance, drivers who honk and complain
 - [x] v0.5: pedestrians crossing at zebra crossings on red (cars yield), in-game phone with a city map and delivery jobs
-- [x] World phase 1: generated island (mountains, hills, rivers, swamps, beaches, small islands), streaming terrain with threaded detail tiles, sea, forests and palms, island map in the minimap and phone
-- [x] World phase 2: villages and small towns, highways between them, traffic between towns (`docs/plans/world-phase-2.md`)
+- [x] World phase 1: generated island (mountains, hills, rivers, swamps, beaches, small islands), streaming terrain, sea, forests
+- [x] World phase 2: towns, villages, highways and traffic between them (`docs/plans/world-phase-2.md`)
 - [x] World phase 3: bridges, boats, vehicles that tilt with slopes (`docs/plans/world-phase-3.md`)
-- [ ] Web version on GitHub Pages / itch.io (needs Pages enabled in the repo settings)
-- [x] Taxi fares in the city and out to the towns; delivery runs out of town
-- [x] Touch controls; the web build publishes to GitHub Pages
-- [ ] More jobs (food delivery), shops you can enter
-- [ ] Shop opening hours from region data
-- [ ] Real character models and animations (CC0 assets)
-- [ ] More verbs: sit, push carts, work shifts, rent a room
-- [ ] `.glb` model support with automatic polygon budget checks
-- [ ] Hand-authored region maps (OpenStreetMap import as a starting point, respecting ODbL)
-- [ ] Second region by a local contributor
-- [ ] World export/import
+- [x] Taxi fares, delivery runs out of town, saved jobs, touch controls, web build for GitHub Pages
+- [ ] Phases A to D: daily life, a world where anything goes (police, heists, military, weather, events), character models, community tools (`docs/plans/roadmap-a-d.md`)

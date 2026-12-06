@@ -112,7 +112,7 @@ func _process(delta: float) -> void:
 	_corner_time -= delta
 	_corner.modulate.a = clampf(_corner_time, 0.0, 1.0)
 	if _corner.modulate.a > 0.0 and day_night:
-		_clock.text = day_night.clock_text()
+		_clock.text = "%s  %s" % [day_night.date_text(), day_night.clock_text()]
 
 	var energy := GameState.energy
 	if absf(energy - _last_energy) > 0.01:

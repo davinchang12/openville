@@ -85,7 +85,7 @@ func _process(_delta: float) -> void:
 	if not visible:
 		return
 	if world and world.day_night:
-		_clock.text = world.day_night.clock_text()
+		_clock.text = "%s  %s · %s" % [world.day_night.clock_text(), world.day_night.date_text(), world.weather.label() if world.get("weather") else ""]
 	_money.text = GameState.format_money(GameState.money)
 
 

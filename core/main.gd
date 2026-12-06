@@ -15,6 +15,7 @@ const NpcScript := preload("res://core/npc.gd")
 const CameraRigScript := preload("res://core/camera_rig.gd")
 const HudScript := preload("res://core/hud.gd")
 const DayNightScript := preload("res://core/day_night.gd")
+const WeatherScript := preload("res://core/weather.gd")
 const TrafficScript := preload("res://core/traffic.gd")
 const MinimapScript := preload("res://core/minimap.gd")
 const JobsScript := preload("res://core/jobs.gd")
@@ -40,6 +41,7 @@ var hud: CanvasLayer
 var dynamic_root: Node3D
 var npc_root: Node3D
 var day_night: Node
+var weather: Node3D
 var traffic: Node3D
 var minimap: Control
 var jobs: Node
@@ -211,8 +213,13 @@ func _setup_environment() -> void:
 	day_night = DayNightScript.new()
 	day_night.name = "DayNight"
 	add_child(day_night)
+	day_night.start_date = String(region.get("start_date", day_night.start_date))
 	day_night.setup(sun, sky_material, env)
 	day_night.set_time(float(region.get("start_time", 16.5)))
+	weather = WeatherScript.new()
+	weather.name = "Weather"
+	add_child(weather)
+	weather.setup(day_night, region)
 
 
 ## The island around the city: terrain streaming in around the player, and the sea.
@@ -429,6 +436,7 @@ func build_save_data() -> Dictionary:
 		"player": {"pos": _vec_to_array(player.global_position), "rot": rad_to_deg(player.facing())},
 		"stats": GameState.stats_to_dict(),
 		"time_of_day": snappedf(day_night.time_of_day, 0.01),
+		"day": day_night.day,
 		"world": {"removed": removed, "added": added, "vehicles": vehicle_states},
 		"job": jobs.to_dict(),
 	}
@@ -480,6 +488,7 @@ func load_game() -> bool:
 	camera_rig.snap_to_target()
 	GameState.stats_from_dict(data.get("stats", {}))
 	jobs.restore(data.get("job", {}))
+	day_night.day = int(data.get("day", 0))
 	if data.has("time_of_day"):
 		day_night.set_time(float(data["time_of_day"]))
 	GameState.notify(Content.t("loaded"))

@@ -312,5 +312,13 @@
 				18
 			]
 		}
+	},
+	"start_date": "2027-06-01",
+	"climate": {
+		"clear": 5,
+		"cloudy": 3,
+		"rain": 2,
+		"storm": 0.6,
+		"fog": 1
 	}
 }

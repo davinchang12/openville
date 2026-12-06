@@ -85,6 +85,12 @@ func _sail(delta: float, forward: Vector3) -> void:
 	_model.rotation.z = sin(_bob_time * 0.9) * 0.03
 
 
+## 1 on a dry road, less in the wet (see Weather.grip()).
+func _road_grip() -> float:
+	var weather := get_tree().get_first_node_in_group("weather")
+	return weather.grip() if weather else 1.0
+
+
 ## Ease the model toward the slope under the vehicle.
 func _lean(delta: float) -> void:
 	if not is_on_floor():
@@ -113,7 +119,7 @@ func interact(player: Node) -> void:
 func _physics_process(delta: float) -> void:
 	var max_speed := float(def.get("max_speed", 15.0))
 	var acceleration := float(def.get("acceleration", 6.0))
-	var braking := float(def.get("braking", 12.0))
+	var braking := float(def.get("braking", 12.0)) * _road_grip()
 	var steering := float(def.get("steering", 2.0))
 
 	var throttle := 0.0
@@ -133,7 +139,7 @@ func _physics_process(delta: float) -> void:
 		speed = move_toward(speed, 0.0, acceleration * 0.4 * delta)
 
 	# Steering only bites when moving, and flips when reversing (like a real car).
-	var grip := clampf(absf(speed) / 4.0, 0.0, 1.0)
+	var grip := clampf(absf(speed) / 4.0, 0.0, 1.0) * _road_grip()
 	rotation.y += turn * steering * grip * signf(speed) * delta
 
 	_update_engine_sound(max_speed)
