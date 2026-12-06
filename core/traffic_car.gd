@@ -21,6 +21,8 @@ var _waypoints: Array[Vector3] = []
 var _turning: Array[bool] = []
 var _stuck := 0.0
 var _impatient := 0.0
+## The group of cars it shares the road with (a highway car's is its own).
+var _among: StringName = &"traffic"
 var _blocked_by_player := 0.0
 var _complain_cooldown := 0.0
 var _stunned := 0.0
@@ -373,7 +375,8 @@ func _blocked() -> bool:
 	var forward := -global_transform.basis.z
 	var origin := global_position
 	var look := 6.0 + speed * 0.9
-	for car in traffic.cars():
+	var far := _strip_end(origin, forward, look)
+	for car in Nearby.along(_among, origin, far, 1.9):
 		if car != self and _ahead(origin, forward, car.global_position, look):
 			return true
 	var player := get_tree().get_first_node_in_group("player") as Node3D
@@ -382,10 +385,18 @@ func _blocked() -> bool:
 		if _ahead(origin, forward, p, look):
 			return true
 	# Pedestrians on the road (crossing at a zebra).
-	for npc in get_tree().get_nodes_in_group("npc"):
+	for npc in Nearby.along(&"npc", origin, far, 1.9):
 		if npc.global_position.y < 0.1 and _ahead(origin, forward, npc.global_position, look):
 			return true
 	return false
+
+
+## Where the strip that `_ahead` accepts ends, along the ground: everyone it accepts is
+## within 1.9 m of the line from `origin` to here. (`distance` is measured along the car,
+## which on a hill is longer along the ground.)
+static func _strip_end(origin: Vector3, forward: Vector3, distance: float) -> Vector3:
+	var level := Vector3(forward.x, 0.0, forward.z)
+	return origin + level * (distance / maxf(level.length_squared(), 0.25))
 
 
 static func _ahead(origin: Vector3, forward: Vector3, point: Vector3, distance: float) -> bool:

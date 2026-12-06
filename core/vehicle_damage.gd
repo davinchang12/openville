@@ -208,7 +208,7 @@ func explode() -> void:
 				GameState.hurt(80.0 * (1.0 - d / BLAST_RADIUS))  # in another car: shaken, not thrown
 			elif d < BLAST_RADIUS:
 				_blast(player, 80.0 * (1.0 - d / BLAST_RADIUS), where)
-	for npc in get_tree().get_nodes_in_group("npc"):
+	for npc in Nearby.around(&"npc", where, BLAST_RADIUS):
 		var d: float = npc.global_position.distance_to(where)
 		if d < BLAST_RADIUS and npc.visible and npc.has_method("struck"):
 			_blast(npc, 220.0 * (1.0 - d / BLAST_RADIUS), where)

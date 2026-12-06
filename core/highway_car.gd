@@ -16,6 +16,7 @@ func setup_route(highway: Node, vehicle: String, vehicle_def: Dictionary, edge: 
 	setup(highway, vehicle, vehicle_def, Vector2i.ZERO, Vector2i.ZERO, pos, p_cruise)
 	remove_from_group("traffic")
 	add_to_group("highway_traffic")
+	_among = &"highway_traffic"
 
 
 func _start(_from: Vector2i, _to: Vector2i, pos: Vector3) -> void:
