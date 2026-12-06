@@ -182,6 +182,15 @@ func _world_shots(main: Node) -> void:
 	cam.look_at(ahead + Vector3(0, 1.0, 0))
 	await _wait(10)
 	await _shot("10_road_country")
+	# 10b: leaving Bayport: the city street runs out onto the highway.
+	var exit: PackedVector3Array = net.edges[0]["points"]
+	var gate: Vector3 = exit[0]
+	var out_dir := (exit[6] - gate).normalized()
+	main.terrain.build_near_now(gate)
+	cam.global_position = gate - out_dir * 30.0 + Vector3(0, 6.0, 0)
+	cam.look_at(gate + out_dir * 80.0)
+	await _wait(10)
+	await _shot("10b_city_exit")
 	# 11: a town from the air.
 	var town: Dictionary = net.settlements[0]
 	var c := Vector3(town["center"].x, town["height"], town["center"].y)

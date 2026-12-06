@@ -119,6 +119,32 @@ func _run() -> void:
 	var exit: Vector3 = net.edges[0]["points"][0]
 	check(absf(exit.y) < 0.01 and gen.city_rect.grow(1.0).has_point(Vector2(exit.x, exit.z)), "roads leave the city level with its streets (y=%.2f)" % exit.y)
 	check(worst_fit < 0.05, "the ground follows every road (worst gap %.3f m)" % worst_fit)
+	# Drive a car down a straight stretch of country road, far from the city.
+	var stretch := _straight_stretch(net, gen)
+	check(stretch.size() == 2, "found a straight stretch of country road")
+	if stretch.size() == 2:
+		var from: Vector3 = stretch[0]
+		var dir: Vector3 = (stretch[1] - from).normalized()
+		player.global_position = from + Vector3(0, 1, 0)
+		_main.terrain.build_near_now(from)
+		var road_car: Node3D = _main.spawn_vehicle("base.hatchback", from + dir * 2.0 + Vector3(0, 0.6, 0), atan2(-dir.x, -dir.z), "test:road")
+		await frames(20)
+		player.enter_vehicle(road_car)
+		Input.action_press("move_forward")
+		await frames(300)
+		Input.action_release("move_forward")
+		var travelled := Vector2(road_car.global_position.x - from.x, road_car.global_position.z - from.z).length()
+		var off_center: float = gen.road_distance(road_car.global_position.x, road_car.global_position.z)
+		var surface_y: float = gen.height(road_car.global_position.x, road_car.global_position.z)
+		check(travelled > 40.0 and off_center < 2.5, "a car drives along the country road (%.0f m, %.1f m off center)" % [travelled, off_center])
+		check(absf(road_car.global_position.y - surface_y) < 0.5 and road_car.is_on_floor(), "the car stays on the road surface (%.2f vs %.2f)" % [road_car.global_position.y, surface_y])
+		check(_main.get_node("Roads").get_child_count() > 20, "roads are drawn along the whole network (%d pieces)" % _main.get_node("Roads").get_child_count())
+		player.exit_vehicle()
+		road_car.queue_free()
+		player.global_position = Vector3(2.5, 0, 22)
+		player.velocity = Vector3.ZERO
+		_main.terrain.build_near_now(player.global_position)
+		await frames(10)
 	var again: RefCounted = gen.get_script().new(_main.region["world"], gen.city_rect, CityBuilderScript.gates(_main.city_cfg))
 	check(again.roads.edges.size() == net.edges.size() and again.roads.settlements[0]["center"] == net.settlements[0]["center"], "the same seed gives the same towns and roads")
 
@@ -128,7 +154,8 @@ func _run() -> void:
 	var starts := {}
 	for car in traffic_cars:
 		starts[car] = car.global_position
-	await frames(90)
+	# Long enough for cars waiting at a red light to get a green one.
+	await frames(720)
 	var moved := 0
 	var on_right := 0
 	for car in traffic_cars:
@@ -425,3 +452,21 @@ func _count_dynamic_items() -> int:
 		if not node.is_queued_for_deletion() and String(node.key).begins_with("dyn:"):
 			count += 1
 	return count
+
+
+## Start and end of a ~100 m straight, level stretch of road at least 300 m from the city.
+func _straight_stretch(net: RefCounted, gen: RefCounted) -> Array:
+	for e in net.edges:
+		var pts: PackedVector3Array = e["points"]
+		for k in range(0, pts.size() - 14):
+			var a := pts[k]
+			if gen._rect_distance(Vector2(a.x, a.z), gen.city_rect) < 300.0:
+				continue
+			var heading := Vector2(pts[k + 1].x - a.x, pts[k + 1].z - a.z).normalized()
+			var straight := true
+			for j in range(k + 1, k + 14):
+				var h := Vector2(pts[j + 1].x - pts[j].x, pts[j + 1].z - pts[j].z).normalized()
+				straight = straight and h.dot(heading) > 0.995 and absf(pts[j].y - a.y) < 3.0
+			if straight:
+				return [a, pts[k + 13]]
+	return []
