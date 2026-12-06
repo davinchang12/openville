@@ -39,6 +39,9 @@ func _ready() -> void:
 
 	_model = Humanoid.new()
 	_model.configure("blue", "denim", "skin_tan")
+	GameState.health_changed.connect(func(amount: float) -> void:
+		if amount < 0.0:
+			_calm = 0.0)
 	add_child(_model)
 	GameState.changed.connect(func() -> void:
 		var want := GameState.outfit if GameState.outfit != "" else "blue"
@@ -48,6 +51,7 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_tick_fists(delta)
 	if vehicle:
 		# Sit on the vehicle's seat (or ride hidden inside a car).
 		var seat := Content.vec3(vehicle.def.get("seat", [0, 0, 0]))
@@ -172,6 +176,48 @@ func _unhandled_input(event: InputEvent) -> void:
 			focus.cycle()
 	elif event.is_action_pressed("drop"):
 		drop_carried()
+	elif event.is_action_pressed("attack"):
+		punch()
+
+
+# --- Fists ------------------------------------------------------------------------------
+
+const PUNCH_REACH := 1.7
+const PUNCH_CONE := 0.5  # cos(60°): anyone within ±60° of where the player faces.
+const PUNCH_DAMAGE := 34.0
+const PUNCH_COOLDOWN := 0.45
+const HEALTH_REGEN := 2.0  # per second, after a few calm seconds
+var _punch_cool := 0.0
+var _calm := 0.0
+
+
+## Throws a punch; returns whoever it landed on (or null).
+func punch() -> Node3D:
+	if vehicle or _punch_cool > 0.0:
+		return null
+	_punch_cool = PUNCH_COOLDOWN
+	_model.punch()
+	var forward := Vector3(0, 0, -1).rotated(Vector3.UP, facing())
+	var target: Node3D = null
+	var best := PUNCH_REACH
+	for npc in get_tree().get_nodes_in_group("npc"):
+		var to: Vector3 = npc.global_position - global_position
+		to.y = 0.0
+		var distance := to.length()
+		if distance < best and distance > 0.01 and forward.dot(to / distance) > PUNCH_CONE and npc.visible and npc.has_method("take_hit"):
+			best = distance
+			target = npc
+	if target:
+		target.take_hit(PUNCH_DAMAGE, self)
+		GameState.report_crime("assault", global_position, self)
+	return target
+
+
+func _tick_fists(delta: float) -> void:
+	_punch_cool -= delta
+	_calm += delta
+	if GameState.health < GameState.MAX_HEALTH and _calm > 5.0:
+		GameState.heal(HEALTH_REGEN * delta)
 
 
 # --- Vehicles ---------------------------------------------------------------------------

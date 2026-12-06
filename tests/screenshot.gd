@@ -200,6 +200,41 @@ func _world_shots(main: Node) -> void:
 				main.camera_rig.get_child(0).get_child(0).make_current()
 				main.day_night.set_time(17.0)
 				main.update_shops()
+	# 08f: a street fight: one pedestrian knocked down, another squaring up.
+	var walkers := get_tree().get_nodes_in_group("npc")
+	if walkers.size() >= 2 and walkers[0].has_method("take_hit"):
+		var down_one: Node3D = walkers[0]
+		var spot: Vector3 = down_one.global_position
+		main.player.global_position = spot + Vector3(1.2, 0.2, 0)
+		main.player.set_facing(PI * 0.5)
+		down_one.take_hit(200.0, main.player)
+		var tough: Node3D = walkers[1]
+		tough.global_position = spot + Vector3(2.6, 0, 0)
+		tough.fighter = true
+		tough.take_hit(10.0, main.player)
+		if main.get("weather"):
+			main.weather.forced = "clear"
+			main.weather.wet = 0.0
+			main.weather._rain = 0.0
+			main.weather._cloud = 0.1
+			main.weather._fog = 0.0
+		var cam1 := Camera3D.new()
+		main.add_child(cam1)
+		cam1.global_position = spot + Vector3(1.6, 2.2, 5.5)
+		cam1.look_at(spot + Vector3(1.6, 0.8, 0))
+		cam1.make_current()
+		await _wait(20)
+		main.player._punch_cool = 0.0
+		main.player.punch()
+		await _wait(4)
+		await _shot("08f_fight")
+		cam1.queue_free()
+		main.camera_rig.get_child(0).get_child(0).make_current()
+		tough._state_time = 0.0
+		down_one._state_time = 0.0
+		if main.get("weather"):
+			main.weather.forced = ""
+		await _wait(3)
 	main.phone.toggle()
 	main.phone._show("map")
 	await _wait(10)

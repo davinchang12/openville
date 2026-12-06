@@ -333,6 +333,23 @@ func sleep_until(hour: float) -> void:
 	GameState.notify(Content.t("slept", [day_night.clock_text()]))
 
 
+## Health ran out: the player wakes up patched up, minus a fee, back on their feet.
+## (Hospitals are a later step; for now they wake where the region starts them.)
+func wasted() -> void:
+	_wake_up.call_deferred()
+
+
+func _wake_up() -> void:
+	if player.vehicle:
+		player.exit_vehicle()
+	var fee := mini(GameState.money, int(region.get("hospital_fee", 50)))
+	GameState.try_spend(fee)
+	GameState.heal(GameState.MAX_HEALTH)
+	_place_player_at_start()
+	day_night.set_time(fmod(day_night.time_of_day + 2.0, 24.0))
+	GameState.notify(Content.t("wasted", [GameState.format_money(fee)]))
+
+
 ## Opens and closes the walk-in shops by the clock.
 func update_shops() -> void:
 	if day_night == null:

@@ -25,6 +25,19 @@ var _crossing_to := Vector2i.ZERO
 var _check_timer := 0.0
 var _body: Node3D
 
+## Fights: walk -> flee (runs along its own sidewalk), fight (only "fighter"s hit back),
+## down (knocked out for a while, then gets up).
+var health := 100.0
+var state := "walk"
+var fighter := false
+var _state_time := 0.0
+var _foe: Node3D
+var _punch_cool := 0.0
+const FLEE_SECONDS := 12.0
+const DOWN_SECONDS := 25.0
+const FIGHT_SECONDS := 12.0
+const WITNESS_RANGE := 20.0
+
 
 func setup(cfg: Dictionary, p_block: Vector2i, lane: float, start_index: int, p_speed: float, color_name: String, p_direction: int, skin := "skin", hijab := false) -> void:
 	add_to_group("npc")
@@ -37,6 +50,8 @@ func setup(cfg: Dictionary, p_block: Vector2i, lane: float, start_index: int, p_
 	_index = start_index
 	position = _ring[start_index]
 	_index = wrapi(_index + direction, 0, 4)
+	fighter = hash(str(position) + color_name) % 4 == 0
+	GameState.crime.connect(_on_crime)
 	_body = Humanoid.new()
 	_body.configure(color_name, "denim" if hash(color_name + skin) % 2 == 0 else "dark", skin, hijab)
 	add_child(_body)
@@ -108,13 +123,98 @@ func _arrive_on_new_block() -> void:
 	_index = best
 
 
+## Hit by someone: hurts, then runs, fights back or goes down.
+func take_hit(damage: float, from: Node3D) -> void:
+	if state == "down":
+		return
+	health -= damage
+	Audio.play_at("sounds/punch.wav", global_position + Vector3.UP)
+	_path.clear()
+	_wait_axis = ""
+	if health <= 0.0:
+		state = "down"
+		_state_time = DOWN_SECONDS
+		_body.set_pose("down")
+	elif fighter and from.is_in_group("player"):
+		state = "fight"
+		_foe = from
+		_state_time = FIGHT_SECONDS
+	else:
+		flee(from.global_position)
+
+
+## Runs away along its own sidewalk, in whichever direction leads away from the danger.
+func flee(danger: Vector3) -> void:
+	if state == "down":
+		return
+	state = "flee"
+	_state_time = FLEE_SECONDS
+	var ahead := _ring[_index]
+	var behind := _ring[wrapi(_index - direction * 2, 0, 4)]
+	if ahead.distance_to(danger) < behind.distance_to(danger):
+		direction = -direction
+		_index = wrapi(_index + direction, 0, 4)
+
+
+func _on_crime(_kind: String, where: Vector3, by: Node) -> void:
+	if state == "walk" and by != self and global_position.distance_to(where) < WITNESS_RANGE:
+		flee(where)
+
+
+## Fight states. Returns true when the normal walk shouldn't run this frame.
+func _brawl(delta: float) -> bool:
+	_state_time -= delta
+	match state:
+		"down":
+			if _state_time <= 0.0:
+				_body.set_pose("stand")
+				health = 60.0
+				state = "walk"
+			return true
+		"fight":
+			_punch_cool -= delta
+			var gone: bool = not is_instance_valid(_foe) or _foe.get("vehicle") != null
+			if gone or _state_time <= 0.0 or _foe.global_position.distance_to(global_position) > 15.0:
+				_back_to_walking()
+				return false
+			var to_foe := _foe.global_position - global_position
+			to_foe.y = 0.0
+			look_at(global_position + to_foe.normalized(), Vector3.UP)
+			rotate_y(PI)
+			if to_foe.length() > 1.1:
+				position += to_foe.normalized() * 3.5 * delta
+				_body.animate(3.5, delta)
+			elif _punch_cool <= 0.0:
+				_punch_cool = 1.0
+				_body.punch()
+				Audio.play_at("sounds/punch.wav", global_position + Vector3.UP)
+				if _foe.is_in_group("player"):
+					GameState.hurt(10.0)
+			return true
+		"flee":
+			if _state_time <= 0.0:
+				state = "walk"
+	return false
+
+
+func _back_to_walking() -> void:
+	state = "walk"
+	var best := 0
+	for i in 4:
+		if _ring[i].distance_to(position) < _ring[best].distance_to(position):
+			best = i
+	_index = best
+
+
 func _process(delta: float) -> void:
 	_check_timer -= delta
 	if _check_timer <= 0.0:
 		_check_timer = 0.5
 		var camera := get_viewport().get_camera_3d()
-		visible = camera == null or camera.global_position.distance_to(global_position) < SLEEP_DISTANCE or is_crossing()
+		visible = camera == null or camera.global_position.distance_to(global_position) < SLEEP_DISTANCE or is_crossing() or state != "walk"
 	if not visible:
+		return
+	if state != "walk" and _brawl(delta):
 		return
 
 	var target: Vector3
@@ -133,10 +233,11 @@ func _process(delta: float) -> void:
 	else:
 		target = _ring[_index]
 
-	_body.animate(speed, delta)
+	var pace := speed * (3.2 if state == "flee" else 1.0)
+	_body.animate(pace, delta)
 	var to_target := target - position
 	to_target.y = 0.0
-	var step := speed * delta
+	var step := pace * delta
 	if to_target.length() <= step:
 		position = Vector3(target.x, position.y, target.z)
 		if is_crossing():

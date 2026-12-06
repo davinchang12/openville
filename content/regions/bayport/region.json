@@ -376,5 +376,6 @@
 		"storm": 0.6,
 		"fog": 1
 	},
-	"fuel_price": 1.5
+	"fuel_price": 1.5,
+	"hospital_fee": 50
 }

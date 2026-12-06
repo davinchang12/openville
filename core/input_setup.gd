@@ -13,6 +13,7 @@ const BINDINGS := {
 	"interact": [KEY_E],
 	"cycle": [KEY_Q],
 	"drop": [KEY_G],
+	"attack": [KEY_F],
 	"save_game": [KEY_F5],
 	"load_game": [KEY_F9],
 	"toggle_help": [KEY_H],
@@ -28,6 +29,7 @@ const JOYPAD := {
 	"drop": JOY_BUTTON_B,
 	"cycle": JOY_BUTTON_Y,
 	"phone": JOY_BUTTON_DPAD_UP,
+	"attack": JOY_BUTTON_RIGHT_SHOULDER,
 }
 
 

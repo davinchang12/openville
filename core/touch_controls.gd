@@ -17,6 +17,7 @@ const BUTTONS := [
 	{"action": "jump", "label": "touch_jump"},
 	{"action": "run", "label": "touch_run", "hold": true},
 	{"action": "drop", "label": "touch_drop"},
+	{"action": "attack", "label": "touch_punch"},
 	{"action": "phone", "label": "touch_phone"},
 ]
 const BUTTON_SIZE := 64.0

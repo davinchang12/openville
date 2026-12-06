@@ -102,6 +102,7 @@ func set_pose(p_pose: String) -> void:
 		_knees[i].rotation = Vector3.ZERO
 		_shoulders[i].rotation = Vector3(0, 0, (0.08 if i == 0 else -0.08))
 	_torso.rotation = Vector3.ZERO
+	_pelvis.rotation = Vector3.ZERO
 	_pelvis.position.y = 0.92
 	if carrying:
 		for i in 2:
@@ -112,6 +113,13 @@ func set_pose(p_pose: String) -> void:
 			for i in 2:
 				_hips[i].rotation.x = deg_to_rad(90)
 				_knees[i].rotation.x = deg_to_rad(-90)
+		"down":
+			# Knocked down: the whole body tips over onto its back, arms flung out.
+			_pelvis.position.y = 0.14
+			_pelvis.rotation.x = deg_to_rad(90)
+			for i in 2:
+				_shoulders[i].rotation = Vector3(0, 0, deg_to_rad(70 if i == 0 else -70))
+				_knees[i].rotation.x = deg_to_rad(-15)
 		"ride":
 			_pelvis.position.y = 0.86
 			_torso.rotation.x = deg_to_rad(-12)
@@ -119,6 +127,16 @@ func set_pose(p_pose: String) -> void:
 				_hips[i].rotation = Vector3(deg_to_rad(75), 0, deg_to_rad(-12 if i == 0 else 12))
 				_knees[i].rotation.x = deg_to_rad(-80)
 				_shoulders[i].rotation = Vector3(deg_to_rad(-55), 0, 0)
+
+
+## A quick jab with the right arm.
+func punch() -> void:
+	if _shoulders.is_empty():
+		return
+	var arm: Node3D = _shoulders[1]
+	var tween := create_tween()
+	tween.tween_property(arm, "rotation:x", deg_to_rad(-95), 0.08)
+	tween.tween_property(arm, "rotation:x", 0.0, 0.18)
 
 
 ## speed in m/s. Call every frame.

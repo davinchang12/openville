@@ -4,6 +4,10 @@ extends Node
 ## Money is stored in credits; every region currently shows them as US dollars (1 credit = $1).
 ## Regions could convert to another currency through their "currency" settings.
 
+## Something illegal happened: kind ("assault", ...), where, and who did it (a node).
+signal crime(kind: String, where: Vector3, by: Node)
+## The player was hurt (amount > 0) or healed.
+signal health_changed(amount: float)
 signal changed
 ## Something someone says, shown as a subtitle (speaker can be empty).
 signal subtitle(speaker: String, text: String)
@@ -16,6 +20,7 @@ const SAVE_DIR := "user://saves"
 const SAVE_PATH := "user://saves/slot1.json"
 const SAVE_VERSION := 1
 const MAX_ENERGY := 100.0
+const MAX_HEALTH := 100.0
 
 var region_id := ""
 var money := 0
@@ -25,6 +30,8 @@ var carrying := ""
 var carrying_job := false
 ## Shirt colour the player bought (a palette name), "" for the default.
 var outfit := ""
+## The player's health; at zero they are "wasted" (see the world's wasted()).
+var health := MAX_HEALTH
 
 
 func region() -> Dictionary:
@@ -34,6 +41,7 @@ func region() -> Dictionary:
 func reset_for_region() -> void:
 	money = int(region().get("start_money", 300))
 	energy = MAX_ENERGY
+	health = MAX_HEALTH
 	carrying = ""
 	carrying_job = false
 	changed.emit()
@@ -118,10 +126,34 @@ func carrying_tag(tag: String) -> bool:
 	return carrying != "" and tag in Content.items.get(carrying, {}).get("tags", [])
 
 
+# --- Health and crime -----------------------------------------------------------------
+
+## Damage to the player; reaching zero ends with being wasted.
+func hurt(amount: float) -> void:
+	if health <= 0.0:
+		return
+	health = maxf(0.0, health - amount)
+	health_changed.emit(-amount)
+	if health <= 0.0:
+		var world := get_tree().get_first_node_in_group("world_root")
+		if world and world.has_method("wasted"):
+			world.wasted()
+
+
+func heal(amount: float) -> void:
+	health = minf(MAX_HEALTH, health + amount)
+	health_changed.emit(amount)
+
+
+func report_crime(kind: String, where: Vector3, by: Node) -> void:
+	crime.emit(kind, where, by)
+
+
+
 # --- Save file --------------------------------------------------------------------------
 
 func stats_to_dict() -> Dictionary:
-	return {"money": money, "energy": energy, "carrying": carrying, "outfit": outfit}
+	return {"money": money, "energy": energy, "health": health, "carrying": carrying, "outfit": outfit}
 
 
 ## Put on new clothes.
@@ -133,6 +165,7 @@ func wear(shirt_color: String) -> void:
 func stats_from_dict(data: Dictionary) -> void:
 	money = int(data.get("money", money))
 	energy = float(data.get("energy", MAX_ENERGY))
+	health = clampf(float(data.get("health", MAX_HEALTH)), 1.0, MAX_HEALTH)
 	var held := String(data.get("carrying", ""))
 	carrying = held if Content.items.has(held) else ""
 	outfit = String(data.get("outfit", ""))
