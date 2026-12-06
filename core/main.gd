@@ -188,7 +188,7 @@ func _setup_environment() -> void:
 
 ## The island around the city: terrain streaming in around the player, and the sea.
 func _build_world() -> void:
-	world_gen = WorldGen.new(region["world"], CityBuilder.footprint(city_cfg))
+	world_gen = WorldGen.new(region["world"], CityBuilder.footprint(city_cfg), CityBuilder.gates(city_cfg))
 	terrain = TerrainScript.new()
 	terrain.name = "Terrain"
 	add_child(terrain)

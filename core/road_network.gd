@@ -1,0 +1,572 @@
+extends RefCounted
+## Towns, villages and the roads that link them to the city, generated once from the
+## region's "world.settlements" settings. Deterministic: the same seed gives the same
+## network, so saves never store it.
+##
+## - Settlements sit on flat, dry ground away from the city and from each other.
+## - Roads link the city and every settlement: a minimum spanning tree plus one loop.
+##   Each road is an A* path over a coarse grid that avoids steep ground and water, then it
+##   is smoothed, resampled every STEP meters and graded so no stretch is steeper than
+##   MAX_GRADE. Where a road has to cross water it runs on a raised causeway. Where a road
+##   joins one built earlier it takes that road's surface, which can make the last few meters
+##   of the joining road steeper (up to MERGE_GRADE).
+## - WorldGen.height() asks surface() so the ground eases into every road.
+
+const GRID := 24.0
+const STEP := 8.0
+const BUCKET := 64.0
+const HALF_WIDTH := 4.5
+## The ground is level with the road this far beyond its edge, then eases back to nature.
+const SHOULDER := 2.0
+const BLEND := 14.0
+const MAX_GRADE := 0.10
+const MERGE_GRADE := 0.15
+## The city's streets are at y = 0; roads leave a gate at that level.
+const GATE_HEIGHT := 0.0
+const KINDS := {
+	"town": {"radius": 110.0, "flatness": 12.0, "city_gap": 700.0},
+	"village": {"radius": 65.0, "flatness": 9.0, "city_gap": 500.0},
+}
+
+## {name, kind, center: Vector2, radius, height}
+var settlements: Array[Dictionary] = []
+## City gates first, then settlement centers.
+var nodes: Array[Vector2] = []
+## {a, b: node indices, points: PackedVector3Array (y is the road surface)}
+var edges: Array[Dictionary] = []
+
+var _gen: RefCounted
+## Settlement x, z, radius, height, packed for the hot path in shape().
+var _towns := PackedFloat32Array()
+var _seg_a := PackedVector3Array()
+var _seg_b := PackedVector3Array()
+var _index: Dictionary = {}  # Vector2i bucket -> PackedInt32Array of segment ids
+## The same index flattened for the hot path: bucket b's segments are
+## _flat_ids[_flat_start[b] .. _flat_start[b + 1]).
+var _flat_start := PackedInt32Array()
+var _flat_ids := PackedInt32Array()
+var _flat_origin := Vector2i.ZERO
+var _flat_side := 0
+
+
+## gates: [{pos: Vector2, dir: Vector2}] where city roads reach the edge of the city.
+func build(gen: RefCounted, settings: Dictionary, gates: Array) -> void:
+	_gen = gen
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(settings.get("seed", 1)) + 17
+	_pick_settlements(settings, rng)
+	var usable_gates: Array = []
+	for gate in gates:
+		var out: Vector2 = gate["pos"] + gate["dir"] * 160.0
+		if gen.land(out.x, out.y) > 0.6:
+			usable_gates.append(gate)
+	for gate in usable_gates:
+		nodes.append(gate["pos"])
+	for s in settlements:
+		nodes.append(s["center"])
+	if usable_gates.is_empty():
+		return
+	for link in _links(usable_gates.size()):
+		var a: int = link[0]
+		var b: int = link[1]
+		var points := _route(a, b, usable_gates)
+		if points.size() >= 2:
+			edges.append({"a": a, "b": b, "points": points})
+			_index_edge(points)
+	_flatten_index()
+
+
+# --- Settlements ----------------------------------------------------------------------
+
+func _pick_settlements(settings: Dictionary, rng: RandomNumberGenerator) -> void:
+	var config: Dictionary = settings.get("settlements", {})
+	var center: Vector2 = _gen.center
+	var reach: float = _gen.radius * 0.85
+	var candidates: Array[Dictionary] = []
+	var spacing := 96.0
+	var steps := int(reach * 2.0 / spacing)
+	for j in steps:
+		for i in steps:
+			var p := center + Vector2(-reach + (i + rng.randf()) * spacing, -reach + (j + rng.randf()) * spacing)
+			if p.distance_to(center) < reach and _gen.land(p.x, p.y) > 0.92:
+				candidates.append({"pos": p})
+	for kind in ["town", "village"]:
+		var spec: Dictionary = KINDS[kind]
+		var names: Array = config.get(kind + "_names", [])
+		var wanted := int(config.get(kind + "s", 0))
+		var scored: Array[Dictionary] = []
+		for c in candidates:
+			var site := _site(c["pos"], spec)
+			if not site.is_empty():
+				site["score"] += rng.randf() * 3.0
+				scored.append(site)
+		scored.sort_custom(func(x, y): return x["score"] < y["score"])
+		for site in scored:
+			if _count(kind) >= wanted:
+				break
+			if _too_close(site["pos"], spec):
+				continue
+			var index := _count(kind)
+			_towns.append_array([site["pos"].x, site["pos"].y, float(spec["radius"]), site["height"]])
+			settlements.append({
+				"name": String(names[index % names.size()]) if not names.is_empty() else "%s %d" % [kind.capitalize(), index + 1],
+				"kind": kind,
+				"center": site["pos"],
+				"radius": float(spec["radius"]),
+				"height": site["height"],
+			})
+
+
+func _count(kind: String) -> int:
+	return settlements.filter(func(s): return s["kind"] == kind).size()
+
+
+## A flat, dry spot for a settlement, or {} if the ground there won't do.
+func _site(p: Vector2, spec: Dictionary) -> Dictionary:
+	var r: float = spec["radius"]
+	var lowest := INF
+	var highest := -INF
+	var total := 0.0
+	var samples := 0
+	for ring: float in [0.0, 0.55, 1.0]:
+		var count := 1 if ring == 0.0 else 8
+		for k in count:
+			var a := k * TAU / count
+			var q := p + Vector2(cos(a), sin(a)) * r * ring
+			var h: float = _gen.height(q.x, q.y)
+			lowest = minf(lowest, h)
+			highest = maxf(highest, h)
+			total += h
+			samples += 1
+	if lowest < _gen.sea_level + 2.0 or highest > 90.0 or highest - lowest > float(spec["flatness"]):
+		return {}
+	return {"pos": p, "height": total / samples, "score": highest - lowest}
+
+
+func _too_close(p: Vector2, spec: Dictionary) -> bool:
+	if _gen._rect_distance(p, _gen.city_rect) < float(spec["city_gap"]):
+		return true
+	for s in settlements:
+		if p.distance_to(s["center"]) < 600.0:
+			return true
+	return false
+
+
+const TOWN_BLEND := 60.0
+
+
+## Height and blend of the settlement flattening at a point, or {} outside all of them.
+func settlement_at(p: Vector2) -> Dictionary:
+	for i in range(0, _towns.size(), 4):
+		var d := p.distance_to(Vector2(_towns[i], _towns[i + 1])) - _towns[i + 2]
+		if d < TOWN_BLEND:
+			return {"height": _towns[i + 3], "blend": smoothstep(0.0, TOWN_BLEND, d)}
+	return {}
+
+
+## The ground at a point after settlements are leveled and roads graded into it, given
+## the natural height there. Called for every terrain sample, so it allocates nothing.
+func shape(x: float, z: float, h: float) -> float:
+	for i in range(0, _towns.size(), 4):
+		var dx := x - _towns[i]
+		var dz := z - _towns[i + 1]
+		var reach := _towns[i + 2] + TOWN_BLEND
+		if dx * dx + dz * dz >= reach * reach:
+			continue
+		var d := sqrt(dx * dx + dz * dz) - _towns[i + 2]
+		if d < TOWN_BLEND:
+			h = lerpf(_towns[i + 3], h, smoothstep(0.0, TOWN_BLEND, d))
+			break
+	var span := _bucket(x, z)
+	if span.x == span.y:
+		return h
+	var best := INF
+	var best_y := 0.0
+	for k in range(span.x, span.y):
+		var id := _flat_ids[k]
+		var a := _seg_a[id]
+		var b := _seg_b[id]
+		var abx := b.x - a.x
+		var abz := b.z - a.z
+		var t := clampf(((x - a.x) * abx + (z - a.z) * abz) / maxf(abx * abx + abz * abz, 0.0001), 0.0, 1.0)
+		var ex := a.x + abx * t - x
+		var ez := a.z + abz * t - z
+		var d2 := ex * ex + ez * ez
+		if d2 < best:
+			best = d2
+			best_y = a.y + (b.y - a.y) * t
+	var flat := HALF_WIDTH + SHOULDER
+	var dist := sqrt(best)
+	if dist >= flat + BLEND:
+		return h
+	return lerpf(best_y, h, smoothstep(flat, flat + BLEND, dist))
+
+
+## Distance from a point to the nearest road's center line (INF when none is close).
+func distance(x: float, z: float) -> float:
+	var span := _bucket(x, z)
+	if span.x == span.y:
+		return INF
+	var best := INF
+	for k in range(span.x, span.y):
+		var id := _flat_ids[k]
+		var a := _seg_a[id]
+		var b := _seg_b[id]
+		var abx := b.x - a.x
+		var abz := b.z - a.z
+		var t := clampf(((x - a.x) * abx + (z - a.z) * abz) / maxf(abx * abx + abz * abz, 0.0001), 0.0, 1.0)
+		var ex := a.x + abx * t - x
+		var ez := a.z + abz * t - z
+		best = minf(best, ex * ex + ez * ez)
+	return sqrt(best)
+
+
+# --- Topology -------------------------------------------------------------------------
+
+## Which node pairs get a road: a spanning tree over the city and the settlements (each
+## city link uses the nearest gate), plus the shortest remaining settlement link as a loop.
+func _links(gate_count: int) -> Array:
+	var count := settlements.size()
+	if count == 0:
+		return []
+	# Prim's algorithm. Index -1 stands for the city.
+	var in_tree: Array[int] = [-1]
+	var links: Array = []
+	var used := {}
+	while in_tree.size() < count + 1:
+		var best := INF
+		var best_link := []
+		for u in in_tree:
+			for v in count:
+				if v in in_tree:
+					continue
+				var link := _link(u, v, gate_count)
+				var length: float = nodes[link[0]].distance_to(nodes[link[1]])
+				if length < best:
+					best = length
+					best_link = [link[0], link[1], v]
+		in_tree.append(best_link[2])
+		links.append([best_link[0], best_link[1]])
+		used[_key(best_link[0], best_link[1])] = true
+	var loop := []
+	var loop_length := INF
+	for u in count:
+		for v in range(u + 1, count):
+			var a := gate_count + u
+			var b := gate_count + v
+			var length := nodes[a].distance_to(nodes[b])
+			if not used.has(_key(a, b)) and length < loop_length:
+				loop_length = length
+				loop = [a, b]
+	if not loop.is_empty():
+		links.append(loop)
+	return links
+
+
+func _link(u: int, v: int, gate_count: int) -> Array:
+	var b := gate_count + v
+	if u >= 0:
+		return [gate_count + u, b]
+	var best_gate := 0
+	for g in gate_count:
+		if nodes[g].distance_to(nodes[b]) < nodes[best_gate].distance_to(nodes[b]):
+			best_gate = g
+	return [best_gate, b]
+
+
+static func _key(a: int, b: int) -> int:
+	return mini(a, b) * 1000 + maxi(a, b)
+
+
+# --- Routing --------------------------------------------------------------------------
+
+func _route(a: int, b: int, gates: Array) -> PackedVector3Array:
+	var start: Vector2 = nodes[a]
+	var lead: Array[Vector2] = [start]
+	if a < gates.size():
+		# Start just outside the city and leave straight along its road before finding a
+		# way across country.
+		lead = [start + gates[a]["dir"] * 0.5, start + gates[a]["dir"] * 48.0]
+	var path := _astar(lead[-1], nodes[b])
+	if path.is_empty():
+		return PackedVector3Array()
+	var line: Array[Vector2] = lead.duplicate()
+	for k in range(1, path.size() - 1):
+		line.append(path[k])
+	line.append(nodes[b])
+	line = _smooth(line, lead.size() - 1)
+	return _grade(_resample(line), a < gates.size())
+
+
+## Cheapest path over a GRID-meter lattice. Steep steps and water cost extra.
+func _astar(from: Vector2, to: Vector2) -> Array[Vector2]:
+	var origin: Vector2 = _gen.origin - Vector2.ONE * _gen.size * 0.5
+	var n := int(_gen.size / GRID)
+	var cell_of := func(p: Vector2) -> Vector2i:
+		return Vector2i(clampi(int((p.x - origin.x) / GRID), 0, n - 1), clampi(int((p.y - origin.y) / GRID), 0, n - 1))
+	var start: Vector2i = cell_of.call(from)
+	var goal: Vector2i = cell_of.call(to)
+	var heights := {}
+	var height_of := func(c: Vector2i) -> float:
+		if not heights.has(c):
+			heights[c] = _gen.height(origin.x + (c.x + 0.5) * GRID, origin.y + (c.y + 0.5) * GRID)
+		return heights[c]
+	var g_score := {start: 0.0}
+	var came := {}
+	var heap := _Heap.new()
+	heap.push(start, 0.0)
+	var dirs := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1),
+		Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]
+	var closed := {}
+	while not heap.is_empty():
+		var current: Vector2i = heap.pop()
+		if current == goal:
+			break
+		if closed.has(current):
+			continue
+		closed[current] = true
+		var h0: float = height_of.call(current)
+		for d in dirs:
+			var next: Vector2i = current + d
+			if next.x < 0 or next.y < 0 or next.x >= n or next.y >= n or closed.has(next):
+				continue
+			var h1: float = height_of.call(next)
+			var length := GRID * (1.41421 if d.x != 0 and d.y != 0 else 1.0)
+			var grade := absf(h1 - h0) / length
+			var cost := length * (1.0 + 60.0 * grade * grade)
+			if h1 < _gen.sea_level + 0.5:
+				cost *= 6.0  # causeway
+			if h1 > 120.0:
+				cost *= 3.0
+			var tentative: float = g_score[current] + cost
+			if tentative < g_score.get(next, INF):
+				g_score[next] = tentative
+				came[next] = current
+				heap.push(next, tentative + Vector2(next - goal).length() * GRID)
+	if not came.has(goal):
+		return []
+	var cells: Array[Vector2i] = [goal]
+	while cells[-1] != start:
+		cells.append(came[cells[-1]])
+	cells.reverse()
+	var out: Array[Vector2] = []
+	for c in cells:
+		out.append(origin + (Vector2(c) + Vector2(0.5, 0.5)) * GRID)
+	return out
+
+
+## Chaikin corner cutting; the first `keep` segments (the straight exit) stay as they are.
+static func _smooth(line: Array[Vector2], keep: int) -> Array[Vector2]:
+	var out := line
+	for iteration in 3:
+		var next: Array[Vector2] = []
+		for k in keep + 1:
+			next.append(out[k])
+		for k in range(keep, out.size() - 1):
+			var p := out[k]
+			var q := out[k + 1]
+			if k > keep:
+				next.append(p.lerp(q, 0.25))
+			if k < out.size() - 2:
+				next.append(p.lerp(q, 0.75))
+		next.append(out[-1])
+		out = next
+	return out
+
+
+static func _resample(line: Array[Vector2]) -> Array[Vector2]:
+	var out: Array[Vector2] = [line[0]]
+	var carry := 0.0
+	for k in line.size() - 1:
+		var p := line[k]
+		var q := line[k + 1]
+		var length := p.distance_to(q)
+		var t := STEP - carry
+		while t < length:
+			out.append(p.lerp(q, t / length))
+			t += STEP
+		carry = length - (t - STEP)
+	if out[-1].distance_to(line[-1]) > STEP * 0.3:
+		out.append(line[-1])
+	else:
+		out[-1] = line[-1]
+	return out
+
+
+## Road surface heights: follow the ground, smoothed, never under water, never steeper
+## than MAX_GRADE, level with the city at a gate and with the settlement inside one.
+func _grade(line: Array[Vector2], from_gate: bool) -> PackedVector3Array:
+	var count := line.size()
+	var y := PackedFloat32Array()
+	y.resize(count)
+	for k in count:
+		y[k] = maxf(_gen.height(line[k].x, line[k].y), _gen.sea_level + 1.0)
+	for pass_index in 4:
+		var smoothed := y.duplicate()
+		for k in range(1, count - 1):
+			var total := 0.0
+			var weight := 0
+			for o in range(-4, 5):
+				var i := clampi(k + o, 0, count - 1)
+				total += y[i]
+				weight += 1
+			smoothed[k] = total / weight
+		y = smoothed
+	var pinned := PackedByteArray()
+	pinned.resize(count)
+	for k in count:
+		var s := settlement_at(line[k])
+		if not s.is_empty() and s["blend"] == 0.0:
+			y[k] = s["height"]
+			pinned[k] = 1
+		elif from_gate and k <= 6:
+			y[k] = GATE_HEIGHT
+			pinned[k] = 1
+		else:
+			# Where this road runs alongside one built earlier, they share one surface.
+			var other := surface(line[k].x, line[k].y)
+			if not other.is_empty() and other["distance"] < HALF_WIDTH * 2.0 + SHOULDER:
+				y[k] = other["height"]
+				pinned[k] = 1
+	# Limit the grade, letting pinned points win.
+	for pass_index in 3:
+		for k in range(1, count):
+			if not pinned[k]:
+				var rise := MAX_GRADE * line[k].distance_to(line[k - 1])
+				y[k] = clampf(y[k], y[k - 1] - rise, y[k - 1] + rise)
+		for k in range(count - 2, -1, -1):
+			if not pinned[k]:
+				var rise := MAX_GRADE * line[k].distance_to(line[k + 1])
+				y[k] = clampf(y[k], y[k + 1] - rise, y[k + 1] + rise)
+	var out := PackedVector3Array()
+	out.resize(count)
+	for k in count:
+		out[k] = Vector3(line[k].x, maxf(y[k], _gen.sea_level + 0.8) if not pinned[k] else y[k], line[k].y)
+	return out
+
+
+# --- Queries --------------------------------------------------------------------------
+
+func _index_edge(points: PackedVector3Array) -> void:
+	var reach := HALF_WIDTH + SHOULDER + BLEND
+	for k in points.size() - 1:
+		var id := _seg_a.size()
+		_seg_a.append(points[k])
+		_seg_b.append(points[k + 1])
+		var lo := Vector2(minf(points[k].x, points[k + 1].x), minf(points[k].z, points[k + 1].z)) - Vector2.ONE * reach
+		var hi := Vector2(maxf(points[k].x, points[k + 1].x), maxf(points[k].z, points[k + 1].z)) + Vector2.ONE * reach
+		for bx in range(floori(lo.x / BUCKET), floori(hi.x / BUCKET) + 1):
+			for bz in range(floori(lo.y / BUCKET), floori(hi.y / BUCKET) + 1):
+				var key := Vector2i(bx, bz)
+				if not _index.has(key):
+					_index[key] = PackedInt32Array()
+				var ids: PackedInt32Array = _index[key]
+				ids.append(id)
+				_index[key] = ids
+
+
+func _flatten_index() -> void:
+	var world_min: Vector2 = _gen.origin - Vector2.ONE * _gen.size * 0.5
+	_flat_origin = Vector2i(floori(world_min.x / BUCKET), floori(world_min.y / BUCKET))
+	_flat_side = int(ceil(_gen.size / BUCKET)) + 2
+	_flat_start.resize(_flat_side * _flat_side + 1)
+	_flat_ids.clear()
+	for bz in _flat_side:
+		for bx in _flat_side:
+			_flat_start[bz * _flat_side + bx] = _flat_ids.size()
+			var ids = _index.get(_flat_origin + Vector2i(bx, bz))
+			if ids != null:
+				_flat_ids.append_array(ids)
+	_flat_start[_flat_side * _flat_side] = _flat_ids.size()
+
+
+## Range of segment ids near a point, as [start, end) into _flat_ids.
+func _bucket(x: float, z: float) -> Vector2i:
+	var bx := floori(x / BUCKET) - _flat_origin.x
+	var bz := floori(z / BUCKET) - _flat_origin.y
+	if bx < 0 or bz < 0 or bx >= _flat_side or bz >= _flat_side or _flat_start.is_empty():
+		return Vector2i.ZERO
+	var b := bz * _flat_side + bx
+	return Vector2i(_flat_start[b], _flat_start[b + 1])
+
+
+## The nearest road near a point: {distance, height} of its surface, or {} if none is close
+## enough to shape the ground.
+func surface(x: float, z: float) -> Dictionary:
+	var ids: PackedInt32Array = _index.get(Vector2i(floori(x / BUCKET), floori(z / BUCKET)), PackedInt32Array())
+	if ids.is_empty():
+		return {}
+	var best := INF
+	var best_y := 0.0
+	var p := Vector2(x, z)
+	for id in ids:
+		var a := _seg_a[id]
+		var b := _seg_b[id]
+		var a2 := Vector2(a.x, a.z)
+		var ab := Vector2(b.x, b.z) - a2
+		var t := clampf((p - a2).dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
+		var d := p.distance_to(a2 + ab * t)
+		if d < best:
+			best = d
+			best_y = lerpf(a.y, b.y, t)
+	if best > HALF_WIDTH + SHOULDER + BLEND:
+		return {}
+	return {"distance": best, "height": best_y}
+
+
+## Total road length in meters.
+func length() -> float:
+	var total := 0.0
+	for k in _seg_a.size():
+		total += _seg_a[k].distance_to(_seg_b[k])
+	return total
+
+
+## A binary min-heap of grid cells keyed by priority, for A*.
+class _Heap:
+	var _items: Array[Vector2i] = []
+	var _keys := PackedFloat32Array()
+
+	func is_empty() -> bool:
+		return _items.is_empty()
+
+	func push(item: Vector2i, key: float) -> void:
+		_items.append(item)
+		_keys.append(key)
+		var i := _items.size() - 1
+		while i > 0:
+			var parent := int((i - 1) / 2.0)
+			if _keys[parent] <= _keys[i]:
+				break
+			_swap(i, parent)
+			i = parent
+
+	func pop() -> Vector2i:
+		var top := _items[0]
+		var last := _items.size() - 1
+		_swap(0, last)
+		_items.remove_at(last)
+		_keys.remove_at(last)
+		var i := 0
+		var count := _items.size()
+		while true:
+			var l := i * 2 + 1
+			var r := l + 1
+			var smallest := i
+			if l < count and _keys[l] < _keys[smallest]:
+				smallest = l
+			if r < count and _keys[r] < _keys[smallest]:
+				smallest = r
+			if smallest == i:
+				break
+			_swap(i, smallest)
+			i = smallest
+		return top
+
+	func _swap(i: int, j: int) -> void:
+		var item := _items[i]
+		_items[i] = _items[j]
+		_items[j] = item
+		var key := _keys[i]
+		_keys[i] = _keys[j]
+		_keys[j] = key

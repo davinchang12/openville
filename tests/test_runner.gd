@@ -3,6 +3,8 @@ extends Node
 ##   godot --headless --path . res://tests/test_runner.tscn
 ## Exits with code 0 when everything passes, 1 otherwise.
 
+const CityBuilderScript := preload("res://core/city_builder.gd")
+
 var _failures := 0
 var _main: Node
 
@@ -72,6 +74,53 @@ func _run() -> void:
 	player.global_position = Vector3(2.5, 0, 22)
 	player.velocity = Vector3.ZERO
 	await frames(5)
+
+	print("== Towns & roads ==")
+	var net: RefCounted = gen.roads
+	var towns: Array = net.settlements.filter(func(s): return s["kind"] == "town")
+	check(towns.size() == 2 and net.settlements.size() == 7, "2 towns and 5 villages on the island (%d)" % net.settlements.size())
+	# All gates lead into the city, so they start out reached.
+	var gate_count: int = net.nodes.size() - net.settlements.size()
+	var reached := {}
+	for k in gate_count:
+		reached[k] = true
+	for pass_index in net.nodes.size():
+		for e in net.edges:
+			if reached.has(e["a"]) or reached.has(e["b"]):
+				reached[e["a"]] = true
+				reached[e["b"]] = true
+	var all_reached := true
+	for k in range(gate_count, net.nodes.size()):
+		all_reached = all_reached and reached.has(k)
+	check(all_reached, "every town and village is reachable by road from Bayport")
+	var worst_grade := 0.0
+	var worst_merge := 0.0
+	var lowest_road := INF
+	var worst_fit := 0.0
+	for e in net.edges:
+		var pts: PackedVector3Array = e["points"]
+		for k in pts.size() - 1:
+			var run := Vector2(pts[k].x, pts[k].z).distance_to(Vector2(pts[k + 1].x, pts[k + 1].z))
+			var grade := absf(pts[k + 1].y - pts[k].y) / run
+			var near_other := false
+			for other in net.edges:
+				if other != e:
+					for q in other["points"]:
+						near_other = near_other or Vector2(q.x, q.z).distance_to(Vector2(pts[k].x, pts[k].z)) < 25.0
+			if near_other:
+				worst_merge = maxf(worst_merge, grade)
+			else:
+				worst_grade = maxf(worst_grade, grade)
+			lowest_road = minf(lowest_road, pts[k].y)
+			worst_fit = maxf(worst_fit, absf(gen.height(pts[k].x, pts[k].z) - pts[k].y))
+	check(worst_grade <= 0.101, "no road is steeper than 10%% (steepest %.1f%%)" % (worst_grade * 100.0))
+	check(worst_merge <= 0.151, "where roads join, the ramp stays under 15%% (steepest %.1f%%)" % (worst_merge * 100.0))
+	check(lowest_road >= gen.sea_level + 0.5, "roads stay above the sea (lowest %.2f m)" % lowest_road)
+	var exit: Vector3 = net.edges[0]["points"][0]
+	check(absf(exit.y) < 0.01 and gen.city_rect.grow(1.0).has_point(Vector2(exit.x, exit.z)), "roads leave the city level with its streets (y=%.2f)" % exit.y)
+	check(worst_fit < 0.05, "the ground follows every road (worst gap %.3f m)" % worst_fit)
+	var again: RefCounted = gen.get_script().new(_main.region["world"], gen.city_rect, CityBuilderScript.gates(_main.city_cfg))
+	check(again.roads.edges.size() == net.edges.size() and again.roads.settlements[0]["center"] == net.settlements[0]["center"], "the same seed gives the same towns and roads")
 
 	print("== Traffic & minimap ==")
 	var traffic_cars := get_tree().get_nodes_in_group("traffic")

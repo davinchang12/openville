@@ -284,6 +284,22 @@
 		"island_radius": 2200,
 		"sea_level": -1.0,
 		"mountain_height": 260,
-		"small_islands": 6
+		"small_islands": 6,
+		"settlements": {
+			"towns": 2,
+			"villages": 5,
+			"town_names": [
+				"Marlow Springs",
+				"Redcliff"
+			],
+			"village_names": [
+				"Ashby",
+				"Willow Creek",
+				"Pinehaven",
+				"Saltmarsh",
+				"Fernwood",
+				"Copper Hill"
+			]
+		}
 	}
 }
