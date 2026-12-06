@@ -57,6 +57,10 @@ func _ambience(path: String) -> AudioStreamPlayer:
 
 func _process(delta: float) -> void:
 	if paused:
+		# The clock stands still, the light does not go stale: Weather darkens this frame's
+		# sun and sky in place, so they must be set afresh every frame or its changes pile up
+		# (a cloudy sky grew brighter each frame until the whole picture was white).
+		apply()
 		return
 	var next := time_of_day + delta * 24.0 / (day_length_minutes * 60.0)
 	if next >= 24.0:

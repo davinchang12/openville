@@ -26,7 +26,7 @@ static var _glow: StandardMaterial3D
 func _ready() -> void:
 	add_to_group("player")
 	collision_layer = 2
-	collision_mask = 1 | 4
+	collision_mask = 1 | 4 | 8
 	floor_snap_length = 0.3
 
 	var capsule := CapsuleShape3D.new()

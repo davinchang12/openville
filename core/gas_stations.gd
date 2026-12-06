@@ -14,6 +14,9 @@ var price := 1.5   # per litre (region "fuel_price")
 ## World positions of the pumps.
 var pumps: Array[Vector3] = []
 var refuelling := false
+## Damage repair at the pumps, per point of health (region "repair_price").
+var repair_price := 1.0
+var _told_short := false
 
 var _owed := 0.0
 var _paid := 0
@@ -24,6 +27,7 @@ func setup(net: RefCounted, gen: RefCounted, region: Dictionary) -> void:
 	name = "GasStations"
 	add_to_group("gas_stations")
 	price = float(region.get("fuel_price", price))
+	repair_price = float(region.get("repair_price", repair_price))
 	var body := StaticBody3D.new()
 	add_child(body)
 	var batch := MeshBatcher.new()
@@ -96,7 +100,9 @@ func _process(delta: float) -> void:
 	var player := get_tree().get_first_node_in_group("player")
 	var v: Node3D = player.vehicle if player else null
 	var near := false
-	if v and v.fuel_capacity > 0.0 and absf(v.speed) < 0.5:
+	# Any land vehicle: one without a tank (fuel_capacity 0) has nothing to fill, but its
+	# dents still get fixed.
+	if v and not v.water and absf(v.speed) < 0.5:
 		for p in pumps:
 			if Vector2(p.x - v.global_position.x, p.z - v.global_position.z).length() < PUMP_REACH:
 				near = true
@@ -120,6 +126,17 @@ func _process(delta: float) -> void:
 		if rest > 0 and GameState.try_spend(rest):
 			_paid += rest
 		_finish(Content.t("fuel_done", [GameState.format_money(_paid)]))
+	elif near and v.health < 99.5 and not v.wrecked:
+		# The tank's full: the attendant fixes the dents too, paid in one go.
+		var cost := int(ceil((100.0 - v.health) * repair_price))
+		if GameState.try_spend(cost):
+			v.repair()
+			GameState.say(Content.t("fuel_attendant"), Content.t("repaired", [GameState.format_money(cost)]))
+		elif not _told_short:
+			_told_short = true
+			GameState.say(Content.t("fuel_attendant"), Content.t("vendor_short"))
+	if not near:
+		_told_short = false
 
 
 func _finish(line: String) -> void:

@@ -16,6 +16,7 @@ const WorldItemScript := preload("res://core/world_item.gd")
 const NpcScript := preload("res://core/npc.gd")
 const CopScript := preload("res://core/cop.gd")
 const WantedScript := preload("res://core/wanted.gd")
+const PropScript := preload("res://core/prop.gd")
 const CameraRigScript := preload("res://core/camera_rig.gd")
 const HudScript := preload("res://core/hud.gd")
 const DayNightScript := preload("res://core/day_night.gd")
@@ -101,6 +102,7 @@ func _ready() -> void:
 	shop_counters = city.get_meta("counters", [])
 	landmarks = city.get_meta("landmarks", [])
 	city_parks = city.get_meta("parks", [])
+	_spawn_props(city.get_meta("props", []))
 	_build_shop_doors()
 	if region.has("world"):
 		_build_world()
@@ -548,6 +550,17 @@ func _spawn_npcs() -> void:
 		npc_root.add_child(npc)
 
 
+## Bins and sign posts a car can knock over.
+func _spawn_props(spots: Array) -> void:
+	var holder := Node3D.new()
+	holder.name = "Props"
+	add_child(holder)
+	for spot in spots:
+		var prop: RigidBody3D = PropScript.new()
+		prop.setup(String(spot["kind"]), spot["pos"], deg_to_rad(float(spot["yaw"])))
+		holder.add_child(prop)
+
+
 func _spawn_cops() -> void:
 	var cfg: Dictionary = region.get("city", {})
 	_cop_rng.seed = int(cfg.get("seed", 1)) + 11
@@ -654,6 +667,8 @@ func build_save_data() -> Dictionary:
 			var state := {"pos": _vec_to_array(child.global_position), "rot": rad_to_deg(child.rotation.y)}
 			if child.fuel_capacity > 0.0:
 				state["fuel"] = snappedf(child.fuel, 0.1)
+			if child.health < 100.0:
+				state["health"] = snappedf(child.health, 0.1)
 			if String(child.key).begins_with("taken:"):
 				state["vehicle"] = child.vehicle_id
 			vehicle_states[child.key] = state
@@ -704,10 +719,14 @@ func load_game() -> bool:
 			var taken := spawn_taken_vehicle(String(state.get("vehicle", "")), Content.vec3(state.get("pos")), deg_to_rad(float(state.get("rot", 0))))
 			if taken and state.has("fuel"):
 				taken.fuel = float(state["fuel"])
+			if taken and state.has("health"):
+				taken.set_condition(float(state["health"]))
 			continue
 		var vehicle := _find_by_key(String(vehicle_key))
 		if vehicle and state.has("fuel"):
 			vehicle.fuel = float(state["fuel"])
+		if vehicle:
+			vehicle.set_condition(float(state.get("health", 100.0)))
 		if vehicle:
 			vehicle.global_position = Content.vec3(vehicle_states[vehicle_key].get("pos"))
 			vehicle.rotation.y = deg_to_rad(float(vehicle_states[vehicle_key].get("rot", 0)))

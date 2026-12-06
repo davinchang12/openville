@@ -89,6 +89,14 @@ func _threaded_build(key: Vector2i) -> void:
 	_task_result = _tile_data(key, NEAR_CELLS, true)
 
 
+## A tile may still be building on a worker thread when the world goes away (quitting):
+## wait for it, or it reads `gen` after that is gone and ends in a script error.
+func _exit_tree() -> void:
+	if _task_id != -1:
+		WorkerThreadPool.wait_for_task_completion(_task_id)
+		_task_id = -1
+
+
 func _finish_task() -> void:
 	_task_id = -1
 	# The player may have moved on while the tile was being computed.

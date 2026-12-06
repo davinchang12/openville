@@ -277,5 +277,6 @@
 	"siren_sound": "sounds/siren.wav",
 	"police": true,
 	"fuel_capacity": 60,
-	"fuel_per_km": 2.6
+	"fuel_per_km": 2.6,
+	"toughness": 1.4
 }

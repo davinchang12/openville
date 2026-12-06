@@ -160,6 +160,31 @@ def siren(seconds: float) -> np.ndarray:
     return tone * 0.8
 
 
+def crash() -> np.ndarray:
+    # A thump of the body plus crunching metal and a scatter of glass.
+    time = t(0.9)
+    thump = lowpass(rng.standard_normal(len(time)), 300) * np.exp(-time * 9) * 1.4
+    crunch = bandpass(rng.standard_normal(len(time)), 700, 3500) * np.exp(-time * 6)
+    glass = highpass(rng.standard_normal(len(time)), 4500) * np.exp(-np.clip(time - 0.05, 0, None) * 10) * (time > 0.05) * 0.5
+    return thump + crunch + glass
+
+
+def explosion() -> np.ndarray:
+    time = t(2.6)
+    boom = lowpass(rng.standard_normal(len(time)), 140) * np.exp(-time * 2.2) * 2.0
+    blast = bandpass(rng.standard_normal(len(time)), 200, 2500) * np.exp(-time * 4.5)
+    return boom + blast
+
+
+def fire(seconds: float) -> np.ndarray:
+    # Crackle over a roar, looped.
+    time = t(seconds)
+    roar = lowpass(rng.standard_normal(len(time)), 400) * 0.8
+    pops = (rng.random(len(time)) < 0.0015).astype(float)
+    crackle = highpass(np.convolve(pops, np.exp(-np.arange(400) / 40.0), mode="same") * rng.standard_normal(len(time)), 1500)
+    return loopable(roar + crackle * 0.8, 0.2)
+
+
 if __name__ == "__main__":
     save("engine_car", engine(42, 2.0, 0.2), 0.7)
     save("engine_scooter", engine(88, 1.0, 0.6), 0.6)
@@ -172,3 +197,6 @@ if __name__ == "__main__":
     save("cash", cash(), 0.7)
     save("punch", punch(), 0.8)
     save("siren", siren(4.0), 0.5)
+    save("crash", crash(), 0.85)
+    save("explosion", explosion(), 0.95)
+    save("fire", fire(3.0), 0.5)
