@@ -405,6 +405,65 @@ func _run() -> void:
 	_main.terrain.build_near_now(player.global_position)
 	await frames(5)
 
+	print("== Fists ==")
+	var npcs := get_tree().get_nodes_in_group("npc")
+	var punched: Node3D = npcs[0]
+	var bystander: Node3D = npcs[1]
+	var brawler: Node3D = npcs[2]
+	punched.fighter = false
+	brawler.fighter = true
+	player.global_position = punched.global_position + Vector3(0, 1, 2)
+	_main.camera_rig.snap_to_target()
+	await frames(40)  # NPCs near the camera wake up
+	bystander.global_position = punched.global_position + Vector3(6, 0, 0)
+	check(bystander.state == "walk", "a passer-by is just walking")
+	_face(player, punched, 1.2)
+	var landed: Node3D = player.punch()
+	check(landed == punched and is_equal_approx(punched.health, 100.0 - player.PUNCH_DAMAGE), "a punch lands on whoever stands in front (%.0f hp left)" % punched.health)
+	check(punched.state == "flee", "a punched pedestrian runs away (%s)" % punched.state)
+	check(bystander.state == "flee", "people who saw it run too (%s)" % bystander.state)
+	check(player.punch() == null, "punches need a moment between them")
+	var fled_from: Vector3 = punched.global_position
+	await frames(60)
+	check(punched.global_position.distance_to(fled_from) > 4.0, "fleeing is a run (%.1f m in 1 s)" % punched.global_position.distance_to(fled_from))
+	for i in 3:
+		player._punch_cool = 0.0
+		_face(player, punched, 1.2)
+		player.punch()
+	check(punched.state == "down", "enough punches knock someone down (%s)" % punched.state)
+	punched._state_time = 0.05
+	await frames(5)
+	check(punched.state == "walk" and punched.health > 0.0, "they get back up after a while")
+	GameState.health = GameState.MAX_HEALTH
+	player._punch_cool = 0.0
+	_face(player, brawler, 1.2)
+	player.punch()
+	check(brawler.state == "fight", "some people hit back (%s)" % brawler.state)
+	await frames(150)
+	check(GameState.health < GameState.MAX_HEALTH, "and it hurts (%.0f health)" % GameState.health)
+	brawler._state_time = 0.0
+	await frames(3)
+	check(brawler.state == "walk", "the fight ends and they walk on")
+	var calm_health := GameState.health
+	player._calm = 6.0
+	await frames(60)
+	check(GameState.health > calm_health, "health comes back after a calm moment (%.0f -> %.0f)" % [calm_health, GameState.health])
+	GameState.money = 200
+	GameState.health = 5.0
+	var clock_before: float = _main.day_night.time_of_day
+	GameState.hurt(10.0)
+	await frames(3)
+	check(absf(fmod(_main.day_night.time_of_day - clock_before + 24.0, 24.0) - 2.0) < 0.1, "a couple of hours pass while you're out")
+	_main.day_night.set_time(clock_before)
+	var start_pos: Vector3 = Content.vec3(_main.region.get("spawns", {}).get("player", {}).get("pos", [0, 0, 0]))
+	check(GameState.health == GameState.MAX_HEALTH and GameState.money == 150, "running out of health means waking up patched up, minus a fee ($%d)" % GameState.money)
+	check(Vector2(player.global_position.x, player.global_position.z).distance_to(Vector2(start_pos.x, start_pos.z)) < 1.0, "back on your feet at the start")
+	check(InputMap.has_action("attack") and _main.touch.BUTTONS.any(func(b: Dictionary) -> bool: return b["action"] == "attack"), "punch has a key, a pad button and a touch button")
+	player.global_position = Vector3(2.5, 0, 22)
+	player.velocity = Vector3.ZERO
+	_main.terrain.build_near_now(player.global_position)
+	await frames(5)
+
 	print("== Boats ==")
 	var boat: Node3D = _first_vehicle("base.boat")
 	check(_main.pier != null and boat != null, "a boat is moored at a pier off Bayport")
@@ -676,7 +735,8 @@ func _run() -> void:
 	Input.parse_input_event(look_up)
 	await _input_frames()
 	check(absf(_main.camera_rig.yaw - yaw_before) > 0.5, "dragging on the right turns the camera")
-	var phone_button: Rect2 = touch._button_rect(4)
+	var phone_index: int = touch.BUTTONS.map(func(b: Dictionary) -> String: return b["action"]).find("phone")
+	var phone_button: Rect2 = touch._button_rect(phone_index)
 	var tap := InputEventScreenTouch.new()
 	tap.index = 2
 	tap.position = phone_button.get_center()
@@ -1012,6 +1072,16 @@ func _bridge_middle(net: RefCounted) -> Vector3:
 				best = pts[(first + k) / 2]
 			k += 1
 	return best
+
+
+## Stands the player `gap` metres from someone, facing them.
+func _face(player: Node3D, other: Node3D, gap: float) -> void:
+	var away := player.global_position - other.global_position
+	away.y = 0.0
+	away = away.normalized() if away.length() > 0.1 else Vector3.BACK
+	player.global_position = other.global_position + away * gap + Vector3(0, 0.1, 0)
+	player.velocity = Vector3.ZERO
+	player.set_facing(atan2(away.x, away.z))
 
 
 ## Injected input reaches nodes on the next process frame (physics frames can run several

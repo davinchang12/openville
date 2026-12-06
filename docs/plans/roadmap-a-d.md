@@ -35,7 +35,7 @@ Also done along the way: `perf(render): occlusion culling behind buildings` (#20
 Violence is GTA-style and semi-realistic: people stagger, fall and get up or stay down;
 no gore.
 
-6. `feat(combat): fists`: punch, NPCs react (flee, fight back, call the police).
+6. ✅ `feat(combat): fists`: punch, NPCs react (flee, fight back, call the police).
 7. `feat(police): wanted level`: stars, patrol cars respond, chase, bust, lose them out
    of sight; hospital and police station respawns; tickets for running red lights near
    a patrol car.

@@ -19,6 +19,8 @@ var _delta: Label
 var _energy: ProgressBar
 ## Fuel gauge: only while driving, and only when it matters (low, filling up, or Tab).
 var _fuel: ProgressBar
+var _health: ProgressBar
+var _health_time := 0.0
 var _fuel_time := 0.0
 var _subtitle: RichTextLabel
 var _notice: Label
@@ -116,6 +118,22 @@ func _ready() -> void:
 	_fuel.modulate.a = 0.0
 	root.add_child(_fuel)
 
+	# Health: red, above the others, shown while hurt.
+	_health = ProgressBar.new()
+	_health.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_health.position += Vector2(24, -58)
+	_health.custom_minimum_size = Vector2(260, 7)
+	_health.max_value = GameState.MAX_HEALTH
+	_health.show_percentage = false
+	var health_fill := StyleBoxFlat.new()
+	health_fill.bg_color = Color("d94a4a")
+	health_fill.set_corner_radius_all(4)
+	_health.add_theme_stylebox_override("fill", health_fill)
+	_health.add_theme_stylebox_override("background", track)
+	_health.modulate.a = 0.0
+	root.add_child(_health)
+	GameState.health_changed.connect(func(_a: float) -> void: _health_time = 3.0)
+
 	_last_energy = GameState.energy
 	GameState.money_changed.connect(_on_money_changed)
 	GameState.subtitle.connect(show_subtitle)
@@ -147,6 +165,11 @@ func _process(delta: float) -> void:
 		_fuel.modulate.a = 1.0 if ratio < 0.25 or filling else clampf(_fuel_time, 0.0, 1.0)
 	else:
 		_fuel.modulate.a = 0.0
+
+	_health_time -= delta
+	_health.value = GameState.health
+	var hurt := GameState.health < GameState.MAX_HEALTH - 0.5
+	_health.modulate.a = 1.0 if GameState.health < 35.0 else clampf(_health_time, 0.0, 1.0 if hurt else 0.0)
 
 	_subtitle_time -= delta
 	_subtitle.modulate.a = clampf(_subtitle_time * 2.0, 0.0, 1.0)

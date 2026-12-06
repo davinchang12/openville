@@ -144,6 +144,13 @@ def cash() -> np.ndarray:
     return click + bell * 0.7
 
 
+def punch() -> np.ndarray:
+    time = t(0.25)
+    thud = lowpass(rng.standard_normal(len(time)), 900) * np.exp(-time * 38)
+    body = np.sin(2 * np.pi * 95 * time) * np.exp(-time * 30) * 0.8
+    return thud + body
+
+
 if __name__ == "__main__":
     save("engine_car", engine(42, 2.0, 0.2), 0.7)
     save("engine_scooter", engine(88, 1.0, 0.6), 0.6)
@@ -154,3 +161,4 @@ if __name__ == "__main__":
     save("ambience_day", city_day(16.0), 0.5)
     save("ambience_night", city_night(12.0), 0.45)
     save("cash", cash(), 0.7)
+    save("punch", punch(), 0.8)
