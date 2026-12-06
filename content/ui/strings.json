@@ -59,7 +59,8 @@
 		"weather_fog": "Fog",
 		"shop_closed": "CLOSED",
 		"fuel_attendant": "Attendant",
-		"fuel_done": "All filled up. That's {0}."
+		"fuel_done": "All filled up. That's {0}.",
+		"slept": "You slept until {0}."
 	},
 	"id": {
 		"vendor_offer": "{0}, Bang? {1} aja.",
@@ -120,6 +121,7 @@
 		"weather_fog": "Berkabut",
 		"shop_closed": "TUTUP",
 		"fuel_attendant": "Petugas SPBU",
-		"fuel_done": "Sudah penuh ya. Totalnya {0}."
+		"fuel_done": "Sudah penuh ya. Totalnya {0}.",
+		"slept": "Kamu tidur sampai {0}."
 	}
 }

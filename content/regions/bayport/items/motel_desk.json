@@ -1,0 +1,40 @@
+{
+	"id": "bayport.motel_desk",
+	"name": {
+		"en": "Motel front desk",
+		"id": "Resepsionis motel"
+	},
+	"model": {
+		"parts": [
+			{
+				"type": "box",
+				"size": [
+					0.3,
+					0.04,
+					0.2
+				],
+				"color": "dark",
+				"offset": [
+					0,
+					0.02,
+					0
+				],
+				"material": "plastic"
+			}
+		]
+	},
+	"tags": [
+		"vendor"
+	],
+	"vendor": {
+		"sells": [
+			"bayport.motel_room"
+		],
+		"speaker": {
+			"en": "Night clerk",
+			"id": "Resepsionis"
+		}
+	},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

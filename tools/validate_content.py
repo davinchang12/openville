@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent / "content"
 
-KNOWN_TAGS = {"pickable", "edible", "vendor", "deliverable", "dropoff", "wearable"}
+KNOWN_TAGS = {"pickable", "edible", "vendor", "deliverable", "dropoff", "wearable", "sleep"}
 PART_TYPES = {"box", "cylinder", "cone", "sphere", "capsule", "prism"}
 MATERIALS = {"paint", "concrete", "asphalt", "glass", "window", "light", "metal", "plastic", "wood", "foliage", "cloth", "skin", "rubber", "dark", "sign"}
 ALLOWED_LICENSES = {"CC-BY-4.0", "CC0-1.0"}
@@ -114,6 +114,8 @@ def main() -> int:
                 err(path, f"unknown tag '{tag}' (known: {sorted(KNOWN_TAGS)})")
         if "edible" in tags and not isinstance(d.get("effects", {}).get("energy"), (int, float)):
             err(path, "edible items need effects.energy")
+        if "sleep" in tags and not isinstance(d.get("effects", {}).get("sleep_until"), (int, float)):
+            err(path, "sleep items need effects.sleep_until (hour of the morning)")
         if "wearable" in tags and not isinstance(d.get("effects", {}).get("outfit", {}).get("shirt"), str):
             err(path, "wearable items need effects.outfit.shirt (a palette color)")
         if "vendor" in tags:

@@ -19,15 +19,16 @@ weather come first because opening hours, events and police shifts all hang off 
 
 ## Phase B, daily life (with the calendar and weather foundation)
 
-1. `feat(world): calendar and weather`: date and day of week on the phone, weather
+1. [x] `feat(world): calendar and weather` (#17): date and day of week on the phone, weather
    states with rain, fog and storms, wet roads lose grip, saved with the game.
-2. `feat(shops): opening hours and shops you can walk into`: hours from region data,
+2. [x] `feat(shops): opening hours and shops you can walk into` (#18): hours from region data,
    shutters down when closed, a counter inside where you buy (snacks, drinks, clothes).
-3. `feat(vehicles): fuel and gas stations`: cars burn fuel, stations in the city and
+3. [x] `feat(vehicles): fuel and gas stations` (#19): cars burn fuel, stations in the city and
    the towns, refuel by stopping at a pump.
-4. `feat(life): rent a room`: a motel room to sleep (skip to morning) and save.
-5. `feat(traffic): traffic tickets`: running a red light or speeding near a police car
-   costs a fine.
+4. [x] `feat(life): rent a room`: a motel room to sleep (skip to morning) and save.
+5. Traffic tickets: moved into PR 7, since tickets need police.
+
+Also done along the way: `perf(render): occlusion culling behind buildings` (#20).
 
 ## Phase D, a world where anything goes
 
@@ -36,7 +37,8 @@ no gore.
 
 6. `feat(combat): fists`: punch, NPCs react (flee, fight back, call the police).
 7. `feat(police): wanted level`: stars, patrol cars respond, chase, bust, lose them out
-   of sight; hospital and police station respawns.
+   of sight; hospital and police station respawns; tickets for running red lights near
+   a patrol car.
 8. `feat(combat): weapons`: a gun store with opening hours; pistol and ammo; aiming.
 9. `feat(crime): robberies`: hold up a shop's register for cash and heat.
 10. `feat(crime): heists`: a planned bank job in steps (scout, gear, getaway car,
