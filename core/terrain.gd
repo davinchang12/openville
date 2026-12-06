@@ -80,7 +80,9 @@ func _process(_delta: float) -> void:
 			_finish_task()
 	elif not _queue.is_empty():
 		_task_key = _queue.pop_front()
-		_task_id = WorkerThreadPool.add_task(_threaded_build.bind(_task_key))
+		# High priority: the ground under the player can't wait behind background work (low
+		# priority tasks share ~30% of the pool's threads, which is one on a two-core machine).
+		_task_id = WorkerThreadPool.add_task(_threaded_build.bind(_task_key), true, "terrain tile")
 
 
 func _threaded_build(key: Vector2i) -> void:
