@@ -27,7 +27,12 @@
 		"touch_jump": "Jump",
 		"touch_run": "Run",
 		"touch_drop": "Put down",
-		"touch_phone": "Phone"
+		"touch_phone": "Phone",
+		"taxi_passenger": "Passenger",
+		"taxi_hail": "Taxi!",
+		"taxi_destination": "To {0}, please.",
+		"taxi_thanks": "Thanks! Keep the change.",
+		"taxi_gave_up": "Forget it, I'll walk."
 	},
 	"id": {
 		"vendor_offer": "{0}, Bang? {1} aja.",
@@ -56,6 +61,11 @@
 		"touch_jump": "Lompat",
 		"touch_run": "Lari",
 		"touch_drop": "Taruh",
-		"touch_phone": "HP"
+		"touch_phone": "HP",
+		"taxi_passenger": "Penumpang",
+		"taxi_hail": "Taksi!",
+		"taxi_destination": "Ke {0} ya, Pak.",
+		"taxi_thanks": "Makasih! Kembaliannya ambil aja.",
+		"taxi_gave_up": "Ah, jalan kaki aja deh."
 	}
 }

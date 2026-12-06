@@ -1,0 +1,161 @@
+extends Node
+## Taxi fares, GTA style, with no menus: while the player drives a vehicle whose definition
+## says "fares": true, now and then someone on the sidewalk waves and calls "Taxi!". Pull up
+## beside them and they get in and say where to; stop at the place and they pay by
+## distance. The caller and the destination show on the minimap (group "objective").
+##
+## One fare at a time: idle -> hailing -> riding -> idle. Leaving the taxi ends the fare.
+
+enum State { IDLE, HAILING, RIDING }
+
+const HAIL_RANGE := Vector2(20.0, 90.0)
+const BOARD_DISTANCE := 7.0
+const ARRIVE_DISTANCE := 10.0
+const STOPPED := 1.5
+const GIVE_UP_SECONDS := 70.0
+const COOLDOWN := 8.0
+
+var world: Node
+var state := State.IDLE
+var caller: Node3D          # the pedestrian who hailed or is riding
+var destination: Node3D     # marker at the drop-off
+var fare := 0
+var cooldown := 3.0
+
+var _waited := 0.0
+var _tick := 0.0
+var _rng := RandomNumberGenerator.new()
+
+
+func setup(p_world: Node) -> void:
+	world = p_world
+	_rng.randomize()
+
+
+func _process(delta: float) -> void:
+	_tick -= delta
+	if _tick > 0.0:
+		return
+	_tick = 0.25
+	var taxi := _taxi()
+	if taxi == null:
+		if state != State.IDLE:
+			_end(Content.t("taxi_gave_up") if state == State.HAILING else "")
+		return
+	match state:
+		State.IDLE:
+			cooldown -= 0.25
+			if cooldown <= 0.0:
+				_hail(taxi)
+		State.HAILING:
+			_waited += 0.25
+			var gap := _flat(taxi.global_position, caller.global_position)
+			if gap < BOARD_DISTANCE and absf(taxi.speed) < STOPPED:
+				_board(taxi)
+			elif _waited > GIVE_UP_SECONDS or gap > HAIL_RANGE.y * 1.8:
+				_end(Content.t("taxi_gave_up"))
+		State.RIDING:
+			if _flat(taxi.global_position, destination.global_position) < ARRIVE_DISTANCE and absf(taxi.speed) < STOPPED:
+				GameState.earn(fare)
+				_end(Content.t("taxi_thanks"))
+
+
+## The vehicle the player drives, if it takes fares.
+func _taxi() -> Node3D:
+	var player: Node = world.player
+	if player == null or player.vehicle == null or not player.vehicle.def.get("fares", false):
+		return null
+	return player.vehicle
+
+
+func _hail(taxi: Node3D) -> void:
+	var options: Array[Node3D] = []
+	for npc in get_tree().get_nodes_in_group("npc"):
+		var d := _flat(npc.global_position, taxi.global_position)
+		if npc.visible and not npc.is_crossing() and d > HAIL_RANGE.x and d < HAIL_RANGE.y:
+			options.append(npc)
+	if options.is_empty():
+		cooldown = 2.0
+		return
+	caller = options[_rng.randi() % options.size()]
+	caller.set_process(false)  # stops walking and waves from the curb
+	caller.add_to_group("objective")
+	state = State.HAILING
+	_waited = 0.0
+	GameState.say(Content.t("taxi_passenger"), Content.t("taxi_hail"))
+
+
+func _board(taxi: Node3D) -> void:
+	var place := _pick_destination(caller.global_position)
+	if place.is_empty():
+		_end("")
+		return
+	caller.remove_from_group("objective")
+	caller.visible = false
+	destination = Marker3D.new()
+	destination.name = "TaxiDestination"
+	destination.add_to_group("objective")
+	world.add_child(destination)
+	destination.global_position = _curbside(place["pos"])
+	var distance := _flat(taxi.global_position, place["pos"])
+	fare = 5 + int(round(distance / (15.0 if distance < 600.0 else 25.0)))
+	state = State.RIDING
+	GameState.say(Content.t("taxi_passenger"), Content.t("taxi_destination", [place["name"]]))
+
+
+## A city shop at least 120 m away, or now and then a town or village.
+func _pick_destination(from: Vector3) -> Dictionary:
+	var shops: Array = world.jobs.shops
+	var towns: Array = world.jobs.destinations
+	if not towns.is_empty() and _rng.randf() < 0.35:
+		var t: Dictionary = towns[_rng.randi() % towns.size()]
+		var label := String(t["place"]) if String(t["name"]) == "" else "%s, %s" % [t["name"], t["place"]]
+		return {"name": label, "pos": t["pos"]}
+	for attempt in 30:
+		var s: Dictionary = shops[_rng.randi() % shops.size()]
+		if _flat(from, s["pos"]) > 120.0:
+			return {"name": s["name"], "pos": s["pos"]}
+	return {}
+
+
+## The spot on the nearest road beside a place: where the driver stops. City streets
+## run along the grid lines; out of town, the nearest point of the road network.
+func _curbside(pos: Vector3) -> Vector3:
+	var gen: RefCounted = world.world_gen
+	if gen == null or gen._rect_distance(Vector2(pos.x, pos.z), gen.city_rect) <= 0.0:
+		var cell: float = world.traffic.cell
+		var sx := roundf(pos.x / cell) * cell
+		var sz := roundf(pos.z / cell) * cell
+		if absf(sx - pos.x) < absf(sz - pos.z):
+			return Vector3(sx + signf(pos.x - sx) * 2.8, 0.0, pos.z)
+		return Vector3(pos.x, 0.0, sz + signf(pos.z - sz) * 2.8)
+	var best := pos
+	var best_d := INF
+	for edge in gen.roads.edges:
+		for p in edge["points"]:
+			var d := _flat(p, pos)
+			if d < best_d:
+				best_d = d
+				best = p
+	return best
+
+
+## Ends the fare; the passenger walks on from where they were picked up.
+func _end(line: String) -> void:
+	if is_instance_valid(caller):
+		caller.remove_from_group("objective")
+		caller.visible = true
+		caller.set_process(true)
+		if line != "":
+			GameState.say(Content.t("taxi_passenger"), line)
+	if is_instance_valid(destination):
+		destination.queue_free()
+	caller = null
+	destination = null
+	fare = 0
+	state = State.IDLE
+	cooldown = COOLDOWN
+
+
+static func _flat(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()

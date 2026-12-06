@@ -273,5 +273,6 @@
 	"author": "openville-contributors",
 	"engine_sound": "sounds/engine_car.wav",
 	"horn_sound": "sounds/horn_car.wav",
-	"engine_pitch": 1.08
+	"engine_pitch": 1.08,
+	"fares": true
 }

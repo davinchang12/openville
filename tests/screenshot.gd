@@ -171,6 +171,31 @@ func _world_shots(main: Node) -> void:
 	main.phone._show("map")
 	await _wait(10)
 	await _shot("09_roads_map")
+	# 09f: driving the taxi, someone hails it.
+	var cab: Node3D = null
+	for v in get_tree().get_nodes_in_group("vehicle"):
+		if v.vehicle_id == "bayport.taxi":
+			cab = v
+	if cab and main.get("taxi_fares"):
+		main.phone.toggle()
+		main.player.global_position = cab.global_position + Vector3(-1, 0, 0)
+		main.player.enter_vehicle(cab)
+		main.taxi_fares.cooldown = 0.0
+		for i in 240:
+			await get_tree().physics_frame
+			if main.taxi_fares.caller:
+				break
+		var who: Node3D = main.taxi_fares.caller
+		if who:
+			var to_npc: Vector3 = who.global_position - cab.global_position
+			to_npc.y = 0.0
+			cab.rotation.y = atan2(-to_npc.x, -to_npc.z)
+			main.camera_rig.yaw = cab.rotation.y
+			main.camera_rig.snap_to_target()
+			await _wait(40)
+			await _shot("09f_taxi_hail")
+		main.player.exit_vehicle()
+		main.phone.toggle()
 	main.phone._show("jobs")
 	await _wait(10)
 	await _shot("09d_phone_jobs")

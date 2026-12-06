@@ -19,6 +19,7 @@ const TrafficScript := preload("res://core/traffic.gd")
 const MinimapScript := preload("res://core/minimap.gd")
 const JobsScript := preload("res://core/jobs.gd")
 const TouchControlsScript := preload("res://core/touch_controls.gd")
+const TaxiFaresScript := preload("res://core/taxi_fares.gd")
 const PhoneScript := preload("res://core/phone.gd")
 const WorldGen := preload("res://core/world_gen.gd")
 const TerrainScript := preload("res://core/terrain.gd")
@@ -43,6 +44,7 @@ var traffic: Node3D
 var minimap: Control
 var jobs: Node
 var touch: Control
+var taxi_fares: Node
 var phone: Control
 var world_gen: RefCounted
 var terrain: Node3D
@@ -137,6 +139,10 @@ func _ready() -> void:
 	phone = PhoneScript.new()
 	phone.name = "Phone"
 	phone.setup(self, jobs)
+	taxi_fares = TaxiFaresScript.new()
+	taxi_fares.name = "TaxiFares"
+	add_child(taxi_fares)
+	taxi_fares.setup(self)
 	touch = TouchControlsScript.new()
 	touch.name = "TouchControls"
 	touch.camera_rig = camera_rig
