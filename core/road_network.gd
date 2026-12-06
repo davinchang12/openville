@@ -24,6 +24,11 @@ const MAX_GRADE := 0.10
 ## angle, so sharp turns are rare and U-turns almost never happen.
 const TURN_COST := 0.35
 const MERGE_GRADE := 0.15
+## Bridge decks stay at least this far above the sea.
+const DECK_CLEARANCE := 2.5
+## Road points in a row under water that make a bridge, and how far it reaches onto land.
+const MIN_SPAN := 3
+const ABUTMENT := 2
 ## The city's streets are at y = 0; roads leave a gate at that level.
 const GATE_HEIGHT := 0.0
 const KINDS := {
@@ -35,7 +40,8 @@ const KINDS := {
 var settlements: Array[Dictionary] = []
 ## City gates first, then settlement centers.
 var nodes: Array[Vector2] = []
-## {a, b: node indices, points: PackedVector3Array (y is the road surface)}
+## {a, b: node indices, points: PackedVector3Array (y is the road surface),
+##  deck: PackedByteArray (1 where the point is on a bridge)}
 var edges: Array[Dictionary] = []
 
 var _gen: RefCounted
@@ -43,6 +49,7 @@ var _gen: RefCounted
 var _towns := PackedFloat32Array()
 var _seg_a := PackedVector3Array()
 var _seg_b := PackedVector3Array()
+var _seg_deck := PackedByteArray()  # 1: the segment is a bridge deck (the ground keeps out)
 var _index: Dictionary = {}  # Vector2i bucket -> PackedInt32Array of segment ids
 ## The same index flattened for the hot path: bucket b's segments are
 ## _flat_ids[_flat_start[b] .. _flat_start[b + 1]).
@@ -72,10 +79,10 @@ func build(gen: RefCounted, settings: Dictionary, gates: Array) -> void:
 	for link in _links(usable_gates.size()):
 		var a: int = link[0]
 		var b: int = link[1]
-		var points := _route(a, b, usable_gates)
-		if points.size() >= 2:
-			edges.append({"a": a, "b": b, "points": points})
-			_index_edge(points)
+		var road := _route(a, b, usable_gates)
+		if not road.is_empty():
+			edges.append({"a": a, "b": b, "points": road["points"], "deck": road["deck"]})
+			_index_edge(road["points"], road["deck"])
 	_flatten_index()
 
 
@@ -187,6 +194,8 @@ func shape(x: float, z: float, h: float) -> float:
 	var best_y := 0.0
 	for k in range(span.x, span.y):
 		var id := _flat_ids[k]
+		if _seg_deck[id]:
+			continue  # water flows under bridges
 		var a := _seg_a[id]
 		var b := _seg_b[id]
 		var abx := b.x - a.x
@@ -283,7 +292,8 @@ static func _key(a: int, b: int) -> int:
 
 # --- Routing --------------------------------------------------------------------------
 
-func _route(a: int, b: int, gates: Array) -> PackedVector3Array:
+## {points, deck} for the road from node a to node b, or {} if there is no way.
+func _route(a: int, b: int, gates: Array) -> Dictionary:
 	var start: Vector2 = nodes[a]
 	var lead: Array[Vector2] = [start]
 	if a < gates.size():
@@ -295,7 +305,7 @@ func _route(a: int, b: int, gates: Array) -> PackedVector3Array:
 		heading = Vector2i(roundi(gates[a]["dir"].x), roundi(gates[a]["dir"].y))
 	var path := _simplify(_astar(lead[-1], nodes[b], heading), 5.0)
 	if path.is_empty():
-		return PackedVector3Array()
+		return {}
 	var line: Array[Vector2] = lead.duplicate()
 	for k in range(1, path.size() - 1):
 		line.append(path[k])
@@ -453,14 +463,36 @@ static func _resample(line: Array[Vector2]) -> Array[Vector2]:
 	return out
 
 
-## Road surface heights: follow the ground, smoothed, never under water, never steeper
-## than MAX_GRADE, level with the city at a gate and with the settlement inside one.
-func _grade(line: Array[Vector2], from_gate: bool) -> PackedVector3Array:
+## Road surface heights: follow the ground, smoothed, never steeper than MAX_GRADE, level
+## with the city at a gate and with the settlement inside one. Where the ground is under
+## water the road is a bridge deck (plus one point on each bank), DECK_CLEARANCE above the
+## sea. Returns {points, deck}.
+func _grade(line: Array[Vector2], from_gate: bool) -> Dictionary:
 	var count := line.size()
 	var y := PackedFloat32Array()
 	y.resize(count)
+	var wet := PackedByteArray()
+	wet.resize(count)
 	for k in count:
-		y[k] = maxf(_gen.height(line[k].x, line[k].y), _gen.sea_level + 1.0)
+		var ground: float = _gen.height(line[k].x, line[k].y)
+		wet[k] = 1 if ground < _gen.sea_level + 0.3 else 0
+		y[k] = maxf(ground, _gen.sea_level + 1.0)
+	# A bridge where at least MIN_SPAN points in a row are under water, reaching
+	# ABUTMENT points onto land at both ends; shorter wet stretches are filled in.
+	var deck := PackedByteArray()
+	deck.resize(count)
+	var k0 := 0
+	while k0 < count:
+		if not wet[k0]:
+			k0 += 1
+			continue
+		var k1 := k0
+		while k1 + 1 < count and wet[k1 + 1]:
+			k1 += 1
+		if k1 - k0 + 1 >= MIN_SPAN:
+			for k in range(maxi(0, k0 - ABUTMENT), mini(count, k1 + ABUTMENT + 1)):
+				deck[k] = 1
+		k0 = k1 + 1
 	for pass_index in 4:
 		var smoothed := y.duplicate()
 		for k in range(1, count - 1):
@@ -482,37 +514,48 @@ func _grade(line: Array[Vector2], from_gate: bool) -> PackedVector3Array:
 		elif from_gate and k <= 6:
 			y[k] = GATE_HEIGHT
 			pinned[k] = 1
+		elif deck[k]:
+			pass  # graded like the rest, but never below the deck clearance (below)
 		else:
 			# Where this road runs alongside one built earlier, they share one surface.
 			var other := surface(line[k].x, line[k].y)
 			if not other.is_empty() and other["distance"] < HALF_WIDTH * 2.0 + SHOULDER:
 				y[k] = other["height"]
 				pinned[k] = 1
-	# Limit the grade, letting pinned points win.
-	for pass_index in 3:
+	# Limit the grade, letting pinned points win and keeping decks clear of the water.
+	var deck_floor: float = _gen.sea_level + DECK_CLEARANCE
+	for k in count:
+		if deck[k] and not pinned[k]:
+			y[k] = maxf(y[k], deck_floor)
+	for pass_index in 6:
 		for k in range(1, count):
 			if not pinned[k]:
 				var rise := MAX_GRADE * line[k].distance_to(line[k - 1])
 				y[k] = clampf(y[k], y[k - 1] - rise, y[k - 1] + rise)
+				if deck[k]:
+					y[k] = maxf(y[k], deck_floor)
 		for k in range(count - 2, -1, -1):
 			if not pinned[k]:
 				var rise := MAX_GRADE * line[k].distance_to(line[k + 1])
 				y[k] = clampf(y[k], y[k + 1] - rise, y[k + 1] + rise)
+				if deck[k]:
+					y[k] = maxf(y[k], deck_floor)
 	var out := PackedVector3Array()
 	out.resize(count)
 	for k in count:
 		out[k] = Vector3(line[k].x, maxf(y[k], _gen.sea_level + 0.8) if not pinned[k] else y[k], line[k].y)
-	return out
+	return {"points": out, "deck": deck}
 
 
 # --- Queries --------------------------------------------------------------------------
 
-func _index_edge(points: PackedVector3Array) -> void:
+func _index_edge(points: PackedVector3Array, deck: PackedByteArray) -> void:
 	var reach := HALF_WIDTH + SHOULDER + BLEND
 	for k in points.size() - 1:
 		var id := _seg_a.size()
 		_seg_a.append(points[k])
 		_seg_b.append(points[k + 1])
+		_seg_deck.append(1 if deck[k] and deck[k + 1] else 0)
 		var lo := Vector2(minf(points[k].x, points[k + 1].x), minf(points[k].z, points[k + 1].z)) - Vector2.ONE * reach
 		var hi := Vector2(maxf(points[k].x, points[k + 1].x), maxf(points[k].z, points[k + 1].z)) + Vector2.ONE * reach
 		for bx in range(floori(lo.x / BUCKET), floori(hi.x / BUCKET) + 1):
@@ -572,6 +615,14 @@ func surface(x: float, z: float) -> Dictionary:
 	if best > HALF_WIDTH + SHOULDER + BLEND:
 		return {}
 	return {"distance": best, "height": best_y}
+
+
+## Height of the road surface at a point on or beside a road (bridges included), or INF.
+func road_height(x: float, z: float) -> float:
+	var r := surface(x, z)
+	if r.is_empty() or r["distance"] > HALF_WIDTH + 1.0:
+		return INF
+	return r["height"]
 
 
 ## Total road length in meters.
