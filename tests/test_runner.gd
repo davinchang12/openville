@@ -119,6 +119,19 @@ func _run() -> void:
 	var exit: Vector3 = net.edges[0]["points"][0]
 	check(absf(exit.y) < 0.01 and gen.city_rect.grow(1.0).has_point(Vector2(exit.x, exit.z)), "roads leave the city level with its streets (y=%.2f)" % exit.y)
 	check(worst_fit < 0.05, "the ground follows every road (worst gap %.3f m)" % worst_fit)
+	var tightest := INF
+	for e in net.edges:
+		var pts: PackedVector3Array = e["points"]
+		for k in range(2, pts.size() - 2):
+			# Radius of the circle through points two steps apart on either side.
+			var a := Vector2(pts[k - 2].x, pts[k - 2].z)
+			var b := Vector2(pts[k].x, pts[k].z)
+			var c := Vector2(pts[k + 2].x, pts[k + 2].z)
+			var cross := (b - a).cross(c - b)
+			if absf(cross) > 0.0001:
+				var r := (b - a).length() * (c - b).length() * (c - a).length() / (2.0 * absf(cross))
+				tightest = minf(tightest, r)
+	check(tightest > 15.0, "no bend is tighter than 15 m (tightest %.1f m)" % tightest)
 	# Drive a car down a straight stretch of country road, far from the city.
 	var stretch := _straight_stretch(net, gen)
 	check(stretch.size() == 2, "found a straight stretch of country road")
