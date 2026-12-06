@@ -24,7 +24,7 @@ it is scored row by row in section 3:
 | 3 | Deep: comparable variety, driven by data, and other systems react to it. |
 
 **Parity is every row at 2 or more, and the ten core rows (marked ●) at 3.** Today the
-card reads 32 of 186.
+card reads 33 of 186.
 
 ## 2. What it does not mean
 
@@ -44,8 +44,9 @@ rules (R5), and get physical bodies only with Track A.
 
 ## 3. The scorecard
 
-Benchmark facts are from the references at the end; "today" is `main` at 814b0d2,
-checked against the code. "To 2" names the milestone that gets the row to playable.
+Benchmark facts are from the references at the end; "today" was `main` at 814b0d2
+when the card was drawn up, checked against the code, and each PR since has edited
+its row. "To 2" names the milestone that gets the row to playable.
 A row scores the **system**, never a count of content: "land vehicles" is at 2 when
 classes exist as data with one vehicle in each, not when there are 260 of them.
 
@@ -55,7 +56,7 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 |---|---|---|---|---|---|
 | 1 ● | Moving | walk, sprint, jump, climb, vault, ladders, crouch | walk 4 m/s, run 8, jump, wade | 1 | M7 |
 | 2 | Health, stamina, armour | regen only up to 50%, five armour tiers, stamina drains health when spent | health regen to full, energy as stamina, no armour | 1 | M2 |
-| 3 | Falls and being hit | fall damage, ragdoll, hit by cars | a hard crash hurts the driver and a blast floors people; no fall damage, cars pass through people (R5 in progress) | 1 | M0 |
+| 3 | Falls and being hit | fall damage, ragdoll, hit by cars | falls hurt by landing speed; cars throw people and you; a rider is thrown off; thrown by rule, no ragdoll (R5) | 2 | done |
 | 4 | Cover | snap, peek, blind fire | none | 0 | M2 |
 | 5 | Stealth | stealth mode, takedowns, noise | none | 0 | M7 |
 | 6 | Swimming and diving | dive, about 15 s of breath plus skill, scuba | surface swimming, drowning | 1 | M7 |
@@ -151,7 +152,7 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | 61 | Menus and settings | pause, options, rebinding | none | 0 | M1 |
 | 62 | Radio and music | stations, a way to pick one, news that follows the story | none | 0 | M4 |
 
-**Total today: 32 of 186** (62 rows × 3). Zero in 32 rows, one in 28, two in 2.
+**Total today: 33 of 186** (62 rows × 3). Zero in 32 rows, one in 27, two in 3.
 
 ### The ten core rows at 3
 
@@ -233,8 +234,8 @@ thing that needs it, not as a milestone of its own.
 
 ### M0 · Real-world logic (Phase R, in progress)
 
-- R5 `feat(people): hits and injuries` (in progress): falls hurt, cars throw people,
-  a rider is thrown off; running someone over in front of a witness is a crime.
+- R5 ✅ `feat(people): hits and injuries`: falls hurt, cars throw people, a rider is
+  thrown off; running someone over in front of a witness is a crime.
 - 0.1 `refactor(world): who is near`: a grid of people, vehicles and things you can
   use; every "who is around here" lookup goes through it.
 - 0.2 `feat(world): one way-finding graph`: sidewalks, crossings, country roads,
@@ -544,7 +545,7 @@ The work does not wait on these, but each can be overturned before the PR named.
 - The scorecard in section 3 is edited by the PR that moves a row, with the test that
   justifies the new score.
 - A milestone is done when its loop test passes in CI and every row it names reads 2.
-- The total is the one number: 32 of 186 today. Every row at 2 is 124, and the ten
+- The total is the one number: 33 of 186 today (32 when this plan was written). Every row at 2 is 124, and the ten
   core rows at 3 make parity 134 or more.
 
 ## References

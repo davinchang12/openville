@@ -36,7 +36,7 @@ func _on_crime(_kind: String, _where: Vector3, _by: Node) -> void:
 
 
 func take_hit(damage: float, from: Node3D) -> void:
-	if state == "down":
+	if state == "down" or state == "thrown":
 		return
 	health -= damage
 	Audio.play_at("sounds/punch.wav", global_position + Vector3.UP)
@@ -48,9 +48,19 @@ func take_hit(damage: float, from: Node3D) -> void:
 		state = "chase"
 
 
+## An officer doesn't step aside for a car, and once up again goes back to the chase or
+## the beat: whichever _process finds.
+func _nudged() -> void:
+	pass
+
+
+func _get_up() -> void:
+	_back_to_walking()
+
+
 func _process(delta: float) -> void:
 	var wanted: bool = _wanted != null and _wanted.stars > 0
-	if state == "down":
+	if state == "down" or state == "thrown":
 		visible = true
 		if _brawl(delta):
 			return
@@ -158,7 +168,6 @@ func _ground_y(p: Vector3) -> float:
 func _face(dir: Vector3) -> void:
 	if dir.length() > 0.01:
 		look_at(global_position + dir.normalized(), Vector3.UP)
-		rotate_y(PI)
 
 
 func _near_camera(distance: float) -> bool:

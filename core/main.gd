@@ -618,6 +618,8 @@ func landmark(role: String) -> Dictionary:
 ## Moves the player to a landmark's front step (or the region start if there is none).
 func _place_player_at(role: String) -> void:
 	var spot := landmark(role)
+	player.get_up()  # (busted or wasted mid-tumble: you don't arrive lying down)
+	player.velocity = Vector3.ZERO
 	if spot.is_empty():
 		_place_player_at_start()
 		return
@@ -708,6 +710,7 @@ func load_game() -> bool:
 		push_warning("Save belongs to region '%s'" % data.get("region"))
 	if player.vehicle:
 		player.exit_vehicle()
+	player.get_up()
 
 	spawn_region_state()
 	var world: Dictionary = data.get("world", {})

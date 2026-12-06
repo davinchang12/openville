@@ -4,6 +4,8 @@ extends Node
 ## Exits with code 0 when everything passes, 1 otherwise.
 
 const CityBuilderScript := preload("res://core/city_builder.gd")
+const RunInjury := preload("res://core/injury.gd")
+const VehicleStrikeScript := preload("res://core/vehicle_strike.gd")
 
 var _failures := 0
 var _main: Node
@@ -714,6 +716,7 @@ func _run() -> void:
 	bystander_npc.state = "walk"
 	bystander_npc.global_position = wreck_car.global_position + Vector3(3, 0, 0)
 	bystander_npc.set_process(false)  # stays put to watch the fire
+	bystander_npc.visible = true  # (with that off they would not wake up by themselves: who is asleep is not there to be hit)
 	player.global_position = wreck_car.global_position + Vector3(0, 0.2, 5.0)
 	GameState.health = GameState.MAX_HEALTH
 	wreck_car.health = 10.0
@@ -724,8 +727,21 @@ func _run() -> void:
 		await frames(10)
 		burn += 10
 	check(wreck_car.wrecked and not wreck_car.can_interact(player), "and explodes, leaving a wreck you can't drive (%.1f s)" % (burn / 60.0))
-	check(bystander_npc.state == "down" and GameState.health < GameState.MAX_HEALTH, "the blast knocks people over and hurts you (%s, %.0f health; blast at %s, npc %.1f m, you %.1f m)" % [bystander_npc.state, GameState.health,
+	check((bystander_npc.state == "thrown" or bystander_npc.state == "down") and GameState.health < GameState.MAX_HEALTH, "the blast takes people off their feet and hurts you (%s, %.0f health; blast at %s, npc %.1f m, you %.1f m)" % [bystander_npc.state, GameState.health,
 		wreck_car.damage.last_blast, bystander_npc.global_position.distance_to(wreck_car.damage.last_blast), player.global_position.distance_to(wreck_car.damage.last_blast)])
+	# Three meters from the car the blast is more than a pedestrian has (126 of 100): they
+	# are thrown outward and stay down where they land.
+	var blast_wait := 0
+	while bystander_npc.state == "thrown" and blast_wait < 240:
+		await frames(5)
+		blast_wait += 5
+	var blown := bystander_npc.global_position.distance_to(wreck_car.damage.last_blast)
+	check(bystander_npc.state == "down" and blown > 4.0, "someone that close is thrown clear and stays down (%s, %.1f m from the blast, was 3.0)" % [bystander_npc.state, blown])
+	blast_wait = 0
+	while player.thrown and blast_wait < 240:
+		await frames(5)
+		blast_wait += 5
+	check(not player.thrown, "and you get up again (after %.1f s)" % (blast_wait / 60.0))
 	bystander_npc.set_process(true)
 	# The wreck is far away, but you are standing where it would come back: not yet.
 	var wreck_far: Vector3 = wreck_car.home.origin + Vector3(0, 0, 300)
@@ -737,8 +753,13 @@ func _run() -> void:
 	check(wreck_car.wrecked and wreck_car.global_position.distance_to(wreck_far) < 0.5, "a wreck isn't towed home while you stand at its home")
 	player.global_position = Vector3(2.5, 0, 22) + Vector3(0, 0, -300)
 	_main.camera_rig.snap_to_target()
+	# (A wreck left where the ground has gone has been falling: that speed stays behind.)
+	wreck_car._lift = -70.0
+	wreck_car.on_ground = false
 	await frames(5)
 	check(not wreck_car.wrecked and wreck_car.global_position.distance_to(wreck_car.home.origin) < 0.5, "out of sight, the wreck is towed home, good as new")
+	await frames(30)
+	check(not wreck_car.wrecked and wreck_car.health == 100.0, "and it is set down there, not dropped with the speed of the fall it was in (health %.0f)" % wreck_car.health)
 	# Repairs at the pumps.
 	var shop_pump: Vector3 = _main.gas_stations.pumps[0]
 	_main.terrain.build_near_now(shop_pump)
@@ -1134,6 +1155,314 @@ func _run() -> void:
 	_main.camera_rig.snap_to_target()
 	await frames(5)
 	check(not player.swimming and player.is_on_floor(), "put back on the street you stand again")
+
+	print("== Injuries ==")
+	var Injury := preload("res://core/injury.gd")
+	check(Injury.landing(sqrt(40.0 * 3.0)) == 0.0 and Injury.landing(6.5) == 0.0, "a 3 m drop and a jump cost nothing")
+	check(absf(Injury.landing(sqrt(40.0 * 6.0)) - 40.4) < 0.5 and Injury.landing(sqrt(40.0 * 12.0)) > 95.0, "a 6 m drop costs 40, a 12 m drop nearly everything (%.1f, %.1f)" % [Injury.landing(sqrt(40.0 * 6.0)), Injury.landing(sqrt(40.0 * 12.0))])
+	check(Injury.hit(3.0) == 0.0 and Injury.hit(8.0) == 25.0 and Injury.hit(23.0) == 100.0, "a hit at walking pace is a nudge, at 8 m/s it costs 25, at 23 m/s a pedestrian's all")
+	var tossed := Injury.toss(Vector3(10, -4, 0))
+	check(tossed.is_equal_approx(Vector3(11, 3, 0)) and Injury.toss(Vector3(0, 0, 40)).y == 6.0, "a blow sends you on ahead of what hit you and a little up, never high (%s)" % tossed)
+	check(Injury.pitch(Vector3(10, -4, 0)).is_equal_approx(Vector3(8, 3, 0)), "thrown off what you ride you keep most of your speed, no more")
+
+	# Falls: a landing hurts by the speed you land at.
+	var inj_street := Vector3(2.5, 0, 22)
+	var inj_thud: AudioStream = load("res://content/sounds/thud.wav")
+	GameState.health = GameState.MAX_HEALTH
+	var inj_jump: float = await _drop(player, inj_street, 1.06)
+	var inj_low: float = await _drop(player, inj_street, 3.0)
+	check(GameState.health == GameState.MAX_HEALTH and inj_jump < Injury.LANDING_FREE and inj_low > 10.5 and inj_low < Injury.LANDING_FREE - 0.1, "a jump's height and a 3 m drop cost nothing (landing at %.2f and %.2f m/s)" % [inj_jump, inj_low])
+	var inj_thuds := _sounds(inj_thud)
+	_main.camera_rig._shake = 0.0
+	var inj_mid: float = await _drop(player, inj_street, 6.0)
+	var inj_mid_cost: float = GameState.MAX_HEALTH - GameState.health
+	check(absf(inj_mid_cost - Injury.landing(sqrt(40.0 * 6.0))) < 2.0 and is_equal_approx(inj_mid_cost, Injury.landing(inj_mid)) and not player.thrown, "a 6 m drop costs about 40 and you keep your feet (%.1f, landing at %.2f m/s)" % [inj_mid_cost, inj_mid])
+	check(_sounds(inj_thud) > inj_thuds and _main.camera_rig._shake > 0.0, "and you hear and feel it (shake %.2f)" % _main.camera_rig._shake)
+	GameState.health = GameState.MAX_HEALTH
+	var inj_high: float = await _drop(player, inj_street, 12.0)
+	check(GameState.health > 0.0 and GameState.health < 6.0, "a 12 m drop leaves you barely alive (%.1f health, landing at %.2f m/s)" % [GameState.health, inj_high])
+	GameState.health = GameState.MAX_HEALTH
+	_main.terrain.build_near_now(afloat)
+	player.global_position = Vector3(afloat.x, the_sea.level + 12.0, afloat.z)
+	player.velocity = Vector3.ZERO
+	var inj_dive := 0
+	while not player.swimming and inj_dive < 300:
+		await get_tree().physics_frame
+		inj_dive += 1
+	await frames(90)
+	check(player.swimming and GameState.health == GameState.MAX_HEALTH, "the same 12 m into water deep enough to swim in costs nothing")
+	# Water you can only just float in: the bottom is reached in the same step as the
+	# surface, and it still costs nothing.
+	var inj_neck := Vector3.INF
+	for inj_step in 80:
+		var inj_try: Vector3 = shore + seaward * (inj_step * 0.25)
+		var inj_deep: float = the_sea.over_ground(inj_try.x, inj_try.z)
+		if inj_neck == Vector3.INF and inj_deep > player.SWIM_DEPTH + 0.05 and inj_deep < player.SWIM_DEPTH + 0.2:
+			inj_neck = inj_try
+	player.global_position = Vector3(inj_neck.x, the_sea.level + 12.0, inj_neck.z)
+	player.velocity = Vector3.ZERO
+	await frames(2)  # (afloat a moment ago: no longer)
+	inj_dive = 0
+	while not player.swimming and inj_dive < 300:
+		await get_tree().physics_frame
+		inj_dive += 1
+	await frames(30)
+	check(inj_neck != Vector3.INF and player.swimming and GameState.health == GameState.MAX_HEALTH, "nor into water just deep enough to float in (%.2f m)" % the_sea.over_ground(inj_neck.x, inj_neck.z))
+
+	# Thrown into the water, swimming takes over.
+	player.global_position = Vector3(afloat.x, the_sea.level + 1.0, afloat.z)
+	player.velocity = Vector3.ZERO
+	await get_tree().physics_frame
+	player.throw(seaward * 5.0 + Vector3(0, 2, 0))
+	var inj_splash := 0
+	while player.thrown and inj_splash < 300:
+		await get_tree().physics_frame
+		inj_splash += 1
+	await frames(3)
+	check(inj_splash > 3 and inj_splash < 90 and player.swimming and player._model.pose == "swim", "thrown into the sea, you come up swimming (after %.2f s)" % (inj_splash / 60.0))
+	await frames(60)
+	player.struck(seaward * 14.0, null)
+	await frames(3)
+	check(player.swimming and not player.thrown and player._model.pose == "swim" and is_equal_approx(GameState.health, 45.0), "run into while you swim, you are hurt and swim on (%s, %.0f health)" % [player._model.pose, GameState.health])
+	GameState.health = GameState.MAX_HEALTH
+	player.global_position = inj_street
+	player.velocity = Vector3.ZERO
+	_main.terrain.build_near_now(inj_street)
+	_main.camera_rig.snap_to_target()
+	await frames(5)
+
+	# Run into on foot. (Nothing else on this stretch of road while we lie in it.)
+	for car in _main.traffic.cars():
+		if not car.police and absf(car.global_position.x) < 8.0 and car.global_position.z > -10.0 and car.global_position.z < 60.0:
+			car.remove_from_group("traffic")
+			car.queue_free()
+	GameState.health = GameState.MAX_HEALTH
+	player.set_facing(0.0)
+	player.struck(Vector3(0, 0, -2.5), null)
+	check(not player.thrown and GameState.health == GameState.MAX_HEALTH, "a touch under 3 m/s is a push: no harm and still standing")
+	inj_thuds = _sounds(inj_thud)
+	var inj_from: Vector3 = player.global_position
+	player.struck(Vector3(0, 0, -14), null)
+	check(player.thrown and is_equal_approx(GameState.health, 100.0 - Injury.hit(14.0)) and _sounds(inj_thud) > inj_thuds and player._model.pose == "thrown", "run into at 14 m/s: 55 health gone and off your feet (%.0f left)" % GameState.health)
+	player.struck(Vector3(0, 0, -14), null)
+	player._punch_cool = 0.0
+	check(is_equal_approx(GameState.health, 45.0) and player.punch() == null and player._punch_cool <= 0.0, "tumbling, nothing more lands on you and you throw no punch")
+	Input.action_press("move_right")
+	var inj_frames := 0
+	var inj_ground := -1
+	var inj_lying_pose := ""
+	var inj_air_pose := ""
+	var inj_air_tip := 0.0
+	while player.thrown and inj_frames < 400:
+		await get_tree().physics_frame
+		inj_frames += 1
+		if inj_frames == 20:
+			inj_air_pose = player._model.pose
+			inj_air_tip = player._model._pelvis.rotation.x
+		if inj_ground < 0 and inj_frames > 2 and player.is_on_floor():
+			inj_ground = inj_frames
+		if inj_ground > 0 and inj_frames == inj_ground + 20:
+			inj_lying_pose = player._model.pose
+	Input.action_release("move_right")
+	var inj_went: Vector3 = player.global_position - inj_from
+	check(inj_went.z < -5.0 and absf(inj_went.x) < 0.1, "you fly and slide the way of the blow, whatever you press (%.1f m, %.2f m aside)" % [-inj_went.z, inj_went.x])
+	check(inj_ground > 20 and inj_air_pose == "thrown" and absf(inj_air_tip + PI * 0.5) < 0.05 and inj_lying_pose == "prone" and inj_frames - inj_ground >= 58 and inj_frames < 150 and player._model.pose == "stand", "in the air %.2f s, on the ground %.2f s, then up" % [inj_ground / 60.0, (inj_frames - inj_ground) / 60.0])
+	check(is_equal_approx(GameState.health, 45.0) and player.last_landing < Injury.LANDING_FREE, "the landing after a blow is a landing like any other: this one free (%.1f m/s)" % player.last_landing)
+	player.throw(Vector3(0, 4, 0))
+	player.get_up()
+	check(not player.thrown and player._model.pose == "stand", "whoever puts you somewhere else can put you on your feet")
+	await frames(30)
+
+	# What you carry lies where you land.
+	GameState.health = GameState.MAX_HEALTH
+	GameState.carry("base.parcel_box")
+	var inj_loose := _count_dynamic_items()
+	var inj_before: Array = get_tree().get_nodes_in_group("world_item")
+	player.struck(Vector3(0, 0, 14), null)
+	await frames(5)
+	var inj_held_in_air: bool = GameState.carrying == "base.parcel_box"
+	while player.thrown and player._flying:
+		await get_tree().physics_frame
+	await frames(3)
+	var inj_parcel: Node3D = null
+	for item in get_tree().get_nodes_in_group("world_item"):
+		if String(item.key).begins_with("dyn:") and not item.is_queued_for_deletion() and _flat_distance(item.global_position, player.global_position) < 2.0:
+			inj_parcel = item
+	check(inj_held_in_air and GameState.carrying == "" and _count_dynamic_items() == inj_loose + 1 and inj_parcel != null and absf(inj_parcel.global_position.y - player.global_position.y) < 0.1, "what you carried lies on the ground where you landed")
+	while player.thrown:
+		await get_tree().physics_frame
+	GameState.put_down()
+	for item in get_tree().get_nodes_in_group("world_item"):
+		if String(item.key).begins_with("dyn:") and not inj_before.has(item):
+			item.queue_free()  # (later sections count what lies about)
+
+	# Thrown off what you ride.
+	var inj_scooter := _first_vehicle("base.scooter")
+	var inj_scooter_home: Transform3D = inj_scooter.global_transform
+	inj_scooter.global_transform = Transform3D(Basis.IDENTITY, Vector3(2.5, 0.3, 30))
+	inj_scooter.speed = 0.0
+	player.global_position = Vector3(4.0, 0.1, 30)
+	player.velocity = Vector3.ZERO
+	GameState.health = GameState.MAX_HEALTH
+	await frames(30)
+	player.update_focus()
+	var inj_reach: bool = player.focus == inj_scooter
+	player.throw(Vector3(0, 4, 0))
+	var inj_use := InputEventAction.new()
+	inj_use.action = "interact"
+	inj_use.pressed = true
+	player._unhandled_input(inj_use)
+	await frames(3)
+	check(inj_reach and player.vehicle == null and player.focus == null, "tumbling you reach for nothing and get on nothing")
+	while player.thrown:
+		await get_tree().physics_frame
+	player.enter_vehicle(inj_scooter)
+	await frames(3)
+	player.struck(Vector3(14, 0, 0), null)
+	check(player.vehicle == inj_scooter and not player.thrown and GameState.health == GameState.MAX_HEALTH, "riding, it is the vehicle that is run into, not you")
+	var inj_seat: Vector3 = player.global_position
+	player.throw(Vector3(0, 3.0, -9.6))
+	check(player.vehicle == null and inj_scooter.driver == null and player.thrown and player.visible and player.global_position.distance_to(inj_seat) < 0.01, "thrown off a scooter you leave from the seat, not from a step to its side")
+	var inj_off := 0
+	while (player.thrown or not player.get_collision_exceptions().is_empty()) and inj_off < 400:
+		await get_tree().physics_frame
+		inj_off += 1
+	check(player.global_position.z < inj_seat.z - 2.0 and absf(player.global_position.x - inj_seat.x) < 0.1 and GameState.health == GameState.MAX_HEALTH, "over the handlebars and through nothing: %.1f m ahead, %.2f m aside, and the throw itself costs nothing" % [inj_seat.z - player.global_position.z, player.global_position.x - inj_seat.x])
+	check(not player.thrown and player.get_collision_exceptions().is_empty() and inj_off < 200, "up and clear of it, the scooter is solid to you again (%.2f s)" % (inj_off / 60.0))
+	inj_scooter.global_transform = inj_scooter_home
+	player.global_position = inj_street
+	player.velocity = Vector3.ZERO
+	await frames(5)
+
+	# Pedestrians: thrown, lying, up and away.
+	var inj_peds := get_tree().get_nodes_in_group("npc").filter(func(n: Node) -> bool: return not n.is_in_group("police"))
+	var inj_ped: Node3D = inj_peds[0]
+	_stand_at(inj_ped, Vector3(3.0, 0.0, 30.0))
+	await frames(2)
+	inj_ped.struck(Vector3(0, 0, 2.5), player)
+	check(inj_ped.state == "flee" and inj_ped.health == 100.0, "a pedestrian touched under 3 m/s is unhurt and gets out of the way (%s)" % inj_ped.state)
+	_stand_at(inj_ped, Vector3(3.0, 0.0, 30.0))
+	var inj_hit_at: Vector3 = inj_ped.position
+	inj_thuds = _sounds(inj_thud)
+	inj_ped.struck(Vector3(0, 0, 14), player)
+	check(inj_ped.state == "thrown" and is_equal_approx(inj_ped.health, 45.0) and _sounds(inj_thud) > inj_thuds, "a pedestrian run into at 14 m/s loses 55 health and is thrown (%s, %.0f left)" % [inj_ped.state, inj_ped.health])
+	inj_ped.take_hit(34.0, player)
+	inj_ped.struck(Vector3(14, 0, 0), player)
+	check(inj_ped.state == "thrown" and is_equal_approx(inj_ped.health, 45.0), "in the air nothing more lands on them: not a punch, not a second car")
+	var inj_peak := 0.0
+	var inj_air := 0
+	while inj_ped._airborne and inj_air < 200:
+		await get_tree().physics_frame
+		inj_air += 1
+		inj_peak = maxf(inj_peak, inj_ped.position.y)
+	var inj_flew := _flat_distance(inj_hit_at, inj_ped.position)
+	# (What the toss says: 15.4 m/s along and 4.2 up under gravity 20 is 0.42 s and 6.5 m.)
+	var inj_toss := Injury.toss(Vector3(0, 0, 14))
+	var inj_should := inj_toss.z * 2.0 * inj_toss.y / 20.0
+	check(inj_peak > 0.3 and absf(inj_flew - inj_should) < 0.5 and inj_ped.position.z > inj_hit_at.z and absf(inj_ped.position.x - inj_hit_at.x) < 0.01 and inj_ped.position.y == inj_ped._footing(inj_ped.position), "thrown %.1f m the way of the blow, %.2f m up, and down on the ground" % [inj_flew, inj_peak])
+	check(inj_ped._body.pose == "prone" or inj_ped._body.pose == "down", "lying where they landed (%s)" % inj_ped._body.pose)
+	await frames(150)
+	var inj_still_lying: bool = inj_ped.state == "thrown"
+	await frames(45)
+	check(inj_still_lying and inj_ped.state == "flee" and inj_ped._body.pose == "stand", "still lying after 2.5 s, up and running after 3.25 (%s)" % inj_ped.state)
+	var inj_run_from: Vector3 = inj_ped.position
+	await frames(30)
+	check(_flat_distance(inj_run_from, inj_ped.position) > inj_ped.speed * 3.2 * 0.4, "at a run (%.1f m in half a second)" % _flat_distance(inj_run_from, inj_ped.position))
+	# A blow that takes all they have: down, as from a beating.
+	_stand_at(inj_ped, Vector3(3.0, 0.0, 30.0))
+	inj_ped.struck(Vector3(0, 0, 30), player)
+	inj_air = 0
+	while inj_ped._airborne and inj_air < 200:
+		await get_tree().physics_frame
+		inj_air += 1
+	await frames(210)
+	check(inj_ped.health <= 0.0 and inj_ped.state == "down" and inj_ped.visible, "run into at 30 m/s they stay down (%s)" % inj_ped.state)
+	# Asleep beyond the sleep distance, they are woken by the blow.
+	var inj_far: Node3D = inj_peds[1]
+	_stand_at(inj_far, Vector3(3.0, 0.0, 140.0))
+	inj_far._check_timer = 0.0
+	await frames(3)
+	var inj_asleep: bool = not inj_far.visible
+	inj_far.struck(Vector3(0, 0, -14), player)
+	var inj_woke: bool = inj_far.visible
+	await frames(60)
+	check(inj_asleep and inj_woke and not inj_far._airborne and inj_far.position.z < 137.0, "someone asleep far from the camera is thrown all the same")
+	# A wall ends the throw: nobody lands inside a building.
+	var inj_walled: Node3D = inj_peds[2]
+	_stand_at(inj_walled, inj_walled._ring[0])
+	var inj_wall := Vector3.INF
+	var inj_wall_from := Vector3.ZERO
+	var inj_space := player.get_world_3d().direct_space_state
+	for corner in 4:
+		for share in [0.5, 0.3, 0.7, 0.2, 0.8]:
+			var inj_a: Vector3 = inj_walled._ring[corner]
+			var inj_b: Vector3 = inj_walled._ring[(corner + 1) % 4]
+			var inj_spot: Vector3 = inj_a.lerp(inj_b, share)
+			var inj_inward: Vector3 = (inj_walled._ring[(corner + 2) % 4] - inj_b).normalized()
+			var inj_ray := inj_space.intersect_ray(PhysicsRayQueryParameters3D.create(inj_spot + Vector3.UP * 0.9, inj_spot + Vector3.UP * 0.9 + inj_inward * 3.5, 1))
+			if inj_wall == Vector3.INF and not inj_ray.is_empty():
+				inj_wall = inj_ray["position"]
+				inj_wall_from = inj_spot
+	var inj_wall_gap := _flat_distance(inj_wall_from, inj_wall)
+	_stand_at(inj_walled, inj_wall_from)
+	inj_walled.struck(Vector3(inj_wall.x - inj_wall_from.x, 0, inj_wall.z - inj_wall_from.z).normalized() * 14.0, player)
+	inj_air = 0
+	while inj_walled._airborne and inj_air < 200:
+		await get_tree().physics_frame
+		inj_air += 1
+	var inj_wall_flew := _flat_distance(inj_wall_from, inj_walled.position)
+	check(inj_wall != Vector3.INF and inj_wall_gap < 3.5 and inj_wall_flew <= inj_wall_gap - 0.3, "thrown at a wall %.1f m away they come down short of it (%.1f m)" % [inj_wall_gap, inj_wall_flew])
+	# Nobody is thrown into water over their knees: they come down at its edge.
+	var inj_wet: Node3D = inj_peds[3]
+	_stand_at(inj_wet, shore - seaward * 0.5)
+	inj_wet.position.y = gen.height(inj_wet.position.x, inj_wet.position.z)
+	var inj_wet_from: Vector3 = inj_wet.position
+	var inj_wet_to: Vector3 = inj_wet_from + seaward * 9.6
+	inj_wet.struck(seaward * 23.0, player)
+	inj_air = 0
+	while inj_wet._airborne and inj_air < 200:
+		await get_tree().physics_frame
+		inj_air += 1
+	check(_flat_distance(inj_wet_from, inj_wet.position) > 1.0 and the_sea.over_ground(inj_wet.position.x, inj_wet.position.z) <= inj_wet.WADE_DEPTH + 0.001 and the_sea.over_ground(inj_wet_to.x, inj_wet_to.z) > inj_wet.WADE_DEPTH, "thrown toward the sea they come down at the water's edge (%.1f m on, in %.2f m of water; the throw was 9.6 m, to %.2f m of it)" % [
+		_flat_distance(inj_wet_from, inj_wet.position), the_sea.over_ground(inj_wet.position.x, inj_wet.position.z), the_sea.over_ground(inj_wet_to.x, inj_wet_to.z)])
+	for inj_one in [inj_ped, inj_far, inj_walled, inj_wet]:
+		inj_one.state = "walk"
+		_stand_at(inj_one, inj_one._ring[0])
+	# Officers: thrown like anyone, then back to the beat or to the chase.
+	var inj_cop: Node3D = _main.spawn_cop_at(Vector3(3.0, 0, 34))
+	await frames(3)
+	inj_cop.struck(Vector3(0, 0, 2.5), player)
+	var inj_cop_stood: bool = inj_cop.state != "flee" and inj_cop.state != "thrown"
+	inj_cop.struck(Vector3(0, 0, 14), player)
+	inj_cop.take_hit(34.0, player)
+	check(inj_cop_stood and inj_cop.state == "thrown" and is_equal_approx(inj_cop.health, 95.0), "an officer doesn't step aside for a touch; run into at 14 m/s, 55 of 150 gone and thrown (%s, %.0f left)" % [inj_cop.state, inj_cop.health])
+	inj_air = 0
+	while inj_cop.state == "thrown" and inj_air < 400:
+		await get_tree().physics_frame
+		inj_air += 1
+	await frames(2)
+	check(inj_air > 180 and inj_air < 240 and inj_cop.state == "walk" and inj_cop._body.pose == "stand", "up after %.1f s and back on the beat (%s)" % [inj_air / 60.0, inj_cop.state])
+	wanted.heat = 1.0
+	wanted._set_stars(1)
+	await frames(2)
+	var inj_chasing: bool = inj_cop.state == "chase"
+	inj_cop.struck(Vector3(0, 0, 14), player)
+	await frames(10)
+	var inj_cop_flying: bool = inj_cop.state == "thrown" and inj_cop._airborne
+	inj_air = 0
+	while inj_cop._airborne and inj_air < 60:
+		await get_tree().physics_frame
+		inj_air += 1
+	inj_cop._state_time = 0.05  # (not the whole three seconds with a wanted level running)
+	await frames(8)
+	check(inj_chasing and inj_cop_flying and inj_air < 60 and inj_cop.state == "chase", "an officer on a chase is thrown too, and goes back to the chase (%s)" % inj_cop.state)
+	wanted.clear()
+	inj_cop.queue_free()
+	GameState.health = GameState.MAX_HEALTH
+	GameState.energy = GameState.MAX_ENERGY  # (the dives above cost some)
+	player.global_position = inj_street
+	player.velocity = Vector3.ZERO
+	await frames(5)
 
 	print("== Traffic & minimap ==")
 	# The sections above cleared cars out of their way and took one. The street refills at
@@ -1532,6 +1861,28 @@ func _run() -> void:
 		cab.speed = 0.0
 		await frames(30)
 		check(fares.state == fares.State.IDLE and GameState.money == money_before + fare_due and hailer.is_processing(), "stopping there, they pay the fare (+%s)" % GameState.format_money(fare_due))
+	# Run into the one who waves and there is no fare: they are let go, to fly and to lie
+	# there. (Waiting, they stand still with nothing else running; punched or run into,
+	# they used to stay frozen until the fare gave up.)
+	cab.global_transform = cab.home  # (the last fare may have ended in a town)
+	cab.speed = 0.0
+	_main.terrain.build_near_now(cab.global_position)
+	await frames(5)
+	fares.cooldown = 0.0
+	for i in 240:
+		await get_tree().physics_frame
+		if fares.state == fares.State.HAILING:
+			break
+	var hit_hailer: Node3D = fares.caller
+	if hit_hailer:
+		var hailed_from: Vector3 = hit_hailer.position
+		hit_hailer.struck(Vector3(0, 0, 14), player)
+		var hailer_woke: bool = hit_hailer.is_processing()
+		await frames(40)
+		check(hailer_woke and fares.state == fares.State.IDLE and hit_hailer.is_processing() and not hit_hailer.is_in_group("objective") and hit_hailer.state == "thrown", "run into the one who hails and the fare is off: they are thrown like anyone (%s, %.1f m)" % [hit_hailer.state, _flat_distance(hailed_from, hit_hailer.position)])
+		hit_hailer.health = 100.0
+	else:
+		check(false, "someone hails again")
 	player.exit_vehicle()
 	await frames(3)
 	check(fares.state == fares.State.IDLE, "no fares outside the taxi")
@@ -1964,12 +2315,463 @@ func _run() -> void:
 	_main.camera_rig.snap_to_target()
 	await frames(5)
 
+	print("== Run over ==")
+	# A slab high in the air and well away from the city: nothing on it but what the test
+	# puts there, and nobody near enough to see (a witness is within 20 m, an officer 35).
+	var ro_base := Vector3(-300, 500, -300)
+	var ro_slab := StaticBody3D.new()
+	var ro_ground := CollisionShape3D.new()
+	ro_ground.shape = BoxShape3D.new()
+	ro_ground.shape.size = Vector3(120, 1, 120)
+	ro_ground.position = Vector3(0, -0.5, 0)
+	ro_slab.add_child(ro_ground)
+	_main.add_child(ro_slab)
+	ro_slab.global_position = ro_base
+	var ro_crimes: Array = []
+	var ro_crime := func(kind: String, _where: Vector3, by: Node) -> void: ro_crimes.append([kind, by])
+	GameState.crime.connect(ro_crime)
+	_main.wanted.clear()
+	GameState.health = GameState.MAX_HEALTH
+	var ro_car: Node3D = _main.spawn_vehicle("base.hatchback", ro_base + Vector3(0, 0.3, 0), 0.0, "test:runover")
+	var ro_ahead := Vector3(0, 0, -1)
+	var ro_side := Vector3(1, 0, 0)
+	player.global_position = ro_base + Vector3(-6, 0.1, 0)
+	player.velocity = Vector3.ZERO
+	await frames(90)
+	# Asked only by a vehicle that moves.
+	var ro_asked: int = ro_car.people_lookups
+	await frames(60)
+	check(ro_car._resting and ro_car.people_lookups == ro_asked, "a parked car asks nobody whether they are in its way (%d lookups in 60 frames)" % (ro_car.people_lookups - ro_asked))
+	player.enter_vehicle(ro_car)
+	await frames(30)
+	ro_asked = ro_car.people_lookups
+	await frames(60)
+	check(ro_car.driver == player and ro_car.people_lookups == ro_asked, "nor does one that stands still with you at the wheel (%d)" % (ro_car.people_lookups - ro_asked))
+	player.exit_vehicle()
+
+	# Someone standing in the road, a car driven into them at 10 m/s, nobody there to see.
+	var ro_walker := _stander(ro_base + ro_ahead * 9.0)
+	await frames(2)
+	var ro_run: Dictionary = await _run_at(player, ro_car, ro_base, ro_ahead, 10.0, ro_walker, true)
+	var ro_harm: float = RunInjury.hit(ro_run["blow"])
+	check(ro_run["struck"] and absf((100.0 - ro_walker.health) - ro_harm) < 0.01 and ro_harm > 30.0, "a car driven into someone at %.1f m/s hurts them as a blow at that speed does (%.1f health gone, %.1f by the rule)" % [ro_run["blow"], 100.0 - ro_walker.health, ro_harm])
+	check(ro_run["lookups"] == ro_run["frames"] and ro_run["examined"] <= 12, "the car asks once a frame while it moves, and looks closely only at who is beside it (%d lookups in %d frames, %d close looks)" % [ro_run["lookups"], ro_run["frames"], ro_run["examined"]])
+	check(absf(ro_run["kept"] - 0.9) < 0.02 and absf((100.0 - ro_car.health) - ro_harm * 0.2) < 0.01, "it costs the car a tenth of its speed and a dent (kept %.2f, %.1f health)" % [ro_run["kept"], ro_car.health])
+	check(ro_crimes.size() == 1 and ro_crimes[0][0] == "run_over" and ro_crimes[0][1] == player, "running someone over is the driver's crime, reported once (%s)" % [ro_crimes.map(func(c: Array) -> String: return c[0])])
+	check(_main.wanted.stars == 0, "with nobody else there to see, no star: who was hit is not a witness (%d)" % _main.wanted.stars)
+	ro_walker.queue_free()
+
+	# The same with a bystander 8 m off: one star. Lying in the road, they tell nobody.
+	ro_crimes.clear()
+	ro_walker = _stander(ro_base + ro_ahead * 9.0)
+	var ro_onlooker := _stander(ro_base + ro_ahead * 9.0 + ro_side * 8.0)
+	ro_onlooker.state = "thrown"
+	await frames(2)
+	await _run_at(player, ro_car, ro_base, ro_ahead, 10.0, ro_walker, true)
+	check(ro_crimes.size() == 1 and _main.wanted.stars == 0, "someone lying thrown in the road is no witness either (%d stars)" % _main.wanted.stars)
+	ro_walker.queue_free()
+	ro_walker = _stander(ro_base + ro_ahead * 9.0)
+	ro_onlooker.state = "walk"
+	await frames(2)
+	await _run_at(player, ro_car, ro_base, ro_ahead, 10.0, ro_walker, true)
+	check(_main.wanted.stars == 1, "with a bystander 8 m away it is one star (%d)" % _main.wanted.stars)
+	_main.wanted.clear()
+	ro_walker.queue_free()
+	ro_onlooker.queue_free()
+
+	# An officer: a graver crime.
+	ro_crimes.clear()
+	var ro_officer: Node3D = _main.spawn_cop_at(Vector3(0, 0, 0))
+	ro_officer.set_process(false)
+	ro_officer.global_position = ro_base + ro_ahead * 9.0
+	await frames(2)
+	ro_run = await _run_at(player, ro_car, ro_base, ro_ahead, 10.0, ro_officer, true)
+	check(ro_crimes.size() == 1 and ro_crimes[0][0] == "run_over_cop" and absf((150.0 - ro_officer.health) - RunInjury.hit(ro_run["blow"])) < 0.01, "running an officer over is its own crime (%s, %.1f health gone)" % [ro_crimes.map(func(c: Array) -> String: return c[0]), 150.0 - ro_officer.health])
+	ro_officer.queue_free()
+	_main.wanted.clear()
+
+	# Walking pace is a nudge: no harm, no crime, nothing lost.
+	ro_crimes.clear()
+	ro_walker = _stander(ro_base + ro_ahead * (0.5 - ro_car._reach.position.z))  # half a meter clear of the nose
+	await frames(2)
+	ro_run = await _run_at(player, ro_car, ro_base, ro_ahead, 2.9, ro_walker, false)
+	check(ro_run["reached"] and ro_run["blow"] > 1.5 and ro_run["blow"] < 3.0 and ro_walker.health == 100.0 and ro_crimes.is_empty() and ro_car.health == 100.0, "at walking pace (%.1f m/s) it is a nudge: no harm, no crime, no dent" % ro_run["blow"])
+	ro_walker.queue_free()
+
+	# Someone already lying in the road is driven over, not run over a second time.
+	ro_crimes.clear()
+	ro_walker = _stander(ro_base + ro_ahead * 9.0)
+	ro_walker.state = "down"
+	await frames(2)
+	ro_run = await _run_at(player, ro_car, ro_base, ro_ahead, 10.0, ro_walker, true)
+	check(ro_run["reached"] and ro_walker.health == 100.0 and ro_crimes.is_empty() and ro_car.health == 100.0, "someone already down in the road is not run over again (no harm, no crime, no dent)")
+	ro_walker.queue_free()
+
+	# Backing into someone counts as much as driving into them.
+	ro_crimes.clear()
+	ro_walker = _stander(ro_base - ro_ahead * 7.0)
+	await frames(2)
+	ro_run = await _run_at(player, ro_car, ro_base, ro_ahead, -6.0, ro_walker, true)
+	check(ro_run["struck"] and ro_walker.health < 90.0 and ro_crimes.size() == 1, "backing into someone at %.1f m/s hurts them too (%.1f health left)" % [ro_run["blow"], ro_walker.health])
+	ro_walker.queue_free()
+
+	# Someone who walked up against the car's side is not run over when it drives off.
+	ro_crimes.clear()
+	ro_walker = _stander(ro_base + ro_side * 1.0 + ro_ahead * 0.5)
+	await frames(2)
+	ro_run = await _run_at(player, ro_car, ro_base, ro_ahead, 10.0, ro_walker, true)
+	check(not ro_run["struck"] and ro_walker.health == 100.0 and ro_crimes.is_empty(), "someone already against the car's side when it pulls away is not run over")
+	ro_walker.queue_free()
+
+	# Rolling with nobody at the wheel it still hurts, but it is nobody's crime.
+	ro_crimes.clear()
+	ro_walker = _stander(ro_base + ro_ahead * 9.0)
+	await frames(2)
+	ro_run = await _run_at(null, ro_car, ro_base, ro_ahead, 10.0, ro_walker, false)
+	check(ro_run["struck"] and ro_walker.health < 80.0 and ro_crimes.is_empty(), "a car rolling with nobody in it hurts whoever it reaches, and is nobody's crime (%.1f health left)" % ro_walker.health)
+	ro_walker.queue_free()
+	# You on foot, in front of your own rolling car.
+	GameState.health = GameState.MAX_HEALTH
+	player.global_position = ro_base + ro_ahead * 9.0 + Vector3(0, 0.1, 0)
+	player.velocity = Vector3.ZERO
+	await frames(10)
+	ro_run = await _run_at(null, ro_car, ro_base, ro_ahead, 10.0, player, false)
+	check(ro_run["struck"] and absf((GameState.MAX_HEALTH - ro_run["health"]) - RunInjury.hit(ro_run["blow"])) < 0.01, "it hurts you the same when you stand in its way (%.1f health gone at %.1f m/s)" % [GameState.MAX_HEALTH - ro_run["health"], ro_run["blow"]])
+	await frames(30)
+	GameState.health = GameState.MAX_HEALTH
+
+	# Traffic brakes for you; when it reaches you all the same, you are hit.
+	var ro_traffic: Node3D = null
+	for ro_other in get_tree().get_nodes_in_group("traffic"):
+		if not ro_other.police and not ro_other.is_queued_for_deletion():
+			ro_traffic = ro_other
+			break
+	ro_traffic.runs_reds = true
+	ro_traffic.global_position = ro_base + ro_side * 20.0 + Vector3(0, 0, 40)
+	ro_traffic.look_at_direction(ro_ahead)
+	ro_traffic._waypoints.assign([ro_base + ro_side * 20.0 - Vector3(0, 0, 20), ro_base + ro_side * 20.0 - Vector3(0, 0, 40), ro_base + ro_side * 20.0 - Vector3(0, 0, 55)])
+	ro_traffic._turning.assign([false, false, false])
+	ro_traffic.speed = 9.0
+	ro_traffic._stunned = 0.0
+	ro_traffic._impatient = 0.0
+	ro_traffic._stuck = 0.0
+	player.global_position = ro_base + ro_side * 20.0 + Vector3(0, 0.1, 22)
+	player.velocity = Vector3.ZERO
+	var ro_closest := 99.0
+	for i in 300:  # (it brakes, then creeps up to 6 m from you, which takes a few seconds)
+		await get_tree().physics_frame
+		ro_closest = minf(ro_closest, ro_traffic.global_position.distance_to(player.global_position))
+	check(ro_traffic.speed < 0.5 and ro_closest > 3.5 and GameState.health == GameState.MAX_HEALTH, "traffic that sees you 18 m ahead stops short of you (%.1f m away, %.1f m/s), and you are unhurt (%.0f)" % [ro_closest, ro_traffic.speed, GameState.health])
+	# It has lost patience (or you stepped out too close): 9 m/s, 5 m away.
+	ro_traffic._impatient = 3.0
+	ro_traffic.speed = 9.0
+	player.global_position = ro_traffic.global_position + ro_ahead * 5.0 + Vector3(0, 0.1, 0)
+	player.velocity = Vector3.ZERO
+	var ro_after := -1.0
+	var ro_at_hit := -1.0
+	for i in 90:
+		var ro_was: float = ro_traffic.speed
+		await get_tree().physics_frame
+		if GameState.health < GameState.MAX_HEALTH and ro_at_hit < 0.0:
+			ro_at_hit = ro_was
+			ro_after = ro_traffic.speed
+	check(ro_at_hit > 5.0 and GameState.health < GameState.MAX_HEALTH and GameState.health > 0.0, "a traffic car that reaches you on foot at %.1f m/s hurts you (%.1f health left)" % [ro_at_hit, GameState.health])
+	check(ro_after == 0.0, "and its driver stops (%.1f m/s)" % ro_after)
+	ro_traffic.remove_from_group("traffic")
+	ro_traffic.queue_free()
+	GameState.health = GameState.MAX_HEALTH
+	await frames(2)
+
+	# A rider in the open. A wall across the slab.
+	var ro_wall := StaticBody3D.new()
+	var ro_wall_shape := CollisionShape3D.new()
+	ro_wall_shape.shape = BoxShape3D.new()
+	ro_wall_shape.shape.size = Vector3(12, 3, 1)
+	ro_wall.add_child(ro_wall_shape)
+	_main.add_child(ro_wall)
+	ro_wall.global_position = ro_base - ro_side * 30.0 + ro_ahead * 12.0 + Vector3(0, 1.5, 0)
+	var ro_scooter: Node3D = _main.spawn_vehicle("base.scooter", ro_base - ro_side * 30.0 + Vector3(0, 0.3, 0), 0.0, "test:runover2")
+	await frames(30)
+	var ro_crash: Dictionary = await _ride_into(player, ro_scooter, ro_base - ro_side * 30.0, 5.0)
+	check(ro_crash["impact"] > 3.5 and ro_crash["impact"] < 6.0 and ro_crash["aboard"] and absf(ro_crash["lost"] - RunInjury.hit(ro_crash["impact"])) < 0.01 and ro_crash["lost"] > 0.0,
+			"a scooter into a wall at %.1f m/s: you keep your seat, hurt as anyone hit at that speed (%.1f health)" % [ro_crash["impact"], ro_crash["lost"]])
+	player.exit_vehicle()
+	ro_crash = await _ride_into(player, ro_scooter, ro_base - ro_side * 30.0, 12.0)
+	check(ro_crash["impact"] > 10.0 and not ro_crash["aboard"] and ro_scooter.driver == null and absf(ro_crash["lost"] - RunInjury.hit(ro_crash["impact"])) < 0.01,
+			"at %.1f m/s you are thrown off (%.1f health gone, where a car's driver loses none)" % [ro_crash["impact"], ro_crash["lost"]])
+	await frames(30)
+	player.exit_vehicle()
+	ro_wall.queue_free()
+	# Running someone over on a scooter takes the rider off it too.
+	ro_crimes.clear()
+	ro_walker = _stander(ro_base - ro_side * 30.0 + ro_ahead * 9.0)
+	await frames(2)
+	GameState.health = GameState.MAX_HEALTH
+	ro_run = await _run_at(player, ro_scooter, ro_base - ro_side * 30.0, ro_ahead, 14.0, ro_walker, true)
+	check(ro_run["struck"] and ro_scooter.driver == null and absf((GameState.MAX_HEALTH - ro_run["health"]) - RunInjury.hit(ro_run["blow"] * 0.5)) < 0.01,
+			"a scooter that runs someone over at %.1f m/s throws its rider too (you lose %.1f, they lose %.1f)" % [ro_run["blow"], GameState.MAX_HEALTH - ro_run["health"], 100.0 - ro_walker.health])
+	ro_walker.queue_free()
+	await frames(30)
+	player.exit_vehicle()
+	GameState.health = GameState.MAX_HEALTH
+	_main.wanted.clear()
+
+	# Coming down hard. The springs take a 2 m drop; 10 m is a crash.
+	ro_car.repair()
+	ro_car.speed = 0.0
+	ro_car.velocity = Vector3.ZERO
+	ro_car.global_position = ro_base + Vector3(0, 0.3, 0)
+	ro_car.rotation.y = 0.0
+	await frames(60)
+	var ro_floor: float = ro_car.global_position.y
+	ro_car.global_position.y = ro_floor + 2.0
+	await frames(90)
+	check(ro_car.on_ground and ro_car.health == 100.0, "a car dropped 2 m lands on its springs unharmed (%.0f health)" % ro_car.health)
+	ro_car.global_position.y = ro_floor + 10.0
+	var ro_landing := 0.0
+	for i in 150:
+		await get_tree().physics_frame
+		ro_landing = maxf(ro_landing, ro_car.last_impact)
+	check(absf(ro_landing - 12.5) < 0.6 and absf((100.0 - ro_car.health) - (ro_landing - 2.5) * 5.0) < 0.01, "dropped 10 m it lands as a crash at %.1f m/s would (%.0f health left)" % [ro_landing, ro_car.health])
+	ro_car.repair()
+	GameState.health = GameState.MAX_HEALTH
+	player.enter_vehicle(ro_car)
+	ro_car.global_position.y = ro_floor + 14.0
+	ro_landing = 0.0
+	for i in 150:
+		await get_tree().physics_frame
+		ro_landing = maxf(ro_landing, ro_car.last_impact)
+	check(ro_landing > 12.0 and absf((GameState.MAX_HEALTH - GameState.health) - (ro_landing - 12.0) * 3.0) < 0.01 and player.vehicle == ro_car, "from 14 m it hurts the driver as that crash would (%.1f m/s, %.1f health gone)" % [ro_landing, GameState.MAX_HEALTH - GameState.health])
+	player.exit_vehicle()
+	GameState.health = GameState.MAX_HEALTH
+
+	# A blast is a blow too: it does what it did, as a blow away from the car.
+	ro_car.repair()
+	ro_car.global_position = ro_base + Vector3(0, 0.3, 0)
+	await frames(30)
+	ro_walker = _stander(ro_car.global_position + ro_side * 5.25)
+	player.global_position = ro_car.global_position - ro_side * 5.25 + Vector3(0, 0.1, 0)
+	player.velocity = Vector3.ZERO
+	await frames(10)
+	var ro_gap: float = player.global_position.distance_to(ro_car.global_position)
+	var ro_npc_gap: float = ro_walker.global_position.distance_to(ro_car.global_position)
+	ro_car.damage.explode()
+	check(absf((100.0 - ro_walker.health) - 220.0 * (1.0 - ro_npc_gap / 7.0)) < 0.01 and absf((GameState.MAX_HEALTH - GameState.health) - 80.0 * (1.0 - ro_gap / 7.0)) < 0.01,
+			"a blast %.1f m away hurts as it did (they lose %.0f, you %.0f)" % [ro_npc_gap, 100.0 - ro_walker.health, GameState.MAX_HEALTH - GameState.health])
+	check(player.velocity.dot(-ro_side) > 1.0, "and throws you away from it (%.1f m/s)" % player.velocity.dot(-ro_side))
+	ro_walker.queue_free()
+	ro_car.queue_free()
+	ro_scooter.queue_free()
+	ro_slab.queue_free()
+	GameState.crime.disconnect(ro_crime)
+	_main.wanted.clear()
+	GameState.health = GameState.MAX_HEALTH
+	player.global_position = Vector3(2.5, 0, 22)
+	player.velocity = Vector3.ZERO
+	_main.terrain.build_near_now(player.global_position)
+	_main.camera_rig.snap_to_target()
+	await frames(5)
+
+	# The two halves together, on a real street: the car's side (who is in its way, the
+	# crime) and the body's side (the flight, the landing, getting up) were built apart.
+	for seam_other in get_tree().get_nodes_in_group("traffic"):
+		var seam_at: Vector3 = seam_other.global_position
+		if seam_at.x > -13.0 and seam_at.x < 1.0 and seam_at.z > -20.0 and seam_at.z < 70.0:
+			seam_other.remove_from_group("traffic")
+			seam_other.queue_free()
+	_main.wanted.clear()
+	GameState.health = GameState.MAX_HEALTH
+	var seam_car: Node3D = _main.spawn_vehicle("base.hatchback", Vector3(-3, 0.3, 44), 0.0, "test:seam")
+	var seam_walker := _stander(Vector3(-3, 0, 30))
+	var seam_onlooker := _stander(Vector3(2, 0.15, 30))
+	await frames(2)
+	var seam_run: Dictionary = await _run_at(player, seam_car, Vector3(-3, 0, 44), Vector3(0, 0, -1), 12.0, seam_walker, true)
+	check(seam_run["struck"] and seam_walker.state == "thrown" and _main.wanted.stars == 1, "run down in the street in front of someone: off their feet, and one star (%s, %d stars, hit at %.1f m/s)" % [seam_walker.state, _main.wanted.stars, seam_run["blow"]])
+	var seam_wait := 0
+	var seam_highest := 0.0
+	while seam_walker._airborne and seam_wait < 240:
+		await get_tree().physics_frame
+		seam_wait += 1
+		seam_highest = maxf(seam_highest, seam_walker.global_position.y)
+	var seam_flew: float = 30.0 - seam_walker.global_position.z
+	check(seam_walker.state == "thrown" and seam_flew > 2.0 and seam_highest > 0.3 and absf(seam_walker.global_position.y) < 0.2,
+			"they fly the way the car was going and land on the road (%.1f m on, %.2f m up, lying at y %.2f)" % [seam_flew, seam_highest, seam_walker.global_position.y])
+	seam_wait = 0
+	while seam_walker.state == "thrown" and seam_wait < 600:
+		await get_tree().physics_frame
+		seam_wait += 1
+	check(seam_walker.state == "flee" and absf(seam_walker.health - (100.0 - RunInjury.hit(seam_run["blow"]))) < 0.01 and seam_wait > 150 and seam_wait < 240,
+			"hurt as the blow says, they lie three seconds, then get up and run (%s, %.0f health, %.1f s)" % [seam_walker.state, seam_walker.health, seam_wait / 60.0])
+	seam_walker.queue_free()
+	seam_onlooker.queue_free()
+	_main.wanted.clear()
+
+	# You, on foot, and a car rolling down the street with nobody in it.
+	player.global_position = Vector3(-3, 0.1, 30)
+	player.velocity = Vector3.ZERO
+	GameState.health = GameState.MAX_HEALTH
+	await frames(5)
+	seam_run = await _run_at(null, seam_car, Vector3(-3, 0, 44), Vector3(0, 0, -1), 12.0, player, false)
+	check(seam_run["struck"] and player.thrown and _main.wanted.stars == 0 and absf((GameState.MAX_HEALTH - seam_run["health"]) - RunInjury.hit(seam_run["blow"])) < 0.01,
+			"a car rolling by itself knocks you down too, and is nobody's crime (%.0f health gone at %.1f m/s)" % [GameState.MAX_HEALTH - seam_run["health"], seam_run["blow"]])
+	var seam_health: float = GameState.health
+	seam_wait = 0
+	while player.thrown and seam_wait < 600:
+		await get_tree().physics_frame
+		seam_wait += 1
+	check(not player.thrown and player.is_on_floor() and 30.0 - player.global_position.z > 1.5 and GameState.health >= seam_health,
+			"you tumble along the road and get up, hurt once and not again by the landing (%.1f m on, %.1f s, %.0f health)" % [30.0 - player.global_position.z, seam_wait / 60.0, GameState.health])
+	seam_car.queue_free()
+	GameState.health = GameState.MAX_HEALTH
+
+	# What an independent review of the merged halves found. A slab in the air again:
+	# nobody near but who the test puts there.
+	var fix_base := Vector3(-300, 500, -300)
+	var fix_slab := StaticBody3D.new()
+	var fix_ground := CollisionShape3D.new()
+	fix_ground.shape = BoxShape3D.new()
+	fix_ground.shape.size = Vector3(120, 1, 120)
+	fix_ground.position = Vector3(0, -0.5, 0)
+	fix_slab.add_child(fix_ground)
+	_main.add_child(fix_slab)
+	fix_slab.global_position = fix_base
+	var fix_crimes: Array = []
+	var fix_crime := func(kind: String, _where: Vector3, _by: Node) -> void: fix_crimes.append(kind)
+	GameState.crime.connect(fix_crime)
+	_main.wanted.clear()
+	var fix_car: Node3D = _main.spawn_vehicle("base.hatchback", fix_base + Vector3(0, 0.3, 0), 0.0, "test:fix")
+	player.global_position = fix_base + Vector3(-6, 0.1, 0)
+	player.velocity = Vector3.ZERO
+	await frames(60)
+
+	# A car creeping onto someone: under 3 m/s nobody is hurt, but they are told, and move.
+	var fix_walker := _stander(fix_base + Vector3(0, 0, -(fix_car._reach.end.z + 0.5)))
+	await frames(2)
+	var fix_run: Dictionary = await _run_at(player, fix_car, fix_base, Vector3(0, 0, -1), 2.0, fix_walker, false)
+	check(fix_run["reached"] and not fix_run["struck"] and fix_walker.state == "flee" and fix_walker.health == 100.0 and fix_crimes.is_empty() and fix_car.health == 100.0,
+			"a car creeping onto someone at %.1f m/s hurts nobody, and they get out of its way (%s, %d crimes)" % [fix_run["blow"], fix_walker.state, fix_crimes.size()])
+	fix_walker.queue_free()
+
+	# Someone who is not there to be seen (asleep far off, or riding in your taxi) is not
+	# there to be hit.
+	fix_walker = _stander(fix_base + Vector3(0, 0, -9))
+	fix_walker.visible = false
+	await frames(2)
+	fix_run = await _run_at(player, fix_car, fix_base, Vector3(0, 0, -1), 10.0, fix_walker, true)
+	check(fix_run["reached"] and not fix_run["struck"] and fix_walker.state == "walk" and fix_crimes.is_empty(), "a car passes through where a hidden passenger stands (%s, %d crimes)" % [fix_walker.state, fix_crimes.size()])
+	fix_walker.queue_free()
+
+	# The tail of a turning car swings out. One person each side of the rear, a hand's
+	# width clear of it: turning left, the one on the right is swept, the other is not.
+	fix_car.repair()
+	fix_car.speed = 0.0
+	fix_car.velocity = Vector3.ZERO
+	fix_car.global_position = fix_base + Vector3(0, 0.3, 0)
+	fix_car.rotation.y = 0.0
+	await frames(30)
+	var fix_right := _stander(fix_car.global_position + Vector3(fix_car._reach.end.x + 0.12, -0.3, 1.0))
+	var fix_left := _stander(fix_car.global_position + Vector3(fix_car._reach.position.x - 0.12, -0.3, 1.0))
+	await frames(2)
+	player.enter_vehicle(fix_car)
+	Input.action_press("move_left")
+	for i in 40:
+		fix_car.speed = 6.0
+		await get_tree().physics_frame
+	Input.action_release("move_left")
+	fix_car.speed = 0.0
+	player.exit_vehicle()
+	check(fix_right.health < 100.0 and fix_right.state != "walk" and fix_left.health == 100.0 and fix_crimes == ["run_over"],
+			"the tail of a turning car sweeps whoever stands outside the turn, and only them (right %.0f health, left %.0f, %s)" % [fix_right.health, fix_left.health, fix_crimes])
+	fix_right.queue_free()
+	fix_left.queue_free()
+	fix_crimes.clear()
+	_main.wanted.clear()
+	await frames(2)
+
+	# Punched from right up against them, they still tell (who is punched stays on their feet).
+	fix_walker = _stander(fix_base + Vector3(12, 0, 12))
+	await frames(2)
+	_face(player, fix_walker, 0.3)
+	player._punch_cool = 0.0
+	await frames(2)
+	var fix_punched: Node3D = player.punch()
+	check(fix_punched == fix_walker and _main.wanted.stars == 1, "someone punched from 0.3 m away is their own witness (%d stars)" % _main.wanted.stars)
+	fix_walker.queue_free()
+	_main.wanted.clear()
+	fix_crimes.clear()
+
+	# Down a bank too steep to stand on you come down slower than you would fall: it
+	# must not cost more than the drop.
+	for fix_case in [[50.0, 3.0], [50.0, 6.0], [70.0, 6.0]]:
+		var fix_tilt := deg_to_rad(fix_case[0])
+		var fix_length: float = fix_case[1] / sin(fix_tilt)
+		var fix_along := Vector3(0, sin(fix_tilt), -cos(fix_tilt))
+		var fix_normal := Vector3(0, cos(fix_tilt), sin(fix_tilt))
+		var fix_ramp := StaticBody3D.new()
+		var fix_ramp_shape := CollisionShape3D.new()
+		fix_ramp_shape.shape = BoxShape3D.new()
+		fix_ramp_shape.shape.size = Vector3(6, 0.2, fix_length + 0.5)
+		fix_ramp.add_child(fix_ramp_shape)
+		_main.add_child(fix_ramp)
+		fix_ramp.global_position = fix_base + Vector3(30, 0, 30) + fix_along * (fix_length * 0.5) - fix_normal * 0.1
+		fix_ramp.rotation.x = fix_tilt
+		await frames(3)
+		GameState.health = GameState.MAX_HEALTH
+		player.get_up()
+		player.global_position = fix_base + Vector3(30, 0.1, 30) + fix_along * (fix_length - 0.1) + fix_normal * 0.5
+		player.velocity = Vector3.ZERO
+		var fix_from_y: float = player.global_position.y
+		var fix_slid := 0
+		for i in 600:
+			await get_tree().physics_frame
+			if player.is_on_wall():
+				fix_slid += 1
+			if player.is_on_floor() and player.global_position.y < fix_base.y + 0.3:
+				break
+		var fix_drop: float = fix_from_y - player.global_position.y
+		var fix_sheer: float = Injury.landing(sqrt(40.0 * fix_drop))
+		var fix_cost: float = GameState.MAX_HEALTH - GameState.health
+		check(fix_slid > 10 and fix_cost <= fix_sheer + 0.01 and player.last_landing < sqrt(40.0 * fix_drop),
+				"sliding %.1f m down a %d° bank costs %.0f health, no more than falling it (%.0f): you land at %.1f m/s, not %.1f" % [fix_drop, fix_case[0], fix_cost, fix_sheer, player.last_landing, sqrt(40.0 * fix_drop)])
+		fix_ramp.queue_free()
+		await frames(3)
+	GameState.health = GameState.MAX_HEALTH
+
+	# Thrown off a scooter by the blow that finishes you: you leave the seat for good,
+	# not for the hospital still sitting.
+	var fix_scooter: Node3D = _main.spawn_vehicle("base.scooter", fix_base + Vector3(-20, 0.3, 0), 0.0, "test:fix2")
+	await frames(30)
+	player.enter_vehicle(fix_scooter)
+	await frames(2)
+	GameState.health = 0.0  # (set, not hurt: the hospital is not part of this)
+	player.throw(Vector3(0, 3, -8))
+	check(player.vehicle == null and fix_scooter.driver == null and not player.thrown and player._model.pose == "stand", "thrown off by the blow that finishes you, you are out of the seat and on your feet for the hospital (%s)" % player._model.pose)
+	GameState.health = GameState.MAX_HEALTH
+	player.get_up()
+	await frames(5)
+	fix_scooter.queue_free()
+	fix_car.queue_free()
+	fix_slab.queue_free()
+	GameState.crime.disconnect(fix_crime)
+	_main.wanted.clear()
+	player.global_position = Vector3(2.5, 0, 22)
+	player.velocity = Vector3.ZERO
+	_main.terrain.build_near_now(player.global_position)
+	_main.camera_rig.snap_to_target()
+	await frames(5)
+
 	print("== Fallen vehicles ==")
 	var faller := _first_vehicle("base.hatchback")
 	var fall_spot := Vector3(faller.global_position.x, -5000.0, faller.global_position.z)
 	faller.global_position = fall_spot
 	await frames(3)
 	check(absf(faller.global_position.y - _main.surface_at(fall_spot.x, fall_spot.z).y) < 2.0, "a vehicle that falls out of the world is put back on the ground (y=%.1f)" % faller.global_position.y)
+	# Falling there for real, 60 m under the city, it has picked up 49 m/s by the time it
+	# is saved. Put back on the road, it must not land with that.
+	faller.repair()
+	faller.global_position = Vector3(fall_spot.x, -60.0, fall_spot.z)
+	await frames(300)
+	check(faller.global_position.y > -5.0 and faller.on_ground and faller.health == 100.0, "one that fell there by itself is put back whole, not landed at the speed of its fall (y=%.1f, %.0f health)" % [faller.global_position.y, faller.health])
 
 	print("== Drive ==")
 	var scooter := _first_vehicle("base.scooter")
@@ -2215,6 +3017,30 @@ func _wheel_gap(car: Node3D) -> float:
 
 
 ## How many one-shot sounds of this kind are playing (Audio.play_at adds a player for each).
+## Lets the player fall `height` meters onto `ground`; returns the speed they landed at.
+func _drop(player: CharacterBody3D, ground: Vector3, height: float) -> float:
+	player.global_position = ground + Vector3(0, height + 0.02, 0)
+	player.velocity = Vector3.ZERO
+	await frames(2)
+	var waited := 0
+	while not player.is_on_floor() and waited < 400:
+		await get_tree().physics_frame
+		waited += 1
+	return player.last_landing
+
+
+## Puts a pedestrian somewhere, awake, unhurt and just walking.
+func _stand_at(ped: Node3D, spot: Vector3) -> void:
+	ped.set_process(true)
+	ped.position = spot
+	ped.rotation.y = 0.0
+	ped.health = 100.0
+	ped.visible = true
+	ped._airborne = false
+	ped._body.set_pose("stand")
+	ped._back_to_walking()
+
+
 func _sounds(stream: AudioStream) -> int:
 	var count := 0
 	var scene := get_tree().current_scene if get_tree().current_scene else get_tree().root
@@ -2323,3 +3149,90 @@ func _face(player: Node3D, other: Node3D, gap: float) -> void:
 func _input_frames() -> void:
 	for i in 3:
 		await get_tree().process_frame
+
+
+## Someone standing still at `at`, for a car to meet: a pedestrian the test owns.
+func _stander(at: Vector3) -> Node3D:
+	var someone: Node3D = preload("res://core/npc.gd").new()
+	someone.setup(_main.region.get("city", {}), Vector2i.ZERO, 1.5, 0, 1.4, "blue", 1)
+	_main.npc_root.add_child(someone)
+	someone.set_process(false)
+	someone.global_position = at
+	return someone
+
+
+## Puts a vehicle at `from` facing `heading` and sends it at `speed` (negative: backward)
+## toward `target`, with the player at the wheel or (driver null) rolling by itself.
+## Returns whether the target lost health ("struck"), the vehicle's speed over the ground
+## in the frame it did ("blow"), the share of its speed it kept across that frame, the
+## player's health right after, and how often it looked for people.
+func _run_at(driver: Node3D, car: Node3D, from: Vector3, heading: Vector3, speed: float, target: Node3D, hold_throttle: bool) -> Dictionary:
+	car.repair()
+	car.speed = 0.0
+	car.velocity = Vector3.ZERO
+	car.global_position = from + Vector3(0, 0.3, 0)
+	car.rotation.y = atan2(-heading.x, -heading.z)
+	await frames(30)
+	if driver:
+		driver.enter_vehicle(car)
+	car.speed = speed
+	var result := {"struck": false, "reached": false, "blow": 0.0, "kept": 1.0, "health": GameState.health, "lookups": 0, "examined": 0, "frames": 0}
+	var is_player := target.is_in_group("player")
+	var health_before: float = GameState.health if is_player else float(target.health)
+	var lookups: int = car.people_lookups
+	var examined: int = car.people_examined
+	var action := "move_forward" if speed > 0.0 else "move_back"
+	if hold_throttle:
+		Input.action_press(action)
+	for i in 150:
+		var speed_before: float = car.speed
+		await get_tree().physics_frame
+		result["frames"] += 1
+		var rel: Vector3 = car.global_transform.affine_inverse() * target.global_position
+		if not result["reached"] and VehicleStrikeScript.inside(car._reach, rel):
+			result["reached"] = true
+			result["blow"] = Vector2(car.velocity.x, car.velocity.z).length()
+		var health_now: float = GameState.health if is_player else float(target.health)
+		if health_now < health_before:
+			result["struck"] = true
+			result["blow"] = Vector2(car.velocity.x, car.velocity.z).length()
+			result["kept"] = car.speed / speed_before if not is_zero_approx(speed_before) else 1.0
+			result["health"] = GameState.health
+			break
+		if result["reached"] and absf(rel.z) > 3.0:
+			break  # past them
+	if hold_throttle:
+		Input.action_release(action)
+	result["lookups"] = car.people_lookups - lookups
+	result["examined"] = car.people_examined - examined
+	if driver and driver.vehicle == car:
+		driver.exit_vehicle()
+	car.speed = 0.0
+	return result
+
+
+## Rides a scooter from `from` straight at the wall 12 m ahead (-Z) at `speed`. Returns
+## the hardest impact, the health it cost, and whether the rider is still aboard.
+func _ride_into(player: Node3D, scooter: Node3D, from: Vector3, speed: float) -> Dictionary:
+	scooter.repair()
+	scooter.speed = 0.0
+	scooter.velocity = Vector3.ZERO
+	scooter.global_position = from + Vector3(0, 0.3, 0)
+	scooter.rotation.y = 0.0
+	await frames(30)
+	GameState.health = GameState.MAX_HEALTH
+	player.enter_vehicle(scooter)
+	scooter._crash_cool = 0.0
+	var impact := 0.0
+	var aboard := true
+	var lost := 0.0
+	for i in 240:
+		if impact == 0.0:
+			scooter.speed = speed  # hold the speed up to the wall
+		await get_tree().physics_frame
+		if scooter.last_impact > impact:
+			impact = scooter.last_impact
+			aboard = player.vehicle == scooter
+			lost = GameState.MAX_HEALTH - GameState.health
+			break
+	return {"impact": impact, "aboard": aboard, "lost": lost}

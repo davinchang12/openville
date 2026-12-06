@@ -4,6 +4,8 @@ extends AnimatableBody3D
 
 const Humanoid := preload("res://core/humanoid.gd")
 const VehicleLights := preload("res://core/vehicle_lights.gd")
+const VehicleStrike := preload("res://core/vehicle_strike.gd")
+const Injury := preload("res://core/injury.gd")
 
 var traffic: Node
 var vehicle_id := ""
@@ -40,6 +42,10 @@ var _ran_reds_before := false
 const CHASE_CRUISE := 15.0
 const DEPLOY_RANGE := 18.0
 const DEPLOY_EVERY := 20.0
+var _reach := AABB()
+var _reach_radius := 0.0
+## Times the player was close enough that it had to work out whether it ran into them.
+var people_examined := 0
 
 
 func setup(p_traffic: Node, p_vehicle_id: String, p_def: Dictionary, from: Vector2i, to: Vector2i, pos: Vector3, p_cruise: float) -> void:
@@ -62,6 +68,8 @@ func setup(p_traffic: Node, p_vehicle_id: String, p_def: Dictionary, from: Vecto
 	lights.setup(model, def)
 	model.add_child(lights)
 	var bounds: AABB = model.get_meta("aabb")
+	_reach = VehicleStrike.reach(bounds)
+	_reach_radius = VehicleStrike.radius(_reach)
 	var shape := BoxShape3D.new()
 	shape.size = bounds.size
 	var collider := CollisionShape3D.new()
@@ -258,9 +266,34 @@ func _physics_process(delta: float) -> void:
 	if _engine:
 		_engine.pitch_scale = float(def.get("engine_pitch", 1.0)) * (0.7 + speed / 14.0)
 	var dir := to_target.normalized()
+	var was_at := global_transform
 	global_position += dir * step
 	var heading := atan2(-dir.x, -dir.z)
 	rotation.y = lerp_angle(rotation.y, heading, minf(1.0, 8.0 * delta))
+	_run_into(was_at, delta)
+
+
+## Traffic brakes for whoever is ahead (see _blocked). If you are on foot and it reaches
+## you all the same (you stepped out too close, or it has lost patience), you are hit like
+## anyone a car runs into (see core/vehicle_strike.gd), and the driver stops in shock.
+## Pedestrians it does not hit: they cross on its red, and it waits for them.
+func _run_into(was_at: Transform3D, delta: float) -> void:
+	var player := get_tree().get_first_node_in_group("player") as Node3D
+	if player == null or player.vehicle != null:
+		return
+	var at := player.global_position
+	if Vector2(at.x - global_position.x, at.z - global_position.z).length_squared() > _reach_radius * _reach_radius:
+		return
+	people_examined += 1
+	var to_now := global_transform.affine_inverse()
+	if not VehicleStrike.moved_onto(_reach, was_at.affine_inverse(), to_now, at):
+		return
+	var blow := VehicleStrike.velocity_at(was_at, to_now, at, delta)
+	player.struck(blow, null)
+	if Injury.hit(Vector2(blow.x, blow.z).length()) <= 0.0:
+		return  # a nudge at walking pace: a push, and the driver carries on
+	speed = 0.0
+	_stunned = 2.5
 
 
 ## Which way the next turn goes (-1 left, +1 right) once it is near, for the signals.

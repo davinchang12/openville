@@ -66,7 +66,7 @@ Want a new behaviour (sit, push, repair, cook...)? Open an issue first. New tags
 
 ## Add a vehicle
 
-Same idea, in `content/base/vehicles/` or `content/regions/<region>/vehicles/`, with `max_speed` (m/s), `acceleration`, `braking` and `steering`. Optional: `seat` (where the rider sits, `[x, y, z]`), `rider_visible` (`true` for scooters and bikes, `false` for cars), `engine_sound` and `horn_sound` (paths under `content/`, like `sounds/engine_car.wav`) and `engine_pitch`.
+Same idea, in `content/base/vehicles/` or `content/regions/<region>/vehicles/`, with `max_speed` (m/s), `acceleration`, `braking` and `steering`. Optional: `seat` (where the rider sits, `[x, y, z]`), `rider_visible` (`true` for scooters and bikes, `false` for cars; a rider in the open is hurt by a crash from 3 m/s and thrown off from 6 m/s, where a car's driver is hurt from 12 m/s), `engine_sound` and `horn_sound` (paths under `content/`, like `sounds/engine_car.wav`) and `engine_pitch`.
 
 Wheels need no extra data: any `cylinder` part lying on its side (`"rot": [0, 0, 90]`) whose bottom touches the ground (y = 0) is a wheel. Each one follows the ground under it, and a part with the same `offset` (a hub) moves with it. Keep the rest of the body at least 25 cm off the ground, where the collision box starts.
 

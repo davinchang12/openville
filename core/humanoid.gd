@@ -3,7 +3,8 @@ extends Node3D
 ## (walk cycle, idle breathing, sitting and riding poses). Faces -Z.
 ##
 ## Limbs hang from pivot nodes at the hips and shoulders, so swinging a pivot moves the
-## whole limb naturally.
+## whole limb naturally. A limb hangs down, so turning its pivot by a positive angle
+## about X swings it forward (toward -Z) and a negative one swings it back.
 
 var shirt := "blue"
 var pants := "denim"
@@ -11,7 +12,7 @@ var skin := "skin"
 var hair := "hair"
 var hijab := false
 
-var pose := "stand"  # stand, sit, down, ride, swim
+var pose := "stand"  # stand, sit, down, prone, thrown, ride, swim
 ## Arms held forward, holding something in front of the chest.
 var carrying := false:
 	set(value):
@@ -116,7 +117,7 @@ func set_pose(p_pose: String) -> void:
 	_pelvis.position.y = 0.92
 	if carrying:
 		for i in 2:
-			_shoulders[i].rotation = Vector3(deg_to_rad(-62), 0, deg_to_rad(18 if i == 0 else -18))
+			_shoulders[i].rotation = Vector3(deg_to_rad(62), 0, deg_to_rad(18 if i == 0 else -18))
 	match pose:
 		"sit":
 			_pelvis.position.y = 0.47
@@ -130,6 +131,19 @@ func set_pose(p_pose: String) -> void:
 			for i in 2:
 				_shoulders[i].rotation = Vector3(0, 0, deg_to_rad(70 if i == 0 else -70))
 				_knees[i].rotation.x = deg_to_rad(-15)
+		"prone":
+			# Down on the face, head the way they were going.
+			_pelvis.position.y = 0.14
+			_pelvis.rotation.x = deg_to_rad(-90)
+			for i in 2:
+				_shoulders[i].rotation = Vector3(deg_to_rad(165), 0, deg_to_rad(-30 if i == 0 else 30))
+				_knees[i].rotation.x = deg_to_rad(-12)
+		"thrown":
+			# Off their feet and in the air: limbs flung out; tumble() tips the body over.
+			for i in 2:
+				_shoulders[i].rotation = Vector3(deg_to_rad(30), 0, deg_to_rad(100 if i == 0 else -100))
+				_hips[i].rotation = Vector3(deg_to_rad(25 if i == 0 else -20), 0, deg_to_rad(-10 if i == 0 else 10))
+				_knees[i].rotation.x = deg_to_rad(-35)
 		"swim":
 			_stroke = 0.0  # upright, treading water, until swim() says otherwise
 		"ride":
@@ -138,7 +152,7 @@ func set_pose(p_pose: String) -> void:
 			for i in 2:
 				_hips[i].rotation = Vector3(deg_to_rad(75), 0, deg_to_rad(-12 if i == 0 else 12))
 				_knees[i].rotation.x = deg_to_rad(-80)
-				_shoulders[i].rotation = Vector3(deg_to_rad(-55), 0, 0)
+				_shoulders[i].rotation = Vector3(deg_to_rad(55), 0, 0)
 
 
 ## A quick jab with the right arm.
@@ -147,7 +161,7 @@ func punch() -> void:
 		return
 	var arm: Node3D = _shoulders[1]
 	var tween := create_tween()
-	tween.tween_property(arm, "rotation:x", deg_to_rad(-95), 0.08)
+	tween.tween_property(arm, "rotation:x", deg_to_rad(95), 0.08)
 	tween.tween_property(arm, "rotation:x", 0.0, 0.18)
 
 
@@ -173,6 +187,16 @@ func animate(speed: float, delta: float) -> void:
 			if not carrying:
 				_shoulders[i].rotation.x = lerpf(_shoulders[i].rotation.x, 0.0, 10.0 * delta)
 		_torso.scale.y = 1.0 + sin(_phase) * 0.006
+
+
+## In the air after a blow, pose "thrown": `share` goes from 0 (still upright) to 1 (lying
+## along the ground, as "prone" or "down" will have it when they land). Face down when
+## thrown the way they face, on the back otherwise.
+func tumble(share: float, face_down: bool) -> void:
+	if pose != "thrown" or _hips.is_empty():
+		return
+	_pelvis.rotation.x = deg_to_rad(-90.0 if face_down else 90.0) * share
+	_pelvis.position.y = lerpf(0.92, 0.14, share)
 
 
 ## How far the body has tipped from treading water (0, upright) to a crawl (1, lying

@@ -479,6 +479,61 @@ func _world_shots(main: Node) -> void:
 		await _wait(2)
 		main.day_night.set_time(17.0)
 		await _wait(5)
+	# 08g: run down in the street. The car is yours; the walker is in the air.
+	if true:
+		var hit_was: Transform3D = main.player.global_transform
+		var hit_faced: float = main.player.facing()
+		# Traffic in this stretch waits out of sight for the second it takes.
+		var hit_paused: Array = []
+		for hit_other in get_tree().get_nodes_in_group("traffic"):
+			var hit_at: Vector3 = hit_other.global_position
+			if hit_at.x > -13.0 and hit_at.x < 1.0 and hit_at.z > -30.0 and hit_at.z < 80.0:
+				hit_paused.append(hit_other)
+				hit_other.visible = false
+				hit_other.set_physics_process(false)
+				hit_other.set_process(false)
+		main.day_night.set_time(16.0)
+		var hit_car: Node3D = main.spawn_vehicle("base.hatchback", Vector3(-3, 0.3, 46), 0.0, "shot:hit")
+		var hit_walker: Node3D = load("res://core/npc.gd").new()
+		hit_walker.setup(main.region.get("city", {}), Vector2i.ZERO, 1.5, 0, 1.4, "red", 1)
+		main.npc_root.add_child(hit_walker)
+		hit_walker.set_process(false)
+		hit_walker.global_position = Vector3(-3, 0, 30)
+		hit_walker.rotation.y = PI * 0.5
+		await _wait(30)
+		main.player.enter_vehicle(hit_car)
+		var hit_cam := Camera3D.new()
+		main.add_child(hit_cam)
+		hit_cam.fov = 55.0
+		# On the sidewalk: a camera inside the building line is behind its occluder.
+		hit_cam.global_position = Vector3(1.6, 1.5, 21.0)
+		hit_cam.look_at(Vector3(-3, 0.9, 27.5))
+		hit_cam.make_current()
+		var hit_frames := 0
+		for i in 240:
+			hit_car.speed = 12.0
+			await get_tree().physics_frame
+			if hit_walker.state == "thrown":
+				hit_frames += 1
+				if hit_frames >= 9:
+					break
+		await _shot("08g_run_over")
+		hit_cam.queue_free()
+		main.camera_rig.get_child(0).get_child(0).make_current()
+		main.player.exit_vehicle()
+		hit_car.queue_free()
+		hit_walker.queue_free()
+		main.wanted.clear()
+		for hit_other in hit_paused:
+			if is_instance_valid(hit_other):
+				hit_other.visible = true
+				hit_other.set_physics_process(true)
+				hit_other.set_process(true)
+		main.player.global_transform = hit_was
+		main.player.set_facing(hit_faced)
+		main.player.velocity = Vector3.ZERO
+		main.day_night.set_time(17.0)
+		await _wait(5)
 	main.phone.toggle()
 	main.phone._show("map")
 	await _wait(10)
