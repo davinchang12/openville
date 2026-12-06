@@ -42,7 +42,8 @@ func _run() -> void:
 	check(GameState.region_id == "bayport", "Bayport is the default region")
 	check(GameState.format_money(1500) == "$1,500", "money shows in dollars (%s)" % GameState.format_money(1500))
 	check(player.is_on_floor(), "player stands on the ground (y=%.2f)" % player.global_position.y)
-	check(get_tree().get_nodes_in_group("npc").size() == 24, "24 pedestrians spawned")
+	var walkers := get_tree().get_nodes_in_group("npc").filter(func(n: Node) -> bool: return not n.is_in_group("police"))
+	check(walkers.size() == 24, "24 pedestrians spawned (%d)" % walkers.size())
 	check(get_tree().get_nodes_in_group("vehicle").size() == 4, "3 parked vehicles and a boat spawned")
 
 	var said: Array = []
@@ -455,10 +456,66 @@ func _run() -> void:
 	await frames(3)
 	check(absf(fmod(_main.day_night.time_of_day - clock_before + 24.0, 24.0) - 2.0) < 0.1, "a couple of hours pass while you're out")
 	_main.day_night.set_time(clock_before)
-	var start_pos: Vector3 = Content.vec3(_main.region.get("spawns", {}).get("player", {}).get("pos", [0, 0, 0]))
+	var hospital: Dictionary = _main.landmark("hospital")
 	check(GameState.health == GameState.MAX_HEALTH and GameState.money == 150, "running out of health means waking up patched up, minus a fee ($%d)" % GameState.money)
-	check(Vector2(player.global_position.x, player.global_position.z).distance_to(Vector2(start_pos.x, start_pos.z)) < 1.0, "back on your feet at the start")
+	check(not hospital.is_empty() and _flat_distance(player.global_position, hospital["pos"]) < 1.0, "back on your feet outside the hospital")
+	_main.wanted.clear()
 	check(InputMap.has_action("attack") and _main.touch.BUTTONS.any(func(b: Dictionary) -> bool: return b["action"] == "attack"), "punch has a key, a pad button and a touch button")
+	player.global_position = Vector3(2.5, 0, 22)
+	player.velocity = Vector3.ZERO
+	_main.terrain.build_near_now(player.global_position)
+	await frames(5)
+
+	print("== Police ==")
+	var wanted: Node = _main.wanted
+	var cops := get_tree().get_nodes_in_group("police").filter(func(c: Node) -> bool: return not c.backup)
+	check(cops.size() == int(_main.region["police"]["foot_patrol"]), "officers walk a beat (%d)" % cops.size())
+	var station: Dictionary = _main.landmark("police_station")
+	check(not station.is_empty() and not _main.landmark("hospital").is_empty(), "the city has a police station and a hospital")
+	check(not wanted.witnessed(Vector3(2600, 0, 2600)), "a crime nobody sees doesn't count")
+	var beat: Node3D = cops[0]
+	var mark: Node3D = get_tree().get_nodes_in_group("npc")[3]
+	mark.state = "walk"
+	player.global_position = beat.global_position + Vector3(0, 1, 6)
+	_main.camera_rig.snap_to_target()
+	await frames(5)
+	mark.global_position = beat.global_position + Vector3(0, 0, 4)
+	mark.visible = true
+	_face(player, mark, 1.2)
+	player._punch_cool = 0.0
+	player.punch()
+	check(wanted.stars == 1, "an officer sees the assault: one star (%d)" % wanted.stars)
+	await frames(20)
+	check(wanted.seen and beat.state == "chase", "and comes after you (%s)" % beat.state)
+	GameState.money = 500
+	GameState.health = GameState.MAX_HEALTH
+	wanted.heat = 6.0
+	wanted._set_stars(3)
+	var waited := 0
+	while wanted.stars > 0 and waited < 900:
+		await frames(10)
+		waited += 10
+	check(wanted.stars == 0 and GameState.money == 500 - 3 * int(_main.region["police"]["fine_per_star"]), "caught: busted, fined per star ($%d left, %.1f s)" % [GameState.money, waited / 60.0])
+	check(GameState.health < GameState.MAX_HEALTH, "from three stars they get rough first (%.0f health)" % GameState.health)
+	check(not station.is_empty() and _flat_distance(player.global_position, station["pos"]) < 1.0, "out the police station's front door")
+	# Wanted, far out of sight: backup comes, then the police give up.
+	player.global_position = Vector3(2.5, 0, 22) + Vector3(0, 0, -400)
+	_main.terrain.build_near_now(player.global_position)
+	_main.camera_rig.snap_to_target()
+	wanted.heat = 3.0
+	wanted._set_stars(2)
+	wanted.last_seen = Vector3(2.5, 0, 22)
+	await frames(200)
+	var on_duty := get_tree().get_nodes_in_group("police").size()
+	check(on_duty > cops.size(), "backup joins the chase (%d officers)" % on_duty)
+	var lost := 0
+	while wanted.stars > 0 and lost < 1500:
+		await frames(10)
+		lost += 10
+	check(wanted.stars == 0, "out of sight long enough, they give up (%.1f s)" % (lost / 60.0))
+	await frames(5)
+	var stayed := get_tree().get_nodes_in_group("police").filter(func(c: Node) -> bool: return c.backup)
+	check(stayed.is_empty(), "backup goes home (%s)" % ", ".join(stayed.map(func(c: Node) -> String: return "%s %.0fm" % [c.state, c.global_position.distance_to(player.global_position)])))
 	player.global_position = Vector3(2.5, 0, 22)
 	player.velocity = Vector3.ZERO
 	_main.terrain.build_near_now(player.global_position)
@@ -866,10 +923,19 @@ func _run() -> void:
 
 	print("== Drive ==")
 	var scooter := _first_vehicle("base.scooter")
+	# The car taken from traffic earlier stays where that traffic car happened to be, which
+	# depends on how long the tests before ran: keep it from parking next to the scooter.
+	for other in get_tree().get_nodes_in_group("vehicle"):
+		if other != scooter and other.global_position.distance_to(scooter.global_position) < 6.0:
+			other.global_position += Vector3(0, 0, 14)
+	await frames(2)
 	var scooter_start := scooter.global_position
 	player.global_position = scooter.global_position + Vector3(-1.0, 0, 0)
 	player.update_focus()
-	check(player.focus == scooter, "scooter is focused")
+	var focused: Node3D = player.focus
+	check(focused == scooter, "scooter is focused (got %s at %s; scooter %s %s; player %s)" % [
+		"%s/%s" % [focused.get("vehicle_id"), focused.get("key")] if focused else "nothing", focused.global_position if focused else Vector3.ZERO,
+		scooter.key, scooter.global_position, player.global_position])
 	player.focus.interact(player)
 	check(player.vehicle == scooter, "player rides the scooter")
 	Input.action_press("move_forward")
@@ -1072,6 +1138,10 @@ func _bridge_middle(net: RefCounted) -> Vector3:
 				best = pts[(first + k) / 2]
 			k += 1
 	return best
+
+
+func _flat_distance(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x, a.z).distance_to(Vector2(b.x, b.z))
 
 
 ## Stands the player `gap` metres from someone, facing them.

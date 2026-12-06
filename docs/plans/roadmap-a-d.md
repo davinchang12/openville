@@ -36,9 +36,13 @@ Violence is GTA-style and semi-realistic: people stagger, fall and get up or sta
 no gore.
 
 6. ✅ `feat(combat): fists`: punch, NPCs react (flee, fight back, call the police).
-7. `feat(police): wanted level`: stars, patrol cars respond, chase, bust, lose them out
-   of sight; hospital and police station respawns; tickets for running red lights near
-   a patrol car.
+7. ✅ `feat(police): wanted level`: stars, officers on foot chase (backup arrives out of
+   sight), bust, lose them out of sight; hospital and police station respawns.
+7b. `feat(police): patrol cars and tickets`: patrol cars in traffic respond and chase,
+   officers get out; carjacking is a crime; tickets for running red lights near a
+   patrol car.
+7c. `fix(minimap): match the world`: sharper island picture, every road (towns,
+   villages, bridges) drawn from the road network, parks.
 8. `feat(combat): weapons`: a gun store with opening hours; pistol and ammo; aiming.
 9. `feat(crime): robberies`: hold up a shop's register for cash and heat.
 10. `feat(crime): heists`: a planned bank job in steps (scout, gear, getaway car,

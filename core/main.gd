@@ -14,6 +14,8 @@ const PlayerScript := preload("res://core/player.gd")
 const VehicleScript := preload("res://core/vehicle.gd")
 const WorldItemScript := preload("res://core/world_item.gd")
 const NpcScript := preload("res://core/npc.gd")
+const CopScript := preload("res://core/cop.gd")
+const WantedScript := preload("res://core/wanted.gd")
 const CameraRigScript := preload("res://core/camera_rig.gd")
 const HudScript := preload("res://core/hud.gd")
 const DayNightScript := preload("res://core/day_night.gd")
@@ -43,6 +45,10 @@ var camera_rig: Node3D
 var hud: CanvasLayer
 var dynamic_root: Node3D
 var npc_root: Node3D
+var wanted: Node
+## Police station, hospital: {role, name, pos, yaw} (see CityBuilder landmarks).
+var landmarks: Array = []
+var _cop_rng := RandomNumberGenerator.new()
 var day_night: Node
 var weather: Node3D
 var traffic: Node3D
@@ -92,6 +98,7 @@ func _ready() -> void:
 	var city := CityBuilder.build(city_cfg, _spawn_points())
 	add_child(city)
 	shop_counters = city.get_meta("counters", [])
+	landmarks = city.get_meta("landmarks", [])
 	_build_shop_doors()
 	if region.has("world"):
 		_build_world()
@@ -102,6 +109,10 @@ func _ready() -> void:
 	npc_root = Node3D.new()
 	npc_root.name = "NPCs"
 	add_child(npc_root)
+	wanted = WantedScript.new()
+	wanted.name = "Wanted"
+	add_child(wanted)
+	wanted.setup(self)
 
 	camera_rig = CameraRigScript.new()
 	camera_rig.name = "CameraRig"
@@ -121,6 +132,7 @@ func _ready() -> void:
 	GameState.reset_for_region()
 	spawn_region_state()
 	_spawn_npcs()
+	_spawn_cops()
 	_place_player_at_start()
 	if terrain:
 		water.follow = player
@@ -333,8 +345,8 @@ func sleep_until(hour: float) -> void:
 	GameState.notify(Content.t("slept", [day_night.clock_text()]))
 
 
-## Health ran out: the player wakes up patched up, minus a fee, back on their feet.
-## (Hospitals are a later step; for now they wake where the region starts them.)
+## Health ran out: the player wakes up outside the hospital two hours later, patched up
+## for a fee. The police forget about them.
 func wasted() -> void:
 	_wake_up.call_deferred()
 
@@ -345,9 +357,28 @@ func _wake_up() -> void:
 	var fee := mini(GameState.money, int(region.get("hospital_fee", 50)))
 	GameState.try_spend(fee)
 	GameState.heal(GameState.MAX_HEALTH)
-	_place_player_at_start()
+	wanted.clear()
+	_place_player_at("hospital")
 	day_night.set_time(fmod(day_night.time_of_day + 2.0, 24.0))
 	GameState.notify(Content.t("wasted", [GameState.format_money(fee)]))
+
+
+## Arrested: a fine per star, an hour at the station, out the front door.
+func busted() -> void:
+	_on_busted.call_deferred()
+
+
+func _on_busted() -> void:
+	if wanted.stars == 0:
+		return
+	if player.vehicle:
+		player.exit_vehicle()
+	var fine := mini(GameState.money, wanted.stars * int(region.get("police", {}).get("fine_per_star", 100)))
+	GameState.try_spend(fine)
+	wanted.clear()
+	_place_player_at("police_station")
+	day_night.set_time(fmod(day_night.time_of_day + 1.0, 24.0))
+	GameState.notify(Content.t("busted", [GameState.format_money(fine)]))
 
 
 ## Opens and closes the walk-in shops by the clock.
@@ -504,6 +535,60 @@ func _spawn_npcs() -> void:
 				rng.randi_range(0, 3), rng.randf_range(1.1, 1.8), String(colors[rng.randi() % colors.size()]), 1 if rng.randf() < 0.5 else -1,
 				String(skins[rng.randi() % skins.size()]), rng.randf() < 0.25)
 		npc_root.add_child(npc)
+
+
+func _spawn_cops() -> void:
+	var cfg: Dictionary = region.get("city", {})
+	_cop_rng.seed = int(cfg.get("seed", 1)) + 11
+	for n in int(region.get("police", {}).get("foot_patrol", 0)):
+		_add_cop(Vector2i(_cop_rng.randi_range(0, int(cfg.get("blocks_x", 3)) - 1), _cop_rng.randi_range(0, int(cfg.get("blocks_z", 3)) - 1)), false)
+
+
+func _add_cop(block: Vector2i, backup: bool) -> Node3D:
+	var skins: Array = region.get("npc_skins", ["skin"])
+	var cop: Node3D = CopScript.new()
+	cop.setup_cop(region.get("city", {}), block, _cop_rng.randi_range(0, 3), 1 if _cop_rng.randf() < 0.5 else -1,
+			String(skins[_cop_rng.randi() % skins.size()]), backup)
+	npc_root.add_child(cop)
+	return cop
+
+
+## Backup on foot, arriving from a block corner a couple of blocks from where the player was
+## last seen, out of the camera's view.
+func spawn_backup_cop(near: Vector3) -> Node3D:
+	var cfg: Dictionary = region.get("city", {})
+	var cell := float(cfg.get("block_size", 40.0)) + float(cfg.get("road_width", 12.0))
+	var camera := get_viewport().get_camera_3d()
+	for attempt in 8:
+		var block := Vector2i(_cop_rng.randi_range(0, int(cfg.get("blocks_x", 3)) - 1), _cop_rng.randi_range(0, int(cfg.get("blocks_z", 3)) - 1))
+		var cop: Node3D = _add_cop(block, true)
+		var spot: Vector3 = cop.global_position
+		var hidden := camera == null or not camera.is_position_in_frustum(spot + Vector3.UP) or camera.global_position.distance_to(spot) > 70.0
+		if hidden and spot.distance_to(near) > cell * 0.8:
+			return cop
+		cop.free()
+	return null
+
+
+func landmark(role: String) -> Dictionary:
+	for l in landmarks:
+		if l["role"] == role:
+			return l
+	return {}
+
+
+## Moves the player to a landmark's front step (or the region start if there is none).
+func _place_player_at(role: String) -> void:
+	var spot := landmark(role)
+	if spot.is_empty():
+		_place_player_at_start()
+		return
+	player.global_position = spot["pos"] + Vector3.UP * 0.2
+	player.velocity = Vector3.ZERO
+	var outward: float = spot["yaw"]
+	player.set_facing(outward)
+	camera_rig.yaw = outward
+	camera_rig.snap_to_target()
 
 
 func _place_player_at_start() -> void:

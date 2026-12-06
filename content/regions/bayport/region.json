@@ -123,6 +123,24 @@
 				"ARCADE"
 			]
 		},
+		"landmarks": [
+			{
+				"name": "POLICE",
+				"role": "police_station",
+				"block": [
+					0,
+					2
+				]
+			},
+			{
+				"name": "HOSPITAL",
+				"role": "hospital",
+				"block": [
+					2,
+					0
+				]
+			}
+		],
 		"default_hours": [
 			9,
 			18
@@ -377,5 +395,9 @@
 		"fog": 1
 	},
 	"fuel_price": 1.5,
-	"hospital_fee": 50
+	"hospital_fee": 50,
+	"police": {
+		"foot_patrol": 3,
+		"fine_per_star": 100
+	}
 }

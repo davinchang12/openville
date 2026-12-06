@@ -209,7 +209,7 @@ func punch() -> Node3D:
 			target = npc
 	if target:
 		target.take_hit(PUNCH_DAMAGE, self)
-		GameState.report_crime("assault", global_position, self)
+		GameState.report_crime("assault_cop" if target.is_in_group("police") else "assault", global_position, self)
 	return target
 
 

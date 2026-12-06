@@ -20,6 +20,9 @@ var _energy: ProgressBar
 ## Fuel gauge: only while driving, and only when it matters (low, filling up, or Tab).
 var _fuel: ProgressBar
 var _health: ProgressBar
+## Wanted stars, top-right under the money; they blink while no officer can see you.
+var _stars: Control
+var _blink := 0.0
 var _health_time := 0.0
 var _fuel_time := 0.0
 var _subtitle: RichTextLabel
@@ -134,6 +137,14 @@ func _ready() -> void:
 	root.add_child(_health)
 	GameState.health_changed.connect(func(_a: float) -> void: _health_time = 3.0)
 
+	_stars = Control.new()
+	_stars.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_stars.position += Vector2(-28 - STAR_STEP * 5, 128)
+	_stars.custom_minimum_size = Vector2(STAR_STEP * 5, STAR_STEP)
+	_stars.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stars.draw.connect(_draw_stars)
+	root.add_child(_stars)
+
 	_last_energy = GameState.energy
 	GameState.money_changed.connect(_on_money_changed)
 	GameState.subtitle.connect(show_subtitle)
@@ -165,6 +176,9 @@ func _process(delta: float) -> void:
 		_fuel.modulate.a = 1.0 if ratio < 0.25 or filling else clampf(_fuel_time, 0.0, 1.0)
 	else:
 		_fuel.modulate.a = 0.0
+
+	_blink += delta
+	_stars.queue_redraw()
 
 	_health_time -= delta
 	_health.value = GameState.health
@@ -233,6 +247,35 @@ func show_subtitle(speaker: String, text: String) -> void:
 func show_notice(text: String) -> void:
 	_notice.text = text
 	_notice_time = 2.5
+
+
+const STAR_STEP := 30.0
+
+
+func _wanted() -> Node:
+	return get_tree().get_first_node_in_group("wanted")
+
+
+func _draw_stars() -> void:
+	var wanted := _wanted()
+	if wanted == null or wanted.stars == 0:
+		return
+	var lit_alpha := 1.0 if wanted.seen else 0.35 + 0.65 * absf(sin(_blink * 4.0))
+	for i in 5:
+		var center := Vector2(STAR_STEP * (i + 0.5), STAR_STEP * 0.5)
+		var points := PackedVector2Array()
+		for k in 10:
+			var radius := 13.0 if k % 2 == 0 else 5.5
+			var angle := -PI * 0.5 + k * PI / 5.0
+			points.append(center + Vector2(cos(angle), sin(angle)) * radius)
+		var outline := points.duplicate()
+		outline.append(points[0])
+		if i < wanted.stars:
+			_stars.draw_colored_polygon(points, Color(0.98, 0.8, 0.25, lit_alpha))
+			_stars.draw_polyline(outline, Color(0, 0, 0, 0.8 * lit_alpha), 2.0)
+		else:
+			_stars.draw_colored_polygon(points, Color(0, 0, 0, 0.35))
+			_stars.draw_polyline(outline, Color(1, 1, 1, 0.35), 1.5)
 
 
 func _label(text: String, font_size: int, align: HorizontalAlignment) -> Label:
