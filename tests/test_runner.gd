@@ -938,7 +938,9 @@ func _run() -> void:
 	print("== Drive ==")
 	var scooter := _first_vehicle("base.scooter")
 	var scooter_start := scooter.global_position
-	player.global_position = scooter.global_position + Vector3(-1.0, 0, 0)
+	# From the curb side: the lane side may hold the car taken from traffic earlier, parked
+	# wherever that traffic car happened to be.
+	player.global_position = scooter.global_position + Vector3(1.0, 0, 0)
 	player.update_focus()
 	var focused: Node3D = player.focus
 	check(focused == scooter, "scooter is focused (got %s at %s; scooter %s %s; player %s)" % [
