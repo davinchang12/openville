@@ -1167,7 +1167,9 @@ func _run() -> void:
 
 	# Falls: a landing hurts by the speed you land at.
 	var inj_street := Vector3(2.5, 0, 22)
-	var inj_thud: AudioStream = load("res://content/sounds/thud.wav")
+	# (Through Audio, as the game gets it: `load` only finds a sound that has been imported,
+	# which a fresh checkout, and so CI, has not.)
+	var inj_thud: AudioStream = Audio.stream("sounds/thud.wav")
 	GameState.health = GameState.MAX_HEALTH
 	var inj_jump: float = await _drop(player, inj_street, 1.06)
 	var inj_low: float = await _drop(player, inj_street, 3.0)
