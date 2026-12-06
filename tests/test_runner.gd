@@ -932,7 +932,10 @@ func _run() -> void:
 	var scooter_start := scooter.global_position
 	player.global_position = scooter.global_position + Vector3(-1.0, 0, 0)
 	player.update_focus()
-	check(player.focus == scooter, "scooter is focused (%s, scooter %s)" % [player.focus.name if player.focus else "nothing", scooter.global_position])
+	var focused: Node3D = player.focus
+	check(focused == scooter, "scooter is focused (got %s at %s; scooter %s %s; player %s)" % [
+		"%s/%s" % [focused.get("vehicle_id"), focused.get("key")] if focused else "nothing", focused.global_position if focused else Vector3.ZERO,
+		scooter.key, scooter.global_position, player.global_position])
 	player.focus.interact(player)
 	check(player.vehicle == scooter, "player rides the scooter")
 	Input.action_press("move_forward")
