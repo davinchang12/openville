@@ -2,6 +2,10 @@ extends CharacterBody3D
 ## The player: walks relative to the camera, runs (costs energy), jumps, uses the nearest
 ## interactable (which glows softly; there are no on-screen prompts), rides vehicles and
 ## carries one thing at a time in their hands.
+##
+## Water: everything follows from how far the feet are under the surface (the sea's
+## depth()). Feet under: wading, slower the deeper. Water at the chest: swimming, which
+## costs energy; out of energy you drown.
 
 const WALK_SPEED := 4.0
 const RUN_SPEED := 8.0
@@ -9,17 +13,37 @@ const JUMP_VELOCITY := 6.5
 const GRAVITY := 20.0
 const INTERACT_RANGE := 2.6
 const RUN_ENERGY_PER_SECOND := 4.0
+## Water over the feet at which you stop walking and float (chest height).
+const SWIM_DEPTH := 1.25
+## How far under the surface a swimmer's feet hang: head and shoulders out.
+const FLOAT_DEPTH := 1.35
+const SWIM_SPEED := 2.0
+const SWIM_FAST_SPEED := 3.2
+## Staying afloat is work too, so this is paid whether you move or not: a full bar is
+## 80 s, 160 m at an easy stroke. Swimming fast costs what running costs.
+const SWIM_ENERGY_PER_SECOND := 1.25
+const SWIM_FAST_ENERGY_PER_SECOND := 4.0
+## Out of energy in the water: health per second. From full health that is 12.5 s, 25 m:
+## about the swim in from the end of the pier.
+const DROWN_PER_SECOND := 8.0
+## Walking speed left when the water reaches the chest.
+const WADE_SLOWEST := 0.45
 const Humanoid := preload("res://core/humanoid.gd")
 
 var camera_rig: Node3D
 var vehicle: Node3D = null
 var focus: Node3D = null
+## Afloat. Worked out again every physics frame from the water's depth at the feet, so
+## nothing that moves the player (a save, the hospital, a boat) has to keep it right.
+var swimming := false
 
 var _model: Node3D
 var _collider: CollisionShape3D
 var _held: Node3D
 var _highlighted: Node3D
 var _step_timer := 0.0
+var _sea: Node3D
+var _sea_looked := false
 static var _glow: StandardMaterial3D
 
 
@@ -65,13 +89,31 @@ func _physics_process(delta: float) -> void:
 	var direction := Vector3(input.x, 0, input.y).rotated(Vector3.UP, yaw)
 	var moving := direction.length() > 0.1
 	var running := moving and Input.is_action_pressed("run") and GameState.energy > 0.0 and GameState.carrying == ""
+	var deep := water_depth()
+	# (Once afloat you stay afloat until the water is clearly shallower, so bobbing at
+	# the surface is not going in and out of the water.)
+	_set_swimming(deep >= (SWIM_DEPTH - 0.1 if swimming else SWIM_DEPTH))
+
 	var move_speed := RUN_SPEED if running else WALK_SPEED
-	if running:
-		GameState.drain_energy(RUN_ENERGY_PER_SECOND * delta)
+	if swimming:
+		move_speed = SWIM_FAST_SPEED if running else SWIM_SPEED
+		GameState.drain_energy((SWIM_FAST_ENERGY_PER_SECOND if running else SWIM_ENERGY_PER_SECOND) * delta)
+		if GameState.energy <= 0.0:
+			GameState.hurt(DROWN_PER_SECOND * delta)
+	else:
+		# Wading: the deeper the water, the slower the going.
+		move_speed *= lerpf(1.0, WADE_SLOWEST, clampf(deep / SWIM_DEPTH, 0.0, 1.0))
+		if running:
+			GameState.drain_energy(RUN_ENERGY_PER_SECOND * delta)
 
 	velocity.x = direction.x * move_speed
 	velocity.z = direction.z * move_speed
-	if is_on_floor():
+	if swimming:
+		# Afloat: no gravity and no jumping. The body is drawn to where it floats, fast
+		# enough to come up from the bottom and soft enough to bob after a plunge.
+		var rise := clampf((deep - FLOAT_DEPTH) * 3.0, -1.5, 3.0)
+		velocity.y = lerpf(velocity.y, rise, minf(1.0, 8.0 * delta))
+	elif is_on_floor():
 		if Input.is_action_just_pressed("jump"):
 			velocity.y = JUMP_VELOCITY
 	else:
@@ -82,9 +124,31 @@ func _physics_process(delta: float) -> void:
 		var target_angle := atan2(-direction.x, -direction.z)
 		_model.rotation.y = lerp_angle(_model.rotation.y, target_angle, 12.0 * delta)
 	var ground_speed := Vector2(velocity.x, velocity.z).length()
-	_model.animate(ground_speed, delta)
-	_footsteps(ground_speed, delta)
+	if swimming:
+		_model.swim(ground_speed, delta, FLOAT_DEPTH)
+	else:
+		_model.animate(ground_speed, delta)
+	_footsteps(ground_speed if deep < 0.3 else 0.0, delta)
 	update_focus()
+
+
+## How far the feet are under the water (m), 0 when dry. Free above the surface.
+func water_depth() -> float:
+	if not _sea_looked:
+		_sea_looked = true
+		var world := get_tree().get_first_node_in_group("world_root")
+		_sea = world.get("water") if world else null
+	return _sea.depth(global_position) if _sea else 0.0
+
+
+func _set_swimming(now: bool) -> void:
+	if now == swimming:
+		return
+	swimming = now
+	_model.set_pose("swim" if swimming else "stand")
+	if swimming:
+		# Louder the harder you hit the water: wading in is a ripple, a jump is a splash.
+		Audio.play_at("sounds/splash.wav", global_position + Vector3.UP * FLOAT_DEPTH, clampf(-14.0 - velocity.y * 1.5, -14.0, 0.0), randf_range(0.9, 1.1))
 
 
 func _footsteps(ground_speed: float, delta: float) -> void:
@@ -195,7 +259,7 @@ var _calm := 0.0
 
 ## Throws a punch; returns whoever it landed on (or null).
 func punch() -> Node3D:
-	if vehicle or _punch_cool > 0.0:
+	if vehicle or swimming or _punch_cool > 0.0:
 		return null
 	_punch_cool = PUNCH_COOLDOWN
 	_model.punch()
@@ -227,6 +291,7 @@ func _tick_fists(delta: float) -> void:
 func enter_vehicle(v: Node3D) -> void:
 	vehicle = v
 	v.driver = self
+	swimming = false
 	visible = bool(v.def.get("rider_visible", false))
 	_model.set_pose("ride")
 	_collider.disabled = true
@@ -241,11 +306,19 @@ func exit_vehicle() -> void:
 	var v := vehicle
 	var step_off: Vector3 = v.global_position + v.global_transform.basis.x * 1.6 + Vector3.UP * 0.2
 	if v.get("water"):
-		# Off a boat only where there is something to stand on: a pier or the shore.
-		step_off = _landing_near(v)
-		if step_off == Vector3.INF:
-			GameState.notify(Content.t("boat_no_landing"))
-			return
+		# Off a boat onto a pier or the shore where one is in reach, otherwise over the
+		# side into the water.
+		var landing := _landing_near(v)
+		if landing != Vector3.INF:
+			step_off = landing
+		else:
+			# Afloat where it is deep enough; in the shallows, on the bottom (1.35 m
+			# down would be inside the sea floor there).
+			step_off.y = v.global_position.y - FLOAT_DEPTH
+			var query := PhysicsRayQueryParameters3D.create(step_off + Vector3(0, 6, 0), step_off, 1)
+			var bottom := get_world_3d().direct_space_state.intersect_ray(query)
+			if not bottom.is_empty():
+				step_off.y = bottom["position"].y + 0.1
 	v.driver = null
 	vehicle = null
 	# Step off on the right-hand side of the vehicle.
@@ -279,8 +352,8 @@ func _landing_near(v: Node3D) -> Vector3:
 
 ## Puts down whatever is in the player's hands, just in front of them.
 func drop_carried() -> void:
-	if vehicle or GameState.carrying == "":
-		return
+	if vehicle or swimming or GameState.carrying == "":
+		return  # (in the water there is nowhere to put it down)
 	var job := GameState.carrying_job
 	var item_id := GameState.put_down()
 	var forward := Vector3(0, 0, -1).rotated(Vector3.UP, facing())

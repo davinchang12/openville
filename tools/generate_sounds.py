@@ -185,6 +185,31 @@ def fire(seconds: float) -> np.ndarray:
     return loopable(roar + crackle * 0.8, 0.2)
 
 
+def splash() -> np.ndarray:
+    # Someone going into the water: a low slap, a hiss of spray, then drops falling back.
+    time = t(1.1)
+    slap = lowpass(rng.standard_normal(len(time)), 260) * np.exp(-time * 16) * 1.6
+    spray = bandpass(rng.standard_normal(len(time)), 900, 5200) * np.exp(-time * 5.5) * np.clip(time * 60, 0, 1)
+    drops = (rng.random(len(time)) < 0.004).astype(float) * (time > 0.15) * np.exp(-time * 2.5)
+    patter = highpass(np.convolve(drops, np.exp(-np.arange(200) / 25.0), mode="same") * rng.standard_normal(len(time)), 2500)
+    return slap + spray + patter * 0.6
+
+
+def vehicle_splash() -> np.ndarray:
+    # A car going into water: the slap of the body, a wash of spray, then gurgling as it
+    # fills. Has its own random stream, so nothing before or after it changes its sound.
+    own = np.random.default_rng(4004)
+    time = t(1.8)
+    slap = lowpass(own.standard_normal(len(time)), 220) * np.exp(-time * 11) * 1.8
+    spray = bandpass(own.standard_normal(len(time)), 900, 6000) * np.exp(-time * 3.2) * (1 - np.exp(-time * 60))
+    bubbles = np.zeros(len(time))
+    for start in np.sort(own.uniform(0.25, 1.6, 22)):
+        local = np.clip(time - start, 0, None)
+        pitch = own.uniform(220, 520) * (1 + local * 4)  # each bubble rises in pitch as it pops
+        bubbles += (time >= start) * np.sin(2 * np.pi * pitch * local) * np.exp(-local * 45)
+    return slap + spray * 0.9 + bubbles * 0.35 * np.exp(-time * 1.2)
+
+
 if __name__ == "__main__":
     save("engine_car", engine(42, 2.0, 0.2), 0.7)
     save("engine_scooter", engine(88, 1.0, 0.6), 0.6)
@@ -200,3 +225,5 @@ if __name__ == "__main__":
     save("crash", crash(), 0.85)
     save("explosion", explosion(), 0.95)
     save("fire", fire(3.0), 0.5)
+    save("splash", splash(), 0.8)
+    save("vehicle_splash", vehicle_splash(), 0.85)

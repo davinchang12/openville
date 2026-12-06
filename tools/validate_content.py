@@ -137,6 +137,8 @@ def main() -> int:
             check_vec3(path, d["seat"], "seat")
         if "rider_visible" in d and not isinstance(d["rider_visible"], bool):
             err(path, "rider_visible must be true or false")
+        if "wade_depth" in d and (not isinstance(d["wade_depth"], (int, float)) or d["wade_depth"] <= 0):
+            err(path, "wade_depth must be a positive number (m of water the vehicle can drive through)")
         for key in ("engine_sound", "horn_sound"):
             if key in d and not (ROOT / d[key]).is_file():
                 err(path, f"{key} '{d[key]}' not found under content/")

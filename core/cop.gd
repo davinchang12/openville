@@ -77,7 +77,8 @@ func _chase(delta: float) -> void:
 	var to_player: Vector3 = _wanted.player_position() - global_position
 	to_player.y = 0.0
 	var close: bool = to_player.length() < (2.6 if player.vehicle else GRAB_RANGE)
-	if close and _wanted.seen:
+	# (Nobody is arrested while they swim: an officer can't get a hold from the bank.)
+	if close and _wanted.seen and not player.swimming:
 		_face(to_player)
 		_body.animate(0.0, delta)
 		_arrest(delta, player)
@@ -92,9 +93,13 @@ func _chase(delta: float) -> void:
 		_route.pop_front()
 		return
 	var step := minf(CHASE_SPEED * delta, to_next.length())
-	position += to_next.normalized() * step
-	position.y = _ground_y(position)
+	var next := position + to_next.normalized() * step
+	var y := _footing(next)
 	_face(to_next)
+	if is_nan(y):
+		_body.animate(0.0, delta)  # the water's edge: as far as an officer goes
+		return
+	position = Vector3(next.x, y, next.z)
 	_body.animate(CHASE_SPEED, delta)
 
 

@@ -121,6 +121,8 @@ func _ready() -> void:
 	camera_rig = CameraRigScript.new()
 	camera_rig.name = "CameraRig"
 	add_child(camera_rig)
+	if water:
+		camera_rig.min_height = water.level + 0.35
 	player = PlayerScript.new()
 	player.name = "Player"
 	player.camera_rig = camera_rig
@@ -286,7 +288,7 @@ func _build_world() -> void:
 	water = WaterScript.new()
 	water.name = "Sea"
 	add_child(water)
-	water.setup(world_gen.sea_level)
+	water.setup(world_gen)
 
 
 ## Where the region places things; the city keeps poles, trees and parked scooters away.
@@ -669,6 +671,8 @@ func build_save_data() -> Dictionary:
 				state["fuel"] = snappedf(child.fuel, 0.1)
 			if child.health < 100.0:
 				state["health"] = snappedf(child.health, 0.1)
+			if child.sunk:
+				state["sunk"] = true
 			if String(child.key).begins_with("taken:"):
 				state["vehicle"] = child.vehicle_id
 			vehicle_states[child.key] = state
@@ -686,7 +690,9 @@ func build_save_data() -> Dictionary:
 
 
 func save_game() -> bool:
-	if player.vehicle:
+	# A save has you on foot, so you step out of what you drive. Not off a boat, though:
+	# at sea that is over the side.
+	if player.vehicle and not player.vehicle.get("water"):
 		player.exit_vehicle()
 	var ok := GameState.write_save(build_save_data())
 	GameState.notify(Content.t("saved") if ok else "Save failed")
@@ -721,12 +727,15 @@ func load_game() -> bool:
 				taken.fuel = float(state["fuel"])
 			if taken and state.has("health"):
 				taken.set_condition(float(state["health"]))
+			if taken and state.has("sunk"):
+				taken.set_sunk(true)
 			continue
 		var vehicle := _find_by_key(String(vehicle_key))
 		if vehicle and state.has("fuel"):
 			vehicle.fuel = float(state["fuel"])
 		if vehicle:
 			vehicle.set_condition(float(state.get("health", 100.0)))
+			vehicle.set_sunk(bool(state.get("sunk", false)))
 		if vehicle:
 			vehicle.global_position = Content.vec3(vehicle_states[vehicle_key].get("pos"))
 			vehicle.rotation.y = deg_to_rad(float(vehicle_states[vehicle_key].get("rot", 0)))

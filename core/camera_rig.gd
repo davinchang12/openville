@@ -11,6 +11,9 @@ var far_distance := 350.0:
 			_camera.far = value
 var yaw := 0.0
 var pitch := -0.35
+## The camera stays above this height (the world sets it just over the sea's surface, so
+## looking up at a swimmer doesn't put the camera under water).
+var min_height := -INF
 
 var _spring: SpringArm3D
 var _camera: Camera3D
@@ -77,5 +80,7 @@ func _process(delta: float) -> void:
 	if driving and _mouse_idle > 1.0:
 		yaw = lerp_angle(yaw, target.global_rotation.y, 3.0 * delta)
 	rotation = Vector3(0, yaw, 0)
-	_spring.rotation.x = pitch
+	# Looking up swings the camera down behind the target: only as far as min_height.
+	var lowest := asin(clampf((global_position.y - min_height) / maxf(_spring.spring_length, 0.1), -1.0, 1.0))
+	_spring.rotation.x = minf(pitch, lowest)
 	_spring.spring_length = lerpf(_spring.spring_length, 7.5 if driving else 5.0, 4.0 * delta)
