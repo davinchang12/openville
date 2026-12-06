@@ -137,6 +137,9 @@ static func build(net: RefCounted, style: Dictionary, vendors: Array, seed_value
 			b["settlement"] = town["name"]
 			buildings.append(b)
 		node.add_child(batch.build_with_far("Buildings", 400.0))
+		var occ := kit.build_occluder()
+		if occ:
+			node.add_child(occ)
 		node.set_meta("buildings", placed.size())
 		node.set_meta("shops", shops)
 		root.add_child(node)

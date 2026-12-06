@@ -15,6 +15,9 @@ var rng: RandomNumberGenerator
 var style: Dictionary = {}   # region "city.buildings" settings
 
 var _stack: Array[Transform3D] = [Transform3D.IDENTITY]
+## Solid building masses as occluder triangles, so whatever they hide isn't drawn.
+var _occ_vertices := PackedVector3Array()
+var _occ_indices := PackedInt32Array()
 
 
 func _init(p_batcher: MeshBatcher, p_collision: StaticBody3D, p_labels: Node3D, p_rng: RandomNumberGenerator, p_style: Dictionary) -> void:
@@ -60,6 +63,32 @@ func solid(size: Vector3, pos: Vector3) -> void:
 	node.shape = shape
 	node.transform = _stack[-1] * Transform3D(Basis(), pos)
 	collision.add_child(node)
+
+
+## A box that hides what's behind it (see build_occluder()). Inset a little so the
+## facade details on its faces are never hidden by it.
+func occluder(size: Vector3, pos: Vector3, inset := 0.3) -> void:
+	var half := size * 0.5 - Vector3.ONE * inset
+	if half.x <= 0.0 or half.y <= 0.0 or half.z <= 0.0:
+		return
+	var base := _occ_vertices.size()
+	var xf := _stack[-1] * Transform3D(Basis(), pos)
+	for i in 8:
+		_occ_vertices.append(xf * Vector3(half.x * (1 if i & 1 else -1), half.y * (1 if i & 2 else -1), half.z * (1 if i & 4 else -1)))
+	for f in [[0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]]:
+		_occ_indices.append_array([base + f[0], base + f[1], base + f[2], base + f[0], base + f[2], base + f[3]])
+
+
+## One occluder node for every occluder() box added so far, or null if there are none.
+func build_occluder(node_name := "Occluder") -> OccluderInstance3D:
+	if _occ_indices.is_empty():
+		return null
+	var shape := ArrayOccluder3D.new()
+	shape.set_arrays(_occ_vertices, _occ_indices)
+	var node := OccluderInstance3D.new()
+	node.name = node_name
+	node.occluder = shape
+	return node
 
 
 func segment(a: Vector3, b: Vector3, diameter: float, color: Variant, kind := "rubber") -> void:
@@ -126,6 +155,7 @@ func ruko(width: float, floors: int, shop_name: String, left_exposed := false, r
 	else:
 		add("box", Vector3(width, h, depth), Vector3(0, h * 0.5, depth * 0.5), wall)
 		solid(Vector3(width, h, depth), Vector3(0, h * 0.5, depth * 0.5))
+		occluder(Vector3(width, h, depth), Vector3(0, h * 0.5, depth * 0.5))
 	for x in [-half + 0.12, half - 0.12]:
 		add("box", Vector3(0.24, h, 0.2), Vector3(x, h * 0.5, -0.08), trim)
 
@@ -242,6 +272,7 @@ func tower(size: Vector3) -> void:
 	var wall := _color(_pick("wall_colors", ["wall_cream"]))
 	add("box", size, Vector3(0, size.y * 0.5, 0), wall)
 	solid(size, Vector3(0, size.y * 0.5, 0))
+	occluder(size, Vector3(0, size.y * 0.5, 0))
 	add("box", Vector3(size.x + 0.3, 0.3, size.z + 0.3), Vector3(0, size.y + 0.15, 0), wall.darkened(0.2))
 	var floors := int(size.y / 3.2)
 	for f in range(1, floors):
@@ -261,6 +292,7 @@ func house(width: float, depth: float, floors: int) -> void:
 	var trim := wall.darkened(0.25)
 	add("box", Vector3(width + 0.3, 0.4, depth + 0.3), Vector3(0, 0.2, depth * 0.5), "concrete", "concrete")
 	add("box", Vector3(width, wall_h, depth), Vector3(0, 0.4 + wall_h * 0.5, depth * 0.5), wall)
+	occluder(Vector3(width, wall_h, depth), Vector3(0, 0.4 + wall_h * 0.5, depth * 0.5))
 	solid(Vector3(width, wall_h + 0.4, depth), Vector3(0, (wall_h + 0.4) * 0.5, depth * 0.5))
 	# Pitched roof, gable toward the street, with a little overhang.
 	var roof_h := minf(width, depth) * 0.32
@@ -316,12 +348,15 @@ func _shop_room(width: float, depth: float, h: float, wall: Color) -> void:
 	# Upper floors over the whole footprint, and the back half of the ground floor.
 	add("box", Vector3(width, h - room_h, depth), Vector3(0, room_h + (h - room_h) * 0.5, depth * 0.5), wall)
 	solid(Vector3(width, h - room_h, depth), Vector3(0, room_h + (h - room_h) * 0.5, depth * 0.5))
+	occluder(Vector3(width, h - room_h, depth), Vector3(0, room_h + (h - room_h) * 0.5, depth * 0.5), 0.05)
 	add("box", Vector3(width, room_h, depth - room_d), Vector3(0, room_h * 0.5, room_d + (depth - room_d) * 0.5), wall)
 	solid(Vector3(width, room_h, depth - room_d), Vector3(0, room_h * 0.5, room_d + (depth - room_d) * 0.5))
+	occluder(Vector3(width, room_h, depth - room_d), Vector3(0, room_h * 0.5, room_d + (depth - room_d) * 0.5), 0.05)
 	# Side walls, floor and ceiling inside.
 	for x in [-half + 0.1, half - 0.1]:
 		add("box", Vector3(0.2, room_h, room_d), Vector3(x, room_h * 0.5, room_d * 0.5), wall.lightened(0.15))
 		solid(Vector3(0.2, room_h, room_d), Vector3(x, room_h * 0.5, room_d * 0.5))
+		occluder(Vector3(0.2, room_h, room_d), Vector3(x, room_h * 0.5, room_d * 0.5), 0.05)
 	add("box", Vector3(width - 0.4, 0.04, room_d), Vector3(0, 0.02, room_d * 0.5), "#d8d2c4", "concrete")
 	add("box", Vector3(width - 0.4, 0.05, room_d), Vector3(0, room_h - 0.03, room_d * 0.5), "#f2efe8")
 	# Shelves along both side walls, stocked with colourful goods.
