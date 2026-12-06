@@ -140,6 +140,9 @@ static func build(cfg: Dictionary, avoid: Array[Vector3] = []) -> Node3D:
 			if ring:
 				name_index = _edge_block(kit, rng, ix, iz, blocks_x, blocks_z, ix0, iz0, inner, floors, names, name_index, shops)
 				root.add_child(batch.build_with_far("Edge_%d_%d" % [ix, iz], DETAIL_RANGE))
+				var occ := kit.build_occluder()
+				if occ:
+					root.add_child(occ)
 				continue
 			if rng.randf() < park_chance:
 				kit.add("box", Vector3(inner, 0.04, inner), Vector3(ix0 + inner * 0.5, CURB_HEIGHT + 0.02, iz0 + inner * 0.5), "grass", "foliage")
@@ -182,6 +185,9 @@ static func build(cfg: Dictionary, avoid: Array[Vector3] = []) -> Node3D:
 					kit.pop()
 			_street_furniture(kit, rng, x0, z0, block, walk, avoid)
 			root.add_child(batch.build_with_far("Block_%d_%d" % [ix, iz], DETAIL_RANGE))
+			var occ := kit.build_occluder()
+			if occ:
+				root.add_child(occ)
 	return root
 
 
