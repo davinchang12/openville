@@ -2932,11 +2932,31 @@ func _run() -> void:
 		scooter.key, scooter.global_position, player.global_position])
 	player.focus.interact(player)
 	check(player.vehicle == scooter, "player rides the scooter")
+	# The street ahead is traffic's too, and may hold a car taken earlier and left where it
+	# stopped. With something in the way the scooter got 2.4 m (once, on CI): cleared.
+	var drive_forward: Vector3 = -scooter.global_transform.basis.z
+	for other in get_tree().get_nodes_in_group("traffic") + get_tree().get_nodes_in_group("vehicle"):
+		var drive_to: Vector3 = other.global_position - scooter.global_position
+		var drive_along := drive_to.dot(drive_forward)
+		if other == scooter or drive_along < -4.0 or drive_along > 45.0 or (drive_to - drive_forward * drive_along).length() > 7.0:
+			continue
+		if other.is_in_group("traffic"):
+			other.remove_from_group("traffic")
+			other.queue_free()
+		elif String(other.key).begins_with("taken:"):
+			other.queue_free()
+	await frames(2)
 	Input.action_press("move_forward")
 	await frames(120)
 	Input.action_release("move_forward")
 	var travelled := scooter.global_position.distance_to(scooter_start)
-	check(travelled > 8.0, "scooter drove forward (%.1f m)" % travelled)
+	var drive_nearest := ""
+	var drive_gap := 12.0
+	for other in get_tree().get_nodes_in_group("traffic") + get_tree().get_nodes_in_group("vehicle") + get_tree().get_nodes_in_group("npc"):
+		if other != scooter and not other.is_queued_for_deletion() and other.global_position.distance_to(scooter.global_position) < drive_gap:
+			drive_gap = other.global_position.distance_to(scooter.global_position)
+			drive_nearest = "; nearest to it %s at %.1f m" % [other.name, drive_gap]
+	check(travelled > 8.0, "scooter drove forward (%.1f m; %.1f m/s, %.0f health%s)" % [travelled, scooter.speed, scooter.health, drive_nearest])
 	player.exit_vehicle()
 	check(player.vehicle == null and player.visible, "player got off")
 
