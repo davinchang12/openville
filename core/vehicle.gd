@@ -1,4 +1,5 @@
 extends CharacterBody3D
+const VehicleLights := preload("res://core/vehicle_lights.gd")
 ## Arcade vehicle driven by values from its JSON definition:
 ## max_speed (m/s), acceleration, braking, steering. Models face -Z.
 
@@ -22,6 +23,7 @@ var water := false
 var fuel := 0.0
 var fuel_capacity := 0.0
 var _bob_time := 0.0
+var lights: Node3D
 
 
 func setup(p_vehicle_id: String, p_def: Dictionary, p_key: String) -> void:
@@ -41,6 +43,10 @@ func setup(p_vehicle_id: String, p_def: Dictionary, p_key: String) -> void:
 	var model := Content.build_model(def.get("model", {}))
 	add_child(model)
 	_model = model
+	if not water:
+		lights = VehicleLights.new()
+		lights.setup(model, def)
+		model.add_child(lights)
 	var bounds: AABB = model.get_meta("aabb")
 	var shape := BoxShape3D.new()
 	shape.size = bounds.size
@@ -164,6 +170,12 @@ func _physics_process(delta: float) -> void:
 			speed = move_toward(speed, -max_speed * 0.3, acceleration * 0.6 * delta)
 	else:
 		speed = move_toward(speed, 0.0, acceleration * 0.4 * delta)
+
+	if lights:
+		lights.braking = driver != null and ((throttle < 0.0 and speed > 0.5) or (throttle > 0.0 and speed < -0.5))
+		lights.reversing = speed < -0.3
+		lights.signal_dir = (-1 if turn > 0.0 else 1) if driver != null and absf(turn) > 0.3 and absf(speed) > 1.0 else 0
+		lights.beam = driver != null
 
 	# Steering only bites when moving, and flips when reversing (like a real car).
 	var grip := clampf(absf(speed) / 4.0, 0.0, 1.0) * _road_grip()

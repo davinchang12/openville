@@ -396,6 +396,7 @@
 	},
 	"fuel_price": 1.5,
 	"hospital_fee": 50,
+	"speed_unit": "mph",
 	"police": {
 		"foot_patrol": 3,
 		"fine_per_star": 100,
