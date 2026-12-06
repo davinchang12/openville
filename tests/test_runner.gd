@@ -198,7 +198,7 @@ func _run() -> void:
 		player.global_position = span_mid + Vector3(0, 1, 8)
 		var bridge_car: Node3D = _main.spawn_vehicle("base.hatchback", span_mid + Vector3(0, 0.8, 0), 0.0, "test:bridge")
 		await frames(60)
-		check(bridge_car.is_on_floor() and absf(bridge_car.global_position.y - span_mid.y) < 0.3, "a car stands on a bridge over the water (%.2f vs deck %.2f, ground below %.2f)" % [bridge_car.global_position.y, span_mid.y, gen.height(span_mid.x, span_mid.z)])
+		check(bridge_car.on_ground and absf(bridge_car.global_position.y - span_mid.y) < 0.3, "a car stands on a bridge over the water (%.2f vs deck %.2f, ground below %.2f)" % [bridge_car.global_position.y, span_mid.y, gen.height(span_mid.x, span_mid.z)])
 		bridge_car.queue_free()
 		player.global_position = Vector3(2.5, 0, 22)
 		player.velocity = Vector3.ZERO
@@ -235,7 +235,7 @@ func _run() -> void:
 		var off_center: float = gen.road_distance(road_car.global_position.x, road_car.global_position.z)
 		var surface_y: float = gen.height(road_car.global_position.x, road_car.global_position.z)
 		check(travelled > 40.0 and off_center < 2.5, "a car drives along the country road (%.0f m, %.1f m off center)" % [travelled, off_center])
-		check(absf(road_car.global_position.y - surface_y) < 0.5 and road_car.is_on_floor(), "the car stays on the road surface (%.2f vs %.2f)" % [road_car.global_position.y, surface_y])
+		check(absf(road_car.global_position.y - surface_y) < 0.5 and road_car.on_ground, "the car stays on the road surface (%.2f vs %.2f)" % [road_car.global_position.y, surface_y])
 		check(_main.get_node("Roads").get_child_count() > 20, "roads are drawn along the whole network (%d pieces)" % _main.get_node("Roads").get_child_count())
 		player.exit_vehicle()
 		road_car.queue_free()
@@ -284,6 +284,7 @@ func _run() -> void:
 		var expected := rad_to_deg(atan(slope["grade"]))
 		var pitch := rad_to_deg(hill_car._model.rotation.x)
 		check(absf(pitch - expected) < 1.5, "a car on a %.0f%% road leans with it (nose up %.1f°, road %.1f°)" % [slope["grade"] * 100.0, pitch, expected])
+		check(hill_car.on_ground and _wheel_gap(hill_car) < 0.03, "with every wheel on the road (largest gap %.3f m)" % _wheel_gap(hill_car))
 		hill_car.queue_free()
 		player.global_position = Vector3(2.5, 0, 22)
 		player.velocity = Vector3.ZERO
@@ -677,7 +678,7 @@ func _run() -> void:
 	var bins := get_tree().get_nodes_in_group("prop")
 	check(bins.size() > 20, "the city has bins and sign posts to knock over (%d)" % bins.size())
 	var bin: RigidBody3D = bins.filter(func(b: Node) -> bool: return b.kind == "bin")[0]
-	# Stood in the road (the curb would stop the car first: suspension is the next step).
+	# Stood in the road, so the bin is all the car meets (on the sidewalk there are poles too).
 	wreck_car.repair()
 	wreck_car.global_position = wreck_car.home.origin + Vector3(0, 0.6, 0)
 	wreck_car.global_transform.basis = wreck_car.home.basis
@@ -1203,6 +1204,130 @@ func _run() -> void:
 	_main.terrain.build_near_now(player.global_position)
 	await frames(5)
 
+	print("== Suspension ==")
+	var sus_parked := _first_vehicle("base.hatchback")
+	check(sus_parked.suspension.wheels.size() == 4 and _first_vehicle("base.scooter").suspension.wheels.size() == 2 and _first_vehicle("base.boat").suspension == null,
+			"wheels are found in the models: 4 on a car, 2 on a scooter, none on a boat")
+	check(_first_vehicle("base.scooter").suspension.wheels[0]["nodes"].size() == 2, "a scooter's hub moves with its tyre")
+	var sus_box_bottom: float = sus_parked._box_center.y - sus_parked._collider.shape.size.y * 0.5
+	check(absf(sus_box_bottom - 0.25) < 0.001, "the collision box hangs above the road, higher than a curb (%.2f m)" % sus_box_bottom)
+	# A parked car costs nothing, and one that is moved by hand comes down on its wheels.
+	sus_parked.speed = 0.0
+	await frames(90)
+	var sus_idle: int = sus_parked.suspension.probes
+	await frames(60)
+	check(sus_parked.on_ground and sus_parked.suspension.probes == sus_idle, "a parked car does no physics work (%d ground probes in 60 frames)" % (sus_parked.suspension.probes - sus_idle))
+	var sus_parked_y: float = sus_parked.global_position.y
+	sus_parked.global_position.y += 1.5
+	await frames(90)
+	check(sus_parked.on_ground and absf(sus_parked.global_position.y - sus_parked_y) < 0.01, "lifted into the air, it comes back down on its wheels (%.2f m off)" % (sus_parked.global_position.y - sus_parked_y))
+	# A clean curb to drive at: the city's own sidewalk collision and a raw 15 cm step, on
+	# a platform high above a block (no poles, bins, walls or traffic in the way).
+	var sus_base := Vector3(26, 300, 26)
+	var sus_rig := _curb_rig(sus_base)
+	var sus_car: Node3D = _main.spawn_vehicle("base.hatchback", sus_base + Vector3(0, 0.3, 0), 0.0, "test:suspension")
+	var sus_scooter: Node3D = _main.spawn_vehicle("base.scooter", sus_base + Vector3(0, 0.3, 14), 0.0, "test:suspension2")
+	await frames(30)
+	check(sus_car.on_ground and absf(sus_car.global_position.y - sus_base.y) < 0.005 and _wheel_gap(sus_car) < 0.01, "a car stands on its wheels (%.3f m above the ground)" % (sus_car.global_position.y - sus_base.y))
+	# Lying on something that then leaves (set down on another car, which drives off): a
+	# car on its belly must not stop working there, or it would hang in the air.
+	var sus_perch := AnimatableBody3D.new()
+	sus_perch.collision_layer = 4
+	sus_perch.collision_mask = 0
+	var sus_perch_shape := CollisionShape3D.new()
+	sus_perch_shape.shape = BoxShape3D.new()
+	sus_perch_shape.shape.size = Vector3(2.4, 1.0, 5.0)
+	sus_perch.add_child(sus_perch_shape)
+	_main.add_child(sus_perch)
+	sus_perch.global_position = sus_base + Vector3(0, 0.5, 0)
+	await frames(2)
+	sus_car.global_position = sus_base + Vector3(0, 1.3, 0)
+	await frames(90)
+	var sus_perched: float = sus_car.global_position.y - sus_base.y
+	sus_perch.queue_free()
+	await frames(90)
+	check(sus_perched > 0.5 and sus_car.on_ground and absf(sus_car.global_position.y - sus_base.y) < 0.01 and _wheel_gap(sus_car) < 0.01,
+			"set down on top of another car that then leaves, it drops back onto the road (%.2f m up, then %.2f)" % [sus_perched, sus_car.global_position.y - sus_base.y])
+	var sus_runs := [
+		["a car climbs a curb at walking pace", sus_car, Vector3.RIGHT, 0.0, 3.0, 100, 0.0],
+		["a car takes a curb at speed", sus_car, Vector3.RIGHT, 0.0, 12.0, 60, 0.0],
+		["a car takes a curb at an angle, two wheels first", sus_car, Vector3.RIGHT, 60.0, 8.0, 70, 0.0],
+		["a car climbs a 15 cm step with no ramp", sus_car, Vector3.LEFT, 0.0, 3.0, 100, 0.0],
+		["a car takes that step at speed", sus_car, Vector3.LEFT, 0.0, 12.0, 60, 0.0],
+		["a scooter takes a curb", sus_scooter, Vector3.RIGHT, 20.0, 8.0, 70, 14.0],
+		["a scooter takes a step with no ramp", sus_scooter, Vector3.LEFT, 0.0, 8.0, 70, 14.0],
+	]
+	for sus_run in sus_runs:
+		# Each vehicle in its own lane: the edge is 6 m ahead of where it starts.
+		var sus_heading: Vector3 = (sus_run[2] as Vector3).rotated(Vector3.UP, deg_to_rad(sus_run[3]))
+		var sus_from: Vector3 = sus_base + sus_run[2] * 6.0 - sus_heading * 6.0 + Vector3(0, 0.3, sus_run[6])
+		var sus_drive: Dictionary = await _drive_over(player, sus_run[1], sus_from, sus_heading, sus_run[4], sus_run[5])
+		check(sus_drive["slowest"] >= sus_run[4] and sus_drive["impact"] == 0.0 and sus_run[1].health == 100.0 and absf(sus_drive["end"] - 0.15) < 0.01 and sus_drive["top"] < 0.2,
+				"%s: no speed lost, no damage, not thrown in the air (slowest %.1f of %.1f m/s, impact %.1f, health %.0f, ends %.2f m up, highest %.2f)" % [
+				sus_run[0], sus_drive["slowest"], sus_run[4], sus_drive["impact"], sus_run[1].health, sus_drive["end"], sus_drive["top"]])
+	# Parked half on the curb (its edge runs along Z at x = 6, the ramp ends at 6.35).
+	sus_car.global_position = sus_base + Vector3(6.6, 0.3, 0)
+	sus_car.rotation.y = 0.0
+	await frames(120)
+	var sus_roll := rad_to_deg(absf(sus_car._model.rotation.z))
+	var sus_track: float = sus_car.suspension.wheels[1]["rest"].x - sus_car.suspension.wheels[0]["rest"].x
+	check(absf(sus_roll - rad_to_deg(atan(0.15 / absf(sus_track)))) < 0.3 and absf(sus_car.global_position.y - sus_base.y - 0.075) < 0.01,
+			"half on a curb, the car leans over (%.1f°, the curb makes %.1f°; body %.3f m up)" % [sus_roll, rad_to_deg(atan(0.15 / absf(sus_track))), sus_car.global_position.y - sus_base.y])
+	check(_wheel_gap(sus_car) < 0.02, "with every wheel on the ground (largest gap %.3f m)" % _wheel_gap(sus_car))
+	check(sus_car.suspension.probes > 0 and not sus_car.is_on_floor(), "standing on its wheels, not on its belly")
+	# One wheel up on the step, three on the road: no plane fits, so the wheels differ.
+	var sus_diagonal := Vector3.LEFT.rotated(Vector3.UP, deg_to_rad(40.0))
+	sus_car.rotation.y = atan2(-sus_diagonal.x, -sus_diagonal.z)
+	var sus_on_step := 0
+	for sus_k in 80:
+		sus_car.global_position = sus_base + Vector3(-2.0, 0.3, 0) + sus_diagonal * (sus_k * 0.05)
+		sus_on_step = 0
+		var sus_clear := true
+		for sus_wheel in sus_car.suspension.wheels:
+			var sus_x: float = (sus_car.global_transform * (sus_wheel["rest"] as Vector3)).x - sus_base.x
+			sus_on_step += 1 if sus_x < -6.0 else 0
+			sus_clear = sus_clear and absf(sus_x + 6.0) > 0.1
+		if sus_on_step == 1 and sus_clear:
+			break
+	await frames(120)
+	var sus_squeeze: Array = sus_car.suspension.wheels.map(func(w: Dictionary) -> float: return w["compression"])
+	check(sus_on_step == 1 and _wheel_gap(sus_car) < 0.02 and sus_squeeze.max() - sus_squeeze.min() > 0.05,
+			"one wheel up on a step: each wheel finds its own ground (gap %.3f m; wheels pushed in by %s cm)" % [_wheel_gap(sus_car), sus_squeeze.map(func(c: float) -> String: return "%.1f" % (c * 100.0))])
+	# A driven car probes the ground once per wheel per physics frame: that is the cost.
+	sus_car.global_position = sus_base + Vector3(0, 0.3, -12)
+	sus_car.rotation.y = 0.0
+	await frames(30)
+	player.enter_vehicle(sus_car)
+	var sus_driven: int = sus_car.suspension.probes
+	var sus_clock := Time.get_ticks_usec()
+	for sus_k in 1000:
+		sus_car.suspension.probe(sus_car.get_world_3d().direct_space_state, sus_car.global_transform)
+	var sus_cost := (Time.get_ticks_usec() - sus_clock) / 1000.0
+	sus_car.suspension.probes = sus_driven
+	await frames(60)
+	check(sus_car.suspension.probes - sus_driven == 240, "a driven car makes 4 ground probes per frame (%d in 60 frames; 4 probes take %.1f µs)" % [sus_car.suspension.probes - sus_driven, sus_cost])
+	player.exit_vehicle()
+	sus_car.queue_free()
+	sus_scooter.queue_free()
+	sus_rig.queue_free()
+	# The real thing: off the road onto a gas station's forecourt, a slab with an upright
+	# 5 cm edge. (A box resting on the ground hit that edge like a wall.)
+	var sus_pad: Dictionary = net.pads[0]
+	var sus_across: Vector3 = sus_pad["side"]
+	var sus_road: Vector3 = sus_pad["center"] - sus_across * 12.0
+	player.global_position = sus_road + Vector3(0, 2, 0)
+	_main.terrain.build_near_now(sus_road)
+	var sus_visitor: Node3D = _main.spawn_vehicle("base.hatchback", _main.surface_at(sus_road.x, sus_road.z) + Vector3(0, 0.4, 0), 0.0, "test:forecourt")
+	var sus_visit: Dictionary = await _drive_over(player, sus_visitor, sus_visitor.global_position, sus_across, 8.0, 50)
+	var sus_slab: float = sus_visitor.global_position.y - sus_pad["center"].y
+	check(sus_visit["slowest"] >= 8.0 and sus_visit["impact"] == 0.0 and sus_visitor.health == 100.0 and absf(sus_slab - 0.05) < 0.03,
+			"a car drives onto a gas station's forecourt (slowest %.1f of 8.0 m/s, impact %.1f, health %.0f, %.2f m above the road)" % [sus_visit["slowest"], sus_visit["impact"], sus_visitor.health, sus_slab])
+	sus_visitor.queue_free()
+	player.global_position = Vector3(2.5, 0, 22)
+	player.velocity = Vector3.ZERO
+	_main.terrain.build_near_now(player.global_position)
+	await frames(5)
+
 	print("== Fallen vehicles ==")
 	var faller := _first_vehicle("base.hatchback")
 	var fall_spot := Vector3(faller.global_position.x, -5000.0, faller.global_position.z)
@@ -1284,7 +1409,9 @@ func _run() -> void:
 	await frames(40)
 	Input.action_release("move_forward")
 	await frames(30)
-	check(scooter.global_position.x > 6.3 and scooter.global_position.y > 0.1, "scooter rides up the curb (%.2f, %.2f)" % [scooter.global_position.x, scooter.global_position.y])
+	# It stops astride the curb: front wheel on the sidewalk, rear wheel still on the road.
+	check(scooter.global_position.x > 6.3 and scooter.global_position.y > 0.05 and _wheel_gap(scooter) < 0.02,
+			"scooter rides up the curb (%.2f, %.2f; wheels %.3f m off the ground)" % [scooter.global_position.x, scooter.global_position.y, _wheel_gap(scooter)])
 	check(player.visible, "scooter rider is visible")
 	player.exit_vehicle()
 	_main.day_night.paused = true
@@ -1390,6 +1517,65 @@ func _first_vehicle(vehicle_id: String) -> Node3D:
 		if not node.is_queued_for_deletion() and node.vehicle_id == vehicle_id:
 			return node
 	return null
+
+
+## A platform at `base` with two edges to drive over, both running along Z: at x = +6 the
+## city's sidewalk (15 cm, with its ramped collision), at x = -6 a 15 cm step with an
+## upright face.
+func _curb_rig(base: Vector3) -> StaticBody3D:
+	var rig := StaticBody3D.new()
+	var ground := CollisionShape3D.new()
+	ground.shape = BoxShape3D.new()
+	ground.shape.size = Vector3(64, 1, 60)
+	ground.position = Vector3(0, -0.5, 0)
+	rig.add_child(ground)
+	CityBuilderScript._sidewalk_collision(rig, 6.0, -25.0, 50.0)
+	var step := CollisionShape3D.new()
+	step.shape = BoxShape3D.new()
+	step.shape.size = Vector3(26, 1, 50)
+	step.position = Vector3(-19, CityBuilderScript.CURB_HEIGHT - 0.5, 0)
+	rig.add_child(step)
+	_main.add_child(rig)
+	rig.global_position = base
+	return rig
+
+
+## Puts a vehicle at `from`, facing `heading`, and drives it for `count` frames with the
+## throttle down. Returns the slowest it went, the hardest impact, and how high it ended
+## and got (m above `from`'s ground, 0.3 m below `from`).
+func _drive_over(player: Node3D, car: Node3D, from: Vector3, heading: Vector3, start_speed: float, count: int) -> Dictionary:
+	car.repair()
+	car.speed = 0.0
+	car.velocity = Vector3.ZERO
+	car.global_position = from
+	car.rotation.y = atan2(-heading.x, -heading.z)
+	await frames(30)
+	var ground_y: float = car.global_position.y
+	player.enter_vehicle(car)
+	car.speed = start_speed
+	var result := {"slowest": start_speed, "impact": 0.0, "top": 0.0, "end": 0.0}
+	Input.action_press("move_forward")
+	for i in count:
+		await get_tree().physics_frame
+		result["slowest"] = minf(result["slowest"], car.speed)
+		result["impact"] = maxf(result["impact"], car.last_impact)
+		result["top"] = maxf(result["top"], car.global_position.y - ground_y)
+	Input.action_release("move_forward")
+	result["end"] = car.global_position.y - ground_y
+	player.exit_vehicle()
+	car.speed = 0.0
+	return result
+
+
+## The largest gap (m) between a wheel as drawn and the ground under it.
+func _wheel_gap(car: Node3D) -> float:
+	var space := car.get_world_3d().direct_space_state
+	var worst := 0.0
+	for i in car.suspension.wheels.size():
+		var at: Vector3 = car.suspension.contact_point(i)
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3(0, 1, 0), at - Vector3(0, 2, 0), 1))
+		worst = maxf(worst, absf(hit["position"].y - at.y) if not hit.is_empty() else INF)
+	return worst
 
 
 func _count_dynamic_items() -> int:
