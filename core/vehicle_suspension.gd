@@ -39,6 +39,9 @@ var pitch := 0.0
 var roll := 0.0
 ## Probes made so far (for the performance test).
 var probes := 0
+## How high the tallest wheel stands above the ground (m); 0 with no wheels to be seen.
+## (Water over the wheels is too deep to drive through: see Vehicle.wade_depth.)
+var wheel_top := 0.0
 
 var _model: Node3D
 var _query: PhysicsRayQueryParameters3D
@@ -67,6 +70,7 @@ func setup(model: Node3D, def: Dictionary) -> void:
 				"ground": 0.0, "hit": false, "compression": 0.0,
 			})
 			centers.append(offset)
+			wheel_top = maxf(wheel_top, 2.0 * radius)
 	# Hubs and rims share a wheel's axle and move with it.
 	for i in count:
 		var offset := Content.vec3(parts[i].get("offset", [0, 0, 0]))

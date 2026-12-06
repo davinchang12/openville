@@ -47,6 +47,8 @@ func _hood() -> Vector3:
 func _process(delta: float) -> void:
 	var health: float = vehicle.health
 	_update_wear(health)
+	if vehicle.sunk:
+		return  # under water nothing smokes, burns or blows up
 	if health < SMOKE_BELOW and _smoke == null:
 		# Dark and thick enough to read against buildings and sky from across the street
 		# (pale grey at half opacity was all but invisible); each puff swells as it rises.
@@ -214,8 +216,8 @@ func explode() -> void:
 	_update_wear(0.0)
 
 
-## Back to new (a respawn or a repair).
-func reset() -> void:
+## Water puts it out: no smoke, no fire. The dents stay.
+func douse() -> void:
 	for node in [_smoke, _fire, _fire_sound]:
 		if node:
 			node.queue_free()
@@ -223,6 +225,11 @@ func reset() -> void:
 	_fire = null
 	_fire_sound = null
 	_warned = false
+
+
+## Back to new (a respawn or a repair).
+func reset() -> void:
+	douse()
 	var lights: Node3D = vehicle.get("lights")
 	if lights:
 		lights.visible = true

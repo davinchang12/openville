@@ -403,6 +403,82 @@ func _world_shots(main: Node) -> void:
 		main.player.global_position = stood
 		main.day_night.set_time(17.0)
 		await _wait(5)
+	# 08e: swimming out past the pier, the boat moored on its far side.
+	if main.pier:
+		var pier_end: Vector3 = main.pier.get_meta("end")
+		var pier_yaw: float = main.pier.get_meta("mooring")["yaw"]
+		var seaward := Vector3(-sin(pier_yaw), 0, -cos(pier_yaw))
+		var boat_side := Vector3(-seaward.z, 0, seaward.x)
+		var dry: Vector3 = main.player.global_position
+		var rig_yaw: float = main.camera_rig.yaw
+		var energy := GameState.energy
+		var swim_from := pier_end - seaward * 14.0 - boat_side * 6.0
+		main.terrain.build_near_now(pier_end)
+		main.player.global_position = Vector3(swim_from.x, main.water.level - main.player.FLOAT_DEPTH, swim_from.z)
+		main.player.velocity = Vector3.ZERO
+		main.camera_rig.yaw = atan2(-seaward.x, -seaward.z)
+		main.day_night.set_time(16.0)
+		await _wait(2)
+		Input.action_press("move_forward")
+		await _wait(100)
+		var swimmer: Vector3 = main.player.global_position
+		var swim_cam := Camera3D.new()
+		main.add_child(swim_cam)
+		swim_cam.fov = 46.0
+		swim_cam.global_position = Vector3(swimmer.x, main.water.level + 1.0, swimmer.z) + seaward * 1.2 - boat_side * 4.2
+		swim_cam.look_at(Vector3(swimmer.x, main.water.level + 0.2, swimmer.z) + seaward * 1.6 + boat_side * 1.0)
+		swim_cam.make_current()
+		await _shot("08e_swimming")
+		Input.action_release("move_forward")
+		swim_cam.queue_free()
+		main.camera_rig.get_child(0).get_child(0).make_current()
+		main.player.global_position = dry
+		main.player.velocity = Vector3.ZERO
+		main.camera_rig.yaw = rig_yaw
+		GameState.energy = energy
+		main.day_night.set_time(17.0)
+		main.terrain.build_near_now(dry)
+		await _wait(170)  # the energy bar shows for 2.5 s after a swim: keep it out of the next shots
+	# 08f: a car that went off the pier, going under nose first while you watch from the deck.
+	if main.pier:
+		var sunk_end: Vector3 = main.pier.get_meta("end")
+		var sunk_yaw: float = main.pier.get_meta("mooring")["yaw"]
+		var sunk_out := Vector3(-sin(sunk_yaw), 0, -cos(sunk_yaw))
+		var sunk_side := Vector3(-sunk_out.z, 0, sunk_out.x)
+		var watcher_was: Transform3D = main.player.global_transform
+		var watcher_faced: float = main.player.facing()
+		# The far side from the moored boat, 6 m off the deck, in about 3 m of water.
+		var sunk_spot := sunk_end - sunk_out * 13.0 - sunk_side * 6.5
+		sunk_spot.y = main.water.level + 0.3
+		main.player.global_position = sunk_end - sunk_out * 15.5 - sunk_side * 1.0 + Vector3(0, 0.1, 0)
+		main.player.velocity = Vector3.ZERO
+		main.terrain.build_near_now(sunk_end)
+		main.day_night.set_time(16.0)
+		await _wait(2)
+		var to_car: Vector3 = sunk_spot - main.player.global_position
+		main.player.set_facing(atan2(-to_car.x, -to_car.z))
+		var sunk_car: Node3D = main.spawn_vehicle("base.hatchback", sunk_spot, sunk_yaw - 0.35, "shot:sunk")
+		var sunk_cam := Camera3D.new()
+		main.add_child(sunk_cam)
+		sunk_cam.fov = 42.0
+		sunk_cam.global_position = sunk_end - sunk_out * 20.5 + sunk_side * 0.6 + Vector3(0, 2.4, 0)
+		sunk_cam.look_at(sunk_spot + Vector3(0, -0.2, 0) + sunk_side * 1.5)
+		sunk_cam.make_current()
+		for i in 240:
+			await get_tree().physics_frame
+			# Flooded, and far enough down that the bonnet is under and the tail still shows.
+			if sunk_car.sunk and main.water.depth(sunk_car.global_position) > 0.85:
+				break
+		await _shot("08f_sunk_car")
+		sunk_cam.queue_free()
+		main.camera_rig.get_child(0).get_child(0).make_current()
+		sunk_car.queue_free()
+		main.player.global_transform = watcher_was
+		main.player.set_facing(watcher_faced)
+		main.player.velocity = Vector3.ZERO
+		await _wait(2)
+		main.day_night.set_time(17.0)
+		await _wait(5)
 	main.phone.toggle()
 	main.phone._show("map")
 	await _wait(10)
@@ -558,6 +634,7 @@ func _world_shots(main: Node) -> void:
 		cam.look_at(boat.global_position)
 		await _wait(20)
 		await _shot("10g_boat_pier")
+		var ashore: Vector3 = main.player.global_position
 		main.player.global_position = boat.global_position + Vector3(0, 1, 0)
 		main.player.enter_vehicle(boat)
 		Input.action_press("move_forward")
@@ -571,7 +648,10 @@ func _world_shots(main: Node) -> void:
 		cam.look_at(boat.global_position + heading * 6.0)
 		await _wait(2)
 		await _shot("10h_boat_sea")
+		# Back ashore: left out here the player would be swimming through the shots that follow.
 		main.player.exit_vehicle()
+		main.player.global_position = ashore
+		main.player.velocity = Vector3.ZERO
 	# 11-12: each town from the air and from its main street; 13: a village.
 	var shots := 0
 	for town in net.settlements:

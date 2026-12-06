@@ -46,8 +46,11 @@ R2. ✅ `feat(vehicles): collisions and damage`: crashes slow you by how hard yo
     street's cables and lamps).
 R3. ✅ `feat(vehicles): suspension`: each wheel follows the ground, so curbs and bumps don't
     snag the car and the body tilts with the road.
-R4. `feat(world): water is water`: cars and scooters stall and sink; you swim (stamina,
-    drowning).
+R4. ✅ `feat(world): water is water`: shallow water slows a car, water over its wheels
+    floods it: it sinks and is towed home dry out of sight. You wade and swim; swimming
+    costs energy and out of energy you drown. Officers and pedestrians stop at the
+    water's edge, and nobody is arrested while they swim. Not in this PR: a way round
+    for an officer whose straight line to you crosses water; ladders up onto piers.
 R5. `feat(people): hits and injuries`: pedestrians hit by a car are thrown and hurt (a
     hit-and-run with witnesses is a crime); you get hurt by falls, crashes and being
     thrown off a scooter.

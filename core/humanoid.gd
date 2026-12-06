@@ -11,10 +11,12 @@ var skin := "skin"
 var hair := "hair"
 var hijab := false
 
-var pose := "stand"  # stand, sit, ride
+var pose := "stand"  # stand, sit, down, ride, swim
 ## Arms held forward, holding something in front of the chest.
 var carrying := false:
 	set(value):
+		if value == carrying:
+			return  # (asked every time the player's stats change: don't redo the pose)
 		carrying = value
 		set_pose(pose)
 var _phase := 0.0
@@ -128,6 +130,8 @@ func set_pose(p_pose: String) -> void:
 			for i in 2:
 				_shoulders[i].rotation = Vector3(0, 0, deg_to_rad(70 if i == 0 else -70))
 				_knees[i].rotation.x = deg_to_rad(-15)
+		"swim":
+			_stroke = 0.0  # upright, treading water, until swim() says otherwise
 		"ride":
 			_pelvis.position.y = 0.86
 			_torso.rotation.x = deg_to_rad(-12)
@@ -169,3 +173,35 @@ func animate(speed: float, delta: float) -> void:
 			if not carrying:
 				_shoulders[i].rotation.x = lerpf(_shoulders[i].rotation.x, 0.0, 10.0 * delta)
 		_torso.scale.y = 1.0 + sin(_phase) * 0.006
+
+
+## How far the body has tipped from treading water (0, upright) to a crawl (1, lying
+## along the surface).
+var _stroke := 0.0
+
+
+## In the water, pose "swim": the feet (this node's origin) hang `float_depth` under the
+## surface. Standing still you tread water, upright with the shoulders out; moving, the
+## body lies along the surface and crawls. Holding something, you stay upright and kick.
+## speed in m/s. Call every frame instead of animate().
+func swim(speed: float, delta: float, float_depth := 1.35) -> void:
+	if pose != "swim" or _hips.is_empty():
+		return
+	var crawl := speed > 0.3 and not carrying
+	_stroke = move_toward(_stroke, 1.0 if crawl else 0.0, delta * 2.5)
+	_phase += delta * (2.5 + speed * 1.2)
+	# Lying down, head forward: the back is awash and the face clear of the water.
+	_pelvis.rotation.x = deg_to_rad(-72.0) * _stroke
+	_pelvis.position.y = lerpf(0.92, float_depth - 0.05, _stroke)
+	for i in 2:
+		var beat := sin(_phase * (2.0 if crawl else 1.0) + PI * i)
+		_hips[i].rotation = Vector3(beat * 0.3, 0, 0)
+		_knees[i].rotation.x = -maxf(0.0, beat) * 0.5
+		if carrying:
+			continue
+		var out := -1.0 if i == 0 else 1.0
+		# Treading: arms out to the sides, sculling. Crawling: each arm in turn goes up
+		# over the back, forward, and pulls down through the water.
+		var tread := Vector3(deg_to_rad(25) + sin(_phase + PI * i) * 0.3, 0, out * deg_to_rad(55))
+		var over := Vector3(-(_phase + PI * i), 0, out * 0.15)
+		_shoulders[i].rotation = over if _stroke >= 1.0 else tread.lerp(Vector3(wrapf(over.x, -PI, PI), 0, over.z), _stroke)

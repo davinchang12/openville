@@ -679,6 +679,16 @@ func _run() -> void:
 	check(bins.size() > 20, "the city has bins and sign posts to knock over (%d)" % bins.size())
 	var bin: RigidBody3D = bins.filter(func(b: Node) -> bool: return b.kind == "bin")[0]
 	# Stood in the road, so the bin is all the car meets (on the sidewalk there are poles too).
+	# That road is a traffic lane: a car is somewhere in these 13 m one frame in sixteen,
+	# and the drive starts inside the crash cooldown of the wall above, so running into
+	# one stopped the car short of the bin without a scratch (1 run in 26). Clear the lane.
+	var bin_lane: Transform3D = wreck_car.home
+	for bin_other in get_tree().get_nodes_in_group("traffic"):
+		var bin_rel: Vector3 = bin_lane.affine_inverse() * bin_other.global_position
+		if absf(bin_rel.x) < 4.0 and bin_rel.z < 20.0 and bin_rel.z > -45.0:
+			bin_other.remove_from_group("traffic")
+			bin_other.queue_free()
+	await frames(2)
 	wreck_car.repair()
 	wreck_car.global_position = wreck_car.home.origin + Vector3(0, 0.6, 0)
 	wreck_car.global_transform.basis = wreck_car.home.basis
@@ -766,6 +776,12 @@ func _run() -> void:
 	if boat:
 		var pier_end: Vector3 = _main.pier.get_meta("end")
 		check(gen.height(pier_end.x, pier_end.z) < gen.sea_level - 1.5, "the pier reaches deep water (%.1f m below the sea)" % (gen.sea_level - gen.height(pier_end.x, pier_end.z)))
+		var sea: Node3D = _main.water
+		var deck: Vector3 = _main.surface_at(pier_end.x, pier_end.z)
+		deck.y = gen.sea_level + 0.6
+		check(sea.depth(deck) == 0.0 and sea.over_ground(deck.x, deck.z) > 1.5, "standing on the pier you are dry, over %.1f m of water" % sea.over_ground(deck.x, deck.z))
+		check(is_equal_approx(sea.depth(Vector3(deck.x, gen.sea_level - 1.0, deck.z)), 1.0), "a meter under the surface is a meter deep")
+		check(sea.depth(Vector3(0, gen.sea_level - 5.0, 0)) == 0.0 and sea.over_ground(0, 0) == 0.0, "under the city there is no water, however low you are")
 		await frames(30)
 		check(absf(boat.global_position.y - gen.sea_level) < 0.25, "the boat floats on the water (y=%.2f, sea %.2f)" % [boat.global_position.y, gen.sea_level])
 		player.global_position = boat.global_position + Vector3(0, 1, 0)
@@ -776,8 +792,20 @@ func _run() -> void:
 		Input.action_release("move_forward")
 		var sailed := Vector2(boat.global_position.x - boat_start.x, boat.global_position.z - boat_start.z).length()
 		check(sailed > 20.0 and absf(boat.global_position.y - gen.sea_level) < 0.3, "the boat sails out to sea (%.0f m)" % sailed)
+		# Off the boat out here there is only water: over the side, and back in from it.
+		boat.speed = 0.0
+		var energy_at_sea := GameState.energy
 		player.exit_vehicle()
-		check(player.vehicle == boat, "you can't step off into open water")
+		await frames(90)
+		check(player.vehicle == null and player.swimming and absf(gen.sea_level - player.global_position.y - player.FLOAT_DEPTH) < 0.05, "step off the boat in open water and you are swimming beside it (%.1f m from it, feet %.2f m under)" % [_flat_distance(player.global_position, boat.global_position), gen.sea_level - player.global_position.y])
+		player.update_focus()
+		check(player.focus == boat, "from the water the boat is in reach")
+		boat.interact(player)
+		check(player.vehicle == boat and not player.swimming, "and you climb back in")
+		# Saving steps you out of a car; out here that would be over the side.
+		_main.save_game()
+		check(player.vehicle == boat, "saving at sea leaves you at the helm")
+		GameState.energy = energy_at_sea
 		# Head back to land at full throttle: the boat stops short of the shore.
 		boat.rotation.y += PI
 		boat.speed = 0.0
@@ -788,6 +816,30 @@ func _run() -> void:
 			lowest_depth = minf(lowest_depth, gen.sea_level - gen.height(boat.global_position.x, boat.global_position.z))
 		Input.action_release("move_forward")
 		check(lowest_depth > 0.0, "the boat never runs onto land (shallowest %.1f m of water)" % lowest_depth)
+		# In water too shallow to float in, with no shore in reach (a boat stops in about a
+		# meter of it): over the side you are put on the bottom, not 1.35 m down in it.
+		var shallow_yaw: float = _main.pier.get_meta("mooring")["yaw"]
+		var shallow_out := Vector3(-sin(shallow_yaw), 0, -cos(shallow_yaw))
+		var shallow_spot := Vector3.INF
+		for shallow_k in 160:
+			var shallow_try := pier_end - shallow_out * (60.0 - shallow_k * 0.5) + Vector3(-shallow_out.z, 0, shallow_out.x) * 30.0
+			var shallow_deep: float = sea.over_ground(shallow_try.x, shallow_try.z)
+			if shallow_deep > 0.5 and shallow_deep < 0.7:
+				shallow_spot = shallow_try
+				break
+		boat.speed = 0.0
+		boat.global_position = Vector3(shallow_spot.x, boat.global_position.y, shallow_spot.z) - boat.global_transform.basis.x * 1.6
+		await frames(10)
+		var shallow_landing: bool = player._landing_near(boat) != Vector3.INF
+		player.exit_vehicle()
+		var shallows: float = sea.over_ground(player.global_position.x, player.global_position.z)
+		var stepped_into: float = (gen.sea_level - shallows) - player.global_position.y
+		await frames(30)
+		var off_bottom: float = player.global_position.y - (gen.sea_level - shallows)
+		check(shallow_spot != Vector3.INF and not shallow_landing and player.vehicle == null and stepped_into < 0.1 and player.is_on_floor() and not player.swimming and absf(off_bottom) < 0.15,
+				"over the side in water too shallow to float in, you stand on the bottom (%.2f m of water; put %.2f m into the sea floor, feet %.2f m off it half a second later)" % [shallows, maxf(stepped_into, 0.0), off_bottom])
+		player.global_position = boat.global_position + Vector3(0, 1, 0)
+		player.enter_vehicle(boat)
 		var mooring: Dictionary = _main.pier.get_meta("mooring")
 		boat.global_position = mooring["pos"]
 		boat.rotation.y = mooring["yaw"]
@@ -798,6 +850,290 @@ func _run() -> void:
 		player.global_position = Vector3(2.5, 0, 22)
 		player.velocity = Vector3.ZERO
 		await frames(5)
+
+	print("== Swimming ==")
+	var the_sea: Node3D = _main.water
+	var swim_pier: Vector3 = _main.pier.get_meta("end")
+	var shore := _shore_near(gen, swim_pier)
+	var seaward := swim_pier - shore
+	seaward.y = 0.0
+	seaward = seaward.normalized()
+	var swim_money := GameState.money
+	var swim_time: float = _main.day_night.time_of_day
+	check(player.water_depth() == 0.0 and not player.swimming, "on dry land you are dry")
+	# Walk into the sea beside the pier.
+	var beach := shore - seaward * 5.0
+	beach.y = gen.height(beach.x, beach.z) + 0.3
+	player.global_position = beach
+	player.velocity = Vector3.ZERO
+	_main.terrain.build_near_now(beach)
+	GameState.energy = GameState.MAX_ENERGY
+	GameState.health = GameState.MAX_HEALTH
+	_main.camera_rig.yaw = atan2(-seaward.x, -seaward.z)
+	await frames(20)
+	Input.action_press("move_forward")
+	var dry_speed := 0.0
+	var knee_speed := 0.0
+	var waist_speed := 0.0
+	var walked := 0
+	while not player.swimming and walked < 1800:
+		await get_tree().physics_frame
+		walked += 1
+		var wet: float = player.water_depth()
+		var pace := Vector2(player.velocity.x, player.velocity.z).length()
+		if wet == 0.0:
+			dry_speed = pace
+		elif wet > 0.3 and wet < 0.5:
+			knee_speed = pace
+		elif wet > 0.9 and wet < 1.1:
+			waist_speed = pace
+	check(player.swimming, "walk into the sea and where it reaches your chest you swim (%.1f s from the beach, %.2f m of water)" % [walked / 60.0, player.water_depth()])
+	check(dry_speed > knee_speed and knee_speed > waist_speed and waist_speed > 1.5, "wading, the deeper the slower (%.1f m/s dry, %.1f to the knees, %.1f to the waist)" % [dry_speed, knee_speed, waist_speed])
+	await frames(120)
+	check(absf(the_sea.level - player.global_position.y - player.FLOAT_DEPTH) < 0.03 and absf(player.velocity.y) < 0.05, "afloat, head and shoulders out (feet %.2f m under)" % (the_sea.level - player.global_position.y))
+	var swim_energy := GameState.energy
+	await frames(120)
+	var swim_speed := Vector2(player.velocity.x, player.velocity.z).length()
+	var swim_cost := (swim_energy - GameState.energy) / 2.0
+	check(absf(swim_speed - player.SWIM_SPEED) < 0.05 and absf(swim_cost - player.SWIM_ENERGY_PER_SECOND) < 0.05, "swimming is slow and costs energy (%.1f m/s, %.2f a second: a full bar lasts %.0f s, %.0f m)" % [swim_speed, swim_cost, GameState.MAX_ENERGY / swim_cost, GameState.MAX_ENERGY / swim_cost * swim_speed])
+	var crawl_stroke: float = player._model._stroke
+	Input.action_press("run")
+	await frames(30)
+	swim_energy = GameState.energy
+	await frames(60)
+	swim_speed = Vector2(player.velocity.x, player.velocity.z).length()
+	check(absf(swim_speed - player.SWIM_FAST_SPEED) < 0.05 and absf(swim_energy - GameState.energy - player.SWIM_FAST_ENERGY_PER_SECOND) < 0.1, "swimming fast costs what running costs (%.1f m/s, %.1f a second)" % [swim_speed, swim_energy - GameState.energy])
+	GameState.carry("base.water_bottle")
+	await frames(30)
+	player.drop_carried()
+	check(Vector2(player.velocity.x, player.velocity.z).length() < player.SWIM_SPEED + 0.05 and GameState.carrying == "base.water_bottle", "with your hands full you can't swim fast, and there is nowhere to put it down (%.1f m/s)" % Vector2(player.velocity.x, player.velocity.z).length())
+	GameState.put_down()
+	Input.action_release("run")
+	Input.action_release("move_forward")
+	await frames(30)
+	check(crawl_stroke > 0.99 and player._model._stroke < 0.01 and player._model.pose == "swim", "moving you lie along the water and crawl, still you tread water upright (body tipped %.0f%% and %.0f%%)" % [crawl_stroke * 100.0, player._model._stroke * 100.0])
+	var tread_y := player.global_position.y
+	var jumped := 0.0
+	Input.action_press("jump")
+	for i in 20:
+		await get_tree().physics_frame
+		jumped = maxf(jumped, player.global_position.y - tread_y)
+	Input.action_release("jump")
+	player._punch_cool = 0.0
+	check(jumped < 0.02 and player.punch() == null and player._punch_cool <= 0.0, "afloat there is no jumping and no punching (rose %.3f m)" % jumped)
+	_main.camera_rig.pitch = 0.35
+	await frames(40)
+	var camera_over: float = get_viewport().get_camera_3d().global_position.y - the_sea.level
+	check(camera_over > 0.3, "looking up from the water, the camera stays above it (%.2f m over the surface)" % camera_over)
+	_main.camera_rig.pitch = -0.35
+	# Back to the beach and out.
+	var swum := _flat_distance(player.global_position, shore)
+	_main.camera_rig.yaw = atan2(seaward.x, seaward.z)
+	Input.action_press("move_forward")
+	var back := 0
+	while (player.water_depth() > 0.0 or not player.is_on_floor()) and back < 3600:
+		await get_tree().physics_frame
+		back += 1
+	Input.action_release("move_forward")
+	check(player.water_depth() == 0.0 and player.is_on_floor() and not player.swimming and player._model.pose == "stand", "swim back and walk out onto the beach (%.0f m in %.1f s)" % [swum, back / 60.0])
+
+	# Off the pier's end: under, up again, and to the shore.
+	var mooring_side: Vector3 = _main.pier.get_meta("mooring")["pos"] - swim_pier
+	mooring_side.y = 0.0
+	GameState.energy = GameState.MAX_ENERGY
+	player.global_position = swim_pier - mooring_side.normalized() * 4.0 + Vector3(0, 0.3, 0)
+	player.velocity = Vector3.ZERO
+	await frames(2)
+	var deepest_dive := 0.0
+	var came_up := 0
+	for i in 240:
+		await get_tree().physics_frame
+		deepest_dive = maxf(deepest_dive, the_sea.level - player.global_position.y)
+		if came_up == 0 and deepest_dive > player.FLOAT_DEPTH + 0.2 and absf(the_sea.level - player.global_position.y - player.FLOAT_DEPTH) < 0.03:
+			came_up = i
+	check(player.swimming and came_up > 0 and deepest_dive < 3.5, "off the pier's end you go under and come back up (feet %.1f m down, afloat after %.1f s)" % [deepest_dive, came_up / 60.0])
+	var to_shore := shore - player.global_position
+	_main.camera_rig.yaw = atan2(-to_shore.x, -to_shore.z)
+	var pier_swim := _flat_distance(player.global_position, shore)
+	Input.action_press("move_forward")
+	back = 0
+	while (player.water_depth() > 0.0 or not player.is_on_floor()) and back < 3600:
+		await get_tree().physics_frame
+		back += 1
+	Input.action_release("move_forward")
+	check(player.water_depth() == 0.0 and player.is_on_floor() and GameState.energy > 70.0, "from the pier's end you reach the shore (%.0f m, %.1f s, %.0f energy spent)" % [pier_swim, back / 60.0, GameState.MAX_ENERGY - GameState.energy])
+
+	# The same swim with no energy left: drowning all the way, you just make it.
+	GameState.energy = 0.0
+	GameState.health = GameState.MAX_HEALTH
+	var pier_side := swim_pier - mooring_side.normalized() * 4.0
+	player.global_position = Vector3(pier_side.x, the_sea.level - player.FLOAT_DEPTH, pier_side.z)
+	player.velocity = Vector3.ZERO
+	await frames(2)
+	Input.action_press("move_forward")
+	back = 0
+	var least_health := GameState.health
+	while (player.water_depth() > 0.0 or not player.is_on_floor()) and back < 3600:
+		await get_tree().physics_frame
+		back += 1
+		least_health = minf(least_health, GameState.health)
+	Input.action_release("move_forward")
+	check(least_health > 0.0 and least_health < 40.0 and _flat_distance(player.global_position, shore) < 5.0, "out of energy at the pier's end you still make the shore, just (%.0f health left)" % least_health)
+	GameState.health = GameState.MAX_HEALTH
+	GameState.energy = GameState.MAX_ENERGY
+
+	# Left on the bottom (a sinking car leaves you there): you come up, you don't walk.
+	var deep_spot := swim_pier + seaward * 60.0
+	var deep_water: float = the_sea.over_ground(deep_spot.x, deep_spot.z)
+	player.global_position = Vector3(deep_spot.x, the_sea.level - deep_water + 0.5, deep_spot.z)
+	player.velocity = Vector3.ZERO
+	_main.terrain.build_near_now(deep_spot)
+	var surfaced := 0
+	while the_sea.level - player.global_position.y > player.FLOAT_DEPTH + 0.05 and surfaced < 1200:
+		await get_tree().physics_frame
+		surfaced += 1
+	check(deep_water > 3.0 and surfaced < 1200 and player.swimming, "left on the bottom under %.1f m of water, you come up (%.1f s)" % [deep_water, surfaced / 60.0])
+
+	# Out of energy you drown.
+	GameState.energy = 0.0
+	GameState.health = GameState.MAX_HEALTH
+	Input.action_press("move_forward")
+	Input.action_press("run")
+	await frames(60)
+	Input.action_release("run")
+	Input.action_release("move_forward")
+	var drowned := GameState.MAX_HEALTH - GameState.health
+	check(absf(drowned - player.DROWN_PER_SECOND) < 0.3 and Vector2(player.velocity.x, player.velocity.z).length() < player.SWIM_SPEED + 0.05, "out of energy you drown: %.1f health a second, %.0f s from full health, and no swimming fast" % [drowned, GameState.MAX_HEALTH / maxf(drowned, 0.01)])
+	GameState.health = 2.0
+	var sinking := 0
+	while GameState.health < GameState.MAX_HEALTH and sinking < 300:
+		await get_tree().physics_frame
+		sinking += 1
+	await frames(5)
+	check(_flat_distance(player.global_position, hospital["pos"]) < 1.0 and not player.swimming and player._model.pose == "stand" and GameState.health == GameState.MAX_HEALTH, "drowned, you wake up at the hospital, on your feet (%.1f s)" % (sinking / 60.0))
+	GameState.money = swim_money
+	GameState.energy = GameState.MAX_ENERGY
+	_main.day_night.set_time(swim_time)
+
+	# A river: from the middle to the bank and out. (Away from the bridge: under its ends
+	# the bank rises to meet the deck and there is no headroom to walk out.)
+	var river := _bridge_middle(net)
+	var mid_river := river
+	for turn in 16:
+		var along := river + Vector3(cos(turn * TAU / 16.0), 0, sin(turn * TAU / 16.0)) * 60.0
+		if the_sea.over_ground(along.x, along.z) > the_sea.over_ground(mid_river.x, mid_river.z) or mid_river == river:
+			mid_river = along
+	var river_water: float = the_sea.over_ground(mid_river.x, mid_river.z)
+	var bank := _shore_near(gen, mid_river)
+	player.global_position = Vector3(mid_river.x, the_sea.level - player.FLOAT_DEPTH, mid_river.z)
+	player.velocity = Vector3.ZERO
+	_main.terrain.build_near_now(mid_river)
+	await frames(10)
+	var afloat_in_river: bool = player.swimming
+	var to_bank := bank - player.global_position
+	_main.camera_rig.yaw = atan2(-to_bank.x, -to_bank.z)
+	Input.action_press("move_forward")
+	back = 0
+	while (player.water_depth() > 0.0 or not player.is_on_floor()) and back < 3600:
+		await get_tree().physics_frame
+		back += 1
+	Input.action_release("move_forward")
+	check(afloat_in_river and player.water_depth() == 0.0 and player.is_on_floor(), "from the middle of a river (%.1f m deep) you swim to the bank and walk out (%.0f m, %.1f s)" % [river_water, _flat_distance(mid_river, bank), back / 60.0])
+	# Not every bank can be climbed: where a river cuts through higher ground its sides
+	# are steeper than you can walk. Near town a gentle bank is always within what a full
+	# bar swims (as the crow flies), though from the middle of the worst stretch it takes
+	# half of it. (Far to the west the mountains stand in the sea: that coast is cliffs
+	# for 750 m at a time, and nobody swims out of there.)
+	var steep_banks: Array[Vector2] = []
+	var gentle_banks: Array[Vector2] = []
+	var steepest_bank := 0.0
+	var bank_samples := 0
+	var town: Rect2 = gen.city_rect.grow(600.0)
+	var bz := town.position.y
+	while bz < town.end.y:
+		var bx := town.position.x
+		while bx < town.end.x:
+			var bh: float = gen.height(bx, bz)
+			if bh > gen.sea_level - player.FLOAT_DEPTH - 0.1 and bh < gen.sea_level + 0.3:
+				var bank_slope := rad_to_deg(atan(Vector2(gen.height(bx + 0.5, bz) - gen.height(bx - 0.5, bz), gen.height(bx, bz + 0.5) - gen.height(bx, bz - 0.5)).length()))
+				steepest_bank = maxf(steepest_bank, bank_slope)
+				bank_samples += 1
+				if bank_slope > rad_to_deg(player.floor_max_angle):
+					steep_banks.append(Vector2(bx, bz))
+				elif bank_slope < 30.0:
+					gentle_banks.append(Vector2(bx, bz))
+			bx += 6.0
+		bz += 6.0
+	var furthest_out := 0.0
+	for cliff in steep_banks:
+		var nearest_out := INF
+		for easy in gentle_banks:
+			nearest_out = minf(nearest_out, cliff.distance_to(easy))
+		furthest_out = maxf(furthest_out, nearest_out)
+	var swim_range: float = GameState.MAX_ENERGY / player.SWIM_ENERGY_PER_SECOND * player.SWIM_SPEED
+	check(gentle_banks.size() > 200 and furthest_out < swim_range, "within 600 m of the city a bank you can walk out of is at most %.0f m from one you can't (%d of %d spots at the waterline are steeper than %.0f°, the steepest %.0f°; a full bar swims %.0f m)" % [furthest_out, steep_banks.size(), bank_samples, rad_to_deg(player.floor_max_angle), steepest_bank, swim_range])
+
+	# Nobody else goes in. An officer chases you to the water's edge and stops.
+	var afloat := shore + seaward * 14.0
+	player.global_position = Vector3(afloat.x, the_sea.level - player.FLOAT_DEPTH, afloat.z)
+	player.velocity = Vector3.ZERO
+	_main.terrain.build_near_now(afloat)
+	_main.camera_rig.snap_to_target()
+	await frames(10)
+	var officer: Node3D = _main.spawn_cop_at(shore - seaward * 12.0)
+	wanted.heat = 1.0
+	wanted._set_stars(1)
+	wanted.last_seen = player.global_position
+	var wettest := 0.0
+	for i in 480:
+		await get_tree().physics_frame
+		wettest = maxf(wettest, the_sea.over_ground(officer.global_position.x, officer.global_position.z))
+	var short_of_you := _flat_distance(officer.global_position, player.global_position)
+	check(player.swimming and wanted.stars == 1 and wanted.seen and wettest <= officer.WADE_DEPTH + 0.05 and _flat_distance(officer.global_position, shore) < 4.0, "an officer chases you to the water's edge and stops there (in %.2f m of water at most, %.1f m short of you)" % [wettest, short_of_you])
+	check(absf(officer.global_position.y - gen.height(officer.global_position.x, officer.global_position.z)) < 0.05, "standing on the ground there, not at street level (y=%.2f)" % officer.global_position.y)
+	officer.global_position = player.global_position + Vector3(1.0, player.FLOAT_DEPTH, 0)
+	await frames(120)
+	check(wanted.stars == 1 and GameState.money == swim_money, "nobody is arrested while they swim, however close the officer")
+	# On the pier there is something to stand on: the officer comes out after you.
+	# (Had the arrest gone through, the chase would be over and the officer gone home.)
+	if not is_instance_valid(officer) or officer.is_queued_for_deletion():
+		officer = _main.spawn_cop_at(shore - seaward * 12.0)
+	wanted.heat = 1.0
+	wanted._set_stars(1)
+	var pier_yaw: float = _main.pier.get_meta("mooring")["yaw"]
+	var pier_dir := Vector3(-sin(pier_yaw), 0, -cos(pier_yaw))
+	player.global_position = swim_pier - pier_dir * 2.0 + Vector3(0, 0.2, 0)
+	player.velocity = Vector3.ZERO
+	var pier_foot := swim_pier - pier_dir * 30.0
+	officer.global_position = Vector3(pier_foot.x, 0, pier_foot.z)
+	var on_deck := 0.0
+	var deck_gap := INF
+	for i in 300:
+		await get_tree().physics_frame
+		var under: float = the_sea.over_ground(officer.global_position.x, officer.global_position.z)
+		if under > on_deck:
+			on_deck = under
+			deck_gap = absf(officer.global_position.y - swim_pier.y)
+		if on_deck > 1.5 or wanted.stars == 0:
+			break
+	check(on_deck > 1.5 and deck_gap < 0.05, "out on the pier the officer comes after you, on the deck (over %.1f m of water, %.2f m off the planks)" % [on_deck, deck_gap])
+	var hill := Vector3.ZERO
+	for turn in 72:
+		var around: Vector3 = Vector3(gen.city_rect.get_center().x, 0, gen.city_rect.get_center().y) + Vector3(cos(turn * TAU / 72.0), 0, sin(turn * TAU / 72.0)) * 320.0
+		if gen.height(around.x, around.z) > gen.height(hill.x, hill.z):
+			hill = around
+	check(gen.height(hill.x, hill.z) > 3.0 and is_equal_approx(officer._footing(hill), gen.height(hill.x, hill.z)) and is_nan(officer._footing(afloat)), "off the streets an officer stands on the land (a hill %.1f m up near town) and finds no footing in the sea" % gen.height(hill.x, hill.z))
+	wanted.clear()
+	officer.queue_free()
+	GameState.money = swim_money
+	GameState.energy = GameState.MAX_ENERGY
+	GameState.health = GameState.MAX_HEALTH
+	player.global_position = Vector3(2.5, 0, 22)
+	player.velocity = Vector3.ZERO
+	_main.terrain.build_near_now(player.global_position)
+	_main.camera_rig.snap_to_target()
+	await frames(5)
+	check(not player.swimming and player.is_on_floor(), "put back on the street you stand again")
 
 	print("== Traffic & minimap ==")
 	# The sections above cleared cars out of their way and took one. The street refills at
@@ -1328,6 +1664,306 @@ func _run() -> void:
 	_main.terrain.build_near_now(player.global_position)
 	await frames(5)
 
+	print("== Sinking ==")
+	# Bayport's beach beside the pier: dry sand at the city's edge, then down into the sea
+	# at about one in five. (Before this a car drove on along the sea floor at top speed,
+	# 27 m down and a kilometer out, and never stalled.)
+	var sink_sea: Node3D = _main.water
+	var sink_gen: RefCounted = _main.world_gen
+	var sink_yaw: float = _main.pier.get_meta("mooring")["yaw"]
+	var sink_out := Vector3(-sin(sink_yaw), 0, -cos(sink_yaw))
+	var sink_side := Vector3(-sink_out.z, 0, sink_out.x)
+	var sink_end: Vector3 = _main.pier.get_meta("end")
+	var sink_beach := sink_end + sink_side * 20.0
+	for sink_k in 400:
+		sink_beach -= sink_out * 0.5
+		if sink_gen.height(sink_beach.x, sink_beach.z) > sink_gen.sea_level + 0.5:
+			break
+	sink_beach -= sink_out * 3.0
+	sink_beach.y = sink_gen.height(sink_beach.x, sink_beach.z) + 0.4
+	var sink_energy := GameState.energy
+	var sink_notes: Array = []
+	var sink_note := func(text: String) -> void: sink_notes.append(text)
+	GameState.notice.connect(sink_note)
+	var sink_splash: AudioStream = Audio.stream("sounds/vehicle_splash.wav")
+	player.global_position = sink_beach + sink_side * 3.0 + Vector3(0, 1, 0)
+	_main.terrain.build_near_now(sink_beach)
+	await frames(5)
+	var sink_car: Node3D = _main.spawn_vehicle("base.hatchback", sink_beach, sink_yaw, "test:sink")
+	var sink_scooter: Node3D = _main.spawn_vehicle("base.scooter", sink_beach - sink_side * 6.0, sink_yaw, "test:sink2")
+	await frames(60)
+	check(is_equal_approx(sink_car.wade_depth, 0.62) and is_equal_approx(sink_scooter.wade_depth, 0.46) and not _first_vehicle("base.boat").sunk,
+			"the wheels say how deep a vehicle can wade: a car %.2f m, a scooter %.2f m" % [sink_car.wade_depth, sink_scooter.wade_depth])
+	# In until the water is a third of a meter deep, and back out.
+	player.enter_vehicle(sink_car)
+	var sink_asked: int = sink_car.depth_lookups
+	var sink_dry_frames := 0
+	var sink_deepest := 0.0
+	Input.action_press("move_forward")
+	for sink_k in 900:
+		await get_tree().physics_frame
+		sink_car.speed = minf(sink_car.speed, 2.5)
+		if sink_car.global_position.y >= sink_sea.level and sink_car.depth_lookups == sink_asked:
+			sink_dry_frames += 1
+		sink_deepest = maxf(sink_deepest, sink_sea.depth(sink_car.global_position))
+		if sink_deepest > 0.3:
+			break
+	Input.action_release("move_forward")
+	check(sink_dry_frames > 60 and sink_car.depth_lookups > sink_asked, "a car driven above the water line never asks the sea how deep it stands (%d frames down the beach before the first lookup)" % sink_dry_frames)
+	Input.action_press("move_back")
+	for sink_k in 900:
+		await get_tree().physics_frame
+		sink_deepest = maxf(sink_deepest, sink_sea.depth(sink_car.global_position))
+		if sink_car.global_position.y > sink_sea.level + 0.2:
+			break
+	Input.action_release("move_back")
+	check(not sink_car.sunk and sink_car.driver == player and sink_car.health == 100.0 and sink_deepest > 0.3 and sink_deepest < sink_car.wade_depth and sink_sea.depth(sink_car.global_position) == 0.0,
+			"a car wades into shallow water and backs out again, unharmed (in to %.2f of the %.2f m it can take)" % [sink_deepest, sink_car.wade_depth])
+	player.exit_vehicle()
+	# A ford: a shelf 0.3 m under the surface, out where the sea is deep.
+	var sink_ford := StaticBody3D.new()
+	var sink_ford_shape := CollisionShape3D.new()
+	sink_ford_shape.shape = BoxShape3D.new()
+	sink_ford_shape.shape.size = Vector3(8, 1, 70)
+	sink_ford.add_child(sink_ford_shape)
+	_main.add_child(sink_ford)
+	sink_ford.global_transform = Transform3D(Basis.looking_at(sink_side, Vector3.UP), sink_end - sink_out * 12.0 + sink_side * 45.0)
+	sink_ford.global_position.y = sink_sea.level - 0.8
+	await frames(2)
+	sink_car.global_position = sink_ford.global_position - sink_side * 31.0 + Vector3(0, 0.8, 0)
+	sink_car.rotation.y = atan2(-sink_side.x, -sink_side.z)
+	sink_car.speed = 0.0
+	await frames(40)
+	var sink_ford_depth: float = sink_sea.depth(sink_car.global_position)
+	var sink_limit: float = float(sink_car.def["max_speed"]) * lerpf(1.0, sink_car.WADE_CRAWL, sink_ford_depth / sink_car.wade_depth)
+	player.enter_vehicle(sink_car)
+	sink_car.speed = 20.0
+	Input.action_press("move_forward")
+	await frames(60)
+	var sink_after_a_second: float = sink_car.speed
+	await frames(120)
+	Input.action_release("move_forward")
+	check(not sink_car.sunk and absf(sink_ford_depth - 0.3) < 0.02 and sink_after_a_second < sink_limit + 0.1 and absf(sink_car.speed - sink_limit) < 0.2,
+			"water slows a car: in %.2f m, one doing 20 m/s is down to %.1f m/s within a second and wades on at %.1f (the limit there is %.1f of its %.0f m/s)" % [
+			sink_ford_depth, sink_after_a_second, sink_car.speed, sink_limit, float(sink_car.def["max_speed"])])
+	player.exit_vehicle()
+	sink_ford.queue_free()
+	# Driven on down the beach: where the water is over the wheels, that is the end of it.
+	sink_car.global_position = sink_beach
+	sink_car.rotation.y = sink_yaw
+	sink_car.speed = 0.0
+	player.global_position = sink_beach + sink_side * 3.0 + Vector3(0, 1, 0)
+	await frames(60)
+	player.enter_vehicle(sink_car)
+	sink_notes.clear()
+	var sink_sounds := _sounds(sink_splash)
+	var sink_heard := false
+	var sink_flood_depth := 0.0
+	var sink_flood_frame := -1
+	var sink_put_out := false
+	var sink_rest_frame := -1
+	var sink_flood_at := Vector3.ZERO
+	Input.action_press("move_forward")
+	for sink_k in 900:
+		await get_tree().physics_frame
+		sink_car.speed = minf(sink_car.speed, 6.0)
+		sink_heard = sink_heard or _sounds(sink_splash) > sink_sounds
+		if sink_car.sunk and sink_flood_frame < 0:
+			sink_flood_frame = sink_k
+			sink_flood_at = sink_car.global_position
+			sink_flood_depth = sink_sea.depth(sink_car.global_position)
+			sink_put_out = player.vehicle == null and sink_car.driver == null
+		if sink_car.sunk and sink_car._resting:
+			sink_rest_frame = sink_k
+			break
+	Input.action_release("move_forward")
+	check(sink_flood_frame >= 0 and sink_flood_depth >= sink_car.wade_depth and sink_flood_depth < sink_car.wade_depth + 0.12 and sink_put_out and sink_notes.has(Content.t("vehicle_flooded")),
+			"where the water is over its wheels the engine floods and you are put out (at %.2f m; told: %s)" % [sink_flood_depth, sink_notes])
+	check(sink_heard, "it goes in with a splash")
+	var sink_bed: float = sink_gen.height(sink_car.global_position.x, sink_car.global_position.z)
+	var sink_coast := _flat_distance(sink_flood_at, sink_car.global_position)
+	check(sink_rest_frame > 0 and sink_coast < 2.0 and absf(sink_car.global_position.y - sink_bed) < 0.1 and sink_sea.depth(sink_car.global_position) > sink_car.wade_depth and sink_car.health == 100.0,
+			"the water stops it within %.1f m and it lies on the bed, unharmed (%.2f m of water over the wheels, %.1f s after it flooded)" % [sink_coast, sink_sea.depth(sink_car.global_position), (sink_rest_frame - sink_flood_frame) / 60.0])
+	check(not sink_car.can_interact(player) and not sink_car.lights.visible and not sink_car._engine.playing, "lights out, engine silent, and not to be driven any more")
+	var sink_probes: int = sink_car.suspension.probes
+	sink_asked = sink_car.depth_lookups
+	await frames(60)
+	check(sink_car.suspension.probes == sink_probes and sink_car.depth_lookups == sink_asked, "lying there it does no work (%d ground probes, %d depth lookups in 60 frames)" % [sink_car.suspension.probes - sink_probes, sink_car.depth_lookups - sink_asked])
+	# A scooter the same, in less water.
+	player.enter_vehicle(sink_scooter)
+	sink_flood_depth = 0.0
+	Input.action_press("move_forward")
+	for sink_k in 900:
+		await get_tree().physics_frame
+		sink_scooter.speed = minf(sink_scooter.speed, 6.0)
+		if sink_scooter.sunk and sink_flood_depth == 0.0:
+			sink_flood_depth = sink_sea.depth(sink_scooter.global_position)
+			sink_put_out = player.vehicle == null and sink_scooter.driver == null
+		if sink_scooter.sunk and sink_scooter._resting:
+			break
+	Input.action_release("move_forward")
+	check(sink_scooter.sunk and sink_scooter._resting and sink_put_out and sink_flood_depth >= sink_scooter.wade_depth and sink_flood_depth < sink_car.wade_depth and not sink_scooter.can_interact(player),
+			"a scooter floods sooner and throws its rider off (at %.2f m, where a car still wades)" % sink_flood_depth)
+	# You can see it: no tow truck. Out of sight (and nobody at its home) it comes back dry.
+	var sink_lay: Vector3 = sink_car.global_position
+	sink_car._wrecked_for = sink_car.TOW_AFTER
+	_main.camera_rig.snap_to_target()
+	await frames(5)
+	check(sink_car.sunk and sink_car.global_position.distance_to(sink_lay) < 0.01, "a sunk car stays where it lies while you can see it")
+	player.global_position = Vector3(2.5, 0, 22) + Vector3(0, 0, -300)
+	_main.camera_rig.snap_to_target()
+	await frames(5)
+	check(not sink_car.sunk and sink_car.health == 100.0 and _flat_distance(sink_car.global_position, sink_car.home.origin) < 0.5 and sink_car.lights.visible and sink_car.can_interact(player),
+			"out of sight it is towed home like a wreck, and comes back dry")
+	player.global_position = sink_beach + sink_side * 3.0 + Vector3(0, 1, 0)
+	_main.terrain.build_near_now(sink_beach)
+	_main.camera_rig.snap_to_target()
+	await frames(60)
+	# On fire and into the water: the fire is out, and it doesn't blow up down there.
+	sink_car.health = 14.9
+	await frames(10)
+	var sink_burning: bool = sink_car.damage._fire != null
+	player.enter_vehicle(sink_car)
+	sink_car.speed = 10.0
+	Input.action_press("move_forward")
+	for sink_k in 300:
+		await get_tree().physics_frame
+		if sink_car.sunk:
+			break
+	Input.action_release("move_forward")
+	var sink_left: float = sink_car.health
+	await frames(300)
+	sink_car.take_damage(500.0)
+	check(sink_burning and sink_car.sunk and not sink_car.wrecked and sink_left > 0.0 and sink_car.health == sink_left and sink_car.damage._fire == null and sink_car.damage._smoke == null and sink_car.damage.last_blast == Vector3.INF,
+			"a burning car driven into the water stops burning and never explodes (%.1f health left, the same 5 s later)" % sink_left)
+	sink_car.queue_free()
+	# Off the pier's end, where it is deep.
+	player.global_position = sink_end - sink_out * 6.0 + Vector3(0, 0.5, 0)
+	player.velocity = Vector3.ZERO
+	await frames(5)
+	sink_sounds = _sounds(sink_splash)
+	var sink_drop: Vector3 = sink_end - sink_side * 6.0 - sink_out * 3.0 + Vector3(0, 1.5, 0)
+	var sink_diver: Node3D = _main.spawn_vehicle("base.hatchback", sink_drop, sink_yaw, "test:sink3")
+	var sink_hit_water := 0.0
+	var sink_mark := -1
+	var sink_mark_y := 0.0
+	var sink_rate := 0.0
+	sink_heard = false
+	sink_rest_frame = -1
+	for sink_k in 1200:
+		await get_tree().physics_frame
+		sink_heard = sink_heard or _sounds(sink_splash) > sink_sounds
+		if not sink_diver.sunk:
+			sink_hit_water = maxf(sink_hit_water, -sink_diver.velocity.y)
+		elif sink_mark < 0:
+			sink_mark = sink_k + 10
+		if sink_k == sink_mark:
+			sink_mark_y = sink_diver.global_position.y
+		if sink_mark > 0 and sink_k == sink_mark + 120:
+			sink_rate = (sink_mark_y - sink_diver.global_position.y) / 2.0
+		if sink_diver.sunk and sink_diver._resting:
+			sink_rest_frame = sink_k
+			break
+	sink_bed = sink_gen.height(sink_diver.global_position.x, sink_diver.global_position.z)
+	check(sink_heard and sink_hit_water > 5.0 and absf(sink_rate - sink_diver.SINK_SPEED) < 0.01, "dropped off the pier a car hits the water at %.1f m/s with a splash, then sinks at a steady %.2f m/s" % [sink_hit_water, sink_rate])
+	check(sink_rest_frame > 0 and absf(sink_diver.global_position.y - sink_bed) < 0.15 and _wheel_gap(sink_diver) < 0.05 and sink_sea.depth(sink_diver.global_position) > 3.0,
+			"and settles on its wheels on the sea floor (%.1f m down after %.1f s, wheels %.3f m off the bed)" % [sink_sea.depth(sink_diver.global_position), sink_rest_frame / 60.0, _wheel_gap(sink_diver)])
+	# Saved and loaded: it is on the bed because it sank, and that is what the save says.
+	var sink_saved: Dictionary = _main.build_save_data()["world"]["vehicles"]
+	check(sink_saved["test:sink3"].get("sunk", false) and not sink_saved[_first_vehicle("base.hatchback").key].has("sunk"), "a save records which vehicles are sunk")
+	sink_notes.clear()
+	sink_sounds = _sounds(sink_splash)
+	var sink_loaded: Node3D = _main.spawn_vehicle("base.hatchback", Content.vec3(sink_saved["test:sink3"]["pos"]) - sink_side * 5.0, sink_yaw, "test:sink4")
+	sink_loaded.set_condition(100.0)
+	sink_loaded.set_sunk(true)
+	await frames(120)
+	check(sink_loaded.sunk and sink_loaded._resting and not sink_loaded.can_interact(player) and not sink_loaded.lights.visible and _sounds(sink_splash) <= sink_sounds and sink_notes.is_empty(),
+			"loaded, a sunk car is on the bed again, with no splash (%.1f m down)" % sink_sea.depth(sink_loaded.global_position))
+	sink_loaded.queue_free()
+	# A taxi that goes into the sea with a fare aboard: the fare is over, nobody pays.
+	var sink_cab := _first_vehicle("bayport.taxi")
+	var sink_fares: Node = _main.taxi_fares
+	var sink_cab_was: Transform3D = sink_cab.global_transform
+	# It starts from its stand in the city, where people walk: the fare driven earlier may
+	# have ended in a town out on the island (one in three does), where nobody would hail it.
+	_main.traffic.set_process(false)  # nothing new on the street meanwhile
+	for sink_other in get_tree().get_nodes_in_group("traffic"):
+		if sink_other.global_position.distance_to(sink_cab.home.origin) < 20.0:
+			sink_other.remove_from_group("traffic")
+			sink_other.queue_free()
+	await frames(2)
+	sink_cab.global_transform = sink_cab.home
+	sink_cab.speed = 0.0
+	player.global_position = sink_cab.global_position + Vector3(-1.0, 0, 0)
+	_main.terrain.build_near_now(player.global_position)
+	player.enter_vehicle(sink_cab)
+	_main.camera_rig.snap_to_target()
+	sink_fares.cooldown = 0.0
+	for sink_k in 600:
+		await get_tree().physics_frame
+		if sink_fares.state == sink_fares.State.HAILING:
+			break
+	var sink_hailer: Node3D = sink_fares.caller
+	if sink_hailer:
+		sink_cab.global_position = sink_hailer.global_position + Vector3(0, 0.8, 0)
+		sink_cab.speed = 0.0
+		await frames(30)
+	var sink_riding: bool = sink_fares.state == sink_fares.State.RIDING
+	var sink_money := GameState.money
+	sink_cab.global_position = sink_drop - sink_side * 8.0
+	sink_cab.speed = 0.0
+	for sink_k in 300:
+		await get_tree().physics_frame
+		if sink_cab.sunk:
+			break
+	await frames(30)
+	# (Not "is visible": 90 m from the camera a pedestrian hides itself again, and the
+	# camera is out here at the pier. Awake and no longer waved at is what "back" means.)
+	check(sink_riding and sink_cab.sunk and player.vehicle == null and sink_fares.state == sink_fares.State.IDLE and GameState.money == sink_money and sink_hailer.is_processing() and not sink_hailer.is_in_group("objective"),
+			"a taxi that sinks with a fare aboard: the fare is over, nobody pays, the passenger goes their own way again (hailed %s, riding %s, sunk %s, state %d, paid %d)" % [sink_hailer != null, sink_riding, sink_cab.sunk, sink_fares.state, GameState.money - sink_money])
+	# The two halves of the water together: put out of a car as it goes under, you are not
+	# left on the sea floor beside it. You come up and swim.
+	var sink_afloat := -1
+	for sink_k in 300:
+		await get_tree().physics_frame
+		if player.swimming and absf(player.water_depth() - player.FLOAT_DEPTH) < 0.1:
+			sink_afloat = sink_k
+			break
+	var sink_under_you: float = sink_sea.over_ground(player.global_position.x, player.global_position.z)
+	check(sink_afloat >= 0 and sink_under_you > player.FLOAT_DEPTH + 1.0, "put out of a car that goes under, you come up and swim (afloat %.1f s after it flooded, over %.1f m of water)" % [(sink_afloat + 30) / 60.0, sink_under_you])
+	sink_cab.global_transform = sink_cab_was
+	sink_cab.speed = 0.0
+	sink_cab.repair()
+	sink_fares.cooldown = sink_fares.COOLDOWN
+	_main.traffic.set_process(true)
+	# Far from you the ground has no collision: a sinking car must still stop at the bed,
+	# and nothing may put it back on the surface.
+	player.global_position = Vector3(2.5, 0, 22) + Vector3(0, 0, -300)
+	_main.camera_rig.snap_to_target()
+	var sink_bare := false
+	for sink_k in 300:
+		await get_tree().physics_frame
+		var sink_under := sink_diver.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(sink_diver.global_position + Vector3(0, 1, 0), sink_diver.global_position - Vector3(0, 50, 0), 1))
+		if sink_under.is_empty():
+			sink_bare = true
+			break
+	sink_diver.global_position.y += 2.0
+	await frames(400)
+	var sink_off: float = sink_diver.global_position.y - sink_bed
+	await frames(120)
+	check(sink_bare and sink_diver.sunk and sink_diver._resting and absf(sink_off) < 0.02 and is_equal_approx(sink_diver.global_position.y - sink_bed, sink_off),
+			"with no ground loaded under it (you are 500 m away) a sinking car still stops on the sea floor (%.2f m from it), and stays there" % absf(sink_off))
+	sink_diver.queue_free()
+	sink_scooter.queue_free()
+	GameState.notice.disconnect(sink_note)
+	GameState.health = GameState.MAX_HEALTH
+	GameState.energy = sink_energy
+	player.global_position = Vector3(2.5, 0, 22)
+	player.velocity = Vector3.ZERO
+	_main.terrain.build_near_now(player.global_position)
+	_main.camera_rig.snap_to_target()
+	await frames(5)
+
 	print("== Fallen vehicles ==")
 	var faller := _first_vehicle("base.hatchback")
 	var fall_spot := Vector3(faller.global_position.x, -5000.0, faller.global_position.z)
@@ -1578,6 +2214,16 @@ func _wheel_gap(car: Node3D) -> float:
 	return worst
 
 
+## How many one-shot sounds of this kind are playing (Audio.play_at adds a player for each).
+func _sounds(stream: AudioStream) -> int:
+	var count := 0
+	var scene := get_tree().current_scene if get_tree().current_scene else get_tree().root
+	for node in scene.get_children():
+		if node is AudioStreamPlayer3D and node.stream == stream and not node.is_queued_for_deletion():
+			count += 1
+	return count
+
+
 func _count_dynamic_items() -> int:
 	var count := 0
 	for node in get_tree().get_nodes_in_group("world_item"):
@@ -1639,6 +2285,22 @@ func _bridge_middle(net: RefCounted) -> Vector3:
 				best_len = k - first
 				best = pts[(first + k) / 2]
 			k += 1
+	return best
+
+
+## The nearest dry land to a spot in the water (at the height of the ground there).
+func _shore_near(gen: RefCounted, from: Vector3) -> Vector3:
+	var best := Vector3.INF
+	var best_distance := 400
+	for turn in 72:
+		var dir := Vector3(cos(turn * TAU / 72.0), 0, sin(turn * TAU / 72.0))
+		for meters in range(1, best_distance):
+			var p := from + dir * float(meters)
+			var h: float = gen.height(p.x, p.z)
+			if h >= gen.sea_level:
+				best_distance = meters
+				best = Vector3(p.x, h, p.z)
+				break
 	return best
 
 

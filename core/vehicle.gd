@@ -60,6 +60,31 @@ var _wrecked_for := 0.0
 const TOW_AFTER := 90.0
 const TOW_UNSEEN := 60.0  # m from the camera: far enough that nobody sees it go or come back
 
+## Water. A land vehicle asks one thing, how deep its wheels stand (Water.depth at its
+## origin, which is where the tyres touch the ground), and the rest follows:
+##   0                 dry
+##   up to wade_depth  wading: the deeper, the slower; it drives out again, unharmed
+##   deeper            flooded: `sunk` from then on. The engine is dead, whoever drove is
+##                     out, and it goes down to the bed and lies there, like a wreck,
+##                     until it is towed home (see _tow_wreck) and comes back dry.
+## A sunk vehicle is still a vehicle on its wheels: it rides the bed like the road, only
+## with no engine, the water's drag, and a slow fall instead of gravity.
+const WADE_CRAWL := 0.15  # share of its top speed left when the water is at the limit
+const WADE_DRAG := 25.0   # m/s² the water takes off anything going faster than that
+const SINK_SPEED := 0.45  # m/s down through the water: slow enough to watch it go
+const SINK_DRAG := 3.0    # 1/s: it coasts a third of a second's worth of its speed (at 20 m/s, under 7 m)
+const SINK_NOSE := 0.21   # rad (12°): the engine's end goes down first
+const SPLASH_FROM := 0.12  # m of water before it counts as going in
+var sunk := false
+## Deeper than this the engine floods. The top of the wheels, unless the definition says
+## otherwise ("wade_depth"): about where water reaches a car's air intake and exhaust,
+## and with a scooter's small wheels its whole engine.
+var wade_depth := 0.5
+var _sea: Node3D
+var _in_water := false
+## Times it had to ask the sea how deep it stands (for the performance test).
+var depth_lookups := 0
+
 
 func setup(p_vehicle_id: String, p_def: Dictionary, p_key: String) -> void:
 	vehicle_id = p_vehicle_id
@@ -90,6 +115,7 @@ func setup(p_vehicle_id: String, p_def: Dictionary, p_key: String) -> void:
 		suspension = VehicleSuspension.new()
 		suspension.setup(model, def)
 		bounds = VehicleSuspension.body_box(bounds)
+		wade_depth = float(def.get("wade_depth", suspension.wheel_top if suspension.wheel_top > 0.0 else wade_depth))
 	var shape := BoxShape3D.new()
 	shape.size = bounds.size
 	_collider = CollisionShape3D.new()
@@ -110,7 +136,7 @@ func honk() -> void:
 func _update_engine_sound(max_speed: float) -> void:
 	if _engine == null:
 		return
-	var running := driver != null or absf(speed) > 0.3
+	var running := (driver != null or absf(speed) > 0.3) and not sunk
 	if running and not _engine.playing:
 		_engine.play()
 	elif not running and _engine.playing:
@@ -154,6 +180,8 @@ func _ride(delta: float) -> void:
 	ahead.origin += Vector3(velocity.x, 0, velocity.z) * delta
 	suspension.probe(get_world_3d().direct_space_state, ahead)
 	var fall := _lift - GRAVITY * delta
+	if sunk and _water() and global_position.y < _sea.level:
+		fall = maxf(fall, -SINK_SPEED)  # water holds it up: it sinks, it doesn't drop
 	var follow: float = (suspension.height - global_position.y) / delta
 	if suspension.hits > 0 and follow >= fall:
 		velocity.y = follow
@@ -174,6 +202,88 @@ func _ride(delta: float) -> void:
 		_on_wheels = false
 	if suspension.hits > 0:
 		_tilt_box(suspension.pitch, suspension.roll)
+	elif sunk:
+		suspension.pitch = -SINK_NOSE
+		_stop_at_bed()
+
+
+## How deep the wheels stand in water (m), 0 when dry. Above the surface this is one
+## comparison; only under it is the sea asked, which looks up the ground there.
+func _depth() -> float:
+	if _water() == null or global_position.y >= _sea.level:
+		return 0.0
+	depth_lookups += 1
+	return _sea.depth(global_position)
+
+
+## The sea (null in a world without one).
+func _water() -> Node3D:
+	if _sea == null:
+		var world := get_tree().get_first_node_in_group("world_root")
+		_sea = world.get("water") if world else null
+	return _sea
+
+
+## Wading or flooding, by how deep the wheels stand. Returns the share of wade_depth the
+## water has reached (0 dry, up to 1), for the drag.
+func _wade() -> float:
+	var deep := _depth()
+	if deep <= 0.0:
+		_in_water = false
+		return 0.0
+	if deep >= SPLASH_FROM and not _in_water:
+		_in_water = true
+		_splash()
+	if deep < wade_depth:
+		return deep / wade_depth
+	_flood()
+	return 1.0
+
+
+func _splash() -> void:
+	var hard := Vector2(speed, velocity.y).length()
+	Audio.play_at("sounds/vehicle_splash.wav", global_position, clampf(-9.0 + hard * 0.8, -9.0, 6.0), randf_range(0.9, 1.1))
+
+
+## Water in the engine: that was that. Whoever drove is put out beside it.
+func _flood() -> void:
+	if not _in_water:
+		_splash()  # dropped straight in, off a pier or a bridge
+	var was_driven := driver != null
+	set_sunk(true)
+	_wrecked_for = 0.0
+	if was_driven:
+		driver.exit_vehicle()
+		GameState.notify(Content.t("vehicle_flooded"))
+
+
+## Under water for good (until it is towed home), or dry again. Also how a saved game
+## puts a vehicle back on the bed: no splash, nobody to put out.
+func set_sunk(value: bool) -> void:
+	sunk = value
+	_in_water = value
+	if sunk:
+		damage.douse()
+	if lights:
+		lights.visible = not (sunk or wrecked)
+		lights.set_process(not (sunk or wrecked))
+
+
+## Sinking with nothing under the wheels to find (far from the player the ground has no
+## collision): the bed is where the sea says it is, and there it stops.
+func _stop_at_bed() -> void:
+	if _water() == null:
+		return
+	var bed: float = _sea.level - _sea.over_ground(global_position.x, global_position.z)
+	if global_position.y + velocity.y * get_physics_process_delta_time() > bed:
+		return
+	global_position.y = bed
+	velocity = Vector3.ZERO
+	speed = 0.0
+	suspension.pitch = 0.0
+	suspension.rest(bed)
+	_resting = true
+	_resting_at = global_transform
 
 
 ## The collision box leans with the wheels, so it keeps its clearance on a slope.
@@ -207,12 +317,12 @@ func display_name() -> String:
 
 
 func can_interact(_player: Node) -> bool:
-	return driver == null and not wrecked
+	return driver == null and not wrecked and not sunk
 
 
 ## Damage from outside (an explosion nearby, another car hitting us).
 func take_damage(amount: float) -> void:
-	if wrecked or amount <= 0.0:
+	if wrecked or sunk or amount <= 0.0:
 		return
 	health = maxf(0.0, health - amount)
 	if health <= 0.0:
@@ -227,6 +337,7 @@ func _ready() -> void:
 func set_condition(value: float) -> void:
 	health = clampf(value, 0.0, 100.0)
 	wrecked = health <= 0.0
+	sunk = false
 	damage.reset()
 	if wrecked and lights:
 		lights.visible = false
@@ -258,6 +369,8 @@ func _tow_wreck(delta: float) -> void:
 func repair() -> void:
 	health = 100.0
 	wrecked = false
+	sunk = false
+	_in_water = false
 	damage.reset()
 
 
@@ -297,7 +410,11 @@ func _physics_process(delta: float) -> void:
 	last_impact = 0.0
 	if health < 30.0:
 		max_speed *= 0.6  # the engine coughs and loses power
-	if wrecked:
+	# Parked, a vehicle is dry (it was driven to where it stands), and sunk it stays sunk.
+	var wade := 0.0 if water or sunk or _resting else _wade()
+	if wade > 0.0:
+		max_speed *= lerpf(1.0, WADE_CRAWL, wade)
+	if wrecked or sunk:
 		_tow_wreck(delta)
 	elif driver:
 		throttle = Input.get_axis("move_back", "move_forward")
@@ -314,6 +431,10 @@ func _physics_process(delta: float) -> void:
 			speed = move_toward(speed, -max_speed * 0.3, acceleration * 0.6 * delta)
 	else:
 		speed = move_toward(speed, 0.0, acceleration * 0.4 * delta)
+	if sunk:
+		speed *= exp(-SINK_DRAG * delta)
+	elif wade > 0.0 and absf(speed) > max_speed:
+		speed = move_toward(speed, signf(speed) * max_speed, WADE_DRAG * wade * delta)
 
 	if lights:
 		lights.braking = driver != null and ((throttle < 0.0 and speed > 0.5) or (throttle > 0.0 and speed < -0.5))
@@ -373,8 +494,8 @@ func _crashes(before: Vector3) -> void:
 	var head_on := clampf(hardest / maxf(flat_speed, 0.01), 0.0, 1.0)
 	# Glancing blows scrape along; head-on ones stop the car dead and bounce it back a bit.
 	speed = -speed * 0.15 if head_on > 0.8 else speed * (1.0 - 0.8 * head_on)
-	if hardest < CRASH_FROM or _crash_cool > 0.0:
-		return
+	if hardest < CRASH_FROM or _crash_cool > 0.0 or sunk:
+		return  # (under water nothing hits hard enough to dent or to hear)
 	_crash_cool = 0.4
 	var amount := (hardest - CRASH_FROM) * CRASH_DAMAGE / float(def.get("toughness", 1.0))
 	take_damage(amount)

@@ -34,6 +34,9 @@ var _state_time := 0.0
 var _foe: Node3D
 var _punch_cool := 0.0
 const FLEE_SECONDS := 12.0
+## Nobody but the player goes into the water: up to the knees, no further.
+const WADE_DEPTH := 0.4
+var _world_node: Node
 const DOWN_SECONDS := 25.0
 const FIGHT_SECONDS := 12.0
 const WITNESS_RANGE := 20.0
@@ -182,7 +185,12 @@ func _brawl(delta: float) -> bool:
 			look_at(global_position + to_foe.normalized(), Vector3.UP)
 			rotate_y(PI)
 			if to_foe.length() > 1.1:
-				position += to_foe.normalized() * 3.5 * delta
+				var next := position + to_foe.normalized() * 3.5 * delta
+				var y := _footing(next)
+				if is_nan(y):
+					_body.animate(0.0, delta)  # the water's edge: shout from here
+					return true
+				position = Vector3(next.x, y, next.z)
 				_body.animate(3.5, delta)
 			elif _punch_cool <= 0.0:
 				_punch_cool = 1.0
@@ -195,6 +203,30 @@ func _brawl(delta: float) -> bool:
 			if _state_time <= 0.0:
 				state = "walk"
 	return false
+
+
+## Height of the city's walkable surface at a spot: sidewalks are raised, roads are not.
+func _ground_y(p: Vector3) -> float:
+	return CityBuilder.ground_height(_cfg, p)
+
+
+## Where someone on foot can stand at a spot: the height of the ground there (or of a
+## pier or a bridge over water), or NAN where there is only water deeper than the knees.
+## In the city this is _ground_y and costs nothing more; outside it, one height lookup,
+## and one ray only over water (is there a deck?).
+func _footing(p: Vector3) -> float:
+	if _world_node == null:
+		_world_node = get_tree().get_first_node_in_group("world_root")
+	var gen: RefCounted = _world_node.get("world_gen") if _world_node else null
+	if gen == null or gen.city_rect.has_point(Vector2(p.x, p.z)):
+		return _ground_y(p)
+	var h: float = gen.height(p.x, p.z)
+	var sea: Node3D = _world_node.get("water")
+	if sea == null or h >= sea.level - WADE_DEPTH:
+		return h
+	var space := get_world_3d().direct_space_state
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(p.x, sea.level + 4.0, p.z), Vector3(p.x, sea.level, p.z), 1))
+	return hit["position"].y if not hit.is_empty() else NAN
 
 
 ## Back to a sidewalk loop: the block they ended up next to, from its nearest corner.
