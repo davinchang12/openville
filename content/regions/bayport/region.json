@@ -299,6 +299,10 @@
 				"Saltmarsh",
 				"Fernwood",
 				"Copper Hill"
+			],
+			"town_vendors": [
+				"bayport.coffee_kiosk",
+				"bayport.hotdog_cart"
 			]
 		}
 	}

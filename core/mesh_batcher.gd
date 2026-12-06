@@ -31,6 +31,10 @@ static func unit_arrays(type: String) -> Array:
 				s.radial_segments = 14
 				s.rings = 7
 				mesh = s
+			"prism":
+				var prism := PrismMesh.new()
+				prism.size = Vector3.ONE
+				mesh = prism
 			"capsule":
 				var cap := CapsuleMesh.new()
 				cap.radius = 0.5
