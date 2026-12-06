@@ -124,6 +124,10 @@ func material(color_name: String, kind := "") -> StandardMaterial3D:
 
 ## Builds a model from a list of primitive parts. The returned node carries an "aabb" meta
 ## value (its bounding box) that callers use to create a collision shape.
+## Items and vehicles are built from many small parts; past this distance they are not drawn.
+const MODEL_VISIBLE_UP_TO := 350.0
+
+
 func build_model(model: Dictionary) -> Node3D:
 	var root := Node3D.new()
 	root.name = "Model"
@@ -137,6 +141,7 @@ func build_model(model: Dictionary) -> Node3D:
 		var instance := MeshInstance3D.new()
 		instance.mesh = unit_mesh(type)
 		instance.material_override = material(String(part.get("color", "white")), String(part.get("material", "")))
+		instance.visibility_range_end = MODEL_VISIBLE_UP_TO
 		instance.transform = Transform3D(Basis.from_euler(vec3(part.get("rot", [0, 0, 0])) * PI / 180.0), vec3(part.get("offset", [0, 0, 0]))) \
 				* Transform3D(Basis.from_scale(unit_scale), Vector3.ZERO)
 		root.add_child(instance)

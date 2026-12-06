@@ -68,12 +68,17 @@ func _ready() -> void:
 	set_pose(pose)
 
 
+## People are small: past this distance they are a pixel or two, so skip drawing them.
+const VISIBLE_UP_TO := 160.0
+
+
 func _part(parent: Node3D, type: String, size: Vector3, pos: Vector3, color: String, kind := "") -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = Content.unit_mesh(type)
 	var scale := Vector3(size.x, size.y * 0.5, size.z) if type == "capsule" else size
 	mi.transform = Transform3D(Basis.from_scale(scale), pos)
 	mi.material_override = Content.material(color, kind)
+	mi.visibility_range_end = VISIBLE_UP_TO
 	parent.add_child(mi)
 
 

@@ -13,6 +13,8 @@ const MeshBatcher := preload("res://core/mesh_batcher.gd")
 const StreetKit := preload("res://core/street_kit.gd")
 
 const CURB_HEIGHT := 0.15
+## Past this distance each block is drawn as one plain surface (see MeshBatcher.build_far).
+const DETAIL_RANGE := 500.0
 
 
 ## Height of the walkable surface at a position: sidewalks are raised, roads are not.
@@ -134,7 +136,7 @@ static func build(cfg: Dictionary, avoid: Array[Vector3] = []) -> Node3D:
 			var ring := ix < 0 or iz < 0 or ix >= blocks_x or iz >= blocks_z
 			if ring:
 				name_index = _edge_block(kit, rng, ix, iz, blocks_x, blocks_z, ix0, iz0, inner, floors, names, name_index, shops)
-				root.add_child(batch.build("Edge_%d_%d" % [ix, iz]))
+				root.add_child(batch.build_with_far("Edge_%d_%d" % [ix, iz], DETAIL_RANGE))
 				continue
 			if rng.randf() < park_chance:
 				kit.add("box", Vector3(inner, 0.04, inner), Vector3(ix0 + inner * 0.5, CURB_HEIGHT + 0.02, iz0 + inner * 0.5), "grass", "foliage")
@@ -172,7 +174,7 @@ static func build(cfg: Dictionary, avoid: Array[Vector3] = []) -> Node3D:
 					kit.tower(Vector3(core - 0.5, rng.randf_range(14, 34), core - 0.5))
 					kit.pop()
 			_street_furniture(kit, rng, x0, z0, block, walk, avoid)
-			root.add_child(batch.build("Block_%d_%d" % [ix, iz]))
+			root.add_child(batch.build_with_far("Block_%d_%d" % [ix, iz], DETAIL_RANGE))
 	return root
 
 

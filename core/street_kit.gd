@@ -90,6 +90,7 @@ func sign_text(text: String, pos: Vector3, color: Color, font_size: int, yaw := 
 	label.modulate = color
 	label.outline_size = 0
 	label.double_sided = false
+	label.visibility_range_end = 150.0  # unreadable further away
 	# Labels face +Z by default; signs face the street (-Z in building space).
 	label.transform = _stack[-1] * at(pos, yaw)
 	labels.add_child(label)
@@ -309,6 +310,9 @@ func street_lamp(pos: Vector3, toward: Vector3) -> void:
 		light.omni_range = 18.0
 		light.omni_attenuation = 1.2
 		light.shadow_enabled = false
+		light.distance_fade_enabled = true
+		light.distance_fade_begin = 120.0
+		light.distance_fade_length = 40.0
 		light.position = (_stack[-1] * Transform3D(Basis(), arm_end + toward * 0.15 - Vector3(0, 0.4, 0))).origin
 		labels.add_child(light)
 
