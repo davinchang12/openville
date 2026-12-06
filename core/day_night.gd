@@ -2,12 +2,17 @@ extends Node
 ## Day/night cycle: moves the sun (and a dim moon), blends sky and light colors through
 ## dawn, day, golden hour, dusk and night, and tells Materials when windows should glow.
 
+signal day_changed(day: int)
 signal hour_changed(hour: int)
 
 ## One in-game day lasts this many real minutes.
 @export var day_length_minutes := 24.0
 
 var time_of_day := 16.5  # hours, 0..24
+## Whole days since the game started; the calendar date derives from it (see date()).
+var day := 0
+## Calendar date of day 0, as "YYYY-MM-DD" (region "start_date").
+var start_date := "2027-06-01"
 var paused := false
 
 var sun: DirectionalLight3D
@@ -53,13 +58,35 @@ func _ambience(path: String) -> AudioStreamPlayer:
 func _process(delta: float) -> void:
 	if paused:
 		return
-	time_of_day = fposmod(time_of_day + delta * 24.0 / (day_length_minutes * 60.0), 24.0)
+	var next := time_of_day + delta * 24.0 / (day_length_minutes * 60.0)
+	if next >= 24.0:
+		day += 1
+		day_changed.emit(day)
+	time_of_day = fposmod(next, 24.0)
 	apply()
 
 
 func set_time(hour: float) -> void:
 	time_of_day = fposmod(hour, 24.0)
 	apply()
+
+
+## The calendar date today: {year, month, day, weekday (0 = Sunday)}.
+func date() -> Dictionary:
+	var start := Time.get_unix_time_from_datetime_string(start_date + "T12:00:00")
+	return Time.get_datetime_dict_from_unix_time(start + day * 86400)
+
+
+## "Mon 1 Jun"
+func date_text() -> String:
+	var d := date()
+	return "%s %d %s" % [Content.t("weekday_%d" % d["weekday"]), d["day"], Content.t("month_%d" % d["month"])]
+
+
+## Northern-hemisphere season name key for today.
+func season() -> String:
+	var m: int = date()["month"]
+	return ["winter", "winter", "spring", "spring", "spring", "summer", "summer", "summer", "autumn", "autumn", "autumn", "winter"][m - 1]
 
 
 func clock_text() -> String:

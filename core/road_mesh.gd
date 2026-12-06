@@ -56,8 +56,12 @@ func setup(network: RefCounted) -> void:
 			start = end
 
 
+static var shader_materials: Array[ShaderMaterial] = []
+
+
 static func _material(color: Color, grain: float) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
+	shader_materials.append(m)
 	m.shader = preload("res://core/road.gdshader")
 	m.set_shader_parameter("albedo", color)
 	m.set_shader_parameter("grain_amount", grain)

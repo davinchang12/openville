@@ -55,6 +55,38 @@ func _run() -> void:
 	check(big.mesh.get_surface_count() == 256 and big.get_child_count() == 1 and big.get_child(0).mesh.get_surface_count() == 44, "a batch with 300 materials is split into meshes of at most 256 surfaces")
 	big.free()
 
+	print("== Calendar & weather ==")
+	var clock: Node = _main.day_night
+	var sky: Node = _main.weather
+	check(clock.day == 0 and clock.date_text() == "Tue 1 Jun", "the game starts on Tuesday 1 June 2027 (%s)" % clock.date_text())
+	var saved_hour: float = clock.time_of_day
+	clock.set_time(23.995)
+	await frames(60)
+	check(clock.day == 1 and clock.date_text() == "Wed 2 Jun", "midnight turns the date (%s)" % clock.date_text())
+	var states := {}
+	var same := true
+	for d in 7:
+		for slot in 8:
+			clock.day = d
+			clock.time_of_day = slot * 3.0 + 1.0
+			var w: String = sky.scheduled()
+			same = same and w == sky.scheduled()
+			states[w] = true
+	check(same and states.size() >= 3, "each date and hour has its own weather, the same every time (%s in a week)" % ", ".join(states.keys()))
+	clock.day = 1
+	clock.set_time(saved_hour)
+	sky.forced = "rain"
+	await frames(240)
+	check(sky.state == "rain" and sky._rain_fx.emitting, "rain falls when it rains")
+	sky.wet = 1.0
+	await frames(2)
+	var wet_car := _first_vehicle("base.hatchback")
+	check(absf(wet_car._road_grip() - 0.65) < 0.01 and Materials.wet > 0.95, "soaked roads turn glossy and cost tyres a third of their grip")
+	sky.forced = ""
+	sky.wet = 0.0
+	Materials.set_wet(0.0)
+	await frames(2)
+
 	print("== Island ==")
 	var gen: RefCounted = _main.world_gen
 	check(gen != null and _main.terrain != null, "Bayport stands on a generated island")
@@ -760,6 +792,13 @@ func _run() -> void:
 	check(GameState.carrying == "", "empty hands restored")
 	check(_first_item("base.water_bottle", true) == null, "drunk water bottle stays gone")
 	check(_first_vehicle("base.scooter").global_position.distance_to(parked_scooter) < 0.5, "scooter stays where it was parked")
+
+	print("== Saved date ==")
+	_main.day_night.day = 12
+	_main.save_game()
+	_main.day_night.day = 0
+	_main.load_game()
+	check(_main.day_night.day == 12, "the date is saved with the game (%s)" % _main.day_night.date_text())
 
 	print("== Saved jobs ==")
 	jobs.refresh_offers()
