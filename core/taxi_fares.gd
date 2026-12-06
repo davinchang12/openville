@@ -114,11 +114,19 @@ func _pick_destination(from: Vector3) -> Dictionary:
 		var t: Dictionary = towns[_rng.randi() % towns.size()]
 		var label := String(t["place"]) if String(t["name"]) == "" else "%s, %s" % [t["name"], t["place"]]
 		return {"name": label, "pos": t["pos"]}
-	for attempt in 30:
-		var s: Dictionary = shops[_rng.randi() % shops.size()]
-		if _flat(from, s["pos"]) > 120.0:
-			return {"name": s["name"], "pos": s["pos"]}
-	return {}
+	# Chosen among the shops that are far enough, not by drawing until one is: from the
+	# middle of town only a few are, and after thirty unlucky draws the passenger had
+	# nowhere to go and the fare ended without a word.
+	var far: Array = shops.filter(func(s: Dictionary) -> bool: return _flat(from, s["pos"]) > 120.0)
+	if far.is_empty():
+		# A small town: the furthest shop there is.
+		for s in shops:
+			if far.is_empty() or _flat(from, s["pos"]) > _flat(from, far[0]["pos"]):
+				far = [s]
+	if far.is_empty():
+		return {}
+	var shop: Dictionary = far[_rng.randi() % far.size()]
+	return {"name": shop["name"], "pos": shop["pos"]}
 
 
 ## The spot on the nearest road beside a place: where the driver stops. City streets

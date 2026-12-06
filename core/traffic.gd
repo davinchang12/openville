@@ -287,8 +287,14 @@ func _check_red_light(delta: float) -> void:
 			return
 
 
+## No room for a new car at `pos`: traffic is close, or a parked vehicle stands there. (A
+## car spawned into the taxi parked in its lane, the taxi was pushed up onto its roof, and
+## stayed 1.4 m in the air after the car drove off.)
 func _occupied(pos: Vector3) -> bool:
 	for car in cars():
 		if car.global_position.distance_to(pos) < 10.0:
+			return true
+	for parked in get_tree().get_nodes_in_group("vehicle"):
+		if parked.global_position.distance_to(pos) < 10.0:
 			return true
 	return false

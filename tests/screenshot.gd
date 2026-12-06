@@ -286,7 +286,11 @@ func _world_shots(main: Node) -> void:
 			if other.global_position.distance_to(Vector3(2.8, 0, 30)) < 40.0:
 				other.remove_from_group("traffic")
 				other.queue_free()
-		night_car.global_position = Vector3(2.8, 0.6, 30)
+		# Physics learns of the moves above at its next step: put the car down only then, or
+		# it lands in the scooter that "was" there and is thrown aside.
+		await _wait(2)
+		night_car.speed = 0.0
+		night_car.global_position = Vector3(2.8, 0.0, 30)
 		night_car.rotation.y = 0.0
 		main.player.global_position = night_car.global_position + Vector3(1.5, 0, 0)
 		main.player.enter_vehicle(night_car)
@@ -370,6 +374,33 @@ func _world_shots(main: Node) -> void:
 		hurt_car.global_transform = hurt_car_was
 		burnt.global_transform = burnt_was
 		main.player.global_position = player_was
+		main.day_night.set_time(17.0)
+		await _wait(5)
+	# 08d: parked half on the curb: the body leans, every wheel stands on its own ground.
+	if hurt_car and hurt_car.get("suspension"):
+		# The next block's west curb (its edge at x = 58, the ramp up to 58.35), between a
+		# power pole and a bin.
+		var curb_spot := Vector3(58.55, 0.4, 30.0)
+		for other in get_tree().get_nodes_in_group("traffic"):
+			if other.global_position.distance_to(curb_spot) < 45.0:
+				other.remove_from_group("traffic")
+				other.queue_free()
+		var curb_car: Node3D = main.spawn_vehicle("base.hatchback", curb_spot, 0.1, "shot:curb")
+		var stood: Vector3 = main.player.global_position
+		main.player.global_position = curb_spot + Vector3(-8.0, 0.0, 16.0)
+		main.day_night.set_time(16.0)
+		var curb_cam := Camera3D.new()
+		main.add_child(curb_cam)
+		curb_cam.fov = 38.0
+		curb_cam.global_position = curb_spot + Vector3(-1.9, 0.3, 5.6)
+		curb_cam.look_at(curb_spot + Vector3(-0.1, 0.1, 0.0))
+		curb_cam.make_current()
+		await _wait(90)
+		await _shot("08d_suspension_curb")
+		curb_cam.queue_free()
+		main.camera_rig.get_child(0).get_child(0).make_current()
+		curb_car.queue_free()
+		main.player.global_position = stood
 		main.day_night.set_time(17.0)
 		await _wait(5)
 	main.phone.toggle()

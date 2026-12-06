@@ -178,6 +178,12 @@ func _patrol(delta: float) -> bool:
 		runs_reds = chasing or _ran_reds_before
 		for f in _flashers:
 			f.visible = false
+		if not chasing:
+			# Each chase starts fresh. The wait between deployments only counts down during a
+			# chase, so what was left of it (and of sitting parked) used to carry over into the
+			# next one, however much later that was.
+			_deploy_cool = 0.0
+			_parked = 0.0
 	if not chasing:
 		return false
 	_flash_time += delta

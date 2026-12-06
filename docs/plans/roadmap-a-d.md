@@ -44,7 +44,7 @@ R2. ✅ `feat(vehicles): collisions and damage`: crashes slow you by how hard yo
     repairs at the gas station pumps; condition saved. Not in this PR: flat tyres (they
     need wheels that exist on their own, so after R3) and poles that fall (they carry the
     street's cables and lamps).
-R3. `feat(vehicles): suspension`: each wheel follows the ground, so curbs and bumps don't
+R3. ✅ `feat(vehicles): suspension`: each wheel follows the ground, so curbs and bumps don't
     snag the car and the body tilts with the road.
 R4. `feat(world): water is water`: cars and scooters stall and sink; you swim (stamina,
     drowning).

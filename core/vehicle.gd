@@ -1,6 +1,7 @@
 extends CharacterBody3D
 const VehicleLights := preload("res://core/vehicle_lights.gd")
 const VehicleDamage := preload("res://core/vehicle_damage.gd")
+const VehicleSuspension := preload("res://core/vehicle_suspension.gd")
 
 ## Crashes: an impact (speed into whatever was hit) above this does damage.
 const CRASH_FROM := 2.5
@@ -20,8 +21,23 @@ var driver: Node = null
 var speed := 0.0
 var _engine: AudioStreamPlayer3D
 ## The visual model leans with the ground (pitch and roll); the body stays upright so
-## driving and collisions behave the same on any slope.
+## driving behaves the same on any slope.
 var _model: Node3D
+## Land vehicles ride on their wheels (VehicleSuspension): the wheels find the ground, the
+## body follows them, and the collision box hangs above the road, tilted like the model.
+var suspension: RefCounted
+## Wheels on the ground (or, failing that, the belly). Boats: never.
+var on_ground := false
+## Standing on its wheels, on the world itself. On its belly it may be lying on something
+## that can leave (another car), so only a vehicle on its wheels may go to rest.
+var _on_wheels := false
+## Vertical speed the vehicle keeps if the ground lets go of it (see _ride).
+var _lift := 0.0
+var _collider: CollisionShape3D
+var _box_center := Vector3.ZERO
+## Where the vehicle came to rest; while it is still there, parked, it does no work.
+var _resting_at := Transform3D()
+var _resting := false
 ## Boats ("water": true) float at sea level and stop where the water gets shallow.
 var water := false
 ## Litres in the tank; vehicles with "fuel_capacity" burn "fuel_per_km" as they drive
@@ -70,12 +86,17 @@ func setup(p_vehicle_id: String, p_def: Dictionary, p_key: String) -> void:
 	damage.setup(self, model)
 	add_child(damage)
 	var bounds: AABB = model.get_meta("aabb")
+	if not water:
+		suspension = VehicleSuspension.new()
+		suspension.setup(model, def)
+		bounds = VehicleSuspension.body_box(bounds)
 	var shape := BoxShape3D.new()
 	shape.size = bounds.size
-	var collider := CollisionShape3D.new()
-	collider.shape = shape
-	collider.position = bounds.get_center()
-	add_child(collider)
+	_collider = CollisionShape3D.new()
+	_collider.shape = shape
+	_box_center = bounds.get_center()
+	_collider.position = _box_center
+	add_child(_collider)
 	if def.has("engine_sound"):
 		_engine = Audio.loop_player(String(def["engine_sound"]), -4.0)
 		add_child(_engine)
@@ -125,16 +146,60 @@ func _road_grip() -> float:
 	return weather.grip() if weather else 1.0
 
 
-## Ease the model toward the slope under the vehicle.
-func _lean(delta: float) -> void:
-	if not is_on_floor():
+## Rides on the wheels: finds the ground where the vehicle is about to be and sets the
+## vertical speed that keeps the wheels on it. In the air (nothing in reach, or the ground
+## dropping away faster than a fall) gravity takes over until the wheels touch down.
+func _ride(delta: float) -> void:
+	var ahead := global_transform
+	ahead.origin += Vector3(velocity.x, 0, velocity.z) * delta
+	suspension.probe(get_world_3d().direct_space_state, ahead)
+	var fall := _lift - GRAVITY * delta
+	var follow: float = (suspension.height - global_position.y) / delta
+	if suspension.hits > 0 and follow >= fall:
+		velocity.y = follow
+		# Leaving the ground, the vehicle keeps the climb of the slope it was on (a ramp
+		# launches it), not the one-frame kick of a curb (which would throw it in the air).
+		_lift = speed * tan(suspension.pitch)
+		on_ground = true
+		_on_wheels = true
+	elif is_on_floor():
+		velocity.y = 0.0  # no wheel reaches the ground: resting on its belly
+		_lift = 0.0
+		on_ground = true
+		_on_wheels = false
+	else:
+		velocity.y = fall
+		_lift = fall
+		on_ground = false
+		_on_wheels = false
+	if suspension.hits > 0:
+		_tilt_box(suspension.pitch, suspension.roll)
+
+
+## The collision box leans with the wheels, so it keeps its clearance on a slope.
+func _tilt_box(pitch: float, roll: float) -> void:
+	var tilt := Basis.from_euler(Vector3(pitch, 0, roll))
+	if tilt.is_equal_approx(_collider.basis):
 		return
-	var n := global_transform.basis.inverse() * get_floor_normal()
-	var pitch := atan2(n.z, n.y)
-	var roll := atan2(-n.x, n.y)
-	var rate := minf(1.0, 10.0 * delta)
-	_model.rotation.x = lerp_angle(_model.rotation.x, pitch, rate)
-	_model.rotation.z = lerp_angle(_model.rotation.z, roll, rate)
+	_collider.transform = Transform3D(tilt, tilt * _box_center)
+
+
+## Parked where it came to rest: no physics work until someone drives it or moves it.
+## Moved by hand (towed home, put somewhere), it wakes up and finds the ground again.
+func _at_rest() -> bool:
+	_resting = _resting and driver == null and is_zero_approx(speed) and global_transform == _resting_at
+	return _resting
+
+
+## After a physics step: standing still on the ground it just probed, nothing swaying any
+## more. Decided here, not from what was true a frame ago: the vehicle may be moved between
+## frames, and "was on the ground" says nothing about where it is now.
+func _settle() -> void:
+	if driver != null or not is_zero_approx(speed) or not _on_wheels or absf(velocity.y) > 0.01 or not suspension.settled():
+		return
+	suspension.rest(global_position.y)
+	_resting = true
+	_resting_at = global_transform
 
 
 func display_name() -> String:
@@ -267,19 +332,16 @@ func _physics_process(delta: float) -> void:
 	if water:
 		_sail(delta, forward)
 		return
+	if _at_rest():
+		return  # Parked: skip physics work entirely.
 	velocity.x = forward.x * speed
 	velocity.z = forward.z * speed
-	if is_on_floor():
-		velocity.y = 0.0
-	else:
-		velocity.y -= GRAVITY * delta
-
-	_lean(delta)
-	if driver == null and is_zero_approx(speed) and is_on_floor():
-		return  # Parked: skip physics work entirely.
+	_ride(delta)
 	var before := velocity
 	move_and_slide()
+	suspension.animate(global_position.y, delta)
 	_crashes(before)
+	_settle()
 
 
 ## What we hit this frame, and how hard: the part of our velocity going into it.
