@@ -270,6 +270,35 @@ func _world_shots(main: Node) -> void:
 			cam.look_at(mid)
 			await _wait(10)
 			await _shot("10f_bridge")
+	# 10g-h: the boat at the pier, then out on the sea.
+	if main.pier:
+		var boat: Node3D = null
+		for v in get_tree().get_nodes_in_group("vehicle"):
+			if v.vehicle_id == "base.boat":
+				boat = v
+		var end: Vector3 = main.pier.get_meta("end")
+		var mooring: Dictionary = main.pier.get_meta("mooring")
+		main.terrain.build_near_now(end)
+		var out := Vector3(-sin(mooring["yaw"]), 0, -cos(mooring["yaw"]))
+		var side := Vector3(-out.z, 0, out.x)
+		cam.global_position = end - out * 22.0 - side * 9.0 + Vector3(0, 5.0, 0)
+		cam.look_at(boat.global_position)
+		await _wait(20)
+		await _shot("10g_boat_pier")
+		main.player.global_position = boat.global_position + Vector3(0, 1, 0)
+		main.player.enter_vehicle(boat)
+		Input.action_press("move_forward")
+		Input.action_press("move_left")
+		await _wait(150)
+		Input.action_release("move_left")
+		await _wait(60)
+		Input.action_release("move_forward")
+		var heading := -boat.global_transform.basis.z
+		cam.global_position = boat.global_position - heading * 11.0 + Vector3(0, 4.0, 0) + Vector3(-heading.z, 0, heading.x) * 4.0
+		cam.look_at(boat.global_position + heading * 6.0)
+		await _wait(2)
+		await _shot("10h_boat_sea")
+		main.player.exit_vehicle()
 	# 11-12: each town from the air and from its main street; 13: a village.
 	var shots := 0
 	for town in net.settlements:
