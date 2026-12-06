@@ -17,6 +17,10 @@ var _engine: AudioStreamPlayer3D
 var _model: Node3D
 ## Boats ("water": true) float at sea level and stop where the water gets shallow.
 var water := false
+## Litres in the tank; vehicles with "fuel_capacity" burn "fuel_per_km" as they drive
+## (scaled for the game: a tank lasts tens of kilometres) and won't pull when empty.
+var fuel := 0.0
+var fuel_capacity := 0.0
 var _bob_time := 0.0
 
 
@@ -30,6 +34,8 @@ func setup(p_vehicle_id: String, p_def: Dictionary, p_key: String) -> void:
 	collision_mask = 1 | 4
 	floor_snap_length = 0.3
 	water = bool(def.get("water", false))
+	fuel_capacity = float(def.get("fuel_capacity", 0.0))
+	fuel = fuel_capacity
 	if water:
 		floor_snap_length = 0.0
 	var model := Content.build_model(def.get("model", {}))
@@ -128,6 +134,8 @@ func _physics_process(delta: float) -> void:
 		throttle = Input.get_axis("move_back", "move_forward")
 		turn = Input.get_axis("move_right", "move_left")
 
+	if fuel_capacity > 0.0 and fuel <= 0.0:
+		throttle = minf(throttle, 0.0) if speed > 0.5 else 0.0  # out of fuel: brakes still work
 	if throttle > 0.0:
 		speed = move_toward(speed, max_speed * throttle, acceleration * delta)
 	elif throttle < 0.0:
@@ -142,6 +150,8 @@ func _physics_process(delta: float) -> void:
 	var grip := clampf(absf(speed) / 4.0, 0.0, 1.0) * _road_grip()
 	rotation.y += turn * steering * grip * signf(speed) * delta
 
+	if fuel_capacity > 0.0 and driver:
+		fuel = maxf(0.0, fuel - absf(speed) * delta / 1000.0 * float(def.get("fuel_per_km", 2.0)) * (0.4 + 0.6 * absf(throttle)))
 	_update_engine_sound(max_speed)
 	var forward := -global_transform.basis.z
 	if water:

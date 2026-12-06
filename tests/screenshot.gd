@@ -242,6 +242,15 @@ func _world_shots(main: Node) -> void:
 	cam.look_at(Vector3(80, 10, 80))
 	await _wait(10)
 	await _shot("10a_city_from_afar")
+	# 10s: a gas station by the road.
+	if not net.pads.is_empty():
+		var pad: Dictionary = net.pads[0]
+		var pc: Vector3 = pad["center"]
+		main.terrain.build_near_now(pc)
+		cam.global_position = pc - pad["side"] * 16.0 - pad["forward"] * 18.0 + Vector3(0, 4.0, 0)
+		cam.look_at(pc + Vector3(0, 2.0, 0))
+		await _wait(10)
+		await _shot("10s_gas_station")
 	# 10: a road climbing out across the country, seen from just above it.
 	var points: PackedVector3Array = net.edges[0]["points"]
 	var at: Vector3 = points[mini(60, points.size() - 2)]

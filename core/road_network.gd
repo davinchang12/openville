@@ -44,6 +44,13 @@ var nodes: Array[Vector2] = []
 ##  deck: PackedByteArray (1 where the point is on a bridge)}
 var edges: Array[Dictionary] = []
 
+## Level roadside pads for gas stations: {center: Vector3 (y = road surface), forward,
+## side: Vector3}, one just outside each town and one on the way out of the city.
+var pads: Array[Dictionary] = []
+const PAD_SIZE := Vector2(18.0, 14.0)  # along the road, across it
+const PAD_BLEND := 10.0
+var _pad_data := PackedFloat32Array()  # center x, z, forward x, z, half along, half across, height
+
 var _gen: RefCounted
 ## Settlement x, z, radius, height, packed for the hot path in shape().
 var _towns := PackedFloat32Array()
@@ -84,6 +91,7 @@ func build(gen: RefCounted, settings: Dictionary, gates: Array) -> void:
 			edges.append({"a": a, "b": b, "points": road["points"], "deck": road["deck"]})
 			_index_edge(road["points"], road["deck"])
 	_flatten_index()
+	_pick_pads(usable_gates.size())
 
 
 # --- Settlements ----------------------------------------------------------------------
@@ -187,6 +195,14 @@ func shape(x: float, z: float, h: float) -> float:
 		if d < TOWN_BLEND:
 			h = lerpf(_towns[i + 3], h, smoothstep(0.0, TOWN_BLEND, d))
 			break
+	for i in range(0, _pad_data.size(), 7):
+		var dx := x - _pad_data[i]
+		var dz := z - _pad_data[i + 1]
+		var along := absf(dx * _pad_data[i + 2] + dz * _pad_data[i + 3]) - _pad_data[i + 4]
+		var across := absf(dx * -_pad_data[i + 3] + dz * _pad_data[i + 2]) - _pad_data[i + 5]
+		var out := maxf(along, across)
+		if out < PAD_BLEND:
+			h = lerpf(_pad_data[i + 6], h, smoothstep(0.0, PAD_BLEND, out))
 	var span := _bucket(x, z)
 	if span.x == span.y:
 		return h
@@ -545,6 +561,59 @@ func _grade(line: Array[Vector2], from_gate: bool) -> Dictionary:
 	for k in count:
 		out[k] = Vector3(line[k].x, maxf(y[k], _gen.sea_level + 0.8) if not pinned[k] else y[k], line[k].y)
 	return {"points": out, "deck": deck}
+
+
+# --- Gas station pads ---
+
+func _pick_pads(gate_count: int) -> void:
+	for edge in edges:
+		if edge["a"] < gate_count:
+			_pad_along(edge, true, 160.0, 500.0)
+			break
+	for i in settlements.size():
+		if settlements[i]["kind"] != "town":
+			continue
+		var node := gate_count + i
+		for edge in edges:
+			if edge["a"] == node or edge["b"] == node:
+				if _pad_along(edge, edge["a"] == node, settlements[i]["radius"] + 40.0, settlements[i]["radius"] + 420.0):
+					break
+	for pad in pads:
+		var f: Vector3 = pad["forward"]
+		_pad_data.append_array([pad["center"].x, pad["center"].z, f.x, f.z, PAD_SIZE.x * 0.5, PAD_SIZE.y * 0.5, pad["center"].y])
+
+
+## Walks a road outward from one end and keeps the first spot where a pad fits beside it,
+## clear of other roads, bridges and settlements.
+func _pad_along(edge: Dictionary, from_a: bool, from: float, to: float) -> bool:
+	var points: PackedVector3Array = edge["points"]
+	var deck: PackedByteArray = edge["deck"]
+	var walked := 0.0
+	for j in range(1, points.size() - 1):
+		var k := j if from_a else points.size() - 1 - j
+		var prev := k - 1 if from_a else k + 1
+		walked += Vector2(points[k].x - points[prev].x, points[k].z - points[prev].z).length()
+		if walked < from or deck[k]:
+			continue
+		if walked > to:
+			return false
+		var next := k + 1 if from_a else k - 1
+		if absf(points[mini(k + 2, points.size() - 1)].y - points[maxi(k - 2, 0)].y) > 0.6:
+			continue  # the road must be nearly level along the pad
+		var forward := Vector3(points[next].x - points[k].x, 0, points[next].z - points[k].z).normalized()
+		for flip in [1.0, -1.0]:
+			var side: Vector3 = Vector3(-forward.z, 0, forward.x) * flip
+			var center: Vector3 = points[k] + side * (HALF_WIDTH + 1.5 + PAD_SIZE.y * 0.5)
+			var ok := settlement_at(Vector2(center.x, center.z)).is_empty()
+			for u in [-0.5, 0.5]:
+				for v in [0.0, 0.5]:
+					var q: Vector3 = center + forward * PAD_SIZE.x * u + side * PAD_SIZE.y * v
+					ok = ok and distance(q.x, q.z) > HALF_WIDTH + 2.0 + (PAD_SIZE.y * v)
+					ok = ok and _gen.height(q.x, q.z) > _gen.sea_level + 0.5
+			if ok:
+				pads.append({"center": Vector3(center.x, points[k].y, center.z), "forward": forward * flip, "side": side})
+				return true
+	return false
 
 
 # --- Queries --------------------------------------------------------------------------

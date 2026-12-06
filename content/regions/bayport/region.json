@@ -366,5 +366,6 @@
 		"rain": 2,
 		"storm": 0.6,
 		"fog": 1
-	}
+	},
+	"fuel_price": 1.5
 }

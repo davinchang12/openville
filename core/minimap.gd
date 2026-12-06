@@ -111,6 +111,12 @@ func _draw() -> void:
 			draw_circle(edge, 6.5, Color(0, 0, 0, 0.6))
 			draw_circle(edge, 5.0, COLOR_DROPOFF)
 
+	for station in get_tree().get_nodes_in_group("gas_station"):
+		var g := to_map(station.global_position, origin, yaw)
+		if Rect2(Vector2.ZERO, MAP_SIZE).has_point(g):
+			draw_rect(Rect2(g - Vector2(4, 4), Vector2(8, 8)), Color(0, 0, 0, 0.6))
+			draw_rect(Rect2(g - Vector2(3, 3), Vector2(6, 6)), Color("e04a3a"))
+
 	# Objectives (a taxi caller, a fare's destination), pinned to the edge when far.
 	for target in get_tree().get_nodes_in_group("objective"):
 		var edge := _clamp_to_edge(to_map(target.global_position, origin, yaw), 8.0)

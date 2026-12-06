@@ -30,6 +30,7 @@ const RoadMeshScript := preload("res://core/road_mesh.gd")
 const SettlementBuilder := preload("res://core/settlement_builder.gd")
 const HighwayTrafficScript := preload("res://core/highway_traffic.gd")
 const BridgeBuilder := preload("res://core/bridge_builder.gd")
+const GasStationsScript := preload("res://core/gas_stations.gd")
 const PierBuilder := preload("res://core/pier_builder.gd")
 const WaterScript := preload("res://core/water.gd")
 
@@ -61,6 +62,8 @@ var settlements: Node3D
 var highway: Node3D
 ## Bridges where roads cross water (null if none).
 var bridges: Node3D
+## Gas stations beside the roads (null without a world).
+var gas_stations: Node3D
 ## The pier off the city's sea side (null if the city has no coast).
 var pier: Node3D
 var water: MeshInstance3D
@@ -256,6 +259,9 @@ func _build_world() -> void:
 		settlements = SettlementBuilder.build(world_gen.roads, city_cfg.get("buildings", {}),
 			world_cfg.get("settlements", {}).get("town_vendors", []), int(world_cfg.get("seed", 1)))
 		add_child(settlements)
+		gas_stations = GasStationsScript.new()
+		add_child(gas_stations)
+		gas_stations.setup(world_gen.roads, world_gen, region)
 		highway = HighwayTrafficScript.new()
 		highway.name = "HighwayTraffic"
 		add_child(highway)
@@ -509,6 +515,8 @@ func build_save_data() -> Dictionary:
 			added.append({"item": child.item_id, "pos": _vec_to_array(child.position), "rot": rad_to_deg(child.rotation.y)})
 		elif child.is_in_group("vehicle"):
 			var state := {"pos": _vec_to_array(child.global_position), "rot": rad_to_deg(child.rotation.y)}
+			if child.fuel_capacity > 0.0:
+				state["fuel"] = snappedf(child.fuel, 0.1)
 			if String(child.key).begins_with("taken:"):
 				state["vehicle"] = child.vehicle_id
 			vehicle_states[child.key] = state
@@ -556,9 +564,13 @@ func load_game() -> bool:
 	for vehicle_key in vehicle_states:
 		var state: Dictionary = vehicle_states[vehicle_key]
 		if String(vehicle_key).begins_with("taken:"):
-			spawn_taken_vehicle(String(state.get("vehicle", "")), Content.vec3(state.get("pos")), deg_to_rad(float(state.get("rot", 0))))
+			var taken := spawn_taken_vehicle(String(state.get("vehicle", "")), Content.vec3(state.get("pos")), deg_to_rad(float(state.get("rot", 0))))
+			if taken and state.has("fuel"):
+				taken.fuel = float(state["fuel"])
 			continue
 		var vehicle := _find_by_key(String(vehicle_key))
+		if vehicle and state.has("fuel"):
+			vehicle.fuel = float(state["fuel"])
 		if vehicle:
 			vehicle.global_position = Content.vec3(vehicle_states[vehicle_key].get("pos"))
 			vehicle.rotation.y = deg_to_rad(float(vehicle_states[vehicle_key].get("rot", 0)))

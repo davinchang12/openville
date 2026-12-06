@@ -17,6 +17,9 @@ var _clock: Label
 var _money: Label
 var _delta: Label
 var _energy: ProgressBar
+## Fuel gauge: only while driving, and only when it matters (low, filling up, or Tab).
+var _fuel: ProgressBar
+var _fuel_time := 0.0
 var _subtitle: RichTextLabel
 var _notice: Label
 var _help: PanelContainer
@@ -102,6 +105,17 @@ func _ready() -> void:
 	_help.visible = false
 	root.add_child(_help)
 
+	_fuel = ProgressBar.new()
+	_fuel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_fuel.position += Vector2(24, -44)
+	_fuel.custom_minimum_size = Vector2(260, 7)
+	_fuel.show_percentage = false
+	var fuel_fill := StyleBoxFlat.new()
+	fuel_fill.bg_color = Color("e07a3a")
+	_fuel.add_theme_stylebox_override("fill", fuel_fill)
+	_fuel.modulate.a = 0.0
+	root.add_child(_fuel)
+
 	_last_energy = GameState.energy
 	GameState.money_changed.connect(_on_money_changed)
 	GameState.subtitle.connect(show_subtitle)
@@ -122,6 +136,18 @@ func _process(delta: float) -> void:
 	_energy.value = energy
 	_energy.modulate.a = 1.0 if energy < 25.0 else clampf(_energy_time, 0.0, 1.0)
 
+	_fuel_time -= delta
+	var player := get_tree().get_first_node_in_group("player")
+	var car: Node = player.vehicle if player else null
+	if car and car.fuel_capacity > 0.0:
+		var ratio: float = car.fuel / car.fuel_capacity
+		_fuel.value = ratio * 100.0
+		var stations := get_tree().get_first_node_in_group("gas_stations")
+		var filling: bool = stations != null and stations.refuelling
+		_fuel.modulate.a = 1.0 if ratio < 0.25 or filling else clampf(_fuel_time, 0.0, 1.0)
+	else:
+		_fuel.modulate.a = 0.0
+
 	_subtitle_time -= delta
 	_subtitle.modulate.a = clampf(_subtitle_time * 2.0, 0.0, 1.0)
 	_notice_time -= delta
@@ -133,6 +159,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_help.visible = not _help.visible
 	elif event.is_action_pressed("show_status"):
 		flash_status()
+		_fuel_time = 3.0
 
 
 ## The minimap sits in the bottom-left corner, just above the energy bar.
