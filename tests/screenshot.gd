@@ -226,6 +226,21 @@ func _world_shots(main: Node) -> void:
 			cam.look_at(nearest.global_position + Vector3(0, 1.0, 0))
 			await _wait(2)
 			await _shot("10d_highway_traffic")
+	# 10e: a car parked on a climbing road leans with it.
+	var climb := _climb(net)
+	if not climb.is_empty():
+		main.terrain.build_near_now(climb["pos"])
+		var hill_car: Node3D = main.spawn_vehicle("bayport.taxi", climb["pos"] + Vector3(0, 0.8, 0), atan2(-climb["dir"].x, -climb["dir"].z), "shot:slope")
+		await _wait(90)
+		var across: Vector3 = Vector3(-climb["dir"].z, 0, climb["dir"].x)
+		cam.global_position = climb["pos"] + across * 11.0 + Vector3(0, 1.8, 0)
+		cam.look_at(climb["pos"] + Vector3(0, 0.8, 0))
+		if main.world_gen.height(cam.global_position.x, cam.global_position.z) > cam.global_position.y - 1.0:
+			cam.global_position = climb["pos"] - across * 11.0 + Vector3(0, 1.8, 0)
+			cam.look_at(climb["pos"] + Vector3(0, 0.8, 0))
+		await _wait(2)
+		await _shot("10e_car_on_slope")
+		hill_car.queue_free()
 	# 11-12: each town from the air and from its main street; 13: a village.
 	var shots := 0
 	for town in net.settlements:
@@ -274,6 +289,20 @@ func _world_shots(main: Node) -> void:
 				keys.sort_custom(func(a, b): return counts[a] > counts[b])
 				for k in keys.slice(0, 12):
 					print("COUNT ", k, " ", counts[k])
+
+
+## The middle of a steady, straight climb.
+func _climb(net) -> Dictionary:
+	for e in net.edges:
+		var pts: PackedVector3Array = e["points"]
+		for k in range(3, pts.size() - 4):
+			var a := pts[k - 3]
+			var b := pts[k + 3]
+			var grade := (b.y - a.y) / Vector2(b.x - a.x, b.z - a.z).length()
+			var heading := Vector2(pts[k + 1].x - pts[k].x, pts[k + 1].z - pts[k].z).normalized()
+			if absf(grade) > 0.075 and Vector2(b.x - a.x, b.z - a.z).normalized().dot(heading) > 0.998:
+				return {"pos": pts[k], "dir": Vector3(b.x - a.x, 0, b.z - a.z).normalized() * signf(grade), "grade": absf(grade)}
+	return {}
 
 
 func _find_beach(gen) -> Vector3:

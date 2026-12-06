@@ -173,6 +173,26 @@ func _run() -> void:
 	for s in net.settlements:
 		signed = signed and sign_texts.has(String(s["name"]).to_upper())
 	check(signed, "a name sign stands on the road into every town and village")
+	# A parked car on a climbing road leans with it.
+	var slope := _sloped_stretch(net)
+	check(not slope.is_empty(), "found a climbing stretch of road")
+	if not slope.is_empty():
+		var at: Vector3 = slope["pos"]
+		var uphill: Vector3 = slope["dir"]
+		player.global_position = at + Vector3(0, 1, 6)
+		_main.terrain.build_near_now(at)
+		var hill_car: Node3D = _main.spawn_vehicle("base.hatchback", at + Vector3(0, 0.8, 0), atan2(-uphill.x, -uphill.z), "test:slope")
+		await frames(90)
+		var expected := rad_to_deg(atan(slope["grade"]))
+		var pitch := rad_to_deg(hill_car._model.rotation.x)
+		check(absf(pitch - expected) < 1.5, "a car on a %.0f%% road leans with it (nose up %.1f°, road %.1f°)" % [slope["grade"] * 100.0, pitch, expected])
+		hill_car.queue_free()
+		player.global_position = Vector3(2.5, 0, 22)
+		player.velocity = Vector3.ZERO
+		_main.terrain.build_near_now(player.global_position)
+		await frames(5)
+	var parked: Node3D = _first_vehicle("base.hatchback")
+	check(absf(parked._model.rotation.x) < 0.01 and absf(parked._model.rotation.z) < 0.01, "a car on flat ground sits level")
 	var again: RefCounted = gen.get_script().new(_main.region["world"], gen.city_rect, CityBuilderScript.gates(_main.city_cfg))
 	check(again.roads.edges.size() == net.edges.size() and again.roads.settlements[0]["center"] == net.settlements[0]["center"], "the same seed gives the same towns and roads")
 
@@ -578,3 +598,20 @@ func _straight_stretch(net: RefCounted, gen: RefCounted) -> Array:
 			if straight:
 				return [a, pts[k + 13]]
 	return []
+
+
+## A spot in the middle of a steady climb: {pos, dir (uphill, flat), grade}.
+func _sloped_stretch(net: RefCounted) -> Dictionary:
+	for e in net.edges:
+		var pts: PackedVector3Array = e["points"]
+		for k in range(3, pts.size() - 4):
+			var a := pts[k - 3]
+			var b := pts[k + 3]
+			var run := Vector2(b.x - a.x, b.z - a.z).length()
+			var grade := (b.y - a.y) / run
+			var heading := Vector2(pts[k + 1].x - pts[k].x, pts[k + 1].z - pts[k].z).normalized()
+			var straight := Vector2(b.x - a.x, b.z - a.z).normalized().dot(heading) > 0.998
+			if absf(grade) > 0.075 and straight:
+				var dir := Vector3(b.x - a.x, 0, b.z - a.z).normalized() * signf(grade)
+				return {"pos": pts[k], "dir": dir, "grade": absf(grade)}
+	return {}
