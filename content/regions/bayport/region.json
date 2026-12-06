@@ -121,6 +121,52 @@
 				"SHOE REPAIR",
 				"ARCADE"
 			]
+		},
+		"default_hours": [
+			9,
+			18
+		],
+		"shops": {
+			"24H MARKET": {
+				"walk_in": true,
+				"hours": [
+					0,
+					24
+				],
+				"counter": "bayport.market_counter"
+			},
+			"CORNER DELI": {
+				"walk_in": true,
+				"hours": [
+					7,
+					22
+				],
+				"counter": "bayport.deli_counter"
+			},
+			"PIZZA SLICE": {
+				"walk_in": true,
+				"hours": [
+					11,
+					23
+				],
+				"counter": "bayport.pizza_counter"
+			},
+			"PHARMACY": {
+				"walk_in": true,
+				"hours": [
+					8,
+					21
+				],
+				"counter": "bayport.pharmacy_counter"
+			},
+			"THRIFT STORE": {
+				"walk_in": true,
+				"hours": [
+					10,
+					19
+				],
+				"counter": "bayport.thrift_counter"
+			}
 		}
 	},
 	"spawns": {

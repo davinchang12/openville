@@ -25,6 +25,16 @@ var _torso: Node3D
 var _pelvis: Node3D
 
 
+var _shirt_parts: Array[MeshInstance3D] = []
+
+
+## Changes the shirt colour of a built humanoid (new clothes).
+func set_shirt(color_name: String) -> void:
+	shirt = color_name
+	for part in _shirt_parts:
+		part.material_override = Content.material(color_name, "cloth")
+
+
 func configure(p_shirt: String, p_pants: String, p_skin: String, p_hijab := false) -> void:
 	shirt = p_shirt
 	pants = p_pants
@@ -50,7 +60,7 @@ func _ready() -> void:
 		_knees.append(knee)
 	_torso = Node3D.new()
 	_pelvis.add_child(_torso)
-	_part(_torso, "capsule", Vector3(0.4, 0.66, 0.25), Vector3(0, 0.3, 0), shirt, "cloth")
+	_shirt_parts.append(_part(_torso, "capsule", Vector3(0.4, 0.66, 0.25), Vector3(0, 0.3, 0), shirt, "cloth"))
 	_part(_torso, "cylinder", Vector3(0.1, 0.12, 0.1), Vector3(0, 0.66, 0), skin, "skin")
 	_part(_torso, "sphere", Vector3(0.23, 0.27, 0.24), Vector3(0, 0.84, 0), skin, "skin")
 	if hijab:
@@ -62,7 +72,7 @@ func _ready() -> void:
 		var shoulder := Node3D.new()
 		shoulder.position = Vector3(side * 0.26, 0.56, 0)
 		_torso.add_child(shoulder)
-		_part(shoulder, "capsule", Vector3(0.11, 0.34, 0.11), Vector3(0, -0.15, 0), shirt, "cloth")
+		_shirt_parts.append(_part(shoulder, "capsule", Vector3(0.11, 0.34, 0.11), Vector3(0, -0.15, 0), shirt, "cloth"))
 		_part(shoulder, "capsule", Vector3(0.09, 0.34, 0.09), Vector3(0, -0.44, 0), skin, "skin")
 		_shoulders.append(shoulder)
 	set_pose(pose)
@@ -72,7 +82,7 @@ func _ready() -> void:
 const VISIBLE_UP_TO := 160.0
 
 
-func _part(parent: Node3D, type: String, size: Vector3, pos: Vector3, color: String, kind := "") -> void:
+func _part(parent: Node3D, type: String, size: Vector3, pos: Vector3, color: String, kind := "") -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = Content.unit_mesh(type)
 	var scale := Vector3(size.x, size.y * 0.5, size.z) if type == "capsule" else size
@@ -80,6 +90,7 @@ func _part(parent: Node3D, type: String, size: Vector3, pos: Vector3, color: Str
 	mi.material_override = Content.material(color, kind)
 	mi.visibility_range_end = VISIBLE_UP_TO
 	parent.add_child(mi)
+	return mi
 
 
 func set_pose(p_pose: String) -> void:

@@ -1,0 +1,40 @@
+{
+	"id": "bayport.shirt_green",
+	"name": {
+		"en": "Green T-shirt",
+		"id": "Kaos Hijau"
+	},
+	"model": {
+		"parts": [
+			{
+				"type": "box",
+				"size": [
+					0.4,
+					0.04,
+					0.3
+				],
+				"color": "green",
+				"offset": [
+					0,
+					0.02,
+					0
+				],
+				"material": "cloth"
+			}
+		]
+	},
+	"tags": [
+		"pickable",
+		"wearable"
+	],
+	"effects": {
+		"outfit": {
+			"shirt": "green"
+		}
+	},
+	"economy": {
+		"price": 12
+	},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

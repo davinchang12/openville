@@ -106,23 +106,37 @@ func _pick(key: String, fallback: Array) -> Variant:
 ## A shophouse with its facade on z = 0 (facing -Z), centered on x = 0, standing on y = 0.
 ## left/right_exposed: the side wall faces a street (corner unit) and gets a side shop,
 ## awning, sign and windows.
-func ruko(width: float, floors: int, shop_name: String, left_exposed := false, right_exposed := false) -> void:
+## interior: the ground floor is a shop you can walk into (door gap in the glass front,
+## shelves, a counter at the back). The counter's front is at z = SHOP_COUNTER_Z.
+const SHOP_ROOM_DEPTH := 6.0
+const SHOP_ROOM_HEIGHT := 3.0
+const SHOP_COUNTER_Z := 4.3
+const SHOP_DOOR_WIDTH := 1.6
+
+
+func ruko(width: float, floors: int, shop_name: String, left_exposed := false, right_exposed := false, interior := false) -> void:
 	var floor_h := 3.5
 	var depth := 12.0
 	var h := floors * floor_h + 0.5
 	var half := width * 0.5
 	var wall := _color(_pick("wall_colors", ["wall_cream"]))
 	var trim := wall.darkened(0.18)
-	add("box", Vector3(width, h, depth), Vector3(0, h * 0.5, depth * 0.5), wall)
-	solid(Vector3(width, h, depth), Vector3(0, h * 0.5, depth * 0.5))
+	if interior:
+		_shop_room(width, depth, h, wall)
+	else:
+		add("box", Vector3(width, h, depth), Vector3(0, h * 0.5, depth * 0.5), wall)
+		solid(Vector3(width, h, depth), Vector3(0, h * 0.5, depth * 0.5))
 	for x in [-half + 0.12, half - 0.12]:
 		add("box", Vector3(0.24, h, 0.2), Vector3(x, h * 0.5, -0.08), trim)
 
 	# Ground floor shop. Regions choose the shopfront: an open front with a half-raised
 	# rolling shutter (common in Asian cities) or a glass storefront with a door.
 	var open_w := width - 0.7
-	add("box", Vector3(open_w, 2.9, 0.06), Vector3(0, 1.45, -0.03), "#24211f", "dark")
-	if String(style.get("shopfront", "shutter")) == "glass":
+	if not interior:
+		add("box", Vector3(open_w, 2.9, 0.06), Vector3(0, 1.45, -0.03), "#24211f", "dark")
+	if interior:
+		_shop_front(width, wall)
+	elif String(style.get("shopfront", "shutter")) == "glass":
 		var door_x := (half - 1.1) * (1.0 if rng.randf() < 0.5 else -1.0)
 		add("box", Vector3(open_w, 0.25, 0.12), Vector3(0, 2.78, -0.08), "#2b2b2b", "metal")
 		add("box", Vector3(open_w, 0.4, 0.14), Vector3(0, 0.2, -0.09), wall.darkened(0.3))
@@ -135,13 +149,13 @@ func ruko(width: float, floors: int, shop_name: String, left_exposed := false, r
 		add("box", Vector3(open_w, 0.75, 0.1), Vector3(0, 2.55, -0.08), "#9ea3a8", "metal")
 		for k in 4:
 			add("box", Vector3(open_w, 0.03, 0.12), Vector3(0, 2.25 + k * 0.18, -0.09), "#7d8288", "metal")
-	add("box", Vector3(open_w * 0.8, 0.08, 0.9), Vector3(0, 2.15, 0.6), "#fff3c4", "light")  # ceiling lamp strip
-	for k in rng.randi_range(2, 4):
+	add("box", Vector3(open_w * 0.8, 0.08, 0.9), Vector3(0, 2.15 if not interior else 2.9, 0.6), "#fff3c4", "light")  # ceiling lamp strip
+	for k in (0 if interior else rng.randi_range(2, 4)):
 		var gx := rng.randf_range(-half + 0.8, half - 0.8)
 		var gh := rng.randf_range(0.5, 1.6)
 		add("box", Vector3(0.9, gh, 0.45), Vector3(gx, gh * 0.5, 0.4), "#6b5a48", "wood")
 		for j in 3:
-			add("box", Vector3(0.22, 0.22, 0.2), Vector3(gx - 0.28 + j * 0.28, gh + 0.11, 0.35), Color.from_hsv(rng.randf(), 0.55, 0.85), "plastic")
+			add("box", Vector3(0.22, 0.22, 0.2), Vector3(gx - 0.28 + j * 0.28, gh + 0.11, 0.35), _goods_color(), "plastic")
 
 	# Awning on two thin posts.
 	var awning: String = _pick("awning_colors", ["awning_blue"])
@@ -180,7 +194,7 @@ func ruko(width: float, floors: int, shop_name: String, left_exposed := false, r
 				add("box", Vector3(0.03, 0.95, 0.03), Vector3(-half + 0.1 + k * (width - 0.2) / bars, y0 + 0.57, -0.93), "#2b2b2b", "metal")
 			if style.get("balcony_laundry", true):
 				for k in rng.randi_range(2, 5):
-					add("box", Vector3(rng.randf_range(0.3, 0.55), rng.randf_range(0.45, 0.8), 0.02), Vector3(-half + 0.6 + k * 0.85, y0 + 0.7, -0.96), Color.from_hsv(rng.randf(), 0.6, 0.9), "cloth")
+					add("box", Vector3(rng.randf_range(0.3, 0.55), rng.randf_range(0.45, 0.8), 0.02), Vector3(-half + 0.6 + k * 0.85, y0 + 0.7, -0.96), _goods_color(), "cloth")
 			else:
 				for k in 2:
 					add("box", Vector3(0.45, 0.35, 0.4), Vector3(-half + 0.8 + k * (width - 1.6), y0 + 0.3, -0.7), "#7a5a3a", "plastic")
@@ -285,6 +299,62 @@ func place_sign(text: String) -> void:
 	add("box", Vector3(3.0, 0.82, 0.02), Vector3(0, 2.3, -0.045), "#2a7d46", "sign")
 	solid(Vector3(3.2, 2.8, 0.2), Vector3(0, 1.4, 0))
 	sign_text(text, Vector3(0, 2.3, -0.07), Color.WHITE, 64)
+
+
+## Colours for goods on shelves and in windows. A handful of hues, not random ones: every
+## distinct colour is its own material, and so its own draw call.
+func _goods_color() -> Color:
+	return Color.from_hsv(float(rng.randi_range(0, 7)) / 8.0, 0.62, 0.88)
+
+
+## The walk-in ground floor: a room SHOP_ROOM_DEPTH deep with the building's upper floors
+## and back half solid around it.
+func _shop_room(width: float, depth: float, h: float, wall: Color) -> void:
+	var half := width * 0.5
+	var room_h := SHOP_ROOM_HEIGHT
+	var room_d := SHOP_ROOM_DEPTH
+	# Upper floors over the whole footprint, and the back half of the ground floor.
+	add("box", Vector3(width, h - room_h, depth), Vector3(0, room_h + (h - room_h) * 0.5, depth * 0.5), wall)
+	solid(Vector3(width, h - room_h, depth), Vector3(0, room_h + (h - room_h) * 0.5, depth * 0.5))
+	add("box", Vector3(width, room_h, depth - room_d), Vector3(0, room_h * 0.5, room_d + (depth - room_d) * 0.5), wall)
+	solid(Vector3(width, room_h, depth - room_d), Vector3(0, room_h * 0.5, room_d + (depth - room_d) * 0.5))
+	# Side walls, floor and ceiling inside.
+	for x in [-half + 0.1, half - 0.1]:
+		add("box", Vector3(0.2, room_h, room_d), Vector3(x, room_h * 0.5, room_d * 0.5), wall.lightened(0.15))
+		solid(Vector3(0.2, room_h, room_d), Vector3(x, room_h * 0.5, room_d * 0.5))
+	add("box", Vector3(width - 0.4, 0.04, room_d), Vector3(0, 0.02, room_d * 0.5), "#d8d2c4", "concrete")
+	add("box", Vector3(width - 0.4, 0.05, room_d), Vector3(0, room_h - 0.03, room_d * 0.5), "#f2efe8")
+	# Shelves along both side walls, stocked with colourful goods.
+	for side in [-1.0, 1.0]:
+		var sx: float = side * (half - 0.55)
+		# Open shelving: a back panel against the wall, boards facing the aisle, goods on them.
+		add("box", Vector3(0.08, 1.9, 3.0), Vector3(sx + side * 0.31, 0.95, 2.2), "#8a6f52", "wood")
+		solid(Vector3(0.7, 1.9, 3.0), Vector3(sx, 0.95, 2.2))
+		for level in 4:
+			var board_y := 0.15 + level * 0.5
+			add("box", Vector3(0.62, 0.04, 3.0), Vector3(sx, board_y, 2.2), "#9c8064", "wood")
+			if level == 3:
+				continue
+			for k in 7:
+				var gh := rng.randf_range(0.18, 0.32)
+				add("box", Vector3(0.22, gh, 0.3), Vector3(sx - side * 0.05, board_y + 0.02 + gh * 0.5, 0.9 + k * 0.43), _goods_color(), "plastic")
+	# Counter across the back with a till.
+	add("box", Vector3(minf(width - 1.6, 3.0), 1.0, 0.7), Vector3(0, 0.5, SHOP_COUNTER_Z + 0.35), "#5a4634", "wood")
+	solid(Vector3(minf(width - 1.6, 3.0), 1.0, 0.7), Vector3(0, 0.5, SHOP_COUNTER_Z + 0.35))
+	add("box", Vector3(0.4, 0.25, 0.3), Vector3(0.6, 1.12, SHOP_COUNTER_Z + 0.35), "#2b2b2b", "metal")
+
+
+## Glass front with a door gap in the middle; the door itself is a separate node that
+## opens and shuts with the shop's hours (see main.gd).
+func _shop_front(width: float, wall: Color) -> void:
+	var half := width * 0.5
+	var pane := (width - SHOP_DOOR_WIDTH) * 0.5 - 0.2
+	for side in [-1.0, 1.0]:
+		var cx: float = side * (SHOP_DOOR_WIDTH * 0.5 + pane * 0.5)
+		add("box", Vector3(pane, 2.4, 0.06), Vector3(cx, 1.4, -0.03), "glass", "window")
+		add("box", Vector3(pane, 0.2, 0.12), Vector3(cx, 0.1, -0.06), wall.darkened(0.3))
+		solid(Vector3(pane, 2.8, 0.2), Vector3(cx, 1.4, -0.03))
+	add("box", Vector3(width - 0.4, 0.4, 0.14), Vector3(0, 2.8, -0.05), "#2b2b2b", "metal")
 
 
 # --- Street furniture --------------------------------------------------------------------

@@ -1,0 +1,38 @@
+{
+	"id": "bayport.sandwich",
+	"name": {
+		"en": "Sandwich",
+		"id": "Roti Lapis"
+	},
+	"model": {
+		"parts": [
+			{
+				"type": "box",
+				"size": [
+					0.18,
+					0.07,
+					0.12
+				],
+				"color": "yellow",
+				"offset": [
+					0,
+					0.035,
+					0
+				],
+				"material": "plastic"
+			}
+		]
+	},
+	"tags": [
+		"pickable",
+		"edible"
+	],
+	"effects": {
+		"energy": 35
+	},
+	"economy": {
+		"price": 5
+	},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

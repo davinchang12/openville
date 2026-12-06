@@ -57,7 +57,7 @@ func _process(delta: float) -> void:
 		return
 	_check_timer = 0.2
 	var player := get_tree().get_first_node_in_group("player") as Node3D
-	if player == null or player.get("vehicle") != null:
+	if player == null or player.get("vehicle") != null or not is_visible_in_tree():
 		return
 	var distance := Vector2(player.global_position.x - global_position.x, player.global_position.z - global_position.z).length()
 	if has_tag("dropoff") and distance < DROPOFF_RADIUS and GameState.carrying_tag("deliverable"):
@@ -83,6 +83,8 @@ func display_name() -> String:
 
 ## Whether pressing E would do something right now (used to pick what glows).
 func can_interact(_player: Node) -> bool:
+	if not is_visible_in_tree():
+		return false  # e.g. a shop's till outside opening hours
 	if has_tag("vendor"):
 		return not _products().is_empty()
 	if has_tag("pickable"):
@@ -142,7 +144,8 @@ func _buy(_player: Node) -> void:
 		return
 	var price := int(product.get("economy", {}).get("price", 0))
 	var edible: bool = "edible" in product.get("tags", [])
-	if not edible and GameState.carrying != "":
+	var wearable: bool = "wearable" in product.get("tags", [])
+	if not edible and not wearable and GameState.carrying != "":
 		return  # Hands are full.
 	if not GameState.try_spend(price):
 		GameState.say(_speaker(), Content.t("vendor_short"))
@@ -150,6 +153,8 @@ func _buy(_player: Node) -> void:
 	GameState.say(_speaker(), Content.t("vendor_thanks"))
 	if edible:
 		_consume(product)
+	elif wearable:
+		GameState.wear(String(product["effects"]["outfit"]["shirt"]))
 	else:
 		GameState.carry(product_id)
 

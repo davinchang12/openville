@@ -667,6 +667,50 @@ func _run() -> void:
 	check(is_equal_approx(GameState.energy, 80.0), "the hot dog is eaten on the spot (+40 energy, now %.1f)" % GameState.energy)
 	check(GameState.carrying == "", "food does not end up in the player's hands")
 
+	print("== Shops ==")
+	var walk_ins: Array = _main.shop_counters
+	check(walk_ins.size() == 5, "five shops you can walk into (%s)" % ", ".join(walk_ins.map(func(c): return c["shop"])))
+	var deli: Dictionary = walk_ins.filter(func(c): return c["shop"] == "CORNER DELI")[0]
+	var market: Dictionary = walk_ins.filter(func(c): return c["shop"] == "24H MARKET")[0]
+	var deli_till: Node3D = _main._find_by_key("shop:CORNER DELI")
+	var market_till: Node3D = _main._find_by_key("shop:24H MARKET")
+	_main.day_night.set_time(3.0)
+	_main.update_shops()
+	check(not deli_till.visible and _main._doors["CORNER DELI"].visible and market_till.visible, "at 3 a.m. the deli is shut and the 24-hour market is open")
+	# Try the deli door at night, then at noon.
+	var door_xf: Transform3D = deli["door"]
+	var inward: Vector3 = door_xf.basis.z
+	var outside: Vector3 = door_xf.origin - inward * 3.0
+	outside.y = 0.3
+	for attempt in ["night", "noon"]:
+		if attempt == "noon":
+			_main.day_night.set_time(12.0)
+			_main.update_shops()
+		player.global_position = outside
+		player.velocity = Vector3.ZERO
+		_main.camera_rig.yaw = atan2(-inward.x, -inward.z)
+		await frames(5)
+		Input.action_press("move_forward")
+		await frames(240)
+		Input.action_release("move_forward")
+		await frames(10)
+		var to_till := Vector2(player.global_position.x - deli_till.global_position.x, player.global_position.z - deli_till.global_position.z).length()
+		if attempt == "night":
+			check(to_till > 4.0, "the closed door keeps you out (%.1f m from the counter)" % to_till)
+		else:
+			check(deli_till.visible and to_till < 2.6, "at noon you walk in off the street up to the counter (%.1f m)" % to_till)
+	var thrift_till: Node3D = _main._find_by_key("shop:THRIFT STORE")
+	player.global_position = thrift_till.global_position - (walk_ins.filter(func(c): return c["shop"] == "THRIFT STORE")[0]["door"] as Transform3D).basis.z * 1.2
+	player.global_position.y = 0.3
+	await frames(10)
+	money_before = GameState.money
+	player.update_focus()
+	check(player.focus == thrift_till, "the thrift store's shopkeeper is right there")
+	if player.focus == thrift_till:
+		thrift_till.interact(player)
+		await frames(2)
+	check(GameState.outfit == "red" and player._model.shirt == "red" and GameState.money == money_before - 12, "buying a red T-shirt puts it on (-$12)")
+
 	print("== Taxi fares ==")
 	var cab := _first_vehicle("bayport.taxi")
 	var fares: Node = _main.taxi_fares

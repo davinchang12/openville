@@ -56,7 +56,8 @@
 		"weather_cloudy": "Cloudy",
 		"weather_rain": "Rain",
 		"weather_storm": "Storm",
-		"weather_fog": "Fog"
+		"weather_fog": "Fog",
+		"shop_closed": "CLOSED"
 	},
 	"id": {
 		"vendor_offer": "{0}, Bang? {1} aja.",
@@ -114,6 +115,7 @@
 		"weather_cloudy": "Berawan",
 		"weather_rain": "Hujan",
 		"weather_storm": "Badai",
-		"weather_fog": "Berkabut"
+		"weather_fog": "Berkabut",
+		"shop_closed": "TUTUP"
 	}
 }

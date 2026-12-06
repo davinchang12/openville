@@ -23,6 +23,8 @@ var energy := MAX_ENERGY
 var carrying := ""
 ## True when what the player carries is the parcel of their current phone job.
 var carrying_job := false
+## Shirt colour the player bought (a palette name), "" for the default.
+var outfit := ""
 
 
 func region() -> Dictionary:
@@ -119,7 +121,13 @@ func carrying_tag(tag: String) -> bool:
 # --- Save file --------------------------------------------------------------------------
 
 func stats_to_dict() -> Dictionary:
-	return {"money": money, "energy": energy, "carrying": carrying}
+	return {"money": money, "energy": energy, "carrying": carrying, "outfit": outfit}
+
+
+## Put on new clothes.
+func wear(shirt_color: String) -> void:
+	outfit = shirt_color
+	changed.emit()
 
 
 func stats_from_dict(data: Dictionary) -> void:
@@ -127,6 +135,7 @@ func stats_from_dict(data: Dictionary) -> void:
 	energy = float(data.get("energy", MAX_ENERGY))
 	var held := String(data.get("carrying", ""))
 	carrying = held if Content.items.has(held) else ""
+	outfit = String(data.get("outfit", ""))
 	changed.emit()
 
 

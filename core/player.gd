@@ -40,6 +40,10 @@ func _ready() -> void:
 	_model = Humanoid.new()
 	_model.configure("blue", "denim", "skin_tan")
 	add_child(_model)
+	GameState.changed.connect(func() -> void:
+		var want := GameState.outfit if GameState.outfit != "" else "blue"
+		if _model.shirt != want:
+			_model.set_shirt(want))
 	GameState.changed.connect(_refresh_held)
 
 

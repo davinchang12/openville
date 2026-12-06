@@ -1,0 +1,38 @@
+{
+	"id": "bayport.energy_drink",
+	"name": {
+		"en": "Energy Drink",
+		"id": "Minuman Energi"
+	},
+	"model": {
+		"parts": [
+			{
+				"type": "cylinder",
+				"size": [
+					0.065,
+					0.15,
+					0.065
+				],
+				"color": "teal_dark",
+				"offset": [
+					0,
+					0.075,
+					0
+				],
+				"material": "metal"
+			}
+		]
+	},
+	"tags": [
+		"pickable",
+		"edible"
+	],
+	"effects": {
+		"energy": 45
+	},
+	"economy": {
+		"price": 4
+	},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

@@ -7,6 +7,8 @@ extends Node3D
 ## The city itself is regenerated from region data on load, so saves stay tiny.
 
 const CityBuilder := preload("res://core/city_builder.gd")
+const StreetKitScript := preload("res://core/street_kit.gd")
+const Humanoid := preload("res://core/humanoid.gd")
 const InputSetup := preload("res://core/input_setup.gd")
 const PlayerScript := preload("res://core/player.gd")
 const VehicleScript := preload("res://core/vehicle.gd")
@@ -47,6 +49,9 @@ var minimap: Control
 var jobs: Node
 var touch: Control
 var taxi_fares: Node
+## Walk-in shops (see CityBuilder): {shop, item, hours, counter, clerk, door, yaw}.
+var shop_counters: Array = []
+var _doors: Dictionary = {}  # shop name -> door StaticBody3D (shut outside opening hours)
 var phone: Control
 var world_gen: RefCounted
 var terrain: Node3D
@@ -83,6 +88,8 @@ func _ready() -> void:
 	_setup_environment()
 	var city := CityBuilder.build(city_cfg, _spawn_points())
 	add_child(city)
+	shop_counters = city.get_meta("counters", [])
+	_build_shop_doors()
 	if region.has("world"):
 		_build_world()
 
@@ -277,6 +284,64 @@ func on_ground(pos: Vector3) -> Vector3:
 # --- Spawning ---------------------------------------------------------------------------
 
 ## (Re)creates every item and vehicle exactly as the region defines them.
+## Glass doors of the walk-in shops: shut (solid, with a CLOSED sign) outside hours.
+func _build_shop_doors() -> void:
+	for c in shop_counters:
+		var door := StaticBody3D.new()
+		door.name = "Door_%s" % String(c["shop"]).replace(" ", "")
+		door.transform = c["door"]
+		var shape := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(StreetKitScript.SHOP_DOOR_WIDTH, 2.8, 0.15)
+		shape.shape = box
+		door.add_child(shape)
+		var glass := MeshInstance3D.new()
+		var mesh := BoxMesh.new()
+		mesh.size = Vector3(StreetKitScript.SHOP_DOOR_WIDTH, 2.4, 0.05)
+		glass.mesh = mesh
+		glass.material_override = Content.material("glass", "glass")
+		door.add_child(glass)
+		var sign := Label3D.new()
+		sign.text = Content.t("shop_closed")
+		sign.font_size = 48
+		sign.pixel_size = 0.006
+		sign.modulate = Color("e04a3a")
+		sign.position = Vector3(0, 0.3, -0.06)
+		sign.rotation.y = PI
+		door.add_child(sign)
+		add_child(door)
+		_doors[c["shop"]] = door
+	if day_night:
+		day_night.hour_changed.connect(func(_h: int) -> void: update_shops())
+
+
+## Opens and closes the walk-in shops by the clock.
+func update_shops() -> void:
+	if day_night == null:
+		return
+	var hour: float = day_night.time_of_day
+	for c in shop_counters:
+		var open := shop_open(c["hours"], hour)
+		var door: StaticBody3D = _doors.get(c["shop"])
+		if door:
+			door.visible = not open
+			door.process_mode = Node.PROCESS_MODE_DISABLED if open else Node.PROCESS_MODE_INHERIT
+			(door.get_child(0) as CollisionShape3D).disabled = open
+		var till := _find_by_key("shop:%s" % c["shop"])
+		if till:
+			till.visible = open
+
+
+static func shop_open(hours: Array, hour: float) -> bool:
+	var o := float(hours[0])
+	var c := float(hours[1])
+	if c - o >= 24.0:
+		return true
+	if o < c:
+		return hour >= o and hour < c
+	return hour >= o or hour < c  # open past midnight
+
+
 func spawn_region_state() -> void:
 	for child in dynamic_root.get_children():
 		dynamic_root.remove_child(child)
@@ -292,6 +357,24 @@ func spawn_region_state() -> void:
 	for i in vehicle_spawns.size():
 		var entry: Dictionary = vehicle_spawns[i]
 		spawn_vehicle(String(entry.get("vehicle", "")), on_ground(Content.vec3(entry.get("pos"))), deg_to_rad(float(entry.get("rot", 0))), "vehicle:%d" % i)
+	for c in shop_counters:
+		if String(c["item"]) == "":
+			continue
+		var till := spawn_item(c["item"], c["counter"], "shop:%s" % c["shop"], c["yaw"])
+		var clerk := Humanoid.new()
+		clerk.configure("teal_dark", "dark", ["skin", "skin_tan", "skin_dark"][hash(c["shop"]) % 3])
+		till.add_child(clerk)
+		clerk.global_position = c["clerk"]
+		clerk.rotation.y = 0.0
+		till.set_meta("hours", c["hours"])
+		# A ceiling light inside; it goes out with the till when the shop closes.
+		var lamp := OmniLight3D.new()
+		lamp.omni_range = 6.0
+		lamp.light_energy = 1.4
+		lamp.light_color = Color("fff1d6")
+		till.add_child(lamp)
+		lamp.global_position = (c["clerk"] as Vector3).lerp((c["door"] as Transform3D).origin, 0.5) + Vector3(0, 2.4, 0)
+	update_shops()
 	if pier:
 		var mooring: Dictionary = pier.get_meta("mooring")
 		spawn_vehicle("base.boat", mooring["pos"], mooring["yaw"], "vehicle:boat")

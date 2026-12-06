@@ -1,0 +1,38 @@
+{
+	"id": "bayport.pizza_slice",
+	"name": {
+		"en": "Pizza Slice",
+		"id": "Pizza Potong"
+	},
+	"model": {
+		"parts": [
+			{
+				"type": "prism",
+				"size": [
+					0.2,
+					0.25,
+					0.03
+				],
+				"color": "orange",
+				"offset": [
+					0,
+					0.015,
+					0
+				],
+				"material": "plastic"
+			}
+		]
+	},
+	"tags": [
+		"pickable",
+		"edible"
+	],
+	"effects": {
+		"energy": 30
+	},
+	"economy": {
+		"price": 3
+	},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

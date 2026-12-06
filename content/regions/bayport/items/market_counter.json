@@ -1,0 +1,44 @@
+{
+	"id": "bayport.market_counter",
+	"name": {
+		"en": "24H Market till",
+		"id": "Kasir minimarket"
+	},
+	"model": {
+		"parts": [
+			{
+				"type": "box",
+				"size": [
+					0.35,
+					0.06,
+					0.3
+				],
+				"color": "dark",
+				"offset": [
+					0,
+					0.03,
+					0
+				],
+				"material": "plastic"
+			}
+		]
+	},
+	"tags": [
+		"vendor"
+	],
+	"vendor": {
+		"sells": [
+			"base.water_bottle",
+			"bayport.soda",
+			"bayport.chips",
+			"bayport.sandwich",
+			"bayport.energy_drink"
+		],
+		"speaker": {
+			"en": "Cashier",
+			"id": "Kasir"
+		}
+	},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

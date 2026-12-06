@@ -123,6 +123,9 @@ static func build(cfg: Dictionary, avoid: Array[Vector3] = []) -> Node3D:
 	# Every shop's name and the sidewalk spot in front of it (used for delivery jobs).
 	var shops: Array[Dictionary] = []
 	root.set_meta("shops", shops)
+	# Walk-in shops: {shop, item, hours, counter, clerk, door: Transform3D}.
+	var counters: Array[Dictionary] = []
+	root.set_meta("counters", counters)
 	var floors: Array = style.get("floors", [1, 3])
 	for ix in range(-1, blocks_x + 1):
 		for iz in range(-1, blocks_z + 1):
@@ -163,9 +166,13 @@ static func build(cfg: Dictionary, avoid: Array[Vector3] = []) -> Node3D:
 						# The first and last shophouse of the long rows stand on a corner: their
 						# side wall faces a street, so it gets windows and a side shop too.
 						var corner: bool = row["yaw"] == 0.0 or row["yaw"] == 180.0
-						kit.ruko(w, rng.randi_range(int(floors[0]), int(floors[1])), String(names[name_index % names.size()]),
-								corner and k == 0, corner and k == count - 1)
-						_record_shop(shops, String(names[name_index % names.size()]), pos, row["yaw"])
+						var shop_name := String(names[name_index % names.size()])
+						var walk_in := _claim_walk_in(cfg, counters, shop_name)
+						kit.ruko(w, rng.randi_range(int(floors[0]), int(floors[1])), shop_name,
+								corner and k == 0, corner and k == count - 1, walk_in)
+						_record_shop(shops, shop_name, pos, row["yaw"])
+						if walk_in:
+							_record_counter(cfg, counters, shop_name, StreetKit.at(pos, row["yaw"]))
 						name_index += 1
 						kit.pop()
 				var core := inner - depth * 2.0
@@ -176,6 +183,31 @@ static func build(cfg: Dictionary, avoid: Array[Vector3] = []) -> Node3D:
 			_street_furniture(kit, rng, x0, z0, block, walk, avoid)
 			root.add_child(batch.build_with_far("Block_%d_%d" % [ix, iz], DETAIL_RANGE))
 	return root
+
+
+## True the first time a shop name with "walk_in" in the region's city "shops" table comes
+## up: that one shophouse gets a room you can enter.
+static func _claim_walk_in(cfg: Dictionary, counters: Array[Dictionary], shop_name: String) -> bool:
+	var spec: Dictionary = cfg.get("shops", {}).get(shop_name, {})
+	if not spec.get("walk_in", false):
+		return false
+	for c in counters:
+		if c["shop"] == shop_name:
+			return false
+	return true
+
+
+static func _record_counter(cfg: Dictionary, counters: Array[Dictionary], shop_name: String, facade: Transform3D) -> void:
+	var spec: Dictionary = cfg.get("shops", {}).get(shop_name, {})
+	counters.append({
+		"shop": shop_name,
+		"item": String(spec.get("counter", "")),
+		"hours": spec.get("hours", cfg.get("default_hours", [9, 18])),
+		"counter": facade * Vector3(-0.3, 1.0, StreetKit.SHOP_COUNTER_Z + 0.25),
+		"clerk": facade * Vector3(0, 0, StreetKit.SHOP_COUNTER_Z + 1.15),
+		"door": facade * Transform3D(Basis(), Vector3(0, 1.4, -0.03)),
+		"yaw": facade.basis.get_euler().y,
+	})
 
 
 static func _record_shop(shops: Array[Dictionary], shop_name: String, facade: Vector3, yaw: float) -> void:
