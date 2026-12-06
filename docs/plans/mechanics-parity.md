@@ -1,0 +1,579 @@
+# Roadmap: mechanical parity with the genre's benchmark
+
+Where Openville goes after Phase R, measured against Grand Theft Auto V (2013, story
+mode), with what Grand Theft Auto VI (2026) changed as a second layer. It continues
+`roadmap-a-d.md`: Phase R finishes first, and that file's items 8 to 18 are placed in
+the milestones below under their old numbers.
+
+The benchmark is for **rules and systems only**. Nothing from another game enters this
+repository: no names, characters, map, missions, brands, art, sound or code (see "Prior
+art" in `docs/DESIGN.md`). Numbers quoted from the benchmark are there to show how deep
+a system goes, not to be copied.
+
+## 1. What parity means here
+
+A player who knows the benchmark should find, for everything they try to do, a system
+that answers it with rules of comparable depth. That is a claim about **systems**, and
+it is scored row by row in section 3:
+
+| Score | Meaning |
+|---|---|
+| 0 | Absent. |
+| 1 | Present but shallow: one case, fixed numbers, or no interplay with other systems. |
+| 2 | Playable: the benchmark's rules for this system exist, are tested, saved, and work on keyboard, gamepad and touch. |
+| 3 | Deep: comparable variety, driven by data, and other systems react to it. |
+
+**Parity is every row at 2 or more, and the ten core rows (marked ●) at 3.** Today the
+card reads 32 of 186.
+
+## 2. What it does not mean
+
+Four things the benchmark has that no amount of systems work produces. Each has a
+substitute, and none is counted in the score.
+
+| The benchmark has | Why code can't match it | What Openville does instead |
+|---|---|---|
+| 69 story missions with voiced, motion-captured scenes | Authored by hundreds of people over years | Missions as data (5.1), subtitles and staged cameras, written per region by the community |
+| About 260 vehicles and dozens of weapons at launch | Each is modelled and tuned by hand | Classes as data with budgets and a validator; a handful per class to start |
+| 17 radio stations of licensed music | Licences | Stations as content folders of CC0 and community music (4.8) |
+| A hand-built map of about 75 km², no two streets alike | Art | A generated island (7.5 km² of land today) and regions anyone can add. Row 32 scores whether there are streets enough for a chase, not square kilometers |
+
+Also out of scope, as before: multiplayer, matching the benchmark's graphics, and a
+physics-driven character animation system. People here are thrown and fall by simple
+rules (R5), and get physical bodies only with Track A.
+
+## 3. The scorecard
+
+Benchmark facts are from the references at the end; "today" is `main` at 814b0d2,
+checked against the code. "To 2" names the milestone that gets the row to playable.
+A row scores the **system**, never a count of content: "land vehicles" is at 2 when
+classes exist as data with one vehicle in each, not when there are 260 of them.
+
+### On foot
+
+| # | System | Benchmark | Openville today | Now | To 2 |
+|---|---|---|---|---|---|
+| 1 ● | Moving | walk, sprint, jump, climb, vault, ladders, crouch | walk 4 m/s, run 8, jump, wade | 1 | M7 |
+| 2 | Health, stamina, armour | regen only up to 50%, five armour tiers, stamina drains health when spent | health regen to full, energy as stamina, no armour | 1 | M2 |
+| 3 | Falls and being hit | fall damage, ragdoll, hit by cars | a hard crash hurts the driver and a blast floors people; no fall damage, cars pass through people (R5 in progress) | 1 | M0 |
+| 4 | Cover | snap, peek, blind fire | none | 0 | M2 |
+| 5 | Stealth | stealth mode, takedowns, noise | none | 0 | M7 |
+| 6 | Swimming and diving | dive, about 15 s of breath plus skill, scuba | surface swimming, drowning | 1 | M7 |
+| 7 | Parachute | steer, brake, land | none | 0 | M8 |
+| 8 | Cameras | third person at several distances, first person, cinematic, aim | one third-person arm | 1 | M4 |
+| 9 | Skills | eight that grow by doing (175 m run = +1% stamina) | none | 0 | M9 |
+| 10 | A special ability | one per protagonist: slowed time on foot or at the wheel, a rage | none | 0 | M9 |
+
+### Combat
+
+| # | System | Benchmark | Openville today | Now | To 2 |
+|---|---|---|---|---|---|
+| 11 | Melee | punch, kick, dodge, counter, weapons | fists: 34 damage, people flee or fight back | 1 | M2 |
+| 12 ● | Firearms and aiming | free aim to full lock-on, eight weapon classes | none | 0 | M2 |
+| 13 | Weapon handling | ammo, attachments, a store, everything carried at once | none | 0 | M2 |
+| 14 | Armed opponents | shoot back, use cover, chase by car | none | 0 | M2 |
+| 15 | Shooting from vehicles | one-handed guns, thrown explosives | none | 0 | M4 |
+| 16 | Explosives and fire | grenades, sticky bombs, fuel trails that burn | cars burn and explode (7 m blast) | 1 | M2 |
+| 17 | Allies | crew who follow, ride along and shoot | none | 0 | M5 |
+
+### Police
+
+| # | System | Benchmark | Openville today | Now | To 2 |
+|---|---|---|---|---|---|
+| 18 ● | How a crime is noticed | line of sight, view cones, civilians phone it in | officer within 35 m with line of sight, or anyone within 20 m; 4 crimes and a red-light ticket | 1 | M3 |
+| 19 ● | What each star sends | cars, then helicopters and roadblocks at 3, tactical teams at 4 | 2 to 10 officers on foot and 2 patrol cars; officers hit back from three stars | 1 | M3 |
+| 20 ● | Search and escape | stars flash, cones on the radar, swap car or clothes, respray | 12 to 30 s out of sight; stars blink and officers show on the minimap; no cones, nothing to swap | 1 | M3 |
+| 21 | Busted and wasted | fees, ammo taken, car impounded | fine per star, hospital fee, clock moves on | 2 | M3 for 3 |
+| 22 | Places you may not be | base, airport, prison: stars on entry | none | 0 | M3 |
+
+### Vehicles
+
+| # | System | Benchmark | Openville today | Now | To 2 |
+|---|---|---|---|---|---|
+| 23 ● | Handling | mass, traction curve, drive bias, handbrake, gears | one scalar speed, grip only from wet roads | 1 | M4 |
+| 24 | Damage | body flexes, parts fall off, tyres burst, tanks leak | health, smoke, fire, explosion, wreck towed, flooding; none of the four | 1 | M4 |
+| 25 | Getting in | carjack, locked cars, broken windows, alarms, drivers who fight | walk up and take it; the driver vanishes (R6) | 1 | M0 |
+| 26 | Land vehicles | 20 classes: cars, bikes, bicycles, trucks, buses | hatchback, taxi, scooter, police car, minibus | 1 | M4 |
+| 27 | Boats and submarines | several classes, a submarine | one motorboat | 1 | M7 |
+| 28 | Aircraft | helicopters and planes with flight controls | none | 0 | M8 |
+| 29 | Being a passenger | taxis, trains you can ride | none | 0 | M4 |
+| 30 | In the car | radio wheel, horn, lights, roofs | horn, brake and turn lights, headlight, speedometer | 1 | M4 |
+| 31 | Workshop, garage, impound | upgrades, respray, stored cars | repair at a pump | 1 | M4 |
+
+### The world
+
+| # | System | Benchmark | Openville today | Now | To 2 |
+|---|---|---|---|---|---|
+| 32 ● | Scale | about 75 km², a city of districts | 7.5 km² of land; the city is 3×3 blocks, 250 m across with its edge | 1 | M1 |
+| 33 | Map and route | waypoints, a route drawn on the radar | minimap and phone map with blips; no waypoint, no route | 1 | M1 |
+| 34 | Interiors | homes, about 19 shops, bars, cinemas | 6 one-room shops, a motel room | 1 | M5 |
+| 35 | Time and weather | 48-minute day, 9 weathers that change grip | 24-minute day, dates, 5 weathers, wet roads | 2 | 6.6 for 3 |
+| 36 ● | People on the street | talk, film you, phone the police, fight back, flee | 24 walkers who cross on red, flee, and one in four fights back | 1 | M6 |
+| 37 | Drivers | lights, lane changes, road rage, give way to sirens | lanes, lights, turn signals, honking; no lane changes | 1 | M6 |
+| 38 | Density by place and hour | 12 two-hour slots per zone | fixed 24 people, 14 cars | 0 | M1 |
+| 39 | Emergency services | ambulance, fire truck | none | 0 | M6 |
+| 40 | Gangs and turf | about 10 gangs who defend their ground | none | 0 | M6 |
+| 41 | Animals | 31 kinds, some attack | none | 0 | M6 |
+| 42 | Under the sea | a sea floor worth exploring | sea floor exists, nothing on it | 0 | M7 |
+
+### Things to do
+
+| # | System | Benchmark | Openville today | Now | To 2 |
+|---|---|---|---|---|---|
+| 43 ● | Missions | checkpoints, retry, replay, medals | delivery jobs and taxi fares | 1 | M5 |
+| 44 ● | Heists | board, approach, crew cuts of 4 to 15%, setup errands | none | 0 | M5 |
+| 45 | Side stories | givers on the map with their own arcs | none | 0 | M5 |
+| 46 | Random events | 57 events of about 32 kinds | none | 0 | M6 |
+| 47 | More than one protagonist | three, switched at will | one | 0 | M9 |
+| 48 | Completion | collectibles, stunt jumps, a 100% list | none | 0 | M9 |
+| 49 | Races | street, off-road, sea, air | none | 0 | M9 |
+| 50 | Pastimes | golf, tennis, darts, triathlon, cinema | none | 0 | M9 |
+| 51 | Schools and ranges | flight school, shooting range | none | 0 | M9 |
+| 52 | Hunting | by photo and trophy | none | 0 | M6 |
+
+### Money
+
+| # | System | Benchmark | Openville today | Now | To 2 |
+|---|---|---|---|---|---|
+| 53 | Earning | missions, heists, side jobs | deliveries ($8 and up), taxi fares | 1 | M5 |
+| 54 | Robbery | stores, armoured vans | none | 0 | M5 |
+| 55 | Property | 23 properties with weekly income | none (R7 brings a home) | 0 | M5 |
+| 56 | Markets | two stock exchanges moved by events | none | 0 | M5 |
+| 57 | Shops | weapons, cars, clothes, hair, tattoos | food, three shirts, fuel | 1 | M5 |
+| 58 | Home | save, sleep, wardrobe, garage | motel: sleep and save | 1 | M0 |
+
+### Around the game
+
+| # | System | Benchmark | Openville today | Now | To 2 |
+|---|---|---|---|---|---|
+| 59 | Phone | calls, texts, web, camera, quick save | map and jobs | 1 | M5 |
+| 60 | Saving | autosave, quick save, several slots | one slot, F5, motel | 1 | M1 |
+| 61 | Menus and settings | pause, options, rebinding | none | 0 | M1 |
+| 62 | Radio and music | stations, a way to pick one, news that follows the story | none | 0 | M4 |
+
+**Total today: 32 of 186** (62 rows × 3). Zero in 32 rows, one in 28, two in 2.
+
+### The ten core rows at 3
+
+| # | Row | What 3 means | Lines |
+|---|---|---|---|
+| 1 | Moving | climb, vault, ladder, crouch, swim and dive chain without a stop | 7.1 to 7.3 |
+| 12 | Firearms and aiming | six classes as data, free and assisted aim, cover | 2.2, 2.5, 2.9 |
+| 18 | How a crime is noticed | sight, cones and phoned-in reports, from a table of crimes | 3.1 to 3.3 |
+| 19 | What each star sends | every star adds a kind of unit, not just a number | 3.4 to 3.7 |
+| 20 | Search and escape | a shown search you beat by hiding, swapping or respraying | 3.1, 3.2, 3.8 |
+| 23 | Handling | classes that feel different, slides, two wheels that lean | 4.1 to 4.3 |
+| 32 | Scale | a city of at least four districts, five minutes to cross on foot (1.2 km), streamed without a pause, and towns with people in them | 1.5, 1.6, 0.2 |
+| 36 | People on the street | they have something to do and react to what they see | 6.1, 6.2 |
+| 43 | Missions | checkpoints, retry, givers, staged scenes, replay | 5.1, 5.3, 5.4, 5.11 |
+| 44 | Heists | board, two approaches, a crew with cuts, setup errands | 5.5 to 5.7 |
+
+### Where Openville already goes past the benchmark
+
+Not scored, but worth keeping: fuel and gas stations, a calendar with opening hours,
+tickets for running a red light, a driving side per region, saves under 1 KB, play in a
+browser and on a phone, and every item, vehicle and region as a JSON file anyone can
+add.
+
+## 4. Approaches
+
+Three ways to climb the card.
+
+- **A. Breadth first**: take every row to 1 as fast as possible. Quick to show, but
+  each feature would be a special case built on today's limits (people who exist only
+  on a 3×3 grid, no way to find a route, one scalar for a car's motion), and most would
+  be rewritten.
+- **B. Foundations first**: replace the limits (navigation, bodies, handling,
+  animation, city scale), then build features. Months with nothing new to play, and a
+  foundation designed without its first user tends to be wrong.
+- **C. One loop at a time, foundations just in time** (chosen): order the work by what
+  a player does hour to hour (drive, commit a crime, be chased, escape, spend), take
+  one loop to playable before starting the next, and build each foundation as its own
+  PR immediately before the first feature that needs it. Every PR still changes
+  something you can play, and every foundation has a user to prove it.
+
+## 5. Data shapes first
+
+Eight shapes carry most of the card. Each is named with its first user, because that
+is what decides whether the shape is right. The number is the PR that builds it.
+
+| Shape | The one question it answers | First user | Replaces |
+|---|---|---|---|
+| **Nearby** (0.1) | who and what is near this point? | witnesses, the glow focus, traffic braking, R5's run-over lookup | scans of every node, per frame and per traffic car |
+| **Ways** (0.2) | how do I get from here to there, on foot or on wheels? | an officer going round water (left open by R4) | grid maths that only works on the 3×3 city |
+| **Actor** (0.3) | what is this person doing, and what may they do next? | the driver R6 pulls out of a car, who then walks away | separate scripts for pedestrian, officer, clerk; a carjacked driver who is deleted with the car |
+| **Hit volumes** (2.1) | what did this ray or blow touch? | a pistol shot | distance checks against people with no body |
+| **Description** (3.2) | what do the police know about who they are after? | losing a star by changing shirt unseen | police who always know where you are once seen |
+| **Handling** (4.1) | which way is this vehicle really moving? | the handbrake | one scalar speed along the nose |
+| **Objective** (5.1) | what must happen next, and what ends it? | today's delivery job and taxi fare, moved onto it | two hand-written job scripts |
+| **Scenario** (6.1) | what would someone be doing here at this hour? | a bench, a queue, a bus stop | walkers who only walk |
+
+### Choices without screens
+
+Pillar 2 stands: no inventory screens, no button prompts. Every new choice is made in
+the world, the way a vendor's goods are cycled today.
+
+| Choice | How it is made |
+|---|---|
+| Which weapon | the ones you wear are on your body; one key draws the next. The rest lie in an open trunk or locker and glow like any item |
+| What to buy in a workshop or gun store | the goods are on the wall or on the car; cycle them as at a vendor, the price is spoken |
+| Which radio station | one key turns the dial; the station names itself |
+| Heist approach and crew | a board on a wall you walk up to, with cards you move |
+| Skipping a ride or a scene | the phone, which is already the game's one screen |
+| Touch | six buttons today against about fifteen new verbs: line 1.2 makes the same few buttons mean what the moment offers |
+
+## 6. Milestones
+
+One line is one PR in the usual form: data shape named first, tests, a screenshot, a
+perf note, merged when CI is green, and the scorecard row updated in the same PR. A
+line marked ◆ is known to be several PRs. A line that turns out too big is split,
+never merged half-working. Each milestone ends with one test that plays its whole loop
+headless, and a two-minute checklist to play by hand. A phone app ships with the first
+thing that needs it, not as a milestone of its own.
+
+### M0 · Real-world logic (Phase R, in progress)
+
+- R5 `feat(people): hits and injuries` (in progress): falls hurt, cars throw people,
+  a rider is thrown off; running someone over in front of a witness is a crime.
+- 0.1 `refactor(world): who is near`: a grid of people, vehicles and things you can
+  use; every "who is around here" lookup goes through it.
+- 0.2 `feat(world): one way-finding graph`: sidewalks, crossings, country roads,
+  bridges and piers as one graph for feet and one for wheels. Officers go round water,
+  and people and patrol cars leave the 3×3 grid for the towns.
+- 0.3 `feat(people): one kind of person`: pedestrian, officer, clerk, driver and
+  passenger become roles of one actor, so a driver can get out and walk away.
+- R6 `feat(vehicles): doors`: pull the driver out (who may fight, flee or lock up);
+  locked cars, broken windows, alarms. It comes after 0.3 because it is that shape's
+  first user: today the driver is deleted with the car (decision 9).
+- R7 `feat(buildings): homes`: a home of your own; homes you can break into.
+- R8 `feat(world): street life`: more building variety and street props.
+
+Loop test: hit a pedestrian, lose the officer who saw it by crossing a river he has
+to go round, pull a driver out of a car.
+
+### M1 · A city worth the name
+
+- 1.1 `feat(ui): front end`: title, pause, settings (quality, volume, language, keys),
+  camera on the right stick, every action reachable on a gamepad.
+- 1.2 `feat(ui): controls by context`: on foot, at the wheel and armed, the same few
+  buttons mean what the moment offers; on touch they change their icons.
+- 1.3 `feat(save): slots, versions and autosave`: stable keys in place of spawn
+  indices, a migration per version, several slots, the wanted level saved.
+- 1.4 `perf(people): a person is one draw`: a person is about fourteen meshes today;
+  merged or instanced, so that more people fit the budget in section 8.
+- 1.5 ◆ `feat(city): districts`: the city is built and streamed block by block like
+  terrain tiles, and Bayport grows from 3×3 to 12×12 blocks (720 m across with its
+  edge) in named districts with their own buildings. Grown in steps (decision 5).
+- 1.6 `feat(world): population by place and hour`: how many people and cars, and
+  which, from a table per district and two-hour slot and per quality tier; they appear
+  ahead of you and retire behind.
+- 1.7 `feat(map): a waypoint and a route`: mark a place on the phone's map; the route
+  is drawn on the minimap from the graph of 0.2.
+
+Loop test: walk from the harbour to a town on the route the map draws, at night and at
+noon, and count who you meet.
+
+### M2 · Guns (roadmap item 8, grown up)
+
+- 2.1 `feat(combat): bodies that can be hit`: head, torso and limbs on a layer only
+  queries see, at no cost for people who are asleep.
+- 2.2 `feat(combat): aiming`: an over-the-shoulder camera and a reticle; free aim on a
+  mouse, assisted on gamepad and touch.
+- 2.3 `feat(combat): pistol, ammunition and the gun store` (item 8).
+- 2.4 `feat(combat): what you can carry`: two sidearms and two long guns worn where
+  everyone can see them; the rest in a car's trunk or a locker at home (decision 1).
+- 2.5 `feat(combat): weapon classes as data`: melee weapons, SMG, shotgun, rifle,
+  sniper, thrown; recoil, spread, reload and range in JSON, checked by the validator.
+- 2.6 `feat(people): under fire`: people react to a drawn gun (hands up, run, phone
+  it in), and someone shot goes down and stays down (decision 2).
+- 2.7 `feat(combat): people who shoot back`: armed people aim, take cover, press
+  forward and run when hurt.
+- 2.8 `feat(police): armed response`: arrest at gunpoint at one star, fire at three;
+  body armour for you in tiers.
+- 2.9 `feat(combat): cover`: crouch, snap to cover, peek, fire blind. The crouch pose
+  is built here.
+- 2.10 `feat(combat): shooting from the saddle`: one-handed guns from a scooter,
+  where the rider is in the open. From a car it waits for 4.4.
+- 2.11 `feat(vehicles): bullets and cars`: tyres burst (open since R2), a holed tank
+  leaks and the trail burns, glass breaks.
+- 2.12 `feat(combat): fists grown up`: dodge, counter, a blow from behind.
+
+Loop test: buy a pistol, be shot at from cover, shoot out a tyre.
+
+### M3 · The chase
+
+The benchmark's signature is police who work by line of sight and a hide-and-seek
+phase. This milestone takes rows 18 to 20 to 3.
+
+- 3.1 `feat(police): cones and the search`: officers have a view cone drawn on the
+  minimap; out of sight, the search runs around a marker where you were last seen.
+- 3.2 `feat(police): a description, not a homing signal`: the police look for what
+  was seen (your shirt, your vehicle and its colour). Change either unseen and the
+  search loses a star.
+- 3.3 `feat(crime): crimes as data`: heat, who can report it and how; adds stealing a
+  parked car, damage, shoplifting, trespass, speeding past a patrol, gunfire. A
+  civilian phones it in after a delay you can interrupt.
+- 3.4 `feat(police): roadblocks`: more cars at two stars; at three, cars parked across
+  the road ahead of you and spike strips (flat tyres from 2.11).
+- 3.5 `feat(police): an eye in the sky`: at three stars a helicopter circles where you
+  were last seen with a searchlight and a wide cone. It is flown by rule, with no
+  flight model; 8.1 gives it one.
+- 3.6 `feat(police): tactical teams`: at four stars, vans (one new vehicle file) that
+  bring armoured teams who use 2.7.
+- 3.7 `feat(police): five stars` (item 11, decision 4).
+- 3.8 `feat(vehicles): paint shop`: a respray nobody saw clears the car's description.
+- 3.9 `feat(world): places you may not be`: zones in region data that cost stars to
+  enter; a fenced base is built as the first. An airport apron joins with 8.2.
+- 3.10 `feat(police): what a bust costs`: ammunition and armour taken.
+- 3.11 `feat(police): the law off the streets`: patrol boats, patrols in towns and on
+  the highways.
+
+Loop test: three stars downtown, a roadblock run, a car swap in an alley, clear.
+
+### M4 · Cars worth stealing
+
+- 4.1 ◆ `feat(vehicles): handling`: velocity as a vector with grip per axle; mass,
+  drive bias, a traction curve, the handbrake, slides on wet roads; a handling block
+  in the vehicle's JSON. Every existing test about speed must still hold.
+- 4.2 `feat(vehicles): classes as data`: sedan, sports, SUV, pickup, van, truck, bus,
+  with a traffic mix per district.
+- 4.3 `feat(vehicles): two wheels`: motorbike and bicycle; lean, wheelie, pedalling
+  costs energy.
+- 4.4 ◆ `feat(vehicles): seats and passengers`: whoever is in a car is drawn in their
+  seat; ride a taxi (hail one, or a taxi app; pay on arrival; skip the ride) and a
+  bus; shoot from a car's window.
+- 4.5 `feat(vehicles): damage you can see`: bumpers and panels come off, wheels break.
+- 4.6 `feat(vehicles): the workshop`: engine, brakes and armour as parts in data.
+- 4.7 ◆ `feat(vehicles): yours`: buy one (a dealer app), keep it in a garage, and buy
+  it back from the impound after a bust.
+- 4.8 `feat(audio): radio`: stations as content folders, a dial, news lines that
+  follow what you did; volume per kind of sound.
+- 4.9 `feat(camera): more ways to look`: first person on foot and at the wheel, a
+  cinematic camera, a look behind.
+- 4.10 `feat(vehicles): work trucks`: a tow truck with a hook; trailers.
+
+Loop test: steal a sports car, slide it round a wet corner on the handbrake, respray
+it, park it at home.
+
+### M5 · Jobs with a plan
+
+- 5.1 `feat(missions): objectives as data`: a mission is a JSON file of steps, each
+  with a trigger, a goal and what fails it; checkpoints, retry, a skip after three
+  failures. The delivery job and the taxi fare move onto it first.
+- 5.2 `feat(crime): robberies` (item 9): aim at the clerk, the register empties, the
+  clerk remembers you; armoured vans.
+- 5.3 `feat(missions): people with work for you`: givers on the map and story arcs as
+  region content.
+- 5.4 `feat(missions): staged scenes`: a scene is camera moves, places to stand and
+  subtitles, in data.
+- 5.5 `feat(buildings): interiors as data`: rooms, doors and what stands in them from
+  JSON; a bank is the first.
+- 5.6 `feat(people): allies`: people on your side who follow, ride along, shoot and
+  wait with the car.
+- 5.7 ◆ `feat(crime): heists` (item 10): a board with two approaches, a crew chosen
+  by skill and cut, setup errands, the job, the split.
+- 5.8 `feat(economy): property`: businesses bought for a weekly income, some with
+  jobs of their own.
+- 5.9 `feat(economy): the market`: a local, seeded stock market moved by what happens
+  in the world.
+- 5.10 `feat(phone): calls, messages and a camera`.
+- 5.11 `feat(missions): replay and medals`: play one again against optional goals.
+
+Loop test: a three-step heist from the board to the split, failed once on purpose and
+resumed from its checkpoint.
+
+### M6 · A city that answers back
+
+- 6.1 `feat(people): something to do`: scenarios as data (sit, queue, talk, smoke,
+  sweep) by district and hour.
+- 6.2 `feat(people): they noticed`: reactions as data (film it, phone it in, shout,
+  fight as a group, run from sirens).
+- 6.3 `feat(traffic): drivers`: lane changes, overtaking, giving way to sirens, road
+  rage, a driver who flees.
+- 6.4 `feat(world): emergency services`: an ambulance for the hurt, a fire truck for
+  fires.
+- 6.5 `feat(world): random events` (item 12): twelve kinds to start, as objectives
+  with a blue or red dot.
+- 6.6 `feat(world): events calendar` (item 13): festivals and markets on dates, in
+  their season and weather.
+- 6.7 `feat(world): factions`: gangs with turf who stand up for their own; a standing
+  with each.
+- 6.8 `feat(world): wildlife`: animals in the hills, some that run and some that
+  don't.
+- 6.9 `feat(life): hunting`.
+- 6.10 `feat(buildings): more doors open`: bar, cinema, station, on 5.5.
+
+Loop test: a fender-bender event with bystanders filming, an ambulance, and a driver
+who gets out to argue.
+
+### M7 · Up, down and under
+
+- 7.1 `feat(people): climbing`: vault, climb a ledge, ladders (the pier ladders R4
+  left open).
+- 7.2 `feat(people): stealth`: noise, sight, a takedown from behind.
+- 7.3 `feat(world): under the surface`: diving, breath, and things on the sea floor
+  worth going down for.
+- 7.4 `feat(vehicles): more boats`: classes, a jet ski, a submarine.
+- 7.5 `feat(world): a railway`: track laid by the road network's rules, stations in
+  the city and the towns.
+- 7.6 `feat(world): trains you can ride`.
+
+Loop test: climb onto a roof, drop to a ledge unseen, dive off a pier to a wreck.
+
+### M8 · Air
+
+- 8.1 ◆ `feat(vehicles): helicopters`: a flight model; the spotter of 3.5 flies by it.
+- 8.2 ◆ `feat(vehicles): planes`: an airfield, landing gear, turbulence; its apron
+  becomes a restricted zone.
+- 8.3 `feat(people): parachute`.
+- 8.4 `feat(missions): flight school`.
+
+Loop test: take off, fly under a bridge, jump, land by parachute on the pier.
+
+### M9 · Things to be good at
+
+- 9.1 `feat(people): skills that grow by doing`: stamina by distance, strength by
+  blows landed, driving, flying, shooting, breath.
+- 9.2 `feat(people): a special ability`: time slowed for a few seconds, on foot or at
+  the wheel, refilled by playing well.
+- 9.3 `feat(missions): races`: street, off-road, sea and air, as objectives.
+- 9.4 `feat(missions): shooting range`: medals per weapon class.
+- 9.5 ◆ `feat(life): pastimes`: one per PR, starting with those made of verbs that
+  exist (a triathlon is swim, cycle, run; darts is aiming; fishing is carry and use).
+- 9.6 `feat(world): things to find`: collectibles, stunt jumps, a completion list.
+- 9.7 `feat(tools): cheats`.
+- 9.8 `feat(tools): director mode`: set the hour, the weather, the density, who you
+  are.
+- 9.9 `feat(tools): replays`.
+- 9.10 ◆ `feat(people): a second protagonist`: switch to them; the one you left goes
+  on with their day (decision 3).
+
+Loop test: win a race, switch protagonist, find the first one where their day took
+them.
+
+### Track A · Models and animation (items 14 and 15)
+
+Runs beside the milestones from M2 on, since it changes how things look and not what
+the rules are. Cover (2.9) and climbing (7.1) read far better with it.
+
+- A1 `feat(models): .glb support with polygon budgets` (item 14).
+- A2 ◆ `feat(people): character models and animations` (item 15).
+- A3 `feat(people): bodies that fall`: physical limbs in place of R5's simple throw.
+- A4 `feat(economy): looks`: clothes by part, hair.
+
+### Track C · Community (items 16 to 18)
+
+- C1 `docs: contributing guide and templates` (item 16).
+- C2 `feat(tools): OpenStreetMap import` (item 17).
+- C3 `feat(save): world export and import` (item 18).
+- C4 `docs: writing missions and scenarios`, once 5.1 and 6.1 exist.
+
+**Size.** 96 lines here, and the 10 marked ◆ are several PRs each. Phase R so far ran at
+about three lines per working session, so this is on the order of 150 PRs. That is an
+extrapolation, not a schedule.
+
+## 7. The second layer: what GTA VI changed
+
+Released 19 November 2026. What follows is from press coverage and one full review,
+not from playing it, and is marked where thin. Several of its changes point the way
+Openville's pillars already do, so where its rule is the better target it is the one
+planned above.
+
+| Reported in GTA VI | Here | Where |
+|---|---|---|
+| Police work from a description built from witnesses, cameras and alarms; changing clothes or car drops leads | planned as the default design | 3.2, 3.3 |
+| Limited weapons on the body, the rest in a trunk or locker (the count of two long guns and two pistols is from preview coverage only) | planned; it is pillar 2, "one thing in your hands, visible" | 2.4 |
+| Fuel as a resource | already here since Phase B | – |
+| Phone apps in place of websites | already the direction | 4.4, 4.7 |
+| Car theft gated by the car's security | R6 starts it | R6 |
+| Stores and banks robbed without a mission, with cooldowns | planned | 5.2 |
+| 15 save slots and an autosave | planned | 1.3 |
+| Two protagonists who can act together: the partner drives, covers you or waits with the car | switching is planned; acting together is a stretch on top of allies | 9.10, 5.6 |
+| A criminal reputation that changes how people react | stretch | 6.7 |
+| Weather that differs by district | stretch; `Weather` is one state today | – |
+| About 600,000 pedestrian animations | not matchable; see section 2 | – |
+
+## 8. Budgets
+
+Pillar 5 stays: a MacBook Air M1 at 60 frames a second on High, a browser or a
+mid-range phone at 30 on Low. A feature that can't fit degrades on Low (fewer people,
+shorter sight) before the platform is dropped. Each PR's perf note is checked against
+these, measured alone.
+
+| | Today | Budget at parity |
+|---|---|---|
+| People awake around you | 24 on every tier | 60 on High; on Low 20 until a person is one draw (1.4), then 30 |
+| Vehicles moving around you | 22 | 40 on High, 20 on Low |
+| Draw calls, the fixed street shots | 1,515 and 2,009 | at most 2,500 |
+| Player's own physics step | about 150 µs | at most 250 µs |
+| A driven car's physics step | about 200 µs | at most 400 µs |
+| Everyone else's thinking, per frame | not measured | measured in 0.1, budgeted there |
+| The web build's download | not measured | measured in 1.1, budgeted before radio (4.8) and models (A1) add to it |
+| Save file | under 1 KB | under 50 KB |
+
+Two of these are honest blanks: nobody has yet timed all the people and traffic
+together for a frame, or weighed the web build. The first PR that touches each fills
+it in.
+
+## 9. Decisions taken by default
+
+The work does not wait on these, but each can be overturned before the PR named.
+
+1. **Weapons are carried visibly and limited** (2.4), not all at once in a wheel. It
+   follows pillar 2 and is where the genre went.
+2. **Someone shot goes down and stays down until nobody is looking**, then is gone;
+   an ambulance may come first (6.4). No blood, as the design rules say.
+3. **One protagonist until M9.** Missions are written for one player character; a
+   second you can switch to is the last line of the plan (9.10), and parity needs it.
+4. **Five stars brings the military**, as item 11 says, although the benchmark never
+   sends it.
+5. **The city grows in steps** (1.5): 6×6, then 12×12 blocks, each with a perf note;
+   core row 32 needs a further step to about 24×24 (1.3 km). Streets off the grid are
+   a later question.
+6. **Not planned**: strip clubs, sex work and drug dealing as activities. Bars are
+   fine.
+7. **Multiplayer stays out**, as in `roadmap-a-d.md`.
+8. **Order of M3 and M4** can swap: the chase first if crime is the priority, cars
+   first if driving feel is.
+9. **R6 moves behind three foundation lines** (0.1 to 0.3). Phase R's order was R5,
+   R6, R7, R8; building doors on a driver who is deleted with the car would be built
+   twice.
+
+## 10. How progress is measured
+
+- The scorecard in section 3 is edited by the PR that moves a row, with the test that
+  justifies the new score.
+- A milestone is done when its loop test passes in CI and every row it names reads 2.
+- The total is the one number: 32 of 186 today. Every row at 2 is 124, and the ten
+  core rows at 3 make parity 134 or more.
+
+## References
+
+Benchmark facts were gathered on 2026-12-06 from pages that were read, not from
+memory. The main fan wiki and most review sites refused automated reading, so most
+come from the independent gta.wiki and Wikipedia; treat a single number as
+approximate.
+
+- GTA V overview, editions, radio: https://en.wikipedia.org/wiki/Grand_Theft_Auto_V
+- Wanted level: https://gta.wiki/w/Wanted_Level_in_GTA_V
+- Skills: https://gta.wiki/w/Skills_in_GTA_V
+- Health and armour: https://gta.wiki/w/Health, https://gta.wiki/w/Body_Armor
+- Weapons, weapon wheel, stores: https://gta.wiki/w/Weapons_in_GTA_V,
+  https://gta.wiki/w/Weapon_Wheel, https://gta.wiki/w/Ammu-Nation_(HD_Universe)
+- Cover, drive-by: https://gta.wiki/w/Cover_System, https://gta.wiki/w/Drive-By_Shooting
+- Vehicles and handling fields: https://gta.wiki/w/Vehicles_in_GTA_V,
+  https://gtamods.com/wiki/Handling.meta
+- Vehicle damage: https://www.grandtheftwiki.com/Vehicle_Damage
+- Pedestrians, wildlife, gangs: https://gta.wiki/w/Pedestrians, https://gta.wiki/w/Wildlife,
+  https://gta.wiki/w/Gangs_in_GTA_V
+- Population by time slot: https://red-ita.gitbook.io/learn-more/popcycle.dat
+- Missions, heists, crew: https://gta.wiki/w/Missions_in_GTA_V,
+  https://gta.wiki/w/Heists_in_GTA_V, https://gta.wiki/w/Heist_Crew_Members_in_GTA_V
+- Side missions, random events, completion: https://gta.wiki/w/Strangers_and_Freaks_in_GTA_V,
+  https://gta.wiki/w/Random_Events_in_GTA_V, https://gta.wiki/w/100%25_Completion_in_GTA_V
+- Properties, robberies, time, weather: https://gta.wiki/w/Properties_in_GTA_V,
+  https://gta.wiki/w/Robberies, https://gta.wiki/w/Time, https://gta.wiki/w/Weather
+- GTA VI: https://en.wikipedia.org/wiki/Grand_Theft_Auto_VI,
+  https://www.thegamer.com/grand-theft-auto-6-review/,
+  https://www.gamesradar.com/games/grand-theft-auto/gta-6-wanted-system-goes-up-to-6-stars-and-lets-police-track-your-face-your-clothes-and-your-car/,
+  https://www.engadget.com/2322564/gta-6-wanted-level-star-system-details/
