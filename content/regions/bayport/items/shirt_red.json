@@ -1,0 +1,40 @@
+{
+	"id": "bayport.shirt_red",
+	"name": {
+		"en": "Red T-shirt",
+		"id": "Kaos Merah"
+	},
+	"model": {
+		"parts": [
+			{
+				"type": "box",
+				"size": [
+					0.4,
+					0.04,
+					0.3
+				],
+				"color": "red",
+				"offset": [
+					0,
+					0.02,
+					0
+				],
+				"material": "cloth"
+			}
+		]
+	},
+	"tags": [
+		"pickable",
+		"wearable"
+	],
+	"effects": {
+		"outfit": {
+			"shirt": "red"
+		}
+	},
+	"economy": {
+		"price": 12
+	},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

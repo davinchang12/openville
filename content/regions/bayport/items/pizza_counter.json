@@ -1,0 +1,41 @@
+{
+	"id": "bayport.pizza_counter",
+	"name": {
+		"en": "Pizza counter",
+		"id": "Konter pizza"
+	},
+	"model": {
+		"parts": [
+			{
+				"type": "box",
+				"size": [
+					0.35,
+					0.06,
+					0.3
+				],
+				"color": "dark",
+				"offset": [
+					0,
+					0.03,
+					0
+				],
+				"material": "plastic"
+			}
+		]
+	},
+	"tags": [
+		"vendor"
+	],
+	"vendor": {
+		"sells": [
+			"bayport.pizza_slice",
+			"bayport.soda"
+		],
+		"speaker": {
+			"en": "Pizza cook",
+			"id": "Tukang pizza"
+		}
+	},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

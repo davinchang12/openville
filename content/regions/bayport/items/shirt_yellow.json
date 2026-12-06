@@ -1,0 +1,40 @@
+{
+	"id": "bayport.shirt_yellow",
+	"name": {
+		"en": "Yellow T-shirt",
+		"id": "Kaos Kuning"
+	},
+	"model": {
+		"parts": [
+			{
+				"type": "box",
+				"size": [
+					0.4,
+					0.04,
+					0.3
+				],
+				"color": "yellow",
+				"offset": [
+					0,
+					0.02,
+					0
+				],
+				"material": "cloth"
+			}
+		]
+	},
+	"tags": [
+		"pickable",
+		"wearable"
+	],
+	"effects": {
+		"outfit": {
+			"shirt": "yellow"
+		}
+	},
+	"economy": {
+		"price": 12
+	},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

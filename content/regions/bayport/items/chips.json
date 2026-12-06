@@ -1,0 +1,38 @@
+{
+	"id": "bayport.chips",
+	"name": {
+		"en": "Chips",
+		"id": "Keripik"
+	},
+	"model": {
+		"parts": [
+			{
+				"type": "box",
+				"size": [
+					0.16,
+					0.22,
+					0.06
+				],
+				"color": "orange",
+				"offset": [
+					0,
+					0.11,
+					0
+				],
+				"material": "plastic"
+			}
+		]
+	},
+	"tags": [
+		"pickable",
+		"edible"
+	],
+	"effects": {
+		"energy": 12
+	},
+	"economy": {
+		"price": 2
+	},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

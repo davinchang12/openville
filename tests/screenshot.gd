@@ -181,6 +181,25 @@ func _world_shots(main: Node) -> void:
 		main.weather.wet = 0.0
 		main.day_night.set_time(17.0)
 		await _wait(5)
+	# 08s: inside the corner deli at noon.
+	if main.get("shop_counters"):
+		for c in main.shop_counters:
+			if c["shop"] == "CORNER DELI":
+				main.day_night.set_time(12.0)
+				main.update_shops()
+				var door: Transform3D = c["door"]
+				main.player.global_position = door.origin - door.basis.z * 4.0 - Vector3(0, 1.1, 0)
+				var cam0 := Camera3D.new()
+				main.add_child(cam0)
+				cam0.global_position = door.origin + door.basis.z * 0.6 + Vector3(0, 0.3, 0)
+				cam0.look_at(c["clerk"] + Vector3(0, 1.2, 0))
+				cam0.make_current()
+				await _wait(15)
+				await _shot("08s_shop_inside")
+				cam0.queue_free()
+				main.camera_rig.get_child(0).get_child(0).make_current()
+				main.day_night.set_time(17.0)
+				main.update_shops()
 	main.phone.toggle()
 	main.phone._show("map")
 	await _wait(10)
