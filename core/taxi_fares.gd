@@ -72,6 +72,9 @@ func _hail(taxi: Node3D) -> void:
 	var options: Array[Node3D] = []
 	for npc in get_tree().get_nodes_in_group("npc"):
 		var d := _flat(npc.global_position, taxi.global_position)
+		# Calm passers-by only: not officers, nobody fleeing, fighting or knocked down.
+		if npc.is_in_group("police") or npc.get("state") != "walk":
+			continue
 		if npc.visible and not npc.is_crossing() and d > HAIL_RANGE.x and d < HAIL_RANGE.y:
 			options.append(npc)
 	if options.is_empty():

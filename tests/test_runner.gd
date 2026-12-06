@@ -911,7 +911,9 @@ func _run() -> void:
 		cab.global_position = hailer.global_position + Vector3(0, 0.8, 0)
 		cab.speed = 0.0
 		await frames(30)
-		check(fares.state == fares.State.RIDING and not hailer.visible and fares.destination != null, "pulling up beside them, the passenger gets in and says where to (%s)" % [said[-1][1] if said.size() > 0 else ""])
+		check(fares.state == fares.State.RIDING and not hailer.visible and fares.destination != null, "pulling up beside them, the passenger gets in and says where to (%s; state %d, %.1f m away, %.1f m/s)" % [
+			said[-1][1] if said.size() > 0 else "", fares.state, Vector2(cab.global_position.x - hailer.global_position.x, cab.global_position.z - hailer.global_position.z).length(), cab.speed])
+	if hailer and fares.destination != null:
 		var fare_due: int = fares.fare
 		var drop_at: Vector3 = fares.destination.global_position
 		money_before = GameState.money
