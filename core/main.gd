@@ -321,6 +321,18 @@ func _build_shop_doors() -> void:
 		day_night.hour_changed.connect(func(_h: int) -> void: update_shops())
 
 
+## A night's sleep (a motel room): the clock jumps to the given hour of the next morning,
+## energy is full again, and the game is saved.
+func sleep_until(hour: float) -> void:
+	if day_night.time_of_day >= hour:
+		day_night.day += 1
+	day_night.set_time(hour)
+	GameState.restore_energy(GameState.MAX_ENERGY)
+	update_shops()
+	save_game()
+	GameState.notify(Content.t("slept", [day_night.clock_text()]))
+
+
 ## Opens and closes the walk-in shops by the clock.
 func update_shops() -> void:
 	if day_night == null:

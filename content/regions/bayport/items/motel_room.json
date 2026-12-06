@@ -1,0 +1,38 @@
+{
+	"id": "bayport.motel_room",
+	"name": {
+		"en": "Room for the night",
+		"id": "Kamar semalam"
+	},
+	"model": {
+		"parts": [
+			{
+				"type": "box",
+				"size": [
+					0.08,
+					0.02,
+					0.05
+				],
+				"color": "yellow",
+				"offset": [
+					0,
+					0.01,
+					0
+				],
+				"material": "metal"
+			}
+		]
+	},
+	"tags": [
+		"pickable",
+		"sleep"
+	],
+	"effects": {
+		"sleep_until": 8
+	},
+	"economy": {
+		"price": 40
+	},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

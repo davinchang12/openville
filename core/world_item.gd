@@ -145,7 +145,8 @@ func _buy(_player: Node) -> void:
 	var price := int(product.get("economy", {}).get("price", 0))
 	var edible: bool = "edible" in product.get("tags", [])
 	var wearable: bool = "wearable" in product.get("tags", [])
-	if not edible and not wearable and GameState.carrying != "":
+	var sleep: bool = "sleep" in product.get("tags", [])
+	if not edible and not wearable and not sleep and GameState.carrying != "":
 		return  # Hands are full.
 	if not GameState.try_spend(price):
 		GameState.say(_speaker(), Content.t("vendor_short"))
@@ -155,6 +156,8 @@ func _buy(_player: Node) -> void:
 		_consume(product)
 	elif wearable:
 		GameState.wear(String(product["effects"]["outfit"]["shirt"]))
+	elif sleep:
+		get_tree().get_first_node_in_group("world_root").sleep_until(float(product["effects"]["sleep_until"]))
 	else:
 		GameState.carry(product_id)
 

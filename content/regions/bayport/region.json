@@ -99,6 +99,7 @@
 				"CORNER DELI",
 				"PHARMACY",
 				"LAUNDROMAT",
+				"MOTEL",
 				"PIZZA SLICE",
 				"HARDWARE",
 				"BARBER SHOP",
@@ -166,6 +167,14 @@
 					19
 				],
 				"counter": "bayport.thrift_counter"
+			},
+			"MOTEL": {
+				"walk_in": true,
+				"hours": [
+					0,
+					24
+				],
+				"counter": "bayport.motel_desk"
 			}
 		}
 	},

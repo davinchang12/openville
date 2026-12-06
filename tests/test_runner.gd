@@ -707,7 +707,7 @@ func _run() -> void:
 
 	print("== Shops ==")
 	var walk_ins: Array = _main.shop_counters
-	check(walk_ins.size() == 5, "five shops you can walk into (%s)" % ", ".join(walk_ins.map(func(c): return c["shop"])))
+	check(walk_ins.size() == 6, "six shops you can walk into (%s)" % ", ".join(walk_ins.map(func(c): return c["shop"])))
 	var deli: Dictionary = walk_ins.filter(func(c): return c["shop"] == "CORNER DELI")[0]
 	var market: Dictionary = walk_ins.filter(func(c): return c["shop"] == "24H MARKET")[0]
 	var deli_till: Node3D = _main._find_by_key("shop:CORNER DELI")
@@ -748,6 +748,26 @@ func _run() -> void:
 		thrift_till.interact(player)
 		await frames(2)
 	check(GameState.outfit == "red" and player._model.shirt == "red" and GameState.money == money_before - 12, "buying a red T-shirt puts it on (-$12)")
+
+	print("== Motel ==")
+	var desk: Node3D = _main._find_by_key("shop:MOTEL")
+	check(desk != null, "Bayport has a motel with a night clerk")
+	if desk:
+		_main.day_night.set_time(22.0)
+		var night_before: int = _main.day_night.day
+		GameState.energy = 20.0
+		GameState.money = 100
+		player.global_position = desk.global_position - (walk_ins.filter(func(c): return c["shop"] == "MOTEL")[0]["door"] as Transform3D).basis.z * 1.2
+		player.global_position.y = 0.3
+		await frames(10)
+		player.update_focus()
+		if player.focus == desk:
+			desk.interact(player)
+		await frames(2)
+		check(_main.day_night.day == night_before + 1 and absf(_main.day_night.time_of_day - 8.0) < 0.05 and GameState.energy >= GameState.MAX_ENERGY - 0.1 and GameState.money == 60, "a room for the night: $40, wake at 8:00 the next day, rested (%s %s)" % [_main.day_night.date_text(), _main.day_night.clock_text()])
+		check(not GameState.read_save().is_empty() and int(GameState.read_save().get("day", -1)) == _main.day_night.day, "and the game is saved")
+		_main.day_night.set_time(12.0)
+		_main.update_shops()
 
 	print("== Taxi fares ==")
 	var cab := _first_vehicle("bayport.taxi")
