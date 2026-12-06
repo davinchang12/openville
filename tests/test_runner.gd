@@ -376,6 +376,150 @@ func _run() -> void:
 			hw_far += 1
 	check(hw_far == 0, "cars far behind the player are dropped")
 
+	print("== Who is near ==")
+	# A group of its own, scattered over cell edges and both signs of both axes.
+	var near_rng := RandomNumberGenerator.new()
+	near_rng.seed = 11
+	var near_all: Array[Node3D] = []
+	for i in 240:
+		var near_dot := Node3D.new()
+		add_child(near_dot)
+		near_dot.global_position = Vector3(near_rng.randf_range(-130, 130), near_rng.randf_range(0, 20), near_rng.randf_range(-130, 130))
+		if i < 40:
+			near_dot.global_position = Vector3(Nearby.CELL * near_rng.randi_range(-4, 4), 0, Nearby.CELL * near_rng.randi_range(-4, 4))  # on a cell's corner
+		near_dot.add_to_group("near_test")
+		near_all.append(near_dot)
+	await frames(2)
+	var near_drawn: int = Nearby.rebuilds
+	var near_asked: int = Nearby.lookups
+	var near_missing := 0
+	var near_within := 0
+	var near_looked_at := 0
+	for i in 300:
+		var near_at := Vector3(near_rng.randf_range(-140, 140), near_rng.randf_range(-5, 30), near_rng.randf_range(-140, 140))
+		var near_radius := near_rng.randf_range(0.2, 40.0)
+		var near_answer := Nearby.around("near_test", near_at, near_radius)
+		near_looked_at += near_answer.size()
+		for dot in near_all:
+			if Vector2(dot.global_position.x - near_at.x, dot.global_position.z - near_at.z).length() <= near_radius:
+				near_within += 1
+				near_missing += 0 if near_answer.has(dot) else 1
+	check(near_missing == 0 and near_within > 1000, "around: nobody within the radius is left out, at 300 points (%d of %d missing)" % [near_missing, near_within])
+	check(near_looked_at < 300 * 240 / 4, "and it hands back a part of the group, not the group (%.0f of 240 a question)" % (near_looked_at / 300.0))
+	near_missing = 0
+	near_within = 0
+	for i in 300:
+		var near_from := Vector3(near_rng.randf_range(-140, 140), 0, near_rng.randf_range(-140, 140))
+		var near_to := near_from + Vector3(near_rng.randf_range(-30, 30), 0, near_rng.randf_range(-30, 30))
+		var near_width := near_rng.randf_range(0.2, 6.0)
+		var near_answer := Nearby.along("near_test", near_from, near_to, near_width)
+		for dot in near_all:
+			var near_flat := Vector3(dot.global_position.x, 0, dot.global_position.z)
+			if Geometry3D.get_closest_point_to_segment(near_flat, near_from, near_to).distance_to(near_flat) <= near_width:
+				near_within += 1
+				near_missing += 0 if near_answer.has(dot) else 1
+	check(near_missing == 0 and near_within > 100, "along: nobody within the width of the line is left out, on 300 lines (%d of %d missing)" % [near_missing, near_within])
+	check(Nearby.rebuilds == near_drawn + 1 and Nearby.lookups == near_asked + 600, "600 questions in one step draw the group up once (%d)" % (Nearby.rebuilds - near_drawn))
+	# The strip a traffic car asks about, on the flat and nose up or down a hill: whoever
+	# its own test would brake for is in the answer.
+	var near_car_script: GDScript = load("res://core/traffic_car.gd")
+	near_missing = 0
+	near_within = 0
+	var near_steep := 0
+	for i in 3000:
+		var near_origin := Vector3(near_rng.randf_range(-120, 120), 0, near_rng.randf_range(-120, 120))
+		var near_pitch := near_rng.randf_range(-0.9, 0.9) if i % 2 == 0 else 0.0
+		var near_forward := Vector3(0, 0, -1).rotated(Vector3.RIGHT, near_pitch).rotated(Vector3.UP, near_rng.randf_range(0, TAU))
+		var near_look := near_rng.randf_range(6.0, 40.0)
+		var near_answer := Nearby.along("near_test", near_origin, near_car_script._strip_end(near_origin, near_forward, near_look), 1.9)
+		for dot in near_all:
+			if near_car_script._ahead(near_origin, near_forward, dot.global_position, near_look):
+				near_within += 1
+				near_steep += 1 if absf(near_pitch) > 0.5 else 0
+				near_missing += 0 if near_answer.has(dot) else 1
+	check(near_missing == 0 and near_within > 300 and near_steep > 10, "whoever a car would brake for is in the strip it asks about, on hills too (%d of %d missing, %d on a steep one)" % [near_missing, near_within, near_steep])
+	# The people in the city, at the three distances they are asked about.
+	near_missing = 0
+	near_within = 0
+	var near_people := get_tree().get_nodes_in_group("npc")
+	for i in 300:
+		var near_at := Vector3(near_rng.randf_range(-90, 90), 0, near_rng.randf_range(-90, 90))
+		var near_radius: float = [2.0, 7.0, 20.0][i % 3]
+		var near_answer := Nearby.around("npc", near_at, near_radius)
+		for someone in near_people:
+			if someone.global_position.distance_to(near_at) <= near_radius:
+				near_within += 1
+				near_missing += 0 if near_answer.has(someone) else 1
+	check(near_missing == 0 and near_within > 50, "and of the people in the city nobody near is left out (%d of %d missing)" % [near_missing, near_within])
+	# Moved since the view was drawn up: over a cell's edge, by less than a step's travel.
+	var near_mover: Node3D = near_all[100]
+	near_mover.global_position = Vector3(Nearby.CELL - 0.2, 0, 200.0)
+	await frames(1)
+	Nearby.around("near_test", Vector3.ZERO, 1.0)
+	near_mover.global_position.x += 0.9
+	var near_stale := Nearby.around("near_test", Vector3(Nearby.CELL + 1.0, 0, 200.0), 0.5)
+	check(near_stale.has(near_mover), "someone who moved over a cell's edge since the first question is still found")
+	# Joined since, and freed since.
+	var near_late := Node3D.new()
+	add_child(near_late)
+	near_late.global_position = Vector3(300, 0, 300)
+	near_late.add_to_group("near_test")
+	check(Nearby.around("near_test", Vector3(300, 0, 300), 1.0).has(near_late), "someone who joined the group since is found in the same step")
+	# (One in as one goes out, so that the head count says nothing changed.)
+	var near_swap := Node3D.new()
+	add_child(near_swap)
+	near_swap.global_position = Vector3(-300, 0, 300)
+	near_swap.add_to_group("near_test")
+	near_all.append(near_swap)
+	near_late.free()
+	var near_left := Nearby.around("near_test", Vector3(300, 0, 300), 1.0)
+	check(near_left.is_empty(), "someone freed since is not handed back (%d)" % near_left.size())
+	near_swap.remove_from_group("near_test")
+	check(Nearby.around("near_test", Vector3(-300, 0, 300), 1.0).is_empty(), "someone who left the group and not the scene is not handed back either")
+	# Put down far away: found there from the next step on.
+	near_mover.global_position = Vector3(-500, 0, -500)
+	await frames(1)
+	check(Nearby.around("near_test", Vector3(-500, 0, -500), 1.0) == [near_mover], "someone put down far away is found there the next step")
+	# The same when a physics step follows another with no frame between them to throw
+	# the view away: three physics steps to a frame.
+	var near_fps := Engine.max_fps
+	Engine.max_fps = 20
+	var near_fresh := -1
+	for i in 30:
+		await get_tree().physics_frame
+		var near_frame := Engine.get_process_frames()
+		var near_spot := Vector3(-700.0 - 50.0 * i, 0, 0)
+		Nearby.around("near_test", near_spot, 1.0)
+		near_mover.global_position = near_spot
+		await get_tree().physics_frame
+		if Engine.get_process_frames() == near_frame:
+			near_fresh = 1 if Nearby.around("near_test", near_spot, 1.0) == [near_mover] else 0
+			break
+	check(near_fresh == 1, "a view does not outlive its physics step when the next follows in the same frame (%d)" % near_fresh)
+	Engine.max_fps = near_fps
+	await frames(2)
+	# (Several frames to one physics step cannot be had on demand: a slow machine never
+	# draws that fast. So for the frame's own step, only that it is listened to.)
+	check(get_tree().process_frame.is_connected(Nearby._forget), "and the frame's own step throws the views away too")
+	for dot in near_all:
+		dot.free()
+	await frames(1)
+	check(Nearby.around("near_test", Vector3.ZERO, 500.0).is_empty(), "an emptied group answers with nobody")
+	# The streets as they are: every car's "is someone ahead of me" is what going through
+	# everyone says.
+	var near_differ := 0
+	var near_blocked := 0
+	var near_asks := 0
+	for i in 240:
+		await get_tree().physics_frame
+		var near_cars: Array[Node] = _main.traffic.cars() + highway.cars()
+		for car in near_cars:
+			var near_truth := _blocked_by_scan(car)
+			near_asks += 1
+			near_blocked += 1 if near_truth else 0
+			near_differ += 0 if car._blocked() == near_truth else 1
+	check(near_differ == 0 and near_blocked > 20 and near_asks - near_blocked > 20, "traffic brakes for exactly who it braked for (%d of %d answers differ; someone ahead %d times)" % [near_differ, near_asks, near_blocked])
+
 	print("== Fuel ==")
 	var stations: Node3D = _main.gas_stations
 	check(stations != null and stations.pumps.size() >= 6, "gas stations stand by the roads (%d pumps)" % (stations.pumps.size() if stations else 0))
@@ -2788,11 +2932,31 @@ func _run() -> void:
 		scooter.key, scooter.global_position, player.global_position])
 	player.focus.interact(player)
 	check(player.vehicle == scooter, "player rides the scooter")
+	# The street ahead is traffic's too, and may hold a car taken earlier and left where it
+	# stopped. With something in the way the scooter got 2.4 m (once, on CI): cleared.
+	var drive_forward: Vector3 = -scooter.global_transform.basis.z
+	for other in get_tree().get_nodes_in_group("traffic") + get_tree().get_nodes_in_group("vehicle"):
+		var drive_to: Vector3 = other.global_position - scooter.global_position
+		var drive_along := drive_to.dot(drive_forward)
+		if other == scooter or drive_along < -4.0 or drive_along > 45.0 or (drive_to - drive_forward * drive_along).length() > 7.0:
+			continue
+		if other.is_in_group("traffic"):
+			other.remove_from_group("traffic")
+			other.queue_free()
+		elif String(other.key).begins_with("taken:"):
+			other.queue_free()
+	await frames(2)
 	Input.action_press("move_forward")
 	await frames(120)
 	Input.action_release("move_forward")
 	var travelled := scooter.global_position.distance_to(scooter_start)
-	check(travelled > 8.0, "scooter drove forward (%.1f m)" % travelled)
+	var drive_nearest := ""
+	var drive_gap := 12.0
+	for other in get_tree().get_nodes_in_group("traffic") + get_tree().get_nodes_in_group("vehicle") + get_tree().get_nodes_in_group("npc"):
+		if other != scooter and not other.is_queued_for_deletion() and other.global_position.distance_to(scooter.global_position) < drive_gap:
+			drive_gap = other.global_position.distance_to(scooter.global_position)
+			drive_nearest = "; nearest to it %s at %.1f m" % [other.name, drive_gap]
+	check(travelled > 8.0, "scooter drove forward (%.1f m; %.1f m/s, %.0f health%s)" % [travelled, scooter.speed, scooter.health, drive_nearest])
 	player.exit_vehicle()
 	check(player.vehicle == null and player.visible, "player got off")
 
@@ -3154,6 +3318,25 @@ func _input_frames() -> void:
 
 
 ## Someone standing still at `at`, for a car to meet: a pedestrian the test owns.
+## What a traffic car's `_blocked` said before core/nearby.gd: through everyone.
+func _blocked_by_scan(car: Node3D) -> bool:
+	if car._impatient > 0.0:
+		return false
+	var forward: Vector3 = -car.global_transform.basis.z
+	var origin: Vector3 = car.global_position
+	var look: float = 6.0 + car.speed * 0.9
+	for other in car.traffic.cars():
+		if other != car and car._ahead(origin, forward, other.global_position, look):
+			return true
+	var p: Vector3 = _main.player.vehicle.global_position if _main.player.vehicle else _main.player.global_position
+	if car._ahead(origin, forward, p, look):
+		return true
+	for npc in get_tree().get_nodes_in_group("npc"):
+		if npc.global_position.y < 0.1 and car._ahead(origin, forward, npc.global_position, look):
+			return true
+	return false
+
+
 func _stander(at: Vector3) -> Node3D:
 	var someone: Node3D = preload("res://core/npc.gd").new()
 	someone.setup(_main.region.get("city", {}), Vector2i.ZERO, 1.5, 0, 1.4, "blue", 1)

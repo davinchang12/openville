@@ -219,6 +219,9 @@ func _footsteps(ground_speed: float, delta: float) -> void:
 func update_focus() -> void:
 	var best: Node3D = null
 	var best_distance := INTERACT_RANGE
+	# (Through all of them, not through core/nearby.gd: a view is drawn up for whoever
+	# asks first in a step and pays when several ask. Here one asks, and going through
+	# the 39 things in the city cost 42 µs a frame against 107 through a view.)
 	for node in get_tree().get_nodes_in_group("interactable"):
 		if node.is_queued_for_deletion():
 			continue
@@ -322,7 +325,7 @@ func punch() -> Node3D:
 	var forward := Vector3(0, 0, -1).rotated(Vector3.UP, facing())
 	var target: Node3D = null
 	var best := PUNCH_REACH
-	for npc in get_tree().get_nodes_in_group("npc"):
+	for npc in Nearby.around(&"npc", global_position, PUNCH_REACH):
 		var to: Vector3 = npc.global_position - global_position
 		to.y = 0.0
 		var distance := to.length()

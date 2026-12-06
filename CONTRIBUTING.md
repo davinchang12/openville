@@ -120,3 +120,4 @@ Add a new top-level key to `content/ui/strings.json` (ISO 639-1 code, like `th` 
 - No on-screen instruction text in gameplay; use world feedback (glow, characters talking) instead.
 - Run `godot --headless --path . res://tests/test_runner.tscn` before opening a PR, and add a test for new behaviour.
 - Performance target: smooth on a MacBook Air M1 and a mid-range phone.
+- Something that many nodes ask every step ("who is near me?") goes through `Nearby.around(group, at, radius)` or `Nearby.along(group, from, to, width)` (`core/nearby.gd`), not through the whole group. The answer is whoever *may* be that near: test the distance yourself. Something only one node asks a step is cheaper going through the group, so leave those alone.

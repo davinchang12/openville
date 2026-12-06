@@ -592,7 +592,7 @@ func _run_into(was_at: Transform3D, delta: float) -> void:
 	var to_before := Transform3D()
 	var to_now := Transform3D()
 	var near := _reach_radius * _reach_radius
-	var people := get_tree().get_nodes_in_group("npc")
+	var people := Nearby.around(&"npc", here, _reach_radius)
 	var player := get_tree().get_first_node_in_group("player")
 	if player and player.get("vehicle") == null:
 		people.append(player)

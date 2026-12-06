@@ -200,7 +200,7 @@ is what decides whether the shape is right. The number is the PR that builds it.
 
 | Shape | The one question it answers | First user | Replaces |
 |---|---|---|---|
-| **Nearby** (0.1) | who and what is near this point? | witnesses, the glow focus, traffic braking, R5's run-over lookup | scans of every node, per frame and per traffic car |
+| **Nearby** (0.1 ✅) | who is near this point, or along this line? | witnesses, traffic braking, R5's run-over lookup, a blast, a punch | going through every car and every person, per traffic car per frame. (The glow focus still goes through its list: one asker a step is cheaper that way, measured.) |
 | **Ways** (0.2) | how do I get from here to there, on foot or on wheels? | an officer going round water (left open by R4) | grid maths that only works on the 3×3 city |
 | **Actor** (0.3) | what is this person doing, and what may they do next? | the driver R6 pulls out of a car, who then walks away | separate scripts for pedestrian, officer, clerk; a carjacked driver who is deleted with the car |
 | **Hit volumes** (2.1) | what did this ray or blow touch? | a pistol shot | distance checks against people with no body |
@@ -236,8 +236,9 @@ thing that needs it, not as a milestone of its own.
 
 - R5 ✅ `feat(people): hits and injuries`: falls hurt, cars throw people, a rider is
   thrown off; running someone over in front of a witness is a crime.
-- 0.1 `refactor(world): who is near`: a grid of people, vehicles and things you can
-  use; every "who is around here" lookup goes through it.
+- 0.1 ✅ `refactor(world): who is near`: a view of a group on a grid, drawn up for
+  whoever asks first in a step and shared by everyone who asks after. Traffic, a
+  driven car, witnesses, blasts and punches ask it; nothing behaves differently.
 - 0.2 `feat(world): one way-finding graph`: sidewalks, crossings, country roads,
   bridges and piers as one graph for feet and one for wheels. Officers go round water,
   and people and patrol cars leave the 3×3 grid for the towns.
@@ -508,13 +509,18 @@ these, measured alone.
 | Draw calls, the fixed street shots | 1,515 and 2,009 | at most 2,500 |
 | Player's own physics step | about 150 µs | at most 250 µs |
 | A driven car's physics step | about 200 µs | at most 400 µs |
-| Everyone else's thinking, per frame | not measured | measured in 0.1, budgeted there |
+| Everyone's thinking, per frame (traffic, people, you) | 1.25 ms, with 21 cars and 12 people awake | at most 2.0 ms with 40 and 60 |
 | The web build's download | not measured | measured in 1.1, budgeted before radio (4.8) and models (A1) add to it |
 | Save file | under 1 KB | under 50 KB |
 
-Two of these are honest blanks: nobody has yet timed all the people and traffic
-together for a frame, or weighed the web build. The first PR that touches each fills
-it in.
+One of these is an honest blank: nobody has yet weighed the web build. The first PR
+that touches it fills it in.
+
+The thinking budget is not met by standing still. Measured in 0.1, a city car costs
+about 40 µs a frame, a car between towns about 60 and a person awake about 16, so the
+population at parity would take 2.9 ms at today's cost a head. A car has to cost about
+half of what it does before there are twice as many: 0.2 gives each car the car ahead
+in its lane without asking anyone, and 1.6 is where the numbers go up.
 
 ## 9. Decisions taken by default
 
