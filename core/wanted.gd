@@ -9,7 +9,10 @@ extends Node
 signal stars_changed(stars: int)
 
 ## Heat per crime the police hear about.
-const CRIME_HEAT := {"assault": 1.0, "assault_cop": 2.0, "carjack": 1.0, "carjack_cop": 3.0}
+const CRIME_HEAT := {
+	"assault": 1.0, "assault_cop": 2.0, "carjack": 1.0, "carjack_cop": 3.0,
+	"run_over": 1.0, "run_over_cop": 3.0,
+}
 ## Heat needed for each star.
 const STAR_HEAT := [1.0, 3.0, 6.0, 10.0, 15.0]
 ## Seconds out of sight before the police give up, per star.
@@ -49,14 +52,23 @@ func _on_crime(kind: String, where: Vector3, by: Node) -> void:
 	_set_stars(_stars_for(heat))
 
 
+## Did anyone who can tell see what happened at `where`? Not someone lying in the road,
+## which is where whoever was run over is: a crime nobody else saw goes unheard. (Someone
+## punched is still on their feet, and tells.)
 func witnessed(where: Vector3) -> bool:
 	for cop in get_tree().get_nodes_in_group("police"):
-		if cop.state != "down" and cop.global_position.distance_to(where) < COP_SIGHT and cop.global_position.distance_to(where) > 0.5 and _clear_line(cop.global_position, where):
+		var gap: float = cop.global_position.distance_to(where)
+		if _can_tell(cop) and gap < COP_SIGHT and gap > 0.5 and _clear_line(cop.global_position, where):
 			return true
 	for npc in get_tree().get_nodes_in_group("npc"):
-		if not npc.is_in_group("police") and npc.state != "down" and npc.global_position.distance_to(where) < WITNESS_RANGE:
+		var gap: float = npc.global_position.distance_to(where)
+		if not npc.is_in_group("police") and _can_tell(npc) and gap < WITNESS_RANGE:
 			return true
 	return false
+
+
+static func _can_tell(someone: Node) -> bool:
+	return someone.state != "down" and someone.state != "thrown"
 
 
 static func _stars_for(amount: float) -> int:

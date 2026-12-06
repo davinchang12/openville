@@ -50,7 +50,11 @@ func _process(delta: float) -> void:
 		State.HAILING:
 			_waited += 0.25
 			var gap := _flat(taxi.global_position, caller.global_position)
-			if gap < BOARD_DISTANCE and absf(taxi.speed) < STOPPED:
+			if caller.get("state") != "walk":
+				# Punched or run into while they waved: no fare, and they are let go to
+				# run or to lie there (waiting, they stand still and nothing else).
+				_end("")
+			elif gap < BOARD_DISTANCE and absf(taxi.speed) < STOPPED:
 				_board(taxi)
 			elif _waited > GIVE_UP_SECONDS or gap > HAIL_RANGE.y * 1.8:
 				_end(Content.t("taxi_gave_up"))

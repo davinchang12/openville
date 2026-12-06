@@ -5,6 +5,7 @@ extends Node3D
 
 const Humanoid := preload("res://core/humanoid.gd")
 const CityBuilder := preload("res://core/city_builder.gd")
+const Injury := preload("res://core/injury.gd")
 
 const SLEEP_DISTANCE := 90.0  # Beyond this, NPCs pause and hide (a cheap level of detail).
 const CROSS_CHANCE := 0.45
@@ -26,7 +27,8 @@ var _check_timer := 0.0
 var _body: Node3D
 
 ## Fights: walk -> flee (runs along its own sidewalk), fight (only "fighter"s hit back),
-## down (knocked out for a while, then gets up).
+## down (knocked out for a while, then gets up), thrown (run into: in the air, then lying
+## where they land, then up and away, or down).
 var health := 100.0
 var state := "walk"
 var fighter := false
@@ -40,6 +42,14 @@ var _world_node: Node
 const DOWN_SECONDS := 25.0
 const FIGHT_SECONDS := 12.0
 const WITNESS_RANGE := 20.0
+const GRAVITY := 20.0
+## Lying where they landed before getting up: long enough to see what you did.
+const LIE_SECONDS := 3.0
+var _fly := Vector3.ZERO
+var _airborne := false
+var _tipped := 0.0
+var _face_down := false
+var _hit_from := Vector3.ZERO
 
 
 func setup(cfg: Dictionary, p_block: Vector2i, lane: float, start_index: int, p_speed: float, color_name: String, p_direction: int, skin := "skin", hijab := false) -> void:
@@ -128,9 +138,10 @@ func _arrive_on_new_block() -> void:
 
 ## Hit by someone: hurts, then runs, fights back or goes down.
 func take_hit(damage: float, from: Node3D) -> void:
-	if state == "down":
-		return
+	if state == "down" or state == "thrown":
+		return  # (nothing more lands on someone in the air or on the ground)
 	health -= damage
+	set_process(true)  # (hailing a taxi they stand still, with this switched off)
 	Audio.play_at("sounds/punch.wav", global_position + Vector3.UP)
 	_path.clear()
 	_wait_axis = ""
@@ -144,6 +155,100 @@ func take_hit(damage: float, from: Node3D) -> void:
 		_state_time = FIGHT_SECONDS
 	else:
 		flee(from.global_position)
+
+
+## Run into by something moving at `velocity` relative to them (see core/injury.gd).
+## A touch gets them out of the way; a blow that hurts takes them off their feet.
+func struck(velocity: Vector3, _by: Node) -> void:
+	if state == "down" or state == "thrown":
+		return  # (nothing more lands on someone in the air or on the ground)
+	var flat := Vector3(velocity.x, 0.0, velocity.z)
+	var blow := Injury.hit(flat.length())
+	# Where it came from: a step back along the way it was going.
+	_hit_from = global_position - flat.normalized() * 2.0
+	if blow <= 0.0:
+		_nudged()
+		return
+	health -= blow
+	set_process(true)  # (hailing a taxi they stand still, with this switched off)
+	Audio.play_at("sounds/thud.wav", global_position + Vector3.UP, clampf(-10.0 + blow / 8.0, -10.0, 4.0), randf_range(0.9, 1.1))
+	_path.clear()
+	_wait_axis = ""
+	state = "thrown"
+	visible = true  # (asleep beyond the sleep distance or not)
+	_fly = _short_of_walls(Injury.toss(velocity))
+	_airborne = true
+	_tipped = 0.0
+	# Thrown the way they face they go down on their face, otherwise on their back,
+	# and either way they lie along the way they were thrown.
+	var facing := -global_transform.basis.z
+	_face_down = facing.dot(flat) > 0.0
+	rotation.y = atan2(-flat.x, -flat.z) if _face_down else atan2(flat.x, flat.z)
+	_body.set_pose("thrown")
+
+
+## Touched by something too slow to hurt: out of its way.
+func _nudged() -> void:
+	if state == "walk":
+		flee(_hit_from)
+
+
+## A throw that would end in a wall ends just short of it: nobody has a body for the
+## wall to stop, so one ray along the throw does it (buildings only: not cars or props).
+func _short_of_walls(toss: Vector3) -> Vector3:
+	var flat := Vector3(toss.x, 0.0, toss.z)
+	var reach := flat.length() * 2.0 * toss.y / GRAVITY
+	if reach < 0.1 or not is_inside_tree():
+		return toss
+	var from := global_position + Vector3.UP * 0.9
+	var along := flat.normalized()
+	var wall := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + along * (reach + 0.5), 1))
+	if wall.is_empty():
+		return toss
+	var room := maxf(0.0, from.distance_to(wall["position"]) - 0.5)
+	return Vector3(toss.x * room / reach, toss.y, toss.z * room / reach)
+
+
+## In the air, then on the ground. Returns when they are up again (or down for good).
+func _thrown(delta: float) -> void:
+	if not _airborne:
+		if _state_time <= 0.0:
+			_body.set_pose("stand")
+			_get_up()
+		return
+	_fly.y -= GRAVITY * delta
+	var next := position + _fly * delta
+	var ground := _footing(next)
+	if is_nan(ground):
+		# Water deeper than the knees ahead: nobody is thrown into it, they come down
+		# at its edge.
+		_fly.x = 0.0
+		_fly.z = 0.0
+		next = Vector3(position.x, next.y, position.z)
+		ground = _footing(next)
+		if is_nan(ground):
+			ground = position.y
+	_tipped = minf(1.0, _tipped + delta * 4.0)
+	_body.tumble(_tipped, _face_down)
+	if _fly.y <= 0.0 and next.y <= ground:
+		next.y = ground
+		_airborne = false
+		_body.set_pose("prone" if _face_down else "down")
+		Audio.play_at("sounds/thud.wav", global_position, -12.0, randf_range(0.8, 0.95))
+		position = next
+		if health <= 0.0:
+			_back_to_walking()  # (theirs is the block they landed by, once they are up)
+			state = "down"
+			_state_time = DOWN_SECONDS
+		else:
+			_state_time = LIE_SECONDS
+	position = next
+
+
+## Up again after a throw: back to a sidewalk and away from where it happened.
+func _get_up() -> void:
+	_back_to_walking()
+	flee(_hit_from)
 
 
 ## Runs away along its own sidewalk, in whichever direction leads away from the danger.
@@ -168,6 +273,9 @@ func _on_crime(_kind: String, where: Vector3, by: Node) -> void:
 func _brawl(delta: float) -> bool:
 	_state_time -= delta
 	match state:
+		"thrown":
+			_thrown(delta)
+			return true
 		"down":
 			if _state_time <= 0.0:
 				_body.set_pose("stand")
@@ -183,7 +291,6 @@ func _brawl(delta: float) -> bool:
 			var to_foe := _foe.global_position - global_position
 			to_foe.y = 0.0
 			look_at(global_position + to_foe.normalized(), Vector3.UP)
-			rotate_y(PI)
 			if to_foe.length() > 1.1:
 				var next := position + to_foe.normalized() * 3.5 * delta
 				var y := _footing(next)

@@ -6,6 +6,10 @@ extends CharacterBody3D
 ## Water: everything follows from how far the feet are under the surface (the sea's
 ## depth()). Feet under: wading, slower the deeper. Water at the chest: swimming, which
 ## costs energy; out of energy you drown.
+##
+## Blows (core/injury.gd): landing from a fall hurts by the speed you land at; run into
+## by something, or thrown off what you ride, you tumble (`thrown`): in the air and then
+## on the ground for a moment, with nothing you can do until you are up.
 
 const WALK_SPEED := 4.0
 const RUN_SPEED := 8.0
@@ -29,6 +33,7 @@ const DROWN_PER_SECOND := 8.0
 ## Walking speed left when the water reaches the chest.
 const WADE_SLOWEST := 0.45
 const Humanoid := preload("res://core/humanoid.gd")
+const Injury := preload("res://core/injury.gd")
 
 var camera_rig: Node3D
 var vehicle: Node3D = null
@@ -36,6 +41,12 @@ var focus: Node3D = null
 ## Afloat. Worked out again every physics frame from the water's depth at the feet, so
 ## nothing that moves the player (a save, the hospital, a boat) has to keep it right.
 var swimming := false
+## Tumbling after a blow: no walking, punching, using or dropping until you are up.
+var thrown := false
+## How fast the body really came down in the last step (m/s), whatever `velocity` says.
+var _descent := 0.0
+## How fast the last landing was (m/s), whether it hurt or not.
+var last_landing := 0.0
 
 var _model: Node3D
 var _collider: CollisionShape3D
@@ -76,6 +87,8 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	_tick_fists(delta)
+	if _thrown_off:
+		_solid_again()
 	if vehicle:
 		# Sit on the vehicle's seat (or ride hidden inside a car).
 		var seat := Content.vec3(vehicle.def.get("seat", [0, 0, 0]))
@@ -84,15 +97,21 @@ func _physics_process(delta: float) -> void:
 		focus = null
 		return
 
+	var deep := water_depth()
+	if thrown and deep >= SWIM_DEPTH:
+		_end_tumble()  # thrown into the water: swimming takes over
+	# (Once afloat you stay afloat until the water is clearly shallower, so bobbing at
+	# the surface is not going in and out of the water.)
+	_set_swimming(deep >= (SWIM_DEPTH - 0.1 if swimming else SWIM_DEPTH))
+	if thrown:
+		_tumble(delta)
+		return
+
 	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var yaw: float = camera_rig.yaw if camera_rig else 0.0
 	var direction := Vector3(input.x, 0, input.y).rotated(Vector3.UP, yaw)
 	var moving := direction.length() > 0.1
 	var running := moving and Input.is_action_pressed("run") and GameState.energy > 0.0 and GameState.carrying == ""
-	var deep := water_depth()
-	# (Once afloat you stay afloat until the water is clearly shallower, so bobbing at
-	# the surface is not going in and out of the water.)
-	_set_swimming(deep >= (SWIM_DEPTH - 0.1 if swimming else SWIM_DEPTH))
 
 	var move_speed := RUN_SPEED if running else WALK_SPEED
 	if swimming:
@@ -118,7 +137,7 @@ func _physics_process(delta: float) -> void:
 			velocity.y = JUMP_VELOCITY
 	else:
 		velocity.y -= GRAVITY * delta
-	move_and_slide()
+	_move(delta)
 
 	if moving:
 		var target_angle := atan2(-direction.x, -direction.z)
@@ -130,6 +149,40 @@ func _physics_process(delta: float) -> void:
 		_model.animate(ground_speed, delta)
 	_footsteps(ground_speed if deep < 0.3 else 0.0, delta)
 	update_focus()
+
+
+## One step of the body, and what the ground does to it: coming down on it from the air
+## hurts by how fast (nothing when afloat: the water takes it).
+func _move(delta: float) -> void:
+	# The speed halfway through this step: the ground is met somewhere inside it. (At
+	# the end of the step it reads up to a third of a m/s too fast, which made a 3 m
+	# drop land at exactly the 11 m/s that is still free, or a hair over.)
+	var falling := -velocity.y - GRAVITY * delta * 0.5
+	# Down a slope too steep to stand on, that speed keeps gathering gravity while the
+	# slope turns the motion aside: a 3 m bank at 50° read 14.2 m/s where a sheer 3 m
+	# drop lands at 10.8. So no faster than the body was really coming down a step ago,
+	# plus what one step of free fall adds.
+	falling = minf(falling, _descent + GRAVITY * delta)
+	var in_air := not is_on_floor()
+	var height := global_position.y
+	move_and_slide()
+	_descent = (height - global_position.y) / delta
+	# (Water deep enough to float in takes the fall, even if you touch the bottom.)
+	if in_air and is_on_floor() and water_depth() < SWIM_DEPTH:
+		last_landing = falling
+		var harm := Injury.landing(falling)
+		if harm > 0.0:
+			_jolt(harm)
+			GameState.hurt(harm)
+			if GameState.health <= 0.0 and thrown:
+				_end_tumble()  # (the hospital has you: you don't wake up there still tumbling)
+
+
+## A blow felt: the thud of a body and the camera shaken by how much it hurt.
+func _jolt(harm: float) -> void:
+	Audio.play_at("sounds/thud.wav", global_position + Vector3.UP * 0.5, clampf(-8.0 + harm / 8.0, -8.0, 4.0), randf_range(0.9, 1.1))
+	if camera_rig:
+		camera_rig.shake(clampf(harm / 50.0, 0.15, 1.0))
 
 
 ## How far the feet are under the water (m), 0 when dry. Free above the surface.
@@ -145,7 +198,8 @@ func _set_swimming(now: bool) -> void:
 	if now == swimming:
 		return
 	swimming = now
-	_model.set_pose("swim" if swimming else "stand")
+	if not thrown:
+		_model.set_pose("swim" if swimming else "stand")
 	if swimming:
 		# Louder the harder you hit the water: wading in is a ripple, a jump is a splash.
 		Audio.play_at("sounds/splash.wav", global_position + Vector3.UP * FLOAT_DEPTH, clampf(-14.0 - velocity.y * 1.5, -14.0, 0.0), randf_range(0.9, 1.1))
@@ -230,6 +284,8 @@ func set_facing(angle: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if thrown:
+		return
 	if event.is_action_pressed("interact"):
 		if vehicle:
 			exit_vehicle()
@@ -259,7 +315,7 @@ var _calm := 0.0
 
 ## Throws a punch; returns whoever it landed on (or null).
 func punch() -> Node3D:
-	if vehicle or swimming or _punch_cool > 0.0:
+	if vehicle or swimming or thrown or _punch_cool > 0.0:
 		return null
 	_punch_cool = PUNCH_COOLDOWN
 	_model.punch()
@@ -286,9 +342,114 @@ func _tick_fists(delta: float) -> void:
 		GameState.heal(HEALTH_REGEN * delta)
 
 
+# --- Blows ------------------------------------------------------------------------------
+
+## Lying where you landed before you are up again.
+const LIE_SECONDS := 1.0
+## What the ground takes off a body sliding along it (m/s²).
+const SLIDE_DRAG := 14.0
+## Still in the air after the throw (you are on the ground at the moment of the blow, so
+## the floor under you says nothing until you have left it).
+var _flying := false
+var _lying := 0.0
+var _tipped := 0.0
+var _face_down := false
+## The vehicle you were thrown off: you pass through it until you are clear of it.
+var _thrown_off: PhysicsBody3D
+
+
+## Run into by something moving at `velocity` relative to you (see core/injury.gd).
+## Too slow to hurt, it is a push and you keep your feet.
+func struck(velocity: Vector3, _by: Node) -> void:
+	if thrown or vehicle:
+		return  # (nothing more lands on someone in the air or on the ground; in a
+		        # vehicle it is the vehicle that is hit)
+	var harm := Injury.hit(Vector3(velocity.x, 0.0, velocity.z).length())
+	if harm <= 0.0:
+		return
+	_jolt(harm)
+	GameState.hurt(harm)
+	throw(Injury.toss(velocity))
+
+
+## Leave whatever you ride and fly with this velocity. No harm of its own: the landing
+## is a landing like any other.
+func throw(p_velocity: Vector3) -> void:
+	if vehicle:
+		# From the seat, not the step to the side: and through the vehicle, which is
+		# where the seat is, until you are out of it.
+		var v := vehicle
+		v.driver = null
+		vehicle = null
+		visible = true
+		_collider.disabled = false
+		if v is PhysicsBody3D:
+			_thrown_off = v
+			add_collision_exception_with(v)
+		if camera_rig:
+			camera_rig.target = self
+	if GameState.health <= 0.0:
+		# Wasted by the blow: the hospital has you next. On your feet for it, not in the
+		# seat you were thrown from.
+		_model.set_pose("stand")
+		return
+	velocity = p_velocity
+	thrown = true
+	_flying = true
+	_lying = 0.0
+	_tipped = 0.0
+	# Thrown the way you face you go down on your face, otherwise on your back; either
+	# way you lie along the way you were thrown.
+	var flat := Vector3(p_velocity.x, 0.0, p_velocity.z)
+	if flat.length() > 0.1:
+		var facing_dir := Vector3(0, 0, -1).rotated(Vector3.UP, facing())
+		_face_down = facing_dir.dot(flat) > 0.0
+		set_facing(atan2(-flat.x, -flat.z) if _face_down else atan2(flat.x, flat.z))
+	_model.set_pose("thrown")
+
+
+## A frame of tumbling: through the air as thrown, then sliding to a stop and lying there.
+func _tumble(delta: float) -> void:
+	focus = null
+	_set_highlight(null)
+	if _flying:
+		velocity.y -= GRAVITY * delta
+		_tipped = minf(1.0, _tipped + delta * 4.0)
+		_model.tumble(_tipped, _face_down)
+		_move(delta)
+		if thrown and is_on_floor():
+			_flying = false
+			_model.set_pose("prone" if _face_down else "down")
+			_put_down()  # what you carried lies where you landed
+		return
+	var flat := Vector2(velocity.x, velocity.z).move_toward(Vector2.ZERO, SLIDE_DRAG * delta)
+	velocity.x = flat.x
+	velocity.z = flat.y
+	if is_on_floor():
+		_lying += delta
+		if _lying >= LIE_SECONDS and flat.length() < 0.1:
+			_end_tumble()
+			return
+	else:
+		velocity.y -= GRAVITY * delta  # slid over an edge: on down, as you lie
+	_move(delta)
+
+
+func _end_tumble() -> void:
+	thrown = false
+	_model.set_pose("swim" if swimming else "stand")
+
+
+## On your feet now, wherever you are (for whoever puts you somewhere else).
+func get_up() -> void:
+	if thrown:
+		_end_tumble()
+
+
 # --- Vehicles ---------------------------------------------------------------------------
 
 func enter_vehicle(v: Node3D) -> void:
+	thrown = false
 	vehicle = v
 	v.driver = self
 	swimming = false
@@ -331,6 +492,24 @@ func exit_vehicle() -> void:
 		camera_rig.target = self
 
 
+## Solid again to the vehicle you were thrown off, once you are up and none of you is
+## inside it. One shape query a frame, and only between a throw and that moment.
+func _solid_again() -> void:
+	if is_instance_valid(_thrown_off):
+		if thrown and not vehicle:
+			return
+		if not vehicle:
+			var query := PhysicsShapeQueryParameters3D.new()
+			query.shape = _collider.shape
+			query.transform = _collider.global_transform
+			query.collision_mask = _thrown_off.collision_layer
+			for touch in get_world_3d().direct_space_state.intersect_shape(query, 8):
+				if touch["collider"] == _thrown_off:
+					return
+		remove_collision_exception_with(_thrown_off)
+	_thrown_off = null
+
+
 ## Somewhere dry within a few meters of a boat (pier deck or shore), or INF.
 func _landing_near(v: Node3D) -> Vector3:
 	var world := get_tree().get_first_node_in_group("world_root")
@@ -352,8 +531,14 @@ func _landing_near(v: Node3D) -> Vector3:
 
 ## Puts down whatever is in the player's hands, just in front of them.
 func drop_carried() -> void:
-	if vehicle or swimming or GameState.carrying == "":
+	if vehicle or swimming or thrown:
 		return  # (in the water there is nowhere to put it down)
+	_put_down()
+
+
+func _put_down() -> void:
+	if GameState.carrying == "":
+		return
 	var job := GameState.carrying_job
 	var item_id := GameState.put_down()
 	var forward := Vector3(0, 0, -1).rotated(Vector3.UP, facing())

@@ -2,6 +2,8 @@ extends CharacterBody3D
 const VehicleLights := preload("res://core/vehicle_lights.gd")
 const VehicleDamage := preload("res://core/vehicle_damage.gd")
 const VehicleSuspension := preload("res://core/vehicle_suspension.gd")
+const VehicleStrike := preload("res://core/vehicle_strike.gd")
+const Injury := preload("res://core/injury.gd")
 
 ## Crashes: an impact (speed into whatever was hit) above this does damage.
 const CRASH_FROM := 2.5
@@ -85,6 +87,29 @@ var _in_water := false
 ## Times it had to ask the sea how deep it stands (for the performance test).
 var depth_lookups := 0
 
+## People. They have no collider to stop a vehicle, so a vehicle that moved asks who it
+## moved onto (see core/vehicle_strike.gd) and they are `struck` with the speed of the
+## part of it that met them. A blow that hurts is the driver's crime, costs the vehicle a
+## tenth of its speed (what a bin costs) and dents it by a fifth of the harm done.
+const PERSON_SLOWS := 0.9
+const PERSON_DENT := 0.2
+## A rider in the open (a scooter) is hurt by a crash as anyone hit is (Injury.hit, from
+## 3 m/s), not as a driver in a shell is (from HURT_DRIVER_FROM), and from this impact on
+## is thrown off. 6 m/s is 22 km/h into something solid: below it you keep your seat
+## (walls get brushed all the time), at it you lose 15 health, flat out head-on (16 m/s) 65.
+const THROWN_FROM := 6.0
+## Running a person over is a softer thing to hit than a wall: half its speed, to the rider.
+const PERSON_JOLT := 0.5
+## Coming down, the springs take this much of the landing speed; what is left is a crash
+## like any other. 7.5 m/s is a 1.4 m drop, so with CRASH_FROM a drop of 2.5 m costs
+## nothing, 5 m costs a car 21 health, 10 m 50, and from 9.5 m it hurts the driver too.
+const LANDING_SOAK := 7.5
+var _reach := AABB()
+var _reach_radius := 0.0
+## Times it looked for people in its way, and how many it had to look at closely.
+var people_lookups := 0
+var people_examined := 0
+
 
 func setup(p_vehicle_id: String, p_def: Dictionary, p_key: String) -> void:
 	vehicle_id = p_vehicle_id
@@ -111,6 +136,8 @@ func setup(p_vehicle_id: String, p_def: Dictionary, p_key: String) -> void:
 	damage.setup(self, model)
 	add_child(damage)
 	var bounds: AABB = model.get_meta("aabb")
+	_reach = VehicleStrike.reach(bounds)
+	_reach_radius = VehicleStrike.radius(_reach)
 	if not water:
 		suspension = VehicleSuspension.new()
 		suspension.setup(model, def)
@@ -183,16 +210,21 @@ func _ride(delta: float) -> void:
 	if sunk and _water() and global_position.y < _sea.level:
 		fall = maxf(fall, -SINK_SPEED)  # water holds it up: it sinks, it doesn't drop
 	var follow: float = (suspension.height - global_position.y) / delta
+	var flying := not on_ground
 	if suspension.hits > 0 and follow >= fall:
 		velocity.y = follow
 		# Leaving the ground, the vehicle keeps the climb of the slope it was on (a ramp
 		# launches it), not the one-frame kick of a curb (which would throw it in the air).
 		_lift = speed * tan(suspension.pitch)
+		if flying:
+			_land(_lift - fall)  # onto a slope that falls away under it, softer
 		on_ground = true
 		_on_wheels = true
 	elif is_on_floor():
 		velocity.y = 0.0  # no wheel reaches the ground: resting on its belly
 		_lift = 0.0
+		if flying:
+			_land(-fall)
 		on_ground = true
 		_on_wheels = false
 	else:
@@ -205,6 +237,15 @@ func _ride(delta: float) -> void:
 	elif sunk:
 		suspension.pitch = -SINK_NOSE
 		_stop_at_bed()
+
+
+## Back on the ground at `closing` m/s. The springs take the first of it.
+func _land(closing: float) -> void:
+	var hard := closing - LANDING_SOAK
+	if hard <= 0.5:
+		return
+	last_impact = maxf(last_impact, hard)
+	_crash(hard, null, velocity)
 
 
 ## How deep the wheels stand in water (m), 0 when dry. Above the surface this is one
@@ -361,6 +402,7 @@ func _tow_wreck(delta: float) -> void:
 	global_transform = home
 	speed = 0.0
 	velocity = Vector3.ZERO
+	_lift = 0.0  # (or it lands at home with the speed of whatever fall it was in)
 	fuel = fuel_capacity
 	repair()
 
@@ -393,6 +435,7 @@ func _rescue_if_fallen() -> bool:
 	global_position = world.surface_at(global_position.x, global_position.z) + Vector3.UP
 	velocity = Vector3.ZERO
 	speed = 0.0
+	_lift = 0.0  # (or it lands with the speed of the fall it was saved from)
 	return true
 
 
@@ -406,6 +449,8 @@ func _physics_process(delta: float) -> void:
 
 	var throttle := 0.0
 	var turn := 0.0
+	# Where it stood before this step, turn included: the tail of a turning car swings.
+	var was_at := global_transform
 	_crash_cool -= delta
 	last_impact = 0.0
 	if health < 30.0:
@@ -462,6 +507,7 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	suspension.animate(global_position.y, delta)
 	_crashes(before)
+	_run_into(was_at, delta)
 	_settle()
 
 
@@ -489,11 +535,17 @@ func _crashes(before: Vector3) -> void:
 			hit = collider
 	if hardest <= 0.5:
 		return
-	last_impact = hardest
+	last_impact = maxf(last_impact, hardest)
 	var flat_speed := Vector2(before.x, before.z).length()
 	var head_on := clampf(hardest / maxf(flat_speed, 0.01), 0.0, 1.0)
 	# Glancing blows scrape along; head-on ones stop the car dead and bounce it back a bit.
 	speed = -speed * 0.15 if head_on > 0.8 else speed * (1.0 - 0.8 * head_on)
+	_crash(hardest, hit, before)
+
+
+## A crash at `hardest` m/s, into a wall, another car (`hit`) or the ground: the dent, the
+## noise, and what it does to whoever drives. `before` is how the vehicle was moving.
+func _crash(hardest: float, hit: Object, before: Vector3) -> void:
 	if hardest < CRASH_FROM or _crash_cool > 0.0 or sunk:
 		return  # (under water nothing hits hard enough to dent or to hear)
 	_crash_cool = 0.4
@@ -506,5 +558,65 @@ func _crashes(before: Vector3) -> void:
 		var rig := get_tree().get_first_node_in_group("camera_rig")
 		if rig:
 			rig.shake(clampf(hardest / 20.0, 0.1, 1.0))
-		if hardest > HURT_DRIVER_FROM:
+		if _rider_in_the_open():
+			_jolt_rider(hardest, before)
+		elif hardest > HURT_DRIVER_FROM:
 			GameState.hurt((hardest - HURT_DRIVER_FROM) * 3.0)
+
+
+## A scooter's rider has nothing around them; a car's driver, and a boat's, has.
+func _rider_in_the_open() -> bool:
+	return not water and bool(def.get("rider_visible", false))
+
+
+## What an impact does to a rider in the open: hurt as anyone hit at that speed, and from
+## THROWN_FROM thrown off, the way they were going.
+func _jolt_rider(impact: float, before: Vector3) -> void:
+	var rider := driver
+	if rider == null:
+		return
+	GameState.hurt(Injury.hit(impact))
+	# (Wasted by it, they are already out and at the hospital.)
+	if impact >= THROWN_FROM and driver == rider and rider.has_method("throw"):
+		rider.throw(Injury.pitch(before))
+
+
+## Who the vehicle moved onto in this step (see core/vehicle_strike.gd). Asked only by a
+## vehicle that moved: parked, or standing with someone at the wheel, it asks nothing.
+func _run_into(was_at: Transform3D, delta: float) -> void:
+	if sunk or was_at == global_transform:
+		return
+	people_lookups += 1
+	var examined_before := people_examined
+	var here := global_position
+	var to_before := Transform3D()
+	var to_now := Transform3D()
+	var near := _reach_radius * _reach_radius
+	var people := get_tree().get_nodes_in_group("npc")
+	var player := get_tree().get_first_node_in_group("player")
+	if player and player.get("vehicle") == null:
+		people.append(player)
+	for person: Node3D in people:
+		var at := person.global_position
+		if Vector2(at.x - here.x, at.z - here.z).length_squared() > near:
+			continue
+		if people_examined == examined_before:
+			to_before = was_at.affine_inverse()
+			to_now = global_transform.affine_inverse()
+		people_examined += 1
+		var lying: Variant = person.get("state")
+		if lying == "thrown" or lying == "down" or not person.visible:
+			continue  # (out of sight is asleep far away, or riding in a taxi: not there)
+		if not VehicleStrike.moved_onto(_reach, to_before, to_now, at):
+			continue
+		var blow := VehicleStrike.velocity_at(was_at, to_now, at, delta)
+		var closing := Vector2(blow.x, blow.z).length()
+		person.struck(blow, driver)
+		if Injury.hit(closing) <= 0.0:
+			continue  # a nudge at walking pace: they get out of the way, and that is all
+		if driver:
+			GameState.report_crime("run_over_cop" if person.is_in_group("police") else "run_over", at, driver)
+		speed *= PERSON_SLOWS
+		take_damage(Injury.hit(closing) * PERSON_DENT / float(def.get("toughness", 1.0)))
+		if driver and _rider_in_the_open():
+			_jolt_rider(closing * PERSON_JOLT, velocity)

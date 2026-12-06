@@ -210,6 +210,17 @@ def vehicle_splash() -> np.ndarray:
     return slap + spray * 0.9 + bubbles * 0.35 * np.exp(-time * 1.2)
 
 
+def thud() -> np.ndarray:
+    # A body hit, or hitting the ground: a dull low knock and the scuff of cloth, no ring
+    # to it. Has its own random stream, like vehicle_splash.
+    own = np.random.default_rng(5005)
+    time = t(0.45)
+    knock = np.sin(2 * np.pi * (95 * np.exp(-time * 9) + 45) * time) * np.exp(-time * 22)
+    body = lowpass(own.standard_normal(len(time)), 180) * np.exp(-time * 16) * 1.5
+    scuff = bandpass(own.standard_normal(len(time)), 500, 2200) * np.exp(-time * 30) * 0.25
+    return knock + body + scuff
+
+
 if __name__ == "__main__":
     save("engine_car", engine(42, 2.0, 0.2), 0.7)
     save("engine_scooter", engine(88, 1.0, 0.6), 0.6)
@@ -227,3 +238,4 @@ if __name__ == "__main__":
     save("fire", fire(3.0), 0.5)
     save("splash", splash(), 0.8)
     save("vehicle_splash", vehicle_splash(), 0.85)
+    save("thud", thud(), 0.85)

@@ -55,9 +55,13 @@ R4. ✅ `feat(world): water is water`: shallow water slows a car, water over its
     costs energy and out of energy you drown. Officers and pedestrians stop at the
     water's edge, and nobody is arrested while they swim. Not in this PR: a way round
     for an officer whose straight line to you crosses water; ladders up onto piers.
-R5. `feat(people): hits and injuries`: pedestrians hit by a car are thrown and hurt (a
-    hit-and-run with witnesses is a crime); you get hurt by falls, crashes and being
-    thrown off a scooter.
+R5. ✅ `feat(people): hits and injuries`: a blow is a closing speed, and one rule says what
+    it costs. A car throws whoever it runs into, pedestrian, officer or you, and running
+    someone over in front of a witness is a crime; falls hurt by the speed you land at;
+    a hard crash throws a scooter's rider off; cars are damaged by hard landings; a
+    blast throws people outward. Not in this PR: traffic that runs pedestrians over
+    (it waits for them, as before); people who see a car coming and jump clear; a
+    driverless car that rolls into someone being anyone's crime.
 R6. `feat(vehicles): doors`: walk to the driver's door, open it, pull the driver out (who
     may fight, flee or lock the doors); parked cars are locked: break a window, set off
     the alarm; your own car also through the door.

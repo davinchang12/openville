@@ -6,6 +6,7 @@ extends Node3D
 ##                leaves a burnt-out wreck that can't be driven
 ## Scratches and soot darken the body as health drops (a dark overlay on the model).
 
+const Injury := preload("res://core/injury.gd")
 const SMOKE_BELOW := 40.0
 const FIRE_BELOW := 15.0
 const BURN_PER_SECOND := 4.0
@@ -203,17 +204,29 @@ func explode() -> void:
 			GameState.hurt(GameState.MAX_HEALTH)
 		else:
 			var d := player.global_position.distance_to(where)
-			if d < BLAST_RADIUS:
-				GameState.hurt(80.0 * (1.0 - d / BLAST_RADIUS))
+			if d < BLAST_RADIUS and player.vehicle:
+				GameState.hurt(80.0 * (1.0 - d / BLAST_RADIUS))  # in another car: shaken, not thrown
+			elif d < BLAST_RADIUS:
+				_blast(player, 80.0 * (1.0 - d / BLAST_RADIUS), where)
 	for npc in get_tree().get_nodes_in_group("npc"):
 		var d: float = npc.global_position.distance_to(where)
-		if d < BLAST_RADIUS and npc.has_method("take_hit"):
-			npc.take_hit(220.0 * (1.0 - d / BLAST_RADIUS), vehicle)
+		if d < BLAST_RADIUS and npc.visible and npc.has_method("struck"):
+			_blast(npc, 220.0 * (1.0 - d / BLAST_RADIUS), where)
 	for other in get_tree().get_nodes_in_group("vehicle"):
 		var d: float = other.global_position.distance_to(where)
 		if other != vehicle and d < BLAST_RADIUS:
 			other.take_damage(70.0 * (1.0 - d / BLAST_RADIUS))
 	_update_wear(0.0)
+
+
+## The blast is a blow like any other (see core/injury.gd): it comes at whoever is near
+## from where the car stood, at the speed that does this much harm, and throws them
+## outward. At the car itself that is 47 m/s for a pedestrian (220 health).
+func _blast(person: Node3D, harm: float, where: Vector3) -> void:
+	var away := person.global_position - where
+	away.y = 0.0
+	away = away.normalized() if away.length() > 0.05 else vehicle.global_transform.basis.x
+	person.struck(away * (Injury.HIT_FREE + harm / Injury.HIT_HARM), null)
 
 
 ## Water puts it out: no smoke, no fire. The dents stay.
