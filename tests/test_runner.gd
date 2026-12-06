@@ -1161,6 +1161,24 @@ func _run() -> void:
 			break
 	var hailer: Node3D = fares.caller
 	check(fares.state == fares.State.HAILING and hailer != null and hailer.is_in_group("objective"), "someone on the sidewalk hails the taxi")
+	# From the middle of town few shops, or none, are the usual 120 m away: there must still
+	# always be somewhere to go, and it is the furthest there is. (Drawing shops at random
+	# until one fit left such a fare with no destination, and it ended without a word.)
+	var town_middle := Vector3.ZERO
+	var town_edge := 0.0
+	for shop in _main.jobs.shops:
+		town_middle += shop["pos"] / _main.jobs.shops.size()
+	for shop in _main.jobs.shops:
+		town_edge = maxf(town_edge, _flat_distance(town_middle, shop["pos"]))
+	var nowhere := 0
+	var too_close := 0
+	for i in 300:
+		var trip: Dictionary = fares._pick_destination(town_middle)
+		if trip.is_empty():
+			nowhere += 1
+		elif _flat_distance(town_middle, trip["pos"]) < minf(120.0, town_edge) - 0.01:
+			too_close += 1
+	check(nowhere == 0 and too_close == 0, "a fare from the middle of town always has somewhere to go, as far as it gets (furthest shop %.0f m; %d of 300 with nowhere, %d too close)" % [town_edge, nowhere, too_close])
 	check(said.size() > 0 and said[-1][1] == Content.t("taxi_hail"), "and calls out \"Taxi!\"")
 	if hailer:
 		cab.global_position = hailer.global_position + Vector3(0, 0.8, 0)
