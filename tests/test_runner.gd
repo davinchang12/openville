@@ -923,6 +923,12 @@ func _run() -> void:
 
 	print("== Drive ==")
 	var scooter := _first_vehicle("base.scooter")
+	# The car taken from traffic earlier stays where that traffic car happened to be, which
+	# depends on how long the tests before ran: keep it from parking next to the scooter.
+	for other in get_tree().get_nodes_in_group("vehicle"):
+		if other != scooter and other.global_position.distance_to(scooter.global_position) < 6.0:
+			other.global_position += Vector3(0, 0, 14)
+	await frames(2)
 	var scooter_start := scooter.global_position
 	player.global_position = scooter.global_position + Vector3(-1.0, 0, 0)
 	player.update_focus()
