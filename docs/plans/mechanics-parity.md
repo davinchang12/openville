@@ -274,7 +274,8 @@ thing that needs it, not as a milestone of its own.
   - 0.3a ✅ `refactor(people): one script, and a role is data`: pedestrians and
     officers are one script (`core/person.gd`). What someone is, is their role; a
     role says how such a person starts out and what they may do after what
-    (`may`, `go`). Nothing anyone does changes (`tests/people_trace.gd`).
+    (`may`, `go`). What people do stays as it was (`tests/people_trace.gd`), but
+    for an officer knocked out on a zebra crossing, who no longer finishes it.
   - 0.3b `feat(people): the clerk is a person`: someone stands behind each till,
     sees what you do, can be hit, and is not there to serve you when they have run.
   - 0.3c `feat(people): a driver gets out`: every traffic car has a driver and a

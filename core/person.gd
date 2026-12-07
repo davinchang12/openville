@@ -1,5 +1,5 @@
 extends Node3D
-## A person: everyone who is not you. What someone is just now is their role (a
+## A person: everyone on foot who is not you. What someone is just now is their role (a
 ## pedestrian, an officer), and a role is data (ROLES): how such a person starts out and
 ## what they may do after what. What they are doing is their state. So "what is this
 ## person doing, and what may they do next?" is `state` and `may(next)`, for anyone,
@@ -129,6 +129,9 @@ var _asked_the_ways := false
 ## The frame of their last step of a chase.
 var _chased_frame := -1
 var _wanted: Node
+## Back on their feet outside the city, until they have walked back into it. (Asked
+## when they start walking, not every frame: nobody walks out of town.)
+var _abroad := false
 ## The city's edge, asked for once (and whether there is country beyond it at all).
 var _town_known := false
 var _has_country := false
@@ -261,7 +264,7 @@ func take_hit(damage: float, from: Node3D) -> void:
 	Audio.play_at("sounds/punch.wav", global_position + Vector3.UP)
 	_path.clear()
 	_wait_axis = ""
-	var by_you := from.is_in_group("player")
+	var by_you := from != null and from.is_in_group("player")
 	if health <= 0.0:
 		go("down")
 		_state_time = DOWN_SECONDS
@@ -403,6 +406,7 @@ func _brawl(delta: float) -> bool:
 				_body.set_pose("stand")
 				health = 60.0
 				go("walk")
+				_abroad = _out_of_town()
 			return true
 		"fight":
 			_punch_cool -= delta
@@ -477,7 +481,8 @@ func _footing(p: Vector3) -> float:
 ## Back to a sidewalk loop: the block they ended up next to, from its nearest corner.
 ## (Walking follows everything, in every role: this is how anything else ends.)
 func _back_to_walking() -> void:
-	state = "walk"
+	go("walk")
+	_abroad = _out_of_town()
 	_path.clear()
 	_wait_axis = ""
 	var cell := float(_cfg.get("block_size", 40.0)) + float(_cfg.get("road_width", 12.0))
@@ -568,18 +573,20 @@ func _process(delta: float) -> void:
 		position += to_target.normalized() * step
 		rotation.y = atan2(-to_target.x, -to_target.z)
 	position.y = CityBuilder.ground_height(_cfg, position)
-	# (Left out of town by a chase, an officer walks home over the ground that is
-	# there, not at the height of the city's streets.)
-	if _chases and _out_of_town():
+	# (Left out of town, by a chase or a fight or a throw, the way home is over the
+	# ground that is there, not at the height of the city's streets.)
+	if _abroad:
 		var ground := _footing(position)
 		if not is_nan(ground):
 			position.y = ground
+		_abroad = _out_of_town()
 
 
-## Is this person outside the city? (Where its edge is, is asked for once: in the
-## streets this costs a look at a rectangle.)
+## Is this person outside the city? (Where its edge is, is asked for once.)
 func _out_of_town() -> bool:
 	if not _town_known:
+		if not is_inside_tree():
+			return false
 		_town_known = true
 		if _world_node == null:
 			_world_node = get_tree().get_first_node_in_group("world_root")

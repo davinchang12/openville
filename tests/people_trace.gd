@@ -1,9 +1,12 @@
 extends SceneTree
 ## Writes down where everyone on foot is and what they are doing, four times a second,
-## through two minutes in which things happen to them: a punch (and the people who saw
-## it), a touch and a blow from something on wheels, a fighter hit, someone knocked
-## out, three stars in town (officers hit and run into while they chase), three stars
-## out of town by the road, and the chase called off.
+## through 140 seconds in which things happen to them: officers on the beat touched and
+## punched, a punch (and the people who saw it), a touch and a blow from something on
+## wheels, a fighter hit, someone knocked out, three stars in town until the arrest,
+## three stars across town (officers hit and run into while they chase), three stars
+## kept up by the road out of town, and the chase called off with officers out there.
+## Each line: officer or pedestrian, what they are doing, where, facing, health, awake,
+## which way round which block and to which corner, crossing, pose, thinking.
 ## Nothing in it depends on the clock, so one build writes the same file every time, and
 ## two builds that write the same file had the same people do the same things: the way
 ## to show that a change to how people are built changed nothing about what they do.
@@ -14,7 +17,7 @@ extends SceneTree
 ## Run it on main and on the branch and compare the two files. It uses only what a
 ## person has always had (`state`, `health`, `take_hit`, `struck`), so it runs on both.
 
-const STEPS := 7200
+const STEPS := 8400
 
 
 func _initialize() -> void:
@@ -44,18 +47,27 @@ func _run() -> void:
 	player.set_physics_process(false)
 	player.set_process(false)
 	var here := Vector3(60, 1, 60)
+	var across := Vector3(150, 1, 10)
 	player.global_position = here
 	var up_the_road := here
 	if main.world_gen and main.world_gen.roads:
 		up_the_road = main.world_gen.roads.edges[0]["points"][12] + Vector3(9, 1, 0)
+	var wanted: Node = main.wanted
+	var held := Vector3.INF  # where you are kept, wanted and seen, whatever the police do
 	for step in STEPS:
 		await physics_frame
 		var what := ""
 		match step:
+			300:
+				_each(_nearest(player, 0, true), func(one: Node3D) -> void: one.struck(Vector3(0, 0, 2.5), player))
+				_each(_nearest(player, 1, true), func(one: Node3D) -> void: one.take_hit(10.0, _nearest(player, 0, false)))
+				_each(_nearest(player, 2, true), func(one: Node3D) -> void: one.take_hit(10.0, player))
+				what = "officers on the beat: one touched by something on wheels, one punched by a passer-by, one by you"
 			600:
 				var one: Node3D = _nearest(player, 0, false)
 				one.take_hit(34.0, player)
 				game.crime.emit("assault", one.global_position, player)
+				wanted.clear()  # (this part is about who saw it, not about the police)
 				what = "a punch, seen"
 			900:
 				_nearest(player, 0, false).struck(Vector3(0, 0, 14), player)
@@ -70,33 +82,51 @@ func _run() -> void:
 				_nearest(player, 3, false).take_hit(500.0, player)
 				what = "knocked out"
 			2400:
-				main.wanted._set_stars(3)
-				what = "three stars in town"
+				_wanted_at(wanted, player.global_position)
+				what = "three stars in town, until the arrest"
 			3000:
+				player.global_position = across
+				_wanted_at(wanted, across)
+				what = "three stars across town"
+			3060:
 				_each(_nearest(player, 0, true), func(one: Node3D) -> void: one.take_hit(10.0, player))
-				what = "an officer hit"
-			3300:
+				what = "an officer on the chase hit"
+			3120:
 				_each(_nearest(player, 0, true), func(one: Node3D) -> void: one.struck(Vector3(0, 0, 14), player))
 				_each(_nearest(player, 1, true), func(one: Node3D) -> void: one.take_hit(500.0, player))
 				what = "an officer run into, another knocked out"
 			4200:
-				player.global_position = up_the_road
+				held = up_the_road
 				if main.terrain:
 					main.terrain.build_near_now(up_the_road)
-				main.wanted._set_stars(3)
-				what = "three stars by the road out of town"
-			6000:
-				main.wanted.clear()
-				what = "the chase called off"
+				what = "three stars by the road out of town, kept up for 40 s"
+			6600:
+				held = Vector3.INF
+				wanted.clear()
+				what = "the chase called off, officers out of town"
+		if held != Vector3.INF:
+			player.global_position = held
+			if wanted.stars == 0:
+				wanted._set_stars(3)
+			wanted.unseen_time = 0.0
+			wanted.last_seen = held
 		if what != "":
 			out.store_line("== step %d: %s" % [step, what])
 		if step % 15 == 0:
-			out.store_line("-- %d stars %d health %s" % [step, main.wanted.stars, var_to_str(game.health)])
+			out.store_line("-- %d stars %d health %s player %s" % [step, wanted.stars, var_to_str(game.health), var_to_str(player.global_position)])
 			for one in get_nodes_in_group("npc"):
-				out.store_line("%s %s %s %s %s %s" % ["officer" if one.is_in_group("police") else "pedestrian", one.state, var_to_str(one.global_position),
-						var_to_str(one.rotation.y), var_to_str(one.health), one.visible])
+				out.store_line("%s %s %s %s %s %s %d %d %s %s %s %s" % ["officer" if one.is_in_group("police") else "pedestrian", one.state, var_to_str(one.global_position),
+						var_to_str(one.rotation.y), var_to_str(one.health), one.visible, one.direction, one._index, one.block, one.is_crossing(), one._body.pose, one.is_processing()])
 	out.close()
 	quit()
+
+
+## Three stars, and the police know where: `_set_stars` alone leaves how long you have
+## been out of sight as it was, and the stars would be gone again at once.
+func _wanted_at(wanted: Node, where: Vector3) -> void:
+	wanted._set_stars(3)
+	wanted.unseen_time = 0.0
+	wanted.last_seen = where
 
 
 ## The k-th nearest to someone of those on their feet: officers, or everyone else.

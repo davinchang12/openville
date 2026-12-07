@@ -1921,24 +1921,26 @@ func _run() -> void:
 	# The same things happen to both, and each goes on to what their role lets follow.
 	var pp_asked: Array = [pp_walker.may("flee"), pp_walker.may("chase"), pp_officer.may("flee"), pp_officer.may("fight"), pp_officer.may("chase"), pp_walker.go("chase"), pp_walker.state]
 	var pp_did: Array = []
-	var pp_beat: Array = []  # which way round its block the officer is walking, after each
-	for pp_event in 5:
+	var pp_beat: Array = []  # is the officer walking the same way round its block after each as before it
+	for pp_event in 6:
 		var pp_row: Array = []
 		for pp_one: Node3D in [pp_walker, pp_officer]:
 			pp_one._back_to_walking()
 			pp_one.health = 100.0
-			pp_one.fighter = pp_event == 3
+			pp_one.fighter = pp_event == 3 or pp_event == 5
+			var pp_round: Array = [pp_one.direction, pp_one._index]
 			match pp_event:
 				0: pp_one._on_crime("assault", pp_spot + Vector3(0, 0, 5), player)
 				1: pp_one.struck(Vector3(0, 0, 2.5), player)
 				2, 3: pp_one.take_hit(10.0, player)
-				4: pp_one.take_hit(10.0, pp_walker if pp_one == pp_officer else pp_officer)
+				4, 5: pp_one.take_hit(10.0, pp_walker if pp_one == pp_officer else pp_officer)
 			pp_row.append(pp_one.state)
+			if pp_one == pp_officer:
+				pp_beat.append([pp_one.direction, pp_one._index] == pp_round)
 		pp_did.append(pp_row)
-		pp_beat.append([pp_officer.direction, pp_officer._index])
-	check(pp_asked == [true, false, false, false, true, false, "walk"] and pp_did == [["flee", "walk"], ["flee", "walk"], ["flee", "chase"], ["fight", "chase"], ["flee", "walk"]]
-			and pp_beat.all(func(beat: Array) -> bool: return beat == pp_beat[0]),
-			"trouble nearby, a touch from a car, a punch from you (taken, and by a fighter), a punch from someone else: a pedestrian runs, runs, runs, hits back, runs; an officer walks on, stands, comes after you twice, walks on, the same way round the block throughout (%s; asked: %s)" % [pp_did, pp_asked])
+	check(pp_asked == [true, false, false, false, true, false, "walk"] and pp_did == [["flee", "walk"], ["flee", "walk"], ["flee", "chase"], ["fight", "chase"], ["flee", "walk"], ["flee", "walk"]]
+			and pp_beat == [true, true, true, true, true, true],
+			"trouble nearby, a touch from a car, a punch from you (taken, and by a fighter), a punch from someone else (taken, and by a fighter): a pedestrian runs, runs, runs, hits back, runs, runs; an officer walks on, stands, comes after you twice, walks on twice, the same way round the block throughout (%s; asked: %s)" % [pp_did, pp_asked])
 	# Someone already running who is hit again runs on from there: the time starts over.
 	pp_walker._back_to_walking()
 	pp_walker.health = 100.0
@@ -1954,6 +1956,7 @@ func _run() -> void:
 		var pp_down: String = pp_one.state
 		pp_one.flee(pp_spot)
 		pp_one.take_hit(10.0, player)
+		pp_one.struck(Vector3(0, 0, 14), player)
 		pp_ends.append([pp_down, pp_one.state, pp_one.may("walk"), pp_one.may("flee"), pp_one.may("thrown")])
 		pp_one._back_to_walking()
 		pp_one.struck(Vector3(0, 0, 14), player)
@@ -1962,6 +1965,26 @@ func _run() -> void:
 			"down, anyone stays down whatever else happens, and only walking follows; thrown, down or walking follow, and running is refused (%s)" % [pp_ends])
 	pp_walker.free()
 	pp_officer.free()
+	# Left out of town (by a fight, a throw, a chase), anyone walks back over the ground
+	# that is there: someone who gets up and runs, and someone who comes round.
+	if _main.world_gen and _main.world_gen.roads:
+		var pp_far: Vector3 = _main.world_gen.roads.edges[0]["points"][40]
+		var pp_lost: Array = []
+		for pp_how in 2:
+			var pp_one: Node3D = _stander(pp_far)
+			pp_one._back_to_walking()
+			if pp_how == 0:
+				pp_one.flee(pp_far + Vector3(1, 0, 0))
+			else:
+				pp_one._abroad = false
+				pp_one.take_hit(500.0, player)
+				pp_one._state_time = 0.0
+			for i in 30:
+				pp_one._process(1.0 / 60.0)
+			pp_lost.append([pp_one.state, _flat_distance(pp_one.position, pp_far) > 0.5, pp_one.position.y > 1.0, absf(pp_one.position.y - pp_one._footing(pp_one.position)) < 0.01, pp_one._abroad])
+			pp_one.free()
+		check(pp_lost == [["flee", true, true, true, true], ["walk", true, true, true, true]],
+				"left out of town, anyone goes back over the ground that is there, not at the height of the streets: someone who runs, and someone who comes round there (%s)" % [pp_lost])
 
 	print("== Fists ==")
 	var npcs := get_tree().get_nodes_in_group("npc")
