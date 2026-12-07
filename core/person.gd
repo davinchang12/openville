@@ -1,0 +1,768 @@
+extends Node3D
+## A person: everyone on foot who is not you. What someone is just now is their role (a
+## pedestrian, an officer), and a role is data (ROLES): how such a person starts out and
+## what they may do after what. What they are doing is their state. So "what is this
+## person doing, and what may they do next?" is `state` and `may(next)`, for anyone,
+## and nothing a person does depends on which script they are: there is this one.
+##
+## On foot nobody has a physics body: they move along waypoints, so dozens cost almost
+## nothing. A pedestrian walks laps around a block's sidewalk and now and then crosses
+## the street to a neighbouring block at a zebra crossing, waiting until the cars on that
+## road have a red light. An officer walks a beat the same way; while the player is
+## wanted, chases: straight at them across open ground, or along the streets when a
+## building is in the way. Close enough for long enough, they make the arrest; from
+## three stars they get rough first. Backup officers (spawned out of sight) go home
+## once the chase is over.
+
+const Humanoid := preload("res://core/humanoid.gd")
+const CityBuilder := preload("res://core/city_builder.gd")
+const Injury := preload("res://core/injury.gd")
+const PierBuilder := preload("res://core/pier_builder.gd")
+
+## What each role is. "may": for each thing someone of that role can be doing, what
+## they may go on to from it (see `go`). Whatever asks for something else is refused:
+## an officer asked to run from trouble walks on, for "flee" follows nothing an officer
+## does. "look": what they wear and how they walk unless `setup` is told otherwise.
+## "groups": the groups they are in besides "npc", which is everyone.
+const ROLES := {
+	&"pedestrian": {
+		"health": 100.0,
+		"may": {
+			"walk": ["flee", "fight", "down", "thrown"],
+			"flee": ["walk", "flee", "fight", "down", "thrown"],
+			"fight": ["walk", "flee", "fight", "down", "thrown"],
+			"down": ["walk"],
+			"thrown": ["walk", "down"],
+		},
+	},
+	&"officer": {
+		"health": 150.0,
+		"groups": ["police"],
+		"look": {"lane": 1.8, "speed": 1.3, "shirt": "navy", "pants": "dark", "cap": "navy"},
+		"may": {
+			"walk": ["chase", "down", "thrown"],
+			"chase": ["walk", "down", "thrown"],
+			"down": ["walk"],
+			"thrown": ["walk", "down"],
+		},
+	},
+}
+
+const SLEEP_DISTANCE := 90.0  # Beyond this, people pause and hide (a cheap level of detail).
+const CROSS_CHANCE := 0.45
+
+var role: StringName = &"pedestrian"
+var speed := 1.4
+var direction := 1
+var block := Vector2i.ZERO
+var crossings := 0
+var cross_chance := CROSS_CHANCE
+
+var _cfg: Dictionary = {}
+var _lane := 1.5
+var _ring: Array[Vector3] = []
+var _index := 0
+var _path: Array[Vector3] = []  # crossing in progress: [curb, other side]
+var _wait_axis := ""            # waiting at the curb for this traffic axis to be red
+var _crossing_to := Vector2i.ZERO
+var _check_timer := 0.0
+var _body: Node3D
+## The role's "may", and whether a chase is among what it allows: asked every frame.
+var _may: Dictionary = {}
+var _chases := false
+
+## Fights: walk -> flee (runs along its own sidewalk), fight (only "fighter"s hit back),
+## down (knocked out for a while, then gets up), thrown (run into: in the air, then lying
+## where they land, then up and away, or down).
+var health := 100.0
+var state := "walk"
+var fighter := false
+var _state_time := 0.0
+var _foe: Node3D
+var _punch_cool := 0.0
+const FLEE_SECONDS := 12.0
+## Nobody but the player goes into the water: up to the knees, no further.
+const WADE_DEPTH := 0.4
+var _world_node: Node
+const DOWN_SECONDS := 25.0
+const FIGHT_SECONDS := 12.0
+const WITNESS_RANGE := 20.0
+const GRAVITY := 20.0
+## Lying where they landed before getting up: long enough to see what you did.
+const LIE_SECONDS := 3.0
+var _fly := Vector3.ZERO
+var _airborne := false
+var _tipped := 0.0
+var _face_down := false
+var _hit_from := Vector3.ZERO
+
+## A chase on foot.
+const CHASE_SPEED := 6.0  # slower than a running player, faster than a walking one
+const GRAB_RANGE := 1.4
+const GRAB_SECONDS := 1.2
+const ROUGH_FROM_STARS := 3
+## How far an officer can tell that the way straight ahead is ground all the way (m),
+## which is also the furthest point of a way they will say they can walk straight to;
+## and how often along a line they look.
+const SIGHT := 60.0
+const WALK_CHECK := 5.0
+## How long a plan is kept (s): straight at them, and one that asked the ways. The second
+## is given up sooner when they have moved this far from where it was heading (m).
+const STRAIGHT_FOR := 0.5
+const WAY_FOR := 2.0
+const GOAL_MOVED := 6.0
+## Officers who may make a plan in the same frame. The rest ask again in the next, and
+## get their turn because a plan, once made, is kept for at least STRAIGHT_FOR.
+const PLANS_A_FRAME := 1
+
+static var _plans_frame := -1
+static var _plans := 0
+
+## Sent for a chase, and gone again when it is over and nobody is looking.
+var backup := false
+var _grab := 0.0
+var _route: Array[Vector3] = []
+var _route_timer := 0.0
+var _route_age := 0.0
+var _route_goal := Vector3.ZERO
+var _asked_the_ways := false
+## The frame of their last step of a chase.
+var _chased_frame := -1
+var _wanted: Node
+## Back on their feet outside the city, until they have walked back into it. (Asked
+## when they start walking, not every frame: nobody walks out of town.)
+var _abroad := false
+## The city's edge, asked for once (and whether there is country beyond it at all).
+var _town_known := false
+var _has_country := false
+var _town := Rect2()
+
+
+## Someone of a role, on the sidewalk of a block. `look` says what is theirs alone and
+## overrides the role's: "lane" (m in from the curb), "speed", "shirt", "pants", "skin",
+## "hijab", "cap".
+func setup(p_role: StringName, cfg: Dictionary, p_block: Vector2i, start_index: int, p_direction: int, look := {}) -> void:
+	role = p_role
+	var kind: Dictionary = ROLES[role]
+	_may = kind["may"]
+	_chases = _may.has("chase")
+	var theirs: Dictionary = kind.get("look", {}).merged(look, true)
+	add_to_group("npc")
+	for group: String in kind.get("groups", []):
+		add_to_group(group)
+	_cfg = cfg
+	block = p_block
+	_lane = theirs.get("lane", 1.5)
+	speed = theirs.get("speed", 1.4)
+	direction = p_direction
+	_ring = _ring_points(block)
+	_index = start_index
+	position = _ring[start_index]
+	_index = wrapi(_index + direction, 0, 4)
+	var shirt: String = theirs.get("shirt", "blue")
+	var skin: String = theirs.get("skin", "skin")
+	fighter = hash(str(position) + shirt) % 4 == 0
+	health = kind["health"]
+	GameState.crime.connect(_on_crime)
+	_body = Humanoid.new()
+	_body.configure(shirt, theirs.get("pants", "denim" if hash(shirt + skin) % 2 == 0 else "dark"), skin, theirs.get("hijab", false))
+	_body.cap = theirs.get("cap", "")
+	add_child(_body)
+
+
+func _ready() -> void:
+	_wanted = get_tree().get_first_node_in_group("wanted")
+
+
+## May they go on from what they are doing to `next`?
+func may(next: String) -> bool:
+	return _may[state].has(next)
+
+
+## On to `next`, if their role lets that follow what they are doing. False: refused,
+## and they carry on as they were.
+func go(next: String) -> bool:
+	if not _may[state].has(next):
+		return false
+	state = next
+	return true
+
+
+func _bounds(b: Vector2i) -> Rect2:
+	var block_size := float(_cfg.get("block_size", 40.0))
+	var road := float(_cfg.get("road_width", 12.0))
+	var cell := block_size + road
+	return Rect2(b.x * cell + road * 0.5, b.y * cell + road * 0.5, block_size, block_size)
+
+
+## Corners of the walking loop: 0 = (min x, min z), 1 = (max x, min z), 2 = max, 3 = (min x, max z).
+func _ring_points(b: Vector2i) -> Array[Vector3]:
+	var r := _bounds(b)
+	var y := CityBuilder.CURB_HEIGHT
+	var x0 := r.position.x + _lane
+	var z0 := r.position.y + _lane
+	var x1 := r.end.x - _lane
+	var z1 := r.end.y - _lane
+	return [Vector3(x0, y, z0), Vector3(x1, y, z0), Vector3(x1, y, z1), Vector3(x0, y, z1)]
+
+
+func _in_grid(b: Vector2i) -> bool:
+	return b.x >= 0 and b.y >= 0 and b.x < int(_cfg.get("blocks_x", 3)) and b.y < int(_cfg.get("blocks_z", 3))
+
+
+## Crossings reachable from a corner: [neighbour block, curb point, far point, traffic axis].
+## Zebra crossings sit 2 m past each intersection, next to the blocks' low-x / low-z corners.
+func _crossings_at(corner: int) -> Array:
+	var r := _bounds(block)
+	var road := float(_cfg.get("road_width", 12.0))
+	var y := CityBuilder.CURB_HEIGHT
+	var options := []
+	var cz := r.position.y + 2.0
+	var cx := r.position.x + 2.0
+	match corner:
+		0:
+			options.append([block + Vector2i(-1, 0), Vector3(r.position.x + 0.4, y, cz), Vector3(r.position.x - road - 0.6, y, cz), "z"])
+			options.append([block + Vector2i(0, -1), Vector3(cx, y, r.position.y + 0.4), Vector3(cx, y, r.position.y - road - 0.6), "x"])
+		1:
+			options.append([block + Vector2i(1, 0), Vector3(r.end.x - 0.4, y, cz), Vector3(r.end.x + road + 0.6, y, cz), "z"])
+		3:
+			options.append([block + Vector2i(0, 1), Vector3(cx, y, r.end.y - 0.4), Vector3(cx, y, r.end.y + road + 0.6), "x"])
+	return options.filter(func(o): return _in_grid(o[0]))
+
+
+## Start crossing toward a neighbouring block (direction: -1/+1 on x or z). Returns false if
+## there is no crossing that way from the current corner.
+func plan_crossing(option: Array) -> void:
+	_crossing_to = option[0]
+	_path = [option[1], option[2]]
+	_wait_axis = option[3]
+
+
+func is_crossing() -> bool:
+	return not _path.is_empty()
+
+
+func _arrive_on_new_block() -> void:
+	block = _crossing_to
+	crossings += 1
+	_ring = _ring_points(block)
+	# Continue from the nearest corner of the new block.
+	var best := 0
+	for i in 4:
+		if _ring[i].distance_to(position) < _ring[best].distance_to(position):
+			best = i
+	_index = best
+
+
+## Hit by someone: hurts, and then whatever their role lets follow: down when that was
+## too much; otherwise hitting back (a fighter, hit by you), running, or after you.
+func take_hit(damage: float, from: Node3D) -> void:
+	if state == "down" or state == "thrown":
+		return  # (nothing more lands on someone in the air or on the ground)
+	health -= damage
+	set_process(true)  # (hailing a taxi they stand still, with this switched off)
+	Audio.play_at("sounds/punch.wav", global_position + Vector3.UP)
+	_path.clear()
+	_wait_axis = ""
+	var by_you := from != null and from.is_in_group("player")
+	if health <= 0.0:
+		go("down")
+		_state_time = DOWN_SECONDS
+		_body.set_pose("down")
+	elif fighter and by_you and go("fight"):
+		_foe = from
+		_state_time = FIGHT_SECONDS
+	elif may("flee"):
+		flee(from.global_position)
+	elif by_you:
+		go("chase")
+
+
+## Run into by something moving at `velocity` relative to them (see core/injury.gd).
+## A touch gets them out of the way; a blow that hurts takes them off their feet.
+func struck(velocity: Vector3, _by: Node) -> void:
+	if state == "down" or state == "thrown":
+		return  # (nothing more lands on someone in the air or on the ground)
+	var flat := Vector3(velocity.x, 0.0, velocity.z)
+	var blow := Injury.hit(flat.length())
+	# Where it came from: a step back along the way it was going.
+	_hit_from = global_position - flat.normalized() * 2.0
+	if blow <= 0.0:
+		_nudged()
+		return
+	health -= blow
+	set_process(true)  # (hailing a taxi they stand still, with this switched off)
+	Audio.play_at("sounds/thud.wav", global_position + Vector3.UP, clampf(-10.0 + blow / 8.0, -10.0, 4.0), randf_range(0.9, 1.1))
+	_path.clear()
+	_wait_axis = ""
+	go("thrown")
+	visible = true  # (asleep beyond the sleep distance or not)
+	_fly = _short_of_walls(Injury.toss(velocity))
+	_airborne = true
+	_tipped = 0.0
+	# Thrown the way they face they go down on their face, otherwise on their back,
+	# and either way they lie along the way they were thrown.
+	var facing := -global_transform.basis.z
+	_face_down = facing.dot(flat) > 0.0
+	rotation.y = atan2(-flat.x, -flat.z) if _face_down else atan2(flat.x, flat.z)
+	_body.set_pose("thrown")
+
+
+## Touched by something too slow to hurt: out of its way. (Whoever may not run stays:
+## an officer doesn't step aside for a car.)
+func _nudged() -> void:
+	if state == "walk":
+		flee(_hit_from)
+
+
+## A throw that would end in a wall ends just short of it: nobody has a body for the
+## wall to stop, so one ray along the throw does it (buildings only: not cars or props).
+func _short_of_walls(toss: Vector3) -> Vector3:
+	var flat := Vector3(toss.x, 0.0, toss.z)
+	var reach := flat.length() * 2.0 * toss.y / GRAVITY
+	if reach < 0.1 or not is_inside_tree():
+		return toss
+	var from := global_position + Vector3.UP * 0.9
+	var along := flat.normalized()
+	var wall := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + along * (reach + 0.5), 1))
+	if wall.is_empty():
+		return toss
+	var room := maxf(0.0, from.distance_to(wall["position"]) - 0.5)
+	return Vector3(toss.x * room / reach, toss.y, toss.z * room / reach)
+
+
+## In the air, then on the ground. Returns when they are up again (or down for good).
+func _thrown(delta: float) -> void:
+	if not _airborne:
+		if _state_time <= 0.0:
+			_body.set_pose("stand")
+			_get_up()
+		return
+	_fly.y -= GRAVITY * delta
+	var next := position + _fly * delta
+	var ground := _footing(next)
+	if is_nan(ground):
+		# Water deeper than the knees ahead: nobody is thrown into it, they come down
+		# at its edge.
+		_fly.x = 0.0
+		_fly.z = 0.0
+		next = Vector3(position.x, next.y, position.z)
+		ground = _footing(next)
+		if is_nan(ground):
+			ground = position.y
+	_tipped = minf(1.0, _tipped + delta * 4.0)
+	_body.tumble(_tipped, _face_down)
+	if _fly.y <= 0.0 and next.y <= ground:
+		next.y = ground
+		_airborne = false
+		_body.set_pose("prone" if _face_down else "down")
+		Audio.play_at("sounds/thud.wav", global_position, -12.0, randf_range(0.8, 0.95))
+		position = next
+		if health <= 0.0:
+			_back_to_walking()  # (theirs is the block they landed by, once they are up)
+			go("down")
+			_state_time = DOWN_SECONDS
+		else:
+			_state_time = LIE_SECONDS
+	position = next
+
+
+## Up again after a throw: back to a sidewalk, and away from where it happened for
+## whoever may run. (An officer goes back to the chase or the beat: whichever _process
+## finds.)
+func _get_up() -> void:
+	_back_to_walking()
+	flee(_hit_from)
+
+
+## Runs away along its own sidewalk, in whichever direction leads away from the danger.
+func flee(danger: Vector3) -> void:
+	if not go("flee"):
+		return
+	_state_time = FLEE_SECONDS
+	var ahead := _ring[_index]
+	var behind := _ring[wrapi(_index - direction * 2, 0, 4)]
+	if ahead.distance_to(danger) < behind.distance_to(danger):
+		direction = -direction
+		_index = wrapi(_index + direction, 0, 4)
+
+
+## Trouble nearby: away from it. (Officers don't run from trouble; the wanted level
+## sends them towards it.)
+func _on_crime(_kind: String, where: Vector3, by: Node) -> void:
+	if state == "walk" and by != self and global_position.distance_to(where) < WITNESS_RANGE:
+		flee(where)
+
+
+## Fight states. Returns true when the normal walk shouldn't run this frame.
+func _brawl(delta: float) -> bool:
+	_state_time -= delta
+	match state:
+		"thrown":
+			_thrown(delta)
+			return true
+		"down":
+			if _state_time <= 0.0:
+				_body.set_pose("stand")
+				health = 60.0
+				go("walk")
+				_abroad = _out_of_town()
+			return true
+		"fight":
+			_punch_cool -= delta
+			var gone: bool = not is_instance_valid(_foe) or _foe.get("vehicle") != null
+			if gone or _state_time <= 0.0 or _foe.global_position.distance_to(global_position) > 15.0:
+				_back_to_walking()
+				return false
+			var to_foe := _foe.global_position - global_position
+			to_foe.y = 0.0
+			look_at(global_position + to_foe.normalized(), Vector3.UP)
+			if to_foe.length() > 1.1:
+				var next := position + to_foe.normalized() * 3.5 * delta
+				var y := _footing(next)
+				if is_nan(y):
+					_body.animate(0.0, delta)  # the water's edge: shout from here
+					return true
+				position = Vector3(next.x, y, next.z)
+				_body.animate(3.5, delta)
+			elif _punch_cool <= 0.0:
+				_punch_cool = 1.0
+				_body.punch()
+				Audio.play_at("sounds/punch.wav", global_position + Vector3.UP)
+				if _foe.is_in_group("player"):
+					GameState.hurt(10.0)
+			return true
+		"flee":
+			if _state_time <= 0.0:
+				go("walk")
+	return false
+
+
+## Height of the city's walkable surface at a spot: sidewalks are raised, roads are not.
+func _ground_y(p: Vector3) -> float:
+	return CityBuilder.ground_height(_cfg, p)
+
+
+## Where someone on foot can stand at a spot: the height of the ground there (or of a
+## road, a bridge or a pier), or NAN where there is only water deeper than the knees.
+## In the city this is _ground_y and costs nothing more; outside it, a look for a road
+## and one height lookup, and one ray only over water (is there a pier?).
+func _footing(p: Vector3) -> float:
+	if _world_node == null:
+		_world_node = get_tree().get_first_node_in_group("world_root")
+	var gen: RefCounted = _world_node.get("world_gen") if _world_node else null
+	if gen == null or gen.city_rect.has_point(Vector2(p.x, p.z)):
+		return _ground_y(p)
+	# On a road between towns the road is the ground: a bridge's deck, however high
+	# over the water it crosses. (Also for someone under the deck, who would be lifted
+	# onto it. Nowhere in Bayport can anyone stand under one: no deck has ground or
+	# shallows within 9 m of it more than 2.8 m below. A region with a bridge over
+	# land has to ask which level someone is on.)
+	if gen.roads:
+		var road: float = gen.roads.road_height(p.x, p.z)
+		if road != INF:
+			return road
+	# So are the pier's planks, from where they begin on the beach (the sand under
+	# them is dry for the first metres, and nobody walks there through the deck).
+	var pier: Node3D = _world_node.get("pier")
+	if pier:
+		var planks: float = PierBuilder.deck_height(pier, p.x, p.z)
+		if planks != INF:
+			return planks
+	var h: float = gen.height(p.x, p.z)
+	var sea: Node3D = _world_node.get("water")
+	if sea == null or h >= sea.level - WADE_DEPTH:
+		return h
+	var space := get_world_3d().direct_space_state
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(p.x, sea.level + 4.0, p.z), Vector3(p.x, sea.level, p.z), 1))
+	return hit["position"].y if not hit.is_empty() else NAN
+
+
+## Back to a sidewalk loop: the block they ended up next to, from its nearest corner.
+## (Walking follows everything, in every role: this is how anything else ends.)
+func _back_to_walking() -> void:
+	go("walk")
+	_abroad = _out_of_town()
+	_path.clear()
+	_wait_axis = ""
+	var cell := float(_cfg.get("block_size", 40.0)) + float(_cfg.get("road_width", 12.0))
+	block = Vector2i(floori(position.x / cell), floori(position.z / cell)).clamp(
+			Vector2i.ZERO, Vector2i(int(_cfg.get("blocks_x", 3)) - 1, int(_cfg.get("blocks_z", 3)) - 1))
+	_ring = _ring_points(block)
+	var best := 0
+	for i in 4:
+		if _ring[i].distance_to(position) < _ring[best].distance_to(position):
+			best = i
+	_index = best
+
+
+## What someone who chases does before anything else, every frame: on the ground or in
+## the air, that; while you are wanted, after you. True: that was this frame. False:
+## nothing to chase, so the beat (and a backup officer nobody can see has gone home).
+func _on_duty(delta: float) -> bool:
+	if state == "down" or state == "thrown":
+		visible = true
+		if _brawl(delta):
+			return true
+	if _wanted != null and _wanted.stars > 0:
+		if state != "chase":
+			go("chase")
+		visible = true
+		_chase(delta)
+		return true
+	if state == "chase":
+		_back_to_walking()
+	if backup and not _near_camera(SLEEP_DISTANCE):
+		queue_free()
+		return true
+	return false
+
+
+## Whoever chases, that first. Then round the block, across at the zebra crossings;
+## or whatever a blow or a fright has them doing instead. (One function, and most
+## people are asleep in its first lines: a call more for each of them, every frame,
+## is what a tidier split would cost.)
+func _process(delta: float) -> void:
+	if _chases and _on_duty(delta):
+		return
+	_check_timer -= delta
+	if _check_timer <= 0.0:
+		_check_timer = 0.5
+		var camera := get_viewport().get_camera_3d()
+		visible = camera == null or camera.global_position.distance_to(global_position) < SLEEP_DISTANCE or is_crossing() or state != "walk"
+	if not visible:
+		return
+	if state != "walk" and _brawl(delta):
+		return
+
+	var target: Vector3
+	if is_crossing():
+		target = _path[0]
+		# At the curb: wait for the cars on this road to get a red light.
+		if _wait_axis != "" and position.distance_to(target) < 0.15:
+			var world := get_tree().get_first_node_in_group("world_root")
+			var traffic: Node = world.traffic if world else null
+			if traffic and traffic.signal_for(_wait_axis) != "red":
+				_body.animate(0.0, delta)
+				return
+			_wait_axis = ""
+			_path.pop_front()
+			return
+	else:
+		target = _ring[_index]
+
+	var pace := speed * (3.2 if state == "flee" else 1.0)
+	_body.animate(pace, delta)
+	var to_target := target - position
+	to_target.y = 0.0
+	var step := pace * delta
+	if to_target.length() <= step:
+		position = Vector3(target.x, position.y, target.z)
+		if is_crossing():
+			if _wait_axis == "":
+				_path.pop_front()
+				if _path.is_empty():
+					_arrive_on_new_block()
+		else:
+			var corner := _index
+			_index = wrapi(_index + direction, 0, 4)
+			var options := _crossings_at(corner)
+			if not options.is_empty() and randf() < cross_chance:
+				plan_crossing(options[randi() % options.size()])
+	else:
+		position += to_target.normalized() * step
+		rotation.y = atan2(-to_target.x, -to_target.z)
+	position.y = CityBuilder.ground_height(_cfg, position)
+	# (Left out of town, by a chase or a fight or a throw, the way home is over the
+	# ground that is there, not at the height of the city's streets.)
+	if _abroad:
+		var ground := _footing(position)
+		if not is_nan(ground):
+			position.y = ground
+		_abroad = _out_of_town()
+
+
+## Is this person outside the city? (Where its edge is, is asked for once.)
+func _out_of_town() -> bool:
+	if not _town_known:
+		if not is_inside_tree():
+			return false
+		_town_known = true
+		if _world_node == null:
+			_world_node = get_tree().get_first_node_in_group("world_root")
+		var gen: RefCounted = _world_node.get("world_gen") if _world_node else null
+		_has_country = gen != null
+		if gen:
+			_town = gen.city_rect
+	return _has_country and not _town.has_point(Vector2(position.x, position.z))
+
+
+func _chase(delta: float) -> void:
+	var player: Node3D = _wanted.world.player
+	var goal: Vector3 = _wanted.target()
+	# A new plan when there is none, when this one is old, or when they have moved on
+	# from where it was heading. A way round takes thought, so it is kept longer than
+	# "straight at them", and only so many officers think in one frame.
+	# (Back on a chase after anything else, a beat or the ground: the old plan is from
+	# another place.)
+	if Engine.get_process_frames() != _chased_frame + 1:
+		_route.clear()
+	_chased_frame = Engine.get_process_frames()
+	_route_timer -= delta
+	_route_age += delta
+	if (_route.is_empty() or _route_timer <= 0.0 or (_route_age > STRAIGHT_FOR and _flat(goal, _route_goal) > GOAL_MOVED)) and _may_plan():
+		_route = _plan_route(goal)
+		_route_goal = goal
+		_route_age = 0.0
+		_route_timer = WAY_FOR if _asked_the_ways else STRAIGHT_FOR
+	var to_player: Vector3 = _wanted.player_position() - global_position
+	to_player.y = 0.0
+	var close: bool = to_player.length() < (2.6 if player.vehicle else GRAB_RANGE)
+	# (Nobody is arrested while they swim: an officer can't get a hold from the bank.)
+	if close and _wanted.seen and not player.swimming:
+		_face(to_player)
+		_body.animate(0.0, delta)
+		_arrest(delta, player)
+		return
+	_grab = maxf(0.0, _grab - delta)
+	if _route.is_empty():
+		_body.animate(0.0, delta)  # no plan yet: their turn to make one comes
+		return
+	var to_next := _route[0] - global_position
+	to_next.y = 0.0
+	if to_next.length() < 0.5:
+		if _route.size() > 1:
+			_route.pop_front()
+		else:
+			# At the last place they were seen: look around. (The plan is kept, so
+			# standing here does not ask for a new one every frame.)
+			_body.animate(0.0, delta)
+		return
+	var step := minf(CHASE_SPEED * delta, to_next.length())
+	var next := position + to_next.normalized() * step
+	var y := _footing(next)
+	_face(to_next)
+	if is_nan(y):
+		_body.animate(0.0, delta)  # the water's edge: as far as an officer goes
+		return
+	position = Vector3(next.x, y, next.z)
+	_body.animate(CHASE_SPEED, delta)
+
+
+## Close to the player: hold on until the arrest; from three stars, throw punches too.
+func _arrest(delta: float, player: Node3D) -> void:
+	if player.vehicle and absf(player.vehicle.speed) > 1.0:
+		_grab = 0.0
+		return
+	_grab += delta
+	_punch_cool -= delta
+	if _wanted.stars >= ROUGH_FROM_STARS and _punch_cool <= 0.0 and not player.vehicle:
+		_punch_cool = 1.2
+		_body.punch()
+		Audio.play_at("sounds/punch.wav", global_position + Vector3.UP)
+		GameState.hurt(8.0)
+	if _grab >= GRAB_SECONDS:
+		_grab = 0.0
+		_wanted.world.busted()
+
+
+## Straight at them while nothing is in the way and there is ground ahead; otherwise along
+## the ways on foot (core/ways.gd): the streets, the roads between towns, their bridges,
+## the pier. So an officer goes round a building, and round water by the bridge.
+func _plan_route(goal: Vector3) -> Array[Vector3]:
+	_asked_the_ways = false
+	var clear: bool = _wanted._clear_line(global_position, goal)
+	var ahead := _as_far_as(global_position, goal) if clear else global_position
+	var ways: RefCounted = _wanted.world.get("ways_on_foot")
+	if ways == null or (clear and (ahead == goal or _flat(global_position, ahead) > SIGHT - WALK_CHECK)):
+		return [goal]
+	_asked_the_ways = true
+	# (Someone in the water is in reach of no point: the ways then end at the nearest
+	# one, without a look from each of the nearest few.)
+	var afloat := is_nan(_footing(goal))
+	var reach := func(from: Vector3, to: Vector3) -> bool: return (afloat and to == goal) or _can_go(from, to)
+	# Already on a way: the new one goes on from the point they are heading for.
+	var on_way := _route.size() > 1
+	var route: Array[Vector3] = []
+	for point in ways.route(_route[0] if on_way else global_position, goal, reach, on_way):
+		route.append(point)
+	# Not to the first point and back. On a way already, they are on the link to it:
+	# when the new way comes straight back along that link, they turn where they are.
+	# Otherwise, when they are past it and the one after can be had as well. And not on
+	# to the last point when the goal is short of it and can be had from the one before.
+	# (Each "can be had" is a whole line to look along: asked only when the distances
+	# say it could matter.)
+	if route.size() > 1:
+		if on_way:
+			if _beside_line(global_position, route[0], route[1]):
+				route.pop_front()
+		elif _flat(global_position, route[1]) < _flat(route[0], route[1]) and _can_go(global_position, route[1]):
+			route.pop_front()
+	if route.size() > 1 and _flat(route[-2], goal) < _flat(route[-2], route[-1]) and _can_go(route[-2], goal):
+		route.pop_back()
+	# For someone in the water the ways may end further from them than the ground
+	# straight ahead does: off a beach they are nearer from the beach than from the pier
+	# down the coast. Then the bank is where the chase ends.
+	if afloat and clear and not route.is_empty() and _flat(ahead, goal) < _flat(route[-1], goal):
+		route.clear()
+	route.append(goal)
+	return route
+
+
+## Can someone on foot go straight from one place to the other: nothing solid between
+## them at head height, and something to stand on at every step. Further than SIGHT the
+## answer is no, unlooked: the points of a way are closer together than that.
+func _can_go(from: Vector3, to: Vector3) -> bool:
+	return _flat(from, to) <= SIGHT and _wanted._clear_line(from, to) and _as_far_as(from, to) == to
+
+
+## How far along the straight line from one place to another there is something to
+## stand on (ground, a deck, planks, water to the knees): `to` itself when all the way.
+## Nobody can tell further than SIGHT, and the answer stops there.
+func _as_far_as(from: Vector3, to: Vector3) -> Vector3:
+	var gen: RefCounted = _wanted.world.get("world_gen")
+	if gen == null or (gen.city_rect.has_point(Vector2(from.x, from.z)) and gen.city_rect.has_point(Vector2(to.x, to.z))):
+		return to
+	var flat := Vector3(to.x - from.x, 0.0, to.z - from.z)
+	var far := flat.length()
+	var steps := ceili(minf(far, SIGHT) / WALK_CHECK)
+	var along := flat / maxf(far, 0.001)
+	var reached := from
+	for k in range(1, steps + 1):
+		var spot := from + along * minf(k * WALK_CHECK, far)
+		if is_nan(_footing(spot)):
+			return reached
+		reached = spot
+	return to if far <= SIGHT else reached
+
+
+static func _may_plan() -> bool:
+	var frame := Engine.get_process_frames()
+	if frame != _plans_frame:
+		_plans_frame = frame
+		_plans = 0
+	_plans += 1
+	return _plans <= PLANS_A_FRAME
+
+
+static func _flat(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
+
+
+## Is a place within a couple of steps of the straight line between two others (flat)?
+static func _beside_line(place: Vector3, from: Vector3, to: Vector3) -> bool:
+	var a := Vector2(from.x, from.z)
+	var along := Vector2(to.x, to.z) - a
+	var p := Vector2(place.x, place.z)
+	var t := clampf((p - a).dot(along) / maxf(along.length_squared(), 0.0001), 0.0, 1.0)
+	return p.distance_to(a + along * t) < 1.5
+
+
+func _face(dir: Vector3) -> void:
+	if dir.length() > 0.01:
+		look_at(global_position + dir.normalized(), Vector3.UP)
+
+
+func _near_camera(distance: float) -> bool:
+	var camera := get_viewport().get_camera_3d()
+	return camera != null and camera.global_position.distance_to(global_position) < distance

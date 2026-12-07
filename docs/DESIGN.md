@@ -90,7 +90,7 @@ core/
   touch_controls.gd  on-screen joystick, look drag and buttons for touch screens
   audio.gd         autoload: loads WAVs from content/sounds, positional and UI playback
   player.gd        movement, glow focus, carrying, vehicles
-  npc.gd           sidewalk pedestrians
+  person.gd        everyone on foot who is not you: one script, a role each (pedestrian, officer) that is data: how they start out and what they may do after what
   camera_rig.gd    third-person camera
   hud.gd           minimal HUD: money corner, subtitles, notices, controls card
   input_setup.gd   input actions (keyboard + gamepad); gameplay never reads raw keys

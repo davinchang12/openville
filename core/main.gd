@@ -13,8 +13,7 @@ const InputSetup := preload("res://core/input_setup.gd")
 const PlayerScript := preload("res://core/player.gd")
 const VehicleScript := preload("res://core/vehicle.gd")
 const WorldItemScript := preload("res://core/world_item.gd")
-const NpcScript := preload("res://core/npc.gd")
-const CopScript := preload("res://core/cop.gd")
+const PersonScript := preload("res://core/person.gd")
 const WantedScript := preload("res://core/wanted.gd")
 const PropScript := preload("res://core/prop.gd")
 const CameraRigScript := preload("res://core/camera_rig.gd")
@@ -563,10 +562,17 @@ func _spawn_npcs() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(cfg.get("seed", 1)) + 7
 	for n in int(region.get("npc_count", 20)):
-		var npc: Node3D = NpcScript.new()
-		npc.setup(cfg, Vector2i(rng.randi_range(0, blocks_x - 1), rng.randi_range(0, blocks_z - 1)), rng.randf_range(0.9, walk - 0.6),
-				rng.randi_range(0, 3), rng.randf_range(1.1, 1.8), String(colors[rng.randi() % colors.size()]), 1 if rng.randf() < 0.5 else -1,
-				String(skins[rng.randi() % skins.size()]), rng.randf() < 0.25)
+		# (The dice in the order they have always been thrown: the same people in the
+		# same places.)
+		var npc: Node3D = PersonScript.new()
+		var at := Vector2i(rng.randi_range(0, blocks_x - 1), rng.randi_range(0, blocks_z - 1))
+		var lane := rng.randf_range(0.9, walk - 0.6)
+		var corner := rng.randi_range(0, 3)
+		var pace := rng.randf_range(1.1, 1.8)
+		var shirt := String(colors[rng.randi() % colors.size()])
+		var way := 1 if rng.randf() < 0.5 else -1
+		var skin := String(skins[rng.randi() % skins.size()])
+		npc.setup(&"pedestrian", cfg, at, corner, way, {"lane": lane, "speed": pace, "shirt": shirt, "skin": skin, "hijab": rng.randf() < 0.25})
 		npc_root.add_child(npc)
 
 
@@ -590,9 +596,11 @@ func _spawn_cops() -> void:
 
 func _add_cop(block: Vector2i, backup: bool) -> Node3D:
 	var skins: Array = region.get("npc_skins", ["skin"])
-	var cop: Node3D = CopScript.new()
-	cop.setup_cop(region.get("city", {}), block, _cop_rng.randi_range(0, 3), 1 if _cop_rng.randf() < 0.5 else -1,
-			String(skins[_cop_rng.randi() % skins.size()]), backup)
+	var cop: Node3D = PersonScript.new()
+	var corner := _cop_rng.randi_range(0, 3)
+	var way := 1 if _cop_rng.randf() < 0.5 else -1
+	cop.setup(&"officer", region.get("city", {}), block, corner, way, {"skin": String(skins[_cop_rng.randi() % skins.size()])})
+	cop.backup = backup
 	npc_root.add_child(cop)
 	return cop
 
@@ -624,7 +632,7 @@ func spawn_cop_at(pos: Vector3) -> Node3D:
 	# (On the ground there: out of town a road can be metres above the city's streets.)
 	var ground: float = cop._footing(pos)
 	cop.global_position = Vector3(pos.x, pos.y if is_nan(ground) else ground, pos.z)
-	cop.state = "chase"
+	cop.go("chase")
 	return cop
 
 
