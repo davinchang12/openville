@@ -5,8 +5,8 @@ extends SceneTree
 ## wheels, a fighter hit, someone knocked out, three stars in town until the arrest,
 ## three stars across town (officers hit and run into while they chase), three stars
 ## kept up by the road out of town, and the chase called off with officers out there.
-## Each line: officer or pedestrian, what they are doing, where, facing, health, awake,
-## which way round which block and to which corner, crossing, pose, thinking.
+## Each line: their role, what they are doing, where, facing, health, awake, which way
+## round which block and to which corner, crossing, pose, thinking.
 ## Nothing in it depends on the clock, so one build writes the same file every time, and
 ## two builds that write the same file had the same people do the same things: the way
 ## to show that a change to how people are built changed nothing about what they do.
@@ -15,7 +15,12 @@ extends SceneTree
 ##   godot --headless --fixed-fps 60 --path . -s tests/people_trace.gd -- --out=/tmp/a.txt
 ##
 ## Run it on main and on the branch and compare the two files. It uses only what a
-## person has always had (`state`, `health`, `take_hit`, `struck`), so it runs on both.
+## person has had since people became one script (`role`, `state`, `health`,
+## `take_hit`, `struck`), so it runs on both. Things are done to the people of the
+## street: nothing is done to someone with a place of their own (a clerk), who is
+## written down all the same, so a build that adds such people writes main's file
+## with their lines added (`grep -v "^clerk "` and compare; and look that those
+## lines say "stand" throughout).
 
 const STEPS := 8400
 
@@ -115,7 +120,7 @@ func _run() -> void:
 		if step % 15 == 0:
 			out.store_line("-- %d stars %d health %s player %s" % [step, wanted.stars, var_to_str(game.health), var_to_str(player.global_position)])
 			for one in get_nodes_in_group("npc"):
-				out.store_line("%s %s %s %s %s %s %d %d %s %s %s %s" % ["officer" if one.is_in_group("police") else "pedestrian", one.state, var_to_str(one.global_position),
+				out.store_line("%s %s %s %s %s %s %d %d %s %s %s %s" % [one.role, one.state, var_to_str(one.global_position),
 						var_to_str(one.rotation.y), var_to_str(one.health), one.visible, one.direction, one._index, one.block, one.is_crossing(), one._body.pose, one.is_processing()])
 	out.close()
 	quit()
@@ -132,7 +137,7 @@ func _wanted_at(wanted: Node, where: Vector3) -> void:
 ## The k-th nearest to someone of those on their feet: officers, or everyone else.
 func _nearest(to: Node3D, k: int, officers: bool) -> Node3D:
 	var people: Array = get_nodes_in_group("npc").filter(func(one: Node) -> bool:
-		return one.is_in_group("police") == officers and one.state != "down" and one.state != "thrown")
+		return one.is_in_group("police") == officers and one.state != "down" and one.state != "thrown" and not (one.has_method("posted") and one.posted()))
 	people.sort_custom(func(a: Node3D, b: Node3D) -> bool: return a.global_position.distance_squared_to(to.global_position) < b.global_position.distance_squared_to(to.global_position))
 	return people[mini(k, people.size() - 1)] if not people.is_empty() else null
 

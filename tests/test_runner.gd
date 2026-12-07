@@ -66,7 +66,7 @@ func _run() -> void:
 	check(GameState.region_id == "bayport", "Bayport is the default region")
 	check(GameState.format_money(1500) == "$1,500", "money shows in dollars (%s)" % GameState.format_money(1500))
 	check(player.is_on_floor(), "player stands on the ground (y=%.2f)" % player.global_position.y)
-	var walkers := get_tree().get_nodes_in_group("npc").filter(func(n: Node) -> bool: return not n.is_in_group("police"))
+	var walkers := get_tree().get_nodes_in_group("npc").filter(func(n: Node) -> bool: return n.role == &"pedestrian")
 	check(walkers.size() == 24, "24 pedestrians spawned (%d)" % walkers.size())
 	check(get_tree().get_nodes_in_group("vehicle").size() == 4, "3 parked vehicles and a boat spawned")
 	var parked_high := 0.0
@@ -1885,11 +1885,14 @@ func _run() -> void:
 	var pp_script: Script = preload("res://core/person.gd")
 	var pp_everyone: Array = get_tree().get_nodes_in_group("npc")
 	var pp_pedestrians: int = pp_everyone.filter(func(one: Node) -> bool: return one.role == &"pedestrian").size()
+	var pp_officers: int = pp_everyone.filter(func(one: Node) -> bool: return one.role == &"officer").size()
+	var pp_clerks: int = pp_everyone.filter(func(one: Node) -> bool: return one.role == &"clerk").size()
 	check(pp_everyone.all(func(one: Node) -> bool: return one.get_script() == pp_script and one.is_in_group("police") == (one.role == &"officer"))
-			and pp_pedestrians == int(_main.region.get("npc_count", 0)) and pp_pedestrians < pp_everyone.size() and pp_script.ROLES.size() == 2,
-			"everyone in town is one kind of person, and what they are is their role: %d pedestrians and %d officers, the police being whoever is an officer" % [pp_pedestrians, pp_everyone.size() - pp_pedestrians])
+			and pp_pedestrians == int(_main.region.get("npc_count", 0)) and pp_officers > 0 and pp_pedestrians + pp_officers + pp_clerks == pp_everyone.size() and pp_script.ROLES.size() == 3,
+			"everyone in town is one kind of person, and what they are is their role: %d pedestrians, %d officers and %d clerks, the police being whoever is an officer" % [pp_pedestrians, pp_officers, pp_clerks])
 	# What may follow what is said for everything anyone can be doing, and from all of
-	# it there is a way back to walking.
+	# it there is a way back to walking (but from standing at a place of one's own,
+	# which is where walking ends).
 	var pp_loose: Array = []
 	for pp_role: StringName in pp_script.ROLES:
 		var pp_may: Dictionary = pp_script.ROLES[pp_role]["may"]
@@ -1897,10 +1900,10 @@ func _run() -> void:
 			for pp_next: String in pp_may[pp_doing]:
 				if not pp_may.has(pp_next):
 					pp_loose.append("%s: %s after %s" % [pp_role, pp_next, pp_doing])
-			if pp_doing != "walk" and not pp_may[pp_doing].has("walk"):
+			if pp_doing != "walk" and pp_doing != "stand" and not pp_may[pp_doing].has("walk"):
 				pp_loose.append("%s: no walking after %s" % [pp_role, pp_doing])
-	var pp_doings: Array = [pp_script.ROLES[&"pedestrian"]["may"].keys(), pp_script.ROLES[&"officer"]["may"].keys()]
-	check(pp_loose.is_empty() and pp_doings == [["walk", "flee", "fight", "down", "thrown"], ["walk", "chase", "down", "thrown"]],
+	var pp_doings: Array = [pp_script.ROLES[&"pedestrian"]["may"].keys(), pp_script.ROLES[&"officer"]["may"].keys(), pp_script.ROLES[&"clerk"]["may"].keys()]
+	check(pp_loose.is_empty() and pp_doings == [["walk", "flee", "fight", "down", "thrown"], ["walk", "chase", "down", "thrown"], ["walk", "stand", "flee", "down", "thrown"]],
 			"each role says what may follow everything its people can be doing, and walking follows all of it (%s; loose ends: %s)" % [pp_doings, pp_loose])
 	# (Nothing in the script asks which role someone is: it goes by what the role says.)
 	var pp_source: String = FileAccess.get_file_as_string("res://core/person.gd")
@@ -2004,6 +2007,321 @@ func _run() -> void:
 			pp_one.free()
 		check(pp_lost == [["flee", true, true, true, true], ["walk", true, true, true, true]],
 				"left out of town, anyone goes back over the ground that is there, not at the height of the streets: someone who runs, and someone who comes round there (%s)" % [pp_lost])
+
+	print("== The clerk ==")
+	# Behind the till of each open shop stands its clerk: a person like anyone, with a
+	# place of their own.
+	var ck_clock: float = _main.day_night.time_of_day
+	_main.day_night.set_time(12.0)
+	_main.update_shops()
+	await frames(2)
+	var ck_wrong: Array = []
+	var ck_open := 0
+	for c: Dictionary in _main.shop_counters:
+		var ck_one: Node3D = _main._clerks.get(c["shop"])
+		var ck_its_till: Node3D = _main._find_by_key("shop:%s" % c["shop"])
+		if not _main.shop_open(c["hours"], 12.0):
+			if ck_one != null:
+				ck_wrong.append(c["shop"])
+			continue
+		ck_open += 1
+		if ck_one == null or ck_one.role != &"clerk" or ck_one.state != "stand" or ck_one.is_processing() or not ck_one.visible or not ck_one.is_in_group("npc") or ck_one.is_in_group("police") \
+				or ck_one.position.distance_to(c["clerk"]) > 0.01 or absf(angle_difference(ck_one.rotation.y, c["yaw"])) > 0.01 or ck_its_till.keeper != ck_one or not ck_one.posted() or ck_one.block != c["block"]:
+			ck_wrong.append(c["shop"])
+	var ck_deli: Dictionary = _main.shop_counters.filter(func(c: Dictionary) -> bool: return c["shop"] == "CORNER DELI")[0]
+	var ck_who: Node3D = _main._clerks.get("CORNER DELI")
+	var ck_till: Node3D = _main._find_by_key("shop:CORNER DELI")
+	var ck_count: int = get_tree().get_nodes_in_group("npc").filter(func(one: Node) -> bool: return one.role == &"clerk").size()
+	var ck_passer: Node3D = _stander(Vector3(0, 0, 400))
+	var ck_no_place: bool = not ck_passer.posted()
+	ck_passer.free()
+	check(ck_open >= 4 and ck_wrong.is_empty() and ck_count == ck_open and _main._clerks.size() == ck_open and ck_who != null and ck_no_place
+			and [ck_who._body.shirt, ck_who._body.pants, ck_who.health, ck_who.notices] == ["teal_dark", "dark", 100.0, 7.0],
+			"behind the till of every open shop stands its clerk, facing the door: one of the people of the town, with a place of their own (%d of them at noon; wrong: %s)" % [ck_count, ck_wrong])
+	# The way from each one's place to the pavement goes round the counter, not through
+	# it, nor through shelves or walls: nothing solid on any stretch of it, either way.
+	var ck_blocked: Array = []
+	var ck_space := player.get_world_3d().direct_space_state
+	for shop: String in _main._clerks:
+		var ck_way: Array = _main._clerks[shop]._way
+		for i in ck_way.size() - 1:
+			for ends: Array in [[ck_way[i], ck_way[i + 1]], [ck_way[i + 1], ck_way[i]]]:
+				if not ck_space.intersect_ray(PhysicsRayQueryParameters3D.create(ends[0] + Vector3.UP * 0.5, ends[1] + Vector3.UP * 0.5, 1)).is_empty():
+					ck_blocked.append("%s %d" % [shop, i])
+	var ck_out: Vector3 = ck_who._way[-1]
+	var ck_ring: Array = ck_who._ring
+	var ck_side: float = _flat_distance(ck_ring[0], ck_ring[1])
+	check(ck_blocked.is_empty() and ck_who._way.size() == 6 and absf(_flat_distance(ck_out, ck_who._way[-2]) - (float(_main.region["city"].get("sidewalk_width", 3.0)) - 0.4 - ck_who._lane)) < 0.01
+			and _flat_distance(ck_out, ck_who._on_line(ck_out, ck_ring[ck_who._door_side], ck_ring[(ck_who._door_side + 1) % 4])) < 0.001
+			and absf(_flat_distance(ck_out, ck_ring[ck_who._door_side]) / ck_side - ck_who._door_along) < 0.001 and ck_who._door_along > 0.1 and ck_who._door_along < 0.9,
+			"each one's way out goes round the end of the counter, down the aisle, out at the door and straight onto the round of their block, with nothing solid in it (blocked: %s; the deli's door is %.2f of the way along its side)" % [ck_blocked, ck_who._door_along])
+	# (All six shops of Bayport face north. A shop on any side of a block: its clerk's
+	# place is indoors, the way comes out on that side's pavement, and they run out to it.)
+	var ck_cfg: Dictionary = _main.region.get("city", {})
+	var ck_walk: float = float(ck_cfg.get("sidewalk_width", 3.0))
+	var ck_inner: float = float(ck_cfg.get("block_size", 40.0)) - ck_walk * 2.0
+	var ck_corner := Vector3(float(ck_cfg.get("block_size", 40.0)) + float(ck_cfg.get("road_width", 12.0)) * 1.5 + ck_walk, 0.15, float(ck_cfg.get("block_size", 40.0)) + float(ck_cfg.get("road_width", 12.0)) * 1.5 + ck_walk)
+	var ck_middle: Vector3 = ck_corner + Vector3(ck_inner * 0.5, 0, ck_inner * 0.5)
+	var ck_sides: Array = []
+	for ck_row: Array in [[0.0, Vector3(ck_inner * 0.3, 0, 0)], [-90.0, Vector3(ck_inner, 0, ck_inner * 0.3)], [180.0, Vector3(ck_inner * 0.7, 0, ck_inner)], [90.0, Vector3(0, 0, ck_inner * 0.7)]]:
+		var ck_facade: Transform3D = preload("res://core/street_kit.gd").at(ck_corner + ck_row[1], ck_row[0])
+		var ck_made: Node3D = pp_script.new()
+		ck_made.setup(&"clerk", ck_cfg, Vector2i(1, 1), 0, 1)
+		_main.clerk_root.add_child(ck_made)
+		ck_made.post(preload("res://core/street_kit.gd").shop_way(5.6).map(func(point: Vector3) -> Vector3: return ck_facade * point), ck_facade.basis.get_euler().y)
+		var ck_door: Vector3 = ck_made._way[-2]
+		var ck_faces: Vector3 = -ck_made.global_transform.basis.z
+		var ck_row_says: Array = [ck_made._door_side, snappedf(ck_made._door_along, 0.01), _flat_distance(ck_made._way[0], ck_middle) < _flat_distance(ck_door, ck_middle) - 5.0,
+				absf(_flat_distance(ck_made._way[-1], ck_door) - (ck_walk - 0.4 - ck_made._lane)) < 0.01, _flat_distance(ck_made._way[-1], ck_middle) > _flat_distance(ck_door, ck_middle),
+				ck_faces.dot((ck_door - ck_made._way[0]).normalized()) > 0.99]
+		ck_made.take_hit(10.0, player)
+		ck_made.set_process(false)
+		for i in 200:
+			ck_made._process(1.0 / 30.0)
+			if ck_made._path.is_empty():
+				break
+		ck_row_says.append_array([ck_made.state, _flat_distance(ck_made.position, ck_made._way[-1]) < 0.01])
+		ck_sides.append(ck_row_says)
+		ck_made.free()
+	# (0.32 of the way along: 3 m of pavement and three tenths of the 34 m of fronts, less the 1.5 m the round is in from the curb, of 37 m.)
+	check(ck_sides == [[0, 0.32, true, true, true, true, "flee", true], [1, 0.32, true, true, true, true, "flee", true], [2, 0.32, true, true, true, true, "flee", true], [3, 0.32, true, true, true, true, "flee", true]],
+			"a shop on the north, east, south or west side of a block: its clerk stands indoors facing the door, their way comes out straight onto that side's pavement, and they run out to it (%s: side, how far along it, indoors, straight out, onto the pavement, facing the door, then running, out on the pavement)" % [ck_sides])
+	# Who notices what: a clerk, what happens in their shop and on its doorstep; not
+	# what happens in the street beyond their window, nor behind their back wall. They
+	# run from it, and they can tell of it.
+	var ck_others: Array = get_tree().get_nodes_in_group("npc").filter(func(one: Node) -> bool: return one != ck_who)
+	var ck_were: Array = ck_others.map(func(one: Node) -> String: return one.state)
+	for one in ck_others:
+		one.state = "down"  # (for this check nobody else on foot can tell of anything)
+	var ck_aisle: Vector3 = ck_deli["way"][3]
+	var ck_street: Vector3 = ck_out + (ck_out - ck_who._way[-2]).normalized() * 6.0
+	var ck_behind: Vector3 = ck_who.position + (ck_who._way[-2] - ck_out).normalized() * 9.0  # (in the wall: no officer sees in there)
+	var ck_tells: Array = [_main.wanted.witnessed(ck_aisle), _main.wanted.witnessed(ck_behind), _flat_distance(ck_street, ck_who.position) < 20.0]
+	ck_who._on_crime("assault", ck_street, player)
+	ck_tells.append(ck_who.state)
+	ck_who._on_crime("assault", ck_aisle, player)
+	ck_tells.append_array([ck_who.state, ck_who.is_processing(), ck_who.is_crossing()])
+	ck_who.state = "down"
+	ck_tells.append(_main.wanted.witnessed(ck_aisle))
+	ck_who.state = "walk"
+	ck_who._take_post()
+	for i in ck_others.size():
+		ck_others[i].state = ck_were[i]
+	check(ck_tells == [true, false, true, "stand", "flee", true, true, false],
+			"a clerk notices what happens in their shop, and runs from it and can tell of it; not what happens 9 m behind their wall or across the street, within 20 m as both are (%s)" % [ck_tells])
+	# Hit, they run: out at the door and away along their block. Nobody is at the till
+	# then. When it is over they walk back, round their own block and in, and serve again.
+	var ck_before_till: Vector3 = ck_till.global_position - (ck_deli["door"] as Transform3D).basis.z * 1.2
+	ck_before_till.y = 0.3
+	player.global_position = ck_before_till
+	player.velocity = Vector3.ZERO
+	_main.camera_rig.snap_to_target()
+	await frames(5)
+	player.update_focus()
+	var ck_purse: int = GameState.money
+	GameState.earn(100)
+	var ck_money: int = GameState.money
+	var ck_serves: Array = [player.focus == ck_till, ck_till.can_interact(player)]
+	player.global_position = ck_deli["way"][1]  # (behind the counter, at its end)
+	_face(player, ck_who, 1.2)
+	player._punch_cool = 0.0
+	var ck_landed: Node3D = player.punch()
+	_main.wanted.clear()
+	# (Along the pavement, to the end of that side that is further from where it happened.)
+	var ck_ends: Array = [ck_ring[ck_who._door_side], ck_ring[(ck_who._door_side + 1) % 4]]
+	var ck_runs_to: Vector3 = ck_ring[ck_who._index]
+	var ck_away: bool = ck_ends.has(ck_runs_to) and _flat_distance(ck_runs_to, player.global_position) >= maxf(_flat_distance(ck_ends[0], player.global_position), _flat_distance(ck_ends[1], player.global_position))
+	player.global_position = ck_before_till
+	player.update_focus()
+	ck_who.set_process(false)  # (stepped by hand from here)
+	seed(4242)
+	var ck_went: Array = [ck_who.state]
+	var ck_passed := 0  # points of the way come by, in order
+	var ck_furthest := 0.0
+	var ck_seconds := 0.0
+	var ck_refused: Array = []
+	for i in 4000:
+		ck_who._process(1.0 / 30.0)
+		ck_seconds += 1.0 / 30.0
+		if ck_who.state != ck_went[-1]:
+			ck_went.append(ck_who.state)
+		if ck_went.size() == 1 and ck_passed < ck_who._way.size() - 1 and _flat_distance(ck_who.position, ck_who._way[ck_passed + 1]) < 0.01:
+			ck_passed += 1
+		if ck_who.state == "flee" and ck_refused.is_empty() and ck_who._path.is_empty():
+			# Out on the pavement: nobody at the till, nothing to be had there, and
+			# nobody to call out what there is or to ask about it.
+			player.update_focus()
+			var ck_said: int = said.size()
+			ck_till.interact(player)
+			ck_till.cycle()
+			ck_till._greeted = false
+			ck_till._check_timer = 0.0
+			ck_till._process(0.3)
+			ck_refused = [player.focus == ck_till, ck_till.can_interact(player), GameState.money == ck_money, said.size() == ck_said]
+		ck_furthest = maxf(ck_furthest, _flat_distance(ck_who.position, ck_deli["clerk"]))
+		if ck_who.state == "stand":
+			break
+	var ck_dice: int = randi()
+	seed(4242)
+	var ck_no_dice: bool = ck_dice == randi()
+	randomize()
+	player.update_focus()
+	var ck_said_back: int = said.size()
+	ck_till._greeted = false
+	ck_till._check_timer = 0.0
+	ck_till._process(0.3)
+	var ck_bought: bool = said.size() == ck_said_back + 1  # (they call out what there is again)
+	GameState.money = ck_purse
+	check(ck_serves == [true, true] and ck_landed == ck_who and ck_away and ck_went == ["flee", "walk", "stand"] and ck_passed == ck_who._way.size() - 1 and ck_refused == [false, false, true, true]
+			and ck_furthest > 15.0 and ck_seconds < 65.0 and ck_bought and ck_who.block == ck_deli["block"] and ck_who.crossings == 0 and ck_no_dice
+			and ck_who.position.distance_to(ck_deli["clerk"]) < 0.01 and absf(angle_difference(ck_who.rotation.y, ck_deli["yaw"])) < 0.01 and not ck_who.is_processing()
+			and ck_who.health == 100.0 - player.PUNCH_DAMAGE and player.focus == ck_till and ck_till.can_interact(player),
+			"punched, the clerk runs out round the counter and at the door, as far as %.0f m off along their own block; nobody is at the till meanwhile, to sell, to call out or to ask; %.0f s later they are back behind it and serve again (%s; points of the way passed: %d; away from where it happened: %s; at the till meanwhile: %s; calls out again after: %s; dice thrown: %s)" % [ck_furthest, ck_seconds, ck_went, ck_passed, ck_away, ck_refused, ck_bought, not ck_no_dice])
+	# From wherever they end up they come back: knocked out at their place; and left on
+	# another side of their block, or across the street, the shorter way round.
+	var ck_backs: Array = []
+	ck_who.take_hit(500.0, player)
+	ck_backs.append(ck_who.state)
+	ck_who._state_time = 0.0
+	var ck_lay: Vector3 = ck_who.position
+	var ck_strayed := 0.0
+	for i in 600:
+		ck_who._process(1.0 / 30.0)
+		ck_strayed = maxf(ck_strayed, _flat_distance(ck_who.position, ck_deli["clerk"]))
+		if ck_who.state == "stand":
+			break
+	ck_backs.append_array([ck_who.state, ck_who.health, _flat_distance(ck_lay, ck_deli["clerk"]) < 0.01, ck_strayed < 0.01])
+	var ck_d: int = ck_who._door_side
+	var ck_far_from: Vector3 = ck_ring[(ck_d + 2) % 4]
+	var ck_far_to: Vector3 = ck_ring[(ck_d + 3) % 4]
+	# (Half the round from the door is as far along the far side as the door is along
+	# its own; a tenth of a side short of that one way round is the shorter, a tenth
+	# past it the other.)
+	var ck_from: Array = [ck_far_from.lerp(ck_far_to, ck_who._door_along - 0.1), ck_far_from.lerp(ck_far_to, ck_who._door_along + 0.1),
+			ck_far_from.lerp(ck_far_to, 0.5) + (ck_far_from - ck_ring[(ck_d + 1) % 4]).normalized() * (ck_who._lane * 2.0 + float(ck_cfg.get("road_width", 12.0))),
+			ck_ring[(ck_d + 1) % 4].lerp(ck_far_from, 0.5), ck_far_to.lerp(ck_ring[ck_d], 0.5), ck_ring[ck_d].lerp(ck_ring[(ck_d + 1) % 4], 0.8)]
+	var ck_walked: Array = []
+	var ck_tended_away := 0  # steps in which the till served with its clerk away
+	for ck_start: Vector3 in ck_from:
+		ck_who.take_hit(1.0, player)
+		ck_who.position = ck_start
+		ck_who._back_to_walking()
+		var ck_metres := 0.0
+		var ck_turned: int = ck_who.direction
+		var ck_on_it := false  # (from the first time they are on the round or their way, they stay on it)
+		var ck_off := 0.0
+		for i in 6000:
+			var ck_step_from: Vector3 = ck_who.position
+			ck_who._process(1.0 / 30.0)
+			ck_metres += _flat_distance(ck_step_from, ck_who.position)
+			if ck_who.state == "stand":
+				break
+			var ck_gap: float = _off_the_way(ck_who)
+			ck_on_it = ck_on_it or ck_gap < 0.05
+			if ck_on_it:
+				ck_off = maxf(ck_off, ck_gap)
+			if ck_till.can_interact(player):
+				ck_tended_away += 1
+		ck_walked.append([ck_who.state, ck_who.block == ck_deli["block"], ck_turned, snappedf(ck_metres / ck_side, 0.1), ck_off < 0.05])
+	check(ck_backs == ["down", "stand", 60.0, true, true] and ck_walked.all(func(row: Array) -> bool: return row[0] == "stand" and row[1] and row[4]) and ck_tended_away == 0
+			and [ck_walked[0][2], ck_walked[1][2], ck_walked[3][2], ck_walked[4][2]] == [-1, 1, -1, 1]
+			and ck_walked[0][3] < 2.4 and ck_walked[1][3] < 2.4 and ck_walked[2][3] < 2.8 and ck_walked[3][3] < 1.7 and ck_walked[4][3] < 1.7 and ck_walked[5][3] < 0.9,  # (that last: 0.48 of a side to the door, and 11 m of way in)
+			"knocked out behind the counter they come round there and stay; left elsewhere they walk back the shorter way round their block, on its pavement and then their way in: from just either side of half the round away, from across the street, from the middle of each side next to theirs, and from further along their own (%s; %s: back at their place, on their block, which way round, sides of %.0f m walked, never off the pavement or their way; the till served meanwhile in %d steps)" % [ck_backs, ck_walked, ck_side, ck_tended_away])
+	# Run into on the pavement outside their own door (on their way in), they are
+	# thrown, get up, and run on along the pavement: not in at the door. Then back.
+	# Struck where they stand, and hit again while they run, they run as anyone does.
+	ck_who.take_hit(1.0, player)
+	ck_who.health = 100.0
+	ck_who.position = ck_ring[ck_d].lerp(ck_ring[(ck_d + 1) % 4], ck_who._door_along + 0.05)
+	ck_who._back_to_walking()
+	var ck_thrown: Array = [ck_who.is_crossing()]
+	ck_who.struck((ck_ring[(ck_d + 1) % 4] - ck_ring[ck_d]).normalized() * 8.0, player)
+	var ck_went_then: Array = [ck_who.state]
+	var ck_in_again := false
+	var ck_off_then := 0.0
+	for i in 6000:
+		ck_who._process(1.0 / 30.0)
+		if ck_who.state != ck_went_then[-1]:
+			ck_went_then.append(ck_who.state)
+		if ck_who.state == "flee":
+			ck_in_again = ck_in_again or ck_who._stretch() >= 0 and _flat_distance(ck_who.position, ck_who._way[-1]) > 0.5
+			ck_off_then = maxf(ck_off_then, _off_the_way(ck_who))
+		if ck_till.can_interact(player) and ck_who.state != "stand":
+			ck_tended_away += 1
+		if ck_who.state == "stand":
+			break
+	var ck_still: Array = []
+	for i in 3:
+		ck_still.append(absf(ck_who._body._hips[0].rotation.x) + absf(ck_who._body._knees[0].rotation.x) < 0.001)
+	ck_who.struck(Vector3(0, 0, 14), player)
+	ck_still.append(ck_who.state)
+	ck_who._airborne = false
+	ck_who._state_time = 0.0
+	ck_who._process(1.0 / 30.0)
+	ck_who._state_time = 1.0
+	ck_who.take_hit(1.0, player)
+	ck_still.append_array([ck_who.state, ck_who._state_time == ck_who.FLEE_SECONDS])
+	for i in 6000:
+		ck_who._process(1.0 / 30.0)
+		if ck_who.state == "stand":
+			break
+	ck_thrown.append_array([ck_went_then, ck_in_again, ck_off_then < 0.05, ck_tended_away, ck_still, ck_who.state])
+	check(ck_thrown == [true, ["thrown", "flee", "walk", "stand"], false, true, 0, [true, true, true, "thrown", "flee", true], "stand"],
+			"run into on the pavement outside their door, on their way in, a clerk is thrown, gets up and runs on along the pavement, not in at the door, and comes back; standing again their legs are still; struck where they stand they are thrown, and hit while they run they run on for as long again (%s)" % [ck_thrown])
+	# Running, they run past their own door: it is walking that brings them in. And
+	# walking back along the pavement they are not someone who hails a taxi.
+	ck_who.take_hit(1.0, player)
+	ck_who.position = ck_far_to.lerp(ck_ring[ck_d], 0.9)
+	ck_who._back_to_walking()
+	ck_who.flee(ck_far_from)
+	for i in 60:
+		ck_who._process(1.0 / 30.0)
+	var ck_past: Array = [ck_who.state, ck_who.is_crossing(), ck_who._index == (ck_d + 1) % 4, _flat_distance(ck_who.position, ck_ring[ck_d]) > 2.0]
+	ck_who._back_to_walking()
+	ck_who.position = ck_far_from.lerp(ck_far_to, 0.5)
+	ck_who._back_to_walking()
+	for one in ck_others:
+		one.state = "down"  # (nobody else is there to hail one)
+	var ck_fares: Node = _main.taxi_fares
+	var ck_cooldown: float = ck_fares.cooldown
+	var ck_cab := Node3D.new()
+	_main.add_child(ck_cab)
+	ck_cab.global_position = ck_who.position + (ck_far_from - ck_ring[(ck_d + 1) % 4]).normalized() * 30.0
+	var ck_hails: Array = [ck_who.state, ck_who.visible, ck_who.is_crossing(), ck_fares.state == ck_fares.State.IDLE]
+	ck_fares._hail(ck_cab)
+	ck_hails.append_array([ck_fares.state == ck_fares.State.IDLE, ck_fares.caller == null, ck_who.is_processing()])
+	ck_fares.cooldown = ck_cooldown
+	ck_cab.free()
+	for i in ck_others.size():
+		ck_others[i].state = ck_were[i]
+	for i in 6000:
+		ck_who._process(1.0 / 30.0)
+		if ck_who.state == "stand":
+			break
+	check(ck_past == ["flee", false, true, true] and ck_hails == ["walk", true, false, true, true, true, true] and ck_who.state == "stand",
+			"running, a clerk runs on past the corner onto the side their door is on, and does not turn in; and walking back along the pavement they are not taken for someone who wants a taxi (%s; %s)" % [ck_past, ck_hails])
+	# Shut, a shop has nobody in it; open again, the same person.
+	var ck_skin: String = ck_who._body.skin
+	var ck_skins: Dictionary = {}
+	for shop: String in _main._clerks:
+		ck_skins[shop] = _main._clerks[shop]._body.skin
+	_main.day_night.set_time(3.0)
+	_main.update_shops()
+	await frames(2)
+	var ck_night: Array = [is_instance_valid(ck_who), _main._clerks.has("CORNER DELI"), _main._clerks.has("24H MARKET"), get_tree().get_nodes_in_group("npc").filter(func(one: Node) -> bool: return one.role == &"clerk").size() == _main._clerks.size()]
+	_main.day_night.set_time(12.0)
+	_main.update_shops()
+	await frames(2)
+	var ck_again: Node3D = _main._clerks.get("CORNER DELI")
+	var ck_same: bool = _main._clerks.keys().all(func(shop: String) -> bool: return _main._clerks[shop]._body.skin == ck_skins.get(shop))
+	var ck_looks: Dictionary = {}
+	for shop: String in ck_skins:
+		ck_looks[ck_skins[shop]] = true
+	check(ck_night == [false, false, true, true] and ck_same and ck_looks.size() >= 2 and ck_again != null and ck_again._body.skin == ck_skin and ck_again.health == 100.0 and ck_again.state == "stand" and ck_till.keeper == ck_again and _main._clerks.size() == ck_open,
+			"shut, a shop has nobody in it; open again, the same person is behind the till, as they were (%s)" % [ck_night])
+	_main.day_night.set_time(ck_clock)
+	_main.update_shops()
+	await frames(2)
 
 	print("== Fists ==")
 	var npcs := get_tree().get_nodes_in_group("npc")
@@ -4829,8 +5147,17 @@ func _run() -> void:
 	_main.day_night.set_time(10.0)
 	GameState.earn(9999)
 	GameState.carry("base.parcel_box")
+	# (A clerk who has run when the game is loaded is back behind the till after it.)
+	var gone_clerk: Node3D = _main._clerks.get("24H MARKET")
+	gone_clerk.take_hit(10.0, player)
+	var clerk_ran: bool = gone_clerk.state == "flee"
 	check(_main.load_game(), "game loaded")
 	await frames(5)
+	var back_clerk: Node3D = _main._clerks.get("24H MARKET")
+	var clerks_now: int = get_tree().get_nodes_in_group("npc").filter(func(one: Node) -> bool: return one.role == &"clerk").size()
+	check(clerk_ran and not is_instance_valid(gone_clerk) and back_clerk != null and back_clerk.state == "stand" and back_clerk.health == 100.0
+			and _main._find_by_key("shop:24H MARKET").keeper == back_clerk and clerks_now == _main._clerks.size(),
+			"a loaded game has every open shop's clerk behind the till, whatever they were doing (%d of them)" % clerks_now)
 	check(player.global_position.distance_to(saved_pos) < 0.1, "player position restored")
 	check(GameState.money == saved_money, "money restored")
 	check(absf(_main.day_night.time_of_day - 21.0) < 0.05, "time of day restored")
@@ -5128,6 +5455,17 @@ func _point_along(lanes: RefCounted, lane: int, metres: float) -> Vector3:
 
 func _flat_distance(a: Vector3, b: Vector3) -> float:
 	return Vector2(a.x, a.z).distance_to(Vector2(b.x, b.z))
+
+
+## How far someone with a place of their own is off the round of their block and the
+## way from their place to it (flat, m).
+func _off_the_way(who: Node3D) -> float:
+	var gap := INF
+	for i in 4:
+		gap = minf(gap, _flat_distance(who.position, who._on_line(who.position, who._ring[i], who._ring[(i + 1) % 4])))
+	for i in who._way.size() - 1:
+		gap = minf(gap, _flat_distance(who.position, who._on_line(who.position, who._way[i], who._way[i + 1])))
+	return gap
 
 
 ## Stands the player `gap` metres from someone, facing them.

@@ -374,9 +374,24 @@ func _shop_room(width: float, depth: float, h: float, wall: Color) -> void:
 				var gh := rng.randf_range(0.18, 0.32)
 				add("box", Vector3(0.22, gh, 0.3), Vector3(sx - side * 0.05, board_y + 0.02 + gh * 0.5, 0.9 + k * 0.43), _goods_color(), "plastic")
 	# Counter across the back with a till.
-	add("box", Vector3(minf(width - 1.6, 3.0), 1.0, 0.7), Vector3(0, 0.5, SHOP_COUNTER_Z + 0.35), "#5a4634", "wood")
-	solid(Vector3(minf(width - 1.6, 3.0), 1.0, 0.7), Vector3(0, 0.5, SHOP_COUNTER_Z + 0.35))
+	add("box", Vector3(_counter_width(width), 1.0, 0.7), Vector3(0, 0.5, SHOP_COUNTER_Z + 0.35), "#5a4634", "wood")
+	solid(Vector3(_counter_width(width), 1.0, 0.7), Vector3(0, 0.5, SHOP_COUNTER_Z + 0.35))
 	add("box", Vector3(0.4, 0.25, 0.3), Vector3(0.6, 1.12, SHOP_COUNTER_Z + 0.35), "#2b2b2b", "metal")
+
+
+static func _counter_width(width: float) -> float:
+	return minf(width - 1.6, 3.0)
+
+
+## The way through a walk-in shop of this width, in the shophouse's own space: from
+## where the clerk stands behind the counter, round the counter's end (midway between
+## it and the wall), along its front (between it and where the shelves end) to the
+## aisle, and down the aisle to just outside the door.
+static func shop_way(width: float) -> Array[Vector3]:
+	var behind := SHOP_COUNTER_Z + 1.15
+	var front := SHOP_COUNTER_Z - 0.3
+	var end := (_counter_width(width) * 0.5 + width * 0.5 - 0.2) * 0.5
+	return [Vector3(0, 0, behind), Vector3(end, 0, behind), Vector3(end, 0, front), Vector3(0, 0, front), Vector3(0, 0, -0.4)]
 
 
 ## Glass front with a door gap in the middle; the door itself is a separate node that

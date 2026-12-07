@@ -196,6 +196,17 @@ func _world_shots(main: Node) -> void:
 				cam0.make_current()
 				await _wait(15)
 				await _shot("08s_shop_inside")
+				# 08t: the clerk, hit, runs out round the end of the counter and down the
+				# aisle to the door; there is nobody at the till.
+				var clerk: Node3D = main._clerks.get("CORNER DELI")
+				if clerk:
+					clerk.take_hit(10.0, main.player)
+					for i in 240:
+						await get_tree().physics_frame
+						if clerk._path.size() <= 2:
+							break
+					await _wait(6)
+					await _shot("08t_clerk_runs")
 				cam0.queue_free()
 				main.camera_rig.get_child(0).get_child(0).make_current()
 				main.day_night.set_time(17.0)

@@ -1,6 +1,6 @@
 extends Node3D
 ## A person: everyone on foot who is not you. What someone is just now is their role (a
-## pedestrian, an officer), and a role is data (ROLES): how such a person starts out and
+## pedestrian, an officer, a clerk), and a role is data (ROLES): how such a person starts out and
 ## what they may do after what. What they are doing is their state. So "what is this
 ## person doing, and what may they do next?" is `state` and `may(next)`, for anyone,
 ## and nothing a person does depends on which script they are: there is this one.
@@ -12,7 +12,9 @@ extends Node3D
 ## wanted, chases: straight at them across open ground, or along the streets when a
 ## building is in the way. Close enough for long enough, they make the arrest; from
 ## three stars they get rough first. Backup officers (spawned out of sight) go home
-## once the chase is over.
+## once the chase is over. A clerk has a place of their own (`post`), behind a shop's
+## counter: they stand there, run out at the door from trouble in the shop, and when
+## it is over walk back round their own block and in again.
 
 const Humanoid := preload("res://core/humanoid.gd")
 const CityBuilder := preload("res://core/city_builder.gd")
@@ -23,7 +25,8 @@ const PierBuilder := preload("res://core/pier_builder.gd")
 ## they may go on to from it (see `go`). Whatever asks for something else is refused:
 ## an officer asked to run from trouble walks on, for "flee" follows nothing an officer
 ## does. "look": what they wear and how they walk unless `setup` is told otherwise.
-## "groups": the groups they are in besides "npc", which is everyone.
+## "groups": the groups they are in besides "npc", which is everyone. "notices": how
+## near trouble has to be for them to notice it (m), where that is not WITNESS_RANGE.
 const ROLES := {
 	&"pedestrian": {
 		"health": 100.0,
@@ -46,6 +49,21 @@ const ROLES := {
 			"thrown": ["walk", "down"],
 		},
 	},
+	# Standing at their place is where a clerk's walking ends, and they do not hit
+	# back. They notice what is within 7 m: their shop and its doorstep (and, through
+	# the wall, the shop next door), not the street beyond their window.
+	&"clerk": {
+		"health": 100.0,
+		"notices": 7.0,
+		"look": {"shirt": "teal_dark", "pants": "dark"},
+		"may": {
+			"walk": ["stand", "flee", "down", "thrown"],
+			"stand": ["flee", "down", "thrown"],
+			"flee": ["walk", "flee", "down", "thrown"],
+			"down": ["walk"],
+			"thrown": ["walk", "down"],
+		},
+	},
 }
 
 const SLEEP_DISTANCE := 90.0  # Beyond this, people pause and hide (a cheap level of detail).
@@ -62,7 +80,7 @@ var _cfg: Dictionary = {}
 var _lane := 1.5
 var _ring: Array[Vector3] = []
 var _index := 0
-var _path: Array[Vector3] = []  # crossing in progress: [curb, other side]
+var _path: Array[Vector3] = []  # a way off the round: a crossing in progress [curb, other side], or in or out at their door
 var _wait_axis := ""            # waiting at the curb for this traffic axis to be red
 var _crossing_to := Vector2i.ZERO
 var _check_timer := 0.0
@@ -70,6 +88,17 @@ var _body: Node3D
 ## The role's "may", and whether a chase is among what it allows: asked every frame.
 var _may: Dictionary = {}
 var _chases := false
+## How near trouble has to be for them to notice it (m): they run from it, and they
+## can tell of it (see core/wanted.gd).
+var notices := WITNESS_RANGE
+## A place of their own, for whoever has one (see `post`): the way from it to the
+## pavement of their block, which way they face there, which block that is, and where
+## on its round the way comes out (the side, and how far along it).
+var _way: Array[Vector3] = []
+var _post_yaw := 0.0
+var _home := Vector2i.ZERO
+var _door_side := 0
+var _door_along := 0.0
 
 ## Fights: walk -> flee (runs along its own sidewalk), fight (only "fighter"s hit back),
 ## down (knocked out for a while, then gets up), thrown (run into: in the air, then lying
@@ -146,6 +175,7 @@ func setup(p_role: StringName, cfg: Dictionary, p_block: Vector2i, start_index: 
 	var kind: Dictionary = ROLES[role]
 	_may = kind["may"]
 	_chases = _may.has("chase")
+	notices = kind.get("notices", WITNESS_RANGE)
 	var theirs: Dictionary = kind.get("look", {}).merged(look, true)
 	add_to_group("npc")
 	for group: String in kind.get("groups", []):
@@ -172,6 +202,109 @@ func setup(p_role: StringName, cfg: Dictionary, p_block: Vector2i, start_index: 
 
 func _ready() -> void:
 	_wanted = get_tree().get_first_node_in_group("wanted")
+
+
+## A place of their own on their block: they stand at the first point of `way` facing
+## `yaw`, and `way` leads from there out at the door. Whatever takes them from it,
+## walking brings them back: for someone with a place, to walk is to walk there.
+func post(way: Array, yaw: float) -> void:
+	_way.assign(way)
+	_post_yaw = yaw
+	_home = block
+	# The way ends on the round of their block, straight out from the door.
+	var door: Vector3 = _way[-1]
+	var out := door
+	for side in 4:
+		var near := _on_line(door, _ring[side], _ring[wrapi(side + 1, 0, 4)])
+		if side == 0 or _flat(near, door) < _flat(out, door):
+			out = near
+			_door_side = side
+	_door_along = _flat(out, _ring[_door_side]) / _flat(_ring[wrapi(_door_side + 1, 0, 4)], _ring[_door_side])
+	_way.append(out)
+	_take_post()
+
+
+## Does this person have a place of their own (and so somewhere to be)?
+func posted() -> bool:
+	return not _way.is_empty()
+
+
+func _take_post() -> void:
+	if not go("stand"):
+		return
+	position = _way[0]
+	rotation.y = _post_yaw
+	_body.set_pose("stand")  # (feet together: nothing moves them again while they stand)
+	set_process(false)  # (standing there costs nothing; whatever happens to them switches it on)
+
+
+## Which stretch of their way someone is on, or nearest to (0: from their place to
+## its next point), while their way is nearer to them than the round of their block
+## is: indoors, or between the door and the pavement. Or -1: out on the street.
+## (Just inside the window, more than a step and a half to one side of the door, the
+## pavement is the nearer: someone thrown into that corner is "out on the street".)
+func _stretch() -> int:
+	var on := -1
+	var gap := INF
+	for i in _way.size() - 1:
+		var off := _flat(position, _on_line(position, _way[i], _way[i + 1]))
+		if off < gap:
+			gap = off
+			on = i
+	for i in 4:
+		if _flat(position, _on_line(position, _ring[i], _ring[wrapi(i + 1, 0, 4)])) <= gap:
+			return -1
+	return on
+
+
+## In at the door and to their place, from point `from` of their way.
+func _way_in(from: int) -> void:
+	_path.clear()
+	for i in range(from, -1, -1):
+		_path.append(_way[i])
+
+
+## Out at the door, for someone who runs while they are indoors, and then along the
+## pavement to whichever end of that side is further from the danger.
+func _run_out(danger: Vector3) -> void:
+	set_process(true)
+	_path.clear()  # (on the way in, perhaps: not now)
+	var on := _stretch()
+	if on < 0:
+		return  # (out on the street already: they run as anyone does)
+	for i in range(on + 1, _way.size()):
+		_path.append(_way[i])
+	var far := wrapi(_door_side + 1, 0, 4)
+	direction = 1 if _flat(_ring[far], danger) >= _flat(_ring[_door_side], danger) else -1
+	_index = far if direction == 1 else _door_side
+
+
+## Walking, someone with a place of their own is walking back to it: in at the door
+## when they are on the way already, otherwise round their own block, whichever way
+## round is shorter, to the side the door is on.
+func _turn_home() -> void:
+	if block != _home:
+		block = _home
+		_ring = _ring_points(block)
+	var on := _stretch()
+	if on >= 0:
+		_way_in(on)
+		return
+	_path.clear()
+	var side := 0
+	var near := _on_line(position, _ring[0], _ring[1])
+	for i in range(1, 4):
+		var there := _on_line(position, _ring[i], _ring[wrapi(i + 1, 0, 4)])
+		if _flat(there, position) < _flat(near, position):
+			near = there
+			side = i
+	var along := _flat(near, _ring[side]) / _flat(_ring[wrapi(side + 1, 0, 4)], _ring[side])
+	direction = 1 if fposmod(_door_side + _door_along - side - along, 4.0) <= 2.0 else -1
+	_index = wrapi(side + 1, 0, 4) if direction == 1 else side
+	# (Which way round and to which corner also on the door's own side, where the way
+	# in is the way: it is what they go by if something sets them running again.)
+	if side == _door_side:
+		_way_in(_way.size() - 1)
 
 
 ## May they go on from what they are doing to `next`?
@@ -385,12 +518,14 @@ func flee(danger: Vector3) -> void:
 	if ahead.distance_to(danger) < behind.distance_to(danger):
 		direction = -direction
 		_index = wrapi(_index + direction, 0, 4)
+	if posted():
+		_run_out(danger)
 
 
 ## Trouble nearby: away from it. (Officers don't run from trouble; the wanted level
 ## sends them towards it.)
 func _on_crime(_kind: String, where: Vector3, by: Node) -> void:
-	if state == "walk" and by != self and global_position.distance_to(where) < WITNESS_RANGE:
+	if (state == "walk" or state == "stand") and by != self and global_position.distance_to(where) < notices:
 		flee(where)
 
 
@@ -407,6 +542,8 @@ func _brawl(delta: float) -> bool:
 				health = 60.0
 				go("walk")
 				_abroad = _out_of_town()
+				if posted():
+					_turn_home()
 			return true
 		"fight":
 			_punch_cool -= delta
@@ -435,6 +572,8 @@ func _brawl(delta: float) -> bool:
 		"flee":
 			if _state_time <= 0.0:
 				go("walk")
+				if posted():
+					_turn_home()
 	return false
 
 
@@ -494,6 +633,8 @@ func _back_to_walking() -> void:
 		if _ring[i].distance_to(position) < _ring[best].distance_to(position):
 			best = i
 	_index = best
+	if posted():
+		_turn_home()
 
 
 ## What someone who chases does before anything else, every frame: on the ground or in
@@ -562,13 +703,23 @@ func _process(delta: float) -> void:
 			if _wait_axis == "":
 				_path.pop_front()
 				if _path.is_empty():
-					_arrive_on_new_block()
+					# Over the crossing; or, for someone with a place of their own, in
+					# at its door (out at it, there is the pavement and nothing to do).
+					if not posted():
+						_arrive_on_new_block()
+					elif state == "walk":
+						_take_post()
 		else:
 			var corner := _index
 			_index = wrapi(_index + direction, 0, 4)
-			var options := _crossings_at(corner)
-			if not options.is_empty() and randf() < cross_chance:
-				plan_crossing(options[randi() % options.size()])
+			if posted():
+				# (They stay on their own block, and turn in on the side their door is on.)
+				if state == "walk" and (corner if direction == 1 else wrapi(corner - 1, 0, 4)) == _door_side:
+					_way_in(_way.size() - 1)
+			else:
+				var options := _crossings_at(corner)
+				if not options.is_empty() and randf() < cross_chance:
+					plan_crossing(options[randi() % options.size()])
 	else:
 		position += to_target.normalized() * step
 		rotation.y = atan2(-to_target.x, -to_target.z)
@@ -747,6 +898,14 @@ static func _may_plan() -> bool:
 
 static func _flat(a: Vector3, b: Vector3) -> float:
 	return Vector2(a.x - b.x, a.z - b.z).length()
+
+
+## The point of the straight line between two places that is nearest to a third (flat:
+## at the height of the first of the two).
+static func _on_line(place: Vector3, from: Vector3, to: Vector3) -> Vector3:
+	var along := Vector2(to.x - from.x, to.z - from.z)
+	var t := clampf(Vector2(place.x - from.x, place.z - from.z).dot(along) / maxf(along.length_squared(), 0.0001), 0.0, 1.0)
+	return Vector3(from.x + along.x * t, from.y, from.z + along.y * t)
 
 
 ## Is a place within a couple of steps of the straight line between two others (flat)?
