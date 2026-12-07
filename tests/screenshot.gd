@@ -246,6 +246,27 @@ func _world_shots(main: Node) -> void:
 		if main.get("weather"):
 			main.weather.forced = ""
 		await _wait(3)
+	# 08j: a car taken in the street: its driver put out on the road, running off.
+	if main.get("traffic") and main.traffic.has_method("cars"):
+		var cars: Array = main.traffic.cars().filter(func(car: Node) -> bool: return not car.police)
+		if not cars.is_empty():
+			var jacked: Node3D = cars[0]
+			var at: Transform3D = jacked.global_transform
+			main.player.global_position = at.origin + at.basis.x * 1.6
+			jacked.interact(main.player)
+			var cam2 := Camera3D.new()
+			main.add_child(cam2)
+			cam2.global_position = at.origin + at.basis.x * 5.0 + at.basis.z * 8.0 + Vector3(0, 2.4, 0)
+			cam2.look_at(at.origin + at.basis.x * 1.5 + Vector3(0, 0.9, 0))
+			cam2.make_current()
+			main.traffic.set_process(false)
+			await _wait(50)
+			await _shot("08j_driver_out")
+			cam2.queue_free()
+			main.camera_rig.get_child(0).get_child(0).make_current()
+			main.traffic.set_process(true)
+			main.player.exit_vehicle()
+			await _wait(3)
 	# 08w: wanted, two stars: an officer runs after you; stars blink when they lose sight.
 	if main.get("wanted"):
 		var beat: Node3D = get_tree().get_nodes_in_group("police")[0]

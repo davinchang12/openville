@@ -52,6 +52,13 @@ var lights: Node3D
 ## player, or where the lanes lead no nearer, they stop and two officers get out. A chase
 ## over, one that is out on the roads drives home.
 var police := false
+## Who drives it: their role and what is theirs alone (see core/person.gd `setup`). Every
+## car on wheels has one; nobody is made of them until they get out (see `interact`).
+var driver := {}
+## Their clothes and skin when nothing else says (the rider of a scooter has always had
+## one of these shirts).
+const DRIVER_SHIRTS := ["red", "navy", "white", "green"]
+const DRIVER_SKINS := ["skin", "skin_tan", "skin_dark"]
 var state := "walk"  # "walk" (patrol) or "chase"; read by the wanted level like an officer
 var _wanted: Node
 var _deploy_cool := 0.0
@@ -137,9 +144,19 @@ func setup(p_traffic: Node, p_vehicle_id: String, p_def: Dictionary, lane: int, 
 	collider.shape = shape
 	collider.position = bounds.get_center()
 	add_child(collider)
+	# (Whoever drives a closed car is chosen by where it set out from, not by the dice: a
+	# car more or less must not change what anything else in the game draws.
+	# One in four hits back, as anyone on foot.)
+	var chosen := hash(str(pos) + p_vehicle_id)
+	driver = {"role": &"officer" if def.get("police", false) else &"pedestrian",
+			"look": {"shirt": DRIVER_SHIRTS[chosen % DRIVER_SHIRTS.size()], "skin": DRIVER_SKINS[(chosen / 4) % DRIVER_SKINS.size()]},
+			"fighter": (chosen / 12) % 4 == 0}
+	if driver["role"] == &"officer":
+		driver["look"] = {}  # (in uniform, and the rest as any officer sent for a chase)
 	if def.get("rider_visible", false):
 		var rider := Humanoid.new()
-		rider.configure(["red", "navy", "white", "green"][randi() % 4], "denim", "skin_tan")
+		driver["look"] = {"shirt": DRIVER_SHIRTS[randi() % 4], "pants": "denim", "skin": "skin_tan"}
+		rider.configure(driver["look"]["shirt"], "denim", "skin_tan")
 		rider.pose = "ride"
 		rider.position = Content.vec3(def.get("seat", [0, 0, 0]))
 		add_child(rider)
@@ -193,14 +210,21 @@ func can_interact(_player: Node) -> bool:
 	return true
 
 
-## The player takes the car: it becomes a normal drivable vehicle.
+## The player takes the car: its driver is put out on the road, and it becomes a normal
+## drivable vehicle. (An officer put out of a patrol car has seen who did it; anyone
+## else is out of their car before they know what happened.)
 func interact(player: Node) -> void:
 	var world := get_tree().get_first_node_in_group("world_root")
+	var spot := global_transform
+	var put_out: Node3D = null
+	if driver["role"] == &"officer":
+		put_out = world.put_out(driver, spot, player)
 	GameState.say(Content.t("driver"), Content.t("carjacked"))
 	GameState.report_crime("carjack_cop" if police else "carjack", global_position, player)
+	if put_out == null:
+		put_out = world.put_out(driver, spot, player)
 	# Leave the world before the replacement appears: for one physics step the two would
 	# overlap, and the drivable car could be pushed down through the road.
-	var spot := global_transform
 	remove_from_group(ON_WHEELS)
 	remove_from_group(traffic.CARS)
 	remove_from_group("interactable")

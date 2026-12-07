@@ -18,6 +18,7 @@ const COOLDOWN := 8.0
 var world: Node
 var state := State.IDLE
 var caller: Node3D          # the pedestrian who hailed or is riding
+var _cab: Node3D            # the taxi they ride in (only while they ride)
 var destination: Node3D     # marker at the drop-off
 var fare := 0
 var cooldown := 3.0
@@ -59,7 +60,9 @@ func _process(delta: float) -> void:
 			elif _waited > GIVE_UP_SECONDS or gap > HAIL_RANGE.y * 1.8:
 				_end(Content.t("taxi_gave_up"))
 		State.RIDING:
-			if _flat(taxi.global_position, destination.global_position) < ARRIVE_DISTANCE and absf(taxi.speed) < STOPPED:
+			if taxi != _cab:
+				_end("")  # (out of that taxi and into another: the fare stayed in the first)
+			elif _flat(taxi.global_position, destination.global_position) < ARRIVE_DISTANCE and absf(taxi.speed) < STOPPED:
 				GameState.earn(fare)
 				_end(Content.t("taxi_thanks"))
 
@@ -100,6 +103,7 @@ func _board(taxi: Node3D) -> void:
 		return
 	caller.remove_from_group("objective")
 	caller.visible = false
+	_cab = taxi
 	destination = Marker3D.new()
 	destination.name = "TaxiDestination"
 	destination.add_to_group("objective")
@@ -156,10 +160,21 @@ func _curbside(pos: Vector3) -> Vector3:
 	return best
 
 
-## Ends the fare; the passenger walks on from where they were picked up.
+## Ends the fare. Someone who was waving walks on from the curb; a passenger gets out
+## where the taxi is, at the back door on the kerb side (wherever the ride ended: at
+## the door they asked for, or where you got out), and walks on from there. Where there
+## is nothing to stand on there (the taxi went into the water) or no taxi any more,
+## they are back on the curb they waved from, as before there was anywhere else.
 func _end(line: String) -> void:
 	if is_instance_valid(caller):
 		caller.remove_from_group("objective")
+		if is_instance_valid(_cab) and _cab.is_inside_tree():  # (a taxi only while riding)
+			var cab: Transform3D = _cab.global_transform
+			var at: Vector3 = cab.origin + cab.basis.x * 1.4 * world._driving_side() + cab.basis.z * 1.2
+			var ground: float = caller._footing(at)
+			if not is_nan(ground):
+				caller.global_position = Vector3(at.x, ground, at.z)
+				caller._back_to_walking()
 		caller.visible = true
 		caller.set_process(true)
 		if line != "":
@@ -167,6 +182,7 @@ func _end(line: String) -> void:
 	if is_instance_valid(destination):
 		destination.queue_free()
 	caller = null
+	_cab = null
 	destination = null
 	fare = 0
 	state = State.IDLE

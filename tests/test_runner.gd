@@ -1884,11 +1884,12 @@ func _run() -> void:
 	# Everyone is the same script; what they are is their role, and the role is data.
 	var pp_script: Script = preload("res://core/person.gd")
 	var pp_everyone: Array = get_tree().get_nodes_in_group("npc")
-	var pp_pedestrians: int = pp_everyone.filter(func(one: Node) -> bool: return one.role == &"pedestrian").size()
+	var pp_pedestrians: int = pp_everyone.filter(func(one: Node) -> bool: return one.role == &"pedestrian" and not one.backup).size()
+	var pp_outsiders: int = pp_everyone.filter(func(one: Node) -> bool: return one.role == &"pedestrian" and one.backup).size()  # (put out of a car)
 	var pp_officers: int = pp_everyone.filter(func(one: Node) -> bool: return one.role == &"officer").size()
 	var pp_clerks: int = pp_everyone.filter(func(one: Node) -> bool: return one.role == &"clerk").size()
 	check(pp_everyone.all(func(one: Node) -> bool: return one.get_script() == pp_script and one.is_in_group("police") == (one.role == &"officer"))
-			and pp_pedestrians == int(_main.region.get("npc_count", 0)) and pp_officers > 0 and pp_pedestrians + pp_officers + pp_clerks == pp_everyone.size() and pp_script.ROLES.size() == 3,
+			and pp_pedestrians == int(_main.region.get("npc_count", 0)) and pp_officers > 0 and pp_pedestrians + pp_outsiders + pp_officers + pp_clerks == pp_everyone.size() and pp_script.ROLES.size() == 3,
 			"everyone in town is one kind of person, and what they are is their role: %d pedestrians, %d officers and %d clerks, the police being whoever is an officer" % [pp_pedestrians, pp_officers, pp_clerks])
 	# What may follow what is said for everything anyone can be doing, and from all of
 	# it there is a way back to walking (but from standing at a place of one's own,
@@ -4097,6 +4098,7 @@ func _run() -> void:
 		check(fares.state == fares.State.RIDING and not hailer.visible and fares.destination != null, "pulling up beside them, the passenger gets in and says where to (%s; state %d, %.1f m away, %.1f m/s)" % [
 			said[-1][1] if said.size() > 0 else "", fares.state, Vector2(cab.global_position.x - hailer.global_position.x, cab.global_position.z - hailer.global_position.z).length(), cab.speed])
 	if hailer and fares.destination != null:
+		var hailed_at: Vector3 = hailer.global_position
 		var fare_due: int = fares.fare
 		var drop_at: Vector3 = fares.destination.global_position
 		money_before = GameState.money
@@ -4104,7 +4106,63 @@ func _run() -> void:
 		cab.global_position = drop_at + Vector3(0, 0.8, 0)
 		cab.speed = 0.0
 		await frames(30)
-		check(fares.state == fares.State.IDLE and GameState.money == money_before + fare_due and hailer.is_processing(), "stopping there, they pay the fare (+%s)" % GameState.format_money(fare_due))
+		# (Half a second after getting out at the back door, 1.8 m from the middle of the
+		# taxi, they have walked a step or two: on round the block they got out beside.)
+		var let_out: float = _flat_distance(hailer.global_position, cab.global_position)
+		var kerb_side: float = (hailer.global_position - cab.global_position).dot(cab.global_transform.basis.x * _main._driving_side())
+		var walking_to: float = _flat_distance(hailer.position, hailer._ring[hailer._index])
+		check(fares.state == fares.State.IDLE and GameState.money == money_before + fare_due and hailer.is_processing() and hailer.visible and let_out < Vector2(1.4, 1.2).length() + 0.5 * 1.8 and hailer.state == "walk"
+				and _flat_distance(hailer.global_position, hailed_at) > 100.0 and kerb_side > 0.5 and (walking_to < 60.0 or hailer._abroad),
+				"stopping there, they pay the fare (+%s) and get out there, beside the taxi on the kerb side (%.1f m from it, %.1f m to that side), not where they waved from (%.0f m away), and walk on round the block there, or out of town towards it (%.0f m to the corner%s)" % [
+				GameState.format_money(fare_due), let_out, kerb_side, _flat_distance(hailer.global_position, hailed_at), walking_to, ", out of town" if hailer._abroad else ""])
+		# Out of that taxi and into another, or the taxi gone, or in the water: they are
+		# back on the curb they waved from (there is nowhere else to put them).
+		var gone_cases: Array = []
+		var gone_taxi := Node3D.new()  # (another taxi, which is not in the world)
+		var gone_sea: Vector3 = Vector3.INF
+		var gone_pier: Vector3 = _main.pier.get_meta("end") if _main.pier else Vector3.INF
+		if gone_pier != Vector3.INF:
+			var gone_shore := _shore_near(_main.world_gen, gone_pier)
+			var gone_out := Vector3(gone_pier.x - gone_shore.x, 0, gone_pier.z - gone_shore.z).normalized()
+			for gone_turn in [1.0, -1.0]:
+				var gone_try: Vector3 = gone_pier + gone_out * 20.0 + gone_out.cross(Vector3.UP) * 25.0 * gone_turn
+				if gone_sea == Vector3.INF and is_nan(hailer._footing(gone_try)) and is_nan(hailer._footing(gone_try + Vector3(0, 0, 1.2))) and is_nan(hailer._footing(gone_try + Vector3(1.4, 0, 0))):
+					gone_sea = gone_try
+		for gone_how in ["another taxi", "in the water"]:
+			var gone_from: Vector3 = hailer.global_position
+			fares.caller = hailer
+			hailer.set_process(false)
+			hailer.visible = false
+			fares.state = fares.State.RIDING
+			if gone_how == "another taxi":
+				fares._cab = gone_taxi
+				fares._tick = 0.0
+				await frames(2)
+			elif gone_sea != Vector3.INF:
+				fares._cab = cab
+				cab.global_position = gone_sea
+				fares._end("")
+			# (Let go in the first of the two frames, they may have taken a step in the second.)
+			gone_cases.append([gone_how, fares.state == fares.State.IDLE, hailer.visible, _flat_distance(hailer.global_position, gone_from) < 0.1, fares._cab == null])
+		gone_taxi.free()
+		# And where there is ground: out at the back door on the kerb side, not where you
+		# step off (1.6 m to the right of the middle: on that side where they drive on
+		# the right).
+		fares.caller = hailer
+		hailer.set_process(false)
+		fares.state = fares.State.RIDING
+		fares._cab = cab
+		cab.global_transform = cab.home
+		cab.global_position.y += 0.8  # (the middle of a taxi is well above the road)
+		_main.terrain.build_near_now(cab.global_position)
+		fares._end("")
+		var ground_cab: Transform3D = cab.global_transform
+		var ground_step_off: Vector3 = ground_cab.origin + ground_cab.basis.x * 1.6
+		var ground_kerb: float = (hailer.global_position - ground_cab.origin).dot(ground_cab.basis.x * _main._driving_side())
+		check(_flat_distance(hailer.global_position, ground_step_off) > 1.0 and ground_kerb > 1.0 and absf(hailer.global_position.y - hailer._footing(hailer.global_position)) < 0.01,
+				"let out where there is ground, at the back door on the kerb side (%.1f m to that side), on the ground, not where you step off (%.1f m from it)" % [ground_kerb, _flat_distance(hailer.global_position, ground_step_off)])
+		check(gone_sea != Vector3.INF and gone_cases == [["another taxi", true, true, true, true], ["in the water", true, true, true, true]],
+				"out of that taxi and into another, or with the taxi in the water, the passenger is back where they waved from, not in the water (%s)" % [gone_cases])
 	# Run into the one who waves and there is no fare: they are let go, to fly and to lie
 	# there. (Waiting, they stand still with nothing else running; punched or run into,
 	# they used to stay frozen until the fare gave up.)
@@ -5124,6 +5182,239 @@ func _run() -> void:
 	_main.day_night.paused = true
 	_main.day_night.set_time(21.0)
 	check(Materials.night > 0.9, "windows glow at night (night=%.2f)" % Materials.night)
+
+	print("== A driver gets out ==")
+	# Every car on wheels has a driver: who they are is data on the car, and nobody is
+	# made of them until they get out. A patrol car's is an officer.
+	_main.wanted.clear()
+	player.global_position = Vector3(2.5, 0, 22)
+	player.velocity = Vector3.ZERO
+	_main.camera_rig.snap_to_target()
+	# (A chase earlier on may have taken the patrol cars out of town: one more, in the
+	# street, made as the traffic makes one.)
+	var dg_lanes: RefCounted = _main.traffic.lanes
+	var dg_lane: int = dg_lanes.between(dg_lanes.corner(1, 0), dg_lanes.corner(1, 1))
+	if get_tree().get_nodes_in_group("on_wheels").filter(func(dg_c: Node) -> bool: return dg_c.police).is_empty():
+		var dg_extra: Node3D = load("res://core/traffic_car.gd").new()
+		dg_extra.setup(_main.traffic, "base.police_car", Content.vehicles["base.police_car"], dg_lane, 1, dg_lanes.lines[dg_lane][0].lerp(dg_lanes.lines[dg_lane][1], 0.6), 0.0)
+		_main.traffic.add_child(dg_extra)
+	await frames(5)
+	var dg_cars: Array = get_tree().get_nodes_in_group("on_wheels")
+	var dg_without: Array = dg_cars.filter(func(dg_c: Node) -> bool: return dg_c.driver.is_empty() or dg_c.driver["role"] != (&"officer" if dg_c.police else &"pedestrian"))
+	var dg_dressed: Array = dg_cars.filter(func(dg_c: Node) -> bool: return not dg_c.police and dg_c.driver["look"].has("shirt") and dg_c.driver["look"].has("skin"))
+	var dg_count := func() -> int: return get_tree().get_nodes_in_group("npc").size()
+	var dg_before: int = dg_count.call()
+	check(dg_cars.size() > 5 and dg_cars.any(func(dg_c: Node) -> bool: return dg_c.police) and dg_without.is_empty() and dg_dressed.size() == dg_cars.filter(func(dg_c: Node) -> bool: return not dg_c.police).size(),
+			"every car on wheels has a driver, an officer in a patrol car; nobody is made of them while they drive (%d cars, %d of them patrol cars, %d without, %d dressed)" % [dg_cars.size(), dg_cars.filter(func(dg_c: Node) -> bool: return dg_c.police).size(), dg_without.size(), dg_dressed.size()])
+	# Who drives is not drawn from the dice (a car more or less must not change what
+	# anything else draws): the same car setting out from the same place has the same
+	# driver whatever the dice say; and some of them hit back, not all in one shirt.
+	var dg_twice: Array = []
+	var dg_like: Node3D = _main.traffic.cars().filter(func(dg_c: Node) -> bool: return not dg_c.police)[0]
+	var dg_dice := randi()
+	for dg_seed in [1, 2]:
+		seed(dg_seed)
+		var dg_made: Node3D = load("res://core/traffic_car.gd").new()
+		dg_made.setup(_main.traffic, dg_like.vehicle_id, Content.vehicles[dg_like.vehicle_id], 0, 0, Vector3(31, 0, 7), 0.0)
+		dg_twice.append(dg_made.driver.duplicate(true))
+		dg_made.free()
+	seed(dg_dice)
+	var dg_fighters: Dictionary = {}
+	for dg_c in dg_cars:
+		if not dg_c.police:
+			dg_fighters[dg_c.driver["fighter"]] = dg_fighters.get(dg_c.driver["fighter"], []) + [dg_c.driver["look"]["shirt"]]
+	var dg_shirts_both: bool = dg_fighters.has(true) and dg_fighters.has(false) and dg_fighters[true].any(func(dg_s: String) -> bool: return dg_s in dg_fighters[false])
+	check(dg_twice[0] == dg_twice[1] and dg_shirts_both, "the same car from the same place has the same driver whatever the dice say; some drivers hit back, and not by their shirt (%s; %s)" % [dg_twice[0], dg_fighters])
+	# Take a car in the street: its driver is put out at their door, on the road, and
+	# runs from you; nobody else saw it.
+	var dg_car: Node3D = _main.traffic.cars().filter(func(dg_c: Node) -> bool: return not dg_c.police)[0]
+	for dg_c in _main.traffic.cars():
+		if not dg_c.police and dg_c.driver["fighter"]:
+			dg_car = dg_c  # (one who hits back: they are that once out, too)
+	var dg_who: Dictionary = dg_car.driver.duplicate(true)
+	var dg_spot: Transform3D = dg_car.global_transform
+	var dg_door: Vector3 = dg_spot.origin - dg_spot.basis.x * 1.4 * _main._driving_side()
+	# (Nobody else near, and no officer or patrol car anywhere, for the moment.)
+	for one in get_tree().get_nodes_in_group("npc"):
+		if _flat_distance(one.global_position, dg_spot.origin) < 25.0:
+			one.global_position += Vector3(0, 0, 60)
+	var dg_police: Array = get_tree().get_nodes_in_group("police")
+	for one in dg_police:
+		one.remove_from_group("police")
+	player.global_position = dg_spot.origin + dg_spot.basis.x * 1.6
+	dg_car.interact(player)
+	for one in dg_police:
+		one.add_to_group("police")
+	var dg_out: Array = get_tree().get_nodes_in_group("npc").filter(func(one: Node) -> bool: return one.backup and one.role == &"pedestrian")
+	var dg_one: Node3D = dg_out[0] if dg_out.size() == 1 else null
+	var dg_got: Array = []
+	if dg_one:
+		dg_got = [dg_one.state, _flat_distance(dg_one.global_position, dg_door) < 0.01, absf(dg_one.global_position.y - dg_one._footing(dg_one.global_position)) < 0.01,
+				[dg_one._body.shirt, dg_one._body.skin, dg_one.fighter] == [dg_who["look"]["shirt"], dg_who["look"]["skin"], dg_who["fighter"]], _main.wanted.stars, dg_count.call() == dg_before + 1,
+				dg_one._bounds(dg_one.block).grow(float(_main.region["city"].get("road_width", 12.0)) * 0.5 + 0.01).has_point(Vector2(dg_door.x, dg_door.z))]
+		var dg_inside: Rect2 = dg_one._bounds(dg_one.block).grow(-dg_one._lane - 1.0)
+		var dg_into := 0
+		for dg_f in 180:
+			await get_tree().physics_frame
+			if is_instance_valid(dg_one) and dg_inside.has_point(Vector2(dg_one.global_position.x, dg_one.global_position.z)):
+				dg_into += 1
+		dg_got.append(is_instance_valid(dg_one) and _flat_distance(dg_one.global_position, dg_spot.origin) > 8.0 and dg_into == 0)
+	check(dg_got == ["flee", true, true, true, 0, true, true, true] and player.vehicle != null,
+			"take a car in the street and its driver is put out at their door, on the road, looking as they did, and runs off round the block beside them (more than 8 m in 3 s, never into it); nobody saw it, so no stars (%s)" % [dg_got])
+	# Once nobody can see them, they are gone: they are not from here.
+	if is_instance_valid(dg_one):
+		dg_one._state_time = 0.0
+		player.exit_vehicle()
+		player.global_position = dg_one.global_position + Vector3(250, 0, 0)
+		_main.camera_rig.snap_to_target()
+		await frames(70)
+	var dg_still: String = "" if not is_instance_valid(dg_one) else "%s, %s, %.0f m from the camera, %s" % [dg_one.state, dg_one.visible, dg_one.global_position.distance_to(get_viewport().get_camera_3d().global_position), dg_one.is_processing()]
+	check(dg_got.size() == 8 and not is_instance_valid(dg_one) and dg_count.call() == dg_before, "once nobody can see them, they are gone (%d people on foot, %d before; %s)" % [dg_count.call(), dg_before, dg_still])
+	# A scooter's rider is the one you saw on it.
+	var dg_scooter: Node3D = load("res://core/traffic_car.gd").new()
+	dg_scooter.setup(_main.traffic, "base.scooter", Content.vehicles["base.scooter"], dg_lane, 1, dg_lanes.lines[dg_lane][0], 0.0)
+	_main.traffic.add_child(dg_scooter)
+	var dg_riders: Array = dg_scooter.get_children().filter(func(child: Node) -> bool: return child.get_script() == preload("res://core/humanoid.gd"))
+	var dg_seen: String = dg_riders[0].shirt if dg_riders.size() == 1 else ""
+	player.global_position = dg_scooter.global_position + Vector3(1.6, 0, 0)
+	_main.camera_rig.snap_to_target()
+	dg_scooter.interact(player)
+	var dg_rider: Array = get_tree().get_nodes_in_group("npc").filter(func(one: Node) -> bool: return one.backup and one.role == &"pedestrian")
+	check(dg_seen != "" and dg_rider.size() == 1 and dg_rider[0]._body.shirt == dg_seen and dg_rider[0]._body.pants == "denim" and dg_rider[0].state == "flee",
+			"take a scooter and its rider gets off: the one you saw on it, in a %s shirt" % dg_seen)
+	player.exit_vehicle()
+	for one in dg_rider:
+		one.free()
+	_main.wanted.clear()
+	# Take a patrol car and its officer gets out, has seen you, and comes after you.
+	var dg_patrol: Node3D = null
+	for dg_c in get_tree().get_nodes_in_group("on_wheels"):
+		if dg_c.police:
+			dg_patrol = dg_c
+	check(dg_patrol != null, "there is a patrol car in the street to take")
+	if dg_patrol:
+		var dg_patrol_spot: Transform3D = dg_patrol.global_transform
+		# (The one who saw it is the one put out: nobody else near, and no other officer
+		# or patrol car anywhere, for the moment.)
+		for one in get_tree().get_nodes_in_group("npc"):
+			if _flat_distance(one.global_position, dg_patrol_spot.origin) < 25.0:
+				one.global_position += Vector3(0, 0, 60)
+		var dg_other_police: Array = get_tree().get_nodes_in_group("police").filter(func(one: Node) -> bool: return one != dg_patrol)
+		player.global_position = dg_patrol_spot.origin + dg_patrol_spot.basis.x * 1.6
+		_main.camera_rig.snap_to_target()
+		var dg_officers: int = dg_other_police.filter(func(one: Node) -> bool: return one.get("backup") != null).size()
+		for one in dg_other_police:
+			one.remove_from_group("police")
+		dg_patrol.interact(player)
+		for one in dg_other_police:
+			one.add_to_group("police")
+		var dg_new: Array = get_tree().get_nodes_in_group("police").filter(func(one: Node) -> bool: return one.get("backup") != null and one.backup and _flat_distance(one.global_position, dg_patrol_spot.origin - dg_patrol_spot.basis.x * 1.4 * _main._driving_side()) < 0.01)
+		await frames(2)
+		check(dg_new.size() == 1 and get_tree().get_nodes_in_group("police").filter(func(one: Node) -> bool: return one.get("backup") != null).size() == dg_officers + 1 and _main.wanted.stars >= 1 and dg_new[0].state == "chase",
+				"take a patrol car and its officer gets out at their door, saw you do it, and comes after you (%d stars, %s)" % [_main.wanted.stars, dg_new[0].state if dg_new.size() == 1 else "nobody"])
+		player.exit_vehicle()
+		_main.wanted.clear()
+		for one in dg_new:
+			one.free()
+	# Put out beside any side of a block, whichever way they were going and wherever the
+	# trouble is, they run along that side: not to the corner nearest them, which can be
+	# round the block's corner, through the block.
+	var dg_runner: Node3D = _stander(Vector3.ZERO)
+	var dg_block := Vector2i(1, 1)
+	var dg_round: Array[Vector3] = dg_runner._ring_points(dg_block)
+	var dg_centre: Vector3 = (dg_round[0] + dg_round[2]) * 0.5
+	var dg_wrong: Array = []
+	for dg_side in 4:
+		var dg_a: Vector3 = dg_round[dg_side]
+		var dg_b: Vector3 = dg_round[(dg_side + 1) % 4]
+		var dg_outward: Vector3 = ((dg_a + dg_b) * 0.5 - dg_centre)
+		dg_outward.y = 0.0
+		dg_outward = dg_outward.normalized()
+		for dg_way in [1, -1]:
+			for dg_share in [0.3, 0.7]:
+				for dg_trouble in [0.0, 1.0]:
+					dg_runner.go("walk")
+					dg_runner.direction = dg_way
+					dg_runner.position = dg_a.lerp(dg_b, dg_share) + dg_outward * (dg_runner._lane + 2.0)
+					dg_runner._back_to_walking()
+					dg_runner.flee(dg_a.lerp(dg_b, dg_trouble) + dg_outward * 3.0)
+					var dg_ends := [dg_runner._ring[dg_runner._index], dg_runner._ring[wrapi(dg_runner._index - dg_runner.direction, 0, 4)]]
+					if dg_runner.block != dg_block or not (dg_ends == [dg_a, dg_b] or dg_ends == [dg_b, dg_a]):
+						dg_wrong.append([dg_side, dg_way, dg_share, dg_trouble])
+	dg_runner.free()
+	check(dg_wrong.is_empty(), "beside any side of a block, whichever way they were going and wherever the trouble is, someone runs along that side, not through the block (%d of 32 not: %s)" % [dg_wrong.size(), dg_wrong])
+	# Out of town, the way on ends where the ground does: at the water's edge (or the
+	# side of a bridge), not over the sea at the height of the town's streets.
+	if _main.pier:
+		var dg_pier: Vector3 = _main.pier.get_meta("end")
+		var dg_shore := _shore_near(_main.world_gen, dg_pier)
+		var dg_seaward := Vector3(dg_pier.x - dg_shore.x, 0, dg_pier.z - dg_shore.z).normalized()
+		var dg_walker: Node3D = _stander(dg_shore - dg_seaward * 2.0)
+		dg_walker._back_to_walking()
+		var dg_sea: Vector3 = Vector3.INF
+		for dg_turn in [1.0, -1.0]:
+			var dg_try: Vector3 = dg_shore + dg_seaward * 30.0 + dg_seaward.cross(Vector3.UP) * 25.0 * dg_turn
+			if dg_sea == Vector3.INF and is_nan(dg_walker._footing(dg_try)):
+				dg_sea = dg_try
+		dg_walker._ring[dg_walker._index] = dg_sea if dg_sea != Vector3.INF else dg_shore  # (the way on is over the sea)
+		dg_walker.position.y = dg_walker._footing(dg_walker.position)
+		var dg_walk_from: Vector3 = dg_walker.position
+		player.global_position = dg_walk_from + Vector3(0, 0, 10)
+		_main.terrain.build_near_now(player.global_position)
+		_main.camera_rig.snap_to_target()
+		dg_walker.set_process(true)
+		var dg_wet := 0
+		for dg_f in 600:
+			await get_tree().physics_frame
+			if is_nan(dg_walker._footing(dg_walker.position)) or absf(dg_walker.position.y - dg_walker._footing(dg_walker.position)) > 0.01:
+				dg_wet += 1
+		var dg_walked: float = _flat_distance(dg_walk_from, dg_walker.position)
+		var dg_on: Vector3 = dg_walker._ring[dg_walker._index] - dg_walker.position
+		dg_on.y = 0.0
+		var dg_at_edge: bool = is_nan(dg_walker._footing(dg_walker.position + dg_on.normalized() * 0.5))
+		check(dg_sea != Vector3.INF and dg_walker._abroad and dg_wet == 0 and dg_walked > 1.0 and dg_at_edge,
+				"out of town, walking on towards the sea, someone stops at the water's edge (half a metre on is water), on the ground all the way (%.1f m on; %d frames off it; at the edge: %s)" % [dg_walked, dg_wet, dg_at_edge])
+		dg_walker.free()
+		player.global_position = Vector3(2.5, 0, 22)
+		_main.terrain.build_near_now(player.global_position)
+	# Someone from here left out of town is back in it once nobody can see them, at the
+	# corner of the nearest block they were walking to (unless that is in view);
+	# someone from elsewhere is gone.
+	if _main.world_gen and _main.world_gen.roads:
+		var dg_far: Vector3 = _main.world_gen.roads.edges[0]["points"][40]
+		player.global_position = Vector3(2.5, 0, 22)
+		_main.camera_rig.snap_to_target()
+		await frames(2)
+		var dg_home: Array = []
+		for dg_outsider in [false, true]:
+			var dg_left: Node3D = _stander(dg_far)
+			dg_left.backup = dg_outsider
+			dg_left._back_to_walking()
+			var dg_abroad: bool = dg_left._abroad
+			dg_left._check_timer = 0.0
+			dg_left._process(1.0 / 60.0)
+			if dg_outsider:
+				dg_home.append([dg_abroad, dg_left.is_queued_for_deletion()])
+			else:
+				dg_home.append([dg_abroad, dg_left._abroad, dg_left.position.distance_to(dg_left._ring[dg_left._index]) < 0.01, Rect2(Vector2(-200, -200), Vector2(1000, 1000)).has_point(Vector2(dg_left.position.x, dg_left.position.z))])
+				dg_left.free()
+		check(dg_home == [[true, false, true, true], [true, true]],
+				"left out of town where nobody can see them, someone from here is back in town at a corner of the nearest block, and someone from elsewhere is gone (%s)" % [dg_home])
+		# Not where anyone would see them come: with the camera by that corner, they stay
+		# out there for now.
+		var dg_seen_left: Node3D = _stander(dg_far)
+		dg_seen_left._back_to_walking()
+		player.global_position = dg_seen_left._ring[dg_seen_left._index] + Vector3(0, 0, 6)
+		_main.camera_rig.snap_to_target()
+		await frames(2)
+		var dg_camera_gap: float = get_viewport().get_camera_3d().global_position.distance_to(dg_seen_left.position)
+		dg_seen_left._check_timer = 0.0
+		dg_seen_left._process(1.0 / 60.0)
+		check(dg_camera_gap > 90.0 and dg_seen_left._abroad and _flat_distance(dg_seen_left.position, dg_far) < 1.0,
+				"but not at a corner the camera is by: then they stay out there for now (%.0f m from the camera)" % dg_camera_gap)
+		dg_seen_left.free()
+		player.global_position = Vector3(2.5, 0, 22)
+		_main.camera_rig.snap_to_target()
 
 	print("== Drop, save & load ==")
 	var bottle := _first_item("base.water_bottle")
