@@ -528,6 +528,20 @@ func _run() -> void:
 	sw.pair(sw.add_lane(sw_island[0], sw_island[1], LanesScript.ROAD, PackedVector3Array([Vector3(300, 0, 300), Vector3(400, 0, 300)])), sw.add_lane(sw_island[1], sw_island[0], LanesScript.ROAD, PackedVector3Array([Vector3(400, 0, 300), Vector3(300, 0, 300)])))
 	var sw_nowhere: int = sw.toward(sw_in, Vector3(350, 0, 310))
 	check(sw_nowhere == sw.leaving(sw_j[1])[0] and sw.metres_to(sw_in, Vector3(-40, 0, 0), Vector3(350, 0, 310)) == INF and sw.toward(sw_in, sw_target) == sw_short, "where no lane leads to the place asked about, the way is still a lane on (the first that leaves the junction: %d), and the lanes say there is no way (INF)" % sw_nowhere)
+	# Two lanes said to be one road's two directions afterwards: the answer about a point
+	# asked about before is not kept (beside the lane back, the car is there as well).
+	var pc: RefCounted = LanesScript.new()
+	var pc_j: Array = [pc.add_junction(Vector3(0, 0, 0), LanesScript.TOWN), pc.add_junction(Vector3(100, 0, 0), LanesScript.TOWN), pc.add_junction(Vector3(200, 0, 0), LanesScript.TOWN)]
+	var pc_in: int = pc.add_lane(pc_j[0], pc_j[1], LanesScript.ROAD, PackedVector3Array([Vector3(0, 0, 0), Vector3(100, 0, 0)]))
+	var pc_out: int = pc.add_lane(pc_j[1], pc_j[2], LanesScript.ROAD, PackedVector3Array([Vector3(100, 0, 0), Vector3(200, 0, 0)]))
+	var pc_home: int = pc.add_lane(pc_j[2], pc_j[1], LanesScript.ROAD, PackedVector3Array([Vector3(200, 0, 4), Vector3(100, 0, 4)]))
+	var pc_target := Vector3(170, 0, 5)
+	var pc_apart: float = pc.metres_to(pc_in, Vector3.ZERO, pc_target)
+	pc.pair(pc_out, pc_home)
+	var pc_paired: float = pc.metres_to(pc_in, Vector3.ZERO, pc_target)
+	check(pc_apart == 230.0 and pc_paired == 170.0 and pc.nearest_lane(pc_target) == pc_home,
+			"two lanes paired afterwards are one road from then on: to a point beside the lane back it was %.0f m (to the end and back), and is %.0f m (beside it on the way out)" % [pc_apart, pc_paired])
+
 	# Turning back is a way like any other, at 40 m more: round a block 60 m square, to a
 	# point on the side behind the corner the car is at.
 	var rg: RefCounted = LanesScript.new()
