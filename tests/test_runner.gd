@@ -1939,6 +1939,14 @@ func _run() -> void:
 	check(pp_asked == [true, false, false, false, true, false, "walk"] and pp_did == [["flee", "walk"], ["flee", "walk"], ["flee", "chase"], ["fight", "chase"], ["flee", "walk"]]
 			and pp_beat.all(func(beat: Array) -> bool: return beat == pp_beat[0]),
 			"trouble nearby, a touch from a car, a punch from you (taken, and by a fighter), a punch from someone else: a pedestrian runs, runs, runs, hits back, runs; an officer walks on, stands, comes after you twice, walks on, the same way round the block throughout (%s; asked: %s)" % [pp_did, pp_asked])
+	# Someone already running who is hit again runs on from there: the time starts over.
+	pp_walker._back_to_walking()
+	pp_walker.health = 100.0
+	pp_walker.fighter = false
+	pp_walker.flee(pp_spot + Vector3(0, 0, 5))
+	pp_walker._state_time = 1.0
+	pp_walker.take_hit(10.0, player)
+	check(pp_walker.state == "flee" and pp_walker._state_time == pp_walker.FLEE_SECONDS and pp_walker.health == 90.0, "someone running who is hit again runs on from there, for as long again (%s, %.0f s)" % [pp_walker.state, pp_walker._state_time])
 	var pp_ends: Array = []
 	for pp_one: Node3D in [pp_walker, pp_officer]:
 		pp_one._back_to_walking()
