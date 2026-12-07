@@ -249,8 +249,12 @@ thing that needs it, not as a milestone of its own.
     traffic and the traffic between towns drive the same lanes and plan their way
     along them the same; nothing behaves differently (the cars are where they were,
     to the last digit).
-  - 0.2c `perf(traffic): the car ahead in its lane`: each car knows the car ahead in
-    its lane without asking anyone.
+  - 0.2c ✅ `test(perf): what thinking costs`: everyone's own step timed in the frames
+    of the game in its window (`tests/thinking.gd`), with today's numbers of cars and
+    people and with the numbers at parity. This line was "the car ahead in its lane",
+    to halve what a car costs. Measured, a car costs half of what line 0.1 said (that
+    was taken headless), and never asking who is ahead takes an eighth off a car's
+    step: not built. Section 8 has the numbers.
   - 0.2d `feat(world): through the gates`: the lanes of the streets and of the roads
     meet at the gates, and traffic passes between the city and the country.
   - 0.2e `feat(police): a patrol car leaves town`: a patrol car follows you out of
@@ -519,23 +523,56 @@ these, measured alone.
 
 | | Today | Budget at parity |
 |---|---|---|
-| People awake around you | 24 on every tier | 60 on High; on Low 20 until a person is one draw (1.4), then 30 |
+| People awake around you | 24 in the city on every tier, 10 to 12 of them awake where the game starts | 60 on High; on Low 20 until a person is one draw (1.4), then 30 |
 | Vehicles moving around you | 22 | 40 on High, 20 on Low |
 | Draw calls, the fixed street shots | 1,515 and 2,009 | at most 2,500 |
-| Player's own physics step | about 150 µs | at most 250 µs |
-| A driven car's physics step | about 200 µs | at most 400 µs |
-| Everyone's thinking, per frame (traffic, people, you) | 1.25 ms, with 21 cars and 12 people awake | at most 2.0 ms with 40 and 60 |
+| Player's own physics step | about 60 µs on foot | at most 250 µs |
+| A driven car's physics step | about 110 µs | at most 400 µs |
+| Everyone's thinking, per frame (traffic, people, you) | 0.65 ms, with 22 vehicles and 11 people awake | at most 2.0 ms with 40 and 60 |
 | The web build's download | not measured | measured in 1.1, budgeted before radio (4.8) and models (A1) add to it |
 | Save file | under 1 KB | under 50 KB |
 
 One of these is an honest blank: nobody has yet weighed the web build. The first PR
 that touches it fills it in.
 
-The thinking budget is not met by standing still. Measured in 0.1, a city car costs
-about 40 µs a frame, a car between towns about 60 and a person awake about 16, so the
-population at parity would take 2.9 ms at today's cost a head. A car has to cost about
-half of what it does before there are twice as many: 0.2c gives each car the car ahead
-in its lane without asking anyone, and 1.6 is where the numbers go up.
+**How the times are taken.** In the game in its window, on the machine it is built on
+(newer and faster than the MacBook Air M1), alone, by `tests/thinking.gd`: everyone's
+own step timed inside the game's frames, and beside them in the same frames a fixed
+piece of work, the yardstick. How the game is run sets how fast the machine runs it:
+the same yardstick takes 82 µs with the frames run back to back (`--headless
+--fixed-fps 60`), 180 µs in the window, and 425 µs headless at the clock's pace, where
+the process sleeps most of each frame. Until 0.2c the times here were taken that last
+way and read twice what a player pays (150 and 200 µs, 1.25 ms). Even in the window
+the machine runs faster the more the game has to do (the yardstick is 140 µs with the
+population at parity), so a time is only compared with one taken the same way.
+
+The budgets are for the MacBook Air M1, and **nobody has run the tool on one**. By
+published single-core scores it is about 1.6 times slower than the machine above (not
+measured here), so a time above counts for about 1.6 times as much against its budget.
+Whoever has one: `godot --path . -s tests/thinking.gd -- --cars=26 --road-cars=12
+--people=150` prints the lines the table needs.
+
+**The thinking budget at parity**, measured in 0.2c by putting that population in (28
+cars in the streets, 9 to 12 between towns, 150 people of whom 53 to 61 awake): 1.2 ms.
+A car in the streets costs 21 µs a step, a car between towns 24, a person awake 5, the
+player 50. Times 1.6 that is at the line for the M1 Air, with nothing to spare. Every
+other script together (parked cars, lamps, the screen) takes 0.35 ms more.
+
+Line 0.1 gave 40, 60 and 16 µs a head and 2.9 ms at parity, and from that "a car has
+to cost half before there are twice as many". Those were headless times, and the
+conclusion falls with them. What 0.2c was to build would not have got there either. A
+car's step is flat: finding who is in its way is 6 of the 21 µs, and the question about
+the cars ahead is under half of that. Measured by taking things out:
+
+| With the population at parity | A car in the streets | Everyone's thinking |
+|---|---|---|
+| As it is | 21 µs | 1.2 ms |
+| No car asks which cars are ahead (the most "the car ahead in its lane" could save) | 18.5 µs | 1.1 ms |
+| A car looks ahead (who is in the way, the light, its turn signal) every third step | 15 µs | 1.0 ms |
+
+The last is the lever to pull if a measurement on the M1 Air asks for one: it changes
+how traffic drives (a car reacts up to two steps later), so it is not done on an
+estimate. 1.6, where the numbers go up, measures with the tool first.
 
 ## 9. Decisions taken by default
 
