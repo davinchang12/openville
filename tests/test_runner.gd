@@ -1880,6 +1880,81 @@ func _run() -> void:
 	_main.terrain.build_near_now(player.global_position)
 	await frames(5)
 
+	print("== One kind of person ==")
+	# Everyone is the same script; what they are is their role, and the role is data.
+	var pp_script: Script = preload("res://core/person.gd")
+	var pp_everyone: Array = get_tree().get_nodes_in_group("npc")
+	var pp_pedestrians: int = pp_everyone.filter(func(one: Node) -> bool: return one.role == &"pedestrian").size()
+	check(pp_everyone.all(func(one: Node) -> bool: return one.get_script() == pp_script and one.is_in_group("police") == (one.role == &"officer"))
+			and pp_pedestrians == int(_main.region.get("npc_count", 0)) and pp_pedestrians < pp_everyone.size() and pp_script.ROLES.size() == 2,
+			"everyone in town is one kind of person, and what they are is their role: %d pedestrians and %d officers, the police being whoever is an officer" % [pp_pedestrians, pp_everyone.size() - pp_pedestrians])
+	# What may follow what is said for everything anyone can be doing, and from all of
+	# it there is a way back to walking.
+	var pp_loose: Array = []
+	for pp_role: StringName in pp_script.ROLES:
+		var pp_may: Dictionary = pp_script.ROLES[pp_role]["may"]
+		for pp_doing: String in pp_may:
+			for pp_next: String in pp_may[pp_doing]:
+				if not pp_may.has(pp_next):
+					pp_loose.append("%s: %s after %s" % [pp_role, pp_next, pp_doing])
+			if pp_doing != "walk" and not pp_may[pp_doing].has("walk"):
+				pp_loose.append("%s: no walking after %s" % [pp_role, pp_doing])
+	var pp_doings: Array = [pp_script.ROLES[&"pedestrian"]["may"].keys(), pp_script.ROLES[&"officer"]["may"].keys()]
+	check(pp_loose.is_empty() and pp_doings == [["walk", "flee", "fight", "down", "thrown"], ["walk", "chase", "down", "thrown"]],
+			"each role says what may follow everything its people can be doing, and walking follows all of it (%s; loose ends: %s)" % [pp_doings, pp_loose])
+	# (Nothing in the script asks which role someone is: it goes by what the role says.)
+	var pp_source: String = FileAccess.get_file_as_string("res://core/person.gd")
+	var pp_asks: Array = Array(pp_source.split("\n")).filter(func(line: String) -> bool: return line.contains("role ==") or line.contains("role !=") or line.contains("match role"))
+	check(pp_source.length() > 1000 and pp_asks.is_empty(), "no line of the script asks which role someone is (%s)" % [pp_asks])
+	# One of each, made by hand, standing still.
+	var pp_spot: Vector3 = player.global_position + Vector3(30, 0, 0)
+	var pp_walker: Node3D = _stander(pp_spot)
+	var pp_officer: Node3D = pp_script.new()
+	pp_officer.setup(&"officer", _main.region.get("city", {}), Vector2i.ZERO, 0, 1, {"skin": "skin_tan", "speed": 1.6})
+	_main.npc_root.add_child(pp_officer)
+	pp_officer.set_process(false)
+	pp_officer.global_position = pp_spot + Vector3(2, 0, 0)
+	check(pp_walker.health == 100.0 and pp_officer.health == 150.0 and pp_officer.is_in_group("npc") and pp_officer.is_in_group("police") and not pp_walker.is_in_group("police")
+			and [pp_officer._body.shirt, pp_officer._body.pants, pp_officer._body.cap, pp_officer._body.skin] == ["navy", "dark", "navy", "skin_tan"]
+			and pp_walker._body.cap == "" and [pp_officer._lane, pp_officer.speed] == [1.8, 1.6] and [pp_walker._lane, pp_walker.speed] == [1.5, 1.4],
+			"a role is how someone starts out: an officer in navy with a cap, 150 health, among the police; what setup is told is theirs alone, and theirs before the role's (the skin, a pace of 1.6)")
+	# The same things happen to both, and each goes on to what their role lets follow.
+	var pp_asked: Array = [pp_walker.may("flee"), pp_walker.may("chase"), pp_officer.may("flee"), pp_officer.may("fight"), pp_officer.may("chase"), pp_walker.go("chase"), pp_walker.state]
+	var pp_did: Array = []
+	var pp_beat: Array = []  # which way round its block the officer is walking, after each
+	for pp_event in 5:
+		var pp_row: Array = []
+		for pp_one: Node3D in [pp_walker, pp_officer]:
+			pp_one._back_to_walking()
+			pp_one.health = 100.0
+			pp_one.fighter = pp_event == 3
+			match pp_event:
+				0: pp_one._on_crime("assault", pp_spot + Vector3(0, 0, 5), player)
+				1: pp_one.struck(Vector3(0, 0, 2.5), player)
+				2, 3: pp_one.take_hit(10.0, player)
+				4: pp_one.take_hit(10.0, pp_walker if pp_one == pp_officer else pp_officer)
+			pp_row.append(pp_one.state)
+		pp_did.append(pp_row)
+		pp_beat.append([pp_officer.direction, pp_officer._index])
+	check(pp_asked == [true, false, false, false, true, false, "walk"] and pp_did == [["flee", "walk"], ["flee", "walk"], ["flee", "chase"], ["fight", "chase"], ["flee", "walk"]]
+			and pp_beat.all(func(beat: Array) -> bool: return beat == pp_beat[0]),
+			"trouble nearby, a touch from a car, a punch from you (taken, and by a fighter), a punch from someone else: a pedestrian runs, runs, runs, hits back, runs; an officer walks on, stands, comes after you twice, walks on, the same way round the block throughout (%s; asked: %s)" % [pp_did, pp_asked])
+	var pp_ends: Array = []
+	for pp_one: Node3D in [pp_walker, pp_officer]:
+		pp_one._back_to_walking()
+		pp_one.take_hit(500.0, player)
+		var pp_down: String = pp_one.state
+		pp_one.flee(pp_spot)
+		pp_one.take_hit(10.0, player)
+		pp_ends.append([pp_down, pp_one.state, pp_one.may("walk"), pp_one.may("flee"), pp_one.may("thrown")])
+		pp_one._back_to_walking()
+		pp_one.struck(Vector3(0, 0, 14), player)
+		pp_ends.append([pp_one.state, pp_one.may("down"), pp_one.may("walk"), pp_one.go("flee")])
+	check(pp_ends == [["down", "down", true, false, false], ["thrown", true, true, false], ["down", "down", true, false, false], ["thrown", true, true, false]],
+			"down, anyone stays down whatever else happens, and only walking follows; thrown, down or walking follow, and running is refused (%s)" % [pp_ends])
+	pp_walker.free()
+	pp_officer.free()
+
 	print("== Fists ==")
 	var npcs := get_tree().get_nodes_in_group("npc")
 	var punched: Node3D = npcs[0]
@@ -5043,8 +5118,8 @@ func _blocked_by_scan(car: Node3D) -> bool:
 
 
 func _stander(at: Vector3) -> Node3D:
-	var someone: Node3D = preload("res://core/npc.gd").new()
-	someone.setup(_main.region.get("city", {}), Vector2i.ZERO, 1.5, 0, 1.4, "blue", 1)
+	var someone: Node3D = preload("res://core/person.gd").new()
+	someone.setup(&"pedestrian", _main.region.get("city", {}), Vector2i.ZERO, 0, 1)
 	_main.npc_root.add_child(someone)
 	someone.set_process(false)
 	someone.global_position = at
