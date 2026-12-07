@@ -1949,6 +1949,25 @@ func _run() -> void:
 	pp_walker._state_time = 1.0
 	pp_walker.take_hit(10.0, player)
 	check(pp_walker.state == "flee" and pp_walker._state_time == pp_walker.FLEE_SECONDS and pp_walker.health == 90.0, "someone running who is hit again runs on from there, for as long again (%s, %.0f s)" % [pp_walker.state, pp_walker._state_time])
+	# A touch moves only someone who was walking: not someone already running (their
+	# time does not start over), nor someone in a fight. And running ends by itself.
+	pp_walker._state_time = 4.0
+	var pp_way: Array = [pp_walker.direction, pp_walker._index]
+	pp_walker.struck(Vector3(0, 0, 2.5), player)
+	var pp_touched: Array = [pp_walker.state, pp_walker._state_time, [pp_walker.direction, pp_walker._index] == pp_way]
+	pp_walker._back_to_walking()
+	pp_walker.fighter = true
+	pp_walker.take_hit(10.0, player)
+	pp_walker.struck(Vector3(0, 0, 2.5), player)
+	pp_touched.append(pp_walker.state)
+	pp_walker.fighter = false
+	pp_walker._back_to_walking()
+	pp_walker.flee(pp_spot + Vector3(0, 0, 5))
+	pp_walker._state_time = 0.05
+	pp_walker._process(0.1)
+	pp_touched.append(pp_walker.state)
+	check(pp_touched == ["flee", 4.0, true, "fight", "walk"],
+			"a touch from a car moves only someone who was walking: someone running runs on as they were, someone fighting fights on; and when its time is up, running is walking again (%s)" % [pp_touched])
 	var pp_ends: Array = []
 	for pp_one: Node3D in [pp_walker, pp_officer]:
 		pp_one._back_to_walking()
