@@ -562,6 +562,21 @@ func _run() -> void:
 			rg.metres_to(rg_on, rg_mid, Vector3(40, 0, 0)), rg.metres_to(rg_on, rg_mid, Vector3(60, 0, 20))]
 	check(rg_far == [150.0, 50.0, 120.0, 20.0, 10.0, 50.0],
 			"from anywhere along a lane the lanes say how far it is driving on, and how far on the lane back: to a point round the corner behind, to one behind on the same road, to one ahead (%s m)" % [rg_far])
+	# A long way. Past 32 km a single cannot hold a distance to the millimetre, so what
+	# the lanes keep is doubles. Seven lanes one after another (each drawn beside the
+	# last: only their lengths matter here), 9 km each and one of them a millimetre more.
+	var lg: RefCounted = LanesScript.new()
+	var lg_j: Array = range(8).map(func(k: int) -> int: return lg.add_junction(Vector3(0, 0, 10.0 * k), LanesScript.TOWN))
+	for k in 7:
+		lg.add_lane(lg_j[k], lg_j[k + 1], LanesScript.ROAD, PackedVector3Array([Vector3(0, 0, 10.0 * k), Vector3(9000.001 if k == 2 else 9000.0, 0, 10.0 * k)]))
+	var lg_target := Vector3(4000, 0, 61)
+	var lg_metres: float = lg.metres_to(0, Vector3(6000, 0, 0), lg_target)
+	var lg_added: float = 3000.0 + 4000.0
+	for k in range(1, 6):
+		lg_added += lg.lengths[k]
+	check(lg.nearest_lane(lg_target) == 6 and lg.lengths[2] > 9000.0009 and lg.lengths[2] < 9000.0011 and absf(lg_metres - lg_added) < 0.0001 and absf(lg_metres - 52000.001) < 0.0001,
+			"a way 52 km long is right to a tenth of a millimetre (%.4f m; the lanes added up: %.4f m)" % [lg_metres, lg_added])
+
 	# The way round in the road, in Bayport and where the region drives on the left, on a
 	# street and on a road: out ahead of where it begins, back onto the other lane beside
 	# it, and no wider than the two lanes are apart.
