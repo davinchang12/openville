@@ -62,8 +62,8 @@ func ground(x: float, z: float) -> float:
 ## With no lane on, back the way it came; but at a gate of the city it turns back only if
 ## the player could see it, and otherwise leaves (-1). toward: where it is trying to get
 ## to (a patrol car out of town, after you or on its way home): the shortest way there,
-## and into town whether there is room or not. staying: it is never taken off the road
-## (a patrol car: there would be no other).
+## and into town whether there is room or not. staying: with nowhere to get to it turns
+## back at a gate rather than leave (a patrol car: there would be no other).
 func next_lane(lane: int, from: Vector3, toward := Vector3.INF, staying := false) -> int:
 	if toward != Vector3.INF:
 		return lanes.toward(lane, toward)

@@ -86,6 +86,18 @@ const BRAKING := 10.0
 const AHEAD := 6
 const DEPLOY_RANGE := 18.0
 const DEPLOY_EVERY := 20.0
+## Officers get out of a car only while there are fewer on foot than the wanted level
+## calls for and this many more (two cars' worth: a car that stays by you would
+## otherwise let two more out every DEPLOY_EVERY seconds for as long as it stood).
+const OFFICERS_OVER := 4
+## A car that is heading somewhere asks which lane comes next when it is this near the
+## end of the one it is on (m), not a lane ahead as traffic does: where it is heading
+## may have moved by then. (Further than a turn is slowed down for.)
+const ASK_WITHIN := 12.0
+const STOP_BEHIND := 12.0
+## Stopped for you this step (parked, or held where the lanes lead no nearer): the next
+## patrol car to come up stops behind it.
+var _stopped := false
 var _reach := AABB()
 var _reach_radius := 0.0
 ## Times the player was close enough that it had to work out whether it ran into them.
@@ -222,6 +234,9 @@ func _now_on(lane: int) -> void:
 ## is taken off the road.
 func _plan_next() -> void:
 	if _index >= lanes.lines[_lane].size():
+		var line: PackedVector3Array = lanes.lines[_lane]
+		if _heading_for() != Vector3.INF and global_position.distance_to(line[line.size() - 1]) > ASK_WITHIN:
+			return
 		var whose: Node = traffic if lanes.kinds[_lane] == traffic.DRIVES or traffic.beyond == null else traffic.beyond
 		var next: int = whose.next_lane(_lane, global_position, _heading_for(), police)
 		if next < 0:
@@ -312,7 +327,7 @@ func _patrol(delta: float) -> bool:
 	var was := state
 	state = "chase" if chasing else "walk"
 	if state != was:
-		# The route already planned stays; from the next junction on it heads for the player.
+		# What is already planned stays; the next look at the way may turn it round.
 		if _siren:
 			_siren.playing = chasing
 		runs_reds = chasing or _ran_reds_before
@@ -324,6 +339,7 @@ func _patrol(delta: float) -> bool:
 			# next one, however much later that was.
 			_deploy_cool = 0.0
 			_parked = 0.0
+	_stopped = false
 	if not chasing:
 		_searching = false
 		return false
@@ -341,24 +357,38 @@ func _patrol(delta: float) -> bool:
 	if _parked > 0.0:
 		_parked -= delta
 		speed = move_toward(speed, 0.0, 14.0 * delta)
+		_stopped = true
 		return true
 	var to_you: Vector3 = _wanted.player_position() - global_position
 	var gap := to_you.length()
 	# The lanes do not go everywhere you can. Where they have brought the car as near to
 	# you as they get (it is there, and you are no longer ahead of it), it stops for as
-	# long as that is so, and the officers go on on foot.
-	var no_nearer: bool = _there and to_you.dot(global_transform.basis.z) >= 0.0
-	if no_nearer and _wanted.seen and _deploy_cool > 0.0:
+	# long as that is so, and the officers go on on foot. So does a car that comes up
+	# behind one that has stopped for you: it does not push through to the same spot.
+	var no_nearer: bool = _wanted.seen and ((_there and to_you.dot(global_transform.basis.z) >= 0.0) or _behind_one_that_stopped())
+	if no_nearer and _deploy_cool > 0.0:
 		speed = move_toward(speed, 0.0, 14.0 * delta)
+		_stopped = true
 		return true
 	if (gap < DEPLOY_RANGE or no_nearer) and _deploy_cool <= 0.0 and _wanted.seen:
 		_deploy_cool = DEPLOY_EVERY
 		_parked = 6.0
-		var world := get_tree().get_first_node_in_group("world_root")
-		var right := global_transform.basis.x
-		for k in 2:
-			world.spawn_cop_at(global_position + right * (1.6 if k == 0 else -1.6) + global_transform.basis.z * (0.8 - k * 1.6))
+		_stopped = true
+		if _wanted.on_foot() < _wanted.RESPONDERS[_wanted.stars] + OFFICERS_OVER:
+			var world := get_tree().get_first_node_in_group("world_root")
+			var right := global_transform.basis.x
+			for k in 2:
+				world.spawn_cop_at(global_position + right * (1.6 if k == 0 else -1.6) + global_transform.basis.z * (0.8 - k * 1.6))
 		return true
+	return false
+
+
+## Is a patrol car that has stopped for you standing in this one's way?
+func _behind_one_that_stopped() -> bool:
+	var forward := -global_transform.basis.z
+	for car in Nearby.along(ON_WHEELS, global_position, _strip_end(global_position, forward, STOP_BEHIND), 1.9):
+		if car != self and car.police and car._stopped and _ahead(global_position, forward, car.global_position, STOP_BEHIND):
+			return true
 	return false
 
 
@@ -559,9 +589,11 @@ func _blocked() -> bool:
 		var p: Vector3 = player.vehicle.global_position if player.vehicle else player.global_position
 		if _ahead(origin, forward, p, look):
 			return true
-	# Pedestrians on the road (crossing at a zebra).
+	# People on the road: crossing at a zebra in the streets (the sidewalk is a step up:
+	# nobody on it is in the way), and anyone at all on a road between towns, which has
+	# no sidewalk and is at whatever height the land is.
 	for npc in Nearby.along(&"npc", origin, far, 1.9):
-		if npc.global_position.y < 0.1 and _ahead(origin, forward, npc.global_position, look):
+		if (_on_road or npc.global_position.y < 0.1) and _ahead(origin, forward, npc.global_position, look):
 			return true
 	return false
 

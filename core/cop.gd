@@ -92,6 +92,12 @@ func _process(delta: float) -> void:
 			queue_free()
 			return
 		super._process(delta)
+		# (Left out of town by a chase, an officer walks home over the ground that is
+		# there. In town this is the height the line above gave.)
+		if state == "walk":
+			var ground := _footing(position)
+			if not is_nan(ground):
+				position.y = ground
 		return
 	state = "chase"
 	visible = true

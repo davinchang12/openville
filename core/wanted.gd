@@ -155,13 +155,17 @@ func _clear_line(from: Vector3, to: Vector3) -> bool:
 
 
 ## More officers join the chase as the stars go up, arriving from out of sight.
-func _call_backup() -> void:
+## How many officers on foot are up and about. Patrol cars are "police" too (they see you
+## and give chase), and counting them as responders meant two patrol cars used up the
+## backup for two stars: nobody else ever came.
+func on_foot() -> int:
 	var active := 0
 	for cop in get_tree().get_nodes_in_group("police"):
-		# Officers on foot only. Patrol cars are "police" too (they see you and give chase),
-		# and counting them as responders meant two patrol cars used up the backup for two
-		# stars: nobody else ever came.
 		if cop.get("backup") != null and cop.state != "down":
 			active += 1
-	if active < RESPONDERS[stars]:
+	return active
+
+
+func _call_backup() -> void:
+	if on_foot() < RESPONDERS[stars]:
 		world.spawn_backup_cop(last_seen)

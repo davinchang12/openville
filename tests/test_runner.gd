@@ -522,6 +522,12 @@ func _run() -> void:
 	var sw_short: int = sw.add_lane(sw_j[1], sw_j[5], LanesScript.STREET, PackedVector3Array([sw_at[1], sw_at[5]]))
 	var sw_shorter: float = sw.metres_to(sw_in, Vector3(-40, 0, 0), sw_target)
 	check(sw.toward(sw_in, sw_target) == sw_short and is_equal_approx(sw_shorter, 40.0 + 100.0 + 10.0), "a lane added afterwards is taken into account: a short cut to the far end of the target's road makes the way %.0f m" % sw_shorter)
+	# (A road that joins nothing: there is no way to it, and a car asked to go there is
+	# still given a lane on, not taken off the road.)
+	var sw_island: Array = [sw.add_junction(Vector3(300, 0, 300), LanesScript.TOWN), sw.add_junction(Vector3(400, 0, 300), LanesScript.TOWN)]
+	sw.pair(sw.add_lane(sw_island[0], sw_island[1], LanesScript.ROAD, PackedVector3Array([Vector3(300, 0, 300), Vector3(400, 0, 300)])), sw.add_lane(sw_island[1], sw_island[0], LanesScript.ROAD, PackedVector3Array([Vector3(400, 0, 300), Vector3(300, 0, 300)])))
+	var sw_nowhere: int = sw.toward(sw_in, Vector3(350, 0, 310))
+	check(sw_nowhere == sw.leaving(sw_j[1])[0] and sw.metres_to(sw_in, Vector3(-40, 0, 0), Vector3(350, 0, 310)) == INF and sw.toward(sw_in, sw_target) == sw_short, "where no lane leads to the place asked about, the way is still a lane on (the first that leaves the junction: %d), and the lanes say there is no way (INF)" % sw_nowhere)
 	# Turning back is a way like any other, at 40 m more: round a block 60 m square, to a
 	# point on the side behind the corner the car is at.
 	var rg: RefCounted = LanesScript.new()
@@ -581,7 +587,7 @@ func _run() -> void:
 	var ln_unsettled := 0
 	var ln_wayless := 0
 	for ln_goal in [ln_ahead, lanes.along_road(0, true), lanes.along_road(3, false)]:
-		var ln_ends: PackedFloat32Array = lanes._ends_to(ln_goal)
+		var ln_ends: PackedFloat64Array = lanes._ends_to(ln_goal)
 		for lane in lanes.from.size():
 			var ln_best := INF
 			for next in lanes.leaving(lanes.to[lane]):
@@ -1131,6 +1137,7 @@ func _run() -> void:
 	var pl_start: Vector3 = pl_arrive_line[0].lerp(pl_arrive_line[1], 0.6)
 	var pl_rngs: Array = [traffic_lanes.rng.state, highway.rng.state, _main._cop_rng.state]
 	var pl_road_count: int = highway.count
+	var pl_road_timer: float = highway._timer
 	var pl_compliance: float = traffic_lanes.compliance
 	var pl_signal: float = traffic_lanes.signal_time
 	traffic_lanes.settings["count"] = _in_the_streets(traffic_lanes) + 5
@@ -1217,6 +1224,18 @@ func _run() -> void:
 	check(pl_made_up == 1 and pl_kept, "the roads do not count it among the cars they ask for (with none of their own they put one down: %d), and do not take it off the road 600 m from you" % pl_made_up)
 	check(pl_car._deploy_cool > 0.0 and pl_gap < 19.0 and pl_gap > 10.0 and pl_car._parked > 0.0 and pl_officers.size() == 2 and pl_on_ground and pl_road_y > 2.0,
 			"it runs you down %d points up the road and stops, and two officers get out onto the road, %.1f m above the streets (%.0f m from you after %.0f s; %d officers)" % [40, pl_road_y, pl_gap, pl_steps / 60.0, pl_officers.size()])
+	# An officer standing on the road is in a car's way, metres above the streets as it is
+	# (a car used to brake only for someone at the height of a street); one beside the
+	# road is not.
+	var pl_in_way: Array = []
+	if pl_officers.size() == 2:
+		var pl_ahead: Vector3 = -pl_car.global_transform.basis.z
+		pl_officers[1].global_position = pl_car.global_position + pl_ahead * 30.0
+		for pl_aside: float in [0.0, 3.0]:
+			pl_officers[0].global_position = pl_car.global_position + pl_ahead * 4.0 + pl_ahead.cross(Vector3.UP) * pl_aside
+			Nearby._forget()
+			pl_in_way.append(pl_car._blocked())
+	check(pl_in_way == [true, false] and pl_road_y > 2.0, "a car on the road is blocked by an officer standing on it %.1f m above the streets, and not by one 3 m to the side (%s)" % [pl_road_y, pl_in_way])
 	for cop in pl_officers:
 		cop.free()
 
@@ -1230,11 +1249,12 @@ func _run() -> void:
 	pl_car._deploy_cool = 0.0
 	pl_before = get_tree().get_nodes_in_group("police")
 	var pl_from: Vector3 = pl_car.global_position
+	var pl_faced: Vector3 = -pl_car.global_transform.basis.z
 	var pl_turn_steps := -1
-	var pl_went_on := 0.0  # how far it went before it had turned
+	var pl_went_on := 0.0  # how far from where it was it got before it faced the other way
 	var pl_off_lane := 0.0  # the furthest from its new lane, from 3 s after the turn
 	var pl_off_road := 0.0  # the furthest from the nearer of the road's two lanes, all the while
-	var pl_fastest_round := 0.0  # its speed while it swings round
+	var pl_fastest_round := 0.0  # its speed while it swings round, from the first point of the half circle on
 	var pl_backwards := 0  # steps in which it moved against the way it faces
 	for i in 4800:
 		Nearby._forget()
@@ -1244,11 +1264,12 @@ func _run() -> void:
 		pl_off_road = maxf(pl_off_road, minf(_off_lane(lanes, ln_to_gate, pl_car.global_position), _off_lane(lanes, gt_from_gate, pl_car.global_position)))
 		if (pl_car.global_position - pl_was).dot(pl_heading) < -0.001:
 			pl_backwards += 1
-		if pl_turn_steps < 0 and pl_car._lane == ln_to_gate and pl_car._lane_of[0] == ln_to_gate:
-			pl_fastest_round = maxf(pl_fastest_round, pl_car.speed)
 		if pl_turn_steps < 0:
-			pl_went_on = maxf(pl_went_on, _flat_distance(pl_car.global_position, pl_from))
+			# (Round: facing the other way. The swing is the stretch on the lane back until then.)
 			if pl_car._under == ln_to_gate:
+				pl_fastest_round = maxf(pl_fastest_round, pl_car.speed)
+			pl_went_on = maxf(pl_went_on, _flat_distance(pl_car.global_position, pl_from))
+			if (-pl_car.global_transform.basis.z).dot(pl_faced) < -0.9:
 				pl_turn_steps = i + 1
 		elif i > pl_turn_steps + 180:
 			pl_off_lane = maxf(pl_off_lane, _off_lane(lanes, ln_to_gate, pl_car.global_position))
@@ -1258,11 +1279,33 @@ func _run() -> void:
 	var pl_abeam: float = absf((pl_down - pl_car.global_position).normalized().dot(pl_car.global_transform.basis.z))
 	var pl_second: Array = get_tree().get_nodes_in_group("police").filter(func(c: Node) -> bool: return not pl_before.has(c))
 	check(pl_turn_steps > 0 and pl_turn_steps < 300 and pl_went_on < 25.0 and pl_off_lane < 1.0 and pl_off_road < 2.5 and pl_backwards == 0 and pl_fastest_round < pl_car.CHASE_TURN_SPEED + 0.5 and pl_car._under == ln_to_gate,
-			"with you back down the road behind it, it slows, turns round in the road and drives back on the right (round after %.1f s and %.1f m, at %.1f m/s at most, never moving against the way it faces (%d steps); never more than %.2f m outside the road's two lanes, nor %.2f m off the lane back from 3 s on)" % [pl_turn_steps / 60.0, pl_went_on, pl_fastest_round, pl_backwards, pl_off_road, pl_off_lane])
+			"with you back down the road behind it, it slows, turns round in the road and drives back on the right (facing the other way after %.1f s, %.1f m on at most, swinging round at %.1f m/s at most, never moving against the way it faces (%d steps); never more than %.2f m outside the road's two lanes, nor %.2f m off the lane back from 3 s on)" % [pl_turn_steps / 60.0, pl_went_on, pl_fastest_round, pl_backwards, pl_off_road, pl_off_lane])
 	check(pl_car._there and pl_car.speed == 0.0 and pl_beside < 11.0 and pl_abeam < 0.5 and pl_second.size() == 2,
 			"and stops where the road passes you, officers out (%.1f m from you, you abeam; %d officers)" % [pl_beside, pl_second.size()])
 	for cop in pl_second:
 		cop.free()
+	# A second patrol car coming up the same way stops behind the first, and its officers
+	# get out too: it does not lose patience and push through to the same spot.
+	var pl_mate_from: int = lanes.next_point(ln_to_gate, pl_car.global_position) - 7
+	var pl_mate: Node3D = gt_car_script.new()
+	pl_mate.setup(highway, "base.police_car", pl_def, ln_to_gate, pl_mate_from + 1, gt_road_line[pl_mate_from], 15.0)
+	highway.add_child(pl_mate)
+	pl_mate.set_physics_process(false)
+	var pl_mate_start: float = _flat_distance(pl_mate.global_position, pl_car.global_position)
+	var pl_closest := INF
+	for i in 1200:
+		Nearby._forget()
+		pl_car._physics_process(1.0 / 60.0)
+		pl_mate._physics_process(1.0 / 60.0)
+		pl_closest = minf(pl_closest, _flat_distance(pl_mate.global_position, pl_car.global_position))
+	var pl_both: Array = get_tree().get_nodes_in_group("police").filter(func(c: Node) -> bool: return not pl_before.has(c) and c != pl_mate)
+	check(pl_mate_start > 40.0 and pl_closest > 4.5 and pl_closest < 14.0 and pl_mate.speed == 0.0 and pl_mate._stopped and pl_car._stopped and pl_mate._deploy_cool > 0.0 and pl_both.size() >= 2,
+			"a second patrol car coming up behind stops behind the first for as long as it stands there, and lets its officers out (from %.0f m back; never nearer than %.1f m in 20 s; %d officers)" % [pl_mate_start, pl_closest, pl_both.size()])
+	for cop in pl_both:
+		cop.free()
+	pl_mate.remove_from_group("interactable")
+	pl_mate.traffic.retire(pl_mate)
+	pl_mate.remove_from_group("police")
 
 	# You are 60 m off the road, and someone can still see you: the road leads no nearer
 	# than the point it passes you at, so that is where the car stops, and stays, and the
@@ -1292,6 +1335,20 @@ func _run() -> void:
 			and pl_car.global_position.is_equal_approx(pl_stopped_at) and pl_car.speed == 0.0,
 			"with you 60 m off the road it stops where the road passes nearest you and stays there, and two officers get out to go on on foot (%.1f m from that point, %.0f m from you; stood %d s; %d officers)" % [_flat_distance(pl_car.global_position, pl_passes), pl_field_gap, pl_stood / 60, pl_third.size()])
 	for cop in pl_third:
+		cop.free()
+	# It lets officers out only while there are fewer on foot than the wanted level calls
+	# for and four more: with that many about, it is due to let two more out and does not.
+	var pl_extras: Array = []
+	while pl_wanted.on_foot() < pl_wanted.RESPONDERS[3] + pl_car.OFFICERS_OVER and pl_extras.size() < 20:
+		pl_extras.append(_main.spawn_cop_at(pl_field + Vector3(pl_extras.size() * 2.0, 0, 0)))
+	var pl_about: int = get_tree().get_nodes_in_group("police").size()
+	pl_car._deploy_cool = 0.0
+	for i in 10:
+		Nearby._forget()
+		pl_car._physics_process(1.0 / 60.0)
+	check(not pl_extras.is_empty() and get_tree().get_nodes_in_group("police").size() == pl_about and pl_car._deploy_cool > 0.0 and pl_car._stopped and pl_car.speed == 0.0,
+			"with %d officers on foot already (%d for three stars and four more) the car stays where it stopped and lets nobody else out" % [pl_wanted.on_foot(), pl_wanted.RESPONDERS[3]])
+	for cop in pl_extras:
 		cop.free()
 	var pl_on: Vector3 = gt_road_line[pl_points - 16] + (gt_road_line[pl_points - 15] - gt_road_line[pl_points - 17]).normalized().cross(Vector3.UP) * 6.0
 	player.global_position = pl_on + Vector3(0, 1, 0)
@@ -1370,12 +1427,13 @@ func _run() -> void:
 		if pl_homer._under == gt_in and pl_in_town.is_empty():
 			pl_in_town = [pl_homer.traffic == traffic_lanes, pl_homer.is_in_group("traffic"), not pl_homer.is_in_group("highway_traffic"), not pl_homer._on_road, pl_homer.global_position.y == 0.0,
 					pl_homer.state == "walk", not pl_homer.runs_reds, traffic_lanes.staying_cars() == pl_home_counts[0], pl_homer._heading_for() == Vector3.INF]
-		if pl_home_lanes.size() >= 5:
+		if pl_home_lanes.size() >= 4:
 			break
-	var pl_patrols_on: bool = pl_home_lanes.size() >= 5 and pl_home_lanes.slice(3).all(func(l: int) -> bool: return lanes.kinds[l] == LanesScript.STREET and not lanes.leads_out(l))
+	# (On from the corner by a street of the city; which one is the streets' dice.)
+	var pl_patrols_on: bool = pl_home_lanes.size() == 4 and Array(traffic_lanes.starts(gt_corner)).has(pl_home_lanes[3])
 	check(pl_heads == [true] and pl_home_lanes.slice(0, 3) == [gt_from_gate, ln_to_gate, gt_in] and pl_home_counts[1] and pl_coming == pl_home_counts[0],
 			"the chase over, a patrol car out on the road turns round and drives home: back down the road and in through the gate though the streets are full, uncounted by them on its way in (lanes %s; %d staying, %d with it coming)" % [pl_home_lanes, pl_home_counts[0], pl_coming])
-	check(pl_in_town == [true, true, true, true, true, true, true, true, true] and pl_patrols_on, "from the gate on it is the streets' patrol car again: theirs, level on the street, on patrol with nowhere to get to, and it stays in town (%s)" % [pl_in_town])
+	check(pl_in_town == [true, true, true, true, true, true, true, true, true] and pl_patrols_on, "from the gate on it is the streets' patrol car again: theirs, level on the street, on patrol with nowhere to get to, and on from the first corner by a street of the city (%s; lanes %s)" % [pl_in_town, pl_home_lanes])
 	pl_homer.remove_from_group("interactable")
 	pl_homer.traffic.retire(pl_homer)
 
@@ -1393,17 +1451,56 @@ func _run() -> void:
 	highway.add_child(pl_comer)
 	pl_comer.set_physics_process(false)
 	var pl_dice: int = traffic_lanes.rng.state
+	var pl_thrown := RandomNumberGenerator.new()  # the two throws the streets make for a car they take over: its speed, and whether it stops for reds
+	pl_thrown.state = pl_dice
+	pl_thrown.randf_range(float(gt_city_speeds[0]), float(gt_city_speeds[1]))
+	pl_thrown.randf()
 	for i in 1200:
 		Nearby._forget()
 		pl_comer._physics_process(1.0 / 60.0)
 		if pl_comer._under == gt_in:
 			break
-	check(pl_comer._under == gt_in and pl_comer.traffic == traffic_lanes and pl_comer.runs_reds and pl_comer.state == "chase" and traffic_lanes.rng.state != pl_dice and not traffic_lanes.room(),
+	check(pl_comer._under == gt_in and pl_comer.traffic == traffic_lanes and pl_comer.runs_reds and pl_comer.state == "chase" and traffic_lanes.rng.state == pl_thrown.state and pl_thrown.state != pl_dice and not traffic_lanes.room(),
 			"after you into town it comes in through the gate with the streets full, and still goes through reds (the streets throw their dice for it as for any car, and it does not go by them)")
 	for cop in get_tree().get_nodes_in_group("police").filter(func(c: Node) -> bool: return not pl_before.has(c) and c != pl_comer and c != pl_homer and c != pl_seeker and c != pl_car):
 		cop.free()
 	pl_comer.remove_from_group("interactable")
 	pl_comer.traffic.retire(pl_comer)
+	pl_wanted.clear()
+
+	# You are on the street a patrol car has just turned into, and before it gets to you
+	# you have moved on through the next junction: it comes after you. (It asks which
+	# lane is next when it gets to the junction. Asking a lane ahead, as traffic does, it
+	# would have been told to turn back there, for that was the way to where you were.)
+	var pl_street: PackedVector3Array = lanes.lines[ln_from_west]
+	pl_wanted.heat = 6.0
+	pl_wanted._set_stars(3)
+	pl_wanted.seen = true
+	var pl_follower: Node3D = gt_car_script.new()
+	pl_follower.setup(traffic_lanes, "base.police_car", pl_def, ln_from_west, 1, pl_street[0], 6.0)
+	traffic_lanes.add_child(pl_follower)
+	pl_follower.set_physics_process(false)
+	pl_follower._deploy_cool = 1000.0  # (nobody gets out: this is about which way it goes)
+	player.global_position = pl_street[0].lerp(pl_street[1], 0.8) + Vector3(0, 1, 0)
+	pl_wanted.last_seen = player.global_position
+	var pl_followed: Array = [ln_from_west]
+	var pl_asked_at := -1.0  # how far from the end of its lane it was when it had the next lane
+	for i in 1200:
+		if i == 30:
+			player.global_position = ln_ahead_line[0].lerp(ln_ahead_line[1], 0.7) + Vector3(0, 1, 0)
+			pl_wanted.last_seen = player.global_position
+		Nearby._forget()
+		pl_follower._physics_process(1.0 / 60.0)
+		if pl_asked_at < 0.0 and pl_follower._lane != ln_from_west:
+			pl_asked_at = _flat_distance(pl_follower.global_position, pl_street[1])
+		if pl_follower._under != pl_followed[pl_followed.size() - 1]:
+			pl_followed.append(pl_follower._under)
+		if pl_followed.size() >= 2 and pl_follower.speed == 0.0:
+			break
+	check(pl_followed == [ln_from_west, ln_ahead] and pl_asked_at > 9.0 and pl_asked_at <= pl_follower.ASK_WITHIN + 0.5 and _flat_distance(pl_follower.global_position, player.global_position) < 12.0,
+			"when you move on through the junction ahead of a patrol car it comes after you: it asks the way %.1f m before the junction, not a lane ahead (lanes %s; %.1f m from you in the end)" % [pl_asked_at, pl_followed, _flat_distance(pl_follower.global_position, player.global_position)])
+	pl_follower.remove_from_group("interactable")
+	pl_follower.traffic.retire(pl_follower)
 	pl_wanted.clear()
 
 	# An officer left out of town when the chase is over walks home over the ground that
@@ -1432,6 +1529,7 @@ func _run() -> void:
 	highway.rng.state = pl_rngs[1]
 	_main._cop_rng.state = pl_rngs[2]
 	highway.count = pl_road_count
+	highway._timer = pl_road_timer
 	player.global_position = lanes.lines[ln_to_gate][0] + Vector3(0, 1, 0)
 	player.velocity = Vector3.ZERO
 	_main.camera_rig.snap_to_target()

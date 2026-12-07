@@ -106,6 +106,8 @@ func add_lane(a: int, b: int, kind: int, line: PackedVector3Array) -> int:
 func pair(lane: int, other: int) -> void:
 	_back[lane] = other
 	_back[other] = lane
+	_ways_to.clear()
+	_asked = Vector3.INF
 
 
 func leaving(junction: int) -> PackedInt32Array:
@@ -159,14 +161,15 @@ func after(lane: int) -> PackedInt32Array:
 ## The lane to take at the end of `lane` to get to `target` by the shortest way: along
 ## the lanes to the one that passes nearest the target, and along that to the point
 ## beside it. Turning back at the junction is a way like any other, at `TURN_BACK`
-## metres more. -1 where no lane leads on.
+## metres more. -1 only where no lane leads on at all; where lanes lead on but none of
+## them to the target (a road that joins nothing), the first of them.
 func toward(lane: int, target: Vector3) -> int:
 	var goal := _goal(target)
 	var best := -1
 	var least := INF
 	for next in _leaving[to[lane]]:
 		var cost := _from_start(next, goal) + (TURN_BACK if next == _back[lane] else 0.0)
-		if cost < least:
+		if cost < least or best < 0:
 			least = cost
 			best = next
 	return best
@@ -255,7 +258,8 @@ func turn_round(lane: int, from: Vector3) -> PackedVector3Array:
 
 ## Where a way to `target` ends: the lane that passes nearest it and how far along that
 ## lane it is, then the lane the other way along the same road (or -1) and how far along
-## that. Kept for the last point asked about: everyone on a chase is after the same place.
+## that. Kept for the last point asked about: the two questions of one look at the way
+## are about the same place, and so is everyone's while you stand still.
 func _goal(target: Vector3) -> Array:
 	if target.is_equal_approx(_asked):
 		return _asked_goal
@@ -309,10 +313,11 @@ func _from_start(lane: int, goal: Array) -> float:
 
 
 ## How far from the end of each lane to the start of `goal` (see `_ways_to`).
-func _ends_to(goal: int) -> PackedFloat32Array:
+func _ends_to(goal: int) -> PackedFloat64Array:
 	if _ways_to.has(goal):
 		return _ways_to[goal]
-	var far := PackedFloat32Array()
+	# (Doubles: with singles, past 32 km the last millimetre never settles.)
+	var far := PackedFloat64Array()
 	far.resize(from.size())
 	far.fill(INF)
 	var shorter := true
