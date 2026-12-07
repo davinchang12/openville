@@ -809,6 +809,55 @@ func _world_shots(main: Node) -> void:
 					car.traffic.retire(car)
 			main.traffic.set_process(true)
 			main.highway.set_process(true)
+	# 10m: a patrol car out of town. You are 40 points up the road with three stars; a
+	# patrol car has come out through the gate after you, and where it stops two officers
+	# get out. (Nobody else comes: an arrest would end the chase before the picture.)
+	if main.lanes and main.highway and main.get("wanted"):
+		var road: PackedVector3Array = net.edges[0]["points"]
+		var you: Vector3 = road[40] + (road[41] - road[39]).normalized().cross(Vector3.UP) * 5.0
+		you.y = gen.height(you.x, you.z)
+		var before: Vector3 = main.player.global_position
+		main.player.global_position = you + Vector3(0, 0.3, 0)
+		main.player.velocity = Vector3.ZERO
+		main.terrain.build_near_now(you)
+		await _wait(10)
+		var others: Array = get_tree().get_nodes_in_group("police").filter(func(one: Node) -> bool: return one.get("backup") != null)
+		for one in others:
+			one.set_process(false)
+		main.wanted._backup_check = 100000.0
+		main.wanted.heat = 6.0
+		main.wanted._set_stars(3)
+		var stopped: Node3D = null
+		for i in 5400:
+			await get_tree().physics_frame
+			main.wanted.unseen_time = 0.0
+			main.wanted.last_seen = you
+			for car in main.traffic.patrol_cars():
+				if car._deploy_cool > 0.0:
+					stopped = car
+			if stopped:
+				print("10m: a patrol car stopped %.0f m from you after %.0f s" % [stopped.global_position.distance_to(you), i / 60.0])
+				break
+		if stopped:
+			await _wait(18)
+			var to_car := ((stopped.global_position - you) * Vector3(1, 0, 1)).normalized()
+			cam.global_position = you + to_car * 4.5 + to_car.cross(Vector3.UP) * 4.0 + Vector3(0, 2.0, 0)
+			cam.look_at(stopped.global_position + Vector3(0, 0.7, 0))
+			await _wait(2)
+			await _shot("10m_patrol_car_out_of_town")
+		else:
+			print("10m: no patrol car came")
+		main.wanted.clear()
+		main.wanted._backup_check = 1.0
+		for one in get_tree().get_nodes_in_group("police"):
+			if one.get("backup") == true and not others.has(one):
+				one.queue_free()
+		for one in others:
+			if is_instance_valid(one):
+				one.set_process(true)
+		main.player.global_position = before
+		main.player.velocity = Vector3.ZERO
+		await _wait(5)
 	# 10g-h: the boat at the pier, then out on the sea.
 	if main.pier:
 		var boat: Node3D = null

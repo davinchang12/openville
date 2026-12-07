@@ -10,6 +10,10 @@ extends RefCounted
 ##   turn(lane, next)   the points that take it through the junction onto the next
 ## Which of the lanes a car takes is its traffic's business (`next_lane` in
 ## core/traffic.gd and core/highway_traffic.gd); the car drives what it is given.
+## For a car that is trying to get somewhere, the lanes say which way is shortest:
+## `toward(lane, target)` at the end of a lane, and how far it is from anywhere along
+## one: `metres_to(lane, at, target)`. Where that is shorter the other way,
+## `turn_round(lane, from)` is the way round in the road.
 ##
 ## The streets and the roads meet at the gates of the city: where a road reaches one, the
 ## street runs out from the nearest corner to meet it, a lane each way. Nothing is crossed
@@ -22,6 +26,9 @@ const ROAD := 1
 ## How far to the side of a street's middle its lanes run, and of a road's (m).
 const STREET_OFFSET := 2.8
 const ROAD_OFFSET := 2.25
+## What turning back costs on the way somewhere, in metres of driving: a car goes round
+## the block before it turns in the road to save less than this.
+const TURN_BACK := 40.0
 
 ## What a junction is: a corner of the city's streets, a gate where a road between towns
 ## reaches the city, or the middle of a town.
@@ -41,6 +48,8 @@ var to := PackedInt32Array()
 var kinds := PackedByteArray()
 var ways_out := 0
 var lines: Array[PackedVector3Array] = []
+## How long each lane is (m), along its line.
+var lengths := PackedFloat32Array()
 ## For each junction, the lanes leaving it, in the order they were added. (The order is
 ## what a car's choice among them is drawn from, so it is part of what a region gives.)
 var _leaving: Array[PackedInt32Array] = []
@@ -53,6 +62,15 @@ var _street_width := 12.0
 var _corners_down := 0
 ## For each road between towns, its lane from a to b and its lane back.
 var _road_lanes := PackedInt32Array()
+## For a lane someone has asked the way to: how far it is to its start from the end of
+## every lane (m, INF where there is no way). Worked out when first asked for and kept:
+## the lanes do not change.
+var _ways_to := {}
+## The last point someone asked the way to, and where that way ends (see `_goal`).
+var _asked := Vector3.INF
+var _asked_goal: Array = []
+## For each lane, the box its line fits in across the ground.
+var _boxes: Array[Rect2] = []
 
 
 func add_junction(at: Vector3, place: int) -> int:
@@ -70,8 +88,17 @@ func add_lane(a: int, b: int, kind: int, line: PackedVector3Array) -> int:
 	to.append(b)
 	kinds.append(kind)
 	lines.append(line)
+	var length := 0.0
+	var box := Rect2(line[0].x, line[0].z, 0, 0)
+	for k in range(1, line.size()):
+		length += line[k - 1].distance_to(line[k])
+		box = box.expand(Vector2(line[k].x, line[k].z))
+	lengths.append(length)
+	_boxes.append(box)
 	_back.append(-1)
 	_leaving[a].append(id)
+	_ways_to.clear()
+	_asked = Vector3.INF
 	return id
 
 
@@ -79,6 +106,8 @@ func add_lane(a: int, b: int, kind: int, line: PackedVector3Array) -> int:
 func pair(lane: int, other: int) -> void:
 	_back[lane] = other
 	_back[other] = lane
+	_ways_to.clear()
+	_asked = Vector3.INF
 
 
 func leaving(junction: int) -> PackedInt32Array:
@@ -125,6 +154,185 @@ func after(lane: int) -> PackedInt32Array:
 		if next != _back[lane]:
 			out.append(next)
 	return out
+
+
+# --- The shortest way somewhere ---------------------------------------------------------
+
+## The lane to take at the end of `lane` to get to `target` by the shortest way: along
+## the lanes to the one that passes nearest the target, and along that to the point
+## beside it. Turning back at the junction is a way like any other, at `TURN_BACK`
+## metres more. -1 only where no lane leads on at all; where lanes lead on but none of
+## them to the target (a road that joins nothing), the first of them.
+func toward(lane: int, target: Vector3) -> int:
+	var goal := _goal(target)
+	var best := -1
+	var least := INF
+	for next in _leaving[to[lane]]:
+		var cost := _from_start(next, goal) + (TURN_BACK if next == _back[lane] else 0.0)
+		if cost < least or best < 0:
+			least = cost
+			best = next
+	return best
+
+
+## How far it is to `target` (m) for a car at `at` on `lane` that drives on: to the point
+## of the lanes nearest the target, by the shortest way. INF: no way. (What crossing a
+## junction adds is not counted: any two ways across a grid cross about as many.)
+func metres_to(lane: int, at: Vector3, target: Vector3) -> float:
+	return _from_point(lane, at, _goal(target))
+
+
+## The lane that passes nearest a point (across the ground: heights are not looked at).
+func nearest_lane(point: Vector3) -> int:
+	return _goal(point)[0]
+
+
+## How far along a lane (m from its start) the point of it nearest `point` is.
+func along(lane: int, point: Vector3) -> float:
+	var line := lines[lane]
+	var p := Vector2(point.x, point.z)
+	var least := INF
+	var at := 0.0
+	var passed := 0.0
+	var a := Vector2(line[0].x, line[0].z)
+	for k in range(1, line.size()):
+		var b := Vector2(line[k].x, line[k].z)
+		var near := Geometry2D.get_closest_point_to_segment(p, a, b)
+		var d := p.distance_squared_to(near)
+		if d < least:
+			least = d
+			at = passed + a.distance_to(near)
+		passed += line[k - 1].distance_to(line[k])
+		a = b
+	return at
+
+
+## The point of a lane so many metres along it (its last point from its length on).
+func point_at(lane: int, metres: float) -> Vector3:
+	var line := lines[lane]
+	for k in range(1, line.size()):
+		var step := line[k - 1].distance_to(line[k])
+		if metres <= step:
+			return line[k - 1].lerp(line[k], maxf(metres, 0.0) / step)
+		metres -= step
+	return line[line.size() - 1]
+
+
+## Which of a lane's points comes next for a car beside `at`: the index of the first
+## one further along than the point of the lane nearest `at` (the number of points
+## where there is none).
+func next_point(lane: int, at: Vector3) -> int:
+	var line := lines[lane]
+	var here := along(lane, at) + 0.5
+	var passed := 0.0
+	for k in range(1, line.size()):
+		passed += line[k - 1].distance_to(line[k])
+		if passed > here:
+			return k
+	return line.size()
+
+
+## The points that take a car round in the road from `from` on a lane onto the lane
+## the other way: out ahead of it and round in a half circle as wide as the two lanes
+## are apart, ending on the lane back beside where it began. Empty where there is no
+## lane back, or the lane ends at `from` (the junction is where to turn).
+func turn_round(lane: int, from: Vector3) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var other := _back[lane]
+	if other < 0:
+		return out
+	var here := along(lane, from)
+	var start := point_at(lane, here)
+	var ahead := point_at(lane, here + 1.0) - start
+	ahead.y = 0.0
+	if ahead.length() < 0.5:
+		return out
+	ahead = ahead.normalized()
+	var across := (point_at(other, along(other, start)) - start) * 0.5
+	var reach := Vector2(across.x, across.z).length()
+	for k in range(1, 5):
+		var angle := PI * k / 4.0
+		out.append(start + across * (1.0 - cos(angle)) + ahead * reach * sin(angle))
+	return out
+
+
+## Where a way to `target` ends: the lane that passes nearest it and how far along that
+## lane it is, then the lane the other way along the same road (or -1) and how far along
+## that. Kept for the last point asked about: the two questions of one look at the way
+## are about the same place, and so is everyone's while you stand still.
+func _goal(target: Vector3) -> Array:
+	if target.is_equal_approx(_asked):
+		return _asked_goal
+	var best := -1
+	var least := INF
+	var p := Vector2(target.x, target.z)
+	for lane in lines.size():
+		# (No nearer than its box: most lanes are ruled out without looking at their points.)
+		var box := _boxes[lane]
+		var outside := Vector2(maxf(maxf(box.position.x - p.x, p.x - box.end.x), 0.0), maxf(maxf(box.position.y - p.y, p.y - box.end.y), 0.0))
+		if outside.length_squared() >= least:
+			continue
+		var line := lines[lane]
+		var a := Vector2(line[0].x, line[0].z)
+		for k in range(1, line.size()):
+			var b := Vector2(line[k].x, line[k].z)
+			var d := p.distance_squared_to(Geometry2D.get_closest_point_to_segment(p, a, b))
+			if d < least:
+				least = d
+				best = lane
+			a = b
+	var other := _back[best] if best >= 0 else -1
+	_asked = target
+	_asked_goal = [best, along(best, target) if best >= 0 else 0.0, other, along(other, target) if other >= 0 else 0.0]
+	return _asked_goal
+
+
+## From `at` on `lane`, driving on, to where the goal is (see `_goal`).
+func _from_point(lane: int, at: Vector3, goal: Array) -> float:
+	var here := along(lane, at)
+	var least := INF
+	for g in [0, 2]:
+		if lane == goal[g] and goal[g + 1] >= here:
+			least = goal[g + 1] - here
+	var left := lengths[lane] - here
+	for next in _leaving[to[lane]]:
+		least = minf(least, left + _from_start(next, goal) + (TURN_BACK if next == _back[lane] else 0.0))
+	return least
+
+
+## From the start of `lane` to where the goal is.
+func _from_start(lane: int, goal: Array) -> float:
+	var least := INF
+	for g in [0, 2]:
+		var goal_lane: int = goal[g]
+		if goal_lane < 0:
+			continue
+		var beside: float = goal[g + 1]
+		least = minf(least, beside if lane == goal_lane else lengths[lane] + _ends_to(goal_lane)[lane] + beside)
+	return least
+
+
+## How far from the end of each lane to the start of `goal` (see `_ways_to`).
+func _ends_to(goal: int) -> PackedFloat64Array:
+	if _ways_to.has(goal):
+		return _ways_to[goal]
+	# (Doubles: with singles, past 32 km the last millimetre never settles.)
+	var far := PackedFloat64Array()
+	far.resize(from.size())
+	far.fill(INF)
+	var shorter := true
+	while shorter:
+		shorter = false
+		for lane in from.size():
+			var least := far[lane]
+			for next in _leaving[to[lane]]:
+				var turn_back := TURN_BACK if next == _back[lane] else 0.0
+				least = minf(least, turn_back if next == goal else turn_back + lengths[next] + far[next])
+			if least < far[lane] - 0.001:
+				far[lane] = least
+				shorter = true
+	_ways_to[goal] = far
+	return far
 
 
 ## The points that take a car from the end of one lane through the junction onto the

@@ -35,6 +35,10 @@ var _asked_the_ways := false
 ## The frame of their last step of a chase.
 var _chased_frame := -1
 var _wanted: Node
+## The city's edge, asked for once (and whether there is country beyond it at all).
+var _town_known := false
+var _has_country := false
+var _town := Rect2()
 
 
 func setup_cop(cfg: Dictionary, p_block: Vector2i, start_index: int, p_direction: int, skin: String, p_backup := false) -> void:
@@ -92,10 +96,30 @@ func _process(delta: float) -> void:
 			queue_free()
 			return
 		super._process(delta)
+		# (Left out of town by a chase, an officer walks home over the ground that is
+		# there, not at the height of the city's streets.)
+		if visible and state == "walk" and _out_of_town():
+			var ground := _footing(position)
+			if not is_nan(ground):
+				position.y = ground
 		return
 	state = "chase"
 	visible = true
 	_chase(delta)
+
+
+## Is this officer outside the city? (Where its edge is, is asked for once: in the
+## streets this costs a look at a rectangle.)
+func _out_of_town() -> bool:
+	if not _town_known:
+		_town_known = true
+		if _world_node == null:
+			_world_node = get_tree().get_first_node_in_group("world_root")
+		var gen: RefCounted = _world_node.get("world_gen") if _world_node else null
+		_has_country = gen != null
+		if gen:
+			_town = gen.city_rect
+	return _has_country and not _town.has_point(Vector2(position.x, position.z))
 
 
 func _chase(delta: float) -> void:
