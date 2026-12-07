@@ -743,7 +743,8 @@ func _world_shots(main: Node) -> void:
 			main.player.velocity = Vector3.ZERO
 			await _wait(5)
 	# 10k: the lanes, drawn on the ground from straight above the west gate: the streets'
-	# lanes with the turns out of one of them, and the lanes of the road that ends there.
+	# lanes with the turns out of one of them, the street out to the gate, and the lanes of
+	# the road it meets there.
 	if main.lanes:
 		var lanes: RefCounted = main.lanes
 		var drawn := Node3D.new()
@@ -765,6 +766,49 @@ func _world_shots(main: Node) -> void:
 		await _wait(10)
 		await _shot("10k_lanes")
 		drawn.queue_free()
+	# 10l: through the gate, from the sidewalk inside it: a car of the streets on its way
+	# out, one that has just come in, and one of the roads about to.
+	if main.lanes and main.highway:
+		var lanes: RefCounted = main.lanes
+		var way_out := -1
+		for lane in lanes.from.size():
+			if lanes.leads_out(lane):
+				way_out = lane
+		if way_out >= 0:
+			var way_in: int = lanes.back(way_out)
+			var gate_at: Vector3 = lanes.junctions[lanes.to[way_out]]
+			var outward: Vector3 = (gate_at - lanes.junctions[lanes.from[way_out]]).normalized()
+			var road_in: int = lanes.back(lanes.after(way_out)[0])
+			var road_line: PackedVector3Array = lanes.lines[road_in]
+			main.traffic.set_process(false)
+			main.highway.set_process(false)
+			for car in get_tree().get_nodes_in_group("on_wheels"):
+				if car.global_position.distance_to(gate_at) < 120.0 and not car.police:
+					car.traffic.retire(car)
+			var ids: Array = main.region["traffic"]["vehicles"]
+			var car_script: GDScript = load("res://core/traffic_car.gd")
+			var staged: Array = []
+			for k in 3:
+				var id := String(ids[k % ids.size()])
+				var car: Node3D = car_script.new()
+				if k == 0:
+					car.setup(main.traffic, id, Content.vehicles[id], way_out, 1, lanes.lines[way_out][1] - outward * 7.0, 9.0)
+				elif k == 1:
+					car.setup(main.traffic, id, Content.vehicles[id], way_in, 1, lanes.lines[way_in][0] - outward * 5.0, 9.0)
+				else:
+					car.setup(main.highway, id, Content.vehicles[id], road_in, road_line.size() - 2, road_line[road_line.size() - 3], 15.0)
+				car.traffic.add_child(car)
+				staged.append(car)
+			main.terrain.build_near_now(gate_at)
+			cam.global_position = gate_at - outward * 16.0 - outward.cross(Vector3.UP) * 5.2 + Vector3(0, 2.2, 0)
+			cam.look_at(gate_at + outward * 12.0 + outward.cross(Vector3.UP) * 1.0 + Vector3(0, 0.6, 0))
+			await _wait(6)
+			await _shot("10l_through_the_gate")
+			for car in staged:
+				if is_instance_valid(car) and not car.is_queued_for_deletion():
+					car.traffic.retire(car)
+			main.traffic.set_process(true)
+			main.highway.set_process(true)
 	# 10g-h: the boat at the pier, then out on the sea.
 	if main.pier:
 		var boat: Node3D = null

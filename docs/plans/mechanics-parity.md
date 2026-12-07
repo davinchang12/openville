@@ -201,7 +201,7 @@ is what decides whether the shape is right. The number is the PR that builds it.
 | Shape | The one question it answers | First user | Replaces |
 |---|---|---|---|
 | **Nearby** (0.1 ✅) | who is near this point, or along this line? | witnesses, traffic braking, R5's run-over lookup, a blast, a punch | going through every car and every person, per traffic car per frame. (The glow focus still goes through its list: one asker a step is cheaper that way, measured.) |
-| **Ways** (0.2a ✅ on foot, 0.2b ✅ to 0.2e on wheels) | how do I get from here to there, on foot or on wheels? | an officer going round water (left open by R4) | grid maths that only works on the 3×3 city |
+| **Ways** (0.2a ✅ on foot, 0.2b ✅ to 0.2d ✅ on wheels, 0.2e to come) | how do I get from here to there, on foot or on wheels? | an officer going round water (left open by R4) | grid maths that only works on the 3×3 city |
 | **Actor** (0.3) | what is this person doing, and what may they do next? | the driver R6 pulls out of a car, who then walks away | separate scripts for pedestrian, officer, clerk; a carjacked driver who is deleted with the car |
 | **Hit volumes** (2.1) | what did this ray or blow touch? | a pistol shot | distance checks against people with no body |
 | **Description** (3.2) | what do the police know about who they are after? | losing a star by changing shirt unseen | police who always know where you are once seen |
@@ -255,8 +255,12 @@ thing that needs it, not as a milestone of its own.
     to halve what a car costs. Measured, a car costs half of what line 0.1 said (that
     was taken headless), and never asking who is ahead takes an eighth off a car's
     step: not built. Section 8 has the numbers.
-  - 0.2d `feat(world): through the gates`: the lanes of the streets and of the roads
-    meet at the gates, and traffic passes between the city and the country.
+  - 0.2d ✅ `feat(world): through the gates`: where a road reaches a gate of the city
+    the street runs out to meet it, and traffic passes between the city and the country.
+    A car is one kind of car, and the lane under its wheels says whether it stops for
+    lights or follows the road's surface. The streets never hold more than the region
+    asks for: cars change places one for one, a car out through the gate and then a car
+    in, so there are as many cars around you as before.
   - 0.2e `feat(police): a patrol car leaves town`: a patrol car follows you out of
     town by route.
 

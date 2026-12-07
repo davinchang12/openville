@@ -1,19 +1,25 @@
 extends Node3D
 ## Traffic on the roads between towns. A handful of cars live near the player: they appear
 ## out on the roads a little way off, drive the lanes of those roads (core/lanes.gd), pick
-## a road at every town, and are dropped once far away. Near Bayport's edge, cars heading into the
-## city turn back if the player could see them, and quietly leave otherwise.
+## a road at every town, and are dropped once far away. A car that reaches a gate of the
+## city drives in and becomes one of the streets' cars (core/traffic.gd), and one that
+## drives out of the city becomes one of these. While the streets have no room for
+## another, a car at the gate turns back if the player could see it, and quietly leaves
+## otherwise.
 ##
 ## Region settings ("world.traffic"): count, speed [min, max] in m/s. Vehicle models come
 ## from the city's "traffic.vehicles".
 
-const HighwayCar := preload("res://core/highway_car.gd")
+const TrafficCar := preload("res://core/traffic_car.gd")
 const Lanes := preload("res://core/lanes.gd")
 
 const SPAWN_MIN := 150.0
 const SPAWN_MAX := 350.0
 const DESPAWN := 480.0
 const SPAWN_EVERY := 1.0
+## The group this traffic's own cars are in, and the kind of lane it drives.
+const CARS := &"highway_traffic"
+const DRIVES := Lanes.ROAD
 
 var network: RefCounted
 var gen: RefCounted
@@ -23,6 +29,8 @@ var vehicle_ids: Array = []
 var rng := RandomNumberGenerator.new()
 ## Where wheels go (core/lanes.gd): this traffic drives the roads between towns.
 var lanes: RefCounted
+## The traffic on the other side of the city's gates.
+var beyond: Node
 
 var _timer := 0.0
 
@@ -40,7 +48,7 @@ func setup(p_gen: RefCounted, region: Dictionary, p_lanes: RefCounted) -> void:
 
 
 func cars() -> Array[Node]:
-	return get_tree().get_nodes_in_group("highway_traffic")
+	return get_tree().get_nodes_in_group(CARS)
 
 
 ## Height under a car: the road surface (bridge decks included), else the ground.
@@ -49,20 +57,35 @@ func ground(x: float, z: float) -> float:
 	return road if road != INF else gen.height(x, z)
 
 
-## The lane a car takes when the one it is on ends: another road out of the town it has
-## reached, or back the way it came at a dead end. At a gate of the city it turns back if
+## The lane a car takes when the road it is on ends: any other road out of the town or
+## gate it has reached, and at a gate the street in as well, while the streets have room.
+## With no lane on, back the way it came; but at a gate of the city it turns back only if
 ## the player could see it, and otherwise leaves (-1).
-func next_lane(lane: int, from: Vector3, _toward := Vector3.INF) -> int:
-	if lanes.places[lanes.to[lane]] == Lanes.GATE:
-		return lanes.back(lane) if _player_position().distance_to(from) <= 120.0 else -1
-	var options: PackedInt32Array = lanes.after(lane)
+func next_lane(lane: int, from: Vector3, _toward := Vector3.INF, _staying := false) -> int:
+	var options := PackedInt32Array()
+	for next in lanes.after(lane):
+		if lanes.kinds[next] == DRIVES or (beyond != null and beyond.room()):
+			options.append(next)
 	if options.is_empty():
+		if lanes.places[lanes.to[lane]] == Lanes.GATE and _player_position().distance_to(from) > 120.0:
+			return -1
 		return lanes.back(lane)
 	return options[rng.randi() % options.size()]
 
 
+## A car that has driven out through a gate is one of the roads' cars from here on, at a
+## speed of theirs.
+func take_over(car: Node3D) -> void:
+	car.remove_from_group(car.traffic.CARS)
+	car.add_to_group(CARS)
+	car.traffic = self
+	car.cruise = rng.randf_range(speed.x, speed.y)
+	car.runs_reds = false
+
+
 func retire(car: Node) -> void:
-	car.remove_from_group("highway_traffic")
+	car.remove_from_group(CARS)
+	car.remove_from_group(TrafficCar.ON_WHEELS)
 	car.queue_free()
 
 
@@ -99,14 +122,14 @@ func spawn_near(pos: Vector3, min_distance: float, max_distance: float) -> Node3
 	var def: Dictionary = Content.vehicles.get(vehicle_id, {})
 	if def.is_empty():
 		return null
-	var car: Node3D = HighwayCar.new()
+	var car: Node3D = TrafficCar.new()
 	car.setup(self, vehicle_id, def, spot.x, spot.y + 1, lanes.lines[spot.x][spot.y], rng.randf_range(speed.x, speed.y))
 	add_child(car)
 	return car
 
 
 func _clear(point: Vector3) -> bool:
-	for car in cars():
+	for car in get_tree().get_nodes_in_group(TrafficCar.ON_WHEELS):
 		if car.global_position.distance_to(point) < 30.0:
 			return false
 	return true
