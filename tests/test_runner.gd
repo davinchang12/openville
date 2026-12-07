@@ -1889,6 +1889,19 @@ func _run() -> void:
 	# (Through Audio, as the game gets it: `load` only finds a sound that has been imported,
 	# which a fresh checkout, and so CI, has not.)
 	var inj_thud: AudioStream = Audio.stream("sounds/thud.wav")
+	# That spot is in a traffic lane. Traffic stands still for the falls, and no car is left
+	# on the spot: on CI one was once, the jump ended on its bonnet (landing at 2.5 m/s),
+	# and being run into cost the 7 health the next two checks then found missing.
+	var inj_held: Array = []
+	_main.traffic.set_process(false)  # (and nothing new on the street meanwhile)
+	for car in _main.traffic.cars():
+		if _flat_distance(car.global_position, inj_street) < 12.0:
+			car.remove_from_group("traffic")
+			car.queue_free()
+		else:
+			car.set_physics_process(false)
+			inj_held.append(car)
+	await frames(2)
 	GameState.health = GameState.MAX_HEALTH
 	var inj_jump: float = await _drop(player, inj_street, 1.06)
 	var inj_low: float = await _drop(player, inj_street, 3.0)
@@ -1902,6 +1915,10 @@ func _run() -> void:
 	GameState.health = GameState.MAX_HEALTH
 	var inj_high: float = await _drop(player, inj_street, 12.0)
 	check(GameState.health > 0.0 and GameState.health < 6.0, "a 12 m drop leaves you barely alive (%.1f health, landing at %.2f m/s)" % [GameState.health, inj_high])
+	_main.traffic.set_process(true)
+	for car in inj_held:
+		if is_instance_valid(car):
+			car.set_physics_process(true)
 	GameState.health = GameState.MAX_HEALTH
 	_main.terrain.build_near_now(afloat)
 	player.global_position = Vector3(afloat.x, the_sea.level + 12.0, afloat.z)
