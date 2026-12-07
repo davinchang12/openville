@@ -3,11 +3,14 @@ extends Node3D
 ## way at every intersection. They keep to the region's driving side, slow down for turns
 ## and brake for anything in front of them. Walk up to one and press E to take it over.
 ##
-## The streets hold at least as many cars as the region asks for (a new one is put down
-## while there are fewer) and at most `ROOM` more. A car that comes in through a gate from
-## the roads between towns becomes one of them; while there is one too many, the next car
-## to reach a way out takes it and becomes the other traffic's; with `ROOM` too many, no
-## car is let in until one has left. `excess()` is the one count all three go by.
+## The streets hold as many cars as the region asks for, and never more. Where a road
+## leads out through a gate, cars change places with the roads': with the streets full,
+## the next car to reach a way out takes it and becomes the other traffic's, and once it
+## is through the gate there is room for one car from the roads to come in and become
+## one of the streets'. So one for one, and the streets and the roads together hold what
+## they held. A car too few is left for the gate to make up; two too few (the player has
+## taken one) and a new car is put down. `staying_cars()` and `leaving_cars()` are the
+## counts all three rules go by.
 ##
 ## Region settings ("traffic"): count, vehicles (vehicle ids), speed [min, max] in m/s.
 ## Every intersection has traffic lights; region "traffic_light_compliance" (0..1) is the
@@ -24,8 +27,6 @@ const RESPAWN_SECONDS := 8.0
 ## The group this traffic's own cars are in, and the kind of lane it drives.
 const CARS := &"traffic"
 const DRIVES := Lanes.STREET
-## How many cars more than the region asks for the streets take in through the gates.
-const ROOM := 2
 
 var cfg: Dictionary = {}
 var settings: Dictionary = {}
@@ -78,9 +79,11 @@ func _process(delta: float) -> void:
 	signal_time += delta
 	_update_lamps()
 	_check_red_light(delta)
-	# Keep the street busy: replace cars the player has taken. (By the same count the
-	# gates go by: a car already on its way in is one that needs no replacing.)
-	if excess() >= 0:
+	# Keep the street busy: replace cars the player has taken. (By the same counts the
+	# gates go by: a car on its way in needs no replacing, nor does the one car that has
+	# left through a gate, whose place is for the next car in.)
+	var held := _held()
+	if held.x + held.y >= int(settings.get("count", 0)) - spare():
 		_respawn_timer = RESPAWN_SECONDS
 		return
 	_respawn_timer -= delta
@@ -167,7 +170,7 @@ func next_lane(lane: int, _from: Vector3, toward := Vector3.INF, staying := fals
 
 
 ## The lanes a car may take on from the end of this one. The way out through a gate is
-## not one of them, unless the streets hold a car too many: then it is the only one.
+## not one of them, unless the streets are full: then it is the only one.
 func ways_on(lane: int, staying := false) -> PackedInt32Array:
 	var ways := PackedInt32Array()
 	var out := -1
@@ -176,29 +179,51 @@ func ways_on(lane: int, staying := false) -> PackedInt32Array:
 			out = next
 		else:
 			ways.append(next)
-	if out >= 0 and not staying and excess() > 0:
+	if out >= 0 and not staying and staying_cars() >= int(settings.get("count", 0)):
 		return PackedInt32Array([out])
 	return ways
 
 
-## How many cars the streets hold beyond what the region asks for: their own that are
-## staying (not patrol cars, not the ones already on the way out), and the ones on the
-## roads that have already planned their way in.
-func excess() -> int:
-	var here := 0
+## The cars that are staying in the streets: their own (patrol cars apart: they come on
+## top of what the region asks for) that have not taken a way out, and the ones still on
+## the roads that have planned their way in.
+func staying_cars() -> int:
+	return _held().x
+
+
+## The streets' cars that have taken a way out and are not through the gate yet.
+func leaving_cars() -> int:
+	return _held().y
+
+
+## True while a car from the roads may come in through a gate: fewer cars in the streets
+## than the region asks for, the ones still on their way out among them.
+func room() -> bool:
+	var held := _held()
+	return held.x + held.y < int(settings.get("count", 0))
+
+
+## How many cars short of what the region asks for the streets are left: the one place
+## that is for the next car in through a gate, where there is a gate with a road to it.
+func spare() -> int:
+	return 1 if lanes.ways_out > 0 else 0
+
+
+## (x: staying, y: leaving. See staying_cars and leaving_cars.)
+func _held() -> Vector2i:
+	var held := Vector2i.ZERO
 	for car in cars():
-		if not car.police and lanes.kinds[car._lane] == Lanes.STREET and not lanes.leads_out(car._lane):
-			here += 1
+		if car.police:
+			continue
+		if lanes.kinds[car._lane] == Lanes.STREET and not lanes.leads_out(car._lane):
+			held.x += 1
+		else:
+			held.y += 1
 	if beyond:
 		for car in beyond.cars():
 			if lanes.kinds[car._lane] == Lanes.STREET:
-				here += 1
-	return here - int(settings.get("count", 0))
-
-
-## True while a car from the roads may still come in through a gate.
-func room() -> bool:
-	return excess() < ROOM
+				held.x += 1
+	return held
 
 
 func pick_next(lane: int, staying := false) -> int:

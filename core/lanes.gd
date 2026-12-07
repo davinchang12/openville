@@ -39,6 +39,7 @@ var places := PackedByteArray()
 var from := PackedInt32Array()
 var to := PackedInt32Array()
 var kinds := PackedByteArray()
+var ways_out := 0
 var lines: Array[PackedVector3Array] = []
 ## For each junction, the lanes leaving it, in the order they were added. (The order is
 ## what a car's choice among them is drawn from, so it is part of what a region gives.)
@@ -63,6 +64,8 @@ func add_junction(at: Vector3, place: int) -> int:
 
 func add_lane(a: int, b: int, kind: int, line: PackedVector3Array) -> int:
 	var id := from.size()
+	if kind == STREET and places[b] == GATE:
+		ways_out += 1
 	from.append(a)
 	to.append(b)
 	kinds.append(kind)
@@ -107,7 +110,8 @@ func along_road(edge: int, forward: bool) -> int:
 	return _road_lanes[edge * 2 + (0 if forward else 1)]
 
 
-## True for a street's lane that ends at a gate of the city: the way out of town.
+## True for a street's lane that ends at a gate of the city: a way out of town.
+## (`ways_out` is how many there are.)
 func leads_out(lane: int) -> bool:
 	return kinds[lane] == STREET and places[to[lane]] == GATE
 

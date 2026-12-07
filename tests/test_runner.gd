@@ -517,13 +517,13 @@ func _run() -> void:
 	var ln_road_rng: int = highway.rng.state
 	# (The streets are made full, or given room, by what the region is taken to ask for.)
 	var ln_asked: int = int(traffic_lanes.settings["count"])
-	var ln_in_town: int = traffic_lanes.excess() + ln_asked
-	traffic_lanes.settings["count"] = ln_in_town - traffic_lanes.ROOM
+	var ln_in_town: int = _in_the_streets(traffic_lanes)
+	traffic_lanes.settings["count"] = ln_in_town
 	var ln_full: bool = not traffic_lanes.room()
 	var ln_leaves_world: int = highway.next_lane(ln_to_gate, ln_you + Vector3(121, 0, 0))
 	var ln_turns_back: int = highway.next_lane(ln_to_gate, ln_you + Vector3(119, 0, 0))
 	var ln_no_draw: bool = highway.rng.state == ln_road_rng
-	traffic_lanes.settings["count"] = ln_in_town - traffic_lanes.ROOM + 1
+	traffic_lanes.settings["count"] = ln_in_town + 1
 	var ln_room: bool = traffic_lanes.room()
 	var ln_comes_in: int = highway.next_lane(ln_to_gate, ln_you + Vector3(121, 0, 0))
 	traffic_lanes.settings["count"] = ln_asked
@@ -535,7 +535,7 @@ func _run() -> void:
 	var ln_dead_end: int = highway.next_lane(ln_to_end, ln_you) if ln_to_end >= 0 else -2
 	highway.rng.state = ln_road_rng
 	check(ln_to_gate >= 0 and ln_room and lanes.kinds[ln_comes_in] == LanesScript.STREET and lanes.from[ln_comes_in] == lanes.to[ln_to_gate], "a car that reaches a gate of the city drives on into the streets while they have room for it (the lane it takes: %d)" % ln_comes_in)
-	check(ln_full and ln_leaves_world == -1 and ln_turns_back == lanes.back(ln_to_gate) and ln_no_draw, "with the streets full (%d cars too many) it leaves the roads when you are more than 120 m off, and turns back when you are nearer (%d, %d)" % [traffic_lanes.ROOM, ln_leaves_world, ln_turns_back])
+	check(ln_full and ln_leaves_world == -1 and ln_turns_back == lanes.back(ln_to_gate) and ln_no_draw, "with the streets full it leaves the roads when you are more than 120 m off, and turns back when you are nearer (%d, %d)" % [ln_leaves_world, ln_turns_back])
 	check(ln_to_town >= 0 and ln_out_keys == Array(lanes.after(ln_to_town)) and (ln_to_end < 0 or ln_dead_end == lanes.back(ln_to_end)), "at a town a car takes any other road out, and at the end of a road with no other it comes back (%d of %d roads taken in 300 goes; a dead end: %s)" % [ln_out.size(), lanes.after(ln_to_town).size(), "yes" if ln_to_end >= 0 else "none on this island"])
 	# A street that ends, with no lane back (none in Bayport: the lanes made by hand above):
 	# its traffic has no lane for the car, and the car is taken off the road.
@@ -572,14 +572,14 @@ func _run() -> void:
 	var fk_runs_on: bool = fk.turn(fk_from_north, fk_in).is_empty() and fk.turn(fk_out, fk_to_south).is_empty()
 	var fk_rng: int = highway.rng.state
 	var fk_asked: int = int(traffic_lanes.settings["count"])
-	var fk_here: int = traffic_lanes.excess() + fk_asked
+	var fk_here: int = _in_the_streets(traffic_lanes)
 	highway.lanes = fk
 	var fk_with_room := {}
 	var fk_full := {}
 	for i in 200:
-		traffic_lanes.settings["count"] = fk_here
+		traffic_lanes.settings["count"] = fk_here + 1
 		fk_with_room[highway.next_lane(fk_from_north, Vector3(-50, 0, 2))] = true
-		traffic_lanes.settings["count"] = fk_here - traffic_lanes.ROOM
+		traffic_lanes.settings["count"] = fk_here
 		fk_full[highway.next_lane(fk_from_north, Vector3(-50, 0, 2))] = true
 	highway.lanes = lanes
 	highway.rng.state = fk_rng
@@ -627,7 +627,7 @@ func _run() -> void:
 	ln_gate_car.setup(highway, "base.hatchback", Content.vehicles["base.hatchback"], ln_to_gate, ln_gate_line.size() - 1, ln_gate_line[ln_gate_line.size() - 2], 15.0)
 	highway.add_child(ln_gate_car)
 	ln_gate_car.set_physics_process(false)  # (after it is in the tree: entering turns it on)
-	traffic_lanes.settings["count"] = traffic_lanes.excess() + ln_asked - traffic_lanes.ROOM  # the streets are full
+	traffic_lanes.settings["count"] = _in_the_streets(traffic_lanes)  # the streets are full
 	ln_gate_car._plan_next()
 	traffic_lanes.settings["count"] = ln_asked
 	var ln_gate_left: bool = ln_gate_car.is_queued_for_deletion() and not ln_gate_car.is_in_group("highway_traffic") and ln_gate_car._waypoints.size() == 1
@@ -709,26 +709,71 @@ func _run() -> void:
 	var gt_kinks := [rad_to_deg(gt_onto_road.angle_to(gt_dir)), rad_to_deg(gt_onto_street.angle_to(-gt_dir))]
 	check(lanes.turn(gt_out, gt_from_gate).is_empty() and lanes.turn(ln_to_gate, gt_in).is_empty() and gt_kinks[0] < 5.0 and gt_kinks[1] < 2.0 and gt_onto_road.length() > 8.0 and lanes.turn(gt_arrive, gt_out).size() == 6,
 			"through the gate a car drives straight from the one lane onto the other, bending %.1f° going out and %.1f° coming in" % [gt_kinks[0], gt_kinks[1]])
-	# The streets hold what the region asks for. The way out is taken only when there is a
-	# car too many, and then it is the only way; a patrol car never takes it.
+	# The streets hold what the region asks for, and never more. The way out is taken only
+	# when they are full, and then it is the only way; a patrol car never takes it. (They
+	# are made full, or a car short, by what the region is taken to ask for.)
 	var gt_rng: int = traffic_lanes.rng.state
 	var gt_asked: int = int(traffic_lanes.settings["count"])
-	var gt_here: int = traffic_lanes.excess() + gt_asked
-	traffic_lanes.settings["count"] = gt_here
+	var gt_counts := [traffic_lanes.staying_cars(), traffic_lanes.leaving_cars()]
+	var gt_all: int = gt_counts[0] + gt_counts[1]
+	traffic_lanes.settings["count"] = gt_counts[0] + 1
 	var gt_kept := {}
 	for i in 300:
 		gt_kept[traffic_lanes.next_lane(gt_arrive, Vector3.ZERO)] = true
 	var gt_no_start: bool = not Array(traffic_lanes.starts(gt_corner)).has(gt_out) and traffic_lanes.starts(gt_corner).size() == 3
-	traffic_lanes.settings["count"] = gt_here - 1
+	traffic_lanes.settings["count"] = gt_counts[0]
 	var gt_sent := {}
 	var gt_patrol := {}
 	for i in 100:
 		gt_sent[traffic_lanes.next_lane(gt_arrive, Vector3.ZERO)] = true
 		gt_patrol[traffic_lanes.next_lane(gt_arrive, Vector3.ZERO, Vector3.INF, true)] = true
 	var gt_chase: int = traffic_lanes.next_lane(gt_arrive, Vector3.ZERO, gt_at_gate + gt_dir * 300.0, true)
-	var gt_room_for_two: bool = traffic_lanes.room()
-	traffic_lanes.settings["count"] = gt_here - traffic_lanes.ROOM
+	traffic_lanes.settings["count"] = gt_all + 1
+	var gt_room_for_one: bool = traffic_lanes.room()
+	traffic_lanes.settings["count"] = gt_all
 	var gt_no_more: bool = not traffic_lanes.room()
+	# Who is counted. A patrol car is not (it is there on top of what the region asks for).
+	# A car that has taken the way out is not staying any more, so no second car follows
+	# it out; but its place is not free until it is through the gate.
+	var gt_as_any: Array = gt_counts
+	var gt_patrols: Array = traffic_lanes.patrol_cars()
+	if not gt_patrols.is_empty():
+		gt_patrols[0].police = false
+		gt_as_any = [traffic_lanes.staying_cars(), traffic_lanes.leaving_cars()]
+		gt_patrols[0].police = true
+	var gt_on_its_way: Array = gt_counts
+	var gt_place_kept := false
+	var gt_followed := {}
+	for car in traffic_lanes.cars():
+		if not car.police and lanes.kinds[car._lane] == LanesScript.STREET and not lanes.leads_out(car._lane):
+			var gt_was_on: int = car._lane
+			car._lane = gt_out
+			gt_on_its_way = [traffic_lanes.staying_cars(), traffic_lanes.leaving_cars()]
+			gt_place_kept = not traffic_lanes.room()
+			for i in 100:
+				gt_followed[traffic_lanes.next_lane(gt_arrive, Vector3.ZERO)] = true
+			car._lane = gt_was_on
+			break
+	# A car too few is the gate's to make up; two too few and the streets put a new car
+	# down. Where there is no way out of town, one too few is already theirs to make up.
+	var gt_theirs: Array = traffic_lanes.cars()
+	var gt_clock: float = traffic_lanes.signal_time
+	traffic_lanes.settings["count"] = gt_all + 1
+	traffic_lanes._respawn_timer = 0.0
+	traffic_lanes._process(0.1)
+	var gt_one_short: int = traffic_lanes.cars().size() - gt_theirs.size()
+	traffic_lanes.settings["count"] = gt_all + 2
+	traffic_lanes._respawn_timer = 0.0
+	traffic_lanes._process(0.1)
+	var gt_two_short: int = traffic_lanes.cars().size() - gt_theirs.size()
+	for car in traffic_lanes.cars():
+		if not gt_theirs.has(car):
+			car.remove_from_group("interactable")
+			traffic_lanes.retire(car)
+	traffic_lanes.lanes = ln_tiny
+	var gt_spare_no_gate: int = traffic_lanes.spare()
+	traffic_lanes.lanes = lanes
+	traffic_lanes.signal_time = gt_clock
 	traffic_lanes.settings["count"] = gt_asked
 	traffic_lanes.rng.state = gt_rng
 	var gt_kept_keys: Array = gt_kept.keys()
@@ -736,26 +781,13 @@ func _run() -> void:
 	var gt_patrol_keys: Array = gt_patrol.keys()
 	gt_patrol_keys.sort()
 	gt_stays.sort()
-	check(gt_kept_keys == gt_stays and gt_no_start, "with as many cars in the streets as the region asks for, none takes the way out, and no new car is put on it (%d lanes taken in 300 goes)" % gt_kept.size())
-	check(gt_sent.keys() == [gt_out] and gt_patrol_keys == gt_stays and gt_chase != gt_out, "with one too many, the next car to reach the way out takes it; a patrol car does not, on patrol or chasing you beyond the gate (%s; a patrol car: %s, %d)" % [gt_sent.keys(), gt_patrol_keys, gt_chase])
-	check(gt_room_for_two and gt_no_more and traffic_lanes.ROOM == 2, "the streets take in two cars more than the region asks for, and no more until one has left")
-	# Who is counted: the streets' own cars that are staying. A patrol car is not one (it
-	# is there on top of what the region asks for), nor is a car once it has taken the way out.
-	var gt_counts: int = traffic_lanes.excess()
-	var gt_counts_as := [gt_counts, gt_counts]  # with a patrol car taken for any other car, with a car on the way out
-	var gt_patrols: Array = traffic_lanes.patrol_cars()
-	if not gt_patrols.is_empty():
-		gt_patrols[0].police = false
-		gt_counts_as[0] = traffic_lanes.excess()
-		gt_patrols[0].police = true
-	for car in traffic_lanes.cars():
-		if not car.police and lanes.kinds[car._lane] == LanesScript.STREET and not lanes.leads_out(car._lane):
-			var gt_was_on: int = car._lane
-			car._lane = gt_out
-			gt_counts_as[1] = traffic_lanes.excess()
-			car._lane = gt_was_on
-			break
-	check(gt_counts_as == [gt_counts + 1, gt_counts - 1], "the streets count their own cars that are staying: not a patrol car, and not a car that has taken the way out (%d; %s with a patrol car as any other car, and with a car on the way out)" % [gt_counts, gt_counts_as])
+	check(gt_kept_keys == gt_stays and gt_no_start, "with a car fewer in the streets than the region asks for, none takes the way out, and no new car is put on it (%d lanes taken in 300 goes)" % gt_kept.size())
+	check(gt_sent.keys() == [gt_out] and gt_patrol_keys == gt_stays and gt_chase != gt_out, "with the streets full, the next car to reach the way out takes it; a patrol car does not, on patrol or chasing you beyond the gate (%s; a patrol car: %s, %d)" % [gt_sent.keys(), gt_patrol_keys, gt_chase])
+	check(gt_room_for_one and gt_no_more, "a car is let in from the roads only while the streets hold fewer than the region asks for")
+	check(gt_as_any == [gt_counts[0] + 1, gt_counts[1]] and gt_on_its_way == [gt_counts[0] - 1, gt_counts[1] + 1] and gt_place_kept and not gt_followed.has(gt_out) and not gt_followed.is_empty(),
+			"a patrol car is not counted; a car that has taken the way out is not staying, so no second car follows it out, and its place is not free until it is through the gate (%s staying and leaving; %s with a patrol car as any other, %s with a car on its way out)" % [gt_counts, gt_as_any, gt_on_its_way])
+	check(gt_one_short == 0 and gt_two_short == 1 and traffic_lanes.spare() == 1 and gt_spare_no_gate == 0,
+			"one car short is left for the gate to make up, two short and the streets put a new car down; with no way out of town, one short already (%d and %d new cars)" % [gt_one_short, gt_two_short])
 	# A car driven through, by hand: no other car near the gate to look out for (they are
 	# taken out of the group that is looked out for, and put back after), you far up the
 	# road, and the lights red for the street out.
@@ -772,9 +804,9 @@ func _run() -> void:
 	var gt_road_rng: int = highway.rng.state
 	var gt_city_speeds: Array = traffic_lanes.settings["speed"]
 	traffic_lanes.signal_time = gt_red
-	traffic_lanes.settings["count"] = traffic_lanes.excess() + gt_asked  # room for one
+	traffic_lanes.settings["count"] = _in_the_streets(traffic_lanes) + 1  # room for one
 	# In: from the road onto the street in.
-	var gt_excess: int = traffic_lanes.excess()
+	var gt_before: int = traffic_lanes.staying_cars()
 	var gt_comer: Node3D = gt_car_script.new()
 	gt_comer.setup(highway, "base.hatchback", gt_def, ln_to_gate, gt_road_line.size() - 3, gt_road_line[gt_road_line.size() - 4], 15.0)
 	highway.add_child(gt_comer)
@@ -789,24 +821,24 @@ func _run() -> void:
 		Nearby._forget()
 		gt_comer._physics_process(1.0 / 60.0)
 		if gt_counted == -99 and gt_comer._lane == gt_in and gt_comer.traffic == highway:
-			gt_counted = traffic_lanes.excess()
+			gt_counted = traffic_lanes.staying_cars()
 			gt_roads_said = highway.rng.state
-			# One car short but for the one coming: the streets put no new car down for it.
-			var gt_theirs: Array = traffic_lanes.cars()
-			traffic_lanes.settings["count"] += gt_counted
+			# One car short with the one coming, two without: the streets put no new car down.
+			var gt_mine: Array = traffic_lanes.cars()
+			traffic_lanes.settings["count"] += 1
 			traffic_lanes._respawn_timer = 0.0
 			traffic_lanes._process(0.1)
 			traffic_lanes.signal_time = gt_red
-			traffic_lanes.settings["count"] -= gt_counted
+			traffic_lanes.settings["count"] -= 1
 			for car in traffic_lanes.cars():
-				if not gt_theirs.has(car):
+				if not gt_mine.has(car):
 					gt_replaced += 1
 					car.remove_from_group("interactable")
 					traffic_lanes.retire(car)
 		if gt_came_in.is_empty() and gt_comer._under == gt_in:
 			gt_came_in = [gt_comer.traffic == traffic_lanes, gt_comer.is_in_group("traffic"), not gt_comer.is_in_group("highway_traffic"), gt_comer.is_in_group("on_wheels"),
 					gt_comer.cruise >= float(gt_city_speeds[0]) and gt_comer.cruise <= float(gt_city_speeds[1]), not gt_comer._on_road, gt_comer.global_position.y == 0.0 and gt_comer.rotation.x == 0.0,
-					_flat_distance(gt_comer.global_position, gt_road_line[gt_road_line.size() - 1]) < 1.0, traffic_lanes.excess() == gt_excess + 1]
+					_flat_distance(gt_comer.global_position, gt_road_line[gt_road_line.size() - 1]) < 1.0, traffic_lanes.staying_cars() == gt_before + 1]
 			gt_comer.runs_reds = false  # (one driver in twenty would not stop: this one does)
 		if not gt_came_in.is_empty() and gt_comer.speed < 0.01:
 			gt_waited = _flat_distance(gt_comer.global_position, lanes.lines[gt_in][1])
@@ -822,11 +854,11 @@ func _run() -> void:
 	var gt_streets_say: bool = highway.rng.state == gt_roads_said
 	gt_comer.remove_from_group("interactable")
 	traffic_lanes.retire(gt_comer)
-	check(gt_on_the_road and gt_counted == gt_excess + 1 and gt_came_in == [true, true, true, true, true, true, true, true, true],
-			"a car that drives in at the gate is the streets' car from the gate on: theirs to count (and counted from when it plans its way in), at a speed of theirs, level on the street (%s; counted %d for %d)" % [gt_came_in, gt_counted, gt_excess + 1])
+	check(gt_on_the_road and gt_counted == gt_before + 1 and gt_came_in == [true, true, true, true, true, true, true, true, true],
+			"a car that drives in at the gate is the streets' car from the gate on: theirs to count (and counted from when it plans its way in), at a speed of theirs, level on the street (%s; counted %d for %d)" % [gt_came_in, gt_counted, gt_before + 1])
 	check(gt_waits_on and gt_waited > 0.5 and gt_waited < 3.0 and gt_drove_on, "it stops for the red light at the first corner, and drives on into the streets on green (stopped %.1f m short of the lane's end)" % gt_waited)
 	check(gt_streets_say, "where it goes from the street in is the streets' to say, though it is asked while the car is still on the road: the roads throw no dice for it")
-	check(gt_replaced == 0, "and a car on its way in is not replaced before it arrives: the streets put down no new car for the one they are short of (%d)" % gt_replaced)
+	check(gt_replaced == 0, "and a car on its way in is counted before it arrives: the streets put down no new car in its place (%d)" % gt_replaced)
 	# Out: from the street out onto the road, with the light at the corner behind it red.
 	traffic_lanes.signal_time = gt_red
 	var gt_goer: Node3D = gt_car_script.new()
@@ -903,7 +935,7 @@ func _run() -> void:
 	check(gt_level, "a car that comes in off a slope is put level on the street as the streets take it over")
 	# Turned away: the streets full and you by the gate. The car turns round at the gate
 	# and drives back up the road, the roads' car all the way.
-	traffic_lanes.settings["count"] = traffic_lanes.excess() + gt_asked - traffic_lanes.ROOM
+	traffic_lanes.settings["count"] = _in_the_streets(traffic_lanes)
 	var gt_you: Vector3 = player.global_position
 	player.global_position = gt_at_gate + gt_right * 14.0 + Vector3(0, 1, 0)
 	var gt_turner: Node3D = gt_car_script.new()
@@ -949,6 +981,7 @@ func _run() -> void:
 	var gt_ins := 0
 	var gt_outs := 0
 	var gt_most := -99
+	var gt_all_most := 0  # the most cars there were at a time, streets and roads together
 	var gt_torn := 0
 	var gt_steps := 0
 	for i in 14400:
@@ -974,14 +1007,16 @@ func _run() -> void:
 			gt_owner[car] = gt_roads
 			if gt_roads != car._on_road or car.is_in_group("highway_traffic") != gt_roads or car.is_in_group("traffic") == gt_roads or (not gt_roads and car.global_position.y != 0.0):
 				gt_torn += 1
-		gt_most = maxi(gt_most, traffic_lanes.excess())
+		gt_most = maxi(gt_most, _in_the_streets(traffic_lanes) - gt_asked)
+		gt_all_most = maxi(gt_all_most, get_tree().get_nodes_in_group("on_wheels").filter(func(c: Node) -> bool: return not c.police and not c.is_queued_for_deletion()).size())
 		if gt_ins >= 2 and gt_outs >= 2 and i >= 3600:
 			break
 	for car in gt_held:
 		if is_instance_valid(car) and not car.is_queued_for_deletion():
 			car.set_physics_process(true)
 	traffic_lanes.signal_time = gt_signal
-	check(gt_ins >= 1 and gt_outs >= 1 and gt_most <= traffic_lanes.ROOM and gt_torn == 0, "%.0f s by the gate: %d cars came in and %d went out, the streets never held more than %d too many, and no car was ever on one traffic's lane while it belonged to the other (%d times)" % [gt_steps / 60.0, gt_ins, gt_outs, gt_most, gt_torn])
+	check(gt_ins >= 1 and gt_outs >= 1 and gt_most <= 0 and gt_all_most <= gt_asked + highway.count and gt_torn == 0,
+			"%.0f s by the gate: %d cars came in and %d went out, one for one: the streets never held more than the region asks for (%d over at most) nor the streets and the roads together more than both ask for (%d at most, for %d), and no car was ever on one traffic's lane while it belonged to the other (%d times)" % [gt_steps / 60.0, gt_ins, gt_outs, gt_most, gt_all_most, gt_asked + highway.count, gt_torn])
 	player.global_position = lanes.lines[ln_to_gate][0] + Vector3(0, 1, 0)
 	player.velocity = Vector3.ZERO
 
@@ -2623,13 +2658,13 @@ func _run() -> void:
 	# The sections above cleared cars out of their way and took one. The street refills at
 	# one car every few seconds: wait for that, not for however many happened to be missing.
 	var refill := 0
-	while _main.traffic.cars().filter(func(c: Node) -> bool: return not c.police).size() < 14 and refill < 3600:
+	while _main.traffic.cars().filter(func(c: Node) -> bool: return not c.police).size() < 13 and refill < 3600:
 		await frames(30)
 		refill += 30
 	var traffic_cars: Array = _main.traffic.cars().filter(func(c: Node) -> bool: return not c.police)
-	# (As many as the region asks for, and up to as many more as the streets have room for
-	# when cars have come in through the gate.)
-	check(traffic_cars.size() >= 14 and _main.traffic.excess() <= _main.traffic.ROOM, "14 cars drive around Bayport, refilled after %.0f s, and no more than %d that came in through the gate (%d)" % [refill / 60.0, _main.traffic.ROOM, traffic_cars.size()])
+	# (As many as the region asks for, or one fewer while a car has left through the gate
+	# and the next has not come in.)
+	check(traffic_cars.size() >= 13 and traffic_cars.size() <= 14, "the 14 cars the region asks for drive around Bayport, or 13 between one leaving through the gate and the next coming in; refilled after %.0f s (%d)" % [refill / 60.0, traffic_cars.size()])
 	var starts := {}
 	for car in traffic_cars:
 		starts[car] = car.global_position
@@ -4343,6 +4378,11 @@ func _traffic_stands_still(spot: Vector3) -> Array:
 			car.set_physics_process(false)
 			held.append(car)
 	return held
+
+
+## How many cars the streets hold: staying, on their way out, and on their way in.
+func _in_the_streets(traffic: Node) -> int:
+	return traffic.staying_cars() + traffic.leaving_cars()
 
 
 func _traffic_drives_on(held: Array) -> void:

@@ -258,9 +258,9 @@ thing that needs it, not as a milestone of its own.
   - 0.2d ✅ `feat(world): through the gates`: where a road reaches a gate of the city
     the street runs out to meet it, and traffic passes between the city and the country.
     A car is one kind of car, and the lane under its wheels says whether it stops for
-    lights or follows the road's surface. The streets hold what the region asks for and
-    up to two more: a car too many and the next to reach the way out takes it, two too
-    many and nobody is let in.
+    lights or follows the road's surface. The streets never hold more than the region
+    asks for: cars change places one for one, a car out through the gate and then a car
+    in, so there are as many cars around you as before.
   - 0.2e `feat(police): a patrol car leaves town`: a patrol car follows you out of
     town by route.
 
