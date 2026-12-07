@@ -15,6 +15,8 @@ const MeshBatcher := preload("res://core/mesh_batcher.gd")
 const Lanes := preload("res://core/lanes.gd")
 
 const RESPAWN_SECONDS := 8.0
+## The group this traffic's own cars are in.
+const CARS := &"traffic"
 
 var cfg: Dictionary = {}
 var settings: Dictionary = {}
@@ -54,7 +56,7 @@ func setup(region: Dictionary, p_lanes: RefCounted) -> void:
 
 
 func cars() -> Array[Node]:
-	return get_tree().get_nodes_in_group("traffic")
+	return get_tree().get_nodes_in_group(CARS)
 
 
 func patrol_cars() -> Array[Node]:
@@ -211,7 +213,8 @@ func spawn_car(avoid: Vector3, only_id := "") -> Node3D:
 
 ## Takes a car off the road (one with no lane to go on to).
 func retire(car: Node) -> void:
-	car.remove_from_group("traffic")
+	car.remove_from_group(CARS)
+	car.remove_from_group(TrafficCar.ON_WHEELS)
 	car.queue_free()
 
 

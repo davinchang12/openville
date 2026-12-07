@@ -1,12 +1,20 @@
 extends AnimatableBody3D
-## One car in traffic. It drives one lane at a time (core/lanes.gd), asks its traffic which
-## lane comes next when that one ends, eases its speed toward a target (slower in turns,
-## zero when something is in the way) and can be taken over.
+## One car in traffic, in the streets or between towns. It drives one lane at a time
+## (core/lanes.gd), asks its traffic which lane comes next when that one ends, eases its
+## speed toward a target (slower in turns, zero when something is in the way) and can be
+## taken over. What the lane under its wheels is decides the rest: it stops for a red
+## light where the lane ends at a corner of the streets, and on a road between towns it
+## keeps to the road's surface as that climbs and dips.
 
 const Humanoid := preload("res://core/humanoid.gd")
 const VehicleLights := preload("res://core/vehicle_lights.gd")
 const VehicleStrike := preload("res://core/vehicle_strike.gd")
 const Injury := preload("res://core/injury.gd")
+const Lanes := preload("res://core/lanes.gd")
+
+## Everyone who drives the lanes by themselves, whichever traffic they belong to: who a
+## car asks about when it looks ahead. (Each traffic counts its own cars in its own group.)
+const ON_WHEELS := &"on_wheels"
 
 var traffic: Node
 var vehicle_id := ""
@@ -21,13 +29,16 @@ var lanes: RefCounted
 ## after that), and the first of that lane's points not planned yet.
 var _lane := -1
 var _index := 0
-## The points planned ahead, and for each whether it is part of a turn.
+## The points planned ahead, and for each whether it is part of a turn and which lane it
+## is on (a turn's points: the lane it turns onto).
 var _waypoints: Array[Vector3] = []
 var _turning: Array[bool] = []
+var _lane_of: Array[int] = []
+## The lane under its wheels: the lane of the point it is driving to.
+var _under := -1
+var _on_road := false
 var _stuck := 0.0
 var _impatient := 0.0
-## The group of cars it shares the road with (a highway car's is its own).
-var _among := &"traffic"
 var _blocked_by_player := 0.0
 var _complain_cooldown := 0.0
 var _stunned := 0.0
@@ -68,7 +79,9 @@ func setup(p_traffic: Node, p_vehicle_id: String, p_def: Dictionary, lane: int, 
 	speed = cruise * 0.6
 	_lane = lane
 	_index = index
-	add_to_group(_among)
+	_now_on(lane)
+	add_to_group(ON_WHEELS)
+	add_to_group(traffic.CARS)
 	add_to_group("interactable")
 	collision_layer = 4
 	collision_mask = 0
@@ -150,7 +163,8 @@ func interact(player: Node) -> void:
 	# Leave the world before the replacement appears: for one physics step the two would
 	# overlap, and the drivable car could be pushed down through the road.
 	var spot := global_transform
-	remove_from_group(_among)
+	remove_from_group(ON_WHEELS)
+	remove_from_group(traffic.CARS)
 	remove_from_group("interactable")
 	get_parent().remove_child(self)
 	queue_free()
@@ -159,9 +173,16 @@ func interact(player: Node) -> void:
 		player.enter_vehicle(taken)
 
 
-func _push(point: Vector3, turning: bool) -> void:
+func _push(point: Vector3, turning: bool, lane: int) -> void:
 	_waypoints.append(point)
 	_turning.append(turning)
+	_lane_of.append(lane)
+
+
+## The lane under its wheels is another one.
+func _now_on(lane: int) -> void:
+	_under = lane
+	_on_road = lanes.kinds[lane] == Lanes.ROAD
 
 
 ## Plans further ahead: the next stretch of its lane, or, where the lane ends, the way
@@ -174,7 +195,7 @@ func _plan_next() -> void:
 			traffic.retire(self)
 			return
 		for p in lanes.turn(_lane, next):
-			_push(p, true)
+			_push(p, true, next)
 		_lane = next
 		_index = 1
 	_plan_lane()
@@ -185,7 +206,7 @@ func _plan_lane() -> void:
 	var line: PackedVector3Array = lanes.lines[_lane]
 	var stop := mini(_index + AHEAD, line.size())
 	for k in range(_index, stop):
-		_push(line[k], false)
+		_push(line[k], false, _lane)
 	_index = stop
 
 
@@ -237,18 +258,39 @@ func _patrol(delta: float) -> bool:
 
 
 func _physics_process(delta: float) -> void:
+	_drive(delta)
+	if _on_road:
+		_keep_to_the_road()
+
+
+## On a road between towns: up and down with its surface, nose tilted with the slope.
+func _keep_to_the_road() -> void:
+	var forward := -global_transform.basis.z
+	forward.y = 0.0
+	forward = forward.normalized()
+	var p := global_position
+	var ahead: float = traffic.ground(p.x + forward.x * 1.8, p.z + forward.z * 1.8)
+	var behind: float = traffic.ground(p.x - forward.x * 1.8, p.z - forward.z * 1.8)
+	global_position.y = (ahead + behind) * 0.5
+	rotation.x = atan2(ahead - behind, 3.6)
+
+
+func _drive(delta: float) -> void:
 	if police and _patrol(delta):
 		return
 	if _waypoints.size() < 3:
 		_plan_next()
 		if _waypoints.is_empty():
 			return  # (taken off the road)
+	if _lane_of[0] != _under:
+		_now_on(_lane_of[0])
 	var target := _waypoints[0]
 	var to_target := target - global_position
 	to_target.y = 0.0
 	if to_target.length() < 0.6:
 		_waypoints.pop_front()
 		_turning.pop_front()
+		_lane_of.pop_front()
 		return
 
 	var target_speed := CHASE_CRUISE if _chasing() else cruise
@@ -342,8 +384,11 @@ func _upcoming_turn() -> int:
 
 
 ## True while we are on a straight lane approaching an intersection whose light is not ours.
+## (The lights are at the corners of the streets: none at a gate or in a town.)
 func _red_light_ahead(distance_to_stop_line: float) -> bool:
 	if runs_reds or _turning[0] or _turning.size() < 2 or not _turning[1]:
+		return false
+	if lanes.places[lanes.to[_under]] != Lanes.CORNER:
 		return false
 	# The light that counts is the one for the way we are driving now. (_lane is already
 	# the lane after this junction.)
@@ -397,7 +442,7 @@ func _blocked() -> bool:
 	var origin := global_position
 	var look := 6.0 + speed * 0.9
 	var far := _strip_end(origin, forward, look)
-	for car in Nearby.along(_among, origin, far, 1.9):
+	for car in Nearby.along(ON_WHEELS, origin, far, 1.9):
 		if car != self and _ahead(origin, forward, car.global_position, look):
 			return true
 	var player := get_tree().get_first_node_in_group("player") as Node3D

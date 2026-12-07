@@ -531,7 +531,7 @@ func _run() -> void:
 	ln_car.remove_from_group("interactable")
 	ln_car.queue_free()
 	check(ln_first == [lanes.lines[ln_from_west][1]] and ln_options.has(ln_next) and ln_planned.size() == 8 and ln_planned.slice(1, 7) == Array(lanes.turn(ln_from_west, ln_next)) and ln_planned[7] == lanes.lines[ln_next][1] and ln_flags == [false, true, true, true, true, true, true, false], "a car plans to the end of its lane, then the turn onto the lane its traffic picks and that lane to its end (%d points)" % ln_planned.size())
-	var ln_far_car: Node3D = load("res://core/highway_car.gd").new()
+	var ln_far_car: Node3D = load("res://core/traffic_car.gd").new()
 	var ln_town_line: PackedVector3Array = lanes.lines[ln_to_town]
 	ln_far_car.setup(highway, "base.hatchback", Content.vehicles["base.hatchback"], ln_to_town, ln_town_line.size() - 2, ln_town_line[ln_town_line.size() - 3], 15.0)
 	highway.add_child(ln_far_car)
@@ -541,7 +541,7 @@ func _run() -> void:
 	var ln_far_planned: Array = ln_far_car._waypoints.duplicate()
 	var ln_far_flags: Array = ln_far_car._turning.duplicate()
 	# And one whose road runs into the city, with you nowhere near: it is taken off the road.
-	var ln_gate_car: Node3D = load("res://core/highway_car.gd").new()
+	var ln_gate_car: Node3D = load("res://core/traffic_car.gd").new()
 	var ln_gate_line: PackedVector3Array = lanes.lines[ln_to_gate]
 	ln_gate_car.setup(highway, "base.hatchback", Content.vehicles["base.hatchback"], ln_to_gate, ln_gate_line.size() - 1, ln_gate_line[ln_gate_line.size() - 2], 15.0)
 	highway.add_child(ln_gate_car)

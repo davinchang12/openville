@@ -7,13 +7,15 @@ extends Node3D
 ## Region settings ("world.traffic"): count, speed [min, max] in m/s. Vehicle models come
 ## from the city's "traffic.vehicles".
 
-const HighwayCar := preload("res://core/highway_car.gd")
+const TrafficCar := preload("res://core/traffic_car.gd")
 const Lanes := preload("res://core/lanes.gd")
 
 const SPAWN_MIN := 150.0
 const SPAWN_MAX := 350.0
 const DESPAWN := 480.0
 const SPAWN_EVERY := 1.0
+## The group this traffic's own cars are in.
+const CARS := &"highway_traffic"
 
 var network: RefCounted
 var gen: RefCounted
@@ -40,7 +42,7 @@ func setup(p_gen: RefCounted, region: Dictionary, p_lanes: RefCounted) -> void:
 
 
 func cars() -> Array[Node]:
-	return get_tree().get_nodes_in_group("highway_traffic")
+	return get_tree().get_nodes_in_group(CARS)
 
 
 ## Height under a car: the road surface (bridge decks included), else the ground.
@@ -62,7 +64,8 @@ func next_lane(lane: int, from: Vector3, _toward := Vector3.INF) -> int:
 
 
 func retire(car: Node) -> void:
-	car.remove_from_group("highway_traffic")
+	car.remove_from_group(CARS)
+	car.remove_from_group(TrafficCar.ON_WHEELS)
 	car.queue_free()
 
 
@@ -99,7 +102,7 @@ func spawn_near(pos: Vector3, min_distance: float, max_distance: float) -> Node3
 	var def: Dictionary = Content.vehicles.get(vehicle_id, {})
 	if def.is_empty():
 		return null
-	var car: Node3D = HighwayCar.new()
+	var car: Node3D = TrafficCar.new()
 	car.setup(self, vehicle_id, def, spot.x, spot.y + 1, lanes.lines[spot.x][spot.y], rng.randf_range(speed.x, speed.y))
 	add_child(car)
 	return car

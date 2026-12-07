@@ -72,7 +72,7 @@ core/
   vehicle.gd       arcade driving from JSON stats
   lanes.gd         where wheels go: junctions joined by one-way lanes, built from the streets and the roads between towns
   traffic.gd       city traffic: spawning cars, which lane a car takes at a junction, traffic lights, red-light tickets
-  traffic_car.gd   one traffic car: drives its lane, asks its traffic for the next, brakes, can be taken over
+  traffic_car.gd   one traffic car, in the streets or between towns: drives its lane, asks its traffic for the next, brakes, can be taken over; the lane under its wheels says whether it stops for lights and follows the road's surface
   minimap.gd       rotating minimap with blips
   world_gen.gd     deterministic island: height, ground color, vegetation, map picture
   road_network.gd  towns, villages and the graded roads between them (bridges flagged)
@@ -81,7 +81,6 @@ core/
   bridge_builder.gd      bridge decks, railings and piers
   pier_builder.gd        a pier from the shore out to deep water
   highway_traffic.gd     cars on the roads between towns, near the player
-  highway_car.gd         a traffic car on those roads: follows the road surface up and down
   terrain.gd       terrain streaming: coarse tiles everywhere, detailed tiles near the player
   water.gd         the sea (rivers and swamps are carved below sea level and share it)
   phone.gd         in-game phone (P): home screen, map app, jobs app
