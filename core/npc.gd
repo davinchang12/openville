@@ -417,4 +417,7 @@ func _process(delta: float) -> void:
 	else:
 		position += to_target.normalized() * step
 		rotation.y = atan2(-to_target.x, -to_target.z)
-	position.y = CityBuilder.ground_height(_cfg, position)
+	# (Someone a chase has left out of town walks home over the ground that is there.)
+	var ground := _footing(position)
+	if not is_nan(ground):
+		position.y = ground

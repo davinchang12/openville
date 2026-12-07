@@ -621,7 +621,9 @@ func spawn_cop_at(pos: Vector3) -> Node3D:
 	var block := Vector2i(floori(pos.x / cell), floori(pos.z / cell)).clamp(Vector2i.ZERO,
 			Vector2i(int(cfg.get("blocks_x", 3)) - 1, int(cfg.get("blocks_z", 3)) - 1))
 	var cop: Node3D = _add_cop(block, true)
-	cop.global_position = Vector3(pos.x, 0.0, pos.z)
+	# (On the ground there: out of town a road can be metres above the city's streets.)
+	var ground: float = cop._footing(pos)
+	cop.global_position = Vector3(pos.x, pos.y if is_nan(ground) else ground, pos.z)
 	cop.state = "chase"
 	return cop
 

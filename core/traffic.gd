@@ -71,8 +71,9 @@ func cars() -> Array[Node]:
 	return get_tree().get_nodes_in_group(CARS)
 
 
+## The patrol cars, wherever they are: a chase can take one out of town.
 func patrol_cars() -> Array[Node]:
-	return cars().filter(func(c: Node) -> bool: return c.police)
+	return get_tree().get_nodes_in_group(TrafficCar.ON_WHEELS).filter(func(c: Node) -> bool: return c.police)
 
 
 func _process(delta: float) -> void:
@@ -163,10 +164,12 @@ func _build_traffic_lights() -> void:
 # --- Which way at a junction ------------------------------------------------------------
 
 ## The lane a car takes when the one it is on ends. toward: where it is trying to get to
-## (a patrol car on a chase), or Vector3.INF for anywhere. staying: it does not leave town
-## (a patrol car). -1: no lane for it, and it is taken off the road.
+## (a patrol car on a chase, or on its way home from one), or Vector3.INF for anywhere:
+## it takes the shortest way there, out of town if that is where it leads. staying: with
+## nowhere to get to, it does not leave town (a patrol car). -1: no lane for it, and it is
+## taken off the road.
 func next_lane(lane: int, _from: Vector3, toward := Vector3.INF, staying := false) -> int:
-	return pick_next(lane, staying) if toward == Vector3.INF else pick_toward(lane, toward)
+	return pick_next(lane, staying) if toward == Vector3.INF else lanes.toward(lane, toward)
 
 
 ## The lanes a car may take on from the end of this one. The way out through a gate is
@@ -221,7 +224,7 @@ func _held() -> Vector2i:
 			held.y += 1
 	if beyond:
 		for car in beyond.cars():
-			if lanes.kinds[car._lane] == Lanes.STREET:
+			if not car.police and lanes.kinds[car._lane] == Lanes.STREET:
 				held.x += 1
 	return held
 
@@ -231,27 +234,6 @@ func pick_next(lane: int, staying := false) -> int:
 	if options.is_empty():
 		options.append(lanes.back(lane))  # a dead end: back the way it came
 	return options[rng.randi() % options.size()]
-
-
-## The lane whose far end gets closest to a target (a patrol car on a chase, which stays
-## in town).
-func pick_toward(lane: int, target: Vector3) -> int:
-	var options := ways_on(lane, true)
-	if options.is_empty():
-		return lanes.back(lane)
-	var best := options[0]
-	for next in options:
-		if _end(next).distance_to(target) < _end(best).distance_to(target):
-			best = next
-	# Turning back is fine when the target is behind us.
-	if lanes.junctions[lanes.from[lane]].distance_to(target) + cell * 0.5 < _end(best).distance_to(target):
-		best = lanes.back(lane)
-	return best
-
-
-## The junction a lane arrives at.
-func _end(lane: int) -> Vector3:
-	return lanes.junctions[lanes.to[lane]]
 
 
 # --- Cars -------------------------------------------------------------------------------
@@ -300,13 +282,16 @@ func _a_speed() -> float:
 
 
 ## A car that has driven in through a gate is one of the streets' cars from here on: it
-## drives at a speed of theirs, on their level ground, and may or may not stop for reds.
+## drives at a speed of theirs, on their level ground, and may or may not stop for reds
+## (a patrol car's own business: on a chase it does not).
 func take_over(car: Node3D) -> void:
 	car.remove_from_group(car.traffic.CARS)
 	car.add_to_group(CARS)
 	car.traffic = self
 	car.cruise = _a_speed()
-	car.runs_reds = rng.randf() > compliance
+	var runs := rng.randf() > compliance
+	if not car.police:
+		car.runs_reds = runs
 	car.global_position.y = lanes.lines[car._under][0].y
 	car.rotation.x = 0.0
 

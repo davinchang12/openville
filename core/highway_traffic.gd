@@ -60,14 +60,19 @@ func ground(x: float, z: float) -> float:
 ## The lane a car takes when the road it is on ends: any other road out of the town or
 ## gate it has reached, and at a gate the street in as well, while the streets have room.
 ## With no lane on, back the way it came; but at a gate of the city it turns back only if
-## the player could see it, and otherwise leaves (-1).
-func next_lane(lane: int, from: Vector3, _toward := Vector3.INF, _staying := false) -> int:
+## the player could see it, and otherwise leaves (-1). toward: where it is trying to get
+## to (a patrol car out of town, after you or on its way home): the shortest way there,
+## and into town whether there is room or not. staying: it is never taken off the road
+## (a patrol car: there would be no other).
+func next_lane(lane: int, from: Vector3, toward := Vector3.INF, staying := false) -> int:
+	if toward != Vector3.INF:
+		return lanes.toward(lane, toward)
 	var options := PackedInt32Array()
 	for next in lanes.after(lane):
 		if lanes.kinds[next] == DRIVES or (beyond != null and beyond.room()):
 			options.append(next)
 	if options.is_empty():
-		if lanes.places[lanes.to[lane]] == Lanes.GATE and _player_position().distance_to(from) > 120.0:
+		if lanes.places[lanes.to[lane]] == Lanes.GATE and _player_position().distance_to(from) > 120.0 and not staying:
 			return -1
 		return lanes.back(lane)
 	return options[rng.randi() % options.size()]
@@ -80,7 +85,8 @@ func take_over(car: Node3D) -> void:
 	car.add_to_group(CARS)
 	car.traffic = self
 	car.cruise = rng.randf_range(speed.x, speed.y)
-	car.runs_reds = false
+	if not car.police:
+		car.runs_reds = false
 
 
 func retire(car: Node) -> void:
@@ -91,14 +97,19 @@ func retire(car: Node) -> void:
 
 func _process(delta: float) -> void:
 	var player := _player_position()
+	var own := 0  # (a patrol car out of town is the streets' business: not dropped, not counted)
 	for car in cars():
+		if car.police:
+			continue
 		if car.global_position.distance_to(player) > DESPAWN:
 			retire(car)
+		else:
+			own += 1
 	_timer -= delta
 	if _timer > 0.0:
 		return
 	_timer = SPAWN_EVERY
-	if cars().size() < count:
+	if own < count:
 		spawn_near(player, SPAWN_MIN, SPAWN_MAX)
 
 
