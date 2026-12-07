@@ -158,6 +158,9 @@ func _ready() -> void:
 	traffic.name = "Traffic"
 	add_child(traffic)
 	traffic.setup(region, lanes)
+	if highway:
+		traffic.beyond = highway
+		highway.beyond = traffic
 
 	minimap = MinimapScript.new()
 	minimap.name = "Minimap"

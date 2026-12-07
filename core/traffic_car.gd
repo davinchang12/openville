@@ -179,10 +179,13 @@ func _push(point: Vector3, turning: bool, lane: int) -> void:
 	_lane_of.append(lane)
 
 
-## The lane under its wheels is another one.
+## The lane under its wheels is another one. Through a gate of the city that is another
+## kind of lane, and the traffic on that side takes the car over.
 func _now_on(lane: int) -> void:
 	_under = lane
 	_on_road = lanes.kinds[lane] == Lanes.ROAD
+	if lanes.kinds[lane] != traffic.DRIVES and traffic.beyond != null:
+		traffic.beyond.take_over(self)
 
 
 ## Plans further ahead: the next stretch of its lane, or, where the lane ends, the way
@@ -190,7 +193,7 @@ func _now_on(lane: int) -> void:
 ## lane for it (a road into the city, a street that ends) is taken off the road.
 func _plan_next() -> void:
 	if _index >= lanes.lines[_lane].size():
-		var next: int = traffic.next_lane(_lane, global_position, _wanted.target() if _chasing() else Vector3.INF)
+		var next: int = traffic.next_lane(_lane, global_position, _wanted.target() if _chasing() else Vector3.INF, police)
 		if next < 0:
 			traffic.retire(self)
 			return

@@ -11,8 +11,9 @@ extends RefCounted
 ## Which of the lanes a car takes is its traffic's business (`next_lane` in
 ## core/traffic.gd and core/highway_traffic.gd); the car drives what it is given.
 ##
-## The streets and the roads are both here, but they do not meet yet: a road ends at a
-## gate of the city and a street at the city's edge. (Line 0.2d of the plan joins them.)
+## The streets and the roads meet at the gates of the city: where a road reaches one, the
+## street runs out from the nearest corner to meet it, a lane each way. Nothing is crossed
+## at a gate: the road runs on as the street.
 
 const STREET := 0
 ## A road between towns.
@@ -105,6 +106,11 @@ func along_road(edge: int, forward: bool) -> int:
 	return _road_lanes[edge * 2 + (0 if forward else 1)]
 
 
+## True for a street's lane that ends at a gate of the city: the way out of town.
+func leads_out(lane: int) -> bool:
+	return kinds[lane] == STREET and places[to[lane]] == GATE
+
+
 ## The lanes a car can take when this one ends: every lane out of the junction it arrives
 ## at but the one straight back the way it came. None at a dead end, where back() is the
 ## only way on.
@@ -118,8 +124,11 @@ func after(lane: int) -> PackedInt32Array:
 
 ## The points that take a car from the end of one lane through the junction onto the
 ## next, ending on the next lane's first point. In the streets a curve; on a road, where
-## the lanes run into the junction, just that point.
+## the lanes run into the junction, just that point. Through a gate of the city, none: the
+## road runs on as the street, and the car drives from the one lane onto the other.
 func turn(lane: int, next: int) -> PackedVector3Array:
+	if places[to[lane]] == GATE and next != _back[lane]:
+		return PackedVector3Array()
 	var line := lines[lane]
 	var p0 := line[line.size() - 1]
 	var p2 := lines[next][0]
@@ -157,6 +166,7 @@ static func on_wheels(cfg: Dictionary, network: RefCounted, side: float) -> RefC
 	lanes._streets(cfg)
 	if network != null:
 		lanes._roads(network)
+		lanes._gates()
 	return lanes
 
 
@@ -213,6 +223,28 @@ func _roads(network: RefCounted) -> void:
 		pair(there, back_again)
 		_road_lanes.append(there)
 		_road_lanes.append(back_again)
+
+
+## Where a road reaches a gate of the city, the street out to it: a lane each way between
+## the gate and the corner of the streets nearest it. (A gate no road reaches gets none:
+## there is nowhere to go.) They are added after every other lane, so a corner's way out
+## comes last of the lanes that leave it.
+func _gates() -> void:
+	var margin := _street_width * 0.5 + 1.0
+	for gate in junctions.size():
+		if places[gate] != GATE or _leaving[gate].is_empty():
+			continue
+		var near := -1
+		for j in junctions.size():
+			if places[j] == CORNER and (near < 0 or junctions[j].distance_to(junctions[gate]) < junctions[near].distance_to(junctions[gate])):
+				near = j
+		var pa := junctions[near]
+		var pg := junctions[gate]
+		var dir := Vector3(pg.x - pa.x, 0, pg.z - pa.z).normalized()
+		var off := _beside_street(dir)
+		var out := add_lane(near, gate, STREET, PackedVector3Array([pa + dir * margin + off, pg + off]))
+		var into := add_lane(gate, near, STREET, PackedVector3Array([pg - off, pa + dir * margin - off]))
+		pair(out, into)
 
 
 ## A road's middle line moved over to the driving side.

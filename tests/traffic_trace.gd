@@ -1,7 +1,8 @@
 extends SceneTree
 ## Writes down where every traffic car is, twice a second, while the player is stood in a
-## fixed list of places: the city, beside a road in the country, by a gate, by a town, up
-## the road from a gate, and then in three places across the city with three stars.
+## fixed list of places: the city, beside a road in the country, by a gate (cars drive in
+## and out through it), by a town, up the road from a gate, and then in three places
+## across the city with three stars.
 ## Nothing in it depends on the clock, so one build writes the same file every time, and
 ## two builds that write the same file drove their cars the same: the way to show that a
 ## change to how traffic is built changed nothing. (What it cannot show: anything about a
@@ -48,9 +49,9 @@ func _run() -> void:
 		var net: RefCounted = main.world_gen.roads
 		var town_road: PackedVector3Array = net.edges[3]["points"]
 		stands[3000] = net.edges[1]["points"][40] + Vector3(9, 1, 0)  # beside a road in the country
-		stands[6000] = net.edges[0]["points"][12] + Vector3(9, 1, 0)  # by a gate: cars turn back
+		stands[6000] = net.edges[0]["points"][12] + Vector3(9, 1, 0)  # by a gate: cars come and go through it
 		stands[8000] = town_road[town_road.size() - 20] + Vector3(9, 1, 0)  # by a town
-		stands[11000] = net.edges[0]["points"][30] + Vector3(9, 1, 0)  # up the road from a gate: cars that reach it leave
+		stands[11000] = net.edges[0]["points"][30] + Vector3(9, 1, 0)  # up the road from a gate, out of sight of it
 	var wanted_from := 13500
 	for step in STEPS:
 		await physics_frame
