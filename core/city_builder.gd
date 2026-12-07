@@ -123,7 +123,7 @@ static func build(cfg: Dictionary, avoid: Array[Vector3] = []) -> Node3D:
 	# Every shop's name and the sidewalk spot in front of it (used for delivery jobs).
 	var shops: Array[Dictionary] = []
 	root.set_meta("shops", shops)
-	# Walk-in shops: {shop, item, hours, counter, clerk, door: Transform3D}.
+	# Walk-in shops: {shop, item, hours, counter, clerk, way, block, door: Transform3D}.
 	var counters: Array[Dictionary] = []
 	root.set_meta("counters", counters)
 	# Knockable street props: {kind, pos, yaw}.
@@ -189,7 +189,7 @@ static func build(cfg: Dictionary, avoid: Array[Vector3] = []) -> Node3D:
 								corner and k == 0, corner and k == count - 1, walk_in)
 						_record_shop(shops, shop_name, pos, row["yaw"])
 						if walk_in:
-							_record_counter(cfg, counters, shop_name, StreetKit.at(pos, row["yaw"]))
+							_record_counter(cfg, counters, shop_name, StreetKit.at(pos, row["yaw"]), w, Vector2i(ix, iz))
 						name_index += 1
 						kit.pop()
 				var core := inner - depth * 2.0
@@ -236,14 +236,19 @@ static func _claim_walk_in(cfg: Dictionary, counters: Array[Dictionary], shop_na
 	return true
 
 
-static func _record_counter(cfg: Dictionary, counters: Array[Dictionary], shop_name: String, facade: Transform3D) -> void:
+## "clerk": where the clerk stands; "way": from there to just outside the door (see
+## StreetKit.shop_way); "block": the block the shop is on.
+static func _record_counter(cfg: Dictionary, counters: Array[Dictionary], shop_name: String, facade: Transform3D, width: float, block: Vector2i) -> void:
 	var spec: Dictionary = cfg.get("shops", {}).get(shop_name, {})
+	var way: Array = StreetKit.shop_way(width).map(func(point: Vector3) -> Vector3: return facade * point)
 	counters.append({
 		"shop": shop_name,
 		"item": String(spec.get("counter", "")),
 		"hours": spec.get("hours", cfg.get("default_hours", [9, 18])),
 		"counter": facade * Vector3(-0.3, 1.0, StreetKit.SHOP_COUNTER_Z + 0.25),
-		"clerk": facade * Vector3(0, 0, StreetKit.SHOP_COUNTER_Z + 1.15),
+		"clerk": way[0],
+		"way": way,
+		"block": block,
 		"door": facade * Transform3D(Basis(), Vector3(0, 1.4, -0.03)),
 		"yaw": facade.basis.get_euler().y,
 	})

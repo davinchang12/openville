@@ -22,8 +22,9 @@ extends SceneTree
 ## people on foot (only those near the camera are awake; the report says how many were),
 ## --region as in the game. The second line above is the population the plan budgets for:
 ## up to 40 vehicles (cars between towns come and go, so 37 to 40 at a time) and about 60
-## people awake. Hands off while it runs: the player stands where the game starts, and a
-## person the game itself stops (a fare waiting at the curb) would be stepped all the same.
+## people awake. Hands off while it runs: the player stands where the game starts. A
+## person the game itself stops (a fare waiting at the curb, a clerk behind the till) is
+## not stepped, as the game would not, until the game sets them going again.
 ##
 ## Headless numbers are not what a player pays: with --headless the process sleeps most
 ## of each frame and everything reads about twice as slow, and with --fixed-fps as well
@@ -40,6 +41,8 @@ var _main: Node
 var _player: Node3D
 var _step := 0
 var _frames := 0
+## People stepped here instead of by the game (see `_on_frame`).
+var _ours := {}
 var _usec := {"cars": 0, "road_cars": 0, "player": 0, "people": 0, "asleep": 0, "yardstick": 0, "other_steps": 0, "other_frames": 0}
 var _count := {"cars": 0, "road_cars": 0, "people": 0, "asleep": 0}
 var _worst := 0  # the dearest single step of the cars and the player together
@@ -149,13 +152,24 @@ func _on_frame() -> void:
 	for person in get_nodes_in_group(&"npc"):
 		if person.is_queued_for_deletion():
 			continue
+		# Stepped here, with the game's own stepping switched off, for as long as the
+		# game would step them: from when it sets them going (or from the start) until it
+		# stops them itself, which shows as their being switched off after a step.
 		if person.is_processing():
-			person.set_process(false)  # (again if the game turned it back on: never stepped twice)
+			_ours[person] = true
+		elif not _ours.has(person):
+			continue  # (stopped by the game, not by us)
+		person.set_process(true)
 		var t0 := Time.get_ticks_usec()
 		person._process(delta)
+		var spent := Time.get_ticks_usec() - t0
+		if person.is_processing():
+			person.set_process(false)  # (this frame's step was ours: the game's is not wanted)
+		else:
+			_ours.erase(person)
 		var kind := "people" if person.visible else "asleep"
 		if measured:
-			_usec[kind] += Time.get_ticks_usec() - t0
+			_usec[kind] += spent
 			_count[kind] += 1
 	if measured:
 		_frames += 1

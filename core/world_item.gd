@@ -22,6 +22,13 @@ var _product_index := 0
 var _time := 0.0
 var _model: Node3D
 var _greeted := false
+## Who serves here, where someone does (a shop's clerk): while they are away from
+## their place there is nobody to buy from.
+var kept := false
+var keeper: Node3D:
+	set(who):
+		keeper = who
+		kept = true
 var _check_timer := 0.0
 
 
@@ -64,11 +71,17 @@ func _process(delta: float) -> void:
 		deliver(player)
 	if has_tag("vendor"):
 		# The seller calls out when you walk up, like a real street vendor.
-		if distance < 3.0 and not _greeted:
+		if distance < 3.0 and not _greeted and _tended():
 			_greeted = true
 			_offer()
 		elif distance > 6.0:
 			_greeted = false
+
+
+## Is whoever serves here at their place? (Nobody is kept at a street stall or a
+## machine: those always serve.)
+func _tended() -> bool:
+	return not kept or (is_instance_valid(keeper) and keeper.state == "stand")
 
 
 func has_tag(tag: String) -> bool:
@@ -86,7 +99,7 @@ func can_interact(_player: Node) -> bool:
 	if not is_visible_in_tree():
 		return false  # e.g. a shop's till outside opening hours
 	if has_tag("vendor"):
-		return not _products().is_empty()
+		return not _products().is_empty() and _tended()
 	if has_tag("pickable"):
 		return has_tag("edible") or GameState.carrying == ""
 	return false
@@ -94,7 +107,8 @@ func can_interact(_player: Node) -> bool:
 
 func interact(player: Node) -> void:
 	if has_tag("vendor"):
-		_buy(player)
+		if _tended():
+			_buy(player)
 	elif has_tag("pickable"):
 		if has_tag("edible"):
 			_consume(def)
@@ -106,7 +120,7 @@ func interact(player: Node) -> void:
 
 ## Ask the seller about the next thing they sell.
 func cycle() -> void:
-	if has_tag("vendor") and _products().size() > 0:
+	if has_tag("vendor") and _products().size() > 0 and _tended():
 		_product_index = (_product_index + 1) % _products().size()
 		_offer()
 

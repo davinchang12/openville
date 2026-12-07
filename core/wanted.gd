@@ -60,9 +60,10 @@ func witnessed(where: Vector3) -> bool:
 		var gap: float = cop.global_position.distance_to(where)
 		if _can_tell(cop) and gap < COP_SIGHT and gap > 0.5 and _clear_line(cop.global_position, where):
 			return true
+	# (Each from as far as they notice things: nobody from further than WITNESS_RANGE.)
 	for npc in Nearby.around(&"npc", where, WITNESS_RANGE):
 		var gap: float = npc.global_position.distance_to(where)
-		if not npc.is_in_group("police") and _can_tell(npc) and gap < WITNESS_RANGE:
+		if not npc.is_in_group("police") and _can_tell(npc) and gap < npc.notices:
 			return true
 	return false
 

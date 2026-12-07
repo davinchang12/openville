@@ -8,7 +8,6 @@ extends Node3D
 
 const CityBuilder := preload("res://core/city_builder.gd")
 const StreetKitScript := preload("res://core/street_kit.gd")
-const Humanoid := preload("res://core/humanoid.gd")
 const InputSetup := preload("res://core/input_setup.gd")
 const PlayerScript := preload("res://core/player.gd")
 const VehicleScript := preload("res://core/vehicle.gd")
@@ -47,6 +46,7 @@ var camera_rig: Node3D
 var hud: CanvasLayer
 var dynamic_root: Node3D
 var npc_root: Node3D
+var clerk_root: Node3D  # (after the people of the street: they come and go with the shops' hours)
 var wanted: Node
 ## Police station, hospital: {role, name, pos, yaw} (see CityBuilder landmarks).
 var landmarks: Array = []
@@ -59,9 +59,10 @@ var minimap: Control
 var jobs: Node
 var touch: Control
 var taxi_fares: Node
-## Walk-in shops (see CityBuilder): {shop, item, hours, counter, clerk, door, yaw}.
+## Walk-in shops (see CityBuilder): {shop, item, hours, counter, clerk, way, block, door, yaw}.
 var shop_counters: Array = []
 var _doors: Dictionary = {}  # shop name -> door StaticBody3D (shut outside opening hours)
+var _clerks: Dictionary = {}  # shop name -> the person behind its till (there while it is open)
 var phone: Control
 var world_gen: RefCounted
 ## Where someone on foot can go (core/ways.gd): streets, roads between towns, bridges, pier.
@@ -121,6 +122,9 @@ func _ready() -> void:
 	npc_root = Node3D.new()
 	npc_root.name = "NPCs"
 	add_child(npc_root)
+	clerk_root = Node3D.new()
+	clerk_root.name = "Clerks"
+	add_child(clerk_root)
 	wanted = WantedScript.new()
 	wanted.name = "Wanted"
 	add_child(wanted)
@@ -413,7 +417,8 @@ func _on_busted() -> void:
 	GameState.notify(Content.t("busted", [GameState.format_money(fine)]))
 
 
-## Opens and closes the walk-in shops by the clock.
+## Opens and closes the walk-in shops by the clock. An open shop has its clerk, who is
+## who you buy from at its till; shut, there is nobody there.
 func update_shops() -> void:
 	if day_night == null:
 		return
@@ -428,6 +433,24 @@ func update_shops() -> void:
 		var till := _find_by_key("shop:%s" % c["shop"])
 		if till:
 			till.visible = open
+		var clerk: Node3D = _clerks.get(c["shop"])
+		if clerk and not open:
+			clerk.queue_free()
+			_clerks.erase(c["shop"])
+		elif open and till and clerk == null:
+			clerk = _add_clerk(c)
+			_clerks[c["shop"]] = clerk
+		if till and open:
+			till.keeper = clerk
+
+
+## Whoever serves at a shop's till: the same person every day.
+func _add_clerk(c: Dictionary) -> Node3D:
+	var clerk: Node3D = PersonScript.new()
+	clerk.setup(&"clerk", region.get("city", {}), c["block"], 0, 1, {"skin": ["skin", "skin_tan", "skin_dark"][hash(c["shop"]) % 3]})
+	clerk_root.add_child(clerk)
+	clerk.post(c["way"], c["yaw"])
+	return clerk
 
 
 static func shop_open(hours: Array, hour: float) -> bool:
@@ -447,6 +470,9 @@ func spawn_region_state() -> void:
 	_respawn_queue.clear()
 	_dynamic_counter = 0
 	_taken_counter = 0
+	for shop: String in _clerks:
+		_clerks[shop].queue_free()
+	_clerks.clear()
 	var spawns: Dictionary = region.get("spawns", {})
 	var item_spawns: Array = spawns.get("items", [])
 	for i in item_spawns.size():
@@ -459,11 +485,6 @@ func spawn_region_state() -> void:
 		if String(c["item"]) == "":
 			continue
 		var till := spawn_item(c["item"], c["counter"], "shop:%s" % c["shop"], c["yaw"])
-		var clerk := Humanoid.new()
-		clerk.configure("teal_dark", "dark", ["skin", "skin_tan", "skin_dark"][hash(c["shop"]) % 3])
-		till.add_child(clerk)
-		clerk.global_position = c["clerk"]
-		clerk.rotation.y = 0.0
 		till.set_meta("hours", c["hours"])
 		# A ceiling light inside; it goes out with the till when the shop closes.
 		var lamp := OmniLight3D.new()
