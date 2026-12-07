@@ -542,10 +542,13 @@ func _run() -> void:
 	var ln_next: int = ln_car._lane
 	var ln_planned: Array = ln_car._waypoints.duplicate()
 	var ln_flags: Array = ln_car._turning.duplicate()
+	var ln_car_on: Array = ln_car._lane_of.duplicate()
 	ln_car.remove_from_group("traffic")
 	ln_car.remove_from_group("interactable")
 	ln_car.queue_free()
-	check(ln_first == [lanes.lines[ln_from_west][1]] and ln_options.has(ln_next) and ln_planned.size() == 8 and ln_planned.slice(1, 7) == Array(lanes.turn(ln_from_west, ln_next)) and ln_planned[7] == lanes.lines[ln_next][1] and ln_flags == [false, true, true, true, true, true, true, false], "a car plans to the end of its lane, then the turn onto the lane its traffic picks and that lane to its end (%d points)" % ln_planned.size())
+	check(ln_first == [lanes.lines[ln_from_west][1]] and ln_options.has(ln_next) and ln_planned.size() == 8 and ln_planned.slice(1, 7) == Array(lanes.turn(ln_from_west, ln_next)) and ln_planned[7] == lanes.lines[ln_next][1] and ln_flags == [false, true, true, true, true, true, true, false]
+			and ln_car_on == [ln_from_west, ln_next, ln_next, ln_next, ln_next, ln_next, ln_next, ln_next],
+			"a car plans to the end of its lane, then the turn onto the lane its traffic picks and that lane to its end, each point with the lane it is on (the turn's: the lane turned onto) (%d points)" % ln_planned.size())
 	var ln_far_car: Node3D = load("res://core/traffic_car.gd").new()
 	var ln_town_line: PackedVector3Array = lanes.lines[ln_to_town]
 	ln_far_car.setup(highway, "base.hatchback", Content.vehicles["base.hatchback"], ln_to_town, ln_town_line.size() - 2, ln_town_line[ln_town_line.size() - 3], 15.0)
@@ -555,6 +558,12 @@ func _run() -> void:
 	var ln_far_next: int = ln_far_car._lane
 	var ln_far_planned: Array = ln_far_car._waypoints.duplicate()
 	var ln_far_flags: Array = ln_far_car._turning.duplicate()
+	var ln_far_on: Array = ln_far_car._lane_of.duplicate()
+	# (At the last point of its road, the turn next: where a car in the streets looks at the light.)
+	ln_far_car._waypoints.pop_front()
+	ln_far_car._turning.pop_front()
+	ln_far_car._lane_of.pop_front()
+	var ln_far_light: Variant = ln_far_car._red_light_ahead(1.0)
 	# And one whose road runs into the city, with you nowhere near: it is taken off the road.
 	var ln_gate_car: Node3D = load("res://core/traffic_car.gd").new()
 	var ln_gate_line: PackedVector3Array = lanes.lines[ln_to_gate]
@@ -571,7 +580,10 @@ func _run() -> void:
 	ln_far_car.queue_free()
 	ln_gate_car.remove_from_group("interactable")
 	var ln_far_line: PackedVector3Array = lanes.lines[ln_far_next]
-	check(lanes.after(ln_to_town).has(ln_far_next) and ln_far_planned.size() == 9 and ln_far_planned.slice(0, 2) == Array(ln_town_line.slice(ln_town_line.size() - 2)) and ln_far_planned.slice(2) == Array(ln_far_line.slice(0, 7)) and ln_far_flags == [false, false, true, false, false, false, false, false, false], "a car on the roads plans a few points of its lane at a time, and at a town eases onto the first point of the road it takes next (%d points)" % ln_far_planned.size())
+	check(lanes.after(ln_to_town).has(ln_far_next) and ln_far_planned.size() == 9 and ln_far_planned.slice(0, 2) == Array(ln_town_line.slice(ln_town_line.size() - 2)) and ln_far_planned.slice(2) == Array(ln_far_line.slice(0, 7)) and ln_far_flags == [false, false, true, false, false, false, false, false, false]
+			and ln_far_on == [ln_to_town, ln_to_town, ln_far_next, ln_far_next, ln_far_next, ln_far_next, ln_far_next, ln_far_next, ln_far_next],
+			"a car on the roads plans a few points of its lane at a time, and at a town eases onto the first point of the road it takes next (%d points)" % ln_far_planned.size())
+	check(is_same(ln_far_light, false), "where its road ends at a town a car looks for no light: the lights are at the corners of the streets (%s)" % [ln_far_light])
 	check(ln_gate_left and ln_gate_gap > 200.0, "and one that reaches a city with no room for it, with you out of sight, is taken off the road (you are %.0f m from the gate)" % ln_gate_gap)
 	# A signal pole for every street lane, on the right of where it stops.
 	var ln_poles: Array[Vector3] = []
@@ -670,6 +682,23 @@ func _run() -> void:
 	check(gt_kept_keys == gt_stays and gt_no_start, "with as many cars in the streets as the region asks for, none takes the way out, and no new car is put on it (%d lanes taken in 300 goes)" % gt_kept.size())
 	check(gt_sent.keys() == [gt_out] and gt_patrol_keys == gt_stays and gt_chase != gt_out, "with one too many, the next car to reach the way out takes it; a patrol car does not, on patrol or chasing you beyond the gate (%s; a patrol car: %s, %d)" % [gt_sent.keys(), gt_patrol_keys, gt_chase])
 	check(gt_room_for_two and gt_no_more and traffic_lanes.ROOM == 2, "the streets take in two cars more than the region asks for, and no more until one has left")
+	# Who is counted: the streets' own cars that are staying. A patrol car is not one (it
+	# is there on top of what the region asks for), nor is a car once it has taken the way out.
+	var gt_counts: int = traffic_lanes.excess()
+	var gt_counts_as := [gt_counts, gt_counts]  # with a patrol car taken for any other car, with a car on the way out
+	var gt_patrols: Array = traffic_lanes.patrol_cars()
+	if not gt_patrols.is_empty():
+		gt_patrols[0].police = false
+		gt_counts_as[0] = traffic_lanes.excess()
+		gt_patrols[0].police = true
+	for car in traffic_lanes.cars():
+		if not car.police and lanes.kinds[car._lane] == LanesScript.STREET and not lanes.leads_out(car._lane):
+			var gt_was_on: int = car._lane
+			car._lane = gt_out
+			gt_counts_as[1] = traffic_lanes.excess()
+			car._lane = gt_was_on
+			break
+	check(gt_counts_as == [gt_counts + 1, gt_counts - 1], "the streets count their own cars that are staying: not a patrol car, and not a car that has taken the way out (%d; %s with a patrol car as any other car, and with a car on the way out)" % [gt_counts, gt_counts_as])
 	check(highway.ground(gt_at_corner.x + gt_dir.x * 20.0, gt_at_corner.z + gt_dir.z * 20.0) == 0.0 and absf(highway.ground(gt_at_gate.x + gt_dir.x * 12.0, gt_at_gate.z + gt_dir.z * 12.0) - net.road_height(gt_at_gate.x + gt_dir.x * 12.0, gt_at_gate.z + gt_dir.z * 12.0)) < 0.001,
 			"under a car the ground inside the gate is the street, not the land the city is built on (%.2f, and that land %.2f)" % [highway.ground(gt_at_corner.x + gt_dir.x * 20.0, gt_at_corner.z + gt_dir.z * 20.0), gen.height(gt_at_corner.x + gt_dir.x * 20.0, gt_at_corner.z + gt_dir.z * 20.0)])
 	# A car driven through, by hand: no other car near the gate to look out for (they are
@@ -774,6 +803,7 @@ func _run() -> void:
 	gt_parked_in.setup(traffic_lanes, "base.hatchback", gt_def, gt_in, 1, lanes.lines[gt_in][0] - gt_dir * 8.0, 9.0)
 	traffic_lanes.add_child(gt_parked_in)
 	gt_parked_in.set_physics_process(false)
+	var gt_no_place: bool = not highway._clear(gt_at_gate)  # (no new car of the roads is put down on one of the streets')
 	var gt_behind_in: Node3D = gt_car_script.new()
 	gt_behind_in.setup(highway, "base.hatchback", gt_def, ln_to_gate, gt_road_line.size() - 1, gt_road_line[gt_road_line.size() - 2], 15.0)
 	highway.add_child(gt_behind_in)
@@ -785,9 +815,19 @@ func _run() -> void:
 	traffic_lanes.retire(gt_parked_in)
 	Nearby._forget()
 	var gt_clear_in: bool = not gt_behind_in._blocked()
+	# Bayport's road comes to its gate level. One that came down a slope would hand over a
+	# car nose down and off the ground, and nothing in the streets would put it right.
+	gt_behind_in._under = gt_in
+	gt_behind_in.global_position.y = 0.4
+	gt_behind_in.rotation.x = 0.1
+	traffic_lanes.take_over(gt_behind_in)
+	var gt_level: bool = gt_behind_in.global_position.y == 0.0 and gt_behind_in.rotation.x == 0.0
 	gt_behind_in.remove_from_group("interactable")
-	highway.retire(gt_behind_in)
+	traffic_lanes.retire(gt_behind_in)
+	var gt_place: bool = highway._clear(gt_at_gate)
 	check(gt_sees_out and gt_clear_out and gt_sees_in and gt_clear_in, "a car brakes for the car ahead of it across the gate, whichever traffic each belongs to (going out %s, coming in %s)" % [gt_sees_out, gt_sees_in])
+	check(gt_no_place and gt_place, "and the roads put no new car down within 30 m of one of the streets' (%s with one at the gate, %s with none)" % [not gt_no_place, gt_place])
+	check(gt_level, "a car that comes in off a slope is put level on the street as the streets take it over")
 	traffic_lanes.settings["count"] = gt_asked
 	traffic_lanes.rng.state = gt_rng
 	highway.rng.state = gt_road_rng
