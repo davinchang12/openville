@@ -703,11 +703,13 @@ func _process(delta: float) -> void:
 			if _wait_axis == "":
 				_path.pop_front()
 				if _path.is_empty():
-					# Over the crossing; or, for someone with a place of their own, in
-					# at its door (out at it, there is the pavement and nothing to do).
+					# Over the crossing; or, for someone with a place of their own, at
+					# the end of their way: their place, where walking ends. (Running
+					# out at the door, the way ends on the pavement, and standing does
+					# not follow running: they run on.)
 					if not posted():
 						_arrive_on_new_block()
-					elif state == "walk":
+					else:
 						_take_post()
 		else:
 			var corner := _index

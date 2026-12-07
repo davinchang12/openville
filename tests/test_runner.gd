@@ -2048,13 +2048,22 @@ func _run() -> void:
 			for ends: Array in [[ck_way[i], ck_way[i + 1]], [ck_way[i + 1], ck_way[i]]]:
 				if not ck_space.intersect_ray(PhysicsRayQueryParameters3D.create(ends[0] + Vector3.UP * 0.5, ends[1] + Vector3.UP * 0.5, 1)).is_empty():
 					ck_blocked.append("%s %d" % [shop, i])
+	# (Round the end of the counter midway between it and the wall: from level with the
+	# counter's end, as far to the one as to the other.)
+	var ck_midways: Array = []
+	for shop: String in _main._clerks:
+		var ck_w: Array = _main._clerks[shop]._way
+		var ck_at: Vector3 = (ck_w[1] + ck_w[2]) * 0.5 + Vector3.UP * 0.5
+		var ck_along: Vector3 = (ck_w[1] - ck_w[0]).normalized()
+		var ck_hits: Array = [ck_at + ck_along * 5.0, ck_at - ck_along * 5.0].map(func(to: Vector3) -> Dictionary: return ck_space.intersect_ray(PhysicsRayQueryParameters3D.create(ck_at, to, 1)))
+		ck_midways.append(-1.0 if ck_hits.any(func(hit: Dictionary) -> bool: return hit.is_empty()) else snappedf(absf(ck_at.distance_to(ck_hits[0]["position"]) - ck_at.distance_to(ck_hits[1]["position"])), 0.01))
 	var ck_out: Vector3 = ck_who._way[-1]
 	var ck_ring: Array = ck_who._ring
 	var ck_side: float = _flat_distance(ck_ring[0], ck_ring[1])
-	check(ck_blocked.is_empty() and ck_who._way.size() == 6 and absf(_flat_distance(ck_out, ck_who._way[-2]) - (float(_main.region["city"].get("sidewalk_width", 3.0)) - 0.4 - ck_who._lane)) < 0.01
+	check(ck_blocked.is_empty() and ck_midways.all(func(gap: float) -> bool: return gap >= 0.0 and gap < 0.05) and ck_who._way.size() == 6 and absf(_flat_distance(ck_out, ck_who._way[-2]) - (float(_main.region["city"].get("sidewalk_width", 3.0)) - 0.4 - ck_who._lane)) < 0.01
 			and _flat_distance(ck_out, ck_who._on_line(ck_out, ck_ring[ck_who._door_side], ck_ring[(ck_who._door_side + 1) % 4])) < 0.001
 			and absf(_flat_distance(ck_out, ck_ring[ck_who._door_side]) / ck_side - ck_who._door_along) < 0.001 and ck_who._door_along > 0.1 and ck_who._door_along < 0.9,
-			"each one's way out goes round the end of the counter, down the aisle, out at the door and straight onto the round of their block, with nothing solid in it (blocked: %s; the deli's door is %.2f of the way along its side)" % [ck_blocked, ck_who._door_along])
+			"each one's way out goes round the end of the counter, down the aisle, out at the door and straight onto the round of their block, with nothing solid in it, and round the counter's end midway between it and the wall (blocked: %s; how much nearer the one than the other: %s; the deli's door is %.2f of the way along its side)" % [ck_blocked, ck_midways, ck_who._door_along])
 	# (All six shops of Bayport face north. A shop on any side of a block: its clerk's
 	# place is indoors, the way comes out on that side's pavement, and they run out to it.)
 	var ck_cfg: Dictionary = _main.region.get("city", {})
