@@ -2484,7 +2484,7 @@ func _run() -> void:
 
 	# Thrown off what you ride.
 	# (In a traffic lane again, and what is checked is that nothing costs you health: traffic
-	# stands still, as for the falls. One run in three of this branch had a car come by.)
+	# stands still, as for the falls. A full run of this branch failed both with a car coming by.)
 	inj_held = _traffic_stands_still(Vector3(2.5, 0, 30))
 	var inj_scooter := _first_vehicle("base.scooter")
 	var inj_scooter_home: Transform3D = inj_scooter.global_transform
