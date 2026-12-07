@@ -93,7 +93,7 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 |---|---|---|---|---|---|
 | 23 ● | Handling | mass, traction curve, drive bias, handbrake, gears | one scalar speed, grip only from wet roads | 1 | M4 |
 | 24 | Damage | body flexes, parts fall off, tyres burst, tanks leak | health, smoke, fire, explosion, wreck towed, flooding; none of the four | 1 | M4 |
-| 25 | Getting in | carjack, locked cars, broken windows, alarms, drivers who fight | walk up and take it; the driver vanishes (R6) | 1 | M0 |
+| 25 | Getting in | carjack, locked cars, broken windows, alarms, drivers who fight | walk up and take it; the driver is put out and runs (0.3c), or an officer comes after you; no doors, locks or fights (R6) | 1 | M0 |
 | 26 | Land vehicles | 20 classes: cars, bikes, bicycles, trucks, buses | hatchback, taxi, scooter, police car, minibus | 1 | M4 |
 | 27 | Boats and submarines | several classes, a submarine | one motorboat | 1 | M7 |
 | 28 | Aircraft | helicopters and planes with flight controls | none | 0 | M8 |
@@ -202,7 +202,7 @@ is what decides whether the shape is right. The number is the PR that builds it.
 |---|---|---|---|
 | **Nearby** (0.1 ✅) | who is near this point, or along this line? | witnesses, traffic braking, R5's run-over lookup, a blast, a punch | going through every car and every person, per traffic car per frame. (The glow focus still goes through its list: one asker a step is cheaper that way, measured.) |
 | **Ways** (0.2a ✅ on foot, 0.2b ✅ to 0.2e ✅ on wheels) | how do I get from here to there, on foot or on wheels? | an officer going round water (left open by R4) | grid maths that only works on the 3×3 city |
-| **Actor** (0.3a ✅ on foot, 0.3b ✅ the clerk, 0.3c to come) | what is this person doing, and what may they do next? | the driver R6 pulls out of a car, who then walks away | separate scripts for pedestrian, officer, clerk; a carjacked driver who is deleted with the car |
+| **Actor** (0.3 ✅: on foot, the clerk, the driver) | what is this person doing, and what may they do next? | the driver R6 pulls out of a car, who then walks away | separate scripts for pedestrian, officer, clerk; a carjacked driver who is deleted with the car |
 | **Hit volumes** (2.1) | what did this ray or blow touch? | a pistol shot | distance checks against people with no body |
 | **Description** (3.2) | what do the police know about who they are after? | losing a star by changing shirt unseen | police who always know where you are once seen |
 | **Handling** (4.1) | which way is this vehicle really moving? | the handbrake | one scalar speed along the nose |
@@ -280,12 +280,15 @@ thing that needs it, not as a milestone of its own.
     sees what you do, can be hit, and is not there to serve you when they have run.
     They run out at the door and walk back round their block when it is over. (At
     closing time they are gone, as they were: who goes home, and where, is 1.6.)
-  - 0.3c `feat(people): a driver gets out`: every traffic car has a driver and a
-    fare is a passenger; take a car and its driver is put out on the street and
-    walks away, the person R6 will have you pull out.
+  - 0.3c ✅ `feat(people): a driver gets out`: every traffic car has a driver and a
+    fare is a passenger; take a car and its driver is put out at their door and
+    runs off round the block beside them (out of town, as far as there is ground:
+    to the edge of the water or of a bridge), the person R6 will have you pull out.
+    A fare gets out of the taxi's back door, on the kerb side.
 - R6 `feat(vehicles): doors`: pull the driver out (who may fight, flee or lock up);
   locked cars, broken windows, alarms. It comes after 0.3 because it is that shape's
-  first user: today the driver is deleted with the car (decision 9).
+  first user (decision 9). Since 0.3c the driver is put out at their door when you
+  take the car; R6 makes that a pull through the door, and what they do about it.
 - R7 `feat(buildings): homes`: a home of your own; homes you can break into.
 - R8 `feat(world): street life`: more building variety and street props.
 

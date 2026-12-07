@@ -12,7 +12,8 @@ extends Node3D
 ## wanted, chases: straight at them across open ground, or along the streets when a
 ## building is in the way. Close enough for long enough, they make the arrest; from
 ## three stars they get rough first. Backup officers (spawned out of sight) go home
-## once the chase is over. A clerk has a place of their own (`post`), behind a shop's
+## once the chase is over; so does the driver of a car the player takes, once nobody
+## can see them (`backup`: not from here). A clerk has a place of their own (`post`), behind a shop's
 ## counter: they stand there, run out at the door from trouble in the shop, and when
 ## it is over walk back round their own block and in again.
 
@@ -147,7 +148,8 @@ const PLANS_A_FRAME := 1
 static var _plans_frame := -1
 static var _plans := 0
 
-## Sent for a chase, and gone again when it is over and nobody is looking.
+## Not one of the people who live here (sent for a chase; put out of a car): gone
+## once they are walking and nobody can see them.
 var backup := false
 var _grab := 0.0
 var _route: Array[Vector3] = []
@@ -617,8 +619,11 @@ func _footing(p: Vector3) -> float:
 	return hit["position"].y if not hit.is_empty() else NAN
 
 
-## Back to a sidewalk loop: the block they ended up next to, from its nearest corner.
-## (Walking follows everything, in every role: this is how anything else ends.)
+## Back to a sidewalk loop: the block they ended up next to, along the side of it they
+## are beside, on to the corner at its end the way they were going. (So that turning
+## back, to run from something, is back along that side: the corner nearest them could
+## be round the block's corner, the way to it through the block.) Walking follows
+## everything, in every role: this is how anything else ends.
 func _back_to_walking() -> void:
 	go("walk")
 	_abroad = _out_of_town()
@@ -628,11 +633,14 @@ func _back_to_walking() -> void:
 	block = Vector2i(floori(position.x / cell), floori(position.z / cell)).clamp(
 			Vector2i.ZERO, Vector2i(int(_cfg.get("blocks_x", 3)) - 1, int(_cfg.get("blocks_z", 3)) - 1))
 	_ring = _ring_points(block)
-	var best := 0
+	var side := 0
+	var side_gap := INF
 	for i in 4:
-		if _ring[i].distance_to(position) < _ring[best].distance_to(position):
-			best = i
-	_index = best
+		var gap := _flat(position, _on_line(position, _ring[i], _ring[(i + 1) % 4]))
+		if gap < side_gap:
+			side = i
+			side_gap = gap
+	_index = (side + 1) % 4 if direction == 1 else side
 	if posted():
 		_turn_home()
 
@@ -671,6 +679,8 @@ func _process(delta: float) -> void:
 		_check_timer = 0.5
 		var camera := get_viewport().get_camera_3d()
 		visible = camera == null or camera.global_position.distance_to(global_position) < SLEEP_DISTANCE or is_crossing() or state != "walk"
+		if not visible and (backup or _abroad):
+			_out_of_sight(camera)
 	if not visible:
 		return
 	if state != "walk" and _brawl(delta):
@@ -692,6 +702,7 @@ func _process(delta: float) -> void:
 	else:
 		target = _ring[_index]
 
+	var was := position
 	var pace := speed * (3.2 if state == "flee" else 1.0)
 	_body.animate(pace, delta)
 	var to_target := target - position
@@ -726,13 +737,30 @@ func _process(delta: float) -> void:
 		position += to_target.normalized() * step
 		rotation.y = atan2(-to_target.x, -to_target.z)
 	position.y = CityBuilder.ground_height(_cfg, position)
-	# (Left out of town, by a chase or a fight or a throw, the way home is over the
-	# ground that is there, not at the height of the city's streets.)
+	# (Left out of town, by a chase or a fight or a throw or a car, the way home is over
+	# the ground that is there, not at the height of the city's streets; and where it is
+	# over water, or off the side of a bridge, it ends at the edge.)
 	if _abroad:
 		var ground := _footing(position)
-		if not is_nan(ground):
+		if is_nan(ground):
+			position = was
+		else:
 			position.y = ground
 		_abroad = _out_of_town()
+
+
+## Walking where nobody can see them, someone who is not from here is gone; someone
+## from here who was out of town (a fare let out in a village, a fight that went up
+## the road) is back in it, at the corner they were walking to (of the block nearest
+## where they were: on the town's edge), unless someone can see that corner.
+func _out_of_sight(camera: Camera3D) -> void:
+	if backup:
+		queue_free()
+		return
+	if camera.global_position.distance_to(_ring[_index]) < SLEEP_DISTANCE:
+		return
+	position = _ring[_index]
+	_abroad = false
 
 
 ## Is this person outside the city? (Where its edge is, is asked for once.)

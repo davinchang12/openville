@@ -626,6 +626,30 @@ func _add_cop(block: Vector2i, backup: bool) -> Node3D:
 	return cop
 
 
+## The driver of a car the player takes, put out on the road at their door (`spot`: the
+## car's place; the door on the side away from the kerb they drive by, any side of a
+## scooter), at the height of what is under them there (a road, a bridge's deck, the
+## ground; over water, the car's). Not one of the people who live here: once nobody
+## can see them they are gone (`backup`), however far from town. An officer comes
+## after whoever took their car; anyone else runs from them (along the side of the
+## block they are beside; out of town, towards it as far as there is ground), and
+## then walks on.
+func put_out(driver: Dictionary, spot: Transform3D, from: Node3D) -> Node3D:
+	var door: Vector3 = spot.origin - spot.basis.x * 1.4 * _driving_side()
+	if driver["role"] == &"officer":
+		return spawn_cop_at(door)  # (as anyone sent for a chase: out of `_cop_rng`)
+	var someone: Node3D = PersonScript.new()
+	someone.setup(driver["role"], region.get("city", {}), Vector2i.ZERO, 0, 1, driver["look"])
+	someone.backup = true
+	someone.fighter = driver["fighter"]
+	npc_root.add_child(someone)
+	var ground: float = someone._footing(door)
+	someone.global_position = Vector3(door.x, door.y if is_nan(ground) else ground, door.z)
+	someone._back_to_walking()
+	someone.flee(from.global_position)
+	return someone
+
+
 ## Backup on foot, arriving from a block corner a couple of blocks from where the player was
 ## last seen, out of the camera's view.
 func spawn_backup_cop(near: Vector3) -> Node3D:
