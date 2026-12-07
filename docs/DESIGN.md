@@ -70,9 +70,9 @@ core/
   humanoid.gd      people with walking/sitting/riding/carrying poses
   world_item.gd    behaviour for every item, driven by tags
   vehicle.gd       arcade driving from JSON stats
-  lanes.gd         where wheels go: junctions joined by one-way lanes, built from the streets and the roads between towns, which meet at the city's gates
+  lanes.gd         where wheels go: junctions joined by one-way lanes, built from the streets and the roads between towns, which meet at the city's gates; and the shortest way along them to anywhere
   traffic.gd       city traffic: spawning cars, which lane a car takes at a junction, traffic lights, red-light tickets; at a gate, cars change places with the roads' one for one (one out when the streets are full, then one in)
-  traffic_car.gd   one traffic car, in the streets or between towns: drives its lane, asks its traffic for the next, brakes, can be taken over; the lane under its wheels says whether it stops for lights and follows the road's surface
+  traffic_car.gd   one traffic car, in the streets or between towns: drives its lane, asks its traffic for the next, brakes, can be taken over; the lane under its wheels says whether it stops for lights and follows the road's surface. A patrol car is one of these: on a chase it takes the shortest way to you, out of town too, stops where the lanes lead no nearer, and drives home afterwards
   minimap.gd       rotating minimap with blips
   world_gen.gd     deterministic island: height, ground color, vegetation, map picture
   road_network.gd  towns, villages and the graded roads between them (bridges flagged)

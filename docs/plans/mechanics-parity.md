@@ -201,7 +201,7 @@ is what decides whether the shape is right. The number is the PR that builds it.
 | Shape | The one question it answers | First user | Replaces |
 |---|---|---|---|
 | **Nearby** (0.1 ✅) | who is near this point, or along this line? | witnesses, traffic braking, R5's run-over lookup, a blast, a punch | going through every car and every person, per traffic car per frame. (The glow focus still goes through its list: one asker a step is cheaper that way, measured.) |
-| **Ways** (0.2a ✅ on foot, 0.2b ✅ to 0.2d ✅ on wheels, 0.2e to come) | how do I get from here to there, on foot or on wheels? | an officer going round water (left open by R4) | grid maths that only works on the 3×3 city |
+| **Ways** (0.2a ✅ on foot, 0.2b ✅ to 0.2e ✅ on wheels) | how do I get from here to there, on foot or on wheels? | an officer going round water (left open by R4) | grid maths that only works on the 3×3 city |
 | **Actor** (0.3) | what is this person doing, and what may they do next? | the driver R6 pulls out of a car, who then walks away | separate scripts for pedestrian, officer, clerk; a carjacked driver who is deleted with the car |
 | **Hit volumes** (2.1) | what did this ray or blow touch? | a pistol shot | distance checks against people with no body |
 | **Description** (3.2) | what do the police know about who they are after? | losing a star by changing shirt unseen | police who always know where you are once seen |
@@ -261,8 +261,11 @@ thing that needs it, not as a milestone of its own.
     lights or follows the road's surface. The streets never hold more than the region
     asks for: cars change places one for one, a car out through the gate and then a car
     in, so there are as many cars around you as before.
-  - 0.2e `feat(police): a patrol car leaves town`: a patrol car follows you out of
-    town by route.
+  - 0.2e ✅ `feat(police): a patrol car leaves town`: the lanes say which way is
+    shortest to anywhere (`toward`, `metres_to`), and a patrol car on a chase takes
+    it: out through the gate and up the road after you, round in the road when you
+    are behind it. Where the lanes lead no nearer it stops and the officers go on on
+    foot. The chase over, it drives home.
 
   (People walking in the towns come with 1.6, which decides who is where.)
 - 0.3 `feat(people): one kind of person`: pedestrian, officer, clerk, driver and
