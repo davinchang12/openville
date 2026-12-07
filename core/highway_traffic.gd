@@ -1,15 +1,15 @@
 extends Node3D
 ## Traffic on the roads between towns. A handful of cars live near the player: they appear
-## out on the roads a little way off, drive the region's side of the road, pick a road at
-## every town, and are dropped once far away. Near Bayport's edge, cars heading into the
+## out on the roads a little way off, drive the lanes of those roads (core/lanes.gd), pick
+## a road at every town, and are dropped once far away. Near Bayport's edge, cars heading into the
 ## city turn back if the player could see them, and quietly leave otherwise.
 ##
 ## Region settings ("world.traffic"): count, speed [min, max] in m/s. Vehicle models come
 ## from the city's "traffic.vehicles".
 
 const HighwayCar := preload("res://core/highway_car.gd")
+const Lanes := preload("res://core/lanes.gd")
 
-const LANE_OFFSET := 2.25
 const SPAWN_MIN := 150.0
 const SPAWN_MAX := 350.0
 const DESPAWN := 480.0
@@ -20,15 +20,15 @@ var gen: RefCounted
 var count := 0
 var speed := Vector2(13, 18)
 var vehicle_ids: Array = []
-var side := 1.0
 var rng := RandomNumberGenerator.new()
+## Where wheels go (core/lanes.gd): this traffic drives the roads between towns.
+var lanes: RefCounted
 
-var _lanes: Dictionary = {}  # Vector2i(edge, forward) -> PackedVector3Array
 var _timer := 0.0
-var _gate_count := 0
 
 
-func setup(p_gen: RefCounted, region: Dictionary) -> void:
+func setup(p_gen: RefCounted, region: Dictionary, p_lanes: RefCounted) -> void:
+	lanes = p_lanes
 	gen = p_gen
 	network = gen.roads
 	var settings: Dictionary = region.get("world", {}).get("traffic", {})
@@ -36,9 +36,7 @@ func setup(p_gen: RefCounted, region: Dictionary) -> void:
 	var s: Array = settings.get("speed", [13, 18])
 	speed = Vector2(float(s[0]), float(s[1]))
 	vehicle_ids = region.get("traffic", {}).get("vehicles", [])
-	side = -1.0 if String(region.get("driving_side", "right")) == "left" else 1.0
 	rng.seed = int(region.get("world", {}).get("seed", 1)) + 313
-	_gate_count = network.nodes.size() - network.settlements.size()
 
 
 func cars() -> Array[Node]:
@@ -51,46 +49,15 @@ func ground(x: float, z: float) -> float:
 	return road if road != INF else gen.height(x, z)
 
 
-## Lane center points for driving a road in one direction, on the region's side.
-func lane_points(edge: int, forward: bool) -> PackedVector3Array:
-	var key := Vector2i(edge, 1 if forward else 0)
-	if _lanes.has(key):
-		return _lanes[key]
-	var points: PackedVector3Array = network.edges[edge]["points"].duplicate()
-	if not forward:
-		points.reverse()
-	var lane := PackedVector3Array()
-	lane.resize(points.size())
-	for k in points.size():
-		var before := points[maxi(k - 1, 0)]
-		var after := points[mini(k + 1, points.size() - 1)]
-		var dir := Vector3(after.x - before.x, 0, after.z - before.z).normalized()
-		lane[k] = points[k] + Vector3(-dir.z, 0, dir.x) * LANE_OFFSET * side
-	_lanes[key] = lane
-	return lane
-
-
-## Where to go at the end of a road: another road out of the node it reached, or back the
-## way it came at a dead end. {} means the car leaves (it drove into the city).
-func next_road(edge: int, forward: bool, pos: Vector3) -> Dictionary:
-	var e: Dictionary = network.edges[edge]
-	var node: int = e["b"] if forward else e["a"]
-	if node < _gate_count:
-		var player := _player_position()
-		if player.distance_to(pos) > 120.0:
-			return {}
-		return {"edge": edge, "forward": not forward}
-	var options: Array[Dictionary] = []
-	for i in network.edges.size():
-		if i == edge:
-			continue
-		var other: Dictionary = network.edges[i]
-		if other["a"] == node:
-			options.append({"edge": i, "forward": true})
-		elif other["b"] == node:
-			options.append({"edge": i, "forward": false})
+## The lane a car takes when the one it is on ends: another road out of the town it has
+## reached, or back the way it came at a dead end. At a gate of the city it turns back if
+## the player could see it, and otherwise leaves (-1).
+func next_lane(lane: int, from: Vector3, _toward := Vector3.INF) -> int:
+	if lanes.places[lanes.to[lane]] == Lanes.GATE:
+		return lanes.back(lane) if _player_position().distance_to(from) <= 120.0 else -1
+	var options: PackedInt32Array = lanes.after(lane)
 	if options.is_empty():
-		return {"edge": edge, "forward": not forward}
+		return lanes.back(lane)
 	return options[rng.randi() % options.size()]
 
 
@@ -116,24 +83,24 @@ func _process(delta: float) -> void:
 func spawn_near(pos: Vector3, min_distance: float, max_distance: float) -> Node3D:
 	if vehicle_ids.is_empty():
 		return null
-	var spots: Array[Vector3i] = []  # edge, forward, index
-	for edge in network.edges.size():
-		for forward in [true, false]:
-			var lane := lane_points(edge, forward)
-			for k in range(2, lane.size() - 2, 3):
-				var d := lane[k].distance_to(pos)
-				if d >= min_distance and d <= max_distance and _clear(lane[k]):
-					spots.append(Vector3i(edge, 1 if forward else 0, k))
+	var spots: Array[Vector2i] = []  # lane, the point of it
+	for lane in lanes.from.size():
+		if lanes.kinds[lane] != Lanes.ROAD:
+			continue
+		var line: PackedVector3Array = lanes.lines[lane]
+		for k in range(2, line.size() - 2, 3):
+			var d := line[k].distance_to(pos)
+			if d >= min_distance and d <= max_distance and _clear(line[k]):
+				spots.append(Vector2i(lane, k))
 	if spots.is_empty():
 		return null
-	var spot: Vector3i = spots[rng.randi() % spots.size()]
+	var spot: Vector2i = spots[rng.randi() % spots.size()]
 	var vehicle_id := String(vehicle_ids[rng.randi() % vehicle_ids.size()])
 	var def: Dictionary = Content.vehicles.get(vehicle_id, {})
 	if def.is_empty():
 		return null
-	var lane := lane_points(spot.x, spot.y == 1)
 	var car: Node3D = HighwayCar.new()
-	car.setup_route(self, vehicle_id, def, spot.x, spot.y == 1, spot.z + 1, lane[spot.z], rng.randf_range(speed.x, speed.y))
+	car.setup(self, vehicle_id, def, spot.x, spot.y + 1, lanes.lines[spot.x][spot.y], rng.randf_range(speed.x, speed.y))
 	add_child(car)
 	return car
 
