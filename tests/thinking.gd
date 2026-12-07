@@ -1,8 +1,11 @@
 extends SceneTree
 ## What everyone's thinking costs: the own step of every traffic car, every car between
 ## towns, every person and the player, timed inside the frames of the running game and
-## added up by kind. After them, what every other script took in the same step and the
-## same frame, so the report adds up to all the scripting there is.
+## added up by kind. After them, how long the engine took to step every other node in
+## the same step and the same frame: the other scripts (parked cars, lamps, the screen)
+## and the engine's own nodes (sounds, the camera's arm, rain). That line is a ceiling on
+## the rest of the scripting, not a count of it: it has engine work in it, and it leaves
+## out what scripts do outside their steps (drawing the minimap, timers, input).
 ##
 ## Beside it, in the same frames, a fixed piece of work (the yardstick: 5,000 square
 ## roots), because how the game is run sets how fast the machine runs it, and so does how
@@ -18,7 +21,9 @@ extends SceneTree
 ## streets (patrol cars come on top), --road-cars for between the towns, --people for
 ## people on foot (only those near the camera are awake; the report says how many were),
 ## --region as in the game. The second line above is the population the plan budgets for:
-## 40 vehicles and about 60 people awake.
+## up to 40 vehicles (cars between towns come and go, so 37 to 40 at a time) and about 60
+## people awake. Hands off while it runs: the player stands where the game starts, and a
+## person the game itself stops (a fare waiting at the curb) would be stepped all the same.
 ##
 ## Headless numbers are not what a player pays: with --headless the process sleeps most
 ## of each frame and everything reads about twice as slow, and with --fixed-fps as well
@@ -26,34 +31,34 @@ extends SceneTree
 ## engine's own monitors (Performance.TIME_PROCESS and TIME_PHYSICS_PROCESS) a check on
 ## these: they give the worst step of the last second, not the usual one.
 
-const WARM_UP := 600  # steps before the first round: the cars between towns arrive one a second
+const WARM_UP := 600  # steps before the first round (cars between towns arrive one a second, ten by then)
 const ROUNDS := 3
 const ROUND_STEPS := 600
 const YARDSTICK := 5000
 
 var _main: Node
 var _player: Node3D
-var _held := {}  # node -> true: its own step is turned off and called from here
 var _step := 0
 var _frames := 0
 var _usec := {"cars": 0, "road_cars": 0, "player": 0, "people": 0, "asleep": 0, "yardstick": 0, "other_steps": 0, "other_frames": 0}
 var _count := {"cars": 0, "road_cars": 0, "people": 0, "asleep": 0}
-var _worst := 0  # the dearest single step of everyone together
-var _last: Last
-var _step_done := 0  # when this step's thinking (and the yardstick) ended
-var _frame_done := 0
+var _worst := 0  # the dearest single step of the cars and the player together
+var _since := 0  # when the engine began stepping the nodes, this step or this frame
 
 
-## Stepped after every other node: from the end of our own work to here is every other
-## script's step.
-class Last extends Node:
+## Stepped before every other node, and again after them all: between the two is the
+## engine stepping everything this tool does not step by hand. (Not from the end of our
+## own work: between the step's signal and the nodes the engine tells every node we moved
+## that it has moved, which in the game happens after the nodes and in nobody's time.)
+class Edge extends Node:
 	var tool: SceneTree
+	var last := false
 
 	func _physics_process(_delta: float) -> void:
-		tool._others(&"other_steps", tool._step_done)
+		tool._edge(last, &"other_steps")
 
 	func _process(_delta: float) -> void:
-		tool._others(&"other_frames", tool._frame_done)
+		tool._edge(last, &"other_frames")
 
 
 func _initialize() -> void:
@@ -86,11 +91,13 @@ func _run() -> void:
 	root.add_child(_main)
 	_player = _main.player
 	_player.set_physics_process(false)
-	_last = Last.new()
-	_last.tool = self
-	_last.process_physics_priority = 1 << 20
-	_last.process_priority = 1 << 20
-	root.add_child(_last)
+	for last in [false, true]:
+		var edge := Edge.new()
+		edge.tool = self
+		edge.last = last
+		edge.process_physics_priority = (1 << 20) if last else -(1 << 20)
+		edge.process_priority = edge.process_physics_priority
+		root.add_child(edge)
 	physics_frame.connect(_on_step)
 	process_frame.connect(_on_frame)
 	print("THINKING %s, %s. Microseconds, each kind's own steps added up." % [
@@ -119,7 +126,6 @@ func _on_step() -> void:
 	for i in YARDSTICK:
 		x += sqrt(float(i))
 	var t4 := Time.get_ticks_usec()
-	_step_done = t4
 	if not measured:
 		return
 	_usec["cars"] += t1 - t0
@@ -139,9 +145,8 @@ func _on_frame() -> void:
 	for person in get_nodes_in_group(&"npc"):
 		if person.is_queued_for_deletion():
 			continue
-		if not _held.has(person):
-			_held[person] = true
-			person.set_process(false)
+		if person.is_processing():
+			person.set_process(false)  # (again if the game turned it back on: never stepped twice)
 		var t0 := Time.get_ticks_usec()
 		person._process(delta)
 		var kind := "people" if person.visible else "asleep"
@@ -150,12 +155,13 @@ func _on_frame() -> void:
 			_count[kind] += 1
 	if measured:
 		_frames += 1
-	_frame_done = Time.get_ticks_usec()
 
 
-func _others(key: StringName, since: int) -> void:
-	if _step > WARM_UP:
-		_usec[key] += Time.get_ticks_usec() - since
+func _edge(last: bool, key: StringName) -> void:
+	if not last:
+		_since = Time.get_ticks_usec()
+	elif _step > WARM_UP:
+		_usec[key] += Time.get_ticks_usec() - _since
 
 
 ## Steps every car of a group, and says how many there were.
@@ -164,8 +170,7 @@ func _each(group: StringName, delta: float) -> int:
 	for node in get_nodes_in_group(group):
 		if node.is_queued_for_deletion():
 			continue
-		if not _held.has(node):
-			_held[node] = true
+		if node.is_physics_processing():
 			node.set_physics_process(false)
 		node._physics_process(delta)
 		n += 1
@@ -185,7 +190,7 @@ func _report(round: int) -> void:
 	_kind("people awake", "people", frames, "frame")
 	_kind("asleep      ", "asleep", frames, "frame")
 	print("  the player                  %6.0f a step" % (_usec["player"] / steps))
-	print("  every other script          %6.0f a step and %.0f a frame (not thinking: parked cars, lamps, the screen)" % [_usec["other_steps"] / steps, _usec["other_frames"] / frames])
+	print("  every other node            %6.0f a step and %.0f a frame (other scripts and the engine's own: a ceiling, see above)" % [_usec["other_steps"] / steps, _usec["other_frames"] / frames])
 	for key in _usec:
 		_usec[key] = 0
 	for key in _count:

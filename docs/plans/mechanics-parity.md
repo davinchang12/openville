@@ -536,27 +536,33 @@ One of these is an honest blank: nobody has yet weighed the web build. The first
 that touches it fills it in.
 
 **How the times are taken.** In the game in its window, on the machine it is built on
-(newer and faster than the MacBook Air M1), alone, by `tests/thinking.gd`: everyone's
-own step timed inside the game's frames, and beside them in the same frames a fixed
-piece of work, the yardstick. How the game is run sets how fast the machine runs it:
-the same yardstick takes 82 µs with the frames run back to back (`--headless
---fixed-fps 60`), 180 µs in the window, and 425 µs headless at the clock's pace, where
-the process sleeps most of each frame. Until 0.2c the times here were taken that last
-way and read twice what a player pays (150 and 200 µs, 1.25 ms). Even in the window
-the machine runs faster the more the game has to do (the yardstick is 140 µs with the
-population at parity), so a time is only compared with one taken the same way.
+(newer and faster than the MacBook Air M1), alone, with a fixed piece of work, the
+yardstick, timed in the same frames. Everyone's thinking is what `tests/thinking.gd`
+prints: each car's, each person's and the player's own step, timed inside the game's
+frames. The player's step on foot and a driven car's (held at 3 m/s) were taken the
+same way, once, by hand for 0.2c: the tool does not drive. How the game is run sets
+how fast the machine runs it: the same yardstick takes 82 µs with the frames run back
+to back (`--headless --fixed-fps 60`), 180 µs in the window, and 425 µs headless at
+the clock's pace, where the process sleeps most of each frame. Until 0.2c the times
+here were taken that last way and read twice what a player pays (150 and 200 µs,
+1.25 ms). Even in the window the machine runs faster the more the game has to do (the
+yardstick is 140 µs with the population at parity), so a time is only compared with
+one taken the same way.
 
 The budgets are for the MacBook Air M1, and **nobody has run the tool on one**. By
-published single-core scores it is about 1.6 times slower than the machine above (not
-measured here), so a time above counts for about 1.6 times as much against its budget.
-Whoever has one: `godot --path . -s tests/thinking.gd -- --cars=26 --road-cars=12
---people=150` prints the lines the table needs.
+published single-core scores it is about 1.6 times slower than the machine above, so a
+time above counts for about 1.6 times as much against its budget. That is an estimate
+twice over: the scores are not this work, and whether an M1 Air also speeds up as the
+game gets busier is not known. Whoever has one: `godot --path . -s tests/thinking.gd
+-- --cars=26 --road-cars=12 --people=150` prints the thinking line the table needs.
 
 **The thinking budget at parity**, measured in 0.2c by putting that population in (28
-cars in the streets, 9 to 12 between towns, 150 people of whom 53 to 61 awake): 1.2 ms.
-A car in the streets costs 21 µs a step, a car between towns 24, a person awake 5, the
-player 50. Times 1.6 that is at the line for the M1 Air, with nothing to spare. Every
-other script together (parked cars, lamps, the screen) takes 0.35 ms more.
+cars in the streets, 9 to 12 between towns as they come and go, 150 people of whom 53
+to 61 awake): 1.2 ms. A car in the streets costs 21 µs a step, a car between towns 24,
+a person awake 5, the player 50; a full 40 and 60 would be about 1.25 ms. Times 1.6
+that is at the line for the M1 Air, with nothing to spare. The engine's stepping of
+every other node (the other scripts, and its own: sounds, the camera) takes 0.25 ms
+more, which is a ceiling on the rest of the scripting and not a count of it.
 
 Line 0.1 gave 40, 60 and 16 µs a head and 2.9 ms at parity, and from that "a car has
 to cost half before there are twice as many". Those were headless times, and the
