@@ -37,6 +37,7 @@ const GasStationsScript := preload("res://core/gas_stations.gd")
 const PierBuilder := preload("res://core/pier_builder.gd")
 const WaterScript := preload("res://core/water.gd")
 const Ways := preload("res://core/ways.gd")
+const Lanes := preload("res://core/lanes.gd")
 
 const DEFAULT_REGION := "bayport"
 const RESPAWN_SECONDS := 45.0
@@ -66,6 +67,8 @@ var phone: Control
 var world_gen: RefCounted
 ## Where someone on foot can go (core/ways.gd): streets, roads between towns, bridges, pier.
 var ways_on_foot: RefCounted
+## Where wheels go (core/lanes.gd): the lanes of the streets and of the roads between towns.
+var lanes: RefCounted
 var terrain: Node3D
 ## Towns and villages outside the city (null without a world).
 var settlements: Node3D
@@ -109,6 +112,8 @@ func _ready() -> void:
 	_build_shop_doors()
 	if region.has("world"):
 		_build_world()
+	if lanes == null:
+		lanes = Lanes.on_wheels(city_cfg, null, _driving_side())
 	ways_on_foot = Ways.on_foot(city_cfg, world_gen, pier.get_meta("start") if pier else Vector3.INF, pier.get_meta("end") if pier else Vector3.INF)
 
 	dynamic_root = Node3D.new()
@@ -152,7 +157,7 @@ func _ready() -> void:
 	traffic = TrafficScript.new()
 	traffic.name = "Traffic"
 	add_child(traffic)
-	traffic.setup(region)
+	traffic.setup(region, lanes)
 
 	minimap = MinimapScript.new()
 	minimap.name = "Minimap"
@@ -255,6 +260,11 @@ func _setup_environment() -> void:
 	weather.setup(day_night, region)
 
 
+## +1 where the region drives on the right, -1 on the left.
+func _driving_side() -> float:
+	return -1.0 if String(region.get("driving_side", "right")) == "left" else 1.0
+
+
 ## The island around the city: terrain streaming in around the player, and the sea.
 func _build_world() -> void:
 	world_gen = WorldGen.new(region["world"], CityBuilder.footprint(city_cfg), CityBuilder.gates(city_cfg))
@@ -270,6 +280,18 @@ func _build_world() -> void:
 		bridges = BridgeBuilder.build(world_gen.roads, world_gen)
 		if bridges:
 			add_child(bridges)
+		var world_cfg: Dictionary = region["world"]
+		settlements = SettlementBuilder.build(world_gen.roads, city_cfg.get("buildings", {}),
+			world_cfg.get("settlements", {}).get("town_vendors", []), int(world_cfg.get("seed", 1)))
+		add_child(settlements)
+		gas_stations = GasStationsScript.new()
+		add_child(gas_stations)
+		gas_stations.setup(world_gen.roads, world_gen, region)
+		lanes = Lanes.on_wheels(city_cfg, world_gen.roads, _driving_side())
+		highway = HighwayTrafficScript.new()
+		highway.name = "HighwayTraffic"
+		add_child(highway)
+		highway.setup(world_gen, region, lanes)
 	# A pier where the city meets the sea, with a boat moored at the end.
 	for gate in CityBuilder.gates(city_cfg):
 		var out: Vector2 = gate["pos"] + gate["dir"] * 160.0
@@ -278,17 +300,6 @@ func _build_world() -> void:
 			if pier:
 				add_child(pier)
 				break
-		var world_cfg: Dictionary = region["world"]
-		settlements = SettlementBuilder.build(world_gen.roads, city_cfg.get("buildings", {}),
-			world_cfg.get("settlements", {}).get("town_vendors", []), int(world_cfg.get("seed", 1)))
-		add_child(settlements)
-		gas_stations = GasStationsScript.new()
-		add_child(gas_stations)
-		gas_stations.setup(world_gen.roads, world_gen, region)
-		highway = HighwayTrafficScript.new()
-		highway.name = "HighwayTraffic"
-		add_child(highway)
-		highway.setup(world_gen, region)
 	water = WaterScript.new()
 	water.name = "Sea"
 	add_child(water)

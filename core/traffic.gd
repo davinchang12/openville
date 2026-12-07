@@ -1,7 +1,7 @@
 extends Node3D
-## City traffic: cars follow lanes along the road grid and pick a random way at every
-## intersection. They keep to the region's driving side, slow down for turns and brake for
-## anything in front of them. Walk up to one and press E to take it over.
+## City traffic: cars follow the lanes of the streets (core/lanes.gd) and pick a random
+## way at every intersection. They keep to the region's driving side, slow down for turns
+## and brake for anything in front of them. Walk up to one and press E to take it over.
 ##
 ## Region settings ("traffic"): count, vehicles (vehicle ids), speed [min, max] in m/s.
 ## Every intersection has traffic lights; region "traffic_light_compliance" (0..1) is the
@@ -12,8 +12,8 @@ const CYCLE := [["z", "green", 10.0], ["z", "yellow", 2.0], ["", "red", 1.0], ["
 
 const TrafficCar := preload("res://core/traffic_car.gd")
 const MeshBatcher := preload("res://core/mesh_batcher.gd")
+const Lanes := preload("res://core/lanes.gd")
 
-const LANE_OFFSET := 2.8
 const RESPAWN_SECONDS := 8.0
 
 var cfg: Dictionary = {}
@@ -24,6 +24,8 @@ var cell := 52.0
 var road := 12.0
 var side := 1.0  # +1 drive on the right, -1 on the left
 var rng := RandomNumberGenerator.new()
+## Where wheels go (core/lanes.gd): this traffic drives the streets.
+var lanes: RefCounted
 
 var _respawn_timer := 0.0
 var compliance := 1.0
@@ -31,7 +33,8 @@ var signal_time := 0.0
 var _lamps: Dictionary = {}  # "z_red" -> StandardMaterial3D
 
 
-func setup(region: Dictionary) -> void:
+func setup(region: Dictionary, p_lanes: RefCounted) -> void:
+	lanes = p_lanes
 	cfg = region.get("city", {})
 	settings = region.get("traffic", {})
 	blocks_x = int(cfg.get("blocks_x", 3))
@@ -114,100 +117,65 @@ func _build_traffic_lights() -> void:
 	add_child(body)
 	var pole_mat := Materials.get_material(Color("3a3d42"), "metal")
 	var housing_mat := Materials.get_material(Color("1c1d20"), "plastic")
-	for ix in blocks_x + 1:
-		for iz in blocks_z + 1:
-			var n := Vector2i(ix, iz)
-			for m in neighbors(n):
-				var d := (node_position(n) - node_position(m)).normalized()  # direction of travel
-				var axis := "x" if absf(d.x) > 0.5 else "z"
-				var right := Vector3(-d.z, 0, d.x) * side
-				var corner := node_position(n) - d * (road * 0.5 + 0.8) + right * (road * 0.5 + 0.8)
-				corner.y = 0.15
-				var basis := Basis(Vector3.UP, atan2(d.x, d.z))  # local -Z faces the cars
-				var at := func(local: Vector3) -> Vector3: return corner + basis * local
-				batch.add("cylinder", Transform3D(basis.scaled(Vector3(0.14, 3.2, 0.14)), at.call(Vector3(0, 1.6, 0))), pole_mat)
-				batch.add("box", Transform3D(basis.scaled(Vector3(0.36, 1.0, 0.3)), at.call(Vector3(0, 3.5, 0))), housing_mat)
-				var colors := ["red", "yellow", "green"]
-				for k in 3:
-					batch.add("sphere", Transform3D(basis.scaled(Vector3(0.22, 0.22, 0.1)), at.call(Vector3(0, 3.82 - k * 0.31, -0.16))), _lamp(axis, colors[k]))
-				var shape := CollisionShape3D.new()
-				var box := BoxShape3D.new()
-				box.size = Vector3(0.2, 3.2, 0.2)
-				shape.shape = box
-				shape.position = corner + Vector3(0, 1.6, 0)
-				body.add_child(shape)
+	for lane in lanes.from.size():
+		if lanes.kinds[lane] != Lanes.STREET:
+			continue
+		# The lane that arrives here is the other way along the one that leaves.
+		var here: Vector3 = lanes.junctions[lanes.from[lane]]
+		var d: Vector3 = (here - lanes.junctions[lanes.to[lane]]).normalized()  # direction of travel
+		var axis := "x" if absf(d.x) > 0.5 else "z"
+		var right := Vector3(-d.z, 0, d.x) * side
+		var corner := here - d * (road * 0.5 + 0.8) + right * (road * 0.5 + 0.8)
+		corner.y = 0.15
+		var basis := Basis(Vector3.UP, atan2(d.x, d.z))  # local -Z faces the cars
+		var at := func(local: Vector3) -> Vector3: return corner + basis * local
+		batch.add("cylinder", Transform3D(basis.scaled(Vector3(0.14, 3.2, 0.14)), at.call(Vector3(0, 1.6, 0))), pole_mat)
+		batch.add("box", Transform3D(basis.scaled(Vector3(0.36, 1.0, 0.3)), at.call(Vector3(0, 3.5, 0))), housing_mat)
+		var colors := ["red", "yellow", "green"]
+		for k in 3:
+			batch.add("sphere", Transform3D(basis.scaled(Vector3(0.22, 0.22, 0.1)), at.call(Vector3(0, 3.82 - k * 0.31, -0.16))), _lamp(axis, colors[k]))
+		var shape := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(0.2, 3.2, 0.2)
+		shape.shape = box
+		shape.position = corner + Vector3(0, 1.6, 0)
+		body.add_child(shape)
 	add_child(batch.build("TrafficLights"))
 
 
-# --- Road grid --------------------------------------------------------------------------
+# --- Which way at a junction ------------------------------------------------------------
 
-func node_position(n: Vector2i) -> Vector3:
-	return Vector3(n.x * cell, 0, n.y * cell)
-
-
-func neighbors(n: Vector2i) -> Array[Vector2i]:
-	var out: Array[Vector2i] = []
-	for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-		var m: Vector2i = n + d
-		if m.x >= 0 and m.y >= 0 and m.x <= blocks_x and m.y <= blocks_z:
-			out.append(m)
-	return out
+## The lane a car takes when the one it is on ends. toward: where it is trying to get to
+## (a patrol car on a chase), or Vector3.INF for wherever the road leads.
+func next_lane(lane: int, _from: Vector3, toward := Vector3.INF) -> int:
+	return pick_next(lane) if toward == Vector3.INF else pick_toward(lane, toward)
 
 
-func lane_offset(dir: Vector3) -> Vector3:
-	return Vector3(-dir.z, 0, dir.x) * LANE_OFFSET * side
+func pick_next(lane: int) -> int:
+	var options: PackedInt32Array = lanes.after(lane)
+	if options.is_empty():
+		options.append(lanes.back(lane))  # a dead end: back the way it came
+	return options[rng.randi() % options.size()]
 
 
-## Start and end of the lane from intersection a to b (stopping short of both junctions).
-func lane(a: Vector2i, b: Vector2i) -> Array[Vector3]:
-	var pa := node_position(a)
-	var pb := node_position(b)
-	var dir := (pb - pa).normalized()
-	var off := lane_offset(dir)
-	var margin := road * 0.5 + 1.0
-	return [pa + dir * margin + off, pb - dir * margin + off]
-
-
-## Points that take a car through intersection b, from road a->b onto road b->c.
-func turn_points(a: Vector2i, b: Vector2i, c: Vector2i) -> Array[Vector3]:
-	var p0: Vector3 = lane(a, b)[1]
-	var p2: Vector3 = lane(b, c)[0]
-	var d1 := (node_position(b) - node_position(a)).normalized()
-	var d2 := (node_position(c) - node_position(b)).normalized()
-	var control: Vector3
-	if d1.dot(d2) > 0.9:
-		control = (p0 + p2) * 0.5
-	elif d1.dot(d2) < -0.9:
-		control = node_position(b) + d1 * road * 0.4  # U-turn at a dead end
-	else:
-		control = node_position(b) + lane_offset(d1) + lane_offset(d2)
-	var points: Array[Vector3] = []
-	for k in range(1, 7):
-		var t := k / 6.0
-		points.append(p0.lerp(control, t).lerp(control.lerp(p2, t), t))
-	return points
-
-
-## The next intersection that gets closest to a target (a patrol car on a chase).
-func pick_toward(previous: Vector2i, current: Vector2i, target: Vector3) -> Vector2i:
-	var options := neighbors(current)
-	if options.size() > 1:
-		options.erase(previous)
-	var best: Vector2i = options[0]
-	for n in options:
-		if node_position(n).distance_to(target) < node_position(best).distance_to(target):
-			best = n
+## The lane whose far end gets closest to a target (a patrol car on a chase).
+func pick_toward(lane: int, target: Vector3) -> int:
+	var options: PackedInt32Array = lanes.after(lane)
+	if options.is_empty():
+		return lanes.back(lane)
+	var best := options[0]
+	for next in options:
+		if _end(next).distance_to(target) < _end(best).distance_to(target):
+			best = next
 	# Turning back is fine when the target is behind us.
-	if node_position(previous).distance_to(target) + cell * 0.5 < node_position(best).distance_to(target):
-		best = previous
+	if lanes.junctions[lanes.from[lane]].distance_to(target) + cell * 0.5 < _end(best).distance_to(target):
+		best = lanes.back(lane)
 	return best
 
 
-func pick_next(previous: Vector2i, current: Vector2i) -> Vector2i:
-	var options := neighbors(current)
-	if options.size() > 1:
-		options.erase(previous)
-	return options[rng.randi() % options.size()]
+## The junction a lane arrives at.
+func _end(lane: int) -> Vector3:
+	return lanes.junctions[lanes.to[lane]]
 
 
 # --- Cars -------------------------------------------------------------------------------
@@ -221,22 +189,30 @@ func spawn_car(avoid: Vector3, only_id := "") -> Node3D:
 	if def.is_empty():
 		return null
 	for attempt in 20:
-		var a := Vector2i(rng.randi_range(0, blocks_x), rng.randi_range(0, blocks_z))
-		var b: Vector2i = neighbors(a)[rng.randi() % neighbors(a).size()]
-		var ends := lane(a, b)
+		var across := rng.randi_range(0, blocks_x)
+		var down := rng.randi_range(0, blocks_z)
+		var out: PackedInt32Array = lanes.leaving(lanes.corner(across, down))
+		var lane := out[rng.randi() % out.size()]
+		var line: PackedVector3Array = lanes.lines[lane]
 		var t := rng.randf_range(0.1, 0.8)
-		var pos: Vector3 = ends[0].lerp(ends[1], t)
+		var pos: Vector3 = line[0].lerp(line[1], t)
 		if avoid != Vector3.INF and pos.distance_to(avoid) < 35.0:
 			continue
 		if _occupied(pos):
 			continue
 		var speeds: Array = settings.get("speed", [7, 11])
 		var car: Node3D = TrafficCar.new()
-		car.setup(self, vehicle_id, def, a, b, pos, rng.randf_range(float(speeds[0]), float(speeds[1])))
+		car.setup(self, vehicle_id, def, lane, 1, pos, rng.randf_range(float(speeds[0]), float(speeds[1])))
 		car.runs_reds = not car.police and rng.randf() > compliance
 		add_child(car)
 		return car
 	return null
+
+
+## Takes a car off the road (one with no lane to go on to).
+func retire(car: Node) -> void:
+	car.remove_from_group("traffic")
+	car.queue_free()
 
 
 # --- Red-light tickets --------------------------------------------------------------------

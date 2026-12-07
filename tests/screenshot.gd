@@ -598,7 +598,12 @@ func _world_shots(main: Node) -> void:
 	# 10b: leaving Bayport: the city street runs out onto the highway.
 	var exit: PackedVector3Array = net.edges[0]["points"]
 	var gate: Vector3 = exit[0]
-	var out_dir := (exit[6] - gate).normalized()
+	# From the middle of the street that runs to the gate. (The road bends as soon as it is
+	# out of the city: back along the road's own line is inside the buildings, behind
+	# their occluders, where the street and the ground are not drawn.)
+	var middle: Vector2 = gen.city_rect.get_center()
+	var out_dir := Vector3(gate.x - middle.x, 0, gate.z - middle.y)
+	out_dir = (Vector3(signf(out_dir.x), 0, 0) if absf(out_dir.x) > absf(out_dir.z) else Vector3(0, 0, signf(out_dir.z)))
 	main.terrain.build_near_now(gate)
 	cam.global_position = gate - out_dir * 30.0 + Vector3(0, 6.0, 0)
 	cam.look_at(gate + out_dir * 80.0)
@@ -606,7 +611,7 @@ func _world_shots(main: Node) -> void:
 	await _shot("10b_city_exit")
 	# 10d: traffic on the highway, seen from the roadside.
 	if main.highway:
-		var lane: PackedVector3Array = main.highway.lane_points(1, true)
+		var lane: PackedVector3Array = main.lanes.lines[main.lanes.along_road(1, true)]
 		var stand: Vector3 = lane[mini(40, lane.size() - 1)]
 		main.player.global_position = stand + Vector3(0, 1, 0)
 		main.terrain.build_near_now(stand)
@@ -737,6 +742,29 @@ func _world_shots(main: Node) -> void:
 			main.player.global_position = before
 			main.player.velocity = Vector3.ZERO
 			await _wait(5)
+	# 10k: the lanes, drawn on the ground from straight above the west gate: the streets'
+	# lanes with the turns out of one of them, and the lanes of the road that ends there.
+	if main.lanes:
+		var lanes: RefCounted = main.lanes
+		var drawn := Node3D.new()
+		main.add_child(drawn)
+		# (The gate a road reaches: where that road's lane into the city ends.)
+		var gate_at: Vector3 = lanes.junctions[lanes.to[lanes.along_road(0, false)]]
+		for lane in lanes.from.size():
+			# (One colour for each way along a road.)
+			var there: bool = lane < lanes.back(lane)
+			drawn.add_child(_ribbon(lanes.lines[lane], 0.7, Color("ff9d2e") if there else Color("35d6ff"), true))
+		var arriving: int = lanes.between(lanes.corner(0, 1), lanes.corner(0, 2))
+		for next in lanes.after(arriving):
+			var through := PackedVector3Array([lanes.lines[arriving][1]])
+			through.append_array(lanes.turn(arriving, next))
+			drawn.add_child(_ribbon(through, 0.35, Color.WHITE, false))
+		main.terrain.build_near_now(gate_at)
+		cam.global_position = Vector3(-10.0, 92.0, gate_at.z)
+		cam.look_at(Vector3(-10.0, 0.0, gate_at.z), Vector3(0, 0, -1))
+		await _wait(10)
+		await _shot("10k_lanes")
+		drawn.queue_free()
 	# 10g-h: the boat at the pier, then out on the sea.
 	if main.pier:
 		var boat: Node3D = null
@@ -845,3 +873,30 @@ func _find_beach(gen) -> Vector3:
 			break
 		last = p
 	return Vector3(last.x, gen.height(last.x, last.y), last.y)
+
+
+## A line of points as a flat strip just above the ground, with an arrowhead at its end.
+func _ribbon(points: PackedVector3Array, width: float, colour: Color, arrow: bool) -> MeshInstance3D:
+	var mesh := ImmediateMesh.new()
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = colour
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.no_depth_test = true
+	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES, mat)
+	var lift := Vector3(0, 0.3, 0)
+	var along := Vector3.FORWARD
+	for k in points.size() - 1:
+		along = ((points[k + 1] - points[k]) * Vector3(1, 0, 1)).normalized()
+		var half := along.cross(Vector3.UP) * width * 0.5
+		for corner: Vector3 in [points[k] - half, points[k] + half, points[k + 1] + half, points[k] - half, points[k + 1] + half, points[k + 1] - half]:
+			mesh.surface_add_vertex(corner + lift)
+	if arrow:
+		var tip: Vector3 = points[points.size() - 1]
+		var barb := along.cross(Vector3.UP) * width * 1.6
+		for corner: Vector3 in [tip + along * width * 3.0, tip + barb, tip - barb]:
+			mesh.surface_add_vertex(corner + lift)
+	mesh.surface_end()
+	var strip := MeshInstance3D.new()
+	strip.mesh = mesh
+	return strip

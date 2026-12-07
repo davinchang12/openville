@@ -1,6 +1,7 @@
 extends AnimatableBody3D
-## One car in city traffic. It follows waypoints planned by core/traffic.gd, eases its speed
-## toward a target (slower in turns, zero when something is in the way) and can be taken over.
+## One car in traffic. It drives one lane at a time (core/lanes.gd), asks its traffic which
+## lane comes next when that one ends, eases its speed toward a target (slower in turns,
+## zero when something is in the way) and can be taken over.
 
 const Humanoid := preload("res://core/humanoid.gd")
 const VehicleLights := preload("res://core/vehicle_lights.gd")
@@ -15,14 +16,18 @@ var speed := 0.0
 ## Some drivers ignore red lights (region "traffic_light_compliance").
 var runs_reds := false
 
-var _previous: Vector2i
-var _current: Vector2i  # the intersection we are driving toward
+var lanes: RefCounted
+## The lane it is on (or, once the way through the next junction is planned, the lane
+## after that), and the first of that lane's points not planned yet.
+var _lane := -1
+var _index := 0
+## The points planned ahead, and for each whether it is part of a turn.
 var _waypoints: Array[Vector3] = []
 var _turning: Array[bool] = []
 var _stuck := 0.0
 var _impatient := 0.0
 ## The group of cars it shares the road with (a highway car's is its own).
-var _among: StringName = &"traffic"
+var _among := &"traffic"
 var _blocked_by_player := 0.0
 var _complain_cooldown := 0.0
 var _stunned := 0.0
@@ -42,6 +47,8 @@ var _flashers: Array[MeshInstance3D] = []
 var _flash_time := 0.0
 var _ran_reds_before := false
 const CHASE_CRUISE := 15.0
+## How many of a lane's points are planned at a time.
+const AHEAD := 6
 const DEPLOY_RANGE := 18.0
 const DEPLOY_EVERY := 20.0
 var _reach := AABB()
@@ -50,15 +57,18 @@ var _reach_radius := 0.0
 var people_examined := 0
 
 
-func setup(p_traffic: Node, p_vehicle_id: String, p_def: Dictionary, from: Vector2i, to: Vector2i, pos: Vector3, p_cruise: float) -> void:
+## Call before adding the car to the tree. lane: the lane it starts on. index: the point
+## of that lane to drive toward first. pos: where on the lane it starts.
+func setup(p_traffic: Node, p_vehicle_id: String, p_def: Dictionary, lane: int, index: int, pos: Vector3, p_cruise: float) -> void:
 	traffic = p_traffic
+	lanes = traffic.lanes
 	vehicle_id = p_vehicle_id
 	def = p_def
 	cruise = p_cruise
 	speed = cruise * 0.6
-	_previous = from
-	_current = to
-	add_to_group("traffic")
+	_lane = lane
+	_index = index
+	add_to_group(_among)
 	add_to_group("interactable")
 	collision_layer = 4
 	collision_mask = 0
@@ -89,7 +99,8 @@ func setup(p_traffic: Node, p_vehicle_id: String, p_def: Dictionary, from: Vecto
 		_engine.autoplay = true
 		add_child(_engine)
 	position = pos
-	_start(from, to, pos)
+	look_at_direction(lanes.lines[lane][index] - pos)
+	_plan_lane()
 	if def.get("police", false):
 		_make_patrol()
 
@@ -118,13 +129,6 @@ func _make_patrol() -> void:
 		_flashers.append(flash)
 
 
-## First waypoint: the end of the lane we start on. Highway cars plan their own route.
-func _start(from: Vector2i, to: Vector2i, pos: Vector3) -> void:
-	var ends: Array[Vector3] = traffic.lane(from, to)
-	_push(ends[1], false)
-	look_at_direction(ends[1] - pos)
-
-
 func look_at_direction(dir: Vector3) -> void:
 	if dir.length() > 0.01:
 		rotation.y = atan2(-dir.x, -dir.z)
@@ -146,7 +150,7 @@ func interact(player: Node) -> void:
 	# Leave the world before the replacement appears: for one physics step the two would
 	# overlap, and the drivable car could be pushed down through the road.
 	var spot := global_transform
-	remove_from_group("traffic")
+	remove_from_group(_among)
 	remove_from_group("interactable")
 	get_parent().remove_child(self)
 	queue_free()
@@ -160,14 +164,29 @@ func _push(point: Vector3, turning: bool) -> void:
 	_turning.append(turning)
 
 
+## Plans further ahead: the next stretch of its lane, or, where the lane ends, the way
+## through the junction and onto the lane its traffic picks. A car whose traffic has no
+## lane for it (a road into the city, a street that ends) is taken off the road.
 func _plan_next() -> void:
-	var next: Vector2i = traffic.pick_toward(_previous, _current, _wanted.target()) if _chasing() else traffic.pick_next(_previous, _current)
-	for p in traffic.turn_points(_previous, _current, next):
-		_push(p, true)
-	var ends: Array[Vector3] = traffic.lane(_current, next)
-	_push(ends[1], false)
-	_previous = _current
-	_current = next
+	if _index >= lanes.lines[_lane].size():
+		var next: int = traffic.next_lane(_lane, global_position, _wanted.target() if _chasing() else Vector3.INF)
+		if next < 0:
+			traffic.retire(self)
+			return
+		for p in lanes.turn(_lane, next):
+			_push(p, true)
+		_lane = next
+		_index = 1
+	_plan_lane()
+
+
+## The next few points of its lane.
+func _plan_lane() -> void:
+	var line: PackedVector3Array = lanes.lines[_lane]
+	var stop := mini(_index + AHEAD, line.size())
+	for k in range(_index, stop):
+		_push(line[k], false)
+	_index = stop
 
 
 func _chasing() -> bool:
@@ -222,6 +241,8 @@ func _physics_process(delta: float) -> void:
 		return
 	if _waypoints.size() < 3:
 		_plan_next()
+		if _waypoints.is_empty():
+			return  # (taken off the road)
 	var target := _waypoints[0]
 	var to_target := target - global_position
 	to_target.y = 0.0
@@ -324,8 +345,8 @@ func _upcoming_turn() -> int:
 func _red_light_ahead(distance_to_stop_line: float) -> bool:
 	if runs_reds or _turning[0] or _turning.size() < 2 or not _turning[1]:
 		return false
-	# The light that counts is the one for the way we are driving now. (_previous and
-	# _current already describe the road after this junction.)
+	# The light that counts is the one for the way we are driving now. (_lane is already
+	# the lane after this junction.)
 	var to_line := _waypoints[0] - global_position
 	var axis := "x" if absf(to_line.x) > absf(to_line.z) else "z"
 	var state: String = traffic.signal_for(axis)
