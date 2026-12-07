@@ -3,10 +3,11 @@ extends Node3D
 ## way at every intersection. They keep to the region's driving side, slow down for turns
 ## and brake for anything in front of them. Walk up to one and press E to take it over.
 ##
-## The streets hold as many cars as the region asks for. A car that comes in through a
-## gate from the roads between towns becomes one of them, and while there is one too many
-## the next car to reach a way out takes it, and becomes the other traffic's. There is
-## room for `ROOM` too many: after that, cars are not let in until one has left.
+## The streets hold at least as many cars as the region asks for (a new one is put down
+## while there are fewer) and at most `ROOM` more. A car that comes in through a gate from
+## the roads between towns becomes one of them; while there is one too many, the next car
+## to reach a way out takes it and becomes the other traffic's; with `ROOM` too many, no
+## car is let in until one has left. `excess()` is the one count all three go by.
 ##
 ## Region settings ("traffic"): count, vehicles (vehicle ids), speed [min, max] in m/s.
 ## Every intersection has traffic lights; region "traffic_light_compliance" (0..1) is the
@@ -77,8 +78,9 @@ func _process(delta: float) -> void:
 	signal_time += delta
 	_update_lamps()
 	_check_red_light(delta)
-	# Keep the street busy: replace cars the player has taken.
-	if cars().size() - patrol_cars().size() >= int(settings.get("count", 0)):
+	# Keep the street busy: replace cars the player has taken. (By the same count the
+	# gates go by: a car already on its way in is one that needs no replacing.)
+	if excess() >= 0:
 		_respawn_timer = RESPAWN_SECONDS
 		return
 	_respawn_timer -= delta

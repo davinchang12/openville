@@ -51,24 +51,24 @@ func cars() -> Array[Node]:
 	return get_tree().get_nodes_in_group(CARS)
 
 
-## Height under a car: the road surface (bridge decks included), else the ground. In the
-## city that is the street, which lies on top of the flattened land and not at its level.
+## Height under a car: the road surface (bridge decks included), else the ground.
 func ground(x: float, z: float) -> float:
 	var road: float = network.road_height(x, z)
-	if road != INF:
-		return road
-	return 0.0 if gen.city_rect.has_point(Vector2(x, z)) else gen.height(x, z)
+	return road if road != INF else gen.height(x, z)
 
 
-## The lane a car takes when the one it is on ends: another road out of the town it has
-## reached, or back the way it came at a dead end. At a gate of the city the lane on is
-## the street in; with no room in the streets (or no street out to that gate) it turns
-## back if the player could see it, and otherwise leaves (-1).
+## The lane a car takes when the road it is on ends: any other road out of the town or
+## gate it has reached, and at a gate the street in as well, while the streets have room.
+## With no lane on, back the way it came; but at a gate of the city it turns back only if
+## the player could see it, and otherwise leaves (-1).
 func next_lane(lane: int, from: Vector3, _toward := Vector3.INF, _staying := false) -> int:
-	var options: PackedInt32Array = lanes.after(lane)
-	if lanes.places[lanes.to[lane]] == Lanes.GATE and (options.is_empty() or beyond == null or not beyond.room()):
-		return lanes.back(lane) if _player_position().distance_to(from) <= 120.0 else -1
+	var options := PackedInt32Array()
+	for next in lanes.after(lane):
+		if lanes.kinds[next] == DRIVES or (beyond != null and beyond.room()):
+			options.append(next)
 	if options.is_empty():
+		if lanes.places[lanes.to[lane]] == Lanes.GATE and _player_position().distance_to(from) > 120.0:
+			return -1
 		return lanes.back(lane)
 	return options[rng.randi() % options.size()]
 

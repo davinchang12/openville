@@ -33,8 +33,9 @@ const TOWN := 2
 var junctions := PackedVector3Array()
 var places := PackedByteArray()
 ## For each lane: the junction it leaves, the one it arrives at, its kind, and its points.
-## A street's lane stops short of both junctions; a road's runs the whole way, and ends
-## beside the junction, not on it.
+## A street's lane stops short of the corners it runs between (and runs right up to a
+## gate, where nothing is crossed); a road's runs the whole way, and ends beside the
+## junction, not on it.
 var from := PackedInt32Array()
 var to := PackedInt32Array()
 var kinds := PackedByteArray()
@@ -124,10 +125,11 @@ func after(lane: int) -> PackedInt32Array:
 
 ## The points that take a car from the end of one lane through the junction onto the
 ## next, ending on the next lane's first point. In the streets a curve; on a road, where
-## the lanes run into the junction, just that point. Through a gate of the city, none: the
-## road runs on as the street, and the car drives from the one lane onto the other.
+## the lanes run into the junction, just that point. Through a gate of the city, between
+## a road and the street, none: the road runs on as the street, and the car drives from
+## the one lane onto the other. (From one road onto another at a gate is a turn like any.)
 func turn(lane: int, next: int) -> PackedVector3Array:
-	if places[to[lane]] == GATE and next != _back[lane]:
+	if places[to[lane]] == GATE and kinds[next] != kinds[lane]:
 		return PackedVector3Array()
 	var line := lines[lane]
 	var p0 := line[line.size() - 1]

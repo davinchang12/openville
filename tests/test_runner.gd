@@ -9,11 +9,31 @@ const VehicleStrikeScript := preload("res://core/vehicle_strike.gd")
 
 var _failures := 0
 var _main: Node
+var _script_errors := ScriptErrors.new()
+
+
+## What scripts raised while the run went. A script that raises an error carries on with
+## a default value (false, 0, null), and the checks around it can pass all the same: a
+## car that asked a traffic with no lights for its light drove exactly as before.
+class ScriptErrors extends Logger:
+	var count := 0
+	var first: Array[String] = []
+	var _lock := Mutex.new()
+
+	func _log_error(_function: String, file: String, line: int, code: String, _rationale: String, _editor_notify: bool, error_type: int, _script_backtraces: Array) -> void:
+		if error_type != ERROR_TYPE_SCRIPT:
+			return
+		_lock.lock()
+		count += 1
+		if first.size() < 5:
+			first.append("%s:%d %s" % [file, line, code])
+		_lock.unlock()
 
 
 func _ready() -> void:
 	# A save file of this run's own: not the player's slot, nor another run's.
 	GameState.save_path = "user://saves/test_%d.json" % OS.get_process_id()
+	OS.add_logger(_script_errors)
 	_run.call_deferred()
 
 
@@ -531,6 +551,43 @@ func _run() -> void:
 	traffic_lanes.rng.state = ln_city_rng
 	ln_stuck.remove_from_group("interactable")
 	check(ln_no_way == -1 and ln_only_back == ln_ab and ln_stuck.is_queued_for_deletion() and not ln_stuck.is_in_group("traffic"), "where a street ends a car comes back the way it came, and where there is no lane back it is taken off the road")
+	# A gate two roads reach (Bayport has none): from one road onto the other is a turn as
+	# at a town, and only between a road and the street is there none. A car there takes
+	# the other road or the street in, and with the streets full the other road.
+	var fk: RefCounted = LanesScript.new()
+	var fk_corner: int = fk.add_junction(Vector3(0, 0, 0), LanesScript.CORNER)
+	var fk_gate: int = fk.add_junction(Vector3(-46, 0, 0), LanesScript.GATE)
+	var fk_north: int = fk.add_junction(Vector3(-200, 0, -80), LanesScript.TOWN)
+	var fk_south: int = fk.add_junction(Vector3(-200, 0, 80), LanesScript.TOWN)
+	var fk_from_north: int = fk.add_lane(fk_north, fk_gate, LanesScript.ROAD, PackedVector3Array([Vector3(-198, 0, -78), Vector3(-54, 0, 2.25), Vector3(-46, 0, 2.25)]))
+	var fk_to_north: int = fk.add_lane(fk_gate, fk_north, LanesScript.ROAD, PackedVector3Array([Vector3(-46, 0, -2.25), Vector3(-54, 0, -2.25), Vector3(-198, 0, -82)]))
+	fk.pair(fk_from_north, fk_to_north)
+	var fk_to_south: int = fk.add_lane(fk_gate, fk_south, LanesScript.ROAD, PackedVector3Array([Vector3(-46, 0, -2.25), Vector3(-54, 0, -2.25), Vector3(-202, 0, 78)]))
+	var fk_from_south: int = fk.add_lane(fk_south, fk_gate, LanesScript.ROAD, PackedVector3Array([Vector3(-198, 0, 82), Vector3(-54, 0, 2.25), Vector3(-46, 0, 2.25)]))
+	fk.pair(fk_to_south, fk_from_south)
+	var fk_out: int = fk.add_lane(fk_corner, fk_gate, LanesScript.STREET, PackedVector3Array([Vector3(-7, 0, -2.8), Vector3(-46, 0, -2.8)]))
+	var fk_in: int = fk.add_lane(fk_gate, fk_corner, LanesScript.STREET, PackedVector3Array([Vector3(-46, 0, 2.8), Vector3(-7, 0, 2.8)]))
+	fk.pair(fk_out, fk_in)
+	var fk_turns: bool = fk.turn(fk_from_north, fk_to_south) == PackedVector3Array([fk.lines[fk_to_south][0]]) and fk.turn(fk_from_north, fk_to_north) == PackedVector3Array([fk.lines[fk_to_north][0]])
+	var fk_runs_on: bool = fk.turn(fk_from_north, fk_in).is_empty() and fk.turn(fk_out, fk_to_south).is_empty()
+	var fk_rng: int = highway.rng.state
+	var fk_asked: int = int(traffic_lanes.settings["count"])
+	var fk_here: int = traffic_lanes.excess() + fk_asked
+	highway.lanes = fk
+	var fk_with_room := {}
+	var fk_full := {}
+	for i in 200:
+		traffic_lanes.settings["count"] = fk_here
+		fk_with_room[highway.next_lane(fk_from_north, Vector3(-50, 0, 2))] = true
+		traffic_lanes.settings["count"] = fk_here - traffic_lanes.ROOM
+		fk_full[highway.next_lane(fk_from_north, Vector3(-50, 0, 2))] = true
+	highway.lanes = lanes
+	highway.rng.state = fk_rng
+	traffic_lanes.settings["count"] = fk_asked
+	var fk_with_room_keys: Array = fk_with_room.keys()
+	fk_with_room_keys.sort()
+	check(fk_turns and fk_runs_on and fk_with_room_keys == [fk_to_south, fk_in] and fk_full.keys() == [fk_to_south],
+			"at a gate two roads reach, from one road onto the other is a turn and onto the street is none; a car takes either, and with the streets full the other road (%s, %s)" % [fk_with_room_keys, fk_full.keys()])
 	# What a car plans: the end of its lane, the turn, the lane after.
 	var ln_car: Node3D = load("res://core/traffic_car.gd").new()
 	ln_car.setup(traffic_lanes, "base.hatchback", Content.vehicles["base.hatchback"], ln_from_west, 1, lanes.lines[ln_from_west][0], 9.0)
@@ -699,8 +756,6 @@ func _run() -> void:
 			car._lane = gt_was_on
 			break
 	check(gt_counts_as == [gt_counts + 1, gt_counts - 1], "the streets count their own cars that are staying: not a patrol car, and not a car that has taken the way out (%d; %s with a patrol car as any other car, and with a car on the way out)" % [gt_counts, gt_counts_as])
-	check(highway.ground(gt_at_corner.x + gt_dir.x * 20.0, gt_at_corner.z + gt_dir.z * 20.0) == 0.0 and absf(highway.ground(gt_at_gate.x + gt_dir.x * 12.0, gt_at_gate.z + gt_dir.z * 12.0) - net.road_height(gt_at_gate.x + gt_dir.x * 12.0, gt_at_gate.z + gt_dir.z * 12.0)) < 0.001,
-			"under a car the ground inside the gate is the street, not the land the city is built on (%.2f, and that land %.2f)" % [highway.ground(gt_at_corner.x + gt_dir.x * 20.0, gt_at_corner.z + gt_dir.z * 20.0), gen.height(gt_at_corner.x + gt_dir.x * 20.0, gt_at_corner.z + gt_dir.z * 20.0)])
 	# A car driven through, by hand: no other car near the gate to look out for (they are
 	# taken out of the group that is looked out for, and put back after), you far up the
 	# road, and the lights red for the street out.
@@ -726,6 +781,8 @@ func _run() -> void:
 	gt_comer.set_physics_process(false)  # (after it is in the tree: entering turns it on)
 	var gt_on_the_road: bool = gt_comer.traffic == highway and gt_comer._on_road and gt_comer.is_in_group("highway_traffic") and not gt_comer.is_in_group("traffic") and gt_comer.is_in_group("on_wheels")
 	var gt_counted := -99  # what the streets hold once it has planned its way in, still on the road
+	var gt_roads_said := 0  # the roads' dice once they have sent it in
+	var gt_replaced := 0
 	var gt_came_in := []
 	var gt_waited := -1.0
 	for i in 1500:
@@ -733,6 +790,19 @@ func _run() -> void:
 		gt_comer._physics_process(1.0 / 60.0)
 		if gt_counted == -99 and gt_comer._lane == gt_in and gt_comer.traffic == highway:
 			gt_counted = traffic_lanes.excess()
+			gt_roads_said = highway.rng.state
+			# One car short but for the one coming: the streets put no new car down for it.
+			var gt_theirs: Array = traffic_lanes.cars()
+			traffic_lanes.settings["count"] += gt_counted
+			traffic_lanes._respawn_timer = 0.0
+			traffic_lanes._process(0.1)
+			traffic_lanes.signal_time = gt_red
+			traffic_lanes.settings["count"] -= gt_counted
+			for car in traffic_lanes.cars():
+				if not gt_theirs.has(car):
+					gt_replaced += 1
+					car.remove_from_group("interactable")
+					traffic_lanes.retire(car)
 		if gt_came_in.is_empty() and gt_comer._under == gt_in:
 			gt_came_in = [gt_comer.traffic == traffic_lanes, gt_comer.is_in_group("traffic"), not gt_comer.is_in_group("highway_traffic"), gt_comer.is_in_group("on_wheels"),
 					gt_comer.cruise >= float(gt_city_speeds[0]) and gt_comer.cruise <= float(gt_city_speeds[1]), not gt_comer._on_road, gt_comer.global_position.y == 0.0 and gt_comer.rotation.x == 0.0,
@@ -749,11 +819,14 @@ func _run() -> void:
 		if gt_comer._under != gt_in:
 			break
 	var gt_drove_on: bool = lanes.from[gt_comer._under] == gt_corner and gt_comer._under != gt_out and lanes.kinds[gt_comer._under] == LanesScript.STREET and gt_comer.global_position.y == 0.0
+	var gt_streets_say: bool = highway.rng.state == gt_roads_said
 	gt_comer.remove_from_group("interactable")
 	traffic_lanes.retire(gt_comer)
 	check(gt_on_the_road and gt_counted == gt_excess + 1 and gt_came_in == [true, true, true, true, true, true, true, true, true],
 			"a car that drives in at the gate is the streets' car from the gate on: theirs to count (and counted from when it plans its way in), at a speed of theirs, level on the street (%s; counted %d for %d)" % [gt_came_in, gt_counted, gt_excess + 1])
 	check(gt_waits_on and gt_waited > 0.5 and gt_waited < 3.0 and gt_drove_on, "it stops for the red light at the first corner, and drives on into the streets on green (stopped %.1f m short of the lane's end)" % gt_waited)
+	check(gt_streets_say, "where it goes from the street in is the streets' to say, though it is asked while the car is still on the road: the roads throw no dice for it")
+	check(gt_replaced == 0, "and a car on its way in is not replaced before it arrives: the streets put down no new car for the one they are short of (%d)" % gt_replaced)
 	# Out: from the street out onto the road, with the light at the corner behind it red.
 	traffic_lanes.signal_time = gt_red
 	var gt_goer: Node3D = gt_car_script.new()
@@ -828,6 +901,38 @@ func _run() -> void:
 	check(gt_sees_out and gt_clear_out and gt_sees_in and gt_clear_in, "a car brakes for the car ahead of it across the gate, whichever traffic each belongs to (going out %s, coming in %s)" % [gt_sees_out, gt_sees_in])
 	check(gt_no_place and gt_place, "and the roads put no new car down within 30 m of one of the streets' (%s with one at the gate, %s with none)" % [not gt_no_place, gt_place])
 	check(gt_level, "a car that comes in off a slope is put level on the street as the streets take it over")
+	# Turned away: the streets full and you by the gate. The car turns round at the gate
+	# and drives back up the road, the roads' car all the way.
+	traffic_lanes.settings["count"] = traffic_lanes.excess() + gt_asked - traffic_lanes.ROOM
+	var gt_you: Vector3 = player.global_position
+	player.global_position = gt_at_gate + gt_right * 14.0 + Vector3(0, 1, 0)
+	var gt_turner: Node3D = gt_car_script.new()
+	gt_turner.setup(highway, "base.hatchback", gt_def, ln_to_gate, gt_road_line.size() - 3, gt_road_line[gt_road_line.size() - 4], 15.0)
+	highway.add_child(gt_turner)
+	gt_turner.set_physics_process(false)
+	gt_turner.speed = 12.0
+	var gt_turned := false
+	var gt_strayed := 0
+	var gt_turn_speed := 99.0
+	for i in 1500:
+		Nearby._forget()
+		gt_turner._physics_process(1.0 / 60.0)
+		if gt_turner.is_queued_for_deletion():
+			break
+		if gt_turner.traffic != highway or lanes.kinds[gt_turner._under] != LanesScript.ROAD or not gt_turner.is_in_group("highway_traffic"):
+			gt_strayed += 1
+		gt_turn_speed = minf(gt_turn_speed, gt_turner.speed)
+		if gt_turner._under == gt_from_gate and _flat_distance(gt_turner.global_position, gt_at_gate) > 25.0:
+			gt_turned = true
+			break
+	var gt_turner_side: float = (gt_turner.global_position - gt_at_gate).dot(gt_right)
+	var gt_turner_out: float = (gt_turner.global_position - gt_at_gate).dot(gt_dir)
+	var gt_still_there: bool = not gt_turner.is_queued_for_deletion()
+	gt_turner.remove_from_group("interactable")
+	highway.retire(gt_turner)
+	player.global_position = gt_you
+	check(gt_turned and gt_still_there and gt_strayed == 0 and gt_turn_speed < 6.0 and gt_turner_side > 0.8 and gt_turner_out > 20.0,
+			"with the streets full and you at the gate, a car turns round there and drives back up the road on its right, slowing for the turn (down to %.1f m/s; %.1f m up the road, %.1f m to the right; %d steps off the roads)" % [gt_turn_speed, gt_turner_out, gt_turner_side, gt_strayed])
 	traffic_lanes.settings["count"] = gt_asked
 	traffic_lanes.rng.state = gt_rng
 	highway.rng.state = gt_road_rng
@@ -908,27 +1013,31 @@ func _run() -> void:
 	await frames(150)
 	var hw_moved := 0
 	for car in hw_starts:
-		if is_instance_valid(car) and car.is_inside_tree() and lanes.kinds[car._lane] != LanesScript.ROAD:
-			hw_moved += 1  # (gone in through the gate: as far along as a road goes)
-			hw_right += 1
-		elif is_instance_valid(car) and car.is_inside_tree():
-			var p: Vector3 = car.global_position
+		if not (is_instance_valid(car) and car.is_inside_tree()):
+			continue
+		var p: Vector3 = car.global_position
+		var lane_side := 0.0
+		if lanes.kinds[car._under] == LanesScript.ROAD:
 			var forward: Vector3 = -car.global_transform.basis.z
 			var right := Vector3(-forward.z, 0, forward.x).normalized()
-			var lane_side := 0.0
-			var lane: PackedVector3Array = lanes.lines[car._lane]
+			var lane: PackedVector3Array = lanes.lines[car._under]
 			var nearest := 0
 			for k in lane.size():
 				if lane[k].distance_to(p) < lane[nearest].distance_to(p):
 					nearest = k
-			var road: Vector2i = _road_of(lanes, net, car._lane)
+			var road: Vector2i = _road_of(lanes, net, car._under)
 			var road_pts: PackedVector3Array = net.edges[road.x]["points"]
 			var road_k := nearest if road.y == 1 else road_pts.size() - 1 - nearest
 			lane_side = (p - road_pts[road_k]).dot(right)
-			if lane_side > 0.8:
-				hw_right += 1
-			if p.distance_to(hw_starts[car]) > 15.0:
-				hw_moved += 1
+		else:
+			# (Gone in through the gate: the street's middle runs from junction to junction.)
+			var street_from: Vector3 = lanes.junctions[lanes.from[car._under]]
+			var along: Vector3 = (lanes.junctions[lanes.to[car._under]] - street_from).normalized()
+			lane_side = (p - street_from).dot(Vector3(-along.z, 0, along.x))
+		if lane_side > 0.8:
+			hw_right += 1
+		if p.distance_to(hw_starts[car]) > 15.0:
+			hw_moved += 1
 	check(hw_moved >= hw_starts.size() - 1, "and make progress along them (%d/%d)" % [hw_moved, hw_starts.size()])
 	check(hw_right >= hw_starts.size() - 1, "keeping to the right-hand lane (%d/%d)" % [hw_right, hw_starts.size()])
 	var samples: Array = []
@@ -2561,7 +2670,6 @@ func _run() -> void:
 		fine_wait += 30
 	check(mini.map_texture.get_width() == mini.FINE_MAP, "the sharper island picture is built in the background (%d px, %.1f s more)" % [mini.map_texture.get_width(), fine_wait / 60.0])
 	var victim: Node3D = traffic_cars[0]
-	var victim_among: int = _main.traffic.cars().filter(func(c: Node) -> bool: return not c.police).size()
 	player.global_position = victim.global_position + Vector3(1.5, 0, 0)
 	victim.interact(player)
 	await frames(2)
@@ -2570,7 +2678,8 @@ func _run() -> void:
 	var taken_id: String = player.vehicle.vehicle_id
 	player.exit_vehicle()
 	await frames(2)
-	check(_main.traffic.cars().filter(func(c: Node) -> bool: return not c.police).size() == victim_among - 1 and not is_instance_valid(victim), "the taken car left the traffic")
+	# (The car itself, not how many are left: cars come and go through the gate meanwhile.)
+	check(not is_instance_valid(victim), "the taken car left the traffic")
 	_main.wanted.clear()
 
 	print("== Traffic lights, horns & sound ==")
@@ -2583,6 +2692,11 @@ func _run() -> void:
 	for car in get_tree().get_nodes_in_group("traffic"):
 		car.remove_from_group("traffic")
 		car.queue_free()
+	# (And the roads empty, with no new car put on them: theirs would drive in through
+	# the gate, sixteen of them in time, and wait at the held lights.)
+	_main.highway.set_process(false)
+	for car in _main.highway.cars():
+		_main.highway.retire(car)
 	var test_car: Node3D = load("res://core/traffic_car.gd").new()
 	var lane_id: int = lanes.between(lanes.corner(1, 0), lanes.corner(1, 1))
 	var lane: PackedVector3Array = lanes.lines[lane_id]
@@ -3338,6 +3452,7 @@ func _run() -> void:
 	sink_cab.repair()
 	sink_fares.cooldown = sink_fares.COOLDOWN
 	_main.traffic.set_process(true)
+	_main.highway.set_process(true)  # (held since the lights)
 	# Far from you the ground has no collision: a sinking car must still stop at the bed,
 	# and nothing may put it back on the surface.
 	player.global_position = Vector3(2.5, 0, 22) + Vector3(0, 0, -300)
@@ -4007,6 +4122,13 @@ func _run() -> void:
 	jobs.cancel()
 
 	await frames(60)
+	_finish()
+
+
+## The end of the run: no script raised an error on the way, and the result.
+func _finish() -> void:
+	check(_script_errors.count == 0, "no script raised an error in the whole run (%d%s)" % [_script_errors.count, "" if _script_errors.first.is_empty() else ": " + "; ".join(_script_errors.first)])
+	OS.remove_logger(_script_errors)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(GameState.save_path))
 	print("")
 	if _failures == 0:
@@ -4206,15 +4328,17 @@ func _shore_near(gen: RefCounted, from: Vector3) -> Vector3:
 	return best
 
 
-## For a check staged in a traffic lane: the streets' traffic stands still, no new car is
-## put on the street, and no car is left within 12 m of the spot (a patrol car is not
-## taken off the road: there would be no other). Hand what it returns to _traffic_drives_on.
+## For a check staged in a traffic lane: everyone on wheels stands still, in the streets
+## and on the roads (a car of the roads would drive in through the gate), no new car is
+## put down, and no car is left within 12 m of the spot (a patrol car is not taken off
+## the road: there would be no other). Hand what it returns to _traffic_drives_on.
 func _traffic_stands_still(spot: Vector3) -> Array:
 	var held: Array = []
 	_main.traffic.set_process(false)
-	for car in _main.traffic.cars():
+	_main.highway.set_process(false)
+	for car in get_tree().get_nodes_in_group("on_wheels"):
 		if _flat_distance(car.global_position, spot) < 12.0 and not car.police:
-			_main.traffic.retire(car)
+			car.traffic.retire(car)
 		else:
 			car.set_physics_process(false)
 			held.append(car)
@@ -4223,6 +4347,7 @@ func _traffic_stands_still(spot: Vector3) -> Array:
 
 func _traffic_drives_on(held: Array) -> void:
 	_main.traffic.set_process(true)
+	_main.highway.set_process(true)
 	for car in held:
 		if is_instance_valid(car) and not car.is_queued_for_deletion():
 			car.set_physics_process(true)
@@ -4257,7 +4382,7 @@ func _blocked_by_scan(car: Node3D) -> bool:
 	var forward: Vector3 = -car.global_transform.basis.z
 	var origin: Vector3 = car.global_position
 	var look: float = 6.0 + car.speed * 0.9
-	for other in car.traffic.cars():
+	for other in get_tree().get_nodes_in_group("on_wheels"):
 		if other != car and car._ahead(origin, forward, other.global_position, look):
 			return true
 	var p: Vector3 = _main.player.vehicle.global_position if _main.player.vehicle else _main.player.global_position

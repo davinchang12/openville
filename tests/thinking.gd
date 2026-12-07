@@ -115,10 +115,14 @@ func _on_step() -> void:
 	_step += 1
 	var measured := _step > WARM_UP
 	var delta := 1.0 / Engine.physics_ticks_per_second
+	# (Who is whose is settled before anyone is stepped: a car that drives through a gate
+	# in its step changes hands, and would be stepped again with the others.)
+	var streets := get_nodes_in_group(&"traffic")
+	var roads := get_nodes_in_group(&"highway_traffic")
 	var t0 := Time.get_ticks_usec()
-	var cars := _each(&"traffic", delta)
+	var cars := _each(streets, delta)
 	var t1 := Time.get_ticks_usec()
-	var road_cars := _each(&"highway_traffic", delta)
+	var road_cars := _each(roads, delta)
 	var t2 := Time.get_ticks_usec()
 	_player._physics_process(delta)
 	var t3 := Time.get_ticks_usec()
@@ -164,10 +168,10 @@ func _edge(last: bool, key: StringName) -> void:
 		_usec[key] += Time.get_ticks_usec() - _since
 
 
-## Steps every car of a group, and says how many there were.
-func _each(group: StringName, delta: float) -> int:
+## Steps every one of these cars, and says how many there were.
+func _each(these: Array[Node], delta: float) -> int:
 	var n := 0
-	for node in get_nodes_in_group(group):
+	for node in these:
 		if node.is_queued_for_deletion():
 			continue
 		if node.is_physics_processing():

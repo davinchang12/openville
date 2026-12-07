@@ -25,8 +25,9 @@ var speed := 0.0
 var runs_reds := false
 
 var lanes: RefCounted
-## The lane it is on (or, once the way through the next junction is planned, the lane
-## after that), and the first of that lane's points not planned yet.
+## The lane it has planned as far as: the one it is on, or one further on (the lane
+## after the next junction, and coming in through a gate the one after that), and the
+## first of that lane's points not planned yet.
 var _lane := -1
 var _index := 0
 ## The points planned ahead, and for each whether it is part of a turn and which lane it
@@ -189,11 +190,15 @@ func _now_on(lane: int) -> void:
 
 
 ## Plans further ahead: the next stretch of its lane, or, where the lane ends, the way
-## through the junction and onto the lane its traffic picks. A car whose traffic has no
-## lane for it (a road into the city, a street that ends) is taken off the road.
+## through the junction and onto the lane picked by the traffic that drives that kind of
+## lane. (Planning runs ahead of the wheels: a car coming in at a gate is still the roads'
+## when it asks where to go from the street in, and that is the streets' to say.) A car
+## with no lane to go on to (a road into a city with no room for it, a street that ends)
+## is taken off the road.
 func _plan_next() -> void:
 	if _index >= lanes.lines[_lane].size():
-		var next: int = traffic.next_lane(_lane, global_position, _wanted.target() if _chasing() else Vector3.INF, police)
+		var whose: Node = traffic if lanes.kinds[_lane] == traffic.DRIVES or traffic.beyond == null else traffic.beyond
+		var next: int = whose.next_lane(_lane, global_position, _wanted.target() if _chasing() else Vector3.INF, police)
 		if next < 0:
 			traffic.retire(self)
 			return
