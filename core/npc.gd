@@ -6,6 +6,7 @@ extends Node3D
 const Humanoid := preload("res://core/humanoid.gd")
 const CityBuilder := preload("res://core/city_builder.gd")
 const Injury := preload("res://core/injury.gd")
+const PierBuilder := preload("res://core/pier_builder.gd")
 
 const SLEEP_DISTANCE := 90.0  # Beyond this, NPCs pause and hide (a cheap level of detail).
 const CROSS_CHANCE := 0.45
@@ -318,15 +319,31 @@ func _ground_y(p: Vector3) -> float:
 
 
 ## Where someone on foot can stand at a spot: the height of the ground there (or of a
-## pier or a bridge over water), or NAN where there is only water deeper than the knees.
-## In the city this is _ground_y and costs nothing more; outside it, one height lookup,
-## and one ray only over water (is there a deck?).
+## road, a bridge or a pier), or NAN where there is only water deeper than the knees.
+## In the city this is _ground_y and costs nothing more; outside it, a look for a road
+## and one height lookup, and one ray only over water (is there a pier?).
 func _footing(p: Vector3) -> float:
 	if _world_node == null:
 		_world_node = get_tree().get_first_node_in_group("world_root")
 	var gen: RefCounted = _world_node.get("world_gen") if _world_node else null
 	if gen == null or gen.city_rect.has_point(Vector2(p.x, p.z)):
 		return _ground_y(p)
+	# On a road between towns the road is the ground: a bridge's deck, however high
+	# over the water it crosses. (Also for someone under the deck, who would be lifted
+	# onto it. Nowhere in Bayport can anyone stand under one: no deck has ground or
+	# shallows within 9 m of it more than 2.8 m below. A region with a bridge over
+	# land has to ask which level someone is on.)
+	if gen.roads:
+		var road: float = gen.roads.road_height(p.x, p.z)
+		if road != INF:
+			return road
+	# So are the pier's planks, from where they begin on the beach (the sand under
+	# them is dry for the first metres, and nobody walks there through the deck).
+	var pier: Node3D = _world_node.get("pier")
+	if pier:
+		var planks: float = PierBuilder.deck_height(pier, p.x, p.z)
+		if planks != INF:
+			return planks
 	var h: float = gen.height(p.x, p.z)
 	var sea: Node3D = _world_node.get("water")
 	if sea == null or h >= sea.level - WADE_DEPTH:

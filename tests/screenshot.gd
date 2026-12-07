@@ -674,6 +674,69 @@ func _world_shots(main: Node) -> void:
 			cam.look_at(mid)
 			await _wait(10)
 			await _shot("10f_bridge")
+	# 10j: officers on foot come round the river by the bridge (the ways on foot).
+	if main.bridges and main.get("wanted") and main.get("ways_on_foot"):
+		var road: Dictionary = net.edges[0]
+		var line: PackedVector3Array = road["points"]
+		var decks: Array[int] = []
+		for k in line.size():
+			if road["deck"][k] == 1:
+				decks.append(k)
+		if not decks.is_empty() and decks[0] > 0 and decks[-1] + 1 < line.size():
+			var near_end: Vector3 = line[decks[0] - 1]
+			var far_end: Vector3 = line[decks[-1] + 1]
+			var over := ((far_end - near_end) * Vector3(1, 0, 1)).normalized()
+			var side := Vector3(-over.z, 0, over.x)
+			var you: Vector3 = far_end + side * 14.0
+			you.y = gen.height(you.x, you.z)
+			var before: Vector3 = main.player.global_position
+			main.player.global_position = you + Vector3(0, 0.3, 0)
+			main.player.velocity = Vector3.ZERO
+			main.terrain.build_near_now(you)
+			await _wait(10)
+			# They start on the other bank, beside the water: straight at you is the river.
+			# (Nobody else comes: an arrest would end the chase before the picture.)
+			var others: Array = get_tree().get_nodes_in_group("police").filter(func(one: Node) -> bool: return one.get("backup") != null)
+			for one in others:
+				one.set_process(false)
+			main.wanted._backup_check = 100000.0
+			var officers: Array[Node3D] = []
+			for n in 3:
+				var bank: Vector3 = near_end + side * (14.0 - n * 2.0) - over * (n * 2.0)
+				bank.y = gen.height(bank.x, bank.z)
+				var officer: Node3D = main.spawn_cop_at(bank)
+				officer.global_position = bank
+				officers.append(officer)
+			main.wanted.heat = 3.0
+			main.wanted._set_stars(2)
+			for i in 2400:
+				await get_tree().physics_frame
+				if main.wanted.stars == 0 or not is_instance_valid(officers[0]):
+					print("10j: the chase ended after %d frames (stars %d, health %.0f)" % [i, main.wanted.stars, GameState.health])
+					break
+				main.wanted.unseen_time = 0.0
+				main.wanted.last_seen = you
+				var nearest := INF
+				for officer in officers:
+					nearest = minf(nearest, Vector2(officer.global_position.x - you.x, officer.global_position.z - you.z).length())
+				if nearest < 8.0:
+					break
+			# From further up the road, looking back at the bridge: they come from the left.
+			cam.global_position = you + over * 9.0 + side * 1.0 + Vector3(0, 2.6, 0)
+			cam.look_at(you - side * 7.0 - over * 6.0 + Vector3(0, 1.0, 0))
+			await _wait(2)
+			await _shot("10j_officers_bridge")
+			main.wanted.clear()
+			main.wanted._backup_check = 1.0
+			for officer in officers:
+				if is_instance_valid(officer):
+					officer.queue_free()
+			for one in others:
+				if is_instance_valid(one):
+					one.set_process(true)
+			main.player.global_position = before
+			main.player.velocity = Vector3.ZERO
+			await _wait(5)
 	# 10g-h: the boat at the pier, then out on the sea.
 	if main.pier:
 		var boat: Node3D = null

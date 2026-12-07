@@ -32,6 +32,9 @@ var carrying_job := false
 var outfit := ""
 ## The player's health; at zero they are "wasted" (see the world's wasted()).
 var health := MAX_HEALTH
+## The file the game is saved to. (The tests point it at one of their own: a run never
+## writes over the player's slot, and two runs at once do not read each other's.)
+var save_path := SAVE_PATH
 
 
 func region() -> Dictionary:
@@ -174,7 +177,7 @@ func stats_from_dict(data: Dictionary) -> void:
 
 func write_save(data: Dictionary) -> bool:
 	DirAccess.make_dir_recursive_absolute(SAVE_DIR)
-	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	var file := FileAccess.open(save_path, FileAccess.WRITE)
 	if file == null:
 		push_error("Could not write save: %s" % error_string(FileAccess.get_open_error()))
 		return false
@@ -183,13 +186,13 @@ func write_save(data: Dictionary) -> bool:
 
 
 func read_save() -> Dictionary:
-	if not FileAccess.file_exists(SAVE_PATH):
+	if not FileAccess.file_exists(save_path):
 		return {}
-	var data = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
+	var data = JSON.parse_string(FileAccess.get_file_as_string(save_path))
 	if data is Dictionary:
 		return data
 	return {}
 
 
 func has_save() -> bool:
-	return FileAccess.file_exists(SAVE_PATH)
+	return FileAccess.file_exists(save_path)
