@@ -164,7 +164,7 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | 19 | What each star sends | every star adds a kind of unit, not just a number | 3.4 to 3.7 |
 | 20 | Search and escape | a shown search you beat by hiding, swapping or respraying | 3.1, 3.2, 3.8 |
 | 23 | Handling | classes that feel different, slides, two wheels that lean | 4.1 to 4.3 |
-| 32 | Scale | a city of at least four districts, five minutes to cross on foot (1.2 km), streamed without a pause, and towns with people in them | 1.5, 1.6, 0.2 |
+| 32 | Scale | a city of at least four districts, five minutes to cross on foot (1.2 km), streamed without a pause, and towns with people in them | 1.5, 1.6, 0.2b |
 | 36 | People on the street | they have something to do and react to what they see | 6.1, 6.2 |
 | 43 | Missions | checkpoints, retry, givers, staged scenes, replay | 5.1, 5.3, 5.4, 5.11 |
 | 44 | Heists | board, two approaches, a crew with cuts, setup errands | 5.5 to 5.7 |
@@ -201,7 +201,7 @@ is what decides whether the shape is right. The number is the PR that builds it.
 | Shape | The one question it answers | First user | Replaces |
 |---|---|---|---|
 | **Nearby** (0.1 ✅) | who is near this point, or along this line? | witnesses, traffic braking, R5's run-over lookup, a blast, a punch | going through every car and every person, per traffic car per frame. (The glow focus still goes through its list: one asker a step is cheaper that way, measured.) |
-| **Ways** (0.2) | how do I get from here to there, on foot or on wheels? | an officer going round water (left open by R4) | grid maths that only works on the 3×3 city |
+| **Ways** (0.2a ✅ on foot, 0.2b on wheels) | how do I get from here to there, on foot or on wheels? | an officer going round water (left open by R4) | grid maths that only works on the 3×3 city |
 | **Actor** (0.3) | what is this person doing, and what may they do next? | the driver R6 pulls out of a car, who then walks away | separate scripts for pedestrian, officer, clerk; a carjacked driver who is deleted with the car |
 | **Hit volumes** (2.1) | what did this ray or blow touch? | a pistol shot | distance checks against people with no body |
 | **Description** (3.2) | what do the police know about who they are after? | losing a star by changing shirt unseen | police who always know where you are once seen |
@@ -239,9 +239,14 @@ thing that needs it, not as a milestone of its own.
 - 0.1 ✅ `refactor(world): who is near`: a view of a group on a grid, drawn up for
   whoever asks first in a step and shared by everyone who asks after. Traffic, a
   driven car, witnesses, blasts and punches ask it; nothing behaves differently.
-- 0.2 `feat(world): one way-finding graph`: sidewalks, crossings, country roads,
-  bridges and piers as one graph for feet and one for wheels. Officers go round water,
-  and people and patrol cars leave the 3×3 grid for the towns.
+- 0.2a ✅ `feat(world): ways on foot`: the streets, the roads between towns, their
+  bridges and the pier as one graph for feet, built from what the region already says.
+  An officer on foot goes round water by the bridge and comes out along the pier;
+  with you in the water they stop at the bank only where no way ends nearer you.
+- 0.2b `feat(world): ways on wheels`: the same graph for wheels, with lanes. Traffic
+  passes the gates between the city and the roads, a patrol car follows you out of
+  town by route, and each car knows the car ahead in its lane without asking anyone.
+  (People walking in the towns come with 1.6, which decides who is where.)
 - 0.3 `feat(people): one kind of person`: pedestrian, officer, clerk, driver and
   passenger become roles of one actor, so a driver can get out and walk away.
 - R6 `feat(vehicles): doors`: pull the driver out (who may fight, flee or lock up);
@@ -270,7 +275,7 @@ to go round, pull a driver out of a car.
   which, from a table per district and two-hour slot and per quality tier; they appear
   ahead of you and retire behind.
 - 1.7 `feat(map): a waypoint and a route`: mark a place on the phone's map; the route
-  is drawn on the minimap from the graph of 0.2.
+  is drawn on the minimap from the graphs of 0.2a and 0.2b.
 
 Loop test: walk from the harbour to a town on the route the map draws, at night and at
 noon, and count who you meet.
@@ -519,7 +524,7 @@ that touches it fills it in.
 The thinking budget is not met by standing still. Measured in 0.1, a city car costs
 about 40 µs a frame, a car between towns about 60 and a person awake about 16, so the
 population at parity would take 2.9 ms at today's cost a head. A car has to cost about
-half of what it does before there are twice as many: 0.2 gives each car the car ahead
+half of what it does before there are twice as many: 0.2b gives each car the car ahead
 in its lane without asking anyone, and 1.6 is where the numbers go up.
 
 ## 9. Decisions taken by default

@@ -61,6 +61,7 @@ core/
   content.gd       autoload: loads palette, items, vehicles, regions, UI strings; builds models
   game_state.gd    autoload: money, energy, carried item, subtitles, save file I/O
   nearby.gd        autoload: who in a scene group is near a point or along a line
+  ways.gd          where one kind of mover can go, as points and links; the one on foot is built from the streets, roads, bridges and pier
   main.gd          boots a region, environment, spawns everything, builds/applies save deltas
   city_builder.gd  deterministic city grid, edge blocks and skyline from region "city" settings
   street_kit.gd    shophouses, towers, power poles, lamps, trees, parked scooters

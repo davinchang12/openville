@@ -12,6 +12,8 @@ var _main: Node
 
 
 func _ready() -> void:
+	# A save file of this run's own: not the player's slot, nor another run's.
+	GameState.save_path = "user://saves/test_%d.json" % OS.get_process_id()
 	_run.call_deferred()
 
 
@@ -765,7 +767,11 @@ func _run() -> void:
 	traffic_node._ticket_cool = 0.0
 	GameState.money = 300
 	Input.action_press("move_forward")
-	await frames(90)
+	# (The light is held: it runs on the clock and the car on physics steps, so on a
+	# machine busy enough the light was green again before the car got there.)
+	for i in 90:
+		traffic_node.signal_time = 14.0
+		await get_tree().physics_frame
 	Input.action_release("move_forward")
 	check(GameState.money == 300 - int(_main.region["police"]["red_light_fine"]) and traffic_node.last_ticket == Vector2i(1, 1), "running a red light near a patrol car: a ticket ($%d left)" % GameState.money)
 	watcher.global_position = Vector3(-2000, 0, -2000)
@@ -776,7 +782,9 @@ func _run() -> void:
 	traffic_node.signal_time = 14.0
 	traffic_node._in_junction = Vector2i(-1, -1)
 	Input.action_press("move_forward")
-	await frames(90)
+	for i in 90:
+		traffic_node.signal_time = 14.0
+		await get_tree().physics_frame
 	Input.action_release("move_forward")
 	check(GameState.money == 300 - int(_main.region["police"]["red_light_fine"]), "with no patrol car around, nobody writes one ($%d)" % GameState.money)
 	player.exit_vehicle()
@@ -1238,14 +1246,18 @@ func _run() -> void:
 	var swim_range: float = GameState.MAX_ENERGY / player.SWIM_ENERGY_PER_SECOND * player.SWIM_SPEED
 	check(gentle_banks.size() > 200 and furthest_out < swim_range, "within 600 m of the city a bank you can walk out of is at most %.0f m from one you can't (%d of %d spots at the waterline are steeper than %.0f°, the steepest %.0f°; a full bar swims %.0f m)" % [furthest_out, steep_banks.size(), bank_samples, rad_to_deg(player.floor_max_angle), steepest_bank, swim_range])
 
-	# Nobody else goes in. An officer chases you to the water's edge and stops.
-	var afloat := shore + seaward * 14.0
+	# Nobody else goes in. An officer chases you to the water's edge and stops. (Down the
+	# coast from the pier: beside it, the pier is how an officer gets nearest to you.)
+	var edge_shore := _shore_near(gen, swim_pier + Vector3(-seaward.z, 0, seaward.x) * 60.0)
+	var edge_out := (swim_pier + Vector3(-seaward.z, 0, seaward.x) * 60.0 - edge_shore) * Vector3(1, 0, 1)
+	edge_out = edge_out.normalized()
+	var afloat := edge_shore + edge_out * 14.0
 	player.global_position = Vector3(afloat.x, the_sea.level - player.FLOAT_DEPTH, afloat.z)
 	player.velocity = Vector3.ZERO
 	_main.terrain.build_near_now(afloat)
 	_main.camera_rig.snap_to_target()
 	await frames(10)
-	var officer: Node3D = _main.spawn_cop_at(shore - seaward * 12.0)
+	var officer: Node3D = _main.spawn_cop_at(edge_shore - edge_out * 12.0)
 	wanted.heat = 1.0
 	wanted._set_stars(1)
 	wanted.last_seen = player.global_position
@@ -1254,7 +1266,7 @@ func _run() -> void:
 		await get_tree().physics_frame
 		wettest = maxf(wettest, the_sea.over_ground(officer.global_position.x, officer.global_position.z))
 	var short_of_you := _flat_distance(officer.global_position, player.global_position)
-	check(player.swimming and wanted.stars == 1 and wanted.seen and wettest <= officer.WADE_DEPTH + 0.05 and _flat_distance(officer.global_position, shore) < 4.0, "an officer chases you to the water's edge and stops there (in %.2f m of water at most, %.1f m short of you)" % [wettest, short_of_you])
+	check(player.swimming and wanted.stars == 1 and wanted.seen and wettest <= officer.WADE_DEPTH + 0.05 and _flat_distance(officer.global_position, edge_shore) < 4.0, "an officer chases you to the water's edge and stops there (in %.2f m of water at most, %.1f m short of you)" % [wettest, short_of_you])
 	check(absf(officer.global_position.y - gen.height(officer.global_position.x, officer.global_position.z)) < 0.05, "standing on the ground there, not at street level (y=%.2f)" % officer.global_position.y)
 	officer.global_position = player.global_position + Vector3(1.0, player.FLOAT_DEPTH, 0)
 	await frames(120)
@@ -1300,6 +1312,290 @@ func _run() -> void:
 	await frames(5)
 	check(not player.swimming and player.is_on_floor(), "put back on the street you stand again")
 
+	print("== Ways on foot ==")
+	var WaysScript: GDScript = load("res://core/ways.gd")
+	# A way made by hand: three points in a row and one joined to nothing.
+	var tiny: RefCounted = WaysScript.new()
+	var tiny_a: int = tiny.add(Vector3(0, 0, 0), WaysScript.STREET)
+	var tiny_b: int = tiny.add(Vector3(10, 0, 0), WaysScript.STREET)
+	var tiny_c: int = tiny.add(Vector3(10, 0, 10), WaysScript.STREET)
+	tiny.add(Vector3(100, 0, 100), WaysScript.STREET)
+	tiny.join(tiny_a, tiny_b)
+	tiny.join(tiny_b, tiny_c)
+	var tiny_route: PackedVector3Array = tiny.route(Vector3(-1, 0, 0), Vector3(10, 0, 11))
+	check(tiny_route == PackedVector3Array([Vector3(0, 0, 0), Vector3(10, 0, 0), Vector3(10, 0, 10)]) and is_equal_approx(WaysScript.length(Vector3(-1, 0, 0), tiny_route, Vector3(10, 0, 11)), 22.0), "a way is the points to pass through, in order (%d points, %.0f m)" % [tiny_route.size(), WaysScript.length(Vector3(-1, 0, 0), tiny_route, Vector3(10, 0, 11))])
+	check(tiny.route(Vector3(-1, 0, 0), Vector3(99, 0, 99)).is_empty() and WaysScript.new().route(Vector3.ZERO, Vector3.ONE).is_empty(), "where there is no way, there are no points")
+	var tiny_wall := func(from: Vector3, to: Vector3) -> bool: return from != Vector3.ZERO and to != Vector3.ZERO
+	var tiny_never := func(_from: Vector3, _to: Vector3) -> bool: return false
+	check(tiny.route(Vector3(4, 0, 0), Vector3(10, 0, 11), tiny_wall) == PackedVector3Array([Vector3(10, 0, 0), Vector3(10, 0, 10)]), "the nearest point out of reach, a way starts at the next nearest")
+	check(tiny.route(Vector3(4, 0, 0), Vector3(10, 0, 11), tiny_never).size() == 3, "and with nothing in reach, at the nearest all the same")
+	# The ways of the region.
+	var ways: RefCounted = _main.ways_on_foot
+	var ways_centre := Vector3(78, 0, 78)
+	var ways_kinds := [0, 0, 0, 0]
+	for kind in ways.kinds:
+		ways_kinds[kind] += 1
+	var ways_cut_off := 0
+	for point in ways.points:
+		ways_cut_off += 1 if ways.route(ways_centre, point).is_empty() else 0
+	check(ways_kinds[WaysScript.STREET] == 20 and ways_kinds[WaysScript.ROAD] > 300 and ways_kinds[WaysScript.DECK] > 40 and ways_kinds[WaysScript.PIER] >= 2 and ways_cut_off == 0, "streets, roads, bridges and the pier are one set of ways, and every point of it can be reached from the city (%d points: %s; %d cut off)" % [ways.points.size(), ways_kinds, ways_cut_off])
+	# How far each town is along the roads themselves: a way to it is no longer.
+	var CityBuilderScript: GDScript = load("res://core/city_builder.gd")
+	var road_far: Array[float] = []
+	for node in net.nodes:
+		road_far.append(INF)
+	for gate in CityBuilderScript.gates(_main.city_cfg):
+		var gate_at := Vector3(gate["pos"].x, 0, gate["pos"].y)
+		for n in net.nodes.size():
+			if net.nodes[n].distance_to(gate["pos"]) < 1.0:
+				road_far[n] = WaysScript.length(ways_centre, ways.route(ways_centre, gate_at), gate_at)
+	for turn in net.nodes.size():
+		for road in net.edges:
+			var road_line: PackedVector3Array = road["points"]
+			var road_length := 0.0
+			for k in range(1, road_line.size()):
+				road_length += road_line[k].distance_to(road_line[k - 1])
+			road_far[road["b"]] = minf(road_far[road["b"]], road_far[road["a"]] + road_length)
+			road_far[road["a"]] = minf(road_far[road["a"]], road_far[road["b"]] + road_length)
+	var ways_towns := 0
+	var ways_longest_street := 0.0
+	var ways_longest_step := 0.0
+	var ways_worst_detour := 0.0
+	var ways_worst_against_road := 0.0
+	for ways_town in net.settlements:
+		var town_at := Vector3(ways_town["center"].x, 0, ways_town["center"].y)
+		var to_town: PackedVector3Array = ways.route(ways_centre, town_at)
+		if to_town.is_empty() or Vector2(to_town[-1].x, to_town[-1].z).distance_to(ways_town["center"]) > 1.0:
+			continue
+		ways_towns += 1
+		for k in range(1, to_town.size()):
+			var step_length := to_town[k].distance_to(to_town[k - 1])
+			if gen.city_rect.has_point(Vector2(to_town[k].x, to_town[k].z)) and gen.city_rect.has_point(Vector2(to_town[k - 1].x, to_town[k - 1].z)):
+				ways_longest_street = maxf(ways_longest_street, step_length)
+			else:
+				ways_longest_step = maxf(ways_longest_step, step_length)
+		var town_far: float = WaysScript.length(ways_centre, to_town, town_at)
+		ways_worst_detour = maxf(ways_worst_detour, town_far / ways_centre.distance_to(town_at))
+		for n in net.nodes.size():
+			if net.nodes[n].distance_to(ways_town["center"]) < 1.0:
+				ways_worst_against_road = maxf(ways_worst_against_road, town_far / road_far[n])
+	check(ways_towns == net.settlements.size() and ways_longest_street < 60.0 and ways_longest_step < 8.0 * WaysScript.ROAD_EVERY + 4.0 and ways_worst_against_road > 0.9 and ways_worst_against_road < 1.01, "there is a way from the city to the middle of every town, no longer than the roads there (%d of %d towns; at worst %.3f of the road's length, and %.1f times the straight line; longest step %.0f m in the streets, %.0f m outside)" % [ways_towns, net.settlements.size(), ways_worst_against_road, ways_worst_detour, ways_longest_street, ways_longest_step])
+	var ways_pier_start: Vector3 = _main.pier.get_meta("start")
+	var ways_pier_end: Vector3 = _main.pier.get_meta("end")
+	var to_pier: PackedVector3Array = ways.route(ways_centre, ways_pier_end)
+	var pier_first := -1
+	var pier_longest := 0.0
+	for k in to_pier.size():
+		if ways.kinds[ways.nearest(to_pier[k])] != WaysScript.PIER:
+			continue
+		if pier_first < 0:
+			pier_first = k
+		pier_longest = maxf(pier_longest, to_pier[k].distance_to(to_pier[k - 1]))
+	var pier_by_its_gate := false
+	for gate in CityBuilderScript.gates(_main.city_cfg):
+		var gate_to_end: Vector2 = Vector2(ways_pier_end.x, ways_pier_end.z) - gate["pos"]
+		if pier_first > 0 and Vector2(to_pier[pier_first - 1].x, to_pier[pier_first - 1].z).distance_to(gate["pos"]) < 0.01 and gate["dir"].dot(gate_to_end.normalized()) > 0.99:
+			pier_by_its_gate = true
+	check(pier_by_its_gate and to_pier[-1] == ways_pier_end and to_pier.size() - pier_first >= 2 and pier_longest <= WaysScript.PIER_EVERY + 0.01, "the way to the pier's end leaves the city by the gate the pier runs out from, with a point every %.0f m of it at most (%d points of the pier, %.1f m apart at most)" % [WaysScript.PIER_EVERY, to_pier.size() - pier_first, pier_longest])
+	# The bridge nearest the city: where the road is over water, and the banks beside it.
+	var ways_road: Dictionary = net.edges[0]
+	var ways_line: PackedVector3Array = ways_road["points"]
+	var ways_wet: Array[int] = []
+	for k in ways_line.size():
+		if ways_road["deck"][k] == 1 and gen.height(ways_line[k].x, ways_line[k].z) < gen.sea_level - 0.4:
+			ways_wet.append(k)
+	var ways_deck: Array[int] = []
+	for k in ways_line.size():
+		if ways_road["deck"][k] == 1:
+			ways_deck.append(k)
+	# (The road on the ground at each end of the deck, where it can be stepped onto.)
+	var ways_near_end: Vector3 = ways_line[ways_deck[0] - 1]
+	var ways_far_end: Vector3 = ways_line[ways_deck[-1] + 1]
+	var over_bridge: PackedVector3Array = ways.route(ways_near_end, ways_far_end)
+	var ways_decks := 0
+	for point in over_bridge:
+		var at: int = ways.nearest(point)
+		ways_decks += 1 if ways.kinds[at] == WaysScript.DECK and point.y > gen.sea_level + 2.0 else 0
+	check(ways_wet.size() >= 8 and ways_decks >= ways_wet.size(), "the way over the river is the bridge's deck (%d points of it, over %d points of water)" % [ways_decks, ways_wet.size()])
+	# An officer on one bank, you on the other, the bridge to the side of you both.
+	var ways_along := (ways_far_end - ways_near_end) * Vector3(1, 0, 1)
+	var ways_side := Vector3(-ways_along.z, 0, ways_along.x).normalized() * 14.0
+	var ways_bank: Vector3 = ways_near_end + ways_side
+	var ways_you: Vector3 = ways_far_end + ways_side
+	ways_bank.y = gen.height(ways_bank.x, ways_bank.z)
+	ways_you.y = gen.height(ways_you.x, ways_you.z)
+	player.global_position = ways_you + Vector3(0, 0.3, 0)
+	player.velocity = Vector3.ZERO
+	_main.terrain.build_near_now(ways_you)
+	_main.camera_rig.snap_to_target()
+	await frames(10)
+	# (The checks from here on are each about one officer's way: the others stand still
+	# and nobody is called, or one of them gets to you first and the chase is over.)
+	var held: Array = get_tree().get_nodes_in_group("police").filter(func(one: Node) -> bool: return one.get("backup") != null)
+	for one in held:
+		one.set_process(false)
+	wanted._backup_check = 100000.0
+	var ways_cop: Node3D = _main.spawn_cop_at(ways_bank)
+	var ways_standing := 0
+	var ways_not := ""
+	for k in ways.points.size():
+		var ways_ground: float = ways_cop._footing(ways.points[k])
+		# (Half a metre: a gate with no road out of it is 30 cm above the ground beyond.)
+		if not is_nan(ways_ground) and absf(ways_ground - ways.points[k].y) < 0.5:
+			ways_standing += 1
+		else:
+			ways_not += " %s (kind %d): %.2f" % [ways.points[k], ways.kinds[k], ways_ground]
+	check(ways_standing == ways.points.size(), "an officer can stand on every point of the ways (%d of %d%s)" % [ways_standing, ways.points.size(), ways_not])
+	var ways_high := Vector3.ZERO
+	var ways_clearance := 0.0
+	for k in ways.points.size():
+		var ways_under_it: float = maxf(gen.height(ways.points[k].x, ways.points[k].z), gen.sea_level)
+		if ways.kinds[k] == WaysScript.DECK and ways.points[k].y - ways_under_it > ways_clearance:
+			ways_clearance = ways.points[k].y - ways_under_it
+			ways_high = ways.points[k]
+	check(ways_clearance > 10.0 and is_equal_approx(ways_cop._footing(ways_high), ways_high.y), "on a high bridge the deck is the ground (%.1f m over what is under it)" % ways_clearance)
+	var ways_water_between := 0
+	for k in 40:
+		var ways_spot: Vector3 = ways_bank.lerp(ways_you, k / 39.0)
+		ways_water_between += 1 if the_sea.over_ground(ways_spot.x, ways_spot.z) > ways_cop.WADE_DEPTH else 0
+	check(ways_water_between > 20 and not ways_cop._can_go(ways_bank, ways_you) and ways_cop._can_go(ways_bank, ways_near_end), "from the bank the straight line to you is water, and the road is in reach (%d of 40 steps wet, %.0f m apart)" % [ways_water_between, ways_bank.distance_to(ways_you)])
+	wanted.heat = 1.0
+	wanted._set_stars(1)
+	var ways_wettest := 0.0
+	var ways_on_deck := 0
+	var ways_took := 0
+	var ways_gap := INF
+	for i in 2400:
+		await get_tree().physics_frame
+		# (This is about the way there, not about losing them: the chase is kept alive.)
+		wanted.unseen_time = 0.0
+		wanted.last_seen = ways_you
+		var ways_under: float = the_sea.over_ground(ways_cop.global_position.x, ways_cop.global_position.z)
+		if ways_under > 1.0 and absf(ways_cop.global_position.y - net.road_height(ways_cop.global_position.x, ways_cop.global_position.z)) < 0.1:
+			ways_on_deck += 1
+		ways_wettest = maxf(ways_wettest, the_sea.depth(ways_cop.global_position))
+		ways_took = i
+		ways_gap = _flat_distance(ways_cop.global_position, player.global_position)
+		if ways_gap < 4.0 or wanted.stars == 0:
+			break
+	check(ways_gap < 4.0 and ways_on_deck > 300 and ways_wettest <= ways_cop.WADE_DEPTH + 0.05, "the officer goes round by the bridge and reaches you (%.1f s, %d steps on the deck over deep water, never in more than %.2f m of it, %.1f m from you)" % [ways_took / 60.0, ways_on_deck, ways_wettest, ways_gap])
+	wanted.clear()
+	ways_cop.queue_free()
+	# The pier: from the beach beside it, straight at you is water.
+	var pier_out := ((ways_pier_end - ways_pier_start) * Vector3(1, 0, 1)).normalized()
+	var pier_across := Vector3(-pier_out.z, 0, pier_out.x)
+	var pier_beach: Vector3 = ways_pier_start + pier_across * 35.0
+	var pier_you: Vector3 = ways_pier_start + pier_out * 19.0
+	player.global_position = pier_you + Vector3(0, 0.2, 0)
+	player.velocity = Vector3.ZERO
+	_main.terrain.build_near_now(pier_you)
+	_main.camera_rig.snap_to_target()
+	await frames(10)
+	var pier_cop: Node3D = _main.spawn_cop_at(pier_beach)
+	pier_beach.y = pier_cop._footing(pier_beach)
+	var pier_straight: bool = pier_cop._can_go(pier_beach, pier_you)
+	wanted.heat = 1.0
+	wanted._set_stars(1)
+	var pier_wettest := 0.0
+	var pier_gap := INF
+	var pier_took := 0
+	for i in 1200:
+		await get_tree().physics_frame
+		wanted.unseen_time = 0.0
+		wanted.last_seen = pier_you
+		pier_wettest = maxf(pier_wettest, the_sea.depth(pier_cop.global_position))
+		pier_gap = _flat_distance(pier_cop.global_position, player.global_position)
+		pier_took = i
+		if pier_gap < 4.0 or wanted.stars == 0:
+			break
+	check(not pier_straight and pier_gap < 4.0 and pier_wettest <= pier_cop.WADE_DEPTH + 0.05, "from the beach beside the pier the officer comes out along it to you (%.1f s, never in more than %.2f m of water, %.1f m from you)" % [pier_took / 60.0, pier_wettest, pier_gap])
+	# In the water on the far side of it: the way ends on the planks beside you.
+	wanted.clear()
+	pier_cop.queue_free()
+	var pier_afloat: Vector3 = ways_pier_start + pier_out * 22.0 - pier_across * 5.0
+	player.global_position = Vector3(pier_afloat.x, gen.sea_level, pier_afloat.z)
+	player.velocity = Vector3.ZERO
+	await frames(10)
+	pier_cop = _main.spawn_cop_at(pier_beach)
+	wanted.heat = 1.0
+	wanted._set_stars(1)
+	for i in 900:
+		await get_tree().physics_frame
+		wanted.unseen_time = 0.0
+		wanted.last_seen = player.global_position
+	var pier_beside := _flat_distance(pier_cop.global_position, player.global_position)
+	check(pier_beside < 6.0 and absf(pier_cop.global_position.y - ways_pier_end.y) < 0.05 and the_sea.over_ground(pier_cop.global_position.x, pier_cop.global_position.z) > pier_cop.WADE_DEPTH, "with you in the water beside the pier, the officer stands on the planks above you (%.1f m from you, over %.2f m of water)" % [pier_beside, the_sea.over_ground(pier_cop.global_position.x, pier_cop.global_position.z)])
+	wanted.clear()
+	pier_cop.queue_free()
+	# (You stay out on the pier for the rest: further from the streets than any officer sees.)
+	player.global_position = pier_you + Vector3(0, 0.2, 0)
+	player.velocity = Vector3.ZERO
+	await frames(5)
+	# Someone on dry land past the water is gone round to, however near the bank straight
+	# ahead gets. (A pier of two points for this: the real one ends a way too near you.)
+	var plan_cop: Node3D = _main.spawn_cop_at(pier_beach)
+	plan_cop.set_process(false)
+	plan_cop.global_position = pier_beach
+	var plank_far: Vector3 = ways_pier_start + pier_out * 24.0
+	var two_points: RefCounted = WaysScript.new()
+	two_points.join(two_points.add(ways_pier_start, WaysScript.PIER), two_points.add(ways_pier_end, WaysScript.PIER))
+	_main.ways_on_foot = two_points
+	var past_water: Array[Vector3] = plan_cop._plan_route(plank_far)
+	_main.ways_on_foot = ways
+	var bank_gap := _flat_distance(plan_cop._as_far_as(pier_beach, plank_far), plank_far)
+	check(bank_gap > 1.0 and bank_gap < 23.0 and PackedVector3Array(past_water) == PackedVector3Array([ways_pier_start, plank_far]), "someone on dry land past the water is gone round to, though the bank is nearer them than the way's end (bank %.1f m from them, the way's end 24 m: %s)" % [bank_gap, past_water])
+	# In the streets: plans made standing still, each read whole.
+	plan_cop.global_position = Vector3(10, 0, 52)
+	var round_corner: Array[Vector3] = plan_cop._plan_route(Vector3(52, 0, 70))
+	check(not wanted._clear_line(Vector3(10, 0, 52), Vector3(52, 0, 70)) and PackedVector3Array(round_corner) == PackedVector3Array([Vector3(52, 0, 52), Vector3(52, 0, 70)]), "round a corner, the way does not start at the corner behind them (%s)" % [round_corner])
+	plan_cop.global_position = Vector3(30, 0, 52)
+	var short_of_corner: Array[Vector3] = plan_cop._plan_route(Vector3(52, 0, 96))
+	check(PackedVector3Array(short_of_corner) == PackedVector3Array([Vector3(52, 0, 52), Vector3(52, 0, 96)]), "nor run on to the corner past you (%s)" % [short_of_corner])
+	plan_cop._route.assign([Vector3(52, 0, 52), Vector3(104, 0, 52), Vector3(104, 0, 60)])
+	var doubled_back: Array[Vector3] = plan_cop._plan_route(Vector3(0, 0, 70))
+	check(PackedVector3Array(doubled_back) == PackedVector3Array([Vector3(0, 0, 52), Vector3(0, 0, 70)]), "on their way to a corner when you double back, they turn where they are (%s)" % [doubled_back])
+	# A chase that starts again does not go on from the old one's plan. You are out of
+	# sight, last seen round the corner.
+	var seen_at := Vector3(52, 0, 70)
+	plan_cop.global_position = Vector3(10, 0, 52)
+	plan_cop._route.assign([Vector3(156, 0, 156), Vector3(156, 0, 104), Vector3(156, 0, 100)])
+	plan_cop._route_timer = 0.0
+	wanted.heat = 1.0
+	wanted._set_stars(1)
+	wanted.unseen_time = 0.0
+	wanted.last_seen = seen_at
+	plan_cop.set_process(true)
+	for i in 12:
+		await get_tree().process_frame
+		wanted.unseen_time = 0.0
+		wanted.last_seen = seen_at
+	check(not wanted.seen and not plan_cop._route.is_empty() and plan_cop._route[0] == Vector3(52, 0, 52), "a chase that starts again plans from where they stand, not from the last one's way (heading for %s)" % [plan_cop._route[0] if not plan_cop._route.is_empty() else Vector3.INF])
+	# An officer standing where you were last seen does not keep the others from planning.
+	plan_cop.global_position = seen_at
+	plan_cop._route.clear()
+	for i in 5:
+		await get_tree().process_frame
+		wanted.unseen_time = 0.0
+		wanted.last_seen = seen_at
+	var late_cop: Node3D = _main.spawn_cop_at(Vector3(10, 0, 52))
+	for i in 30:
+		await get_tree().process_frame
+		wanted.unseen_time = 0.0
+		wanted.last_seen = seen_at
+	var late_run := _flat_distance(late_cop.global_position, Vector3(10, 0, 52))
+	check(_flat_distance(plan_cop.global_position, seen_at) < 1.0 and late_run > 1.0, "an officer standing where you were last seen leaves the others their turn to plan (the one who came later has run %.1f m)" % late_run)
+	wanted.clear()
+	plan_cop.queue_free()
+	late_cop.queue_free()
+	for one in held:
+		if is_instance_valid(one):
+			one.set_process(true)
+	wanted._backup_check = 1.0
+	player.global_position = Vector3(2.5, 0, 22)
+	player.velocity = Vector3.ZERO
+	_main.terrain.build_near_now(player.global_position)
+	_main.camera_rig.snap_to_target()
+	await frames(5)
 	print("== Injuries ==")
 	var Injury := preload("res://core/injury.gd")
 	check(Injury.landing(sqrt(40.0 * 3.0)) == 0.0 and Injury.landing(6.5) == 0.0, "a 3 m drop and a jump cost nothing")
@@ -2934,6 +3230,8 @@ func _run() -> void:
 	check(player.vehicle == scooter, "player rides the scooter")
 	# The street ahead is traffic's too, and may hold a car taken earlier and left where it
 	# stopped. With something in the way the scooter got 2.4 m (once, on CI): cleared.
+	# (The one car the save section looks for later is put behind the scooter, not freed:
+	# freed, "save records the car taken from traffic" failed whenever it stood here.)
 	var drive_forward: Vector3 = -scooter.global_transform.basis.z
 	for other in get_tree().get_nodes_in_group("traffic") + get_tree().get_nodes_in_group("vehicle"):
 		var drive_to: Vector3 = other.global_position - scooter.global_position
@@ -2943,6 +3241,8 @@ func _run() -> void:
 		if other.is_in_group("traffic"):
 			other.remove_from_group("traffic")
 			other.queue_free()
+		elif String(other.key) == taken_key:
+			other.global_position -= drive_forward * (drive_along + 12.0)
 		elif String(other.key).begins_with("taken:"):
 			other.queue_free()
 	await frames(2)
@@ -3047,7 +3347,7 @@ func _run() -> void:
 	check(save_data.get("world", {}).get("removed", []).size() == 1, "save records the drunk water bottle")
 	check(save_data.get("world", {}).get("added", []).size() == 1, "save records the put-down parcel")
 	check(save_data.get("world", {}).get("vehicles", {}).has(taken_key), "save records the car taken from traffic (%s)" % taken_key)
-	check(FileAccess.get_file_as_string(GameState.SAVE_PATH).length() < 4000, "save file is small (%d bytes)" % FileAccess.get_file_as_string(GameState.SAVE_PATH).length())
+	check(FileAccess.get_file_as_string(GameState.save_path).length() < 4000, "save file is small (%d bytes)" % FileAccess.get_file_as_string(GameState.save_path).length())
 
 	player.global_position = Vector3(100, 0, 100)
 	_main.day_night.set_time(10.0)
@@ -3098,6 +3398,7 @@ func _run() -> void:
 	jobs.cancel()
 
 	await frames(60)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(GameState.save_path))
 	print("")
 	if _failures == 0:
 		print("ALL TESTS PASSED")

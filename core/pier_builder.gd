@@ -10,7 +10,8 @@ const POST_EVERY := 4.0
 
 
 ## Walks from `from` along `dir` (flat, unit) to find the coast. Returns a node with a
-## "mooring" meta {pos, yaw} beside the pier's end, or null if there is no coast that way.
+## "mooring" meta {pos, yaw} beside the pier's end and the two ends of the planks as
+## "start" and "end", or null if there is no coast that way.
 static func build(gen: RefCounted, from: Vector2, dir: Vector2) -> Node3D:
 	var deck_y: float = gen.sea_level + DECK_ABOVE_SEA
 	var shore := -1.0
@@ -66,5 +67,20 @@ static func build(gen: RefCounted, from: Vector2, dir: Vector2) -> Node3D:
 	var moor := b - dir * 5.0
 	var boat := Vector3(moor.x, gen.sea_level, moor.y) + across * (WIDTH * 0.5 + 1.7)
 	root.set_meta("mooring", {"pos": boat, "yaw": atan2(-dir.x, -dir.y)})
+	root.set_meta("start", Vector3(a.x, deck_y, a.y))
 	root.set_meta("end", Vector3(b.x, deck_y, b.y))
 	return root
+
+
+## Height of the planks at a point over the pier, or INF beside it and past its ends.
+static func deck_height(pier: Node3D, x: float, z: float) -> float:
+	var start: Vector3 = pier.get_meta("start")
+	var end: Vector3 = pier.get_meta("end")
+	var along := Vector2(end.x - start.x, end.z - start.z)
+	var length := along.length()
+	along /= maxf(length, 0.001)
+	var to := Vector2(x - start.x, z - start.z)
+	var out := to.dot(along)
+	if out < 0.0 or out > length or absf(to.dot(Vector2(-along.y, along.x))) > WIDTH * 0.5:
+		return INF
+	return start.y

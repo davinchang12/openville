@@ -36,6 +36,7 @@ const BridgeBuilder := preload("res://core/bridge_builder.gd")
 const GasStationsScript := preload("res://core/gas_stations.gd")
 const PierBuilder := preload("res://core/pier_builder.gd")
 const WaterScript := preload("res://core/water.gd")
+const Ways := preload("res://core/ways.gd")
 
 const DEFAULT_REGION := "bayport"
 const RESPAWN_SECONDS := 45.0
@@ -63,6 +64,8 @@ var shop_counters: Array = []
 var _doors: Dictionary = {}  # shop name -> door StaticBody3D (shut outside opening hours)
 var phone: Control
 var world_gen: RefCounted
+## Where someone on foot can go (core/ways.gd): streets, roads between towns, bridges, pier.
+var ways_on_foot: RefCounted
 var terrain: Node3D
 ## Towns and villages outside the city (null without a world).
 var settlements: Node3D
@@ -106,6 +109,7 @@ func _ready() -> void:
 	_build_shop_doors()
 	if region.has("world"):
 		_build_world()
+	ways_on_foot = Ways.on_foot(city_cfg, world_gen, pier.get_meta("start") if pier else Vector3.INF, pier.get_meta("end") if pier else Vector3.INF)
 
 	dynamic_root = Node3D.new()
 	dynamic_root.name = "Dynamic"
