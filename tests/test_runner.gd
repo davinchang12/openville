@@ -1532,6 +1532,52 @@ func _run() -> void:
 	pl_follower.traffic.retire(pl_follower)
 	pl_wanted.clear()
 
+	# The turn in the road needs room to slow down and swing round before the lane ends.
+	# 33 m along a street's lane of 38 m a car leaves it for the junction; 10 m along it
+	# turns; and with that turn planned it does not plan it again from further on.
+	var pl_late: Node3D = gt_car_script.new()
+	var pl_late_at := func(metres: float) -> Vector3: return pl_street[0].lerp(pl_street[1], metres / lanes.lengths[ln_from_west])
+	pl_late.setup(traffic_lanes, "base.police_car", pl_def, ln_from_west, 1, pl_late_at.call(33.0), 6.0)
+	traffic_lanes.add_child(pl_late)
+	pl_late.set_physics_process(false)
+	pl_late.global_position = pl_late_at.call(33.0)
+	var pl_plan: Array = [pl_late._lane, pl_late._waypoints.duplicate()]
+	pl_late._turn_round()
+	var pl_left_for_junction: bool = [pl_late._lane, pl_late._waypoints] == pl_plan and pl_late._lane == ln_from_west
+	pl_late.global_position = pl_late_at.call(10.0)
+	pl_late._turn_round()
+	var pl_round: Array[Vector3] = pl_late._waypoints.duplicate()
+	var pl_round_planned: bool = pl_late._lane == lanes.back(ln_from_west) and pl_round.size() == 5 and _flat_distance(pl_round[0], pl_late_at.call(12.0)) < 0.01
+	pl_late.global_position = pl_late_at.call(15.0)
+	pl_late._turn_round()
+	check(pl_left_for_junction and pl_round_planned and pl_late._waypoints == pl_round,
+			"the turn in the road needs room: 33 m along a lane of %.0f m a car leaves it for the junction; 10 m along it turns, from 2 m on; and with the turn planned it does not plan another (%s, %s, %d points from %.1f m along)" % [
+			lanes.lengths[ln_from_west], pl_left_for_junction, pl_round_planned, pl_round.size(), lanes.along(ln_from_west, pl_round[0]) if not pl_round.is_empty() else -1.0])
+	# What a look at the way says, halfway along that lane. You 5 m behind it: it is
+	# there (and so does not turn). 15 m behind it: turn round. On the next street over,
+	# 10 m back from abeam: the way back is 20 m shorter, which is not worth turning
+	# round for (40 m). 10 m on from abeam: on.
+	pl_wanted.heat = 6.0
+	pl_wanted._set_stars(3)
+	pl_wanted.seen = false
+	pl_late._wanted = pl_wanted
+	pl_late.global_position = pl_late_at.call(19.0)
+	var pl_west: Vector3 = (pl_street[0] - pl_street[1]).normalized()
+	var pl_over: Vector3 = lanes.junctions[lanes.corner(0, 2)].lerp(lanes.junctions[lanes.corner(1, 2)], 0.5)
+	var pl_looks: Array = []
+	var pl_both_ways: Array = []
+	for pl_asked_about: Vector3 in [pl_late_at.call(14.0), pl_late_at.call(4.0), pl_over + pl_west * 10.0, pl_over - pl_west * 10.0]:
+		pl_wanted.last_seen = pl_asked_about
+		pl_late._rethink = 0.0
+		pl_late._look_at_the_way(0.0)
+		pl_looks.append([pl_late._there, pl_late._turn_due])
+		pl_both_ways.append([roundf(lanes.metres_to(ln_from_west, pl_late.global_position, pl_asked_about)), roundf(lanes.metres_to(lanes.back(ln_from_west), pl_late.global_position, pl_asked_about))])
+	pl_wanted.clear()
+	check(pl_looks == [[true, false], [false, true], [false, false], [false, false]] and pl_both_ways[2] == [86.0, 66.0] and pl_both_ways[3] == [66.0, 86.0],
+			"a look at the way: there with you 5 m behind (no turn), turn round with you 15 m behind, and neither with you a street over, where the way back is only 20 m shorter or longer (there and turn: %s; metres on and back: %s)" % [pl_looks, pl_both_ways])
+	pl_late.remove_from_group("interactable")
+	pl_late.traffic.retire(pl_late)
+
 	# An officer left out of town when the chase is over walks home over the ground that
 	# is there, not at the height of the city's streets.
 	var pl_walker: Node3D = _main.spawn_cop_at(pl_up + pl_side * 3.0)
