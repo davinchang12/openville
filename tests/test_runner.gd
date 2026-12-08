@@ -1682,7 +1682,7 @@ func _run() -> void:
 	check(is_instance_valid(braker) and braker.speed < 1.0, "a highway car stops for the player in its lane (%.1f m/s)" % (braker.speed if is_instance_valid(braker) else -1.0))
 	var hw_victim: Node3D = highway.cars()[0]
 	player.global_position = hw_victim.global_position + Vector3(1.5, 0, 0)
-	hw_victim.interact(player)
+	await _take(hw_victim)
 	await frames(2)
 	check(player.vehicle != null and String(player.vehicle.key).begins_with("taken:"), "the player can take a car on the highway")
 	if player.vehicle:
@@ -2458,7 +2458,7 @@ func _run() -> void:
 	onlooker.state = "walk"
 	onlooker.global_position = jacked.global_position + Vector3(8, 0, 0)
 	player.global_position = jacked.global_position + Vector3(1.5, 0, 0)
-	jacked.interact(player)
+	await _take(jacked)
 	await frames(2)
 	check(wanted.stars >= 1, "taking a car with people watching is a crime (%d stars)" % wanted.stars)
 	player.exit_vehicle()
@@ -3749,11 +3749,15 @@ func _run() -> void:
 		await frames(30)
 		fine_wait += 30
 	check(mini.map_texture.get_width() == mini.FINE_MAP, "the sharper island picture is built in the background (%d px, %.1f s more)" % [mini.map_texture.get_width(), fine_wait / 60.0])
-	var victim: Node3D = traffic_cars[0]
+	# (One still in town: one on its way out through the gate may go while you are at its
+	# door. Ten minutes on, the first of the cars counted then may be gone already.)
+	var tk_cell: float = float(_main.region["city"].get("block_size", 40.0)) + float(_main.region["city"].get("road_width", 12.0))
+	var tk_town := Rect2(0, 0, int(_main.region["city"].get("blocks_x", 3)) * tk_cell, int(_main.region["city"].get("blocks_z", 3)) * tk_cell)
+	var victim: Node3D = _main.traffic.cars().filter(func(c: Node) -> bool: return not c.police and tk_town.has_point(Vector2(c.global_position.x, c.global_position.z)))[0]
 	player.global_position = victim.global_position + Vector3(1.5, 0, 0)
-	victim.interact(player)
+	await _take(victim)
 	await frames(2)
-	check(player.vehicle != null and String(player.vehicle.key).begins_with("taken:"), "the player takes a car from traffic")
+	check(player.vehicle != null and String(player.vehicle.key).begins_with("taken:"), "the player takes a car from traffic (%s)" % ("gone" if not is_instance_valid(victim) else "still there, at %s, %.1f m/s" % [victim.global_position, victim.speed]))
 	var taken_key := String(player.vehicle.key) if player.vehicle else ""
 	var taken_id: String = player.vehicle.vehicle_id
 	player.exit_vehicle()
@@ -4105,6 +4109,9 @@ func _run() -> void:
 		_main.terrain.build_near_now(drop_at)
 		cab.global_position = drop_at + Vector3(0, 0.8, 0)
 		cab.speed = 0.0
+		# (The camera there with the taxi, as it is when you drive there: put that far
+		# behind, it saw them get out from beyond the sleep distance, and they slept.)
+		_main.camera_rig.snap_to_target()
 		await frames(30)
 		# (Half a second after getting out at the back door, 1.8 m from the middle of the
 		# taxi, they have walked a step or two: on round the block they got out beside.)
@@ -4112,9 +4119,10 @@ func _run() -> void:
 		var kerb_side: float = (hailer.global_position - cab.global_position).dot(cab.global_transform.basis.x * _main._driving_side())
 		var walking_to: float = _flat_distance(hailer.position, hailer._ring[hailer._index])
 		check(fares.state == fares.State.IDLE and GameState.money == money_before + fare_due and hailer.is_processing() and hailer.visible and let_out < Vector2(1.4, 1.2).length() + 0.5 * 1.8 and hailer.state == "walk"
-				and _flat_distance(hailer.global_position, hailed_at) > 100.0 and kerb_side > 0.5 and (walking_to < 60.0 or hailer._abroad),
-				"stopping there, they pay the fare (+%s) and get out there, beside the taxi on the kerb side (%.1f m from it, %.1f m to that side), not where they waved from (%.0f m away), and walk on round the block there, or out of town towards it (%.0f m to the corner%s)" % [
-				GameState.format_money(fare_due), let_out, kerb_side, _flat_distance(hailer.global_position, hailed_at), walking_to, ", out of town" if hailer._abroad else ""])
+				and _flat_distance(hailer.global_position, hailed_at) > 100.0 and (walking_to < 60.0 or hailer._abroad),
+				"stopping there, they pay the fare (+%s) and get out there, beside the taxi (%.1f m from it, %.1f m to the kerb side, half a second on; which side is checked where they get out, below), not where they waved from (%.0f m away), and walk on round the block there, or out of town towards it (%.0f m to the corner%s; %s; fare state %d, %s earned, processing %s, visible %s)" % [
+				GameState.format_money(fare_due), let_out, kerb_side, _flat_distance(hailer.global_position, hailed_at), walking_to, ", out of town" if hailer._abroad else "", hailer.state,
+				fares.state, GameState.format_money(GameState.money - money_before), hailer.is_processing(), hailer.visible])
 		# Out of that taxi and into another, or the taxi gone, or in the water: they are
 		# back on the curb they waved from (there is nowhere else to put them).
 		var gone_cases: Array = []
@@ -5202,15 +5210,20 @@ func _run() -> void:
 	var dg_cars: Array = get_tree().get_nodes_in_group("on_wheels")
 	var dg_without: Array = dg_cars.filter(func(dg_c: Node) -> bool: return dg_c.driver.is_empty() or dg_c.driver["role"] != (&"officer" if dg_c.police else &"pedestrian"))
 	var dg_dressed: Array = dg_cars.filter(func(dg_c: Node) -> bool: return not dg_c.police and dg_c.driver["look"].has("shirt") and dg_c.driver["look"].has("skin"))
-	var dg_count := func() -> int: return get_tree().get_nodes_in_group("npc").size()
-	var dg_before: int = dg_count.call()
+	# (Who is made here is counted, not everyone: someone put out earlier on may go while
+	# you stand at a door.)
+	var dg_known := {}
+	for one in get_tree().get_nodes_in_group("npc"):
+		dg_known[one] = true
+	var dg_count := func() -> int: return get_tree().get_nodes_in_group("npc").filter(func(one: Node) -> bool: return not dg_known.has(one)).size()
+	var dg_before := 0
 	check(dg_cars.size() > 5 and dg_cars.any(func(dg_c: Node) -> bool: return dg_c.police) and dg_without.is_empty() and dg_dressed.size() == dg_cars.filter(func(dg_c: Node) -> bool: return not dg_c.police).size(),
 			"every car on wheels has a driver, an officer in a patrol car; nobody is made of them while they drive (%d cars, %d of them patrol cars, %d without, %d dressed)" % [dg_cars.size(), dg_cars.filter(func(dg_c: Node) -> bool: return dg_c.police).size(), dg_without.size(), dg_dressed.size()])
 	# Who drives is not drawn from the dice (a car more or less must not change what
 	# anything else draws): the same car setting out from the same place has the same
 	# driver whatever the dice say; and some of them hit back, not all in one shirt.
 	var dg_twice: Array = []
-	var dg_like: Node3D = _main.traffic.cars().filter(func(dg_c: Node) -> bool: return not dg_c.police)[0]
+	var dg_like: Node3D = _main.traffic.cars().filter(func(dg_c: Node) -> bool: return not dg_c.police and not dg_c.def.get("rider_visible", false))[0]  # (a scooter's rider is anyone, in the open)
 	var dg_dice := randi()
 	for dg_seed in [1, 2]:
 		seed(dg_seed)
@@ -5219,74 +5232,234 @@ func _run() -> void:
 		dg_twice.append(dg_made.driver.duplicate(true))
 		dg_made.free()
 	seed(dg_dice)
+	# (Forty cars setting out from forty places: not the traffic there is now, which is
+	# fifteen or so, and some runs none of them one who hits back.)
 	var dg_fighters: Dictionary = {}
-	for dg_c in dg_cars:
-		if not dg_c.police:
-			dg_fighters[dg_c.driver["fighter"]] = dg_fighters.get(dg_c.driver["fighter"], []) + [dg_c.driver["look"]["shirt"]]
+	var dg_lockers := 0
+	for dg_i in 40:
+		var dg_made: Node3D = load("res://core/traffic_car.gd").new()
+		dg_made.setup(_main.traffic, dg_like.vehicle_id, Content.vehicles[dg_like.vehicle_id], 0, 0, Vector3(31 + dg_i * 7, 0, 7), 0.0)
+		dg_fighters[dg_made.driver["fighter"]] = dg_fighters.get(dg_made.driver["fighter"], []) + [dg_made.driver["look"]["shirt"]]
+		dg_lockers += int(dg_made.driver["locks"])
+		dg_made.free()
 	var dg_shirts_both: bool = dg_fighters.has(true) and dg_fighters.has(false) and dg_fighters[true].any(func(dg_s: String) -> bool: return dg_s in dg_fighters[false])
-	check(dg_twice[0] == dg_twice[1] and dg_shirts_both, "the same car from the same place has the same driver whatever the dice say; some drivers hit back, and not by their shirt (%s; %s)" % [dg_twice[0], dg_fighters])
-	# Take a car in the street: its driver is put out at their door, on the road, and
-	# runs from you; nobody else saw it.
-	var dg_car: Node3D = _main.traffic.cars().filter(func(dg_c: Node) -> bool: return not dg_c.police)[0]
-	for dg_c in _main.traffic.cars():
-		if not dg_c.police and dg_c.driver["fighter"]:
-			dg_car = dg_c  # (one who hits back: they are that once out, too)
+	check(dg_twice[0] == dg_twice[1] and dg_shirts_both and dg_lockers > 0, "the same car from the same place has the same driver whatever the dice say; some drivers hit back, and not by their shirt, and some lock up (%s; %s; %d of 40 lock up)" % [dg_twice[0], dg_fighters, dg_lockers])
+	# Go for a car in the street: at its driver's door, facing it, the car stopped and the
+	# driver still in it, for as long as it takes to open the door and pull them out.
+	# Then they are on the road at their door and run from you; nobody else saw it.
+	# (Any car in the town's streets, its driver made one who neither hits back nor locks up:
+	# which of the cars there are now are, is luck, and the checks take one after another.)
+	var dg_city: Dictionary = _main.region["city"]
+	var dg_cell: float = float(dg_city.get("block_size", 40.0)) + float(dg_city.get("road_width", 12.0))
+	var dg_town := Rect2(0, 0, int(dg_city.get("blocks_x", 3)) * dg_cell, int(dg_city.get("blocks_z", 3)) * dg_cell)
+	var dg_plain := func() -> Node3D:
+		var dg_in_town := func(dg_o: Node) -> bool: return dg_town.has_point(Vector2(dg_o.global_position.x, dg_o.global_position.z))  # (not on its way out)
+		var dg_c: Node3D = _main.traffic.cars().filter(func(dg_o: Node) -> bool: return not dg_o.police and not dg_o.locked and not dg_o.def.get("rider_visible", false) and dg_in_town.call(dg_o))[0]
+		dg_c.driver["fighter"] = false
+		dg_c.driver["locks"] = false
+		return dg_c
+	var dg_tc: GDScript = preload("res://core/traffic_car.gd")
+	var dg_car: Node3D = dg_plain.call()
 	var dg_who: Dictionary = dg_car.driver.duplicate(true)
-	var dg_spot: Transform3D = dg_car.global_transform
-	var dg_door: Vector3 = dg_spot.origin - dg_spot.basis.x * 1.4 * _main._driving_side()
+	var dg_box: AABB = dg_car.get_children().filter(func(dg_n: Node) -> bool: return dg_n.has_meta("aabb"))[0].get_meta("aabb")
 	# (Nobody else near, and no officer or patrol car anywhere, for the moment.)
 	for one in get_tree().get_nodes_in_group("npc"):
-		if _flat_distance(one.global_position, dg_spot.origin) < 25.0:
+		if _flat_distance(one.global_position, dg_car.global_position) < 25.0:
 			one.global_position += Vector3(0, 0, 60)
 	var dg_police: Array = get_tree().get_nodes_in_group("police")
 	for one in dg_police:
 		one.remove_from_group("police")
-	player.global_position = dg_spot.origin + dg_spot.basis.x * 1.6
+	player.global_position = dg_car.global_position + dg_car.global_transform.basis.x * 1.6
+	var dg_said := said.size()
 	dg_car.interact(player)
 	for one in dg_police:
 		one.add_to_group("police")
+	var dg_spot: Transform3D = dg_car.global_transform
+	var dg_stopped_at: Vector3 = dg_spot.origin
+	var dg_door: Vector3 = dg_spot.origin - dg_spot.basis.x * 1.4 * _main._driving_side()
+	await frames(60)
+	var dg_stand: Transform3D = dg_car.door() if is_instance_valid(dg_car) else Transform3D()
+	var dg_mid: Array = [not player.getting_in.is_empty(), player.vehicle == null, is_instance_valid(dg_car) and dg_car.speed < 0.01 and dg_car.global_position.distance_to(dg_spot.origin) < 0.01,
+			_flat_distance(player.global_position, dg_stand.origin) < 0.01, absf(wrapf(player.facing() - dg_stand.basis.get_euler().y, -PI, PI)) < 0.01, dg_count.call() == dg_before, said.slice(dg_said).any(func(dg_s: Array) -> bool: return dg_s[1] == Content.t("carjacked"))]
+	var dg_waited := 60
+	while player.vehicle == null and dg_waited < 150:
+		if is_instance_valid(dg_car) and not dg_car.is_queued_for_deletion():
+			dg_spot = dg_car.global_transform  # (stopped, it may still finish a turn)
+		await get_tree().physics_frame
+		dg_waited += 1
+	dg_door = dg_spot.origin - dg_spot.basis.x * 1.4 * _main._driving_side()
+	check(dg_mid == [true, true, true, true, true, true, true] and player.vehicle != null and absf(dg_waited / 60.0 - (dg_tc.DOOR_SECONDS + dg_tc.PULL_SECONDS)) < 0.1 and dg_spot.origin.distance_to(dg_stopped_at) < 0.05,
+			"go for a car in the street and you stand at its driver's door, facing it, the car stopped and its driver still in it, while the door is opened and they are pulled out (in after %.2f s; %s)" % [dg_waited / 60.0, dg_mid])
 	var dg_out: Array = get_tree().get_nodes_in_group("npc").filter(func(one: Node) -> bool: return one.backup and one.role == &"pedestrian")
 	var dg_one: Node3D = dg_out[0] if dg_out.size() == 1 else null
 	var dg_got: Array = []
+	var dg_far_side := false
 	if dg_one:
-		dg_got = [dg_one.state, _flat_distance(dg_one.global_position, dg_door) < 0.01, absf(dg_one.global_position.y - dg_one._footing(dg_one.global_position)) < 0.01,
+		# (Put out during the step, they have had that frame's run since: 4.5 m/s.)
+		dg_got = [dg_one.state, _flat_distance(dg_one.global_position, dg_door) < 0.1, absf(dg_one.global_position.y - dg_one._footing(dg_one.global_position)) < 0.01,
 				[dg_one._body.shirt, dg_one._body.skin, dg_one.fighter] == [dg_who["look"]["shirt"], dg_who["look"]["skin"], dg_who["fighter"]], _main.wanted.stars, dg_count.call() == dg_before + 1,
-				dg_one._bounds(dg_one.block).grow(float(_main.region["city"].get("road_width", 12.0)) * 0.5 + 0.01).has_point(Vector2(dg_door.x, dg_door.z))]
+				dg_one._bounds(dg_one.block).grow(float(_main.region["city"].get("road_width", 12.0)) + 0.01).has_point(Vector2(dg_door.x, dg_door.z))]  # (the road round the town's edge is all the edge blocks')
 		var dg_inside: Rect2 = dg_one._bounds(dg_one.block).grow(-dg_one._lane - 1.0)
 		var dg_into := 0
+		var dg_through := 0
 		for dg_f in 180:
 			await get_tree().physics_frame
 			if is_instance_valid(dg_one) and dg_inside.has_point(Vector2(dg_one.global_position.x, dg_one.global_position.z)):
 				dg_into += 1
+			# (Their car stands where it stopped, now yours: round it, not through it.)
+			var dg_local: Vector3 = dg_spot.affine_inverse() * dg_one.global_position if is_instance_valid(dg_one) else Vector3.INF
+			if absf(dg_local.x - dg_box.get_center().x) < dg_box.size.x / 2.0 + 0.2 and absf(dg_local.z - dg_box.get_center().z) < dg_box.size.z / 2.0 + 0.2:
+				dg_through += 1
+			if dg_local.x * _main._driving_side() > dg_box.size.x / 2.0 and dg_local != Vector3.INF:
+				dg_far_side = true
 		dg_got.append(is_instance_valid(dg_one) and _flat_distance(dg_one.global_position, dg_spot.origin) > 8.0 and dg_into == 0)
-	check(dg_got == ["flee", true, true, true, 0, true, true, true] and player.vehicle != null,
-			"take a car in the street and its driver is put out at their door, on the road, looking as they did, and runs off round the block beside them (more than 8 m in 3 s, never into it); nobody saw it, so no stars (%s)" % [dg_got])
+		dg_got.append(dg_through)
+	check(dg_got == ["flee", true, true, true, 0, true, true, true, 0] and dg_far_side and player.vehicle != null,
+			"pulled out, the driver is on the road at their door, looking as they did, and runs off round the block beside them (more than 8 m in 3 s, never into it), round their car, not through it; nobody saw it, so no stars (%s; door %s, block %s; to the far side of the car: %s)" % [dg_got, dg_door, dg_one.block if is_instance_valid(dg_one) else Vector2i(-1, -1), dg_far_side])
 	# Once nobody can see them, they are gone: they are not from here.
+	var dg_round_done := true
 	if is_instance_valid(dg_one):
 		dg_one._state_time = 0.0
+		# (Not over a road, or at its curb for the lights, by now: nobody halfway over one
+		# vanishes, and the lights may be held. Walking round on the pavement.)
+		dg_round_done = not dg_one.is_crossing() or dg_one._crossing_to != dg_one.block  # (round their car long since: a crossing, if anything)
+		dg_one._path.clear()
+		dg_one._wait_axis = ""
 		player.exit_vehicle()
 		player.global_position = dg_one.global_position + Vector3(250, 0, 0)
 		_main.camera_rig.snap_to_target()
 		await frames(70)
-	var dg_still: String = "" if not is_instance_valid(dg_one) else "%s, %s, %.0f m from the camera, %s" % [dg_one.state, dg_one.visible, dg_one.global_position.distance_to(get_viewport().get_camera_3d().global_position), dg_one.is_processing()]
-	check(dg_got.size() == 8 and not is_instance_valid(dg_one) and dg_count.call() == dg_before, "once nobody can see them, they are gone (%d people on foot, %d before; %s)" % [dg_count.call(), dg_before, dg_still])
-	# A scooter's rider is the one you saw on it.
+	var dg_still: String = "" if not is_instance_valid(dg_one) else "%s, %s, %.0f m from the camera, %s, crossing %s" % [dg_one.state, dg_one.visible, dg_one.global_position.distance_to(get_viewport().get_camera_3d().global_position), dg_one.is_processing(), dg_one.is_crossing()]
+	check(dg_got.size() == 9 and dg_round_done and not is_instance_valid(dg_one) and dg_count.call() == dg_before, "once nobody can see them, they are gone (%d made here still about, %d before; %s; round their car long since: %s)" % [dg_count.call(), dg_before, dg_still, dg_round_done])
+	player.exit_vehicle()
+	_main.wanted.clear()
+	# Walk off before it is done and there is no getting in: the driver stays in their
+	# car, which drives on once they have got over it.
+	var dg_away: Node3D = dg_plain.call()
+	player.global_position = dg_away.global_position + dg_away.global_transform.basis.x * 1.6
+	player.velocity = Vector3.ZERO
+	_main.camera_rig.snap_to_target()
+	dg_away.interact(player)
+	_main.wanted.clear()  # (whoever saw it is not what this is about; an arrest would end it)
+	await frames(20)
+	Input.action_press("move_forward")
+	await frames(3)
+	Input.action_release("move_forward")
+	await frames(150)
+	check(player.getting_in.is_empty() and player.vehicle == null and is_instance_valid(dg_away) and dg_away.is_in_group("on_wheels") and not dg_away.driver.is_empty() and dg_away._stunned <= 0.0 and dg_count.call() == dg_before,
+			"walk off before it is done and you are not in: the driver stays in their car, and drives on once over it")
+	_main.wanted.clear()
+	# A driver who hits back gets out to deal with you, and leaves the car standing: a
+	# car like any other, to get into once you can.
+	var dg_brawler: Node3D = dg_plain.call()
+	dg_brawler.driver["fighter"] = true  # (one in four is: this one)
+	dg_brawler.driver["locks"] = true  # (and would lock up, but for that)
+	var dg_brawl_spot: Transform3D = dg_brawler.global_transform
+	player.global_position = dg_brawl_spot.origin + dg_brawl_spot.basis.x * 1.6
+	_main.camera_rig.snap_to_target()
+	dg_brawler.interact(player)
+	_main.wanted.clear()  # (whoever saw it is not what this is about; an arrest would end it)
+	var dg_fist: Array = get_tree().get_nodes_in_group("npc").filter(func(one: Node) -> bool: return one.backup and one.role == &"pedestrian")
+	var dg_left_there: Array = get_tree().get_nodes_in_group("interactable").filter(func(one: Node) -> bool: return str(one.get("key")).begins_with("taken:") and one.global_position.distance_to(dg_brawl_spot.origin) < 0.01)
+	check(dg_fist.size() == 1 and dg_fist[0].state == "fight" and dg_fist[0]._foe == player and (not is_instance_valid(dg_brawler) or dg_brawler.is_queued_for_deletion()) and dg_left_there.size() == 1 and player.vehicle == null and player.getting_in.is_empty(),
+			"go for the car of a driver who hits back and they get out and come at you, leaving it standing (%s)" % [dg_fist[0].state if dg_fist.size() == 1 else "nobody"])
+	for one in dg_fist:
+		one.free()
+	GameState.health = GameState.MAX_HEALTH
+	if dg_left_there.size() == 1:
+		player.global_position = dg_left_there[0].global_position + dg_left_there[0].global_transform.basis.x * 1.6
+		dg_left_there[0].interact(player)
+		var dg_in_after := 0
+		while player.vehicle == null and dg_in_after < 90:
+			await get_tree().physics_frame
+			dg_in_after += 1
+		check(player.vehicle == dg_left_there[0] and absf(dg_in_after / 60.0 - dg_tc.DOOR_SECONDS) < 0.1,
+				"and then it is a car like any other: half a second at its door and you are in (in after %.2f s; at the door: %s)" % [dg_in_after / 60.0, player.getting_in])
+		player.exit_vehicle()
+	_main.wanted.clear()
+	# A driver who locks up locks the doors and shouts at you: there is no getting in,
+	# nor anything to get in by (it does not glow), and they drive on.
+	var dg_locker: Node3D = dg_plain.call()
+	dg_locker.driver["locks"] = true  # (one in five of the rest does: this one)
+	player.global_position = dg_locker.global_position + dg_locker.global_transform.basis.x * 1.6
+	_main.camera_rig.snap_to_target()
+	dg_said = said.size()
+	dg_locker.interact(player)
+	_main.wanted.clear()  # (whoever saw it is not what this is about; an arrest would end it)
+	player.update_focus()
+	check(dg_locker.locked and player.focus != dg_locker and player.getting_in.is_empty() and player.vehicle == null and said.slice(dg_said).any(func(dg_s: Array) -> bool: return dg_s[1] == Content.t("locked_up")) and dg_locker._stunned <= 0.0 and dg_count.call() == dg_before,
+			"go for the car of a driver who locks up and the doors lock: no getting in, it does not glow, and they do not stop")
+	await frames(90)
+	dg_said = said.size()
+	dg_locker.interact(player)
+	_main.wanted.clear()  # (whoever saw it is not what this is about; an arrest would end it)
+	check(dg_locker.locked and player.getting_in.is_empty() and said.size() == dg_said, "and they stay locked: no going for that door again")
+	_main.wanted.clear()
+	# Go for a door twice at once and it is one go; put somewhere else meanwhile (taken
+	# in, or to hospital, or a game loaded) and you are not at that door any more.
+	var dg_twice_car: Node3D = dg_plain.call()
+	player.global_position = dg_twice_car.global_position + dg_twice_car.global_transform.basis.x * 1.6
+	_main.camera_rig.snap_to_target()
+	dg_said = said.size()
+	dg_twice_car.interact(player)
+	dg_twice_car.interact(player)
+	_main.wanted.clear()  # (whoever saw it is not what this is about; an arrest would end it)
+	var dg_once: int = said.size() - dg_said
+	await frames(20)
+	player.get_up()
+	player.global_position = Vector3(2.5, 0, 22)
+	await frames(120)
+	check(dg_once == 1 and player.getting_in.is_empty() and player.vehicle == null and _flat_distance(player.global_position, Vector3(2.5, 0, 22)) < 0.5 and is_instance_valid(dg_twice_car) and not dg_twice_car.driver.is_empty(),
+			"go for a door twice at once and it is one go (%d said); put somewhere else meanwhile and you are not at that door any more" % dg_once)
+	# Knocked off your feet at the door, and that is the end of it too.
+	_main.wanted.clear()
+	var dg_knocked: Node3D = dg_plain.call()
+	player.global_position = dg_knocked.global_position + dg_knocked.global_transform.basis.x * 1.6
+	dg_knocked.interact(player)
+	_main.wanted.clear()  # (whoever saw it is not what this is about; an arrest would end it)
+	await frames(20)
+	player.throw(Vector3(0, 3, 4))
+	await frames(150)
+	check(player.getting_in.is_empty() and player.vehicle == null and is_instance_valid(dg_knocked) and not dg_knocked.driver.is_empty(), "knocked off your feet at the door, you are not getting in")
+	player.get_up()
+	# A car wrecked while you are at its door is not one to get into.
+	var dg_parked: Node3D = _first_vehicle("base.hatchback")
+	player.global_position = dg_parked.global_position + dg_parked.global_transform.basis.x * 1.6
+	dg_parked.interact(player)
+	await frames(10)
+	var dg_was_at_door: bool = not player.getting_in.is_empty()
+	dg_parked.wrecked = true
+	await frames(40)
+	check(dg_was_at_door and player.getting_in.is_empty() and player.vehicle == null, "a car wrecked while you are at its door is not one to get into")
+	dg_parked.wrecked = false
+	GameState.health = GameState.MAX_HEALTH
+	player.global_position = Vector3(2.5, 0, 22)
+	_main.wanted.clear()
+	_main.wanted.clear()
+	# A scooter's rider is the one you saw on it: no door, just the pull.
 	var dg_scooter: Node3D = load("res://core/traffic_car.gd").new()
 	dg_scooter.setup(_main.traffic, "base.scooter", Content.vehicles["base.scooter"], dg_lane, 1, dg_lanes.lines[dg_lane][0], 0.0)
+	dg_scooter.driver["fighter"] = false
+	dg_scooter.driver["locks"] = false
 	_main.traffic.add_child(dg_scooter)
 	var dg_riders: Array = dg_scooter.get_children().filter(func(child: Node) -> bool: return child.get_script() == preload("res://core/humanoid.gd"))
 	var dg_seen: String = dg_riders[0].shirt if dg_riders.size() == 1 else ""
 	player.global_position = dg_scooter.global_position + Vector3(1.6, 0, 0)
 	_main.camera_rig.snap_to_target()
 	dg_scooter.interact(player)
+	_main.wanted.clear()  # (whoever saw it is not what this is about; an arrest would end it)
+	var dg_pulled := 0
+	while player.vehicle == null and dg_pulled < 120:
+		await get_tree().physics_frame
+		dg_pulled += 1
 	var dg_rider: Array = get_tree().get_nodes_in_group("npc").filter(func(one: Node) -> bool: return one.backup and one.role == &"pedestrian")
-	check(dg_seen != "" and dg_rider.size() == 1 and dg_rider[0]._body.shirt == dg_seen and dg_rider[0]._body.pants == "denim" and dg_rider[0].state == "flee",
-			"take a scooter and its rider gets off: the one you saw on it, in a %s shirt" % dg_seen)
+	check(dg_seen != "" and dg_rider.size() == 1 and dg_rider[0]._body.shirt == dg_seen and dg_rider[0]._body.pants == "denim" and dg_rider[0].state == "flee" and absf(dg_pulled / 60.0 - dg_tc.PULL_SECONDS) < 0.1,
+			"take a scooter and its rider is pulled off (%.2f s): the one you saw on it, in a %s shirt" % [dg_pulled / 60.0, dg_seen])
 	player.exit_vehicle()
 	for one in dg_rider:
 		one.free()
 	_main.wanted.clear()
-	# Take a patrol car and its officer gets out, has seen you, and comes after you.
+	# Go for a patrol car and its officer gets out, has seen you, and comes after you.
 	var dg_patrol: Node3D = null
 	for dg_c in get_tree().get_nodes_in_group("on_wheels"):
 		if dg_c.police:
@@ -5310,9 +5483,8 @@ func _run() -> void:
 			one.add_to_group("police")
 		var dg_new: Array = get_tree().get_nodes_in_group("police").filter(func(one: Node) -> bool: return one.get("backup") != null and one.backup and _flat_distance(one.global_position, dg_patrol_spot.origin - dg_patrol_spot.basis.x * 1.4 * _main._driving_side()) < 0.01)
 		await frames(2)
-		check(dg_new.size() == 1 and get_tree().get_nodes_in_group("police").filter(func(one: Node) -> bool: return one.get("backup") != null).size() == dg_officers + 1 and _main.wanted.stars >= 1 and dg_new[0].state == "chase",
-				"take a patrol car and its officer gets out at their door, saw you do it, and comes after you (%d stars, %s)" % [_main.wanted.stars, dg_new[0].state if dg_new.size() == 1 else "nobody"])
-		player.exit_vehicle()
+		check(dg_new.size() == 1 and get_tree().get_nodes_in_group("police").filter(func(one: Node) -> bool: return one.get("backup") != null).size() == dg_officers + 1 and _main.wanted.stars >= 1 and dg_new[0].state == "chase" and player.vehicle == null,
+				"go for a patrol car and its officer gets out at their door, saw you do it, and comes after you (%d stars, %s)" % [_main.wanted.stars, dg_new[0].state if dg_new.size() == 1 else "nobody"])
 		_main.wanted.clear()
 		for one in dg_new:
 			one.free()
@@ -5375,6 +5547,22 @@ func _run() -> void:
 		check(dg_sea != Vector3.INF and dg_walker._abroad and dg_wet == 0 and dg_walked > 1.0 and dg_at_edge,
 				"out of town, walking on towards the sea, someone stops at the water's edge (half a metre on is water), on the ground all the way (%.1f m on; %d frames off it; at the edge: %s)" % [dg_walked, dg_wet, dg_at_edge])
 		dg_walker.free()
+		# A way off the round over the water (round a car put out at the water's edge)
+		# ends at the edge too: on round the block from there, not stuck there for good.
+		var dg_rounder: Node3D = _stander(dg_shore - dg_seaward * 2.0)
+		dg_rounder._back_to_walking()
+		dg_rounder.position.y = dg_rounder._footing(dg_rounder.position)
+		var dg_off_round: Array[Vector3] = [dg_shore + dg_seaward * 6.0]
+		dg_rounder.round_first(dg_off_round)
+		dg_rounder.set_process(true)
+		var dg_round_wet := 0
+		for dg_f in 400:  # (walking pace: at the edge in two or three seconds)
+			await get_tree().physics_frame
+			if is_nan(dg_rounder._footing(dg_rounder.position)):
+				dg_round_wet += 1
+		check(is_nan(dg_rounder._footing(dg_off_round[0])) and not dg_rounder.is_crossing() and dg_round_wet == 0 and dg_rounder._abroad,
+				"a way off the round over the water ends at the water's edge, and they walk on from there (still on it: %s; %d frames off the ground; %s, out of town %s, %.1f m from the edge, processing %s)" % [dg_rounder.is_crossing(), dg_round_wet, dg_rounder.state, dg_rounder._abroad, _flat_distance(dg_rounder.position, dg_shore), dg_rounder.is_processing()])
+		dg_rounder.free()
 		player.global_position = Vector3(2.5, 0, 22)
 		_main.terrain.build_near_now(player.global_position)
 	# Someone from here left out of town is back in it once nobody can see them, at the
@@ -5460,7 +5648,7 @@ func _run() -> void:
 			"a loaded game has every open shop's clerk behind the till, whatever they were doing (%d of them)" % clerks_now)
 	check(player.global_position.distance_to(saved_pos) < 0.1, "player position restored")
 	check(GameState.money == saved_money, "money restored")
-	check(absf(_main.day_night.time_of_day - 21.0) < 0.05, "time of day restored")
+	check(absf(_main.day_night.time_of_day - 21.0) < 0.05, "time of day restored (%.2f, saved at %.2f)" % [_main.day_night.time_of_day, float(save_data.get("time_of_day", -1.0))])
 	var restored_taken := false
 	for v in get_tree().get_nodes_in_group("vehicle"):
 		if String(v.key).begins_with("taken:") and v.vehicle_id == taken_id:
@@ -5803,6 +5991,20 @@ func _blocked_by_scan(car: Node3D) -> bool:
 		if npc.global_position.y < 0.1 and car._ahead(origin, forward, npc.global_position, look):
 			return true
 	return false
+
+
+## Goes for a car in traffic as anyone would, one whose driver neither hits back nor
+## locks up, and waits at its door until in. Returns what the player is in then.
+func _take(car: Node3D) -> Node3D:
+	var player: Node3D = _main.player
+	car.driver["fighter"] = false
+	car.driver["locks"] = false
+	car.interact(player)
+	for i in 180:
+		if player.getting_in.is_empty():
+			break
+		await get_tree().physics_frame
+	return player.vehicle
 
 
 func _stander(at: Vector3) -> Node3D:

@@ -631,10 +631,12 @@ func _add_cop(block: Vector2i, backup: bool) -> Node3D:
 ## scooter), at the height of what is under them there (a road, a bridge's deck, the
 ## ground; over water, the car's). Not one of the people who live here: once nobody
 ## can see them they are gone (`backup`), however far from town. An officer comes
-## after whoever took their car; anyone else runs from them (along the side of the
-## block they are beside; out of town, towards it as far as there is ground), and
-## then walks on.
-func put_out(driver: Dictionary, spot: Transform3D, from: Node3D) -> Node3D:
+## after whoever went for their car; a driver who hits back comes at them; anyone
+## else runs from them (along the side of the block they are beside; out of town,
+## towards it as far as there is ground), and then walks on. `rear`: how far behind
+## the car's middle its back end is. Someone who runs to the far side of it goes round
+## the back first, not through it (nobody walks through a car; 0: nothing to go round).
+func put_out(driver: Dictionary, spot: Transform3D, from: Node3D, rear := 0.0) -> Node3D:
 	var door: Vector3 = spot.origin - spot.basis.x * 1.4 * _driving_side()
 	if driver["role"] == &"officer":
 		return spawn_cop_at(door)  # (as anyone sent for a chase: out of `_cop_rng`)
@@ -646,7 +648,12 @@ func put_out(driver: Dictionary, spot: Transform3D, from: Node3D) -> Node3D:
 	var ground: float = someone._footing(door)
 	someone.global_position = Vector3(door.x, door.y if is_nan(ground) else ground, door.z)
 	someone._back_to_walking()
-	someone.flee(from.global_position)
+	someone.confront(from)
+	var across := spot.basis.x.normalized() * 1.4 * _driving_side()
+	var behind := spot.basis.z.normalized() * (rear + 0.8)
+	if rear > 0.0 and someone.state == "flee" and (someone._ring[someone._index] - spot.origin).dot(across) > 0.0:
+		var round_back: Array[Vector3] = [door + behind, spot.origin + behind + across]
+		someone.round_first(round_back)
 	return someone
 
 

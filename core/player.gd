@@ -38,6 +38,9 @@ const Injury := preload("res://core/injury.gd")
 var camera_rig: Node3D
 var vehicle: Node3D = null
 var focus: Node3D = null
+## At a car's door, getting in: {"car", "left"} (the car, and the seconds still to go),
+## or empty. See `get_in`.
+var getting_in := {}
 ## Afloat. Worked out again every physics frame from the water's depth at the feet, so
 ## nothing that moves the player (a save, the hospital, a boat) has to keep it right.
 var swimming := false
@@ -104,6 +107,7 @@ func _physics_process(delta: float) -> void:
 	# the surface is not going in and out of the water.)
 	_set_swimming(deep >= (SWIM_DEPTH - 0.1 if swimming else SWIM_DEPTH))
 	if thrown:
+		getting_in = {}
 		_tumble(delta)
 		return
 
@@ -111,6 +115,8 @@ func _physics_process(delta: float) -> void:
 	var yaw: float = camera_rig.yaw if camera_rig else 0.0
 	var direction := Vector3(input.x, 0, input.y).rotated(Vector3.UP, yaw)
 	var moving := direction.length() > 0.1
+	if not getting_in.is_empty() and _at_the_door(delta, moving):
+		return
 	var running := moving and Input.is_action_pressed("run") and GameState.energy > 0.0 and GameState.carrying == ""
 
 	var move_speed := RUN_SPEED if running else WALK_SPEED
@@ -445,11 +451,48 @@ func _end_tumble() -> void:
 
 ## On your feet now, wherever you are (for whoever puts you somewhere else).
 func get_up() -> void:
+	getting_in = {}  # (put somewhere else: not at that door any more)
 	if thrown:
 		_end_tumble()
 
 
 # --- Vehicles ---------------------------------------------------------------------------
+
+## Going for a vehicle: at its door, getting in takes as long as the vehicle says
+## (opening the door; pulling out whoever is in the seat). Whoever is in it may have
+## something to say about that first (`door_tried`: false, not this way in).
+func get_in(car: Node3D) -> void:
+	if not getting_in.is_empty() or not car.is_inside_tree() or not car.can_interact(self):
+		return  # (at a door already: one at a time; or not one to be got into)
+	if not car.door_tried(self):
+		return
+	var seconds: float = car.entry_seconds()
+	if seconds <= 0.0:
+		car.got_in(self)
+		return
+	getting_in = {"car": car, "left": seconds}
+
+
+## A step at the door: standing there, facing the car, until it is done. Walking off, or
+## the car gone or no longer to be got into, and it is off. True: this step was that.
+func _at_the_door(delta: float, moving: bool) -> bool:
+	var car: Node3D = getting_in["car"]
+	if moving or not is_instance_valid(car) or not car.is_inside_tree() or not car.can_interact(self):
+		getting_in = {}
+		return false
+	var door: Transform3D = car.door()
+	global_position = Vector3(door.origin.x, global_position.y, door.origin.z)
+	velocity = Vector3.ZERO
+	_model.rotation.y = door.basis.get_euler().y
+	_model.animate(0.0, delta)
+	focus = null
+	_set_highlight(null)
+	getting_in["left"] -= delta
+	if getting_in["left"] <= 0.0:
+		getting_in = {}
+		car.got_in(self)
+	return true
+
 
 func enter_vehicle(v: Node3D) -> void:
 	thrown = false
