@@ -1,7 +1,7 @@
 extends Control
 ## GTA-style minimap: rotates with the camera, shows city blocks, the player's arrow,
-## street vendors, parcels to pick up, and the drop-off point while you carry a parcel
-## (pinned to the edge when it is off the map).
+## street vendors, the player's home, parcels to pick up, and the drop-off point while
+## you carry a parcel (pinned to the edge when it is off the map).
 
 const RoadNetwork := preload("res://core/road_network.gd")
 const MAP_SIZE := Vector2(260, 170)
@@ -14,6 +14,8 @@ const COLOR_PARCEL := Color("c49a6c")
 const COLOR_DROPOFF := Color("f2d14c")
 const COLOR_PARK := Color(0.29, 0.45, 0.25, 0.95)
 const COLOR_HOUSE := Color(0.5, 0.48, 0.44, 0.95)
+const COLOR_HOME := Color("5cc46e")
+const COLOR_HOME_ROOF := Color("2a6b36")
 ## The sharper island picture (built off the main thread after boot): 6 m per pixel.
 const FINE_MAP := 1024
 
@@ -72,6 +74,14 @@ func _exit_tree() -> void:
 	if _fine_task >= 0:
 		WorkerThreadPool.wait_for_task_completion(_fine_task)
 		_fine_task = -1
+
+
+## The home blip (here and on the phone's map): a green house with a dark roof, upright
+## whichever way the map is turned.
+static func draw_home(canvas: CanvasItem, at: Vector2) -> void:
+	canvas.draw_colored_polygon(PackedVector2Array([at + Vector2(-6.5, -0.5), at + Vector2(0, -7.5), at + Vector2(6.5, -0.5), at + Vector2(5.5, 5.5), at + Vector2(-5.5, 5.5)]), Color(0, 0, 0, 0.6))
+	canvas.draw_rect(Rect2(at + Vector2(-4, -1), Vector2(8, 5.5)), COLOR_HOME)
+	canvas.draw_colored_polygon(PackedVector2Array([at + Vector2(-5, -0.5), at + Vector2(0, -6), at + Vector2(5, -0.5)]), COLOR_HOME_ROOF)
 
 
 func block_corners() -> Array[PackedVector3Array]:
@@ -203,6 +213,12 @@ func _draw() -> void:
 				draw_rect(Rect2(m - Vector2(3, 1), Vector2(6, 2)), Color("d94a4a"))
 			else:
 				draw_rect(Rect2(m - Vector2(4, 4), Vector2(8, 8)), Color("3a6ee0"))
+	# Home: a little green house, at its shutter.
+	var home: Node3D = world.get("home")
+	if home:
+		var h := to_map(home.global_position, origin, yaw)
+		if Rect2(Vector2.ZERO, MAP_SIZE).has_point(h):
+			draw_home(self, h)
 	# Officers show up while you're wanted.
 	var wanted_node := get_tree().get_first_node_in_group("wanted")
 	if wanted_node and wanted_node.stars > 0:

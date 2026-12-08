@@ -306,6 +306,38 @@ func _world_shots(main: Node) -> void:
 		parked.security.quiet()
 		main.wanted.clear()
 		await _wait(3)
+	# 08m: your home from the street, the shutter up and a car in the garage; 08o: the
+	# room behind it, the bed and the wardrobe.
+	if main.home:
+		main.player.getting_in = {}  # (no longer at the door of the car above)
+		if main.player.vehicle:
+			main.player.exit_vehicle()
+		var hx: Transform3D = main.home.global_transform
+		var mine: Node3D = main.spawn_taken_vehicle("base.hatchback", hx * Vector3(0, 0.3, 3.4), hx.basis.get_euler().y + PI)
+		main.player.global_position = hx * Vector3(1.6, 0.3, -1.4)
+		main.player.set_facing(hx.basis.get_euler().y + PI)
+		var cam4 := Camera3D.new()
+		main.add_child(cam4)
+		cam4.global_position = hx * Vector3(-3.0, 2.3, -11.0)
+		cam4.look_at(hx * Vector3(0.3, 1.5, 2.0))
+		cam4.make_current()
+		main.hud._subtitle_time = 0.0
+		for i in 120:  # (until the shutter is all the way up)
+			if main.home.open >= 1.0:
+				break
+			await _wait(1)
+		await _wait(10)
+		await _shot("08m_home")
+		main.player.global_position = hx * Vector3(1.2, 0.3, 9.6)
+		cam4.global_position = hx * Vector3(1.9, 2.4, 6.75)
+		cam4.look_at(hx * Vector3(-0.6, 0.6, 10.8))
+		await _wait(10)
+		await _shot("08o_home_room")
+		cam4.queue_free()
+		main.camera_rig.get_child(0).get_child(0).make_current()
+		mine.queue_free()
+		main.player.global_position = hx * Vector3(-12.0, 0.3, -1.5)
+		await _wait(3)
 	# 08w: wanted, two stars: an officer runs after you; stars blink when they lose sight.
 	if main.get("wanted"):
 		var beat: Node3D = get_tree().get_nodes_in_group("police")[0]

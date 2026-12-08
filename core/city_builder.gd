@@ -135,6 +135,12 @@ static func build(cfg: Dictionary, avoid: Array[Vector3] = []) -> Node3D:
 	# Landmarks (police station, hospital): {role, name, pos (sidewalk in front), yaw}.
 	var landmarks: Array[Dictionary] = []
 	root.set_meta("landmarks", landmarks)
+	# The player's home, when the region has one ("home": {"block": [x, z]}): the first
+	# shophouse in that block that is not on a corner, a landmark or a walk-in shop (so no
+	# shop or landmark moves). {facade: Transform3D, width, block: Vector2i}, or {}.
+	var home := {}
+	var home_cfg: Dictionary = cfg.get("home", {})
+	var home_block := Vector2i(int(home_cfg["block"][0]), int(home_cfg["block"][1])) if home_cfg.has("block") else Vector2i(-2, -2)
 	var floors: Array = style.get("floors", [1, 3])
 	for ix in range(-1, blocks_x + 1):
 		for iz in range(-1, blocks_z + 1):
@@ -185,9 +191,18 @@ static func build(cfg: Dictionary, avoid: Array[Vector3] = []) -> Node3D:
 							shop_name = String(landmark["name"])
 							_record_landmark(landmarks, landmark, pos, row["yaw"])
 						var walk_in := _claim_walk_in(cfg, counters, shop_name)
-						kit.ruko(w, rng.randi_range(int(floors[0]), int(floors[1])), shop_name,
-								corner and k == 0, corner and k == count - 1, walk_in)
-						_record_shop(shops, shop_name, pos, row["yaw"])
+						var storeys := rng.randi_range(int(floors[0]), int(floors[1]))
+						if home.is_empty() and Vector2i(ix, iz) == home_block and landmark.is_empty() and not walk_in \
+								and not (corner and (k == 0 or k == count - 1)):
+							# Built from the same draws as the shophouse it replaces (see StreetKit.home).
+							kit.home(w, storeys, shop_name, k + 1)
+							home = {"facade": StreetKit.at(pos, row["yaw"]), "width": w, "block": Vector2i(ix, iz)}
+						else:
+							kit.ruko(w, storeys, shop_name, corner and k == 0, corner and k == count - 1, walk_in)
+						# (The home is no shop: no job or fare goes to it. Both draw from dice of
+						# their own, so one shop fewer changes nothing else.)
+						if home.is_empty() or home["facade"].origin != pos:
+							_record_shop(shops, shop_name, pos, row["yaw"])
 						if walk_in:
 							_record_counter(cfg, counters, shop_name, StreetKit.at(pos, row["yaw"]), w, Vector2i(ix, iz))
 						name_index += 1
@@ -197,11 +212,13 @@ static func build(cfg: Dictionary, avoid: Array[Vector3] = []) -> Node3D:
 					kit.push(StreetKit.at(Vector3(ix0 + inner * 0.5, CURB_HEIGHT, iz0 + inner * 0.5)))
 					kit.tower(Vector3(core - 0.5, rng.randf_range(14, 34), core - 0.5))
 					kit.pop()
-			_street_furniture(kit, rng, x0, z0, block, walk, avoid, props, counters)
+			_street_furniture(kit, rng, x0, z0, block, walk, avoid, props, counters,
+					home if Vector2i(ix, iz) == home_block else {})
 			root.add_child(batch.build_with_far("Block_%d_%d" % [ix, iz], DETAIL_RANGE))
 			var occ := kit.build_occluder()
 			if occ:
 				root.add_child(occ)
+	root.set_meta("home", home)
 	return root
 
 
@@ -383,6 +400,29 @@ static func _road_markings(g: StreetKit, blocks_x: int, blocks_z: int, cell: flo
 				g.add("box", Vector3(3.0, 0.012, 0.6), Vector3(x, 0.007, j * cell - road * 0.5 + 1.1 + k), "white", "paint")
 
 
+## True when a spot is in the way of a car going from the road into the home's garage:
+## in front of the shutter's opening (a metre spare either side), between the curb and the
+## facade. False without a home.
+static func _in_home_way(home: Dictionary, spot: Vector3, walk: float) -> bool:
+	if home.is_empty():
+		return false
+	var local: Vector3 = (home["facade"] as Transform3D).affine_inverse() * spot
+	var reach: float = StreetKit.home_layout(float(home["width"]))["shutter_width"] * 0.5 + 1.0
+	return absf(local.x) < reach and local.z < 0.0 and local.z > -walk - 0.5
+
+
+## A power pole in the home's car way steps along the curb to just outside it (the nearer
+## side), with its lamp and cables: moved, not left out, so the line and the rng are as
+## they would be.
+static func _aside_of_home(home: Dictionary, pole: Vector3, walk: float) -> Vector3:
+	if not _in_home_way(home, pole, walk):
+		return pole
+	var facade: Transform3D = home["facade"]
+	var local := facade.affine_inverse() * pole
+	local.x = signf(local.x if local.x != 0.0 else 1.0) * (StreetKit.home_layout(float(home["width"]))["shutter_width"] * 0.5 + 1.2)
+	return facade * local
+
+
 static func _clear_of(pos: Vector3, avoid: Array[Vector3], radius: float) -> bool:
 	for a in avoid:
 		if Vector2(a.x - pos.x, a.z - pos.z).length() < radius:
@@ -391,12 +431,15 @@ static func _clear_of(pos: Vector3, avoid: Array[Vector3], radius: float) -> boo
 
 
 ## Power poles and cables along the south and west edges, trees along the north and east
-## edges, and scooters parked at the curb.
-static func _street_furniture(kit: StreetKit, rng: RandomNumberGenerator, x0: float, z0: float, block: float, walk: float, avoid: Array[Vector3], props: Array[Dictionary] = [], counters: Array[Dictionary] = []) -> void:
-	# Props keep clear of the walk-in shops' doors.
+## edges, and scooters parked at the curb. home: the player's home if it is on this block
+## (see build()): nothing stands in front of its shutter.
+static func _street_furniture(kit: StreetKit, rng: RandomNumberGenerator, x0: float, z0: float, block: float, walk: float, avoid: Array[Vector3], props: Array[Dictionary] = [], counters: Array[Dictionary] = [], home: Dictionary = {}) -> void:
+	# Props keep clear of the walk-in shops' doors, and of the home's shutter.
 	var doors: Array[Vector3] = []
 	for c in counters:
 		doors.append((c["door"] as Transform3D).origin)
+	if not home.is_empty():
+		doors.append((home["facade"] as Transform3D).origin)
 	var h := CURB_HEIGHT
 	var edges := [
 		{"from": Vector3(x0 + 3, h, z0 + 0.5), "to": Vector3(x0 + block - 3, h, z0 + 0.5), "facade": Vector3(0, 0, walk - 0.5)},
@@ -409,6 +452,7 @@ static func _street_furniture(kit: StreetKit, rng: RandomNumberGenerator, x0: fl
 		for k in 3:
 			var p := a.lerp(b, k / 2.0)
 			if _clear_of(p, avoid, 2.5):
+				p = _aside_of_home(home, p, walk)
 				kit.power_pole(p)
 				poles.append(p)
 		var along := (b - a).normalized()
@@ -438,7 +482,11 @@ static func _street_furniture(kit: StreetKit, rng: RandomNumberGenerator, x0: fl
 		var tree_spots := [Vector3(x0 + 8 + k * 12, h, z0 + block - 1.0), Vector3(x0 + block - 1.0, h, z0 + 8 + k * 12)]
 		for spot in tree_spots:
 			if rng.randf() < 0.55 and _clear_of(spot, avoid, 2.5):
+				# One in front of the home's shutter is drawn but not built (dry), so the
+				# rng moves on as it would have.
+				kit.dry = _in_home_way(home, spot, walk)
 				kit.tree(spot)
+				kit.dry = false
 	# Scooters parked at the curb in small groups.
 	for k in rng.randi_range(1, 3):
 		var south := rng.randf() < 0.5
@@ -446,4 +494,7 @@ static func _street_furniture(kit: StreetKit, rng: RandomNumberGenerator, x0: fl
 		for j in rng.randi_range(2, 4):
 			var pos := start + (Vector3(0.9 * j, 0, 0) if south else Vector3(0, 0, 0.9 * j))
 			if _clear_of(pos, avoid, 3.0):
-				kit.parked_scooter(pos, (25.0 if south else -65.0) + rng.randf_range(-8, 8))
+				var yaw := (25.0 if south else -65.0) + rng.randf_range(-8, 8)
+				kit.dry = _in_home_way(home, pos, walk)  # (as the trees)
+				kit.parked_scooter(pos, yaw)
+				kit.dry = false

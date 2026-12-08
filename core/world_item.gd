@@ -5,6 +5,10 @@ extends Node3D
 ##   vendor      -> sells the items in "vendor": {"sells": [...]}; the seller talks to you
 ##   deliverable -> pays "deliverable": {"reward": N} when carried to a dropoff
 ##   dropoff     -> takes deliverables automatically when you walk up to it
+##   wearable    -> (sold by a vendor) put on: "effects": {"outfit": {"shirt": colour}}
+##   sleep       -> sleep until the hour in "effects": {"sleep_until": H}, which saves (a
+##                  bed you use where it stands; a room a vendor sells you)
+##   wardrobe    -> put on the next shirt you own (it only glows with more than one)
 ## There are no on-screen prompts: the nearest usable thing glows softly, and E uses it.
 ## New behaviours are added by teaching this script (or a new system) a new tag.
 
@@ -37,7 +41,7 @@ func setup(p_item_id: String, p_def: Dictionary, p_key: String) -> void:
 	def = p_def
 	key = p_key
 	add_to_group("world_item")
-	if has_tag("pickable") or has_tag("vendor"):
+	if has_tag("pickable") or has_tag("vendor") or has_tag("sleep") or has_tag("wardrobe"):
 		add_to_group("interactable")
 	_model = Content.build_model(def.get("model", {}))
 	add_child(_model)
@@ -100,6 +104,10 @@ func can_interact(_player: Node) -> bool:
 		return false  # e.g. a shop's till outside opening hours
 	if has_tag("vendor"):
 		return not _products().is_empty() and _tended()
+	if has_tag("wardrobe"):
+		return GameState.wardrobe.size() > 1  # (one shirt: nothing to change into)
+	if has_tag("sleep") and not has_tag("pickable"):
+		return true  # (a motel room is pickable too: that is a vendor's, bought, not a bed)
 	if has_tag("pickable"):
 		return has_tag("edible") or GameState.carrying == ""
 	return false
@@ -109,6 +117,11 @@ func interact(player: Node) -> void:
 	if has_tag("vendor"):
 		if _tended():
 			_buy(player)
+	elif has_tag("wardrobe"):
+		if GameState.wardrobe.size() > 1:
+			GameState.wear(next_shirt())
+	elif has_tag("sleep") and not has_tag("pickable"):
+		get_tree().get_first_node_in_group("world_root").sleep_until(float(def["effects"]["sleep_until"]))
 	elif has_tag("pickable"):
 		if has_tag("edible"):
 			_consume(def)
@@ -116,6 +129,12 @@ func interact(player: Node) -> void:
 		elif GameState.carry(item_id):
 			GameState.carrying_job = key == "job:parcel" or bool(get_meta("job_parcel", false))
 			get_tree().get_first_node_in_group("world_root").remove_item(self)
+
+
+## The shirt after the one you have on, of the ones you own (none bought yet: the blue).
+static func next_shirt() -> String:
+	var worn := GameState.outfit if GameState.outfit != "" else "blue"
+	return GameState.wardrobe[(GameState.wardrobe.find(worn) + 1) % GameState.wardrobe.size()]
 
 
 ## Ask the seller about the next thing they sell.

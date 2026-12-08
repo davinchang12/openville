@@ -24,7 +24,7 @@ it is scored row by row in section 3:
 | 3 | Deep: comparable variety, driven by data, and other systems react to it. |
 
 **Parity is every row at 2 or more, and the ten core rows (marked ●) at 3.** Today the
-card reads 34 of 186.
+card reads 35 of 186.
 
 ## 2. What it does not mean
 
@@ -141,7 +141,7 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | 55 | Property | 23 properties with weekly income | none (R7 brings a home) | 0 | M5 |
 | 56 | Markets | two stock exchanges moved by events | none | 0 | M5 |
 | 57 | Shops | weapons, cars, clothes, hair, tattoos | food, three shirts, fuel | 1 | M5 |
-| 58 | Home | save, sleep, wardrobe, garage | motel: sleep and save | 1 | M0 |
+| 58 | Home | save, sleep, wardrobe, garage | a home of your own (R7a): its bed sleeps and saves, its wardrobe has every shirt you bought, a car in its garage is kept while cars left in the street go back to their owners; a motel room | 2 | done |
 
 ### Around the game
 
@@ -152,7 +152,7 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | 61 | Menus and settings | pause, options, rebinding | none | 0 | M1 |
 | 62 | Radio and music | stations, a way to pick one, news that follows the story | none | 0 | M4 |
 
-**Total today: 33 of 186** (62 rows × 3). Zero in 32 rows, one in 27, two in 3.
+**Total today: 35 of 186** (62 rows × 3). Zero in 32 rows, one in 25, two in 5.
 
 ### The ten core rows at 3
 
@@ -299,7 +299,13 @@ thing that needs it, not as a milestone of its own.
     car's security says; the alarm goes off, its hazard lights blink, and officers
     within earshot hear it. A driver locked in can be got at through the window
     while the car stands still. A broken window stays broken until the car is new.
-- R7 `feat(buildings): homes`: a home of your own; homes you can break into.
+- R7 `feat(buildings): homes`: a home of your own; homes you can break into. Two steps:
+  - R7a ✅ `feat(buildings): a home`: one shophouse in Bayport is yours: a garage behind
+    a rolling shutter that opens as you come (on foot, or turning in at the wheel) and
+    never comes down on a car, and a room behind it with a bed (sleep, which saves) and a
+    wardrobe (every shirt you have bought). While you sleep, the cars you took and left
+    in the street go back to their owners; the one in your garage is yours.
+  - R7b `feat(buildings): break-ins`: other homes are locked; you break in (a crime).
 - R8 `feat(world): street life`: more building variety and street props.
 
 Loop test: hit a pedestrian, lose the officer who saw it by crossing a river he has
@@ -642,7 +648,7 @@ The work does not wait on these, but each can be overturned before the PR named.
 - The scorecard in section 3 is edited by the PR that moves a row, with the test that
   justifies the new score.
 - A milestone is done when its loop test passes in CI and every row it names reads 2.
-- The total is the one number: 34 of 186 today (32 when this plan was written). Every row at 2 is 124, and the ten
+- The total is the one number: 35 of 186 today (32 when this plan was written). Every row at 2 is 124, and the ten
   core rows at 3 make parity 134 or more.
 
 ## References

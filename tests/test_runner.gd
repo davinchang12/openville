@@ -6,6 +6,7 @@ extends Node
 const CityBuilderScript := preload("res://core/city_builder.gd")
 const RunInjury := preload("res://core/injury.gd")
 const VehicleStrikeScript := preload("res://core/vehicle_strike.gd")
+const StreetKitScript := preload("res://core/street_kit.gd")
 
 var _failures := 0
 var _main: Node
@@ -4053,15 +4054,163 @@ func _run() -> void:
 		GameState.money = 100
 		player.global_position = desk.global_position - (walk_ins.filter(func(c): return c["shop"] == "MOTEL")[0]["door"] as Transform3D).basis.z * 1.2
 		player.global_position.y = 0.3
+		# (A night's sleep takes back the cars you took and left in the street; one in your
+		# garage you keep. The car taken from traffic above goes there: the save is looked
+		# at for it further on.)
+		var kept_car: Node3D = _main._find_by_key(taken_key)
+		if kept_car and _main.home:
+			kept_car.global_transform = _main.home.global_transform * Transform3D(Basis(), Vector3(0, 0.3, 3.4))
 		await frames(10)
 		player.update_focus()
 		if player.focus == desk:
 			desk.interact(player)
 		await frames(2)
+		check(kept_car == null or (is_instance_valid(kept_car) and kept_car.is_inside_tree()), "a car taken from traffic and left in your garage is kept while you sleep")
 		check(_main.day_night.day == night_before + 1 and absf(_main.day_night.time_of_day - 8.0) < 0.05 and GameState.energy >= GameState.MAX_ENERGY - 0.1 and GameState.money == 60, "a room for the night: $40, wake at 8:00 the next day, rested (%s %s)" % [_main.day_night.date_text(), _main.day_night.clock_text()])
 		check(not GameState.read_save().is_empty() and int(GameState.read_save().get("day", -1)) == _main.day_night.day, "and the game is saved")
 		_main.day_night.set_time(12.0)
 		_main.update_shops()
+
+	print("== Home ==")
+	var home: Node3D = _main.home
+	check(home != null, "Bayport gives you a home")
+	if home:
+		var hx: Transform3D = home.global_transform
+		# (A point in the home's own space: its facade on z = 0, facing -Z.)
+		var at_home := func(x: float, z: float) -> Vector3: return hx * Vector3(x, 0.2, z)
+		var hl: Dictionary = home.layout
+		var hm_cfg: Dictionary = _main.region["city"]["home"]
+		check(Vector2i(floori((hx.origin.x - 6.0) / 52.0), floori((hx.origin.z - 6.0) / 52.0)) == Vector2i(int(hm_cfg["block"][0]), int(hm_cfg["block"][1])),
+				"it is in the block the region says (%s)" % [hx.origin])
+		check(not _main.jobs.shops.any(func(s: Dictionary) -> bool: return _flat_distance(s["pos"], hx.origin) < 3.0)
+				and not _main.shop_counters.any(func(c: Dictionary) -> bool: return _flat_distance((c["door"] as Transform3D).origin, hx.origin) < 3.0),
+				"it is no shop: no job or fare goes there, and it is not one you walk into")
+		# The way in from the road is clear: nothing solid between the curb and the shutter.
+		var hm_space := player.get_world_3d().direct_space_state
+		var hm_sweep := PhysicsShapeQueryParameters3D.new()
+		var hm_box := BoxShape3D.new()
+		# (As wide as the opening and most of a metre either side: room to turn in.)
+		hm_box.size = Vector3(float(hl["shutter_width"]) + 1.6, 1.6, 2.6)
+		hm_sweep.shape = hm_box
+		hm_sweep.transform = Transform3D(hx.basis, hx * Vector3(0, 1.2, -1.6))
+		var hm_hits: Array = hm_space.intersect_shape(hm_sweep).filter(func(h: Dictionary) -> bool: return h["collider"] != home._body and not (h["collider"] is CharacterBody3D) and not h["collider"].is_in_group("vehicle"))
+		check(hm_hits.is_empty(), "nothing stands between the road and the shutter (%s)" % [hm_hits.map(func(h: Dictionary) -> String: return str(h["collider"].name))])
+
+		# The shutter: down with you away, up as you come, down again once you have gone.
+		_main.wanted.clear()
+		player.global_position = at_home.call(-12.0, -1.5)
+		await frames(120)
+		check(home.shut() and not home._shape.disabled, "with you away the shutter is down, and solid")
+		player.global_position = at_home.call(0.0, -2.0)
+		await frames(120)
+		check(home.open >= 1.0 and home._shape.disabled, "walk up to it and it rolls up (%.2f up)" % home.open)
+		_main.camera_rig.yaw = atan2(-hx.basis.z.x, -hx.basis.z.z)
+		await frames(5)
+		Input.action_press("move_forward")
+		await frames(120)
+		Input.action_release("move_forward")
+		await frames(10)
+		var hm_in: Vector3 = hx.affine_inverse() * player.global_position
+		# (As far as the car the motel night left in the garage, above.)
+		check(hm_in.z > 0.6 and hm_in.z < StreetKitScript.HOME_GARAGE_DEPTH, "and you walk in off the street, into the garage (%.1f m in)" % hm_in.z)
+		player.global_position = at_home.call(-12.0, -1.5)
+		await frames(120)
+		check(home.shut() and not home._shape.disabled, "walk off and it comes down behind you")
+
+		# At the wheel: driving by along the street does not open it; turning in does.
+		var hm_car: Node3D = _main._find_by_key("vehicle:1")  # (the hatchback parked in the street)
+		var hm_car_home: Transform3D = hm_car.home
+		hm_car.global_transform = Transform3D(hx.basis * Basis(Vector3.UP, PI * 0.5), at_home.call(0.0, -5.0))
+		hm_car.velocity = Vector3.ZERO
+		player.global_position = at_home.call(0.0, -6.5)
+		player.enter_vehicle(hm_car)
+		await frames(90)
+		check(home.shut(), "a car going by in the street, nose along it, leaves it down")
+		hm_car.global_transform = Transform3D(hx.basis * Basis(Vector3.UP, PI), at_home.call(0.0, -5.0))
+		await frames(120)
+		check(home.open >= 1.0, "a car turned to it opens it (%.2f up)" % home.open)
+		player.exit_vehicle()
+		await frames(2)
+		# (Left in the street, moved from where it was parked: see the night below.)
+		hm_car.global_transform = Transform3D(hx.basis * Basis(Vector3.UP, PI * 0.5), at_home.call(12.0, -1.8))
+		hm_car.velocity = Vector3.ZERO
+
+		# Never down on a car: the one you took from traffic, standing in its line.
+		var hm_mine: Node3D = _main._find_by_key(taken_key) if taken_key != "" else null
+		if hm_mine == null:
+			hm_mine = _main.spawn_taken_vehicle("base.hatchback", at_home.call(0.0, 3.4), hx.basis.get_euler().y)
+		hm_mine.global_transform = Transform3D(hx.basis, at_home.call(0.0, 0.0))
+		hm_mine.velocity = Vector3.ZERO
+		player.global_position = at_home.call(-12.0, -1.5)
+		await frames(150)
+		check(home.open >= 1.0, "it does not come down on a car standing under it (%.2f up)" % home.open)
+		hm_mine.global_transform = Transform3D(hx.basis, at_home.call(0.0, 3.4))
+		hm_mine.velocity = Vector3.ZERO
+		await frames(150)
+		check(home.shut() and home.holds(hm_mine.global_position), "in the garage, it comes down behind the car")
+		check(not home.holds(hm_car.global_position) and not home.holds(at_home.call(0.0, -1.0)) and not home.holds(at_home.call(0.0, 9.0)),
+				"and only what is in the garage is held (not the street, nor the room)")
+
+		# The night: a car taken from traffic left in the street, the parked one moved.
+		var hm_street: Node3D = _main.spawn_taken_vehicle("base.hatchback", at_home.call(-20.0, -1.8), hx.basis.get_euler().y + PI * 0.5)
+		await frames(5)
+		var hm_bed: Node3D = _main._find_by_key("home:bed")
+		var hm_wardrobe: Node3D = _main._find_by_key("home:wardrobe")
+		check(hm_bed != null and hm_wardrobe != null, "there is a bed and a wardrobe")
+		player.global_position = at_home.call(-0.3, (hl["bed"] as Transform3D).origin.z)
+		await frames(10)
+		player.update_focus()
+		check(player.focus == hm_bed, "in the room, the bed is the thing to use (%s)" % [player.focus.get("key") if player.focus else "nothing"])
+		_main.day_night.set_time(23.0)
+		var hm_day: int = _main.day_night.day
+		GameState.energy = 30.0
+		var hm_money := GameState.money
+		said.clear()
+		if player.focus == hm_bed:
+			hm_bed.interact(player)
+		await frames(2)
+		check(_main.day_night.day == hm_day + 1 and absf(_main.day_night.time_of_day - 8.0) < 0.05 and GameState.energy >= GameState.MAX_ENERGY - 0.1 and GameState.money == hm_money,
+				"your own bed: sleep to 8:00 the next day, rested, for nothing (%s %s)" % [_main.day_night.date_text(), _main.day_night.clock_text()])
+		check(not GameState.read_save().is_empty() and int(GameState.read_save().get("day", -1)) == _main.day_night.day, "and the game is saved")
+		check(not is_instance_valid(hm_street) or not hm_street.is_inside_tree(), "the car you took and left in the street was taken back in the night")
+		check(is_instance_valid(hm_mine) and hm_mine.is_inside_tree() and home.holds(hm_mine.global_position), "the one in your garage is still there")
+		check(hm_car.global_position.distance_to(hm_car_home.origin) < 0.1, "the parked car you moved is back where it was parked (%.2f m off)" % hm_car.global_position.distance_to(hm_car_home.origin))
+		var hm_left: Array = get_tree().get_nodes_in_group("vehicle").filter(func(v: Node3D) -> bool:
+			return not v.wrecked and not v.sunk and not home.holds(v.global_position) and (String(v.key).begins_with("taken:") or v.global_position.distance_to(v.home.origin) > 2.0))
+		check(hm_left.is_empty(), "every car you took is in your garage or back with its owner (%s)" % [hm_left.map(func(v: Node3D) -> String: return String(v.key))])
+		check(said.any(func(s: Array) -> bool: return "cars" in String(s[1])), "and you are told so when you wake (%s)" % [said])
+		var hm_saved: Dictionary = GameState.read_save().get("world", {}).get("vehicles", {})
+		check(hm_saved.has(String(hm_mine.key)) and home.holds(Content.vec3(hm_saved[String(hm_mine.key)]["pos"])), "the save has the car in your garage")
+		said.clear()
+		_main.sleep_until(9.0)
+		check(said.is_empty(), "a night with nothing to take back says nothing of cars (%s)" % [said])
+
+		# The wardrobe: every shirt you have bought (the red, at the thrift store) and the
+		# blue you started in.
+		player.global_position = at_home.call((hl["wardrobe"] as Transform3D).origin.x - 1.1, (hl["wardrobe"] as Transform3D).origin.z)
+		await frames(10)
+		player.update_focus()
+		check(player.focus == hm_wardrobe, "by the wardrobe, it is the thing to use (%s)" % [player.focus.get("key") if player.focus else "nothing"])
+		check(GameState.wardrobe == ["blue", "red"] and GameState.outfit == "red", "your wardrobe has the shirts you bought (%s, wearing %s)" % [GameState.wardrobe, GameState.outfit])
+		if player.focus == hm_wardrobe:
+			hm_wardrobe.interact(player)
+		await frames(2)
+		check(GameState.outfit == "blue" and player._model.shirt == "blue", "the wardrobe changes you into the next one (%s)" % GameState.outfit)
+		hm_wardrobe.interact(player)
+		await frames(2)
+		check(GameState.outfit == "red" and player._model.shirt == "red", "and round again (%s)" % GameState.outfit)
+		var hm_stats := GameState.stats_to_dict()
+		check(hm_stats.get("wardrobe") == ["blue", "red"], "the wardrobe is saved")
+		GameState.stats_from_dict({"money": 5, "outfit": "green"})
+		check(GameState.wardrobe == ["blue", "green"], "a save from before it gives the blue and what you had on (%s)" % [GameState.wardrobe])
+		GameState.stats_from_dict({"money": 5})
+		check(GameState.wardrobe == ["blue"] and not hm_wardrobe.can_interact(player), "with one shirt there is nothing to change into: it does not glow")
+		GameState.stats_from_dict(hm_stats)
+		check(GameState.wardrobe == ["blue", "red"] and GameState.outfit == "red", "and loaded back as saved")
+		player.global_position = at_home.call(-12.0, -1.5)
+		_main.day_night.set_time(12.0)
+		_main.update_shops()
+		await frames(5)
 
 	print("== Taxi fares ==")
 	var cab := _first_vehicle("bayport.taxi")
