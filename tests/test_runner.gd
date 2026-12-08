@@ -4166,6 +4166,9 @@ func _run() -> void:
 		# (Left in the street, moved from where it was parked: see the night below.)
 		hm_car.global_transform = Transform3D(hx.basis * Basis(Vector3.UP, PI * 0.5), at_home.call(12.0, -1.8))
 		hm_car.velocity = Vector3.ZERO
+		# (A step for the physics to have it there too: until then its body is still in the
+		# shutter's line, where the next car goes, and that car was thrown out of it.)
+		await frames(2)
 
 		# Never down on a car: the one you took from traffic, left standing in its line
 		# (put there with the shutter up, as a car gets there: driven in under it).
@@ -4174,24 +4177,11 @@ func _run() -> void:
 			if home.open >= 1.0:
 				break
 			await frames(1)
-		var hm_q := PhysicsShapeQueryParameters3D.new()
-		var hm_q_box := BoxShape3D.new()
-		hm_q_box.size = Vector3(2.0, 1.4, 4.0)
-		hm_q.shape = hm_q_box
-		hm_q.transform = Transform3D(hx.basis, hx * Vector3(0, 0.9, 0))
-		var hm_in_line: Array = hm_space.intersect_shape(hm_q).map(func(h: Dictionary) -> String: return "%s at %s" % [h["collider"].name, hx.affine_inverse() * h["collider"].global_position])
 		hm_mine.global_transform = Transform3D(hx.basis, at_home.call(0.0, 0.0))
 		hm_mine.velocity = Vector3.ZERO
 		player.global_position = at_home.call(-12.0, -1.5)
-		var hm_line_path: Array = []
-		for i in 5:
-			await frames(1)
-			hm_line_path.append(snapped(hx.affine_inverse() * hm_mine.global_position, Vector3(0.01, 0.01, 0.01)))
-		var hm_line_at: Vector3 = hx.affine_inverse() * hm_mine.global_position
-		var hm_line_open: float = home.open
-		await frames(145)
-		check(home.open >= 1.0, "it does not come down on a car standing under it (%.2f up; the car %s in the home's space and %.2f up a moment after, %s now, at %s, %.1f m/s, velocity %s, key %s; you %s; first frames %s; in its line before %s)" % [
-				home.open, hm_line_at, hm_line_open, hx.affine_inverse() * hm_mine.global_position, hm_mine.global_position, hm_mine.speed, hm_mine.velocity, hm_mine.key, hx.affine_inverse() * player.global_position, hm_line_path, hm_in_line])
+		await frames(150)
+		check(home.open >= 1.0, "it does not come down on a car standing under it (%.2f up; the car at %s in the home's space)" % [home.open, hx.affine_inverse() * hm_mine.global_position])
 		hm_mine.global_transform = Transform3D(hx.basis, at_home.call(0.0, 3.4))
 		hm_mine.velocity = Vector3.ZERO
 		await frames(150)
