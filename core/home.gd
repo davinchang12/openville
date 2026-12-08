@@ -92,14 +92,17 @@ func setup(facade: Transform3D, p_width: float) -> void:
 		lamp.position = at
 		add_child(lamp)
 
-	# The looking around is a timer's (nothing runs every frame unless the shutter moves).
+	# The looking around is a timer's (nothing runs every frame unless the shutter moves),
+	# and it and the shutter go by the physics' clock, as the cars coming at it do: by the
+	# frame's, a slow frame let a car cover more ground than the shutter rose.
 	var timer := Timer.new()
+	timer.process_callback = Timer.TIMER_PROCESS_PHYSICS
 	timer.wait_time = DECIDE_EVERY
 	timer.autostart = true
 	timer.timeout.connect(_decide)
 	add_child(timer)
 	_show()
-	set_process(false)
+	set_physics_process(false)
 
 
 func _box(size: Vector3, material: Material) -> MeshInstance3D:
@@ -129,14 +132,14 @@ func _decide() -> void:
 	if open != want:
 		Audio.play_at("sounds/shutter.wav", global_transform * Vector3(0, _height, -0.3), -4.0)
 	_target = want
-	set_process(open != _target)
+	set_physics_process(open != _target)
 
 
-func _process(delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	open = move_toward(open, _target, RISE_SPEED / _height * delta)
 	_show()
 	if open == _target:
-		set_process(false)
+		set_physics_process(false)
 
 
 ## The curtain's bottom at open * height. What hangs is solid, and only that: a car

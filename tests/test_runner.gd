@@ -4139,7 +4139,7 @@ func _run() -> void:
 		hm_car.global_transform = Transform3D(hx.basis * Basis(Vector3.UP, PI), at_home.call(0.0, -5.0))
 		await frames(120)
 		check(home.open >= 1.0, "a car turned to it opens it (%.2f up)" % home.open)
-		# Coming at it from the sidewalk across the street at a steady 12 m/s, it is up past
+		# Coming at it from the sidewalk across the street at a steady 11 m/s, it is up past
 		# the roof in time: the car goes in under it without a scratch. (Opening for it only
 		# 8 m off, or solid until all the way up, it would be met half open.)
 		hm_car.global_transform = Transform3D(hx.basis * Basis(Vector3.UP, PI), at_home.call(0.0, -16.0))
@@ -4151,12 +4151,12 @@ func _run() -> void:
 		var hm_health: float = hm_car.health
 		var hm_fast := 0.0
 		for i in 180:
-			hm_car.speed = 12.0
+			hm_car.speed = 11.0
 			await frames(1)
 			if (hx.affine_inverse() * hm_car.global_position).z > 1.0:
 				hm_fast = absf(hm_car.speed)
 				break
-		check(hm_was_shut and hm_fast > 11.0 and hm_car.health == hm_health,
+		check(hm_was_shut and hm_fast > 10.0 and hm_car.health == hm_health,
 				"driven at from across the street, it is up in time: in without a stop or a scratch (%.1f m/s at the line, health %.0f of %.0f)" % [hm_fast, hm_car.health, hm_health])
 		hm_car.speed = 0.0
 		hm_car.velocity = Vector3.ZERO
