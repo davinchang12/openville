@@ -4139,15 +4139,16 @@ func _run() -> void:
 		hm_car.global_transform = Transform3D(hx.basis * Basis(Vector3.UP, PI), at_home.call(0.0, -5.0))
 		await frames(120)
 		check(home.open >= 1.0, "a car turned to it opens it (%.2f up)" % home.open)
-		# Coming at it from across the street at 8 m/s, it is up past the roof in time: the
-		# car goes in under it without a stop.
-		hm_car.global_transform = Transform3D(hx.basis * Basis(Vector3.UP, PI), at_home.call(0.0, -14.0))
+		# Coming at it from the sidewalk across the street at 12 m/s, it is up past the roof
+		# in time: the car goes in under it without a stop. (Opening for it only 8 m off,
+		# or solid until all the way up, it would be met half open.)
+		hm_car.global_transform = Transform3D(hx.basis * Basis(Vector3.UP, PI), at_home.call(0.0, -16.0))
 		player.exit_vehicle()
 		player.global_position = at_home.call(-16.0, -1.5)
 		await frames(120)
 		var hm_was_shut: bool = home.shut()
 		player.enter_vehicle(hm_car)
-		hm_car.speed = 8.0
+		hm_car.speed = 12.0
 		var hm_fast := 0.0
 		Input.action_press("move_forward")
 		for i in 180:
@@ -4176,12 +4177,15 @@ func _run() -> void:
 		hm_mine.global_transform = Transform3D(hx.basis, at_home.call(0.0, 0.0))
 		hm_mine.velocity = Vector3.ZERO
 		player.global_position = at_home.call(-12.0, -1.5)
-		await frames(5)
+		var hm_line_path: Array = []
+		for i in 5:
+			await frames(1)
+			hm_line_path.append(snapped(hx.affine_inverse() * hm_mine.global_position, Vector3(0.01, 0.01, 0.01)))
 		var hm_line_at: Vector3 = hx.affine_inverse() * hm_mine.global_position
 		var hm_line_open: float = home.open
 		await frames(145)
-		check(home.open >= 1.0, "it does not come down on a car standing under it (%.2f up; the car %.2f m in and %.2f up a moment after, %.2f m in now; you %s)" % [
-				home.open, hm_line_at.z, hm_line_open, (hx.affine_inverse() * hm_mine.global_position).z, hx.affine_inverse() * player.global_position])
+		check(home.open >= 1.0, "it does not come down on a car standing under it (%.2f up; the car %s in the home's space and %.2f up a moment after, %s now, at %s, %.1f m/s, velocity %s, key %s; you %s; first frames %s)" % [
+				home.open, hm_line_at, hm_line_open, hx.affine_inverse() * hm_mine.global_position, hm_mine.global_position, hm_mine.speed, hm_mine.velocity, hm_mine.key, hx.affine_inverse() * player.global_position, hm_line_path])
 		hm_mine.global_transform = Transform3D(hx.basis, at_home.call(0.0, 3.4))
 		hm_mine.velocity = Vector3.ZERO
 		await frames(150)
