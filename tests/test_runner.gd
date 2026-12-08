@@ -3755,6 +3755,9 @@ func _run() -> void:
 	var tk_cell: float = float(_main.region["city"].get("block_size", 40.0)) + float(_main.region["city"].get("road_width", 12.0))
 	var tk_town := Rect2(0, 0, int(_main.region["city"].get("blocks_x", 3)) * tk_cell, int(_main.region["city"].get("blocks_z", 3)) * tk_cell)
 	var victim: Node3D = _main.traffic.cars().filter(func(c: Node) -> bool: return not c.police and tk_town.has_point(Vector2(c.global_position.x, c.global_position.z)))[0]
+	# (On your feet: the waits above were stood out in the street, and a car that has just
+	# knocked you down leaves you lying there, where no door is gone for.)
+	player.get_up()
 	player.global_position = victim.global_position + Vector3(1.5, 0, 0)
 	await _take(victim)
 	await frames(2)
