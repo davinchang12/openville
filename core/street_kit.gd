@@ -394,6 +394,29 @@ static func shop_way(width: float) -> Array[Vector3]:
 	return [Vector3(0, 0, behind), Vector3(end, 0, behind), Vector3(end, 0, front), Vector3(0, 0, front), Vector3(0, 0, -0.4)]
 
 
+## A home's ground floor (see home()): a garage behind a rolling shutter, and a room
+## behind that through a doorway in the wall between them, with a bed and a wardrobe.
+const HOME_GARAGE_DEPTH := 6.4
+const HOME_SHUTTER_HEIGHT := 2.6
+
+
+## Where things are in a home of this width, in the shophouse's own space (its facade on
+## z = 0, facing -Z; the building runs to z = 12). "garage": the floor a car stands on
+## (x and z); "shutter_width": the opening; "doorway": the middle of the gap into the
+## room; "bed" and "wardrobe": where they stand (the wardrobe's back to the side wall);
+## "lamps": the garage's and the room's ceiling lights.
+static func home_layout(width: float) -> Dictionary:
+	var inner := width * 0.5 - 0.2  # (inside the side walls)
+	return {
+		"garage": Rect2(-inner, 0.2, inner * 2.0, HOME_GARAGE_DEPTH - 0.2),
+		"shutter_width": width - 0.8,
+		"doorway": Vector3(inner - 0.7, 0, HOME_GARAGE_DEPTH + 0.1),
+		"bed": Transform3D(Basis(), Vector3(-inner + 0.8, 0, 10.7)),
+		"wardrobe": Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(inner - 0.35, 0, 10.4)),
+		"lamps": [Vector3(0, 2.75, HOME_GARAGE_DEPTH * 0.5), Vector3(0, 2.75, 9.2)],
+	}
+
+
 ## Glass front with a door gap in the middle; the door itself is a separate node that
 ## opens and shuts with the shop's hours (see main.gd).
 func _shop_front(width: float, wall: Color) -> void:

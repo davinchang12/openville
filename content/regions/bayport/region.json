@@ -141,6 +141,14 @@
 				]
 			}
 		],
+		"home": {
+			"block": [
+				0,
+				0
+			],
+			"bed": "base.bed",
+			"wardrobe": "base.wardrobe"
+		},
 		"default_hours": [
 			9,
 			18
