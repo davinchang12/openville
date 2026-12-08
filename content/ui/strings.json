@@ -68,7 +68,9 @@
 		"shop_closed": "CLOSED",
 		"fuel_attendant": "Attendant",
 		"fuel_done": "All filled up. That's {0}.",
-		"slept": "You slept until {0}."
+		"slept": "You slept until {0}.",
+		"cars_taken_back_one": "While you slept, a car you took went back to its owner.",
+		"cars_taken_back_many": "While you slept, {0} cars you took went back to their owners."
 	},
 	"id": {
 		"vendor_offer": "{0}, Bang? {1} aja.",
@@ -138,6 +140,8 @@
 		"shop_closed": "TUTUP",
 		"fuel_attendant": "Petugas SPBU",
 		"fuel_done": "Sudah penuh ya. Totalnya {0}.",
-		"slept": "Kamu tidur sampai {0}."
+		"slept": "Kamu tidur sampai {0}.",
+		"cars_taken_back_one": "Selama kamu tidur, satu mobil yang kamu ambil sudah kembali ke pemiliknya.",
+		"cars_taken_back_many": "Selama kamu tidur, {0} mobil yang kamu ambil sudah kembali ke pemiliknya."
 	}
 }

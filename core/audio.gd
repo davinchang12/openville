@@ -21,7 +21,7 @@ func stream(path: String, loop := false) -> AudioStreamWAV:
 		s = load(full) as AudioStreamWAV
 		if s and loop:
 			s = s.duplicate()
-	if s == null:
+	if s == null and FileAccess.file_exists(full):  # (no such sound: nothing plays, quietly)
 		s = AudioStreamWAV.load_from_file(full)
 	if s and loop:
 		s.loop_mode = AudioStreamWAV.LOOP_FORWARD

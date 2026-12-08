@@ -1,6 +1,7 @@
 extends Control
 ## Full map for the phone: north is up, the whole island fits on screen. Shows the
-## player, town names, street vendors and the current job's pickup and drop-off.
+## player, town names, street vendors, the player's home and the current job's pickup
+## and drop-off.
 
 var world: Node
 var jobs: Node
@@ -62,6 +63,8 @@ func _draw() -> void:
 	for item in get_tree().get_nodes_in_group("world_item"):
 		if not item.is_queued_for_deletion() and item.has_tag("vendor"):
 			draw_circle(to_map.call(item.global_position), 3.5, Color("f39c4a"))
+	if world.get("home"):
+		world.minimap.draw_home(self, to_map.call(world.home.global_position))
 	if jobs and not jobs.active.is_empty():
 		var pickup: Node3D = jobs.parcel_node()
 		if pickup:

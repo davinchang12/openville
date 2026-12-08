@@ -258,6 +258,42 @@ def car_alarm(seconds: float) -> np.ndarray:
     return sum(np.sin(k * phase) / k for k in (1, 3, 5))
 
 
+def shutter() -> np.ndarray:
+    # A metal roller shutter (a garage door) going up or down: thin slats rattling past at
+    # an uneven pace over the hum of its motor, with a clank as it starts and as it stops.
+    # Has its own random stream, like vehicle_splash.
+    own = np.random.default_rng(7007)
+    seconds = 1.6
+    time = t(seconds)
+    run = np.clip(time / 0.12, 0, 1) * np.clip((1.48 - time) / 0.1, 0, 1)  # moving between the clanks
+
+    hum_f = 96 * (1 + 0.02 * np.sin(2 * np.pi * 1.3 * time))  # the motor labours a little
+    hum_phase = 2 * np.pi * np.cumsum(hum_f) / RATE
+    hum = lowpass(sum(np.sin(k * hum_phase) / k for k in (1, 2, 3, 4)), 500) * 0.35
+
+    # Each slat joint passing the guide: a short tick of thin metal. The pace drifts and jitters.
+    ticks = np.zeros(len(time))
+    s = 0.1
+    while s < 1.46:
+        local = np.clip(time - s, 0, None)
+        f = own.uniform(1800, 3200)
+        ping = np.sin(2 * np.pi * f * local) + 0.6 * np.sin(2 * np.pi * f * own.uniform(1.5, 2.3) * local)
+        ticks += (time >= s) * ping * np.exp(-local * own.uniform(90, 160)) * own.uniform(0.4, 1.0)
+        s += own.uniform(0.045, 0.075) * (1 + 0.15 * np.sin(2 * np.pi * 0.9 * s))
+    rattle = bandpass(own.standard_normal(len(time)), 1200, 5000)
+    rattle *= 0.5 + 0.5 * lowpass(np.abs(own.standard_normal(len(time))), 25) / 0.8  # uneven chatter
+
+    def clank(start: float, size: float) -> np.ndarray:
+        local = np.clip(time - start, 0, None)
+        on = time >= start
+        ring = sum(np.sin(2 * np.pi * f * local) * a for f, a in [(410, 1.0), (1130, 0.6), (2370, 0.35)])
+        hit = bandpass(own.standard_normal(len(time)), 300, 4000) * np.exp(-local * 70)
+        return on * (ring * np.exp(-local * 18) + hit) * size
+
+    tail = np.minimum(1, (seconds - time) / 0.03)
+    return ((hum + ticks * 0.45 + rattle * 0.18) * run + clank(0.0, 0.7) + clank(1.47, 1.0)) * tail
+
+
 if __name__ == "__main__":
     save("engine_car", engine(42, 2.0, 0.2), 0.7)
     save("engine_scooter", engine(88, 1.0, 0.6), 0.6)
@@ -278,3 +314,4 @@ if __name__ == "__main__":
     save("thud", thud(), 0.85)
     save("glass_break", glass_break(), 0.8)
     save("car_alarm", car_alarm(3.0), 0.6)
+    save("shutter", shutter(), 0.75)

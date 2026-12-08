@@ -36,6 +36,7 @@ const PierBuilder := preload("res://core/pier_builder.gd")
 const WaterScript := preload("res://core/water.gd")
 const Ways := preload("res://core/ways.gd")
 const Lanes := preload("res://core/lanes.gd")
+const HomeScript := preload("res://core/home.gd")
 
 const DEFAULT_REGION := "bayport"
 const RESPAWN_SECONDS := 45.0
@@ -82,6 +83,9 @@ var gas_stations: Node3D
 var pier: Node3D
 var water: MeshInstance3D
 var city_cfg: Dictionary = {}
+## The player's home (core/home.gd: its shutter and lights), null where the region gives
+## them none. Its bed and wardrobe are items ("home:bed", "home:wardrobe").
+var home: Node3D
 var _taken_counter := 0
 
 var _dynamic_counter := 0
@@ -110,6 +114,11 @@ func _ready() -> void:
 	city_parks = city.get_meta("parks", [])
 	_spawn_props(city.get_meta("props", []))
 	_build_shop_doors()
+	var home_at: Dictionary = city.get_meta("home", {})
+	if not home_at.is_empty():
+		home = HomeScript.new()
+		home.setup(home_at["facade"], float(home_at["width"]))
+		add_child(home)
 	if region.has("world"):
 		_build_world()
 	if lanes == null:
@@ -369,16 +378,50 @@ func _build_shop_doors() -> void:
 		day_night.hour_changed.connect(func(_h: int) -> void: update_shops())
 
 
-## A night's sleep (a motel room): the clock jumps to the given hour of the next morning,
-## energy is full again, and the game is saved.
+## A night's sleep (a motel room, the bed at home): the clock jumps to the given hour of
+## the next morning, energy is full again, the cars you took and left about are found and
+## taken back, and the game is saved.
 func sleep_until(hour: float) -> void:
 	if day_night.time_of_day >= hour:
 		day_night.day += 1
 	day_night.set_time(hour)
 	GameState.restore_energy(GameState.MAX_ENERGY)
 	update_shops()
+	var taken_back := _take_cars_back()
 	save_game()
 	GameState.notify(Content.t("slept", [day_night.clock_text()]))
+	if taken_back > 0:
+		GameState.say("", Content.t("cars_taken_back_one" if taken_back == 1 else "cars_taken_back_many", [taken_back]))
+
+
+## A parked car counts as moved past this (a nudge from a bump does not).
+const MOVED_METRES := 2.0
+const MOVED_TURN := deg_to_rad(15.0)
+
+
+## While you sleep, the cars you took are found: one taken from traffic is gone, a parked
+## one you moved is put back where it was parked. Not one standing in your garage (that
+## is yours now), not the one you are in, and not a wreck (the tow sees to those: see
+## vehicle.gd `_tow_wreck`). Returns how many went.
+func _take_cars_back() -> int:
+	var count := 0
+	for car in dynamic_root.get_children():
+		if not car.is_in_group("vehicle") or car == player.vehicle or car.wrecked or car.sunk:
+			continue
+		if home and home.holds(car.global_position):
+			continue
+		if String(car.key).begins_with("taken:"):
+			dynamic_root.remove_child(car)
+			car.queue_free()
+			count += 1
+		elif car.global_position.distance_to(car.home.origin) > MOVED_METRES \
+				or absf(angle_difference(car.rotation.y, car.home.basis.get_euler().y)) > MOVED_TURN:
+			car.global_transform = car.home
+			car.speed = 0.0
+			car.velocity = Vector3.ZERO
+			car._lift = 0.0  # (or it lands where it was parked with the speed of its last fall)
+			count += 1
+	return count
 
 
 ## Health ran out: the player wakes up outside the hospital two hours later, patched up
@@ -494,6 +537,14 @@ func spawn_region_state() -> void:
 		till.add_child(lamp)
 		lamp.global_position = (c["clerk"] as Vector3).lerp((c["door"] as Transform3D).origin, 0.5) + Vector3(0, 2.4, 0)
 	update_shops()
+	if home:
+		# The bed and the wardrobe, where the home's layout puts them.
+		var layout: Dictionary = StreetKitScript.home_layout(home.width)
+		var furniture: Dictionary = city_cfg.get("home", {})
+		for part in ["bed", "wardrobe"]:
+			var spot: Transform3D = layout[part]
+			spawn_item(String(furniture.get(part, "")), home.transform * spot.origin, "home:%s" % part,
+				home.transform.basis.get_euler().y + spot.basis.get_euler().y)
 	if pier:
 		var mooring: Dictionary = pier.get_meta("mooring")
 		spawn_vehicle("base.boat", mooring["pos"], mooring["yaw"], "vehicle:boat")

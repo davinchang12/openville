@@ -1,0 +1,125 @@
+{
+	"id": "base.bed",
+	"name": {
+		"en": "Bed",
+		"id": "Kasur"
+	},
+	"model": {
+		"parts": [
+			{
+				"type": "box",
+				"size": [
+					1.2,
+					0.22,
+					2.0
+				],
+				"color": "wood",
+				"offset": [
+					0,
+					0.25,
+					0
+				],
+				"material": "wood"
+			},
+			{
+				"type": "box",
+				"size": [
+					0.08,
+					0.14,
+					0.08
+				],
+				"color": "wood",
+				"offset": [
+					-0.54,
+					0.07,
+					-0.94
+				],
+				"material": "wood"
+			},
+			{
+				"type": "box",
+				"size": [
+					0.08,
+					0.14,
+					0.08
+				],
+				"color": "wood",
+				"offset": [
+					0.54,
+					0.07,
+					-0.94
+				],
+				"material": "wood"
+			},
+			{
+				"type": "box",
+				"size": [
+					1.2,
+					0.9,
+					0.08
+				],
+				"color": "wood",
+				"offset": [
+					0,
+					0.45,
+					0.96
+				],
+				"material": "wood"
+			},
+			{
+				"type": "box",
+				"size": [
+					1.1,
+					0.18,
+					1.88
+				],
+				"color": "white",
+				"offset": [
+					0,
+					0.45,
+					-0.02
+				],
+				"material": "cloth"
+			},
+			{
+				"type": "box",
+				"size": [
+					0.7,
+					0.12,
+					0.38
+				],
+				"color": "cup_white",
+				"offset": [
+					0,
+					0.6,
+					0.66
+				],
+				"material": "cloth"
+			},
+			{
+				"type": "box",
+				"size": [
+					1.14,
+					0.04,
+					1.1
+				],
+				"color": "blue",
+				"offset": [
+					0,
+					0.555,
+					-0.4
+				],
+				"material": "cloth"
+			}
+		]
+	},
+	"tags": [
+		"sleep"
+	],
+	"effects": {
+		"sleep_until": 8
+	},
+	"solid": true,
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent / "content"
 
-KNOWN_TAGS = {"pickable", "edible", "vendor", "deliverable", "dropoff", "wearable", "sleep"}
+KNOWN_TAGS = {"pickable", "edible", "vendor", "deliverable", "dropoff", "wearable", "sleep", "wardrobe"}
 PART_TYPES = {"box", "cylinder", "cone", "sphere", "capsule", "prism"}
 MATERIALS = {"paint", "concrete", "asphalt", "glass", "window", "light", "metal", "plastic", "wood", "foliage", "cloth", "skin", "rubber", "dark", "sign"}
 ALLOWED_LICENSES = {"CC-BY-4.0", "CC0-1.0"}
@@ -77,6 +77,27 @@ def check_common(path: Path, d: dict, prefix: str) -> None:
         err(path, f"license must be one of {sorted(ALLOWED_LICENSES)}")
     if not d.get("author"):
         err(path, "author is required")
+
+
+def check_home(path: Path, home, city: dict, items: dict) -> None:
+    """The player's home: a shophouse in one block of the grid, its bed and wardrobe."""
+    if not isinstance(home, dict):
+        err(path, "city.home must be an object")
+        return
+    block = home.get("block")
+    size = (city.get("blocks_x", 3), city.get("blocks_z", 3))
+    if not (isinstance(block, list) and len(block) == 2 and all(isinstance(v, int) and not isinstance(v, bool) for v in block)):
+        err(path, "city.home.block must be [x, z] whole numbers")
+    elif not all(0 <= v < n for v, n in zip(block, size)):
+        err(path, f"city.home.block {block} is outside the {size[0]} x {size[1]} grid of blocks")
+    for key, tag in (("bed", "sleep"), ("wardrobe", "wardrobe")):
+        item_id = home.get(key)
+        if item_id not in items:
+            err(path, f"city.home.{key} uses unknown item '{item_id}'")
+        elif tag not in items[item_id][1].get("tags", []):
+            err(path, f"city.home.{key} '{item_id}' needs the '{tag}' tag")
+        elif "pickable" in items[item_id][1].get("tags", []):
+            err(path, f"city.home.{key} '{item_id}' must not be pickable (it stays where it stands)")
 
 
 def main() -> int:
@@ -183,6 +204,9 @@ def main() -> int:
             err(path, "city.buildings.floors must be [min, max] between 1 and 6")
         if not buildings.get("shop_names"):
             err(path, "city.buildings.shop_names needs at least one name")
+        home = region.get("city", {}).get("home")
+        if home is not None:
+            check_home(path, home, region.get("city", {}), items)
         world = region.get("world")
         if world is not None:
             if not isinstance(world.get("seed"), int):

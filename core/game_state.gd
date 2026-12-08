@@ -30,6 +30,9 @@ var carrying := ""
 var carrying_job := false
 ## Shirt colour the player bought (a palette name), "" for the default.
 var outfit := ""
+## Every shirt the player owns (palette names): the blue they start in and each one they
+## have worn since. The wardrobe at home goes through them.
+var wardrobe: Array[String] = ["blue"]
 ## The player's health; at zero they are "wasted" (see the world's wasted()).
 var health := MAX_HEALTH
 ## The file the game is saved to. (The tests point it at one of their own: a run never
@@ -47,6 +50,8 @@ func reset_for_region() -> void:
 	health = MAX_HEALTH
 	carrying = ""
 	carrying_job = false
+	outfit = ""
+	wardrobe = ["blue"]
 	changed.emit()
 
 
@@ -156,12 +161,14 @@ func report_crime(kind: String, where: Vector3, by: Node) -> void:
 # --- Save file --------------------------------------------------------------------------
 
 func stats_to_dict() -> Dictionary:
-	return {"money": money, "energy": energy, "health": health, "carrying": carrying, "outfit": outfit}
+	return {"money": money, "energy": energy, "health": health, "carrying": carrying, "outfit": outfit, "wardrobe": wardrobe.duplicate()}
 
 
-## Put on new clothes.
+## Put on new clothes (and keep them: a shirt you have worn is in your wardrobe).
 func wear(shirt_color: String) -> void:
 	outfit = shirt_color
+	if shirt_color != "" and not wardrobe.has(shirt_color):
+		wardrobe.append(shirt_color)
 	changed.emit()
 
 
@@ -172,6 +179,14 @@ func stats_from_dict(data: Dictionary) -> void:
 	var held := String(data.get("carrying", ""))
 	carrying = held if Content.items.has(held) else ""
 	outfit = String(data.get("outfit", ""))
+	# (A save from before the wardrobe: the blue, and the shirt it had on.)
+	var shirts: Array = data.get("wardrobe", ["blue"] + ([outfit] if outfit not in ["", "blue"] else []))
+	wardrobe.clear()
+	for shirt in shirts:
+		if not wardrobe.has(String(shirt)):
+			wardrobe.append(String(shirt))
+	if wardrobe.is_empty():
+		wardrobe.append("blue")
 	changed.emit()
 
 

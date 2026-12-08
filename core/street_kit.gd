@@ -13,6 +13,10 @@ var collision: StaticBody3D
 var labels: Node3D
 var rng: RandomNumberGenerator
 var style: Dictionary = {}   # region "city.buildings" settings
+## While true nothing is built (no meshes, collision, occluders or labels) but the rng is
+## drawn from exactly as it would be: so something can be left out, or built another way,
+## without moving anything built after it (see home()).
+var dry := false
 
 var _stack: Array[Transform3D] = [Transform3D.IDENTITY]
 ## Solid building masses as occluder triangles, so whatever they hide isn't drawn.
@@ -51,12 +55,16 @@ func _color(value: Variant) -> Color:
 
 
 func add(type: String, size: Vector3, pos: Vector3, color: Variant, kind := "paint", rot := Vector3.ZERO) -> void:
+	if dry:
+		return
 	var scale := Vector3(size.x, size.y * 0.5, size.z) if type == "capsule" else size
 	var xf := _stack[-1] * Transform3D(Basis.from_euler(rot * PI / 180.0), pos) * Transform3D(Basis.from_scale(scale), Vector3.ZERO)
 	batcher.add(type, xf, Materials.get_material(_color(color), kind))
 
 
 func solid(size: Vector3, pos: Vector3) -> void:
+	if dry:
+		return
 	var shape := BoxShape3D.new()
 	shape.size = size
 	var node := CollisionShape3D.new()
@@ -69,7 +77,7 @@ func solid(size: Vector3, pos: Vector3) -> void:
 ## facade details on its faces are never hidden by it.
 func occluder(size: Vector3, pos: Vector3, inset := 0.3) -> void:
 	var half := size * 0.5 - Vector3.ONE * inset
-	if half.x <= 0.0 or half.y <= 0.0 or half.z <= 0.0:
+	if dry or half.x <= 0.0 or half.y <= 0.0 or half.z <= 0.0:
 		return
 	var base := _occ_vertices.size()
 	var xf := _stack[-1] * Transform3D(Basis(), pos)
@@ -94,7 +102,7 @@ func build_occluder(node_name := "Occluder") -> OccluderInstance3D:
 func segment(a: Vector3, b: Vector3, diameter: float, color: Variant, kind := "rubber") -> void:
 	var dir := b - a
 	var length := dir.length()
-	if length < 0.001:
+	if dry or length < 0.001:
 		return
 	var basis := Basis(Quaternion(Vector3.UP, dir / length))
 	var xf := _stack[-1] * Transform3D(basis, (a + b) * 0.5) * Transform3D(Basis.from_scale(Vector3(diameter, length, diameter)), Vector3.ZERO)
@@ -112,6 +120,8 @@ func cable(a: Vector3, b: Vector3, sag: float, diameter := 0.025) -> void:
 
 
 func sign_text(text: String, pos: Vector3, color: Color, font_size: int, yaw := 180.0) -> void:
+	if dry:
+		return
 	var label := Label3D.new()
 	label.text = text
 	label.font_size = font_size
@@ -137,20 +147,25 @@ func _pick(key: String, fallback: Array) -> Variant:
 ## awning, sign and windows.
 ## interior: the ground floor is a shop you can walk into (door gap in the glass front,
 ## shelves, a counter at the back). The counter's front is at z = SHOP_COUNTER_Z.
+## home_plate: not empty for a home (see home()): the ground floor is its garage and room,
+## and this goes on a small house-number plate instead of the shop sign.
 const SHOP_ROOM_DEPTH := 6.0
 const SHOP_ROOM_HEIGHT := 3.0
 const SHOP_COUNTER_Z := 4.3
 const SHOP_DOOR_WIDTH := 1.6
 
 
-func ruko(width: float, floors: int, shop_name: String, left_exposed := false, right_exposed := false, interior := false) -> void:
+func ruko(width: float, floors: int, shop_name: String, left_exposed := false, right_exposed := false, interior := false, home_plate := "") -> void:
 	var floor_h := 3.5
 	var depth := 12.0
 	var h := floors * floor_h + 0.5
 	var half := width * 0.5
 	var wall := _color(_pick("wall_colors", ["wall_cream"]))
 	var trim := wall.darkened(0.18)
-	if interior:
+	var is_home := not home_plate.is_empty()
+	if is_home:
+		_home_rooms(width, depth, h, wall)
+	elif interior:
 		_shop_room(width, depth, h, wall)
 	else:
 		add("box", Vector3(width, h, depth), Vector3(0, h * 0.5, depth * 0.5), wall)
@@ -162,6 +177,10 @@ func ruko(width: float, floors: int, shop_name: String, left_exposed := false, r
 	# Ground floor shop. Regions choose the shopfront: an open front with a half-raised
 	# rolling shutter (common in Asian cities) or a glass storefront with a door.
 	var open_w := width - 0.7
+	# A home has no shop front: it is drawn but not built, so everything above it comes out
+	# as it would on the shop this would have been (see home()).
+	var was_dry := dry
+	dry = dry or is_home
 	if not interior:
 		add("box", Vector3(open_w, 2.9, 0.06), Vector3(0, 1.45, -0.03), "#24211f", "dark")
 	if interior:
@@ -186,6 +205,7 @@ func ruko(width: float, floors: int, shop_name: String, left_exposed := false, r
 		add("box", Vector3(0.9, gh, 0.45), Vector3(gx, gh * 0.5, 0.4), "#6b5a48", "wood")
 		for j in 3:
 			add("box", Vector3(0.22, 0.22, 0.2), Vector3(gx - 0.28 + j * 0.28, gh + 0.11, 0.35), _goods_color(), "plastic")
+	dry = was_dry
 
 	# Awning on two thin posts.
 	var awning: String = _pick("awning_colors", ["awning_blue"])
@@ -201,8 +221,14 @@ func ruko(width: float, floors: int, shop_name: String, left_exposed := false, r
 
 	# Shop sign.
 	var sign_pair: Array = _pick("sign_colors", [["sign_red", "white"]])
-	add("box", Vector3(width - 0.6, 0.75, 0.12), Vector3(0, 3.95, -0.14), sign_pair[0], "sign")
-	sign_text(shop_name, Vector3(0, 3.95, -0.21), _color(sign_pair[1]), 72 if shop_name.length() < 14 else 58)
+	if is_home:
+		# No shop, so no sign: a house number on a small plate beside the shutter instead.
+		var plate_x := width * 0.5 - 0.2
+		add("box", Vector3(0.34, 0.24, 0.03), Vector3(plate_x, 1.9, -0.195), "#1f3a5f", "sign")
+		sign_text(home_plate, Vector3(plate_x, 1.9, -0.215), Color.WHITE, 36)
+	else:
+		add("box", Vector3(width - 0.6, 0.75, 0.12), Vector3(0, 3.95, -0.14), sign_pair[0], "sign")
+		sign_text(shop_name, Vector3(0, 3.95, -0.21), _color(sign_pair[1]), 72 if shop_name.length() < 14 else 58)
 
 	# Upper floors: windows with grilles, balconies with laundry, AC units.
 	for f in range(1, floors):
@@ -394,6 +420,102 @@ static func shop_way(width: float) -> Array[Vector3]:
 	return [Vector3(0, 0, behind), Vector3(end, 0, behind), Vector3(end, 0, front), Vector3(0, 0, front), Vector3(0, 0, -0.4)]
 
 
+## A home's ground floor (see home()): a garage behind a rolling shutter, and a room
+## behind that through a doorway in the wall between them, with a bed and a wardrobe.
+const HOME_GARAGE_DEPTH := 6.4
+const HOME_SHUTTER_HEIGHT := 2.6
+
+
+## Where things are in a home of this width, in the shophouse's own space (its facade on
+## z = 0, facing -Z; the building runs to z = 12). "garage": the floor a car stands on
+## (x and z); "shutter_width": the opening; "doorway": the middle of the gap into the
+## room; "bed" and "wardrobe": where they stand (the wardrobe's back to the side wall);
+## "lamps": the garage's and the room's ceiling lights.
+static func home_layout(width: float) -> Dictionary:
+	var inner := width * 0.5 - 0.2  # (inside the side walls)
+	return {
+		"garage": Rect2(-inner, 0.2, inner * 2.0, HOME_GARAGE_DEPTH - 0.2),
+		"shutter_width": width - 0.8,
+		"doorway": Vector3(inner - 0.7, 0, HOME_GARAGE_DEPTH + 0.1),
+		"bed": Transform3D(Basis(), Vector3(-inner + 0.8, 0, 10.7)),
+		"wardrobe": Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(inner - 0.35, 0, 10.4)),
+		"lamps": [Vector3(0, 2.75, HOME_GARAGE_DEPTH * 0.5), Vector3(0, 2.75, 9.2)],
+	}
+
+
+## The player's home: the shophouse ruko(width, floors, shop_name) would build, the same
+## from the street above the ground floor, but on the ground floor an opening for the
+## rolling shutter (the shutter itself is core/home.gd's), the garage behind it and the
+## room behind that (see home_layout()). number goes on the house-number plate.
+## Leaves the rng where that plain ruko would have, so nothing built after it moves: the
+## home is built, then the plain ruko is gone through again from the same rng state
+## without building anything (dry), and that is where the rng is left. (The two draw the
+## same today; this keeps it so if either changes.)
+func home(width: float, floors: int, shop_name: String, number: int) -> void:
+	var state := rng.state
+	ruko(width, floors, shop_name, false, false, false, str(number))
+	rng.state = state
+	var was_dry := dry
+	dry = true
+	ruko(width, floors, shop_name)
+	dry = was_dry
+
+
+## A home's ground floor: the facade round the shutter's opening (a jamb either side, a
+## lintel over it), a garage with a concrete floor, a wall with a doorway, and a room
+## behind with a wooden floor and a rug. The upper floors over it all are solid, as over a
+## shop; every wall is solid too, so nothing drives or walks through one.
+func _home_rooms(width: float, depth: float, h: float, wall: Color) -> void:
+	var half := width * 0.5
+	var room_h := SHOP_ROOM_HEIGHT
+	var layout := home_layout(width)
+	var inner := half - 0.2
+	var garage_d := HOME_GARAGE_DEPTH
+	var opening: float = layout["shutter_width"]
+	var doorway: Vector3 = layout["doorway"]
+	var inside := wall.lightened(0.15)
+	# Upper floors over the whole footprint.
+	add("box", Vector3(width, h - room_h, depth), Vector3(0, room_h + (h - room_h) * 0.5, depth * 0.5), wall)
+	solid(Vector3(width, h - room_h, depth), Vector3(0, room_h + (h - room_h) * 0.5, depth * 0.5))
+	occluder(Vector3(width, h - room_h, depth), Vector3(0, room_h + (h - room_h) * 0.5, depth * 0.5), 0.05)
+	# Side walls the whole depth (garage and room), and the back wall.
+	for x in [-half + 0.1, half - 0.1]:
+		add("box", Vector3(0.2, room_h, depth), Vector3(x, room_h * 0.5, depth * 0.5), inside)
+		solid(Vector3(0.2, room_h, depth), Vector3(x, room_h * 0.5, depth * 0.5))
+		occluder(Vector3(0.2, room_h, depth), Vector3(x, room_h * 0.5, depth * 0.5), 0.05)
+	add("box", Vector3(width - 0.4, room_h, 0.2), Vector3(0, room_h * 0.5, depth - 0.1), inside)
+	solid(Vector3(width - 0.4, room_h, 0.2), Vector3(0, room_h * 0.5, depth - 0.1))
+	occluder(Vector3(width - 0.4, room_h, 0.2), Vector3(0, room_h * 0.5, depth - 0.1), 0.05)
+	# The facade round the opening (z -0.1..0.1): a jamb either side, a lintel over it.
+	var jamb := half - opening * 0.5
+	for side in [-1.0, 1.0]:
+		var jx: float = side * (half - jamb * 0.5)
+		add("box", Vector3(jamb, HOME_SHUTTER_HEIGHT, 0.2), Vector3(jx, HOME_SHUTTER_HEIGHT * 0.5, 0), wall)
+		solid(Vector3(jamb, HOME_SHUTTER_HEIGHT, 0.2), Vector3(jx, HOME_SHUTTER_HEIGHT * 0.5, 0))
+	add("box", Vector3(width, room_h - HOME_SHUTTER_HEIGHT, 0.2), Vector3(0, (room_h + HOME_SHUTTER_HEIGHT) * 0.5, 0), wall)
+	solid(Vector3(width, room_h - HOME_SHUTTER_HEIGHT, 0.2), Vector3(0, (room_h + HOME_SHUTTER_HEIGHT) * 0.5, 0))
+	# Floors (thin, so a car's wheels do not sink into them) and the ceiling.
+	var room_d := depth - 0.2 - garage_d
+	add("box", Vector3(width - 0.4, 0.02, garage_d - 0.1), Vector3(0, 0.01, 0.1 + (garage_d - 0.1) * 0.5), "#8f8d88", "concrete")
+	add("box", Vector3(width - 0.4, 0.02, room_d), Vector3(0, 0.01, garage_d + room_d * 0.5), "#a0714a", "wood")
+	add("box", Vector3(1.4, 0.012, 1.0), Vector3(0, 0.026, 8.6), "#8c3b3b", "cloth")
+	add("box", Vector3(width - 0.4, 0.05, depth - 0.3), Vector3(0, room_h - 0.025, 0.1 + (depth - 0.3) * 0.5), "#f2efe8")
+	for lamp in layout["lamps"]:
+		add("box", Vector3(0.9, 0.05, 0.25), Vector3(lamp.x, room_h - 0.075, lamp.z), "#fff3c4", "light")
+	# The wall between the garage and the room, with a doorway 1 m wide.
+	var wz := garage_d + 0.1
+	for piece in [Vector2(-inner, doorway.x - 0.5), Vector2(doorway.x + 0.5, inner)]:
+		var span: float = piece.y - piece.x
+		if span < 0.05:
+			continue
+		var center := Vector3((piece.x + piece.y) * 0.5, room_h * 0.5, wz)
+		add("box", Vector3(span, room_h, 0.2), center, inside)
+		solid(Vector3(span, room_h, 0.2), center)
+		occluder(Vector3(span, room_h, 0.2), center, 0.05)
+	add("box", Vector3(1.0, room_h - 2.1, 0.2), Vector3(doorway.x, (room_h + 2.1) * 0.5, wz), inside)
+	solid(Vector3(1.0, room_h - 2.1, 0.2), Vector3(doorway.x, (room_h + 2.1) * 0.5, wz))
+
+
 ## Glass front with a door gap in the middle; the door itself is a separate node that
 ## opens and shuts with the shop's hours (see main.gd).
 func _shop_front(width: float, wall: Color) -> void:
@@ -422,7 +544,7 @@ func street_lamp(pos: Vector3, toward: Vector3) -> void:
 	segment(pos + Vector3(0, 6.2, 0), arm_end, 0.07, "#6b6f75", "metal")
 	add("box", Vector3(0.5, 0.12, 0.28), arm_end + toward * 0.15 - Vector3(0, 0.05, 0), "#4a4e54", "metal")
 	add("box", Vector3(0.42, 0.04, 0.22), arm_end + toward * 0.15 - Vector3(0, 0.12, 0), "headlight", "light")
-	if Materials.high_quality:
+	if Materials.high_quality and not dry:
 		var light := OmniLight3D.new()
 		light.add_to_group("street_light")
 		light.light_color = Color("ffc98a")
