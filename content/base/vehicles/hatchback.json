@@ -250,5 +250,10 @@
 	"horn_sound": "sounds/horn_car.wav",
 	"engine_pitch": 1.0,
 	"fuel_capacity": 40,
-	"fuel_per_km": 2.0
+	"fuel_per_km": 2.0,
+	"security": {
+		"locked": 0.6,
+		"alarm": 0.5,
+		"break_in_seconds": 1.5
+	}
 }

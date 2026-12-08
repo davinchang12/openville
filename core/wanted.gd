@@ -11,8 +11,11 @@ signal stars_changed(stars: int)
 ## Heat per crime the police hear about.
 const CRIME_HEAT := {
 	"assault": 1.0, "assault_cop": 2.0, "carjack": 1.0, "carjack_cop": 3.0,
-	"run_over": 1.0, "run_over_cop": 3.0,
+	"run_over": 1.0, "run_over_cop": 3.0, "break_in": 1.0, "car_alarm": 1.0,
 }
+## Crimes that are heard, not only seen: by an officer this far away (m), whether or not
+## they can see it.
+const HEARD := {"car_alarm": 50.0}
 ## Heat needed for each star.
 const STAR_HEAT := [1.0, 3.0, 6.0, 10.0, 15.0]
 ## Seconds out of sight before the police give up, per star.
@@ -44,7 +47,7 @@ func _on_crime(kind: String, where: Vector3, by: Node) -> void:
 	if by == null or not by.is_in_group("player"):
 		return
 	var amount: float = CRIME_HEAT.get(kind, 0.0)
-	if amount <= 0.0 or not witnessed(where):
+	if amount <= 0.0 or not (witnessed(where) or heard(where, HEARD.get(kind, 0.0))):
 		return
 	heat += amount
 	last_seen = where
@@ -64,6 +67,14 @@ func witnessed(where: Vector3) -> bool:
 	for npc in Nearby.around(&"npc", where, WITNESS_RANGE):
 		var gap: float = npc.global_position.distance_to(where)
 		if not npc.is_in_group("police") and _can_tell(npc) and gap < npc.notices:
+			return true
+	return false
+
+
+## Did an officer hear it from where they are (`radius` m: 0, nobody)?
+func heard(where: Vector3, radius: float) -> bool:
+	for cop in get_tree().get_nodes_in_group("police"):
+		if _can_tell(cop) and cop.global_position.distance_to(where) < radius:
 			return true
 	return false
 

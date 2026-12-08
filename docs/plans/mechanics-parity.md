@@ -24,7 +24,7 @@ it is scored row by row in section 3:
 | 3 | Deep: comparable variety, driven by data, and other systems react to it. |
 
 **Parity is every row at 2 or more, and the ten core rows (marked ●) at 3.** Today the
-card reads 33 of 186.
+card reads 34 of 186.
 
 ## 2. What it does not mean
 
@@ -93,7 +93,7 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 |---|---|---|---|---|---|
 | 23 ● | Handling | mass, traction curve, drive bias, handbrake, gears | one scalar speed, grip only from wet roads | 1 | M4 |
 | 24 | Damage | body flexes, parts fall off, tyres burst, tanks leak | health, smoke, fire, explosion, wreck towed, flooding; none of the four | 1 | M4 |
-| 25 | Getting in | carjack, locked cars, broken windows, alarms, drivers who fight | walk up and take it: at the door, the driver pulled out (R6a), who may lock up, hit back, or (an officer) come after you; no locked parked cars, windows or alarms (R6b) | 1 | M0 |
+| 25 | Getting in | carjack, locked cars, broken windows, alarms, drivers who fight | walk up and take it: at the door, the driver pulled out (R6a), who may lock up, hit back, or (an officer) come after you; parked cars locked, a window to break, alarms that officers hear (R6b) | 2 | M0 |
 | 26 | Land vehicles | 20 classes: cars, bikes, bicycles, trucks, buses | hatchback, taxi, scooter, police car, minibus | 1 | M4 |
 | 27 | Boats and submarines | several classes, a submarine | one motorboat | 1 | M7 |
 | 28 | Aircraft | helicopters and planes with flight controls | none | 0 | M8 |
@@ -293,9 +293,12 @@ thing that needs it, not as a milestone of its own.
     seat has a say: a driver who locks up locks the doors, one who hits back gets out
     and comes at you, an officer gets out and comes after you; the car they leave
     stands there like any other.
-  - R6b `feat(vehicles): locks`: locked parked cars, breaking a window to get in
-    (or into a car locked from inside), the alarm that goes off, a car's security
-    as what it takes.
+  - R6b ✅ `feat(vehicles): locks`: a parked car may be locked, and a locked one may
+    have an alarm (its data's shares, chosen by where it is parked). Locked, you
+    break the driver's window, which is a crime, and reach in for as long as the
+    car's security says; the alarm goes off, its hazard lights blink, and officers
+    within earshot hear it. A driver locked in can be got at through the window
+    while the car stands still. A broken window stays broken until the car is new.
 - R7 `feat(buildings): homes`: a home of your own; homes you can break into.
 - R8 `feat(world): street life`: more building variety and street props.
 
@@ -639,7 +642,7 @@ The work does not wait on these, but each can be overturned before the PR named.
 - The scorecard in section 3 is edited by the PR that moves a row, with the test that
   justifies the new score.
 - A milestone is done when its loop test passes in CI and every row it names reads 2.
-- The total is the one number: 33 of 186 today (32 when this plan was written). Every row at 2 is 124, and the ten
+- The total is the one number: 34 of 186 today (32 when this plan was written). Every row at 2 is 124, and the ten
   core rows at 3 make parity 134 or more.
 
 ## References

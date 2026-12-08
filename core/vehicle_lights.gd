@@ -18,6 +18,8 @@ var braking := false
 var reversing := false
 ## -1 left, 0 off, +1 right.
 var signal_dir := 0
+## Both sides blinking: the hazard lights (a car's alarm going off).
+var hazards := false
 ## The car the player drives: a headlight beam after dark.
 var beam := false
 
@@ -88,9 +90,9 @@ func _process(delta: float) -> void:
 			_held_dir = 0
 	var on := fmod(_blink * BLINK_HZ, 1.0) < 0.5
 	for lamp in _left:
-		lamp.visible = _held_dir < 0 and on
+		lamp.visible = (_held_dir < 0 or hazards) and on
 	for lamp in _right:
-		lamp.visible = _held_dir > 0 and on
+		lamp.visible = (_held_dir > 0 or hazards) and on
 	for lamp in _reverse:
 		lamp.visible = reversing
 	var tail := 0.3 + Materials.night * 2.5

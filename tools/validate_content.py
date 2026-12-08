@@ -139,6 +139,15 @@ def main() -> int:
             err(path, "rider_visible must be true or false")
         if "wade_depth" in d and (not isinstance(d["wade_depth"], (int, float)) or d["wade_depth"] <= 0):
             err(path, "wade_depth must be a positive number (m of water the vehicle can drive through)")
+        security = d.get("security", {})
+        if not isinstance(security, dict):
+            err(path, "security must be an object")
+        else:
+            for key in ("locked", "alarm"):
+                if key in security and (not isinstance(security[key], (int, float)) or not 0 <= security[key] <= 1):
+                    err(path, f"security.{key} must be a share from 0 to 1")
+            if "break_in_seconds" in security and (not isinstance(security["break_in_seconds"], (int, float)) or security["break_in_seconds"] <= 0):
+                err(path, "security.break_in_seconds must be a positive number")
         for key in ("engine_sound", "horn_sound"):
             if key in d and not (ROOT / d[key]).is_file():
                 err(path, f"{key} '{d[key]}' not found under content/")

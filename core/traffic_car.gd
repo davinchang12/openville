@@ -9,6 +9,7 @@ extends AnimatableBody3D
 const Humanoid := preload("res://core/humanoid.gd")
 const VehicleLights := preload("res://core/vehicle_lights.gd")
 const VehicleStrike := preload("res://core/vehicle_strike.gd")
+const VehicleSecurity := preload("res://core/vehicle_security.gd")
 const Injury := preload("res://core/injury.gd")
 const Lanes := preload("res://core/lanes.gd")
 
@@ -60,7 +61,13 @@ var driver := {}
 const DRIVER_SHIRTS := ["red", "navy", "white", "green"]
 const DRIVER_SKINS := ["skin", "skin_tan", "skin_dark"]
 ## Its doors are locked: a driver who locked them when you went for theirs, for good.
+## Standing still (at a light, in a queue), there is the window.
 var locked := false
+const STANDING := 0.5  # m/s: as good as standing still
+## The window broken to get at a driver locked in (see core/vehicle_security.gd), and
+## this try's seconds for it (0: the door opens).
+var _glass: Node3D
+var _break_in := 0.0
 ## How long it takes to get in: opening a door (as any car's; a scooter has none), and
 ## pulling out whoever is in the seat.
 const DOOR_SECONDS: float = preload("res://core/vehicle.gd").DOOR_SECONDS
@@ -216,7 +223,7 @@ func display_name() -> String:
 
 
 func can_interact(_player: Node) -> bool:
-	return not locked
+	return not locked or absf(speed) < STANDING
 
 
 ## Going for the car: at its door (see player.gd `get_in`).
@@ -240,8 +247,22 @@ func door() -> Transform3D:
 ## this way in.
 func door_tried(player: Node) -> bool:
 	var world := get_tree().get_first_node_in_group("world_root")
+	_break_in = 0.0
+	if locked:
+		# Locked in, and standing still: the window, then they are pulled out as anyone.
+		GameState.report_crime("carjack_cop" if police else "carjack", global_position, player)
+		if _glass == null:
+			_glass = VehicleSecurity.new()
+			_glass.setup(self, def, "")
+			add_child(_glass)
+		_glass.smash()
+		locked = false  # (the lock reached through the window: a door like any other now)
+		_break_in = _glass.break_in_seconds()
+		speed = 0.0
+		_stunned = maxf(_stunned, DOOR_SECONDS + PULL_SECONDS + _break_in + 0.5)
+		return true
 	var gets_out: bool = driver["role"] == &"officer" or driver["fighter"]
-	var locks: bool = driver["locks"] and not gets_out
+	var locks: bool = driver["locks"] and not gets_out and not (_glass and _glass.window_broken)  # (no locking a broken window)
 	if driver["role"] == &"officer":
 		world.put_out(driver, global_transform, player, _rear)
 	GameState.say(Content.t("driver"), Content.t("locked_up" if locks else "carjacked"))
@@ -261,7 +282,7 @@ func door_tried(player: Node) -> bool:
 
 
 func entry_seconds() -> float:
-	return (0.0 if def.get("rider_visible", false) else DOOR_SECONDS) + PULL_SECONDS
+	return (0.0 if def.get("rider_visible", false) else DOOR_SECONDS) + PULL_SECONDS + _break_in
 
 
 ## In: whoever was in the seat is pulled out onto the road at their door, and the car
@@ -285,7 +306,10 @@ func _leave_standing(world: Node) -> Node3D:
 	remove_from_group("interactable")
 	get_parent().remove_child(self)
 	queue_free()
-	return world.spawn_taken_vehicle(vehicle_id, spot.origin, spot.basis.get_euler().y)
+	var taken: Node3D = world.spawn_taken_vehicle(vehicle_id, spot.origin, spot.basis.get_euler().y)
+	if taken and _glass and _glass.window_broken:
+		taken.security.set_window(true)  # (the window you broke to get at them)
+	return taken
 
 
 func _push(point: Vector3, turning: bool, lane: int) -> void:
