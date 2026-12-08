@@ -69,7 +69,7 @@ core/
   day_night.gd     sun, sky, light colors, window and street light glow
   humanoid.gd      people with walking/sitting/riding/carrying poses
   world_item.gd    behaviour for every item, driven by tags
-  vehicle.gd       arcade driving from JSON stats
+  vehicle.gd       arcade driving from JSON stats; its door (`door`, `door_tried`, `entry_seconds`, `got_in`, as every vehicle has)
   lanes.gd         where wheels go: junctions joined by one-way lanes, built from the streets and the roads between towns, which meet at the city's gates; and the shortest way along them to anywhere
   traffic.gd       city traffic: spawning cars, which lane a car takes at a junction, traffic lights, red-light tickets; at a gate, cars change places with the roads' one for one (one out when the streets are full, then one in)
   traffic_car.gd   one traffic car, in the streets or between towns: drives its lane, asks its traffic for the next, brakes, can be taken over; the lane under its wheels says whether it stops for lights and follows the road's surface. A patrol car is one of these: on a chase it takes the shortest way to you, out of town too, stops where the lanes lead no nearer, and drives home afterwards
@@ -89,7 +89,7 @@ core/
   taxi_fares.gd    taxi fares: someone hails, you pull up, they pay at the curb
   touch_controls.gd  on-screen joystick, look drag and buttons for touch screens
   audio.gd         autoload: loads WAVs from content/sounds, positional and UI playback
-  player.gd        movement, glow focus, carrying, vehicles
+  player.gd        movement, glow focus, carrying, vehicles (getting in takes time at the door: `get_in`)
   person.gd        everyone on foot who is not you: one script, a role each (pedestrian, officer, clerk) that is data: how they start out and what they may do after what; a clerk has a place of their own, behind a till; a driver is data on their car until they get out
   camera_rig.gd    third-person camera
   hud.gd           minimal HUD: money corner, subtitles, notices, controls card

@@ -93,7 +93,7 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 |---|---|---|---|---|---|
 | 23 ● | Handling | mass, traction curve, drive bias, handbrake, gears | one scalar speed, grip only from wet roads | 1 | M4 |
 | 24 | Damage | body flexes, parts fall off, tyres burst, tanks leak | health, smoke, fire, explosion, wreck towed, flooding; none of the four | 1 | M4 |
-| 25 | Getting in | carjack, locked cars, broken windows, alarms, drivers who fight | walk up and take it; the driver is put out and runs (0.3c), or an officer comes after you; no doors, locks or fights (R6) | 1 | M0 |
+| 25 | Getting in | carjack, locked cars, broken windows, alarms, drivers who fight | walk up and take it: at the door, the driver pulled out (R6a), who may lock up, hit back, or (an officer) come after you; no locked parked cars, windows or alarms (R6b) | 1 | M0 |
 | 26 | Land vehicles | 20 classes: cars, bikes, bicycles, trucks, buses | hatchback, taxi, scooter, police car, minibus | 1 | M4 |
 | 27 | Boats and submarines | several classes, a submarine | one motorboat | 1 | M7 |
 | 28 | Aircraft | helicopters and planes with flight controls | none | 0 | M8 |
@@ -287,8 +287,15 @@ thing that needs it, not as a milestone of its own.
     A fare gets out of the taxi's back door, on the kerb side.
 - R6 `feat(vehicles): doors`: pull the driver out (who may fight, flee or lock up);
   locked cars, broken windows, alarms. It comes after 0.3 because it is that shape's
-  first user (decision 9). Since 0.3c the driver is put out at their door when you
-  take the car; R6 makes that a pull through the door, and what they do about it.
+  first user (decision 9). Two steps:
+  - R6a ✅ `feat(vehicles): doors`: getting in takes time at the door (opening it,
+    pulling out whoever is in the seat), and walking off ends it. Whoever is in the
+    seat has a say: a driver who locks up locks the doors, one who hits back gets out
+    and comes at you, an officer gets out and comes after you; the car they leave
+    stands there like any other.
+  - R6b `feat(vehicles): locks`: locked parked cars, breaking a window to get in
+    (or into a car locked from inside), the alarm that goes off, a car's security
+    as what it takes.
 - R7 `feat(buildings): homes`: a home of your own; homes you can break into.
 - R8 `feat(world): street life`: more building variety and street props.
 

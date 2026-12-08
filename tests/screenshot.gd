@@ -246,21 +246,26 @@ func _world_shots(main: Node) -> void:
 		if main.get("weather"):
 			main.weather.forced = ""
 		await _wait(3)
-	# 08j: a car taken in the street: its driver put out on the road, running off.
+	# 08k: at a car's door in the street, pulling its driver out; 08j: out, and running off.
 	if main.get("traffic") and main.traffic.has_method("cars"):
-		var cars: Array = main.traffic.cars().filter(func(car: Node) -> bool: return not car.police)
+		var cars: Array = main.traffic.cars().filter(func(car: Node) -> bool: return not car.police and not car.def.get("rider_visible", false))
 		if not cars.is_empty():
 			var jacked: Node3D = cars[0]
+			jacked.driver["fighter"] = false
+			jacked.driver["locks"] = false
 			var at: Transform3D = jacked.global_transform
+			var side: float = main._driving_side()
 			main.player.global_position = at.origin + at.basis.x * 1.6
 			jacked.interact(main.player)
 			var cam2 := Camera3D.new()
 			main.add_child(cam2)
-			cam2.global_position = at.origin + at.basis.x * 5.0 + at.basis.z * 8.0 + Vector3(0, 2.4, 0)
-			cam2.look_at(at.origin + at.basis.x * 1.5 + Vector3(0, 0.9, 0))
+			cam2.global_position = at.origin - at.basis.x * 6.0 * side + at.basis.z * 5.0 + Vector3(0, 2.2, 0)
+			cam2.look_at(at.origin - at.basis.x * 1.5 * side + Vector3(0, 0.9, 0))
 			cam2.make_current()
 			main.traffic.set_process(false)
-			await _wait(50)
+			await _wait(40)
+			await _shot("08k_at_the_door")
+			await _wait(70)
 			await _shot("08j_driver_out")
 			cam2.queue_free()
 			main.camera_rig.get_child(0).get_child(0).make_current()

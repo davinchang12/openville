@@ -373,6 +373,13 @@ func plan_crossing(option: Array) -> void:
 	_wait_axis = option[3]
 
 
+## Round something in their way before anything else (their own car, out at its door):
+## `points`, and then on round the block they are beside, as they were going.
+func round_first(points: Array[Vector3]) -> void:
+	_path = points.duplicate()  # (theirs to use up, not the caller's)
+	_crossing_to = block  # (no other block at the end of this way)
+
+
 func is_crossing() -> bool:
 	return not _path.is_empty()
 
@@ -411,6 +418,16 @@ func take_hit(damage: float, from: Node3D) -> void:
 		flee(from.global_position)
 	elif by_you:
 		go("chase")
+
+
+## Someone they have a quarrel with (who went for their car): a fighter comes at them,
+## as a fighter hit by them does, without the blow; anyone else runs.
+func confront(who: Node3D) -> void:
+	if fighter and go("fight"):
+		_foe = who
+		_state_time = FIGHT_SECONDS
+	else:
+		flee(who.global_position)
 
 
 ## Run into by something moving at `velocity` relative to them (see core/injury.gd).
@@ -719,7 +736,8 @@ func _process(delta: float) -> void:
 					# out at the door, the way ends on the pavement, and standing does
 					# not follow running: they run on.)
 					if not posted():
-						_arrive_on_new_block()
+						if _crossing_to != block:
+							_arrive_on_new_block()
 					else:
 						_take_post()
 		else:
@@ -744,6 +762,7 @@ func _process(delta: float) -> void:
 		var ground := _footing(position)
 		if is_nan(ground):
 			position = was
+			_path.clear()  # (a way off the round over the water ends at its edge: on from there)
 		else:
 			position.y = ground
 		_abroad = _out_of_town()

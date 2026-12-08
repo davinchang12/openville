@@ -59,6 +59,12 @@ var driver := {}
 ## one of these shirts).
 const DRIVER_SHIRTS := ["red", "navy", "white", "green"]
 const DRIVER_SKINS := ["skin", "skin_tan", "skin_dark"]
+## Its doors are locked: a driver who locked them when you went for theirs, for good.
+var locked := false
+## How long it takes to get in: opening a door (as any car's; a scooter has none), and
+## pulling out whoever is in the seat.
+const DOOR_SECONDS: float = preload("res://core/vehicle.gd").DOOR_SECONDS
+const PULL_SECONDS := 1.0
 var state := "walk"  # "walk" (patrol) or "chase"; read by the wanted level like an officer
 var _wanted: Node
 var _deploy_cool := 0.0
@@ -107,6 +113,7 @@ const STOP_BEHIND := 12.0
 var _stopped := false
 var _reach := AABB()
 var _reach_radius := 0.0
+var _rear := 0.0  # how far behind its middle its back end is (out at the door, round that)
 ## Times the player was close enough that it had to work out whether it ran into them.
 var people_examined := 0
 
@@ -138,6 +145,7 @@ func setup(p_traffic: Node, p_vehicle_id: String, p_def: Dictionary, lane: int, 
 	var bounds: AABB = model.get_meta("aabb")
 	_reach = VehicleStrike.reach(bounds)
 	_reach_radius = VehicleStrike.radius(_reach)
+	_rear = bounds.end.z
 	var shape := BoxShape3D.new()
 	shape.size = bounds.size
 	var collider := CollisionShape3D.new()
@@ -146,11 +154,12 @@ func setup(p_traffic: Node, p_vehicle_id: String, p_def: Dictionary, lane: int, 
 	add_child(collider)
 	# (Whoever drives a closed car is chosen by where it set out from, not by the dice: a
 	# car more or less must not change what anything else in the game draws.
-	# One in four hits back, as anyone on foot.)
+	# One in four hits back, as anyone on foot; one in five of the rest locks the doors
+	# when you go for theirs.)
 	var chosen := hash(str(pos) + p_vehicle_id)
 	driver = {"role": &"officer" if def.get("police", false) else &"pedestrian",
 			"look": {"shirt": DRIVER_SHIRTS[chosen % DRIVER_SHIRTS.size()], "skin": DRIVER_SKINS[(chosen / 4) % DRIVER_SKINS.size()]},
-			"fighter": (chosen / 12) % 4 == 0}
+			"fighter": (chosen / 12) % 4 == 0, "locks": (chosen / 48) % 5 == 0}
 	if driver["role"] == &"officer":
 		driver["look"] = {}  # (in uniform, and the rest as any officer sent for a chase)
 	if def.get("rider_visible", false):
@@ -207,22 +216,68 @@ func display_name() -> String:
 
 
 func can_interact(_player: Node) -> bool:
+	return not locked
+
+
+## Going for the car: at its door (see player.gd `get_in`).
+func interact(player: Node) -> void:
+	player.get_in(self)
+
+
+## Where you stand to get in, facing the car: beside its driver's door (on the side away
+## from the kerb they drive by; any side of a scooter).
+func door() -> Transform3D:
+	var side: float = get_tree().get_first_node_in_group("world_root")._driving_side()
+	var to_car := global_transform.basis.x * side
+	return Transform3D(Basis(Vector3.UP, atan2(-to_car.x, -to_car.z)), global_position - to_car * 1.9)
+
+
+## You go for the door, and whoever is in the seat sees you: it is a carjack from here
+## on (each time you try). A driver who locks up locks the doors, shouts, and drives on;
+## you cannot get in. Otherwise the car stops. An officer, or a driver who hits back, gets out to deal with you (the
+## officer first, who sees it), and leaves the car standing there: a car like any
+## other, to get into once you can. Anyone else is pulled out (`got_in`). False: not
+## this way in.
+func door_tried(player: Node) -> bool:
+	var world := get_tree().get_first_node_in_group("world_root")
+	var gets_out: bool = driver["role"] == &"officer" or driver["fighter"]
+	var locks: bool = driver["locks"] and not gets_out
+	if driver["role"] == &"officer":
+		world.put_out(driver, global_transform, player, _rear)
+	GameState.say(Content.t("driver"), Content.t("locked_up" if locks else "carjacked"))
+	GameState.report_crime("carjack_cop" if police else "carjack", global_position, player)
+	if locks:
+		locked = true
+		Audio.play_at("sounds/thud.wav", global_position)
+		return false
+	speed = 0.0
+	_stunned = maxf(_stunned, DOOR_SECONDS + PULL_SECONDS + 0.5)
+	if gets_out:
+		if driver["role"] != &"officer":
+			world.put_out(driver, global_transform, player, _rear)
+		_leave_standing(world)
+		return false
 	return true
 
 
-## The player takes the car: its driver is put out on the road, and it becomes a normal
-## drivable vehicle. (An officer put out of a patrol car has seen who did it; anyone
-## else is out of their car before they know what happened.)
-func interact(player: Node) -> void:
+func entry_seconds() -> float:
+	return (0.0 if def.get("rider_visible", false) else DOOR_SECONDS) + PULL_SECONDS
+
+
+## In: whoever was in the seat is pulled out onto the road at their door, and the car
+## becomes a normal drivable vehicle. (Anyone pulled out is out of their car before
+## they could tell anyone what happened: what they saw was reported already.)
+func got_in(player: Node) -> void:
 	var world := get_tree().get_first_node_in_group("world_root")
+	world.put_out(driver, global_transform, player, _rear)
+	var taken := _leave_standing(world)
+	if taken:
+		player.enter_vehicle(taken)
+
+
+## Nobody at the wheel: no longer traffic, a car standing where it is.
+func _leave_standing(world: Node) -> Node3D:
 	var spot := global_transform
-	var put_out: Node3D = null
-	if driver["role"] == &"officer":
-		put_out = world.put_out(driver, spot, player)
-	GameState.say(Content.t("driver"), Content.t("carjacked"))
-	GameState.report_crime("carjack_cop" if police else "carjack", global_position, player)
-	if put_out == null:
-		put_out = world.put_out(driver, spot, player)
 	# Leave the world before the replacement appears: for one physics step the two would
 	# overlap, and the drivable car could be pushed down through the road.
 	remove_from_group(ON_WHEELS)
@@ -230,9 +285,7 @@ func interact(player: Node) -> void:
 	remove_from_group("interactable")
 	get_parent().remove_child(self)
 	queue_free()
-	var taken: Node3D = world.spawn_taken_vehicle(vehicle_id, spot.origin, spot.basis.get_euler().y)
-	if taken:
-		player.enter_vehicle(taken)
+	return world.spawn_taken_vehicle(vehicle_id, spot.origin, spot.basis.get_euler().y)
 
 
 func _push(point: Vector3, turning: bool, lane: int) -> void:

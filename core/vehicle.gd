@@ -6,6 +6,8 @@ const VehicleStrike := preload("res://core/vehicle_strike.gd")
 const Injury := preload("res://core/injury.gd")
 
 ## Crashes: an impact (speed into whatever was hit) above this does damage.
+## How long it takes to open a door and get in (a scooter or a boat has none).
+const DOOR_SECONDS := 0.5
 const CRASH_FROM := 2.5
 const CRASH_DAMAGE := 5.0       # health lost per m/s above CRASH_FROM (divided by "toughness")
 const HURT_DRIVER_FROM := 12.0  # m/s: hard enough to hurt whoever drives
@@ -416,9 +418,30 @@ func repair() -> void:
 	damage.reset()
 
 
+## Going for it: at its door (see player.gd `get_in`).
 func interact(player: Node) -> void:
 	if driver == null:
-		player.enter_vehicle(self)
+		player.get_in(self)
+
+
+## Where you stand to get in, facing it: beside the driver's door (on the side away from
+## the kerb they drive by). A scooter or a boat has no door, and you are on at once.
+func door() -> Transform3D:
+	var side: float = get_tree().get_first_node_in_group("world_root")._driving_side()
+	var to_car := global_transform.basis.x * side
+	return Transform3D(Basis(Vector3.UP, atan2(-to_car.x, -to_car.z)), global_position - to_car * 1.9)
+
+
+func door_tried(_player: Node) -> bool:
+	return true
+
+
+func entry_seconds() -> float:
+	return 0.0 if def.get("rider_visible", false) else DOOR_SECONDS
+
+
+func got_in(player: Node) -> void:
+	player.enter_vehicle(self)
 
 
 ## Below anything in the world (the sea floor is around -30 m): something pushed us
