@@ -4117,6 +4117,16 @@ func _run() -> void:
 		await frames(120)
 		check(home.shut() and not home._shape.disabled, "walk off and it comes down behind you")
 
+		# The car you took from traffic, in the garage since the motel night: out of the way
+		# for now, on the sidewalk along from here.
+		var hm_mine: Node3D = _main._find_by_key(taken_key) if taken_key != "" else null
+		if hm_mine == null:
+			hm_mine = _main.spawn_taken_vehicle("base.hatchback", at_home.call(-12.0, -1.8), hx.basis.get_euler().y)
+		hm_mine.global_transform = Transform3D(hx.basis * Basis(Vector3.UP, PI * 0.5), at_home.call(-12.0, -1.8))
+		hm_mine.velocity = Vector3.ZERO
+		player.global_position = at_home.call(-16.0, -1.5)
+		await frames(120)
+
 		# At the wheel: driving by along the street does not open it; turning in does.
 		var hm_car: Node3D = _main._find_by_key("vehicle:1")  # (the hatchback parked in the street)
 		var hm_car_home: Transform3D = hm_car.home
@@ -4129,21 +4139,49 @@ func _run() -> void:
 		hm_car.global_transform = Transform3D(hx.basis * Basis(Vector3.UP, PI), at_home.call(0.0, -5.0))
 		await frames(120)
 		check(home.open >= 1.0, "a car turned to it opens it (%.2f up)" % home.open)
+		# Coming at it from across the street at 8 m/s, it is up past the roof in time: the
+		# car goes in under it without a stop.
+		hm_car.global_transform = Transform3D(hx.basis * Basis(Vector3.UP, PI), at_home.call(0.0, -14.0))
+		player.exit_vehicle()
+		player.global_position = at_home.call(-16.0, -1.5)
+		await frames(120)
+		var hm_was_shut: bool = home.shut()
+		player.enter_vehicle(hm_car)
+		hm_car.speed = 8.0
+		var hm_fast := 0.0
+		Input.action_press("move_forward")
+		for i in 180:
+			await frames(1)
+			if (hx.affine_inverse() * hm_car.global_position).z > 1.0:
+				hm_fast = absf(hm_car.speed)
+				break
+		Input.action_release("move_forward")
+		check(hm_was_shut and hm_fast > 4.0, "driven at from across the street, it is up in time: in without a stop (%.1f m/s at the line)" % hm_fast)
+		hm_car.speed = 0.0
+		hm_car.velocity = Vector3.ZERO
+		await frames(2)
 		player.exit_vehicle()
 		await frames(2)
 		# (Left in the street, moved from where it was parked: see the night below.)
 		hm_car.global_transform = Transform3D(hx.basis * Basis(Vector3.UP, PI * 0.5), at_home.call(12.0, -1.8))
 		hm_car.velocity = Vector3.ZERO
 
-		# Never down on a car: the one you took from traffic, standing in its line.
-		var hm_mine: Node3D = _main._find_by_key(taken_key) if taken_key != "" else null
-		if hm_mine == null:
-			hm_mine = _main.spawn_taken_vehicle("base.hatchback", at_home.call(0.0, 3.4), hx.basis.get_euler().y)
+		# Never down on a car: the one you took from traffic, left standing in its line
+		# (put there with the shutter up, as a car gets there: driven in under it).
+		player.global_position = at_home.call(-2.2, -2.6)
+		for i in 180:
+			if home.open >= 1.0:
+				break
+			await frames(1)
 		hm_mine.global_transform = Transform3D(hx.basis, at_home.call(0.0, 0.0))
 		hm_mine.velocity = Vector3.ZERO
 		player.global_position = at_home.call(-12.0, -1.5)
-		await frames(150)
-		check(home.open >= 1.0, "it does not come down on a car standing under it (%.2f up)" % home.open)
+		await frames(5)
+		var hm_line_at: Vector3 = hx.affine_inverse() * hm_mine.global_position
+		var hm_line_open: float = home.open
+		await frames(145)
+		check(home.open >= 1.0, "it does not come down on a car standing under it (%.2f up; the car %.2f m in and %.2f up a moment after, %.2f m in now; you %s)" % [
+				home.open, hm_line_at.z, hm_line_open, (hx.affine_inverse() * hm_mine.global_position).z, hx.affine_inverse() * player.global_position])
 		hm_mine.global_transform = Transform3D(hx.basis, at_home.call(0.0, 3.4))
 		hm_mine.velocity = Vector3.ZERO
 		await frames(150)
@@ -4152,6 +4190,7 @@ func _run() -> void:
 				"and only what is in the garage is held (not the street, nor the room)")
 
 		# The night: a car taken from traffic left in the street, the parked one moved.
+		var hm_mine_key := String(hm_mine.key)  # (asked of the save below, whatever became of the car)
 		var hm_street: Node3D = _main.spawn_taken_vehicle("base.hatchback", at_home.call(-20.0, -1.8), hx.basis.get_euler().y + PI * 0.5)
 		await frames(5)
 		var hm_bed: Node3D = _main._find_by_key("home:bed")
@@ -4180,7 +4219,7 @@ func _run() -> void:
 		check(hm_left.is_empty(), "every car you took is in your garage or back with its owner (%s)" % [hm_left.map(func(v: Node3D) -> String: return String(v.key))])
 		check(said.any(func(s: Array) -> bool: return "cars" in String(s[1])), "and you are told so when you wake (%s)" % [said])
 		var hm_saved: Dictionary = GameState.read_save().get("world", {}).get("vehicles", {})
-		check(hm_saved.has(String(hm_mine.key)) and home.holds(Content.vec3(hm_saved[String(hm_mine.key)]["pos"])), "the save has the car in your garage")
+		check(hm_saved.has(hm_mine_key) and home.holds(Content.vec3(hm_saved[hm_mine_key]["pos"])), "the save has the car in your garage")
 		said.clear()
 		_main.sleep_until(9.0)
 		check(said.is_empty(), "a night with nothing to take back says nothing of cars (%s)" % [said])
@@ -5846,8 +5885,11 @@ func _run() -> void:
 		var lk_cop2: Node3D = _main.spawn_cop_at(lk_quiet.global_position + Vector3(45, 0, 0))
 		lk_cop2.go("walk")
 		player.global_position = lk_quiet.global_position + lk_quiet.global_transform.basis.x * 1.6
+		# (Someone walking by who sees it is a witness, as for any crime: what is checked
+		# here is that nobody hears it. Where the car stands, people come and go.)
+		var lk_seen: bool = _main.wanted.witnessed(lk_quiet.global_position)
 		lk_quiet.interact(player)
-		var lk_quiet_said: Array = [lk_quiet.security.window_broken, lk_quiet.security.alarm_left, lk_quiet.lights.hazards, _main.wanted.stars]
+		var lk_quiet_said: Array = [lk_quiet.security.window_broken, lk_quiet.security.alarm_left, lk_quiet.lights.hazards, _main.wanted.stars - (1 if lk_seen else 0)]
 		lk_cop2.free()
 		for one in lk_police:
 			one.add_to_group("police")

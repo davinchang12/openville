@@ -12,9 +12,11 @@ const StreetKit := preload("res://core/street_kit.gd")
 
 ## Near: in the home, or this far out in front of the shutter: on foot, across the
 ## sidewalk; at the wheel, from the road, if the car points in or out (one driving by
-## along the street does not open it).
+## along the street does not open it), and further the faster it comes: the shutter
+## has to be up past the roof by the time it gets there.
 const NEAR_ON_FOOT := 3.0
 const NEAR_DRIVING := 8.0
+const NEAR_PER_SPEED := 1.2  # m more for each m/s
 const RISE_SPEED := 2.0     # m of shutter a second (up and down)
 const DECIDE_EVERY := 0.2   # s between looks around (nothing to do in between)
 ## Someone this close to the shutter's line, either side, is under it.
@@ -137,8 +139,9 @@ func _process(delta: float) -> void:
 		set_process(false)
 
 
-## The curtain's bottom at open * height; solid unless it is all the way up (so it goes
-## solid again the moment it starts down: nothing drives in under a closing shutter).
+## The curtain's bottom at open * height. What hangs is solid, and only that: a car
+## goes under it once it is up past the roof, and it is solid again from the moment it
+## starts down (it only comes down with nothing in its line: see _blocked()).
 func _show() -> void:
 	var bottom := open * _height
 	var hanging := _height - bottom
@@ -148,7 +151,10 @@ func _show() -> void:
 	_slats.position.y = bottom
 	_slats.multimesh.visible_instance_count = clampi(int(hanging / SLAT_PITCH), 0, _slats.multimesh.instance_count)
 	_rail.position.y = bottom + 0.035
-	_shape.disabled = open >= 1.0
+	var box := _shape.shape as BoxShape3D
+	box.size.y = maxf(hanging, 0.01)
+	_shape.position.y = bottom + box.size.y * 0.5
+	_shape.disabled = hanging < 0.05
 
 
 func _local(pos: Vector3) -> Vector3:
@@ -167,7 +173,8 @@ func _player_near() -> bool:
 	if car == null:
 		return p.z >= -NEAR_ON_FOOT
 	var heading := global_transform.basis.inverse() * car.global_transform.basis.z
-	return p.z >= 0.0 or (p.z >= -NEAR_DRIVING and absf(heading.z) > 0.5)
+	var reach: float = NEAR_DRIVING + absf(float(car.get("speed"))) * NEAR_PER_SPEED
+	return p.z >= 0.0 or (p.z >= -reach and absf(heading.z) > 0.5)
 
 
 ## Something in the shutter's line: the player close to it within the opening, or a
