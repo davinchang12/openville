@@ -272,6 +272,40 @@ func _world_shots(main: Node) -> void:
 			main.traffic.set_process(true)
 			main.player.exit_vehicle()
 			await _wait(3)
+	# 08l: breaking into a locked parked car: the window broken, glass on the road, the
+	# alarm going off (the hazard lights), you at the door reaching in.
+	var parked: Node3D = null
+	for v in get_tree().get_nodes_in_group("vehicle"):
+		if parked == null and v.vehicle_id == "base.hatchback" and not String(v.key).begins_with("taken:") and v.driver == null:
+			parked = v
+	if parked:
+		parked.security._locks = true
+		parked.security.has_alarm = true
+		parked.security.set_window(false)
+		var p_at: Transform3D = parked.global_transform
+		var p_side: float = main._driving_side()
+		main.player.global_position = p_at.origin - p_at.basis.x * 1.9 * p_side
+		parked.interact(main.player)
+		main.wanted.clear()
+		var cam3 := Camera3D.new()
+		main.add_child(cam3)
+		cam3.global_position = p_at.origin - p_at.basis.x * 5.5 * p_side - p_at.basis.z * 3.5 + Vector3(0, 1.9, 0)
+		cam3.look_at(p_at.origin - p_at.basis.x * 1.2 * p_side + Vector3(0, 0.7, 0))
+		cam3.make_current()
+		main.hud._subtitle_time = 0.0  # (what the last driver said, a shot ago)
+		await _wait(30)
+		for i in 40:  # (a frame with the hazard lights lit)
+			if parked.lights.signal_lit() != 0:
+				break
+			await _wait(1)
+		await _shot("08l_broken_window")
+		cam3.queue_free()
+		main.camera_rig.get_child(0).get_child(0).make_current()
+		if main.player.vehicle:
+			main.player.exit_vehicle()
+		parked.security.quiet()
+		main.wanted.clear()
+		await _wait(3)
 	# 08w: wanted, two stars: an officer runs after you; stars blink when they lose sight.
 	if main.get("wanted"):
 		var beat: Node3D = get_tree().get_nodes_in_group("police")[0]

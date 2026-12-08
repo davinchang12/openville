@@ -278,5 +278,10 @@
 	"police": true,
 	"fuel_capacity": 60,
 	"fuel_per_km": 2.6,
+	"security": {
+		"locked": 1.0,
+		"alarm": 1.0,
+		"break_in_seconds": 2.0
+	},
 	"toughness": 1.4
 }

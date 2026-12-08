@@ -3,6 +3,7 @@ const VehicleLights := preload("res://core/vehicle_lights.gd")
 const VehicleDamage := preload("res://core/vehicle_damage.gd")
 const VehicleSuspension := preload("res://core/vehicle_suspension.gd")
 const VehicleStrike := preload("res://core/vehicle_strike.gd")
+const VehicleSecurity := preload("res://core/vehicle_security.gd")
 const Injury := preload("res://core/injury.gd")
 
 ## Crashes: an impact (speed into whatever was hit) above this does damage.
@@ -54,6 +55,10 @@ var lights: Node3D
 var health := 100.0
 var wrecked := false
 var damage: Node3D
+## Locked or not, the alarm, the window (see core/vehicle_security.gd).
+var security: Node3D
+## This try at the door: the window to break first, in seconds (0: the door opens).
+var _break_in := 0.0
 ## The hardest impact this physics frame (for tests and effects).
 var last_impact := 0.0
 var _crash_cool := 0.0
@@ -137,6 +142,9 @@ func setup(p_vehicle_id: String, p_def: Dictionary, p_key: String) -> void:
 	damage = VehicleDamage.new()
 	damage.setup(self, model)
 	add_child(damage)
+	security = VehicleSecurity.new()
+	security.setup(self, def, key)
+	model.add_child(security)
 	var bounds: AABB = model.get_meta("aabb")
 	_reach = VehicleStrike.reach(bounds)
 	_reach_radius = VehicleStrike.radius(_reach)
@@ -360,7 +368,7 @@ func display_name() -> String:
 
 
 func can_interact(_player: Node) -> bool:
-	return driver == null and not wrecked and not sunk
+	return driver == null and not wrecked and not sunk  # (locked too: there is the window)
 
 
 ## Damage from outside (an explosion nearby, another car hitting us).
@@ -407,6 +415,7 @@ func _tow_wreck(delta: float) -> void:
 	_lift = 0.0  # (or it lands at home with the speed of whatever fall it was in)
 	fuel = fuel_capacity
 	repair()
+	security.set_window(false)  # (a new car: whole, and locked as it was; not so at a pump)
 
 
 ## Back to new: repaired, or put back at its spawn.
@@ -432,12 +441,20 @@ func door() -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, atan2(-to_car.x, -to_car.z)), global_position - to_car * 1.9)
 
 
-func door_tried(_player: Node) -> bool:
+## Locked, the way in is the window: broken now, and that is a crime, heard as far as
+## its alarm carries if it has one. Then it takes as long as the car's security says to
+## reach in for the lock, and the door.
+func door_tried(player: Node) -> bool:
+	_break_in = 0.0
+	if security.locked:
+		security.smash()
+		GameState.report_crime("car_alarm" if security.has_alarm else "break_in", global_position, player)
+		_break_in = security.break_in_seconds()
 	return true
 
 
 func entry_seconds() -> float:
-	return 0.0 if def.get("rider_visible", false) else DOOR_SECONDS
+	return (0.0 if def.get("rider_visible", false) else DOOR_SECONDS) + _break_in
 
 
 func got_in(player: Node) -> void:

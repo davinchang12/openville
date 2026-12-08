@@ -5381,6 +5381,9 @@ func _run() -> void:
 	# nor anything to get in by (it does not glow), and they drive on.
 	var dg_locker: Node3D = dg_plain.call()
 	dg_locker.driver["locks"] = true  # (one in five of the rest does: this one)
+	# (On the move, both times: standing still at a light, a locked car has its window
+	# to break, see "Locked cars".)
+	dg_locker.speed = maxf(dg_locker.speed, 5.0)
 	player.global_position = dg_locker.global_position + dg_locker.global_transform.basis.x * 1.6
 	_main.camera_rig.snap_to_target()
 	dg_said = said.size()
@@ -5391,6 +5394,7 @@ func _run() -> void:
 			"go for the car of a driver who locks up and the doors lock: no getting in, it does not glow, and they do not stop")
 	await frames(90)
 	dg_said = said.size()
+	dg_locker.speed = maxf(dg_locker.speed, 5.0)
 	dg_locker.interact(player)
 	_main.wanted.clear()  # (whoever saw it is not what this is about; an arrest would end it)
 	check(dg_locker.locked and player.getting_in.is_empty() and said.size() == dg_said, "and they stay locked: no going for that door again")
@@ -5604,6 +5608,207 @@ func _run() -> void:
 		player.global_position = Vector3(2.5, 0, 22)
 		_main.camera_rig.snap_to_target()
 
+	print("== Locked cars ==")
+	# Which parked cars are locked, and which of those have an alarm, is the car's data
+	# (`security`), each car's lot chosen by where it is parked (its key): not the dice.
+	var lk_def: Dictionary = Content.vehicles["base.hatchback"]
+	var lk_script: GDScript = preload("res://core/vehicle.gd")
+	var lk_lots: Array = []
+	for lk_i in 60:
+		var lk_made: Node3D = lk_script.new()
+		lk_made.setup("base.hatchback", lk_def, "vehicle:%d" % lk_i)
+		lk_lots.append([lk_made.security.locked, lk_made.security.has_alarm])
+		lk_made.free()
+	var lk_again: Node3D = lk_script.new()
+	lk_again.setup("base.hatchback", lk_def, "vehicle:7")
+	var lk_same: bool = [lk_again.security.locked, lk_again.security.has_alarm] == lk_lots[7]
+	lk_again.free()
+	var lk_never: Array = []
+	for lk_other in [["base.scooter", "vehicle:1"], ["base.boat", "vehicle:2"], ["base.hatchback", "taken:3"]]:
+		var lk_one: Node3D = lk_script.new()
+		lk_one.setup(lk_other[0], Content.vehicles[lk_other[0]], lk_other[1])
+		lk_never.append(lk_one.security.locked)
+		lk_one.free()
+	var lk_locked: int = lk_lots.filter(func(lk_l: Array) -> bool: return lk_l[0]).size()
+	var lk_alarmed: int = lk_lots.filter(func(lk_l: Array) -> bool: return lk_l[1]).size()
+	check(lk_same and lk_locked > 24 and lk_locked < 48 and lk_alarmed * 4 > lk_locked and lk_alarmed * 4 < lk_locked * 3 and lk_lots.all(func(lk_l: Array) -> bool: return lk_l[0] or not lk_l[1]) and lk_never == [false, false, false],
+			"parked cars are locked by where they are parked, about as many as their data says, some with an alarm; nothing else is ever locked (%d of 60 locked, %d with an alarm; scooter, boat, a car you took: %s)" % [lk_locked, lk_alarmed, lk_never])
+	# Go for a locked car and you break its window: at once, glass on the road. With an
+	# alarm, it goes off, the hazard lights blink, and an officer who could not see it
+	# from where they are hears it. Then it takes as long as the car's security says to
+	# reach in, and the door, and you are in.
+	var lk_car: Node3D = null
+	var lk_key := ""
+	for lk_v in get_tree().get_nodes_in_group("vehicle"):
+		if lk_car == null and lk_v.vehicle_id == "base.hatchback" and not String(lk_v.key).begins_with("taken:") and lk_v.driver == null:
+			lk_car = lk_v
+	check(lk_car != null, "there is a parked car to break into")
+	if lk_car:
+		lk_key = String(lk_car.key)
+		lk_car.security._locks = true  # (this one is: locked, and with an alarm)
+		lk_car.security.has_alarm = true
+		lk_car.security.set_window(false)
+		_main.wanted.clear()
+		for one in get_tree().get_nodes_in_group("npc"):
+			if _flat_distance(one.global_position, lk_car.global_position) < 25.0:
+				one.global_position += Vector3(0, 0, 60)
+		var lk_police: Array = get_tree().get_nodes_in_group("police")
+		for one in lk_police:
+			one.remove_from_group("police")
+		var lk_cop: Node3D = _main.spawn_cop_at(lk_car.global_position + Vector3(45, 0, 0))
+		lk_cop.go("walk")
+		player.global_position = lk_car.global_position + lk_car.global_transform.basis.x * 1.6
+		_main.camera_rig.snap_to_target()
+		var lk_glowed: bool = lk_car.can_interact(player)
+		var lk_glass_before: int = _main.get_children().filter(func(lk_n: Node) -> bool: return lk_n.get_child_count() == 14 and lk_n.get_script() == null).size()
+		lk_car.interact(player)
+		var lk_at_once: Array = [lk_car.security.window_broken, lk_car.security.locked, absf(lk_car.security.alarm_left - lk_car.security.ALARM_SECONDS) < 0.01, lk_car.lights.hazards,
+				_main.wanted.stars >= 1, _main.get_children().filter(func(lk_n: Node) -> bool: return lk_n.get_child_count() == 14 and lk_n.get_script() == null).size() == lk_glass_before + 1,
+				not player.getting_in.is_empty()]
+		var lk_both := 0
+		var lk_none := 0
+		var lk_waited := 0
+		while player.vehicle == null and lk_waited < 240:
+			await get_tree().physics_frame
+			lk_waited += 1
+			var lk_lit: Array = [lk_car.lights._left.any(func(lk_m: Node) -> bool: return lk_m.visible), lk_car.lights._right.any(func(lk_m: Node) -> bool: return lk_m.visible)]
+			lk_both += int(lk_lit == [true, true])
+			lk_none += int(lk_lit == [false, false])
+		_main.wanted.clear()
+		lk_cop.free()
+		for one in lk_police:
+			one.add_to_group("police")
+		check(lk_glowed and lk_at_once == [true, false, true, true, true, true, true] and player.vehicle == lk_car
+				and absf(lk_waited / 60.0 - (lk_car.DOOR_SECONDS + lk_car.security.break_in_seconds())) < 0.1 and lk_both > 10 and lk_none > 10,
+				"go for a locked car and you break its window: glass on the road; its alarm goes off, the hazard lights blink, and an officer 45 m off who could not see it hears it; in after %.2f s (%s; both lights on %d frames, both off %d)" % [lk_waited / 60.0, lk_at_once, lk_both, lk_none])
+		# The alarm sounds its time and stops.
+		lk_car.security.alarm_left = 0.05
+		await frames(6)
+		check(lk_car.security.alarm_left <= 0.0 and not lk_car.lights.hazards and not lk_car.security._alarm.playing,
+				"and the alarm stops after its time, the hazard lights too")
+		player.exit_vehicle()
+		# A car with no alarm: breaking in is seen, not heard. The same officer, as far off,
+		# does not know.
+		var lk_quiet: Node3D = lk_car
+		lk_quiet.security.has_alarm = false
+		lk_quiet.security.set_window(false)
+		for one in lk_police:
+			one.remove_from_group("police")
+		var lk_cop2: Node3D = _main.spawn_cop_at(lk_quiet.global_position + Vector3(45, 0, 0))
+		lk_cop2.go("walk")
+		player.global_position = lk_quiet.global_position + lk_quiet.global_transform.basis.x * 1.6
+		lk_quiet.interact(player)
+		var lk_quiet_said: Array = [lk_quiet.security.window_broken, lk_quiet.security.alarm_left, lk_quiet.lights.hazards, _main.wanted.stars]
+		lk_cop2.free()
+		for one in lk_police:
+			one.add_to_group("police")
+		# Walk off before you are in: the window stays broken, and the car is not locked
+		# any more. Next time it is the door, and half a second.
+		await frames(20)
+		Input.action_press("move_forward")
+		await frames(4)
+		Input.action_release("move_forward")
+		var lk_off: Array = [player.vehicle == null, player.getting_in.is_empty(), lk_quiet.security.window_broken, lk_quiet.security.locked]
+		_main.wanted.clear()
+		player.global_position = lk_quiet.global_position + lk_quiet.global_transform.basis.x * 1.6
+		lk_quiet.interact(player)
+		var lk_second := 0
+		while player.vehicle == null and lk_second < 120:
+			await get_tree().physics_frame
+			lk_second += 1
+		check(lk_quiet_said == [true, 0.0, false, 0] and lk_off == [true, true, true, false] and player.vehicle == lk_quiet and absf(lk_second / 60.0 - lk_quiet.DOOR_SECONDS) < 0.1,
+				"with no alarm, an officer as far off does not know; walk off and the window stays broken, the car unlocked: next time half a second at the door (%s; %s; in after %.2f s)" % [lk_quiet_said, lk_off, lk_second / 60.0])
+		player.exit_vehicle()
+		_main.wanted.clear()
+		# Saved, a broken window is in the save (and back after loading: below); new again,
+		# the car is whole and locked, as it was.
+		var lk_saved: Dictionary = _main.build_save_data()["world"]["vehicles"]
+		var lk_whole_saved: bool = lk_saved.keys().all(func(lk_k: String) -> bool: return lk_k == lk_key or not lk_saved[lk_k].has("window_broken"))
+		check(lk_saved.get(lk_key, {}).get("window_broken", false) and lk_whole_saved, "a broken window is saved, and only that one")
+		var lk_spare: Node3D = lk_script.new()
+		lk_spare.setup("base.hatchback", lk_def, "vehicle:7")
+		_main.dynamic_root.add_child(lk_spare)
+		lk_spare.global_position = Vector3(-40, 0, -40)
+		lk_spare.security._locks = true
+		lk_spare.security.set_window(true)
+		lk_spare.repair()  # (as the pump's attendant does: the dents)
+		var lk_pumped: Array = [lk_spare.security.window_broken, lk_spare.security.locked]
+		lk_spare.home = Transform3D(Basis(), Vector3(-300, 0, -300))  # (where nobody sees it come back)
+		lk_spare.global_position = Vector3(-300, 0, -260)
+		lk_spare.wrecked = true
+		lk_spare._wrecked_for = lk_spare.TOW_AFTER
+		lk_spare._tow_wreck(0.0)
+		check(lk_pumped == [true, false] and not lk_spare.wrecked and not lk_spare.security.window_broken and lk_spare.security.locked and not lk_spare.security._window.visible,
+				"dents fixed at a pump, the window stays broken; new again (a wreck towed back), it is whole and the car locked as before (%s)" % [lk_pumped])
+		lk_spare.free()
+	# A driver locked in, standing still (at a light, in a queue): the window, and they are
+	# pulled out as anyone is. Moving, there is no going for it.
+	var lk_town_cell: float = float(_main.region["city"].get("block_size", 40.0)) + float(_main.region["city"].get("road_width", 12.0))
+	var lk_town := Rect2(0, 0, int(_main.region["city"].get("blocks_x", 3)) * lk_town_cell, int(_main.region["city"].get("blocks_z", 3)) * lk_town_cell)
+	var lk_taken_at := Vector3.INF
+	var lk_in: Array = _main.traffic.cars().filter(func(lk_c: Node) -> bool: return not lk_c.police and not lk_c.def.get("rider_visible", false) and lk_town.has_point(Vector2(lk_c.global_position.x, lk_c.global_position.z)))
+	check(not lk_in.is_empty(), "there is a car in the town's traffic to go for")
+	if not lk_in.is_empty():
+		var lk_locker: Node3D = lk_in[0]
+		lk_locker.driver["fighter"] = false
+		lk_locker.locked = true
+		lk_locker.speed = maxf(lk_locker.speed, 5.0)  # (on the move: it may have been standing at a light)
+		var lk_moving_glow: bool = lk_locker.can_interact(player)
+		lk_locker.speed = 0.0
+		lk_locker._stunned = 1.0  # (standing: at a light)
+		var lk_spot: Transform3D = lk_locker.global_transform
+		player.global_position = lk_spot.origin + lk_spot.basis.x * 1.6
+		_main.camera_rig.snap_to_target()
+		var lk_standing_glow: bool = lk_locker.can_interact(player)
+		lk_locker.interact(player)
+		_main.wanted.clear()  # (whoever saw it is not what this is about)
+		var lk_pull := 0
+		while player.vehicle == null and lk_pull < 300:
+			await get_tree().physics_frame
+			lk_pull += 1
+		var lk_tc: GDScript = preload("res://core/traffic_car.gd")
+		var lk_taken: Node3D = player.vehicle
+		var lk_moved: float = _flat_distance(lk_taken.global_position, lk_spot.origin) if lk_taken else INF
+		check(not lk_moving_glow and lk_standing_glow and lk_taken != null and lk_taken.security.window_broken and not lk_taken.security.locked and lk_moved < 0.05
+				and absf(lk_pull / 60.0 - (lk_tc.DOOR_SECONDS + lk_tc.PULL_SECONDS + lk_taken.security.break_in_seconds())) < 0.1,
+				"a driver locked in: moving, no going for it; standing still, you break the window and pull them out (in after %.2f s), the car where it stood (%.2f m on); the car you take has that window broken" % [lk_pull / 60.0, lk_moved])
+		if lk_taken:
+			lk_taken_at = lk_taken.global_position
+		player.exit_vehicle()
+	# Break the window of another and walk off: it stays broken, the doors no longer
+	# locked, and the driver locks nothing any more. Back at it, the door and the pull.
+	lk_in = _main.traffic.cars().filter(func(lk_c: Node) -> bool: return not lk_c.police and not lk_c.def.get("rider_visible", false) and lk_town.has_point(Vector2(lk_c.global_position.x, lk_c.global_position.z)))
+	if not lk_in.is_empty():
+		var lk_back: Node3D = lk_in[0]
+		lk_back.driver["fighter"] = false
+		lk_back.driver["locks"] = true
+		lk_back.locked = true
+		lk_back.speed = 0.0
+		lk_back._stunned = 1.0
+		var lk_back_spot: Transform3D = lk_back.global_transform
+		player.global_position = lk_back_spot.origin + lk_back_spot.basis.x * 1.6
+		_main.camera_rig.snap_to_target()
+		lk_back.interact(player)
+		_main.wanted.clear()
+		await frames(20)
+		Input.action_press("move_forward")
+		await frames(4)
+		Input.action_release("move_forward")
+		var lk_left_it: Array = [player.vehicle == null, player.getting_in.is_empty(), lk_back._glass != null and lk_back._glass.window_broken, lk_back.locked]
+		player.global_position = lk_back.global_position + lk_back.global_transform.basis.x * 1.6
+		lk_back.interact(player)
+		_main.wanted.clear()
+		var lk_again_in := 0
+		while player.vehicle == null and lk_again_in < 300:
+			await get_tree().physics_frame
+			lk_again_in += 1
+		var lk_tc2: GDScript = preload("res://core/traffic_car.gd")
+		check(lk_left_it == [true, true, true, false] and player.vehicle != null and absf(lk_again_in / 60.0 - (lk_tc2.DOOR_SECONDS + lk_tc2.PULL_SECONDS)) < 0.1,
+				"break a locked-in driver's window and walk off: it stays broken, the doors no longer locked; back at it, the door and the pull, and you are in (after %.2f s; %s)" % [lk_again_in / 60.0, lk_left_it])
+		if player.vehicle:
+			player.exit_vehicle()
+	_main.wanted.clear()
+
 	print("== Drop, save & load ==")
 	var bottle := _first_item("base.water_bottle")
 	player.global_position = bottle.global_position + Vector3(-1.0, -bottle.global_position.y + 0.15, 0)
@@ -5641,6 +5846,12 @@ func _run() -> void:
 	var clerk_ran: bool = gone_clerk.state == "flee"
 	check(_main.load_game(), "game loaded")
 	await frames(5)
+	var lk_loaded: Node3D = _main._find_by_key(lk_key) if lk_key != "" else null
+	var lk_taken_back: Array = get_tree().get_nodes_in_group("vehicle").filter(func(lk_v: Node) -> bool: return String(lk_v.key).begins_with("taken:") and _flat_distance(lk_v.global_position, lk_taken_at) < 0.5)
+	check(lk_key == "" or (lk_loaded != null and lk_loaded.security.window_broken and lk_loaded.security._window.visible),
+			"a car whose window you broke is still so after loading")
+	check(lk_taken_at == Vector3.INF or (lk_taken_back.size() == 1 and lk_taken_back[0].security.window_broken),
+			"and so is one you took from a driver locked in (%d there)" % lk_taken_back.size())
 	var back_clerk: Node3D = _main._clerks.get("24H MARKET")
 	var clerks_now: int = get_tree().get_nodes_in_group("npc").filter(func(one: Node) -> bool: return one.role == &"clerk").size()
 	check(clerk_ran and not is_instance_valid(gone_clerk) and back_clerk != null and back_clerk.state == "stand" and back_clerk.health == 100.0

@@ -221,6 +221,43 @@ def thud() -> np.ndarray:
     return knock + body + scuff
 
 
+def glass_break() -> np.ndarray:
+    # A side window smashed: a sharp crack, then bright shards tinkling down and thinning
+    # out. Has its own random stream, like vehicle_splash.
+    own = np.random.default_rng(6006)
+    seconds = 0.8
+    time = t(seconds)
+    crack = highpass(own.standard_normal(len(time)), 1500) * np.exp(-time * 90) * 1.2
+    knock = np.sin(2 * np.pi * 180 * time) * np.exp(-time * 60) * 0.4  # the elbow or tool
+    shards = np.zeros(len(time))
+    for start in 0.01 + np.minimum(own.exponential(0.16, 70), 0.68):  # dense first, then fewer
+        local = np.clip(time - start, 0, None)
+        f = own.uniform(2500, 8000)
+        f2 = min(f * own.uniform(1.4, 1.9), 10000)  # a second, inharmonic partial: glass, not a bell
+        ping = np.sin(2 * np.pi * f * local) + 0.5 * np.sin(2 * np.pi * f2 * local)
+        shards += (time >= start) * ping * np.exp(-local * own.uniform(40, 110)) * own.uniform(0.3, 1.0) * np.exp(-start * 3)
+    sizzle = highpass(own.standard_normal(len(time)), 5000) * np.exp(-time * 7) * 0.25
+    tail = np.minimum(1, (seconds - time) / 0.05)
+    return (crack + knock + shards * 0.5 + sizzle) * tail
+
+
+def car_alarm(seconds: float) -> np.ndarray:
+    # A car alarm cycling through a fast warble, rising whoops and a hi-lo two-tone, a
+    # second each. Odd harmonics (a band-limited square) make it harsh. The pitch is nudged
+    # so the loop holds a whole number of cycles: the last sample runs straight into the first.
+    time = t(seconds)
+    third = seconds / 3
+    warble = 1500 + 600 * signal.sawtooth(2 * np.pi * 10 * time, 0.5)
+    whoop = 900 + 1100 * ((time * 4) % 1)
+    two_tone = np.where((time * 8) % 2 < 1, 1800, 1250)
+    freq = np.select([time < third, time < 2 * third], [warble, whoop], two_tone)
+    cycles = np.sum(freq) / RATE
+    freq = freq * round(cycles) / cycles
+    phase = 2 * np.pi * np.concatenate([[0], np.cumsum(freq)[:-1]]) / RATE
+    # Up to the 5th harmonic: at the top pitch (2.1 kHz) that is still below 11 kHz.
+    return sum(np.sin(k * phase) / k for k in (1, 3, 5))
+
+
 if __name__ == "__main__":
     save("engine_car", engine(42, 2.0, 0.2), 0.7)
     save("engine_scooter", engine(88, 1.0, 0.6), 0.6)
@@ -239,3 +276,5 @@ if __name__ == "__main__":
     save("splash", splash(), 0.8)
     save("vehicle_splash", vehicle_splash(), 0.85)
     save("thud", thud(), 0.85)
+    save("glass_break", glass_break(), 0.8)
+    save("car_alarm", car_alarm(3.0), 0.6)

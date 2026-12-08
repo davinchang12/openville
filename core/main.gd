@@ -755,6 +755,8 @@ func build_save_data() -> Dictionary:
 				state["health"] = snappedf(child.health, 0.1)
 			if child.sunk:
 				state["sunk"] = true
+			if child.security.window_broken:
+				state["window_broken"] = true
 			if String(child.key).begins_with("taken:"):
 				state["vehicle"] = child.vehicle_id
 			vehicle_states[child.key] = state
@@ -812,6 +814,8 @@ func load_game() -> bool:
 				taken.set_condition(float(state["health"]))
 			if taken and state.has("sunk"):
 				taken.set_sunk(true)
+			if taken and state.has("window_broken"):
+				taken.security.set_window(true)
 			continue
 		var vehicle := _find_by_key(String(vehicle_key))
 		if vehicle and state.has("fuel"):
@@ -819,6 +823,7 @@ func load_game() -> bool:
 		if vehicle:
 			vehicle.set_condition(float(state.get("health", 100.0)))
 			vehicle.set_sunk(bool(state.get("sunk", false)))
+			vehicle.security.set_window(bool(state.get("window_broken", false)))
 		if vehicle:
 			vehicle.global_position = Content.vec3(vehicle_states[vehicle_key].get("pos"))
 			vehicle.rotation.y = deg_to_rad(float(vehicle_states[vehicle_key].get("rot", 0)))
