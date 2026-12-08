@@ -4139,25 +4139,25 @@ func _run() -> void:
 		hm_car.global_transform = Transform3D(hx.basis * Basis(Vector3.UP, PI), at_home.call(0.0, -5.0))
 		await frames(120)
 		check(home.open >= 1.0, "a car turned to it opens it (%.2f up)" % home.open)
-		# Coming at it from the sidewalk across the street at 12 m/s, it is up past the roof
-		# in time: the car goes in under it without a stop. (Opening for it only 8 m off,
-		# or solid until all the way up, it would be met half open.)
+		# Coming at it from the sidewalk across the street at a steady 12 m/s, it is up past
+		# the roof in time: the car goes in under it without a scratch. (Opening for it only
+		# 8 m off, or solid until all the way up, it would be met half open.)
 		hm_car.global_transform = Transform3D(hx.basis * Basis(Vector3.UP, PI), at_home.call(0.0, -16.0))
 		player.exit_vehicle()
 		player.global_position = at_home.call(-16.0, -1.5)
 		await frames(120)
 		var hm_was_shut: bool = home.shut()
 		player.enter_vehicle(hm_car)
-		hm_car.speed = 12.0
+		var hm_health: float = hm_car.health
 		var hm_fast := 0.0
-		Input.action_press("move_forward")
 		for i in 180:
+			hm_car.speed = 12.0
 			await frames(1)
 			if (hx.affine_inverse() * hm_car.global_position).z > 1.0:
 				hm_fast = absf(hm_car.speed)
 				break
-		Input.action_release("move_forward")
-		check(hm_was_shut and hm_fast > 4.0, "driven at from across the street, it is up in time: in without a stop (%.1f m/s at the line)" % hm_fast)
+		check(hm_was_shut and hm_fast > 11.0 and hm_car.health == hm_health,
+				"driven at from across the street, it is up in time: in without a stop or a scratch (%.1f m/s at the line, health %.0f of %.0f)" % [hm_fast, hm_car.health, hm_health])
 		hm_car.speed = 0.0
 		hm_car.velocity = Vector3.ZERO
 		await frames(2)
@@ -4174,6 +4174,12 @@ func _run() -> void:
 			if home.open >= 1.0:
 				break
 			await frames(1)
+		var hm_q := PhysicsShapeQueryParameters3D.new()
+		var hm_q_box := BoxShape3D.new()
+		hm_q_box.size = Vector3(2.0, 1.4, 4.0)
+		hm_q.shape = hm_q_box
+		hm_q.transform = Transform3D(hx.basis, hx * Vector3(0, 0.9, 0))
+		var hm_in_line: Array = hm_space.intersect_shape(hm_q).map(func(h: Dictionary) -> String: return "%s at %s" % [h["collider"].name, hx.affine_inverse() * h["collider"].global_position])
 		hm_mine.global_transform = Transform3D(hx.basis, at_home.call(0.0, 0.0))
 		hm_mine.velocity = Vector3.ZERO
 		player.global_position = at_home.call(-12.0, -1.5)
@@ -4184,8 +4190,8 @@ func _run() -> void:
 		var hm_line_at: Vector3 = hx.affine_inverse() * hm_mine.global_position
 		var hm_line_open: float = home.open
 		await frames(145)
-		check(home.open >= 1.0, "it does not come down on a car standing under it (%.2f up; the car %s in the home's space and %.2f up a moment after, %s now, at %s, %.1f m/s, velocity %s, key %s; you %s; first frames %s)" % [
-				home.open, hm_line_at, hm_line_open, hx.affine_inverse() * hm_mine.global_position, hm_mine.global_position, hm_mine.speed, hm_mine.velocity, hm_mine.key, hx.affine_inverse() * player.global_position, hm_line_path])
+		check(home.open >= 1.0, "it does not come down on a car standing under it (%.2f up; the car %s in the home's space and %.2f up a moment after, %s now, at %s, %.1f m/s, velocity %s, key %s; you %s; first frames %s; in its line before %s)" % [
+				home.open, hm_line_at, hm_line_open, hx.affine_inverse() * hm_mine.global_position, hm_mine.global_position, hm_mine.speed, hm_mine.velocity, hm_mine.key, hx.affine_inverse() * player.global_position, hm_line_path, hm_in_line])
 		hm_mine.global_transform = Transform3D(hx.basis, at_home.call(0.0, 3.4))
 		hm_mine.velocity = Vector3.ZERO
 		await frames(150)
