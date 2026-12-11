@@ -6093,8 +6093,216 @@ func _run() -> void:
 	check(_count_dynamic_items() == 1, "and isn't also restored as a plain box (%d dropped items)" % _count_dynamic_items())
 	jobs.cancel()
 
+	await _test_break_ins(player)
+
 	await frames(60)
 	_finish()
+
+
+## Someone else's homes (core/house.gd): locked, forced at the door (a crime), an alarm
+## that officers hear, a room to walk into, and something in it worth taking.
+func _test_break_ins(player: CharacterBody3D) -> void:
+	print("== Break-ins ==")
+	var houses: Array[Node3D] = _main.houses
+	var bi_cfg: Dictionary = _main.region["city"]["houses"]
+	var bi_blocks: Array = houses.map(func(h: Node3D) -> Vector2i: return Vector2i(floori((h.global_position.x - 6.0) / 52.0), floori((h.global_position.z - 6.0) / 52.0)))
+	var bi_listed: Array = bi_cfg["blocks"].map(func(b: Array) -> Vector2i: return Vector2i(int(b[0]), int(b[1])))
+	var bi_unique := {}
+	for b in bi_blocks:
+		bi_unique[b] = true
+	check(houses.size() >= 3 and houses.size() <= bi_listed.size() and bi_unique.size() == houses.size() and bi_blocks.all(func(b: Vector2i) -> bool: return bi_listed.has(b)),
+			"Bayport has someone else's homes, one in each block it names (%d of %d: %s)" % [houses.size(), bi_listed.size(), bi_blocks])
+	var bi_doors: Array = houses.map(func(h: Node3D) -> Vector3: return h.doorway())
+	check(not _main.jobs.shops.any(func(s: Dictionary) -> bool: return bi_doors.any(func(d: Vector3) -> bool: return _flat_distance(s["pos"], d) < 2.0))
+			and not _main.shop_counters.any(func(c: Dictionary) -> bool: return bi_doors.any(func(d: Vector3) -> bool: return _flat_distance((c["door"] as Transform3D).origin, d) < 3.0))
+			and (_main.home == null or bi_doors.all(func(d: Vector3) -> bool: return _flat_distance(d, _main.home.global_position) > 4.0)),
+			"none of them is a shop, a shop you walk into, or your home")
+
+	# Built in place of a plain shophouse, from the same dice: the city's rng is left where
+	# the shophouse would have left it, so nothing built after it moves.
+	var bi_style: Dictionary = _main.region["city"].get("buildings", {})
+	var bi_rng := RandomNumberGenerator.new()
+	var bi_kit := StreetKitScript.new(null, null, null, bi_rng, bi_style)
+	bi_kit.dry = true
+	var bi_after := []
+	for bi_way in ["ruko", "other_home"]:
+		bi_rng.seed = 4242
+		if bi_way == "ruko":
+			bi_kit.ruko(5.6, 3, "SHOP")
+		else:
+			bi_kit.other_home(5.6, 3, "SHOP", 2)
+		bi_after.append(bi_rng.state)
+	check(bi_after[0] == bi_after[1], "a house leaves the city's dice where a plain shophouse would (%s)" % [bi_after])
+
+	# Which ones have an alarm is chosen by the key, not the dice: the same in every game,
+	# and about the share the region says.
+	var bi_script: GDScript = preload("res://core/house.gd")
+	var bi_alarms := 0
+	var bi_same := true
+	for i in 60:
+		var bi_one: Node3D = bi_script.new()
+		bi_one.setup(Transform3D(), 5.6, "house:%d,%d" % [i, i * 7], bi_cfg)
+		var bi_two: Node3D = bi_script.new()
+		bi_two.setup(Transform3D(), 5.6, "house:%d,%d" % [i, i * 7], bi_cfg)
+		bi_alarms += int(bi_one.has_alarm)
+		bi_same = bi_same and bi_one.has_alarm == bi_two.has_alarm
+		bi_one.free()
+		bi_two.free()
+	check(bi_same and bi_alarms > 18 and bi_alarms < 42, "a house's alarm is chosen by where it is, about as many as the region says (%d of 60)" % bi_alarms)
+
+	var bi_house: Node3D = null
+	var bi_quiet_house: Node3D = null
+	for h in houses:
+		if h.has_alarm and bi_house == null:
+			bi_house = h
+		elif not h.has_alarm and bi_quiet_house == null:
+			bi_quiet_house = h
+	check(bi_house != null and bi_quiet_house != null, "some have an alarm and some do not")
+	if bi_house == null or bi_quiet_house == null:
+		return
+	var bi_police: Array = get_tree().get_nodes_in_group("police")
+	for one in bi_police:
+		one.remove_from_group("police")
+	_main.wanted.clear()
+	GameState.health = GameState.MAX_HEALTH
+	player.get_up()
+
+	# Nobody about: no one sees the door being forced. It glows; it takes the region's
+	# time at the door, and then it gives: it swings in and is no longer solid, and the
+	# alarm goes off (its lamp blinks), which an officer 45 m off, out of sight, hears.
+	for one in get_tree().get_nodes_in_group("npc"):
+		if _flat_distance(one.global_position, bi_house.global_position) < 25.0:
+			one.global_position += Vector3(0, 0, 80)
+	var bi_cop: Node3D = _main.spawn_cop_at(bi_house.global_position - bi_house.global_transform.basis.z * 45.0)
+	bi_cop.go("walk")
+	bi_cop.set_physics_process(false)  # (stays where it was put: it is there to hear)
+	bi_cop.set_process(false)
+	player.global_position = bi_house.global_position + Vector3.UP * 0.1
+	await frames(3)
+	player.update_focus()
+	var bi_glowed: bool = player.focus == bi_house
+	var bi_solid_before: bool = not bi_house._door_shape.disabled
+	# (Someone walking by who sees it is a witness, as for any crime: what is checked here
+	# is that nobody else knows until the alarm. Where a house stands, people come and go.)
+	var bi_seen: bool = _main.wanted.witnessed(bi_house.doorway())
+	bi_house.interact(player)
+	var bi_at_start: Array = [not player.getting_in.is_empty(), _main.wanted.stars - int(bi_seen), bi_house.forced]
+	var bi_waited := 0
+	var bi_lit := 0
+	var bi_dark := 0
+	while not bi_house.forced and bi_waited < 600:
+		await get_tree().physics_frame
+		bi_waited += 1
+	for i in 60:
+		await get_tree().physics_frame
+		bi_lit += int(bi_house._lamp.visible)
+		bi_dark += int(not bi_house._lamp.visible)
+	var bi_given: Array = [bi_house.forced, bi_house._door_shape.disabled, bi_house.alarm_left > 0.0, bi_house._alarm.playing, _main.wanted.stars, bi_house.can_interact(player)]
+	check(bi_glowed and bi_solid_before and bi_at_start == [true, 0, false] and absf(bi_waited / 60.0 - float(bi_cfg["break_in_seconds"])) < 0.1
+			and bi_given == [true, true, true, true, 1, false] and bi_lit > 10 and bi_dark > 10,
+			"force a locked front door with nobody about: no star until it gives after %.2f s; then it swings in, the alarm goes off and an officer 45 m off hears it (%s; %s; lamp lit %d frames, dark %d)" % [bi_waited / 60.0, bi_at_start, bi_given, bi_lit, bi_dark])
+	bi_cop.free()
+
+	# In you go, through the doorway into the room.
+	_main.camera_rig.yaw = atan2(-bi_house.global_transform.basis.z.x, -bi_house.global_transform.basis.z.z)
+	await frames(2)
+	Input.action_press("move_forward")
+	await frames(70)
+	Input.action_release("move_forward")
+	await frames(5)
+	var bi_in: Vector3 = bi_house.global_transform.affine_inverse() * player.global_position
+	check(bi_in.z > 2.0 and bi_in.z < 6.6 and absf(bi_in.x) < 1.0, "and you walk in off the street, into the front room (%.1f m past the door)" % (bi_in.z - 0.65))
+
+	# What is worth taking glows on the sideboard; take it and it is money in your pocket.
+	player.global_position = bi_house.stash_position() - bi_house.global_transform.basis.z * 0.9 + Vector3.DOWN * 0.6
+	await frames(3)
+	player.update_focus()
+	var bi_stash: Node3D = player.focus
+	var bi_money := GameState.money
+	var bi_is_stash: bool = bi_stash != null and String(bi_stash.get("key")) == "%s:stash" % bi_house.key
+	if bi_is_stash:
+		bi_stash.interact(player)
+	await frames(2)
+	check(bi_is_stash and GameState.money - bi_money == int(Content.items[String(bi_cfg["stash"])]["cash"]["amount"]) and _main._find_by_key("%s:stash" % bi_house.key) == null,
+			"the cash on the sideboard glows; take it and it is yours ($%d)" % (GameState.money - bi_money))
+
+	# Saved and loaded: what you took stays gone (and only that), the door is whole and
+	# locked again, and the alarm quiet.
+	_main.wanted.clear()
+	player.global_position = bi_house.global_position - bi_house.global_transform.basis.z * 2.0 + Vector3.UP * 0.2
+	await frames(2)
+	_main.save_game()
+	var bi_removed: Array = _main.build_save_data()["world"]["removed"].filter(func(k: String) -> bool: return k.ends_with(":stash"))
+	_main.load_game()
+	await frames(2)
+	check(bi_removed == ["%s:stash" % bi_house.key] and _main._find_by_key("%s:stash" % bi_house.key) == null
+			and houses.all(func(h: Node3D) -> bool: return h == bi_house or _main._find_by_key("%s:stash" % h.key) != null)
+			and not bi_house.forced and not bi_house._door_shape.disabled and bi_house.alarm_left <= 0.0 and not bi_house._alarm.playing,
+			"saved and loaded, what you took stays gone and only that; the door is whole and locked again, the alarm quiet (%s)" % [bi_removed])
+
+	# A house with no alarm: forced with nobody about, nobody knows. Walk off before it
+	# gives and it stays shut. Someone close by who sees you at it calls it in, at once.
+	for one in get_tree().get_nodes_in_group("npc"):
+		if _flat_distance(one.global_position, bi_quiet_house.global_position) < 25.0:
+			one.global_position += Vector3(0, 0, 80)
+	var bi_cop2: Node3D = _main.spawn_cop_at(bi_quiet_house.global_position - bi_quiet_house.global_transform.basis.z * 45.0)
+	bi_cop2.go("walk")
+	bi_cop2.set_physics_process(false)
+	bi_cop2.set_process(false)
+	player.get_up()
+	player.global_position = bi_quiet_house.global_position + Vector3.UP * 0.1
+	await frames(3)
+	var bi_seen2: bool = _main.wanted.witnessed(bi_quiet_house.doorway())
+	bi_quiet_house.interact(player)
+	await frames(30)
+	_main.camera_rig.yaw = atan2(bi_quiet_house.global_transform.basis.z.x, bi_quiet_house.global_transform.basis.z.z)
+	Input.action_press("move_forward")
+	await frames(4)
+	Input.action_release("move_forward")
+	await frames(int(float(bi_cfg["break_in_seconds"]) * 60.0) + 10)
+	var bi_off: Array = [player.getting_in.is_empty(), bi_quiet_house.forced, bi_quiet_house._door_shape.disabled, _main.wanted.stars - int(bi_seen2)]
+	_main.wanted.clear()
+	player.global_position = bi_quiet_house.global_position + Vector3.UP * 0.1
+	await frames(3)
+	var bi_seen3: bool = _main.wanted.witnessed(bi_quiet_house.doorway())
+	bi_quiet_house.interact(player)
+	var bi_q := 0
+	while not bi_quiet_house.forced and bi_q < 600:
+		await get_tree().physics_frame
+		bi_q += 1
+	await frames(10)
+	var bi_quiet_said: Array = [bi_quiet_house.forced, bi_quiet_house.alarm_left, _main.wanted.stars - int(bi_seen3)]
+	bi_cop2.free()
+	check(bi_off == [true, false, false, 0] and bi_quiet_said == [true, 0.0, 0],
+			"with no alarm and nobody about, nobody knows; walk off before it gives and it stays shut (%s; %s)" % [bi_off, bi_quiet_said])
+	# Overnight the door is mended.
+	_main.sleep_until(8.0)
+	await frames(2)
+	check(not bi_quiet_house.forced and not bi_quiet_house._door_shape.disabled, "and by morning it is mended")
+	# A passer-by a few metres off sees you at it, and calls it in at once.
+	var bi_npc: Node3D = null
+	for one in get_tree().get_nodes_in_group("npc"):
+		if bi_npc == null and not one.is_in_group("police") and one.get("role") == "pedestrian" and one.state == "walk":
+			bi_npc = one
+	check(bi_npc != null, "there is someone walking by to see it")
+	if bi_npc:
+		bi_npc.global_position = bi_quiet_house.global_position - bi_quiet_house.global_transform.basis.z * 4.0 + bi_quiet_house.global_transform.basis.x * 3.0
+		bi_npc.set_physics_process(false)
+		bi_npc.set_process(false)
+		_main.wanted.clear()
+		player.global_position = bi_quiet_house.global_position + Vector3.UP * 0.1
+		await frames(3)
+		bi_quiet_house.interact(player)
+		var bi_seen_at_once: int = _main.wanted.stars
+		player.get_up()
+		bi_npc.set_physics_process(true)
+		bi_npc.set_process(true)
+		check(bi_seen_at_once == 1, "someone walking by who sees you at the door calls it in at once (%d stars)" % bi_seen_at_once)
+	_main.wanted.clear()
+	for one in bi_police:
+		one.add_to_group("police")
+	for h in houses:
+		h.mend()
 
 
 ## The end of the run: no script raised an error on the way, and the result.

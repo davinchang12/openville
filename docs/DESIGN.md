@@ -66,6 +66,7 @@ core/
   city_builder.gd  deterministic city grid, edge blocks and skyline from region "city" settings
   street_kit.gd    shophouses, towers, power poles, lamps, trees, parked scooters
   home.gd          the player's home: the garage's rolling shutter (up while they are near, down once nothing is under it) and its lights
+  house.gd         someone else's home: its locked front door, forced the way a car is got into (a crime), and the burglar alarm some have
   mesh_batcher.gd  merges static parts into one mesh per block
   day_night.gd     sun, sky, light colors, window and street light glow
   humanoid.gd      people with walking/sitting/riding/carrying poses

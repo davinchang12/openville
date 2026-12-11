@@ -147,15 +147,17 @@ func _pick(key: String, fallback: Array) -> Variant:
 ## awning, sign and windows.
 ## interior: the ground floor is a shop you can walk into (door gap in the glass front,
 ## shelves, a counter at the back). The counter's front is at z = SHOP_COUNTER_Z.
-## home_plate: not empty for a home (see home()): the ground floor is its garage and room,
-## and this goes on a small house-number plate instead of the shop sign.
+## home_plate: not empty for a home (see home() and other_home()): the ground floor is lived
+## in, and this goes on a small house-number plate instead of the shop sign.
+## front: a home's ground floor: "shutter" (yours: a garage and a room, see home()) or
+## "door" (someone else's: a front door and a room, see other_home()).
 const SHOP_ROOM_DEPTH := 6.0
 const SHOP_ROOM_HEIGHT := 3.0
 const SHOP_COUNTER_Z := 4.3
 const SHOP_DOOR_WIDTH := 1.6
 
 
-func ruko(width: float, floors: int, shop_name: String, left_exposed := false, right_exposed := false, interior := false, home_plate := "") -> void:
+func ruko(width: float, floors: int, shop_name: String, left_exposed := false, right_exposed := false, interior := false, home_plate := "", front := "shutter") -> void:
 	var floor_h := 3.5
 	var depth := 12.0
 	var h := floors * floor_h + 0.5
@@ -163,7 +165,9 @@ func ruko(width: float, floors: int, shop_name: String, left_exposed := false, r
 	var wall := _color(_pick("wall_colors", ["wall_cream"]))
 	var trim := wall.darkened(0.18)
 	var is_home := not home_plate.is_empty()
-	if is_home:
+	if is_home and front == "door":
+		_house_rooms(width, depth, h, wall)
+	elif is_home:
 		_home_rooms(width, depth, h, wall)
 	elif interior:
 		_shop_room(width, depth, h, wall)
@@ -514,6 +518,130 @@ func _home_rooms(width: float, depth: float, h: float, wall: Color) -> void:
 		occluder(Vector3(span, room_h, 0.2), center, 0.05)
 	add("box", Vector3(1.0, room_h - 2.1, 0.2), Vector3(doorway.x, (room_h + 2.1) * 0.5, wz), inside)
 	solid(Vector3(1.0, room_h - 2.1, 0.2), Vector3(doorway.x, (room_h + 2.1) * 0.5, wz))
+
+
+## Someone else's home (see other_home()): a front door off the sidewalk into a front room;
+## the rest of the ground floor behind it, and the floors above, are solid.
+const HOUSE_ROOM_DEPTH := 6.0
+const HOUSE_DOOR_WIDTH := 1.0
+const HOUSE_DOOR_HEIGHT := 2.1
+
+
+## Where things are in someone else's home of this width, in the shophouse's own space
+## (its facade on z = 0, facing -Z). "door": the middle of the doorway, on the facade;
+## "outside": where you stand to break the door in, on the sidewalk; "room": its floor
+## (x and z); "window": the front window's middle and size (x, y); "stash": where what
+## is worth taking stands, on the sideboard; "lamp": the ceiling light; "alarm": the
+## alarm's box, over the door.
+static func house_layout(width: float) -> Dictionary:
+	var half := width * 0.5
+	var inner := half - 0.2
+	var door_x := -half + 1.0
+	var window_from := door_x + HOUSE_DOOR_WIDTH * 0.5 + 0.4
+	var window_to := half - 0.45
+	return {
+		"door": Vector3(door_x, 0, 0),
+		"outside": Vector3(door_x, 0, -0.65),
+		"room": Rect2(-inner, 0.2, inner * 2.0, HOUSE_ROOM_DEPTH - 0.4),
+		"window": [Vector3((window_from + window_to) * 0.5, 1.55, 0), Vector2(window_to - window_from, 1.3)],
+		"stash": Vector3(inner - 0.75, 0.8, HOUSE_ROOM_DEPTH - 0.55),
+		"lamp": Vector3(0, 2.75, HOUSE_ROOM_DEPTH * 0.5),
+		"alarm": Vector3(door_x, 2.55, -0.16),
+	}
+
+
+## Someone else's home: the shophouse ruko(width, floors, shop_name) would build, the same
+## from the street above the ground floor, and on the ground floor a front door and a
+## window with a room behind (see house_layout()); the door itself is core/house.gd's.
+## number goes on the house-number plate. Leaves the rng where that plain ruko would
+## have, as home() does.
+func other_home(width: float, floors: int, shop_name: String, number: int) -> void:
+	var state := rng.state
+	ruko(width, floors, shop_name, false, false, false, str(number), "door")
+	rng.state = state
+	var was_dry := dry
+	dry = true
+	ruko(width, floors, shop_name)
+	dry = was_dry
+
+
+## Someone else's ground floor: the facade round a doorway and a window, a front room with
+## a wooden floor, a sofa, a sideboard and a rug, and the rest of the ground floor solid
+## behind its back wall. Every wall is solid; the window's glass too.
+func _house_rooms(width: float, depth: float, h: float, wall: Color) -> void:
+	var half := width * 0.5
+	var room_h := SHOP_ROOM_HEIGHT
+	var room_d := HOUSE_ROOM_DEPTH
+	var layout := house_layout(width)
+	var inner := half - 0.2
+	var inside := wall.lightened(0.12)
+	var door_x: float = (layout["door"] as Vector3).x
+	var door_w := HOUSE_DOOR_WIDTH
+	var door_h := HOUSE_DOOR_HEIGHT
+	var window: Vector3 = layout["window"][0]
+	var window_size: Vector2 = layout["window"][1]
+	# Upper floors over the whole footprint, and the ground floor behind the room.
+	var upper := Vector3(width, h - room_h, depth)
+	var upper_at := Vector3(0, room_h + (h - room_h) * 0.5, depth * 0.5)
+	add("box", upper, upper_at, wall)
+	solid(upper, upper_at)
+	occluder(upper, upper_at, 0.05)
+	var back := Vector3(width, room_h, depth - room_d)
+	var back_at := Vector3(0, room_h * 0.5, room_d + (depth - room_d) * 0.5)
+	add("box", back, back_at, inside)
+	solid(back, back_at)
+	occluder(back, back_at, 0.05)
+	# Side walls along the room.
+	for x in [-half + 0.1, half - 0.1]:
+		var side := Vector3(0.2, room_h, room_d)
+		var side_at := Vector3(x, room_h * 0.5, room_d * 0.5)
+		add("box", side, side_at, inside)
+		solid(side, side_at)
+		occluder(side, side_at, 0.05)
+	# The facade (z -0.1..0.1): wall left of the door, over it, between it and the window,
+	# under and over the window, and right of it.
+	var window_l := window.x - window_size.x * 0.5
+	var window_r := window.x + window_size.x * 0.5
+	var window_lo := window.y - window_size.y * 0.5
+	var window_hi := window.y + window_size.y * 0.5
+	var pieces := [
+		[Vector2(-half, door_x - door_w * 0.5), Vector2(0, room_h)],
+		[Vector2(door_x - door_w * 0.5, door_x + door_w * 0.5), Vector2(door_h, room_h)],
+		[Vector2(door_x + door_w * 0.5, window_l), Vector2(0, room_h)],
+		[Vector2(window_l, window_r), Vector2(0, window_lo)],
+		[Vector2(window_l, window_r), Vector2(window_hi, room_h)],
+		[Vector2(window_r, half), Vector2(0, room_h)],
+	]
+	for piece in pieces:
+		var across: Vector2 = piece[0]
+		var up: Vector2 = piece[1]
+		if across.y - across.x < 0.02 or up.y - up.x < 0.02:
+			continue
+		var size := Vector3(across.y - across.x, up.y - up.x, 0.2)
+		var at := Vector3((across.x + across.y) * 0.5, (up.x + up.y) * 0.5, 0)
+		add("box", size, at, wall)
+		solid(size, at)
+	# The door's frame, the window's glass and its sill.
+	add("box", Vector3(door_w + 0.16, 0.08, 0.24), Vector3(door_x, door_h + 0.04, 0), "#3b2f27", "wood")
+	for side in [-1.0, 1.0]:
+		add("box", Vector3(0.08, door_h, 0.24), Vector3(door_x + side * (door_w * 0.5 + 0.04), door_h * 0.5, 0), "#3b2f27", "wood")
+	add("box", Vector3(window_size.x, window_size.y, 0.04), Vector3(window.x, window.y, 0), "glass", "window")
+	solid(Vector3(window_size.x, window_size.y, 0.06), Vector3(window.x, window.y, 0))
+	add("box", Vector3(window_size.x + 0.1, 0.06, 0.3), Vector3(window.x, window_lo - 0.03, -0.05), wall.darkened(0.2))
+	# Floor, ceiling and the ceiling lamp.
+	add("box", Vector3(width - 0.4, 0.02, room_d - 0.1), Vector3(0, 0.01, 0.1 + (room_d - 0.1) * 0.5), "#9a6a45", "wood")
+	add("box", Vector3(width - 0.4, 0.05, room_d - 0.1), Vector3(0, room_h - 0.025, 0.1 + (room_d - 0.1) * 0.5), "#f2efe8")
+	var lamp: Vector3 = layout["lamp"]
+	add("box", Vector3(0.7, 0.05, 0.25), Vector3(lamp.x, room_h - 0.075, lamp.z), "#fff3c4", "light")
+	# A rug, a sofa against the back wall, and a sideboard where the stash stands.
+	add("box", Vector3(1.6, 0.012, 1.1), Vector3(-0.3, 0.026, room_d * 0.55), "#2f5d7a", "cloth")
+	var sofa_x := -inner + 1.2
+	add("box", Vector3(1.9, 0.42, 0.85), Vector3(sofa_x, 0.21, room_d - 0.5), "#6b4a3a", "cloth")
+	add("box", Vector3(1.9, 0.5, 0.2), Vector3(sofa_x, 0.67, room_d - 0.18), "#6b4a3a", "cloth")
+	solid(Vector3(1.9, 0.92, 0.9), Vector3(sofa_x, 0.46, room_d - 0.45))
+	var stash: Vector3 = layout["stash"]
+	add("box", Vector3(1.0, 0.78, 0.45), Vector3(stash.x, 0.39, stash.z), "#5a4030", "wood")
+	solid(Vector3(1.0, 0.78, 0.45), Vector3(stash.x, 0.39, stash.z))
 
 
 ## Glass front with a door gap in the middle; the door itself is a separate node that

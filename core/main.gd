@@ -37,6 +37,7 @@ const WaterScript := preload("res://core/water.gd")
 const Ways := preload("res://core/ways.gd")
 const Lanes := preload("res://core/lanes.gd")
 const HomeScript := preload("res://core/home.gd")
+const HouseScript := preload("res://core/house.gd")
 
 const DEFAULT_REGION := "bayport"
 const RESPAWN_SECONDS := 45.0
@@ -86,6 +87,10 @@ var city_cfg: Dictionary = {}
 ## The player's home (core/home.gd: its shutter and lights), null where the region gives
 ## them none. Its bed and wardrobe are items ("home:bed", "home:wardrobe").
 var home: Node3D
+## Someone else's homes (core/house.gd: a locked front door, maybe an alarm), one in each
+## block the region's "houses" names. What is worth taking in each is an item
+## ("<key>:stash"), and once taken it stays gone (saved).
+var houses: Array[Node3D] = []
 var _taken_counter := 0
 
 var _dynamic_counter := 0
@@ -119,6 +124,11 @@ func _ready() -> void:
 		home = HomeScript.new()
 		home.setup(home_at["facade"], float(home_at["width"]))
 		add_child(home)
+	for at: Dictionary in city.get_meta("houses", []):
+		var house: Node3D = HouseScript.new()
+		house.setup(at["facade"], float(at["width"]), String(at["key"]), city_cfg.get("houses", {}))
+		add_child(house)
+		houses.append(house)
 	if region.has("world"):
 		_build_world()
 	if lanes == null:
@@ -387,6 +397,8 @@ func sleep_until(hour: float) -> void:
 	day_night.set_time(hour)
 	GameState.restore_energy(GameState.MAX_ENERGY)
 	update_shops()
+	for house in houses:
+		house.mend()  # (a door broken in is mended by morning)
 	var taken_back := _take_cars_back()
 	save_game()
 	GameState.notify(Content.t("slept", [day_night.clock_text()]))
@@ -545,6 +557,11 @@ func spawn_region_state() -> void:
 			var spot: Transform3D = layout[part]
 			spawn_item(String(furniture.get(part, "")), home.transform * spot.origin, "home:%s" % part,
 				home.transform.basis.get_euler().y + spot.basis.get_euler().y)
+	var stash := String(city_cfg.get("houses", {}).get("stash", ""))
+	for house in houses:
+		house.mend()
+		if stash != "":
+			spawn_item(stash, house.stash_position(), "%s:stash" % house.key, house.rotation.y)
 	if pier:
 		var mooring: Dictionary = pier.get_meta("mooring")
 		spawn_vehicle("base.boat", mooring["pos"], mooring["yaw"], "vehicle:boat")
@@ -791,6 +808,11 @@ func build_save_data() -> Dictionary:
 		# Respawning spawns (like parcel boxes) come back by themselves, so skip them.
 		if _find_by_key(spawn_key) == null and not bool(item_spawns[i].get("respawn", false)):
 			removed.append(spawn_key)
+	# What was taken from someone else's home stays gone.
+	if String(city_cfg.get("houses", {}).get("stash", "")) != "":
+		for house in houses:
+			if _find_by_key("%s:stash" % house.key) == null:
+				removed.append("%s:stash" % house.key)
 	var added: Array[Dictionary] = []
 	var vehicle_states: Dictionary = {}
 	for child in dynamic_root.get_children():

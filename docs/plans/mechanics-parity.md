@@ -107,7 +107,7 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 |---|---|---|---|---|---|
 | 32 ● | Scale | about 75 km², a city of districts | 7.5 km² of land; the city is 3×3 blocks, 250 m across with its edge | 1 | M1 |
 | 33 | Map and route | waypoints, a route drawn on the radar | minimap and phone map with blips; no waypoint, no route | 1 | M1 |
-| 34 | Interiors | homes, about 19 shops, bars, cinemas | 6 one-room shops, a motel room | 1 | M5 |
+| 34 | Interiors | homes, about 19 shops, bars, cinemas | 6 one-room shops, a motel room, your home, front rooms of homes you break into (R7b) | 1 | M5 |
 | 35 | Time and weather | 48-minute day, 9 weathers that change grip | 24-minute day, dates, 5 weathers, wet roads | 2 | 6.6 for 3 |
 | 36 ● | People on the street | talk, film you, phone the police, fight back, flee | 24 walkers who cross on red, flee, and one in four fights back | 1 | M6 |
 | 37 | Drivers | lights, lane changes, road rage, give way to sirens | lanes, lights, turn signals, honking; no lane changes | 1 | M6 |
@@ -172,7 +172,8 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 ### Where Openville already goes past the benchmark
 
 Not scored, but worth keeping: fuel and gas stations, a calendar with opening hours,
-tickets for running a red light, a driving side per region, saves under 1 KB, play in a
+tickets for running a red light, homes you can break into (the benchmark's story mode
+has none), a driving side per region, saves under 1 KB, play in a
 browser and on a phone, and every item, vehicle and region as a JSON file anyone can
 add.
 
@@ -305,7 +306,14 @@ thing that needs it, not as a milestone of its own.
     never comes down on a car, and a room behind it with a bed (sleep, which saves) and a
     wardrobe (every shirt you have bought). While you sleep, the cars you took and left
     in the street go back to their owners; the one in your garage is yours.
-  - R7b `feat(buildings): break-ins`: other homes are locked; you break in (a crime).
+  - R7b ✅ `feat(buildings): break-ins`: in five blocks of Bayport a shophouse is someone
+    else's home, with a front door, a window and a front room. The door is locked: you
+    force it, which takes three seconds at the door (got into the way a car is) and is a
+    crime for anyone who sees it. When it gives it swings in; a house with a burglar
+    alarm (the region's share, half, chosen by where it stands and not by the dice: four
+    of Bayport's five) sets it off, its lamp blinking over the door, and officers within
+    50 m hear it. On the sideboard inside there is cash; what you
+    take stays gone in the save, and a forced door is mended overnight.
 - R8 `feat(world): street life`: more building variety and street props.
 
 Loop test: hit a pedestrian, lose the officer who saw it by crossing a river he has
