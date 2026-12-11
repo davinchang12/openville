@@ -1,10 +1,15 @@
 extends Node
 ## The wanted level. Crimes the police hear about add heat; heat sets the stars (0-5).
 ## While wanted, every officer chases: towards the player when any of them can see the
-## player (they share it by radio), otherwise towards where the player was last seen.
-## Out of every officer's sight for long enough, the police give up and the stars clear.
+## player (they share it by radio). Out of every officer's sight the police know only
+## where the player was last seen (`last_seen`): they search round it, in a circle that
+## grows the longer nobody sees the player (`search_radius`), and once the player has been
+## out of every officer's sight for long enough they give up and the stars clear.
 ##
-## A crime counts when an officer sees it, or a pedestrian close by does (and calls it in).
+## Officers see by a cone (SIGHT): in front of them, as far as the light and the weather
+## let them (`cone`), with nothing solid in between; and anyone right beside them (NEAR),
+## whichever way they face. A crime counts when an officer sees it that way, or a
+## pedestrian close by does (and calls it in).
 
 signal stars_changed(stars: int)
 
@@ -20,7 +25,24 @@ const HEARD := {"car_alarm": 50.0}
 const STAR_HEAT := [1.0, 3.0, 6.0, 10.0, 15.0]
 ## Seconds out of sight before the police give up, per star.
 const LOSE_SECONDS := [0.0, 12.0, 16.0, 20.0, 25.0, 30.0]
-const COP_SIGHT := 35.0
+## How the police see: for each kind of watcher, half the angle of their view cone
+## (degrees either side of straight ahead) and how far it reaches (m) by day in clear
+## weather. A patrol car's crew looks out of the windscreen and both side windows: a car
+## that pulls up beside you sees you, one that has gone past does not.
+const SIGHT := {
+	"on_foot": {"half_angle": 60.0, "range": 35.0},
+	"car": {"half_angle": 100.0, "range": 40.0},
+}
+## Anyone this near (m) is noticed whichever way the officer faces: heard, or bumped into.
+const NEAR := 3.0
+## At full night every range is this share of the day's (Weather.sight() takes its own
+## share for rain and fog on top).
+const NIGHT_SIGHT := 0.7
+## The search, out of every officer's sight: a circle round where the player was last
+## seen, this wide (m) at first, growing this much a second, up to this.
+const SEARCH_FROM := 10.0
+const SEARCH_GROWS := 2.0
+const SEARCH_MOST := 60.0
 const WITNESS_RANGE := 20.0
 const CHECK_EVERY := 0.25
 ## Officers chasing at each star (the foot patrol plus backup).
@@ -60,8 +82,7 @@ func _on_crime(kind: String, where: Vector3, by: Node) -> void:
 ## punched is still on their feet, and tells.)
 func witnessed(where: Vector3) -> bool:
 	for cop in get_tree().get_nodes_in_group("police"):
-		var gap: float = cop.global_position.distance_to(where)
-		if _can_tell(cop) and gap < COP_SIGHT and gap > 0.5 and _clear_line(cop.global_position, where):
+		if cop.global_position.distance_to(where) > 0.5 and sees(cop, where):
 			return true
 	# (Each from as far as they notice things: nobody from further than WITNESS_RANGE.)
 	for npc in Nearby.around(&"npc", where, WITNESS_RANGE):
@@ -69,6 +90,48 @@ func witnessed(where: Vector3) -> bool:
 		if not npc.is_in_group("police") and _can_tell(npc) and gap < npc.notices:
 			return true
 	return false
+
+
+## Does this officer (on foot, or a patrol car's crew) see `where`: someone beside them,
+## or in their cone with nothing solid in between. Nobody down or thrown sees anything.
+func sees(cop: Node3D, where: Vector3) -> bool:
+	if not _can_tell(cop):
+		return false
+	var to := where - cop.global_position
+	to.y = 0.0
+	var gap := to.length()
+	if gap < NEAR:
+		return true
+	var view := cone(cop)
+	if gap > view.y:
+		return false
+	var forward := -cop.global_transform.basis.z
+	forward.y = 0.0
+	if forward.length_squared() < 0.0001 or forward.normalized().dot(to / gap) < cos(view.x):
+		return false
+	return _clear_line(cop.global_position, where)
+
+
+## An officer's view cone now: (half its angle in radians, how far it reaches in m).
+## Night and the weather shorten the reach.
+func cone(cop: Node) -> Vector2:
+	var kind: Dictionary = SIGHT["car" if cop.get("police") == true else "on_foot"]
+	return Vector2(deg_to_rad(kind["half_angle"]), kind["range"] * sight_share())
+
+
+## How much of a day's clear-weather sight there is: darkness, rain and fog take theirs.
+func sight_share() -> float:
+	var share := lerpf(1.0, NIGHT_SIGHT, Materials.night)
+	var weather: Node = world.get("weather") if world else null
+	if weather != null and weather.has_method("sight"):
+		share *= weather.sight()
+	return share
+
+
+## How far round where the player was last seen the police look: wider the longer nobody
+## has seen them.
+func search_radius() -> float:
+	return minf(SEARCH_FROM + SEARCH_GROWS * unseen_time, SEARCH_MOST)
 
 
 ## Did an officer hear it from where they are (`radius` m: 0, nobody)?
@@ -107,6 +170,9 @@ func _set_stars(value: int) -> void:
 func clear() -> void:
 	heat = 0.0
 	unseen_time = 0.0
+	# (Nobody is looking for you now: the next chase starts from what is seen then, not
+	# from what was seen in this one before a frame has gone by to forget it.)
+	seen = false
 	if stars != 0:
 		stars = 0
 		stars_changed.emit(0)
@@ -117,7 +183,8 @@ func player_position() -> Vector3:
 	return player.vehicle.global_position if player.vehicle else player.global_position
 
 
-## Where officers head: the player while seen, otherwise the last place they were seen.
+## Where officers head: the player while seen, otherwise the last place they were seen
+## (from there an officer on foot searches round it: see Person._search_spot_now).
 func target() -> Vector3:
 	return player_position() if seen else last_seen
 
@@ -147,10 +214,7 @@ func _process(delta: float) -> void:
 
 func _any_cop_sees(where: Vector3) -> bool:
 	for cop in get_tree().get_nodes_in_group("police"):
-		if cop.state == "down":
-			continue
-		var distance: float = cop.global_position.distance_to(where)
-		if distance < 3.0 or (distance < COP_SIGHT and _clear_line(cop.global_position, where)):
+		if sees(cop, where):
 			return true
 	return false
 

@@ -1,7 +1,9 @@
 extends Control
 ## GTA-style minimap: rotates with the camera, shows city blocks, the player's arrow,
 ## street vendors, the player's home, parcels to pick up, and the drop-off point while
-## you carry a parcel (pinned to the edge when it is off the map).
+## you carry a parcel (pinned to the edge when it is off the map). While you are wanted,
+## the officers with their view cones, and out of their sight the search circle round
+## where you were last seen.
 
 const RoadNetwork := preload("res://core/road_network.gd")
 const MAP_SIZE := Vector2(260, 170)
@@ -16,6 +18,11 @@ const COLOR_PARK := Color(0.29, 0.45, 0.25, 0.95)
 const COLOR_HOUSE := Color(0.5, 0.48, 0.44, 0.95)
 const COLOR_HOME := Color("5cc46e")
 const COLOR_HOME_ROOF := Color("2a6b36")
+## While wanted: what each officer sees, and the search round where you were last seen.
+const COLOR_CONE := Color(0.85, 0.3, 0.25, 0.3)
+const COLOR_SEARCH := Color(0.95, 0.75, 0.25, 0.9)
+const COLOR_SEARCH_FILL := Color(0.95, 0.75, 0.25, 0.14)
+const CONE_STEPS := 8
 ## The sharper island picture (built off the main thread after boot): 6 m per pixel.
 const FINE_MAP := 1024
 
@@ -130,6 +137,17 @@ func _clamp_to_edge(point: Vector2, margin: float) -> Vector2:
 	return c + d * minf(sx, sy)
 
 
+## An officer's view cone as a fan on the map: their place, then the arc at its reach.
+func _cone_points(cop: Node3D, view: Vector2, origin: Vector3, yaw: float) -> PackedVector2Array:
+	var forward := -cop.global_transform.basis.z
+	var ahead := atan2(forward.z, forward.x)
+	var points := PackedVector2Array([to_map(cop.global_position, origin, yaw)])
+	for k in CONE_STEPS + 1:
+		var turn := ahead - view.x + 2.0 * view.x * k / CONE_STEPS
+		points.append(to_map(cop.global_position + Vector3(cos(turn), 0.0, sin(turn)) * view.y, origin, yaw))
+	return points
+
+
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, MAP_SIZE), COLOR_ROAD)
 	if world == null or world.player == null:
@@ -219,14 +237,30 @@ func _draw() -> void:
 		var h := to_map(home.global_position, origin, yaw)
 		if Rect2(Vector2.ZERO, MAP_SIZE).has_point(h):
 			draw_home(self, h)
-	# Officers show up while you're wanted.
+	# While you're wanted: out of their sight, the circle they are searching round where
+	# you were last seen; and every officer near enough with what they can see, a cone.
 	var wanted_node := get_tree().get_first_node_in_group("wanted")
 	if wanted_node and wanted_node.stars > 0:
+		if not wanted_node.seen:
+			var at := to_map(wanted_node.last_seen, origin, yaw)
+			var r: float = wanted_node.search_radius() * PIXELS_PER_METER
+			if Rect2(Vector2.ZERO, MAP_SIZE).grow(r).has_point(at):
+				draw_circle(at, r, COLOR_SEARCH_FILL)
+				draw_arc(at, r, 0.0, TAU, 40, COLOR_SEARCH, 1.5)
+			var mark := _clamp_to_edge(at, 8.0)
+			draw_colored_polygon(PackedVector2Array([mark + Vector2(0, -6), mark + Vector2(6, 0), mark + Vector2(0, 6), mark + Vector2(-6, 0)]), Color(0, 0, 0, 0.6))
+			draw_colored_polygon(PackedVector2Array([mark + Vector2(0, -4.5), mark + Vector2(4.5, 0), mark + Vector2(0, 4.5), mark + Vector2(-4.5, 0)]), COLOR_SEARCH)
+		var flash := fmod(Time.get_ticks_msec() / 250.0, 2.0) < 1.0
 		for cop in get_tree().get_nodes_in_group("police"):
 			var c := to_map(cop.global_position, origin, yaw)
+			var sight: Vector2 = wanted_node.cone(cop)
+			if not Rect2(Vector2.ZERO, MAP_SIZE).grow(sight.y * PIXELS_PER_METER).has_point(c):
+				continue
+			if wanted_node._can_tell(cop):
+				draw_colored_polygon(_cone_points(cop, sight, origin, yaw), COLOR_CONE)
 			if Rect2(Vector2.ZERO, MAP_SIZE).has_point(c):
 				draw_circle(c, 4.0, Color(0, 0, 0, 0.6))
-				draw_circle(c, 3.0, Color("3a6ee0") if fmod(Time.get_ticks_msec() / 250.0, 2.0) < 1.0 else Color("e04a3a"))
+				draw_circle(c, 3.0, Color("3a6ee0") if flash else Color("e04a3a"))
 
 	# Objectives (a taxi caller, a fare's destination), pinned to the edge when far.
 	for target in get_tree().get_nodes_in_group("objective"):
