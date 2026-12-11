@@ -4150,17 +4150,46 @@ func _run() -> void:
 		player.global_position = at_home.call(-16.0, -1.5)
 		await frames(120)
 		var hm_was_shut: bool = home.shut()
+		# The way across is traffic's and people's too: once on CI something in it took 8
+		# health off the car on its way in (11.0 m/s at the line, so not the shutter). What
+		# is in the street between here and the shutter is cleared first: traffic and cars
+		# taken earlier go, people are sent along the sidewalk.
+		for other in get_tree().get_nodes_in_group("traffic") + get_tree().get_nodes_in_group("vehicle") + get_tree().get_nodes_in_group("npc"):
+			if other == hm_car or other == hm_mine:
+				continue
+			var hm_o: Vector3 = hx.affine_inverse() * other.global_position
+			if absf(hm_o.x) > 7.0 or hm_o.z < -24.0 or hm_o.z > 2.0:
+				continue
+			if other.is_in_group("traffic"):
+				other.remove_from_group("traffic")
+				other.queue_free()
+			elif other.is_in_group("npc"):
+				other.global_position = at_home.call(-24.0 if hm_o.x < 0.0 else 24.0, -1.5)
+			elif String(other.key).begins_with("taken:"):
+				other.queue_free()
+		await frames(2)
 		player.enter_vehicle(hm_car)
 		var hm_health: float = hm_car.health
+		var hm_hit := ""
 		var hm_fast := 0.0
 		for i in 180:
 			hm_car.speed = 11.0
 			await frames(1)
+			if hm_hit == "" and hm_car.health < hm_health:
+				# The first scratch: where, how hard, and what was nearest the car then.
+				var hm_near := "nothing within 8 m"
+				var hm_gap := 8.0
+				for other in get_tree().get_nodes_in_group("traffic") + get_tree().get_nodes_in_group("vehicle") + get_tree().get_nodes_in_group("npc"):
+					if other != hm_car and not other.is_queued_for_deletion() and other.global_position.distance_to(hm_car.global_position) < hm_gap:
+						hm_gap = other.global_position.distance_to(hm_car.global_position)
+						hm_near = "%s at %.1f m" % [other.name, hm_gap]
+				hm_hit = "; scratched %.1f m out, impact %.1f m/s, shutter %.2f up, nearest %s" % [
+						-(hx.affine_inverse() * hm_car.global_position).z, hm_car.last_impact, home.open, hm_near]
 			if (hx.affine_inverse() * hm_car.global_position).z > 1.0:
 				hm_fast = absf(hm_car.speed)
 				break
 		check(hm_was_shut and hm_fast > 10.0 and hm_car.health == hm_health,
-				"driven at from across the street, it is up in time: in without a stop or a scratch (%.1f m/s at the line, health %.0f of %.0f)" % [hm_fast, hm_car.health, hm_health])
+				"driven at from across the street, it is up in time: in without a stop or a scratch (%.1f m/s at the line, health %.0f of %.0f%s)" % [hm_fast, hm_car.health, hm_health, hm_hit])
 		hm_car.speed = 0.0
 		hm_car.velocity = Vector3.ZERO
 		await frames(2)
