@@ -106,8 +106,8 @@ func most_pull(engine: float, road: float) -> float:
 	if drive_rear > 0.0:
 		most = minf(most, ASSIST * grip_rear * G * road * _rear_load(engine) * (1.0 - weight_front) / drive_rear)
 	if drive_rear < 1.0:
-		most = minf(most, ASSIST * grip_front * G * road * _front_load(engine) * weight_front / (1.0 - drive_rear))
-	return most
+		most = minf(most, ASSIST * grip_front * G * road * maxf(_front_load(engine), 0.0) * weight_front / (1.0 - drive_rear))
+	return maxf(most, 0.0)  # (an engine strong enough to lift the front wheels pulls nothing, never backwards)
 
 
 ## The yaw rate the car gets (rad/s, + to the left) when the steering asks for `asked`,

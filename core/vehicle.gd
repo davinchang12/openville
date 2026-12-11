@@ -434,6 +434,8 @@ func _tow_wreck(delta: float) -> void:
 	speed = 0.0
 	velocity = Vector3.ZERO
 	_lift = 0.0  # (or it lands at home with the speed of whatever fall it was in)
+	if handling:
+		handling.reset()
 	fuel = fuel_capacity
 	repair()
 	security.set_window(false)  # (a new car: whole, and locked as it was; not so at a pump)
@@ -497,6 +499,8 @@ func _rescue_if_fallen() -> bool:
 	velocity = Vector3.ZERO
 	speed = 0.0
 	_lift = 0.0  # (or it lands with the speed of the fall it was saved from)
+	if handling:
+		handling.reset()  # (or it lands sliding the way it fell)
 	return true
 
 
