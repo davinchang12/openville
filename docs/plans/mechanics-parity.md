@@ -24,7 +24,7 @@ it is scored row by row in section 3:
 | 3 | Deep: comparable variety, driven by data, and other systems react to it. |
 
 **Parity is every row at 2 or more, and the ten core rows (marked ●) at 3.** Today the
-card reads 35 of 186.
+card reads 36 of 186.
 
 ## 2. What it does not mean
 
@@ -91,7 +91,7 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 
 | # | System | Benchmark | Openville today | Now | To 2 |
 |---|---|---|---|---|---|
-| 23 ● | Handling | mass, traction curve, drive bias, handbrake, gears | one scalar speed, grip only from wet roads | 1 | M4 |
+| 23 ● | Handling | mass, traction curve, drive bias, handbrake, gears | velocity as a vector (4.1a): grip per axle on a friction circle, weight on each axle, drive bias, a traction curve past the slip angle, the handbrake (Space, pad A, touch), understeer at speed, the wet road scaling every grip; skid marks. No gears; no mass between vehicles | 2 | 4.2 for 3 |
 | 24 | Damage | body flexes, parts fall off, tyres burst, tanks leak | health, smoke, fire, explosion, wreck towed, flooding; none of the four | 1 | M4 |
 | 25 | Getting in | carjack, locked cars, broken windows, alarms, drivers who fight | walk up and take it: at the door, the driver pulled out (R6a), who may lock up, hit back, or (an officer) come after you; parked cars locked, a window to break, alarms that officers hear (R6b) | 2 | M0 |
 | 26 | Land vehicles | 20 classes: cars, bikes, bicycles, trucks, buses | hatchback, taxi, scooter, police car, minibus | 1 | M4 |
@@ -152,7 +152,7 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | 61 | Menus and settings | pause, options, rebinding | none | 0 | M1 |
 | 62 | Radio and music | stations, a way to pick one, news that follows the story | none | 0 | M4 |
 
-**Total today: 35 of 186** (62 rows × 3). Zero in 32 rows, one in 25, two in 5.
+**Total today: 36 of 186** (62 rows × 3). Zero in 32 rows, one in 24, two in 6.
 
 ### The ten core rows at 3
 
@@ -205,7 +205,7 @@ is what decides whether the shape is right. The number is the PR that builds it.
 | **Actor** (0.3 ✅: on foot, the clerk, the driver) | what is this person doing, and what may they do next? | the driver R6 pulls out of a car, who then walks away | separate scripts for pedestrian, officer, clerk; a carjacked driver who is deleted with the car |
 | **Hit volumes** (2.1) | what did this ray or blow touch? | a pistol shot | distance checks against people with no body |
 | **Description** (3.2) | what do the police know about who they are after? | losing a star by changing shirt unseen | police who always know where you are once seen |
-| **Handling** (4.1) | which way is this vehicle really moving? | the handbrake | one scalar speed along the nose |
+| **Handling** (4.1a ✅) | which way is this vehicle really moving? | the handbrake | one scalar speed along the nose |
 | **Objective** (5.1) | what must happen next, and what ends it? | today's delivery job and taxi fare, moved onto it | two hand-written job scripts |
 | **Scenario** (6.1) | what would someone be doing here at this hour? | a bench, a queue, a bus stop | walkers who only walk |
 
@@ -395,6 +395,17 @@ Loop test: three stars downtown, a roadblock run, a car swap in an alley, clear.
 - 4.1 ◆ `feat(vehicles): handling`: velocity as a vector with grip per axle; mass,
   drive bias, a traction curve, the handbrake, slides on wet roads; a handling block
   in the vehicle's JSON. Every existing test about speed must still hold.
+  - 4.1a ✅ `feat(vehicles): handling`: a vehicle on wheels keeps its speed along the
+    nose and now also its slip sideways (`core/vehicle_handling.gd`). Each axle carries
+    its share of the weight and has a grip it shares between pushing and holding (a
+    friction circle, with traction control, anti-lock brakes and stability control as a
+    new car has them): the front decides how sharp it turns at speed (it runs wide past
+    that), the rear whether the tail follows. The handbrake locks the rear: the back
+    steps out, the car pivots on its front wheels and leaves rubber on the road, and the
+    slide is yours to catch. A wet road scales every grip. Straight-line speed is as it
+    was, to the hundredth.
+  - 4.1b: gears and the engine's note through them; mass, so that a bus pushes a
+    scooter aside; the yaw of a car with inertia of its own.
 - 4.2 `feat(vehicles): classes as data`: sedan, sports, SUV, pickup, van, truck, bus,
   with a traffic mix per district.
 - 4.3 `feat(vehicles): two wheels`: motorbike and bicycle; lean, wheelie, pedalling
@@ -648,7 +659,7 @@ The work does not wait on these, but each can be overturned before the PR named.
 - The scorecard in section 3 is edited by the PR that moves a row, with the test that
   justifies the new score.
 - A milestone is done when its loop test passes in CI and every row it names reads 2.
-- The total is the one number: 35 of 186 today (32 when this plan was written). Every row at 2 is 124, and the ten
+- The total is the one number: 36 of 186 today (32 when this plan was written). Every row at 2 is 124, and the ten
   core rows at 3 make parity 134 or more.
 
 ## References

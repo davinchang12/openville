@@ -7,6 +7,7 @@ const CityBuilderScript := preload("res://core/city_builder.gd")
 const RunInjury := preload("res://core/injury.gd")
 const VehicleStrikeScript := preload("res://core/vehicle_strike.gd")
 const StreetKitScript := preload("res://core/street_kit.gd")
+const VehicleHandlingScript := preload("res://core/vehicle_handling.gd")
 
 var _failures := 0
 var _main: Node
@@ -6003,6 +6004,8 @@ func _run() -> void:
 			player.exit_vehicle()
 	_main.wanted.clear()
 
+	await _test_handling(player, touch)
+
 	print("== Drop, save & load ==")
 	var bottle := _first_item("base.water_bottle")
 	player.global_position = bottle.global_position + Vector3(-1.0, -bottle.global_position.y + 0.15, 0)
@@ -6172,6 +6175,139 @@ func _drive_over(player: Node3D, car: Node3D, from: Vector3, heading: Vector3, s
 	result["end"] = car.global_position.y - ground_y
 	player.exit_vehicle()
 	car.speed = 0.0
+	return result
+
+
+## Handling (core/vehicle_handling.gd): grip per axle, the handbrake, a wet road.
+func _test_handling(player: CharacterBody3D, touch: Control) -> void:
+	print("== Handling ==")
+	# A pad high above the sea, far from traffic and people: nothing on it but the car.
+	var hd_pad := Vector3(0, 400, -2600)
+	var hd_rig := StaticBody3D.new()
+	var hd_ground := CollisionShape3D.new()
+	hd_ground.shape = BoxShape3D.new()
+	hd_ground.shape.size = Vector3(400, 1, 400)
+	hd_ground.position = Vector3(0, -0.5, 0)
+	hd_rig.add_child(hd_ground)
+	_main.add_child(hd_rig)
+	hd_rig.global_position = hd_pad
+	var hd_car: Node3D = _main.spawn_vehicle("base.hatchback", hd_pad + Vector3(0, 0.6, 0), 0.0, "test:handling")
+	var hd_police: Node3D = _main.spawn_vehicle("base.police_car", hd_pad + Vector3(40, 0.6, 0), 0.0, "test:handling2")
+	var hd_boat: Node3D = _first_vehicle("base.boat")
+	check(hd_car.handling.weight_front == 0.62 and hd_car.handling.drive_rear == 0.0 and hd_police.handling.drive_rear == 1.0 and hd_boat.handling == null,
+			"handling comes from the vehicle's data: the hatchback drives its front wheels, the police car its rear; a boat has none")
+	var hd_bare := VehicleHandlingScript.new()
+	hd_bare.setup({})
+	check(hd_bare.grip_front == hd_bare.grip_rear and hd_bare.weight_front == 0.5 and hd_bare.slide_grip < 1.0, "a vehicle with no handling block gets the defaults")
+
+	var hd_run := await _handle(player, hd_car, hd_pad, 0.0, ["move_forward"], 120)
+	check(absf(hd_run["speed"] - 10.0) < 0.25 and hd_run["most_slip"] == 0.0 and hd_run["aside"] < 0.01,
+			"dry, straight, flat out: 5 m/s² as before, 10 m/s after 2 s (%.2f), and straight as a die (%.3f m aside)" % [hd_run["speed"], hd_run["aside"]])
+	hd_run = await _handle(player, hd_police, hd_pad + Vector3(40, 0, 0), 0.0, ["move_forward"], 120)
+	check(absf(hd_run["speed"] - 14.0) < 0.3, "the police car too: 7 m/s², 14 m/s after 2 s (%.2f)" % hd_run["speed"])
+	hd_run = await _handle(player, hd_car, hd_pad, 0.0, ["move_forward"], 120, 1.0)
+	check(hd_run["speed"] < 9.0 and hd_run["speed"] > 6.0, "on a soaked road the front tyres can't put all of it down: %.2f m/s after 2 s" % hd_run["speed"])
+
+	hd_run = await _handle(player, hd_car, hd_pad, 8.0, ["move_left"], 30)
+	check(absf(hd_run["turned"] - 1.6 * 0.5) < 0.03 and hd_run["most_slip"] == 0.0,
+			"at 8 m/s the tyres hold: it turns as steered, 1.6 rad/s (%.3f rad in 0.5 s), and goes where it points" % hd_run["turned"])
+	var hd_dry := await _handle(player, hd_car, hd_pad, 16.0, ["move_left"], 30)
+	var hd_wet := await _handle(player, hd_car, hd_pad, 16.0, ["move_left"], 30, 1.0)
+	check(hd_dry["turned"] < 0.8 * 0.75 and hd_dry["turned"] > 0.3 and hd_dry["most_slip"] == 0.0,
+			"at 16 m/s full lock asks more than the front tyres hold: the nose runs wide (%.2f rad in 0.5 s, not 0.8)" % hd_dry["turned"])
+	check(hd_wet["turned"] < hd_dry["turned"] * 0.75,
+			"on a wet road the same turn slips more: %.2f rad against %.2f dry" % [hd_wet["turned"], hd_dry["turned"]])
+
+	var hd_marks: Node = get_tree().get_first_node_in_group("skid_marks")
+	var hd_laid: int = hd_marks.laid if hd_marks else 0
+	hd_run = await _handle(player, hd_car, hd_pad, 14.0, ["move_left", "move_back"], 40)
+	check(hd_run["most_slip"] < 5.0, "braking hard in a fast turn, the tail stays behind the nose (slides at most %.1f°)" % hd_run["most_slip"])
+
+	hd_run = await _handle(player, hd_car, hd_pad, 14.0, ["move_left", "handbrake"], 36)
+	var hd_moving: Vector3 = hd_car.velocity
+	var hd_nose: Vector3 = -hd_car.global_transform.basis.z
+	var hd_off := rad_to_deg(Vector2(hd_nose.x, hd_nose.z).angle_to(Vector2(hd_moving.x, hd_moving.z)))
+	check(hd_run["most_slip"] > 25.0 and hd_car.handling.sliding and absf(hd_off) > 20.0 and hd_car.handbraking(),
+			"the handbrake locks the rear: the back steps out, %.0f° of slide, and the car goes %.0f° off where its nose points" % [hd_run["most_slip"], absf(hd_off)])
+	check(hd_run["speed"] < 14.0 - 2.0, "and the locked wheels drag it down (%.1f m/s)" % hd_run["speed"])
+	hd_marks = get_tree().get_first_node_in_group("skid_marks")
+	check(hd_laid == 0 and hd_marks != null and hd_marks.laid >= 2 * 20 and hd_marks.multimesh.visible_instance_count > 0,
+			"and leave rubber on the road: %d strips of skid marks (none in all the driving before it)" % [(hd_marks.laid - hd_laid) if hd_marks else 0])
+	var hd_caught := -1
+	for i in 120:
+		await get_tree().physics_frame
+		if hd_caught < 0 and hd_car.handling.angle(hd_car.speed) < deg_to_rad(1.0):
+			hd_caught = i
+	check(hd_caught > 0 and hd_caught < 90 and not hd_car.handling.sliding and hd_car.handling.slip == 0.0 and hd_car.speed > 0.5,
+			"let go, and the tyres catch it: straight again after %.2f s, still rolling at %.1f m/s" % [hd_caught / 60.0, hd_car.speed])
+	hd_run = await _handle(player, hd_car, hd_pad, 14.0, ["move_left", "handbrake"], 36)
+	hd_car.speed = 5.0
+	await get_tree().physics_frame
+	check(hd_car.handling.slip == 0.0, "a car put somewhere by hand (its speed set) forgets its slide")
+	hd_run = await _handle(player, hd_car, hd_pad, 14.0, ["handbrake"], 40)
+	check(hd_run["most_slip"] < 1.0 and hd_run["speed"] < 14.0 - 3.0, "the handbrake with the wheel straight: it slows (%.1f m/s), it does not slide" % hd_run["speed"])
+
+	# On touch, at the wheel the jump button is the handbrake, held while the finger is down.
+	var hd_index: int = touch.BUTTONS.map(func(b: Dictionary) -> String: return b["action"]).find("jump")
+	var hd_tap := InputEventScreenTouch.new()
+	hd_tap.index = 3
+	hd_tap.position = touch._button_rect(hd_index).get_center()
+	hd_tap.pressed = true
+	Input.parse_input_event(hd_tap)
+	await _input_frames()
+	var hd_held := Input.is_action_pressed("handbrake") and not Input.is_action_pressed("jump")
+	hd_tap = hd_tap.duplicate()
+	hd_tap.pressed = false
+	Input.parse_input_event(hd_tap)
+	await _input_frames()
+	check(hd_held and not Input.is_action_pressed("handbrake") and touch.has_meta("at_wheel"), "on touch, at the wheel, the jump button is the handbrake while held")
+	check(InputMap.action_get_events("handbrake").any(func(e: InputEvent) -> bool: return e is InputEventJoypadButton) and InputMap.action_get_events("handbrake").any(func(e: InputEvent) -> bool: return e is InputEventKey),
+			"the handbrake has a key and a pad button")
+	player.exit_vehicle()
+	_main.weather.wet = 0.0
+	hd_car.queue_free()
+	hd_police.queue_free()
+	player.global_position = Vector3(2.5, 0, 22)
+	player.velocity = Vector3.ZERO
+	_main.terrain.build_near_now(player.global_position)
+	await frames(5)
+	hd_rig.queue_free()
+
+
+## Puts `car` on the handling pad at `pad`, facing -Z at `start` m/s with the player at the
+## wheel, on a road `wet` (0 dry, 1 soaked), and holds `actions` for `count` frames. Says
+## how far it turned (rad, + to the left), the largest slide (degrees), how far it went
+## sideways of where it faced (m), and its speed at the end.
+func _handle(player: Node3D, car: Node3D, pad: Vector3, start: float, actions: Array, count: int, wet := 0.0) -> Dictionary:
+	for action in ["move_forward", "move_back", "move_left", "move_right", "handbrake"]:
+		Input.action_release(action)
+	if player.vehicle != car:
+		if player.vehicle:
+			player.exit_vehicle()
+		player.enter_vehicle(car)
+	car.repair()
+	car.speed = 0.0
+	car.velocity = Vector3.ZERO
+	car.global_position = pad + Vector3(0, 0.6, 0)
+	car.rotation.y = 0.0
+	await frames(20)
+	_main.weather.wet = wet
+	car.speed = start
+	var result := {"turned": 0.0, "most_slip": 0.0, "aside": 0.0, "speed": 0.0}
+	var from: Vector3 = car.global_position
+	var yaw: float = car.rotation.y
+	for action in actions:
+		Input.action_press(action)
+	for i in count:
+		_main.weather.wet = wet  # (the weather would dry it, or wet it, as it goes)
+		await get_tree().physics_frame
+		result["turned"] += angle_difference(yaw, car.rotation.y)
+		yaw = car.rotation.y
+		result["most_slip"] = maxf(result["most_slip"], rad_to_deg(car.handling.angle(car.speed)))
+	for action in actions:
+		Input.action_release(action)
+	result["aside"] = absf(car.global_position.x - from.x)
+	result["speed"] = car.speed
 	return result
 
 

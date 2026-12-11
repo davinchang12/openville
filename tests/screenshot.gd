@@ -506,6 +506,44 @@ func _world_shots(main: Node) -> void:
 		main.player.global_position = stood
 		main.day_night.set_time(17.0)
 		await _wait(5)
+	# 08h: a handbrake turn: at 14 m/s the rear wheels lock and the back steps out; the car
+	# goes on the way it was going while its nose points into the turn.
+	if hurt_car and hurt_car.get("handling"):
+		var slide_from := Vector3(2.8, 0.6, 58.0)
+		for other in get_tree().get_nodes_in_group("traffic"):
+			if other.global_position.distance_to(slide_from + Vector3(0, 0, -20)) < 45.0:
+				other.remove_from_group("traffic")
+				other.queue_free()
+		var slider: Node3D = main.spawn_vehicle("base.hatchback", slide_from, 0.0, "shot:slide")
+		var stood: Vector3 = main.player.global_position
+		main.day_night.set_time(16.0)
+		await _wait(30)
+		main.player.global_position = slider.global_position + Vector3(-1.5, 0, 0)
+		main.player.enter_vehicle(slider)
+		slider.speed = 14.0
+		await _wait(2)
+		Input.action_press("handbrake")
+		Input.action_press("move_left")
+		await _wait(32)
+		Input.action_release("handbrake")
+		Input.action_release("move_left")
+		slider.set_physics_process(false)  # (held where it is for the picture)
+		print("slide: %.0f deg at %.1f m/s" % [rad_to_deg(slider.handling.angle(slider.speed)), slider.speed])
+		var slide_cam := Camera3D.new()
+		main.add_child(slide_cam)
+		var at: Vector3 = slider.global_position
+		slide_cam.global_position = at + Vector3(3.0, 4.2, 12.0)
+		slide_cam.look_at(at + Vector3(0.0, 0.0, 1.0))
+		slide_cam.make_current()
+		await _shot("08h_handbrake_slide")
+		slide_cam.queue_free()
+		main.camera_rig.get_child(0).get_child(0).make_current()
+		main.player.exit_vehicle()
+		slider.queue_free()
+		get_tree().get_first_node_in_group("skid_marks").queue_free()  # (no rubber in later shots)
+		main.player.global_position = stood
+		main.day_night.set_time(17.0)
+		await _wait(5)
 	# 08e: swimming out past the pier, the boat moored on its far side.
 	if main.pier:
 		var pier_end: Vector3 = main.pier.get_meta("end")

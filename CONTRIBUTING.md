@@ -72,6 +72,24 @@ Same idea, in `content/base/vehicles/` or `content/regions/<region>/vehicles/`, 
 
 Wheels need no extra data: any `cylinder` part lying on its side (`"rot": [0, 0, 90]`) whose bottom touches the ground (y = 0) is a wheel. Each one follows the ground under it, and a part with the same `offset` (a hub) moves with it. Keep the rest of the body at least 25 cm off the ground, where the collision box starts.
 
+How it holds the road is its `handling` (every field optional, with these defaults):
+
+```json
+"handling": {"weight_front": 0.5, "grip_front": 1.4, "grip_rear": 1.4, "drive_rear": 0,
+             "peak_slip": 8, "slide_grip": 0.7, "handbrake_grip": 0.25}
+```
+
+| Field | Means |
+|---|---|
+| `weight_front` | share of the weight on the front wheels (0.2 to 0.8): about 0.6 for a front-engined car, 0.4 for a scooter |
+| `grip_front`, `grip_rear` | what each axle's tyres hold, in g of the weight on them, on a dry road (0.3 to 3). The front sets how sharp the car turns at speed; give the rear a little more than the front and the car runs wide when pushed (safe), less and the tail comes round |
+| `drive_rear` | share of the drive at the rear wheels: 0 front-wheel drive, 1 rear-wheel drive. Power at the rear can push the tail out |
+| `peak_slip` | the slide angle (degrees) where the rear tyres give up and start to slide |
+| `slide_grip` | share of grip a sliding tyre keeps: lower, and a slide lasts longer |
+| `handbrake_grip` | share of the rear's grip left with the handbrake on: lower, and the back steps out further |
+
+Without the block a vehicle gets the defaults. Boats have none. `tools/validate_content.py` checks the ranges.
+
 The wheels also say how much water a vehicle takes: it wades, slower the deeper, until the water is over the top of its tallest wheel; deeper than that the engine floods and it sinks. Give `wade_depth` (m) to set that depth yourself, for a truck with a snorkel or a low sports car. Boats (`"water": true`) float.
 
 ## Add or improve sounds
