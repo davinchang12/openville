@@ -141,6 +141,14 @@ static func build(cfg: Dictionary, avoid: Array[Vector3] = []) -> Node3D:
 	var home := {}
 	var home_cfg: Dictionary = cfg.get("home", {})
 	var home_block := Vector2i(int(home_cfg["block"][0]), int(home_cfg["block"][1])) if home_cfg.has("block") else Vector2i(-2, -2)
+	# Someone else's homes, one in each block the region names ("houses": {"blocks":
+	# [[x, z], ...]}): the first shophouse there that is not on a corner, a landmark, a
+	# walk-in shop or your home. [{facade: Transform3D, width, block: Vector2i, key}].
+	var houses: Array[Dictionary] = []
+	root.set_meta("houses", houses)
+	var house_blocks: Array[Vector2i] = []
+	for hb in cfg.get("houses", {}).get("blocks", []):
+		house_blocks.append(Vector2i(int(hb[0]), int(hb[1])))
 	var floors: Array = style.get("floors", [1, 3])
 	for ix in range(-1, blocks_x + 1):
 		for iz in range(-1, blocks_z + 1):
@@ -192,16 +200,24 @@ static func build(cfg: Dictionary, avoid: Array[Vector3] = []) -> Node3D:
 							_record_landmark(landmarks, landmark, pos, row["yaw"])
 						var walk_in := _claim_walk_in(cfg, counters, shop_name)
 						var storeys := rng.randi_range(int(floors[0]), int(floors[1]))
-						if home.is_empty() and Vector2i(ix, iz) == home_block and landmark.is_empty() and not walk_in \
-								and not (corner and (k == 0 or k == count - 1)):
+						var block_at := Vector2i(ix, iz)
+						var plain: bool = landmark.is_empty() and not walk_in and not (corner and (k == 0 or k == count - 1))
+						var lived_in := false
+						if home.is_empty() and block_at == home_block and plain:
 							# Built from the same draws as the shophouse it replaces (see StreetKit.home).
 							kit.home(w, storeys, shop_name, k + 1)
-							home = {"facade": StreetKit.at(pos, row["yaw"]), "width": w, "block": Vector2i(ix, iz)}
+							home = {"facade": StreetKit.at(pos, row["yaw"]), "width": w, "block": block_at}
+							lived_in = true
+						elif plain and house_blocks.has(block_at) and not houses.any(func(hs: Dictionary) -> bool: return hs["block"] == block_at):
+							# (As the home: built from the same draws as the shophouse it replaces.)
+							kit.other_home(w, storeys, shop_name, k + 1)
+							houses.append({"facade": StreetKit.at(pos, row["yaw"]), "width": w, "block": block_at, "key": "house:%d,%d" % [ix, iz]})
+							lived_in = true
 						else:
 							kit.ruko(w, storeys, shop_name, corner and k == 0, corner and k == count - 1, walk_in)
-						# (The home is no shop: no job or fare goes to it. Both draw from dice of
+						# (A home is no shop: no job or fare goes to it. Both draw from dice of
 						# their own, so one shop fewer changes nothing else.)
-						if home.is_empty() or home["facade"].origin != pos:
+						if not lived_in:
 							_record_shop(shops, shop_name, pos, row["yaw"])
 						if walk_in:
 							_record_counter(cfg, counters, shop_name, StreetKit.at(pos, row["yaw"]), w, Vector2i(ix, iz))

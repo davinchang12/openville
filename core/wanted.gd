@@ -12,10 +12,11 @@ signal stars_changed(stars: int)
 const CRIME_HEAT := {
 	"assault": 1.0, "assault_cop": 2.0, "carjack": 1.0, "carjack_cop": 3.0,
 	"run_over": 1.0, "run_over_cop": 3.0, "break_in": 1.0, "car_alarm": 1.0,
+	"house_alarm": 1.0,
 }
 ## Crimes that are heard, not only seen: by an officer this far away (m), whether or not
 ## they can see it.
-const HEARD := {"car_alarm": 50.0}
+const HEARD := {"car_alarm": 50.0, "house_alarm": 50.0}
 ## Heat needed for each star.
 const STAR_HEAT := [1.0, 3.0, 6.0, 10.0, 15.0]
 ## Seconds out of sight before the police give up, per star.

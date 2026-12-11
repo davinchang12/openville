@@ -149,6 +149,12 @@
 			"bed": "base.bed",
 			"wardrobe": "base.wardrobe"
 		},
+		"houses": {
+			"blocks": [[1, 0], [2, 1], [0, 1], [1, 2], [2, 2]],
+			"alarm": 0.5,
+			"break_in_seconds": 3.0,
+			"stash": "base.cash"
+		},
 		"default_hours": [
 			9,
 			18

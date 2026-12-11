@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent / "content"
 
-KNOWN_TAGS = {"pickable", "edible", "vendor", "deliverable", "dropoff", "wearable", "sleep", "wardrobe"}
+KNOWN_TAGS = {"pickable", "edible", "vendor", "deliverable", "dropoff", "wearable", "sleep", "wardrobe", "cash"}
 PART_TYPES = {"box", "cylinder", "cone", "sphere", "capsule", "prism"}
 MATERIALS = {"paint", "concrete", "asphalt", "glass", "window", "light", "metal", "plastic", "wood", "foliage", "cloth", "skin", "rubber", "dark", "sign"}
 ALLOWED_LICENSES = {"CC-BY-4.0", "CC0-1.0"}
@@ -100,6 +100,36 @@ def check_home(path: Path, home, city: dict, items: dict) -> None:
             err(path, f"city.home.{key} '{item_id}' must not be pickable (it stays where it stands)")
 
 
+def check_houses(path: Path, houses, city: dict, items: dict) -> None:
+    """Someone else's homes: one in each of these blocks of the grid, locked, some with an
+    alarm, and something worth taking inside."""
+    if not isinstance(houses, dict):
+        err(path, "city.houses must be an object")
+        return
+    size = (city.get("blocks_x", 3), city.get("blocks_z", 3))
+    blocks = houses.get("blocks")
+    if not isinstance(blocks, list):
+        err(path, "city.houses.blocks must be a list of [x, z] blocks")
+        blocks = []
+    for block in blocks:
+        if not (isinstance(block, list) and len(block) == 2 and all(isinstance(v, int) and not isinstance(v, bool) for v in block)):
+            err(path, f"city.houses.blocks entry {block} must be [x, z] whole numbers")
+        elif not all(0 <= v < n for v, n in zip(block, size)):
+            err(path, f"city.houses.blocks entry {block} is outside the {size[0]} x {size[1]} grid of blocks")
+    alarm = houses.get("alarm", 0.0)
+    if not isinstance(alarm, (int, float)) or isinstance(alarm, bool) or not 0 <= alarm <= 1:
+        err(path, "city.houses.alarm must be a share between 0 and 1")
+    seconds = houses.get("break_in_seconds", 3.0)
+    if not isinstance(seconds, (int, float)) or isinstance(seconds, bool) or not 0.5 <= seconds <= 30:
+        err(path, "city.houses.break_in_seconds must be between 0.5 and 30")
+    stash = houses.get("stash")
+    if stash is not None:
+        if stash not in items:
+            err(path, f"city.houses.stash uses unknown item '{stash}'")
+        elif "cash" not in items[stash][1].get("tags", []):
+            err(path, f"city.houses.stash '{stash}' needs the 'cash' tag")
+
+
 def main() -> int:
     palette_raw = load(ROOT / "palette.json") or {}
     palette = {k for k in palette_raw if not k.startswith("_")}
@@ -147,6 +177,8 @@ def main() -> int:
                     err(path, f"'{product}' is sold here but has no economy.price")
         if "deliverable" in tags and not isinstance(d.get("deliverable", {}).get("reward"), (int, float)):
             err(path, "deliverable items need deliverable.reward")
+        if "cash" in tags and not isinstance(d.get("cash", {}).get("amount"), int):
+            err(path, "cash items need cash.amount (whole credits)")
 
     for vehicle_id, (path, d) in vehicles.items():
         for key in ("max_speed", "acceleration", "braking", "steering"):
@@ -207,6 +239,9 @@ def main() -> int:
         home = region.get("city", {}).get("home")
         if home is not None:
             check_home(path, home, region.get("city", {}), items)
+        houses = region.get("city", {}).get("houses")
+        if houses is not None:
+            check_houses(path, houses, region.get("city", {}), items)
         world = region.get("world")
         if world is not None:
             if not isinstance(world.get("seed"), int):

@@ -338,6 +338,49 @@ func _world_shots(main: Node) -> void:
 		mine.queue_free()
 		main.player.global_position = hx * Vector3(-12.0, 0.3, -1.5)
 		await _wait(3)
+	# 08q: someone else's home, its door just forced in, the alarm's lamp blinking over it;
+	# 08u: the front room inside, the cash on the sideboard.
+	var house: Node3D = null
+	for h in main.houses:
+		if house == null and h.has_alarm:
+			house = h
+	if house:
+		var police: Array = get_tree().get_nodes_in_group("police")
+		for one in police:
+			one.remove_from_group("police")  # (no arrest in the middle of the picture)
+		var bx: Transform3D = house.global_transform  # (outside its door, +Z into the house)
+		house.force_open()
+		house.sound_alarm()
+		main.player.global_position = bx * Vector3(0.0, 0.3, 0.9)
+		main.player.set_facing(bx.basis.get_euler().y + PI)
+		var cam5 := Camera3D.new()
+		main.add_child(cam5)
+		cam5.global_position = bx * Vector3(2.8, 2.0, -5.5)
+		cam5.look_at(bx * Vector3(1.2, 1.6, 0.6))
+		cam5.make_current()
+		main.hud._subtitle_time = 0.0
+		for i in 40:  # (a frame with the lamp lit)
+			await _wait(1)
+			if house._lamp.visible:
+				break
+		await _shot("08q_break_in")
+		# (Inside, +X is to the left as you look in; the sideboard is along there, at the back.)
+		var stash_at: Vector3 = bx.affine_inverse() * house.stash_position()
+		main.player.global_position = bx * Vector3(stash_at.x - 1.25, 0.3, stash_at.z - 0.6)
+		main.player.set_facing(bx.basis.get_euler().y + PI * 0.6)
+		cam5.global_position = bx * Vector3(stash_at.x - 1.2, 1.9, stash_at.z - 3.0)
+		cam5.look_at(house.stash_position() + Vector3.DOWN * 0.2)
+		await _wait(10)
+		main.player.update_focus()  # (the cash glows: within reach)
+		await _shot("08u_house_inside")
+		cam5.queue_free()
+		main.camera_rig.get_child(0).get_child(0).make_current()
+		house.mend()
+		for one in police:
+			one.add_to_group("police")
+		main.wanted.clear()
+		main.player.global_position = bx * Vector3(0.0, 0.3, -3.0)
+		await _wait(3)
 	# 08w: wanted, two stars: an officer runs after you; stars blink when they lose sight.
 	if main.get("wanted"):
 		var beat: Node3D = get_tree().get_nodes_in_group("police")[0]
