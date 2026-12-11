@@ -353,6 +353,43 @@ func _world_shots(main: Node) -> void:
 		main.wanted.clear()
 		main.camera_rig.yaw = 0.0
 		await _wait(5)
+	# 08x: out of their sight. Two officers search round where you were last seen (the
+	# yellow circle and diamond on the minimap), each with their view cone; you are 45 m
+	# behind the nearer one, down the street.
+	if main.get("wanted"):
+		main.wanted._backup_check = 100000.0
+		# (The beat and the patrol cars sit this one out: any of them might be down this street.)
+		var others: Array = get_tree().get_nodes_in_group("police")
+		var ran: Array = others.map(func(one: Node) -> Array: return [one.is_processing(), one.is_physics_processing()])
+		for one in others:
+			one.remove_from_group("police")
+			one.set_process(false)
+			one.set_physics_process(false)
+		var seekers: Array[Node3D] = [main.spawn_cop_at(Vector3(2.5, 0, 60)), main.spawn_cop_at(Vector3(24.0, 0, 52))]
+		seekers[0].look_at(seekers[0].global_position + Vector3.FORWARD, Vector3.UP)
+		seekers[1].look_at(seekers[1].global_position + Vector3.RIGHT, Vector3.UP)
+		main.player.global_position = Vector3(2.5, 0.3, 105)
+		main.player.set_facing(0.0)
+		main.camera_rig.yaw = 0.0
+		main.camera_rig.snap_to_target()
+		main.wanted.heat = 3.0
+		main.wanted._set_stars(2)
+		main.wanted.last_seen = Vector3(2.5, 0, 45)
+		main.wanted.unseen_time = 0.0
+		await _wait(420)  # seven seconds: there, a look round, and off to a spot each
+		print("08x: seen %s, search radius %.0f m, officers %.0f and %.0f m from the last-seen point" % [main.wanted.seen, main.wanted.search_radius(),
+				seekers[0].global_position.distance_to(main.wanted.last_seen), seekers[1].global_position.distance_to(main.wanted.last_seen)])
+		await _shot("08x_search")
+		main.wanted.clear()
+		main.wanted._backup_check = 1.0
+		for one in seekers:
+			if is_instance_valid(one):
+				one.queue_free()
+		for k in others.size():
+			others[k].add_to_group("police")
+			others[k].set_process(ran[k][0])
+			others[k].set_physics_process(ran[k][1])
+		await _wait(5)
 	# 08p: a patrol car on a chase, lights flashing, officers getting out.
 	if main.get("traffic") and main.traffic.has_method("patrol_cars") and not main.traffic.patrol_cars().is_empty():
 		var unit: Node3D = main.traffic.patrol_cars()[0]

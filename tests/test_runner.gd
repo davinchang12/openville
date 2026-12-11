@@ -2410,6 +2410,8 @@ func _run() -> void:
 	mark.global_position = beat.global_position + Vector3(0, 0, 4)
 	mark.visible = true
 	_face(player, mark, 1.2)
+	# (Officers see by a cone since line 3.1: this one is turned to look at it.)
+	beat.look_at(beat.global_position + Vector3.BACK, Vector3.UP)
 	player._punch_cool = 0.0
 	player.punch()
 	check(wanted.stars == 1, "an officer sees the assault: one star (%d)" % wanted.stars)
@@ -2447,6 +2449,128 @@ func _run() -> void:
 	player.global_position = Vector3(2.5, 0, 22)
 	player.velocity = Vector3.ZERO
 	_main.terrain.build_near_now(player.global_position)
+	await frames(5)
+
+	print("== Cones & the search ==")
+	# One officer of our own on the street along x = 0 (a straight run with nothing in
+	# the way); everyone else in the police sits this out, out of the group that sees,
+	# and nobody calls backup.
+	var sr_others: Array = get_tree().get_nodes_in_group("police")
+	var sr_ran: Array = sr_others.map(func(one: Node) -> Array: return [one.is_processing(), one.is_physics_processing()])
+	for one in sr_others:
+		one.remove_from_group("police")
+		one.set_process(false)
+		one.set_physics_process(false)
+	wanted.clear()
+	wanted._backup_check = 100000.0
+	var sr_clock: float = _main.day_night.time_of_day
+	_main.day_night.set_time(12.0)
+	player.global_position = Vector3(2.5, 0.2, 40)
+	player.velocity = Vector3.ZERO
+	_main.camera_rig.snap_to_target()
+	var sr_cop: Node3D = _main.spawn_cop_at(Vector3(2.5, 0, 30))
+	sr_cop.set_process(false)
+	sr_cop.look_at(sr_cop.global_position + Vector3.FORWARD, Vector3.UP)  # facing -z, away from you
+	await frames(2)
+	var sr_at: Vector3 = sr_cop.global_position
+	var sr_side := sr_at + Vector3(sin(deg_to_rad(70.0)), 0, -cos(deg_to_rad(70.0))) * 10.0
+	check(not wanted.sees(sr_cop, sr_at + Vector3(0, 0, 10)) and wanted.sees(sr_cop, sr_at + Vector3(0, 0, -10)),
+			"an officer sees 10 m in front of them, not 10 m behind (the old rule saw all round to 35 m)")
+	check(wanted.sees(sr_cop, sr_at + Vector3(0, 0, 2)) and not wanted.sees(sr_cop, sr_side) and not wanted.sees(sr_cop, sr_at + Vector3(0, 0, -50)),
+			"right beside them either way; not 70° off to the side, nor past the cone's reach (%.0f m)" % wanted.cone(sr_cop).y)
+	var sr_patrol: Node3D = sr_others.filter(func(c: Node) -> bool: return c.get("police") == true)[0]
+	# (The weather as it is takes its share too: by day in the clear for these.)
+	var sr_night_was: float = Materials.night
+	var sr_weather_was: Array = [_main.weather._fog, _main.weather._rain]
+	Materials.set_night(0.0)
+	_main.weather._fog = 0.0
+	_main.weather._rain = 0.0
+	var sr_day: Vector2 = wanted.cone(sr_cop)
+	var sr_car: Vector2 = wanted.cone(sr_patrol)
+	Materials.set_night(1.0)
+	var sr_night: float = wanted.cone(sr_cop).y
+	Materials.set_night(0.0)
+	_main.weather._fog = 1.0
+	var sr_fog: float = wanted.cone(sr_cop).y
+	Materials.set_night(sr_night_was)
+	_main.weather._fog = sr_weather_was[0]
+	_main.weather._rain = sr_weather_was[1]
+	check(sr_car.x > sr_day.x and sr_car.y > sr_day.y and is_equal_approx(sr_day.y, wanted.SIGHT["on_foot"]["range"]),
+			"by day in the clear an officer on foot sees %.0f° to %.0f m; a patrol car's crew wider and further, %.0f° to %.0f m" % [rad_to_deg(sr_day.x) * 2.0, sr_day.y, rad_to_deg(sr_car.x) * 2.0, sr_car.y])
+	check(is_equal_approx(sr_night, sr_day.y * wanted.NIGHT_SIGHT) and is_equal_approx(sr_fog, sr_day.y * 0.6), "night and fog shorten it (%.0f m by day, %.0f at night, %.0f in thick fog)" % [sr_day.y, sr_night, sr_fog])
+	# The minimap draws each officer's cone as a fan.
+	var sr_fan: PackedVector2Array = _main.minimap._cone_points(sr_cop, sr_day, sr_at, 0.0)
+	var sr_tip: Vector2 = _main.minimap.to_map(sr_at + Vector3.FORWARD * sr_day.y, sr_at, 0.0)
+	check(sr_fan.size() == _main.minimap.CONE_STEPS + 2 and sr_fan[0].distance_to(_main.minimap.to_map(sr_at, sr_at, 0.0)) < 0.01 and sr_fan[1 + _main.minimap.CONE_STEPS / 2].distance_to(sr_tip) < 0.5,
+			"the minimap draws an officer's cone: their place, then %d points along its reach, the middle one straight ahead" % (sr_fan.size() - 1))
+	# Wanted, behind their back: not seen, and the stars blink.
+	wanted.heat = 1.0
+	wanted._set_stars(1)
+	wanted.last_seen = sr_at + Vector3(0, 0, -20)
+	await frames(20)
+	check(wanted.stars == 1 and not wanted.seen, "wanted, 10 m behind an officer who looks the other way: not seen")
+	sr_cop.look_at(sr_cop.global_position + Vector3.BACK, Vector3.UP)
+	await frames(20)
+	check(wanted.seen and _flat_distance(wanted.last_seen, player.global_position) < 0.5, "turned round, they see you, and the police know where you are")
+	# Out of sight, the search: to where you were last seen, not to you.
+	sr_cop.look_at(sr_cop.global_position + Vector3.FORWARD, Vector3.UP)
+	player.global_position = Vector3(2.5, 0.2, 150)
+	player.velocity = Vector3.ZERO
+	_main.camera_rig.snap_to_target()
+	var sr_mark := Vector3(2.5, sr_at.y, 10)
+	wanted.last_seen = sr_mark
+	wanted.unseen_time = 0.0
+	sr_cop.set_process(true)
+	var sr_reached := INF
+	var sr_from_you := INF
+	for k in 30:
+		await frames(10)
+		sr_reached = minf(sr_reached, _flat_distance(sr_cop.global_position, sr_mark))
+		sr_from_you = minf(sr_from_you, _flat_distance(sr_cop.global_position, player.global_position))
+	check(not wanted.seen and sr_reached < 2.0 and sr_from_you > 100.0,
+			"out of sight, the officer goes to where you were last seen (came within %.1f m of it) and not to you (never nearer than %.0f m)" % [sr_reached, sr_from_you])
+	check(wanted.unseen_time > 4.0 and absf(wanted.search_radius() - (wanted.SEARCH_FROM + wanted.SEARCH_GROWS * wanted.unseen_time)) < 0.01,
+			"the search widens the longer you are out of sight (%.0f m after %.1f s)" % [wanted.search_radius(), wanted.unseen_time])
+	var sr_wander := 0.0
+	var sr_outside := 0.0
+	for k in 24:
+		await frames(10)
+		var sr_off := _flat_distance(sr_cop.global_position, sr_mark)
+		sr_wander = maxf(sr_wander, sr_off)
+		sr_outside = maxf(sr_outside, sr_off - wanted.search_radius())
+	check(sr_wander > 4.0 and sr_outside < 1.0, "and looks round it, inside the circle (as far as %.0f m out, never more than %.1f m past its edge)" % [sr_wander, maxf(sr_outside, 0.0)])
+	# Seen again, the clock starts over; then the police give up after the full time.
+	var sr_lost_by: float = wanted.unseen_time
+	# (They stand still for it: walking on, they would leave you behind their back.)
+	sr_cop.set_process(false)
+	var sr_ahead_of: Vector3 = -sr_cop.global_transform.basis.z
+	sr_ahead_of.y = 0.0
+	player.global_position = sr_cop.global_position + sr_ahead_of.normalized() * 2.0 + Vector3(0, 0.2, 0)
+	player.velocity = Vector3.ZERO
+	await frames(20)
+	sr_cop.set_process(true)
+	check(wanted.seen and wanted.unseen_time == 0.0 and wanted.stars == 1, "seen again (after %.1f s out of sight), the time out of sight starts over" % sr_lost_by)
+	player.global_position = Vector3(2.5, 0.2, 150)
+	player.velocity = Vector3.ZERO
+	_main.camera_rig.snap_to_target()
+	var sr_gone := 0
+	while wanted.stars > 0 and sr_gone < 1500:
+		await frames(10)
+		sr_gone += 10
+	check(wanted.stars == 0 and absf(sr_gone / 60.0 - wanted.LOSE_SECONDS[1]) < 1.5,
+			"out of every cone for %.0f s, they give up (after %.1f s)" % [wanted.LOSE_SECONDS[1], sr_gone / 60.0])
+	if is_instance_valid(sr_cop):
+		sr_cop.free()  # (a backup officer: gone by now unless someone could see them)
+	for k in sr_others.size():
+		sr_others[k].add_to_group("police")
+		sr_others[k].set_process(sr_ran[k][0])
+		sr_others[k].set_physics_process(sr_ran[k][1])
+	wanted.clear()
+	wanted._backup_check = 1.0
+	_main.day_night.set_time(sr_clock)
+	player.global_position = Vector3(2.5, 0, 22)
+	player.velocity = Vector3.ZERO
+	_main.camera_rig.snap_to_target()
 	await frames(5)
 
 	print("== Patrol cars & tickets ==")
@@ -3067,6 +3191,12 @@ func _run() -> void:
 	player.velocity = Vector3.ZERO
 	var pier_foot := swim_pier - pier_dir * 30.0
 	officer.global_position = Vector3(pier_foot.x, 0, pier_foot.z)
+	# (Seen out there, and turned to look up the pier at you: since line 3.1 an officer
+	# sees only what is in front of them and within reach (less after dark), and one who
+	# does not see you searches where you were last seen, which was in the water off the
+	# beach.)
+	wanted.last_seen = player.global_position
+	officer.look_at(Vector3(player.global_position.x, officer.global_position.y, player.global_position.z), Vector3.UP)
 	var on_deck := 0.0
 	var deck_gap := INF
 	for i in 300:
