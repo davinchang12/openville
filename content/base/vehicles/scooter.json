@@ -243,6 +243,7 @@
 	"acceleration": 7,
 	"braking": 14,
 	"steering": 2.2,
+	"handling": {"weight_front": 0.4, "grip_front": 1.2, "grip_rear": 1.8, "drive_rear": 1, "peak_slip": 8, "slide_grip": 0.7, "handbrake_grip": 0.3},
 	"seats": 1,
 	"seat": [
 		0,

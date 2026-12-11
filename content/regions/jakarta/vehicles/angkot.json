@@ -271,6 +271,7 @@
 	"acceleration": 4,
 	"braking": 10,
 	"steering": 1.4,
+	"handling": {"weight_front": 0.5, "grip_front": 1.0, "grip_rear": 1.2, "drive_rear": 1, "peak_slip": 8, "slide_grip": 0.7, "handbrake_grip": 0.25},
 	"seats": 10,
 	"rider_visible": false,
 	"license": "CC-BY-4.0",

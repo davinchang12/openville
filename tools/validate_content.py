@@ -79,6 +79,37 @@ def check_common(path: Path, d: dict, prefix: str) -> None:
         err(path, "author is required")
 
 
+# What each field of a vehicle's "handling" may be: (lowest, highest).
+HANDLING = {
+    "grip_front": (0.3, 3.0),      # g, dry road
+    "grip_rear": (0.3, 3.0),
+    "weight_front": (0.2, 0.8),    # share of the weight on the front wheels
+    "drive_rear": (0.0, 1.0),      # share of the drive at the rear wheels
+    "peak_slip": (2.0, 30.0),      # degrees
+    "slide_grip": (0.2, 1.0),      # share of grip left once sliding
+    "handbrake_grip": (0.0, 1.0),  # share of the rear's grip left with the wheels locked
+}
+
+
+def check_handling(path: Path, d: dict) -> None:
+    if "handling" not in d:
+        return
+    handling = d["handling"]
+    if d.get("water"):
+        err(path, "boats have no handling block (it is for vehicles on wheels)")
+        return
+    if not isinstance(handling, dict):
+        err(path, "handling must be an object")
+        return
+    for key, value in handling.items():
+        if key not in HANDLING:
+            err(path, f"handling.{key} is not a handling field ({', '.join(HANDLING)})")
+            continue
+        low, high = HANDLING[key]
+        if not isinstance(value, (int, float)) or isinstance(value, bool) or not low <= value <= high:
+            err(path, f"handling.{key} must be a number from {low} to {high}")
+
+
 def check_home(path: Path, home, city: dict, items: dict) -> None:
     """The player's home: a shophouse in one block of the grid, its bed and wardrobe."""
     if not isinstance(home, dict):
@@ -160,6 +191,7 @@ def main() -> int:
             err(path, "rider_visible must be true or false")
         if "wade_depth" in d and (not isinstance(d["wade_depth"], (int, float)) or d["wade_depth"] <= 0):
             err(path, "wade_depth must be a positive number (m of water the vehicle can drive through)")
+        check_handling(path, d)
         security = d.get("security", {})
         if not isinstance(security, dict):
             err(path, "security must be an object")

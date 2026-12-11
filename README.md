@@ -52,6 +52,7 @@ Once GitHub Pages is on for this repository (Settings > Pages > Source: GitHub A
 | Action | Keys |
 |---|---|
 | Move / run / jump | WASD · Shift · Space |
+| Handbrake (at the wheel) | Space |
 | Look | Mouse (click to capture, Esc to release) |
 | Use whatever glows (buy, pick up, ride, take a car, get off) | E |
 | Ask a seller about something else · honk while driving | Q |
