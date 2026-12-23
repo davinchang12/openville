@@ -6010,6 +6010,13 @@ func _run() -> void:
 		lk_cop.go("walk")
 		player.global_position = lk_car.global_position + lk_car.global_transform.basis.x * 1.6
 		_main.camera_rig.snap_to_target()
+		# (You stand in the road at that door for two seconds: nothing drives by meanwhile, as a
+		# car that knocks you down ends it. And on your feet, whatever came before.)
+		player.get_up()
+		var lk_moving: Array = get_tree().get_nodes_in_group("on_wheels").filter(func(lk_w: Node) -> bool: return lk_w != lk_car and lk_w.is_physics_processing())
+		for lk_w in lk_moving:
+			lk_w.set_physics_process(false)
+		var lk_knocked := false
 		var lk_glowed: bool = lk_car.can_interact(player)
 		var lk_glass_before: int = _main.get_children().filter(func(lk_n: Node) -> bool: return lk_n.get_child_count() == 14 and lk_n.get_script() == null).size()
 		lk_car.interact(player)
@@ -6022,16 +6029,20 @@ func _run() -> void:
 		while player.vehicle == null and lk_waited < 240:
 			await get_tree().physics_frame
 			lk_waited += 1
+			lk_knocked = lk_knocked or player.thrown
 			var lk_lit: Array = [lk_car.lights._left.any(func(lk_m: Node) -> bool: return lk_m.visible), lk_car.lights._right.any(func(lk_m: Node) -> bool: return lk_m.visible)]
 			lk_both += int(lk_lit == [true, true])
 			lk_none += int(lk_lit == [false, false])
+		for lk_w in lk_moving:
+			if is_instance_valid(lk_w):
+				lk_w.set_physics_process(true)
 		_main.wanted.clear()
 		lk_cop.free()
 		for one in lk_police:
 			one.add_to_group("police")
 		check(lk_glowed and lk_at_once == [true, false, true, true, true, true, true] and player.vehicle == lk_car
 				and absf(lk_waited / 60.0 - (lk_car.DOOR_SECONDS + lk_car.security.break_in_seconds())) < 0.1 and lk_both > 10 and lk_none > 10,
-				"go for a locked car and you break its window: glass on the road; its alarm goes off, the hazard lights blink, and an officer 45 m off who could not see it hears it; in after %.2f s (%s; both lights on %d frames, both off %d)" % [lk_waited / 60.0, lk_at_once, lk_both, lk_none])
+				"go for a locked car and you break its window: glass on the road; its alarm goes off, the hazard lights blink, and an officer 45 m off who could not see it hears it; in after %.2f s (%s; both lights on %d frames, both off %d; knocked down meanwhile: %s)" % [lk_waited / 60.0, lk_at_once, lk_both, lk_none, lk_knocked])
 		# The alarm sounds its time and stops.
 		lk_car.security.alarm_left = 0.05
 		await frames(6)
