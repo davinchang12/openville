@@ -376,6 +376,37 @@ static func crown(seed_value: int, dark: Color, light: Color) -> Array:
 	return [v, n, c]
 
 
+## Leaves climbing a wall behind them (at z = 0), one wide and one high from the ground up:
+## wide below, wandering and thinning toward the top, with nothing on the wall's side.
+static func ivy(seed_value: int, dark: Color, light: Color) -> Array:
+	const CLUMPS := 13
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var unit := ball(7, 4)
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var c := PackedColorArray()
+	var x := 0.0
+	for k in CLUMPS:
+		var up := float(k) / (CLUMPS - 1)
+		var spread := lerpf(0.34, 0.05, up)
+		if k % 2 == 0:
+			x += rng.randf_range(-0.07, 0.07)
+		var middle := Vector3(x + rng.randf_range(-1.0, 1.0) * spread, lerpf(0.06, 0.93, up), 0)
+		var wide := lerpf(0.42, 0.13, up) * rng.randf_range(0.8, 1.2)
+		var size := Vector3(wide, rng.randf_range(0.15, 0.24), rng.randf_range(0.6, 1.0))
+		var tone := rng.randf_range(0.15, 0.6)
+		for i in range(0, unit[0].size(), 3):
+			if unit[0][i].z + unit[0][i + 1].z + unit[0][i + 2].z > 0.2:
+				continue
+			for j in range(i, i + 3):
+				var p: Vector3 = unit[0][j]
+				v.append(middle + p * size)
+				n.append(unit[1][j])
+				c.append(dark.lerp(light, clampf(tone + p.y * 0.7, 0.0, 1.0)))
+	return [v, n, c]
+
+
 ## A palm's head of arching fronds round the origin, each a rib of leaflets. Seen from both
 ## sides (the foliage material has no back).
 static func fronds(seed_value: int, dark: Color, light: Color) -> Array:
@@ -417,7 +448,7 @@ static func letters(text: String, font_size: int) -> Array:
 		mesh.font_size = font_size
 		mesh.pixel_size = 0.0055
 		mesh.depth = 0.0
-		mesh.curve_step = 6.0
+		mesh.curve_step = 8.0
 		var arrays := mesh.get_mesh_arrays()
 		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		var v := PackedVector3Array()

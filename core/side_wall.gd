@@ -65,18 +65,12 @@ static func _pipe(face: Facade, y0: float, y1: float) -> void:
 	face.box(face.length - 0.9, face.length - 0.8, y0, y1, -0.12, -0.02, Color("8d9297"), "plastic", FINE)
 
 
-## Leaves up from the foot of the wall, wide below and wandering as they climb.
 static func _creeper(face: Facade, y0: float, y1: float, own: RandomNumberGenerator) -> void:
-	var tall := minf(y1 - y0 - 0.3, 8.0)
-	var x := own.randf_range(3.0, face.length - 3.0)
-	for k in 4:
-		var share := k / 3.0
-		var wide := lerpf(5.2, 1.6, share) * own.randf_range(0.85, 1.1)
-		var kind := own.randi() % 4
-		var leaves := CityShapes.keep(["crown", kind], func() -> Array: return CityShapes.crown(kind, Color("2c5a2a"), Color("6da545")))
-		var at := face.at(clampf(x, wide * 0.5, face.length - wide * 0.5), y0 + tall * (0.12 + share * 0.76), -0.02)
-		face.kit.put(leaves, at * Transform3D(Basis(Vector3.FORWARD, own.randf_range(-0.5, 0.5)) * Basis.from_scale(Vector3(wide, tall * 0.5, 0.55)), Vector3.ZERO), Color.WHITE, "foliage")
-		x += own.randf_range(-1.1, 1.1)
+	var kind := own.randi() % 4
+	var leaves := CityShapes.keep(["ivy", kind], func() -> Array: return CityShapes.ivy(kind, Color("2c5a2a"), Color("6da545")))
+	var size := Vector3(own.randf_range(4.5, 6.5), minf((y1 - y0) * own.randf_range(0.75, 0.95), 9.0), 0.5)
+	var x := own.randf_range(size.x * 0.6, face.length - size.x * 0.6)
+	face.kit.put(leaves, face.at(x, y0, 0.0) * Transform3D(Basis.from_scale(size), Vector3.ZERO), Color.WHITE, "foliage")
 
 
 static func _shape(face: Facade, points: PackedVector2Array, z: float, color: Color) -> void:

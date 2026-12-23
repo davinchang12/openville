@@ -236,12 +236,12 @@ func _window(hole: Dictionary, glow: Color) -> void:
 	var panes: Array = look["panes"]
 	for k in range(1, int(panes[0])):
 		var x := lerpf(x0, x1, float(k) / int(panes[0]))
-		upper.box(x - 0.025, x + 0.025, y0, y1, -PANE - 0.05, -PANE, frame, "plastic", FINE)
+		upper.bar("stud", x - 0.025, x + 0.025, y0, y1, -PANE - 0.05, -PANE, frame)
 	for k in range(1, int(panes[1])):
 		var y := lerpf(y0, y1, float(k) / int(panes[1]))
-		upper.box(x0, x1, y - 0.025, y + 0.025, -PANE - 0.045, -PANE, frame, "plastic", FINE)
+		upper.bar("rail", x0, x1, y - 0.025, y + 0.025, -PANE - 0.045, -PANE, frame)
 	for x: float in [x0, x1 - 0.06]:
-		upper.box(x, x + 0.06, y0, y1, -PANE - 0.08, -PANE, frame, "plastic", FINE)
+		upper.bar("stud", x, x + 0.06, y0, y1, -PANE - 0.08, -PANE, frame)
 	if look.get("eyebrows", false):
 		upper.moulding(PackedVector2Array([Vector2(0, y1 + 0.16), Vector2(-SKIN - 0.42, y1 + 0.18), Vector2(-SKIN - 0.48, y1 + 0.23), Vector2(-SKIN - 0.42, y1 + 0.28), Vector2(0, y1 + 0.32)]),
 			x0 - 0.18, x1 + 0.18, trim)
@@ -258,7 +258,7 @@ func _window(hole: Dictionary, glow: Color) -> void:
 	if look.get("grilles", false):
 		for k in 5:
 			var x := lerpf(x0, x1, (k + 0.5) / 5.0)
-			upper.box(x - 0.012, x + 0.012, y0, y1, -SKIN + 0.02, -SKIN + 0.045, IRON, "plastic", FINE)
+			upper.bar("stud", x - 0.012, x + 0.012, y0, y1, -SKIN + 0.02, -SKIN + 0.045, IRON)
 
 
 ## What a floor has besides windows: a balcony where the dice gave it one (over the sign,
@@ -294,7 +294,7 @@ func _flowers(x: float, wide: float, y: float) -> void:
 	for k in count:
 		var at_x := x + wide * ((k + 0.5) / count - 0.5)
 		var s := own.randf_range(0.3, 0.42)
-		kit.put(kit.unit("bush"), upper.at(at_x, y + 0.16, -SKIN - 0.22) * Transform3D(Basis.from_scale(Vector3(s, s * 0.8, s)), Vector3.ZERO),
+		kit.put(kit.unit("bloom"), upper.at(at_x, y + 0.16, -SKIN - 0.22) * Transform3D(Basis.from_scale(Vector3(s, s * 0.8, s)), Vector3.ZERO),
 			Color("4c8a3d") if k % 2 == 0 else bloom, "foliage", FINE)
 
 
@@ -318,7 +318,7 @@ func _balcony(y: float, x: float, wide: float, storey: Dictionary) -> void:
 		for side: float in [-1.0, 1.0]:
 			var pot := place * Transform3D(Basis(), Vector3(side * (wide * 0.5 - 0.55), 0.16, -0.5))
 			kit.put(kit.unit("pot"), pot * Transform3D(Basis.from_scale(Vector3(0.36, 0.34, 0.36)), Vector3(0, 0.17, 0)), Color("a5603f"), "paint", FINE)
-			kit.put(kit.unit("bush"), pot * Transform3D(Basis.from_scale(Vector3(0.62, 0.7, 0.62)), Vector3(0, 0.6, 0)), Color("4c8a3d"), "foliage", FINE)
+			kit.put(kit.unit("bead"), pot * Transform3D(Basis.from_scale(Vector3(0.62, 0.7, 0.62)), Vector3(0, 0.6, 0)), Color("4c8a3d"), "foliage", FINE)
 	for k in storey["laundry"].size():
 		var piece: Array = storey["laundry"][k]
 		kit.put(kit.unit("box"), place * Transform3D(Basis.from_scale(Vector3(piece[0], piece[1], 0.02)), Vector3(-wide * 0.5 + 0.55 + k * 0.85, 1.0 - piece[1] * 0.5, -out - 0.03)), piece[2], "cloth", FINE)
@@ -531,23 +531,23 @@ func _show_window(hole: Dictionary) -> void:
 		match goods:
 			0:  # someone to wear it
 				var worn: Color = choose(GOODS)
-				put.call("ball", Vector3(0.15, 0.2, 0.13), x, 1.56, Color("e6ddd0"))
+				put.call("bead", Vector3(0.15, 0.2, 0.13), x, 1.56, Color("e6ddd0"))
 				put.call("pot", Vector3(0.38, 0.5, 0.13), x, 1.2, worn)
 				put.call("cone", Vector3(0.44, 0.62, 0.14), x, 0.78, worn.darkened(0.12))
 				put.call("rod", Vector3(0.04, 0.5, 0.04), x, 0.25, Color("5a5d62"))
 			1:  # shelves
 				for level in 3:
 					var tall := own.randf_range(0.14, 0.32)
-					put.call("box" if own.randf() < 0.6 else "drum", Vector3(own.randf_range(0.14, 0.26), tall, 0.1), x, 0.1 + level * 0.52 + tall * 0.5, choose(GOODS))
+					put.call("box" if own.randf() < 0.6 else "jar", Vector3(own.randf_range(0.14, 0.26), tall, 0.1), x, 0.1 + level * 0.52 + tall * 0.5, choose(GOODS))
 			2:  # things that grow
 				var tall := own.randf_range(0.45, 0.95)
 				put.call("pot", Vector3(0.28, 0.3, 0.13), x, 0.15, Color("a5603f"))
-				put.call("bush", Vector3(0.44, tall, 0.16), x, 0.26 + tall * 0.5, Color("4c8a3d") if k % 2 == 0 else Color("6da545"))
+				put.call("bead", Vector3(0.44, tall, 0.16), x, 0.26 + tall * 0.5, Color("4c8a3d") if k % 2 == 0 else Color("6da545"))
 			_:  # lamps over a bar
 				put.call("rod", Vector3(0.015, 0.45, 0.015), x, 1.62, Color("2f3136"))
 				put.call("cone", Vector3(0.3, 0.16, 0.14), x, 1.36, choose(GOODS))
-				put.call("ball", Vector3(0.12, 0.1, 0.1), x, 1.27, Color("ffe2a8"), "light", Color("ffd08a"))
-				put.call("drum", Vector3(0.11, 0.16, 0.1), x + 0.16, 0.76, choose(GOODS))
+				put.call("bead", Vector3(0.12, 0.1, 0.1), x, 1.27, Color("ffe2a8"), "light", Color("ffd08a"))
+				put.call("jar", Vector3(0.11, 0.16, 0.1), x + 0.16, 0.76, choose(GOODS))
 
 
 func _door(hole: Dictionary) -> void:
@@ -578,7 +578,7 @@ func _open_front(hole: Dictionary) -> void:
 		while x < x1 - 0.2:
 			var tall := own.randf_range(0.18, 0.4)
 			var wide := own.randf_range(0.16, 0.26)
-			kit.put(kit.unit("box" if own.randf() < 0.55 else "drum"), ground.at(x, level + 0.05 + tall * 0.5, -0.19) * Transform3D(Basis.from_scale(Vector3(wide, tall, 0.14)), Vector3.ZERO), choose(GOODS), "plastic", FINE)
+			kit.put(kit.unit("box" if own.randf() < 0.55 else "jar"), ground.at(x, level + 0.05 + tall * 0.5, -0.19) * Transform3D(Basis.from_scale(Vector3(wide, tall, 0.14)), Vector3.ZERO), choose(GOODS), "plastic", FINE)
 			x += wide + own.randf_range(0.03, 0.14)
 	for crate: Array in dice["crates"]:
 		var x := _front(ground, clampf(crate[0] + half, 0.8, width - 0.8))
@@ -587,7 +587,7 @@ func _open_front(hole: Dictionary) -> void:
 		var tall := minf(crate[1], 0.85)
 		ground.box(x - 0.45, x + 0.45, 0.0, tall, -0.3, -PANE, Color("7d6951"), "wood", FINE)
 		for j in 3:
-			kit.put(kit.unit("ball"), ground.at(x - 0.28 + j * 0.28, tall + 0.06, -0.2) * Transform3D(Basis.from_scale(Vector3(0.24, 0.2, 0.22)), Vector3.ZERO), choose(FRUIT), "plastic", FINE)
+			kit.put(kit.unit("bloom"), ground.at(x - 0.28 + j * 0.28, tall + 0.06, -0.2) * Transform3D(Basis.from_scale(Vector3(0.24, 0.2, 0.22)), Vector3.ZERO), choose(FRUIT), "plastic", FINE)
 
 
 func _shutter(hole: Dictionary, from_y: float) -> void:

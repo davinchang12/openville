@@ -77,6 +77,16 @@ func box(x0: float, x1: float, y0: float, y1: float, z0: float, z1: float, color
 	moulding(PackedVector2Array([Vector2(near, y0), Vector2(out, y0), Vector2(out, y1), Vector2(near, y1), Vector2(near, y0)]), x0, x1, color, kind, layer, false, [], glow)
 
 
+## A thin box against the wall (see StreetKit.unit: "stud" upright, "rail" lying), half the
+## faces of a whole one.
+func bar(what: String, x0: float, x1: float, y0: float, y1: float, z0: float, z1: float, color: Color) -> void:
+	if x1 > from and x0 < from + arc():
+		box(x0, x1, y0, y1, z0, z1, color, "plastic", MeshBatcher.FINE)
+		return
+	var middle := at((x0 + x1) * 0.5, (y0 + y1) * 0.5, (z0 + z1) * 0.5)
+	kit.put(kit.unit(what), middle * Transform3D(Basis.from_scale(Vector3(x1 - x0, y1 - y0, z1 - z0).abs()), Vector3.ZERO), color, "plastic", MeshBatcher.FINE)
+
+
 ## A flat piece facing out, with no thickness: a window's glass, a painted stripe.
 func pane(x0: float, x1: float, y0: float, y1: float, z: float, color: Color, kind := "paint", layer := MeshBatcher.MAIN, glow := Color.BLACK) -> void:
 	if x1 <= from or x0 >= from + arc():

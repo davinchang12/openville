@@ -115,8 +115,27 @@ static func unit(what: String) -> Array:
 			return CityShapes.keep(["rod"], func() -> Array: return CityShapes.tube(PackedVector3Array([Vector3(0, -0.5, 0), Vector3(0, 0.5, 0)]), PackedFloat32Array([0.5]), 4))
 		"bush":
 			return CityShapes.keep(["bush"], func() -> Array: return CityShapes.ball(8, 5))
+		"bead":  # a ball no bigger than a fist or a head
+			return CityShapes.keep(["bead"], func() -> Array: return CityShapes.ball(6, 4))
+		"bloom":
+			return CityShapes.keep(["bloom"], func() -> Array: return CityShapes.ball(6, 3))
+		"jar":
+			return CityShapes.keep(["jar"], func() -> Array: return CityShapes.extrude(CityShapes.circle(1.0, 6), -0.5, 0.5))
+		"stud", "rail":  # a box against a wall, without the back and the two ends nobody sees
+			return CityShapes.keep([what], func() -> Array: return _seen(MeshBatcher.unit_arrays("box"), Vector3.RIGHT if what == "stud" else Vector3.UP))
 		_:
 			return CityShapes.keep(["ball"], func() -> Array: return CityShapes.ball())
+
+
+## The sides of a box that face the street (-Z) or along `also`, either way.
+static func _seen(box: Array, also: Vector3) -> Array:
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	for i in box[1].size():
+		if box[1][i].z < -0.5 or absf(box[1][i].dot(also)) > 0.5:
+			v.append(box[0][i])
+			n.append(box[1][i])
+	return [v, n]
 
 
 static func _cone(low: float, high: float) -> Array:
