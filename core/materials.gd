@@ -46,6 +46,7 @@ var night := 0.0
 ## Rain on the roads: 0 dry, 1 soaked (darker and glossier).
 var wet := 0.0
 
+var _screen_colors := RenderingServer.get_current_rendering_method() == "gl_compatibility"
 var _cache: Dictionary = {}
 var _textures: Dictionary = {}
 var _shaders: Dictionary = {}
@@ -256,7 +257,9 @@ func set_night(amount: float) -> void:
 
 
 func _light(m: StandardMaterial3D) -> void:
-	m.emission_energy_multiplier = 0.3 + night * 4.0
+	var energy := 0.3 + night * 4.0
+	# (The Compatibility renderer takes this too the way a screen shows it, not as light.)
+	m.emission_energy_multiplier = pow(energy, 1.0 / 2.2) if _screen_colors else energy
 
 
 # --- Textures, made once at start --------------------------------------------------------------

@@ -195,7 +195,7 @@ func map_rect() -> Rect2:
 const DEPTH_RANGE := 20.0
 
 ## Its "depths" meta is a second picture, of how deep the water is there: black on land,
-## white DEPTH_RANGE down. It costs nothing extra here and colors the sea (core/water.gd).
+## white DEPTH_RANGE down, and the square root in between: finest where it is shallow. It costs nothing extra here and colors the sea (core/water.gd).
 func map_image(resolution: int) -> Image:
 	var image := Image.create(resolution, resolution, false, Image.FORMAT_RGB8)
 	var depths := PackedByteArray()
@@ -209,7 +209,7 @@ func map_image(resolution: int) -> Image:
 			var h := height(x, z)
 			var c: Color
 			if h < sea_level:
-				depths[iy * resolution + ix] = int(minf((sea_level - h) / DEPTH_RANGE, 1.0) * 255.0)
+				depths[iy * resolution + ix] = int(sqrt(minf((sea_level - h) / DEPTH_RANGE, 1.0)) * 255.0)
 				c = water.darkened(clampf((sea_level - h) / 40.0, 0.0, 0.5))
 			else:
 				var slope := absf(height(x + step, z) - h) / step

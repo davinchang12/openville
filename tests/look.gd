@@ -6,6 +6,7 @@ extends Node
 ## Nothing is drawn while the world settles, only the pictures themselves. For each it
 ## prints what drawing it takes, which does not depend on the machine:
 ##   LOOK <name> draw_calls=<n> primitives=<n>
+## and how much of that is what you see and how much its shadows (OF_WHICH).
 
 const Humanoid := preload("res://core/humanoid.gd")
 ## High over the city: its light, none of its streets.
@@ -46,6 +47,12 @@ func _shot(shot_name: String, from: Vector3, at: Vector3, fov := 60.0) -> void:
 	print("LOOK %s draw_calls=%d primitives=%d" % [shot_name,
 		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
 		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
+	var view := get_viewport().get_viewport_rid()
+	var parts := []
+	for type in [RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW]:
+		parts.append(RenderingServer.viewport_get_render_info(view, type, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME))
+		parts.append(RenderingServer.viewport_get_render_info(view, type, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME))
+	print("OF_WHICH %s seen %d draw calls, %d primitives; for shadows %d, %d" % ([shot_name] + parts))
 	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [_out, shot_name])
 	RenderingServer.render_loop_enabled = false
 

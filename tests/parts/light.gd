@@ -144,7 +144,7 @@ func _sea(t: Node, main: Node) -> void:
 	for i in 48 * 48:
 		var spot := area.position + (Vector2(i % 48, i / 48) + Vector2.ONE * 0.5) * area.size / 48.0
 		var deep: float = clampf((gen.sea_level - gen.height(spot.x, spot.y)) / gen.DEPTH_RANGE, 0.0, 1.0)
-		if absf(depths.get_pixel(i % 48, i / 48).r - deep) > 0.01:
+		if absf(depths.get_pixel(i % 48, i / 48).r - sqrt(deep)) > 0.01:
 			wrong += 1
 	t.check(wrong == 0, "the map of the water's depth is right everywhere (%d wrong)" % wrong)
 	t.check(is_equal_approx(main.water.global_position.y, main.water.level), "and the surface is where floating things look for it")
