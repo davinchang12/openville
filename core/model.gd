@@ -114,6 +114,6 @@ func _process(delta: float) -> void:
 
 ## The faces that have a role in the model ("head_lamp", "tail_lamp", "driver_window") on
 ## one side of it (-1 left, 1 right), a little proud of it: what is shown over them when
-## that lamp is lit or that window broken. Null: it has none there.
+## that lamp is lit or that window broken. "reverse_lamp" is a tail lamp's inner half. Null: it has none there.
 func cover(role: String, side: int) -> Mesh:
 	return _roles.get([role, side])

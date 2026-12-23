@@ -116,6 +116,9 @@ func _on_the_road(t: Node) -> void:
 	for lamp in lights._left:
 		seen = lamp.mesh.get_aabb() if not seen.has_volume() else seen.merge(lamp.mesh.get_aabb())
 	t.check(lights.signal_lit() == -1 and seen.end.x < 0.0 and seen.position.z < -1.7 and seen.end.z > 1.7, "the left signal is lamps on the left, front and rear (%s)" % seen)
+	var tail: AABB = car._model.cover("tail_lamp", 1).get_aabb()
+	var reverse: AABB = car._model.cover("reverse_lamp", 1).get_aabb()
+	t.check(absf(reverse.size.x - tail.size.x * 0.5) < 0.01 and absf(reverse.position.x - tail.position.x) < 0.01, "the reverse light is the inner half of the tail lamp (%s of %s)" % [reverse, tail])
 	# Wheels: up into the body with the springs, turning as the car rolls, the front ones into a bend.
 	var before: Transform3D = car._model.wheel_transform(0)
 	car._model.lift_wheel(0, 0.08)

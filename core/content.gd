@@ -246,6 +246,8 @@ func _recipe(model: Dictionary) -> Dictionary:
 		out["drawn"].append(_drawn(_mesh(far, true), material("white", "carpaint"), detail, MODEL_VISIBLE_UP_TO))
 	for place in roles:
 		out["roles"][place] = _mesh(roles[place], false, COVER_OFF)
+		if place[0] == "tail_lamp":  # (over a signal lit there too)
+			out["roles"][["reverse_lamp", place[1]]] = _mesh(ModelFaces.inner_half(roles[place]), false, COVER_OFF * 1.4)
 	for kind in wheel_kinds.values():
 		var faces := {}
 		for face in ModelFaces.wheel(kind["part"], kind["both"]):

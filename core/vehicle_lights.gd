@@ -46,33 +46,15 @@ func setup(model: Node3D) -> void:
 			var lamp: Mesh = model.cover(role, side)
 			if lamp and bounds.size.x > 1.0:
 				signals.append(_lit(lamp, SIGNAL_COLOR))
-				if role == "tail_lamp":
-					_reverse.append(_lit(_inner_part(lamp), Color(1, 1, 0.95)))
+		var reverse: Mesh = model.cover("reverse_lamp", side)
+		if reverse and bounds.size.x > 1.0:
+			_reverse.append(_lit(reverse, Color(1, 1, 0.95)))
 		if signals.is_empty():
 			for z in [bounds.position.z + 0.12, bounds.end.z - 0.05]:
 				var stalk := BoxMesh.new()
 				stalk.size = Vector3(0.1, 0.07, 0.07)
 				signals.append(_lit(stalk, SIGNAL_COLOR))
 				signals[-1].position = Vector3(side * 0.2, 0.78, z)
-
-
-static var _inner := {}  # a tail lamp's mesh -> its inner part
-
-## The triangles of a lamp on the half of it toward the middle of the car, off the rest.
-static func _inner_part(lamp: Mesh) -> Mesh:
-	if not _inner.has(lamp):
-		var box := lamp.get_aabb()
-		var half := absf(box.get_center().x)
-		var arrays := lamp.surface_get_arrays(0)
-		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-		for i in points.size():
-			points[i].x = signf(points[i].x) * minf(absf(points[i].x), half)
-			points[i] += arrays[Mesh.ARRAY_NORMAL][i] * 0.004  # (over a signal lit there too)
-		arrays[Mesh.ARRAY_VERTEX] = points
-		var mesh := ArrayMesh.new()
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		_inner[lamp] = mesh
-	return _inner[lamp]
 
 
 static var _glows := {}

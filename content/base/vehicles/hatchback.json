@@ -32,6 +32,7 @@
 					{"from": "front", "shape": [[0.42, 0.575], [0.9, 0.6], [0.9, 0.69], [0.48, 0.67]], "color": "headlight", "material": "light", "mirror": true, "role": "head_lamp", "depth": [-3, -1.83]},
 					{"from": "front", "shape": [[-0.2, 0.385], [0.2, 0.47]], "color": "white", "material": "plastic"},
 					{"from": "back", "shape": [[-0.82, 0.25], [0.82, 0.42]], "color": "dark", "material": "plastic"},
+					{"from": "back", "shape": [[0.51, 0.67], [0.95, 0.67], [0.95, 0.95], [0.59, 0.95]], "color": "dark", "material": "plastic", "mirror": true, "depth": [1.7, 3]},
 					{"from": "back", "shape": [[0.56, 0.7], [0.82, 0.7], [0.82, 0.92], [0.62, 0.92]], "color": "ketchup", "material": "light", "mirror": true, "role": "tail_lamp", "depth": [1.74, 3]},
 					{"from": "back", "shape": [[-0.2, 0.56], [0.2, 0.66]], "color": "white", "material": "plastic"},
 					{"from": "side", "shape": [[-0.88, 0.2], [0.88, 0.3]], "color": "dark", "material": "plastic"},

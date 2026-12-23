@@ -98,7 +98,7 @@ static func _triangles(shape: Array, scale: Vector3, finish: Array) -> Array:
 static func _loft(part: Dictionary, far: bool) -> Array:
 	var sections: Array = part.get("sections", [])
 	var arches: Array = [] if far else part.get("arches", [])
-	var points := Shapes.skin_faces(_rings(part, sections, arches, far))
+	var points := _split_at_arches(Shapes.skin_faces(_rings(part, sections, arches, far)), arches)
 	var normals := Shapes.crease(points, CREASE_FAR if far else CREASE)
 	var finish := finish_of(part)
 	var out := []
@@ -111,6 +111,28 @@ static func _loft(part: Dictionary, far: bool) -> Array:
 		out.append([points[f], normals[f], own])
 	for mark in part.get("marks", []):
 		out = _paint(out, mark, far)
+	return out
+
+
+## A face of four points that is half the inside of an arch and half the skin beside it
+## bends along the arch's edge: there it is two.
+static func _split_at_arches(faces: Array[PackedVector3Array], arches: Array) -> Array[PackedVector3Array]:
+	if arches.is_empty():
+		return faces
+	var out: Array[PackedVector3Array] = []
+	for face in faces:
+		var whole := true
+		if face.size() == 4 and not _in_arch(face, arches):
+			for k in 2:
+				var one := PackedVector3Array([face[k], face[k + 1], face[k + 2]])
+				var two := PackedVector3Array([face[k + 2], face[(k + 3) % 4], face[k]])
+				if _in_arch(one, arches) != _in_arch(two, arches):
+					Shapes.keep_face(out, one)
+					Shapes.keep_face(out, two)
+					whole = false
+					break
+		if whole:
+			out.append(face)
 	return out
 
 
@@ -309,6 +331,23 @@ static func _cut(face: Array, edges: Array, finish: Array, out: Array) -> void:
 	for piece in rest + [[points, normals, finish]]:
 		if piece[0].size() > 2 and Shapes.outward(piece[0]).length_squared() > 1e-14:
 			out.append(piece)
+
+
+## The half of a lamp toward the middle of the car (its faces are all on one side of it).
+static func inner_half(lamp: Array) -> Array:
+	var least := INF
+	var most := -INF
+	for face in lamp:
+		for p: Vector3 in face[0]:
+			least = minf(least, p.x)
+			most = maxf(most, p.x)
+	var middle := (least + most) * 0.5
+	var inward := Vector3(-signf(middle), 0, 0)
+	var finish := ["white", "light", "reverse_lamp"]
+	var out := []
+	for face in lamp:
+		_cut(face, [[inward, inward.x * middle]], finish, out)
+	return out.filter(func(face: Array) -> bool: return face[2] == finish)
 
 
 # --- Wheels -----------------------------------------------------------------------------
