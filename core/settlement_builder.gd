@@ -136,6 +136,7 @@ static func build(net: RefCounted, style: Dictionary, vendors: Array, seed_value
 		for b in placed:
 			b["settlement"] = town["name"]
 			buildings.append(b)
+		kit.dress_sides()
 		node.add_child(batch.build_with_far("Buildings", 400.0))
 		var occ := kit.build_occluder()
 		if occ:

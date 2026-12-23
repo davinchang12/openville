@@ -1,35 +1,226 @@
 extends RefCounted
-## The city's buildings and streets (core/street_kit.gd, core/city_builder.gd): what they
-## take to draw, by kind.
+## The city's buildings and streets (core/street_kit.gd, core/city_builder.gd): what play
+## stands on is where it always was, what hides things hides nothing you should see, and
+## what it all takes to draw, by kind.
 
 const CityBuilder := preload("res://core/city_builder.gd")
 const MeshBatcher := preload("res://core/mesh_batcher.gd")
 const StreetKit := preload("res://core/street_kit.gd")
+const Shophouse := preload("res://core/shophouse.gd")
+const Tower := preload("res://core/tower.gd")
+const Prop := preload("res://core/prop.gd")
+
+## What is solid and where, the shops, the ways in, the homes, the parks, the bins and sign
+## posts of each region's city, and the towns' solid boxes, in one word each. How a building
+## looks must not change these; what a region says of its layout may (print the new ones
+## with `--part=buildings` and say in the commit why they moved).
+const KEPT := {
+	"bayport": "ff18e589ca1d68a653c0d418aa62cd2f",
+	"jakarta": "9fb7ab3041e9666d36cf040254fb245c",
+	"settlements": "2f029d4308e5f5d198dc7c5a452734ec",
+}
+## Where the shared dice stand after one of each thing (see _dice()).
+const DICE := [-1574922175973055100, -3222351614723500294, -6260614808898649051, -6660384095781951742, 2813529253013227226,
+	8092465543076449350, -3091353875594446727, -1800911866042823155, 4844463033415649725, -6006602111990514728,
+	-6807776794417319967, 2596552615371899156, -1331862331709914537, 8006475363437421646, -6873838193521962845,
+	7910286487707398419, 4063572711934962226, -9023949573411247722, 7894912969273656838, 4958921547154475949]
 
 
 func run(t: Node) -> void:
-	for region_id in ["bayport", "jakarta"]:
+	_check_layout(t)
+	_check_dice(t)
+	_check_faces(t)
+	_check_hiding(t)
+	_check_props(t)
+	var main: Node = await t.world()
+	var towns := _solids(main.settlements).md5_text()
+	t.check(towns == KEPT["settlements"], "the towns' solid boxes are where they were (%s)" % towns)
+
+
+func _check_layout(t: Node) -> void:
+	for region_id: String in ["bayport", "jakarta"]:
 		var cfg: Dictionary = Content.regions[region_id]["city"].duplicate()
 		cfg["standalone"] = false
 		_print_kinds(region_id, cfg)
 		var start := Time.get_ticks_msec()
 		var city: Node3D = CityBuilder.build(cfg)
 		var took := Time.get_ticks_msec() - start
-		var whole := Vector2i.ZERO
-		for part in city.get_children():
-			whole += _cost(part)
-		print("COST %s whole city: %d surfaces, %d triangles, %d signs, built in %d ms" % [region_id, whole.x, whole.y,
-				city.find_children("*", "Label3D", true, false).size(), took])
-		print("KEPT %s %s" % [region_id, _digest(city)])
+		var kept := _digest(city)
+		t.check(kept == KEPT[region_id], "%s's boxes, shops, doors, homes and props are where they were (%s)" % [region_id, kept])
+		var layers := {}
+		var dearest := 0
+		for block in city.get_children():
+			var surfaces := 0
+			for layer in block.get_children():
+				if layer is MeshInstance3D:
+					layers[layer.name] = layers.get(layer.name, Vector2i.ZERO) + _cost(layer)
+					if layer.name in ["Detail", "Fine", "Shade"]:
+						surfaces += _cost(layer).x
+			dearest = maxi(dearest, surfaces)
+		print("COST %s whole city, surfaces and triangles by layer: %s, built in %d ms" % [region_id, layers, took])
+		t.check(dearest <= 14, "a block of %s is a handful of draws, its shadow included (%d at most)" % [region_id, dearest])
+		var near: int = layers[&"Detail"].y + layers[&"Fine"].y
+		t.check(near < 480000, "all of %s is light enough to draw at once (%d triangles)" % [region_id, near])
+		t.check(layers[&"Far"].y < 40000, "and next to nothing from afar (%d)" % layers[&"Far"].y)
+		var again: Node3D = CityBuilder.build(cfg)
+		t.check(_looks(city) == _looks(again), "%s comes out the same every time" % region_id)
 		city.free()
-	var main: Node = await t.world()
-	print("KEPT settlements %s" % _solids(main.settlements).md5_text())
-	print("KEPT dice %s" % [_dice()])
-	t.check(true, "counted")
+		again.free()
 
 
-## Everything about a city that play stands on, in one word: what is solid and where, the
-## shops, the ways in, the homes, the parks and the things to knock over.
+func _check_dice(t: Node) -> void:
+	var now := _dice()
+	t.check(now == DICE, "every building, tree and scooter takes from the city's dice what it always did (%s)" % [now])
+	# However a building looks, whatever is built after it stands on the same dice.
+	var states := {}
+	for look: String in Shophouse.LOOKS:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 9
+		var kit := StreetKit.new(null, null, null, rng, {"facades": [look]})
+		kit.dry = true
+		kit.ruko(5.7, 3, "SHOP", true)
+		states[rng.state] = true
+	t.check(states.size() == 1, "and none of that depends on a building's look")
+
+
+## A kit of its own, building one thing in one look: [kit, batch, holder to free].
+func _alone(style: Dictionary, make: Callable) -> Array:
+	var batch := MeshBatcher.new()
+	var body := StaticBody3D.new()
+	var labels := Node3D.new()
+	body.add_child(labels)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var kit := StreetKit.new(batch, body, labels, rng, style)
+	make.call(kit)
+	return [kit, batch, body]
+
+
+## Every look, straight and on either corner; every tower; the trees and a scooter.
+func _each_look() -> Dictionary:
+	var out := {}
+	for look: String in Shophouse.LOOKS:
+		for side: int in [-1, 0, 1]:
+			for shopfront: String in ["glass", "shutter"]:
+				out["%s %d %s" % [look, side, shopfront]] = [{"facades": [look], "shopfront": shopfront, "neon_colors": ["#ff4fa8"]},
+					func(kit: StreetKit) -> void: kit.ruko(5.67, 4, "SHOP", side < 0, side > 0)]
+	out["walk-in on a corner"] = [{"facades": ["deco"], "shopfront": "glass"}, func(kit: StreetKit) -> void: kit.ruko(5.67, 3, "SHOP", true, false, true)]
+	for look: String in Tower.LOOKS:
+		out["tower " + look] = [{"towers": [look]}, func(kit: StreetKit) -> void: kit.tower(Vector3(9.5, 28, 11.0))]
+	for kind: String in ["palm", "shade"]:
+		out["tree " + kind] = [{"street_trees": [kind]}, func(kit: StreetKit) -> void: kit.tree(Vector3.ZERO, Vector3.RIGHT)]
+	out["scooter"] = [{}, func(kit: StreetKit) -> void: kit.parked_scooter(Vector3.ZERO, 30.0)]
+	return out
+
+
+## A triangle turned the wrong way is a hole: every one looks the way its normals do.
+func _check_faces(t: Node) -> void:
+	var looks := _each_look()
+	for what: String in looks:
+		var made := _alone(looks[what][0], looks[what][1])
+		var wrong := 0
+		var bad := 0
+		for layer in 4:
+			var node: MeshInstance3D = made[1].build("Look", layer)
+			for i in node.mesh.get_surface_count():
+				var arrays: Array = node.mesh.surface_get_arrays(i)
+				var v: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+				var n: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+				for k in range(0, v.size(), 3):
+					var out := (v[k + 2] - v[k]).cross(v[k + 1] - v[k])
+					if not (v[k].is_finite() and n[k].is_finite()):
+						bad += 1
+					elif out.length() > 1e-6 and out.dot(n[k] + n[k + 1] + n[k + 2]) < 0.0:
+						wrong += 1
+			node.free()
+		t.check(wrong == 0 and bad == 0, "%s: every face looks outward (%d do not, %d are broken)" % [what, wrong, bad])
+		made[2].free()
+
+
+## The boxes that hide what is behind them stay inside what is drawn, rounded corners and
+## set-back storeys too: each of their corners is inside a body.
+func _check_hiding(t: Node) -> void:
+	var looks := _each_look()
+	for what: String in looks:
+		var made := _alone(looks[what][0], looks[what][1])
+		var body: MeshInstance3D = made[1].build("Body", MeshBatcher.SHADE if not what.begins_with("tower") else MeshBatcher.MAIN)
+		var faces := body.mesh.get_faces() if body.mesh.get_surface_count() > 0 else PackedVector3Array()
+		var out := 0
+		var corners: PackedVector3Array = made[0]._occ_vertices
+		for p in corners:
+			if not _inside(faces, p):
+				out += 1
+		t.check(out == 0, "%s hides nothing that shows (%d of %d corners stick out)" % [what, out, corners.size()])
+		body.free()
+		made[2].free()
+
+
+## Straight up from p, more ways out of bodies than into them.
+func _inside(faces: PackedVector3Array, p: Vector3) -> bool:
+	var depth := 0
+	var way := Vector3(0.0137, 1.0, 0.0071)
+	for k in range(0, faces.size(), 3):
+		if Geometry3D.ray_intersects_triangle(p, way, faces[k], faces[k + 1], faces[k + 2]) != null:
+			depth += 1 if (faces[k + 2] - faces[k]).cross(faces[k + 1] - faces[k]).dot(way) > 0.0 else -1
+	return depth > 0
+
+
+func _check_props(t: Node) -> void:
+	for kind: String in Prop.KINDS:
+		var prop: RigidBody3D = Prop.new()
+		prop.setup(kind, Vector3.ZERO, 0.0)
+		var seen: AABB = prop.find_children("*", "MeshInstance3D", true, false)[0].mesh.get_aabb()
+		var box: Vector3 = Prop.KINDS[kind]["box"]
+		t.check(absf(seen.position.y) < 0.02 and absf(seen.end.y - box.y) < 0.25 and seen.size.x < box.x + 0.4, "a %s stands on the ground and is as big as it feels (%s for %s)" % [kind, seen.size, box])
+		prop.free()
+
+
+# --- What it takes to draw ------------------------------------------------------------------
+
+func _print_kinds(region_id: String, cfg: Dictionary) -> void:
+	var make := {
+		"shophouse of 3 floors": func(kit: StreetKit) -> void: kit.ruko(5.7, 3, "SHOP"),
+		"corner shophouse of 3 floors": func(kit: StreetKit) -> void: kit.ruko(5.7, 3, "SHOP", true),
+		"tower 24 m high": func(kit: StreetKit) -> void: kit.tower(Vector3(9.5, 24, 9.5)),
+		"tree": func(kit: StreetKit) -> void: kit.tree(Vector3.ZERO),
+		"power pole": func(kit: StreetKit) -> void: kit.power_pole(Vector3.ZERO),
+		"cables of one span": func(kit: StreetKit) -> void: kit.pole_cables(Vector3.ZERO, Vector3(17, 0, 0), Vector3(0, 0, 1)),
+		"parked scooter": func(kit: StreetKit) -> void: kit.parked_scooter(Vector3.ZERO, 0.0),
+		"kerb of one block": func(kit: StreetKit) -> void: CityBuilder._painted_curb(kit, 0, 0, 40, false),
+		"road markings": func(kit: StreetKit) -> void: CityBuilder._road_markings(kit, 3, 3, 52.0, 12.0),
+	}
+	for what: String in make:
+		var made := _alone(cfg.get("buildings", {}), make[what])
+		var costs := []
+		for layer in 4:
+			var node: MeshInstance3D = made[1].build("Look", layer)
+			costs.append(_cost(node).y)
+			node.free()
+		print("COST %s one %s: %d triangles, %d more close by, %d from afar, %d for its shadow" % [region_id, what, costs[0], costs[1], costs[2], costs[3]])
+		made[2].free()
+
+
+## Surfaces and triangles of a node and everything under it.
+func _cost(node: Node) -> Vector2i:
+	var out := Vector2i.ZERO
+	for part in [node] + node.find_children("*", "MeshInstance3D", true, false):
+		if part is MeshInstance3D and part.mesh:
+			for i in part.mesh.get_surface_count():
+				var points: int = part.mesh.surface_get_array_index_len(i)
+				out += Vector2i(1, (points if points > 0 else part.mesh.surface_get_array_len(i)) / 3)
+	return out
+
+
+func _looks(city: Node3D) -> int:
+	var out := []
+	for part: MeshInstance3D in city.find_children("*", "MeshInstance3D", true, false):
+		for i in part.mesh.get_surface_count():
+			out.append(hash(part.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]))
+	return out.hash()
+
+
+# --- What play stands on --------------------------------------------------------------------
+
 func _digest(city: Node3D) -> String:
 	var out := PackedStringArray([_solids(city)])
 	for what in ["shops", "counters", "parks", "landmarks", "home", "houses"]:
@@ -66,42 +257,4 @@ func _dice() -> Array:
 				func() -> void: kit.tree(Vector3.ZERO), func() -> void: kit.parked_scooter(Vector3.ZERO, 0.0)]:
 			make.call()
 			out.append(rng.state)
-	return out
-
-
-## What one of each thing takes, on its own.
-func _print_kinds(region_id: String, cfg: Dictionary) -> void:
-	var make := {
-		"shophouse of 3 floors": func(kit: StreetKit) -> void: kit.ruko(5.7, 3, "SHOP"),
-		"corner shophouse of 3 floors": func(kit: StreetKit) -> void: kit.ruko(5.7, 3, "SHOP", true),
-		"tower 24 m high": func(kit: StreetKit) -> void: kit.tower(Vector3(9.5, 24, 9.5)),
-		"tree": func(kit: StreetKit) -> void: kit.tree(Vector3.ZERO),
-		"power pole": func(kit: StreetKit) -> void: kit.power_pole(Vector3.ZERO),
-		"cables of one span": func(kit: StreetKit) -> void: kit.pole_cables(Vector3.ZERO, Vector3(17, 0, 0), Vector3(0, 0, 1)),
-		"parked scooter": func(kit: StreetKit) -> void: kit.parked_scooter(Vector3.ZERO, 0.0),
-		"kerb of one block": func(kit: StreetKit) -> void: CityBuilder._painted_curb(kit, 0, 0, 40, false),
-		"road markings": func(kit: StreetKit) -> void: CityBuilder._road_markings(kit, 3, 3, 52.0, 12.0),
-	}
-	for what: String in make:
-		var batch := MeshBatcher.new()
-		var body := StaticBody3D.new()
-		var labels := Node3D.new()
-		var rng := RandomNumberGenerator.new()
-		rng.seed = 5
-		make[what].call(StreetKit.new(batch, body, labels, rng, cfg.get("buildings", {})))
-		var node := batch.build()
-		var cost := _cost(node)
-		print("COST %s one %s: %d surfaces, %d triangles" % [region_id, what, cost.x, cost.y])
-		for made in [node, body, labels]:
-			made.free()
-
-
-## Surfaces and triangles of a node and everything under it.
-func _cost(node: Node) -> Vector2i:
-	var out := Vector2i.ZERO
-	for part in [node] + node.find_children("*", "MeshInstance3D", true, false):
-		if part is MeshInstance3D and part.mesh:
-			for i in part.mesh.get_surface_count():
-				var points: int = part.mesh.surface_get_array_index_len(i)
-				out += Vector2i(1, (points if points > 0 else part.mesh.surface_get_array_len(i)) / 3)
 	return out

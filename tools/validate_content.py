@@ -5,6 +5,7 @@ Usage: python tools/validate_content.py
 Exits with 1 and prints every problem if anything is wrong.
 """
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -131,6 +132,34 @@ def check_home(path: Path, home, city: dict, items: dict) -> None:
             err(path, f"city.home.{key} '{item_id}' must not be pickable (it stays where it stands)")
 
 
+# What a region may choose from for its buildings and sidewalks ("city.buildings").
+BUILDING_CHOICES = {
+    "facades": {"deco", "arcade", "loft", "modern", "ruko"},          # core/shophouse.gd LOOKS
+    "towers": {"balconies", "piers", "stepped"},                      # core/tower.gd LOOKS
+    "side_walls": {"windows", "mural", "creeper", "bands"},           # core/side_wall.gd
+    "street_trees": {"palm", "shade"},
+    "street_furniture": {"bench", "planter", "hydrant", "shelter"},   # core/prop.gd KINDS
+}
+
+
+def check_building_looks(path: Path, buildings: dict) -> None:
+    for key, known in BUILDING_CHOICES.items():
+        if key not in buildings:
+            continue
+        chosen = buildings[key]
+        if not isinstance(chosen, list) or not chosen:
+            err(path, f"city.buildings.{key} must be a list with at least one of {sorted(known)}")
+            continue
+        for name in chosen:
+            if name not in known:
+                err(path, f"city.buildings.{key} has unknown '{name}' (known: {sorted(known)})")
+    neon = buildings.get("neon_colors", [])
+    if not isinstance(neon, list) or not all(isinstance(c, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", c) for c in neon):
+        err(path, "city.buildings.neon_colors must be a list of \"#rrggbb\" colors")
+    if not isinstance(buildings.get("power_lines", True), bool):
+        err(path, "city.buildings.power_lines must be true or false")
+
+
 def check_houses(path: Path, houses, city: dict, items: dict) -> None:
     """Someone else's homes: one in each of these blocks of the grid, locked, some with an
     alarm, and something worth taking inside."""
@@ -253,7 +282,8 @@ def main() -> int:
         if region.get("driving_side") not in ("left", "right"):
             err(path, "driving_side must be 'left' or 'right'")
         buildings = region.get("city", {}).get("buildings", {})
-        colors = list(buildings.get("wall_colors", [])) + region.get("npc_colors", []) + region.get("npc_skins", [])
+        check_building_looks(path, buildings)
+        colors = list(buildings.get("wall_colors", [])) + list(buildings.get("trim_colors", [])) + region.get("npc_colors", []) + region.get("npc_skins", [])
         colors += [c for c in buildings.get("awning_colors", []) if c != "stripe"]
         for pair in buildings.get("sign_colors", []):
             if not (isinstance(pair, list) and len(pair) == 2):

@@ -48,17 +48,17 @@
 			"curb": "plain",
 			"service_drops": 0,
 			"wall_colors": [
-				"brick",
+				"wall_pink",
 				"wall_cream",
-				"wall_sand",
-				"wall_white",
-				"wall_grey",
-				"wall_sky",
 				"wall_mint",
+				"wall_white",
+				"wall_sky",
 				"wall_salmon",
-				"wall_terracotta",
-				"navy",
-				"teal_dark"
+				"wall_yellow",
+				"wall_sand",
+				"wall_teal",
+				"brick",
+				"wall_terracotta"
 			],
 			"awning_colors": [
 				"awning_blue",
@@ -121,7 +121,53 @@
 				"RECORDS",
 				"SHOE REPAIR",
 				"ARCADE"
-			]
+			],
+			"trim_colors": [
+				"wall_white",
+				"wall_white",
+				"wall_cream",
+				"teal_dark",
+				"wall_salmon"
+			],
+			"facades": [
+				"deco",
+				"deco",
+				"arcade",
+				"loft",
+				"modern"
+			],
+			"towers": [
+				"balconies",
+				"balconies",
+				"stepped",
+				"piers"
+			],
+			"side_walls": [
+				"windows",
+				"mural",
+				"creeper",
+				"bands"
+			],
+			"neon_colors": [
+				"#ff4fa8",
+				"#2fe6e0",
+				"#ffb13d",
+				"#a86bff"
+			],
+			"street_trees": [
+				"palm",
+				"palm",
+				"palm",
+				"shade"
+			],
+			"street_furniture": [
+				"bench",
+				"planter",
+				"planter",
+				"hydrant",
+				"shelter"
+			],
+			"power_lines": false
 		},
 		"landmarks": [
 			{

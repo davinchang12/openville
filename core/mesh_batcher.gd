@@ -1,15 +1,95 @@
 extends RefCounted
 ## Merges many primitive parts into one mesh with one surface per material.
-## A whole city block (thousands of parts) becomes one node and a few dozen draw calls.
+## A whole city block (thousands of parts) becomes one node and a few draw calls.
 ##
 ## Parts are "unit" primitives (1 m box, 1 m diameter cylinder/sphere...) placed with a
 ## transform whose basis carries the size. Materials use world-space triplanar mapping,
 ## so the merged mesh needs only positions and normals.
+##
+## A street is colorful, and a material for each color is a draw call for each: put() keeps
+## the color in the vertices instead, so everything made of the same stuff is one surface
+## however many colors it has. What it glows with at night (a window, a lamp, neon) is kept
+## there too. And each part goes in the layers it is needed in:
+##   MAIN   seen up to the range given to build_with_far()
+##   FINE   small things, only drawn close by (FINE_RANGE)
+##   FAR    what stands in for MAIN from further away
+##   SHADE  the big masses, drawn only into the shadow map (nothing else casts a shadow)
+
+const MAIN := 0
+const FINE := 1
+const FAR := 2
+const SHADE := 3
+## Measured to the middle of the batch, so a block's near side is about 20 m less.
+const FINE_RANGE := 85.0
 
 static var _unit: Dictionary = {}
 
-var _surfaces: Dictionary = {}  # Material -> {"v": Array[PackedVector3Array], "n": [...]}
+var _surfaces: Dictionary = {}  # Material -> {"v": Array[PackedVector3Array], "n": [...]}, of MAIN
+var _layers: Array[Dictionary] = [_surfaces, {}, {}, {}]
 var part_count := 0
+
+
+## What a part is made of, as far as drawing it goes. Kinds that look alike share one.
+const STUFF := {
+	"concrete": "paint", "sign": "paint", "wood": "paint", "cloth": "paint", "rubber": "paint",
+	"dark": "paint", "skin": "paint", "metal": "plastic", "glass": "window",
+}
+static var _stuff: Dictionary = {}
+
+## The one material of a kind, colored by its vertices. It is a material of Materials' own
+## (so windows and lamps come on at night with all the others), asked for by a color nobody
+## else asks for.
+static func stuff(kind: String) -> StandardMaterial3D:
+	kind = STUFF.get(kind, kind)
+	if not _stuff.has(kind):
+		var m := Materials.get_material(Color("fdfeff"), kind)
+		m.albedo_color = Color.WHITE
+		m.vertex_color_use_as_albedo = true
+		m.vertex_color_is_srgb = true
+		if kind == "foliage":
+			m.cull_mode = BaseMaterial3D.CULL_DISABLED  # (a frond is one leaf thick)
+		if kind in ["window", "light"]:
+			m.emission = Color.WHITE
+			m.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+			m.emission_texture = _glow_chart()
+			m.emission_on_uv2 = true
+		_stuff[kind] = m
+	return _stuff[kind]
+
+
+## Every color a part can glow with, 16 steps of each of red, green and blue: a part's
+## second UV says which (glow_at()).
+static func _glow_chart() -> ImageTexture:
+	var image := Image.create(64, 64, false, Image.FORMAT_RGB8)
+	for i in 4096:
+		image.set_pixel(i % 64, i / 64, Color((i % 16) / 15.0, (i / 16 % 16) / 15.0, (i / 256) / 15.0))
+	return ImageTexture.create_from_image(image)
+
+
+static func glow_at(color: Color) -> Vector2:
+	var i := roundi(color.r * 15.0) + roundi(color.g * 15.0) * 16 + roundi(color.b * 15.0) * 256
+	return Vector2((i % 64 + 0.5) / 64.0, (i / 64 + 0.5) / 64.0)
+
+
+## A shape ([vertices, normals] or [vertices, normals, colors]) of a kind and a color in one
+## of the layers. glow: what it shines with at night, for a "window" or a "light".
+func put(shape: Array, xform: Transform3D, color: Color, kind: String, layer := MAIN, glow := Color.BLACK) -> void:
+	var material: Material = stuff(kind)
+	var surfaces := _layers[layer]
+	if not surfaces.has(material):
+		surfaces[material] = {"v": [], "n": [], "size": PackedFloat32Array(), "c": [], "glow": PackedVector2Array()}
+	var surface: Dictionary = surfaces[material]
+	surface["v"].append(xform * (shape[0] as PackedVector3Array))
+	surface["n"].append(Transform3D(xform.basis.inverse().transposed(), Vector3.ZERO) * (shape[1] as PackedVector3Array))
+	if shape.size() > 2:
+		surface["c"].append(shape[2])
+	else:
+		var colors := PackedColorArray()
+		colors.resize(shape[0].size())
+		colors.fill(color)
+		surface["c"].append(colors)
+	surface["glow"].append(glow_at(glow))
+	part_count += 1
 
 
 static func unit_arrays(type: String) -> Array:
@@ -87,26 +167,43 @@ func is_empty() -> bool:
 const MAX_SURFACES := 256
 
 
-func build(node_name := "Batch") -> MeshInstance3D:
+func build(node_name := "Batch", layer := MAIN) -> MeshInstance3D:
 	var instance: MeshInstance3D = null
 	var mesh := ArrayMesh.new()
-	for material in _surfaces:
+	for material in _layers[layer]:
 		if mesh.get_surface_count() == MAX_SURFACES:
 			instance = _attach(instance, mesh, node_name)
 			mesh = ArrayMesh.new()
-		var verts := PackedVector3Array()
-		var normals := PackedVector3Array()
-		for chunk in _surfaces[material]["v"]:
-			verts.append_array(chunk)
-		for chunk in _surfaces[material]["n"]:
-			normals.append_array(chunk)
-		var arrays := []
-		arrays.resize(Mesh.ARRAY_MAX)
-		arrays[Mesh.ARRAY_VERTEX] = verts
-		arrays[Mesh.ARRAY_NORMAL] = normals
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _arrays(_layers[layer][material], material))
 		mesh.surface_set_material(mesh.get_surface_count() - 1, material)
 	return _attach(instance, mesh, node_name)
+
+
+static func _arrays(surface: Dictionary, material: Material) -> Array:
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	for chunk in surface["v"]:
+		verts.append_array(chunk)
+	for chunk in surface["n"]:
+		normals.append_array(chunk)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	if surface.has("c"):
+		var colors := PackedColorArray()
+		for chunk in surface["c"]:
+			colors.append_array(chunk)
+		arrays[Mesh.ARRAY_COLOR] = colors
+		if material is StandardMaterial3D and material.emission_on_uv2:
+			var glows := PackedVector2Array()
+			for i in surface["c"].size():
+				var one := PackedVector2Array()
+				one.resize(surface["c"][i].size())
+				one.fill(surface["glow"][i])
+				glows.append_array(one)
+			arrays[Mesh.ARRAY_TEX_UV2] = glows
+	return arrays
 
 
 ## The first mesh becomes the batch's node; any further mesh is a child of it.
@@ -127,6 +224,8 @@ static func _attach(instance: MeshInstance3D, mesh: ArrayMesh, node_name: String
 const FAR_MIN_SIZE := 2.0
 
 func build_far(node_name := "BatchFar") -> MeshInstance3D:
+	if not _layers[FAR].is_empty():
+		return build(node_name, FAR)
 	var verts := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
@@ -158,21 +257,40 @@ func build_far(node_name := "BatchFar") -> MeshInstance3D:
 	return instance
 
 
-## A detailed mesh up close and the one-surface stand-in beyond `detail_range` meters.
+## A detailed mesh up close and the plain stand-in beyond `detail_range` meters; with the
+## small things in FINE only close by, and shadows cast by SHADE alone when it has anything.
 func build_with_far(node_name: String, detail_range: float) -> Node3D:
 	var root := Node3D.new()
 	root.name = node_name
 	var near := build("Detail")
-	for part in [near] + near.get_children():
-		part.visibility_range_end = detail_range
-		part.visibility_range_end_margin = 20.0
+	_range(near, detail_range)
 	root.add_child(near)
+	if not _layers[FINE].is_empty():
+		var fine := build("Fine", FINE)
+		fine.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_range(fine, FINE_RANGE)
+		root.add_child(fine)
+	if not _layers[SHADE].is_empty():
+		for part in [near] + near.get_children():
+			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var shade := build("Shade", SHADE)
+		shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		_range(shade, detail_range)
+		root.add_child(shade)
 	var far := build_far("Far")
 	far.visibility_range_begin = detail_range
-	far.visibility_range_begin_margin = 20.0
+	far.visibility_range_begin_margin = RANGE_MARGIN
 	far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(far)
 	return root
+
+
+const RANGE_MARGIN := 10.0
+
+static func _range(node: MeshInstance3D, end: float) -> void:
+	for part in [node] + node.get_children():
+		part.visibility_range_end = end
+		part.visibility_range_end_margin = RANGE_MARGIN
 
 
 static var _shared_far_material: StandardMaterial3D
