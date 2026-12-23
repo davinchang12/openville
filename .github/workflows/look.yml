@@ -1,0 +1,75 @@
+name: Look
+
+# Pictures of the game drawn on a machine with no graphics card, for a branch and for main:
+# the artifact "look" has both, the run's summary has what drawing each one takes. "low" is
+# what phones and browsers get (WebGL 2's renderer), "high" what a laptop gets.
+
+on:
+  pull_request:
+    paths: ["core/**", "content/**", "scenes/**", "project.godot", "tests/look.*", "tools/compare_looks.py", ".github/workflows/look.yml"]
+  push:
+    branches: ["look/**"]
+  workflow_dispatch:
+
+concurrency:
+  group: look-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  look:
+    name: Pictures (${{ matrix.tier }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - tier: low
+            args: --rendering-method gl_compatibility --rendering-driver opengl3
+            quality: low
+          - tier: high
+            args: --rendering-method forward_plus --rendering-driver vulkan
+            quality: high
+    env:
+      GODOT_VERSION: 4.7.2-stable
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: branch
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: base
+      - name: Software renderers and a screen that is not there
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq xvfb libgl1-mesa-dri libglx-mesa0 mesa-vulkan-drivers libxcursor1 libxinerama1 libxrandr2 libxi6 libxkbcommon0 libfontconfig1 libasound2t64 > /dev/null
+      - name: Download Godot
+        run: |
+          curl -sSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          unzip -q godot.zip && mv "Godot_v${GODOT_VERSION}_linux.x86_64" godot
+      - name: Scripts parse
+        if: matrix.tier == 'low'
+        run: cd branch && GODOT=../godot sh tools/check_scripts.sh
+      - name: Draw
+        run: |
+          # The same pictures are taken of both, by the branch's own script.
+          cp branch/tests/look.gd branch/tests/look.tscn base/tests/
+          for side in base branch; do
+            ./godot --headless --path $side --import > /dev/null 2>&1 || true
+            mkdir -p look/$side
+            timeout 600 xvfb-run -a -s "-screen 0 1280x720x24" \
+              ./godot --path $side ${{ matrix.args }} --audio-driver Dummy --fixed-fps 60 \
+              res://tests/look.tscn -- --quality=${{ matrix.quality }} --out="$PWD/look/$side" > look/$side.log 2>&1 \
+              || echo "::warning::$side stopped with $?"
+            tail -n 40 look/$side.log
+          done
+      - name: What drawing them takes
+        run: |
+          { echo "### ${{ matrix.tier }}"; python3 branch/tools/compare_looks.py look/base.log look/branch.log; } | tee -a "$GITHUB_STEP_SUMMARY"
+          ! grep -m 5 "SCRIPT ERROR" look/branch.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: look-${{ matrix.tier }}
+          path: look
