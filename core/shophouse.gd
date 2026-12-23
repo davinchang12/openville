@@ -54,6 +54,7 @@ const TILE := Color("b9623f")
 ## times over: brighter than this and every one burns out to the same cream.)
 const LIT := [Color("cca56e"), Color("c2965a"), Color("b37f45"), Color("d0b283"), Color("8f9fbe")]
 const DARK_ROOM := Color("0a0a12")
+const FRUIT := [Color("e2813a"), Color("d8b23c"), Color("7fa648"), Color("c4473c"), Color("b9c46a")]
 const GOODS := [Color("d8695b"), Color("e9b45f"), Color("f1e3c6"), Color("6fa8a0"), Color("4f7ca3"), Color("8b5d7c"), Color("a9b97a"), Color("c98f6b")]
 
 var kit: RefCounted
@@ -390,7 +391,10 @@ func _roof(round_up: float) -> void:
 			place.call(Vector3(0.16, 0.3, DEPTH), Vector3(x, h + 0.15, DEPTH * 0.5), wall)
 	place.call(Vector3(width, 0.3, 0.16), Vector3(0, h + 0.15, DEPTH - 0.08), wall)
 	# The stairs up, the machines, and on some a place to sit.
-	place.call(Vector3(2.0, 2.1, 2.4), Vector3(half * 0.4 * (1.0 if own.randf() < 0.5 else -1.0), h + 1.05, DEPTH - 1.6), wall.lightened(0.1))
+	var stairs := Vector3(half * 0.4 * (1.0 if own.randf() < 0.5 else -1.0), h, DEPTH - 1.6)
+	place.call(Vector3(2.0, 2.1, 2.4), stairs + Vector3(0, 1.05, 0), wall.lerp(roof, 0.55))
+	place.call(Vector3(2.3, 0.14, 2.75), stairs + Vector3(0, 2.17, 0), trim)
+	place.call(Vector3(0.85, 1.8, 0.04), stairs + Vector3(-0.35, 0.95, -1.21), accent, "paint", FINE)
 	for k in own.randi_range(0, 2):
 		var at := Vector3(own.randf_range(-half + 0.9, half - 0.9), h, own.randf_range(6.0, 8.6))
 		place.call(Vector3(1.1, 0.75, 0.9), at + Vector3(0, 0.42, 0), Color("bfc3c4"), "plastic")
@@ -567,12 +571,15 @@ func _open_front(hole: Dictionary) -> void:
 	ground.pane(x0, x1, 0.0, hole["y1"], -PANE, Color("3a322b"), "light", MAIN, Color("5c4526"))
 	ground.box(x0, x1, 2.12, 2.18, -0.22, -PANE, Color("fff3c4"), "light", MAIN, Color("fff3c4"))
 	_shutter(hole, 2.2)
-	var level := own.randf_range(0.9, 1.3)
-	ground.box(x0 + 0.1, x1 - 0.1, level, level + 0.05, -0.28, -PANE, Color("8a6f52"), "paint", FINE)
-	for k in int((x1 - x0) / 0.45):
-		var tall := own.randf_range(0.2, 0.45)
-		var x := x0 + 0.3 + k * 0.45
-		ground.box(x - 0.16, x + 0.16, level + 0.05, level + 0.05 + tall, -0.25, -PANE - 0.02, Color.from_hsv(own.randf(), 0.6, 0.85), "plastic", FINE)
+	# Two shelves of jars, tins and packets.
+	for level: float in [1.0, 1.56]:
+		ground.box(x0 + 0.1, x1 - 0.1, level, level + 0.05, -0.28, -PANE, Color("8a6f52"), "paint", FINE)
+		var x := x0 + 0.26
+		while x < x1 - 0.2:
+			var tall := own.randf_range(0.18, 0.4)
+			var wide := own.randf_range(0.16, 0.26)
+			kit.put(kit.unit("box" if own.randf() < 0.55 else "drum"), ground.at(x, level + 0.05 + tall * 0.5, -0.19) * Transform3D(Basis.from_scale(Vector3(wide, tall, 0.14)), Vector3.ZERO), choose(GOODS), "plastic", FINE)
+			x += wide + own.randf_range(0.03, 0.14)
 	for crate: Array in dice["crates"]:
 		var x := _front(ground, clampf(crate[0] + half, 0.8, width - 0.8))
 		if x - 0.45 < x0 or x + 0.45 > x1:
@@ -580,7 +587,7 @@ func _open_front(hole: Dictionary) -> void:
 		var tall := minf(crate[1], 0.85)
 		ground.box(x - 0.45, x + 0.45, 0.0, tall, -0.3, -PANE, Color("7d6951"), "wood", FINE)
 		for j in 3:
-			kit.put(kit.unit("ball"), ground.at(x - 0.28 + j * 0.28, tall + 0.06, -0.2) * Transform3D(Basis.from_scale(Vector3(0.24, 0.2, 0.22)), Vector3.ZERO), crate[2][j], "plastic", FINE)
+			kit.put(kit.unit("ball"), ground.at(x - 0.28 + j * 0.28, tall + 0.06, -0.2) * Transform3D(Basis.from_scale(Vector3(0.24, 0.2, 0.22)), Vector3.ZERO), choose(FRUIT), "plastic", FINE)
 
 
 func _shutter(hole: Dictionary, from_y: float) -> void:
