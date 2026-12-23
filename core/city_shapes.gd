@@ -377,33 +377,49 @@ static func crown(seed_value: int, dark: Color, light: Color) -> Array:
 
 
 ## Leaves climbing a wall behind them (at z = 0), one wide and one high from the ground up:
-## wide below, wandering and thinning toward the top, with nothing on the wall's side.
+## a few stems that wander and part, with single leaves over a ragged darker mat. Stretched
+## to about 5 by 8 meters on a wall, a leaf is a hand or two across.
 static func ivy(seed_value: int, dark: Color, light: Color) -> Array:
-	const CLUMPS := 13
+	const ROWS := 9
+	const LEAVES := 190
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
-	var unit := ball(7, 4)
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
 	var c := PackedColorArray()
-	var x := 0.0
-	for k in CLUMPS:
-		var up := float(k) / (CLUMPS - 1)
-		var spread := lerpf(0.34, 0.05, up)
-		if k % 2 == 0:
-			x += rng.randf_range(-0.07, 0.07)
-		var middle := Vector3(x + rng.randf_range(-1.0, 1.0) * spread, lerpf(0.06, 0.93, up), 0)
-		var wide := lerpf(0.42, 0.13, up) * rng.randf_range(0.8, 1.2)
-		var size := Vector3(wide, rng.randf_range(0.15, 0.24), rng.randf_range(0.6, 1.0))
-		var tone := rng.randf_range(0.15, 0.6)
-		for i in range(0, unit[0].size(), 3):
-			if unit[0][i].z + unit[0][i + 1].z + unit[0][i + 2].z > 0.2:
-				continue
-			for j in range(i, i + 3):
-				var p: Vector3 = unit[0][j]
-				v.append(middle + p * size)
-				n.append(unit[1][j])
-				c.append(dark.lerp(light, clampf(tone + p.y * 0.7, 0.0, 1.0)))
+	var piece := func(corners: Array, out: Vector3, color: Color) -> void:
+		for i in range(2, corners.size()):
+			for p: Vector3 in [corners[0], corners[i - 1], corners[i]]:
+				v.append(p)
+				n.append(out)
+				c.append(color)
+	# Its edges, left and right, row by row.
+	var left := PackedFloat32Array()
+	var right := PackedFloat32Array()
+	var middle := 0.0
+	for k in ROWS + 1:
+		var spread := lerpf(0.4, 0.04, pow(float(k) / ROWS, 0.7))
+		middle += rng.randf_range(-0.06, 0.06)
+		left.append(middle - spread * rng.randf_range(0.55, 1.25))
+		right.append(middle + spread * rng.randf_range(0.55, 1.25))
+	for k in ROWS:
+		var y0 := float(k) / ROWS
+		var y1 := float(k + 1) / ROWS
+		# (Clockwise as seen from the street, which looks along +z.)
+		piece.call([Vector3(right[k] * 0.8, y0, -0.05), Vector3(right[k + 1] * 0.8, y1, -0.05), Vector3(left[k + 1] * 0.8, y1, -0.05), Vector3(left[k] * 0.8, y0, -0.05)], Vector3.FORWARD, dark.darkened(0.15))
+	for k in LEAVES:
+		var up := pow(rng.randf(), 1.35) * 0.99
+		var row := int(up * ROWS)
+		var part := up * ROWS - row
+		var x := lerpf(lerpf(left[row], left[row + 1], part), lerpf(right[row], right[row + 1], part), rng.randf_range(-0.12, 1.12))
+		var turn := rng.randf_range(-0.9, 0.9)
+		var size := rng.randf_range(0.7, 1.25)
+		var place := func(along: float, across: float, out: float) -> Vector3:
+			# Pointing down, more or less, and standing off the wall at the tip.
+			return Vector3(x + (across * cos(turn) + along * sin(turn)) * 0.085 * size, up + (across * sin(turn) - along * cos(turn)) * 0.06 * size, out)
+		var lift := rng.randf_range(-0.3, -0.12)
+		var tilt := Vector3(rng.randf_range(-0.5, 0.5), rng.randf_range(0.1, 0.7), -1.0).normalized()
+		piece.call([place.call(-0.45, 0.0, lift), place.call(0.05, -0.5, lift), place.call(0.62, 0.0, lift - 0.25), place.call(0.05, 0.5, lift)], tilt, dark.lerp(light, rng.randf_range(0.2, 1.0)))
 	return [v, n, c]
 
 
