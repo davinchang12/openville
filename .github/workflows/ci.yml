@@ -31,3 +31,21 @@ jobs:
         # Godot can hang on a script error instead of exiting: fail after 15 minutes.
         timeout-minutes: 15
         run: ./godot --headless --path . res://tests/test_runner.tscn
+
+  parts:
+    name: Parts
+    runs-on: ubuntu-latest
+    env:
+      GODOT_VERSION: 4.7.2-stable
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download Godot
+        run: |
+          curl -sSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          unzip -q godot.zip
+          mv "Godot_v${GODOT_VERSION}_linux.x86_64" godot
+      - name: Scripts parse
+        run: GODOT=./godot sh tools/check_scripts.sh
+      - name: Run each part's checks
+        timeout-minutes: 10
+        run: ./godot --headless --path . res://tests/parts.tscn

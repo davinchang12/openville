@@ -62,12 +62,17 @@ static func unit_arrays(type: String) -> Array:
 
 
 func add(type: String, xform: Transform3D, material: Material) -> void:
-	var unit := unit_arrays(type)
+	add_shape(unit_arrays(type), xform, material, (xform.basis.x + xform.basis.y + xform.basis.z).length())
+
+
+## Any shape of core/shapes.gd ([vertices, normals], three to a triangle), at its own size.
+## `across`: how big it is (m); from afar only parts of FAR_MIN_SIZE and up are drawn.
+func add_shape(unit: Array, xform: Transform3D, material: Material, across: float) -> void:
 	if not _surfaces.has(material):
 		_surfaces[material] = {"v": [], "n": [], "size": PackedFloat32Array()}
 	var surface: Dictionary = _surfaces[material]
 	surface["v"].append(xform * (unit[0] as PackedVector3Array))
-	surface["size"].append((xform.basis.x + xform.basis.y + xform.basis.z).length())
+	surface["size"].append(across)
 	var normal_xform := Transform3D(xform.basis.inverse().transposed(), Vector3.ZERO)
 	surface["n"].append(normal_xform * (unit[1] as PackedVector3Array))
 	part_count += 1
