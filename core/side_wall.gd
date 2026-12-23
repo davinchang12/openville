@@ -79,7 +79,7 @@ static func _creeper(face: Facade, y0: float, y1: float, own: RandomNumberGenera
 
 
 static func _shape(face: Facade, points: PackedVector2Array, z: float, color: Color) -> void:
-	var skin := CityShapes.Skin.new()
+	var skin := CityShapes.Sheet.new()
 	var parts := Geometry2D.triangulate_polygon(points)
 	for i in range(0, parts.size(), 3):
 		var corner: Array[Vector3] = []

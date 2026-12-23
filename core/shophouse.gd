@@ -316,7 +316,7 @@ func _balcony(y: float, x: float, wide: float, storey: Dictionary) -> void:
 
 
 static func _apron(line: PackedVector2Array, y0: float, y1: float) -> Array:
-	var skin := CityShapes.Skin.new()
+	var skin := CityShapes.Sheet.new()
 	for i in line.size() - 1:
 		var a := line[i]
 		var b := line[i + 1]

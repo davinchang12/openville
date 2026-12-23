@@ -99,7 +99,7 @@ static func unit(what: String) -> Array:
 				return [laid * (flat[0] as PackedVector3Array), laid * (flat[1] as PackedVector3Array)])
 		"disc":
 			return CityShapes.keep(["disc"], func() -> Array:
-				var skin := CityShapes.Skin.new()
+				var skin := CityShapes.Sheet.new()
 				for k in 10:
 					var a := Vector2.from_angle(TAU * k / 10.0) * 0.5
 					var b := Vector2.from_angle(TAU * (k + 1) / 10.0) * 0.5

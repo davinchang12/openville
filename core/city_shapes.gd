@@ -19,7 +19,7 @@ static func keep(key: Array, make: Callable) -> Array:
 
 ## Collects triangles. Quads may be given in either direction: their normals say which
 ## side is out.
-class Skin:
+class Sheet:
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
 	var c := PackedColorArray()
@@ -77,7 +77,7 @@ static func circle(diameter: float, sides: int) -> Array:
 
 ## A plan pulled up from y0 to y1.
 static func extrude(outline: Array, y0: float, y1: float, top := true, bottom := false) -> Array:
-	var skin := Skin.new()
+	var skin := Sheet.new()
 	var points: PackedVector2Array = outline[0]
 	var normals: PackedVector2Array = outline[1]
 	for i in points.size():
@@ -99,7 +99,7 @@ static func extrude(outline: Array, y0: float, y1: float, top := true, bottom :=
 ## The strip between a plan and the same plan `inset` further in, at height y (the top of a
 ## kerb), and its outer side down to y0. stripes: colors in turn, one for each step round.
 static func rim(outline: Array, inset: float, y0: float, y1: float, stripes: Array) -> Array:
-	var skin := Skin.new()
+	var skin := Sheet.new()
 	var points: PackedVector2Array = outline[0]
 	var normals: PackedVector2Array = outline[1]
 	var step := 0
@@ -154,8 +154,8 @@ static func wall(x0: float, x1: float, y0: float, y1: float, openings: Array, de
 		for k in steps + 1:
 			xs.append(lerpf(hole["x0"], hole["x1"], float(k) / steps))
 	xs.sort()
-	var face := Skin.new()
-	var sides := Skin.new()
+	var face := Sheet.new()
+	var sides := Sheet.new()
 	var out: Array[Vector3] = [Vector3.FORWARD, Vector3.FORWARD, Vector3.FORWARD, Vector3.FORWARD]
 	for k in xs.size() - 1:
 		var a := xs[k]
@@ -199,7 +199,7 @@ static func _arch(hole: Dictionary, x: float) -> float:
 ## the wall, drawn along x through `xs` (its two ends, and between them any places to divide
 ## it). smooth: round rather than edged. stripes: colors in turn, one for each division.
 static func sweep(profile: PackedVector2Array, xs: PackedFloat32Array, smooth := false, stripes := []) -> Array:
-	var skin := Skin.new()
+	var skin := Sheet.new()
 	var facing := PackedVector2Array()
 	for i in profile.size() - 1:
 		var d := profile[i + 1] - profile[i]
@@ -261,7 +261,7 @@ static func bent(x: float, from: float, radius: float) -> Transform3D:
 
 ## A bar through `points`, `radii` thick at each (or the one radius all along).
 static func tube(points: PackedVector3Array, radii: PackedFloat32Array, sides := 3, cap := false) -> Array:
-	var skin := Skin.new()
+	var skin := Sheet.new()
 	var rings: Array[PackedVector3Array] = []
 	var outs: Array[PackedVector3Array] = []
 	for i in points.size():
@@ -322,7 +322,7 @@ static func at_height(line: PackedVector2Array, y: float) -> PackedVector3Array:
 
 ## A ball of diameter 1.
 static func ball(around := 10, down := 6) -> Array:
-	var skin := Skin.new()
+	var skin := Sheet.new()
 	for j in down:
 		for i in around:
 			var p: Array[Vector3] = []
@@ -340,7 +340,7 @@ static func ball(around := 10, down := 6) -> Array:
 	return skin.shape()
 
 
-static func _smooth_triangle(skin: Skin, a: Vector3, b: Vector3, d: Vector3, na: Vector3, nb: Vector3, nd: Vector3) -> void:
+static func _smooth_triangle(skin: Sheet, a: Vector3, b: Vector3, d: Vector3, na: Vector3, nb: Vector3, nd: Vector3) -> void:
 	var flip := (d - a).cross(b - a).dot(na + nb + nd) < 0.0
 	skin.v.append_array([a, d, b] if flip else [a, b, d])
 	skin.n.append_array([na, nd, nb] if flip else [na, nb, nd])
@@ -383,7 +383,7 @@ static func fronds(seed_value: int, dark: Color, light: Color) -> Array:
 	const LEAFLETS := 9
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
-	var skin := Skin.new()
+	var skin := Sheet.new()
 	for f in COUNT:
 		var angle := TAU * (f * 0.382 + rng.randf_range(-0.03, 0.03))
 		var out := Vector3(cos(angle), 0, sin(angle))
