@@ -333,7 +333,7 @@ static func _turned(out: Array, line: Array, count: int, finish: Array) -> void:
 			var face := PackedVector3Array()
 			for corner in [[k, i], [k, i + 1], [k + 1, i + 1], [k + 1, i]]:
 				var at: Vector2 = line[corner[0]]
-				var angle := TAU * corner[1] / count
+				var angle: float = TAU * corner[1] / count
 				face.append(Vector3(at.x, at.y * sin(angle), at.y * cos(angle)))
 			Shapes.keep_face(faces, face)
 	_append(out, faces, finish)
