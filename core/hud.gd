@@ -60,8 +60,7 @@ func _ready() -> void:
 	# (On a phone or in a browser, sizes are what they are to the finger, not to the
 	# screen's dots: 390 of them from top to bottom of a 6-inch phone, not 1170.)
 	if OS.has_feature("mobile") or OS.has_feature("web"):
-		var short_side := minf(get_window().size.x, get_window().size.y)
-		get_window().content_scale_factor = clampf(DisplayServer.screen_get_scale(), 1.0, maxf(short_side / SHORTEST, 1.0))
+		get_window().content_scale_factor = scale_for(get_window().size, DisplayServer.screen_get_scale())
 
 	var root := Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -155,6 +154,12 @@ func _ready() -> void:
 	GameState.notice.connect(show_notice)
 	root.resized.connect(_place)
 	_place()
+
+
+## How many of a screen's dots go to one of the HUD's, for a screen that says it has
+## `dots` to the point: as it says, but never so many that the HUD has no room.
+static func scale_for(screen: Vector2, dots: float) -> float:
+	return clampf(dots, 1.0, maxf(minf(screen.x, screen.y) / SHORTEST, 1.0))
 
 
 ## Text that stands on the game.

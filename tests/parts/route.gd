@@ -387,6 +387,27 @@ func _fits_the_screen() -> void:
 				if not all.encloses(touch._button_rect(i)):
 					bad.append("%s off the screen" % touch.BUTTONS[i]["action"])
 		_t.check(bad.is_empty(), "at %d by %d the minimap, the phone and every button are on the screen and clear of each other %s" % [screen.x, screen.y, bad])
+	# A real phone's screen, three dots to the point: laid out as at 844 by 390, and a tap
+	# lands where the finger is.
+	var window: Window = _t.get_tree().root
+	var dots := Vector2i(2532, 1170)
+	window.size = dots
+	window.content_scale_factor = _main.hud.scale_for(dots, 3.0)
+	await _seen()
+	_main.phone._show("map")
+	for k in 15:
+		await _seen()
+	var map: Control = _main.phone.map
+	var spot: Vector2 = map.get_global_rect().position + map.size * 0.5
+	var meant: Vector2 = map.to_world(map.size * 0.5)
+	_touch(0, spot * 3.0, true)
+	_touch(0, spot * 3.0, false)
+	await _seen()
+	_t.check(touch.get_viewport_rect().size == Vector2(844, 390) and _route.waypoint != Vector3.INF and Vector2(_route.waypoint.x, _route.waypoint.z).distance_to(meant) < 3.0,
+			"on a phone of 2532 by 1170 dots everything is as big as at 844 by 390, and a tap marks what is under the finger (%s)" % touch.get_viewport_rect().size)
+	_t.check(_main.hud.scale_for(Vector2(1280, 720), 3.0) == 2.0 and _main.hud.scale_for(Vector2(1920, 1080), 1.0) == 1.0, "a small screen that says it has three dots to the point still has room for the HUD")
+	window.content_scale_factor = 1.0
+	_route.mark(Vector3.INF)
 	_main.phone.toggle()
 	touch.visible = was
 	_t.get_tree().root.size = Vector2i(1280, 720)
