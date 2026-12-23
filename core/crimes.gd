@@ -1,0 +1,28 @@
+extends RefCounted
+## What is a crime, and who minds: one line each.
+##   heat      what it adds to the wanted level once the police know (core/wanted.gd)
+##   reported  from how far off a bystander who sees it is alarmed: they get clear and
+##             phone it in (m). 0: only an officer who sees it minds.
+##   heard     from how far off an officer hears it without seeing it (m)
+##   words     what a caller says of it and what the radio makes of it ("call_...",
+##             which only what is reported needs, and "radio_..." in content/ui/strings.json)
+## An officer who sees any of them (Wanted.sees) knows at once.
+
+const TABLE := {
+	"assault": {"heat": 1.0, "reported": 20.0, "heard": 0.0, "words": "assault"},
+	"assault_cop": {"heat": 2.0, "reported": 20.0, "heard": 0.0, "words": "assault"},
+	"carjack": {"heat": 1.0, "reported": 20.0, "heard": 0.0, "words": "car_theft"},
+	"carjack_cop": {"heat": 3.0, "reported": 20.0, "heard": 0.0, "words": "car_theft"},
+	"car_theft": {"heat": 1.0, "reported": 20.0, "heard": 0.0, "words": "car_theft"},
+	"run_over": {"heat": 1.0, "reported": 20.0, "heard": 0.0, "words": "run_over"},
+	"run_over_cop": {"heat": 3.0, "reported": 20.0, "heard": 0.0, "words": "run_over"},
+	"hit_and_run": {"heat": 1.0, "reported": 20.0, "heard": 0.0, "words": "hit_and_run"},
+	"break_in": {"heat": 1.0, "reported": 20.0, "heard": 0.0, "words": "break_in"},
+	"car_alarm": {"heat": 1.0, "reported": 20.0, "heard": 50.0, "words": "break_in"},
+	"house_alarm": {"heat": 1.0, "reported": 20.0, "heard": 50.0, "words": "break_in"},
+	"damage": {"heat": 0.5, "reported": 20.0, "heard": 0.0, "words": "damage"},
+	"speeding": {"heat": 0.5, "reported": 0.0, "heard": 0.0, "words": "driving"},
+	"red_light": {"heat": 0.5, "reported": 0.0, "heard": 0.0, "words": "driving"},
+}
+## Driving into a car, a bin or a sign this fast (m/s) is damage; slower, it is a bump.
+const RAM_FROM := 6.0

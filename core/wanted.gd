@@ -8,20 +8,16 @@ extends Node
 ##
 ## Officers see by a cone (SIGHT): in front of them, as far as the light and the weather
 ## let them (`cone`), with nothing solid in between; and anyone right beside them (NEAR),
-## whichever way they face. A crime counts when an officer sees it that way, or a
-## pedestrian close by does (and calls it in).
+## whichever way they face.
+##
+## A crime (core/crimes.gd) counts once the police know of it: at once when an officer
+## sees or hears it, and otherwise when a bystander who saw it has got clear and phoned it
+## in (Person.witness), which you can stop. Nobody saw it: it never happened.
 
 signal stars_changed(stars: int)
 
-## Heat per crime the police hear about.
-const CRIME_HEAT := {
-	"assault": 1.0, "assault_cop": 2.0, "carjack": 1.0, "carjack_cop": 3.0,
-	"run_over": 1.0, "run_over_cop": 3.0, "break_in": 1.0, "car_alarm": 1.0,
-	"house_alarm": 1.0,
-}
-## Crimes that are heard, not only seen: by an officer this far away (m), whether or not
-## they can see it.
-const HEARD := {"car_alarm": 50.0, "house_alarm": 50.0}
+const Crimes := preload("res://core/crimes.gd")
+
 ## Heat needed for each star.
 const STAR_HEAT := [1.0, 3.0, 6.0, 10.0, 15.0]
 ## Seconds out of sight before the police give up, per star.
@@ -45,6 +41,22 @@ const SEARCH_FROM := 10.0
 const SEARCH_GROWS := 2.0
 const SEARCH_MOST := 60.0
 const WITNESS_RANGE := 20.0
+## How many of those who saw a crime phone it in: the nearest few. (Everyone else leaves
+## it to them, and to stop the call you need not stop the whole street.)
+const CALLERS := 2
+## Heat short of a star is forgotten, this much a second (half a star's worth in 50 s).
+const COOLS := 0.01
+## You ran someone over: this far away (m) within this long (s), you left them there. (Not
+## before they could be up again to say so.)
+const LEFT_BEHIND := 40.0
+const LEFT_AFTER := 6.0
+const STAYED := 30.0
+## Speeding is going this many times as fast as the fastest traffic there does, in front of
+## an officer; and how long (s) before they would hold it against you again.
+const OVER_TRAFFIC := 1.5
+const SPEEDING_AGAIN := 20.0
+## Seconds from the police knowing something to the radio saying it.
+const RADIO_AFTER := 1.0
 const CHECK_EVERY := 0.25
 ## Officers chasing at each star (the foot patrol plus backup).
 const RESPONDERS := [0, 2, 4, 6, 8, 10]
@@ -58,6 +70,13 @@ var seen := false
 var unseen_time := 0.0
 var _check := 0.0
 var _backup_check := 0.0
+## Seconds of play since the start: what a report is dated by.
+var _now := 0.0
+## Whoever you ran over last, until it is clear whether you left them: {"who", "where", "when"}.
+var _ran_over := {}
+var _speeding_cool := 0.0
+var _radio := ""
+var _radio_in := 0.0
 
 
 func setup(p_world: Node) -> void:
@@ -67,30 +86,74 @@ func setup(p_world: Node) -> void:
 
 
 func _on_crime(kind: String, where: Vector3, by: Node) -> void:
-	if by == null or not by.is_in_group("player"):
+	if by == null or not by.is_in_group("player") or not Crimes.TABLE.has(kind):
 		return
-	var amount: float = CRIME_HEAT.get(kind, 0.0)
-	if amount <= 0.0 or not (witnessed(where) or heard(where, HEARD.get(kind, 0.0))):
+	if kind == "run_over" or kind == "run_over_cop":
+		for npc in Nearby.around(&"npc", where, 1.0):
+			if npc.global_position.distance_to(where) < 1.0 and not _can_tell(npc):
+				_ran_over = {"who": npc, "where": where, "when": _now}
+	_notice(kind, where)
+
+
+## Who noticed? An officer who saw it: the police know, and that is that. Heard: they
+## know, and whoever saw it phones as well. Otherwise it waits on the phone. `victim`:
+## whoever knows of it wherever they are by now.
+func _notice(kind: String, where: Vector3, victim: Node3D = null) -> void:
+	var incident := {"kind": kind, "where": where, "when": _now, "known": false}
+	var callers := bystanders(where, Crimes.TABLE[kind]["reported"])
+	if victim and _can_tell(victim) and not callers.has(victim):
+		callers.push_front(victim)
+	if officer_sees(where) or (victim and victim.is_in_group("police") and _can_tell(victim)):
+		learn(incident)
 		return
-	heat += amount
-	last_seen = where
-	unseen_time = 0.0
+	if heard(where, Crimes.TABLE[kind]["heard"]):
+		learn(incident)
+	for who in callers.slice(0, CALLERS):
+		who.witness(incident)
+
+
+## The police know of this now. (Two may phone in the same thing: it counts once.) The
+## search moves to where it happened, unless they have seen you themselves since.
+func learn(incident: Dictionary) -> void:
+	if incident["known"]:
+		return
+	incident["known"] = true
+	var crime: Dictionary = Crimes.TABLE[incident["kind"]]
+	heat += crime["heat"]
+	if stars == 0 or _now - incident["when"] <= unseen_time:
+		last_seen = incident["where"]
+		unseen_time = 0.0
+	_radio = Content.t("radio_" + crime["words"])
+	_radio_in = RADIO_AFTER
 	_set_stars(_stars_for(heat))
 
 
-## Did anyone who can tell see what happened at `where`? Not someone lying in the road,
-## which is where whoever was run over is: a crime nobody else saw goes unheard. (Someone
-## punched is still on their feet, and tells.)
+## Did anyone who can tell see what happened at `where`?
 func witnessed(where: Vector3) -> bool:
+	return officer_sees(where) or not bystanders(where, WITNESS_RANGE).is_empty()
+
+
+func officer_sees(where: Vector3) -> bool:
 	for cop in get_tree().get_nodes_in_group("police"):
 		if cop.global_position.distance_to(where) > 0.5 and sees(cop, where):
 			return true
-	# (Each from as far as they notice things: nobody from further than WITNESS_RANGE.)
-	for npc in Nearby.around(&"npc", where, WITNESS_RANGE):
-		var gap: float = npc.global_position.distance_to(where)
-		if not npc.is_in_group("police") and _can_tell(npc) and gap < npc.notices:
-			return true
 	return false
+
+
+## Everyone but the police who saw what happened at `where` and can tell, nearest first:
+## within `reach` and as far as they notice things, with nothing solid between them and it
+## (or you). Not someone lying in the road, which is where whoever was run over is.
+## (Someone punched is still on their feet, and tells.)
+func bystanders(where: Vector3, reach: float) -> Array:
+	var gaps := {}
+	for npc in Nearby.around(&"npc", where, reach):
+		var gap: float = npc.global_position.distance_to(where)
+		if not npc.is_in_group("police") and _can_tell(npc) and gap < minf(reach, npc.notices) \
+				and (_clear_line(npc.global_position, where) or _clear_line(npc.global_position, player_position())):
+			gaps[npc] = gap
+	var saw := gaps.keys()
+	saw.sort_custom(func(a: Node, b: Node) -> bool: return gaps[a] < gaps[b])
+	return saw
 
 
 ## Does this officer (on foot, or a patrol car's crew) see `where`: someone beside them,
@@ -167,10 +230,15 @@ func _set_stars(value: int) -> void:
 		GameState.notify(Content.t("lost_police"))
 
 
-## Clears the stars without a "lost them" notice (busted, wasted, a fresh game).
+## Clears the stars without a "lost them" notice (busted, wasted, a fresh game), and
+## whatever anyone was about to tell the police.
 func clear() -> void:
 	heat = 0.0
 	unseen_time = 0.0
+	_ran_over = {}
+	_radio_in = 0.0
+	for npc in get_tree().get_nodes_in_group("npc"):
+		npc.hang_up()
 	# (Nobody is looking for you now: the next chase starts from what is seen then, not
 	# from what was seen in this one before a frame has gone by to forget it.)
 	seen = false
@@ -191,12 +259,23 @@ func target() -> Vector3:
 
 
 func _process(delta: float) -> void:
+	_now += delta
+	if _radio_in > 0.0:
+		_radio_in -= delta
+		if _radio_in <= 0.0:
+			GameState.say(Content.t("radio"), _radio)
+	_check -= delta
+	var checking := _check <= 0.0
+	if checking:
+		_check = CHECK_EVERY
+		_look_back()
 	if stars == 0:
 		seen = false
+		heat = move_toward(heat, 0.0, COOLS * delta)
+		if checking:
+			_watch_speed()
 		return
-	_check -= delta
-	if _check <= 0.0:
-		_check = CHECK_EVERY
+	if checking:
 		seen = _any_cop_sees(player_position())
 		if seen:
 			last_seen = player_position()
@@ -211,6 +290,38 @@ func _process(delta: float) -> void:
 	if _backup_check <= 0.0:
 		_backup_check = 1.0
 		_call_backup()
+
+
+## Whoever you ran over: did you leave them there?
+func _look_back() -> void:
+	if _ran_over.is_empty():
+		return
+	var ago: float = _now - _ran_over["when"]
+	if not is_instance_valid(_ran_over["who"]) or ago > STAYED:
+		_ran_over = {}
+	elif ago > LEFT_AFTER and player_position().distance_to(_ran_over["where"]) > LEFT_BEHIND:
+		var left := _ran_over
+		_ran_over = {}
+		_notice("hit_and_run", left["where"], left["who"])  # (nothing anyone would run from)
+
+
+func _watch_speed() -> void:
+	_speeding_cool -= CHECK_EVERY
+	var car: Node3D = world.player.vehicle
+	if car == null or car.water or _speeding_cool > 0.0 or absf(car.speed) <= speed_limit(car.global_position):
+		return
+	if officer_sees(car.global_position):
+		_speeding_cool = SPEEDING_AGAIN
+		GameState.report_crime("speeding", car.global_position, world.player)
+
+
+## How fast you may drive there before an officer minds (m/s): in the streets, or out on
+## the roads between towns.
+func speed_limit(at: Vector3) -> float:
+	var gen: RefCounted = world.get("world_gen")
+	var in_town: bool = gen == null or gen.city_rect.has_point(Vector2(at.x, at.z))
+	var place: Dictionary = world.region if in_town else world.region.get("world", {})
+	return float(place.get("traffic", {}).get("speed", [7, 11])[1]) * OVER_TRAFFIC
 
 
 func _any_cop_sees(where: Vector3) -> bool:

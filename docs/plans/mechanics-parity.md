@@ -24,7 +24,7 @@ it is scored row by row in section 3:
 | 3 | Deep: comparable variety, driven by data, and other systems react to it. |
 
 **Parity is every row at 2 or more, and the ten core rows (marked ●) at 3.** Today the
-card reads 37 of 186.
+card reads 38 of 186.
 
 ## 2. What it does not mean
 
@@ -81,7 +81,7 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 
 | # | System | Benchmark | Openville today | Now | To 2 |
 |---|---|---|---|---|---|
-| 18 ● | How a crime is noticed | line of sight, view cones, civilians phone it in | an officer's view cone (120° to 35 m on foot, 200° to 40 m from a patrol car (out of the windscreen and both side windows), shorter at night and in rain or fog) with line of sight, or anyone within 3 m of them; any pedestrian within 20 m, at once; 4 crimes and a red-light ticket (3.1) | 1 | M3 |
+| 18 ● | How a crime is noticed | line of sight, view cones, civilians phone it in | an officer's view cone (120° to 35 m on foot, 200° to 40 m from a patrol car (out of the windscreen and both side windows), shorter at night and in rain or fog) with line of sight, or anyone within 3 m of them: at once; a pedestrian within 20 m with line of sight gets clear, takes out a phone and has told the police after about 10 s, unless you stop them; 14 crimes as a table (`core/crimes.gd`: heat, from how far it is reported and heard), stealing a parked car, ramming, speeding or a red light before a patrol, and hit and run among them (3.1, 3.3) | 2 | M3 for 3 |
 | 19 ● | What each star sends | cars, then helicopters and roadblocks at 3, tactical teams at 4 | 2 to 10 officers on foot and 2 patrol cars; officers hit back from three stars | 1 | M3 |
 | 20 ● | Search and escape | stars flash, cones on the radar, swap car or clothes, respray | out of every cone, officers search round where you were last seen, in a circle that grows 2 m a second from 10 m to 60 m, and give up after 12 to 30 s; stars blink; officers, their cones and the search circle on the minimap (3.1); nothing to swap | 2 | M3 for 3 |
 | 21 | Busted and wasted | fees, ammo taken, car impounded | fine per star, hospital fee, clock moves on | 2 | M3 for 3 |
@@ -152,7 +152,7 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | 61 | Menus and settings | pause, options, rebinding | none | 0 | M1 |
 | 62 | Radio and music | stations, a way to pick one, news that follows the story | none | 0 | M4 |
 
-**Total today: 37 of 186** (62 rows × 3). Zero in 32 rows, one in 23, two in 7.
+**Total today: 38 of 186** (62 rows × 3). Zero in 32 rows, one in 22, two in 8.
 
 ### The ten core rows at 3
 
@@ -384,9 +384,13 @@ phase. This milestone takes rows 18 to 20 to 3.
 - 3.2 `feat(police): a description, not a homing signal`: the police look for what
   was seen (your shirt, your vehicle and its colour). Change either unseen and the
   search loses a star.
-- 3.3 `feat(crime): crimes as data`: heat, who can report it and how; adds stealing a
-  parked car, damage, shoplifting, trespass, speeding past a patrol, gunfire. A
-  civilian phones it in after a delay you can interrupt.
+- 3.3 ✅ `feat(crime): crimes as data`: `core/crimes.gd` says for each crime its heat,
+  from how far a bystander reports it and an officer hears it. New: stealing a parked
+  car, ramming cars and street furniture, speeding and running a red light in front of
+  an officer, hit and run. The nearest two who saw it get clear (4 s), then phone (6 s);
+  come near and they run on and phone from further off, knock them down and they tell
+  nobody. Shoplifting, trespass and gunfire are a line each once there are goods on
+  shelves (5.x), zones (3.9) and guns (M2).
 - 3.4 `feat(police): roadblocks`: more cars at two stars; at three, cars parked across
   the road ahead of you and spike strips (flat tyres from 2.11).
 - 3.5 `feat(police): an eye in the sky`: at three stars a helicopter circles where you

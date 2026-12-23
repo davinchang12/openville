@@ -7,6 +7,7 @@ const VehicleSecurity := preload("res://core/vehicle_security.gd")
 const VehicleHandling := preload("res://core/vehicle_handling.gd")
 const SkidMarks := preload("res://core/skid_marks.gd")
 const Injury := preload("res://core/injury.gd")
+const Crimes := preload("res://core/crimes.gd")
 
 ## Crashes: an impact (speed into whatever was hit) above this does damage.
 ## How long it takes to open a door and get in (a scooter or a boat has none).
@@ -480,7 +481,11 @@ func entry_seconds() -> float:
 	return (0.0 if def.get("rider_visible", false) else DOOR_SECONDS) + _break_in
 
 
+## A car people lock, standing where its owner left it, is stolen the moment you are in it.
+## (With its window broken for it, that was the crime.)
 func got_in(player: Node) -> void:
+	if _break_in == 0.0 and def.has("security") and global_position.distance_to(home.origin) < 2.0:
+		GameState.report_crime("car_theft", global_position, player)
 	player.enter_vehicle(self)
 
 
@@ -656,6 +661,7 @@ func _crashes(before: Vector3) -> void:
 			if not knocked.has(collider):
 				knocked.append(collider)
 				collider.knock(before, c.get_position())
+				_ram(Vector2(before.x, before.z).length())
 				speed *= 0.9  # a bin or a sign barely slows a car down
 			continue
 		var impact := -Vector3(before.x, 0, before.z).dot(normal)
@@ -682,6 +688,8 @@ func _crash(hardest: float, hit: Object, before: Vector3) -> void:
 	take_damage(amount)
 	if hit and hit != self and hit.has_method("take_damage"):
 		hit.take_damage(amount * 0.8)
+	if hit is Node and (hit.is_in_group("vehicle") or hit.is_in_group("on_wheels")):
+		_ram(hardest)
 	Audio.play_at("sounds/crash.wav", global_position, clampf(-12.0 + hardest, -12.0, 6.0), randf_range(0.9, 1.1))
 	if driver:
 		var rig := get_tree().get_first_node_in_group("camera_rig")
@@ -691,6 +699,12 @@ func _crash(hardest: float, hit: Object, before: Vector3) -> void:
 			_jolt_rider(hardest, before)
 		elif hardest > HURT_DRIVER_FROM:
 			GameState.hurt((hardest - HURT_DRIVER_FROM) * 3.0)
+
+
+## Someone's car, or the street's bins and signs, driven into at `impact` m/s.
+func _ram(impact: float) -> void:
+	if driver and impact >= Crimes.RAM_FROM:
+		GameState.report_crime("damage", global_position, driver)
 
 
 ## A scooter's rider has nothing around them; a car's driver, and a boat's, has.

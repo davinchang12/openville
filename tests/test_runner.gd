@@ -1906,7 +1906,7 @@ func _run() -> void:
 			if pp_doing != "walk" and pp_doing != "stand" and not pp_may[pp_doing].has("walk"):
 				pp_loose.append("%s: no walking after %s" % [pp_role, pp_doing])
 	var pp_doings: Array = [pp_script.ROLES[&"pedestrian"]["may"].keys(), pp_script.ROLES[&"officer"]["may"].keys(), pp_script.ROLES[&"clerk"]["may"].keys()]
-	check(pp_loose.is_empty() and pp_doings == [["walk", "flee", "fight", "down", "thrown"], ["walk", "chase", "down", "thrown"], ["walk", "stand", "flee", "down", "thrown"]],
+	check(pp_loose.is_empty() and pp_doings == [["walk", "flee", "fight", "call", "down", "thrown"], ["walk", "chase", "down", "thrown"], ["walk", "stand", "flee", "call", "down", "thrown"]],
 			"each role says what may follow everything its people can be doing, and walking follows all of it (%s; loose ends: %s)" % [pp_doings, pp_loose])
 	# (Nothing in the script asks which role someone is: it goes by what the role says.)
 	var pp_source: String = FileAccess.get_file_as_string("res://core/person.gd")
@@ -2582,11 +2582,11 @@ func _run() -> void:
 	var jacked: Node3D = traffic_node.cars().filter(func(c: Node) -> bool: return not c.police)[0]
 	var onlooker: Node3D = get_tree().get_nodes_in_group("npc").filter(func(n: Node) -> bool: return not n.is_in_group("police"))[5]
 	onlooker.state = "walk"
-	onlooker.global_position = jacked.global_position + Vector3(8, 0, 0)
+	onlooker.global_position = jacked.global_position + jacked.global_transform.basis.z * 8.0
 	player.global_position = jacked.global_position + Vector3(1.5, 0, 0)
 	await _take(jacked)
-	await frames(2)
-	check(wanted.stars >= 1, "taking a car with people watching is a crime (%d stars)" % wanted.stars)
+	var jacked_told: float = await _phoned_in(onlooker)
+	check(wanted.stars >= 1, "taking a car with people watching is a crime, once one of them has phoned (%d stars after %.1f s)" % [wanted.stars, jacked_told])
 	player.exit_vehicle()
 	wanted.clear()
 	# A chase by car alone: the officers on foot sit this one out.
@@ -5023,7 +5023,7 @@ func _run() -> void:
 	check(_main.wanted.stars == 0, "with nobody else there to see, no star: who was hit is not a witness (%d)" % _main.wanted.stars)
 	ro_walker.queue_free()
 
-	# The same with a bystander 8 m off: one star. Lying in the road, they tell nobody.
+	# The same with a bystander 8 m off: one star, once they have phoned. Lying in the road, they tell nobody.
 	ro_crimes.clear()
 	ro_walker = _stander(ro_base + ro_ahead * 9.0)
 	var ro_onlooker := _stander(ro_base + ro_ahead * 9.0 + ro_side * 8.0)
@@ -5036,7 +5036,9 @@ func _run() -> void:
 	ro_onlooker.state = "walk"
 	await frames(2)
 	await _run_at(player, ro_car, ro_base, ro_ahead, 10.0, ro_walker, true)
-	check(_main.wanted.stars == 1, "with a bystander 8 m away it is one star (%d)" % _main.wanted.stars)
+	var ro_at_once: int = _main.wanted.stars
+	var ro_told: float = await _phoned_in(ro_onlooker)
+	check(ro_at_once == 0 and _main.wanted.stars == 1, "with a bystander 8 m away it is one star once they have phoned (%d at once, %d after %.1f s)" % [ro_at_once, _main.wanted.stars, ro_told])
 	_main.wanted.clear()
 	ro_walker.queue_free()
 	ro_onlooker.queue_free()
@@ -5248,7 +5250,7 @@ func _run() -> void:
 	var seam_onlooker := _stander(Vector3(2, 0.15, 30))
 	await frames(2)
 	var seam_run: Dictionary = await _run_at(player, seam_car, Vector3(-3, 0, 44), Vector3(0, 0, -1), 12.0, seam_walker, true)
-	check(seam_run["struck"] and seam_walker.state == "thrown" and _main.wanted.stars == 1, "run down in the street in front of someone: off their feet, and one star (%s, %d stars, hit at %.1f m/s)" % [seam_walker.state, _main.wanted.stars, seam_run["blow"]])
+	check(seam_run["struck"] and seam_walker.state == "thrown" and not seam_onlooker.reports.is_empty(), "run down in the street in front of someone: off their feet, and seen (%s, %d to report, hit at %.1f m/s)" % [seam_walker.state, seam_onlooker.reports.size(), seam_run["blow"]])
 	var seam_wait := 0
 	var seam_highest := 0.0
 	while seam_walker._airborne and seam_wait < 240:
@@ -5264,6 +5266,8 @@ func _run() -> void:
 		seam_wait += 1
 	check(seam_walker.state == "flee" and absf(seam_walker.health - (100.0 - RunInjury.hit(seam_run["blow"]))) < 0.01 and seam_wait > 150 and seam_wait < 240,
 			"hurt as the blow says, they lie three seconds, then get up and run (%s, %.0f health, %.1f s)" % [seam_walker.state, seam_walker.health, seam_wait / 60.0])
+	var seam_told: float = await _phoned_in(seam_onlooker)
+	check(_main.wanted.stars == 1, "and whoever saw it phones it in: one star (%d, after %.1f s)" % [_main.wanted.stars, seam_told])
 	seam_walker.queue_free()
 	seam_onlooker.queue_free()
 	_main.wanted.clear()
@@ -5357,7 +5361,8 @@ func _run() -> void:
 	player._punch_cool = 0.0
 	await frames(2)
 	var fix_punched: Node3D = player.punch()
-	check(fix_punched == fix_walker and _main.wanted.stars == 1, "someone punched from 0.3 m away is their own witness (%d stars)" % _main.wanted.stars)
+	var fix_told: float = await _phoned_in(fix_walker)
+	check(fix_punched == fix_walker and _main.wanted.stars == 1, "someone punched from 0.3 m away is their own witness (%d stars, after %.1f s)" % [_main.wanted.stars, fix_told])
 	fix_walker.queue_free()
 	_main.wanted.clear()
 	fix_crimes.clear()
@@ -6059,11 +6064,10 @@ func _run() -> void:
 		var lk_cop2: Node3D = _main.spawn_cop_at(lk_quiet.global_position + Vector3(45, 0, 0))
 		lk_cop2.go("walk")
 		player.global_position = lk_quiet.global_position + lk_quiet.global_transform.basis.x * 1.6
-		# (Someone walking by who sees it is a witness, as for any crime: what is checked
-		# here is that nobody hears it. Where the car stands, people come and go.)
-		var lk_seen: bool = _main.wanted.witnessed(lk_quiet.global_position)
+		# (Someone walking by who sees it phones it in later: what is checked here is that
+		# nobody hears it.)
 		lk_quiet.interact(player)
-		var lk_quiet_said: Array = [lk_quiet.security.window_broken, lk_quiet.security.alarm_left, lk_quiet.lights.hazards, _main.wanted.stars - (1 if lk_seen else 0)]
+		var lk_quiet_said: Array = [lk_quiet.security.window_broken, lk_quiet.security.alarm_left, lk_quiet.lights.hazards, _main.wanted.stars]
 		lk_cop2.free()
 		for one in lk_police:
 			one.add_to_group("police")
@@ -6355,11 +6359,10 @@ func _test_break_ins(player: CharacterBody3D) -> void:
 	player.update_focus()
 	var bi_glowed: bool = player.focus == bi_house
 	var bi_solid_before: bool = not bi_house._door_shape.disabled
-	# (Someone walking by who sees it is a witness, as for any crime: what is checked here
-	# is that nobody else knows until the alarm. Where a house stands, people come and go.)
-	var bi_seen: bool = _main.wanted.witnessed(bi_house.doorway())
+	# (Someone walking by who sees it phones it in later: what is checked here is that
+	# nobody knows until the alarm.)
 	bi_house.interact(player)
-	var bi_at_start: Array = [not player.getting_in.is_empty(), _main.wanted.stars - int(bi_seen), bi_house.forced]
+	var bi_at_start: Array = [not player.getting_in.is_empty(), _main.wanted.stars, bi_house.forced]
 	var bi_waited := 0
 	var bi_lit := 0
 	var bi_dark := 0
@@ -6414,7 +6417,7 @@ func _test_break_ins(player: CharacterBody3D) -> void:
 			"saved and loaded, what you took stays gone and only that; the door is whole and locked again, the alarm quiet (%s)" % [bi_removed])
 
 	# A house with no alarm: forced with nobody about, nobody knows. Walk off before it
-	# gives and it stays shut. Someone close by who sees you at it calls it in, at once.
+	# gives and it stays shut. Someone close by who sees you at it phones it in.
 	for one in get_tree().get_nodes_in_group("npc"):
 		if _flat_distance(one.global_position, bi_quiet_house.global_position) < 25.0:
 			one.global_position += Vector3(0, 0, 80)
@@ -6425,7 +6428,6 @@ func _test_break_ins(player: CharacterBody3D) -> void:
 	player.get_up()
 	player.global_position = bi_quiet_house.global_position + Vector3.UP * 0.1
 	await frames(3)
-	var bi_seen2: bool = _main.wanted.witnessed(bi_quiet_house.doorway())
 	bi_quiet_house.interact(player)
 	await frames(30)
 	_main.camera_rig.yaw = atan2(bi_quiet_house.global_transform.basis.z.x, bi_quiet_house.global_transform.basis.z.z)
@@ -6433,18 +6435,17 @@ func _test_break_ins(player: CharacterBody3D) -> void:
 	await frames(4)
 	Input.action_release("move_forward")
 	await frames(int(float(bi_cfg["break_in_seconds"]) * 60.0) + 10)
-	var bi_off: Array = [player.getting_in.is_empty(), bi_quiet_house.forced, bi_quiet_house._door_shape.disabled, _main.wanted.stars - int(bi_seen2)]
+	var bi_off: Array = [player.getting_in.is_empty(), bi_quiet_house.forced, bi_quiet_house._door_shape.disabled, _main.wanted.stars]
 	_main.wanted.clear()
 	player.global_position = bi_quiet_house.global_position + Vector3.UP * 0.1
 	await frames(3)
-	var bi_seen3: bool = _main.wanted.witnessed(bi_quiet_house.doorway())
 	bi_quiet_house.interact(player)
 	var bi_q := 0
 	while not bi_quiet_house.forced and bi_q < 600:
 		await get_tree().physics_frame
 		bi_q += 1
 	await frames(10)
-	var bi_quiet_said: Array = [bi_quiet_house.forced, bi_quiet_house.alarm_left, _main.wanted.stars - int(bi_seen3)]
+	var bi_quiet_said: Array = [bi_quiet_house.forced, bi_quiet_house.alarm_left, _main.wanted.stars]
 	bi_cop2.free()
 	check(bi_off == [true, false, false, 0] and bi_quiet_said == [true, 0.0, 0],
 			"with no alarm and nobody about, nobody knows; walk off before it gives and it stays shut (%s; %s)" % [bi_off, bi_quiet_said])
@@ -6452,7 +6453,7 @@ func _test_break_ins(player: CharacterBody3D) -> void:
 	_main.sleep_until(8.0)
 	await frames(2)
 	check(not bi_quiet_house.forced and not bi_quiet_house._door_shape.disabled, "and by morning it is mended")
-	# A passer-by a few metres off sees you at it, and calls it in at once.
+	# A passer-by a few metres off sees you at it, and phones it in.
 	var bi_npc: Node3D = null
 	for one in get_tree().get_nodes_in_group("npc"):
 		if bi_npc == null and not one.is_in_group("police") and one.get("role") == "pedestrian" and one.state == "walk":
@@ -6469,8 +6470,8 @@ func _test_break_ins(player: CharacterBody3D) -> void:
 		var bi_seen_at_once: int = _main.wanted.stars
 		player.get_up()
 		bi_npc.set_physics_process(true)
-		bi_npc.set_process(true)
-		check(bi_seen_at_once == 1, "someone walking by who sees you at the door calls it in at once (%d stars)" % bi_seen_at_once)
+		var bi_told: float = await _phoned_in(bi_npc)
+		check(bi_seen_at_once == 0 and _main.wanted.stars == 1, "someone walking by who sees you at the door phones it in (%d stars at once, %d after %.1f s)" % [bi_seen_at_once, _main.wanted.stars, bi_told])
 	_main.wanted.clear()
 	for one in bi_police:
 		one.add_to_group("police")
@@ -6924,6 +6925,16 @@ func _take(car: Node3D) -> Node3D:
 			break
 		await get_tree().physics_frame
 	return player.vehicle
+
+
+## Someone who saw a crime gets clear and phones: seconds until there is a star for it.
+func _phoned_in(who: Node3D) -> float:
+	who.set_process(true)
+	for i in 1800:
+		if _main.wanted.stars > 0:
+			return i / 60.0
+		await get_tree().physics_frame
+	return INF
 
 
 func _stander(at: Vector3) -> Node3D:
