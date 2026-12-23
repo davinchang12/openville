@@ -59,6 +59,12 @@ static func ensure_actions() -> void:
 			var button := InputEventJoypadButton.new()
 			button.button_index = JOYPAD[action]
 			InputMap.action_add_event(action, button)
+	# (The engine's own menu actions know a pad's cross but not its buttons.)
+	for menu: Array in [["ui_accept", JOY_BUTTON_A], ["ui_cancel", JOY_BUTTON_B]]:
+		var button := InputEventJoypadButton.new()
+		button.button_index = menu[1]
+		if not InputMap.action_has_event(menu[0], button):
+			InputMap.action_add_event(menu[0], button)
 	_add_stick("move_left", JOY_AXIS_LEFT_X, -1.0)
 	_add_stick("move_right", JOY_AXIS_LEFT_X, 1.0)
 	_add_stick("move_forward", JOY_AXIS_LEFT_Y, -1.0)
