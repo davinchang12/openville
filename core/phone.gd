@@ -42,6 +42,7 @@ var _place_line: Label
 var _clear_button: Button
 var _jobs_list: VBoxContainer
 var _was_captured := false
+var _by_pad := false
 var _shown := 0
 
 
@@ -137,11 +138,14 @@ func _show(screen_name: String) -> void:
 		map.center_on_you()
 	_refresh_next()
 	_status.queue_redraw()
+	_focus_first.call_deferred()
 
 
-## A gamepad goes through the buttons with its cross; the mouse and the keys leave them be
-## (or the last one pressed would be pressed again by the jump key).
+## A gamepad goes through the buttons with its cross, from the first of the screen it is
+## on. The mouse and the keys leave them be (or the jump key would press the last again).
 func _input(event: InputEvent) -> void:
+	if event is InputEventJoypadButton or event is InputEventMouseButton or event is InputEventScreenTouch or event is InputEventKey:
+		_by_pad = event is InputEventJoypadButton
 	if not visible:
 		return
 	if event.is_action_pressed("ui_cancel"):
@@ -150,18 +154,22 @@ func _input(event: InputEvent) -> void:
 		else:
 			_show("home")
 		get_viewport().set_input_as_handled()
-	elif event is InputEventJoypadButton and event.pressed:
-		var on := get_viewport().gui_get_focus_owner()
-		if on == null or not is_ancestor_of(on) or not on.is_visible_in_tree():
-			for button: Button in find_children("*", "Button", true, false):
-				button.focus_mode = Control.FOCUS_ALL
-				if button.is_visible_in_tree() and (on == null or not on.is_visible_in_tree()):
-					button.grab_focus()
-					on = button
-	elif event is InputEventMouseButton or event is InputEventScreenTouch:
+	elif not _by_pad:
 		var on := get_viewport().gui_get_focus_owner()
 		if on and is_ancestor_of(on):
 			on.release_focus()
+
+
+func _focus_first() -> void:
+	if not _by_pad or not visible:
+		return
+	var first: Button = null
+	for button: Button in find_children("*", "Button", true, false):
+		button.focus_mode = Control.FOCUS_ALL
+		if first == null and button.is_visible_in_tree() and not button.is_queued_for_deletion():
+			first = button
+	if first:
+		first.grab_focus()
 
 
 func _process(_delta: float) -> void:
@@ -395,6 +403,8 @@ func _build_jobs(screen: Control) -> void:
 func _refresh_jobs() -> void:
 	if _jobs_list == null:
 		return
+	if _open == "jobs":
+		_focus_first.call_deferred()
 	for child in _jobs_list.get_children():
 		child.queue_free()
 	if jobs == null:

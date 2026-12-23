@@ -21,6 +21,7 @@ func run(t: Node) -> void:
 	_costs()
 	_work_leads()
 	await _marks_on_the_phone()
+	await _by_the_pad()
 	await _fits_the_screen()
 	await _is_kept()
 
@@ -333,6 +334,30 @@ func _marks_on_the_phone() -> void:
 	_do("map_mark")
 	await _seen()
 	_t.check(_route.waypoint == Vector3.INF, "with the phone away the same button marks nothing")
+
+
+func _pad(button: JoyButton) -> void:
+	for down in [true, false]:
+		var event := InputEventJoypadButton.new()
+		event.button_index = button
+		event.pressed = down
+		Input.parse_input_event(event)
+	await _seen()
+
+
+## The phone with a gamepad alone: out, into the map, a place marked, back and away.
+func _by_the_pad() -> void:
+	await _pad(JOY_BUTTON_DPAD_UP)
+	_t.check(_main.phone.visible, "the pad takes the phone out")
+	await _pad(JOY_BUTTON_A)
+	_t.check(_main.phone.map.is_visible_in_tree(), "and opens the first app on it, the map")
+	await _pad(JOY_BUTTON_X)
+	_t.check(_route.waypoint != Vector3.INF, "marks the place under the cross")
+	await _pad(JOY_BUTTON_B)
+	_t.check(_main.phone.visible and not _main.phone.map.is_visible_in_tree(), "goes back to the home screen")
+	await _pad(JOY_BUTTON_B)
+	_t.check(not _main.phone.visible, "and puts the phone away")
+	_route.mark(Vector3.INF)
 
 
 ## On a laptop's screen and on a phone's: all of it on the screen, clear of the thumbs.
