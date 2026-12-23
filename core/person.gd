@@ -138,8 +138,8 @@ var _phone: MeshInstance3D
 const CLEAR_SECONDS := 4.0
 const CALL_SECONDS := 6.0
 const CALL_ROOM := 8.0
-## You hear what they say on the phone from this near (m).
-const CALL_HEARD := 30.0
+## You hear what they shout into the phone from this near (m): further than they get.
+const CALL_HEARD := 45.0
 
 ## A chase on foot.
 const CHASE_SPEED := 6.0  # slower than a running player, faster than a walking one
