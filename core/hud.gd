@@ -202,19 +202,25 @@ func _place() -> void:
 	_delta.add_theme_font_size_override("font_size", 17 if small else 20)
 	_speed.position = Vector2(map.end.x + 16.0, map.end.y - 42.0)
 	_speed.add_theme_font_size_override("font_size", 26 if small else 32)
+	if _phone:
+		_phone.size = _phone.size_on(screen)
+		_phone.position = Vector2(screen.x - _phone.size.x - (12.0 if small else margin), (screen.y - _phone.size.y) * (0.5 if small else 1.0) - (0.0 if small else margin * 0.7))
+	var phone_out := _phone != null and _phone.visible
+	var beside := small and phone_out  # (what room the phone leaves is by the minimap)
 	var line := minf(screen.x * (0.5 if small else 0.62), 860.0)
-	var type := 17 if small else 21
+	var type := 14 if beside else 17 if small else 21
 	_subtitle.add_theme_font_size_override("normal_font_size", type)
 	_subtitle.add_theme_font_size_override("bold_font_size", type)
 	_subtitle.offset_left = -line * 0.5
 	_subtitle.offset_right = line * 0.5
 	_subtitle.offset_bottom = -26.0 if small else -64.0
 	_subtitle.offset_top = _subtitle.offset_bottom - 10.0
-	if _phone:
-		_phone.size = _phone.size_on(screen)
-		_phone.position = Vector2(screen.x - _phone.size.x - (12.0 if small else margin), (screen.y - _phone.size.y) * (0.5 if small else 1.0) - (0.0 if small else margin * 0.7))
+	_subtitle.grow_vertical = Control.GROW_DIRECTION_END if beside else Control.GROW_DIRECTION_BEGIN
+	if beside:
+		_subtitle.position = Vector2(map.end.x + 14.0, margin + 46.0)
+		_subtitle.size = Vector2(_phone.position.x - map.end.x - 26.0, 0.0)
 	# (Beside the phone while it is out.)
-	var right := margin if _phone == null or not _phone.visible or touched else screen.x - _phone.position.x + 20.0
+	var right := margin if not phone_out or touched else screen.x - _phone.position.x + 20.0
 	_corner.offset_right = -right
 	_corner.offset_left = -right
 	_corner.offset_top = 12.0 if small else 20.0

@@ -19,7 +19,7 @@ const ON_MARK := 24.0
 const PAN_SPEED := 420.0  # px a second, with the stick right over
 ## Shops and stations are shown from this scale on; before that only what you look for.
 const SHOPS_FROM := 0.16
-const SERVICES_FROM := 0.07
+const SERVICES_FROM := 0.12
 ## A town is a dot with a name up to this scale, then its houses are there to see.
 const TOWN_DOTS := 0.3
 
@@ -263,5 +263,6 @@ func _draw_name(text: String, place: Vector2, font_size: int, standing: Array[Ve
 		Icons.draw(_over, &"town", at)
 	var under := standing.any(func(on: Vector2) -> bool: return on.distance_to(at) < 26.0)
 	var from := at + Vector2(-width * 0.5, 14.0 + font_size if under else -10.0)
+	from.x = clampf(from.x, 8.0, maxf(size.x - width - 8.0, 8.0))
 	_over.draw_string_outline(font, from, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 5, Color(0.05, 0.09, 0.11, 0.75))
 	_over.draw_string(font, from, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Style.TEXT)
