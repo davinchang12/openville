@@ -104,7 +104,7 @@ func _made(kind: String, color: Color, key: String, by_vertex: bool) -> Material
 		made = _shaded("surface", ["LEAVES"] if kind == "foliage" else [], SURFACES[kind])
 		_textured(made)
 	elif kind == "asphalt":
-		made = road_material(false)
+		made = _road({"pitch": _pitch, "half_width": _street_width * 0.5})
 	elif kind == "window":
 		made = _shaded("window", [], {})
 	elif kind == "light" and by_vertex:
@@ -145,11 +145,17 @@ func _plain(kind: String, color: Color, by_vertex: bool) -> StandardMaterial3D:
 	return m
 
 
-## The material of a road: the city's streets, or a road outside it (`ribbon`: a mesh whose
-## UV.x is meters from the road's middle), which is lifted where only the far terrain is.
-func road_material(ribbon: bool, color := Color.WHITE, worn := 1.0) -> ShaderMaterial:
-	var m := _shaded("road", [], {"tint": color, "worn": worn, "ribbon": ribbon, "far_lift": 2.0 if ribbon else 0.0,
-		"lane": 2.25 if ribbon else 2.8, "pitch": 0.0 if ribbon else _pitch, "half_width": _street_width * 0.5})
+## The asphalt of a road outside the city (and, not `worn`, the paint on it): for a mesh
+## whose UV.x is meters from the road's middle. It is lifted where only far terrain is.
+func road_material(color: Color, worn := 1.0) -> Material:
+	var key := "%s|road|%.1f" % [color.to_html(), worn]
+	if not _cache.has(key):
+		_cache[key] = _road({"tint": color, "worn": worn, "ribbon": true, "lane": 2.25, "far_lift": 2.0})
+	return _cache[key]
+
+
+func _road(values: Dictionary) -> ShaderMaterial:
+	var m := _shaded("road", [], values)
 	_textured(m)
 	return m
 
@@ -191,8 +197,8 @@ func set_streets(city: Rect2, pitch: float, width: float) -> void:
 	_street_width = width
 	_lamp_spots.clear()
 	_lamps_drawn = 0
-	for key in ["asphalt"] + _cache.keys().filter(func(k: String) -> bool: return k.ends_with("|asphalt")):
-		if _cache.has(key):
+	for key: String in _cache:
+		if key.ends_with("asphalt"):
 			_cache[key].set_shader_parameter("pitch", pitch)
 			_cache[key].set_shader_parameter("half_width", width * 0.5)
 

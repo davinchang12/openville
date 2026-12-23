@@ -11,9 +11,9 @@ const DASH := 4.0
 
 
 func setup(network: RefCounted) -> void:
-	var asphalt: Material = Materials.road_material(true, Content.color("asphalt"))
-	var white: Material = Materials.road_material(true, Content.color("road_line"), 0.0)
-	var yellow: Material = Materials.road_material(true, Content.color("yellow"), 0.0)
+	var asphalt: Material = Materials.road_material(Content.color("asphalt"))
+	var white: Material = Materials.road_material(Content.color("road_line"), 0.0)
+	var yellow: Material = Materials.road_material(Content.color("yellow"), 0.0)
 	var half: float = network.HALF_WIDTH
 	var index := 0
 	for edge in network.edges:
