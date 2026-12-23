@@ -139,6 +139,7 @@ func _apply(delta: float) -> void:
 		env.ambient_light_energy += _flash * 1.5
 		_flash = maxf(0.0, _flash - delta * 4.0)
 	sky.flash = _flash
+	day_night.settle_sun()
 
 
 ## How far anyone can see right now, as a share of a clear day's: fog takes up to 40 %,

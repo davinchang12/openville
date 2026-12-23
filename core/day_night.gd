@@ -21,6 +21,7 @@ var sky: Node3D
 var environment: Environment
 
 var _last_hour := -1
+var _adds_on_screen := RenderingServer.get_current_rendering_method() == "gl_compatibility"  # (see settle_sun)
 var _ambience_day: AudioStreamPlayer
 var _ambience_night: AudioStreamPlayer
 
@@ -155,6 +156,19 @@ func apply() -> void:
 	if hour != _last_hour:
 		_last_hour = hour
 		hour_changed.emit(hour)
+
+
+## The last word on the sun's strength, after the weather's. Where a light throws shadows the
+## Compatibility renderer does not add its light to the rest but how bright the two look, and
+## a wall that has both comes out white. So it gets what makes a wall look as it should.
+func settle_sun() -> void:
+	if not _adds_on_screen or not sun.shadow_enabled or sun.light_energy <= 0.0:
+		return
+	# A wall half as bright as white, turned 45 degrees to the sun.
+	var shade := environment.ambient_light_color.srgb_to_linear().get_luminance() * environment.ambient_light_energy * 0.4
+	var lit := sun.light_energy * 0.35
+	var both := Color(shade + lit, shade, 0.0).linear_to_srgb()
+	sun.light_energy *= Color(both.r - both.g, 0.0, 0.0).srgb_to_linear().r / lit
 
 
 ## Where in the sky something is that rises in the east at t = 0 and sets in the west at 1,

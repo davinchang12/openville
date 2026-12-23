@@ -5,6 +5,8 @@ render_mode cull_disabled;
 // surface itself stays flat (what floats asks Water.level). Three texture reads a pixel,
 // a fourth in the shallows.
 
+#include "res://core/screen_color.gdshaderinc"
+
 global uniform float city_wet;
 
 uniform vec3 sand : source_color = vec3(0.62, 0.8, 0.68);
@@ -32,8 +34,8 @@ void fragment() {
 
 	vec2 on_map = (at - depth_area.xy) * depth_area.zw;
 	float depth = texture(depths, on_map).r * depth_range;
-	vec3 color = mix(sand, shallow, smoothstep(0.0, 1.6, depth));
-	color = mix(color, deep, smoothstep(1.2, 9.0, depth));
+	vec3 color = mix(to_light(sand), to_light(shallow), smoothstep(0.0, 1.6, depth));
+	color = mix(color, to_light(deep), smoothstep(1.2, 9.0, depth));
 	float foam = 0.0;
 	if (depth < 2.0) {
 		// Out on the coast the water round about is deep; in a swamp or a river it is not.
@@ -43,7 +45,7 @@ void fragment() {
 		foam = smoothstep(0.92, 1.2, line * 0.5 + lace * 0.45) * smoothstep(1.3, 0.3, depth) * 0.8;
 		foam = max(foam, smoothstep(0.3, 0.05, depth + (lace - 1.3) * 0.7)) * open;
 	}
-	ALBEDO = mix(color * 0.8, vec3(0.92, 0.96, 0.95), foam);
+	ALBEDO = to_screen(mix(color * 0.8, vec3(0.92, 0.96, 0.95), foam));
 	ROUGHNESS = mix(mix(0.07, 0.2, smoothstep(100.0, 1500.0, away)), 0.8, foam);
 	SPECULAR = 0.5;
 }

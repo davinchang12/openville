@@ -6,6 +6,8 @@ shader_type spatial;
 // Which room it is goes by the mesh's vertex alpha when that is below 1 (a number of the
 // pane's own), and by where the pane is when it is not.
 
+#include "res://core/screen_color.gdshaderinc"
+
 global uniform float city_night;
 
 uniform vec4 tint : source_color = vec4(1.0);
@@ -30,7 +32,7 @@ vec4 dice(vec3 p) {
 }
 
 void fragment() {
-	vec3 color = tint.rgb * COLOR.rgb;
+	vec3 color = to_light(tint.rgb) * COLOR.rgb;
 	vec3 inside = vec3(0.0);
 	vec3 n = normalize(facing);
 	if (abs(n.y) < 0.6) {
@@ -76,9 +78,9 @@ void fragment() {
 		vec3 bulb = mix(vec3(1.0, 0.62, 0.3), vec3(1.0, 0.87, 0.68), luck.y);
 		inside = seen * (0.2 * (1.0 - city_night) + 0.004 + bulb * lamp * 1.5);
 	}
-	ALBEDO = color * 0.35;
+	ALBEDO = to_screen(color * 0.35);
 	METALLIC = 0.35;
 	SPECULAR = 0.9;
 	ROUGHNESS = 0.05;
-	EMISSION = inside;
+	EMISSION = to_screen(inside);
 }

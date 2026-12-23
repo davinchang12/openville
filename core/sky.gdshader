@@ -4,6 +4,8 @@ render_mode unshaded, cull_disabled, depth_draw_never, fog_disabled, shadows_dis
 // horizon, a sun, a moon, stars and drifting clouds: two texture reads a pixel, only above
 // the horizon. The light and the mirror images the sky gives are sky_light.gdshader's.
 
+#include "res://core/screen_color.gdshaderinc"
+
 uniform vec3 zenith : source_color = vec3(0.14, 0.4, 0.75);
 uniform vec3 horizon : source_color = vec3(0.76, 0.88, 0.94);
 uniform vec3 glow : source_color = vec3(1.0, 0.94, 0.8);  // the sky round the sun
@@ -36,10 +38,12 @@ void fragment() {
 	vec3 d = normalize(way);
 	float up = max(d.y, 0.0);
 	float near_sun = max(dot(d, sun_dir), 0.0);
-	vec3 sky = mix(zenith, horizon, exp(-up * mix(4.6, 0.9, haze)));
+	vec3 low_sky = to_light(horizon);
+	vec3 round_sun = to_light(glow);
+	vec3 sky = mix(to_light(zenith), low_sky, exp(-up * mix(4.6, 0.9, haze)));
 	// The side of the sky the sun is on is warmer, most of all along the horizon.
 	float warm = pow(near_sun, 5.0) * exp(-up * 3.2) * 0.75 + pow(near_sun, 90.0) * 0.4;
-	sky = mix(sky, glow, clamp(warm, 0.0, 1.0));
+	sky = mix(sky, round_sun, clamp(warm, 0.0, 1.0));
 
 	float hidden = 0.0;
 	vec3 cloud = vec3(0.0);
@@ -51,9 +55,9 @@ void fragment() {
 		hidden = smoothstep(edge, edge + mix(0.2, 0.34, cover), thick) * smoothstep(0.015, 0.14, d.y);
 		// Thin parts let the light through, thick ones are dark underneath.
 		float lit = 1.0 - smoothstep(edge + 0.1, edge + 0.46, thick) * mix(0.65, 1.0, cover);
-		cloud = mix(cloud_dark, cloud_lit, lit);
-		cloud += glow * pow(near_sun, 10.0) * (1.0 - hidden) * 0.8;
-		cloud = mix(horizon, cloud, smoothstep(0.0, 0.3, d.y));
+		cloud = mix(to_light(cloud_dark), to_light(cloud_lit), lit);
+		cloud += round_sun * pow(near_sun, 10.0) * (1.0 - hidden) * 0.8;
+		cloud = mix(low_sky, cloud, smoothstep(0.0, 0.3, d.y));
 	}
 	if (stars > 0.01) {
 		vec3 cell = floor(d * 110.0);
@@ -68,11 +72,11 @@ void fragment() {
 		sky = mix(sky, vec3(1.25, 1.22, 1.1) * mix(0.65, 1.0, smoothstep(0.35, 0.6, seas)), face * stars);
 		sky += vec3(0.3, 0.38, 0.55) * pow(max(to_moon, 0.0), 220.0) * 0.35 * stars;
 	}
-	sky += glow * smoothstep(0.99982, 0.99990, near_sun) * 9.0 * step(0.0, d.y + 0.01);
+	sky += round_sun * smoothstep(0.99982, 0.99990, near_sun) * 9.0 * step(0.0, d.y + 0.01);
 	sky = mix(sky, cloud, hidden * 0.95);
 	sky += vec3(0.75, 0.8, 1.0) * flash * (0.25 + hidden * 0.5);
 	// A touch of grain: a smooth sky shows steps on an 8-bit screen.
 	sky *= 1.0 + (fract(sin(dot(FRAGCOORD.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.022;
-	ALBEDO = sky * gain;
+	ALBEDO = to_screen(sky * gain);
 	ALPHA = 1.0;
 }

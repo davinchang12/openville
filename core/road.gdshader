@@ -7,6 +7,8 @@ shader_type spatial;
 // outside the city rises a little with distance from the camera. Within near_distance the
 // terrain is always detailed and the road sits exactly on it.
 
+#include "res://core/screen_color.gdshaderinc"
+
 global uniform float city_night;
 global uniform float city_wet;
 
@@ -55,7 +57,7 @@ void fragment() {
 	float fine = texture(grain, at * 1.4).r - 0.5;
 	vec3 marks = texture(grain, at * 0.061).rgb;
 	float wide = marks.g - 0.5;
-	vec3 color = tint.rgb * COLOR.rgb * (1.0 + (fine * 0.45 + wide * 0.26) * mix(0.35, 1.0, worn));
+	vec3 color = to_light(tint.rgb) * COLOR.rgb * (1.0 + (fine * 0.45 + wide * 0.26) * mix(0.35, 1.0, worn));
 
 	vec2 use = vec2(0.0);
 	if (ribbon) {
@@ -88,7 +90,7 @@ void fragment() {
 	ROUGHNESS = mix(mix(0.92, 0.42, city_wet), 0.04, puddle);
 	SPECULAR = mix(mix(0.35, 0.6, city_wet), 1.0, puddle);
 	color *= 1.0 - city_wet * 0.35 - puddle * 0.2;
-	ALBEDO = color;
+	ALBEDO = to_screen(color);
 #ifdef HIGH
 	vec2 bump = (texture(relief, at * 1.4).xy - 0.5) * 0.45 * (1.0 - puddle);
 	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(bump.x, 0.0, bump.y, 0.0)).xyz);
@@ -99,6 +101,6 @@ void fragment() {
 #endif
 	if (city_night > 0.02 && drawn_lamps > 0.0 && lamp_area.z > 0.0) {
 		float lamp = texture(lamp_light, (at - lamp_area.xy) * lamp_area.zw).r;
-		EMISSION = (color + city_wet * 0.03) * vec3(1.0, 0.7, 0.42) * lamp * city_night * drawn_lamps * 1.3;
+		EMISSION = to_screen((color + city_wet * 0.03) * vec3(1.0, 0.7, 0.42) * lamp * city_night * drawn_lamps * 1.3);
 	}
 }

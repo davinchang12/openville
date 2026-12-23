@@ -4,6 +4,8 @@ shader_type spatial;
 // the thing a face looks to, so a map takes one read and not triplanar mapping's three:
 // two reads by day, a third for the lamps' light at night, and on HIGH one more for relief.
 
+#include "res://core/screen_color.gdshaderinc"
+
 global uniform float city_night;
 
 uniform vec4 tint : source_color = vec4(1.0);
@@ -53,7 +55,7 @@ void fragment() {
 	float fine = texture(grain, at * fine_scale).r - 0.5;
 	// On walls the wide marks are drawn out downward, the way rain leaves them.
 	float wide = texture(grain, at * (flat_face ? vec2(0.06) : vec2(0.13, 0.03))).g - 0.5;
-	vec3 color = tint.rgb * COLOR.rgb;
+	vec3 color = to_light(tint.rgb) * COLOR.rgb;
 	color *= 1.0 + fine * fine_amount + wide * wide_amount;
 	if (slab > 0.0 && flat_face) {
 		vec2 stone = at / slab;
@@ -68,7 +70,7 @@ void fragment() {
 		float low_down = smoothstep(1.7 + wide * 2.4, -0.1, world.y);
 		color *= mix(vec3(1.0), vec3(0.66, 0.6, 0.53), low_down * dirt);
 	}
-	ALBEDO = color;
+	ALBEDO = to_screen(color);
 	ROUGHNESS = rough;
 	SPECULAR = 0.3;
 #ifdef LEAVES
@@ -86,6 +88,6 @@ void fragment() {
 	if (city_night > 0.02 && drawn_lamps > 0.0 && lamp_area.z > 0.0) {
 		float lamp = texture(lamp_light, (world.xz - lamp_area.xy) * lamp_area.zw).r;
 		float height = smoothstep(8.5, 4.0, world.y) * (flat_face ? 1.0 : 0.55);
-		EMISSION = color * vec3(1.0, 0.7, 0.42) * lamp * height * city_night * drawn_lamps * 1.1;
+		EMISSION = to_screen(color * vec3(1.0, 0.7, 0.42) * lamp * height * city_night * drawn_lamps * 1.1);
 	}
 }
