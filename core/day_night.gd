@@ -135,7 +135,7 @@ func apply() -> void:
 
 	# The sun rises in the east (+X) and sets in the west; the moon comes up as it goes.
 	sky.sun_dir = _on_arc((time_of_day - SUNRISE) / (SUNSET - SUNRISE), 62.0, 0.0)
-	sky.moon_dir = _on_arc(fposmod(time_of_day - MOON_FROM, 24.0) / (24.0 - MOON_FROM + MOON_UNTIL), 42.0, 9.0)
+	sky.moon_dir = _on_arc(fposmod(time_of_day - MOON_FROM, 24.0) / (24.0 - MOON_FROM + MOON_UNTIL), 36.0, 24.0)  # (high: a low light has half the city to draw for its shadows)
 	var by_moon := time_of_day > MOON_FROM or time_of_day < MOON_UNTIL
 	var from: Vector3 = sky.moon_dir if by_moon else sky.sun_dir
 	from.y = maxf(from.y, 0.05)  # (light from below the horizon lights nothing)
