@@ -178,6 +178,13 @@ func _screens() -> void:
 		if on == "wide":
 			await _drive(route)
 		_main.jobs.cancel()
+	if route:  # (the land as a browser keeps it: the first, coarser picture)
+		var map: Control = _main.minimap
+		map.map_texture = ImageTexture.create_from_image(map.Sheet.land_picture(_main.world_gen, map.FIRST_MAP))
+		map.redrawn.emit()
+		phone.toggle()
+		phone._show("map")
+		await _screen("screen_phone_map_browser")
 
 
 ## At the wheel with a job's way ahead, which the lanes give.

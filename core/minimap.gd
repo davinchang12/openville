@@ -14,7 +14,7 @@ const Style := preload("res://core/ui_style.gd")
 
 ## The land's pictures: at once, and the sharper one built off the main thread after boot
 ## (6 m to the pixel).
-const FIRST_MAP := 320
+const FIRST_MAP := 288
 const FINE_MAP := 1024
 ## Pixels to the metre at the window's full size: on foot, and at speed, when the map
 ## draws back to show what is coming.
