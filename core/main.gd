@@ -244,9 +244,10 @@ func _setup_environment() -> void:
 	env.background_mode = Environment.BG_COLOR
 	env.sky = sky.light
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_sky_contribution = 0.5
+	env.ambient_light_sky_contribution = 0.45
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
+	env.tonemap_agx_white = 2.0  # (what phones and browsers are held to: all look alike)
 	env.glow_enabled = true
 	env.glow_intensity = 0.5
 	env.glow_bloom = 0.04
@@ -258,11 +259,10 @@ func _setup_environment() -> void:
 	env.fog_density = 0.00035 if region.has("world") else 0.0015
 	env.fog_sky_affect = 0.0
 	if high:
-		# "High" preset: soft contact shadows and bounce light.
+		# "High" preset: soft contact shadows.
 		env.ssao_enabled = true
 		env.ssao_radius = 1.4
 		env.ssao_intensity = 2.0
-		env.ssil_enabled = true
 	var world_env := WorldEnvironment.new()
 	world_env.environment = env
 	add_child(world_env)

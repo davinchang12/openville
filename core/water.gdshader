@@ -24,8 +24,8 @@ void vertex() {
 void fragment() {
 	vec2 at = world.xz;
 	float away = distance(world, CAMERA_POSITION_WORLD);
-	vec3 a = texture(waves, at * 0.047 + TIME * vec2(0.011, 0.007)).xyz;
-	vec3 b = texture(waves, at.yx * 0.0137 - TIME * vec2(0.0022, 0.0038)).xyz;
+	vec3 a = texture(waves, at * 0.12 + TIME * vec2(0.021, 0.014)).xyz;
+	vec3 b = texture(waves, at.yx * 0.029 - TIME * vec2(0.0042, 0.0068)).xyz;
 	vec2 slope = (a.xy - 0.5) * 0.34 + (b.xy - 0.5) * 0.3;
 	slope *= (1.0 + city_wet * 0.5) * mix(1.0, 0.35, smoothstep(60.0, 1200.0, away));
 	NORMAL = normalize((VIEW_MATRIX * vec4(-slope.x, 1.0, -slope.y, 0.0)).xyz);
@@ -40,8 +40,8 @@ void fragment() {
 		float open = smoothstep(0.7, 2.5, textureLod(depths, on_map, 5.0).r * depth_range);
 		float lace = a.x + b.y + a.y * 0.6;  // about 1.3 on average
 		float line = sin(depth * 5.5 + TIME * 0.7 + b.x * 9.0);
-		foam = smoothstep(0.75, 1.0, line * 0.5 + lace * 0.42) * smoothstep(1.6, 0.3, depth);
-		foam = max(foam, smoothstep(0.4, 0.1, depth + (lace - 1.3) * 0.9)) * open;
+		foam = smoothstep(0.92, 1.2, line * 0.5 + lace * 0.45) * smoothstep(1.3, 0.3, depth) * 0.8;
+		foam = max(foam, smoothstep(0.3, 0.05, depth + (lace - 1.3) * 0.7)) * open;
 	}
 	ALBEDO = mix(color * 0.8, vec3(0.92, 0.96, 0.95), foam);
 	ROUGHNESS = mix(mix(0.07, 0.2, smoothstep(100.0, 1500.0, away)), 0.8, foam);

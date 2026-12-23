@@ -1,6 +1,6 @@
 {
 	"_about": "The shared color palette. Every model part must use one of these names, which keeps the whole world visually consistent no matter who made an item. Propose new colors in a PR.",
-	"asphalt": "#51504d",
+	"asphalt": "#605e5a",
 	"road_line": "#e9e3c9",
 	"sidewalk": "#b0a798",
 	"grass": "#688c47",

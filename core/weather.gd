@@ -108,9 +108,10 @@ func _apply(delta: float) -> void:
 	var sun: DirectionalLight3D = day_night.sun
 	var sky: Node3D = day_night.sky
 	var env: Environment = day_night.environment
-	sun.light_energy *= 1.0 - _cloud * 0.8
+	sun.light_energy *= pow(1.0 - _cloud, 1.5)  # (no hard shadows in the rain)
+	env.ambient_light_energy *= 1.0 + _cloud * 0.25
 	# Under cloud the whole sky is the color of the cloud, paler low down.
-	var grey := Color(0.6, 0.64, 0.69) * lerpf(0.12, 1.0, 1.0 - Materials.night)
+	var grey := Color(0.6, 0.64, 0.69) * lerpf(1.0, 0.3, Materials.night)
 	var dull := _cloud * 0.85
 	sky.zenith = sky.zenith.lerp(grey * 0.8, dull)
 	sky.horizon = sky.horizon.lerp(grey * 1.15, dull)
@@ -123,7 +124,7 @@ func _apply(delta: float) -> void:
 	env.ambient_light_color = env.ambient_light_color.lerp(grey * 1.1, dull * 0.7)
 	env.fog_light_color = env.fog_light_color.lerp(sky.horizon, maxf(dull, _fog))
 	env.background_color = sky.horizon
-	env.fog_density = _base_fog + _fog * 0.012
+	env.fog_density = _base_fog + _fog * _fog * 0.012
 	Materials.set_wet(wet)
 	var camera := get_viewport().get_camera_3d()
 	if camera:

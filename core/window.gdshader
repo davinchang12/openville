@@ -63,7 +63,7 @@ void fragment() {
 		}
 		float lamp = city_night * (0.25 + luck.x * 0.95) * (curtain ? 0.45 : 1.0);
 		vec3 bulb = mix(vec3(1.0, 0.62, 0.3), vec3(1.0, 0.87, 0.68), luck.y);
-		inside = seen * (0.05 * (1.0 - city_night) + 0.004 + bulb * lamp * 1.5);
+		inside = seen * (0.2 * (1.0 - city_night) + 0.004 + bulb * lamp * 1.5);
 	}
 	ALBEDO = color * 0.35;
 	METALLIC = 0.35;

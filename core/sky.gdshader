@@ -50,7 +50,7 @@ void fragment() {
 		float edge = mix(0.56, 0.16, cover);
 		hidden = smoothstep(edge, edge + mix(0.2, 0.34, cover), thick) * smoothstep(0.015, 0.14, d.y);
 		// Thin parts let the light through, thick ones are dark underneath.
-		float lit = 1.0 - smoothstep(edge + 0.06, edge + 0.42, thick) * mix(0.75, 1.0, cover);
+		float lit = 1.0 - smoothstep(edge + 0.1, edge + 0.46, thick) * mix(0.65, 1.0, cover);
 		cloud = mix(cloud_dark, cloud_lit, lit);
 		cloud += glow * pow(near_sun, 10.0) * (1.0 - hidden) * 0.8;
 		cloud = mix(horizon, cloud, smoothstep(0.0, 0.3, d.y));
@@ -59,7 +59,7 @@ void fragment() {
 		vec3 cell = floor(d * 110.0);
 		float pick = dice(cell);
 		vec3 off = fract(d * 110.0) - 0.5;
-		float star = step(0.988, pick) * smoothstep(0.42, 0.0, length(off)) * fract(pick * 731.0);
+		float star = step(0.972, pick) * smoothstep(0.42, 0.0, length(off)) * fract(pick * 731.0);
 		sky += vec3(0.9, 0.95, 1.0) * star * stars * smoothstep(0.02, 0.35, d.y) * 1.6;
 		float to_moon = dot(d, moon_dir);
 		vec3 across = d - moon_dir * to_moon;

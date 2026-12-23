@@ -1,7 +1,7 @@
 shader_type spatial;
 // Asphalt, the city's streets and the roads outside it: fine grit, lanes worn pale by tyres
 // with a darker line of oil between, mended patches, cracks, and puddles in the rain.
-// Two texture reads a pixel (HIGH: a third for the relief; low: one for lamps at night).
+// Two texture reads a pixel, a third at night for the lamps, and on HIGH one for relief.
 //
 // Far terrain is coarse (a vertex every 16 m) and would poke through the road, so a road
 // outside the city rises a little with distance from the camera. Within near_distance the
@@ -16,9 +16,9 @@ uniform sampler2D grain : filter_linear_mipmap_anisotropic, repeat_enable;  // r
 uniform sampler2D relief : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 #else
 uniform sampler2D grain : filter_linear_mipmap, repeat_enable;
-uniform sampler2D lamp_light : filter_linear, repeat_disable, hint_default_black;
-uniform vec4 lamp_area = vec4(0.0);
 #endif
+uniform sampler2D lamp_light : filter_linear, repeat_disable, hint_default_black;
+uniform vec4 lamp_area = vec4(0.0);  // its corner (m), and 1 / its size
 uniform float worn = 1.0;  // 0 for the paint on the road
 uniform float pitch = 0.0;  // the city's streets: from one's middle to the next's (m)
 uniform float half_width = 6.0;
@@ -52,10 +52,10 @@ vec2 traffic(float across) {
 
 void fragment() {
 	vec2 at = world.xz;
-	float fine = texture(grain, at * 0.55).r - 0.5;
+	float fine = texture(grain, at * 1.4).r - 0.5;
 	vec3 marks = texture(grain, at * 0.061).rgb;
 	float wide = marks.g - 0.5;
-	vec3 color = tint.rgb * COLOR.rgb * (1.0 + (fine * 0.5 + wide * 0.45) * mix(0.35, 1.0, worn));
+	vec3 color = tint.rgb * COLOR.rgb * (1.0 + (fine * 0.45 + wide * 0.26) * mix(0.35, 1.0, worn));
 
 	vec2 use = vec2(0.0);
 	if (ribbon) {
@@ -66,7 +66,7 @@ void fragment() {
 		use = (traffic(g.x) * on.x + traffic(g.y) * on.y) * (1.0 - on.x * on.y * 0.6);
 	}
 	use *= worn * (0.75 + wide);
-	color *= 1.0 + use.x * 0.16 - use.y * 0.2;
+	color *= 1.0 + use.x * 0.14 - use.y * 0.13;
 
 	// Where the road was dug up and mended: a darker square with a line of tar round it.
 	vec2 plot = floor(at / vec2(11.0, 8.0));
@@ -86,16 +86,19 @@ void fragment() {
 
 	float puddle = smoothstep(0.03, 0.16, -wide + use.x * 0.04) * smoothstep(0.35, 0.9, city_wet);
 	ROUGHNESS = mix(mix(0.92, 0.42, city_wet), 0.04, puddle);
-	SPECULAR = mix(0.35, 0.6, city_wet);
+	SPECULAR = mix(mix(0.35, 0.6, city_wet), 1.0, puddle);
 	color *= 1.0 - city_wet * 0.35 - puddle * 0.2;
 	ALBEDO = color;
 #ifdef HIGH
-	vec2 bump = (texture(relief, at * 0.55).xy - 0.5) * 0.7 * (1.0 - puddle);
+	vec2 bump = (texture(relief, at * 1.4).xy - 0.5) * 0.45 * (1.0 - puddle);
 	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(bump.x, 0.0, bump.y, 0.0)).xyz);
+	// (There the lamps near you are lights; this is for the rest, down the street.)
+	float drawn_lamps = smoothstep(90.0, 150.0, distance(world, CAMERA_POSITION_WORLD));
 #else
-	if (city_night > 0.02 && lamp_area.z > 0.0) {
-		float lamp = texture(lamp_light, (at - lamp_area.xy) * lamp_area.zw).r;
-		EMISSION = (color + city_wet * 0.03) * vec3(1.0, 0.62, 0.32) * lamp * city_night * 1.5;
-	}
+	float drawn_lamps = 1.0;
 #endif
+	if (city_night > 0.02 && drawn_lamps > 0.0 && lamp_area.z > 0.0) {
+		float lamp = texture(lamp_light, (at - lamp_area.xy) * lamp_area.zw).r;
+		EMISSION = (color + city_wet * 0.03) * vec3(1.0, 0.7, 0.42) * lamp * city_night * drawn_lamps * 1.3;
+	}
 }

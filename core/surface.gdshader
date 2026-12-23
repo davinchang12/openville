@@ -2,7 +2,7 @@ shader_type spatial;
 // Plaster, concrete, wood, leaves: a matt surface with a fine grain, long faint streaks of
 // weather and dirt that gathers toward the ground. Textures lie flat on whichever side of
 // the thing a face looks to, so a map takes one read and not triplanar mapping's three:
-// two reads by day, a third for the lamps' light at night (low) or the relief (HIGH).
+// two reads by day, a third for the lamps' light at night, and on HIGH one more for relief.
 
 global uniform float city_night;
 
@@ -13,9 +13,9 @@ uniform sampler2D relief : hint_normal, filter_linear_mipmap_anisotropic, repeat
 uniform float relief_depth = 0.3;
 #else
 uniform sampler2D grain : filter_linear_mipmap, repeat_enable;
+#endif
 uniform sampler2D lamp_light : filter_linear, repeat_disable, hint_default_black;
 uniform vec4 lamp_area = vec4(0.0);  // its corner (m), and 1 / its size
-#endif
 uniform float fine_scale = 0.5;
 uniform float fine_amount = 0.2;
 uniform float wide_amount = 0.2;
@@ -78,11 +78,14 @@ void fragment() {
 	vec2 bump = (texture(relief, at * fine_scale).xy - 0.5) * relief_depth;
 	vec3 lean = flat_face ? vec3(bump.x, 0.0, bump.y) : (by_x ? vec3(0.0, bump.y, bump.x) : vec3(bump, 0.0));
 	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(lean, 0.0)).xyz);
+	// (There the lamps near you are lights; this is for the rest, down the street.)
+	float drawn_lamps = smoothstep(90.0, 150.0, distance(world, CAMERA_POSITION_WORLD));
 #else
-	if (city_night > 0.02 && lamp_area.z > 0.0) {
+	float drawn_lamps = 1.0;
+#endif
+	if (city_night > 0.02 && drawn_lamps > 0.0 && lamp_area.z > 0.0) {
 		float lamp = texture(lamp_light, (world.xz - lamp_area.xy) * lamp_area.zw).r;
 		float height = smoothstep(8.5, 4.0, world.y) * (flat_face ? 1.0 : 0.55);
-		EMISSION = color * vec3(1.0, 0.62, 0.32) * lamp * height * city_night * 1.1;
+		EMISSION = color * vec3(1.0, 0.7, 0.42) * lamp * height * city_night * drawn_lamps * 1.1;
 	}
-#endif
 }

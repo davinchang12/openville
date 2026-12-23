@@ -22,8 +22,8 @@ const COLOR_KIND := {
 ## Matt kinds with a grain (surface.gdshader) and what sets each apart; the shader says
 ## what the values mean.
 const SURFACES := {
-	"paint": {"fine_scale": 0.5, "fine_amount": 0.14, "wide_amount": 0.2, "dirt": 0.8, "rough": 0.88},
-	"concrete": {"fine_scale": 0.45, "fine_amount": 0.34, "wide_amount": 0.4, "dirt": 0.6, "slab": 1.5, "rough": 0.92},
+	"paint": {"fine_scale": 1.0, "fine_amount": 0.12, "wide_amount": 0.2, "dirt": 0.8, "rough": 0.88},
+	"concrete": {"fine_scale": 1.2, "fine_amount": 0.24, "wide_amount": 0.3, "dirt": 0.6, "slab": 1.5, "rough": 0.92},
 	"sign": {"fine_scale": 0.5, "fine_amount": 0.05, "wide_amount": 0.1, "rough": 0.6},
 	"wood": {"fine_scale": 0.9, "fine_amount": 0.4, "wide_amount": 0.45, "rough": 0.8},
 	"foliage": {"fine_scale": 0.8, "fine_amount": 1.1, "wide_amount": 0.5, "rough": 0.8, "see_through": 0.5},
@@ -36,7 +36,7 @@ const PLAIN := {
 }
 
 const TEXTURE_SIZE := 256
-const CITY_LAMP_REACH := 11  # m of ground a street lamp lights, on the low tier
+const CITY_LAMP_REACH := 14  # m of ground a street lamp lights
 
 ## High: Forward+/Mobile renderer with normal maps and reflections.
 ## Low: Compatibility renderer (phones, browser), no normal maps.
@@ -54,7 +54,8 @@ var _lamps: Array[StandardMaterial3D] = []
 var _city := Rect2()
 var _pitch := 0.0
 var _street_width := 12.0
-## What street lamps light on the low tier, which has no lamps that shine: a map of it.
+## A map of what the street lamps light. The low tier has no lamps that shine, and on high
+## only the near ones do.
 var _lit: Array[ShaderMaterial] = []
 var _lamp_spots: Array[Vector2] = []
 var _lamps_drawn := 0
@@ -177,9 +178,8 @@ func _textured(m: ShaderMaterial) -> void:
 	m.set_shader_parameter("grain", _grain())
 	if high_quality:
 		m.set_shader_parameter("relief", _relief())
-	else:
-		_lit.append(m)
-		_show_lamps(m)
+	_lit.append(m)
+	_show_lamps(m)
 
 
 # --- The streets and their lamps -------------------------------------------------------------
@@ -197,10 +197,9 @@ func set_streets(city: Rect2, pitch: float, width: float) -> void:
 			_cache[key].set_shader_parameter("half_width", width * 0.5)
 
 
-## A street lamp stands here. (On the high tier lamps are lights, and this does nothing.)
+## A street lamp stands here.
 func add_lamp(at: Vector3) -> void:
-	if not high_quality:
-		_lamp_spots.append(Vector2(at.x, at.z))
+	_lamp_spots.append(Vector2(at.x, at.z))
 
 
 ## Draws the map of what the city's lamps light, a texel to the meter.
@@ -214,7 +213,7 @@ func _draw_lamps() -> void:
 	for y in across:
 		for x in across:
 			var off := Vector2(x + 0.5, y + 0.5).distance_to(Vector2.ONE * CITY_LAMP_REACH) / CITY_LAMP_REACH
-			pool.set_pixel(x, y, Color(1, 1, 1, pow(maxf(0.0, 1.0 - off * off), 2.0) * 0.8))
+			pool.set_pixel(x, y, Color(1, 1, 1, pow(maxf(0.0, 1.0 - off * off), 2.0) * 0.7))
 	for spot in _lamp_spots:
 		map.blend_rect(pool, Rect2i(0, 0, across, across), Vector2i((spot - area.position).round()) - Vector2i.ONE * CITY_LAMP_REACH)
 	map.convert(Image.FORMAT_L8)
