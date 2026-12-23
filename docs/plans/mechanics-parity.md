@@ -327,8 +327,13 @@ to go round, pull a driver out of a car.
   buttons mean what the moment offers; on touch they change their icons.
 - 1.3 `feat(save): slots, versions and autosave`: stable keys in place of spawn
   indices, a migration per version, several slots, the wanted level saved.
-- 1.4 `perf(people): a person is one draw`: a person is about fourteen meshes today;
-  merged or instanced, so that more people fit the budget in section 8.
+- 1.4 ✅ `feat(people): a person is one draw`: a person was fifteen or so meshes on
+  pivots; now one skin over a skeleton (`core/body_mesh.gd`), painted in their own
+  colours by one shader, with 2,100 to 2,500 triangles close by and about 450 far off.
+  Women and men, slight and heavy, in what they were given to wear, always the same
+  for the same person. They walk, run, stand and change pose as people do: planted
+  feet do not slide, and how a body moves is looked up in tables worked out once
+  (`core/body_motion.gd`).
 - 1.5 ◆ `feat(city): districts`: the city is built and streamed block by block like
   terrain tiles, and Bayport grows from 3×3 to 12×12 blocks (720 m across with its
   edge) in named districts with their own buildings. Grown in steps (decision 5).
@@ -587,7 +592,7 @@ these, measured alone.
 
 | | Today | Budget at parity |
 |---|---|---|
-| People awake around you | 24 in the city on every tier, 10 to 12 of them awake where the game starts | 60 on High; on Low 20 until a person is one draw (1.4), then 30 |
+| People awake around you | 24 in the city on every tier, 10 to 12 of them awake where the game starts; each is one draw (1.4), and one more in each shadow map they are in | 60 on High, 30 on Low |
 | Vehicles moving around you | 22 | 40 on High, 20 on Low |
 | Draw calls, the fixed street shots | 1,515 and 2,009 | at most 2,500 |
 | Player's own physics step | about 60 µs on foot | at most 250 µs |

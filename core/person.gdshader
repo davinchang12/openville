@@ -1,0 +1,154 @@
+shader_type spatial;
+// People. One mesh, one material and one draw each: what a point is (skin, shirt, hair...)
+// comes with the mesh, what colour that is with the person. Eyes, a collar, buttons and
+// pockets are painted here, by where a point is on a body standing still, so they are as
+// sharp as the screen and cost no triangles. See core/body_mesh.gd.
+
+instance uniform vec4 skin_color : source_color = vec4(0.6, 0.4, 0.3, 1.0);
+instance uniform vec4 top_color : source_color = vec4(0.2, 0.3, 0.6, 1.0);
+instance uniform vec4 bottom_color : source_color = vec4(0.1, 0.1, 0.2, 1.0);
+instance uniform vec4 hair_color : source_color = vec4(0.05, 0.03, 0.02, 1.0);
+instance uniform vec4 shoe_color : source_color = vec4(0.8, 0.8, 0.8, 1.0);
+instance uniform vec4 cloth_color : source_color = vec4(0.3, 0.2, 0.4, 1.0);
+// x: how the top is made (0 T-shirt, 1 shirt, 2 open jacket, 3 uniform, 4 stripes),
+// y: beard, z: how full the lips are drawn, w: hair clipped short at the sides and neck.
+instance uniform vec4 looks = vec4(0.0);
+
+const float SKIN = 0.0;
+const float FACE = 1.0;
+const float TOP = 2.0;
+const float BOTTOM = 3.0;
+const float HAIR = 4.0;
+const float SHOE = 5.0;
+const float SOLE = 6.0;
+const float CLOTH = 7.0;
+
+// 1 inside a shape whose edge is at `d` = 0 (m, negative inside), smooth over a pixel.
+float inside(float d, float pixel) {
+	return clamp(0.5 - d / pixel, 0.0, 1.0);
+}
+
+float oval(vec2 p, vec2 middle, vec2 size) {
+	return (length((p - middle) / size) - 1.0) * min(size.x, size.y);
+}
+
+float block(vec2 p, vec2 middle, vec2 size) {
+	vec2 d = abs(p - middle) - size;
+	return max(d.x, d.y);
+}
+
+void fragment() {
+	float part = floor(UV2.y);
+	float shade = clamp((fract(UV2.y) - 0.05) / 0.9, 0.0, 1.0);
+	vec3 p = vec3(UV, UV2.x);
+	float pixel = max(length(vec2(dFdx(p.y), dFdy(p.y))) + length(vec2(dFdx(p.x), dFdy(p.x))), 0.0002);
+	vec2 front = vec2(abs(p.x), p.y);
+	bool ahead = p.z < 0.0;
+	vec3 color = skin_color.rgb;
+	float rough = 0.62;
+
+	if (part == FACE) {
+		// Sideburns and the back of the neck, where the hair is too short to stand out.
+		float edge = min(p.z + 0.030 - 0.55 * max(0.0, p.y - 1.672) - 0.35 * max(0.0, 1.650 - p.y), 0.55 * (p.y - 1.618 + 0.66 * max(0.0, p.z)));
+		color = mix(color, hair_color.rgb * 1.15, looks.w * 0.88 * smoothstep(-0.004, 0.010, edge));
+		if (ahead && p.y > 1.5) {
+			color = mix(color, color * vec3(1.04, 0.88, 0.85), 0.4 * exp(-pow(length(front - vec2(0.043, 1.612)) / 0.018, 2.0)));
+			float jaw = smoothstep(1.612, 1.580, p.y + 0.35 * max(0.0, front.x - 0.030)) + smoothstep(0.004, 0.0, abs(p.y - 1.5935)) * step(front.x, 0.026);
+			color = mix(color, hair_color.rgb, clamp(jaw, 0.0, 1.0) * looks.y * smoothstep(1.522, 1.545, p.y));
+			vec2 mouth = vec2(front.x, p.y - 4.0 * p.x * p.x);
+			float lips = inside(oval(mouth, vec2(0.0, 1.5785), vec2(0.0245, 0.0070)), pixel);
+			color = mix(color, skin_color.rgb * vec3(0.86, 0.56, 0.54), lips * (0.55 + 0.45 * looks.z));
+			color *= 1.0 - 0.45 * inside(block(mouth, vec2(0.0, 1.5785), vec2(0.021, 0.0008)), pixel);
+			// (A socket's shade, then the eye in it, then the lid over that.)
+			color *= 1.0 - 0.22 * exp(-pow(length((front - vec2(0.030, 1.646)) / vec2(0.021, 0.013)), 2.0));
+			vec2 eye = vec2(0.0305, 1.6430);
+			float open = inside(oval(front, eye, vec2(0.0135, 0.0062)), pixel);
+			vec3 ball = mix(vec3(0.62, 0.60, 0.57), vec3(0.055, 0.032, 0.02), inside(oval(front, eye + vec2(-0.0005, 0.0006), vec2(0.0058)), pixel));
+			color = mix(color, ball, open);
+			color = mix(color, vec3(0.03, 0.02, 0.018), 0.8 * inside(abs(oval(front, eye - vec2(0.0, 0.0008), vec2(0.0145, 0.0078))) - 0.0008, pixel) * step(eye.y + 0.001, p.y));
+			float brow = inside(abs(p.y - (1.6625 - 14.0 * pow(front.x - 0.034, 2.0))) - 0.0026, pixel) * inside(abs(front.x - 0.032) - 0.0175, pixel);
+			color = mix(color, hair_color.rgb, 0.85 * brow);
+		}
+	} else if (part == TOP || part == BOTTOM) {
+		rough = 0.95;
+		color = part == TOP ? top_color.rgb : bottom_color.rgb;
+		// Cloth creases where the body bends: at the waist and an elbow, at a knee, over a shoe.
+		float bend = part == TOP ? exp(-pow((p.y - 1.09) / 0.07, 2.0)) + step(0.15, front.x) * exp(-pow((p.y - 1.15) / 0.05, 2.0))
+				: exp(-pow((p.y - 0.48) / 0.06, 2.0)) + exp(-pow((p.y - 0.11) / 0.05, 2.0)) + 0.8 * exp(-pow((p.y - 0.87) / 0.035, 2.0));
+		float crease = 1.0 - abs(sin(p.y * 47.0 - p.x * 19.0 + p.z * 26.0 + 1.1 * sin(p.x * 23.0 + p.y * 9.0)));
+		color *= 1.0 - 0.15 * crease * crease * min(bend, 1.0);
+		if (part == BOTTOM) {
+			color *= 1.0 + 0.14 * exp(-pow((p.y - 0.70) / 0.12, 2.0)) * smoothstep(0.02, 0.07, -p.z);
+			color *= 1.0 - 0.3 * inside(abs(p.y - 0.075) - 0.0012, pixel);
+		} else {
+			float torso = step(front.x, 0.15);
+			float style = floor(looks.x + 0.5);
+			if (style == 0.0 || style == 4.0) {
+				if (style == 4.0) {
+					color = mix(color, vec3(0.82, 0.80, 0.76), inside(abs(fract(p.y / 0.052) - 0.5) * 0.052 - 0.009, pixel) * step(p.y, 1.44));
+				}
+				color *= 1.0 - 0.18 * torso * smoothstep(1.4735, 1.4765, p.y);
+				color *= 1.0 - 0.25 * inside(abs(p.y - 0.920) - 0.0012, pixel) - 0.25 * (1.0 - torso) * inside(abs(p.y - 1.243) - 0.0012, pixel);
+			} else if (style == 2.0) {
+				// Open in front, over a pale T-shirt.
+				float edge = front.x - (0.030 + 0.022 * smoothstep(0.95, 1.40, p.y));
+				float seen = ahead ? inside(edge, pixel) : 0.0;
+				color = mix(color, vec3(0.72, 0.70, 0.66) * (0.72 + 0.28 * smoothstep(0.0, 0.02, -edge)), seen);
+				if (ahead) {
+					color *= 1.0 - 0.35 * inside(abs(edge - 0.002) - 0.0018, pixel);
+					color *= 1.0 - 0.3 * inside(abs(block(front, vec2(0.105, 1.02), vec2(0.028, 0.035))) - 0.0011, pixel);
+				}
+				color *= 1.0 - 0.2 * torso * inside(abs(p.y - 0.940) - 0.0015, pixel);
+			} else {
+				// A collar, open at the neck, and buttons down the front.
+				float collar = p.y - (ahead ? 1.428 + 0.85 * abs(front.x - 0.036) : 1.466);
+				if (ahead) {
+					float neck = front.x - max(0.0, (p.y - 1.418) * 0.36);
+					color = mix(color, style == 3.0 ? vec3(0.02) : skin_color.rgb * 0.85, inside(neck, pixel) * step(1.418, p.y));
+					color *= 1.0 - 0.28 * inside(abs(front.x - 0.014) - 0.0010, pixel) * step(p.y, 1.42);
+					vec2 button = vec2(p.x, (fract(p.y / 0.082) - 0.5) * 0.082);
+					color = mix(color, style == 3.0 ? vec3(0.75, 0.6, 0.25) : vec3(0.85), inside(length(button) - 0.0048, pixel) * step(p.y, 1.41));
+					color *= 1.0 - 0.28 * inside(abs(block(style == 3.0 ? front : p.xy, vec2(0.078, 1.292), vec2(0.036, 0.038))) - 0.0010, pixel);
+				}
+				color *= 1.0 - 0.38 * torso * inside(abs(collar) - 0.0018, pixel) + 0.07 * torso * step(0.0, collar);
+				if (style == 3.0) {
+					if (ahead) {
+						float badge = min(oval(p.xy, vec2(-0.080, 1.350), vec2(0.016, 0.019)), block(p.xy, vec2(-0.080, 1.362), vec2(0.014, 0.008)));
+						color = mix(color, vec3(0.80, 0.62, 0.22), inside(badge, pixel));
+						color = mix(color, vec3(0.75, 0.75, 0.72), inside(block(p.xy, vec2(0.080, 1.350), vec2(0.024, 0.006)), pixel));
+					}
+					color = mix(color, vec3(0.78, 0.62, 0.28), step(0.215, front.x) * inside(oval(vec2(p.z, p.y), vec2(0.0, 1.345), vec2(0.026, 0.030)), pixel));
+				}
+			}
+		}
+	} else if (part == HAIR) {
+		float strand = sin(atan(p.x, p.z) * 46.0 + p.y * 30.0) * 0.5 + sin(atan(p.x, p.z) * 27.0 - p.y * 55.0) * 0.5;
+		color = hair_color.rgb * (1.0 + 0.28 * strand);
+		rough = 0.55;
+	} else if (part == SHOE) {
+		color = shoe_color.rgb;
+		if (p.z < -0.02 && p.z > -0.125) {
+			float across = abs(front.x - 0.098);
+			color = mix(color, vec3(0.75), 0.8 * inside(abs(fract(-p.z / 0.018) - 0.5) * 0.018 - 0.0028, pixel) * step(across, 0.018) * step(0.05, p.y));
+		}
+		rough = 0.6;
+	} else if (part == SOLE) {
+		color = mix(vec3(0.62, 0.60, 0.56), shoe_color.rgb * 0.4, step(shoe_color.r + shoe_color.g + shoe_color.b, 0.35));
+	} else if (part == CLOTH) {
+		// A headscarf falls in long folds from the chin to the shoulders.
+		float fold = sin(p.x * 60.0 + (p.y - 1.5) * 55.0 * sign(p.x)) * 0.6 + sin(p.y * 90.0 + p.x * 20.0) * 0.4;
+		color = cloth_color.rgb * (1.0 + 0.13 * fold * smoothstep(1.56, 1.48, p.y));
+		rough = 0.95;
+	} else if (part > CLOTH) {
+		color = vec3(0.022, 0.022, 0.026);
+		rough = 0.45;
+		if (ahead && p.y < 1.1) {
+			color = mix(color, vec3(0.6, 0.55, 0.4), inside(block(p.xy, vec2(0.0, 1.029), vec2(0.022, 0.015)), pixel));
+		} else if (ahead && p.z < -0.08) {
+			color = mix(color, vec3(0.80, 0.62, 0.22), inside(oval(p.xy, vec2(0.0, 1.732), vec2(0.014, 0.014)), pixel));
+		}
+	}
+	ALBEDO = color * mix(0.35, 1.0, shade);
+	ROUGHNESS = rough;
+	SPECULAR = 0.35;
+}

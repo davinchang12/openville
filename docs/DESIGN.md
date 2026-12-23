@@ -69,7 +69,9 @@ core/
   house.gd         someone else's home: its locked front door, forced the way a car is got into (a crime), and the burglar alarm some have
   mesh_batcher.gd  merges static parts into one mesh per block
   day_night.gd     sun, sky, light colors, window and street light glow
-  humanoid.gd      people with walking/sitting/riding/carrying poses
+  humanoid.gd      a person's body: how they look (from their clothes and skin), poses, walking, swimming, carrying
+  body_mesh.gd     the skin of a body, one mesh for everyone dressed alike, bent by a skeleton; person.gdshader paints it
+  body_motion.gd   how a body stands, walks and runs: tables worked out once, from the feet up
   world_item.gd    behaviour for every item, driven by tags
   vehicle.gd       arcade driving from JSON stats; its door (`door`, `door_tried`, `entry_seconds`, `got_in`, as every vehicle has)
   vehicle_security.gd  locked or not and the alarm, by where it is parked; the window broken to get in
