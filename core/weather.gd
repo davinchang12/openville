@@ -120,6 +120,7 @@ func _apply(delta: float) -> void:
 	sky.cloud_lit = sky.cloud_lit.lerp(grey * 1.15, dull)
 	sky.cloud_dark = sky.cloud_dark.lerp(grey * (0.75 - _rain * 0.3), dull)
 	sky.cover = _cloud
+	sky.stars *= 1.0 - _cloud
 	sky.haze = maxf(_fog, _rain * 0.6)
 	env.ambient_light_color = env.ambient_light_color.lerp(grey * 1.1, dull * 0.7)
 	env.fog_light_color = env.fog_light_color.lerp(sky.horizon, maxf(dull, _fog))

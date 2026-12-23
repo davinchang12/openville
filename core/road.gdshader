@@ -81,8 +81,8 @@ void fragment() {
 		color *= 1.0 - smoothstep(-blur, blur, inside) * (0.12 + luck.y * 0.14);
 		patch_edge = 1.0 - smoothstep(0.03, 0.05 + blur, abs(inside));
 	}
-	float crack = smoothstep(0.86, 0.97, marks.b) * smoothstep(-0.02, 0.12, wide);
-	color *= 1.0 - max(crack, patch_edge) * 0.35 * worn;
+	float crack = smoothstep(0.88, 1.0, marks.b) * smoothstep(-0.02, 0.06, wide);
+	color *= 1.0 - max(crack * 0.6, patch_edge) * 0.35 * worn;
 
 	float puddle = smoothstep(0.03, 0.16, -wide + use.x * 0.04) * smoothstep(0.35, 0.9, city_wet);
 	ROUGHNESS = mix(mix(0.92, 0.42, city_wet), 0.04, puddle);

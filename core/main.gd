@@ -249,8 +249,10 @@ func _setup_environment() -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	env.tonemap_agx_white = 2.0  # (what phones and browsers are held to: all look alike)
 	env.glow_enabled = true
-	env.glow_intensity = 0.5
-	env.glow_bloom = 0.04
+	env.glow_intensity = 0.45
+	# Lamps and the sun on the sea spill light, a white wall in the sun does not. (The same
+	# brightness for both: the low tier measures it as the screen shows it, not as light.)
+	env.glow_hdr_threshold = 2.2 if high else 1.42
 	env.adjustment_enabled = true
 	env.adjustment_saturation = 1.12
 	env.adjustment_contrast = 1.05

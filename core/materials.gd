@@ -256,7 +256,7 @@ func set_night(amount: float) -> void:
 
 
 func _light(m: StandardMaterial3D) -> void:
-	m.emission_energy_multiplier = 0.3 + night * 2.5
+	m.emission_energy_multiplier = 0.3 + night * 4.0
 
 
 # --- Textures, made once at start --------------------------------------------------------------

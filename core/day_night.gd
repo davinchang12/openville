@@ -38,12 +38,12 @@ const KEYS := [
 	[0.0, Color("0a1230"), Color("2a3056"), Color("2a3056"), Color("a9bdf0"), 0.24, Color("626e9a"), 1.25],
 	[4.9, Color("0c1536"), Color("26335e"), Color("2c3562"), Color("a9bdf0"), 0.22, Color("626e9a"), 1.25],
 	[5.7, Color("24407c"), Color("c98a92"), Color("f0966e"), Color("ffa878"), 0.0, Color("7b7fa6"), 0.95],
-	[6.6, Color("3a6db4"), Color("f0bda2"), Color("ffcf94"), Color("ffc392"), 1.2, Color("b3b2bf"), 1.0],
-	[8.3, Color("2470c8"), Color("a8d4ec"), Color("fff0d2"), Color("fff0da"), 2.1, Color("cfd3d6"), 1.25],
-	[12.5, Color("1b64c2"), Color("a6d6f0"), Color("fff8ea"), Color("fff8ec"), 2.35, Color("d3d6d8"), 1.3],
-	[16.0, Color("2268c0"), Color("b8d9e8"), Color("ffeccb"), Color("fff0d4"), 2.3, Color("d6d3cc"), 1.25],
-	[17.4, Color("3b68a8"), Color("efcda6"), Color("ffc983"), Color("ffd29c"), 2.1, Color("cdbdb0"), 1.15],
-	[18.3, Color("3b4f8e"), Color("f3a184"), Color("ffa258"), Color("ffa566"), 1.3, Color("a893a4"), 1.05],
+	[6.6, Color("3a6db4"), Color("f0bda2"), Color("ffcf94"), Color("ffc392"), 1.05, Color("b3b2bf"), 1.0],
+	[8.3, Color("2470c8"), Color("a8d4ec"), Color("fff0d2"), Color("fff0da"), 1.8, Color("cfd3d6"), 1.25],
+	[12.5, Color("1b64c2"), Color("a6d6f0"), Color("fff8ea"), Color("fff8ec"), 1.95, Color("d3d6d8"), 1.3],
+	[16.0, Color("2268c0"), Color("b8d9e8"), Color("ffeccb"), Color("fff0d4"), 1.95, Color("d6d3cc"), 1.25],
+	[17.4, Color("3b68a8"), Color("efcda6"), Color("ffc983"), Color("ffd29c"), 1.8, Color("cdbdb0"), 1.15],
+	[18.3, Color("3b4f8e"), Color("f3a184"), Color("ffa258"), Color("ffa566"), 1.2, Color("a893a4"), 1.05],
 	[18.8, Color("2b3a78"), Color("dc7788"), Color("ff8450"), Color("ff8a58"), 0.0, Color("8a7fa6"), 1.0],
 	[19.6, Color("152150"), Color("644c82"), Color("a05a80"), Color("a9bdf0"), 0.16, Color("6c709c"), 1.1],
 	[20.6, Color("0a1230"), Color("2a3056"), Color("2a3056"), Color("a9bdf0"), 0.24, Color("626e9a"), 1.25],
@@ -123,7 +123,7 @@ func apply() -> void:
 	sun.light_energy = k[4]
 	environment.ambient_light_color = k[5]
 	environment.ambient_light_energy = k[6]
-	var bright := clampf(sun.light_energy / 2.3, 0.0, 1.0)
+	var bright := clampf(sun.light_energy / 1.95, 0.0, 1.0)
 	sky.gain = 1.0 + bright * 0.6
 	# Sunlit streets and sand throw warm light back up.
 	sky.ground = (k[5] as Color).darkened(0.45).lerp(Color("c9ab86"), bright * 0.7)
