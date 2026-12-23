@@ -2,28 +2,29 @@ extends RefCounted
 ## What grows on the island: a broad tree, a palm and a mangrove, each as one mesh with one
 ## material, so a MultiMesh draws a whole patch of wood in one call. A tree's crown is a
 ## single skin round several lobes, not a heap of balls: every triangle is on the outside,
-## and the same crown can be made of 20 triangles or of 300.
+## and the same crown can be made of 80 triangles or of 500.
 ##
 ## A vertex's color is the plant's own color there (linear), and its alpha how far the wind
 ## moves it: 0 at the root, 1 at the tip of a leaf.
 
 const KINDS := ["palm", "tree", "mangrove"]
 
-const BARK := [Color("4a3524"), Color("7a5c40")]        # low, high
-const PALM_BARK := [Color("6b5642"), Color("a08a6c")]
-const LEAF := [Color("234d20"), Color("6d9b3c")]        # in the shade, in the sun
-const PALM_LEAF := [Color("3a6b2a"), Color("9dba4e")]
-const MANGROVE_LEAF := [Color("1f4426"), Color("55803a")]
+const BARK := [Color("6b5039"), Color("9c7d5c")]        # low, high
+const PALM_BARK := [Color("85705a"), Color("b8a384")]
+const LEAF := [Color("365f28"), Color("98bd50")]        # in the shade, in the sun
+const PALM_LEAF := [Color("4b7d35"), Color("b2ca60")]
+const MANGROVE_LEAF := [Color("35613a"), Color("7fab55")]
 
 ## Lobes of a crown: middle, then radius across and up (m, from the crown's own middle).
 const TREE_CROWN := [
-	[Vector3(0, 0, 0), 2.1, 1.7], [Vector3(1.5, -0.2, 0.5), 1.5, 1.15], [Vector3(-0.5, -0.35, 1.6), 1.45, 1.1],
-	[Vector3(-1.6, 0.05, -0.3), 1.4, 1.2], [Vector3(0.2, -0.3, -1.6), 1.45, 1.1], [Vector3(0.6, 1.0, -0.4), 1.3, 1.1],
-	[Vector3(-0.7, 0.85, 0.6), 1.2, 1.0],
+	[Vector3(0, -0.1, 0), 1.8, 0.9], [Vector3(0.5, 1.2, -0.2), 1.25, 1.0], [Vector3(-0.7, 0.95, 0.4), 1.2, 0.95],
+	[Vector3(1.86, -0.20, 0.38), 1.25, 1.06], [Vector3(0.22, 0.25, 1.89), 1.10, 0.94], [Vector3(-1.73, -0.35, 0.79), 1.30, 1.10],
+	[Vector3(-1.28, -0.20, -1.40), 1.25, 1.06], [Vector3(0.93, 0.25, -1.65), 1.10, 0.94],
 ]
 const MANGROVE_CROWN := [
-	[Vector3(0, 0, 0), 2.0, 1.0], [Vector3(1.6, -0.1, 0.4), 1.4, 0.8], [Vector3(-1.4, 0.1, 0.9), 1.4, 0.85],
-	[Vector3(-0.5, 0.0, -1.5), 1.5, 0.8], [Vector3(0.9, 0.35, -0.9), 1.2, 0.8],
+	[Vector3(0, 0, 0), 1.7, 0.8], [Vector3(0.3, 0.55, -0.2), 1.4, 0.85], [Vector3(1.67, -0.10, 0.34), 1.20, 0.82],
+	[Vector3(0.19, 0.20, 1.69), 1.05, 0.71], [Vector3(-1.55, -0.20, 0.71), 1.15, 0.78], [Vector3(-1.15, -0.10, -1.25), 1.20, 0.82],
+	[Vector3(0.84, 0.20, -1.48), 1.05, 0.71],
 ]
 
 const SHADER := """
@@ -43,7 +44,7 @@ void vertex() {
 
 void fragment() {
 	float g = texture(grain, world_pos.xz * 0.21 + world_pos.y * 0.17).r;
-	ALBEDO = COLOR.rgb * mix(0.55, 1.15, g);
+	ALBEDO = COLOR.rgb * mix(0.7, 1.2, g);
 	ROUGHNESS = 0.85;
 	SPECULAR = 0.2;
 	BACKLIGHT = COLOR.rgb * 0.3;
@@ -59,7 +60,7 @@ var _colors := PackedColorArray()
 var _indices := PackedInt32Array()
 
 
-## The plant as it looks from close by, or its stand-in for further off (about 30 triangles).
+## The plant as it looks from close by, or its stand-in for further off (under 100 triangles).
 static func mesh(kind: String, near: bool) -> ArrayMesh:
 	var key := kind + ("" if near else "_far")
 	if not _meshes.has(key):
@@ -86,7 +87,8 @@ func _grow(kind: String, near: bool, fine: bool) -> void:
 			var roots := 6 if near else 3
 			for k in roots:
 				var out := Vector3(cos(k * TAU / roots + 0.3), 0, sin(k * TAU / roots + 0.3))
-				_stem([out * 1.5, out * 0.75 + Vector3(0, 1.1, 0), Vector3(0, 1.6, 0)], [0.07, 0.08, 0.1], 3, BARK, 0.0, 0.05)
+				_stem([out * 1.5, out * 0.75 + Vector3(0, 1.1, 0), Vector3(0, 1.6, 0)] if near else [out * 1.5, Vector3(0, 1.6, 0)],
+						[0.07, 0.08, 0.1] if near else [0.09, 0.1], 3, BARK, 0.0, 0.05)
 			_stem([Vector3(0, 1.4, 0), Vector3(0.1, 2.9, 0)], [0.17, 0.1], 5 if near else 3, BARK, 0.05, 0.2)
 			_crown(MANGROVE_CROWN, Vector3(0.1, 3.4, 0), _frequency(near, fine), MANGROVE_LEAF)
 		_:
@@ -100,7 +102,7 @@ func _grow(kind: String, near: bool, fine: bool) -> void:
 
 ## How finely a crown's skin is cut: 20 times its square in triangles.
 static func _frequency(near: bool, fine: bool) -> int:
-	return 1 if not near else (4 if fine else 3)
+	return 2 if not near else (5 if fine else 4)
 
 
 ## A palm: a trunk that leans and curves, and two tiers of arching fronds, each a rib with
@@ -121,7 +123,7 @@ func _palm(near: bool, fine: bool) -> void:
 		# (An uneven crown: none of the fronds is quite where the next one would expect.)
 		var angle := (k + 0.28 * sin(k * 2.4)) * TAU / fronds
 		var reach := (3.0 if upper else 3.5) + 0.3 * sin(k * 1.7)
-		_frond(top, Vector3(cos(angle), 0, sin(angle)), reach, 1.9 if upper else 0.7, 2.6 if upper else 2.9, near, 9 if fine else 7)
+		_frond(top, Vector3(cos(angle), 0, sin(angle)), reach, 1.9 if upper else 0.7, 2.6 if upper else 2.9, near, 14 if fine else 11)
 	if near and fine:
 		for k in 4:
 			_crown([[Vector3.ZERO, 0.15, 0.17]], top + Vector3(cos(k * 1.7) * 0.22, -0.22, sin(k * 1.7) * 0.22), 1, PALM_BARK)
@@ -146,7 +148,7 @@ func _frond(from: Vector3, out: Vector3, reach: float, rise: float, fall: float,
 		var here: Vector3 = rib.call(s0)
 		var next: Vector3 = rib.call(s1)
 		# Longest a third of the way out, short at the tip; hanging a little.
-		var long := 0.95 * pow(sin(PI * (0.2 + 0.72 * s0)), 0.8)
+		var long := 0.88 * pow(sin(PI * (0.2 + 0.72 * s0)), 0.8)
 		for way: float in [1.0, -1.0]:
 			var tip: Vector3 = here.lerp(next, 0.5) + side * way * long + out * 0.45 * long - Vector3.UP * (0.42 * long)
 			var up := (Vector3.UP + side * way * 0.45).normalized()
@@ -197,10 +199,10 @@ func _crown(lobes: Array, middle: Vector3, frequency: int, leaf: Array) -> void:
 			_normals[at] += outward
 	for i in range(first, _verts.size()):
 		var p := _verts[i]
-		# (Half the surface's own direction, half straight out: lobes that show, no facets.)
-		_normals[i] = (_normals[i].normalized() + p.normalized() * 0.8).normalized()
+		# (Mostly the surface's own direction, so the lobes show; a little upward, as leaves lie.)
+		_normals[i] = (_normals[i].normalized() + p.normalized() * 0.3 + Vector3.UP * 0.25).normalized()
 		var light := (p.y - low) / (high - low)
-		_colors[i] = _shade(leaf, clampf(light * 0.85 + fold[i - first] * 0.3 - 0.1, 0.0, 1.0))
+		_colors[i] = _shade(leaf, light * 0.55 + fold[i - first] * 0.45)
 		_colors[i].a = 0.25 + 0.35 * light
 		_verts[i] = p + middle
 

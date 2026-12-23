@@ -48,7 +48,7 @@ class Judge:
 	const ON_TIME := 1.06
 	## Up after this many good seconds, and four times as many each time that was too much.
 	const PATIENCE := 20.0
-	const LONGEST_PATIENCE := 1200.0
+	const LONGEST_PATIENCE := 3600.0
 	## After a change the first second is not counted: everything is made anew in it.
 	const SETTLE := 1.0
 	## Longer than this and it was no frame: the tab was in the background.
@@ -129,7 +129,7 @@ var _sun: DirectionalLight3D
 var _environment: Environment
 var _last_frame := 0
 ## Things that have come into the world since the last frame, for their visibility range.
-var _new: Array[GeometryInstance3D] = []
+var _new: Array = []  # (some may be gone again by then)
 var _indoors: Array[Node] = []  # people taken off the street
 var _count_timer := 0.0
 
@@ -240,7 +240,7 @@ func _fit_pixels() -> void:
 func _process(delta: float) -> void:
 	if _world == null:
 		return
-	for thing in _new:
+	for thing: Variant in _new:
 		if is_instance_valid(thing) and (thing.visibility_range_end > 0.0 or thing.visibility_range_begin > 0.0):
 			thing.set_meta(RANGED, [thing.visibility_range_begin, thing.visibility_range_begin_margin, thing.visibility_range_end, thing.visibility_range_end_margin])
 			thing.add_to_group(RANGED)

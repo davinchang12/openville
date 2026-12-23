@@ -80,12 +80,23 @@ def main() -> int:
                 print(error)
                 return False
 
+        # The curtain, with the download held up behind it, sideways and upright.
+        for name, turned in (("1_loading", False), ("1_loading_upright", True)):
+            waiting = context.new_page()
+            if turned:
+                waiting.set_viewport_size({"width": 390, "height": 844})
+            waiting.route("**/*.wasm", lambda route: None)
+            waiting.goto(url, wait_until="commit")
+            waiting.wait_for_function("document.getElementById('much').textContent !== ''")
+            waiting.wait_for_timeout(600)
+            waiting.screenshot(path=str(out / f"{name}.png"))
+            waiting.close()
+
         page.goto(url, wait_until="commit")
-        page.wait_for_selector("#curtain")
-        shoot("1_loading")
-        began = time.time()
         up = comes_up()
-        check(up, f"the game comes up in a phone's browser ({time.time() - began:.0f} s here)")
+        check(up, "the game comes up in a phone's browser")
+        if up:
+            print(f"  (after {page.evaluate('openville.started') / 1000:.0f} s here)")
         time.sleep(8)
         first = shoot("2_playing")
         check(colors(first) > 20, "and there is a picture")

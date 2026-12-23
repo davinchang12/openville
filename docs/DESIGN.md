@@ -86,13 +86,18 @@ core/
   bridge_builder.gd      bridge decks, railings and piers
   pier_builder.gd        a pier from the shore out to deep water
   highway_traffic.gd     cars on the roads between towns, near the player; takes over a car that drives out of the city
-  terrain.gd       terrain streaming: coarse tiles everywhere, detailed tiles near the player
+  terrain.gd       terrain streaming: coarse tiles everywhere, detailed tiles near the player, and a patch of ground at once where one of those is late
+  terrain_tile.gd  one tile of the ground being worked out: whole on a worker thread, or a few rows a frame in the browser
+  plants.gd        the island's trees, palms and mangroves: one mesh and one material each, close by and from afar, moving in the wind
+  quality.gd       how much is drawn: a table of steps from an old phone to a good laptop, the step a device starts on, and going down or up by how long its frames take
   water.gd         the sea (rivers and swamps are carved below sea level and share it)
   phone.gd         in-game phone (P): home screen, map app, jobs app
   phone_map.gd     north-up map of the whole district
   jobs.gd          delivery jobs between shops (and out to towns), paid by distance
   taxi_fares.gd    taxi fares: someone hails, you pull up, they pay at the curb
-  touch_controls.gd  on-screen joystick, look drag and buttons for touch screens
+  touch_controls.gd  on-screen joystick, look drag and round buttons for touch screens; which ones depends on what you are doing
+  touch_icons.gd   the signs on those buttons, as strokes
+  screen.gd        how big a finger is on this screen, and how much of its edge a notch takes
   audio.gd         autoload: loads WAVs from content/sounds, positional and UI playback
   player.gd        movement, glow focus, carrying, vehicles (getting in takes time at the door: `get_in`)
   person.gd        everyone on foot who is not you: one script, a role each (pedestrian, officer, clerk) that is data: how they start out and what they may do after what; a clerk has a place of their own, behind a till; a driver is data on their car until they get out
@@ -100,6 +105,7 @@ core/
   hud.gd           minimal HUD: money corner, subtitles, notices, controls card
   input_setup.gd   input actions (keyboard + gamepad); gameplay never reads raw keys
 content/           all data (see CONTRIBUTING.md)
+web/               the page the browser build loads in (shell.html), its offline page and the icon
 ```
 
 ### Money

@@ -64,7 +64,9 @@ Once GitHub Pages is on for this repository (Settings > Pages > Source: GitHub A
 
 A gamepad works for movement and the main actions too.
 
-Other regions: `godot --path . -- --region=jakarta`. Force the lighter graphics: `-- --quality=low`.
+Other regions: `godot --path . -- --region=jakarta`. How much is drawn follows what your device can do by itself; to hold it to the lighter graphics: `-- --quality=low` (or a step of `core/quality.gd` by name: `least`, `phone`, `browser`, `laptop`, `full`). In the browser: `?quality=low&region=jakarta`.
+
+On a phone or a tablet the controls are on the screen: the left thumb walks or steers, the right one looks round and has the buttons. The browser version can be installed (Add to Home Screen) and played without a connection after the first visit.
 
 ## Contribute
 

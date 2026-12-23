@@ -19,8 +19,9 @@ const Icons := preload("res://core/touch_icons.gd")
 const LOOK_SENSITIVITY := 0.006  # radians a dp
 const STICK_RADIUS := 62.0
 const STICK_KNOB := 26.0
-## Past the rim by this much of the radius: running.
-const STICK_RUN := 1.45
+## Pulled out to this many radii: running. (A thumb that slips a little past the rim still
+## walks: running costs energy.)
+const STICK_RUN := 1.7
 const STICK_DEAD := 0.15
 ## At the wheel the stick has to be pushed further for the pedals than for steering.
 const STICK_DEAD_PEDALS := 0.4

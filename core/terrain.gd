@@ -24,7 +24,7 @@ const NEAR_RADIUS := 1  # tiles around the player's tile (1 -> 3x3)
 ## worst (m). The renderer takes the coarsest one that is wrong by less than a few pixels
 ## (Viewport.mesh_lod_threshold, see quality.gd). Near tiles have none: the roads lie on
 ## their every point.
-const FAR_COARSER := {2: 2.0, 4: 6.0}
+const FAR_COARSER := {2: 5.0, 4: 16.0}
 const FAR_SKIRT := 12.0
 const NEAR_SKIRT := 2.0
 
@@ -234,7 +234,8 @@ func _make_mesh(tile: Tile, coarser: Dictionary) -> MeshInstance3D:
 	arrays[Mesh.ARRAY_INDEX] = tile.indices[0]
 	var versions := {}
 	for k in range(1, tile.indices.size()):
-		versions[coarser.values()[k - 1]] = tile.indices[k]
+		if tile.indices[k].size() < tile.indices[k - 1].size():  # (a scrap of shore has nothing to leave out)
+			versions[coarser.values()[k - 1]] = tile.indices[k]
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], versions)
 	mesh.surface_set_material(0, _material)
