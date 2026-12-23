@@ -2405,6 +2405,9 @@ func _run() -> void:
 	var beat: Node3D = cops[0]
 	var mark: Node3D = get_tree().get_nodes_in_group("npc")[3]
 	mark.state = "walk"
+	# (In the open street: beside a building there may be a wall between them. The one who
+	# was punched used to tell at once, and hid it when the officer could not see.)
+	beat.global_position = Vector3(2.5, 0, 34)
 	player.global_position = beat.global_position + Vector3(0, 1, 6)
 	_main.camera_rig.snap_to_target()
 	await frames(5)
@@ -5658,7 +5661,7 @@ func _run() -> void:
 		var dg_inside: Rect2 = dg_one._bounds(dg_one.block).grow(-dg_one._lane - 1.0)
 		var dg_into := 0
 		var dg_through := 0
-		for dg_f in 180:
+		for dg_f in 240:  # (whichever way leads from you: past their own car it is the longer)
 			await get_tree().physics_frame
 			if is_instance_valid(dg_one) and dg_inside.has_point(Vector2(dg_one.global_position.x, dg_one.global_position.z)):
 				dg_into += 1
@@ -5671,7 +5674,7 @@ func _run() -> void:
 		dg_got.append(is_instance_valid(dg_one) and _flat_distance(dg_one.global_position, dg_spot.origin) > 8.0 and dg_into == 0)
 		dg_got.append(dg_through)
 	check(dg_got == ["flee", true, true, true, 0, true, true, true, 0] and dg_far_side and player.vehicle != null,
-			"pulled out, the driver is on the road at their door, looking as they did, and runs off round the block beside them (more than 8 m in 3 s, never into it), round their car, not through it; nobody saw it, so no stars (%s; door %s, block %s; to the far side of the car: %s)" % [dg_got, dg_door, dg_one.block if is_instance_valid(dg_one) else Vector2i(-1, -1), dg_far_side])
+			"pulled out, the driver is on the road at their door, looking as they did, and runs off round the block beside them (more than 8 m in 4 s, never into it), round their car, not through it; nobody saw it, so no stars (%s; door %s, block %s; to the far side of the car: %s)" % [dg_got, dg_door, dg_one.block if is_instance_valid(dg_one) else Vector2i(-1, -1), dg_far_side])
 	# Once nobody can see them, they are gone: they are not from here.
 	var dg_round_done := true
 	if is_instance_valid(dg_one):

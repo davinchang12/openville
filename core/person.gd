@@ -568,7 +568,7 @@ func _get_up() -> void:
 func flee(danger: Vector3) -> void:
 	if not go("flee"):
 		return
-	_state_time = FLEE_SECONDS if reports.is_empty() else CLEAR_SECONDS
+	_state_time = FLEE_SECONDS
 	var ahead := _ring[_index]
 	var behind := _ring[wrapi(_index - direction, 0, 4)]
 	if ahead.distance_to(danger) < behind.distance_to(danger):
@@ -589,11 +589,8 @@ func _on_crime(kind: String, where: Vector3, by: Node) -> void:
 
 ## They saw it, and the police don't know yet (see core/wanted.gd).
 func witness(incident: Dictionary) -> void:
-	if not _may.has("call"):
-		return
-	reports.append(incident)
-	if state == "flee":
-		_state_time = minf(_state_time, CLEAR_SECONDS)
+	if _may.has("call"):
+		reports.append(incident)
 
 
 ## Clear of it: on the phone. Not with you at their heels, nor in the middle of a road.
@@ -672,10 +669,10 @@ func _brawl(delta: float) -> bool:
 					GameState.hurt(10.0)
 			return true
 		"flee":
+			if not reports.is_empty() and _state_time <= FLEE_SECONDS - CLEAR_SECONDS:
+				_phone_it_in()
+				return state == "call"
 			if _state_time <= 0.0:
-				if not reports.is_empty():
-					_phone_it_in()
-					return state == "call"
 				go("walk")
 				if posted():
 					_turn_home()
