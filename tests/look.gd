@@ -105,6 +105,16 @@ func _studio() -> void:
 	await _shot("studio_people", people + Vector3(-1.2, 1.5, -6.2), people + Vector3(0, 0.95, 0), 45)
 	await _shot("studio_people_side", people + Vector3(-6.0, 1.6, -3.2), people + Vector3(0, 0.95, 0), 40)
 	await _shot("studio_person_close", people + Vector3(-3.1, 1.6, -1.7), people + Vector3(-2.7, 1.35, 0), 40)
+	# A walk and a run, seen from the side: moments of a stride next to each other.
+	for i in 8:
+		var body := Humanoid.new()
+		body.configure("blue", "denim", "skin_tan")
+		_main.add_child(body)
+		body.global_position = people + Vector3((i - 3.5) * 1.15, 0, 9)
+		body.rotation.y = PI * 0.5
+		for step in 60 + (i % 4) * (9 if i < 4 else 6):
+			body.animate(1.4 if i < 4 else 6.0, 1.0 / 60.0)
+	await _shot("studio_people_moving", people + Vector3(0, 1.3, 2.2), people + Vector3(0, 0.9, 9), 45)
 
 
 func _places() -> void:

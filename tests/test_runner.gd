@@ -2264,7 +2264,8 @@ func _run() -> void:
 			break
 	var ck_still: Array = []
 	for i in 3:
-		ck_still.append(absf(ck_who._body._hips[0].rotation.x) + absf(ck_who._body._knees[0].rotation.x) < 0.001)
+		ck_who._body.settle()
+		ck_still.append(absf(ck_who._body.foot(0).origin.z - ck_who._body.foot(1).origin.z) < 0.03)
 	ck_who.struck(Vector3(0, 0, 14), player)
 	ck_still.append(ck_who.state)
 	ck_who._airborne = false
