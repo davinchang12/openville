@@ -1,12 +1,13 @@
 name: Web build
 
-# Builds the browser version on every pull request, and on main also publishes it to
-# GitHub Pages. Publishing needs Pages turned on once: repository Settings > Pages >
+# Builds the browser version on every pull request (and on branches named look/**), weighs
+# it, and opens it in a browser the size of a phone: the artifact web-pictures has what that
+# looks like. On main it is also published to GitHub Pages. Publishing needs Pages turned on once: repository Settings > Pages >
 # Source: GitHub Actions.
 
 on:
   push:
-    branches: [main]
+    branches: [main, "look/**"]
   pull_request:
   workflow_dispatch:
 
@@ -53,14 +54,41 @@ jobs:
           ~/godot-cache/godot --headless --path . --import
           ~/godot-cache/godot --headless --path . --export-release "Web" build/web/index.html
           test -f build/web/index.pck
-          ls -la build/web
+      - name: Weigh it
+        run: python3 tools/weigh_web.py build/web | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: build/web
 
+  open:
+    name: Open it on a phone
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: github-pages
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: A browser
+        run: |
+          mkdir -p build/web && tar -xf artifact.tar -C build/web
+          pip install -q playwright pillow
+          playwright install --with-deps chromium > /dev/null
+      - name: Open it
+        run: python tests/web_look.py build/web web-pictures
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: web-pictures
+          path: web-pictures
+
   deploy:
     name: Publish to GitHub Pages
-    needs: build
+    needs: [build, open]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment:

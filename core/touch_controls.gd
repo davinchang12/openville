@@ -3,35 +3,67 @@ extends Control
 ## keyboard, so gameplay code doesn't know the difference.
 ##
 ## - Left half: put a finger down and a joystick appears under it (move, or steer and
-##   accelerate in a vehicle).
+##   accelerate in a vehicle). Pulled well past its rim, you run.
 ## - Right half: drag to look around.
-## - A column of buttons on the right: use, jump, run, put down, phone. At the wheel a
-##   button may mean something else ("wheel": the action held while it is down, and its
-##   "wheel_label"): jump is the handbrake.
+## - Round buttons where the right thumb falls (BUTTONS). What a button is depends on what
+##   you are doing: on foot, at the wheel ("wheel"), and what is within reach. One that
+##   would do nothing is not there.
 ##
-## Hidden until the device has a touch screen or the first touch arrives, and it never
-## takes touches meant for the phone screen.
+## Everything is measured in dp (core/screen.gd), so it is as big as a thumb on any screen,
+## and only smaller where the screen has no room for that. Hidden until the device has a
+## touch screen or the first touch arrives, and it never takes touches meant for the phone.
 
-const STICK_RADIUS := 70.0
-const LOOK_SENSITIVITY := 0.006
+const Screen := preload("res://core/screen.gd")
+const Icons := preload("res://core/touch_icons.gd")
+
+const LOOK_SENSITIVITY := 0.006  # radians a dp
+const STICK_RADIUS := 62.0
+const STICK_KNOB := 26.0
+## Past the rim by this much of the radius: running.
+const STICK_RUN := 1.45
+const STICK_DEAD := 0.15
+## At the wheel the stick has to be pushed further for the pedals than for steering.
+const STICK_DEAD_PEDALS := 0.4
+
+## at: the middle, from the bottom right corner (dp). size: across (dp). hold: the action
+## lasts as long as the finger does (else it is a tap). when: only there while this is so
+## (see _is_so). "wheel": what the button is at the wheel instead, if anything.
 const BUTTONS := [
-	{"action": "interact", "label": "touch_use"},
-	{"action": "jump", "label": "touch_jump", "wheel": "handbrake", "wheel_label": "touch_handbrake"},
-	{"action": "run", "label": "touch_run", "hold": true},
-	{"action": "drop", "label": "touch_drop"},
-	{"action": "attack", "label": "touch_punch"},
-	{"action": "phone", "label": "touch_phone"},
+	{"action": "interact", "icon": "use", "at": Vector2(-140, -126), "size": 66.0, "when": "reach",
+		"wheel": {"action": "interact", "icon": "leave", "at": Vector2(-148, -138), "size": 56.0}},
+	{"action": "jump", "icon": "jump", "at": Vector2(-60, -58), "size": 74.0,
+		"wheel": {"action": "handbrake", "icon": "handbrake", "at": Vector2(-60, -164), "size": 60.0, "hold": true}},
+	{"action": "run", "icon": "run", "at": Vector2(-146, -48), "size": 60.0, "hold": true,
+		"wheel": {"action": "move_forward", "icon": "faster", "at": Vector2(-64, -68), "size": 88.0, "hold": true}},
+	{"action": "attack", "icon": "punch", "at": Vector2(-60, -144), "size": 60.0,
+		"wheel": {"action": "move_back", "icon": "slower", "at": Vector2(-158, -54), "size": 68.0, "hold": true}},
+	{"action": "drop", "icon": "drop", "at": Vector2(-214, -100), "size": 52.0, "when": "carrying"},
+	{"action": "cycle", "icon": "next", "at": Vector2(-206, -164), "size": 50.0, "when": "choice",
+		"wheel": {"action": "cycle", "icon": "horn", "at": Vector2(-226, -100), "size": 52.0}},
+	{"action": "phone", "icon": "phone", "at": Vector2(-52, -240), "size": 50.0,
+		"wheel": {"action": "phone", "icon": "phone", "at": Vector2(-52, -240), "size": 50.0}},
 ]
-const BUTTON_SIZE := 64.0
+## Room for all of that (dp): on a smaller window everything shrinks to fit.
+const ROOM := Vector2(400, 300)
+## A finger this much outside a button still means it.
+const FORGIVING := 1.12
+
+const DISC := Color(0.04, 0.06, 0.1, 0.34)
+const DISC_HELD := Color(1, 1, 1, 0.3)
+const RING := Color(1, 1, 1, 0.3)
+const RING_READY := Color(1.0, 0.86, 0.5, 0.85)  # something within reach: the glow's own color
+const ICON := Color(1, 1, 1, 0.92)
 
 var camera_rig: Node
 var phone: Control
 
 var _stick_finger := -1
 var _stick_center := Vector2.ZERO
-var _stick_offset := Vector2.ZERO
+var _stick_offset := Vector2.ZERO  # in radii, up to 1 long
+var _running := false
 var _look_finger := -1
 var _button_fingers: Dictionary = {}  # finger index -> action
+var _drawn: Array = []  # what the last picture was drawn from
 
 
 func _ready() -> void:
@@ -50,25 +82,43 @@ func _input(event: InputEvent) -> void:
 			_touch_up(event.index)
 	elif event is InputEventScreenDrag:
 		if event.index == _stick_finger:
-			_stick_offset = (event.position - _stick_center).limit_length(STICK_RADIUS)
-			_apply_stick()
+			_pull_stick(event.position)
 			get_viewport().set_input_as_handled()
 		elif event.index == _look_finger and camera_rig:
-			camera_rig.look(event.relative * LOOK_SENSITIVITY)
+			camera_rig.look(event.relative * LOOK_SENSITIVITY / _dp())
 			get_viewport().set_input_as_handled()
+	elif event is InputEventMouse and event.device == InputEvent.DEVICE_ID_EMULATION and not _on_phone(event.position):
+		# A touch comes again as the mouse, for the phone's own buttons. Elsewhere it would
+		# only be taken for a click that captures the mouse.
+		get_viewport().set_input_as_handled()
+
+
+## Fingers that were down when the game went out of sight never come up again.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+		for finger: int in [_stick_finger, _look_finger] + _button_fingers.keys():
+			if finger != -1:
+				_touch_up(finger)
+
+
+func _on_phone(pos: Vector2) -> bool:
+	return phone != null and phone.visible and phone.get_global_rect().has_point(pos)
 
 
 func _touch_down(finger: int, pos: Vector2) -> void:
-	if phone and phone.visible and phone.get_global_rect().has_point(pos):
+	if _on_phone(pos):
 		return  # the phone's own buttons handle it
 	for i in BUTTONS.size():
-		if _button_rect(i).has_point(pos):
-			var at_wheel: bool = _at_wheel() and BUTTONS[i].has("wheel")
-			var action: String = BUTTONS[i]["wheel" if at_wheel else "action"]
-			_button_fingers[finger] = action
-			_send(action, true)
-			if not at_wheel and not BUTTONS[i].get("hold", false):
-				_send(action, false)
+		var r := _button_rect(i)
+		if _shown(i) and pos.distance_to(r.get_center()) < r.size.x * 0.5 * FORGIVING:
+			var button := _button(i)
+			_button_fingers[finger] = button["action"]
+			if _is_pedal(button["action"]):
+				_apply_move()
+			else:
+				_send(button["action"], true)
+				if not button.get("hold", false):
+					_send(button["action"], false)
 			queue_redraw()
 			get_viewport().set_input_as_handled()
 			return
@@ -88,30 +138,58 @@ func _touch_up(finger: int) -> void:
 	if finger == _stick_finger:
 		_stick_finger = -1
 		_stick_offset = Vector2.ZERO
-		_apply_stick()
+		_run(false)
+		_apply_move()
 	elif finger == _look_finger:
 		_look_finger = -1
 	elif _button_fingers.has(finger):
 		var action: String = _button_fingers[finger]
 		_button_fingers.erase(finger)
-		if Input.is_action_pressed(action):
+		if _is_pedal(action):
+			_apply_move()
+		elif Input.is_action_pressed(action):
 			_send(action, false)
 	queue_redraw()
 
 
-## Joystick to the four move actions, with strength, like an analog stick.
-func _apply_stick() -> void:
-	var v := _stick_offset / STICK_RADIUS
-	_set_axis("move_right", "move_left", v.x)
-	_set_axis("move_back", "move_forward", v.y)
+func _pull_stick(to: Vector2) -> void:
+	var pulled := (to - _stick_center) / (STICK_RADIUS * _dp())
+	_stick_offset = pulled.limit_length(1.0)
+	_run(pulled.length() > STICK_RUN and not _at_wheel())
+	_apply_move()
+
+
+func _run(on: bool) -> void:
+	if on != _running:
+		_running = on
+		_send("run", on)
+
+
+static func _is_pedal(action: String) -> bool:
+	return action == "move_forward" or action == "move_back"
+
+
+## Joystick and pedals to the four move actions, with strength, like an analog stick. The
+## brake wins over everything, a pedal over the stick.
+func _apply_move() -> void:
+	var held := _button_fingers.values()
+	var along := _stick_offset.y
+	if absf(along) < (STICK_DEAD_PEDALS if _at_wheel() else STICK_DEAD):
+		along = 0.0
+	if held.has("move_back"):
+		along = 1.0
+	elif held.has("move_forward"):
+		along = -1.0
+	_set_axis("move_right", "move_left", _stick_offset.x)
+	_set_axis("move_back", "move_forward", along)
 	queue_redraw()
 
 
 static func _set_axis(positive: String, negative: String, value: float) -> void:
-	if value > 0.15:
+	if value > STICK_DEAD:
 		Input.action_press(positive, value)
 		Input.action_release(negative)
-	elif value < -0.15:
+	elif value < -STICK_DEAD:
 		Input.action_press(negative, -value)
 		Input.action_release(positive)
 	else:
@@ -128,50 +206,113 @@ static func _send(action: String, pressed: bool) -> void:
 	Input.parse_input_event(event)
 
 
-func _button_rect(i: int) -> Rect2:
-	var gap := 14.0
-	var screen := get_viewport_rect().size
-	var top := screen.y * 0.5 - (BUTTONS.size() * (BUTTON_SIZE + gap)) * 0.5
-	var right := screen.x - 24.0
-	if phone and phone.visible:
-		right = phone.get_global_rect().position.x - 16.0
-	return Rect2(Vector2(right - BUTTON_SIZE, top + i * (BUTTON_SIZE + gap)), Vector2.ONE * BUTTON_SIZE)
+# --- Which buttons, and where -------------------------------------------------------------
+
+func _player() -> Node:
+	return get_tree().get_first_node_in_group("player")
 
 
-## Driving: the buttons with a "wheel" action mean that.
+## Driving: the buttons mean their "wheel".
 func _at_wheel() -> bool:
-	var player := get_tree().get_first_node_in_group("player")
+	var player := _player()
 	return player != null and player.get("vehicle") != null
 
 
+## What button i is just now. {}: nothing, at the wheel.
+func _button(i: int) -> Dictionary:
+	return BUTTONS[i].get("wheel", {}) if _at_wheel() else BUTTONS[i]
+
+
+func _shown(i: int) -> bool:
+	var button := _button(i)
+	return not button.is_empty() and (not button.has("when") or _is_so(button["when"]))
+
+
+func _is_so(what: String) -> bool:
+	var player := _player()
+	if player == null:
+		return false
+	var focus: Node = player.get("focus") if is_instance_valid(player.get("focus")) else null
+	match what:
+		"reach":
+			return focus != null
+		"choice":
+			return focus != null and focus.has_method("cycle") and focus.has_method("has_tag") and focus.has_tag("vendor")
+		"carrying":
+			return GameState.carrying != ""
+	return true
+
+
+## What using the thing within reach comes to.
+func _use_icon() -> String:
+	var focus: Node = _player().focus
+	if focus.has_method("doorway"):
+		return "door"
+	if focus.has_method("has_tag"):
+		return "buy" if focus.has_tag("vendor") else "use"
+	return "car"
+
+
+## A dp here, or less where the window has no room for the buttons at their size.
+func _dp() -> float:
+	return fit(get_viewport_rect().size, Screen.dp(get_tree().root))
+
+
+static func fit(window: Vector2, dp: float) -> float:
+	return minf(dp, minf(window.x / ROOM.x, window.y / ROOM.y))
+
+
+func _button_rect(i: int) -> Rect2:
+	var button := _button(i)
+	if button.is_empty():
+		return Rect2()
+	# (The hud keeps this clear of the notch: its corner, not the window's.)
+	var corner := get_global_rect().end if size.x > 0.0 else get_viewport_rect().size
+	if phone and phone.visible:
+		corner.x = phone.get_global_rect().position.x
+	return rect_of(button, corner, _dp())
+
+
+static func rect_of(button: Dictionary, corner: Vector2, dp: float) -> Rect2:
+	var across: float = button["size"] * dp
+	return Rect2(corner + (button["at"] as Vector2) * dp - Vector2.ONE * across * 0.5, Vector2.ONE * across)
+
+
 func _process(_delta: float) -> void:
-	if visible and _at_wheel() != has_meta("at_wheel"):
+	if not visible:
+		return
+	if _at_wheel() != has_meta("at_wheel"):
 		if has_meta("at_wheel"):
 			remove_meta("at_wheel")
 		else:
 			set_meta("at_wheel", true)
+	var now := [_dp(), get_global_rect(), phone != null and phone.visible]
+	for i in BUTTONS.size():
+		now.append(_icon(i) if _shown(i) else "")
+	if now != _drawn:
+		_drawn = now
 		queue_redraw()
-	if visible and phone and phone.visible != has_meta("phone_open"):
-		# The button column moves aside when the phone opens.
-		if phone.visible:
-			set_meta("phone_open", true)
-		else:
-			remove_meta("phone_open")
-		queue_redraw()
+
+
+func _icon(i: int) -> String:
+	var icon: String = _button(i)["icon"]
+	return _use_icon() if icon == "use" else icon
 
 
 func _draw() -> void:
-	var font := ThemeDB.fallback_font
+	var dp := _dp()
+	draw_set_transform(-global_position)
 	for i in BUTTONS.size():
+		if not _shown(i):
+			continue
 		var r := _button_rect(i)
-		var at_wheel: bool = has_meta("at_wheel") and BUTTONS[i].has("wheel")
-		var held: bool = _button_fingers.values().has(BUTTONS[i]["wheel" if at_wheel else "action"])
-		draw_circle(r.get_center(), BUTTON_SIZE * 0.5, Color(0, 0, 0, 0.45 if not held else 0.7))
-		draw_arc(r.get_center(), BUTTON_SIZE * 0.5, 0, TAU, 32, Color(1, 1, 1, 0.35), 2.0)
-		var text := Content.t(String(BUTTONS[i]["wheel_label" if at_wheel else "label"]))
-		var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
-		draw_string(font, r.get_center() + Vector2(-w * 0.5, 5), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 1, 1, 0.9))
+		var held: bool = _button_fingers.values().has(_button(i)["action"])
+		var radius := r.size.x * 0.5
+		draw_circle(r.get_center(), radius, DISC_HELD if held else DISC, true, -1.0, true)
+		draw_arc(r.get_center(), radius, 0, TAU, 48, RING_READY if _button(i).get("when", "") == "reach" else RING, 1.6 * dp, true)
+		Icons.draw(self, _icon(i), r.get_center(), radius * 0.56, ICON)
 	if _stick_finger != -1:
-		draw_circle(_stick_center, STICK_RADIUS, Color(0, 0, 0, 0.3))
-		draw_arc(_stick_center, STICK_RADIUS, 0, TAU, 48, Color(1, 1, 1, 0.3), 2.0)
-		draw_circle(_stick_center + _stick_offset, 30.0, Color(1, 1, 1, 0.45))
+		var knob := _stick_center + _stick_offset * STICK_RADIUS * dp
+		draw_circle(_stick_center, STICK_RADIUS * dp, DISC, true, -1.0, true)
+		draw_arc(_stick_center, STICK_RADIUS * dp, 0, TAU, 64, RING_READY if _running else RING, 1.6 * dp, true)
+		draw_circle(knob, STICK_KNOB * dp, Color(1, 1, 1, 0.42), true, -1.0, true)

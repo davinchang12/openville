@@ -219,11 +219,29 @@ func add_minimap(map: Control) -> void:
 	_root.add_child(map)
 
 
-## The phone slides up in the bottom-right corner.
 func add_touch_controls(controls: Control) -> void:
 	_root.add_child(controls)
+	controls.visibility_changed.connect(_make_way_for.bind(controls))
+	_make_way_for(controls)
 
 
+## The thumb's buttons have the bottom right corner: the speed is read in the middle then.
+func _make_way_for(controls: Control) -> void:
+	if controls.visible:
+		_speed.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+		_speed.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		_speed.position.y -= 24
+
+
+## Everything stays this far from the window's edges (left, top, right, bottom).
+func keep_clear(margins: Vector4) -> void:
+	_root.offset_left = margins.x
+	_root.offset_top = margins.y
+	_root.offset_right = -margins.z
+	_root.offset_bottom = -margins.w
+
+
+## The phone slides up in the bottom-right corner.
 func add_phone(phone: Control) -> void:
 	_root.add_child(phone)
 	phone.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
