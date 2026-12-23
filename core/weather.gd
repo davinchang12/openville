@@ -132,6 +132,12 @@ func _apply(delta: float) -> void:
 		_flash = maxf(0.0, _flash - delta * 4.0)
 
 
+## How far anyone can see right now, as a share of a clear day's: fog takes up to 40 %,
+## rain up to 15 % of what is left (a storm 0.68, rain 0.77, fog 0.6).
+func sight() -> float:
+	return (1.0 - _fog * 0.4) * (1.0 - _rain * 0.15)
+
+
 ## How much grip tyres have on the road right now, 1 when dry.
 func grip() -> float:
 	return 1.0 - wet * 0.35

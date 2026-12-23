@@ -81,9 +81,9 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 
 | # | System | Benchmark | Openville today | Now | To 2 |
 |---|---|---|---|---|---|
-| 18 ● | How a crime is noticed | line of sight, view cones, civilians phone it in | officer within 35 m with line of sight, or anyone within 20 m; 4 crimes and a red-light ticket | 1 | M3 |
+| 18 ● | How a crime is noticed | line of sight, view cones, civilians phone it in | an officer's view cone (120° to 35 m on foot, 200° to 40 m from a patrol car (out of the windscreen and both side windows), shorter at night and in rain or fog) with line of sight, or anyone within 3 m of them; any pedestrian within 20 m, at once; 4 crimes and a red-light ticket (3.1) | 1 | M3 |
 | 19 ● | What each star sends | cars, then helicopters and roadblocks at 3, tactical teams at 4 | 2 to 10 officers on foot and 2 patrol cars; officers hit back from three stars | 1 | M3 |
-| 20 ● | Search and escape | stars flash, cones on the radar, swap car or clothes, respray | 12 to 30 s out of sight; stars blink and officers show on the minimap; no cones, nothing to swap | 1 | M3 |
+| 20 ● | Search and escape | stars flash, cones on the radar, swap car or clothes, respray | out of every cone, officers search round where you were last seen, in a circle that grows 2 m a second from 10 m to 60 m, and give up after 12 to 30 s; stars blink; officers, their cones and the search circle on the minimap (3.1); nothing to swap | 2 | M3 for 3 |
 | 21 | Busted and wasted | fees, ammo taken, car impounded | fine per star, hospital fee, clock moves on | 2 | M3 for 3 |
 | 22 | Places you may not be | base, airport, prison: stars on entry | none | 0 | M3 |
 
@@ -373,8 +373,14 @@ Loop test: buy a pistol, be shot at from cover, shoot out a tyre.
 The benchmark's signature is police who work by line of sight and a hide-and-seek
 phase. This milestone takes rows 18 to 20 to 3.
 
-- 3.1 `feat(police): cones and the search`: officers have a view cone drawn on the
-  minimap; out of sight, the search runs around a marker where you were last seen.
+- 3.1 ✅ `feat(police): cones and the search`: officers see by a cone (`Wanted.SIGHT`:
+  half-angle and reach for an officer on foot and for a patrol car's crew; night and
+  `Weather.sight()` shorten the reach), plus anyone within 3 m whichever way they face.
+  The same rule decides whether an officer saw a crime. Out of every cone the police
+  know only where you were last seen: officers on foot go there, then from spot to spot
+  in a circle round it that grows the longer you stay unseen (`search_radius`), turning
+  to look round at each; patrol cars search round it as before. The minimap draws each
+  officer's cone, and out of sight the circle and a marker at its centre.
 - 3.2 `feat(police): a description, not a homing signal`: the police look for what
   was seen (your shirt, your vehicle and its colour). Change either unseen and the
   search loses a star.

@@ -10,7 +10,8 @@ extends Node3D
 ## the street to a neighbouring block at a zebra crossing, waiting until the cars on that
 ## road have a red light. An officer walks a beat the same way; while the player is
 ## wanted, chases: straight at them across open ground, or along the streets when a
-## building is in the way. Close enough for long enough, they make the arrest; from
+## building is in the way; while no officer sees them, round where they were last seen,
+## spot by spot. Close enough for long enough, they make the arrest; from
 ## three stars they get rough first. Backup officers (spawned out of sight) go home
 ## once the chase is over; so does the driver of a car the player takes, once nobody
 ## can see them (`backup`: not from here). A clerk has a place of their own (`post`), behind a shop's
@@ -160,6 +161,24 @@ var _asked_the_ways := false
 ## The frame of their last step of a chase.
 var _chased_frame := -1
 var _wanted: Node
+## The search, while nobody sees the player: the last-seen point it is round (INF: none
+## yet), the spot this officer is heading for, how long they still give it, and how many
+## spots they have picked round this point.
+var _search_at := Vector3.INF
+var _search_spot := Vector3.ZERO
+var _search_left := 0.0
+var _search_picks := 0
+## Seconds an officer gives the last-seen point itself, and each spot after it, before
+## trying another (water or a wall may keep them from it).
+const SEARCH_FIRST := 30.0
+const SEARCH_EACH := 8.0
+## Near enough to a spot (m) to have looked there; and how many spots are tried for one
+## that can be walked to.
+const SEARCH_LOOKED := 1.5
+const SEARCH_TRIES := 4
+## Seconds spent looking round a spot once there, turning this fast (rad/s).
+const SEARCH_PAUSE := 1.5
+const LOOK_ROUND := 2.0
 ## Back on their feet outside the city, until they have walked back into it. (Asked
 ## when they start walking, not every frame: nobody walks out of town.)
 var _abroad := false
@@ -799,7 +818,7 @@ func _out_of_town() -> bool:
 
 func _chase(delta: float) -> void:
 	var player: Node3D = _wanted.world.player
-	var goal: Vector3 = _wanted.target()
+	var goal: Vector3 = _wanted.target() if _wanted.seen else _search_spot_now(delta)
 	# A new plan when there is none, when this one is old, or when they have moved on
 	# from where it was heading. A way round takes thought, so it is kept longer than
 	# "straight at them", and only so many officers think in one frame.
@@ -834,8 +853,11 @@ func _chase(delta: float) -> void:
 		if _route.size() > 1:
 			_route.pop_front()
 		else:
-			# At the last place they were seen: look around. (The plan is kept, so
-			# standing here does not ask for a new one every frame.)
+			# At the last place they were seen, or a spot of the search: look around,
+			# turning where they stand (what they see is what they face). (The plan is
+			# kept, so standing here does not ask for a new one every frame.)
+			if not _wanted.seen:
+				rotate_y(LOOK_ROUND * delta)
 			_body.animate(0.0, delta)
 		return
 	var step := minf(CHASE_SPEED * delta, to_next.length())
@@ -847,6 +869,39 @@ func _chase(delta: float) -> void:
 		return
 	position = Vector3(next.x, y, next.z)
 	_body.animate(CHASE_SPEED, delta)
+
+
+## Where to look while nobody sees the player: first where they were last seen, then one
+## spot after another somewhere in the search's circle round it (Wanted.search_radius,
+## which grows), each picked when this officer has looked at the last or given up on it.
+## A spot is drawn from where the officer stands and how many they have picked, so each
+## officer goes their own way and a run is the same every time.
+func _search_spot_now(delta: float) -> Vector3:
+	var at: Vector3 = _wanted.last_seen
+	if at != _search_at:
+		_search_at = at
+		_search_spot = at
+		_search_left = SEARCH_FIRST
+		_search_picks = 0
+		return at
+	_search_left -= delta
+	if _flat(global_position, _search_spot) < SEARCH_LOOKED:
+		_search_left = minf(_search_left, SEARCH_PAUSE)  # a look round, then on
+	if _search_left <= 0.0:
+		# (A spot inside a building, or across water, is no place to look: one that can be
+		# walked to straight from the last-seen point, or that point again.)
+		_search_spot = at
+		for attempt in SEARCH_TRIES:
+			_search_picks += 1
+			var dice := hash([global_position.snapped(Vector3.ONE * 0.5), _search_picks])
+			var turn := float(dice % 3600) / 3600.0 * TAU
+			var out: float = _wanted.search_radius() * sqrt(float((dice / 3600) % 1000) / 1000.0)
+			var spot := at + Vector3(cos(turn), 0.0, sin(turn)) * out
+			if _can_go(at, spot):
+				_search_spot = spot
+				break
+		_search_left = SEARCH_EACH
+	return _search_spot
 
 
 ## Close to the player: hold on until the arrest; from three stars, throw punches too.
