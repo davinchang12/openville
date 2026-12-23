@@ -222,8 +222,10 @@ func _draw() -> void:
 
 
 func _draw_over() -> void:
-	Minimap.draw_way(_over, world.route, Transform2D(0.0, Vector2.ONE * _zoom, 0.0, _clear().get_center() - _middle * _zoom), 5.0)
+	Minimap.draw_way(_over, world.route, Transform2D(0.0, Vector2.ONE * _zoom, 0.0, _clear().get_center() - _middle * _zoom), lerpf(3.4, 5.0, clampf(_zoom / OPENS_AT, 0.0, 1.0)))
 	var window := Rect2(Vector2.ZERO, size).grow(20.0)
+	var you := to_map(_you())
+	var shown: Array[Dictionary] = []
 	for one: Dictionary in world.minimap._signs:
 		var least := 0.0
 		match one["sign"]:
@@ -233,19 +235,25 @@ func _draw_over() -> void:
 				least = SERVICES_FROM
 		var at := to_map(Vector2(one["at"].x, one["at"].z))
 		if _zoom >= least and window.has_point(at):
-			Icons.draw(_over, one["sign"], at, 0.95)
+			shown.append({"sign": one["sign"], "at": at, "pin": one["pin"]})
+	# (A name goes under its place where you or a goal stand on it.)
+	var standing: Array[Vector2] = [you]
+	for one in shown:
+		if one["pin"] != &"":
+			standing.append(one["at"])
 	if world.world_gen and world.world_gen.roads:
 		for town: Dictionary in world.world_gen.roads.settlements:
-			_draw_name(String(town["name"]), town["center"], 14 if town["kind"] == "town" else 12)
+			_draw_name(String(town["name"]), town["center"], 14 if town["kind"] == "town" else 12, standing)
 	if _zoom < TOWN_DOTS:
-		_draw_name(Content.display_name(world.region), CityBuilder.footprint(world.city_cfg).get_center(), 15)
+		_draw_name(Content.display_name(world.region), CityBuilder.footprint(world.city_cfg).get_center(), 15, standing)
+	Minimap.draw_signs(_over, shown, 0.95)
 	var player: Node3D = world.player
-	Icons.draw(_over, &"me", to_map(_you()), 1.0, -(player.vehicle.rotation.y if player.vehicle else player.facing()))
+	Icons.draw(_over, &"me", you, 1.0, -(player.vehicle.rotation.y if player.vehicle else player.facing()))
 	if _by_stick:
 		Icons.draw(_over, &"cross_hair", _clear().get_center())
 
 
-func _draw_name(text: String, place: Vector2, font_size: int) -> void:
+func _draw_name(text: String, place: Vector2, font_size: int, standing: Array[Vector2]) -> void:
 	var at := to_map(place)
 	if text == "" or not Rect2(Vector2.ZERO, size).grow(60.0).has_point(at):
 		return
@@ -253,6 +261,7 @@ func _draw_name(text: String, place: Vector2, font_size: int) -> void:
 	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 	if _zoom < TOWN_DOTS:
 		Icons.draw(_over, &"town", at)
-	var from := at + Vector2(-width * 0.5, -10)
+	var under := standing.any(func(on: Vector2) -> bool: return on.distance_to(at) < 26.0)
+	var from := at + Vector2(-width * 0.5, 14.0 + font_size if under else -10.0)
 	_over.draw_string_outline(font, from, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 5, Color(0.05, 0.09, 0.11, 0.75))
 	_over.draw_string(font, from, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Style.TEXT)

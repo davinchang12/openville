@@ -533,7 +533,8 @@ func _draw_status() -> void:
 		_status.draw_polygon(PackedVector2Array([Vector2(0, STATUS_HEIGHT - 6), Vector2(_status.size.x, STATUS_HEIGHT - 6), Vector2(_status.size.x, STATUS_HEIGHT + 8), Vector2(0, STATUS_HEIGHT + 8)]), PackedColorArray([shade, shade, Color(shade, 0), Color(shade, 0)]))
 	var right := _status.size.x - 24
 	var ink := Style.TEXT
-	_status.draw_style_box(Style.panel(Color("0b0e11"), 9), Rect2(_status.size.x * 0.5 - 34, 7, 68, 18))
+	_status.draw_circle(Vector2(_status.size.x * 0.5, 15), 6.5, Color("0b0e11"), true, -1.0, true)
+	_status.draw_circle(Vector2(_status.size.x * 0.5, 15), 2.4, Color("24354a"), true, -1.0, true)
 	for k in 4:
 		var high := 4.0 + k * 2.6
 		_status.draw_style_box(Style.panel(ink, 1), Rect2(right - 52 + k * 5, 22 - high, 3.2, high))

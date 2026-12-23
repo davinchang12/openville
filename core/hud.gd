@@ -17,7 +17,7 @@ const SMALL := 560.0
 ## The least a phone's short side is worth in the HUD's pixels.
 const SHORTEST := 360.0
 ## Room under the minimap for its bars.
-const BARS := 40.0
+const BARS := 54.0
 
 var player: Node
 var day_night: Node
@@ -115,7 +115,7 @@ func _ready() -> void:
 	_notice.add_child(_notice_text)
 	root.add_child(_notice)
 
-	# How far it still is, on the minimap's foot.
+	# How far it still is, under the minimap.
 	_way = PanelContainer.new()
 	var pill := Style.panel(Color(Style.INK, 0.94), 13, 3)
 	pill.content_margin_left = 11
@@ -194,9 +194,9 @@ func _place() -> void:
 		_minimap.size = map.size
 	for k in 3:
 		var bar: ProgressBar = [_health, _energy, _fuel][k]
-		bar.position = Vector2(left + width * 0.1, map.end.y + 18.0 + k * 9.0)
+		bar.position = Vector2(left + width * 0.1, map.end.y + 35.0 + k * 8.0)
 		bar.size = Vector2(width * 0.8, 5)
-	_way.position = Vector2(map.get_center().x - _way.size.x * 0.5, map.end.y - 13.0)
+	_way.position = Vector2(map.get_center().x - _way.size.x * 0.5, map.end.y + 3.0)
 	_notice.position = Vector2(map.end.x + 14.0 if touched else margin, margin)
 	_money.add_theme_font_size_override("font_size", 22 if small else 28)
 	_delta.add_theme_font_size_override("font_size", 17 if small else 20)
@@ -272,7 +272,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_fuel_time = 3.0
 
 
-## The minimap, over its bars; what is left of the way stands on its foot.
+## The minimap, and under it what is left of the way and the bars.
 func add_minimap(map: Control) -> void:
 	_minimap = map
 	_root.add_child(map)

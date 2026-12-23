@@ -26,6 +26,8 @@ const FULL := 200.0
 ## Where you are in the window, down from its top: more of what is ahead than behind.
 const YOU := 0.6
 const RIM := 3.0
+## How far apart two signs stand (px at size 1).
+const SIGN_ROOM := 19.0
 ## How often the signs are looked for (s).
 const LOOK_EVERY := 0.5
 
@@ -189,9 +191,9 @@ func _center() -> Vector2:
 	return Vector2(size.x * 0.5, size.y * YOU)
 
 
-## Pixels to the metre.
+## Pixels to the metre. (A smaller window shows less ground, too, not only smaller.)
 func scale_now() -> float:
-	return _zoom * size.x / FULL
+	return _zoom * lerpf(1.0, size.x / FULL, 0.6)
 
 
 ## World position -> map pixel. The map turns with the camera so "up" is where you look.
@@ -212,32 +214,46 @@ func _on_rim(point: Vector2, margin: float) -> Vector2:
 	return _center() + way * (sqrt(maxf(along * along - from.length_squared() + radius * radius, 0.0)) - along)
 
 
-## The signs of what is on the map now: [{sign, at: Vector3, pin}]. One with a `pin` is a
-## goal: it stands on its point, and off the minimap it is shown on the rim as `pin`.
+## The signs of what is on the map now, what matters most first: [{sign, at: Vector3,
+## pin}]. One with a `pin` is a goal: it stands on its point, and off the minimap it is
+## shown on the rim as `pin`.
 func signs() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
+	var shops: Array[Dictionary] = []
 	var hands_full := GameState.carrying != ""
 	var parcel: Node3D = world.jobs.parcel_node() if world.get("jobs") else null
 	for item in get_tree().get_nodes_in_group("world_item"):
 		if item.is_queued_for_deletion():
 			continue
 		if item.has_tag("vendor"):
-			out.append({"sign": &"shop", "at": item.global_position, "pin": &""})
+			shops.append({"sign": &"shop", "at": item.global_position, "pin": &""})
 		elif item.has_tag("deliverable") and not hands_full:
-			out.append({"sign": &"goal" if item == parcel else &"parcel", "at": item.global_position, "pin": &"goal_far" if item == parcel else &""})
+			(out if item == parcel else shops).append({"sign": &"goal" if item == parcel else &"parcel", "at": item.global_position, "pin": &"goal_far" if item == parcel else &""})
 		elif item.has_tag("dropoff") and GameState.carrying_tag("deliverable") and bool(item.get_meta("job", false)) == GameState.carrying_job:
 			out.append({"sign": &"goal", "at": item.global_position, "pin": &"goal_far"})
-	for station in get_tree().get_nodes_in_group("gas_station"):
-		out.append({"sign": &"fuel", "at": station.global_position, "pin": &""})
-	for place: Dictionary in world.landmarks:
-		out.append({"sign": &"hospital" if place["role"] == "hospital" else &"police", "at": place["pos"], "pin": &""})
-	if world.get("home"):
-		out.append({"sign": &"home", "at": world.home.global_position, "pin": &""})
 	for target in get_tree().get_nodes_in_group("objective"):  # (a taxi caller, a fare's stop)
 		out.append({"sign": &"person" if target.is_in_group("npc") else &"goal", "at": target.global_position, "pin": &"goal_far"})
 	if world.route.waypoint != Vector3.INF:
 		out.append({"sign": &"mark", "at": world.route.waypoint, "pin": &"mark_far"})
-	return out
+	if world.get("home"):
+		out.append({"sign": &"home", "at": world.home.global_position, "pin": &""})
+	for place: Dictionary in world.landmarks:
+		out.append({"sign": &"hospital" if place["role"] == "hospital" else &"police", "at": place["pos"], "pin": &""})
+	for station in get_tree().get_nodes_in_group("gas_station"):
+		out.append({"sign": &"fuel", "at": station.global_position, "pin": &""})
+	return out + shops
+
+
+## Draws signs, [{sign, at: Vector2, pin}] in the canvas's pixels, what matters most first.
+## One that would lie on another that matters more is left out, but never a goal.
+static func draw_signs(canvas: CanvasItem, list: Array[Dictionary], sign_size: float) -> void:
+	var kept: Array[Dictionary] = []
+	for one in list:
+		if one["pin"] != &"" or not kept.any(func(other: Dictionary) -> bool: return other["pin"] == &"" and other["at"].distance_to(one["at"]) < SIGN_ROOM * sign_size):
+			kept.append(one)
+	kept.reverse()
+	for one in kept:
+		Icons.draw(canvas, one["sign"], one["at"], sign_size)
 
 
 ## Looks again at once: something has just been taken on, marked or done.
@@ -357,11 +373,13 @@ func _draw_over() -> void:
 			_over.draw_colored_polygon(PackedVector2Array([last + Vector2(0, -8), last + Vector2(8, 0), last + Vector2(0, 8), last + Vector2(-8, 0)]), Color("0f171c"))
 			_over.draw_colored_polygon(PackedVector2Array([last + Vector2(0, -5.5), last + Vector2(5.5, 0), last + Vector2(0, 5.5), last + Vector2(-5.5, 0)]), COLOR_SEARCH)
 
+	var inside: Array[Dictionary] = []
 	for one in _signs:
 		var at := to_map(one["at"], origin, yaw)
 		if _in_window(at, 9.0):
-			Icons.draw(_over, one["sign"], at, 0.82 * lerpf(1.0, full, 0.5))
+			inside.append({"sign": one["sign"], "at": at, "pin": one["pin"]})
 		elif one["pin"] != &"":
 			Icons.draw(_over, one["pin"], _on_rim(at, RIM + 1.0), 1.0)
+	draw_signs(_over, inside, 0.82 * lerpf(1.0, full, 0.4))
 
 	Icons.draw(_over, &"me", _center(), lerpf(1.0, full, 0.5), yaw - _heading())

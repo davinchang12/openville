@@ -200,7 +200,7 @@ func _screen(shot_name: String) -> void:
 	_main.camera_rig._camera.make_current()
 	await _wait(50)
 	RenderingServer.render_loop_enabled = true
-	for i in 4:
+	for i in 10:  # (the light from the sky takes a few to follow the hour)
 		await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [_out, shot_name])
 	print("LOOK %s draw_calls=%d primitives=%d" % [shot_name,

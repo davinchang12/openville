@@ -41,8 +41,8 @@ void fragment() {
 	float line = max(fwidth(up), 0.02);
 	float dry = smoothstep(-line, line, up);
 	vec3 sea = mix(vec3(0.098, 0.227, 0.294), vec3(0.173, 0.384, 0.447), smoothstep(-14.0, -0.5, up));
-	vec3 land = mix(vec3(0.290, 0.361, 0.318), vec3(0.231, 0.322, 0.267), smoothstep(0.42, 0.58, ground.g));
-	land = mix(vec3(0.506, 0.482, 0.388), land, smoothstep(0.5, 2.2, up));
+	vec3 land = mix(vec3(0.337, 0.431, 0.373), vec3(0.259, 0.376, 0.314), smoothstep(0.42, 0.58, ground.g));
+	land = mix(vec3(0.612, 0.580, 0.471), land, smoothstep(0.25, 0.9, up));
 	land *= 1.0 + (ground.b - 0.5) * 0.9;
 	COLOR = vec4(mix(sea, land, dry) * light, cut(at));
 }
@@ -197,9 +197,14 @@ static func drawing(roads: Array[Dictionary], city: Rect2, blocks: Array[Rect2],
 		pen.stroke(one["line"], Stroke.ROAD, ROAD)
 	for block in blocks:
 		pen.box(block, 5.0, BLOCK)
-		# Houses stand all round a block, their yards behind them.
-		pen.box(block.grow(-3.0), 2.5, BUILDING)
-		pen.box(block.grow(-15.0), 2.0, BLOCK)
+		# Houses stand all round a block, in rows, their yards behind them.
+		var lots := block.grow(-3.0)
+		var half := (lots.size.x - 1.4) * 0.5
+		for x: float in [lots.position.x, lots.end.x - half]:
+			pen.box(Rect2(x, lots.position.y, half, 10.6), 1.4, BUILDING)
+			pen.box(Rect2(x, lots.end.y - 10.6, half, 10.6), 1.4, BUILDING)
+		for x: float in [lots.position.x, lots.end.x - 10.6]:
+			pen.box(Rect2(x, lots.position.y + 12.0, 10.6, lots.size.y - 24.0), 1.4, BUILDING)
 	for park: Rect2 in parks:
 		pen.box(park.grow(1.0), 4.0, PARK)
 		var middle := park.get_center()
