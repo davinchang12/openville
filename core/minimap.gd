@@ -241,7 +241,8 @@ func signs() -> Array[Dictionary]:
 		out.append({"sign": &"hospital" if place["role"] == "hospital" else &"police", "at": place["pos"], "pin": &""})
 	for station in get_tree().get_nodes_in_group("gas_station"):
 		out.append({"sign": &"fuel", "at": station.global_position, "pin": &""})
-	return out + shops
+	out.append_array(shops)
+	return out
 
 
 ## Draws signs, [{sign, at: Vector2, pin}] in the canvas's pixels, what matters most first.
