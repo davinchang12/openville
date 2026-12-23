@@ -9,11 +9,11 @@ extends RefCounted
 
 const KINDS := ["palm", "tree", "mangrove"]
 
-const BARK := [Color("6b5039"), Color("9c7d5c")]        # low, high
+const BARK := [Color("6a5643"), Color("9b8468")]        # low, high
 const PALM_BARK := [Color("85705a"), Color("b8a384")]
-const LEAF := [Color("365f28"), Color("98bd50")]        # in the shade, in the sun
-const PALM_LEAF := [Color("4b7d35"), Color("b2ca60")]
-const MANGROVE_LEAF := [Color("35613a"), Color("7fab55")]
+const LEAF := [Color("3d5f30"), Color("96b45c")]        # in the shade, in the sun
+const PALM_LEAF := [Color("4f7a3c"), Color("afc36a")]
+const MANGROVE_LEAF := [Color("3c6040"), Color("80a45e")]
 
 ## Lobes of a crown: middle, then radius across and up (m, from the crown's own middle).
 const TREE_CROWN := [
@@ -87,9 +87,10 @@ func _grow(kind: String, near: bool, fine: bool) -> void:
 			var roots := 6 if near else 3
 			for k in roots:
 				var out := Vector3(cos(k * TAU / roots + 0.3), 0, sin(k * TAU / roots + 0.3))
-				_stem([out * 1.5, out * 0.75 + Vector3(0, 1.1, 0), Vector3(0, 1.6, 0)] if near else [out * 1.5, Vector3(0, 1.6, 0)],
+				_stem([out * 1.5, out * 0.75 + Vector3(0, 1.1, 0), Vector3(0, 1.6, 0)] if near else [out * 1.5, Vector3(0, 3.0, 0)],
 						[0.07, 0.08, 0.1] if near else [0.09, 0.1], 3, BARK, 0.0, 0.05)
-			_stem([Vector3(0, 1.4, 0), Vector3(0.1, 2.9, 0)], [0.17, 0.1], 5 if near else 3, BARK, 0.05, 0.2)
+			if near:
+				_stem([Vector3(0, 1.4, 0), Vector3(0.1, 2.9, 0)], [0.17, 0.1], 5, BARK, 0.05, 0.2)
 			_crown(MANGROVE_CROWN, Vector3(0.1, 3.4, 0), _frequency(near), MANGROVE_LEAF)
 		_:
 			_stem([Vector3.ZERO, Vector3(0.05, 0.5, 0), Vector3(0.12, 2.2, 0.05), Vector3(0, 4.2, 0)] if near else [Vector3.ZERO, Vector3(0, 4.2, 0)],
