@@ -153,7 +153,7 @@ func learn(incident: Dictionary, saw := true) -> void:
 	var told_more: bool = saw and (description.update(incident["saw"]) if news else description.fill_in(incident["saw"]))
 	if incident["known"]:
 		if told_more:
-			_say_on_radio("")
+			_say_on_radio(_suspect())
 		return
 	incident["known"] = true
 	var crime: Dictionary = Crimes.TABLE[incident["kind"]]
@@ -162,15 +162,18 @@ func learn(incident: Dictionary, saw := true) -> void:
 		last_seen = incident["where"]
 		unseen_time = 0.0
 		_shaken = false
-	_say_on_radio(Content.t("radio_" + crime["words"]))
+	_say_on_radio(Content.t("radio_" + crime["words"]) + " " + _suspect())
 	_set_stars(_stars_for(heat))
 
 
-## A line for the radio, with what the police know of you after it.
 func _say_on_radio(line: String) -> void:
-	var who: String = Content.t("radio_suspect", [description.words()]) if description.known() else Content.t("radio_nobody")
-	_radio = (line + " " + who).strip_edges()
+	_radio = line
 	_radio_in = RADIO_AFTER
+
+
+## What the police know of you, as the radio puts it.
+func _suspect() -> String:
+	return Content.t("radio_suspect", [description.words()]) if description.known() else Content.t("radio_nobody")
 
 
 ## Did anyone who can tell see what happened at `where`?
@@ -356,8 +359,7 @@ func _look_out() -> void:
 	elif not _in_view and fit <= 0.0 and description.known() and not _shaken and unseen_time > SHAKEN_AFTER:
 		_shaken = true
 		heat = STAR_HEAT[stars - 2] if stars > 1 else 0.0
-		_radio = Content.t("radio_no_match")
-		_radio_in = RADIO_AFTER
+		_say_on_radio(Content.t("radio_no_match"))
 		_set_stars(stars - 1)
 
 
@@ -379,7 +381,7 @@ func _grow_sure(fit: float) -> bool:
 ## An officer has you before them and knows it is you: this is where you are, and how you look.
 func spotted() -> void:
 	if description.update(Description.of(world.player)):
-		_say_on_radio("")
+		_say_on_radio(_suspect())
 	last_seen = player_position()
 	unseen_time = 0.0
 	_sure = 1.0
@@ -424,8 +426,7 @@ func _watch_the_car() -> void:
 		if taken["left"] > 0.0:
 			taken["left"] -= CHECK_EVERY
 			if taken["left"] <= 0.0:
-				_radio = Content.t("radio_missed", [taken["words"]])
-				_radio_in = RADIO_AFTER
+				_say_on_radio(Content.t("radio_missed", [taken["words"]]))
 
 
 func in_reported_car() -> bool:
@@ -446,13 +447,6 @@ func speed_limit(at: Vector3) -> float:
 	var in_town: bool = gen == null or gen.city_rect.has_point(Vector2(at.x, at.z))
 	var place: Dictionary = world.region if in_town else world.region.get("world", {})
 	return float(place.get("traffic", {}).get("speed", [7, 11])[1]) * OVER_TRAFFIC
-
-
-func _any_cop_sees(where: Vector3) -> bool:
-	for cop in get_tree().get_nodes_in_group("police"):
-		if sees(cop, where):
-			return true
-	return false
 
 
 ## Nothing solid (a building, a wall) between two points at head height.
