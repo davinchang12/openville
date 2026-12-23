@@ -2,8 +2,9 @@ name: Web build
 
 # Builds the browser version on every pull request (and on branches named look/**), weighs
 # it, and opens it in a browser the size of a phone: the artifact web-pictures has what that
-# looks like. On main it is also published to GitHub Pages. Publishing needs Pages turned on once: repository Settings > Pages >
-# Source: GitHub Actions.
+# looks like. On main it is also published to GitHub Pages. Publishing needs Pages turned
+# on once: repository Settings > Pages > Source: GitHub Actions. Only the job that
+# publishes may: the others build and run what a branch brings, and may read.
 
 on:
   push:
@@ -13,8 +14,6 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages-${{ github.ref }}
@@ -29,6 +28,8 @@ jobs:
       TEMPLATES_DIR: 4.7.2.stable
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Cache Godot and the web export template
         uses: actions/cache@v4
         with:
@@ -67,6 +68,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           name: github-pages
@@ -76,7 +79,7 @@ jobs:
       - name: A browser
         run: |
           mkdir -p build/web && tar -xf artifact.tar -C build/web
-          pip install -q playwright pillow
+          pip install -q --only-binary :all: --require-hashes -r tests/web_requirements.txt
           playwright install --with-deps chromium > /dev/null
       - name: Open it
         run: python tests/web_look.py build/web web-pictures
@@ -91,6 +94,9 @@ jobs:
     needs: [build, open]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

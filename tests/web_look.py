@@ -2,22 +2,21 @@
 """Opens the exported browser build in Chromium the size of a phone, on a machine with no
 graphics card, plays it with two fingers, and opens it again with no connection.
 
-    pip install playwright pillow && playwright install --with-deps chromium
+    pip install --require-hashes -r tests/web_requirements.txt && playwright install --with-deps chromium
     python tests/web_look.py build/web pictures
 
 Fails when the game does not come up, raises a script error, draws nothing, does not
 answer a touch, or does not open offline. How fast it runs here says nothing about a
 player's device; that it starts, and what it looks like at a phone's size, does.
 """
+import base64
 import functools
 import http.server
-import io
 import pathlib
 import sys
 import threading
 import time
 
-from PIL import Image
 from playwright.sync_api import sync_playwright
 
 PHONE = {"viewport": {"width": 844, "height": 390}, "device_scale_factor": 2, "is_mobile": True, "has_touch": True,
@@ -30,9 +29,15 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
         pass
 
 
-def colors(picture: bytes) -> int:
-    small = Image.open(io.BytesIO(picture)).convert("RGB").resize((96, 44))
-    return len(set(small.quantize(64).getdata()))
+# How many different colors a picture has, 32 shades to a channel: a blank one has a few.
+COLORS = """async (png) => {
+    const picture = await createImageBitmap(await (await fetch("data:image/png;base64," + png)).blob());
+    const canvas = new OffscreenCanvas(96, 44).getContext("2d");
+    canvas.drawImage(picture, 0, 0, 96, 44);
+    const seen = new Set(), all = canvas.getImageData(0, 0, 96, 44).data;
+    for (let i = 0; i < all.length; i += 4) seen.add((all[i] >> 3) << 10 | (all[i + 1] >> 3) << 5 | all[i + 2] >> 3);
+    return seen.size;
+}"""
 
 
 def main() -> int:
@@ -56,6 +61,11 @@ def main() -> int:
         said = []
         page.on("console", lambda message: said.append(message.text))
         page.on("pageerror", lambda error: said.append(f"PAGE ERROR {error}"))
+
+        scales = browser.new_page()  # (a page of its own to look at pictures in)
+
+        def colors(picture: bytes) -> int:
+            return scales.evaluate(COLORS, base64.b64encode(picture).decode())
 
         def shoot(name: str) -> bytes:
             picture = page.screenshot(path=str(out / f"{name}.png"), timeout=120_000)

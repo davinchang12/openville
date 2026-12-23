@@ -147,7 +147,7 @@ func _frond(from: Vector3, out: Vector3, reach: float, rise: float, fall: float,
 		var next: Vector3 = rib.call(s1)
 		# Longest a third of the way out, short at the tip; hanging a little.
 		var long := 0.95 * pow(sin(PI * (0.2 + 0.72 * s0)), 0.8)
-		for way in [1.0, -1.0]:
+		for way: float in [1.0, -1.0]:
 			var tip: Vector3 = here.lerp(next, 0.5) + side * way * long + out * 0.45 * long - Vector3.UP * (0.42 * long)
 			var up := (Vector3.UP + side * way * 0.45).normalized()
 			var a := _point(here, up, _shade(PALM_LEAF, 0.15 + 0.35 * s0), 0.3 + 0.6 * s0)
