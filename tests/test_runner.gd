@@ -5241,11 +5241,7 @@ func _run() -> void:
 
 	# The two halves together, on a real street: the car's side (who is in its way, the
 	# crime) and the body's side (the flight, the landing, getting up) were built apart.
-	for seam_other in get_tree().get_nodes_in_group("traffic"):
-		var seam_at: Vector3 = seam_other.global_position
-		if seam_at.x > -13.0 and seam_at.x < 1.0 and seam_at.z > -20.0 and seam_at.z < 70.0:
-			seam_other.remove_from_group("traffic")
-			seam_other.queue_free()
+	_empty_the_lane()
 	_main.wanted.clear()
 	GameState.health = GameState.MAX_HEALTH
 	var seam_car: Node3D = _main.spawn_vehicle("base.hatchback", Vector3(-3, 0.3, 44), 0.0, "test:seam")
@@ -5275,7 +5271,9 @@ func _run() -> void:
 	seam_onlooker.queue_free()
 	_main.wanted.clear()
 
-	# You, on foot, and a car rolling down the street with nobody in it.
+	# You, on foot, and a car rolling down the street with nobody in it. (The street filled
+	# up again during that phone call: a car standing there would stop your tumble.)
+	var seam_back := _empty_the_lane()
 	player.global_position = Vector3(-3, 0.1, 30)
 	player.velocity = Vector3.ZERO
 	GameState.health = GameState.MAX_HEALTH
@@ -5285,11 +5283,16 @@ func _run() -> void:
 			"a car rolling by itself knocks you down too, and is nobody's crime (%.0f health gone at %.1f m/s)" % [GameState.MAX_HEALTH - seam_run["health"], seam_run["blow"]])
 	var seam_health: float = GameState.health
 	seam_wait = 0
+	var seam_hit := {}
 	while player.thrown and seam_wait < 600:
 		await get_tree().physics_frame
 		seam_wait += 1
+		for i in player.get_slide_collision_count():
+			var seam_body: Object = player.get_slide_collision(i).get_collider()
+			if seam_body is CollisionObject3D and seam_body.collision_layer & (4 | 8):
+				seam_hit[seam_body.name] = true
 	check(not player.thrown and player.is_on_floor() and 30.0 - player.global_position.z > 1.5 and GameState.health >= seam_health,
-			"you tumble along the road and get up, hurt once and not again by the landing (%.1f m on, %.1f s, %.0f health)" % [30.0 - player.global_position.z, seam_wait / 60.0, GameState.health])
+			"you tumble along the road and get up, hurt once and not again by the landing (%.1f m on, %.1f s, %.0f health; against %s; %d cars had come back to the lane)" % [30.0 - player.global_position.z, seam_wait / 60.0, GameState.health, seam_hit.keys(), seam_back])
 	seam_car.queue_free()
 	GameState.health = GameState.MAX_HEALTH
 
@@ -6938,6 +6941,18 @@ func _phoned_in(who: Node3D) -> float:
 			return i / 60.0
 		await get_tree().physics_frame
 	return INF
+
+
+## Takes the traffic off the stretch of street where people are run down: how many cars.
+func _empty_the_lane() -> int:
+	var gone := 0
+	for car in get_tree().get_nodes_in_group("traffic"):
+		var at: Vector3 = car.global_position
+		if at.x > -13.0 and at.x < 1.0 and at.z > -20.0 and at.z < 70.0:
+			car.remove_from_group("traffic")
+			car.queue_free()
+			gone += 1
+	return gone
 
 
 func _stander(at: Vector3) -> Node3D:
