@@ -22,6 +22,7 @@ const TABLE := {
 	"house_alarm": {"heat": 1.0, "reported": 20.0, "heard": 50.0, "words": "break_in"},
 	"damage": {"heat": 0.6, "reported": 20.0, "heard": 0.0, "words": "damage"},
 	"speeding": {"heat": 0.6, "reported": 0.0, "heard": 0.0, "words": "driving"},
+	"stolen_car": {"heat": 1.0, "reported": 0.0, "heard": 0.0, "words": "stolen_car"},
 	"red_light": {"heat": 0.6, "reported": 0.0, "heard": 0.0, "words": "driving"},
 }
 ## Driving into a car, a bin or a sign this fast (m/s) is damage; slower, it is a bump.

@@ -24,7 +24,7 @@ it is scored row by row in section 3:
 | 3 | Deep: comparable variety, driven by data, and other systems react to it. |
 
 **Parity is every row at 2 or more, and the ten core rows (marked ●) at 3.** Today the
-card reads 38 of 186.
+card reads 39 of 186.
 
 ## 2. What it does not mean
 
@@ -81,9 +81,9 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 
 | # | System | Benchmark | Openville today | Now | To 2 |
 |---|---|---|---|---|---|
-| 18 ● | How a crime is noticed | line of sight, view cones, civilians phone it in | an officer's view cone (120° to 35 m on foot, 200° to 40 m from a patrol car (out of the windscreen and both side windows), shorter at night and in rain or fog) with line of sight, or anyone within 3 m of them: at once; a pedestrian within 20 m with line of sight gets clear, takes out a phone and has told the police after about 10 s, unless you stop them; 14 crimes as a table (`core/crimes.gd`: heat, from how far it is reported and heard), stealing a parked car, ramming, speeding or a red light before a patrol, and hit and run among them (3.1, 3.3) | 2 | M3 for 3 |
+| 18 ● | How a crime is noticed | line of sight, view cones, civilians phone it in | an officer's view cone (120° to 35 m on foot, 200° to 40 m from a patrol car (out of the windscreen and both side windows), shorter at night and in rain or fog) with line of sight, or anyone within 3 m of them: at once; a pedestrian within 20 m with line of sight gets clear, takes out a phone and has told the police after about 10 s, unless you stop them; 14 crimes as a table (`core/crimes.gd`: heat, from how far it is reported and heard), stealing a parked car, ramming, speeding or a red light before a patrol, and hit and run among them; what they tell is what they saw: shirt, on foot or in which vehicle, which way (3.1 to 3.3) | 3 | done |
 | 19 ● | What each star sends | cars, then helicopters and roadblocks at 3, tactical teams at 4 | 2 to 10 officers on foot and 2 patrol cars; officers hit back from three stars | 1 | M3 |
-| 20 ● | Search and escape | stars flash, cones on the radar, swap car or clothes, respray | out of every cone, officers search round where you were last seen, in a circle that grows 2 m a second from 10 m to 60 m, and give up after 12 to 30 s; stars blink; officers, their cones and the search circle on the minimap (3.1); nothing to swap | 2 | M3 for 3 |
+| 20 ● | Search and escape | stars flash, cones on the radar, swap car or clothes, respray | out of every cone, officers search round where you were last seen, in a circle that grows 2 m a second from 10 m to 60 m, and give up after 12 to 30 s; stars blink; officers, their cones and the search circle on the minimap; they look for what was seen (shirt; on foot, or the vehicle's kind and colour), know you again after 0.5 to 2 s and only if you fit it; change shirt or vehicle out of their sight and a star goes; a car you took is reported after a minute (3.1, 3.2); no respray | 2 | 3.8 for 3 |
 | 21 | Busted and wasted | fees, ammo taken, car impounded | fine per star, hospital fee, clock moves on | 2 | M3 for 3 |
 | 22 | Places you may not be | base, airport, prison: stars on entry | none | 0 | M3 |
 
@@ -152,7 +152,7 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | 61 | Menus and settings | pause, options, rebinding | none | 0 | M1 |
 | 62 | Radio and music | stations, a way to pick one, news that follows the story | none | 0 | M4 |
 
-**Total today: 38 of 186** (62 rows × 3). Zero in 32 rows, one in 22, two in 8.
+**Total today: 39 of 186** (62 rows × 3). Zero in 32 rows, one in 22, two in 7, three in 1.
 
 ### The ten core rows at 3
 
@@ -205,7 +205,7 @@ is what decides whether the shape is right. The number is the PR that builds it.
 | **Ways** (0.2a ✅ on foot, 0.2b ✅ to 0.2e ✅ on wheels) | how do I get from here to there, on foot or on wheels? | an officer going round water (left open by R4) | grid maths that only works on the 3×3 city |
 | **Actor** (0.3 ✅: on foot, the clerk, the driver) | what is this person doing, and what may they do next? | the driver R6 pulls out of a car, who then walks away | separate scripts for pedestrian, officer, clerk; a carjacked driver who is deleted with the car |
 | **Hit volumes** (2.1) | what did this ray or blow touch? | a pistol shot | distance checks against people with no body |
-| **Description** (3.2) | what do the police know about who they are after? | losing a star by changing shirt unseen | police who always know where you are once seen |
+| **Description** (3.2 ✅) | what do the police know about who they are after? | losing a star by changing shirt unseen | police who always know where you are once seen |
 | **Handling** (4.1a ✅) | which way is this vehicle really moving? | the handbrake | one scalar speed along the nose |
 | **Objective** (5.1) | what must happen next, and what ends it? | today's delivery job and taxi fare, moved onto it | two hand-written job scripts |
 | **Scenario** (6.1) | what would someone be doing here at this hour? | a bench, a queue, a bus stop | walkers who only walk |
@@ -381,9 +381,15 @@ phase. This milestone takes rows 18 to 20 to 3.
   in a circle round it that grows the longer you stay unseen (`search_radius`), turning
   to look round at each; patrol cars search round it as before. The minimap draws each
   officer's cone, and out of sight the circle and a marker at its centre.
-- 3.2 `feat(police): a description, not a homing signal`: the police look for what
-  was seen (your shirt, your vehicle and its colour). Change either unseen and the
-  search loses a star.
+- 3.2 ✅ `feat(police): a description, not a homing signal`: the police look for what
+  was seen (`core/description.gd`: your shirt, on foot or in which vehicle, its
+  colour), put together from what each witness told and brought up to date while an
+  officer has you in view. An officer who sees you again has to make sure (0.5 s beside
+  you, 2 s at the end of their sight, twice that when only half of it fits). Told of a
+  car they pass over people on foot more than 40 m from it, and the other way round.
+  Change shirt or vehicle out of their sight and after 5 s a star goes; do it in front
+  of them and they know the new one. A car you took is reported stolen after a minute
+  and then known to every officer. The radio says what they know.
 - 3.3 ✅ `feat(crime): crimes as data`: `core/crimes.gd` says for each crime its heat,
   from how far a bystander reports it and an officer hears it. New: stealing a parked
   car, ramming cars and street furniture, speeding and running a red light in front of

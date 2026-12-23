@@ -1196,6 +1196,7 @@ func _run() -> void:
 	player.global_position = pl_up + Vector3(0, 1, 0)
 	pl_wanted.heat = 6.0
 	pl_wanted._set_stars(3)
+	pl_wanted.spotted()
 	pl_wanted.seen = true
 	pl_wanted.last_seen = pl_up
 	var pl_car: Node3D = gt_car_script.new()
@@ -1475,6 +1476,7 @@ func _run() -> void:
 	player.global_position = pl_start + Vector3(0, 1, 0)
 	pl_wanted.heat = 6.0
 	pl_wanted._set_stars(3)
+	pl_wanted.spotted()
 	pl_wanted.seen = true
 	pl_wanted.last_seen = pl_start
 	var pl_comer: Node3D = gt_car_script.new()
@@ -1506,6 +1508,7 @@ func _run() -> void:
 	var pl_street: PackedVector3Array = lanes.lines[ln_from_west]
 	pl_wanted.heat = 6.0
 	pl_wanted._set_stars(3)
+	pl_wanted.spotted()
 	pl_wanted.seen = true
 	var pl_follower: Node3D = gt_car_script.new()
 	pl_follower.setup(traffic_lanes, "base.police_car", pl_def, ln_from_west, 1, pl_street[0], 6.0)
@@ -1561,6 +1564,7 @@ func _run() -> void:
 	# round for (40 m). 10 m on from abeam: on.
 	pl_wanted.heat = 6.0
 	pl_wanted._set_stars(3)
+	pl_wanted.spotted()
 	pl_wanted.seen = false
 	pl_late._wanted = pl_wanted
 	pl_late.global_position = pl_late_at.call(19.0)
@@ -2425,6 +2429,7 @@ func _run() -> void:
 	GameState.health = GameState.MAX_HEALTH
 	wanted.heat = 6.0
 	wanted._set_stars(3)
+	wanted.spotted()
 	var waited := 0
 	while wanted.stars > 0 and waited < 900:
 		await frames(10)
@@ -2438,6 +2443,7 @@ func _run() -> void:
 	_main.camera_rig.snap_to_target()
 	wanted.heat = 3.0
 	wanted._set_stars(2)
+	wanted.spotted()
 	wanted.last_seen = Vector3(2.5, 0, 22)
 	await frames(200)
 	var on_duty := get_tree().get_nodes_in_group("police").filter(func(c: Node) -> bool: return c.get("backup") != null).size()
@@ -2510,6 +2516,7 @@ func _run() -> void:
 	# Wanted, behind their back: not seen, and the stars blink.
 	wanted.heat = 1.0
 	wanted._set_stars(1)
+	wanted.spotted()
 	wanted.last_seen = sr_at + Vector3(0, 0, -20)
 	await frames(20)
 	check(wanted.stars == 1 and not wanted.seen, "wanted, 10 m behind an officer who looks the other way: not seen")
@@ -2551,7 +2558,7 @@ func _run() -> void:
 	sr_ahead_of.y = 0.0
 	player.global_position = sr_cop.global_position + sr_ahead_of.normalized() * 2.0 + Vector3(0, 0.2, 0)
 	player.velocity = Vector3.ZERO
-	await frames(20)
+	await frames(70)  # (a moment's doubt first, since line 3.2)
 	sr_cop.set_process(true)
 	check(wanted.seen and wanted.unseen_time == 0.0 and wanted.stars == 1, "seen again (after %.1f s out of sight), the time out of sight starts over" % sr_lost_by)
 	player.global_position = Vector3(2.5, 0.2, 150)
@@ -2617,6 +2624,7 @@ func _run() -> void:
 	_main.camera_rig.snap_to_target()
 	wanted.heat = 3.0
 	wanted._set_stars(2)
+	wanted.spotted()
 	wanted.last_seen = player.global_position
 	var deployed: Node3D = null
 	var chase_time := 0
@@ -3172,6 +3180,7 @@ func _run() -> void:
 	var officer: Node3D = _main.spawn_cop_at(edge_shore - edge_out * 12.0)
 	wanted.heat = 1.0
 	wanted._set_stars(1)
+	wanted.spotted()
 	wanted.last_seen = player.global_position
 	var wettest := 0.0
 	for i in 480:
@@ -3189,6 +3198,7 @@ func _run() -> void:
 		officer = _main.spawn_cop_at(shore - seaward * 12.0)
 	wanted.heat = 1.0
 	wanted._set_stars(1)
+	wanted.spotted()
 	var pier_yaw: float = _main.pier.get_meta("mooring")["yaw"]
 	var pier_dir := Vector3(-sin(pier_yaw), 0, -cos(pier_yaw))
 	player.global_position = swim_pier - pier_dir * 2.0 + Vector3(0, 0.2, 0)
@@ -3379,6 +3389,7 @@ func _run() -> void:
 	check(ways_water_between > 20 and not ways_cop._can_go(ways_bank, ways_you) and ways_cop._can_go(ways_bank, ways_near_end), "from the bank the straight line to you is water, and the road is in reach (%d of 40 steps wet, %.0f m apart)" % [ways_water_between, ways_bank.distance_to(ways_you)])
 	wanted.heat = 1.0
 	wanted._set_stars(1)
+	wanted.spotted()
 	var ways_wettest := 0.0
 	var ways_on_deck := 0
 	var ways_took := 0
@@ -3414,6 +3425,7 @@ func _run() -> void:
 	var pier_straight: bool = pier_cop._can_go(pier_beach, pier_you)
 	wanted.heat = 1.0
 	wanted._set_stars(1)
+	wanted.spotted()
 	var pier_wettest := 0.0
 	var pier_gap := INF
 	var pier_took := 0
@@ -3437,6 +3449,7 @@ func _run() -> void:
 	pier_cop = _main.spawn_cop_at(pier_beach)
 	wanted.heat = 1.0
 	wanted._set_stars(1)
+	wanted.spotted()
 	for i in 900:
 		await get_tree().physics_frame
 		wanted.unseen_time = 0.0
@@ -3480,6 +3493,7 @@ func _run() -> void:
 	plan_cop._route_timer = 0.0
 	wanted.heat = 1.0
 	wanted._set_stars(1)
+	wanted.spotted()
 	wanted.unseen_time = 0.0
 	wanted.last_seen = seen_at
 	plan_cop.set_process(true)
@@ -3814,6 +3828,7 @@ func _run() -> void:
 	check(inj_air > 180 and inj_air < 240 and inj_cop.state == "walk" and inj_cop._body.pose == "stand", "up after %.1f s and back on the beat (%s)" % [inj_air / 60.0, inj_cop.state])
 	wanted.heat = 1.0
 	wanted._set_stars(1)
+	wanted.spotted()
 	await frames(2)
 	var inj_chasing: bool = inj_cop.state == "chase"
 	inj_cop.struck(Vector3(0, 0, 14), player)

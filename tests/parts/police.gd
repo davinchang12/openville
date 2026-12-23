@@ -4,6 +4,7 @@ extends RefCounted
 ## there, and no traffic.
 
 const Crimes := preload("res://core/crimes.gd")
+const Description := preload("res://core/description.gd")
 const PersonScript := preload("res://core/person.gd")
 const HERE := Vector3(2.5, 0.1, 40)
 
@@ -32,6 +33,12 @@ func run(p_t: Node) -> void:
 	await _parked_car()
 	await _at_the_wheel()
 	await _hit_and_run()
+	_what_fits()
+	await _known_again()
+	await _another_shirt()
+	await _another_way_to_travel()
+	await _told_what_was_seen()
+	await _missed_car()
 	GameState.subtitle.disconnect(_on_said)
 	GameState.crime.disconnect(_on_crime)
 	Input.action_release("move_forward")
@@ -71,6 +78,7 @@ func _afresh() -> void:
 	player.velocity = Vector3.ZERO
 	player._punch_cool = 0.0
 	GameState.health = GameState.MAX_HEALTH
+	GameState.wear("blue")
 	main.camera_rig.snap_to_target()
 	said.clear()
 	crimes.clear()
@@ -102,6 +110,10 @@ func _until(most: float, so: Callable) -> float:
 	return INF
 
 
+func _radioed(key: String) -> bool:
+	return said.any(func(line: String) -> bool: return line.contains(Content.t(key)))
+
+
 func _the_table() -> void:
 	var without: Array = []
 	for kind: String in Crimes.TABLE:
@@ -110,7 +122,16 @@ func _the_table() -> void:
 			var words: Dictionary = Content.strings[language]
 			if not words.has("radio_" + crime["words"]) or (crime["reported"] > 0.0 and not words.has("call_" + crime["words"])):
 				without.append("%s in %s" % [kind, language])
-	t.check(without.is_empty(), "callers and the radio have words for every crime, in both languages (without: %s)" % [without])
+	var colours := {}
+	for id: String in Content.vehicles:
+		colours[Description.paint_of(Content.vehicles[id])] = true
+	for shirt: String in ["blue"] + Content.items.values().map(func(item: Dictionary) -> String: return item.get("effects", {}).get("outfit", {}).get("shirt", "blue")):
+		colours[shirt] = true
+	for colour: String in colours:
+		for language: String in ["en", "id"]:
+			if not Content.strings[language].has("color_" + colour):
+				without.append("the colour %s in %s" % [colour, language])
+	t.check(without.is_empty(), "callers and the radio have words for every crime, and for every colour of shirt and vehicle, in both languages (without: %s)" % [without])
 
 
 ## A punch in front of someone 12 m off, and someone else too far off to see it.
@@ -141,7 +162,7 @@ func _phoned_in() -> void:
 			"a punch seen by a passer-by: no star at once, they get clear (%.0f m off) and take out a phone after %.1f s, and %.1f s on the police know (%d stars; %s)" % [clear_by, phoned, told, wanted.stars, with_phone])
 	t.check(said.has(Content.t("call_assault")), "and you hear them call (%s)" % [said])
 	await t.frames(90)
-	t.check(said.has(Content.t("radio_assault")) and witness.state == "walk" and not witness._body.carrying, "then the radio; and they put the phone away and walk on (%s, %s)" % [said, witness.state])
+	t.check(_radioed("radio_assault") and witness.state == "walk" and not witness._body.carrying, "then the radio; and they put the phone away and walk on (%s, %s)" % [said, witness.state])
 	t.check(strayed.keys() == ["walk"] and elsewhere.reports.is_empty() and absf(walked - elsewhere.speed) < 0.1, "someone who saw nothing walked on throughout, at their own pace (%s, %.2f m/s for %.2f)" % [strayed.keys(), walked, elsewhere.speed])
 
 
@@ -282,6 +303,129 @@ func _hit_and_run() -> void:
 	player.global_position = Vector3(-3, 0.2, 100)
 	var told: float = await _until(25.0, func() -> bool: return wanted.stars > 0)
 	await t.frames(90)
-	t.check(stayed == [true, 0, 0] and told < 25.0 and wanted.stars == 1 and said.has(Content.t("radio_hit_and_run")),
+	t.check(stayed == [true, 0, 0] and told < 25.0 and wanted.stars == 1 and _radioed("radio_hit_and_run"),
 			"run someone over with nobody else there: stay by them and nobody phones; leave, and they do once they are up (%s; %d stars %.1f s after you left)" % [stayed, wanted.stars, told])
 	car.queue_free()
+
+
+func _look(shirt: String, ride: String, paint := "") -> RefCounted:
+	var look := Description.new()
+	look.shirt = shirt
+	look.ride = ride
+	look.paint = paint
+	return look
+
+
+func _what_fits() -> void:
+	var red_on_foot := _look("red", "foot")
+	var on_foot: Array = [red_on_foot.fits(_look("red", "foot"), 200.0), red_on_foot.fits(_look("green", "foot"), 1.0),
+			red_on_foot.fits(_look("", "base.hatchback", "silver"), 10.0), red_on_foot.fits(_look("", "base.hatchback", "silver"), 60.0)]
+	var silver_car := _look("", "base.hatchback", "silver")
+	var by_car: Array = [silver_car.fits(_look("", "base.hatchback", "silver"), 200.0), silver_car.fits(_look("", "bayport.taxi", "taxi_yellow"), 1.0),
+			silver_car.fits(_look("blue", "foot"), 10.0), silver_car.fits(_look("blue", "foot"), 60.0)]
+	t.check(on_foot == [1.0, 0.0, 0.5, 0.0] and by_car == [1.0, 0.0, 0.5, 0.0],
+			"told of a red shirt on foot: red fits, green doesn't, a car might only close by; told of a silver hatchback: one like it fits, a taxi doesn't, someone on foot might only close by (%s, %s)" % [on_foot, by_car])
+
+
+## Wanted, as you look now, last seen here, and since then out of sight.
+func _wanted_and_gone(stars: int) -> void:
+	wanted.heat = wanted.STAR_HEAT[stars - 1]
+	wanted._set_stars(stars)
+	wanted.spotted()
+	wanted._sure = 0.0
+	wanted.seen = false
+
+
+func _known_again() -> void:
+	var took: Array = []
+	for gap in [30.0, 2.0]:
+		await _afresh()
+		_wanted_and_gone(1)
+		_officer_at(HERE + Vector3(0, 0, -gap), Vector3.BACK)
+		took.append(await _until(6.0, func() -> bool: return wanted.seen))
+	t.check(took[0] > 1.0 and took[0] < 3.0 and took[1] > 0.3 and took[1] < 1.2 and took[1] < took[0],
+			"back in sight and looking as they were told, an officer knows you after a moment: %.1f s at 30 m, %.1f s at 2 m" % took)
+
+
+func _another_shirt() -> void:
+	# Changed with nobody looking.
+	await _afresh()
+	_wanted_and_gone(2)
+	GameState.wear("green")
+	var starred: float = await _until(12.0, func() -> bool: return wanted.stars == 1)
+	_officer_at(HERE + Vector3(0, 0, -8), Vector3.BACK)
+	var known: float = await _until(5.0, func() -> bool: return wanted.seen)
+	await t.frames(1)
+	t.check(starred > 3.0 and starred < 8.0 and known == INF and _radioed("radio_no_match"), "change your shirt with nobody looking: a star goes after %.1f s, and an officer 8 m off looks straight at you for 5 s without knowing you (%s)" % [starred, said])
+	# In front of them.
+	await _afresh()
+	_wanted_and_gone(2)
+	_officer_at(HERE + Vector3(0, 0, -8), Vector3.BACK)
+	await _until(5.0, func() -> bool: return wanted.seen)
+	GameState.wear("green")
+	await t.frames(60)
+	t.check(wanted.seen and wanted.stars == 2 and wanted.description.shirt == "green", "change it in front of them and they know the new one (seen %s, %d stars, %s)" % [wanted.seen, wanted.stars, wanted.description.shirt])
+
+
+func _another_way_to_travel() -> void:
+	await _afresh()
+	var car: Node3D = t._first_vehicle("base.hatchback")
+	car.global_position = HERE + Vector3(0, 0.2, 0)
+	car.speed = 0.0
+	_wanted_and_gone(2)
+	player.enter_vehicle(car)
+	wanted.last_seen = HERE + Vector3(0, 0, 80)
+	var starred: float = await _until(12.0, func() -> bool: return wanted.stars == 1)
+	_officer_at(HERE + Vector3(0, 0, -10), Vector3.BACK)
+	var known: float = await _until(4.0, func() -> bool: return wanted.seen)
+	t.check(starred < 8.0 and known == INF, "last seen on foot, now in a car 80 m from there: a star goes, and an officer 10 m off lets the car by (after %.1f s)" % starred)
+	# The other way round.
+	await _afresh()
+	car.global_position = HERE + Vector3(0, 0.2, 0)
+	player.enter_vehicle(car)
+	_wanted_and_gone(2)
+	player.exit_vehicle()
+	wanted.last_seen = HERE + Vector3(0, 0, 80)
+	_officer_at(HERE + Vector3(0, 0, -10), Vector3.BACK)
+	var far_off: float = await _until(4.0, func() -> bool: return wanted.seen)
+	wanted.last_seen = player.global_position + Vector3(0, 0, 5)
+	var beside_it: float = await _until(5.0, func() -> bool: return wanted.seen)
+	t.check(far_off == INF and beside_it < 5.0, "told of a car, they pass over someone on foot 80 m from it, and look twice at one beside it (known after %.1f s)" % beside_it)
+
+
+func _told_what_was_seen() -> void:
+	await _afresh()
+	GameState.wear("red")
+	_someone(HERE + Vector3(5, 0, -12))
+	GameState.report_crime("assault", player.global_position, player)
+	await t.frames(30)
+	GameState.wear("yellow")  # (before the call: they tell what they saw)
+	await _until(20.0, func() -> bool: return wanted.stars > 0)
+	await t.frames(90)
+	t.check(wanted.description.shirt == "red" and wanted.description.ride == "foot" and said.any(func(line: String) -> bool: return line.contains(Content.t("suspect_shirt", [Content.t("color_red")])) and line.contains(Content.t("suspect_on_foot"))),
+			"the police are told what the caller saw, not what you look like by then (%s)" % [said])
+	# An alarm tells an officer where, not who.
+	await _afresh()
+	_officer_at(HERE + Vector3(0, 0, -45), Vector3.FORWARD)
+	GameState.report_crime("car_alarm", player.global_position, player)
+	await t.frames(90)
+	t.check(wanted.stars == 1 and not wanted.description.known() and _radioed("radio_nobody"), "an alarm heard by an officer who saw nothing: a star, and nobody to look for (%s)" % [said])
+
+
+func _missed_car() -> void:
+	await _afresh()
+	var car: Node3D = t._first_vehicle("base.hatchback")
+	car.global_transform = car.home
+	car.speed = 0.0
+	player.enter_vehicle(car)
+	await t.frames(20)
+	_officer_at(car.global_position + Vector3(0, 0, 10), Vector3.FORWARD)
+	await t.frames(180)
+	var before: int = wanted.stars
+	for taken: Dictionary in wanted._missed.values():
+		taken["left"] = 0.5  # (not the whole minute)
+	var after: float = await _until(6.0, func() -> bool: return wanted.stars > 0)
+	await t.frames(90)
+	t.check(before == 0 and after < 6.0 and wanted.stars == 1 and _radioed("radio_stolen_car"), "in someone's car an officer beside you knows nothing until it is reported stolen, and then does (%d stars, then %d after %.1f s; %s)" % [before, wanted.stars, after, said])
+	player.exit_vehicle()
+	wanted.clear()

@@ -481,10 +481,15 @@ func entry_seconds() -> float:
 	return (0.0 if def.get("rider_visible", false) else DOOR_SECONDS) + _break_in
 
 
-## A car people lock, standing where its owner left it, is stolen the moment you are in it.
-## (With its window broken for it, that was the crime.)
+## A car people lock, standing where its owner left it.
+func parked_by_owner() -> bool:
+	return def.has("security") and not key.begins_with("taken:") and global_position.distance_to(home.origin) < 2.0
+
+
+## Getting into someone's parked car is a theft. (With its window broken for it, that was
+## the crime.)
 func got_in(player: Node) -> void:
-	if _break_in == 0.0 and def.has("security") and global_position.distance_to(home.origin) < 2.0:
+	if _break_in == 0.0 and parked_by_owner():
 		GameState.report_crime("car_theft", global_position, player)
 	player.enter_vehicle(self)
 
