@@ -43,11 +43,23 @@ func _shot(shot_name: String, from: Vector3, at: Vector3, fov := 60.0) -> void:
 	RenderingServer.render_loop_enabled = true
 	for i in 4:
 		await RenderingServer.frame_post_draw
+	_print_cost(shot_name)
+	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [_out, shot_name])
+	# The same view without the city's own meshes: the difference is what the city costs.
+	var city := _main.get_node_or_null("City") as Node3D
+	if city and shot_name.begins_with("street"):
+		city.visible = false
+		for i in 3:
+			await RenderingServer.frame_post_draw
+		_print_cost(shot_name + "_without_city")
+		city.visible = true
+	RenderingServer.render_loop_enabled = false
+
+
+func _print_cost(shot_name: String) -> void:
 	print("LOOK %s draw_calls=%d primitives=%d" % [shot_name,
 		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
 		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
-	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [_out, shot_name])
-	RenderingServer.render_loop_enabled = false
 
 
 func _run() -> void:
