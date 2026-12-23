@@ -282,6 +282,8 @@ func _storey(f: int, bays: Array) -> void:
 	if storey["ac"] != 0.0:
 		var x := span.x + 0.5 if storey["ac"] < 0.0 else span.y - 0.5
 		var y := y0 + 0.32
+		if f == 1 and String(look["canopy"]) != "none" and not look.get("bands", false):
+			y = y0 + float(look["sill"]) + float(look["window"][1]) + (0.24 if look.get("hoods", false) else 0.1)  # clear of the sign
 		upper.box(x - 0.38, x + 0.38, y, y + 0.55, -SKIN - 0.32, -SKIN, Color("e4e4e0"), "plastic", FINE)
 		kit.put(kit.unit("disc"), upper.at(x + 0.1, y + 0.28, -SKIN - 0.33) * Transform3D(Basis.from_scale(Vector3(0.42, 0.42, 1)), Vector3.ZERO), Color("4a4d52"), "plastic", FINE)
 
@@ -676,7 +678,8 @@ func _name_board(words: Array, x: float, room: float) -> void:
 	if look.get("bands", false) or String(look["top"]) == "rail":
 		# Letters on their own along the edge of the canopy, neon where there is some.
 		var neon := _neon()
-		var color := neon.lerp(Color.WHITE, 0.4) if neon.a > 0.0 else WHITE
+		# (By day it is paint that has to show on the wall behind it.)
+		var color := neon.darkened(0.3) if neon.a > 0.0 else (Color("33475c") if wall.get_luminance() > 0.4 else WHITE)
 		var place := ground.at(x, 3.52, -FRONT_SKIN - 0.95)
 		kit.put(words, place * Transform3D(Basis.from_scale(Vector3(scale, scale, 1) * 1.12), Vector3.ZERO), color, "light", MAIN, neon if neon.a > 0.0 else Color("ffe9c4"))
 		ground.box(x - wide * scale * 0.56, x + wide * scale * 0.56, 3.25, 3.29, -FRONT_SKIN - 0.98, -FRONT_SKIN - 0.93, IRON, "plastic", FINE)
@@ -688,6 +691,8 @@ func _name_board(words: Array, x: float, room: float) -> void:
 	if String(look["canopy"]) == "none":
 		y = 3.3
 		z = -FRONT_SKIN - 0.16
+	elif floors == 1 and String(look["top"]) == "cornice":
+		z = -SKIN - 0.46  # (a low shop's cornice is right there: before it, not behind)
 	var plate := CityShapes.keep(["board", snappedf(w, 0.01)], func() -> Array:
 		return CityShapes.extrude(CityShapes.plan(w, SIGN_TALL, [0.16, 0.16, 0.16, 0.16], 3), 0.0, 0.1))
 	# (Laid flat it looks up; stood on edge, out over the street.)
@@ -706,7 +711,7 @@ func _fin(shop_name: String) -> void:
 	var x := span.x + 0.28 if fin < 0 else span.y - 0.28
 	var y0 := FLOOR + 0.5
 	var y1 := h + 1.3
-	var out := 0.95
+	var out := 1.75  # (past the balconies, or they hide the name from along the street)
 	var blade := CityShapes.keep(["fin", y0, y1], func() -> Array:
 		return CityShapes.extrude(CityShapes.plan(y1 - y0, out, [0.05, 0.05, 0.45, 0.3], 5), -0.09, 0.09, true, true))
 	# Its plan's long side goes up, its short side out over the street, its height along x.
@@ -726,8 +731,8 @@ func _fin(shop_name: String) -> void:
 	var long := 0.0
 	for p: Vector3 in words[0]:
 		long = maxf(long, absf(p.x) * 2.0)
-	var scale := minf(1.7, (y1 - y0 - 0.9) / long)
+	var scale := minf(1.5, (y1 - y0 - 0.9) / long)
 	for side: float in [-1.0, 1.0]:
 		# Read from either side, the name climbs.
 		var turned := Basis(Vector3.DOWN, Vector3(0, 0, side), Vector3(-side, 0, 0))
-		kit.put(words, place * Transform3D(turned * Basis.from_scale(Vector3(scale, scale, 1)), Vector3(side * 0.1, 0, -0.08)), WHITE, "light", MAIN, Color("fff0d0"))
+		kit.put(words, place * Transform3D(turned * Basis.from_scale(Vector3(scale, scale, 1)), Vector3(side * 0.1, 0, -0.45)), WHITE, "light", MAIN, Color("fff0d0"))
