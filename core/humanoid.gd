@@ -281,62 +281,65 @@ func animate(speed: float, delta: float) -> void:
 		var far := camera.global_position.distance_to(global_position) if camera else 0.0
 		_every = 1 if far < FAR[0] else (2 if far < FAR[1] else 3)
 	_pace = move_toward(_pace, speed, PICK_UP * delta)
-	_idle = fmod(_idle + delta / Motion.STANDING_SECONDS, 1.0)
+	var free := _blend >= 1.0 and _punch <= 0.0 and not carrying
 
-	# Between two tables: standing and the slowest walk, or two speeds.
-	var one := Motion.standing()
-	var at := int(_idle * Motion.KEPT)
-	var two := one
+	# Keeping to a speed, as nearly everyone does nearly always: one table.
+	var one: Motion.Gait
+	var two: Motion.Gait
+	var at := 0
+	var step := 0
 	var share := 0.0
-	var row := at * Body.BONES
-	var other := row
 	if _pace == speed and speed >= Motion.SPEEDS[0]:
-		if _gait == null or _gait_for != speed:
+		if _gait_for != speed:
 			_gait = Motion.steady(speed)
 			_gait_for = speed
-		one = _gait
-		two = one
-		_phase = fposmod(_phase + speed * delta / (one.cycle * _size), 1.0)
-		at = int(_phase * Motion.KEPT)
-		row = at * Body.BONES
-		other = row
-		_hips_to = one.hips[at]
-	elif _pace > 0.01:
-		var gaits := Motion.gaits()
-		var i := 0
-		while i < Motion.SPEEDS.size() - 1 and _pace > Motion.SPEEDS[i]:
-			i += 1
-		two = gaits[i]
-		var cycle := two.cycle
-		if i == 0:
-			share = _pace / Motion.SPEEDS[0]
-			cycle *= share
-		else:
-			one = gaits[i - 1]
-			share = minf(1.0, (_pace - Motion.SPEEDS[i - 1]) / (Motion.SPEEDS[i] - Motion.SPEEDS[i - 1]))
-			cycle = lerpf(one.cycle, cycle, share)
-		_phase = fposmod(_phase + _pace * delta / (cycle * _size), 1.0)
-		var step := int(_phase * Motion.KEPT)
-		other = step * Body.BONES
-		if i > 0:
-			at = step
-			row = other
-		_hips_to = one.hips[at].lerp(two.hips[step], share)
-	else:
-		_hips_to = one.hips[at]
-	var turns := one.turns
-	var others := two.turns
-	if _blend >= 1.0 and _punch <= 0.0 and not carrying:
-		if share == 0.0:
+		_phase = fmod(_phase + speed * delta / (_gait.cycle * _size), 1.0)
+		step = int(_phase * Motion.KEPT)
+		if free:
+			var turns := _gait.turns
+			var row := step * Body.BONES
 			for bone in Body.BONES:
 				_pelvis.set_bone_pose_rotation(bone, turns[row + bone])
-		else:
-			for bone in Body.BONES:
-				_pelvis.set_bone_pose_rotation(bone, turns[row + bone].slerp(others[other + bone], share))
+			_pelvis.set_bone_pose_position(Body.HIPS, _gait.hips[step])
+			return
+		one = _gait
+		two = _gait
+		at = step
+	else:
+		# Between two: standing and the slowest walk, or two speeds.
+		one = Motion.standing()
+		two = one
+		_idle = fmod(_idle + delta / Motion.STANDING_SECONDS, 1.0)
+		at = int(_idle * Motion.KEPT)
+		step = at
+		if _pace > 0.01:
+			var gaits := Motion.gaits()
+			var i := 0
+			while i < Motion.SPEEDS.size() - 1 and _pace > Motion.SPEEDS[i]:
+				i += 1
+			two = gaits[i]
+			var cycle := two.cycle
+			if i == 0:
+				share = _pace / Motion.SPEEDS[0]
+				cycle *= share
+			else:
+				one = gaits[i - 1]
+				share = minf(1.0, (_pace - Motion.SPEEDS[i - 1]) / (Motion.SPEEDS[i] - Motion.SPEEDS[i - 1]))
+				cycle = lerpf(one.cycle, cycle, share)
+			_phase = fmod(_phase + _pace * delta / (cycle * _size), 1.0)
+			step = int(_phase * Motion.KEPT)
+			if i > 0:
+				at = step
+	_hips_to = one.hips[at].lerp(two.hips[step], share)
+	var from := at * Body.BONES
+	var to := step * Body.BONES
+	if free and share == 0.0:
+		for bone in Body.BONES:
+			_pelvis.set_bone_pose_rotation(bone, one.turns[from + bone])
 		_pelvis.set_bone_pose_position(Body.HIPS, _hips_to)
 		return
 	for bone in Body.BONES:
-		_to[bone] = turns[row + bone].slerp(others[other + bone], share)
+		_to[bone] = one.turns[from + bone].slerp(two.turns[to + bone], share)
 	_hold()
 	_show()
 
