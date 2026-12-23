@@ -46,9 +46,6 @@ static func _draw(pen: Pen, sign_name: StringName) -> void:
 		&"parcel":
 			_disc(pen, Color("b98652"))
 			_parcel(pen, white, Color("b98652"))
-		&"job":
-			_disc(pen, Style.WORK)
-			_parcel(pen, Color("2b2415"), Style.WORK)
 		&"person":
 			_disc(pen, Style.WORK)
 			pen.disc(Vector2(0, -2.5), 2.3, Color("2b2415"))

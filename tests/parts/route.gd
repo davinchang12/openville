@@ -390,9 +390,8 @@ func _fits_the_screen() -> void:
 	# A real phone's screen, three dots to the point: laid out as at 844 by 390, and a tap
 	# lands where the finger is.
 	var window: Window = _t.get_tree().root
-	var dots := Vector2i(2532, 1170)
-	window.size = dots
-	window.content_scale_factor = _main.hud.scale_for(dots, 3.0)
+	_main.hud.dots = 3.0
+	window.size = Vector2i(2532, 1170)
 	await _seen()
 	_main.phone._show("map")
 	for k in 15:
@@ -405,8 +404,13 @@ func _fits_the_screen() -> void:
 	await _seen()
 	_t.check(touch.get_viewport_rect().size == Vector2(844, 390) and _route.waypoint != Vector3.INF and Vector2(_route.waypoint.x, _route.waypoint.z).distance_to(meant) < 3.0,
 			"on a phone of 2532 by 1170 dots everything is as big as at 844 by 390, and a tap marks what is under the finger (%s)" % touch.get_viewport_rect().size)
-	_t.check(_main.hud.scale_for(Vector2(1280, 720), 3.0) == 2.0 and _main.hud.scale_for(Vector2(1920, 1080), 1.0) == 1.0, "a small screen that says it has three dots to the point still has room for the HUD")
-	window.content_scale_factor = 1.0
+	window.size = Vector2i(1280, 720)
+	await _seen()
+	_t.check(touch.get_viewport_rect().size == Vector2(640, 360), "a small screen that says three dots to the point still has room for it all (%s)" % touch.get_viewport_rect().size)
+	_main.hud.dots = 0.0
+	window.size = Vector2i(3840, 2160)
+	await _seen()
+	_t.check(touch.get_viewport_rect().size == Vector2(1600, 900), "a 4K screen's HUD grows with it (%s)" % touch.get_viewport_rect().size)
 	_route.mark(Vector3.INF)
 	_main.phone.toggle()
 	touch.visible = was

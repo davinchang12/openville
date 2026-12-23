@@ -186,10 +186,10 @@ func _screens() -> void:
 		phone._show("map")
 		await _screen("screen_phone_map_browser")
 		phone.toggle()
+		_main.hud.dots = 1.5
 		get_tree().root.size = Vector2i(1266, 585)
-		get_tree().root.content_scale_factor = 1.5
 		await _screen("screen_phone_sharp")
-		get_tree().root.content_scale_factor = 1.0
+		_main.hud.dots = 0.0
 
 
 ## At the wheel with a job's way ahead, which the lanes give.

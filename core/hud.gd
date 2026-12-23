@@ -16,11 +16,18 @@ const Style := preload("res://core/ui_style.gd")
 const SMALL := 560.0
 ## The least a phone's short side is worth in the HUD's pixels.
 const SHORTEST := 360.0
+## A larger screen's short side is worth this many.
+const ROOMY := 900.0
 ## Room under the minimap for its bars.
 const BARS := 54.0
 
 var player: Node
 var day_night: Node
+## How many of the screen's dots go to a point (0: asked of the screen).
+var dots := 0.0:
+	set(value):
+		dots = value
+		_fit_dots()
 
 var _corner: VBoxContainer
 var _clock: Label
@@ -30,7 +37,7 @@ var _energy: ProgressBar
 ## Fuel gauge: only while driving, and only when it matters (low, filling up, or Tab).
 var _fuel: ProgressBar
 var _health: ProgressBar
-## Speedometer, bottom-right, while driving: "42 mph" (region "speed_unit": "mph" or "km/h").
+## Speedometer, beside the minimap, while driving: "42 mph" (region "speed_unit": "mph" or "km/h").
 var _speed: Label
 ## Wanted stars, top-right under the money; they blink while no officer can see you.
 var _stars: Control
@@ -57,10 +64,8 @@ var _last_energy := -1.0
 
 
 func _ready() -> void:
-	# (On a phone or in a browser, sizes are what they are to the finger, not to the
-	# screen's dots: 390 of them from top to bottom of a 6-inch phone, not 1170.)
-	if OS.has_feature("mobile") or OS.has_feature("web"):
-		get_window().content_scale_factor = scale_for(get_window().size, DisplayServer.screen_get_scale())
+	get_window().size_changed.connect(_fit_dots)
+	_fit_dots()
 
 	var root := Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -156,10 +161,19 @@ func _ready() -> void:
 	_place()
 
 
-## How many of a screen's dots go to one of the HUD's, for a screen that says it has
-## `dots` to the point: as it says, but never so many that the HUD has no room.
-static func scale_for(screen: Vector2, dots: float) -> float:
-	return clampf(dots, 1.0, maxf(minf(screen.x, screen.y) / SHORTEST, 1.0))
+## Sizes are what they are to the finger and the eye, not to the screen's dots: a 6-inch
+## phone's 1170 dots from top to bottom are 390 of the HUD's (three to the point, as the
+## phone says), but never so few that the HUD has no room. A laptop's or a television's
+## grow past `ROOMY`.
+func _fit_dots() -> void:
+	var window := get_window()
+	var short_side := float(mini(window.size.x, window.size.y))
+	var scale_now := dots
+	if dots == 0.0:
+		scale_now = DisplayServer.screen_get_scale() if OS.has_feature("mobile") or OS.has_feature("web") else short_side / ROOMY
+	scale_now = clampf(scale_now, 1.0, maxf(short_side / SHORTEST, 1.0))
+	if not is_equal_approx(window.content_scale_factor, scale_now):
+		window.content_scale_factor = scale_now
 
 
 ## Text that stands on the game.
@@ -199,7 +213,7 @@ func _place() -> void:
 		_minimap.size = map.size
 	for k in 3:
 		var bar: ProgressBar = [_health, _energy, _fuel][k]
-		bar.position = Vector2(left + width * 0.1, map.end.y + 35.0 + k * 8.0)
+		bar.position = Vector2(left + width * 0.1, map.end.y + (35.0 if _way.visible else 9.0) + k * 8.0)
 		bar.size = Vector2(width * 0.8, 5)
 	_way.position = Vector2(map.get_center().x - _way.size.x * 0.5, map.end.y + 3.0)
 	_notice.position = Vector2(map.end.x + 14.0 if touched else margin, margin)
@@ -289,6 +303,7 @@ func add_minimap(map: Control) -> void:
 	_root.add_child(map)
 	_root.add_child(_way)
 	_way.resized.connect(_place)
+	_way.visibility_changed.connect(_place)
 	_place()
 
 
