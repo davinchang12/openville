@@ -204,7 +204,7 @@ func _costs() -> void:
 	for times: Array[float] in [foot, first, again]:
 		times.sort()
 	print("ROUTE_COST foot=%.2f ms, wheels=%.2f ms the first time to a place and %.2f ms after (middle of 9; %.2f to %.2f the first time), %d lanes, %.0f m" % [foot[4], first[4], again[4], first[0], first[8], _main.lanes.from.size(), _route.metres])
-	_t.check(foot[4] < 4.0 and first[4] < 4.0, "the way from the harbour to %s is worked out within a frame: %.2f ms on foot, %.2f ms at the wheel" % [town["name"], foot[4], first[4]])
+	_t.check(foot[4] < 2.0 and first[4] < 2.0, "the way from the harbour to %s is worked out within a frame: %.2f ms on foot, %.2f ms at the wheel" % [town["name"], foot[4], first[4]])
 	player.exit_vehicle()
 	car.global_transform = kept
 	_route.mark(Vector3.INF)
