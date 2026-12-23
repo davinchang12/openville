@@ -21,6 +21,14 @@ const BINDINGS := {
 	"show_status": [KEY_TAB],
 	"phone": [KEY_P],
 	"release_mouse": [KEY_ESCAPE],
+	# The phone's map, while it is open.
+	"map_left": [KEY_J],
+	"map_right": [KEY_L],
+	"map_up": [KEY_I],
+	"map_down": [KEY_K],
+	"map_zoom_in": [KEY_EQUAL, KEY_KP_ADD],
+	"map_zoom_out": [KEY_MINUS, KEY_KP_SUBTRACT],
+	"map_mark": [KEY_ENTER],
 }
 
 const JOYPAD := {
@@ -32,6 +40,7 @@ const JOYPAD := {
 	"cycle": JOY_BUTTON_Y,
 	"phone": JOY_BUTTON_DPAD_UP,
 	"attack": JOY_BUTTON_RIGHT_SHOULDER,
+	"map_mark": JOY_BUTTON_X,
 }
 
 
@@ -54,6 +63,12 @@ static func ensure_actions() -> void:
 	_add_stick("move_right", JOY_AXIS_LEFT_X, 1.0)
 	_add_stick("move_forward", JOY_AXIS_LEFT_Y, -1.0)
 	_add_stick("move_back", JOY_AXIS_LEFT_Y, 1.0)
+	_add_stick("map_left", JOY_AXIS_RIGHT_X, -1.0)
+	_add_stick("map_right", JOY_AXIS_RIGHT_X, 1.0)
+	_add_stick("map_up", JOY_AXIS_RIGHT_Y, -1.0)
+	_add_stick("map_down", JOY_AXIS_RIGHT_Y, 1.0)
+	_add_stick("map_zoom_in", JOY_AXIS_TRIGGER_RIGHT, 1.0)
+	_add_stick("map_zoom_out", JOY_AXIS_TRIGGER_LEFT, 1.0)
 
 
 static func _add_stick(action: String, axis: JoyAxis, value: float) -> void:

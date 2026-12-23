@@ -67,6 +67,12 @@ func _process(delta: float) -> void:
 				_end(Content.t("taxi_thanks"))
 
 
+## Where the passenger on board wants to go (INF: nobody is). The route on the map
+## follows it (core/route.gd).
+func goal() -> Vector3:
+	return destination.global_position if state == State.RIDING else Vector3.INF
+
+
 ## The vehicle the player drives, if it takes fares.
 func _taxi() -> Node3D:
 	var player: Node = world.player

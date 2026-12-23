@@ -132,10 +132,15 @@ func _button_rect(i: int) -> Rect2:
 	var gap := 14.0
 	var screen := get_viewport_rect().size
 	var top := screen.y * 0.5 - (BUTTONS.size() * (BUTTON_SIZE + gap)) * 0.5
+	var column := 0
+	if top < 0.0:  # (too low a screen for one column: two of three, at the foot)
+		column = i / 3
+		i %= 3
+		top = screen.y - 12.0 - 3 * BUTTON_SIZE - 2 * gap
 	var right := screen.x - 24.0
 	if phone and phone.visible:
 		right = phone.get_global_rect().position.x - 16.0
-	return Rect2(Vector2(right - BUTTON_SIZE, top + i * (BUTTON_SIZE + gap)), Vector2.ONE * BUTTON_SIZE)
+	return Rect2(Vector2(right - BUTTON_SIZE - column * (BUTTON_SIZE + gap), top + i * (BUTTON_SIZE + gap)), Vector2.ONE * BUTTON_SIZE)
 
 
 ## Driving: the buttons with a "wheel" action mean that.

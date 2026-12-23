@@ -1,0 +1,218 @@
+extends RefCounted
+## The signs on the maps and the phone, drawn from shapes in code: each a small mesh with
+## soft edges, made the first time it is asked for, so a sign on the screen is one draw.
+## A sign is about 20 px across and stands on its middle; a pin stands on its point.
+
+const Style := preload("res://core/ui_style.gd")
+## How far a shape's edge fades out (px at size 1).
+const SOFT := 0.8
+
+static var _made: Dictionary = {}
+
+
+static func draw(canvas: CanvasItem, sign_name: StringName, at: Vector2, size := 1.0, turn := 0.0) -> void:
+	canvas.draw_mesh(mesh(sign_name), null, Transform2D(turn, Vector2.ONE * size, 0.0, at))
+
+
+static func mesh(sign_name: StringName) -> ArrayMesh:
+	if not _made.has(sign_name):
+		var pen := Pen.new()
+		_draw(pen, sign_name)
+		_made[sign_name] = pen.mesh()
+	return _made[sign_name]
+
+
+static func _draw(pen: Pen, sign_name: StringName) -> void:
+	var white := Color("fbfaf5")
+	match sign_name:
+		&"shop":
+			_disc(pen, Color("ee8f3c"))
+			_bag(pen, white, Color("ee8f3c"))
+		&"home":
+			_disc(pen, Color("43b368"))
+			pen.shape([Vector2(-5.6, 0.2), Vector2(0, -5.2), Vector2(5.6, 0.2), Vector2(4, 0.2), Vector2(4, 4.4), Vector2(1.3, 4.4), Vector2(1.3, 1.2), Vector2(-1.3, 1.2), Vector2(-1.3, 4.4), Vector2(-4, 4.4), Vector2(-4, 0.2)], white)
+		&"police":
+			_tile(pen, Color("3b6fe0"))
+			pen.shape([Vector2(0, -5.6), Vector2(2.4, -4.3), Vector2(4.8, -3.9), Vector2(4.7, 0.4), Vector2(3, 3.7), Vector2(0, 5.8), Vector2(-3, 3.7), Vector2(-4.7, 0.4), Vector2(-4.8, -3.9), Vector2(-2.4, -4.3)], white)
+			pen.disc(Vector2(0, -0.2), 2.0, Color("3b6fe0"))
+		&"hospital":
+			_tile(pen, Color("e2525c"))
+			pen.shape([Vector2(-1.7, -5.2), Vector2(1.7, -5.2), Vector2(1.7, -1.7), Vector2(5.2, -1.7), Vector2(5.2, 1.7), Vector2(1.7, 1.7), Vector2(1.7, 5.2), Vector2(-1.7, 5.2), Vector2(-1.7, 1.7), Vector2(-5.2, 1.7), Vector2(-5.2, -1.7), Vector2(-1.7, -1.7)], white)
+		&"fuel":
+			_tile(pen, Color("8a63d2"))
+			pen.box(Rect2(-4.6, -5, 6.4, 10), 1.2, white)
+			pen.box(Rect2(-3.3, -3.7, 3.8, 3.1), 0.5, Color("8a63d2"))
+			pen.line([Vector2(1.6, 0.6), Vector2(3.2, 0.9), Vector2(3.3, 3.3), Vector2(4.9, 3.3), Vector2(4.9, -1.8), Vector2(3.4, -3.6)], 1.2, white)
+		&"parcel":
+			_disc(pen, Color("b98652"))
+			_parcel(pen, white, Color("b98652"))
+		&"job":
+			_disc(pen, Style.WORK)
+			_parcel(pen, Color("2b2415"), Style.WORK)
+		&"person":
+			_disc(pen, Style.WORK)
+			pen.disc(Vector2(0, -2.5), 2.3, Color("2b2415"))
+			var shoulders: Array[Vector2] = []
+			for k in 13:
+				shoulders.append(Vector2(0, 5.0) + Vector2(-4.6, 0).rotated(PI * k / 12.0) * Vector2(1, 0.95))
+			pen.shape(shoulders, Color("2b2415"))
+		&"goal":
+			_pin(pen, Style.WORK)
+		&"goal_far":
+			_dot(pen, Style.WORK)
+		&"mark":
+			_pin(pen, Style.MARK)
+		&"mark_far":
+			_dot(pen, Style.MARK)
+		&"town":
+			pen.disc(Vector2.ZERO, 5.0, Color(0.05, 0.08, 0.1, 0.75))
+			pen.disc(Vector2.ZERO, 3.2, white)
+		&"me":
+			var arrow: Array[Vector2] = [Vector2(0, -10.5), Vector2(7.6, 7.4), Vector2(0, 3.9), Vector2(-7.6, 7.4)]
+			pen.outline(arrow, 2.2, Color("10202b"))
+			pen.shape(arrow, white)
+		&"app_map":
+			# A folded sheet with a way across it.
+			pen.shape([Vector2(-22, -14), Vector2(-7, -19), Vector2(-7, 14), Vector2(-22, 19)], Color("d9f3e6"))
+			pen.shape([Vector2(-7, -19), Vector2(8, -14), Vector2(8, 19), Vector2(-7, 14)], Color("aadfc9"))
+			pen.shape([Vector2(8, -14), Vector2(22, -19), Vector2(22, 14), Vector2(8, 19)], Color("d9f3e6"))
+			pen.line([Vector2(-16, 9), Vector2(-9, 2), Vector2(0, 4), Vector2(7, -3)], 3.4, Color("1d7f78"))
+			pen.disc(Vector2(13, -8), 7.4, Color("f2674f"))
+			pen.shape([Vector2(6.6, -4.4), Vector2(19.4, -4.4), Vector2(13, 6.5)], Color("f2674f"))
+			pen.disc(Vector2(13, -8.4), 2.8, white)
+		&"app_jobs":
+			pen.shape([Vector2(-19, -8), Vector2(0, -17), Vector2(19, -8), Vector2(0, 1)], Color("ffe9c4"))
+			pen.shape([Vector2(-19, -8), Vector2(0, 1), Vector2(0, 21), Vector2(-19, 11)], Color("f3c98a"))
+			pen.shape([Vector2(19, -8), Vector2(19, 11), Vector2(0, 21), Vector2(0, 1)], Color("dba862"))
+			pen.shape([Vector2(-11.5, -11.6), Vector2(-7, -13.7), Vector2(12, -4.7), Vector2(12, 3), Vector2(7.6, 5.1), Vector2(7.6, -2.6)], Color("c4574a"))
+		&"back":
+			pen.line([Vector2(2.6, -6), Vector2(-3.4, 0), Vector2(2.6, 6)], 2.4, white)
+		&"plus":
+			pen.line([Vector2(-6, 0), Vector2(6, 0)], 2.2, white)
+			pen.line([Vector2(0, -6), Vector2(0, 6)], 2.2, white)
+		&"minus":
+			pen.line([Vector2(-6, 0), Vector2(6, 0)], 2.2, white)
+		&"close":
+			pen.line([Vector2(-4.5, -4.5), Vector2(4.5, 4.5)], 2.2, white)
+			pen.line([Vector2(-4.5, 4.5), Vector2(4.5, -4.5)], 2.2, white)
+		&"locate":
+			pen.shape([Vector2(6.5, -7), Vector2(1, 7.5), Vector2(-1.2, 1.2), Vector2(-7.5, -1)], white)
+		&"cross_hair":
+			for k in 4:
+				var out := Vector2.RIGHT.rotated(TAU * k / 4.0)
+				pen.line([out * 6.0, out * 14.0], 4.4, Color(0.05, 0.08, 0.1, 0.7))
+			for k in 4:
+				var out := Vector2.RIGHT.rotated(TAU * k / 4.0)
+				pen.line([out * 6.0, out * 14.0], 2.0, white)
+			pen.disc(Vector2.ZERO, 1.8, Style.MARK)
+
+
+## What the round signs and the square ones stand on: a white edge and a soft shadow.
+static func _disc(pen: Pen, color: Color) -> void:
+	pen.disc(Vector2(0, 0.8), 11.0, Color(0.03, 0.05, 0.07, 0.4))
+	pen.disc(Vector2.ZERO, 9.8, Color("fbfaf5"))
+	pen.disc(Vector2.ZERO, 8.5, color)
+
+
+static func _tile(pen: Pen, color: Color) -> void:
+	pen.box(Rect2(-10.4, -9.6, 20.8, 20.8), 5.0, Color(0.03, 0.05, 0.07, 0.4))
+	pen.box(Rect2(-9.3, -9.3, 18.6, 18.6), 4.4, Color("fbfaf5"))
+	pen.box(Rect2(-8, -8, 16, 16), 3.3, color)
+
+
+static func _dot(pen: Pen, color: Color) -> void:
+	pen.disc(Vector2.ZERO, 8.2, Color("10202b"))
+	pen.disc(Vector2.ZERO, 6.2, color)
+	pen.disc(Vector2.ZERO, 2.2, Color("10202b"))
+
+
+## A pin: a round head that runs down to the point it stands on.
+static func _pin(pen: Pen, color: Color) -> void:
+	for ring: Array in [[11.2, Color("10202b"), 2.4], [9.0, color, 0.0]]:
+		var r: float = ring[0]
+		var outline: Array[Vector2] = []
+		var head := Vector2(0, -17.0)
+		var lean := 0.95
+		for k in 25:
+			outline.append(head + Vector2(0, r).rotated(lean + (TAU - lean * 2.0) * k / 24.0))
+		outline.append(Vector2(0, float(ring[2])))
+		pen.shape(outline, ring[1])
+	pen.disc(Vector2(0, -17.0), 3.6, Color("10202b"))
+
+
+static func _bag(pen: Pen, color: Color, ground: Color) -> void:
+	pen.line([Vector2(-2.1, -1), Vector2(-1.9, -3.4), Vector2(0, -4.8), Vector2(1.9, -3.4), Vector2(2.1, -1)], 1.2, color)
+	pen.shape([Vector2(-4, -1.7), Vector2(4, -1.7), Vector2(4.8, 4.6), Vector2(-4.8, 4.6)], color)
+	pen.line([Vector2(-1.7, 0.6), Vector2(0, 1.7), Vector2(1.7, 0.6)], 1.0, ground)
+
+
+static func _parcel(pen: Pen, color: Color, ground: Color) -> void:
+	pen.box(Rect2(-4.8, -4.2, 9.6, 8.6), 1.1, color)
+	pen.line([Vector2(-4.4, -1.4), Vector2(4.4, -1.4)], 0.9, ground)
+	pen.box(Rect2(-1.1, -4.2, 2.2, 5.0), 0.2, ground)
+
+
+## Fills shapes with a soft edge into one mesh.
+class Pen:
+	var points := PackedVector3Array()
+	var colors := PackedColorArray()
+	var indices := PackedInt32Array()
+
+	func shape(outline_points: Array, color: Color) -> void:
+		var line := PackedVector2Array(outline_points)
+		var count := line.size()
+		var first := points.size()
+		var area := 0.0
+		for k in count:
+			area += line[k].cross(line[(k + 1) % count])
+			points.append(Vector3(line[k].x, line[k].y, 0))
+			colors.append(color)
+		for index in Geometry2D.triangulate_polygon(line):
+			indices.append(first + index)
+		var clear := Color(color, 0.0)
+		for k in count:
+			var before := (line[k] - line[(k + count - 1) % count]).normalized().orthogonal()
+			var after := (line[(k + 1) % count] - line[k]).normalized().orthogonal()
+			var out := before + after
+			out = out / maxf(out.length_squared() * 0.5, 0.4) * SOFT * signf(area)
+			points.append(Vector3(line[k].x + out.x, line[k].y + out.y, 0))
+			colors.append(clear)
+			var next := (k + 1) % count
+			indices.append_array(PackedInt32Array([first + k, first + next, first + count + next, first + k, first + count + next, first + count + k]))
+
+	func disc(center: Vector2, radius: float, color: Color) -> void:
+		var ring: Array[Vector2] = []
+		var count := clampi(int(radius * 3.0) + 8, 12, 40)
+		for k in count:
+			ring.append(center + Vector2(radius, 0).rotated(TAU * k / count))
+		shape(ring, color)
+
+	func box(rect: Rect2, corner: float, color: Color) -> void:
+		var ring: Array[Vector2] = []
+		var inner := rect.grow(-corner)
+		var middles := [inner.end, Vector2(inner.position.x, inner.end.y), inner.position, Vector2(inner.end.x, inner.position.y)]
+		for side in 4:
+			for k in 6:
+				ring.append(middles[side] + Vector2(corner, 0).rotated(PI * 0.5 * (side + k / 5.0)))
+		shape(ring, color)
+
+	## An open line with round ends.
+	func line(along: Array, width: float, color: Color) -> void:
+		for ring in Geometry2D.offset_polyline(PackedVector2Array(along), width * 0.5, Geometry2D.JOIN_ROUND, Geometry2D.END_ROUND):
+			if not Geometry2D.is_polygon_clockwise(ring):
+				shape(Array(ring), color)
+
+	## A shape grown by so much on every side, to stand under it.
+	func outline(ring: Array, by: float, color: Color) -> void:
+		for grown in Geometry2D.offset_polygon(PackedVector2Array(ring), by, Geometry2D.JOIN_ROUND):
+			shape(Array(grown), color)
+
+	func mesh() -> ArrayMesh:
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = points
+		arrays[Mesh.ARRAY_COLOR] = colors
+		arrays[Mesh.ARRAY_INDEX] = indices
+		var made := ArrayMesh.new()
+		made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		return made

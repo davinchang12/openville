@@ -25,6 +25,7 @@ const JobsScript := preload("res://core/jobs.gd")
 const TouchControlsScript := preload("res://core/touch_controls.gd")
 const TaxiFaresScript := preload("res://core/taxi_fares.gd")
 const PhoneScript := preload("res://core/phone.gd")
+const RouteScript := preload("res://core/route.gd")
 const WorldGen := preload("res://core/world_gen.gd")
 const TerrainScript := preload("res://core/terrain.gd")
 const RoadMeshScript := preload("res://core/road_mesh.gd")
@@ -61,6 +62,8 @@ var minimap: Control
 var jobs: Node
 var touch: Control
 var taxi_fares: Node
+## The way to where you are going (core/route.gd): your waypoint, a job's or a fare's goal.
+var route: Node
 ## Walk-in shops (see CityBuilder): {shop, item, hours, counter, clerk, way, block, door, yaw}.
 var shop_counters: Array = []
 var _doors: Dictionary = {}  # shop name -> door StaticBody3D (shut outside opening hours)
@@ -188,9 +191,7 @@ func _ready() -> void:
 	minimap.name = "Minimap"
 	minimap.setup(self, city_cfg)
 	if world_gen:
-		minimap.map_texture = ImageTexture.create_from_image(world_gen.map_image(256))
-		minimap.map_rect = world_gen.map_rect()
-		minimap.refine_map(world_gen)
+		minimap.survey(world_gen)
 	hud.add_minimap(minimap)
 
 	jobs = JobsScript.new()
@@ -208,6 +209,11 @@ func _ready() -> void:
 	taxi_fares.name = "TaxiFares"
 	add_child(taxi_fares)
 	taxi_fares.setup(self)
+	route = RouteScript.new()
+	route.name = "Route"
+	add_child(route)
+	route.setup(self)
+	route.changed.connect(minimap.look_again)
 	touch = TouchControlsScript.new()
 	touch.name = "TouchControls"
 	touch.camera_rig = camera_rig
@@ -843,6 +849,7 @@ func build_save_data() -> Dictionary:
 		"day": day_night.day,
 		"world": {"removed": removed, "added": added, "vehicles": vehicle_states},
 		"job": jobs.to_dict(),
+		"waypoint": _vec_to_array(route.waypoint) if route.waypoint != Vector3.INF else [],
 	}
 
 
@@ -909,6 +916,8 @@ func load_game() -> bool:
 	camera_rig.snap_to_target()
 	GameState.stats_from_dict(data.get("stats", {}))
 	jobs.restore(data.get("job", {}))
+	var marked: Array = data.get("waypoint", [])
+	route.mark(Content.vec3(marked) if marked.size() == 3 else Vector3.INF)
 	day_night.day = int(data.get("day", 0))
 	if data.has("time_of_day"):
 		day_night.set_time(float(data["time_of_day"]))

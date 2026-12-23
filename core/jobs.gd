@@ -153,6 +153,13 @@ func parcel_node() -> Node3D:
 	return _parcel if is_instance_valid(_parcel) and _parcel.is_inside_tree() else null
 
 
+## Where the job takes you next: its parcel, and with that in hand the drop-off (INF
+## while there is no job). The route on the map follows it (core/route.gd).
+func goal() -> Vector3:
+	var next := dropoff_node() if GameState.carrying_job else parcel_node()
+	return next.global_position if next and not active.is_empty() else Vector3.INF
+
+
 func _process(delta: float) -> void:
 	if active.is_empty():
 		return
