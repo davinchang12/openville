@@ -5,7 +5,9 @@ extends Control
 ## - Left half: put a finger down and a joystick appears under it (move, or steer and
 ##   accelerate in a vehicle).
 ## - Right half: drag to look around.
-## - A column of buttons on the right: use, jump, run, put down, phone.
+## - A column of buttons on the right: use, jump, run, put down, phone. At the wheel a
+##   button may mean something else ("wheel": the action held while it is down, and its
+##   "wheel_label"): jump is the handbrake.
 ##
 ## Hidden until the device has a touch screen or the first touch arrives, and it never
 ## takes touches meant for the phone screen.
@@ -14,7 +16,7 @@ const STICK_RADIUS := 70.0
 const LOOK_SENSITIVITY := 0.006
 const BUTTONS := [
 	{"action": "interact", "label": "touch_use"},
-	{"action": "jump", "label": "touch_jump"},
+	{"action": "jump", "label": "touch_jump", "wheel": "handbrake", "wheel_label": "touch_handbrake"},
 	{"action": "run", "label": "touch_run", "hold": true},
 	{"action": "drop", "label": "touch_drop"},
 	{"action": "attack", "label": "touch_punch"},
@@ -61,10 +63,11 @@ func _touch_down(finger: int, pos: Vector2) -> void:
 		return  # the phone's own buttons handle it
 	for i in BUTTONS.size():
 		if _button_rect(i).has_point(pos):
-			var action: String = BUTTONS[i]["action"]
+			var at_wheel: bool = _at_wheel() and BUTTONS[i].has("wheel")
+			var action: String = BUTTONS[i]["wheel" if at_wheel else "action"]
 			_button_fingers[finger] = action
 			_send(action, true)
-			if not BUTTONS[i].get("hold", false):
+			if not at_wheel and not BUTTONS[i].get("hold", false):
 				_send(action, false)
 			queue_redraw()
 			get_viewport().set_input_as_handled()
@@ -135,7 +138,19 @@ func _button_rect(i: int) -> Rect2:
 	return Rect2(Vector2(right - BUTTON_SIZE, top + i * (BUTTON_SIZE + gap)), Vector2.ONE * BUTTON_SIZE)
 
 
+## Driving: the buttons with a "wheel" action mean that.
+func _at_wheel() -> bool:
+	var player := get_tree().get_first_node_in_group("player")
+	return player != null and player.get("vehicle") != null
+
+
 func _process(_delta: float) -> void:
+	if visible and _at_wheel() != has_meta("at_wheel"):
+		if has_meta("at_wheel"):
+			remove_meta("at_wheel")
+		else:
+			set_meta("at_wheel", true)
+		queue_redraw()
 	if visible and phone and phone.visible != has_meta("phone_open"):
 		# The button column moves aside when the phone opens.
 		if phone.visible:
@@ -149,10 +164,11 @@ func _draw() -> void:
 	var font := ThemeDB.fallback_font
 	for i in BUTTONS.size():
 		var r := _button_rect(i)
-		var held: bool = _button_fingers.values().has(BUTTONS[i]["action"])
+		var at_wheel: bool = has_meta("at_wheel") and BUTTONS[i].has("wheel")
+		var held: bool = _button_fingers.values().has(BUTTONS[i]["wheel" if at_wheel else "action"])
 		draw_circle(r.get_center(), BUTTON_SIZE * 0.5, Color(0, 0, 0, 0.45 if not held else 0.7))
 		draw_arc(r.get_center(), BUTTON_SIZE * 0.5, 0, TAU, 32, Color(1, 1, 1, 0.35), 2.0)
-		var text := Content.t(String(BUTTONS[i]["label"]))
+		var text := Content.t(String(BUTTONS[i]["wheel_label" if at_wheel else "label"]))
 		var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
 		draw_string(font, r.get_center() + Vector2(-w * 0.5, 5), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 1, 1, 0.9))
 	if _stick_finger != -1:

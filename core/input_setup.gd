@@ -10,6 +10,7 @@ const BINDINGS := {
 	"move_right": [KEY_D, KEY_RIGHT],
 	"run": [KEY_SHIFT],
 	"jump": [KEY_SPACE],
+	"handbrake": [KEY_SPACE],  # (at the wheel; on foot Space jumps)
 	"interact": [KEY_E],
 	"cycle": [KEY_Q],
 	"drop": [KEY_G],
@@ -25,6 +26,7 @@ const BINDINGS := {
 const JOYPAD := {
 	"interact": JOY_BUTTON_X,
 	"jump": JOY_BUTTON_A,
+	"handbrake": JOY_BUTTON_A,
 	"run": JOY_BUTTON_LEFT_SHOULDER,
 	"drop": JOY_BUTTON_B,
 	"cycle": JOY_BUTTON_Y,
