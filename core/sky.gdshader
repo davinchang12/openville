@@ -1,0 +1,77 @@
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, fog_disabled, shadows_disabled;
+// The sky you see: a ball round the camera, as far away as anything can be. Haze at the
+// horizon, a sun, a moon, stars and drifting clouds: two texture reads a pixel, only above
+// the horizon. The light and the mirror images the sky gives are sky_light.gdshader's.
+
+uniform vec3 zenith : source_color = vec3(0.14, 0.4, 0.75);
+uniform vec3 horizon : source_color = vec3(0.76, 0.88, 0.94);
+uniform vec3 glow : source_color = vec3(1.0, 0.94, 0.8);  // the sky round the sun
+uniform vec3 cloud_lit : source_color = vec3(1.0);
+uniform vec3 cloud_dark : source_color = vec3(0.6, 0.66, 0.74);
+uniform vec3 sun_dir = vec3(0.0, 1.0, 0.0);
+uniform vec3 moon_dir = vec3(0.0, 1.0, 0.0);
+uniform float stars = 0.0;
+uniform float cover = 0.0;  // 0 a few clouds, 1 none of the blue left
+uniform float haze = 0.0;
+uniform float flash = 0.0;
+uniform sampler2D clouds : filter_linear_mipmap, repeat_enable;
+
+varying vec3 way;
+
+void vertex() {
+	way = VERTEX;
+	POSITION = PROJECTION_MATRIX * vec4(mat3(VIEW_MATRIX) * VERTEX, 1.0);
+	POSITION.z = CLIP_SPACE_FAR * POSITION.w;
+}
+
+float dice(vec3 p) {
+	p = fract(p * vec3(0.1031, 0.1030, 0.0973));
+	p += dot(p, p.yxz + 33.33);
+	return fract((p.x + p.y) * p.z);
+}
+
+void fragment() {
+	vec3 d = normalize(way);
+	float up = max(d.y, 0.0);
+	float near_sun = max(dot(d, sun_dir), 0.0);
+	vec3 sky = mix(zenith, horizon, exp(-up * mix(4.6, 0.9, haze)));
+	// The side of the sky the sun is on is warmer, most of all along the horizon.
+	float warm = pow(near_sun, 5.0) * exp(-up * 3.2) * 0.75 + pow(near_sun, 90.0) * 0.4;
+	sky = mix(sky, glow, clamp(warm, 0.0, 1.0));
+
+	float hidden = 0.0;
+	vec3 cloud = vec3(0.0);
+	if (d.y > 0.015) {
+		vec2 at = d.xz / (d.y + 0.16) * 0.16;
+		vec2 wind = vec2(0.0016, 0.0009) * TIME;
+		float thick = texture(clouds, at + wind).r * 0.7 + texture(clouds, at * 3.3 + wind * 2.2).r * 0.3;
+		float edge = mix(0.56, 0.16, cover);
+		hidden = smoothstep(edge, edge + mix(0.2, 0.34, cover), thick) * smoothstep(0.015, 0.14, d.y);
+		// Thin parts let the light through, thick ones are dark underneath.
+		float lit = 1.0 - smoothstep(edge + 0.06, edge + 0.42, thick) * mix(0.75, 1.0, cover);
+		cloud = mix(cloud_dark, cloud_lit, lit);
+		cloud += glow * pow(near_sun, 10.0) * (1.0 - hidden) * 0.8;
+		cloud = mix(horizon, cloud, smoothstep(0.0, 0.3, d.y));
+	}
+	if (stars > 0.01) {
+		vec3 cell = floor(d * 110.0);
+		float pick = dice(cell);
+		vec3 off = fract(d * 110.0) - 0.5;
+		float star = step(0.988, pick) * smoothstep(0.42, 0.0, length(off)) * fract(pick * 731.0);
+		sky += vec3(0.9, 0.95, 1.0) * star * stars * smoothstep(0.02, 0.35, d.y) * 1.6;
+		float to_moon = dot(d, moon_dir);
+		vec3 across = d - moon_dir * to_moon;
+		float face = smoothstep(0.99955, 0.99964, to_moon);
+		float seas = texture(clouds, across.xz * 5.0 + across.y * 3.0).r;
+		sky = mix(sky, vec3(1.25, 1.22, 1.1) * mix(0.65, 1.0, smoothstep(0.35, 0.6, seas)), face * stars);
+		sky += vec3(0.3, 0.38, 0.55) * pow(max(to_moon, 0.0), 220.0) * 0.35 * stars;
+	}
+	sky += glow * smoothstep(0.99982, 0.99990, near_sun) * 9.0 * step(0.0, d.y + 0.01);
+	sky = mix(sky, cloud, hidden * 0.95);
+	sky += vec3(0.75, 0.8, 1.0) * flash * (0.25 + hidden * 0.5);
+	// A touch of grain: a smooth sky shows steps on an 8-bit screen.
+	sky *= 1.0 + (fract(sin(dot(FRAGCOORD.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.022;
+	ALBEDO = sky;
+	ALPHA = 1.0;
+}

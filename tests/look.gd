@@ -55,7 +55,7 @@ func _run() -> void:
 	_main = load("res://scenes/main.tscn").instantiate()
 	get_tree().root.add_child(_main)
 	_main.hud.visible = false
-	_main.weather.forced = "clear"
+	_sky_now("clear", 0.0)
 	_main.day_night.paused = true
 	_main.day_night.set_time(16.0)
 	_camera = Camera3D.new()
@@ -64,6 +64,7 @@ func _run() -> void:
 	await _wait(200)
 	await _studio()
 	await _places()
+	await _skies()
 	get_tree().quit()
 
 
@@ -120,6 +121,36 @@ func _places() -> void:
 	await _shot("street_dusk", Vector3(47.5, 2.4, 61), Vector3(66, 4.0, 40), 70)
 	_main.day_night.set_time(21.0)
 	await _shot("street_night", Vector3(1.5, 1.9, 30), Vector3(3.0, 2.6, 0), 70)
+
+
+## The same places under other skies. The city is on the east shore: the sun comes up over
+## the open sea.
+func _skies() -> void:
+	if _main.world_gen:
+		_main.day_night.set_time(6.4)
+		await _shot("sea_sunrise", Vector3(228, 3.0, 60), Vector3(330, 4.0, 76), 65)
+		_main.day_night.set_time(12.0)
+		await _shot("sea_noon", Vector3(212, 9.0, 40), Vector3(262, 0.0, 90), 65)
+	_main.day_night.set_time(17.9)
+	await _shot("street_sunset", Vector3(80, 2.0, 52.5), Vector3(20, 5.5, 52), 70)
+	_main.day_night.set_time(21.0)
+	await _shot("skyline_night", Vector3(-220, 60, 90), Vector3(80, 20, 80), 50)
+	_sky_now("rain", 1.0)
+	await _shot("street_night_rain", Vector3(47.5, 2.4, 61), Vector3(66, 4.0, 40), 70)
+	_main.day_night.set_time(15.0)
+	await _shot("street_rain", Vector3(1.5, 1.9, 30), Vector3(3.0, 2.6, 0), 70)
+	_sky_now("cloudy", 0.0)
+	await _shot("skyline_cloudy", Vector3(-220, 60, 90), Vector3(80, 20, 80), 50)
+
+
+## The weather as it is once it has settled, not half a minute from now.
+func _sky_now(state: String, wet: float) -> void:
+	var look: Array = _main.weather.LOOK[state]
+	_main.weather.forced = state
+	_main.weather._cloud = look[0]
+	_main.weather._rain = look[1]
+	_main.weather._fog = look[2]
+	_main.weather.wet = wet
 
 
 ## The first dry sand going west from the city's west side.

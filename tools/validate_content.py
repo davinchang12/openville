@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parent.parent / "content"
 
 KNOWN_TAGS = {"pickable", "edible", "vendor", "deliverable", "dropoff", "wearable", "sleep", "wardrobe", "cash"}
 PART_TYPES = {"box", "cylinder", "cone", "sphere", "capsule", "prism"}
-MATERIALS = {"paint", "concrete", "asphalt", "glass", "window", "light", "metal", "plastic", "wood", "foliage", "cloth", "skin", "rubber", "dark", "sign"}
+MATERIALS = {"paint", "lacquer", "concrete", "asphalt", "glass", "window", "light", "metal", "plastic", "wood", "foliage", "cloth", "skin", "rubber", "dark", "sign"}
 ALLOWED_LICENSES = {"CC-BY-4.0", "CC0-1.0"}
 MAX_PARTS = 16          # keeps models low-poly and cheap to draw
 MAX_ITEM_SIZE = 6.0     # meters, any axis

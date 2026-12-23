@@ -116,7 +116,7 @@ func color(color_name: String) -> Color:
 
 ## Shared material for a palette color. kind (paint, glass, metal...) defaults to a guess
 ## based on the color name; see core/materials.gd.
-func material(color_name: String, kind := "") -> StandardMaterial3D:
+func material(color_name: String, kind := "") -> Material:
 	if kind == "":
 		kind = Materials.kind_for_color(color_name)
 	return Materials.get_material(color(color_name), kind)
@@ -140,7 +140,8 @@ func build_model(model: Dictionary) -> Node3D:
 		var unit_scale := Vector3(size.x, size.y * 0.5, size.z) if type == "capsule" else size
 		var instance := MeshInstance3D.new()
 		instance.mesh = unit_mesh(type)
-		instance.material_override = material(String(part.get("color", "white")), String(part.get("material", "")))
+		var color_name := String(part.get("color", "white"))
+		instance.material_override = material(color_name, String(part.get("material", Materials.kind_for_color(color_name, "lacquer"))))
 		instance.visibility_range_end = MODEL_VISIBLE_UP_TO
 		instance.transform = Transform3D(Basis.from_euler(vec3(part.get("rot", [0, 0, 0])) * PI / 180.0), vec3(part.get("offset", [0, 0, 0]))) \
 				* Transform3D(Basis.from_scale(unit_scale), Vector3.ZERO)

@@ -191,8 +191,15 @@ func map_rect() -> Rect2:
 	return Rect2(origin - Vector2.ONE * size * 0.5, Vector2.ONE * size)
 
 
+## How deep the "depths" picture goes (m); deeper is all the same.
+const DEPTH_RANGE := 20.0
+
+## Its "depths" meta is a second picture, of how deep the water is there: black on land,
+## white DEPTH_RANGE down. It costs nothing extra here and colors the sea (core/water.gd).
 func map_image(resolution: int) -> Image:
 	var image := Image.create(resolution, resolution, false, Image.FORMAT_RGB8)
+	var depths := PackedByteArray()
+	depths.resize(resolution * resolution)
 	var step := size / resolution
 	var water := Color("2a6f8f")
 	for iy in resolution:
@@ -202,12 +209,14 @@ func map_image(resolution: int) -> Image:
 			var h := height(x, z)
 			var c: Color
 			if h < sea_level:
+				depths[iy * resolution + ix] = int(minf((sea_level - h) / DEPTH_RANGE, 1.0) * 255.0)
 				c = water.darkened(clampf((sea_level - h) / 40.0, 0.0, 0.5))
 			else:
 				var slope := absf(height(x + step, z) - h) / step
 				c = ground_color(x, z, h, slope)
 				c = c.lightened(clampf(h / 600.0, 0.0, 0.3))
 			image.set_pixel(ix, iy, c)
+	image.set_meta("depths", Image.create_from_data(resolution, resolution, false, Image.FORMAT_L8, depths))
 	if roads:
 		var to_pixel := func(x: float, z: float) -> Vector2:
 			return Vector2((x - origin.x + size * 0.5) / step, (z - origin.y + size * 0.5) / step)

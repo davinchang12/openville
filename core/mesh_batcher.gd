@@ -131,9 +131,7 @@ func build_far(node_name := "BatchFar") -> MeshInstance3D:
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
 	for material in _surfaces:
-		var color := Color.WHITE
-		if material is StandardMaterial3D:
-			color = (material as StandardMaterial3D).albedo_color
+		var color: Color = Materials.color_of(material)
 		var start := verts.size()
 		var sizes: PackedFloat32Array = _surfaces[material]["size"]
 		for k in sizes.size():
@@ -181,5 +179,6 @@ static func _far_material() -> StandardMaterial3D:
 	if _shared_far_material == null:
 		_shared_far_material = StandardMaterial3D.new()
 		_shared_far_material.vertex_color_use_as_albedo = true
+		_shared_far_material.vertex_color_is_srgb = true  # (or the far city is paler than the near)
 		_shared_far_material.roughness = 0.9
 	return _shared_far_material

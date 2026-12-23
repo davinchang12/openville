@@ -1,27 +1,101 @@
 shader_type spatial;
-// Road surface. Far terrain is coarse (a vertex every 16 m) and would poke through the
-// road, so the road rises a little with distance from the camera. Within NEAR meters the
+// Asphalt, the city's streets and the roads outside it: fine grit, lanes worn pale by tyres
+// with a darker line of oil between, mended patches, cracks, and puddles in the rain.
+// Two texture reads a pixel (HIGH: a third for the relief; low: one for lamps at night).
+//
+// Far terrain is coarse (a vertex every 16 m) and would poke through the road, so a road
+// outside the city rises a little with distance from the camera. Within near_distance the
 // terrain is always detailed and the road sits exactly on it.
 
-uniform vec4 albedo : source_color = vec4(0.25, 0.25, 0.25, 1.0);
-uniform float roughness = 0.9;
-uniform sampler2D grain : source_color, filter_linear_mipmap, repeat_enable;
-uniform float grain_amount = 0.0;
-uniform float grain_scale = 0.08;
+global uniform float city_night;
+global uniform float city_wet;
+
+uniform vec4 tint : source_color = vec4(1.0);
+#ifdef HIGH
+uniform sampler2D grain : filter_linear_mipmap_anisotropic, repeat_enable;  // r fine, g wide, b cracks
+uniform sampler2D relief : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+#else
+uniform sampler2D grain : filter_linear_mipmap, repeat_enable;
+uniform sampler2D lamp_light : filter_linear, repeat_disable, hint_default_black;
+uniform vec4 lamp_area = vec4(0.0);
+#endif
+uniform float worn = 1.0;  // 0 for the paint on the road
+uniform float pitch = 0.0;  // the city's streets: from one's middle to the next's (m)
+uniform float half_width = 6.0;
+uniform float lane = 2.8;  // from the middle of the road to the middle of a lane
+uniform bool ribbon = false;  // a road of its own: UV.x is meters from its middle
 uniform float near_distance = 260.0;
 uniform float far_distance = 520.0;
-uniform float far_lift = 2.0;
+uniform float far_lift = 0.0;
 
-varying vec3 world_pos;
+varying vec3 world;
 
 void vertex() {
-	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	float d = distance(world_pos, CAMERA_POSITION_WORLD);
-	VERTEX.y += smoothstep(near_distance, far_distance, d) * far_lift;
+	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	VERTEX.y += smoothstep(near_distance, far_distance, distance(world, CAMERA_POSITION_WORLD)) * far_lift;
+	COLOR.rgb = mix(COLOR.rgb / 12.92, pow((COLOR.rgb + 0.055) / 1.055, vec3(2.4)), step(0.04045, COLOR.rgb));
+}
+
+vec2 dice(vec2 p) {
+	vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+	q += dot(q, q.yzx + 33.33);
+	return fract((q.xx + q.yz) * q.zy);
+}
+
+/** x: how worn by tyres, y: how oily, `across` meters from the road's middle. */
+vec2 traffic(float across) {
+	float off = abs(across) - lane;
+	float wheel = (abs(off) - 0.78) / 0.32;
+	float drip = off / 0.34;
+	return vec2(exp(-wheel * wheel), exp(-drip * drip));
 }
 
 void fragment() {
-	float g = texture(grain, world_pos.xz * grain_scale).r;
-	ALBEDO = albedo.rgb * mix(1.0, 0.75 + g * 0.5, grain_amount);
-	ROUGHNESS = roughness;
+	vec2 at = world.xz;
+	float fine = texture(grain, at * 0.55).r - 0.5;
+	vec3 marks = texture(grain, at * 0.061).rgb;
+	float wide = marks.g - 0.5;
+	vec3 color = tint.rgb * COLOR.rgb * (1.0 + (fine * 0.5 + wide * 0.45) * mix(0.35, 1.0, worn));
+
+	vec2 use = vec2(0.0);
+	if (ribbon) {
+		use = traffic(UV.x);
+	} else if (pitch > 0.0) {
+		vec2 g = at - pitch * floor(at / pitch + 0.5);
+		vec2 on = step(abs(g), vec2(half_width));
+		use = (traffic(g.x) * on.x + traffic(g.y) * on.y) * (1.0 - on.x * on.y * 0.6);
+	}
+	use *= worn * (0.75 + wide);
+	color *= 1.0 + use.x * 0.16 - use.y * 0.2;
+
+	// Where the road was dug up and mended: a darker square with a line of tar round it.
+	vec2 plot = floor(at / vec2(11.0, 8.0));
+	vec2 luck = dice(plot);
+	float patch_edge = 0.0;
+	if (luck.x > 0.74 && worn > 0.5) {
+		vec2 reach = vec2(1.0, 0.8) + luck.yx * vec2(1.9, 1.4);
+		vec2 in_plot = at - (plot + 0.5) * vec2(11.0, 8.0) - (luck.yx - 0.5) * 2.0;
+		vec2 to_edge = reach - abs(in_plot);
+		float inside = min(to_edge.x, to_edge.y);
+		float blur = fwidth(at.x) + fwidth(at.y) + 0.02;
+		color *= 1.0 - smoothstep(-blur, blur, inside) * (0.12 + luck.y * 0.14);
+		patch_edge = 1.0 - smoothstep(0.03, 0.05 + blur, abs(inside));
+	}
+	float crack = smoothstep(0.86, 0.97, marks.b) * smoothstep(-0.02, 0.12, wide);
+	color *= 1.0 - max(crack, patch_edge) * 0.35 * worn;
+
+	float puddle = smoothstep(0.03, 0.16, -wide + use.x * 0.04) * smoothstep(0.35, 0.9, city_wet);
+	ROUGHNESS = mix(mix(0.92, 0.42, city_wet), 0.04, puddle);
+	SPECULAR = mix(0.35, 0.6, city_wet);
+	color *= 1.0 - city_wet * 0.35 - puddle * 0.2;
+	ALBEDO = color;
+#ifdef HIGH
+	vec2 bump = (texture(relief, at * 0.55).xy - 0.5) * 0.7 * (1.0 - puddle);
+	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(bump.x, 0.0, bump.y, 0.0)).xyz);
+#else
+	if (city_night > 0.02 && lamp_area.z > 0.0) {
+		float lamp = texture(lamp_light, (at - lamp_area.xy) * lamp_area.zw).r;
+		EMISSION = (color + city_wet * 0.03) * vec3(1.0, 0.62, 0.32) * lamp * city_night * 1.5;
+	}
+#endif
 }

@@ -672,6 +672,8 @@ func street_lamp(pos: Vector3, toward: Vector3) -> void:
 	segment(pos + Vector3(0, 6.2, 0), arm_end, 0.07, "#6b6f75", "metal")
 	add("box", Vector3(0.5, 0.12, 0.28), arm_end + toward * 0.15 - Vector3(0, 0.05, 0), "#4a4e54", "metal")
 	add("box", Vector3(0.42, 0.04, 0.22), arm_end + toward * 0.15 - Vector3(0, 0.12, 0), "headlight", "light")
+	if not dry:
+		Materials.add_lamp((_stack[-1] * Transform3D(Basis(), arm_end)).origin)
 	if Materials.high_quality and not dry:
 		var light := OmniLight3D.new()
 		light.add_to_group("street_light")

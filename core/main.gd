@@ -19,6 +19,7 @@ const CameraRigScript := preload("res://core/camera_rig.gd")
 const HudScript := preload("res://core/hud.gd")
 const DayNightScript := preload("res://core/day_night.gd")
 const WeatherScript := preload("res://core/weather.gd")
+const SkyScript := preload("res://core/sky.gd")
 const TrafficScript := preload("res://core/traffic.gd")
 const MinimapScript := preload("res://core/minimap.gd")
 const JobsScript := preload("res://core/jobs.gd")
@@ -188,8 +189,10 @@ func _ready() -> void:
 	minimap.name = "Minimap"
 	minimap.setup(self, city_cfg)
 	if world_gen:
-		minimap.map_texture = ImageTexture.create_from_image(world_gen.map_image(256))
+		var island: Image = world_gen.map_image(256)
+		minimap.map_texture = ImageTexture.create_from_image(island)
 		minimap.map_rect = world_gen.map_rect()
+		water.set_depths(island.get_meta("depths"), minimap.map_rect)
 		minimap.refine_map(world_gen)
 	hud.add_minimap(minimap)
 
@@ -234,34 +237,32 @@ func _apply_device_profile() -> void:
 
 func _setup_environment() -> void:
 	var high := Materials.high_quality
-	var sky_material := ProceduralSkyMaterial.new()
-	sky_material.ground_bottom_color = Color("5b5a55")
-	sky_material.sun_angle_max = 20.0
-	var sky := Sky.new()
-	sky.sky_material = sky_material
+	Materials.set_streets(CityBuilder.footprint(city_cfg), float(city_cfg.get("block_size", 40.0)) + float(city_cfg.get("road_width", 12.0)), float(city_cfg.get("road_width", 12.0)))
+	var sky := SkyScript.new()
 	var env := Environment.new()
-	env.background_mode = Environment.BG_SKY
-	env.sky = sky
+	# The sky you see is SkyScript's own; the engine's only gives light and mirror images.
+	env.background_mode = Environment.BG_COLOR
+	env.sky = sky.light
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_sky_contribution = 0.5
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	env.glow_enabled = true
 	env.glow_intensity = 0.5
 	env.glow_bloom = 0.04
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.1
+	env.adjustment_saturation = 1.12
 	env.adjustment_contrast = 1.05
+	# Haze: the same on every device, so far things look alike (its color is DayNight's).
+	env.fog_enabled = true
+	env.fog_density = 0.00035 if region.has("world") else 0.0015
+	env.fog_sky_affect = 0.0
 	if high:
-		# "High" preset: soft contact shadows, bounce light and distance haze.
+		# "High" preset: soft contact shadows and bounce light.
 		env.ssao_enabled = true
 		env.ssao_radius = 1.4
 		env.ssao_intensity = 2.0
 		env.ssil_enabled = true
-		env.fog_enabled = true
-		env.fog_light_color = Color("e9c4a6")
-		env.fog_density = 0.0011 if region.has("world") else 0.003
-		env.fog_aerial_perspective = 0.7
-		env.fog_sky_affect = 0.15
 	var world_env := WorldEnvironment.new()
 	world_env.environment = env
 	add_child(world_env)
@@ -277,12 +278,13 @@ func _setup_environment() -> void:
 	day_night.name = "DayNight"
 	add_child(day_night)
 	day_night.start_date = String(region.get("start_date", day_night.start_date))
-	day_night.setup(sun, sky_material, env)
+	day_night.setup(sun, sky, env)
 	day_night.set_time(float(region.get("start_time", 16.5)))
 	weather = WeatherScript.new()
 	weather.name = "Weather"
 	add_child(weather)
 	weather.setup(day_night, region)
+	add_child(sky)
 
 
 ## +1 where the region drives on the right, -1 on the left.

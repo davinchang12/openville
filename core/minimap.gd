@@ -108,6 +108,7 @@ func _process(_delta: float) -> void:
 		WorkerThreadPool.wait_for_task_completion(_fine_task)
 		_fine_task = -1
 		map_texture = ImageTexture.create_from_image(_fine_image)
+		world.water.set_depths(_fine_image.get_meta("depths"), map_rect)
 		_fine_image = null
 	queue_redraw()
 

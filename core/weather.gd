@@ -7,7 +7,6 @@ extends Node3D
 ## lightning in storms, and wets the roads (wet: 0..1), which costs vehicles grip.
 ## Everything that cares reads this node (group "weather"); nothing else owns weather.
 
-const RoadMesh := preload("res://core/road_mesh.gd")
 const STATES := ["clear", "cloudy", "rain", "storm", "fog"]
 ## cloud cover, rain, fog thickness, for each state
 const LOOK := {
@@ -107,18 +106,25 @@ func _process(delta: float) -> void:
 ## Runs after DayNight has set this frame's sun and sky, and darkens them for the weather.
 func _apply(delta: float) -> void:
 	var sun: DirectionalLight3D = day_night.sun
-	var sky: ProceduralSkyMaterial = day_night.sky_material
+	var sky: Node3D = day_night.sky
 	var env: Environment = day_night.environment
-	var grey := Color(0.55, 0.58, 0.62)
-	sun.light_energy *= 1.0 - _cloud * 0.75
-	sky.sky_top_color = sky.sky_top_color.lerp(grey * sky.sky_top_color.get_luminance() * 2.0, _cloud * 0.8)
-	sky.sky_horizon_color = sky.sky_horizon_color.lerp(grey * sky.sky_horizon_color.get_luminance() * 1.6, _cloud * 0.8)
-	env.ambient_light_energy *= 1.0 - _cloud * 0.25
-	if env.fog_enabled:
-		env.fog_density = _base_fog + _fog * 0.012
+	sun.light_energy *= 1.0 - _cloud * 0.8
+	# Under cloud the whole sky is the color of the cloud, paler low down.
+	var grey := Color(0.6, 0.64, 0.69) * lerpf(0.12, 1.0, 1.0 - Materials.night)
+	var dull := _cloud * 0.85
+	sky.zenith = sky.zenith.lerp(grey * 0.8, dull)
+	sky.horizon = sky.horizon.lerp(grey * 1.15, dull)
+	sky.glow = sky.glow.lerp(sky.horizon, dull)
+	sky.ground = sky.ground.lerp(grey * 0.6, dull)
+	sky.cloud_lit = sky.cloud_lit.lerp(grey * 1.15, dull)
+	sky.cloud_dark = sky.cloud_dark.lerp(grey * (0.75 - _rain * 0.3), dull)
+	sky.cover = _cloud
+	sky.haze = maxf(_fog, _rain * 0.6)
+	env.ambient_light_color = env.ambient_light_color.lerp(grey * 1.1, dull * 0.7)
+	env.fog_light_color = env.fog_light_color.lerp(sky.horizon, maxf(dull, _fog))
+	env.background_color = sky.horizon
+	env.fog_density = _base_fog + _fog * 0.012
 	Materials.set_wet(wet)
-	for m in RoadMesh.shader_materials:
-		m.set_shader_parameter("roughness", lerpf(0.9, 0.35, wet))
 	var camera := get_viewport().get_camera_3d()
 	if camera:
 		_rain_fx.global_position = camera.global_position + Vector3(0, 12, 0)
@@ -130,6 +136,7 @@ func _apply(delta: float) -> void:
 		sun.light_energy += _flash * 4.0
 		env.ambient_light_energy += _flash * 1.5
 		_flash = maxf(0.0, _flash - delta * 4.0)
+	sky.flash = _flash
 
 
 ## How far anyone can see right now, as a share of a clear day's: fog takes up to 40 %,
