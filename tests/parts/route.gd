@@ -137,9 +137,7 @@ func _goes_and_comes_back() -> void:
 	var gone := 0.0
 	var at := first[0]
 	for k in range(1, first.size()):
-		if gone > whole * 0.5:
-			break
-		while at.distance_to(first[k]) > 2.0:
+		while gone < whole * 0.5 and at.distance_to(first[k]) > 2.0:
 			at = at.move_toward(first[k], 2.0)
 			gone += 2.0
 			player.global_position = at

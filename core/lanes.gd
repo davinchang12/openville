@@ -295,7 +295,7 @@ func route(lane: int, at: Vector3, target: Vector3) -> PackedVector3Array:
 	if _from_point(lane, at, goal) == INF:
 		return out
 	var here := along(lane, at)
-	for k in lines.size():
+	for k in lines.size() + 1:  # (each lane at most once, and the first again, from its start)
 		var stop := INF
 		for g in [0, 2]:
 			if lane == goal[g] and goal[g + 1] >= here:
