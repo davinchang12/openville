@@ -101,6 +101,6 @@ void fragment() {
 #endif
 	if (city_night > 0.02 && drawn_lamps > 0.0 && lamp_area.z > 0.0) {
 		float lamp = texture(lamp_light, (at - lamp_area.xy) * lamp_area.zw).r;
-		EMISSION = to_screen((color + city_wet * 0.03) * vec3(1.0, 0.7, 0.42) * lamp * city_night * drawn_lamps * 1.3);
+		EMISSION = to_screen((color + city_wet * 0.03 + puddle * 0.05) * vec3(1.0, 0.7, 0.42) * lamp * city_night * drawn_lamps * 1.3);
 	}
 }
