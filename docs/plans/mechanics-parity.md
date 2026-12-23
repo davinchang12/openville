@@ -24,7 +24,7 @@ it is scored row by row in section 3:
 | 3 | Deep: comparable variety, driven by data, and other systems react to it. |
 
 **Parity is every row at 2 or more, and the ten core rows (marked ●) at 3.** Today the
-card reads 36 of 186.
+card reads 37 of 186.
 
 ## 2. What it does not mean
 
@@ -152,7 +152,7 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | 61 | Menus and settings | pause, options, rebinding | none | 0 | M1 |
 | 62 | Radio and music | stations, a way to pick one, news that follows the story | none | 0 | M4 |
 
-**Total today: 36 of 186** (62 rows × 3). Zero in 32 rows, one in 24, two in 6.
+**Total today: 37 of 186** (62 rows × 3). Zero in 32 rows, one in 23, two in 7.
 
 ### The ten core rows at 3
 
@@ -673,7 +673,7 @@ The work does not wait on these, but each can be overturned before the PR named.
 - The scorecard in section 3 is edited by the PR that moves a row, with the test that
   justifies the new score.
 - A milestone is done when its loop test passes in CI and every row it names reads 2.
-- The total is the one number: 36 of 186 today (32 when this plan was written). Every row at 2 is 124, and the ten
+- The total is the one number: 37 of 186 today (32 when this plan was written). Every row at 2 is 124, and the ten
   core rows at 3 make parity 134 or more.
 
 ## References
