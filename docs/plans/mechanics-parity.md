@@ -106,7 +106,7 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | # | System | Benchmark | Openville today | Now | To 2 |
 |---|---|---|---|---|---|
 | 32 ● | Scale | about 75 km², a city of districts | 7.5 km² of land; the city is 3×3 blocks, 250 m across with its edge | 1 | M1 |
-| 33 | Map and route | waypoints, a route drawn on the radar | minimap and phone map with blips; no waypoint, no route | 1 | M1 |
+| 33 | Map and route | waypoints, a route drawn on the radar | a place marked on the phone's map, a job's or a fare's goal, and the way there drawn on both maps, by the lanes at the wheel and by the ways on foot (1.7) | 2 | done |
 | 34 | Interiors | homes, about 19 shops, bars, cinemas | 6 one-room shops, a motel room, your home, front rooms of homes you break into (R7b) | 1 | M5 |
 | 35 | Time and weather | 48-minute day, 9 weathers that change grip | 24-minute day, dates, 5 weathers, wet roads | 2 | 6.6 for 3 |
 | 36 ● | People on the street | talk, film you, phone the police, fight back, flee | 24 walkers who cross on red, flee, and one in four fights back | 1 | M6 |
@@ -152,7 +152,7 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | 61 | Menus and settings | pause, options, rebinding | none | 0 | M1 |
 | 62 | Radio and music | stations, a way to pick one, news that follows the story | none | 0 | M4 |
 
-**Total today: 37 of 186** (62 rows × 3). Zero in 32 rows, one in 23, two in 7.
+**Total today: 38 of 186** (62 rows × 3). Zero in 32 rows, one in 22, two in 8.
 
 ### The ten core rows at 3
 
@@ -335,8 +335,9 @@ to go round, pull a driver out of a car.
 - 1.6 `feat(world): population by place and hour`: how many people and cars, and
   which, from a table per district and two-hour slot and per quality tier; they appear
   ahead of you and retire behind.
-- 1.7 `feat(map): a waypoint and a route`: mark a place on the phone's map; the route
-  is drawn on the minimap from the graphs of 0.2a and 0.2b to 0.2e.
+- 1.7 ✅ `feat(map): a waypoint and a route`: mark a place on the phone's map; the route
+  is drawn on the minimap from the graphs of 0.2a and 0.2b to 0.2e. Jobs and fares draw
+  theirs. The mark is in the save. (Tested in `tests/parts/route.gd`.)
 
 Loop test: walk from the harbour to a town on the route the map draws, at night and at
 noon, and count who you meet.
@@ -673,7 +674,7 @@ The work does not wait on these, but each can be overturned before the PR named.
 - The scorecard in section 3 is edited by the PR that moves a row, with the test that
   justifies the new score.
 - A milestone is done when its loop test passes in CI and every row it names reads 2.
-- The total is the one number: 37 of 186 today (32 when this plan was written). Every row at 2 is 124, and the ten
+- The total is the one number: 38 of 186 today (32 when this plan was written). Every row at 2 is 124, and the ten
   core rows at 3 make parity 134 or more.
 
 ## References

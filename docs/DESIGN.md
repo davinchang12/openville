@@ -78,8 +78,12 @@ core/
   lanes.gd         where wheels go: junctions joined by one-way lanes, built from the streets and the roads between towns, which meet at the city's gates; and the shortest way along them to anywhere
   traffic.gd       city traffic: spawning cars, which lane a car takes at a junction, traffic lights, red-light tickets; at a gate, cars change places with the roads' one for one (one out when the streets are full, then one in)
   traffic_car.gd   one traffic car, in the streets or between towns: drives its lane, asks its traffic for the next, brakes, can be taken over; the lane under its wheels says whether it stops for lights and follows the road's surface. A patrol car is one of these: on a chase it takes the shortest way to you, out of town too, stops where the lanes lead no nearer, and drives home afterwards
-  minimap.gd       rotating minimap with blips; while you are wanted, the officers' view cones and the search circle round where you were last seen
-  world_gen.gd     deterministic island: height, ground color, vegetation, map picture
+  route.gd         the way to where you are going: the place you marked, a job's or a fare's goal; asked of the lanes at the wheel and of the ways on foot, and drawn by both maps
+  map_sheet.gd     the map of the region as one picture of heights and one mesh in world metres: laid out once by each map, then only moved, turned and scaled
+  map_icons.gd     the signs on the maps and the phone, drawn from shapes in code
+  ui_style.gd      the colours, type and panels everything over the game shares
+  minimap.gd       round window on the map that turns with the camera, with signs and the way ahead; while you are wanted, the officers' view cones and the search circle round where you were last seen
+  world_gen.gd     deterministic island: height, ground color, vegetation
   road_network.gd  towns, villages and the graded roads between them (bridges flagged)
   road_mesh.gd     asphalt ribbons with markings (road.gdshader keeps far roads visible)
   settlement_builder.gd  houses, shop rows, lamps and name signs in towns and villages
@@ -88,8 +92,8 @@ core/
   highway_traffic.gd     cars on the roads between towns, near the player; takes over a car that drives out of the city
   terrain.gd       terrain streaming: coarse tiles everywhere, detailed tiles near the player
   water.gd         the sea (rivers and swamps are carved below sea level and share it)
-  phone.gd         in-game phone (P): home screen, map app, jobs app
-  phone_map.gd     north-up map of the whole district
+  phone.gd         in-game phone (P): home screen, map app, jobs app; on its side on a small screen
+  phone_map.gd     north-up map of the whole region: drag, pinch, wheel or stick; tap to mark a place
   jobs.gd          delivery jobs between shops (and out to towns), paid by distance
   taxi_fares.gd    taxi fares: someone hails, you pull up, they pay at the curb
   touch_controls.gd  on-screen joystick, look drag and buttons for touch screens
