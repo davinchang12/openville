@@ -64,6 +64,7 @@ func _run() -> void:
 	await _wait(200)
 	await _studio()
 	await _places()
+	await _screens()
 	get_tree().quit()
 
 
@@ -132,3 +133,77 @@ func _shore() -> Vector3:
 			return last
 		last = here
 	return last
+
+
+## What is drawn over the game: the minimap with a way on it by day and by night, and the
+## phone, on a laptop's screen and on a phone's.
+func _screens() -> void:
+	if _only != "" and not "screen".begins_with(_only) and not _only.begins_with("screen"):
+		return
+	var player: Node3D = _main.player
+	var phone: Control = _main.phone
+	_main.hud.visible = true
+	player.global_position = Vector3(2.5, 0.1, 40)
+	player.set_facing(0.0)
+	_main.camera_rig.yaw = 0.0
+	_main.camera_rig.snap_to_target()
+	var route: Node = _main.get("route")  # (none on a base from before there was one)
+	var town: Dictionary = _main.world_gen.roads.settlements[0]
+	for screen: Vector2i in [Vector2i(1280, 720), Vector2i(844, 390)]:
+		get_tree().root.size = screen
+		var on := "wide" if screen.x > 1000 else "phone"
+		_main.touch.visible = on == "phone"
+		for hour: float in [13.0, 21.5]:
+			_main.day_night.set_time(hour)
+			if route:
+				route.mark(Vector3(150, 0.2, -10))
+			_main.hud.flash_status()
+			_main.hud.show_notice(Content.t("saved"))
+			GameState.say(Content.t("taxi_passenger"), Content.t("taxi_destination", ["LIBERTY DINER"]))
+			await _screen("screen_%s_%s" % [on, "day" if hour < 18.0 else "night"])
+		_main.day_night.set_time(16.0)
+		phone.toggle()
+		await _screen("screen_%s_home" % on)
+		phone._show("map")
+		await _screen("screen_%s_map" % on)
+		if route:
+			route.mark(_main.surface_at(town["center"].x, town["center"].y))
+			phone.map.show_way()
+		await _screen("screen_%s_map_far" % on)
+		phone._show("jobs")
+		await _screen("screen_%s_jobs" % on)
+		_main.jobs.accept(1)
+		await _screen("screen_%s_job" % on)
+		phone.toggle()
+		if on == "wide":
+			await _drive(route)
+		_main.jobs.cancel()
+
+
+## At the wheel with a job's way ahead, which the lanes give.
+func _drive(route: Node) -> void:
+	var player: Node3D = _main.player
+	for car in get_tree().get_nodes_in_group("vehicle"):
+		if car.vehicle_id == "base.hatchback":
+			player.global_position = car.global_position + Vector3(1.5, 0, 0)
+			player.enter_vehicle(car)
+			car.fuel = car.fuel_capacity * 0.2
+			break
+	if route:
+		await _screen("screen_wide_drive")
+	player.exit_vehicle()
+	player.global_position = Vector3(2.5, 0.1, 40)
+
+
+## A picture through the game's own camera, with everything over it.
+func _screen(shot_name: String) -> void:
+	_main.camera_rig._camera.make_current()
+	await _wait(50)
+	RenderingServer.render_loop_enabled = true
+	for i in 4:
+		await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [_out, shot_name])
+	print("LOOK %s draw_calls=%d primitives=%d" % [shot_name,
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
+	RenderingServer.render_loop_enabled = false
