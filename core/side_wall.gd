@@ -36,12 +36,12 @@ static func dress(face: Facade, y0: float, y1: float, treatments: Array, wall: C
 				_tiles(face, y0, y1, PAINTS[own.randi() % PAINTS.size()], own)
 		"creeper":
 			_creeper(face, y0, y1, own)
-			_windows(face, y0, y1, own, 1)
+			_windows(face, y0, y1, own, 2)
 		"bands":
 			for k in 3:
 				var y := y1 - 0.5 - k * 0.42
 				face.pane(0.0, face.length, y, y + 0.22, -LIFT, accent.lerp(wall, k * 0.25))
-			_windows(face, y0, y1 - 1.5, own, 2)
+			_windows(face, y0, y1 - 1.3, own, 3)
 			_pipe(face, y0, y1)
 		_:
 			_windows(face, y0, y1, own, 3)
@@ -65,17 +65,18 @@ static func _pipe(face: Facade, y0: float, y1: float) -> void:
 	face.box(face.length - 0.9, face.length - 0.8, y0, y1, -0.12, -0.02, Color("8d9297"), "plastic", FINE)
 
 
+## Leaves up from the foot of the wall, wide below and wandering as they climb.
 static func _creeper(face: Facade, y0: float, y1: float, own: RandomNumberGenerator) -> void:
-	var greens := [Color("3f7a35"), Color("4c8a3d"), Color("5a9a45")]
-	var x := own.randf_range(2.5, face.length - 2.5)
-	var y := y0 + 0.4
-	while y < y1 - 0.4:
-		# Wider lower down, wandering as it climbs.
-		var wide := lerpf(3.6, 1.3, (y - y0) / (y1 - y0)) * own.randf_range(0.85, 1.2)
-		face.kit.put(face.kit.unit("bush"), face.at(clampf(x, wide * 0.5, face.length - wide * 0.5), y, -0.04) * Transform3D(Basis.from_scale(Vector3(wide, 1.7, 0.5)), Vector3.ZERO),
-			greens[own.randi() % greens.size()], "foliage")
-		x += own.randf_range(-0.9, 0.9)
-		y += 0.85
+	var tall := minf(y1 - y0 - 0.3, 8.0)
+	var x := own.randf_range(3.0, face.length - 3.0)
+	for k in 4:
+		var share := k / 3.0
+		var wide := lerpf(5.2, 1.6, share) * own.randf_range(0.85, 1.1)
+		var kind := own.randi() % 4
+		var leaves := CityShapes.keep(["crown", kind], func() -> Array: return CityShapes.crown(kind, Color("2c5a2a"), Color("6da545")))
+		var at := face.at(clampf(x, wide * 0.5, face.length - wide * 0.5), y0 + tall * (0.12 + share * 0.76), -0.02)
+		face.kit.put(leaves, at * Transform3D(Basis(Vector3.FORWARD, own.randf_range(-0.5, 0.5)) * Basis.from_scale(Vector3(wide, tall * 0.5, 0.55)), Vector3.ZERO), Color.WHITE, "foliage")
+		x += own.randf_range(-1.1, 1.1)
 
 
 static func _shape(face: Facade, points: PackedVector2Array, z: float, color: Color) -> void:

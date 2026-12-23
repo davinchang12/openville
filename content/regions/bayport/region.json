@@ -126,6 +126,7 @@
 				"wall_white",
 				"wall_white",
 				"wall_cream",
+				"wall_white",
 				"teal_dark",
 				"wall_salmon"
 			],
@@ -143,10 +144,11 @@
 				"piers"
 			],
 			"side_walls": [
+				"mural",
 				"windows",
 				"mural",
-				"creeper",
-				"bands"
+				"bands",
+				"creeper"
 			],
 			"neon_colors": [
 				"#ff4fa8",
@@ -155,10 +157,11 @@
 				"#a86bff"
 			],
 			"street_trees": [
-				"palm",
-				"palm",
-				"palm",
-				"shade"
+				"palm"
+			],
+			"park_trees": [
+				"shade",
+				"palm"
 			],
 			"street_furniture": [
 				"bench",

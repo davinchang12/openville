@@ -85,7 +85,10 @@ static func mesh_of(what: String) -> Mesh:
 					put.call(CityShapes.tube(PackedVector3Array([Vector3(x, 0, 0.1), Vector3(x, 2.0, 0.1), Vector3(x, 2.3, -0.05), Vector3(x, 2.38, -0.4)]), PackedFloat32Array([0.04]), 4), Transform3D.IDENTITY, "dfe3e2")
 				put.call(StreetKit.unit("box"), StreetKit.sized(Vector3(2.8, 1.5, 0.03), Vector3(0, 1.2, 0.12)), "8fb7c0", "glass")
 				put.call(StreetKit.unit("box"), StreetKit.sized(Vector3(2.2, 0.07, 0.4), Vector3(-0.2, 0.46, -0.14)), "b07a4b", "paint")
-				put.call(StreetKit.unit("box"), StreetKit.sized(Vector3(0.08, 1.7, 0.9), Vector3(1.42, 1.15, -0.35)), "f15bb5", "paint")
+				put.call(StreetKit.unit("box"), StreetKit.sized(Vector3(0.08, 1.7, 0.9), Vector3(1.42, 1.15, -0.35)), "f4f0e6", "paint")
+				for side: float in [-1.0, 1.0]:
+					put.call(StreetKit.unit("box"), StreetKit.sized(Vector3(0.012, 1.5, 0.76), Vector3(1.42 + side * 0.045, 1.15, -0.35)), "2ea3a0", "paint")
+					put.call(StreetKit.unit("disc"), StreetKit.sized(Vector3(0.5, 0.5, 1.0), Vector3(1.42 + side * 0.06, 1.3, -0.35), Vector3(0, -90 * side, 0)), "ffb13d", "paint")
 			_:
 				put.call(_turned([Vector2(0.21, 0.0), Vector2(0.27, 0.1), Vector2(0.275, 0.72), Vector2(0.3, 0.74), Vector2(0.3, 0.8), Vector2(0.22, 0.9), Vector2(0.1, 0.95), Vector2(0.0, 0.96)]), Transform3D.IDENTITY, "2e8b57")
 				put.call(StreetKit.unit("drum"), StreetKit.sized(Vector3(0.565, 0.1, 0.565), Vector3(0, 0.52, 0)), "f0ece0")

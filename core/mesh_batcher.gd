@@ -46,6 +46,12 @@ static func stuff(kind: String) -> StandardMaterial3D:
 		m.albedo_color = Color.WHITE
 		m.vertex_color_use_as_albedo = true
 		m.vertex_color_is_srgb = true
+		if kind == "paint":
+			# Broad, faint weathering: the shared grime is made for small models, and on a
+			# wall it reads as camouflage.
+			m.albedo_texture = _weathering()
+			m.uv1_scale = Vector3.ONE * 0.11
+			m.normal_scale = 0.15
 		if kind == "foliage":
 			m.cull_mode = BaseMaterial3D.CULL_DISABLED  # (a frond is one leaf thick)
 		if kind in ["window", "light"]:
@@ -55,6 +61,25 @@ static func stuff(kind: String) -> StandardMaterial3D:
 			m.emission_on_uv2 = true
 		_stuff[kind] = m
 	return _stuff[kind]
+
+
+static func _weathering() -> NoiseTexture2D:
+	var noise := FastNoiseLite.new()
+	noise.seed = 7
+	noise.frequency = 0.012
+	noise.fractal_octaves = 6
+	noise.fractal_gain = 0.6
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(0.86, 0.85, 0.83))
+	ramp.set_color(1, Color(1, 1, 1))
+	var texture := NoiseTexture2D.new()
+	texture.width = 256
+	texture.height = 256
+	texture.seamless = true
+	texture.generate_mipmaps = true
+	texture.noise = noise
+	texture.color_ramp = ramp
+	return texture
 
 
 ## Every color a part can glow with, 16 steps of each of red, green and blue: a part's
@@ -259,38 +284,37 @@ func build_far(node_name := "BatchFar") -> MeshInstance3D:
 
 ## A detailed mesh up close and the plain stand-in beyond `detail_range` meters; with the
 ## small things in FINE only close by, and shadows cast by SHADE alone when it has anything.
+## How far a mesh is, is how far the middle of its box is: all of them get the same box, or
+## there are places from where neither the detail nor the stand-in shows.
 func build_with_far(node_name: String, detail_range: float) -> Node3D:
 	var root := Node3D.new()
 	root.name = node_name
 	var near := build("Detail")
-	_range(near, detail_range)
-	root.add_child(near)
+	var far := build_far("Far")
+	far.visibility_range_begin = detail_range
+	far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var parts: Array[MeshInstance3D] = [near]
 	if not _layers[FINE].is_empty():
 		var fine := build("Fine", FINE)
 		fine.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_range(fine, FINE_RANGE)
-		root.add_child(fine)
+		parts.append(fine)
 	if not _layers[SHADE].is_empty():
 		for part in [near] + near.get_children():
 			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var shade := build("Shade", SHADE)
 		shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-		_range(shade, detail_range)
-		root.add_child(shade)
-	var far := build_far("Far")
-	far.visibility_range_begin = detail_range
-	far.visibility_range_begin_margin = RANGE_MARGIN
-	far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(far)
+		parts.append(shade)
+	parts.append(far)
+	var box := near.mesh.get_aabb()
+	for part in parts:
+		box = box.merge(part.mesh.get_aabb())
+	for part in parts:
+		for mesh in [part] + part.get_children():
+			mesh.custom_aabb = box
+			if part != far:
+				mesh.visibility_range_end = FINE_RANGE if part.name == "Fine" else detail_range
+		root.add_child(part)
 	return root
-
-
-const RANGE_MARGIN := 10.0
-
-static func _range(node: MeshInstance3D, end: float) -> void:
-	for part in [node] + node.get_children():
-		part.visibility_range_end = end
-		part.visibility_range_end_margin = RANGE_MARGIN
 
 
 static var _shared_far_material: StandardMaterial3D

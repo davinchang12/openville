@@ -138,6 +138,7 @@ BUILDING_CHOICES = {
     "towers": {"balconies", "piers", "stepped"},                      # core/tower.gd LOOKS
     "side_walls": {"windows", "mural", "creeper", "bands"},           # core/side_wall.gd
     "street_trees": {"palm", "shade"},
+    "park_trees": {"palm", "shade"},
     "street_furniture": {"bench", "planter", "hydrant", "shelter"},   # core/prop.gd KINDS
 }
 

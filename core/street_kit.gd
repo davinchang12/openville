@@ -707,6 +707,8 @@ func _house_rooms(width: float, depth: float, h: float, wall: Color) -> void:
 
 # --- Street furniture --------------------------------------------------------------------
 
+const COLUMN := Color("b9c4c2")
+
 ## A pole of the power line, or in a region without one ("power_lines": false) a slim lamp
 ## column in its place.
 func power_pole(pos: Vector3) -> void:
@@ -717,8 +719,8 @@ func power_pole(pos: Vector3) -> void:
 		add("box", Vector3(1.2, 0.1, 0.1), pos + Vector3(0, 7.1, 0), "#6b6f75", "metal", Vector3.ZERO, FINE)
 		return
 	put(CityShapes.keep(["column"], func() -> Array:
-		return CityShapes.tube(PackedVector3Array([Vector3.ZERO, Vector3(0, 0.5, 0), Vector3(0, 0.7, 0), Vector3(0, 6.25, 0)]), PackedFloat32Array([0.17, 0.15, 0.08, 0.055]), 6)),
-		Transform3D(Basis(), pos), Color("dfe3e2"), "plastic")
+		return CityShapes.tube(PackedVector3Array([Vector3.ZERO, Vector3(0, 0.5, 0), Vector3(0, 0.7, 0), Vector3(0, 6.25, 0)]), PackedFloat32Array([0.13, 0.115, 0.07, 0.05]), 6)),
+		Transform3D(Basis(), pos), COLUMN, "plastic")
 	add("box", Vector3(0.25, 6.4, 0.25), pos + Vector3(0, 3.2, 0), "white", "paint", Vector3.ZERO, SHADE)
 
 
@@ -731,7 +733,7 @@ func street_lamp(pos: Vector3, toward: Vector3) -> void:
 	for k in 5:
 		var t := k / 4.0
 		arm.append(pos + toward * 1.6 * t + Vector3(0, 6.2 + 0.4 * sin(t * PI * 0.5) + 0.12 * sin(t * PI), 0))
-	put(CityShapes.tube(arm, PackedFloat32Array([0.05]), 4), Transform3D.IDENTITY, Color("8d9297") if style.get("power_lines", true) else Color("dfe3e2"), "plastic")
+	put(CityShapes.tube(arm, PackedFloat32Array([0.05]), 4), Transform3D.IDENTITY, Color("8d9297") if style.get("power_lines", true) else COLUMN, "plastic")
 	add("ball", Vector3(0.62, 0.2, 0.36) if absf(toward.x) > 0.5 else Vector3(0.36, 0.2, 0.62), arm_end + toward * 0.15 - Vector3(0, 0.02, 0), "#4a4e54", "metal", Vector3.ZERO, FINE)
 	add("box", Vector3(0.42, 0.05, 0.22) if absf(toward.x) > 0.5 else Vector3(0.22, 0.05, 0.42), arm_end + toward * 0.15 - Vector3(0, 0.12, 0), "headlight", "light")
 	if Materials.high_quality:
@@ -762,8 +764,9 @@ func pole_cables(a: Vector3, b: Vector3, across: Vector3) -> void:
 const LEAF_DARK := Color("2c5a2a")
 const LEAF_LIGHT := Color("6da545")
 
-## A tree in a ring of earth: a palm or a shade tree (the region's "street_trees"), by where
-## it stands. lean: which way a palm bends (toward the light over the street).
+## A tree in a ring of earth: a palm or a shade tree, by where it stands. lean: along a
+## street ("street_trees"), which way a palm bends, toward the light over the road; none in
+## a park ("park_trees").
 func tree(pos: Vector3, lean := Vector3.ZERO) -> void:
 	for k in 24:
 		rng.randf_range(0.0, 1.0)  # (what a tree once took of the city's dice: the rest of the city stands on it)
@@ -772,7 +775,8 @@ func tree(pos: Vector3, lean := Vector3.ZERO) -> void:
 	push(at(pos))
 	var own := own_dice("tree")
 	put(CityShapes.keep(["tree ring"], func() -> Array: return CityShapes.extrude(CityShapes.circle(1.25, 10), 0.0, 0.14)), Transform3D.IDENTITY, Color("6d5a45"))
-	if String(pick_own(own, "street_trees", ["shade"])) == "palm":
+	var kinds := "street_trees" if lean != Vector3.ZERO or not style.has("park_trees") else "park_trees"
+	if String(pick_own(own, kinds, ["shade"])) == "palm":
 		_palm(own, lean)
 	else:
 		_shade_tree(own)
@@ -807,7 +811,7 @@ func _shade_tree(own: RandomNumberGenerator) -> void:
 	var kind := own.randi() % 4
 	var crown := CityShapes.keep(["crown", kind], func() -> Array: return CityShapes.crown(kind, LEAF_DARK, LEAF_LIGHT))
 	var wide := own.randf_range(4.0, 5.0)
-	var top := Transform3D(Basis(Vector3.UP, own.randf() * TAU) * Basis.from_scale(Vector3(wide, wide * 0.8, wide)), Vector3(0, tall + wide * 0.36, 0))
+	var top := Transform3D(Basis(Vector3.UP, own.randf() * TAU) * Basis.from_scale(Vector3(wide, wide * 1.15, wide)), Vector3(0, tall + wide * 0.4, 0))
 	put(crown, top, LEAF_LIGHT, "foliage")
 	var plain := top * Transform3D(Basis.from_scale(Vector3(0.95, 0.72, 0.95)), Vector3.ZERO)
 	put(unit("bush"), plain, LEAF_LIGHT, "paint", SHADE)

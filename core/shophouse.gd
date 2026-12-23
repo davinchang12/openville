@@ -21,7 +21,8 @@ const FRONT_SKIN := 0.32
 const PANE := 0.1
 ## The top of the shop front, where the floors above begin.
 const FRONT_TOP := 3.45
-const SIGN_Y := 3.98
+const SIGN_Y := 3.9
+const SIGN_TALL := 0.6
 
 ## windows: across a front (one more when it is wide). window: [width, height]; 0 wide: as
 ## wide as the front lets it. sill: above the floor. rise: how far its top is arched.
@@ -31,10 +32,10 @@ const LOOKS := {
 	"deco": {"windows": 2, "window": [1.8, 1.4], "sill": 1.0, "rise": 0.0, "panes": [3, 2], "corner": 2.4,
 		"front": "wide", "canopy": "slab", "top": "stepped", "eyebrows": true, "bands": true},
 	# Arches, louvred shutters and a tiled eave.
-	"arcade": {"windows": 3, "window": [0.95, 1.95], "sill": 0.7, "rise": 0.47, "panes": [2, 3], "corner": 1.0,
+	"arcade": {"windows": 3, "window": [0.95, 1.9], "sill": 0.8, "rise": 0.47, "panes": [2, 3], "corner": 1.0,
 		"front": "arches", "canopy": "none", "top": "tiles", "shutters": true},
 	# A brick store: tall windows between piers under a heavy cornice.
-	"loft": {"windows": 2, "window": [1.75, 2.1], "sill": 0.72, "rise": 0.2, "panes": [3, 3], "corner": 1.2,
+	"loft": {"windows": 2, "window": [1.75, 1.95], "sill": 0.95, "rise": 0.2, "panes": [3, 3], "corner": 1.2,
 		"front": "middle", "canopy": "awning", "top": "cornice", "piers": true},
 	# One long window to a floor, long balconies, a terrace on the roof.
 	"modern": {"windows": 1, "window": [0.0, 2.0], "sill": 0.55, "rise": 0.0, "panes": [5, 1], "corner": 2.6,
@@ -52,6 +53,7 @@ const TILE := Color("b9623f")
 ## What a window shows at night, most of them warm.
 const LIT := [Color("ffcf8a"), Color("ffcf8a"), Color("ffdba6"), Color("e8a860"), Color("bcd4ff")]
 const DARK_ROOM := Color("0a0a12")
+const GOODS := [Color("d8695b"), Color("e9b45f"), Color("f1e3c6"), Color("6fa8a0"), Color("4f7ca3"), Color("8b5d7c"), Color("a9b97a"), Color("c98f6b")]
 
 var kit: RefCounted
 var dice: Dictionary
@@ -67,6 +69,8 @@ var trim: Color
 var accent: Color
 ## Which side stands on a street corner: -1 left, 1 right, 0 neither.
 var corner := 0
+## Which end of the front has a sign standing out of it (see _fin()): -1, 1 or 0.
+var fin := 0
 var is_home := false
 var interior := false
 var upper: Facade
@@ -94,6 +98,8 @@ func build(p_kit: RefCounted, p_width: float, p_floors: int, shop_name: String, 
 	var round_up: float = look["corner"] if corner != 0 else 0.0
 	upper = _face(round_up)
 	ground = _face(minf(round_up, 0.7))
+	if look.get("bands", false) and floors >= 3 and not is_home and own.randf() < 0.6:
+		fin = -1 if own.randf() < 0.5 else 1
 	_mass(round_up, minf(round_up, 0.7))
 	_floors()
 	_top()
@@ -269,7 +275,8 @@ func _storey(f: int, bays: Array) -> void:
 				if bay[2] < 0:
 					_flowers(bay[0], minf(bay[1], 1.6), y0 + float(look["sill"]) - 0.16)
 		else:
-			_balcony(y0 + 0.02, (span.x + span.y) * 0.5, span.y - span.x - 0.35, storey)
+			var room := 0.35 if fin == 0 else 0.7
+			_balcony(y0 + 0.02, (span.x + span.y) * 0.5 - fin * room * 0.3, span.y - span.x - room, storey)
 	if storey["ac"] != 0.0:
 		var x := span.x + 0.5 if storey["ac"] < 0.0 else span.y - 0.5
 		var y := y0 + 0.32
@@ -506,30 +513,36 @@ func _show_window(hole: Dictionary) -> void:
 	if x1 > ground.from and x0 < ground.from + ground.arc():
 		return
 	var goods := own.randi_range(0, 3)
-	var count := maxi(2, int((x1 - x0) / 0.55))
+	var count := maxi(2, int((x1 - x0) / (0.62 if goods != 1 else 0.36)))
+	var put := func(what: String, size: Vector3, x: float, y: float, color: Color, kind := "paint", glow := Color.BLACK) -> void:
+		kit.put(kit.unit(what), ground.at(x, y0 + y, -0.18) * Transform3D(Basis.from_scale(size), Vector3.ZERO), color, kind, FINE, glow)
+	if goods == 1:
+		for level in 3:
+			ground.box(x0, x1, y0 + 0.06 + level * 0.52, y0 + 0.1 + level * 0.52, -0.22, -PANE, Color("b99570"), "paint", FINE)
+	elif goods == 3:
+		ground.box(x0, x1, y0 + 0.62, y0 + 0.68, -0.27, -PANE, Color("8a6248"), "paint", FINE)
 	for k in count:
 		var x := lerpf(x0, x1, (k + 0.5) / count)
-		var hue := Color.from_hsv(own.randf(), 0.55, 0.85)
-		var put := func(what: String, size: Vector3, y: float, color: Color) -> void:
-			kit.put(kit.unit(what), ground.at(x, y0 + y, -0.18) * Transform3D(Basis.from_scale(size), Vector3.ZERO), color, "paint", FINE)
 		match goods:
 			0:  # someone to wear it
-				put.call("ball", Vector3(0.16, 0.2, 0.14), 1.5, Color("e6ddd0"))
-				put.call("pot", Vector3(0.4, 0.62, 0.13), 1.05, hue)
-				put.call("rod", Vector3(0.05, 0.75, 0.05), 0.38, Color("5a5d62"))
+				var worn: Color = choose(GOODS)
+				put.call("ball", Vector3(0.15, 0.2, 0.13), x, 1.56, Color("e6ddd0"))
+				put.call("pot", Vector3(0.38, 0.5, 0.13), x, 1.2, worn)
+				put.call("cone", Vector3(0.44, 0.62, 0.14), x, 0.78, worn.darkened(0.12))
+				put.call("rod", Vector3(0.04, 0.5, 0.04), x, 0.25, Color("5a5d62"))
 			1:  # shelves
 				for level in 3:
-					var tall := own.randf_range(0.18, 0.34)
-					put.call("box", Vector3(0.3, tall, 0.1), 0.1 + level * 0.52 + tall * 0.5, Color.from_hsv(own.randf(), 0.5, 0.88))
-				if k == 0:
-					for level in 3:
-						ground.box(x0, x1, y0 + 0.06 + level * 0.52, y0 + 0.1 + level * 0.52, -0.22, -PANE, Color("b99570"), "paint", FINE)
+					var tall := own.randf_range(0.14, 0.32)
+					put.call("box" if own.randf() < 0.6 else "drum", Vector3(own.randf_range(0.14, 0.26), tall, 0.1), x, 0.1 + level * 0.52 + tall * 0.5, choose(GOODS))
 			2:  # things that grow
-				put.call("pot", Vector3(0.28, 0.3, 0.13), 0.2, Color("a5603f"))
-				put.call("bush", Vector3(0.46, own.randf_range(0.5, 1.0), 0.16), 0.65, Color("4c8a3d"))
-			_:  # pictures
-				put.call("box", Vector3(0.42, 0.62, 0.02), 1.0, hue)
-				put.call("ball", Vector3(0.24, 0.24, 0.05), 1.05, WHITE)
+				var tall := own.randf_range(0.45, 0.95)
+				put.call("pot", Vector3(0.28, 0.3, 0.13), x, 0.15, Color("a5603f"))
+				put.call("bush", Vector3(0.44, tall, 0.16), x, 0.26 + tall * 0.5, Color("4c8a3d") if k % 2 == 0 else Color("6da545"))
+			_:  # lamps over a bar
+				put.call("rod", Vector3(0.015, 0.45, 0.015), x, 1.62, Color("2f3136"))
+				put.call("cone", Vector3(0.3, 0.16, 0.14), x, 1.36, choose(GOODS))
+				put.call("ball", Vector3(0.12, 0.1, 0.1), x, 1.27, Color("ffe2a8"), "light", Color("ffd08a"))
+				put.call("drum", Vector3(0.11, 0.16, 0.1), x + 0.16, 0.76, choose(GOODS))
 
 
 func _door(hole: Dictionary) -> void:
@@ -634,13 +647,13 @@ func _neon() -> Color:
 
 
 func _sign(shop_name: String) -> void:
-	var words: Array = CityShapes.letters(shop_name, 72 if shop_name.length() < 14 else 58)
+	var words: Array = CityShapes.letters(shop_name, 66)
 	var span := _front_span(ground)
 	_name_board(words, (span.x + span.y) * 0.5, span.y - span.x)
 	if corner != 0:
 		var side := _side_span(ground)
 		_name_board(words, side.x + (side.y - side.x) * (0.6 if corner < 0 else 0.4), side.y - side.x)
-	if look.get("bands", false) and floors >= 3 and own.randf() < 0.6:
+	if fin != 0:
 		_fin(shop_name)
 
 
@@ -661,23 +674,28 @@ func _name_board(words: Array, x: float, room: float) -> void:
 		ground.box(x - wide * scale * 0.56, x + wide * scale * 0.56, 3.25, 3.29, -FRONT_SKIN - 0.98, -FRONT_SKIN - 0.93, IRON, "plastic", FINE)
 		return
 	var w := room - 0.5 if look.get("grilles", false) else wide * scale + 0.7
-	var z := -SKIN - 0.06 if String(look["canopy"]) != "none" else -FRONT_SKIN - 0.02
+	# (Over the awning; with none, on the band over the arches.)
+	var y := SIGN_Y
+	var z := -SKIN - 0.06
+	if String(look["canopy"]) == "none":
+		y = 3.3
+		z = -FRONT_SKIN - 0.16
 	var plate := CityShapes.keep(["board", snappedf(w, 0.01)], func() -> Array:
-		return CityShapes.extrude(CityShapes.plan(w, 0.7, [0.18, 0.18, 0.18, 0.18], 3), 0.0, 0.1))
+		return CityShapes.extrude(CityShapes.plan(w, SIGN_TALL, [0.16, 0.16, 0.16, 0.16], 3), 0.0, 0.1))
 	# (Laid flat it looks up; stood on edge, out over the street.)
 	var stood := Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3.ZERO)
 	var glow := board * 0.35 if not bright else board * 0.08
-	kit.put(plate, ground.at(x, SIGN_Y, z) * stood, board, "light", MAIN, glow)
-	kit.put(words, ground.at(x, SIGN_Y, z - 0.12) * Transform3D(Basis.from_scale(Vector3(scale, scale, 1)), Vector3.ZERO), ink, "light" if bright else "paint", MAIN, ink * 0.8)
+	kit.put(plate, ground.at(x, y, z) * stood, board, "light", MAIN, glow)
+	kit.put(words, ground.at(x, y, z - 0.12) * Transform3D(Basis.from_scale(Vector3(scale, scale, 1)), Vector3.ZERO), ink, "light" if bright else "paint", MAIN, ink * 0.8)
 	if x <= ground.from:
-		ground.box(x - w * 0.5, x + w * 0.5, SIGN_Y - 0.35, SIGN_Y + 0.35, z - 0.1, z, board, "paint", FAR)
+		ground.box(x - w * 0.5, x + w * 0.5, y - SIGN_TALL * 0.5, y + SIGN_TALL * 0.5, z - 0.1, z, board, "paint", FAR)
 
 
 ## A sign standing out from the front from the first floor to over the roof, its name
 ## running up both sides and a line of neon round its edge.
 func _fin(shop_name: String) -> void:
 	var span := _front_span(upper)
-	var x := span.x + 0.28 if own.randf() < 0.5 else span.y - 0.28
+	var x := span.x + 0.28 if fin < 0 else span.y - 0.28
 	var y0 := FLOOR + 0.5
 	var y1 := h + 1.3
 	var out := 0.95
@@ -700,8 +718,8 @@ func _fin(shop_name: String) -> void:
 	var long := 0.0
 	for p: Vector3 in words[0]:
 		long = maxf(long, absf(p.x) * 2.0)
-	var scale := minf(1.2, (y1 - y0 - 0.7) / long)
+	var scale := minf(1.7, (y1 - y0 - 0.9) / long)
 	for side: float in [-1.0, 1.0]:
 		# Read from either side, the name climbs.
 		var turned := Basis(Vector3.DOWN, Vector3(0, 0, side), Vector3(-side, 0, 0))
-		kit.put(words, place * Transform3D(turned * Basis.from_scale(Vector3(scale, scale, 1)), Vector3(side * 0.1, 0, 0)), WHITE, "light", MAIN, Color("fff0d0"))
+		kit.put(words, place * Transform3D(turned * Basis.from_scale(Vector3(scale, scale, 1)), Vector3(side * 0.1, 0, -0.08)), WHITE, "light", MAIN, Color("fff0d0"))
