@@ -44,8 +44,9 @@ const WITNESS_RANGE := 20.0
 ## How many of those who saw a crime phone it in: the nearest few. (Everyone else leaves
 ## it to them, and to stop the call you need not stop the whole street.)
 const CALLERS := 2
-## Heat short of a star is forgotten, this much a second (half a star's worth in 50 s).
-const COOLS := 0.01
+## Heat short of a star is forgotten, this much a second: two of the lesser crimes (0.6)
+## within 50 s are a star.
+const COOLS := 0.004
 ## You ran someone over: this far away (m) within this long (s), you left them there. (Not
 ## before they could be up again to say so.)
 const LEFT_BEHIND := 40.0

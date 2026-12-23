@@ -20,9 +20,9 @@ const TABLE := {
 	"break_in": {"heat": 1.0, "reported": 20.0, "heard": 0.0, "words": "break_in"},
 	"car_alarm": {"heat": 1.0, "reported": 20.0, "heard": 50.0, "words": "break_in"},
 	"house_alarm": {"heat": 1.0, "reported": 20.0, "heard": 50.0, "words": "break_in"},
-	"damage": {"heat": 0.5, "reported": 20.0, "heard": 0.0, "words": "damage"},
-	"speeding": {"heat": 0.5, "reported": 0.0, "heard": 0.0, "words": "driving"},
-	"red_light": {"heat": 0.5, "reported": 0.0, "heard": 0.0, "words": "driving"},
+	"damage": {"heat": 0.6, "reported": 20.0, "heard": 0.0, "words": "damage"},
+	"speeding": {"heat": 0.6, "reported": 0.0, "heard": 0.0, "words": "driving"},
+	"red_light": {"heat": 0.6, "reported": 0.0, "heard": 0.0, "words": "driving"},
 }
 ## Driving into a car, a bin or a sign this fast (m/s) is damage; slower, it is a bump.
 const RAM_FROM := 6.0

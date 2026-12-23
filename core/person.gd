@@ -570,7 +570,7 @@ func flee(danger: Vector3) -> void:
 		return
 	_state_time = FLEE_SECONDS if reports.is_empty() else CLEAR_SECONDS
 	var ahead := _ring[_index]
-	var behind := _ring[wrapi(_index - direction * 2, 0, 4)]
+	var behind := _ring[wrapi(_index - direction, 0, 4)]
 	if ahead.distance_to(danger) < behind.distance_to(danger):
 		direction = -direction
 		_index = wrapi(_index + direction, 0, 4)

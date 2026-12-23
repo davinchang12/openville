@@ -52,7 +52,8 @@ func _empty_the_town() -> void:
 	for car in t.get_tree().get_nodes_in_group("on_wheels"):
 		car.traffic.retire(car)
 	for one in t.get_tree().get_nodes_in_group("npc"):
-		one.free()
+		if not one.posted():
+			one.free()
 
 
 ## Everyone gone, nothing known, you on foot at HERE.
@@ -61,7 +62,8 @@ func _afresh() -> void:
 	wanted._backup_check = INF
 	wanted._speeding_cool = 0.0
 	for one in t.get_tree().get_nodes_in_group("npc"):
-		one.free()
+		if not one.posted():
+			one.free()
 	if player.vehicle:
 		player.exit_vehicle()
 	player.get_up()
@@ -279,6 +281,7 @@ func _hit_and_run() -> void:
 	var stayed: Array = [victim.state != "thrown", victim.reports.size(), wanted.stars]
 	player.global_position = Vector3(-3, 0.2, 100)
 	var told: float = await _until(25.0, func() -> bool: return wanted.stars > 0)
-	t.check(stayed == [true, 0, 0] and told < 25.0 and wanted.stars == 1 and said.has(Content.t("call_hit_and_run")),
+	await t.frames(90)
+	t.check(stayed == [true, 0, 0] and told < 25.0 and wanted.stars == 1 and said.has(Content.t("radio_hit_and_run")),
 			"run someone over with nobody else there: stay by them and nobody phones; leave, and they do once they are up (%s; %d stars %.1f s after you left)" % [stayed, wanted.stars, told])
 	car.queue_free()
