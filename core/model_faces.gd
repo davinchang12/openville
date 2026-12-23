@@ -9,11 +9,13 @@ const MeshBatcher := preload("res://core/mesh_batcher.gd")
 const CREASE := 42.0
 const CREASE_FAR := 75.0
 ## The stand-in for afar: this few points round a skin, no sections nearer to each other
-## than this, no part smaller than this and no mark narrower, but for lamps and windows.
+## than this, no mark narrower than this (but for lamps) and no part smaller than this
+## share of the whole model's length (but for lamps, and up to a car's).
 const FAR_POINTS := 8
 const FAR_SECTIONS := 0.16
-const FAR_PART := 0.75       # m across
-const FAR_MARK := 0.2
+const FAR_PART := 0.18
+const FAR_PART_MOST := 0.75
+const FAR_MARK := 0.09
 const TYRE_POINTS := 14
 const ARCH_STEPS := 6
 ## Where a mark is seen from: [the axis it is projected along, the side it is put on
@@ -30,8 +32,10 @@ static func finish_of(entry: Dictionary, role := "") -> Array:
 	return [color_name, Materials.kind_for_color(color_name) if kind == "" else kind, role]
 
 
-## Any part but a wheel, where the part puts it (and mirrored, if it says so).
-static func of_part(part: Dictionary, far := false) -> Array:
+## Any part but a wheel, where the part puts it (and mirrored, if it says so). far: for
+## the stand-in of a model this long (m), 0 for the model itself.
+static func of_part(part: Dictionary, far_length := 0.0) -> Array:
+	var far := far_length > 0.0
 	var type := String(part.get("type", "box"))
 	var size: Vector3 = Content.vec3(part.get("size", [1, 1, 1]))
 	var faces: Array
@@ -45,8 +49,13 @@ static func of_part(part: Dictionary, far := false) -> Array:
 				faces = _triangles(Shapes.rounded_box(size, float(part.get("radius", 0.05))), Vector3.ONE, finish_of(part))
 		_:
 			faces = _triangles(MeshBatcher.unit_arrays(type), unit_scale(type, size), finish_of(part))
-	if far and type != "loft" and size.length() < FAR_PART:
-		return []
+	if far and finish_of(part)[1] != "light":
+		var box := AABB(faces[0][0][0], Vector3.ZERO)
+		for face in faces:
+			for p: Vector3 in face[0]:
+				box = box.expand(p)
+		if box.size.length() < minf(FAR_PART * far_length, FAR_PART_MOST):
+			return []
 	var at := placement(part)
 	var out := []
 	for face in faces:
@@ -88,11 +97,6 @@ static func _triangles(shape: Array, scale: Vector3, finish: Array) -> Array:
 
 static func _loft(part: Dictionary, far: bool) -> Array:
 	var sections: Array = part.get("sections", [])
-	var across := Vector3(0, 0, float(sections[-1][0]) - float(sections[0][0]))
-	for s in sections:
-		across = across.max(Vector3(maxf(s[1], s[2]) * 2.0, float(s[4]) - float(s[3]), 0))
-	if far and across.length() < FAR_PART:
-		return []
 	var arches: Array = [] if far else part.get("arches", [])
 	var points := Shapes.skin_faces(_rings(part, sections, arches, far))
 	var normals := Shapes.crease(points, CREASE_FAR if far else CREASE)
@@ -100,22 +104,27 @@ static func _loft(part: Dictionary, far: bool) -> Array:
 	var out := []
 	for f in points.size():
 		var own := finish
-		if Shapes.outward(points[f]).normalized().y < -0.5:
-			# The underside: of a wheel arch it is what you look up into, elsewhere
-			# ("open") nobody sees it.
-			if _under_arch(points[f], arches):
-				own = ["dark", "dark", ""]
-			elif part.get("open", false):
-				continue
+		if _in_arch(points[f], arches):
+			own = ["dark", "dark", ""]
+		elif part.get("open", false) and Shapes.outward(points[f]).normalized().y < -0.5:
+			continue
 		out.append([points[f], normals[f], own])
 	for mark in part.get("marks", []):
 		out = _paint(out, mark, far)
 	return out
 
 
-static func _under_arch(face: PackedVector3Array, arches: Array) -> bool:
+## The inside of a wheel arch: every point of it on the arch or below.
+static func _in_arch(face: PackedVector3Array, arches: Array) -> bool:
 	for arch in arches:
-		if absf(face[0].z - float(arch[0])) <= float(arch[2]) + 0.001 and absf(face[2].z - float(arch[0])) <= float(arch[2]) + 0.001:
+		var inside := true
+		for p in face:
+			var off := absf(p.z - float(arch[0]))
+			var radius := float(arch[2])
+			if off > radius + 0.0001 or p.y > float(arch[1]) + sqrt(maxf(0.0, radius * radius - off * off)) + 0.001:
+				inside = false
+				break
+		if inside:
 			return true
 	return false
 

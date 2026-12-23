@@ -30,7 +30,7 @@
 					{"from": "front", "shape": [[-0.2, 0.47], [0.2, 0.56]], "color": "white", "material": "plastic"},
 					{"from": "front", "shape": [[-0.68, 1.13], [0.68, 1.13], [0.6, 1.74], [-0.6, 1.74]], "color": "glass"},
 					{"from": "back", "shape": [[-0.8, 0.3], [0.8, 0.44]], "color": "dark", "material": "plastic"},
-					{"from": "back", "shape": [[0.6, 0.62], [0.82, 0.62], [0.82, 0.94], [0.6, 0.94]], "color": "red", "material": "light", "mirror": true, "role": "tail_lamp", "depth": [1.84, 3]},
+					{"from": "back", "shape": [[0.6, 0.62], [0.82, 0.62], [0.82, 0.94], [0.6, 0.94]], "color": "ketchup", "material": "light", "mirror": true, "role": "tail_lamp", "depth": [1.84, 3]},
 					{"from": "back", "shape": [[-0.56, 1.12], [0.56, 1.12], [0.5, 1.68], [-0.5, 1.68]], "color": "glass"},
 					{"from": "back", "shape": [[-0.2, 0.66], [0.2, 0.76]], "color": "white", "material": "plastic"},
 					{"from": "side", "shape": [[-1.9, 0.86], [1.94, 0.98]], "color": "orange", "material": "carpaint"},

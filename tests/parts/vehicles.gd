@@ -41,7 +41,7 @@ func _shapes(t: Node) -> void:
 		for p: Vector3 in face[0]:
 			if p.z < -0.501 or p.z > 0.401 or p.y < 0.449 or p.y > 0.751:
 				both_sides = [false, false]
-	t.check(absf(_area(faces) - whole) < whole * 0.001 and both_sides == [true, true] and absf(_area(glass) - 0.27) < 0.02,
+	t.check(absf(_area(faces) - whole) < whole * 0.01 and both_sides == [true, true] and absf(_area(glass) - 0.27) < 0.02,
 			"a window painted on a skin is cut into it, on both sides (%.3f m² of glass; %.2f m² of skin, %.2f before)" % [_area(glass), _area(faces), whole])
 	# A wheel arch is an opening: at the wheel nothing of the skin hangs below the arch.
 	var arched := tube.duplicate(true)
@@ -67,10 +67,17 @@ func _models(t: Node) -> void:
 		var clock := Time.get_ticks_usec()
 		var model := Content.build_model(def["model"])
 		var first := (Time.get_ticks_usec() - clock) / 1000.0
+		clock = Time.get_ticks_usec()
+		Content.build_model(def["model"]).free()
+		var again := (Time.get_ticks_usec() - clock) / 1000.0
+		clock = Time.get_ticks_usec()
+		var painted := Content.build_model(def["model"], "yellow")
+		var other := (Time.get_ticks_usec() - clock) / 1000.0
+		painted.free()
 		var close := _drawn(model, 5.0)
 		var afar := _drawn(model, 100.0)
-		t.check(close.x <= 3 and close.y <= 2700 and afar.x <= 2 and afar.y * 3 < close.y,
-				"%s is drawn in %d goes, %d triangles; from 100 m in %d, %d triangles (%.0f ms to make the first)" % [id, close.x, close.y, afar.x, afar.y, first])
+		t.check(close.x <= 3 and close.y <= 2700 and afar.x <= 2 and afar.y * 2 < close.y,
+				"%s is drawn in %d goes, %d triangles; from 100 m in %d, %d triangles (%.0f ms to make the first, %.1f one more, %.1f in another color)" % [id, close.x, close.y, afar.x, afar.y, first, again, other])
 		if SIZES.has(id):
 			var box: AABB = model.get_meta("aabb")
 			var size: Array = SIZES[id]

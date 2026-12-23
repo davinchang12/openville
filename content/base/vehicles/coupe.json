@@ -31,7 +31,7 @@
 					{"from": "front", "shape": [[0.66, 0.28], [0.84, 0.3], [0.84, 0.42], [0.7, 0.4]], "color": "dark", "material": "plastic", "mirror": true, "depth": [-3, -1.85]},
 					{"from": "front", "shape": [[0.46, 0.53], [0.84, 0.57], [0.84, 0.66], [0.56, 0.6]], "color": "headlight", "material": "light", "mirror": true, "role": "head_lamp", "depth": [-3, -1.72]},
 					{"from": "back", "shape": [[-0.8, 0.24], [0.8, 0.42]], "color": "dark", "material": "plastic"},
-					{"from": "back", "shape": [[0.24, 0.7], [0.86, 0.7], [0.86, 0.8], [0.24, 0.8]], "color": "red", "material": "light", "mirror": true, "role": "tail_lamp", "depth": [1.98, 3]},
+					{"from": "back", "shape": [[0.24, 0.7], [0.86, 0.7], [0.86, 0.8], [0.24, 0.8]], "color": "ketchup", "material": "light", "mirror": true, "role": "tail_lamp", "depth": [1.98, 3]},
 					{"from": "back", "shape": [[-0.2, 0.5], [0.2, 0.6]], "color": "chrome", "material": "plastic"},
 					{"from": "side", "shape": [[-0.9, 0.2], [0.86, 0.27]], "color": "dark", "material": "plastic"},
 					{"from": "side", "shape": [[-0.64, 0.27], [-0.625, 0.82]], "color": "dark", "material": "plastic"},

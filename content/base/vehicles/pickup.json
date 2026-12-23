@@ -29,9 +29,9 @@
 				],
 				"marks": [
 					{"from": "front", "shape": [[-0.9, 0.38], [0.9, 0.56]], "color": "chrome", "material": "metal", "depth": [-3, -2.2]},
-					{"from": "front", "shape": [[-0.52, 0.66], [0.52, 0.94]], "color": "dark", "material": "plastic"},
+					{"from": "front", "shape": [[-0.95, 0.68], [0.95, 0.97]], "color": "dark", "material": "plastic", "depth": [-3, -2.26]},
 					{"from": "front", "shape": [[-0.52, 0.785], [0.52, 0.815]], "color": "chrome", "material": "metal"},
-					{"from": "front", "shape": [[0.58, 0.72], [0.9, 0.72], [0.9, 0.94], [0.58, 0.94]], "color": "headlight", "material": "light", "mirror": true, "role": "head_lamp", "depth": [-3, -2.28]},
+					{"from": "front", "shape": [[0.58, 0.72], [0.94, 0.72], [0.94, 0.93], [0.58, 0.93]], "color": "headlight", "material": "light", "mirror": true, "role": "head_lamp", "depth": [-3, -2.28]},
 					{"from": "front", "shape": [[-0.2, 0.43], [0.2, 0.52]], "color": "white", "material": "plastic"},
 					{"from": "side", "shape": [[-1.1, 0.4], [-1.085, 1.08]], "color": "dark", "material": "plastic"},
 					{"from": "side", "shape": [[-0.1, 0.4], [-0.085, 1.08]], "color": "dark", "material": "plastic"},
@@ -55,7 +55,7 @@
 					[0.54, 0.05, 0.04, 0.68, 1.14], [0.6, 0.06, 0.045, 0.66, 1.15], [2.44, 0.06, 0.045, 0.66, 1.15], [2.53, 0.05, 0.04, 0.7, 1.12]
 				],
 				"marks": [
-					{"from": "back", "shape": [[-0.03, 0.86], [0.06, 0.86], [0.06, 1.1], [-0.03, 1.1]], "color": "red", "material": "light", "role": "tail_lamp"}
+					{"from": "back", "shape": [[-0.03, 0.86], [0.06, 0.86], [0.06, 1.1], [-0.03, 1.1]], "color": "ketchup", "material": "light", "role": "tail_lamp"}
 				]},
 			{"type": "box", "size": [1.7, 0.4, 0.06], "color": "teal_dark", "material": "carpaint", "offset": [0, 0.93, 2.49]},
 			{"type": "box", "size": [1.66, 0.03, 1.9], "color": "dark", "material": "plastic", "offset": [0, 0.8, 1.52]},

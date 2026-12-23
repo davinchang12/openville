@@ -131,7 +131,7 @@ const Model := preload("res://core/model.gd")
 const ModelFaces := preload("res://core/model_faces.gd")
 const CarPaint := preload("res://core/car_paint.gd")
 ## How far a cover (a lit signal, a broken window) stands off the faces it covers (m).
-const COVER_OFF := 0.006
+const COVER_OFF := 0.012
 
 var _recipes: Dictionary = {}  # [model, paint] -> what Model.setup() takes
 
@@ -146,7 +146,7 @@ func vehicle_detail() -> float:
 func build_model(model: Dictionary, paint := "") -> Node3D:
 	var key := [model, paint]
 	if not _recipes.has(key):
-		_recipes[key] = _recipe(model, paint)
+		_recipes[key] = _recipe(model) if paint == "" else _painted(model, paint)
 	var root := Model.new()
 	root.setup(_recipes[key])
 	return root
@@ -167,16 +167,45 @@ func variant(region_traffic: Dictionary, vehicle_id: String, pos: Vector3) -> St
 	return vehicle_id if kinds.is_empty() else String(kinds[rand_from_seed(hash(str(pos) + "/kind"))[0] % kinds.size()])
 
 
+## The color a model's bodywork is drawn in ("": it has none).
+func _bodywork(model: Dictionary) -> String:
+	for part in model.get("parts", []):
+		if part.get("material", "") == "carpaint":
+			return String(part.get("color", "white"))
+	return ""
+
+
+## The same in another color: only the points of the bodywork change.
+func _painted(model: Dictionary, paint: String) -> Dictionary:
+	var plain := [model, ""]
+	if not _recipes.has(plain):
+		_recipes[plain] = _recipe(model)
+	var out: Dictionary = _recipes[plain].duplicate()
+	var was := color(_bodywork(model))
+	var finish := CarPaint.uv("carpaint", "")
+	out["drawn"] = out["drawn"].map(func(drawn: Dictionary) -> Dictionary:
+		var arrays: Array = drawn["mesh"].surface_get_arrays(0)
+		if arrays[Mesh.ARRAY_COLOR] == null:
+			return drawn
+		var tints: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+		var finishes: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+		for i in tints.size():
+			if finishes[i].is_equal_approx(finish) and absf(tints[i].r - was.r) + absf(tints[i].g - was.g) + absf(tints[i].b - was.b) < 0.02:
+				tints[i] = color(paint)
+		arrays[Mesh.ARRAY_COLOR] = tints
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		var other := drawn.duplicate()
+		other["mesh"] = mesh
+		return other)
+	return out
+
+
 ## A model with `carpaint` in it is one skin: every finish in it comes from one material
 ## (core/car_paint.gd), and from afar one simpler mesh stands in for all of it.
-func _recipe(model: Dictionary, paint: String) -> Dictionary:
+func _recipe(model: Dictionary) -> Dictionary:
 	var parts: Array = model.get("parts", [])
-	var body := ""
-	for part in parts:
-		if body == "" and part.get("material", "") == "carpaint":
-			body = String(part.get("color", "white"))
-	var skin := body != ""
-	var colors := {body: paint} if skin and paint != "" else {}
+	var skin := _bodywork(model) != ""
 	var near := {}   # material -> faces
 	var lamps := []  # the faces of the tail lamps
 	var roles := {}  # [role, side] -> faces
@@ -197,25 +226,26 @@ func _recipe(model: Dictionary, paint: String) -> Dictionary:
 			else:
 				_sort_face(near, face, skin)
 	var detail := vehicle_detail() if skin else MODEL_VISIBLE_UP_TO
-	var out := {"drawn": [], "wheels": [], "roles": {}, "bounds": _bounds(model, parts)}
+	var bounds := _bounds(model, parts)
+	var out := {"drawn": [], "wheels": [], "roles": {}, "bounds": bounds}
 	for material_used in near:
-		out["drawn"].append(_drawn(_mesh(near[material_used], skin, colors), material_used, 0.0, detail))
+		out["drawn"].append(_drawn(_mesh(near[material_used], skin), material_used, 0.0, detail))
 	if not lamps.is_empty():
 		var lamp: Array = lamps[0][2]
-		out["drawn"].append(_drawn(_mesh(lamps, false, {}), material(lamp[0], lamp[1]), 0.0, BRAKES_SEEN_UP_TO, true))
+		out["drawn"].append(_drawn(_mesh(lamps, false), material(lamp[0], lamp[1]), 0.0, BRAKES_SEEN_UP_TO, true))
 	if skin:
 		var far := []
 		for part: Dictionary in parts:
 			if part.get("type", "box") != "wheel":
-				far.append_array(ModelFaces.of_part(part, true))
+				far.append_array(ModelFaces.of_part(part, bounds.size.z))
 				continue
 			for center in _wheel_centers(part):
 				var turn := Transform3D(Basis(Vector3.UP, PI if center.x < 0.0 else 0.0), center)
 				for face in ModelFaces.wheel(part, absf(center.x) < 0.01, true):
 					far.append([turn * (face[0] as PackedVector3Array), Transform3D(turn.basis, Vector3.ZERO) * (face[1] as PackedVector3Array), face[2]])
-		out["drawn"].append(_drawn(_mesh(far, true, colors), material("white", "carpaint"), detail, MODEL_VISIBLE_UP_TO))
+		out["drawn"].append(_drawn(_mesh(far, true), material("white", "carpaint"), detail, MODEL_VISIBLE_UP_TO))
 	for place in roles:
-		out["roles"][place] = _mesh(roles[place], false, {}, COVER_OFF)
+		out["roles"][place] = _mesh(roles[place], false, COVER_OFF)
 	for kind in wheel_kinds.values():
 		var faces := {}
 		for face in ModelFaces.wheel(kind["part"], kind["both"]):
@@ -224,7 +254,7 @@ func _recipe(model: Dictionary, paint: String) -> Dictionary:
 		var box := AABB(kind["centers"][0], Vector3.ZERO)
 		for center in kind["centers"]:
 			box = box.expand(center)
-		out["wheels"].append({"mesh": _mesh(faces.values()[0], true, {}), "material": faces.keys()[0], "centers": kind["centers"],
+		out["wheels"].append({"mesh": _mesh(faces.values()[0], true), "material": faces.keys()[0], "centers": kind["centers"],
 				"radius": radius, "box": box.grow(radius * 1.5), "to": detail})
 	return out
 
@@ -265,20 +295,26 @@ func _middle(points: PackedVector3Array) -> Vector3:
 
 
 ## One mesh of faces. finished: with each point's color and finish in it (for the skin's
-## material); `colors` swaps the color of bodywork. off: moved out this far.
-func _mesh(faces: Array, finished: bool, colors: Dictionary, off := 0.0) -> ArrayMesh:
+## material). off: moved this far the way it looks, all of it together.
+func _mesh(faces: Array, finished: bool, off := 0.0) -> ArrayMesh:
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	var points := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var tints := PackedColorArray()
 	var finishes := PackedVector2Array()
+	var out := Vector3.ZERO
+	if off > 0.0:
+		for face in faces:
+			for normal: Vector3 in face[1]:
+				out += normal
+		out = out.normalized() * off
 	for face in faces:
-		var tint := color(colors.get(face[2][0], face[2][0]) if face[2][1] == "carpaint" else face[2][0])
+		var tint := color(face[2][0])
 		var finish := CarPaint.uv(face[2][1], face[2][0]) if finished else Vector2.ZERO
 		for k in range(1, face[0].size() - 1):
 			for i in [0, k, k + 1]:
-				points.append(face[0][i] + face[1][i] * off)
+				points.append(face[0][i] + out)
 				normals.append(face[1][i])
 				if finished:
 					tints.append(tint)

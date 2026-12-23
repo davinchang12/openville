@@ -33,7 +33,7 @@
 					{"from": "front", "shape": [[-0.2, 0.34], [0.2, 0.42]], "color": "white", "material": "plastic"},
 					{"from": "back", "shape": [[-0.86, 0.24], [0.86, 0.34]], "color": "dark", "material": "plastic"},
 					{"from": "back", "shape": [[-0.84, 0.34], [0.84, 0.44]], "color": "chrome", "material": "metal", "depth": [1.97, 3]},
-					{"from": "back", "shape": [[0.44, 0.66], [0.86, 0.66], [0.86, 0.85], [0.5, 0.85]], "color": "red", "material": "light", "mirror": true, "role": "tail_lamp", "depth": [2.03, 3]},
+					{"from": "back", "shape": [[0.44, 0.66], [0.86, 0.66], [0.86, 0.85], [0.5, 0.85]], "color": "ketchup", "material": "light", "mirror": true, "role": "tail_lamp", "depth": [2.03, 3]},
 					{"from": "back", "shape": [[-0.2, 0.52], [0.2, 0.62]], "color": "white", "material": "plastic"},
 					{"from": "side", "shape": [[-0.98, 0.56], [1.0, 0.64]], "color": "dark", "material": "plastic"},
 					{"from": "side", "shape": [[-0.74, 0.24], [-0.725, 0.92]], "color": "dark", "material": "plastic"},
@@ -60,7 +60,10 @@
 				"sections": [
 					[-0.06, 0.05, 0.05, -0.03, 0.035], [0, 0.1, 0.1, -0.06, 0.065], [0.04, 0.1, 0.1, -0.06, 0.065]
 				]},
-			{"type": "rounded", "size": [0.72, 0.2, 0.26], "radius": 0.07, "color": "white", "material": "light", "offset": [0, 1.565, 0.15]},
+			{"type": "loft", "color": "white", "material": "light", "corner": 0.3, "points": 8,
+				"sections": [
+					[0.02, 0.32, 0.26, 1.47, 1.62], [0.05, 0.36, 0.3, 1.465, 1.66], [0.25, 0.36, 0.3, 1.465, 1.66], [0.28, 0.32, 0.26, 1.47, 1.62]
+				]},
 			{"type": "box", "size": [0.5, 0.04, 0.2], "color": "dark", "material": "plastic", "offset": [0, 1.45, 0.15]}
 		]
 	}
