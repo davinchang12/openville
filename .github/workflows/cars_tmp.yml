@@ -1,0 +1,37 @@
+name: Cars (temporary)
+on:
+  push:
+    branches: ["look/cars"]
+concurrency:
+  group: cars-tmp
+  cancel-in-progress: true
+jobs:
+  cars:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      GODOT_VERSION: 4.7.2-stable
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq xvfb libgl1-mesa-dri libglx-mesa0 mesa-vulkan-drivers libxcursor1 libxinerama1 libxrandr2 libxi6 libxkbcommon0 libfontconfig1 libasound2t64 > /dev/null
+          curl -sSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          unzip -q godot.zip && mv "Godot_v${GODOT_VERSION}_linux.x86_64" godot
+      - name: Parse
+        run: for f in core/model_faces.gd core/model.gd core/content.gd core/vehicle_lights.gd core/vehicle_suspension.gd core/vehicle_security.gd core/shapes.gd core/car_paint.gd tests/parts/vehicles.gd tests/look_cars.gd; do ./godot --headless --path . --check-only --script $f 2>&1 | grep "SCRIPT ERROR" -A2 | sed "s|^|$f |"; done; true
+      - name: Part
+        run: timeout 200 ./godot --headless --path . res://tests/parts.tscn -- --part=vehicles,shapes 2>&1 | tail -80
+      - name: Draw
+        if: always()
+        run: |
+          mkdir -p look/low look/high
+          timeout 280 xvfb-run -a -s "-screen 0 1280x720x24" ./godot --path . --rendering-method gl_compatibility --rendering-driver opengl3 --audio-driver Dummy --fixed-fps 60 res://tests/look_cars.tscn -- --quality=low --out="$PWD/look/low" > look/low.log 2>&1 || true
+          timeout 280 xvfb-run -a -s "-screen 0 1280x720x24" ./godot --path . --rendering-method forward_plus --rendering-driver vulkan --audio-driver Dummy --fixed-fps 60 res://tests/look_cars.tscn -- --quality=high --out="$PWD/look/high" > look/high.log 2>&1 || true
+          grep -h "LOOK\|SCRIPT ERROR\|at: .*res" look/*.log | head -60
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cars
+          path: look
