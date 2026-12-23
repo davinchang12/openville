@@ -77,7 +77,7 @@ static func circle(diameter: float, sides: int) -> Array:
 
 ## A plan pulled up from y0 to y1.
 static func extrude(outline: Array, y0: float, y1: float, top := true, bottom := false) -> Array:
-	var skin := Sheet.new()
+	var sheet := Sheet.new()
 	var points: PackedVector2Array = outline[0]
 	var normals: PackedVector2Array = outline[1]
 	for i in points.size():
@@ -88,18 +88,18 @@ static func extrude(outline: Array, y0: float, y1: float, top := true, bottom :=
 			continue
 		var na := Vector3(normals[i].x, 0, normals[i].y)
 		var nb := Vector3(normals[j].x, 0, normals[j].y)
-		skin.quad([Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y)], [na, nb, nb, na])
+		sheet.quad([Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y)], [na, nb, nb, na])
 		if top:
-			skin.triangle(Vector3(0, y1, 0), Vector3(a.x, y1, a.y), Vector3(b.x, y1, b.y), Vector3.UP)
+			sheet.triangle(Vector3(0, y1, 0), Vector3(a.x, y1, a.y), Vector3(b.x, y1, b.y), Vector3.UP)
 		if bottom:
-			skin.triangle(Vector3(0, y0, 0), Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3.DOWN)
-	return skin.shape()
+			sheet.triangle(Vector3(0, y0, 0), Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3.DOWN)
+	return sheet.shape()
 
 
 ## The strip between a plan and the same plan `inset` further in, at height y (the top of a
 ## kerb), and its outer side down to y0. stripes: colors in turn, one for each step round.
 static func rim(outline: Array, inset: float, y0: float, y1: float, stripes: Array) -> Array:
-	var skin := Sheet.new()
+	var sheet := Sheet.new()
 	var points: PackedVector2Array = outline[0]
 	var normals: PackedVector2Array = outline[1]
 	var step := 0
@@ -116,10 +116,10 @@ static func rim(outline: Array, inset: float, y0: float, y1: float, stripes: Arr
 		var a1 := Vector3(a.x, y1, a.y) - na * 0.03
 		var b1 := Vector3(b.x, y1, b.y) - nb * 0.03
 		var color: Color = stripes[step % stripes.size()]
-		skin.quad([a0, b0, b1, a1], [na, nb, nb, na], color)
-		skin.quad([a1, b1, b1 - nb * inset, a1 - na * inset], [Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP], color)
+		sheet.quad([a0, b0, b1, a1], [na, nb, nb, na], color)
+		sheet.quad([a1, b1, b1 - nb * inset, a1 - na * inset], [Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP], color)
 		step += 1
-	return skin.shape()
+	return sheet.shape()
 
 
 ## The same plan with a point at least every `every` metres along its straight sides.
@@ -199,7 +199,7 @@ static func _arch(hole: Dictionary, x: float) -> float:
 ## the wall, drawn along x through `xs` (its two ends, and between them any places to divide
 ## it). smooth: round rather than edged. stripes: colors in turn, one for each division.
 static func sweep(profile: PackedVector2Array, xs: PackedFloat32Array, smooth := false, stripes := []) -> Array:
-	var skin := Sheet.new()
+	var sheet := Sheet.new()
 	var facing := PackedVector2Array()
 	for i in profile.size() - 1:
 		var d := profile[i + 1] - profile[i]
@@ -216,7 +216,7 @@ static func sweep(profile: PackedVector2Array, xs: PackedFloat32Array, smooth :=
 			var q := profile[i + 1]
 			var nl := Vector3(0, low.y, low.x)
 			var nh := Vector3(0, high.y, high.x)
-			skin.quad([Vector3(xs[k], p.y, p.x), Vector3(xs[k + 1], p.y, p.x), Vector3(xs[k + 1], q.y, q.x), Vector3(xs[k], q.y, q.x)], [nl, nl, nh, nh], color)
+			sheet.quad([Vector3(xs[k], p.y, p.x), Vector3(xs[k + 1], p.y, p.x), Vector3(xs[k + 1], q.y, q.x), Vector3(xs[k], q.y, q.x)], [nl, nl, nh, nh], color)
 	var closed := profile[0].is_equal_approx(profile[-1])
 	var cap := Geometry2D.triangulate_polygon(profile.slice(0, -1) if closed else profile)
 	for end: Array in [[xs[0], Vector3.LEFT, 0], [xs[-1], Vector3.RIGHT, xs.size() - 2]]:
@@ -226,8 +226,8 @@ static func sweep(profile: PackedVector2Array, xs: PackedFloat32Array, smooth :=
 			for j in 3:
 				var p := profile[cap[i + j]]
 				corner.append(Vector3(end[0], p.y, p.x))
-			skin.triangle(corner[0], corner[1], corner[2], end[1], color)
-	return skin.shape()
+			sheet.triangle(corner[0], corner[1], corner[2], end[1], color)
+	return sheet.shape()
 
 
 ## Turns what lies along x round a corner: up to x = `from` it stays, then the face z = 0
@@ -261,7 +261,7 @@ static func bent(x: float, from: float, radius: float) -> Transform3D:
 
 ## A bar through `points`, `radii` thick at each (or the one radius all along).
 static func tube(points: PackedVector3Array, radii: PackedFloat32Array, sides := 3, cap := false) -> Array:
-	var skin := Sheet.new()
+	var sheet := Sheet.new()
 	var rings: Array[PackedVector3Array] = []
 	var outs: Array[PackedVector3Array] = []
 	for i in points.size():
@@ -279,12 +279,12 @@ static func tube(points: PackedVector3Array, radii: PackedFloat32Array, sides :=
 	for i in points.size() - 1:
 		for k in sides:
 			var j := (k + 1) % sides
-			skin.quad([rings[i][k], rings[i][j], rings[i + 1][j], rings[i + 1][k]], [outs[i][k], outs[i][j], outs[i + 1][j], outs[i + 1][k]])
+			sheet.quad([rings[i][k], rings[i][j], rings[i + 1][j], rings[i + 1][k]], [outs[i][k], outs[i][j], outs[i + 1][j], outs[i + 1][k]])
 	if cap:
 		var end := (points[-1] - points[-2]).normalized()
 		for k in sides:
-			skin.triangle(points[-1], rings[-1][k], rings[-1][(k + 1) % sides], end)
-	return skin.shape()
+			sheet.triangle(points[-1], rings[-1][k], rings[-1][(k + 1) % sides], end)
+	return sheet.shape()
 
 
 ## Upright bars every `every` metres along a line of (x, z) points, from y0 to y1.
@@ -322,7 +322,7 @@ static func at_height(line: PackedVector2Array, y: float) -> PackedVector3Array:
 
 ## A ball of diameter 1.
 static func ball(around := 10, down := 6) -> Array:
-	var skin := Sheet.new()
+	var sheet := Sheet.new()
 	for j in down:
 		for i in around:
 			var p: Array[Vector3] = []
@@ -332,18 +332,18 @@ static func ball(around := 10, down := 6) -> Array:
 				p.append(Vector3(cos(turn) * sin(fall), cos(fall), sin(turn) * sin(fall)))
 			var half: Array[Vector3] = [p[0] * 0.5, p[1] * 0.5, p[2] * 0.5, p[3] * 0.5]
 			if j == 0:
-				_smooth_triangle(skin, half[0], half[2], half[3], p[0], p[2], p[3])
+				_smooth_triangle(sheet, half[0], half[2], half[3], p[0], p[2], p[3])
 			elif j == down - 1:
-				_smooth_triangle(skin, half[0], half[1], half[2], p[0], p[1], p[2])
+				_smooth_triangle(sheet, half[0], half[1], half[2], p[0], p[1], p[2])
 			else:
-				skin.quad(half, p)
-	return skin.shape()
+				sheet.quad(half, p)
+	return sheet.shape()
 
 
-static func _smooth_triangle(skin: Sheet, a: Vector3, b: Vector3, d: Vector3, na: Vector3, nb: Vector3, nd: Vector3) -> void:
+static func _smooth_triangle(sheet: Sheet, a: Vector3, b: Vector3, d: Vector3, na: Vector3, nb: Vector3, nd: Vector3) -> void:
 	var flip := (d - a).cross(b - a).dot(na + nb + nd) < 0.0
-	skin.v.append_array([a, d, b] if flip else [a, b, d])
-	skin.n.append_array([na, nd, nb] if flip else [na, nb, nd])
+	sheet.v.append_array([a, d, b] if flip else [a, b, d])
+	sheet.n.append_array([na, nd, nb] if flip else [na, nb, nd])
 
 
 # --- Plants --------------------------------------------------------------------------------
@@ -383,7 +383,7 @@ static func fronds(seed_value: int, dark: Color, light: Color) -> Array:
 	const LEAFLETS := 9
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
-	var skin := Sheet.new()
+	var sheet := Sheet.new()
 	for f in COUNT:
 		var angle := TAU * (f * 0.382 + rng.randf_range(-0.03, 0.03))
 		var out := Vector3(cos(angle), 0, sin(angle))
@@ -403,8 +403,8 @@ static func fronds(seed_value: int, dark: Color, light: Color) -> Array:
 			var color := dark.lerp(light, clampf(0.35 + t0 * 0.5 + (1.0 - age) * 0.3, 0.0, 1.0))
 			for s: float in [-1.0, 1.0]:
 				var tip: Vector3 = b + (b - a) * 0.9 + side * s * reach - Vector3(0, reach * 0.5, 0)
-				skin.triangle(a, b, tip, (Vector3.UP + side * s * 0.5).normalized(), color)
-	return skin.shape()
+				sheet.triangle(a, b, tip, (Vector3.UP + side * s * 0.5).normalized(), color)
+	return sheet.shape()
 
 
 # --- Writing -------------------------------------------------------------------------------

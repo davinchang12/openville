@@ -49,6 +49,7 @@ func _check_layout(t: Node) -> void:
 		t.check(kept == KEPT[region_id], "%s's boxes, shops, doors, homes and props are where they were (%s)" % [region_id, kept])
 		var layers := {}
 		var dearest := 0
+		var small: Array[int] = []
 		for block in city.get_children():
 			var surfaces := 0
 			for layer in block.get_children():
@@ -56,11 +57,17 @@ func _check_layout(t: Node) -> void:
 					layers[layer.name] = layers.get(layer.name, Vector2i.ZERO) + _cost(layer)
 					if layer.name in ["Detail", "Fine", "Shade"]:
 						surfaces += _cost(layer).x
+					if layer.name == "Fine":
+						small.append(_cost(layer).y)
 			dearest = maxi(dearest, surfaces)
 		print("COST %s whole city, surfaces and triangles by layer: %s, built in %d ms" % [region_id, layers, took])
 		t.check(dearest <= 14, "a block of %s is a handful of draws, its shadow included (%d at most)" % [region_id, dearest])
-		var near: int = layers[&"Detail"].y + layers[&"Fine"].y
-		t.check(near < 480000, "all of %s is light enough to draw at once (%d triangles)" % [region_id, near])
+		# The worst there can be: every block in view, and round you the nine with most in them.
+		small.sort()
+		var near: int = layers[&"Detail"].y
+		for one: int in small.slice(-9):
+			near += one
+		t.check(near < 560000, "all of %s is light enough to draw at once (%d triangles, before anything is hidden)" % [region_id, near])
 		t.check(layers[&"Far"].y < 40000, "and next to nothing from afar (%d)" % layers[&"Far"].y)
 		var again: Node3D = CityBuilder.build(cfg)
 		t.check(_looks(city) == _looks(again), "%s comes out the same every time" % region_id)

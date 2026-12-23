@@ -316,7 +316,7 @@ func _balcony(y: float, x: float, wide: float, storey: Dictionary) -> void:
 
 
 static func _apron(line: PackedVector2Array, y0: float, y1: float) -> Array:
-	var skin := CityShapes.Sheet.new()
+	var sheet := CityShapes.Sheet.new()
 	for i in line.size() - 1:
 		var a := line[i]
 		var b := line[i + 1]
@@ -325,8 +325,8 @@ static func _apron(line: PackedVector2Array, y0: float, y1: float) -> Array:
 		var along := (b - a).normalized()
 		var n := Vector3(along.y, 0, -along.x)
 		for side: float in [1.0, -1.0]:  # (seen from the street and from the window)
-			skin.quad([Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y)], [n * side, n * side, n * side, n * side])
-	return skin.shape()
+			sheet.quad([Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y)], [n * side, n * side, n * side, n * side])
+	return sheet.shape()
 
 
 # --- The top --------------------------------------------------------------------------------

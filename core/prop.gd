@@ -14,7 +14,7 @@ const KINDS := {
 	"bin": {"mass": 25.0, "box": Vector3(0.55, 0.96, 0.55)},
 	"sign": {"mass": 15.0, "box": Vector3(0.6, 2.45, 0.2)},
 	"hydrant": {"mass": 45.0, "box": Vector3(0.36, 0.8, 0.36)},
-	"planter": {"mass": 90.0, "box": Vector3(1.5, 0.55, 0.6)},
+	"planter": {"mass": 90.0, "box": Vector3(1.5, 0.8, 0.6)},
 	"bench": {"mass": 40.0, "box": Vector3(1.7, 0.8, 0.55)},
 	"shelter": {"mass": 140.0, "box": Vector3(3.0, 2.4, 0.25)},
 }

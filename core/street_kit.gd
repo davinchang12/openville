@@ -99,12 +99,12 @@ static func unit(what: String) -> Array:
 				return [laid * (flat[0] as PackedVector3Array), laid * (flat[1] as PackedVector3Array)])
 		"disc":
 			return CityShapes.keep(["disc"], func() -> Array:
-				var skin := CityShapes.Sheet.new()
+				var sheet := CityShapes.Sheet.new()
 				for k in 10:
 					var a := Vector2.from_angle(TAU * k / 10.0) * 0.5
 					var b := Vector2.from_angle(TAU * (k + 1) / 10.0) * 0.5
-					skin.triangle(Vector3.ZERO, Vector3(a.x, a.y, 0), Vector3(b.x, b.y, 0), Vector3.FORWARD)
-				return skin.shape())
+					sheet.triangle(Vector3.ZERO, Vector3(a.x, a.y, 0), Vector3(b.x, b.y, 0), Vector3.FORWARD)
+				return sheet.shape())
 		"drum", "cylinder":
 			return CityShapes.keep(["drum"], func() -> Array: return CityShapes.extrude(CityShapes.circle(1.0, 10), -0.5, 0.5, true, true))
 		"pot":  # wider at the top
