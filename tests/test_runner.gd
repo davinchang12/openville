@@ -1819,7 +1819,10 @@ func _run() -> void:
 		if Engine.get_process_frames() == near_frame:
 			near_fresh = 1 if Nearby.around("near_test", near_spot, 1.0) == [near_mover] else 0
 			break
-	check(near_fresh == 1, "a view does not outlive its physics step when the next follows in the same frame (%d)" % near_fresh)
+	# (With --fixed-fps every frame is one step, so there it cannot be had at all: the run at
+	# the clock's pace asks.)
+	if not OS.get_cmdline_user_args().has("--no-clock"):
+		check(near_fresh == 1, "a view does not outlive its physics step when the next follows in the same frame (%d)" % near_fresh)
 	Engine.max_fps = near_fps
 	await frames(2)
 	# (Several frames to one physics step cannot be had on demand: a slow machine never
@@ -2636,7 +2639,7 @@ func _run() -> void:
 			if car._deploy_cool > 0.0:
 				deployed = car
 	check(patrols.all(func(c: Node) -> bool: return c.state == "chase") and (deployed == null or deployed._siren == null or deployed._siren.playing), "on a chase, patrol cars turn their sirens on")
-	check(deployed != null and deployed.global_position.distance_to(player.global_position) < 20.0, "a patrol car runs you down and stops (from %.0f m away in %.1f s)" % [start_gap, chase_time / 60.0])
+	check(deployed != null and deployed.global_position.distance_to(player.global_position) < 20.0, "a patrol car runs you down and stops (from %.0f m away in %.1f s; stars %d, health %.0f, you at %s)" % [start_gap, chase_time / 60.0, wanted.stars, GameState.health, player.global_position])
 	var out_of_car := get_tree().get_nodes_in_group("police").filter(func(c: Node) -> bool: return c.get("backup") == true and deployed != null and c.global_position.distance_to(deployed.global_position) < 6.0)
 	check(out_of_car.size() >= 2, "and two officers get out (%d)" % out_of_car.size())
 	wanted.clear()

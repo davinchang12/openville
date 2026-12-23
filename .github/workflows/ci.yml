@@ -30,7 +30,27 @@ jobs:
       - name: Run tests
         # Godot can hang on a script error instead of exiting: fail after 15 minutes.
         timeout-minutes: 15
-        run: ./godot --headless --fixed-fps 60 --path . res://tests/test_runner.tscn
+        run: ./godot --headless --path . res://tests/test_runner.tscn
+
+  quick:
+    # The same long run with its frames back to back, not at the clock's pace: a minute
+    # in place of ten, so what is broken shows early. The run above still decides: a few
+    # things (work on other threads, several steps to a frame) are only as they are for a
+    # player at the clock's pace.
+    name: The long run, not waiting for the clock
+    runs-on: ubuntu-latest
+    env:
+      GODOT_VERSION: 4.7.2-stable
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download Godot
+        run: |
+          curl -sSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          unzip -q godot.zip
+          mv "Godot_v${GODOT_VERSION}_linux.x86_64" godot
+      - name: Run tests
+        timeout-minutes: 6
+        run: ./godot --headless --fixed-fps 60 --path . res://tests/test_runner.tscn -- --no-clock
 
   parts:
     name: Parts
