@@ -45,23 +45,34 @@ void fragment() {
 			(d.y > 0.0 ? room.y - from.y : -from.y) / (abs(d.y) < 0.001 ? 0.001 : d.y), room.z / d.z);
 		float hit = min(reach.x, min(reach.y, reach.z));
 		vec3 spot = vec3(from, 0.0) + d * hit;
-		// Walls in some pale paint, a wooden floor, a white ceiling, darker further in.
+		// Walls in some pale paint, a wooden floor, a white ceiling.
 		vec3 wall = mix(vec3(0.62, 0.55, 0.45), vec3(0.42, 0.5, 0.52), luck.y);
 		vec3 seen = wall;
 		if (hit == reach.y) {
 			seen = d.y > 0.0 ? vec3(0.75) : vec3(0.25, 0.17, 0.11);
+		} else if (cell.y == 0.0) {
+			// At street level a shop: shelves up the walls with things in many colors on them.
+			vec2 shelf = vec2(hit == reach.x ? spot.z : spot.x, spot.y - 0.25) / vec2(0.24, 0.46);
+			vec4 thing = dice(vec3(floor(shelf), cell.x));
+			vec2 on = fract(shelf);
+			if (shelf.y > 0.0 && shelf.y < 4.0) {
+				bool full = on.y > 0.12 && on.y < 0.45 + thing.w * 0.5 && on.x > 0.1;
+				seen = full ? 0.12 + thing.xyz * 0.7 : wall * (on.y < 0.12 ? 0.8 : 0.3);
+			}
 		} else if (hit == reach.x) {
 			seen = wall * 0.75;
 		} else if (spot.y < 0.9 + luck.z && abs(spot.x - room.x * luck.w) < 0.75) {
 			seen = wall * vec3(0.35, 0.3, 0.28);  // a cupboard against the back wall
 		}
-		seen *= 1.0 - 0.45 * clamp(spot.z / room.z, 0.0, 1.0);
+		// The lamp hangs in the middle: brightest round it, dim in the corners.
+		vec3 off = spot - vec3(room.x * 0.5, room.y - 0.4, room.z * 0.5);
+		seen *= 1.7 / (1.0 + dot(off, off) * 0.3);
 		float edge = 0.35 + luck.w * 0.6;
-		bool curtain = luck.z > 0.45 && (from.x < edge || from.x > room.x - edge);
+		bool curtain = cell.y != 0.0 && luck.z > 0.45 && (from.x < edge || from.x > room.x - edge);
 		if (curtain) {
 			seen = mix(vec3(0.75, 0.7, 0.6), vec3(0.6, 0.35, 0.28), luck.x) * (0.8 + 0.2 * sin(from.x * 40.0));
 		}
-		float lamp = city_night * (0.25 + luck.x * 0.95) * (curtain ? 0.45 : 1.0);
+		float lamp = city_night * (cell.y == 0.0 ? 0.9 : 0.25 + luck.x * 0.95) * (curtain ? 0.45 : 1.0);
 		vec3 bulb = mix(vec3(1.0, 0.62, 0.3), vec3(1.0, 0.87, 0.68), luck.y);
 		inside = seen * (0.2 * (1.0 - city_night) + 0.004 + bulb * lamp * 1.5);
 	}

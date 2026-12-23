@@ -52,8 +52,10 @@ func _shot(shot_name: String, from: Vector3, at: Vector3, fov := 60.0) -> void:
 
 func _run() -> void:
 	RenderingServer.render_loop_enabled = false
+	var from := Time.get_ticks_msec()
 	_main = load("res://scenes/main.tscn").instantiate()
 	get_tree().root.add_child(_main)
+	print("READY after %d ms" % (Time.get_ticks_msec() - from))
 	_main.hud.visible = false
 	_sky_now("clear", 0.0)
 	_main.day_night.paused = true
