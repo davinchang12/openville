@@ -4,6 +4,7 @@ extends RefCounted
 ## but its top. Which look goes by where it stands.
 
 const CityShapes := preload("res://core/city_shapes.gd")
+const Shophouse := preload("res://core/shophouse.gd")
 const MAIN := 0
 const FINE := 1
 const FAR := 2
@@ -23,7 +24,6 @@ const LOOKS := {
 
 const WHITE := Color("f6f3ea")
 const GLASS := Color("4f7288")
-const LIT := [Color("ffcf8a"), Color("ffdba6"), Color("e8a860"), Color("bcd4ff")]
 const DARK_ROOM := Color("0a0a12")
 
 var kit: RefCounted
@@ -89,7 +89,7 @@ func _lit_at(y: float) -> bool:
 
 
 func _glow(is_lit: bool) -> Color:
-	return LIT[own.randi() % LIT.size()] if own.randf() < (0.7 if is_lit else 0.12) else DARK_ROOM
+	return Shophouse.LIT[own.randi() % Shophouse.LIT.size()] if own.randf() < (0.8 if is_lit else 0.2) else DARK_ROOM
 
 
 func _balconies(w: float, d: float, y0: float, y1: float) -> void:

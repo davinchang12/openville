@@ -5,12 +5,12 @@ extends RefCounted
 
 const CityShapes := preload("res://core/city_shapes.gd")
 const Facade := preload("res://core/facade.gd")
+const Shophouse := preload("res://core/shophouse.gd")
 const MAIN := 0
 const FINE := 1
 
 const FRAME := Color("f0efe9")
 const GLASS := Color("4f7288")
-const LIT := Color("ffcf8a")
 const DARK_ROOM := Color("0a0a12")
 ## Layers of paint this far apart, or they flicker from afar.
 const LIFT := 0.05
@@ -55,7 +55,7 @@ static func _windows(face: Facade, y0: float, y1: float, own: RandomNumberGenera
 			continue
 		for k in across:
 			var x := face.length * (k + 0.5) / across
-			var glow := LIT if own.randf() < 0.35 else DARK_ROOM
+			var glow: Color = Shophouse.LIT[0] if own.randf() < 0.35 else DARK_ROOM
 			face.box(x - 0.6, x + 0.6, y - 0.08, y + 1.38, -LIFT, 0.0, FRAME)
 			face.pane(x - 0.52, x + 0.52, y, y + 1.3, -LIFT * 2.0, GLASS, "window", MAIN, glow)
 			face.box(x - 0.7, x + 0.7, y - 0.16, y - 0.06, -0.2, 0.0, FRAME, "paint", FINE)

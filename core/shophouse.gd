@@ -50,8 +50,9 @@ const FRAME := Color("f0efe9")
 const IRON := Color("2f3136")
 const GLASS := Color("4f7288")
 const TILE := Color("b9623f")
-## What a window shows at night, most of them warm.
-const LIT := [Color("ffcf8a"), Color("ffcf8a"), Color("ffdba6"), Color("e8a860"), Color("bcd4ff")]
+## What a window shows at night, most of them warm. (Materials.set_night lights them 1.6
+## times over: brighter than this and every one burns out to the same cream.)
+const LIT := [Color("cca56e"), Color("c2965a"), Color("b37f45"), Color("d0b283"), Color("8f9fbe")]
 const DARK_ROOM := Color("0a0a12")
 const GOODS := [Color("d8695b"), Color("e9b45f"), Color("f1e3c6"), Color("6fa8a0"), Color("4f7ca3"), Color("8b5d7c"), Color("a9b97a"), Color("c98f6b")]
 
