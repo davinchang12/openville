@@ -208,7 +208,7 @@ func _process(delta: float) -> void:
 		_middle += under - to_world(_zoom_at)
 	var player: Node3D = world.player
 	var heading: float = player.vehicle.rotation.y if player.vehicle else player.facing()
-	var now := hash([_middle, _zoom, _by_stick, _you().snappedf(0.2), snappedf(heading, 0.02), snappedf(Materials.night, 0.05), world.minimap._signs, world.route.ahead.size(), world.route.goal, covered])
+	var now := hash([_middle, _zoom, _by_stick, _you().snappedf(0.2), snappedf(heading, 0.02), snappedf(Materials.night, 0.05), world.minimap._signs, world.route.ahead.size(), snappedf(world.route.metres, 0.5), world.route.goal, covered])
 	if now == _shown:
 		return
 	_shown = now
