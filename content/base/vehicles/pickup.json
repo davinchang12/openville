@@ -50,14 +50,14 @@
 					{"from": "side", "shape": [[-1.06, 1.185], [-0.66, 1.6], [-0.4, 1.7], [-0.14, 1.72], [-0.14, 1.185]], "color": "glass", "role": "driver_window"},
 					{"from": "side", "shape": [[-0.04, 1.185], [-0.04, 1.72], [0.28, 1.71], [0.44, 1.64], [0.46, 1.185]], "color": "glass"}
 				]},
-			{"type": "loft", "color": "teal_dark", "material": "carpaint", "corner": 0.4, "points": 10, "offset": [0.885, 0, 0], "mirror": true, "arches": [[1.55, 0.39, 0.47]],
+			{"type": "loft", "color": "teal_dark", "material": "carpaint", "corner": 0.4, "points": 8, "offset": [0.885, 0, 0], "mirror": true, "arches": [[1.55, 0.39, 0.47]],
 				"sections": [
 					[0.54, 0.05, 0.04, 0.68, 1.14], [0.6, 0.06, 0.045, 0.66, 1.15], [2.44, 0.06, 0.045, 0.66, 1.15], [2.53, 0.05, 0.04, 0.7, 1.12]
 				],
 				"marks": [
 					{"from": "back", "shape": [[-0.03, 0.86], [0.06, 0.86], [0.06, 1.1], [-0.03, 1.1]], "color": "red", "material": "light", "role": "tail_lamp"}
 				]},
-			{"type": "rounded", "size": [1.7, 0.42, 0.07], "radius": 0.03, "color": "teal_dark", "material": "carpaint", "offset": [0, 0.93, 2.49]},
+			{"type": "box", "size": [1.7, 0.4, 0.06], "color": "teal_dark", "material": "carpaint", "offset": [0, 0.93, 2.49]},
 			{"type": "box", "size": [1.66, 0.03, 1.9], "color": "dark", "material": "plastic", "offset": [0, 0.8, 1.52]},
 			{"type": "rounded", "size": [1.86, 0.16, 0.14], "radius": 0.05, "color": "chrome", "material": "metal", "offset": [0, 0.52, 2.54]},
 			{"type": "wheel", "size": [0.26, 0.78, 0.78], "spokes": 6, "color": "silver", "offset": [-0.83, 0.39, -1.65], "mirror": true},

@@ -9,11 +9,11 @@ const MeshBatcher := preload("res://core/mesh_batcher.gd")
 const CREASE := 42.0
 const CREASE_FAR := 75.0
 ## The stand-in for afar: this few points round a skin, no sections nearer to each other
-## than this, and no part or mark smaller than these.
+## than this, no part smaller than this and no mark narrower, but for lamps and windows.
 const FAR_POINTS := 8
 const FAR_SECTIONS := 0.16
 const FAR_PART := 0.75       # m across
-const FAR_MARK := 0.045      # m²
+const FAR_MARK := 0.2
 const TYRE_POINTS := 14
 const ARCH_STEPS := 6
 ## Where a mark is seen from: [the axis it is projected along, the side it is put on
@@ -39,7 +39,10 @@ static func of_part(part: Dictionary, far := false) -> Array:
 		"loft":
 			faces = _loft(part, far)
 		"rounded":
-			faces = _triangles(Shapes.rounded_box(size, float(part.get("radius", 0.05))), Vector3.ONE, finish_of(part))
+			if far:
+				faces = _triangles(MeshBatcher.unit_arrays("box"), size, finish_of(part))
+			else:
+				faces = _triangles(Shapes.rounded_box(size, float(part.get("radius", 0.05))), Vector3.ONE, finish_of(part))
 		_:
 			faces = _triangles(MeshBatcher.unit_arrays(type), unit_scale(type, size), finish_of(part))
 	if far and type != "loft" and size.length() < FAR_PART:
@@ -179,7 +182,7 @@ static func _lift(ring: PackedVector3Array, height: float) -> PackedVector3Array
 static func _paint(faces: Array, mark: Dictionary, far: bool) -> Array:
 	var seen: Array = SEEN_FROM[String(mark.get("from", "side"))]
 	var shape := _outline(mark.get("shape", []))
-	if far and _area(shape) < FAR_MARK:
+	if far and not mark.has("role") and _narrowest(shape) < FAR_MARK:
 		return faces
 	var finish := finish_of(mark, String(mark.get("role", "")))
 	faces = _paint_shape(faces, shape, seen, mark.get("depth", []), finish)
@@ -208,6 +211,13 @@ static func _area(shape: PackedVector2Array) -> float:
 	for i in shape.size():
 		twice += shape[i].cross(shape[(i + 1) % shape.size()])
 	return twice * 0.5
+
+
+static func _narrowest(shape: PackedVector2Array) -> float:
+	var box := Rect2(shape[0], Vector2.ZERO)
+	for p in shape:
+		box = box.expand(p)
+	return minf(box.size.x, box.size.y)
 
 
 static func _paint_shape(faces: Array, shape: PackedVector2Array, seen: Array, depth: Array, finish: Array) -> Array:
