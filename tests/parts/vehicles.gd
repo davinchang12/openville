@@ -1,0 +1,190 @@
+extends RefCounted
+## What a vehicle looks like and what it takes to draw: the shapes of core/model_faces.gd,
+## the model Content.build_model() makes of them, and what reads its lamps, wheels and
+## windows.
+
+const ModelFaces := preload("res://core/model_faces.gd")
+const Shapes := preload("res://core/shapes.gd")
+const VehicleScript := preload("res://core/vehicle.gd")
+
+## The sizes the handling, the doors and every other check stand on: [the box's lowest and
+## highest corner, the first wheel, the last].
+const SIZES := {
+	"base.hatchback": [Vector3(-0.9, 0.0078, -2.04), Vector3(0.9, 1.45, 2.04), Vector3(-0.78, 0.31, -1.25), Vector3(0.78, 0.31, 1.25)],
+	"base.police_car": [Vector3(-0.92, 0.008, -2.235), Vector3(0.92, 1.67, 2.235), Vector3(-0.8, 0.32, -1.4), Vector3(0.8, 0.32, 1.4)],
+	"base.scooter": [Vector3(-0.35, 0.0058, -0.85), Vector3(0.35, 1.38, 0.85), Vector3(0, 0.23, -0.62), Vector3(0, 0.23, 0.62)],
+	"base.boat": [Vector3(-1.12, -0.3, -3.6), Vector3(1.12, 1.6666, 3.0)],
+	"bayport.taxi": [Vector3(-0.925, 0.008, -2.28), Vector3(0.925, 1.67, 2.28), Vector3(-0.8, 0.32, -1.4), Vector3(0.8, 0.32, 1.4)],
+	"jakarta.angkot": [Vector3(-0.91, 0.0078, -2.32), Vector3(0.91, 1.94, 2.0), Vector3(-0.8, 0.31, -1.5), Vector3(0.8, 0.31, 1.4)],
+}
+
+
+func run(t: Node) -> void:
+	_shapes(t)
+	_models(t)
+	await _on_the_road(t)
+
+
+func _shapes(t: Node) -> void:
+	var tube := {"type": "loft", "color": "red", "material": "carpaint", "corner": 0.4,
+			"sections": [[-2, 0.8, 0.7, 0.2, 1.0], [0, 0.9, 0.8, 0.2, 1.0], [2, 0.8, 0.7, 0.2, 1.0]]}
+	var whole := _area(ModelFaces.of_part(tube))
+	# A mark is cut out of the skin: nothing on top of it, nothing missing.
+	var marked := tube.duplicate(true)
+	marked["marks"] = [{"from": "side", "shape": [[-0.5, 0.45], [0.4, 0.45], [0.3, 0.75]], "color": "glass"},
+			{"from": "front", "shape": [[-0.3, 0.4], [0.3, 0.6]], "color": "dark"}]
+	var faces := ModelFaces.of_part(marked)
+	var glass := faces.filter(func(face: Array) -> bool: return face[2][0] == "glass")
+	var both_sides := [false, false]
+	for face in glass:
+		both_sides[0 if face[0][0].x < 0.0 else 1] = true
+		for p: Vector3 in face[0]:
+			if p.z < -0.501 or p.z > 0.401 or p.y < 0.449 or p.y > 0.751:
+				both_sides = [false, false]
+	t.check(absf(_area(faces) - whole) < whole * 0.001 and both_sides == [true, true] and absf(_area(glass) - 0.27) < 0.02,
+			"a window painted on a skin is cut into it, on both sides (%.3f m² of glass; %.2f m² of skin, %.2f before)" % [_area(glass), _area(faces), whole])
+	# A wheel arch is an opening: at the wheel nothing of the skin hangs below the arch.
+	var arched := tube.duplicate(true)
+	arched["arches"] = [[-1.0, 0.3, 0.4]]
+	var under := 0
+	for face in ModelFaces.of_part(arched):
+		var middle := Vector3.ZERO
+		for p: Vector3 in face[0]:
+			middle += p / face[0].size()
+		if Vector2(middle.z + 1.0, middle.y - 0.3).length() < 0.33 and middle.y > 0.3:
+			under += 1
+	t.check(under == 0, "a wheel arch is open (%d faces in it)" % under)
+	var inside_out := 0
+	for part in [marked, arched, {"type": "rounded", "size": [1, 1, 1], "radius": 0.2, "mirror": true, "offset": [1, 0, 0]}]:
+		inside_out += _inside_out(ModelFaces.of_part(part))
+	inside_out += _inside_out(ModelFaces.wheel({"size": [0.2, 0.6, 0.6], "spokes": 5}, true))
+	t.check(inside_out == 0, "every face looks the way its normals say (%d do not)" % inside_out)
+
+
+func _models(t: Node) -> void:
+	for id: String in Content.vehicles:
+		var def: Dictionary = Content.vehicles[id]
+		var clock := Time.get_ticks_usec()
+		var model := Content.build_model(def["model"])
+		var first := (Time.get_ticks_usec() - clock) / 1000.0
+		var close := _drawn(model, 5.0)
+		var afar := _drawn(model, 100.0)
+		t.check(close.x <= 3 and close.y <= 2700 and afar.x <= 2 and afar.y * 3 < close.y,
+				"%s is drawn in %d goes, %d triangles; from 100 m in %d, %d triangles (%.0f ms to make the first)" % [id, close.x, close.y, afar.x, afar.y, first])
+		if SIZES.has(id):
+			var box: AABB = model.get_meta("aabb")
+			var size: Array = SIZES[id]
+			var wheels: Array = [model.wheels[0]["center"], model.wheels[-1]["center"]] if not model.wheels.is_empty() else []
+			t.check(box.position.is_equal_approx(size[0]) and box.end.is_equal_approx(size[1]) and wheels == size.slice(2), "%s is as big as it was and stands on the same wheels (%s, %s)" % [id, box, wheels])
+		model.free()
+	# Its shape is its own: a second one shares the first one's meshes.
+	var one := Content.build_model(Content.vehicles["base.hatchback"]["model"])
+	var two := Content.build_model(Content.vehicles["base.hatchback"]["model"])
+	t.check(one.get_child(0).mesh == two.get_child(0).mesh, "two cars of a kind share their meshes")
+	# Items made of plain parts are drawn as before, one mesh to a material.
+	var bench := Content.build_model(Content.items["base.bench"]["model"])
+	t.check(bench.get_child_count() > 0 and bench.get_child_count() <= Content.items["base.bench"]["model"]["parts"].size() and bench.get_meta("aabb").size.y > 0.3, "a bench is drawn in %d goes" % bench.get_child_count())
+	for model in [one, two, bench]:
+		model.free()
+
+
+func _on_the_road(t: Node) -> void:
+	var main: Node = await t.world()
+	var side: int = int(main._driving_side())
+	var high := Vector3(26, 300, 26)
+	var car: Node3D = main.spawn_vehicle("base.hatchback", high, 0.0, "test:look", "navy")
+	car.set_physics_process(false)
+	await t.frames(2)
+	# Lamps: the brakes brighten the tail lamps, a signal lights its own side front and rear.
+	var lights: Node3D = car.lights
+	lights.braking = true
+	await _drawn_frame(t)
+	t.check(lights.brake_glow() >= lights.BRAKE_GLOW and car._model.brake_lamps.material_override.emission_energy_multiplier >= lights.BRAKE_GLOW, "braking lights up the tail lamps in the body")
+	lights.signal_dir = -1
+	var seen := AABB()
+	for i in 120:
+		await _drawn_frame(t)
+		if lights.signal_lit() == -1:
+			break
+	for lamp in lights._left:
+		seen = lamp.mesh.get_aabb() if not seen.has_volume() else seen.merge(lamp.mesh.get_aabb())
+	t.check(lights.signal_lit() == -1 and seen.end.x < 0.0 and seen.position.z < -1.7 and seen.end.z > 1.7, "the left signal is lamps on the left, front and rear (%s)" % seen)
+	# Wheels: up into the body with the springs, turning as the car rolls, the front ones into a bend.
+	var before: Transform3D = car._model.wheel_transform(0)
+	car._model.lift_wheel(0, 0.08)
+	t.check(absf(car._model.wheel_transform(0).origin.y - before.origin.y - 0.08) < 0.001, "a wheel pushed up by the road is drawn higher")
+	var camera := Camera3D.new()
+	main.add_child(camera)
+	camera.global_position = high + Vector3(0, 3, 8)
+	camera.make_current()
+	await _drawn_frame(t)
+	var spoke: Vector3 = car._model.wheel_transform(3).basis.y
+	for i in 10:
+		car.rotation.y += 0.02
+		car.global_position -= car.global_transform.basis.z * 0.15
+		await _drawn_frame(t)
+	var turned: float = spoke.angle_to(car._model.wheel_transform(3).basis.y)
+	var nose: Vector3 = car._model.wheel_transform(1).basis.x
+	t.check(absf(turned - absf(wrapf(1.5 / 0.31, -PI, PI))) < 0.1, "1.5 m on, a wheel has turned by as much (%.2f rad)" % turned)
+	t.check(nose.z < -0.1 and absf(car._model.wheel_transform(3).basis.x.z) < 0.001, "in a left-hand bend the front wheels point left, the rear ones straight on (%.2f)" % nose.z)
+	# The driver's window, broken: the hole is that window, on the side away from the kerb.
+	car.security.smash()
+	var hole: AABB = car.security._window.mesh.get_aabb()
+	t.check(car.security._window.visible and hole.get_center().x * side < -0.5 and hole.size.y > 0.25 and hole.position.y > 0.9 and hole.position.z > -1.0, "the broken window is the driver's (%s)" % hole)
+	# Burnt out, all of it is charred, its wheels too; repaired, it has its own colors back.
+	var was: Material = car._model.get_child(0).material_override
+	car.wrecked = true
+	car.damage._update_wear(0.0)
+	var drawn: Array = car._model.get_children().filter(func(n: Node) -> bool: return n is GeometryInstance3D)
+	var charred := drawn.filter(func(n: GeometryInstance3D) -> bool: return n.material_override == car.damage._charred()).size()
+	car.wrecked = false
+	car.damage.reset()
+	t.check(charred == drawn.size() and car._model.get_child(0).material_override == was, "a wreck is charred all over, and a repair undoes it (%d of %d)" % [charred, drawn.size()])
+	# Colors: by the key, always the same; and a car taken from traffic stays the color it was.
+	var def: Dictionary = Content.vehicles["base.hatchback"]
+	var colors := {}
+	for i in 40:
+		colors[Content.paint_for(def, "vehicle:%d" % i)] = true
+	t.check(colors.size() >= 5 and Content.paint_for(def, "vehicle:3") == Content.paint_for(def, "vehicle:3"), "parked cars come in %d colors, each always in its own" % colors.size())
+	var taken: Node3D = main.spawn_taken_vehicle("base.hatchback", high + Vector3(20, 0, 0), 0.0, "red")
+	var saved: Dictionary = main.build_save_data()["world"]["vehicles"][taken.key]
+	t.check(taken.paint == "red" and saved["paint"] == "red" and car.paint == "navy", "a car you took is saved in its color")
+	# The streets have more kinds of car than the dice pick from.
+	var kinds := {}
+	for i in 60:
+		kinds[Content.variant(main.region["traffic"], "base.hatchback", Vector3(i * 3.7, 0, 10))] = true
+	t.check(kinds.size() == 3 and Content.variant(main.region["traffic"], "bayport.taxi", Vector3.ZERO) == "bayport.taxi", "a hatchback on the streets may be another car (%s), a taxi is a taxi" % [kinds.keys()])
+	camera.queue_free()
+
+
+func _drawn_frame(t: Node) -> void:
+	await t.get_tree().process_frame
+	await t.get_tree().process_frame
+
+
+## What is drawn of a model seen from this far away: (draw calls, triangles).
+func _drawn(model: Node3D, from: float) -> Vector2i:
+	var out := Vector2i.ZERO
+	for node in model.get_children():
+		if not node is GeometryInstance3D or from < node.visibility_range_begin or from >= node.visibility_range_end:
+			continue
+		var mesh: Mesh = node.multimesh.mesh if node is MultiMeshInstance3D else node.mesh
+		out += Vector2i(mesh.get_surface_count(), mesh.surface_get_array_index_len(0) / 3 * (node.multimesh.instance_count if node is MultiMeshInstance3D else 1))
+	return out
+
+
+func _area(faces: Array) -> float:
+	var out := 0.0
+	for face in faces:
+		out += Shapes.outward(face[0]).length() * 0.5
+	return out
+
+
+func _inside_out(faces: Array) -> int:
+	var out := 0
+	for face in faces:
+		for normal: Vector3 in face[1]:
+			if normal.dot(Shapes.outward(face[0])) <= 0.0:
+				out += 1
+				break
+	return out

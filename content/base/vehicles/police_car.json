@@ -1,268 +1,6 @@
 {
 	"id": "base.police_car",
-	"name": {
-		"en": "Police car",
-		"id": "Mobil polisi"
-	},
-	"model": {
-		"parts": [
-			{
-				"type": "box",
-				"size": [
-					1.8,
-					0.62,
-					4.4
-				],
-				"color": "white",
-				"offset": [
-					0,
-					0.55,
-					0
-				],
-				"material": "metal"
-			},
-			{
-				"type": "box",
-				"size": [
-					1.6,
-					0.55,
-					2.2
-				],
-				"color": "glass",
-				"offset": [
-					0,
-					1.12,
-					0.1
-				]
-			},
-			{
-				"type": "box",
-				"size": [
-					1.62,
-					0.06,
-					2.0
-				],
-				"color": "white",
-				"offset": [
-					0,
-					1.42,
-					0.15
-				],
-				"material": "metal"
-			},
-			{
-				"type": "box",
-				"size": [
-					0.02,
-					0.3,
-					3.6
-				],
-				"color": "navy",
-				"offset": [
-					-0.91,
-					0.6,
-					0
-				],
-				"material": "paint"
-			},
-			{
-				"type": "box",
-				"size": [
-					0.02,
-					0.3,
-					3.6
-				],
-				"color": "navy",
-				"offset": [
-					0.91,
-					0.6,
-					0
-				],
-				"material": "paint"
-			},
-			{
-				"type": "cylinder",
-				"size": [
-					0.64,
-					0.22,
-					0.64
-				],
-				"color": "rubber",
-				"offset": [
-					-0.8,
-					0.32,
-					-1.4
-				],
-				"rot": [
-					0,
-					0,
-					90
-				]
-			},
-			{
-				"type": "cylinder",
-				"size": [
-					0.64,
-					0.22,
-					0.64
-				],
-				"color": "rubber",
-				"offset": [
-					0.8,
-					0.32,
-					-1.4
-				],
-				"rot": [
-					0,
-					0,
-					90
-				]
-			},
-			{
-				"type": "cylinder",
-				"size": [
-					0.64,
-					0.22,
-					0.64
-				],
-				"color": "rubber",
-				"offset": [
-					-0.8,
-					0.32,
-					1.4
-				],
-				"rot": [
-					0,
-					0,
-					90
-				]
-			},
-			{
-				"type": "cylinder",
-				"size": [
-					0.64,
-					0.22,
-					0.64
-				],
-				"color": "rubber",
-				"offset": [
-					0.8,
-					0.32,
-					1.4
-				],
-				"rot": [
-					0,
-					0,
-					90
-				]
-			},
-			{
-				"type": "box",
-				"size": [
-					0.35,
-					0.12,
-					0.05
-				],
-				"color": "headlight",
-				"offset": [
-					-0.6,
-					0.68,
-					-2.21
-				],
-				"material": "light"
-			},
-			{
-				"type": "box",
-				"size": [
-					0.35,
-					0.12,
-					0.05
-				],
-				"color": "headlight",
-				"offset": [
-					0.6,
-					0.68,
-					-2.21
-				],
-				"material": "light"
-			},
-			{
-				"type": "box",
-				"size": [
-					0.35,
-					0.12,
-					0.05
-				],
-				"color": "red",
-				"offset": [
-					-0.6,
-					0.72,
-					2.21
-				],
-				"material": "light"
-			},
-			{
-				"type": "box",
-				"size": [
-					0.35,
-					0.12,
-					0.05
-				],
-				"color": "red",
-				"offset": [
-					0.6,
-					0.72,
-					2.21
-				],
-				"material": "light"
-			},
-			{
-				"type": "box",
-				"size": [
-					1.1,
-					0.08,
-					0.3
-				],
-				"color": "dark",
-				"offset": [
-					0,
-					1.49,
-					0.15
-				],
-				"material": "metal"
-			},
-			{
-				"type": "box",
-				"size": [
-					0.5,
-					0.14,
-					0.26
-				],
-				"color": "red",
-				"offset": [
-					-0.28,
-					1.6,
-					0.15
-				],
-				"material": "light"
-			},
-			{
-				"type": "box",
-				"size": [
-					0.5,
-					0.14,
-					0.26
-				],
-				"color": "blue",
-				"offset": [
-					0.28,
-					1.6,
-					0.15
-				],
-				"material": "light"
-			}
-		]
-	},
+	"name": {"en": "Police car", "id": "Mobil polisi"},
 	"max_speed": 30,
 	"acceleration": 7.0,
 	"braking": 14,
@@ -279,10 +17,55 @@
 	"police": true,
 	"fuel_capacity": 60,
 	"fuel_per_km": 2.6,
-	"security": {
-		"locked": 1.0,
-		"alarm": 1.0,
-		"break_in_seconds": 2.0
-	},
-	"toughness": 1.4
+	"security": {"locked": 1.0, "alarm": 1.0, "break_in_seconds": 2.0},
+	"toughness": 1.4,
+	"model": {
+		"box": [[-0.92, 0.008, -2.235], [0.92, 1.67, 2.235]],
+		"parts": [
+			{"type": "loft", "color": "white", "material": "carpaint", "corner": 0.36, "points": 16, "open": true, "arches": [[-1.4, 0.32, 0.385], [1.4, 0.32, 0.385]],
+				"sections": [
+					[-2.19, 0.64, 0.62, 0.28, 0.66], [-2.15, 0.76, 0.74, 0.24, 0.76], [-2.02, 0.84, 0.81, 0.21, 0.82], [-1.6, 0.87, 0.84, 0.2, 0.89],
+					[-1.0, 0.885, 0.85, 0.2, 0.945], [0.0, 0.89, 0.855, 0.2, 0.97], [1.2, 0.89, 0.855, 0.2, 1.0], [1.8, 0.875, 0.84, 0.21, 1.01],
+					[2.1, 0.84, 0.8, 0.24, 0.99], [2.19, 0.78, 0.75, 0.27, 0.96], [2.23, 0.66, 0.64, 0.32, 0.9]
+				],
+				"marks": [
+					{"from": "front", "shape": [[-0.86, 0.22], [0.86, 0.36]], "color": "dark", "material": "plastic"},
+					{"from": "front", "shape": [[-0.4, 0.54], [0.4, 0.7]], "color": "dark", "material": "plastic"},
+					{"from": "front", "shape": [[0.46, 0.58], [0.86, 0.6], [0.86, 0.74], [0.46, 0.72]], "color": "headlight", "material": "light", "mirror": true, "role": "head_lamp", "depth": [-3, -1.95]},
+					{"from": "back", "shape": [[-0.86, 0.24], [0.86, 0.4]], "color": "dark", "material": "plastic"},
+					{"from": "back", "shape": [[0.52, 0.68], [0.88, 0.68], [0.88, 0.88], [0.56, 0.88]], "color": "red", "material": "light", "mirror": true, "role": "tail_lamp", "depth": [2.0, 3]},
+					{"from": "back", "shape": [[-0.2, 0.6], [0.2, 0.7]], "color": "chrome", "material": "plastic"},
+					{"from": "side", "shape": [[-1.5, 0.64], [-1.38, 0.8], [1.9, 0.8], [1.72, 0.64]], "color": "navy", "material": "carpaint"},
+					{"from": "side", "shape": [[-0.98, 0.42], [-0.9, 0.6], [0.98, 0.6], [0.98, 0.42]], "color": "navy", "material": "carpaint"},
+					{"from": "side", "shape": [[-0.74, 0.24], [-0.725, 0.94]], "color": "dark", "material": "plastic"},
+					{"from": "side", "shape": [[0.2, 0.24], [0.215, 0.95]], "color": "dark", "material": "plastic"},
+					{"from": "side", "shape": [[-0.02, 0.84], [0.13, 0.87]], "color": "dark", "material": "plastic"},
+					{"from": "side", "shape": [[0.82, 0.84], [0.97, 0.87]], "color": "dark", "material": "plastic"}
+				]},
+			{"type": "loft", "color": "white", "material": "carpaint", "corner": 0.32, "points": 16, "open": true,
+				"sections": [
+					[-1.08, 0.74, 0.72, 0.78, 0.91], [-0.72, 0.785, 0.69, 0.8, 1.15], [-0.34, 0.8, 0.64, 0.8, 1.38], [-0.12, 0.805, 0.63, 0.8, 1.43],
+					[0.35, 0.81, 0.625, 0.8, 1.45], [0.95, 0.805, 0.62, 0.8, 1.43], [1.22, 0.79, 0.625, 0.8, 1.35], [1.6, 0.75, 0.67, 0.8, 1.06],
+					[1.78, 0.71, 0.67, 0.8, 0.95]
+				],
+				"marks": [
+					{"from": "front", "shape": [[-0.7, 0.975], [0.7, 0.975], [0.59, 1.37], [-0.59, 1.37]], "color": "glass"},
+					{"from": "back", "shape": [[-0.65, 1.05], [0.65, 1.05], [0.57, 1.33], [-0.57, 1.33]], "color": "glass"},
+					{"from": "side", "shape": [[-0.79, 1.0], [-0.4, 1.32], [-0.06, 1.38], [0.15, 1.385], [0.15, 1.0]], "color": "glass", "role": "driver_window"},
+					{"from": "side", "shape": [[0.25, 1.0], [0.25, 1.385], [0.92, 1.36], [1.14, 1.29], [1.32, 1.1], [1.26, 1.0]], "color": "glass"}
+				]},
+			{"type": "wheel", "size": [0.22, 0.64, 0.64], "spokes": 0, "color": "metal", "offset": [-0.8, 0.32, -1.4], "mirror": true},
+			{"type": "wheel", "size": [0.22, 0.64, 0.64], "spokes": 0, "color": "metal", "offset": [-0.8, 0.32, 1.4], "mirror": true},
+			{"type": "box", "size": [1.26, 0.4, 3.7], "color": "dark", "offset": [0, 0.42, 0]},
+			{"type": "loft", "color": "white", "material": "carpaint", "corner": 0.6, "points": 8, "offset": [0.91, 1.04, -0.62], "mirror": true,
+				"sections": [
+					[-0.06, 0.05, 0.05, -0.03, 0.035], [0, 0.1, 0.1, -0.06, 0.065], [0.04, 0.1, 0.1, -0.06, 0.065]
+				]},
+			{"type": "box", "size": [0.05, 0.34, 0.05], "color": "dark", "material": "plastic", "offset": [0.3, 0.52, -2.2], "mirror": true},
+			{"type": "box", "size": [0.86, 0.05, 0.05], "color": "dark", "material": "plastic", "offset": [0, 0.66, -2.205]},
+			{"type": "box", "size": [1.1, 0.05, 0.24], "color": "dark", "material": "plastic", "offset": [0, 1.47, 0.15]},
+			{"type": "rounded", "size": [0.5, 0.13, 0.26], "radius": 0.05, "color": "red", "material": "light", "offset": [-0.28, 1.565, 0.15]},
+			{"type": "rounded", "size": [0.5, 0.13, 0.26], "radius": 0.05, "color": "blue", "material": "light", "offset": [0.28, 1.565, 0.15]}
+		]
+	}
 }

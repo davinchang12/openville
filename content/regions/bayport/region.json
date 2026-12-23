@@ -356,6 +356,14 @@
 			"bayport.taxi",
 			"base.hatchback"
 		],
+		"variants": {
+			"base.hatchback": [
+				"base.hatchback",
+				"base.hatchback",
+				"base.pickup",
+				"base.coupe"
+			]
+		},
 		"speed": [
 			7,
 			11

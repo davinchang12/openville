@@ -46,6 +46,7 @@ var _complain_cooldown := 0.0
 var _stunned := 0.0
 var _engine: AudioStreamPlayer3D
 var lights: Node3D
+var paint := ""  # (by where it set out from, as its driver is)
 
 ## Patrol cars: drive with traffic; while the player is wanted they chase by the shortest
 ## way along the lanes, out of town if that is where it leads (lights flashing, siren on,
@@ -144,10 +145,11 @@ func setup(p_traffic: Node, p_vehicle_id: String, p_def: Dictionary, lane: int, 
 	collision_mask = 0
 	# We place the car ourselves every frame; don't let physics sync overwrite it.
 	sync_to_physics = false
-	var model := Content.build_model(def.get("model", {}))
+	paint = Content.paint_for(def, str(pos))
+	var model := Content.build_model(def.get("model", {}), paint)
 	add_child(model)
 	lights = VehicleLights.new()
-	lights.setup(model, def)
+	lights.setup(model)
 	model.add_child(lights)
 	var bounds: AABB = model.get_meta("aabb")
 	_reach = VehicleStrike.reach(bounds)
@@ -306,7 +308,7 @@ func _leave_standing(world: Node) -> Node3D:
 	remove_from_group("interactable")
 	get_parent().remove_child(self)
 	queue_free()
-	var taken: Node3D = world.spawn_taken_vehicle(vehicle_id, spot.origin, spot.basis.get_euler().y)
+	var taken: Node3D = world.spawn_taken_vehicle(vehicle_id, spot.origin, spot.basis.get_euler().y, paint)
 	if taken and _glass and _glass.window_broken:
 		taken.security.set_window(true)  # (the window you broke to get at them)
 	return taken

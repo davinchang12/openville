@@ -1,0 +1,72 @@
+{
+	"id": "base.pickup",
+	"name": {"en": "Pickup", "id": "Mobil Pikap"},
+	"max_speed": 23,
+	"acceleration": 4.5,
+	"braking": 11,
+	"steering": 1.4,
+	"handling": {"weight_front": 0.58, "grip_front": 1.2, "grip_rear": 1.35, "drive_rear": 1, "peak_slip": 9, "slide_grip": 0.7, "handbrake_grip": 0.25},
+	"engine_pitch": 0.8,
+	"fuel_capacity": 70,
+	"fuel_per_km": 3.0,
+	"toughness": 1.3,
+	"security": {"locked": 0.6, "alarm": 0.3, "break_in_seconds": 1.5},
+	"seats": 4,
+	"rider_visible": false,
+	"engine_sound": "sounds/engine_car.wav",
+	"horn_sound": "sounds/horn_car.wav",
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors",
+	"paints": ["teal_dark", "white", "brick", "navy", "wall_grey", "dark"],
+	"model": {
+		"box": [[-0.98, 0.0078, -2.6], [0.98, 1.84, 2.6]],
+		"parts": [
+			{"type": "loft", "color": "teal_dark", "material": "carpaint", "corner": 0.3, "points": 16, "open": true, "arches": [[-1.65, 0.39, 0.47], [1.55, 0.39, 0.47]],
+				"sections": [
+					[-2.52, 0.7, 0.68, 0.46, 0.9], [-2.47, 0.84, 0.82, 0.4, 1.0], [-2.32, 0.91, 0.88, 0.36, 1.06], [-1.9, 0.935, 0.9, 0.35, 1.1],
+					[-1.0, 0.94, 0.9, 0.35, 1.14], [0.5, 0.94, 0.9, 0.35, 1.14], [0.56, 0.94, 0.9, 0.35, 0.8], [2.44, 0.93, 0.9, 0.36, 0.8],
+					[2.5, 0.9, 0.88, 0.4, 0.78]
+				],
+				"marks": [
+					{"from": "front", "shape": [[-0.9, 0.38], [0.9, 0.56]], "color": "chrome", "material": "metal", "depth": [-3, -2.2]},
+					{"from": "front", "shape": [[-0.52, 0.66], [0.52, 0.94]], "color": "dark", "material": "plastic"},
+					{"from": "front", "shape": [[-0.52, 0.785], [0.52, 0.815]], "color": "chrome", "material": "metal"},
+					{"from": "front", "shape": [[0.58, 0.72], [0.9, 0.72], [0.9, 0.94], [0.58, 0.94]], "color": "headlight", "material": "light", "mirror": true, "role": "head_lamp", "depth": [-3, -2.28]},
+					{"from": "front", "shape": [[-0.2, 0.43], [0.2, 0.52]], "color": "white", "material": "plastic"},
+					{"from": "side", "shape": [[-1.1, 0.4], [-1.085, 1.08]], "color": "dark", "material": "plastic"},
+					{"from": "side", "shape": [[-0.1, 0.4], [-0.085, 1.08]], "color": "dark", "material": "plastic"},
+					{"from": "side", "shape": [[-0.32, 0.93], [-0.16, 0.96]], "color": "chrome", "material": "metal"},
+					{"from": "side", "shape": [[0.32, 0.93], [0.48, 0.96]], "color": "chrome", "material": "metal"}
+				]},
+			{"type": "loft", "color": "teal_dark", "material": "carpaint", "corner": 0.3, "points": 16, "open": true,
+				"sections": [
+					[-1.38, 0.8, 0.78, 0.96, 1.08], [-1.0, 0.84, 0.75, 0.96, 1.36], [-0.68, 0.855, 0.69, 0.96, 1.66], [-0.45, 0.86, 0.68, 0.96, 1.8],
+					[-0.1, 0.865, 0.675, 0.96, 1.84], [0.3, 0.86, 0.68, 0.96, 1.82], [0.5, 0.85, 0.69, 0.96, 1.76], [0.58, 0.83, 0.74, 0.96, 1.3],
+					[0.6, 0.82, 0.78, 0.96, 1.1]
+				],
+				"marks": [
+					{"from": "front", "shape": [[-0.76, 1.17], [0.76, 1.17], [0.65, 1.71], [-0.65, 1.71]], "color": "glass"},
+					{"from": "back", "shape": [[-0.62, 1.22], [0.62, 1.22], [0.56, 1.66], [-0.56, 1.66]], "color": "glass"},
+					{"from": "side", "shape": [[-1.06, 1.185], [-0.66, 1.6], [-0.4, 1.7], [-0.14, 1.72], [-0.14, 1.185]], "color": "glass", "role": "driver_window"},
+					{"from": "side", "shape": [[-0.04, 1.185], [-0.04, 1.72], [0.28, 1.71], [0.44, 1.64], [0.46, 1.185]], "color": "glass"}
+				]},
+			{"type": "loft", "color": "teal_dark", "material": "carpaint", "corner": 0.4, "points": 10, "offset": [0.885, 0, 0], "mirror": true, "arches": [[1.55, 0.39, 0.47]],
+				"sections": [
+					[0.54, 0.05, 0.04, 0.68, 1.14], [0.6, 0.06, 0.045, 0.66, 1.15], [2.44, 0.06, 0.045, 0.66, 1.15], [2.53, 0.05, 0.04, 0.7, 1.12]
+				],
+				"marks": [
+					{"from": "back", "shape": [[-0.03, 0.86], [0.06, 0.86], [0.06, 1.1], [-0.03, 1.1]], "color": "red", "material": "light", "role": "tail_lamp"}
+				]},
+			{"type": "rounded", "size": [1.7, 0.42, 0.07], "radius": 0.03, "color": "teal_dark", "material": "carpaint", "offset": [0, 0.93, 2.49]},
+			{"type": "box", "size": [1.66, 0.03, 1.9], "color": "dark", "material": "plastic", "offset": [0, 0.8, 1.52]},
+			{"type": "rounded", "size": [1.86, 0.16, 0.14], "radius": 0.05, "color": "chrome", "material": "metal", "offset": [0, 0.52, 2.54]},
+			{"type": "wheel", "size": [0.26, 0.78, 0.78], "spokes": 6, "color": "silver", "offset": [-0.83, 0.39, -1.65], "mirror": true},
+			{"type": "wheel", "size": [0.26, 0.78, 0.78], "spokes": 6, "color": "silver", "offset": [-0.83, 0.39, 1.55], "mirror": true},
+			{"type": "box", "size": [1.24, 0.5, 4.4], "color": "dark", "offset": [0, 0.56, 0]},
+			{"type": "loft", "color": "dark", "material": "carpaint", "corner": 0.6, "points": 8, "offset": [1.0, 1.24, -0.92], "mirror": true,
+				"sections": [
+					[-0.075, 0.0625, 0.0625, -0.0375, 0.043750000000000004], [0, 0.125, 0.125, -0.075, 0.08125], [0.05, 0.125, 0.125, -0.075, 0.08125]
+				]}
+		]
+	}
+}

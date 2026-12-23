@@ -4556,7 +4556,7 @@ func _run() -> void:
 	var sus_parked := _first_vehicle("base.hatchback")
 	check(sus_parked.suspension.wheels.size() == 4 and _first_vehicle("base.scooter").suspension.wheels.size() == 2 and _first_vehicle("base.boat").suspension == null,
 			"wheels are found in the models: 4 on a car, 2 on a scooter, none on a boat")
-	check(_first_vehicle("base.scooter").suspension.wheels[0]["nodes"].size() == 2, "a scooter's hub moves with its tyre")
+	check(sus_parked._model.wheels.size() == 4 and _first_vehicle("base.scooter")._model.wheels.size() == 2, "and drawn as wheels, tyre and rim in one")
 	var sus_box_bottom: float = sus_parked._box_center.y - sus_parked._collider.shape.size.y * 0.5
 	check(absf(sus_box_bottom - 0.25) < 0.001, "the collision box hangs above the road, higher than a curb (%.2f m)" % sus_box_bottom)
 	# A parked car costs nothing, and one that is moved by hand comes down on its wheels.
