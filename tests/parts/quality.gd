@@ -108,6 +108,16 @@ func _the_streets(t: Node) -> void:
 	t.check(near.all(func(p: Node) -> bool: return out.has(p)), "and nobody near you has vanished (%d near)" % near.size())
 	t.check(world.traffic.settings["count"] < cars and int(world.region["traffic"]["count"]) == cars, "fewer cars are asked for (%d of %d), and the region's own number is not touched" % [world.traffic.settings["count"], cars])
 	t.check(not world._sun.shadow_enabled, "and nothing casts a shadow")
+	var simple_from := INF
+	var full_to := 0.0
+	var plants := 0
+	for thing: Node in world.terrain.find_children("*", "MultiMeshInstance3D", true, false):
+		plants += 1
+		if thing.visibility_range_begin > 0.0:
+			simple_from = minf(simple_from, thing.visibility_range_begin)
+		else:
+			full_to = maxf(full_to, thing.visibility_range_end)
+	t.check(plants > 0 and simple_from == full_to and full_to > 95.0, "even there a plant next to you is the full one, and one version ends where the other begins (%.0f and %.0f m)" % [full_to, simple_from])
 	world.quality.hold(4)
 	await t.frames(130)
 	t.check(_pedestrians(world).size() > out.size() or out.size() == all, "with room again they come back out (%d of %d)" % [_pedestrians(world).size(), all])

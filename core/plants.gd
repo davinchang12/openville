@@ -2,7 +2,7 @@ extends RefCounted
 ## What grows on the island: a broad tree, a palm and a mangrove, each as one mesh with one
 ## material, so a MultiMesh draws a whole patch of wood in one call. A tree's crown is a
 ## single skin round several lobes, not a heap of balls: every triangle is on the outside,
-## and the same crown can be made of 80 triangles or of 500.
+## and the same crown can be made of 80 triangles or of 300.
 ##
 ## A vertex's color is the plant's own color there (linear), and its alpha how far the wind
 ## moves it: 0 at the root, 1 at the tip of a leaf.
@@ -90,19 +90,19 @@ func _grow(kind: String, near: bool, fine: bool) -> void:
 				_stem([out * 1.5, out * 0.75 + Vector3(0, 1.1, 0), Vector3(0, 1.6, 0)] if near else [out * 1.5, Vector3(0, 1.6, 0)],
 						[0.07, 0.08, 0.1] if near else [0.09, 0.1], 3, BARK, 0.0, 0.05)
 			_stem([Vector3(0, 1.4, 0), Vector3(0.1, 2.9, 0)], [0.17, 0.1], 5 if near else 3, BARK, 0.05, 0.2)
-			_crown(MANGROVE_CROWN, Vector3(0.1, 3.4, 0), _frequency(near, fine), MANGROVE_LEAF)
+			_crown(MANGROVE_CROWN, Vector3(0.1, 3.4, 0), _frequency(near), MANGROVE_LEAF)
 		_:
 			_stem([Vector3.ZERO, Vector3(0.05, 0.5, 0), Vector3(0.12, 2.2, 0.05), Vector3(0, 4.2, 0)] if near else [Vector3.ZERO, Vector3(0, 4.2, 0)],
 					[0.36, 0.23, 0.18, 0.12] if near else [0.26, 0.14], 6 if near else 3, BARK, 0.0, 0.2)
 			if near:
 				_stem([Vector3(0.1, 2.0, 0), Vector3(1.0, 3.6, 0.4)], [0.12, 0.07], 4, BARK, 0.1, 0.2)
 				_stem([Vector3(0.1, 2.3, 0), Vector3(-0.9, 3.8, -0.5)], [0.11, 0.06], 4, BARK, 0.1, 0.2)
-			_crown(TREE_CROWN, Vector3(0, 5.2, 0), _frequency(near, fine), LEAF)
+			_crown(TREE_CROWN, Vector3(0, 5.2, 0), _frequency(near), LEAF)
 
 
 ## How finely a crown's skin is cut: 20 times its square in triangles.
-static func _frequency(near: bool, fine: bool) -> int:
-	return 2 if not near else (5 if fine else 4)
+static func _frequency(near: bool) -> int:
+	return 4 if near else 2
 
 
 ## A palm: a trunk that leans and curves, and two tiers of arching fronds, each a rib with

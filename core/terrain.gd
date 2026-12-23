@@ -14,6 +14,7 @@ extends Node3D
 
 const Tile := preload("res://core/terrain_tile.gd")
 const Plants := preload("res://core/plants.gd")
+const Quality := preload("res://core/quality.gd")
 
 const TILE := 256.0
 const FAR_CELLS := 16
@@ -28,8 +29,9 @@ const FAR_COARSER := {2: 5.0, 4: 16.0}
 const FAR_SKIRT := 12.0
 const NEAR_SKIRT := 2.0
 
-## Plants are drawn in full up to here (m), and then as simple shapes as far as they are drawn.
-const PLANTS_NEAR := 75.0
+## Plants are drawn in full up to here (m, from the middle of their square, which is 90 m
+## from its corners), and then as simple shapes as far as they are drawn.
+const PLANTS_NEAR := 120.0
 const PLANTS_FAR := 430.0
 
 ## Where there are no threads: how long a frame may work on a tile.
@@ -302,10 +304,12 @@ func _add_plants(node: Node3D, plants: Dictionary) -> void:
 			var near := _plant_instance(kind, square, true)
 			near.visibility_range_end = PLANTS_NEAR
 			near.visibility_range_end_margin = 5.0
+			near.set_meta(Quality.SWAPS_AT, PLANTS_NEAR)
 			node.add_child(near)
 			var far := _plant_instance(kind, square, false)
 			far.visibility_range_begin = PLANTS_NEAR
 			far.visibility_range_begin_margin = 5.0
+			far.set_meta(Quality.SWAPS_AT, PLANTS_NEAR)
 			far.visibility_range_end = PLANTS_FAR
 			far.visibility_range_end_margin = 10.0
 			far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

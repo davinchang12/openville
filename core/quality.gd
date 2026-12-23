@@ -272,6 +272,9 @@ func _notification(what: int) -> void:
 
 ## Everything with a visibility range, with the range it was made with as meta.
 const RANGED := &"seen_within"
+## Meta: a distance at which it is swapped for a simpler version whatever the step, because
+## any nearer you would see the simple one right in front of you.
+const SWAPS_AT := &"swaps_at"
 
 
 func _on_node_added(node: Node) -> void:
@@ -282,9 +285,10 @@ func _on_node_added(node: Node) -> void:
 func _set_range(thing: GeometryInstance3D) -> void:
 	var detail: float = STEPS[step]["detail"]
 	var made: Array = thing.get_meta(RANGED)
-	thing.visibility_range_begin = made[0] * detail
+	var kept: float = thing.get_meta(SWAPS_AT, -1.0)
+	thing.visibility_range_begin = made[0] * (1.0 if made[0] == kept else detail)
 	thing.visibility_range_begin_margin = made[1] * detail
-	thing.visibility_range_end = made[2] * detail
+	thing.visibility_range_end = made[2] * (1.0 if made[2] == kept else detail)
 	thing.visibility_range_end_margin = made[3] * detail
 
 

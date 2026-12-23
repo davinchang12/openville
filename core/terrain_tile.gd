@@ -7,8 +7,9 @@ extends RefCounted
 ## The sea is not see-through: ground this far under its surface is never drawn (m).
 const UNSEEN_DEPTH := 0.5
 const PLANT_SPACING := 9.0
-## Plants are drawn in squares, this many to a tile's side, so few are drawn that are not looked at.
-const PLANT_SQUARES := 4
+## Plants are drawn in squares, this many to a tile's side. Every square in sight is a draw
+## for each kind in it: smaller ones cost more draws than they save triangles.
+const PLANT_SQUARES := 2
 
 enum { HEIGHTS, POINTS, CELLS, PLANTS, DONE }
 
