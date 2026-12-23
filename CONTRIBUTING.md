@@ -48,7 +48,7 @@ Thanks for helping build the city! Most contributions are **content**: plain JSO
 | `license` | `CC-BY-4.0` or `CC0-1.0` |
 | `author` | Your name or GitHub handle |
 
-Models face **-Z** (the front of a vehicle or the customer side of a stall points to -Z). The engine renders materials in the semi-realistic style (grime, normal detail, reflections), so pick colors and materials, not textures.
+Models face **-Z** (the front of a vehicle or the customer side of a stall points to -Z). The engine renders materials in the semi-realistic style (grime, normal detail, reflections), so pick colors and materials, not textures. A part's `material` says what it is made of: `paint` (plaster), `lacquer` (shiny paint, what a part without a `material` gets), `concrete`, `asphalt`, `glass`, `window` (glass with a lit room behind it), `light`, `metal`, `plastic`, `wood`, `foliage`, `cloth`, `skin`, `rubber`, `dark`, `sign`.
 
 ### Tags (behaviours)
 

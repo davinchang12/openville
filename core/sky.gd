@@ -28,6 +28,8 @@ var stars := 0.0
 var cover := 0.0
 var haze := 0.0
 var flash := 0.0
+## How much brighter than its colors the sky you see is.
+var gain := 1.0
 
 ## The light and mirror images, for the Environment.
 var light := Sky.new()
@@ -65,7 +67,7 @@ func _process(_delta: float) -> void:
 
 
 func show_now() -> void:
-	for value in ["zenith", "horizon", "glow", "cloud_lit", "cloud_dark", "sun_dir", "moon_dir", "stars", "cover", "haze", "flash"]:
+	for value in ["zenith", "horizon", "glow", "cloud_lit", "cloud_dark", "sun_dir", "moon_dir", "stars", "cover", "haze", "flash", "gain"]:
 		_seen.set_shader_parameter(value, get(value))
 	var gives: Array[Color] = [zenith, horizon, glow, ground]
 	if not _given.is_empty() and _given_sun.angle_to(sun_dir) < LIGHT_TURN and _near(gives, _given):

@@ -108,7 +108,7 @@ func _weather(t: Node, main: Node) -> void:
 	var clock: Node = main.day_night
 	var weather: Node = main.weather
 	clock.set_time(12.0)
-	await t.frames(3)
+	await _drawn(t, 3)
 	var sun: float = clock.sun.light_energy
 	var blue: float = clock.sky.zenith.s
 	var clear_air: float = clock.environment.fog_density
@@ -116,16 +116,22 @@ func _weather(t: Node, main: Node) -> void:
 	weather._cloud = 1.0
 	weather._rain = 1.0
 	weather._fog = 0.5
-	await t.frames(3)
+	await _drawn(t, 3)
 	t.check(clock.sun.light_energy < sun * 0.5 and clock.sky.cover > 0.9 and clock.sky.zenith.s < blue * 0.5, "a storm hides the sun behind grey cloud")
 	t.check(clock.environment.fog_density > clear_air * 2.0, "and you see less far")
 	var grey: Color = clock.sky.zenith
-	await t.frames(30)
+	await _drawn(t, 30)
 	t.check(clock.sky.zenith.is_equal_approx(grey), "the clouds darken the sky once, not again every frame")
 	weather.forced = "clear"
 	weather._cloud = 0.0
 	weather._rain = 0.0
 	weather._fog = 0.0
+
+
+## The sky follows the picture's frames, and several steps of physics may pass in one.
+func _drawn(t: Node, count: int) -> void:
+	for i in count:
+		await t.get_tree().process_frame
 
 
 ## The sea knows how deep it is: nothing on land, more further out.

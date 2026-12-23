@@ -35,19 +35,19 @@ const MOON_UNTIL := 5.7
 # hour -> [zenith, horizon, the sky round the sun, light color, light energy,
 #          fill (what the sky and the walls around give the shadows), fill energy]
 const KEYS := [
-	[0.0, Color("0a1230"), Color("1e2c54"), Color("1e2c54"), Color("a9bdf0"), 0.24, Color("46568c"), 0.62],
-	[4.9, Color("0c1536"), Color("26335e"), Color("2c3562"), Color("a9bdf0"), 0.22, Color("46568c"), 0.62],
+	[0.0, Color("0a1230"), Color("2a3056"), Color("2a3056"), Color("a9bdf0"), 0.24, Color("5a6896"), 0.95],
+	[4.9, Color("0c1536"), Color("26335e"), Color("2c3562"), Color("a9bdf0"), 0.22, Color("5a6896"), 0.95],
 	[5.7, Color("24407c"), Color("c98a92"), Color("f0966e"), Color("ffa878"), 0.0, Color("7b7fa6"), 0.7],
 	[6.6, Color("3a6db4"), Color("f0bda2"), Color("ffcf94"), Color("ffc392"), 1.2, Color("b3b2bf"), 0.8],
-	[8.3, Color("2e74c6"), Color("bcdcec"), Color("fff0d2"), Color("fff0da"), 2.1, Color("cfd3d6"), 0.92],
-	[12.5, Color("2369bf"), Color("bfe0ee"), Color("fff8ea"), Color("fff8ec"), 2.35, Color("d3d6d8"), 0.95],
-	[16.0, Color("2a6cbe"), Color("cde0e6"), Color("ffeccb"), Color("fff0d4"), 2.3, Color("d6d3cc"), 0.92],
+	[8.3, Color("2470c8"), Color("a8d4ec"), Color("fff0d2"), Color("fff0da"), 2.1, Color("cfd3d6"), 0.92],
+	[12.5, Color("1b64c2"), Color("a6d6f0"), Color("fff8ea"), Color("fff8ec"), 2.35, Color("d3d6d8"), 0.95],
+	[16.0, Color("2268c0"), Color("b8d9e8"), Color("ffeccb"), Color("fff0d4"), 2.3, Color("d6d3cc"), 0.92],
 	[17.4, Color("3b68a8"), Color("efcda6"), Color("ffc983"), Color("ffd29c"), 2.1, Color("cdbdb0"), 0.85],
 	[18.3, Color("3b4f8e"), Color("f3a184"), Color("ffa258"), Color("ffa566"), 1.3, Color("a893a4"), 0.78],
 	[18.8, Color("2b3a78"), Color("dc7788"), Color("ff8450"), Color("ff8a58"), 0.0, Color("8a7fa6"), 0.72],
-	[19.6, Color("152150"), Color("644c82"), Color("a05a80"), Color("a9bdf0"), 0.16, Color("5a5f96"), 0.66],
-	[20.6, Color("0a1230"), Color("1e2c54"), Color("1e2c54"), Color("a9bdf0"), 0.24, Color("46568c"), 0.62],
-	[24.0, Color("0a1230"), Color("1e2c54"), Color("1e2c54"), Color("a9bdf0"), 0.24, Color("46568c"), 0.62],
+	[19.6, Color("152150"), Color("644c82"), Color("a05a80"), Color("a9bdf0"), 0.16, Color("666a98"), 0.85],
+	[20.6, Color("0a1230"), Color("2a3056"), Color("2a3056"), Color("a9bdf0"), 0.24, Color("5a6896"), 0.95],
+	[24.0, Color("0a1230"), Color("2a3056"), Color("2a3056"), Color("a9bdf0"), 0.24, Color("5a6896"), 0.95],
 ]
 
 
@@ -124,6 +124,7 @@ func apply() -> void:
 	environment.ambient_light_color = k[5]
 	environment.ambient_light_energy = k[6]
 	var bright := clampf(sun.light_energy / 2.3, 0.0, 1.0)
+	sky.gain = 1.0 + bright * 0.6
 	# Sunlit streets and sand throw warm light back up.
 	sky.ground = (k[5] as Color).darkened(0.45).lerp(Color("c9ab86"), bright * 0.7)
 	sky.cloud_lit = (k[1] as Color).lerp(k[3], 0.6).lightened(bright * 0.5)

@@ -15,6 +15,7 @@ uniform float stars = 0.0;
 uniform float cover = 0.0;  // 0 a few clouds, 1 none of the blue left
 uniform float haze = 0.0;
 uniform float flash = 0.0;
+uniform float gain = 1.0;  // how much brighter than its colors the sky is
 uniform sampler2D clouds : filter_linear_mipmap, repeat_enable;
 
 varying vec3 way;
@@ -72,6 +73,6 @@ void fragment() {
 	sky += vec3(0.75, 0.8, 1.0) * flash * (0.25 + hidden * 0.5);
 	// A touch of grain: a smooth sky shows steps on an 8-bit screen.
 	sky *= 1.0 + (fract(sin(dot(FRAGCOORD.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.022;
-	ALBEDO = sky;
+	ALBEDO = sky * gain;
 	ALPHA = 1.0;
 }

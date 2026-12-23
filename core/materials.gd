@@ -259,7 +259,7 @@ func _light(m: StandardMaterial3D) -> void:
 ## The grain every surface shares. Red: fine grain. Green: wide soft marks. Blue: cracks.
 func _grain() -> Texture2D:
 	if not _textures.has("grain"):
-		var fine := _noise(7, 0.11, 4).get_data()
+		var fine := _fine().get_data()
 		var wide := _noise(8, 0.022, 4).get_data()
 		var cracks := _noise(9, 0.02, 3, FastNoiseLite.FRACTAL_RIDGED).get_data()
 		var mixed := PackedByteArray()
@@ -275,9 +275,16 @@ func _grain() -> Texture2D:
 	return _textures["grain"]
 
 
+func _fine() -> Image:
+	if not _textures.has("fine"):
+		_textures["fine"] = _noise(7, 0.11, 4)
+	return _textures["fine"].duplicate()
+
+
+## The same grain as a normal map.
 func _relief() -> Texture2D:
 	if not _textures.has("relief"):
-		var image := _noise(7, 0.11, 4)
+		var image := _fine()
 		image.bump_map_to_normal_map(5.0)
 		_textures["relief"] = _tiled(image)
 	return _textures["relief"]
