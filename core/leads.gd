@@ -26,6 +26,7 @@ const Crimes := preload("res://core/crimes.gd")
 const SaveFile := preload("res://core/save_file.gd")
 const Places := preload("res://core/places.gd")
 const Around := preload("res://core/around.gd")
+const Humanoid := preload("res://core/humanoid.gd")
 const Flight := preload("res://core/lead_flight.gd")
 const LeadCard := preload("res://core/lead_card.gd")
 
@@ -86,8 +87,11 @@ var _button_held := -1.0
 func setup(p_world: Node) -> void:
 	world = p_world
 	card = LeadCard.new()
-	world.hud._root.add_child(card)
-	world.hud._root.move_child(card, 0)  # (under the phone and everything else)
+	card.room = world.hud._root
+	var under := CanvasLayer.new()  # (under everything else, and there while the rest is put away for a flight)
+	under.layer = 0
+	add_child(under)
+	under.add_child(card)
 	flight = Flight.new()
 	flight.setup(world)
 	add_child(flight)
@@ -216,7 +220,7 @@ func _taking_up(id: String, state: Dictionary) -> Array[Callable]:
 		_take_errand_off()
 		GameState.over = ""
 		GameState.hat = ""
-		_be(id)
+		_be(id, false)  # (what they have on comes with "clothes")
 		GameState.stats_from_dict(state.get("stats", {})))
 	for name_: String in OWN:
 		out.append(func() -> void: _system(name_).restore(systems.get(name_, {})))
@@ -240,9 +244,9 @@ func _taking_up(id: String, state: Dictionary) -> Array[Callable]:
 
 
 ## Their body, and what they can do that the other cannot.
-func _be(id: String) -> void:
+func _be(id: String, dressed := true) -> void:
 	var look: Dictionary = Content.people.get(id, {}).get("look", {"shirt": "blue", "pants": "denim", "skin": "skin_tan"})
-	world.player.body().become(look["shirt"], look["pants"], look["skin"], defs().get(id, {}).get("build", {}))
+	world.player.body().become(look["shirt"], look["pants"], look["skin"], defs().get(id, {}).get("build", {}), dressed)
 	_system("skills").take_up(StringName(defs().get(id, {}).get("ability", "slow")))
 
 
@@ -483,13 +487,17 @@ func hide_car(car: Node3D, away: bool) -> void:
 ## What they look like, for a body, a seat (core/model.gd `sit`) or a stand-in.
 func look_of(id: String) -> Dictionary:
 	var how: Dictionary = (Content.people.get(id, {}).get("look", {}) as Dictionary).duplicate()
-	var clothes := _system("clothes")
+	how["build"] = defs().get(id, {}).get("build", {})
+	how["dress"] = _dress_of(id).merged({"motifs": _system("clothes")._sheet})
+	return how
+
+
+## What they have on, in the terms of core/humanoid.gd.
+func _dress_of(id: String) -> Dictionary:
 	var kept: Dictionary = others.get(id, {}).get("systems", {}).get("clothes", {})
 	var start: Dictionary = defs().get(id, {}).get("wears", Clothes.START)
 	var ink := {"left_arm": 0, "right_arm": 0, "back": 0, "neck": 0}
-	how["build"] = defs().get(id, {}).get("build", {})
-	how["dress"] = Clothes.look(kept.get("worn", start), kept.get("hair", defs().get(id, {}).get("hair", Clothes.HAIR)), ink.merged(kept.get("ink", {}), true)).merged({"motifs": clothes._sheet})
-	return how
+	return Clothes.look(kept.get("worn", start), kept.get("hair", defs().get(id, {}).get("hair", Clothes.HAIR)), ink.merged(kept.get("ink", {}), true))
 
 
 ## Somebody you are not, as a person of the street. (Before it is added to the tree they are
@@ -857,6 +865,7 @@ func _go_over_to(id: String) -> void:
 	steps.append_array(_taking_up(id, state))
 	steps.append(func() -> void: _arrive(id, here))
 	flight.at_the_top = steps
+	card.get_ready(id, _doing(here))
 	flight.landed = func() -> void:
 		player.body().set_pose("stand" if player.vehicle == null else player.vehicle.sitting())
 		card.show_who(id, _doing(here))
@@ -1086,6 +1095,8 @@ func begin(kept: Dictionary) -> void:
 			var state: Variant = SaveFile.fitting(theirs.get(id, {}), SHAPE)
 			others[id] = beginning(id).merged(state if state != null else {}, true)
 	_be(GameState.who)
+	for id: String in others:
+		Humanoid.make_ready(defs()[id].get("build", {}), _dress_of(id))
 	changed.emit()
 
 

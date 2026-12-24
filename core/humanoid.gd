@@ -226,9 +226,17 @@ func _put_on(how: Dictionary) -> void:
 		_paint.set_shader_parameter(color, how["colors"][color])
 
 
+## The mesh of somebody who will be needed (their `build` and what `dress` takes), made now
+## and kept: it is a lot of work for the middle of a game.
+static func make_ready(p_build: Dictionary, how: Dictionary) -> void:
+	if p_build.has("woman"):
+		Body.of(p_build["woman"], how["legs"], how["sleeves"], false, how["head"], how.get("more", {}))
+
+
 ## Somebody else in the same place: their skin and their build, in the skeleton that is there,
 ## so that whatever hangs on it (a weapon, a lamp) stays. Their clothes come with `dress`.
-func become(p_shirt: String, p_pants: String, p_skin: String, p_build := {}) -> void:
+## `dressed`: as before until then; otherwise `dress` follows at once.
+func become(p_shirt: String, p_pants: String, p_skin: String, p_build := {}, dressed := true) -> void:
 	configure(p_shirt, p_pants, p_skin)
 	build = p_build
 	if _pelvis == null:
@@ -242,7 +250,8 @@ func become(p_shirt: String, p_pants: String, p_skin: String, p_build := {}) -> 
 	_pelvis.scale = Vector3.ONE * _size
 	_by_nature.merge({"woman": woman, "weight": weight}, true)
 	_paint.set_shader_parameter(&"skin_color", Content.color(skin))
-	dress(_dressed)
+	if dressed:
+		dress(_dressed)
 	set_pose(pose)
 	settle()
 
