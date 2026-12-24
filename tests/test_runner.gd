@@ -5235,10 +5235,10 @@ func _run() -> void:
 		await get_tree().physics_frame
 		ro_closest = minf(ro_closest, ro_traffic.global_position.distance_to(player.global_position))
 	check(ro_traffic.speed < 0.5 and ro_closest > 3.5 and GameState.health == GameState.MAX_HEALTH, "traffic that sees you 18 m ahead stops short of you (%.1f m away, %.1f m/s), and you are unhurt (%.0f)" % [ro_closest, ro_traffic.speed, GameState.health])
-	# It has lost patience (or you stepped out too close): 9 m/s, 5 m away.
+	# It has lost patience (or you stepped out too close): 9 m/s, 2.8 m from its nose.
 	ro_traffic._impatient = 3.0
 	ro_traffic.speed = 9.0
-	player.global_position = ro_traffic.global_position + ro_ahead * 5.0 + Vector3(0, 0.1, 0)
+	player.global_position = ro_traffic.global_position + ro_ahead * (ro_traffic._front + 2.8) + Vector3(0, 0.1, 0)
 	player.velocity = Vector3.ZERO
 	var ro_after := -1.0
 	var ro_at_hit := -1.0
