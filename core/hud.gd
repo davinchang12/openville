@@ -386,15 +386,25 @@ func show_subtitle(speaker: String, text: String) -> void:
 
 
 func show_notice(text: String) -> void:
-	_notice_text.text = text
-	# As wide as it is, and what is wider than the screen has room for goes on underneath.
 	var room := minf(NOTICE, _root.size.x - _notice.position.x - 48.0)
-	var wide := _notice_text.get_theme_font("font").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, _notice_text.get_theme_font_size("font_size")).x
-	_notice_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if wide > room else TextServer.AUTOWRAP_OFF
-	_notice_text.custom_minimum_size.x = room if wide > room else 0.0
-	_notice_text.size = Vector2(room, 0.0)
+	_notice_text.text = _in_lines(text, _notice_text.get_theme_font("font"), _notice_text.get_theme_font_size("font_size"), room)
 	_notice.reset_size()
 	_notice_time = maxf(2.5, text.length() * 0.05)
+
+
+## What is wider than there is room for goes on underneath. (A label that wraps by itself does
+## not know how high it is until the next picture, and the card round it would be too high.)
+static func _in_lines(text: String, font: Font, font_size: int, room: float) -> String:
+	var lines := PackedStringArray()
+	var line := ""
+	for word in text.split(" "):
+		var longer := word if line == "" else line + " " + word
+		if line != "" and font.get_string_size(longer, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > room:
+			lines.append(line)
+			longer = word
+		line = longer
+	lines.append(line)
+	return "\n".join(lines)
 
 
 ## m/s -> "42 mph" / "68 km/h".
