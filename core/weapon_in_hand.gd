@@ -146,7 +146,7 @@ func follow(delta: float) -> void:
 
 
 func _along() -> Basis:
-	if Content.weapons[held]["hold"] == "throw":
+	if Content.weapons.get(held, {}).get("hold", "") == "throw":
 		return HANGING.rotated(Vector3.RIGHT, PI).rotated(Vector3.UP, atan2(-_way.x, -_way.z))  # (its neck up)
 	return Basis.looking_at(_way, Vector3.UP if absf(_way.y) < 0.98 else Vector3.BACK) * Basis(Vector3.RIGHT, KICK.y * _kick)
 
