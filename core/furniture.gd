@@ -357,9 +357,12 @@ static func _goods(m: RoomMesh, of: String, wide: float, at: Vector3, high: floa
 
 
 static func _shoe(m: RoomMesh, at: Vector3, color: Color) -> void:
-	m.box(Vector3(0.08, 0.03, 0.25), at + Vector3(0, 0.015, 0), WHITE)
-	m.ball(Vector3(0.09, 0.1, 0.17), at + Vector3(0, 0.05, -0.045), color)
-	m.ball(Vector3(0.09, 0.15, 0.12), at + Vector3(0, 0.065, 0.06), color)
+	m.hard(Vector3(0.08, 0.03, 0.25), at + Vector3(0, 0.015, 0), WHITE)
+	# (Not the balls of the bigger things: there are a hundred of these on a wall.)
+	for part: Array in [[Vector3(0.09, 0.07, 0.17), -0.045], [Vector3(0.09, 0.12, 0.12), 0.06]]:
+		m.push(Transform3D(Basis.from_scale(part[0]), at + Vector3(0, 0.03, part[1])))
+		m.turned([[0.0, 0.5], [0.55, 0.44], [1.0, 0.16]], Vector3.ZERO, color, RoomMesh.PLAIN, 0.0, 7)
+		m.pop()
 
 
 ## Shelves back to back down the middle of a shop, along z. "long", "of".

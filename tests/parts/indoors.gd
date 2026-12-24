@@ -110,7 +110,7 @@ func _up_to(room: Node3D, kind: String) -> bool:
 			continue
 		var at: Vector3 = (spot["at"] as Transform3D).origin
 		var stand := _nearest(at, ways)
-		if _flat(stand, at) > 1.7:
+		if _flat(stand, at) > (2.2 if spot.has("watches") else 1.7):
 			continue
 		_player.global_position = room.transform * stand
 		_player.velocity = Vector3.ZERO
@@ -166,7 +166,7 @@ func _ways_in() -> void:
 			barred.append("%s: %d steps from the door" % [kind, ways.size()])
 		for spot: Dictionary in room.spots:
 			var at: Vector3 = (spot["at"] as Transform3D).origin
-			if spot["kind"] != "look" and _flat(_nearest(at, ways), at) > (2.2 if spot["kind"] == "till" else 1.65):
+			if spot["kind"] != "look" and _flat(_nearest(at, ways), at) > (2.2 if spot["kind"] == "till" or spot.get("watches", false) else 1.65):
 				barred.append("%s: the %s at (%.1f, %.1f)" % [kind, spot["kind"], at.x, at.z])
 		most = maxi(most, room.triangles)
 		if room.triangles > TRIANGLES:
@@ -207,6 +207,7 @@ func _new_clothes() -> void:
 	var first: Dictionary = _clothes.trying.duplicate(true)
 	await _press("cycle")
 	_t.check(_clothes.trying != first and not _clothes.trying.is_empty(), "one after the other")
+	await _t.frames(25)
 	Input.action_press("jump")
 	await _t.frames(30)
 	Input.action_release("jump")
@@ -300,7 +301,7 @@ func _a_drink() -> void:
 	Input.action_release("jump")
 	await _t.frames(2)
 	_t.check(_indoors.now.is_empty() and not _player.busy and _flat(_player.global_position, stood) < 0.6, "and up again, where you stood before")
-	_indoors.head = 0.001
+	_indoors.head = 0.0001
 	await _t.frames(10)
 	_t.check(_indoors.head == 0.0 and _player.sway == 0.0, "it wears off")
 

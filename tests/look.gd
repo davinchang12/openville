@@ -913,7 +913,8 @@ func _street_life() -> void:
 		var one := _at_a(scenarios, place)
 		if one:
 			await _wait(30)
-			await _where_they_are("life_" + place, one.global_position, 5.5)
+			if is_instance_valid(one):  # (they may have had enough of it)
+				await _where_they_are("life_" + place, one.global_position, 5.5)
 	# A car on fire, those who film it, and who comes to put it out.
 	var car: Node3D = get_tree().get_nodes_in_group("vehicle").filter(func(v: Node) -> bool: return v.vehicle_id == "base.hatchback")[0]
 	await _go(car.global_position + Vector3(20, 0, 0))

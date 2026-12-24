@@ -51,8 +51,11 @@ func _process(delta: float) -> void:
 
 
 func _look(eye: Vector3) -> void:
+	var you: Vector3 = _world.player.global_position
 	for n in places.size():
-		var off := eye.distance_to(places[n]["facade"].origin)
+		# (From you as from the camera: that may still be on its way to where you were put.)
+		var door: Vector3 = places[n]["facade"].origin
+		var off := minf(eye.distance_to(door), you.distance_to(door))
 		if not _rooms.has(n):
 			if off < NEAR:
 				_begin(n)

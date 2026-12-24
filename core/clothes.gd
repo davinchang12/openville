@@ -102,9 +102,9 @@ func take_off(part: String) -> void:
 	dress()
 
 
-## More in your wardrobe than shirts?
+## More in your wardrobe than plain shirts?
 func has_choice() -> bool:
-	return owned.size() > 3
+	return owned.any(func(one: String) -> bool: return not one in START.values() and not one.begins_with(PLAIN_TOP + ":"))
 
 
 func _tell() -> void:

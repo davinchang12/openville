@@ -17,7 +17,7 @@ const CityPlan := preload("res://core/city_plan.gd")
 const LOOK := 0.1
 ## How near a thing has to be (m), and how much more what you face counts.
 const REACH := 1.75
-const REACH_OVER := 2.3  # a counter
+const REACH_OVER := 2.3  # a counter, or a seat in the middle of a row
 const FACING := 0.7
 ## You stay down at least this long: the key that brought you in is still held (s).
 const AT_LEAST := 0.35
@@ -174,7 +174,7 @@ func _nearest(room: Node3D, at: Vector3) -> Dictionary:
 		var where: Transform3D = room.transform * (one["at"] as Transform3D)
 		var off := (where.origin - at) * Vector3(1, 0, 1)
 		var far := off.length()
-		if far > (REACH_OVER if one["kind"] == "till" else REACH) or not _useful(room, one):
+		if far > (REACH_OVER if one["kind"] == "till" or one.get("watches", false) else REACH) or not _useful(room, one):
 			continue
 		var score := far - FACING * (ahead.dot(off / far) if far > 0.2 else 1.0)
 		if score < least:
