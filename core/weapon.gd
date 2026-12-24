@@ -111,10 +111,19 @@ func fill(spare: int) -> int:
 
 ## How far a shot may stray from where it is aimed (radians, half the cone): between its
 ## two figures for a steady aim and for one on the run or from the hip, and the burst's.
+## A shot goes by what the ones before it did, not by what it does itself.
 func spread(steady: float) -> float:
+	return _apart(steady, _bloom_then if _since == 0.0 else bloom)
+
+
+## The same of someone who is not you: they do not hold it that still, and their own shot
+## goes as wide as its kick.
+func spread_of_theirs(steady: float) -> float:
+	return _apart(steady, bloom)
+
+
+func _apart(steady: float, wide: float) -> float:
 	var ends: Array = def.get("spread", [0.0, 0.0])
-	# (A shot goes by what the ones before it did, not by what it does itself.)
-	var wide := _bloom_then if _since == 0.0 else bloom
 	return deg_to_rad(lerpf(float(ends[1]), float(ends[0]), clampf(steady, 0.0, 1.0)) + wide)
 
 
