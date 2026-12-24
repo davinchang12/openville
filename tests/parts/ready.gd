@@ -72,6 +72,22 @@ func _in_the_world(t: Node) -> void:
 	var missing: Array = ready._kinds().filter(func(id: String) -> bool: return not Content._recipes.has([Content.vehicles[id]["model"], ""]))
 	t.check(missing.is_empty() and ready._kinds().size() > 10, "a while into the game every kind of vehicle here is ready before it comes by (%d kinds, %d frames; not: %s)" % [ready._kinds().size(), frames, missing])
 
+	var known := {}
+	for material in ShaderWarmth._of_a_city():
+		known[ShaderWarmth._look(material)] = true
+	main.city.settle(main.player.global_position)
+	var unknown := {}
+	var surfaces := 0
+	for one: MeshInstance3D in main.city.find_children("*", "MeshInstance3D", true, false):
+		if one.get_parent() is RigidBody3D or not one.mesh:
+			continue
+		for i in one.mesh.get_surface_count():
+			var material := one.mesh.surface_get_material(i)
+			surfaces += 1
+			if material and not known.has(ShaderWarmth._look(material)):
+				unknown[material.shader.resource_path if material is ShaderMaterial else str(ShaderWarmth._look(material))] = one.get_parent().name
+	t.check(surfaces > 50 and unknown.is_empty(), "what a city's blocks are drawn with is known before they stand (%d surfaces; not: %s)" % [surfaces, unknown])
+
 	var warmth := ShaderWarmth.new()
 	main.add_child(warmth)
 	warmth.setup(main)

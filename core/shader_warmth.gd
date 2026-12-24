@@ -149,8 +149,19 @@ static func _looks(world: Node) -> Array[Array]:
 	for material in _kept:
 		for many in [false, true]:
 			found[[_look(material), many]] = [material, many]
+	for material in _of_a_city():
+		found[[_look(material), false]] = [material, false]
 	var out: Array[Array] = []
 	out.assign(found.values())
+	return out
+
+
+## What the blocks of a city are drawn with (core/city_block.gd, core/city_far.gd): hardly
+## any of them stands yet when the title opens.
+static func _of_a_city() -> Array[Material]:
+	var out: Array[Material] = [Materials.face_material(), Materials.face_material(true), Materials.signal_material(), Materials.street_material()]
+	for kind: String in Materials.SURFACES.keys() + Materials.GLOWING + ["lacquer", "asphalt"]:
+		out.append(Materials.kind_material(kind))
 	return out
 
 
