@@ -97,6 +97,7 @@ func _run() -> void:
 		await _buttons()
 	if part in [0, 2]:
 		await _poses()
+		await _moves()
 		await _places()
 		await _screens()
 	if part in [0, 4]:
@@ -218,6 +219,210 @@ func _poses() -> void:
 			body.free()
 
 
+## The body on its way over, up and down things, under water, and out of its own eyes. (A base
+## from before it could has none of them.)
+func _moves() -> void:
+	if _main.get("systems") == null or not _main.systems.has("climbing"):
+		return
+	_main.day_night.set_time(16.0)
+	await _stages()
+	await _on_the_way()
+	await _under_water()
+	await _own_eyes()
+
+
+## The moments of each move, from the side and from the front.
+func _stages() -> void:
+	var place := STUDIO + Vector3(120, 0, -60)
+	_block(place - Vector3(0, 0.1, 0), Vector3(40, 0.2, 20))
+	var row := [["vault", 0.0], ["vault", 0.45], ["vault", 0.78], ["mantle", 0.0], ["mantle", 0.35], ["mantle", 0.6], ["mantle", 0.8], ["climb", 0.0], ["climb", 0.5],
+		["slide", 0.0], ["roll", 0.25], ["roll", 0.6], ["leap", 0.0], ["leap", 1.0], ["choke", 0.0], ["swim", 0.0], ["swim", 2.1], ["swim", 2.1]]
+	for turn in 2:
+		var bodies: Array[Node3D] = []
+		for i in row.size():
+			var body := Humanoid.new()
+			body.configure(["red", "blue", "mustard"][i % 3], ["denim", "dark"][i % 2], ["skin_light", "skin_tan", "skin_dark"][i % 3])
+			_main.add_child(body)
+			bodies.append(body)
+			body.global_position = place + Vector3((i % 9 - 4) * 1.45, 0, i / 9 * 6.0)
+			body.rotation.y = PI * 0.5 if turn == 0 else 0.5
+			body.set_pose(row[i][0])
+			if row[i][0] == "swim":
+				for step in 100 + i * 14:
+					body.swim_under(row[i][1], 1.0 / 60.0, 0.0)
+			elif row[i][0] == "choke":
+				body.settle()
+				for step in 60:
+					body.animate(0.0, 1.0 / 60.0)
+			else:
+				body.stage(row[i][1])
+		for n in 2:
+			var middle := place + Vector3(0, 0.95, n * 6.0)
+			await _shot("moves_%s_%d" % [["side", "front"][turn], n + 1], middle + Vector3(0, 0.25, -5.6 if n == 0 else -4.6), middle, 62 if n == 0 else 72)
+		for body in bodies:
+			body.free()
+
+
+func _block(at: Vector3, size: Vector3, color := "sidewalk") -> void:
+	var body := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	body.add_child(shape)
+	var drawn := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	drawn.mesh = mesh
+	drawn.material_override = Content.material(color, "concrete")
+	body.add_child(drawn)
+	_main.add_child(body)
+	body.global_position = at
+
+
+## North as far as that, or as long as that should take.
+func _run_to(z: float) -> void:
+	for i in 240:
+		if _main.player.global_position.z <= z:
+			return
+		await _wait(1)
+
+
+## The player, held still in the middle of what they do while the picture is taken.
+func _still(shot_name: String, from: Vector3, at: Vector3, fov := 45.0) -> void:
+	var player: Node3D = _main.player
+	player.process_mode = Node.PROCESS_MODE_DISABLED
+	await _shot(shot_name, player.global_position + from, player.global_position + at, fov)
+	player.process_mode = Node.PROCESS_MODE_INHERIT
+
+
+## Really done, by the keys that do it: over a wall at a run, up on a ledge, up a ladder, and
+## under a bar on the ground.
+func _on_the_way() -> void:
+	var place := STUDIO + Vector3(-120, 0, -160)
+	var player: CharacterBody3D = _main.player
+	_block(place + Vector3(0, -0.5, 0), Vector3(40, 1, 90))
+	_block(place + Vector3(0, 0.45, 20), Vector3(5, 0.9, 0.3), "brick")
+	_block(place + Vector3(0, 1.55, -4), Vector3(5, 3.1, 4), "brick")
+	_block(place + Vector3(12, 2.5, -4), Vector3(5, 5, 4), "brick")
+	_main.add_child(load("res://core/ladder.gd").build(place + Vector3(12, 0, -2), place + Vector3(12, 5, -2), Vector3(0, 0, 1)))
+	player.visible = true
+	_main.camera_rig.yaw = 0.0
+	player.get_up()
+	player.global_position = place + Vector3(0, 0.05, 28)
+	Input.action_press("move_forward")
+	Input.action_press("run")
+	await _run_to(place.z + 21.7)
+	Input.action_press("jump")
+	for n in 3:
+		await _run_to(place.z + [20.45, 19.85, 19.2][n])
+		Input.action_release("jump")
+		await _still("vault_%d" % (n + 1), Vector3(-4.2, 1.5, 1.0), Vector3(0, 0.8, 0))
+	await _run_to(place.z + 12.0)
+	player.crouch()
+	await _wait(12)
+	await _still("slide", Vector3(-3.4, 1.0, -1.6), Vector3(0, 0.5, 0))
+	# Up to a ledge 3.1 m high: a jump, the hands on its edge, and on.
+	player.get_up()
+	player.global_position = place + Vector3(0, 0.05, -1.2)
+	Input.action_release("run")
+	await _wait(10)
+	Input.action_press("jump")
+	for i in 60:
+		await _wait(1)
+		if player.busy:
+			break
+	Input.action_release("jump")
+	Input.action_release("move_forward")
+	await _wait(25)
+	await _still("hanging", Vector3(-3.2, 1.6, 2.4), Vector3(0, 1.2, 0))
+	await _still("hanging_side", Vector3(-3.6, 1.6, 0.2), Vector3(0, 1.3, 0))
+	Input.action_press("move_forward")
+	for i in 90:
+		await _wait(1)
+		if player.global_position.y - place.y > 2.2:
+			break
+	await _still("climbing_up", Vector3(-3.6, 1.6, 0.6), Vector3(0, 0.9, 0))
+	Input.action_release("move_forward")
+	await _wait(70)
+	player.global_position = place + Vector3(12, 0.05, -1.3)
+	Input.action_press("move_forward")
+	await _wait(75)
+	await _still("ladder", Vector3(-3.2, 1.6, 2.0), Vector3(0, 1.0, 0))
+	Input.action_release("move_forward")
+	player.get_up()
+	player.global_position = Vector3(3, 0.1, 26)
+	await _wait(10)
+
+
+## Down at the wreck, as the player sees it and from where its shape can be seen.
+func _under_water() -> void:
+	var sea: Node3D = _main.systems["sea_floor"]
+	if sea.spot == Vector3.INF:
+		return
+	var player: Node3D = _main.player
+	_main.day_night.set_time(13.0)
+	_main.terrain.build_near_now(sea.spot)
+	player.get_up()
+	player.global_position = sea.spot + Vector3(7.0, 3.0, 9.0)
+	_main.camera_rig.yaw = atan2(7.0, 9.0)
+	_main.camera_rig.pitch = -0.2
+	Input.action_press("crouch")
+	Input.action_press("move_forward")
+	await _wait(70)
+	_main.systems["diving"].breath = 12.0
+	await _screen("diving_wreck")
+	await _wait(60)
+	await _screen("diving_closer")
+	Input.action_release("move_forward")
+	Input.action_release("crouch")
+	# (The sea's own look goes with the camera in use, which `_shot` makes its own.)
+	await _shot("diving_reef", sea.spot + Vector3(-9, 4.0, 10), sea.spot + Vector3(0, 0.8, 0), 70)
+	await _shot("diving_up", sea.spot + Vector3(6, 1.5, 6), sea.spot + Vector3(0, 9.0, -2), 75)
+	player.get_up()
+	player.global_position = Vector3(3, 0.1, 26)
+	_main.day_night.set_time(16.0)
+	await _wait(30)
+
+
+## On foot and at the wheel, and the four sides the camera at the wheel cuts between.
+func _own_eyes() -> void:
+	var player: Node3D = _main.player
+	var rig: Node3D = _main.camera_rig
+	player.global_position = Vector3(3, 0.1, 40)
+	player.set_facing(0.0)
+	rig.yaw = 0.0
+	rig.pitch = -0.1
+	rig.views[false] = 2
+	await _screen("first_on_foot")
+	rig.pitch = -1.0
+	await _screen("first_looking_down")
+	rig.views[false] = 0
+	rig.pitch = -0.12
+	for id: String in ["base.hatchback", "base.pickup"]:
+		var car: Node3D = _main.spawn_vehicle(id, Vector3(-3, 0.1, 44), 0.0, "look:" + id)
+		if car == null:
+			continue
+		await _wait(20)
+		player.enter_vehicle(car)
+		rig.views[true] = 2
+		await _screen("first_at_the_wheel_%s" % id.get_slice(".", 1))
+		if id == "base.hatchback":
+			rig.yaw += 0.9
+			rig._mouse_idle = -10.0
+			await _screen("first_looking_aside")
+			rig._mouse_idle = 10.0
+			Input.action_press("look_behind")
+			await _screen("looking_behind")
+			Input.action_release("look_behind")
+			rig.views[true] = 3
+			for n in 4:
+				rig._filming = n * rig.SHOT_SECONDS + 1.0
+				await _screen("cinematic_%d" % (n + 1))
+		rig.views[true] = 0
+		player.exit_vehicle()
+		car.queue_free()
+		await _wait(5)
 ## Weapons: each by itself, one of each class in hand from the side, worn, aimed in the
 ## street as you see it, someone armed behind a car, the store, and what fire looks like.
 func _weapons() -> void:

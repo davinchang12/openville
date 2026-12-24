@@ -230,10 +230,14 @@ func _sail(delta: float, forward: Vector3) -> void:
 	_model.rotation.z = sin(_bob_time * 0.9) * 0.03
 
 
-## 1 on a dry road, less in the wet (see Weather.grip()).
+## What a practised driver gets out of the same tyres (core/skills.gd).
+var skill := 1.0
+
+
+## 1 on a dry road, less in the wet (see Weather.grip()), a little more in good hands.
 func _road_grip() -> float:
 	var weather := get_tree().get_first_node_in_group("weather")
-	return weather.grip() if weather else 1.0
+	return (weather.grip() if weather else 1.0) * skill
 
 
 ## Rides on the wheels: finds the ground where the vehicle is about to be and sets the

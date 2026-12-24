@@ -1,0 +1,235 @@
+extends Node
+## What there is of a car from its driver's seat: a dashboard with two dials, a wheel that
+## turns with your hands on it, the pillars, doors, seats and the roof, and the bonnet ahead.
+## A car's model is a shell made to be seen from outside, closed where the seats would be;
+## while the camera is in the driver's head it is out of that camera's sight, and this is
+## there instead. It is measured from the shell, so it fits whatever car it is.
+
+const HANDS := 0.16  # m: the wheel's radius
+const FULL_LOCK := 1.9  # radians the wheel turns to either side
+## The layer the car's own model is on while it is seen from inside (it still casts its
+## shadow and the light is still on it).
+const OUTSIDE := 1 << 18
+
+var _world: Node
+var _car: Node3D
+var _inside: Node3D
+var _wheel: Node3D
+var _needles: Array[Node3D] = []
+
+
+func setup(world: Node) -> void:
+	_world = world
+	var button := {"action": "view", "icon": "view", "at": Vector2(-30, 88), "size": 46.0, "above": true, "rank": 7}
+	world.touch.buttons.append(button.merged({"wheel": button}))
+
+
+## Where a driver's eyes are in that vehicle (its own space).
+static func eyes(car: Node3D, side: float) -> Vector3:
+	var seat := Content.vec3(car.def.get("seat", [0, 0, 0]))
+	if car.def.get("rider_visible", false):
+		return seat + Vector3(0.0, 1.5, -0.16)
+	var shell := _shell(car.def)
+	return Vector3(-side * shell["half"] * 0.46, minf(shell["roof"] - minf(0.24, (shell["roof"] - shell["sill"]) * 0.5), shell["sill"] + 0.34), shell["front"] + 0.32)
+
+
+## The cabin of a car as its model has it: where the windscreen starts ("nose") and meets the
+## roof ("front"), where the roof ends ("back"), how high the roof and the sill of the windows
+## are, and how wide it is inside at the sill and at the roof (half).
+static func _shell(def: Dictionary) -> Dictionary:
+	var cabin := {}
+	for part: Dictionary in def.get("model", {}).get("parts", []):
+		if part.get("type", "") == "loft" and not part.has("offset") and (cabin.is_empty() or _top(part) > _top(cabin)):
+			cabin = part
+	if cabin.is_empty():
+		return {"nose": -0.9, "front": -0.2, "back": 1.2, "roof": 1.4, "sill": 0.95, "half": 0.75, "top_half": 0.6}
+	var sections: Array = cabin["sections"]
+	var roof := _top(cabin)
+	var front: float = sections[0][0]
+	var back: float = sections[-1][0]
+	var half := 0.0
+	var top_half := 0.0
+	for section: Array in sections:
+		half = maxf(half, section[1])
+		if section[4] > roof - 0.1:
+			if top_half == 0.0:
+				front = section[0]
+			back = section[0]
+			top_half = maxf(top_half, section[2])
+	return {"nose": sections[0][0], "front": front, "back": back, "roof": roof, "sill": float(sections[0][4]) + 0.02, "half": half, "top_half": top_half}
+
+
+static func _top(part: Dictionary) -> float:
+	var high := 0.0
+	for section: Array in part["sections"]:
+		high = maxf(high, section[4])
+	return high
+
+
+func _process(delta: float) -> void:
+	var rig: Node3D = _world.camera_rig
+	var car: Node3D = _world.player.vehicle
+	if car and (not rig.in_first() or car.def.get("rider_visible", false)):
+		car = null
+	if car != _car or (car and not is_instance_valid(_inside)):
+		if is_instance_valid(_inside):
+			_inside.queue_free()
+		_inside = null
+		if is_instance_valid(_car):
+			_show_outside(_car, true)
+		_car = car
+		if car:
+			_fit(car)
+			_show_outside(car, false)
+	if car == null:
+		return
+	var turn := Input.get_axis("move_right", "move_left") * FULL_LOCK
+	_wheel.rotation.z = lerpf(_wheel.rotation.z, turn, minf(1.0, 7.0 * delta))
+	_needles[0].rotation.z = deg_to_rad(lerpf(130.0, -130.0, clampf(absf(car.speed) / 55.0, 0.0, 1.0)))
+	_needles[1].rotation.z = deg_to_rad(lerpf(130.0, -130.0, car.fuel / car.fuel_capacity if car.fuel_capacity > 0.0 else 1.0))
+
+
+func _show_outside(car: Node3D, on: bool) -> void:
+	for part: GeometryInstance3D in car.get_node("Model").find_children("*", "GeometryInstance3D", true, false):
+		part.layers = 1 if on else OUTSIDE
+	var camera: Camera3D = _world.camera_rig._camera
+	camera.set_cull_mask_value(19, on)
+
+
+## The car's own bodywork before the windscreen and behind the cabin, and its mirrors: what
+## of it is seen from inside. The lofts are cut off at `front` and `back`.
+static func _ends(def: Dictionary, front: float, back: float) -> Array:
+	var out := []
+	for part: Dictionary in def.get("model", {}).get("parts", []):
+		if part.get("type", "") != "loft":
+			continue
+		if part.has("offset"):
+			out.append(part)
+			continue
+		for ahead: bool in [true, false]:
+			var cut := front if ahead else back
+			var kept := []
+			var before: Array = []
+			for section: Array in part["sections"]:
+				if not before.is_empty() and (before[0] < cut) != (section[0] < cut):
+					var share := inverse_lerp(before[0], section[0], cut)
+					kept.append(range(section.size()).map(func(i: int) -> float: return lerpf(before[i], section[i], share)))
+				if (section[0] < cut) == ahead:
+					kept.append(section)
+				before = section
+			if kept.size() < 2 or part["sections"][0][0] > front - 0.2:  # (or: the cabin itself)
+				continue
+			var end := part.duplicate()
+			end["sections"] = kept
+			if part.has("arches"):
+				end["arches"] = part["arches"].filter(func(arch: Array) -> bool: return (arch[0] < cut) == ahead)
+			out.append(end)
+	return out
+
+
+func _fit(car: Node3D) -> void:
+	var side: float = _world._driving_side()
+	var eye := eyes(car, side)
+	var shell := _shell(car.def)
+	var sill: float = shell["sill"]
+	var nose: float = shell["nose"]
+	var front: float = shell["front"]
+	var back: float = shell["back"]
+	var roof: float = shell["roof"]
+	var half: float = shell["half"]
+	var top_half: float = shell["top_half"]
+	_inside = Node3D.new()
+	_inside.name = "Cockpit"
+	car.add_child(_inside)
+	# The dashboard comes back from the foot of the windscreen to an arm's length.
+	var dash_end := eye.z - 0.5
+	var dash_from := minf(nose + 0.1, dash_end - 0.24)
+	var along := dash_end - dash_from
+	var parts := [
+		{"type": "rounded", "size": [half * 2.0 - 0.06, 0.16, along], "radius": 0.05, "offset": [0, sill - 0.12, dash_from + along * 0.5], "color": "dark", "material": "plastic"},
+		{"type": "rounded", "size": [half * 2.0 - 0.1, 0.3, 0.12], "radius": 0.05, "offset": [0, sill - 0.3, dash_end - 0.1], "color": "dark", "material": "plastic"},
+		{"type": "rounded", "size": [0.34, 0.1, 0.14], "radius": 0.04, "offset": [eye.x, sill - 0.02, dash_end - 0.06], "color": "dark", "material": "plastic"},
+		{"type": "box", "size": [0.2, 0.1, 0.01], "offset": [0, sill - 0.24, dash_end - 0.035], "color": "teal_dark", "material": "plastic"},
+		{"type": "rounded", "size": [0.2, 0.06, 0.02], "radius": 0.01, "offset": [0, roof - 0.1, front + 0.1], "color": "silver", "material": "metal"},
+		{"type": "rounded", "size": [top_half * 2.0, 0.05, back - front + 0.1], "radius": 0.02, "offset": [0, roof - 0.035, (front + back) * 0.5], "color": "wall_grey", "material": "cloth"},
+	]
+	for x: float in [-1.0, 1.0]:
+		parts.append({"type": "rounded", "size": [0.1, 0.42, back - nose - 0.2], "radius": 0.03, "offset": [x * (half - 0.05), sill - 0.2, (nose + back) * 0.5 + 0.1], "color": "dark", "material": "plastic"})
+	# A floor, and a seat beside the driver's; behind them a bench where there is room.
+	parts.append({"type": "box", "size": [half * 2.0, 0.04, back - nose], "offset": [0, sill - 0.62, (nose + back) * 0.5], "color": "dark", "material": "cloth"})
+	parts.append({"type": "rounded", "size": [0.48, 0.18, 0.5], "radius": 0.07, "offset": [-eye.x, sill - 0.45, eye.z - 0.02], "color": "wall_grey", "material": "cloth"})
+	parts.append({"type": "rounded", "size": [0.48, 0.66, 0.16], "radius": 0.07, "offset": [-eye.x, sill - 0.08, eye.z + 0.3], "rot": [-14, 0, 0], "color": "wall_grey", "material": "cloth"})
+	parts.append({"type": "rounded", "size": [0.26, 0.18, 0.1], "radius": 0.045, "offset": [-eye.x, sill + 0.34, eye.z + 0.41], "rot": [-14, 0, 0], "color": "wall_grey", "material": "cloth"})
+	if back - eye.z > 1.1:
+		parts.append({"type": "rounded", "size": [half * 1.7, 0.6, 0.18], "radius": 0.07, "offset": [0, sill - 0.12, back - 0.45], "rot": [-14, 0, 0], "color": "wall_grey", "material": "cloth"})
+	_inside.add_child(Content.build_model({"parts": parts}))
+	var ends := _ends(car.def, nose + 0.14, back)
+	if not ends.is_empty():
+		_inside.add_child(Content.build_model({"parts": ends}, car.paint))
+	for x: float in [-1.0, 1.0]:
+		var inner := x * (half - 0.05)
+		var over := x * (top_half - 0.03)
+		_bar(Vector3(inner, sill - 0.03, nose + 0.06), Vector3(over, roof - 0.04, front + 0.02), 0.045)
+		_bar(Vector3(inner, sill - 0.03, eye.z + 0.28), Vector3(over, roof - 0.04, eye.z + 0.32), 0.07)
+		_bar(Vector3(inner, sill - 0.03, back + 0.3), Vector3(over, roof - 0.04, back), 0.07)
+		_bar(Vector3(over, roof - 0.045, front), Vector3(over, roof - 0.045, back), 0.05)
+	_needles.clear()
+	for i in 2:
+		_needles.append(_dial(Vector3(eye.x + (i - 0.5) * 0.15, sill - 0.015, dash_end + 0.012), 0.055))
+	_wheel = Node3D.new()
+	_wheel.position = Vector3(eye.x, minf(sill - 0.1, eye.y - 0.27), dash_end + 0.06)
+	_wheel.rotation = Vector3(deg_to_rad(-22.0), 0.0, 0.0)
+	_inside.add_child(_wheel)
+	_build_wheel()
+
+
+## Round, seen from the driver's side, with a needle that turns about its middle.
+func _dial(at: Vector3, radius: float) -> Node3D:
+	var face := MeshInstance3D.new()
+	face.mesh = Content.unit_mesh("cylinder")
+	face.material_override = Content.material("wall_white", "plastic")
+	face.transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5) * Basis.from_scale(Vector3(radius * 2.0, 0.006, radius * 2.0)), at)
+	_inside.add_child(face)
+	var needle := Node3D.new()
+	needle.position = at + Vector3(0, 0, 0.006)
+	_inside.add_child(needle)
+	var hand := MeshInstance3D.new()
+	hand.mesh = Content.unit_mesh("box")
+	hand.material_override = Content.material("red", "plastic")
+	hand.transform = Transform3D(Basis.from_scale(Vector3(0.006, radius * 0.85, 0.003)), Vector3(0, radius * 0.4, 0))
+	needle.add_child(hand)
+	return needle
+
+
+func _bar(from: Vector3, to: Vector3, thick: float) -> void:
+	var bar := MeshInstance3D.new()
+	bar.mesh = Content.unit_mesh("box")
+	bar.material_override = Content.material("dark", "plastic")
+	var way := to - from
+	bar.transform = Transform3D(Basis.looking_at(way, Vector3.UP if absf(way.normalized().y) < 0.95 else Vector3.FORWARD) * Basis.from_scale(Vector3(thick, thick, way.length())), (from + to) * 0.5)
+	_inside.add_child(bar)
+
+
+## The wheel, and the driver's own hands and sleeves on it at a quarter to three.
+func _build_wheel() -> void:
+	var rim := MeshInstance3D.new()
+	var ring := TorusMesh.new()
+	ring.inner_radius = HANDS - 0.014
+	ring.outer_radius = HANDS + 0.014
+	ring.rings = 32
+	ring.ring_segments = 10
+	rim.mesh = ring
+	rim.material_override = Content.material("rubber", "plastic")
+	rim.rotation.x = PI * 0.5
+	_wheel.add_child(rim)
+	var body: Node3D = _world.player.body()
+	var parts := [
+		{"type": "rounded", "size": [HANDS * 2.0, 0.035, 0.016], "radius": 0.007, "color": "dark", "material": "plastic"},
+		{"type": "rounded", "size": [0.035, HANDS, 0.016], "radius": 0.007, "offset": [0, -HANDS * 0.5, 0], "color": "dark", "material": "plastic"},
+		{"type": "rounded", "size": [0.11, 0.09, 0.035], "radius": 0.015, "offset": [0, 0, 0.004], "color": "dark", "material": "plastic"},
+	]
+	for x: float in [-1.0, 1.0]:
+		parts.append({"type": "rounded", "size": [0.055, 0.095, 0.06], "radius": 0.025, "offset": [x * (HANDS + 0.008), 0.0, 0.012], "color": body.skin, "material": "skin"})
+		parts.append({"type": "rounded", "size": [0.07, 0.024, 0.026], "radius": 0.011, "offset": [x * (HANDS - 0.02), 0.045, 0.026], "rot": [0, 0, x * 25.0], "color": body.skin, "material": "skin"})
+		parts.append({"type": "cylinder", "size": [0.062, 0.26, 0.062], "offset": [x * (HANDS + 0.035), -0.115, 0.1], "rot": [48, 0, x * 14.0], "color": body.skin, "material": "skin"})
+	_wheel.add_child(Content.build_model({"parts": parts}))

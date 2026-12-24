@@ -69,7 +69,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## Against whatever is in reach. False: nothing is that would do.
 func take() -> bool:
-	if player.vehicle or player.swimming or player.thrown or not player.getting_in.is_empty() or not player.is_on_floor():
+	if player.vehicle or player.swimming or player.thrown or player.busy or player.sliding > 0.0 or player.rolling > 0.0 or not player.getting_in.is_empty() or not player.is_on_floor():
 		return false
 	var found := _found()
 	if found.is_empty():
@@ -83,9 +83,21 @@ func take() -> bool:
 
 
 func leave() -> void:
+	if not covered():
+		return
 	out = Vector3.ZERO
-	player._model.low = false
+	player.stand_up()
 	player._model.heading = 0.0
+
+
+## The body is busy with something else.
+func let_go() -> void:
+	leave()
+
+
+## What is asked of a mover that is only a way of walking (see Player.busy).
+func leaves_hands_free() -> bool:
+	return true
 
 
 ## What there is to get behind: ahead of you first, then where the camera looks, then to
@@ -178,7 +190,10 @@ func move_player(_player: Node3D, delta: float) -> bool:
 	var moves := _along() * (go + (_stepped - before) / delta) + out * clampf(off * 10.0, -3.0, 3.0)
 	player.velocity = Vector3(moves.x, -2.0 if player.is_on_floor() else player.velocity.y - player.GRAVITY * delta, moves.z)
 	player._move(delta)
-	model.low = not tall() and not aims
+	if not tall() and not aims:
+		player.crouching = true
+	else:
+		player.stand_up()
 	# Facing what you aim at, or with the back to it; the legs go where you go.
 	var faces: float = world.camera_rig.yaw if player.aiming else atan2(-out.x, -out.z)
 	model.rotation.y = lerp_angle(model.rotation.y, faces, minf(1.0, (18.0 if player.aiming else 14.0) * delta))

@@ -79,7 +79,7 @@ core/
   house.gd         someone else's home: its locked front door, forced the way a car is got into (a crime), and the burglar alarm some have
   mesh_batcher.gd  merges static parts into one mesh per block
   day_night.gd     sun, sky, light colors, window and street light glow
-  humanoid.gd      a person's body: how they look (from their clothes and skin), poses, walking, swimming, carrying
+  humanoid.gd      a person's body: how they look (from their clothes and skin), poses, walking, swimming, carrying, and the stages of a climb, a vault, a roll
   body_mesh.gd     the skin of a body, one mesh for everyone dressed alike, bent by a skeleton; person.gdshader paints it
   body_motion.gd   how a body stands, walks and runs: tables worked out once, from the feet up
   world_item.gd    behaviour for every item, driven by tags
@@ -131,7 +131,17 @@ core/
   crimes.gd        what is a crime, as a table: its heat, from how far it is reported and heard
   description.gd   someone as seen from outside (shirt, on foot or in which vehicle, which way): what an officer sees, and what the police know
   person.gd        everyone on foot who is not you: one script, a role each (pedestrian, officer, clerk) that is data: how they start out and what they may do after what; a clerk has a place of their own, behind a till; a driver is data on their car until they get out
-  camera_rig.gd    third-person camera
+  camera_rig.gd    the camera: styles (behind, aim, first person, cinematic) and the views one key goes through
+  cockpit.gd       a car from its driver's seat, measured from its shell and there only while the camera is in it
+  systems.gd       what the world runs besides itself, by name: `setup(world)`, and `save()`/`restore()` where there is something to keep
+  climbing.gd      over, up and down things, found by rays against the shapes there are: vault, climb, hang, ladders
+  ladder.gd        a ladder: `Ladder.build(bottom, top, out)`
+  stealth.gd       how far you are heard, how well seen when crouched, the whistle, the takedown from behind
+  diving.gd        under water: breath, swimming where you look, how it looks and sounds down there
+  sea_bed.gd       the sea floor round a diver, which the ground's own tiles leave out
+  sea_floor.gd     the wreck off the pier with its crates, coral and fish
+  skills.gd        what you get better at by doing it, and the seconds that go slowly
+  radio.gd         the stations, the dial and the hosts; songs from content/radio, fetched when first tuned to on the web
   hud.gd           minimal HUD: money corner, subtitles, notices, controls card
   input_setup.gd   input actions (keyboard + gamepad); gameplay never reads raw keys
 content/           all data (see CONTRIBUTING.md)

@@ -212,10 +212,13 @@ func sees(cop: Node3D, where: Vector3) -> bool:
 	var to := where - cop.global_position
 	to.y = 0.0
 	var gap := to.length()
-	if gap < NEAR:
+	# (Someone creeping about is harder to notice: core/stealth.gd.)
+	var quiet: Node = world.systems.get("stealth") if world else null
+	var noticed: Vector2 = quiet.noticed(where, NEAR) if quiet else Vector2(NEAR, 1.0)
+	if gap < noticed.x:
 		return true
 	var view := cone(cop)
-	if gap > view.y:
+	if gap > view.y * noticed.y:
 		return false
 	var forward := -cop.global_transform.basis.z
 	forward.y = 0.0

@@ -1845,6 +1845,10 @@ func _run() -> void:
 	var near_differ := 0
 	var near_blocked := 0
 	var near_asks := 0
+	# (You stand before one of them, so that it is not left to luck whether anyone is.)
+	var near_stood: Vector3 = player.global_position
+	var near_car: Node3D = _main.traffic.cars()[0]
+	player.global_position = near_car.global_position - near_car.global_basis.z * (6.0 + near_car.speed * 0.8) + Vector3.UP * 0.1
 	for i in 240:
 		await get_tree().physics_frame
 		var near_cars: Array[Node] = _main.traffic.cars() + highway.cars()
@@ -1853,6 +1857,8 @@ func _run() -> void:
 			near_asks += 1
 			near_blocked += 1 if near_truth else 0
 			near_differ += 0 if car._blocked() == near_truth else 1
+	player.global_position = near_stood
+	player.velocity = Vector3.ZERO
 	check(near_differ == 0 and near_blocked > 20 and near_asks - near_blocked > 20, "traffic brakes for exactly who it braked for (%d of %d answers differ; someone ahead %d times)" % [near_differ, near_asks, near_blocked])
 
 	print("== Fuel ==")
@@ -2364,10 +2370,11 @@ func _run() -> void:
 	check(bystander.state == "walk", "a passer-by is just walking")
 	player.get_up()  # (whatever drove by in the meantime)
 	_face(player, punched, 1.2)
+	var strength: float = player.strength
 	punched.look_at(Vector3(player.global_position.x, punched.global_position.y, player.global_position.z))  # (seeing it come: from behind it is worse)
 	var you := _on_what(player)
 	var landed: Node3D = player.punch()
-	check(landed == punched and is_equal_approx(punched.health, 100.0 - player.PUNCH_DAMAGE), "a punch lands on whoever stands in front (%.0f hp left; you are %s)" % [punched.health, you])
+	check(landed == punched and is_equal_approx(punched.health, 100.0 - player.PUNCH_DAMAGE * strength), "a punch lands on whoever stands in front (%.0f hp left; you are %s)" % [punched.health, you])
 	check(punched.state == "flee", "a punched pedestrian runs away (%s)" % punched.state)
 	check(bystander.state == "flee", "people who saw it run too (%s)" % bystander.state)
 	check(player.punch() == null, "punches need a moment between them")
@@ -6189,8 +6196,14 @@ func _run() -> void:
 	var lk_taken_at := Vector3.INF
 	var lk_in: Array = _main.traffic.cars().filter(func(lk_c: Node) -> bool: return not lk_c.police and not lk_c.def.get("rider_visible", false) and lk_town.has_point(Vector2(lk_c.global_position.x, lk_c.global_position.z)))
 	check(not lk_in.is_empty(), "there is a car in the town's traffic to go for")
+	# (Its door is on the road: whoever comes along it meanwhile would run you over.)
+	var lk_hold := func(lk_but: Node3D) -> void:
+		for lk_c: Node3D in _main.traffic.cars():
+			if lk_c != lk_but and _flat_distance(lk_c.global_position, lk_but.global_position) < 60.0:
+				lk_c._stunned = 6.0
 	if not lk_in.is_empty():
 		var lk_locker: Node3D = lk_in[0]
+		lk_hold.call(lk_locker)
 		lk_locker.driver["fighter"] = false
 		lk_locker.locked = true
 		lk_locker.speed = maxf(lk_locker.speed, 5.0)  # (on the move: it may have been standing at a light)
@@ -6222,6 +6235,7 @@ func _run() -> void:
 	lk_in = _main.traffic.cars().filter(func(lk_c: Node) -> bool: return not lk_c.police and not lk_c.def.get("rider_visible", false) and lk_town.has_point(Vector2(lk_c.global_position.x, lk_c.global_position.z)))
 	if not lk_in.is_empty():
 		var lk_back: Node3D = lk_in[0]
+		lk_hold.call(lk_back)
 		lk_back.driver["fighter"] = false
 		lk_back.driver["locks"] = true
 		lk_back.locked = true
@@ -6246,7 +6260,7 @@ func _run() -> void:
 			lk_again_in += 1
 		var lk_tc2: GDScript = preload("res://core/traffic_car.gd")
 		check(lk_left_it == [true, true, true, false] and player.vehicle != null and absf(lk_again_in / 60.0 - (lk_tc2.DOOR_SECONDS + lk_tc2.PULL_SECONDS)) < 0.1,
-				"break a locked-in driver's window and walk off: it stays broken, the doors no longer locked; back at it, the door and the pull, and you are in (after %.2f s; %s)" % [lk_again_in / 60.0, lk_left_it])
+				"break a locked-in driver's window and walk off: it stays broken, the doors no longer locked; back at it, the door and the pull, and you are in (after %.2f s; %s%s)" % [lk_again_in / 60.0, lk_left_it, "; run over" if player.thrown or GameState.health < 100.0 else ""])
 		if player.vehicle:
 			player.exit_vehicle()
 	_main.wanted.clear()
@@ -6300,8 +6314,12 @@ func _run() -> void:
 	var lk_taken_back: Array = get_tree().get_nodes_in_group("vehicle").filter(func(lk_v: Node) -> bool: return String(lk_v.key).begins_with("taken:") and _flat_distance(lk_v.global_position, lk_taken_at) < 0.5)
 	check(lk_key == "" or (lk_loaded != null and lk_loaded.security.window_broken and lk_loaded.security._window.visible),
 			"a car whose window you broke is still so after loading")
+	var lk_nearest: Array = get_tree().get_nodes_in_group("vehicle").map(func(lk_v: Node) -> Array: return [snappedf(_flat_distance(lk_v.global_position, lk_taken_at), 0.1), lk_v.key])
+	lk_nearest.sort()
+	var lk_by: Array = _main.traffic.cars().map(func(lk_c: Node) -> Array: return [snappedf(_flat_distance(lk_c.global_position, lk_taken_at), 0.1), snappedf(lk_c.speed, 0.1)])
+	lk_by.sort()
 	check(lk_taken_at == Vector3.INF or (lk_taken_back.size() == 1 and lk_taken_back[0].security.window_broken),
-			"and so is one you took from a driver locked in (%d there; it had been pushed %.1f m before the save)" % [lk_taken_back.size(), lk_pushed])
+			"and so is one you took from a driver locked in (%d there; it had been pushed %.1f m before the save; nearest %s, of the traffic %s)" % [lk_taken_back.size(), lk_pushed, lk_nearest.slice(0, 2), lk_by.slice(0, 2)])
 	var back_clerk: Node3D = _main._clerks.get("24H MARKET")
 	var clerks_now: int = get_tree().get_nodes_in_group("npc").filter(func(one: Node) -> bool: return one.role == &"clerk").size()
 	check(clerk_ran and not is_instance_valid(gone_clerk) and back_clerk != null and back_clerk.state == "stand" and back_clerk.health == 100.0
