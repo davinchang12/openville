@@ -4627,10 +4627,11 @@ func _run() -> void:
 	var sus_scooter: Node3D = _main.spawn_vehicle("base.scooter", sus_base + Vector3(0, 0.3, 14), 0.0, "test:suspension2")
 	await frames(30)
 	check(sus_car.on_ground and absf(sus_car.global_position.y - sus_base.y) < 0.005 and _wheel_gap(sus_car) < 0.01, "a car stands on its wheels (%.3f m above the ground)" % (sus_car.global_position.y - sus_base.y))
-	# Lying on something that then leaves (set down on another car, which drives off): a
-	# car on its belly must not stop working there, or it would hang in the air.
+	# Lying on something that then leaves (set down on a crate that is lifted away): a car
+	# on its belly must not stop working there, or it would hang in the air. (On another car
+	# it cannot lie: two vehicles part along the ground.)
 	var sus_perch := AnimatableBody3D.new()
-	sus_perch.collision_layer = 4
+	sus_perch.collision_layer = 8
 	sus_perch.collision_mask = 0
 	var sus_perch_shape := CollisionShape3D.new()
 	sus_perch_shape.shape = BoxShape3D.new()
@@ -4645,7 +4646,7 @@ func _run() -> void:
 	sus_perch.queue_free()
 	await frames(90)
 	check(sus_perched > 0.5 and sus_car.on_ground and absf(sus_car.global_position.y - sus_base.y) < 0.01 and _wheel_gap(sus_car) < 0.01,
-			"set down on top of another car that then leaves, it drops back onto the road (%.2f m up, then %.2f)" % [sus_perched, sus_car.global_position.y - sus_base.y])
+			"set down on top of a crate that then leaves, it drops back onto the road (%.2f m up, then %.2f)" % [sus_perched, sus_car.global_position.y - sus_base.y])
 	var sus_runs := [
 		["a car climbs a curb at walking pace", sus_car, Vector3.RIGHT, 0.0, 3.0, 100, 0.0],
 		["a car takes a curb at speed", sus_car, Vector3.RIGHT, 0.0, 12.0, 60, 0.0],
@@ -5857,7 +5858,7 @@ func _run() -> void:
 	dg_scooter.driver["fighter"] = false
 	dg_scooter.driver["locks"] = false
 	_main.traffic.add_child(dg_scooter)
-	var dg_riders: Array = dg_scooter.get_children().filter(func(child: Node) -> bool: return child.get_script() == preload("res://core/humanoid.gd"))
+	var dg_riders: Array = dg_scooter._model.get_children().filter(func(child: Node) -> bool: return child.get_script() == preload("res://core/humanoid.gd"))  # (on the model: he leans with it)
 	var dg_seen: String = dg_riders[0].shirt if dg_riders.size() == 1 else ""
 	player.global_position = dg_scooter.global_position + Vector3(1.6, 0, 0)
 	_main.camera_rig.snap_to_target()
@@ -6651,8 +6652,8 @@ func _test_handling(player: CharacterBody3D, touch: Control) -> void:
 	check(hd_run["speed"] < 9.0 and hd_run["speed"] > 6.0, "on a soaked road the front tyres can't put all of it down: %.2f m/s after 2 s" % hd_run["speed"])
 
 	hd_run = await _handle(player, hd_car, hd_pad, 8.0, ["move_left"], 30)
-	check(absf(hd_run["turned"] - 1.6 * 0.5) < 0.03 and hd_run["most_slip"] == 0.0,
-			"at 8 m/s the tyres hold: it turns as steered, 1.6 rad/s (%.3f rad in 0.5 s), and goes where it points" % hd_run["turned"])
+	check(absf(hd_run["turned"] - 1.6 * 0.5) < 0.1 and hd_run["turned"] < 1.6 * 0.5 and hd_run["most_slip"] == 0.0,
+			"at 8 m/s the tyres hold: it turns as steered, 1.6 rad/s once its weight has come round (%.3f rad in 0.5 s), and goes where it points" % hd_run["turned"])
 	var hd_dry := await _handle(player, hd_car, hd_pad, 16.0, ["move_left"], 30)
 	var hd_wet := await _handle(player, hd_car, hd_pad, 16.0, ["move_left"], 30, 1.0)
 	check(hd_dry["turned"] < 0.8 * 0.75 and hd_dry["turned"] > 0.3 and hd_dry["most_slip"] == 0.0,

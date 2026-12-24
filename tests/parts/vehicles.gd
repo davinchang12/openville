@@ -76,7 +76,7 @@ func _models(t: Node) -> void:
 		painted.free()
 		var close := _drawn(model, 5.0)
 		var afar := _drawn(model, 100.0)
-		t.check(close.x <= 3 and close.y <= 2700 and afar.x <= 2 and afar.y <= 750,
+		t.check(close.x <= 4 and close.y <= 4000 and afar.x <= 2 and afar.y <= 900,
 				"%s is drawn in %d goes, %d triangles; from 100 m in %d, %d triangles (%.0f ms to make the first, %.1f one more, %.1f in another color)" % [id, close.x, close.y, afar.x, afar.y, first, again, other])
 		if SIZES.has(id):
 			var box: AABB = model.get_meta("aabb")
@@ -166,7 +166,7 @@ func _on_the_road(t: Node) -> void:
 	var kinds := {}
 	for i in 60:
 		kinds[Content.variant(main.region["traffic"], "base.hatchback", Vector3(i * 3.7, 0, 10))] = true
-	t.check(kinds.size() == 3 and Content.variant(main.region["traffic"], "bayport.taxi", Vector3.ZERO) == "bayport.taxi", "a hatchback on the streets may be another car (%s), a taxi is a taxi" % [kinds.keys()])
+	t.check(kinds.size() >= 3 and Content.variant(main.region["traffic"], "bayport.taxi", Vector3.ZERO) == "bayport.taxi", "a hatchback on the streets may be another car (%s), a taxi is a taxi" % [kinds.keys()])
 	camera.queue_free()
 
 

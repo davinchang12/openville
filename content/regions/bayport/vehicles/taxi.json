@@ -5,7 +5,10 @@
 	"acceleration": 5.5,
 	"braking": 12,
 	"steering": 1.6,
-	"handling": {"weight_front": 0.6, "grip_front": 1.35, "grip_rear": 1.45, "drive_rear": 0, "peak_slip": 8, "slide_grip": 0.7, "handbrake_grip": 0.25},
+	"mass": 1600,
+	"gears": [0.2, 0.37, 0.57, 0.79, 1.0],
+	"shift_seconds": 0.24,
+	"handling": {"weight_front": 0.6, "grip_front": 1.35, "grip_rear": 1.45, "drive_rear": 0, "peak_slip": 8, "slide_grip": 0.7, "handbrake_grip": 0.25, "turn_in": 14, "soft": 1.2},
 	"seats": 4,
 	"rider_visible": false,
 	"license": "CC-BY-4.0",
@@ -18,6 +21,7 @@
 	"fuel_per_km": 2.2,
 	"model": {
 		"box": [[-0.925, 0.008, -2.28], [0.925, 1.67, 2.28]],
+		"seats": [[-0.38, 0.5, 0.05], [0.38, 0.5, 0.05], [-0.38, 0.52, 0.95], [0.38, 0.52, 0.95]],
 		"parts": [
 			{"type": "loft", "color": "taxi_yellow", "material": "carpaint", "corner": 0.42, "points": 16, "open": true, "arches": [[-1.4, 0.32, 0.385], [1.4, 0.32, 0.385]],
 				"sections": [
@@ -26,6 +30,10 @@
 					[2.12, 0.83, 0.78, 0.25, 0.965], [2.22, 0.76, 0.72, 0.28, 0.93], [2.27, 0.62, 0.6, 0.33, 0.86]
 				],
 				"marks": [
+					{"from": "side", "shape": [[-0.725, 0.24], [0.18, 0.95]], "color": "taxi_yellow", "material": "carpaint", "role": "door"},
+					{"from": "top", "shape": [[-0.8, -2.0], [0.8, -1.05]], "color": "taxi_yellow", "material": "carpaint", "role": "hood", "depth": [0.7, 9]},
+					{"from": "front", "shape": [[-1.4, 0.15], [1.4, 0.52]], "color": "taxi_yellow", "material": "carpaint", "role": "front_bumper", "depth": [-9, -1.95]},
+					{"from": "back", "shape": [[-1.4, 0.15], [1.4, 0.6]], "color": "taxi_yellow", "material": "carpaint", "role": "rear_bumper", "depth": [1.97, 9]},
 					{"from": "front", "shape": [[-0.86, 0.23], [0.86, 0.33]], "color": "dark", "material": "plastic"},
 					{"from": "front", "shape": [[-0.84, 0.33], [0.84, 0.43]], "color": "chrome", "material": "metal", "depth": [-3, -1.95]},
 					{"from": "front", "shape": [[-0.44, 0.53], [0.44, 0.67]], "color": "dark", "material": "plastic"},
@@ -39,7 +47,8 @@
 					{"from": "side", "shape": [[-0.74, 0.24], [-0.725, 0.92]], "color": "dark", "material": "plastic"},
 					{"from": "side", "shape": [[0.18, 0.24], [0.195, 0.93]], "color": "dark", "material": "plastic"},
 					{"from": "side", "shape": [[-0.04, 0.77], [0.11, 0.8]], "color": "chrome", "material": "metal"},
-					{"from": "side", "shape": [[0.8, 0.77], [0.95, 0.8]], "color": "chrome", "material": "metal"}
+					{"from": "side", "shape": [[0.8, 0.77], [0.95, 0.8]], "color": "chrome", "material": "metal"},
+					{"from": "top", "shape": [[-0.7, -0.95], [0.7, 1.6]], "color": "dark", "material": "cloth", "depth": [0.7, 9]}
 				]},
 			{"type": "loft", "color": "taxi_yellow", "material": "carpaint", "corner": 0.36, "points": 16, "open": true,
 				"sections": [
@@ -64,7 +73,11 @@
 				"sections": [
 					[0.02, 0.32, 0.26, 1.47, 1.62], [0.05, 0.36, 0.3, 1.465, 1.66], [0.25, 0.36, 0.3, 1.465, 1.66], [0.28, 0.32, 0.26, 1.47, 1.62]
 				]},
-			{"type": "box", "size": [0.5, 0.04, 0.2], "color": "dark", "material": "plastic", "offset": [0, 1.45, 0.15]}
+			{"type": "box", "size": [0.5, 0.04, 0.2], "color": "dark", "material": "plastic", "offset": [0, 1.45, 0.15]},
+			{"type": "box", "size": [1.3, 0.16, 0.34], "color": "dark", "material": "plastic", "offset": [0, 0.9, -0.72]},
+			{"type": "box", "size": [0.46, 0.58, 0.12], "color": "dark", "material": "cloth", "offset": [-0.38, 0.79, 0.3196], "rot": [13, 0, 0]},
+			{"type": "box", "size": [0.46, 0.58, 0.12], "color": "dark", "material": "cloth", "offset": [0.38, 0.79, 0.3196], "rot": [13, 0, 0]},
+			{"type": "box", "size": [1.2, 0.55, 0.14], "color": "dark", "material": "cloth", "offset": [0, 0.775, 1.17], "rot": [13, 0, 0]}
 		]
 	}
 }

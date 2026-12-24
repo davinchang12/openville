@@ -20,6 +20,7 @@ const FAR_PART := 0.18
 const FAR_PART_MOST := 0.75
 const FAR_MARK := 0.12
 const TYRE_POINTS := 14
+const OPEN_POINTS := 18
 const ARCH_STEPS := 6
 ## Where a mark is seen from: [the axis it is projected along, the side it is put on
 ## (0: both), the axes its shape is drawn in].
@@ -47,9 +48,11 @@ static func of_part(part: Dictionary, far_length := 0.0) -> Array:
 			faces = _loft(part, far)
 		"rounded":
 			if far:
-				faces = _triangles(MeshBatcher.unit_arrays("box"), size, finish_of(part))
+				faces = _plain(part, size)
 			else:
 				faces = _triangles(Shapes.rounded_box(size, float(part.get("radius", 0.05))), Vector3.ONE, finish_of(part))
+		_ when far:
+			faces = _plain(part, size)
 		_:
 			faces = _triangles(MeshBatcher.unit_arrays(type), unit_scale(type, size), finish_of(part))
 	if far and finish_of(part)[1] != "light":
@@ -68,6 +71,11 @@ static func of_part(part: Dictionary, far_length := 0.0) -> Array:
 		if part.get("mirror", false):
 			out.append([_mirrored(points), _mirrored(normals), face[2]])
 	return out
+
+
+## From afar anything that is not a skin is a box.
+static func _plain(part: Dictionary, size: Vector3) -> Array:
+	return _triangles(MeshBatcher.unit_arrays("box"), size, finish_of(part))
 
 
 static func placement(part: Dictionary) -> Transform3D:
@@ -381,6 +389,8 @@ static func wheel(part: Dictionary, both: bool, far := false) -> Array:
 	var metal := ["silver", "metal", ""] if not part.has("color") else [String(part["color"]), String(part.get("material", "metal")), ""]
 	var inner := [Vector2(0, tall)] if both else ([Vector2(-wide, tall)] if far else [Vector2(-wide, 0), Vector2(-wide, tall)])
 	var out := []
+	if part.get("open", false):
+		return _open_wheel(wide, tall, spokes, rubber, metal, far)
 	if far:
 		_turned(out, inner + [Vector2(wide, tall), Vector2(wide, tall * 0.62)], count, rubber)
 		var disc := PackedVector3Array()
@@ -400,6 +410,36 @@ static func wheel(part: Dictionary, both: bool, far := false) -> Array:
 		var turn := Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
 		for face in out.duplicate():
 			out.append([turn * (face[0] as PackedVector3Array), turn * (face[1] as PackedVector3Array), face[2]])
+	return out
+
+
+## A motorbike's or a bicycle's wheel: a round tyre on a thin rim, and what is between the
+## spokes is air. Seen alike from both sides.
+static func _open_wheel(wide: float, tall: float, spokes: int, rubber: Array, metal: Array, far: bool) -> Array:
+	var out := []
+	var deep := minf(wide * 2.0, tall * 0.3) if wide > 0.04 else wide * 1.6
+	if far:
+		_turned(out, [Vector2(-wide, tall - deep), Vector2(-wide * 0.7, tall), Vector2(wide * 0.7, tall), Vector2(wide, tall - deep), Vector2(-wide, tall - deep)], 12, rubber)
+		return out
+	_turned(out, [Vector2(-wide, tall - deep * 0.6), Vector2(-wide * 0.6, tall - deep * 0.1), Vector2(0, tall), Vector2(wide * 0.6, tall - deep * 0.1), Vector2(wide, tall - deep * 0.6)], OPEN_POINTS, rubber)
+	_turned(out, [Vector2(wide, tall - deep * 0.6), Vector2(wide * 0.8, tall - deep * 1.15), Vector2(-wide * 0.8, tall - deep * 1.15), Vector2(-wide, tall - deep * 0.6)], OPEN_POINTS, metal)
+	var faces: Array[PackedVector3Array] = []
+	var thick := clampf(tall * 0.35 / maxf(spokes, 1.0), 0.004, 0.02)
+	var along := wide * (0.3 if spokes > 9 else 0.55)
+	for k in spokes:
+		var turn := Basis(Vector3.RIGHT, TAU * k / spokes)
+		var ends: Array[PackedVector3Array] = []
+		for at: float in [tall * 0.1, tall - deep * 1.1]:
+			ends.append(PackedVector3Array([turn * Vector3(along, thick, at), turn * Vector3(-along, thick, at), turn * Vector3(-along, -thick, at), turn * Vector3(along, -thick, at)]))
+		var hub := (ends[0][0] + ends[0][2] + ends[1][0] + ends[1][2]) * 0.25
+		for i in 4:
+			var next := (i + 1) % 4
+			var side := PackedVector3Array([ends[0][i], ends[1][i], ends[1][next], ends[0][next]])
+			if Shapes.outward(side).dot((side[0] + side[2]) * 0.5 - hub) < 0.0:
+				side.reverse()
+			faces.append(side)
+	_append(out, faces, metal)
+	_turned(out, [Vector2(-wide * 1.1, 0), Vector2(-wide * 1.1, tall * 0.12), Vector2(wide * 1.1, tall * 0.12), Vector2(wide * 1.1, 0)], 8, metal)
 	return out
 
 

@@ -243,6 +243,11 @@ func _wait(out: float, delta: float) -> void:
 	waited += delta * (3.0 if _car._chasing() else 1.0)
 	_honk_in -= delta
 	var first := _first_in_line()
+	if _car._chasing() and waited > WAITS and (first == null or not first.is_in_group("vehicle")):
+		# (A patrol car in a hurry pushes through, past its own officers getting out as well.)
+		_car._impatient = 2.0
+		waited = 0.0
+		return
 	if first == null or first == _car:
 		# Everyone here waits for someone who waits for them: the one who has had enough goes.
 		if waited > 1.5 + float(_car.get_instance_id() % 5) * 0.4:

@@ -204,9 +204,10 @@ func handbrake_drag(road: float) -> float:
 
 
 ## Forget any slide: the vehicle was put somewhere by hand, or stopped dead.
-func reset() -> void:
+func reset(turned := true) -> void:
 	slip = 0.0
 	sliding = false
 	_front_hold = 0.0
-	yaw = 0.0
+	if turned:
+		yaw = 0.0
 	spin = 0.0

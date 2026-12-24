@@ -625,7 +625,8 @@ func handbraking() -> bool:
 
 func _physics_process(delta: float) -> void:
 	if handling and (speed != _speed_seen or rotation.y != _yaw_seen):
-		handling.reset()
+		handling.reset(rotation.y != _yaw_seen)
+		_held = false
 	_step(delta)
 	_speed_seen = speed
 	_yaw_seen = rotation.y

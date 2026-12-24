@@ -326,7 +326,7 @@ func _panels(faces: Array) -> Dictionary:
 func _add_wheels(kinds: Dictionary, part: Dictionary) -> void:
 	var centers := _wheel_centers(part)
 	var both := absf(centers[0].x) < 0.01
-	var kind := [part.get("size"), part.get("spokes"), part.get("color"), part.get("material"), both]
+	var kind := [part.get("size"), part.get("spokes"), part.get("color"), part.get("material"), part.get("open", false), both]
 	if not kinds.has(kind):
 		kinds[kind] = {"part": part, "both": both, "centers": []}
 	kinds[kind]["centers"].append_array(centers)

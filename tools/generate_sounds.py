@@ -77,6 +77,17 @@ def horn(freqs: list[float], seconds: float) -> np.ndarray:
     return out * env
 
 
+def bell() -> np.ndarray:
+    """A bicycle's: two strokes on a little steel dome."""
+    time = t(0.9)
+    out = np.zeros_like(time)
+    for start, size in ((0.0, 1.0), (0.13, 0.8)):
+        on = np.clip(time - start, 0.0, None)
+        ring = sum(np.sin(2 * np.pi * f * on) * a * np.exp(-on * d) for f, a, d in ((2350, 1.0, 7), (4720, 0.5, 11), (7080, 0.25, 18)))
+        out += np.where(time >= start, ring * size, 0.0)
+    return out
+
+
 def footstep(seed: int) -> np.ndarray:
     local = np.random.default_rng(seed)
     time = t(0.12)
@@ -299,6 +310,7 @@ if __name__ == "__main__":
     save("engine_scooter", engine(88, 1.0, 0.6), 0.6)
     save("horn_car", horn([415, 523], 0.55))
     save("horn_scooter", horn([660], 0.3), 0.6)
+    save("bell", bell(), 0.5)
     for i in range(3):
         save(f"footstep_{i + 1}", footstep(i), 0.6)
     save("ambience_day", city_day(16.0), 0.5)

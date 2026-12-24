@@ -17,7 +17,10 @@ func setup(def: Dictionary) -> void:
 	add_child(_sound)
 	if def.has("light_bar"):
 		_where = Content.vec3(def["light_bar"])
-	set_process(false)
+
+
+func _ready() -> void:
+	set_process(on)
 
 
 func siren_on() -> bool:

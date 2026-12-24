@@ -19,8 +19,8 @@
 	"model": {
 		"box": [[-0.3, 0.006, -0.94], [0.3, 1.08, 0.78]],
 		"parts": [
-			{"type": "wheel", "size": [0.045, 0.66, 0.66], "spokes": 16, "open": true, "color": "silver", "offset": [0, 0.33, -0.6]},
-			{"type": "wheel", "size": [0.045, 0.66, 0.66], "spokes": 16, "open": true, "color": "silver", "offset": [0, 0.33, 0.44]},
+			{"type": "wheel", "size": [0.045, 0.66, 0.66], "spokes": 12, "open": true, "color": "silver", "offset": [0, 0.33, -0.6]},
+			{"type": "wheel", "size": [0.045, 0.66, 0.66], "spokes": 12, "open": true, "color": "silver", "offset": [0, 0.33, 0.44]},
 			{"type": "cylinder", "size": [0.034, 0.5187, 0.034], "rot": [19.1336, 0.0, 0], "color": "awning_red", "material": "carpaint", "offset": [0.0, 0.535, 0.065]},
 			{"type": "cylinder", "size": [0.034, 0.5515, 0.034], "rot": [85.8404, 180.0, 0], "color": "awning_red", "material": "carpaint", "offset": [0.0, 0.8, -0.125]},
 			{"type": "cylinder", "size": [0.04, 0.542, 0.04], "rot": [52.4959, 180.0, 0], "color": "awning_red", "material": "carpaint", "offset": [0.0, 0.455, -0.235]},
