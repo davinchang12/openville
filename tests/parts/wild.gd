@@ -32,8 +32,8 @@ func run(t: Node) -> void:
 	GameState.subtitle.connect(_hear)
 	GameState.notice.connect(_read)
 	AnimalBody.at_once = true
-	_bodies()
 	await _world()
+	_bodies()  # (after it: the region's own animals come with it)
 	await _shy()
 	await _by_the_wind()
 	await _birds()
