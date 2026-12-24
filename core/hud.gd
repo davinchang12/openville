@@ -8,17 +8,33 @@ extends CanvasLayer
 ## - a minimap in the bottom-left corner, with how far it still is to where you are going.
 ## On a touch screen the minimap is in the top-left corner, and what lies at the foot or the
 ## right keeps clear of the thumbs' controls.
+## What is always in one place has it from `_place`, on a phone held upright too, where there
+## is nothing beside the map. What comes and goes (a notice, what a mission wants now, the
+## name of where you are) has the highest place that is free then (`_settle`): nobody has to
+## know what else is there.
 ## There are no "press E to ..." prompts: usable things glow softly in the world instead.
 
 const Style := preload("res://core/ui_style.gd")
-## A screen lower than this is a phone's: everything smaller and closer.
+## A screen whose short side is less than this is a phone's: everything smaller and closer.
 const SMALL := 560.0
 ## The least a phone's short side is worth in the HUD's pixels.
 const SHORTEST := 360.0
 ## A larger screen's short side is worth this many.
 const ROOMY := 900.0
-## Room under the minimap for its bars.
+## Room under the minimap for its bars, and what the way still to go and the bars take there.
 const BARS := 54.0
+const BARS_HIGH := 66.0
+## What the thumb's buttons at the top right take of that corner (dp): the row of them, and
+## the one under it.
+const THUMB_ROW := Vector2(118, 57)
+const THUMB_COLUMN := Vector2(60, 116)
+## Money, the last change and the clock have this much kept for them, whether they show or not.
+const MONEY_ROOM := Vector2(150, 74)
+const MONEY_ROOM_LARGE := Vector2(180, 98)
+## Between two things that come and go.
+const GAP := 8.0
+## Where they go is looked at once in so many pictures.
+const SETTLES_EVERY := 4
 ## And beside it for the speed, three figures of it.
 const SPEED_WIDE := 150.0
 ## The widest a notice gets before it goes on underneath.
@@ -46,6 +62,7 @@ var _armour: ProgressBar
 var _speed: Label
 ## Wanted stars, top-right under the money; they blink while no officer can see you.
 var _stars: Control
+var _stars_at := Vector2.ZERO
 var _blink := 0.0
 var _stars_now := Vector2.ZERO  # how many, and how bright
 var _health_time := 0.0
@@ -60,6 +77,17 @@ var _minimap: Control
 var _phone: Control
 var _touch: Control
 var _root: Control
+var _board: Control
+var _board_was := Rect2()
+## What comes and goes: [who, rank (the lowest has the first choice), centred, in the corner,
+## waits until there is room],
+## and where those that show are now, on the screen as it was `_laid_out`.
+var _passing: Array[Array] = []
+var _places := {}
+var _waiting := {}
+## What has its own place, whenever it shows.
+var _fixed: Array[Control] = []
+var _laid_out := []
 
 var _corner_time := 0.0
 var _energy_time := 0.0
@@ -126,6 +154,7 @@ func _ready() -> void:
 	_notice_text = Style.label("", 16)
 	_notice.add_child(_notice_text)
 	root.add_child(_notice)
+	add_passing(_notice, 2)
 
 	# How far it still is, under the minimap.
 	_way = PanelContainer.new()
@@ -198,38 +227,44 @@ func _bar(color: Color, most: float) -> ProgressBar:
 ## touch screen's with it at the top, where no thumb rests, and smaller on a phone.
 func _place() -> void:
 	var screen := _root.size
-	var small := screen.y < SMALL
-	var touched := _touch != null and _touch.visible
-	var margin := 14.0 if small else 26.0
+	var small := is_small()
+	var touched := _by_finger()
+	var narrow := _is_narrow()
+	var phone_out := _phone != null and _phone.visible
+	var margin := _margin()
 	var width := 128.0 if small else 200.0
+	var thumb: float = _touch.dp() if touched else 1.0
+	var laid_out := [screen, touched, phone_out]
+	if laid_out != _laid_out:
+		_laid_out = laid_out
+		_places.clear()
 	var top := margin if touched else screen.y - margin - BARS - width
 	var map := Rect2(margin, top, width, width)
 	if _minimap:
 		_minimap.position = map.position
 		_minimap.size = map.size
+		_minimap.visible = not (narrow and phone_out)  # (it would look out from behind it)
 	for k in 4:
 		var bar: ProgressBar = [_health, _energy, _fuel, _armour][k]
 		bar.position = Vector2(margin + width * 0.1, map.end.y + (35.0 if _way.visible else 9.0) + k * 8.0)
 		bar.size = Vector2(width * 0.8, 5)
 	_way.position = Vector2(map.get_center().x - _way.size.x * 0.5, map.end.y + 3.0)
-	_notice.position = Vector2(map.end.x + 14.0 if touched else margin, margin)
-	if touched and screen.x < SMALL:  # (no room beside the map: under it, and the bars)
-		_notice.position = Vector2(margin, map.end.y + 46.0)
-	_money.add_theme_font_size_override("font_size", 22 if small else 28)
-	_delta.add_theme_font_size_override("font_size", 17 if small else 20)
-	_speed.position = Vector2(map.end.x + 16.0, map.end.y - 48.0)
+	_speed.position = Vector2(map.end.x + 16.0, map.end.y - (48.0 if not (touched and small) else 28.0))
+	# (Beside the map is where what comes and goes has its place. Lying down that takes a screen
+	# wide enough for what is said to begin beside it.)
+	if touched and small and (narrow or screen.x > 700.0):
+		_speed.position = Vector2(margin, map.end.y + BARS_HIGH)
 	_speed.add_theme_font_size_override("font_size", 26 if small else 32)
 	if _phone:
 		_phone.size = _phone.size_on(screen)
 		_phone.position = Vector2(screen.x - _phone.size.x - (12.0 if small else margin), (screen.y - _phone.size.y) * (0.5 if small else 1.0) - (0.0 if small else margin * 0.7))
-	var phone_out := _phone != null and _phone.visible
-	var in_hand := minf(screen.x, screen.y) < SMALL  # (a phone, held either way)
-	var line := minf(screen.x * (0.5 if small else 1.0 if in_hand else 0.62), 860.0)
+		if narrow:  # (at the top, with the button that puts it away under it)
+			_phone.position = Vector2((screen.x - _phone.size.x) * 0.5, minf(8.0, _phone.position.y))
+	var line := minf(screen.x * (1.0 if screen.x < SMALL else 0.5 if small else 0.62), 860.0)
 	# What is said is clear of the thumb's buttons, or of the minimap and the speed beside it.
 	var room := Rect2(Vector2.ZERO, screen)
 	if touched:
-		room = _touch.beside(_root.get_global_rect())
-		room.position -= _root.global_position
+		room = _clear_of_thumbs()
 	elif screen.x > _speed.position.x + SPEED_WIDE + 300.0:
 		room = room.grow_side(SIDE_LEFT, -_speed.position.x - SPEED_WIDE)
 		line = minf(line, maxf(screen.x - room.position.x * 2.0, 400.0))  # (in the middle, with room for that)
@@ -237,24 +272,258 @@ func _place() -> void:
 		room.end.y = map.position.y
 	line = minf(line, room.size.x - margin)
 	var from := clampf((screen.x - line) * 0.5, room.position.x, room.end.x - line) - screen.x * 0.5
-	var type := 17 if in_hand else 21
+	var type := 17 if small else 21
 	_subtitle.add_theme_font_size_override("normal_font_size", type)
 	_subtitle.add_theme_font_size_override("bold_font_size", type)
 	_subtitle.offset_left = from
 	_subtitle.offset_right = from + line
-	_subtitle.offset_bottom = minf(-26.0 if small else -64.0, room.end.y - screen.y - 12.0)
+	_subtitle.offset_bottom = minf(-26.0 if small else -64.0, room.end.y - screen.y - (22.0 if narrow else 12.0))
 	_subtitle.offset_top = _subtitle.offset_bottom - 10.0
-	_subtitle.visible = not (in_hand and phone_out)  # (there the phone leaves no line's width free)
+	_subtitle.visible = not (small and phone_out)  # (there the phone leaves no line's width free)
 	# (Beside the phone while it is out.)
 	var right := margin if not phone_out or touched else screen.x - _phone.position.x + 20.0
-	_corner.offset_right = -right - (56.0 if touched else 0.0)  # (beside the thumb's button that pauses)
+	var under := (6.0 if touched else 12.0) if small else 20.0
+	if narrow:  # (between the map and the thumb's buttons at the top there is no room: under those)
+		right = THUMB_COLUMN.x * thumb
+		under = THUMB_ROW.y * thumb
+	elif touched:
+		right = maxf(right, THUMB_ROW.x * thumb)
+	_corner.offset_right = -right
 	_corner.offset_left = _corner.offset_right
-	_corner.offset_top = 12.0 if small else 20.0
+	_corner.offset_top = under
+	_fit_money(screen.x - right - map.end.x - 10.0 if touched else INF)
 	# (Beside the thumb's button for the phone, not on it.)
-	_stars.offset_right = -right - (64.0 if touched else 2.0)
+	_stars.offset_right = -(margin if narrow else right if small else maxf(margin + 64.0, THUMB_COLUMN.x * thumb) if touched else right + 2.0)
 	_stars.offset_left = _stars.offset_right - STAR_STEP * 5
-	_stars.offset_top = 88.0 if small else 128.0
+	_stars.offset_top = maxf(THUMB_COLUMN.y * thumb, under + MONEY_ROOM.y) + 3.0 if narrow else (under + MONEY_ROOM.y if touched else 88.0) if small else 128.0
 	_stars.offset_bottom = _stars.offset_top + STAR_STEP
+	_stars_at = _stars.position
+	if _board:
+		_board.queue_redraw()
+	_settle()
+
+
+func _by_finger() -> bool:
+	return _touch != null and _touch.visible
+
+
+## A phone's screen, whichever way up it is held.
+func is_small() -> bool:
+	return minf(_root.size.x, _root.size.y) < SMALL
+
+
+## One that is held upright: there is no room beside the map.
+func _is_narrow() -> bool:
+	return _by_finger() and _root.size.x < SMALL
+
+
+func _margin() -> float:
+	return 14.0 if is_small() else 26.0
+
+
+## The part of the screen, here, where the thumb's buttons are not.
+func _clear_of_thumbs() -> Rect2:
+	var room: Rect2 = _touch.beside(_root.get_global_rect())
+	room.position -= _root.global_position
+	return room
+
+
+## Money in as large a type as there is room for: a fortune in a small coin is a long number.
+func _fit_money(room: float) -> void:
+	for one: Array in [[_money, 22 if is_small() else 28], [_delta, 17 if is_small() else 20]]:
+		var label: Label = one[0]
+		var wide := label.get_theme_font("font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, one[1]).x
+		label.add_theme_font_size_override("font_size", mini(one[1], int(one[1] * room / wide)) if wide > room else one[1])
+
+
+# --- What comes and goes ------------------------------------------------------------------
+
+## From here on it gets a place whenever it shows. rank: who chooses first. centred: in the
+## middle, else at the left. cornered: without a finger on the screen it is in the lower right
+## corner, over what is said where there is no room beside it. waits: not over the rest where
+## all is taken, but there as soon as something goes (see `waiting`).
+func add_passing(who: Control, rank: int, centred := false, cornered := false, waits := false) -> void:
+	_passing.append([who, rank, centred, cornered, waits])
+	_passing.sort_custom(func(a: Array, b: Array) -> bool: return a[1] < b[1])
+
+
+func waiting(who: Control) -> bool:
+	return _waiting.has(who)
+
+
+## This one stays where it was put, and the others keep off it while it shows.
+func add_fixed(who: Control) -> void:
+	_fixed.append(who)
+
+
+## What a race or a game shows (core/score_board.gd).
+func add_board(board: Control) -> void:
+	_board = board
+
+
+## Where the lines of the board go, so big as they are.
+func board_at(size: Vector2) -> Vector2:
+	var screen := _root.size
+	if _is_narrow():
+		return Vector2(screen.x - _margin() - size.x, _stars.offset_bottom + 6.0)
+	if _by_finger() and is_small():  # (the right is the thumb's, down to the foot)
+		return Vector2(_minimap.position.x + _minimap.size.x + 14.0, _margin())
+	return Vector2(screen.x - _margin() - size.x - (62.0 if _by_finger() else 0.0), 116.0 if is_small() else 176.0)
+
+
+## How wide what comes and goes may be, `most` where there is room for that.
+func passing_width(most: float) -> float:
+	if not _by_finger():
+		return most
+	var room := _beside_map()
+	return minf(most, room.y - room.x if room.y - room.x > 200.0 else maxf(_root.size.x - _margin() * 2.0, 200.0))
+
+
+## From where to where there is room for it (x). At a finger's screen beside the map, up to
+## the money; upright, all of the width; and beside the phone in your hand.
+func _beside_map() -> Vector2:
+	var screen := _root.size
+	if _is_narrow() or not _by_finger() or _minimap == null:
+		return Vector2(_margin(), screen.x - _margin())
+	if _phone and _phone.visible:
+		return Vector2(_margin(), _phone.position.x - GAP)
+	return Vector2(_minimap.position.x + _minimap.size.x + 14.0, _money_room().position.x - 12.0)
+
+
+func _money_room() -> Rect2:
+	var room := (MONEY_ROOM if is_small() else MONEY_ROOM_LARGE).max(_corner.get_combined_minimum_size())
+	return Rect2(_root.size.x + _corner.offset_right - room.x, _corner.offset_top, room.x, room.y)
+
+
+## What has a place of its own now.
+func _standing() -> Array[Rect2]:
+	var out: Array[Rect2] = [_money_room()]
+	if _minimap and _minimap.visible:
+		out.append(Rect2(_minimap.position, _minimap.size + Vector2(0, BARS_HIGH)))
+	if _speed.visible:
+		out.append(Rect2(_speed.position, Vector2(SPEED_WIDE, _speed.size.y)))
+	if _stars_now.x > 0.0:
+		out.append(Rect2(_stars.position, _stars.size))
+	if _subtitle.visible and _subtitle_time > 0.0:
+		out.append(Rect2(_subtitle.position, _subtitle.size))
+	if _board and _board.box().has_area():
+		out.append(_board.box())
+	if _board and _board.meter >= 0.0:
+		out.append(_board.meter_box())
+	for who in _fixed:
+		if _shows(who):
+			out.append(Rect2(who.position, who.size))
+	if _phone and _phone.visible:
+		out.append(Rect2(_phone.position, _phone.size))
+	if _by_finger():
+		for button: Rect2 in _touch.places():
+			out.append(Rect2(button.position - _root.global_position, button.size))
+	return out
+
+
+func _shows(who: Control) -> bool:
+	return who.visible and (who.modulate.a > 0.0 or _waiting.has(who))
+
+
+## Each that shows stays where it is as long as nothing else is there, and otherwise gets the
+## highest place that is free.
+func _settle() -> void:
+	_stars_beside_buttons()
+	var taken: Array[Rect2] = []
+	for one in _passing:
+		var who: Control = one[0]
+		if not _shows(who):
+			_places.erase(who)
+			if _waiting.erase(who):
+				who.modulate.a = 1.0
+			continue
+		if one[3] and not _by_finger():
+			who.position = _root.size - who.size - Vector2(30.0, 110.0 if is_small() else 26.0)
+			who.self_modulate.a = 1.0
+			continue
+		if taken.is_empty():
+			taken = _standing()
+		var here := Rect2(_places.get(who, Vector2.ZERO), who.size)
+		if not _places.has(who) or taken.any(func(other: Rect2) -> bool: return other.intersects(here)):
+			here.position = _highest_free(who.size, one[2], taken)
+			who.self_modulate.a = 1.0 if here.position != Vector2.INF or not one[3] else 0.0
+			if one[4]:
+				who.modulate.a = 1.0 if here.position != Vector2.INF else 0.0
+				if here.position != Vector2.INF:
+					_waiting.erase(who)
+				else:
+					_waiting[who] = true
+			if here.position == Vector2.INF:  # (over the rest, then, if it says more than where you are)
+				here.position = Vector2(_beside_map().x, _margin())
+			_places[who] = here.position
+		who.position = here.position
+		if _waiting.has(who):
+			_places.erase(who)
+		else:
+			taken.append(here)
+
+
+## The stars are where `_place` put them, or as far to the left as a button of the thumb's
+## there leaves them no room.
+func _stars_beside_buttons() -> void:
+	if not _by_finger() or _is_narrow():
+		return
+	var here := Rect2(_stars_at, _stars.size)
+	for button: Rect2 in _touch.places():
+		button.position -= _root.global_position
+		if button.intersects(here):
+			here.position.x = button.position.x - here.size.x - 4.0
+	_stars.position.x = here.position.x
+
+
+## In the middle or, where that is taken all the way down, as anything else. INF: there is none.
+func _highest_free(size: Vector2, centred: bool, taken: Array[Rect2]) -> Vector2:
+	if centred and (_is_narrow() or not _by_finger()):
+		var there := _highest_from([(_root.size.x - size.x) * 0.5], size, taken)
+		if there != Vector2.INF:
+			return there
+	var room := _beside_map()
+	var starts: Array[float] = [room.x]
+	for other in taken:
+		if other.end.x > room.x and other.end.x + GAP + size.x < room.y:
+			starts.append(other.end.x + GAP)
+	return _highest_from(starts, size, taken)
+
+
+func _highest_from(starts: Array[float], size: Vector2, taken: Array[Rect2]) -> Vector2:
+	var edge := _margin()
+	var best := Vector2.INF
+	for x in starts:
+		var here := Rect2(Vector2(x, edge), size)
+		var last := 0
+		while last < taken.size():
+			if taken[last].intersects(here):
+				here.position.y = taken[last].end.y + GAP
+				last = -1
+			last += 1
+		if here.end.x <= _root.size.x - edge * 0.5 and here.end.y <= _root.size.y and (here.position.y < best.y or (here.position.y == best.y and x < best.x)):
+			best = here.position
+	return best
+
+
+## Where something so wide stands, so far down the screen (0 to 1), its left end: in the
+## middle, or as near to it as the thumb's buttons and what is said leave.
+func low_middle(wide: float, down: float) -> Vector2:
+	var at := Vector2((_root.size.x - wide) * 0.5, _root.size.y * down)
+	if _by_finger():
+		var room := _clear_of_thumbs()
+		if _root.size.x < _root.size.y:
+			at.y = minf(at.y, room.end.y - 100.0)
+		else:
+			at.x = clampf(at.x, _margin(), maxf(room.end.x - wide, _margin()))
+	return at
+
+
+## The middle of the foot of the whole screen, `up` from its edge, or over the thumb's buttons
+## where they leave no room there.
+func foot(up: float) -> Vector2:
+	var all := _root.get_global_rect()
+	return Vector2(all.get_center().x, all.end.y - up if not _is_narrow() else all.position.y + _clear_of_thumbs().end.y - up + 14.0)
 
 
 func _process(delta: float) -> void:
@@ -308,6 +577,11 @@ func _process(delta: float) -> void:
 	_subtitle.modulate.a = clampf(_subtitle_time * 2.0, 0.0, 1.0)
 	_notice_time -= delta
 	_notice.modulate.a = clampf(_notice_time, 0.0, 1.0)
+	if Engine.get_process_frames() % SETTLES_EVERY == 0:
+		if _board and _board.box() != _board_was:
+			_board_was = _board.box()
+			_place()
+		_settle()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -347,6 +621,7 @@ func add_phone(phone: Control) -> void:
 	_phone = phone
 	_place()
 	_root.add_child(phone)
+	_root.move_child(_notice, -1)  # (over the phone where there is no room beside it)
 	phone.visibility_changed.connect(_place)
 
 
@@ -367,6 +642,7 @@ func _on_money_changed(amount: int) -> void:
 	_delta.text = ("+" if amount >= 0 else "-") + GameState.format_money(absi(amount))
 	_delta.add_theme_color_override("font_color", Style.MONEY if amount >= 0 else Style.LOSS)
 	_corner_time = 4.0
+	_place()
 
 
 ## Shows money and the time for a moment (Tab), like glancing at your wallet and watch.
@@ -374,6 +650,7 @@ func flash_status() -> void:
 	_money.text = GameState.format_money(GameState.money)
 	_delta.text = ""
 	_corner_time = 3.0
+	_place()
 
 
 func show_subtitle(speaker: String, text: String) -> void:
@@ -386,15 +663,17 @@ func show_subtitle(speaker: String, text: String) -> void:
 
 
 func show_notice(text: String) -> void:
-	var room := minf(NOTICE, _root.size.x - _notice.position.x - 48.0)
-	_notice_text.text = _in_lines(text, _notice_text.get_theme_font("font"), _notice_text.get_theme_font_size("font_size"), room)
+	var room := passing_width(NOTICE + 34.0) - 34.0  # (the card's own edges)
+	_notice_text.text = in_lines(text, _notice_text.get_theme_font("font"), _notice_text.get_theme_font_size("font_size"), room)
 	_notice.reset_size()
 	_notice_time = maxf(2.5, text.length() * 0.05)
+	_notice.modulate.a = 1.0
+	_settle()
 
 
 ## What is wider than there is room for goes on underneath. (A label that wraps by itself does
 ## not know how high it is until the next picture, and the card round it would be too high.)
-static func _in_lines(text: String, font: Font, font_size: int, room: float) -> String:
+static func in_lines(text: String, font: Font, font_size: int, room: float) -> String:
 	var lines := PackedStringArray()
 	var line := ""
 	for word in text.split(" "):

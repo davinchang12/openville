@@ -34,12 +34,23 @@ const HOME := [
 ]
 const STANDING := Vector2(324, 640)
 const LYING := Vector2(520, 366)
+## Held upright a screen is no wider than the phone and this on both sides of it: then this much
+## under it is left for the button that puts it away, if it stays as high as the second (px).
+const UNDER := 60.0
+const LEAST := 584.0
+## The bar at its foot, for a thumb.
+const BAR := Vector2(170, 34)
 ## The case round the glass, and the corners of the two.
 const CASE := 11.0
 const APP := 58.0
 const CORNER := 42.0
 const STATUS_HEIGHT := 34.0
 const EDGE := 14.0
+## A round button on it.
+const ROUND := 48.0
+## The button for the train or bus on the map's card: how high, and how far under the rest.
+const RIDE_HIGH := 44
+const RIDE_GAP := 8
 
 var world: Node
 var jobs: Node
@@ -105,6 +116,7 @@ func _ready() -> void:
 	_status.add_child(_clock)
 	var bezel := _layer(_body)
 	bezel.draw.connect(_draw_bezel.bind(bezel))
+	_add_bar()
 	resized.connect(_fit)
 	if world.get("route"):
 		world.route.changed.connect(_refresh_next)
@@ -120,11 +132,31 @@ func _layer(parent: Control) -> Control:
 	return layer
 
 
+## The bar at the foot goes back to the home screen, and from there puts the phone away.
+func _add_bar() -> void:
+	var bar := Button.new()
+	bar.flat = true
+	bar.focus_mode = Control.FOCUS_NONE
+	bar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	bar.offset_left = -BAR.x * 0.5
+	bar.offset_right = BAR.x * 0.5
+	bar.offset_top = -BAR.y
+	bar.pressed.connect(func() -> void:
+		if _open == "home":
+			toggle()
+		else:
+			_show("home"))
+	_body.add_child(bar)
+
+
 ## How big the phone is on a screen, and which way up.
 static func size_on(screen: Vector2) -> Vector2:
 	var margin := 24.0
-	if screen.y >= STANDING.y * 0.86 + margin:
-		return Vector2(STANDING.x, minf(STANDING.y, screen.y - margin))
+	if screen.y >= STANDING.y * 0.86 + margin or screen.y > screen.x:
+		var high := screen.y - margin
+		if screen.x < STANDING.x + 2.0 * UNDER and high - UNDER >= LEAST:
+			high -= UNDER
+		return Vector2(minf(STANDING.x, screen.x - 12.0), minf(STANDING.y, high))
 	return Vector2(minf(LYING.x, screen.x * 0.62), minf(LYING.y, screen.y - margin))
 
 
@@ -346,7 +378,7 @@ func _build_map(screen: Control) -> void:
 	screen.add_child(back)
 	var tools := _column(screen, 8)
 	tools.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	tools.offset_left = -EDGE - 42
+	tools.offset_left = -EDGE - ROUND
 	tools.offset_top = STATUS_HEIGHT + 4
 	tools.add_child(_round_button(&"plus", func() -> void: map.closer(1.7)))
 	tools.add_child(_round_button(&"minus", func() -> void: map.closer(1.0 / 1.7)))

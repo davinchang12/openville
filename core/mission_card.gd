@@ -45,10 +45,11 @@ func _ready() -> void:
 
 	_task = _pill(17)
 	_task_text = _task.get_child(0)
-	_task_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_task_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_clock = _pill(24)
 	_clock_text = _clock.get_child(0)
+	missions.world.hud.add_passing(_clock, 0, true)
+	missions.world.hud.add_passing(_task, 1, true, false, true)
 	_bar = ProgressBar.new()
 	_bar.show_percentage = false
 	_bar.max_value = 1.0
@@ -58,6 +59,7 @@ func _ready() -> void:
 	_bar.add_theme_stylebox_override("background", Style.panel(Color(0.04, 0.06, 0.08, 0.6), 4))
 	_bar.visible = false
 	add_child(_bar)
+	missions.world.hud.add_fixed(_bar)
 
 	_panel = PanelContainer.new()
 	_panel.add_theme_stylebox_override("panel", Style.panel(Color(Style.INK, 0.96), 26, 24))
@@ -95,20 +97,21 @@ func _pill(type: int) -> PanelContainer:
 
 
 func _place() -> void:
-	var small := size.y < 560.0
 	var wide := minf(CARD_WIDE, size.x - 40.0)
 	_panel.custom_minimum_size.x = wide
 	_panel.reset_size()
 	var high := size.y * 0.16 if _result_left > 0.0 else (size.y - _panel.size.y) * 0.5
 	_panel.position = Vector2((size.x - wide) * 0.5, maxf(12.0, high))
-	var line := minf(size.x * 0.46, 520.0)
-	_task_text.custom_minimum_size.x = minf(line, _task_text.get_theme_font("font").get_string_size(_task_text.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 4.0)
+	var hud: Node = missions.world.hud
+	var type := 15 if hud.is_small() else 17
+	_task_text.add_theme_font_size_override("font_size", type)
+	var line: float = hud.passing_width(minf(size.x * 0.46, 520.0) if size.x > size.y else size.x) - 36.0  # (its own edges)
+	_task_text.text = hud.in_lines(_task_was, _task_text.get_theme_font("font"), type, line)
 	_task.reset_size()
-	_task.position = Vector2((size.x - _task.size.x) * 0.5, 14.0 if small else 26.0)
 	_clock.reset_size()
-	_clock.position = Vector2((size.x - _clock.size.x) * 0.5, _task.position.y + (_task.size.y + 8.0 if _task.visible else 0.0))
 	_bar.size = Vector2(170, 8)
-	_bar.position = Vector2((size.x - 170.0) * 0.5, size.y * 0.62)
+	_bar.position = hud.low_middle(170.0, 0.62)
+	hud._settle()
 
 
 # --- While it goes on -------------------------------------------------------------------
@@ -128,10 +131,10 @@ func _process(delta: float) -> void:
 	if task != _task_was:
 		_task_was = task
 		_task_left = TASK_SECONDS
-		_task_text.text = task
 		_task.visible = task != ""
 		_place()
-	_task_left -= delta
+	if not missions.world.hud.waiting(_task):
+		_task_left -= delta
 	if _task.visible and _task_left <= 0.0:
 		_task.visible = false
 		_place()
@@ -148,12 +151,14 @@ func _process(delta: float) -> void:
 			share = missions.world.systems[other].share()
 	_bar.visible = share > 0.0 and share < 1.0
 	_bar.value = maxf(share, 0.0)
+	if _bar.visible:
+		_bar.position = missions.world.hud.low_middle(_bar.size.x, 0.62)
 
 
 ## Says again what there is to do (Tab, like the money and the time).
 func remind() -> void:
 	_task_left = TASK_SECONDS
-	_task.visible = _task_text.text != ""
+	_task.visible = _task_was != ""
 	_place()
 
 

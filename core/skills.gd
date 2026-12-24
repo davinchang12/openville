@@ -235,10 +235,11 @@ func _draw_hud() -> void:
 		lines.append([focus, Color(1.0, 0.82, 0.42), clampf(_shown, 0.0, 1.0)])
 	if _breath_left() < 1.0:
 		lines.append([_breath_left(), Color(0.55, 0.85, 1.0) if _breath_left() > 0.25 else Color(1.0, 0.45, 0.4), 1.0])
-	var y := size.y - 20.0
+	var middle: Vector2 = _world.hud.foot(20.0)
+	var y := middle.y
 	for line: Array in lines:
 		var width := minf(size.x * 0.3, 260.0)
-		var from := Vector2(size.x * 0.5 - width * 0.5, y)
+		var from := Vector2(middle.x - width * 0.5, y)
 		_hud.draw_line(from, from + Vector2(width, 0), Color(0.04, 0.06, 0.08, 0.5 * line[2]), 5.0, true)
 		_hud.draw_line(from, from + Vector2(width * line[0], 0), Color(line[1], 0.95 * line[2]), 3.0, true)
 		y -= 9.0

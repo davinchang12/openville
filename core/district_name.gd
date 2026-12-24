@@ -31,7 +31,8 @@ func setup(world: Node) -> void:
 	Style.over_game(_label)
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_label.modulate.a = 0.0
-	world.hud.add_child(_label)
+	world.hud._root.add_child(_label)
+	world.hud.add_passing(_label, 3, false, true)
 
 
 ## The name of a place: its district's or its town's, or "" in the country.
@@ -68,21 +69,5 @@ func _say(what: String) -> void:
 	_told[what] = _clock
 	_label.text = what
 	_shown_for = 0.0
-	var small: bool = get_viewport().get_visible_rect().size.y < 500.0
-	_label.add_theme_font_size_override("font_size", 24 if small else 34)
-	# On a touch screen, whose lower corner is the thumb's, under the minimap and its bars, or
-	# where that is too low beside it, between the notices and the speed. Otherwise in that
-	# corner, over what is said where there is no room beside it.
-	var touched: bool = _world.touch != null and _world.touch.visible
-	var grows := Control.GROW_DIRECTION_END if touched else Control.GROW_DIRECTION_BEGIN
-	_label.grow_horizontal = grows
-	_label.grow_vertical = grows
-	_label.set_anchors_preset(Control.PRESET_TOP_LEFT if touched else Control.PRESET_BOTTOM_RIGHT)
-	var map: Rect2 = _world.minimap.get_global_rect()
-	var at := Vector2(-30.0, -110.0 if small else -26.0)
-	if touched:
-		at = Vector2(map.end.x + 14.0, map.position.y + 44.0) if small else Vector2(map.position.x, map.end.y + 68.0)
-	_label.offset_left = at.x
-	_label.offset_right = at.x
-	_label.offset_top = at.y
-	_label.offset_bottom = at.y
+	_label.add_theme_font_size_override("font_size", 24 if _world.hud.is_small() else 34)
+	_label.reset_size()

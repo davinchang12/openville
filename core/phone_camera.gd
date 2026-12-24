@@ -219,7 +219,8 @@ func _draw() -> void:
 	var x := size.x - maxf(56.0, high * 0.1)
 	var big := maxf(34.0, high * 0.055)
 	var small := big * 0.66
-	_spots = {"take": [Vector2(x, high * 0.5), big], "zoom": [Vector2(x, high * 0.5 - big * 2.3), small], "photos": [Vector2(x, high * 0.5 + big * 2.3), small], "close": [Vector2(x, high * 0.5 + big * 4.1), small]}
+	var last := minf(big * 4.1, high * 0.5 - small - 8.0)  # (on a low screen the last one is closer)
+	_spots = {"take": [Vector2(x, high * 0.5), big], "zoom": [Vector2(x, high * 0.5 - big * 2.3), small], "photos": [Vector2(x, high * 0.5 + big * 2.3), small], "close": [Vector2(x, high * 0.5 + last), small]}
 	for spot: String in _spots:
 		var at: Vector2 = _spots[spot][0]
 		var round_: float = _spots[spot][1]

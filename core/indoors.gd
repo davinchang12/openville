@@ -628,7 +628,7 @@ func _draw_beat() -> void:
 	if not now.has("beat"):
 		return
 	var beat: Rhythm = now["beat"]
-	var middle := Vector2(_hud.size.x * 0.5, _hud.size.y - 46.0)
+	var middle: Vector2 = _world.hud.foot(46.0)
 	var wide := minf(_hud.size.x * 0.16, 130.0)
 	var near := beat.off() < Rhythm.NEAR
 	var color := Color(1.0, 0.86, 0.5, 0.95) if near else Color(1, 1, 1, 0.6)
