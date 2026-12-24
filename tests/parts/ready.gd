@@ -23,17 +23,22 @@ func _in_pieces(t: Node) -> void:
 		var pieces := Recipe.new(model)
 		var count := 0
 		var longest := 0
+		var which := ""
 		var done := false
 		while not done:
+			var piece: StringName = pieces._todo[0].get_method()
 			clock = Time.get_ticks_usec()
 			done = pieces.advance(1)
-			longest = maxi(longest, Time.get_ticks_usec() - clock)
+			var took := Time.get_ticks_usec() - clock
+			if took > longest:
+				longest = took
+				which = piece
 			count += 1
 		var same: bool = whole.out["drawn"].size() == pieces.out["drawn"].size() and whole.out["roles"].keys() == pieces.out["roles"].keys() \
 				and whole.out["bounds"] == pieces.out["bounds"] and whole.out["panels"] == pieces.out["panels"]
 		for i in whole.out["drawn"].size():
 			same = same and Recipe.points_of(whole.out["drawn"][i]["mesh"]) == Recipe.points_of(pieces.out["drawn"][i]["mesh"])
-		t.check(same and count > 20, "%s made in %d pieces is the one made at once (%.1f ms at once, the longest piece %.1f)" % [id, count, at_once, longest / 1000.0])
+		t.check(same and count > 20, "%s made in %d pieces is the one made at once (%.1f ms at once, the longest piece %.1f: %s)" % [id, count, at_once, longest / 1000.0, which])
 
 
 ## A car painted another color, or driven into a wall, leaves the others of its kind alone.
