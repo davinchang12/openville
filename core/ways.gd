@@ -67,6 +67,16 @@ func nearest(at: Vector3) -> int:
 	return _star.get_closest_point(at) if not points.is_empty() else -1
 
 
+## The points linked to the one nearest a place.
+func next_to(at: Vector3) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var id := nearest(at)
+	if id >= 0:
+		for other: int in _star.get_point_connections(id):
+			out.append(points[other])
+	return out
+
+
 ## The points to pass through from one place to another; empty when there is no way.
 ## reach: func(from: Vector3, to: Vector3) -> bool, whether the mover can go straight
 ## from one to the other. Left out, the nearest point at each end is taken.

@@ -3973,18 +3973,22 @@ func _run() -> void:
 	var stop_line: Vector3 = lane[1]
 	# (Someone still on the crossing keeps it a little further back. The lights are held, so
 	# it comes up to the line once they are over, and no further.)
+	test_car.set_meta("stop_line", stop_line)
+	var at_line := func(c: Node3D) -> bool: return c.speed < 0.3 and c.global_position.distance_to(c.get_meta("stop_line")) < 2.0
 	for i in 60:
-		if test_car.speed < 0.3 and test_car.global_position.distance_to(stop_line) < 2.0:
+		if at_line.call(test_car) and others.all(at_line):
 			break
 		await frames(10)
 	check(test_car.speed < 0.3 and test_car.global_position.distance_to(stop_line) < 2.0, "a car stops at the red light (%.1f m from the line)" % test_car.global_position.distance_to(stop_line))
 	var stopped := 0
+	var where := []
 	for other in others:
-		if other.speed < 0.3 and other.global_position.distance_to(other.get_meta("stop_line")) < 2.0:
+		if at_line.call(other):
 			stopped += 1
+		where.append("%.1f m off at %.1f m/s%s" % [other.global_position.distance_to(other.get_meta("stop_line")), other.speed, ", something in its way" if other._blocked() else ""])
 		other.remove_from_group("traffic")
 		other.queue_free()
-	check(stopped == 2, "cars stop at red whether they go straight or turn next (%d/2)" % stopped)
+	check(stopped == 2, "cars stop at red whether they go straight or turn next (%d/2: %s)" % [stopped, where])
 	traffic.signal_time = 0.0
 	await frames(180)
 	check(test_car.global_position.distance_to(stop_line) > 4.0, "it drives on when the light turns green (%.1f m past the line)" % test_car.global_position.distance_to(stop_line))

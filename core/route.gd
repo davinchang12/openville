@@ -181,12 +181,24 @@ func _is_there(at: Vector3) -> bool:
 
 
 ## A way on foot goes from crossing to crossing: here from beside where you stand in the
-## street, not from the crossing behind you, and to beside the goal, not past it.
+## street, not from the crossing behind you, and to beside the goal: not past it, nor only to
+## the corner of its street.
 func _by_the_street(from: Vector3, line: PackedVector3Array) -> PackedVector3Array:
 	var last := line.size() - 1
 	if last > 0:
 		var start := _nearest(from, line[0], line[1])
-		line[last] = _nearest(goal, line[last], line[last - 1])
+		var corner := line[last]
+		var beside := _nearest(goal, corner, line[last - 1])
+		var round_it := false
+		for next in world.ways_on_foot.next_to(corner):
+			var there := _nearest(goal, corner, next)
+			if _flat(there, goal) < _flat(beside, goal) - 0.5:
+				beside = there
+				round_it = true
+		if round_it:
+			line.append(beside)
+		else:
+			line[last] = beside
 		line[0] = start
 	return line
 

@@ -215,6 +215,16 @@ func _work_leads() -> void:
 	var player: Node3D = _main.player
 	var jobs: Node = _main.jobs
 	player.global_position = Vector3(4, 0, 30)
+	# Whichever street a shop is on, the way goes round the corner and up to it.
+	var short := 0.0
+	var short_of := ""
+	for shop: Dictionary in jobs.shops:
+		_route.mark(shop["pos"])
+		var left := _flat(_route.ahead[_route.ahead.size() - 1], shop["pos"])
+		if left > short:
+			short = left
+			short_of = "%s at %s" % [shop["name"], shop["pos"]]
+	_t.check(jobs.shops.size() > 10 and short < 15.0, "the way to any of %d shops ends in the street in front of it (%.0f m from it at most: %s)" % [jobs.shops.size(), short, short_of])
 	var place := Vector3(160, 0, 160)
 	_route.mark(place)
 	jobs.accept(0)
