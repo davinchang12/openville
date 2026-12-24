@@ -24,7 +24,7 @@ it is scored row by row in section 3:
 | 3 | Deep: comparable variety, driven by data, and other systems react to it. |
 
 **Parity is every row at 2 or more, and the ten core rows (marked ●) at 3.** Today the
-card reads 109 of 186.
+card reads 112 of 186.
 
 ## 2. What it does not mean
 
@@ -59,7 +59,7 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | 3 | Falls and being hit | fall damage, ragdoll, hit by cars | falls hurt by landing speed; cars throw people and you; a rider is thrown off; thrown by rule, no ragdoll (R5) | 2 | done |
 | 4 | Cover | snap, peek, blind fire | one key puts you behind whatever there is, low or high; along it to its end, up or out to aim, blind fire over it, no going round corners (tested in `tests/parts/guns.gd`: "you get down behind a low wall", "only the weapon comes up over it") | 2 | done |
 | 5 | Stealth | stealth mode, takedowns, noise | steps heard as far as pace, ground and rain let them; an officer notices you crouched from nearer and later, in the dark later still; a whistle to draw someone; from behind, an arm round the neck and no witness (7.2, `tests/parts/stealth.gd`) | 2 | done |
-| 6 | Swimming and diving | dive, about 15 s of breath plus skill, scuba | dive where you look on 15 s of breath, up to 45 with practice; under the surface near, blue, dull to the ear; a wreck with crates, coral and fish off the pier (7.3, `tests/parts/sea.gd`); no scuba | 2 | done |
+| 6 | Swimming and diving | dive, about 15 s of breath plus skill, scuba | dive where you look on 15 s of breath, up to 45 with practice; under the surface near, blue, dull to the ear; a wreck with crates, coral and fish off the pier (7.3, `tests/parts/sea.gd`); a tank from the dive shop on the pier gives four minutes and a lamp (7.4: "with it you stay down") | 2 | done |
 | 7 | Parachute | steer, brake, land | none | 0 | M8 |
 | 8 | Cameras | third person at several distances, first person, cinematic, aim | three distances, first person on foot and at the wheel (a dashboard with dials, your hands on the wheel), a cinematic one at the wheel that cuts between four sides, look behind, aim; one key goes through them (4.9, `tests/parts/camera.gd`) | 2 | done |
 | 9 | Skills | eight that grow by doing (175 m run = +1% stamina) | seven that grow by doing: stamina, strength, driving, shooting, breath, stealth, flying; quick at first, slower the better you are, saved; what a run costs, how hard a blow is, the grip a driver finds, how wide your shots go, how long a breath and the slow seconds last, how far steps carry (nothing flies yet) (9.1, `tests/parts/skills.gd`) | 2 | done |
@@ -95,7 +95,7 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | 24 | Damage | body flexes, parts fall off, tyres burst, tanks leak | all four (4.5): dents where the blow landed, bumpers, bonnet and doors that come off, tyres that burst and pull to their side, a tank that leaks a trail fire runs along; glass and lamps break; kept in a save (`tests/parts/cars.gd`) | 2 | done |
 | 25 | Getting in | carjack, locked cars, broken windows, alarms, drivers who fight | walk up and take it: at the door, the driver pulled out (R6a), who may lock up, hit back, or (an officer) come after you; parked cars locked, a window to break, alarms that officers hear (R6b) | 2 | M0 |
 | 26 | Land vehicles | 20 classes: cars, bikes, bicycles, trucks, buses | sixteen on wheels in thirteen classes as data (4.2, 4.3): hatchback, sedan, SUV, coupe, muscle, supercar, pickup, van, truck, bus, scooter, motorbike, bicycle, and a taxi, a minibus and a police car | 2 | done |
-| 27 | Boats and submarines | several classes, a submarine | one motorboat | 1 | M7 |
+| 27 | Boats and submarines | several classes, a submarine | six classes as data (dinghy, motorboat, speedboat, trawler, sailing yacht, jet ski) on a swell that is seen and felt: they heave, pitch and roll by their size, plane, slide in a turn, go aground, take on water and founder; they lie at the marina, the quay and the pier, and others go about by the hour; a submarine at the research barge, with tanks, air, lamps and a depth it should not go beyond (7.4, `tests/parts/sea.gd`: "every hull heaves, pitches and rolls", "the heavier, the longer to come about", "holed, it takes on water", "deeper than it is good for, it leaks") | 2 | done |
 | 28 | Aircraft | helicopters and planes with flight controls | a helicopter with a flight model (lift, tilt, drag, inertia, ground effect) from a pad or out of the base, on keyboard, pad and touch; it lands, crashes and sinks (8.1; `tests/parts/flight.gd`). No planes | 1 | 8.2 |
 | 29 | Being a passenger | taxis, trains you can ride | a taxi you wave down, sit in the back of and pay, to the place on your map, or skip the way (4.4; `tests/parts/cars.gd`). No bus or train to ride | 1 | M4 |
 | 30 | In the car | radio wheel, horn, lights, roofs | horn, brake and turn lights, headlight, speedometer, a radio with a dial on one key (4.8), a dashboard to look at (4.9); no roofs | 2 | done |
@@ -115,7 +115,7 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | 39 | Emergency services | ambulance, fire truck | someone rings, an ambulance or a fire truck comes by the lanes, siren on; two get out and treat, carry off or put out (6.4; `tests/parts/street_life.gd`); one of each at a time | 2 | done |
 | 40 | Gangs and turf | about 10 gangs who defend their ground | 3 gangs as data with colours, turf and rivals: they warn twice, then fight together; a standing with each that your acts move and the save keeps; friends stand up for you (6.7; `tests/parts/street_life.gd`) | 2 | done |
 | 41 | Animals | 31 kinds, some attack | none | 0 | M6 |
-| 42 | Under the sea | a sea floor worth exploring | sea floor exists, nothing on it | 0 | M7 |
+| 42 | Under the sea | a sea floor worth exploring | reefs, kelp, sea grass and bare sand by depth and ground, down to a drop-off and 48 m; shoals that part before you, turtles, rays and a whale shark that keep away; two wrecked ships, two sunken flying boats, statues and a diving bell, with 15 things to bring up that the dive shop buys; all of it there only near a diver (7.3, 7.4; `tests/parts/sea.gd`: "in the water things grow all round", "whoever swims into a shoal scares it", "where they pay for it") | 2 | done |
 
 ### Things to do
 
@@ -152,7 +152,7 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | 61 | Menus and settings | pause, options, rebinding | title over the living city, a pause that stops everything, picture, volume, language and look settings, every key and pad button movable; by keys, pad and finger (`tests/parts/front.gd`, `tests/web_look.py`) | 2 | – |
 | 62 | Radio and music | stations, a way to pick one, news that follows the story | four stations of our own music, on the air whether you listen or not, a dial on one key, hosts who tell what you have been up to; heard from the car beside you, dull under water (4.8, `tests/parts/radio.gd`) | 2 | done |
 
-**Total today: 109 of 186** (62 rows × 3). Zero in 10, one in 5, two in 37, three in 10.
+**Total today: 112 of 186** (62 rows × 3). Zero in 9, one in 4, two in 39, three in 10.
 
 ### The ten core rows at 3
 
@@ -582,7 +582,10 @@ who gets out to argue.
 - 7.2 ✅ `feat(people): stealth`: noise, sight, a takedown from behind.
 - 7.3 ✅ `feat(world): under the surface`: diving, breath, and things on the sea floor
   worth going down for.
-- 7.4 `feat(vehicles): more boats`: classes, a jet ski, a submarine.
+- 7.4 ✅ `feat(sea): boats that behave`: a swell the water is drawn with and every hull rides;
+  six classes and a submarine as data (`"hull"`, `core/boat.gd`), at the marina, the quay and
+  the pier (`world.harbour`), and some that go about by the hour; reefs, shoals and wrecks
+  (`world.sea_sites`), a net to bring things up in and a dive shop that buys them.
 - 7.5 `feat(world): a railway`: track laid by the road network's rules, stations in
   the city and the towns.
 - 7.6 `feat(world): trains you can ride`.
@@ -765,7 +768,7 @@ The work does not wait on these, but each can be overturned before the PR named.
 - The scorecard in section 3 is edited by the PR that moves a row, with the test that
   justifies the new score.
 - A milestone is done when its loop test passes in CI and every row it names reads 2.
-- The total is the one number: 109 of 186 today (32 when this plan was written). Every row at 2 is 124, and the ten
+- The total is the one number: 112 of 186 today (32 when this plan was written). Every row at 2 is 124, and the ten
   core rows at 3 make parity 134 or more.
 
 ## References
