@@ -21,7 +21,7 @@ concurrency:
 env:
   GODOT_VERSION: 4.7.2-stable
   TEMPLATES_DIR: 4.7.2.stable
-  BASE: 2499c86e9357159b39e0cf6ff7defa6022262292
+  BASE: 459fce2a0b1dfbc8e339eb3b1ca323f527e823e5
 
 jobs:
   browser:
