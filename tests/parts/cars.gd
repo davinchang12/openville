@@ -29,6 +29,7 @@ func run(p_t: Node) -> void:
 	await _fuel()
 	await _two_wheels()
 	await _standing_in_the_lane()
+	await _road_shut()
 	await _queue()
 	await _on_foot_in_the_lane()
 	await _siren()
@@ -320,6 +321,35 @@ func _standing_in_the_lane() -> void:
 			car.free()
 		standing.free()
 		await t.frames(2)
+
+
+## A van across the lane and another in the lane beside it: nobody gets through, and nobody
+## stands there for ever either. And someone who was backing away goes on once the way is free.
+func _road_shut() -> void:
+	var across := _parked("base.van", 24.0)
+	across.rotation.y += PI * 0.5
+	var beside := _parked("base.van", 24.0, "test:beside")
+	beside.global_position -= beside.global_basis.x * 6.0 * main._driving_side()
+	beside.rotation.y += PI * 0.5
+	await t.frames(20)
+	var car := _driver("base.hatchback", 6.0)
+	var steps := 0
+	while is_instance_valid(car) and steps < 3600 and car._under == _lane():
+		await t.get_tree().physics_frame
+		steps += 1
+	t.check(steps < 3600 and across._model.body.dents.is_empty(), "with the road shut a driver turns round and leaves (after %.0f s, %s)" % [steps / 60.0, [car.speed, car.mind.gap, car.mind.waited, car.mind.backing(), car._turning.slice(0, 3)] if is_instance_valid(car) else "gone"])
+	if is_instance_valid(car):
+		car.free()
+	beside.free()
+	car = _driver("base.hatchback", 24.0 - 5.0)
+	await t.frames(30)
+	car.mind._backing = true
+	across.free()
+	var from := _along(car)
+	await t.frames(180)
+	t.check(_along(car) > from + 3.0, "backing away from a car that drives off, it stops that and drives on (%.1f m)" % (_along(car) - from))
+	car.free()
+	await t.frames(2)
 
 
 ## You stand in the lane at the wheel: they queue behind you, and then go round.

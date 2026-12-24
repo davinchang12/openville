@@ -42,6 +42,11 @@ const WAITS_ON_FOOT := 10.0
 const PASSES_BY := 0.55
 const PASS_CLEAR := 7.0
 const PASS_MOST := 4.4
+## ...and after a while (WAITS_ON_FOOT) as wide as the whole other lane.
+const PASS_WIDEST := 6.2
+## Too close behind someone to swing out, or to turn round: back to this from them (m).
+const BACKS_TO := 4.5
+const BACKS_TO_TURN := 6.5
 ## Stuck: honks every so often, turns round, and is gone when nobody is looking (s).
 const HONKS_EVERY := 5.0
 const TURNS_AFTER := 20.0
@@ -292,9 +297,18 @@ func _wait(out: float, delta: float) -> void:
 		waited = minf(waited, 1.0)
 		return
 	if waited > TURNS_AFTER:
-		_car._turn_due = true
+		if _car.free_behind(1.5):
+			_backing = true  # (and turns once it has the room: _go_round)
+		else:
+			_turn_back()
 	if waited > GONE_AFTER and not _car.police and _unseen():
 		_car.traffic.retire(_car)
+
+
+## Round and back the way it came, unless it is in a turn already.
+func _turn_back() -> void:
+	if not _car._turning.is_empty() and not _car._turning[0]:
+		_car._turn_due = true
 
 
 ## Two patrol cars after the same one: the second stays behind the first where that stopped.
@@ -324,6 +338,10 @@ func _unseen() -> bool:
 
 ## Decides to go round whoever is ahead, and drives it. Returns how fast.
 func _go_round(out: float, wish: float, delta: float) -> float:
+	if _backing and (gap >= (BACKS_TO if waited < TURNS_AFTER else BACKS_TO_TURN) or not _car.free_behind(1.5)):
+		_backing = false
+		if waited > TURNS_AFTER:
+			_turn_back()
 	if passing == null:
 		if _room_for <= 0.0 and called_by == null:
 			aside = 0.0
@@ -358,10 +376,7 @@ func _go_round(out: float, wish: float, delta: float) -> float:
 
 ## Is it time to go round whoever is ahead?
 func _fed_up(wish: float) -> bool:
-	if _backing:
-		_backing = gap < 4.5 and waited < 12.0 and _car.free_behind(1.5)
-		return false
-	if at_red or _car._turning.is_empty() or _car._turning[0] or wish < 1.0 or _mate_ahead():
+	if _backing or at_red or _car._turning.is_empty() or _car._turning[0] or wish < 1.0 or _mate_ahead():
 		return false
 	if rage > 0.0 and _is_you(who):
 		return false  # (it is you they want)
@@ -411,7 +426,7 @@ func _start_round(other := who) -> bool:
 		wide = turned.y
 	var side: float = -_car.lanes._side
 	var over: float = across + side * (wide + _car._half_wide + PASSES_BY)
-	if absf(_car._aside + over) > PASS_MOST:
+	if absf(_car._aside + over) > (PASS_MOST if waited < WAITS_ON_FOOT else PASS_WIDEST):
 		return false
 	var past := off.x * _fx + off.z * _fz + long
 	var needs: float = past + _car._rear + PASS_CLEAR + pace_of(other) * 5.0
@@ -419,7 +434,7 @@ func _start_round(other := who) -> bool:
 		return false
 	if not _free(over, needs, other):
 		return false
-	if gap < 3.0 and _car.speed < 0.5 and waited < 12.0 and _car.free_behind(1.5) and not on_foot:
+	if gap < 3.0 and _car.speed < 0.5 and _car.free_behind(1.5) and not on_foot:
 		_backing = true  # (too close to swing out: back a little first)
 		return false
 	passing = other

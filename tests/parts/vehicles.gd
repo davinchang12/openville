@@ -109,6 +109,8 @@ func _seats(t: Node) -> void:
 			t.add_child(model)
 			var under := INF
 			for part: Dictionary in Content.vehicles[id]["model"]["parts"]:
+				if part.has("offset"):
+					continue  # (a mirror; the body is where it is)
 				for section: Array in part.get("sections", []):
 					under = minf(under, float(section[3]))
 			var sole := INF
@@ -117,7 +119,7 @@ func _seats(t: Node) -> void:
 				var person: Node3D = model._people[seat]
 				person.settle()
 				for i in 2:
-					sole = minf(sole, (model.global_transform.affine_inverse() * person.global_transform * person.foot(i) * Vector3(0, -Body.ANKLE, 0)).y)
+					sole = minf(sole, (model.global_transform.affine_inverse() * person.global_transform * person.foot(i) * Vector3(0, -Body.ANKLE, 0.06)).y)
 			t.check(sole > under, "%s: whoever sits in it has their feet in it (%.2f m up, its floor at %.2f)" % [id, sole, under])
 		model.free()
 
