@@ -181,7 +181,7 @@ func _fenced(zone: Dictionary) -> String:
 			var along := lerpf(-long + 1.0, long - 1.0, k / 40.0)
 			if side == 0 and absf(along - gate) < 4.2:
 				continue
-			if side == 2 and absf(-along - (half.x - taxi - 1.0)) < taxi:
+			if side == 2 and absf(-along - (half.x - taxi - 1.0)) < taxi + 0.1:
 				continue
 			var from: Vector3 = yard.to_global(way * Vector3(along, 0, deep + 0.8) + Vector3.UP * 1.3)
 			var to: Vector3 = yard.to_global(way * Vector3(along, 0, deep - 2.0) + Vector3.UP * 1.3)

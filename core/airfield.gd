@@ -45,7 +45,11 @@ var cfg: Dictionary = {}
 var name_of_it := ""
 var _dice := RandomNumberGenerator.new()
 var _next := 90.0
+## The one going over: the middle of its way, which way that is, and how far past it is (m).
 var _passing: Node3D
+var _over := Vector3.ZERO
+var _way := Vector3.FORWARD
+var _gone := 0.0
 
 
 func setup(p_world: Node) -> void:
@@ -150,8 +154,8 @@ func send_over(place: Vector3) -> Node3D:
 	var middle := place + way.cross(Vector3.UP) * _dice.randf_range(-140.0, 140.0)
 	var gen: RefCounted = world.world_gen
 	var high: float = gen.sea_level
-	for k in 27:
-		var at := middle + way * COMES_FROM * (k / 13.0 - 1.0)
+	for k in 66:  # (every forty metres of it)
+		var at := middle + way * COMES_FROM * (k / 32.5 - 1.0)
 		high = maxf(high, gen.height(at.x, at.z))
 	var def: Dictionary = Content.vehicles[cfg["goes_over"]]
 	_passing = Node3D.new()
@@ -168,22 +172,21 @@ func send_over(place: Vector3) -> Node3D:
 	sound.unit_size = 24.0
 	_passing.add_child(sound)
 	sound.play()
-	_passing.global_position = Vector3(middle.x, high + PASSES_OVER, middle.z) - way * COMES_FROM
-	_passing.look_at(_passing.global_position + way)
-	_passing.set_meta("left", COMES_FROM * 2.0)
-	_passing.set_meta("bank", _dice.randf_range(-0.06, 0.06))
+	_over = Vector3(middle.x, high + PASSES_OVER, middle.z)
+	_way = way
+	_gone = -COMES_FROM
+	_go_on(0.0)
 	return _passing
 
 
 ## Straight on, all but: a hand on the stick is never quite still.
 func _go_on(delta: float) -> void:
-	var left: float = _passing.get_meta("left") - PASSES_AT * delta
-	if left <= 0.0:
+	_gone += PASSES_AT * delta
+	if _gone >= COMES_FROM:
 		_passing.queue_free()
 		_passing = null
 		return
-	_passing.set_meta("left", left)
-	var time := left / PASSES_AT
-	var bank: float = _passing.get_meta("bank") + 0.05 * sin(time * 0.7)
-	_passing.global_position += (-_passing.global_basis.z * Vector3(1, 0, 1)).normalized() * PASSES_AT * delta + Vector3.UP * sin(time * 0.5) * 0.4 * delta
-	_passing.rotation = Vector3(0.0, _passing.rotation.y - bank * 0.2 * delta, -bank)
+	var time := _gone / PASSES_AT
+	var sway := Vector3(_way.z, 0.0, -_way.x) * sin(time * 0.35) * 5.0 + Vector3.UP * sin(time * 0.5) * 2.0
+	_passing.global_position = _over + _way * _gone + sway
+	_passing.rotation = Vector3(0.0, atan2(-_way.x, -_way.z), 0.06 * sin(time * 0.7))
