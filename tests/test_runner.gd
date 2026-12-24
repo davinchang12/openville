@@ -3971,6 +3971,12 @@ func _run() -> void:
 	player.global_position = Vector3(-20, 0, -20)
 	await frames(480)
 	var stop_line: Vector3 = lane[1]
+	# (Someone still on the crossing keeps it a little further back. The lights are held, so
+	# it comes up to the line once they are over, and no further.)
+	for i in 60:
+		if test_car.speed < 0.3 and test_car.global_position.distance_to(stop_line) < 2.0:
+			break
+		await frames(10)
 	check(test_car.speed < 0.3 and test_car.global_position.distance_to(stop_line) < 2.0, "a car stops at the red light (%.1f m from the line)" % test_car.global_position.distance_to(stop_line))
 	var stopped := 0
 	for other in others:
