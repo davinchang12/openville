@@ -144,6 +144,8 @@ func _run() -> void:
 	get_tree().root.add_child(_main)
 	print("READY after %d ms" % (Time.get_ticks_msec() - from))
 	_main.hud.visible = false
+	if not Materials.high_quality:
+		get_viewport().use_occlusion_culling = false  # (a browser has none: what is counted is what it draws)
 	_sky_now("clear", 0.0)
 	_main.day_night.paused = true
 	_main.day_night.set_time(16.0)

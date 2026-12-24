@@ -5,7 +5,8 @@ extends Node3D
 ## - the ground and the streets, all of them, always: next to nothing to draw or to stand on;
 ## - each block in full up to `built_to` metres off (core/city_block.gd), nearest first, freed
 ##   behind you, and what can be bumped into on it within SOLID metres;
-## - every block beyond as a silhouette with lit windows (core/city_far.gd), made once.
+## - every block beyond as a silhouette with lit windows (core/city_far.gd), made once, and
+##   where the device asks for it those that the houses before them hide (core/city_sight.gd).
 ##
 ## Where you are looking from is the camera; where you are is the player. Whoever puts either
 ## somewhere else at once can ask for it to be ready there: settle().
@@ -14,6 +15,7 @@ const CityPlan := preload("res://core/city_plan.gd")
 const CityLots := preload("res://core/city_lots.gd")
 const CityBlock := preload("res://core/city_block.gd")
 const CityFar := preload("res://core/city_far.gd")
+const CitySight := preload("res://core/city_sight.gd")
 const Buildings := preload("res://core/city_buildings.gd")
 const PropScript := preload("res://core/prop.gd")
 
@@ -55,6 +57,13 @@ var built_to := 185.0:
 	set(value):
 		built_to = value
 		_look_in = 0.0
+## Whether what the houses round you hide is left out (core/quality.gd sets it). It takes the
+## shadows of those blocks along.
+var only_seen := false:
+	set(value):
+		only_seen = value
+		_sight.forget()
+		_show_seen()
 ## The longest any one step of the work has taken (µs), for the tests.
 var longest_step := 0
 
@@ -73,6 +82,7 @@ var _look_in := 0.0
 var _looked_from := Vector3.INF
 var _eye := Vector3.INF
 var _feet := Vector3.INF
+var _sight: CitySight
 var _flags: Image
 var _near: ImageTexture
 
@@ -92,6 +102,7 @@ func setup(p_lots: CityLots) -> void:
 			Materials.add_lamp(lamp[0] + lamp[1] * 1.6)
 		for lot: Dictionary in b["lots"]:
 			_light_the_street(lot)
+	_sight = CitySight.new(lots)
 	_flags = Image.create(32, (lots.by_number.size() + 31) / 32, false, Image.FORMAT_R8)
 	_near = ImageTexture.create_from_image(_flags)
 	Materials.far_material().set_shader_parameter("near_blocks", _near)
@@ -198,6 +209,8 @@ func _process(delta: float) -> void:
 	_look_in -= delta
 	if _look_in <= 0.0 or eye.distance_to(_looked_from) > MOVED or feet.distance_to(_feet) > MOVED:
 		_look(eye, feet)
+	if only_seen and _sight.look(eye, _off):
+		_show_seen()
 	var until := Time.get_ticks_usec() + (HURRY if _nearest_missing < FRONT else BUDGET)
 	while _work() and Time.get_ticks_usec() < until:
 		pass
@@ -300,7 +313,9 @@ func _finish() -> void:
 	_built[number] = _making.root
 	_making = null
 	_nearest_missing = _off(_wanted[-1], _eye) if not _wanted.is_empty() else INF
-	_flag(number, true)
+	_built[number].visible = _is_seen(number)
+	_flag(number, _built[number].visible)
+	_near.update(_flags)
 	block_built.emit(lots.by_number[number]["at"])
 
 
@@ -310,14 +325,28 @@ func _let_go(number: int) -> void:
 		_built[number].queue_free()
 		_built.erase(number)
 		_flag(number, false)
+		_near.update(_flags)
 	elif _solid.has(number):
 		_solid[number].queue_free()
 		_solid.erase(number)
 
 
+func _is_seen(number: int) -> bool:
+	return not only_seen or not _sight.hides(number, _off(number, _eye))
+
+
+## Each built block in full if it can be seen, or else what stands in for it.
+func _show_seen() -> void:
+	for number: int in _built:
+		var seen := _is_seen(number)
+		if _built[number].visible != seen:
+			_built[number].visible = seen
+			_flag(number, seen)
+	_near.update(_flags)
+
+
 func _flag(number: int, near: bool) -> void:
 	_flags.set_pixel(number % 32, number / 32, Color.RED if near else Color.BLACK)
-	_near.update(_flags)
 
 
 # --- What is always there --------------------------------------------------------------------------

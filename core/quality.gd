@@ -253,6 +253,7 @@ func apply() -> void:
 		_set_range(thing)
 	if _comes_and_goes():
 		_world.city.built_to = now["blocks"]
+		_world.city.only_seen = now["shadows"] <= 0.0
 	for traffic: Node in [_world.traffic, _world.highway]:
 		if traffic and not (_comes_and_goes() and traffic == _world.traffic):
 			_ask_for_cars(traffic)
