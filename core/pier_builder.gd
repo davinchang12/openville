@@ -3,6 +3,7 @@ extends RefCounted
 ## where the ground is level with the deck, so walking onto it has no step.
 
 const MeshBatcher := preload("res://core/mesh_batcher.gd")
+const Ladder := preload("res://core/ladder.gd")
 
 const WIDTH := 3.6
 const DECK_ABOVE_SEA := 1.3
@@ -64,6 +65,10 @@ static func build(gen: RefCounted, from: Vector2, dir: Vector2) -> Node3D:
 				batch.add("cylinder", Transform3D(Basis.from_scale(Vector3(0.3, h + 0.5, 0.3)), Vector3(q.x, bed + (h + 0.5) * 0.5, q.z)), post)
 		t += POST_EVERY
 	root.add_child(batch.build("Deck"))
+	# Out of the water again, on the side the boat is not on and between two posts.
+	var by_ladder := a + dir * ((floorf((length - 6.0) / POST_EVERY) + 0.5) * POST_EVERY)
+	var brink := Vector3(by_ladder.x, deck_y, by_ladder.y) - across * (WIDTH * 0.5)
+	root.add_child(Ladder.build(Vector3(brink.x, gen.sea_level - 1.7, brink.z), brink, -across))
 	var moor := b - dir * 5.0
 	var boat := Vector3(moor.x, gen.sea_level, moor.y) + across * (WIDTH * 0.5 + 1.7)
 	root.set_meta("mooring", {"pos": boat, "yaw": atan2(-dir.x, -dir.y)})

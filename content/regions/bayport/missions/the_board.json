@@ -1,0 +1,132 @@
+{
+	"id": "bayport.the_board",
+	"title": {"en": "The Board", "id": "Papan Rencana"},
+	"giver": "bayport.mara",
+	"starts": "board",
+	"arc": "main",
+	"order": 9,
+	"after": ["bayport.pells_account"],
+	"call": {
+		"en": "I put something up on your garage wall. String, pins, the lot. Come home and tell me I'm mad.",
+		"id": "Aku tempel sesuatu di dinding garasimu. Benang, paku payung, lengkap. Pulang, dan bilang kalau aku gila."
+	},
+	"cast": {
+		"mara": {"who": "bayport.mara", "at": {"home": "garage", "offset": [0.9, 0, -1.0], "turn": 100}},
+		"teo": {"who": "bayport.teo", "at": {"home": "garage", "offset": [-1.3, 0, -0.4], "turn": -150}, "pose": "lean"}
+	},
+	"scenes": {
+		"plan": {
+			"at": {"home": "garage"},
+			"shots": [
+				{
+					"from": [1.6, 1.9, 1.9],
+					"look": [-1.4, 1.4, -0.6],
+					"to": [0.9, 1.7, 1.4],
+					"seconds": 5,
+					"fov": 52,
+					"marks": {
+						"you": {"at": [0.1, 0, -1.1], "turn": 80},
+						"mara": {"at": [-1.2, 0, -1.2], "turn": 66, "pose": "point"},
+						"teo": {"at": [-1.0, 0, 1.4], "turn": 130}
+					},
+					"lines": [
+						{
+							"mara": {
+								"en": "Bayport Trust. One door, one counter, one vault, and a sergeant's box in the middle of it.",
+								"id": "Bayport Trust. Satu pintu, satu konter, satu brankas, dan kotak si sersan di tengah-tengahnya."
+							}
+						},
+						{
+							"teo": {
+								"en": "People go to prison for this wall.",
+								"id": "Orang bisa dipenjara gara-gara dinding ini."
+							}
+						},
+						{
+							"mara": {
+								"en": "People went to the poorhouse for that box. We take the papers. Whatever else is in there is Halden's petty cash, and I'm feeling petty.",
+								"id": "Orang jatuh miskin gara-gara kotak itu. Kita ambil suratnya. Sisanya uang receh Halden, dan aku lagi pengin receh."
+							}
+						}
+					]
+				}
+			]
+		}
+	},
+	"steps": [
+		{"do": "scene", "scene": "plan", "checkpoint": true},
+		{
+			"do": "choose",
+			"question": {"en": "How do you go in?", "id": "Masuknya lewat cara apa?"},
+			"options": [
+				{
+					"text": {"en": "Quietly", "id": "Diam-diam"},
+					"detail": {
+						"en": "In overalls, with a bucket, before they open. Slow, but nobody rings a bell unless somebody runs.",
+						"id": "Pakai baju kerja, bawa ember, sebelum buka. Lama, tapi nggak ada yang bunyiin alarm kalau nggak ada yang lari."
+					},
+					"set": {"approach": "quiet"}
+				},
+				{
+					"text": {"en": "Loudly", "id": "Terang-terangan"},
+					"detail": {
+						"en": "Through the front, with a drill. Quick, and every siren in Bayport comes to watch.",
+						"id": "Lewat depan, bawa bor. Cepat, dan semua sirene di Bayport datang nonton."
+					},
+					"set": {"approach": "loud"}
+				}
+			]
+		},
+		{
+			"do": "choose",
+			"question": {"en": "Who opens the vault?", "id": "Siapa yang buka brankasnya?"},
+			"options": [
+				{
+					"text": {"en": "Kit Sorrel, 15%", "id": "Kit Sorrel, 15%"},
+					"detail": {
+						"en": "The best there is. Hums while the clock runs.",
+						"id": "Paling jago. Sambil bersenandung, waktunya cukup."
+					},
+					"set": {"box": "bayport.kit"}
+				},
+				{
+					"text": {"en": "Owen Pike, 7%", "id": "Owen Pike, 7%"},
+					"detail": {
+						"en": "Cheap. There are reasons. Takes half as long again.",
+						"id": "Murah. Ada alasannya. Lamanya satu setengah kali."
+					},
+					"set": {"box": "bayport.owen"}
+				}
+			]
+		},
+		{
+			"do": "choose",
+			"question": {"en": "Who waits with the engine running?", "id": "Siapa yang nunggu dengan mesin nyala?"},
+			"options": [
+				{
+					"text": {"en": "Bex Arundel, 14%", "id": "Bex Arundel, 14%"},
+					"detail": {"en": "Brings a fast car, right to the door.", "id": "Bawa mobil kencang, sampai depan pintu."},
+					"set": {"wheels": "bayport.bex"}
+				},
+				{
+					"text": {"en": "Teo, 8%", "id": "Teo, 8%"},
+					"detail": {
+						"en": "Brings whatever starts. Parks round the corner, because he's Teo.",
+						"id": "Bawa apa pun yang bisa nyala. Parkirnya di tikungan, namanya juga Teo."
+					},
+					"set": {"wheels": "bayport.teo"}
+				}
+			]
+		},
+		{
+			"do": "talk",
+			"lines": [
+				{"teo": {"en": "I'd like it noted that I said no.", "id": "Tolong dicatat, aku tadi bilang nggak."}},
+				{"mara": {"en": "Noted. You start Thursday.", "id": "Dicatat. Kamu mulai Kamis."}}
+			]
+		}
+	],
+	"skipped": {"approach": "quiet", "box": "bayport.owen", "wheels": "bayport.teo"},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

@@ -1,0 +1,118 @@
+{
+	"id": "bayport.loose_paper",
+	"title": {"en": "Loose Paper", "id": "Kertas Lepas"},
+	"giver": "bayport.mara",
+	"arc": "main",
+	"order": 5,
+	"after": ["bayport.nice_offer"],
+	"pay": 350,
+	"call": {
+		"en": "My copy of your uncle's ledger is at Used Books. Mr. Brand has just asked them how late they open. Hurry.",
+		"id": "Salinan buku besar pamanmu kutitip di toko buku bekas. Pak Brand barusan nanya mereka buka sampai jam berapa. Cepat."
+	},
+	"cast": {"mara": {"who": "bayport.mara", "at": {"shop": "LAUNDROMAT", "offset": [1.1, 0, 0.2], "turn": -15}}},
+	"cars": {
+		"brand": {
+			"vehicle": "base.hatchback",
+			"at": {"landmark": "police_station"},
+			"driven": true,
+			"pace": 8.5,
+			"paint": "dark"
+		}
+	},
+	"steps": [
+		{
+			"do": "talk",
+			"checkpoint": true,
+			"lines": [
+				{
+					"mara": {
+						"en": "Every loan your uncle made, in his own hand. Who, how much, and the day he forgave it.",
+						"id": "Semua pinjaman pamanmu, tulisan tangannya sendiri. Siapa, berapa, dan hari dia ikhlasin."
+					}
+				},
+				{"you": {"en": "And if Brand gets it?", "id": "Kalau Brand yang dapat?"}},
+				{
+					"mara": {
+						"en": "Then nobody was ever forgiven. He's already driving. So why are you standing?",
+						"id": "Berarti nggak pernah ada yang diikhlasin. Dia sudah jalan. Kok kamu masih berdiri?"
+					}
+				}
+			]
+		},
+		{
+			"do": "reach_before",
+			"rival": "brand",
+			"pace": 8.5,
+			"to": {"shop": "USED BOOKS"},
+			"within": 7,
+			"checkpoint": true,
+			"task": {"en": "Get to Used Books before Mr. Brand.", "id": "Sampai di toko buku bekas sebelum Pak Brand."}
+		},
+		{
+			"do": "take",
+			"thing": "ledger",
+			"model": {
+				"parts": [
+					{
+						"type": "rounded",
+						"size": [0.24, 0.05, 0.32],
+						"radius": 0.012,
+						"offset": [0, 0.78, 0],
+						"color": "sign_red",
+						"material": "cloth"
+					},
+					{"type": "box", "size": [0.5, 0.04, 0.4], "offset": [0, 0.73, 0], "color": "wood"},
+					{"type": "box", "size": [0.06, 0.72, 0.34], "offset": [0, 0.36, 0], "color": "wood"}
+				]
+			},
+			"at": {"shop": "USED BOOKS", "offset": [1.0, 0, 0.1]},
+			"task": {"en": "Take the red ledger from the reading table.", "id": "Ambil buku besar merah dari meja baca."}
+		},
+		{
+			"do": "go",
+			"to": {"shop": "LAUNDROMAT"},
+			"within": 6,
+			"checkpoint": true,
+			"leave": ["brand"],
+			"alarm": "stolen_car",
+			"task": {
+				"en": "Brand has phoned his sergeant. Shake them off and bring Mara the ledger.",
+				"id": "Brand sudah nelepon sersannya. Lepas dari mereka dan antar bukunya ke Mara."
+			},
+			"say": [
+				{
+					"you": {
+						"en": "He's on the phone. He's smiling. That's never the fire brigade.",
+						"id": "Dia lagi nelepon. Sambil senyum. Itu pasti bukan nelepon pemadam."
+					}
+				}
+			],
+			"fails": {}
+		},
+		{"do": "lose_police", "task": {"en": "Not with the police behind you.", "id": "Jangan sambil bawa polisi."}},
+		{
+			"do": "talk",
+			"who": "mara",
+			"task": {"en": "Give Mara the ledger.", "id": "Kasih bukunya ke Mara."},
+			"lines": [
+				{
+					"mara": {
+						"en": "His handwriting. Look. He wrote down the weather, too.",
+						"id": "Tulisan tangannya. Lihat. Cuacanya aja dia catat."
+					}
+				},
+				{
+					"you": {
+						"en": "There's a page gone. Thirty years back.",
+						"id": "Ada satu halaman hilang. Tiga puluh tahun lalu."
+					}
+				},
+				{"mara": {"en": "Yes. I wondered who would notice.", "id": "Iya. Aku nunggu siapa yang bakal sadar."}}
+			]
+		}
+	],
+	"extras": [{"kind": "under", "seconds": 300}, {"kind": "unhurt"}, {"kind": "whole_car"}],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

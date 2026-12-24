@@ -1,0 +1,493 @@
+extends "res://core/person.gd"
+## Someone with a part to play: a giver, a friend who comes along, a man who would rather
+## you had not come. They have a name (a file in content/regions/<region>/people/), and do
+## what they are told (`stand`, `walk_to`, `follow`, `ride`, `fight`, `run_from`) where the
+## people of the street do as they please. What happens to them they take as anyone does:
+## hit, run over, thrown. Knocked down they stay down.
+##
+## They have business of their own and mind nobody else's: they do not phone the police.
+
+const Places := preload("res://core/places.gd")
+
+## Down, for good.
+signal fell
+## At the place they were walking to.
+signal arrived
+## You came up to them and spoke (while `ready_to_talk`).
+signal spoken_to
+
+const ALL := ["stand", "flee", "fight", "down", "thrown"]
+## Keeping up with someone (m): nearer than the first they stand, further than the second
+## they run, and further than the third, with nobody looking, they are there already.
+const KEEP := Vector3(2.4, 6.0, 55.0)
+const WALK := 2.0
+const JOG := 4.2
+const RUN := 7.4
+const HIT_REACH := 1.2
+const HIT_EVERY := 1.1
+## A blow is seen coming this long (s): time to get out of its way.
+const WARNS := 0.3
+const HIT := 9.0
+## Armed and with you, they fire at whoever has come for you from this near (m), and look
+## round for them so often (s).
+const COVERS := 40.0
+const LOOKS := 0.4
+## How well they shoot (0 to 1): whoever is in your way, and whoever you brought.
+const FOES_AIM := 0.35
+const FRIENDS_AIM := 0.55
+## Into a car that stands still this near (m).
+const BOARD := 7.0
+
+var person_id := ""
+var name_text := ""
+## Hits back, and is hit by whoever you bring along.
+var foe := false
+## Someone you may not lose or hurt without its being your problem.
+var ready_to_talk := false:
+	set(value):
+		ready_to_talk = value
+		if value:
+			add_to_group("interactable")
+		else:
+			remove_from_group("interactable")
+## Runs when they have had enough (health at or under this), instead of going down.
+var gives_up_at := -1.0
+var gave_up := false
+## What they carry (content/base/weapons), or "" for their fists.
+var weapon := ""
+## The pose they stand in, where the body knows it.
+var idle_pose := "stand"
+## What they are at: "stand", "walk", "follow", "ride", "fight", "run".
+var order := "stand"
+
+var _goal := Vector3.INF
+var _leader: Node3D
+var _target: Node3D
+var _seat: Node3D
+var _line: Array[Vector3] = []
+var _footsteps: Array[Vector3] = []
+var _rethink := 0.0
+var _pace := WALK
+var _was_down := false
+var _gun: RefCounted
+var _looks_in := 0.0
+var _lands_in := 0.0
+
+
+## def: their file in people/. look: what a mission has them wear instead.
+func cast_as(p_person: String, def: Dictionary, look := {}) -> void:
+	person_id = p_person
+	name_text = Content.display_name(def)
+	setup(&"pedestrian", GameState.region().get("city", {}), Vector2i.ZERO, 0, 1, (def.get("look", {}) as Dictionary).merged(look, true))
+	role = &"cast"  # (nobody of the street: no fare, no one to be counted among them)
+	fighter = false
+	state = "stand"
+	_may = {}
+	for one: String in ALL:
+		_may[one] = ALL
+	notices = 0.0
+
+
+## Put somewhere, facing the way the place does.
+func place(at: Transform3D) -> void:
+	global_position = at.origin
+	rotation.y = at.basis.get_euler().y
+	_line.clear()
+	_rest()
+
+
+func down() -> bool:
+	return state == "down"
+
+
+func display_name() -> String:
+	return name_text
+
+
+# --- What they are told -----------------------------------------------------------------
+
+func stand(facing: Variant = null) -> void:
+	_leave_seat()
+	_put_gun_away()
+	order = "stand"
+	_rest()
+	if facing != null:
+		rotation.y = facing
+
+
+func walk_to(at: Vector3, hurry := false) -> void:
+	_leave_seat()
+	_put_gun_away()
+	order = "walk"
+	_goal = at
+	_pace = JOG if hurry else WALK
+	_line.clear()
+
+
+func follow(who: Node3D) -> void:
+	order = "follow"
+	_leader = who
+	_line.clear()
+
+
+## Into a car, and along with it until told otherwise (someone who follows you gets in and
+## out as you do).
+func ride(car: Node3D) -> void:
+	_put_gun_away()
+	_seat = car
+	if order != "follow":
+		order = "ride"
+	visible = bool(car.def.get("rider_visible", false))
+	_body.set_pose("ride" if visible else "stand")
+
+
+func fight(whom: Node3D) -> void:
+	if down() or gave_up:
+		return
+	_leave_seat()
+	order = "fight"
+	_target = whom
+	_line.clear()
+	_draw_on(whom)
+
+
+## Their gun out, if they have one, and on someone.
+func _draw_on(whom: Node3D) -> void:
+	if weapon == "":
+		return
+	if _gun == null:
+		_gun = Gunman.new(self, weapon, FOES_AIM if foe else FRIENDS_AIM)
+		_gun.runs = false
+	elif _gun.foe == null:
+		_gun.take_out()
+	_gun.foe = whom
+
+
+func _put_gun_away() -> void:
+	if _gun and _gun.hands.held != "":
+		_gun.foe = null
+		_gun.put_away()
+
+
+## Down, it falls from their hand.
+func _drop_gun() -> void:
+	if _gun:
+		_gun.drop()
+
+
+## With you and armed: whoever of the other side is up and fighting is fired at.
+func _covers_you(delta: float) -> bool:
+	if weapon == "" or not is_instance_valid(_leader) or _flat(_leader.global_position, global_position) > COVERS:
+		return false
+	_looks_in -= delta
+	if _looks_in <= 0.0:
+		_looks_in = LOOKS
+		var nearest: Node3D = null
+		for one: Node3D in get_tree().get_nodes_in_group("fair_game"):
+			if one.get("order") == "fight" and one.state == "stand" and _flat(one.global_position, global_position) < COVERS \
+					and (nearest == null or _flat(one.global_position, global_position) < _flat(nearest.global_position, global_position)):
+				nearest = one
+		if nearest:
+			_draw_on(nearest)
+		else:
+			_put_gun_away()
+	return _gun != null and _gun.foe != null and _gun.fight(delta)
+
+
+func run_from(what: Vector3) -> void:
+	_leave_seat()
+	_put_gun_away()
+	order = "run"
+	var away := global_position - what
+	away.y = 0.0
+	_goal = global_position + (away.normalized() if away.length() > 0.1 else Vector3.FORWARD) * 70.0
+	_pace = RUN
+	_line.clear()
+
+
+func riding() -> bool:
+	return is_instance_valid(_seat)
+
+
+# --- What happens to them ---------------------------------------------------------------
+
+func take_hit(damage: float, from: Node3D) -> void:
+	if state == "down" or state == "thrown":
+		return
+	health -= damage
+	Audio.play_at("sounds/punch.wav", global_position + Vector3.UP)
+	if _gun:
+		_gun.felt(damage)
+	if health <= 0.0:
+		_go_down()
+	elif gives_up_at >= 0.0 and health <= gives_up_at:
+		gave_up = true
+		run_from(from.global_position if from else global_position)
+	elif foe and from:
+		fight(from)
+
+
+func _go_down() -> void:
+	_leave_seat()
+	state = "down"
+	_drop_gun()
+	_body.set_pose("down")
+	_tell_down()
+
+
+func _tell_down() -> void:
+	if not _was_down:
+		_was_down = true
+		_drop_gun()
+		ready_to_talk = false
+		fell.emit()
+
+
+func struck(velocity: Vector3, by: Node) -> void:
+	if not riding():
+		super(velocity, by)
+
+
+## Trouble in the street is not why they are here.
+func _on_crime(_kind: String, _where: Vector3, _by: Node) -> void:
+	pass
+
+
+func flee(_danger: Vector3) -> void:
+	pass
+
+
+func _get_up() -> void:
+	state = "stand"
+	_rest()
+
+
+## Theirs is no block to walk round.
+func _back_to_walking() -> void:
+	state = "stand"
+
+
+# --- Doing it ---------------------------------------------------------------------------
+
+func _process(delta: float) -> void:
+	if state == "thrown":
+		_state_time -= delta
+		_thrown(delta)
+		if state == "down":
+			_tell_down()
+		return
+	if state == "down":
+		return
+	if riding():
+		_ride_along()
+		return
+	_punch_cool -= delta
+	match order:
+		"walk", "run":
+			if _go(_goal, _pace, delta, 0.6):
+				order = "stand"
+				_rest()
+				arrived.emit()
+		"follow":
+			if not _covers_you(delta):
+				_keep_up(delta)
+		"fight":
+			_go_for(delta)
+		_:
+			_body.animate(0.0, delta)
+
+
+func _rest() -> void:
+	if _body and state == "stand":
+		_body.set_pose(idle_pose if _body.has_pose(idle_pose) else "stand")
+
+
+## Where whoever they follow has walked, so that they come round the same corners and in at
+## the same doors.
+func _mind_the_trail(at: Vector3) -> void:
+	if _footsteps.is_empty() or _flat(_footsteps[-1], at) > 0.8:
+		_footsteps.append(at)
+		if _footsteps.size() > 60:
+			_footsteps.pop_front()
+
+
+func _sees(at: Vector3) -> bool:
+	var ray := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 1.1, at + Vector3.UP * 1.1, 1)
+	return get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+
+
+func _keep_up(delta: float) -> void:
+	if not is_instance_valid(_leader):
+		stand()
+		return
+	var car: Node3D = _leader.get("vehicle")
+	var at: Vector3 = car.global_position if car else _leader.global_position
+	var gap := _flat(at, global_position)
+	if car and gap < BOARD and absf(car.speed) < 2.0 and not car.wrecked:
+		ride(car)
+		return
+	if car:
+		_footsteps.clear()
+	else:
+		_mind_the_trail(at)
+	if gap > KEEP.z and not _near_camera(SLEEP_DISTANCE * 0.5) or gap > KEEP.z * 3.0:
+		_come_up_to(_leader)
+		return
+	if gap < (KEEP.x if car == null else BOARD * 0.6):
+		_line.clear()
+		if state != "stand":
+			state = "stand"
+		_face_to(at, delta)
+		_body.animate(0.0, delta)
+		return
+	_go(at, RUN if gap > KEEP.y else (JOG if gap > KEEP.x * 1.6 else WALK), delta, KEEP.x * 0.8)
+
+
+## There all at once, a few steps behind, where nobody saw how.
+func _come_up_to(who: Node3D) -> void:
+	var back := who.global_position + Vector3(0, 0, 3.0).rotated(Vector3.UP, who.facing() if who.has_method("facing") else who.global_rotation.y)
+	var y := _footing(back)
+	global_position = Vector3(back.x, y, back.z) if not is_nan(y) else who.global_position
+	_line.clear()
+	_footsteps.clear()
+
+
+func _go_for(delta: float) -> void:
+	var gone: bool = not is_instance_valid(_target) or (_target.has_method("down") and _target.down()) or (_target.is_in_group("player") and GameState.health <= 0.0)
+	if gone:
+		stand()
+		return
+	var car: Node3D = _target.get("vehicle")
+	var at: Vector3 = car.global_position if car else _target.global_position
+	if _gun:
+		_gun.foe = _target
+		if _gun.fight(delta):
+			return
+	if _flat(at, global_position) > (HIT_REACH if car == null else 2.6):
+		_lands_in = 0.0
+		_go(at, JOG * 1.25, delta, HIT_REACH * 0.8)
+		return
+	_line.clear()
+	_face_to(at, delta)
+	_body.animate(0.0, delta)
+	if _lands_in > 0.0:
+		_lands_in -= delta
+		if _lands_in <= 0.0:
+			Audio.play_at("sounds/punch.wav", global_position + Vector3.UP)
+			_target.take_hit(HIT, self)
+	elif _punch_cool <= 0.0 and car == null:
+		_punch_cool = HIT_EVERY
+		_lands_in = WARNS
+		_body.punch()
+		if _target.has_method("blow_coming"):
+			_target.blow_coming(self, WARNS)
+
+
+func _face_to(at: Vector3, delta: float) -> void:
+	var to := at - global_position
+	if Vector2(to.x, to.z).length() > 0.3:
+		rotation.y = lerp_angle(rotation.y, atan2(-to.x, -to.z), minf(1.0, 8.0 * delta))
+
+
+## A step of the way to a place: straight there where it is near, otherwise by the streets
+## (core/ways.gd). True: there.
+func _go(to: Vector3, pace: float, delta: float, near: float) -> bool:
+	if to == Vector3.INF or _flat(to, global_position) < near:
+		return true
+	if _body.pose != "stand":
+		_body.set_pose("stand")
+	_rethink -= delta
+	if _line.is_empty() or _rethink <= 0.0:
+		_rethink = 1.2
+		_line = _way_to(to)
+	while _line.size() > 1 and _flat(_line[0], global_position) < 0.7:
+		_line.pop_front()
+	var step := _line[0] - global_position
+	step.y = 0.0
+	if step.length() < 0.05:
+		_line.pop_front()
+		return _line.is_empty()
+	var next := global_position + step.normalized() * minf(pace * delta, step.length())
+	var y := _footing(next)
+	if is_nan(y):
+		_body.animate(0.0, delta)  # (the water's edge)
+		return false
+	global_position = Vector3(next.x, y, next.z)
+	_face_to(global_position + step, delta)
+	_body.animate(pace, delta)
+	return false
+
+
+func _way_to(to: Vector3) -> Array[Vector3]:
+	var world: Node = get_tree().get_first_node_in_group("world_root")
+	var line: Array[Vector3] = [to]
+	if order == "follow" and not _footsteps.is_empty() and _flat(to, global_position) < 40.0:
+		if _sees(to):
+			_footsteps.clear()
+			return line
+		# (From wherever on the trail they are nearest to.)
+		var near := 0
+		for k in _footsteps.size():
+			if _flat(_footsteps[k], global_position) <= _flat(_footsteps[near], global_position):
+				near = k
+		line = _footsteps.slice(near)
+		line.append(to)
+		return line
+	if _flat(to, global_position) < 22.0 or world == null or world.ways_on_foot == null:
+		return line
+	var way: PackedVector3Array = world.ways_on_foot.route(global_position, to)
+	if way.is_empty():
+		return line
+	# (Not back to a corner already passed.)
+	var from := 0
+	if way.size() > 1 and _flat(global_position, way[1]) < _flat(way[0], way[1]):
+		from = 1
+	line.clear()
+	for k in range(from, way.size()):
+		line.append(way[k])
+	line.append(to)
+	return line
+
+
+func _ride_along() -> void:
+	var leader_left: bool = order == "follow" and is_instance_valid(_leader) and _leader.get("vehicle") != _seat
+	if leader_left or not _seat.is_inside_tree():
+		_leave_seat()
+		return
+	var seat := Content.vec3(_seat.def.get("seat", [0, 0, 0]))
+	global_position = _seat.global_transform * (seat + Vector3(0, 0, 0.55))
+	rotation.y = _seat.global_rotation.y
+
+
+func _leave_seat() -> void:
+	if not riding():
+		_seat = null
+		return
+	var car := _seat
+	_seat = null
+	visible = true
+	_body.set_pose("stand")
+	if car.is_inside_tree():
+		var side: Vector3 = car.global_position - car.global_basis.x * 1.7
+		var y := _footing(side)
+		if is_nan(y):
+			side = car.global_position + car.global_basis.x * 1.7
+			y = _footing(side)
+		global_position = Vector3(side.x, car.global_position.y if is_nan(y) else y, side.z)
+	_line.clear()
+
+
+# --- Talking to them --------------------------------------------------------------------
+
+func can_interact(player: Node) -> bool:
+	return ready_to_talk and visible and state == "stand" and player.get("vehicle") == null
+
+
+func interact(player: Node) -> void:
+	_face(player.global_position - global_position)
+	spoken_to.emit()
+
+
+## The sign on the button of a touch screen (core/touch_controls.gd).
+func touch_icon() -> String:
+	return "talk"

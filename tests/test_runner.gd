@@ -56,6 +56,15 @@ func frames(count: int) -> void:
 		await get_tree().physics_frame
 
 
+## What the street does by itself (core/systems.gd): people who stop for things, look on,
+## get into trouble. Checks that want a street where only what they do happens switch it off.
+const STREET_LIFE := ["scenarios", "reactions", "emergency", "events", "gangs"]
+
+func hush(world: Node, quiet := true) -> void:
+	for system: String in STREET_LIFE:
+		world.systems[system].process_mode = PROCESS_MODE_DISABLED if quiet else PROCESS_MODE_INHERIT
+
+
 func _run() -> void:
 	print("== Content ==")
 	check(Content.errors.is_empty(), "content loads without errors %s" % [Content.errors])
@@ -67,6 +76,7 @@ func _run() -> void:
 	print("== World ==")
 	_main = load("res://scenes/main.tscn").instantiate()
 	get_tree().root.add_child(_main)
+	hush(_main)  # (tests/parts/street_life.gd looks at that)
 	await frames(60)
 	var player: CharacterBody3D = _main.player
 	check(GameState.region_id == "bayport", "Bayport is the default region")
@@ -1845,6 +1855,10 @@ func _run() -> void:
 	var near_differ := 0
 	var near_blocked := 0
 	var near_asks := 0
+	# (You stand before one of them, so that it is not left to luck whether anyone is.)
+	var near_stood: Vector3 = player.global_position
+	var near_car: Node3D = _main.traffic.cars()[0]
+	player.global_position = near_car.global_position - near_car.global_basis.z * (6.0 + near_car.speed * 0.8) + Vector3.UP * 0.1
 	for i in 240:
 		await get_tree().physics_frame
 		var near_cars: Array[Node] = _main.traffic.cars() + highway.cars()
@@ -1853,6 +1867,8 @@ func _run() -> void:
 			near_asks += 1
 			near_blocked += 1 if near_truth else 0
 			near_differ += 0 if car._blocked() == near_truth else 1
+	player.global_position = near_stood
+	player.velocity = Vector3.ZERO
 	check(near_differ == 0 and near_blocked > 20 and near_asks - near_blocked > 20, "traffic brakes for exactly who it braked for (%d of %d answers differ; someone ahead %d times)" % [near_differ, near_asks, near_blocked])
 
 	print("== Fuel ==")
@@ -1904,7 +1920,7 @@ func _run() -> void:
 	var pp_officers: int = pp_everyone.filter(func(one: Node) -> bool: return one.role == &"officer").size()
 	var pp_clerks: int = pp_everyone.filter(func(one: Node) -> bool: return one.role == &"clerk").size()
 	check(pp_everyone.all(func(one: Node) -> bool: return one.get_script() == pp_script and one.is_in_group("police") == (one.role == &"officer"))
-			and pp_pedestrians == int(_main.region.get("npc_count", 0)) and pp_officers > 0 and pp_pedestrians + pp_outsiders + pp_officers + pp_clerks == pp_everyone.size() and pp_script.ROLES.size() == 3,
+			and pp_pedestrians == int(_main.region.get("npc_count", 0)) and pp_officers > 0 and pp_pedestrians + pp_outsiders + pp_officers + pp_clerks == pp_everyone.size() and pp_script.ROLES.size() == 5,
 			"everyone in town is one kind of person, and what they are is their role: %d pedestrians, %d officers and %d clerks, the police being whoever is an officer" % [pp_pedestrians, pp_officers, pp_clerks])
 	# What may follow what is said for everything anyone can be doing, and from all of
 	# it there is a way back to walking (but from standing at a place of one's own,
@@ -1919,7 +1935,7 @@ func _run() -> void:
 			if pp_doing != "walk" and pp_doing != "stand" and not pp_may[pp_doing].has("walk"):
 				pp_loose.append("%s: no walking after %s" % [pp_role, pp_doing])
 	var pp_doings: Array = [pp_script.ROLES[&"pedestrian"]["may"].keys(), pp_script.ROLES[&"officer"]["may"].keys(), pp_script.ROLES[&"clerk"]["may"].keys()]
-	check(pp_loose.is_empty() and pp_doings == [["walk", "flee", "fight", "call", "down", "thrown"], ["walk", "chase", "down", "thrown"], ["walk", "stand", "flee", "call", "down", "thrown"]],
+	check(pp_loose.is_empty() and pp_doings == [["walk", "busy", "flee", "fight", "call", "down", "thrown"], ["walk", "chase", "down", "thrown"], ["walk", "stand", "flee", "call", "down", "thrown"]],
 			"each role says what may follow everything its people can be doing, and walking follows all of it (%s; loose ends: %s)" % [pp_doings, pp_loose])
 	# (Nothing in the script asks which role someone is: it goes by what the role says.)
 	var pp_source: String = FileAccess.get_file_as_string("res://core/person.gd")
@@ -1957,9 +1973,9 @@ func _run() -> void:
 			if pp_one == pp_officer:
 				pp_beat.append([pp_one.direction, pp_one._index] == pp_round)
 		pp_did.append(pp_row)
-	check(pp_asked == [true, false, false, false, true, false, "walk"] and pp_did == [["flee", "walk"], ["flee", "walk"], ["flee", "chase"], ["fight", "chase"], ["flee", "walk"], ["flee", "walk"]]
+	check(pp_asked == [true, false, false, false, true, false, "walk"] and pp_did == [["flee", "walk"], ["flee", "walk"], ["flee", "chase"], ["fight", "chase"], ["flee", "walk"], ["fight", "walk"]]
 			and pp_beat == [true, true, true, true, true, true],
-			"trouble nearby, a touch from a car, a punch from you (taken, and by a fighter), a punch from someone else (taken, and by a fighter): a pedestrian runs, runs, runs, hits back, runs, runs; an officer walks on, stands, comes after you twice, walks on twice, the same way round the block throughout (%s; asked: %s)" % [pp_did, pp_asked])
+			"trouble nearby, a touch from a car, a punch from you (taken, and by a fighter), a punch from someone else (taken, and by a fighter): a pedestrian runs, runs, runs, hits back, runs, hits back; an officer walks on, stands, comes after you twice, walks on twice, the same way round the block throughout (%s; asked: %s)" % [pp_did, pp_asked])
 	# Someone already running who is hit again runs on from there: the time starts over.
 	pp_walker._back_to_walking()
 	pp_walker.health = 100.0
@@ -2051,7 +2067,7 @@ func _run() -> void:
 	var ck_passer: Node3D = _stander(Vector3(0, 0, 400))
 	var ck_no_place: bool = not ck_passer.posted()
 	ck_passer.free()
-	check(ck_open >= 4 and ck_wrong.is_empty() and ck_count == ck_open and _main._clerks.size() == ck_open and ck_who != null and ck_no_place
+	check(ck_open >= 4 and ck_wrong.is_empty() and ck_count == ck_open + get_tree().get_nodes_in_group("interior").size() and _main._clerks.size() == ck_open and ck_who != null and ck_no_place
 			and [ck_who._body.shirt, ck_who._body.pants, ck_who.health, ck_who.notices] == ["teal_dark", "dark", 100.0, 7.0],
 			"behind the till of every open shop stands its clerk, facing the door: one of the people of the town, with a place of their own (%d of them at noon; wrong: %s)" % [ck_count, ck_wrong])
 	# The way from each one's place to the pavement goes round the counter, not through
@@ -2364,10 +2380,11 @@ func _run() -> void:
 	check(bystander.state == "walk", "a passer-by is just walking")
 	player.get_up()  # (whatever drove by in the meantime)
 	_face(player, punched, 1.2)
+	var strength: float = player.strength
 	punched.look_at(Vector3(player.global_position.x, punched.global_position.y, player.global_position.z))  # (seeing it come: from behind it is worse)
 	var you := _on_what(player)
 	var landed: Node3D = player.punch()
-	check(landed == punched and is_equal_approx(punched.health, 100.0 - player.PUNCH_DAMAGE), "a punch lands on whoever stands in front (%.0f hp left; you are %s)" % [punched.health, you])
+	check(landed == punched and is_equal_approx(punched.health, 100.0 - player.PUNCH_DAMAGE * strength), "a punch lands on whoever stands in front (%.0f hp left; you are %s)" % [punched.health, you])
 	check(punched.state == "flee", "a punched pedestrian runs away (%s)" % punched.state)
 	check(bystander.state == "flee", "people who saw it run too (%s)" % bystander.state)
 	check(player.punch() == null, "punches need a moment between them")
@@ -6189,8 +6206,14 @@ func _run() -> void:
 	var lk_taken_at := Vector3.INF
 	var lk_in: Array = _main.traffic.cars().filter(func(lk_c: Node) -> bool: return not lk_c.police and not lk_c.def.get("rider_visible", false) and lk_town.has_point(Vector2(lk_c.global_position.x, lk_c.global_position.z)))
 	check(not lk_in.is_empty(), "there is a car in the town's traffic to go for")
+	# (Its door is on the road: whoever comes along it meanwhile would run you over.)
+	var lk_hold := func(lk_but: Node3D) -> void:
+		for lk_c: Node3D in _main.traffic.cars():
+			if lk_c != lk_but and _flat_distance(lk_c.global_position, lk_but.global_position) < 60.0:
+				lk_c._stunned = 6.0
 	if not lk_in.is_empty():
 		var lk_locker: Node3D = lk_in[0]
+		lk_hold.call(lk_locker)
 		lk_locker.driver["fighter"] = false
 		lk_locker.locked = true
 		lk_locker.speed = maxf(lk_locker.speed, 5.0)  # (on the move: it may have been standing at a light)
@@ -6222,6 +6245,7 @@ func _run() -> void:
 	lk_in = _main.traffic.cars().filter(func(lk_c: Node) -> bool: return not lk_c.police and not lk_c.def.get("rider_visible", false) and lk_town.has_point(Vector2(lk_c.global_position.x, lk_c.global_position.z)))
 	if not lk_in.is_empty():
 		var lk_back: Node3D = lk_in[0]
+		lk_hold.call(lk_back)
 		lk_back.driver["fighter"] = false
 		lk_back.driver["locks"] = true
 		lk_back.locked = true
@@ -6246,7 +6270,7 @@ func _run() -> void:
 			lk_again_in += 1
 		var lk_tc2: GDScript = preload("res://core/traffic_car.gd")
 		check(lk_left_it == [true, true, true, false] and player.vehicle != null and absf(lk_again_in / 60.0 - (lk_tc2.DOOR_SECONDS + lk_tc2.PULL_SECONDS)) < 0.1,
-				"break a locked-in driver's window and walk off: it stays broken, the doors no longer locked; back at it, the door and the pull, and you are in (after %.2f s; %s)" % [lk_again_in / 60.0, lk_left_it])
+				"break a locked-in driver's window and walk off: it stays broken, the doors no longer locked; back at it, the door and the pull, and you are in (after %.2f s; %s%s)" % [lk_again_in / 60.0, lk_left_it, "; run over" if player.thrown or GameState.health < 100.0 else ""])
 		if player.vehicle:
 			player.exit_vehicle()
 	_main.wanted.clear()
@@ -6300,8 +6324,12 @@ func _run() -> void:
 	var lk_taken_back: Array = get_tree().get_nodes_in_group("vehicle").filter(func(lk_v: Node) -> bool: return String(lk_v.key).begins_with("taken:") and _flat_distance(lk_v.global_position, lk_taken_at) < 0.5)
 	check(lk_key == "" or (lk_loaded != null and lk_loaded.security.window_broken and lk_loaded.security._window.visible),
 			"a car whose window you broke is still so after loading")
+	var lk_nearest: Array = get_tree().get_nodes_in_group("vehicle").map(func(lk_v: Node) -> Array: return [snappedf(_flat_distance(lk_v.global_position, lk_taken_at), 0.1), lk_v.key])
+	lk_nearest.sort()
+	var lk_by: Array = _main.traffic.cars().map(func(lk_c: Node) -> Array: return [snappedf(_flat_distance(lk_c.global_position, lk_taken_at), 0.1), snappedf(lk_c.speed, 0.1)])
+	lk_by.sort()
 	check(lk_taken_at == Vector3.INF or (lk_taken_back.size() == 1 and lk_taken_back[0].security.window_broken),
-			"and so is one you took from a driver locked in (%d there; it had been pushed %.1f m before the save)" % [lk_taken_back.size(), lk_pushed])
+			"and so is one you took from a driver locked in (%d there; it had been pushed %.1f m before the save; nearest %s, of the traffic %s)" % [lk_taken_back.size(), lk_pushed, lk_nearest.slice(0, 2), lk_by.slice(0, 2)])
 	var back_clerk: Node3D = _main._clerks.get("24H MARKET")
 	var clerks_now: int = get_tree().get_nodes_in_group("npc").filter(func(one: Node) -> bool: return one.role == &"clerk").size()
 	check(clerk_ran and not is_instance_valid(gone_clerk) and back_clerk != null and back_clerk.state == "stand" and back_clerk.health == 100.0

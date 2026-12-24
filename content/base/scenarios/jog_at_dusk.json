@@ -1,0 +1,14 @@
+{
+ "id": "base.jog_at_dusk",
+ "place": "round",
+ "hours": [
+  17,
+  21
+ ],
+ "weight": 0.8,
+ "pace": 3.0,
+ "seconds": [
+  60,
+  150
+ ]
+}

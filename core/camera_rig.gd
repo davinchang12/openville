@@ -2,7 +2,12 @@ extends Node3D
 ## The game's camera: it follows a target (the player or the vehicle being driven) in one of
 ## a few styles, and is never inside a wall: whatever lies between it and what it looks at
 ## brings it closer.
+##
+## "follow" is how the player likes to look: one key (`view`) goes from near to far and to
+## their own eyes, and at the wheel on to a film of the drive. Whoever needs another style for
+## a while (aiming) sets it and sets "follow" again when done.
 
+const Cockpit := preload("res://core/cockpit.gd")
 const Settings := preload("res://core/settings.gd")
 const MOUSE_SENSITIVITY := 0.0035
 ## Where each style looks from: how far back, how far up and to the right of the target's
@@ -11,8 +16,14 @@ const MOUSE_SENSITIVITY := 0.0035
 const STYLES := {
 	&"follow": {"back": 5.0, "up": 1.5, "right": 0.0, "fov": 70.0, "hold": 14.0, "driving": {"back": 7.5, "up": 1.8}},
 	&"aim": {"back": 1.6, "up": 1.55, "right": 0.5, "fov": 55.0, "hold": 30.0, "driving": {"back": 4.5, "up": 1.8}},
-	&"first": {"back": 0.0, "up": 1.64, "right": 0.0, "fov": 78.0, "hold": 60.0, "driving": {"up": 1.2}},
+	&"first": {"back": 0.0, "up": 1.64, "right": 0.0, "fov": 78.0, "hold": 60.0, "driving": {}},
 	&"cinematic": {"back": 6.0, "up": 1.2, "right": 0.0, "fov": 45.0, "hold": 14.0, "driving": {}},
+}
+## What the `view` key goes through on foot and at the wheel: a style, and for "follow" how
+## many times as far off.
+const VIEWS := {
+	false: [[&"follow", 1.0], [&"follow", 1.55], [&"first", 1.0], [&"follow", 0.64]],
+	true: [[&"follow", 1.0], [&"follow", 1.5], [&"first", 1.0], [&"cinematic", 1.0]],
 }
 ## In "first", the eyes are this far before the middle of the head (m): the face behind them.
 const EYES := 0.17
@@ -33,8 +44,12 @@ var far_distance := 350.0:
 		far_distance = value
 		if _camera:
 			_camera.far = value
-## How it looks at the target: one of STYLES.
+## How it looks at the target: one of STYLES. "follow" leaves it to the view chosen.
 var style := &"follow"
+## Which of VIEWS is chosen on foot and at the wheel.
+var views := {false: 0, true: 0}
+## In whoever's head the camera is, "first": their head is not drawn (see `_look_out_of`).
+var _head_of: Node3D
 ## How wide "aim" sees (degrees): a scope narrows it.
 var aim_fov := 55.0
 var yaw := 0.0
@@ -48,6 +63,9 @@ var _camera: Camera3D
 var _mouse_idle := 10.0
 var _right := 0.0
 var _filming := 0.0  # seconds in "cinematic"
+var _faced := 0.0  # which way what is driven was turned the last time
+var _up := 0.0
+var _behind := false
 
 
 func _ready() -> void:
@@ -77,11 +95,17 @@ func look(delta: Vector2) -> void:
 	turn(Settings.look(delta))
 
 
-## Turns it by exactly this, whatever the player chose for their own hand: a weapon's kick.
+## Turns it by exactly this, whatever the player chose for their own hand: a weapon's kick, a
+## thumb's aim helped along.
 func turn(delta: Vector2) -> void:
 	yaw -= delta.x
-	pitch = clampf(pitch - delta.y, -1.2, 0.35)
+	pitch = _tilted(delta.y)
 	_mouse_idle = 0.0
+
+
+## (Down a sight and out of one's own eyes there is more of the sky to look at.)
+func _tilted(by: float) -> float:
+	return clampf(pitch - by, -1.35, 1.2 if in_first() or style == &"aim" or min_height == -INF else 0.35)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -89,6 +113,26 @@ func _unhandled_input(event: InputEvent) -> void:
 		look(event.screen_relative * MOUSE_SENSITIVITY)
 	elif event is InputEventMouseButton and event.pressed:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	elif event.is_action_pressed("view"):
+		next_view()
+
+
+## The style it has now: the one it was given, or the view chosen.
+func shows() -> StringName:
+	return VIEWS[_driving()][views[_driving()]][0] if style == &"follow" else style
+
+
+## Seen through their own eyes?
+func in_first() -> bool:
+	return shows() == &"first" or (style == &"aim" and VIEWS[_driving()][views[_driving()]][0] == &"first")
+
+
+func next_view() -> void:
+	views[_driving()] = (views[_driving()] + 1) % VIEWS[_driving()].size()
+
+
+func _driving() -> bool:
+	return target != null and target.is_in_group("vehicle")
 
 
 ## A jolt (a crash): 0..1, fades out in about half a second.
@@ -104,22 +148,38 @@ func _process(delta: float) -> void:
 		return
 	if _camera:
 		_shake = maxf(0.0, _shake - delta * 2.0)
-		_camera.h_offset = randf_range(-1.0, 1.0) * _shake * 0.25
-		_camera.v_offset = randf_range(-1.0, 1.0) * _shake * 0.25
+		var shaken := _shake * (0.08 if in_first() else 0.25)  # (inside a head it is a nod)
+		_camera.h_offset = randf_range(-1.0, 1.0) * shaken
+		_camera.v_offset = randf_range(-1.0, 1.0) * shaken
 	_mouse_idle += delta
-	var driving := target.is_in_group("vehicle")
-	var how: Dictionary = STYLES[style]
+	var driving := _driving()
+	var shown := shows()
+	var first := in_first()
+	var how: Dictionary = STYLES[shown]
 	if driving:
 		how = how.merged(how["driving"], true)
+	if first and shown == &"aim":
+		how = how.merged({"back": 0.0, "right": 0.0, "up": STYLES[&"first"]["up"]}, true)
+	_look_out_of(target if first and not driving else target.get("driver") if first else null)
+	if driving and first:
+		# The view turns with the car it is in.
+		yaw += wrapf(target.global_rotation.y - _faced, -PI, PI)
+	_faced = target.global_rotation.y
 	# While driving, swing back behind the vehicle when the mouse is left alone.
 	if driving and _mouse_idle > 1.0:
 		yaw = lerp_angle(yaw, target.global_rotation.y, 3.0 * delta)
 	var turned := yaw
 	var tipped := pitch
 	var back: float = how["back"]
-	var fov: float = aim_fov if style == &"aim" else how["fov"]
+	if shown == &"follow":
+		back *= VIEWS[driving][views[driving]][1] if style == &"follow" else 1.0
+	var fov: float = aim_fov if shown == &"aim" else how["fov"]
 	var soon := minf(1.0, 10.0 * delta)
-	if style == &"cinematic":
+	# Over the shoulder and back again: cuts, both of them.
+	var behind := InputMap.has_action("look_behind") and Input.is_action_pressed("look_behind") and shown != &"cinematic"
+	if behind:
+		turned += PI
+	if shown == &"cinematic":
 		var shot: Dictionary = SHOTS[int(_filming / SHOT_SECONDS) % SHOTS.size()]
 		turned = target.global_rotation.y + deg_to_rad(shot["turn"] + shot["drift"] * fmod(_filming, SHOT_SECONDS))
 		tipped = -deg_to_rad(shot["down"])
@@ -131,18 +191,39 @@ func _process(delta: float) -> void:
 	else:
 		_filming = 0.0
 	rotation = Vector3(0, turned, 0)
-	var focus_point := target.global_position + Vector3.UP * float(how["up"])
-	if style == &"first":
-		focus_point += Vector3.FORWARD.rotated(Vector3.UP, target.global_rotation.y if driving else yaw) * EYES
+	var up: float = how["up"]
+	if not driving and target.has_method("stoops"):
+		up -= target.stoops()
+	_up = lerpf(_up, up, minf(1.0, 14.0 * delta)) if _up > 0.0 else up
+	var focus_point := target.global_position + Vector3.UP * _up
+	if first and driving:
+		focus_point = target.global_transform * Cockpit.eyes(target, get_parent()._driving_side())
+	elif first:
+		focus_point += Vector3.FORWARD.rotated(Vector3.UP, turned) * EYES
 	_right = lerpf(_right, how["right"], soon)
 	if _right > 0.01:
 		focus_point = _beside(focus_point, global_basis.x * _right)
-	global_position = global_position.lerp(focus_point, minf(1.0, float(how["hold"]) * delta))
+	if first:
+		focus_point.y = maxf(focus_point.y, min_height)
+	global_position = focus_point if first or behind != _behind else global_position.lerp(focus_point, minf(1.0, float(how["hold"]) * delta))
+	_behind = behind
 	# Looking up swings the camera down behind the target: only as far as min_height.
 	var lowest := asin(clampf((global_position.y - min_height) / maxf(_spring.spring_length, 0.1), -1.0, 1.0))
-	_spring.rotation.x = minf(tipped, lowest)
-	_spring.spring_length = lerpf(_spring.spring_length, back, soon if style != &"follow" else 4.0 * delta)
+	_spring.rotation.x = tipped if first else minf(tipped, lowest)
+	_spring.spring_length = lerpf(_spring.spring_length, back, 1.0 if first else soon if shown != &"follow" else minf(1.0, 4.0 * delta))
 	_camera.fov = lerpf(_camera.fov, fov, soon)
+
+
+## In someone's head: the head itself is in the way, and gone while the camera is there.
+func _look_out_of(who: Node) -> void:
+	var body: Node3D = who.body() if who != null and who.has_method("body") else null
+	if body == _head_of:
+		return
+	if is_instance_valid(_head_of):
+		_head_of.headless = false
+	_head_of = body
+	if body:
+		body.headless = true
 
 
 ## As far that way from `from` as nothing is in between.

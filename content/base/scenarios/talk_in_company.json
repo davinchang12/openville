@@ -1,0 +1,19 @@
+{
+ "id": "base.talk_in_company",
+ "place": "corner",
+ "hours": [
+  7,
+  1
+ ],
+ "weight": 6,
+ "people": [
+  2,
+  3
+ ],
+ "pose": "talk",
+ "seconds": [
+  25,
+  75
+ ],
+ "dry": true
+}

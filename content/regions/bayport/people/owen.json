@@ -1,0 +1,10 @@
+{
+	"id": "bayport.owen",
+	"name": {"en": "Owen Pike"},
+	"look": {"shirt": "red", "pants": "denim", "skin": "skin"},
+	"skills": {"box": 2},
+	"cut": 0.07,
+	"about": {"en": "Opens boxes, eventually.", "id": "Buka brankas. Pada akhirnya."},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

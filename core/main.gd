@@ -495,6 +495,7 @@ func _wake_up() -> void:
 	_place_player_at("hospital")
 	day_night.set_time(fmod(day_night.time_of_day + 2.0, 24.0))
 	GameState.notify(Content.t("wasted", [GameState.format_money(fee)]))
+	GameState.taken_out.emit("wasted")
 
 
 ## Arrested: a fine per star, an hour at the station, out the front door.
@@ -513,6 +514,7 @@ func _on_busted() -> void:
 	_place_player_at("police_station")
 	day_night.set_time(fmod(day_night.time_of_day + 1.0, 24.0))
 	GameState.notify(Content.t("busted", [GameState.format_money(fine)]))
+	GameState.taken_out.emit("busted")
 
 
 ## Opens and closes the walk-in shops by the clock. An open shop has its clerk, who is

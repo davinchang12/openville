@@ -1,0 +1,113 @@
+{
+	"id": "bayport.something_heavy",
+	"title": {"en": "Something Heavy", "id": "Barang Berat"},
+	"giver": "bayport.teo",
+	"arc": "main",
+	"order": 10,
+	"after": ["bayport.the_board"],
+	"if": "approach=loud",
+	"pay": 100,
+	"call": {
+		"en": "You want loud? Loud weighs ninety kilos and it's behind the hardware store.",
+		"id": "Mau yang berisik? Yang berisik beratnya sembilan puluh kilo, dan adanya di toko perkakas."
+	},
+	"cast": {
+		"teo": {"who": "bayport.teo", "at": {"shop": "BIKE SHOP", "offset": [-1.0, 0, 0.3], "turn": 15}},
+		"one": {
+			"who": "bayport.guard",
+			"at": {"shop": "HARDWARE", "offset": [-2.4, 0, 0.4], "turn": -40},
+			"side": "foe",
+			"gun": "base.pistol",
+			"health": 80,
+			"later": true
+		},
+		"two": {
+			"who": "bayport.guard_two",
+			"at": {"shop": "HARDWARE", "offset": [2.6, 0, 0.4], "turn": 30},
+			"side": "foe",
+			"health": 80,
+			"gives_up_at": 30,
+			"later": true
+		}
+	},
+	"cars": {"truck": {"vehicle": "base.pickup", "at": {"shop": "HARDWARE", "road": true}}},
+	"steps": [
+		{
+			"do": "talk",
+			"checkpoint": true,
+			"lines": [
+				{
+					"teo": {
+						"en": "A core drill. Halden's site crew leave it with the hardware store at night. They leave two men with it, too.",
+						"id": "Bor beton. Orang proyek Halden nitip di toko perkakas kalau malam. Mereka nitip dua orang juga."
+					}
+				},
+				{"you": {"en": "Big men?", "id": "Badannya besar?"}},
+				{"teo": {"en": "It's a big drill.", "id": "Bornya besar."}}
+			]
+		},
+		{
+			"do": "knock_out",
+			"who": ["one", "two"],
+			"enter": ["one", "two"],
+			"checkpoint": true,
+			"task": {"en": "Deal with the two men at the hardware store.", "id": "Urus dua orang di toko perkakas."}
+		},
+		{
+			"do": "take",
+			"thing": "drill",
+			"model": {
+				"parts": [
+					{
+						"type": "rounded",
+						"size": [0.62, 0.34, 0.4],
+						"radius": 0.04,
+						"offset": [0, 0.17, 0],
+						"color": "awning_orange",
+						"material": "plastic"
+					},
+					{
+						"type": "cylinder",
+						"size": [0.12, 0.5, 0.12],
+						"rot": [0, 0, 90],
+						"offset": [0, 0.42, 0],
+						"color": "metal",
+						"material": "metal"
+					},
+					{
+						"type": "cylinder",
+						"size": [0.05, 0.3, 0.05],
+						"rot": [0, 0, 90],
+						"offset": [0.36, 0.42, 0],
+						"color": "dark",
+						"material": "metal"
+					}
+				]
+			},
+			"at": {"shop": "HARDWARE", "offset": [0.9, 0, 0.2]},
+			"task": {"en": "Take the drill.", "id": "Ambil bornya."}
+		},
+		{"do": "get_in", "car": "truck", "task": {"en": "Load it on their pickup.", "id": "Naikkan ke pikap mereka."}},
+		{"do": "lose_police", "task": {"en": "Lose the police.", "id": "Lepas dari polisi."}},
+		{
+			"do": "bring",
+			"car": "truck",
+			"to": {"home": "front", "road": true},
+			"within": 11,
+			"checkpoint": true,
+			"task": {"en": "Drive the drill home.", "id": "Bawa bornya pulang."}
+		},
+		{
+			"do": "talk",
+			"who": "teo",
+			"by_phone": true,
+			"lines": [
+				{"teo": {"en": "Did it fit?", "id": "Muat?"}},
+				{"you": {"en": "In the sense that I'm sitting on it.", "id": "Muat, dalam arti lagi kududuki."}}
+			]
+		}
+	],
+	"extras": [{"kind": "under", "seconds": 420}, {"kind": "whole_car"}, {"kind": "unseen"}],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

@@ -1,0 +1,15 @@
+{
+ "id": "bayport.jog_on_beach",
+ "place": "shore",
+ "hours": [
+  5,
+  21
+ ],
+ "weight": 2,
+ "pace": 3.0,
+ "seconds": [
+  90,
+  200
+ ],
+ "dry": true
+}

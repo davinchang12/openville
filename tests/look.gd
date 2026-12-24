@@ -97,6 +97,7 @@ func _run() -> void:
 		await _buttons()
 	if part in [0, 2]:
 		await _poses()
+		await _moves()
 		await _places()
 		await _screens()
 	if part in [0, 4]:
@@ -104,7 +105,9 @@ func _run() -> void:
 	if part in [0, 3]:
 		await _steps()
 		await _skies()
+		await _work()
 		await _menus()
+		await _street_life()
 		await _jakarta()
 	get_tree().quit()
 
@@ -218,6 +221,210 @@ func _poses() -> void:
 			body.free()
 
 
+## The body on its way over, up and down things, under water, and out of its own eyes. (A base
+## from before it could has none of them.)
+func _moves() -> void:
+	if _main.get("systems") == null or not _main.systems.has("climbing"):
+		return
+	_main.day_night.set_time(16.0)
+	await _stages()
+	await _on_the_way()
+	await _under_water()
+	await _own_eyes()
+
+
+## The moments of each move, from the side and from the front.
+func _stages() -> void:
+	var place := STUDIO + Vector3(120, 0, -60)
+	_block(place - Vector3(0, 0.1, 0), Vector3(40, 0.2, 20))
+	var row := [["vault", 0.0], ["vault", 0.45], ["vault", 0.78], ["mantle", 0.0], ["mantle", 0.35], ["mantle", 0.6], ["mantle", 0.8], ["climb", 0.0], ["climb", 0.5],
+		["slide", 0.0], ["roll", 0.25], ["roll", 0.6], ["leap", 0.0], ["leap", 1.0], ["choke", 0.0], ["swim", 0.0], ["swim", 2.1], ["swim", 2.1]]
+	for turn in 2:
+		var bodies: Array[Node3D] = []
+		for i in row.size():
+			var body := Humanoid.new()
+			body.configure(["red", "blue", "mustard"][i % 3], ["denim", "dark"][i % 2], ["skin_light", "skin_tan", "skin_dark"][i % 3])
+			_main.add_child(body)
+			bodies.append(body)
+			body.global_position = place + Vector3((i % 9 - 4) * 1.45, 0, i / 9 * 6.0)
+			body.rotation.y = PI * 0.5 if turn == 0 else 0.5
+			body.set_pose(row[i][0])
+			if row[i][0] == "swim":
+				for step in 100 + i * 14:
+					body.swim_under(row[i][1], 1.0 / 60.0, 0.0)
+			elif row[i][0] == "choke":
+				body.settle()
+				for step in 60:
+					body.animate(0.0, 1.0 / 60.0)
+			else:
+				body.stage(row[i][1])
+		for n in 2:
+			var middle := place + Vector3(0, 0.95, n * 6.0)
+			await _shot("moves_%s_%d" % [["side", "front"][turn], n + 1], middle + Vector3(0, 0.25, -5.6 if n == 0 else -4.6), middle, 62 if n == 0 else 72)
+		for body in bodies:
+			body.free()
+
+
+func _block(at: Vector3, size: Vector3, color := "sidewalk") -> void:
+	var body := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	body.add_child(shape)
+	var drawn := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	drawn.mesh = mesh
+	drawn.material_override = Content.material(color, "concrete")
+	body.add_child(drawn)
+	_main.add_child(body)
+	body.global_position = at
+
+
+## North as far as that, or as long as that should take.
+func _run_to(z: float) -> void:
+	for i in 240:
+		if _main.player.global_position.z <= z:
+			return
+		await _wait(1)
+
+
+## The player, held still in the middle of what they do while the picture is taken.
+func _still(shot_name: String, from: Vector3, at: Vector3, fov := 45.0) -> void:
+	var player: Node3D = _main.player
+	player.process_mode = Node.PROCESS_MODE_DISABLED
+	await _shot(shot_name, player.global_position + from, player.global_position + at, fov)
+	player.process_mode = Node.PROCESS_MODE_INHERIT
+
+
+## Really done, by the keys that do it: over a wall at a run, up on a ledge, up a ladder, and
+## under a bar on the ground.
+func _on_the_way() -> void:
+	var place := STUDIO + Vector3(-120, 0, -160)
+	var player: CharacterBody3D = _main.player
+	_block(place + Vector3(0, -0.5, 0), Vector3(40, 1, 90))
+	_block(place + Vector3(0, 0.45, 20), Vector3(5, 0.9, 0.3), "brick")
+	_block(place + Vector3(0, 1.55, -4), Vector3(5, 3.1, 4), "brick")
+	_block(place + Vector3(12, 2.5, -4), Vector3(5, 5, 4), "brick")
+	_main.add_child(load("res://core/ladder.gd").build(place + Vector3(12, 0, -2), place + Vector3(12, 5, -2), Vector3(0, 0, 1)))
+	player.visible = true
+	_main.camera_rig.yaw = 0.0
+	player.get_up()
+	player.global_position = place + Vector3(0, 0.05, 28)
+	Input.action_press("move_forward")
+	Input.action_press("run")
+	await _run_to(place.z + 21.7)
+	Input.action_press("jump")
+	for n in 3:
+		await _run_to(place.z + [20.45, 19.85, 19.2][n])
+		Input.action_release("jump")
+		await _still("vault_%d" % (n + 1), Vector3(-4.2, 1.5, 1.0), Vector3(0, 0.8, 0))
+	await _run_to(place.z + 12.0)
+	player.crouch()
+	await _wait(12)
+	await _still("slide", Vector3(-3.4, 1.0, -1.6), Vector3(0, 0.5, 0))
+	# Up to a ledge 3.1 m high: a jump, the hands on its edge, and on.
+	player.get_up()
+	player.global_position = place + Vector3(0, 0.05, -1.2)
+	Input.action_release("run")
+	await _wait(10)
+	Input.action_press("jump")
+	for i in 60:
+		await _wait(1)
+		if player.busy:
+			break
+	Input.action_release("jump")
+	Input.action_release("move_forward")
+	await _wait(25)
+	await _still("hanging", Vector3(-3.2, 1.6, 2.4), Vector3(0, 1.2, 0))
+	await _still("hanging_side", Vector3(-3.6, 1.6, 0.2), Vector3(0, 1.3, 0))
+	Input.action_press("move_forward")
+	for i in 90:
+		await _wait(1)
+		if player.global_position.y - place.y > 2.2:
+			break
+	await _still("climbing_up", Vector3(-3.6, 1.6, 0.6), Vector3(0, 0.9, 0))
+	Input.action_release("move_forward")
+	await _wait(70)
+	player.global_position = place + Vector3(12, 0.05, -1.3)
+	Input.action_press("move_forward")
+	await _wait(75)
+	await _still("ladder", Vector3(-3.2, 1.6, 2.0), Vector3(0, 1.0, 0))
+	Input.action_release("move_forward")
+	player.get_up()
+	player.global_position = Vector3(3, 0.1, 26)
+	await _wait(10)
+
+
+## Down at the wreck, as the player sees it and from where its shape can be seen.
+func _under_water() -> void:
+	var sea: Node3D = _main.systems["sea_floor"]
+	if sea.spot == Vector3.INF:
+		return
+	var player: Node3D = _main.player
+	_main.day_night.set_time(13.0)
+	_main.terrain.build_near_now(sea.spot)
+	player.get_up()
+	player.global_position = sea.spot + Vector3(7.0, 3.0, 9.0)
+	_main.camera_rig.yaw = atan2(7.0, 9.0)
+	_main.camera_rig.pitch = -0.2
+	Input.action_press("crouch")
+	Input.action_press("move_forward")
+	await _wait(70)
+	_main.systems["diving"].breath = 12.0
+	await _screen("diving_wreck")
+	await _wait(60)
+	await _screen("diving_closer")
+	Input.action_release("move_forward")
+	Input.action_release("crouch")
+	# (The sea's own look goes with the camera in use, which `_shot` makes its own.)
+	await _shot("diving_reef", sea.spot + Vector3(-9, 4.0, 10), sea.spot + Vector3(0, 0.8, 0), 70)
+	await _shot("diving_up", sea.spot + Vector3(6, 1.5, 6), sea.spot + Vector3(0, 9.0, -2), 75)
+	player.get_up()
+	player.global_position = Vector3(3, 0.1, 26)
+	_main.day_night.set_time(16.0)
+	await _wait(30)
+
+
+## On foot and at the wheel, and the four sides the camera at the wheel cuts between.
+func _own_eyes() -> void:
+	var player: Node3D = _main.player
+	var rig: Node3D = _main.camera_rig
+	player.global_position = Vector3(3, 0.1, 40)
+	player.set_facing(0.0)
+	rig.yaw = 0.0
+	rig.pitch = -0.1
+	rig.views[false] = 2
+	await _screen("first_on_foot")
+	rig.pitch = -1.0
+	await _screen("first_looking_down")
+	rig.views[false] = 0
+	rig.pitch = -0.12
+	for id: String in ["base.hatchback", "base.pickup"]:
+		var car: Node3D = _main.spawn_vehicle(id, Vector3(-3, 0.1, 44), 0.0, "look:" + id)
+		if car == null:
+			continue
+		await _wait(20)
+		player.enter_vehicle(car)
+		rig.views[true] = 2
+		await _screen("first_at_the_wheel_%s" % id.get_slice(".", 1))
+		if id == "base.hatchback":
+			rig.yaw += 0.9
+			rig._mouse_idle = -10.0
+			await _screen("first_looking_aside")
+			rig._mouse_idle = 10.0
+			Input.action_press("look_behind")
+			await _screen("looking_behind")
+			Input.action_release("look_behind")
+			rig.views[true] = 3
+			for n in 4:
+				rig._filming = n * rig.SHOT_SECONDS + 1.0
+				await _screen("cinematic_%d" % (n + 1))
+		rig.views[true] = 0
+		player.exit_vehicle()
+		car.queue_free()
+		await _wait(5)
 ## Weapons: each by itself, one of each class in hand from the side, worn, aimed in the
 ## street as you see it, someone armed behind a car, the store, and what fire looks like.
 func _weapons() -> void:
@@ -474,6 +681,232 @@ func _jakarta() -> void:
 	await _shot("street_jakarta_night", Vector3(47.5, 2.4, 61), Vector3(66, 4.0, 40), 70)
 
 
+## The people of the street: what they do of themselves by day and by night, who comes when
+## something happens, and whose corner it is. (Nothing of it on a base from before.)
+func _street_life() -> void:
+	if not _main.systems.has("scenarios") or (_only != "" and not "life".begins_with(_only) and not _only.begins_with("life")):
+		return
+	var scenarios: Node = _main.systems["scenarios"]
+	var events: Node = _main.systems["events"]
+	var gangs: Node = _main.systems["gangs"]
+	_sky_now("clear", 0.0)
+	_main.day_night.paused = true  # (the menu before this lets it run on)
+	events._next_in = INF
+	gangs._try_in = INF
+	for hour: float in [12.0, 21.5]:
+		_main.day_night.set_time(hour)
+		await _go(Vector3(66, 0, 66))
+		await _shot("life_warm_up", Vector3(66, 3, 52), Vector3(80, 1, 52))
+		await _wait(400)
+		var when := "noon" if hour < 18.0 else "night"
+		await _where_they_are("life_pavement_" + when, _busiest())
+	_main.day_night.set_time(12.0)
+	for what: Array in [["base.wait_for_bus", "stop"], ["base.wait_seated_for_bus", "shelter"], ["base.queue", "stall"], ["base.sit_on_bench", "bench"], ["base.talk_in_company", "corner"], ["base.lean_on_wall", "wall"]]:
+		_have_them(scenarios, what[0], what[1])
+	for place: String in ["shelter", "stall", "bench", "wall"]:
+		var one := _at_a(scenarios, place)
+		if one:
+			await _wait(30)
+			await _where_they_are("life_" + place, one.global_position, 5.5)
+	# A car on fire, those who film it, and who comes to put it out.
+	var car: Node3D = get_tree().get_nodes_in_group("vehicle").filter(func(v: Node) -> bool: return v.vehicle_id == "base.hatchback")[0]
+	await _go(car.global_position + Vector3(20, 0, 0))
+	_stand(car.global_position + Vector3(3.0, 1.9, 4.5))
+	var crowd := _gather(car.global_position + Vector3(10.6, 0, 0), 7)
+	car.set_condition(14.0)
+	for one: Node3D in crowd:
+		_main.systems["reactions"]._does(one, {"do": "film" if crowd.find(one) % 3 != 2 else "shout", "seconds": [60.0, 60.0]}, "fire", car.global_position, car)
+	await _wait(90)
+	await _shot("life_crowd_filming", car.global_position + Vector3(3.0, 1.9, 4.5), car.global_position + Vector3(10, 1.0, -2.0), 65)
+	var emergency: Node = _main.systems["emergency"]
+	await _till(func() -> bool: return emergency.trips.any(func(trip: RefCounted) -> bool: return trip.kind == "fire" and trip.stage == "working"), 90.0)
+	await _wait(80)
+	await _shot("life_fire_truck", car.global_position + Vector3(9.5, 3.0, 9.5), car.global_position + Vector3(0, 0.8, -2.0), 65)
+	# Someone down, and the ambulance.
+	var at := Vector3(59.65, 0.15, 82.0)
+	await _go(at + Vector3(12, 0, 10))
+	_stand(at + Vector3(-3.6, 1.9, -4.2))
+	var hurt: Node3D = _gather(at, 1)[0]
+	hurt.struck_by_shot(&"torso", 500.0, null, at)
+	hurt.health = -100.0
+	var theirs := func(stage: String) -> bool: return emergency.trips.any(func(trip: RefCounted) -> bool: return trip.kind == "ambulance" and trip.stage == stage)
+	await _till(theirs.bind("working"), 120.0)
+	await _wait(100)
+	await _shot("life_ambulance", at + Vector3(-3.6, 1.9, -4.2), at + Vector3(0.0, 0.6, 0.4), 60)
+	await _till(theirs.bind("loading"), 30.0)
+	await _wait(110)
+	var carried := hurt.global_position if is_instance_valid(hurt) else at
+	await _shot("life_stretcher", carried + Vector3(-1.5, 1.3, 5.0), carried, 60)
+	# Whose corner it is.
+	var corner := Vector3(59.7, 0.15, 125.0)
+	await _go(corner + Vector3(8, 0, 22))
+	_stand(corner + Vector3(-4.6, 1.5, 3.2))
+	gangs.stand_at("bayport.lanterns", corner, Vector3.RIGHT)
+	await _wait(60)
+	await _shot("life_gang_corner", corner + Vector3(-4.6, 1.5, 3.2), corner + Vector3(0.6, 1.0, 0), 60)
+	# One of them has a gun held on him, and it goes on from there.
+	var gunplay: Node = _main.systems.get("gunplay")
+	if gunplay:
+		var theirs_too: RefCounted = gangs.corners[-1]
+		for one: Node3D in theirs_too.members:
+			one.arm("base.pistol")
+			one.gun.dice.seed = 6
+		_main.player.global_position = corner + Vector3(0, 0.1, 9.0)
+		gangs._go_for(theirs_too, _main.player)
+		for n in 24:
+			GameState.health = 100.0
+			await _wait(10)
+		await _shot("life_gang_guns", corner + Vector3(-5.2, 1.8, 5.5), corner + Vector3(0.2, 0.9, 0.5), 62)
+		for one: Node3D in theirs_too.members:
+			one.queue_free()
+		await _wait(60)
+		# Hands up.
+		var street := corner
+		await _go(street + Vector3(0, 0, 5.0))
+		_stand(street + Vector3(-4.6, 1.6, 3.4))
+		_gather(street, 1)
+		_main.player.visible = true
+		gunplay.take("base.pistol")
+		gunplay.draw(0)
+		gunplay.device = &"mouse"
+		_main.camera_rig.yaw = 0.0
+		_main.camera_rig.snap_to_target()
+		gunplay.hold_aim(true)
+		await _wait(70)
+		await _shot("life_hands_up", street + Vector3(-4.6, 1.6, 3.4), street + Vector3(0.0, 1.0, 2.4), 66)
+		gunplay.hold_aim(false)
+		gunplay.strip()
+		_main.player.visible = false
+		# A robbery, before you have done anything about it.
+		street = Vector3(59.65, 0.15, 26.0)
+		await _go(street + Vector3(0, 0, 44.0))
+		_stand(street + Vector3(-5.0, 1.8, 3.6))
+		events.begin(Content.kinds("events")["base.robbery"], {"at": street, "yaw": PI * 0.5})
+		await _wait(60)
+		await _shot("life_robbery", street + Vector3(-5.0, 1.8, 3.6), street + Vector3(-0.6, 1.0, -0.6), 58)
+		events._end("passed")
+		GameState.health = 100.0
+		_main.wanted.clear()
+	# Music in the street.
+	await _go(Vector3(70, 0, 40))
+	var stage := Vector3.ZERO
+	for one: Node3D in _main.npc_root.get_children():
+		for spot: Dictionary in scenarios.spots(one) if stage == Vector3.ZERO and one.role == &"pedestrian" else []:
+			if spot["place"] == "corner" and spot["side"] == 3 and spot["block"].x > 0:
+				stage = spot["at"]  # (on the west side of a block, looking at the street)
+	events.begin(Content.kinds("events")["base.busker"], {"at": stage, "yaw": PI * 0.5})
+	await _go(stage + Vector3(10, 0, 14))
+	_stand(stage + Vector3(-5.0, 1.8, 3.6))
+	for one in _gather(stage + Vector3(-1.0, 0, -3.2), 5):
+		_main.systems["reactions"]._does(one, {"do": "watch", "seconds": [60.0, 60.0]}, "show", events.where, events.people["busker"])
+	await _wait(240)
+	await _shot("life_busker", stage + Vector3(-5.0, 1.8, 3.6), stage + Vector3(0.4, 0.9, -0.8), 60)
+	# The beach and the pier.
+	var start: Vector3 = _main.pier.get_meta("start")
+	var out: Vector3 = ((_main.pier.get_meta("end") as Vector3) - start) * Vector3(1, 0, 1)
+	_main.day_night.set_time(14.0)
+	await _go(start)
+	await _shot("life_warm_up", start + Vector3(0, 6, 0) - out.normalized() * 12.0, start + out)
+	await _wait(600)
+	var onto := start + Vector3(0, 7, 0) - out.normalized() * 6.0
+	var middle := onto + out.normalized() * 24.0
+	if not scenarios._visitors.is_empty():
+		middle = Vector3.ZERO
+		for one: Node3D in scenarios._visitors:
+			middle += one.global_position / scenarios._visitors.size()
+	await _shot("life_beach", onto, middle, 70)
+	for one: Variant in scenarios._visitors.duplicate():  # (they come and go meanwhile)
+		if is_instance_valid(one) and one.job.get("prop", "") in ["towel", "rod"]:
+			await _shot("life_" + String(one.job["prop"]), one.global_position + Vector3(2.4, 1.6, 2.2), one.global_position + Vector3(0, 0.6, 0), 60)
+
+
+## The camera there ahead of the picture: whoever is asleep far from it hides, and takes
+## half a second to be seen again.
+func _stand(at: Vector3) -> void:
+	_camera.global_position = at
+	_camera.make_current()
+
+
+## Until it is so, or so many seconds have gone by.
+func _till(what: Callable, seconds: float) -> void:
+	for n in int(seconds * 6.0):
+		if what.call():
+			return
+		await _wait(10)
+	print("LOOK gave up waiting")
+
+
+## So many of those who live here, brought to a stretch of pavement (up and down Z).
+func _gather(at: Vector3, count: int) -> Array:
+	var some: Array = _main.npc_root.get_children().filter(func(p: Node3D) -> bool: return p.role == &"pedestrian" and p.state in ["walk", "busy"]).slice(0, count)
+	for i in some.size():
+		some[i].position = Vector3(at.x + 0.7 * (i % 2), 0.15, at.z + (i - (some.size() - 1) * 0.5) * 1.3)
+		some[i].visible = true
+		some[i]._back_to_walking()
+	return some
+
+
+## The middle of the most people along one stretch of pavement (none of them round a corner),
+## those who stay where they are before those who will have walked on by the time the picture
+## is taken.
+func _busiest() -> Vector3:
+	var best := Vector3(60, 0.15, 60)
+	var most := 0
+	for one: Node3D in _main.npc_root.get_children():
+		if one.posted():
+			continue
+		for side: Vector3 in [Vector3.RIGHT, Vector3.BACK]:
+			var score := 0
+			var count := 0
+			var middle := Vector3.ZERO
+			for other: Node3D in Nearby.around(&"npc", one.global_position, 9.0):
+				var to := other.global_position - one.global_position
+				if other.posted() or to.length() > 9.0 or absf(to.dot(side)) > 1.8:
+					continue
+				score += 3 if other.state == "busy" else 1
+				count += 1
+				middle += other.global_position
+			if score > most:
+				most = score
+				best = middle / count
+	print("LOOK busiest %d (3 for each who stays, 1 for each who walks) at %s" % [most, best])
+	return best
+
+
+func _have_them(scenarios: Node, id: String, place: String) -> void:
+	for one: Node3D in _main.npc_root.get_children():
+		if one.role != &"pedestrian" or one.has_meta(&"asked"):
+			continue
+		for spot: Dictionary in scenarios.spots(one):
+			if spot["place"] == place and scenarios._whose(spot["key"]) == null:
+				one._back_to_walking()
+				one.visible = true
+				if scenarios.begin(Content.kinds("scenarios")[id], spot, one, true):
+					for other: Node3D in one.company + [one]:
+						other.set_meta(&"asked", true)  # (somebody else for the next)
+					return
+
+
+func _at_a(scenarios: Node, place: String) -> Node3D:
+	for one: Node3D in _main.npc_root.get_children():
+		if one.job.has("spot") and one.job["scenario"]["place"] == place:
+			return one
+	return null
+
+
+## From the road, a little along it.
+func _where_they_are(shot_name: String, at: Vector3, from := 8.0) -> void:
+	var beside: Array = Nearby.around(&"npc", at, 30.0)
+	var ring: Array[Vector3] = beside[0]._ring_points(Vector2i(clampi(floori(at.x / 52.0), 0, 2), clampi(floori(at.z / 52.0), 0, 2)))
+	var scenarios: Node = _main.systems["scenarios"]
+	var side: int = maxi(0, scenarios._side_of(ring, at, 20.0))
+	var road: Vector3 = -scenarios._inward(ring, side)
+	var along := Vector3(-road.z, 0, road.x)
+	_stand(at + road * from)
+	await _wait(45)
+	await _shot(shot_name, at + road * from * 0.75 + along * from * 0.6 + Vector3.UP * 1.9, at + Vector3.UP * 0.9, 65)
+
+
 ## The weather as it is once it has settled, not half a minute from now.
 func _sky_now(state: String, wet: float) -> void:
 	var look: Array = _main.weather.LOOK[state]
@@ -647,6 +1080,164 @@ func _screens() -> void:
 		get_tree().root.size = Vector2i(1266, 585)
 		await _screen("screen_phone_sharp")
 		_main.hud.dots = 0.0
+
+
+## Work: its board at home and somebody with a plan at it, the bank it is about, a hold-up,
+## a van, a shop for sale, and what the phone shows of all that. (None of it is on a base
+## from before there were missions.)
+func _work() -> void:
+	if not _main.systems.has("missions"):
+		return
+	var missions: Node = _main.systems["missions"]
+	var player: Node3D = _main.player
+	var fixed := _camera
+	var screen: Vector2i = get_tree().root.size
+	_sky_now("clear", 0.0)
+	_main.day_night.set_time(12.0)
+	_main.update_shops()
+	player.visible = true
+	await _bank()
+	await _held_up()
+	await _for_sale()
+	_main.hud.visible = true
+	await _phone_apps()
+	# A scene as it is played: its bars, its words, its camera.
+	missions.restore({})
+	missions.start("bayport.first_of_the_month")
+	await _wait(100)
+	await _scene_shot("work_scene")
+	missions.leave()
+	missions.restore({"done": {"bayport.pells_account": "gold"}})
+	await _wait(40)
+	missions.start("bayport.the_board")
+	await _wait(100)
+	await _scene_shot("work_scene_board")
+	if missions.run:
+		missions.quick = true
+		missions.run.objective.current().finish()
+		await _wait(20)
+		await _screen("work_choice")
+		missions.quick = false
+	missions.leave()
+	if is_instance_valid(missions._board):
+		_main.hud.visible = false
+		player.visible = false
+		var board: Node3D = missions._board
+		await _shot("work_board", board.global_transform * Vector3(0.3, 1.6, -2.0), board.global_transform * Vector3(0, 1.5, 0), 55)
+	missions.restore({})
+	_camera = fixed
+	player.visible = true
+	_main.hud.visible = false
+	_main.touch.visible = false
+	get_tree().root.size = screen
+
+
+## The bank: its front, its hall, behind the counter, and the vault with its door open.
+func _bank() -> void:
+	var bank: Node3D = null
+	for one: Node3D in get_tree().get_nodes_in_group("interior"):
+		bank = one
+	if bank == null:
+		return
+	var here := bank.global_transform
+	_main.player.visible = false
+	await _go(here * Vector3(0, 0, -6))
+	await _shot("work_bank_front", here * Vector3(-7, 2.0, -13), here * Vector3(0, 3.6, 0), 60)
+	await _go(here * Vector3(0, 0, 2))
+	await _shot("work_bank_hall", here * Vector3(1.6, 1.75, 0.5), here * Vector3(-0.7, 1.1, 6.5), 75)
+	bank.open("vault")
+	await _wait(200)
+	await _shot("work_bank_vault", here * Vector3(0.7, 1.7, maxf(7.8, bank.depth - 6.4)), here * Vector3(-0.1, 1.0, bank.depth - 1.0), 62)
+	bank.shut("vault")
+
+
+## A till with its clerk's hands up, and the van outside a shop with its guard.
+func _held_up() -> void:
+	var player: Node3D = _main.player
+	var c: Dictionary = _main.shop_counters[0]
+	var facing := Basis(Vector3.UP, float(c["yaw"]))
+	var till: Vector3 = c["counter"]
+	player.visible = true
+	player.global_position = till - facing.z * 1.4
+	player.set_facing(float(c["yaw"]) + PI)
+	await _wait(5)
+	var robbery: Node = _main.systems["robbery"]
+	robbery.begin()
+	await _wait(30)
+	await _shot("work_hold_up", till - facing.z * 2.6 + facing.x * 1.3 + Vector3.UP * 1.0, till + facing.z * 0.8 + Vector3.UP * 0.5, 65)
+	if not robbery.now.is_empty():
+		robbery.now["nature"] = "hits"
+		robbery.now["time"] = robbery.DRAWS_AFTER
+		await _wait(25)
+		await _shot("work_clerk_armed", till - facing.z * 2.6 + facing.x * 1.3 + Vector3.UP * 1.0, till + facing.z * 0.8 + Vector3.UP * 0.5, 65)
+	robbery.restore({})
+	GameState.heal(100.0)
+	_main.update_shops()
+	_main.wanted.clear()
+	_main.systems["missions"].done["bayport.first_of_the_month"] = "gold"
+	var rounds: Node = _main.systems["cash_van"]
+	var at: Vector3 = _main.jobs.shops.filter(func(shop: Dictionary) -> bool: return shop["name"] == rounds.shop_now())[0]["pos"]
+	player.visible = false
+	await _go(at)
+	await _wait(90)
+	if is_instance_valid(rounds.van):
+		var van: Transform3D = rounds.van.global_transform
+		await _shot("work_van", van * Vector3(-3.4, 1.8, 7.4), van * Vector3(0.5, 1.1, 1.6), 50)
+	_main.systems["missions"].done.clear()
+
+
+## A board on the pavement in front of a shop one can buy.
+func _for_sale() -> void:
+	var mine: Node = _main.systems["businesses"]
+	for id: String in mine._boards:
+		var board: Transform3D = mine._boards[id].global_transform
+		await _go(board.origin)
+		await _shot("work_for_sale", board * Vector3(-1.6, 1.5, -4.2), board * Vector3(0.9, 1.2, 0.5), 60)
+		return
+
+
+## The phone's screens, as the hud of this tier shows them.
+func _phone_apps() -> void:
+	var player: Node3D = _main.player
+	var phone: Control = _main.phone
+	var missions: Node = _main.systems["missions"]
+	player.visible = true
+	player.global_position = Vector3(2.5, 0.1, 40)
+	_main.camera_rig.yaw = 0.0
+	_main.camera_rig.snap_to_target()
+	var on := "wide" if Materials.high_quality else "phone"
+	get_tree().root.size = Vector2i(1280, 720) if on == "wide" else Vector2i(844, 390)
+	_main.touch.visible = on == "phone"
+	missions.restore({"done": {"bayport.first_of_the_month": "gold", "bayport.critics_table": "silver", "bayport.mirrors": "bronze"}, "facts": {"own_arcade": true}})
+	for k in 4:
+		missions._ring_round(missions.CALLS_AFTER + 1.0)
+	GameState.money = 2600
+	_main.systems["businesses"].buy(_main.systems["businesses"].all()[0]["id"])
+	_main.systems["market"].buy(_main.systems["market"].companies()[0]["id"], 6)
+	phone.toggle()
+	await _screen("work_%s_home" % on)
+	for app: String in ["jobs", "messages", "people", "bank", "market"]:
+		phone._open_app(app)
+		await _screen("work_%s_%s" % [on, app])
+	phone._screens["market"]._open_page(_main.systems["market"].companies()[0]["id"])
+	await _screen("work_%s_company" % on)
+	phone.toggle()
+	player.set_facing(0.0)
+	phone.camera.open()
+	await _wait(20)
+	await _scene_shot("work_%s_camera" % on)
+	phone.camera.close()
+	_main.systems["businesses"].restore({})
+	_main.systems["market"].restore({})
+
+
+## Whatever camera is looking now, with everything over it.
+func _scene_shot(shot_name: String) -> void:
+	RenderingServer.render_loop_enabled = true
+	for i in 8:
+		await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [_out, shot_name])
+	RenderingServer.render_loop_enabled = false
 
 
 ## At the wheel with a job's way ahead, which the lanes give.

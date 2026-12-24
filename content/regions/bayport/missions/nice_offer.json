@@ -1,0 +1,123 @@
+{
+	"id": "bayport.nice_offer",
+	"title": {"en": "The Nice Offer", "id": "Tawaran Manis"},
+	"giver": "bayport.ines",
+	"arc": "main",
+	"order": 4,
+	"after": ["bayport.night_tide"],
+	"pay": 400,
+	"call": {
+		"en": "Ines Valcourt, Halden Harbour Group. I believe we've been rude to you. Coffee? I'm at Bayport Coffee until six.",
+		"id": "Ines Valcourt, Halden Harbour Group. Sepertinya kami kurang sopan sama kamu. Ngopi? Saya di Bayport Coffee sampai jam enam."
+	},
+	"cast": {
+		"ines": {"who": "bayport.ines", "at": {"shop": "BAYPORT COFFEE", "offset": [1.0, 0, 0.4], "turn": -10}},
+		"linus": {"who": "bayport.linus", "at": {"shop": "BAYPORT COFFEE", "offset": [-1.6, 0, 0.3], "turn": 15}}
+	},
+	"cars": {"sedan": {"vehicle": "base.coupe", "at": {"shop": "BAYPORT COFFEE", "road": true}, "paint": "dark"}},
+	"scenes": {
+		"talk": {
+			"at": {"shop": "BAYPORT COFFEE"},
+			"shots": [
+				{
+					"from": [-3.0, 1.5, 4.4],
+					"look": [0.4, 1.35, 0.5],
+					"to": [-2.0, 1.5, 4.2],
+					"seconds": 4,
+					"fov": 40,
+					"marks": {
+						"you": {"at": [-0.3, 0, 1.3], "turn": -110},
+						"ines": {"at": [0.9, 0, 0.5], "turn": 65, "pose": "talk"},
+						"linus": {"at": [-1.8, 0, 0.2], "turn": 0}
+					},
+					"lines": [
+						{
+							"ines": {
+								"en": "Mr. Brand has been spoken to. He has a very small imagination.",
+								"id": "Pak Brand sudah saya tegur. Imajinasinya memang sempit."
+							}
+						},
+						{"you": {"en": "And yours?", "id": "Kalau imajinasi Ibu?"}}
+					]
+				},
+				{
+					"from": [-0.9, 1.6, 1.9],
+					"look": [0.9, 1.5, 0.5],
+					"seconds": 4,
+					"fov": 32,
+					"lines": [
+						{
+							"ines": {
+								"en": "A marina. Lights on the water. Your block is the front door. I'd like to pay you what it will be worth, not what it is.",
+								"id": "Sebuah marina. Lampu di atas air. Blokmu itu pintu depannya. Saya mau bayar sesuai nilainya nanti, bukan nilainya sekarang."
+							}
+						},
+						{
+							"ines": {
+								"en": "Think about it. Meanwhile, my accountant needs to be in Marlow Springs, and my driver needs to be somewhere I can't find him.",
+								"id": "Pikirkan dulu. Sementara itu, akuntan saya harus ke Marlow Springs, dan sopir saya entah di mana."
+							}
+						}
+					]
+				}
+			]
+		}
+	},
+	"steps": [
+		{"do": "scene", "scene": "talk", "checkpoint": true},
+		{
+			"do": "get_in",
+			"car": "sedan",
+			"with": ["linus"],
+			"task": {"en": "Get into Halden's car.", "id": "Naik mobil Halden."}
+		},
+		{
+			"do": "bring",
+			"who": "linus",
+			"to": {"town": "Marlow Springs", "road": true},
+			"within": 14,
+			"checkpoint": true,
+			"fails": {"wrecked": ["sedan"]},
+			"task": {
+				"en": "Drive Linus to Marlow Springs. He's carrying the books: no police.",
+				"id": "Antar Linus ke Marlow Springs. Dia bawa pembukuan: jangan sampai ada polisi."
+			},
+			"say": [
+				{"linus": {"en": "You're the nephew.", "id": "Kamu keponakannya."}},
+				{"you": {"en": "You're the accountant.", "id": "Bapak akuntannya."}},
+				{
+					"linus": {
+						"en": "Do you know what they pay for a street, on paper? One dollar. And then they pay someone to lose the paper.",
+						"id": "Tahu nggak mereka bayar berapa buat satu jalan, di atas kertas? Satu dolar. Terus mereka bayar orang buat ngilangin kertasnya."
+					}
+				},
+				{"you": {"en": "Why tell me?", "id": "Kenapa cerita ke saya?"}},
+				{
+					"linus": {
+						"en": "I'm not telling you. I'm not sleeping, and you happen to be in the car. Box two hundred and twelve, Bayport Trust. I'm not telling you that either.",
+						"id": "Saya nggak cerita. Saya cuma nggak bisa tidur, dan kebetulan kamu ada di mobil. Kotak dua ratus dua belas, Bayport Trust. Itu juga saya nggak cerita."
+					}
+				}
+			]
+		},
+		{
+			"do": "talk",
+			"orders": {"linus": {"town": "Marlow Springs", "offset": [0, 0, -0.5]}},
+			"lines": [
+				{
+					"linus": {
+						"en": "Keep the car clean. She counts the miles.",
+						"id": "Jaga mobilnya tetap bersih. Dia ngitung kilometernya."
+					}
+				},
+				{
+					"you": {"en": "Does she ever count anything small?", "id": "Pernah nggak dia ngitung yang kecil-kecil?"}
+				},
+				{"linus": {"en": "People. Occasionally.", "id": "Orang. Kadang-kadang."}}
+			]
+		}
+	],
+	"extras": [{"kind": "under", "seconds": 420}, {"kind": "whole_car"}, {"kind": "unseen"}],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

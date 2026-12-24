@@ -1,0 +1,14 @@
+{
+ "id": "base.lean_on_wall",
+ "place": "wall",
+ "hours": [
+  8,
+  3
+ ],
+ "weight": 2.5,
+ "pose": "lean",
+ "seconds": [
+  25,
+  80
+ ]
+}

@@ -55,7 +55,44 @@ func run(t: Node) -> void:
 	rig.style = &"follow"
 	await t.frames(90)
 	t.check(absf(camera.fov - 70.0) < 1.0 and rig.rotation.y == rig.yaw, "and it comes back behind you")
+	await _by_key(t, main, rig, player)
 	slab.queue_free()
+
+
+## The key goes through the views, on foot and at the wheel apart; and one looks back.
+func _by_key(t: Node, main: Node, rig: Node3D, player: Node3D) -> void:
+	var camera: Camera3D = rig._camera
+	var shown := []
+	for i in 4:
+		shown.append(rig.shows())
+		var key := InputEventAction.new()
+		key.action = "view"
+		key.pressed = true
+		rig._unhandled_input(key)
+	t.check(shown.count(&"follow") == 3 and shown.count(&"first") == 1 and rig.shows() == &"follow", "one key goes through three distances and first person, and round again")
+	var car: Node3D = main.spawn_vehicle("base.hatchback", player.global_position + Vector3(3, 0.1, 0), 0.0, "test:car")
+	await t.frames(20)
+	player.enter_vehicle(car)
+	rig.views[true] = 2
+	await t.frames(30)
+	var at: Vector3 = car.global_transform.affine_inverse() * camera.global_position
+	t.check(rig.in_first() and at.y > 0.8 and at.y < 1.5 and absf(at.x) < 0.6 and player.body().headless, "at the wheel it is in the driver's head (%s in the car)" % at)
+	t.check(car.find_child("Cockpit", false, false) != null, "with a dashboard before it")
+	car.rotation.y += 0.6
+	await t.frames(3)
+	t.check(absf(wrapf(rig.yaw - car.global_rotation.y, -PI, PI)) < 0.2, "and turns with the car")
+	Input.action_press("look_behind")
+	await t.frames(4)
+	var back: float = (-camera.global_basis.z).dot(-car.global_basis.z)
+	Input.action_release("look_behind")
+	rig.views[true] = 0
+	await t.frames(30)
+	t.check(back < -0.9, "held, a key looks out of the back")
+	t.check(car.find_child("Cockpit", false, false) == null, "outside again, none of that is drawn")
+	player.exit_vehicle()
+	await t.frames(2)
+	t.check(not player.body().headless, "and the head is on again")
+	car.queue_free()
 
 
 func _box(main: Node, at: Vector3, size: Vector3) -> StaticBody3D:

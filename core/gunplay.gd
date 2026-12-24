@@ -39,6 +39,10 @@ const ASSIST_HIP := 0.3
 const ASSIST_REACH := 60.0
 ## A trigger pulled this long before the weapon is ready again still counts (s).
 const EARLY := 0.25
+## What a shot that found someone teaches (over how many a second it fires: a burst is not ten
+## lessons), and what one to the head earns of the slow seconds.
+const PRACTICE := 2.0
+const HEAD_EARNS := 0.04
 ## A throw goes up this much more than the aim (radians).
 const LOB := 0.22
 
@@ -180,7 +184,7 @@ func draw(index: int) -> void:
 func usable() -> bool:
 	return player.vehicle == null and not player.swimming and not player.thrown and player.getting_in.is_empty() \
 		and GameState.carrying == "" and not (player.phone and player.phone.visible) \
-		and (player._model.pose in ["stand", "crouch"] or player._model.pose.begins_with("aim_"))
+		and (player._model.pose in ["stand", "crouch", "leap"] or player._model.pose.begins_with("aim_"))
 
 
 ## Something that is aimed is in the hand.
@@ -298,7 +302,7 @@ func _look_through() -> void:
 ## On the body what is on the body, in the hand what is in it: away in the water, at the
 ## wheel, and while both hands are busy with something else.
 func _show() -> void:
-	var in_hand := held if usable() else -1
+	var in_hand := held if usable() or player.sliding > 0.0 or player.rolling > 0.0 else -1
 	var key := "%d" % in_hand
 	for one in carried:
 		key += " " + one.id
@@ -414,7 +418,11 @@ func shoot() -> Array[Dictionary]:
 		if who:
 			way = (HitVolumes.chest(who) - from).normalized()
 	_since_brandished = 0.0
-	var hits: Array[Dictionary] = shots.fire(player, one.def, from, way, one.spread(steady), dice)
+	var hits: Array[Dictionary] = shots.fire(player, one.def, from, way, one.spread(steady) * player.spread, dice)
+	if hits.any(func(hit: Dictionary) -> bool: return hit["who"] != null):
+		player.did.emit(&"shooting", PRACTICE / float(one.def["rate"]))
+		if hits.any(func(hit: Dictionary) -> bool: return hit["part"] == &"head"):
+			player.done_well.emit(HEAD_EARNS)
 	hands.kick()
 	var up := deg_to_rad(float(one.def["recoil"][0]))
 	world.camera_rig.turn(Vector2(deg_to_rad(float(one.def["recoil"][1])) * dice.randf_range(-1.0, 1.0), -up))

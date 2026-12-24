@@ -1,0 +1,142 @@
+{
+	"id": "bayport.good_citizen",
+	"title": {"en": "Good Citizen", "id": "Warga Teladan"},
+	"giver": "bayport.mara",
+	"arc": "main",
+	"order": 7,
+	"after": ["bayport.house_call"],
+	"pay": 500,
+	"call": {
+		"en": "Dunmore clocks off soon. He takes a car home that he can't afford, by a road that isn't on the way.",
+		"id": "Dunmore sebentar lagi pulang. Dia pakai mobil yang nggak sanggup dia beli, lewat jalan yang bukan jalan pulangnya."
+	},
+	"cast": {
+		"mara": {"who": "bayport.mara", "at": {"shop": "LAUNDROMAT", "offset": [1.1, 0, 0.2], "turn": -15}},
+		"dunmore": {"who": "bayport.dunmore", "at": {"pier": "start", "offset": [-0.6, 0, 2.5], "turn": -90}, "later": true},
+		"pell": {"who": "bayport.pell", "at": {"pier": "start", "offset": [0.8, 0, 2.5], "turn": 90}, "later": true}
+	},
+	"cars": {
+		"cruiser": {
+			"vehicle": "base.coupe",
+			"at": {"landmark": "police_station"},
+			"driven": true,
+			"pace": 9,
+			"paint": "silver",
+			"later": true
+		},
+		"mine": {"vehicle": "base.hatchback", "at": {"shop": "LAUNDROMAT", "road": true}, "paint": "blue"}
+	},
+	"scenes": {
+		"turn": {
+			"at": {"pier": "start"},
+			"shots": [
+				{
+					"from": [4.6, 2.2, -6.0],
+					"look": [0, 1.4, 2.5],
+					"to": [4.0, 2.0, -4.8],
+					"seconds": 5,
+					"fov": 34,
+					"marks": {
+						"dunmore": {"at": [-0.6, 0, 2.5], "turn": -90, "pose": "talk"},
+						"pell": {"at": [0.8, 0, 2.5], "turn": 90}
+					},
+					"lines": [
+						{
+							"dunmore": {
+								"en": "The nephew's been busy. Somebody tell him about the pier?",
+								"id": "Si keponakan lagi rajin. Ada yang cerita ke dia soal dermaga?"
+							}
+						},
+						{
+							"pell": {
+								"en": "People talk. It's a small town with a lot of water.",
+								"id": "Orang suka ngomong. Ini kota kecil yang airnya banyak."
+							}
+						}
+					]
+				},
+				{
+					"from": [-1.9, 1.6, 1.3],
+					"look": [0.8, 1.55, 2.5],
+					"seconds": 4,
+					"fov": 30,
+					"marks": {"pell": {"pose": "talk"}},
+					"lines": [
+						{
+							"dunmore": {
+								"en": "Same as always, then. Your name's still on that survey, old man.",
+								"id": "Kalau begitu seperti biasa. Namamu masih ada di survei itu, Pak Tua."
+							}
+						},
+						{"pell": {"en": "I know where my name is.", "id": "Saya tahu nama saya ada di mana."}}
+					]
+				},
+				{
+					"from": [7.0, 2.6, -9.0],
+					"look": [0.2, 1.2, 2.0],
+					"seconds": 3,
+					"fov": 40,
+					"lines": [{"you": {"en": "Pell. Of course it's Pell.", "id": "Pell. Ya jelas Pell."}}]
+				}
+			]
+		}
+	},
+	"steps": [
+		{
+			"do": "talk",
+			"checkpoint": true,
+			"lines": [
+				{
+					"mara": {
+						"en": "Stay well back. Don't lose him, don't let him see you, and don't be clever.",
+						"id": "Jaga jarak. Jangan sampai hilang, jangan sampai ketahuan, dan jangan sok pintar."
+					}
+				},
+				{"you": {"en": "Which of those is the hard one?", "id": "Yang mana yang paling susah?"}},
+				{"mara": {"en": "For you? I have a list.", "id": "Buat kamu? Aku punya daftarnya."}}
+			]
+		},
+		{"do": "get_in", "car": "mine", "task": {"en": "Take Mara's hatchback.", "id": "Pakai hatchback Mara."}},
+		{
+			"do": "go",
+			"to": {"landmark": "police_station"},
+			"within": 45,
+			"by": "wheels",
+			"passing": true,
+			"task": {"en": "Drive to the police station.", "id": "Pergi ke kantor polisi."}
+		},
+		{
+			"do": "follow",
+			"car": "cruiser",
+			"enter": ["cruiser"],
+			"to": {"pier": "start", "road": true},
+			"pace": 9,
+			"near": 9,
+			"far": 90,
+			"checkpoint": true,
+			"task": {
+				"en": "Follow Dunmore. Not too near, not too far.",
+				"id": "Ikuti Dunmore. Jangan terlalu dekat, jangan terlalu jauh."
+			}
+		},
+		{"do": "scene", "scene": "turn", "enter": ["dunmore", "pell"], "checkpoint": true, "leave": ["cruiser"]},
+		{
+			"do": "go",
+			"to": {"pier": "start", "offset": [0, 0, -26]},
+			"within": 12,
+			"leave": ["dunmore", "pell"],
+			"task": {"en": "Leave before they look round.", "id": "Pergi sebelum mereka nengok."},
+			"say": [
+				{
+					"you": {
+						"en": "He sent me to photograph it. He wanted to be caught.",
+						"id": "Dia yang nyuruh aku motret. Dia memang mau ketahuan."
+					}
+				}
+			]
+		}
+	],
+	"extras": [{"kind": "under", "seconds": 420}, {"kind": "whole_car"}, {"kind": "unseen"}],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

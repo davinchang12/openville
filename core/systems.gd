@@ -13,14 +13,32 @@ extends RefCounted
 ## touch screen adds it to `touch.buttons`.
 
 const ALL := {
+	"scenarios": "res://core/scenarios.gd",
+	"reactions": "res://core/reactions.gd",
+	"emergency": "res://core/emergency.gd",
+	"events": "res://core/random_events.gd",
+	"gangs": "res://core/gangs.gd",
 	"saving": "res://core/saving.gd",
 	"pad_look": "res://core/pad_look.gd",
 	"menu": "res://core/menu.gd",
+	"climbing": "res://core/climbing.gd",
+	"cockpit": "res://core/cockpit.gd",
+	"stealth": "res://core/stealth.gd",
+	"diving": "res://core/diving.gd",
+	"sea_floor": "res://core/sea_floor.gd",
+	"skills": "res://core/skills.gd",
+	"radio": "res://core/radio.gd",
 	"shots": "res://core/shots.gd",
 	"gunplay": "res://core/gunplay.gd",
 	"cover": "res://core/cover.gd",
 	"weapon_rack": "res://core/weapon_rack.gd",
 	"gun_store": "res://core/gun_store.gd",
+	"interiors": "res://core/interiors.gd",
+	"missions": "res://core/missions.gd",
+	"businesses": "res://core/businesses.gd",
+	"robbery": "res://core/robbery.gd",
+	"cash_van": "res://core/cash_van.gd",
+	"market": "res://core/market.gd",
 }
 
 

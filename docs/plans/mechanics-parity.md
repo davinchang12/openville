@@ -24,7 +24,7 @@ it is scored row by row in section 3:
 | 3 | Deep: comparable variety, driven by data, and other systems react to it. |
 
 **Parity is every row at 2 or more, and the ten core rows (marked ●) at 3.** Today the
-card reads 40 of 186.
+card reads 91 of 186.
 
 ## 2. What it does not mean
 
@@ -54,16 +54,16 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 
 | # | System | Benchmark | Openville today | Now | To 2 |
 |---|---|---|---|---|---|
-| 1 ● | Moving | walk, sprint, jump, climb, vault, ladders, crouch | walk 4 m/s, run 8, jump, wade | 1 | M7 |
+| 1 ● | Moving | walk, sprint, jump, climb, vault, ladders, crouch | walk 4 m/s, run 8, gathered in 0.15 s and leaned into; crouch, a slide out of a run, a roll out of a fall; vault what is low (a car's bonnet too), climb to 2.45 m, hang and go along an edge, ladders, swim and dive; all found by asking the shapes that are there, none marked (7.1 to 7.3). Run, vault, climb, drop, swim, dive and ladder in one go, never still for a quarter of a second (`tests/parts/sea.gd`, `moves.gd`) | 3 | done |
 | 2 | Health, stamina, armour | regen only up to 50%, five armour tiers, stamina drains health when spent | health comes back by itself to a half, food and sleep give the rest; armour in five weights takes blows and shots first; energy is stamina (tested in `tests/parts/guns.gd`: "health comes back to a half", "five weights of armour") | 2 | done |
 | 3 | Falls and being hit | fall damage, ragdoll, hit by cars | falls hurt by landing speed; cars throw people and you; a rider is thrown off; thrown by rule, no ragdoll (R5) | 2 | done |
 | 4 | Cover | snap, peek, blind fire | one key puts you behind whatever there is, low or high; along it to its end, up or out to aim, blind fire over it, no going round corners (tested in `tests/parts/guns.gd`: "you get down behind a low wall", "only the weapon comes up over it") | 2 | done |
-| 5 | Stealth | stealth mode, takedowns, noise | none | 0 | M7 |
-| 6 | Swimming and diving | dive, about 15 s of breath plus skill, scuba | surface swimming, drowning | 1 | M7 |
+| 5 | Stealth | stealth mode, takedowns, noise | steps heard as far as pace, ground and rain let them; an officer notices you crouched from nearer and later, in the dark later still; a whistle to draw someone; from behind, an arm round the neck and no witness (7.2, `tests/parts/stealth.gd`) | 2 | done |
+| 6 | Swimming and diving | dive, about 15 s of breath plus skill, scuba | dive where you look on 15 s of breath, up to 45 with practice; under the surface near, blue, dull to the ear; a wreck with crates, coral and fish off the pier (7.3, `tests/parts/sea.gd`); no scuba | 2 | done |
 | 7 | Parachute | steer, brake, land | none | 0 | M8 |
-| 8 | Cameras | third person at several distances, first person, cinematic, aim | one third-person arm | 1 | M4 |
-| 9 | Skills | eight that grow by doing (175 m run = +1% stamina) | none | 0 | M9 |
-| 10 | A special ability | one per protagonist: slowed time on foot or at the wheel, a rage | none | 0 | M9 |
+| 8 | Cameras | third person at several distances, first person, cinematic, aim | three distances, first person on foot and at the wheel (a dashboard with dials, your hands on the wheel), a cinematic one at the wheel that cuts between four sides, look behind, aim; one key goes through them (4.9, `tests/parts/camera.gd`) | 2 | done |
+| 9 | Skills | eight that grow by doing (175 m run = +1% stamina) | seven that grow by doing: stamina, strength, driving, shooting, breath, stealth, flying; quick at first, slower the better you are, saved; what a run costs, how hard a blow is, the grip a driver finds, how wide your shots go, how long a breath and the slow seconds last, how far steps carry (nothing flies yet) (9.1, `tests/parts/skills.gd`) | 2 | done |
+| 10 | A special ability | one per protagonist: slowed time on foot or at the wheel, a rage | time slowed to about a third for up to 8 s, on foot or at the wheel, earned by climbs, takedowns, what a dive brings up and driving fast without a scratch (9.2, `tests/parts/skills.gd`) | 2 | done |
 
 ### Combat
 
@@ -72,10 +72,10 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | 11 | Melee | punch, kick, dodge, counter, weapons | a combo, dodge and counter, double from behind, a bat and a wrench; people flee or fight back; no locking on to one of several (tested in `tests/parts/guns.gd`: "the third blow in a row", "out of the way of a blow") | 2 | done |
 | 12 ● | Firearms and aiming | free aim to full lock-on, eight weapon classes | seven classes as data; aim over the shoulder or fire from the hip, by hand on a mouse, helped on a pad and by touch, never through a wall; damage by part and distance, spread, kick (tested in `tests/parts/guns.gd`: "a shot finds the head", "nor anyone behind a wall") | 2 | done |
 | 13 | Weapon handling | ammo, attachments, a store, everything carried at once | magazines, reloads and four kinds of round; two sidearms and two long guns worn in sight, the rest in a trunk or the locker at home, all in the save; a gun store; no attachments (tested in `tests/parts/guns.gd`: "and no more", "a save keeps what you carry") | 2 | done |
-| 14 | Armed opponents | shoot back, use cover, chase by car | the way armed people fight is there (`core/gunman.gd`: error that grows with distance, speed and hurt, bursts, cover, flanking, giving up), tested in `tests/parts/guns.gd`; nobody in the world is armed yet (2.8 and after) | 1 | M2 |
+| 14 | Armed opponents | shoot back, use cover, chase by car | the way armed people fight is there (`core/gunman.gd`: error that grows with distance, speed and hurt, bursts, cover, flanking, giving up), tested in `tests/parts/guns.gd`; armed so far: some of each gang and a robber in the street (`tests/parts/street_life.gd`: "they fire, and it hurts"), those in your way in three missions, the guard of the cash van and one clerk in five (`tests/parts/missions.gd`, `money.gd`); no officer (2.8) | 1 | M2 |
 | 15 | Shooting from vehicles | one-handed guns, thrown explosives | none | 0 | M4 |
 | 16 | Explosives and fire | grenades, sticky bombs, fuel trails that burn | grenades with a fuse, petrol bombs that leave the ground burning, cars that burn and explode; no trails, nothing that sticks (tested in `tests/parts/guns.gd`: "a grenade goes off", "leaves the ground burning") | 2 | done |
-| 17 | Allies | crew who follow, ride along and shoot | none | 0 | M5 |
+| 17 | Allies | crew who follow, ride along and shoot | people with a part to play (`core/cast_member.gd`): they walk where you walked, get in and out of your car with you, wait where they are told, and those with a gun fire at whoever comes for you; a mission is off if you lose one or let them go down. They do not shoot from a car (`tests/parts/missions.gd`: "is shot at by whoever is with you") | 2 | done |
 
 ### Police
 
@@ -98,7 +98,7 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | 27 | Boats and submarines | several classes, a submarine | one motorboat | 1 | M7 |
 | 28 | Aircraft | helicopters and planes with flight controls | none | 0 | M8 |
 | 29 | Being a passenger | taxis, trains you can ride | none | 0 | M4 |
-| 30 | In the car | radio wheel, horn, lights, roofs | horn, brake and turn lights, headlight, speedometer | 1 | M4 |
+| 30 | In the car | radio wheel, horn, lights, roofs | horn, brake and turn lights, headlight, speedometer, a radio with a dial on one key (4.8), a dashboard to look at (4.9); no roofs | 2 | done |
 | 31 | Workshop, garage, impound | upgrades, respray, stored cars | repair at a pump | 1 | M4 |
 
 ### The world
@@ -109,11 +109,11 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | 33 | Map and route | waypoints, a route drawn on the radar | a place marked on the phone's map, a job's or a fare's goal, and the way there drawn on both maps, by the lanes at the wheel and by the ways on foot (1.7) | 2 | done |
 | 34 | Interiors | homes, about 19 shops, bars, cinemas | 6 one-room shops, a motel room, your home, front rooms of homes you break into (R7b) | 1 | M5 |
 | 35 | Time and weather | 48-minute day, 9 weathers that change grip | 24-minute day, dates, 5 weathers, wet roads | 2 | 6.6 for 3 |
-| 36 ● | People on the street | talk, film you, phone the police, fight back, flee | 24 walkers who cross on red, flee, and one in four fights back | 1 | M6 |
+| 36 ● | People on the street | talk, film you, phone the police, fight back, flee | about half of a street is busy with something (20 scenarios as data: bench, stall, bus stop, wall, a talk, jogging, the beach, the pier, dancing at night); they film, shout, watch, help, join in or run by temper and distance (10 reaction files), the police learn from the film, and they know you again for minutes (6.1, 6.2; `tests/parts/street_life.gd`) | 3 | done |
 | 37 | Drivers | lights, lane changes, road rage, give way to sirens | lanes, lights, turn signals, honking; no lane changes | 1 | M6 |
 | 38 | Density by place and hour | 12 two-hour slots per zone | fixed 24 people, 14 cars | 0 | M1 |
-| 39 | Emergency services | ambulance, fire truck | none | 0 | M6 |
-| 40 | Gangs and turf | about 10 gangs who defend their ground | none | 0 | M6 |
+| 39 | Emergency services | ambulance, fire truck | someone rings, an ambulance or a fire truck comes by the lanes, siren on; two get out and treat, carry off or put out (6.4; `tests/parts/street_life.gd`); one of each at a time | 2 | done |
+| 40 | Gangs and turf | about 10 gangs who defend their ground | 3 gangs as data with colours, turf and rivals: they warn twice, then fight together; a standing with each that your acts move and the save keeps; friends stand up for you (6.7; `tests/parts/street_life.gd`) | 2 | done |
 | 41 | Animals | 31 kinds, some attack | none | 0 | M6 |
 | 42 | Under the sea | a sea floor worth exploring | sea floor exists, nothing on it | 0 | M7 |
 
@@ -121,10 +121,10 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 
 | # | System | Benchmark | Openville today | Now | To 2 |
 |---|---|---|---|---|---|
-| 43 ● | Missions | checkpoints, retry, replay, medals | delivery jobs and taxi fares | 1 | M5 |
-| 44 ● | Heists | board, approach, crew cuts of 4 to 15%, setup errands | none | 0 | M5 |
-| 45 | Side stories | givers on the map with their own arcs | none | 0 | M5 |
-| 46 | Random events | 57 events of about 32 kinds | none | 0 | M6 |
+| 43 ● | Missions | checkpoints, retry, replay, medals | a mission is a file (`docs/missions.md`): 16 kinds of step, checkpoints that are also what a save keeps, retry, let go after three failures, staged scenes, medals, replay. Bayport has 23, 13 of them one story with two endings; a scripted player finishes and fails every one of them in CI (`tests/parts/missions.gd`) | 3 | done |
+| 44 ● | Heists | board, approach, crew cuts of 4 to 15%, setup errands | one, in the bank: planned at a board at home, quiet or loud, a box man and a driver chosen by skill against cut (which is the time the vault takes and the car outside), two errands, eight bags for as long as you dare, the split; failed, it goes on from its last checkpoint (`tests/parts/missions.gd`, both ways) | 3 | done |
+| 45 | Side stories | givers on the map with their own arcs | three with their own people and two or three missions each, by the giver's letter on the map, at their hours; they write when something is up (`tests/parts/missions.gd`, `phone.gd`) | 2 | done |
+| 46 | Random events | 57 events of about 32 kinds | 13 kinds as data, one at a time with a cooldown, a dot on the map and a small reward: catch, stop, stay by, bring, race (6.5; `tests/parts/street_life.gd`) | 2 | done |
 | 47 | More than one protagonist | three, switched at will | one | 0 | M9 |
 | 48 | Completion | collectibles, stunt jumps, a 100% list | none | 0 | M9 |
 | 49 | Races | street, off-road, sea, air | none | 0 | M9 |
@@ -136,10 +136,10 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 
 | # | System | Benchmark | Openville today | Now | To 2 |
 |---|---|---|---|---|---|
-| 53 | Earning | missions, heists, side jobs | deliveries ($8 and up), taxi fares | 1 | M5 |
-| 54 | Robbery | stores, armoured vans | none | 0 | M5 |
-| 55 | Property | 23 properties with weekly income | none (R7 brings a home) | 0 | M5 |
-| 56 | Markets | two stock exchanges moved by events | none | 0 | M5 |
+| 53 | Earning | missions, heists, side jobs | deliveries ($8 and up), taxi fares, missions ($100 to $500), a vault of $24,000 before the cuts, work only an owner gets, tills, a cash van, shares | 2 | done |
+| 54 | Robbery | stores, armoured vans | throw a punch or point a gun at a counter and the till empties over six seconds; the clerk gives it up, rings, or has a revolver under there; empty for two days, and that shirt is not served for three; a van on its rounds with an armed guard, once a day (`tests/parts/money.gd`) | 2 | done |
+| 55 | Property | 23 properties with weekly income | seven shops for sale by a board on the pavement, each paid back in about eight weeks; two have work of their own (`tests/parts/money.gd`) | 2 | done |
+| 56 | Markets | two stock exchanges moved by events | one, of six local companies, seeded by the hour and moved by crimes, weather, fares, property and what the story makes true (`tests/parts/money.gd`) | 2 | done |
 | 57 | Shops | weapons, cars, clothes, hair, tattoos | food, three shirts, fuel | 1 | M5 |
 | 58 | Home | save, sleep, wardrobe, garage | a home of your own (R7a): its bed sleeps and saves, its wardrobe has every shirt you bought, a car in its garage is kept while cars left in the street go back to their owners; a motel room | 2 | done |
 
@@ -147,12 +147,12 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 
 | # | System | Benchmark | Openville today | Now | To 2 |
 |---|---|---|---|---|---|
-| 59 | Phone | calls, texts, web, camera, quick save | map and jobs | 1 | M5 |
+| 59 | Phone | calls, texts, web, camera, quick save | map, work, messages, people to ring up, bank, market, a camera with a zoom that keeps small pictures and that missions ask for, save. No web (`tests/parts/phone.gd`) | 2 | done |
 | 60 | Saving | autosave, quick save, several slots | eight slots with where, when and a picture; quick save on F5; an autosave that waits for a safe moment; older saves brought up to date, damaged ones survived (`tests/parts/saves.gd`) | 2 | – |
 | 61 | Menus and settings | pause, options, rebinding | title over the living city, a pause that stops everything, picture, volume, language and look settings, every key and pad button movable; by keys, pad and finger (`tests/parts/front.gd`, `tests/web_look.py`) | 2 | – |
-| 62 | Radio and music | stations, a way to pick one, news that follows the story | none | 0 | M4 |
+| 62 | Radio and music | stations, a way to pick one, news that follows the story | four stations of our own music, on the air whether you listen or not, a dial on one key, hosts who tell what you have been up to; heard from the car beside you, dull under water (4.8, `tests/parts/radio.gd`) | 2 | done |
 
-**Total today: 40 of 186** (62 rows × 3). Zero in 32 rows, one in 21, two in 8, three in 1.
+**Total today: 91 of 186** (62 rows × 3). Zero in 14, one in 10, two in 33, three in 5.
 
 ### The ten core rows at 3
 
@@ -375,9 +375,9 @@ noon, and count who you meet.
 - 2.5 ✅ `feat(combat): weapon classes as data`: melee weapons, pistol, SMG, shotgun,
   rifle, sniper, thrown (a grenade, a petrol bomb); recoil, spread, reload and range in
   JSON, checked by the validator.
-- 2.6 `feat(people): under fire`: people react to a drawn gun (hands up, run, phone
-  it in), and someone shot goes down and stays down (decision 2). (The crimes are there:
-  `brandish`, `gunfire`, `shooting`, `killing`, `explosion`.)
+- 2.6 ✅ `feat(people): under fire`: a gun held on someone puts their hands up, the others
+  run and phone it in, and someone shot goes down and stays down (decision 2). Some of a
+  gang and whoever holds up a passer-by are armed, and fight with `core/gunman.gd`.
 - 2.7 ✅ `feat(combat): people who shoot back`: how anyone armed fights, for police,
   gangs and jobs alike (`core/gunman.gd`): they aim, take cover behind what there is,
   go round to your side, press forward and run when hurt.
@@ -468,10 +468,11 @@ Loop test: three stars downtown, a roadblock run, a car swap in an alley, clear.
 - 4.6 `feat(vehicles): the workshop`: engine, brakes and armour as parts in data.
 - 4.7 ◆ `feat(vehicles): yours`: buy one (a dealer app), keep it in a garage, and buy
   it back from the impound after a bust.
-- 4.8 `feat(audio): radio`: stations as content folders, a dial, news lines that
-  follow what you did; volume per kind of sound.
-- 4.9 `feat(camera): more ways to look`: first person on foot and at the wheel, a
-  cinematic camera, a look behind.
+- 4.8 ✅ `feat(audio): radio`: four stations, a dial, hosts whose lines follow what you
+  did. The music is made by `tools/make_radio.py`, eight pieces of 72 to 84 s, and is
+  fetched after the start on the web (5 MB that the first download does not have).
+- 4.9 ✅ `feat(camera): more ways to look`: first person on foot and at the wheel, a
+  cinematic camera, a look behind. The inside of a car is measured from its shell.
 - 4.10 `feat(vehicles): work trucks`: a tow truck with a hook; trailers.
 
 Loop test: steal a sports car, slide it round a wet corner on the handbrake, respray
@@ -479,47 +480,53 @@ it, park it at home.
 
 ### M5 · Jobs with a plan
 
-- 5.1 `feat(missions): objectives as data`: a mission is a JSON file of steps, each
-  with a trigger, a goal and what fails it; checkpoints, retry, a skip after three
-  failures. The delivery job and the taxi fare move onto it first.
-- 5.2 `feat(crime): robberies` (item 9): aim at the clerk, the register empties, the
-  clerk remembers you; armoured vans.
-- 5.3 `feat(missions): people with work for you`: givers on the map and story arcs as
-  region content.
-- 5.4 `feat(missions): staged scenes`: a scene is camera moves, places to stand and
-  subtitles, in data.
-- 5.5 `feat(buildings): interiors as data`: rooms, doors and what stands in them from
-  JSON; a bank is the first.
-- 5.6 `feat(people): allies`: people on your side who follow, ride along, shoot and
-  wait with the car.
-- 5.7 ◆ `feat(crime): heists` (item 10): a board with two approaches, a crew chosen
-  by skill and cut, setup errands, the job, the split.
-- 5.8 `feat(economy): property`: businesses bought for a weekly income, some with
-  jobs of their own.
-- 5.9 `feat(economy): the market`: a local, seeded stock market moved by what happens
-  in the world.
-- 5.10 `feat(phone): calls, messages and a camera`.
-- 5.11 `feat(missions): replay and medals`: play one again against optional goals.
+- 5.1 ✅ `feat(missions): objectives as data`: one list of steps (`core/objective.gd`)
+  under the delivery, the taxi fare and every mission. A mission is a JSON file of
+  16 kinds of step (`core/mission_steps.gd`), which says places by what they are near.
+  Checkpoints, retry, let go after three failures. The validator knows every field.
+- 5.2 ✅ `feat(crime): robberies` (item 9): `core/robbery.gd` for the tills and
+  `core/cash_van.gd` for the van. How a clerk takes it goes by the shop and the day.
+- 5.3 ✅ `feat(missions): people with work for you`: people are files, with a letter for
+  the map and their hours. One story of 13 missions with two ways through the middle
+  and two endings, and three side stories.
+- 5.4 ✅ `feat(missions): staged scenes`: `core/scene_player.gd`: shots, marks, poses,
+  walks and lines in the frame of one place, skipped with a press.
+- 5.5 ✅ `feat(buildings): interiors as data`: `core/interior.gd` furnishes a hall the
+  city leaves behind a facade; the bank is the first, with a vault.
+- 5.6 ✅ `feat(people): allies`: people on your side who follow, ride along, wait and
+  shoot (`core/cast_member.gd`, with `core/gunman.gd`).
+- 5.7 ◆ ✅ `feat(crime): heists` (item 10): BOX 212, from the board in the garage to the
+  split. Skill is how long the lock takes and which car waits; a cut is a cut.
+- 5.8 ✅ `feat(economy): property`: `core/businesses.gd`, seven shops.
+- 5.9 ✅ `feat(economy): the market`: `core/market.gd`. The same hours bring the same
+  prices, played through or slept through.
+- 5.10 ✅ `feat(phone): calls, messages and a camera`: an app is a script
+  (`core/phone_app.gd`).
+- 5.11 ✅ `feat(missions): replay and medals`: from the phone, for a tenth of the money.
 
 Loop test: a three-step heist from the board to the split, failed once on purpose and
 resumed from its checkpoint.
 
 ### M6 · A city that answers back
 
-- 6.1 `feat(people): something to do`: scenarios as data (sit, queue, talk, smoke,
-  sweep) by district and hour.
-- 6.2 `feat(people): they noticed`: reactions as data (film it, phone it in, shout,
-  fight as a group, run from sirens).
+- 6.1 ✅ `feat(people): something to do`: scenarios as data (`content/**/scenarios`,
+  `core/scenarios.gd`): sit, queue, talk, lean, phone, sweep, jog, wait for a bus, dance,
+  sunbathe, fish, by place, hour, weather and district. People leave their round for one
+  and go back to it; whoever nobody can see is at it already. Some have a dog.
+- 6.2 ✅ `feat(people): they noticed`: reactions as data (`content/**/reactions`,
+  `core/reactions.gd`): who does what on seeing what, by temper and distance. Three
+  seconds of film and the police know what you look like. A bump is answered, a second
+  argued about, a third fought over. No line is said again for minutes.
 - 6.3 `feat(traffic): drivers`: lane changes, overtaking, giving way to sirens, road
   rage, a driver who flees.
-- 6.4 `feat(world): emergency services`: an ambulance for the hurt, a fire truck for
-  fires.
-- 6.5 `feat(world): random events` (item 12): twelve kinds to start, as objectives
-  with a blue or red dot.
+- 6.4 ✅ `feat(world): emergency services` (`core/emergency.gd`): an ambulance for the
+  hurt, a fire truck for fires, sent for by phone, by the lanes, with a crew who get out.
+- 6.5 ✅ `feat(world): random events` (item 12; `content/**/events`,
+  `core/random_events.gd`): thirteen kinds to start, with a blue or red dot.
 - 6.6 `feat(world): events calendar` (item 13): festivals and markets on dates, in
   their season and weather.
-- 6.7 `feat(world): factions`: gangs with turf who stand up for their own; a standing
-  with each.
+- 6.7 ✅ `feat(world): factions` (`content/**/gangs`, `core/gangs.gd`): gangs with turf
+  who warn you off and stand up for their own; a standing with each, in the save.
 - 6.8 `feat(world): wildlife`: animals in the hills, some that run and some that
   don't.
 - 6.9 `feat(life): hunting`.
@@ -530,10 +537,10 @@ who gets out to argue.
 
 ### M7 · Up, down and under
 
-- 7.1 `feat(people): climbing`: vault, climb a ledge, ladders (the pier ladders R4
-  left open).
-- 7.2 `feat(people): stealth`: noise, sight, a takedown from behind.
-- 7.3 `feat(world): under the surface`: diving, breath, and things on the sea floor
+- 7.1 ✅ `feat(people): climbing`: vault, climb a ledge, hang, ladders (the pier has one).
+  Found by rays against the shapes there are, so whatever is built can be climbed.
+- 7.2 ✅ `feat(people): stealth`: noise, sight, a takedown from behind.
+- 7.3 ✅ `feat(world): under the surface`: diving, breath, and things on the sea floor
   worth going down for.
 - 7.4 `feat(vehicles): more boats`: classes, a jet ski, a submarine.
 - 7.5 `feat(world): a railway`: track laid by the road network's rules, stations in
@@ -554,9 +561,9 @@ Loop test: take off, fly under a bridge, jump, land by parachute on the pier.
 
 ### M9 · Things to be good at
 
-- 9.1 `feat(people): skills that grow by doing`: stamina by distance, strength by
+- 9.1 ✅ `feat(people): skills that grow by doing`: stamina by distance, strength by
   blows landed, driving, flying, shooting, breath.
-- 9.2 `feat(people): a special ability`: time slowed for a few seconds, on foot or at
+- 9.2 ✅ `feat(people): a special ability`: time slowed for a few seconds, on foot or at
   the wheel, refilled by playing well.
 - 9.3 `feat(missions): races`: street, off-road, sea and air, as objectives.
 - 9.4 `feat(missions): shooting range`: medals per weapon class.
@@ -588,7 +595,8 @@ the rules are. Cover (2.9) and climbing (7.1) read far better with it.
 - C1 `docs: contributing guide and templates` (item 16).
 - C2 `feat(tools): OpenStreetMap import` (item 17).
 - C3 `feat(save): world export and import` (item 18).
-- C4 `docs: writing missions and scenarios`, once 5.1 and 6.1 exist.
+- C4 `docs: writing missions and scenarios`: missions ✅ (`docs/missions.md`), scenarios
+  once 6.1 exists.
 
 **Size.** 96 lines here, and the 10 marked ◆ are several PRs each. Phase R so far ran at
 about three lines per working session, so this is on the order of 150 PRs. That is an
@@ -608,7 +616,7 @@ planned above.
 | Fuel as a resource | already here since Phase B | – |
 | Phone apps in place of websites | already the direction | 4.4, 4.7 |
 | Car theft gated by the car's security | R6 starts it | R6 |
-| Stores and banks robbed without a mission, with cooldowns | planned | 5.2 |
+| Stores and banks robbed without a mission, with cooldowns | stores and a van are here (5.2); the bank only by its mission | 5.2 |
 | 15 save slots and an autosave | eight and an autosave | 1.3 |
 | Two protagonists who can act together: the partner drives, covers you or waits with the car | switching is planned; acting together is a stretch on top of allies | 9.10, 5.6 |
 | A criminal reputation that changes how people react | stretch | 6.7 |
@@ -714,7 +722,7 @@ The work does not wait on these, but each can be overturned before the PR named.
 - The scorecard in section 3 is edited by the PR that moves a row, with the test that
   justifies the new score.
 - A milestone is done when its loop test passes in CI and every row it names reads 2.
-- The total is the one number: 40 of 186 today (32 when this plan was written). Every row at 2 is 124, and the ten
+- The total is the one number: 91 of 186 today (32 when this plan was written). Every row at 2 is 124, and the ten
   core rows at 3 make parity 134 or more.
 
 ## References

@@ -1,0 +1,28 @@
+{
+ "id": "base.locked_out",
+ "hours": [
+  17,
+  8
+ ],
+ "weight": 2,
+ "place": "wall",
+ "mark": "help",
+ "speaker": "event_locked_out",
+ "goal": {
+  "do": "stay",
+  "who": "neighbour",
+  "for": 6,
+  "seconds": 120,
+  "reward": 15
+ },
+ "cast": [
+  {
+   "as": "neighbour",
+   "at": [
+    0,
+    -0.6
+   ],
+   "pose": "phone"
+  }
+ ]
+}

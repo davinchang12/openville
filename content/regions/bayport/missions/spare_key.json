@@ -1,0 +1,75 @@
+{
+	"id": "bayport.spare_key",
+	"title": {"en": "Spare Key", "id": "Kunci Serep"},
+	"giver": "bayport.teo",
+	"arc": "main",
+	"order": 2,
+	"after": ["bayport.first_of_the_month"],
+	"pay": 250,
+	"call": {
+		"en": "It's Teo. Mara says you've met Mr. Brand. I need a pickup and I'd rather not know whose.",
+		"id": "Ini Teo. Kata Mara kamu sudah ketemu Pak Brand. Aku butuh pikap, dan mending aku nggak tahu punya siapa."
+	},
+	"cast": {"teo": {"who": "bayport.teo", "at": {"shop": "BIKE SHOP", "offset": [-1.0, 0, 0.3], "turn": 15}}},
+	"steps": [
+		{
+			"do": "talk",
+			"checkpoint": true,
+			"lines": [
+				{
+					"teo": {
+						"en": "Halden's people come at night. Cut brake lines, glue in locks. Nothing you could photograph.",
+						"id": "Orang Halden datangnya malam. Potong kabel rem, isi gembok pakai lem. Nggak ada yang bisa difoto."
+					}
+				},
+				{"you": {"en": "And a pickup helps?", "id": "Terus pikap buat apa?"}},
+				{
+					"teo": {
+						"en": "I park it across the door and I sleep. Any pickup. Bring it round, and don't bring company.",
+						"id": "Kuparkir di depan pintu, terus aku bisa tidur. Pikap apa aja. Bawa ke sini, dan jangan bawa rombongan."
+					}
+				}
+			]
+		},
+		{
+			"do": "get_vehicle",
+			"kinds": ["base.pickup"],
+			"as": "truck",
+			"task": {
+				"en": "Find a pickup. Parked or not, it's up to you.",
+				"id": "Cari pikap. Lagi parkir atau nggak, terserah kamu."
+			}
+		},
+		{
+			"do": "lose_police",
+			"task": {"en": "Lose the police before you go to Teo.", "id": "Lepas dari polisi dulu sebelum ke Teo."}
+		},
+		{
+			"do": "bring",
+			"car": "truck",
+			"to": {"shop": "BIKE SHOP", "road": true},
+			"within": 10,
+			"checkpoint": true,
+			"fails": {"police": true},
+			"task": {"en": "Bring the pickup to the bike shop.", "id": "Bawa pikapnya ke bengkel sepeda."}
+		},
+		{
+			"do": "talk",
+			"who": "teo",
+			"task": {"en": "Talk to Teo.", "id": "Ngobrol sama Teo."},
+			"lines": [
+				{"teo": {"en": "It pulls to the left.", "id": "Setirnya narik ke kiri."}},
+				{"you": {"en": "It was pulling away from somebody.", "id": "Tadi memang lagi ninggalin orang."}},
+				{
+					"teo": {
+						"en": "Ha. Here, for the petrol. There's an old man on the pier who's been counting Halden's boats. Go at night.",
+						"id": "Ha. Nih, buat bensin. Ada orang tua di dermaga yang tiap hari ngitung kapal Halden. Datang malam-malam."
+					}
+				}
+			]
+		}
+	],
+	"extras": [{"kind": "under", "seconds": 360}, {"kind": "whole_car"}, {"kind": "unseen"}],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

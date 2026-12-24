@@ -1,0 +1,58 @@
+{
+ "id": "base.robbery",
+ "hours": [
+  21,
+  5
+ ],
+ "weight": 2,
+ "place": "wall",
+ "mark": "trouble",
+ "speaker": "event_victim",
+ "goal": {
+  "do": "stop",
+  "seconds": 45,
+  "reward": 60
+ },
+ "cast": [
+  {
+   "as": "victim",
+   "at": [
+    0,
+    -0.2
+   ],
+   "pose": "hands_up",
+   "faces": "robber"
+  },
+  {
+   "as": "robber",
+   "at": [
+    0.2,
+    -1.7
+   ],
+   "pose": "aim_one",
+   "faces": "victim",
+   "wants": "rob",
+   "foul": true,
+   "armed": true,
+   "look": {
+    "shirt": "dark",
+    "pants": "dark"
+   }
+  },
+  {
+   "as": "lookout",
+   "at": [
+    1.7,
+    -1.9
+   ],
+   "pose": "stand",
+   "faces": "victim",
+   "wants": "rob",
+   "foul": true,
+   "look": {
+    "shirt": "navy",
+    "pants": "dark"
+   }
+  }
+ ]
+}

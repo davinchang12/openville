@@ -1,0 +1,13 @@
+{
+	"id": "bayport.coffee",
+	"name": {"en": "Bayport Coffee", "id": "Bayport Coffee"},
+	"shop": "BAYPORT COFFEE",
+	"price": 5200,
+	"weekly": 640,
+	"about": {
+		"en": "The view, the queue and a machine nobody may touch.",
+		"id": "Pemandangannya, antreannya, dan mesin yang nggak boleh disentuh siapa pun."
+	},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

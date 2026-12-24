@@ -10,12 +10,13 @@ import gzip
 import pathlib
 import sys
 
-# The first visit fetches these; the rest is icons, and fallbacks that are rarely asked for.
+# The first visit fetches these; the rest is icons, fallbacks that are rarely asked for, and
+# the car radio's songs, each fetched when it is first played.
 FIRST_VISIT = {".html", ".js", ".wasm", ".pck"}
 
 
 def main() -> int:
-    files = sorted(pathlib.Path(sys.argv[1]).iterdir(), key=lambda f: -f.stat().st_size)
+    files = sorted((f for f in pathlib.Path(sys.argv[1]).rglob("*") if f.is_file()), key=lambda f: -f.stat().st_size)
     print("| File | As it is | Downloaded (gzip) |")
     print("|---|---|---|")
     whole, travels = 0, 0

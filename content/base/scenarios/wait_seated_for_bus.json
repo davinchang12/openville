@@ -1,0 +1,14 @@
+{
+ "id": "base.wait_seated_for_bus",
+ "place": "shelter",
+ "hours": [
+  5,
+  24
+ ],
+ "weight": 5,
+ "pose": "sit",
+ "seconds": [
+  30,
+  90
+ ]
+}

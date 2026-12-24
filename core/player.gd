@@ -10,11 +10,27 @@ extends CharacterBody3D
 ## Blows (core/injury.gd): landing from a fall hurts by the speed you land at; run into
 ## by something, or thrown off what you ride, you tumble (`thrown`): in the air and then
 ## on the ground for a moment, with nothing you can do until you are up.
+##
+## A body with weight: it takes a moment to be at a speed and out of it, leans into both and
+## into a turn, and looks where it is going before the hips have come round. It still moves in
+## the first step after a key goes down. Crouched it is low, slow and quiet (core/stealth.gd);
+## crouching at a run is a slide; coming down hard while going somewhere is a roll.
 
 const WALK_SPEED := 4.0
 const RUN_SPEED := 8.0
+const CROUCH_SPEED := 2.0
+## Aiming, you step round what you aim at.
 const AIM_SPEED := 2.4
 const JUMP_VELOCITY := 6.5
+## How a speed is got (m/s²): from standing to a walk in 0.12 s, on to a run in another 0.3;
+## and lost, or turned aside. In the air there is little to push against, in the water less.
+const PUSH := 34.0
+const PUSH_ON := 13.0
+const BRAKE := 40.0
+const PUSH_IN_AIR := 14.0
+const PUSH_IN_WATER := 12.0
+## A jump asked for this long before landing, or after walking off an edge, is still one (s).
+const JUMP_GRACE := 0.1
 const GRAVITY := 20.0
 const INTERACT_RANGE := 2.6
 const RUN_ENERGY_PER_SECOND := 4.0
@@ -35,6 +51,23 @@ const DROWN_PER_SECOND := 8.0
 const WADE_SLOWEST := 0.45
 const Humanoid := preload("res://core/humanoid.gd")
 const Injury := preload("res://core/injury.gd")
+const HEIGHT := 1.8
+const LOW_HEIGHT := 1.2
+## Crouching at this speed or more (m/s) is a slide: off at SLIDE_SPEED or as fast as you were
+## going, losing SLIDE_LOSES a second, until it is no faster than a walk.
+const SLIDE_FROM := 5.5
+const SLIDE_SPEED := 8.5
+const SLIDE_LOSES := 6.5
+## Coming down faster than this (m/s; a drop of 1.6 m) while going somewhere, you roll with
+## it: this long, and with half the harm (never more than ROLL_TAKES less).
+const ROLL_FROM := 8.0
+const ROLL_SECONDS := 0.55
+const ROLL_TAKES := 30.0
+
+## Something practised (core/skills.gd has the names), and how much of it.
+signal did(skill: StringName, amount: float)
+## Something done well: how much of the slow seconds it earns (1: all of them).
+signal done_well(amount: float)
 
 ## Systems that may move the player in a step of their own (climbing, diving, cover): each is
 ## asked in turn, `move_player(player, delta) -> bool`, and one that says true has done it.
@@ -54,6 +87,31 @@ var getting_in := {}
 var swimming := false
 ## Tumbling after a blow: no walking, punching, using or dropping until you are up.
 var thrown := false
+## Low, by choice or for want of room to stand.
+var crouching := false:
+	set(value):
+		if value == crouching:
+			return
+		crouching = value
+		_model.low = value
+		_fit_collider()
+## Moved by one of `movers` in the last step, and the hands are busy with it. (Not in cover:
+## that one says it `leaves_hands_free`.)
+var busy := false
+var _mover: Node  # and which of them it was
+## Under water (core/diving.gd).
+var diving := false:
+	set(value):
+		diving = value
+		_fit_collider()
+## Seconds of a slide or of a roll still to come.
+var sliding := 0.0
+var rolling := 0.0
+## What practice makes of you (core/skills.gd): what running takes, beside what it takes a
+## beginner, and the same for what a blow of yours does and how wide your shots go.
+var run_cost := 1.0
+var strength := 1.0
+var spread := 1.0
 ## How fast the body really came down in the last step (m/s), whatever `velocity` says.
 var _descent := 0.0
 ## How fast the last landing was (m/s), whether it hurt or not.
@@ -64,6 +122,9 @@ var _collider: CollisionShape3D
 var _held: Node3D
 var _highlighted: Node3D
 var _step_timer := 0.0
+var _off_ground := 0.0  # seconds since the ground was underfoot
+var _jump_asked := 10.0  # seconds since
+var _sprang := false  # off the ground by a jump, not over an edge
 var _sea: Node3D
 var _sea_looked := false
 var phone: Control  # core/phone.gd: open, a gamepad's buttons are for it
@@ -78,13 +139,13 @@ func _ready() -> void:
 
 	var capsule := CapsuleShape3D.new()
 	capsule.radius = 0.35
-	capsule.height = 1.8
 	_collider = CollisionShape3D.new()
 	_collider.shape = capsule
-	_collider.position.y = 0.9
+	_fit_collider()
 	add_child(_collider)
 
 	_model = Humanoid.new()
+	_model.pick_up = 60.0  # (the speed it is given is a body's own already)
 	_model.configure("blue", "denim", "skin_tan")
 	GameState.health_changed.connect(func(amount: float) -> void:
 		if amount < 0.0:
@@ -109,9 +170,22 @@ func _physics_process(delta: float) -> void:
 		focus = null
 		return
 
-	for mover in movers:
-		if not thrown and mover.move_player(self, delta):
-			return
+	_jump_asked += delta
+	if Input.is_action_just_pressed("jump") and not (phone and phone.has_the_pad()):
+		_jump_asked = 0.0
+	# (Out of the way of a blow, where there is one, comes before up on whatever is near.)
+	if wants_to_jump() and is_on_floor() and _mover == null and not crouching and dodge(wish()):
+		jumped()
+	if not thrown and getting_in.is_empty():
+		for mover in movers:
+			if mover.move_player(self, delta):
+				if _mover != null and _mover != mover and _mover.has_method("let_go"):
+					_mover.let_go()
+				_mover = mover
+				busy = not mover.has_method("leaves_hands_free")
+				return
+	_mover = null
+	busy = false
 
 	var deep := water_depth()
 	if thrown and deep >= SWIM_DEPTH:
@@ -124,56 +198,275 @@ func _physics_process(delta: float) -> void:
 		_tumble(delta)
 		return
 
-	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var yaw: float = camera_rig.yaw if camera_rig else 0.0
-	var direction := Vector3(input.x, 0, input.y).rotated(Vector3.UP, yaw)
+	var direction := wish()
 	var moving := direction.length() > 0.1
 	if not getting_in.is_empty() and _at_the_door(delta, moving):
 		return
+	if rolling > 0.0 or sliding > 0.0:
+		_tuck(direction, delta)
+		return
+	var facing_view: bool = aiming or (camera_rig != null and camera_rig.in_first())
 	var running := moving and Input.is_action_pressed("run") and GameState.energy > 0.0 and GameState.carrying == "" and not aiming
+	if crouching and running and not swimming:
+		stand_up()
 
-	var move_speed := RUN_SPEED if running else AIM_SPEED if aiming else WALK_SPEED
+	var move_speed := RUN_SPEED if running else WALK_SPEED
 	if swimming:
 		move_speed = SWIM_FAST_SPEED if running else SWIM_SPEED
 		GameState.drain_energy((SWIM_FAST_ENERGY_PER_SECOND if running else SWIM_ENERGY_PER_SECOND) * delta)
 		if GameState.energy <= 0.0:
 			GameState.hurt(DROWN_PER_SECOND * delta)
 	else:
+		if crouching:
+			move_speed = CROUCH_SPEED
+		elif aiming:
+			move_speed = AIM_SPEED
 		# Wading: the deeper the water, the slower the going.
 		move_speed *= lerpf(1.0, WADE_SLOWEST, clampf(deep / SWIM_DEPTH, 0.0, 1.0))
 		if running:
-			GameState.drain_energy(RUN_ENERGY_PER_SECOND * delta)
+			GameState.drain_energy(RUN_ENERGY_PER_SECOND * run_cost * delta)
 
-	velocity.x = direction.x * move_speed
-	velocity.z = direction.z * move_speed
+	var was := Vector2(velocity.x, velocity.z)
+	_gather(Vector2(direction.x, direction.z), move_speed, delta)
 	if swimming:
 		# Afloat: no gravity and no jumping. The body is drawn to where it floats, fast
 		# enough to come up from the bottom and soft enough to bob after a plunge.
 		var rise := clampf((deep - FLOAT_DEPTH) * 3.0, -1.5, 3.0)
 		velocity.y = lerpf(velocity.y, rise, minf(1.0, 8.0 * delta))
-	elif is_on_floor():
-		if Input.is_action_just_pressed("jump") and not (phone and phone.has_the_pad()) and not dodge(direction):
-			velocity.y = JUMP_VELOCITY
-	else:
+	elif wants_to_jump() and (is_on_floor() or (_off_ground < JUMP_GRACE and not _sprang)) and (not crouching or stand_up()):
+		jumped()
+		_sprang = true
+		velocity.y = JUMP_VELOCITY
+	elif not is_on_floor():
 		velocity.y -= GRAVITY * delta
 	if _dodging > 0.0:
 		velocity.x = _aside.x
 		velocity.z = _aside.z
+	var asked := velocity
 	_move(delta)
+	if rolling > 0.0 or thrown:
+		return  # (came down in this step)
 
-	if aiming:
-		_model.rotation.y = lerp_angle(_model.rotation.y, yaw, minf(1.0, 18.0 * delta))
-		_model.heading = angle_difference(_model.rotation.y, atan2(-direction.x, -direction.z)) if moving else 0.0
-	elif moving and _dodging <= 0.0:
-		var target_angle := atan2(-direction.x, -direction.z)
-		_model.rotation.y = lerp_angle(_model.rotation.y, target_angle, 12.0 * delta)
+	if facing_view:
+		_model.rotation.y = lerp_angle(_model.rotation.y, yaw, minf(1.0, 24.0 * delta))
+	var ahead := atan2(-direction.x, -direction.z) if moving else facing()
+	_model.heading = wrapf(ahead - facing(), -PI, PI) if facing_view else 0.0
+	var before := facing()
+	if not facing_view and moving and _dodging <= 0.0:
+		_model.rotation.y = lerp_angle(before, ahead, 12.0 * delta)
 	var ground_speed := Vector2(velocity.x, velocity.z).length()
+	_off_ground = 0.0 if is_on_floor() or swimming else _off_ground + delta
+	if is_on_floor() or swimming:
+		_sprang = false
 	if swimming:
 		_model.swim(ground_speed, delta, FLOAT_DEPTH)
 	else:
-		_model.animate(ground_speed, delta)
+		_weigh((Vector2(asked.x, asked.z) - was) / delta, 0.0 if facing_view else wrapf(ahead - before, -PI, PI), ground_speed, delta)
+		if not _leap():
+			_model.animate(ground_speed, delta)
 	_footsteps(ground_speed if deep < 0.3 else 0.0, delta)
 	update_focus()
+
+
+## Where the keys or the stick want to go, as the camera sees it: flat, up to 1 long.
+func wish() -> Vector3:
+	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	return Vector3(input.x, 0, input.y).rotated(Vector3.UP, camera_rig.yaw if camera_rig else 0.0)
+
+
+## Asked for a jump just now, and nobody has jumped or climbed for it yet (`jumped`).
+func wants_to_jump() -> bool:
+	return _jump_asked < JUMP_GRACE
+
+
+func jumped() -> void:
+	_jump_asked = JUMP_GRACE
+
+
+# For `movers`: one takes the body over in a pose, places it step by step, and hands it back
+# at a speed.
+
+func body() -> Node3D:
+	return _model
+
+
+func take_over(pose: String) -> void:
+	_end_tuck()
+	crouching = false
+	velocity = Vector3.ZERO
+	_go_low(pose)
+
+
+func hand_back(p_velocity: Vector3) -> void:
+	busy = false
+	velocity = p_velocity
+	_descent = maxf(0.0, -p_velocity.y)
+	_sprang = true  # (no jumping off the air it is left in)
+	_model.set_pose("swim" if swimming else "stand")
+	crouching = not can_stand()
+
+
+## A step nearer the speed that is asked for: along the way they want to go it is gathered,
+## first quickly and past a walk less so, and whatever goes another way is braked.
+func _gather(way: Vector2, speed: float, delta: float) -> void:
+	var now := Vector2(velocity.x, velocity.z)
+	var braked := BRAKE
+	var push := PUSH
+	if swimming:
+		braked = PUSH_IN_WATER
+		push = PUSH_IN_WATER
+	elif not is_on_floor():
+		braked = PUSH_IN_AIR
+		push = PUSH_IN_AIR
+	if way.length() <= 0.1:
+		now = now.move_toward(Vector2.ZERO, braked * delta)
+	else:
+		var want := way.length() * speed
+		way = way.normalized()
+		var along := now.dot(way)
+		var aside := (now - way * along).move_toward(Vector2.ZERO, braked * delta)
+		if along >= WALK_SPEED and is_on_floor():
+			push = PUSH_ON
+		now = aside + way * move_toward(along, want, (push if along < want else braked) * delta)
+	velocity.x = now.x
+	velocity.z = now.y
+
+
+## Leaning into a start, out of a stop and into a turn, and looking round before the hips do.
+func _weigh(push: Vector2, to_go: float, speed: float, delta: float) -> void:
+	var ahead := Vector2(-sin(facing()), -cos(facing()))
+	var over := Vector2.ZERO
+	var turn := 0.0
+	if is_on_floor() and not crouching and not aiming and not camera_rig.in_first():
+		over.x = clampf(-push.dot(ahead) * 0.0055, -0.2, 0.16)
+		over.y = clampf(to_go * speed * 0.045, -0.24, 0.24)
+	if speed > 0.5:
+		turn = clampf(to_go * 0.6, -0.55, 0.55)
+	var soon := minf(1.0, 11.0 * delta)
+	var lean: Vector2 = _model.lean.lerp(over, soon)
+	_model.lean = Vector2.ZERO if over == Vector2.ZERO and lean.length() < 0.004 else lean
+	var twist := lerpf(_model.twist, turn, minf(1.0, 16.0 * delta))
+	_model.twist = 0.0 if turn == 0.0 and absf(twist) < 0.01 else twist
+
+
+## In the air, unless the arms are busy: true, and it is shown. (A kerb or a stair is not the
+## air yet.)
+func _leap() -> bool:
+	var up := not is_on_floor() and (_sprang or _off_ground > 0.15)
+	if up and _model.pose == "stand" and GameState.carrying == "":
+		_model.set_pose("leap")
+	elif not up and _model.pose == "leap":
+		_model.set_pose("stand")
+	if _model.pose != "leap":
+		return false
+	_model.stage(clampf(0.5 - velocity.y / 9.0, 0.0, 1.0))
+	return true
+
+
+## How much lower the head is than standing (m), for the camera.
+func stoops() -> float:
+	return 0.95 if rolling > 0.0 else 0.85 if sliding > 0.0 else 0.45 if crouching and _mover == null else 0.0
+
+
+# --- Low ----------------------------------------------------------------------------------
+
+func _fit_collider() -> void:
+	var height := LOW_HEIGHT if crouching or sliding > 0.0 or rolling > 0.0 else HEIGHT
+	_collider.shape.height = 0.9 if diving else height
+	_collider.position.y = 0.95 if diving else height * 0.5  # (stretched out in the water)
+
+
+## Room over the head to stand up here.
+func can_stand() -> bool:
+	return fits(global_position)
+
+
+## No wall, car or roof where the body would be with its feet at `feet`. (Its lowest half
+## metre may touch: a slope and a kerb do.)
+func fits(feet: Vector3, height := HEIGHT) -> bool:
+	var query := PhysicsShapeQueryParameters3D.new()
+	var body := CapsuleShape3D.new()
+	body.radius = 0.3
+	body.height = height - 0.35
+	query.shape = body
+	query.transform = Transform3D(Basis.IDENTITY, feet + Vector3.UP * (0.35 + body.height * 0.5))
+	query.collision_mask = 1 | 4
+	query.exclude = [get_rid()]
+	return get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
+
+
+func stand_up() -> bool:
+	if crouching and can_stand():
+		crouching = false
+	return not crouching
+
+
+## The key that gets you down and up again: at a run it is a slide.
+func crouch() -> void:
+	if vehicle or swimming or thrown or _mover != null or sliding > 0.0 or rolling > 0.0 or not getting_in.is_empty():
+		return
+	var speed := Vector2(velocity.x, velocity.z).length()
+	if crouching:
+		stand_up()
+	elif speed >= SLIDE_FROM and is_on_floor() and GameState.carrying == "":
+		_go_low("slide")
+		sliding = 1.0
+		_fit_collider()
+		var way := Vector3(velocity.x, 0.0, velocity.z).normalized() * maxf(speed, SLIDE_SPEED)
+		velocity = Vector3(way.x, velocity.y, way.z)
+		set_facing(atan2(-way.x, -way.z))
+		Audio.play_at("sounds/footstep_1.wav", global_position, -4.0, 0.6)
+	else:
+		crouching = true
+
+
+func _go_low(pose: String) -> void:
+	_model.lean = Vector2.ZERO
+	_model.twist = 0.0
+	_model.heading = 0.0
+	_model.set_pose(pose)
+	focus = null
+	_set_highlight(null)
+
+
+## A step of a slide or a roll. Both keep going the way they went, turned a little by the
+## stick; both end on the feet, and low if there is no room for more.
+func _tuck(direction: Vector3, delta: float) -> void:
+	var flat := Vector3(velocity.x, 0.0, velocity.z)
+	var speed := flat.length()
+	var way := flat / speed if speed > 0.1 else Vector3(0, 0, -1).rotated(Vector3.UP, facing())
+	if direction.length() > 0.1:
+		way = way.slerp(direction.normalized(), minf(1.0, 1.8 * delta)) if way.dot(direction) > -0.9 else way
+	var over := false
+	if sliding > 0.0:
+		speed = move_toward(speed, 0.0, SLIDE_LOSES * delta)
+		over = speed < WALK_SPEED or water_depth() > 0.3
+		if wants_to_jump() and is_on_floor() and can_stand():
+			jumped()
+			_sprang = true
+			velocity.y = JUMP_VELOCITY
+			over = true
+	else:
+		speed = clampf(speed, WALK_SPEED, RUN_SPEED)
+		rolling = maxf(0.0, rolling - delta)
+		over = rolling == 0.0
+		_model.stage(1.0 - rolling / ROLL_SECONDS)
+	set_facing(atan2(-way.x, -way.z))
+	velocity = Vector3(way.x * speed, velocity.y - (0.0 if is_on_floor() else GRAVITY * delta), way.z * speed)
+	_move(delta)
+	if over and not thrown:
+		_end_tuck()
+
+
+func _end_tuck() -> void:
+	if sliding <= 0.0 and rolling <= 0.0:
+		return
+	sliding = 0.0
+	rolling = 0.0
+	crouching = not can_stand()
+	_fit_collider()
+	_model.set_pose("stand")
 
 
 ## One step of the body, and what the ground does to it: coming down on it from the air
@@ -196,11 +489,24 @@ func _move(delta: float) -> void:
 	if in_air and is_on_floor() and water_depth() < SWIM_DEPTH:
 		last_landing = falling
 		var harm := Injury.landing(falling)
+		if falling > ROLL_FROM and _rolls():
+			harm = maxf(harm * 0.5, harm - ROLL_TAKES)
+			rolling = ROLL_SECONDS
+			_go_low("roll")
+			_fit_collider()
+			Audio.play_at("sounds/thud.wav", global_position, -14.0, 1.3)
 		if harm > 0.0:
 			_jolt(harm)
 			GameState.hurt(harm)
 			if GameState.health <= 0.0 and thrown:
 				_end_tumble()  # (the hospital has you: you don't wake up there still tumbling)
+
+
+## Coming down while going somewhere, and with the hands free for it.
+func _rolls() -> bool:
+	return rolling <= 0.0 and sliding <= 0.0 and not thrown and not aiming and GameState.carrying == "" \
+		and wish().length() > 0.5 \
+		and Vector2(velocity.x, velocity.z).length() > 1.0
 
 
 ## A blow felt: the thud of a body and the camera shaken by how much it hurt.
@@ -212,17 +518,24 @@ func _jolt(harm: float) -> void:
 
 ## How far the feet are under the water (m), 0 when dry. Free above the surface.
 func water_depth() -> float:
+	return sea_depth(global_position)
+
+
+func sea_depth(at: Vector3) -> float:
 	if not _sea_looked:
 		_sea_looked = true
 		var world := get_tree().get_first_node_in_group("world_root")
 		_sea = world.get("water") if world else null
-	return _sea.depth(global_position) if _sea else 0.0
+	return _sea.depth(at) if _sea else 0.0
 
 
 func _set_swimming(now: bool) -> void:
 	if now == swimming:
 		return
 	swimming = now
+	if swimming:
+		_end_tuck()
+		crouching = false
 	if not thrown:
 		_model.set_pose("swim" if swimming else "stand")
 	if swimming:
@@ -236,8 +549,8 @@ func _footsteps(ground_speed: float, delta: float) -> void:
 		return
 	_step_timer -= delta
 	if _step_timer <= 0.0:
-		_step_timer = 0.3 if ground_speed > WALK_SPEED + 0.5 else 0.48
-		Audio.play_at("sounds/footstep_%d.wav" % randi_range(1, 3), global_position, -10.0, randf_range(0.9, 1.1))
+		_step_timer = 0.3 if ground_speed > WALK_SPEED + 0.5 else 0.7 if crouching else 0.48
+		Audio.play_at("sounds/footstep_%d.wav" % randi_range(1, 3), global_position, -24.0 if crouching else -10.0, randf_range(0.9, 1.1))
 
 
 ## Finds the closest usable thing within reach and makes it glow softly.
@@ -312,7 +625,7 @@ func set_facing(angle: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if thrown:
+	if thrown or busy:
 		return
 	if event is InputEventMouseButton and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		return  # (that click is how the game gets the mouse)
@@ -330,7 +643,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			focus.cycle()
 	elif event.is_action_pressed("drop"):
 		drop_carried()
+	elif event.is_action_pressed("crouch"):
+		crouch()
 	elif event.is_action_pressed("attack") and not (gunplay and gunplay.armed()):
+		for mover in movers:
+			if mover.has_method("strikes") and mover.strikes():
+				return
 		punch()
 
 
@@ -369,7 +687,7 @@ var _coming := 0.0
 
 ## Throws a punch, or swings what you hold for it; returns whoever it landed on (or null).
 func punch() -> Node3D:
-	if vehicle or swimming or thrown or _punch_cool > 0.0:
+	if vehicle or swimming or thrown or busy or rolling > 0.0 or sliding > 0.0 or _punch_cool > 0.0:
 		return null
 	var tool: Dictionary = gunplay.weapon().def if gunplay and gunplay.weapon() and gunplay.usable() else {}
 	if tool.get("class", "") != "melee":
@@ -390,7 +708,8 @@ func punch() -> Node3D:
 			best = distance
 			target = npc
 	if target:
-		target.take_hit(float(tool.get("damage", PUNCH_DAMAGE)) * _weight_of_blow(target), self)
+		target.take_hit(float(tool.get("damage", PUNCH_DAMAGE)) * _weight_of_blow(target) * strength, self)
+		did.emit(&"strength", 1.5)
 		if not target.is_in_group("fair_game"):
 			GameState.report_crime("assault_cop" if target.is_in_group("police") else "assault", global_position, self)
 	else:
@@ -422,7 +741,7 @@ func blow_coming(_who: Node3D, seconds: float) -> void:
 
 ## Out of the way of whoever is fighting you: `way`, or back from them. False: nobody is.
 func dodge(way: Vector3) -> bool:
-	if _dodging > 0.0 or vehicle or swimming or thrown:
+	if _dodging > 0.0 or vehicle or swimming or thrown or sliding > 0.0 or rolling > 0.0:
 		return false
 	var foe: Node3D = null
 	for npc in Nearby.around(&"npc", global_position, DODGE_FROM):
@@ -531,6 +850,7 @@ func throw(p_velocity: Vector3) -> void:
 		# seat you were thrown from.
 		_model.set_pose("stand")
 		return
+	_let_go()
 	velocity = p_velocity
 	thrown = true
 	_flying = true
@@ -573,6 +893,14 @@ func _tumble(delta: float) -> void:
 	_move(delta)
 
 
+## Out of whatever else the body was busy with: a slide, a roll, a ladder, a dive.
+func _let_go() -> void:
+	_end_tuck()
+	for mover in movers:
+		if mover.has_method("let_go"):
+			mover.let_go()
+
+
 func _end_tumble() -> void:
 	thrown = false
 	_model.set_pose("swim" if swimming else "stand")
@@ -581,6 +909,10 @@ func _end_tumble() -> void:
 ## On your feet now, wherever you are (for whoever puts you somewhere else).
 func get_up() -> void:
 	getting_in = {}  # (put somewhere else: not at that door any more)
+	_let_go()
+	crouching = false
+	_off_ground = 0.0
+	_sprang = false
 	if thrown:
 		_end_tumble()
 
@@ -599,6 +931,7 @@ func get_in(car: Node3D) -> void:
 	if seconds <= 0.0:
 		car.got_in(self)
 		return
+	_let_go()  # (of what you were behind)
 	getting_in = {"car": car, "left": seconds}
 
 
@@ -624,7 +957,10 @@ func _at_the_door(delta: float, moving: bool) -> bool:
 
 
 func enter_vehicle(v: Node3D) -> void:
+	_let_go()
 	thrown = false
+	crouching = false
+	aiming = false
 	vehicle = v
 	v.driver = self
 	swimming = false
@@ -706,7 +1042,7 @@ func _landing_near(v: Node3D) -> Vector3:
 
 ## Puts down whatever is in the player's hands, just in front of them.
 func drop_carried() -> void:
-	if vehicle or swimming or thrown:
+	if vehicle or swimming or thrown or busy:
 		return  # (in the water there is nowhere to put it down)
 	_put_down()
 

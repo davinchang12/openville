@@ -1,0 +1,14 @@
+{
+ "id": "base.stand_and_phone",
+ "place": "corner",
+ "hours": [
+  7,
+  24
+ ],
+ "weight": 1.2,
+ "pose": "phone",
+ "seconds": [
+  12,
+  35
+ ]
+}

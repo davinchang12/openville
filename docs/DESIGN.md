@@ -79,7 +79,7 @@ core/
   house.gd         someone else's home: its locked front door, forced the way a car is got into (a crime), and the burglar alarm some have
   mesh_batcher.gd  merges static parts into one mesh per block
   day_night.gd     sun, sky, light colors, window and street light glow
-  humanoid.gd      a person's body: how they look (from their clothes and skin), poses, walking, swimming, carrying
+  humanoid.gd      a person's body: how they look (from their clothes and skin), poses, walking, swimming, carrying, and the stages of a climb, a vault, a roll
   body_mesh.gd     the skin of a body, one mesh for everyone dressed alike, bent by a skeleton; person.gdshader paints it
   body_motion.gd   how a body stands, walks and runs: tables worked out once, from the feet up
   world_item.gd    behaviour for every item, driven by tags
@@ -108,10 +108,22 @@ core/
   quality.gd       how much is drawn: a table of steps from an old phone to a good laptop, the step a device starts on, and going down or up by how long its frames take
   ground_shade.gd  the soft dark patch where things meet the ground, on the steps with no shadow map
   water.gd         the sea (rivers and swamps are carved below sea level and share it)
-  phone.gd         in-game phone (P): home screen, map app, jobs app; on its side on a small screen
+  phone.gd         in-game phone (P): home screen, map, and an app per script (phone_work, _messages, _people, _bank, _market, _photos on phone_app.gd); on its side on a small screen
+  phone_camera.gd  the phone held up: a viewfinder with a zoom, small pictures kept in user://photos
   phone_map.gd     north-up map of the whole region: drag, pinch, wheel or stick; tap to mark a place
   jobs.gd          delivery jobs between shops (and out to towns), paid by distance
   taxi_fares.gd    taxi fares: someone hails, you pull up, they pay at the curb
+  objective.gd     a list of steps with a goal and what ends it: under a delivery, a fare and a mission
+  missions.gd      the work people have for you (docs/missions.md): what is open, who waits where, calls, medals, what is so
+  mission_run.gd   one go at a mission: its cast, cars and things, what is said, checkpoints; mission_steps.gd has the kinds of step
+  mission_card.gd  what a mission has on the screen: the task, the clock, a choice, the medal
+  cast_member.gd   someone with a part: they follow, ride along, wait, walk somewhere or fight, by hand or with a gun
+  scene_player.gd  a staged scene from data: shots, marks, poses, lines
+  places.gd        where something is by what it is called, for missions
+  robbery.gd       holding up a till; cash_van.gd: the van on its rounds
+  businesses.gd    shops you can buy, and what they pay a week
+  market.gd        a small stock market, seeded by the hour and moved by what happens
+  interior.gd      a room of the city furnished from a file (the bank)
   touch_controls.gd  on-screen joystick, look drag and round buttons for touch screens; which ones depends on what you are doing
   touch_icons.gd   the signs on those buttons, as strokes
   screen.gd        how big a finger is on this screen, and how much of its edge a notch takes
@@ -131,7 +143,17 @@ core/
   crimes.gd        what is a crime, as a table: its heat, from how far it is reported and heard
   description.gd   someone as seen from outside (shirt, on foot or in which vehicle, which way): what an officer sees, and what the police know
   person.gd        everyone on foot who is not you: one script, a role each (pedestrian, officer, clerk) that is data: how they start out and what they may do after what; a clerk has a place of their own, behind a till; a driver is data on their car until they get out
-  camera_rig.gd    third-person camera
+  camera_rig.gd    the camera: styles (behind, aim, first person, cinematic) and the views one key goes through
+  cockpit.gd       a car from its driver's seat, measured from its shell and there only while the camera is in it
+  systems.gd       what the world runs besides itself, by name: `setup(world)`, and `save()`/`restore()` where there is something to keep
+  climbing.gd      over, up and down things, found by rays against the shapes there are: vault, climb, hang, ladders
+  ladder.gd        a ladder: `Ladder.build(bottom, top, out)`
+  stealth.gd       how far you are heard, how well seen when crouched, the whistle, the takedown from behind
+  diving.gd        under water: breath, swimming where you look, how it looks and sounds down there
+  sea_bed.gd       the sea floor round a diver, which the ground's own tiles leave out
+  sea_floor.gd     the wreck off the pier with its crates, coral and fish
+  skills.gd        what you get better at by doing it, and the seconds that go slowly
+  radio.gd         the stations, the dial and the hosts; songs from content/radio, fetched when first tuned to on the web
   hud.gd           minimal HUD: money corner, subtitles, notices, controls card
   input_setup.gd   input actions (keyboard + gamepad); gameplay never reads raw keys
 content/           all data (see CONTRIBUTING.md)

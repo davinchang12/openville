@@ -6,6 +6,11 @@ extends Node
 ##
 ## One fare at a time: idle -> hailing -> riding -> idle. Leaving the taxi ends the fare.
 
+const Objective := preload("res://core/objective.gd")
+
+## A fare was brought to the door and paid.
+signal paid(amount: int)
+
 enum State { IDLE, HAILING, RIDING }
 
 const HAIL_RANGE := Vector2(20.0, 90.0)
@@ -16,21 +21,82 @@ const GIVE_UP_SECONDS := 70.0
 const COOLDOWN := 8.0
 
 var world: Node
-var state := State.IDLE
+## What the fare is at: the step its objective is on.
+var state: State:
+	get:
+		return (_objective.at + 1) as State
+	set(value):
+		_objective.steps = _steps
+		_objective.at = value - 1
 var caller: Node3D          # the pedestrian who hailed or is riding
 var _cab: Node3D            # the taxi they ride in (only while they ride)
 var destination: Node3D     # marker at the drop-off
+var place_name := ""
 var fare := 0
 var cooldown := 3.0
 
-var _waited := 0.0
 var _tick := 0.0
 var _rng := RandomNumberGenerator.new()
+var _objective := Objective.new()
+var _steps: Array = [Hail.new(self), Ride.new(self)]
+
+
+## Someone waves from the curb: done when you have stopped beside them and they are in.
+class Hail extends Objective.Step:
+	var fares: Node
+	var waited := 0.0
+
+	func _init(p_fares: Node) -> void:
+		fares = p_fares
+
+	func begin() -> void:
+		waited = 0.0
+		GameState.say(Content.t("taxi_passenger"), Content.t("taxi_hail"))
+
+	func failed(delta: float) -> String:
+		waited += delta
+		var taxi: Node3D = fares._taxi()
+		if taxi == null:
+			return "taxi_gave_up"
+		if fares.caller.get("state") != "walk":
+			# Punched or run into while they waved: no fare, and they are let go to
+			# run or to lie there (waiting, they stand still and nothing else).
+			return "gone"
+		if waited > GIVE_UP_SECONDS or fares._flat(taxi.global_position, fares.caller.global_position) > HAIL_RANGE.y * 1.8:
+			return "taxi_gave_up"
+		return ""
+
+	func tick(_delta: float) -> bool:
+		var taxi: Node3D = fares._taxi()
+		return fares._flat(taxi.global_position, fares.caller.global_position) < BOARD_DISTANCE and absf(taxi.speed) < STOPPED and fares._board(taxi)
+
+
+## They are in the back: done when you have stopped at the place they asked for.
+class Ride extends Objective.Step:
+	var fares: Node
+
+	func _init(p_fares: Node) -> void:
+		fares = p_fares
+
+	func begin() -> void:
+		GameState.say(Content.t("taxi_passenger"), Content.t("taxi_destination", [fares.place_name]))
+
+	## Out of that taxi, or out of it and into another: the fare stayed in the first.
+	func failed(_delta: float) -> String:
+		return "" if fares._taxi() == fares._cab and fares._cab != null else "gone"
+
+	func tick(_delta: float) -> bool:
+		var taxi: Node3D = fares._cab
+		return fares._flat(taxi.global_position, fares.destination.global_position) < ARRIVE_DISTANCE and absf(taxi.speed) < STOPPED
+
+	func goal() -> Vector3:
+		return fares.destination.global_position if is_instance_valid(fares.destination) else Vector3.INF
 
 
 func setup(p_world: Node) -> void:
 	world = p_world
 	_rng.randomize()
+	_objective.ended.connect(_over)
 
 
 func _process(delta: float) -> void:
@@ -38,39 +104,36 @@ func _process(delta: float) -> void:
 	if _tick > 0.0:
 		return
 	_tick = 0.25
-	var taxi := _taxi()
-	if taxi == null:
-		if state != State.IDLE:
-			_end(Content.t("taxi_gave_up") if state == State.HAILING else "")
+	if state != State.IDLE:
+		_objective.tick(0.25)
 		return
-	match state:
-		State.IDLE:
-			cooldown -= 0.25
-			if cooldown <= 0.0:
-				_hail(taxi)
-		State.HAILING:
-			_waited += 0.25
-			var gap := _flat(taxi.global_position, caller.global_position)
-			if caller.get("state") != "walk":
-				# Punched or run into while they waved: no fare, and they are let go to
-				# run or to lie there (waiting, they stand still and nothing else).
-				_end("")
-			elif gap < BOARD_DISTANCE and absf(taxi.speed) < STOPPED:
-				_board(taxi)
-			elif _waited > GIVE_UP_SECONDS or gap > HAIL_RANGE.y * 1.8:
-				_end(Content.t("taxi_gave_up"))
-		State.RIDING:
-			if taxi != _cab:
-				_end("")  # (out of that taxi and into another: the fare stayed in the first)
-			elif _flat(taxi.global_position, destination.global_position) < ARRIVE_DISTANCE and absf(taxi.speed) < STOPPED:
-				GameState.earn(fare)
-				_end(Content.t("taxi_thanks"))
+	var taxi := _taxi()
+	if taxi and not _on_a_mission():
+		cooldown -= 0.25
+		if cooldown <= 0.0:
+			_hail(taxi)
+
+
+## With work of another kind in hand (core/missions.gd) the light on the roof is off.
+func _on_a_mission() -> bool:
+	var missions: Node = world.systems.get("missions")
+	return missions != null and missions.run != null
+
+
+## How the fare ended: at the door they asked for, or before it.
+func _over(why: String) -> void:
+	if why == "":
+		GameState.earn(fare)
+		paid.emit(fare)
+		_end(Content.t("taxi_thanks"))
+	else:
+		_end(Content.t(why) if why == "taxi_gave_up" else "")
 
 
 ## Where the passenger on board wants to go (INF: nobody is). The route on the map
 ## follows it (core/route.gd).
 func goal() -> Vector3:
-	return destination.global_position if state == State.RIDING else Vector3.INF
+	return _objective.goal()
 
 
 ## The vehicle the player drives, if it takes fares.
@@ -97,16 +160,15 @@ func _hail(taxi: Node3D) -> void:
 	caller = options[_rng.randi() % options.size()]
 	caller.set_process(false)  # stops walking and waves from the curb
 	caller.add_to_group("objective")
-	state = State.HAILING
-	_waited = 0.0
-	GameState.say(Content.t("taxi_passenger"), Content.t("taxi_hail"))
+	_objective.start(_steps)
 
 
-func _board(taxi: Node3D) -> void:
+## They get in, if there is anywhere to go.
+func _board(taxi: Node3D) -> bool:
 	var place := _pick_destination(caller.global_position)
 	if place.is_empty():
 		_end("")
-		return
+		return false
 	caller.remove_from_group("objective")
 	caller.visible = false
 	_cab = taxi
@@ -117,8 +179,8 @@ func _board(taxi: Node3D) -> void:
 	destination.global_position = _curbside(place["pos"])
 	var distance := _flat(taxi.global_position, place["pos"])
 	fare = 5 + int(round(distance / (15.0 if distance < 600.0 else 25.0)))
-	state = State.RIDING
-	GameState.say(Content.t("taxi_passenger"), Content.t("taxi_destination", [place["name"]]))
+	place_name = String(place["name"])
+	return true
 
 
 ## A city shop at least 120 m away, or now and then a town or village.
@@ -191,7 +253,7 @@ func _end(line: String) -> void:
 	_cab = null
 	destination = null
 	fare = 0
-	state = State.IDLE
+	_objective.stop()
 	cooldown = COOLDOWN
 
 

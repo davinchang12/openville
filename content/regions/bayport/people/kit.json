@@ -1,0 +1,13 @@
+{
+	"id": "bayport.kit",
+	"name": {"en": "Kit Sorrel"},
+	"look": {"shirt": "wall_mint", "pants": "dark", "skin": "skin_light"},
+	"skills": {"box": 4},
+	"cut": 0.15,
+	"about": {
+		"en": "Opens boxes. Won't be hurried, never needs to be.",
+		"id": "Buka brankas. Nggak bisa diburu-buru, dan nggak pernah perlu."
+	},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

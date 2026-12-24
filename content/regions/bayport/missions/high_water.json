@@ -1,0 +1,220 @@
+{
+	"id": "bayport.high_water",
+	"title": {"en": "High Water", "id": "Air Pasang"},
+	"giver": "bayport.ines",
+	"arc": "main",
+	"order": 13,
+	"after": ["bayport.box_212"],
+	"pay": 0,
+	"call": {
+		"en": "I hear you've been to the bank. Before you do anything noble, have a coffee with me.",
+		"id": "Saya dengar kamu habis dari bank. Sebelum melakukan sesuatu yang mulia, ngopi dulu sama saya."
+	},
+	"cast": {
+		"ines": {"who": "bayport.ines", "at": {"shop": "BAYPORT COFFEE", "offset": [1.0, 0, 0.4], "turn": -10}},
+		"mara": {"who": "bayport.mara", "at": {"shop": "LAUNDROMAT", "offset": [1.1, 0, 0.2], "turn": -15}, "later": true},
+		"brand": {
+			"who": "bayport.collector",
+			"at": {"shop": "USED BOOKS", "offset": [4.5, 0, 0.5], "turn": 80},
+			"side": "foe",
+			"gun": "base.revolver",
+			"health": 110,
+			"gives_up_at": 30,
+			"later": true
+		},
+		"one": {
+			"who": "bayport.guard",
+			"at": {"shop": "USED BOOKS", "offset": [5.7, 0, -0.2], "turn": 90},
+			"side": "foe",
+			"gun": "base.pistol",
+			"health": 70,
+			"later": true
+		},
+		"pell": {"who": "bayport.pell", "at": {"pier": "end", "offset": [0.7, 0, -3.0], "turn": 180}, "later": true}
+	},
+	"scenes": {
+		"offer": {
+			"at": {"shop": "BAYPORT COFFEE"},
+			"shots": [
+				{
+					"from": [-2.8, 1.5, 4.0],
+					"look": [0.4, 1.4, 0.5],
+					"to": [-1.8, 1.5, 3.4],
+					"seconds": 4,
+					"fov": 38,
+					"marks": {
+						"you": {"at": [-0.3, 0, 1.3], "turn": -110},
+						"ines": {"at": [0.9, 0, 0.5], "turn": 65, "pose": "talk"}
+					},
+					"lines": [
+						{
+							"ines": {
+								"en": "You could publish it. There'd be a hearing, a plaque, and in ten years someone else would buy the hill behind you.",
+								"id": "Kamu bisa terbitkan. Nanti ada sidang, ada plakat, dan sepuluh tahun lagi orang lain beli bukit di belakangmu."
+							}
+						},
+						{"you": {"en": "Or?", "id": "Atau?"}},
+						{
+							"ines": {
+								"en": "Or fifteen thousand dollars, tonight, for a tin box. And I lose the sergeant's number.",
+								"id": "Atau lima belas ribu dolar, malam ini, buat satu kotak kaleng. Dan nomor si sersan saya hapus."
+							}
+						}
+					]
+				},
+				{
+					"from": [0.8, 1.6, 2.5],
+					"look": [-0.3, 1.5, 1.3],
+					"seconds": 4,
+					"fov": 32,
+					"lines": [
+						{"you": {"en": "My uncle turned you down.", "id": "Pamanku pernah nolak."}},
+						{
+							"ines": {"en": "He did. I sent flowers. I meant them.", "id": "Iya. Saya kirim bunga. Itu tulus."}
+						}
+					]
+				}
+			]
+		},
+		"street": {
+			"at": {"shop": "LAUNDROMAT"},
+			"shots": [
+				{
+					"from": [4.6, 2.1, 6.2],
+					"look": [0, 1.3, 0.4],
+					"to": [2.6, 1.7, 4.4],
+					"seconds": 5,
+					"fov": 42,
+					"marks": {
+						"you": {"at": [-0.5, 0, 1.1], "turn": -110},
+						"mara": {"at": [0.6, 0, 0.6], "turn": 60, "pose": "talk"}
+					},
+					"lines": [
+						{
+							"mara": {
+								"en": "It's in the morning paper. All forty names. They spelled mine wrong.",
+								"id": "Sudah masuk koran pagi. Empat puluh nama semuanya. Namaku salah tulis."
+							}
+						},
+						{"you": {"en": "What happens now?", "id": "Terus sekarang?"}},
+						{
+							"mara": {
+								"en": "Now? The boiler's still broken. But it's our boiler.",
+								"id": "Sekarang? Pemanasnya masih rusak. Tapi itu pemanas kita."
+							}
+						}
+					]
+				}
+			]
+		},
+		"sold": {
+			"at": {"pier": "end"},
+			"shots": [
+				{
+					"from": [2.6, 1.8, -8.5],
+					"look": [0.2, 1.3, -2.6],
+					"to": [2.0, 1.7, -7.4],
+					"seconds": 5,
+					"fov": 36,
+					"marks": {"you": {"at": [-0.4, 0, -3.0], "turn": 0}, "pell": {"at": [0.7, 0, -3.0], "turn": 0}},
+					"lines": [
+						{"pell": {"en": "So it's a marina.", "id": "Jadi, marina."}},
+						{"you": {"en": "There'll be lights on the water.", "id": "Nanti ada lampu di atas air."}},
+						{
+							"pell": {
+								"en": "There were always lights on the water. That's what the houses were for.",
+								"id": "Dari dulu juga ada lampu di atas air. Itulah gunanya rumah-rumah itu."
+							}
+						}
+					]
+				}
+			]
+		}
+	},
+	"steps": [
+		{"do": "scene", "scene": "offer", "checkpoint": true},
+		{
+			"do": "choose",
+			"checkpoint": true,
+			"question": {
+				"en": "The survey, the deeds, forty names. What do you do with them?",
+				"id": "Survei, akta, empat puluh nama. Mau kamu apakan?"
+			},
+			"options": [
+				{
+					"text": {"en": "Publish it", "id": "Terbitkan"},
+					"detail": {
+						"en": "The street stays the street. Halden won't forget it, and neither will its shares.",
+						"id": "Jalan ini tetap jalan ini. Halden nggak akan lupa, begitu juga sahamnya."
+					},
+					"set": {"ending": "published"}
+				},
+				{
+					"text": {"en": "Sell it back", "id": "Jual balik"},
+					"detail": {
+						"en": "$15,000 tonight. Mara will hear about it by breakfast.",
+						"id": "$15.000 malam ini. Besok pagi Mara pasti sudah dengar."
+					},
+					"set": {"ending": "sold"},
+					"pay": 15000
+				}
+			]
+		},
+		{
+			"do": "go",
+			"to": {"shop": "USED BOOKS"},
+			"within": 6,
+			"if": "ending=published",
+			"checkpoint": true,
+			"task": {
+				"en": "Take the papers to the press at Used Books.",
+				"id": "Bawa suratnya ke percetakan di toko buku bekas."
+			},
+			"say": [
+				{"ines": {"en": "I did mean the flowers.", "id": "Bunganya memang tulus."}},
+				{"you": {"en": "I know. That's what's wrong with it.", "id": "Aku tahu. Justru itu masalahnya."}}
+			]
+		},
+		{
+			"do": "knock_out",
+			"who": ["brand", "one"],
+			"enter": ["brand", "one"],
+			"ready": true,
+			"if": "ending=published",
+			"checkpoint": true,
+			"task": {"en": "Mr. Brand would like the papers.", "id": "Pak Brand mau suratnya."},
+			"say": [{"brand": {"en": "It's Friday.", "id": "Ini hari Jumat."}}]
+		},
+		{
+			"do": "go",
+			"to": {"shop": "LAUNDROMAT"},
+			"within": 7,
+			"time": 7.2,
+			"if": "ending=published",
+			"checkpoint": true,
+			"enter": ["mara"],
+			"task": {"en": "Morning. Go and see Mara.", "id": "Sudah pagi. Temui Mara."}
+		},
+		{"do": "scene", "scene": "street", "if": "ending=published"},
+		{
+			"do": "go",
+			"to": {"pier": "end", "offset": [0, 0, -4]},
+			"within": 5,
+			"by": "foot",
+			"time": 18.4,
+			"if": "ending=sold",
+			"checkpoint": true,
+			"enter": ["pell"],
+			"task": {
+				"en": "Pell is on the pier. You owe him a look at the water.",
+				"id": "Pell ada di dermaga. Setidaknya temani dia lihat air."
+			}
+		},
+		{"do": "scene", "scene": "sold", "if": "ending=sold"}
+	],
+	"skipped": {"ending": "published"},
+	"sets": {"story_over": true},
+	"extras": [{"kind": "unhurt"}, {"kind": "unseen"}],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

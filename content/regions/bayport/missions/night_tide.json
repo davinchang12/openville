@@ -1,0 +1,107 @@
+{
+	"id": "bayport.night_tide",
+	"title": {"en": "Night Tide", "id": "Pasang Malam"},
+	"giver": "bayport.pell",
+	"arc": "main",
+	"order": 3,
+	"after": ["bayport.spare_key"],
+	"pay": 300,
+	"call": {
+		"en": "This is Pell. The pier, after dark. Bring that telephone, the one with the eye.",
+		"id": "Ini Pell. Dermaga, kalau sudah gelap. Bawa telepon itu, yang ada matanya."
+	},
+	"cast": {
+		"pell": {"who": "bayport.pell", "at": {"pier": "start", "offset": [1.3, 0, 3.0], "turn": 150}},
+		"dunmore": {
+			"who": "bayport.dunmore",
+			"at": {"pier": "end", "offset": [0.8, 0, -3.0], "turn": -90},
+			"pose": "talk",
+			"later": true
+		},
+		"guard": {
+			"who": "bayport.guard",
+			"at": {"pier": "end", "offset": [-0.7, 0, -3.0], "turn": 90},
+			"pose": "talk",
+			"later": true
+		}
+	},
+	"steps": [
+		{
+			"do": "talk",
+			"checkpoint": true,
+			"lines": [
+				{
+					"pell": {
+						"en": "Forty years I brought ships in here. You learn what sits low in the water.",
+						"id": "Empat puluh tahun saya bawa kapal masuk sini. Lama-lama tahu mana yang duduknya terlalu rendah."
+					}
+				},
+				{"you": {"en": "Mara says you count boats.", "id": "Kata Mara, Bapak ngitung kapal."}},
+				{
+					"pell": {
+						"en": "Tonight I count envelopes. End of the pier, eleven o'clock, regular as the tide. I can't make out the face any more. Your telephone can.",
+						"id": "Malam ini saya ngitung amplop. Ujung dermaga, jam sebelas, teratur kayak pasang. Mata saya sudah nggak bisa lihat wajahnya. Teleponmu bisa."
+					}
+				}
+			]
+		},
+		{
+			"do": "photograph",
+			"who": "dunmore",
+			"near": 38,
+			"time": 23,
+			"enter": ["dunmore", "guard"],
+			"checkpoint": true,
+			"task": {
+				"en": "Photograph the handover at the end of the pier. The phone's camera zooms.",
+				"id": "Foto serah terimanya di ujung dermaga. Kamera teleponnya bisa zoom."
+			},
+			"say": [
+				{
+					"pell": {
+						"en": "There. Two of them. Don't stand under the lamp.",
+						"id": "Itu. Berdua. Jangan berdiri di bawah lampu."
+					}
+				}
+			]
+		},
+		{
+			"do": "go",
+			"to": {"shop": "NOODLE BAR"},
+			"within": 6,
+			"task": {
+				"en": "Get off the pier. Meet Mara at the noodle bar.",
+				"id": "Pergi dari dermaga. Temui Mara di kedai mi."
+			},
+			"say": [
+				{"you": {"en": "That's a sergeant's stripes.", "id": "Itu pangkat sersan."}},
+				{
+					"pell": {
+						"en": "I thought it might be. Go on. I'll finish my cigarette.",
+						"id": "Sudah saya duga. Sana. Saya habiskan rokok dulu."
+					}
+				}
+			]
+		},
+		{
+			"do": "talk",
+			"who": "mara",
+			"by_phone": true,
+			"lines": [
+				{
+					"mara": {
+						"en": "I'm not coming out, it's midnight. Who is it?",
+						"id": "Aku nggak keluar, ini tengah malam. Siapa orangnya?"
+					}
+				},
+				{
+					"you": {"en": "Desk sergeant. Name tag says Dunmore.", "id": "Sersan jaga. Di papan namanya Dunmore."}
+				},
+				{"mara": {"en": "He took my statement about the glue.", "id": "Dia yang nyatat laporanku soal lem."}}
+			]
+		}
+	],
+	"extras": [{"kind": "under", "seconds": 300}, {"kind": "unhurt"}, {"kind": "unseen"}],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

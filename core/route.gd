@@ -3,7 +3,7 @@ extends Node
 ## you, and how many metres of it are left.
 ##
 ## The goal is a place you marked on the phone's map (`mark`, kept in the save), or where
-## the job or fare you took on goes next (their `goal()`). The one that came last leads;
+## the mission, job or fare you took on goes next (their `goal()`). The one that came last leads;
 ## when it is done the other is back. At the wheel the way is asked of the lanes, so it
 ## keeps to the side of the road and to one-way lanes; on foot, of the ways on foot, which
 ## know the bridges and the pier. In a boat, or where the roads are further off than the
@@ -15,7 +15,7 @@ extends Node
 ## Another goal, another line, or none any more.
 signal changed
 
-enum Kind { NONE, WAYPOINT, JOB, FARE }
+enum Kind { NONE, WAYPOINT, JOB, FARE, MISSION }
 enum By { FOOT, WHEELS, BOAT }
 
 ## How often where you are is looked at (s).
@@ -124,7 +124,9 @@ func plan(from: Vector3) -> void:
 func _choose() -> void:
 	var fare: Vector3 = world.taxi_fares.goal()
 	var job: Vector3 = world.jobs.goal()
-	var errand := fare if fare != Vector3.INF else job
+	var missions: Node = world.systems.get("missions")
+	var mission: Vector3 = missions.run.goal() if missions and missions.run else Vector3.INF
+	var errand := mission if mission != Vector3.INF else fare if fare != Vector3.INF else job
 	if errand == Vector3.INF:
 		_mark_leads = true
 	elif not _on_errand:
@@ -134,7 +136,7 @@ func _choose() -> void:
 		kind = Kind.WAYPOINT
 		goal = waypoint
 	elif _on_errand:
-		kind = Kind.FARE if fare != Vector3.INF else Kind.JOB
+		kind = Kind.MISSION if mission != Vector3.INF else Kind.FARE if fare != Vector3.INF else Kind.JOB
 		goal = errand
 	else:
 		kind = Kind.NONE

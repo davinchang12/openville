@@ -13,6 +13,8 @@ signal changed
 signal subtitle(speaker: String, text: String)
 ## Money went up or down by this many credits.
 signal money_changed(delta: int)
+## You were taken away from whatever you were at: "wasted" or "busted".
+signal taken_out(how: String)
 ## A small system notice (game saved, ...), shown briefly in a corner.
 signal notice(text: String)
 

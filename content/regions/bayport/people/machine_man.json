@@ -1,0 +1,7 @@
+{
+	"id": "bayport.machine_man",
+	"name": {"en": "Repairman", "id": "Tukang servis"},
+	"look": {"shirt": "blue", "pants": "denim", "skin": "skin_dark"},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

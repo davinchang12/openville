@@ -1,0 +1,17 @@
+{
+	"id": "bayport.teo",
+	"name": {"en": "Teo Brandt"},
+	"letter": "T",
+	"at": {"shop": "BIKE SHOP", "offset": [-1.2, 0, 0.3], "turn": 20},
+	"hours": [9, 24],
+	"look": {"shirt": "orange", "pants": "denim", "skin": "skin_tan"},
+	"about": {
+		"en": "Fixes anything with wheels. Has opinions about yours.",
+		"id": "Bisa benerin apa pun yang ada rodanya. Punya komentar soal punyamu."
+	},
+	"hello": {"en": "It's running, isn't it? Then it's fixed.", "id": "Jalan, kan? Ya berarti beres."},
+	"skills": {"wheels": 2},
+	"cut": 0.08,
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

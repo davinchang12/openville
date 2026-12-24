@@ -1,0 +1,69 @@
+{
+ "id": "base.violence",
+ "sees": [
+  "assault",
+  "assault_cop"
+ ],
+ "within": 20,
+ "answers": [
+  {
+   "do": "join",
+   "temper": [
+    "bold"
+   ],
+   "to": 9,
+   "weight": 2,
+   "line": "react_join"
+  },
+  {
+   "do": "shout",
+   "temper": [
+    "bold",
+    "kind"
+   ],
+   "to": 14,
+   "weight": 2,
+   "line": "react_stop"
+  },
+  {
+   "do": "film",
+   "temper": [
+    "nosy"
+   ],
+   "from": 4,
+   "to": 18,
+   "weight": 5,
+   "seconds": [
+    7,
+    14
+   ],
+   "line": "react_film"
+  },
+  {
+   "do": "film",
+   "temper": [
+    "bold",
+    "kind"
+   ],
+   "from": 7,
+   "to": 18,
+   "weight": 1,
+   "seconds": [
+    5,
+    9
+   ]
+  },
+  {
+   "do": "flee",
+   "temper": [
+    "timid"
+   ],
+   "weight": 3,
+   "line": "react_scared"
+  },
+  {
+   "do": "flee",
+   "weight": 1
+  }
+ ]
+}

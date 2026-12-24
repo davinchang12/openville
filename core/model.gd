@@ -64,6 +64,12 @@ func setup(recipe: Dictionary) -> void:
 	set_process(not wheels.is_empty())
 
 
+## Not drawn from further off than this (m), for what walls hide or is too small to miss.
+func seen_within(metres: float) -> void:
+	for instance: GeometryInstance3D in get_children():
+		instance.visibility_range_end = minf(instance.visibility_range_end, metres)
+
+
 func _first_of(kind: int) -> int:
 	for i in _slots.size():
 		if _slots[i].x == kind:

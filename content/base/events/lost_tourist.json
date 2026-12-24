@@ -1,0 +1,30 @@
+{
+ "id": "base.lost_tourist",
+ "hours": [
+  8,
+  20
+ ],
+ "weight": 2.5,
+ "place": "corner",
+ "mark": "help",
+ "speaker": "event_tourist",
+ "goal": {
+  "do": "bring",
+  "who": "tourist",
+  "seconds": 240,
+  "reward": 35
+ },
+ "cast": [
+  {
+   "as": "tourist",
+   "at": [
+    0,
+    0
+   ],
+   "pose": "film",
+   "look": {
+    "shirt": "mustard"
+   }
+  }
+ ]
+}

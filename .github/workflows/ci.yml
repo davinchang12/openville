@@ -21,6 +21,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: python tools/validate_content.py
+      - run: python tools/parity_score.py --check
 
   smoke-test:
     name: Headless smoke test
@@ -61,8 +62,8 @@ jobs:
         timeout-minutes: 6
         run: ./godot --headless --fixed-fps 60 --path . res://tests/test_runner.tscn -- --no-clock
 
-  parts:
-    name: Parts
+  scripts:
+    name: Scripts parse
     runs-on: ubuntu-latest
     env:
       GODOT_VERSION: 4.7.2-stable
@@ -73,8 +74,24 @@ jobs:
           curl -sSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
           unzip -q godot.zip
           mv "Godot_v${GODOT_VERSION}_linux.x86_64" godot
-      - name: Scripts parse
-        run: GODOT=./godot sh tools/check_scripts.sh
+      - run: GODOT=./godot sh tools/check_scripts.sh
+
+  parts:
+    name: Parts (${{ matrix.share }} of 5)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        share: [1, 2, 3, 4, 5]
+    env:
+      GODOT_VERSION: 4.7.2-stable
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download Godot
+        run: |
+          curl -sSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          unzip -q godot.zip
+          mv "Godot_v${GODOT_VERSION}_linux.x86_64" godot
       - name: Run each part's checks
         timeout-minutes: 10
-        run: ./godot --headless --path . res://tests/parts.tscn
+        run: ./godot --headless --path . res://tests/parts.tscn -- --share=${{ matrix.share }}/5

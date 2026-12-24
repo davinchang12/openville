@@ -1,0 +1,54 @@
+{
+ "id": "base.street_fight",
+ "sees": [
+  "fight"
+ ],
+ "within": 16,
+ "answers": [
+  {
+   "do": "film",
+   "temper": [
+    "nosy",
+    "bold"
+   ],
+   "from": 4,
+   "weight": 3,
+   "seconds": [
+    7,
+    14
+   ],
+   "line": "react_film"
+  },
+  {
+   "do": "watch",
+   "temper": [
+    "nosy",
+    "kind",
+    "bold"
+   ],
+   "from": 4,
+   "weight": 2,
+   "seconds": [
+    6,
+    12
+   ],
+   "pose": "cheer",
+   "line": "react_fight"
+  },
+  {
+   "do": "shout",
+   "temper": [
+    "kind"
+   ],
+   "weight": 2,
+   "line": "react_stop"
+  },
+  {
+   "do": "flee",
+   "temper": [
+    "timid"
+   ],
+   "weight": 2
+  }
+ ]
+}

@@ -1,0 +1,25 @@
+{
+ "id": "bayport.dock_nine",
+ "name": {
+  "en": "Dock Nine",
+  "id": "Dermaga Sembilan"
+ },
+ "shirts": [
+  "teal_dark",
+  "sign_blue"
+ ],
+ "pants": "navy",
+ "districts": [
+  "port_callan"
+ ],
+ "blocks": [
+  [
+   2,
+   1
+  ]
+ ],
+ "rivals": [
+  "bayport.kiln_crew"
+ ],
+ "armed": 0.35
+}

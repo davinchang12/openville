@@ -1,0 +1,11 @@
+{
+	"id": "bayport.corner_table",
+	"name": {"en": "Corner Table Foods"},
+	"code": "CTF",
+	"price": 31,
+	"swing": 0.008,
+	"about": {"en": "Owns half the noodles in town.", "id": "Punya setengah mi di kota ini."},
+	"moved_by": {"robbery": -0.02, "taco_review": 0.12, "business": 0.03},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

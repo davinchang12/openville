@@ -1,0 +1,500 @@
+{
+ "id": "base.ambulance",
+ "name": {
+  "en": "Ambulance",
+  "id": "Ambulans"
+ },
+ "service": "ambulance",
+ "max_speed": 27,
+ "acceleration": 4.2,
+ "braking": 10,
+ "steering": 1.3,
+ "mass": 3500,
+ "handling": {
+  "weight_front": 0.52,
+  "grip_front": 1.15,
+  "grip_rear": 1.25,
+  "drive_rear": 1,
+  "peak_slip": 9,
+  "slide_grip": 0.7,
+  "handbrake_grip": 0.25
+ },
+ "engine_pitch": 0.8,
+ "fuel_capacity": 80,
+ "fuel_per_km": 3.4,
+ "toughness": 1.5,
+ "seats": 3,
+ "flashers": [
+  [
+   -0.4,
+   2.2,
+   -0.8
+  ],
+  [
+   0.4,
+   2.2,
+   -0.8
+  ]
+ ],
+ "license": "CC-BY-4.0",
+ "author": "openville-contributors",
+ "rider_visible": false,
+ "engine_sound": "sounds/engine_car.wav",
+ "horn_sound": "sounds/horn_car.wav",
+ "siren_sound": "sounds/siren.wav",
+ "model": {
+  "box": [
+   [
+    -1.08,
+    0.0078,
+    -2.68
+   ],
+   [
+    1.08,
+    2.52,
+    2.68
+   ]
+  ],
+  "parts": [
+   {
+    "type": "loft",
+    "color": "white",
+    "material": "carpaint",
+    "corner": 0.24,
+    "points": 14,
+    "arches": [
+     [
+      -1.65,
+      0.4,
+      0.48
+     ],
+     [
+      1.55,
+      0.4,
+      0.48
+     ]
+    ],
+    "sections": [
+     [
+      -2.62,
+      0.7,
+      0.66,
+      0.46,
+      0.92
+     ],
+     [
+      -2.55,
+      0.88,
+      0.84,
+      0.4,
+      1.04
+     ],
+     [
+      -2.3,
+      0.95,
+      0.9,
+      0.36,
+      1.12
+     ],
+     [
+      -1.8,
+      0.97,
+      0.91,
+      0.35,
+      1.24
+     ],
+     [
+      -1.1,
+      0.98,
+      0.87,
+      0.35,
+      1.95
+     ],
+     [
+      -0.85,
+      0.985,
+      0.88,
+      0.35,
+      2.08
+     ],
+     [
+      -0.47,
+      1.02,
+      1.0,
+      0.36,
+      2.42
+     ],
+     [
+      -0.35,
+      1.04,
+      1.03,
+      0.36,
+      2.5
+     ],
+     [
+      2.48,
+      1.04,
+      1.03,
+      0.36,
+      2.5
+     ],
+     [
+      2.62,
+      1.0,
+      0.99,
+      0.42,
+      2.44
+     ]
+    ],
+    "marks": [
+     {
+      "from": "front",
+      "shape": [
+       [
+        -0.78,
+        1.3
+       ],
+       [
+        0.78,
+        1.3
+       ],
+       [
+        0.7,
+        1.88
+       ],
+       [
+        -0.7,
+        1.88
+       ]
+      ],
+      "color": "glass",
+      "depth": [
+       -1.9,
+       -1.05
+      ]
+     },
+     {
+      "from": "front",
+      "shape": [
+       [
+        -0.96,
+        0.36
+       ],
+       [
+        0.96,
+        0.62
+       ]
+      ],
+      "color": "dark",
+      "material": "plastic",
+      "depth": [
+       -2.8,
+       -2.2
+      ]
+     },
+     {
+      "from": "front",
+      "shape": [
+       [
+        -0.48,
+        0.72
+       ],
+       [
+        0.48,
+        0.88
+       ]
+      ],
+      "color": "dark",
+      "material": "plastic",
+      "depth": [
+       -2.8,
+       -2.3
+      ]
+     },
+     {
+      "from": "front",
+      "shape": [
+       [
+        0.56,
+        0.72
+       ],
+       [
+        0.92,
+        0.72
+       ],
+       [
+        0.92,
+        0.96
+       ],
+       [
+        0.56,
+        0.94
+       ]
+      ],
+      "color": "headlight",
+      "material": "light",
+      "mirror": true,
+      "role": "head_lamp",
+      "depth": [
+       -2.8,
+       -2.28
+      ]
+     },
+     {
+      "from": "side",
+      "shape": [
+       [
+        -1.42,
+        1.28
+       ],
+       [
+        -1.06,
+        1.84
+       ],
+       [
+        -0.62,
+        1.92
+       ],
+       [
+        -0.62,
+        1.28
+       ]
+      ],
+      "color": "glass",
+      "role": "driver_window"
+     },
+     {
+      "from": "side",
+      "shape": [
+       [
+        -2.35,
+        0.84
+       ],
+       [
+        2.62,
+        1.02
+       ]
+      ],
+      "color": "orange",
+      "material": "carpaint"
+     },
+     {
+      "from": "side",
+      "shape": [
+       [
+        -2.35,
+        1.05
+       ],
+       [
+        2.62,
+        1.1
+       ]
+      ],
+      "color": "blue",
+      "material": "carpaint"
+     },
+     {
+      "from": "side",
+      "shape": [
+       [
+        0.88,
+        1.36
+       ],
+       [
+        1.16,
+        2.16
+       ]
+      ],
+      "color": "blue",
+      "material": "carpaint"
+     },
+     {
+      "from": "side",
+      "shape": [
+       [
+        0.62,
+        1.62
+       ],
+       [
+        1.42,
+        1.9
+       ]
+      ],
+      "color": "blue",
+      "material": "carpaint"
+     },
+     {
+      "from": "side",
+      "shape": [
+       [
+        -0.56,
+        0.46
+       ],
+       [
+        -0.545,
+        2.0
+       ]
+      ],
+      "color": "dark",
+      "material": "plastic"
+     },
+     {
+      "from": "back",
+      "shape": [
+       [
+        0.1,
+        1.42
+       ],
+       [
+        0.78,
+        2.12
+       ]
+      ],
+      "color": "glass",
+      "mirror": true
+     },
+     {
+      "from": "back",
+      "shape": [
+       [
+        -0.012,
+        0.5
+       ],
+       [
+        0.012,
+        2.4
+       ]
+      ],
+      "color": "dark",
+      "material": "plastic"
+     },
+     {
+      "from": "back",
+      "shape": [
+       [
+        0.84,
+        1.02
+       ],
+       [
+        1.0,
+        1.34
+       ]
+      ],
+      "color": "ketchup",
+      "material": "light",
+      "mirror": true,
+      "role": "tail_lamp"
+     },
+     {
+      "from": "back",
+      "shape": [
+       [
+        -0.8,
+        0.84
+       ],
+       [
+        0.8,
+        1.0
+       ]
+      ],
+      "color": "orange",
+      "material": "carpaint"
+     }
+    ]
+   },
+   {
+    "type": "rounded",
+    "size": [
+     1.44,
+     0.13,
+     0.27
+    ],
+    "radius": 0.05,
+    "color": "wall_salmon",
+    "material": "plastic",
+    "offset": [
+     0,
+     2.18,
+     -0.8
+    ]
+   },
+   {
+    "type": "box",
+    "size": [
+     1.96,
+     0.16,
+     0.14
+    ],
+    "color": "dark",
+    "material": "plastic",
+    "offset": [
+     0,
+     0.44,
+     2.62
+    ]
+   },
+   {
+    "type": "box",
+    "size": [
+     1.3,
+     0.5,
+     4.4
+    ],
+    "color": "dark",
+    "offset": [
+     0,
+     0.56,
+     0
+    ]
+   },
+   {
+    "type": "wheel",
+    "size": [
+     0.26,
+     0.8,
+     0.8
+    ],
+    "spokes": 6,
+    "color": "silver",
+    "offset": [
+     -0.88,
+     0.4,
+     -1.65
+    ],
+    "mirror": true
+   },
+   {
+    "type": "wheel",
+    "size": [
+     0.26,
+     0.8,
+     0.8
+    ],
+    "spokes": 6,
+    "color": "silver",
+    "offset": [
+     -0.88,
+     0.4,
+     1.55
+    ],
+    "mirror": true
+   },
+   {
+    "type": "box",
+    "size": [
+     0.08,
+     0.26,
+     0.16
+    ],
+    "color": "dark",
+    "material": "plastic",
+    "offset": [
+     1.08,
+     1.42,
+     -1.32
+    ],
+    "mirror": true
+   }
+  ]
+ }
+}

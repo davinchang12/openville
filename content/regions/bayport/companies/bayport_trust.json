@@ -1,0 +1,11 @@
+{
+	"id": "bayport.bayport_trust",
+	"name": {"en": "Bayport Trust"},
+	"code": "BPT",
+	"price": 118,
+	"swing": 0.007,
+	"about": {"en": "Your money is safe. That is the slogan.", "id": "Uang Anda aman. Begitu slogannya."},
+	"moved_by": {"bank_robbery": -0.22, "cash_van": -0.07, "has_papers": -0.1},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

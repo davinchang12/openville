@@ -33,6 +33,7 @@ func run(p_t: Node) -> void:
 	shots = main.systems["shots"]
 	rack = main.systems["weapon_rack"]
 	store = main.systems["gun_store"]
+	main.systems["missions"].set_process(false)  # (nobody stands about with work for you)
 	gunplay.dice.seed = 11
 	GameState.crime.connect(_on_crime)
 	main.traffic.set_process(false)
@@ -79,6 +80,7 @@ func _afresh() -> void:
 		player.exit_vehicle()
 	player.get_up()
 	main.systems["cover"].leave()
+	main.systems["skills"].restore({})  # (nobody has practised anything)
 	player.global_position = HERE
 	player.velocity = Vector3.ZERO
 	player.set_facing(0.0)
@@ -434,12 +436,17 @@ func _thrown() -> void:
 		fires[0].free()
 
 
+## As hard as that, or the little harder that the blows before it taught.
+func _about(harm: float, should: float) -> bool:
+	return harm > should - 0.01 and harm < should * 1.04
+
+
 func _fists() -> void:
 	await _afresh()
 	var behind := _someone(HERE + Vector3(0, 0, -1.2), false)
 	await t.frames(2)
 	player.punch()
-	t.check(is_equal_approx(behind.health, 100.0 - player.PUNCH_DAMAGE * player.FROM_BEHIND), "a blow from behind on someone who is not looking counts double (%.0f left)" % behind.health)
+	t.check(_about(100.0 - behind.health, player.PUNCH_DAMAGE * player.FROM_BEHIND), "a blow from behind on someone who is not looking counts double (%.0f left)" % behind.health)
 	await _afresh()
 	var one := _someone(HERE + Vector3(0, 0, -1.2))
 	one.health = 1000.0
@@ -449,7 +456,7 @@ func _fists() -> void:
 		player._punch_cool = 0.0
 		player.punch()
 		took.append(had - one.health)
-	t.check(is_equal_approx(took[0], 34.0) and is_equal_approx(took[1], 34.0) and is_equal_approx(took[2], 34.0 * player.COMBO) and is_equal_approx(took[3], 34.0), "the third blow in a row is the heavy one (%s)" % [took])
+	t.check(_about(took[0], 34.0) and _about(took[1], 34.0) and _about(took[2], 34.0 * player.COMBO) and _about(took[3], 34.0), "the third blow in a row is the heavy one (%s)" % [took])
 	await _afresh()
 	var alone: bool = player.dodge(Vector3.ZERO)
 	var fighting := _someone(HERE + Vector3(0, 0, -1.4))
@@ -466,7 +473,7 @@ func _fists() -> void:
 	fighting.state = "fight"
 	player.punch()
 	t.check(not alone and out and health == 100.0 and moved > 0.8, "out of the way of a blow it does not land (%.1f m)" % moved)
-	t.check(is_equal_approx(1000.0 - fighting.health, 34.0 * player.COUNTER), "and the one you give back counts double (%.0f)" % (1000.0 - fighting.health))
+	t.check(_about(1000.0 - fighting.health, 34.0 * player.COUNTER), "and the one you give back counts double (%.0f)" % (1000.0 - fighting.health))
 	await _afresh()
 	var bat: Dictionary = Content.weapons["base.bat"]
 	gunplay.take("base.bat")
@@ -476,7 +483,7 @@ func _fists() -> void:
 	await t.frames(20)
 	player._punch_cool = 0.0
 	var landed: Node3D = player.punch()
-	t.check(landed == two and is_equal_approx(1000.0 - two.health, float(bat["damage"])) and float(bat["damage"]) > player.PUNCH_DAMAGE, "a bat reaches further than a fist and hits harder (%.0f)" % (1000.0 - two.health))
+	t.check(landed == two and _about(1000.0 - two.health, float(bat["damage"])) and float(bat["damage"]) > player.PUNCH_DAMAGE, "a bat reaches further than a fist and hits harder (%.0f)" % (1000.0 - two.health))
 
 
 ## Down behind a low wall, up to aim, and firing over it without looking.
@@ -507,9 +514,11 @@ func _behind_something() -> void:
 	await t.frames(3)
 	gunplay.pull(false)
 	t.check(foe.health < 100.0, "and can hit (%.0f left)" % foe.health)
+	t.check(main.systems["skills"].share(&"shooting") > 0.0 and player.spread < 1.0, "and learn from it (shots go %.1f %% less wide)" % (100.0 - player.spread * 100.0))
 	gunplay.hold_aim(false)
 	await t.frames(40)
 	t.check(player._model.low and not HitVolumes.clear(main, eyes, HitVolumes.chest(player)), "let go, and you are down again")
+	t.check(player.crouching and not player.busy, "down there you are as low, and as hard to notice, as anyone crouched, with your hands free")
 	var went := [INF]
 	var count := func(by: Node3D, muzzle: Vector3, _hits: Array[Dictionary]) -> void:
 		if by == player:
@@ -525,6 +534,19 @@ func _behind_something() -> void:
 	await t.frames(30)
 	Input.action_release("move_back")
 	t.check(not cover.covered() and not player._model.low, "walk away from it and you are out of it")
+	# Over it and on.
+	await _afresh()
+	_wall(HERE + Vector3(0, 0.45, -1.5), Vector3(4, 1.1, 0.4))
+	await t.frames(3)
+	took = cover.take()
+	await t.frames(40)
+	Input.action_press("move_forward")
+	Input.action_press("jump")
+	await t.frames(3)
+	Input.action_release("jump")
+	await t.frames(50)
+	Input.action_release("move_forward")
+	t.check(took and not cover.covered() and player.global_position.z < HERE.z - 1.9 and not player.crouching, "a jump from behind it takes you over it (%.1f m on)" % (HERE.z - player.global_position.z))
 	# Behind the end of a wall you cannot see over.
 	await _afresh()
 	_wall(HERE + Vector3(-1.6, 1.5, -1.2), Vector3(4, 3, 0.4))

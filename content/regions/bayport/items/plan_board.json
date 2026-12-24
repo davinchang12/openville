@@ -1,0 +1,128 @@
+{
+	"id": "bayport.plan_board",
+	"name": {"en": "The board", "id": "Papan rencana"},
+	"tags": ["board"],
+	"model": {
+		"parts": [
+			{
+				"type": "rounded",
+				"size": [1.7, 1.1, 0.05],
+				"offset": [0, 1.55, 0],
+				"color": "trunk",
+				"material": "wood",
+				"radius": 0.02
+			},
+			{
+				"type": "box",
+				"size": [1.58, 0.98, 0.02],
+				"offset": [0, 1.55, -0.025],
+				"color": "cardboard",
+				"material": "cloth"
+			},
+			{
+				"type": "box",
+				"size": [0.4, 0.3, 0.008],
+				"offset": [-0.5, 1.78, -0.038],
+				"color": "wall_white",
+				"material": "paint",
+				"rot": [0, 0, 4]
+			},
+			{
+				"type": "box",
+				"size": [0.34, 0.24, 0.004],
+				"offset": [-0.5, 1.79, -0.044],
+				"color": "wall_sky",
+				"material": "paint",
+				"rot": [0, 0, 4]
+			},
+			{
+				"type": "box",
+				"size": [0.5, 0.36, 0.008],
+				"offset": [0.36, 1.72, -0.038],
+				"color": "wall_sand",
+				"material": "paint",
+				"rot": [0, 0, -3]
+			},
+			{
+				"type": "box",
+				"size": [0.42, 0.02, 0.004],
+				"offset": [0.36, 1.8, -0.044],
+				"color": "blue",
+				"material": "paint",
+				"rot": [0, 0, -3]
+			},
+			{
+				"type": "box",
+				"size": [0.02, 0.26, 0.004],
+				"offset": [0.28, 1.72, -0.044],
+				"color": "blue",
+				"material": "paint",
+				"rot": [0, 0, -3]
+			},
+			{
+				"type": "box",
+				"size": [0.26, 0.34, 0.008],
+				"offset": [-0.1, 1.32, -0.038],
+				"color": "white",
+				"material": "paint",
+				"rot": [0, 0, -6]
+			},
+			{
+				"type": "box",
+				"size": [0.2, 0.2, 0.004],
+				"offset": [-0.1, 1.36, -0.044],
+				"color": "navy",
+				"material": "paint",
+				"rot": [0, 0, -6]
+			},
+			{
+				"type": "box",
+				"size": [0.3, 0.2, 0.008],
+				"offset": [0.5, 1.27, -0.038],
+				"color": "wall_yellow",
+				"material": "paint",
+				"rot": [0, 0, 5]
+			},
+			{
+				"type": "box",
+				"size": [0.88, 0.008, 0.004],
+				"offset": [-0.07, 1.79, -0.05],
+				"color": "red",
+				"material": "cloth",
+				"rot": [0, 0, -2]
+			},
+			{
+				"type": "box",
+				"size": [0.6, 0.008, 0.004],
+				"offset": [-0.3, 1.57, -0.05],
+				"color": "red",
+				"material": "cloth",
+				"rot": [0, 0, -46]
+			},
+			{
+				"type": "box",
+				"size": [0.58, 0.008, 0.004],
+				"offset": [0.42, 1.49, -0.05],
+				"color": "red",
+				"material": "cloth",
+				"rot": [0, 0, -76]
+			},
+			{
+				"type": "sphere",
+				"size": [0.035, 0.035, 0.035],
+				"offset": [-0.5, 1.8, -0.055],
+				"color": "red",
+				"material": "plastic"
+			},
+			{
+				"type": "sphere",
+				"size": [0.035, 0.035, 0.035],
+				"offset": [0.36, 1.77, -0.055],
+				"color": "red",
+				"material": "plastic"
+			}
+		]
+	},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

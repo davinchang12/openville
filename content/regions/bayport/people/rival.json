@@ -1,0 +1,7 @@
+{
+	"id": "bayport.rival",
+	"name": {"en": "Percy Lunt"},
+	"look": {"shirt": "wall_yellow", "pants": "dark", "skin": "skin"},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

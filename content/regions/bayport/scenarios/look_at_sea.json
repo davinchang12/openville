@@ -1,0 +1,15 @@
+{
+ "id": "bayport.look_at_sea",
+ "place": "pier",
+ "hours": [
+  8,
+  24
+ ],
+ "weight": 2,
+ "pose": "stand",
+ "seconds": [
+  30,
+  90
+ ],
+ "dry": true
+}
