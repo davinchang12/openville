@@ -144,6 +144,7 @@ static func build(cfg: Dictionary, avoid: Array[Vector3] = []) -> Node3D:
 	for ix in range(-1, blocks_x + 1):
 		for iz in range(-1, blocks_z + 1):
 			var batch := MeshBatcher.new()
+			batch.sorts = true
 			var kit := StreetKit.new(batch, collision, labels, rng, style)
 			var x0 := ix * cell + road * 0.5
 			var z0 := iz * cell + road * 0.5

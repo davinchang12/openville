@@ -11,7 +11,7 @@ extends RefCounted
 ## however many colors it has. What it glows with at night (a window, a lamp, neon) is kept
 ## there too. And each part goes in the layers it is needed in:
 ##   MAIN   seen up to the range given to build_with_far()
-##   FINE   small things, only drawn close by (FINE_RANGE): a thin bar goes there by itself
+##   FINE   small things, only drawn close by (FINE_RANGE)
 ##   FAR    what stands in for MAIN from further away
 ##   SHADE  the big masses, drawn only into the shadow map (nothing else casts a shadow), or
 ##          laid flat on the ground where there is none (core/sun_shade.gd)
@@ -28,6 +28,9 @@ static var _unit: Dictionary = {}
 var _surfaces: Dictionary = {}  # Material -> {"v": Array[PackedVector3Array], "n": [...]}, of MAIN
 var _layers: Array[Dictionary] = [_surfaces, {}, {}, {}]
 var part_count := 0
+## Whether bars and bits that are slight go to FINE by themselves: for whoever builds that
+## layer too.
+var sorts := false
 
 
 ## Kinds that look alike in a street are one kind there, and one surface.
@@ -59,7 +62,7 @@ static func _glow_code(glow: Color) -> float:
 ## for what is brighter than a sign.
 func put(shape: Array, xform: Transform3D, color: Color, kind: String, layer := MAIN, glow := Color.BLACK) -> void:
 	kind = STUFF.get(kind, kind)
-	if layer == MAIN and _slight(xform.basis) and _ones.any(func(one: Array) -> bool: return is_same(one, shape)):
+	if sorts and layer == MAIN and _slight(xform.basis) and _ones.any(func(one: Array) -> bool: return is_same(one, shape)):
 		layer = FINE
 	if layer == SHADE:
 		_part(Materials.shade_material(), shape, xform, color, layer)
@@ -88,6 +91,8 @@ static func _slight(size: Basis) -> bool:
 	var y := size.y.length()
 	var z := size.z.length()
 	var most := maxf(x, maxf(y, z))
+	if y > 2.5 and y == most:
+		return false  # (a post: what is on top of it would hang in the air)
 	return most < SMALL or x + y + z - most - minf(x, minf(y, z)) < THIN
 
 

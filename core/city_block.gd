@@ -27,7 +27,7 @@ var root := Node3D.new()
 
 var _plan: CityPlan
 var _kit: StreetKit
-var _batch := MeshBatcher.new()
+var _batch := _sorting()
 var _steps: Array[Callable] = []
 var _next := 0
 
@@ -316,6 +316,12 @@ func _paint(size: Vector2, at: Vector2, turn: Basis, color: Color) -> void:
 
 
 # --- Into the world -----------------------------------------------------------------------------
+
+static func _sorting() -> MeshBatcher:
+	var batch := MeshBatcher.new()
+	batch.sorts = true
+	return batch
+
 
 func _mesh(called: String, layer: int) -> void:
 	if layer != MeshBatcher.MAIN and not _batch.has_layer(layer):
