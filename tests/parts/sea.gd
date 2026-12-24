@@ -7,6 +7,7 @@ extends RefCounted
 const Boat := preload("res://core/boat.gd")
 const Submarine := preload("res://core/submarine.gd")
 const Swell := preload("res://core/swell.gd")
+const Screen := preload("res://core/screen.gd")
 
 ## A hand on the helm that does as it is told.
 class Helm:
@@ -87,6 +88,7 @@ func run(t: Node) -> void:
 	t.quickly()
 	await _on_the_swell(main)
 	await _how_they_go(main)
+	await _by_the_picture(main)
 	await _into_each_other(main)
 	await _onto_the_sand(main)
 	await _going_down(main)
@@ -269,6 +271,34 @@ func _how_they_go(main: Node) -> void:
 	_t.check(about["base.jet_ski"] < about["base.speedboat"] and about["base.speedboat"] < about["base.trawler"] and about["base.trawler"] > about["base.jet_ski"] * 1.8,
 		"the heavier, the longer to come about (jet ski %.1f s, speedboat %.1f, trawler %.1f)" % [about["base.jet_ski"], about["base.speedboat"], about["base.trawler"]])
 	_t.check(slid["base.speedboat"] > 1.0, "in a turn they slide sideways (%.1f m/s)" % slid["base.speedboat"])
+
+
+## On a device with little to spare, and three steps to a picture, those far off go once for
+## each picture, and get as far.
+func _by_the_picture(main: Node) -> void:
+	var at := _off_the_pier(main, 90.0)
+	_watch(main, at + Vector3(0, 0, 60))
+	Engine.max_fps = 200  # (of the 600 steps a second that make these checks quick)
+	var went := []
+	var moved := []
+	for spares: bool in [false, true]:
+		Screen.sparing = spares
+		var boat := _launch(main, "base.speedboat", at, PI * 0.5)
+		boat.pilot.asked = Vector3(1, 0, 0)
+		await _steps(1)
+		var from := boat.global_position
+		var was := from
+		moved.append(0)
+		for step in 300:
+			await _steps(1)
+			moved[-1] += int(boat.global_position != was)
+			was = boat.global_position
+		went.append(Vector2(boat.global_position.x - from.x, boat.global_position.z - from.z).length())
+		boat.free()
+	Screen.sparing = false
+	Engine.max_fps = 0
+	_t.check(absf(went[1] - went[0]) < went[0] * 0.04 and moved[0] > 290 and moved[1] < 200,
+			"far off, a boat goes once a picture and as far as one that takes every step (%.1f and %.1f m in five seconds, moved in %d and %d steps)" % [went[0], went[1], moved[0], moved[1]])
 
 
 func _into_each_other(main: Node) -> void:

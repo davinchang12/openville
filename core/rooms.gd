@@ -14,6 +14,11 @@ const FAR := 68.0
 const BUDGET := 1500
 const HURRY := 7000
 const AT_THE_DOOR := 11.0
+## Nobody sees into one that is further off than this (m): it is built a step at a time, so
+## far apart (s). So is any that you are not at the door of, while the street itself is still
+## being built: put down somewhere else, there is only so much of a picture for both.
+const OUT_OF_SIGHT := 27.0
+const STEP_BY_STEP := 0.05
 const LOOK := 0.2
 ## Those in a room come one by one, so long apart (s), and go when you are this much further
 ## (m) than where they came. Nobody comes for somebody who goes by faster than this (m/s).
@@ -36,6 +41,7 @@ var _by_cell := {}  # a square of the city, NEAR wide -> the numbers in `places`
 var _rooms := {}  # number in `places` -> Room
 var _people: Node3D
 var _look_in := 0.0
+var _step_in := 0.0
 var _next_one := 0.0
 var _you_were := Vector3.ZERO
 ## The camera that sees no further than the walls round it, and how far it saw before.
@@ -66,7 +72,7 @@ func _process(delta: float) -> void:
 	if _look_in <= 0.0:
 		_look_in = LOOK
 		_look(eye, camera)
-	_work(eye)
+	_work(eye, delta)
 	_people_in(delta)
 	_no_further(camera, eye)
 
@@ -166,7 +172,8 @@ func _begin(n: int) -> void:
 	_rooms[n] = room
 
 
-func _work(eye: Vector3) -> void:
+func _work(eye: Vector3, delta: float) -> void:
+	_step_in -= delta
 	var next: Node3D = null
 	var nearest := INF
 	for room: Node3D in _rooms.values():
@@ -179,10 +186,17 @@ func _work(eye: Vector3) -> void:
 			next = room
 	if next == null:
 		return
-	var hurry := nearest < (FAR + GOING_IN if next.ready_now else AT_THE_DOOR)
-	var until := Time.get_ticks_usec() + (HURRY if hurry else BUDGET)
+	var spend := BUDGET
+	if nearest < (FAR + GOING_IN if next.ready_now else AT_THE_DOOR):
+		spend = HURRY
+	elif (nearest > OUT_OF_SIGHT and not next.ready_now) or (_world.city.has_method("wanting") and _world.city.wanting()):
+		if _step_in > 0.0:
+			return
+		_step_in = STEP_BY_STEP
+		spend = 0
+	var until := Time.get_ticks_usec() + spend
 	var there: bool = next.ready_now
-	while not next.finished and next.ready_now == there and Time.get_ticks_usec() < until:
+	while not next.finished and next.ready_now == there and Time.get_ticks_usec() <= until:
 		var from := Time.get_ticks_usec()
 		next.step()
 		longest_step = maxi(longest_step, Time.get_ticks_usec() - from)
