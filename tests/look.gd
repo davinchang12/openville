@@ -9,6 +9,7 @@ extends Node
 ## and how much of that is what you see and how much its shadows (OF_WHICH).
 
 const Humanoid := preload("res://core/humanoid.gd")
+const PLANTS := "res://core/plants.gd"
 ## High over the city: its light, none of its streets.
 const STUDIO := Vector3(-60, 420, -60)
 
@@ -83,13 +84,22 @@ func _run() -> void:
 	_camera.far = 6000.0
 	_main.add_child(_camera)
 	await _wait(200)
-	# (CI draws the two halves on two machines.)
+	# (CI draws the three parts on three machines.)
 	var args := OS.get_cmdline_user_args()
-	if not args.has("--half=2"):
+	var part := 0
+	for arg in args:
+		if arg.begins_with("--part="):
+			part = int(arg.trim_prefix("--part="))
+	if part in [0, 1]:
 		await _studio()
+		await _plain()
+		await _island()
+	if part in [0, 2]:
 		await _places()
+		await _buttons()
 		await _screens()
-	if not args.has("--half=1"):
+	if part in [0, 3]:
+		await _steps()
 		await _skies()
 		await _jakarta()
 	get_tree().quit()
@@ -151,6 +161,21 @@ func _studio() -> void:
 		caller.phoning = true
 	await _shot("studio_phoning", people + Vector3(0.45, 1.5, 15.6), people + Vector3(0.45, 1.3, 18), 40)
 	await _shot("studio_people_moving", people + Vector3(0, 1.3, 2.2), people + Vector3(0, 0.9, 9), 45)
+
+	# What grows on the island, close by and (behind) as it is from afar.
+	var bed := STUDIO + Vector3(0, 0, -30)
+	var kinds := ["palm", "tree", "mangrove"]
+	for i in kinds.size():
+		for row in 2:
+			var plant := MeshInstance3D.new()
+			if ResourceLoader.exists(PLANTS):
+				plant.mesh = load(PLANTS).mesh(kinds[i], row == 0)
+			else:
+				plant.mesh = _main.terrain._tree_mesh(kinds[i])
+			_main.add_child(plant)
+			plant.global_position = bed + Vector3((i - 1) * 8.5, 0, row * -9.0)
+	await _shot("studio_plants", bed + Vector3(2, 3.2, 15), bed + Vector3(0, 3.6, 0), 60)
+	await _shot("studio_plants_above", bed + Vector3(-8, 11, 9), bed + Vector3(-1, 3.5, 0), 60)
 
 
 func _places() -> void:
@@ -221,6 +246,100 @@ func _sky_now(state: String, wet: float) -> void:
 	_main.weather._rain = look[1]
 	_main.weather._fog = look[2]
 	_main.weather.wet = wet
+
+
+## Out of town: a wood, the first village and a road between towns, with the ground in
+## detail there as it is where you are.
+func _island() -> void:
+	if _main.world_gen == null:
+		return
+	_main.day_night.set_time(15.0)
+	var gen = _main.world_gen
+	var wood := Vector3.INF
+	for ring in range(2, 40):
+		for k in 24:
+			var x := cos(k * TAU / 24) * ring * 40.0 - 100.0
+			var z := sin(k * TAU / 24) * ring * 40.0
+			if wood == Vector3.INF and gen.vegetation(x, z, gen.height(x, z), 0.1) == "tree" and gen.is_forest(x + 40.0, z) and gen.is_forest(x, z + 40.0) and gen.is_forest(x + 40, z + 40):
+				wood = Vector3(x, gen.height(x, z), z)
+	await _go(wood)
+	await _shot("wood", wood + Vector3(0, 2.2, 0), wood + Vector3(40, gen.height(wood.x + 40, wood.z + 40) - wood.y + 3.0, 40), 70)
+	await _shot("wood_from_above", wood + Vector3(-30, 45, -30), wood + Vector3(70, 0, 70), 60)
+	var village: Dictionary = gen.roads.settlements.filter(func(s: Dictionary) -> bool: return String(s["kind"]) != "town")[0]
+	var middle := Vector3(village["center"].x, village["height"], village["center"].y)
+	await _go(middle)
+	await _shot("village", middle + Vector3(2, 2.4, 0), middle + Vector3(30, 3, 22), 70)
+	var road: PackedVector3Array = gen.roads.edges[0]["points"]
+	var here := road[road.size() / 2]
+	await _go(here)
+	await _shot("road", here + Vector3(0, 2.4, 0), road[road.size() / 2 + 3] + Vector3(0, 2.0, 0), 70)
+
+
+## The same streets with nothing casting a shadow, on both sides: what is left of the
+## difference is what stands there, and how it is drawn.
+func _plain() -> void:
+	if Materials.high_quality:
+		return
+	var sun: DirectionalLight3D = _main.find_child("Sun", true, false)
+	var shadowed := sun.shadow_enabled
+	sun.shadow_enabled = false
+	_main.day_night.set_time(16.0)
+	await _shot("plain_street", Vector3(1.5, 1.9, 30), Vector3(3.0, 2.6, 0), 70)
+	await _shot("plain_street_corner", Vector3(47.5, 2.4, 61), Vector3(66, 4.0, 40), 70)
+	if _main.world_gen:
+		var beach := _shore()
+		await _shot("plain_beach", beach + Vector3(0, 3.0, 0), beach + Vector3(-40, 0, 60), 65)
+	sun.shadow_enabled = shadowed
+
+
+func _go(to: Vector3) -> void:
+	_main.player.global_position = to + Vector3(0, 1, 0)
+	_main.player.visible = false
+	_main.terrain.build_near_now(to)
+	await _wait(10)
+
+
+## The screen of a phone: its buttons on foot, by something to buy, and at the wheel.
+func _buttons() -> void:
+	_main.day_night.set_time(16.0)
+	_main.hud.visible = true
+	_main.touch.visible = true
+	var fixed := _camera
+	var player: Node3D = _main.player
+	player.visible = true
+	player.global_position = Vector3(3, 0, 26)
+	_main.terrain.build_near_now(player.global_position)
+	await _screen_shot("screen_on_foot")
+	for item in get_tree().get_nodes_in_group("world_item"):
+		if item.item_id == "bayport.hotdog_cart":
+			player.global_position = item.global_position + Vector3(-1.4, 0, 0)
+	await _screen_shot("screen_by_a_seller")
+	for car in get_tree().get_nodes_in_group("vehicle"):
+		if car.vehicle_id == "base.hatchback" and player.vehicle == null:
+			player.enter_vehicle(car)
+	await _screen_shot("screen_at_the_wheel")
+	player.exit_vehicle()
+	_camera = fixed
+	_main.hud.visible = false
+
+
+## Through the player's own camera.
+func _screen_shot(shot_name: String) -> void:
+	await _wait(60)
+	_camera = _main.camera_rig._camera
+	await _shot(shot_name, _camera.global_position, _camera.global_position - _camera.global_basis.z, 70)
+
+
+## What each step of core/quality.gd takes in the same two places.
+func _steps() -> void:
+	if Materials.high_quality or _main.get("quality") == null:
+		return
+	_main.day_night.set_time(16.0)
+	for i in _main.quality.STEPS.size():
+		_main.quality.hold(i)
+		await _shot("step_%s_corner" % _main.quality.STEPS[i]["name"], Vector3(47.5, 2.4, 61), Vector3(66, 4.0, 40), 70)
+		await _shot("step_%s_skyline" % _main.quality.STEPS[i]["name"], Vector3(-220, 60, 90), Vector3(80, 20, 80), 50)
+	_main.quality.hold(_main.quality.TIERS["low"])
 
 
 ## The first dry sand going west from the city's west side.

@@ -149,8 +149,6 @@ func _ready() -> void:
 
 	_stars = Control.new()
 	_stars.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_stars.position += Vector2(-28 - STAR_STEP * 5, 128)
-	_stars.custom_minimum_size = Vector2(STAR_STEP * 5, STAR_STEP)
 	_stars.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_stars.draw.connect(_draw_stars)
 	root.add_child(_stars)
@@ -204,18 +202,15 @@ func _place() -> void:
 	var small := screen.y < SMALL
 	var touched := _touch != null and _touch.visible
 	var margin := 14.0 if small else 26.0
-	var left := margin
-	if OS.has_feature("mobile"):  # (clear of a camera cut into the screen's side)
-		left = maxf(margin, DisplayServer.get_display_safe_area().position.x / get_window().content_scale_factor + 6.0)
 	var width := 128.0 if small else 200.0
 	var top := margin if touched else screen.y - margin - BARS - width
-	var map := Rect2(left, top, width, width)
+	var map := Rect2(margin, top, width, width)
 	if _minimap:
 		_minimap.position = map.position
 		_minimap.size = map.size
 	for k in 3:
 		var bar: ProgressBar = [_health, _energy, _fuel][k]
-		bar.position = Vector2(left + width * 0.1, map.end.y + (35.0 if _way.visible else 9.0) + k * 8.0)
+		bar.position = Vector2(margin + width * 0.1, map.end.y + (35.0 if _way.visible else 9.0) + k * 8.0)
 		bar.size = Vector2(width * 0.8, 5)
 	_way.position = Vector2(map.get_center().x - _way.size.x * 0.5, map.end.y + 3.0)
 	_notice.position = Vector2(map.end.x + 14.0 if touched else margin, margin)
@@ -241,6 +236,11 @@ func _place() -> void:
 	_corner.offset_right = -right
 	_corner.offset_left = -right
 	_corner.offset_top = 12.0 if small else 20.0
+	# (Beside the thumb's button for the phone, not on it.)
+	_stars.offset_right = -right - (64.0 if touched else 2.0)
+	_stars.offset_left = _stars.offset_right - STAR_STEP * 5
+	_stars.offset_top = 88.0 if small else 128.0
+	_stars.offset_bottom = _stars.offset_top + STAR_STEP
 
 
 func _process(delta: float) -> void:
@@ -309,6 +309,15 @@ func add_touch_controls(controls: Control) -> void:
 	_touch = controls
 	_root.add_child(controls)
 	controls.visibility_changed.connect(_place)
+
+
+## Everything stays this far from the window's edges (left, top, right, bottom): a notch,
+## round corners.
+func keep_clear(margins: Vector4) -> void:
+	_root.offset_left = margins.x
+	_root.offset_top = margins.y
+	_root.offset_right = -margins.z
+	_root.offset_bottom = -margins.w
 
 
 ## The phone, in the bottom-right corner.

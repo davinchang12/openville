@@ -603,17 +603,21 @@ these, measured alone.
 
 | | Today | Budget at parity |
 |---|---|---|
-| People awake around you | 24 in the city on every tier, 10 to 12 of them awake where the game starts; each is one draw (1.4), and one more in each shadow map they are in | 60 on High, 30 on Low |
-| Vehicles moving around you | 22 | 40 on High, 20 on Low |
+| People awake around you | 24 in the city (40 to 85 % of them out on the three lowest steps), 10 to 12 of them awake where the game starts; each is one draw (1.4), and one more in each shadow map they are in | 60 on High, 30 on Low |
+| Vehicles moving around you | 22 (40 to 85 % on the three lowest steps) | 40 on High, 20 on Low |
 | Draw calls, the fixed street shots | 1,515 and 2,009 | at most 2,500 |
+| The same on a browser's step, `street` and `street_corner` of `tests/look.gd` | 342 and 1,003 calls, 0.22 and 0.44 million triangles | at most 1,200 calls and 0.5 million triangles |
 | Player's own physics step | about 60 µs on foot | at most 250 µs |
 | A driven car's physics step | about 110 µs | at most 400 µs |
 | Everyone's thinking, per frame (traffic, people, you) | 0.65 ms, with 22 vehicles and 11 people awake | at most 2.0 ms with 40 and 60 |
-| The web build's download | not measured | measured in 1.1, budgeted before radio (4.8) and models (A1) add to it |
+| The web build's first download, compressed | 11.0 MB: engine 10.1, the game 0.9, its script 0.07 (40.8 MB unpacked) | at most 14 MB before you can play; radio (4.8) and models (A1) are fetched after that |
 | Save file | under 1 KB | under 50 KB |
 
-One of these is an honest blank: nobody has yet weighed the web build. The first PR
-that touches it fills it in.
+How much is drawn, and how many are out, follows the device: the steps are the table at
+the top of `core/quality.gd`, and the game moves along it by how long its frames take. The
+web build is weighed by every run of `Web build` (`tools/weigh_web.py`), as it is and
+compressed as a server sends it. The engine is 92 % of it and comes ready made, so what
+is ours to keep small is the game's own part. After the first visit nothing is fetched.
 
 **How the times are taken.** In the game in its window, on the machine it is built on
 (newer and faster than the MacBook Air M1), alone, with a fixed piece of work, the

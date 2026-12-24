@@ -35,6 +35,8 @@ const HighwayTrafficScript := preload("res://core/highway_traffic.gd")
 const BridgeBuilder := preload("res://core/bridge_builder.gd")
 const GasStationsScript := preload("res://core/gas_stations.gd")
 const PierBuilder := preload("res://core/pier_builder.gd")
+const QualityScript := preload("res://core/quality.gd")
+const Screen := preload("res://core/screen.gd")
 const WaterScript := preload("res://core/water.gd")
 const Ways := preload("res://core/ways.gd")
 const Lanes := preload("res://core/lanes.gd")
@@ -62,6 +64,8 @@ var traffic: Node3D
 var minimap: Control
 var jobs: Node
 var touch: Control
+## How much is drawn (core/quality.gd).
+var quality: Node
 var taxi_fares: Node
 ## The way to where you are going (core/route.gd): your waypoint, a job's or a fare's goal.
 var route: Node
@@ -97,6 +101,8 @@ var home: Node3D
 var houses: Array[Node3D] = []
 var _taken_counter := 0
 
+var _sun: DirectionalLight3D
+var _environment: Environment
 var _dynamic_counter := 0
 var _respawn_queue: Array[Dictionary] = []  # {key, spawn, index, time}
 
@@ -234,10 +240,29 @@ func _choose_region() -> String:
 	return String(Content.regions.keys()[0]) if Content.regions.size() > 0 else ""
 
 
-## Lighter settings on phones and in the browser; full settings on desktop.
+## Fits the game to the device: how many frames a second, how much is drawn in each
+## (core/quality.gd, once the world stands), and what of its edges to stay clear of.
 func _apply_device_profile() -> void:
 	var low_end := OS.has_feature("mobile") or OS.has_feature("web")
 	Engine.max_fps = 30 if low_end else 60
+	quality = QualityScript.new()
+	quality.name = "Quality"
+	add_child(quality)
+	ready.connect(_fit_to_device, CONNECT_ONE_SHOT)
+
+
+func _fit_to_device() -> void:
+	if player == null:
+		return  # (no region to play)
+	quality.begin(self, _sun, _environment)
+	_fit_screen()
+	get_tree().root.size_changed.connect(_fit_screen)
+	Screen.first_picture()
+
+
+## Clear of the screen's notch and round corners. (How big text is: the hud's _fit_dots.)
+func _fit_screen() -> void:
+	hud.keep_clear(Screen.margins(get_tree().root))
 
 
 func _setup_environment() -> void:
@@ -271,18 +296,16 @@ func _setup_environment() -> void:
 		env.ssao_enabled = true
 		env.ssao_radius = 1.4
 		env.ssao_intensity = 2.0
+	_environment = env
 	var world_env := WorldEnvironment.new()
 	world_env.environment = env
 	add_child(world_env)
 
 	var sun := DirectionalLight3D.new()
 	sun.name = "Sun"
-	sun.shadow_enabled = high or not (OS.has_feature("mobile") or OS.has_feature("web"))
-	sun.directional_shadow_max_distance = 100.0 if high else 50.0
-	# Everything that throws a shadow is drawn again for each split it reaches: two do.
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_split_1 = 0.2
-	sun.shadow_blur = 1.4
+	sun.shadow_blur = 1.4  # (how far, how sharp and whether at all: core/quality.gd)
+	_sun = sun
 	add_child(sun)
 
 	day_night = DayNightScript.new()
