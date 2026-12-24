@@ -294,7 +294,7 @@ func _driver_hit() -> void:
 	var left := float(who.get("health", 100.0))
 	var part: StringName = hits[0]["part"] if hits.size() == 1 else &""
 	t.check(hits.size() == 1 and hits[0].get("found", false) and left < 100.0 and left > 0.0 and crimes.has("shooting"), "a shot through a window hits who sits behind it (%s, %.0f left, %s)" % [part, left, crimes])
-	for i in 5:
+	for i in 9:
 		if car.became == null:
 			shots.fire(player, Content.weapons["base.pistol"], from, (at - from).normalized(), 0.0, dice)
 	var standing: Node3D = car.became
