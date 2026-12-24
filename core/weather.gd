@@ -64,7 +64,12 @@ func setup(p_day_night: Node, region: Dictionary) -> void:
 	_rain_fx.mesh = drop
 	_rain_fx.emitting = false
 	add_child(_rain_fx)
-	state = scheduled()
+	settle()
+
+
+## The weather as it is once it has settled in, now (another day, another game).
+func settle() -> void:
+	state = forced if forced != "" else scheduled()
 	var look: Array = LOOK[state]
 	_cloud = look[0]
 	_rain = look[1]

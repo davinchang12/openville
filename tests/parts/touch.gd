@@ -5,7 +5,12 @@ extends RefCounted
 const Touch := preload("res://core/touch_controls.gd")
 
 ## Window (dp), as a phone, a small old phone, a tablet and a phone held upright have it.
-const SCREENS := [Vector2(844, 390), Vector2(568, 320), Vector2(1024, 768), Vector2(390, 844), Vector2(1280, 720)]
+const SCREENS := [Vector2(844, 390), Vector2(568, 320), Vector2(1024, 768), Vector2(390, 844), Vector2(360, 800), Vector2(1280, 720)]
+## What the game's systems add to them, as many as could ever be there at once, all but one
+## where another button is already.
+const ADDED: Array[Dictionary] = [{"action": "aim", "icon": "aim", "at": Vector2(-146, -48), "size": 60.0}, {"action": "crouch", "icon": "crouch", "at": Vector2(-60, -144), "size": 52.0},
+	{"action": "reload", "icon": "reload"}, {"action": "ability", "icon": "ability", "at": Vector2(-300, -60), "size": 52.0}]
+
 
 
 func run(t: Node) -> void:
@@ -14,6 +19,8 @@ func run(t: Node) -> void:
 	t.get_tree().root.size = Vector2i(1280, 720)
 	await t._input_frames()
 	await _on_foot(t, world)
+	await _in_the_hand(t, world)
+	await _in_the_sea(t, world)
 	await _at_the_wheel(t, world)
 
 
@@ -23,17 +30,23 @@ func _layout(t: Node) -> void:
 		var smallest := INF
 		var clear := true
 		for wheel in [false, true]:
-			var rects: Array[Rect2] = []
+			var asked: Array[Dictionary] = []
 			for button: Dictionary in Touch.BUTTONS:
 				var now: Dictionary = button.get("wheel", {}) if wheel else button
 				if not now.is_empty():
-					rects.append(Touch.rect_of(now, screen, dp))
+					asked.append(now)
+			var all := Rect2(Vector2.ZERO, screen)
+			for k in asked.size():
+				clear = clear and Touch.arrange(asked, all, dp)[k] == Touch.rect_of(asked[k], all, dp)
+			asked.append_array(ADDED)
+			var rects := Touch.arrange(asked, all, dp).filter(func(r: Rect2) -> bool: return r.size.x > 0.0)
+			clear = clear and rects.size() == Touch.MOST + 1
 			for i in rects.size():
 				smallest = minf(smallest, rects[i].size.x)
 				clear = clear and Rect2(Vector2.ZERO, screen).encloses(rects[i])
 				for j in i:
 					clear = clear and rects[i].get_center().distance_to(rects[j].get_center()) > (rects[i].size.x + rects[j].size.x) * 0.5
-		t.check(clear and smallest >= 44.0, "on a screen of %d by %d dp every button is on it, apart from the others and no smaller than a finger (%.0f dp)" % [screen.x, screen.y, smallest])
+		t.check(clear and smallest >= 44.0, "on a screen of %d by %d dp every button is on it where it should be, what the game's systems add beside them, all apart and no smaller than a finger (%.0f dp)" % [screen.x, screen.y, smallest])
 
 
 func _index(touch: Control, action: String) -> int:
@@ -80,6 +93,40 @@ func _on_foot(t: Node, world: Node) -> void:
 	touch.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
 	await t._input_frames()
 	t.check(not Input.is_action_pressed("move_forward") and not Input.is_action_pressed("run"), "a call comes in: nobody walks on by themselves")
+
+
+## A gun makes the button that punches the one that fires, in the same place.
+func _in_the_hand(t: Node, world: Node) -> void:
+	var touch: Control = world.touch
+	world.player.global_position = Vector3(0, 0, 26)  # (nobody within a fist's reach)
+	await t.frames(10)
+	var armed := [false]
+	var punch := _index(touch, "attack")
+	var place: Rect2 = touch._button_rect(punch)
+	touch.buttons.append({"action": "attack", "icon": "fire", "size": 60.0, "hold": true, "when": func() -> bool: return armed[0]})
+	var fire: int = touch.buttons.size() - 1
+	var before: bool = touch._shown(punch) and not touch._shown(fire)
+	armed[0] = true
+	t.check(before and touch._shown(fire) and not touch._shown(punch) and touch._button_rect(fire) == place, "a second button for the same action takes the first one's place while it is there")
+	await _finger(t, 2, place.get_center(), true)
+	var held := Input.is_action_pressed("attack")
+	await _finger(t, 2, place.get_center(), false)
+	t.check(held and not Input.is_action_pressed("attack"), "and works in its own way: held for as long as the finger is down")
+	touch.buttons.pop_back()
+
+
+func _in_the_sea(t: Node, world: Node) -> void:
+	var touch: Control = world.touch
+	var player: CharacterBody3D = world.player
+	var ashore := player.global_position
+	var at := Vector3(world.world_gen.city_rect.end.x, 0.0, 60.0)
+	while world.water.over_ground(at.x, at.z) < 3.0:
+		at.x += 5.0
+	player.global_position = at
+	await t.frames(60)
+	t.check(player.swimming and touch._icon(_index(touch, "run")) == "swim" and not touch._shown(_index(touch, "jump")) and not touch._shown(_index(touch, "attack")), "in the sea the button that runs is for swimming, and there is none to jump or punch")
+	player.global_position = ashore
+	await t.frames(30)
 
 
 func _at_the_wheel(t: Node, world: Node) -> void:
