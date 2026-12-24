@@ -18,7 +18,7 @@ const STEP := 5.0
 const GATES := {"car": 150.0, "motorbike": 150.0, "bicycle": 160.0, "boat": 120.0, "foot": 90.0, "swim": 28.0}
 ## How often the line is drawn smooth: a street's corner is cut as a driver cuts it, a way
 ## over open country has none.
-const SMOOTH := {"streets": 3, "country": 12, "water": 14, "straight": 3}
+const SMOOTH := {"streets": 1, "country": 12, "water": 14, "straight": 3}
 ## The squares open country is looked at in (m), what of it can be crossed, and what going
 ## up or down costs on the way (in flat metres, for each metre in a hundred).
 const SQUARE := 24.0
@@ -27,6 +27,8 @@ const STEEPEST := 0.42
 const SLOPE_COSTS := 9.0
 const WOOD_COSTS := 2.5  # (between trees: they go round a wood where they can)
 const DRY := 1.2
+## Nobody goes faster where there is no road (m/s).
+const OVER_LAND := 18.0
 const DEEP := 2.2
 ## How far to the left and to the right of the line there is room for someone passing (m).
 ## In a street the line keeps to its own side, and the other side is there too, unless
@@ -34,7 +36,7 @@ const DEEP := 2.2
 const ROADSIDE := Vector2(-6.2, 1.6)
 ## In a bend, and so far out of it, as good as none: its kerb is close on one side, and on the
 ## other are those who come the other way (m).
-const IN_BENDS := Vector2(-1.2, 0.8)
+const IN_BENDS := Vector2(-1.0, 0.3)
 const OUT_OF_BENDS := 12.0
 ## From the middle of a car to its side, and a hand's breadth (m).
 const HALF_CAR := 1.2
@@ -196,7 +198,12 @@ func paces(holds: float, turns: float, brakes: float, top: float) -> PackedFloat
 		var before := _point(k) - _point(k - 2)
 		var after := _point(k + 2) - _point(k)
 		var bend := absf(Vector2(before.x, before.z).angle_to(Vector2(after.x, after.z))) / (step * 2.0)
-		out[k] = top if bend < 0.0005 else minf(top, minf(sqrt(holds / bend), turns / bend))
+		var most := top
+		var grips := holds
+		if leg_at(k * step)["way"] == "country":
+			most = minf(top, OVER_LAND)
+			grips = holds * 0.7
+		out[k] = most if bend < 0.0005 else minf(most, minf(sqrt(grips / bend), turns / bend))
 	for again in (2 if closed else 1):
 		for k in range(count - 2, -1, -1):
 			out[k] = minf(out[k], sqrt(out[k + 1] * out[k + 1] + 2.0 * brakes * step))

@@ -204,8 +204,8 @@ func _bank(at: Vector3, long: float, wide: float, high: float, turn: float) -> v
 ## Over the benches: posts, a beam, and a roof that rises towards the targets in one curve.
 func _roof() -> void:
 	var wide := LANE * 5.0 + 1.6
-	for k in 4:
-		var x := lerpf(-wide * 0.5 + 0.3, wide * 0.5 - 0.3, k / 3.0)
+	for k in 6:
+		var x := (k - 2.5) * LANE  # (between the lanes, out of everybody's sight)
 		_yard.pole(Vector3(x, 0, LINE + 4.6), Vector3(x, 2.75, LINE + 4.6), 0.16, Color("5b4433"), "wood")
 		_yard.pole(Vector3(x, 0, LINE - 1.0), Vector3(x, 3.35, LINE - 1.0), 0.16, Color("5b4433"), "wood")
 		_yard.solid(Vector3(0.2, 2.8, 0.2), Vector3(x, 1.4, LINE + 4.6))
@@ -375,7 +375,9 @@ static func what_comes(course: Dictionary) -> Array[Dictionary]:
 		# (Harder as it goes: further off, and not up for as long.)
 		var late := float(k) / maxi(1, many - 1)
 		var metres := lerpf(float(far[0]), float(far[1]), clampf(late * 0.7 + dice.randf() * 0.4, 0.0, 1.0))
-		var one := {"at": at, "stays": lerpf(float(stays[0]), float(stays[1]), late), "kind": String(kinds[k % kinds.size()]), "far": metres, "x": dice.randf_range(-1.0, 1.0) * minf(9.0, 2.0 + metres * 0.22), "from": 1.0 if dice.randf() < 0.5 else -1.0}
+		# (In front of the lane, all of them: from the bench there are the boards to either side.)
+		var aside := _lane_x(course) * (1.0 - metres / 70.0) + dice.randf_range(-1.0, 1.0) * (0.4 + metres * 0.12)
+		var one := {"at": at, "stays": lerpf(float(stays[0]), float(stays[1]), late), "kind": String(kinds[k % kinds.size()]), "far": metres, "x": clampf(aside, -10.0, 10.0), "from": 1.0 if dice.randf() < 0.5 else -1.0}
 		out.append(one)
 		# (Now and then two at once.)
 		at += float(course["every"]) * (0.25 if k % 5 == 3 else 1.1)

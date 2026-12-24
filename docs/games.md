@@ -35,7 +35,7 @@ Add `"offset": [right, up, out]` or `"turn"` (degrees) to any of them.
 | `lends` | what you are given if you come without one |
 | `laps`, `legs` | each leg says what it is done `by` (`car`, `motorbike`, `bicycle`, `boat`, `foot`, `swim`), which `way` it finds its line (`streets`, `country`, `water`, `straight`) and the places it goes `through`. A triathlon is three legs |
 | `rivals` | one to five. `nerve` (0.5 to 1) is how close to the limit they drive and how seldom they get a bend wrong |
-| `police` | true: a patrol that sees it minds |
+| `police` | true: a patrol that sees it minds, and some of the traffic is still out. Without it the course is closed: no traffic comes onto the streets while it lasts |
 
 The gates are set along the line by the game. Where the first and the last place are the
 same, it is a circuit.
@@ -64,7 +64,7 @@ phone's camera; the game paints it). `each` is paid for every one, `reward` for 
 ## `jumps/`
 
 A ramp: `size` is how wide, long and high, `needs` how many metres count as made. Leave
-flat ground beyond it.
+flat ground beyond it; the game keeps trees and bushes off the run-up and the landing.
 
 ## Rewards
 

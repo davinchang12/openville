@@ -137,8 +137,10 @@ func _round(range_: Node3D, id: String, well: bool) -> Array:
 				var aside := angle_difference(atan2(-sight[1].x, -sight[1].z), atan2(-to.x, -to.z))
 				var up := asin(to.y) - asin(sight[1].y)
 				_rig.turn(-Vector2(aside, up) * 0.35 - goes)
-				held = held + 1 if sight[1].angle_to(to) < 0.07 / far and gunplay.steady > 0.9 else 0
-				gunplay.pull(held > 2 and steps % 2 == 0)
+				held = held + 1 if sight[1].angle_to(to) < 0.07 / far and gunplay.steady > 0.98 and gunplay.weapon().bloom < 0.4 else 0
+				gunplay.pull(held > 1)
+			else:
+				gunplay.pull(false)
 			if gunplay.weapon() and gunplay.weapon().loaded == 0:
 				gunplay.reload()
 		await _t.frames(1)

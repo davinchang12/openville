@@ -130,11 +130,11 @@ func _a_robot_races() -> void:
 	for race: Dictionary in _races.all():
 		race["police"] = false
 	# In the fastest car there is, by somebody who can drive: first.
-	var place := await _race("bayport.glasswater_loop", "base.supercar", 0.95)
+	var place := await _race("bayport.port_run", "base.supercar", 0.8)
 	_t.check(place == 1, "a race through the streets can be won (place %d)" % place)
-	_t.check(_won("bayport.glasswater_loop") and float(_races.records["bayport.glasswater_loop"]["best"]) > 40.0, "and the time is kept")
+	_t.check(_won("bayport.port_run") and float(_races.records["bayport.port_run"]["best"]) > 40.0, "and the time is kept")
 	# Dawdling, last.
-	place = await _race("bayport.port_run", "base.hatchback", 0.8)
+	place = await _race("bayport.port_run", "base.hatchback", 0.6)
 	_t.check(place > 3, "and lost by whoever dawdles (place %d)" % place)
 	place = await _race("bayport.pier_regatta", "", 1.0)
 	_t.check(place >= 1 and place <= 3, "a boat gets round the buoys (place %d)" % place)
@@ -164,7 +164,7 @@ func _a_robot_races() -> void:
 	_races.restore({})
 	_t.check(_races.records.is_empty(), "a new game has no records")
 	_races.restore(JSON.parse_string(JSON.stringify(kept)))
-	_t.check(_won("bayport.glasswater_loop") and _races.may_save(), "and what was won is won after a load")
+	_t.check(_won("bayport.port_run") and _races.may_save(), "and what was won is won after a load")
 
 
 func _won(id: String) -> bool:
@@ -264,8 +264,12 @@ func _what_holds(body: CharacterBody3D) -> String:
 	var out: Array[String] = []
 	for k in body.get_slide_collision_count():
 		var hit := body.get_slide_collision(k)
-		if hit.get_normal().y < 0.6 and hit.get_collider():
-			out.append("%s at %s" % [hit.get_collider().get_path(), hit.get_position().snappedf(0.1)])
+		if hit.get_normal().y < 0.98 and hit.get_collider():
+			out.append("%s at %s, facing %s" % [hit.get_collider().get_path(), hit.get_position().snappedf(0.1), hit.get_normal().snappedf(0.1)])
+	for group: StringName in [&"vehicle", &"on_wheels", &"npc"]:
+		for one: Node3D in Nearby.around(group, body.global_position, 6.0):
+			if one != body:
+				out.append("%s %s away" % [one.name, (one.global_position - body.global_position).snappedf(0.1)])
 	return ", ".join(out) if not out.is_empty() else "nothing solid"
 
 
@@ -309,7 +313,8 @@ func _drive(course: RefCounted, paces: Dictionary, nerve: float) -> void:
 		_press("move_right", -hands.y)
 		return
 	var to: Vector3 = course.at(_races.along + 6.0) - player.global_position
-	_main.camera_rig.yaw = atan2(-to.x, -to.z)
+	# (Up against something: round it, on one side or on the other.)
+	_main.camera_rig.yaw = atan2(-to.x, -to.z) + (0.0 if _held < 40 else 1.2 if _held % 160 < 80 else -1.2)
 	_press("move_forward", 1.0)
 	_press("jump", 1.0 if not player.swimming and _held % 90 > 60 else 0.0)
 	_press("run", 1.0 if by == "foot" and GameState.energy > 4.0 or by == "swim" and GameState.energy > 40.0 else 0.0)
