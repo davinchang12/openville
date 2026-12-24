@@ -3265,8 +3265,13 @@ func _run() -> void:
 	wanted.spotted()
 	wanted.last_seen = player.global_position
 	var wettest := 0.0
+	print("DBG loop starts, now %.2f" % wanted._now)
 	for i in 480:
 		await get_tree().physics_frame
+		if not is_instance_valid(officer):
+			print("DBG OFFICER GONE at step %d, now %.2f stars %d" % [i, wanted._now, wanted.stars])
+			get_tree().quit(3)
+			return
 		wettest = maxf(wettest, the_sea.over_ground(officer.global_position.x, officer.global_position.z))
 	var short_of_you := _flat_distance(officer.global_position, player.global_position)
 	check(player.swimming and wanted.stars == 1 and wanted.seen and wettest <= officer.WADE_DEPTH + 0.05 and _flat_distance(officer.global_position, edge_shore) < 4.0, "an officer chases you to the water's edge and stops there (in %.2f m of water at most, %.1f m short of you)" % [wettest, short_of_you])

@@ -43,6 +43,18 @@ jobs:
           ./godot --headless --path . --import 2>&1 | grep -E "SCRIPT ERROR|Parse Error|ERROR: Failed to load script" -A3 | head -60 || true
       - run: timeout 900 ./godot --headless --path . res://tests/parts.tscn -- --part=${{ matrix.part }} 2>&1 | head -c 400000
         shell: bash -o pipefail {0}
+  long:
+    needs: plan
+    strategy: {fail-fast: false, matrix: {n: [1, 2, 3, 4, 5, 6]}}
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          curl -sSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          unzip -q godot.zip && mv "Godot_v${GODOT_VERSION}_linux.x86_64" godot
+      - run: timeout 280 ./godot --headless --fixed-fps 60 --path . res://tests/test_runner.tscn -- --no-clock 2>&1 | head -c 900000
+        shell: bash -o pipefail {0}
   look:
     needs: plan
     if: needs.plan.outputs.look != '[]'

@@ -721,6 +721,7 @@ func treated() -> void:
 func taken_away() -> void:
 	needed = false
 	if backup or passing:
+		print("DBG gone ", role, " ", state, " ", global_position)
 		queue_free()
 		return
 	hurt_badly = false
@@ -1218,6 +1219,7 @@ func _on_duty(delta: float) -> bool:
 	if state == "chase":
 		_back_to_walking()
 	if backup and not _near_camera(SLEEP_DISTANCE):
+		print("DBG gone ", role, " ", state, " ", global_position)
 		queue_free()
 		return true
 	return false
@@ -1336,6 +1338,7 @@ func _sits_out(delta: float) -> bool:
 ## in a town stays there.)
 func _out_of_sight(camera: Camera3D) -> void:
 	if backup:
+		print("DBG gone ", role, " ", state, " ", global_position)
 		queue_free()
 		return
 	if not _own_round.is_empty() or camera.global_position.distance_to(_ring[_index]) < SLEEP_DISTANCE:
