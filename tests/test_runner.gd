@@ -4375,14 +4375,24 @@ func _run() -> void:
 		check(home.open >= 1.0 and home._shape.disabled, "walk up to it and it rolls up (%.2f up)" % home.open)
 		_main.camera_rig.yaw = atan2(-hx.basis.z.x, -hx.basis.z.z)
 		await frames(5)
+		# (The car the motel night left in the garage, above, is a long one or a short one:
+		# it is not in your way here.)
+		var hm_parked: Node3D = _main._find_by_key(taken_key) if taken_key != "" else null
+		var hm_solid: int = hm_parked.collision_layer if hm_parked else 0
+		if hm_parked:
+			hm_parked.collision_layer = 0
 		Input.action_press("move_forward")
-		await frames(120)
+		for i in 120:
+			await get_tree().physics_frame
+			if (hx.affine_inverse() * player.global_position).z > 1.5:
+				break
 		Input.action_release("move_forward")
 		await frames(10)
 		var hm_in: Vector3 = hx.affine_inverse() * player.global_position
-		# (As far as the car the motel night left in the garage, above.)
 		check(hm_in.z > 0.6 and hm_in.z < StreetKitScript.HOME_GARAGE_DEPTH, "and you walk in off the street, into the garage (%.1f m in)" % hm_in.z)
 		player.global_position = at_home.call(-12.0, -1.5)
+		if hm_parked:
+			hm_parked.collision_layer = hm_solid
 		await frames(120)
 		check(home.shut() and not home._shape.disabled, "walk off and it comes down behind you")
 
