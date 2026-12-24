@@ -18,7 +18,23 @@ var hijab := false
 ## A cap's colour (set before the body is built): they are in uniform. "" for none.
 var cap := ""
 
-var pose := "stand"  # stand, sit, down, prone, thrown, ride, swim
+## What they are doing with their body. Some hold still ("sit", "ride", "down", "prone",
+## "thrown"), "swim" has a call of its own, and the rest go on in `animate`: "stand", "crouch",
+## the ones in STILL, and those of Motion.UPPER, in which only the arms have something to
+## do and the legs stand, walk or run under them (`has_pose` knows them all).
+var pose := "stand"
+## Crouched, whatever the arms do ("crouch" is this with the arms as they hang).
+var low := false:
+	set(value):
+		if value == low:
+			return
+		low = value
+		set_pose(pose)
+## How far up they aim (radians, down is negative), in the poses that aim.
+var aim_pitch := 0.0
+## Which way they walk, seen from where they face (radians, to the left; PI is backwards):
+## the hips and the legs turn that way and the shoulders stay.
+var heading := 0.0
 ## Arms held forward, holding something in front of the chest.
 var carrying := false:
 	set(value):
@@ -32,14 +48,12 @@ var phoning := false:
 		if value == phoning:
 			return
 		phoning = value
-		if _phone == null and _pelvis:
-			_phone = _telephone()
-		if _phone:
-			_phone.visible = value
 		set_pose(pose)
 
 ## People are small: past this distance they are a pixel or two, so skip drawing them.
 const VISIBLE_UP_TO := 160.0
+## The poses in which a body stays where it is, but moves (Motion.standing).
+const STILL := {"lean": Motion.LEANING, "kneel": Motion.KNEELING, "dance": Motion.DANCING}
 ## The height of the hips in a pose that is not standing (m), and how far the body is
 ## tipped over (degrees: 90 on the back, -90 on the face).
 const LOW := {"sit": 0.47, "ride": 0.86, "down": 0.14, "prone": 0.14}
@@ -56,6 +70,12 @@ const FAR := [28.0, 50.0]
 const PUNCH_OUT := 0.08
 const PUNCH_BACK := 0.18
 const PUNCHING := [Vector3(1.55, 0.1, 0.0), Vector3(0.12, 0.0, 0.0)]  # the arm, the forearm
+## What a pose has them hold: a broom from hand to hand, its handle along -Z from the
+## upper one, and a phone held up on its side.
+const BROOM := {"parts": [
+	{"type": "cylinder", "size": [0.026, 1.42, 0.026], "rot": [90, 0, 0], "offset": [0, 0, -0.55], "color": "wood", "material": "wood"},
+	{"type": "rounded", "size": [0.30, 0.045, 0.06], "radius": 0.02, "offset": [0, 0, -1.27], "color": "dark", "material": "plastic"},
+	{"type": "rounded", "size": [0.29, 0.035, 0.12], "radius": 0.012, "offset": [0, 0, -1.35], "color": "mustard", "material": "plastic"}]}
 const HOLDING := [Vector3(0.21, 0.0, -0.10), Vector3(1.06, 0.0, 0.0)]
 
 const HAIR_COLORS := [Color("1a1410"), Color("241a14"), Color("3a2619"), Color("5a3a22"), Color("15110f"), Color("77736e")]
@@ -96,6 +116,11 @@ var _lap_from := 1.0
 var _lap_to := 1.0
 var _punch := 0.0
 var _phone: BoneAttachment3D
+var _broom: Node3D
+var _camera_phone: BoneAttachment3D
+## Where in a gesture they are (0 to 1), and how far the hips have turned to `heading`.
+var _moment := 0.0
+var _aside := 0.0
 ## How far the body has tipped from treading water (0, upright) to a crawl (1, lying
 ## along the surface).
 var _stroke := 0.0
@@ -134,6 +159,7 @@ func _ready() -> void:
 	_size = (0.915 if woman else 0.972) + _own(3, 8) * 0.0095
 	_idle = _own(4, 97) / 97.0
 	_phase = _own(5, 97) / 97.0
+	_moment = _own(14, 97) / 97.0
 
 	var legs := "trousers"
 	var sleeves := "short"
@@ -199,13 +225,29 @@ func _ready() -> void:
 	var clipped := 0.0 if hijab or head in ["bob", "long"] else 0.45 if woman and not uniform else 1.0
 	_paint.set_shader_parameter(&"looks", Vector4(style, beard, 1.0 if woman else 0.25, clipped))
 
-	if phoning:
-		_phone = _telephone()
 	set_process(false)
 	set_pose(pose)
 
 
+static func has_pose(p_pose: String) -> bool:
+	return Motion.HELD.has(p_pose) or Motion.UPPER.has(p_pose) or STILL.has(p_pose) or p_pose in ["stand", "crouch", "swim"]
+
+
+## Someone whose legs `animate` moves: not lying, sitting or swimming.
+func _on_their_feet() -> bool:
+	return not Motion.HELD.has(pose) and pose != "swim"
+
+
+## How they are with their legs at rest.
+func _at_rest() -> Motion.Gait:
+	if STILL.has(pose):
+		return Motion.standing(STILL[pose])
+	return Motion.standing(Motion.CROUCHED) if low or pose == "crouch" else _stand
+
+
 func set_pose(p_pose: String) -> void:
+	# (Raising the arms or getting low, they walk on: the legs keep their step.)
+	var walks_on := _on_their_feet() and pose != p_pose
 	pose = p_pose
 	if _pelvis == null:
 		return
@@ -215,18 +257,21 @@ func set_pose(p_pose: String) -> void:
 	_hips_from = _pelvis.get_bone_pose_position(Body.HIPS)
 	_lie_from = Vector2(_pelvis.rotation.x, _pelvis.position.y)
 	_lap_from = _lap_to
-	_lap_to = Motion.LAP.get(pose, 1.0)
+	_lap_to = Motion.LAP.get("crouch" if low else pose, 1.0)
 	if Motion.HELD.has(pose):
 		_to = Motion.held(pose).duplicate()
 		_hips_to = Vector3.ZERO
 	else:
 		var at := int(_idle * Motion.KEPT)
-		_to = _stand.turns.slice(at * Body.BONES, (at + 1) * Body.BONES)
-		_hips_to = _stand.hips[at]
+		var still := _at_rest()
+		_to = still.turns.slice(at * Body.BONES, (at + 1) * Body.BONES)
+		_hips_to = still.hips[at]
 	_lie_to = Vector2(deg_to_rad(TIPPED.get(pose, 0.0)), LOW.get(pose, Body.HIP_HEIGHT * _size))
+	_take_in_hand()
 	_hold()
 	_punch = 0.0
-	_pace = 0.0
+	if not walks_on or not _on_their_feet():
+		_pace = 0.0
 	_stroke = 0.0  # upright, treading water, until swim() says otherwise
 	_blend = 0.0
 	_change = GET_UP if absf(_lie_from.x) > 1.0 and _lie_to.x == 0.0 else CHANGE
@@ -242,12 +287,13 @@ func settle() -> void:
 	_show()
 
 
-## The arms round something held in front of the chest, or a hand at the ear.
+## The arms as the pose has them, a hand at the ear, or both round something held in front
+## of the chest.
 func _hold() -> void:
-	if phoning:
-		var arm := Motion.at_the_ear()
-		_to[Body.ARM_R] = arm[0]
-		_to[Body.FORE_R] = arm[1]
+	if Motion.UPPER.has(pose):
+		_raise(Motion.upper(pose))
+	elif phoning:
+		_raise(Motion.upper("phone"))
 	if not carrying:
 		return
 	for i in 2:
@@ -257,18 +303,72 @@ func _hold() -> void:
 			_to[Body.ARM_L + part * 2 + i] = Quaternion.from_euler(Vector3(turn.x, 0.0, turn.z * side))
 
 
+func _raise(how: Motion.Upper) -> void:
+	var at := _moment * how.rows.size()
+	var one: Array[Quaternion] = how.rows[int(at) % how.rows.size()]
+	var two: Array[Quaternion] = how.rows[(int(at) + 1) % how.rows.size()]
+	var share := at - floorf(at)
+	var up := aim_pitch if how.aims else 0.0
+	var chest := _to[Body.HIPS] * _to[Body.SPINE]
+	if how.chest:
+		# The back takes some of the way up or down, the arms the rest.
+		chest = Quaternion(Vector3.RIGHT, up * 0.3) * one[0].slerp(two[0], share)
+		_to[Body.SPINE] = _to[Body.HIPS].inverse() * chest
+		_to[Body.HEAD] = chest.inverse() * Quaternion(Vector3.RIGHT, up * 0.8) * one[1].slerp(two[1], share)
+	var lift := Quaternion(chest.inverse() * Vector3.RIGHT, up * 0.7)
+	for i in 2:
+		if how.arms[i]:
+			_to[Body.ARM_L + i] = lift * one[2 + i].slerp(two[2 + i], share)
+			_to[Body.FORE_L + i] = one[4 + i].slerp(two[4 + i], share)
+
+
+## Shows what the pose has them hold, made the first time.
+func _take_in_hand() -> void:
+	var calls := phoning or pose == "phone"
+	if calls and _phone == null:
+		_phone = _telephone()
+	if _phone:
+		_phone.visible = calls
+	if pose == "film" and _camera_phone == null:
+		_camera_phone = BoneAttachment3D.new()
+		_camera_phone.bone_name = Body.NAMES[Body.SPINE]
+		_pelvis.add_child(_camera_phone)
+		# (Between the palms as Motion.UPPER has them, seen from the waist.)
+		_camera_phone.add_child(_phone_mesh(Transform3D(Basis.from_scale(Vector3(0.15, 0.072, 0.011)), Vector3(0.0, 0.525, -0.395))))
+	if _camera_phone:
+		_camera_phone.visible = pose == "film"
+	if pose == "sweep" and _broom == null:
+		_broom = Content.build_model(BROOM)
+		_pelvis.add_child(_broom)
+	if _broom:
+		_broom.visible = pose == "sweep"
+
+
+func _place_broom() -> void:
+	if pose != "sweep":
+		return
+	var palm := Vector3(0, -Motion.PALM, 0)
+	var upper := _pelvis.get_bone_global_pose(Body.FORE_R) * palm
+	var lower := _pelvis.get_bone_global_pose(Body.FORE_L) * palm
+	_broom.transform = Transform3D(Basis.looking_at(lower - upper, Vector3.FORWARD), upper)
+
+
+func _phone_mesh(at: Transform3D) -> MeshInstance3D:
+	var phone := MeshInstance3D.new()
+	phone.mesh = Content.unit_mesh("box")
+	phone.material_override = Content.material("dark", "plastic")
+	phone.transform = at
+	phone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	phone.visibility_range_end = 40.0
+	return phone
+
+
 ## In the palm of the right hand.
 func _telephone() -> BoneAttachment3D:
 	var hand := BoneAttachment3D.new()
 	hand.bone_name = Body.NAMES[Body.FORE_R]
 	_pelvis.add_child(hand)
-	var phone := MeshInstance3D.new()
-	phone.mesh = Content.unit_mesh("box")
-	phone.material_override = Content.material("dark", "plastic")
-	phone.transform = Transform3D(Basis.from_scale(Vector3(0.011, 0.15, 0.072)), Vector3(-0.028, -Motion.PALM - 0.01, -0.012))
-	phone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	phone.visibility_range_end = 40.0
-	hand.add_child(phone)
+	hand.add_child(_phone_mesh(Transform3D(Basis.from_scale(Vector3(0.011, 0.15, 0.072)), Vector3(-0.028, -Motion.PALM - 0.01, -0.012))))
 	return hand
 
 
@@ -282,6 +382,7 @@ func _show() -> void:
 		_pelvis.position.y = _lie_to.y
 		_lay_lap(_lap_to)
 		_lap_from = _lap_to
+		_place_broom()
 		return
 	var share := smoothstep(0.0, 1.0, _blend)
 	for bone in Body.BONES:
@@ -290,6 +391,7 @@ func _show() -> void:
 	_pelvis.rotation.x = lerpf(_lie_from.x, _lie_to.x, share)
 	_pelvis.position.y = lerpf(_lie_from.y, _lie_to.y, share)
 	_lay_lap(lerpf(_lap_from, _lap_to, share))
+	_place_broom()
 
 
 func _lay_lap(flat: float) -> void:
@@ -326,7 +428,7 @@ func punch() -> void:
 
 ## speed in m/s. Call every frame.
 func animate(speed: float, delta: float) -> void:
-	if pose != "stand" or _pelvis == null:
+	if _pelvis == null or not _on_their_feet():
 		return
 	_since += delta
 	_frame += 1
@@ -341,7 +443,16 @@ func animate(speed: float, delta: float) -> void:
 		var far := camera.global_position.distance_to(global_position) if camera else 0.0
 		_every = 1 if far < FAR[0] else (2 if far < FAR[1] else 3)
 	_pace = move_toward(_pace, speed, PICK_UP * delta)
-	var free := _blend >= 1.0 and _punch <= 0.0 and not carrying and not phoning
+	# Backwards the legs go through their steps the other way round.
+	var back := absf(heading) > PI * 0.5 + 0.1
+	var aside := (heading - signf(heading) * PI if back else heading) if speed > 0.0 else 0.0
+	_aside = move_toward(_aside, aside, delta * 9.0)
+	var way := -1.0 if back else 1.0
+	var acts := Motion.UPPER.has(pose)
+	if acts and Motion.upper(pose).seconds > 0.0:
+		_moment = fmod(_moment + delta / Motion.upper(pose).seconds, 1.0)
+	var free := _blend >= 1.0 and _punch <= 0.0 and not carrying and not phoning and not acts and _aside == 0.0
+	var crouched := low or pose == "crouch"
 
 	# Keeping to a speed, as nearly everyone does nearly always: one table.
 	var one: Motion.Gait
@@ -350,10 +461,11 @@ func animate(speed: float, delta: float) -> void:
 	var step := 0
 	var share := 0.0
 	if _pace == speed and speed >= Motion.SPEEDS[0]:
-		if _gait_for != speed:
-			_gait = Motion.steady(speed)
-			_gait_for = speed
-		_phase = fmod(_phase + speed * delta / (_gait.cycle * _size), 1.0)
+		var key := speed + (100.0 if crouched else 0.0)
+		if _gait_for != key:
+			_gait = Motion.steady(speed, crouched)
+			_gait_for = key
+		_phase = fposmod(_phase + way * speed * delta / (_gait.cycle * _size), 1.0)
 		step = int(_phase * Motion.KEPT)
 		if free:
 			var turns := _gait.turns
@@ -367,13 +479,13 @@ func animate(speed: float, delta: float) -> void:
 		at = step
 	else:
 		# Between two: standing and the slowest walk, or two speeds.
-		one = _stand
+		one = _at_rest()
 		two = one
-		_idle = fmod(_idle + delta / Motion.STANDING_SECONDS, 1.0)
+		_idle = fmod(_idle + delta / one.seconds, 1.0)
 		at = int(_idle * Motion.KEPT)
 		step = at
 		if _pace > 0.01:
-			var gaits := Motion.gaits()
+			var gaits := Motion.gaits(crouched)
 			var i := 0
 			while i < Motion.SPEEDS.size() - 1 and _pace > Motion.SPEEDS[i]:
 				i += 1
@@ -386,7 +498,7 @@ func animate(speed: float, delta: float) -> void:
 				one = gaits[i - 1]
 				share = minf(1.0, (_pace - Motion.SPEEDS[i - 1]) / (Motion.SPEEDS[i] - Motion.SPEEDS[i - 1]))
 				cycle = lerpf(one.cycle, cycle, share)
-			_phase = fmod(_phase + _pace * delta / (cycle * _size), 1.0)
+			_phase = fposmod(_phase + way * _pace * delta / (cycle * _size), 1.0)
 			step = int(_phase * Motion.KEPT)
 			if i > 0:
 				at = step
@@ -403,6 +515,13 @@ func animate(speed: float, delta: float) -> void:
 	var faster := two.turns
 	for bone in Body.BONES:
 		_to[bone] = slower[from + bone].slerp(faster[to + bone], share)
+	if _aside != 0.0:
+		# The hips go most of the way round to it, the back brings the shoulders home.
+		var turn := Quaternion(Vector3.UP, _aside * 0.8)
+		var chest := _to[Body.HIPS] * _to[Body.SPINE]
+		_to[Body.HIPS] = turn * _to[Body.HIPS]
+		_hips_to = turn * _hips_to
+		_to[Body.SPINE] = _to[Body.HIPS].inverse() * chest
 	_hold()
 	_show()
 
