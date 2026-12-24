@@ -66,7 +66,7 @@ func _yards() -> void:
 					wrong.append("%s is not level (%.1f m)" % [id, gen.height(at.x, at.z) - yard["center"].y])
 				if gen.road_distance(at.x, at.z) < 4.5:
 					wrong.append("%s lies on a road" % id)
-	t.check(wrong.is_empty(), "every yard the region asks for has its place, level and off the road (%s)" % ["; ".join(wrong) if not wrong.is_empty() else ", ".join(asked.keys())])
+	t.check(wrong.is_empty(), "every yard the region asks for has its place, level and off the road (%s)" % ["; ".join(wrong) if not wrong.is_empty() else ", ".join(asked.keys().map(func(id: String) -> String: return "%s at %s" % [id, gen.roads.yards[id]["center"].round()]))])
 
 
 # --- The paint shop -------------------------------------------------------------------------

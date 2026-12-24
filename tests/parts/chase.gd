@@ -570,6 +570,7 @@ func _five_stars() -> void:
 ## time (it is told the seconds so far). You got away if no arrest came first.
 func _get_away(stars: int, how: String, most: float, flee: Callable) -> void:
 	wanted._backup_check = 0.0
+	main._cop_rng.seed = 911
 	response.set_process(true)
 	_wanted_for(stars)
 	var came := {"officers": 0, "cars": 0, "vans": 0, "helicopters": 0, "roadblocks": 0}
@@ -597,7 +598,7 @@ func _lost_on_foot() -> void:
 	await _afresh(Vector3(2.5, 0.1, 40), PI, false)
 	var cop: Node3D = main.spawn_cop_at(Vector3(2.5, 0.1, 22))
 	cop.look_at(cop.global_position + Vector3.BACK, Vector3.UP)
-	var path: Array[Vector3] = [Vector3(1.0, 0, 52.5), Vector3(51.5, 0, 53.5), Vector3(52.5, 0, 104), Vector3(103, 0, 104.5), Vector3(104, 0, 60)]
+	var path: Array[Vector3] = [Vector3(1.0, 0, 52.5), Vector3(51.5, 0, 53.5), Vector3(52.5, 0, 104), Vector3(103, 0, 104.5), Vector3(104, 0, 156), Vector3(156, 0, 156), Vector3(156, 0, 60)]
 	await _get_away(1, "round two corners on foot", 60.0, func(_seconds: float) -> void:
 		if not path.is_empty():
 			if _flat(player.global_position, path[0]) < 1.5:
@@ -634,13 +635,30 @@ func _lost_under_the_trees() -> void:
 	var way := _way_into_a_wood()
 	if way.is_empty():
 		return
-	await _afresh(way[0] + Vector3.UP * 0.2, _yaw(way[1] - way[0]))
+	# (Down the road for as long as the helicopter takes to come: half a minute, a car's.)
+	var lanes: RefCounted = main.lanes
+	var lane: int = lanes.nearest_lane(way[0])
+	if lanes.along(lane, way[0]) < lanes.lengths[lane] * 0.5:
+		lane = lanes.back(lane)
+	var there: float = lanes.along(lane, way[0])
+	var at := [maxf(20.0, there - 420.0)]
+	await _afresh(lanes.point_at(lane, at[0]), _yaw(_heading(lane, at[0])))
+	_patrol_at(lane, at[0] - 15.0)
 	var over := [false]
-	await _get_away(3, "out of the car and under the trees, with a helicopter over you", 150.0, func(seconds: float) -> void:
-		over[0] = over[0] or response.helicopters.any(func(one: Node3D) -> bool: return is_instance_valid(one) and _flat(one.global_position, car.global_position) < 60.0)
-		if not over[0] and seconds < 45.0:
-			_go(way[1], 1.0 if _flat(car.global_position, way[1]) > 3.0 else 0.0)
+	await _get_away(3, "down a road, then out of the car and under the trees, with a helicopter over you", 150.0, func(_seconds: float) -> void:
+		over[0] = over[0] or response.helicopters.any(func(one: Node3D) -> bool: return is_instance_valid(one) and _flat(one.global_position, car.global_position) < 75.0)
+		if player.vehicle and at[0] < there:
+			at[0] += 14.0 / 60.0
+			var ahead: Vector3 = lanes.point_at(lane, at[0] + 8.0)
+			for block: Variant in response.roadblocks:
+				# (Through the gap, not through the cars.)
+				if is_instance_valid(block) and absf(block.to_local(ahead).z) < 22.0:
+					ahead = block.to_global(Vector3(block.to_local(block.gap).x, 0.0, block.to_local(ahead).z))
+			_go(ahead, 14.0)
 			wanted.spotted()
+			return
+		if player.vehicle and _flat(car.global_position, way[1]) > 4.0:
+			_go(way[1], 9.0)
 			return
 		if player.vehicle:
 			car.speed = 0.0

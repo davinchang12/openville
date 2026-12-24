@@ -61,6 +61,8 @@ const YARD_BLEND := 26.0
 ## cut or filled (m).
 const YARD_SETBACK := 7.0
 const YARD_CUT := 7.0
+## No nearer to the water than this (m): the beach stays a beach.
+const YARD_INLAND := 35.0
 ## The road may climb this far from the yard's level along its front (m): the flattest
 ## stretch there is, if need be a steeper one.
 const YARD_FRONT := [1.0, 2.0, 4.0]
@@ -704,6 +706,11 @@ func _fits(center: Vector3, forward: Vector3, side: Vector3, size: Vector2, clim
 			var h: float = _gen.height(q.x, q.z)
 			if h < _gen.sea_level + 0.8 or absf(h - center.y) > (climb if v == -0.5 else YARD_CUT):
 				return false
+	for k in 12:
+		var way := Vector2.RIGHT.rotated(TAU * k / 12.0)
+		var q := center + forward * way.x * (size.x * 0.5 + YARD_INLAND) + side * way.y * (size.y * 0.5 + YARD_INLAND)
+		if _gen.height(q.x, q.z) < _gen.sea_level + 0.5:
+			return false
 	return true
 
 
