@@ -512,9 +512,10 @@ func _show(number: int) -> void:
 			ChangeOver.begin(_built[number], false, _hide.bind(number))
 		if _sudden:
 			ChangeOver.finish(_built[number])
-	elif _sudden:
+		return
+	if _sudden:
 		ChangeOver.finish(_built[number])
-	elif not near and not ChangeOver.is_on(_built[number]):
+	if not near and not ChangeOver.is_on(_built[number]):
 		_built[number].visible = false
 
 

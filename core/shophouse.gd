@@ -83,7 +83,7 @@ var corner := 0
 var fin := 0
 var is_home := false
 var interior := false
-var shown := PLANTS  # behind the glass beside the door of one you can walk into
+var shown := PLANTS  # in the windows of one you can walk into
 var upper: Facade
 var ground: Facade
 # The windows of the floors above, as they are laid out, and the holes they are in the wall.
@@ -469,9 +469,9 @@ func _shop_front() -> void:
 		var x := _front(ground, half)
 		var gap: float = kit.SHOP_DOOR_WIDTH * 0.5
 		var pane: float = half - gap - 0.2
-		holes.append({"x0": x - gap - pane, "x1": x - gap - 0.06, "y0": 0.42, "y1": 2.65, "rise": 0.0, "what": "beside"})
+		holes.append({"x0": x - gap - pane, "x1": x - gap - 0.06, "y0": 0.42, "y1": 2.65, "rise": 0.0, "what": "show"})
 		holes.append({"x0": x - gap, "x1": x + gap, "y0": 0.0, "y1": 2.65, "rise": 0.0, "what": ""})
-		holes.append({"x0": x + gap + 0.06, "x1": x + gap + pane, "y0": 0.42, "y1": 2.65, "rise": 0.0, "what": "beside"})
+		holes.append({"x0": x + gap + 0.06, "x1": x + gap + pane, "y0": 0.42, "y1": 2.65, "rise": 0.0, "what": "show"})
 		holes = holes.filter(func(hole: Dictionary) -> bool: return hole["x0"] >= span.x and hole["x1"] <= span.y)
 	elif not glass_front:
 		holes.append({"x0": span.x + 0.35, "x1": span.y - 0.35, "y0": 0.02, "y1": 2.92, "rise": 0.0, "what": "open"})
@@ -512,19 +512,14 @@ func _shop_front() -> void:
 		from = hole["x1"]
 	for hole: Dictionary in holes:
 		match hole["what"]:
-			"show": _show_window(hole)
+			"show": _show_window(hole, shown if interior else own.randi_range(WORN, LAMPS))
 			"door": _door(hole)
-			"beside":
-				# (The dice are put back: whatever comes after is as it would be without.)
-				var before := own.state
-				_show_window(hole, shown)
-				own.state = before
 			"open": _open_front(hole)
 			"shut": _shutter(hole, hole["y0"])
 
 
-## A lit window with something in it. (Its back is drawn, there is no room behind.)
-func _show_window(hole: Dictionary, goods := -1) -> void:
+## A lit window with goods in it (WORN...). (Its back is drawn, there is no room behind.)
+func _show_window(hole: Dictionary, goods: int) -> void:
 	var x0: float = hole["x0"]
 	var x1: float = hole["x1"]
 	var y0: float = hole["y0"]
@@ -541,8 +536,6 @@ func _show_window(hole: Dictionary, goods := -1) -> void:
 		ground.box(x - 0.03, x + 0.03, y0, y1, -0.28, -0.22, frame, "plastic", FINE)
 	if x1 > ground.from and x0 < ground.from + ground.arc():
 		return
-	if goods == -1:
-		goods = own.randi_range(WORN, LAMPS)
 	var count := maxi(2, int((x1 - x0) / (0.62 if goods != SHELVES else 0.36)))
 	var put := func(what: String, size: Vector3, x: float, y: float, color: Color, kind := "paint", glow := Color.BLACK) -> void:
 		kit.put(kit.unit(what), ground.at(x, y0 + y, -0.18) * Transform3D(Basis.from_scale(size), Vector3.ZERO), color, kind, FINE, glow)

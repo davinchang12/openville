@@ -516,7 +516,9 @@ static func wheel(part: Dictionary, both: bool, far := false) -> Array:
 	if part.get("open", false):
 		return _open_wheel(wide, tall, spokes, rubber, metal, far)
 	if far:
-		_turned(out, inner + [Vector2(wide, tall), Vector2(wide, tall * 0.62)], count, rubber)
+		# (Of the tread only the lower half: the rest is in the body.)
+		_turned(out, inner + [Vector2(wide, tall)], count, rubber, 0 if both else count / 2)
+		_turned(out, [Vector2(wide, tall), Vector2(wide, tall * 0.62)], count, rubber)
 		var disc := PackedVector3Array()
 		for i in count:
 			disc.append(Vector3(wide, tall * 0.62 * sin(TAU * i / count), tall * 0.62 * cos(TAU * i / count)))
@@ -567,11 +569,12 @@ static func _open_wheel(wide: float, tall: float, spokes: int, rubber: Array, me
 	return out
 
 
-## A line of [along the axle, away from it] points, turned round the axle.
-static func _turned(out: Array, line: Array, count: int, finish: Array) -> void:
+## A line of [along the axle, away from it] points, turned round the axle. (from: the first of
+## `count` steps there is, up from the front.)
+static func _turned(out: Array, line: Array, count: int, finish: Array, from := 0) -> void:
 	var faces: Array[PackedVector3Array] = []
 	for k in line.size() - 1:
-		for i in count:
+		for i in range(from, count):
 			var face := PackedVector3Array()
 			for corner in [[k, i], [k, i + 1], [k + 1, i + 1], [k + 1, i]]:
 				var at: Vector2 = line[corner[0]]

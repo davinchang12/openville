@@ -344,11 +344,11 @@ func _check_change(t: Node) -> void:
 	var block: Node3D = _city.root_of(at)
 	_city._look(far, far)
 	t.check(block.visible and away.call() > 0.3 and away.call() < 0.7, "one you leave goes while what stands in for it is there already")
-	await t.get_tree().create_timer(ChangeOver.SECONDS + 0.2, true, false, true).timeout
+	await _changed(t, block)
 	t.check(not block.visible and away.call() < 0.1, "and is gone after that")
 	_city._look(near, near)
 	var coming: bool = block.visible and away.call() > 0.3 and away.call() < 0.7
-	await t.get_tree().create_timer(ChangeOver.SECONDS + 0.2, true, false, true).timeout
+	await _changed(t, block)
 	var bare := true
 	for part: MeshInstance3D in block.find_children("*", "MeshInstance3D", true, false):
 		for i in part.get_surface_override_material_count():
@@ -357,8 +357,23 @@ func _check_change(t: Node) -> void:
 	_city._look(far, far)
 	_city.settle(far)
 	t.check(not _city.is_built(at) and away.call() < 0.1, "put down elsewhere meanwhile, nothing of it is left")
+	# Seen from high over another part of town: what is round you is there, but not drawn.
+	_city._sudden = true
+	for again in 2:
+		_city._look(far + Vector3.UP * 300.0, near)
+		while _city._work():
+			pass
+	_city._sudden = false
+	t.check(_city.is_built(at) and not _city.root_of(at).visible and away.call() < 0.1, "a block out of the picture is not drawn")
 	_city.set_process(running)
 	_city.settle(_main.player.global_position)
+
+
+func _changed(t: Node, block: Node3D) -> void:
+	for i in 2000:
+		if not ChangeOver.is_on(block):
+			return
+		await t.get_tree().process_frame
 
 
 # --- Who is out ---------------------------------------------------------------------------------

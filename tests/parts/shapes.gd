@@ -32,7 +32,7 @@ func _seat(t: Node, places: int) -> void:
 	var whole := [made[0][0] + made[1][0], made[0][1] + made[1][1]]
 	var bounds := _bounds(whole)
 	var triangles: int = whole[0].size() / 3
-	t.check(AABB(size * -0.5, size).grow(0.002).encloses(bounds) and bounds.size.y > size.y * 0.95 and triangles <= 200, "a seat for %d fits its box (%s of %s) in %d triangles" % [places, bounds.size, size, triangles])
+	t.check(AABB(size * -0.5, size).grow(0.002).encloses(bounds) and bounds.size.y > size.y * 0.95 and triangles <= 170, "a seat for %d fits its box (%s of %s) in %d triangles" % [places, bounds.size, size, triangles])
 	var inward := 0
 	for i in range(0, whole[0].size(), 3):
 		var outward: Vector3 = (whole[0][i + 2] - whole[0][i]).cross(whole[0][i + 1] - whole[0][i])
