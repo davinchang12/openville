@@ -66,6 +66,8 @@ func _ready() -> void:
 	_box = VBoxContainer.new()
 	_box.add_theme_constant_override("separation", 10)
 	_panel.add_child(_box)
+	# Lines only know how high they are once they know how wide: the card follows them.
+	_box.minimum_size_changed.connect(_place, CONNECT_DEFERRED)
 	resized.connect(_place)
 
 
@@ -97,7 +99,8 @@ func _place() -> void:
 	var wide := minf(CARD_WIDE, size.x - 40.0)
 	_panel.custom_minimum_size.x = wide
 	_panel.reset_size()
-	_panel.position = Vector2((size.x - wide) * 0.5, maxf(12.0, (size.y - _panel.size.y) * 0.5))
+	var high := size.y * 0.16 if _result_left > 0.0 else (size.y - _panel.size.y) * 0.5
+	_panel.position = Vector2((size.x - wide) * 0.5, maxf(12.0, high))
 	var line := minf(size.x * 0.46, 520.0)
 	_task_text.custom_minimum_size.x = minf(line, _task_text.get_theme_font("font").get_string_size(_task_text.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 4.0)
 	_task.reset_size()
@@ -196,14 +199,13 @@ func _open(title: String, line: String, options: Array, medal := "") -> void:
 	_panel.visible = true
 	_on = 0
 	_light()
-	_place.call_deferred()
 	_place()
 
 
 func _option(option: Dictionary, k: int) -> Button:
 	var button := Button.new()
 	button.focus_mode = Control.FOCUS_NONE
-	button.custom_minimum_size.y = 74 if option.has("detail") else 50
+	button.custom_minimum_size.y = 50
 	Style.faces(button, Style.CARD, 18)
 	var words := VBoxContainer.new()
 	words.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -218,6 +220,9 @@ func _option(option: Dictionary, k: int) -> Button:
 		var more := Style.label(Content.words(option["detail"]), 14, Style.MUTED)
 		more.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		words.add_child(more)
+	# (A button does not grow with what is laid over it.)
+	words.minimum_size_changed.connect(func() -> void:
+		button.custom_minimum_size.y = maxf(50.0, words.get_combined_minimum_size().y + 20.0))
 	button.pressed.connect(pick.bind(k))
 	_buttons.append(button)
 	return button
@@ -277,8 +282,8 @@ func put_away(_run: Node) -> void:
 ## It is done: what it earned, for a few seconds and in nobody's way.
 func done(title: String, line: String, medal: String) -> void:
 	_open(title, line, [], medal)
-	_panel.position.y = size.y * 0.16
 	_result_left = RESULT_SECONDS
+	_place()
 	Audio.play_ui("sounds/mission_done.wav", -6.0)
 
 

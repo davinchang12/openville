@@ -546,7 +546,7 @@ func _held_up() -> void:
 	await _wait(90)
 	if is_instance_valid(rounds.van):
 		var van: Transform3D = rounds.van.global_transform
-		await _shot("work_van", van * Vector3(4.2, 1.9, 6.6), van * Vector3(0, 1.1, 1.4), 55)
+		await _shot("work_van", van * Vector3(-3.4, 1.8, 7.4), van * Vector3(0.5, 1.1, 1.6), 50)
 	_main.systems["missions"].done.clear()
 
 

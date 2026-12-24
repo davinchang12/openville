@@ -96,6 +96,14 @@ func _failing_and_letting_go() -> void:
 	_t.check(_missions.offered().size() > 1, "and the story goes on (%d open)" % _missions.offered().size())
 	_missions.restore({})
 	GameState.heal(100.0)
+	var long := "It takes a while to say all of this, and it has to stay inside its frame. ".repeat(3)
+	card.ask("?", [{"text": {"en": "Yes"}, "detail": {"en": long}}], func(_k: int) -> void: pass)
+	await _moment()
+	await _moment()
+	var frame: Button = card._buttons[0]
+	var said: Control = frame.get_child(0)
+	_t.check(said.get_combined_minimum_size().y > 60.0 and frame.size.y >= said.get_combined_minimum_size().y + 16.0 and card._panel.size.y < 400.0, "an answer's frame is as high as its words (%s round %s, card %s)" % [frame.size, said.get_combined_minimum_size(), card._panel.size])
+	card.pick(0)
 
 
 # --- One mission, from its first step to its last ----------------------------------------
