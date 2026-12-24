@@ -13,6 +13,7 @@ extends CharacterBody3D
 
 const WALK_SPEED := 4.0
 const RUN_SPEED := 8.0
+const AIM_SPEED := 2.4
 const JUMP_VELOCITY := 6.5
 const GRAVITY := 20.0
 const INTERACT_RANGE := 2.6
@@ -39,6 +40,10 @@ const Injury := preload("res://core/injury.gd")
 ## asked in turn, `move_player(player, delta) -> bool`, and one that says true has done it.
 var movers: Array[Node] = []
 var camera_rig: Node3D
+## Your weapons (core/gunplay.gd), and whether one is up: then you walk, facing where the
+## camera looks.
+var gunplay: Node
+var aiming := false
 var vehicle: Node3D = null
 var focus: Node3D = null
 ## At a car's door, getting in: {"car", "left"} (the car, and the seconds still to go),
@@ -125,9 +130,9 @@ func _physics_process(delta: float) -> void:
 	var moving := direction.length() > 0.1
 	if not getting_in.is_empty() and _at_the_door(delta, moving):
 		return
-	var running := moving and Input.is_action_pressed("run") and GameState.energy > 0.0 and GameState.carrying == ""
+	var running := moving and Input.is_action_pressed("run") and GameState.energy > 0.0 and GameState.carrying == "" and not aiming
 
-	var move_speed := RUN_SPEED if running else WALK_SPEED
+	var move_speed := RUN_SPEED if running else AIM_SPEED if aiming else WALK_SPEED
 	if swimming:
 		move_speed = SWIM_FAST_SPEED if running else SWIM_SPEED
 		GameState.drain_energy((SWIM_FAST_ENERGY_PER_SECOND if running else SWIM_ENERGY_PER_SECOND) * delta)
@@ -147,13 +152,19 @@ func _physics_process(delta: float) -> void:
 		var rise := clampf((deep - FLOAT_DEPTH) * 3.0, -1.5, 3.0)
 		velocity.y = lerpf(velocity.y, rise, minf(1.0, 8.0 * delta))
 	elif is_on_floor():
-		if Input.is_action_just_pressed("jump") and not (phone and phone.has_the_pad()):
+		if Input.is_action_just_pressed("jump") and not (phone and phone.has_the_pad()) and not dodge(direction):
 			velocity.y = JUMP_VELOCITY
 	else:
 		velocity.y -= GRAVITY * delta
+	if _dodging > 0.0:
+		velocity.x = _aside.x
+		velocity.z = _aside.z
 	_move(delta)
 
-	if moving:
+	if aiming:
+		_model.rotation.y = lerp_angle(_model.rotation.y, yaw, minf(1.0, 18.0 * delta))
+		_model.heading = angle_difference(_model.rotation.y, atan2(-direction.x, -direction.z)) if moving else 0.0
+	elif moving and _dodging <= 0.0:
 		var target_angle := atan2(-direction.x, -direction.z)
 		_model.rotation.y = lerp_angle(_model.rotation.y, target_angle, 12.0 * delta)
 	var ground_speed := Vector2(velocity.x, velocity.z).length()
@@ -319,7 +330,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			focus.cycle()
 	elif event.is_action_pressed("drop"):
 		drop_carried()
-	elif event.is_action_pressed("attack"):
+	elif event.is_action_pressed("attack") and not (gunplay and gunplay.armed()):
 		punch()
 
 
@@ -329,21 +340,49 @@ const PUNCH_REACH := 1.7
 const PUNCH_CONE := 0.5  # cos(60°): anyone within ±60° of where the player faces.
 const PUNCH_DAMAGE := 34.0
 const PUNCH_COOLDOWN := 0.45
+## The third blow in a row, each landed this soon after the last (s), has the body in it.
+const COMBO_SECONDS := 0.95
+const COMBO := 1.6
+## On someone who has not noticed you, from behind; and after a blow you got out of the way
+## of, for this long (s).
+const FROM_BEHIND := 2.0
+const COUNTER := 2.0
+const COUNTER_SECONDS := 0.9
+## Out of the way of a blow: how near who throws them has to be for it (m), how long nothing
+## lands (s), and how fast you go (m/s).
+const DODGE_FROM := 2.6
+const DODGE_SECONDS := 0.4
+const DODGE_SPEED := 5.0
 const HEALTH_REGEN := 2.0  # per second, after a few calm seconds
+## By itself health only comes back this far: food and a night's sleep do the rest.
+const HEALS_TO := 0.5
 var _punch_cool := 0.0
 var _calm := 0.0
+var _combo := 0
+var _combo_left := 0.0
+var _counter_left := 0.0
+var _dodging := 0.0
+var _aside := Vector3.ZERO
+## Someone's blow is on its way for this much longer (s): see `blow_coming`.
+var _coming := 0.0
 
 
-## Throws a punch; returns whoever it landed on (or null).
+## Throws a punch, or swings what you hold for it; returns whoever it landed on (or null).
 func punch() -> Node3D:
 	if vehicle or swimming or thrown or _punch_cool > 0.0:
 		return null
-	_punch_cool = PUNCH_COOLDOWN
+	var tool: Dictionary = gunplay.weapon().def if gunplay and gunplay.weapon() and gunplay.usable() else {}
+	if tool.get("class", "") != "melee":
+		tool = {}
+	_punch_cool = 1.0 / float(tool["rate"]) if not tool.is_empty() else PUNCH_COOLDOWN
 	_model.punch()
+	if not tool.is_empty():
+		Audio.play_at("sounds/swing.wav", global_position + Vector3.UP * 1.2, -8.0, randf_range(0.92, 1.08))
+	var reach := float(tool.get("reach", PUNCH_REACH))
 	var forward := Vector3(0, 0, -1).rotated(Vector3.UP, facing())
 	var target: Node3D = null
-	var best := PUNCH_REACH
-	for npc in Nearby.around(&"npc", global_position, PUNCH_REACH):
+	var best := reach
+	for npc in Nearby.around(&"npc", global_position, reach):
 		var to: Vector3 = npc.global_position - global_position
 		to.y = 0.0
 		var distance := to.length()
@@ -351,16 +390,94 @@ func punch() -> Node3D:
 			best = distance
 			target = npc
 	if target:
-		target.take_hit(PUNCH_DAMAGE, self)
-		GameState.report_crime("assault_cop" if target.is_in_group("police") else "assault", global_position, self)
+		target.take_hit(float(tool.get("damage", PUNCH_DAMAGE)) * _weight_of_blow(target), self)
+		if not target.is_in_group("fair_game"):
+			GameState.report_crime("assault_cop" if target.is_in_group("police") else "assault", global_position, self)
+	else:
+		_combo = 0
 	return target
+
+
+## What the moment makes of a blow about to land on `target`.
+func _weight_of_blow(target: Node3D) -> float:
+	_combo = _combo + 1 if _combo_left > 0.0 else 1
+	_combo_left = COMBO_SECONDS
+	var weight := 1.0
+	if _combo >= 3:
+		_combo = 0
+		weight = COMBO
+	if _counter_left > 0.0:
+		_counter_left = 0.0
+		weight = maxf(weight, COUNTER)
+	var to_you := (global_position - target.global_position) * Vector3(1, 0, 1)
+	if target.get("state") in ["walk", "stand", "call"] and (-target.global_basis.z).dot(to_you.normalized()) < -0.5:
+		weight = maxf(weight, FROM_BEHIND)
+	return weight
+
+
+## Someone's blow will land in `seconds`: time to get out of its way.
+func blow_coming(_who: Node3D, seconds: float) -> void:
+	_coming = maxf(_coming, seconds)
+
+
+## Out of the way of whoever is fighting you: `way`, or back from them. False: nobody is.
+func dodge(way: Vector3) -> bool:
+	if _dodging > 0.0 or vehicle or swimming or thrown:
+		return false
+	var foe: Node3D = null
+	for npc in Nearby.around(&"npc", global_position, DODGE_FROM):
+		if npc.global_position.distance_to(global_position) < DODGE_FROM and (_coming > 0.0 or (npc.get("state") == "fight" and npc.get("_foe") == self)):
+			foe = npc
+	if foe == null:
+		return false
+	var back := ((global_position - foe.global_position) * Vector3(1, 0, 1)).normalized()
+	_dodging = DODGE_SECONDS
+	_aside = (way.normalized() if way.length() > 0.1 else back) * DODGE_SPEED
+	set_facing(atan2(back.x, back.z))
+	return true
 
 
 func _tick_fists(delta: float) -> void:
 	_punch_cool -= delta
 	_calm += delta
-	if GameState.health < GameState.MAX_HEALTH and _calm > 5.0:
-		GameState.heal(HEALTH_REGEN * delta)
+	_combo_left -= delta
+	_counter_left -= delta
+	_dodging -= delta
+	_coming -= delta
+	if GameState.health < GameState.MAX_HEALTH * HEALS_TO and _calm > 5.0:
+		GameState.heal(minf(HEALTH_REGEN * delta, GameState.MAX_HEALTH * HEALS_TO - GameState.health))
+
+
+# --- Hurt by someone --------------------------------------------------------------------
+
+## What a bullet does to you, of what it does to others, and the most one can (health): you
+## are one against many, and there is time to get behind something.
+const SHOT_SHARE := 0.4
+const SHOT_MOST := 35.0
+
+
+## A blow from someone. Nothing, if you are just getting out of its way: then it is yours.
+func take_hit(damage: float, _from: Node3D) -> void:
+	if thrown:
+		return
+	if _dodging > 0.0:
+		_counter_left = COUNTER_SECONDS
+		return
+	_hurt(damage)
+
+
+## A bullet that found you (core/shots.gd), at the wheel through the glass too.
+func struck_by_shot(_part: StringName, damage: float, _from: Node3D, point: Vector3) -> void:
+	var harm := minf(damage * SHOT_SHARE, SHOT_MOST)
+	Audio.play_at("sounds/thud.wav", point, -12.0, randf_range(1.2, 1.4))
+	_hurt(harm)
+
+
+## Armour takes it first, and what gets through is yours.
+func _hurt(harm: float) -> void:
+	if camera_rig:
+		camera_rig.shake(clampf(harm / 40.0, 0.08, 0.5))
+	GameState.hurt(GameState.wear_down(harm))
 
 
 # --- Blows ------------------------------------------------------------------------------
@@ -389,7 +506,7 @@ func struck(velocity: Vector3, _by: Node) -> void:
 	if harm <= 0.0:
 		return
 	_jolt(harm)
-	GameState.hurt(harm)
+	GameState.hurt(GameState.wear_down(harm))
 	throw(Injury.toss(velocity))
 
 

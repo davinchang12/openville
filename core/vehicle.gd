@@ -1022,7 +1022,7 @@ func catch_fire() -> void:
 		health = VehicleDamage.FIRE_BELOW - 0.5
 
 
-## Shot at. `part`: what of it was hit ("tyre", "tank", "glass", "body", see `part_at`).
+## Shot at. `part`: what of it was hit ("tyre", "tank", "glass", "body": core/hit_volumes.gd).
 func struck_by_shot(part: StringName, harm: float, from: Node3D, point: Vector3) -> void:
 	match part:
 		&"tyre":
@@ -1042,11 +1042,6 @@ func take_hit(harm: float, _from: Node3D) -> void:
 
 ## What a hit made for a body does to a car.
 const SHOT_SHARE := 0.6
-
-
-## What of it a point (in the world) is, for a shot that met its box.
-func part_at(point: Vector3) -> StringName:
-	return VehicleWear.part_at(_model, point)
 
 
 # --- Two wheels and leaning ---------------------------------------------------------------

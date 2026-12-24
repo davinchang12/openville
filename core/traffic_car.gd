@@ -110,6 +110,8 @@ var _there := false
 const ARRIVED := 8.0
 ## The way is shorter back the way it came: it turns round as soon as it can.
 var _turn_due := false
+## The car standing in its place, once it has left the traffic.
+var became: Node3D
 ## On a chase with nobody seeing you: once it has come to where you were last seen it
 ## looks round there, taking any lane, until that has led it SEARCH_FAR away and it comes
 ## back. (Heading for the spot all the time, it would turn round on it.)
@@ -382,6 +384,7 @@ func _leave_standing(world: Node) -> Node3D:
 	get_parent().remove_child(self)
 	queue_free()
 	var taken: Node3D = world.spawn_taken_vehicle(vehicle_id, spot.origin, spot.basis.get_euler().y, paint)
+	became = taken
 	if taken and wear:
 		taken.state_from_dict(wear.to_dict())
 	if taken and _harm > 0.0:
@@ -453,6 +456,8 @@ func _broken() -> RefCounted:
 ## Out of the traffic by force: a loose car from here on, going as this one went, with its
 ## driver dazed at the wheel (they get out once it stands), or off a scooter altogether.
 func _come_off(by: Node3D) -> Node3D:
+	if became:
+		return became
 	var world := get_tree().get_first_node_in_group("world_root")
 	var going := moving()
 	var turning := _spin
@@ -486,10 +491,6 @@ func hole_tank() -> void:
 func break_glass() -> void:
 	if _broken().break_glass():
 		_frighten(global_position)
-
-
-func part_at(point: Vector3) -> StringName:
-	return VehicleWear.part_at(_model, point)
 
 
 func struck_by_shot(part: StringName, harm: float, from: Node3D, point: Vector3) -> void:

@@ -15,6 +15,7 @@ const MARK := Color("37e6c4")
 const WORK := Color("ffc850")
 const HEALTH := Color("ef6a5e")
 const ENERGY := Color("f4cf5d")
+const ARMOUR := Color("7fb4e6")
 const FUEL := Color("f0914c")
 ## The hour the menus are drawn in, the one the page loads in too (web/shell.html).
 const SUN := Color("ffd98a")

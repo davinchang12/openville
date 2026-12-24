@@ -48,6 +48,8 @@ const UPPER := {
 		"palms": [Vector3(0.012, 1.440, -0.520), Vector3(0.032, 1.465, -0.545)], "elbows": [Vector3(0.9, -1.0, 0.2), Vector3(0.9, -1.0, 0.2)]},
 	"aim_two": {"aims": true, "chest": [-5, -30], "head": [-13, -3],
 		"palms": [Vector3(-0.088, 1.405, -0.530), Vector3(0.100, 1.400, -0.270)], "elbows": [Vector3(0.5, -1.0, 0.1), Vector3(1.0, -0.8, 0.3)]},
+	"aim_throw": {"aims": true, "chest": [4, -24], "head": [-4, 0],
+		"palms": [Vector3(0.060, 1.420, -0.500), Vector3(0.300, 1.640, 0.080)], "elbows": [Vector3(0.6, -1.0, 0.1), Vector3(1.0, -0.4, 0.3)]},
 	"phone": {"palms": [null, Vector3(0.118, 1.615, -0.020)], "elbows": [null, Vector3(0.5, 0.0, -1.0)]},
 	"film": {"chest": [2, 0], "head": [-3, 0],
 		"palms": [Vector3(0.080, 1.570, -0.370), Vector3(0.080, 1.570, -0.370)], "elbows": [Vector3(0.8, -1.0, 0.0), Vector3(0.8, -1.0, 0.0)]},

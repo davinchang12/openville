@@ -55,9 +55,9 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | # | System | Benchmark | Openville today | Now | To 2 |
 |---|---|---|---|---|---|
 | 1 ● | Moving | walk, sprint, jump, climb, vault, ladders, crouch | walk 4 m/s, run 8, jump, wade | 1 | M7 |
-| 2 | Health, stamina, armour | regen only up to 50%, five armour tiers, stamina drains health when spent | health regen to full, energy as stamina, no armour | 1 | M2 |
+| 2 | Health, stamina, armour | regen only up to 50%, five armour tiers, stamina drains health when spent | health comes back by itself to a half, food and sleep give the rest; armour in five weights takes blows and shots first; energy is stamina (tested in `tests/parts/guns.gd`: "health comes back to a half", "five weights of armour") | 2 | done |
 | 3 | Falls and being hit | fall damage, ragdoll, hit by cars | falls hurt by landing speed; cars throw people and you; a rider is thrown off; thrown by rule, no ragdoll (R5) | 2 | done |
-| 4 | Cover | snap, peek, blind fire | none | 0 | M2 |
+| 4 | Cover | snap, peek, blind fire | one key puts you behind whatever there is, low or high; along it to its end, up or out to aim, blind fire over it, no going round corners (tested in `tests/parts/guns.gd`: "you get down behind a low wall", "only the weapon comes up over it") | 2 | done |
 | 5 | Stealth | stealth mode, takedowns, noise | none | 0 | M7 |
 | 6 | Swimming and diving | dive, about 15 s of breath plus skill, scuba | surface swimming, drowning | 1 | M7 |
 | 7 | Parachute | steer, brake, land | none | 0 | M8 |
@@ -69,12 +69,12 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 
 | # | System | Benchmark | Openville today | Now | To 2 |
 |---|---|---|---|---|---|
-| 11 | Melee | punch, kick, dodge, counter, weapons | fists: 34 damage, people flee or fight back | 1 | M2 |
-| 12 ● | Firearms and aiming | free aim to full lock-on, eight weapon classes | none | 0 | M2 |
-| 13 | Weapon handling | ammo, attachments, a store, everything carried at once | none | 0 | M2 |
-| 14 | Armed opponents | shoot back, use cover, chase by car | none | 0 | M2 |
+| 11 | Melee | punch, kick, dodge, counter, weapons | a combo, dodge and counter, double from behind, a bat and a wrench; people flee or fight back; no locking on to one of several (tested in `tests/parts/guns.gd`: "the third blow in a row", "out of the way of a blow") | 2 | done |
+| 12 ● | Firearms and aiming | free aim to full lock-on, eight weapon classes | seven classes as data; aim over the shoulder or fire from the hip, by hand on a mouse, helped on a pad and by touch, never through a wall; damage by part and distance, spread, kick (tested in `tests/parts/guns.gd`: "a shot finds the head", "nor anyone behind a wall") | 2 | done |
+| 13 | Weapon handling | ammo, attachments, a store, everything carried at once | magazines, reloads and four kinds of round; two sidearms and two long guns worn in sight, the rest in a trunk or the locker at home, all in the save; a gun store; no attachments (tested in `tests/parts/guns.gd`: "and no more", "a save keeps what you carry") | 2 | done |
+| 14 | Armed opponents | shoot back, use cover, chase by car | the way armed people fight is there (`core/gunman.gd`: error that grows with distance, speed and hurt, bursts, cover, flanking, giving up), tested in `tests/parts/guns.gd`; nobody in the world is armed yet (2.8 and after) | 1 | M2 |
 | 15 | Shooting from vehicles | one-handed guns, thrown explosives | none | 0 | M4 |
-| 16 | Explosives and fire | grenades, sticky bombs, fuel trails that burn | cars burn and explode (7 m blast) | 1 | M2 |
+| 16 | Explosives and fire | grenades, sticky bombs, fuel trails that burn | grenades with a fuse, petrol bombs that leave the ground burning, cars that burn and explode; no trails, nothing that sticks (tested in `tests/parts/guns.gd`: "a grenade goes off", "leaves the ground burning") | 2 | done |
 | 17 | Allies | crew who follow, ride along and shoot | none | 0 | M5 |
 
 ### Police
@@ -204,7 +204,7 @@ is what decides whether the shape is right. The number is the PR that builds it.
 | **Nearby** (0.1 ✅) | who is near this point, or along this line? | witnesses, traffic braking, R5's run-over lookup, a blast, a punch | going through every car and every person, per traffic car per frame. (The glow focus still goes through its list: one asker a step is cheaper that way, measured.) |
 | **Ways** (0.2a ✅ on foot, 0.2b ✅ to 0.2e ✅ on wheels) | how do I get from here to there, on foot or on wheels? | an officer going round water (left open by R4) | grid maths that only works on the 3×3 city |
 | **Actor** (0.3 ✅: on foot, the clerk, the driver) | what is this person doing, and what may they do next? | the driver R6 pulls out of a car, who then walks away | separate scripts for pedestrian, officer, clerk; a carjacked driver who is deleted with the car |
-| **Hit volumes** (2.1) | what did this ray or blow touch? | a pistol shot | distance checks against people with no body |
+| **Hit volumes** (2.1 ✅) | what did this ray or blow touch? | a pistol shot | distance checks against people with no body |
 | **Description** (3.2 ✅) | what do the police know about who they are after? | losing a star by changing shirt unseen | police who always know where you are once seen |
 | **Handling** (4.1a ✅) | which way is this vehicle really moving? | the handbrake | one scalar speed along the nose |
 | **Objective** (5.1) | what must happen next, and what ends it? | today's delivery job and taxi fare, moved onto it | two hand-written job scripts |
@@ -361,28 +361,37 @@ noon, and count who you meet.
 
 ### M2 · Guns (roadmap item 8, grown up)
 
-- 2.1 `feat(combat): bodies that can be hit`: head, torso and limbs on a layer only
-  queries see, at no cost for people who are asleep.
-- 2.2 `feat(combat): aiming`: an over-the-shoulder camera and a reticle; free aim on a
-  mouse, assisted on gamepad and touch.
-- 2.3 `feat(combat): pistol, ammunition and the gun store` (item 8).
-- 2.4 `feat(combat): what you can carry`: two sidearms and two long guns worn where
+- 2.1 ✅ `feat(combat): bodies that can be hit`: head, torso and limbs as capsules on the
+  bones a body is drawn with, tyres, windows, tank and bodywork out of a vehicle's own
+  model. Worked out for the line that is asked about, so nobody carries bodies about and
+  whoever is asleep costs nothing.
+- 2.2 ✅ `feat(combat): aiming`: over the shoulder, with a reticle as wide as the shots
+  stray; free aim on a mouse, on gamepad and touch drawn towards whoever is near it and
+  can be hit from both your eye and the muzzle.
+- 2.3 ✅ `feat(combat): pistol, ammunition and the gun store` (item 8): a walk-in shop
+  with its goods on the wall, laid out one after another on the counter.
+- 2.4 ✅ `feat(combat): what you can carry`: two sidearms and two long guns worn where
   everyone can see them; the rest in a car's trunk or a locker at home (decision 1).
-- 2.5 `feat(combat): weapon classes as data`: melee weapons, SMG, shotgun, rifle,
-  sniper, thrown; recoil, spread, reload and range in JSON, checked by the validator.
+- 2.5 ✅ `feat(combat): weapon classes as data`: melee weapons, pistol, SMG, shotgun,
+  rifle, sniper, thrown (a grenade, a petrol bomb); recoil, spread, reload and range in
+  JSON, checked by the validator.
 - 2.6 `feat(people): under fire`: people react to a drawn gun (hands up, run, phone
-  it in), and someone shot goes down and stays down (decision 2).
-- 2.7 `feat(combat): people who shoot back`: armed people aim, take cover, press
-  forward and run when hurt.
-- 2.8 `feat(police): armed response`: arrest at gunpoint at one star, fire at three;
-  body armour for you in tiers.
-- 2.9 `feat(combat): cover`: crouch, snap to cover, peek, fire blind. The crouch pose
-  is built here.
+  it in), and someone shot goes down and stays down (decision 2). (The crimes are there:
+  `brandish`, `gunfire`, `shooting`, `killing`, `explosion`.)
+- 2.7 ✅ `feat(combat): people who shoot back`: how anyone armed fights, for police,
+  gangs and jobs alike (`core/gunman.gd`): they aim, take cover behind what there is,
+  go round to your side, press forward and run when hurt.
+- 2.8 `feat(police): armed response`: arrest at gunpoint at one star, fire at three.
+  (Body armour for you in five weights: ✅.)
+- 2.9 ✅ `feat(combat): cover`: down behind whatever is there, or with your back to a
+  wall; along it, up over it or out past its end to aim, blind fire. (The crouch pose
+  came with the poses.)
 - 2.10 `feat(combat): shooting from the saddle`: one-handed guns from a scooter,
   where the rider is in the open. From a car it waits for 4.4.
 - 2.11 `feat(vehicles): bullets and cars`: tyres burst (open since R2), a holed tank
   leaks and the trail burns, glass breaks.
-- 2.12 `feat(combat): fists grown up`: dodge, counter, a blow from behind.
+- 2.12 ✅ `feat(combat): fists grown up`: a combo, dodge, counter, a blow from behind,
+  and something to swing.
 
 Loop test: buy a pistol, be shot at from cover, shoot out a tyre.
 

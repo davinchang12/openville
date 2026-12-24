@@ -36,6 +36,8 @@ var _energy: ProgressBar
 ## Fuel gauge: only while driving, and only when it matters (low, filling up, or Tab).
 var _fuel: ProgressBar
 var _health: ProgressBar
+## Body armour, over the health it is in front of.
+var _armour: ProgressBar
 ## Speedometer, beside the minimap, while driving: "42 mph" (region "speed_unit": "mph" or "km/h").
 var _speed: Label
 ## Wanted stars, top-right under the money; they blink while no officer can see you.
@@ -90,6 +92,7 @@ func _ready() -> void:
 
 	# Health, energy and fuel, under the minimap, each only when it matters.
 	_health = _bar(Style.HEALTH, GameState.MAX_HEALTH)
+	_armour = _bar(Style.ARMOUR, GameState.MAX_ARMOUR)
 	_energy = _bar(Style.ENERGY, GameState.MAX_ENERGY)
 	_fuel = _bar(Style.FUEL, 100.0)
 	GameState.health_changed.connect(func(_a: float) -> void: _health_time = 3.0)
@@ -195,8 +198,8 @@ func _place() -> void:
 	if _minimap:
 		_minimap.position = map.position
 		_minimap.size = map.size
-	for k in 3:
-		var bar: ProgressBar = [_health, _energy, _fuel][k]
+	for k in 4:
+		var bar: ProgressBar = [_health, _energy, _fuel, _armour][k]
 		bar.position = Vector2(margin + width * 0.1, map.end.y + (35.0 if _way.visible else 9.0) + k * 8.0)
 		bar.size = Vector2(width * 0.8, 5)
 	_way.position = Vector2(map.get_center().x - _way.size.x * 0.5, map.end.y + 3.0)
@@ -267,6 +270,8 @@ func _process(delta: float) -> void:
 	_health.value = GameState.health
 	var hurt := GameState.health < GameState.MAX_HEALTH - 0.5
 	_health.modulate.a = 1.0 if GameState.health < 35.0 else clampf(_health_time, 0.0, 1.0 if hurt else 0.0)
+	_armour.value = GameState.armour
+	_armour.modulate.a = clampf(_health_time, 0.0, 1.0) if GameState.armour > 0.0 else 0.0
 
 	_subtitle_time -= delta
 	_subtitle.modulate.a = clampf(_subtitle_time * 2.0, 0.0, 1.0)

@@ -118,19 +118,6 @@ func mend() -> void:
 	_model.body.mend()
 
 
-## What of a vehicle a point (in the world) is: for a shot that hit its box.
-static func part_at(model: Node3D, where: Vector3) -> StringName:
-	var at := model.global_transform.affine_inverse() * where
-	if wheel_near(model, where, 1.15) >= 0:
-		return &"tyre"
-	var hull: AABB = model.get_meta("aabb")
-	if at.y > hull.position.y + hull.size.y * 0.62 and model.glass != null:
-		return &"glass"
-	if at.z > hull.end.z - hull.size.z * 0.28 and at.y < hull.position.y + hull.size.y * 0.45:
-		return &"tank"
-	return &"body"
-
-
 ## The wheel whose tyre is at a point (within so many of its radius), or -1.
 static func wheel_near(model: Node3D, where: Vector3, within: float) -> int:
 	var at := model.global_transform.affine_inverse() * where

@@ -27,6 +27,7 @@ func run(p_t: Node) -> void:
 	await _broken()
 	await _tyres()
 	await _fuel()
+	await _shot_at()
 	await _two_wheels()
 	await _standing_in_the_lane()
 	await _road_shut()
@@ -224,6 +225,67 @@ func _fuel() -> void:
 		steps += 1
 	t.check(car.health < health, "lit at its far end the fire runs up the trail and the car burns (after %.1f s, %.0f health)" % [steps / 60.0, car.health])
 	car.free()
+
+
+## One round from a gun, 5 m off to the left of a car: at a point of it, in its own space.
+func _round(car: Node3D, point: Vector3) -> Array:
+	var aim: Vector3 = -car.global_basis.x * signf(point.x)
+	var muzzle: Vector3 = car.global_transform * point - aim * 5.0
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 5
+	return main.systems["shots"].fire(player, Content.weapons["base.pistol"], muzzle, aim, 0.0, dice).map(func(hit: Dictionary) -> StringName: return hit["part"])
+
+
+## Shots, out of a gun: a tyre goes flat, a tank leaks and the next one lights it, glass
+## breaks, on a car standing there and on one somebody drives.
+func _shot_at() -> void:
+	player.global_position = Vector3(26, 0.3, 26)
+	for id: String in ["base.sedan", "base.bus"]:
+		var car := _car(id, Vector3(0, 0.1, 80))
+		await t.frames(20)
+		var tyre: Vector3 = car._model.wheels[-2]["center"]
+		var hit := _round(car, Vector3(signf(tyre.x) * 1.0, tyre.y, tyre.z))
+		t.check(hit == [&"tyre"] and car.wear.tyres.size() == 1 and car.wear.tyres.has(car._model.wheels.size() - 2), "a round in a tyre of a %s and that one is flat (%s, %s)" % [id, hit, car.wear.tyres.keys()])
+		var pane := Vector2.ZERO
+		for part: Dictionary in car.def["model"]["parts"]:
+			for mark: Dictionary in part.get("marks", []):
+				if mark["color"] == "glass" and mark["from"] == "side" and pane == Vector2.ZERO:
+					for corner: Array in mark["shape"]:
+						pane += Vector2(corner[0], corner[1]) / mark["shape"].size()
+		hit = _round(car, Vector3(1.0, pane.y, pane.x))
+		t.check(hit == [&"glass"] and car.wear.glass_broken and not car._model.glass.visible, "one through a window of a %s and the glass is gone (%s)" % [id, hit])
+		var tank := Vector3(1.0, car.hull.position.y + car.hull.size.y * 0.25, car.hull.end.z - 0.45)
+		hit = _round(car, tank)
+		var full: float = car.fuel
+		await t.frames(90)
+		t.check(hit == [&"tank"] and car.wear.leaking and car.fuel < full, "one low in the back of a %s and the tank leaks (%s, %.2f l in 1.5 s)" % [id, hit, full - car.fuel])
+		var health: float = car.health
+		_round(car, tank)
+		var steps := 0
+		while car.health >= health - 20.0 and steps < 900:
+			await t.get_tree().physics_frame
+			steps += 1
+		t.check(car.health < health - 20.0, "and the next one lights what has leaked: it burns (%.0f to %.0f health after %.1f s)" % [health, car.health, steps / 60.0])
+		car.free()
+	main.wanted.clear()
+	# In the traffic, driving: out of it, and flat; from a shotgun, once and not nine times.
+	for gun: String in ["base.pistol", "base.shotgun"]:
+		var driven := _driver("base.sedan", 10.0)
+		await t.frames(40)
+		var wheel: Vector3 = driven._model.wheels[0]["center"]
+		var aim: Vector3 = -driven.global_basis.x * signf(wheel.x)
+		var dice := RandomNumberGenerator.new()
+		dice.seed = 5
+		var before := t.get_tree().get_nodes_in_group("vehicle").size()
+		main.systems["shots"].fire(player, Content.weapons[gun], driven.global_transform * wheel - aim * 4.0, aim, 0.02, dice)
+		var out: Node3D = driven.became
+		t.check(out != null and out.wear.tyres.has(0) and t.get_tree().get_nodes_in_group("vehicle").size() == before + 1, "a %s at the wheel of a car driving by: one car out of the traffic, on a flat (%s)" % [gun.get_slice(".", 1), out.wear.tyres.keys() if out else "still driving"])
+		await t.frames(5)
+		if out:
+			out.free()
+		for person in _people():
+			person.free()
+		main.wanted.clear()
 
 
 ## Two wheels lean into a bend, come up under power, and go down; a bicycle tires you.
