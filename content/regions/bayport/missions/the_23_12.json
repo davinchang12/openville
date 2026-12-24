@@ -96,7 +96,7 @@
 		}
 	],
 	"sets": {"gideon_safe": true},
-	"extras": [{"kind": "under", "seconds": 900}, {"kind": "whole_car"}, {"kind": "unseen"}],
+	"extras": [{"kind": "under", "seconds": 1200}, {"kind": "whole_car"}, {"kind": "unseen"}],
 	"license": "CC-BY-4.0",
 	"author": "openville-contributors"
 }
