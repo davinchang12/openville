@@ -45,7 +45,7 @@ jobs:
         shell: bash -o pipefail {0}
   long:
     needs: plan
-    strategy: {fail-fast: false, matrix: {n: [1, 2, 3]}}
+    strategy: {fail-fast: false, matrix: {n: [1]}}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
