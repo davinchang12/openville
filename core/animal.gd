@@ -30,6 +30,13 @@ const TURNS := [2.6, 4.5, 1.9]
 const GRAVITY := 16.0
 ## How far on something is looked for that is in the way (m).
 const FEELS := 2.6
+## The ground is looked up this far on, or as far as it gets in so many seconds, and again
+## when it is there or has turned by so much (m, s, radians). In between it goes straight.
+const GROUND_ON := 0.5
+const GROUND_FOR := 0.12
+const GROUND_TURNED := 0.4
+## Further from you than this it minds only you, and noise (m).
+const MINDS_ALL := 90.0
 ## Alarmed, how much further off than its usual distance it gets before it is calm, and how
 ## long it looks at something that comes no nearer (s).
 const FAR_ENOUGH := 2.6
@@ -100,7 +107,17 @@ var _nerve := 0.0
 var _began := Vector3.ZERO
 var _y := 0.0
 var _slope := 0.0
+## The ground under it, how it rises from there, which way and how far that holds; and
+## nothing of it moves until it wants something.
+var _under := 0.0
+var _rise := 0.0
+var _rises_to := 0.0
+var _holds := 0.0
+var _rests := false
 var _steps := 0
+## How near what it minds is, for it (below 1: too near).
+var _near := INF
+var _judged := Vector3.INF
 var _air := Vector3.ZERO
 var _circle := 0.0
 var _lands := false
@@ -138,6 +155,14 @@ func put(at: Vector3) -> void:
 	position = at
 	_y = at.y
 	_began = at
+	_land()
+
+
+## The ground is what it is here: from here on it is looked up anew.
+func _land() -> void:
+	_under = wildlife.stands_at(self, position.x, position.z)
+	_holds = 0.0
+	_rests = false
 
 
 func flies() -> bool:
@@ -179,7 +204,7 @@ func step(delta: float, close: bool) -> void:
 		_tumble(delta)
 		return
 	_think -= delta
-	if _think <= 0.0:
+	if _think <= 0.0 and wildlife.may_think:
 		_think += THINKS
 		if _think < 0.0:
 			_think = THINKS
@@ -244,7 +269,9 @@ func _look_about() -> void:
 
 func _thought() -> void:
 	_sound()
-	_on_road = wildlife.on_road(global_position)
+	if _judged == Vector3.INF or _flat(position, _judged) > 0.8:
+		_judged = position
+		_on_road = wildlife.on_road(global_position)
 	if (state == &"about" or state == &"alert") and _watches():
 		return
 	match state:
@@ -285,8 +312,7 @@ func _settle_down() -> void:
 	speed = minf(speed, float(def["moves"].get("walk", 0.5)))
 
 
-## Whoever or whatever it should mind, and how near they are for it (below 1: too near).
-## Empty: nothing.
+## Is there someone or something it should mind, nearer than `within` as it counts (`_near`)?
 func _threat_near(within: float) -> bool:
 	var most := within
 	var found: Node3D = null
@@ -319,18 +345,20 @@ func _threat_near(within: float) -> bool:
 			most = off / reach
 			found = player
 	for one: Dictionary in wildlife.noises:
-		if _flat(one["at"], at) < one["far"] * minf(1.0, float(senses["hearing"])) * most:
+		var gap: float = _flat(one["at"], at) / (one["far"] * minf(1.0, float(senses["hearing"])))
+		if gap < most:
+			_near = gap
 			_from = one["at"]
 			_threat = null
 			return true
 	# Other people: those that live among them keep out from under their feet.
-	if keeps > 0.0 and keeps < 24.0 and most > 0.0:
+	if keeps > 0.0 and keeps < 24.0 and most > 0.0 and off < MINDS_ALL:
 		for someone: Node3D in Nearby.around(&"npc", at, keeps * 0.6):
 			var gap := _flat(someone.global_position, at) / (keeps * 0.6)
 			if someone.visible and gap < most and absf(someone.global_position.y - at.y) < 3.0:
 				most = gap
 				found = someone
-	for car: Node3D in Nearby.around(&"on_wheels", at, 11.0):
+	for car: Node3D in Nearby.around(&"on_wheels", at, 11.0) if off < MINDS_ALL else []:
 		var going: Vector3 = car.moving() if car.has_method("moving") else Vector3.ZERO
 		var to := at - car.global_position
 		if going.length() > 2.5 and to.dot(going) > 0.0 and (to - going.normalized() * to.dot(going.normalized())).length() < 3.2 and to.length() / 11.0 < most:
@@ -344,6 +372,7 @@ func _threat_near(within: float) -> bool:
 				found = hunter
 	if found == null:
 		return false
+	_near = most
 	_threat = found
 	_from = found.global_position
 	return true
@@ -357,7 +386,7 @@ func _minds() -> bool:
 		return false
 	_calm = 0.0
 	var gap := _flat(global_position, _from)
-	if _threat_near(1.0):
+	if _near < 1.0:
 		if dangerous() and _guarding():
 			return false
 		startle(_from)
@@ -565,6 +594,8 @@ func _call(what: StringName, loud: float) -> void:
 # --- Getting about ---------------------------------------------------------------------------
 
 func _go(delta: float) -> void:
+	if _rests and _goal == Vector3.INF and state == &"about":
+		return
 	var want := 0.0
 	if _goal != Vector3.INF:
 		var to := (_goal - global_position) * Vector3(1, 0, 1)
@@ -591,16 +622,20 @@ func _go(delta: float) -> void:
 	var ahead := Vector3.FORWARD.rotated(Vector3.UP, _heading)
 	velocity = ahead * speed
 	if speed > 0.0:
+		if _holds <= 0.0 or absf(angle_difference(_heading, _rises_to)) > GROUND_TURNED:
+			_holds = maxf(GROUND_ON, speed * GROUND_FOR)
+			_rises_to = _heading
+			_rise = (wildlife.stands_at(self, position.x + ahead.x * _holds, position.z + ahead.z * _holds) - _under) / _holds
 		position += velocity * delta
-	var under: float = wildlife.stands_at(self, position.x, position.z)
-	var climb := under - _y
-	_y = under if absf(climb) > 1.5 else lerpf(_y, under, minf(1.0, (4.0 + speed * 3.0) * delta))
+		var on := minf(speed * delta, _holds)
+		_holds -= speed * delta
+		_under += _rise * on
+		_slope = lerpf(_slope, clampf(atan(_rise), -0.7, 0.7), minf(1.0, 5.0 * delta))
+	var climb := _under - _y
+	_y = _under if absf(climb) > 1.5 or absf(climb) < 0.002 else lerpf(_y, _under, minf(1.0, (4.0 + speed * 3.0) * delta))
 	position.y = _y
-	_steps += 1
-	if speed > 0.1 and _steps % 3 == 0:  # (how the ground lies ahead is no news every frame)
-		var fore: float = wildlife.stands_at(self, position.x + ahead.x * 0.6, position.z + ahead.z * 0.6)
-		_slope = lerpf(_slope, clampf(atan2(fore - under, 0.6), -0.7, 0.7), minf(1.0, 15.0 * delta))
 	rotation = Vector3(_slope, _heading, 0.0)
+	_rests = speed == 0.0 and _y == _under
 
 
 func _way_free(way: Vector3, far: float) -> bool:
@@ -642,6 +677,7 @@ func _take_off(from: Vector3) -> void:
 		there = wildlife.landing_for(self, global_position + away * _dice.randf_range(55.0, 80.0))
 		herd["home"] = there
 	_air = there + _aside(4.0)
+	_air.y = wildlife.stands_at(self, _air.x, _air.z)  # (below the slope it would never get there)
 	_lands = true
 	if state != &"fly":
 		_heading = atan2(-away.x, -away.z)
@@ -680,8 +716,10 @@ func _fly(delta: float) -> void:
 		want = 2.0
 	speed = move_toward(speed, want, 6.0 * delta)
 	var cruise := aim.y + (clampf(flat * 0.28 - 1.0, 0.0, 13.0) if _lands else 0.0)
-	var least: float = wildlife.stands_at(self, position.x, position.z) + (1.2 if flat > 8.0 else 0.0)
-	cruise = maxf(cruise, least)
+	_steps += 1
+	if flat < 8.0 or _steps % 4 == 0:
+		_under = wildlife.stands_at(self, position.x, position.z)
+	cruise = maxf(cruise, _under + (1.2 if flat > 8.0 else 0.0))
 	var climb := clampf((cruise - position.y) * 1.1, -3.4, 4.2)
 	var ahead := Vector3.FORWARD.rotated(Vector3.UP, _heading)
 	velocity = Vector3(ahead.x * speed, move_toward(velocity.y, climb, 9.0 * delta), ahead.z * speed)
@@ -705,6 +743,7 @@ func _touch_down() -> void:
 	_goal = Vector3.INF
 	_slope = 0.0
 	velocity = Vector3.ZERO
+	_land()
 
 
 # --- The dangerous ones ----------------------------------------------------------------------
@@ -896,7 +935,7 @@ func interact(_player: Node) -> void:
 ## Where a line meets it within `far` metres: as core/hit_volumes.gd `ray` answers, or empty.
 func hit(from: Vector3, aim: Vector3, far: float) -> Dictionary:
 	var long := body.shape.length * size
-	if state == &"thrown" or not visible:
+	if state == &"thrown" or not visible or is_queued_for_deletion():
 		return {}
 	var at := global_position + Vector3.UP * body.shape.height * size * 0.5
 	var along := clampf((at - from).dot(aim), 0.0, far)
@@ -1020,6 +1059,7 @@ func _tumble(delta: float) -> void:
 	if velocity.length() > 0.8:
 		return
 	_y = under
+	_land()
 	on_ground = true
 	if health <= 0.0:
 		_die(_threat if is_instance_valid(_threat) else null)

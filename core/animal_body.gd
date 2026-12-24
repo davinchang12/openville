@@ -12,7 +12,7 @@ const CHANGE := 0.28
 const SHUT := Vector3.ONE * 0.001
 
 static var _coats: Dictionary = {}
-## No waiting for a skin to be made a little every frame (tests, pictures).
+## No waiting for a skin to have its turn (tests, pictures).
 static var at_once := false
 
 var shape: Shape
@@ -62,14 +62,28 @@ func setup(def: Dictionary, male: bool, coat: int, seen_to: float) -> void:
 	_spread_wings(false)
 	if at_once:
 		shape.finish()
+	else:
+		shape.hurry()
 	_wear()
+
+
+## Every kind's skin, to be made in this order (core/made_ready.gd).
+static func order(kinds: Array) -> void:
+	for def: Dictionary in kinds:
+		for male: bool in [true, false]:
+			Shape.of(def["id"], def["body"], male)
+
+
+## Is there a skin for both sexes of it?
+static func made(def: Dictionary) -> bool:
+	return at_once or Shape.of(def["id"], def["body"], true).mesh != null and Shape.of(def["id"], def["body"], false).mesh != null
 
 
 ## True once there is something to see.
 func _wear() -> bool:
 	if skin_node.mesh:
 		return true
-	if not shape.work():
+	if shape.mesh == null:
 		return false
 	skin_node.skin = shape.skin
 	skin_node.mesh = shape.mesh

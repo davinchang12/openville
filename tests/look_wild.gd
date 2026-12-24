@@ -110,6 +110,7 @@ func _country() -> void:
 	await _look._go(sand + Vector3(30, 0, 0))
 	hunting.signs.clear()
 	_wild.bring("base.boar", sand, 1)
+	await _look._wait(30)  # (its trail is laid a few prints a frame)
 	var prints: Array = hunting.signs.prints
 	if not prints.is_empty():
 		var near: Dictionary = prints[prints.size() / 2]

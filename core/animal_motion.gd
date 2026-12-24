@@ -266,10 +266,19 @@ func _reach_down() -> void:
 		var tilt := i * 0.02
 		_turn[0] = _tip(-tilt)
 		_place[0] = rig.at[0] - Vector3(0.0, tilt * 0.10 * leg, 0.0)
-		for k in 58:
-			_bow(k * 0.04)
-			if (_place[head] + _turn[head] * (rig.mouth - rig.at[head])).y < 0.02:
-				return
+		for k in range(0, 60, 5):  # (in strides, and then back to where it first touched)
+			if not _bowed(k, head):
+				continue
+			while k > 0 and _bowed(k - 1, head):
+				k -= 1
+			_bowed(k, head)
+			return
+
+
+## Is the mouth on the ground with the head so far down?
+func _bowed(k: int, head: int) -> bool:
+	_bow(k * 0.04)
+	return (_place[head] + _turn[head] * (rig.mouth - rig.at[head])).y < 0.02
 
 
 ## The head down by `angle`, shared between back, neck and head.

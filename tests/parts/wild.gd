@@ -430,8 +430,9 @@ func _by_rifle() -> void:
 	_t.check(_hunting.licensed(), "and you have one")
 	_crimes.clear()
 	deer = _herd("base.deer", spot)[0]
-	_shoot(deer, from, deer.middle(), 200.0)
-	_t.check(deer.state == &"down" and _crimes.is_empty(), "with it, in June, a deer is yours to shoot")
+	hit = _shoot(deer, from, deer.middle(), 200.0)
+	_t.check(hit.get("who") == deer, "nothing but the deer is in the way, whatever lay there before (%s)" % [hit.get("who", "nothing")])
+	_t.check(deer.state == &"down" and _crimes.is_empty(), "with it, in June, a deer is yours to shoot (%s)" % [_crimes])
 	var yours: bool = deer.is_in_group("interactable") and deer.can_interact(_player)
 	_t.check(yours, "and to put your tag on")
 	if yours:
@@ -478,6 +479,7 @@ func _tracks() -> void:
 	signs.clear()
 	var deer := _herd("base.deer", _field + _downwind() * -60.0)
 	var prints: Array = signs.prints
+	await _until(func() -> bool: return signs._to_lay.is_empty(), 3.0)
 	_t.check(prints.size() > 12, "a deer has left a trail of %d prints" % prints.size())
 	if prints.is_empty():
 		return

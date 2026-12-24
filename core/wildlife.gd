@@ -3,7 +3,8 @@ extends Node3D
 ## (content/**/animals, "lives"), and all of them moved from here in one go. Like people
 ## (core/population.gd) they are only ever around you: a herd comes out where nobody can see
 ## it happen and is taken in again behind you, and core/quality.gd says how many a device has
-## room for. Far off they move every few frames, and nobody has a body in the physics.
+## room for. Far off they move every few frames, and nobody has a body in the physics. A herd
+## comes one a frame, and at speed there are fewer: there is no time to see them.
 ##
 ##   "lives": [{"where", "weight", "herd": [least, most], "hours": [from, to], "dry"}]
 ##
@@ -33,9 +34,18 @@ const GONE_LEAST := 95.0
 const SMALL_DEVICE := 0.6
 ## Herds of one kind at once.
 const ALIKE := 2
-## Nearer than this every frame, and with the small things; beyond, every other frame (m).
+## Nearer than this every frame, and with the small things; then every other, every fourth and
+## every eighth frame (m), and so do those behind you.
 const CLOSE := 24.0
 const HERE := 48.0
+const YONDER := 110.0
+const SELDOM := 8
+## They think in one frame of so many (not a divisor of those above), so that who is near whom
+## is only sorted out for that one (core/nearby.gd).
+const THINK_IN := 3
+## From here on you are going fast, and at this speed there is half the room (m/s).
+const FAST := 10.0
+const FASTEST := 24.0
 ## The terrain is drawn with a point at every so many metres (core/terrain.gd).
 const GRID := 4.0
 const MARSH := 0.45
@@ -61,6 +71,8 @@ var noise := 0.0
 var closed := false
 ## What a frame of all this takes (µs), evened out over the last second or so.
 var spent := 0.0
+## Is this a frame to think in?
+var may_think := true
 
 var _gen: RefCounted
 var _plan: CityPlan
@@ -69,6 +81,14 @@ var _look_in := 0.0
 var _was_at := Vector3.INF
 var _frame := 0
 var _feels := 0
+var _speed := 0.0
+## A place (`habitat`) -> who lives there: [kind, that one of its "lives"].
+var _live_in: Dictionary = {}
+## The kinds there is a skin of (core/animal_body.gd).
+var _made: Dictionary = {}
+## The herd that is just coming out, and how many more are in it.
+var _coming: Dictionary = {}
+var _to_come := 0
 var _now := 0.0
 var _soon: Array[Dictionary] = []
 var _heights: Dictionary = {}
@@ -87,6 +107,9 @@ func setup(p_world: Node) -> void:
 	_plan = CityPlan.of(world.city_cfg)
 	_dice.randomize()
 	Animal.land = self
+	for def: Dictionary in Content.kinds("animals").values():
+		for life: Dictionary in def["lives"]:
+			_live_in.get_or_add(StringName(life["where"]), []).append([def, life])
 	GameState.crime.connect(_on_crime)
 	_frogs = _night_sound("sounds/frogs.wav")
 	_crickets = _night_sound("sounds/crickets.wav")
@@ -109,6 +132,7 @@ func _night_sound(path: String) -> AudioStreamPlayer:
 func restore(_data: Dictionary) -> void:
 	for one in animals.duplicate():
 		take_in(one)
+	_to_come = 0
 	_was_at = Vector3.INF
 
 
@@ -118,10 +142,13 @@ func _process(delta: float) -> void:
 	var from := Time.get_ticks_usec()
 	_now += delta
 	_frame += 1
+	may_think = _frame % THINK_IN == 0
 	_look_in -= delta
 	if _look_in <= 0.0:
 		_look_in = LOOK
 		_look()
+	elif _to_come > 0:
+		_one_more_comes()
 	for i in range(_soon.size() - 1, -1, -1):
 		_soon[i]["in"] -= delta
 		if _soon[i]["in"] <= 0.0:
@@ -141,13 +168,14 @@ func _move(delta: float) -> void:
 		var one := animals[i]
 		one.waited += delta
 		var off := eye.distance_to(one.position)
-		var every := 1 if off < HERE else 2 if off < 110.0 else 3
-		if off > 9.0 and camera and not camera.is_position_in_frustum(one.position + Vector3.UP * 0.5):
-			every = 5
-		if (_frame + i) % every == 0:
-			one.step(minf(one.waited, 0.2), off < CLOSE)
-			one.waited = 0.0
-			one.meet_the_traffic()
+		var every := 1 if off < CLOSE else 2 if off < HERE else 4 if off < YONDER else SELDOM
+		if (_frame + i) % every != 0:
+			continue
+		if off > 9.0 and (_frame + i) % SELDOM != 0 and camera and not camera.is_position_in_frustum(one.position + Vector3.UP * 0.5):
+			continue
+		one.step(minf(one.waited, 0.3), off < CLOSE)
+		one.waited = 0.0
+		one.meet_the_traffic()
 	# One of them a frame looks whether something is in its way.
 	if not animals.is_empty():
 		_feels = (_feels + 1) % animals.size()
@@ -157,6 +185,7 @@ func _move(delta: float) -> void:
 func _look() -> void:
 	var player: Node3D = world.player
 	your_place = player.vehicle.global_position if player.vehicle else player.global_position
+	_speed = player.vehicle.velocity.length() if player.vehicle else 0.0
 	var stealth: Node = world.systems.get("stealth")
 	noise = stealth.noise if stealth else 0.0
 	noises = noises.filter(func(heard: Dictionary) -> bool: return heard["until"] > _now)
@@ -172,14 +201,16 @@ func _look() -> void:
 			_herd_out(true)
 		return
 	_was_at = your_place
-	for n in TRIES:
+	if _to_come > 0:
+		return
+	for n in TRIES if _speed < FAST else 1:
 		if animals.size() >= room() or _herd_out(false):
 			break
 
 
 ## How many there may be.
 func room() -> int:
-	return roundi(float(Quality.STEPS[world.quality.step]["animals"]) * (1.0 if Materials.high_quality else SMALL_DEVICE))
+	return roundi(float(Quality.STEPS[world.quality.step]["animals"]) * (1.0 if Materials.high_quality else SMALL_DEVICE) * remap(clampf(_speed, FAST, FASTEST), FAST, FASTEST, 1.0, 0.5))
 
 
 func _forget_the_far() -> void:
@@ -290,17 +321,22 @@ func _herd_out(first: bool) -> bool:
 	var off := at.distance_to(Vector2(your_place.x, your_place.z))
 	var could: Array[Array] = []
 	var weights := PackedFloat32Array()
-	var kinds := Content.kinds("animals")
-	for def: Dictionary in kinds.values():
-		var seen := float(def["seen"])
-		if off > maxf(seen * GONE, GONE_LEAST) * 0.92 or off < float(def["keeps_off"]) * 1.2 + 4.0:
+	var about := {}
+	for herd in herds:
+		about[herd["kind"]] = about.get(herd["kind"], 0) + 1
+	for who: Array in _live_in.get(where, []):
+		var def: Dictionary = who[0]
+		var life: Dictionary = who[1]
+		if off > maxf(float(def["seen"]) * GONE, GONE_LEAST) * 0.92 or off < float(def["keeps_off"]) * 1.2 + 4.0:
 			continue
-		if herds.filter(func(herd: Dictionary) -> bool: return herd["kind"] == def["id"]).size() >= (1 if def.has("attack") else ALIKE):
+		if about.get(def["id"], 0) >= (1 if def.has("attack") else ALIKE) or not within_hours(life["hours"]) or wet and life.get("dry", false):
 			continue
-		for life: Dictionary in def["lives"]:
-			if life["where"] == where and within_hours(life["hours"]) and not (wet and life.get("dry", false)):
-				could.append([def, life])
-				weights.append(float(life["weight"]))
+		if not _made.has(def["id"]):
+			if not Animal.Body.made(def):
+				continue
+			_made[def["id"]] = true
+		could.append(who)
+		weights.append(float(life["weight"]))
 	if could.is_empty():
 		return false
 	var chosen: Array = could[_dice.rand_weighted(weights)]
@@ -312,7 +348,21 @@ func _herd_out(first: bool) -> bool:
 	for aside: Vector3 in [Vector3.ZERO] if count == 1 else [Vector3.ZERO, Vector3(1, 0, 1), Vector3(-1, 0, 1), Vector3(1, 0, -1), Vector3(-1, 0, -1)]:
 		if not first and not out_of_sight(spot + aside * _spread(def, count) * 0.71, float(def["seen"])):
 			return false
-	return not bring(def["id"], spot, count, chosen[1]).is_empty()
+	if first:
+		bring(def["id"], spot, count, chosen[1])
+	else:
+		_coming = _new_herd(def, spot, count, chosen[1])
+		_to_come = count
+	return true
+
+
+## The next of the herd that is coming, or no more of them if it would be seen.
+func _one_more_comes() -> void:
+	_to_come -= 1
+	if not _bring_one(_coming, true):
+		_to_come = 0
+	if _to_come <= 0 and not _coming["members"].is_empty():
+		_has_come(_coming)
 
 
 ## How far a herd of so many is spread out from its first (m).
@@ -338,34 +388,52 @@ func _on_a_pavement() -> Vector2:
 ## A herd of a kind, put down at a place now.
 func bring(id: String, at: Vector3, count: int, life: Dictionary = {}) -> Array[Animal]:
 	var def: Dictionary = Content.kinds("animals")[id]
-	if life.is_empty():
-		life = def["lives"][0]
-	var herd := {"kind": id, "life": life, "home": at, "members": []}
-	var out: Array[Animal] = []
-	var coats: Array = def["coats"]
+	var herd := _new_herd(def, at, count, def["lives"][0] if life.is_empty() else life)
 	for i in count:
-		var one := Animal.new()
-		var small: bool = def.has("young") and i > 0 and _dice.randf() < 0.6
-		one.be(def, _dice.randi() % coats.size(), _dice.randf() < float(def.get("male", 0.5)), small)
-		one.herd = herd
-		var spot := at
-		if i > 0:
-			spot = place_for(one, at + Vector3.FORWARD.rotated(Vector3.UP, _dice.randf() * TAU) * lerpf(0.8, _spread(def, count), _dice.randf()))
-			if spot == Vector3.INF:
-				spot = at
-		spot.y = stands_at(one, spot.x, spot.z)
-		one.put(spot)
-		add_child(one)
-		herd["members"].append(one)
-		animals.append(one)
-		out.append(one)
-		if def.has("hunts"):
-			hunters.append(one)
-	herds.append(herd)
+		_bring_one(herd, false)
+	_has_come(herd)
+	var out: Array[Animal] = []
+	out.assign(herd["members"])
+	return out
+
+
+func _new_herd(def: Dictionary, at: Vector3, count: int, life: Dictionary) -> Dictionary:
+	return {"kind": def["id"], "life": life, "home": at, "began": at, "count": count, "members": []}
+
+
+## One more of it. False: not there, where it would be seen to appear (`unseen`).
+func _bring_one(herd: Dictionary, unseen: bool) -> bool:
+	var def: Dictionary = Content.kinds("animals")[herd["kind"]]
+	var at: Vector3 = herd["began"]
+	var follows: bool = not herd["members"].is_empty()
+	var one := Animal.new()
+	one.be(def, _dice.randi() % def["coats"].size(), _dice.randf() < float(def.get("male", 0.5)), follows and def.has("young") and _dice.randf() < 0.6)
+	one.herd = herd
+	var spot := at
+	if follows:
+		spot = place_for(one, at + Vector3.FORWARD.rotated(Vector3.UP, _dice.randf() * TAU) * lerpf(0.8, _spread(def, herd["count"]), _dice.randf()))
+		if spot == Vector3.INF:
+			spot = at
+	spot.y = stands_at(one, spot.x, spot.z)
+	if unseen and not out_of_sight(spot, float(def["seen"])):
+		one.free()
+		return false
+	one.put(spot)
+	add_child(one)
+	if not follows:
+		herds.append(herd)
+	herd["members"].append(one)
+	animals.append(one)
+	if def.has("hunts"):
+		hunters.append(one)
+	return true
+
+
+## All of it is there: hunting.gd has it leave its tracks.
+func _has_come(herd: Dictionary) -> void:
 	var hunting: Node = world.systems.get("hunting")
 	if hunting:
 		hunting.came_by(herd)
-	return out
 
 
 # --- The lie of the land ---------------------------------------------------------------------
@@ -577,7 +645,10 @@ func _night(delta: float) -> void:
 
 
 func _fade(player: AudioStreamPlayer, to: float, delta: float) -> void:
-	var loud := move_toward(db_to_linear(player.volume_db), clampf(to * Materials.night, 0.0, 1.0), 0.25 * delta)
+	var was := db_to_linear(player.volume_db)
+	var loud := move_toward(was, clampf(to * Materials.night, 0.0, 1.0), 0.25 * delta)
+	if absf(loud - was) < 0.0001:
+		return
 	player.volume_db = linear_to_db(maxf(loud, 0.0001))
 	if loud > 0.004 and not player.playing:
 		player.play()

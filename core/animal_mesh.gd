@@ -9,7 +9,8 @@ extends RefCounted
 ## numbers in COLORS, 128 more where the belly is pale and the back dark), how far from the
 ## first to the second (blue), and how far up it faced (alpha).
 ##
-## It is built a part at a time (`work`), because a whole one in a frame would be felt.
+## It is built a part at a time (`make_next`), because a whole one in a frame would be felt:
+## all of them ahead of need, by core/made_ready.gd.
 ## tools/draw_animals.py does the same sums, to look at an animal without the game.
 ##
 ## Measures are meters on a grown one that faces -Z, feet on y = 0.
@@ -21,7 +22,12 @@ const SPLIT := 2  # rings drawn for each written
 const COARSER := [0.010, 0.032]
 
 static var _made: Dictionary = {}
-static var _worked := -1
+## A kind -> do its sexes differ (horns, an udder)?
+static var _differ: Dictionary = {}
+## Those there is no skin of yet, the next to be made first, and how much time is left for it
+## (µs; below nothing: used up ahead).
+static var _waiting: Array[RefCounted] = []
+static var _left := 0.0
 
 var names: Array[StringName] = []
 var parents := PackedInt32Array()
@@ -55,33 +61,46 @@ var _weights := PackedFloat32Array()
 var _faces: Array[PackedInt32Array] = [PackedInt32Array(), PackedInt32Array(), PackedInt32Array()]
 
 
-## The skin of a kind, its bones known at once and its mesh after as much `work` as it takes.
+## The skin of a kind, its bones known at once and its mesh when its turn has come.
 static func of(id: String, body: Dictionary, male: bool) -> RefCounted:
-	var key := id + ("m" if male else "f")
+	if not _differ.has(id):
+		_differ[id] = body["parts"].any(func(part: Dictionary) -> bool: return part.has("only"))
+	var key := id + ("m" if male and _differ[id] else "")
 	if not _made.has(key):
 		var made: RefCounted = new()
 		made._lay_bones(body["joints"])
 		made._list_parts(body, male)
 		_made[key] = made
+		_waiting.append(made)
 	return _made[key]
 
 
-## One part more of it, and never two in the same frame whoever asks. True when it is done.
-func work() -> bool:
-	if mesh:
-		return true
-	var frame := Engine.get_process_frames()
-	if _worked == frame:
-		return false
-	_worked = frame
-	_part_more()
-	return mesh != null
+## A picture's share of the work, `time` µs. A part that took longer is made good by the
+## pictures after it. True when there is nothing left to make.
+static func make_next(time: float) -> bool:
+	_left = minf(_left + time, time)
+	while _left > 0.0 and not _waiting.is_empty():
+		var from := Time.get_ticks_usec()
+		var one: RefCounted = _waiting[0]
+		one._part_more()
+		if one.mesh:
+			_waiting.pop_front()
+		_left -= Time.get_ticks_usec() - from
+	return _waiting.is_empty()
+
+
+## Someone is about to be seen in it: before all others.
+func hurry() -> void:
+	if mesh == null and _waiting[0] != self:
+		_waiting.erase(self)
+		_waiting.push_front(self)
 
 
 ## All of it now.
 func finish() -> void:
 	while mesh == null:
 		_part_more()
+	_waiting.erase(self)
 
 
 func bone(called: StringName) -> int:

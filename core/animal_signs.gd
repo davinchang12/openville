@@ -11,6 +11,7 @@ const Animal := preload("res://core/animal.gd")
 const MOST := 360
 ## Prints to a trail, and how far apart they are, in lengths of the animal.
 const TRAIL := 34
+const AT_A_TIME := 2  # prints of a trail laid in a frame
 const STRIDE := 0.62
 const DROPPINGS := 11  # every so many prints
 const LOOK := 0.25
@@ -88,6 +89,8 @@ var _many: MultiMesh
 var _dice := RandomNumberGenerator.new()
 var _now := 0.0
 var _look := 0.0
+## Trails still to be laid, a few prints a frame: {"who", "trail", "k", "takes"}.
+var _to_lay: Array[Dictionary] = []
 var _read: Dictionary = {}  # a kind of animal -> when a print of it was read
 
 
@@ -116,6 +119,7 @@ func setup(p_world: Node) -> void:
 
 func clear() -> void:
 	prints.clear()
+	_to_lay.clear()
 	_next = 0
 	_many.visible_instance_count = 0
 	_read.clear()
@@ -133,12 +137,23 @@ func came_by(herd: Dictionary) -> void:
 	for k in TRAIL:
 		turn += _dice.randf_range(-0.22, 0.22)
 		trail.append(trail[-1] + Vector3.FORWARD.rotated(Vector3.UP, turn) * stride * 1.6)
-	var takes := false
-	for k in range(TRAIL, 0, -1):
+	_to_lay.append({"who": one, "trail": trail, "k": TRAIL, "takes": false})
+
+
+## The next few prints of a herd's trail, the oldest first.
+func _lay() -> void:
+	var next := _to_lay[0]
+	var trail: Array[Vector3] = next["trail"]
+	for n in AT_A_TIME:
+		var k: int = next["k"]
+		if k == 0 or not is_instance_valid(next["who"]):
+			_to_lay.pop_front()
+			return
 		if k == TRAIL or k % 6 == 0:
-			takes = _soft(trail[k])
-		if takes:
-			_leave(one, trail[k], trail[k - 1] - trail[k], k, -90.0 - k * 6.0)
+			next["takes"] = _soft(trail[k])
+		if next["takes"]:
+			_leave(next["who"], trail[k], trail[k - 1] - trail[k], k, -90.0 - k * 6.0)
+		next["k"] = k - 1
 
 
 ## Does the ground there take a print?
@@ -175,6 +190,8 @@ func _leave(one: Animal, at: Vector3, way: Vector3, nth: int, when: float) -> vo
 
 func _process(delta: float) -> void:
 	_now += delta
+	if not _to_lay.is_empty():
+		_lay()
 	_look -= delta
 	if _look > 0.0:
 		return
