@@ -55,6 +55,9 @@ const RING := Color(1, 1, 1, 0.3)
 const RING_READY := Color(1.0, 0.86, 0.5, 0.85)  # something within reach: the glow's own color
 const ICON := Color(1, 1, 1, 0.92)
 
+## BUTTONS, and after them what the game's systems add (core/systems.gd). Theirs may have a
+## Callable for "when".
+var buttons: Array = BUTTONS.duplicate()
 var camera_rig: Node
 var phone: Control
 
@@ -109,7 +112,7 @@ func _on_phone(pos: Vector2) -> bool:
 func _touch_down(finger: int, pos: Vector2) -> void:
 	if _on_phone(pos):
 		return  # the phone's own buttons handle it
-	for i in BUTTONS.size():
+	for i in buttons.size():
 		var r := _button_rect(i)
 		if _shown(i) and pos.distance_to(r.get_center()) < r.size.x * 0.5 * FORGIVING:
 			var button := _button(i)
@@ -221,14 +224,14 @@ func _at_wheel() -> bool:
 
 ## What button i is just now. {}: nothing, at the wheel.
 func _button(i: int) -> Dictionary:
-	return BUTTONS[i].get("wheel", {}) if _at_wheel() else BUTTONS[i]
+	return buttons[i].get("wheel", {}) if _at_wheel() else buttons[i]
 
 
 ## With the phone in your hand there is only the button that puts it away, and at the
 ## wheel those that drive.
 func _shown(i: int) -> bool:
 	var button := _button(i)
-	if button.is_empty() or (button.has("when") and not _is_so(button["when"])):
+	if button.is_empty() or (button.has("when") and not (button["when"].call() if button["when"] is Callable else _is_so(button["when"]))):
 		return false
 	return not (phone and phone.visible) or button["action"] == "phone" or _at_wheel()
 
@@ -292,7 +295,7 @@ func _process(_delta: float) -> void:
 		else:
 			set_meta("at_wheel", true)
 	var now := [_dp(), get_global_rect(), phone != null and phone.visible]
-	for i in BUTTONS.size():
+	for i in buttons.size():
 		now.append(_icon(i) if _shown(i) else "")
 	if now != _drawn:
 		_drawn = now
@@ -307,14 +310,14 @@ func _icon(i: int) -> String:
 func _draw() -> void:
 	var dp := _dp()
 	draw_set_transform(-global_position)
-	for i in BUTTONS.size():
+	for i in buttons.size():
 		if not _shown(i):
 			continue
 		var r := _button_rect(i)
 		var held: bool = _button_fingers.values().has(_button(i)["action"])
 		var radius := r.size.x * 0.5
 		draw_circle(r.get_center(), radius, DISC_HELD if held else DISC, true, -1.0, true)
-		draw_arc(r.get_center(), radius, 0, TAU, 48, RING_READY if _button(i).get("when", "") == "reach" else RING, 1.6 * dp, true)
+		draw_arc(r.get_center(), radius, 0, TAU, 48, RING_READY if _button(i).get("icon", "") == "use" else RING, 1.6 * dp, true)
 		Icons.draw(self, _icon(i), r.get_center(), radius * 0.56, ICON)
 	if _stick_finger != -1:
 		var knob := _stick_center + _stick_offset * STICK_RADIUS * dp

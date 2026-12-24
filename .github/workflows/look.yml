@@ -6,9 +6,8 @@ name: Look
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths: ["core/**", "content/**", "scenes/**", "project.godot", "tests/look.*", "tools/compare_looks.py", ".github/workflows/look.yml"]
-  push:
-    branches: ["look/**"]
   workflow_dispatch:
 
 concurrency:
@@ -17,6 +16,8 @@ concurrency:
 
 jobs:
   draw:
+    # (Not for a draft: it takes a dozen machines, and a draft is not done.)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     name: Draw (${{ matrix.tier }}, ${{ matrix.side }}, ${{ matrix.part }} of 3)
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -69,7 +70,7 @@ jobs:
   compare:
     name: What drawing them takes
     needs: draw
-    if: always()
+    if: always() && needs.draw.result != 'skipped'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

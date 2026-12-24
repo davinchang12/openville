@@ -2,7 +2,14 @@ name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+# (A newer push to a pull request makes the older run worthless; on main every one counts.)
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   content:
@@ -17,6 +24,8 @@ jobs:
 
   smoke-test:
     name: Headless smoke test
+    # (A draft has the two quicker runs below.)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     env:
       GODOT_VERSION: 4.7.2-stable
