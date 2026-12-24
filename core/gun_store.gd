@@ -18,8 +18,11 @@ const ROUND := {"light": 1, "heavy": 3, "shell": 3, "rifle": 2, "canister": 45}
 const PACK := 2
 const TIERS := 5
 const TIER_PRICE := 120
-## Where the bench is, from the middle of the counter (m): at its end, clear of the till.
-const BENCH := 1.42
+## Where the middle of what is for sale and of the bench are along the counter, from its spot
+## in the shop's line (m). Beside the till there is room for the longest weapon and, next to
+## it, for the longest with a suppressor on.
+const GOODS := -0.25
+const BENCH := 1.09
 const LOOK_EVERY := 0.25
 const VEST := {"parts": [
 	{"type": "rounded", "size": [0.40, 0.46, 0.12], "radius": 0.05, "offset": [0, 0.25, 0], "color": "navy", "material": "cloth"},
@@ -139,6 +142,22 @@ static func _seen_near(model: Node3D) -> Node3D:
 			part.visibility_range_end = 22.0
 			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return model
+
+
+## A weapon on its side with its middle at `at`, its muzzle to the right of whoever buys.
+static func lay(model: Node3D, at: Vector3) -> void:
+	model.transform = Transform3D(Basis(Vector3.UP, PI * 0.5) * Basis(Vector3.BACK, PI * 0.5), at)
+	model.position.x += at.x - span(model).get_center().x
+
+
+## What a model takes up, in the space of what it lies on.
+static func span(model: Node3D) -> AABB:
+	var out := AABB()
+	for part in model.get_children():
+		if part is GeometryInstance3D and not part.is_queued_for_deletion():
+			var box: AABB = model.transform * (part.transform * part.get_aabb())
+			out = out.merge(box) if out.has_surface() else box
+	return out
 
 
 # --- Trade -------------------------------------------------------------------------------
@@ -266,5 +285,6 @@ func _lay_out() -> void:
 		_laid_out.position.y = 0.26
 	else:
 		_laid_out = _seen_near(WeaponInHand.model_of(good))
-		_laid_out.transform = Transform3D(Basis(Vector3.UP, PI * 0.5) * Basis(Vector3.BACK, PI * 0.5), Vector3(0.1, 0.05, -0.05))
+		lay(_laid_out, Vector3(0.0, 0.05, -0.05))
+	_laid_out.position.x += GOODS
 	counter.add_child(_laid_out)

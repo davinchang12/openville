@@ -967,12 +967,13 @@ func _arms() -> void:
 		gunplay.draw(0)
 		var bench: Node3D = store.bench
 		_main.terrain.build_near_now(bench.global_position)
-		player.global_position = bench.global_transform * Vector3(0.0, -0.9, 1.0)
+		player.global_position = bench.global_transform * Vector3(0.0, -0.9, -0.7)
 		await _wait(40)
 		bench.at = bench.options("base.rifle").find("base.suppressor")
 		await _wait(20)
 		player.visible = false
-		await _shot("arms_bench", bench.global_transform * Vector3(0.35, 0.75, 1.0), bench.global_transform * Vector3(0.0, 0.05, 0.0), 58)
+		await _shot("arms_bench", bench.global_transform * Vector3(-0.15, 0.7, -0.95), bench.global_transform * Vector3(-0.1, 0.05, 0.0), 58)
+		await _shot("arms_bench_behind", bench.global_transform * Vector3(0.35, 0.75, 1.0), bench.global_transform * Vector3(-0.2, 0.05, 0.0), 62)
 		player.visible = true
 	gunplay.strip()
 
