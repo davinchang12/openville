@@ -38,7 +38,7 @@ func setup(p_missions: Node) -> void:
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fade = _sheet(Color.BLACK)
 	_dark = _sheet(Color(0.03, 0.05, 0.07, 0.55))

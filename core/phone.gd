@@ -321,6 +321,8 @@ func _app(sign_name: StringName, title: String, low: Color, high: Color, action:
 	box.add_child(button)
 	var label := Style.label("", 12)
 	Content.write(label, title)
+	label.add_theme_color_override("font_outline_color", Color(0.05, 0.09, 0.12, 0.5))  # (over the sun)
+	label.add_theme_constant_override("outline_size", 5)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(label)
 	return box

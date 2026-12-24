@@ -24,7 +24,7 @@ func setup(p_phone: Control, p_title: String) -> void:
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var ground: Control = phone._layer(self)
 	ground.draw.connect(func() -> void: ground.draw_rect(Rect2(Vector2.ZERO, ground.size), Style.INK))
 	var back: Button = phone._round_button(&"back", go_back)

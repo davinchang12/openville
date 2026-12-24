@@ -16,7 +16,7 @@ extends Node3D
 const Places := preload("res://core/places.gd")
 
 ## How high each black bar is, as a share of the screen.
-const BARS := 0.105
+const BARS := 0.125
 ## Nobody means to skip a scene in its first moment.
 const SKIP_AFTER := 0.6
 const WALK := 1.7

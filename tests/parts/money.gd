@@ -16,12 +16,19 @@ func run(t: Node) -> void:
 		one.process_mode = Node.PROCESS_MODE_DISABLED
 	_main.day_night.set_time(12.0)
 	_main.update_shops()
-	await _t.frames(2)
+	await _moment()
 	await _tills()
 	await _van()
 	await _places_of_your_own()
 	_market()
 	await _the_bank()
+
+## A moment for whatever goes by the frame and whatever goes by the step. (On a slow machine
+## there are several steps in a frame.)
+func _moment() -> void:
+	for k in 2:
+		await _t.get_tree().process_frame
+		await _t.frames(1)
 
 
 # --- Hold-ups ---------------------------------------------------------------------------
@@ -40,7 +47,7 @@ func _at_the_counter(c: Dictionary) -> void:
 	var to: Vector3 = c["counter"] - _main.player.global_position
 	_main.player.set_facing(atan2(-to.x, -to.z))
 	_main.player.velocity = Vector3.ZERO
-	await _t.frames(3)
+	await _moment()
 
 
 func _clerk_back(shop: String) -> void:
@@ -49,7 +56,7 @@ func _clerk_back(shop: String) -> void:
 	_main.wanted.clear()
 	await _t.frames(1)
 	_main.update_shops()
-	await _t.frames(2)
+	await _moment()
 	_main._clerks[shop]._path.clear()
 
 
@@ -115,7 +122,7 @@ func _tills() -> void:
 	robbery.begin()
 	await _t.frames(100)
 	_main.player.global_position += Vector3(0, 0, 6)
-	await _t.frames(3)
+	await _moment()
 	var got := GameState.money - before
 	_t.check(robbery.now.is_empty() and got > 0 and got < 180, "walk out and you keep what you have (%d)" % got)
 	_main.wanted.clear()
@@ -141,7 +148,7 @@ func _van() -> void:
 	_main.player.global_position = rounds._doors.global_position + rounds.van.global_basis.z * 0.9 + Vector3.UP * 0.1
 	_main.player.velocity = Vector3.ZERO
 	rounds.guard.take_hit(1000.0, _main.player)
-	await _t.frames(3)
+	await _moment()
 	var before := GameState.money
 	_t.check(rounds._doors.can_interact(_main.player), "its doors can be forced")
 	rounds._doors.interact(_main.player)
@@ -156,7 +163,7 @@ func _van() -> void:
 	rounds.restore(JSON.parse_string(JSON.stringify(rounds.save())))
 	_t.check(rounds.shop_now() == "" and not is_instance_valid(rounds.van), "nor after loading")
 	_main.wanted.clear()
-	await _t.frames(2)
+	await _moment()
 
 
 # --- Property ---------------------------------------------------------------------------
@@ -174,22 +181,22 @@ func _places_of_your_own() -> void:
 	mine.offer(id)
 	_t.check(_main.systems["missions"].card.asking(), "with it, the board asks")
 	_main.systems["missions"].card.pick(0)
-	await _t.frames(2)
+	await _moment()
 	_t.check(mine.owned.has(id) and GameState.money == 5 and not mine._boards[id].visible, "bought, the board is gone")
 	_t.check(_main.systems["missions"].facts.get("own_" + id.get_slice(".", 1), false), "and there may be work only its owner is asked for")
 	var day: int = _main.day_night.day
 	_main.day_night.day = day + 6
-	await _t.frames(2)
+	await _moment()
 	_t.check(GameState.money == 5, "nothing before the week is over")
 	_main.day_night.day = day + 7
-	await _t.frames(2)
+	await _moment()
 	_t.check(GameState.money == 5 + int(def["weekly"]), "a week later it pays (%d)" % (GameState.money - 5))
 	var kept: Dictionary = JSON.parse_string(JSON.stringify(mine.save()))
 	mine.restore({})
 	_t.check(mine.owned.is_empty() and mine._boards[id].visible, "a game without it has the board out")
 	mine.restore(kept)
 	_main.day_night.day = day + 21
-	await _t.frames(2)
+	await _moment()
 	_t.check(GameState.money == 5 + 3 * int(def["weekly"]), "loaded, it pays on, two weeks at once if two went by (%d)" % (GameState.money - 5))
 	var pays: Array = all.map(func(one: Dictionary) -> float: return float(one["price"]) / float(one["weekly"]))
 	_t.check(pays.min() >= 6.0 and pays.max() <= 12.0, "each has paid for itself in %.1f to %.1f weeks" % [pays.min(), pays.max()])
@@ -258,7 +265,7 @@ func _the_bank() -> void:
 	_t.check(not bank.is_open("front"), "at three at night neither is")
 	bank.open("front")
 	bank.open("vault")
-	await _t.frames(3)
+	await _moment()
 	var from: Vector3 = Places.find(_main, {"landmark": "bank"}).origin
 	# (Round the end of the counter and through the door behind it.)
 	var path: Array[Vector3] = [from, bank.spot("door").origin, bank.spot("counter").origin, bank.to_global(Vector3(1.85, 0, 5.2)), bank.to_global(Vector3(1.85, 0, 7.6)), bank.spot("vault_door").origin, bank.spot("cash").origin]

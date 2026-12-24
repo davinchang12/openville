@@ -14,12 +14,19 @@ func run(t: Node) -> void:
 	_phone = _main.phone
 	_main.hud._root.size = Vector2(1280, 720)
 	_phone.toggle()
-	await _t.frames(2)
+	await _moment()
 	await _apps()
 	await _messages()
 	await _shares()
 	_phone.toggle()
 	await _camera()
+
+## A moment for whatever goes by the frame and whatever goes by the step. (On a slow machine
+## there are several steps in a frame.)
+func _moment() -> void:
+	for k in 2:
+		await _t.get_tree().process_frame
+		await _t.frames(1)
 
 
 ## The words on the screen that is open.
@@ -43,28 +50,30 @@ func _apps() -> void:
 	var empty := []
 	for app: String in _phone.APPS:
 		_phone._open_app(app)
-		await _t.frames(2)
-		if not _phone._screens[app].visible or _phone._screens[app]._list.get_child_count() == 0:
+		await _moment()
+		var list: Control = _phone._screens[app]._list
+		var room: Rect2 = _phone._glass.get_global_rect()
+		if list.get_child_count() == 0 or not list.is_visible_in_tree() or list.size.x < room.size.x * 0.8 or not room.intersects(list.get_child(0).get_global_rect()):
 			empty.append(app)
-	_t.check(empty.is_empty(), "every app opens and has something to show %s" % [empty])
+	_t.check(empty.is_empty(), "every app opens and shows something, as wide as the glass %s" % [empty])
 	_phone._open_app("bank")
-	await _t.frames(2)
+	await _moment()
 	_t.check(GameState.format_money(GameState.money) in _on_screen(), "the bank says what you have")
 	GameState.earn(35)
-	await _t.frames(2)
+	await _moment()
 	_t.check("+" + GameState.format_money(35) in _on_screen(), "and what came in, as it comes")
 	_phone._open_app("jobs")
-	await _t.frames(2)
+	await _moment()
 	var giver := Content.display_name(Content.people["bayport.mara"])
 	_t.check(giver in _on_screen(), "work says who has some")
 	_tap(giver)
-	await _t.frames(2)
+	await _moment()
 	_t.check(_phone._open == "map" and _main.route.waypoint != Vector3.INF, "a tap marks the way to them")
 	_main.route.mark(Vector3.INF)
 	for lying: Vector2 in [_phone.STANDING, _phone.LYING]:
 		_phone.size = lying
 		_phone._show("home")
-		await _t.frames(3)
+		await _moment()
 		var out := []
 		for box: Control in _phone._dock.get_children():
 			if not _phone._glass.get_global_rect().grow(1.0).encloses(box.get_global_rect()):
@@ -86,10 +95,10 @@ func _messages() -> void:
 	_t.check(second <= 2 and missions.unread() == missions.messages.size(), "one at a time and each once (%d)" % missions.messages.size())
 	var text := Content.words(missions.messages[-1]["text"])
 	_phone._open_app("messages")
-	await _t.frames(3)
+	await _moment()
 	_t.check(text in _on_screen() and missions.unread() == 0, "opened, they are read")
 	_phone._open_app("people")
-	await _t.frames(2)
+	await _moment()
 	var from: String = missions.messages[-1]["from"]
 	var said := []
 	var hear := func(who: String, words: String) -> void: said.append([who, words])
@@ -99,9 +108,9 @@ func _messages() -> void:
 	missions.restore({"facts": {"own_arcade": true}, "done": {}})
 	missions.quick = true
 	_phone._open_app("jobs")
-	await _t.frames(2)
+	await _moment()
 	_t.check(_tap(Content.display_name(Content.people["bayport.vandal"])) and missions.run != null, "work that comes by phone is taken on it")
-	await _t.frames(2)
+	await _moment()
 	_t.check(Content.words(missions.run.def["title"]) in _on_screen(), "and then it says what you are doing")
 	_tap(Content.t("mission_leave"))
 	_t.check(missions.run == null, "and lets you leave it")
@@ -113,16 +122,16 @@ func _shares() -> void:
 	var market: Node = _main.systems["market"]
 	GameState.money = 500
 	_phone._open_app("market")
-	await _t.frames(2)
+	await _moment()
 	var def: Dictionary = market.companies()[0]
 	_t.check(_tap(Content.display_name(def)), "a company has a page of its own")
-	await _t.frames(2)
+	await _moment()
 	_t.check(_tap(Content.t("market_buy", [1])) and market.shares(def["id"]) == 1, "with a button to buy a share")
-	await _t.frames(2)
+	await _moment()
 	_t.check(_tap(Content.t("market_sell_all")) and market.shares(def["id"]) == 0, "and one to sell")
-	await _t.frames(2)
+	await _moment()
 	_phone._screens["market"].go_back()
-	await _t.frames(2)
+	await _moment()
 	_t.check(_phone._open == "market" and _tap(Content.display_name(def)), "back is back to all of them")
 
 
@@ -130,7 +139,7 @@ func _camera() -> void:
 	var camera: Control = _phone.camera
 	var player: Node3D = _main.player
 	camera.open()
-	await _t.frames(3)
+	await _moment()
 	_t.check(camera.visible and not player._model.visible and _main.get_viewport().get_camera_3d() == camera._lens, "the camera shows what its lens sees")
 	var before: float = camera._lens.fov
 	camera.closer(2)
@@ -151,5 +160,5 @@ func _camera() -> void:
 	if not files.is_empty():
 		DirAccess.remove_absolute(files[0])
 	camera.close()
-	await _t.frames(2)
+	await _moment()
 	_t.check(not camera.visible and player._model.visible and _main.get_viewport().get_camera_3d() == _main.camera_rig._camera and _main.hud._corner.visibility_layer == 1, "put away, everything is as it was")

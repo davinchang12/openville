@@ -43,6 +43,13 @@ func run(t: Node) -> void:
 			await _play(def, way[0], way[1])
 	await _medals_and_again()
 
+## A moment for whatever goes by the frame and whatever goes by the step. (On a slow machine
+## there are several steps in a frame.)
+func _moment() -> void:
+	for k in 2:
+		await _t.get_tree().process_frame
+		await _t.frames(1)
+
 
 # --- The story --------------------------------------------------------------------------
 
@@ -64,7 +71,7 @@ func _order_of_things() -> void:
 		giver.interact(_main.player)
 	_t.check(_missions.run != null and _missions.run.def["id"] == first[0], "speaking to them begins it")
 	_missions.leave()
-	await _t.frames(3)
+	await _moment()
 	_t.check(_missions.run == null and _missions.offered().size() == 1, "left, it is there to be begun again")
 
 
@@ -73,16 +80,18 @@ func _failing_and_letting_go() -> void:
 	_missions.start("bayport.first_of_the_month")
 	var asked := []
 	for k in 3:
-		await _t.frames(6)
+		await _moment()
 		GameState.taken_out.emit("wasted")
-		await _t.frames(4)
+		await _moment()
 		asked.append(_missions.card._buttons.size())
 		if k < 2:
 			_missions.card.pick(0)
+	var card: Control = _missions.card
+	_t.check(card.get_global_rect().encloses(card._panel.get_global_rect()) and card._panel.size.x > 300.0, "it is asked on a card on the screen (%s of %s)" % [card._panel.get_global_rect(), card.size])
 	_t.check(asked == [2, 2, 3], "the third time it fails it can be let go (%s answers)" % [asked])
 	var before := GameState.money
 	_missions.card.pick(2)
-	await _t.frames(3)
+	await _moment()
 	_t.check(_missions.run == null and _missions.done.get("bayport.first_of_the_month") == "" and GameState.money == before, "let go it is done, for no money and no medal")
 	_t.check(_missions.offered().size() > 1, "and the story goes on (%d open)" % _missions.offered().size())
 	_missions.restore({})
@@ -96,6 +105,7 @@ func _play(def: Dictionary, facts: Dictionary, choices: Array) -> void:
 	_missions.restore({"facts": facts})
 	_main.wanted.clear()
 	GameState.heal(100.0)
+	await _stand(Vector3(2.5, 0.1, 40))
 	var picks := choices.duplicate()
 	_missions.start(id)
 	_missions.run.ended.connect(func(why: String) -> void: _why = why)
@@ -103,7 +113,7 @@ func _play(def: Dictionary, facts: Dictionary, choices: Array) -> void:
 	var loaded := {}
 	var stuck := ""
 	for guard in 160:
-		await _t.frames(2)
+		await _t.get_tree().process_frame
 		if _missions.run == null:
 			break
 		var run: Node = _missions.run
@@ -138,7 +148,7 @@ func _play(def: Dictionary, facts: Dictionary, choices: Array) -> void:
 		_missions.leave()
 	if _main.player.vehicle:
 		_main.player.exit_vehicle()
-	await _t.frames(2)
+	await _moment()
 
 
 ## Saved and loaded, as a file would have it: the same step, the same people and cars.
@@ -211,17 +221,20 @@ func _fail(run: Node, step: RefCounted, way: String, at: int) -> String:
 			# (A moment before it matters.)
 			var them: Node3D = step._whom()
 			step._off = true
-			await _stand(them.global_position + Vector3(0, 0, 3.0 if way == "noticed" else step.reach().y + 30.0))
+			await _stand(them.global_position + Vector3(0, 0, step.reach().y + 30.0 if way == "lost" else (3.0 if def.has("car") else 1.0)))
 			step._lost = step.LOST_AFTER - 0.02
 			step._seen = step.NOTICED_AFTER - 0.02
 		"gone":
 			GameState.put_down()
-	await _t.frames(5)
+	for k in 60:
+		await _t.frames(1)
+		if _missions.card.asking():
+			break
 	if _why != way or not _missions.card.asking():
 		return "step %d did not fail with '%s' but with '%s'" % [run.objective.at, way, _why]
 	_missions.failures = 0  # (as often as you like, here)
 	_missions.card.pick(0)
-	await _t.frames(2)
+	await _moment()
 	# (On from there already, where the checkpoint is at something said.)
 	var back: int = _missions.run.objective.at
 	if back < int(_missions.run.kept["step"]) or back > at:
@@ -351,7 +364,7 @@ func _stand(at: Vector3) -> void:
 	_main.terrain.build_near_now(at)
 	_main.player.global_position = at + Vector3.UP * 0.15
 	_main.player.velocity = Vector3.ZERO
-	await _t.frames(2)
+	await _moment()
 
 
 # --- How well -----------------------------------------------------------------------------
@@ -369,7 +382,7 @@ func _medals_and_again() -> void:
 	_missions.run.tally["seconds"] = 1.0
 	_missions.run.objective.stop()
 	_missions.run.objective.ended.emit("")
-	await _t.frames(3)
+	await _moment()
 	var pay := int(Content.missions["bayport.night_shift"]["pay"])
 	_t.check(GameState.money - before == roundi(pay * 0.1) and _missions.facts.size() == facts, "for a tenth of the money, and the story stays as it was")
 	_t.check(_missions.done["bayport.night_shift"] != "bronze", "with a better medal if you did better (%s)" % _missions.done["bayport.night_shift"])

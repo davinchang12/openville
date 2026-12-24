@@ -11,11 +11,11 @@ const WEEK := 7
 ## Where the board stands, seen with your back to the shop.
 const BOARD_AT := [-1.7, 0.0, 1.0]
 const BOARD := {"parts": [
-	{"type": "rounded", "size": [0.62, 0.86, 0.035], "radius": 0.015, "offset": [0, 0.46, -0.11], "rot": [-12, 0, 0], "color": "wall_white", "material": "paint"},
-	{"type": "rounded", "size": [0.62, 0.86, 0.035], "radius": 0.015, "offset": [0, 0.46, 0.11], "rot": [12, 0, 0], "color": "wall_white", "material": "paint"},
-	{"type": "box", "size": [0.5, 0.2, 0.01], "offset": [0, 0.6, -0.105], "rot": [-12, 0, 0], "color": "awning_green", "material": "paint"},
-	{"type": "box", "size": [0.4, 0.035, 0.01], "offset": [0, 0.4, -0.147], "rot": [-12, 0, 0], "color": "dark", "material": "paint"},
-	{"type": "box", "size": [0.3, 0.035, 0.01], "offset": [0, 0.31, -0.166], "rot": [-12, 0, 0], "color": "dark", "material": "paint"},
+	{"type": "rounded", "size": [0.62, 0.86, 0.035], "radius": 0.015, "offset": [0, 0.46, -0.11], "rot": [12, 0, 0], "color": "wall_white", "material": "paint"},
+	{"type": "rounded", "size": [0.62, 0.86, 0.035], "radius": 0.015, "offset": [0, 0.46, 0.11], "rot": [-12, 0, 0], "color": "wall_white", "material": "paint"},
+	{"type": "box", "size": [0.5, 0.2, 0.01], "offset": [0, 0.6, -0.105], "rot": [12, 0, 0], "color": "awning_green", "material": "paint"},
+	{"type": "box", "size": [0.4, 0.035, 0.01], "offset": [0, 0.4, -0.147], "rot": [12, 0, 0], "color": "dark", "material": "paint"},
+	{"type": "box", "size": [0.3, 0.035, 0.01], "offset": [0, 0.31, -0.166], "rot": [12, 0, 0], "color": "dark", "material": "paint"},
 ]}
 
 signal changed

@@ -516,7 +516,7 @@ func _bank() -> void:
 	await _shot("work_bank_hall", here * Vector3(1.6, 1.75, 0.5), here * Vector3(-0.7, 1.1, 6.5), 75)
 	bank.open("vault")
 	await _wait(200)
-	await _shot("work_bank_vault", here * Vector3(1.9, 1.7, 7.9), here * Vector3(-0.1, 1.0, bank.depth - 1.0), 70)
+	await _shot("work_bank_vault", here * Vector3(0.7, 1.7, maxf(7.8, bank.depth - 6.4)), here * Vector3(-0.1, 1.0, bank.depth - 1.0), 62)
 	bank.shut("vault")
 
 

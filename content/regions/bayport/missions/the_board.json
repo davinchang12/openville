@@ -25,9 +25,9 @@
 					"seconds": 5,
 					"fov": 52,
 					"marks": {
-						"you": {"at": [0.2, 0, 0.4], "turn": 80},
-						"mara": {"at": [-1.2, 0, -1.2], "turn": -60, "pose": "point"},
-						"teo": {"at": [-1.0, 0, 1.4], "turn": -20}
+						"you": {"at": [0.1, 0, -1.1], "turn": 80},
+						"mara": {"at": [-1.2, 0, -1.2], "turn": 66, "pose": "point"},
+						"teo": {"at": [-1.0, 0, 1.4], "turn": 130}
 					},
 					"lines": [
 						{

@@ -295,20 +295,6 @@
 						"material": "metal"
 					},
 					{
-						"type": "box",
-						"size": [1.22, 0.95, 0.025],
-						"offset": [-0.76, 1.6, 0.05],
-						"color": "glass",
-						"material": "glass"
-					},
-					{
-						"type": "box",
-						"size": [1.22, 0.95, 0.025],
-						"offset": [0.76, 1.6, 0.05],
-						"color": "glass",
-						"material": "glass"
-					},
-					{
 						"type": "cylinder",
 						"size": [0.05, 1.0, 0.05],
 						"offset": [-1.38, 1.57, 0.05],
@@ -359,6 +345,83 @@
 						"color": "dark",
 						"material": "plastic",
 						"radius": 0.02
+					}
+				]
+			}
+		},
+		{
+			"at": [-1.0, 0, 5.9],
+			"model": {
+				"parts": [
+					{
+						"type": "cylinder",
+						"size": [0.018, 0.98, 0.018],
+						"offset": [-0.34, 1.58, 0.05],
+						"color": "mustard",
+						"material": "metal"
+					},
+					{
+						"type": "cylinder",
+						"size": [0.018, 0.98, 0.018],
+						"offset": [-0.55, 1.58, 0.05],
+						"color": "mustard",
+						"material": "metal"
+					},
+					{
+						"type": "cylinder",
+						"size": [0.018, 0.98, 0.018],
+						"offset": [-0.76, 1.58, 0.05],
+						"color": "mustard",
+						"material": "metal"
+					},
+					{
+						"type": "cylinder",
+						"size": [0.018, 0.98, 0.018],
+						"offset": [-0.97, 1.58, 0.05],
+						"color": "mustard",
+						"material": "metal"
+					},
+					{
+						"type": "cylinder",
+						"size": [0.018, 0.98, 0.018],
+						"offset": [-1.18, 1.58, 0.05],
+						"color": "mustard",
+						"material": "metal"
+					},
+					{
+						"type": "cylinder",
+						"size": [0.018, 0.98, 0.018],
+						"offset": [0.34, 1.58, 0.05],
+						"color": "mustard",
+						"material": "metal"
+					},
+					{
+						"type": "cylinder",
+						"size": [0.018, 0.98, 0.018],
+						"offset": [0.55, 1.58, 0.05],
+						"color": "mustard",
+						"material": "metal"
+					},
+					{
+						"type": "cylinder",
+						"size": [0.018, 0.98, 0.018],
+						"offset": [0.76, 1.58, 0.05],
+						"color": "mustard",
+						"material": "metal"
+					},
+					{
+						"type": "cylinder",
+						"size": [0.018, 0.98, 0.018],
+						"offset": [0.97, 1.58, 0.05],
+						"color": "mustard",
+						"material": "metal"
+					},
+					{
+						"type": "cylinder",
+						"size": [0.018, 0.98, 0.018],
+						"offset": [1.18, 1.58, 0.05],
+						"color": "mustard",
+						"material": "metal"
 					}
 				]
 			}
@@ -431,111 +494,147 @@
 				"parts": [
 					{
 						"type": "rounded",
-						"size": [0.62, 0.22, 0.16],
+						"size": [0.47, 0.22, 0.16],
 						"offset": [0.0, 2.28, 0],
 						"color": "metal",
 						"material": "metal",
-						"radius": 0.03,
+						"radius": 0.02,
 						"rot": [0, 0, -0.0]
 					},
 					{
 						"type": "rounded",
-						"size": [0.62, 0.22, 0.16],
-						"offset": [0.55, 2.133, 0],
+						"size": [0.47, 0.22, 0.16],
+						"offset": [0.421, 2.196, 0],
 						"color": "metal",
 						"material": "metal",
-						"radius": 0.03,
-						"rot": [0, 0, -30.0]
+						"radius": 0.02,
+						"rot": [0, 0, -22.5]
 					},
 					{
 						"type": "rounded",
-						"size": [0.62, 0.22, 0.16],
-						"offset": [0.953, 1.73, 0],
+						"size": [0.47, 0.22, 0.16],
+						"offset": [0.778, 1.958, 0],
 						"color": "metal",
 						"material": "metal",
-						"radius": 0.03,
-						"rot": [0, 0, -60.0]
+						"radius": 0.02,
+						"rot": [0, 0, -45.0]
 					},
 					{
 						"type": "rounded",
-						"size": [0.62, 0.22, 0.16],
+						"size": [0.47, 0.22, 0.16],
+						"offset": [1.016, 1.601, 0],
+						"color": "metal",
+						"material": "metal",
+						"radius": 0.02,
+						"rot": [0, 0, -67.5]
+					},
+					{
+						"type": "rounded",
+						"size": [0.47, 0.22, 0.16],
 						"offset": [1.1, 1.18, 0],
 						"color": "metal",
 						"material": "metal",
-						"radius": 0.03,
+						"radius": 0.02,
 						"rot": [0, 0, -90.0]
 					},
 					{
 						"type": "rounded",
-						"size": [0.62, 0.22, 0.16],
-						"offset": [0.953, 0.63, 0],
+						"size": [0.47, 0.22, 0.16],
+						"offset": [1.016, 0.759, 0],
 						"color": "metal",
 						"material": "metal",
-						"radius": 0.03,
-						"rot": [0, 0, -120.0]
+						"radius": 0.02,
+						"rot": [0, 0, -112.5]
 					},
 					{
 						"type": "rounded",
-						"size": [0.62, 0.22, 0.16],
-						"offset": [0.55, 0.227, 0],
+						"size": [0.47, 0.22, 0.16],
+						"offset": [0.778, 0.402, 0],
 						"color": "metal",
 						"material": "metal",
-						"radius": 0.03,
-						"rot": [0, 0, -150.0]
+						"radius": 0.02,
+						"rot": [0, 0, -135.0]
 					},
 					{
 						"type": "rounded",
-						"size": [0.62, 0.22, 0.16],
+						"size": [0.47, 0.22, 0.16],
+						"offset": [0.421, 0.164, 0],
+						"color": "metal",
+						"material": "metal",
+						"radius": 0.02,
+						"rot": [0, 0, -157.5]
+					},
+					{
+						"type": "rounded",
+						"size": [0.47, 0.22, 0.16],
 						"offset": [0.0, 0.08, 0],
 						"color": "metal",
 						"material": "metal",
-						"radius": 0.03,
+						"radius": 0.02,
 						"rot": [0, 0, -180.0]
 					},
 					{
 						"type": "rounded",
-						"size": [0.62, 0.22, 0.16],
-						"offset": [-0.55, 0.227, 0],
+						"size": [0.47, 0.22, 0.16],
+						"offset": [-0.421, 0.164, 0],
 						"color": "metal",
 						"material": "metal",
-						"radius": 0.03,
-						"rot": [0, 0, -210.0]
+						"radius": 0.02,
+						"rot": [0, 0, -202.5]
 					},
 					{
 						"type": "rounded",
-						"size": [0.62, 0.22, 0.16],
-						"offset": [-0.953, 0.63, 0],
+						"size": [0.47, 0.22, 0.16],
+						"offset": [-0.778, 0.402, 0],
 						"color": "metal",
 						"material": "metal",
-						"radius": 0.03,
-						"rot": [0, 0, -240.0]
+						"radius": 0.02,
+						"rot": [0, 0, -225.0]
 					},
 					{
 						"type": "rounded",
-						"size": [0.62, 0.22, 0.16],
+						"size": [0.47, 0.22, 0.16],
+						"offset": [-1.016, 0.759, 0],
+						"color": "metal",
+						"material": "metal",
+						"radius": 0.02,
+						"rot": [0, 0, -247.5]
+					},
+					{
+						"type": "rounded",
+						"size": [0.47, 0.22, 0.16],
 						"offset": [-1.1, 1.18, 0],
 						"color": "metal",
 						"material": "metal",
-						"radius": 0.03,
+						"radius": 0.02,
 						"rot": [0, 0, -270.0]
 					},
 					{
 						"type": "rounded",
-						"size": [0.62, 0.22, 0.16],
-						"offset": [-0.953, 1.73, 0],
+						"size": [0.47, 0.22, 0.16],
+						"offset": [-1.016, 1.601, 0],
 						"color": "metal",
 						"material": "metal",
-						"radius": 0.03,
-						"rot": [0, 0, -300.0]
+						"radius": 0.02,
+						"rot": [0, 0, -292.5]
 					},
 					{
 						"type": "rounded",
-						"size": [0.62, 0.22, 0.16],
-						"offset": [-0.55, 2.133, 0],
+						"size": [0.47, 0.22, 0.16],
+						"offset": [-0.778, 1.958, 0],
 						"color": "metal",
 						"material": "metal",
-						"radius": 0.03,
-						"rot": [0, 0, -330.0]
+						"radius": 0.02,
+						"rot": [0, 0, -315.0]
+					},
+					{
+						"type": "rounded",
+						"size": [0.47, 0.22, 0.16],
+						"offset": [-0.421, 2.196, 0],
+						"color": "metal",
+						"material": "metal",
+						"radius": 0.02,
+						"rot": [0, 0, -337.5]
 					}
 				]
 			}
