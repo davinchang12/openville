@@ -62,9 +62,10 @@ func _glow(t: Node) -> void:
 
 
 ## Texture reads a pixel on phones: what a surface may cost (triplanar mapping took three
-## for each map, six with relief). At night one of them is the street lamps' light.
+## for each map, six with relief). At night one of them is the street lamps' light, one
+## of the sea's is for each point of its net, and only you are ever DRESSED piece by piece.
 func _reads(t: Node) -> void:
-	for budget in [["built", 3], ["surface", 3], ["road", 3], ["terrain", 2], ["window", 0], ["car_paint", 3], ["person", 1], ["water", 4], ["sky", 3]]:
+	for budget in [["built", 3], ["surface", 3], ["road", 3], ["terrain", 2], ["window", 0], ["car_paint", 3], ["person", 1], ["water", 5], ["sky", 3]]:
 		var code := ""
 		for line: String in (load("res://core/%s.gdshader" % budget[0]).code as String).split("\n"):
 			code += ((load(line.get_slice("\"", 1)) as ShaderInclude).code if line.begins_with("#include") else line) + "\n"
@@ -72,7 +73,7 @@ func _reads(t: Node) -> void:
 		var high := false
 		for line in code.split("\n"):
 			if line.begins_with("#"):
-				high = line.begins_with("#ifdef HIGH")
+				high = line.begins_with("#ifdef HIGH") or line.begins_with("#ifdef DRESSED")
 			elif not high:
 				reads += line.count("texture(") + line.count("textureLod(")
 		t.check(reads <= budget[1], "%s reads %d textures a pixel at most on phones" % [budget[0], reads])

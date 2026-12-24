@@ -620,7 +620,7 @@ func curbside(p: Vector2, off := 2.8) -> Vector2:
 		var a := node(one[0])
 		var b := node(to)
 		# (Between the corners at its ends: beside the middle of a bend there is a pavement.)
-		var on := Geometry2D.get_closest_point_to_segment(p, a.move_toward(b, maxf(back, mouth(one[0], to))), b.move_toward(a, maxf(back, mouth(to, one[0]))))
+		var on := Geometry2D.get_closest_point_to_segment(p, a.move_toward(b, mouth(one[0], to)), b.move_toward(a, mouth(to, one[0])))
 		var gap := on.distance_squared_to(p)
 		if gap < least:
 			least = gap
