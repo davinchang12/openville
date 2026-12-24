@@ -289,7 +289,7 @@ func _hang() -> void:
 	await _steps(30)
 	Input.action_release("move_forward")
 	await _steps(20)
-	var hanging := _player.busy
+	var hanging: bool = _player.busy
 	await _tap("crouch")
 	await _steps(4)
 	_t.check(hanging and not _player.busy and not _player.is_on_floor(), "and crouching lets go of it")
