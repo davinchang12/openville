@@ -301,10 +301,10 @@ func _whose_corner() -> void:
 		for district: String in Content.kinds("gangs")[gang].get("districts", []):
 			var you := await _in(district, 21.0)
 			for n in 60:
-				gangs._stand_somewhere()
+				gangs._tries = gangs.TRIES
+				await _t.frames(6)
 				if not gangs.corners.is_empty():
 					break
-				await _t.frames(6)
 			if gangs.corners.is_empty():
 				found[district] = "nobody"
 				continue

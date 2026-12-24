@@ -34,6 +34,7 @@ const AT_ONCE := 3
 const SET_UP := Vector2(40.0, 100.0)
 const MOST_CORNERS := 2
 const TRY_EVERY := 4.0
+const TRIES := 6
 
 ## You hurt one of theirs, and they are your enemies.
 signal wronged(gang: String)
@@ -55,6 +56,7 @@ var corners: Array[Post] = []
 var _tick := 0.0
 var _now := 0.0
 var _try_in := 1.0
+var _tries := 0  # people still to be asked about this time
 
 
 func setup(p_world: Node) -> void:
@@ -134,6 +136,9 @@ func helped_out(at: Vector3) -> void:
 
 
 func _process(delta: float) -> void:
+	if _tries > 0:  # (one a picture: each may have to look round a block)
+		_tries -= 1
+		_stand_somewhere()
 	_tick -= delta
 	if _tick > 0.0:
 		return
@@ -142,13 +147,14 @@ func _process(delta: float) -> void:
 	_try_in -= EVERY
 	if _try_in <= 0.0:
 		_try_in = TRY_EVERY
-		_stand_somewhere()
+		_tries = TRIES
 	for corner: Post in corners.duplicate():
 		_keep(corner)
 
 
 # --- Their corners -------------------------------------------------------------------------
 
+## By the block of somebody who walks near here, if that is one of theirs.
 func _stand_somewhere() -> void:
 	var scenarios: Node = world.systems.get("scenarios")
 	if corners.size() >= MOST_CORNERS or scenarios == null:
@@ -156,21 +162,23 @@ func _stand_somewhere() -> void:
 	var here: Vector3 = world.wanted.player_position()
 	var camera := get_viewport().get_camera_3d()
 	var beside := Nearby.around(&"npc", here, SET_UP.y + 20.0)
-	for attempt in (0 if beside.is_empty() else 6):
-		var person: Node3D = beside[rng.randi() % beside.size()]
-		if person.role != &"pedestrian" or person._abroad:
+	if beside.is_empty():
+		return
+	var person: Node3D = beside[rng.randi() % beside.size()]
+	if person.role != &"pedestrian" or person._abroad:
+		return
+	var gang := turf_at(person.global_position, person.block)
+	if gang == "" or corners.any(func(c: Post) -> bool: return c.gang == gang):
+		return
+	for spot: Dictionary in scenarios.spots(person):
+		var gap := _flat(spot["at"], here)
+		if spot["place"] != "corner" or gap < SET_UP.x or gap > SET_UP.y or turf_at(spot["at"], person.block) != gang:
 			continue
-		var gang := turf_at(person.global_position, person.block)
-		if gang == "" or corners.any(func(c: Post) -> bool: return c.gang == gang):
+		if camera and camera.is_position_in_frustum(spot["at"]) and gap < 75.0 and world.wanted._clear_line(here, spot["at"]):
 			continue
-		for spot: Dictionary in scenarios.spots(person):
-			var gap := _flat(spot["at"], here)
-			if spot["place"] != "corner" or gap < SET_UP.x or gap > SET_UP.y or turf_at(spot["at"], person.block) != gang:
-				continue
-			if camera and camera.is_position_in_frustum(spot["at"]) and gap < 75.0 and world.wanted._clear_line(here, spot["at"]):
-				continue
-			stand_at(gang, spot["at"], scenarios._inward(person._ring_points(person.block), spot["side"]))
-			return
+		_tries = 0
+		stand_at(gang, spot["at"], scenarios._inward(person._ring_points(person.block), spot["side"]))
+		return
 
 
 ## A few of a gang on a corner: one with his back to the houses, the others before him.
