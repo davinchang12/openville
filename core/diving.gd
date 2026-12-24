@@ -158,7 +158,7 @@ func _process(_delta: float) -> void:
 	_specks.global_position = camera.global_position
 	_haze.global_position = camera.global_position
 	if _shafts:
-		(_shafts.material_override as ShaderMaterial).set_shader_parameter(&"strength", 0.16 * day * clampf(1.2 - deep / 14.0, 0.0, 1.0))
+		(_shafts.material_override as ShaderMaterial).set_shader_parameter(&"strength", 0.32 * day * clampf(1.2 - deep / 14.0, 0.0, 1.0))
 
 
 ## The camera under water draws no further than it can see there; the one before it gets back
