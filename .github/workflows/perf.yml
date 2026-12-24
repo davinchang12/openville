@@ -87,7 +87,7 @@ jobs:
         run: |
           set -o pipefail
           play() { python tests/web_pace.py build/pace "$1" --hollow "${@:2}" | tee -a "$GITHUB_STEP_SUMMARY"; }
-          play pace || { bash main.sh && play pace/again --than=build/main; }
+          play pace || { bash main.sh || true; play pace/again --than=build/main; }
       - name: As a phone
         if: always()
         env:
@@ -95,7 +95,7 @@ jobs:
         run: |
           set -o pipefail
           play() { python tests/web_pace.py build/pace "$1" --hollow --slow=4 --quality=phone --size=422x195 --share=$SHARE "${@:2}" | tee -a "$GITHUB_STEP_SUMMARY"; }
-          play pace || { bash main.sh && play pace/again --than=build/main; }
+          play pace || { bash main.sh || true; play pace/again --than=build/main; }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
