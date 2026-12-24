@@ -17,12 +17,18 @@ extends Node3D
 ## can see them (`backup`: not from here). A clerk has a place of their own (`post`), behind a shop's
 ## counter: they stand there, run out at the door from trouble in the shop, and when
 ## it is over walk back round their own block and in again.
+##
+## Someone who is "busy" has left their round for something to do (`do`): what it is comes
+## from whoever gave it to them (core/scenarios.gd, core/reactions.gd, core/random_events.gd,
+## core/emergency.gd, core/gangs.gd), and all of it is walking somewhere or after someone,
+## and then being there in a pose for a while.
 
 const Humanoid := preload("res://core/humanoid.gd")
 const CityBuilder := preload("res://core/city_builder.gd")
 const Injury := preload("res://core/injury.gd")
 const Crimes := preload("res://core/crimes.gd")
 const PierBuilder := preload("res://core/pier_builder.gd")
+const HandProps := preload("res://core/hand_props.gd")
 
 ## What each role is. "may": for each thing someone of that role can be doing, what
 ## they may go on to from it (see `go`). Whatever asks for something else is refused:
@@ -34,9 +40,10 @@ const ROLES := {
 	&"pedestrian": {
 		"health": 100.0,
 		"may": {
-			"walk": ["flee", "fight", "call", "down", "thrown"],
-			"flee": ["walk", "flee", "fight", "call", "down", "thrown"],
-			"fight": ["walk", "flee", "fight", "down", "thrown"],
+			"walk": ["busy", "flee", "fight", "call", "down", "thrown"],
+			"busy": ["walk", "busy", "flee", "fight", "call", "down", "thrown"],
+			"flee": ["walk", "busy", "flee", "fight", "call", "down", "thrown"],
+			"fight": ["walk", "busy", "flee", "fight", "down", "thrown"],
 			"call": ["walk", "flee", "fight", "down", "thrown"],
 			"down": ["walk"],
 			"thrown": ["walk", "down"],
@@ -65,6 +72,33 @@ const ROLES := {
 			"stand": ["flee", "down", "thrown"],
 			"flee": ["walk", "flee", "call", "down", "thrown"],
 			"call": ["walk", "flee", "down", "thrown"],
+			"down": ["walk"],
+			"thrown": ["walk", "down"],
+		},
+	},
+	# The crew of an ambulance or a fire truck (core/emergency.gd): they are at work or on
+	# their way back to it, and they tell nobody: they have a radio, and other things to do.
+	&"crew": {
+		"health": 100.0,
+		"look": {"speed": 1.7, "pants": "navy"},
+		"may": {
+			"walk": ["busy", "flee", "down", "thrown"],
+			"busy": ["walk", "busy", "flee", "down", "thrown"],
+			"flee": ["walk", "busy", "flee", "down", "thrown"],
+			"down": ["walk"],
+			"thrown": ["walk", "down"],
+		},
+	},
+	# One of a gang (core/gangs.gd): stands about on a corner, stands up for the others,
+	# and never phones the police.
+	&"gang": {
+		"health": 120.0,
+		"blow": 7.0,
+		"may": {
+			"walk": ["busy", "flee", "fight", "down", "thrown"],
+			"busy": ["walk", "busy", "flee", "fight", "down", "thrown"],
+			"flee": ["walk", "busy", "flee", "fight", "down", "thrown"],
+			"fight": ["walk", "busy", "flee", "fight", "down", "thrown"],
 			"down": ["walk"],
 			"thrown": ["walk", "down"],
 		},
@@ -129,6 +163,38 @@ var _airborne := false
 var _tipped := 0.0
 var _face_down := false
 var _hit_from := Vector3.ZERO
+## What a blow of theirs does to you; to anyone else, BLOW_BETWEEN. It lands this long
+## after the arm goes out: time enough to see it coming.
+var _blow := 10.0
+const BLOW_BETWEEN := 18.0
+const BLOW_LANDS := 0.3
+const BLOW_REACH := 1.7
+var _swing := 0.0
+## Down for more than a while: shot, or run into at speed. They lie there until an
+## ambulance has seen to them, or until nobody has been looking for LEFT_LYING seconds.
+var hurt_badly := false
+const LEFT_LYING := 20.0
+var _unwatched := 0.0
+
+## What they are busy with (see `do`):
+##   "way"      Array of points to walk to first, one after another
+##   "loop"     walk that way over and over until the time is up (a jogger)
+##   "after"    someone to go after instead (a Node3D), and "near", how close they come (m)
+##   "pace"     how fast, m/s (their own walking speed)
+##   "pose"     how they are once there; of several, the first their body knows
+##   "prop"     what they have in their hand there, "carry" on the way too (core/hand_props.gd)
+##   "face"     which way they look there: a Node3D, a point, or an angle
+##   "seconds"  for how long (from getting there; with "after" or "loop", from the start)
+##   "then"     called with them once it has run its course. Broken off, it is not.
+var job := {}
+var _arrived := false
+var _trail: Array[Vector3] = []
+## Taking part in something that is going on (an event, a rescue): awake however far off
+## the camera is, and not to be taken off the street by whoever keeps the numbers.
+var needed := false
+## Asked for the first time something happens in front of them (null: nobody reacts).
+var _reactions: Node
+var _reactions_known := false
 
 ## What they saw you do and have yet to tell the police: the incidents of core/wanted.gd.
 ## They get clear of it first (`flee`), then stand and phone, which takes a while. With you
@@ -227,6 +293,7 @@ func setup(p_role: StringName, cfg: Dictionary, p_block: Vector2i, start_index: 
 	var skin: String = theirs.get("skin", "skin")
 	fighter = hash(str(position) + shirt) % 4 == 0
 	health = kind["health"]
+	_blow = kind.get("blow", 10.0)
 	GameState.crime.connect(_on_crime)
 	_body = Humanoid.new()
 	_body.configure(shirt, theirs.get("pants", "denim" if hash(shirt + skin) % 2 == 0 else "dark"), skin, theirs.get("hijab", false))
@@ -355,8 +422,195 @@ func go(next: String) -> bool:
 		_body.phoning = next == "call"
 	if next == "down" or next == "thrown":
 		reports.clear()
+	if state == "busy" and not job.is_empty():
+		_put_away(next)
 	state = next
 	return true
+
+
+# --- Something to do ---------------------------------------------------------------------
+
+## Something else than their round: see `job`. False: not from what they are doing now.
+func do(p_job: Dictionary) -> bool:
+	if not go("busy"):
+		return false
+	job = p_job
+	_path.clear()
+	_wait_axis = ""
+	_trail.clear()
+	_arrived = false
+	_state_time = float(job.get("seconds", 10.0))
+	set_process(true)
+	if job.has("carry"):
+		HandProps.give(_body, job["carry"])
+	return true
+
+
+## Whatever they had out is put away, and they are on their feet.
+func _put_away(next: String) -> void:
+	job = {}
+	_trail.clear()
+	HandProps.give(_body, "")
+	if _body.pose != "stand" and next != "down" and next != "thrown":
+		_body.set_pose("stand")
+
+
+## Taking part in something, or too hurt to be taken off the street.
+func wanted_here() -> bool:
+	return needed or state == "down" or state == "thrown"
+
+
+func _work(delta: float) -> void:
+	if job.has("after"):
+		_state_time -= delta
+		if not is_instance_valid(job["after"]) or _state_time <= 0.0:
+			_done()
+			return
+		_go_after(job["after"], delta)
+		return
+	var way: Array = job.get("way", [])
+	if not way.is_empty():
+		if job.has("loop"):
+			_state_time -= delta
+			if _state_time <= 0.0:
+				_done()
+				return
+		if _step_to(way[0], float(job.get("pace", speed)), delta):
+			var reached: Vector3 = way.pop_front()
+			if job.has("loop"):
+				way.append(reached)
+		return
+	if not _arrived:
+		_arrived = true
+		_look_there()
+		_body.set_pose(pose_of(job.get("pose", "stand")))
+		HandProps.give(_body, job.get("prop", job.get("carry", "")))
+	elif job.get("face") is Node3D:
+		_look_there()
+	_body.animate(0.0, delta)
+	_state_time -= delta
+	if _state_time <= 0.0:
+		_done()
+
+
+## It has run its course: on with their round, or whatever they were to do next.
+func _done() -> void:
+	var then: Callable = job.get("then", Callable())
+	_back_to_walking()
+	if then.is_valid():
+		then.call(self)
+
+
+## The first of these poses their body knows ("stand": the one everybody does).
+func pose_of(poses: Variant) -> String:
+	for pose: String in (poses if poses is Array else [poses]):
+		if _body.has_method("has_pose") and _body.has_pose(pose):
+			return pose
+	return "stand"
+
+
+func _look_there() -> void:
+	var face: Variant = job.get("face")
+	if face is Object:
+		if is_instance_valid(face):
+			_face(Vector3(1, 0, 1) * (face.global_position - global_position))
+	elif face is Vector3:
+		_face(Vector3(1, 0, 1) * (face - global_position))
+	elif face != null:
+		rotation.y = float(face)
+
+
+## A step towards a point. True: there. Where there is nothing to stand on ahead (deep
+## water) this is as far as they get.
+func _step_to(point: Vector3, pace: float, delta: float) -> bool:
+	var to := Vector3(point.x - position.x, 0.0, point.z - position.z)
+	var gap := to.length()
+	var step := pace * delta
+	_body.animate(pace, delta)
+	if gap <= maxf(step, 0.03):
+		return true
+	var next := position + to / gap * step
+	var ground := _footing(next)
+	if is_nan(ground):
+		return true
+	position = Vector3(next.x, ground, next.z)
+	rotation.y = atan2(-to.x, -to.z)
+	return false
+
+
+## After someone, where they went: a crumb is dropped at every metre of their way, so the
+## one behind goes round the corners the one ahead went round, and not through the houses.
+func _go_after(who: Node3D, delta: float) -> void:
+	var at := who.global_position
+	if _trail.is_empty() or _flat(_trail[-1], at) > 1.0:
+		_trail.append(at)
+	if _flat(position, at) <= float(job.get("near", 1.5)):
+		_trail.clear()
+		if not _arrived:
+			_arrived = true
+			_body.set_pose(pose_of(job.get("pose", "stand")))
+		_face(Vector3(1, 0, 1) * (at - global_position))
+		_body.animate(0.0, delta)
+		return
+	if _arrived:
+		_arrived = false
+		_body.set_pose("stand")
+	if _step_to(_trail[0], float(job.get("pace", speed)), delta):
+		_trail.pop_front()
+
+
+## Someone's nature decides what they do about what they see (content/base/reactions).
+func temper() -> StringName:
+	if fighter:
+		return &"bold"
+	return [&"timid", &"nosy", &"kind", &"timid"][hash([_body.shirt, _body.skin, _body.pants, snappedf(speed, 0.01)]) % 4]
+
+
+## Whoever answers for what people do about what they see, or null.
+func _reacting() -> Node:
+	if not _reactions_known:
+		_reactions_known = true
+		if _world_node == null:
+			_world_node = get_tree().get_first_node_in_group("world_root")
+		if _world_node and _world_node.get("systems") != null:
+			_reactions = _world_node.systems.get("reactions")
+	return _reactions if _reactions and _reactions.can_process() else null
+
+
+## Seen to by an ambulance's crew: well enough to get up.
+func treated() -> void:
+	hurt_badly = false
+	_state_time = 0.0
+
+
+## Off to hospital, or picked up while nobody looked. Someone who lives here is back on
+## their feet, in the block furthest from anyone who might see it.
+func taken_away() -> void:
+	needed = false
+	if backup:
+		queue_free()
+		return
+	hurt_badly = false
+	health = ROLES[role]["health"]
+	_body.set_pose("stand")
+	go("walk")
+	var camera := get_viewport().get_camera_3d()
+	var from := camera.global_position if camera else global_position
+	var most := -1.0
+	for x in int(_cfg.get("blocks_x", 3)):
+		for z in int(_cfg.get("blocks_z", 3)):
+			var middle := _bounds(Vector2i(x, z)).get_center()
+			var gap := Vector2(from.x - middle.x, from.z - middle.y).length()
+			if gap > most:
+				most = gap
+				block = Vector2i(x, z)
+	_ring = _ring_points(block)
+	position = _ring[_index]
+	_index = wrapi(_index + direction, 0, 4)
+	_abroad = false
+	visible = false
+	if posted():
+		_turn_home()
 
 
 func _bounds(b: Vector2i) -> Rect2:
@@ -447,13 +701,25 @@ func take_hit(damage: float, from: Node3D) -> void:
 		go("down")
 		_state_time = DOWN_SECONDS
 		_body.set_pose("down")
-	elif fighter and by_you and go("fight"):
+	elif fighter and from != null and (by_you or from.is_in_group("npc")) and go("fight"):
 		_foe = from
 		_state_time = FIGHT_SECONDS
 	elif may("flee"):
 		flee(from.global_position)
 	elif by_you:
 		go("chase")
+	if by_you and _reacting():
+		_reactions.wronged(self, from)
+
+
+## Shot. `damage` is what this bullet does to them, wherever it went in. Someone it brings
+## down does not get up by themselves.
+func struck_by_shot(_part: StringName, damage: float, from: Node3D, _point: Vector3) -> void:
+	if state == "down" or state == "thrown":
+		return
+	if health - damage <= 0.0:
+		hurt_badly = true
+	take_hit(damage, from)
 
 
 ## Someone they have a quarrel with (who went for their car): a fighter comes at them,
@@ -479,6 +745,7 @@ func struck(velocity: Vector3, _by: Node) -> void:
 		_nudged()
 		return
 	health -= blow
+	hurt_badly = hurt_badly or health <= 0.0
 	set_process(true)  # (hailing a taxi they stand still, with this switched off)
 	Audio.play_at("sounds/thud.wav", global_position + Vector3.UP, clampf(-10.0 + blow / 8.0, -10.0, 4.0), randf_range(0.9, 1.1))
 	_path.clear()
@@ -499,7 +766,7 @@ func struck(velocity: Vector3, _by: Node) -> void:
 ## Touched by something too slow to hurt: out of its way. (Whoever may not run stays:
 ## an officer doesn't step aside for a car.)
 func _nudged() -> void:
-	if state == "walk" or state == "call":
+	if state == "walk" or state == "call" or (state == "busy" and not needed):
 		flee(_hit_from)
 
 
@@ -582,7 +849,10 @@ func flee(danger: Vector3) -> void:
 func _on_crime(kind: String, where: Vector3, by: Node) -> void:
 	if Crimes.TABLE[kind]["reported"] <= 0.0:
 		return
-	if (state == "walk" or state == "stand" or state == "call") and by != self and global_position.distance_to(where) < notices:
+	if (state == "walk" or state == "stand" or state == "call" or state == "busy") and by != self and not needed and global_position.distance_to(where) < notices:
+		# (Whoever is going to phone it in gets clear first, as anyone frightened does.)
+		if reports.is_empty() and _reacting() and _reactions.answer(self, kind, where, by):
+			return
 		flee(where)
 
 
@@ -623,7 +893,9 @@ func _brawl(delta: float) -> bool:
 			_thrown(delta)
 			return true
 		"down":
-			if _state_time <= 0.0:
+			if hurt_badly:
+				_lie_there(delta)
+			elif _state_time <= 0.0:
 				_body.set_pose("stand")
 				health = 60.0
 				go("walk")
@@ -633,13 +905,17 @@ func _brawl(delta: float) -> bool:
 			return true
 		"fight":
 			_punch_cool -= delta
-			var gone: bool = not is_instance_valid(_foe) or _foe.get("vehicle") != null
+			var gone: bool = not is_instance_valid(_foe) or _foe.get("vehicle") != null or _foe.get("state") == "down"
 			if gone or _state_time <= 0.0 or _foe.global_position.distance_to(global_position) > 15.0:
 				_back_to_walking()
 				return false
 			var to_foe := _foe.global_position - global_position
 			to_foe.y = 0.0
 			look_at(global_position + to_foe.normalized(), Vector3.UP)
+			if _swing > 0.0:
+				_swing -= delta
+				if _swing <= 0.0 and to_foe.length() < BLOW_REACH:
+					_land_a_blow()
 			if to_foe.length() > 1.1:
 				var next := position + to_foe.normalized() * 3.5 * delta
 				var y := _footing(next)
@@ -650,10 +926,10 @@ func _brawl(delta: float) -> bool:
 				_body.animate(3.5, delta)
 			elif _punch_cool <= 0.0:
 				_punch_cool = 1.0
+				_swing = BLOW_LANDS
 				_body.punch()
-				Audio.play_at("sounds/punch.wav", global_position + Vector3.UP)
-				if _foe.is_in_group("player"):
-					GameState.hurt(10.0)
+				if _foe.has_method("blow_coming"):
+					_foe.blow_coming(self, BLOW_LANDS)
 			return true
 		"flee":
 			if not reports.is_empty() and _state_time <= FLEE_SECONDS - CLEAR_SECONDS:
@@ -675,6 +951,29 @@ func _brawl(delta: float) -> bool:
 				hang_up()
 			return true
 	return false
+
+
+## On whoever they are fighting. You may have a way to take it (core/player.gd).
+func _land_a_blow() -> void:
+	Audio.play_at("sounds/punch.wav", global_position + Vector3.UP)
+	if not _foe.is_in_group("player"):
+		_foe.take_hit(BLOW_BETWEEN, self)
+	elif _foe.has_method("take_hit"):
+		_foe.take_hit(_blow, self)
+	else:
+		GameState.hurt(_blow)
+
+
+## Badly hurt: not getting up. Once nobody has been looking for a while, someone has come
+## for them.
+func _lie_there(delta: float) -> void:
+	var camera := get_viewport().get_camera_3d()
+	var gap := camera.global_position.distance_to(global_position) if camera else INF
+	var seen := gap < 12.0 or (gap < SLEEP_DISTANCE and camera.is_position_in_frustum(global_position))
+	_unwatched = 0.0 if seen or needed else _unwatched + delta
+	if _unwatched > LEFT_LYING:
+		_unwatched = 0.0
+		taken_away()
 
 
 ## Height of the city's walkable surface at a spot: sidewalks are raised, roads are not.
@@ -776,10 +1075,13 @@ func _process(delta: float) -> void:
 	if _check_timer <= 0.0:
 		_check_timer = 0.5
 		var camera := get_viewport().get_camera_3d()
-		visible = camera == null or camera.global_position.distance_to(global_position) < SLEEP_DISTANCE or is_crossing() or state != "walk"
+		visible = camera == null or camera.global_position.distance_to(global_position) < SLEEP_DISTANCE or is_crossing() or needed or (state != "walk" and state != "busy")
 		if not visible and (backup or _abroad):
 			_out_of_sight(camera)
 	if not visible:
+		return
+	if state == "busy":
+		_work(delta)
 		return
 	if state == "walk" and not reports.is_empty():
 		_phone_it_in()
@@ -979,7 +1281,10 @@ func _arrest(delta: float, player: Node3D) -> void:
 		_punch_cool = 1.2
 		_body.punch()
 		Audio.play_at("sounds/punch.wav", global_position + Vector3.UP)
-		GameState.hurt(8.0)
+		if player.has_method("take_hit"):
+			player.take_hit(8.0, self)
+		else:
+			GameState.hurt(8.0)
 	if _grab >= GRAB_SECONDS:
 		_grab = 0.0
 		_wanted.world.busted()
