@@ -24,6 +24,11 @@ jobs:
       - uses: actions/checkout@v4
       - id: p
         run: cat scout.plan >> "$GITHUB_OUTPUT"
+      - run: |
+          curl -sSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          unzip -q godot.zip && mv "Godot_v${GODOT_VERSION}_linux.x86_64" godot
+          timeout 200 ./godot --headless --path . res://tests/parse.tscn > parse.log 2>&1; ok=$?
+          grep -E "Parse Error|Compile Error|BAD|PARSED|reload" parse.log | head -80; exit $ok
   parts:
     needs: plan
     if: needs.plan.outputs.parts != '[]'
