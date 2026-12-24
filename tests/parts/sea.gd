@@ -60,6 +60,9 @@ func run(t: Node) -> void:
 	Input.action_release("crouch")
 	GameState.health = 100.0
 	diving.breath = 20.0
+	var drawn := [0.0]  # the breath there was when its line was last drawn
+	var skills: Node = main.systems["skills"]
+	skills._hud.draw.connect(func() -> void: drawn[0] = diving.breath_left())
 	steps = 0
 	while player.diving and steps < 1800:
 		await _steps(1)
@@ -70,6 +73,7 @@ func run(t: Node) -> void:
 	t.check(not diving.under and env.fog_density < 0.02 and AudioServer.get_bus_effect_count(0) == 0, "and up there everything is as before")
 	await _steps(400)
 	t.check(diving.breath_left() == 1.0, "a few breaths and it can go again")
+	t.check(drawn[0] == 1.0, "and the line that says how much is left is gone from the screen")
 
 	t.check(main.systems["diving"]._bed.get_child_count() > 4, "the sea floor is laid out round it")
 
