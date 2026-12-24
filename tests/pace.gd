@@ -7,7 +7,7 @@ extends Node
 ##
 ## With the script debugger on (`-d`) it also has the engine add up every function of every
 ## script, a stretch at a time (tests/pace_profile.py makes a table of it):
-##   yes c | godot --headless -d --fixed-fps 30 --path . --rendering-method gl_compatibility \
+##   yes c | godot --headless -d --fixed-fps 60 --path . --rendering-method gl_compatibility \
 ##       res://tests/pace.tscn -- --quality=browser | python3 tests/pace_profile.py
 ## Shares carry over from there to a browser. Times do not.
 
@@ -81,12 +81,8 @@ func _run() -> void:
 	var from := Time.get_ticks_msec()
 	_main = load("res://scenes/main.tscn").instantiate()
 	get_tree().root.add_child(_main)
-	if not OS.has_feature("web"):
-		Engine.max_fps = 30  # (as core/main.gd has it in a browser)
-	# (Without a graphics card the drawing takes so long that the game never gets to its own
-	# pace. So the page can ask for none, to see how long all the rest takes.)
-	if OS.has_feature("web") and JavaScriptBridge.eval("window.unseen === true", true):
-		RenderingServer.render_loop_enabled = false
+	while _main.minimap._fine_task >= 0:  # (what other threads run confuses the script debugger)
+		await get_tree().process_frame
 	print("PACE_READY %d" % (Time.get_ticks_msec() - from))
 	_player = _main.player
 	for stretch: String in ROUTE:
@@ -151,8 +147,9 @@ func _yardstick() -> float:
 	return (Time.get_ticks_usec() - from) / 1000.0
 
 
+## (The page keeps a tally of its own by it: tests/web_pace.py.)
 func _page_clock() -> float:
-	return float(JavaScriptBridge.eval("performance.now()", true)) if OS.has_feature("web") else float(Time.get_ticks_msec())
+	return float(JavaScriptBridge.eval("window.mark ? mark() : performance.now()", true)) if OS.has_feature("web") else float(Time.get_ticks_msec())
 
 
 # --- The frame ----------------------------------------------------------------------------
