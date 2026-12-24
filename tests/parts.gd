@@ -36,6 +36,7 @@ func _run() -> void:
 ## `alive`: with what the street does by itself (see `hush`).
 func world(alive := false) -> Node:
 	await _leave_world()
+	get_tree().root.size = Vector2i(1280, 720)  # (without a screen it starts at 64 x 64)
 	_main = load("res://scenes/main.tscn").instantiate()
 	get_tree().root.add_child(_main)
 	hush(_main, not alive)
