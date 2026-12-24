@@ -262,7 +262,10 @@ func _each_other() -> void:
 	Engine.time_scale = 4.0
 	var after: bool = await _until(func() -> bool: return fox.state == &"stalk", 60.0)
 	_t.check(after, "a fox goes after a rabbit (%s)" % fox.state)
-	var ran: bool = await _until(func() -> bool: return rabbit.state == &"flee", 70.0)
+	# (From close by: if the walk there takes it too long it gives up, and the two of them stand.)
+	var near := rabbit.global_position + Vector3(0, 0, 16)
+	fox.global_position = Vector3(near.x, _wild.ground(near.x, near.z), near.z)
+	var ran: bool = await _until(func() -> bool: return rabbit.state == &"flee", 40.0)
 	_t.check(ran, "that runs for it (%s)" % rabbit.state)
 	Engine.time_scale = 1.0
 	var beast: Node3D = _herd("bayport.alligator", _field + Vector3(25, 0, 0))[0]
