@@ -140,6 +140,8 @@ func _a_robot_races() -> void:
 	_t.check(place >= 1 and place <= 3, "a boat gets round the buoys (place %d)" % place)
 	place = await _best_of(3, 3, "bayport.ashby_scramble", "base.motorbike", 1.0)
 	_t.check(place >= 1 and place <= 3, "a motorbike gets round the village (place %d)" % place)
+	place = await _best_of(2, 5, "bayport.redcliff_rally", "base.suv", 1.0)
+	_t.check(place >= 1, "a car gets round the town, twice over the railway (place %d)" % place)
 	place = await _race("bayport.promenade_dash", "", 1.0)
 	_t.check(place >= 1, "the promenade can be run (place %d)" % place)
 	place = await _race("bayport.heron_triathlon", "", 1.0)

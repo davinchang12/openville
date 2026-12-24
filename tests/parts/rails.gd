@@ -222,6 +222,8 @@ func _saved() -> void:
 	transit.board(railway, 0, railway.body_of(0).doorways[0])
 	await _until(func() -> bool: return railway.state(0)["stop"] < 0 and railway.state(0)["speed"] > 5.0, 60.0)
 	var seat: Vector2i = transit.seat
+	railway.late[0] += 5.0  # (held up on the way, as by someone on the track)
+	await t.frames(3)
 	t.check(main.systems["saving"].trouble() == "", "the game can be saved on the way (%s)" % main.systems["saving"].trouble())
 	var data: Dictionary = main.build_save_data()
 	var at := player.global_position
