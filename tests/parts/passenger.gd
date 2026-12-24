@@ -364,8 +364,11 @@ func _by_bus() -> void:
 	transit.wait_here()
 	t.check(next["wait"] < 9.0 or buses.next_at(stop)["wait"] < 9.0, "and wait as long as it takes in one go (%.0f s)" % next["wait"])
 	var unit: int = next["unit"]
+	main.day_night.set_time(8.0)  # (when people go to work)
 	_due(buses, unit, stop, 14.0)
+	await t.frames(60)
 	var waits: int = buses.crowd.waiting(stop)
+	t.check(waits > 0, "others wait at the stop (%d)" % waits)
 	var came := await _until(func() -> bool: return buses.bodies.has(unit) and buses.open_at(unit) == stop, 60.0)
 	t.check(came, "it drives up through the traffic and opens its doors")
 	if not came:
@@ -374,7 +377,7 @@ func _by_bus() -> void:
 	var pole: Vector3 = buses._posts[stop].global_position
 	t.check(bus.doorways[0].global_position.distance_to(pole) < 4.0 and bus.car.speed < 0.1, "at the sign (%.1f m from the front door)" % bus.doorways[0].global_position.distance_to(pole))
 	var got_on := await _until(func() -> bool: return buses.crowd.waiting(stop) < waits, 6.0)
-	t.check(waits == 0 or got_on, "those who waited get on (%d waited)" % waits)
+	t.check(got_on, "those who waited get on (%d waited)" % waits)
 	player.global_position = buses.way_off(unit, bus.doorways[0].global_position).origin
 	await t.frames(3)
 	t.check(bus.doorways.has(player.focus), "its door is there to go in at")
