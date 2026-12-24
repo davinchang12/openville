@@ -254,7 +254,7 @@ func show_subtitle(speaker: String, text: String) -> void:
 	if speaker != "":
 		line = "[color=#f2c94c][b]%s:[/b][/color] %s" % [speaker, text]
 	_subtitle.text = "[center]%s[/center]" % line
-	_subtitle_time = 3.5
+	_subtitle_time = maxf(3.5, text.length() * 0.06)  # (the police radio takes some reading)
 
 
 func show_notice(text: String) -> void:

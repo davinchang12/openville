@@ -21,6 +21,7 @@ extends Node3D
 const Humanoid := preload("res://core/humanoid.gd")
 const CityBuilder := preload("res://core/city_builder.gd")
 const Injury := preload("res://core/injury.gd")
+const Crimes := preload("res://core/crimes.gd")
 const PierBuilder := preload("res://core/pier_builder.gd")
 
 ## What each role is. "may": for each thing someone of that role can be doing, what
@@ -33,9 +34,10 @@ const ROLES := {
 	&"pedestrian": {
 		"health": 100.0,
 		"may": {
-			"walk": ["flee", "fight", "down", "thrown"],
-			"flee": ["walk", "flee", "fight", "down", "thrown"],
+			"walk": ["flee", "fight", "call", "down", "thrown"],
+			"flee": ["walk", "flee", "fight", "call", "down", "thrown"],
 			"fight": ["walk", "flee", "fight", "down", "thrown"],
+			"call": ["walk", "flee", "fight", "down", "thrown"],
 			"down": ["walk"],
 			"thrown": ["walk", "down"],
 		},
@@ -59,9 +61,10 @@ const ROLES := {
 		"notices": 7.0,
 		"look": {"shirt": "teal_dark", "pants": "dark"},
 		"may": {
-			"walk": ["stand", "flee", "down", "thrown"],
+			"walk": ["stand", "flee", "call", "down", "thrown"],
 			"stand": ["flee", "down", "thrown"],
-			"flee": ["walk", "flee", "down", "thrown"],
+			"flee": ["walk", "flee", "call", "down", "thrown"],
+			"call": ["walk", "flee", "down", "thrown"],
 			"down": ["walk"],
 			"thrown": ["walk", "down"],
 		},
@@ -104,7 +107,7 @@ var _door_along := 0.0
 
 ## Fights: walk -> flee (runs along its own sidewalk), fight (only "fighter"s hit back),
 ## down (knocked out for a while, then gets up), thrown (run into: in the air, then lying
-## where they land, then up and away, or down).
+## where they land, then up and away, or down), call (on the phone to the police).
 var health := 100.0
 var state := "walk"
 var fighter := false
@@ -126,6 +129,17 @@ var _airborne := false
 var _tipped := 0.0
 var _face_down := false
 var _hit_from := Vector3.ZERO
+
+## What they saw you do and have yet to tell the police: the incidents of core/wanted.gd.
+## They get clear of it first (`flee`), then stand and phone, which takes a while. With you
+## too near they run on and phone from further off; knocked down, they tell nobody.
+var reports: Array[Dictionary] = []
+var _phone: MeshInstance3D
+const CLEAR_SECONDS := 4.0
+const CALL_SECONDS := 6.0
+const CALL_ROOM := 8.0
+## You hear what they shout into the phone from this near (m): further than they get.
+const CALL_HEARD := 45.0
 
 ## A chase on foot.
 const CHASE_SPEED := 6.0  # slower than a running player, faster than a walking one
@@ -338,6 +352,10 @@ func may(next: String) -> bool:
 func go(next: String) -> bool:
 	if not _may[state].has(next):
 		return false
+	if state == "call" or next == "call":
+		_hold_phone(next == "call")
+	if next == "down" or next == "thrown":
+		reports.clear()
 	state = next
 	return true
 
@@ -482,7 +500,7 @@ func struck(velocity: Vector3, _by: Node) -> void:
 ## Touched by something too slow to hurt: out of its way. (Whoever may not run stays:
 ## an officer doesn't step aside for a car.)
 func _nudged() -> void:
-	if state == "walk":
+	if state == "walk" or state == "call":
 		flee(_hit_from)
 
 
@@ -552,7 +570,7 @@ func flee(danger: Vector3) -> void:
 		return
 	_state_time = FLEE_SECONDS
 	var ahead := _ring[_index]
-	var behind := _ring[wrapi(_index - direction * 2, 0, 4)]
+	var behind := _ring[wrapi(_index - direction, 0, 4)]
 	if ahead.distance_to(danger) < behind.distance_to(danger):
 		direction = -direction
 		_index = wrapi(_index + direction, 0, 4)
@@ -561,10 +579,53 @@ func flee(danger: Vector3) -> void:
 
 
 ## Trouble nearby: away from it. (Officers don't run from trouble; the wanted level
-## sends them towards it.)
-func _on_crime(_kind: String, where: Vector3, by: Node) -> void:
-	if (state == "walk" or state == "stand") and by != self and global_position.distance_to(where) < notices:
+## sends them towards it. And nobody runs from what they would not phone in.)
+func _on_crime(kind: String, where: Vector3, by: Node) -> void:
+	if Crimes.TABLE[kind]["reported"] <= 0.0:
+		return
+	if (state == "walk" or state == "stand" or state == "call") and by != self and global_position.distance_to(where) < notices:
 		flee(where)
+
+
+## They saw it, and the police don't know yet (see core/wanted.gd).
+func witness(incident: Dictionary) -> void:
+	if _may.has("call"):
+		reports.append(incident)
+
+
+## Clear of it: on the phone. Not with you at their heels, nor in the middle of a road.
+func _phone_it_in() -> void:
+	if _threatened():
+		flee(_wanted.player_position())
+	elif (not is_crossing() or _wait_axis != "") and go("call"):
+		_state_time = CALL_SECONDS
+		if _flat(_wanted.player_position(), global_position) < CALL_HEARD:
+			GameState.say(Content.t("bystander"), Content.t("call_" + Crimes.TABLE[reports[-1]["kind"]]["words"]))
+
+
+func _threatened() -> bool:
+	return _flat(_wanted.player_position(), global_position) < CALL_ROOM
+
+
+## Nothing (more) to tell the police: back to what they were about.
+func hang_up() -> void:
+	reports.clear()
+	if state == "call":
+		go("walk")
+		if posted():
+			_turn_home()
+
+
+## In both hands in front of them.
+func _hold_phone(out: bool) -> void:
+	_body.carrying = out
+	if _phone == null:
+		_phone = MeshInstance3D.new()
+		_phone.mesh = Content.unit_mesh("box")
+		_phone.transform = Transform3D(Basis.from_euler(Vector3(deg_to_rad(-35.0), 0, 0)).scaled_local(Vector3(0.08, 0.17, 0.012)), Vector3(0, 1.24, -0.56))
+		_phone.material_override = Content.material("dark", "plastic")
+		add_child(_phone)
+	_phone.visible = out
 
 
 ## Fight states. Returns true when the normal walk shouldn't run this frame.
@@ -608,10 +669,24 @@ func _brawl(delta: float) -> bool:
 					GameState.hurt(10.0)
 			return true
 		"flee":
+			if not reports.is_empty() and _state_time <= FLEE_SECONDS - CLEAR_SECONDS:
+				_phone_it_in()
+				return state == "call"
 			if _state_time <= 0.0:
 				go("walk")
 				if posted():
 					_turn_home()
+		"call":
+			if _threatened():
+				flee(_wanted.player_position())
+				return false
+			_face(Vector3(1, 0, 1) * (reports[-1]["where"] - global_position))
+			_body.animate(0.0, delta)
+			if _state_time <= 0.0:
+				for incident in reports:
+					_wanted.learn(incident)
+				hang_up()
+			return true
 	return false
 
 
@@ -719,6 +794,8 @@ func _process(delta: float) -> void:
 			_out_of_sight(camera)
 	if not visible:
 		return
+	if state == "walk" and not reports.is_empty():
+		_phone_it_in()
 	if state != "walk" and _brawl(delta):
 		return
 

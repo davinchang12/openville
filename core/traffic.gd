@@ -348,6 +348,7 @@ func _check_red_light(delta: float) -> void:
 			var fine := mini(GameState.money, _red_light_fine)
 			GameState.try_spend(fine)
 			GameState.notify(Content.t("ticket_red_light", [GameState.format_money(fine)]))
+			GameState.report_crime("red_light", p, player)
 			return
 
 
