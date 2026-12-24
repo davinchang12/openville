@@ -1,0 +1,191 @@
+extends Skeleton3D
+## An animal as it is seen: the skin of its kind (core/animal_mesh.gd) in one of its coats,
+## bent as core/animal_motion.gd says. It is told what it does and how fast (`act`), and
+## does the small things itself when someone is near enough to see them: the head follows
+## what it looks at, the tail swings, an ear turns.
+
+const Shape := preload("res://core/animal_mesh.gd")
+const Motion := preload("res://core/animal_motion.gd")
+
+## Seconds from one thing it does to the next.
+const CHANGE := 0.28
+const SHUT := Vector3.ONE * 0.001
+
+static var _coats: Dictionary = {}
+## No waiting for a skin to be made a little every frame (tests, pictures).
+static var at_once := false
+
+var shape: Shape
+var motion: Motion
+var skin_node: MeshInstance3D
+var doing := &"stand"
+## Where it looks, from straight ahead (radians: left, up), and how hard the tail goes.
+var looks := Vector2.ZERO
+var wags := 0.0
+
+var _share := 0.0
+var _changing := 0.0
+var _now: Array[Quaternion] = []
+var _at := Vector3.ZERO
+var _open := true
+var _look := Vector2.ZERO
+var _time := 0.0
+var _neck := -1
+var _head := -1
+
+
+func setup(def: Dictionary, male: bool, coat: int, seen_to: float) -> void:
+	var body: Dictionary = def["body"]
+	shape = Shape.of(def["id"], body, male)
+	motion = Motion.of(def["id"], body, shape)
+	for b in shape.names.size():
+		add_bone(shape.names[b])
+		var parent := shape.parents[b]
+		if parent >= 0:
+			set_bone_parent(b, parent)
+		var from := shape.at[b] - (shape.at[parent] if parent >= 0 else Vector3.ZERO)
+		set_bone_rest(b, Transform3D(Basis.IDENTITY, from))
+		set_bone_pose_position(b, from)
+		_now.append(Quaternion.IDENTITY)
+	_at = shape.at[0]
+	_neck = shape.bone(&"neck")
+	_head = shape.bone(&"head")
+	skin_node = MeshInstance3D.new()
+	skin_node.material_override = material(def, coat)
+	skin_node.visibility_range_end = seen_to
+	var room := maxf(shape.length, shape.height) * (1.6 if shape.wings.is_empty() else 2.6)
+	skin_node.custom_aabb = AABB(Vector3.ONE * -room, Vector3.ONE * room * 2.0)
+	add_child(skin_node)
+	skin_node.skeleton = NodePath("..")
+	_spread_wings(false)
+	if at_once:
+		shape.finish()
+	_wear()
+
+
+## True once there is something to see.
+func _wear() -> bool:
+	if skin_node.mesh:
+		return true
+	if not shape.work():
+		return false
+	skin_node.skin = shape.skin
+	skin_node.mesh = shape.mesh
+	return true
+
+
+static func material(def: Dictionary, coat: int) -> ShaderMaterial:
+	var coats: Array = def["coats"]
+	var key := "%s %d" % [def["id"], coat % coats.size()]
+	if _coats.has(key):
+		return _coats[key]
+	var look: Dictionary = coats[coat % coats.size()]
+	var body: Dictionary = def["body"]
+	var made := ShaderMaterial.new()
+	made.shader = preload("res://core/animal.gdshader")
+	var palette := PackedVector3Array()
+	for name_of: String in Shape.COLORS:
+		palette.append(_light(look.get(name_of, look["coat"])))
+	made.set_shader_parameter(&"palette", palette)
+	if look.has("hood"):
+		var h: Array = body["hood"]
+		made.set_shader_parameter(&"hood_color", _light(look["hood"]))
+		made.set_shader_parameter(&"hood", Vector4(h[0], h[1], h[2], h[3]))
+	if look.has("pattern"):
+		made.set_shader_parameter(&"pattern", 1 + ["patches", "stripes", "bands", "rings", "saddles"].find(look["pattern"]))
+		made.set_shader_parameter(&"mark_color", _light(look["mark"]))
+		made.set_shader_parameter(&"marks", float(body["marks"]))
+		made.set_shader_parameter(&"marks_from", float(body.get("marks_from", 0.0)))
+		made.set_shader_parameter(&"tail_from", float(body.get("tail_from", 0.0)))
+	var e: Array = body["eye"]
+	made.set_shader_parameter(&"eye", Vector4(e[0], e[1], e[2], e[3]))
+	made.set_shader_parameter(&"fur", float(def.get("fur", 0.0)))
+	_coats[key] = made
+	return made
+
+
+static func _light(hex: String) -> Vector3:
+	var c := Color(hex).srgb_to_linear()
+	return Vector3(c.r, c.g, c.b)
+
+
+# --- Moving ----------------------------------------------------------------------------------
+
+## One step of time of doing `what` at `speed` (m/s, on an animal of size 1). `close`: near
+## enough for the small things.
+func act(what: StringName, speed: float, delta: float, close := true) -> void:
+	if not _wear():
+		return
+	if what != doing:
+		doing = what
+		_changing = CHANGE
+		_now = _now.duplicate()  # (it was the table's own)
+		_spread_wings(what == &"fly" or what == &"glide")
+	if what == &"fly":
+		_share = fposmod(_share + delta * motion.beats, 1.0)
+	else:
+		_share = fposmod(_share + speed * delta / motion.stride(what), 1.0)
+	var moment := motion.moment(what, _share)
+	var turns: Array[Quaternion] = moment[1]
+	if _changing > 0.0:
+		var part := minf(1.0, delta / _changing)
+		_changing -= delta
+		_at = _at.lerp(moment[0], part)
+		for b in turns.size():
+			_now[b] = _now[b].slerp(turns[b], part)
+	else:
+		_at = moment[0]
+		_now = turns
+	set_bone_pose_position(0, _at)
+	for b in _now.size():
+		set_bone_pose_rotation(b, _now[b])
+	if close and what != &"down":
+		_small_things(delta)
+
+
+func _small_things(delta: float) -> void:
+	_time += delta
+	_look = _look.lerp(looks, minf(1.0, 6.0 * delta))
+	if _head > 0 and _look.length_squared() > 0.0004:
+		if _neck > 0:
+			set_bone_pose_rotation(_neck, Quaternion(Vector3.UP, _look.x * 0.5) * _now[_neck])
+			set_bone_pose_rotation(_head, Quaternion(Vector3.UP, _look.x * 0.5) * Quaternion(Vector3.RIGHT, _look.y) * _now[_head])
+		else:
+			set_bone_pose_rotation(_head, Quaternion(Vector3.UP, _look.x) * _now[_head])
+	if wags > 0.0:
+		for k in shape.tail.size():
+			var b := shape.tail[k]
+			set_bone_pose_rotation(b, Quaternion(Vector3.UP, wags * 0.45 * sin(_time * (3.0 + 11.0 * wags) - k * 0.7)) * _now[b])
+	# Now one ear, now the other.
+	for k in shape.ears.size():
+		var turn := maxf(0.0, sin(_time * 1.7 + k * 2.4)) * maxf(0.0, sin(_time * 0.43 + k * 1.3))
+		if turn > 0.35:
+			set_bone_pose_rotation(shape.ears[k], Quaternion(Vector3.UP, (turn - 0.35) * 1.3 * (1.0 if k else -1.0)) * _now[shape.ears[k]])
+
+
+## Folded wings are a part of their own: one or the other is pressed to nothing.
+func _spread_wings(open: bool) -> void:
+	if open == _open:
+		return
+	_open = open
+	for wing in shape.wings:
+		set_bone_pose_scale(wing["bones"][0], Vector3.ONE if open else SHUT)
+		set_bone_pose_scale(wing["folded"], SHUT if open else Vector3.ONE)
+
+
+## A place on a bone, in the world.
+func place(bone_of: int, at: Vector3) -> Vector3:
+	return global_transform * (get_bone_global_pose(bone_of) * (at - shape.at[bone_of]))
+
+
+func mouth() -> Vector3:
+	return place(_head, shape.mouth)
+
+
+## Only the head and the neck of it, coming out of a wall at this node: a trophy. (The rest
+## is drawn together to a point behind it.)
+func mount() -> void:
+	var from := _neck if _neck > 0 else _head
+	set_bone_pose_position(0, Vector3.ZERO)
+	set_bone_pose_scale(0, SHUT)
+	set_bone_pose_scale(from, Vector3.ONE / SHUT.x)
