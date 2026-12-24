@@ -328,7 +328,9 @@ func _cars(at: Vector3, first: bool) -> bool:
 	if not _plan.streamed:
 		return false
 	var traffic: Node = world.traffic
-	var most := roundi(wanted("cars", at) * cars_let_out)
+	# (A bus on its line is one of them: core/buses.gd.)
+	var in_service: int = traffic.cars().filter(func(car: Node3D) -> bool: return not car.rounds.is_empty()).size()
+	var most := maxi(0, roundi(wanted("cars", at) * cars_let_out) - in_service)
 	traffic.settings["count"] = most
 	var own: Array[Node3D] = []
 	var patrols := 0

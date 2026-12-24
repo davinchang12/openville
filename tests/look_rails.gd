@@ -162,7 +162,7 @@ func _maps() -> void:
 
 
 func _stops() -> void:
-	for one: Array in [["bus_stop", 2, 16.0], ["bus_stop_night", 2, 21.0], ["bus_country", 9, 10.0]]:
+	for one: Array in [["bus_stop", 2, 16.0, -4.0], ["bus_stop_night", 2, 21.0, -4.0], ["bus_country", 9, 10.0, 6.5]]:
 		var stop: int = one[1]
 		var line: RefCounted = _buses._stops[stop][0]
 		var kerb: Transform3D = line.stops[_buses._stops[stop][1]]["at"]
@@ -171,7 +171,7 @@ func _stops() -> void:
 		_main.day_night.set_time(one[2])
 		await _look._wait(60)
 		await _in_at(_buses, stop, one[2])
-		await _look._shot(one[0], kerb * Vector3(6.5, 2.6, -13.0), kerb * Vector3(0, 1.3, -1.0), 58)
+		await _look._shot(one[0], kerb * Vector3(one[3], 2.6, -13.0), kerb * Vector3(0, 1.3, -1.0), 58)
 	_transit.inspected = 0.0
 	var stop := 3
 	var kerb: Transform3D = _buses.lines[0].stops[stop]["at"]

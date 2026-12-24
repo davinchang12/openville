@@ -12,8 +12,8 @@ extends Node
 ## it, is a matter for the police.
 ##
 ## Both services answer the same questions (`open_at`, `until`, `seat_at`, `way_off`...).
-## Which one, which of its vehicles and which seat is all there is to keep in a save: where
-## that is now, the clock says.
+## Which one, which of its vehicles, how late it is and which seat is all there is to keep in
+## a save: where that is now, the clock says.
 
 const Passenger := preload("res://core/passenger.gd")
 const Humanoid := preload("res://core/humanoid.gd")
@@ -344,7 +344,7 @@ func save() -> Dictionary:
 	if not riding:
 		return {"ticket": true} if ticket else {}
 	return {"service": SERVICES.filter(func(called: String) -> bool: return world.systems[called] == service)[0],
-		"unit": unit, "seat": [seat.x, seat.y], "paid": paid}
+		"unit": unit, "seat": [seat.x, seat.y], "paid": paid, "late": service.late[unit]}
 
 
 ## Back into the same seat, wherever the clock has that by now.
@@ -355,6 +355,7 @@ func restore(data: Dictionary) -> void:
 	var kept: Variant = data.get("seat")
 	if from == null or world.player.vehicle or not from.has_unit(int(data.get("unit", -1))) or not (kept is Array and kept.size() == 2):
 		return
+	from.late[int(data["unit"])] = clampf(float(data.get("late", 0.0)), -600.0, 600.0)
 	_sit_down(from, int(data["unit"]), Vector2i(int(kept[0]), int(kept[1])))
 	paid = bool(data.get("paid", false))
 	_stop = from.open_at(unit)
