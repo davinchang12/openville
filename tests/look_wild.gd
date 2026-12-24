@@ -173,7 +173,8 @@ func _country() -> void:
 	whose.queue_free()
 	# And the pigeons of the same pavement, with nobody about whose feet they keep out of.
 	for someone: Node3D in Nearby.around(&"npc", pavement, 14.0):
-		someone.queue_free()
+		if someone.get_parent() != _main.clerk_root:  # (a shop would look for its own)
+			someone.queue_free()
 	_wild.bring("base.pigeon", pavement + Vector3(0, 0, -1.5), 7)
 	await _look._wait(40)
 	await _look._shot("wild_pigeons", pavement + Vector3(0.2, 0.9, 1.6), pavement + Vector3(0, 0.1, -1.8), 55)
