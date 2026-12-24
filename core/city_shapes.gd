@@ -450,7 +450,7 @@ static func _leaves(to: Array, lumps: Array[Transform3D], rng: RandomNumberGener
 		way = (way + (lump.origin * Vector3(1, 0.4, 1)).normalized() * 0.8).normalized()
 		var foot := lump * (way * 0.44)
 		var tone := clampf(0.55 + foot.y * 1.4 + rng.randf_range(-0.25, 0.3), 0.0, 1.0)
-		spray(to, foot, (way + Vector3(0, 0.25, 0)).normalized(), rng.randf_range(0.07, 0.11), rng.randf() * TAU, dark.lerp(light, tone), light)
+		spray(to, foot, (way + Vector3(0, 0.25, 0)).normalized(), rng.randf_range(0.045, 0.08), rng.randf() * TAU, dark.lerp(light, tone), light)
 
 
 ## A spray of leaves out of a crown along `way`, `long` long and turned by `turn`: two leaves
