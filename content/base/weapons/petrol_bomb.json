@@ -3,7 +3,7 @@
 	"name": {"en": "Petrol bomb", "id": "Bom molotov"},
 	"class": "thrown",
 	"carry": "thrown",
-	"hold": "one",
+	"hold": "throw",
 	"damage": 26,
 	"parts": {"head": 1, "torso": 1, "limb": 1},
 	"reach": 45,

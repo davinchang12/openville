@@ -247,8 +247,8 @@ def check_weapon(path: Path, d: dict) -> None:
         return
     if d.get("carry") not in WEAPON_CLASSES[kind]:
         err(path, f"a {kind} needs carry {sorted(WEAPON_CLASSES[kind])}")
-    if d.get("hold") not in ("one", "two"):
-        err(path, "hold must be 'one' or 'two' (hands)")
+    if d.get("hold") not in ("one", "two", "throw") or (d.get("hold") == "throw") != (kind == "thrown"):
+        err(path, "hold must be 'one' or 'two' (hands), or 'throw' for what is thrown")
     check_numbers(path, d, WEAPON)
     parts = d.get("parts")
     if not isinstance(parts, dict) or set(parts) != {"head", "torso", "limb"} or not all(is_number(v) and 0 < v <= 10 for v in parts.values()):

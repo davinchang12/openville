@@ -48,6 +48,7 @@ var shots: Node3D
 var hands: WeaponInHand
 ## What you are behind (core/cover.gd).
 var cover: Node
+var reticle: Control
 ## What you have on you, and which of it is in your hand (-1: nothing).
 var carried: Array[Weapon] = []
 var held := -1
@@ -81,7 +82,7 @@ func setup(p_world: Node) -> void:
 	player.gunplay = self
 	hands = WeaponInHand.new(player._model)
 	dice.randomize()
-	var reticle := Reticle.new()
+	reticle = Reticle.new()
 	reticle.gunplay = self
 	world.hud._root.add_child(reticle)
 	shots.fired.connect(reticle.on_fired)
@@ -179,7 +180,7 @@ func draw(index: int) -> void:
 func usable() -> bool:
 	return player.vehicle == null and not player.swimming and not player.thrown and player.getting_in.is_empty() \
 		and GameState.carrying == "" and not (player.phone and player.phone.visible) \
-		and (player._model.pose in ["stand", "crouch"] or player._model.pose == "aim_one" or player._model.pose == "aim_two")
+		and (player._model.pose in ["stand", "crouch"] or player._model.pose.begins_with("aim_"))
 
 
 ## Something that is aimed is in the hand.

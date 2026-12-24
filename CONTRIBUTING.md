@@ -133,7 +133,7 @@ One JSON file in `content/base/weapons/` or `content/regions/<region>/weapons/`;
 
 | Field | What it is |
 |---|---|
-| `class`, `carry`, `hold` | `melee`, `pistol`, `smg`, `shotgun`, `rifle`, `sniper` or `thrown`; `sidearm`, `long`, `melee` or `thrown` (where it is worn); held with `one` hand or `two` |
+| `class`, `carry`, `hold` | `melee`, `pistol`, `smg`, `shotgun`, `rifle`, `sniper` or `thrown`; `sidearm`, `long`, `melee` or `thrown` (where it is worn); held with `one` hand or `two`, or `throw` |
 | `damage`, `parts` | health one hit takes, and what that is multiplied by for `head`, `torso` and `limb` |
 | `range`, `far_share`, `reach` | whole damage up to the first distance (m), `far_share` of it from the second; `reach` is as far as it goes (for melee, how near you have to be) |
 | `spread`, `bloom`, `bloom_most`, `recoil` | degrees a shot may stray: aimed and still, and from the hip; what each shot of a burst adds, and at most; the kick up and to the side |

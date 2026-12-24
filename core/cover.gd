@@ -36,6 +36,7 @@ var out := Vector3.ZERO
 var top := 0.0
 
 var _leaving := 0.0
+var _there := false  # up against it, not still on the way
 ## How far you have stepped out past the end, and to which side (m along `_along()`).
 var _stepped := 0.0
 
@@ -77,6 +78,7 @@ func take() -> bool:
 	top = found["top"]
 	_leaving = 0.0
 	_stepped = 0.0
+	_there = false
 	return true
 
 
@@ -124,9 +126,13 @@ func _along() -> Vector3:
 	return Vector3.UP.cross(out)
 
 
-## Is there still something behind your back at `at`?
+## Is there still something behind your back at `at`, or, on the way to it, ahead?
 func _holds(at: Vector3) -> bool:
-	return not _ray(at + Vector3.UP * 0.5, -out * (GAP + 0.45)).is_empty()
+	return not _behind(at).is_empty()
+
+
+func _behind(at: Vector3) -> Dictionary:
+	return _ray(at + Vector3.UP * 0.5, -out * (GAP + 0.45 if _there else REACH + 0.3))
 
 
 ## Which way it is to an end near enough to step out past, along `_along()`: 1, -1, or 0.
@@ -166,20 +172,18 @@ func move_player(_player: Node3D, delta: float) -> bool:
 	if absf(go) > 0.1 and not _holds(at + _along() * signf(go) * 0.35):
 		go = 0.0  # (its end)
 	# Held at arm's length from it, whatever you came at it from.
-	var wall := _ray(at + Vector3.UP * 0.5, -out * (GAP + 0.45))
+	var wall := _behind(at)
 	var off: float = GAP - at.distance_to((wall["position"] as Vector3) - Vector3.UP * 0.5) if not wall.is_empty() else 0.0
+	_there = _there or off > -0.1
 	var moves := _along() * (go + (_stepped - before) / delta) + out * clampf(off * 10.0, -3.0, 3.0)
 	player.velocity = Vector3(moves.x, -2.0 if player.is_on_floor() else player.velocity.y - player.GRAVITY * delta, moves.z)
 	player._move(delta)
 	model.low = not tall() and not aims
-	if player.aiming:
-		model.rotation.y = lerp_angle(model.rotation.y, world.camera_rig.yaw, minf(1.0, 18.0 * delta))
-		model.heading = 0.0
-	else:
-		# The back to it, and side steps along it.
-		model.rotation.y = lerp_angle(model.rotation.y, atan2(-out.x, -out.z), minf(1.0, 14.0 * delta))
-		var walks := _along() * signf(go)
-		model.heading = angle_difference(model.rotation.y, atan2(-walks.x, -walks.z)) if absf(go) > 0.1 else 0.0
-	model.animate(absf(go), delta)
+	# Facing what you aim at, or with the back to it; the legs go where you go.
+	var faces: float = world.camera_rig.yaw if player.aiming else atan2(-out.x, -out.z)
+	model.rotation.y = lerp_angle(model.rotation.y, faces, minf(1.0, (18.0 if player.aiming else 14.0) * delta))
+	var goes := Vector2(moves.x, moves.z).length()
+	model.heading = angle_difference(model.rotation.y, atan2(-moves.x, -moves.z)) if goes > 0.4 else 0.0
+	model.animate(goes if goes > 0.4 else 0.0, delta)
 	player.update_focus()
 	return true

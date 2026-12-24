@@ -54,6 +54,7 @@ func run(p_t: Node) -> void:
 	_human_error()
 	await _takes_cover()
 	await _gunman_in_the_open()
+	await _what_it_takes()
 	await _the_store()
 	await _the_trunk()
 	await _kept()
@@ -280,6 +281,8 @@ func _aimed() -> void:
 	t.check(gunplay.hands.held == "base.pistol" and not gunplay.raised and player._model.pose == "stand", "a weapon drawn is in the hand, and down")
 	gunplay.hold_aim(true)
 	await _look_at(HitVolumes.chest(one))
+	var rounds_at: Vector2 = gunplay.reticle._count.global_position - t.get_viewport().get_visible_rect().size * 0.5
+	t.check(gunplay.reticle.visible and rounds_at.distance_to(Vector2(44, 30)) < 1.0, "the marks are in the middle of the picture, the rounds beside them (%s off it)" % rounds_at)
 	t.check(gunplay.aiming and main.camera_rig.style == &"aim" and player._model.pose == "aim_one" and absf(angle_difference(player.facing(), main.camera_rig.yaw)) < 0.1 and gunplay.steady > 0.95, "aiming, the camera is over the shoulder and the body faces the same way")
 	var barrel: Vector3 = gunplay.hands.muzzle() - player.global_position
 	t.check(barrel.z < -0.4 and absf(barrel.y - 1.45) < 0.25, "the muzzle is out in front at eye height (%s)" % barrel)
@@ -480,13 +483,13 @@ func _fists() -> void:
 func _behind_something() -> void:
 	await _afresh()
 	var cover: Node = main.systems["cover"]
-	_wall(HERE + Vector3(0, 0.45, -1.2), Vector3(4, 1.1, 0.4))
+	_wall(HERE + Vector3(0, 0.45, -1.5), Vector3(4, 1.1, 0.4))
 	var foe := _someone(HERE + Vector3(0, 0, -12))
 	await t.frames(10)
 	var took: bool = cover.take()
 	await t.frames(40)
 	var eyes: Vector3 = foe.global_position + Vector3.UP * 1.6
-	t.check(took and player._model.low and absf(player.global_position.z - (HERE.z - 1.0 + cover.GAP)) < 0.08, "you get down behind a low wall, close up to it (%.2f m off)" % (player.global_position.z - HERE.z + 1.0))
+	t.check(took and player._model.low and absf(player.global_position.z - (HERE.z - 1.3 + cover.GAP)) < 0.08, "from a step away you get down behind a low wall, close up to it (%.2f m off)" % (player.global_position.z - HERE.z + 1.3))
 	t.check(not HitVolumes.clear(main, eyes, HitVolumes.chest(player)), "and it is between you and whoever is over there")
 	Input.action_press("move_right")
 	await t.frames(150)
@@ -581,6 +584,7 @@ func _takes_cover() -> void:
 	var eyes := player.global_position + Vector3.UP * 1.6
 	t.check(there < 4.0 and gun.who._body.low, "shot at, they get down behind what there is (after %.1f s)" % there)
 	t.check(not HitVolumes.clear(main, eyes, gun.who.global_position + Vector3.UP * 0.65) and not through, "and it is between you and them, and they went round it")
+	t.check(gun._up_against(gun.who.global_position + Vector3(0, 0, -6), eyes) == Vector3.INF, "what stands metres away from them is not what they are behind")
 	var fired := [0]
 	var count := func(by: Node3D, _muzzle: Vector3, _hits: Array[Dictionary]) -> void:
 		if by == gun.who:
@@ -636,6 +640,32 @@ func _gunman_in_the_open() -> void:
 	if lies.size() == 1:
 		lies[0].interact(player)
 		t.check(gunplay.has("base.smg"), "for you to pick up")
+
+
+## Printed, not checked: how long depends on the machine.
+func _what_it_takes() -> void:
+	await _afresh()
+	var guns: Array[RefCounted] = []
+	for i in 8:
+		guns.append(_armed(HERE + Vector3(-3.0 + (i % 4) * 1.4, 0, -14 - 3 * (i / 4))))
+	await t.frames(2)
+	var from := HERE + Vector3(0, 1.4, 0)
+	var began := Time.get_ticks_usec()
+	for i in 400:
+		HitVolumes.ray(main, from, from + Vector3(sin(i * 0.01) * 0.3, -0.02, -1.0) * 100.0, [player])
+	var ray := (Time.get_ticks_usec() - began) / 400.0
+	var spent := 0
+	var worst := 0
+	for i in 240:
+		GameState.health = 100.0
+		began = Time.get_ticks_usec()
+		for gun in guns:
+			gun.fight(1.0 / 60.0)
+		var took := Time.get_ticks_usec() - began
+		spent += took
+		worst = maxi(worst, took)
+		await t.get_tree().physics_frame
+	print("TAKES a shot's line past 8 people %.0f us; 8 people fighting %.2f ms a frame, %.2f ms at worst" % [ray, spent / 240.0 / 1000.0, worst / 1000.0])
 
 
 # --- Buying and keeping ------------------------------------------------------------------

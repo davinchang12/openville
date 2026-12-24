@@ -230,6 +230,7 @@ func _weapons() -> void:
 	floor_mesh.material_override = Content.material("sidewalk", "concrete")
 	_main.add_child(floor_mesh)
 	floor_mesh.global_position = place - Vector3(0, 0.1, 0)
+	_main.day_night.set_time(10.0)
 	var ids: Array = Content.weapons.keys()
 	ids.sort()
 	var models: Array[Node3D] = []
@@ -256,7 +257,8 @@ func _weapons() -> void:
 		hands.append(hand)
 		if i < ids.size():
 			hand.hold(ids[i])
-			hand.aim(Vector3(1, 0, 0) if i != 2 else Vector3(1, 0.35, 0).normalized())
+			if Content.weapons[ids[i]]["class"] != "melee":
+				hand.aim(Vector3(1, 0, 0))
 		else:
 			# Lowered, and everything there is room for on the body.
 			hand.hold("base.rifle" if i % 2 == 0 else "base.pistol")

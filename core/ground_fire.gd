@@ -19,6 +19,7 @@ var _next := 0.0
 var _flames: CPUParticles3D
 var _smoke: CPUParticles3D
 var _light: OmniLight3D
+var _glow: MeshInstance3D
 
 
 ## Lights the ground under `where`. Null on the water: that puts it out.
@@ -41,7 +42,7 @@ static func light(p_world: Node3D, where: Vector3, seconds: float, p_by: Node3D)
 
 
 func _ready() -> void:
-	_flames = _cloud(34 if Materials.high_quality else 20, 0.75, Vector2(0.45, 1.0), 2.2, true)
+	_flames = _cloud(60 if Materials.high_quality else 38, 0.7, Vector2(0.55, 1.15), 1.7, true)
 	var glow := Gradient.new()
 	glow.set_color(0, Color(1.0, 0.86, 0.42, 0.0))
 	glow.set_color(1, Color(0.75, 0.13, 0.03, 0.0))
@@ -55,6 +56,19 @@ func _ready() -> void:
 	grey.add_point(0.3, Color(0.13, 0.12, 0.12, 0.4))
 	_smoke.color_ramp = grey
 	_smoke.position.y = 0.8
+	_glow = MeshInstance3D.new()
+	var pool := PlaneMesh.new()
+	pool.size = Vector2.ONE * RADIUS * 3.0
+	var shine: StandardMaterial3D = (_flames.mesh as QuadMesh).material.duplicate()
+	shine.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED
+	shine.vertex_color_use_as_albedo = false
+	shine.albedo_color = Color(1.0, 0.42, 0.1, 0.5)
+	pool.material = shine
+	_glow.mesh = pool
+	_glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_glow.visibility_range_end = 120.0
+	_glow.position.y = 0.05
+	add_child(_glow)
 	var roar := AudioStreamPlayer3D.new()
 	roar.stream = Audio.stream("sounds/fire.wav")
 	roar.max_distance = 45.0
@@ -75,8 +89,11 @@ func _cloud(count: int, seconds: float, sizes: Vector2, up: float, glows: bool) 
 	var p := CPUParticles3D.new()
 	p.amount = count
 	p.lifetime = seconds
-	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	p.emission_sphere_radius = RADIUS * 0.72
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+	p.emission_ring_axis = Vector3.UP
+	p.emission_ring_radius = RADIUS * 0.85
+	p.emission_ring_inner_radius = 0.0
+	p.emission_ring_height = 0.1
 	p.direction = Vector3.UP
 	p.spread = 12.0
 	p.gravity = Vector3(0, 1.2, 0)
@@ -95,6 +112,16 @@ func _cloud(count: int, seconds: float, sizes: Vector2, up: float, glows: bool) 
 	look.vertex_color_use_as_albedo = true
 	look.albedo_texture = VehicleDamage._puff_texture()
 	var mesh := QuadMesh.new()
+	if glows:
+		# Taller than wide, standing on the ground and not cut in half by it, and thinner as
+		# it goes up.
+		mesh.size = Vector2(0.75, 1.25)
+		mesh.center_offset = Vector3(0, 0.5, 0)
+		var thins := Curve.new()
+		thins.add_point(Vector2(0, 0.7))
+		thins.add_point(Vector2(0.3, 1.0))
+		thins.add_point(Vector2(1, 0.25))
+		p.scale_amount_curve = thins
 	mesh.material = look
 	p.mesh = mesh
 	add_child(p)
@@ -106,6 +133,7 @@ func _physics_process(delta: float) -> void:
 	if left <= 0.0:
 		_flames.emitting = false
 		_smoke.emitting = false
+		_glow.visible = false
 		if _light:
 			_light.light_energy = maxf(0.0, _light.light_energy - delta * 3.0)
 		if left < -_smoke.lifetime:

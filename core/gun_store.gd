@@ -92,7 +92,7 @@ static func _place(id: String) -> int:
 	return ORDER.find(def["class"]) * 100000 + int(def["economy"]["price"])
 
 
-## One of each on a dark board behind the clerk: long guns above, the rest under them.
+## One of each on a dark board behind the clerk: long guns above, then what is swung, the small things at the bottom.
 func _fill_the_wall() -> void:
 	var facade := Transform3D(Basis(Vector3.UP, shop["yaw"]), Vector3.ZERO)
 	facade.origin = (shop["counter"] as Vector3) - facade.basis * Vector3(-0.3, 1.0, StreetKit.SHOP_COUNTER_Z + 0.25)
@@ -100,19 +100,21 @@ func _fill_the_wall() -> void:
 	world.add_child(wall)
 	wall.global_transform = facade * Transform3D(Basis(), Vector3(0, 0, StreetKit.SHOP_ROOM_DEPTH))
 	wall.add_child(_seen_near(Content.build_model({"parts": [{"type": "rounded", "size": [3.3, 1.5, 0.05], "radius": 0.02, "offset": [0, 2.05, -0.03], "color": "dark", "material": "wood"}]})))
-	var long := 0
-	var short := 0
+	var hung := {"long": 0, "melee": 0, "small": 0}
 	for id in goods:
 		if not Content.weapons.has(id):
 			continue
 		var model := _seen_near(WeaponInHand.model_of(id))
 		var side := Basis(Vector3.UP, PI * 0.5)
-		if String(Content.weapons[id]["carry"]) == "long":
-			model.transform = Transform3D(side, Vector3(-0.72 if long % 2 == 0 else 0.92, 2.58 - 0.32 * floorf(long / 2.0), -0.1))
-			long += 1
-		else:
-			model.transform = Transform3D(side, Vector3(-1.35 + 0.52 * short, 1.72, -0.1))
-			short += 1
+		var row := String(Content.weapons[id]["carry"])
+		if not hung.has(row):
+			row = "small"
+		var nth: int = hung[row]
+		hung[row] = nth + 1
+		var place := Vector3(-1.2 + 0.8 * nth, 1.56, -0.1)
+		if row != "small":
+			place = Vector3(-0.72 if nth % 2 == 0 else 0.92, (2.6 if row == "long" else 1.88) - 0.34 * floorf(nth / 2.0), -0.1)
+		model.transform = Transform3D(side, place)
 		wall.add_child(model)
 
 

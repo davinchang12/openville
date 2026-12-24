@@ -52,6 +52,10 @@ const RINGS := [1.6, 3.2, 5.0, 7.5, 10.0]
 const DIRECTIONS := 14
 const PLACES_A_FRAME := 3
 const NEAREST_FIGHT := 5.0
+## What is this near before them (m) is something to get behind, and then they stand this
+## near to it.
+const SHELTER := 1.4
+const SNUG := 0.5
 ## Heights: eyes, a crouching chest, what a crouching one looks over.
 const EYES := 1.6
 const LOW_CHEST := 0.65
@@ -408,6 +412,9 @@ func _consider(at: Vector3, far: float) -> void:
 		return
 	at.y = y
 	var from_foe := (last_seen if foe.get("vehicle") == null else foe.global_position) + Vector3.UP * EYES
+	at = _up_against(at, from_foe)
+	if at == Vector3.INF:
+		return
 	if Vector2(at.x - from_foe.x, at.z - from_foe.z).length() < NEAREST_FIGHT:
 		return
 	if not _hides(from_foe, at) or not _walkable(who.global_position, at):
@@ -426,6 +433,17 @@ func _consider(at: Vector3, far: float) -> void:
 		score += 1.0
 	if _best.is_empty() or score < _best["score"]:
 		_best = {"at": at, "peek": peek, "score": score}
+
+
+## Close behind whatever stands between `at` and there, if it is near and will stay: a car
+## in traffic is gone the next moment.
+func _up_against(at: Vector3, from: Vector3) -> Vector3:
+	var chest := at + Vector3.UP * LOW_CHEST
+	var way := ((from - at) * Vector3(1, 0, 1)).normalized()
+	var hit := who.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(chest, chest + way * SHELTER, HitVolumes.SOLID | 4))
+	if hit.is_empty() or hit["collider"].is_in_group("on_wheels") or absf(float(hit["collider"].get("speed") if hit["collider"].is_in_group("vehicle") else 0.0)) > 0.1:
+		return Vector3.INF
+	return at + way * maxf(0.0, chest.distance_to(hit["position"]) - SNUG)
 
 
 func _open(from: Vector3, to: Vector3) -> bool:

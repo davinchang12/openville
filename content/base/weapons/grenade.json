@@ -3,7 +3,7 @@
 	"name": {"en": "Thumper grenade", "id": "Granat Thumper"},
 	"class": "thrown",
 	"carry": "thrown",
-	"hold": "one",
+	"hold": "throw",
 	"damage": 170,
 	"parts": {"head": 1, "torso": 1, "limb": 1},
 	"reach": 45,
