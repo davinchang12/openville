@@ -1,0 +1,15 @@
+{
+	"id": "bayport.container_hop",
+	"order": 2,
+	"name": {"en": "Container Hop", "id": "Lompat Peti Kemas"},
+	"at": {
+		"shore": [3, -8],
+		"along": 0.25,
+		"turn": 90
+	},
+	"size": [4.2, 8, 1.9],
+	"needs": 15,
+	"reward": {"money": 1000},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

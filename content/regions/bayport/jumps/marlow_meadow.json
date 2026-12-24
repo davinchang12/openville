@@ -1,0 +1,11 @@
+{
+	"id": "bayport.marlow_meadow",
+	"order": 12,
+	"name": {"en": "Marlow Meadow", "id": "Padang Marlow"},
+	"at": {"round": "Marlow Springs", "angle": 250, "out": 46},
+	"size": [4.6, 9, 2.4],
+	"needs": 20,
+	"reward": {"money": 1400},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

@@ -1,0 +1,11 @@
+{
+	"id": "bayport.redcliff_edge",
+	"order": 10,
+	"name": {"en": "Redcliff Edge", "id": "Tepi Redcliff"},
+	"at": {"round": "Redcliff", "angle": 280, "out": 46},
+	"size": [4.8, 11, 3.2],
+	"needs": 25,
+	"reward": {"money": 2200},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

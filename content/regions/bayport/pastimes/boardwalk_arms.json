@@ -1,0 +1,23 @@
+{
+	"id": "bayport.boardwalk_arms",
+	"order": 3,
+	"rules": "arms",
+	"name": {"en": "Arm wrestling", "id": "Adu panco"},
+	"about": {"en": "Best of three on the barrel.", "id": "Dua kali menang dari tiga di atas tong."},
+	"how": {"en": "Push when the needle is in the green. And breathe.", "id": "Dorong saat jarumnya di bagian hijau. Dan bernapas."},
+	"at": {
+		"shore": [3, -5],
+		"along": 0.3
+	},
+	"waits": [0.7, -0.7],
+	"hours": [10, 23],
+	"stakes": [20, 100, 400],
+	"skill": "strength",
+	"rival": {
+		"name": {"en": "Big Leonie", "id": "Leonie Besar"},
+		"skill": 0.55,
+		"look": {"shirt": "brick", "pants": "denim", "skin": "skin_light"}
+	},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

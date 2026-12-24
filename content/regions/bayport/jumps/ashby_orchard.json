@@ -1,0 +1,11 @@
+{
+	"id": "bayport.ashby_orchard",
+	"order": 4,
+	"name": {"en": "Ashby Orchard", "id": "Kebun Ashby"},
+	"at": {"round": "Ashby", "angle": 150, "out": 46},
+	"size": [4.6, 9, 2.2],
+	"needs": 18,
+	"reward": {"money": 1200},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

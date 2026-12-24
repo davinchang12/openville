@@ -312,7 +312,7 @@ def check_yards(path: Path, world: dict, vehicles: dict, palette: set) -> None:
     for yard_id, yard in yards.items():
         if not isinstance(yard, dict) or not is_numbers(yard.get("size"), 2) or not is_numbers(yard.get("from"), 2) or not yard["from"][0] < yard["from"][1]:
             err(path, f"world.yards.{yard_id} must be {{\"size\": [along the road, away from it], \"from\": [nearest, furthest]}} in metres")
-    for kind in ("zones", "helipads", "paint_shops"):
+    for kind in ("zones", "helipads", "paint_shops", "ranges"):
         for i, place in enumerate(world.get(kind, [])):
             if place.get("yard") not in yards:
                 err(path, f"world.{kind}[{i}].yard '{place.get('yard')}' is not in world.yards")
@@ -759,7 +759,7 @@ def main() -> int:
     check_strings(ROOT, load, err)
 
     people = validate_people.check(ROOT, load, err, vehicles, palette)
-    games = validate_games.check(ROOT, load, err, vehicles, palette)
+    games = validate_games.check(ROOT, load, err, vehicles, palette, weapons, check_model)
 
     if errors:
         print(f"Found {len(errors)} problem(s):")

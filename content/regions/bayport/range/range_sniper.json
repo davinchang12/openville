@@ -1,0 +1,16 @@
+{
+	"id": "bayport.range_sniper",
+	"name": {"en": "Sniper rifle", "id": "Senapan runduk"},
+	"class": "sniper",
+	"weapon": "base.sniper",
+	"lane": 4,
+	"fee": 75,
+	"plates": 14,
+	"far": [30, 50],
+	"every": 3.2,
+	"stays": [5.2, 3.6],
+	"kinds": ["pop", "swing", "move"],
+	"medals": {"bronze": 56, "silver": 81, "gold": 104},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

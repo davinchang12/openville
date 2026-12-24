@@ -1,0 +1,19 @@
+{
+	"id": "bayport.links_golf",
+	"order": 6,
+	"rules": "golf",
+	"name": {"en": "Three holes at Saltgrass Links", "id": "Tiga lubang di Saltgrass Links"},
+	"about": {"en": "The fewer strokes, the better. Whoever lies further off plays first.", "id": "Makin sedikit pukulan makin baik. Yang lebih jauh main dulu."},
+	"how": {"en": "Turn to where it should go, hold, and let go at the mark. Less, with the wind behind you.", "id": "Hadap ke arah tujuan, tahan, lepaskan di tandanya. Kurangi kalau angin dari belakang."},
+	"at": {"yard": "links"},
+	"waits": [3, -30],
+	"hours": [7, 19],
+	"stakes": [50, 200, 800],
+	"rival": {
+		"name": {"en": "Auberon", "id": "Auberon"},
+		"skill": 0.6,
+		"look": {"shirt": "white", "pants": "navy", "skin": "skin_light"}
+	},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

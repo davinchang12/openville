@@ -1,0 +1,431 @@
+extends RefCounted
+## The rest of what there is to win and to find (the races are in games.gd), in the whole of
+## Bayport: a robot shoots a round at the range and plays every pastime by the controls a
+## player has, well and badly; picks up, photographs and jumps what there is; and the list
+## of it all adds up to a hundred and pays.
+
+const Places := preload("res://core/places.gd")
+const Darts := preload("res://core/pastime_darts.gd")
+const Hoops := preload("res://core/pastime_hoops.gd")
+const Fishing := preload("res://core/pastime_fishing.gd")
+
+const RACES := "bayport.glasswater_loop"
+
+var _t: Node
+var _main: Node
+var _rig: Node3D
+
+
+func run(t: Node) -> void:
+	_t = t
+	_t.small_bayport(false)
+	_main = await t.world()
+	_main.weather.forced = "clear"
+	_main.day_night.time_of_day = 12.0
+	_rig = _main.camera_rig
+	GameState.money = 100000
+	await _the_range()
+	await _pastimes()
+	await _finds()
+	await _jumps()
+	await _all_of_it()
+
+
+func _press(action: String, down: bool) -> void:
+	if down:
+		Input.action_press(action)
+	else:
+		Input.action_release(action)
+
+
+func _put(at: Vector3) -> void:
+	var player: CharacterBody3D = _main.player
+	if player.vehicle:
+		player.exit_vehicle()
+	_main.terrain.build_near_now(at)
+	player.velocity = Vector3.ZERO
+	player.global_position = at + Vector3.UP * 0.1
+	_rig.snap_to_target()
+
+
+func _no_card() -> void:
+	var card: Control = _main.systems["missions"].card
+	if card.asking():
+		card.pick(card._buttons.size() - 1)
+	await _t.frames(2)
+
+
+# --- The range ------------------------------------------------------------------------------
+
+func _the_range() -> void:
+	var range_: Node3D = _main.systems["shooting_range"]
+	_t.check(range_._yard != null and range_.all().size() == 5, "there is a shooting range, with a lane for each kind of gun")
+	if range_._yard == null:
+		return
+	var gunplay: Node = _main.player.gunplay
+	gunplay.carried.clear()
+	gunplay.take("base.bat")
+	gunplay.take("base.pistol", 7)
+	_put(range_.stand_of("bayport.range_rifle").origin)
+	await _t.frames(10)
+	var store: Node = _main.systems["gun_store"]
+	var before: int = store.price("base.pistol")
+	var medals := {}
+	for id: String in ["bayport.range_pistol", "bayport.range_shotgun", "bayport.range_rifle"]:
+		var skill: float = _main.systems["skills"].practice[&"shooting"]
+		var came: Array = await _round(range_, id, true)
+		medals[id] = came[1]
+		_t.check(came[1] == "gold" and _main.systems["skills"].practice[&"shooting"] > skill, "a steady hand has gold in the %s, and gets better by it (%d points)" % [id, came[0]])
+	_t.check(store.price("base.pistol") < before, "after which the rounds cost less ($%d, not $%d)" % [store.price("base.pistol"), before])
+	var idle: Array = await _round(range_, "bayport.range_sniper", false)
+	_t.check(idle[0] == 0 and idle[1] == "" and range_.medal_of("bayport.range_sniper") == "", "who hits nothing gets nothing")
+	_t.check(gunplay.carried.size() == 2 and gunplay.has("base.bat") and gunplay.carried[1].loaded == 7, "and what you came with is on you again, as it was")
+	_t.check(_main.wanted.stars == 0, "nobody calls the police for it")
+	var kept: Dictionary = JSON.parse_string(JSON.stringify(range_.save()))
+	range_.restore({})
+	var gone: bool = range_.medal_of("bayport.range_pistol") == ""
+	range_.restore(kept)
+	_t.check(gone and range_.medal_of("bayport.range_pistol") == medals["bayport.range_pistol"], "the medals are in the save")
+	gunplay.carried.clear()
+
+
+## One round: [points, medal].
+func _round(range_: Node3D, id: String, well: bool) -> Array:
+	var came: Array = []
+	var over := func(_id: String, points: int, medal: String) -> void: came.append_array([points, medal])
+	range_.ended.connect(over)
+	var gunplay: Node = _main.player.gunplay
+	range_.begin(id)
+	gunplay.device = &"mouse"
+	_t.quickly()
+	var steps := 0
+	var held := 0
+	while came.is_empty() and steps < 60 * 150:
+		steps += 1
+		gunplay.hold_aim(well)
+		if well and gunplay.raised:
+			var sight: Array[Vector3] = gunplay._sight()
+			var least := INF
+			var to := Vector3.ZERO
+			for one: Dictionary in range_._shown:
+				var way: Vector3 = range_.middle(one) - sight[0]
+				if not one["down"] and float(one["until"]) < least:
+					least = one["until"]
+					to = way.normalized()
+			if to != Vector3.ZERO:
+				var aside := angle_difference(atan2(-sight[1].x, -sight[1].z), atan2(-to.x, -to.z))
+				var up := asin(to.y) - asin(sight[1].y)
+				_rig.turn(Vector2(-aside, -up) * 0.35)
+				held = held + 1 if sight[1].angle_to(to) < 0.006 and gunplay.steady > 0.8 else 0
+				gunplay.pull(held > 2 and steps % 2 == 0)
+			if gunplay.weapon() and gunplay.weapon().loaded == 0:
+				gunplay.reload()
+		await _t.frames(1)
+	_t.quickly(false)
+	gunplay.pull(false)
+	gunplay.hold_aim(false)
+	range_.ended.disconnect(over)
+	print("        %s: %s, %d of %d hit" % [id, came, range_._hit, range_._coming.size()])
+	await _no_card()
+	return came if came.size() == 2 else [0, "-"]
+
+
+# --- Pastimes -------------------------------------------------------------------------------
+
+func _pastimes() -> void:
+	var games: Node3D = _main.systems["pastimes"]
+	var rules := {}
+	for one: Dictionary in games.all():
+		rules[one["rules"]] = true
+		_t.check(games.table(one["id"]) != null, "%s has its place" % one["id"])
+	_t.check(rules.size() >= 5, "there are five pastimes and more (%s)" % ", ".join(rules.keys()))
+	for one: Array in [["bayport.marina_darts", _darts], ["bayport.heron_hoops", _hoops], ["bayport.boardwalk_arms", _arms], ["bayport.pier_fishing", _fish], ["bayport.quay_fishing", _fish], ["bayport.links_golf", _golf]]:
+		if games.table(one[0]) == null:
+			continue
+		var money := GameState.money
+		var won: int = await _play(games, one[0], one[1], true)
+		_t.check(won == 1 and GameState.money >= money + 100, "%s can be won, and pays ($%d)" % [one[0], GameState.money - money])
+		money = GameState.money
+		var lost: int = await _play(games, one[0], one[1], false)
+		_t.check(lost == -1 and GameState.money == money - 100, "and lost, with the stake")
+	_t.check(games.caught.size() > 0, "what was landed is in the book (%s)" % ", ".join(games.caught.keys()))
+	var kept: Dictionary = JSON.parse_string(JSON.stringify(games.save()))
+	games.restore({})
+	var gone: bool = games.records.is_empty() and games.caught.is_empty()
+	games.restore(kept)
+	_t.check(gone and int(games.records["bayport.marina_darts"]["won"]) == 1 and int(games.records["bayport.marina_darts"]["played"]) == 2 and not games.caught.is_empty() and games.may_save(), "who won how often is in the save, and so are the fish")
+
+
+## One game, played `well` against somebody who has a bad day, or badly against one who has
+## a good one: what a rule allows is asked here, not who is lucky.
+func _play(games: Node3D, id: String, how: Callable, well: bool) -> int:
+	var table: Node3D = games.table(id)
+	var true_skill: float = table.def["rival"]["skill"]
+	table.def["rival"]["skill"] = 0.35 if well else 1.0
+	_put(table.global_position)
+	await _t.frames(5)
+	var came: Array = []
+	var over := func(_id: String, result: int) -> void: came.append(result)
+	games.ended.connect(over)
+	if not games.begin(id, 100):
+		_t.check(false, "%s begins" % id)
+		games.ended.disconnect(over)
+		return 0
+	_t.quickly()
+	var steps := 0
+	while came.is_empty() and steps < 60 * 420:
+		steps += 1
+		if games.game != null and games._after < 0.0:
+			how.call(table, well)
+		await _t.frames(1)
+	_t.quickly(false)
+	_press("attack", false)
+	games.ended.disconnect(over)
+	table.def["rival"]["skill"] = true_skill
+	print("        %s, %s: %s after %d s; %s" % [id, "well" if well else "badly", came, steps / 60 * 3, table.board.lines])
+	await _no_card()
+	if games.game != null:
+		games._stop()
+	return came[0] if not came.is_empty() else 0
+
+
+## Look so far to the right and up (radians), as a mouse would.
+func _look(by: Vector2) -> void:
+	_rig.turn(Vector2(by.x, -by.y))
+
+
+func _darts(game: Node3D, well: bool) -> void:
+	if not game.yours or game._flying >= 0.0 or game._pause > 0.0:
+		_press("attack", false)
+		return
+	var goal := Darts.goes_for(game.left[0]) if well else Vector2(0.0, -0.4)
+	_look((goal - game.aim) * 0.6)
+	var near: bool = game.point().distance_to(goal) < 0.009
+	_press("attack", not (game._held > (0.9 if well else 0.1) and (near or not well or game._held > 2.3)))
+
+
+func _hoops(game: Node3D, well: bool) -> void:
+	if not game.yours or game._flying:
+		_press("attack", false)
+		return
+	_press("attack", game._power < (Hoops.CLEAN - 0.025 if well else 0.15))
+
+
+func _arms(game: Node3D, well: bool) -> void:
+	_press("attack", well and absf(game._needle() - 0.5) < game._good() * 0.5)
+
+
+func _fish(game: Node3D, well: bool) -> void:
+	match game.state:
+		Fishing.READY:
+			_press("attack", game._filling < 0.9)
+		Fishing.BITE:
+			_press("attack", well)
+		Fishing.FIGHT:
+			_press("attack", game.tight < (0.3 if game._run > 0.0 else 0.7))
+		_:
+			_press("attack", false)
+
+
+func _golf(game: Node3D, well: bool) -> void:
+	if not game.yours or game._moving or game._swing >= 0.0:
+		_press("attack", false)
+		return
+	_press("attack", game._filling < (game._ideal - 0.013 if well else 0.12))
+
+
+# --- Things to find -------------------------------------------------------------------------
+
+func _finds() -> void:
+	var finds: Node3D = _main.systems["finds"]
+	var sets: Array = finds.all()
+	var began := Time.get_ticks_msec()
+	var spots: Array = finds.places()
+	print("        %d things placed in %d ms" % [spots.size(), Time.get_ticks_msec() - began])
+	var meant := 0
+	for one: Dictionary in sets:
+		meant += one["places"].size()
+	_t.check(sets.size() >= 3 and spots.size() == meant, "all %d things to find have a place (%d)" % [meant, spots.size()])
+	var wrong: Array[String] = []
+	for k in spots.size():
+		var at: Vector3 = spots[k]["at"].origin
+		if at.y < _main.world_gen.sea_level + 0.1 or absf(at.y - Places.ground(_main, at)) > 1.6:
+			wrong.append("%s %d" % [spots[k]["set"], spots[k]["nth"]])
+		for other in k:
+			if Places.flat(at, spots[other]["at"].origin) < 3.0:
+				wrong.append("%s %d by another" % [spots[k]["set"], spots[k]["nth"]])
+	_t.check(wrong.is_empty(), "dry, on the ground, and none on another (%s)" % ", ".join(wrong))
+	var money := GameState.money
+	var part := _first(spots, "bayport.radio_parts")
+	var at_it: Transform3D = spots[part]["at"]
+	_put(at_it * Vector3(0, 0, -1.2))
+	await _t.frames(40)
+	_t.check(finds._near.has(part) and finds._chime.playing, "near a lost part there is a chime")
+	_main.player.update_focus()
+	_t.check(_main.player.focus == finds._near.get(part), "and it is within reach")
+	if finds._near.has(part):
+		finds._near[part].interact(_main.player)
+	_t.check(finds.count("bayport.radio_parts") == 1 and GameState.money > money, "picked up, it is yours")
+	await _t.frames(3)
+	var tag := _first(spots, "bayport.painted_boxes")
+	var wall: Transform3D = spots[tag]["at"]
+	_put(wall * Vector3(0, 0, -5.0))
+	await _t.frames(40)
+	_main.phone.camera.open()
+	_rig.yaw = wall.basis.get_euler().y
+	await _t.frames(8)
+	_main.phone.camera.take()
+	_t.check(not finds.has("bayport.painted_boxes", spots[tag]["nth"]), "a picture of the other side of the street is none of the box")
+	_rig.yaw = wall.basis.get_euler().y + PI
+	_rig.pitch = -0.1
+	await _t.frames(8)
+	_main.phone.camera.take()
+	_t.check(finds.has("bayport.painted_boxes", spots[tag]["nth"]), "one of the box is")
+	_main.phone.camera.close()
+	# The last of a set.
+	var bottle := _first(spots, "bayport.bottles")
+	finds.have["bayport.bottles"] = range(12).filter(func(k: int) -> bool: return k != spots[bottle]["nth"])
+	money = GameState.money
+	finds._found(bottle)
+	_t.check(finds.count("bayport.bottles") == 12 and GameState.money >= money + 9000, "and the last of a set is worth something ($%d)" % (GameState.money - money))
+	var kept: Dictionary = JSON.parse_string(JSON.stringify(finds.save()))
+	finds.restore({})
+	var gone: bool = finds.count("bayport.bottles") == 0
+	finds.restore(kept)
+	_t.check(gone and finds.count("bayport.bottles") == 12 and finds.has("bayport.painted_boxes", spots[tag]["nth"]), "what was found is found after a load")
+
+
+func _first(spots: Array, id: String) -> int:
+	for k in spots.size():
+		if spots[k]["set"] == id and (id == "bayport.bottles" or _main.world_gen.in_city(spots[k]["at"].origin.x, spots[k]["at"].origin.z)):
+			return k
+	return 0
+
+
+# --- Jumps ----------------------------------------------------------------------------------
+
+func _jumps() -> void:
+	var jumps: Node3D = _main.systems["stunt_jumps"]
+	var came := {}
+	var note := func(id: String, metres: float, good: bool) -> void: came[id] = [metres, good]
+	jumps.flown.connect(note)
+	var good := 0
+	for one: Dictionary in jumps.all():
+		var id := String(one["id"])
+		var ramp: Node3D = jumps.ramp(id)
+		if ramp == null:
+			_t.check(false, "%s has its place" % id)
+			continue
+		var at := ramp.global_transform
+		var rise: Array[String] = []
+		for metres: float in [-40.0, -20.0, -6.0, 6.0, 16.0, 28.0, 40.0]:
+			var there := at * Vector3(0, 0, -metres)
+			rise.append("%d:%.1f" % [metres, Places.ground(_main, there) - at.origin.y])
+		await _off_it(at, 30.0)
+		var how: Array = came.get(id, [0.0, false])
+		good += int(how[1])
+		print("        %s: %.1f m of %.0f, %s; the ground %s" % [id, how[0], one["needs"], "good" if how[1] else "not", " ".join(rise)])
+	_t.check(jumps.all().size() >= 10 and good == jumps.all().size(), "every ramp can be jumped as it asks, in a fast car (%d of %d)" % [good, jumps.all().size()])
+	var first := String(jumps.all()[0]["id"])
+	came.clear()
+	var best := float(jumps.done.get(first, 0.0))
+	await _off_it(jumps.ramp(first).global_transform, 13.0)
+	_t.check(came.has(first) and not came[first][1] and float(jumps.done.get(first, 0.0)) == best, "too slowly, it does not count (%s)" % [came.get(first)])
+	jumps.flown.disconnect(note)
+	_t.check(jumps.all_paid, "all of them jumped, there is a machine in it")
+	var kept: Dictionary = JSON.parse_string(JSON.stringify(jumps.save()))
+	jumps.restore({})
+	var gone: bool = jumps.done.is_empty()
+	jumps.restore(kept)
+	_t.check(gone and jumps.done.size() == good and jumps.all_paid, "and they are in the save")
+
+
+## A run at a ramp, from 30 m before it and already going so fast (m/s).
+func _off_it(at: Transform3D, speed: float) -> void:
+	var from := at * Vector3(0, 0, 30.0)
+	_put(Vector3(from.x, Places.ground(_main, from), from.z))
+	_main.terrain.build_near_now(at.origin)
+	for other: Node3D in Nearby.around(&"on_wheels", at.origin, 60.0):
+		if other.get("traffic") != null:
+			other.traffic.retire(other)
+	await _t.frames(3)
+	var car: Node3D = _main.spawn_taken_vehicle("base.supercar", _main.player.global_position + Vector3.UP * 0.2, at.basis.get_euler().y)
+	await _t.frames(3)
+	_main.player.enter_vehicle(car)
+	await _t.frames(6)
+	car.speed = speed
+	var jumps: Node3D = _main.systems["stunt_jumps"]
+	var ended := [false]
+	var over := func(_id: String, _metres: float, _good: bool) -> void: ended[0] = true
+	jumps.flown.connect(over)
+	for k in 60 * 9:
+		var here: Vector3 = at.affine_inverse() * car.global_position
+		if here.z > -14.0:
+			if speed > 20.0:
+				car.speed = maxf(car.speed, speed)
+			_press("move_left", here.x > 0.25)
+			_press("move_right", here.x < -0.25)
+		else:
+			_press("move_left", false)
+			_press("move_right", false)
+		_press("move_forward", here.z > -14.0 and car.speed < speed)
+		if ended[0]:
+			break
+		await _t.frames(1)
+	for key: String in ["move_left", "move_right", "move_forward"]:
+		_press(key, false)
+	jumps.flown.disconnect(over)
+	_main.player.exit_vehicle()
+	car.queue_free()
+	GameState.heal(100.0)
+	await _t.frames(3)
+
+
+# --- All of it ------------------------------------------------------------------------------
+
+func _all_of_it() -> void:
+	var sum: Node = _main.systems["completion"]
+	var names: Array = sum.lines().map(func(line: Dictionary) -> String: return sum.title(line))
+	print("        %d%%: %s" % [sum.percent(), ", ".join(sum.lines().map(func(line: Dictionary) -> String: return "%s %s" % [sum.title(line), sum.amount(line)]))])
+	_t.check(names.size() >= 12 and sum.percent() > 0 and sum.percent() < 60, "there is a list of everything, and how much of it is done (%d lines, %d%%)" % [names.size(), sum.percent()])
+	_main.phone.toggle()
+	_main.phone._open_app("progress")
+	await _t.frames(6)
+	_t.check(_main.phone._screens["progress"]._list.get_child_count() == names.size() + 1, "the phone has a page of it")
+	_main.phone.toggle()
+	var menu: Node = _main.systems["menu"]
+	_t.check(menu._progress_lines().size() == names.size() + 1, "and the pause menu has another")
+	var before: int = sum.percent()
+	var races: Node = _main.systems["races"]
+	races.records[RACES] = {"best": 60.0, "place": 1, "won": 1, "runs": 1}
+	_t.check(sum.share() * 100.0 > before, "one race won, and it is a little more")
+	for race: Dictionary in races.all():
+		races.records[race["id"]] = {"best": 60.0, "place": 1, "won": 1, "runs": 1}
+	for course: Dictionary in _main.systems["shooting_range"].all():
+		_main.systems["shooting_range"].records[course["id"]] = {"best": 999, "medal": "gold"}
+	for game: Dictionary in _main.systems["pastimes"].all():
+		_main.systems["pastimes"].records[game["id"]] = {"played": 1, "won": 1}
+		for fish: Dictionary in game.get("fish", []):
+			_main.systems["pastimes"].caught[fish["id"]] = 1.0
+	for one: Dictionary in _main.systems["finds"].all():
+		_main.systems["finds"].have[one["id"]] = range(one["places"].size())
+	for jump: Dictionary in _main.systems["stunt_jumps"].all():
+		_main.systems["stunt_jumps"].done[jump["id"]] = 30.0
+	for skill: StringName in _main.systems["skills"].practice:
+		_main.systems["skills"].practice[skill] = 5000.0
+	for mission: Dictionary in _main.systems["missions"].all():
+		_main.systems["missions"].done[mission["id"]] = "gold"
+	for shop: Dictionary in _main.systems["businesses"].all():
+		_main.systems["businesses"].owned[shop["id"]] = {"since": 0, "paid": 0, "made": 0}
+	var short: Array = sum.lines().filter(func(line: Dictionary) -> bool: return float(line["done"]) < float(line["of"])).map(func(line: Dictionary) -> String: return sum.title(line))
+	_t.check(sum.percent() == 100, "with everything done it is a hundred (%d%%; short of it: %s)" % [sum.percent(), ", ".join(short)])
+	var money := GameState.money
+	for k in 5:
+		sum._look = 0.0
+		await _t.frames(3)
+	_t.check(sum.paid == [25, 50, 75, 100] and GameState.money >= money + 300000, "and that is worth something ($%d)" % (GameState.money - money))
+	var kept: Dictionary = JSON.parse_string(JSON.stringify(sum.save()))
+	sum.restore(kept)
+	sum._look = 0.0
+	await _t.frames(3)
+	_t.check(sum.paid == [25, 50, 75, 100], "once")

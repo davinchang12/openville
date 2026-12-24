@@ -83,6 +83,24 @@ func all() -> Array:
 	return mine
 
 
+## How it stands with them (core/completion.gd): the story, everybody else's, and the medals.
+func tally() -> Array[Dictionary]:
+	var count := {"main": [0, 0], "side": [0, 0]}
+	var golds := 0
+	var with_medals := 0
+	for def: Dictionary in all():
+		var which: Array = count["main" if def["arc"] == "main" else "side"]
+		which[0] += int(done.has(def["id"]))
+		which[1] += 1
+		with_medals += int(def.has("extras"))
+		golds += int(def.has("extras") and done.get(def["id"], "") == MEDALS[-1])
+	return [
+		{"name": "tally_story", "sign": &"goal", "done": count["main"][0], "of": count["main"][1], "weight": 28.0},
+		{"name": "tally_side", "sign": &"person", "done": count["side"][0], "of": count["side"][1], "weight": 12.0},
+		{"name": "tally_medals", "sign": &"medal", "done": golds, "of": with_medals, "weight": 6.0},
+	]
+
+
 ## Is it open to you: what comes before it done, what it asks for so, and it not done yet
 ## (or long enough ago, for work that comes round again)?
 func open(def: Dictionary) -> bool:

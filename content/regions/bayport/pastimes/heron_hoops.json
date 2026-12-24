@@ -1,0 +1,24 @@
+{
+	"id": "bayport.heron_hoops",
+	"order": 2,
+	"rules": "hoops",
+	"name": {"en": "Hoops on Heron Beach", "id": "Basket di Heron Beach"},
+	"about": {"en": "Five spots, twice round. The most in the net wins.", "id": "Lima titik, dua keliling. Yang paling banyak masuk menang."},
+	"how": {"en": "Hold for how hard, let go to throw. Mind the mark.", "id": "Tahan untuk tenaganya, lepas untuk melempar. Perhatikan tandanya."},
+	"at": {
+		"shore": [3, -6],
+		"along": 0.5,
+		"turn": 90
+	},
+	"waits": [2.4, 1.0],
+	"hours": [8, 22],
+	"stakes": [20, 100, 400],
+	"skill": "stamina",
+	"rival": {
+		"name": {"en": "Deshawn", "id": "Deshawn"},
+		"skill": 0.62,
+		"look": {"shirt": "orange", "pants": "navy", "skin": "skin_dark"}
+	},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

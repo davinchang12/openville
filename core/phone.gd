@@ -19,6 +19,7 @@ const APPS := {
 	"photos": ["res://core/phone_photos.gd", "phone_photos"],
 	"bank": ["res://core/phone_bank.gd", "phone_bank"],
 	"market": ["res://core/phone_market.gd", "phone_market"],
+	"progress": ["res://core/phone_progress.gd", "phone_progress"],
 }
 ## The signs on the home screen, in rows: a screen, its sign's two colours; the camera and
 ## the save are no screens.
@@ -27,6 +28,7 @@ const HOME := [
 	["messages", "phone_messages", "2f7a48", "4fb36b"], ["people", "phone_people", "5a45a0", "8a6fdc"],
 	["camera", "phone_camera", "3c464e", "66747e"], ["bank", "phone_bank", "1d4f7c", "3a86c0"],
 	["market", "phone_market", "1c262d", "33444f"], ["save", "phone_save", "8a3550", "cc5f78"],
+	["progress", "phone_progress", "7a5a16", "d3a13a"],
 ]
 const STANDING := Vector2(324, 640)
 const LYING := Vector2(520, 366)

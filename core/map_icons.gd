@@ -100,6 +100,36 @@ static func _draw(pen: Pen, sign_name: StringName) -> void:
 			pen.line([Vector2(-4.2, -5.2), Vector2(-4.2, 5.6)], 1.3, white)
 			for k in 12:
 				pen.box(Rect2(-3.6 + (k % 4) * 2.1, -5.2 + (k / 4) * 2.1, 2.1, 2.1), 0.05, white if (k + k / 4) % 2 == 0 else Color("2b333a"))
+		&"find":
+			# A thing that glints.
+			_disc(pen, Color("c08a2c"))
+			pen.shape([Vector2(0, -6.2), Vector2(1.5, -1.5), Vector2(6.2, 0), Vector2(1.5, 1.5), Vector2(0, 6.2), Vector2(-1.5, 1.5), Vector2(-6.2, 0), Vector2(-1.5, -1.5)] as Array[Vector2], white)
+		&"skill":
+			# A step up, and one more.
+			_disc(pen, Color("3a7ca5"))
+			for k in 3:
+				pen.box(Rect2(-5.2 + k * 3.7, 3.6 - k * 3.2, 2.9, 1.4 + k * 3.2), 0.5, white)
+		&"medal":
+			_disc(pen, Color("a8465f"))
+			pen.disc(Vector2(0, 1.6), 3.9, Color("ffcf4d"))
+			pen.line([Vector2(-2.8, -6.2), Vector2(0, -2.2), Vector2(2.8, -6.2)], 1.8, white)
+		&"range":
+			# A round target.
+			_disc(pen, Color("8c4a3a"))
+			pen.disc(Vector2.ZERO, 5.4, white)
+			pen.disc(Vector2.ZERO, 3.7, Color("8c4a3a"))
+			pen.disc(Vector2.ZERO, 1.8, white)
+		&"game":
+			# A dart on its way.
+			_disc(pen, Color("5d4fa8"))
+			pen.line([Vector2(-4.6, 4.6), Vector2(3.6, -3.6)], 1.7, white)
+			pen.line([Vector2(-5.6, 2.2), Vector2(-2.2, 2.2), Vector2(-2.2, 5.6)], 1.5, white)
+			pen.disc(Vector2(4.2, -4.2), 1.3, Style.WORK)
+		&"jump":
+			# A ramp, and the way off it.
+			_disc(pen, Color("2f7d57"))
+			pen.shape([Vector2(-6.0, 4.6), Vector2(1.4, 4.6), Vector2(1.4, -0.6)] as Array[Vector2], white)
+			pen.line([Vector2(1.6, -3.4), Vector2(5.4, -5.4)], 1.5, Style.WORK)
 		&"rival":
 			pen.disc(Vector2.ZERO, 5.4, Color("10202b"))
 			pen.disc(Vector2.ZERO, 4.0, Color("ff7a4d"))
@@ -177,6 +207,17 @@ static func _draw(pen: Pen, sign_name: StringName) -> void:
 			pen.line([Vector2(-20, 17), Vector2(20, 17)], 1.6, Color(1, 1, 1, 0.35))
 			pen.line([Vector2(-19, 9), Vector2(-10, 0), Vector2(-3, 6), Vector2(8, -8), Vector2(18, -15)], 3.6, Style.MONEY)
 			pen.shape([Vector2(9.5, -17.5), Vector2(20.5, -17.5), Vector2(20.5, -6.5)], Style.MONEY)
+		&"app_progress":
+			# A ring, three quarters of it full, round a tick.
+			var round_it: Array[Vector2] = []
+			var full: Array[Vector2] = []
+			for k in 33:
+				round_it.append(Vector2(0, -16.5).rotated(TAU * k / 32.0))
+				if k <= 24:
+					full.append(round_it[k])
+			pen.line(round_it, 5.6, Color(1, 1, 1, 0.35))
+			pen.line(full, 5.6, white)
+			pen.line([Vector2(-6.5, 0.5), Vector2(-1.5, 5.5), Vector2(7.5, -5.5)], 4.0, white)
 		&"app_save":
 			pen.shape([Vector2(-17, -17), Vector2(11, -17), Vector2(17, -11), Vector2(17, 17), Vector2(-17, 17)], white)
 			pen.box(Rect2(-9, -17, 16, 11), 1.0, Color("a8465f"))

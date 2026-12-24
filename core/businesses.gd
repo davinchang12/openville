@@ -50,6 +50,11 @@ func all() -> Array:
 	return mine
 
 
+## How it stands with them (core/completion.gd).
+func tally() -> Array[Dictionary]:
+	return [{"name": "tally_properties", "sign": &"yours", "done": owned.size(), "of": all().size(), "weight": 7.0}]
+
+
 func owns_shop(shop: String) -> bool:
 	return owned.keys().any(func(id: String) -> bool: return Content.businesses.has(id) and Content.businesses[id]["shop"] == shop)
 

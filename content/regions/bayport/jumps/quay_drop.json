@@ -1,0 +1,15 @@
+{
+	"id": "bayport.quay_drop",
+	"order": 1,
+	"name": {"en": "Quay Drop", "id": "Lompatan Tepi Dermaga"},
+	"at": {
+		"shore": [3, -11],
+		"along": 0.72,
+		"turn": -90
+	},
+	"size": [4.2, 8, 1.7],
+	"needs": 13,
+	"reward": {"money": 900},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

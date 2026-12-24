@@ -1,0 +1,11 @@
+{
+	"id": "bayport.willow_leap",
+	"order": 6,
+	"name": {"en": "Willow Leap", "id": "Lompatan Willow"},
+	"at": {"round": "Willow Creek", "angle": 60, "out": 46},
+	"size": [4.6, 9, 2.2],
+	"needs": 18,
+	"reward": {"money": 1200},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

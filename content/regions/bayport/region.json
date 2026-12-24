@@ -545,13 +545,18 @@
 			"helipad": {"size": [36, 30], "from": [30, 900]},
 			"paint_shop": {"size": [30, 20], "from": [30, 1500]},
 			"customs": {"size": [74, 52], "from": [120, 3000]},
-			"base": {"size": [110, 84], "from": [600, 5000]}
+			"base": {"size": [110, 84], "from": [600, 5000]},
+			"range": {"size": [36, 76], "from": [20, 2500]},
+			"links": {"size": [104, 72], "from": [20, 3500]}
 		},
 		"helipads": [
 			{"yard": "helipad", "vehicle": "base.helicopter"}
 		],
 		"paint_shops": [
 			{"yard": "paint_shop"}
+		],
+		"ranges": [
+			{"yard": "range", "name": {"en": "Dry Creek Range", "id": "Lapangan Tembak Dry Creek"}, "keeper": {"name": {"en": "Halvard"}, "look": {"shirt": "olive", "pants": "dark", "skin": "skin_light"}}}
 		],
 		"zones": [
 			{
@@ -577,6 +582,15 @@
 					{"vehicle": "base.pickup", "at": [-3, -6], "rot": 180, "paint": "olive"}
 				]
 			}
+		]
+	},
+	"completion": {
+		"jumps": {"money": 8000, "vehicle": "base.motorbike", "skill": {"driving": 60}},
+		"steps": [
+			{"at": 25, "reward": {"money": 2500}},
+			{"at": 50, "reward": {"money": 10000, "skill": {"stamina": 60}}},
+			{"at": 75, "reward": {"money": 40000, "vehicle": "base.muscle"}},
+			{"at": 100, "reward": {"money": 250000, "vehicle": "base.supercar", "skill": {"driving": 400, "shooting": 400, "strength": 400, "stamina": 400}}}
 		]
 	},
 	"start_date": "2027-06-01",

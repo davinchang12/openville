@@ -1,0 +1,11 @@
+{
+	"id": "bayport.saltmarsh_skip",
+	"order": 8,
+	"name": {"en": "Saltmarsh Skip", "id": "Loncatan Saltmarsh"},
+	"at": {"round": "Saltmarsh", "angle": 20, "out": 46},
+	"size": [4.6, 9, 2.2],
+	"needs": 18,
+	"reward": {"money": 1200},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

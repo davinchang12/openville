@@ -8,6 +8,10 @@ extends RefCounted
 ##   {"gate": n}                    where a road leaves the city
 ##   {"shore": [i, j], "along": 0.5}  on a promenade, half way along that block of it, facing
 ##                                  the water
+##   {"kerb": [i, j], "side": 2, "along": 0.3}   on the pavement of a block, on that side of
+##                                  it (0 north, then clockwise), facing the street
+##   {"coast": 140, "inland": 4}    where the big island ends in that direction (0 is east,
+##                                  90 south), so many metres back from the water, facing it
 ##   {"round": "Ashby", "angle": 40, "out": 60}   so many metres outside a village, on that
 ##                                  side of it (0 is east, 90 south), facing away
 ##   {"yard": "range"}              the middle of one of the world's yards, facing its road
@@ -20,6 +24,8 @@ const NOWHERE := Transform3D(Basis.IDENTITY, Vector3.INF)
 ## From a promenade's edge to where it is walked and played on (m): clear of the wall and the
 ## benches at the water, and of the palms and the lamps at the street.
 const STRAND := 7.5
+## On a pavement, so far in from the kerb (m).
+const IN := 1.15
 
 
 static func named(world: Node, where: Dictionary) -> Transform3D:
@@ -35,6 +41,10 @@ static func named(world: Node, where: Dictionary) -> Transform3D:
 		return _at(plan.gates[nth]["pos"], plan.gates[nth]["dir"]) if nth < plan.gates.size() else NOWHERE
 	if where.has("shore"):
 		return _shore(plan, _pair(where["shore"]), float(where.get("along", 0.5)))
+	if where.has("kerb"):
+		return _kerb(plan, _pair(where["kerb"]), int(where.get("side", 0)), float(where.get("along", 0.5)))
+	if where.has("coast") and world.world_gen:
+		return _coast(world.world_gen, deg_to_rad(float(where["coast"])), float(where.get("inland", 3.0)))
 	var roads: RefCounted = world.world_gen.roads if world.world_gen else null
 	if where.has("round") and roads:
 		for one: Dictionary in roads.settlements:
@@ -66,3 +76,32 @@ static func _shore(plan: CityPlan, block: Vector2i, along: float) -> Transform3D
 			var out := Vector2(edge.y, -edge.x).normalized()
 			return _at(q[side] + edge * along - out * STRAND, out)
 	return NOWHERE
+
+
+static func _kerb(plan: CityPlan, block: Vector2i, side: int, along: float) -> Transform3D:
+	if not plan.walkable(block):
+		return NOWHERE
+	var q := plan.quad(block)
+	var edge := q[(side + 1) % 4] - q[side]
+	var out := Vector2(edge.y, -edge.x).normalized()
+	return _at(q[side] + edge * along - out * IN, out)
+
+
+## In from the open sea until there is ground underfoot.
+static func _coast(gen: RefCounted, angle: float, inland: float) -> Transform3D:
+	const COARSE := 24.0
+	const DRY := 0.35  # m over the water
+	var out := Vector2.RIGHT.rotated(angle)
+	var far: float = gen.radius * 1.15
+	while far > 0.0 and gen.height(gen.center.x + out.x * far, gen.center.y + out.y * far) < gen.sea_level + DRY:
+		far -= COARSE
+	if far <= 0.0:
+		return NOWHERE
+	var near := far + COARSE
+	for k in 5:
+		var middle := (far + near) * 0.5
+		if gen.height(gen.center.x + out.x * middle, gen.center.y + out.y * middle) < gen.sea_level + DRY:
+			near = middle
+		else:
+			far = middle
+	return _at(gen.center + out * (far - inland), out)

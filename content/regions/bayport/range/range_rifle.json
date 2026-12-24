@@ -1,0 +1,16 @@
+{
+	"id": "bayport.range_rifle",
+	"name": {"en": "Rifle", "id": "Senapan"},
+	"class": "rifle",
+	"weapon": "base.rifle",
+	"lane": 3,
+	"fee": 60,
+	"plates": 22,
+	"far": [18, 42],
+	"every": 1.8,
+	"stays": [3.4, 2.1],
+	"kinds": ["pop", "move", "pop", "swing"],
+	"medals": {"bronze": 88, "silver": 128, "gold": 163},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}
