@@ -145,11 +145,28 @@ func _hands() -> void:
 	car.rotation.y = PI
 	var rider := _person(0, Vector3.ZERO, 0.0)
 	rider.reparent(car, false)
-	rider.set_pose("ride")
+	rider.ride(Content.vehicles["base.scooter"])
 	rider.position = Content.vec3(Content.vehicles["base.scooter"].get("seat", [0, 0, 0]))
 	rider.settle()
 	await _look._shot("hands_wheel", car.global_position + Vector3(-0.9, 1.7, 1.5), car.global_position + Vector3(0, 1.05, 0.15), 50)
 	car.free()
+	# The others that are ridden, side by side.
+	var rides: Array[Node3D] = []
+	var ids := ["base.motorbike", "base.bicycle", "base.jet_ski"]
+	for i in ids.size():
+		var def: Dictionary = Content.vehicles[ids[i]]
+		var ride := Content.build_model(def["model"])
+		_main.add_child(ride)
+		ride.global_position = _middle + Vector3((i - 1) * 1.9, 0, -6)
+		ride.rotation.y = PI + 0.7
+		var on := _person([1, 3, 6][i], Vector3.ZERO, 0.0)
+		on.reparent(ride, false)
+		on.ride(def)
+		on.position = Content.vec3(def["seat"])
+		on.settle()
+		rides.append(ride)
+	await _look._shot("hands_grips", _middle + Vector3(0, 1.75, -2.2), _middle + Vector3(0, 0.95, -6), 60)
+	_clear(rides)
 
 
 func _clear(made: Array[Node3D]) -> void:

@@ -37,6 +37,9 @@ var low := false:
 			return
 		low = value
 		set_pose(pose)
+## What they hold on to in the pose "ride": where its right grip is, seen from their feet (m;
+## the left one is across from it). ZERO: nothing.
+var grips := Vector3.ZERO
 ## How far up they aim (radians, down is negative), in the poses that aim.
 var aim_pitch := 0.0
 ## Which way they walk, seen from where they face (radians, to the left; PI is backwards):
@@ -150,6 +153,14 @@ const CLOSED := {"drive": [0.8, 0.8], "ride": [0.85, 0.85], "sit": [0.15, 0.15],
 	"phone": [0.1, 0.5], "film": [0.45, 0.45], "sweep": [0.9, 0.9], "box": [1.0, 1.0], "helm": [0.85, 0.85], "play": [0.8, 0.3], "choke": [0.6, 0.7],
 	"read": [0.4, 0.4], "serve": [0.3, 0.4], "reload_one": [0.5, 0.9], "reload_two": [0.5, 0.9], "reload_rounds": [0.5, 0.9], "climb": [0.8, 0.8], "point": [0.1, 0.3]}
 const FIST := [1.0, 1.0]
+## Riding, the palms lie on the grips (m over the middle of them), the elbows point this way
+## (x: outward), and whose arms are too short for it (m) leans forward, so far at most (steps
+## of LEANS radians).
+const ON_GRIPS := 0.03
+const ELBOWS_OUT := Vector3(1.0, -0.6, 0.15)
+const ARM := 0.575
+const LEANS := 0.05
+const MOST_LEANS := 9
 ## How far the knuckles and the middle joints turn for a fist (radians).
 const FOLDS := Vector2(1.25, 1.6)
 ## From this pace on the hands are half closed (m/s).
@@ -589,7 +600,7 @@ func set_pose(p_pose: String) -> void:
 	_lap_to = Motion.LAP.get("crouch" if low else pose, 1.0)
 	_lie_to = Vector2(deg_to_rad(TIPPED.get(pose, 0.0)), LOW.get(pose, Body.HIP_HEIGHT * _size))
 	if Motion.HELD.has(pose):
-		_to = Motion.held(pose).duplicate()
+		_to = _held()
 		_hips_to = Vector3.ZERO
 	elif Motion.STAGES.has(pose):
 		_stage_at(0.0)
@@ -612,6 +623,47 @@ func set_pose(p_pose: String) -> void:
 		settle()
 	else:
 		set_process(true)
+
+
+## Astride this vehicle, or on its saddle, with both hands on its grips if it has any.
+func ride(def: Dictionary) -> void:
+	grips = Content.vec3(def["grips"]) - Content.vec3(def.get("seat", [0, 0, 0])) if def.has("grips") else Vector3.ZERO
+	set_pose("ride")
+
+
+## As whoever drives this holds themselves.
+func drive(vehicle: Node3D) -> void:
+	if vehicle.sitting() == "ride":
+		ride(vehicle.def)
+	else:
+		set_pose(vehicle.sitting())
+
+
+## How the bones are turned in a pose that is held.
+func _held() -> Array[Quaternion]:
+	var out := Motion.held(pose).duplicate()
+	if pose != "ride" or grips == Vector3.ZERO:
+		return out
+	for step in MOST_LEANS:
+		if _to_grip(out, 1).length() < ARM:
+			break
+		out[Body.SPINE] = Quaternion(Vector3.RIGHT, -LEANS) * out[Body.SPINE]
+		out[Body.HEAD] = Quaternion(Vector3.RIGHT, LEANS) * out[Body.HEAD]
+	for i in 2:
+		_grip(out, i)
+	return out
+
+
+func _grip(out: Array[Quaternion], i: int) -> void:
+	Motion.hold_at(out, i, _to_grip(out, i) + Body.SHOULDER, ELBOWS_OUT)
+
+
+## From shoulder `i` to its grip, as the chest is turned (x: outward).
+func _to_grip(out: Array[Quaternion], i: int) -> Vector3:
+	var own := Vector3(-1.0 if i == 0 else 1.0, 1.0, 1.0)
+	var hips := Transform3D(Basis.from_scale(Vector3.ONE * _size), Vector3(0.0, LOW["ride"], 0.0))
+	var chest := hips * Transform3D(Basis(out[Body.SPINE]), _pelvis.get_bone_rest(Body.SPINE).origin)
+	return (chest.affine_inverse() * (grips * own + Vector3(0.0, ON_GRIPS, 0.0)) - _pelvis.get_bone_rest(Body.ARM_L + i).origin) * own
 
 
 ## At once in the pose they were going into.
@@ -776,7 +828,7 @@ func punch(blow := "jab") -> void:
 func stretch(arm: int, palm: Vector3, way: Vector3) -> void:
 	if _pelvis == null or not Motion.HELD.has(pose):
 		return
-	var sits := Motion.held(pose)
+	var sits := _held()
 	var ahead := _pelvis.global_basis.orthonormalized().inverse() * way
 	var turn := clampf(atan2(-ahead.x, -ahead.z), -1.5, 1.5)
 	_to = sits.duplicate()
@@ -787,6 +839,8 @@ func stretch(arm: int, palm: Vector3, way: Vector3) -> void:
 	var own := Vector3(-1.0 if arm == 0 else 1.0, 1.0, 1.0)
 	var at := chest.affine_inverse() * palm + Body.joints(false)[Body.SPINE]
 	Motion.hold_at(_to, arm, at * own, Vector3(0.7, -1.0, 0.3) * own)
+	if pose == "ride" and grips != Vector3.ZERO:
+		_grip(_to, 1 - arm)
 	if _blend >= 1.0:
 		_show()
 

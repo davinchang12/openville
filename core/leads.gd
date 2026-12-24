@@ -870,7 +870,10 @@ func _go_over_to(id: String) -> void:
 	flight.at_the_top = steps
 	card.get_ready(id, _doing(here))
 	flight.landed = func() -> void:
-		player.body().set_pose("stand" if player.vehicle == null else player.vehicle.sitting())
+		if player.vehicle:
+			player.body().drive(player.vehicle)
+		else:
+			player.body().set_pose("stand")
 		card.show_who(id, _doing(here))
 		_tick = 0.0
 

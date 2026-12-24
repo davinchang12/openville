@@ -12,6 +12,7 @@
 	"handling": {"weight_front": 0.4, "grip_front": 1.2, "grip_rear": 1.8, "drive_rear": 1, "peak_slip": 8, "slide_grip": 0.7, "handbrake_grip": 0.3, "turn_in": 22},
 	"seats": 1,
 	"seat": [0, 0.0, 0.05],
+	"grips": [0.27, 1.12, -0.47],
 	"rider_visible": true,
 	"license": "CC-BY-4.0",
 	"author": "openville-contributors",

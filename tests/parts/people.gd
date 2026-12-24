@@ -377,6 +377,20 @@ func _hands() -> void:
 		body.animate(0.0, STEP)
 	_t.check(runs < open - 0.02 and absf(_reach(body, 0) - open) < 0.01, "and half closed at a run, but not standing still")
 	body.free()
+	for who: String in ["red", "blue", "white", "mustard"]:
+		var rider := _made(who)
+		var off := {}
+		for id: String in ["base.scooter", "base.motorbike", "base.bicycle", "base.jet_ski"]:
+			var def: Dictionary = Content.vehicles[id]
+			rider.ride(def)
+			rider.settle()
+			var seat := Content.vec3(def["seat"])
+			var grip := Content.vec3(def["grips"])
+			for i in 2:
+				var held: Vector3 = rider._pelvis.transform * rider._pelvis.get_bone_global_pose(Body.FORE_L + i) * Motion.grasp(i) + seat
+				off[id] = maxf(off.get(id, 0.0), held.distance_to(grip * Vector3(-1.0 if i == 0 else 1.0, 1, 1)))
+		_t.check(off.values().max() < 0.05, "a rider has both hands on the grips, whatever they ride (%s: %s mm off)" % [who, off.values().map(func(m: float) -> int: return roundi(m * 1000.0))])
+		rider.free()
 
 
 ## What a face shows: the corners of the mouth, the brows, the lids, the mouth open.
