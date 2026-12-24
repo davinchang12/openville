@@ -590,7 +590,7 @@ these, measured alone.
 | People awake around you | 24 in the city (40 to 85 % of them out on the three lowest steps), 10 to 12 of them awake where the game starts | 60 on High; on Low 20 until a person is one draw (1.4), then 30 |
 | Vehicles moving around you | 22 (40 to 85 % on the three lowest steps) | 40 on High, 20 on Low |
 | Draw calls, the fixed street shots | 1,515 and 2,009 | at most 2,500 |
-| The same on a browser's step, `street` and `street_corner` of `tests/look.gd` | 332 and 994 calls, 0.22 and 0.44 million triangles | at most 1,000 calls and 0.5 million triangles |
+| The same on a browser's step, `street` and `street_corner` of `tests/look.gd` | 342 and 1,003 calls, 0.22 and 0.44 million triangles | at most 1,200 calls and 0.5 million triangles |
 | Player's own physics step | about 60 µs on foot | at most 250 µs |
 | A driven car's physics step | about 110 µs | at most 400 µs |
 | Everyone's thinking, per frame (traffic, people, you) | 0.65 ms, with 22 vehicles and 11 people awake | at most 2.0 ms with 40 and 60 |

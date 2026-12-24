@@ -162,7 +162,7 @@ func _shapes(t: Node) -> void:
 		var far := Plants.mesh(kind, false)
 		var near_cost := near.surface_get_array_index_len(0) / 3
 		var far_cost := far.surface_get_array_index_len(0) / 3
-		t.check(near.get_surface_count() == 1 and near_cost <= 800 and far_cost <= 100, "a %s is one draw: %d triangles close by, %d from afar" % [kind, near_cost, far_cost])
+		t.check(near.get_surface_count() == 1 and near_cost <= 1100 and far_cost <= 100, "a %s is one draw: %d triangles close by, %d from afar" % [kind, near_cost, far_cost])
 		var a := near.get_aabb()
 		var b := far.get_aabb()
 		t.check(absf(a.end.y - b.end.y) < 1.2 and absf(a.size.x - b.size.x) < 2.0 and a.end.y > 3.5 and a.position.y > -0.3, "and as big from afar as from close by (%.1f and %.1f m tall)" % [a.end.y, b.end.y])

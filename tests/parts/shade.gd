@@ -30,13 +30,15 @@ func run(t: Node) -> void:
 
 	var car: Node3D = null
 	for one: Node3D in t.get_tree().get_nodes_in_group("vehicle"):
-		if one.is_visible_in_tree() and not one.get("water") and world.camera_rig.global_position.distance_to(one.global_position) < 200.0:
+		if one.vehicle_id == "base.hatchback" and one.is_visible_in_tree():
 			car = one
 			break
 	player.global_position = car.global_position + car.global_basis.x * 3.0 + Vector3.UP * 0.3
 	await t.frames(60)
 	var forward := -car.global_basis.z
-	t.check(_darkness(t, car.global_position) > 0.4 and _darkness(t, car.global_position + forward * 1.0) > 0.4, "it is dark under a car from end to end")
+	var middle := _darkness(t, car.global_position)
+	var nose := _darkness(t, car.global_position + forward * 1.5)
+	t.check(middle > 0.4 and nose > 0.4, "it is dark under a car from end to end (%.2f, %.2f)" % [middle, nose])
 
 	var walls := 0
 	var dark := 0
@@ -44,7 +46,7 @@ func run(t: Node) -> void:
 		if node is CollisionShape3D and node.shape is BoxShape3D and node.shape.size.x > 4.0 and node.shape.size.x < 30.0 and node.shape.size.y > 5.0 and absf(node.global_position.y - node.shape.size.y * 0.5) < 0.5:
 			walls += 1
 			var front: Vector3 = node.global_transform * Vector3(0, -node.shape.size.y * 0.5, -node.shape.size.z * 0.5 - 0.2)
-			dark += 1 if _darkness(t, front) > 0.25 else 0
+			dark += 1 if _darkness(t, front) > 0.3 else 0
 	t.check(walls > 10 and dark == walls, "and along the foot of every house in the city (%d of %d)" % [dark, walls])
 
 	var plants := 0

@@ -231,7 +231,7 @@ func _plant(kind: String, turn: Basis, at: Vector3, rise: Vector2) -> void:
 		shades.resize(PLANT_SQUARES * PLANT_SQUARES)
 	var wide: float = PLANT_SHADES[kind] * turn.x.length()
 	shades[square].append_array(GroundShade.patch(at + Vector3.UP * 0.25, Vector3(1, rise.x, 0) * wide * 0.15,
-			Vector3(0, rise.y, 1) * wide * 0.15, wide * 0.85, 0.5, SHADES_FAR))
+			Vector3(0, rise.y, 1) * wide * 0.15, wide * 0.85, 0.65, SHADES_FAR))
 	plants[kind][square].append_array([
 		b.x.x, b.y.x, b.z.x, at.x, b.x.y, b.y.y, b.z.y, at.y, b.x.z, b.y.z, b.z.z, at.z,
 		shade * lerpf(0.9, 1.15, one), shade, shade * 0.95, 1.0])

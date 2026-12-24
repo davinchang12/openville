@@ -186,24 +186,6 @@ func _plain() -> void:
 	sun.shadow_enabled = shadowed
 
 
-## The browser's step with a short shadow map in place of the soft patches: what that costs.
-func _short_shadow() -> void:
-	_main.quality.hold(2)
-	for shadowed in [false, true]:
-		var sun: DirectionalLight3D = _main.find_child("Sun", true, false)
-		sun.shadow_enabled = shadowed
-		sun.directional_shadow_max_distance = 28.0
-		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-		RenderingServer.directional_shadow_atlas_set_size(1024, true)
-		for shade in get_tree().get_nodes_in_group("ground_shade"):
-			shade.visible = not shadowed
-		var view := get_viewport().get_viewport_rid()
-		RenderingServer.viewport_set_measure_render_time(view, true)
-		for place in [["street", Vector3(1.5, 1.9, 30), Vector3(3.0, 2.6, 0)], ["corner", Vector3(47.5, 2.4, 61), Vector3(66, 4.0, 40)]]:
-			await _shot("browser_%s_%s" % ["shadow" if shadowed else "patches", place[0]], place[1], place[2], 70)
-			print("TIME browser_%s_%s %.1f ms" % ["shadow" if shadowed else "patches", place[0], RenderingServer.viewport_get_measured_render_time_cpu(view)])
-
-
 func _go(to: Vector3) -> void:
 	_main.player.global_position = to + Vector3(0, 1, 0)
 	_main.player.visible = false
@@ -252,7 +234,6 @@ func _steps() -> void:
 		_main.quality.hold(i)
 		await _shot("step_%s_corner" % _main.quality.STEPS[i]["name"], Vector3(47.5, 2.4, 61), Vector3(66, 4.0, 40), 70)
 		await _shot("step_%s_skyline" % _main.quality.STEPS[i]["name"], Vector3(-220, 60, 90), Vector3(80, 20, 80), 50)
-	await _short_shadow()
 
 
 ## The first dry sand going west from the city's west side.

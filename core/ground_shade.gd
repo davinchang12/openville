@@ -25,6 +25,8 @@ const MOVING: Array[StringName] = [&"player", &"npc", &"vehicle", &"on_wheels", 
 const STANDS_FAR := 260.0
 ## Seconds between two looks at what is near.
 const LOOK := 0.4
+## The camera has jumped this far (m): look again at once.
+const JUMP := 8.0
 
 const SHADER := """
 shader_type spatial;
@@ -55,6 +57,7 @@ var _world: Node
 var _moving: MultiMeshInstance3D
 var _close: Dictionary = {}  # Node3D -> how the ground rises there, along x and z (m per m)
 var _look_in := 0.0
+var _looked_from := Vector3.INF
 
 
 # --- One patch, and many in one draw ------------------------------------------------------
@@ -129,6 +132,8 @@ func setup(world: Node) -> void:
 ## itself, not what hangs over it, nor a thing you would step over.
 func _feet(body: StaticBody3D) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
+	# (In front of a town's shops there is paving on the ground: above that too.)
+	var above := 0.14 if int(body.get_parent().get_meta("shops", 0)) > 0 else 0.03
 	for node in body.get_children():
 		if not (node is CollisionShape3D and node.shape is BoxShape3D):
 			continue
@@ -139,11 +144,9 @@ func _feet(body: StaticBody3D) -> PackedFloat32Array:
 		if absf(foot - ground) > 0.6 or foot + box.size.y < ground + 0.7 or maxf(box.size.x, box.size.z) > 60.0:
 			continue
 		var post := maxf(box.size.x, box.size.z) < 0.6
-		var soft := 0.8 if post else clampf(box.size.y * 0.35, 0.4, 1.5)
-		# (Out of town the paving in front of a shop is laid on the ground: above that too.)
-		var above := 0.02 if _in_town(at.origin) else 0.14
+		var soft := 0.8 if post else clampf(box.size.y * 0.5, 0.4, 2.2)
 		out.append_array(patch(Vector3(at.origin.x, maxf(ground, foot) + above, at.origin.z),
-				at.basis.x * box.size.x * 0.5, at.basis.z * box.size.z * 0.5, soft, 0.4 if post else 0.55, STANDS_FAR))
+				at.basis.x * box.size.x * 0.5, at.basis.z * box.size.z * 0.5, soft, 0.45 if post else 0.65, STANDS_FAR))
 	return out
 
 
@@ -176,8 +179,9 @@ func _process(delta: float) -> void:
 	if camera == null:
 		return
 	_look_in -= delta
-	if _look_in <= 0.0:
+	if _look_in <= 0.0 or camera.global_position.distance_to(_looked_from) > JUMP:
 		_look_in = LOOK
+		_looked_from = camera.global_position
 		_close.clear()
 		for group in MOVING:
 			for thing in get_tree().get_nodes_in_group(group):

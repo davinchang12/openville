@@ -2,7 +2,7 @@ extends RefCounted
 ## What grows on the island: a broad tree, a palm and a mangrove, each as one mesh with one
 ## material, so a MultiMesh draws a whole patch of wood in one call. A tree's crown is a
 ## single skin round several lobes, not a heap of balls: every triangle is on the outside,
-## and the same crown can be made of 80 triangles or of 700.
+## and the same crown can be made of 80 triangles or of 1000.
 ##
 ## A vertex's color is the plant's own color there (linear), and its alpha how far the wind
 ## moves it: 0 at the root, 1 at the tip of a leaf.
@@ -11,9 +11,9 @@ const KINDS := ["palm", "tree", "mangrove"]
 
 const BARK := [Color("6a5643"), Color("9b8468")]        # low, high
 const PALM_BARK := [Color("85705a"), Color("b8a384")]
-const LEAF := [Color("3d5f30"), Color("96b45c")]        # in the shade, in the sun
+const LEAF := [Color("47703a"), Color("a2c165")]        # in the shade, in the sun
 const PALM_LEAF := [Color("4f7a3c"), Color("afc36a")]
-const MANGROVE_LEAF := [Color("3c6040"), Color("80a45e")]
+const MANGROVE_LEAF := [Color("446c47"), Color("8bb067")]
 
 ## Lobes of a crown: middle, then radius across and up (m, from the crown's own middle).
 const TREE_CROWN := [
@@ -98,7 +98,7 @@ func _grow(kind: String, near: bool, fine: bool) -> void:
 			if near:
 				_stem([Vector3(0.1, 2.0, 0), Vector3(1.0, 3.6, 0.4)], [0.12, 0.07], 4, BARK, 0.1, 0.2)
 				_stem([Vector3(0.1, 2.3, 0), Vector3(-0.9, 3.8, -0.5)], [0.11, 0.06], 4, BARK, 0.1, 0.2)
-			_crown(TREE_CROWN, Vector3(0, 5.2, 0), 6 if near else 2, LEAF)
+			_crown(TREE_CROWN, Vector3(0, 5.2, 0), 7 if near else 2, LEAF)
 
 
 ## A palm: a trunk that leans and curves, and two tiers of arching fronds, each a rib with
