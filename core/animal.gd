@@ -100,6 +100,7 @@ var _nerve := 0.0
 var _began := Vector3.ZERO
 var _y := 0.0
 var _slope := 0.0
+var _steps := 0
 var _air := Vector3.ZERO
 var _circle := 0.0
 var _lands := false
@@ -595,9 +596,10 @@ func _go(delta: float) -> void:
 	var climb := under - _y
 	_y = under if absf(climb) > 1.5 else lerpf(_y, under, minf(1.0, (4.0 + speed * 3.0) * delta))
 	position.y = _y
-	if speed > 0.1:
+	_steps += 1
+	if speed > 0.1 and _steps % 3 == 0:  # (how the ground lies ahead is no news every frame)
 		var fore: float = wildlife.stands_at(self, position.x + ahead.x * 0.6, position.z + ahead.z * 0.6)
-		_slope = lerpf(_slope, clampf(atan2(fore - under, 0.6), -0.7, 0.7), minf(1.0, 5.0 * delta))
+		_slope = lerpf(_slope, clampf(atan2(fore - under, 0.6), -0.7, 0.7), minf(1.0, 15.0 * delta))
 	rotation = Vector3(_slope, _heading, 0.0)
 
 

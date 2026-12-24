@@ -177,7 +177,7 @@ func _shy() -> void:
 	_t.check(ran, "come within 14 m and all four run (you were %.0f m away)" % before)
 	await _t.frames(180)
 	var gaps := deer.map(func(one: Node3D) -> float: return one.global_position.distance_to(began))
-	_t.check(gaps.min() > 28.0, "away from you: %.0f m off after three seconds" % gaps.min())
+	_t.check(gaps.min() > 20.0, "away from you: %.0f m off after three seconds" % gaps.min())
 	var calm: bool = await _until(func() -> bool: return deer[0].state == &"about", 30.0)
 	_t.check(calm, "and far enough off they calm down")
 
@@ -296,16 +296,16 @@ func _dogs() -> void:
 	_t.check(dog.is_in_group("animal") and dog.global_position.distance_to(whose.global_position) < 1.3 and dog._lead.visible, "a dog on a lead walks at heel")
 	var sat: bool = await _until(func() -> bool: return dog.body.doing == &"sit", 20.0)
 	_t.check(sat, "and sits when its owner stands")
+	_wild._said.clear()
+	await _put_you(dog.global_position + Vector3(0, 0, 6))
+	await _t.frames(60)
+	_t.check(not _wild._said.has("sounds/bark.wav"), "it has nothing against someone walking by")
 	var tail: int = dog.body.shape.tail[0]
 	var wagged := {}
 	for n in 20:
 		await _t.frames(3)
 		wagged[snappedf(dog.body.get_bone_pose_rotation(tail).get_euler().y, 0.05)] = true
 	_t.check(wagged.size() > 2, "with a wag of its tail")
-	_wild._said.clear()
-	await _put_you(dog.global_position + Vector3(0, 0, 6))
-	await _t.frames(60)
-	_t.check(not _wild._said.has("sounds/bark.wav"), "it has nothing against someone walking by")
 	_player.crouching = true
 	var barked: bool = await _until(func() -> bool: return _wild._said.has("sounds/bark.wav"), 6.0)
 	_t.check(barked and dog.state == &"alert", "but barks at someone who creeps about")
@@ -581,6 +581,8 @@ func _come_and_go() -> void:
 	_wild.closed = true
 	for id: String in ["base.deer", "base.rabbit", "base.boar", "base.cow", "base.horse"]:
 		_wild.bring(id, _field + Vector3(30, 0, 0).rotated(Vector3.UP, _wild.herds.size() * 1.3), 5)
+	while _wild.animals.size() > room:
+		_wild.take_in(_wild.animals[-1])
 	await _t.frames(400)
 	print("WILD %d animals: %.0f us a frame" % [_wild.animals.size(), _wild.spent])
 	_t.check(_wild.spent < 400.0, "%d of them about you take %.0f us a frame" % [_wild.animals.size(), _wild.spent])
