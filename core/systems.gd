@@ -44,6 +44,7 @@ const ALL := {
 	"paint_shop": "res://core/paint_shop.gd",
 	"impound": "res://core/impound.gd",
 	"shots": "res://core/shots.gd",
+	"shooting_range": "res://core/shooting_range.gd",
 	"gunplay": "res://core/gunplay.gd",
 	"cover": "res://core/cover.gd",
 	"weapon_rack": "res://core/weapon_rack.gd",

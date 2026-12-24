@@ -195,7 +195,7 @@ func _race(id: String, vehicle: String, nerve: float) -> int:
 	_t.quickly(false)
 	_let_go()
 	_races.ended.disconnect(over)
-	var behind := _races.rivals.map(func(one: Node3D) -> String: return "%d" % (one.time if one.time > 0.0 else one.along - course.total()))
+	var behind: Array = _races.rivals.map(func(one: Node3D) -> String: return "%d" % (one.time if one.time > 0.0 else one.along - course.total()))
 	print("        %s: %.1f s, place %d; the others %s; furthest off the line near you %.1f m; energy %d, wanted %d%s" % [id, _races.time, came[0], " ".join(behind), apart, GameState.energy, _main.wanted.stars, "" if came[0] > 0 else ", along %d of %d, gate %d, %s" % [_races.along, course.total(), _races.passed, _races._went_wrong]])
 	await _answer(1)
 	return maxi(came[0], 0)
