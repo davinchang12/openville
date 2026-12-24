@@ -4351,10 +4351,10 @@ func _run() -> void:
 		await frames(5)
 		# (The car the motel night left in the garage, above, is a long one or a short one:
 		# it is not in your way here.)
-		var hm_left: Node3D = _main._find_by_key(taken_key) if taken_key != "" else null
-		var hm_solid: int = hm_left.collision_layer if hm_left else 0
-		if hm_left:
-			hm_left.collision_layer = 0
+		var hm_parked: Node3D = _main._find_by_key(taken_key) if taken_key != "" else null
+		var hm_solid: int = hm_parked.collision_layer if hm_parked else 0
+		if hm_parked:
+			hm_parked.collision_layer = 0
 		Input.action_press("move_forward")
 		for i in 120:
 			await get_tree().physics_frame
@@ -4365,8 +4365,8 @@ func _run() -> void:
 		var hm_in: Vector3 = hx.affine_inverse() * player.global_position
 		check(hm_in.z > 0.6 and hm_in.z < StreetKitScript.HOME_GARAGE_DEPTH, "and you walk in off the street, into the garage (%.1f m in)" % hm_in.z)
 		player.global_position = at_home.call(-12.0, -1.5)
-		if hm_left:
-			hm_left.collision_layer = hm_solid
+		if hm_parked:
+			hm_parked.collision_layer = hm_solid
 		await frames(120)
 		check(home.shut() and not home._shape.disabled, "walk off and it comes down behind you")
 
