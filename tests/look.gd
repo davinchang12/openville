@@ -136,7 +136,7 @@ func _shore() -> Vector3:
 
 
 ## What is drawn over the game: the minimap with a way on it by day and by night, and the
-## phone, on a laptop's screen and on a phone's.
+## phone: a laptop's screen on the tier a laptop gets, a phone's on a phone's.
 func _screens() -> void:
 	if _only != "" and not "screen".begins_with(_only) and not _only.begins_with("screen"):
 		return
@@ -150,8 +150,10 @@ func _screens() -> void:
 	var route: Node = _main.get("route")  # (none on a base from before there was one)
 	var town: Dictionary = _main.world_gen.roads.settlements[0]
 	for screen: Vector2i in [Vector2i(1280, 720), Vector2i(844, 390)]:
-		get_tree().root.size = screen
 		var on := "wide" if screen.x > 1000 else "phone"
+		if (on == "wide") != Materials.high_quality:
+			continue
+		get_tree().root.size = screen
 		_main.touch.visible = on == "phone"
 		for hour: float in [13.0, 21.5]:
 			_main.day_night.set_time(hour)
@@ -178,7 +180,7 @@ func _screens() -> void:
 		if on == "wide":
 			await _drive(route)
 		_main.jobs.cancel()
-	if route:  # (the land as a browser keeps it: the first, coarser picture)
+	if route and not Materials.high_quality:  # (the land as a browser keeps it: the first, coarser picture)
 		var map: Control = _main.minimap
 		map.map_texture = ImageTexture.create_from_image(map.Sheet.land_picture(_main.world_gen, map.FIRST_MAP))
 		map.redrawn.emit()
