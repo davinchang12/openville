@@ -141,13 +141,13 @@ vec3 with_face(vec3 color, vec3 p, float pixel) {
 	color *= 1.0 - 0.50 * inside(oval(front, vec2(0.0072, 1.5985), vec2(0.0036, 0.0017)), max(pixel, 0.0012));
 	color *= 1.0 - 0.15 * fold(front, vec2(0.0172, 1.6095), vec2(0.0162, 1.5985), 0.0030);
 	float lined = 0.24 * smoothstep(0.35, 1.0, age);
-	color *= 1.0 - (0.05 + lined + 0.14 * max(mood.x, 0.0)) * fold(front, vec2(0.0195, 1.6040), vec2(0.0325, 1.5830), 0.0042);
+	color *= 1.0 - (0.04 + lined + 0.22 * max(mood.x - 0.5, 0.0)) * fold(front, vec2(0.0195, 1.6040), vec2(0.0325, 1.5830), 0.0042);
 	color *= 1.0 - lined * 0.8 * (fold(front, vec2(0.0210, 1.6300), vec2(0.0400, 1.6310), 0.0030) + fold(front, vec2(0.0500, 1.6430), vec2(0.0580, 1.6470), 0.0020) + fold(front, vec2(0.0500, 1.6400), vec2(0.0580, 1.6370), 0.0020));
 	// The forehead: lines across it with the years or a fright, upright ones between the brows
 	// of whoever is angry.
 	float wrinkled = max(lined, 0.16 * max(mood.y, 0.0)) * smoothstep(0.042, 0.026, front.x);
 	color *= 1.0 - wrinkled * (1.0 - smoothstep(0.0, 0.0016, abs(abs(p.y - 1.6890 + 3.0 * p.x * p.x) - 0.0050)));
-	color *= 1.0 - 0.34 * max(-mood.y, 0.0) * fold(front, vec2(0.0052, 1.6600), vec2(0.0062, 1.6720), 0.0020);
+	color *= 1.0 - 0.40 * max(-mood.y - 0.15, 0.0) * fold(front, vec2(0.0052, 1.6600), vec2(0.0062, 1.6720), 0.0020);
 
 	// An eye, in the shade of its socket: from here x is 0 in its middle and grows outwards.
 	color *= 1.0 - 0.26 * exp(-pow(length((front - vec2(0.0290, 1.6500)) / vec2(0.0200, 0.0100)), 2.0));
