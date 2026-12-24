@@ -399,6 +399,7 @@ func _at_the_wheel() -> void:
 	t.quickly()
 	await _until(20.0, func() -> bool: return company.friend.riding())
 	t.quickly(false)
+	await _until(3.0, func() -> bool: return car.on_ground)
 	t.check(company.friend.riding(), "she rides along")
 	var no: String = leads.why_not(DITA)
 	t.check(leads.switch() and player.vehicle == car and GameState.who == DITA and company.friend.riding(), "changed over, she has the wheel and he sits beside her (%s; %s)" % [no, main.systems["saving"].trouble()])
@@ -429,7 +430,7 @@ func _driven() -> void:
 	player.enter_vehicle(car)
 	await t.frames(5)
 	var from := player.global_position
-	main.route.mark(from + Vector3(0, 0, 260))
+	main.route.mark(from - car.global_basis.z * 200.0)
 	t.check(ride.begin() and player.vehicle == null and ride.on(), "she takes the wheel")
 	t.quickly()
 	await _until(75.0, func() -> bool: return Places.flat(player.global_position, from) > 60.0)
