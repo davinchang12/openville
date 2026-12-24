@@ -48,6 +48,8 @@ const FACES_AT_ONCE := 8 * NEAR_CELLS * 6
 const PATCH := 64.0
 const REACH := 6.0
 const LEAD := 0.75
+## For where they will be there is time: so many rows of its points (of 17) a step.
+const ROWS_AHEAD := 4
 
 var gen: RefCounted
 var tiles_per_side := 24
@@ -58,6 +60,8 @@ var _material: StandardMaterial3D
 var _far: Dictionary = {}    # Vector2i -> MeshInstance3D
 var _near: Dictionary = {}   # Vector2i -> Node3D
 var _patches: Dictionary = {}  # Vector2i (in patches) -> StaticBody3D
+var _ahead := Vector2i(999999, 999999)  # the patch that is being worked out, and its points so far
+var _ahead_points := PackedVector3Array()
 var _queue: Array[Vector2i] = []
 var _left: Array[Callable] = []  # what is left to do of putting a tile in the world
 var _player_tile := Vector2i(999999, 999999)
@@ -136,7 +140,11 @@ func _physics_process(_delta: float) -> void:
 		_lay_patch(key)
 	var ahead := _missing_ground(here + (subject.get("velocity") as Vector3) * LEAD)
 	if not ahead.is_empty():
-		_lay_patch(ahead[0])  # (one a step: there is time for the others)
+		if ahead[0] != _ahead:
+			_ahead = ahead[0]
+			_ahead_points = PackedVector3Array()
+		if _more_points(_ahead, _ahead_points, ROWS_AHEAD):
+			_lay_patch(_ahead)
 
 
 ## Whoever the terrain follows: the player, or what they ride.
@@ -313,15 +321,23 @@ func _missing_ground(pos: Vector3) -> Array[Vector2i]:
 
 
 ## The same faces the tile will have there, so nothing moves when it takes over.
-func _lay_patch(key: Vector2i) -> void:
+## Adds so many rows to a patch's points. True when it has them all.
+func _more_points(key: Vector2i, points: PackedVector3Array, rows: int) -> bool:
 	var step := TILE / NEAR_CELLS
-	var cells := int(PATCH / step)
-	var points := PackedVector3Array()
-	for j in cells + 1:
-		for i in cells + 1:
+	var across := int(PATCH / step) + 1
+	var done := points.size() / across
+	for j in range(done, mini(done + rows, across)):
+		for i in across:
 			var x := key.x * PATCH + i * step
 			var z := key.y * PATCH + j * step
 			points.append(Vector3(x, gen.height(x, z), z))
+	return points.size() == across * across
+
+
+func _lay_patch(key: Vector2i) -> void:
+	var cells := int(PATCH / (TILE / NEAR_CELLS))
+	var points := _ahead_points if key == _ahead else PackedVector3Array()
+	_more_points(key, points, cells + 1)
 	var faces := PackedVector3Array()
 	for j in cells:
 		for i in cells:
