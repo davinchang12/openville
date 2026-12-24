@@ -378,6 +378,7 @@ func _crashed_out() -> void:
 	var car := _driver("base.sedan", 10.0, 8.0)
 	car.driver["fighter"] = false
 	await t.frames(20)
+	car.mind.holds = true  # (or it goes round the truck)
 	var truck := _parked("base.truck", 30.0)
 	await t.frames(5)
 	var loose: Node3D = null
@@ -431,7 +432,7 @@ func _tempers() -> void:
 	player.exit_vehicle()
 	await t.frames(5)
 	var out: Array = _people().filter(func(one: Node) -> bool: return one.state == "fight")
-	t.check(not is_instance_valid(car) and out.size() == 1, "then they get out too, and settle it on foot (%s)" % [_people().map(func(one: Node) -> String: return one.state)])
+	t.check(not is_instance_valid(car) and out.size() == 1, "then they get out too, and settle it on foot (%s)" % [_people().map(func(one: Node) -> String: return one.state) if not is_instance_valid(car) else [car.mind.rage, car.speed, car.global_position.distance_to(player.global_position)]])
 	for one in t.get_tree().get_nodes_in_group("vehicle") + _people():
 		one.free()
 

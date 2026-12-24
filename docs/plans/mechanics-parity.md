@@ -91,15 +91,15 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 
 | # | System | Benchmark | Openville today | Now | To 2 |
 |---|---|---|---|---|---|
-| 23 ● | Handling | mass, traction curve, drive bias, handbrake, gears | velocity as a vector (4.1a): grip per axle on a friction circle, weight on each axle, drive bias, a traction curve past the slip angle, the handbrake (Space, pad A, touch), understeer at speed, the wet road scaling every grip; skid marks. No gears; no mass between vehicles | 2 | 4.2 for 3 |
-| 24 | Damage | body flexes, parts fall off, tyres burst, tanks leak | health, smoke, fire, explosion, wreck towed, flooding; none of the four | 1 | M4 |
+| 23 ● | Handling | mass, traction curve, drive bias, handbrake, gears | velocity as a vector (4.1a): grip per axle on a friction circle, weight on each axle, drive bias, a traction curve past the slip angle, the handbrake (Space, pad A, touch), understeer at speed, the wet road scaling every grip; skid marks; gears, yaw inertia and weight between vehicles (4.1b); thirteen classes with a handling block each, from 14 kg to 11 t (4.2); motorbikes and bicycles that lean, rear up and throw you (4.3). `tests/parts/cars.gd`: four seconds from standing tell six classes apart, a bus moves a scooter and not the other way round, a bend leans the rider | 3 | done |
+| 24 | Damage | body flexes, parts fall off, tyres burst, tanks leak | all four (4.5): dents where the blow landed, bumpers, bonnet and doors that come off, tyres that burst and pull to their side, a tank that leaks a trail fire runs along; glass and lamps break; kept in a save (`tests/parts/cars.gd`) | 2 | done |
 | 25 | Getting in | carjack, locked cars, broken windows, alarms, drivers who fight | walk up and take it: at the door, the driver pulled out (R6a), who may lock up, hit back, or (an officer) come after you; parked cars locked, a window to break, alarms that officers hear (R6b) | 2 | M0 |
-| 26 | Land vehicles | 20 classes: cars, bikes, bicycles, trucks, buses | hatchback, taxi, scooter, police car, minibus | 1 | M4 |
+| 26 | Land vehicles | 20 classes: cars, bikes, bicycles, trucks, buses | sixteen on wheels in thirteen classes as data (4.2, 4.3): hatchback, sedan, SUV, coupe, muscle, supercar, pickup, van, truck, bus, scooter, motorbike, bicycle, and a taxi, a minibus and a police car | 2 | done |
 | 27 | Boats and submarines | several classes, a submarine | one motorboat | 1 | M7 |
 | 28 | Aircraft | helicopters and planes with flight controls | none | 0 | M8 |
-| 29 | Being a passenger | taxis, trains you can ride | none | 0 | M4 |
+| 29 | Being a passenger | taxis, trains you can ride | a taxi you wave down, sit in the back of and pay, to the place on your map, or skip the way (4.4; `tests/parts/cars.gd`). No bus or train to ride | 1 | M4 |
 | 30 | In the car | radio wheel, horn, lights, roofs | horn, brake and turn lights, headlight, speedometer | 1 | M4 |
-| 31 | Workshop, garage, impound | upgrades, respray, stored cars | repair at a pump | 1 | M4 |
+| 31 | Workshop, garage, impound | upgrades, respray, stored cars | repair at a pump; a workshop that mends and fits parts from a table (4.6), and a dealer who sells cars that stay yours (4.7), where a region has the landmarks `garage` and `dealer` | 1 | M4 |
 
 ### The world
 
@@ -110,7 +110,7 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | 34 | Interiors | homes, about 19 shops, bars, cinemas | 6 one-room shops, a motel room, your home, front rooms of homes you break into (R7b) | 1 | M5 |
 | 35 | Time and weather | 48-minute day, 9 weathers that change grip | 24-minute day, dates, 5 weathers, wet roads | 2 | 6.6 for 3 |
 | 36 ● | People on the street | talk, film you, phone the police, fight back, flee | 24 walkers who cross on red, flee, and one in four fights back | 1 | M6 |
-| 37 | Drivers | lights, lane changes, road rage, give way to sirens | lanes, lights, turn signals, honking; no lane changes | 1 | M6 |
+| 37 | Drivers | lights, lane changes, road rage, give way to sirens | lanes, lights, turn signals; they keep a gap, go round who stands or crawls, make room for a siren, drive for it when shots fall, come after whoever dents their car, and never stand for ever (6.3; `tests/parts/cars.gd`) | 2 | done |
 | 38 | Density by place and hour | 12 two-hour slots per zone | fixed 24 people, 14 cars | 0 | M1 |
 | 39 | Emergency services | ambulance, fire truck | none | 0 | M6 |
 | 40 | Gangs and turf | about 10 gangs who defend their ground | none | 0 | M6 |
@@ -434,19 +434,32 @@ Loop test: three stars downtown, a roadblock run, a car swap in an alley, clear.
     steps out, the car pivots on its front wheels and leaves rubber on the road, and the
     slide is yours to catch. A wet road scales every grip. Straight-line speed is as it
     was, to the hundredth.
-  - 4.1b: gears and the engine's note through them; mass, so that a bus pushes a
-    scooter aside; the yaw of a car with inertia of its own.
-- 4.2 `feat(vehicles): classes as data`: sedan, sports, SUV, pickup, van, truck, bus,
-  with a traffic mix per district.
-- 4.3 `feat(vehicles): two wheels`: motorbike and bicycle; lean, wheelie, pedalling
-  costs energy.
+  - 4.1b ✅: gears as a list of shares of the top speed, and the engine's note through
+    them (`core/vehicle_gears.gd`); weight, so that a bus pushes a scooter aside, for a
+    car you drive and one in the traffic alike (`core/vehicle_contact.gd`); a car takes
+    up a turn as fast as its `turn_in` lets it. Two vehicles that meet are only ever
+    parted along the ground.
+- 4.2 ✅ `feat(vehicles): classes as data`: sedan, supercar, muscle, SUV, van, truck and
+  bus next to the four there were, each with its own shape, weight, gears and handling.
+  Which are on the streets is the region's `traffic.variants`.
+- 4.3 ✅ `feat(vehicles): two wheels`: motorbike and bicycle; they lean by speed and turn,
+  hold run and the front comes up (too long and you go over), a slide too far throws the
+  rider, and pedalling costs energy.
 - 4.4 ◆ `feat(vehicles): seats and passengers`: whoever is in a car is drawn in their
   seat; ride a taxi (hail one, or a taxi app; pay on arrival; skip the ride) and a
   bus; shoot from a car's window.
-- 4.5 `feat(vehicles): damage you can see`: bumpers and panels come off, wheels break.
-- 4.6 `feat(vehicles): the workshop`: engine, brakes and armour as parts in data.
+  - 4.4a ✅: drivers and you are drawn in the seat; a taxi to wave down, ride in, pay or
+    skip (`core/taxi_ride.gd`). Left: a bus to ride, shooting from the window.
+- 4.5 ✅ `feat(vehicles): damage you can see`: dents pushed into the car's own mesh where
+  it was hit, bumpers, bonnet and doors that come off, burst tyres driven on the rim, a
+  holed tank with a trail that burns, broken glass and lamps (`core/vehicle_body.gd`,
+  `core/vehicle_wear.gd`, `core/fuel_trail.gd`).
+- 4.6 ✅ `feat(vehicles): the workshop`: engine, brakes, tyres and armour as parts in
+  `content/base/workshop.json`, fitted by whoever stands at the landmark `garage`.
 - 4.7 ◆ `feat(vehicles): yours`: buy one (a dealer app), keep it in a garage, and buy
   it back from the impound after a bust.
+  - 4.7a ✅: a dealer at the landmark `dealer` sells what has a `price`; what you bought
+    nobody takes back while you sleep (`core/car_trade.gd`).
 - 4.8 `feat(audio): radio`: stations as content folders, a dial, news lines that
   follow what you did; volume per kind of sound.
 - 4.9 `feat(camera): more ways to look`: first person on foot and at the wheel, a
@@ -489,8 +502,11 @@ resumed from its checkpoint.
   sweep) by district and hour.
 - 6.2 `feat(people): they noticed`: reactions as data (film it, phone it in, shout,
   fight as a group, run from sirens).
-- 6.3 `feat(traffic): drivers`: lane changes, overtaking, giving way to sirens, road
-  rage, a driver who flees.
+- 6.3 ✅ `feat(traffic): drivers`: every driver keeps a gap by speed, goes round a car that
+  stands or crawls when the other side is free, backs off first where there is no room to
+  swing out, makes room for a siren, drives for it (or runs) when shots fall, and comes
+  after you for a dent if they are the kind (`core/driver_mind.gd`). A queue that waits
+  for itself lets one go; one nobody sees is taken off the road.
 - 6.4 `feat(world): emergency services`: an ambulance for the hurt, a fire truck for
   fires.
 - 6.5 `feat(world): random events` (item 12): twelve kinds to start, as objectives

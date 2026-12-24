@@ -66,8 +66,8 @@
 					{"from": "side", "shape": [[0.44, 0.84], [0.4, 1.04], [0.62, 1.01], [0.86, 0.9]], "color": "glass"},
 					{"from": "back", "shape": [[-0.4, 0.93], [0.4, 0.93], [0.38, 1.07], [-0.38, 1.07]], "color": "glass"}
 				]},
-			{"type": "wheel", "size": [0.25, 0.66, 0.66], "spokes": 10, "color": "metal", "offset": [-0.84, 0.33, -1.33], "mirror": true},
-			{"type": "wheel", "size": [0.32, 0.69, 0.69], "spokes": 10, "color": "metal", "offset": [-0.83, 0.345, 1.32], "mirror": true},
+			{"type": "wheel", "size": [0.25, 0.66, 0.66], "spokes": 10, "color": "metal", "offset": [-0.81, 0.33, -1.33], "mirror": true},
+			{"type": "wheel", "size": [0.32, 0.69, 0.69], "spokes": 10, "color": "metal", "offset": [-0.8, 0.345, 1.32], "mirror": true},
 			{"type": "box", "size": [1.3, 0.28, 3.5], "color": "dark", "offset": [0, 0.3, 0]},
 			{"type": "box", "size": [1.2, 0.16, 0.34], "color": "dark", "material": "plastic", "offset": [0, 0.64, -0.55]},
 			{"type": "box", "size": [0.46, 0.56, 0.12], "color": "dark", "material": "cloth", "offset": [-0.36, 0.55, 0.3872], "rot": [13, 0, 0]},

@@ -48,8 +48,8 @@ func step(share: float, pressed: float, delta: float) -> void:
 		elif gear > 0 and share < float(tops[gear - 1]) * (0.8 if pressed > 0.7 else 0.55):
 			_change(-1)
 	var turns := maxf(IDLE, share / float(tops[gear]))
-	if share < 0.02 and pressed > 0.0:
-		turns = 0.3  # (the clutch slipping as it pulls away)
+	if gear == 0 and pressed > 0.0:
+		turns = maxf(turns, 0.3)  # (the clutch slipping as it pulls away)
 	if _changing > 0.0:
 		turns *= 0.75
 	revs = move_toward(revs, minf(turns, 1.05), 5.0 * delta)

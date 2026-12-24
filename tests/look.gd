@@ -194,9 +194,9 @@ func _vehicles() -> void:
 	var large := ["bayport.taxi", "base.police_car", "jakarta.angkot", "base.van", "base.truck", "base.bus"]
 	var two := ["base.bicycle", "base.scooter", "base.motorbike"]
 	var rows := [_row(cars, here, 3.7), _row(large, here + Vector3(0, 0, 24), 5.4), _row(two, here + Vector3(-40, 0, 0), 1.9)]
-	await _shot("vehicles_cars", here + Vector3(-4, 3.4, -13.5), here + Vector3(0, 0.6, 0), 58)
-	await _shot("vehicles_cars_back", here + Vector3(5, 3.4, 13), here + Vector3(0, 0.6, 0), 58)
-	await _shot("vehicles_large", here + Vector3(-5, 4.6, 5), here + Vector3(1, 1.0, 24), 58)
+	await _shot("vehicles_cars", here + Vector3(-1, 3.0, -11.5), here + Vector3(0, 0.3, 0), 74)
+	await _shot("vehicles_cars_back", here + Vector3(1, 3.0, 11.5), here + Vector3(0, 0.3, 0), 74)
+	await _shot("vehicles_large", here + Vector3(-1, 4.4, 10), here + Vector3(0, 0.8, 24), 74)
 	await _shot("vehicles_two_wheels", here + Vector3(-41.5, 1.5, -4.2), here + Vector3(-40, 0.6, 0), 48)
 	for i in cars.size():
 		if i > 0 and rows[0][i]:
@@ -244,10 +244,12 @@ func _row(ids: Array, middle: Vector3, apart: float) -> Array:
 		if not Content.vehicles.has(ids[i]):
 			out.append(null)  # (not on main yet)
 			continue
-		var model := Content.build_model(Content.vehicles[ids[i]].get("model", {}))
+		var def: Dictionary = Content.vehicles[ids[i]]
+		var paints: Array = def.get("paints", [""])
+		var model := Content.build_model(def.get("model", {}), String(paints[i % paints.size()]))
 		_main.add_child(model)
 		model.global_position = middle + Vector3((i - (ids.size() - 1) * 0.5) * apart, 0, 0)
-		model.rotation.y = deg_to_rad(28)
+		model.rotation.y = deg_to_rad(-22)
 		if model.has_method("sit") and i % 2 == 1:
 			model.sit(0, {"shirt": ["red", "white", "teal_dark"][i % 3], "pants": "denim", "skin": "skin_tan"}, 1.0)
 		out.append(model)
@@ -257,7 +259,7 @@ func _row(ids: Array, middle: Vector3, apart: float) -> Array:
 func _standing(id: String, at: Vector3) -> Node3D:
 	if not Content.vehicles.has(id):
 		return null
-	var car: Node3D = _main.spawn_vehicle(id, at, deg_to_rad(28), "")
+	var car: Node3D = _main.spawn_vehicle(id, at, deg_to_rad(-20), "")
 	car.set_physics_process(false)
 	return car
 

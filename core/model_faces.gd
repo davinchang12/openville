@@ -19,7 +19,7 @@ const FAR_SECTIONS := 0.16
 const FAR_PART := 0.18
 const FAR_PART_MOST := 0.75
 const FAR_MARK := 0.12
-const TYRE_POINTS := 14
+const TYRE_POINTS := 18
 const OPEN_POINTS := 18
 const ARCH_STEPS := 6
 ## Where a mark is seen from: [the axis it is projected along, the side it is put on
@@ -342,9 +342,12 @@ static func _cut(face: Array, edges: Array, finish: Array, out: Array) -> void:
 		var outside := [PackedVector3Array(), PackedVector3Array()]
 		for i in points.size():
 			var next := (i + 1) % points.size()
-			var side: Array = inside if over[i] >= 0.0 else outside
-			side[0].append(points[i])
-			side[1].append(normals[i])
+			if over[i] >= 0.0:
+				inside[0].append(points[i])
+				inside[1].append(normals[i])
+			if over[i] <= 0.0:  # (a point right on the edge is a corner of both)
+				outside[0].append(points[i])
+				outside[1].append(normals[i])
 			if (over[i] > 0.0 and over[next] < 0.0) or (over[i] < 0.0 and over[next] > 0.0):
 				var t := over[i] / (over[i] - over[next])
 				for half in [inside, outside]:
