@@ -209,7 +209,7 @@ func _spot(one: Node3D) -> Vector3:
 	for k in 40:
 		var at := you + Vector3.RIGHT.rotated(Vector3.UP, k * 2.4) * lerpf(FROM.x, FROM.y, fposmod(k * 0.618, 1.0))
 		var y: float = one._footing(at)
-		if not is_nan(y) and absf(y - you.y) < 3.0 and not Around.in_view(world, Vector3(at.x, y + 1.0, at.z), 90.0):
+		if not is_nan(y) and absf(y - you.y) < 3.0 and not Around.in_view(world, Vector3(at.x, y + 1.0, at.z), 90.0) and Around.open_sky(world, Vector3(at.x, y, at.z)):
 			return Vector3(at.x, y, at.z)
 	return Vector3.INF
 
