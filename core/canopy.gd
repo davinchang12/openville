@@ -25,13 +25,19 @@ var _paint := ShaderMaterial.new()
 
 func _init() -> void:
 	name = "Canopy"
-	if _made == null:
-		_made = _make()
-	mesh = _made
+	mesh = made()
 	_paint.shader = _cloth
 	material_override = _paint
 	extra_cull_margin = 3.0
 	visibility_range_end = 900.0
+
+
+## The one shape all of them share: asked for ahead of time, opening one takes no longer
+## than anything else.
+static func made() -> Mesh:
+	if _made == null:
+		_made = _make()
+	return _made
 
 
 ## filled: 0 streaming out, 1 open. Each toggle 0 to 1. folded: 0 flying, 1 stalled.

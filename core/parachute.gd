@@ -60,6 +60,8 @@ const SEEN_FROM := 12.5
 var packed := false:
 	set(value):
 		packed = value
+		if packed:
+			Canopy.made()
 		_show_pack()
 ## "", "fall" or "canopy".
 var state := &""
