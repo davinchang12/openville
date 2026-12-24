@@ -228,6 +228,10 @@ A bigger city has a `city.plan` in place of `blocks_x` and `blocks_z`. It is bui
 - `names`: for a kind of building, the names it takes in turn. `names.others` gives the second, third and later shop of a name other names, so that a mission's `{"shop": "LAUNDROMAT"}` is one place: a new name in `shop_names` that the story uses needs a line there.
 - `landmarks`: `name`, `role` and `block`. Some have a `kind` (`bay`: doors a car fits through; `showroom`).
 
+`world.harbour` says where the boats one may take lie: `berths`, each with a `vehicle` and either a marina's `block` with a `pontoon` (and `side`, 1 or -1), a quay's `block` with `along` (0 to 1), or `pier` (meters back from its end). `fuel` is a pontoon with a pump, `lab` the berth of the submarine, `dive_shop` where on the pier it stands.
+
+`world.sea_sites` is what lies on the sea floor: a `site`, `at` (`[x, z]`) and a `yaw` in degrees. A site is a file in `content/base/sites/` (or the region's own `sites/`): a `model` like a vehicle's, `sinks` (meters of it in the sand), `solid` (boxes `[middle, size, turn]` one cannot swim through) and `relics` (`[item, x, y, z]`). A relic is an item with the tag `relic`: its `economy.price` is what the dive shop pays.
+
 In towns, `world.settlements.people` says the same as a district's `people`, for a `town` and a `village`.
 
 `city.home` (optional) gives the player a home: `block` (`[x, z]`, which block of the grid: the first shophouse there that is not on a corner, a landmark or a walk-in shop becomes it), `bed` and `wardrobe` (item ids with the `sleep` and `wardrobe` tags). The ground floor is a garage behind a rolling shutter that rises when the player comes near, and a room with the bed and the wardrobe. Without it the region has no home.
