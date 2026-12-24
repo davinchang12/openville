@@ -76,6 +76,8 @@ func _models(t: Node) -> void:
 		var painted := Content.build_model(def["model"], "yellow")
 		var other := (Time.get_ticks_usec() - clock) / 1000.0
 		painted.free()
+		var middles := model.get_children().filter(func(n: Node) -> bool: return n is GeometryInstance3D).map(func(n: GeometryInstance3D) -> Vector3: return n.custom_aabb.get_center())
+		t.check(not model.has_method("sit") or middles.all(func(at: Vector3) -> bool: return at == middles[0]), "%s changes for its simpler self all at once, not wheels first" % id)
 		var close := _drawn(model, 5.0)
 		var afar := _drawn(model, 100.0)
 		# (One more go for a second kind of wheel: a wider one behind, a bus's in pairs.)

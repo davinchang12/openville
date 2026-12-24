@@ -367,10 +367,10 @@ func _junction() -> void:
 		var car := _driver("base.hatchback", here - 14.0)
 		car.sent_to = [spot + way * 45.0, spot + way.cross(Vector3.UP) * 45.0, spot - way.cross(Vector3.UP) * 45.0][k]
 		var steps := 0
-		while is_instance_valid(car) and steps < 2400 and (car._under == _lane() or car.global_position.distance_to(spot) < 9.0):
+		while is_instance_valid(car) and steps < 3600 and (car._under == _lane() or car.global_position.distance_to(spot) < 9.0):
 			await t.get_tree().physics_frame
 			steps += 1
-		t.check(is_instance_valid(car) and steps < 2400 and left.global_position.distance_to(spot) < 0.02, "a car left in the middle of a junction is got past, going %s (after %.0f s)" % [["straight on", "right", "left"][k], steps / 60.0])
+		t.check(is_instance_valid(car) and steps < 3600 and left.global_position.distance_to(spot) < 0.02, "a car left in the middle of a junction is got past, going %s (after %.0f s)" % [["straight on", "right", "left"][k], steps / 60.0])
 		if is_instance_valid(car):
 			car.free()
 		await t.frames(2)

@@ -198,6 +198,7 @@ func _vehicles() -> void:
 	await _shot("vehicles_cars", here + Vector3(-1, 3.0, -11.5), here + Vector3(0, 0.3, 0), 74)
 	await _shot("vehicles_cars_back", here + Vector3(1, 3.0, 11.5), here + Vector3(0, 0.3, 0), 74)
 	await _shot("vehicles_large", here + Vector3(-1, 4.4, 10), here + Vector3(0, 0.8, 24), 74)
+	await _shot("vehicles_afar", here + Vector3(-1, 4.4, -18), here + Vector3(0, 0.8, 12), 40)
 	await _shot("vehicles_two_wheels", here + Vector3(-41.5, 1.5, -4.2), here + Vector3(-40, 0.6, 0), 48)
 	for i in cars.size():
 		if i > 0 and rows[0][i]:

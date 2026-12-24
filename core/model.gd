@@ -40,7 +40,9 @@ var _was := Transform3D()
 var _moved := true
 
 
-## recipe: what Content worked out for this definition (see `_recipe` there).
+## recipe: what Content worked out for this definition (see `_recipe` there). Everything
+## drawn has the bounds of the whole: how far off something is, is measured to the middle
+## of its bounds, and a car whose wheels were nearer than its body lost one before the other.
 func setup(recipe: Dictionary) -> void:
 	name = "Model"
 	set_meta("aabb", recipe["bounds"])
@@ -52,6 +54,7 @@ func setup(recipe: Dictionary) -> void:
 		instance.material_override = drawn["material"]
 		instance.visibility_range_begin = drawn["from"]
 		instance.visibility_range_end = drawn["to"]
+		instance.custom_aabb = recipe["bounds"]
 		add_child(instance)
 		match drawn["what"]:
 			"brakes":
@@ -71,6 +74,7 @@ func setup(recipe: Dictionary) -> void:
 		instance.multimesh = several
 		instance.material_override = kind["material"]
 		instance.visibility_range_end = kind["to"]
+		instance.custom_aabb = recipe["bounds"]
 		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # (lost in the body's)
 		add_child(instance)
 		for center in kind["centers"]:

@@ -3870,10 +3870,15 @@ func _run() -> void:
 	await frames(5)
 
 	print("== Traffic & minimap ==")
-	# (Nor is a car that a crash above took out of the traffic left in one of the lanes.)
+	# (Nor is a car that a crash above took out of the traffic left in one of the lanes, or
+	# one of the town's that a check drove there and walked away from.)
 	for car in get_tree().get_nodes_in_group("vehicle"):
 		if car.left_behind:
 			car.free()
+		elif car.driver == null and not car.water:
+			car.global_transform = car.home
+			car.speed = 0.0
+			car.velocity = Vector3.ZERO
 	# The sections above cleared cars out of their way and took one. The street refills at
 	# one car every few seconds: wait for that, not for however many happened to be missing.
 	var refill := 0
