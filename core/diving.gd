@@ -206,6 +206,7 @@ func _process(_delta: float) -> void:
 	var now: bool = deep > 0.0 and _world.water.over_ground(camera.global_position.x, camera.global_position.z) > 0.2
 	if now != under:
 		under = now
+		_world.weather.under_water = now
 		_dip()
 	if not under:
 		return

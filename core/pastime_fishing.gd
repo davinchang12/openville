@@ -61,8 +61,8 @@ func build() -> void:
 			ring.append(Vector3(cos(TAU * k / 18.0) * level[1], sin(TAU * k / 18.0) * level[1], level[0]))
 		rings.append(ring)
 	batch.put(Shapes.loft(rings, true, false), Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3(-0.75, 0, 0.25)), Color("2c7da0"), "plastic")
-	batch.put(Shapes.rounded_box(Vector3(0.42, 0.2, 0.24), 0.04), Transform3D(Basis(Vector3.UP, 0.4), Vector3(-1.15, 0.1, 0.45)), Color("c8553d"), "plastic")
-	batch.put(Shapes.rounded_box(Vector3(0.12, 0.025, 0.03), 0.01), Transform3D(Basis(Vector3.UP, 0.4), Vector3(-1.15, 0.215, 0.45)), Color("26282b"), "plastic")
+	batch.put(Shapes.rounded_box(Vector3(0.42, 0.2, 0.24), 0.04), Transform3D(Basis(Vector3.UP, 0.4), Vector3(-0.8, 0.1, 0.78)), Color("c8553d"), "plastic")
+	batch.put(Shapes.rounded_box(Vector3(0.12, 0.025, 0.03), 0.01), Transform3D(Basis(Vector3.UP, 0.4), Vector3(-0.8, 0.215, 0.78)), Color("26282b"), "plastic")
 	batch.put(Shapes.rounded_box(Vector3(0.4, 0.03, 0.34), 0.014), Transform3D(Basis.IDENTITY, Vector3(2.2, 0.42, 0.5)), Color("3f6b4f"), "cloth")
 	for side: float in [-1.0, 1.0]:
 		bar(batch, Vector3(2.2 - 0.17 * side, 0.42, 0.36), Vector3(2.2 + 0.17 * side, 0.0, 0.36), 0.022, Color("8f969b"))

@@ -95,7 +95,8 @@ static func _arc(half_wide: float, high: float, z: float) -> PackedVector3Array:
 ## A hangar, open towards -Z: a shell of curved sheets on ribs, a wall with windows at its
 ## back, its sliding doors pushed aside, lamps under its roof. `at`: the middle of its floor.
 static func hangar(yard: Yard, at: Vector3, wide: float, high: float, long: float, color: Color) -> void:
-	var here := Transform3D(Basis.IDENTITY, at)
+	# (Its curves close along the ground: a little under it, or the two floors would flicker.)
+	var here := Transform3D(Basis.IDENTITY, at + Vector3.DOWN * 0.15)
 	var half := wide * 0.5
 	var front := -long * 0.5
 	var outside: Array[PackedVector3Array] = [_arc(half, high, front), _arc(half, high, -front)]

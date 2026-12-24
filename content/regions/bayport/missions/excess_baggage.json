@@ -211,7 +211,6 @@
 		{
 			"do": "lose_police",
 			"if": "way_in=gate",
-			"checkpoint": true,
 			"task": {"en": "Far enough. Now lose them.", "id": "Sudah cukup jauh. Sekarang lepaskan mereka."}
 		},
 		{

@@ -277,13 +277,24 @@ class LosePolice extends Act:
 ## Whoever comes after you by car (core/hunters.gd): get away from them, or see to it that
 ## they drive no more. "cars": how many; "vehicle", "gang": what in, and whose.
 class ShakeOff extends Act:
+	## With no road near for them to come by, or all of them in sight, it is tried again this
+	## often (s), as you drive on, and after so long they have not found you.
+	const TRIES_EVERY := 1.0
+	const GIVES_UP := 40.0
 	var hunt: RefCounted
+	var _tried := 0.0
 
 	func start() -> void:
 		hunt = run.world.get_node("Hunters").send(def.get("gang", ""), int(def.get("cars", 1)), def.get("vehicle", ""))
 
-	func tick(_delta: float) -> bool:
-		return hunt == null or hunt.over
+	func tick(delta: float) -> bool:
+		if hunt:
+			return hunt.over
+		var before := floori(_tried / TRIES_EVERY)
+		_tried += delta
+		if floori(_tried / TRIES_EVERY) > before:
+			start()
+		return _tried > GIVES_UP
 
 	func finish() -> void:
 		if hunt and not hunt.over:

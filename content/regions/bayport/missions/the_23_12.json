@@ -17,7 +17,7 @@
 		"agnes": {"who": "bayport.agnes", "at": {"shop": "BAKERY", "offset": [-1.0, 0, 0.4], "turn": 15}, "later": true}
 	},
 	"cars": {
-		"sedan": {"vehicle": "base.sedan", "at": {"town": "Saltmarsh", "road": true}, "paint": "wall_sand", "later": true}
+		"sedan": {"vehicle": "base.sedan", "at": {"town": "Saltmarsh", "offset": [-3, 0, 0], "road": true}, "paint": "wall_sand", "later": true}
 	},
 	"steps": [
 		{

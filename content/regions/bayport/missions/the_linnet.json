@@ -61,7 +61,7 @@
 		{
 			"do": "take",
 			"thing": "tin",
-			"at": {"site": "base.coaster", "offset": [4.6, 0.1, 5.0]},
+			"at": {"site": "base.coaster", "offset": [5.0, 0.02, 0.6], "turn": 25},
 			"checkpoint": true,
 			"model": {
 				"parts": [

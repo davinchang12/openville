@@ -91,7 +91,7 @@ func _least(target: Node3D, from: Vector3, beside: Vector3, along: Vector3, back
 	var going: Vector3 = target.moving() if target.has_method("moving") else target.get("velocity")
 	var others: Array[Node3D] = []
 	for body: Variant in _near:
-		if not is_instance_valid(body) or not body.is_visible_in_tree():
+		if not is_instance_valid(body) or not body.is_inside_tree() or not body.is_visible_in_tree():
 			continue
 		if body.hull.has_point(body.global_transform.affine_inverse() * from):
 			going = body.moving()  # (you are in it, or on its bed)

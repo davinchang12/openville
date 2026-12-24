@@ -393,7 +393,7 @@ func _fail(run: Node, step: RefCounted, way: String, at: int) -> String:
 		"seen":
 			for who: String in run._cast:
 				if run.person(who) is Watchman:
-					run.person(who).sure = 1.0
+					run.person(who).sure = 1.5  # (forgetting it starts at once)
 		"wide":
 			step.hung = true
 			await _stand(step.goal() + Vector3(float(def.get("within", 0.0)) + 40.0, 0, 0))
@@ -469,6 +469,11 @@ func _satisfy(run: Node, step: RefCounted, picks: Array) -> void:
 		"lose_police":
 			_main.wanted.clear()
 		"shake_off":
+			for k in 60 * 8:
+				if step.hunt:
+					break
+				await _t.frames(1)
+			_t.check(step.hunt != null, "  somebody comes after you")
 			if step.hunt:
 				_main.get_node("Hunters").call_off(step.hunt)
 		"protect", "knock_out":
