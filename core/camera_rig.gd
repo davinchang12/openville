@@ -218,7 +218,7 @@ func _process(delta: float) -> void:
 	_camera.fov = lerpf(_camera.fov, fov, soon)
 	# High up nothing is close, and what lies flat on the ground far below (a runway on the
 	# grass) is told from it only by a depth that does not begin at the camera's nose.
-	var aloft: bool = target.high_up() if target.has_method("high_up") else not driving and target.seen_from > 0.0
+	var aloft: bool = target.high_up() if target.has_method("high_up") else true if target.get("seen_from") else false
 	_camera.near = 0.5 if aloft and not first else 0.05
 
 

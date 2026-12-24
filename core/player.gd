@@ -901,6 +901,7 @@ func _tumble(delta: float) -> void:
 ## Out of whatever else the body was busy with: a slide, a roll, a ladder, a dive.
 func _let_go() -> void:
 	_end_tuck()
+	busy = false  # (into a craft out of a fall, no step on foot comes to say so)
 	for mover in movers:
 		if mover.has_method("let_go"):
 			mover.let_go()
