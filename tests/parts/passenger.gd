@@ -152,8 +152,9 @@ func _at_the_platform() -> void:
 	t.check(waits > 0, "with others who wait for it (%d)" % waits)
 	var came := await _until(func() -> bool: return railway.bodies.has(0) and railway.bodies[0].speed > 3.0, 20.0)
 	var body: Node3D = railway.body_of(0)
-	var full: int = body.aboard()
 	var last := body.global_position
+	var from_you := last.distance_to(player.global_position)
+	t.check(from_you > 100.0 and body.aboard() == 0, "%.0f m off nobody could be seen in it, and nobody is (%d)" % [from_you, body.aboard()])
 	var opened := await _until(func() -> bool: return railway.open_at(0) == stop, 40.0)
 	t.check(came and opened and body.speed == 0.0, "it comes in, stops and opens its doors (%s, %s)" % [came, opened])
 	t.check(last.distance_to(body.global_position) > 5.0, "having come in from out along the line (%.0f m)" % last.distance_to(body.global_position))
@@ -166,7 +167,7 @@ func _at_the_platform() -> void:
 	t.check(step < 0.25 and gap < 0.35, "every door at the platform: a step of %.2f m over a gap of %.2f m" % [step, gap])
 	var fewest: int = body.aboard()
 	var on_board := await _until(func() -> bool: return body.aboard() >= fewest + mini(waits, 2), 12.0)
-	t.check(on_board, "some get off, and those who waited get on (%d aboard, then %d, then %d)" % [full, fewest, body.aboard()])
+	t.check(on_board and fewest > 0, "there are people on the seats of the one that stands here, and those who waited get on (%d aboard, then %d)" % [fewest, body.aboard()])
 
 
 func _aboard() -> void:
