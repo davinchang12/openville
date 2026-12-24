@@ -156,6 +156,7 @@ func _herd(id: String, at: Vector3, count := 1) -> Array:
 	var out: Array = _wild.bring(id, Vector3(at.x, _wild.ground(at.x, at.z), at.z), count)
 	for one: Node3D in out:
 		one.kept = true
+		one._dice.seed = 8  # (the same whims in every run: theirs hang on the number of the node)
 	return out
 
 
@@ -259,9 +260,10 @@ func _each_other() -> void:
 	var rabbit: Node3D = _herd("base.rabbit", _field + Vector3(28, 0, 0))[0]
 	var fox: Node3D = _wild.bring("base.fox", rabbit.global_position + Vector3(0, 0, 38), 1)[0]
 	fox.kept = true
+	fox._dice.seed = 8
 	Engine.time_scale = 4.0
 	var after: bool = await _until(func() -> bool: return fox.state == &"stalk", 60.0)
-	_t.check(after, "a fox goes after a rabbit (%s)" % fox.state)
+	_t.check(after, "a fox goes after a rabbit (%s, %.0f m from it, and it %s)" % [fox.state, fox.global_position.distance_to(rabbit.global_position), rabbit.state])
 	# (From close by: if the walk there takes it too long it gives up, and the two of them stand.)
 	var near := rabbit.global_position + Vector3(0, 0, 16)
 	fox.global_position = Vector3(near.x, _wild.ground(near.x, near.z), near.z)
@@ -437,6 +439,8 @@ func _by_rifle() -> void:
 	_wild.process_mode = Node.PROCESS_MODE_DISABLED
 	var spot := _field + Vector3(24, 0, 0)
 	var deer: Node3D = _herd("base.deer", spot)[0]
+	deer._heading = 0.0  # (side on: facing away, it has its body between you and its head)
+	deer.rotation.y = 0.0
 	_crimes.clear()
 	var from: Vector3 = _player.global_position + Vector3.UP * 1.6
 	var hit := _shoot(deer, from, deer.body.mouth().lerp(deer.body.place(deer.body.shape.bone(&"head"), deer.body.shape.at[deer.body.shape.bone(&"head")]), 0.5), 40.0)
