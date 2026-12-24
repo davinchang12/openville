@@ -13,7 +13,7 @@ extends Node
 ## - Its look (core/shader_warmth.gd), where the graphics card is given its programs one by
 ##   one as they are first drawn with (the Compatibility renderer): only while a menu is
 ##   open, since nothing can be done about how long one takes.
-## - The big letters said over the game (core/letters_ready.gd), a few a picture.
+## - The letters of what is said over the game (core/letters_ready.gd), a few a picture.
 
 const ShaderWarmth := preload("res://core/shader_warmth.gd")
 const LettersReady := preload("res://core/letters_ready.gd")
