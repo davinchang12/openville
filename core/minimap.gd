@@ -240,7 +240,7 @@ func signs() -> Array[Dictionary]:
 		out.append({"sign": &"person" if target.is_in_group("npc") else &"goal", "at": target.global_position, "pin": &"goal_far"})
 	for event in get_tree().get_nodes_in_group("event_mark"):  # (core/random_events.gd)
 		out.append({"sign": StringName("event_" + String(event.get_meta(&"mark"))), "at": event.global_position, "pin": &""})
-	for name_: String in ["missions", "businesses"]:  # (who has work for you, and what is yours)
+	for name_: String in ["missions", "races", "businesses"]:  # (who has work for you, where there is something on, and what is yours)
 		if world.systems.has(name_):
 			out.append_array(world.systems[name_].signs())
 	if world.route.waypoint != Vector3.INF:

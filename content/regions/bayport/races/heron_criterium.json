@@ -1,0 +1,24 @@
+{
+	"id": "bayport.heron_criterium",
+	"name": {"en": "Heron Beach Criterium", "id": "Kriterium Heron Beach"},
+	"about": {"en": "A lap of the seafront by your own strength. Drinks at the gates.", "id": "Satu putaran tepi laut dengan tenaga sendiri. Ada minum di tiap gerbang."},
+	"order": 8,
+	"hours": [6, 12],
+	"fee": 20,
+	"prize": 260,
+	"lends": "base.bicycle",
+	"loop": true,
+	"start": {"node": [3, -6], "road": true},
+	"legs": [
+		{"by": "bicycle", "way": "streets", "through": [{"node": [3, -6]}, {"node": [3, 5]}, {"node": [2, 5]}, {"node": [2, -6]}]}
+	],
+	"rivals": [
+		{"name": "Marisol", "nerve": 0.93, "look": {"shirt": "wall_pink", "pants": "white", "skin": "skin_tan"}, "vehicle": "base.bicycle", "paint": "awning_red"},
+		{"name": "Osei", "nerve": 0.9, "look": {"shirt": "yellow", "pants": "navy", "skin": "skin_dark"}, "vehicle": "base.bicycle", "paint": "navy"},
+		{"name": "Junie", "nerve": 0.87, "look": {"shirt": "wall_salmon", "pants": "navy", "skin": "skin_medium"}, "vehicle": "base.bicycle", "paint": "teal_dark"},
+		{"name": "Corbin", "nerve": 0.83, "look": {"shirt": "white", "pants": "navy", "skin": "skin_light"}, "vehicle": "base.bicycle", "paint": "white"},
+		{"name": "Wren", "nerve": 0.79, "look": {"shirt": "wall_sky", "pants": "denim", "skin": "skin_light"}, "vehicle": "base.bicycle", "paint": "mustard"}
+	],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

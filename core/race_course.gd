@@ -1,0 +1,323 @@
+extends RefCounted
+## The line a race is run along, made out of the places its course goes through
+## (content/regions/<region>/races/): by the lanes from corner to corner, over open country
+## or open water round whatever cannot be crossed, or straight from one place to the next.
+## Everything about it is asked in metres from the start: where the line is, which way it
+## goes, where its gates stand, and how fast a bend can be taken.
+##
+## A leg is a stretch done one way ("by"): most courses have one, a triathlon three.
+
+const Places := preload("res://core/places.gd")
+
+## Points of the line are this far apart (m, or a little less, so that they come out even).
+const STEP := 5.0
+## From one gate to the next (m), by what the leg is done by.
+const GATES := {"car": 150.0, "motorbike": 150.0, "bicycle": 160.0, "boat": 120.0, "foot": 90.0, "swim": 28.0}
+## How often the line is drawn smooth: a street's corner is cut as a driver cuts it, a way
+## over open country has none.
+const SMOOTH := {"streets": 3, "country": 12, "water": 14, "straight": 3}
+## The squares open country is looked at in (m), what of it can be crossed, and what going
+## up or down costs on the way (in flat metres, for each metre in a hundred).
+const SQUARE := 24.0
+const ROOM := 150.0
+const STEEPEST := 0.42
+const SLOPE_COSTS := 9.0
+const DRY := 1.2
+const DEEP := 2.2
+## How far to the left and to the right of the line there is room for someone passing (m).
+## In a street the line keeps to its own side, and the other side is there too.
+const ROADSIDE := Vector2(-6.2, 1.6)
+const WIDTHS := {"country": Vector2(-7.0, 7.0), "water": Vector2(-13.0, 13.0), "straight": Vector2(-2.4, 2.4)}
+
+var line := PackedVector3Array()
+## The metres between two points of the line, and along all of it (once round).
+var step := STEP
+var length := 0.0
+var laps := 1
+## Its end is its start.
+var closed := false
+## [{by, way, from, to, room}], metres along; room: see WIDTHS.
+var legs: Array[Dictionary] = []
+## Metres along of each gate of one lap; the last is the end of it.
+var gates := PackedFloat32Array()
+
+
+## False: one of its places is not there, or there is no way between them.
+func lay(world: Node, def: Dictionary) -> bool:
+	laps = int(def.get("laps", 1))
+	closed = laps > 1 or bool(def.get("loop", false))
+	var raw := PackedVector3Array()
+	var far := 0.0
+	for leg: Dictionary in def["legs"]:
+		var stops := PackedVector3Array()
+		for where: Dictionary in leg["through"]:
+			var at := Places.find(world, where)
+			if not Places.known(at):
+				return false
+			stops.append(at.origin)
+		if closed:
+			stops.append(stops[0])
+		var way := String(leg["way"])
+		var part := _way(world, way, stops)
+		if part.size() < 2:
+			return false
+		part = _smooth(_even(part, STEP), int(SMOOTH[way]))
+		if leg.has("metres"):
+			part = _cut(part, float(leg["metres"]))
+		var starts := far
+		if not raw.is_empty():
+			far += raw[raw.size() - 1].distance_to(part[0])
+		for k in range(1, part.size()):
+			far += part[k - 1].distance_to(part[k])
+		raw.append_array(part)
+		legs.append({"by": String(leg["by"]), "way": way, "from": starts, "to": far,
+				"room": WIDTHS[way] if WIDTHS.has(way) else ROADSIDE if world._driving_side() > 0.0 else Vector2(-ROADSIDE.y, -ROADSIDE.x)})
+	line = _even(raw, STEP)
+	step = far / (line.size() - 1)
+	length = far
+	for leg in legs:
+		var long: float = leg["to"] - leg["from"]
+		var count := maxi(roundi(long / float(GATES[leg["by"]])), 2)
+		for k in count:
+			gates.append(leg["from"] + long * (k + 1) / count)
+	return true
+
+
+## The whole way, laps and all (m).
+func total() -> float:
+	return length * laps
+
+
+func leg_at(metres: float) -> Dictionary:
+	var m := fposmod(metres, length) if closed else metres
+	for leg in legs:
+		if m < leg["to"]:
+			return leg
+	return legs[legs.size() - 1]
+
+
+# --- Asked in metres ----------------------------------------------------------------------
+
+func at(metres: float) -> Vector3:
+	var k := (fposmod(metres, length) if closed else clampf(metres, 0.0, length)) / step
+	var i := mini(int(k), line.size() - 2)
+	return line[i].lerp(line[i + 1], k - i)
+
+
+## Which way it goes there, along the ground.
+func ahead(metres: float) -> Vector3:
+	var m := metres if closed else clampf(metres, 0.0, length)
+	var way := at(m + STEP * 0.6) - at(m - STEP * 0.6)
+	way.y = 0.0
+	return way.normalized()
+
+
+## So far to the right of the line.
+func beside(metres: float, aside: float) -> Vector3:
+	var way := ahead(metres)
+	return at(metres) + Vector3(-way.z, 0.0, way.x) * aside
+
+
+## Standing on the line, facing along it.
+func place(metres: float, aside := 0.0) -> Transform3D:
+	var way := ahead(metres)
+	return Transform3D(Basis(Vector3.UP, atan2(-way.x, -way.z)), beside(metres, aside))
+
+
+## How far along someone is who was at `last` a moment ago: the nearest point of the line no
+## further than `reach` from there.
+func along(spot: Vector3, last: float, reach: float) -> float:
+	var best := last
+	var least := INF
+	var m := last - reach if closed else maxf(last - reach, 0.0)
+	while m <= last + reach:
+		var there := at(m)
+		var gap := Vector2(there.x - spot.x, there.z - spot.z).length_squared()
+		if gap < least:
+			least = gap
+			best = m
+		m += step
+	var here := at(best)
+	return best + clampf(ahead(best).dot(Vector3(spot.x - here.x, 0.0, spot.z - here.z)), -step, step)
+
+
+## How far to the side of the line a spot is that is so far along it (+: right).
+func off(spot: Vector3, metres: float) -> float:
+	var way := ahead(metres)
+	var here := at(metres)
+	return (spot.x - here.x) * -way.z + (spot.z - here.z) * way.x
+
+
+## How fast each point of the line can be passed by something that holds on by so much
+## sideways (m/s²), turns no faster than so much (rad/s), brakes so hard and goes no faster
+## than `top`: slow enough in each bend, and braking for it in time.
+func paces(holds: float, turns: float, brakes: float, top: float) -> PackedFloat32Array:
+	var count := line.size()
+	var out := PackedFloat32Array()
+	out.resize(count)
+	for k in count:
+		var before := _point(k) - _point(k - 2)
+		var after := _point(k + 2) - _point(k)
+		var bend := absf(Vector2(before.x, before.z).angle_to(Vector2(after.x, after.z))) / (step * 2.0)
+		out[k] = top if bend < 0.0005 else minf(top, minf(sqrt(holds / bend), turns / bend))
+	for again in (2 if closed else 1):
+		for k in range(count - 2, -1, -1):
+			out[k] = minf(out[k], sqrt(out[k + 1] * out[k + 1] + 2.0 * brakes * step))
+		if closed:
+			out[count - 1] = out[0]
+	return out
+
+
+func pace_at(pace: PackedFloat32Array, metres: float) -> float:
+	var k := (fposmod(metres, length) if closed else clampf(metres, 0.0, length)) / step
+	var i := mini(int(k), line.size() - 2)
+	return lerpf(pace[i], pace[i + 1], k - i)
+
+
+func _point(k: int) -> Vector3:
+	return line[posmod(k, line.size() - 1) if closed else clampi(k, 0, line.size() - 1)]
+
+
+# --- Laying it ------------------------------------------------------------------------------
+
+func _way(world: Node, how: String, stops: PackedVector3Array) -> PackedVector3Array:
+	match how:
+		"streets":
+			return _by_lanes(world.lanes, stops)
+		"country", "water":
+			return _across(world.world_gen, stops, how == "water")
+	return stops
+
+
+## By the lanes, from corner to corner, never straight back the way it came.
+func _by_lanes(lanes: RefCounted, stops: PackedVector3Array) -> PackedVector3Array:
+	var map := AStar3D.new()
+	map.reserve_space(lanes.junctions.size())
+	for k in lanes.junctions.size():
+		map.add_point(k, lanes.junctions[k])
+	for lane in lanes.from.size():
+		map.connect_points(lanes.from[lane], lanes.to[lane], false)
+	var way := PackedInt64Array([map.get_closest_point(stops[0])])
+	for k in range(1, stops.size()):
+		var goal := map.get_closest_point(stops[k])
+		var back := way[way.size() - 2] if way.size() > 1 else -1
+		if back >= 0 and back != goal:
+			map.set_point_disabled(back)
+		var part := map.get_id_path(way[way.size() - 1], goal)
+		if back >= 0:
+			map.set_point_disabled(back, false)
+		if part.size() < 2:
+			return PackedVector3Array()
+		way.append_array(part.slice(1))
+	var out := PackedVector3Array()
+	var before := -1
+	for k in range(1, way.size()):
+		var lane: int = lanes.between(way[k - 1], way[k])
+		if before >= 0:
+			out.append_array(lanes.turn(before, lane))
+		out.append_array(lanes.lines[lane])
+		before = lane
+	if closed:
+		out.append_array(lanes.turn(before, lanes.between(way[0], way[1])))
+	return out
+
+
+## Over open country, or over open water: round what is too steep or too wet for the one and
+## too shallow for the other, round the city, the villages and the yards.
+func _across(gen: RefCounted, stops: PackedVector3Array, afloat: bool) -> PackedVector3Array:
+	var box := Rect2(stops[0].x, stops[0].z, 0, 0)
+	for stop in stops:
+		box = box.expand(Vector2(stop.x, stop.z))
+	box = box.grow(ROOM)
+	var grid := AStarGrid2D.new()
+	grid.region = Rect2i(Vector2i((box.position / SQUARE).floor()), Vector2i((box.size / SQUARE).ceil()) + Vector2i.ONE)
+	grid.cell_size = Vector2.ONE * SQUARE
+	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	grid.update()
+	var wide := grid.region.size.x
+	var heights := PackedFloat32Array()
+	for j in grid.region.size.y:
+		for i in wide:
+			var p := Vector2(grid.region.position + Vector2i(i, j)) * SQUARE
+			heights.append(gen.height(p.x, p.y))
+	for j in grid.region.size.y:
+		for i in wide:
+			var cell := grid.region.position + Vector2i(i, j)
+			var h := heights[j * wide + i]
+			if afloat:
+				grid.set_point_solid(cell, h > gen.sea_level - DEEP)
+				continue
+			var slope := maxf(absf(h - heights[j * wide + mini(i + 1, wide - 1)]), absf(h - heights[mini(j + 1, grid.region.size.y - 1) * wide + i])) / SQUARE
+			grid.set_point_weight_scale(cell, 1.0 + slope * SLOPE_COSTS)
+			grid.set_point_solid(cell, h < gen.sea_level + DRY or slope > STEEPEST or _built_on(gen, Vector2(cell) * SQUARE))
+	var out := PackedVector3Array()
+	for k in range(1, stops.size()):
+		var a := _free(grid, stops[k - 1])
+		var b := _free(grid, stops[k])
+		if a == Vector2i.MAX or b == Vector2i.MAX:
+			return PackedVector3Array()
+		for p in grid.get_point_path(a, b):
+			if out.is_empty() or Vector2(out[out.size() - 1].x, out[out.size() - 1].z) != p:
+				out.append(Vector3(p.x, gen.sea_level if afloat else gen.height(p.x, p.y), p.y))
+	return out
+
+
+func _built_on(gen: RefCounted, p: Vector2) -> bool:
+	if gen.in_city(p.x, p.y):
+		return true
+	if gen.roads == null:
+		return false
+	for one: Dictionary in gen.roads.settlements:
+		if p.distance_to(one["center"]) < float(one["radius"]) + 10.0:
+			return true
+	return gen.roads.on_yard(p.x, p.y, 12.0)
+
+
+## The square a place is in, or the nearest that can be crossed.
+func _free(grid: AStarGrid2D, spot: Vector3) -> Vector2i:
+	var here := Vector2i(roundi(spot.x / SQUARE), roundi(spot.z / SQUARE))
+	for reach in 9:
+		for x in range(-reach, reach + 1):
+			for z in range(-reach, reach + 1):
+				var cell := here + Vector2i(x, z)
+				if maxi(absi(x), absi(z)) == reach and grid.is_in_boundsv(cell) and not grid.is_point_solid(cell):
+					return cell
+	return Vector2i.MAX
+
+
+## The same line with its points as good as `apart` from each other, first and last kept.
+static func _even(points: PackedVector3Array, apart: float) -> PackedVector3Array:
+	var long := 0.0
+	for k in range(1, points.size()):
+		long += points[k - 1].distance_to(points[k])
+	var count := maxi(ceili(long / apart), 1)
+	var each := long / count
+	var out := PackedVector3Array([points[0]])
+	var passed := 0.0
+	for k in range(1, points.size()):
+		var piece := points[k - 1].distance_to(points[k])
+		while out.size() < count and passed + piece >= each * out.size():
+			out.append(points[k - 1].lerp(points[k], (each * out.size() - passed) / piece))
+		passed += piece
+	out.append(points[points.size() - 1])
+	return out
+
+
+func _smooth(points: PackedVector3Array, times: int) -> PackedVector3Array:
+	var last := points.size() - 1
+	for pass_ in times:
+		var was := points.duplicate()
+		for k in range(0 if closed else 1, last):
+			points[k] = was[k] * 0.5 + (was[posmod(k - 1, last)] + was[k + 1]) * 0.25
+		if closed:
+			points[last] = points[0]
+	return points
+
+
+static func _cut(points: PackedVector3Array, metres: float) -> PackedVector3Array:
+	var far := 0.0
+	for k in range(1, points.size()):
+		far += points[k - 1].distance_to(points[k])
+		if far >= metres:
+			return points.slice(0, k + 1)
+	return points

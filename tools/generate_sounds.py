@@ -449,6 +449,59 @@ def swing() -> np.ndarray:
     return bandpass(own.standard_normal(len(time)), 350, 1900) * np.sin(np.pi * time / 0.28) ** 3
 
 
+def struck(seed: int, seconds: float, partials: list[tuple[float, float, float]], knock: float, low: float) -> np.ndarray:
+    """Something hard hit by something small: partials (frequency, how loud, how fast it is
+    gone) over the knock itself, a burst of noise under `low` hertz."""
+    dice = np.random.default_rng(seed)
+    time = t(seconds)
+    out = sum(a * np.sin(2 * np.pi * f * time) * np.exp(-time * fall) for f, a, fall in partials)
+    out = out + knock * lowpass(dice.standard_normal(len(time)), low) * np.exp(-time * 90) * 3
+    return out * np.minimum(1, time / 0.001)
+
+
+def swish() -> np.ndarray:
+    """A ball through a net."""
+    dice = np.random.default_rng(8202)
+    time = t(0.38)
+    return bandpass(dice.standard_normal(len(time)), 1800, 6500) * np.sin(np.pi * np.minimum(1, time / 0.34)) ** 2 * np.exp(-time * 4)
+
+
+def reel(seconds: float) -> np.ndarray:
+    """A fishing reel's ratchet, a loop."""
+    dice = np.random.default_rng(8203)
+    out = np.zeros(int(seconds * RATE))
+    tick = struck(8204, 0.03, [(2900, 0.6, 160), (4300, 0.3, 220)], 0.6, 5000)
+    for k in range(int(seconds * 22)):
+        start = int(k / 22 * RATE)
+        out[start:start + len(tick)] += (tick * dice.uniform(0.75, 1.0))[: len(out) - start]
+    return out
+
+
+def glint(seconds: float) -> np.ndarray:
+    """Something small that wants to be found: a few high notes that come and go, a loop."""
+    time = t(seconds)
+    out = np.zeros_like(time)
+    for k, freq in enumerate([1319, 1760, 2093]):
+        f = round(freq * seconds) / seconds
+        out += np.sin(2 * np.pi * f * time) * np.sin(np.pi * ((time / seconds + k / 3) % 1.0)) ** 6 * (0.9 - 0.2 * k)
+    return out
+
+
+def save_games() -> None:
+    """The races, the pastimes, the range and the things to find (core/races.gd and others)."""
+    save("game_count", note(659, 0.0, 0.3, 14, 0.3), 0.5)
+    save("game_go", note(1047, 0.0, 0.7, 6, 0.7), 0.55)
+    save("game_gate", marimba([880, 1319], 0.07, 0.4), 0.45)
+    save("dart", struck(8205, 0.22, [(210, 0.8, 40), (480, 0.4, 60)], 1.0, 1800), 0.6)
+    save("ball_bounce", struck(8206, 0.3, [(96, 1.0, 22), (190, 0.5, 34)], 0.6, 900), 0.7)
+    save("rim", struck(8207, 0.7, [(412, 0.7, 9), (905, 0.5, 11), (1630, 0.3, 14)], 0.4, 3000), 0.55)
+    save("swish", swish(), 0.45)
+    save("reel", reel(1.0), 0.4)
+    save("plate", struck(8208, 0.9, [(1240, 0.9, 6), (2790, 0.5, 8), (4310, 0.3, 11)], 0.3, 4000), 0.5)
+    save("club", struck(8209, 0.18, [(1450, 0.7, 60), (2600, 0.4, 80)], 1.0, 3500), 0.65)
+    save("glint", glint(3.0), 0.35)
+
+
 if __name__ == "__main__":
     save("engine_car", engine(42, 2.0, 0.2), 0.7)
     save("engine_scooter", engine(88, 1.0, 0.6), 0.6)
@@ -491,3 +544,4 @@ if __name__ == "__main__":
     save("gun_empty", click(8101, 0.09, [(0.0, 2300, 1.0)]), 0.45)
     save("gun_reload", click(8102, 0.62, [(0.0, 1500, 0.6), (0.05, 900, 0.5), (0.36, 1250, 0.9), (0.54, 2100, 0.8), (0.575, 1700, 1.0)]), 0.55)
     save("swing", swing(), 0.5)
+    save_games()

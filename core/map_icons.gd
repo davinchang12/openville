@@ -94,6 +94,15 @@ static func _draw(pen: Pen, sign_name: StringName) -> void:
 			pen.line([Vector2(-3.4, -5), Vector2(-3.4, 5)], 2.2, white)
 			pen.line([Vector2(3.4, -5), Vector2(3.4, 5)], 2.2, white)
 			pen.line([Vector2(-3.4, 0), Vector2(3.4, 0)], 2.2, white)
+		&"race":
+			# A chequered flag.
+			_disc(pen, Color("2b333a"))
+			pen.line([Vector2(-4.2, -5.2), Vector2(-4.2, 5.6)], 1.3, white)
+			for k in 12:
+				pen.box(Rect2(-3.6 + (k % 4) * 2.1, -5.2 + (k / 4) * 2.1, 2.1, 2.1), 0.05, white if (k + k / 4) % 2 == 0 else Color("2b333a"))
+		&"rival":
+			pen.disc(Vector2.ZERO, 5.4, Color("10202b"))
+			pen.disc(Vector2.ZERO, 4.0, Color("ff7a4d"))
 		&"parcel":
 			_disc(pen, Color("b98652"))
 			_parcel(pen, white, Color("b98652"))

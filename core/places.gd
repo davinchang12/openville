@@ -13,11 +13,16 @@ extends RefCounted
 ##   {"who": "teo"}, {"car": "van"}      wherever they are now (in a mission)
 ##   {"at": [x, z]}              as it says, for tests
 ##
+## or a part of the land by its own name (core/town_places.gd): a corner of the streets, a
+## stretch of the shore, a side of a village.
+##
 ## and with any of them "offset": [right, up, out] in metres, as you see it standing with
 ## your back to it ("out": towards the street), "turn": degrees, and "road": true for the
 ## nearest side of a road, facing the way its cars go.
 ##
 ## What comes back stands on the ground there and faces out (-Z), or away from the thing.
+
+const TownPlaces := preload("res://core/town_places.gd")
 
 const NOWHERE := Transform3D(Basis.IDENTITY, Vector3.INF)
 ## How far to the side of its lane a car stands at the kerb (m).
@@ -87,7 +92,7 @@ static func _named(world: Node, where: Dictionary, run: Node) -> Transform3D:
 		return Transform3D(Basis(Vector3.UP, car.global_rotation.y), car.global_position) if car else NOWHERE
 	if where.has("at"):
 		return _outward(world, Vector3(float(where["at"][0]), 0.0, float(where["at"][1])))
-	return NOWHERE
+	return TownPlaces.named(world, where)
 
 
 ## The pavement in front of a shop: the one you can walk into where there is one.

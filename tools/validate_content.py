@@ -9,6 +9,7 @@ import re
 import sys
 from pathlib import Path
 
+import validate_games
 import validate_people
 from validate_story import Story, check_strings
 
@@ -758,6 +759,7 @@ def main() -> int:
     check_strings(ROOT, load, err)
 
     people = validate_people.check(ROOT, load, err, vehicles, palette)
+    games = validate_games.check(ROOT, load, err, vehicles, palette)
 
     if errors:
         print(f"Found {len(errors)} problem(s):")
@@ -765,7 +767,7 @@ def main() -> int:
             print("  -", e)
         return 1
     print(f"Content OK: {len(items)} items, {len(vehicles)} vehicles, {len(weapons)} weapons, {len(region_dirs)} region(s), {len(palette)} colors, "
-          + ", ".join(f"{count} {kind}" for kind, count in (list(people.items()) + list(story.counts.items()))) + ".")
+          + ", ".join(f"{count} {kind}" for kind, count in (list(people.items()) + list(games.items()) + list(story.counts.items()))) + ".")
     return 0
 
 

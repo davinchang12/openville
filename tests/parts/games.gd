@@ -1,0 +1,260 @@
+extends RefCounted
+## What there is to win and to find, in the whole of Bayport: every race's course is laid
+## and driven to its end by those who race on it; a robot at the wheel, on the saddle, in a
+## boat and on foot wins some and loses some, by the same controls a player has; and what
+## came of it is there again after a load.
+
+const Racer := preload("res://core/racer.gd")
+const Races := preload("res://core/races.gd")
+const Places := preload("res://core/places.gd")
+
+const KEYS: Array[String] = ["move_forward", "move_back", "move_left", "move_right", "handbrake", "run", "jump", "attack"]
+
+var _t: Node
+var _main: Node
+var _races: Node
+
+
+func run(t: Node) -> void:
+	_t = t
+	_t.small_bayport(false)
+	_main = await t.world()
+	_main.weather.forced = "clear"
+	_races = _main.systems["races"]
+	GameState.money = 100000
+	_courses()
+	await _everyone_gets_home()
+	await _a_robot_races()
+	_let_go()
+
+
+func _let_go() -> void:
+	for key in KEYS:
+		Input.action_release(key)
+
+
+# --- Races ----------------------------------------------------------------------------------
+
+func _courses() -> void:
+	var all: Array = _races.all()
+	var ways := {}
+	_t.check(all.size() >= 8, "there are races to enter (%d)" % all.size())
+	for race: Dictionary in all:
+		var id := String(race["id"])
+		var start: Transform3D = _races.start_of(id)
+		var began := Time.get_ticks_msec()
+		var course: RefCounted = _races.course_of(id)
+		var took := Time.get_ticks_msec() - began
+		_t.check(course != null and Places.known(start), "%s can be laid" % id)
+		if course == null:
+			continue
+		for leg: Dictionary in course.legs:
+			ways[leg["by"]] = true
+		var wrong := 0
+		var steepest := 0.0
+		for k in range(1, course.line.size()):
+			var p: Vector3 = course.line[k]
+			var leg: Dictionary = course.leg_at(k * course.step)
+			var bed: float = _main.world_gen.height(p.x, p.z)
+			if leg["way"] == "water":
+				wrong += int(bed > _main.world_gen.sea_level - 1.0)
+			elif leg["way"] == "country":
+				wrong += int(bed < _main.world_gen.sea_level + 0.2)
+				steepest = maxf(steepest, absf(p.y - course.line[k - 1].y) / course.step)
+		var far := Places.flat(start.origin, course.at(0.0))
+		print("        %s: %d m, %d laps, %d gates, start %d m from the line, laid in %d ms" % [id, course.length, course.laps, course.gates.size(), far, took])
+		_t.check(wrong == 0 and steepest < 0.6, "%s keeps to where it can be done (%d points off, steepest %.2f)" % [id, wrong, steepest])
+		_t.check(course.total() > 300.0 and course.total() < 4200.0 and far < 160.0, "%s is a race and begins near its ring" % id)
+	_t.check(ways.size() == 6, "there is one for a car, a motorbike, a bicycle, a boat, and for your own feet and arms (%s)" % ", ".join(ways.keys()))
+
+
+## Those you race against come home on every course, and the bolder of them mostly first.
+## (Gone through step by step, with nobody near: how they drive with you among them is the
+## robot's to find out.)
+func _everyone_gets_home() -> void:
+	for race: Dictionary in _races.all():
+		var id := String(race["id"])
+		if not _races.begin(id):
+			_t.check(false, "%s begins" % id)
+			continue
+		await _t.frames(2)
+		var others: Array = _races.rivals.duplicate()
+		_races.set_physics_process(false)
+		_put(_races.course.at(0.0) + Vector3(-900.0, 0.0, 0.0))
+		await _t.frames(3)
+		var total: float = _races.course.total()
+		var home := {}
+		for one: Node3D in others:
+			one.set_physics_process(false)
+			one.going = true
+		var clock := 0.0
+		while home.size() < others.size() and clock < 600.0:
+			clock += 1.0 / 30.0
+			for one: Node3D in others:
+				one._physics_process(1.0 / 30.0)
+				if one.along >= total - 2.0 and not home.has(one):
+					home[one] = clock
+		var times: Array = home.values()
+		_t.check(home.size() == others.size(), "all %d of them finish %s (%s s)" % [others.size(), id, ", ".join(times.map(func(s: float) -> String: return "%d" % s))])
+		_races.set_physics_process(true)
+		_races._clear()
+		await _t.frames(2)
+
+
+func _put(at: Vector3) -> void:
+	var player: CharacterBody3D = _main.player
+	if player.vehicle:
+		player.exit_vehicle()
+	_main.terrain.build_near_now(at)
+	player.velocity = Vector3.ZERO
+	player.global_position = Vector3(at.x, Places.ground(_main, at) + 0.2, at.z)
+	_main.camera_rig.snap_to_target()
+
+
+func _a_robot_races() -> void:
+	# In the fastest car there is, by somebody who can drive: first.
+	var place := await _race("bayport.glasswater_loop", "base.supercar", 1.0)
+	_t.check(place == 1, "a race through the streets can be won (place %d)" % place)
+	_t.check(int(_races.records["bayport.glasswater_loop"]["place"]) == 1 and float(_races.records["bayport.glasswater_loop"]["best"]) > 40.0, "and the time is kept")
+	# Dawdling, last.
+	place = await _race("bayport.port_run", "base.hatchback", 0.55)
+	_t.check(place > 3, "and lost by whoever dawdles (place %d)" % place)
+	place = await _race("bayport.pier_regatta", "", 1.0)
+	_t.check(place >= 1 and place <= 3, "a boat gets round the buoys (place %d)" % place)
+	place = await _race("bayport.ashby_scramble", "base.motorbike", 1.0)
+	_t.check(place >= 1 and place <= 3, "a motorbike gets round the village (place %d)" % place)
+	place = await _race("bayport.promenade_dash", "", 1.0)
+	_t.check(place >= 1, "the promenade can be run (place %d)" % place)
+	place = await _race("bayport.heron_triathlon", "", 1.0)
+	_t.check(place >= 1, "swim, ride and run: the triathlon can be done (place %d)" % place)
+	# Out of it halfway.
+	_races.begin("bayport.port_run")
+	await _until_off()
+	_main.player.vehicle.health = 0.0
+	_main.player.vehicle.wrecked = true
+	await _t.frames(3)
+	_t.check(_races.state == Races.OVER and _races.goal() == Vector3.INF, "wrecked, you are out of it")
+	await _answer(1)
+	_races._clear()
+	var kept: Dictionary = _races.save()
+	_races.restore({})
+	_t.check(_races.records.is_empty(), "a new game has no records")
+	_races.restore(JSON.parse_string(JSON.stringify(kept)))
+	_t.check(int(_races.records["bayport.glasswater_loop"]["place"]) == 1 and _races.may_save(), "and what was won is won after a load")
+
+
+func _until_off() -> void:
+	for k in 600:
+		if _races.state == Races.RACING:
+			return
+		await _t.frames(1)
+
+
+## The card at the end, answered.
+func _answer(k: int) -> void:
+	var card: Control = _main.systems["missions"].card
+	for wait in 900:
+		if _races.state == Races.IDLE:
+			break
+		await _t.frames(1)
+	if card.asking():
+		card.pick(k)
+	await _t.frames(2)
+
+
+## One race by the robot, in this or in what is lent. Returns its place, 0 for none.
+func _race(id: String, vehicle: String, nerve: float) -> int:
+	var player: CharacterBody3D = _main.player
+	var start: Transform3D = _races.start_of(id)
+	_put(start.origin)
+	_main.wanted.clear()
+	GameState.heal(100.0)
+	GameState.restore_energy(100.0)
+	await _t.frames(3)
+	if vehicle != "":
+		var car: Node3D = _main.spawn_taken_vehicle(vehicle, start.origin + Vector3.UP * 0.2, start.basis.get_euler().y)
+		await _t.frames(2)
+		player.enter_vehicle(car)
+	if not _races.begin(id):
+		return 0
+	var came := [-1]
+	var over := func(_id: String, place: int) -> void: came[0] = place
+	_races.ended.connect(over)
+	_t.quickly()
+	var course: RefCounted = _races.course
+	var paces := {}
+	var steps := 0
+	var apart := 0.0
+	while came[0] < 0 and steps < 60 * 420:
+		steps += 1
+		_drive(course, paces, nerve)
+		for one: Node3D in _races.rivals:
+			if one is CharacterBody3D and not one._unseen():
+				apart = maxf(apart, absf(course.off(one.global_position, one.along)))
+		await _t.frames(1)
+	_t.quickly(false)
+	_let_go()
+	_races.ended.disconnect(over)
+	var behind := _races.rivals.map(func(one: Node3D) -> String: return "%d" % (one.time if one.time > 0.0 else one.along - course.total()))
+	print("        %s: %.1f s, place %d; the others %s; furthest off the line near you %.1f m; energy %d, wanted %d%s" % [id, _races.time, came[0], " ".join(behind), apart, GameState.energy, _main.wanted.stars, "" if came[0] > 0 else ", along %d of %d, gate %d, %s" % [_races.along, course.total(), _races.passed, _races._went_wrong]])
+	await _answer(1)
+	return maxi(came[0], 0)
+
+
+## The robot's hands: what a player would press now.
+func _drive(course: RefCounted, paces: Dictionary, nerve: float) -> void:
+	var player: CharacterBody3D = _main.player
+	var car: Node3D = player.vehicle
+	var by := String(_races._leg()["by"])
+	if _races.state != Races.RACING:
+		_let_go()
+		return
+	if car and by in ["foot", "swim"]:
+		player.exit_vehicle()
+		return
+	if car == null and by == "bicycle":
+		for one: Node3D in _races._lent:
+			if is_instance_valid(one) and one.driver == null and Places.flat(one.global_position, player.global_position) < 9.0:
+				player.enter_vehicle(one)
+				return
+	if car:
+		if not paces.has(by):
+			var grip := float(car.def.get("handling", {}).get("grip_front", 3.0))
+			paces[by] = course.paces(grip * 9.8 * 0.72 * nerve, float(car.def["steering"]) * 0.8, car.fittings.braking * 0.75, car.fittings.top_speed * nerve)
+		var aside := _way_past(car, course)
+		var hands: Vector3 = Racer.hands(car, course, _races.along, aside, course.pace_at(paces[by], _races.along + absf(car.speed) * 0.12))
+		_press("move_forward", hands.x)
+		_press("move_back", -hands.x)
+		_press("move_left", hands.y)
+		_press("move_right", -hands.y)
+		return
+	var to: Vector3 = course.at(_races.along + 6.0) - player.global_position
+	_main.camera_rig.yaw = atan2(-to.x, -to.z)
+	_press("move_forward", 1.0)
+	_press("run", 1.0 if by == "foot" and GameState.energy > 4.0 or by == "swim" and GameState.energy > 40.0 else 0.0)
+
+
+## Round whoever is in front of it, on the side there is room.
+func _way_past(car: Node3D, course: RefCounted) -> float:
+	var way: Vector3 = course.ahead(_races.along)
+	var room: Vector2 = course.leg_at(_races.along)["room"]
+	var aside := 0.0
+	var nearest := 12.0 + absf(car.speed) * 1.1
+	for group: StringName in [&"vehicle", &"on_wheels"]:
+		for other: Node3D in Nearby.around(group, car.global_position, nearest):
+			var to: Vector3 = other.global_position - car.global_position
+			var far := way.dot(to)
+			if other == car or far < 1.0 or far > nearest:
+				continue
+			var side: float = course.off(other.global_position, _races.along + far)
+			if absf(side) < 2.9:
+				nearest = far
+				aside = side - 2.9 if side - 2.9 >= room.x else side + 2.9
+	return aside
+
+
+func _press(action: String, strength: float) -> void:
+	if strength > 0.02:
+		Input.action_press(action, minf(strength, 1.0))
+	else:
+		Input.action_release(action)

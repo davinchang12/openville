@@ -2,7 +2,8 @@ extends Node
 ## The way to where you are going, as the maps draw it: one goal, the line still ahead of
 ## you, and how many metres of it are left.
 ##
-## The goal is a place you marked on the phone's map (`mark`, kept in the save), or where
+## In a race it is the next gate, by the course (core/races.gd), and nothing else. Otherwise
+## the goal is a place you marked on the phone's map (`mark`, kept in the save), or where
 ## the mission, job or fare you took on goes next (their `goal()`). The one that came last leads;
 ## when it is done the other is back. At the wheel the way is asked of the lanes, so it
 ## keeps to the side of the road and to one-way lanes; on foot, of the ways on foot, which
@@ -15,7 +16,7 @@ extends Node
 ## Another goal, another line, or none any more.
 signal changed
 
-enum Kind { NONE, WAYPOINT, JOB, FARE, MISSION }
+enum Kind { NONE, WAYPOINT, JOB, FARE, MISSION, RACE }
 enum By { FOOT, WHEELS, BOAT }
 
 ## How often where you are is looked at (s).
@@ -104,7 +105,9 @@ func follow(seconds: float) -> void:
 func plan(from: Vector3) -> void:
 	_astray = 0.0
 	var line := PackedVector3Array()
-	if _by == By.WHEELS:
+	if kind == Kind.RACE:
+		line = world.systems["races"].way_ahead()
+	elif _by == By.WHEELS:
 		line = world.lanes.route(world.lanes.lane_for(from, -world.player.vehicle.global_transform.basis.z), from, goal)
 	elif _by == By.FOOT:
 		line = _by_the_street(from, world.ways_on_foot.route(from, goal))
@@ -122,6 +125,11 @@ func plan(from: Vector3) -> void:
 
 ## Which goal leads: a job or fare just taken on, or the place marked since.
 func _choose() -> void:
+	var races: Node = world.systems.get("races")
+	if races and races.goal() != Vector3.INF:
+		kind = Kind.RACE
+		goal = races.goal()
+		return
 	var fare: Vector3 = world.taxi_fares.goal()
 	var job: Vector3 = world.jobs.goal()
 	var missions: Node = world.systems.get("missions")

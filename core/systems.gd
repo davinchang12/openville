@@ -50,6 +50,7 @@ const ALL := {
 	"gun_store": "res://core/gun_store.gd",
 	"interiors": "res://core/interiors.gd",
 	"missions": "res://core/missions.gd",
+	"races": "res://core/races.gd",
 	"businesses": "res://core/businesses.gd",
 	"robbery": "res://core/robbery.gd",
 	"cash_van": "res://core/cash_van.gd",

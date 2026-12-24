@@ -1,0 +1,230 @@
+extends "res://core/vehicle.gd"
+## Someone who races you (core/races.gd): any vehicle there is, with its own engine, tyres
+## and weight (core/vehicle.gd), and somebody at the wheel who knows the line
+## (core/race_course.gd). They take each bend as fast as their nerve lets them, brake for it
+## in time, mostly; now and then they do not and run wide. They pass whoever is slower on
+## the side there is room, and sit in the wind shadow of whoever is not. Put out of the way
+## they find the line again.
+##
+## Out of sight, where the ground may not even be solid, they glide along the line as fast
+## as they would have driven it.
+
+const Humanoid := preload("res://core/humanoid.gd")
+
+## Further than this from the camera (m) nobody can tell gliding from driving. (What stands
+## in a city's streets is solid up to 130 m from you.)
+const UNSEEN := 85.0
+## How much of what the tyres hold they use at most, and what they leave of it.
+const HOLDS := 0.72
+const TURNS := 0.8
+## Seconds between two mistakes, from the least sure to the surest hand.
+const SLIPS := Vector2(9.0, 26.0)
+const LOOKS := 0.12
+## This much room (m) between two cars side by side, from middle to middle.
+const BESIDE := 2.9
+## Not moving for so long (s) they back out of it, and for so long they are put back on the
+## line.
+const STUCK := 1.5
+const LOST := 6.0
+
+var course: RefCounted
+var called := ""
+## How much of what can be had out of car and road they get (0 to 1).
+var nerve := 0.9
+## The lights are out: they may go.
+var going := false
+var along := 0.0
+var aside := 0.0
+## Seconds it took them, once they are home.
+var time := -1.0
+
+var _paces := PackedFloat32Array()
+var _dice := RandomNumberGenerator.new()
+var _look := 0.0
+var _keeps := 0.0  # to which side of the line they want to be
+var _held_to := INF  # as fast as whoever is in front of them and cannot be passed
+var _slip_in := 5.0
+var _slip_for := 0.0
+var _slip_side := 1.0
+var _stuck := 0.0
+var _backing := 0.0
+
+
+## rival: {name, look, nerve}. Its place on the grid is where it is put.
+func enter(p_course: RefCounted, rival: Dictionary, dice: int, p_along: float, p_aside: float) -> void:
+	course = p_course
+	called = String(rival["name"])
+	nerve = float(rival.get("nerve", 0.9))
+	along = p_along
+	aside = p_aside
+	_keeps = p_aside
+	_dice.seed = dice
+	_slip_in = _dice.randf_range(4.0, SLIPS.y)
+	crewed = true
+	remove_from_group("interactable")
+	var most := top()
+	var grip := handling_grip()
+	_paces = course.paces(grip * 9.8 * HOLDS * nerve, float(def.get("steering", 2.0)) * TURNS, fittings.braking * 0.7 * nerve, most * lerpf(0.8, 1.0, nerve))
+	var look: Dictionary = rival.get("look", {})
+	if not _model.seats.is_empty():
+		_model.sit(0, look, get_tree().get_first_node_in_group("world_root")._driving_side())
+		return
+	var rider := Humanoid.new()
+	rider.configure(String(look.get("shirt", "navy")), String(look.get("pants", "denim")), String(look.get("skin", "skin_tan")))
+	rider.pose = "ride"
+	rider.position = Content.vec3(def.get("seat", [0, 0, 0]))
+	_model.add_child(rider)
+
+
+func top() -> float:
+	return fittings.top_speed
+
+
+## What its front tyres hold in g; a boat has none and leans on the water instead.
+func handling_grip() -> float:
+	return float(def.get("handling", {}).get("grip_front", 3.0))
+
+
+## What a pair of hands does to keep a vehicle on a line: the pedals, the wheel, and no
+## handbrake, for wanting to go so fast so far to the side of it. (Whoever drives.)
+static func hands(car: Node3D, way: RefCounted, metres: float, to_side: float, wish: float) -> Vector3:
+	var pace := absf(car.speed)
+	var reach := clampf(4.0 + pace * 0.6, 6.0, 26.0)
+	var to: Vector3 = way.beside(metres + reach, to_side) - car.global_position
+	var wrong := wrapf(atan2(-to.x, -to.z) - car.rotation.y, -PI, PI)
+	var turn := signf(wrong)
+	if absf(wrong) < PI * 0.4:
+		turn = clampf(2.0 * maxf(pace, 4.0) * sin(wrong) / (reach * float(car.def.get("steering", 2.0))), -1.0, 1.0)
+	else:
+		wish = minf(wish, 6.0)
+	var gas := clampf(wish / car.fittings.top_speed, 0.0, 1.0)
+	if car.speed > wish + 1.0:
+		gas = -1.0
+	return Vector3(gas, turn, 0.0)
+
+
+func _controls() -> Vector3:
+	if not going or (time >= 0.0 and not course.closed):
+		return Vector3(-1.0 if speed > 0.6 else 0.0, 0.0, 1.0 if speed <= 0.6 else 0.0)
+	if _backing > 0.0:
+		return Vector3(-1.0, 0.6 * _slip_side, 0.0)
+	return hands(self, course, along, aside, want())
+
+
+## How fast they want to go now.
+func want() -> float:
+	var most: float = course.pace_at(_paces, along + absf(speed) * 0.12) * draft
+	if _slip_for > 0.0:
+		most *= 0.8 if water else 1.12  # (into the bend too fast, or off the throttle)
+	return minf(most, _held_to)
+
+
+func _step(delta: float) -> void:
+	along = course.along(global_position, along, 25.0)
+	_mind(delta)
+	if _unseen():
+		_glide(delta)
+		return
+	super(delta)
+	if lights:
+		lights.beam = true
+		lights.braking = going and _held_to < absf(speed)
+	if going and time < 0.0:
+		_get_out_of_it(delta)
+
+
+## Whoever is in the way, and what else is on their mind.
+func _mind(delta: float) -> void:
+	_slip_in -= delta
+	_slip_for -= delta
+	if _slip_in <= 0.0:
+		_slip_in = lerpf(SLIPS.x, SLIPS.y, clampf((nerve - 0.75) * 4.0, 0.0, 1.0)) * _dice.randf_range(0.6, 1.4)
+		_slip_for = _dice.randf_range(0.7, 1.7)
+		_slip_side = -1.0 if _dice.randf() < 0.5 else 1.0
+	_look -= delta
+	if _look <= 0.0:
+		_look = LOOKS
+		_look_out()
+	var room: Vector2 = course.leg_at(along)["room"]
+	var to := _keeps + (_slip_side * 2.2 if _slip_for > 0.0 else 0.0)
+	aside = move_toward(aside, clampf(to, room.x, room.y), (1.5 + absf(speed) * 0.16) * delta)
+
+
+func _look_out() -> void:
+	_held_to = INF
+	var way: Vector3 = course.ahead(along)
+	var reach := 9.0 + absf(speed) * 1.1
+	var from := global_position
+	var room: Vector2 = course.leg_at(along)["room"]
+	var nearest := reach
+	for group: StringName in [&"vehicle", &"on_wheels"]:
+		for other: Node3D in Nearby.along(group, from, from + way * reach, 6.0):
+			if other == self:
+				continue
+			var to := other.global_position - from
+			var far := way.dot(to)
+			if far < 1.0 or far > nearest or absf(to.y) > 3.0:
+				continue
+			var side: float = course.off(other.global_position, along + far)
+			var theirs := way.dot(other.moving())
+			if absf(side - aside) > BESIDE * 0.8 or theirs > absf(speed) + 1.0:
+				continue
+			nearest = far
+			var left := side - BESIDE
+			var right := side + BESIDE
+			var by_left := left >= room.x and (absf(left - aside) <= absf(right - aside) or right > room.y)
+			if by_left or right <= room.y:
+				_keeps = left if by_left else right
+				if far < 7.0 and absf(side - aside) < BESIDE * 0.5:
+					_held_to = maxf(theirs, 3.0)
+			else:
+				_held_to = maxf(theirs + (far - 7.0) * 0.8, 0.0)
+	if nearest == reach:
+		_keeps = clampf(_keeps, room.x * 0.5, room.y * 0.5)  # (nobody there: back to the line)
+
+
+func _unseen() -> bool:
+	var camera := get_viewport().get_camera_3d()
+	return camera != null and camera.global_position.distance_squared_to(global_position) > UNSEEN * UNSEEN
+
+
+func _glide(delta: float) -> void:
+	var most := want() if going and (time < 0.0 or course.closed) else 0.0
+	speed = move_toward(speed, most, (fittings.pull * 0.8 if speed < most else fittings.braking) * delta)
+	along += speed * delta
+	var spot: Transform3D = course.place(along, aside)
+	spot.origin.y += float(def.get("float_height", 0.0))
+	global_transform = spot
+	_stuck = 0.0
+
+
+func _get_out_of_it(delta: float) -> void:
+	_backing -= delta
+	_stuck = _stuck + delta if absf(speed) < 1.2 else maxf(0.0, _stuck - delta * 2.0)
+	var lost: bool = absf(course.off(global_position, along)) > 30.0 or fallen
+	if _stuck > LOST or lost:
+		_stuck = 0.0
+		back_on_the_line()
+	elif _stuck > STUCK and _backing < -1.5:
+		_backing = 1.1
+
+
+func back_on_the_line() -> void:
+	along += 8.0
+	aside = 0.0
+	_keeps = 0.0
+	var spot: Transform3D = course.place(along)
+	global_transform = spot.translated(Vector3.UP * 0.3)
+	speed = 4.0
+	velocity = Vector3.ZERO
+	_lift = 0.0
+	fallen = false
+
+
+## They look after their cars: dented, never out of the race.
+func take_damage(amount: float) -> void:
+	health = maxf(minf(health, 45.0), health - amount * 0.5)
+
+
+func can_interact(_player: Node) -> bool:
+	return false
