@@ -5,8 +5,8 @@ extends RefCounted
 ##
 ## A point carries what core/person.gdshader paints it by: where it is on a body standing
 ## still (UV and UV2.x) and which part of the body it belongs to, with how shaded it is by
-## nature (UV2.y: the part + 0.05 to 0.95). Colours are the person's own (instance
-## uniforms), so the same mesh is anybody's.
+## nature (UV2.y: the part + 0.05 to 0.95). Colours are in the person's own
+## material, so the same mesh is anybody's.
 ##
 ## Measures are meters on a body 1.76 m tall that faces -Z, feet on y = 0.
 

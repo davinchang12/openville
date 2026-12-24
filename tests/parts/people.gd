@@ -66,8 +66,15 @@ func _looks() -> void:
 	_t.check(_meshes(one)[0].mesh == _meshes(again)[0].mesh and one._pelvis.scale == again._pelvis.scale, "the same person looks the same wherever they are met, and shares one mesh")
 	one.set_shirt("green")
 	_t.check(_meshes(one)[0].mesh == _meshes(again)[0].mesh and one.shirt == "green"
-			and _meshes(one)[0].get_instance_shader_parameter(&"top_color") == Content.color("green")
-			and _meshes(again)[0].get_instance_shader_parameter(&"top_color") == Content.color("red"), "a new shirt changes the shirt and nobody else's")
+			and _meshes(one)[0].material_override.get_shader_parameter(&"top_color") == Content.color("green")
+			and _meshes(again)[0].material_override.get_shader_parameter(&"top_color") == Content.color("red"), "a new shirt changes the shirt and nobody else's")
+	# (In the Compatibility renderer's shaders there is room for 16 instances with uniforms of
+	# their own. Nothing is reported past that: they are drawn with zeros, black.)
+	var few: Array[String] = []
+	for file in ResourceLoader.list_directory("res://core"):
+		if file.ends_with(".gdshader") and (load("res://core/" + file) as Shader).code.contains("\ninstance uniform"):
+			few.append(file)
+	_t.check(few.is_empty(), "no shader keeps anything per instance, which a phone has room for 16 times (%s)" % [few])
 	var kinds := {}
 	var heights := {}
 	var people: Array[Node3D] = []

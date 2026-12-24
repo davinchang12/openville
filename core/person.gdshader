@@ -1,18 +1,20 @@
 shader_type spatial;
 // People. One mesh, one material and one draw each: what a point is (skin, shirt, hair...)
-// comes with the mesh, what colour that is with the person. Eyes, a collar, buttons and
+// comes with the mesh, what colour that is with the person's own material. (Not as instance
+// uniforms: the phone's renderer has room for sixteen people's, and whoever is past that is
+// black in a browser.) Eyes, a collar, buttons and
 // pockets are painted here, by where a point is on a body standing still, so they are as
 // sharp as the screen and cost no triangles. See core/body_mesh.gd.
 
-instance uniform vec4 skin_color : source_color = vec4(0.6, 0.4, 0.3, 1.0);
-instance uniform vec4 top_color : source_color = vec4(0.2, 0.3, 0.6, 1.0);
-instance uniform vec4 bottom_color : source_color = vec4(0.1, 0.1, 0.2, 1.0);
-instance uniform vec4 hair_color : source_color = vec4(0.05, 0.03, 0.02, 1.0);
-instance uniform vec4 shoe_color : source_color = vec4(0.8, 0.8, 0.8, 1.0);
-instance uniform vec4 cloth_color : source_color = vec4(0.3, 0.2, 0.4, 1.0);
+uniform vec4 skin_color : source_color = vec4(0.6, 0.4, 0.3, 1.0);
+uniform vec4 top_color : source_color = vec4(0.2, 0.3, 0.6, 1.0);
+uniform vec4 bottom_color : source_color = vec4(0.1, 0.1, 0.2, 1.0);
+uniform vec4 hair_color : source_color = vec4(0.05, 0.03, 0.02, 1.0);
+uniform vec4 shoe_color : source_color = vec4(0.8, 0.8, 0.8, 1.0);
+uniform vec4 cloth_color : source_color = vec4(0.3, 0.2, 0.4, 1.0);
 // x: how the top is made (0 T-shirt, 1 shirt, 2 open jacket, 3 uniform, 4 stripes),
 // y: beard, z: how full the lips are drawn, w: hair clipped short at the sides and neck.
-instance uniform vec4 looks = vec4(0.0);
+uniform vec4 looks = vec4(0.0);
 
 const float SKIN = 0.0;
 const float FACE = 1.0;

@@ -100,7 +100,8 @@ var _phone: BoneAttachment3D
 ## along the surface).
 var _stroke := 0.0
 
-static var _paint: ShaderMaterial
+## What colour everything about them is.
+var _paint: ShaderMaterial
 
 
 func configure(p_shirt: String, p_pants: String, p_skin: String, p_hijab := false) -> void:
@@ -114,7 +115,7 @@ func configure(p_shirt: String, p_pants: String, p_skin: String, p_hijab := fals
 func set_shirt(color_name: String) -> void:
 	shirt = color_name
 	if _mesh:
-		_mesh.set_instance_shader_parameter(&"top_color", Content.color(shirt))
+		_paint.set_shader_parameter(&"top_color", Content.color(shirt))
 
 
 ## One of `count`, the person's own for each `what`: always the same one.
@@ -180,24 +181,23 @@ func _ready() -> void:
 	_mesh = MeshInstance3D.new()
 	_mesh.mesh = Body.of(woman, legs, sleeves, uniform, head)
 	_mesh.skin = Body.skin(woman, weight, bones)
-	if _paint == null:
-		_paint = ShaderMaterial.new()
-		_paint.shader = preload("res://core/person.gdshader")
+	_paint = ShaderMaterial.new()
+	_paint.shader = preload("res://core/person.gdshader")
 	_mesh.material_override = _paint
 	_mesh.visibility_range_end = VISIBLE_UP_TO
 	# (Room for any pose, given once: worked out from the bones it would be every frame.)
 	_mesh.custom_aabb = AABB(Vector3(-1.0, -1.0, -1.0), Vector3(2.0, 2.0, 2.0))
 	_pelvis.add_child(_mesh)
 	_mesh.skeleton = NodePath("..")
-	_mesh.set_instance_shader_parameter(&"skin_color", Content.color(skin))
-	_mesh.set_instance_shader_parameter(&"top_color", Content.color(shirt))
-	_mesh.set_instance_shader_parameter(&"bottom_color", bottom)
-	_mesh.set_instance_shader_parameter(&"hair_color", HAIR_COLORS[_own(10, HAIR_COLORS.size())])
-	_mesh.set_instance_shader_parameter(&"shoe_color", SHOE_COLORS[1 if uniform else _own(11, SHOE_COLORS.size())])
-	_mesh.set_instance_shader_parameter(&"cloth_color", Content.color("hijab" if hijab else cap if uniform else "white"))
+	_paint.set_shader_parameter(&"skin_color", Content.color(skin))
+	_paint.set_shader_parameter(&"top_color", Content.color(shirt))
+	_paint.set_shader_parameter(&"bottom_color", bottom)
+	_paint.set_shader_parameter(&"hair_color", HAIR_COLORS[_own(10, HAIR_COLORS.size())])
+	_paint.set_shader_parameter(&"shoe_color", SHOE_COLORS[1 if uniform else _own(11, SHOE_COLORS.size())])
+	_paint.set_shader_parameter(&"cloth_color", Content.color("hijab" if hijab else cap if uniform else "white"))
 	var beard: float = 0.0 if woman else [0.0, 0.0, 0.25, 0.85, 0.12, 0.0][_own(12, 6)]
 	var clipped := 0.0 if hijab or head in ["bob", "long"] else 0.45 if woman and not uniform else 1.0
-	_mesh.set_instance_shader_parameter(&"looks", Vector4(style, beard, 1.0 if woman else 0.25, clipped))
+	_paint.set_shader_parameter(&"looks", Vector4(style, beard, 1.0 if woman else 0.25, clipped))
 
 	if phoning:
 		_phone = _telephone()
