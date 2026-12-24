@@ -220,7 +220,8 @@ func _taking_up(id: String, state: Dictionary) -> Array[Callable]:
 		_take_errand_off()
 		GameState.over = ""
 		GameState.hat = ""
-		_be(id, false)  # (what they have on comes with "clothes")
+		_be(id, false)
+		_system("clothes").waits = true
 		GameState.stats_from_dict(state.get("stats", {})))
 	for name_: String in OWN:
 		out.append(func() -> void: _system(name_).restore(systems.get(name_, {})))
