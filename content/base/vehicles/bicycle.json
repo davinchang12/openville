@@ -7,7 +7,7 @@
 	"braking": 7,
 	"steering": 2.4,
 	"mass": 14,
-	"two_wheels": {"lean": 36, "wheelie": 1.3, "pedal": 0.9},
+	"two_wheels": {"lean": 36, "pedal": 0.9},
 	"handling": {"weight_front": 0.45, "grip_front": 1.0, "grip_rear": 1.15, "drive_rear": 1, "peak_slip": 8, "slide_grip": 0.7, "handbrake_grip": 0.3, "turn_in": 26},
 	"seats": 1,
 	"seat": [0, 0.1, 0.16],

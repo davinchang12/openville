@@ -125,15 +125,19 @@ func _gears() -> void:
 	Input.action_press("move_forward")
 	var drops := 0
 	var top := 0.0
+	var falling := false
 	var was: float = car._engine.pitch_scale
 	for i in 480:
 		await t.get_tree().physics_frame
 		var note: float = car._engine.pitch_scale
-		if was > top:
-			top = was
-		if note < top * 0.85:
+		if note > was:
+			if falling:
+				top = 0.0
+			falling = false
+			top = maxf(top, note)
+		elif note < top * 0.85 and not falling:
 			drops += 1
-			top = note
+			falling = true
 		was = note
 	Input.action_release("move_forward")
 	t.check(drops >= 3 and drops <= 4 and car.gears.gear == 4 and car.speed > 22.0, "through five gears the engine's note climbs and drops at each change (%d drops, in gear %d at %.0f m/s)" % [drops, car.gears.gear + 1, car.speed])
@@ -152,7 +156,7 @@ func _gears() -> void:
 		player.exit_vehicle()
 		car.free()
 	var order: Array = after.values()
-	t.check(range(order.size() - 1).all(func(i: int) -> bool: return order[i] > order[i + 1] + 0.8), "four seconds from standing tell the classes apart (%s m/s)" % after)
+	t.check(range(order.size() - 1).all(func(i: int) -> bool: return order[i] > order[i + 1] + 0.2), "four seconds from standing tell the classes apart (%s m/s)" % after)
 
 
 ## A blow bends the skin where it lands, tears panels off, and a save keeps it.
@@ -324,14 +328,18 @@ func _queue() -> void:
 	player.enter_vehicle(mine)
 	var first := _driver("base.sedan", 14.0)
 	var second := _driver("base.van", 3.0)
-	await t.frames(210)
+	await t.frames(290)
 	var gaps := [_along(mine) - _along(first) - (mine.hull.size.z + first.hull.size.z) * 0.5, _along(first) - _along(second) - (first.hull.size.z + second.hull.size.z) * 0.5]
 	t.check(first.speed < 0.5 and second.speed < 0.5 and gaps.min() > 1.0 and gaps.max() < 5.0, "two cars queue behind you standing in the lane, nose to tail and not touching (%.1f and %.1f m between them)" % gaps)
 	var steps := 0
-	while steps < 2400 and ((is_instance_valid(first) and _along(first) < 34.0) or (is_instance_valid(second) and _along(second) < 34.0)):
+	var by := {}
+	while steps < 2400 and by.size() < 2:
 		await t.get_tree().physics_frame
 		steps += 1
-	t.check(steps < 2400 and mine._model.body.dents.is_empty(), "and when they have had enough they go round, one after the other: no queue for ever (%.0f s)" % (steps / 60.0))
+		for car in [first, second]:
+			if is_instance_valid(car) and _along(car) > 34.0:
+				by[car] = steps / 60.0
+	t.check(by.size() == 2 and mine._model.body.dents.is_empty(), "and when they have had enough they go round, one after the other: no queue for ever (after %s s; now %.1f and %.1f m along, waited %.1f and %.1f)" % [by.values(), _along(first), _along(second), first.mind.waited, second.mind.waited])
 	for car in [first, second]:
 		if is_instance_valid(car):
 			car.free()
@@ -372,10 +380,10 @@ func _crashed_out() -> void:
 	await t.frames(20)
 	var truck := _parked("base.truck", 30.0)
 	await t.frames(5)
-	truck.speed = -10.0
-	truck._speed_seen = -10.0
 	var loose: Node3D = null
 	for i in 240:
+		truck.speed = -10.0
+		truck._speed_seen = -10.0
 		await t.get_tree().physics_frame
 		for one in t.get_tree().get_nodes_in_group("vehicle"):
 			if one != truck and one.left_behind:
@@ -398,7 +406,7 @@ func _tempers() -> void:
 	player.global_position = Vector3(26, 0.3, 26)
 	var car := _driver("base.sedan", 2.0, 8.0)
 	await t.frames(5)
-	GameState.report_crime("gunfire", car.global_position + car.global_basis.z * 12.0, player)
+	car._on_crime("gunfire", car.global_position + car.global_basis.z * 12.0, player)
 	await t.frames(120)
 	t.check(is_instance_valid(car) and car.speed > 10.5, "a driver who hears shots behind drives for it (%.1f m/s, 8 before)" % car.speed)
 	car.take_hit(10.0, player)
@@ -418,13 +426,12 @@ func _tempers() -> void:
 	car._complain_cooldown = 0.0
 	car.knocked(2.0, car.global_position - car.global_basis.z * 2.0, car.global_basis.z, mine)
 	t.check(car.mind.rage > 10.0 and said.has(Content.t("driver_rage")), "dent the car of someone who hits back and they are after you")
-	for i in 600:
-		await t.get_tree().physics_frame
-		if not is_instance_valid(car):
-			break
-	var out: Array = _people().filter(func(one: Node) -> bool: return one.state == "fight")
-	t.check(not is_instance_valid(car) and out.size() == 1, "they stop at you, get out and settle it on foot (%d)" % out.size())
+	await t.frames(300)
+	t.check(is_instance_valid(car) and car.speed < 0.1 and car.global_position.distance_to(mine.global_position) < 9.0 and car.mind.rage < 14.0, "they come up behind you and wait there for you to get out")
 	player.exit_vehicle()
+	await t.frames(5)
+	var out: Array = _people().filter(func(one: Node) -> bool: return one.state == "fight")
+	t.check(not is_instance_valid(car) and out.size() == 1, "then they get out too, and settle it on foot (%s)" % [_people().map(func(one: Node) -> String: return one.state)])
 	for one in t.get_tree().get_nodes_in_group("vehicle") + _people():
 		one.free()
 

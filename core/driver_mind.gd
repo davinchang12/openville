@@ -129,8 +129,6 @@ func look() -> void:
 func _mind(other: Node3D, free: float) -> void:
 	if free >= gap:
 		return
-	if rage > 0.0 and _is_you(other):
-		return
 	gap = free
 	who = other
 	pace = 0.0
@@ -357,6 +355,8 @@ func _fed_up(wish: float) -> bool:
 		return false
 	if at_red or _car._turning.is_empty() or _car._turning[0] or wish < 1.0 or _mate_ahead():
 		return false
+	if rage > 0.0 and _is_you(who):
+		return false  # (it is you they want)
 	var theirs := pace
 	if who.is_in_group(ON_WHEELS):
 		if who.mind.at_red or who.mind.who != null and who.mind.waited < WAITS_TRAFFIC:

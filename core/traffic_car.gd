@@ -532,13 +532,22 @@ func _frighten(where: Vector3) -> void:
 
 
 ## Angry enough to get out: whoever dented the car is standing right there.
-func _square_up() -> bool:
+func _square_up(delta: float) -> bool:
 	var player := get_tree().get_first_node_in_group("player") as Node3D
 	if player == null or def.get("rider_visible", false):
 		return false
 	var you: Node3D = player.vehicle if player.vehicle else player
 	if you.global_position.distance_to(global_position) > mind.SQUARES_UP or (player.vehicle and absf(player.vehicle.speed) > 1.5) or speed > 4.0:
 		return false
+	if player.vehicle:
+		# (You stay in your car: they lean on the horn, and wait for you to get out.)
+		speed = move_toward(speed, 0.0, BRAKING * delta)
+		mind.rage -= delta
+		_complain_cooldown = maxf(0.0, _complain_cooldown - delta)
+		if _complain_cooldown == 0.0:
+			_complain_cooldown = 3.0
+			honk()
+		return true
 	var world := get_tree().get_first_node_in_group("world_root")
 	var who := driver
 	var rear := _rear
@@ -836,7 +845,7 @@ func _drive(delta: float) -> void:
 			return
 	elif mind.rage > 0.0 or sent_to != Vector3.INF:
 		_look_at_the_way(delta)
-		if mind.rage > 0.0 and _square_up():
+		if mind.rage > 0.0 and _square_up(delta):
 			return
 	if _waypoints.size() < 3:
 		_plan_next()

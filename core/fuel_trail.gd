@@ -118,6 +118,7 @@ func _process(delta: float) -> void:
 			light(spots[i])
 			_reach_cars(spots[i])
 		alight.append(i)
+	var middle := Vector3.INF if alight.is_empty() else spots[alight[alight.size() / 2]]
 	if hurts:
 		_burn_people(alight)
 	for k in range(spots.size() - 1, -1, -1):
@@ -128,7 +129,7 @@ func _process(delta: float) -> void:
 	_draw()
 	if alight.is_empty():
 		set_process(false)
-	_crackle(alight)
+	_crackle(middle)
 
 
 ## The fire has come up a trail to a car that leaks: the car catches.
@@ -157,15 +158,15 @@ func _burn_people(alight: PackedInt32Array) -> void:
 		GameState.hurt(HURTS * HURT_EVERY)
 
 
-func _crackle(alight: PackedInt32Array) -> void:
-	if alight.is_empty():
+func _crackle(middle: Vector3) -> void:
+	if middle == Vector3.INF:
 		if _sound:
 			_sound.stop()
 		return
 	if _sound == null:
 		_sound = Audio.loop_player("sounds/fire.wav", 0.0, 45.0)
 		add_child(_sound)
-	_sound.global_position = spots[alight[alight.size() / 2]]
+	_sound.global_position = middle
 	if not _sound.playing:
 		_sound.play()
 
