@@ -29,7 +29,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [leads]
+        part: [leads, missions, phone, saves]
     steps:
       - uses: actions/checkout@v4
       - run: |
@@ -39,3 +39,30 @@ jobs:
           timeout 1500 ./godot --headless --path . res://tests/parts.tscn -- --part=${{ matrix.part }} 2>&1 | head -c 20000000 > scout/log.txt || true
           cat scout/log.txt
           grep -q "ALL PARTS PASSED" scout/log.txt
+  pictures:
+    if: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        tier: [low, high]
+    env:
+      LOW: --rendering-method gl_compatibility --rendering-driver opengl3
+      HIGH: --rendering-method forward_plus --rendering-driver vulkan
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq xvfb libgl1-mesa-dri libglx-mesa0 mesa-vulkan-drivers libxcursor1 libxinerama1 libxrandr2 libxi6 libxkbcommon0 libfontconfig1 libasound2t64 > /dev/null
+          curl -sSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          unzip -q godot.zip && mv "Godot_v${GODOT_VERSION}_linux.x86_64" godot
+          ./godot --headless --path . --import > /dev/null 2>&1 || true
+          mkdir look
+          timeout 1100 xvfb-run -a -s "-screen 0 1280x1024x24" \
+            ./godot --path . ${{ matrix.tier == 'low' && '$LOW' || '$HIGH' }} --audio-driver Dummy --fixed-fps 60 \
+            res://tests/look.tscn -- --quality=${{ matrix.tier }} --part=4 --only=lead --out="$PWD/look" 2>&1 | awk '{print strftime("%T"), $0; fflush()}' | head -c 5000000 > look/drawn.log || echo stopped
+          tail -n 120 look/drawn.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "pics-${{ matrix.tier }}", path: look}

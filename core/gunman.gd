@@ -9,7 +9,8 @@ extends RefCounted
 ##
 ## They are people, not turrets. Their aim is off by an angle, and the angle grows with the
 ## distance, with how fast you move and with how hurt they are; it takes them a moment to
-## find you and a longer one to settle. They fire in bursts, reload behind something, get
+## find you and a longer one to settle. The first shot of whoever has just found you goes
+## past you, always. They fire in bursts, reload behind something, get
 ## behind something real when they are shot at (whatever the level has: the place is found
 ## by looking, no one has marked it), go round to your side, come after you when they have
 ## lost sight of you, and run or give up when they have had enough.
@@ -42,6 +43,11 @@ const NOTICE := [0.9, 0.4]
 ## Between two bursts (s), and how many shots are in one.
 const PAUSE := [0.45, 1.3]
 const BURST := [2, 5]
+## Whoever has not fired at you for this long (s) has only just found you, and puts the first
+## shot over your head, as near as this to the middle of you (m): you hear it before you are
+## hurt. Nobody else is warned.
+const WARNS_AFTER := 12.0
+const PAST := 0.8
 const LOOK_EVERY := 0.12
 const SIGHT := 80.0
 ## Out of sight this long, they come and look; out of sight this long, they have lost you.
@@ -136,6 +142,7 @@ var _wants_cover := false
 var _search := -1
 var _best := {}
 var _barrel := Vector3.ZERO
+var _at_you := -(1 << 30)  # the physics frame of their last shot at you
 var _covering := 0.0  # seconds they keep firing at where you are, for a mate who moves
 var _shy_for := 0.0
 var _shy_of := Vector3.ZERO
@@ -159,6 +166,25 @@ func _init(p_who: Node3D, id: String, p_skill := 0.5) -> void:
 static func aim_error(p_skill: float, metres: float, speed: float, health: float, settled: float) -> float:
 	var off := lerpf(OFF[0], OFF[1], p_skill) * (1.0 + metres * OFF_FAR) + speed * OFF_FAST * (1.2 - p_skill)
 	return deg_to_rad(off * (1.0 + (1.0 - health) * OFF_HURT) * lerpf(UNSETTLED, 1.0, settled))
+
+
+## Is a shot at `someone` the one that warns? `last`: the physics frame of the one before it.
+static func warns(someone: Node3D, last: int) -> bool:
+	return someone.is_in_group("player") and Engine.get_physics_frames() - last > int(WARNS_AFTER * 60.0)
+
+
+## The way of a shot from `from` that goes over whoever has their chest at `to`, and over the
+## roof of a car they sit in, however its pellets spread (`wide`, radians).
+static func over_head(from: Vector3, to: Vector3, wide: float) -> Vector3:
+	var way := to - from
+	var up := (Vector3.UP - way * (way.y / maxf(way.length_squared(), 0.001))).normalized()
+	if up == Vector3.ZERO:
+		up = Vector3.RIGHT
+	return (way + up * (PAST + way.length() * tan(wide))).normalized()
+
+
+static func hear_it_pass(from: Vector3, way: Vector3, to: Vector3) -> void:
+	Audio.play_at("sounds/swish.wav", from + way * (to - from).dot(way), -2.0, 1.7)
 
 
 # --- What they are told ------------------------------------------------------------------
@@ -398,8 +424,7 @@ func _suppress() -> void:
 	if _burst <= 0:
 		_pause = dice.randf_range(PAUSE[0], PAUSE[1]) * 0.6
 	var off := aim_error(skill, from.distance_to(to), 0.0, 1.0, 1.0) * SUPPRESSES_WIDE
-	world.get_node("Shots").fire(who, weapon.def, from, Weapon.within_cone((to - from).normalized(), off, dice), weapon.spread(0.6), dice)
-	hands.kick()
+	_let_off(from, to, off, 0.6)
 
 
 ## Someone of theirs moves: this one keeps you busy meanwhile.
@@ -510,7 +535,19 @@ func _shoot() -> void:
 	if _burst <= 0:
 		_pause = dice.randf_range(PAUSE[0], PAUSE[1])
 	var off := aim_error(skill, from.distance_to(to), pace_of(foe).length(), clampf(who.health / _start_health, 0.0, 1.0), 1.0 - _unsettled)
-	world.get_node("Shots").fire(who, weapon.def, from, Weapon.within_cone((to - from).normalized(), off, dice), weapon.spread(0.8), dice)
+	_let_off(from, to, off, 0.8)
+
+
+func _let_off(from: Vector3, to: Vector3, off: float, steady: float) -> void:
+	var way := Weapon.within_cone((to - from).normalized(), off, dice)
+	var wide := weapon.spread_of_theirs(steady)
+	if warns(foe, _at_you):
+		var chest := HitVolumes.chest(foe)
+		way = over_head(from, chest, wide)
+		hear_it_pass(from, way, chest)
+	if foe.is_in_group("player"):
+		_at_you = Engine.get_physics_frames()
+	world.get_node("Shots").fire(who, weapon.def, from, way, wide, dice)
 	hands.kick()
 
 

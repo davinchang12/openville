@@ -65,6 +65,9 @@ const ROOM := Vector2(400, 300)
 ## A finger this much outside a button still means it.
 const FORGIVING := 1.12
 
+## Whether other buttons are called for is asked once in so many pictures.
+const LOOK_EVERY := 4
+
 const DISC := Color(0.04, 0.06, 0.1, 0.46)
 const FACE_TOP := Color(0.16, 0.21, 0.28, 0.4)
 const FACE_HELD := Color(1, 1, 1, 0.78)
@@ -405,7 +408,7 @@ static func rect_of(button: Dictionary, area: Rect2, dp: float) -> Rect2:
 
 
 func _process(_delta: float) -> void:
-	if not visible:
+	if not visible or Engine.get_process_frames() % LOOK_EVERY != 0:
 		return
 	if _at_wheel() != has_meta("at_wheel"):
 		if has_meta("at_wheel"):
