@@ -1,0 +1,526 @@
+extends RefCounted
+## The street by itself and in answer to you: what people stop for (core/scenarios.gd), what
+## they do about what they see (core/reactions.gd), who comes when someone is hurt or a car
+## burns (core/emergency.gd), what happens by itself (core/random_events.gd) and whose corner
+## it is (core/gangs.gd). Every system throws its own dice, always the same ones, and what is
+## asked about a chance is asked of the answer itself.
+
+const Strangers := preload("res://core/strangers.gd")
+const Description := preload("res://core/description.gd")
+const HandProps := preload("res://core/hand_props.gd")
+
+## A bit of pavement by a road none of the region's own cars stand in, and up that pavement.
+const PAVEMENT := Vector3(59.65, 0.15, 26.0)
+const LANTERNS := "bayport.lanterns"
+const KILN_CREW := "bayport.kiln_crew"
+
+var _t: Node
+var _main: Node
+var _player: Node3D
+var _rng := RandomNumberGenerator.new()
+var _said: Array[String] = []
+
+
+func run(t: Node) -> void:
+	_t = t
+	_rng.seed = 5
+	GameState.subtitle.connect(_hear)
+	_props()
+	await _noon()
+	await _bench()
+	await _bump()
+	await _friends_of_theirs()
+	await _film()
+	await _lines()
+	await _remembers()
+	await _ambulance()
+	await _fire_truck()
+	await _every_event()
+	await _snatched_bag()
+	await _broken_down()
+	await _lost_tourist()
+	await _warned_off()
+	await _with_you()
+	GameState.subtitle.disconnect(_hear)
+	Engine.time_scale = 1.0
+
+
+func _hear(_who: String, text: String) -> void:
+	_said.append(text)
+
+
+## A clear noon with only these of its systems awake, and no cars in the streets but the
+## ones a check puts there.
+func _world(awake: Array) -> void:
+	Engine.time_scale = 1.0
+	_main = await _t.world()
+	_player = _main.player
+	_main.day_night.set_time(12.0)
+	_main.day_night.paused = true
+	_main.weather.forced = "clear"
+	GameState.health = 100.0
+	for car in _main.traffic.cars():
+		_main.traffic.retire(car)
+	_main.traffic._respawn_timer = INF
+	_said.clear()
+	for system: String in awake:
+		_main.systems[system].process_mode = Node.PROCESS_MODE_INHERIT
+
+
+## Until `what` is so, or so many seconds of the game have gone by. True: it came to be so.
+func _until(what: Callable, seconds: float) -> bool:
+	for n in ceili(seconds * 10.0 / Engine.time_scale):
+		if what.call():
+			return true
+		await _t.frames(6)
+	return what.call()
+
+
+## Someone of this nature.
+func _someone(at: Vector3, temper: StringName) -> Node3D:
+	for n in 60:
+		var one := Strangers.make(_main, _main.npc_root, _rng, at, &"pedestrian", {"speed": 1.1 + 0.01 * n})
+		one.fighter = temper == &"bold"
+		if one.temper() == temper:
+			return one
+		one.free()
+	return null
+
+
+## You, on foot at a place, looking up the street (-Z).
+func _stand(at: Vector3) -> void:
+	_player.velocity = Vector3.ZERO
+	_player.global_position = Vector3(at.x, 0.2, at.z)
+	_player.set_facing(0.0)
+
+
+func _props() -> void:
+	var most := 0
+	var single := true
+	for what: String in HandProps.KINDS:
+		var mesh: Mesh = HandProps.mesh_of(what)
+		single = single and mesh.get_surface_count() == 1 and mesh.get_aabb().size.length() > 0.05
+		most = maxi(most, mesh.get_faces().size() / 3)
+	_t.check(single and most < 1200, "what someone has in their hand is one draw, of no more than %d triangles" % most)
+
+
+# --- What they do of themselves --------------------------------------------------------------
+
+func _noon() -> void:
+	Engine.time_scale = 1.0
+	_main = await _t.world(true)
+	_player = _main.player
+	var scenarios: Node = _main.systems["scenarios"]
+	var people: Array = _main.npc_root.get_children().filter(func(p: Node) -> bool: return p.role == &"pedestrian")
+	var busy: Array = people.filter(func(p: Node) -> bool: return p.state == "busy" and p.job.has("scenario"))
+	var kinds := {}
+	for one: Node3D in busy:
+		kinds[one.job["scenario"]["id"]] = true
+	_t.check(busy.size() * 4 >= people.size() and busy.size() < people.size() and kinds.size() >= 3,
+			"before you have done anything %d of the %d people of the street are busy, with %d kinds of things" % [busy.size(), people.size(), kinds.size()])
+	var crowded := 0
+	for one: Node3D in busy:
+		for other: Node3D in busy:
+			if one.get_index() < other.get_index() and one.position.distance_to(other.position) < 0.35 and not one.job.has("loop") and not other.job.has("loop"):
+				crowded += 1
+	_t.check(crowded == 0, "nobody stands in anybody else (%d do)" % crowded)
+	var ids := {}
+	for hour: float in [7.0, 13.0, 23.0]:
+		_main.day_night.set_time(hour)
+		_main.weather.state = "clear"
+		scenarios._on_at = -INF
+		scenarios._look_at_the_clock()
+		ids[hour] = scenarios._on.map(func(what: Dictionary) -> String: return what["id"])
+	_t.check(ids[7.0].has("base.jog") and not ids[23.0].has("base.jog") and ids[23.0].has("bayport.dance_outside") and not ids[13.0].has("bayport.dance_outside") and ids[13.0].has("bayport.sunbathe") and not ids[23.0].has("bayport.sunbathe"),
+			"they jog in the morning, lie in the sun by day and dance at night")
+	_main.day_night.set_time(13.0)
+	_main.weather.state = "rain"
+	var all := Content.kinds("scenarios")
+	_t.check(not scenarios.fits_now(all["bayport.sunbathe"]) and scenarios.fits_now(all["base.wait_for_bus"]), "in the rain nobody lies on the beach, and the bus is still waited for")
+	_main.weather.forced = "clear"
+	_main.weather.state = "clear"
+	await _until(func() -> bool: return scenarios._columns >= 14, 8.0)
+	_t.check(scenarios._shore.size() >= 4, "there is a beach by the pier to lie on (%d stretches of it)" % scenarios._shore.size())
+	_stand(_main.pier.get_meta("start"))
+	_player.global_position.y = (_main.pier.get_meta("start") as Vector3).y + 0.3
+	var there: bool = await _until(func() -> bool: return scenarios._visitors.size() >= 4, 6.0)
+	_t.check(there and scenarios._visitors.all(func(v: Node3D) -> bool: return v.state == "busy" and not is_nan(v._footing(v.global_position))),
+			"come to the pier and people are out there, all of them on dry ground or planks (%d)" % scenarios._visitors.size())
+
+
+func _bench() -> void:
+	await _world([])
+	var scenarios: Node = _main.systems["scenarios"]
+	var person: Node3D = null
+	var spot := {}
+	for one: Node3D in _main.npc_root.get_children():
+		if one.role != &"pedestrian" or person != null:
+			continue
+		for place: Dictionary in scenarios.spots(one):
+			if place["place"] == "bench":
+				person = one
+				spot = place
+	_t.check(person != null, "somebody has a bench on their round")
+	if person == null:
+		return
+	_stand(spot["at"] + Vector3(4, 0, 4))
+	person.position = spot["way"][0] + Vector3(0.5, 0, 0.5)
+	person.visible = true
+	Engine.time_scale = 4.0
+	_t.check(scenarios.begin(Content.kinds("scenarios")["base.sit_on_bench"], spot, person, false) and person.state == "busy" and not scenarios.idle(person), "someone leaves their round for it")
+	var sat: bool = await _until(func() -> bool: return person._body.pose == "sit", 15.0)
+	_t.check(sat and person.position.distance_to(spot["at"]) < 0.4 and absf(angle_difference(person.rotation.y, spot["yaw"])) < 0.05, "walks round it and sits down on it, looking at the street")
+	person._state_time = 0.1
+	var left: bool = await _until(func() -> bool: return person.state == "walk" and not person.is_crossing(), 12.0)
+	_t.check(left and person._body.pose == "stand" and person.job.is_empty(), "and gets up and goes on with their round")
+
+
+# --- What they do about you ------------------------------------------------------------------
+
+func _bump() -> void:
+	await _world(["reactions"])
+	var person := _someone(Vector3(8.0, 0.15, 16.0), &"bold")
+	var poses: Array[String] = []
+	for time in 3:
+		person.do({"seconds": 600.0})
+		_said.clear()
+		# (Walked into, from two metres off.)
+		var from: Vector3 = person.position + Vector3(0.0, 0.0, 2.0)
+		for step in 12:
+			_stand(from + Vector3(0.0, 0.0, -step * 0.2))
+			await _t.frames(5)
+			if not _said.is_empty():
+				break
+		await _until(func() -> bool: return person._arrived or person.state == "fight", 1.5)
+		poses.append(person.state if person.state == "fight" else person._body.pose)
+		_t.check(_said.size() == 1, "walk into someone and they say so (%s)" % [_said])
+		_stand(person.position + Vector3(0.0, 0.0, 6.0))
+		await _t.frames(170)
+	_t.check(poses == ["stand", "talk", "fight"], "once they step aside, again and they argue with you, and a third time it is a fight with someone of that temper (%s)" % [poses])
+	_t.check(_main.wanted.stars == 0, "and it is no crime")
+
+
+func _friends_of_theirs() -> void:
+	await _world(["reactions"])
+	_stand(Vector3(8.0, 0.2, 20.0))
+	var both: Array = [_someone(Vector3(8.0, 0.15, 18.9), &"bold"), _someone(Vector3(8.9, 0.15, 18.4), &"bold")]
+	for who: Node3D in both:
+		who.do({"pose": "talk", "seconds": 60.0, "company": both, "face": Vector3(8.4, 0, 18.7)})
+	await _t.frames(3)
+	var hit: Node3D = _player.punch()
+	_t.check(hit == both[0] and both.all(func(who: Node3D) -> bool: return who.state == "fight" and who._foe == _player), "hit one of two friends and both of them go for you")
+
+
+func _film() -> void:
+	await _world(["reactions"])
+	_stand(Vector3(8.0, 0.2, 20.0))
+	for one in _main.npc_root.get_children():
+		one.queue_free()
+	await _t.frames(3)
+	var reactions: Node = _main.systems["reactions"]
+	var here := _player.global_position
+	var does := {}
+	for temper: StringName in [&"nosy", &"timid", &"kind", &"bold"]:
+		var one := _someone(Vector3(8.0, 0.15, 12.0), temper)
+		does[temper] = {}
+		for n in 24:
+			one._back_to_walking()
+			reactions.answer(one, "assault", here, _player)
+			does[temper][one._body.pose if one.state == "busy" else one.state] = true
+		one.free()
+	_t.check(does[&"nosy"].has("film") and not does[&"timid"].has("film") and does[&"timid"].has("flee"), "who does what about a blow goes by their nature (%s)" % [does])
+	reactions._films.clear()
+	reactions._now += 60.0
+	reactions._this_crime = {"kind": "assault", "where": here, "when": _main.wanted._now, "known": false, "saw": Description.of(_player)}
+	var nosy := _someone(Vector3(8.0, 0.15, 12.0), &"nosy")
+	reactions._does(nosy, {"do": "film", "seconds": [20.0, 20.0]}, "assault", here, _player)
+	await _t.frames(60)
+	_t.check(nosy._body.pose == "film" and _main.wanted.stars == 0, "a second of film is nothing the police can use")
+	var learned: bool = await _until(func() -> bool: return _main.wanted.stars > 0, 5.0)
+	_t.check(learned and _main.wanted.description.shirt == Description.of(_player).shirt, "a few more and they know what you look like: %s" % _main.wanted.description.words())
+	# Broken off, the film is worth nothing.
+	_main.wanted.clear()
+	reactions._this_crime = {"kind": "assault", "where": here, "when": _main.wanted._now, "known": false, "saw": Description.of(_player)}
+	nosy._back_to_walking()
+	reactions._does(nosy, {"do": "film", "seconds": [20.0, 20.0]}, "assault", here, _player)
+	await _t.frames(60)
+	nosy.flee(here)
+	await _t.frames(240)
+	_t.check(_main.wanted.stars == 0, "scare them off before that and nobody learns anything")
+
+
+func _lines() -> void:
+	await _world([])
+	var reactions: Node = _main.systems["reactions"]
+	var one := _someone(_player.global_position + Vector3(2, 0, 0), &"nosy")
+	for n in 30:
+		reactions._quiet_until = -1.0
+		reactions.say(one, "react_film")
+	var once := {}
+	for text in _said:
+		once[text] = true
+	_t.check(once.size() == 5 and _said.size() == 5, "nobody says what was only just said: %d lines, %d of them different" % [_said.size(), once.size()])
+	reactions._now += reactions.SAID_AGAIN + 1.0
+	_t.check(reactions.say(one, "react_film"), "minutes later it may be said again")
+	var missing: Array[String] = []
+	for key: String in Content.strings["en"]:
+		if not Content.strings["id"].has(key):
+			missing.append(key)
+	_t.check(missing.is_empty(), "every line is there in both languages (%s)" % [missing])
+
+
+func _remembers() -> void:
+	await _world(["reactions"])
+	var reactions: Node = _main.systems["reactions"]
+	_stand(Vector3(8.0, 0.2, 20.0))
+	var victim := _someone(Vector3(8.0, 0.15, 19.0), &"kind")
+	_player.punch()
+	await _t.frames(2)
+	_t.check(victim.state == "flee" and reactions.holds_against_you(victim) > 0, "someone you hit runs, and holds it against you")
+	victim.hang_up()
+	victim._back_to_walking()
+	victim.position = Vector3(8.0, 0.15, 12.0)
+	victim.do({"seconds": 600.0})
+	reactions._now += 30.0
+	_stand(Vector3(8.0, 0.2, 16.0))
+	var ran: bool = await _until(func() -> bool: return victim.state == "flee", 3.0)
+	_t.check(ran, "they know you when you come back, and are off")
+	victim._back_to_walking()
+	victim.position = Vector3(8.0, 0.15, 12.0)
+	victim.do({"seconds": 600.0})
+	reactions._now += reactions.REMEMBERS + 1.0
+	await _t.frames(40)
+	_t.check(victim.state == "busy" and reactions.holds_against_you(victim) == 0, "minutes later it is forgotten")
+
+
+# --- Who comes -------------------------------------------------------------------------------
+
+func _ambulance() -> void:
+	await _world(["emergency"])
+	var emergency: Node = _main.systems["emergency"]
+	var asked: int = _main.traffic._held().x
+	_stand(PAVEMENT + Vector3(0, 0, 8))
+	var hurt := _someone(PAVEMENT, &"kind")
+	var passer_by := _someone(PAVEMENT + Vector3(0, 0, -9), &"timid")
+	passer_by.do({"seconds": 600.0})
+	hurt.struck_by_shot(&"torso", 500.0, null, hurt.position)
+	_t.check(hurt.state == "down" and hurt.hurt_badly, "someone shot is down, and stays down")
+	Engine.time_scale = 4.0
+	var rang: bool = await _until(func() -> bool: return _main.npc_root.get_children().any(func(p: Node) -> bool: return p.state == "busy" and p._body.pose == "phone"), 8.0)
+	_t.check(rang, "a passer-by stops and rings for an ambulance")
+	var sent: bool = await _until(func() -> bool: return not emergency.trips.is_empty(), 20.0)
+	_t.check(sent, "and one sets out")
+	if not sent:
+		return
+	var trip: RefCounted = emergency.trips[0]
+	var gap: float = trip.car.global_position.distance_to(_player.global_position)
+	_t.check(gap > 60.0 and trip.car.siren_on() and trip.car.vehicle_id == "base.ambulance" and _main.traffic._held().x == asked, "from a street you cannot see (%.0f m off), siren on, no part of the region's traffic" % gap)
+	var here: bool = await _until(func() -> bool: return trip.stage != "driving", 80.0)
+	gap = trip.car.global_position.distance_to(hurt.global_position)
+	_t.check(here and trip.crew.size() == 2 and gap < 24.0, "it comes by the streets to %.0f m from them, and two get out" % gap)
+	var kneel: bool = await _until(func() -> bool: return trip.crew.size() == 2 and trip.crew.all(func(who: Node3D) -> bool: return who._body.pose == "kneel"), 25.0)
+	_t.check(kneel, "kneel down by them")
+	hurt.health = -100.0  # (as bad as it gets: this one goes to hospital)
+	var carried: bool = await _until(func() -> bool: return trip.stage == "loading" and hurt.global_position.y > 0.6, 25.0)
+	_t.check(carried and trip.stretcher != null, "lift them up between the two of them")
+	var done: bool = await _until(func() -> bool: return trip.stage == "leaving", 60.0)
+	_t.check(done and (not is_instance_valid(hurt) or hurt.is_queued_for_deletion()), "take them to the car, and get in")
+	await _t.frames(3)
+	_t.check(emergency.get_child_count() == 0 and not trip.car.siren_on(), "and it drives off without a siren")
+	_stand(Vector3(148.5, 0.2, 148.5))
+	var gone: bool = await _until(func() -> bool: return emergency.trips.is_empty(), 90.0)
+	_t.check(gone, "and is off the road once nobody can see it")
+
+
+func _fire_truck() -> void:
+	await _world(["emergency"])
+	var emergency: Node = _main.systems["emergency"]
+	var car: Node3D = null
+	for one in _t.get_tree().get_nodes_in_group("vehicle"):
+		if one.vehicle_id == "base.hatchback":
+			car = one
+	_stand(car.global_position + Vector3(14, 0.0, 0))
+	car.set_condition(10.0)
+	await _t.frames(10)
+	_t.check(car.damage._fire != null, "a car is on fire")
+	Engine.time_scale = 4.0
+	var sent: bool = await _until(func() -> bool: return not emergency.trips.is_empty(), 25.0)
+	_t.check(sent and emergency.trips[0].kind == "fire" and emergency.trips[0].car.vehicle_id == "base.fire_truck", "a fire truck sets out")
+	if not sent:
+		return
+	var trip: RefCounted = emergency.trips[0]
+	var hosed: bool = await _until(func() -> bool: return trip.stage == "working", 110.0)
+	_t.check(hosed and trip.crew.size() == 2 and trip.crew.all(func(who: Node3D) -> bool: return who.has_node("Water") and who._body.get_meta(&"prop", "") == "hose"), "two of them turn their hoses on it")
+	var out: bool = await _until(func() -> bool: return car.damage._fire == null, 15.0)
+	_t.check(out, "and it is out")
+
+
+# --- What happens by itself ------------------------------------------------------------------
+
+func _set_up(id: String) -> bool:
+	var events: Node = _main.systems["events"]
+	events._next_in = INF
+	return events.begin(Content.kinds("events")[id], {"at": PAVEMENT, "yaw": PI * 0.5})
+
+
+func _every_event() -> void:
+	await _world(["events"])
+	var events: Node = _main.systems["events"]
+	_stand(PAVEMENT + Vector3(0, 0, 34))
+	var bad: Array[String] = []
+	var kinds := Content.kinds("events")
+	for id: String in kinds:
+		if not _set_up(id):
+			bad.append(id)
+			continue
+		await _t.frames(20)
+		var signs: Array = _main.minimap.signs().filter(func(one: Dictionary) -> bool: return String(one["sign"]).begins_with("event_"))
+		if signs.size() != 1 or events.stage != "set" or events.people.is_empty():
+			bad.append("%s (%d signs, %s)" % [id, signs.size(), events.stage])
+		events._end("passed")
+		for car: Node3D in events._leaving:
+			_main.traffic.retire(car)
+		events._leaving.clear()
+		await _t.frames(3)
+	_t.check(kinds.size() >= 12 and bad.is_empty(), "%d kinds of things can happen in the street, each with its dot on the map (not: %s)" % [kinds.size(), bad])
+	events._last.clear()
+	events._last["base.fight"] = events._now
+	events._next_in = 0.0
+	_main.wanted.stars = 1
+	await _t.frames(30)
+	_t.check(events.now_on.is_empty(), "nothing of the kind while the police are after you")
+	_main.wanted.stars = 0
+
+
+func _snatched_bag() -> void:
+	await _world(["events"])
+	var events: Node = _main.systems["events"]
+	_stand(PAVEMENT + Vector3(0, 0, 34))
+	var purse := GameState.money
+	_set_up("base.snatched_bag")
+	var thief: Node3D = events.people["thief"]
+	await _t.frames(30)
+	_t.check(thief.state == "busy" and thief.is_in_group("fair_game"), "a bag is snatched, up the street from you")
+	_stand(PAVEMENT + Vector3(0, 0, 18))
+	var ran: bool = await _until(func() -> bool: return thief.state == "flee", 4.0)
+	_t.check(ran and thief._body.get_meta(&"prop", "") == "bag", "come near and the thief runs, bag in hand")
+	for n in 60:
+		if events.ended != "":
+			break
+		_stand(thief.global_position + Vector3(0.4, 0.0, 0.4))
+		await _t.frames(2)
+	_t.check(events.ended == "won" and GameState.money == purse + 30 and thief._body.pose == "hands_up", "catch him: hands up, and there is something in it for you (%s, %+d)" % [events.ended, GameState.money - purse])
+	_t.check(_main.wanted.stars == 0 and events._mark == null, "it is no crime, and the dot is gone")
+
+
+func _broken_down() -> void:
+	await _world(["events"])
+	var events: Node = _main.systems["events"]
+	_stand(PAVEMENT + Vector3(0, 0, 14))
+	var purse := GameState.money
+	_set_up("base.broken_down")
+	var car: Node3D = events.cars[0]
+	var where := car.global_position
+	await _t.frames(60)
+	_t.check(car.global_position.distance_to(where) < 0.2, "a car stands at the kerb and will not start")
+	_stand(events.people["driver"].global_position + Vector3(0.0, 0.0, 1.6))
+	Engine.time_scale = 4.0
+	var won: bool = await _until(func() -> bool: return events.ended == "won", 12.0)
+	_t.check(won and GameState.money == purse + 20, "stay and lend a hand, and it does")
+	_stand(PAVEMENT + Vector3(0, 0, 14))
+	var drove: bool = await _until(func() -> bool: return is_instance_valid(car) and car.global_position.distance_to(where) > 6.0, 25.0)
+	_t.check(drove and events.people.is_empty(), "the driver gets in and is on the way")
+
+
+func _lost_tourist() -> void:
+	await _world(["events"])
+	var events: Node = _main.systems["events"]
+	_stand(PAVEMENT + Vector3(0, 0, 14))
+	_set_up("base.lost_tourist")
+	var tourist: Node3D = events.people["tourist"]
+	await _t.frames(20)
+	_stand(PAVEMENT + Vector3(0, 0, 1.4))
+	var asked: bool = await _until(func() -> bool: return events._goal_mark != null, 4.0)
+	_t.check(asked and events._goal_mark.is_in_group("objective"), "someone lost asks the way, and it is on your map")
+	if not asked:
+		return
+	_stand(PAVEMENT + Vector3(0, 0, 9))
+	var came: bool = await _until(func() -> bool: return tourist.global_position.distance_to(_player.global_position) < 2.8, 8.0)
+	_t.check(came, "they come along with you")
+	var goal: Vector3 = events._goal_mark.global_position
+	tourist.position = goal
+	_stand(goal + Vector3(1, 0, 0))
+	var won: bool = await _until(func() -> bool: return events.ended == "won", 4.0)
+	_t.check(won, "and are where they wanted to be")
+	_set_up("base.escaped_dog")
+	_t.check(events.dog != null and events.dog.owner_of == null, "a dog is loose")
+	_stand(Vector3(148.5, 0.2, 148.5))
+	await _until(func() -> bool: return events.now_on.is_empty(), 4.0)
+	_t.check(events.ended == "passed" and events.dog == null, "go another way, and it is none of your business")
+
+
+# --- Whose streets they are ------------------------------------------------------------------
+
+func _corner() -> RefCounted:
+	var gangs: Node = _main.systems["gangs"]
+	gangs._try_in = INF
+	return gangs.stand_at(LANTERNS, Vector3(59.7, 0.15, 125.0), Vector3.RIGHT)
+
+
+func _warned_off() -> void:
+	await _world(["reactions", "gangs"])
+	var gangs: Node = _main.systems["gangs"]
+	var kinds := Content.kinds("gangs")
+	_t.check(kinds.size() >= 2 and gangs.turf_at(Vector3(80, 0, 130), Vector2i(1, 2)) == LANTERNS and gangs.turf_at(Vector3(20, 0, 20), Vector2i(0, 0)) == "", "some streets are somebody's, and some are nobody's")
+	_stand(Vector3(59.7, 0.2, 142.0))
+	var corner := _corner()
+	await _t.frames(20)
+	_t.check(corner.members.size() >= 3 and corner.members.all(func(m: Node3D) -> bool: return m.state == "busy" and m._body.shirt in kinds[LANTERNS]["shirts"]), "%d of them stand on a corner, in their colours" % corner.members.size())
+	_stand(Vector3(59.7, 0.2, 128.0))
+	var warned: bool = await _until(func() -> bool: return corner.mood == "warned", 2.0)
+	_t.check(warned and _said.size() == 1, "come close and they tell you to move on (%s)" % [_said])
+	_stand(Vector3(59.7, 0.2, 142.0))
+	await _until(func() -> bool: return corner.mood == "idle", 2.0)
+	_t.check(corner.mood == "idle" and corner.members.all(func(m: Node3D) -> bool: return m.state == "busy") and gangs.of_you(LANTERNS) == 0.0, "do, and that is the end of it")
+	corner.quiet_until = 0.0
+	_stand(Vector3(59.7, 0.2, 128.0))
+	Engine.time_scale = 4.0
+	var twice: bool = await _until(func() -> bool: return corner.mood == "warned_twice", 9.0)
+	var fought: bool = await _until(func() -> bool: return corner.mood == "fight", 8.0)
+	var at_you: int = corner.members.filter(func(m: Node3D) -> bool: return m.state == "fight" and m._foe == _player).size()
+	_t.check(twice and fought and at_you >= 2 and at_you <= gangs.AT_ONCE, "stay, and after a second warning %d of them come at you together" % at_you)
+	var hurt: bool = await _until(func() -> bool: return GameState.health < 100.0, 8.0)
+	_t.check(hurt, "and it hurts")
+	Engine.time_scale = 1.0
+	GameState.health = 100.0
+	_stand((corner.members[0] as Node3D).global_position + Vector3(0.0, 0.0, 0.9))
+	_player._punch_cool = 0.0
+	var hit: Node3D = _player.punch()
+	_t.check(hit != null and gangs.of_you(LANTERNS) < 0.0 and gangs.of_you(KILN_CREW) > 0.0, "hit back and they think less of you, and their rivals more (%.0f, %.0f)" % [gangs.of_you(LANTERNS), gangs.of_you(KILN_CREW)])
+	var kept: Dictionary = JSON.parse_string(JSON.stringify(gangs.save()))
+	var was: float = gangs.of_you(LANTERNS)
+	gangs.restore({})
+	_t.check(gangs.of_you(LANTERNS) == 0.0 and gangs.save().is_empty(), "a new game knows nothing of it")
+	gangs.restore(kept)
+	_t.check(is_equal_approx(gangs.of_you(LANTERNS), was), "a saved one does")
+
+
+func _with_you() -> void:
+	await _world(["reactions", "gangs"])
+	var gangs: Node = _main.systems["gangs"]
+	gangs.moved(LANTERNS, 60.0)
+	_stand(Vector3(59.7, 0.2, 131.0))
+	var corner := _corner()
+	await _t.frames(10)
+	_t.check(corner.mood == "idle", "friends of yours do not send you away")
+	var brute := _someone(Vector3(59.7, 0.15, 133.5), &"bold")
+	brute.confront(_player)
+	var helped: bool = await _until(func() -> bool: return corner.members.any(func(m: Node3D) -> bool: return m.state == "fight" and m._foe == brute), 3.0)
+	_t.check(helped, "and do not stand by while someone goes for you")
+	await _world(["reactions", "gangs"])
+	gangs = _main.systems["gangs"]
+	gangs.moved(LANTERNS, -60.0)
+	_stand(Vector3(59.7, 0.2, 135.0))
+	corner = _corner()
+	var at_once: bool = await _until(func() -> bool: return corner.mood == "fight", 2.0)
+	_t.check(at_once, "enemies of yours do not bother with a warning")

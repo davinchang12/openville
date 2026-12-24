@@ -102,6 +102,7 @@ func _run() -> void:
 	if part in [0, 3]:
 		await _steps()
 		await _skies()
+		await _street_life()
 		await _jakarta()
 	get_tree().quit()
 
@@ -273,6 +274,153 @@ func _jakarta() -> void:
 	await _shot("street_jakarta_dusk", Vector3(47.5, 2.4, 61), Vector3(66, 4.0, 40), 70)
 	_main.day_night.set_time(21.0)
 	await _shot("street_jakarta_night", Vector3(47.5, 2.4, 61), Vector3(66, 4.0, 40), 70)
+
+
+## The people of the street: what they do of themselves by day and by night, who comes when
+## something happens, and whose corner it is. (Nothing of it on a base from before.)
+func _street_life() -> void:
+	if not _main.systems.has("scenarios") or (_only != "" and not "life".begins_with(_only) and not _only.begins_with("life")):
+		return
+	var scenarios: Node = _main.systems["scenarios"]
+	var events: Node = _main.systems["events"]
+	var gangs: Node = _main.systems["gangs"]
+	_sky_now("clear", 0.0)
+	events._next_in = INF
+	gangs._try_in = INF
+	for hour: float in [12.0, 21.5]:
+		_main.day_night.set_time(hour)
+		await _go(Vector3(66, 0, 66))
+		await _shot("life_warm_up", Vector3(66, 3, 52), Vector3(80, 1, 52))
+		await _wait(900)
+		var when := "noon" if hour < 18.0 else "night"
+		await _where_they_are("life_pavement_" + when, _busiest())
+	_main.day_night.set_time(12.0)
+	for what: Array in [["base.wait_for_bus", "stop"], ["base.wait_seated_for_bus", "shelter"], ["base.queue", "stall"], ["base.sit_on_bench", "bench"], ["base.talk_in_company", "corner"], ["base.lean_on_wall", "wall"]]:
+		_have_them(scenarios, what[0], what[1])
+	for place: String in ["shelter", "stall", "bench", "wall"]:
+		var one := _at_a(scenarios, place)
+		if one:
+			await _wait(30)
+			await _where_they_are("life_" + place, one.global_position, 5.5)
+	# A car on fire, those who film it, and who comes to put it out.
+	var car: Node3D = get_tree().get_nodes_in_group("vehicle").filter(func(v: Node) -> bool: return v.vehicle_id == "base.hatchback")[0]
+	await _go(car.global_position + Vector3(20, 0, 0))
+	var crowd := _gather(car.global_position + Vector3(10.6, 0, 0), 7)
+	car.set_condition(20.0)
+	for one: Node3D in crowd:
+		_main.systems["reactions"]._does(one, {"do": "film" if crowd.find(one) % 3 != 2 else "shout", "seconds": [60.0, 60.0]}, "fire", car.global_position, car)
+	await _wait(90)
+	await _shot("life_crowd_filming", car.global_position + Vector3(3.0, 1.9, 4.5), car.global_position + Vector3(10, 1.0, -2.0), 65)
+	var emergency: Node = _main.systems["emergency"]
+	await _till(func() -> bool: return emergency.trips.any(func(trip: RefCounted) -> bool: return trip.kind == "fire" and trip.stage == "working"), 90.0)
+	await _wait(80)
+	await _shot("life_fire_truck", car.global_position + Vector3(9.5, 3.0, 9.5), car.global_position + Vector3(0, 0.8, -2.0), 65)
+	# Someone down, and the ambulance.
+	var at := Vector3(59.65, 0.15, 82.0)
+	await _go(at + Vector3(12, 0, 10))
+	var hurt: Node3D = _gather(at, 1)[0]
+	hurt.struck_by_shot(&"torso", 500.0, null, at)
+	hurt.health = -100.0
+	var theirs := func(stage: String) -> bool: return emergency.trips.any(func(trip: RefCounted) -> bool: return trip.kind == "ambulance" and trip.stage == stage)
+	await _till(theirs.bind("working"), 120.0)
+	await _wait(100)
+	await _shot("life_ambulance", at + Vector3(4.5, 2.3, 7.0), at + Vector3(-1.5, 0.7, -1.0), 65)
+	await _till(theirs.bind("loading"), 30.0)
+	await _wait(110)
+	var carried := hurt.global_position if is_instance_valid(hurt) else at
+	await _shot("life_stretcher", carried + Vector3(4.0, 1.4, 3.5), carried, 60)
+	# Whose corner it is.
+	var corner := Vector3(59.7, 0.15, 125.0)
+	await _go(corner + Vector3(8, 0, 22))
+	gangs.stand_at("bayport.lanterns", corner, Vector3.RIGHT)
+	await _wait(60)
+	await _shot("life_gang_corner", corner + Vector3(-4.6, 1.5, 3.2), corner + Vector3(0.6, 1.0, 0), 60)
+	# Music in the street.
+	events.begin(Content.kinds("events")["base.busker"], {"at": Vector3(59.65, 0.15, 30.0), "yaw": PI * 0.5})
+	await _go(Vector3(70, 0, 40))
+	for one in _gather(Vector3(59.2, 0.15, 26.5), 5):
+		_main.systems["reactions"]._does(one, {"do": "watch", "seconds": [60.0, 60.0]}, "show", events.where, events.people["busker"])
+	await _wait(240)
+	await _shot("life_busker", Vector3(54.0, 1.8, 26.0), Vector3(60.0, 1.0, 29.6), 60)
+	# The beach and the pier.
+	var start: Vector3 = _main.pier.get_meta("start")
+	var out: Vector3 = ((_main.pier.get_meta("end") as Vector3) - start) * Vector3(1, 0, 1)
+	_main.day_night.set_time(14.0)
+	await _go(start)
+	await _shot("life_warm_up", start + Vector3(0, 6, 0) - out.normalized() * 12.0, start + out)
+	await _wait(1500)
+	var onto := start + Vector3(0, 7, 0) - out.normalized() * 6.0
+	var middle := onto + out.normalized() * 24.0
+	if not scenarios._visitors.is_empty():
+		middle = Vector3.ZERO
+		for one: Node3D in scenarios._visitors:
+			middle += one.global_position / scenarios._visitors.size()
+	await _shot("life_beach", onto, middle, 70)
+	for one: Node3D in scenarios._visitors:
+		if one.job.get("prop", "") in ["towel", "rod"]:
+			await _shot("life_" + String(one.job["prop"]), one.global_position + Vector3(2.4, 1.6, 2.2), one.global_position + Vector3(0, 0.6, 0), 60)
+
+
+## Until it is so, or so many seconds have gone by.
+func _till(what: Callable, seconds: float) -> void:
+	for n in int(seconds * 6.0):
+		if what.call():
+			return
+		await _wait(10)
+	print("LOOK gave up waiting")
+
+
+## So many of those who live here, brought to a stretch of pavement (up and down Z).
+func _gather(at: Vector3, count: int) -> Array:
+	var some: Array = _main.npc_root.get_children().filter(func(p: Node3D) -> bool: return p.role == &"pedestrian" and p.state in ["walk", "busy"]).slice(0, count)
+	for i in some.size():
+		some[i].position = Vector3(at.x + 0.7 * (i % 2), 0.15, at.z + (i - (some.size() - 1) * 0.5) * 1.3)
+		some[i].visible = true
+		some[i]._back_to_walking()
+	return some
+
+
+## Whoever has the most people round them.
+func _busiest() -> Vector3:
+	var best := Vector3(60, 0.15, 60)
+	var most := 0
+	for one: Node3D in _main.npc_root.get_children():
+		var beside := Nearby.around(&"npc", one.global_position, 13.0).size()
+		if beside > most and not one.posted():
+			most = beside
+			best = one.global_position
+	print("LOOK %d people within 13 m at %s" % [most, best])
+	return best
+
+
+func _have_them(scenarios: Node, id: String, place: String) -> void:
+	for one: Node3D in _main.npc_root.get_children():
+		if one.role != &"pedestrian" or one.posted():
+			continue
+		for spot: Dictionary in scenarios.spots(one):
+			if spot["place"] == place and scenarios._whose(spot["key"]) == null:
+				one._back_to_walking()
+				one.visible = true
+				if scenarios.begin(Content.kinds("scenarios")[id], spot, one, true):
+					return
+
+
+func _at_a(scenarios: Node, place: String) -> Node3D:
+	for one: Node3D in _main.npc_root.get_children():
+		if one.job.has("spot") and one.job["scenario"]["place"] == place:
+			return one
+	return null
+
+
+## From the road, a little along it.
+func _where_they_are(shot_name: String, at: Vector3, from := 8.0) -> void:
+	var beside: Array = Nearby.around(&"npc", at, 30.0)
+	var ring: Array[Vector3] = beside[0]._ring_points(Vector2i(clampi(floori(at.x / 52.0), 0, 2), clampi(floori(at.z / 52.0), 0, 2)))
+	var scenarios: Node = _main.systems["scenarios"]
+	var side: int = maxi(0, scenarios._side_of(ring, at, 20.0))
+	var road: Vector3 = -scenarios._inward(ring, side)
+	var along := Vector3(-road.z, 0, road.x)
+	await _shot(shot_name, at + road * from * 0.75 + along * from * 0.6 + Vector3.UP * 1.9, at + Vector3.UP * 0.9, 65)
 
 
 ## The weather as it is once it has settled, not half a minute from now.

@@ -52,6 +52,15 @@ func frames(count: int) -> void:
 		await get_tree().physics_frame
 
 
+## What the street does by itself (core/systems.gd): people who stop for things, look on,
+## get into trouble. Checks that want a street where only what they do happens switch it off.
+const STREET_LIFE := ["scenarios", "reactions", "emergency", "events", "gangs"]
+
+func hush(world: Node, quiet := true) -> void:
+	for system: String in STREET_LIFE:
+		world.systems[system].process_mode = PROCESS_MODE_DISABLED if quiet else PROCESS_MODE_INHERIT
+
+
 func _run() -> void:
 	print("== Content ==")
 	check(Content.errors.is_empty(), "content loads without errors %s" % [Content.errors])
@@ -63,6 +72,7 @@ func _run() -> void:
 	print("== World ==")
 	_main = load("res://scenes/main.tscn").instantiate()
 	get_tree().root.add_child(_main)
+	hush(_main)  # (tests/parts/street_life.gd looks at that)
 	await frames(60)
 	var player: CharacterBody3D = _main.player
 	check(GameState.region_id == "bayport", "Bayport is the default region")
@@ -1898,7 +1908,7 @@ func _run() -> void:
 	var pp_officers: int = pp_everyone.filter(func(one: Node) -> bool: return one.role == &"officer").size()
 	var pp_clerks: int = pp_everyone.filter(func(one: Node) -> bool: return one.role == &"clerk").size()
 	check(pp_everyone.all(func(one: Node) -> bool: return one.get_script() == pp_script and one.is_in_group("police") == (one.role == &"officer"))
-			and pp_pedestrians == int(_main.region.get("npc_count", 0)) and pp_officers > 0 and pp_pedestrians + pp_outsiders + pp_officers + pp_clerks == pp_everyone.size() and pp_script.ROLES.size() == 3,
+			and pp_pedestrians == int(_main.region.get("npc_count", 0)) and pp_officers > 0 and pp_pedestrians + pp_outsiders + pp_officers + pp_clerks == pp_everyone.size() and pp_script.ROLES.size() == 5,
 			"everyone in town is one kind of person, and what they are is their role: %d pedestrians, %d officers and %d clerks, the police being whoever is an officer" % [pp_pedestrians, pp_officers, pp_clerks])
 	# What may follow what is said for everything anyone can be doing, and from all of
 	# it there is a way back to walking (but from standing at a place of one's own,
@@ -1913,7 +1923,7 @@ func _run() -> void:
 			if pp_doing != "walk" and pp_doing != "stand" and not pp_may[pp_doing].has("walk"):
 				pp_loose.append("%s: no walking after %s" % [pp_role, pp_doing])
 	var pp_doings: Array = [pp_script.ROLES[&"pedestrian"]["may"].keys(), pp_script.ROLES[&"officer"]["may"].keys(), pp_script.ROLES[&"clerk"]["may"].keys()]
-	check(pp_loose.is_empty() and pp_doings == [["walk", "flee", "fight", "call", "down", "thrown"], ["walk", "chase", "down", "thrown"], ["walk", "stand", "flee", "call", "down", "thrown"]],
+	check(pp_loose.is_empty() and pp_doings == [["walk", "busy", "flee", "fight", "call", "down", "thrown"], ["walk", "chase", "down", "thrown"], ["walk", "stand", "flee", "call", "down", "thrown"]],
 			"each role says what may follow everything its people can be doing, and walking follows all of it (%s; loose ends: %s)" % [pp_doings, pp_loose])
 	# (Nothing in the script asks which role someone is: it goes by what the role says.)
 	var pp_source: String = FileAccess.get_file_as_string("res://core/person.gd")
