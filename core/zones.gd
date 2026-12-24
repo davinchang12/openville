@@ -39,6 +39,8 @@ const TAXI_WIDE := 27.0
 
 var world: Node
 var zones: Array[Dictionary] = []
+## Yards where you are expected just now, by a mission: the barrier is up and nobody asks.
+var passes: Array[String] = []
 var _check := 0.0
 
 
@@ -60,6 +62,20 @@ func populate() -> void:
 			var entry: Dictionary = parked[k]
 			var at: Vector3 = zone["yard"].global_transform * Vector3(entry["at"][0], Yard.UP, entry["at"][1])
 			world.spawn_vehicle(entry["vehicle"], at, zone["yard"].rotation.y + deg_to_rad(float(entry.get("rot", 0))), "%s:%d" % [zone["cfg"]["yard"], k], entry.get("paint", ""))
+
+
+## Somebody has seen to it that you may be in that yard, or no longer has.
+func let_in(yard: String, on := true) -> void:
+	if on == passes.has(yard):
+		return
+	if on:
+		passes.append(yard)
+	else:
+		passes.erase(yard)
+	for zone in zones:
+		if zone["cfg"]["yard"] == yard:
+			zone["left"] = GRACE
+			zone["boom"].lift(on)
 
 
 ## The zone someone is in at a place, or {}.
@@ -86,6 +102,8 @@ func _process(delta: float) -> void:
 		if zone["yard"].global_position.distance_to(here) > 260.0:
 			zone["told"] = 0.0
 			zone["known"] = false
+			continue
+		if passes.has(zone["cfg"]["yard"]):
 			continue
 		if zone == inside:
 			_inside(zone, here)
@@ -210,7 +228,7 @@ func _build(cfg: Dictionary, place: Dictionary) -> Dictionary:
 	guard.rotation.y = yard.rotation.y + PI
 	guard.set_process(false)
 	guard.fighter = true
-	return {"cfg": cfg, "yard": yard, "guard": guard, "guard_yaw": guard.rotation.y, "post": guard.global_position, "gate": yard.to_global(Vector3(gate, 0, front)),
+	return {"cfg": cfg, "yard": yard, "boom": boom, "guard": guard, "guard_yaw": guard.rotation.y, "post": guard.global_position, "gate": yard.to_global(Vector3(gate, 0, front)),
 			"doors": doors.map(func(door: Vector3) -> Vector3: return yard.to_global(door)), "told": 0.0, "left": GRACE, "known": false}
 
 

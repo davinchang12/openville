@@ -761,7 +761,7 @@ func _on_spoken_to(id: String) -> void:
 	_spoke[id] = _clock
 	var here: Dictionary = _at.get(id, {})
 	var entry: Variant = here.get("entry")
-	GameState.say(name_of(id), Content.words(entry["says"]) if entry and entry.has("says") else Content.words(Content.people[id]["hello"]), body_of(id))
+	GameState.say(name_of(id), Content.words(entry["says"]) if entry and entry.has("says") else Content.words(_system("missions").now_said(Content.people[id]["hello"])), body_of(id))
 	GameState.notify(Content.t("lead_ask_again", [name_of(id)]))
 
 
@@ -783,9 +783,13 @@ func signs() -> Array[Dictionary]:
 func why_not(id: String) -> String:
 	if id == "" or not others.has(id) or flight.on:
 		return "nobody"
-	var missions := _system("missions")
-	if missions.run and not (missions.run.def.get("both", false) and missions.run.partner(id)):
+	var run: Node = _system("missions").run
+	if run and not (run.def.get("both", false) and run.partner(id)):
 		return "mission"
+	if run and run.asks_for(id):  # (each at their own end of it: a chase is what it may be for)
+		return "air" if _off_the_ground() else ""
+	if run and not _beside(id):
+		return "part"
 	if world.wanted.stars > 0 or not _system("hunters").hunts.is_empty():
 		return "chase"
 	if not _beside(id) and _fighting():
@@ -796,6 +800,11 @@ func why_not(id: String) -> String:
 		"air", "water": return "air"
 		"busy": return "" if _system("lead_ride").on() else "busy"
 	return ""
+
+
+func _off_the_ground() -> bool:
+	var player: Node3D = world.player
+	return player.thrown or _system("parachute").state != &"" or (player.vehicle != null and player.vehicle.def.get("air", false) and not player.vehicle.on_ground)
 
 
 func _fighting() -> bool:
@@ -811,8 +820,11 @@ func _fighting() -> bool:
 ## Are they right here, so that no camera has to go anywhere?
 func _beside(id: String) -> bool:
 	var run: Node = _system("missions").run
-	if _system("lead_ride").on() or (run and run.partner(id)):
+	if _system("lead_ride").on():
 		return true
+	if run and run.partner(id):
+		var them: Node3D = run.person(run.partner(id))
+		return world.player.vehicle == them.vehicle and Places.flat(them.global_position, _you()) < BESIDE or them.order == "follow" and not run.asks_for(id)
 	var node := body_of(id)
 	return node != null and not node.down() and Places.flat(node.global_position, _you()) < BESIDE
 
@@ -833,6 +845,8 @@ func switch(id := "") -> bool:
 	world.wanted.before_hand_over()
 	if _beside(id):
 		_change_places(id)
+	elif _system("missions").run:
+		_go_over_in(_system("missions").run, id)
 	else:
 		_go_over_to(id)
 	return true
@@ -876,6 +890,65 @@ func _go_over_to(id: String) -> void:
 			player.body().set_pose("stand")
 		card.show_who(id, _doing(here))
 		_tick = 0.0
+
+
+## Across to the other end of a job for two (core/mission_run.gd): where each of you stands or
+## sits is the job's. Whoever the police are after stays who they are after, and shakes them
+## off by themselves while you are away.
+func _go_over_in(run: Node, id: String) -> void:
+	var player: Node3D = world.player
+	var was := GameState.who
+	var part: String = run.partner(id)
+	var node: Node3D = run.person(part)
+	var wheel: Node3D = node.driving()
+	var theirs := wheel.global_transform if wheel else Transform3D(Basis(Vector3.UP, node.rotation.y), node.global_position)
+	var state: Dictionary = others[id]
+	state["stats"]["health"] = node.health
+	var yours := Transform3D(Basis(Vector3.UP, player.facing()), player.global_position)
+	var car: Node3D = player.vehicle
+	var swims: bool = player.swimming
+	var packed := _packed()
+	if world.wanted.stars > 0:
+		packed["low"] = Wanted.LOSE_SECONDS[world.wanted.stars] * LOW_FOR
+	flight.start(theirs.origin)
+	if car:
+		player.exit_vehicle()
+	player.visible = false
+	others[was] = packed
+	var stands := body_for(was)
+	if swims:
+		stands.idle_pose = "swim"
+	world.npc_root.add_child(stands)
+	stands.place(yours)
+	if car:
+		stands.ride(car, true)
+	run.recast(part, stands)
+	var steps: Array[Callable] = [node.queue_free]
+	steps.append_array(_taking_up(id, state))
+	steps.append(func() -> void: _arrive_in(theirs, wheel))
+	flight.at_the_top = steps
+	card.get_ready(id, "")
+	flight.landed = func() -> void:
+		if player.vehicle:
+			player.body().drive(player.vehicle)
+		card.show_who(id, "")
+
+
+func _arrive_in(at: Transform3D, wheel: Node3D) -> void:
+	_put_down(at)
+	world.player.visible = true
+	if is_instance_valid(wheel) and wheel.driver == null and not wheel.wrecked:
+		world.player.enter_vehicle(wheel)
+		world.camera_rig.yaw = wheel.global_rotation.y
+	world.camera_rig.pitch = -0.28
+	world.camera_rig.snap_to_target()
+
+
+## What the police want of whoever you are not is forgotten: the job goes back to before it.
+func forgive() -> void:
+	for id: String in others:
+		others[id].erase("wanted")
+		others[id].erase("low")
 
 
 func _doing(here: Dictionary) -> String:

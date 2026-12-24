@@ -30,6 +30,8 @@ const MEDALS := ["bronze", "silver", "gold"]
 ## Someone waits where they said while you are this near (m), and is not there otherwise.
 const SEEN_FROM := 130.0
 const LOOK_EVERY := 0.5
+## The arcs that are the story; the rest is on the side.
+const STORY := ["main", "tide"]
 ## From something having come up to the call about it (s).
 const CALLS_AFTER := 14.0
 const MESSAGES_KEPT := 40
@@ -89,17 +91,19 @@ func all() -> Array:
 
 ## How it stands with them (core/completion.gd): the story, everybody else's, and the medals.
 func tally() -> Array[Dictionary]:
-	var count := {"main": [0, 0], "side": [0, 0]}
+	var count := {"story": [0, 0], "side": [0, 0]}
 	var golds := 0
 	var with_medals := 0
 	for def: Dictionary in all():
-		var which: Array = count["main" if def["arc"] == "main" else "side"]
+		if not done.has(def["id"]) and _never(def):
+			continue  # (the other way was taken)
+		var which: Array = count["story" if def["arc"] in STORY else "side"]
 		which[0] += int(done.has(def["id"]))
 		which[1] += 1
 		with_medals += int(def.has("extras"))
 		golds += int(def.has("extras") and done.get(def["id"], "") == MEDALS[-1])
 	return [
-		{"name": "tally_story", "sign": &"goal", "done": count["main"][0], "of": count["main"][1], "weight": 28.0},
+		{"name": "tally_story", "sign": &"goal", "done": count["story"][0], "of": count["story"][1], "weight": 28.0},
 		{"name": "tally_side", "sign": &"person", "done": count["side"][0], "of": count["side"][1], "weight": 12.0},
 		{"name": "tally_medals", "sign": &"medal", "done": golds, "of": with_medals, "weight": 6.0},
 	]
@@ -110,10 +114,24 @@ func tally() -> Array[Dictionary]:
 func open(def: Dictionary) -> bool:
 	if lead_of(def) != GameState.who:
 		return false
-	var was_done := func(id: String) -> bool: return done.has(id)
 	if done.has(def["id"]) and (not def.has("repeat_days") or world.day_night.day - int(last_done.get(def["id"], 0)) < int(def["repeat_days"])):
 		return false
+	return _comes_up(def)
+
+
+func _comes_up(def: Dictionary) -> bool:
+	var was_done := func(id: String) -> bool: return done.has(id)
 	return def.get("after", []).all(was_done) and (not def.has("after_any") or def["after_any"].any(was_done)) and holds(def.get("if", []))
+
+
+## Has something been chosen that keeps this one from ever coming up? (What it asks for is
+## settled, and settled otherwise.)
+func _never(def: Dictionary) -> bool:
+	var asks: Variant = def.get("if", [])
+	for one: String in asks if asks is Array else [asks]:
+		if "=" in one and facts.has(one.trim_prefix("!").get_slice("=", 0)) and not holds(one):
+			return true
+	return false
 
 
 ## Whose work it is, of those you can be (core/leads.gd): the first one's where it does not say.
@@ -152,6 +170,17 @@ func come_true(name_: String, value: Variant = true) -> void:
 func by_skill(who: String) -> float:
 	var skills: Dictionary = Content.people.get(who, {}).get("skills", {})
 	return SKILL[clampi(int(skills.values().max() if not skills.is_empty() else 2), 0, 5)]
+
+
+## What somebody says as things are now: words as they are, or a list of them to say by what is
+## so ("if"), the first that fits.
+func now_said(what: Variant) -> Dictionary:
+	if what is Array:
+		for one: Dictionary in what:
+			if holds(one.get("if", [])):
+				return {"en": one["en"], "id": one.get("id", one["en"])}
+		return {"en": ""}
+	return what
 
 
 ## Is it one of someone's hours? (No hours: always.)
@@ -437,8 +466,24 @@ func _ring_round(delta: float) -> void:
 		if _tell_in[id] <= 0.0 and run == null:
 			_told[id] = true
 			_tell_in.erase(id)
-			tell(def["giver"], def["call"], id)
+			tell(def["giver"], now_said(def["call"]), id)
 			return
+	_other_side(delta)
+
+
+## Something for two has come up with the other one you can be, where you would not hear of it.
+func _other_side(delta: float) -> void:
+	var other: String = world.systems["leads"].other()
+	for def: Dictionary in all():
+		var id := "for two " + String(def["id"])
+		if not def.get("both", false) or lead_of(def) != other or done.has(def["id"]) or _told.has(id) or not _comes_up(def):
+			continue
+		_tell_in[id] = float(_tell_in.get(id, CALLS_AFTER)) - delta
+		if _tell_in[id] <= 0.0 and run == null:
+			_told[id] = true
+			_tell_in.erase(id)
+			tell(other, Content.said("mission_for_two"), def["id"])
+		return
 
 
 # --- Pictures ---------------------------------------------------------------------------

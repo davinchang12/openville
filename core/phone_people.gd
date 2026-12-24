@@ -68,10 +68,10 @@ func _the_other_one(company: Node) -> void:
 func call_up(id: String) -> void:
 	var missions := system("missions")
 	var def: Dictionary = Content.people[id]
-	var says: Dictionary = def["hello"]
+	var says: Variant = def["hello"]
 	for mission: Dictionary in missions.offered():
 		if mission["giver"] == id and mission.has("call"):
 			says = mission["call"]
 			break
 	Audio.play_ui("sounds/phone_ring.wav", -10.0)
-	GameState.say(Content.display_name(def), Content.words(says))
+	GameState.say(Content.display_name(def), Content.words(missions.now_said(says)))

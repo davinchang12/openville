@@ -148,6 +148,7 @@ func _process(delta: float) -> void:
 			share = missions.world.systems[other].share()
 	_bar.visible = share > 0.0 and share < 1.0
 	_bar.value = maxf(share, 0.0)
+	_bar.modulate = Color(1.0, 0.45, 0.4) if missions.run and missions.run.worried() else Color.WHITE
 
 
 ## Says again what there is to do (Tab, like the money and the time).
