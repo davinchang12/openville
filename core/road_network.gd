@@ -49,7 +49,18 @@ var edges: Array[Dictionary] = []
 var pads: Array[Dictionary] = []
 const PAD_SIZE := Vector2(18.0, 14.0)  # along the road, across it
 const PAD_BLEND := 10.0
-var _pad_data := PackedFloat32Array()  # center x, z, forward x, z, half along, half across, height
+var _pad_data := PackedFloat32Array()  # center x, z, forward x, z, half along, half across, height, blend
+
+## Larger level yards the region asks for ("world.yards": {id: {"size": [along the road,
+## away from it] (m), "from": [nearest, furthest] (m from the city's edge)}}): id ->
+## {center: Vector3 (y = its ground), forward (along the road), side (away from it), size:
+## Vector2}. A base, a customs yard, a landing pad (core/zones.gd, core/helipads.gd).
+var yards: Dictionary = {}
+const YARD_BLEND := 26.0
+## How far a yard's front stands off the road's edge (m), and how much its ground may be
+## cut or filled (m).
+const YARD_SETBACK := 7.0
+const YARD_CUT := 7.0
 
 var _gen: RefCounted
 ## Settlement x, z, radius, height, packed for the hot path in shape().
@@ -92,6 +103,7 @@ func build(gen: RefCounted, settings: Dictionary, gates: Array) -> void:
 			_index_edge(road["points"], road["deck"])
 	_flatten_index()
 	_pick_pads(usable_gates.size())
+	_pick_yards(settings.get("yards", {}))
 
 
 # --- Settlements ----------------------------------------------------------------------
@@ -195,14 +207,14 @@ func shape(x: float, z: float, h: float) -> float:
 		if d < TOWN_BLEND:
 			h = lerpf(_towns[i + 3], h, smoothstep(0.0, TOWN_BLEND, d))
 			break
-	for i in range(0, _pad_data.size(), 7):
+	for i in range(0, _pad_data.size(), 8):
 		var dx := x - _pad_data[i]
 		var dz := z - _pad_data[i + 1]
 		var along := absf(dx * _pad_data[i + 2] + dz * _pad_data[i + 3]) - _pad_data[i + 4]
 		var across := absf(dx * -_pad_data[i + 3] + dz * _pad_data[i + 2]) - _pad_data[i + 5]
 		var out := maxf(along, across)
-		if out < PAD_BLEND:
-			h = lerpf(_pad_data[i + 6], h, smoothstep(0.0, PAD_BLEND, out))
+		if out < _pad_data[i + 7]:
+			h = lerpf(_pad_data[i + 6], h, smoothstep(0.0, _pad_data[i + 7], out))
 	var span := _bucket(x, z)
 	if span.x == span.y:
 		return h
@@ -580,7 +592,7 @@ func _pick_pads(gate_count: int) -> void:
 					break
 	for pad in pads:
 		var f: Vector3 = pad["forward"]
-		_pad_data.append_array([pad["center"].x, pad["center"].z, f.x, f.z, PAD_SIZE.x * 0.5, PAD_SIZE.y * 0.5, pad["center"].y])
+		_pad_data.append_array([pad["center"].x, pad["center"].z, f.x, f.z, PAD_SIZE.x * 0.5, PAD_SIZE.y * 0.5, pad["center"].y, PAD_BLEND])
 
 
 ## Walks a road outward from one end and keeps the first spot where a pad fits beside it,
@@ -613,6 +625,71 @@ func _pad_along(edge: Dictionary, from_a: bool, from: float, to: float) -> bool:
 			if ok:
 				pads.append({"center": Vector3(center.x, points[k].y, center.z), "forward": forward * flip, "side": side})
 				return true
+	return false
+
+
+# --- Yards ----------------------------------------------------------------------------
+
+func _pick_yards(wanted: Dictionary) -> void:
+	for id: String in wanted:
+		var size := Vector2(wanted[id]["size"][0], wanted[id]["size"][1])
+		var reach := Vector2(wanted[id]["from"][0], wanted[id]["from"][1])
+		var yard := _yard_beside_a_road(size, reach)
+		if yard.is_empty():
+			push_warning("No room for the yard '%s'" % id)
+			continue
+		yards[id] = yard
+		var f: Vector3 = yard["forward"]
+		_pad_data.append_array([yard["center"].x, yard["center"].z, f.x, f.z, size.x * 0.5, size.y * 0.5, yard["center"].y, YARD_BLEND])
+
+
+## The first place beside a road, that far from the city, where the land is dry and nearly
+## level as it is.
+func _yard_beside_a_road(size: Vector2, reach: Vector2) -> Dictionary:
+	for edge in edges:
+		var points: PackedVector3Array = edge["points"]
+		var deck: PackedByteArray = edge["deck"]
+		for k in range(4, points.size() - 4, 3):
+			var at := points[k]
+			var out: float = _gen._rect_distance(Vector2(at.x, at.z), _gen.city_rect)
+			if out < reach.x or out > reach.y or deck[k]:
+				continue
+			var forward := Vector3(points[k + 1].x - points[k - 1].x, 0, points[k + 1].z - points[k - 1].z).normalized()
+			for flip in [1.0, -1.0]:
+				var side: Vector3 = Vector3(-forward.z, 0, forward.x) * flip
+				var center := at + side * (HALF_WIDTH + YARD_SETBACK + size.y * 0.5)
+				center.y = at.y
+				if _fits(center, forward, side, size):
+					return {"center": center, "forward": forward * flip, "side": side, "size": size}
+	return {}
+
+
+func _fits(center: Vector3, forward: Vector3, side: Vector3, size: Vector2) -> bool:
+	for id: String in yards:
+		if yards[id]["center"].distance_to(center) < (yards[id]["size"].length() + size.length()) * 0.5 + YARD_BLEND:
+			return false
+	for pad in pads:
+		if pad["center"].distance_to(center) < (PAD_SIZE.length() + size.length()) * 0.5 + YARD_BLEND:
+			return false
+	# (The corners first: where it does not fit, they mostly say so.)
+	for u: float in [-0.5, 0.5, 0.0, -0.25, 0.25, -0.375, 0.375, -0.125, 0.125]:
+		for v: float in [0.5, -0.5, 0.0, -0.25, 0.25]:
+			var q := center + forward * size.x * u + side * size.y * v
+			if distance(q.x, q.z) < HALF_WIDTH + YARD_SETBACK * 0.6 or not settlement_at(Vector2(q.x, q.z)).is_empty():
+				return false
+			var h: float = _gen.height(q.x, q.z)
+			if h < _gen.sea_level + 0.8 or absf(h - center.y) > YARD_CUT:
+				return false
+	return true
+
+
+## Is this on a yard, or within so many metres of one? (Nothing grows there.)
+func on_yard(x: float, z: float, margin := 0.0) -> bool:
+	for id: String in yards:
+		var yard: Dictionary = yards[id]
+		var from := Vector3(x, 0, z) - Vector3(yard["center"].x, 0, yard["center"].z)
+		if absf(from.dot(yard["forward"])) < yard["size"].x * 0.5 + margin and absf(from.dot(yard["side"])) < yard["size"].y * 0.5 + margin:
+			return true
 	return false
 
 

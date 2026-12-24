@@ -476,8 +476,11 @@ func door() -> Transform3D:
 ## Locked, the way in is the window: broken now, and that is a crime, heard as far as
 ## its alarm carries if it has one. Then it takes as long as the car's security says to
 ## reach in for the lock, and the door.
+## One the police hold (core/impound.gd) is paid for first.
 func door_tried(player: Node) -> bool:
 	_break_in = 0.0
+	if has_meta(&"impounded") and not get_tree().get_first_node_in_group("world_root").systems["impound"].pay(self):
+		return false
 	if security.locked:
 		security.smash()
 		GameState.report_crime("car_alarm" if security.has_alarm else "break_in", global_position, player)

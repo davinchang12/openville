@@ -70,7 +70,7 @@ const ROLES := {
 	# Who watches a gate (core/zones.gd): they stand there, and tell you to turn back.
 	&"guard": {
 		"health": 150.0,
-		"look": {"shirt": "wall_olive", "pants": "dark", "cap": "wall_olive"},
+		"look": {"shirt": "olive", "pants": "dark", "cap": "olive"},
 		"may": {
 			"walk": ["stand", "fight", "down", "thrown"],
 			"stand": ["walk", "fight", "down", "thrown"],

@@ -17,6 +17,10 @@ extends RefCounted
 
 const ALL := {
 	"response": "res://core/response.gd",
+	"zones": "res://core/zones.gd",
+	"helipads": "res://core/helipads.gd",
+	"paint_shop": "res://core/paint_shop.gd",
+	"impound": "res://core/impound.gd",
 }
 
 

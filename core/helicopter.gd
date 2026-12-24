@@ -63,7 +63,6 @@ var _rotor: Node3D
 var _tail: Node3D
 var _disc: MeshInstance3D
 var _blades: MeshInstance3D
-var _gone := false
 
 
 func setup(p_vehicle_id: String, p_def: Dictionary, p_key: String) -> void:

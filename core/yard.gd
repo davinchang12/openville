@@ -1,0 +1,137 @@
+extends Node3D
+## A level yard beside a road between towns (RoadNetwork.yards), as something stands on it:
+## its own space (the middle on 0, +Z towards the road, +X along it), a paved floor that is
+## solid wherever you are, the way in from the road, and what the batch and the body are
+## given. `finish` draws it.
+
+const MeshBatcher := preload("res://core/mesh_batcher.gd")
+const Shapes := preload("res://core/shapes.gd")
+
+const FLOOR := Color("8d8a83")
+const LINE := Color("e6dfc6")
+## The floor is this much above the levelled ground (m).
+const UP := 0.06
+
+var half := Vector2.ZERO  # along the road, away from it
+var batch := MeshBatcher.new()
+var body: StaticBody3D
+
+
+## `gate`: where along its front the way in is, and how wide (m).
+func setup(yard: Dictionary, gate := Vector2(0.0, 8.0)) -> void:
+	var out: Vector3 = -yard["side"]
+	transform = Transform3D(Basis(Vector3.UP.cross(out), Vector3.UP, out), yard["center"])
+	half = yard["size"] * 0.5
+	body = StaticBody3D.new()
+	add_child(body)
+	slab(Vector3(half.x * 2.0, 1.0, half.y * 2.0), Vector3(0, UP - 0.5, 0), FLOOR, "concrete")
+	slab(Vector3(gate.y, 0.6, 9.0), Vector3(gate.x, UP - 0.32, half.y + 4.0), Color("5f5d59"), "concrete")
+
+
+## A box that is drawn and solid.
+func slab(size: Vector3, at: Vector3, color: Color, kind := "paint", turn := 0.0) -> void:
+	block(size, at, color, kind, turn)
+	solid(size, at, turn)
+
+
+func block(size: Vector3, at: Vector3, color: Color, kind := "paint", turn := 0.0) -> void:
+	batch.put(MeshBatcher.unit_arrays("box"), Transform3D(Basis(Vector3.UP, turn) * Basis.from_scale(size), at), color, kind)
+
+
+func rounded(size: Vector3, radius: float, at: Vector3, color: Color, kind := "paint", turn := 0.0) -> void:
+	batch.put(Shapes.rounded_box(size, radius), Transform3D(Basis(Vector3.UP, turn), at), color, kind)
+
+
+func pole(from: Vector3, to: Vector3, thick: float, color: Color, kind := "metal") -> void:
+	var along := to - from
+	var aside := along.cross(Vector3.RIGHT if absf(along.normalized().x) < 0.9 else Vector3.UP).normalized()
+	batch.put(MeshBatcher.unit_arrays("cylinder"), Transform3D(Basis(aside * thick, along, aside.cross(along).normalized() * thick), (from + to) * 0.5), color, kind)
+
+
+func solid(size: Vector3, at: Vector3, turn := 0.0) -> void:
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	shape.transform = Transform3D(Basis(Vector3.UP, turn), at)
+	body.add_child(shape)
+
+
+## A half-round hall: `wide` across X, `high`, `long` along Z, its middle at `at`.
+func arched_hall(wide: float, high: float, long: float, at: Vector3, color: Color) -> void:
+	batch.put(_arch(wide * 0.5, high, long, 18), Transform3D(Basis.IDENTITY, at), color, "metal")
+	# The ribs of its sheets.
+	var z := -long * 0.5 + 1.2
+	while z < long * 0.5:
+		batch.put(_arch(wide * 0.5 + 0.07, high + 0.07, 0.16, 18), Transform3D(Basis.IDENTITY, at + Vector3(0, 0, z)), color.darkened(0.16), "metal")
+		z += 2.4
+	solid(Vector3(wide * 0.96, high * 0.5, long), at + Vector3(0, high * 0.25, 0))
+	solid(Vector3(wide * 0.7, high * 0.44, long), at + Vector3(0, high * 0.7, 0))
+
+
+static func _arch(half_wide: float, high: float, long: float, steps: int) -> Array:
+	var rings: Array[PackedVector3Array] = []
+	for end: float in [-0.5, 0.5]:
+		var ring := PackedVector3Array()
+		for k in steps + 1:
+			var a := PI * k / steps
+			# (Fuller than a half circle, so that there is room at its sides.)
+			ring.append(Vector3(cos(a) * half_wide, pow(sin(a), 0.8) * high, long * end))
+		rings.append(ring)
+	return Shapes.loft(rings)
+
+
+## A lamp on a tall mast, lit at night.
+func floodlight(at: Vector3, high: float, face: Vector3) -> void:
+	pole(at, at + Vector3(0, high, 0), 0.16, Color("7b8187"))
+	var aim := Basis.looking_at(face.normalized() + Vector3.DOWN * 0.8, Vector3.UP)
+	for side: float in [-0.5, 0.5]:
+		var head := at + Vector3(0, high, 0) + aim.x * side
+		batch.put(Shapes.rounded_box(Vector3(0.7, 0.45, 0.22), 0.06), Transform3D(aim, head), Color("3c4146"), "paint")
+		batch.put(Shapes.rounded_box(Vector3(0.6, 0.36, 0.03), 0.01), Transform3D(aim, head - aim.z * 0.115), Color("f4f1e2"), "light", MeshBatcher.MAIN, Color(1.6, 1.5, 1.2))
+
+
+## A ring painted on the floor.
+func ring_on_floor(at: Vector3, radius: float, wide: float, color: Color) -> void:
+	const AROUND := 40
+	var points := PackedVector3Array()
+	var normals := PackedVector3Array()
+	for k in AROUND:
+		var a := TAU * k / AROUND
+		var b := TAU * (k + 1) / AROUND
+		var one := Vector3(cos(a), 0, sin(a))
+		var two := Vector3(cos(b), 0, sin(b))
+		points.append_array([one * radius, one * (radius + wide), two * (radius + wide), one * radius, two * (radius + wide), two * radius])
+		for i in 6:
+			normals.append(Vector3.UP)
+	batch.put([points, normals], Transform3D(Basis.IDENTITY, at + Vector3(0, UP + 0.012, 0)), color, "paint")
+
+
+## The landing pad: a ring and an H, on the floor.
+func landing_mark(at: Vector3, radius: float) -> void:
+	ring_on_floor(at, radius, 0.45, LINE)
+	for x: float in [-1.4, 1.4]:
+		block(Vector3(0.6, 0.012, 5.0), at + Vector3(x, UP + 0.006, 0), LINE)
+	block(Vector3(2.4, 0.012, 0.6), at + Vector3(0, UP + 0.006, 0), LINE)
+
+
+func finish(seen_from := 650.0) -> void:
+	var drawn := batch.build("Drawn")
+	drawn.visibility_range_end = seen_from
+	for more in drawn.get_children():
+		(more as MeshInstance3D).visibility_range_end = seen_from
+	add_child(drawn)
+
+
+## Words on a wall.
+func words(text: String, at: Vector3, high: float, color: Color, turn := 0.0) -> void:
+	var label := Label3D.new()
+	label.text = text
+	label.font_size = 72
+	label.pixel_size = high / 72.0
+	label.modulate = color
+	label.outline_size = 0
+	label.position = at
+	label.rotation.y = turn
+	label.visibility_range_end = 160.0
+	add_child(label)

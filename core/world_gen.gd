@@ -169,6 +169,8 @@ func vegetation(x: float, z: float, h: float, slope: float) -> String:
 	if road_distance(x, z) < RoadNetwork.HALF_WIDTH + RoadNetwork.SHOULDER + 3.0:
 		return ""
 	if roads:
+		if roads.on_yard(x, z, 5.0):
+			return ""
 		var town: Dictionary = roads.settlement_at(Vector2(x, z))
 		if not town.is_empty() and town["blend"] < 0.2:
 			return ""

@@ -455,7 +455,44 @@
 				13,
 				18
 			]
-		}
+		},
+		"yards": {
+			"helipad": {"size": [36, 30], "from": [30, 900]},
+			"paint_shop": {"size": [30, 20], "from": [30, 1500]},
+			"customs": {"size": [74, 52], "from": [120, 3000]},
+			"base": {"size": [110, 84], "from": [600, 5000]}
+		},
+		"helipads": [
+			{"yard": "helipad", "vehicle": "base.helicopter"}
+		],
+		"paint_shops": [
+			{"yard": "paint_shop"}
+		],
+		"zones": [
+			{
+				"yard": "customs",
+				"look": "customs",
+				"name": {"en": "Customs yard", "id": "Halaman bea cukai"},
+				"crime": "trespass",
+				"team": {"role": "officer", "count": 2},
+				"vehicles": [
+					{"vehicle": "base.coupe", "at": [9, -8], "rot": 20},
+					{"vehicle": "base.pickup", "at": [14, 8], "rot": 90}
+				]
+			},
+			{
+				"yard": "base",
+				"look": "base",
+				"name": {"en": "Fort Calder", "id": "Benteng Calder"},
+				"crime": "trespass_base",
+				"team": {"role": "tactical", "count": 4},
+				"vehicles": [
+					{"vehicle": "base.helicopter", "at": [34, 18], "rot": 180, "paint": "olive"},
+					{"vehicle": "base.pickup", "at": [-8, -6], "rot": 180, "paint": "olive"},
+					{"vehicle": "base.pickup", "at": [-3, -6], "rot": 180, "paint": "olive"}
+				]
+			}
+		]
 	},
 	"start_date": "2027-06-01",
 	"climate": {
@@ -467,12 +504,18 @@
 	},
 	"fuel_price": 1.5,
 	"hospital_fee": 50,
+	"respray_price": 200,
 	"speed_unit": "mph",
 	"police": {
 		"foot_patrol": 3,
 		"fine_per_star": 100,
 		"patrol_cars": 2,
 		"car": "base.police_car",
+		"van": "base.police_van",
+		"heavy": "base.police_armoured",
+		"helicopter": "base.helicopter",
+		"boat": "base.patrol_boat",
+		"impound_fee": 150,
 		"red_light_fine": 50
 	}
 }

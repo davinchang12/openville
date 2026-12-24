@@ -155,7 +155,7 @@ def check_vehicle_model(path: Path, d: dict, palette: set) -> None:
         return
     parts = [p for p in model["parts"] if isinstance(p, dict)]
     marks = [m for p in parts if isinstance(p.get("marks"), list) for m in p["marks"] if isinstance(m, dict)]
-    if not d.get("water") and not any(p.get("type") == "wheel" for p in parts):
+    if not d.get("water") and not d.get("air") and not any(p.get("type") == "wheel" for p in parts):
         err(path, "a vehicle on land needs parts of type 'wheel'")
     if "box" in model and not (is_points(model["box"], 3) and len(model["box"]) == 2 and all(a < b for a, b in zip(*model["box"]))):
         err(path, "model.box must be [[x, y, z], [x, y, z]], the lowest corner and the highest")
@@ -202,12 +202,76 @@ HANDLING = {
 }
 
 
+def is_number(value) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def is_numbers(value, count: int) -> bool:
+    return isinstance(value, list) and len(value) == count and all(is_number(v) for v in value)
+
+
+def check_aircraft(path: Path, d: dict) -> None:
+    """A vehicle with "air": true flies on its rotors, which the game turns."""
+    for key in ("rotor", "tail_rotor"):
+        if key not in d and not d.get("air"):
+            continue
+        rotor = d.get(key)
+        if not d.get("air"):
+            err(path, f"{key} is for a vehicle with \"air\": true")
+        elif not isinstance(rotor, dict) or not is_numbers(rotor.get("at"), 3) or not is_number(rotor.get("radius")) or rotor["radius"] <= 0:
+            err(path, f"{key} must be {{\"at\": [x, y, z], \"radius\": m}}")
+
+
+def check_police_vehicle(path: Path, d: dict) -> None:
+    if "light_bar" in d and not is_numbers(d["light_bar"], 2):
+        err(path, "light_bar must be [height, z] (m)")
+    if "crew" in d:
+        crew = d["crew"]
+        if not isinstance(crew, dict) or crew.get("role") not in ("officer", "tactical") or not isinstance(crew.get("count"), int) or not 1 <= crew["count"] <= 8:
+            err(path, "crew must be {\"role\": \"officer\" or \"tactical\", \"count\": 1 to 8}")
+
+
+# What stands on a zone's yard, and what being in there is (core/zones.gd, core/crimes.gd).
+ZONE_LOOKS = {"base", "customs"}
+ZONE_CRIMES = {"trespass", "trespass_base"}
+
+
+def check_yards(path: Path, world: dict, vehicles: dict, palette: set) -> None:
+    """The level yards a region asks for, and what is put on them."""
+    yards = world.get("yards", {})
+    for yard_id, yard in yards.items():
+        if not isinstance(yard, dict) or not is_numbers(yard.get("size"), 2) or not is_numbers(yard.get("from"), 2) or not yard["from"][0] < yard["from"][1]:
+            err(path, f"world.yards.{yard_id} must be {{\"size\": [along the road, away from it], \"from\": [nearest, furthest]}} in metres")
+    for kind in ("zones", "helipads", "paint_shops"):
+        for i, place in enumerate(world.get(kind, [])):
+            if place.get("yard") not in yards:
+                err(path, f"world.{kind}[{i}].yard '{place.get('yard')}' is not in world.yards")
+    for i, pad in enumerate(world.get("helipads", [])):
+        if pad.get("vehicle") not in vehicles or not vehicles[pad["vehicle"]][1].get("air"):
+            err(path, f"world.helipads[{i}].vehicle must be a vehicle with \"air\": true")
+    for i, zone in enumerate(world.get("zones", [])):
+        where = f"world.zones[{i}]"
+        if zone.get("look") not in ZONE_LOOKS:
+            err(path, f"{where}.look must be one of {sorted(ZONE_LOOKS)}")
+        if zone.get("crime") not in ZONE_CRIMES:
+            err(path, f"{where}.crime must be one of {sorted(ZONE_CRIMES)}")
+        if not isinstance(zone.get("name"), dict) or not zone["name"].get("en"):
+            err(path, f"{where}.name must include at least an English ('en') entry")
+        for k, parked in enumerate(zone.get("vehicles", [])):
+            if parked.get("vehicle") not in vehicles:
+                err(path, f"{where}.vehicles[{k}] uses unknown vehicle '{parked.get('vehicle')}'")
+            if not is_numbers(parked.get("at"), 2):
+                err(path, f"{where}.vehicles[{k}].at must be [x, z]")
+            if parked.get("paint", "white") not in palette:
+                err(path, f"{where}.vehicles[{k}].paint '{parked['paint']}' is not in content/palette.json")
+
+
 def check_handling(path: Path, d: dict) -> None:
     if "handling" not in d:
         return
     handling = d["handling"]
-    if d.get("water"):
-        err(path, "boats have no handling block (it is for vehicles on wheels)")
+    if d.get("water") or d.get("air"):
+        err(path, "boats and aircraft have no handling block (it is for vehicles on wheels)")
         return
     if not isinstance(handling, dict):
         err(path, "handling must be an object")
@@ -364,6 +428,8 @@ def main() -> int:
         if "wade_depth" in d and (not isinstance(d["wade_depth"], (int, float)) or d["wade_depth"] <= 0):
             err(path, "wade_depth must be a positive number (m of water the vehicle can drive through)")
         check_handling(path, d)
+        check_aircraft(path, d)
+        check_police_vehicle(path, d)
         check_vehicle_model(path, d, palette)
         security = d.get("security", {})
         if not isinstance(security, dict):
@@ -426,6 +492,10 @@ def main() -> int:
                 err(path, "world.island_center must be [x, z]")
             if not 200 <= world.get("island_radius", 0) <= world.get("size", 0) * 0.5:
                 err(path, "world.island_radius must be between 200 m and half the world size")
+            check_yards(path, world, vehicles, palette)
+        for key in ("car", "van", "heavy", "helicopter", "boat"):
+            if key in region.get("police", {}) and region["police"][key] not in vehicles:
+                err(path, f"police.{key} is not a vehicle")
         traffic = region.get("traffic", {})
         for vid in traffic.get("vehicles", []):
             if vid not in vehicles:

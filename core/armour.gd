@@ -77,6 +77,7 @@ static func _make_helmet() -> Mesh:
 		for k in range(8, -1, -1):
 			var a := lerpf(-1.15, 1.15, k / 8.0)
 			ring.append(Vector3(sin(a) * (float(row[1]) - 0.01), row[0], 0.006 - cos(a) * (0.116 + float(row[2]))))
+		ring.reverse()  # (round the way a skin going up wants it: see Shapes.loft)
 		rings.append(ring)
 	batch.put(Shapes.loft(rings), Transform3D(), VISOR, "plastic")
 	return batch.build("Helmet").mesh
