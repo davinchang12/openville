@@ -15,6 +15,7 @@ const KINDS := ["clothes_cheap", "clothes_smart", "barber", "tattoo", "bar", "cl
 ## Metres between two places one could stand in, for finding a way through a room.
 const STEP := 0.25
 const TRIANGLES := 60000
+const AFAR := 8000
 
 var _t: Node
 var _main: Node
@@ -156,6 +157,7 @@ func _ways_in() -> void:
 	var empty: Array[String] = []
 	var seen_through: Array[String] = []
 	var most := 0
+	var afar: Array[String] = []
 	var kinds := {}
 	for one: Dictionary in _rooms.places:
 		kinds[String(one["room"]).get_slice(".", 1)] = true
@@ -171,16 +173,20 @@ func _ways_in() -> void:
 			var at: Vector3 = (spot["at"] as Transform3D).origin
 			if spot["kind"] != "look" and _flat(_nearest(at, ways), at) > (2.2 if spot["kind"] == "till" or spot.get("watches", false) else 1.65):
 				barred.append("%s: the %s at (%.1f, %.1f)" % [kind, spot["kind"], at.x, at.z])
-		most = maxi(most, room.triangles)
-		if room.triangles > TRIANGLES:
-			heavy.append("%s %d" % [kind, room.triangles])
+		most = maxi(most, room.triangles())
+		if room.triangles() > TRIANGLES:
+			heavy.append("%s %d" % [kind, room.triangles()])
+		afar.append("%s %d (%d close)" % [kind, room.triangles(false), room.triangles()])
+		if room.triangles(false) > AFAR:
+			heavy.append("%s %d from the street" % [kind, room.triangles(false)])
 		if room.def.has("staff") and room.server() == null:
 			empty.append(kind)
 		var behind: Vector3 = room.transform * Vector3(0, 1.6, room.depth + 6.0)
 		if room.seen_from(behind) or room.seen_from(room.transform * Vector3(20, 1.6, -3.0)) or not room.seen_from(room.transform * Vector3(0, 1.6, -3.0)):
 			seen_through.append(kind)
 	_t.check(barred.is_empty(), "one can walk up to everything there is to use in all %d kinds (%s)" % [kinds.size(), barred])
-	_t.check(heavy.is_empty(), "none is more than %d triangles, the largest %d (%s)" % [TRIANGLES, most, heavy])
+	_t.check(heavy.is_empty(), "none is more than %d triangles, the largest %d, nor from the street than %d (%s)" % [TRIANGLES, most, AFAR, heavy])
+	print("COST rooms from the street, in triangles: ", ", ".join(afar))
 	_t.check(empty.is_empty(), "somebody works in each (not in %s)" % [empty])
 	_t.check(seen_through.is_empty(), "each is drawn only from where one sees in at its door (%s)" % [seen_through])
 	print("COST the longest step of building a room: %d us" % _rooms.longest_step)
@@ -241,7 +247,15 @@ func _while_you_look() -> void:
 		_player.camera_rig.snap_to_target()
 		await _until(func() -> bool: return room.is_processing() == (turn == PI))
 		moved.append(room.is_processing())
+	# Over the street it is made of few pieces, before its door of all there are.
+	var shown := []
+	for off: float in [14.5, 3.0]:
+		_player.global_position = room.transform * Vector3(0, 0.1, -off)
+		_player.camera_rig.snap_to_target()
+		await _until(func() -> bool: return room.close == (off < _rooms.CLOSE))
+		shown.append(room.close)
 	_player.camera_rig.style = &"follow"
+	_t.check(shown == [false, true] and room.triangles(false) < room.triangles(), "a room is as it is once you are close, and lighter from over the street (%s, %d triangles and %d)" % [shown, room.triangles(), room.triangles(false)])
 	_t.check(moved == [false, true], "they move while you look in, and not behind your back (%s)" % [moved])
 	_t.check(ShaderWarmth._later(_main).any(func(one: Material) -> bool: return one is ShaderMaterial and one.shader == room.material.shader), "what a room is drawn with is made under the title")
 

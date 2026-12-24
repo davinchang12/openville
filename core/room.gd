@@ -23,7 +23,8 @@ extends Node3D
 ## The city gives the walls and what is solid about them (StreetKit's hall); this is what is
 ## inside, drawn in a few meshes of one material with the room's own light in it
 ## (core/room.gdshader). It is built in small steps (`step`), and drawn only while someone
-## stands where they could see in.
+## stands where they could see in: from the street with everything in it made of few pieces
+## (RoomMesh.plain), and as it is once you are close (`be_close`).
 
 const Person := preload("res://core/person.gd")
 const Furniture := preload("res://core/furniture.gd")
@@ -41,6 +42,8 @@ const FLOOR := 0.016
 const CHUNK := 9000
 ## Lamps core/room.gdshader has room for.
 const LAMPS := 8
+## Its floor, walls and ceiling; what stands in it as seen from the street; and as it is.
+enum { SHELL, AFAR, NEAR }
 const SHIRTS := ["blue", "sign_red", "mustard", "teal_dark", "olive", "wall_white", "navy", "wall_pink", "green"]
 const SKINS := ["skin", "skin_tan", "skin_dark", "skin_light"]
 ## How fast the belt of a treadmill goes (m/s).
@@ -65,12 +68,20 @@ var spots: Array[Dictionary] = []
 var material: ShaderMaterial
 ## Built, down to its door.
 var ready_now := false
-var triangles := 0
+## And so is what one sees when close.
+var finished := false
+## Somebody comes near enough for that to be built, and is near enough to see it.
+var expects_you := false
+var close := false
 
 var _world: Node
 var _mesh := RoomMesh.new()
+var _near_mesh := RoomMesh.new()
+var _layers: Array[Node3D] = []
+var _triangles := [0, 0, 0]  # in each of them
 var _steps: Array[Callable] = []
 var _next := 0
+var _ready_after := 0  # so many steps
 var _body: StaticBody3D
 var _door: Node3D
 var _door_shape: CollisionShape3D
@@ -108,35 +119,61 @@ func setup(world: Node, place: Dictionary, people: Node3D) -> void:
 	set_process(false)
 	_body = StaticBody3D.new()
 	add_child(_body)
-	for piece: Dictionary in def.get("pieces", []):
-		for n in int(piece.get("times", 1)):
-			_steps.append(_put.bind(piece, n))
+	for layer in 3:
+		var holder := Node3D.new()
+		add_child(holder)
+		_layers.append(holder)
+	_layers[NEAR].visible = false
+	_mesh.plain = true
+	_furnish(_mesh, AFAR)
 	_steps.append(_floor)
 	_steps.append(_walls)
 	_steps.append(_ceiling)
-	_steps.append(_hand_over)
+	_steps.append(_hand_over.bind(_mesh, SHELL))
 	_steps.append(_light)
 	_steps.append(_doorway)
 	_steps.append(_open_up)
+	_ready_after = _steps.size()
+	_furnish(_near_mesh, NEAR)
 
 
-## The next bit of it. True once there is no more.
-func step() -> bool:
+func _furnish(mesh: RoomMesh, layer: int) -> void:
+	for piece: Dictionary in def.get("pieces", []):
+		for n in int(piece.get("times", 1)):
+			_steps.append(_put.bind(piece, n, mesh, layer))
+	_steps.append(_hand_over.bind(mesh, layer))
+
+
+## The next bit of it: first the room as it is from the street, with all there is to use and
+## to bump into (`ready_now`), then what one sees when close (`finished`).
+func step() -> void:
 	if _next < _steps.size():
 		_steps[_next].call()
 		_next += 1
-	ready_now = _next >= _steps.size()
-	return ready_now
+	ready_now = _next >= _ready_after
+	finished = _next >= _steps.size()
+
+
+## Everything in it as it is, or as one makes it out from the street.
+func be_close(on: bool) -> void:
+	close = on and finished
+	_layers[NEAR].visible = close
+	_layers[AFAR].visible = not close
+
+
+## What it takes to draw, close to it or from the street.
+func triangles(near := true) -> int:
+	return _triangles[SHELL] + _triangles[NEAR if near else AFAR]
 
 
 # --- What is in it --------------------------------------------------------------------------
 
-func _put(piece: Dictionary, n: int) -> void:
-	_mesh.push(_place(piece, n))
-	Furniture.build(_mesh, piece.merged({"own": int(piece.get("own", 0)) + n}, true))
-	_mesh.pop()
-	if _mesh.triangles() > CHUNK:
-		_hand_over()
+func _put(piece: Dictionary, n: int, into: RoomMesh, layer: int) -> void:
+	into.push(_place(piece, n))
+	Furniture.build(into, piece.merged({"own": int(piece.get("own", 0)) + n}, true))
+	into.pop()
+	if into.triangles() > CHUNK:
+		_hand_over(into, layer)
 
 
 func _place(piece: Dictionary, n := 0) -> Transform3D:
@@ -215,10 +252,10 @@ func _ceiling() -> void:
 	_mesh.sheet(Vector3(-_half, HEIGHT, 0.0), Vector3(_half * 2.0, 0, 0), Vector3(0, 0, depth), 0.75, Furniture._color(def, "ceiling", Color("efe9dc")), RoomMesh.PLAIN, shade)
 
 
-## What has been put in so far, into the world.
-func _hand_over() -> void:
-	triangles += _mesh.triangles()
-	var mesh := _mesh.take()
+## What has been put in so far, into the world. (What is solid is the same in both.)
+func _hand_over(from: RoomMesh, layer: int) -> void:
+	_triangles[layer] += from.triangles()
+	var mesh := from.take()
 	if mesh:
 		if material == null:
 			material = Materials.room_material()
@@ -226,10 +263,11 @@ func _hand_over() -> void:
 		part.mesh = mesh
 		part.material_override = material
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(part)
-	for one: Array in _mesh.solids:
-		_solid(one[0], one[1])
-	_mesh.solids.clear()
+		_layers[layer].add_child(part)
+	if from == _mesh:
+		for one: Array in from.solids:
+			_solid(one[0], one[1])
+	from.solids.clear()
 
 
 func _solid(at: Transform3D, size: Vector3) -> void:

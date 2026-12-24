@@ -1120,7 +1120,8 @@ func _along(delta: float) -> void:
 		_way = heading
 		global_position += dir * step
 	else:
-		_way = lerp_angle(_way, atan2(-dir.x, -dir.z), minf(1.0, 8.0 * delta))
+		if step != 0.0:  # (standing, it stays where it is: turning this takes it sideways)
+			_way = lerp_angle(_way, atan2(-dir.x, -dir.z), minf(1.0, 8.0 * delta))
 		var out := Basis(Vector3.UP, _way).x * _aside
 		global_position += dir * step - _out + out
 		_out = out

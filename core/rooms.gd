@@ -14,12 +14,22 @@ const FAR := 68.0
 const BUDGET := 1500
 const HURRY := 7000
 const AT_THE_DOOR := 11.0
+## Nobody sees into one that is further off than this (m): it is built a step at a time, so
+## far apart (s). So is any that you are not at the door of, while the street itself is still
+## being built: put down somewhere else, there is only so much of a picture for both.
+const OUT_OF_SIGHT := 27.0
+const STEP_BY_STEP := 0.05
 const LOOK := 0.2
 ## Those in a room come one by one, so long apart (s), and go when you are this much further
 ## (m) than where they came. Nobody comes for somebody who goes by faster than this (m/s).
 const ONE_BY_ONE := 0.06
 const LEEWAY := 4.0
 const GOING_BY := 9.0
+## This near its door a room is as it is, and not as from the street; it is made ready for that
+## within the second. Between them it changes only while it is not in the picture.
+const CLOSE := 6.0
+const COMING := 13.0
+const GOING_IN := 2.5
 
 ## Every place there is: {id, name, room, facade, width, depth, block}.
 var places: Array = []
@@ -31,6 +41,7 @@ var _by_cell := {}  # a square of the city, NEAR wide -> the numbers in `places`
 var _rooms := {}  # number in `places` -> Room
 var _people: Node3D
 var _look_in := 0.0
+var _step_in := 0.0
 var _next_one := 0.0
 var _you_were := Vector3.ZERO
 ## The camera that sees no further than the walls round it, and how far it saw before.
@@ -61,7 +72,7 @@ func _process(delta: float) -> void:
 	if _look_in <= 0.0:
 		_look_in = LOOK
 		_look(eye, camera)
-	_work(eye)
+	_work(eye, delta)
 	_people_in(delta)
 	_no_further(camera, eye)
 
@@ -129,13 +140,29 @@ func _look(eye: Vector3, camera: Camera3D) -> void:
 	_you_were = you
 	for room: Node3D in _rooms.values():
 		var on: bool = room.ready_now and room.seen_from(eye)
-		room.show_it(on, on and (camera == null or room.holds(eye) or room.street_in(camera)))
+		var in_view: bool = on and (camera == null or room.holds(eye) or room.street_in(camera))
+		room.show_it(on, in_view)
+		_near_or_far(room, eye, you, in_view)
 		room.hum(on)
 		if room.made_out_from(eye) or room.made_out_from(you):
 			room.looked_into = room.looked_into or not in_passing
 		elif not room.made_out_from(eye, LEEWAY) and not room.made_out_from(you, LEEWAY):
 			room.looked_into = false
 			room.clear_out()
+
+
+func _near_or_far(room: Node3D, eye: Vector3, you: Vector3, in_view: bool) -> void:
+	var off := _off(room, eye)
+	room.expects_you = minf(off, _off(room, you)) < COMING
+	if off < CLOSE or (off < COMING and not in_view):
+		room.be_close(true)
+	elif off > COMING:
+		room.be_close(false)
+
+
+## How far a place is from a room's door; nothing if it is inside.
+static func _off(room: Node3D, at: Vector3) -> float:
+	return 0.0 if room.holds(at) else at.distance_to(room.position)
 
 
 func _begin(n: int) -> void:
@@ -145,18 +172,31 @@ func _begin(n: int) -> void:
 	_rooms[n] = room
 
 
-func _work(eye: Vector3) -> void:
+func _work(eye: Vector3, delta: float) -> void:
+	_step_in -= delta
 	var next: Node3D = null
 	var nearest := INF
 	for room: Node3D in _rooms.values():
-		var off := eye.distance_to(room.position)
-		if not room.ready_now and off < nearest:
+		if room.finished or (room.ready_now and not room.expects_you):
+			continue
+		# (What one sees when close comes after every room there is to be.)
+		var off := _off(room, eye) + (FAR if room.ready_now else 0.0)
+		if off < nearest:
 			nearest = off
 			next = room
 	if next == null:
 		return
-	var until := Time.get_ticks_usec() + (HURRY if nearest < AT_THE_DOOR else BUDGET)
-	while not next.ready_now and Time.get_ticks_usec() < until:
+	var spend := BUDGET
+	if nearest < (FAR + GOING_IN if next.ready_now else AT_THE_DOOR):
+		spend = HURRY
+	elif (nearest > OUT_OF_SIGHT and not next.ready_now) or (_world.city.has_method("wanting") and _world.city.wanting()):
+		if _step_in > 0.0:
+			return
+		_step_in = STEP_BY_STEP
+		spend = 0
+	var until := Time.get_ticks_usec() + spend
+	var there: bool = next.ready_now
+	while not next.finished and next.ready_now == there and Time.get_ticks_usec() <= until:
 		var from := Time.get_ticks_usec()
 		next.step()
 		longest_step = maxi(longest_step, Time.get_ticks_usec() - from)
@@ -182,8 +222,9 @@ func settle(at: Vector3) -> void:
 		if not _rooms.has(n):
 			_begin(n)
 	for room: Node3D in _rooms.values():
-		while not room.ready_now:
+		while not room.ready_now or (not room.finished and _off(room, at) < CLOSE):
 			room.step()
+		room.be_close(_off(room, at) < CLOSE)
 		if room.made_out_from(at):
 			room.looked_into = true
 			while room.let_one_in():

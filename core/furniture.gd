@@ -324,7 +324,7 @@ static func _goods(m: RoomMesh, of: String, wide: float, at: Vector3, high: floa
 				broad = dice.randf_range(0.035, 0.07)
 				gap = 0.12 if dice.randf() < 0.05 else 0.002
 				var tall := dice.randf_range(0.2, 0.29)
-				m.hard(Vector3(broad, tall, 0.2), at + Vector3(x + broad * 0.5, tall * 0.5, 0), color.lerp(DARK_WOOD, dice.randf() * 0.5))
+				m.ware(Vector3(broad, tall, 0.2), at + Vector3(x + broad * 0.5, tall * 0.5, 0), color.lerp(DARK_WOOD, dice.randf() * 0.5))
 			"records":
 				broad = 0.32
 				m.picture(Vector2(0.31, 0.31), at + Vector3(x + broad * 0.5, 0.17, -0.06), Color(dice.randf(), dice.randf(), dice.randf()), RoomMesh.POSTER, 0.0, Vector3(-10, 0, 0))
@@ -332,7 +332,7 @@ static func _goods(m: RoomMesh, of: String, wide: float, at: Vector3, high: floa
 				broad = 0.3
 				color = CLOTHES[dice.randi() % CLOTHES.size()]
 				for k in dice.randi_range(2, 5):
-					m.hard(Vector3(0.27, 0.045, 0.26), at + Vector3(x + broad * 0.5, 0.025 + k * 0.05, 0), color, RoomMesh.CLOTH)
+					m.ware(Vector3(0.27, 0.045, 0.26), at + Vector3(x + broad * 0.5, 0.025 + k * 0.05, 0), color, RoomMesh.CLOTH)
 			"shoes":
 				broad = 0.26
 				color = CLOTHES[dice.randi() % CLOTHES.size()]
@@ -351,12 +351,15 @@ static func _goods(m: RoomMesh, of: String, wide: float, at: Vector3, high: floa
 			_:
 				broad = dice.randf_range(0.1, 0.2)
 				var tall := dice.randf_range(0.16, high * 0.72)
-				m.hard(Vector3(broad, tall, 0.17), at + Vector3(x + broad * 0.5, tall * 0.5, 0), color)
-				m.hard(Vector3(broad * 0.7, tall * 0.3, 0.174), at + Vector3(x + broad * 0.5, tall * 0.62, 0), WHITE)
+				m.ware(Vector3(broad, tall, 0.17), at + Vector3(x + broad * 0.5, tall * 0.5, 0), color)
+				m.picture(Vector2(broad * 0.7, tall * 0.3), at + Vector3(x + broad * 0.5, tall * 0.62, -0.087), WHITE, RoomMesh.PLAIN)
 		x += broad + gap
 
 
 static func _shoe(m: RoomMesh, at: Vector3, color: Color) -> void:
+	if m.plain:
+		m.ware(Vector3(0.08, 0.1, 0.25), at + Vector3(0, 0.05, 0), color)
+		return
 	m.hard(Vector3(0.08, 0.03, 0.25), at + Vector3(0, 0.015, 0), WHITE)
 	# (Not the balls of the bigger things: there are a hundred of these on a wall.)
 	for part: Array in [[Vector3(0.09, 0.07, 0.17), -0.045], [Vector3(0.09, 0.12, 0.12), 0.06]]:
@@ -390,6 +393,9 @@ static func produce(m: RoomMesh, p: Dictionary) -> void:
 			var at := Vector3(-wide * 0.5 + 0.28 + k * 0.48, 0.72 + row * 0.16, -0.62 + row * 0.38)
 			m.box(Vector3(0.44, 0.14, 0.34), at, WOOD, RoomMesh.WOOD, Vector3(-18, 0, 0))
 			var color: Color = [Color("d2452f"), Color("e79a2e"), Color("6fa03c"), Color("ecd04a"), Color("7a3f63"), Color("b7cf6a")][dice.randi() % 6]
+			if m.plain:
+				m.hard(Vector3(0.4, 0.08, 0.26), at + Vector3(0, 0.09, 0), color, RoomMesh.PLAIN, Vector3(-18, 0, 0))
+				continue
 			for n in 8:
 				m.put(RoomMesh.StreetKit.unit("bloom"), Transform3D(Basis.from_scale(Vector3.ONE * 0.105), at + Vector3((n % 4 - 1.5) * 0.1, 0.09, (n / 4 - 0.5) * 0.13)), color)
 	m.solid(Vector3(wide, 1.0, 0.82), Vector3(0, 0.5, -0.42))
@@ -419,7 +425,7 @@ static func rack(m: RoomMesh, p: Dictionary) -> void:
 		m.rod(Vector3(x * long * 0.5, 0.03, -0.22), Vector3(x * long * 0.5, 0.03, 0.22), 0.03, CHROME)
 	m.rod(Vector3(-long * 0.5, 1.5, 0), Vector3(long * 0.5, 1.5, 0), 0.03, CHROME)
 	var dice := _dice(m, p)
-	var shirt := CityShapes.keep(["hung shirt"], func() -> Array: return _hung())
+	var shirt := CityShapes.keep(["hung shirt", m.plain], func() -> Array: return _hung(m.plain))
 	var count := int(long / 0.085)
 	var color: Color = CLOTHES[0]
 	for k in count:
@@ -431,12 +437,17 @@ static func rack(m: RoomMesh, p: Dictionary) -> void:
 
 
 ## A shirt on a hanger, seen from its side: shoulders along z, its hem 0.8 m down.
-static func _hung() -> Array:
+static func _hung(plain: bool) -> Array:
 	var rings: Array[PackedVector3Array] = []
-	for row: Array in [[0.0, 0.05, 0.012], [-0.05, 0.17, 0.022], [-0.12, 0.22, 0.028], [-0.45, 0.19, 0.03], [-0.8, 0.21, 0.036]]:
+	var rows := [[0.0, 0.05, 0.012], [-0.05, 0.17, 0.022], [-0.12, 0.22, 0.028], [-0.45, 0.19, 0.03], [-0.8, 0.21, 0.036]]
+	var round_it := 8
+	if plain:
+		rows = [rows[0], rows[2], rows[4]]
+		round_it = 4
+	for row: Array in rows:
 		var ring := PackedVector3Array()
-		for k in 8:
-			var turn := TAU * k / 8.0
+		for k in round_it:
+			var turn := TAU * k / round_it
 			ring.append(Vector3(cos(turn) * float(row[2]), float(row[0]), sin(turn) * float(row[1])))
 		rings.append(ring)
 	return _around(rings)
