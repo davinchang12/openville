@@ -1,0 +1,29 @@
+name: Scout
+
+# One machine for one worker, on a branch of its own that is never merged.
+
+on:
+  push:
+    branches: [wave/rails-scout]
+
+concurrency:
+  group: scout-rails
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: 4.7.2-stable
+
+jobs:
+  survey:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          curl -sSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          unzip -q godot.zip && mv "Godot_v${GODOT_VERSION}_linux.x86_64" godot
+          mkdir -p scout
+          timeout 600 ./godot --headless --path . res://tests/survey.tscn 2>&1 | tail -20
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: scout, path: scout}
