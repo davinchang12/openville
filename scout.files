@@ -1,11 +1,9 @@
-core/boat.gd
 core/bus.gd
 core/bus_line.gd
 core/buses.gd
 core/crimes.gd
 core/doorway.gd
 core/driver_mind.gd
-core/furniture.gd
 core/gate_boom.gd
 core/level_crossing.gd
 core/made_ready.gd
@@ -25,12 +23,7 @@ core/rail_track.gd
 core/railway.gd
 core/recipe.gd
 core/road_network.gd
-core/room.gd
-core/room_mesh.gd
-core/rooms.gd
 core/saving.gd
-core/skills.gd
-core/skipper.gd
 core/systems.gd
 core/taxi_ride.gd
 core/timetable.gd
@@ -40,12 +33,6 @@ core/transit.gd
 core/world_gen.gd
 tests/look.gd
 tests/look_rails.gd
-tests/look_rooms.gd
-tests/look_wild.gd
-tests/parts/cars.gd
 tests/parts/games.gd
-tests/parts/indoors.gd
 tests/parts/passenger.gd
-tests/parts/sea.gd
-tests/parts/wild.gd
 tests/test_runner.gd
