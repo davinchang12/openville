@@ -277,6 +277,13 @@ func recast(name_: String, one: Node3D) -> void:
 	_cast[name_] = one
 
 
+## You are off to the other end of the job: whoever came along with you waits where they are.
+func wait_here() -> void:
+	for name_: String in _cast:
+		if person(name_) and not person(name_).riding() and person(name_).order == "follow":
+			person(name_).stand()
+
+
 func car(name_: String) -> Node3D:
 	return _cars[name_] if _cars.has(name_) and is_instance_valid(_cars[name_]) else null
 

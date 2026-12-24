@@ -15,8 +15,8 @@
 		"ines": {"who": "bayport.ines", "at": {"shop": "BAYPORT COFFEE", "offset": [1.0, 0, 0.4], "turn": -10}},
 		"dita": {"who": "bayport.dita", "at": {"pier": "start", "offset": [0.9, 0, 8.0], "turn": 160}, "later": true},
 		"thrale": {"who": "bayport.thrale", "at": {"pier": "start", "offset": [0, 0, -5.0], "turn": 180}, "watch": true, "pose": "talk", "later": true},
-		"one": {"who": "bayport.deckhand", "at": {"pier": "start", "offset": [5.5, 0, -3.0], "turn": 180}, "watch": {"pier": "start", "offset": [6.5, 0, -11.0], "turn": 90}, "later": true},
-		"two": {"who": "bayport.deckhand_two", "at": {"pier": "start", "offset": [-6.0, 0, -11.0], "turn": -90}, "watch": {"pier": "start", "offset": [-5.0, 0, -4.0], "turn": 180}, "later": true}
+		"one": {"who": "bayport.deckhand", "at": {"pier": "start", "offset": [6.0, 0, -10.0], "turn": 180}, "watch": {"pier": "start", "offset": [-6.0, 0, -10.0], "turn": 180}, "later": true},
+		"two": {"who": "bayport.deckhand_two", "at": {"pier": "start", "offset": [-5.0, 0, -2.0], "turn": 180}, "watch": {"pier": "start", "offset": [5.0, 0, -2.0], "turn": 180}, "later": true}
 	},
 	"steps": [
 		{
@@ -90,7 +90,7 @@
 					{"type": "box", "size": [0.12, 0.16, 0.012], "offset": [0.09, 0.86, -0.14], "rot": [0, 0, 9], "color": "cup_white", "material": "cloth"}
 				]
 			},
-			"task": {"en": "Get the roster out of his coat while he talks. Stay behind him, and low.", "id": "Ambil daftar jaga dari jasnya selama dia bicara. Tetap di belakangnya, dan menunduk."},
+			"task": {"en": "Get the roster out of his coat while he talks. Wait until his man has walked past.", "id": "Ambil daftar jaga dari jasnya selama dia bicara. Tunggu sampai anak buahnya lewat."},
 			"say": [
 				{"thrale": {"en": "What is a boat? A boat is a hole in the water that you pour a premium into. That's a joke, shipmates.", "id": "Apa itu kapal? Kapal itu lubang di air tempat kita menuang premi. Itu lelucon, kawan-kawan."}},
 				{"thrale": {"en": "I lost a ship once. Dear old Linnet. A tragedy. We had a very good lunch in her memory.", "id": "Saya pernah kehilangan kapal. Linnet tersayang. Tragedi. Kami makan siang enak sekali buat mengenangnya."}}

@@ -173,7 +173,7 @@ player dressed them, and carries what they own.
 A job for two at two ends goes like this: whoever is to be changed over to has a part in the
 `cast` (at the `wheel` of something, if they are to drive), the step before may give them
 `orders`, and `change` is a step with a checkpoint of its own. From then on the name in the
-cast is whoever of the two you are not. In the lines `you` stays the one whose mission it is.
+cast is whoever of the two you are not. Whoever followed you waits where they are. In the lines `you` stays the one whose mission it is.
 
 ## What comes of it
 

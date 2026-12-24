@@ -13,7 +13,7 @@
 	},
 	"cast": {
 		"mara": {"who": "bayport.mara", "at": {"shop": "LAUNDROMAT", "offset": [1.1, 0, 0.2], "turn": -15}},
-		"driver": {"who": "bayport.soup_driver", "at": {"shop": "SUNSET DINER", "offset": [-1.6, 0, 1.0], "turn": 70}, "watch": {"shop": "SUNSET DINER", "offset": [2.6, 0, 1.4], "turn": 0}, "later": true}
+		"driver": {"who": "bayport.soup_driver", "at": {"shop": "SUNSET DINER", "offset": [-0.2, 0, 1.0], "turn": -70}, "watch": {"shop": "SUNSET DINER", "offset": [4.4, 0, 1.4], "turn": -60}, "later": true}
 	},
 	"cars": {
 		"soup": {"vehicle": "base.van", "at": {"shop": "SUNSET DINER", "offset": [9, 0, 0], "road": true}, "paint": "white", "later": true}

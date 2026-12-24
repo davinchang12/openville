@@ -923,6 +923,7 @@ func _go_over_in(run: Node, id: String) -> void:
 	if car:
 		stands.ride(car, true)
 	run.recast(part, stands)
+	run.wait_here()
 	var steps: Array[Callable] = [node.queue_free]
 	steps.append_array(_taking_up(id, state))
 	steps.append(func() -> void: _arrive_in(theirs, wheel))
