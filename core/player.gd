@@ -593,8 +593,10 @@ func update_focus() -> void:
 	var best_distance := INTERACT_RANGE
 	# (Through all of them, not through core/nearby.gd: a view is drawn up for whoever
 	# asks first in a step and pays when several ask. Here one asks, and going through
-	# the 39 things in the city cost 42 µs a frame against 107 through a view.)
-	for node in get_tree().get_nodes_in_group("interactable"):
+	# the 39 things in the city cost 42 µs a frame against 107 through a view. Where views
+	# are kept for some pictures, that is the other way round.)
+	var things: Array = Nearby.around(&"interactable", global_position, ALONGSIDE) if Screen.sparing else get_tree().get_nodes_in_group("interactable")
+	for node: Node3D in things:
 		if node.is_queued_for_deletion():
 			continue
 		var offset: Vector3 = node.global_position - global_position
