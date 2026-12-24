@@ -417,19 +417,20 @@ func _faces() -> void:
 	var other := _made("white")
 	other.global_position = body.global_position + Vector3(-1.0, 0, -1.2)
 	body.settle()
+	var ahead := _faced(body).x
 	body.speak(0.6, other)
 	var spoke: bool = body._paint.get_shader_parameter(&"eyes").z > 0.9
 	for i in 30:
 		body._process(STEP)
-	var turned := _faced(body).x
+	var turned := _faced(body).x - ahead
 	_t.check(spoke and turned > 0.4, "whoever speaks moves their mouth and looks at whom they speak to (%.2f radians round)" % turned)
 	for i in 180:
 		body._process(STEP)
-	_t.check(body._paint.get_shader_parameter(&"eyes").z == 0.0 and absf(_faced(body).x) < 0.03 and not body.is_processing(), "then the mouth is still, the head comes back, and the body costs nothing again")
+	_t.check(body._paint.get_shader_parameter(&"eyes").z == 0.0 and absf(_faced(body).x - ahead) < 0.03 and not body.is_processing(), "then the mouth is still, the head comes back, and the body costs nothing again")
 	other.global_position = body.global_position + Vector3(0.2, 0, 1.5)
 	body.watch(other, 1.0)
 	for i in 30:
 		body._process(STEP)
-	_t.check(absf(_faced(body).x) < 0.03, "nobody turns their head right round")
+	_t.check(absf(_faced(body).x - ahead) < 0.03, "nobody turns their head right round (%.3f)" % (_faced(body).x - ahead))
 	body.free()
 	other.free()

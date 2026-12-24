@@ -116,7 +116,7 @@ vec3 with_face(vec3 color, vec3 p, float pixel) {
 	color = mix(color, color * vec3(1.05, 0.86, 0.82), 0.5 * warm);
 	// A beard, thinner towards its edge.
 	float ragged = 0.004 * uneven(atan(p.x, -p.z) * 60.0);
-	float jaw = smoothstep(1.612, 1.578, p.y + 0.35 * max(0.0, front.x - 0.030) + ragged) + smoothstep(0.0055, 0.001, abs(p.y - 1.5925 - 6.0 * pow(front.x - 0.008, 2.0))) * smoothstep(0.029, 0.023, front.x);
+	float jaw = smoothstep(1.612, 1.578, p.y + 0.35 * max(0.0, front.x - 0.030) + ragged) + smoothstep(0.0062, 0.002, abs(p.y - 1.5932 + 9.0 * p.x * p.x + 0.5 * ragged)) * smoothstep(0.032, 0.026, front.x);
 	color = mix(color, hair_color.rgb * 1.1, clamp(jaw, 0.0, 1.0) * looks.y * smoothstep(1.522, 1.545, p.y));
 
 	// The mouth: a line, a lip over it with a dip in the middle, a fuller one under it, and
@@ -139,7 +139,7 @@ vec3 with_face(vec3 color, vec3 p, float pixel) {
 
 	// Under the nose, and where its wings go over into the cheek.
 	color *= 1.0 - 0.50 * inside(oval(front, vec2(0.0072, 1.5985), vec2(0.0036, 0.0017)), max(pixel, 0.0012));
-	color *= 1.0 - 0.22 * fold(front, vec2(0.0172, 1.6095), vec2(0.0162, 1.5985), 0.0030);
+	color *= 1.0 - 0.15 * fold(front, vec2(0.0172, 1.6095), vec2(0.0162, 1.5985), 0.0030);
 	float lined = 0.24 * smoothstep(0.35, 1.0, age);
 	color *= 1.0 - (0.05 + lined + 0.14 * max(mood.x, 0.0)) * fold(front, vec2(0.0195, 1.6040), vec2(0.0325, 1.5830), 0.0042);
 	color *= 1.0 - lined * 0.8 * (fold(front, vec2(0.0210, 1.6300), vec2(0.0400, 1.6310), 0.0030) + fold(front, vec2(0.0500, 1.6430), vec2(0.0580, 1.6470), 0.0020) + fold(front, vec2(0.0500, 1.6400), vec2(0.0580, 1.6370), 0.0020));

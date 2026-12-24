@@ -254,6 +254,7 @@ func set_shirt(color_name: String) -> void:
 func dress(how: Dictionary) -> void:
 	_dressed = how
 	if _pelvis:
+		_make_face()
 		_put_on(_by_nature.merged(how, true))
 
 
@@ -421,9 +422,10 @@ func _ready() -> void:
 
 # --- The face ----------------------------------------------------------------------------------
 
-## From 0 (young) to 1 (grey, and lined).
+## From 0 (young) to 1 (grey, and lined). (You and whoever has a part of their own are neither,
+## if their file does not say otherwise.)
 func _age() -> float:
-	return float(build.get("age", pow(_own(18, 12) / 11.0, 1.6)))
+	return float(build.get("age", pow(_own(18, 12) / 11.0, 1.6) if _dressed.is_empty() else 0.25))
 
 
 ## Whose face it is: the jaw, the nose, the eyes and how old they are (`features` in
@@ -432,7 +434,7 @@ func _make_face() -> void:
 	var dice: Array[float] = []
 	for k in 4:
 		dice.append((hash([skin, build, k]) % 9 if not build.is_empty() else _own(15 + k if k < 3 else 19, 9)) / 4.0 - 1.0)
-	_paint.set_shader_parameter(&"features", Vector4(dice[0], dice[1], dice[2], _age() if build.is_empty() else float(build.get("age", 0.3))))
+	_paint.set_shader_parameter(&"features", Vector4(dice[0], dice[1], dice[2], _age()))
 	_own_calm = Vector4(0.25 + 0.25 * dice[3], 0.12 * dice[0], 0.0, 0.0)
 	_show_face()
 
