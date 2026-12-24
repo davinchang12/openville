@@ -158,17 +158,22 @@ static func unit(what: String) -> Array:
 		"jar":
 			return CityShapes.keep(["jar"], func() -> Array: return MeshBatcher.one_wide(CityShapes.extrude(CityShapes.circle(1.0, 6), -0.5, 0.5)))
 		"stud", "rail":  # a box against a wall, without the back and the two ends nobody sees
-			return CityShapes.keep([what], func() -> Array: return MeshBatcher.one_wide(_seen(MeshBatcher.unit_arrays("box"), Vector3.RIGHT if what == "stud" else Vector3.UP)))
+			return CityShapes.keep([what], func() -> Array: return MeshBatcher.one_wide(_seen([Vector3.LEFT, Vector3.RIGHT] if what == "stud" else [Vector3.UP, Vector3.DOWN])))
+		"flush":  # a box against a wall
+			return CityShapes.keep(["flush"], func() -> Array: return MeshBatcher.one_wide(_seen([Vector3.LEFT, Vector3.RIGHT, Vector3.UP, Vector3.DOWN])))
+		"packet":  # a box on a shelf against a wall
+			return CityShapes.keep(["packet"], func() -> Array: return MeshBatcher.one_wide(_seen([Vector3.LEFT, Vector3.RIGHT, Vector3.UP])))
 		_:
 			return CityShapes.keep(["ball"], func() -> Array: return CityShapes.ball())
 
 
-## The sides of a box that face the street (-Z) or along `also`, either way.
-static func _seen(box: Array, also: Vector3) -> Array:
+## The side of a box that faces the street (-Z), and those that face any of these ways.
+static func _seen(also: Array) -> Array:
+	var box := MeshBatcher.unit_arrays("box")
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
 	for i in box[1].size():
-		if box[1][i].z < -0.5 or absf(box[1][i].dot(also)) > 0.5:
+		if box[1][i].z < -0.5 or also.any(func(way: Vector3) -> bool: return way.dot(box[1][i]) > 0.5):
 			v.append(box[0][i])
 			n.append(box[1][i])
 	return [v, n]

@@ -112,6 +112,7 @@ func build(p_kit: RefCounted, p_width: float, p_floors: int, shop_name: String, 
 	var round_up: float = look["corner"] if corner != 0 else 0.0
 	upper = _face(round_up)
 	ground = _face(minf(round_up, 0.7))
+	upper.high = h
 	if look.get("bands", false) and floors >= 3 and not is_home and own.randf() < 0.6:
 		fin = -1 if own.randf() < 0.5 else 1
 	kit.in_turn(_mass.bind(round_up, minf(round_up, 0.7)))
@@ -529,11 +530,11 @@ func _show_window(hole: Dictionary, goods: int) -> void:
 	var back: Color = choose([Color("8fb3bd"), Color("d9c6a5"), Color("7e93a8"), Color("c9a08c"), Color("9db8a4")])
 	ground.pane(x0, x1, y0, y1, -PANE, back, "light", MAIN, back.lerp(Color("ffce88"), 0.6) * (0.36 if lit else 0.06))
 	ground.pane(x0, x1, y1 - 0.5, y1, -PANE - 0.04, back.darkened(0.45))
-	ground.box(x0, x1, y1 - 0.56, y1 - 0.5, -0.28, -0.22, frame, "plastic", FINE)
+	ground.bar("rail", x0, x1, y1 - 0.56, y1 - 0.5, -0.28, -0.22, frame)
 	var parts := maxi(1, roundi((x1 - x0) / 1.4))
 	for k in parts + 1:
 		var x := lerpf(x0 + 0.03, x1 - 0.03, float(k) / parts)
-		ground.box(x - 0.03, x + 0.03, y0, y1, -0.28, -0.22, frame, "plastic", FINE)
+		ground.bar("stud", x - 0.03, x + 0.03, y0, y1, -0.28, -0.22, frame)
 	if x1 > ground.from and x0 < ground.from + ground.arc():
 		return
 	var count := maxi(2, int((x1 - x0) / (0.62 if goods != SHELVES else 0.36)))
@@ -556,7 +557,7 @@ func _show_window(hole: Dictionary, goods: int) -> void:
 			SHELVES:
 				for level in 3:
 					var tall := own.randf_range(0.14, 0.32)
-					put.call("box" if own.randf() < 0.6 else "jar", Vector3(own.randf_range(0.14, 0.26), tall, 0.1), x, 0.1 + level * 0.52 + tall * 0.5, choose(GOODS))
+					put.call("packet" if own.randf() < 0.6 else "jar", Vector3(own.randf_range(0.14, 0.26), tall, 0.1), x, 0.1 + level * 0.52 + tall * 0.5, choose(GOODS))
 			PLANTS:
 				var tall := own.randf_range(0.45, 0.95)
 				put.call("pot", Vector3(0.28, 0.3, 0.13), x, 0.15, Color("a5603f"))
