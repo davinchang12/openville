@@ -84,13 +84,25 @@ jobs:
           ~/godot-cache/godot --headless --path ../main --export-release "Web" "$PWD/build/main/index.html" > /dev/null
           test -f build/main/index.pck
           EOF
-      - name: The same drive, both games twice
+      - name: As a laptop
         run: |
-          bash main.sh
-          for go in 1 2; do
-            python tests/web_pace.py build/pace pace/$go --hollow --slow=4 --quality=phone --size=422x195 | tee -a "$GITHUB_STEP_SUMMARY"
-            python tests/web_pace.py build/main pace/main$go --hollow --slow=4 --quality=phone --size=422x195 | tee -a "$GITHUB_STEP_SUMMARY"
-          done
+          set -o pipefail
+          play() { python tests/web_pace.py build/pace "$1" --hollow --check "${@:2}" | tee -a "$GITHUB_STEP_SUMMARY"; }
+          play pace || { bash main.sh || true; play pace/again --than=build/main; }
+      - name: As a phone
+        if: always()
+        env:
+          SHARE: ${{ github.event_name == 'push' && '1' || '0.5' }}
+        run: |
+          set -o pipefail
+          play() { python tests/web_pace.py build/pace "$1" --hollow --slow=4 --quality=phone --size=422x195 --share=$SHARE --check "${@:2}" | tee -a "$GITHUB_STEP_SUMMARY"; }
+          play pace || { bash main.sh || true; play pace/again --than=build/main; }
+      - name: As a laptop, and which functions take the time
+        if: always() && github.event_name == 'push'
+        run: python tests/web_pace.py build/pace pace --hollow --profile | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: As a laptop, on a faster screen
+        if: always() && github.event_name == 'push'
+        run: python tests/web_pace.py build/pace pace --hollow --screen=90 | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
