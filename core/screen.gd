@@ -7,6 +7,9 @@ extends RefCounted
 ## A turn of the screen this much too early (s) will do.
 const EARLY := 0.004
 
+## How far apart the pictures come for now (s).
+static var between := 1.0 / 60.0
+
 
 ## Pixels to a dp, the size a finger goes by whatever the screen (160 to an inch).
 static func pixels_per_dp() -> float:
@@ -54,12 +57,13 @@ static func fastest() -> int:
 static func pace(most: int) -> float:
 	if OS.has_feature("web"):
 		Engine.max_fps = 0
-		var between := apart(most, float(JavaScriptBridge.eval("window.openville ? openville.refresh() : 60", true)))
+		between = apart(most, float(JavaScriptBridge.eval("window.openville ? openville.refresh() : 60", true)))
 		JavaScriptBridge.eval("window.openville && (openville.apart = %f)" % (between * 1000.0), true)
 		return between
 	Engine.max_fps = most
 	var screen := DisplayServer.screen_get_refresh_rate()
-	return maxf(1.0 / most, 1.0 / (screen if screen > 0.0 else 60.0))
+	between = maxf(1.0 / most, 1.0 / (screen if screen > 0.0 else 60.0))
+	return between
 
 
 ## A page can only make a picture at every turn of the screen, or at every second, third...

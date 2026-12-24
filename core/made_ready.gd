@@ -11,13 +11,14 @@ extends Node
 ##   open, since nothing can be done about how long one takes.
 
 const ShaderWarmth := preload("res://core/shader_warmth.gd")
+const Screen := preload("res://core/screen.gd")
 
 const SOUNDS := "sounds/"
 ## What goes on for as long as its cause does, beside the engines and sirens of vehicles.
 const GO_ON := ["sounds/fire.wav", "sounds/car_alarm.wav"]
-## What a frame gives to it (µs): in play, and under a menu.
-const IN_PLAY := 1500
-const IN_MENU := 8000
+## The share of a picture's time that goes to it: in play, and under a menu.
+const IN_PLAY := 0.09
+const IN_MENU := 0.5
 
 var _world: Node
 var _models: Array[Dictionary] = []
@@ -60,7 +61,7 @@ func _process(_delta: float) -> void:
 		_warm_up()
 	if _warmth:
 		_warmth.visible = in_menu
-	var until := Time.get_ticks_usec() + (IN_MENU if in_menu else IN_PLAY)
+	var until := Time.get_ticks_usec() + int(Screen.between * 1e6 * (IN_MENU if in_menu else IN_PLAY))
 	while not _models.is_empty() and Content.make_ready(_models[0], until):
 		_models.pop_front()
 		if Time.get_ticks_usec() >= until:

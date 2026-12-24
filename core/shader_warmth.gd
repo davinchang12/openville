@@ -4,14 +4,22 @@ extends Node3D
 ## The Compatibility renderer makes a program the first time something is drawn in a new way:
 ## with this shader, one by one or many at once, with or without a lamp or a searchlight on
 ## it. The page waits for it, which on many a laptop takes longer than several pictures; the
-## first searchlight of a night wants dozens. So each look there is in the world is shown
-## once in each of those ways, on something too small to see in front of the camera.
+## first searchlight of a night wants dozens. So each look there is in the world, or will be
+## (_later), is shown once in each of those ways, on something too small to see in front of
+## the camera.
 
-## How far in front of the camera (m), how far apart the three ways, and how big a thing is.
+const SkidMarks := preload("res://core/skid_marks.gd")
+const FuelTrail := preload("res://core/fuel_trail.gd")
+const VehicleDamage := preload("res://core/vehicle_damage.gd")
+const GroundFire := preload("res://core/ground_fire.gd")
+const Helicopter := preload("res://core/helicopter.gd")
+const Spotter := preload("res://core/spotter.gd")
+
+## How far in front of the camera (m), how far apart the four ways, and how big a thing is.
 const AHEAD := 12.0
 const APART := 1.5
 const SIZE := 0.002
-enum { UNLIT, BY_BEAM, BY_LAMP }
+enum { UNLIT, BY_BEAM, BY_LAMP, BY_BOTH }
 
 ## What of a plain material decides which shader the engine writes for it.
 const WHAT_COUNTS := ["transparency", "blend_mode", "cull_mode", "depth_draw_mode", "no_depth_test", "shading_mode",
@@ -35,17 +43,19 @@ func setup(world: Node) -> void:
 	_specks.instance_count = 1
 	_specks.set_instance_transform(0, Transform3D())
 	var looks := _looks(world)
-	for way in [UNLIT, BY_BEAM, BY_LAMP]:
+	for way in [UNLIT, BY_BEAM, BY_LAMP, BY_BOTH]:
 		for look: Array in looks:
 			_todo.append(look + [way])
-	var beam := SpotLight3D.new()
-	beam.spot_range = APART * 0.3
-	beam.position = _place(BY_BEAM) + Vector3(0, 0, APART * 0.15)
-	add_child(beam)
-	var lamp := OmniLight3D.new()
-	lamp.omni_range = APART * 0.3
-	lamp.position = _place(BY_LAMP)
-	add_child(lamp)
+	for way in [BY_BEAM, BY_BOTH]:
+		var beam := SpotLight3D.new()
+		beam.spot_range = APART * 0.3
+		beam.position = _place(way) + Vector3(0, 0, APART * 0.15)
+		add_child(beam)
+	for way in [BY_LAMP, BY_BOTH]:
+		var lamp := OmniLight3D.new()
+		lamp.omni_range = APART * 0.3
+		lamp.position = _place(way)
+		add_child(lamp)
 
 
 ## Shows the next one, for one picture. False when there is none left.
@@ -76,7 +86,7 @@ func _show(what: Array) -> void:
 
 ## In a row across the picture, out of each other's light.
 static func _place(way: int) -> Vector3:
-	return Vector3((way - 1) * APART, 0, 0)
+	return Vector3((way - 1.5) * APART, 0, 0)
 
 
 ## Every look something in the world has, once: [a material that has it, many at once].
@@ -99,8 +109,27 @@ static func _looks(world: Node) -> Array[Array]:
 		for material in used:
 			if material:
 				found[[_look(material), not one is MeshInstance3D]] = [material, not one is MeshInstance3D]
+	for material in _later(world):
+		for many in [false, true]:
+			found[[_look(material), many]] = [material, many]
 	var out: Array[Array] = []
 	out.assign(found.values())
+	return out
+
+
+## What nothing in the world looks like until something happens: a skid, spilt fuel, a car
+## that smokes, burns and burns out, a helicopter and its beam.
+static func _later(world: Node) -> Array[Material]:
+	var tree := world.get_tree()
+	var trail := FuelTrail.of(tree)
+	var damage := VehicleDamage.new()
+	var fire := GroundFire.new()
+	Spotter._cone_of_light()
+	var out: Array[Material] = [SkidMarks.of(tree).multimesh.mesh.material, trail._puddles.multimesh.mesh.material, trail._fire.multimesh.mesh.material,
+		VehicleDamage._charred(), damage._particles(Color.WHITE, 1, 1.0, 1.0, 1.0).mesh.material,
+		fire._cloud(1, 1.0, Vector2.ONE, 1.0, true).mesh.material, Helicopter._blur(), Spotter._beam_material]
+	damage.free()
+	fire.free()
 	return out
 
 

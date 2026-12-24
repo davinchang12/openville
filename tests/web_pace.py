@@ -2,7 +2,7 @@
 """How smoothly the browser build runs: plays the route of tests/pace.gd in Chromium and
 says, for each stretch, how long the frames took and what in them took it.
 
-    python tests/web_pace.py build/pace out [--hollow] [--slow=4] [--quality=browser] [--size=480x270] [--profile]
+    python tests/web_pace.py build/pace out [--hollow] [--slow=4] [--quality=browser] [--size=480x270] [--screen=90] [--profile]
 
 The build is one with tests/pace.tscn as its main scene (.github/workflows/perf.yml).
 
@@ -12,7 +12,8 @@ the engine does all its own work, the game keeps its pace, and what is left out 
 graphics card does. So those times are what the page's own thread does, and carry over to a
 player's device, faster or slower; how long its graphics card takes nobody can tell from here.
 Without it the pictures are real and the times are not. --slow slows the page's thread down,
-as Chrome's own tools do for a phone. --profile has Chrome say which functions the time
+as Chrome's own tools do for a phone. --screen has it think the screen shows that many
+pictures a second (Chrome's own here shows 60). --profile has Chrome say which functions the time
 goes to, which itself takes time. Every time is in milliseconds.
 """
 import functools
@@ -28,11 +29,31 @@ from playwright.sync_api import sync_playwright
 PARTS = ["steps", "physics", "scripts", "rest", "draw"]
 # Every turn of the page's own loop: when, and how long it kept the thread.
 WATCH = """(() => {
-    const ask = window.requestAnimationFrame.bind(window);
+    const ask = window.screenOf ? screenOf(SCREEN) : window.requestAnimationFrame.bind(window);
     window.turns = []; window.marks = []; window.calls = {};
     window.requestAnimationFrame = (then) => ask((at) => { const from = performance.now(); then(at); turns.push([from, performance.now() - from]); });
-    window.mark = () => { marks.push(Object.assign({ at: performance.now() }, calls)); return performance.now(); };
+    window.mark = () => {
+        marks.push({ at: performance.now(), calls: Object.assign({}, calls), pace: [openville.refresh(), openville.apart, openville.step] });
+        return performance.now();
+    };
 })();"""
+# A screen with turns of its own.
+SCREEN = """window.screenOf = (rate) => {
+    const turn = 1000 / rate;
+    let asked = [], next = 0;
+    function show() {
+        const all = asked, at = Math.max(next, Math.floor(performance.now() / turn) * turn);
+        asked = [];
+        all.forEach((then) => then(at));
+    }
+    return (then) => {
+        if (asked.push(then) === 1) {
+            next = Math.max(next, Math.floor(performance.now() / turn) * turn) + turn;
+            setTimeout(show, next - performance.now());
+        }
+        return 1;
+    };
+};"""
 # What is asked of the graphics card, counted, and drawing left out.
 HOLLOW = r"""(() => {
     const card = WebGL2RenderingContext.prototype;
@@ -115,7 +136,7 @@ def share(values: list, part: float) -> float:
     return sorted(values)[min(int(len(values) * part), len(values) - 1)] if values else 0.0
 
 
-def measure(build: str, out: pathlib.Path, name: str, slow: float, quality: str, size: tuple, hollow: bool, profiled: bool) -> dict:
+def measure(build: str, out: pathlib.Path, name: str, slow: float, quality: str, size: tuple, hollow: bool, profiled: bool, screen: float) -> dict:
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Isolated, directory=build))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     said, stretches = [], []
@@ -138,7 +159,7 @@ def measure(build: str, out: pathlib.Path, name: str, slow: float, quality: str,
         page.set_default_timeout(300_000)
         page.on("console", heard)
         page.on("pageerror", lambda error: done.is_set() or said.append(f"PAGE ERROR {error}"))
-        page.add_init_script(WATCH + (HOLLOW if hollow else ""))
+        page.add_init_script((SCREEN if screen else "") + WATCH.replace("SCREEN", f"{screen:g}") + (HOLLOW if hollow else ""))
         tools = page.context.new_cdp_session(page)
         tools.send("Performance.enable")
         if slow > 1:
@@ -189,8 +210,10 @@ def report(got: dict) -> list:
         lines.append(f"- {one['stretch']}: " + ", ".join(f"{key} {one[key]}" for key in ["metres", "rescues", "stars", "people", "cars", "nodes", "draw_calls"]))
         frames = max(len(one["frames"]), 1)
         first, then = got["marks"][index * 2:index * 2 + 2]
-        lines.append("  - asked of the graphics card, a frame: " + ", ".join(f"{key} {(then[key] - first[key]) / frames:.1f}" for key in then if key not in ("at", "linkProgram"))
-                     + f"; shaders made in all: {then.get('linkProgram', 0) - first.get('linkProgram', 0)}")
+        was, now = first["calls"], then["calls"]
+        lines.append("  - asked of the graphics card, a frame: " + ", ".join(f"{key} {(now[key] - was[key]) / frames:.1f}" for key in now if key != "linkProgram")
+                     + f"; shaders made in all: {now.get('linkProgram', 0) - was.get('linkProgram', 0)}")
+        lines.append("  - the page takes the screen for one of {:.0f} a second, and lets the game make a picture every {:.1f} ms, on the step \"{}\"".format(*then["pace"]))
         made = [program for program in got["programs"] if first["at"] <= program["at"] <= then["at"]]
         for program in sorted(made, key=lambda program: -program["took"])[:12]:
             lines.append(f"  - shader, {program['took']:.0f} ms: {' '.join(program['uniforms'])} ({' '.join(d for d in program['defines'] if not d.endswith('_USED'))})")
@@ -207,10 +230,11 @@ def main() -> int:
     out = pathlib.Path(sys.argv[2])
     out.mkdir(parents=True, exist_ok=True)
     slow, quality, hollow = float(options.get("slow", 1)), options.get("quality", "browser"), "hollow" in options
-    name = f"{quality}_{slow:g}" + ("_hollow" if hollow else "") + ("_profiled" if "profile" in options else "")
-    got = measure(sys.argv[1], out, name, slow, quality, tuple(int(n) for n in options.get("size", "480x270").split("x")), hollow, "profile" in options)
+    screen = float(options.get("screen", 0))
+    name = f"{quality}_{slow:g}" + ("_hollow" if hollow else "") + ("_profiled" if "profile" in options else "") + (f"_on_{screen:g}" if screen else "")
+    got = measure(sys.argv[1], out, name, slow, quality, tuple(int(n) for n in options.get("size", "480x270").split("x")), hollow, "profile" in options, screen)
     (out / f"{name}.json").write_text(json.dumps(got))
-    table = [f"### {quality}" + (f", {slow:g} times slowed down" if slow > 1 else "") + (", hollow" if hollow else ""), ""] + report(got)
+    table = [f"### {quality}" + (f", {slow:g} times slowed down" if slow > 1 else "") + (", hollow" if hollow else "") + (f", on a screen of {screen:g} a second" if screen else ""), ""] + report(got)
     table += got["functions"]
     (out / f"{name}.md").write_text("\n".join(table) + "\n")
     print("\n".join(table))

@@ -112,10 +112,11 @@ $GODOT_HEAD_INCLUDE
 		// Pictures a second at most, and how far apart they are for now (ms; core/screen.gd).
 		fastest: touch ? 30 : 60,
 		apart: touch ? 1000 / 30 : 1000 / 60,
-		// How many a second the screen shows, as seen while the page had nothing else to do.
+		// How many a second the screen shows, by its last turns. Where the page was too busy
+		// for one, two or more look like one long one: those say nothing.
 		refresh() {
-			const all = turns.slice().sort((a, b) => a - b);
-			return all.length < 10 ? 60 : 1000 / all[all.length >> 1];
+			const clean = turns.filter((gap) => gap < 17.5).sort((a, b) => a - b);
+			return clean.length < 10 ? 60 : 1000 / clean[clean.length >> 1];
 		},
 		menu: { page: null, x: 0, y: 0 },
 		ready() {
@@ -136,16 +137,25 @@ $GODOT_HEAD_INCLUDE
 	// busy until the next one is due: no sound and no touches meanwhile.) Whoever else asks
 	// for a turn gets the same ones: `at` is one and the same for all who are called in it.
 	const ask = window.requestAnimationFrame.bind(window);
-	const turns = [];  // how far apart the screen's own are (ms)
+	const turns = [];  // how far apart the screen's own were (ms)
 	let last = 0, before = 0;
-	ask(function count(at) {
-		turns.push(at - before);
-		before = at;
-		if (turns.length < 60 && !window.openville.started) {
-			ask(count);
+	function count(at) {
+		if (at > before) {
+			turns.push(at - before);
+			before = at;
+		}
+		if (turns.length > 240) {
+			turns.shift();
+		}
+	}
+	ask(function idle(at) {
+		count(at);
+		if (!window.openville.started) {
+			ask(idle);
 		}
 	});
 	window.requestAnimationFrame = (draw) => ask(function turn(at) {
+		count(at);
 		if (at !== last && at - last < window.openville.apart - 4) {
 			ask(turn);
 			return;
@@ -153,6 +163,50 @@ $GODOT_HEAD_INCLUDE
 		last = at;
 		draw(at);
 	});
+
+	// --- What the engine asks of the browser in every picture that makes it wait.
+	// Whether drawing is cut to a part of the canvas (once a picture, to put it back after):
+	// asked in this way, the page waits until the graphics card's side has caught up with
+	// everything drawn so far. The page itself knows, and says so if asked in another.
+	if (window.WebGL2RenderingContext) {
+		const card = WebGL2RenderingContext.prototype, get = card.getParameter;
+		card.getParameter = function (what) {
+			return what === card.SCISSOR_TEST ? this.isEnabled(what) : get.call(this, what);
+		};
+	}
+	// And how far each sound has got: the engine has every one that plays report it for every
+	// 128 samples of it, some 375 times a second, to the thread the game runs on. For every
+	// 4096 is often enough.
+	const POSITION = `registerProcessor('godot-position-reporting-processor', class extends AudioWorkletProcessor {
+		static get parameterDescriptors() {
+			return [{ name: 'reset', defaultValue: 0, minValue: 0, maxValue: 1, automationRate: 'k-rate' }];
+		}
+		constructor(...args) {
+			super(...args);
+			this.position = 0;
+			this.told = 0;
+		}
+		process(inputs, _outputs, parameters) {
+			if (parameters.reset[0] > 0) {
+				this.position = this.told = 0;
+			}
+			if (inputs.length > 0 && inputs[0].length > 0) {
+				this.position += inputs[0][0].length;
+				if (this.told === 0 || this.position - this.told >= 4096) {
+					this.told = this.position;
+					this.port.postMessage({ type: 'position', data: this.position });
+				}
+			}
+			return true;
+		}
+	});`;
+	if (window.AudioWorklet) {
+		const add = AudioWorklet.prototype.addModule;
+		AudioWorklet.prototype.addModule = function (path, ...more) {
+			const ours = String(path).endsWith('.audio.position.worklet.js');
+			return add.call(this, ours ? URL.createObjectURL(new Blob([POSITION], { type: 'text/javascript' })) : path, ...more);
+		};
+	}
 
 	// --- Touches are the game's: no scrolling, no zooming, no menus.
 	for (const kind of ['gesturestart', 'gesturechange', 'dblclick', 'contextmenu', 'selectstart']) {
