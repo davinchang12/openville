@@ -5,6 +5,7 @@ extends Node
 
 signal changed
 
+const Objective := preload("res://core/objective.gd")
 const PARCEL := "base.parcel_box"
 const DROPOFF := "base.delivery_point"
 
@@ -20,6 +21,24 @@ var _parcel: Node3D
 var _dropoff: Node3D
 var _check := 0.0
 var _rng := RandomNumberGenerator.new()
+var _objective := Objective.new()
+
+
+## The one step of a delivery: the parcel to its drop-off. (Being handed over is what ends
+## it well: `complete`.)
+class Bring extends Objective.Step:
+	var jobs: Node
+
+	func _init(p_jobs: Node) -> void:
+		jobs = p_jobs
+
+	## The parcel is gone (it lay in the sea, the world was reloaded): the job is off.
+	func failed(_delta: float) -> String:
+		return "" if GameState.carrying_job or jobs.parcel_node() else "gone"
+
+	func goal() -> Vector3:
+		var next: Node3D = jobs.dropoff_node() if GameState.carrying_job else jobs.parcel_node()
+		return next.global_position if next else Vector3.INF
 
 
 func setup(p_world: Node, p_shops: Array[Dictionary], p_destinations: Array[Dictionary] = []) -> void:
@@ -27,6 +46,7 @@ func setup(p_world: Node, p_shops: Array[Dictionary], p_destinations: Array[Dict
 	shops = p_shops
 	destinations = p_destinations
 	_rng.randomize()
+	_objective.ended.connect(func(_why: String) -> void: cancel())
 	refresh_offers()
 
 
@@ -67,6 +87,7 @@ func accept(index: int) -> void:
 	_parcel = world.spawn_item(PARCEL, active["pickup"], "job:parcel", _rng.randf() * TAU)
 	_dropoff = world.spawn_item(DROPOFF, active["dropoff"], "job:dropoff")
 	_dropoff.set_meta("job", true)
+	_objective.start([Bring.new(self)])
 	GameState.notify(Content.t("job_started", [active["from"]]))
 	changed.emit()
 
@@ -88,6 +109,7 @@ func complete() -> int:
 
 
 func _clear() -> void:
+	_objective.stop()
 	if is_instance_valid(_dropoff):
 		world.remove_item(_dropoff)
 	if is_instance_valid(_parcel) and _parcel.is_inside_tree():
@@ -116,6 +138,7 @@ func to_dict() -> Dictionary:
 ## Brings back a job from a save (or clears the current one when `data` is empty). Call
 ## after the world and the player's hands are restored.
 func restore(data: Dictionary) -> void:
+	_objective.stop()
 	_parcel = null
 	_dropoff = null
 	active = {}
@@ -133,6 +156,7 @@ func restore(data: Dictionary) -> void:
 		GameState.carrying_job = true
 	elif not (data.get("parcel", []) as Array).is_empty():
 		_parcel = world.spawn_item(PARCEL, Content.vec3(data["parcel"]), "job:parcel")
+	_objective.start([Bring.new(self)])
 	changed.emit()
 
 
@@ -156,17 +180,12 @@ func parcel_node() -> Node3D:
 ## Where the job takes you next: its parcel, and with that in hand the drop-off (INF
 ## while there is no job). The route on the map follows it (core/route.gd).
 func goal() -> Vector3:
-	var next := dropoff_node() if GameState.carrying_job else parcel_node()
-	return next.global_position if next and not active.is_empty() else Vector3.INF
+	return _objective.goal()
 
 
 func _process(delta: float) -> void:
-	if active.is_empty():
-		return
 	_check -= delta
 	if _check > 0.0:
 		return
 	_check = 1.0
-	# The parcel is gone (e.g. the world was reloaded): the job is off.
-	if parcel_node() == null and not GameState.carrying_job:
-		cancel()
+	_objective.tick(1.0)
