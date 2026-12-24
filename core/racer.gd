@@ -26,6 +26,12 @@ const AHEAD := 10.0
 const CRAWLS := 7.0
 ## This much room (m) between two cars side by side, from middle to middle.
 const BESIDE := 2.9
+## Someone within so far of them, ahead or behind (m), is beside them: they do not move over.
+const ALONGSIDE := 4.6
+## Well ahead of you they ease off: from so far on, all of it at so far (m), by so much.
+const EASES_FROM := 20.0
+const EASES_AT := 120.0
+const EASES := 0.12
 ## Not moving for so long (s) they back out of it, and for so long they are put back on the
 ## line.
 const STUCK := 1.5
@@ -39,6 +45,8 @@ var nerve := 0.9
 var going := false
 var along := 0.0
 var aside := 0.0
+## How far ahead of you they are (m).
+var lead := 0.0
 ## Seconds it took them, once they are home.
 var time := -1.0
 
@@ -46,6 +54,7 @@ var _paces := PackedFloat32Array()
 var _dice := RandomNumberGenerator.new()
 var _look := 0.0
 var _keeps := 0.0  # to which side of the line they want to be
+var _free := Vector2(-INF, INF)  # as far to either side as nobody is beside them
 var _held_to := INF  # as fast as whoever is in front of them and cannot be passed
 var _slip_in := 5.0
 var _slip_for := 0.0
@@ -130,6 +139,7 @@ func want() -> float:
 	var most: float = course.pace_at(_paces, along + absf(speed) * 0.12) * draft
 	if _slip_for > 0.0:
 		most *= 0.8 if water else 1.12  # (into the bend too fast, or off the throttle)
+	most *= 1.0 - EASES * clampf(inverse_lerp(EASES_FROM, EASES_AT, lead), 0.0, 1.0)
 	return minf(most, _held_to)
 
 
@@ -161,17 +171,33 @@ func _mind(delta: float) -> void:
 		_look_out()
 	var room := room_for(course, along, speed)
 	var to := _keeps + (_slip_side * 2.2 if _slip_for > 0.0 else 0.0)
-	aside = move_toward(aside, clampf(to, room.x, room.y), (1.5 + absf(speed) * 0.16) * delta)
+	to = clampf(to, room.x, room.y)
+	# (Towards there as far as nobody is in between. Where the way gets too narrow for two,
+	# whoever cannot move over falls back.)
+	var may := clampf(to, minf(_free.x, aside), maxf(_free.y, aside))
+	if may != to and (aside < room.x - 0.3 or aside > room.y + 0.3):
+		_held_to = minf(_held_to, maxf(absf(speed) * 0.85, 4.0))
+	to = may
+	aside = move_toward(aside, to, (1.5 + absf(speed) * 0.16) * delta)
 
 
 func _look_out() -> void:
 	_held_to = INF
+	_free = Vector2(-INF, INF)
 	var way: Vector3 = course.ahead(along)
 	var reach := 9.0 + absf(speed) * 1.1
 	var from := global_position
 	var room := room_for(course, along, speed)
 	var nearest := reach
 	for group: StringName in [&"vehicle", &"on_wheels"]:
+		for other: Node3D in Nearby.around(group, from, ALONGSIDE):
+			if other == self or absf(way.dot(other.global_position - from)) > ALONGSIDE:
+				continue
+			var there: float = course.off(other.global_position, along)
+			if there > aside:
+				_free.y = minf(_free.y, there - BESIDE)
+			else:
+				_free.x = maxf(_free.x, there + BESIDE)
 		for other: Node3D in Nearby.along(group, from, from + way * reach, 6.0):
 			if other == self:
 				continue

@@ -14,10 +14,10 @@
 		{"by": "car", "way": "streets", "through": [{"node": [-5, -8]}, {"node": [-5, -10]}, {"node": [-4, -11]}, {"node": [3, -11]}, {"node": [3, -8]}, {"node": [0, -8]}, {"node": [0, -7]}, {"node": [-5, -7]}]}
 	],
 	"rivals": [
-		{"name": "Tobin", "nerve": 0.93, "look": {"shirt": "wall_mint", "pants": "denim", "skin": "skin_medium"}, "vehicle": "base.hatchback", "paint": "red"},
-		{"name": "Junie", "nerve": 0.9, "look": {"shirt": "wall_salmon", "pants": "navy", "skin": "skin_medium"}, "vehicle": "base.sedan"},
-		{"name": "Rafe", "nerve": 0.87, "look": {"shirt": "red", "pants": "denim", "skin": "skin_light"}, "vehicle": "base.hatchback", "paint": "white"},
-		{"name": "Marisol", "nerve": 0.84, "look": {"shirt": "wall_pink", "pants": "white", "skin": "skin_tan"}, "vehicle": "base.hatchback"}
+		{"name": "Tobin", "nerve": 0.9, "look": {"shirt": "wall_mint", "pants": "denim", "skin": "skin_medium"}, "vehicle": "base.hatchback", "paint": "red"},
+		{"name": "Junie", "nerve": 0.87, "look": {"shirt": "wall_salmon", "pants": "navy", "skin": "skin_medium"}, "vehicle": "base.sedan"},
+		{"name": "Rafe", "nerve": 0.84, "look": {"shirt": "red", "pants": "denim", "skin": "skin_light"}, "vehicle": "base.hatchback", "paint": "white"},
+		{"name": "Marisol", "nerve": 0.8, "look": {"shirt": "wall_pink", "pants": "white", "skin": "skin_tan"}, "vehicle": "base.hatchback"}
 	],
 	"license": "CC-BY-4.0",
 	"author": "openville-contributors"

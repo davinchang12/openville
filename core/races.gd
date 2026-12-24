@@ -460,6 +460,8 @@ func _race(delta: float) -> void:
 	if state != RACING:
 		return
 	for one in rivals:
+		if one is Racer:
+			one.lead = one.along - along
 		if one.time < 0.0 and one.along >= course.total() - 2.0:
 			one.time = time
 			_home += 1
