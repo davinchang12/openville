@@ -593,18 +593,42 @@ func _get_away(stars: int, how: String, most: float, flee: Callable) -> void:
 	t.check(wanted.stars == 0 and not busted[0] and highest == stars, "%d star%s, %s: lost after %.0f s (%d left, arrested: %s; what came: %s)" % [stars, "" if stars == 1 else "s", how, seconds, wanted.stars, busted[0], came])
 
 
-## Round the corner and away, faster than an officer runs.
+## Round the corner and away, faster than an officer runs, and never towards one: at each
+## corner the next street is the one furthest from any of them. (Where the second one comes from
+## is the dice's business, so a path laid down beforehand is a path into their arms.)
 func _lost_on_foot() -> void:
 	await _afresh(Vector3(2.5, 0.1, 40), PI, false)
 	var cop: Node3D = main.spawn_cop_at(Vector3(2.5, 0.1, 22))
 	cop.look_at(cop.global_position + Vector3.BACK, Vector3.UP)
-	var path: Array[Vector3] = [Vector3(1.0, 0, 52.5), Vector3(51.5, 0, 53.5), Vector3(52.5, 0, 104), Vector3(103, 0, 104.5), Vector3(104, 0, 156), Vector3(156, 0, 156), Vector3(156, 0, 60)]
-	await _get_away(1, "round two corners on foot", 60.0, func(_seconds: float) -> void:
-		if not path.is_empty():
-			if _flat(player.global_position, path[0]) < 1.5:
-				path.pop_front()
-			else:
-				_go(path[0], 7.5))
+	var corners := [Vector3(0, 0, 0), Vector3(0, 0, 52)]
+	await _get_away(1, "round the corners on foot", 90.0, func(_seconds: float) -> void:
+		var here: Vector3 = player.global_position
+		if _flat(here, corners[1]) < 1.5:
+			corners.assign([corners[1], _corner_away_from_them(corners[1])])
+		elif _nearest_officer(here) < 30.0 and _nearest_officer(corners[1]) < _flat(here, corners[1]) and _nearest_officer(corners[0]) > _nearest_officer(corners[1]):
+			corners.reverse()
+		_go(corners[1], 7.5))
+
+
+func _corner_away_from_them(from: Vector3) -> Vector3:
+	var best := from
+	var furthest := -1.0
+	for way: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]:
+		var next := from + way * 52.0
+		if next.x < 0.0 or next.x > 156.0 or next.z < 0.0 or next.z > 156.0:
+			continue
+		var off := minf(_nearest_officer(next), _nearest_officer((from + next) * 0.5))
+		if off > furthest:
+			furthest = off
+			best = next
+	return best
+
+
+func _nearest_officer(to: Vector3) -> float:
+	var nearest := 400.0
+	for one in t.get_tree().get_nodes_in_group("police"):
+		nearest = minf(nearest, _flat(one.global_position, to))
+	return nearest
 
 
 ## Off the road, where no patrol car goes.
