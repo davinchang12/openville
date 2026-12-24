@@ -215,7 +215,6 @@ func _on_the_swell(main: Node) -> void:
 	# (Forty seconds of it. In twelve the trawler may be among waves that happen to run together,
 	# and the dinghy among such as cancel out.)
 	const LONG := 2400
-	_t.quickly()
 	for step in 200 + LONG:
 		await _steps(1)
 		if step < 200:
@@ -223,7 +222,6 @@ func _on_the_swell(main: Node) -> void:
 		for boat in boats:
 			most[boat] = (most[boat] as Vector3).max((boat.riding as Vector3).abs())
 			pitch[boat] = float(pitch.get(boat, 0.0)) + absf(boat.riding.y) / LONG
-	_t.quickly(false)
 	var said: Array[String] = []
 	var within := true
 	for boat in boats:
