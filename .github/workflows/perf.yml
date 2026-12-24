@@ -80,12 +80,9 @@ jobs:
           set -o pipefail
           play() { python tests/web_pace.py build/pace "$1" --hollow --slow=4 --quality=phone --size=422x195 --share=$SHARE --check | tee -a "$GITHUB_STEP_SUMMARY"; }
           play pace || play pace/again
-      - name: As a laptop, and which functions take the time
-        if: always() && github.event_name == 'push'
-        run: python tests/web_pace.py build/pace pace --hollow --profile | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: As a laptop, on a faster screen
-        if: always() && github.event_name == 'push'
-        run: python tests/web_pace.py build/pace pace --hollow --screen=90 | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: As a phone, script by script
+        if: always()
+        run: python tests/web_pace.py build/pace pace --hollow --slow=4 --quality=phone --size=422x195 --each | grep "^EACH" || python3 -c "import json;[print(x) for x in json.load(open('pace/phone_4_hollow_each.json'))['said'] if 'EACH' in x]"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

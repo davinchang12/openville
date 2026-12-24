@@ -34,6 +34,7 @@ var _targets: Array[Vector3] = []
 var _target := 0
 var _wait := 0  # steps until it may look for the way again
 var _measuring := false
+var _each: Each
 var _yard: Array[Dictionary] = []
 var _share := 1.0  # of each stretch that is played
 
@@ -52,6 +53,46 @@ var _frames: Array[Array] = []
 var _hitches: Array[Array] = []
 
 
+## Calls every script's _process itself, before the engine would, and adds up by script what
+## it takes: who it is that takes the time, in a browser, where there is no script debugger.
+class Each extends Node:
+	var all: Array[Node] = []
+	var took := {}  # script -> [µs, calls, the longest]
+	var again: Array[Node] = []
+
+	func _enter_tree() -> void:
+		get_tree().node_added.connect(func(node: Node) -> void:
+			if node.get_script() and node.has_method("_process") and node.get_script().resource_path.begins_with("res://core/"):
+				all.append(node))
+
+	func _process(delta: float) -> void:
+		again.clear()
+		for i in range(all.size() - 1, -1, -1):
+			var node: Variant = all[i]
+			if not is_instance_valid(node):
+				all.remove_at(i)
+		for node: Variant in all.duplicate():
+			if not is_instance_valid(node) or not node.is_inside_tree() or not node.is_processing() or not node.can_process():
+				continue
+			var who: String = node.get_script().resource_path.get_file()
+			var from := Time.get_ticks_usec()
+			node._process(delta)
+			var now := Time.get_ticks_usec() - from
+			var one: Array = took.get_or_add(who, [0, 0, 0])
+			one[0] += now
+			one[1] += 1
+			one[2] = maxi(one[2], now)
+			if is_instance_valid(node) and node.is_processing():
+				node.set_process(false)
+				again.append(node)
+
+	func give_back() -> void:
+		for node: Variant in again:
+			if is_instance_valid(node):
+				node.set_process(true)
+		again.clear()
+
+
 ## Comes last of all nodes, in the step and in the frame.
 class Last extends Node:
 	var pace: Node
@@ -63,6 +104,8 @@ class Last extends Node:
 
 	func _process(_delta: float) -> void:
 		var now := Time.get_ticks_usec()
+		if pace._each:
+			pace._each.give_back()
 		pace._took[2] += now - pace._process_from
 		pace._process_until = now
 
@@ -85,6 +128,10 @@ func _run() -> void:
 	seed(20261224)
 	if OS.has_feature("web"):
 		_share = float(JavaScriptBridge.eval("window.share || 1", true))
+	if OS.has_feature("web") and JavaScriptBridge.eval("window.each || 0", true):
+		_each = Each.new()
+		_each.process_priority = -(1 << 20)
+		add_child(_each)
 	var from := Time.get_ticks_msec()
 	_main = load("res://scenes/main.tscn").instantiate()
 	get_tree().root.add_child(_main)
@@ -128,6 +175,8 @@ func _play(stretch: String, seconds: float) -> void:
 	_hitches.clear()
 	_began = 0
 	_measuring = true
+	if _each:
+		_each.took.clear()
 	var from := Time.get_ticks_msec()
 	var way := 0.0
 	var was := _player.global_position
@@ -149,6 +198,13 @@ func _play(stretch: String, seconds: float) -> void:
 		"draw_calls": RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
 		"frames": _frames, "hitches": _hitches}))
 	print("CENSUS %s %s" % [stretch, JSON.stringify(_census())])
+	if _each:
+		var frames := maxi(_frames.size(), 1)
+		var who := _each.took.keys()
+		who.sort_custom(func(a: String, b: String) -> bool: return _each.took[a][0] > _each.took[b][0])
+		for name_: String in who.slice(0, 25):
+			var one: Array = _each.took[name_]
+			print("EACH %s %-24s %6.2f ms a frame, %5.1f calls, longest %.1f ms" % [stretch, name_, one[0] / 1000.0 / frames, float(one[1]) / frames, one[2] / 1000.0])
 
 
 ## Who and what is there: people by what they are and how far off, everything drawn by what
