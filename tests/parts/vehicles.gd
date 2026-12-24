@@ -76,7 +76,7 @@ func _models(t: Node) -> void:
 		painted.free()
 		var close := _drawn(model, 5.0)
 		var afar := _drawn(model, 100.0)
-		t.check(close.x <= 3 and close.y <= 2700 and afar.x <= 2 and afar.y * 2 < close.y,
+		t.check(close.x <= 3 and close.y <= 2700 and afar.x <= 2 and afar.y <= 750,
 				"%s is drawn in %d goes, %d triangles; from 100 m in %d, %d triangles (%.0f ms to make the first, %.1f one more, %.1f in another color)" % [id, close.x, close.y, afar.x, afar.y, first, again, other])
 		if SIZES.has(id):
 			var box: AABB = model.get_meta("aabb")
@@ -90,6 +90,9 @@ func _models(t: Node) -> void:
 	t.check(one.get_child(0).mesh == two.get_child(0).mesh, "two cars of a kind share their meshes")
 	# Items made of plain parts are drawn as before, one mesh to a material.
 	var bench := Content.build_model(Content.items["base.bench"]["model"])
+	var bottle := Content.build_model(Content.items["base.water_bottle"]["model"])
+	t.check(_drawn(bottle, 30.0).x > 0 and _drawn(bottle, 60.0).x == 0 and _drawn(bench, 60.0).x > 0, "a bottle is not drawn from 60 m, a bench is")
+	bottle.free()
 	t.check(bench.get_child_count() > 0 and bench.get_child_count() <= Content.items["base.bench"]["model"]["parts"].size() and bench.get_meta("aabb").size.y > 0.3, "a bench is drawn in %d goes" % bench.get_child_count())
 	for model in [one, two, bench]:
 		model.free()

@@ -122,9 +122,10 @@ func material(color_name: String, kind := "") -> StandardMaterial3D:
 	return Materials.get_material(color(color_name), kind)
 
 
-## Items are not drawn past this distance; nor is a vehicle's stand-in, which takes the
-## place of the vehicle itself past `vehicle_detail()`.
+## Nothing is drawn past this distance: a vehicle's stand-in, which takes the place of the
+## vehicle itself past `vehicle_detail()`, up to it; an item up to this many times its size.
 const MODEL_VISIBLE_UP_TO := 350.0
+const ITEM_VISIBLE_SIZES := 160.0
 ## Further off, a vehicle's stand-in has its tail lamps, but nobody sees it brake.
 const BRAKES_SEEN_UP_TO := 150.0
 const Model := preload("res://core/model.gd")
@@ -137,7 +138,7 @@ var _recipes: Dictionary = {}  # [model, paint] -> what Model.setup() takes
 
 
 func vehicle_detail() -> float:
-	return 60.0 if Materials.high_quality else 32.0
+	return 45.0 if Materials.high_quality else 24.0
 
 
 ## Builds a model from its parts (see core/model.gd). Its "aabb" meta value is its box,
@@ -225,8 +226,8 @@ func _recipe(model: Dictionary) -> Dictionary:
 				lamps.append(face)
 			else:
 				_sort_face(near, face, skin)
-	var detail := vehicle_detail() if skin else MODEL_VISIBLE_UP_TO
 	var bounds := _bounds(model, parts)
+	var detail := vehicle_detail() if skin else clampf(bounds.size.length() * ITEM_VISIBLE_SIZES, 40.0, MODEL_VISIBLE_UP_TO)
 	var out := {"drawn": [], "wheels": [], "roles": {}, "bounds": bounds}
 	for material_used in near:
 		out["drawn"].append(_drawn(_mesh(near[material_used], skin), material_used, 0.0, detail))

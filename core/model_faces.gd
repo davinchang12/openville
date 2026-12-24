@@ -8,14 +8,17 @@ const MeshBatcher := preload("res://core/mesh_batcher.gd")
 ## An edge that bends more than this is drawn sharp.
 const CREASE := 42.0
 const CREASE_FAR := 75.0
-## The stand-in for afar: this few points round a skin, no sections nearer to each other
-## than this, no mark narrower than this (but for lamps) and no part smaller than this
-## share of the whole model's length (but for lamps, and up to a car's).
+## The stand-in for afar: this few points round a skin, no section that changes its shape
+## by less than this (or this, so near to the one before it), no underside, no mark
+## narrower than this (but for lamps) and no part smaller than this share of the whole
+## model's length (but for lamps, and up to a car's).
 const FAR_POINTS := 8
+const FAR_BEND := 0.045
+const FAR_BEND_NEAR := 0.12
 const FAR_SECTIONS := 0.16
 const FAR_PART := 0.18
 const FAR_PART_MOST := 0.75
-const FAR_MARK := 0.09
+const FAR_MARK := 0.12
 const TYRE_POINTS := 14
 const ARCH_STEPS := 6
 ## Where a mark is seen from: [the axis it is projected along, the side it is put on
@@ -106,7 +109,7 @@ static func _loft(part: Dictionary, far: bool) -> Array:
 		var own := finish
 		if _in_arch(points[f], arches):
 			own = ["dark", "dark", ""]
-		elif part.get("open", false) and Shapes.outward(points[f]).normalized().y < -0.5:
+		elif (far or part.get("open", false)) and Shapes.outward(points[f]).normalized().y < (-0.9 if far else -0.5):
 			continue
 		out.append([points[f], normals[f], own])
 	for mark in part.get("marks", []):
@@ -160,8 +163,11 @@ static func _rings(part: Dictionary, sections: Array, arches: Array, far: bool) 
 	for i in sections.size():
 		var z := float(sections[i][0])
 		var inside := arches.any(func(arch: Array) -> bool: return absf(z - float(arch[0])) < float(arch[2]) + 0.02)
-		var crowded: bool = far and i > 0 and i < sections.size() - 1 and z - float(cuts[-1][0]) < FAR_SECTIONS
-		if not inside and not crowded:
+		var spare := false
+		if far and i > 0 and i < sections.size() - 1:
+			var bend := _bend(_section_at(sections, cuts[-1][0]), sections[i], sections[i + 1])
+			spare = bend < (FAR_BEND_NEAR if z - float(cuts[-1][0]) < FAR_SECTIONS else FAR_BEND)
+		if not inside and not spare:
 			cuts.append([z, -INF])
 	for arch in arches:
 		for k in ARCH_STEPS + 1:
@@ -177,6 +183,15 @@ static func _rings(part: Dictionary, sections: Array, arches: Array, far: bool) 
 		var ring := Shapes.ring(cut[0], s[1], s[2], s[3], s[4], corner, count)
 		out.append(_lift(ring, cut[1]) if cut[1] > s[3] else ring)
 	return out
+
+
+## How far the section `at` is from what goes straight from the one before it to the one after.
+static func _bend(before: Array, at: Array, after: Array) -> float:
+	var t := inverse_lerp(float(before[0]), float(after[0]), float(at[0]))
+	var most := 0.0
+	for k in range(1, 5):
+		most = maxf(most, absf(lerpf(before[k], after[k], t) - float(at[k])))
+	return most
 
 
 static func _section_at(sections: Array, z: float) -> Array:
@@ -362,11 +377,14 @@ static func wheel(part: Dictionary, both: bool, far := false) -> Array:
 	var spokes := int(part.get("spokes", 5))
 	var rubber := ["rubber", "rubber", ""]
 	var metal := ["silver", "metal", ""] if not part.has("color") else [String(part["color"]), String(part.get("material", "metal")), ""]
-	var inner := [Vector2(0, tall)] if both else [Vector2(-wide, 0), Vector2(-wide, tall)]
+	var inner := [Vector2(0, tall)] if both else ([Vector2(-wide, tall)] if far else [Vector2(-wide, 0), Vector2(-wide, tall)])
 	var out := []
 	if far:
 		_turned(out, inner + [Vector2(wide, tall), Vector2(wide, tall * 0.62)], count, rubber)
-		_turned(out, [Vector2(wide, tall * 0.62), Vector2(wide, 0)], count, metal)
+		var disc := PackedVector3Array()
+		for i in count:
+			disc.append(Vector3(wide, tall * 0.62 * sin(TAU * i / count), tall * 0.62 * cos(TAU * i / count)))
+		_append(out, [disc], metal)
 	else:
 		_turned(out, inner + [Vector2(wide * 0.72, tall), Vector2(wide, tall * 0.9), Vector2(wide, tall * 0.66)], count, rubber)
 		if spokes == 0:  # a plain steel wheel
