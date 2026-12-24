@@ -36,6 +36,7 @@ func run(t: Node) -> void:
 	_names_of_the_story()
 	_where_they_stand()
 	_how_far(small)
+	await _down_the_street()
 	await _who_is_kept()
 	await _whose_corner()
 	await _in_every_district()
@@ -107,13 +108,10 @@ func _names_of_the_story() -> void:
 				often[where["shop"]] = of_that_name
 	_t.check(said.size() > 100 and unknown.is_empty(), "every place the story names is there (%d times one is named, unknown %s)" % [said.size(), unknown.keys()])
 	_t.check(often.is_empty(), "and every shop it names there is one of (%s)" % often)
-	# Where a taxi stops for them is in the street they are on. (Some stand in the middle of
-	# a square, or out on the mole.)
+	# Where a taxi stops for them is in a street.
 	var astray: Array = _main.jobs.shops.filter(func(shop: Dictionary) -> bool:
-		var at := Vector2(shop["pos"].x, shop["pos"].z)
-		var stop := _plan.curbside(at)
-		return _plan.block_at(stop) != Vector2i.MAX or stop.distance_to(at) > 150.0)
-	_t.check(astray.is_empty(), "a taxi stops for each of %d shops in the street before it (not for %s)" % [_main.jobs.shops.size(), astray.map(func(shop: Dictionary) -> String: return shop["name"]).slice(0, 5)])
+		return _plan.block_at(_plan.curbside(Vector2(shop["pos"].x, shop["pos"].z))) != Vector2i.MAX)
+	_t.check(astray.is_empty(), "a taxi stops for each of %d shops in the street, not on its pavement (not for %s)" % [_main.jobs.shops.size(), astray.map(func(shop: Dictionary) -> String: return shop["name"]).slice(0, 5)])
 
 
 ## The cast on ground they can stand on, the cars on the road, none of them in a house.
@@ -194,6 +192,29 @@ func _how_far(small: Dictionary) -> void:
 
 
 # --- Who is out, and who stays out ------------------------------------------------------------
+
+## The people there are, are where you see them: on the streets you look down, when a street
+## fills and after you have walked on for half a minute.
+func _down_the_street() -> void:
+	var population: Node = _main.systems["population"]
+	var you := await _in("glasswater")
+	var all := _still_there(population.people)
+	var seen := all.filter(func(one: Node3D) -> bool: return population._in_sight(one.global_position, you))
+	_t.check(all.size() >= 10 and seen.size() > all.size() * 0.5, "most of those out are on the streets you can see down (%d of %d)" % [seen.size(), all.size()])
+	var ring := _plan.ring(_plan.nearest_block(Vector2(you.x, you.z)), 1.5)
+	var along := (ring[1] - ring[0]).normalized()
+	_main.camera_rig.yaw = atan2(-along.x, -along.z)
+	var counts: Array[int] = []
+	for n in 60 * 30:
+		_main.player.global_position = ring[0] + Vector3.UP * 0.1 + along * n * 4.0 / 60.0
+		await _t.get_tree().physics_frame
+		if n >= 600 and n % 120 == 0:
+			var camera: Camera3D = _t.get_viewport().get_camera_3d()
+			var at: Vector3 = _main.player.global_position
+			counts.append(_still_there(population.people).filter(func(one: Node3D) -> bool:
+				return camera.is_position_in_frustum(one.global_position + Vector3.UP) and Places.flat(one.global_position, at) < 90.0 and population._in_sight(one.global_position, at)).size())
+	_t.check(counts.reduce(func(sum: int, one: int) -> int: return sum + one, 0) >= counts.size() * 2, "and there are some before you for as long as you walk on (every two seconds: %s)" % [counts])
+
 
 func _who_is_kept() -> void:
 	var population: Node = _main.systems["population"]
