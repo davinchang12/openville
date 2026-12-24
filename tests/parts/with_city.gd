@@ -419,8 +419,46 @@ func _across_an_avenue() -> void:
 		_main.wanted.stars = 0
 		_main.wanted.set_process(true)
 		block.clear_away()
+		_main.wanted.set_process(false)
+		await _try_it(place, lane, ids)
+		_main.wanted.set_process(true)
 		return
 	_t.check(false, "there is an avenue downtown")
+
+
+## One car of the traffic, so far before the line and so fast, when the block is put down.
+func _try_it(place: Dictionary, lane: int, ids: Array[String]) -> void:
+	var lanes: RefCounted = _main.lanes
+	var traffic: Node = _main.traffic
+	traffic.set_process(false)
+	for way: int in [lane, lanes.back(lane)]:
+		for fast: float in [0.0, 5.0, 11.0]:
+			for off: float in [0.0, 4.0, 6.0, 8.0, 10.0, 12.0, 16.0, 20.0, 26.0]:
+				for car: Node in _t.get_tree().get_nodes_in_group(&"on_wheels"):
+					car.free()
+				await _t.frames(2)
+				var at: Vector3 = lanes.point_at(way, lanes.along(way, place["at"]) - off)
+				var car: Node3D = traffic._put("base.sedan", way, at)
+				car.cruise = fast
+				car.speed = fast
+				await _t.get_tree().physics_frame
+				var taken: bool = car.global_position.distance_to(place["at"]) < 10.0
+				var fits: bool = Roadblock.room(place)
+				var block := Roadblock.new()
+				_main.systems["response"].add_child(block)
+				block.setup(_main, place, ids)
+				var stood := block.cars.map(func(one: Node3D) -> Vector3: return one.global_position)
+				for one in block.cars:
+					one.set_physics_process(true)
+				await _t.frames(90)
+				var moved := 0.0
+				var nearest := INF
+				for k in block.cars.size():
+					moved = maxf(moved, Places.flat(block.cars[k].global_position, stood[k]))
+					nearest = minf(nearest, Places.flat(block.cars[k].global_position, block.gap))
+				print("TRY lane %d, %.0f m/s, %.0f m before: moved %.2f, gap %.1f | refused today %s, by room() %s%s" % [way, fast, off, moved, nearest, taken, not fits, "   <-- LAID ON IT" if moved > 0.02 and fits else ""])
+				block.clear_away()
+				await _t.frames(2)
 
 
 func _named(thing: Object) -> String:

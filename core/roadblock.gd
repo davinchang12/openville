@@ -27,6 +27,11 @@ const FROM_CROSSING := 15.0
 ## Officers here stay behind their cars until you are this near on foot (m).
 const COMES_OUT := 20.0
 const LASTS := 80.0  # s
+## Nobody's middle may be nearer than this to the line the cars will stand on (m): half of
+## how deep they stand and half a car.
+const DEEP := 5.5
+## The most a car that comes that way needs to stop before it (m).
+const STOPS_IN := 18.0
 
 var world: Node
 var cars: Array[Node3D] = []
@@ -91,6 +96,24 @@ static func _across(world: Node, lane: int, metres: float) -> Dictionary:
 	if street and world.city.has_method("between_palms"):
 		middle = world.city.between_palms(middle)
 	return {"at": middle, "along": along.normalized(), "half": lanes.street_width(lane) * 0.5 if street else 4.5, "lane": lane}
+
+
+## Is there room to stand it up there? Not on top of a car, nor so near before one that comes
+## that it could not stop: it would run into them and push them out of their places.
+static func room(place: Dictionary) -> bool:
+	var at: Vector3 = place["at"]
+	var along: Vector3 = place["along"]
+	var across := along.cross(Vector3.UP)
+	for group: StringName in [&"vehicle", &"on_wheels"]:
+		for car: Node3D in Nearby.around(group, at, DEEP + STOPS_IN + float(place["half"])):
+			var off := car.global_position - at
+			if absf(off.dot(across)) > float(place["half"]) + 1.0:
+				continue
+			var from := off.dot(along)
+			var closing := maxf(0.0, -car.moving().dot(along) * signf(from))
+			if absf(from) < DEEP + minf(STOPS_IN, closing * closing / 10.0 + closing * 0.3):
+				return false
+	return true
 
 
 ## Stood up at a place from `ahead_of`: as many of `vehicles` as the road is wide for.
