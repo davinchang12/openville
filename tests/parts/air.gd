@@ -312,7 +312,7 @@ func _lands_hard() -> void:
 		if craft.wrecked:
 			break
 	GameState.health_changed.disconnect(hurt)
-	t.check(craft.wrecked and worst[0] < 50.0, "into the back of a hangar at speed, that is the end of it, and nearly of you (%.0f left)" % worst[0])
+	t.check(craft.wrecked and worst[0] < 50.0, "into the back of a hangar at speed, that is the end of it and the worst of days for you (%.0f left of you)" % worst[0])
 	await t.frames(30)
 	await _gone(craft)
 
