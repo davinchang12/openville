@@ -21,5 +21,5 @@ vec3 yard_lamps_at(vec3 world) {
 vec3 moonlit(vec3 color, vec3 lit, float up, vec3 normal, vec3 view) {
 	float dark = 1.0 - smoothstep(0.0, 0.35, max(lit.r, lit.b));
 	float edge = 1.0 - abs(dot(normal, view));
-	return dark * ((color + 0.012) * vec3(0.075, 0.090, 0.140) + vec3(0.016, 0.020, 0.032) * edge * edge * edge) * (0.45 + 0.75 * up);
+	return dark * ((color + 0.016) * vec3(0.090, 0.108, 0.165) + vec3(0.020, 0.025, 0.040) * edge * edge * edge) * (0.45 + 0.75 * up);
 }

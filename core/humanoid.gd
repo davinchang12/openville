@@ -411,6 +411,7 @@ func _ready() -> void:
 	var beard: float = 0.0 if woman else [0.0, 0.0, 0.25, 0.85, 0.12, 0.0][_own(12, 6)]
 	var clipped := 0.0 if hijab or head in ["bob", "long"] else 0.45 if woman and not uniform else 1.0
 	_paint.set_shader_parameter(&"looks", Vector4(style, beard, 1.0 if woman else 0.25, clipped))
+	_paint.set_shader_parameter(&"hairline", 0.0 if hijab else 1.0)
 	_by_nature = {"woman": woman, "weight": weight, "legs": legs, "sleeves": sleeves, "style": style, "head": head, "beard": beard, "clipped": clipped}
 	if not _dressed.is_empty():
 		dress(_dressed)
@@ -423,7 +424,7 @@ func _ready() -> void:
 
 ## From 0 (young) to 1 (grey, and lined).
 func _age() -> float:
-	return float(build.get("age", _own(18, 12) / 11.0))
+	return float(build.get("age", pow(_own(18, 12) / 11.0, 1.6)))
 
 
 ## Whose face it is: the jaw, the nose, the eyes and how old they are (`features` in
@@ -433,7 +434,7 @@ func _make_face() -> void:
 	for k in 4:
 		dice.append((hash([skin, build, k]) % 9 if not build.is_empty() else _own(15 + k if k < 3 else 19, 9)) / 4.0 - 1.0)
 	_paint.set_shader_parameter(&"features", Vector4(dice[0], dice[1], dice[2], _age() if build.is_empty() else float(build.get("age", 0.3))))
-	_own_calm = Vector4(0.15 + 0.25 * dice[3], 0.12 * dice[0], 0.0, 0.0)
+	_own_calm = Vector4(0.25 + 0.25 * dice[3], 0.12 * dice[0], 0.0, 0.0)
 	_show_face()
 
 

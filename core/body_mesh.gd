@@ -158,8 +158,10 @@ const LONG_SLEEVE := [
 	[1.3065, 0.1995, 0.000, 0.0475, 0.058, 0.061, 0.97, 0, 0.0, 1.0, 0.60],
 	[1.3400, 0.1965, 0.000, 0.0365, 0.059, 0.062, 0.75, 2, 0.0, 1.0, 1.30],
 	[1.3650, 0.1840, 0.001, 0.0160, 0.057, 0.061, 0.35, 0, 0.0, 1.0, 3.60]]
+## Where a hand goes on from an arm (the two have a row of points there, in the same places).
+const WRIST := 0.888
 const BARE_ARM := [
-	[0.888, 0.200, -0.004, 0.0245, 0.0305, 0.0285, 2.0, 2],
+	[WRIST, 0.200, -0.004, 0.0245, 0.0305, 0.0285, 2.0, 2],
 	[0.950, 0.200, -0.003, 0.033, 0.039, 0.035, 2.0, 0],
 	[1.045, 0.200, -0.002, 0.043, 0.048, 0.042, 1.97, 1],
 	[1.105, 0.200, 0.000, 0.041, 0.045, 0.041, 1.8, 0],
@@ -168,9 +170,9 @@ const BARE_ARM := [
 	[1.270, 0.200, 0.000, 0.045, 0.049, 0.049, 1.0, 1]]
 ## The palm, from the knuckles to the wrist, the back of the hand outward.
 const PALM := [
-	[0.800, 0.1960, -0.014, 0.0120, 0.040, 0.037, 2.0, 0],
-	[0.844, 0.1975, -0.010, 0.0170, 0.041, 0.035, 2.0, 0],
-	[0.892, 0.2000, -0.004, 0.0240, 0.030, 0.028, 2.0, 0]]
+	[0.798, 0.1960, -0.015, 0.0112, 0.041, 0.038, 2.0, 0],
+	[0.844, 0.1975, -0.010, 0.0175, 0.043, 0.037, 2.0, 0],
+	[WRIST, 0.2000, -0.004, 0.0245, 0.0305, 0.0285, 2.0, 0]]
 ## The four fingers, the first one ahead: how far along the hand each is (z), how far down its
 ## tip, and how thick it is. A little bent, as they hang.
 const FINGERS := [[-0.0435, 0.722, 0.0098], [-0.0245, 0.711, 0.0102], [-0.0055, 0.717, 0.0098], [0.0125, 0.735, 0.0086]]
@@ -178,7 +180,7 @@ const FINGERS := [[-0.0435, 0.722, 0.0098], [-0.0245, 0.711, 0.0102], [-0.0055, 
 const THUMB := [
 	[0.776, 0.1720, -0.0600, 0.0080, 0.0085, 0.0085, 2.35, 0],
 	[0.808, 0.1810, -0.0610, 0.0108, 0.0118, 0.0110, 2.15, 0],
-	[0.856, 0.1960, -0.0320, 0.0140, 0.0190, 0.0190, 2.0, 0]]
+	[0.866, 0.1985, -0.0220, 0.0095, 0.0110, 0.0110, 2.0, 0]]
 ## A head, from the neck up. Its front has features, so its rows are close together there and
 ## few behind: [y at the front, half width, how far the front is at each of FACE_AT (mm ahead of
 ## the ear), how far the back is (mm), tilt (m up for a meter back), place on the chain of
@@ -568,7 +570,7 @@ func _hand(which: int, nearer: float) -> void:
 		var made := new()
 		var how := {"side": -1.0 if which == 0 else 1.0, "in": nearer, "low": "blunt", "sets": 1}
 		var chain: Array = ARM[which]
-		made._draw(PALM, 8, SKIN, chain, how.merged({"power": 0.85}))
+		made._draw(PALM, 8, SKIN, chain, how)
 		var firsts := PackedInt32Array()
 		for finger: Array in FINGERS:
 			firsts.append(made._points.size())
@@ -578,7 +580,7 @@ func _hand(which: int, nearer: float) -> void:
 			made._draw([
 				[tip, 0.1835, -0.018 + (z + 0.018) * 0.86, thick * 0.72, thick * 0.76, thick * 0.76, 4.0, 0],
 				[lerpf(tip, KNUCKLES.y, 0.52), 0.1912, z * 0.96, thick * 0.92, thick * 0.95, thick * 0.95, 3.5, 0],
-				[0.807, 0.1960, z, thick * 1.04, thick * 1.04, thick * 1.04, 2.5, 0]], 5, SKIN, chain, how)
+				[0.813, 0.1962, z, thick * 1.06, thick * 1.02, thick * 1.02, 2.4, 0]], 5, SKIN, chain, how)
 		made._draw(THUMB, 5, SKIN, chain, how)
 		var tips := PackedInt32Array([firsts[0], firsts[1] + 1, firsts[3] + 2, firsts[2] + 4])
 		var knuckles := PackedInt32Array([0, 2, 4, 6])
@@ -840,6 +842,8 @@ func _smooth() -> void:
 	for i in _normals.size():
 		# (In the middle of an armhole there are none: that point is for far off only.)
 		_normals[i] = _normals[i].normalized() if _normals[i] != Vector3.ZERO else Vector3(signf(_points[i].x), 0, 0)
+		if is_equal_approx(_points[i].y, WRIST) and absf(_points[i].x) > 0.14:
+			_normals[i] = (_normals[i] * Vector3(1, 0, 1)).normalized()  # (no seam between arm and hand)
 
 
 func _mesh() -> ArrayMesh:

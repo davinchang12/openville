@@ -71,7 +71,7 @@ static func mesh_of(what: String) -> Mesh:
 				put.call(CityShapes.tube(PackedVector3Array([Vector3(0, 0, 0.025), Vector3(0, 0, -0.025)]), PackedFloat32Array([0.0325, 0.036]), 9), Transform3D.IDENTITY, "b5651d")
 			"bag":
 				put.call(Shapes.rounded_box(Vector3(0.11, 0.21, 0.30), 0.05), _at(Vector3(0, -0.30, 0)), "a8323e")
-				put.call(CityShapes.tube(PackedVector3Array([Vector3(0, -0.21, -0.10), Vector3(0, -0.03, -0.05), Vector3(0, -0.03, 0.05), Vector3(0, -0.21, 0.10)]), PackedFloat32Array([0.009]), 5), Transform3D.IDENTITY, "6d1f28")
+				put.call(CityShapes.tube(PackedVector3Array([Vector3(0, -0.21, -0.10), Vector3(0, -0.005, -0.06), Vector3(0, -0.005, 0.04), Vector3(0, -0.21, 0.10)]), PackedFloat32Array([0.009]), 5), Transform3D.IDENTITY, "6d1f28")
 				put.call(StreetKit.unit("bead"), StreetKit.sized(Vector3(0.03, 0.03, 0.03), Vector3(0.05, -0.25, 0)), "e8c25a")
 			"loot":
 				put.call(CityShapes.tube(PackedVector3Array([Vector3(0, -0.02, 0), Vector3(0, -0.10, 0), Vector3(0, -0.20, 0), Vector3(0, -0.36, 0), Vector3(0, -0.45, 0)]), PackedFloat32Array([0.05, 0.03, 0.12, 0.17, 0.09]), 10, true), Transform3D.IDENTITY, "7c6a4d")
