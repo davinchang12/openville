@@ -43,11 +43,23 @@ func _shot(shot_name: String, from: Vector3, at: Vector3, fov := 60.0) -> void:
 	RenderingServer.render_loop_enabled = true
 	for i in 4:
 		await RenderingServer.frame_post_draw
+	_print_cost(shot_name)
+	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [_out, shot_name])
+	# The same view without the city's own meshes: the difference is what the city costs.
+	var city := _main.get_node_or_null("City") as Node3D
+	if city and shot_name.begins_with("street"):
+		city.visible = false
+		for i in 3:
+			await RenderingServer.frame_post_draw
+		_print_cost(shot_name + "_without_city")
+		city.visible = true
+	RenderingServer.render_loop_enabled = false
+
+
+func _print_cost(shot_name: String) -> void:
 	print("LOOK %s draw_calls=%d primitives=%d" % [shot_name,
 		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
 		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
-	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [_out, shot_name])
-	RenderingServer.render_loop_enabled = false
 
 
 func _run() -> void:
@@ -111,7 +123,9 @@ func _places() -> void:
 	# (The streets are 12 m wide, 52 m apart: crossings at multiples of 52.)
 	await _shot("street", Vector3(1.5, 1.9, 30), Vector3(3.0, 2.6, 0), 70)
 	await _shot("street_corner", Vector3(47.5, 2.4, 61), Vector3(66, 4.0, 40), 70)
-	await _shot("street_from_above", Vector3(-20, 34, -20), Vector3(60, 0, 60), 60)
+	await _shot("street_shops", Vector3(53.5, 1.7, 36), Vector3(61, 3.6, 24), 65)
+	await _shot("street_front", Vector3(80, 1.9, 58), Vector3(77, 5.2, 43), 75)
+	await _shot("street_from_above", Vector3(0, 30, 0), Vector3(60, 0, 60), 60)
 	await _shot("skyline", Vector3(-220, 60, 90), Vector3(80, 20, 80), 50)
 	if _main.world_gen:
 		var beach := _shore()
@@ -120,6 +134,17 @@ func _places() -> void:
 	await _shot("street_dusk", Vector3(47.5, 2.4, 61), Vector3(66, 4.0, 40), 70)
 	_main.day_night.set_time(21.0)
 	await _shot("street_night", Vector3(1.5, 1.9, 30), Vector3(3.0, 2.6, 0), 70)
+	await _shot("street_neon", Vector3(47.5, 2.4, 61), Vector3(66, 4.0, 40), 70)
+	# The other region's city, stood in this one's place.
+	_main.day_night.set_time(16.0)
+	var cfg: Dictionary = Content.regions["jakarta"]["city"].duplicate()
+	cfg["standalone"] = false
+	var here: Node = _main.get_node("City")
+	_main.remove_child(here)
+	here.queue_free()
+	_main.add_child(load("res://core/city_builder.gd").build(cfg))
+	await _shot("street_jakarta", Vector3(1.5, 1.9, 30), Vector3(3.0, 2.6, 0), 70)
+	await _shot("street_jakarta_corner", Vector3(47.5, 2.4, 61), Vector3(66, 4.0, 40), 70)
 
 
 ## The first dry sand going west from the city's west side.
