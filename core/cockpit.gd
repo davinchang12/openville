@@ -1,11 +1,15 @@
 extends Node
 ## What there is of a car from its driver's seat: a dashboard with two dials, a wheel that
-## turns with your hands on it, the pillars, the doors' tops and the roof. A car's model is a
-## shell made to be seen from outside; this is put into it only while the camera is in the
-## driver's head, and it is measured from the shell, so it fits whatever car it is.
+## turns with your hands on it, the pillars, doors, seats and the roof, and the bonnet ahead.
+## A car's model is a shell made to be seen from outside, closed where the seats would be;
+## while the camera is in the driver's head it is out of that camera's sight, and this is
+## there instead. It is measured from the shell, so it fits whatever car it is.
 
 const HANDS := 0.16  # m: the wheel's radius
 const FULL_LOCK := 1.9  # radians the wheel turns to either side
+## The layer the car's own model is on while it is seen from inside (it still casts its
+## shadow and the light is still on it).
+const OUTSIDE := 1 << 18
 
 var _world: Node
 var _car: Node3D
@@ -69,15 +73,56 @@ func _process(delta: float) -> void:
 		if is_instance_valid(_inside):
 			_inside.queue_free()
 		_inside = null
+		if is_instance_valid(_car):
+			_show_outside(_car, true)
 		_car = car
 		if car:
 			_fit(car)
+			_show_outside(car, false)
 	if car == null:
 		return
 	var turn := Input.get_axis("move_right", "move_left") * FULL_LOCK
 	_wheel.rotation.z = lerpf(_wheel.rotation.z, turn, minf(1.0, 7.0 * delta))
 	_needles[0].rotation.z = deg_to_rad(lerpf(130.0, -130.0, clampf(absf(car.speed) / 55.0, 0.0, 1.0)))
 	_needles[1].rotation.z = deg_to_rad(lerpf(130.0, -130.0, car.fuel / car.fuel_capacity if car.fuel_capacity > 0.0 else 1.0))
+
+
+func _show_outside(car: Node3D, on: bool) -> void:
+	for part: GeometryInstance3D in car.get_node("Model").find_children("*", "GeometryInstance3D", true, false):
+		part.layers = 1 if on else OUTSIDE
+	var camera: Camera3D = _world.camera_rig._camera
+	camera.set_cull_mask_value(19, on)
+
+
+## The car's own bodywork before the windscreen and behind the cabin, and its mirrors: what
+## of it is seen from inside. The lofts are cut off at `front` and `back`.
+static func _ends(def: Dictionary, front: float, back: float) -> Array:
+	var out := []
+	for part: Dictionary in def.get("model", {}).get("parts", []):
+		if part.get("type", "") != "loft":
+			continue
+		if part.has("offset"):
+			out.append(part)
+			continue
+		for ahead: bool in [true, false]:
+			var cut := front if ahead else back
+			var kept := []
+			var before: Array = []
+			for section: Array in part["sections"]:
+				if not before.is_empty() and (before[0] < cut) != (section[0] < cut):
+					var share := inverse_lerp(before[0], section[0], cut)
+					kept.append(range(section.size()).map(func(i: int) -> float: return lerpf(before[i], section[i], share)))
+				if (section[0] < cut) == ahead:
+					kept.append(section)
+				before = section
+			if kept.size() < 2 or part["sections"][0][0] > front - 0.2:  # (or: the cabin itself)
+				continue
+			var end := part.duplicate()
+			end["sections"] = kept
+			if part.has("arches"):
+				end["arches"] = part["arches"].filter(func(arch: Array) -> bool: return (arch[0] < cut) == ahead)
+			out.append(end)
+	return out
 
 
 func _fit(car: Node3D) -> void:
@@ -108,7 +153,17 @@ func _fit(car: Node3D) -> void:
 	]
 	for x: float in [-1.0, 1.0]:
 		parts.append({"type": "rounded", "size": [0.1, 0.42, back - nose - 0.2], "radius": 0.03, "offset": [x * (half - 0.05), sill - 0.2, (nose + back) * 0.5 + 0.1], "color": "dark", "material": "plastic"})
+	# A floor, and a seat beside the driver's; behind them a bench where there is room.
+	parts.append({"type": "box", "size": [half * 2.0, 0.04, back - nose], "offset": [0, sill - 0.62, (nose + back) * 0.5], "color": "dark", "material": "cloth"})
+	parts.append({"type": "rounded", "size": [0.48, 0.18, 0.5], "radius": 0.07, "offset": [-eye.x, sill - 0.45, eye.z - 0.02], "color": "wall_grey", "material": "cloth"})
+	parts.append({"type": "rounded", "size": [0.48, 0.66, 0.16], "radius": 0.07, "offset": [-eye.x, sill - 0.08, eye.z + 0.3], "rot": [-14, 0, 0], "color": "wall_grey", "material": "cloth"})
+	parts.append({"type": "rounded", "size": [0.26, 0.18, 0.1], "radius": 0.045, "offset": [-eye.x, sill + 0.34, eye.z + 0.41], "rot": [-14, 0, 0], "color": "wall_grey", "material": "cloth"})
+	if back - eye.z > 1.5:
+		parts.append({"type": "rounded", "size": [half * 1.7, 0.6, 0.18], "radius": 0.07, "offset": [0, sill - 0.12, back - 0.45], "rot": [-14, 0, 0], "color": "wall_grey", "material": "cloth"})
 	_inside.add_child(Content.build_model({"parts": parts}))
+	var ends := _ends(car.def, nose + 0.14, back)
+	if not ends.is_empty():
+		_inside.add_child(Content.build_model({"parts": ends}, car.paint))
 	for x: float in [-1.0, 1.0]:
 		var inner := x * (half - 0.05)
 		var over := x * (top_half - 0.03)

@@ -263,7 +263,7 @@ func _hang() -> void:
 	await _stand(Vector3(0, 0.05, 7.5))
 	await _steps(30)
 	Input.action_press("move_forward")
-	_player.global_position = PLACE + Vector3(0, 6.9, 7.4)
+	_player.global_position = PLACE + Vector3(0, 6.15, 7.4)
 	_player.velocity = Vector3.ZERO
 	var steps := 0
 	while not _player.busy and steps < 60:
@@ -287,7 +287,7 @@ func _hang() -> void:
 	Input.action_release("move_forward")
 	_t.check(not _player.busy and absf(_here().y - 8.0) < 0.06, "up it goes (%.2f)" % _here().y)
 	# Down again: caught once more, and let go.
-	_player.global_position = PLACE + Vector3(0, 6.9, 7.4)
+	_player.global_position = PLACE + Vector3(0, 6.15, 7.4)
 	Input.action_press("move_forward")
 	await _steps(30)
 	Input.action_release("move_forward")

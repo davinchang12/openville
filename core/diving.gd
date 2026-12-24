@@ -6,6 +6,8 @@ extends Node
 ## What it looks like down there is mostly haze: blue-green, near, and darker the deeper. That
 ## costs nothing. Where there is power to spare, light comes down from above in shafts.
 
+const SeaBed := preload("res://core/sea_bed.gd")
+
 const SHAFTS := 9
 const SPECKS := 70
 
@@ -23,9 +25,11 @@ const DEEP_ENOUGH := 2.2
 ## The middle of a swimmer's body is this far over where their feet are said to be.
 const MIDDLE := 0.95
 
-const NEAR_THE_TOP := Color(0.10, 0.46, 0.52)
-const DEEP_DOWN := Color(0.015, 0.12, 0.22)
-const HAZE := 0.075
+const NEAR_THE_TOP := Color(0.13, 0.55, 0.6)
+const DEEP_DOWN := Color(0.03, 0.25, 0.38)
+const HAZE := 0.06
+## Nothing further than this comes through the haze (m).
+const SIGHT := 110.0
 
 var breath := BREATH
 var under := false  # the camera
@@ -37,6 +41,10 @@ var _specks: MultiMeshInstance3D
 var _muffle: AudioEffectLowPassFilter
 var _left := Vector3.INF
 var _dry_height := 0.0
+var _bed: Node3D
+var _sky_share := 0.0
+var _seer: Camera3D
+var _seer_far := 0.0
 
 
 func setup(world: Node) -> void:
@@ -115,9 +123,16 @@ func _swim(who: CharacterBody3D, deep: float, delta: float) -> void:
 
 # --- What it looks like ----------------------------------------------------------------------
 
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
 	if _world.water == null:
 		return
+	if _bed == null and _player.swimming:
+		_bed = SeaBed.new()
+		_bed.setup(_world.world_gen)
+		_bed.visible = false
+		add_child(_bed)
+	if _bed and (under or _player.swimming):
+		_bed.lay_round(_player.global_position)
 	var camera: Camera3D = get_viewport().get_camera_3d()
 	if camera == null:
 		return
@@ -130,27 +145,49 @@ func _process(delta: float) -> void:
 		return
 	var env: Environment = _world.day_night.environment
 	var day := 1.0 - Materials.night * 0.85
-	var color := NEAR_THE_TOP.lerp(DEEP_DOWN, clampf(deep / 12.0, 0.0, 1.0)) * day
+	var color := NEAR_THE_TOP.lerp(DEEP_DOWN, clampf(deep / 13.0, 0.0, 1.0)) * day
+	_see_with(camera)
 	env.fog_light_color = color
 	env.background_color = color
 	env.fog_density = HAZE
 	env.ambient_light_color = env.ambient_light_color.lerp(Color(0.25, 0.62, 0.7), 0.6)
-	env.ambient_light_energy *= lerpf(0.95, 0.5, clampf(deep / 14.0, 0.0, 1.0))
-	_world.day_night.sun.light_energy *= lerpf(0.55, 0.12, clampf(deep / 12.0, 0.0, 1.0))
+	env.ambient_light_energy *= lerpf(1.5, 1.1, clampf(deep / 14.0, 0.0, 1.0))
+	_world.day_night.sun.light_energy *= lerpf(0.6, 0.3, clampf(deep / 14.0, 0.0, 1.0))
 	_look.global_position = Vector3(camera.global_position.x, _world.water.level, camera.global_position.z)
 	_specks.global_position = camera.global_position
 	if _shafts:
 		(_shafts.material_override as ShaderMaterial).set_shader_parameter(&"strength", 0.16 * day * clampf(1.2 - deep / 14.0, 0.0, 1.0))
 
 
-## In or out of it: the haze of the sky's colour is not kept (core/weather.gd sets it every
-## frame), the rest is put back.
+## The camera under water draws no further than it can see there; the one before it gets back
+## what it had.
+func _see_with(camera: Camera3D) -> void:
+	if camera == _seer:
+		return
+	if is_instance_valid(_seer):
+		_seer.far = _seer_far
+	_seer = camera
+	if camera:
+		_seer_far = camera.far
+		camera.far = SIGHT
+
+
+## In or out of it. What the sky and the weather set every frame (core/weather.gd) comes back
+## by itself, the rest is put back.
 func _dip() -> void:
 	if _look == null:
 		_make_look()
 	_look.visible = under
 	_specks.visible = under
-	_world.day_night.environment.fog_sky_affect = 1.0 if under else 0.0
+	var env: Environment = _world.day_night.environment
+	if under:
+		_sky_share = env.ambient_light_sky_contribution
+	env.ambient_light_sky_contribution = 0.0 if under else _sky_share
+	_world.day_night.sky.visible = not under
+	if _bed:
+		_bed.visible = under
+	if not under:
+		_see_with(null)
 	if under and _muffle == null:
 		_muffle = AudioEffectLowPassFilter.new()
 		_muffle.cutoff_hz = 650.0

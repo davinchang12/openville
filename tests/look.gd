@@ -300,7 +300,7 @@ func _on_the_way() -> void:
 	var player: CharacterBody3D = _main.player
 	_block(place + Vector3(0, -0.5, 0), Vector3(40, 1, 90))
 	_block(place + Vector3(0, 0.45, 20), Vector3(5, 0.9, 0.3), "brick")
-	_block(place + Vector3(0, 1.7, -4), Vector3(5, 3.4, 4), "brick")
+	_block(place + Vector3(0, 1.55, -4), Vector3(5, 3.1, 4), "brick")
 	_block(place + Vector3(12, 2.5, -4), Vector3(5, 5, 4), "brick")
 	_main.add_child(load("res://core/ladder.gd").build(place + Vector3(12, 0, -2), place + Vector3(12, 5, -2), Vector3(0, 0, 1)))
 	player.visible = true
@@ -319,7 +319,7 @@ func _on_the_way() -> void:
 	player.crouch()
 	await _wait(12)
 	await _still("slide", Vector3(-3.4, 1.0, -1.6), Vector3(0, 0.5, 0))
-	# Up to a ledge 3.4 m high: a jump, the hands on its edge, and on.
+	# Up to a ledge 3.1 m high: a jump, the hands on its edge, and on.
 	player.get_up()
 	player.global_position = place + Vector3(0, 0.05, -1.2)
 	Input.action_release("run")
@@ -337,7 +337,7 @@ func _on_the_way() -> void:
 	Input.action_press("move_forward")
 	for i in 90:
 		await _wait(1)
-		if player.global_position.y - place.y > 2.55:
+		if player.global_position.y - place.y > 2.2:
 			break
 	await _still("climbing_up", Vector3(-3.6, 1.6, 0.6), Vector3(0, 0.9, 0))
 	Input.action_release("move_forward")

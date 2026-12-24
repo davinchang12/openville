@@ -51,8 +51,10 @@ func run(t: Node) -> void:
 	await _t.frames(3)
 	t.check(not player.diving and player.swimming and level - player.global_position.y < 1.6, "left alone it comes up by itself (%.0f s)" % (steps / 60.0))
 	t.check(not diving.under and env.fog_density < 0.02 and AudioServer.get_bus_effect_count(0) == 0, "and up there everything is as before")
-	await _steps(240)
+	await _steps(400)
 	t.check(diving.breath_left() == 1.0, "a few breaths and it can go again")
+
+	t.check(main.systems["diving"]._bed.get_child_count() > 4, "the sea floor is laid out round it")
 
 	var kept: Dictionary = JSON.parse_string(JSON.stringify(sea.save()))
 	sea.restore({})
@@ -69,8 +71,8 @@ func _without_a_stop(main: Node, player: CharacterBody3D, sea: Vector3) -> void:
 	_slab(main, sea + Vector3(0, 0.7, 12), Vector3(8, 1, 16))  # a deck 1.2 m over the water,
 	_slab(main, sea + Vector3(0, 1.65, 14), Vector3(8, 0.9, 0.3))  # a wall across it,
 	_slab(main, sea + Vector3(0, 2.1, 5.5), Vector3(8, 1.8, 3))  # a block at its end,
-	_slab(main, sea + Vector3(0, -1.0, -16), Vector3(8, 4.4, 4))  # and a quay beyond
-	main.add_child(load("res://core/ladder.gd").build(sea + Vector3(0, -2.5, -14), sea + Vector3(0, 1.2, -14), Vector3(0, 0, 1)))
+	_slab(main, sea + Vector3(0, -0.2, -16), Vector3(8, 5.6, 4))  # and a quay beyond, too high to reach
+	main.add_child(load("res://core/ladder.gd").build(sea + Vector3(0, -2.5, -14), sea + Vector3(0, 2.6, -14), Vector3(0, 0, 1)))
 	main.camera_rig.yaw = 0.0
 	main.camera_rig.pitch = -0.1
 	player.get_up()

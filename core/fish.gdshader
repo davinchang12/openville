@@ -6,7 +6,12 @@ render_mode cull_disabled;
 
 #include "res://core/screen_color.gdshaderinc"
 
+varying float back;
+varying float kind;
+
 void vertex() {
+	back = VERTEX.y;
+	kind = step(0.55, INSTANCE_CUSTOM.w);
 	float wide = mix(4.0, 9.5, INSTANCE_CUSTOM.y);
 	float pace = mix(0.7, 1.3, INSTANCE_CUSTOM.w);
 	// They keep together, on a third of the round.
@@ -20,7 +25,10 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = to_screen(vec3(0.55, 0.62, 0.6));
+	// Dark-backed and silver below, or yellow with a blue back.
+	vec3 color = mix(vec3(0.62, 0.68, 0.66), vec3(0.85, 0.6, 0.12), kind);
+	color = mix(color, mix(vec3(0.12, 0.2, 0.24), vec3(0.06, 0.2, 0.5), kind), smoothstep(0.008, 0.035, back));
+	ALBEDO = to_screen(color);
 	ROUGHNESS = 0.35;
 	SPECULAR = 0.7;
 }

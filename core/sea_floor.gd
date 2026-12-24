@@ -254,16 +254,21 @@ func _fan() -> ArrayMesh:
 func _let_fish_in() -> void:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	# Nose, back, belly, the root of the tail and its two tips, and as thick as a finger.
-	var nose := Vector3(0, 0, -0.17)
-	var root := Vector3(0, 0, 0.10)
-	for side: float in [-1.0, 1.0]:
-		var flank := Vector3(side * 0.026, 0.0, -0.05)
-		for face: Array in [[nose, Vector3(0, 0.055, -0.03), flank], [Vector3(0, 0.055, -0.03), root, flank], [root, Vector3(0, -0.05, -0.03), flank], [Vector3(0, -0.05, -0.03), nose, flank], [root, Vector3(0, 0.06, 0.18), Vector3(0, -0.055, 0.18)]]:
-			var points: Array = face if side < 0.0 else [face[0], face[2], face[1]]
-			for point: Vector3 in points:
-				tool.set_normal((Vector3(side, 0.0, 0.0) + point * 6.0).normalized())
-				tool.add_vertex(point)
+	# Rings from nose to tail (how far along, half as high, half as thick), then fins as thin
+	# as a leaf: the tail's two tips, one on the back and one under the belly.
+	var rings := [[-0.17, 0.004, 0.003], [-0.14, 0.024, 0.013], [-0.08, 0.045, 0.021], [-0.01, 0.05, 0.022], [0.06, 0.03, 0.013], [0.11, 0.011, 0.005]]
+	for r in rings.size() - 1:
+		for k in 8:
+			for corner: Vector2i in [Vector2i(0, 0), Vector2i(1, 1), Vector2i(0, 1), Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1)]:
+				var ring: Array = rings[r + corner.x]
+				var angle := (k + corner.y) * TAU / 8.0
+				tool.set_normal(Vector3(cos(angle) * 2.0, sin(angle), (0.4 if r > 2 else -0.4)).normalized())
+				tool.add_vertex(Vector3(cos(angle) * ring[2], sin(angle) * ring[1], ring[0]))
+	for fin: Array in [[Vector3(0, 0, 0.1), Vector3(0, 0.065, 0.19), Vector3(0, 0.006, 0.15)], [Vector3(0, 0, 0.1), Vector3(0, 0.006, 0.15), Vector3(0, -0.06, 0.18)],
+			[Vector3(0, 0.04, -0.07), Vector3(0, 0.082, -0.01), Vector3(0, 0.036, 0.03)], [Vector3(0, -0.044, -0.04), Vector3(0, -0.03, 0.03), Vector3(0, -0.07, 0.03)]]:
+		for point: Vector3 in fin:
+			tool.set_normal(Vector3(1.0, 0.3, 0.0).normalized())
+			tool.add_vertex(point)
 	var many := MultiMesh.new()
 	many.transform_format = MultiMesh.TRANSFORM_3D
 	many.use_custom_data = true

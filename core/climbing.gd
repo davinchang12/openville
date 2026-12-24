@@ -270,7 +270,7 @@ func _vault(who: CharacterBody3D, ledge: Dictionary, speed: float) -> void:
 	var feet := who.global_position
 	var side := normal.cross(Vector3.UP)
 	var beside := side * side.dot(feet - edge)
-	var over := edge.y - 0.24
+	var over := edge.y - 0.1
 	var places: Array = [
 		[feet, 0.0],
 		[_at(edge + beside + normal * 0.28, minf(over, maxf(feet.y, edge.y - 0.45))), 0.3],
