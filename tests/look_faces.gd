@@ -7,6 +7,8 @@ extends RefCounted
 const Humanoid := preload("res://core/humanoid.gd")
 const HandProps := preload("res://core/hand_props.gd")
 const InHand := preload("res://core/weapon_in_hand.gd")
+const CityBuilder := preload("res://core/city_builder.gd")
+const Clothes := preload("res://core/clothes.gd")
 
 ## [shirt, pants, skin, in a headscarf, a cap's colour].
 const PEOPLE := [["red", "denim", "skin_light", false, ""], ["teal_dark", "dark", "skin_dark", false, ""], ["mustard", "denim", "skin_medium", true, ""], ["white", "navy", "skin_tan", false, ""],
@@ -162,6 +164,7 @@ func _at_night() -> void:
 	if _main.world_gen == null:
 		return
 	_main.day_night.set_time(21.5)
+	await _under_a_lamp()
 	var yard: Dictionary = _main.world_gen.roads.yards.get("base", {})
 	if not yard.is_empty():
 		var out: Vector3 = -yard["side"]
@@ -175,6 +178,20 @@ func _at_night() -> void:
 	await _look._go(here)
 	var along := (road[road.size() / 2 + 3] - here) * Vector3(1, 0, 1)
 	await _group("night_road", Transform3D(Basis.looking_at(-along, Vector3.UP), here + Vector3(0, 0.05, 0)), 0.0)
+
+
+## Somebody dressed piece by piece, as you are, between two who are not, on a pavement.
+func _under_a_lamp() -> void:
+	var lamp: Vector2 = Materials._lamp_spots[0]
+	var at := Vector3(lamp.x, 0, lamp.y + 1.5)
+	at.y = CityBuilder.ground_height(_main.world_gen.city_cfg, at)
+	await _look._go(at)
+	var made: Array[Node3D] = []
+	for i in 3:
+		made.append(_person([3, 0, 3][i], at + Vector3((i - 1) * 0.75, 0, 0)))
+	made[1].dress(Clothes.look({"top": "base.tee:white", "bottom": Clothes.START["bottom"], "shoes": Clothes.START["shoes"]}, Clothes.HAIR, {"left_arm": 0, "right_arm": 0, "back": 0, "neck": 0}, false).merged({"motifs": _main.systems["clothes"]._sheet}))
+	await _look._shot("night_street_dressed", at + Vector3(0, 1.5, 2.6), at + Vector3(0, 1.1, 0), 50)
+	_clear(made)
 
 
 ## They face +Z of `at`, which is where they are looked at from.
