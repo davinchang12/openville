@@ -128,8 +128,12 @@ func setup(world: Node, place: Dictionary, people: Node3D) -> void:
 	_layers[NEAR].visible = false
 	_mesh.plain = true
 	_furnish(_mesh, AFAR)
-	_steps.append(_floor)
-	_steps.append(_walls)
+	var strips := ceili(depth * _half * 2.0 / STRIP)
+	for strip in strips:
+		_steps.append(_floor.bind(strip, strips))
+	for part in 2:
+		_steps.append(_walls.bind(part))
+	_steps.append(_skirting)
 	_steps.append(_ceiling)
 	_steps.append(_hand_over.bind(_mesh, SHELL))
 	_steps.append(_light)
@@ -209,35 +213,47 @@ func _edge(off: float) -> float:
 	return lerpf(0.66, 1.0, smoothstep(0.0, 0.7, off))
 
 
-func _floor() -> void:
+## So much of the floor in one go (m²). All of it at once was the longest step there is: 4 ms
+## on a fast machine, and on a phone a stumble at every shop you came by.
+const STRIP := 12.0
+
+func _floor(strip: int, strips: int) -> void:
 	var how: Dictionary = def.get("floor", {})
 	var shade := func(p: Vector3) -> float:
 		return _edge(minf(_half - absf(p.x), depth - p.z)) * _mesh.open_floor(Vector2(p.x, p.z))
 	_mesh.sheet(Vector3(-_half, FLOOR, -0.05), Vector3(0, 0, depth + 0.05), Vector3(_half * 2.0, 0, 0), 0.34,
-			Furniture._color(how, "color", Color("b08a62")), Furniture._look(how, "look", RoomMesh.PLANKS), shade)
+			Furniture._color(how, "color", Color("b08a62")), Furniture._look(how, "look", RoomMesh.PLANKS), shade, strip, strips)
 
 
-func _walls() -> void:
+const DADO := 1.05
+
+## `part`: 0 what is below the dado rail, if there is one, 1 what is above.
+func _walls(part: int) -> void:
+	var how: Dictionary = def.get("walls", {})
+	var low := DADO if how.has("dado") else 0.0
+	if part == 0 and low == 0.0:
+		return
+	var paint := Furniture._color(how, "color", Color("e6dccb"))
+	var from := 0.0 if part == 0 else low
+	var tall := low if part == 0 else HEIGHT - low
+	var color := Furniture._color(how, "dado", paint) if part == 0 else paint
+	var made_of := Furniture._look(how, "dado_look", RoomMesh.PANELS) if part == 0 else Furniture._look(how, "look", RoomMesh.PLAIN)
+	var up := Vector3(0, tall, 0)
+	var shade := func(p: Vector3) -> float:
+		var off := minf(p.y, HEIGHT - p.y)
+		off = minf(off, maxf(depth - p.z, _half - absf(p.x)))
+		return _edge(off)
+	_mesh.sheet(Vector3(-_half, from, 0.02), up, Vector3(0, 0, depth - 0.02), 0.55, color, made_of, shade)
+	_mesh.sheet(Vector3(_half, from, 0.02), Vector3(0, 0, depth - 0.02), up, 0.55, color, made_of, shade)
+	_mesh.sheet(Vector3(-_half, from, depth), up, Vector3(_half * 2.0, 0, 0), 0.55, color, made_of, shade)
+
+
+## The boards along the foot of the walls, and the rail over the dado.
+func _skirting() -> void:
 	var how: Dictionary = def.get("walls", {})
 	var paint := Furniture._color(how, "color", Color("e6dccb"))
-	var look := Furniture._look(how, "look", RoomMesh.PLAIN)
-	var low := 1.05 if how.has("dado") else 0.0
-	for part in 2:
-		if part == 0 and low == 0.0:
-			continue
-		var from := 0.0 if part == 0 else low
-		var tall := low if part == 0 else HEIGHT - low
-		var color := Furniture._color(how, "dado", paint) if part == 0 else paint
-		var made_of := Furniture._look(how, "dado_look", RoomMesh.PANELS) if part == 0 else look
-		var up := Vector3(0, tall, 0)
-		var shade := func(p: Vector3) -> float:
-			var off := minf(p.y, HEIGHT - p.y)
-			off = minf(off, maxf(depth - p.z, _half - absf(p.x)))
-			return _edge(off)
-		_mesh.sheet(Vector3(-_half, from, 0.02), up, Vector3(0, 0, depth - 0.02), 0.55, color, made_of, shade)
-		_mesh.sheet(Vector3(_half, from, 0.02), Vector3(0, 0, depth - 0.02), up, 0.55, color, made_of, shade)
-		_mesh.sheet(Vector3(-_half, from, depth), up, Vector3(_half * 2.0, 0, 0), 0.55, color, made_of, shade)
 	if how.has("dado"):
+		var low := DADO
 		for side: float in [-1.0, 1.0]:
 			_mesh.hard(Vector3(0.03, 0.05, depth), Vector3(side * (_half - 0.012), low, depth * 0.5), Furniture._color(how, "dado", paint).darkened(0.25), RoomMesh.WOOD)
 		_mesh.hard(Vector3(_half * 2.0, 0.05, 0.03), Vector3(0, low, depth - 0.012), Furniture._color(how, "dado", paint).darkened(0.25), RoomMesh.WOOD)
