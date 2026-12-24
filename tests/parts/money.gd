@@ -257,6 +257,9 @@ func _the_bank() -> void:
 	_t.check(bank != null, "the city has a bank to walk into")
 	if bank == null:
 		return
+	var drawn: Array = bank.find_children("*", "MeshInstance3D", true, false)
+	var from_afar := drawn.filter(func(mesh: MeshInstance3D) -> bool: return mesh.visibility_range_end <= 0.0 or mesh.visibility_range_end > bank.SEEN_WITHIN)
+	_t.check(drawn.size() > 30 and from_afar.size() <= 1, "from down the street nothing in it is drawn but the glass of its door (%d of %d)" % [from_afar.size(), drawn.size()])
 	_main.day_night.set_time(12.0)
 	bank.keep_hours()
 	_t.check(bank.is_open("front") and not bank.is_open("vault"), "at noon its door is open and its vault is not")

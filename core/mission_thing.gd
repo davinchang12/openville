@@ -5,6 +5,9 @@ extends Node3D
 
 signal used
 
+## Drawn from this near (m): they are all things of about your size, or smaller.
+const SEEN_WITHIN := 70.0
+
 ## Whether it can be used now (asked every frame you are near), or none: always.
 var when := Callable()
 var icon := "use"
@@ -14,7 +17,9 @@ var icon := "use"
 func setup(p_model: Dictionary, at: Transform3D) -> void:
 	add_to_group("interactable")
 	if not p_model.is_empty():
-		add_child(Content.build_model(p_model))
+		var model := Content.build_model(p_model)
+		model.seen_within(SEEN_WITHIN)
+		add_child(model)
 	transform = at
 
 

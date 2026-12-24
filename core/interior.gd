@@ -11,6 +11,9 @@ extends Node3D
 
 const Person := preload("res://core/person.gd")
 const WALL := 0.2
+## What is in the room is drawn from this near (m): from further off the walls are all there
+## is to see of it.
+const SEEN_WITHIN := 45.0
 
 ## What it is to the city: the landmark's role.
 var role := ""
@@ -82,7 +85,7 @@ func _slab(size: Vector3, at: Vector3, color: String, kind := "") -> void:
 	node.mesh = mesh
 	node.material_override = Content.material(color, kind)
 	node.position = at
-	node.visibility_range_end = 60.0
+	node.visibility_range_end = SEEN_WITHIN
 	add_child(node)
 
 
@@ -110,6 +113,7 @@ func _carpet(cloth: Dictionary) -> void:
 
 func _put(piece: Dictionary) -> void:
 	var model := Content.build_model(piece["model"])
+	model.seen_within(SEEN_WITHIN)
 	model.position = _at(piece["at"], piece)
 	model.rotation.y = deg_to_rad(float(piece.get("turn", 0.0)))
 	add_child(model)
@@ -148,6 +152,7 @@ func _hang(door_name: String, door: Dictionary) -> void:
 		hinge.add_child(pane)
 	else:
 		var model := Content.build_model(door["model"])
+		model.seen_within(SEEN_WITHIN)
 		model.position.x = -float(door.get("hinge", 0.0))
 		hinge.add_child(model)
 	_doors[door_name] = {"node": hinge, "shape": _block(size, at + Vector3(0, size.y * 0.5, 0)), "swing": deg_to_rad(float(door.get("swing", 0.0))),
