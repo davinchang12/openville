@@ -184,6 +184,21 @@ func _check_streets(t: Node) -> void:
 				if _plan.block_at(Vector2(over.x, over.z)) != one[0]:
 					closest = minf(closest, 0.0)
 	t.check(closest == INF, "every crossing ends on the pavement over the street")
+	# (A red light is looked for wherever you drive, every frame.)
+	var missed := 0
+	var between := 0
+	var asked := 0
+	began = Time.get_ticks_usec()
+	for street: Array in _plan.streets():
+		var line: Vector2i = street[0]
+		var here := _plan.node(line)
+		var there := _plan.node(line + (Vector2i(0, 1) if street[1] else Vector2i(1, 0)))
+		asked += 2
+		missed += int(_plan.next_to(line).size() > 1 and _plan.junction_at(here) != line)
+		between += int(here.distance_to(there) > 50.0 and _plan.junction_at((here + there) * 0.5) != Vector2i.MAX)
+	t.check(missed == 0 and between == 0, "you are on a crossing where streets meet and not halfway to the next (%d missed, %d between; %.1f us each)" % [missed, between, float(Time.get_ticks_usec() - began) / asked])
+	var out := _plan.blocks.filter(func(at: Vector2i) -> bool: return _plan.kind(at) == CityPlan.CITY and _plan.gap(_plan.middle(at).x, _plan.middle(at).y) > -10.0)
+	t.check(out.is_empty(), "every block of houses is well inside the city's edge (%s are not)" % [out])
 
 
 ## What stands there: solid where it is drawn, and the ways in open.
