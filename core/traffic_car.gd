@@ -201,6 +201,10 @@ var _waits := false
 var _shown_at := 0
 ## This near you (m) it drives in every step: you may run into it.
 const CLOSE := 22.0
+## One that is not looks only so often (s) whether it can go on, once it stands; and while it
+## is behind the camera it drives at least so much at a time (s): every second picture or so.
+const LOOKS_UP := 0.15
+const UNSEEN := 0.06
 
 
 ## Call before adding the car to the tree. lane: the lane it starts on. index: the point
@@ -930,8 +934,18 @@ func _process(_delta: float) -> void:
 	var step := Engine.get_physics_frames()
 	_waits = Screen.sparing and step > _shown_at + 1 and not _is_close()
 	_shown_at = step
-	if _owed > 0.0:
+	if _owed > 0.0 and not (_waits and _owed < _patience()):
 		_go_on(_owed)
+
+
+## How long (s) it may be left where it is, being none of the close ones.
+func _patience() -> float:
+	if _slide != Vector3.ZERO or _chasing():
+		return 0.0
+	if speed == 0.0:
+		return LOOKS_UP
+	var camera := get_viewport().get_camera_3d()
+	return UNSEEN if camera and camera.is_position_behind(global_position - camera.global_basis.z * 6.0) else 0.0
 
 
 ## Near you, or with a place round you to keep.
@@ -939,7 +953,7 @@ func _is_close() -> bool:
 	if _pursuit and _pursuit.place >= 0:
 		return true
 	var player := get_tree().get_first_node_in_group("player") as Node3D
-	return player != null and player.global_position.distance_squared_to(global_position) < CLOSE * CLOSE
+	return player != null and not player.away and player.global_position.distance_squared_to(global_position) < CLOSE * CLOSE
 
 
 func _go_on(delta: float) -> void:
@@ -1070,7 +1084,7 @@ func _along(delta: float) -> void:
 	target_speed = mind.drive(target_speed, red, delta)
 	if is_queued_for_deletion():
 		return  # (stuck for good, and nobody was looking)
-	if not _chasing():
+	if not _chasing() and not _waits:
 		_react_to_player(delta)
 	if _stunned > 0.0:
 		_stunned -= delta
@@ -1114,7 +1128,8 @@ func _along(delta: float) -> void:
 	rotation.y = lerp_angle(rotation.y, heading, minf(1.0, 8.0 * delta))
 	if def.has("two_wheels"):
 		_model.rotation.z = clampf(atan2(speed * wrapf(rotation.y - turned, -PI, PI) / delta, 9.8), -0.7, 0.7)
-	_run_into(was_at, delta)
+	if not _waits:
+		_run_into(was_at, delta)
 	# (Several steps at once may go past the point it drives to: on it goes from there.)
 	var left := delta - to_target.length() / speed if speed > 0.5 and not red and not mind.backing() else 0.0
 	if left > 0.001:

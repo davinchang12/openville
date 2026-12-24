@@ -12,6 +12,8 @@ extends RefCounted
 const ON_WHEELS := &"on_wheels"
 ## Seconds between two looks at the road. In between, the gap is reckoned on.
 const LOOK_EVERY := 0.05
+## ...and for one that only drives for the picture (TrafficCar._waits).
+const LOOK_EVERY_AFAR := 0.1
 ## How far ahead someone looks: this, and this many seconds of their speed (m, s).
 const LOOK_LEAST := 7.0
 const LOOK_SECONDS := 1.25
@@ -113,7 +115,7 @@ func _init(car: Node3D) -> void:
 # --- Who is ahead -------------------------------------------------------------------------
 
 func look() -> void:
-	_look_in = LOOK_EVERY
+	_look_in = LOOK_EVERY_AFAR if _car._waits else LOOK_EVERY
 	_face_ahead()
 	gap = INF
 	pace = 0.0

@@ -75,6 +75,7 @@ var expects_you := false
 var close := false
 
 var _world: Node
+var _inwards := Transform3D()  # from the world to the room, which stays where it is
 var _mesh := RoomMesh.new()
 var _near_mesh := RoomMesh.new()
 var _layers: Array[Node3D] = []
@@ -109,6 +110,7 @@ func setup(world: Node, place: Dictionary, people: Node3D) -> void:
 	def = Content.kinds("rooms").get(place["room"], {})
 	name = "Room_" + String(place["room"]).get_slice(".", 1)
 	transform = place["facade"]
+	_inwards = transform.affine_inverse()
 	width = place["width"]
 	block = place["block"]
 	depth = minf(float(def.get("deep", 99.0)), float(place["depth"]) - 0.215)
@@ -447,6 +449,11 @@ func _ask_in() -> void:
 			_due.append(_someone.bind(guests, &"guest", _look_of(lot), way, at.basis.get_euler().y, String(poses[n % poses.size()]), String(props[n % props.size()]), spot["kind"] == "run"))
 
 
+## Is there anyone who belongs there and has not come yet?
+func waits_for_more() -> bool:
+	return _came < _due.size()
+
+
 ## The next of those who belong there is there. False once everyone is.
 func let_one_in() -> bool:
 	if _came >= _due.size():
@@ -496,7 +503,7 @@ func server() -> Node3D:
 
 ## Is a place in the world inside this room?
 func holds(at: Vector3) -> bool:
-	var local := transform.affine_inverse() * at
+	var local := _inwards * at
 	return absf(local.x) < width * 0.5 and local.z > -0.1 and local.z < depth + 0.3 and local.y > -1.0 and local.y < 3.0
 
 
@@ -504,7 +511,7 @@ func holds(at: Vector3) -> bool:
 
 ## From where someone could see in: inside, or before the door and not too far along the street.
 func seen_from(eye: Vector3) -> bool:
-	var local := transform.affine_inverse() * eye
+	var local := _inwards * eye
 	if local.y > 9.0 or local.y < -2.0:
 		return false
 	return holds(eye) or (local.z < 0.6 and local.z > -26.0 and absf(local.x) < 1.6 - local.z * 1.8)
@@ -513,7 +520,7 @@ func seen_from(eye: Vector3) -> bool:
 ## From where someone could tell who is in there: inside, at its front or straight over the
 ## street from it, and `more` metres beyond.
 func made_out_from(eye: Vector3, more := 0.0) -> bool:
-	var local := transform.affine_inverse() * eye
+	var local := _inwards * eye
 	if local.y > 9.0 or local.y < -2.0:
 		return false
 	return holds(eye) or (local.z < 0.6 and local.z > -20.0 - more and absf(local.x) < width * 0.5 + 1.0 + more - local.z * 0.3)
