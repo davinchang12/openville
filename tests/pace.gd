@@ -143,6 +143,36 @@ func _play(stretch: String, seconds: float) -> void:
 		"cars": get_tree().get_node_count_in_group(&"traffic") + get_tree().get_node_count_in_group(&"highway_traffic"), "nodes": get_tree().get_node_count(),
 		"draw_calls": RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
 		"frames": _frames, "hitches": _hitches}))
+	print("CENSUS %s %s" % [stretch, JSON.stringify(_census())])
+
+
+## Who and what is there: people by what they are and how far off, everything drawn by what
+## draws it, and what is still being built.
+func _census() -> Dictionary:
+	var out := {"people": {}, "drawn": {}, "others": {}}
+	var at := _player.global_position
+	for one: Node3D in get_tree().get_nodes_in_group(&"npc"):
+		var off := one.global_position.distance_to(at)
+		var what := "%s %s %s" % [one.get("role"), one.get("state"), "near" if off < 60.0 else ("mid" if off < 140.0 else "far")]
+		out["people"][what] = int(out["people"].get(what, 0)) + 1
+	for node: Node in get_tree().root.find_children("*", "", true, false):
+		var owner_script: Script = node.get_script()
+		var parent_script: Script = node.get_parent().get_script() if node.get_parent() else null
+		var what := owner_script.resource_path.get_file() if owner_script else node.get_class()
+		if node is VisualInstance3D:
+			what += " of " + (parent_script.resource_path.get_file() if parent_script else node.get_parent().get_class())
+			out["drawn"][what] = int(out["drawn"].get(what, 0)) + 1
+		else:
+			out["others"][what] = int(out["others"].get(what, 0)) + 1
+	for kind: String in ["drawn", "others"]:
+		for what: String in out[kind].keys():
+			if out[kind][what] < 15:
+				out[kind].erase(what)
+	var city: Node3D = _main.city
+	if city.has_method("wanting"):
+		out["city"] = {"built": city.built_count(), "left": city._wanted.size(), "solid left": city._solid_wanted.size(), "far left": city._far_left.size(), "ease": city._ease, "longest": city.longest_step}
+		city.longest_step = 0
+	return out
 
 
 ## A fixed piece of script (ms), so that two machines, or one on two days, can be compared.
