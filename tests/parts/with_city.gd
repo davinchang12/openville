@@ -498,14 +498,18 @@ func _what_it_costs() -> void:
 	_wake(systems)
 	var you := await _in("glasswater")
 	var worst := {}
-	for n in 240:
-		you += Vector3(0, 0, 0.5)
+	for system: String in systems:
+		_main.systems[system].set_process(false)  # (their turns are taken here)
+	for n in 480:
+		you += Vector3(0, 0, 0.25)
 		_main.player.global_position = you
 		await _t.get_tree().process_frame
 		for system: String in systems:
 			var began := Time.get_ticks_usec()
 			_main.systems[system]._process(1.0 / 60.0)
 			worst[system] = maxi(worst.get(system, 0), Time.get_ticks_usec() - began)
+	for system: String in systems:
+		_main.systems[system].set_process(true)
 	var in_ms := {}
 	for system: String in worst:
 		in_ms[system] = snappedf(worst[system] / 1000.0, 0.1)
