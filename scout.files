@@ -45,7 +45,7 @@ tests/look_wild.gd
 tests/parts/cars.gd
 tests/parts/games.gd
 tests/parts/indoors.gd
-tests/parts/rails.gd
+tests/parts/passenger.gd
 tests/parts/sea.gd
 tests/parts/wild.gd
 tests/test_runner.gd

@@ -1,2 +1,2 @@
-parts=["pastimes","games"]
-look=["low"]
+parts=[]
+look=["high","low"]
