@@ -92,7 +92,7 @@ func _run() -> void:
 	_camera.far = 6000.0
 	_main.add_child(_camera)
 	await _wait(200)
-	# (CI draws the four parts on four machines.)
+	# (CI draws the five parts on five machines.)
 	var args := OS.get_cmdline_user_args()
 	var part := 0
 	for arg in args:
@@ -100,7 +100,6 @@ func _run() -> void:
 			part = int(arg.trim_prefix("--part="))
 	if part in [0, 1]:
 		await _studio()
-		await _districts()
 		await _plain()
 		await _island()
 		await _buttons()
@@ -110,6 +109,8 @@ func _run() -> void:
 		await _screens()
 	if part in [0, 4]:
 		await _weapons()
+	if part in [0, 5]:
+		await _districts()
 	if part in [0, 3]:
 		await _steps()
 		await _skies()
@@ -467,6 +468,9 @@ func _districts() -> void:
 			["city_above", 16.0, Vector3(520, 230, 560), Vector3(-180, 0, -40), 60],
 			["city_above_night", 20.5, Vector3(420, 170, -420), Vector3(-160, 0, 60), 60],
 			["city_roofs", 15.0, node.call(-6, 2, 95.0), node.call(-1, -4, 20.0), 65]]:
+		# (A machine with no graphics card needs half a minute for each on the high tier.)
+		if Materials.high_quality and one[0] in ["city_beach_front", "city_gardens_above", "city_above", "city_roofs"]:
+			continue
 		_main.day_night.set_time(one[1])
 		_camera.global_position = one[2]
 		await _go(Vector3(one[2].x, 0.0, one[2].z) if one[2].y < 100.0 else node.call(0, 0, 0.0))
