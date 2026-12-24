@@ -1,6 +1,7 @@
 {
 	"id": "base.muscle",
 	"name": {"en": "Bravane Rumbler", "id": "Bravane Rumbler"},
+	"price": 16500,
 	"max_speed": 34,
 	"acceleration": 9,
 	"braking": 12.5,

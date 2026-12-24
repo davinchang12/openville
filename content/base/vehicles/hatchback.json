@@ -1,6 +1,7 @@
 {
 	"id": "base.hatchback",
 	"name": {"en": "Hatchback", "id": "Mobil Kecil"},
+	"price": 4200,
 	"max_speed": 22,
 	"acceleration": 5,
 	"braking": 12,

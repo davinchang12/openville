@@ -1,6 +1,7 @@
 {
 	"id": "base.van",
 	"name": {"en": "Tavro Hauler", "id": "Tavro Hauler"},
+	"price": 6200,
 	"max_speed": 22,
 	"acceleration": 4,
 	"braking": 10.5,

@@ -261,14 +261,14 @@ static func _behind(free: float, their: float) -> float:
 
 ## Standing behind someone: patience, and what comes after it.
 func _wait(out: float, delta: float) -> void:
-	if out > 0.3 or _car.speed > 0.5 or who == null or at_red or _car._stunned > 0.0 or _room_for > 0.0:
+	if out > 0.3 or _car.speed > 0.5 or who == null or at_red or _car._stunned > 0.0 or _room_for > 0.0 or _mate_ahead():
 		if _car.speed > 1.0:
 			waited = 0.0
 		return
 	waited += delta * (3.0 if _car._chasing() else 1.0)
 	_honk_in -= delta
 	var first := _first_in_line()
-	if _car._chasing() and waited > WAITS and (first == null or not first.is_in_group("vehicle")):
+	if _car._chasing() and waited > WAITS and not who.has_method("moving"):
 		# (A patrol car in a hurry pushes through, past its own officers getting out as well.)
 		_car._impatient = 2.0
 		waited = 0.0
@@ -289,6 +289,11 @@ func _wait(out: float, delta: float) -> void:
 		_car._turn_due = true
 	if waited > GONE_AFTER and not _car.police and _unseen():
 		_car.traffic.retire(_car)
+
+
+## Two patrol cars after the same one: the second stays behind the first where that stopped.
+func _mate_ahead() -> bool:
+	return _car.police and who.is_in_group(ON_WHEELS) and who.police and who._stopped
 
 
 ## Whoever everyone in this queue waits for: the first who waits for nobody. Null when it
@@ -350,7 +355,7 @@ func _fed_up(wish: float) -> bool:
 	if _backing:
 		_backing = gap < 4.5 and waited < 12.0 and _car.free_behind(1.5)
 		return false
-	if at_red or _car._turning.is_empty() or _car._turning[0] or wish < 1.0:
+	if at_red or _car._turning.is_empty() or _car._turning[0] or wish < 1.0 or _mate_ahead():
 		return false
 	var theirs := pace
 	if who.is_in_group(ON_WHEELS):

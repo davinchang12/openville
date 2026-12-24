@@ -62,6 +62,8 @@ const USUAL_MASS := 1300.0
 var _held := false
 ## Taken out of the traffic by a crash, not by you: gone again once nobody is looking.
 var left_behind := false
+## Bought: nobody comes for it (see main.gd `_take_cars_back`).
+var yours := false
 ## Who sits stunned at its wheel after a crash: they get out once it stands (see `crashed_out`).
 var dazed := {}
 ## Blue lights and a siren, where it has them.
@@ -933,12 +935,15 @@ func state_to_dict() -> Dictionary:
 	var out: Dictionary = wear.to_dict()
 	if not fittings.fitted.is_empty():
 		out["fitted"] = fittings.fitted.duplicate()
+	if yours:
+		out["yours"] = true
 	return out
 
 
 func state_from_dict(data: Dictionary) -> void:
 	wear.from_dict(data)
 	fittings.restore(self, data.get("fitted", {}))
+	yours = bool(data.get("yours", false))
 	_tyres_changed()
 
 

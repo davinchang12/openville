@@ -1,6 +1,7 @@
 {
 	"id": "base.bicycle",
 	"name": {"en": "Lissom Bicycle", "id": "Sepeda Lissom"},
+	"price": 220,
 	"max_speed": 11,
 	"acceleration": 2.8,
 	"braking": 7,

@@ -146,6 +146,11 @@ static func wheel_near(model: Node3D, where: Vector3, within: float) -> int:
 	return best
 
 
+## How many things on it are broken or gone.
+func pieces() -> int:
+	return tyres.size() + lamps_out.size() + _model.body.off.size() + int(leaking) + int(glass_broken)
+
+
 ## For a save, and for the vehicle a car in traffic becomes: {} with nothing broken.
 func to_dict() -> Dictionary:
 	var out := {}

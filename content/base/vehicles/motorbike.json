@@ -1,6 +1,7 @@
 {
 	"id": "base.motorbike",
 	"name": {"en": "Kinzo Strada", "id": "Kinzo Strada"},
+	"price": 6800,
 	"max_speed": 34,
 	"acceleration": 12,
 	"braking": 15,

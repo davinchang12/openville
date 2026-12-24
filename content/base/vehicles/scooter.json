@@ -1,6 +1,7 @@
 {
 	"id": "base.scooter",
 	"name": {"en": "Scooter", "id": "Motor"},
+	"price": 1100,
 	"max_speed": 16,
 	"acceleration": 7,
 	"braking": 14,

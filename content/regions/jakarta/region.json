@@ -297,6 +297,9 @@
 			"base.scooter",
 			"base.scooter"
 		],
+		"variants": {
+			"base.hatchback": ["base.hatchback", "base.hatchback", "base.hatchback", "base.suv", "base.suv", "base.sedan", "base.van", "base.pickup", "base.truck", "base.bus", "base.motorbike", "base.motorbike"]
+		},
 		"speed": [
 			6,
 			10

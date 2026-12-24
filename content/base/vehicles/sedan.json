@@ -1,6 +1,7 @@
 {
 	"id": "base.sedan",
 	"name": {"en": "Orvane Lumen", "id": "Orvane Lumen"},
+	"price": 7400,
 	"max_speed": 27,
 	"acceleration": 5.6,
 	"braking": 12.5,

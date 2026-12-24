@@ -1,6 +1,7 @@
 {
 	"id": "base.supercar",
 	"name": {"en": "Velastri Raya", "id": "Velastri Raya"},
+	"price": 52000,
 	"max_speed": 40,
 	"acceleration": 11.5,
 	"braking": 17,

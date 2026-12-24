@@ -1,6 +1,7 @@
 {
 	"id": "base.suv",
 	"name": {"en": "Halden Ridge", "id": "Halden Ridge"},
+	"price": 9800,
 	"max_speed": 26,
 	"acceleration": 5.2,
 	"braking": 11.5,

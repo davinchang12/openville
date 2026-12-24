@@ -34,6 +34,7 @@ func run(p_t: Node) -> void:
 	await _crashed_out()
 	await _tempers()
 	await _taxi()
+	await _trade()
 	await _what_it_takes()
 	GameState.subtitle.disconnect(_on_said)
 	for action in ["move_forward", "move_left", "run"]:
@@ -464,6 +465,55 @@ func _taxi() -> void:
 	t.check(not ride.riding and beside < 45.0 and GameState.money < 500 - ride.START and main.day_night.time_of_day > hour and player._model.pose == "stand", "press on and you are there, the way paid and the clock moved on (%d paid, %.0f m from the mark)" % [500 - GameState.money, beside])
 	if is_instance_valid(cab):
 		cab.free()
+
+
+## The workshop and the dealer, both at the kerb of a street.
+func _trade() -> void:
+	var trade: Node = main.systems["car_trade"]
+	var garage: Node3D = trade.open(&"garage", main.on_ground(Vector3(7.5, 0, 26)), PI * 0.5)
+	GameState.money = 1000
+	main.wanted.clear()
+	player.global_position = garage.global_position + Vector3(-1.2, 0.2, 0)
+	player.velocity = Vector3.ZERO
+	await t.frames(30)
+	t.check(said.has(Content.t("garage_bring")), "with no car in front the mechanic asks for one")
+	var car := main.spawn_vehicle("base.sedan", Vector3(4.6, 0.1, 26), 0.0, "") as Node3D
+	await t.frames(20)
+	car.wear.burst(1)
+	car.set_condition(60.0)
+	var offers: Array = trade.offers(&"garage")
+	garage._at = 0
+	garage.interact(player)
+	t.check(offers.size() == 5 and car.health == 100.0 and car.wear.tyres.is_empty() and GameState.money == 1000 - offers[0]["price"], "the workshop mends a car with a flat and a dent for %d" % offers[0]["price"])
+	GameState.money = 700
+	var pull: float = car.fittings.pull
+	var first: Dictionary = trade.offers(&"garage")[0]
+	garage.interact(player)
+	t.check(first["slot"] == "engine" and car.fittings.pull > pull and GameState.money < 700 and trade.offers(&"garage")[0]["price"] > first["price"], "it tunes the engine, and what it offers next is better and dearer")
+	garage._at = 0
+	garage.interact(player)
+	t.check(car.fittings.fitted["engine"] == 1 and GameState.money >= 0, "with too little money nothing is fitted")
+	var kept: Dictionary = car.state_to_dict()
+	car.free()
+	var again := main.spawn_vehicle("base.sedan", Vector3(4.6, 0.1, 26), 0.0, "") as Node3D
+	again.state_from_dict(kept)
+	t.check(is_equal_approx(again.fittings.pull, 5.6 * 1.12), "a saved car keeps what was fitted")
+	again.free()
+	garage.free()
+	trade.counters.clear()
+
+	var dealer: Node3D = trade.open(&"dealer", main.on_ground(Vector3(7.5, 0, 26)), PI * 0.5)
+	dealer._at = trade.sold.find("base.scooter")
+	GameState.money = trade.price_of("base.scooter") + 5
+	dealer.interact(player)
+	await t.frames(10)
+	var bought: Array = t.get_tree().get_nodes_in_group("vehicle").filter(func(one: Node) -> bool: return one.yours)
+	t.check(bought.size() == 1 and GameState.money == 5 and bought[0].vehicle_id == "base.scooter" and bought[0].global_position.distance_to(dealer.global_position) < 8.0, "a scooter bought at the dealer's stands at the kerb")
+	main._take_cars_back()
+	t.check(is_instance_valid(bought[0]) and bought[0].is_inside_tree() and bought[0].state_to_dict().get("yours", false), "it is still yours after a night's sleep, and in a save")
+	bought[0].free()
+	dealer.free()
+	trade.counters.clear()
 
 
 ## What a step costs: a car you drive, and one in the traffic.

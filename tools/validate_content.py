@@ -424,6 +424,8 @@ def main() -> int:
                 err(path, f"{key} must be a positive number")
         if d.get("max_speed", 0) > 60:
             err(path, "max_speed above 60 m/s is not allowed")
+        if "price" in d and (not isinstance(d["price"], int) or d["price"] <= 0):
+            err(path, "price must be a whole number above 0 (what a dealer asks for it)")
         if "seat" in d:
             check_vec3(path, d["seat"], "seat")
         if "rider_visible" in d and not isinstance(d["rider_visible"], bool):

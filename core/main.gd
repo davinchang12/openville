@@ -452,15 +452,15 @@ const MOVED_TURN := deg_to_rad(15.0)
 
 
 ## While you sleep, the cars you took are found: one taken from traffic is gone, a parked
-## one you moved is put back where it was parked. Not one standing in your garage (that
-## is yours now), not the one you are in, and not a wreck (the tow sees to those: see
+## one you moved is put back where it was parked. Not one you bought (core/car_trade.gd), nor
+## one standing in your garage (that is yours now), not the one you are in, and not a wreck (the tow sees to those: see
 ## vehicle.gd `_tow_wreck`). Returns how many went.
 func _take_cars_back() -> int:
 	var count := 0
 	for car in dynamic_root.get_children():
 		if not car.is_in_group("vehicle") or car == player.vehicle or car.wrecked or car.sunk:
 			continue
-		if home and home.holds(car.global_position):
+		if car.yours or home and home.holds(car.global_position):
 			continue
 		if String(car.key).begins_with("taken:"):
 			dynamic_root.remove_child(car)

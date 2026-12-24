@@ -1,6 +1,7 @@
 {
 	"id": "base.pickup",
 	"name": {"en": "Pickup", "id": "Mobil Pikap"},
+	"price": 5600,
 	"max_speed": 23,
 	"acceleration": 4.5,
 	"braking": 11,

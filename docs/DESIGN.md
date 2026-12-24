@@ -77,6 +77,17 @@ core/
   vehicle.gd       arcade driving from JSON stats; its door (`door`, `door_tried`, `entry_seconds`, `got_in`, as every vehicle has)
   vehicle_security.gd  locked or not and the alarm, by where it is parked; the window broken to get in
   vehicle_handling.gd  which way a vehicle on wheels really moves: speed along the nose and slip sideways, grip per axle (front: how sharp it turns; rear: whether the tail follows), the handbrake, the wet road
+  vehicle_gears.gd     which gear, how fast the engine turns, and so its note
+  vehicle_contact.gd   two vehicles meeting: found by their hulls, parted and shoved by their weights, whichever kind they are
+  vehicle_body.gd      the bodywork: dents pushed into its mesh where it was hit, and the panels that come off
+  vehicle_wear.gd      what is broken besides: tyres, tank, glass, lamps; what a blow of so many m/s does, and what a shot at a point hits
+  vehicle_fittings.gd  what a workshop put into it, and the numbers it drives by for that
+  loose_panel.gd   a bumper or door lying in the road until it is swept away
+  fuel_trail.gd    what a holed tank leaves behind, and the fire that runs along it
+  driver_mind.gd   what a driver makes of the road: the gap ahead, going round, giving way to sirens, patience, fright and temper
+  car_trade.gd     the workshop and the car dealer, where the region has landmarks for them; car_counter.gd is who stands there
+  taxi_ride.gd     being the passenger: wave a taxi down, sit in the back, pay at the end, or skip the way
+  siren.gd         a siren's sound and lamps
   skid_marks.gd    rubber a sliding tyre leaves on the road: one MultiMesh for the world
   lanes.gd         where wheels go: junctions joined by one-way lanes, built from the streets and the roads between towns, which meet at the city's gates; and the shortest way along them to anywhere
   traffic.gd       city traffic: spawning cars, which lane a car takes at a junction, traffic lights, red-light tickets; at a gate, cars change places with the roads' one for one (one out when the streets are full, then one in)

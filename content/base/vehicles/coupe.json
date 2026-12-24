@@ -1,6 +1,7 @@
 {
 	"id": "base.coupe",
 	"name": {"en": "Sports Coupe", "id": "Mobil Sport"},
+	"price": 13500,
 	"max_speed": 32,
 	"acceleration": 8,
 	"braking": 14,
