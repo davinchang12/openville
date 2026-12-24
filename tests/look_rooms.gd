@@ -48,6 +48,7 @@ func run(look: Node) -> void:
 		# (You are behind the camera; at a cinema inside, or there is no film on.)
 		_main.player.global_position = facade * Vector3(0, 0.1, 1.2 if kind.begins_with("cinema") else -2.5)
 		if kind.begins_with("cinema"):
+			_look._settle(facade.origin)
 			await _look._wait(12)
 			_main.systems["indoors"].film.show_at(0, 27.0)
 		await _look._shot("room_" + kind, facade * _point(view[1]), facade * _point(view[2]), 72.0)

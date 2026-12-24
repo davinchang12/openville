@@ -70,7 +70,7 @@ func _no_further(camera: Camera3D, eye: Vector3) -> void:
 			_saw = camera.far
 			camera.far = enough
 			if _world.city.has_method("built_near"):
-				_hidden = _world.city.built_near(eye, enough)
+				_hidden = _world.city.built_near(eye, enough + 40.0)  # (how far off a block is, is only about right)
 				for block in _hidden:
 					block.visible = false
 	else:
