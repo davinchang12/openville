@@ -459,6 +459,9 @@ func _driven() -> void:
 	await t.frames(5)
 	var from := player.global_position
 	main.route.mark(from - car.global_basis.z * 200.0)
+	# (She may be anywhere near when you ask: here in the road, right before the car.)
+	her.stand()
+	her.place(Transform3D(car.global_basis, Vector3(car.global_position.x, 0.0, car.global_position.z) - car.global_basis.z * 5.0))
 	t.check(ride.begin() and player.vehicle == null and ride.on(), "she takes the wheel")
 	t.quickly()
 	await _until(75.0, func() -> bool: return Places.flat(player.global_position, from) > 60.0)
