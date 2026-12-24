@@ -245,7 +245,7 @@ func _ask(id: String) -> void:
 	var race: Dictionary = Content.kinds("races")[id]
 	var said := Content.t("race_terms", [race["rivals"].size(), GameState.format_money(int(race["prize"]))])
 	if int(race.get("laps", 1)) > 1:
-		said += "  " + Content.t("race_laps", [race["laps"]])
+		said += "  " + Content.t("race_laps", [int(race["laps"])])
 	var record: Dictionary = records.get(id, {})
 	if record.has("best"):
 		said += "  " + Content.t("race_record", [clock(record["best"])])

@@ -212,11 +212,19 @@ func _race(id: String, vehicle: String, nerve: float) -> int:
 	_mine = player.vehicle
 	_furthest = 0.0
 	_held = 0
+	var sound: float = player.vehicle.health if player.vehicle else 0.0
+	var trace: Array[String] = []
 	while came[0] < 0 and steps < 60 * 420:
 		steps += 1
 		_drive(course, paces, nerve)
+		var you: CharacterBody3D = player.vehicle if player.vehicle else player
+		if player.vehicle and player.vehicle.health < sound - 0.5:
+			tale.append("%d dents at %d m going %d, %s" % [sound - player.vehicle.health, _races.along, player.vehicle.speed, _what_holds(you)])
+		sound = player.vehicle.health if player.vehicle else sound
 		if _held == 180:
-			tale.append("held at %d m by %s" % [_races.along, _what_holds(player.vehicle if player.vehicle else player)])
+			tale.append("held at %d m by %s" % [_races.along, _what_holds(you)])
+		if steps % 30 == 0:
+			trace.append("%d m %s %.1f m/s, %.1f aside%s" % [_races.along, (you.global_position * 10.0).round() / 10.0, you.velocity.length(), course.off(you.global_position, _races.along), "" if player.vehicle else ", " + player.body().pose + (" busy" if player.busy else "")])
 		for one: Node3D in _races.rivals:
 			if one is CharacterBody3D and not one._unseen():
 				apart = maxf(apart, absf(course.off(one.global_position, one.along)))
@@ -228,6 +236,8 @@ func _race(id: String, vehicle: String, nerve: float) -> int:
 	GameState.taken_out.disconnect(gone)
 	var behind: Array = _races.rivals.map(func(one: Node3D) -> String: return "%d" % (one.time if one.time > 0.0 else one.along - course.total()))
 	print("        %s: %.1f s, place %d; the others %s; furthest off the line near you %.1f m; energy %d, wanted %d; %s%s" % [id, _races.time, came[0], " ".join(behind), apart, GameState.energy, _main.wanted.stars, ", ".join(tale), "" if came[0] > 0 else ", along %d of %d, gate %d, %s" % [_races.along, course.total(), _races.passed, _races._went_wrong]])
+	if came[0] < 1:
+		print("          " + "\n          ".join(trace.slice(0, 16) + trace.slice(maxi(16, trace.size() - 16))))
 	await _answer(1)
 	return maxi(came[0], 0)
 
@@ -250,8 +260,10 @@ func _drive(course: RefCounted, paces: Dictionary, nerve: float) -> void:
 	if _races.state != Races.RACING:
 		_let_go()
 		return
-	_held = 0 if _races.along > _furthest + 0.5 else _held + 1
-	_furthest = maxf(_furthest, _races.along)
+	_held += 1
+	if _races.along > _furthest + 0.5:
+		_held = 0
+		_furthest = _races.along
 	if car and by in ["foot", "swim"]:
 		player.exit_vehicle()
 		return

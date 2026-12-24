@@ -100,6 +100,8 @@ func _round(range_: Node3D, id: String, well: bool) -> Array:
 	_t.quickly()
 	var steps := 0
 	var held := 0
+	var was := {}  # where each plate was a step ago: a good shot leads what moves
+	var missed: Array[String] = []
 	while came.is_empty() and steps < 60 * 150:
 		steps += 1
 		gunplay.hold_aim(well)
@@ -108,14 +110,18 @@ func _round(range_: Node3D, id: String, well: bool) -> Array:
 			var least := INF
 			var to := Vector3.ZERO
 			for one: Dictionary in range_._shown:
-				var way: Vector3 = range_.middle(one) - sight[0]
+				var here: Vector3 = range_.middle(one)
+				var way := here + (here - (was.get(one["at"], here) as Vector3)) - sight[0]
+				was[one["at"]] = here
+				if not one["down"] and float(one["until"]) - range_.time < 0.03:
+					missed.append("%s at %d m" % [one["kind"], one["far"]])
 				if not one["down"] and float(one["until"]) < least:
 					least = one["until"]
 					to = way.normalized()
 			if to != Vector3.ZERO:
 				var aside := angle_difference(atan2(-sight[1].x, -sight[1].z), atan2(-to.x, -to.z))
 				var up := asin(to.y) - asin(sight[1].y)
-				_rig.turn(Vector2(-aside, -up) * 0.6)
+				_rig.turn(Vector2(-aside, -up))
 				held = held + 1 if sight[1].angle_to(to) < 0.0035 and gunplay.steady > 0.97 else 0
 				gunplay.pull(held > 2 and steps % 2 == 0)
 			if gunplay.weapon() and gunplay.weapon().loaded == 0:
@@ -125,7 +131,7 @@ func _round(range_: Node3D, id: String, well: bool) -> Array:
 	gunplay.pull(false)
 	gunplay.hold_aim(false)
 	range_.ended.disconnect(over)
-	print("        %s: %s, %d of %d hit" % [id, came, range_._hit, range_._coming.size()])
+	print("        %s: %s, %d of %d hit; missed: %s" % [id, came, range_._hit, range_._coming.size(), ", ".join(missed)])
 	await _no_card()
 	return came if came.size() == 2 else [0, "-"]
 

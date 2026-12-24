@@ -92,7 +92,7 @@ func _run() -> void:
 	_camera.far = 6000.0
 	_main.add_child(_camera)
 	await _wait(200)
-	# (CI draws the five parts on five machines.)
+	# (CI draws the six parts on six machines.)
 	var args := OS.get_cmdline_user_args()
 	var part := 0
 	for arg in args:
@@ -112,6 +112,7 @@ func _run() -> void:
 		await _screens()
 	if part in [0, 4]:
 		await _weapons()
+	if part in [0, 6]:
 		await _games()
 	if part in [0, 5]:
 		await _districts()
@@ -745,25 +746,31 @@ func _games() -> void:
 	player.visible = true
 	GameState.money = 5000
 	_main.hud.visible = true
-	# (Drawn from here on by whatever camera the game itself has.)
+	# (Drawn from here on by whatever camera the game itself has. A software renderer takes
+	# its time over the high tier: there, one of each kind, and none of what looks the same.)
+	var spared: Array[String] = ["game_race_boats", "game_range_aim", "game_darts", "game_arms", "game_golf", "game_find_part", "game_find_bottle", "game_jump"]
+	var drawn := func(shot_name: String) -> bool: return not (high and shot_name in spared)
 	for one: Array in [["game_race", 21.0, "bayport.glasswater_loop", 330], ["game_race_country", 16.5, "bayport.ashby_scramble", 300], ["game_race_boats", 10.0, "bayport.pier_regatta", 330]]:
+		if not drawn.call(one[0]) and one[2] != "bayport.glasswater_loop":
+			continue
 		_main.day_night.set_time(one[1])
 		player.global_position = races.start_of(one[2]).origin
 		_main.terrain.build_near_now(player.global_position)
 		await _wait(20)
+		if card.asking():
+			card.pick(1)  # (you stand at the start: they ask, and everything waits for an answer)
 		if not races.begin(one[2]):
 			continue
 		if one[2] == "bayport.glasswater_loop":
 			_main.camera_rig._camera.make_current()
 			await _as_it_is("game_race_grid", 110)
-		_main.camera_rig._camera.make_current()
-		Input.action_press("move_forward")
-		await _as_it_is(one[0], one[3])
-		Input.action_release("move_forward")
+		if drawn.call(one[0]):
+			await _under_way(one[0], one[3])
 		races._clear()
 		_main.wanted.clear()
 		if player.vehicle:
 			player.exit_vehicle()
+		player.global_position = Vector3(2.5, 0.1, 40)
 	var range_: Node3D = _main.systems["shooting_range"]
 	if range_._yard:
 		_main.day_night.set_time(15.0)
@@ -772,18 +779,18 @@ func _games() -> void:
 		player.visible = true
 		_main.hud.visible = false
 		_camera.make_current()
-		await _shot("game_range", stand * Vector3(9.0, 4.6, 12.0), stand * Vector3(-3.0, 0.6, -9.0), 65)
+		await _shot("game_range", stand * Vector3(5.4, 1.9, 6.2), stand * Vector3(-1.5, 1.0, -9.0), 68)
 		_main.hud.visible = true
 		_main.camera_rig._camera.make_current()
-		range_.begin("bayport.range_rifle")
-		await _wait(190)
-		player.gunplay.hold_aim(true)
-		await _as_it_is("game_range_aim", 330)
-		player.gunplay.hold_aim(false)
-		range_._stop()
+		if drawn.call("game_range_aim") and range_.begin("bayport.range_rifle"):
+			await _wait(190)
+			player.gunplay.hold_aim(true)
+			await _as_it_is("game_range_aim", 330)
+			player.gunplay.hold_aim(false)
+			range_._stop()
 	for one: Array in [["game_darts", 19.5, "bayport.marina_darts", 110], ["game_hoops", 17.0, "bayport.heron_hoops", 105], ["game_arms", 16.0, "bayport.boardwalk_arms", 110], ["game_fishing", 7.5, "bayport.pier_fishing", 110], ["game_golf", 9.0, "bayport.links_golf", 60]]:
 		var table: Node3D = pastimes.table(one[2])
-		if table == null:
+		if table == null or high and one[0] in ["game_darts", "game_arms"]:
 			continue
 		_main.day_night.set_time(one[1])
 		await _go(table.global_position)
@@ -797,8 +804,9 @@ func _games() -> void:
 			pastimes.set_physics_process(false)
 			await _as_it_is("game_golf_links", 2)
 			pastimes.set_physics_process(true)
-		Input.action_press("attack")
-		await _as_it_is(one[0], one[3])
+		if drawn.call(one[0]):
+			Input.action_press("attack")
+			await _as_it_is(one[0], one[3])
 		if one[2] == "bayport.pier_fishing":
 			var game: Node3D = pastimes.game
 			game.out = 1.0
@@ -813,7 +821,7 @@ func _games() -> void:
 	_main.day_night.set_time(14.0)
 	for one: Array in [["game_find_part", "bayport.radio_parts", Vector3(0.5, 0.9, -1.1), 0.05], ["game_find_box", "bayport.painted_boxes", Vector3(1.4, 1.5, -3.4), 0.8], ["game_find_bottle", "bayport.bottles", Vector3(0.6, 0.8, 1.2), 0.05]]:
 		for spot: Dictionary in spots:
-			if spot["set"] == one[1]:
+			if spot["set"] == one[1] and drawn.call(one[0]):
 				await _go(spot["at"].origin)
 				_main.hud.visible = false
 				await _wait(30)
@@ -824,6 +832,7 @@ func _games() -> void:
 	if ramp:
 		await _go(ramp.global_position)
 		await _shot("game_ramp", ramp.global_transform * Vector3(8.0, 3.2, 9.0), ramp.global_transform * Vector3(0, 1.4, -6.0), 60)
+	if ramp and drawn.call("game_jump"):
 		_main.hud.visible = true
 		player.visible = true
 		var car: Node3D = _main.spawn_taken_vehicle("base.supercar", ramp.global_transform * Vector3(0, 0.6, 14.0), ramp.global_rotation.y)
@@ -854,6 +863,14 @@ func _games() -> void:
 	races.restore({})
 	_main.hud.visible = false
 	_camera.make_current()
+
+
+## A race so many steps on, with your foot down.
+func _under_way(shot_name: String, steps: int) -> void:
+	_main.camera_rig._camera.make_current()
+	Input.action_press("move_forward")
+	await _as_it_is(shot_name, steps)
+	Input.action_release("move_forward")
 
 
 ## So many steps on, through the camera the game has now, with everything over it.
