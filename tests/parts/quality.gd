@@ -3,6 +3,7 @@ extends RefCounted
 ## only a table of how long a frame takes them; then what a step does to the streets.
 
 const Quality := preload("res://core/quality.gd")
+const Screen := preload("res://core/screen.gd")
 const TARGET := 1.0 / 30.0
 
 
@@ -16,7 +17,7 @@ func run(t: Node) -> void:
 func _the_table(t: Node) -> void:
 	var lighter := true
 	for i in range(1, Quality.STEPS.size()):
-		for what in ["pixels", "msaa", "shadows", "detail", "people", "cars"]:
+		for what in ["pixels", "msaa", "shadows", "detail", "blocks", "solid", "people", "cars"]:
 			lighter = lighter and Quality.STEPS[i - 1][what] <= Quality.STEPS[i][what]
 		lighter = lighter and Quality.STEPS[i - 1]["coarse"] >= Quality.STEPS[i]["coarse"]
 	t.check(lighter, "every step down draws no more of anything than the one above it")
@@ -83,6 +84,19 @@ func _the_judge(t: Node) -> void:
 			at_60.frame(maxf(cost, 1.0 / 60.0))
 		asks.append(at_60.beaten())
 	t.check(asks == [false, true], "slow on the lowest step it asks for fewer pictures a second, and only then (%s)" % [asks])
+
+	# In a browser only whole shares of what the screen shows can be had.
+	var paces := {}
+	var calm := true
+	for screen: float in [60.0, 75.0, 90.0, 100.0, 120.0, 144.0, 165.0, 240.0]:
+		var between := Screen.apart(60, screen)
+		paces[int(screen)] = roundi(1.0 / between)
+		var on_it := Quality.Judge.new(0, 0, between)
+		for i in 1200:
+			on_it.frame(between)
+		calm = calm and not on_it.beaten() and roundi(1.0 / Screen.apart(30, screen)) in range(25, 38)
+	t.check(paces == {60: 60, 75: 75, 90: 45, 100: 50, 120: 60, 144: 72, 165: 55, 240: 60} and calm,
+			"on any screen the pictures come evenly, and keeping up with them is not slowness (%s)" % [paces])
 
 	t.check(_play(2, middling, 15.0, 0.6, 5.0).is_empty(), "a hitch now and then changes nothing")
 	var spike: Array = []

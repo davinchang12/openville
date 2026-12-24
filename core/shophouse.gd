@@ -77,6 +77,9 @@ var is_home := false
 var interior := false
 var upper: Facade
 var ground: Facade
+# The windows of the floors above, as they are laid out, and the holes they are in the wall.
+var _bays := []
+var _openings := []
 
 
 func build(p_kit: RefCounted, p_width: float, p_floors: int, shop_name: String, p_corner: int, p_interior: bool, home_plate: String, p_dice: Dictionary) -> void:
@@ -102,16 +105,19 @@ func build(p_kit: RefCounted, p_width: float, p_floors: int, shop_name: String, 
 	ground = _face(minf(round_up, 0.7))
 	if look.get("bands", false) and floors >= 3 and not is_home and own.randf() < 0.6:
 		fin = -1 if own.randf() < 0.5 else 1
-	_mass(round_up, minf(round_up, 0.7))
-	_floors()
-	_top()
-	_roof(round_up)
+	kit.in_turn(_mass.bind(round_up, minf(round_up, 0.7)))
+	kit.in_turn(_lay_out)
+	for f in range(1, floors):
+		kit.in_turn(_floor.bind(f))
+	kit.in_turn(_walls_above)
+	kit.in_turn(_top)
+	kit.in_turn(_roof.bind(round_up))
 	if is_home:
-		_home_front(home_plate)
+		kit.in_turn(_home_front.bind(home_plate))
 	else:
-		_shop_front()
-		_canopy()
-		_sign(shop_name)
+		kit.in_turn(_shop_front)
+		kit.in_turn(_canopy)
+		kit.in_turn(_sign.bind(shop_name))
 
 
 func choose(options: Array) -> Variant:
@@ -178,36 +184,39 @@ func _glow(chance: float) -> Color:
 
 # --- The floors above the shop --------------------------------------------------------------
 
-func _floors() -> void:
+func _lay_out() -> void:
 	var size := Vector2(look["window"][0], look["window"][1])
 	var span := _front_span(upper)
 	# Each window: its middle along the face, how wide, and whether the dice lit it.
-	var bays := []
 	var count := int(look["windows"]) + (1 if width >= 6.5 and int(look["windows"]) > 1 else 0)
 	if corner != 0:
 		count = clampi(int((span.y - span.x) / (size.x + 0.5)), 1, count)
 	for k in count:
 		var wide := minf(size.x if size.x > 0.0 else 99.0, (span.y - span.x) / count - 0.6)
-		bays.append([span.x + (span.y - span.x) * (k + 0.5) / count, wide, -1])
+		_bays.append([span.x + (span.y - span.x) * (k + 0.5) / count, wide, -1])
 	if corner != 0:
 		if upper.radius > 1.5:
-			bays.append([upper.from + upper.arc() * 0.5, upper.arc() * 0.78, 1])
+			_bays.append([upper.from + upper.arc() * 0.5, upper.arc() * 0.78, 1])
 		var side := _side_span(upper)
 		for k in 3:
 			var wide := minf(size.x if size.x > 0.0 else 2.4, (side.y - side.x) / 3.0 - 0.7)
-			bays.append([side.x + (side.y - side.x) * (k + 0.5) / 3.0, wide, k])
-	var openings := []
-	for f in range(1, floors):
-		var y: float = f * FLOOR + float(look["sill"])
-		for bay: Array in bays:
-			var hole := {"x0": bay[0] - bay[1] * 0.5, "x1": bay[0] + bay[1] * 0.5, "y0": y, "y1": y + size.y, "rise": minf(float(look["rise"]), bay[1] * 0.5)}
-			openings.append(hole)
-			var storey: Dictionary = dice["storeys"][f - 1]
-			var lit: bool = storey["lit"] if bay[2] < 0 else dice["side_lit"][(f - 1) * 3 + mini(bay[2], 2)]
-			_window(hole, _glow(0.8 if lit else 0.12))
-		_storey(f, bays)
+			_bays.append([side.x + (side.y - side.x) * (k + 0.5) / 3.0, wide, k])
+
+
+func _floor(f: int) -> void:
+	var y: float = f * FLOOR + float(look["sill"])
+	for bay: Array in _bays:
+		var hole := {"x0": bay[0] - bay[1] * 0.5, "x1": bay[0] + bay[1] * 0.5, "y0": y, "y1": y + float(look["window"][1]), "rise": minf(float(look["rise"]), bay[1] * 0.5)}
+		_openings.append(hole)
+		var storey: Dictionary = dice["storeys"][f - 1]
+		var lit: bool = storey["lit"] if bay[2] < 0 else dice["side_lit"][(f - 1) * 3 + mini(bay[2], 2)]
+		_window(hole, _glow(0.8 if lit else 0.12))
+	_storey(f, _bays)
+
+
+func _walls_above() -> void:
 	var bottom: float = FRONT_TOP if not is_home else float(kit.SHOP_ROOM_HEIGHT)
-	upper.wall(0.0, upper.length, bottom, h, openings, -SKIN, SKIN, wall, wall.darkened(0.28))
+	upper.wall(0.0, upper.length, bottom, h, _openings, -SKIN, SKIN, wall, wall.darkened(0.28))
 	for x: float in [0.0, upper.length - 0.03]:
 		upper.box(x, x + 0.03, bottom, h, -SKIN, 0.0, wall)
 	if look.get("piers", false):
