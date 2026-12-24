@@ -1,0 +1,25 @@
+{
+	"id": "bayport.glasswater_loop",
+	"name": {"en": "Glasswater Loop", "id": "Putaran Glasswater"},
+	"about": {"en": "Two laps under the towers, after dark.", "id": "Dua putaran di bawah menara, setelah gelap."},
+	"order": 1,
+	"hours": [20, 5],
+	"fee": 200,
+	"prize": 1500,
+	"police": true,
+	"lends": "base.coupe",
+	"laps": 2,
+	"start": {"node": [-1, -4], "road": true},
+	"legs": [
+		{"by": "car", "way": "streets", "through": [{"node": [-1, -4]}, {"node": [-1, -7]}, {"node": [-5, -7]}, {"node": [-5, -4]}, {"node": [-7, -4]}, {"node": [-7, 0]}, {"node": [-5, 0]}, {"node": [-5, -2]}, {"node": [-1, -2]}]}
+	],
+	"rivals": [
+		{"name": "Dell", "nerve": 0.9, "look": {"shirt": "orange", "pants": "dark", "skin": "skin_medium"}, "vehicle": "base.muscle", "paint": "dark"},
+		{"name": "Ximena", "nerve": 0.92, "look": {"shirt": "teal_dark", "pants": "denim", "skin": "skin_tan"}, "vehicle": "base.coupe"},
+		{"name": "Corbin", "nerve": 0.84, "look": {"shirt": "white", "pants": "navy", "skin": "skin_light"}, "vehicle": "base.sedan"},
+		{"name": "Odile", "nerve": 0.87, "look": {"shirt": "mustard", "pants": "dark", "skin": "skin_dark"}, "vehicle": "base.coupe"},
+		{"name": "Rafe", "nerve": 0.8, "look": {"shirt": "red", "pants": "denim", "skin": "skin_light"}, "vehicle": "base.sedan"}
+	],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

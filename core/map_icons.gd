@@ -94,6 +94,48 @@ static func _draw(pen: Pen, sign_name: StringName) -> void:
 			pen.line([Vector2(-3.4, -5), Vector2(-3.4, 5)], 2.2, white)
 			pen.line([Vector2(3.4, -5), Vector2(3.4, 5)], 2.2, white)
 			pen.line([Vector2(-3.4, 0), Vector2(3.4, 0)], 2.2, white)
+		&"race":
+			# A chequered flag.
+			_disc(pen, Color("2b333a"))
+			pen.line([Vector2(-4.2, -5.2), Vector2(-4.2, 5.6)], 1.3, white)
+			for k in 12:
+				pen.box(Rect2(-3.6 + (k % 4) * 2.1, -5.2 + (k / 4) * 2.1, 2.1, 2.1), 0.05, white if (k + k / 4) % 2 == 0 else Color("2b333a"))
+		&"find":
+			# A thing that glints.
+			_disc(pen, Color("c08a2c"))
+			pen.shape([Vector2(0, -6.2), Vector2(1.5, -1.5), Vector2(6.2, 0), Vector2(1.5, 1.5), Vector2(0, 6.2), Vector2(-1.5, 1.5), Vector2(-6.2, 0), Vector2(-1.5, -1.5)] as Array[Vector2], white)
+		&"skill":
+			# A step up, and one more.
+			_disc(pen, Color("3a7ca5"))
+			for k in 3:
+				pen.box(Rect2(-5.2 + k * 3.7, 3.6 - k * 3.2, 2.9, 1.4 + k * 3.2), 0.5, white)
+		&"medal":
+			_disc(pen, Color("a8465f"))
+			pen.disc(Vector2(0, 1.6), 3.9, Color("ffcf4d"))
+			pen.line([Vector2(-2.8, -6.2), Vector2(0, -2.2), Vector2(2.8, -6.2)], 1.8, white)
+		&"range":
+			# A round target.
+			_disc(pen, Color("8c4a3a"))
+			pen.disc(Vector2.ZERO, 5.4, white)
+			pen.disc(Vector2.ZERO, 3.7, Color("8c4a3a"))
+			pen.disc(Vector2.ZERO, 1.8, white)
+		&"game":
+			# A dart on its way.
+			_disc(pen, Color("5d4fa8"))
+			pen.line([Vector2(-4.6, 4.6), Vector2(3.6, -3.6)], 1.7, white)
+			pen.line([Vector2(-5.6, 2.2), Vector2(-2.2, 2.2), Vector2(-2.2, 5.6)], 1.5, white)
+			pen.disc(Vector2(4.2, -4.2), 1.3, Style.WORK)
+		&"jump":
+			# A ramp, and the way off it.
+			_disc(pen, Color("2f7d57"))
+			pen.shape([Vector2(-6.0, 4.6), Vector2(1.4, 4.6), Vector2(1.4, -0.6)] as Array[Vector2], white)
+			pen.line([Vector2(1.6, -3.4), Vector2(5.4, -5.4)], 1.5, Style.WORK)
+		&"rival":
+			pen.disc(Vector2.ZERO, 5.4, Color("10202b"))
+			pen.disc(Vector2.ZERO, 4.0, Color("ff7a4d"))
+		&"ranger":
+			_tile(pen, Color("6b7a34"))
+			_paw(pen, Vector2(0, 0.6), 1.0, white)
 		&"airfield":
 			_tile(pen, Color("3f6f8f"))
 			pen.shape([Vector2(0, -6.4), Vector2(1.0, -5.0), Vector2(1.0, 4.6), Vector2(-1.0, 4.6), Vector2(-1.0, -5.0)] as Array[Vector2], white)
@@ -178,6 +220,8 @@ static func _draw(pen: Pen, sign_name: StringName) -> void:
 			pen.disc(Vector2(0, 3), 7.0, Color("4c9bd0"))
 			pen.disc(Vector2(-2.4, 0.6), 2.1, white)
 			pen.disc(Vector2(15, -5.6), 1.9, Color("f2674f"))
+		&"app_journal":
+			_paw(pen, Vector2(0, 2), 3.1, white)
 		&"app_bank":
 			pen.shape([Vector2(-20, -7), Vector2(0, -19), Vector2(20, -7)], white)
 			for k in 4:
@@ -187,6 +231,17 @@ static func _draw(pen: Pen, sign_name: StringName) -> void:
 			pen.line([Vector2(-20, 17), Vector2(20, 17)], 1.6, Color(1, 1, 1, 0.35))
 			pen.line([Vector2(-19, 9), Vector2(-10, 0), Vector2(-3, 6), Vector2(8, -8), Vector2(18, -15)], 3.6, Style.MONEY)
 			pen.shape([Vector2(9.5, -17.5), Vector2(20.5, -17.5), Vector2(20.5, -6.5)], Style.MONEY)
+		&"app_progress":
+			# A ring, three quarters of it full, round a tick.
+			var round_it: Array[Vector2] = []
+			var full: Array[Vector2] = []
+			for k in 33:
+				round_it.append(Vector2(0, -16.5).rotated(TAU * k / 32.0))
+				if k <= 24:
+					full.append(round_it[k])
+			pen.line(round_it, 5.6, Color(1, 1, 1, 0.35))
+			pen.line(full, 5.6, white)
+			pen.line([Vector2(-6.5, 0.5), Vector2(-1.5, 5.5), Vector2(7.5, -5.5)], 4.0, white)
 		&"app_save":
 			pen.shape([Vector2(-17, -17), Vector2(11, -17), Vector2(17, -11), Vector2(17, 17), Vector2(-17, 17)], white)
 			pen.box(Rect2(-9, -17, 16, 11), 1.0, Color("a8465f"))
@@ -266,6 +321,14 @@ static func _parcel(pen: Pen, color: Color, ground: Color) -> void:
 	pen.box(Rect2(-1.1, -4.2, 2.2, 5.0), 0.2, ground)
 
 
+static func _paw(pen: Pen, at: Vector2, size: float, color: Color) -> void:
+	pen.disc(at + Vector2(0, 1.7) * size, 2.7 * size, color)
+	for side: float in [-1.0, 1.0]:
+		pen.disc(at + Vector2(1.6 * side, 2.6) * size, 1.7 * size, color)
+		pen.disc(at + Vector2(1.5 * side, -3.3) * size, 1.45 * size, color)
+		pen.disc(at + Vector2(4.1 * side, -1.1) * size, 1.35 * size, color)
+
+
 ## Fills shapes with a soft edge into one mesh.
 class Pen:
 	var points := PackedVector3Array()
@@ -315,6 +378,43 @@ class Pen:
 		for ring in Geometry2D.offset_polyline(PackedVector2Array(along), width * 0.5, Geometry2D.JOIN_ROUND, Geometry2D.END_ROUND):
 			if not Geometry2D.is_polygon_clockwise(ring):
 				shape(Array(ring), color)
+
+	## A line laid piece by piece, for one that crosses or touches itself: round at its ends
+	## and where it turns.
+	func stroke(along: Array[Vector2], width: float, color: Color) -> void:
+		for k in along.size() - 1:
+			var way := (along[k + 1] - along[k]).normalized() * width * 0.5
+			var side := way.orthogonal()
+			var ring: Array[Vector2] = []
+			for turn in 5:
+				ring.append(along[k] + side.rotated(-PI * turn / 4.0))
+			for turn in 5:
+				ring.append(along[k + 1] - side.rotated(-PI * turn / 4.0))
+			shape(ring, color)
+
+	## A circle's line, `width` wide.
+	func ring(center: Vector2, radius: float, width: float, color: Color) -> void:
+		var count := clampi(int(radius * 1.5) + 12, 20, 64)
+		var first := points.size()
+		var clear := Color(color, 0.0)
+		for k in count:
+			var out := Vector2.RIGHT.rotated(TAU * k / count)
+			for edge: Array in [[-0.5 * width - SOFT, clear], [-0.5 * width, color], [0.5 * width, color], [0.5 * width + SOFT, clear]]:
+				var at := center + out * (radius + float(edge[0]))
+				points.append(Vector3(at.x, at.y, 0))
+				colors.append(edge[1])
+			var here := first + k * 4
+			var next := first + (k + 1) % count * 4
+			for band in 3:
+				indices.append_array(PackedInt32Array([here + band, next + band, next + band + 1, here + band, next + band + 1, here + band + 1]))
+
+	## A round button's face: a little lighter at its top, as if light fell on it.
+	func face(center: Vector2, radius: float, top: Color, foot: Color) -> void:
+		var from := points.size()
+		disc(center, radius, foot)
+		for k in range(from, points.size()):
+			var up := clampf((center.y - points[k].y) / radius * 0.5 + 0.5, 0.0, 1.0)
+			colors[k] = Color(foot.lerp(top, up), foot.lerp(top, up).a if colors[k].a > 0.0 else 0.0)
 
 	## A shape grown by so much on every side, to stand under it.
 	func outline(ring: Array, by: float, color: Color) -> void:

@@ -13,6 +13,7 @@ const CityShapes := preload("res://core/city_shapes.gd")
 const MeshBatcher := preload("res://core/mesh_batcher.gd")
 const MAIN := MeshBatcher.MAIN
 const FINE := MeshBatcher.FINE
+const SHADE := MeshBatcher.SHADE
 
 const STONE := Color("e6dfd0")
 const GRAVEL := Color("d9c7a0")
@@ -86,13 +87,48 @@ static func _pool(kit: RefCounted, at: Transform3D, size: Vector2) -> void:
 static func _lounger(kit: RefCounted, at: Transform3D) -> void:
 	kit.push(at)
 	_box(kit, Vector3(0.62, 0.06, 1.2), Vector3(0, 0.3, 0.3), WHITE, "paint", FINE)
+	_box(kit, Vector3(0.54, 0.05, 1.1), Vector3(0, 0.345, 0.32), Color("9fd0cc"), "paint", FINE)
 	kit.put(kit.unit("box"), Transform3D(Basis(Vector3.RIGHT, 0.7) * Basis.from_scale(Vector3(0.62, 0.06, 0.75)), Vector3(0, 0.52, -0.55)), WHITE, "paint", FINE)
 	for z: float in [-0.2, 0.75]:
 		_box(kit, Vector3(0.56, 0.28, 0.05), Vector3(0, 0.14, z), IRON, "plastic", FINE)
 	kit.pop()
 
 
+## Somebody has left a towel, a bag and a ball: they are in the water.
+static func _towel(kit: RefCounted, at: Transform3D, own: RandomNumberGenerator) -> void:
+	var color: Color = STRIPES[own.randi() % STRIPES.size()]
+	kit.push(at)
+	_box(kit, Vector3(0.95, 0.03, 1.9), Vector3.ZERO, color, "paint", FINE)
+	for z: float in [-0.62, 0.0, 0.62]:
+		_box(kit, Vector3(0.95, 0.032, 0.16), Vector3(0, 0.001, z), WHITE, "paint", FINE)
+	kit.put(kit.unit("ball"), Transform3D(Basis.from_scale(Vector3(0.34, 0.3, 0.44)), Vector3(-0.75, 0.13, -0.6)), color.darkened(0.35), "paint", FINE)
+	if own.randf() < 0.5:
+		kit.put(kit.unit("ball"), Transform3D(Basis.from_scale(Vector3.ONE * 0.36), Vector3(0.95, 0.17, 0.7)), WHITE if own.randf() < 0.5 else STRIPES[own.randi() % STRIPES.size()], "plastic", FINE)
+	kit.pop()
+
+
+## A ribbon of stone that winds along a promenade `long` long, `swing` to either side of z,
+## from `near` to `far` off the line it follows.
+static func _wave(long: float, z: float, near: float, far: float, swing: float) -> Array:
+	var turns := maxf(1.0, roundf(long / 9.0))
+	var steps := int(turns) * 16
+	var v := PackedVector3Array()
+	for k in steps:
+		var ends: Array[Vector3] = []
+		for at: int in [k, k + 1]:
+			var turn := TAU * turns * at / steps
+			var on := Vector3(long * at / steps, 0.0, z + sin(turn) * swing)
+			var out := Vector3(-cos(turn) * swing * TAU * turns / long, 0, 1).normalized()
+			ends.append_array([on + out * near, on + out * far])
+		v.append_array([ends[0], ends[2], ends[3], ends[0], ends[3], ends[1]])
+	var n := PackedVector3Array()
+	n.resize(v.size())
+	n.fill(Vector3.UP)
+	return [v, n]
+
+
 static func _parasol(kit: RefCounted, at: Transform3D, color: Color) -> void:
+	kit.put(CityShapes.keep(["parasol's shade"], func() -> Array: return CityShapes.extrude(CityShapes.circle(2.7, 8), 0.0, 0.3)), at * _on(Vector3(0, 2.0, 0)), Color.WHITE, "paint", SHADE)
 	kit.put(kit.unit("rod"), at * Transform3D(Basis.from_scale(Vector3(0.06, 2.3, 0.06)), Vector3(0, 1.15, 0)), WHITE, "plastic", FINE)
 	kit.put(CityShapes.keep(["parasol", color], func() -> Array:
 		var sheet := CityShapes.Sheet.new()
@@ -103,6 +139,12 @@ static func _parasol(kit: RefCounted, at: Transform3D, color: Color) -> void:
 			sheet.triangle(Vector3(0, 0.55, 0), a, b, (a + b).normalized() * 0.4 + Vector3.UP, tint)
 			sheet.triangle(Vector3(0, 0.5, 0), a, b, Vector3.DOWN, tint.darkened(0.35))
 		return sheet.shape()), at * _on(Vector3(0, 2.0, 0)), Color.WHITE)
+	# The sand in its shade.
+	kit.put(CityShapes.keep(["sand in the shade"], func() -> Array:
+		var sheet := CityShapes.Sheet.new()
+		for k in 10:
+			sheet.triangle(Vector3.ZERO, Vector3(cos(TAU * k / 10.0) * 1.7, 0, sin(TAU * k / 10.0) * 1.3), Vector3(cos(TAU * (k + 1) / 10.0) * 1.7, 0, sin(TAU * (k + 1) / 10.0) * 1.3), Vector3.UP, Color("c2aa82"))
+		return sheet.shape()), at * _on(Vector3(0.2, 0.06, 0.1)), Color.WHITE, "paint", FINE)
 
 
 ## A way in from the middle of each side.
@@ -115,7 +157,7 @@ static func _paths(kit: RefCounted, q: PackedVector2Array) -> void:
 		var strip := PackedVector2Array([from - side, middle - side, middle + side, from + side])
 		var v := PackedVector3Array()
 		for n: int in [0, 1, 2, 0, 2, 3]:
-			v.append(_flat(strip[n], CityPlan.CURB_HEIGHT + 0.045 + k * 0.002))
+			v.append(_flat(strip[n], CityPlan.CURB_HEIGHT + 0.022 + k * 0.002))
 		var up := PackedVector3Array()
 		up.resize(6)
 		up.fill(Vector3.UP)
@@ -261,12 +303,14 @@ static func _beach(kit: RefCounted, piece: Dictionary) -> void:
 	own.seed = int(piece["own"])
 	var y := CityPlan.CURB_HEIGHT
 	kit.push(piece["at"])
-	# Waves of darker stone down its middle.
-	var count := int(long / 2.6)
-	for k in count:
-		var x := (k + 0.5) * long / count
-		kit.put(CityShapes.keep(["wave stone"], func() -> Array: return CityShapes.extrude(CityShapes.plan(1.3, 4.6, [0.65, 0.65, 0.65, 0.65]), 0.0, 0.01)),
-			Transform3D(Basis(Vector3.UP, 0.45 if k % 2 == 0 else -0.45), Vector3(x, 0.03, deep * 0.5)), Color("c08a74") if k % 2 == 0 else Color("8fa9a4"))
+	# Waves of colored stone run along its middle, slabs lie across it.
+	var swing := deep * 0.13
+	for one: Array in [[-1.5, 0.95, Color("c9907a")], [-0.45, 0.5, WHITE], [0.35, 0.95, Color("84aaa5")]]:
+		kit.put(_wave(long, deep * 0.5, one[0], float(one[0]) + float(one[1]), swing), _on(Vector3(0, 0.024, 0)), one[2])
+	for k in range(1, int(long / 1.8)):
+		kit.flat(Vector2(0.03, deep - 1.6), Vector3(k * 1.8, 0.017, deep * 0.5 + 0.4), Color("bfb096"), FINE)
+	for k in range(1, int(deep / 1.8)):
+		kit.flat(Vector2(long, 0.03), Vector3(long * 0.5, 0.017, k * 1.8), Color("bfb096"), FINE)
 	var open: Array[float] = piece["open"]
 	for k in open.size() + 1:
 		var from := 0.0 if k == 0 else open[k - 1] + 2.2
@@ -280,12 +324,14 @@ static func _beach(kit: RefCounted, piece: Dictionary) -> void:
 	_box(kit, Vector3(long, 1.4, 0.3), Vector3(long * 0.5, -0.71, 0.14), STONE.darkened(0.08))
 	for k in 3:
 		_box(kit, Vector3(3.8, 0.12, 0.5), Vector3(long * 0.5, -0.03 - k * 0.1, -0.2 - k * 0.45), STONE)
+	# (Underfoot they are a slope, as every kerb is: nobody is stopped by them on the way up.)
+	kit.solid(Vector3(3.8, 0.4, 2.46), Vector3(long * 0.5, -0.461, -1.157), Basis(Vector3.RIGHT, -0.219))
+	kit.solid(Vector3(3.8, 0.4, 0.5), Vector3(long * 0.5, -0.2, 0.25))
 	# On the sand.
 	var frame: Transform3D = piece["at"]
 	for row in 2:
 		for k in int(long / 5.2):
-			if own.randf() < 0.42:
-				continue
+			var spare := own.randf() < 0.42
 			var at := Vector3(2.6 + k * 5.2 + own.randf_range(-0.8, 0.8), 0, -7.0 - row * 6.5 + own.randf_range(-1.0, 1.0))
 			var land := _land(kit, frame * at) - y
 			var by_pier := open.any(func(x: float) -> bool: return x != long * 0.5 and absf(x - at.x) < 5.0)
@@ -293,6 +339,10 @@ static func _beach(kit: RefCounted, piece: Dictionary) -> void:
 				continue
 			at.y = land
 			var turn := own.randf_range(-0.3, 0.3)
+			if spare:
+				if own.randf() < 0.6:
+					_towel(kit, _on(at + Vector3(0, 0.02, 0), turn * 4.0), own)
+				continue
 			_parasol(kit, _on(at, turn), STRIPES[own.randi() % STRIPES.size()])
 			for side: float in [-0.95, 0.95]:
 				_lounger(kit, _on(at + Vector3(side, 0, 0.2), turn + PI))

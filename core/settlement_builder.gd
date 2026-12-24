@@ -44,6 +44,7 @@ static func build(net: RefCounted, style: Dictionary, vendors: Array, seed_value
 		var labels := Node3D.new()
 		node.add_child(labels)
 		var batch := MeshBatcher.new()
+		batch.sorts = true
 		var kit := StreetKit.new(batch, collision, labels, rng, style)
 		var center: Vector2 = town["center"]
 		var h: float = town["height"]

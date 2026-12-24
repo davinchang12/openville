@@ -55,6 +55,8 @@ const SHELTERED := 0.12
 var world: Node3D
 ## Every shot fired, for whoever wants to know: by, from, where to.
 signal fired(by: Node3D, muzzle: Vector3, hits: Array[Dictionary])
+## Where a shot is nobody's business (a shooting range): each is asked `(at) -> bool`.
+var free_ground: Array[Callable] = []
 
 var _flashes: Array[MeshInstance3D] = []
 var _flash_left := PackedFloat32Array()
@@ -175,6 +177,9 @@ func _puffer() -> CPUParticles3D:
 	fade.set_color(0, Color(1, 1, 1, 1))
 	fade.set_color(1, Color(1, 1, 1, 0))
 	p.color_ramp = fade
+	# (One at rest would still be drawn, with nothing in it.)
+	p.visible = false
+	p.finished.connect(p.hide)
 	add_child(p)
 	return p
 
@@ -301,6 +306,8 @@ static func _is_down(who: Node3D) -> bool:
 ## Anyone near runs from the noise (Person._on_crime), and when it is yours an officer who
 ## hears it comes to look.
 func _noise_of(by: Node3D, where: Vector3, muffled := false) -> void:
+	if may_shoot(where):
+		return
 	var id := by.get_instance_id()
 	if _now - float(_noise.get(id, -SAME_NOISE)) < SAME_NOISE:
 		return
@@ -308,6 +315,10 @@ func _noise_of(by: Node3D, where: Vector3, muffled := false) -> void:
 		_noise.clear()  # (long forgotten, most of them)
 	_noise[id] = _now
 	GameState.report_crime("muffled" if muffled else "gunfire", where, by)
+
+
+func may_shoot(where: Vector3) -> bool:
+	return free_ground.any(func(there: Callable) -> bool: return there.call(where))
 
 
 # --- A blast -----------------------------------------------------------------------------
@@ -323,7 +334,7 @@ func blast(where: Vector3, radius: float, harm: float, by: Node3D, loud := true)
 	var spilt := get_tree().get_first_node_in_group("fuel_trail")
 	if spilt:
 		spilt.light(where, radius * 0.6)
-	var people: Array = Nearby.around(&"npc", where, radius)
+	var people: Array = Nearby.around(&"npc", where, radius) + Nearby.around(&"animal", where, radius)
 	if world.player.vehicle == null:
 		people.append(world.player)
 	var killed := false
@@ -415,6 +426,7 @@ func puff(surface: StringName, where: Vector3, normal: Vector3, larger := 1.0) -
 	p.initial_velocity_max = look[3] * sqrt(larger)
 	p.gravity = Vector3(0, look[4], 0)
 	p.lifetime = look[5] * sqrt(larger)
+	p.visible = true
 	p.restart()
 	p.emitting = true
 

@@ -1,0 +1,26 @@
+{
+	"id": "bayport.banyan_scooters",
+	"name": {"en": "Banyan Scooter Cup", "id": "Piala Skuter Banyan"},
+	"about": {"en": "Everyone on the same scooter: it is all in the corners.", "id": "Semua memakai skuter yang sama: penentunya di tikungan."},
+	"order": 4,
+	"hours": [9, 21],
+	"fee": 40,
+	"prize": 350,
+	"only": true,
+	"lends": "base.scooter",
+	"laps": 1,
+	"loop": true,
+	"start": {"node": [-9, 0], "road": true},
+	"legs": [
+		{"by": "motorbike", "way": "streets", "through": [{"node": [-9, 0]}, {"node": [-9, 4]}, {"node": [-11, 4]}, {"node": [-11, 8]}, {"node": [-7, 8]}, {"node": [-7, 5]}, {"node": [-5, 5]}, {"node": [-5, 0]}]}
+	],
+	"rivals": [
+		{"name": "Junie", "nerve": 0.95, "look": {"shirt": "wall_salmon", "pants": "navy", "skin": "skin_medium"}, "paint": "wall_mint"},
+		{"name": "Wren", "nerve": 0.92, "look": {"shirt": "wall_sky", "pants": "denim", "skin": "skin_light"}, "paint": "white"},
+		{"name": "Marisol", "nerve": 0.88, "look": {"shirt": "wall_pink", "pants": "white", "skin": "skin_tan"}, "paint": "red"},
+		{"name": "Bao", "nerve": 0.85, "look": {"shirt": "navy", "pants": "dark", "skin": "skin_tan"}, "paint": "navy"},
+		{"name": "Tobin", "nerve": 0.8, "look": {"shirt": "wall_mint", "pants": "denim", "skin": "skin_medium"}, "paint": "mustard"}
+	],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

@@ -407,11 +407,12 @@ static func _smooth_triangle(sheet: Sheet, a: Vector3, b: Vector3, d: Vector3, n
 # --- Plants --------------------------------------------------------------------------------
 
 ## The crown of a tree 1 across: lumps round a middle, lit as one mass (each normal leans
-## toward straight out of the middle) and darker underneath and between the lumps.
-static func crown(seed_value: int, dark: Color, light: Color) -> Array:
+## toward straight out of the middle) and darker underneath and between the lumps. Close by,
+## `leaves` stand out of the same crown all round, so that its edge is a tree's.
+static func crown(seed_value: int, dark: Color, light: Color, leaves := false) -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
-	var unit := ball(8, 5)
+	var unit := ball(6, 4)
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
 	var c := PackedColorArray()
@@ -423,6 +424,9 @@ static func crown(seed_value: int, dark: Color, light: Color) -> Array:
 	for k in 2:
 		var size := rng.randf_range(0.38, 0.46)
 		lumps.append(Transform3D(Basis.from_scale(Vector3(size, size * 0.8, size)), Vector3(rng.randf_range(-0.14, 0.14), 0.2, rng.randf_range(-0.14, 0.14))))
+	if leaves:
+		_leaves([v, n, c], lumps, rng, dark, light)
+		return [v, n, c]
 	for lump in lumps:
 		var tone := rng.randf_range(-0.12, 0.12)
 		for i in unit[0].size():
@@ -430,8 +434,43 @@ static func crown(seed_value: int, dark: Color, light: Color) -> Array:
 			var out: Vector3 = unit[1][i]
 			v.append(p)
 			n.append((out + (p + Vector3(0, 0.15, 0)).normalized() * 0.9).normalized())
-			c.append(dark.lerp(light, clampf(0.45 + p.y * 1.3 + out.y * 0.3 + tone, 0.0, 1.0)))
+			c.append(dark.lerp(light, clampf(0.4 + p.y * 1.4 + out.y * 0.35 + tone, 0.0, 1.0)))
 	return [v, n, c]
+
+
+const SPRAYS := 60
+
+static func _leaves(to: Array, lumps: Array[Transform3D], rng: RandomNumberGenerator, dark: Color, light: Color) -> void:
+	for k in SPRAYS:
+		var lump := lumps[1 + k % (lumps.size() - 1)]
+		var turn := rng.randf() * TAU
+		var up := rng.randf_range(-0.55, 1.0)
+		var way := Vector3(cos(turn) * sqrt(1.0 - up * up), up, sin(turn) * sqrt(1.0 - up * up))
+		# (Out of the crown, not into the lump beside it.)
+		way = (way + (lump.origin * Vector3(1, 0.4, 1)).normalized() * 0.8).normalized()
+		var foot := lump * (way * 0.44)
+		var tone := clampf(0.55 + foot.y * 1.4 + rng.randf_range(-0.25, 0.3), 0.0, 1.0)
+		spray(to, foot, (way + Vector3(0, 0.25, 0)).normalized(), rng.randf_range(0.045, 0.08), rng.randf() * TAU, dark.lerp(light, tone), light)
+
+
+## A spray of leaves out of a crown along `way`, `long` long and turned by `turn`: two leaves
+## crossing, each folded along its middle. `to`: [vertices, normals, colors].
+static func spray(to: Array, foot: Vector3, way: Vector3, long: float, turn: float, color: Color, tip: Color) -> void:
+	var side := way.cross(Vector3.UP if absf(way.y) < 0.9 else Vector3.RIGHT).normalized().rotated(way, turn)
+	for k in 2:
+		var across := side.rotated(way, PI * 0.5 * k) * long * 0.42
+		var end := foot + way * long
+		var waist := foot + way * long * 0.45
+		for half: float in [-1.0, 1.0]:
+			var edge := waist + across * half
+			var out := (end - foot).cross(edge - foot).normalized()
+			var over := out.y < 0.0
+			to[0].append_array([foot, end, edge] if over else [foot, edge, end])
+			# (Lit as part of the crown rather than as a leaf by itself.)
+			var facing := (way + (-out if over else out) * 0.5 + Vector3(0, 0.35, 0)).normalized()
+			to[1].append_array([facing, facing, facing])
+			var ends := [color.darkened(0.15), color, color.lerp(tip, 0.5)]
+			to[2].append_array([ends[0], ends[2], ends[1]] if over else ends)
 
 
 ## Leaves climbing a wall behind them (at z = 0), one wide and one high from the ground up:
@@ -482,26 +521,24 @@ static func ivy(seed_value: int, dark: Color, light: Color) -> Array:
 
 
 ## A palm's head of arching fronds round the origin, each a rib of leaflets. Seen from both
-## sides (the foliage material has no back).
-static func fronds(seed_value: int, dark: Color, light: Color) -> Array:
-	const COUNT := 13
-	const LEAFLETS := 9
+## sides (the foliage material has no back). Fewer of either will do for its shade.
+static func fronds(seed_value: int, dark: Color, light: Color, count := 13, leaflets := 9) -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var sheet := Sheet.new()
-	for f in COUNT:
+	for f in count:
 		var angle := TAU * (f * 0.382 + rng.randf_range(-0.03, 0.03))
 		var out := Vector3(cos(angle), 0, sin(angle))
 		var side := Vector3(-out.z, 0, out.x)
 		# The young ones stand up in the middle, the old ones hang.
-		var age := float(f) / (COUNT - 1)
+		var age := float(f) / (count - 1)
 		var length := lerpf(2.1, 2.9, age) * rng.randf_range(0.9, 1.1)
 		var rise := lerpf(1.7, 0.45, age)
 		var fall := lerpf(1.5, 2.3, age)
 		var rib := func(t: float) -> Vector3: return out * length * sin(t * 1.25) / sin(1.25) + Vector3(0, rise * t - fall * t * t, 0)
-		for k in LEAFLETS:
-			var t0 := float(k) / LEAFLETS
-			var t1 := float(k + 1.25) / LEAFLETS
+		for k in leaflets:
+			var t0 := float(k) / leaflets
+			var t1 := float(k + 1.25) / leaflets
 			var a: Vector3 = rib.call(t0)
 			var b: Vector3 = rib.call(minf(t1, 1.0))
 			var reach := 0.62 * pow(sin(PI * clampf(0.16 + 0.8 * t0, 0.0, 1.0)), 0.8)

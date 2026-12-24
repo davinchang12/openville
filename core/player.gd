@@ -729,7 +729,7 @@ func punch() -> Node3D:
 	var forward := Vector3(0, 0, -1).rotated(Vector3.UP, facing())
 	var target: Node3D = brawl.struck_at(reach) if brawl else null
 	var best := reach if target == null else 0.0
-	for npc in Nearby.around(&"npc", global_position, reach):
+	for npc in Nearby.around(&"npc", global_position, reach) + Nearby.around(&"animal", global_position, reach):
 		var to: Vector3 = npc.global_position - global_position
 		to.y = 0.0
 		var distance := to.length()

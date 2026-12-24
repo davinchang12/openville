@@ -299,6 +299,8 @@ func _update_engine_sound(max_speed: float) -> void:
 
 ## What a practised driver gets out of the same tyres (core/skills.gd).
 var skill := 1.0
+## In the wind shadow of whoever is in front, more than 1 (core/races.gd).
+var draft := 1.0
 
 
 ## 1 on a dry road, less in the wet (see Weather.grip()), a little more in good hands.
@@ -642,7 +644,7 @@ func _controls() -> Vector3:
 func _step(delta: float) -> void:
 	if _rescue_if_fallen():
 		return
-	var max_speed: float = fittings.top_speed
+	var max_speed: float = fittings.top_speed * draft
 	var acceleration: float = fittings.pull
 	var road := _road_grip()
 	var braking: float = fittings.braking * road
@@ -1208,7 +1210,7 @@ func _run_into(was_at: Transform3D, delta: float) -> void:
 	var to_before := Transform3D()
 	var to_now := Transform3D()
 	var near := _reach_radius * _reach_radius
-	var people := Nearby.around(&"npc", here, _reach_radius)
+	var people := Nearby.around(&"npc", here, _reach_radius) + Nearby.around(&"animal", here, _reach_radius)
 	var player := get_tree().get_first_node_in_group("player")
 	if player and player.get("vehicle") == null:
 		people.append(player)
@@ -1230,7 +1232,10 @@ func _run_into(was_at: Transform3D, delta: float) -> void:
 		person.struck(blow, driver)
 		if Injury.hit(closing) <= 0.0:
 			continue  # a nudge at walking pace: they get out of the way, and that is all
-		if driver:
+		var animal := person.is_in_group("animal")
+		if animal and not person.heavy():
+			continue
+		if driver and not animal:
 			GameState.report_crime("run_over_cop" if person.is_in_group("police") else "run_over", at, driver)
 		speed *= PERSON_SLOWS
 		take_damage(Injury.hit(closing) * PERSON_DENT / float(def.get("toughness", 1.0)))

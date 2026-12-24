@@ -52,7 +52,7 @@ var _respawn_timer := 0.0
 var compliance := 1.0
 var signal_time := 0.0
 var _lamps: Dictionary = {}  # "z_red" -> StandardMaterial3D
-var _lit := PackedFloat32Array()  # which of the lamps of core/signal.gdshader are on
+var _lit := PackedFloat32Array()  # which of the lamps of core/built.gdshader are on
 
 
 func setup(region: Dictionary, p_lanes: RefCounted) -> void:
@@ -145,7 +145,7 @@ func _update_lamps() -> void:
 				lit.append(1.0 if state == color else 0.0)
 		if lit != _lit:
 			_lit = lit
-			Materials.signal_material().set_shader_parameter("lit", lit)
+			Materials.built_material().set_shader_parameter("lit", lit)
 		return
 	for axis in ["x", "z"]:
 		var state := signal_for(axis)

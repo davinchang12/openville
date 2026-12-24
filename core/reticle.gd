@@ -63,7 +63,7 @@ func on_fired(by: Node3D, _muzzle: Vector3, hits: Array[Dictionary]) -> void:
 	if by != gunplay.player:
 		return
 	for hit in hits:
-		var someone: bool = is_instance_valid(hit["who"]) and hit["who"].is_in_group("npc")
+		var someone: bool = is_instance_valid(hit["who"]) and (hit["who"].is_in_group("npc") or hit["who"].is_in_group("animal"))
 		if someone or hit.get("found", false):
 			_down = (_down and _hit > 0.0) or hit.get("fell", false) or (someone and hit["who"].get("state") == "down")
 			_hit = DOWN_SECONDS if _down else HIT_SECONDS

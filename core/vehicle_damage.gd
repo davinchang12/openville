@@ -118,22 +118,23 @@ static func _swell() -> Curve:
 	return _swell_curve
 
 
-static var _puff: GradientTexture2D
+static var _puff: Texture2D
 
 
-## A soft round puff for smoke and flames (not hard squares).
-static func _puff_texture() -> GradientTexture2D:
+## A soft puff with a ragged edge, for smoke, dust and flames.
+static func _puff_texture() -> Texture2D:
 	if _puff == null:
-		var g := Gradient.new()
-		g.set_color(0, Color(1, 1, 1, 1))
-		g.set_color(1, Color(1, 1, 1, 0))
-		_puff = GradientTexture2D.new()
-		_puff.gradient = g
-		_puff.fill = GradientTexture2D.FILL_RADIAL
-		_puff.fill_from = Vector2(0.5, 0.5)
-		_puff.fill_to = Vector2(1.0, 0.5)
-		_puff.width = 64
-		_puff.height = 64
+		var lumps := FastNoiseLite.new()
+		lumps.seed = 4
+		lumps.frequency = 0.11
+		var image := Image.create(32, 32, false, Image.FORMAT_LA8)
+		for y in 32:
+			for x in 32:
+				var off := Vector2(x - 15.5, y - 15.5).length() / 15.5
+				var ragged := lumps.get_noise_2d(x, y)
+				image.set_pixel(x, y, Color(0.9 + ragged * 0.2, 0.0, 0.0, smoothstep(1.0, 0.1, off * (1.0 - ragged * 0.35) + maxf(off - 0.8, 0.0))))
+		image.generate_mipmaps()
+		_puff = ImageTexture.create_from_image(image)
 	return _puff
 
 

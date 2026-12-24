@@ -28,7 +28,7 @@ const FULL := 200.0
 const YOU := 0.6
 const RIM := 3.0
 ## The city's landmarks that have a sign, by their role.
-const LANDMARKS := {"police_station": &"police", "hospital": &"hospital", "bank": &"bank", "garage": &"garage", "dealer": &"dealer", "paint_shop": &"paint", "helipad": &"helipad", "airfield": &"airfield", "sea_lab": &"sea", "dive_shop": &"sea"}
+const LANDMARKS := {"police_station": &"police", "hospital": &"hospital", "bank": &"bank", "garage": &"garage", "dealer": &"dealer", "paint_shop": &"paint", "helipad": &"helipad", "ranger": &"ranger", "airfield": &"airfield", "sea_lab": &"sea", "dive_shop": &"sea"}
 ## How far apart two signs stand (px at size 1).
 const SIGN_ROOM := 19.0
 ## How often the signs are looked for (s).
@@ -50,7 +50,7 @@ var world: Node
 var map_texture: Texture2D
 var map_rect := Rect2()
 ## Everything drawn on the land (MapSheet.drawing), for each sheet laid out.
-var drawing: ArrayMesh
+var drawing: Array[ArrayMesh]
 ## Roads outside the city: [{line: PackedVector2Array}].
 var _roads: Array[Dictionary] = []
 ## Town and village buildings: [{center: Vector2, radius, corners}].
@@ -262,7 +262,7 @@ func signs() -> Array[Dictionary]:
 		out.append({"sign": &"person" if target.is_in_group("npc") else &"goal", "at": target.global_position, "pin": &"goal_far"})
 	for event in get_tree().get_nodes_in_group("event_mark"):  # (core/random_events.gd)
 		out.append({"sign": StringName("event_" + String(event.get_meta(&"mark"))), "at": event.global_position, "pin": &""})
-	for name_: String in ["missions", "businesses"]:  # (who has work for you, and what is yours)
+	for name_: String in ["missions", "races", "pastimes", "shooting_range", "stunt_jumps", "businesses"]:  # (who has work for you, where there is something on, and what is yours)
 		if world.systems.has(name_):
 			out.append_array(world.systems[name_].signs())
 	if world.route.waypoint != Vector3.INF:

@@ -1,0 +1,11 @@
+{
+	"id": "bayport.marina_slip",
+	"order": 5,
+	"name": {"en": "Marina Slip", "id": "Luncuran Marina"},
+	"at": {"shore": [1, 13], "along": 0.5, "turn": 90},
+	"size": [4.2, 8, 1.8],
+	"needs": 10,
+	"reward": {"money": 900},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

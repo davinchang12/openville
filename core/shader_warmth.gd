@@ -14,6 +14,7 @@ const VehicleDamage := preload("res://core/vehicle_damage.gd")
 const GroundFire := preload("res://core/ground_fire.gd")
 const Helicopter := preload("res://core/helicopter.gd")
 const Spotter := preload("res://core/spotter.gd")
+const AnimalBody := preload("res://core/animal_body.gd")
 const Canopy := preload("res://core/canopy.gd")
 
 ## How far in front of the camera (m), how far apart the four ways, and how big a thing is.
@@ -165,15 +166,15 @@ static func _looks(world: Node) -> Array[Array]:
 ## What the blocks of a city are drawn with (core/city_block.gd, core/city_far.gd): hardly
 ## any of them stands yet when the title opens.
 static func _of_a_city() -> Array[Material]:
-	var out: Array[Material] = [Materials.face_material(), Materials.face_material(true), Materials.signal_material(), Materials.street_material()]
+	var out: Array[Material] = [Materials.built_material(), Materials.far_material(), Materials.street_material(), Materials.shade_material()]
 	for kind: String in Materials.SURFACES.keys() + Materials.GLOWING + ["lacquer", "metal", "asphalt"]:
 		out.append(Materials.kind_material(kind))
 	return out
 
 
 ## What nothing in the world looks like until something happens: a skid, spilt fuel, a car
-## that smokes, burns and burns out, a helicopter and its beam, a parachute, a room one walks
-## into, all there is under water.
+## that smokes, burns and burns out, a helicopter and its beam, a parachute, an animal
+## and its tracks, a room one walks into, all there is under water.
 static func _later(world: Node) -> Array[Material]:
 	var tree := world.get_tree()
 	var trail := FuelTrail.of(tree)
@@ -183,7 +184,8 @@ static func _later(world: Node) -> Array[Material]:
 	Spotter._cone_of_light()
 	var out: Array[Material] = [SkidMarks.of(tree).multimesh.mesh.material, trail._puddles.multimesh.mesh.material, trail._fire.multimesh.mesh.material,
 		VehicleDamage._charred(), damage._particles(Color.WHITE, 1, 1.0, 1.0, 1.0).mesh.material,
-		fire._cloud(1, 1.0, Vector2.ONE, 1.0, true).mesh.material, Helicopter._blur(), Spotter._beam_material, canopy.material_override]
+		fire._cloud(1, 1.0, Vector2.ONE, 1.0, true).mesh.material, Helicopter._blur(), Spotter._beam_material, canopy.material_override,
+		AnimalBody.material(Content.kinds("animals")["base.dog"], 0), world.systems["hunting"].signs.look()]
 	damage.free()
 	fire.free()
 	canopy.free()

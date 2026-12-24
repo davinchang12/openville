@@ -204,6 +204,7 @@ func _by_the_pad() -> void:
 	await _tap_pad(JOY_BUTTON_DPAD_DOWN)
 	await _tap_pad(JOY_BUTTON_DPAD_DOWN)
 	await _tap_pad(JOY_BUTTON_DPAD_DOWN)
+	await _tap_pad(JOY_BUTTON_DPAD_DOWN)
 	await _tap_pad(JOY_BUTTON_A)
 	var settings: String = _menu.page()
 	await _tap_pad(JOY_BUTTON_RIGHT_SHOULDER)

@@ -108,6 +108,9 @@ func _ground() -> float:
 ## `called`: a sound made to be heard, not just steps.
 func tell(where: Vector3, far: float, called := false) -> int:
 	var heard := 0
+	var wildlife: Node = _world.systems.get("wildlife")
+	if wildlife and called:
+		wildlife.heard(where, far)
 	for someone: Node3D in Nearby.around(&"npc", where, far):
 		if not someone.has_method("hear") or someone.global_position.distance_to(where) > far:
 			continue

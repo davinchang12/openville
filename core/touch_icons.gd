@@ -2,6 +2,8 @@ extends RefCounted
 ## The signs on the touch buttons, drawn as strokes with round ends so they stay sharp at
 ## any size. Each is a list of strokes in a square from -1 to 1 (y down); see SIGNS.
 
+const MapIcons := preload("res://core/map_icons.gd")
+
 const WIDTH := 0.17
 
 ## [points] is a stroke; {c, r, from, to} an arc (degrees, 0 to the right, clockwise);
@@ -56,21 +58,23 @@ const SIGNS := {
 }
 
 
-static func draw(on: CanvasItem, what: String, center: Vector2, scale: float, color: Color) -> void:
+## Adds a sign to what `pen` (core/map_icons.gd) is drawing.
+static func lay(pen: MapIcons.Pen, what: String, center: Vector2, scale: float, color: Color) -> void:
 	var width := WIDTH * scale
 	for part in SIGNS.get(what, [{"c": [0.0, 0.0], "r": 0.3}]):  # (a dot, until it is drawn)
-		var points := PackedVector2Array()
+		var points: Array[Vector2] = []
 		if part is Array:
 			for p: Array in part:
 				points.append(center + Vector2(p[0], p[1]) * scale)
 		else:
 			var middle: Vector2 = center + Vector2(part["c"][0], part["c"][1]) * scale
 			if not part.has("from"):
-				on.draw_circle(middle, part["r"] * scale, color, true, -1.0, true)
+				pen.disc(middle, part["r"] * scale, color)
 				continue
-			for k in 25:
-				var angle := deg_to_rad(lerpf(part["from"], part["to"], k / 24.0))
+			if part["to"] - part["from"] >= 360:
+				pen.ring(middle, part["r"] * scale, width, color)
+				continue
+			for k in 17:
+				var angle := deg_to_rad(lerpf(part["from"], part["to"], k / 16.0))
 				points.append(middle + Vector2(cos(angle), sin(angle)) * part["r"] * scale)
-		on.draw_polyline(points, color, width, true)
-		for p in [points[0], points[-1]]:
-			on.draw_circle(p, width * 0.5, color, true, -1.0, true)
+		pen.stroke(points, width, color)
