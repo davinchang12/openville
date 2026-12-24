@@ -328,22 +328,7 @@
         1.38
        ],
        [
-        2.45,
-        2.3
-       ]
-      ],
-      "color": "silver",
-      "material": "metal"
-     },
-     {
-      "from": "side",
-      "shape": [
-       [
-        2.6,
-        1.38
-       ],
-       [
-        3.35,
+        3.3,
         2.3
        ]
       ],
@@ -411,21 +396,6 @@
       "material": "light",
       "mirror": true,
       "role": "tail_lamp"
-     },
-     {
-      "from": "back",
-      "shape": [
-       [
-        -1.16,
-        0.54
-       ],
-       [
-        1.16,
-        0.68
-       ]
-      ],
-      "color": "yellow",
-      "material": "carpaint"
      }
     ]
    },
