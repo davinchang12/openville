@@ -209,6 +209,7 @@ func _on_the_swell(main: Node) -> void:
 	for i in kinds.size():
 		boats.append(_launch(main, kinds[i], at + Vector3(0, 0, -16.0 * i), 1.1))  # (bows on to it)
 	var most := {}
+	var pitch := {}
 	for boat in boats:
 		most[boat] = Vector3.ZERO
 	for step in 900:
@@ -217,6 +218,7 @@ func _on_the_swell(main: Node) -> void:
 			continue
 		for boat in boats:
 			most[boat] = (most[boat] as Vector3).max((boat.riding as Vector3).abs())
+			pitch[boat] = float(pitch.get(boat, 0.0)) + absf(boat.riding.y) / 700.0
 	var said: Array[String] = []
 	var within := true
 	for boat in boats:
@@ -224,7 +226,8 @@ func _on_the_swell(main: Node) -> void:
 		said.append("%s %.2f m %.0f and %.0f deg" % [boat.vehicle_id.get_slice(".", 1), up.x, rad_to_deg(up.y), rad_to_deg(up.z)])
 		within = within and up.x > 0.05 and up.x < 1.3 and up.y > 0.004 and up.y < 0.35 and up.z > 0.004 and up.z < 0.4
 	_t.check(within, "every hull heaves, pitches and rolls on the swell, and none too far (%s)" % ", ".join(said))
-	_t.check(most[boats[0]].y > most[boats[2]].y * 1.3, "a dinghy pitches more than a trawler (%.1f and %.1f deg)" % [rad_to_deg(most[boats[0]].y), rad_to_deg(most[boats[2]].y)])
+	# (All along, not at the worst of it: one wave that the trawler met end on would decide it.)
+	_t.check(pitch[boats[0]] > pitch[boats[2]] * 1.2, "a dinghy pitches more than a trawler (%.2f and %.2f deg, at most %.1f and %.1f)" % [rad_to_deg(pitch[boats[0]]), rad_to_deg(pitch[boats[2]]), rad_to_deg(most[boats[0]].y), rad_to_deg(most[boats[2]].y)])
 	_t.check(absf(boats[0].global_position.y - main.water.level) < 0.3, "its body stays at the level of the sea")
 	for boat in boats:
 		boat.queue_free()

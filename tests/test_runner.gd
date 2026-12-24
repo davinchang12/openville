@@ -4183,17 +4183,13 @@ func _run() -> void:
 	jobs.accept(0)
 	check(not jobs.active.is_empty() and jobs.parcel_node() != null and jobs.dropoff_node() != null, "accepting a job puts a parcel and a drop-off in the city")
 	var job_parcel: Node3D = jobs.parcel_node()
-	player.global_position = job_parcel.global_position + Vector3(-1.0, 0, 0)
-	player.update_focus()
-	player.focus.interact(player)
+	_pick_up(job_parcel)
 	check(GameState.carrying_job, "the player picks up the job parcel")
 	player.drop_carried()
 	await frames(2)
 	check(not jobs.active.is_empty() and jobs.parcel_node() != null, "putting the job parcel down keeps the job going")
-	player.global_position = jobs.parcel_node().global_position + Vector3(-0.8, 0, 0)
-	player.update_focus()
-	player.focus.interact(player)
-	check(GameState.carrying_job, "and picking it up again still counts")
+	var used := _pick_up(jobs.parcel_node())
+	check(GameState.carrying_job, "and picking it up again still counts (%s)" % used)
 	money_before = GameState.money
 	var region_drop := _first_item("base.delivery_point")
 	player.global_position = region_drop.global_position + Vector3(-1.0, 0, 0)
@@ -4206,9 +4202,7 @@ func _run() -> void:
 	# The out-of-town run, start to finish.
 	jobs.accept(3)
 	var far_job: Dictionary = jobs.active
-	player.global_position = jobs.parcel_node().global_position + Vector3(-1.0, 0, 0)
-	player.update_focus()
-	player.focus.interact(player)
+	_pick_up(jobs.parcel_node())
 	money_before = GameState.money
 	var far_drop: Vector3 = jobs.dropoff_node().global_position
 	_main.terrain.build_near_now(far_drop)
@@ -6453,9 +6447,7 @@ func _run() -> void:
 	jobs.refresh_offers()
 	jobs.accept(0)
 	var saved_job: Dictionary = jobs.active.duplicate()
-	player.global_position = jobs.parcel_node().global_position + Vector3(-1.0, 0, 0)
-	player.update_focus()
-	player.focus.interact(player)
+	_pick_up(jobs.parcel_node())
 	check(_main.save_game(), "game saved mid-job, parcel in hand")
 	jobs.cancel()
 	check(_main.load_game(), "game loaded")
@@ -6691,6 +6683,18 @@ func _finish() -> void:
 	else:
 		printerr("%d TEST(S) FAILED" % _failures)
 	get_tree().quit(1 if _failures > 0 else 0)
+
+
+## You use what lies there, standing over it: from a step away something else may be nearer
+## (a scooter somebody left beside the parcel). The name of what was used.
+func _pick_up(what: Node3D) -> String:
+	var player: CharacterBody3D = _main.player
+	player.global_position = what.global_position + Vector3(-0.1, 0, 0)
+	player.update_focus()
+	var name_ := String(player.focus.name) if player.focus else "nothing"
+	if player.focus:
+		player.focus.interact(player)
+	return name_
 
 
 func _first_item(item_id: String, spawned_only := false) -> Node3D:
