@@ -11,8 +11,6 @@ const Spotter := preload("res://core/spotter.gd")
 const Around := preload("res://core/around.gd")
 const Wanted := preload("res://core/wanted.gd")
 const Lanes := preload("res://core/lanes.gd")
-## How many times as fast as the clock the long waits go (each step is still 1/60 s).
-const QUICK := 5
 
 var t: Node
 var main: Node
@@ -35,6 +33,7 @@ func run(p_t: Node) -> void:
 	_nobody_about()
 	car = main.spawn_vehicle("base.hatchback", player.global_position + Vector3(0, 0.3, 0), 0.0, "test:chase")
 	car.set_meta(&"plated", true)
+	t.quickly()
 	await _what_is_sent()
 	await _roadblocks()
 	await _boxed_in()
@@ -45,19 +44,10 @@ func run(p_t: Node) -> void:
 	await _out_of_town()
 	await _by_sea()
 	await _five_stars()
-	_quickly(true)
 	await _lost_on_foot()
 	await _lost_across_country()
 	await _lost_under_the_trees()
 	await _lost_in_another_shirt()
-	_quickly(false)
-
-
-## The waits go faster than the clock; every step of the physics is as long as ever.
-func _quickly(on: bool) -> void:
-	Engine.time_scale = float(QUICK) if on else 1.0
-	Engine.physics_ticks_per_second = 60 * (QUICK if on else 1)
-	Engine.max_physics_steps_per_frame = 8 * (QUICK if on else 1)
 
 
 func _nobody_about() -> void:
@@ -210,7 +200,7 @@ func _what_is_sent() -> void:
 func _roadblocks() -> void:
 	var lanes: RefCounted = main.lanes
 	var street: int = lanes.between(lanes.corner(1, 1), lanes.corner(2, 1))
-	for place: Array in [["a road", _road(), 300.0, 150.0], ["a street", street, 3.0, 76.0]]:
+	for place: Array in [["a road", _road(), 300.0, 150.0], ["a street", street, 3.0, 55.0]]:
 		var from: Vector3 = lanes.point_at(place[1], place[2])
 		var way := _heading(place[1], place[2])
 		await _afresh(from, _yaw(way))
@@ -445,7 +435,6 @@ func _flies_after_you() -> void:
 	_wanted_for(3)
 	var one: Node3D = response.send_helicopter()
 	var set_out := _flat(one.global_position, from)
-	_quickly(true)
 	var here := INF
 	var lowest := INF
 	var most := 0.0
@@ -471,7 +460,6 @@ func _flies_after_you() -> void:
 		left = one.pilot.gone()
 		if left:
 			break
-	_quickly(false)
 	t.check(left and not one.wrecked, "its time on station over, it flies off out of sight (%.0f m off)" % _flat(one.global_position, car.global_position))
 	main.day_night.set_time(hour)
 
@@ -546,14 +534,12 @@ func _by_sea() -> void:
 	var police: Node3D = response.boat
 	var from := _flat(police.global_position, out) if police else 0.0
 	var nearest := INF
-	_quickly(true)
 	for step in 60 * 45:
 		if wanted.stars == 0 or police == null:
 			break
 		wanted.unseen_time = 0.0
 		nearest = minf(nearest, _flat(police.global_position, boat.global_position))
 		await t.frames(1)
-	_quickly(false)
 	t.check(police != null and from > 100.0 and nearest < 12.0 and wanted.stars == 0 and player.vehicle == null, "at sea a patrol boat comes from %.0f m off, lies alongside (%.0f m), and arrests you if you wait for it (%d stars left)" % [from, nearest, wanted.stars])
 
 

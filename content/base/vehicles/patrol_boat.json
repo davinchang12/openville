@@ -70,8 +70,8 @@
 					[-0.75, 0.3, 0.24, 2.12, 2.18], [-0.6, 0.72, 0.66, 2.1, 2.24], [0.4, 0.82, 0.76, 2.1, 2.3], [1.7, 0.82, 0.76, 2.1, 2.28],
 					[1.85, 0.7, 0.64, 2.12, 2.24]
 				]},
-			{"type": "cylinder", "size": [0.06, 1.5, 0.06], "color": "chrome", "material": "metal", "offset": [0.68, 1.4, -0.42], "rot": [-10, 0, 0], "mirror": true},
-			{"type": "cylinder", "size": [0.06, 1.5, 0.06], "color": "chrome", "material": "metal", "offset": [0.7, 1.4, 1.62], "mirror": true},
+			{"type": "box", "size": [0.05, 1.5, 0.05], "color": "chrome", "material": "metal", "offset": [0.68, 1.4, -0.42], "rot": [-10, 0, 0], "mirror": true},
+			{"type": "box", "size": [0.05, 1.5, 0.05], "color": "chrome", "material": "metal", "offset": [0.7, 1.4, 1.62], "mirror": true},
 			{"type": "rounded", "size": [0.5, 0.14, 0.26], "radius": 0.05, "color": "red", "material": "light", "offset": [-0.28, 2.38, 0.5]},
 			{"type": "rounded", "size": [0.5, 0.14, 0.26], "radius": 0.05, "color": "blue", "material": "light", "offset": [0.28, 2.38, 0.5]}
 		]

@@ -24,9 +24,10 @@ func run(p_t: Node) -> void:
 	for one in t.get_tree().get_nodes_in_group("on_wheels"):
 		one.traffic.retire(one)
 	for one in t.get_tree().get_nodes_in_group("npc"):
-		if not one.posted():
+		if not one.posted() and one.role != &"guard":
 			one.free()
 	GameState.subtitle.connect(_on_said)
+	t.quickly()
 	_yards()
 	await _paint_shop()
 	await _warned_off()

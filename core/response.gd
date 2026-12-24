@@ -122,11 +122,12 @@ func send_car(kind: String) -> Node3D:
 func _car_near(id: String, near: Vector3, from: Vector2, kind: String, only := -1) -> Node3D:
 	var lanes: RefCounted = world.lanes
 	for attempt in 40:
-		var lane := _rng.randi_range(0, lanes.from.size() - 1)
+		# (Anywhere in that ring, and from there to the lane that is nearest.)
+		var some := near + Vector3.RIGHT.rotated(Vector3.UP, _rng.randf_range(0.0, TAU)) * _rng.randf_range(from.x, from.y)
+		var lane: int = lanes.nearest_lane(some)
 		if (only >= 0 and lanes.kinds[lane] != only) or lanes.leads_out(lane) or lanes.lengths[lane] < 12.0:
 			continue
-		var along := _rng.randf_range(4.0, lanes.lengths[lane] - 6.0)
-		var at: Vector3 = lanes.point_at(lane, along)
+		var at: Vector3 = lanes.point_at(lane, clampf(lanes.along(lane, some), 4.0, lanes.lengths[lane] - 6.0))
 		var gap := Vector2(at.x - near.x, at.z - near.z).length()
 		if gap < from.x or gap > from.y or Around.in_view(world, at + Vector3.UP, 160.0) or _taken(at):
 			continue

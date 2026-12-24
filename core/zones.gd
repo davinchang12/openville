@@ -70,7 +70,7 @@ func at(place: Vector3) -> Dictionary:
 
 func _process(delta: float) -> void:
 	for zone in zones:
-		if _on_guard(zone["guard"]) and zone["guard"]._body.pose != "stand":
+		if _on_guard(zone) and zone["guard"]._body.pose != "stand":
 			zone["guard"]._body.animate(0.0, delta)
 	_check -= delta
 	if _check > 0.0:
@@ -93,10 +93,10 @@ func _outside(zone: Dictionary, here: Vector3) -> void:
 	zone["told"] = maxf(0.0, zone["told"] - CHECK_EVERY)
 	zone["left"] = minf(GRACE, zone["left"] + CHECK_EVERY * 0.5)
 	zone["known"] = zone["known"] and world.wanted.stars > 0
-	var guard: Node3D = zone["guard"]
-	if not _on_guard(guard):
+	if not _on_guard(zone):
 		_back_to_the_gate(zone)
 		return
+	var guard: Node3D = zone["guard"]
 	var near := guard.global_position.distance_to(here) < HALT_FROM
 	if near:
 		_watch(guard, here)
@@ -109,10 +109,9 @@ func _outside(zone: Dictionary, here: Vector3) -> void:
 
 
 func _inside(zone: Dictionary, here: Vector3) -> void:
-	var guard: Node3D = zone["guard"]
-	var watched := _on_guard(guard) and guard.global_position.distance_to(here) < HALT_FROM * 1.5
+	var watched: bool = _on_guard(zone) and zone["guard"].global_position.distance_to(here) < HALT_FROM * 1.5
 	if watched:
-		_watch(guard, here)
+		_watch(zone["guard"], here)
 	if zone["known"]:
 		world.wanted.spotted()
 		return
@@ -143,6 +142,8 @@ func _turn_out(zone: Dictionary, here: Vector3) -> void:
 
 ## Up again, or done with a fight: at the gate again once nobody sees them get there.
 func _back_to_the_gate(zone: Dictionary) -> void:
+	if not is_instance_valid(zone["guard"]):
+		return
 	var guard: Node3D = zone["guard"]
 	if guard.state != "walk" or Around.in_view(world, guard.global_position + Vector3.UP, 120.0) or Around.in_view(world, zone["post"] + Vector3.UP, 120.0):
 		return
@@ -154,8 +155,8 @@ func _back_to_the_gate(zone: Dictionary) -> void:
 	guard._body.set_pose("stand")
 
 
-func _on_guard(guard: Node3D) -> bool:
-	return guard.state == "stand"
+func _on_guard(zone: Dictionary) -> bool:
+	return is_instance_valid(zone["guard"]) and zone["guard"].state == "stand"
 
 
 func _watch(guard: Node3D, here: Vector3) -> void:

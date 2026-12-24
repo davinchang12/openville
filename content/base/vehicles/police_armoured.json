@@ -62,7 +62,7 @@
 			{"type": "rounded", "size": [0.6, 0.16, 0.3], "radius": 0.05, "color": "red", "material": "light", "offset": [-0.4, 2.86, -0.75]},
 			{"type": "rounded", "size": [0.6, 0.16, 0.3], "radius": 0.05, "color": "blue", "material": "light", "offset": [0.4, 2.86, -0.75]},
 			{"type": "cylinder", "size": [0.9, 0.12, 0.9], "color": "navy", "material": "carpaint", "offset": [0, 2.83, 0.9]},
-			{"type": "rounded", "size": [0.12, 0.36, 0.18], "radius": 0.05, "color": "dark", "material": "plastic", "offset": [1.18, 1.95, -1.35], "mirror": true},
+			{"type": "box", "size": [0.12, 0.34, 0.16], "color": "dark", "material": "plastic", "offset": [1.18, 1.95, -1.35], "mirror": true},
 			{"type": "box", "size": [0.26, 0.08, 2.2], "color": "dark", "material": "metal", "offset": [1.16, 0.52, -0.05], "mirror": true}
 		]
 	}

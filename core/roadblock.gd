@@ -113,6 +113,9 @@ func setup(p_world: Node, place: Dictionary, vehicles: Array[String], officer_ro
 		_add_car(id, def, Vector3(x + side * (long * 0.5 + 0.1), 0.0, 0.0 if cars.is_empty() else 0.9), PI * 0.5 * side + askew)
 		x += side * (long + 0.2)
 		room -= long + 0.2
+	if cars.size() == 1:
+		# On a road one car is all there is room for: the one it came with stands behind.
+		_add_car(vehicles[-1], Content.vehicles[vehicles[-1]], Vector3(-side * (half - 1.1), 0.0, -7.6), deg_to_rad(6.0) * side)
 	spikes = SpikeStrip.new()
 	spikes.setup(half * 2.0 - GAP)
 	spikes.position = Vector3(-side * GAP * 0.5, 0.0, SPIKES_BEFORE)

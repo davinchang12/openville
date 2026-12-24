@@ -26,6 +26,7 @@ func run(p_t: Node) -> void:
 	main.camera_rig.snap_to_target()
 	await t.frames(60)
 	t.check(craft.landed and craft.spin == 0.0 and absf(craft.global_position.y - craft.home.origin.y) < 0.15, "it stands on its skids where it was put, its rotor still (%.2f m off)" % (craft.global_position.y - craft.home.origin.y))
+	t.quickly()
 	await _by_touch()
 	await _takes_off()
 	await _hovers()
