@@ -22,6 +22,23 @@ func run(t: Node) -> void:
 	await _in_the_hand(t, world)
 	await _in_the_sea(t, world)
 	await _at_the_wheel(t, world)
+	await _words_beside(t, world)
+
+
+## What somebody says is not under the thumb, however the phone is held.
+func _words_beside(t: Node, world: Node) -> void:
+	var label: Control = world.hud._subtitle
+	for screen: Vector2i in [Vector2i(844, 390), Vector2i(568, 320), Vector2i(390, 844), Vector2i(1280, 720)]:
+		t.get_tree().root.size = screen
+		await t._input_frames()
+		await t.frames(3)
+		world.hud.show_subtitle("Mara", "One door, one counter, one vault, and a sergeant's box in the middle of it.")
+		await t.frames(3)
+		var words := label.get_global_rect()
+		var under: Array = world.touch._arranged().values().filter(func(place: Rect2) -> bool: return place.intersects(words))
+		t.check(label.visible and words.size.x > 200.0 and world.touch.get_global_rect().encloses(words) and under.is_empty(),
+				"on a screen of %s what is said is clear of the thumb's buttons (%s, under %s)" % [screen, words, under])
+	t.get_tree().root.size = Vector2i(1280, 720)
 
 
 func _layout(t: Node) -> void:

@@ -313,6 +313,20 @@ func _button_rect(i: int) -> Rect2:
 	return _arranged().get(i, Rect2())
 
 
+## Where words at the foot of the window are clear of the thumb's buttons: beside wherever
+## one may be, or over those there are on a screen held upright, which is too narrow for that.
+func beside() -> Rect2:
+	var room := get_global_rect()
+	if room.size.x >= room.size.y:
+		room.end.x -= (REACH.x + 30.0) * _dp()
+		return room
+	var half_way := room.get_center().y
+	for place: Rect2 in _arranged().values():
+		if place.get_center().y > half_way:
+			room.end.y = minf(room.end.y, place.position.y)
+	return room
+
+
 ## The buttons there are now and where, arranged anew only when that is something else.
 func _arranged() -> Dictionary:
 	# (The hud keeps this clear of the notch: its own rectangle, not the window's.)
