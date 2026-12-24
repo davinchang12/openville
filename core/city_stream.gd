@@ -61,6 +61,8 @@ var built_to := 185.0:
 ## shadows of those blocks along.
 var only_seen := false:
 	set(value):
+		if value == only_seen:
+			return
 		only_seen = value
 		_sight.forget()
 		_show_seen()

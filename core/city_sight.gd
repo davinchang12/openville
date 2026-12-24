@@ -5,16 +5,16 @@ extends RefCounted
 ## lies behind what, a browser's does not: down a street every block as far as they are built
 ## was drawn behind the first.
 ##
-## Round the eye lie RAYS wedges. Of each is kept how steeply you must look up in it to see
-## over the walls nearer than NEAR. A block farther off than that whose highest point is lower
-## in every wedge it lies in cannot be seen. One pass takes a few pictures, a few blocks at
-## each.
+## RAYS lines go out from the eye all round. Of each is kept how steeply you must look up along
+## it to see over the walls nearer than NEAR. A block farther off than that whose highest point
+## is lower on every line that meets it cannot be seen, but for a slit between two lines. One
+## pass takes a few pictures, a few blocks at each.
 
 const CityLots := preload("res://core/city_lots.gd")
 const Buildings := preload("res://core/city_buildings.gd")
 
-const RAYS := 120
-const WEDGE := TAU / RAYS
+const RAYS := 180
+const APART := TAU / RAYS
 ## What is nearer than this (m) hides, and is itself always there in full; what is farther can
 ## be hidden. (So no wall is ever taken to hide what stands before it, and round the next
 ## corner the houses are there as you pass it.)
@@ -31,7 +31,7 @@ const ON_TOP := 3.0
 var _lots: CityLots
 var _walls := {}  # block's number -> PackedVector3Array, two points for each wall: x, how high, z
 var _tops := PackedFloat32Array()
-var _ways := PackedVector2Array()  # along the edge of each wedge
+var _ways := PackedVector2Array()  # along each line
 var _over := PackedFloat32Array()
 var _eye := Vector3.INF
 var _todo: Array[int] = []
@@ -41,8 +41,8 @@ var _asked := false  # a pass is under way
 func _init(lots: CityLots) -> void:
 	_lots = lots
 	_over.resize(RAYS)
-	for k in RAYS + 1:
-		_ways.append(Vector2.from_angle(k * WEDGE))
+	for k in RAYS:
+		_ways.append(Vector2.from_angle(k * APART))
 	for b in lots.by_number:
 		var top := 9.0  # (a palm)
 		for lot: Dictionary in b["lots"]:
@@ -70,13 +70,14 @@ func forget() -> void:
 	_asked = false
 
 
-## Cannot be seen from where the last pass was made.
+## Cannot be seen from where the last pass was made. off: how far it is at least (m).
 func hides(number: int, off: float) -> bool:
 	if off < NEAR or _eye.y > HIGH_UP:
 		return false
 	var at := Vector2(_eye.x, _eye.z)
-	var steep := (_tops[number] - _eye.y) / off
-	var quad: PackedVector2Array = _lots.by_number[number]["quad"]
+	var block: Dictionary = _lots.by_number[number]
+	var steep := (_tops[number] - _eye.y) / maxf(off, _lots.plan.distance(block["at"], at))
+	var quad: PackedVector2Array = block["quad"]
 	var toward := (quad[0] + quad[2]) * 0.5 - at
 	var least := 0.0
 	var most := 0.0
@@ -84,9 +85,9 @@ func hides(number: int, off: float) -> bool:
 		var turn := toward.angle_to(corner - at)
 		least = minf(least, turn)
 		most = maxf(most, turn)
-	# (A wedge more on each side: the eye has moved on since.)
+	# (A line more on each side: the eye has moved on since.)
 	var middle := toward.angle()
-	for k in range(floori((middle + least) / WEDGE) - 1, floori((middle + most) / WEDGE) + 2):
+	for k in range(floori((middle + least) / APART) - 1, ceili((middle + most) / APART) + 2):
 		if _over[posmod(k, RAYS)] < steep:
 			return false
 	return true
@@ -118,19 +119,11 @@ func _pass(walls: PackedVector3Array) -> void:
 		var begins := a.angle()
 		var along := b - a
 		var off_line := a.cross(along)
-		# Only the wedges it fills from edge to edge, each as far off as it is at its farther one.
-		var first := ceili(begins / WEDGE)
-		var last := floori((begins + a.angle_to(b)) / WEDGE)
-		if last <= first:
-			continue
-		var before := off_line / _ways[posmod(first, RAYS)].cross(along)
-		for k in range(first, last):
-			var after := off_line / _ways[posmod(k + 1, RAYS)].cross(along)
-			var far := maxf(before, after)
+		for k in range(ceili(begins / APART), floori((begins + a.angle_to(b)) / APART) + 1):
+			var ray := posmod(k, RAYS)
+			var far := off_line / _ways[ray].cross(along)
 			if far < NEAR:
-				var ray := posmod(k, RAYS)
 				_over[ray] = maxf(_over[ray], up / far)
-			before = after
 
 
 ## The walls of a block that nothing is seen through: of each building that stands on the

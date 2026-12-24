@@ -13,6 +13,7 @@ const FAR := 95.0
 var _t: Node
 var _lots: CityLots
 var _city: Node3D
+var _walled_in := Vector3.ZERO  # of all those places, where the most is hidden
 
 
 func run(t: Node) -> void:
@@ -46,6 +47,7 @@ func _check_hidden() -> void:
 	var hidden := 0
 	var took := 0
 	var passes := 0
+	var most := 0
 	for eye in _in_the_streets():
 		var began := Time.get_ticks_usec()
 		while not sight.look(eye, _city._off):
@@ -60,12 +62,15 @@ func _check_hidden() -> void:
 		took += Time.get_ticks_usec() - began
 		passes += 1
 		hidden += not_seen.size()
+		if not_seen.size() > most:
+			most = not_seen.size()
+			_walled_in = eye
 		for number in not_seen:
 			if _can_be_seen(number, eye):
 				seen_after_all[_lots.by_number[number]["at"]] = eye
 	print("COST what the houses hide: %.2f ms for a pass, %d of %d blocks from %d to %d m off hidden" % [took / 1000.0 / passes, hidden, far_off, CitySight.NEAR, FAR])
 	_t.check(seen_after_all.is_empty(), "no block with a roof or a corner you can see counts as hidden (%s)" % seen_after_all)
-	_t.check(hidden > far_off * 0.25, "from the street the houses hide a good part of what is far off (%d of %d blocks)" % [hidden, far_off])
+	_t.check(hidden > far_off * 0.15, "from the street the houses hide a good part of what is far off (%d of %d blocks)" % [hidden, far_off])
 	while not sight.look(Vector3(0, 80, 0), _city._off):
 		pass
 	_t.check(range(_lots.by_number.size()).all(func(number: int) -> bool: return not sight.hides(number, 60.0)), "and nothing from above the roofs")
@@ -99,8 +104,8 @@ func _stands_between(eye: Vector3, at: Vector3, but: Dictionary) -> bool:
 ## In the city as it stands there: what is hidden is not drawn, comes back when you look
 ## from somewhere else, and all of it is there where a device can take it.
 func _check_stand_ins() -> void:
-	var eye: Vector3 = _in_the_streets()[4]
-	_city.built_to = 70.0
+	var eye := _walled_in
+	_city.built_to = FAR
 	_city.settle(eye)
 	var all: int = _city.built_count()
 	_city.only_seen = true
