@@ -18,6 +18,12 @@ static func ground(world: Node, at: Vector3) -> float:
 	return highway.ground(at.x, at.z)
 
 
+## Nothing over it: not inside a house. (From above: a ray that begins inside a wall does not
+## see it.)
+static func open_sky(world: Node, at: Vector3) -> bool:
+	return world.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 260.0, at + Vector3.UP * 0.4, 1)).is_empty()
+
+
 ## Would the player see something this size appear or go at `at`? Further than `far` (m)
 ## nobody would notice; nearer, only what the camera points at with nothing in between.
 static func in_view(world: Node, at: Vector3, far: float) -> bool:

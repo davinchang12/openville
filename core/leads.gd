@@ -86,6 +86,7 @@ func setup(p_world: Node) -> void:
 	world = p_world
 	card = LeadCard.new()
 	world.hud._root.add_child(card)
+	world.hud._root.move_child(card, 0)  # (under the phone and everything else)
 	flight = Flight.new()
 	flight.setup(world)
 	add_child(flight)
@@ -859,7 +860,7 @@ func _arrive(id: String, here: Dictionary) -> void:
 	var at: Transform3D = here["at"]
 	player.get_up()
 	player.velocity = Vector3.ZERO
-	player.global_position = at.origin + Vector3.UP * 0.05
+	player.global_position = _room_at(at.origin) + Vector3.UP * 0.05
 	player.set_facing(at.basis.get_euler().y)
 	player.visible = true
 	var car: Node3D = null
@@ -874,7 +875,7 @@ func _arrive(id: String, here: Dictionary) -> void:
 	elif here["entry"]:
 		player.body().set_pose(here["entry"].get("pose", "stand"))
 		player.body().settle()
-	world.camera_rig.yaw = car.global_rotation.y if player.vehicle else player.facing()
+	world.camera_rig.yaw = car.global_rotation.y if player.vehicle else _clear_view(player.facing())
 	world.camera_rig.pitch = -0.28
 	world.camera_rig.snap_to_target()
 
@@ -947,10 +948,40 @@ func _put_down(at: Transform3D) -> void:
 	var player: Node3D = world.player
 	player.get_up()
 	player.velocity = Vector3.ZERO
-	player.global_position = at.origin + Vector3.UP * 0.05
+	player.global_position = _room_at(at.origin) + Vector3.UP * 0.05
 	player.set_facing(at.basis.get_euler().y)
-	world.camera_rig.yaw = player.facing()
+	world.camera_rig.yaw = _clear_view(player.facing())
 	world.camera_rig.snap_to_target()
+
+
+## Which way the camera looks at you there: from behind, or as near to that as it stands
+## with nothing between the two of you (a wall, a car at the kerb).
+func _clear_view(behind: float) -> float:
+	var head := (world.player as Node3D).global_position + Vector3.UP * 1.3
+	var space: PhysicsDirectSpaceState3D = world.get_world_3d().direct_space_state
+	for k in 9:
+		var yaw := behind + ceilf(k * 0.5) * 0.65 * (1.0 if k % 2 == 0 else -1.0)
+		if space.intersect_ray(PhysicsRayQueryParameters3D.create(head, head + Vector3(0, 1.0, 5.0).rotated(Vector3.UP, yaw), 1 | 4)).is_empty():
+			return yaw
+	return behind
+
+
+## As near to a place as there is room for you. (Whoever is walked about by core/person.gd
+## has no body to bump into things with, and may lean in a wall where you would be stuck.)
+func _room_at(at: Vector3) -> Vector3:
+	var query := PhysicsShapeQueryParameters3D.new()
+	var body := CapsuleShape3D.new()
+	body.radius = 0.32
+	body.height = 1.4
+	query.shape = body
+	query.collision_mask = 1 | 4
+	var space: PhysicsDirectSpaceState3D = world.get_world_3d().direct_space_state
+	for k in 25:
+		var spot := at + Vector3.RIGHT.rotated(Vector3.UP, k * 2.4) * 0.55 * sqrt(k)
+		query.transform = Transform3D(Basis.IDENTITY, spot + Vector3.UP * 1.05)
+		if space.intersect_shape(query, 1).is_empty():
+			return spot
+	return at
 
 
 ## You are the one a mission has you be, at once and without a flight (a checkpoint, a test).
