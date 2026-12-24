@@ -16,9 +16,7 @@ signal money_changed(delta: int)
 ## A small system notice (game saved, ...), shown briefly in a corner.
 signal notice(text: String)
 
-const SAVE_DIR := "user://saves"
-const SAVE_PATH := "user://saves/slot1.json"
-const SAVE_VERSION := 1
+const SaveFile := preload("res://core/save_file.gd")
 const MAX_ENERGY := 100.0
 const MAX_HEALTH := 100.0
 const MAX_ARMOUR := 100.0
@@ -39,9 +37,10 @@ var health := MAX_HEALTH
 ## What body armour is left of (core/gunplay.gd keeps it in the save): it takes blows and
 ## shots before you do.
 var armour := 0.0
-## The file the game is saved to. (The tests point it at one of their own: a run never
-## writes over the player's slot, and two runs at once do not read each other's.)
-var save_path := SAVE_PATH
+## The file this game is saved to: its slot (core/saving.gd). (The tests point it at one of
+## their own: a run never writes over the player's slot, and two runs at once do not read
+## each other's.)
+var save_path := SaveFile.path(1)
 
 
 func region() -> Dictionary:
@@ -205,23 +204,13 @@ func stats_from_dict(data: Dictionary) -> void:
 
 
 func write_save(data: Dictionary) -> bool:
-	DirAccess.make_dir_recursive_absolute(SAVE_DIR)
-	var file := FileAccess.open(save_path, FileAccess.WRITE)
-	if file == null:
-		push_error("Could not write save: %s" % error_string(FileAccess.get_open_error()))
-		return false
-	file.store_string(JSON.stringify(data, "\t"))
-	return true
+	return SaveFile.write(save_path, data)
 
 
+## {} when there is none that can be played.
 func read_save() -> Dictionary:
-	if not FileAccess.file_exists(save_path):
-		return {}
-	var data = JSON.parse_string(FileAccess.get_file_as_string(save_path))
-	if data is Dictionary:
-		return data
-	return {}
+	return SaveFile.read(save_path)["data"]
 
 
 func has_save() -> bool:
-	return FileAccess.file_exists(save_path)
+	return SaveFile.exists(save_path)

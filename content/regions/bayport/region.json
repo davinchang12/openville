@@ -361,6 +361,7 @@
 		"vehicles": [
 			{
 				"vehicle": "base.scooter",
+				"key": "vehicle:0",
 				"pos": [
 					3.5,
 					0,
@@ -370,6 +371,7 @@
 			},
 			{
 				"vehicle": "base.hatchback",
+				"key": "vehicle:1",
 				"pos": [
 					-3,
 					0,
@@ -379,6 +381,7 @@
 			},
 			{
 				"vehicle": "bayport.taxi",
+				"key": "vehicle:2",
 				"pos": [
 					3.0,
 					0,

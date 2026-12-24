@@ -219,7 +219,9 @@ func _build_home(screen: Control) -> void:
 	wallet.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	today.add_child(wallet)
 	var purse := _column(wallet, 0)
-	purse.add_child(Style.label(Content.t("phone_wallet"), 13, Color(Style.TEXT, 0.7)))
+	var wallet_name := Style.label("", 13, Color(Style.TEXT, 0.7))
+	Content.write(wallet_name, "phone_wallet")
+	purse.add_child(wallet_name)
 	_money = Style.label("", 26, Style.MONEY, true)
 	purse.add_child(_money)
 	today.add_child(_gap(8))
@@ -249,8 +251,8 @@ func _build_home(screen: Control) -> void:
 	dock.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dock.add_theme_constant_override("separation", 30)
 	_home_box.add_child(dock)
-	dock.add_child(_app(&"app_map", Content.t("phone_map"), Color("1f5f6b"), Color("2f8f86"), _show.bind("map")))
-	dock.add_child(_app(&"app_jobs", Content.t("phone_jobs"), Color("b4532f"), Color("e58a3f"), _show.bind("jobs")))
+	dock.add_child(_app(&"app_map", "phone_map", Color("1f5f6b"), Color("2f8f86"), _show.bind("map")))
+	dock.add_child(_app(&"app_jobs", "phone_jobs", Color("b4532f"), Color("e58a3f"), _show.bind("jobs")))
 
 
 ## An app: its drawn sign on a rounded square, its name under it.
@@ -269,7 +271,8 @@ func _app(sign_name: StringName, title: String, low: Color, high: Color, action:
 		Icons.draw(button, sign_name, Vector2(38, 37), 1.1))
 	button.pressed.connect(action)
 	box.add_child(button)
-	var label := Style.label(title, 13)
+	var label := Style.label("", 13)
+	Content.write(label, title)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(label)
 	return box
@@ -387,7 +390,8 @@ func _build_jobs(screen: Control) -> void:
 	var back := _round_button(&"back", _show.bind("home"))
 	back.position = Vector2(EDGE - 2, STATUS_HEIGHT + 4)
 	screen.add_child(back)
-	var title := Style.label(Content.t("phone_jobs"), 22, Style.TEXT, true)
+	var title := Style.label("", 22, Style.TEXT, true)
+	Content.write(title, "phone_jobs")
 	title.position = Vector2(EDGE + 50, STATUS_HEIGHT + 9)
 	screen.add_child(title)
 	var scroll := ScrollContainer.new()

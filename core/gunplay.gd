@@ -235,6 +235,14 @@ func hold_aim(on: bool) -> void:
 	_aim_held = on
 
 
+## What was held down when the game was put away is not held any more after.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PAUSED:
+		_trigger = false
+		_pulled = 0.0
+		_aim_held = false
+
+
 # --- A step ------------------------------------------------------------------------------
 
 func _physics_process(delta: float) -> void:
@@ -270,7 +278,7 @@ func _physics_process(delta: float) -> void:
 	if _to_settle > 0.0:
 		var back := _to_settle * minf(1.0, SETTLE_RATE * delta)
 		_to_settle = maxf(0.0, _to_settle - maxf(back, 0.0001))
-		world.camera_rig.look(Vector2(0.0, back))
+		world.camera_rig.turn(Vector2(0.0, back))
 	if able and (_pulled > 0.0 or (_trigger and bool(weapon().def.get("auto", false)))):
 		shoot()
 	_pulled = maxf(0.0, _pulled - delta)
@@ -370,7 +378,7 @@ func _draw_aim(delta: float) -> void:
 	var pull_by := minf(1.0, ASSIST_PULL * delta)
 	var aside := angle_difference(atan2(-sight[1].x, -sight[1].z), atan2(-to.x, -to.z))
 	var up := asin(to.y) - asin(sight[1].y)
-	world.camera_rig.look(Vector2(-aside, -up) * pull_by)
+	world.camera_rig.turn(Vector2(-aside, -up) * pull_by)
 
 
 ## A weapon up in the street is a crime by itself; a shot says it louder.
@@ -409,7 +417,7 @@ func shoot() -> Array[Dictionary]:
 	var hits: Array[Dictionary] = shots.fire(player, one.def, from, way, one.spread(steady), dice)
 	hands.kick()
 	var up := deg_to_rad(float(one.def["recoil"][0]))
-	world.camera_rig.look(Vector2(deg_to_rad(float(one.def["recoil"][1])) * dice.randf_range(-1.0, 1.0), -up))
+	world.camera_rig.turn(Vector2(deg_to_rad(float(one.def["recoil"][1])) * dice.randf_range(-1.0, 1.0), -up))
 	_to_settle += up * SETTLES_BACK
 	return hits
 

@@ -16,7 +16,7 @@ extends Node3D
 
 var item_id := ""
 var def: Dictionary = {}
-## Stable identity used by save files: "spawn:N" for region spawns, "dyn:N" for items the
+## Stable identity used by save files: "spawn:..." for region spawns, "dyn:N" for items the
 ## player dropped.
 var key := ""
 var respawn := false
