@@ -24,6 +24,7 @@ const RUNS := 0.95
 const GIVES := 0.62
 const SLACK := 0.05
 const SLACK_FOR := 1.8
+const TIRES := 0.018
 
 enum {READY, FLYING, WAITING, BITE, FIGHT, SHOWN}
 
@@ -39,6 +40,7 @@ var _filling := 0.0
 var _wait := 0.0
 var _run := 0.0
 var _rest := 0.0
+var _fought := 0.0
 var _slack := 0.0
 var _time := 0.0
 var _theirs := 0.0
@@ -173,6 +175,7 @@ func step(delta: float) -> void:
 			_float.position = _place_of(out) + Vector3.DOWN * 0.28
 			if pressed:
 				state = FIGHT
+				_fought = 0.0
 				tight = 0.35
 				_run = 0.0
 				_rest = 1.0
@@ -220,11 +223,13 @@ static func pick(kinds: Array, hour: float, far: float, p_dice: RandomNumberGene
 	return kinds[0]
 
 
+## The longer it is on the hook the less it has left.
 func _pull() -> float:
-	return float(fish["fight"]) * lerpf(0.65, 1.0, kilos / (kilos + 3.0))
+	return float(fish["fight"]) * lerpf(0.65, 1.0, kilos / (kilos + 3.0)) * maxf(0.25, 1.0 - _fought * TIRES)
 
 
 func _fight(delta: float) -> void:
+	_fought += delta
 	_rest -= delta
 	if _run > 0.0:
 		_run -= delta

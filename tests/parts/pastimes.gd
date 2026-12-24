@@ -286,7 +286,10 @@ func _finds() -> void:
 	var bottle := _first(spots, "bayport.bottles")
 	finds.have["bayport.bottles"] = range(12).filter(func(k: int) -> bool: return k != spots[bottle]["nth"])
 	money = GameState.money
-	finds._found(bottle)
+	_put(spots[bottle]["at"] * Vector3(0, 0, 1.2))
+	await _t.frames(40)
+	if finds._near.has(bottle):
+		finds._near[bottle].interact(_main.player)
 	_t.check(finds.count("bayport.bottles") == 12 and GameState.money >= money + 9000, "and the last of a set is worth something ($%d)" % (GameState.money - money))
 	var kept: Dictionary = JSON.parse_string(JSON.stringify(finds.save()))
 	finds.restore({})

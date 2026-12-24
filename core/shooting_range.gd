@@ -20,6 +20,7 @@ const CastMember := preload("res://core/cast_member.gd")
 const Board := preload("res://core/score_board.gd")
 const Style := preload("res://core/ui_style.gd")
 const Gunplay := preload("res://core/gunplay.gd")
+const HitVolumes := preload("res://core/hit_volumes.gd")
 
 ## A round is over, with so many points and a medal or "".
 signal ended(id: String, points: int, medal: String)
@@ -295,6 +296,20 @@ func _plate() -> Node3D:
 	plate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	plate.position.y = HIGH
 	arm.add_child(plate)
+	# (Something for a shot to stop at, and for the aim to fall on: from the muzzle to a point
+	# far behind it, a shot would pass beside what is in the middle of the picture.)
+	var steel := StaticBody3D.new()
+	steel.name = "Steel"
+	steel.collision_layer = 0
+	steel.collision_mask = 0
+	var round_ := CollisionShape3D.new()
+	var disc := CylinderShape3D.new()
+	disc.radius = PLATE
+	disc.height = 0.04
+	round_.shape = disc
+	round_.basis = face
+	steel.add_child(round_)
+	plate.add_child(steel)
 	batch = Yard.MeshBatcher.new()
 	for side: float in [-1.0, 1.0]:
 		batch.put(Yard.MeshBatcher.unit_arrays("cylinder"), Transform3D(Basis.from_scale(Vector3(0.09, 3.0, 0.09)), Vector3(side * 1.25, 1.5, -0.1)), Color("7b8187"), "metal")
@@ -428,6 +443,7 @@ func _raise(one: Dictionary) -> void:
 	one["until"] = time + float(one["stays"])
 	one["since"] = time
 	one["down"] = false
+	(one["plate"].get_node(^"Arm/Plate/Steel") as StaticBody3D).collision_layer = HitVolumes.SOLID
 	(one["plate"].get_node(^"Frame") as Node3D).visible = one["kind"] == "swing"
 	(one["plate"] as Node3D).position = Vector3(one["x"], Yard.UP, LINE - float(one["far"]))
 	(one["plate"] as Node3D).visible = true
@@ -450,6 +466,7 @@ func _move(one: Dictionary) -> void:
 		plate.position.x = float(one["x"]) + float(one["from"]) * (float(one["stays"]) * 0.5 - age) * 2.1
 	if left <= 0.0:
 		plate.visible = false
+		(plate.get_node(^"Arm/Plate/Steel") as StaticBody3D).collision_layer = 0
 		_shown.erase(one)
 
 
@@ -479,6 +496,7 @@ func _on_fired(by: Node3D, muzzle: Vector3, hits: Array[Dictionary]) -> void:
 
 func _struck(one: Dictionary, off: float) -> void:
 	one["down"] = true
+	(one["plate"].get_node(^"Arm/Plate/Steel") as StaticBody3D).collision_layer = 0
 	one["until"] = minf(float(one["until"]), time + RISES)
 	_hit += 1
 	var worth := 0
@@ -560,6 +578,7 @@ func _stop() -> void:
 	state = IDLE
 	for plate in _plates:
 		plate.visible = false
+		(plate.get_node(^"Arm/Plate/Steel") as StaticBody3D).collision_layer = 0
 	_shown.clear()
 	_give_back()
 	_board.clear()

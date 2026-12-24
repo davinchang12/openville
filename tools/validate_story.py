@@ -1,6 +1,7 @@
 """Checks what tells a story: people, missions, businesses, companies and interiors
 (docs/missions.md). Called by validate_content.py."""
 
+import re
 from pathlib import Path
 
 LANGUAGES = ("en", "id")
@@ -343,3 +344,5 @@ def check_strings(root: Path, load, err) -> None:
             for key in table:
                 if key not in english:
                     err(path, f"'{lang}.{key}' has no English version")
+                if re.search(r"%[sd]", str(table[key])):
+                    err(path, f"'{lang}.{key}' says %s; what is filled in is {{0}}, {{1}} (core/content.gd)")
