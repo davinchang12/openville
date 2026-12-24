@@ -226,12 +226,11 @@ func _put_on(how: Dictionary) -> void:
 		_paint.set_shader_parameter(color, how["colors"][color])
 
 
-## The mesh of somebody who will be needed (what `dress` takes, with "build"), made now and
-## kept: it is a lot of work for the middle of a game.
-static func make_ready(look: Dictionary) -> void:
-	var how: Dictionary = look["dress"]
-	if look["build"].has("woman"):
-		Body.of(look["build"]["woman"], how["legs"], how["sleeves"], false, how["head"], how.get("more", {}))
+## The mesh of somebody who will be needed (their `build` and what `dress` takes), made now
+## and kept: it is a lot of work for the middle of a game.
+static func make_ready(p_build: Dictionary, how: Dictionary) -> void:
+	if p_build.has("woman"):
+		Body.of(p_build["woman"], how["legs"], how["sleeves"], false, how["head"], how.get("more", {}))
 
 
 ## Somebody else in the same place: their skin and their build, in the skeleton that is there,

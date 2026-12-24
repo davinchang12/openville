@@ -24,6 +24,8 @@ const FOV := 70.0
 ## How long it takes its time at most (s), and how fast it goes then.
 const LONGEST := 4.0
 const LINGERS := 0.07
+## Where the words on the screen are meanwhile: so far under it (px).
+const ASIDE := 100000.0
 ## From one to the other side by side (s).
 const GLANCE := 0.55
 
@@ -176,8 +178,10 @@ func _is_ready() -> bool:
 
 
 ## The words and signs on the screen, and the bars of core/skills.gd, which are not among them.
+## (Out of the picture, not hidden: what is hidden is drawn anew when it shows again, the whole
+## map of the city with it, and that is a picture late on a phone.)
 func _show_what_is_said(shown: bool) -> void:
-	world.hud.visible = shown
+	world.hud.offset = Vector2.ZERO if shown else Vector2(0.0, ASIDE)
 	world.systems["skills"]._hud.visible = shown
 
 

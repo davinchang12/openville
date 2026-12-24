@@ -47,6 +47,11 @@ func _hair() -> Dictionary:
 	return Content.kinds("leads").get(GameState.who, {}).get("hair", HAIR)
 
 
+## You are somebody else, and what they have on comes in a moment (`restore`): nobody is
+## dressed in half of each, for every new outfit is a mesh to make.
+var waits := false
+
+
 func setup(world: Node) -> void:
 	_world = world
 	var drawn: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/base/motifs.json"))
@@ -123,6 +128,8 @@ func _tell() -> void:
 
 ## The shirt was changed by somebody else: it is on, and it is yours.
 func _follow_the_shirt() -> void:
+	if waits:
+		return
 	var color := GameState.outfit if GameState.outfit != "" else "blue"
 	if color_of(worn["top"]) == color:
 		return
@@ -183,6 +190,7 @@ func save() -> Dictionary:
 ## (A save from before, or with something in it that is no longer made: the shirts it had, and
 ## the rest as you started.)
 func restore(data: Dictionary) -> void:
+	waits = false
 	trying = {}
 	worn = _start().duplicate()
 	owned.assign(_start().values())
