@@ -1,6 +1,7 @@
 name: Scout
 
-# One machine for one worker, on a branch of its own that is never merged.
+# A machine or two for one worker, on a branch of its own that is never merged.
+# scout/plan has what to run: `parts` (names, or empty) and `look` (tiers, or empty).
 
 on:
   push:
@@ -14,16 +15,51 @@ env:
   GODOT_VERSION: 4.7.2-stable
 
 jobs:
-  survey:
+  plan:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    outputs:
+      parts: ${{ steps.p.outputs.parts }}
+      look: ${{ steps.p.outputs.look }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: cat scout.plan >> "$GITHUB_OUTPUT"
+  parts:
+    needs: plan
+    if: needs.plan.outputs.parts != '[]'
+    strategy: {fail-fast: false, matrix: {part: "${{ fromJson(needs.plan.outputs.parts) }}"}}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - run: |
           curl -sSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
           unzip -q godot.zip && mv "Godot_v${GODOT_VERSION}_linux.x86_64" godot
-          mkdir -p scout
-          timeout 600 ./godot --headless --path . res://tests/survey.tscn 2>&1 | tail -20
+          ./godot --headless --path . --import 2>&1 | grep -E "SCRIPT ERROR|Parse Error|ERROR: Failed to load script" -A3 | head -60 || true
+      - run: timeout 900 ./godot --headless --path . res://tests/parts.tscn -- --part=${{ matrix.part }} 2>&1 | head -c 400000
+        shell: bash -o pipefail {0}
+  look:
+    needs: plan
+    if: needs.plan.outputs.look != '[]'
+    strategy: {fail-fast: false, matrix: {tier: "${{ fromJson(needs.plan.outputs.look) }}"}}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      LOW: --rendering-method gl_compatibility --rendering-driver opengl3
+      HIGH: --rendering-method forward_plus --rendering-driver vulkan
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq xvfb libgl1-mesa-dri libglx-mesa0 mesa-vulkan-drivers libxcursor1 libxinerama1 libxrandr2 libxi6 libxkbcommon0 libfontconfig1 libasound2t64 > /dev/null
+          curl -sSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          unzip -q godot.zip && mv "Godot_v${GODOT_VERSION}_linux.x86_64" godot
+      - run: |
+          ./godot --headless --path . --import > /dev/null 2>&1 || true
+          mkdir look
+          timeout 700 xvfb-run -a -s "-screen 0 1280x720x24" ./godot --path . ${{ matrix.tier == 'low' && '$LOW' || '$HIGH' }} --audio-driver Dummy --fixed-fps 60 \
+            res://tests/look.tscn -- --quality=${{ matrix.tier }} --part=9 --out="$PWD/look" 2>&1 | head -c 400000 > look/drawn.log || true
+          grep "LOOK\|ERROR" -A2 look/drawn.log | head -80
       - uses: actions/upload-artifact@v4
         if: always()
-        with: {name: scout, path: scout}
+        with: {name: "look-${{ matrix.tier }}", path: look}
