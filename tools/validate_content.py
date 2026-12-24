@@ -12,10 +12,16 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent / "content"
 
 KNOWN_TAGS = {"pickable", "edible", "vendor", "deliverable", "dropoff", "wearable", "sleep", "wardrobe", "cash"}
-PART_TYPES = {"box", "cylinder", "cone", "sphere", "capsule", "prism"}
-MATERIALS = {"paint", "concrete", "asphalt", "glass", "window", "light", "metal", "plastic", "wood", "foliage", "cloth", "skin", "rubber", "dark", "sign"}
+PART_TYPES = {"box", "rounded", "loft", "wheel", "cylinder", "cone", "sphere", "capsule", "prism"}
+MATERIALS = {"paint", "concrete", "asphalt", "glass", "window", "light", "metal", "plastic", "wood", "foliage", "cloth", "skin", "rubber", "dark", "sign", "carpaint"}
+# What a part of a vehicle can be made of: the finishes in core/car_paint.gd, and lamps.
+CARPAINT_FINISHES = {"carpaint", "plastic", "metal", "glass", "rubber", "dark", "cloth", "wood", "paint", "light"}
+MARK_SIDES = {"front", "back", "top", "side", "left", "right"}
+MARK_ROLES = {"head_lamp", "tail_lamp", "driver_window"}
 ALLOWED_LICENSES = {"CC-BY-4.0", "CC0-1.0"}
 MAX_PARTS = 16          # keeps models low-poly and cheap to draw
+MAX_SECTIONS = 16       # in one loft
+MAX_MARKS = 20          # on one loft
 MAX_ITEM_SIZE = 6.0     # meters, any axis
 MAX_VEHICLE_SIZE = 8.0
 
@@ -52,9 +58,22 @@ def check_model(path: Path, model, palette: set, max_size: float) -> None:
         where = f"model.parts[{i}]"
         if part.get("type", "box") not in PART_TYPES:
             err(path, f"{where}.type must be one of {sorted(PART_TYPES)}")
-        if check_vec3(path, part.get("size"), f"{where}.size"):
+        if part.get("type") == "loft":
+            check_loft(path, part, where, palette, max_size)
+        elif check_vec3(path, part.get("size"), f"{where}.size"):
             if any(v <= 0 or v > max_size for v in part["size"]):
                 err(path, f"{where}.size values must be between 0 and {max_size} m")
+            elif part.get("type") == "rounded" and not (is_number(part.get("radius", 0.05)) and 0 < part.get("radius", 0.05) <= min(part["size"]) / 2):
+                err(path, f"{where}.radius must be above 0 and at most half the smallest size")
+            elif part.get("type") == "wheel":
+                if part["size"][1] != part["size"][2]:
+                    err(path, f"{where}.size must be [width, diameter, diameter]")
+                if "rot" in part:
+                    err(path, f"{where}: a wheel has no rot (its axle is the X axis)")
+                if not isinstance(part.get("spokes", 5), int) or not 0 <= part.get("spokes", 5) <= 12:
+                    err(path, f"{where}.spokes must be a whole number from 0 to 12")
+        if not isinstance(part.get("mirror", False), bool):
+            err(path, f"{where}.mirror must be true or false")
         if "offset" in part:
             check_vec3(path, part["offset"], f"{where}.offset")
         if "rot" in part:
@@ -63,6 +82,97 @@ def check_model(path: Path, model, palette: set, max_size: float) -> None:
             err(path, f"{where}.color '{part.get('color')}' is not in content/palette.json")
         if "material" in part and part["material"] not in MATERIALS:
             err(path, f"{where}.material must be one of {sorted(MATERIALS)}")
+
+
+def is_number(value) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def is_points(value, size: int) -> bool:
+    return isinstance(value, list) and all(isinstance(p, list) and len(p) == size and all(map(is_number, p)) for p in value)
+
+
+def check_loft(path: Path, part: dict, where: str, palette: set, max_size: float) -> None:
+    sections = part.get("sections")
+    if not is_points(sections, 5) or not 2 <= len(sections) <= MAX_SECTIONS:
+        err(path, f"{where}.sections must be 2 to {MAX_SECTIONS} of [z, half_low, half_high, y_low, y_high]")
+        return
+    for a, b in zip(sections, sections[1:]):
+        if b[0] <= a[0]:
+            err(path, f"{where}.sections must go from front to back: z {b[0]} comes after {a[0]}")
+    for s in sections:
+        if s[1] < 0 or s[2] < 0 or s[4] <= s[3]:
+            err(path, f"{where}.sections: at z {s[0]} the half widths must not be negative, and y_high must be above y_low")
+    if sections[-1][0] - sections[0][0] > max_size or any(2 * max(s[1], s[2]) > max_size for s in sections):
+        err(path, f"{where} is bigger than {max_size} m")
+    if not (is_number(part.get("corner", 0.4)) and 0.05 <= part.get("corner", 0.4) <= 1):
+        err(path, f"{where}.corner must be from 0.05 (square) to 1 (round)")
+    points = part.get("points", 16)
+    if not (isinstance(points, int) and 8 <= points <= 24 and points % 2 == 0):
+        err(path, f"{where}.points must be an even number from 8 to 24")
+    if not isinstance(part.get("open", False), bool):
+        err(path, f"{where}.open must be true or false")
+    if not is_points(part.get("arches", []), 3) or any(a[2] <= 0 for a in part.get("arches", [])):
+        err(path, f"{where}.arches must be a list of [z, y, radius]")
+    marks = part.get("marks", [])
+    if not isinstance(marks, list) or len(marks) > MAX_MARKS:
+        err(path, f"{where}.marks must be a list of at most {MAX_MARKS}")
+        return
+    for k, mark in enumerate(marks):
+        check_mark(path, mark, f"{where}.marks[{k}]", palette)
+
+
+def check_mark(path: Path, mark: dict, where: str, palette: set) -> None:
+    if mark.get("from") not in MARK_SIDES:
+        err(path, f"{where}.from must be one of {sorted(MARK_SIDES)}")
+    shape = mark.get("shape")
+    if not is_points(shape, 2) or len(shape) < 2:
+        err(path, f"{where}.shape must be the points round a flat shape, or two opposite corners of a rectangle")
+    elif len(shape) == 2:
+        if shape[0][0] == shape[1][0] or shape[0][1] == shape[1][1]:
+            err(path, f"{where}.shape: two points must be opposite corners of a rectangle")
+    else:
+        turns = [(b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])
+                 for a, b, c in zip(shape, shape[1:] + shape[:1], shape[2:] + shape[:2])]
+        if min(turns) < -1e-9 < 1e-9 < max(turns):
+            err(path, f"{where}.shape has a hollow corner: cut it into shapes without one")
+    if "depth" in mark and not (is_points([mark["depth"]], 2) and mark["depth"][0] < mark["depth"][1]):
+        err(path, f"{where}.depth must be [from, to]")
+    if mark.get("color") not in palette:
+        err(path, f"{where}.color '{mark.get('color')}' is not in content/palette.json")
+    if "material" in mark and mark["material"] not in MATERIALS:
+        err(path, f"{where}.material must be one of {sorted(MATERIALS)}")
+    if "role" in mark and mark["role"] not in MARK_ROLES:
+        err(path, f"{where}.role must be one of {sorted(MARK_ROLES)}")
+    if not isinstance(mark.get("mirror", False), bool):
+        err(path, f"{where}.mirror must be true or false")
+
+
+def check_vehicle_model(path: Path, d: dict, palette: set) -> None:
+    """What a vehicle's model needs besides being a model."""
+    model = d.get("model")
+    if not isinstance(model, dict) or not isinstance(model.get("parts"), list):
+        return
+    parts = [p for p in model["parts"] if isinstance(p, dict)]
+    marks = [m for p in parts if isinstance(p.get("marks"), list) for m in p["marks"] if isinstance(m, dict)]
+    if not d.get("water") and not any(p.get("type") == "wheel" for p in parts):
+        err(path, "a vehicle on land needs parts of type 'wheel'")
+    if "box" in model and not (is_points(model["box"], 3) and len(model["box"]) == 2 and all(a < b for a, b in zip(*model["box"]))):
+        err(path, "model.box must be [[x, y, z], [x, y, z]], the lowest corner and the highest")
+    painted = [p for p in parts + marks if p.get("material") == "carpaint"]
+    if painted:
+        for p in parts + marks:
+            if "material" in p and p["material"] not in CARPAINT_FINISHES:
+                err(path, f"material '{p['material']}' does not go with carpaint (use one of {sorted(CARPAINT_FINISHES)})")
+    for paint in d.get("paints", []):
+        if paint not in palette:
+            err(path, f"paints: '{paint}' is not in content/palette.json")
+        if not painted:
+            err(path, "paints needs a model with carpaint")
+            break
+    security = d.get("security")
+    if isinstance(security, dict) and security.get("locked") and not any(m.get("role") == "driver_window" for m in marks):
+        err(path, "a vehicle that can be locked needs a mark with the role 'driver_window' (the window that is broken)")
 
 
 def check_common(path: Path, d: dict, prefix: str) -> None:
@@ -254,6 +364,7 @@ def main() -> int:
         if "wade_depth" in d and (not isinstance(d["wade_depth"], (int, float)) or d["wade_depth"] <= 0):
             err(path, "wade_depth must be a positive number (m of water the vehicle can drive through)")
         check_handling(path, d)
+        check_vehicle_model(path, d, palette)
         security = d.get("security", {})
         if not isinstance(security, dict):
             err(path, "security must be an object")
@@ -319,6 +430,10 @@ def main() -> int:
         for vid in traffic.get("vehicles", []):
             if vid not in vehicles:
                 err(path, f"traffic uses unknown vehicle '{vid}'")
+        for kind, variants in traffic.get("variants", {}).items():
+            for vid in [kind] + variants:
+                if vid not in vehicles:
+                    err(path, f"traffic.variants uses unknown vehicle '{vid}'")
         if not 0 <= region.get("traffic_light_compliance", 1) <= 1:
             err(path, "traffic_light_compliance must be between 0 and 1")
         if not 0 <= traffic.get("count", 0) <= 60:

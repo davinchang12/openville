@@ -5,7 +5,7 @@ extends Node
 ## picks colors and kinds; this script decides how they render. That keeps contributed items
 ## consistent with the semi-realistic look and lets low-end devices use cheaper materials.
 
-const KINDS := ["paint", "concrete", "asphalt", "glass", "window", "light", "metal", "plastic", "wood", "foliage", "cloth", "skin", "rubber", "dark", "sign"]
+const KINDS := ["paint", "concrete", "asphalt", "glass", "window", "light", "metal", "plastic", "wood", "foliage", "cloth", "skin", "rubber", "dark", "sign", "carpaint"]
 
 ## Kind used when a part doesn't name one, guessed from its palette color name.
 const COLOR_KIND := {
@@ -102,6 +102,9 @@ func get_material(color: Color, kind: String) -> StandardMaterial3D:
 			m.roughness = 1.0
 		"rubber", "dark":
 			m.roughness = 0.9
+		"carpaint":
+			load("res://core/car_paint.gd").dress(m, high_quality)
+			_lamps.append(m)
 	_cache[key] = m
 	_apply_night()
 	return m

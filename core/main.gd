@@ -598,17 +598,18 @@ func spawn_dropped_item(item_id: String, pos: Vector3, rot_y := 0.0) -> Node3D:
 
 
 ## A car the player took from traffic. It is kept in save files like region vehicles.
-func spawn_taken_vehicle(vehicle_id: String, pos: Vector3, rot_y: float) -> Node3D:
+func spawn_taken_vehicle(vehicle_id: String, pos: Vector3, rot_y: float, paint := "") -> Node3D:
 	_taken_counter += 1
-	return spawn_vehicle(vehicle_id, pos, rot_y, "taken:%d" % _taken_counter)
+	return spawn_vehicle(vehicle_id, pos, rot_y, "taken:%d" % _taken_counter, paint)
 
 
-func spawn_vehicle(vehicle_id: String, pos: Vector3, rot_y: float, key: String) -> Node3D:
+func spawn_vehicle(vehicle_id: String, pos: Vector3, rot_y: float, key: String, paint := "") -> Node3D:
 	var def: Dictionary = Content.vehicles.get(vehicle_id, {})
 	if def.is_empty():
 		push_warning("Unknown vehicle '%s'" % vehicle_id)
 		return null
 	var node: CharacterBody3D = VehicleScript.new()
+	node.paint = paint
 	node.setup(vehicle_id, def, key)
 	node.position = pos
 	node.rotation.y = rot_y
@@ -832,6 +833,7 @@ func build_save_data() -> Dictionary:
 				state["window_broken"] = true
 			if String(child.key).begins_with("taken:"):
 				state["vehicle"] = child.vehicle_id
+				state["paint"] = child.paint
 			vehicle_states[child.key] = state
 	return {
 		"version": GameState.SAVE_VERSION,
@@ -880,7 +882,7 @@ func load_game() -> bool:
 	for vehicle_key in vehicle_states:
 		var state: Dictionary = vehicle_states[vehicle_key]
 		if String(vehicle_key).begins_with("taken:"):
-			var taken := spawn_taken_vehicle(String(state.get("vehicle", "")), Content.vec3(state.get("pos")), deg_to_rad(float(state.get("rot", 0))))
+			var taken := spawn_taken_vehicle(String(state.get("vehicle", "")), Content.vec3(state.get("pos")), deg_to_rad(float(state.get("rot", 0))), String(state.get("paint", "")))
 			if taken and state.has("fuel"):
 				taken.fuel = float(state["fuel"])
 			if taken and state.has("health"):

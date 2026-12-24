@@ -7,6 +7,7 @@ extends Node3D
 ## you break it, and the alarm, if it has one, goes off. A broken window stays broken
 ## (and the car unlocked) until the car is new again.
 
+const Model := preload("res://core/model.gd")
 const ALARM_SECONDS := 20.0
 const SHARDS_SECONDS := 120.0  # the glass on the road, before it is swept away
 const ALARM_SOUND := "sounds/car_alarm.wav"
@@ -97,13 +98,11 @@ func _process(delta: float) -> void:
 func _hole() -> MeshInstance3D:
 	var side: float = get_tree().get_first_node_in_group("world_root")._driving_side()
 	var hole := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3(0.04, 0.36, 0.8)
-	hole.mesh = mesh
+	# (On the driver's side: away from the kerb they drive by.)
+	for child in _vehicle.get_children():
+		if child is Model:
+			hole.mesh = child.cover("driver_window", -int(side))
 	hole.material_override = Content.material("dark")
-	# (On the driver's side: away from the kerb they drive by; the cabin's side, its
-	# front half.)
-	hole.position = Vector3(-side * 0.79, 1.14, -0.15)
 	add_child(hole)
 	return hole
 

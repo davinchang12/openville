@@ -12,7 +12,8 @@ extends Node3D
 ## taken one) and a new car is put down. `staying_cars()` and `leaving_cars()` are the
 ## counts all three rules go by.
 ##
-## Region settings ("traffic"): count, vehicles (vehicle ids), speed [min, max] in m/s.
+## Region settings ("traffic"): count, vehicles (vehicle ids), variants (what
+## one of a kind may turn out to be), speed [min, max] in m/s.
 ## Every intersection has traffic lights; region "traffic_light_compliance" (0..1) is the
 ## share of drivers who actually stop on red.
 
@@ -258,8 +259,9 @@ func spawn_car(avoid: Vector3, only_id := "") -> Node3D:
 			continue
 		if _occupied(pos):
 			continue
+		vehicle_id = Content.variant(settings, vehicle_id, pos)
 		var car: Node3D = TrafficCar.new()
-		car.setup(self, vehicle_id, def, lane, 1, pos, _a_speed())
+		car.setup(self, vehicle_id, Content.vehicles[vehicle_id], lane, 1, pos, _a_speed())
 		car.runs_reds = not car.police and rng.randf() > compliance
 		add_child(car)
 		return car

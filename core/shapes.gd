@@ -75,6 +75,75 @@ static func loft(rings: Array[PackedVector3Array], cap_start := true, cap_end :=
 	return [out_v, out_n]
 
 
+## The same skin as loft(), as faces to paint on or cut before they are drawn: one array of
+## points each, clockwise seen from outside, a side of the skin or a third of an end.
+static func skin_faces(rings: Array[PackedVector3Array]) -> Array[PackedVector3Array]:
+	var out: Array[PackedVector3Array] = []
+	var around := rings[0].size()
+	for r in rings.size() - 1:
+		for i in around:
+			var next := (i + 1) % around
+			keep_face(out, PackedVector3Array([rings[r][i], rings[r + 1][i], rings[r + 1][next], rings[r][next]]))
+	for end in [0, rings.size() - 1]:
+		var hub := Vector3.ZERO
+		for p in rings[end]:
+			hub += p / around
+		for i in around:
+			var one: Vector3 = rings[end][i]
+			var two: Vector3 = rings[end][(i + 1) % around]
+			keep_face(out, PackedVector3Array([hub, one, two] if end == 0 else [hub, two, one]))
+	return out
+
+
+## (Points on top of each other are one; what is left with no area is no face.)
+static func keep_face(faces: Array[PackedVector3Array], face: PackedVector3Array) -> void:
+	var kept := PackedVector3Array()
+	for p in face:
+		if kept.is_empty() or p.distance_squared_to(kept[kept.size() - 1]) > 4e-8:
+			kept.append(p)
+	if kept.size() > 1 and kept[0].distance_squared_to(kept[kept.size() - 1]) <= 4e-8:
+		kept.resize(kept.size() - 1)
+	if kept.size() > 2 and outward(kept).length_squared() > 1e-14:
+		faces.append(kept)
+
+
+## Which way a face looks, as long as twice its area.
+static func outward(face: PackedVector3Array) -> Vector3:
+	var out := Vector3.ZERO
+	for k in range(1, face.size() - 1):
+		out += (face[k + 1] - face[0]).cross(face[k] - face[0])
+	return out
+
+
+## A normal for every point of every face: smooth across an edge that bends less than
+## `degrees`, sharp across one that bends more.
+static func crease(faces: Array[PackedVector3Array], degrees: float) -> Array[PackedVector3Array]:
+	var least := cos(deg_to_rad(degrees))
+	var looks := PackedVector3Array()
+	var flat := PackedVector3Array()
+	var meeting := {}  # where -> the faces with a point there
+	for f in faces.size():
+		looks.append(outward(faces[f]))
+		flat.append(looks[f].normalized())
+		for p in faces[f]:
+			var where := Vector3i((p * 2000.0).round())
+			if not meeting.has(where):
+				meeting[where] = PackedInt32Array()
+			if not meeting[where].has(f):
+				meeting[where].append(f)
+	var out: Array[PackedVector3Array] = []
+	for f in faces.size():
+		var normals := PackedVector3Array()
+		for p in faces[f]:
+			var sum := Vector3.ZERO
+			for other in meeting[Vector3i((p * 2000.0).round())]:
+				if flat[other].dot(flat[f]) >= least:
+					sum += looks[other]
+			normals.append(sum.normalized())
+		out.append(normals)
+	return out
+
+
 ## A box of this size centered on the origin with its edges rounded `radius` deep: 108
 ## triangles, for what you see from close by (a plain box is 12).
 static func rounded_box(size: Vector3, radius: float) -> Array:

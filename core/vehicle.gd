@@ -26,6 +26,9 @@ const SHALLOW := 0.6
 var vehicle_id := ""
 var def: Dictionary = {}
 var key := ""
+## The color of its bodywork, one of its definition's "paints" ("": as it is drawn). Its
+## key's, unless it was given one before `setup`.
+var paint := ""
 var driver: Node = null
 var speed := 0.0
 var _engine: AudioStreamPlayer3D
@@ -149,12 +152,14 @@ func setup(p_vehicle_id: String, p_def: Dictionary, p_key: String) -> void:
 	fuel = fuel_capacity
 	if water:
 		floor_snap_length = 0.0
-	var model := Content.build_model(def.get("model", {}))
+	if paint == "":
+		paint = Content.paint_for(def, key)
+	var model := Content.build_model(def.get("model", {}), paint)
 	add_child(model)
 	_model = model
 	if not water:
 		lights = VehicleLights.new()
-		lights.setup(model, def)
+		lights.setup(model)
 		model.add_child(lights)
 	damage = VehicleDamage.new()
 	damage.setup(self, model)
@@ -167,7 +172,7 @@ func setup(p_vehicle_id: String, p_def: Dictionary, p_key: String) -> void:
 	_reach_radius = VehicleStrike.radius(_reach)
 	if not water:
 		suspension = VehicleSuspension.new()
-		suspension.setup(model, def)
+		suspension.setup(model)
 		handling = VehicleHandling.new()
 		handling.setup(def)
 		for i in suspension.wheels.size():

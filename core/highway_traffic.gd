@@ -26,6 +26,7 @@ var gen: RefCounted
 var count := 0
 var speed := Vector2(13, 18)
 var vehicle_ids: Array = []
+var city_traffic: Dictionary = {}
 var rng := RandomNumberGenerator.new()
 ## Where wheels go (core/lanes.gd): this traffic drives the roads between towns.
 var lanes: RefCounted
@@ -43,7 +44,8 @@ func setup(p_gen: RefCounted, region: Dictionary, p_lanes: RefCounted) -> void:
 	count = int(settings.get("count", 0))
 	var s: Array = settings.get("speed", [13, 18])
 	speed = Vector2(float(s[0]), float(s[1]))
-	vehicle_ids = region.get("traffic", {}).get("vehicles", [])
+	city_traffic = region.get("traffic", {})
+	vehicle_ids = city_traffic.get("vehicles", [])
 	rng.seed = int(region.get("world", {}).get("seed", 1)) + 313
 
 
@@ -133,8 +135,10 @@ func spawn_near(pos: Vector3, min_distance: float, max_distance: float) -> Node3
 	var def: Dictionary = Content.vehicles.get(vehicle_id, {})
 	if def.is_empty():
 		return null
+	var from: Vector3 = lanes.lines[spot.x][spot.y]
+	vehicle_id = Content.variant(city_traffic, vehicle_id, from)
 	var car: Node3D = TrafficCar.new()
-	car.setup(self, vehicle_id, def, spot.x, spot.y + 1, lanes.lines[spot.x][spot.y], rng.randf_range(speed.x, speed.y))
+	car.setup(self, vehicle_id, Content.vehicles[vehicle_id], spot.x, spot.y + 1, from, rng.randf_range(speed.x, speed.y))
 	add_child(car)
 	return car
 
