@@ -18,6 +18,8 @@ const BED_SEEN := 1000.0
 const VIADUCT_SEEN := 1500.0
 const SLEEPERS_SEEN := 95.0
 const LOOK_EVERY := 0.3
+## And only once you have come this far since all there is to lay was laid (m).
+const MOVED := 8.0
 ## What is built is so wide, from the middle, and its walls so high (m).
 const HALF_DECK := 4.85
 const WALL := 0.95
@@ -41,6 +43,7 @@ var _gen: RefCounted
 var _lengths: Dictionary = {}  # number -> its node
 var _pieces: Dictionary = {}
 var _look := 0.0
+var _laid_from := Vector3.INF
 
 
 func setup(p_line: RefCounted, gen: RefCounted, near: Vector3) -> void:
@@ -70,6 +73,9 @@ func _process(delta: float) -> void:
 	if camera == null:
 		return
 	var here := camera.global_position
+	if here.distance_squared_to(_laid_from) < MOVED * MOVED:
+		_look = LOOK_EVERY
+		return
 	# (What is beside you before what is far off: skip a ride and you are somewhere else at once.)
 	if _lay_next_length(here, SLEEPERS_SEEN) or _lay_next_piece(here) or _lay_next_length(here, VIADUCT_SEEN):
 		return  # (the next one in the next frame)
@@ -77,6 +83,7 @@ func _process(delta: float) -> void:
 		if _far_from(k * PIECE, PIECE, here) > SLEEPERS_SEEN * 2.0:
 			_pieces[k].queue_free()
 			_pieces.erase(k)
+	_laid_from = here
 	_look = LOOK_EVERY
 
 

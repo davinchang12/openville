@@ -20,9 +20,9 @@ ROOT = Path(__file__).resolve().parent.parent / "content"
 
 KNOWN_TAGS = {"pickable", "edible", "vendor", "deliverable", "dropoff", "wearable", "sleep", "wardrobe", "cash", "board", "relic"}
 PART_TYPES = {"box", "rounded", "loft", "wheel", "cylinder", "cone", "sphere", "capsule", "prism"}
-MATERIALS = {"paint", "lacquer", "concrete", "asphalt", "glass", "window", "light", "metal", "plastic", "wood", "foliage", "cloth", "skin", "rubber", "dark", "sign", "carpaint"}
+MATERIALS = {"paint", "lacquer", "concrete", "asphalt", "glass", "window", "light", "metal", "plastic", "wood", "foliage", "cloth", "skin", "rubber", "dark", "sign", "carpaint", "cabin"}
 # What a part of a vehicle can be made of: the finishes in core/car_paint.gd, and lamps.
-CARPAINT_FINISHES = {"carpaint", "plastic", "metal", "glass", "rubber", "dark", "cloth", "wood", "paint", "light"}
+CARPAINT_FINISHES = {"carpaint", "plastic", "metal", "glass", "rubber", "dark", "cloth", "wood", "paint", "light", "cabin"}
 MARK_SIDES = {"front", "back", "top", "side", "left", "right"}
 MARK_ROLES = {"head_lamp", "tail_lamp", "driver_window", "front_bumper", "rear_bumper", "door", "hood"}
 ALLOWED_LICENSES = {"CC-BY-4.0", "CC0-1.0"}
