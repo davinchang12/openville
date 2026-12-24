@@ -69,6 +69,7 @@ var _hip := 0.0
 var _since_brandished := BRANDISH_EVERY
 var _to_settle := 0.0
 var _worn_key := ""
+var _over_the_shoulder := false  # and it was this that put the camera there
 
 
 func setup(p_world: Node) -> void:
@@ -85,19 +86,17 @@ func setup(p_world: Node) -> void:
 	_add_buttons()
 
 
-## On a touch screen: the attack button fires for as long as it is held, and next to it are
-## the aim (a tap up, a tap down) and, with something carried, the next weapon and a reload.
+## On a touch screen: in the place of the fist a button that fires for as long as it is held,
+## and with something carried the aim (a tap up, a tap down), a reload and the next weapon.
 func _add_buttons() -> void:
-	var buttons: Array = world.touch.buttons
-	for i in buttons.size():
-		if buttons[i]["action"] == "attack":
-			var button: Dictionary = buttons[i].duplicate()
-			button["hold"] = true
-			buttons[i] = button
-	buttons.append({"action": "aim", "icon": "aim", "at": Vector2(-128, -196), "size": 54.0, "when": func() -> bool: return can_aim()})
-	buttons.append({"action": "next_weapon", "icon": "arm", "at": Vector2(-116, -258), "size": 46.0, "when": func() -> bool: return not carried.is_empty() and usable()})
-	buttons.append({"action": "reload", "icon": "reload", "at": Vector2(-196, -226), "size": 46.0,
-		"when": func() -> bool: return weapon() != null and weapon().is_gun() and weapon().loaded < weapon().magazine() and usable()})
+	world.touch.buttons.append_array([
+		{"action": "attack", "icon": "fire", "at": Vector2(-60, -144), "size": 60.0, "hold": true, "rank": 1, "when": armed},
+		{"action": "aim", "icon": "aim", "at": Vector2(-128, -196), "size": 54.0, "rank": 2, "when": can_aim},
+		{"action": "next_weapon", "icon": "swap", "at": Vector2(-116, -258), "size": 46.0, "rank": 4,
+			"when": func() -> bool: return not carried.is_empty() and usable()},
+		{"action": "reload", "icon": "reload", "at": Vector2(-196, -226), "size": 46.0, "rank": 3,
+			"when": func() -> bool: return can_aim() and weapon().loaded < weapon().magazine()},
+	])
 
 
 # --- What you carry ----------------------------------------------------------------------
@@ -280,8 +279,9 @@ func _look_through() -> void:
 	if aiming:
 		rig.style = &"aim"
 		rig.aim_fov = float(weapon().def.get("zoom", AIM_FOV))
-	elif rig.style == &"aim":
+	elif _over_the_shoulder and rig.style == &"aim":
 		rig.style = &"follow"
+	_over_the_shoulder = aiming
 
 
 ## On the body what is on the body, in the hand what is in it: away in the water, at the

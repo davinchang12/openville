@@ -12,9 +12,12 @@ var reloading := 0.0
 ## How far this burst has already pushed the shots apart (degrees).
 var bloom := 0.0
 var _cool := 0.0
+var _since := INF  # s, the last shot
 
-## The spread of a burst goes back to nothing at this rate (degrees a second).
+## The spread of a burst goes back to nothing at this rate (degrees a second), once the
+## trigger has been left alone for this long (s).
 const SETTLES := 7.0
+const SETTLES_AFTER := 0.16
 
 
 func _init(p_id: String, p_loaded := -1) -> void:
@@ -44,7 +47,9 @@ func ammo() -> String:
 ## A step of time. True: a reload is done, and whoever holds it fills the magazine.
 func tick(delta: float) -> bool:
 	_cool = maxf(0.0, _cool - delta)
-	bloom = maxf(0.0, bloom - SETTLES * delta)
+	_since += delta
+	if _since > SETTLES_AFTER:
+		bloom = maxf(0.0, bloom - SETTLES * delta)
 	if reloading <= 0.0:
 		return false
 	reloading -= delta
@@ -63,6 +68,7 @@ func fire() -> bool:
 	if not ready() or loaded <= 0:
 		return false
 	loaded -= 1
+	_since = 0.0
 	rest()
 	bloom = minf(bloom + float(def.get("bloom", 0.0)), float(def.get("bloom_most", 4.0)))
 	return true

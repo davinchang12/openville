@@ -307,18 +307,18 @@ func _aimed() -> void:
 
 func _help_for_a_thumb() -> void:
 	await _afresh()
-	var one := _someone(HERE + Vector3(1.0, 0, -12))
+	var one := _someone(HERE + Vector3(-1.0, 0, -12))
 	await t.frames(10)
-	var eye := HERE + Vector3(0.5, 1.6, 1.5)
+	var eye := HERE + Vector3(-0.5, 1.6, 1.5)
 	var muzzle := HERE + Vector3(0.2, 1.4, -0.6)
 	var way := Vector3(0, 0, -1)
 	t.check(gunplay.meant(main, eye, way, muzzle, 0.16, 60.0, player) == one, "a thumb's aim finds whoever is near it")
 	t.check(gunplay.meant(main, eye, way.rotated(Vector3.UP, 0.5), muzzle, 0.16, 60.0, player) == null, "and nobody who is not")
-	_wall(HERE + Vector3(1.0, 1.5, -9), Vector3(2.2, 3, 0.2))
+	_wall(HERE + Vector3(-1.0, 1.5, -9), Vector3(2.2, 3, 0.2))
 	await t.frames(2)
 	t.check(gunplay.meant(main, eye, way, muzzle, 0.16, 60.0, player) == null, "nor anyone behind a wall")
 	_walls.pop_back().free()
-	_wall(muzzle + Vector3(0.1, 0.0, -0.8), Vector3(0.4, 0.6, 0.2))
+	_wall(muzzle + Vector3(-0.1, 0.0, -0.8), Vector3(0.4, 0.6, 0.2))
 	await t.frames(2)
 	t.check(gunplay.meant(main, eye, way, muzzle, 0.16, 60.0, player) == null, "nor one you see but the weapon has something before it for")
 	_walls.pop_back().free()
@@ -335,7 +335,7 @@ func _help_for_a_thumb() -> void:
 			await t.get_tree().physics_frame
 		drawn[device] = main.camera_rig.yaw
 		gunplay.hold_aim(false)
-	t.check(drawn[&"mouse"] == 0.0 and drawn[&"touch"] < -0.01, "a mouse is left alone, a thumb is drawn towards them (%.3f, %.3f)" % [drawn[&"mouse"], drawn[&"touch"]])
+	t.check(drawn[&"mouse"] == 0.0 and drawn[&"touch"] > 0.01, "a mouse is left alone, a thumb is drawn towards them (%.3f, %.3f)" % [drawn[&"mouse"], drawn[&"touch"]])
 
 
 func _brandished() -> void:
@@ -406,11 +406,9 @@ func _thrown() -> void:
 	main.add_child(bomb)
 	bomb.throw(main, "base.grenade", player, HERE + Vector3(0.6, 1.6, -1), Vector3(0, 4.0, -9.0))
 	var lives := [1.0]
-	await _until(4.0, func() -> bool:
-		if is_instance_valid(bomb):
-			lives[0] = bomb._time
-			return false
-		return true)
+	while is_instance_valid(bomb) and lives[0] < 5.0:
+		lives[0] = bomb._time
+		await t.get_tree().physics_frame
 	t.check(absf(lives[0] - float(Content.weapons["base.grenade"]["fuse"])) < 0.1, "a grenade goes off when its time is up (%.1f s)" % lives[0])
 	t.check(near.health <= 0.0 or near.state in ["thrown", "down"], "whoever is near is thrown off their feet (%s, %.0f)" % [near.state, near.health])
 	t.check(hidden.health > near.health + 20.0 and is_equal_approx(far.health, 100.0), "whoever is behind a wall has the better of it, and far off nothing happens (%.0f, %.0f, %.0f)" % [near.health, hidden.health, far.health])
@@ -507,7 +505,7 @@ func _takes_cover() -> void:
 		gun.fight(1.0 / 60.0)
 		var at: Vector3 = gun.who.global_position
 		through = through or (absf(at.x - where.x - 1.6) < 1.0 and absf(at.z - where.z - 1.2) < 0.2)
-		if gun.doing == &"cover" and there == INF:
+		if gun.doing == &"cover" and gun.who._body.low:
 			there = i / 60.0
 			break
 		await t.get_tree().physics_frame
@@ -550,12 +548,14 @@ func _gunman_in_the_open() -> void:
 			break
 	t.check(first > 0.3 and first < 2.5 and least < 100.0, "in the open they take a moment, fire, and it hurts (first shot after %.1f s, %.0f health left)" % [first, least])
 	GameState.health = 100.0
+	gun.who.global_position = HERE + Vector3(0, 0, -10)
+	gun._drop_plan()
 	_wall(HERE + Vector3(0, 1.5, -4), Vector3(9, 3, 0.2))
 	await t.frames(2)
 	for i in 40:
 		gun.fight(1.0 / 60.0)
 		await t.get_tree().physics_frame
-	t.check(not gun._sees and gun.last_seen.distance_to(player.global_position) < 0.5 and GameState.health == 100.0, "they do not see or shoot through a wall, and remember where you were")
+	t.check(not gun._sees and gun.last_seen.distance_to(player.global_position) < 0.5 and GameState.health == 100.0, "they do not see or shoot through a wall, and remember where you were (%s, %.0f health)" % [gun.last_seen - player.global_position, GameState.health])
 	var fled: Node3D = gun.who
 	gun.who.health = 100.0
 	var on: bool = gun.fight(1.0 / 60.0)
@@ -610,6 +610,7 @@ func _the_trunk() -> void:
 	var car: Node3D = t._first_vehicle("base.hatchback")
 	car.global_transform = car.home
 	car.security._locks = false
+	car.security.set_window(false)
 	var end: float = HitVolumes.shape_of(car.def)["box"].end.z
 	player.global_position = car.global_transform * Vector3(0, 0.1, end + 0.6)
 	gunplay.take("base.shotgun", 3)
