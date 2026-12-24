@@ -232,14 +232,17 @@ func _until_it_is_there() -> void:
 
 
 ## You are put down somewhere else now, by an arrest or an ambulance: dark at once, and light
-## when that place is there. The game goes on.
+## when that place is there, or after LONGEST_DARK. The game goes on, without you till then.
 func wake_up_elsewhere() -> void:
 	_dark += 1
 	_veil.color.a = 1.0
 	if _world.city:
 		_world.city.set("unhurried", true)
+	_world.player.away = true
 	await _until_it_is_there()
 	_dark -= 1
+	if _dark == 0:
+		_world.player.away = false
 	if _dark == 0 and not _busy:
 		create_tween().tween_property(_veil, "color:a", 0.0, 0.5)
 
