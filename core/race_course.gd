@@ -27,8 +27,8 @@ const STEEPEST := 0.42
 const SLOPE_COSTS := 9.0
 const WOOD_COSTS := 2.5  # (between trees: they go round a wood where they can)
 const DRY := 1.2
-## Nobody goes faster where there is no road (m/s).
-const OVER_LAND := 18.0
+## Nobody goes flat out where there is no road.
+const OVER_LAND := 0.65
 const DEEP := 2.2
 ## How far to the left and to the right of the line there is room for someone passing (m).
 ## In a street the line keeps to its own side, and the other side is there too, unless
@@ -209,7 +209,7 @@ func paces(holds: float, turns: float, brakes: float, top: float) -> PackedFloat
 		var most := top
 		var grips := holds
 		if leg_at(k * step)["way"] == "country":
-			most = minf(top, OVER_LAND)
+			most = top * OVER_LAND
 			grips = holds * 0.7
 		out[k] = most if bend < 0.0005 else minf(most, minf(sqrt(grips / bend), turns / bend))
 	for again in (2 if closed else 1):

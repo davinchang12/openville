@@ -23,6 +23,7 @@ const SLIPS := Vector2(9.0, 26.0)
 const LOOKS := 0.12
 ## They mind how wide the way is so far ahead of them (m), and further the faster they go.
 const AHEAD := 10.0
+const CRAWLS := 7.0
 ## This much room (m) between two cars side by side, from middle to middle.
 const BESIDE := 2.9
 ## Not moving for so long (s) they back out of it, and for so long they are put back on the
@@ -106,6 +107,16 @@ static func hands(car: Node3D, way: RefCounted, metres: float, to_side: float, w
 	return Vector3(gas, turn, 0.0)
 
 
+## How far to either side there is room for somebody going so fast: with a bend coming up
+## only what there is in the bend, unless they are crawling past a queue.
+static func room_for(way: RefCounted, metres: float, pace: float) -> Vector2:
+	var out: Vector2 = way.room(metres, AHEAD + absf(pace) * 1.6)
+	if absf(pace) > CRAWLS:
+		var soon: Vector2 = way.room(metres + absf(pace) * 1.6)
+		out = Vector2(maxf(out.x, soon.x), minf(out.y, soon.y))
+	return out
+
+
 func _controls() -> Vector3:
 	if not going or (time >= 0.0 and not course.closed):
 		return Vector3(-1.0 if speed > 0.6 else 0.0, 0.0, 1.0 if speed <= 0.6 else 0.0)
@@ -148,7 +159,7 @@ func _mind(delta: float) -> void:
 	if _look <= 0.0:
 		_look = LOOKS
 		_look_out()
-	var room: Vector2 = course.room(along, AHEAD + absf(speed) * 1.6)
+	var room := room_for(course, along, speed)
 	var to := _keeps + (_slip_side * 2.2 if _slip_for > 0.0 else 0.0)
 	aside = move_toward(aside, clampf(to, room.x, room.y), (1.5 + absf(speed) * 0.16) * delta)
 
@@ -158,7 +169,7 @@ func _look_out() -> void:
 	var way: Vector3 = course.ahead(along)
 	var reach := 9.0 + absf(speed) * 1.1
 	var from := global_position
-	var room: Vector2 = course.room(along, AHEAD + absf(speed) * 1.6)
+	var room := room_for(course, along, speed)
 	var nearest := reach
 	for group: StringName in [&"vehicle", &"on_wheels"]:
 		for other: Node3D in Nearby.along(group, from, from + way * reach, 6.0):

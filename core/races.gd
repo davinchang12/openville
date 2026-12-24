@@ -81,6 +81,7 @@ var _look := 0.0
 var _waited := 0.0
 var _asked := ""  # the ring you are in and have answered in
 var _lent: Array[Node3D] = []
+var _on_the_roads := -1  # cars, when no race is on
 var _count := 0.0
 var _home := 0  # how many of them are in
 var _astray := 0.0
@@ -333,19 +334,24 @@ func _slot(k: int, _of: int) -> Vector2:
 ## the police look for is run between those who are up late, any other on a closed course.
 ## (It is dark for a moment, as the grid is made: nobody sees them go.)
 func _make_room() -> void:
-	if course.legs.any(func(leg: Dictionary) -> bool: return leg["way"] == "streets"):
+	if course.legs.any(func(leg: Dictionary) -> bool: return leg["by"] in ["car", "motorbike", "bicycle"]):
 		var share := OUT_LATE if def.get("police", false) else 0.0
 		_open_streets(share)
-		for car: Node3D in world.traffic.cars():
-			if not car.on_call and not car.sent and car.mind.called_by == null and randf() >= share:
-				world.traffic.retire(car)
+		for traffic: Node3D in [world.traffic, world.highway]:
+			for car: Node3D in traffic.cars() if traffic else []:
+				if not car.on_call and not car.sent and car.mind.called_by == null and randf() >= share:
+					traffic.retire(car)
 	for car: Node3D in Nearby.around(&"on_wheels", course.at(GRID * 0.5), 45.0):
 		if car.get("traffic") != null and (world.wanted.stars == 0 or not car.get("police")):
 			car.traffic.retire(car)
 
 
-## To so much of the traffic there would be.
+## To so much of the traffic there would be, in town and on the roads.
 func _open_streets(share: float) -> void:
+	if world.get("highway"):
+		if _on_the_roads < 0:
+			_on_the_roads = world.highway.count
+		world.highway.count = roundi(_on_the_roads * share)
 	if world.systems.has("population"):
 		world.systems["population"].cars_let_out = share
 

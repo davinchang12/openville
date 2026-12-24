@@ -300,7 +300,7 @@ func _drive(course: RefCounted, paces: Dictionary, nerve: float) -> void:
 	if car:
 		if not paces.has(by):
 			var grip := float(car.def.get("handling", {}).get("grip_front", 3.0))
-			paces[by] = course.paces(grip * 9.8 * Racer.HOLDS * nerve, float(car.def["steering"]) * Racer.TURNS, car.fittings.braking * 0.7 * nerve, minf(car.fittings.top_speed * nerve, 28.0))
+			paces[by] = course.paces(grip * 9.8 * Racer.HOLDS * nerve, float(car.def["steering"]) * Racer.TURNS, car.fittings.braking * 0.7 * nerve, minf(car.fittings.top_speed * nerve, 28.0) if by == "car" else car.fittings.top_speed * nerve)
 		var past := _way_past(car, course)
 		var hands: Vector3 = Racer.hands(car, course, _races.along, past.x, minf(past.y, course.pace_at(paces[by], _races.along + absf(car.speed) * 0.12)))
 		# (Up against something: back, the wheel the other way, and on.)
@@ -326,7 +326,7 @@ func _drive(course: RefCounted, paces: Dictionary, nerve: float) -> void:
 ## and behind whoever is in front where there is none.
 func _way_past(car: Node3D, course: RefCounted) -> Vector2:
 	var way: Vector3 = course.ahead(_races.along)
-	var room: Vector2 = course.room(_races.along, 40.0) * 0.85  # (none too close to a kerb)
+	var room: Vector2 = Racer.room_for(course, _races.along, car.speed) * 0.85  # (none too close to a kerb)
 	var pace := absf(car.speed)
 	var reach := 14.0 + pace * 5.0
 	var streets: bool = course.leg_at(_races.along)["way"] == "streets"
