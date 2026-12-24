@@ -271,7 +271,7 @@ func _hang() -> void:
 		steps += 1
 	Input.action_release("move_forward")
 	await _steps(20)
-	_t.check(_player.busy and absf(_here().y - 6.0) < 0.1, "falling past an edge it is caught, 2 m under it (%.2f)" % (8.0 - _here().y))
+	_t.check(_player.busy and absf(8.0 - _here().y - _climbing.HANG) < 0.05, "falling past an edge it is caught, hands on it and feet 2.1 m under (%.2f)" % (8.0 - _here().y))
 	_t.check(GameState.health == 100.0, "and nothing hurts")
 	var x := _here().x
 	Input.action_press("move_right")
