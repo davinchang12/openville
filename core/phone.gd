@@ -133,6 +133,8 @@ func _show(screen_name: String) -> void:
 	for one: String in _screens:
 		_screens[one].visible = one == screen_name
 	if screen_name == "jobs":
+		if jobs:
+			jobs.look_round()
 		_refresh_jobs()
 	elif screen_name == "map":
 		map.center_on_you()

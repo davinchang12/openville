@@ -73,7 +73,7 @@ var _district_middles := {}
 func _init(p_cfg: Dictionary, avoid: Array[Vector3] = []) -> void:
 	cfg = p_cfg
 	plan = CityPlan.of(cfg)
-	_avoid = avoid
+	_avoid = avoid  # (the last of them: where the player starts)
 	for shop: String in cfg.get("shops", {}):
 		if cfg["shops"][shop].get("walk_in", false):
 			_walk_in[shop] = true
@@ -83,6 +83,9 @@ func _init(p_cfg: Dictionary, avoid: Array[Vector3] = []) -> void:
 		_placed[Vector2i(int(at[0]), int(at[1]))] = places[key]
 	for at in plan.blocks:
 		_lay(at)
+	# (Of two shops with one name, the first is the one nearest where the game starts.)
+	var start := _avoid[-1] if not _avoid.is_empty() else Vector3.ZERO
+	shops.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["pos"].distance_squared_to(start) < b["pos"].distance_squared_to(start))
 
 
 ## Is a place inside a building (or in the garden of a villa, among containers: anywhere that

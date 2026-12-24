@@ -38,6 +38,7 @@ func run(t: Node) -> void:
 	await _check_buildings(t)
 	await _check_people(t)
 	await _check_names(t)
+	_check_offers(t)
 	await _check_crossing(t, before)
 	await _check_old_save(t)
 	await _check_towns(t)
@@ -74,6 +75,20 @@ func _of(kind: Array[Dictionary], key: String, value: String) -> Dictionary:
 	return {}
 
 
+# --- Work -----------------------------------------------------------------------------------------
+
+## The phone offers deliveries from round the corner, wherever you are.
+func _check_offers(t: Node) -> void:
+	_put(_plan_at(Vector2i(-8, 7)))
+	_main.jobs.look_round()
+	var far: Array = _main.jobs.offers.filter(func(o: Dictionary) -> bool: return o["pickup"].distance_to(_main.player.global_position) > 330.0)
+	t.check(_main.jobs.offers.size() == 4 and far.is_empty(), "the phone has work from round the corner (%d offers, %d from far off)" % [_main.jobs.offers.size(), far.size()])
+
+
+func _plan_at(line: Vector2i) -> Vector3:
+	return Vector3(_plan.node(line).x, 0.1, _plan.node(line).y)
+
+
 # --- What there is ------------------------------------------------------------------------------
 
 func _check_places(t: Node) -> void:
@@ -99,6 +114,13 @@ func _check_places(t: Node) -> void:
 		if not _plan.in_city(shop["pos"].x, shop["pos"].z):
 			lost += 1
 	t.check(lost == 0, "all of them in town (%d are not)" % lost)
+	# A mission says "in front of the laundromat": there is one, not far from where you start.
+	var unknown: Array = _main.city_cfg["buildings"]["shop_names"].filter(func(called: String) -> bool:
+		var first := _of(_main.jobs.shops, "name", called)
+		return first.is_empty() or first["pos"].length() > 450.0)
+	t.check(unknown.is_empty(), "every name in the region's list of shops is over a door near the start (%s are not)" % [unknown])
+	var settled: Array = _main.world_gen.roads.settlements
+	t.check(settled.size() == 7, "and there are seven towns and villages outside (%s)" % [settled.map(func(s: Dictionary) -> String: return s["name"])])
 
 
 func _distinct(of: Array) -> int:
