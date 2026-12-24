@@ -47,7 +47,7 @@ func _init(p_world: Node, boat: Node3D, own: int) -> void:
 
 ## What the boat asks for each step: throttle, wheel, nothing more.
 func hands(boat: Node3D) -> Vector3:
-	var delta: float = boat.get_physics_process_delta_time()
+	var delta: float = boat.goes_for
 	body.global_transform = boat.saddle()
 	if boat.health < _health - 0.5 or boat.last_impact > 4.0:
 		scared = FRIGHT

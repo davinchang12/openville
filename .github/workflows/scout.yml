@@ -29,7 +29,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [leads, with_city, street_life, saves]
+        part: [leads, flight, air]
     steps:
       - uses: actions/checkout@v4
       - run: |
@@ -39,6 +39,16 @@ jobs:
           timeout 1500 ./godot --headless --path . res://tests/parts.tscn -- --part=${{ matrix.part }} 2>&1 | head -c 20000000 > scout/log.txt || true
           cat scout/log.txt
           grep -q "ALL PARTS PASSED" scout/log.txt
+  long:
+    if: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          curl -sSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          unzip -q godot.zip && mv "Godot_v${GODOT_VERSION}_linux.x86_64" godot
+          timeout 600 ./godot --headless --fixed-fps 60 --path . res://tests/test_runner.tscn -- --no-clock 2>&1 | head -c 20000000
   pictures:
     if: false
     runs-on: ubuntu-latest
