@@ -369,7 +369,7 @@ func _lay_out() -> void:
 		_heads["head"].add_theme_font_size_override("font_size", head_type)
 		_heads["head"].position = Vector2(head_x, y + 24.0 - head_type * 0.7)
 		var across := minf(_page.size.x - edge - head_x, 720.0)
-		var high := Style.font(true).get_multiline_string_size(_heads["head"].text, HORIZONTAL_ALIGNMENT_LEFT, across, head_type).y
+		var high := Style.font(true).get_multiline_string_size(_heads["head"].text, HORIZONTAL_ALIGNMENT_LEFT, across, head_type).y + head_type * 0.5  # (its lines stand apart)
 		_heads["head"].size = Vector2(across, high)
 		y = maxf(y + 48.0, _heads["head"].position.y + high)
 	if _heads.has("under"):
@@ -386,7 +386,7 @@ func _lay_out() -> void:
 	if _list is GridContainer:
 		wide = area.size.x + 14.0
 		from = area.position.x - 7.0
-		_list.columns = clampi(int(wide / (CARD_WIDTH * (0.75 if small else 1.0))), 2, 5)
+		_list.columns = clampi(int(wide / (CARD_WIDTH * (0.8 if small else 1.0))), 2, 5)
 		for card in _list.get_children():
 			card.fit((wide + 10.0) / _list.columns - 10.0)
 		_list.add_theme_constant_override("h_separation", 10)
@@ -521,7 +521,7 @@ func _card_lines() -> Array:
 		var fine: bool = card["state"] == "fine"
 		var row := {"kind": "card", "card": card, "off": name == "load" and not fine, "do": _pick.bind(name, of, card["state"]),
 				"text": card["place"] if fine or card["state"] == "elsewhere" else Content.t("slot_" + card["state"]),
-				"lines": ["%s · %s" % [card["when"], _hours(card["played"])] if card["when"] != "" else "", "%s%s" % [Content.t("slot_auto") if of == 0 else Content.t("slot", [of]), _day(card["saved_at"])]]}
+				"lines": ([card["when"], _hours(card["played"])] if card["when"] != "" else []) + ["%s%s" % [Content.t("slot_auto") if of == 0 else Content.t("slot", [of]), _day(card["saved_at"])]]}
 		out.append(row)
 	return out
 

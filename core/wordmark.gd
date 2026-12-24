@@ -9,7 +9,7 @@ const Style := preload("res://core/ui_style.gd")
 const THICK := 0.25
 ## [the room it takes, the space after it, its strokes]
 const LETTERS := [
-	[1.0, 0.3, []],  # the sun
+	[1.0, 0.42, []],  # the sun
 	[0.62, 0.32, [[[0, 1], [0, 0], [0.33, 0], "bowl"], [[0, 0.6], [0.33, 0.6]]]],
 	[0.52, 0.36, [[[0.52, 0], [0, 0], [0, 1], [0.52, 1]], [[0, 0.5], [0.44, 0.5]]]],
 	[0.7, 0.33, [[[0, 1], [0, 0], [0.7, 1], [0.7, 0]]]],

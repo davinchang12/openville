@@ -147,7 +147,7 @@ func _values_from() -> float:
 
 func _track() -> Rect2:
 	var from := _values_from() + 10.0
-	return Rect2(from, _middle() - 3.0, size.x - from - INSET - type * 2.6, 6.0)
+	return Rect2(from, _middle() - 3.0, size.x - from - INSET - type * 3.4, 6.0)
 
 
 ## The height of the line itself, without what is under it.

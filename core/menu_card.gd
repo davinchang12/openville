@@ -20,7 +20,7 @@ func _init(p_row: Dictionary, p_type: int) -> void:
 
 ## As wide as its column, and as high as that makes it.
 func fit(width: float) -> void:
-	custom_minimum_size = Vector2(width, (width - 10.0) * 9.0 / 16.0 + type * 1.55 + _small() * 3.2 + 5.0)
+	custom_minimum_size = Vector2(width, (width - 10.0) * 9.0 / 16.0 + type * 1.55 + _small() * 4.5 + 5.0)
 
 
 func _frame() -> Rect2:
@@ -42,16 +42,17 @@ func _draw() -> void:
 			draw_colored_polygon(edge, Color(Style.CREAM, 0.09))
 			if card["state"] == "empty" and not row.get("off", false):
 				var middle := frame.get_center()
-				_line([middle - Vector2(12, 0), middle + Vector2(12, 0)], Color(Style.CREAM, 0.7))
-				_line([middle - Vector2(0, 12), middle + Vector2(0, 12)], Color(Style.CREAM, 0.7))
+				var faint := Style.DUSK.lerp(Style.CREAM, 0.7)
+				_line([middle - Vector2(12, 0), middle + Vector2(12, 0)], faint)
+				_line([middle - Vector2(0, 12), middle + Vector2(0, 12)], faint)
 	if lit():
 		edge.append(edge[0])
 		draw_polyline(edge, Style.SUN, 5.0, true)
 	var foot := frame.end.y + type * 1.25
 	var room := size.x - 14.0
 	_say(row["text"], Vector2(7.0, foot), room, type, Style.SUN if lit() else ink)
-	_say(row["lines"][0], Vector2(7.0, foot + _small() * 1.45), room, _small(), Color(ink, ink.a * 0.85), false)
-	_say(row["lines"][1], Vector2(7.0, foot + _small() * 2.75), room, _small(), Color(ink, ink.a * 0.65), false)
+	for i in row["lines"].size():
+		_say(row["lines"][i], Vector2(7.0, foot + _small() * (1.45 + 1.3 * i)), room, _small(), Color(ink, ink.a * (0.85 if i == 0 else 0.65)), false)
 
 
 static func _rounded(box: Rect2) -> PackedVector2Array:
