@@ -148,7 +148,7 @@ core/
   mission_run.gd   one go at a mission: its cast, cars and things, what is said, checkpoints; mission_steps.gd has the kinds of step
   mission_card.gd  what a mission has on the screen: the task, the clock, a choice, the medal
   company.gd       a friend who comes along because you rang them up
-  cast_member.gd   someone with a part: they follow, ride along, wait, walk somewhere or fight, by hand or with a gun
+  cast_member.gd   someone with a part: they follow, ride along, wait, walk somewhere or fight, by hand or with a gun; no wall is in their way that they do not go round (way_round.gd: a few places a frame are looked at)
   scene_player.gd  a staged scene from data: shots, marks, poses, lines
   places.gd        where something is by what it is called, for missions
   robbery.gd       holding up a till; cash_van.gd: the van on its rounds
