@@ -872,7 +872,7 @@ func _crash(hardest: float, hit: Object, before: Vector3, where := Vector3.ZERO,
 func _meet(delta: float) -> void:
 	var near := _reach_radius + LONGEST
 	for group: StringName in [&"vehicle", &"on_wheels"]:
-		for other: Node3D in _round_it(group, near):
+		for other: Node3D in Nearby.around(group, global_position, near):
 			if other == self or not other.is_inside_tree():
 				continue
 			var apart := other.global_position - global_position
@@ -895,36 +895,6 @@ func _meet(delta: float) -> void:
 
 ## No vehicle reaches further than this from its middle (m).
 const LONGEST := 7.0
-## Nobody comes nearer than this in the steps between two pictures (m).
-const COMES := 4.0
-var _close_by := {}  # group -> those round it, in this picture
-var _close_by_in := -1
-
-
-## Those of a group whom it may touch in this step. Where the device has little to spare they
-## are looked for once a picture, for all the steps it takes, and only those within reach by
-## then are gone through.
-func _round_it(group: StringName, radius: float) -> Array:
-	if not Screen.sparing:
-		return Nearby.around(group, global_position, radius)
-	if _close_by_in != Engine.get_process_frames():
-		_close_by_in = Engine.get_process_frames()
-		_close_by.clear()
-	var here := global_position
-	var near: Array = []
-	if _close_by.has(group):
-		for one: Variant in _close_by[group]:
-			if is_instance_valid(one):
-				near.append(one)
-		return near
-	var most := (radius + COMES) * (radius + COMES)
-	for one: Node3D in Nearby.around(group, here, radius):
-		var x := one.global_position.x - here.x
-		var z := one.global_position.z - here.z
-		if x * x + z * z < most:
-			near.append(one)
-	_close_by[group] = near
-	return near
 
 
 ## Another vehicle ran into this one, as hard as a wall at `hard` m/s: what `_crash` is for
@@ -1266,7 +1236,7 @@ func _run_into(was_at: Transform3D, delta: float) -> void:
 	var to_before := Transform3D()
 	var to_now := Transform3D()
 	var near := _reach_radius * _reach_radius
-	var people := _round_it(&"npc", _reach_radius) + _round_it(&"animal", _reach_radius)
+	var people := Nearby.around(&"npc", here, _reach_radius) + Nearby.around(&"animal", here, _reach_radius)
 	var player := get_tree().get_first_node_in_group("player")
 	if player and player.get("vehicle") == null:
 		people.append(player)
