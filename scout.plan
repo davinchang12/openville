@@ -1,2 +1,2 @@
-parts=["pastimes","passenger","city","vehicles"]
+parts=[]
 look=["low","high","low8"]
