@@ -196,7 +196,7 @@ Three ways to climb the card.
 
 ## 5. Data shapes first
 
-Eight shapes carry most of the card. Each is named with its first user, because that
+Nine shapes carry most of the card. Each is named with its first user, because that
 is what decides whether the shape is right. The number is the PR that builds it.
 
 | Shape | The one question it answers | First user | Replaces |
@@ -209,6 +209,42 @@ is what decides whether the shape is right. The number is the PR that builds it.
 | **Handling** (4.1a ✅) | which way is this vehicle really moving? | the handbrake | one scalar speed along the nose |
 | **Objective** (5.1) | what must happen next, and what ends it? | today's delivery job and taxi fare, moved onto it | two hand-written job scripts |
 | **Scenario** (6.1) | what would someone be doing here at this hour? | a bench, a queue, a bus stop | walkers who only walk |
+| **Person** (9.10) | what is a protagonist's own, and what is the city's? | leaving one of two and taking up the other | one set of player state that every system takes for granted |
+
+### A person and the world
+
+There are two people to play (`content/regions/<region>/leads/`), and one of them at a
+time. `core/leads.gd` is the only place that knows it: every other system goes on holding
+the state of "you", and is given somebody else's when you change. What each thing belongs to:
+
+| A person's | The world's |
+|---|---|
+| where they are, which way they face, the car they sit in | the time, the weather, the day |
+| money, energy, health, what is in their hands, the errand they took | every car and thing lying about, and whether a car is reported stolen |
+| clothes, hair, ink (`clothes`) | which missions are done, the facts of the story, medals |
+| weapons, rounds, armour, kit (`gunplay`), a packed parachute, tank and net | the locker and the trunks |
+| what they are good at, their slow seconds (`skills`), their ability | records: races, games, jumps, the range, the flying school, finds |
+| rooms rented, books read (`indoors`) | businesses, and the prices of shares |
+| shares held (`market`), licence, wrongs and bag (`hunting`) | the book of animals |
+| what gangs and shopkeepers hold against them (`gangs`, `robbery`) | the pound, the radio |
+| **what the police know**: stars, description, last seen (`wanted`) | which officers and witnesses there are |
+| their messages, where they are headed on the map | |
+
+A person who is put aside is one dictionary, in the shape a save already has:
+
+```
+{"player": {"pos", "rot", "in"}, "stats": {...}, "job": {...}, "wanted": {...},
+ "waypoint": [x, y, z], "systems": {"clothes": {...}, "skills": {...}, ...}, "left": hour}
+```
+
+A save keeps the one you play where a save has always had the player, and the other under
+`systems.leads`: `{"who": id, "others": {id: that dictionary}}`. A save from before has no
+such key: you are the first of the two, and the other is at their beginning. What somebody
+saw is an incident with a name on it (`"who"`), so that a call that comes in after you have
+changed lands on whoever did it.
+
+Where somebody is who is not being played is a line of their timetable (`day` in their
+file) and the hour. They get a body only when you are near enough to see one.
 
 ### Choices without screens
 

@@ -11,6 +11,7 @@ from pathlib import Path
 
 import validate_games
 import validate_animals
+import validate_leads
 import validate_people
 from validate_story import Story, check_strings
 
@@ -1092,13 +1093,17 @@ def main() -> int:
             check_vec3(path, spawn.get("pos"), f"spawns.vehicles[{i}].pos")
 
     story = Story(ROOT, load, err, check_model, palette, items, vehicles, weapons)
+    leads = 0
     for region_dir in region_dirs:
         story.region(region_dir, load(region_dir / "region.json") or {})
+        leads += validate_leads.check(ROOT, region_dir, load, err, vehicles, palette, weapons, story)
     check_strings(ROOT, load, err)
 
     people = validate_people.check(ROOT, load, err, vehicles, palette)
     games = validate_games.check(ROOT, load, err, vehicles, palette, weapons, check_model)
     people["animals"] = validate_animals.check(ROOT, load, err)
+
+    people["leads"] = leads
 
     if errors:
         print(f"Found {len(errors)} problem(s):")

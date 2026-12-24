@@ -6,7 +6,7 @@ from pathlib import Path
 
 LANGUAGES = ("en", "id")
 # The letters core/map_icons.gd can draw.
-LETTERS = set("ABCDGIKMPRSTV")
+LETTERS = set("ABCDGIJKMPRSTV")
 LANDMARKS = {"police_station", "hospital", "bank", "gun_store", "paint_shop", "garage", "dealer"}
 
 # What a step may say, whatever it is.
@@ -73,9 +73,11 @@ class Story:
     def region(self, region_dir: Path, region: dict) -> None:
         city = region.get("city", {})
         self.shops = set(city.get("buildings", {}).get("shop_names", [])) | {l.get("name") for l in city.get("landmarks", [])}
+        self.shops |= {name for place in city.get("places", {}).values() for name in place.get("shops", {}).values()}
         self.walk_in = {name for name, s in city.get("shops", {}).items() if s.get("walk_in")}
         self.roles = {l.get("role") for l in city.get("landmarks", [])}
         self.people = self.files(region_dir, "people")
+        self.leads = {f"{region_dir.name}.{path.stem}" for path in (region_dir / "leads").glob("*.json")}
         self.interiors = self.files(region_dir, "interiors")
         for path, d in self.people.values():
             self.person(path, d)
@@ -199,6 +201,12 @@ class Story:
         for other in d.get("after", []) + d.get("after_any", []):
             if other not in missions:
                 self.err(path, f"after: there is no mission '{other}'")
+        if "lead" in d and d["lead"] not in self.leads:
+            self.err(path, f"lead '{d['lead']}' is not in leads/")
+        if d.get("both") not in (None, True) or ("both" in d and not any(p.get("who") in self.leads for p in d.get("cast", {}).values())):
+            self.err(path, "both is true, for a mission with the other lead in its cast")
+        if "both" in d and any(step.get("do") == "scene" for step in d.get("steps", [])):
+            self.err(path, "both: a scene has its people on marks, and nobody can change over in one")
         cast, cars = d.get("cast", {}), d.get("cars", {})
         for name, part in cast.items():
             who = part.get("who", "")

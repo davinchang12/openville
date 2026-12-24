@@ -1,0 +1,18 @@
+{
+	"id": "bayport.jun",
+	"order": 1,
+	"ability": "slow",
+	"home": [{"home": "front"}],
+	"day": [
+		{"from": 0, "at": [{"home": "front"}], "inside": true, "does": {"en": "Asleep, with the shutter down.", "id": "Tidur, rolling door-nya ditutup."}},
+		{"from": 7, "at": [{"shop": "SUNSET DINER", "offset": [-1.1, 0, 0.5], "turn": 25}], "pose": "read", "does": {"en": "Breakfast, and the paper Cosmo writes for.", "id": "Sarapan, sambil baca koran tempat Cosmo nulis."}, "says": {"en": "Eggs are good. The review is about the chairs.", "id": "Telurnya enak. Resensinya malah soal kursi."}},
+		{"from": 9, "at": [{"shop": "BIKE SHOP", "offset": [0.7, 0, 0.9], "turn": 200}], "pose": "kneel", "does": {"en": "Under a bicycle at Teo's.", "id": "Benerin sepeda di tempat Teo."}, "says": {"en": "Teo pays in advice.", "id": "Teo bayarnya pakai nasihat."}},
+		{"from": 13, "at": [{"shop": "TACO STAND", "offset": [1.0, 0, 0.8], "turn": -15}], "pose": "phone", "does": {"en": "Lunch, on the phone with the bank. Again.", "id": "Makan siang, teleponan sama bank. Lagi."}, "says": {"en": "They've put me on hold with a harp.", "id": "Aku disuruh nunggu, lagunya harpa."}},
+		{"from": 14.5, "at": [{"shop": "LAUNDROMAT", "offset": [-1.6, 0, 0.8], "turn": 20}], "pose": "sweep", "does": {"en": "Sweeping Mara's step. He lost a bet.", "id": "Nyapu depan laundry Mara. Kalah taruhan."}, "says": {"en": "Don't say it. A bet is a bet.", "id": "Jangan komentar. Taruhan ya taruhan."}},
+		{"from": 18, "at": [{"pier": "start", "offset": [-2.2, 0, 2.0], "turn": 170}, {"shop": "RECORDS", "offset": [0.8, 0, 0.6]}], "pose": "lean", "does": {"en": "Watching the boats come in.", "id": "Lihat kapal-kapal masuk."}, "says": {"en": "Which one's yours? They all look like bathtubs.", "id": "Kapalmu yang mana? Semua mirip bak mandi."}},
+		{"from": 20.5, "at": [{"shop": "ARCADE", "offset": [0.9, 0, 0.5], "turn": 190}], "pose": "play", "does": {"en": "Losing quarters at the arcade.", "id": "Buang koin di tempat dingdong."}, "says": {"en": "One more. I had it. One more.", "id": "Sekali lagi. Tadi hampir. Sekali lagi."}},
+		{"from": 23, "at": [{"home": "front"}], "inside": true, "does": {"en": "Home for the night.", "id": "Sudah di rumah."}}
+	],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

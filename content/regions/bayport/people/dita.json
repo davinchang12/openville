@@ -1,0 +1,15 @@
+{
+	"id": "bayport.dita",
+	"name": {"en": "Dita Pell"},
+	"letter": "D",
+	"at": {"pier": "end", "offset": [-1.2, 0, 1.0]},
+	"look": {"shirt": "brick", "pants": "olive", "skin": "skin_medium"},
+	"about": {
+		"en": "Deckhand on the tug Constance. Old Pell's granddaughter. Boxes, so she doesn't have to shout.",
+		"id": "Awak kapal tunda Constance. Cucunya Pak Pell. Tinju, biar nggak perlu teriak."
+	},
+	"hello": {"en": "Pell. The other one. Go.", "id": "Pell. Yang satunya. Ngomong."},
+	"along": {"weapon": "base.revolver"},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}
