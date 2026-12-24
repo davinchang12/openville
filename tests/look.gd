@@ -2138,6 +2138,7 @@ func _menus() -> void:
 		_main.hud.visible = true
 		if on != "wide":
 			_main.hud.show_subtitle("Mara", "One door, one counter, one vault, and a sergeant's box in the middle of it.")
+			_main.systems["district_name"]._say("Heron Beach")
 			await _screen("menu_%s_buttons" % on)
 		menu.pause()
 		await _menu_shot("menu_%s_pause" % on)

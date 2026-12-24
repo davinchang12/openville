@@ -25,25 +25,30 @@ func run(t: Node) -> void:
 	await _words_beside(t, world)
 
 
-## What somebody says, the speed, the minimap and the thumb's buttons each have a place of
-## their own, with a finger on a phone held either way and without.
+## What somebody says, the speed, the minimap, the name of where you are and the thumb's
+## buttons each have a place of their own, with a finger on a phone held either way and without.
 func _words_beside(t: Node, world: Node) -> void:
 	var hud: Node = world.hud
 	var by_finger: bool = world.touch.visible
+	var district: Node = world.systems["district_name"]
 	for one: Array in [[Vector2i(844, 390), true], [Vector2i(568, 320), true], [Vector2i(390, 844), true], [Vector2i(1280, 720), true], [Vector2i(1280, 720), false], [Vector2i(844, 390), false]]:
 		world.touch.visible = one[1]
 		t.get_tree().root.size = one[0]
 		await t._input_frames()
 		await t.frames(3)
 		hud.show_subtitle("Mara", "One door, one counter, one vault, and a sergeant's box in the middle of it.")
+		district._say("Causeway Gardens")
 		await t.frames(3)
 		var words: Rect2 = hud._subtitle.get_global_rect()
 		var others: Array = [world.minimap.get_global_rect(), Rect2(hud._speed.global_position, Vector2(hud.SPEED_WIDE, 44))]
 		if one[1]:
 			others.append_array(world.touch._arranged().values())
-		var over := others.filter(func(place: Rect2) -> bool: return place.intersects(words))
+		var name_at: Rect2 = district._label.get_global_rect()
+		var over := others.filter(func(place: Rect2) -> bool: return place.intersects(words) or place.intersects(name_at))
+		if words.intersects(name_at) or not hud._root.get_global_rect().encloses(name_at):
+			over.append(name_at)
 		t.check(hud._subtitle.visible and words.size.x > 200.0 and hud._root.get_global_rect().encloses(words) and over.is_empty(),
-				"on a screen of %s, %s, what is said is clear of the buttons, the map and the speed (%s, over %s)" % [one[0], "by finger" if one[1] else "by keys", words, over])
+				"on a screen of %s, %s, what is said and the name of where you are are clear of the buttons, the map, the speed and each other (%s, over %s)" % [one[0], "by finger" if one[1] else "by keys", words, over])
 	world.touch.visible = by_finger
 	t.get_tree().root.size = Vector2i(1280, 720)
 
