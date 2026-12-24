@@ -7,6 +7,7 @@
 // MeshBatcher.put_face()): how its windows look, and its own dice.
 //   0 plain   1 a window to each room   2 glass from floor to floor   3 a band of glass
 //   4 tall windows between piers   5 corrugated, small windows high up   6 it shines itself
+//   7 a flat roof (facade.gdshader has it: only from afar)
 
 vec4 facade_dice(vec3 p) {
 	vec4 q = fract(p.xyzx * vec4(0.1031, 0.1030, 0.0973, 0.1099));

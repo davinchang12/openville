@@ -115,7 +115,7 @@ func _mass(at: Transform3D, m: Dictionary, own: int, number: int) -> void:
 	if float(m["hip"]) > 0.0:
 		_shape(Buildings.hip_roof(size, m["hip"], 0.4, m.get("ridge", false)), foot * Transform3D(Basis(), Vector3(0, size.y, 0)), m["roof"], roof_code)
 	else:
-		_shape(_unit("top"), stand, m["roof"], roof_code)
+		_shape(_unit("top"), stand, m["roof"], code if look == 6 else MeshBatcher.face_code(ROOF, own, number), Transform2D(Vector2(size.z * 0.5, 0), Vector2(0, size.x * 0.5), Vector2.ZERO))
 
 
 func _shape(shape: Array, at: Transform3D, color: Color, code: float, windows := Transform2D()) -> void:
@@ -159,10 +159,13 @@ static func _unit(what: String) -> Array:
 				for k in 6:
 					n.append(Vector3(0, 0, out) if what == "front" else Vector3(out, 0, 0))
 		"top":
-			v.append_array([Vector3(-0.5, 0.5, -0.5), Vector3(0.5, 0.5, -0.5), Vector3(0.5, 0.5, 0.5), Vector3(-0.5, 0.5, -0.5), Vector3(0.5, 0.5, 0.5), Vector3(-0.5, 0.5, 0.5)])
-			for k in 6:
-				n.append(Vector3.UP)
-				uv.append(Vector2.ZERO)
+			# (Four sides that meet in the middle: UV has how far in from its edge a point is, for
+			# the roof drawn there; one of the two is 0.)
+			var corners := [Vector3(-0.5, 0.5, -0.5), Vector3(0.5, 0.5, -0.5), Vector3(0.5, 0.5, 0.5), Vector3(-0.5, 0.5, 0.5)]
+			for k in 4:
+				v.append_array([corners[k], corners[(k + 1) % 4], Vector3(0, 0.5, 0)])
+				n.append_array([Vector3.UP, Vector3.UP, Vector3.UP])
+				uv.append_array([Vector2.ZERO, Vector2.ZERO, Vector2(1, 0) if k % 2 == 0 else Vector2(0, 1)])
 		"lump":
 			for k in 4:
 				var a := Vector3(cos(k * PI * 0.5), 0, sin(k * PI * 0.5)) * 0.5

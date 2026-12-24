@@ -12,16 +12,16 @@ const CREASE_FAR := 75.0
 ## by less than this (or this, so near to the one before it), no underside, no mark
 ## narrower than this (but for lamps) and no part smaller than this share of the whole
 ## model's length (but for lamps, and up to a car's).
-const FAR_POINTS := 8
+const FAR_POINTS := 10
 const FAR_BEND := 0.045
 const FAR_BEND_NEAR := 0.12
 const FAR_SECTIONS := 0.16
 const FAR_PART := 0.18
 const FAR_PART_MOST := 0.75
 const FAR_MARK := 0.12
-const TYRE_POINTS := 18
-const OPEN_POINTS := 18
-const ARCH_STEPS := 6
+const TYRE_POINTS := 26
+const OPEN_POINTS := 22
+const ARCH_STEPS := 10
 ## Where a mark is seen from: [the axis it is projected along, the side it is put on
 ## (0: both), the axes its shape is drawn in].
 const SEEN_FROM := {

@@ -936,7 +936,7 @@ func _street_life() -> void:
 	await _go(at + Vector3(12, 0, 10))
 	_stand(at + Vector3(-3.6, 1.9, -4.2))
 	var hurt: Node3D = _gather(at, 1)[0]
-	hurt.struck_by_shot(&"torso", 500.0, null, at)
+	hurt.take_hit(500.0, null)
 	hurt.health = -100.0
 	var theirs := func(stage: String) -> bool: return emergency.trips.any(func(trip: RefCounted) -> bool: return trip.kind == "ambulance" and trip.stage == stage)
 	await _till(theirs.bind("working"), 120.0)

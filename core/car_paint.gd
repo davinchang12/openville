@@ -11,6 +11,8 @@ const FINISHES := {
 	"rubber": [0.0, 0.9], "dark": [0.0, 0.95], "cloth": [0.0, 1.0], "wood": [0.0, 0.7], "paint": [0.0, 0.85], "lacquer": [0.0, 0.85],
 }
 const FINISHES_LOW := {"carpaint": [0.1, 0.32], "metal": [0.4, 0.35], "glass": [0.3, 0.2]}
+## What is over the color (the shader's finishes.r).
+const COATS := {"carpaint": 1.0, "glass": 0.5, "light": 0.25}
 ## A lamp of any palette color has a column of its own, after the finishes.
 const LAMP := [0.0, 0.4]
 
@@ -36,11 +38,11 @@ static func _columns() -> int:
 
 
 static func dress(m: ShaderMaterial, high_quality: bool) -> void:
-	var finish := Image.create(_columns(), 1, false, Image.FORMAT_RGB8)  # clear coat or glass, roughness, metallic
+	var finish := Image.create(_columns(), 1, false, Image.FORMAT_RGB8)  # clear coat, glass or lamp, roughness, metallic
 	var glow := Image.create(_columns(), 1, false, Image.FORMAT_RGB8)
 	for i in _columns():
 		var looks: Array = LAMP
-		var kind := ""
+		var kind := "light"
 		if i < FINISHES.size():
 			kind = FINISHES.keys()[i]
 			looks = FINISHES[kind]
@@ -48,6 +50,6 @@ static func dress(m: ShaderMaterial, high_quality: bool) -> void:
 				looks = FINISHES_LOW.get(kind, looks)
 		else:
 			glow.set_pixel(i, 0, Content.palette.values()[i - FINISHES.size()])
-		finish.set_pixel(i, 0, Color(1.0 if kind == "carpaint" else 0.5 if kind == "glass" else 0.0, looks[1], looks[0]))
+		finish.set_pixel(i, 0, Color(COATS.get(kind, 0.0), looks[1], looks[0]))
 	m.set_shader_parameter("finishes", ImageTexture.create_from_image(finish))
 	m.set_shader_parameter("glows", ImageTexture.create_from_image(glow))
