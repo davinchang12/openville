@@ -11,9 +11,9 @@ const KINDS := ["palm", "tree", "mangrove"]
 
 const BARK := [Color("6a5643"), Color("9b8468")]        # low, high
 const PALM_BARK := [Color("85705a"), Color("b8a384")]
-const LEAF := [Color("47703a"), Color("a2c165")]        # in the shade, in the sun
-const PALM_LEAF := [Color("4f7a3c"), Color("afc36a")]
-const MANGROVE_LEAF := [Color("446c47"), Color("8bb067")]
+const LEAF := [Color("3c6a2e"), Color("7fa840")]        # in the shade, in the sun
+const PALM_LEAF := [Color("437330"), Color("8fae46")]
+const MANGROVE_LEAF := [Color("3b663d"), Color("6f9a4a")]
 
 ## Lobes of a crown: middle, then radius across and up (m, from the crown's own middle).
 const TREE_CROWN := [
@@ -31,6 +31,8 @@ const SHADER := """
 shader_type spatial;
 render_mode cull_disabled, diffuse_lambert_wrap;
 
+#include "res://core/screen_color.gdshaderinc"
+
 uniform sampler2D grain : filter_linear_mipmap, repeat_enable;
 varying vec3 world_pos;
 
@@ -44,10 +46,11 @@ void vertex() {
 
 void fragment() {
 	float g = texture(grain, world_pos.xz * 0.21 + world_pos.y * 0.17).r;
-	ALBEDO = COLOR.rgb * mix(0.7, 1.2, g);
+	vec3 color = COLOR.rgb * mix(0.7, 1.2, g);
+	ALBEDO = to_screen(color);
 	ROUGHNESS = 0.85;
 	SPECULAR = 0.2;
-	BACKLIGHT = COLOR.rgb * 0.3;
+	BACKLIGHT = color * 0.3;
 }
 """
 
