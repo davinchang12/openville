@@ -775,7 +775,7 @@ func _districts() -> void:
 			["city_above_night", 20.5, Vector3(420, 170, -420), Vector3(-160, 0, 60), 60],
 			["city_roofs", 15.0, node.call(-6, 2, 95.0), node.call(-1, -4, 20.0), 65]]:
 		# (A machine with no graphics card needs half a minute for each on the high tier.)
-		if Materials.high_quality and one[0] in ["city_beach_front", "city_gardens", "city_gardens_above", "city_strip_dusk", "city_above", "city_roofs"]:
+		if Materials.high_quality and one[0] in ["city_beach_front", "city_gardens", "city_gardens_above", "city_strip_dusk", "city_above", "city_roofs", "city_kiln_yard", "city_port", "city_marina", "city_wheel"]:
 			continue
 		_main.day_night.set_time(one[1])
 		_camera.global_position = one[2]
