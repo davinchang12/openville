@@ -72,9 +72,10 @@ func cars() -> Array[Node]:
 	return get_tree().get_nodes_in_group(CARS)
 
 
-## The patrol cars, wherever they are: a chase can take one out of town.
+## The city's own patrol cars, wherever they are: a chase can take one out of town. (Not
+## those sent for a chase: core/response.gd.)
 func patrol_cars() -> Array[Node]:
-	return get_tree().get_nodes_in_group(TrafficCar.ON_WHEELS).filter(func(c: Node) -> bool: return c.police)
+	return get_tree().get_nodes_in_group(TrafficCar.ON_WHEELS).filter(func(c: Node) -> bool: return c.police and not c.sent)
 
 
 func _process(delta: float) -> void:
@@ -323,7 +324,7 @@ func _check_red_light(delta: float) -> void:
 		return
 	var player := get_tree().get_first_node_in_group("player") as Node3D
 	var car: Node3D = player.vehicle if player else null
-	if car == null:
+	if car == null or car.def.get("air", false):
 		_in_junction = Vector2i(-1, -1)
 		return
 	var p := car.global_position

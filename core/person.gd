@@ -899,8 +899,9 @@ func _chase(delta: float) -> void:
 		_route_age = 0.0
 		_route_timer = WAY_FOR if _asked_the_ways else STRAIGHT_FOR
 	var to_player: Vector3 = _wanted.player_position() - global_position
+	var within_reach := absf(to_player.y) < 3.0  # (not from under a helicopter)
 	to_player.y = 0.0
-	var close: bool = to_player.length() < (2.6 if player.vehicle else GRAB_RANGE)
+	var close: bool = within_reach and to_player.length() < (2.6 if player.vehicle else GRAB_RANGE)
 	# (Nobody is arrested while they swim: an officer can't get a hold from the bank.)
 	if close and _wanted.seen and not player.swimming:
 		_face(to_player)

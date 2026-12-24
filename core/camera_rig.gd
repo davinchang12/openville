@@ -83,4 +83,4 @@ func _process(delta: float) -> void:
 	# Looking up swings the camera down behind the target: only as far as min_height.
 	var lowest := asin(clampf((global_position.y - min_height) / maxf(_spring.spring_length, 0.1), -1.0, 1.0))
 	_spring.rotation.x = minf(pitch, lowest)
-	_spring.spring_length = lerpf(_spring.spring_length, 7.5 if driving else 5.0, 4.0 * delta)
+	_spring.spring_length = lerpf(_spring.spring_length, float(target.def.get("camera", 7.5)) if driving else 5.0, 4.0 * delta)

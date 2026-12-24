@@ -11,6 +11,8 @@ const BINDINGS := {
 	"run": [KEY_SHIFT],
 	"jump": [KEY_SPACE],
 	"handbrake": [KEY_SPACE],  # (at the wheel; on foot Space jumps)
+	"rise": [KEY_SPACE],  # (in a helicopter; on a pad the triggers)
+	"sink": [KEY_C, KEY_CTRL],
 	"interact": [KEY_E],
 	"cycle": [KEY_Q],
 	"drop": [KEY_G],
@@ -102,6 +104,8 @@ static func ensure_actions() -> void:
 	_add_stick("move_back", JOY_AXIS_LEFT_Y, 1.0)
 	_add_stick("aim", JOY_AXIS_TRIGGER_LEFT, 1.0)
 	_add_stick("attack", JOY_AXIS_TRIGGER_RIGHT, 1.0)
+	_add_stick("rise", JOY_AXIS_TRIGGER_RIGHT, 1.0)
+	_add_stick("sink", JOY_AXIS_TRIGGER_LEFT, 1.0)
 	_add_stick("map_left", JOY_AXIS_RIGHT_X, -1.0)
 	_add_stick("map_right", JOY_AXIS_RIGHT_X, 1.0)
 	_add_stick("map_up", JOY_AXIS_RIGHT_Y, -1.0)

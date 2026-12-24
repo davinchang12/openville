@@ -148,6 +148,7 @@ func setup(p_vehicle_id: String, p_def: Dictionary, p_key: String) -> void:
 	collision_mask = 1 | 4 | 8
 	floor_snap_length = 0.3
 	water = bool(def.get("water", false))
+	var on_wheels: bool = not water and not def.get("air", false)
 	fuel_capacity = float(def.get("fuel_capacity", 0.0))
 	fuel = fuel_capacity
 	if water:
@@ -157,7 +158,7 @@ func setup(p_vehicle_id: String, p_def: Dictionary, p_key: String) -> void:
 	var model := Content.build_model(def.get("model", {}), paint)
 	add_child(model)
 	_model = model
-	if not water:
+	if on_wheels:
 		lights = VehicleLights.new()
 		lights.setup(model)
 		model.add_child(lights)
@@ -170,7 +171,7 @@ func setup(p_vehicle_id: String, p_def: Dictionary, p_key: String) -> void:
 	var bounds: AABB = model.get_meta("aabb")
 	_reach = VehicleStrike.reach(bounds)
 	_reach_radius = VehicleStrike.radius(_reach)
-	if not water:
+	if on_wheels:
 		suspension = VehicleSuspension.new()
 		suspension.setup(model)
 		handling = VehicleHandling.new()
@@ -537,6 +538,13 @@ func _physics_process(delta: float) -> void:
 	_yaw_seen = rotation.y
 
 
+## What whoever drives asks of it: the pedals (-1 to 1), the wheel (+ to the left) and the
+## handbrake (above 0: pulled).
+func _controls() -> Vector3:
+	return Vector3(Input.get_axis("move_back", "move_forward"), Input.get_axis("move_right", "move_left"),
+			1.0 if Input.is_action_pressed("handbrake") else 0.0)
+
+
 func _step(delta: float) -> void:
 	if _rescue_if_fallen():
 		return
@@ -562,9 +570,10 @@ func _step(delta: float) -> void:
 	if wrecked or sunk:
 		_tow_wreck(delta)
 	elif driver:
-		throttle = Input.get_axis("move_back", "move_forward")
-		turn = Input.get_axis("move_right", "move_left")
-		pulling = Input.is_action_pressed("handbrake")
+		var hands := _controls()
+		throttle = hands.x
+		turn = hands.y
+		pulling = hands.z > 0.0
 	if handling:
 		handling.handbrake = pulling
 	var was_going := absf(speed)

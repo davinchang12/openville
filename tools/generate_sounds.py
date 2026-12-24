@@ -294,6 +294,41 @@ def shutter() -> np.ndarray:
     return ((hum + ticks * 0.45 + rattle * 0.18) * run + clank(0.0, 0.7) + clank(1.47, 1.0)) * tail
 
 
+def rotor(seconds: float) -> np.ndarray:
+    # A helicopter overhead: four blades slapping the air 15 times a second, each slap a
+    # low thump with a swish after it, over the whine of its turbine. Whole numbers of
+    # slaps and cycles, so the loop is seamless. Has its own random stream.
+    own = np.random.default_rng(8128)
+    time = t(seconds)
+    slaps = 15 * seconds
+    phase = (time * slaps / seconds) % 1.0
+    uneven = 1.0 + 0.16 * np.cos(2 * np.pi * time * 3.75)  # (one blade of the four bites harder)
+    thump = np.sin(2 * np.pi * (74 * phase / 15 + 1.6 * np.exp(-phase * 9))) * np.exp(-phase * 5.5)
+    swish = bandpass(own.standard_normal(len(time)), 260, 1500) * np.exp(-phase * 3.2)
+    wash = lowpass(own.standard_normal(len(time)), 240)
+    whine = sum(np.sin(2 * np.pi * f * time) * a for f, a in [(1180, 1.0), (1770, 0.5), (2360, 0.3)])
+    out = thump * uneven + swish * 0.55 * uneven + wash * 0.5 + whine * 0.035
+    return loopable(out, 2 / 15)
+
+
+def tyre_burst() -> np.ndarray:
+    # A tyre on spikes: a bang, then the air out of it.
+    own = np.random.default_rng(8129)
+    time = t(0.9)
+    bang = lowpass(own.standard_normal(len(time)), 1800) * np.exp(-time * 38)
+    hiss = highpass(own.standard_normal(len(time)), 1900) * np.exp(-time * 4.2) * np.clip(time / 0.03, 0, 1)
+    return bang * 1.6 + hiss * 0.28
+
+
+def spray() -> np.ndarray:
+    # A spray gun: three passes of hissing paint.
+    own = np.random.default_rng(8130)
+    seconds = 2.4
+    time = t(seconds)
+    passes = np.clip(np.sin(2 * np.pi * time * 1.25) * 3.0 + 1.6, 0, 1) * np.clip(time / 0.05, 0, 1) * np.clip((seconds - time) / 0.2, 0, 1)
+    return bandpass(own.standard_normal(len(time)), 1700, 6500) * passes
+
+
 if __name__ == "__main__":
     save("engine_car", engine(42, 2.0, 0.2), 0.7)
     save("engine_scooter", engine(88, 1.0, 0.6), 0.6)
@@ -315,3 +350,6 @@ if __name__ == "__main__":
     save("glass_break", glass_break(), 0.8)
     save("car_alarm", car_alarm(3.0), 0.6)
     save("shutter", shutter(), 0.75)
+    save("rotor", rotor(2.0), 0.7)
+    save("tyre_burst", tyre_burst(), 0.8)
+    save("spray", spray(), 0.4)

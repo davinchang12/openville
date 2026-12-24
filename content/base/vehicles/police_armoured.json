@@ -1,0 +1,69 @@
+{
+	"id": "base.police_armoured",
+	"name": {"en": "Armoured police truck", "id": "Truk polisi lapis baja"},
+	"max_speed": 24,
+	"acceleration": 4.2,
+	"braking": 10,
+	"steering": 1.3,
+	"handling": {"weight_front": 0.52, "grip_front": 1.2, "grip_rear": 1.3, "drive_rear": 0.5, "peak_slip": 10, "slide_grip": 0.75, "handbrake_grip": 0.35},
+	"seats": 8,
+	"rider_visible": false,
+	"engine_pitch": 0.55,
+	"engine_sound": "sounds/engine_car.wav",
+	"horn_sound": "sounds/horn_car.wav",
+	"siren_sound": "sounds/siren.wav",
+	"police": true,
+	"light_bar": [2.9, -0.75],
+	"crew": {"role": "tactical", "count": 4},
+	"fuel_capacity": 120,
+	"fuel_per_km": 6,
+	"security": {"locked": 1.0, "alarm": 0.0, "break_in_seconds": 8.0},
+	"toughness": 5.0,
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors",
+	"model": {
+		"box": [[-1.22, 0.01, -3.1], [1.22, 2.96, 2.95]],
+		"parts": [
+			{"type": "loft", "color": "navy", "material": "carpaint", "corner": 0.14, "points": 16, "open": true, "arches": [[-1.85, 0.52, 0.62], [1.75, 0.52, 0.62]],
+				"sections": [
+					[-2.95, 0.8, 0.74, 0.62, 1.2], [-2.85, 0.92, 0.86, 0.56, 1.42], [-2.3, 1.02, 0.94, 0.5, 1.56], [-1.55, 1.1, 1.04, 0.5, 1.66],
+					[-0.6, 1.14, 1.12, 0.5, 1.72], [2.6, 1.14, 1.12, 0.5, 1.72], [2.82, 1.08, 1.06, 0.56, 1.7]
+				],
+				"marks": [
+					{"from": "front", "shape": [[-0.44, 0.86], [0.44, 1.3]], "color": "dark", "material": "plastic", "depth": [-3.2, -2.5]},
+					{"from": "front", "shape": [[0.5, 0.98], [0.8, 1.22]], "color": "headlight", "material": "light", "mirror": true, "role": "head_lamp", "depth": [-3.2, -2.5]},
+					{"from": "back", "shape": [[0.82, 0.8], [1.02, 1.12]], "color": "ketchup", "material": "light", "mirror": true, "role": "tail_lamp", "depth": [2.5, 3]},
+					{"from": "back", "shape": [[-0.014, 0.6], [0.014, 1.8]], "color": "dark", "material": "plastic"},
+					{"from": "side", "shape": [[-3.0, 1.28], [3.0, 1.44]], "color": "white", "material": "carpaint"},
+					{"from": "side", "shape": [[-1.2, 0.5], [-1.18, 1.8]], "color": "dark", "material": "plastic"},
+					{"from": "side", "shape": [[-0.2, 0.5], [-0.18, 1.8]], "color": "dark", "material": "plastic"},
+					{"from": "side", "shape": [[-0.46, 1.5], [-0.28, 1.55]], "color": "dark", "material": "plastic"}
+				]},
+			{"type": "loft", "color": "navy", "material": "carpaint", "corner": 0.12, "points": 16, "open": true,
+				"sections": [
+					[-1.75, 1.02, 0.96, 1.5, 1.66], [-1.3, 1.08, 0.9, 1.5, 2.3], [-1.05, 1.1, 0.86, 1.5, 2.68], [-0.8, 1.11, 0.86, 1.5, 2.78],
+					[2.55, 1.11, 0.86, 1.5, 2.78], [2.8, 1.06, 0.8, 1.5, 2.68]
+				],
+				"marks": [
+					{"from": "front", "shape": [[0.06, 1.86], [0.84, 1.86], [0.78, 2.44], [0.06, 2.44]], "color": "glass", "mirror": true},
+					{"from": "side", "shape": [[-1.18, 1.86], [-1.0, 2.34], [-0.36, 2.34], [-0.36, 1.86]], "color": "glass", "role": "driver_window"},
+					{"from": "side", "shape": [[0.2, 2.0], [0.7, 2.24]], "color": "glass"},
+					{"from": "side", "shape": [[1.0, 2.0], [1.5, 2.24]], "color": "glass"},
+					{"from": "side", "shape": [[1.8, 2.0], [2.3, 2.24]], "color": "glass"},
+					{"from": "back", "shape": [[0.16, 1.98], [0.66, 2.3]], "color": "glass", "mirror": true},
+					{"from": "back", "shape": [[-0.014, 1.5], [0.014, 2.7]], "color": "dark", "material": "plastic"}
+				]},
+			{"type": "wheel", "size": [0.36, 1.04, 1.04], "spokes": 0, "color": "dark", "offset": [-1.0, 0.52, -1.85], "mirror": true},
+			{"type": "wheel", "size": [0.36, 1.04, 1.04], "spokes": 0, "color": "dark", "offset": [-1.0, 0.52, 1.75], "mirror": true},
+			{"type": "box", "size": [1.5, 0.5, 5.2], "color": "dark", "offset": [0, 0.8, 0]},
+			{"type": "rounded", "size": [2.1, 0.26, 0.24], "radius": 0.08, "color": "dark", "material": "metal", "offset": [0, 0.72, -3.0]},
+			{"type": "box", "size": [0.12, 0.7, 0.14], "color": "dark", "material": "metal", "offset": [0.5, 1.02, -3.02], "mirror": true},
+			{"type": "box", "size": [1.3, 0.1, 0.12], "color": "dark", "material": "metal", "offset": [0, 1.36, -3.02]},
+			{"type": "rounded", "size": [0.6, 0.16, 0.3], "radius": 0.05, "color": "red", "material": "light", "offset": [-0.4, 2.86, -0.75]},
+			{"type": "rounded", "size": [0.6, 0.16, 0.3], "radius": 0.05, "color": "blue", "material": "light", "offset": [0.4, 2.86, -0.75]},
+			{"type": "cylinder", "size": [0.9, 0.12, 0.9], "color": "navy", "material": "carpaint", "offset": [0, 2.83, 0.9]},
+			{"type": "rounded", "size": [0.12, 0.36, 0.18], "radius": 0.05, "color": "dark", "material": "plastic", "offset": [1.18, 1.95, -1.35], "mirror": true},
+			{"type": "box", "size": [0.26, 0.08, 2.2], "color": "dark", "material": "metal", "offset": [1.16, 0.52, -0.05], "mirror": true}
+		]
+	}
+}
