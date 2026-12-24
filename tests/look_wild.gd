@@ -172,15 +172,12 @@ func _country() -> void:
 	await _look._shot("wild_dog_lead", by + Vector3(-2.6, 1.1, -2.4), by + Vector3(-0.2, 0.7, 0), 50)
 	whose.queue_free()
 	# And the pigeons of the same pavement, with nobody about whose feet they keep out of.
-	var hidden: Array = Nearby.around(&"npc", pavement, 14.0)
-	for someone: Node3D in hidden:
-		someone.visible = false
+	for someone: Node3D in Nearby.around(&"npc", pavement, 14.0):
+		if someone.get_parent() != _main.clerk_root:  # (a shop would look for its own)
+			someone.queue_free()
 	_wild.bring("base.pigeon", pavement + Vector3(0, 0, -1.5), 7)
 	await _look._wait(40)
 	await _look._shot("wild_pigeons", pavement + Vector3(0.2, 0.9, 1.6), pavement + Vector3(0, 0.1, -1.8), 55)
-	for someone: Variant in hidden:
-		if is_instance_valid(someone):
-			someone.visible = true
 	_clear()
 	player.visible = true
 	_main.day_night.set_time(16.0)

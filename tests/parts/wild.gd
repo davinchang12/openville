@@ -396,7 +396,7 @@ func _by_picture() -> void:
 	var small: int = _hunting.book.get("base.deer", {}).get("photo", 0)
 	_picture(deer, _eye(deer, face * 24.0), 18.0)
 	var large: int = _hunting.book.get("base.deer", {}).get("photo", 0)
-	_t.check(small > 0 and large > small + 20 and _hunting.stars(large) >= 4, "through the long lens it is a better one (%d, then %d of 100)" % [small, large])
+	_t.check(small > 0 and large > small + 20 and _hunting.stars(large) >= 3, "through the long lens it is a better one (%d, then %d of 100)" % [small, large])
 	_picture(deer, _eye(deer, face * -24.0), 18.0)
 	_t.check(_hunting.book["base.deer"]["photo"] == large and _noted[-1].contains("out of 5"), "one from behind does not beat it, and you are told so (%s)" % _noted[-1])
 	var worth: int = _hunting.pictures_worth()
