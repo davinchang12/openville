@@ -1,0 +1,24 @@
+{
+	"id": "bayport.pier_regatta",
+	"name": {"en": "Pier Regatta", "id": "Regata Dermaga"},
+	"about": {"en": "Two rounds of the buoys, all in the same boat.", "id": "Dua putaran pelampung, semua dengan perahu yang sama."},
+	"order": 9,
+	"hours": [8, 19],
+	"fee": 80,
+	"prize": 700,
+	"only": true,
+	"lends": "base.boat",
+	"laps": 2,
+	"start": {"pier": "end", "offset": [1.2, 0, -12]},
+	"legs": [
+		{"by": "boat", "way": "water", "through": [{"pier": "end", "offset": [-20, 0, 45]}, {"pier": "end", "offset": [-230, 0, 75]}, {"pier": "end", "offset": [-250, 0, 195]}, {"pier": "end", "offset": [0, 0, 235]}, {"pier": "end", "offset": [240, 0, 190]}, {"pier": "end", "offset": [220, 0, 70]}]}
+	],
+	"rivals": [
+		{"name": "Odile", "nerve": 0.93, "look": {"shirt": "mustard", "pants": "dark", "skin": "skin_dark"}},
+		{"name": "Dell", "nerve": 0.9, "look": {"shirt": "orange", "pants": "dark", "skin": "skin_medium"}},
+		{"name": "Tobin", "nerve": 0.87, "look": {"shirt": "wall_mint", "pants": "denim", "skin": "skin_medium"}},
+		{"name": "Lenka", "nerve": 0.83, "look": {"shirt": "brick", "pants": "dark", "skin": "skin_light"}}
+	],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

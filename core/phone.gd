@@ -19,6 +19,7 @@ const APPS := {
 	"photos": ["res://core/phone_photos.gd", "phone_photos"],
 	"bank": ["res://core/phone_bank.gd", "phone_bank"],
 	"market": ["res://core/phone_market.gd", "phone_market"],
+	"progress": ["res://core/phone_progress.gd", "phone_progress"],
 }
 ## The signs on the home screen, in rows: a screen, its sign's two colours; the camera and
 ## the save are no screens.
@@ -27,6 +28,7 @@ const HOME := [
 	["messages", "phone_messages", "2f7a48", "4fb36b"], ["people", "phone_people", "5a45a0", "8a6fdc"],
 	["camera", "phone_camera", "3c464e", "66747e"], ["bank", "phone_bank", "1d4f7c", "3a86c0"],
 	["market", "phone_market", "1c262d", "33444f"], ["save", "phone_save", "8a3550", "cc5f78"],
+	["progress", "phone_progress", "7a5a16", "d3a13a"],
 ]
 const STANDING := Vector2(324, 640)
 const LYING := Vector2(520, 366)
@@ -364,7 +366,7 @@ func _build_map(screen: Control) -> void:
 	_place_spot = Control.new()
 	_place_spot.custom_minimum_size = Vector2(26, 0)
 	_place_spot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_place_spot.draw.connect(func() -> void: Icons.draw(_place_spot, &"goal_far" if world.route.kind in [world.route.Kind.JOB, world.route.Kind.FARE, world.route.Kind.MISSION] else &"mark_far", Vector2(15, _place_spot.size.y * 0.5), 1.15))
+	_place_spot.draw.connect(func() -> void: Icons.draw(_place_spot, &"mark_far" if world.route.kind == world.route.Kind.WAYPOINT else &"goal_far", Vector2(15, _place_spot.size.y * 0.5), 1.15))
 	row.add_child(_place_spot)
 	var words := _column(row, -2)
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -415,6 +417,8 @@ func _name_of_goal() -> String:
 	if route.kind == route.Kind.MISSION:
 		var run: Node = world.systems["missions"].run
 		return Content.words(run.def["title"]) if run else ""
+	if route.kind == route.Kind.RACE:
+		return Content.words(world.systems["races"].def["name"])
 	if route.kind == route.Kind.FARE:
 		return Content.t("map_fare")
 	if route.kind == route.Kind.JOB and not jobs.active.is_empty():

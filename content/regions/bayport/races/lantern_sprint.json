@@ -1,0 +1,24 @@
+{
+	"id": "bayport.lantern_sprint",
+	"name": {"en": "Lantern Sprint", "id": "Sprint Lantern"},
+	"about": {"en": "Three tight laps on two wheels, between the bars.", "id": "Tiga putaran sempit di atas dua roda, di antara bar."},
+	"order": 2,
+	"hours": [21, 4],
+	"fee": 150,
+	"prize": 1100,
+	"police": true,
+	"lends": "base.motorbike",
+	"laps": 2,
+	"start": {"node": [-1, 0], "road": true},
+	"legs": [
+		{"by": "motorbike", "way": "streets", "through": [{"node": [-1, 0]}, {"node": [-1, 5]}, {"node": [3, 5]}, {"node": [3, 2]}, {"node": [0, 2]}, {"node": [0, 0]}]}
+	],
+	"rivals": [
+		{"name": "Bao", "nerve": 0.95, "look": {"shirt": "navy", "pants": "dark", "skin": "skin_tan"}, "vehicle": "base.motorbike", "paint": "red"},
+		{"name": "Lenka", "nerve": 0.9, "look": {"shirt": "brick", "pants": "dark", "skin": "skin_light"}, "vehicle": "base.motorbike", "paint": "dark"},
+		{"name": "Wren", "nerve": 0.86, "look": {"shirt": "wall_sky", "pants": "denim", "skin": "skin_light"}, "vehicle": "base.motorbike", "paint": "white"},
+		{"name": "Osei", "nerve": 0.83, "look": {"shirt": "yellow", "pants": "navy", "skin": "skin_dark"}, "vehicle": "base.motorbike", "paint": "mustard"}
+	],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

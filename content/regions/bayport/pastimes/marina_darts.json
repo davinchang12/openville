@@ -1,0 +1,22 @@
+{
+	"id": "bayport.marina_darts",
+	"order": 1,
+	"rules": "darts",
+	"name": {"en": "Darts at the marina", "id": "Panahan mini di marina"},
+	"about": {"en": "From 101 to nothing exactly, three darts each.", "id": "Dari 101 tepat ke nol, tiga anak panah tiap giliran."},
+	"how": {"en": "Hold until your hand is still, then let go.", "id": "Tahan sampai tanganmu tenang, lalu lepaskan."},
+	"at": {
+		"shore": [3, 12],
+		"along": 0.32,
+		"turn": 90
+	},
+	"hours": [11, 2],
+	"stakes": [20, 100, 400],
+	"rival": {
+		"name": {"en": "Perpetua", "id": "Perpetua"},
+		"skill": 0.68,
+		"look": {"shirt": "teal_dark", "pants": "dark", "skin": "skin_medium"}
+	},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

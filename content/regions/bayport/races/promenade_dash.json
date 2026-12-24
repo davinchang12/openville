@@ -1,0 +1,22 @@
+{
+	"id": "bayport.promenade_dash",
+	"name": {"en": "Promenade Dash", "id": "Lari Promenade"},
+	"about": {"en": "From the marina to the pier on your own two feet.", "id": "Dari marina ke dermaga dengan kaki sendiri."},
+	"order": 10,
+	"hours": [6, 21],
+	"fee": 10,
+	"prize": 180,
+	"start": {"shore": [3, 10]},
+	"legs": [
+		{"by": "foot", "way": "straight", "through": [{"shore": [3, 10]}, {"shore": [3, 9]}, {"shore": [3, 8]}, {"shore": [3, 7]}, {"shore": [3, 6]}, {"shore": [3, 5]}, {"shore": [3, 4]}, {"shore": [3, 3]}]}
+	],
+	"rivals": [
+		{"name": "Osei", "nerve": 0.95, "look": {"shirt": "yellow", "pants": "navy", "skin": "skin_dark"}},
+		{"name": "Junie", "nerve": 0.92, "look": {"shirt": "wall_salmon", "pants": "navy", "skin": "skin_medium"}},
+		{"name": "Ximena", "nerve": 0.89, "look": {"shirt": "teal_dark", "pants": "denim", "skin": "skin_tan"}},
+		{"name": "Wren", "nerve": 0.86, "look": {"shirt": "wall_sky", "pants": "denim", "skin": "skin_light"}},
+		{"name": "Marisol", "nerve": 0.82, "look": {"shirt": "wall_pink", "pants": "white", "skin": "skin_tan"}}
+	],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

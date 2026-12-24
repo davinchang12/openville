@@ -148,6 +148,14 @@ func _show_what_is_left() -> void:
 		relic.visible = not taken.has(relic.key)
 
 
+## For the list of all there is to do (core/completion.gd).
+func tally() -> Array[Dictionary]:
+	var lying := 0
+	for place: Dictionary in _places:
+		lying += Content.kinds("sites").get(place["site"], {}).get("relics", []).size()
+	return [{"name": "tally_relics", "sign": &"sea", "done": taken.size(), "of": lying, "weight": 4.0}]
+
+
 func save() -> Dictionary:
 	return {"taken": taken.keys()} if not taken.is_empty() else {}
 

@@ -280,6 +280,9 @@ static func _beach(kit: RefCounted, piece: Dictionary) -> void:
 	_box(kit, Vector3(long, 1.4, 0.3), Vector3(long * 0.5, -0.71, 0.14), STONE.darkened(0.08))
 	for k in 3:
 		_box(kit, Vector3(3.8, 0.12, 0.5), Vector3(long * 0.5, -0.03 - k * 0.1, -0.2 - k * 0.45), STONE)
+	# (Underfoot they are a slope, as every kerb is: nobody is stopped by them on the way up.)
+	kit.solid(Vector3(3.8, 0.4, 2.46), Vector3(long * 0.5, -0.461, -1.157), Basis(Vector3.RIGHT, -0.219))
+	kit.solid(Vector3(3.8, 0.4, 0.5), Vector3(long * 0.5, -0.2, 0.25))
 	# On the sand.
 	var frame: Transform3D = piece["at"]
 	for row in 2:

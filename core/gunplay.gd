@@ -522,7 +522,7 @@ func _draw_aim(delta: float) -> void:
 
 ## A weapon up in the street is a crime by itself; a shot says it louder.
 func _brandished() -> void:
-	if _since_brandished >= BRANDISH_EVERY:
+	if _since_brandished >= BRANDISH_EVERY and not shots.may_shoot(player.global_position):
 		_since_brandished = 0.0
 		GameState.report_crime("brandish", player.global_position, player)
 

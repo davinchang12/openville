@@ -9,6 +9,7 @@ import re
 import sys
 from pathlib import Path
 
+import validate_games
 import validate_people
 from validate_story import Story, check_strings
 
@@ -463,7 +464,7 @@ def check_yards(path: Path, world: dict, vehicles: dict, palette: set) -> None:
             continue
         if not isinstance(yard, dict) or not is_numbers(yard.get("size"), 2) or not is_numbers(yard.get("from"), 2) or not yard["from"][0] < yard["from"][1]:
             err(path, f"world.yards.{yard_id} must be {{\"size\": [along the road, away from it], \"from\": [nearest, furthest]}} in metres")
-    for kind in ("zones", "helipads", "paint_shops"):
+    for kind in ("zones", "helipads", "paint_shops", "ranges"):
         for i, place in enumerate(world.get(kind, [])):
             if place.get("yard") not in yards:
                 err(path, f"world.{kind}[{i}].yard '{place.get('yard')}' is not in world.yards")
@@ -1095,6 +1096,7 @@ def main() -> int:
     check_strings(ROOT, load, err)
 
     people = validate_people.check(ROOT, load, err, vehicles, palette)
+    games = validate_games.check(ROOT, load, err, vehicles, palette, weapons, check_model)
 
     if errors:
         print(f"Found {len(errors)} problem(s):")
@@ -1102,7 +1104,7 @@ def main() -> int:
             print("  -", e)
         return 1
     print(f"Content OK: {len(items)} items, {len(vehicles)} vehicles, {len(weapons)} weapons, {len(region_dirs)} region(s), {len(palette)} colors, {len(rooms)} rooms, {len(clothes)} clothes, "
-          + ", ".join(f"{count} {kind}" for kind, count in (list(people.items()) + list(story.counts.items()))) + ".")
+          + ", ".join(f"{count} {kind}" for kind, count in (list(people.items()) + list(games.items()) + list(story.counts.items()))) + ".")
     return 0
 
 

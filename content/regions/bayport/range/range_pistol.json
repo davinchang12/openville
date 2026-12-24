@@ -1,0 +1,16 @@
+{
+	"id": "bayport.range_pistol",
+	"name": {"en": "Pistol", "id": "Pistol"},
+	"class": "pistol",
+	"weapon": "base.pistol",
+	"lane": 0,
+	"fee": 30,
+	"plates": 20,
+	"far": [8, 20],
+	"every": 1.9,
+	"stays": [3.4, 2.1],
+	"kinds": ["pop", "pop", "move", "swing"],
+	"medals": {"bronze": 64, "silver": 94, "gold": 124},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

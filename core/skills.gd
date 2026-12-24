@@ -73,6 +73,14 @@ func share(skill: StringName) -> float:
 	return 1.0 - pow(0.5, practice[skill] / HALF_AFTER)
 
 
+## How it stands with them (core/completion.gd): the last of TIERS is as good as anybody gets.
+func tally() -> Array[Dictionary]:
+	var sum := 0.0
+	for skill in ALL:
+		sum += minf(1.0, share(skill) * 100.0 / float(TIERS[-1]))
+	return [{"name": "tally_skills", "sign": &"skill", "done": sum, "of": ALL.size(), "weight": 6.0, "measure": true}]
+
+
 func practise(skill: StringName, amount: float) -> void:
 	var before := share(skill) * 100.0
 	practice[skill] += amount

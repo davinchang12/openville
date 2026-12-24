@@ -11,6 +11,9 @@ const Icons := preload("res://core/map_icons.gd")
 const Style := preload("res://core/ui_style.gd")
 const ScenePlayer := preload("res://core/scene_player.gd")
 
+## A picture was taken from there, this wide (degrees) and of this shape.
+signal taken(from: Transform3D, fov: float, aspect: float)
+
 const FOLDER := "user://photos"
 const KEPT := 12
 const SIZE := Vector2i(384, 216)
@@ -104,6 +107,7 @@ func take() -> void:
 	Audio.play_ui("sounds/camera_click.wav", -6.0)
 	var screen := get_viewport_rect().size
 	world.systems["missions"].picture_taken(_lens.global_transform, _lens.fov, screen.x / maxf(screen.y, 1.0))
+	taken.emit(_lens.global_transform, _lens.fov, screen.x / maxf(screen.y, 1.0))
 	if DisplayServer.get_name() != "headless":
 		_hide_words(true)
 		await RenderingServer.frame_post_draw

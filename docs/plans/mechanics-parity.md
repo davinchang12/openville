@@ -24,7 +24,7 @@ it is scored row by row in section 3:
 | 3 | Deep: comparable variety, driven by data, and other systems react to it. |
 
 **Parity is every row at 2 or more, and the ten core rows (marked ●) at 3.** Today the
-card reads 125 of 186.
+card reads 132 of 186.
 
 ## 2. What it does not mean
 
@@ -126,10 +126,10 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | 45 | Side stories | givers on the map with their own arcs | three with their own people and two or three missions each, by the giver's letter on the map, at their hours; they write when something is up (`tests/parts/missions.gd`, `phone.gd`) | 2 | done |
 | 46 | Random events | 57 events of about 32 kinds | 13 kinds as data, one at a time with a cooldown, a dot on the map and a small reward: catch, stop, stay by, bring, race (6.5; `tests/parts/street_life.gd`) | 2 | done |
 | 47 | More than one protagonist | three, switched at will | one | 0 | M9 |
-| 48 | Completion | collectibles, stunt jumps, a 100% list | none | 0 | M9 |
-| 49 | Races | street, off-road, sea, air | none | 0 | M9 |
-| 50 | Pastimes | golf, tennis, darts, triathlon, cinema | none | 0 | M9 |
-| 51 | Schools and ranges | flight school, shooting range | a flying school with seven lessons and medals measured in metres and seconds (8.4; `tests/parts/air.gd`: "can be flown to a medal"). The range is 9.3 | 1 | M9 |
+| 48 | Completion | collectibles, stunt jumps, a 100% list | fifty radio parts, twenty painted cabinets to photograph, twelve bottles with notes, twelve ramps with a camera beside them; a list on the phone and in the pause menu that every system adds its own line to, and something worth having at 25, 50, 75 and 100 % (9.6, `tests/parts/pastimes.gd`: "with everything done it is a hundred") | 2 | done |
+| 49 | Races | street, off-road, sea, air | eleven from files: streets by car and motorbike, open country, bicycles, boats, on foot, a triathlon; up to five rivals who drive the course themselves, with nerve, mistakes and slipstream; gates, laps, prizes, records, hours, a patrol that minds; none in the air (9.3, `tests/parts/games.gd`) | 2 | done |
+| 50 | Pastimes | golf, tennis, darts, triathlon, cinema | darts, hoops, arm wrestling, fishing off the pier and off the quay, three holes of golf, each against someone who plays by the same rules, for a stake; the triathlon is a race (9.5, `tests/parts/pastimes.gd`: each is won by a good hand and lost by a bad one) | 2 | done |
+| 51 | Schools and ranges | flight school, shooting range | a flying school with seven lessons and medals measured in metres and seconds (8.4; `tests/parts/air.gd`: "can be flown to a medal"); a range out of town with five courses, one for each class of weapon, plates that pop up, slide and swing, three medals each, cheaper rounds for them (9.4, `tests/parts/pastimes.gd`) | 2 | done |
 | 52 | Hunting | by photo and trophy | none | 0 | M6 |
 
 ### Money
@@ -152,7 +152,7 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | 61 | Menus and settings | pause, options, rebinding | title over the living city, a pause that stops everything, picture, volume, language and look settings, every key and pad button movable; by keys, pad and finger (`tests/parts/front.gd`, `tests/web_look.py`) | 2 | – |
 | 62 | Radio and music | stations, a way to pick one, news that follows the story | four stations of our own music, on the air whether you listen or not, a dial on one key, hosts who tell what you have been up to; heard from the car beside you, dull under water (4.8, `tests/parts/radio.gd`) | 2 | done |
 
-**Total today: 125 of 186** (62 rows × 3). Zero in 6, one in 2, two in 39, three in 15.
+**Total today: 132 of 186** (62 rows × 3). Zero in 3, one in 1, two in 43, three in 15.
 
 ### The ten core rows at 3
 
@@ -632,11 +632,17 @@ Loop test: take off, fly under a bridge, jump, land by parachute on the pier.
   blows landed, driving, flying, shooting, breath.
 - 9.2 ✅ `feat(people): a special ability`: time slowed for a few seconds, on foot or at
   the wheel, refilled by playing well.
-- 9.3 `feat(missions): races`: street, off-road, sea and air, as objectives.
-- 9.4 `feat(missions): shooting range`: medals per weapon class.
-- 9.5 ◆ `feat(life): pastimes`: one per PR, starting with those made of verbs that
-  exist (a triathlon is swim, cycle, run; darts is aiming; fishing is carry and use).
-- 9.6 `feat(world): things to find`: collectibles, stunt jumps, a completion list.
+- 9.3 ✅ `feat(games): races`: `core/races.gd`, eleven files in `content/regions/bayport/races/`
+  (docs/games.md). The course is laid from named places by street, over land or over water;
+  rivals follow it by their own judgement, not on the lanes. None in the air yet.
+- 9.4 ✅ `feat(games): shooting range`: `core/shooting_range.gd`, out of town. Five courses,
+  medals per weapon class, and rounds of that class cheaper for each medal.
+- 9.5 ◆ ✅ `feat(games): pastimes`: darts, hoops, arm wrestling, fishing and golf, each a
+  script on `core/pastime.gd` played with the attack button, the stick and looking about;
+  the triathlon (swim, cycle, run) is one of the races.
+- 9.6 ✅ `feat(games): things to find`: `core/finds.gd` (three sets, 82 places),
+  `core/stunt_jumps.gd` (twelve ramps), and `core/completion.gd`, which sums what every
+  system says of itself.
 - 9.7 `feat(tools): cheats`.
 - 9.8 `feat(tools): director mode`: set the hour, the weather, the density, who you
   are.
@@ -789,7 +795,7 @@ The work does not wait on these, but each can be overturned before the PR named.
 - The scorecard in section 3 is edited by the PR that moves a row, with the test that
   justifies the new score.
 - A milestone is done when its loop test passes in CI and every row it names reads 2.
-- The total is the one number: 125 of 186 today (32 when this plan was written). Every row at 2 is 124, and the ten
+- The total is the one number: 132 of 186 today (32 when this plan was written). Every row at 2 is 124, and the ten
   core rows at 3 make parity 134 or more.
 
 ## References

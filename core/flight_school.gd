@@ -116,6 +116,14 @@ func restore(data: Dictionary) -> void:
 			best[one["id"]] = float(data.get("best", {}).get(one["id"], one["medals"][2]))
 
 
+## For the list of all there is to do (core/completion.gd).
+func tally() -> Array[Dictionary]:
+	var done := 0
+	for one: Dictionary in lessons:
+		done += MEDALS.find(medals.get(one["id"], "")) + 1
+	return [{"name": "tally_flying", "sign": &"airfield", "done": done, "of": lessons.size() * MEDALS.size(), "weight": 5.0}]
+
+
 ## (What is under way here is not kept.)
 func may_save() -> bool:
 	return lesson.is_empty()

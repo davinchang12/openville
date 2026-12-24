@@ -1,0 +1,16 @@
+{
+	"id": "bayport.range_smg",
+	"name": {"en": "Submachine gun", "id": "Senapan mesin ringan"},
+	"class": "smg",
+	"weapon": "base.smg",
+	"lane": 1,
+	"fee": 45,
+	"plates": 24,
+	"far": [8, 24],
+	"every": 1.6,
+	"stays": [3.0, 1.9],
+	"kinds": ["pop", "move", "pop", "swing"],
+	"medals": {"bronze": 66, "silver": 96, "gold": 126},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

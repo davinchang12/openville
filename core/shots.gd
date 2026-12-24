@@ -55,6 +55,8 @@ const SHELTERED := 0.12
 var world: Node3D
 ## Every shot fired, for whoever wants to know: by, from, where to.
 signal fired(by: Node3D, muzzle: Vector3, hits: Array[Dictionary])
+## Where a shot is nobody's business (a shooting range): each is asked `(at) -> bool`.
+var free_ground: Array[Callable] = []
 
 var _flashes: Array[MeshInstance3D] = []
 var _flash_left := PackedFloat32Array()
@@ -301,6 +303,8 @@ static func _is_down(who: Node3D) -> bool:
 ## Anyone near runs from the noise (Person._on_crime), and when it is yours an officer who
 ## hears it comes to look.
 func _noise_of(by: Node3D, where: Vector3, muffled := false) -> void:
+	if may_shoot(where):
+		return
 	var id := by.get_instance_id()
 	if _now - float(_noise.get(id, -SAME_NOISE)) < SAME_NOISE:
 		return
@@ -308,6 +312,10 @@ func _noise_of(by: Node3D, where: Vector3, muffled := false) -> void:
 		_noise.clear()  # (long forgotten, most of them)
 	_noise[id] = _now
 	GameState.report_crime("muffled" if muffled else "gunfire", where, by)
+
+
+func may_shoot(where: Vector3) -> bool:
+	return free_ground.any(func(there: Callable) -> bool: return there.call(where))
 
 
 # --- A blast -----------------------------------------------------------------------------

@@ -24,6 +24,7 @@ const CityBuilder := preload("res://core/city_builder.gd")
 const PAGES := {
 	"title": {"lines": "_title_lines", "wide": 460.0, "shade": 0.0},
 	"pause": {"lines": "_pause_lines", "wide": 460.0, "shade": 0.48},
+	"progress": {"lines": "_progress_lines", "wide": 620.0, "shade": 0.8},
 	"load": {"lines": "_card_lines", "wide": 1040.0, "shade": 0.8, "cards": true},
 	"save": {"lines": "_card_lines", "wide": 1040.0, "shade": 0.8, "cards": true},
 	"new": {"lines": "_card_lines", "wide": 1040.0, "shade": 0.8, "cards": true},
@@ -522,9 +523,20 @@ func _pause_lines() -> Array:
 		_go("menu_resume", resume, {"first": true}),
 		_go("menu_save_game", _go_to.bind("save"), {} if may_save else {"off": true, "under": Content.t("save_not_" + trouble)}),
 		_go("menu_load_game", _go_to.bind("load")),
+		_go("menu_progress", _go_to.bind("progress")),
 		_go("menu_settings", _go_to.bind("settings")),
 		_go("menu_to_title", _leave_the_game),
 	]
+
+
+## How far you have come (core/completion.gd), line by line: only to be read.
+func _progress_lines() -> Array:
+	var sum: Node = _world.systems["completion"]
+	var nothing := func() -> void: pass  # (one is only gone to, for the list to scroll)
+	var out := [{"kind": "tally", "do": nothing, "text": Content.t("completion_whole"), "said": "%d%%" % sum.percent(), "share": sum.share()}]
+	for line: Dictionary in sum.lines():
+		out.append({"kind": "tally", "do": nothing, "text": sum.title(line), "said": sum.amount(line), "share": clampf(float(line["done"]) / float(line["of"]), 0.0, 1.0)})
+	return out
 
 
 ## Back to the title. The game keeps itself first; where it cannot, you are asked.

@@ -1,0 +1,25 @@
+{
+	"id": "bayport.heron_triathlon",
+	"name": {"en": "Heron Triathlon", "id": "Triatlon Heron"},
+	"about": {"en": "Swim, ride, run. They keep a bicycle for you at the steps.", "id": "Renang, sepeda, lari. Sepedamu menunggu di tangga pantai."},
+	"order": 11,
+	"hours": [6, 11],
+	"fee": 40,
+	"prize": 600,
+	"lends": "base.bicycle",
+	"start": {"shore": [3, -3]},
+	"legs": [
+		{"by": "swim", "way": "straight", "through": [{"shore": [3, -3], "offset": [0, 0, 10]}, {"shore": [3, -3], "offset": [0, 0, 60]}, {"shore": [3, -1], "offset": [0, 0, 60]}, {"shore": [3, -1]}]},
+		{"by": "bicycle", "way": "streets", "through": [{"node": [3, 0]}, {"node": [3, 5]}, {"node": [2, 5]}, {"node": [2, -2]}, {"node": [3, -2]}]},
+		{"by": "foot", "way": "straight", "through": [{"shore": [3, -2], "along": 0.1}, {"shore": [3, -1]}, {"shore": [3, 0]}, {"shore": [3, 1]}]}
+	],
+	"rivals": [
+		{"name": "Marisol", "nerve": 0.94, "look": {"shirt": "wall_pink", "pants": "white", "skin": "skin_tan"}},
+		{"name": "Osei", "nerve": 0.91, "look": {"shirt": "yellow", "pants": "navy", "skin": "skin_dark"}},
+		{"name": "Corbin", "nerve": 0.88, "look": {"shirt": "white", "pants": "navy", "skin": "skin_light"}},
+		{"name": "Lenka", "nerve": 0.85, "look": {"shirt": "brick", "pants": "dark", "skin": "skin_light"}},
+		{"name": "Tobin", "nerve": 0.8, "look": {"shirt": "wall_mint", "pants": "denim", "skin": "skin_medium"}}
+	],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

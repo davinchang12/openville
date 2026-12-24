@@ -205,14 +205,14 @@ func add(type: String, size: Vector3, pos: Vector3, color: Variant, kind := "pai
 			put(unit(type), xf, color_of(color), "paint", SHADE)
 
 
-func solid(size: Vector3, pos: Vector3) -> void:
+func solid(size: Vector3, pos: Vector3, turn := Basis()) -> void:
 	if dry or not with_solids:
 		return
 	var shape := BoxShape3D.new()
 	shape.size = size
 	var node := CollisionShape3D.new()
 	node.shape = shape
-	node.transform = _stack[-1] * Transform3D(Basis(), pos)
+	node.transform = _stack[-1] * Transform3D(turn, pos)
 	collision.add_child(node)
 
 
