@@ -14,7 +14,7 @@ const LOWEST := 0.45
 const VAULTED := 1.25
 const HIGHEST := 2.45
 ## How far under an edge the feet of someone hanging from it are.
-const HANG := 2.06
+const HANG := 2.12
 ## In the air, an edge this far over the feet is within the hands' reach, and from this near
 ## the body goes on up without hanging first.
 const GRABBED := Vector2(0.4, 2.15)
@@ -114,7 +114,7 @@ func _begin(who: CharacterBody3D) -> bool:
 		if ledge["high"] < PULLED_UP and (ledge["room"] or ledge["thin"]):
 			_climb_up(who, ledge)
 			return true
-		if ledge["high"] > HANG - 0.65:
+		if ledge["high"] > HANG - 0.7:
 			_start_hanging(who, ledge)
 			return true
 	return false

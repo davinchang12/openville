@@ -6295,8 +6295,12 @@ func _run() -> void:
 	var lk_taken_back: Array = get_tree().get_nodes_in_group("vehicle").filter(func(lk_v: Node) -> bool: return String(lk_v.key).begins_with("taken:") and _flat_distance(lk_v.global_position, lk_taken_at) < 0.5)
 	check(lk_key == "" or (lk_loaded != null and lk_loaded.security.window_broken and lk_loaded.security._window.visible),
 			"a car whose window you broke is still so after loading")
+	var lk_nearest: Array = get_tree().get_nodes_in_group("vehicle").map(func(lk_v: Node) -> Array: return [snappedf(_flat_distance(lk_v.global_position, lk_taken_at), 0.1), lk_v.key])
+	lk_nearest.sort()
+	var lk_by: Array = _main.traffic.cars().map(func(lk_c: Node) -> Array: return [snappedf(_flat_distance(lk_c.global_position, lk_taken_at), 0.1), snappedf(lk_c.speed, 0.1)])
+	lk_by.sort()
 	check(lk_taken_at == Vector3.INF or (lk_taken_back.size() == 1 and lk_taken_back[0].security.window_broken),
-			"and so is one you took from a driver locked in (%d there; it had been pushed %.1f m before the save)" % [lk_taken_back.size(), lk_pushed])
+			"and so is one you took from a driver locked in (%d there; it had been pushed %.1f m before the save; nearest %s, of the traffic %s)" % [lk_taken_back.size(), lk_pushed, lk_nearest.slice(0, 2), lk_by.slice(0, 2)])
 	var back_clerk: Node3D = _main._clerks.get("24H MARKET")
 	var clerks_now: int = get_tree().get_nodes_in_group("npc").filter(func(one: Node) -> bool: return one.role == &"clerk").size()
 	check(clerk_ran and not is_instance_valid(gone_clerk) and back_clerk != null and back_clerk.state == "stand" and back_clerk.health == 100.0

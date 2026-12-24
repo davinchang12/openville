@@ -471,10 +471,10 @@ const HELD := {
 ## then, as in HELD, with "hips", how high they are over where the feet are said to be (m).
 ## "climb" goes round: a cycle is two rungs. (`Humanoid.stage`)
 const STAGES := {
-	# Hanging from an edge by the hands, 2.0 m over the feet; then up on it: pulled up, pressed
+	# Hanging from an edge by the hands, 2.1 m over the feet; then up on it: pulled up, pressed
 	# up, a knee on it, and standing (core/climbing.gd says how high the feet are at each).
 	"mantle": [
-		[0.0, {"thigh": [[7, 3], [-5, 3]], "shin": [[-16, 0], [-24, 0]], "foot": [[-35, 0]], "arm": [[160, 3]], "fore": [[10, 0]], "head": 14, "hips": 0.92}],
+		[0.0, {"thigh": [[7, 3], [-5, 3]], "shin": [[-16, 0], [-24, 0]], "foot": [[-35, 0]], "arm": [[150, 3]], "fore": [[4, 0]], "head": 14, "hips": 0.92}],
 		[0.35, {"thigh": [[42, 5], [8, 4]], "shin": [[-78, 0], [-34, 0]], "foot": [[-25, 0]], "arm": [[118, 12]], "fore": [[104, 0]], "spine": -8, "head": 10, "hips": 0.92}],
 		[0.6, {"thigh": [[18, 4], [70, 8]], "shin": [[-22, 0], [-104, 0]], "foot": [[-20, 0]], "arm": [[34, 16]], "fore": [[18, 0]], "spine": -34, "head": 14, "hips": 0.92}],
 		[0.8, {"thigh": [[96, 6], [52, 6]], "shin": [[-112, 0], [-104, 0]], "foot": [[12, 0], [-30, 0]], "arm": [[52, 12]], "fore": [[26, 0]], "spine": -42, "head": 22, "hips": 0.56}],
