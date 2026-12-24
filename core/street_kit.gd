@@ -314,7 +314,7 @@ const SHOP_DOOR_WIDTH := 1.6
 func ruko(width: float, floors: int, shop_name: String, left_exposed := false, right_exposed := false, interior := false, home_plate := "", front := "shutter") -> void:
 	var depth := Shophouse.DEPTH
 	var h := floors * Shophouse.FLOOR + 0.5
-	if not with_looks and not interior and home_plate.is_empty() and front != "hall":
+	if not with_looks and not interior and home_plate.is_empty() and front not in ["hall", "room"]:
 		solid(Vector3(width, h, depth), Vector3(0, h * 0.5, depth * 0.5))
 		return
 	var dice := _shophouse_dice(floors, width, left_exposed, right_exposed, interior)
