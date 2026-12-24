@@ -555,9 +555,9 @@ func _street_life() -> void:
 			one.queue_free()
 		await _wait(60)
 		# Hands up.
-		var street := Vector3(59.65, 0.15, 26.0)
+		var street := corner
 		await _go(street + Vector3(0, 0, 5.0))
-		_stand(street + Vector3(-4.0, 1.7, 5.5))
+		_stand(street + Vector3(-4.6, 1.6, 3.4))
 		_gather(street, 1)
 		_main.player.visible = true
 		gunplay.take("base.pistol")
@@ -567,11 +567,12 @@ func _street_life() -> void:
 		_main.camera_rig.snap_to_target()
 		gunplay.hold_aim(true)
 		await _wait(70)
-		await _shot("life_hands_up", street + Vector3(-4.0, 1.7, 5.5), street + Vector3(0.0, 1.0, 2.2), 62)
+		await _shot("life_hands_up", street + Vector3(-4.6, 1.6, 3.4), street + Vector3(0.0, 1.0, 2.4), 66)
 		gunplay.hold_aim(false)
 		gunplay.strip()
 		_main.player.visible = false
 		# A robbery, before you have done anything about it.
+		street = Vector3(59.65, 0.15, 26.0)
 		await _go(street + Vector3(0, 0, 44.0))
 		_stand(street + Vector3(-5.0, 1.8, 3.6))
 		events.begin(Content.kinds("events")["base.robbery"], {"at": street, "yaw": PI * 0.5})
@@ -608,8 +609,8 @@ func _street_life() -> void:
 		for one: Node3D in scenarios._visitors:
 			middle += one.global_position / scenarios._visitors.size()
 	await _shot("life_beach", onto, middle, 70)
-	for one: Node3D in scenarios._visitors:
-		if one.job.get("prop", "") in ["towel", "rod"]:
+	for one: Variant in scenarios._visitors.duplicate():  # (they come and go meanwhile)
+		if is_instance_valid(one) and one.job.get("prop", "") in ["towel", "rod"]:
 			await _shot("life_" + String(one.job["prop"]), one.global_position + Vector3(2.4, 1.6, 2.2), one.global_position + Vector3(0, 0.6, 0), 60)
 
 
@@ -639,18 +640,29 @@ func _gather(at: Vector3, count: int) -> Array:
 	return some
 
 
-## Whoever has the most people round them, those who stay where they are before those
-## who will have walked on by the time the picture is taken.
+## The middle of the most people along one stretch of pavement (none of them round a corner),
+## those who stay where they are before those who will have walked on by the time the picture
+## is taken.
 func _busiest() -> Vector3:
 	var best := Vector3(60, 0.15, 60)
 	var most := 0
 	for one: Node3D in _main.npc_root.get_children():
 		if one.posted():
 			continue
-		var beside: int = Nearby.around(&"npc", one.global_position, 9.0).filter(func(p: Node3D) -> bool: return not p.posted() and p.global_position.distance_to(one.global_position) < 9.0).reduce(func(sum: int, p: Node3D) -> int: return sum + (3 if p.state == "busy" else 1), 0)
-		if beside > most:
-			most = beside
-			best = one.global_position
+		for side: Vector3 in [Vector3.RIGHT, Vector3.BACK]:
+			var score := 0
+			var count := 0
+			var middle := Vector3.ZERO
+			for other: Node3D in Nearby.around(&"npc", one.global_position, 9.0):
+				var to := other.global_position - one.global_position
+				if other.posted() or to.length() > 9.0 or absf(to.dot(side)) > 1.8:
+					continue
+				score += 3 if other.state == "busy" else 1
+				count += 1
+				middle += other.global_position
+			if score > most:
+				most = score
+				best = middle / count
 	print("LOOK busiest %d (3 for each who stays, 1 for each who walks) at %s" % [most, best])
 	return best
 
