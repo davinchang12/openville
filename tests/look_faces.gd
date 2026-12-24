@@ -184,7 +184,7 @@ func _at_night() -> void:
 func _under_a_lamp() -> void:
 	var lamp: Vector2 = Materials._lamp_spots[0]
 	var at := Vector3(lamp.x, 0, lamp.y + 1.5)
-	at.y = CityBuilder.ground_height(_main.world_gen.city_cfg, at)
+	at.y = CityBuilder.ground_height(_main.city_cfg, at)
 	await _look._go(at)
 	var made: Array[Node3D] = []
 	for i in 3:
