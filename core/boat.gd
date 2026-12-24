@@ -356,7 +356,6 @@ func _keep_off_the_ground(delta: float) -> void:
 	var here := global_transform.basis
 	var way := -here.z * speed + here.x * slip
 	var fast := way.length()
-	aground = aground and fast < 0.1
 	if fast < 0.05:
 		return
 	way /= fast
@@ -364,7 +363,9 @@ func _keep_off_the_ground(delta: float) -> void:
 	var bow := global_position + way * (reach + fast * delta)
 	var water: float = _sea.over_ground(bow.x, bow.z)
 	if water >= draws() or water > _sea.over_ground(global_position.x, global_position.z) + 0.05:
+		aground = false
 		return
+	# (Once for each time it runs up, not for every step of the way it scrapes.)
 	if not aground and fast > 1.5:
 		Audio.play_at("sounds/hull_scrape.wav", bow, clampf(-14.0 + fast, -14.0, 2.0), randf_range(0.9, 1.1))
 		take_damage(maxf(0.0, fast - 5.0) * 1.2 / float(def.get("toughness", 1.0)))

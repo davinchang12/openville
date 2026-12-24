@@ -308,7 +308,7 @@ func _onto_the_sand(main: Node) -> void:
 		await _steps(120)
 		Input.action_release("move_forward")
 		var left: float = main.water.over_ground(boat.global_position.x, boat.global_position.z)
-		_t.check(fastest > 12.0 and absf(boat.speed) < 1.0 and left > 0.2 and left < 2.5 and not boat.sunk, "a %s driven at the beach at %.0f m/s runs aground (in %.1f m of water, %.0f left of it)" % [id.get_slice(".", 1), fastest, left, boat.health])
+		_t.check(fastest > 12.0 and absf(boat.speed) < 1.0 and left > 0.2 and left < 2.5 and boat.health > 50.0 and boat.health < 100.0, "a %s driven at the beach at %.0f m/s runs aground (in %.1f m of water, %.0f left of it)" % [id.get_slice(".", 1), fastest, left, boat.health])
 		_t.check(main.player.vehicle == boat and GameState.health > 60.0, "which jolts whoever has the helm and no more (%.0f)" % GameState.health)
 		Input.action_press("move_back")
 		var before := boat.global_position
