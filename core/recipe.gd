@@ -170,7 +170,24 @@ func _draw_in_pieces(faces: Array, drawn: Dictionary, finished: bool) -> void:
 	steps.append(func() -> void:
 		drawn["mesh"] = _joined(points, finished)
 		out["drawn"].append(drawn))
+	if finished:
+		steps.append(func() -> void: drawn["bodywork"] = _bodywork(drawn["mesh"]))
 	_next(steps)
+
+
+## Which points of a mesh are bodywork in the color the model is drawn in: what another
+## paint changes (Content.build_model()).
+func _bodywork(mesh: ArrayMesh) -> PackedInt32Array:
+	var found := PackedInt32Array()
+	var arrays := points_of(mesh)
+	var tints: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var finishes: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var finish := CarPaint.uv("carpaint", "")
+	var was: Color = Content.color(Content.bodywork(_model))
+	for i in tints.size():
+		if finishes[i].is_equal_approx(finish) and absf(tints[i].r - was.r) + absf(tints[i].g - was.g) + absf(tints[i].b - was.b) < 0.02:
+			found.append(i)
+	return found
 
 
 func _name_panels(faces: Array) -> void:

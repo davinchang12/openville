@@ -39,6 +39,7 @@ var _finishes := PackedVector2Array()
 var _index := PackedInt32Array()
 var _piece_of := PackedByteArray()  # for each triangle: 0, or which of _names, from 1
 var _names: Array = []
+var _to_show := false
 
 
 ## skin: the instance that draws the bodywork from close by. pieces: from the recipe.
@@ -61,7 +62,7 @@ func hit(at: Vector3, way: Vector3, speed: float) -> void:
 	dents.append([at, push])
 	_own_copy()
 	_bend(at, push)
-	_show()
+	_show_soon()
 
 
 ## Takes a panel off. Returns it as a mesh, both its sides, or null where there is none.
@@ -92,7 +93,7 @@ func take_off(piece: Array) -> ArrayMesh:
 		for k in 3:
 			var i: int = corners[k]
 			_index[t * 3 + k] = _add(_points[i] - _normals[i] * BEHIND, _normals[i], dark, behind)
-	_show()
+	_show_soon()
 	if points.is_empty():
 		return null
 	var arrays := []
@@ -140,7 +141,7 @@ func from_list(blows: Array, gone: Array) -> void:
 		_bend(at, push)
 	for piece: Array in gone:
 		take_off([String(piece[0]), int(piece[1])])
-	_show()
+	_show_soon()
 
 
 func _own_copy() -> void:
@@ -159,7 +160,17 @@ func _own_copy() -> void:
 			_piece_of[t] = k + 1
 
 
+## Once a picture, however many blows and panels there were in it.
+func _show_soon() -> void:
+	if not _to_show:
+		_to_show = true
+		_show.call_deferred()
+
+
 func _show() -> void:
+	_to_show = false
+	if _points.is_empty() or not is_instance_valid(_skin):
+		return  # (mended since, or gone)
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = _points
