@@ -155,7 +155,7 @@ const DEPLOY_EVERY := 20.0
 ## otherwise let two more out every DEPLOY_EVERY seconds for as long as it stood).
 const OFFICERS_OVER := 4
 ## How well the one beside the driver shoots (0 to 1).
-const OFFICERS_AIM := 0.3
+const OFFICERS_AIM := 0.25
 ## Officers fire out of a car at as many stars as they do on their feet (core/person.gd).
 const FIRES_FROM_STARS := 3
 ## A car that is heading somewhere asks which lane comes next when it is this near the
@@ -507,7 +507,7 @@ func _come_off(by: Node3D) -> Node3D:
 	var turning := _spin
 	var player := get_tree().get_first_node_in_group("player") as Node3D
 	# (Only you are ever to blame, at the wheel or with a gun: nobody goes for a car.)
-	if by == null or (by != player and by.get("driver") != player):
+	if by == null or (by != player and (by.is_in_group(ON_WHEELS) or by.get("driver") != player)):
 		driver["fighter"] = false
 	var others := crew.leave()
 	var car := _leave_standing(world)
@@ -594,7 +594,7 @@ func seats_taken() -> Array:
 
 ## Where the one who drives has their chest.
 func driver_spot() -> Vector3:
-	return _model.global_transform * (CarWindow.head_at(self, 0, lanes._side) - Vector3(0.0, 0.32, 0.0))
+	return _model.global_transform * CarWindow.seen_of(self, 0, lanes._side)
 
 
 ## Hit where they sit. The driver hurt drives for it; when it was the last they could take,

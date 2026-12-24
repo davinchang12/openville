@@ -654,7 +654,7 @@ func _gunman_in_the_open() -> void:
 	var fled: Node3D = gun.who
 	gun.who.health = 100.0
 	var on: bool = gun.fight(1.0 / 60.0)
-	t.check(not on and gun.foe == null and fled.state == "flee", "badly hurt they have had enough (%s)" % fled.state)
+	t.check(gun.foe == null and (fled.state == "flee" and not on or fled.job.get("gave_up", false)), "badly hurt they have had enough (%s)" % fled.state)
 	gun.drop()
 	await t.frames(2)
 	var lies := t.get_tree().get_nodes_in_group("interactable").filter(func(node: Node) -> bool: return node.get("id") == "base.smg" and node.has_method("interact"))

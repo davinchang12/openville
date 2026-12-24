@@ -976,7 +976,7 @@ func _riding() -> Array:
 
 
 func driver_spot() -> Vector3:
-	return _model.global_transform * (CarWindow.head_at(self, 0, get_tree().get_first_node_in_group("world_root")._driving_side()) - Vector3(0.0, 0.32, 0.0))
+	return _model.global_transform * CarWindow.seen_of(self, 0, get_tree().get_first_node_in_group("world_root")._driving_side())
 
 
 ## Hit where they sit. True: it was the last they could take.

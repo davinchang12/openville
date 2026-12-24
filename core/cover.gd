@@ -32,6 +32,7 @@ const LEAVES_AFTER := 0.15
 const NEXT := 11.0
 const NEXT_ASIDE: Array[float] = [0.0, 0.3, -0.3]
 const RUN := 6.4
+const INSIDE := 0.7
 const SOLID := HitVolumes.SOLID | 4
 
 var world: Node3D
@@ -171,14 +172,17 @@ func _next_along(way: Vector3) -> Vector3:
 			continue
 		var normal := ((hit["normal"] as Vector3) * Vector3(1, 0, 1)).normalized()
 		if ended and metres > 1 and _height(hit["position"] - normal * 0.08, at) >= LOWEST:
-			return (hit["position"] as Vector3) - Vector3.UP * 0.5 + normal * GAP
+			# (A step further in, if it goes on there: not at its very corner.)
+			var further := _ray(at + way * INSIDE + Vector3.UP * 0.5, looked * REACH)
+			var spot: Vector3 = hit["position"] if further.is_empty() else further["position"]
+			return spot - Vector3.UP * 0.5 + normal * GAP
 	return Vector3.INF
 
 
 func _run(delta: float) -> bool:
 	var to := (_next - player.global_position) * Vector3(1, 0, 1)
 	_next_in -= delta
-	if to.length() < 0.35 or _next_in <= 0.0 or _held_way() == Vector3.ZERO or not _able() or Input.is_action_just_pressed("jump"):
+	if to.length() < 0.2 or _next_in <= 0.0 or _held_way() == Vector3.ZERO or not _able() or Input.is_action_just_pressed("jump"):
 		_next = Vector3.INF
 		take()
 		return false

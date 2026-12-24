@@ -24,6 +24,8 @@ const DOOR_TILT := Vector2(-72.0, 14.0)
 ## From the shoulder to the hand (m), and from the hand to where the shots start.
 const ARM := 0.46
 const BARREL := 0.22
+## As far as a car goes, from a hand in or at it (m).
+const CLEAR_OF_IT := 6.0
 ## How far out of the window the hand is (m).
 const OUT := 0.1
 
@@ -39,14 +41,19 @@ static func out(car: Node3D, seat: int, way: Vector3, side: float, was := -1) ->
 	var to := (frame.basis.orthonormalized().inverse() * way).normalized()
 	var up := rad_to_deg(asin(clampf(to.y, -1.0, 1.0)))
 	var said := {}
+	var cabin := false
 	if car.def.get("air", false):
 		said = _door(car, to, up)
 	elif car.def.get("rider_visible", false):
 		said = _open(car, to, up, was)
 	else:
 		said = _cabin(car, seat, to, up, side)
+		cabin = true
 	said["palm"] = frame * (said["palm"] as Vector3)
 	said["from"] = (said["palm"] as Vector3) + way * BARREL
+	# (And whatever the shape of that car: not through any of it but its glass.)
+	if cabin and said["open"]:
+		said["open"] = HitVolumes.vehicle(car, said["from"], way, CLEAR_OF_IT).get("part", &"glass") == &"glass"
 	return said
 
 
@@ -134,6 +141,15 @@ static func behind_glass(car: Node3D, seats: Array, from: Vector3, way: Vector3,
 				nearest = far
 				found = {"seat": seat, "part": ball[3]}
 	return found
+
+
+## Where to aim for whoever is in a seat: their chest, or what of them is over the door.
+static func seen_of(car: Node3D, seat: int, side: float) -> Vector3:
+	var head := head_at(car, seat, side)
+	var chest := head - Vector3(0.0, 0.32, 0.0)
+	if not car.def.get("rider_visible", false) and not car.def.get("air", false):
+		chest.y = maxf(chest.y, minf(head.y, float(_shell_of(car.def)["sill"]) + 0.1))
+	return chest
 
 
 ## The middle of the head of whoever is in a seat, in the model's space.

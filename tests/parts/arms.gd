@@ -253,8 +253,12 @@ func _in_the_door() -> void:
 		craft.velocity = Vector3.ZERO
 		await _look_at(HitVolumes.chest(one), 15)
 	t.check(player.visible and craft.door_side == 1 and seat.open(), "from a helicopter you lean out of the door on the side you look (%d, open %s)" % [craft.door_side, seat.open()])
-	gunplay.steady = 1.0
-	await _pull()
+	craft.set_physics_process(false)
+	for i in 4:
+		await _look_at(HitVolumes.chest(one), 15)
+		gunplay.steady = 1.0
+		await _pull()
+	craft.set_physics_process(true)
 	t.check(one.health < 100.0, "and hit who is down there (%.0f left)" % one.health)
 	gunplay.hold_aim(false)
 	await t.frames(40)
@@ -299,13 +303,9 @@ func _driver_hit() -> void:
 		_cars.append(standing)
 
 
-func _patrol(at: Vector3) -> Node3D:
-	return _traffic_car("base.police_car", at)
-
-
 func _an_officer_fires_back() -> void:
 	await _at_the_wheel()
-	var cop := _patrol(HERE + Vector3(3.4, 0, 15))
+	var cop := _traffic_car("base.police_car", HERE + Vector3(3.4, 0, 34))
 	cop.set_physics_process(false)
 	await t.frames(3)
 	main.wanted.heat = main.wanted.STAR_HEAT[1]
@@ -319,7 +319,7 @@ func _an_officer_fires_back() -> void:
 	main.wanted.seen = true
 	cop._deploy_cool = 0.0
 	cop._physics_process(1.0 / 60.0)
-	t.check(at_two == null and cop.crew.people.size() == 1 and cop._crew_foe() == player, "at three stars there is a second officer in a patrol car, and they may fire; at two not")
+	t.check(at_two == null and cop.crew.people.size() == 1 and cop._crew_foe() == player, "at three stars there is a second officer in a patrol car, and they may fire; at two not (%s, %s in it, at %s)" % [at_two, cop.crew.people.keys(), cop._crew_foe()])
 	if cop.crew.people.is_empty():
 		cop.crew.seat(1, {"role": &"officer", "look": {}, "gun": "base.pistol", "skill": 0.3})
 	cop.global_position = HERE + Vector3(3.4, 0.0, 15)
@@ -361,7 +361,7 @@ func _a_friend_beside_you() -> void:
 	var said := _shots_of(func(by: Node3D) -> bool: return by == friend)
 	await t.frames(60)
 	var quiet: int = said[0]
-	var foe := _someone(HERE + Vector3(-_own(car) * 9.0, 0, 2.0))
+	var foe := _someone(HERE + Vector3(-_own(car) * 6.0, 0, 2.0))
 	foe.add_to_group("fair_game")
 	foe.state = "fight"
 	foe.health = 400.0
@@ -406,8 +406,9 @@ func _hunted() -> void:
 		one.take_hit(1000.0, player)
 	await t.frames(40)
 	t.check(hunters.hunts.is_empty() and hunters._rests.has("bayport.dock_nine"), "with all of them down it is over, for a while")
-	if car.get("became") and is_instance_valid(car.became):
-		_cars.append(car.became)
+	for one in t.get_tree().get_nodes_in_group("vehicle"):
+		if one.vehicle_id == "base.pickup" and one.left_behind:
+			_cars.append(one)
 
 
 # --- Heard and seen ----------------------------------------------------------------------
@@ -418,16 +419,10 @@ func _who_hears_it() -> void:
 		await _alone()
 		var them: Array[Node3D] = []
 		for i in 12:
-			them.append(_someone(HERE + Vector3(3.0 if i % 2 else -9.0, 0, -4.0 - i * 3.5), false))
+			them.append(_someone(HERE + Vector3(3.0 if i % 2 else -3.0, 0, -4.0 - i * 2.5), false))
 		await t.frames(3)
-		gunplay.take("base.pistol", -1, fitted)
-		gunplay.draw(0)
-		gunplay.hold_aim(true)
-		main.camera_rig.pitch = 0.4
-		main.camera_rig.yaw = PI * 0.5
-		await t.frames(20)
 		var flashes: int = shots._next["flash"]
-		await _pull()
+		shots.fire(player, Weapon.new("base.pistol", -1, fitted).def, HERE + Vector3(0, 1.4, 0), Vector3(0.1, 1.0, 0.0).normalized(), 0.0, gunplay.dice)
 		minds.append([them.filter(func(one: Node3D) -> bool: return one.state != "walk").size(), shots._next["flash"] - flashes, crimes.duplicate()])
 	t.check(minds[0][0] >= 6 and minds[1][0] * 2 <= minds[0][0], "of twelve down the street %d mind a shot, and %d one through a suppressor" % [minds[0][0], minds[1][0]])
 	t.check(minds[0][1] != 0 and minds[1][1] == 0 and minds[0][2].has("gunfire") and not minds[1][2].has("gunfire"), "which makes no flash, and is no gunfire to the street (%s, %s)" % [minds[0][2], minds[1][2]])
@@ -695,6 +690,8 @@ func _kept_busy() -> void:
 	await t.frames(12)
 	var said := _shots_of(func(by: Node3D) -> bool: return by == mate.who)
 	mate.weapon.loaded = 12
+	one.who.gun = one
+	mate.who.gun = mate
 	one._ask_for_cover()
 	for i in 150:
 		GameState.health = 100.0

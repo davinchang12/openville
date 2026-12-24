@@ -19,8 +19,8 @@ const LOOK_EVERY := 0.15
 ## No further off than this do they fire out of a moving car (m), and between two bursts
 ## they wait this much longer than someone on their feet.
 const REACH := 48.0
-const PAUSE := [0.8, 1.9]
-const BURST := [2, 4]
+const PAUSE := [1.4, 3.0]
+const BURST := [2, 3]
 ## The speed of the car they sit in counts for this much of the speed of whoever they aim
 ## at: it shakes.
 const SHAKES := 0.3
@@ -178,7 +178,8 @@ func _shoot(window: Dictionary) -> void:
 		_burst = dice.randi_range(BURST[0], BURST[1])
 	var from: Vector3 = window["from"]
 	var to := HitVolumes.chest(foe)
-	if not Gunman.nobody_between(from, to, [who, foe] + aboard()):
+	var mates := _with_them()
+	if not Gunman.nobody_between(from, to, [who, foe] + mates) or not _nothing_between(from, to):
 		_pause = 0.4
 		return
 	if not weapon.fire():
@@ -190,9 +191,24 @@ func _shoot(window: Dictionary) -> void:
 		car.break_glass()
 	var fast := absf(float(car.speed)) * SHAKES + (Gunman.pace_of(foe) - _going()).length() * 0.5
 	var off := Gunman.aim_error(skill, from.distance_to(to), fast, clampf(health / 100.0, 0.0, 1.0), 1.0 - _unsettled)
-	_world.get_node("Shots").fire(who, weapon.def, from, Weapon.within_cone((to - from).normalized(), off, dice), weapon.spread(0.6), dice, [car] + aboard())
+	_world.get_node("Shots").fire(who, weapon.def, from, Weapon.within_cone((to - from).normalized(), off, dice), weapon.spread(0.6), dice, mates)
 	if hands and is_instance_valid(hands.body):
 		hands.kick()
+
+
+## Nobody else's car, and no other of theirs, in the line.
+func _nothing_between(from: Vector3, to: Vector3) -> bool:
+	var hit := HitVolumes.ray(_world, from, to, [who, car, foe, foe.get("vehicle")] + aboard())
+	return hit.is_empty() or hit["who"] == null
+
+
+## What a shot of theirs that goes wide does nothing to: their own car, whoever is in it,
+## and the other cars that are after the same one.
+func _with_them() -> Array:
+	var all: Array = [car] + aboard()
+	if car.is_in_group("on_wheels"):
+		all += Nearby.around(&"on_wheels", car.global_position, REACH).filter(func(one: Node3D) -> bool: return one != foe and one._chasing() and one.police == car.police)
+	return all
 
 
 func _going() -> Vector3:

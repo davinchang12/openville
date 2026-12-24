@@ -231,11 +231,15 @@ func _lands(hit: Dictionary, def: Dictionary, by: Node3D) -> void:
 		hit["fell"] = _hurt_occupant(who, 0, hit["part"], Weapon.damage(def, hit["far"], hit["part"]), by)
 		return
 	if hit["part"] == &"glass" and who.has_method("seats_taken"):
-		var behind := CarWindow.behind_glass(who, who.seats_taken(), hit["at"], -hit["normal"], world._driving_side())
+		var yours: bool = world.player.vehicle == who and by != world.player
+		var behind := CarWindow.behind_glass(who, who.seats_taken() + ([0] if yours else []), hit["at"], -hit["normal"], world._driving_side())
 		if not behind.is_empty():
 			hit["found"] = true
 			hit["behind"] = behind["part"]
 			who.break_glass()
+			if yours and behind["seat"] == 0:
+				world.player.struck_by_shot(behind["part"], Weapon.damage(def, hit["far"], behind["part"]) * THROUGH_GLASS, by, hit["at"])
+				return
 			if not who.get("became"):  # (its driver may have run for it from the noise of the glass)
 				hit["fell"] = _hurt_occupant(who, behind["seat"], behind["part"], Weapon.damage(def, hit["far"], behind["part"]) * THROUGH_GLASS, by)
 			return
@@ -280,9 +284,6 @@ func hurt(who: Node3D, part: StringName, damage: float, by: Node3D, point: Vecto
 
 
 func _hurt_vehicle(car: Node3D, part: StringName, damage: float, by: Node3D, point: Vector3) -> void:
-	var player: Node3D = world.player
-	if part == &"glass" and player.vehicle == car and by != player:
-		player.struck_by_shot(&"torso", damage * THROUGH_GLASS, by, point)
 	# (Last: a car out of the traffic may be another node after it.)
 	if car.has_method("struck_by_shot"):
 		car.struck_by_shot(part, damage, by, point)

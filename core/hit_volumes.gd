@@ -101,6 +101,9 @@ static func clear(world: Node3D, from: Vector3, to: Vector3, except: Array = [])
 static func chest(someone: Node3D) -> Vector3:
 	if someone.has_method("driver_spot"):
 		return someone.driver_spot()  # (whoever sits in it)
+	var sits_in: Node3D = someone.get("vehicle")
+	if sits_in and someone.is_in_group("player") and not sits_in.def.get("rider_visible", false):
+		return sits_in.driver_spot()
 	var bones := _bones(someone)
 	if bones == null:
 		return someone.global_position + Vector3.UP * 0.9
