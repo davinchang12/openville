@@ -198,6 +198,7 @@ func _ready() -> void:
 		terrain.build_near_now(player.global_position)
 		camera_rig.far_distance = 3000.0
 	if _plan().streamed:
+		quality.fit_city(city)
 		city.begin(player.global_position)
 
 	traffic = TrafficScript.new()
@@ -259,6 +260,10 @@ func _choose_region() -> String:
 ## (core/quality.gd, once the world stands), and what of its edges to stay clear of.
 func _apply_device_profile() -> void:
 	Screen.pace(Screen.fastest())
+	if OS.has_feature("web") or OS.has_feature("mobile"):
+		# With fewer than 20 pictures a second the game goes slower. Were it to catch up, the
+		# steps it has to catch up with would themselves cost it more pictures.
+		Engine.max_physics_steps_per_frame = 3
 	quality = QualityScript.new()
 	quality.name = "Quality"
 	add_child(quality)

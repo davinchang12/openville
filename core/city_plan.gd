@@ -28,6 +28,10 @@ const PAST_CORNER := 2.0
 ## How wide a street is unless the city says otherwise (m).
 const USUAL_WIDTH := 12.0
 const KEPT_PLANS := 6
+## Further in than this (m) nobody asks how far it is to the edge to the metre.
+const DEEP := 40.0
+## No place further than this from a node (m) is on the crossing there.
+const CROSSING := 20.0
 
 static var _made: Array = []  # [cfg, plan], newest first
 
@@ -52,12 +56,15 @@ var _owners: Array[Vector2i] = []  # by cell: the block it is part of
 var _sizes := {}  # Vector2i block -> Vector2i cells, where it is more than one
 var _quads := {}  # Vector2i block -> PackedVector2Array of its four corners at the kerb
 var _buckets := {}  # Vector2i -> Array of blocks
+var _crossings := {}  # Vector2i (buckets) -> Array of the nodes within CROSSING of any of it
+var _arms := {}  # node -> [[the way a street leaves it, how far its mouth is]...], once asked for
 # The city's outline: its west and east edge by z, its north and south edge by x.
 var _west := PackedFloat32Array()
 var _east := PackedFloat32Array()
 var _north := PackedFloat32Array()
 var _south := PackedFloat32Array()
 var _box := Rect2()
+var _deep := Rect2()  # every place in it is more than DEEP from the outline
 # What the water's edge is like along each of those (x: how much of a beach, y: of a deep
 # quay), an entry to every STEP metres as they are.
 var _edges := {}  # &"east"... -> PackedVector2Array
@@ -108,6 +115,25 @@ func _lay(cfg: Dictionary) -> void:
 					if not _buckets.has(Vector2i(bx, bz)):
 						_buckets[Vector2i(bx, bz)] = []
 					_buckets[Vector2i(bx, bz)].append(at)
+	for x in range(first.x, first.x + across + 1):
+		for z in range(first.y, first.y + down + 1):
+			var at := node(Vector2i(x, z)) / BUCKET
+			var far := CROSSING / BUCKET
+			for bx in range(floori(at.x - far), floori(at.x + far) + 1):
+				for bz in range(floori(at.y - far), floori(at.y + far) + 1):
+					_crossings.get_or_add(Vector2i(bx, bz), []).append(Vector2i(x, z))
+	var from := Vector2(_furthest(_west, 1.0), _furthest(_north, 1.0)) + Vector2.ONE * DEEP
+	var to := Vector2(-_furthest(_east, -1.0), -_furthest(_south, -1.0)) - Vector2.ONE * DEEP
+	if from.x < to.x and from.y < to.y:
+		_deep = Rect2(from, to - from)
+
+
+## The furthest in that one side of the outline comes.
+static func _furthest(side: PackedFloat32Array, way: float) -> float:
+	var out := -INF
+	for at in side:
+		out = maxf(out, at * way)
+	return out
 
 
 ## "blocks_x" by "blocks_z" blocks between straight streets, and a ring of EDGE ones.
@@ -363,8 +389,11 @@ func bounds() -> Rect2:
 	return _box
 
 
-## How far outside the city a place is (m); inside, less than 0: how far in from its edge.
+## How far outside the city a place is (m); inside, less than 0: how far in from its edge
+## (more than DEEP in, at least that far).
 func gap(x: float, z: float) -> float:
+	if _deep.has_point(Vector2(x, z)):
+		return -DEEP - minf(minf(x - _deep.position.x, _deep.end.x - x), minf(z - _deep.position.y, _deep.end.y - z))
 	var past_x := maxf(_box.position.x - x, x - _box.end.x)
 	var past_z := maxf(_box.position.y - z, z - _box.end.y)
 	if past_x < 100.0 and past_z < 100.0:  # (further off the box itself will do)
@@ -583,9 +612,11 @@ func curbside(p: Vector2, off := 2.8) -> Vector2:
 	var best := p
 	var least := INF
 	for one: Array in streets_round(nearest_block(p)):
+		var to: Vector2i = one[0] + (Vector2i(0, 1) if one[1] else Vector2i(1, 0))
 		var a := node(one[0])
-		var b := node(one[0] + (Vector2i(0, 1) if one[1] else Vector2i(1, 0)))
-		var on := Geometry2D.get_closest_point_to_segment(p, a, b)
+		var b := node(to)
+		# (Between the corners at its ends: beside the middle of a bend there is a pavement.)
+		var on := Geometry2D.get_closest_point_to_segment(p, a.move_toward(b, mouth(one[0], to)), b.move_toward(a, mouth(to, one[0])))
 		var gap := on.distance_squared_to(p)
 		if gap < least:
 			least = gap
@@ -623,23 +654,22 @@ func next_to(line: Vector2i) -> Array[Vector2i]:
 
 ## The node whose crossing of streets a place is on, or Vector2i.MAX.
 func junction_at(p: Vector2) -> Vector2i:
-	if not in_city(p.x, p.y):
-		return Vector2i.MAX
-	var beside := nearest_block(p)
-	var size := size_of(beside)
-	for x in size.x + 1:
-		for z in size.y + 1:
-			var line := beside + Vector2i(x, z)
-			var off := p - node(line)
-			var ways := next_to(line)
-			if ways.size() < 2 or off.length_squared() > 400.0:
-				continue
-			var on := true
-			for way in ways:
-				on = on and (node(way) - node(line)).normalized().dot(off) < mouth(line, way)
-			if on:
-				return line
+	for line: Vector2i in _crossings.get(Vector2i(floori(p.x / BUCKET), floori(p.y / BUCKET)), []):
+		var off := p - node(line)
+		if off.length_squared() > CROSSING * CROSSING:
+			continue
+		var arms := _arms_of(line)
+		if arms.size() < 2:
+			continue
+		if arms.all(func(arm: Array) -> bool: return (arm[0] as Vector2).dot(off) < float(arm[1])):
+			return line
 	return Vector2i.MAX
+
+
+func _arms_of(line: Vector2i) -> Array:
+	if not _arms.has(line):
+		_arms[line] = next_to(line).map(func(way: Vector2i) -> Array: return [(node(way) - node(line)).normalized(), mouth(line, way)])
+	return _arms[line]
 
 
 ## How far from the middle of a node the corners at it reach along a street that leaves it

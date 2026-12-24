@@ -1,8 +1,9 @@
 extends RefCounted
-## Builds one block of a streamed city from what core/city_lots.gd says stands there: what
-## is solid at once (solids()), what it looks like in steps small enough to spread over
-## frames (step() until it says it is done), into one mesh for what is seen from down the
-## street, one for the small things and one for the shadows.
+## Builds one block of a streamed city from what core/city_lots.gd says stands there, in
+## steps small enough to spread over frames (step() until it says it is done): what it looks
+## like, into one mesh for what is seen from down the street, one for the small things and
+## one for the shadows. Each of the three can be asked for by itself: the small things of
+## most blocks are never near enough to be seen. (What is solid: core/city_solids.gd.)
 
 const CityPlan := preload("res://core/city_plan.gd")
 const CityLots := preload("res://core/city_lots.gd")
@@ -29,14 +30,21 @@ var _kit: StreetKit
 var _batch := MeshBatcher.new()
 var _steps: Array[Callable] = []
 var _next := 0
+var _turns := []  # (what one of the steps has left to be done bit by bit: StreetKit.turns)
 
 
-func _init(lots: CityLots, p_block: Dictionary, ground_at: Callable) -> void:
+## layers: which of MeshBatcher's to make (a bit for each); most: MeshBatcher.most.
+func _init(lots: CityLots, p_block: Dictionary, ground_at: Callable, layers: int, most := 0) -> void:
 	block = p_block
 	_plan = lots.plan
+	_batch.layers = layers
+	_batch.most = most
 	root.name = "Block_%d_%d" % [block["at"].x, block["at"].y]
-	_kit = _kit_for(lots, block, _batch, null, root, ground_at)
+	_kit = kit_for(lots, block, _batch, null, root, ground_at)
 	_kit.with_solids = false
+	_kit.turns = _turns
+	# (Whatever has no dice of its own is the same again when another layer is made later.)
+	_kit.rng.seed = hash(block["at"])
 	_steps.append(_floor)
 	for lot: Dictionary in block["lots"]:
 		_steps.append(_building.bind(lot))
@@ -44,13 +52,25 @@ func _init(lots: CityLots, p_block: Dictionary, ground_at: Callable) -> void:
 	_steps.append(_kerbside)
 	for piece: Dictionary in block["pieces"]:
 		_steps.append(Pieces.build.bind(_kit, piece))
-	_steps.append(_streets)
-	_steps.append(_mesh.bind("Detail", MeshBatcher.MAIN))
-	_steps.append(_mesh.bind("Fine", MeshBatcher.FINE))
-	_steps.append(_mesh.bind("Shade", MeshBatcher.SHADE))
+	for street: Array in own_streets(_plan, block["at"]):
+		_steps.append(_street.bind(street))
+	_steps.append(_down_the_middle)
+	if _batch.takes(MeshBatcher.MAIN):
+		_steps.append(_hide)
+		_steps.append(_mesh.bind("Detail", MeshBatcher.MAIN))
+	if _batch.takes(MeshBatcher.FINE):
+		_steps.append(_mesh.bind("Fine", MeshBatcher.FINE))
+	if _batch.takes(MeshBatcher.SHADE):
+		_steps.append(_mesh.bind("Shade", MeshBatcher.SHADE))
 
 
-static func _kit_for(lots: CityLots, b: Dictionary, batch: MeshBatcher, body: StaticBody3D, labels: Node3D, ground_at: Callable) -> StreetKit:
+## Never to be finished.
+func drop() -> void:
+	_turns.clear()
+	root.free()
+
+
+static func kit_for(lots: CityLots, b: Dictionary, batch: MeshBatcher, body: StaticBody3D, labels: Node3D, ground_at: Callable) -> StreetKit:
 	var kit := StreetKit.new(batch, body, labels, RandomNumberGenerator.new(), lots.style_of(b["district"]))
 	kit.lamps_known = true
 	kit.ground_at = ground_at
@@ -59,43 +79,24 @@ static func _kit_for(lots: CityLots, b: Dictionary, batch: MeshBatcher, body: St
 
 ## The next bit of it. True once there is no more.
 func step() -> bool:
-	if _next < _steps.size():
+	if not _turns.is_empty():
+		var turn: Array = _turns.pop_front()
+		_kit.push(turn[0])
+		(turn[1] as Callable).call()
+		_kit.pop()
+	elif _next < _steps.size():
 		_steps[_next].call()
 		_next += 1
-	return _next >= _steps.size()
-
-
-## What you can bump into on a block (the ground itself is core/city_stream.gd's).
-static func solids(lots: CityLots, b: Dictionary, ground_at: Callable) -> StaticBody3D:
-	var body := StaticBody3D.new()
-	body.name = "Solids"
-	var kit := _kit_for(lots, b, null, body, null, ground_at)
-	kit.with_looks = false
-	for lot: Dictionary in b["lots"]:
-		_lot(kit, lot)
-	for one: Array in b["trees"]:
-		kit.solid(Vector3(0.4, 3.0, 0.4), one[0] + Vector3(0, 1.5, 0))
-	for one: Array in b["lamps"]:
-		kit.solid(Vector3(0.3, 6.4, 0.3), one[0] + Vector3(0, 3.2, 0))
-	for one: Transform3D in signals(lots.plan, b["at"]).values():
-		kit.push(one)
-		kit.solid(Vector3(0.2, 3.2, 0.2), Vector3(0, 1.6, 0))
-		kit.pop()
-	for piece: Dictionary in b["pieces"]:
-		Pieces.build(kit, piece)
-	for strip: Array in medians(lots.plan, b["at"]):
-		for n in palms(strip):
-			kit.solid(Vector3(0.4, 3.0, 0.4), strip[0].lerp(strip[1], (n + 0.5) / palms(strip)) + Vector3(0, 1.6, 0))
-	return body
+	return _next >= _steps.size() and _turns.is_empty()
 
 
 # --- What stands on it ---------------------------------------------------------------------
 
 func _building(lot: Dictionary) -> void:
-	_lot(_kit, lot)
+	put_lot(_kit, lot)
 
 
-static func _lot(kit: StreetKit, lot: Dictionary) -> void:
+static func put_lot(kit: StreetKit, lot: Dictionary) -> void:
 	var kind := String(lot["kind"])
 	kit.push(lot["at"])
 	match kind:
@@ -172,7 +173,7 @@ func _floor() -> void:
 	for ground: Array in block["grounds"]:
 		_kit.put(patch(ground[0], GROUND + lift), Transform3D.IDENTITY, ground[1], ground[2])
 		lift += 0.01
-	if block["shore"] == "":
+	if block["shore"] == "" and _kit.takes(StreetKit.FINE):
 		_kit.put(_joints(), Transform3D.IDENTITY, paving().darkened(0.22), "paint", StreetKit.FINE)
 
 
@@ -206,15 +207,33 @@ static func _line(from: Vector2, dir: Vector2, long: float, half: float) -> Pack
 
 func _kerbside() -> void:
 	for one: Array in block["trees"]:
-		_kit.push(StreetKit.at(one[0]))
-		_kit.grow(one[1])
-		_kit.pop()
+		_kit.in_turn(_tree.bind(one[0], one[1]))
 	for one: Array in block["lamps"]:
-		_kit.power_pole(one[0])
-		_kit.street_lamp(one[0], one[1])
-	for one: Array in block["scooters"]:
-		_kit.rng.seed = hash((one[0] as Vector3).snappedf(0.1))
-		_kit.parked_scooter(one[0], one[1])
+		_kit.in_turn(_lamp.bind(one[0], one[1]))
+	if _kit.takes(StreetKit.FINE):
+		for one: Array in block["scooters"]:
+			_kit.in_turn(_scooter.bind(one[0], one[1]))
+	if _kit.takes(StreetKit.MAIN):
+		_kit.in_turn(_signals)
+
+
+func _tree(foot: Vector3, lean: Vector3) -> void:
+	_kit.push(StreetKit.at(foot))
+	_kit.grow(lean)
+	_kit.pop()
+
+
+func _lamp(foot: Vector3, toward: Vector3) -> void:
+	_kit.power_pole(foot)
+	_kit.street_lamp(foot, toward)
+
+
+func _scooter(foot: Vector3, yaw: float) -> void:
+	_kit.rng.seed = hash(foot.snappedf(0.1))
+	_kit.parked_scooter(foot, yaw)
+
+
+func _signals() -> void:
 	var lights := signals(_plan, block["at"])
 	for k: int in lights:
 		_kit.push(lights[k])
@@ -275,26 +294,30 @@ static func palms(strip: Array) -> int:
 	return maxi(1, roundi(strip[0].distance_to(strip[1]) / 11.0))
 
 
-func _streets() -> void:
-	for one: Array in own_streets(_plan, block["at"]):
-		var line: Vector2i = one[0]
-		var to := line + (Vector2i(0, 1) if one[1] else Vector2i(1, 0))
-		var a := _plan.node(line)
-		var dir := (_plan.node(to) - a).normalized()
-		var wide := _plan.width(line, one[1])
-		var turn := Basis(Vector3.UP, atan2(dir.x, dir.y))  # (z along the street)
-		var begins := _plan.mouth(line, to)
-		var ends := a.distance_to(_plan.node(to)) - _plan.mouth(to, line)
-		if wide < AVENUE:
-			var t := begins + 5.0
-			while t < ends - 1.0:
-				_paint(Vector2(0.14, 2.4), a + dir * t, turn, Content.color("road_line"))
-				t += 5.0
-		# The crossing, of paint that many have walked on.
-		var over: Dictionary = _plan.crossing(line, one[1])
-		var stripes := int(wide - 1.2)
-		for k in stripes:
-			_paint(Vector2(0.6, 3.0), over["at"] + Vector2(-dir.y, dir.x) * (k + 0.5 - stripes * 0.5), turn, Color("d4d4cd"))
+func _street(one: Array) -> void:
+	if not _kit.takes(StreetKit.MAIN):
+		return
+	var line: Vector2i = one[0]
+	var to := line + (Vector2i(0, 1) if one[1] else Vector2i(1, 0))
+	var a := _plan.node(line)
+	var dir := (_plan.node(to) - a).normalized()
+	var wide := _plan.width(line, one[1])
+	var turn := Basis(Vector3.UP, atan2(dir.x, dir.y))  # (z along the street)
+	var begins := _plan.mouth(line, to)
+	var ends := a.distance_to(_plan.node(to)) - _plan.mouth(to, line)
+	if wide < AVENUE:
+		var t := begins + 5.0
+		while t < ends - 1.0:
+			_paint(Vector2(0.14, 2.4), a + dir * t, turn, Content.color("road_line"))
+			t += 5.0
+	# The crossing, of paint that many have walked on.
+	var over: Dictionary = _plan.crossing(line, one[1])
+	var stripes := int(wide - 1.2)
+	for k in stripes:
+		_paint(Vector2(0.6, 3.0), over["at"] + Vector2(-dir.y, dir.x) * (k + 0.5 - stripes * 0.5), turn, Color("d4d4cd"))
+
+
+func _down_the_middle() -> void:
 	for strip: Array in medians(_plan, block["at"]):
 		var from: Vector3 = strip[0]
 		var way: Vector3 = strip[1] - from
@@ -304,9 +327,7 @@ func _streets() -> void:
 		_kit.put(CityShapes.extrude(CityShapes.plan(MEDIAN, long, [r, r, r, r]), 0.0, 0.17), frame, Color("b9b4a8"))
 		_kit.put(CityShapes.extrude(CityShapes.plan(MEDIAN - 0.4, long - 0.4, [r - 0.2, r - 0.2, r - 0.2, r - 0.2]), 0.0, 0.2), frame, CityLots.GRASS, "foliage")
 		for n in palms(strip):
-			_kit.push(StreetKit.at(from + way * (n + 0.5) / palms(strip) + Vector3(0, 0.1, 0)))
-			_kit.grow(way.normalized() * 0.3)
-			_kit.pop()
+			_kit.in_turn(_tree.bind(from + way * (n + 0.5) / palms(strip) + Vector3(0, 0.1, 0), way.normalized() * 0.3))
 
 
 func _paint(size: Vector2, at: Vector2, turn: Basis, color: Color) -> void:
@@ -315,15 +336,27 @@ func _paint(size: Vector2, at: Vector2, turn: Basis, color: Color) -> void:
 
 # --- Into the world -----------------------------------------------------------------------------
 
+func _hide() -> void:
+	var hides := _kit.build_occluder()
+	if hides:
+		root.add_child(hides)
+
+
+## A layer's mesh, a surface at a time: each is copied for the graphics card.
 func _mesh(called: String, layer: int) -> void:
-	if layer != MeshBatcher.MAIN and not _batch.has_layer(layer):
+	var mesh := ArrayMesh.new()
+	for piece: Array in _batch.pieces(layer):
+		_kit.in_turn(MeshBatcher.add_piece.bind(mesh, piece))
+	_kit.in_turn(_hang.bind(called, layer, mesh))
+
+
+func _hang(called: String, layer: int, mesh: ArrayMesh) -> void:
+	if mesh.get_surface_count() == 0:
 		return
-	var part := _batch.build(called, layer)
+	var part := MeshInstance3D.new()
+	part.name = called
+	part.mesh = mesh
 	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if layer == MeshBatcher.SHADE else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if layer == MeshBatcher.FINE:
 		part.visibility_range_end = MeshBatcher.FINE_RANGE
-	if layer == MeshBatcher.MAIN:
-		var hides := _kit.build_occluder()
-		if hides:
-			root.add_child(hides)
 	root.add_child(part)
