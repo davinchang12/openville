@@ -40,6 +40,9 @@ var at_it := -1.0
 var _doors: Node3D
 var _look := 0.0
 var _spot := ""
+## The shops it goes round: in a big city those nearest the bank.
+var _round: Array[String] = []
+const ROUND := 6
 
 
 func setup(p_world: Node) -> void:
@@ -52,12 +55,24 @@ func shop_now() -> String:
 	var hour: float = clock.time_of_day
 	if hour < HOURS.x or hour >= HOURS.y or emptied == clock.day or world.systems["missions"].done.is_empty():
 		return ""
-	var shops: Array = world.shop_counters.map(func(c: Dictionary) -> String: return c["shop"])
-	if shops.is_empty():
+	if _round.is_empty():
+		_lay_the_round()
+	if _round.is_empty():
 		return ""
+	var shops := _round
 	var dice := RandomNumberGenerator.new()
 	dice.seed = hash(["cash_van", clock.day])
 	return shops[(dice.randi() + int((hour - HOURS.x) / HOURS_AT_EACH)) % shops.size()]
+
+
+func _lay_the_round() -> void:
+	var counters: Array = world.shop_counters.duplicate()
+	var bank: Dictionary = world.landmark("bank")
+	if counters.size() > ROUND and not bank.is_empty():
+		counters.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return Places.flat(a["counter"], bank["pos"]) < Places.flat(b["counter"], bank["pos"]))
+		counters.resize(ROUND)
+	for c: Dictionary in counters:
+		_round.append(c["shop"])
 
 
 func _process(delta: float) -> void:

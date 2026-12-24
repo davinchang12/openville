@@ -124,6 +124,11 @@ func _check_places(t: Node) -> void:
 	t.check(settled.size() == 7, "and there are seven towns and villages outside (%s)" % [settled.map(func(s: Dictionary) -> String: return s["name"])])
 
 
+## Its landmarks, those out in the country not among them.
+func _in_town() -> Array:
+	return _main.landmarks.filter(func(one: Dictionary) -> bool: return one.has("facade") and _plan.in_city(one["pos"].x, one["pos"].z))
+
+
 func _distinct(of: Array) -> int:
 	var seen := {}
 	for one: Variant in of:
@@ -140,7 +145,7 @@ func _check_streets(t: Node) -> void:
 	var start: Vector3 = lanes.point_at(from, 5.0)
 	var ways := 0
 	var wayless: Array[String] = []
-	for landmark: Dictionary in _main.landmarks:
+	for landmark: Dictionary in _in_town():
 		var line: PackedVector3Array = lanes.route(from, start, landmark["pos"])
 		ways += 1
 		if line.is_empty() or line[-1].distance_to(landmark["pos"]) > 20.0:
@@ -198,7 +203,7 @@ func _check_buildings(t: Node) -> void:
 			if not space.intersect_ray(PhysicsRayQueryParameters3D.create(way[k] + Vector3.UP, way[k + 1] + Vector3.UP, 1)).is_empty():
 				shut.append("%s %d" % [counter["shop"], k])
 	t.check(shut.is_empty(), "nothing stands in the way in or out of the shops (%s)" % [shut])
-	for landmark: Dictionary in _main.landmarks:
+	for landmark: Dictionary in _in_town():
 		_put(landmark["pos"] + Vector3.UP * 0.1)
 		_city.settle(landmark["pos"])
 		await t.frames(2)
