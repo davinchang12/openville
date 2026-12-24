@@ -307,6 +307,7 @@ func _street_life() -> void:
 	# A car on fire, those who film it, and who comes to put it out.
 	var car: Node3D = get_tree().get_nodes_in_group("vehicle").filter(func(v: Node) -> bool: return v.vehicle_id == "base.hatchback")[0]
 	await _go(car.global_position + Vector3(20, 0, 0))
+	_stand(car.global_position + Vector3(3.0, 1.9, 4.5))
 	var crowd := _gather(car.global_position + Vector3(10.6, 0, 0), 7)
 	car.set_condition(14.0)
 	for one: Node3D in crowd:
@@ -320,6 +321,7 @@ func _street_life() -> void:
 	# Someone down, and the ambulance.
 	var at := Vector3(59.65, 0.15, 82.0)
 	await _go(at + Vector3(12, 0, 10))
+	_stand(at + Vector3(-3.6, 1.9, -4.2))
 	var hurt: Node3D = _gather(at, 1)[0]
 	hurt.struck_by_shot(&"torso", 500.0, null, at)
 	hurt.health = -100.0
@@ -334,6 +336,7 @@ func _street_life() -> void:
 	# Whose corner it is.
 	var corner := Vector3(59.7, 0.15, 125.0)
 	await _go(corner + Vector3(8, 0, 22))
+	_stand(corner + Vector3(-4.6, 1.5, 3.2))
 	gangs.stand_at("bayport.lanterns", corner, Vector3.RIGHT)
 	await _wait(60)
 	await _shot("life_gang_corner", corner + Vector3(-4.6, 1.5, 3.2), corner + Vector3(0.6, 1.0, 0), 60)
@@ -346,6 +349,7 @@ func _street_life() -> void:
 				stage = spot["at"]  # (on the west side of a block, looking at the street)
 	events.begin(Content.kinds("events")["base.busker"], {"at": stage, "yaw": PI * 0.5})
 	await _go(stage + Vector3(10, 0, 14))
+	_stand(stage + Vector3(-5.0, 1.8, 3.6))
 	for one in _gather(stage + Vector3(-1.0, 0, -3.2), 5):
 		_main.systems["reactions"]._does(one, {"do": "watch", "seconds": [60.0, 60.0]}, "show", events.where, events.people["busker"])
 	await _wait(240)
@@ -369,6 +373,13 @@ func _street_life() -> void:
 			await _shot("life_" + String(one.job["prop"]), one.global_position + Vector3(2.4, 1.6, 2.2), one.global_position + Vector3(0, 0.6, 0), 60)
 
 
+## The camera there ahead of the picture: whoever is asleep far from it hides, and takes
+## half a second to be seen again.
+func _stand(at: Vector3) -> void:
+	_camera.global_position = at
+	_camera.make_current()
+
+
 ## Until it is so, or so many seconds have gone by.
 func _till(what: Callable, seconds: float) -> void:
 	for n in int(seconds * 6.0):
@@ -388,18 +399,19 @@ func _gather(at: Vector3, count: int) -> Array:
 	return some
 
 
-## Whoever has the most people round them.
+## Whoever has the most people round them, those who stay where they are before those
+## who will have walked on by the time the picture is taken.
 func _busiest() -> Vector3:
 	var best := Vector3(60, 0.15, 60)
 	var most := 0
 	for one: Node3D in _main.npc_root.get_children():
 		if one.posted():
 			continue
-		var beside := Nearby.around(&"npc", one.global_position, 9.0).filter(func(p: Node3D) -> bool: return not p.posted() and p.global_position.distance_to(one.global_position) < 9.0).size()
+		var beside: int = Nearby.around(&"npc", one.global_position, 9.0).filter(func(p: Node3D) -> bool: return not p.posted() and p.global_position.distance_to(one.global_position) < 9.0).reduce(func(sum: int, p: Node3D) -> int: return sum + (3 if p.state == "busy" else 1), 0)
 		if beside > most:
 			most = beside
 			best = one.global_position
-	print("LOOK %d people within 9 m at %s" % [most, best])
+	print("LOOK busiest %d (3 for each who stays, 1 for each who walks) at %s" % [most, best])
 	return best
 
 
@@ -432,9 +444,7 @@ func _where_they_are(shot_name: String, at: Vector3, from := 8.0) -> void:
 	var side: int = maxi(0, scenarios._side_of(ring, at, 20.0))
 	var road: Vector3 = -scenarios._inward(ring, side)
 	var along := Vector3(-road.z, 0, road.x)
-	# (Whoever is asleep further off wakes when the camera has been there a moment.)
-	_camera.global_position = at + road * from
-	_camera.make_current()
+	_stand(at + road * from)
 	await _wait(45)
 	await _shot(shot_name, at + road * from * 0.75 + along * from * 0.6 + Vector3.UP * 1.9, at + Vector3.UP * 0.9, 65)
 
