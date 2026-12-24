@@ -618,6 +618,30 @@
 		"helipads": [
 			{"yard": "helipad", "vehicle": "base.helicopter"}
 		],
+		"harbour": {
+			"berths": [
+				{"block": [3, 6], "pontoon": 0, "vehicle": "base.yacht"},
+				{"block": [3, 7], "pontoon": 0, "vehicle": "base.speedboat"},
+				{"block": [3, 7], "pontoon": 1, "side": 1, "vehicle": "base.skiff"},
+				{"block": [3, 9], "pontoon": 0, "vehicle": "base.yacht"},
+				{"block": [3, 9], "pontoon": 1, "side": -1, "vehicle": "base.jet_ski"},
+				{"block": [3, 10], "pontoon": 1, "vehicle": "base.speedboat"},
+				{"block": [3, -8], "along": 0.35, "vehicle": "base.trawler"},
+				{"block": [3, -9], "along": 0.6, "vehicle": "base.trawler"},
+				{"pier": 20, "along": -1.9, "vehicle": "base.jet_ski"},
+				{"pier": 20, "along": 1.9, "vehicle": "base.jet_ski"}
+			],
+			"fuel": {"block": [3, 8], "pontoon": 0},
+			"lab": {"block": [3, -10], "along": 0.4, "vehicle": "base.submarine"},
+			"dive_shop": {"pier": 14}
+		},
+		"sea_sites": [
+			{"site": "base.coaster", "at": [298, 178], "yaw": 8},
+			{"site": "base.statues", "at": [291, 32], "yaw": 60},
+			{"site": "base.flying_boat", "at": [298, -226], "yaw": 150},
+			{"site": "base.diving_bell", "at": [352, 96], "yaw": -40},
+			{"site": "base.flying_boat", "at": [170, 800], "yaw": 20}
+		],
 		"paint_shops": [
 			{"yard": "paint_shop"}
 		],

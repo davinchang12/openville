@@ -25,14 +25,14 @@ jobs:
   draw:
     # (Not for a draft: it takes a dozen machines, and a draft is not done.)
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
-    name: Draw (${{ matrix.tier }}, ${{ matrix.part }} of 6)
+    name: Draw (${{ matrix.tier }}, ${{ matrix.part }} of 7)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
         tier: [low, high]
-        part: [1, 2, 3, 4, 5, 6]
+        part: [1, 2, 3, 4, 5, 6, 7]
     env:
       GODOT_VERSION: 4.7.2-stable
       LOW: --rendering-method gl_compatibility --rendering-driver opengl3

@@ -85,6 +85,7 @@ A car is a skin over cross-sections, with its windows and lamps painted on. Copy
 | `points` | how many points go round it (16; 8 to 12 for something small) |
 | `arches` | wheel arches, `[z, y, radius]`: an opening in the lower edge round that point, dark inside |
 | `open` | `true` leaves out the underside, for a skin whose bottom nobody sees |
+| `well` | an open boat: hollows the hull out `from` one z `to` another, down to `floor` (y) and `wall` (m) in from its skin, with a `color` and `material` inside and a `"rim": [wide, high, color, material]` round it. The sections go up to the gunwale all along |
 | `marks` | up to 20 flat shapes (40 on a vehicle) painted on the skin, each cut into it, so they cost no draw call and never flicker |
 
 A **mark** has a `color`, a `material`, and:
@@ -148,6 +149,22 @@ A vehicle with `"air": true` flies: it has no wheels and no `handling`, and the 
 An aeroplane is `"air": true` with a `plane` block in place of a rotor: `stall` (m/s, the slowest it flies level), `thrust` (m/s² standing, all engines together), `glide` (metres on for each one down, engine off), `roll` (rad/s), `propellers` (`[{"at": [x, y, z], "radius": m, "blades": n}]`, an engine behind each), `wing` (`{"at", "size"}`, what a wall meets), `floats` (`true`: it comes down on water too) and `gear` (a model of the wheels that go up). `max_speed` and `glide` give its drag, so those are what it does, not limits it is held to.
 
 An airfield is `world.airfield` (what may be there: the head of `core/airfield.gd`) on a yard with a place of its own (`"at"`, `"height"`, `"faces"`: the land is levelled for it). Its `lessons` are the flying school's: what is flown, from where, the `steps` (`core/lesson_steps.gd`) and the number that says the medal (`core/flight_school.gd`).
+
+A vehicle with `"water": true` is a boat: no wheels, no `handling`, but a `mass` and a `"hull"` (`core/boat.gd` rides the swell on it, `y = 0` is its water line):
+
+| Field | What it does |
+|---|---|
+| `draft` | metres of water it needs under it |
+| `planes_from` | m/s from which it climbs out of the water and skims (0: never) |
+| `trim`, `leans` | how far its bow lifts (radians), and how far it leans into a turn (radians for each m/s² of it; below 0: out of it) |
+| `answers`, `holds`, `grip` | seconds until it swings as it was asked to, the most it can turn against (m/s²), and how soon its keel stops a slide (1/s) |
+| `glides` | seconds its way lasts once the engine is cut |
+| `rolls`, `pitches` | seconds it takes to swing from side to side, and from end to end |
+| `freeboard` | metres it settles before the sea comes over the side |
+| `jet`, `astride` | steered only by what it pushes out behind; ridden like a motorbike |
+| `motors` | m/s under its little engine, for one that sails: then `"rigging"` has models for its `sails` and for them `furled` (and a `mast`) |
+
+`"pose"` is how whoever has the helm holds themselves (`"ride"`, `"helm"`, or `"drive"` with `model.seats`), and `"eyes": [x, y, z]` where they see from. With `"submarine": {"depth": m, "crush": m, "air": seconds, "hatch": [x, y, z], "lamps": [[x, y, z], ...]}` it also goes under.
 
 ## Write a mission
 
@@ -233,6 +250,10 @@ A bigger city has a `city.plan` in place of `blocks_x` and `blocks_z`. It is bui
 - `places`: what one block is, whatever its district says: `{"-5,3": {"blocks": "park"}}`, and `shops` to put a name on a place in a row (`"side,slot"`).
 - `names`: for a kind of building, the names it takes in turn. `names.others` gives the second, third and later shop of a name other names, so that a mission's `{"shop": "LAUNDROMAT"}` is one place: a new name in `shop_names` that the story uses needs a line there.
 - `landmarks`: `name`, `role` and `block`. Some have a `kind` (`bay`: doors a car fits through; `showroom`).
+
+`world.harbour` says where the boats one may take lie: `berths`, each with a `vehicle` and either a marina's `block` with a `pontoon` (and `side`, 1 or -1), a quay's `block` with `along` (0 to 1), or `pier` (meters back from its end). `fuel` is a pontoon with a pump, `lab` the berth of the submarine, `dive_shop` where on the pier it stands.
+
+`world.sea_sites` is what lies on the sea floor: a `site`, `at` (`[x, z]`) and a `yaw` in degrees. A site is a file in `content/base/sites/` (or the region's own `sites/`): a `model` like a vehicle's, `sinks` (meters of it in the sand), `solid` (boxes `[middle, size, turn]` one cannot swim through) and `relics` (`[item, x, y, z]`). A relic is an item with the tag `relic`: its `economy.price` is what the dive shop pays.
 
 In towns, `world.settlements.people` says the same as a district's `people`, for a `town` and a `village`.
 

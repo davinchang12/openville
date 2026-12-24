@@ -128,6 +128,11 @@ core/
   quality.gd       how much is drawn: a table of steps from an old phone to a good laptop, the step a device starts on, and going down or up by how long its frames take
   ground_shade.gd  the soft dark patch where things meet the ground, on the steps with no shadow map
   water.gd         the sea (rivers and swamps are carved below sea level and share it)
+  swell.gd         how high the sea stands at a place and a moment: the same sum for the hulls here and for the surface in swell.gdshaderinc
+  boat.gd          a hull on the swell: lifted and tipped, planing, sliding in a turn, aground, holed and sinking; the engine and the dash are vehicle.gd's
+  submarine.gd     what a boat needs to go under: tanks, air, lamps, what the hull says beyond its depth
+  lamp_beam.gdshader  its lamps' light in dark water, with no edge to it
+  wakes.gd         the foam behind whatever moves on the water, one mesh for all of it
   phone.gd         in-game phone (P): home screen, map, and an app per script (phone_work, _messages, _people, _bank, _market, _photos on phone_app.gd); on its side on a small screen
   phone_camera.gd  the phone held up: a viewfinder with a zoom, small pictures kept in user://photos
   phone_map.gd     north-up map of the whole region: drag, pinch, wheel or stick; tap to mark a place
@@ -179,6 +184,8 @@ core/
   roadblock.gd     cars across the road ahead of you, with a gap (spike_strip.gd: what lies before the rest)
   helicopter.gd    a vehicle that one rotor holds up: lift, tilt, drag; flown by you, or by spotter.gd, the police's eyes in the air
   patrol_boat.gd   the police at sea
+  harbour.gd       where the boats you may take lie: marina, quay and pier, with fuel, and the research barge with the submarine
+  sea_traffic.gd   the boats that go about by themselves, how many by the hour; skipper.gd: the hands at the helm of one
   light_bar.gd     the lights on a police vehicle; armour.gd: what a tactical team wears
   zones.gd         places you may not be: a yard with a fence.gd, a gate_boom.gd and a guard (yard.gd: what stands on a levelled yard is built from)
   helipads.gd      where the helicopters you may fly stand
@@ -196,6 +203,10 @@ core/
   diving.gd        under water: breath, swimming where you look, how it looks and sounds down there
   sea_bed.gd       the sea floor round a diver, which the ground's own tiles leave out
   sea_floor.gd     the wreck off the pier with its crates, coral and fish
+  sea_life.gd      what grows and swims off this coast: reefs, kelp, meadows, shoals that part, a few shy big ones, there only near a diver
+  sea_plants.gd    the meshes of what grows down there, one each
+  sea_sites.gd     the wrecks, the plane and the statues on the bottom (content/base/sites) and the relics in them
+  salvage.gd       the net on your belt, and the dive shop on the pier that buys what is in it and sells the tank
   skills.gd        what you get better at by doing it, and the seconds that go slowly
   radio.gd         the stations, the dial and the hosts; songs from content/radio, fetched when first tuned to on the web
   hud.gd           minimal HUD: money corner, subtitles, notices, controls card

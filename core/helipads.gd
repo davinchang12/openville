@@ -32,7 +32,7 @@ func setup(p_world: Node) -> void:
 
 func _flying() -> bool:
 	var craft: Node3D = world.player.vehicle
-	return craft != null and craft.def.get("air", false)
+	return craft != null and (craft.def.get("air", false) or craft.def.has("submarine"))
 
 
 func populate() -> void:

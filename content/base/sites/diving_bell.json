@@ -1,0 +1,432 @@
+{
+ "id": "base.diving_bell",
+ "name": {
+  "en": "Lost diving bell",
+  "id": "Lonceng selam"
+ },
+ "sinks": 0.25,
+ "model": {
+  "parts": [
+   {
+    "type": "sphere",
+    "size": [
+     2.6,
+     2.6,
+     2.6
+    ],
+    "color": "orange",
+    "material": "metal",
+    "offset": [
+     0,
+     1.75,
+     0
+    ]
+   },
+   {
+    "type": "cylinder",
+    "size": [
+     2.7,
+     0.22,
+     2.7
+    ],
+    "color": "gunmetal",
+    "material": "metal",
+    "offset": [
+     0,
+     1.75,
+     0
+    ]
+   },
+   {
+    "type": "cylinder",
+    "size": [
+     1.0,
+     0.3,
+     1.0
+    ],
+    "color": "gunmetal",
+    "material": "metal",
+    "offset": [
+     0,
+     3.05,
+     0
+    ]
+   },
+   {
+    "type": "cylinder",
+    "size": [
+     0.8,
+     0.16,
+     0.8
+    ],
+    "color": "brass",
+    "material": "metal",
+    "offset": [
+     0,
+     1.9,
+     -1.24
+    ],
+    "rot": [
+     90,
+     0,
+     0
+    ]
+   },
+   {
+    "type": "cylinder",
+    "size": [
+     0.6,
+     0.18,
+     0.6
+    ],
+    "color": "dark",
+    "material": "glass",
+    "offset": [
+     0,
+     1.9,
+     -1.25
+    ],
+    "rot": [
+     90,
+     0,
+     0
+    ]
+   },
+   {
+    "type": "cylinder",
+    "size": [
+     0.62,
+     0.16,
+     0.62
+    ],
+    "color": "brass",
+    "material": "metal",
+    "offset": [
+     -1.12,
+     1.9,
+     -0.55
+    ],
+    "rot": [
+     90,
+     64,
+     0
+    ]
+   },
+   {
+    "type": "cylinder",
+    "size": [
+     0.45,
+     0.18,
+     0.45
+    ],
+    "color": "dark",
+    "material": "glass",
+    "offset": [
+     -1.13,
+     1.9,
+     -0.56
+    ],
+    "rot": [
+     90,
+     64,
+     0
+    ]
+   },
+   {
+    "type": "cylinder",
+    "size": [
+     0.62,
+     0.16,
+     0.62
+    ],
+    "color": "brass",
+    "material": "metal",
+    "offset": [
+     1.12,
+     1.9,
+     -0.55
+    ],
+    "rot": [
+     90,
+     -64,
+     0
+    ]
+   },
+   {
+    "type": "cylinder",
+    "size": [
+     0.45,
+     0.18,
+     0.45
+    ],
+    "color": "dark",
+    "material": "glass",
+    "offset": [
+     1.13,
+     1.9,
+     -0.56
+    ],
+    "rot": [
+     90,
+     -64,
+     0
+    ]
+   },
+   {
+    "type": "cylinder",
+    "size": [
+     2.9,
+     0.16,
+     2.9
+    ],
+    "color": "gunmetal",
+    "material": "metal",
+    "offset": [
+     0,
+     0.25,
+     0
+    ]
+   },
+   {
+    "type": "cylinder",
+    "size": [
+     0.14,
+     1.507,
+     0.14
+    ],
+    "color": "gunmetal",
+    "material": "metal",
+    "offset": [
+     1.115,
+     0.95,
+     0.615
+    ],
+    "rot": [
+     5.6,
+     -118.3,
+     0
+    ]
+   },
+   {
+    "type": "cylinder",
+    "size": [
+     0.14,
+     1.507,
+     0.14
+    ],
+    "color": "gunmetal",
+    "material": "metal",
+    "offset": [
+     -0.04,
+     0.95,
+     1.275
+    ],
+    "rot": [
+     5.7,
+     180.0,
+     0
+    ]
+   },
+   {
+    "type": "cylinder",
+    "size": [
+     0.14,
+     1.508,
+     0.14
+    ],
+    "color": "gunmetal",
+    "material": "metal",
+    "offset": [
+     -1.15,
+     0.95,
+     0.545
+    ],
+    "rot": [
+     6.0,
+     116.6,
+     0
+    ]
+   },
+   {
+    "type": "cylinder",
+    "size": [
+     0.14,
+     1.507,
+     0.14
+    ],
+    "color": "gunmetal",
+    "material": "metal",
+    "offset": [
+     -0.925,
+     0.95,
+     -0.88
+    ],
+    "rot": [
+     5.7,
+     47.7,
+     0
+    ]
+   },
+   {
+    "type": "cylinder",
+    "size": [
+     0.14,
+     1.507,
+     0.14
+    ],
+    "color": "gunmetal",
+    "material": "metal",
+    "offset": [
+     0.595,
+     0.95,
+     -1.125
+    ],
+    "rot": [
+     5.6,
+     -28.3,
+     0
+    ]
+   },
+   {
+    "type": "cylinder",
+    "size": [
+     0.09,
+     1.277,
+     0.09
+    ],
+    "color": "dark",
+    "material": "metal",
+    "offset": [
+     0.45,
+     3.25,
+     0.45
+    ],
+    "rot": [
+     85.5,
+     45.0,
+     0
+    ]
+   },
+   {
+    "type": "cylinder",
+    "size": [
+     0.09,
+     2.668,
+     0.09
+    ],
+    "color": "dark",
+    "material": "metal",
+    "offset": [
+     1.4,
+     2.1,
+     1.2
+    ],
+    "rot": [
+     154.1,
+     59.0,
+     0
+    ]
+   },
+   {
+    "type": "cylinder",
+    "size": [
+     0.09,
+     1.726,
+     0.09
+    ],
+    "color": "dark",
+    "material": "metal",
+    "offset": [
+     2.65,
+     0.5,
+     1.35
+    ],
+    "rot": [
+     117.6,
+     101.3,
+     0
+    ]
+   },
+   {
+    "type": "cylinder",
+    "size": [
+     0.09,
+     2.843,
+     0.09
+    ],
+    "color": "dark",
+    "material": "metal",
+    "offset": [
+     4.5,
+     0.11,
+     2.1
+    ],
+    "rot": [
+     89.6,
+     50.7,
+     0
+    ]
+   },
+   {
+    "type": "cylinder",
+    "size": [
+     0.3,
+     1.3,
+     0.3
+    ],
+    "color": "yellow",
+    "material": "metal",
+    "offset": [
+     1.32,
+     1.2,
+     0.6
+    ]
+   },
+   {
+    "type": "cylinder",
+    "size": [
+     0.3,
+     1.3,
+     0.3
+    ],
+    "color": "yellow",
+    "material": "metal",
+    "offset": [
+     -1.32,
+     1.2,
+     0.6
+    ]
+   }
+  ]
+ },
+ "solid": [
+  [
+   [
+    0,
+    1.7,
+    0
+   ],
+   [
+    2.2,
+    2.8,
+    2.2
+   ]
+  ]
+ ],
+ "relics": [
+  [
+   "base.divers_helmet",
+   1.6,
+   0.3,
+   -2.2
+  ],
+  [
+   "base.strongbox",
+   -2.4,
+   0.25,
+   0.6
+  ]
+ ],
+ "license": "CC-BY-4.0",
+ "author": "openville-contributors"
+}

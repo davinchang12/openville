@@ -94,11 +94,15 @@ func pole(from: Vector3, to: Vector3, thick: float, color: Color, kind := "metal
 
 
 func solid(size: Vector3, at: Vector3, turn := 0.0) -> void:
+	solid_at(size, Transform3D(Basis(Vector3.UP, turn), at))
+
+
+func solid_at(size: Vector3, at: Transform3D) -> void:
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = size
 	shape.shape = box
-	shape.transform = Transform3D(Basis(Vector3.UP, turn), at)
+	shape.transform = at
 	body.add_child(shape)
 
 

@@ -172,7 +172,8 @@ static func _of_a_city() -> Array[Material]:
 
 
 ## What nothing in the world looks like until something happens: a skid, spilt fuel, a car
-## that smokes, burns and burns out, a helicopter and its beam, a parachute.
+## that smokes, burns and burns out, a helicopter and its beam, a parachute, all there is
+## under water.
 static func _later(world: Node) -> Array[Material]:
 	var tree := world.get_tree()
 	var trail := FuelTrail.of(tree)
@@ -186,6 +187,9 @@ static func _later(world: Node) -> Array[Material]:
 	damage.free()
 	fire.free()
 	canopy.free()
+	# (And what is seen only at sea and under it.)
+	for name: String in ["diving", "sea_life", "wakes"]:
+		out.append_array(world.systems[name].looks())
 	return out
 
 

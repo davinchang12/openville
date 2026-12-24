@@ -33,6 +33,8 @@ const PUSH_IN_WATER := 12.0
 const JUMP_GRACE := 0.1
 const GRAVITY := 20.0
 const INTERACT_RANGE := 2.6
+## The middle of the longest boat is no further than this from whoever stands beside it (m).
+const ALONGSIDE := 9.0
 const RUN_ENERGY_PER_SECOND := 4.0
 ## Water over the feet at which you stop walking and float (chest height).
 const SWIM_DEPTH := 1.25
@@ -51,6 +53,7 @@ const DROWN_PER_SECOND := 8.0
 const WADE_SLOWEST := 0.45
 const Humanoid := preload("res://core/humanoid.gd")
 const Injury := preload("res://core/injury.gd")
+const Boat := preload("res://core/boat.gd")
 const HEIGHT := 1.8
 const LOW_HEIGHT := 1.2
 ## Crouching at this speed or more (m/s) is a slide: off at SLIDE_SPEED or as fast as you were
@@ -281,6 +284,7 @@ func _physics_process(delta: float) -> void:
 		_sprang = false
 	if swimming:
 		_model.swim(ground_speed, delta, FLOAT_DEPTH)
+		_model.position.y = _sea.swell(global_position.x, global_position.z).y  # (what is seen of you rides the swell)
 	else:
 		_weigh((Vector2(asked.x, asked.z) - was) / delta, 0.0 if facing_view else wrapf(ahead - before, -PI, PI), ground_speed, delta)
 		if not _leap():
@@ -553,6 +557,7 @@ func _set_swimming(now: bool) -> void:
 	if now == swimming:
 		return
 	swimming = now
+	_model.position.y = 0.0
 	if swimming:
 		_end_tuck()
 		crouching = false
@@ -588,6 +593,8 @@ func update_focus() -> void:
 			continue  # on another floor (or fallen out of the world)
 		offset.y = 0.0
 		var distance := offset.length()
+		if distance > INTERACT_RANGE and distance < ALONGSIDE and node is Boat:
+			distance = node.off_the_rail(global_position)  # (long and wide: any part of it will do)
 		if distance < best_distance and node.can_interact(self):
 			best = node
 			best_distance = distance
@@ -995,6 +1002,7 @@ func enter_vehicle(v: Node3D) -> void:
 	vehicle = v
 	v.driver = self
 	swimming = false
+	_model.position.y = 0.0
 	visible = bool(v.def.get("rider_visible", false)) or not v._model.seats.is_empty()
 	_model.set_pose(v.sitting())
 	_collider.disabled = true
@@ -1007,7 +1015,8 @@ func exit_vehicle() -> void:
 	if vehicle == null:
 		return
 	var v := vehicle
-	var step_off: Vector3 = v.global_position + v.global_transform.basis.x * 1.6 + Vector3.UP * 0.2
+	var clear: float = maxf(1.6, v.hull.end.x + 0.45) if v.get("water") else 1.6  # (some hulls are wide)
+	var step_off: Vector3 = v.global_position + v.global_transform.basis.x * clear + Vector3.UP * 0.2
 	if v.get("water"):
 		# Off a boat onto a pier or the shore where one is in reach, otherwise over the
 		# side into the water.
@@ -1032,6 +1041,8 @@ func exit_vehicle() -> void:
 	_collider.disabled = false
 	if camera_rig:
 		camera_rig.target = self
+	if v.has_method("let_out"):
+		v.let_out(self)
 
 
 ## Out of a craft in the air: from beside and under it, going as it goes, and through it
