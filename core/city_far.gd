@@ -1,9 +1,9 @@
 extends RefCounted
-## The city from afar: for each square of blocks one mesh, every building a box or two with
-## its windows drawn on by core/facade.gdshader, every tree a stem and
-## a lump of green or a palm's few fronds. A block that
-## stands there in full just now is folded away in it by the shader (its number is in the
-## vertices): so nothing here is ever made anew, whatever comes and goes around you.
+## The city from afar: for each square of blocks one mesh of its houses, a box or two each with
+## the windows drawn on by core/facade.gdshader, and one of its trees, a stem and a lump of
+## green or a palm's few fronds. A block that stands there in full just now is folded away in
+## it by the shader (its number is in the vertices): so nothing here is ever made anew,
+## whatever comes and goes around you.
 
 const CityPlan := preload("res://core/city_plan.gd")
 const CityLots := preload("res://core/city_lots.gd")
@@ -11,21 +11,21 @@ const CityBlock := preload("res://core/city_block.gd")
 const MeshBatcher := preload("res://core/mesh_batcher.gd")
 const Buildings := preload("res://core/city_buildings.gd")
 
-## Blocks each way in one mesh.
+## Blocks each way in a square.
 const SQUARE := 4
 const PLAIN := 0
 const ROOF := 7
+## Where a browser draws it, the trees of a square are there up to so many metres, from its
+## middle: beyond it they are a few pixels, and they are most of what there is to draw.
+const TREES_UP_TO := 600.0
 
 static var _shapes := {}
 
 var _lots: CityLots
 var _blocks: Array[Dictionary] = []
 var _next := 0
-var _v := PackedVector3Array()
-var _n := PackedVector3Array()
-var _c := PackedColorArray()
-var _uv := PackedVector2Array()
-var _codes := PackedFloat32Array()
+var _houses := Part.new()
+var _trees := Part.new()
 
 
 func _init(lots: CityLots, blocks: Array[Dictionary]) -> void:
@@ -33,7 +33,7 @@ func _init(lots: CityLots, blocks: Array[Dictionary]) -> void:
 	_blocks = blocks
 
 
-## The city's blocks in squares, each to be made into one mesh.
+## The city's blocks in squares, each to be made at one go.
 static func squares(lots: CityLots) -> Array[Array]:
 	var by_square := {}
 	for b in lots.by_number:
@@ -57,21 +57,39 @@ func step() -> bool:
 
 
 func mesh() -> MeshInstance3D:
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = _v
-	arrays[Mesh.ARRAY_NORMAL] = _n
-	arrays[Mesh.ARRAY_COLOR] = _c
-	arrays[Mesh.ARRAY_TEX_UV] = _uv
-	arrays[Mesh.ARRAY_CUSTOM0] = _codes
-	var made := ArrayMesh.new()
-	made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, MeshBatcher.GLOW_FORMAT)
-	made.surface_set_material(0, Materials.far_material())
-	var out := MeshInstance3D.new()
-	out.name = "Far"
-	out.mesh = made
-	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var out := _houses.drawn("Far")
+	if not _trees.v.is_empty():
+		var trees := _trees.drawn("Trees")
+		if not Materials.high_quality:
+			trees.visibility_range_end = TREES_UP_TO
+		out.add_child(trees)
 	return out
+
+
+## What is to be one mesh.
+class Part:
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var c := PackedColorArray()
+	var uv := PackedVector2Array()
+	var codes := PackedFloat32Array()
+
+	func drawn(called: String) -> MeshInstance3D:
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = v
+		arrays[Mesh.ARRAY_NORMAL] = n
+		arrays[Mesh.ARRAY_COLOR] = c
+		arrays[Mesh.ARRAY_TEX_UV] = uv
+		arrays[Mesh.ARRAY_CUSTOM0] = codes
+		var made := ArrayMesh.new()
+		made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, MeshBatcher.GLOW_FORMAT)
+		made.surface_set_material(0, Materials.far_material())
+		var out := MeshInstance3D.new()
+		out.name = called
+		out.mesh = made
+		out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		return out
 
 
 # --- One block --------------------------------------------------------------------------------
@@ -98,8 +116,8 @@ func _add_block(b: Dictionary) -> void:
 	var stem := Transform3D(Basis.from_scale(Vector3(0.3, 7.4, 0.3) if palms else Vector3(0.36, 3.6, 0.36)), Vector3.ZERO)
 	for tree: Array in b["trees"]:
 		var at := Transform3D(Basis(), tree[0])
-		_shape(_unit("stem"), at * stem, Color("a08d72") if palms else Color("7a5c42"), plain)
-		_shape(_unit("fronds" if palms else "lump"), at * crown, Color("5d8f3c") if palms else Color("4a7a38"), plain)
+		_shape(_unit("stem"), at * stem, Color("a08d72") if palms else Color("7a5c42"), plain, Transform2D(), _trees)
+		_shape(_unit("fronds" if palms else "lump"), at * crown, Color("5d8f3c") if palms else Color("4a7a38"), plain, Transform2D(), _trees)
 
 
 func _mass(at: Transform3D, m: Dictionary, own: int, number: int) -> void:
@@ -124,23 +142,23 @@ func _mass(at: Transform3D, m: Dictionary, own: int, number: int) -> void:
 		_shape(_unit("top"), stand, m["roof"], roof_code, Transform2D(Vector2(size.z * 0.5, 0), Vector2(0, size.x * 0.5), Vector2.ZERO))
 
 
-func _shape(shape: Array, at: Transform3D, color: Color, code: float, windows := Transform2D()) -> void:
-	var from := _v.size()
-	_v.append_array(at * (shape[0] as PackedVector3Array))
-	_n.append_array(Transform3D(at.basis.inverse().transposed(), Vector3.ZERO) * (shape[1] as PackedVector3Array))
+func _shape(shape: Array, at: Transform3D, color: Color, code: float, windows := Transform2D(), to := _houses) -> void:
+	var from := to.v.size()
+	to.v.append_array(at * (shape[0] as PackedVector3Array))
+	to.n.append_array(Transform3D(at.basis.inverse().transposed(), Vector3.ZERO) * (shape[1] as PackedVector3Array))
 	if shape.size() > 2 and shape[2] is PackedVector2Array:
-		_uv.append_array(windows * (shape[2] as PackedVector2Array))
+		to.uv.append_array(windows * (shape[2] as PackedVector2Array))
 	else:
-		_uv.resize(_v.size())
-	var count := _v.size() - from
+		to.uv.resize(to.v.size())
+	var count := to.v.size() - from
 	var colors := PackedColorArray()
 	colors.resize(count)
 	colors.fill(color)
-	_c.append_array(colors)
+	to.c.append_array(colors)
 	var codes := PackedFloat32Array()
 	codes.resize(count)
 	codes.fill(code)
-	_codes.append_array(codes)
+	to.codes.append_array(codes)
 
 
 ## Pieces of a box 1 m each way round its middle, with windows from (0, 0) to (1, 1): the

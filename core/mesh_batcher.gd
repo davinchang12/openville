@@ -20,7 +20,7 @@ const FINE := 1
 const FAR := 2
 const SHADE := 3
 ## Measured to the middle of the batch, so a block's near side is about 20 m less.
-const FINE_RANGE := 85.0
+const FINE_RANGE := 75.0
 
 static var _unit: Dictionary = {}
 

@@ -26,7 +26,7 @@ const STEPS: Array[Dictionary] = [
 	{"name": "phone", "pixels": 0.55, "msaa": Viewport.MSAA_DISABLED, "shadows": 0.0, "shadow_size": 1024, "splits": DirectionalLight3D.SHADOW_ORTHOGONAL,
 		"detail": 0.6, "blocks": 85.0, "coarse": 3.0, "people": 0.6, "cars": 0.6, "glow": false, "contact": false},
 	{"name": "browser", "pixels": 0.95, "msaa": Viewport.MSAA_2X, "shadows": 0.0, "shadow_size": 1024, "splits": DirectionalLight3D.SHADOW_ORTHOGONAL,
-		"detail": 0.8, "blocks": 105.0, "coarse": 2.0, "people": 0.85, "cars": 0.85, "glow": true, "contact": false},
+		"detail": 0.8, "blocks": 95.0, "coarse": 2.0, "people": 0.85, "cars": 0.85, "glow": true, "contact": false},
 	{"name": "laptop", "pixels": 2.1, "msaa": Viewport.MSAA_2X, "shadows": 60.0, "shadow_size": 2048, "splits": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS,
 		"detail": 1.0, "blocks": 160.0, "coarse": 1.0, "people": 1.0, "cars": 1.0, "glow": true, "contact": false},
 	{"name": "full", "pixels": 4.1, "msaa": Viewport.MSAA_4X, "shadows": 100.0, "shadow_size": 4096, "splits": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS,

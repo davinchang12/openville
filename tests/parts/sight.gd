@@ -8,7 +8,7 @@ const CitySight := preload("res://core/city_sight.gd")
 const Buildings := preload("res://core/city_buildings.gd")
 
 ## As far as a browser's step builds (m).
-const FAR := 105.0
+const FAR := 95.0
 
 var _t: Node
 var _lots: CityLots
