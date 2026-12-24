@@ -88,7 +88,8 @@ func setup(recipe: Dictionary) -> void:
 		ends = Vector2(minf(ends.x, wheel["center"].z), maxf(ends.y, wheel["center"].z))
 	_axles = ends.y - ends.x
 	_place_wheels()
-	set_process(not wheels.is_empty())
+	set_notify_transform(not wheels.is_empty())
+	set_process(false)
 
 
 ## Not drawn from further off than this (m), for what walls hide or is too small to miss.
@@ -108,7 +109,7 @@ func _first_of(kind: int) -> int:
 func lift_wheel(index: int, up: float) -> void:
 	if not is_equal_approx(_lift[index], up):
 		_lift[index] = up
-		_moved = true
+		_wheels_moved()
 
 
 ## A tyre with no air in it, or whole again: the wheel stands lower, on its rim.
@@ -117,7 +118,7 @@ func flatten(index: int, flat := true) -> void:
 		_flat[index] = true
 	else:
 		_flat.erase(index)
-	_moved = true
+	_wheels_moved()
 
 
 ## Puts someone in a seat ("look": shirt, pants, skin...; {}: an officer), or takes them
@@ -184,7 +185,19 @@ func _place_wheels() -> void:
 		_turning[_slots[i].x].set_instance_transform(_slots[i].y, wheel_transform(i))
 
 
+## Most models stand still: only one that has moved looks at its wheels in the next picture.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSFORM_CHANGED:
+		set_process(true)
+
+
+func _wheels_moved() -> void:
+	_moved = true
+	set_process(true)
+
+
 func _process(delta: float) -> void:
+	set_process(false)
 	var here := global_transform
 	var step := here.origin - _was.origin
 	if step.length_squared() > 1e-8:

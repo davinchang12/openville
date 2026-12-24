@@ -133,6 +133,12 @@ static func _draw(pen: Pen, sign_name: StringName) -> void:
 		&"town":
 			pen.disc(Vector2.ZERO, 5.0, Color(0.05, 0.08, 0.1, 0.75))
 			pen.disc(Vector2.ZERO, 3.2, white)
+		&"officer_blue", &"officer_red":
+			pen.disc(Vector2.ZERO, 5.4, Color("0f171c"))
+			pen.disc(Vector2.ZERO, 4.0, Color("4a86ff") if sign_name == &"officer_blue" else Color("ff5a4e"))
+		&"last_seen":
+			pen.shape([Vector2(0, -8), Vector2(8, 0), Vector2(0, 8), Vector2(-8, 0)], Color("0f171c"))
+			pen.shape([Vector2(0, -5.5), Vector2(5.5, 0), Vector2(0, 5.5), Vector2(-5.5, 0)], Color(1.0, 0.8, 0.36, 0.9))
 		&"me":
 			var arrow: Array[Vector2] = [Vector2(0, -10.5), Vector2(7.6, 7.4), Vector2(0, 3.9), Vector2(-7.6, 7.4)]
 			pen.outline(arrow, 2.2, Color("10202b"))
