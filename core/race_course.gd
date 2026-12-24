@@ -54,6 +54,8 @@ var closed := false
 var legs: Array[Dictionary] = []
 ## Metres along of each gate of one lap; the last is the end of it.
 var gates := PackedFloat32Array()
+## The lanes it goes by (core/lanes.gd), where it goes by streets: lane -> true.
+var lanes_used := {}
 var _rooms: Array = []
 var _on_the_left := false  # they drive there
 
@@ -266,6 +268,7 @@ func _by_lanes(lanes: RefCounted, stops: PackedVector3Array) -> PackedVector3Arr
 	var before := -1
 	for k in range(1, way.size()):
 		var lane: int = lanes.between(way[k - 1], way[k])
+		lanes_used[lane] = true
 		if before >= 0:
 			out.append_array(lanes.turn(before, lane))
 			if _bends(lanes.lines[before], lanes.lines[lane]):

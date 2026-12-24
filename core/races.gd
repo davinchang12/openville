@@ -52,6 +52,10 @@ const ASTRAY_FOR := 20.0
 ## Once the last of the others is home you have this long (s).
 const TOO_LATE := 60.0
 const OUT_LATE := 0.25
+## So often (s) whoever has strayed onto the lanes of the course is sent off it, where nobody
+## sees them go: out of the picture, or this far off (m).
+const MARSHALS := 1.0
+const OUT_OF_SIGHT := 110.0
 ## In somebody's wind shadow: from how near and how far behind (m), going how fast (m/s),
 ## and what it is worth.
 const SHADOW := Vector2(4.0, 19.0)
@@ -88,6 +92,7 @@ var _home := 0  # how many of them are in
 var _astray := 0.0
 var _late := 0.0
 var _minds := 0.0
+var _sweeps := 0.0
 var _place := 0
 var _after := 0.0
 var _went_wrong := ""
@@ -338,13 +343,27 @@ func _make_room() -> void:
 	if course.legs.any(func(leg: Dictionary) -> bool: return leg["by"] in ["car", "motorbike", "bicycle"]):
 		var share := OUT_LATE if def.get("police", false) else 0.0
 		_open_streets(share)
-		for traffic: Node3D in [world.traffic, world.highway]:
-			for car: Node3D in traffic.cars() if traffic else []:
-				if not car.on_call and not car.sent and car.mind.called_by == null and randf() >= share:
-					traffic.retire(car)
+		_send_off(func(_car: Node3D) -> bool: return randf() >= share)
 	for car: Node3D in Nearby.around(&"on_wheels", course.at(GRID * 0.5), 45.0):
 		if car.get("traffic") != null and (world.wanted.stars == 0 or not car.get("police")):
 			car.traffic.retire(car)
+
+
+## A queue at a light on the course would decide the race for whoever comes to it first.
+func _marshal() -> void:
+	var camera := get_viewport().get_camera_3d()
+	_send_off(func(car: Node3D) -> bool:
+		return course.lanes_used.has(car._under) and (camera == null or not camera.is_position_in_frustum(car.global_position) or camera.global_position.distance_to(car.global_position) > OUT_OF_SIGHT))
+
+
+## Off the road with whoever `which` says, but for those somebody has called, and the police
+## while they are after you.
+func _send_off(which: Callable) -> void:
+	var after_you: bool = world.wanted.stars > 0
+	for traffic: Node3D in [world.traffic, world.highway]:
+		for car: Node3D in traffic.cars() if traffic else []:
+			if not car.on_call and not car.sent and not (car.police and after_you) and car.mind.called_by == null and which.call(car):
+				traffic.retire(car)
 
 
 ## To so much of the traffic there would be, in town and on the roads.
@@ -468,6 +487,10 @@ func _race(delta: float) -> void:
 			_home += 1
 	if _home == rivals.size():
 		_late += delta
+	_sweeps -= delta
+	if _sweeps <= 0.0 and not course.lanes_used.is_empty():
+		_sweeps = MARSHALS
+		_marshal()
 	_shadows(delta)
 	_watch(delta)
 	_minds -= delta
