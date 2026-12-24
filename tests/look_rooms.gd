@@ -100,9 +100,11 @@ func _colored(on: Dictionary) -> Dictionary:
 
 func _someone(clothes: Node, facade: Transform3D, at: Vector3, turn: float, on: Dictionary, hair: Dictionary, ink: Dictionary, woman: bool, bare := false) -> Node3D:
 	var body := Humanoid.new()
-	body.configure("blue", "denim", ["skin_tan", "skin_light", "skin_dark"][absi(int(at.x * 10.0)) % 3])
-	if woman:
-		body.woman = 1
+	# (Man or woman follows from what they first had on: core/humanoid.gd.)
+	for shirt: String in ["blue", "red", "olive", "white", "mustard", "navy", "green", "orange", "yellow"]:
+		body.configure(shirt, "denim", ["skin_tan", "skin_light", "skin_dark"][absi(int(at.x * 10.0)) % 3])
+		if (body._own(1, 100) < 48) == woman:
+			break
 	_main.add_child(body)
 	body.global_transform = facade * Transform3D(Basis(Vector3.UP, turn), at)
 	body.dress(Clothes.look(on, hair, ink, bare).merged({"motifs": clothes._sheet}))
