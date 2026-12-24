@@ -101,7 +101,11 @@
   "golf_putter": "putter",
   "golf_metres": "%s m",
   "golf_wind": "wind",
-  "golf_blows": "%s %s m/s",
+  "golf_blows": "%s m/s %s",
+  "golf_with": "with you",
+  "golf_right": "to the right",
+  "golf_against": "against you",
+  "golf_left": "to the left",
   "golf_in": "In, with %s",
   "golf_out": "Lost. A stroke more."
  },
@@ -206,7 +210,11 @@
   "golf_putter": "putter",
   "golf_metres": "%s m",
   "golf_wind": "angin",
-  "golf_blows": "%s %s m/d",
+  "golf_blows": "%s m/d %s",
+  "golf_with": "searah",
+  "golf_right": "ke kanan",
+  "golf_against": "berlawanan",
+  "golf_left": "ke kiri",
   "golf_in": "Masuk, %s pukulan",
   "golf_out": "Hilang. Tambah satu pukulan."
  }

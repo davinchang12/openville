@@ -449,11 +449,11 @@ func _show() -> void:
 		[Content.t("game_you"), str(strokes[0]), Style.WORK if yours else Style.TEXT],
 		[rival.display_name() if rival else "", str(strokes[1]), Style.TEXT if yours else Style.WORK],
 		[Content.t("golf_" + club), Content.t("golf_metres", [roundi(at.distance_to(_cup()))])],
-		[Content.t("golf_wind"), Content.t("golf_blows", [_arrow(), roundi(wind.length())])],
+		[Content.t("golf_wind"), Content.t("golf_blows", [roundi(wind.length()), _where_it_blows()])],
 	]
 
 
-## Which way the wind goes, as you stand.
-func _arrow() -> String:
+## Which way the wind goes, as you stand: with you, to the right, against you, to the left.
+func _where_it_blows() -> String:
 	var turned := wrapf(atan2(wind.x, -wind.y) + facing, 0.0, TAU)
-	return ["↑", "↗", "→", "↘", "↓", "↙", "←", "↖"][roundi(turned / (TAU / 8.0)) % 8]
+	return Content.t(["golf_with", "golf_right", "golf_against", "golf_left"][roundi(turned / (TAU / 4.0)) % 4])
