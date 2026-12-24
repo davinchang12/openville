@@ -8,9 +8,12 @@ signal changed
 const Objective := preload("res://core/objective.gd")
 const PARCEL := "base.parcel_box"
 const DROPOFF := "base.delivery_point"
+## Who has something to send is a shop within this far of you (m), where there are any.
+const AROUND := 320.0
 
 var world: Node
 var shops: Array[Dictionary] = []
+var _by_name := {}  # name -> [where they are]: a big city has more than a thousand
 ## Out-of-town destinations: {name, place, pos} (see SettlementBuilder).
 var destinations: Array[Dictionary] = []
 var offers: Array[Dictionary] = []
@@ -20,6 +23,7 @@ var completed := 0
 var _parcel: Node3D
 var _dropoff: Node3D
 var _check := 0.0
+var _offered_at := Vector3.INF
 var _rng := RandomNumberGenerator.new()
 var _objective := Objective.new()
 
@@ -44,21 +48,43 @@ class Bring extends Objective.Step:
 func setup(p_world: Node, p_shops: Array[Dictionary], p_destinations: Array[Dictionary] = []) -> void:
 	world = p_world
 	shops = p_shops
+	_by_name.clear()
 	destinations = p_destinations
 	_rng.randomize()
 	_objective.ended.connect(func(_why: String) -> void: cancel())
 	refresh_offers()
 
 
+## Where the shops of that name are, in the order they are in `shops`.
+func shops_called(what: String) -> Array[Vector3]:
+	if _by_name.is_empty():
+		for shop in shops:
+			var of_it: Array = _by_name.get_or_add(shop["name"], [])
+			of_it.append(shop["pos"])
+	var out: Array[Vector3] = []
+	out.assign(_by_name.get(what, []))
+	return out
+
+
+## Offers for where you are, if those there are were made a long way from here.
+func look_round() -> void:
+	if active.is_empty() and world.player.global_position.distance_to(_offered_at) > AROUND * 0.6:
+		refresh_offers()
+
+
 func refresh_offers() -> void:
 	offers.clear()
 	if shops.size() < 2:
 		return
+	_offered_at = world.player.global_position
+	var close := shops.filter(func(s: Dictionary) -> bool: return s["pos"].distance_to(_offered_at) < AROUND)
+	if close.size() < 2:
+		close = shops
 	var attempts := 0
 	while offers.size() < 3 and attempts < 100:
 		attempts += 1
-		var a: Dictionary = shops[_rng.randi() % shops.size()]
-		var b: Dictionary = shops[_rng.randi() % shops.size()]
+		var a: Dictionary = close[_rng.randi() % close.size()]
+		var b: Dictionary = close[_rng.randi() % close.size()]
 		var distance := (a["pos"] as Vector3).distance_to(b["pos"])
 		if distance < 60.0 or distance > 260.0:
 			continue
@@ -68,7 +94,7 @@ func refresh_offers() -> void:
 	attempts = 0
 	while not destinations.is_empty() and attempts < 40:
 		attempts += 1
-		var a: Dictionary = shops[_rng.randi() % shops.size()]
+		var a: Dictionary = close[_rng.randi() % close.size()]
 		var b: Dictionary = destinations[_rng.randi() % destinations.size()]
 		var distance := (a["pos"] as Vector3).distance_to(b["pos"])
 		if distance < 600.0:

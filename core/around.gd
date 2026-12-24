@@ -7,9 +7,7 @@ static func in_city(world: Node, at: Vector3) -> bool:
 	var gen: RefCounted = world.get("world_gen")
 	if gen == null:
 		return true
-	if gen.has_method("in_city"):
-		return gen.in_city(at.x, at.z)
-	return gen.city_rect.has_point(Vector2(at.x, at.z))
+	return gen.in_city(at.x, at.z)
 
 
 ## The road's surface, a deck's or the ground's, whether or not it is solid there now.

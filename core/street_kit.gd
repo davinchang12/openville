@@ -27,6 +27,18 @@ var style: Dictionary = {}   # region "city.buildings" settings
 ## drawn from exactly as it would be: so something can be left out, or built another way,
 ## without moving anything built after it (see home()).
 var dry := false
+## A block of a streamed city is made in two goes: what is solid at once, for all of it, and
+## what it looks like bit by bit (core/city_block.gd). Each leaves the other out.
+var with_solids := true
+var with_looks := true
+## How high the land is outside the city: func(x, z) -> float (what stands on a beach asks).
+var ground_at := Callable()
+## Its street lamps are on the map of what they light already (core/city_stream.gd).
+var lamps_known := false
+
+## Not null: whoever builds does it bit by bit, and what is one bit goes in here, as
+## [where, the bit, whose it is], instead of being done at once (core/city_block.gd).
+var turns: Variant = null
 
 var _stack: Array[Transform3D] = [Transform3D.IDENTITY]
 ## Solid building masses as occluder triangles, so whatever they hide isn't drawn.
@@ -64,6 +76,19 @@ func color_of(value: Variant) -> Color:
 	if text.begins_with("#"):
 		return Color(text)
 	return Content.color(text)
+
+
+## A bit of the building being made, now or when its turn comes.
+func in_turn(bit: Callable) -> void:
+	if turns == null:
+		bit.call()
+	else:
+		turns.append([_stack[-1], bit, bit.get_object()])  # (the last to keep it: a Callable does not)
+
+
+## Is anything drawn made in this layer now?
+func takes(layer: int) -> bool:
+	return with_looks and not dry and batcher.takes(layer)
 
 
 ## Where the building being made stands.
@@ -144,8 +169,14 @@ static func _cone(low: float, high: float) -> Array:
 
 ## A shape (see CityShapes) in the space of the building being made.
 func put(shape: Array, xform: Transform3D, color: Color, kind := "paint", layer := MAIN, glow := Color.BLACK) -> void:
-	if not dry:
+	if takes(layer):
 		batcher.put(shape, _stack[-1] * xform, color, kind, layer, glow)
+
+
+## A wall with its windows drawn on it (see CityShapes.walls and core/facade.gdshader).
+func put_face(shape: Array, xform: Transform3D, color: Color, look: int, own: int, layer := MAIN) -> void:
+	if takes(layer):
+		batcher.put_face(shape, _stack[-1] * xform, color, look, own, layer)
 
 
 ## Paint on the ground: x by z, its middle at pos.
@@ -159,7 +190,7 @@ const BIG := 2.0
 ## A simple part by its size and middle. Big ones stand in for themselves far away and
 ## throw the shadow; for `layer` FINE, neither.
 func add(type: String, size: Vector3, pos: Vector3, color: Variant, kind := "paint", rot := Vector3.ZERO, layer := MAIN) -> void:
-	if dry:
+	if dry or not with_looks:
 		return
 	var xf := Transform3D(Basis.from_euler(rot * PI / 180.0), pos) * Transform3D(Basis.from_scale(size), Vector3.ZERO)
 	var glow := Color.BLACK
@@ -175,7 +206,7 @@ func add(type: String, size: Vector3, pos: Vector3, color: Variant, kind := "pai
 
 
 func solid(size: Vector3, pos: Vector3) -> void:
-	if dry:
+	if dry or not with_solids:
 		return
 	var shape := BoxShape3D.new()
 	shape.size = size
@@ -189,7 +220,7 @@ func solid(size: Vector3, pos: Vector3) -> void:
 ## facade details on its faces are never hidden by it.
 func occluder(size: Vector3, pos: Vector3, inset := 0.3) -> void:
 	var half := size * 0.5 - Vector3.ONE * inset
-	if dry or half.x <= 0.0 or half.y <= 0.0 or half.z <= 0.0:
+	if not takes(MAIN) or half.x <= 0.0 or half.y <= 0.0 or half.z <= 0.0:
 		return
 	var base := _occ_vertices.size()
 	var xf := _stack[-1] * Transform3D(Basis(), pos)
@@ -214,14 +245,14 @@ func build_occluder(node_name := "Occluder") -> OccluderInstance3D:
 func segment(a: Vector3, b: Vector3, diameter: float, color: Variant, kind := "rubber", layer := MAIN) -> void:
 	var dir := b - a
 	var length := dir.length()
-	if dry or length < 0.001:
+	if length < 0.001 or not takes(layer):
 		return
 	put(unit("rod"), Transform3D(Basis(Quaternion(Vector3.UP, dir / length)) * Basis.from_scale(Vector3(diameter, length, diameter)), (a + b) * 0.5), color_of(color), kind, layer)
 
 
 ## Three-sided, and only drawn close by: a wire is thinner than a pixel from across a block.
 func cable(a: Vector3, b: Vector3, sag: float, diameter := 0.025) -> void:
-	if dry:
+	if not takes(FINE):
 		return
 	const STEPS := 7
 	var points := PackedVector3Array()
@@ -232,7 +263,7 @@ func cable(a: Vector3, b: Vector3, sag: float, diameter := 0.025) -> void:
 
 
 func sign_text(text: String, pos: Vector3, color: Color, font_size: int, yaw := 180.0) -> void:
-	if dry:
+	if not takes(MAIN):
 		return
 	var label := Label3D.new()
 	label.text = text
@@ -272,13 +303,17 @@ const SHOP_DOOR_WIDTH := 1.6
 func ruko(width: float, floors: int, shop_name: String, left_exposed := false, right_exposed := false, interior := false, home_plate := "", front := "shutter") -> void:
 	var depth := Shophouse.DEPTH
 	var h := floors * Shophouse.FLOOR + 0.5
+	if not with_looks and not interior and home_plate.is_empty() and front != "hall":
+		solid(Vector3(width, h, depth), Vector3(0, h * 0.5, depth * 0.5))
+		return
 	var dice := _shophouse_dice(floors, width, left_exposed, right_exposed, interior)
 	if dry:
 		return
 	var wall: Color = dice["wall"]
 	var corner := -1 if left_exposed else (1 if right_exposed else 0)
 	var house := Shophouse.new()
-	house.build(self, width, floors, shop_name, corner, interior or front == "hall", home_plate, dice)
+	if with_looks:
+		house.build(self, width, floors, shop_name, corner, interior or front == "hall", home_plate, dice)
 	if not home_plate.is_empty() and front == "door":
 		_house_rooms(width, depth, h, wall)
 	elif not home_plate.is_empty():
@@ -289,6 +324,8 @@ func ruko(width: float, floors: int, shop_name: String, left_exposed := false, r
 		_shop_room(width, depth, h, wall, dice["goods"])
 	else:
 		solid(Vector3(width, h, depth), Vector3(0, h * 0.5, depth * 0.5))
+	if not with_looks:
+		return
 	# What hides things behind it: the body, but where it is rounded only what is inside.
 	var foot := SHOP_ROOM_HEIGHT if interior or front == "hall" or not home_plate.is_empty() else 0.0
 	var inset := 0.05 if foot > 0.0 else 0.3
@@ -350,26 +387,31 @@ func _shophouse_dice(floors: int, width: float, left_exposed: bool, right_expose
 ## The walls that show over a lower neighbour, or where there is none. After the last
 ## shophouse: only then is it known who stands beside whom.
 func dress_sides() -> void:
-	for one in _built:
-		for side: int in [-1, 1]:
-			if side == one["corner"]:
-				continue
-			var half: float = one["width"] * 0.5
-			var hidden := 0.0
-			for z: float in [1.5, 6.0, 10.5]:
-				var spot: Vector3 = one["at"] * Vector3(side * (half + 0.4), 0, z)
-				for other in _built:
-					var local: Vector3 = (other["at"] as Transform3D).affine_inverse() * spot
-					if absf(local.x) < other["width"] * 0.5 and local.z > 0.0 and local.z < Shophouse.DEPTH:
-						hidden = maxf(hidden, other["height"] + 0.5)
-			if one["height"] - hidden < 1.9:
-				continue
-			push(one["at"])
-			var frame := at(Vector3(half, 0, 0), -90.0) if side > 0 else at(Vector3(-half, 0, Shophouse.DEPTH), 90.0)
-			SideWall.dress(Facade.new(self, frame, Shophouse.DEPTH), hidden, one["height"], style.get("side_walls", ["windows"]),
-				one["wall"], one["accent"], own_dice("side %d" % side))
-			pop()
+	var all := _built.duplicate()
+	for one in all:
+		in_turn(_dress.bind(one, all))
 	_built.clear()
+
+
+func _dress(one: Dictionary, all: Array[Dictionary]) -> void:
+	for side: int in [-1, 1]:
+		if side == one["corner"]:
+			continue
+		var half: float = one["width"] * 0.5
+		var hidden := 0.0
+		for z: float in [1.5, 6.0, 10.5]:
+			var spot: Vector3 = one["at"] * Vector3(side * (half + 0.4), 0, z)
+			for other in all:
+				var local: Vector3 = (other["at"] as Transform3D).affine_inverse() * spot
+				if absf(local.x) < other["width"] * 0.5 and local.z > 0.0 and local.z < Shophouse.DEPTH:
+					hidden = maxf(hidden, other["height"] + 0.5)
+		if one["height"] - hidden < 1.9:
+			continue
+		push(one["at"])
+		var frame := at(Vector3(half, 0, 0), -90.0) if side > 0 else at(Vector3(-half, 0, Shophouse.DEPTH), 90.0)
+		SideWall.dress(Facade.new(self, frame, Shophouse.DEPTH), hidden, one["height"], style.get("side_walls", ["windows"]),
+			one["wall"], one["accent"], own_dice("side %d" % side))
+		pop()
 
 
 ## A taller building, for the middle of a block and the skyline. (The dice say its color
@@ -382,7 +424,8 @@ func tower(size: Vector3) -> void:
 	if dry:
 		return
 	solid(size, Vector3(0, size.y * 0.5, 0))
-	Tower.new().build(self, size, wall, lit)
+	if with_looks:
+		Tower.new().build(self, size, wall, lit)
 
 
 ## A detached house with a pitched roof, facade on z = 0 facing -Z, centered on x = 0.
@@ -768,7 +811,7 @@ func power_pole(pos: Vector3) -> void:
 
 ## A street lamp arm on a pole, curving out over the road (toward = unit direction).
 func street_lamp(pos: Vector3, toward: Vector3) -> void:
-	if dry:
+	if dry or not with_looks:
 		return
 	var arm_end := pos + toward * 1.6 + Vector3(0, 6.6, 0)
 	var arm := PackedVector3Array()
@@ -778,8 +821,9 @@ func street_lamp(pos: Vector3, toward: Vector3) -> void:
 	put(CityShapes.tube(arm, PackedFloat32Array([0.05]), 4), Transform3D.IDENTITY, Color("8d9297") if style.get("power_lines", true) else COLUMN, "plastic")
 	add("ball", Vector3(0.62, 0.2, 0.36) if absf(toward.x) > 0.5 else Vector3(0.36, 0.2, 0.62), arm_end + toward * 0.15 - Vector3(0, 0.02, 0), "#4a4e54", "metal", Vector3.ZERO, FINE)
 	put(unit("box"), sized(Vector3(0.42, 0.05, 0.22) if absf(toward.x) > 0.5 else Vector3(0.22, 0.05, 0.42), arm_end + toward * 0.15 - Vector3(0, 0.12, 0)), color_of("headlight"), "light", MAIN, color_of("headlight") * 1.25)
-	Materials.add_lamp((_stack[-1] * Transform3D(Basis(), arm_end)).origin)
-	if Materials.high_quality:
+	if not lamps_known:
+		Materials.add_lamp((_stack[-1] * Transform3D(Basis(), arm_end)).origin)
+	if Materials.high_quality and takes(MAIN):
 		var light := OmniLight3D.new()
 		light.add_to_group("street_light")
 		light.light_color = Color("ffc98a")
@@ -816,6 +860,14 @@ func tree(pos: Vector3, lean := Vector3.ZERO) -> void:
 	if dry:
 		return
 	push(at(pos))
+	solid(Vector3(0.4, 3.0, 0.4), Vector3(0, 1.5, 0))
+	if with_looks:
+		grow(lean)
+	pop()
+
+
+## What a tree looks like, where the building being made stands.
+func grow(lean := Vector3.ZERO) -> void:
 	var own := own_dice("tree")
 	put(CityShapes.keep(["tree ring"], func() -> Array: return CityShapes.extrude(CityShapes.circle(1.25, 10), 0.0, 0.14)), Transform3D.IDENTITY, Color("6d5a45"))
 	var kinds := "street_trees" if lean != Vector3.ZERO or not style.has("park_trees") else "park_trees"
@@ -823,8 +875,6 @@ func tree(pos: Vector3, lean := Vector3.ZERO) -> void:
 		_palm(own, lean)
 	else:
 		_shade_tree(own)
-	solid(Vector3(0.4, 3.0, 0.4), Vector3(0, 1.5, 0))
-	pop()
 
 
 func _palm(own: RandomNumberGenerator, lean: Vector3) -> void:

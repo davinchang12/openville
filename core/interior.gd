@@ -9,6 +9,7 @@ extends Node3D
 ## towards the street). "side": "left" or "right" puts it "offset" metres from that wall
 ## whatever its x. So the same file fits a narrow bank and a wide one.
 
+const CityPlan := preload("res://core/city_plan.gd")
 const Person := preload("res://core/person.gd")
 const WALL := 0.2
 ## What is in the room is drawn from this near (m): from further off the walls are all there
@@ -214,12 +215,9 @@ func keep_hours() -> void:
 		_clerk = null
 
 
-## The block of the city's grid a place is on, or in front of.
+## The block of the city a place is on, or in front of.
 static func _block_of(at: Vector3) -> Vector2i:
-	var city: Dictionary = GameState.region().get("city", {})
-	var road := float(city.get("road_width", 12.0))
-	var cell := float(city.get("block_size", 40.0)) + road
-	return Vector2i(floori((at.x - road * 0.5) / cell), floori((at.z - road * 0.5) / cell))
+	return CityPlan.of(GameState.region().get("city", {})).nearest_block(Vector2(at.x, at.z))
 
 
 # --- Places in it -----------------------------------------------------------------------

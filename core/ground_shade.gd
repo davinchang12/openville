@@ -27,6 +27,7 @@ const STANDS_FAR := 260.0
 const LOOK := 0.4
 ## The camera has jumped this far (m): look again at once.
 const JUMP := 8.0
+const HIDDEN := Transform3D(Basis.IDENTITY, Vector3(0, -1e6, 0))
 
 const SHADER := """
 shader_type spatial;
@@ -55,8 +56,14 @@ static var _square: QuadMesh
 
 var _world: Node
 var _moving: MultiMeshInstance3D
-var _close: Dictionary = {}  # Node3D -> how the ground rises there, along x and z (m per m)
-var _laid: Dictionary = {}  # Node3D -> [where it was and how the ground rose there, its patch]
+# What is near, and of each: how the ground rises there, along x and z (m per m), where it was
+# when its patch was laid (HIDDEN: it has none), and that patch, as the buffer has it.
+var _close: Array = []
+var _rises := PackedVector2Array()
+var _at: Array[Transform3D] = []
+var _buffer := PackedFloat32Array()
+## Blocks of the city whose houses have no shade yet.
+var _unshaded: Array[Vector2i] = []
 var _look_in := 0.0
 var _looked_from := Vector3.INF
 
@@ -119,14 +126,24 @@ func setup(world: Node) -> void:
 	_moving.multimesh.visible_instance_count = 0
 	_moving.custom_aabb = AABB(Vector3.ONE * -1e5, Vector3.ONE * 2e5)
 	add_child(_moving)
+	var comes_and_goes: bool = world.city != null and world.city.has_signal("block_solid")
 	for body: StaticBody3D in world.find_children("*", "StaticBody3D", true, false):
-		if world.terrain and world.terrain.is_ancestor_of(body):
+		if world.terrain and world.terrain.is_ancestor_of(body) or comes_and_goes and world.city.is_ancestor_of(body):
 			continue
-		var patches := _feet(body)
-		if patches.size() >= 16 * 4:  # (a door or a cart by itself is not worth a draw)
-			var shade := batch(patches)
-			shade.visibility_range_end = STANDS_FAR + shade.get_aabb().size.length() * 0.5
-			add_child(shade)
+		_stands(body, self)
+	if comes_and_goes:
+		# What stands on a block of the city has its shade once it is there, a block a frame,
+		# and the shade goes when it goes.
+		world.city.block_solid.connect(func(block: Vector2i) -> void: _unshaded.append(block))
+		_unshaded = world.city.plan.blocks.filter(func(block: Vector2i) -> bool: return world.city.solids_of(block) != null)
+
+
+func _stands(body: StaticBody3D, under: Node3D) -> void:
+	var patches := _feet(body)
+	if patches.size() >= 16 * 4:  # (a door or a cart by itself is not worth a draw)
+		var shade := batch(patches)
+		shade.visibility_range_end = STANDS_FAR + shade.get_aabb().size.length() * 0.5
+		under.add_child(shade)
 
 
 ## A patch under every solid box of a body that stands on the ground: not the ground
@@ -153,7 +170,7 @@ func _feet(body: StaticBody3D) -> PackedFloat32Array:
 
 
 func _in_town(at: Vector3) -> bool:
-	return _world.world_gen == null or CityBuilder.footprint(_world.city_cfg).has_point(Vector2(at.x, at.z))
+	return _world.world_gen == null or _world.world_gen.in_city(at.x, at.z)
 
 
 func _ground(at: Vector3) -> float:
@@ -175,7 +192,13 @@ func _rise(at: Vector3) -> Vector2:
 # --- What moves ---------------------------------------------------------------------------
 
 func _process(delta: float) -> void:
-	if not _shown or _world == null:
+	if _world == null:
+		return
+	if not _unshaded.is_empty():
+		var solids: StaticBody3D = _world.city.solids_of(_unshaded.pop_back())
+		if solids:
+			_stands(solids, solids.get_parent())
+	if not _shown:
 		return
 	var camera := get_viewport().get_camera_3d()
 	if camera == null:
@@ -184,30 +207,70 @@ func _process(delta: float) -> void:
 	if _look_in <= 0.0 or camera.global_position.distance_to(_looked_from) > JUMP:
 		_look_in = LOOK
 		_looked_from = camera.global_position
-		_close.clear()
-		for group in MOVING:
-			for thing in get_tree().get_nodes_in_group(group):
-				if thing is Node3D and _close.size() < MOST and not _close.has(thing) and camera.global_position.distance_to(thing.global_position) < NEAR * 1.2:
-					_close[thing] = _rise(thing.global_position)
+		_look()
 	lay()
+
+
+## What is near now. Whatever was near already and stands where it stood keeps its patch.
+func _look() -> void:
+	var before := {}
+	for i in _close.size():
+		if is_instance_valid(_close[i]):
+			before[_close[i]] = i
+	var close := []
+	var rises := PackedVector2Array()
+	var places: Array[Transform3D] = []
+	var buffer := PackedFloat32Array()
+	var none := PackedFloat32Array()
+	none.resize(16)
+	none.fill(0.0)
+	var seen := {}
+	for group in MOVING:
+		for thing: Node in get_tree().get_nodes_in_group(group):
+			if close.size() == MOST:
+				break
+			if not thing is Node3D or seen.has(thing) or _looked_from.distance_to(thing.global_position) > NEAR * 1.2:
+				continue
+			seen[thing] = true
+			# (Not under a boat, nor under whoever is at a wheel: their vehicle has its own.)
+			if thing.get("water") or thing.get("vehicle"):
+				continue
+			close.append(thing)
+			var i: int = before.get(thing, -1)
+			if i >= 0 and _at[i].origin.distance_squared_to(thing.global_position) < 0.01:
+				rises.append(_rises[i])
+				places.append(_at[i])
+				buffer.append_array(_buffer.slice(i * 16, i * 16 + 16))
+			else:
+				rises.append(_rise(thing.global_position))
+				places.append(HIDDEN)
+				buffer.append_array(none)
+	_close = close
+	_rises = rises
+	_at = places
+	_buffer = buffer
+	_buffer.resize(MOST * 16)
+	_moving.multimesh.buffer = _buffer
+	_moving.multimesh.visible_instance_count = _close.size()
 
 
 ## The patches under what is near, where it is now. (Most of it stands still.)
 func lay() -> void:
-	var buffer := PackedFloat32Array()
-	if _laid.size() > MOST * 2:
-		_laid.clear()
-	for thing: Variant in _close:
-		# (Not under a boat, nor under whoever is at a wheel: their vehicle has its own.)
-		if is_instance_valid(thing) and thing.is_inside_tree() and thing.is_visible_in_tree() and not thing.get("water") and not thing.get("vehicle"):
-			var here := [thing.global_transform, _close[thing]]
-			if not _laid.has(thing) or _laid[thing][0] != here:
-				_laid[thing] = [here, _under(thing, _close[thing])]
-			buffer.append_array(_laid[thing][1])
-	var many := _moving.multimesh
-	many.visible_instance_count = buffer.size() / 16
-	buffer.resize(MOST * 16)
-	many.buffer = buffer
+	var moved := false
+	for i in _close.size():
+		var thing: Variant = _close[i]
+		var here := HIDDEN
+		if is_instance_valid(thing) and thing.is_visible_in_tree():
+			here = thing.global_transform
+		if here == _at[i]:
+			continue
+		_at[i] = here
+		moved = true
+		var under := PackedFloat32Array() if here == HIDDEN else _under(thing, _rises[i])
+		for k in 16:
+			_buffer[i * 16 + k] = 0.0 if under.is_empty() else under[k]
+	if moved:
+		_moving.multimesh.buffer = _buffer
 
 
 func _under(thing: Node3D, rise: Vector2) -> PackedFloat32Array:

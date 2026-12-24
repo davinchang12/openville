@@ -41,6 +41,7 @@ func _shot(shot_name: String, from: Vector3, at: Vector3, fov := 60.0) -> void:
 	_camera.global_position = from
 	_camera.look_at(at)
 	_camera.make_current()
+	_settle(from)
 	await _wait(4)
 	RenderingServer.render_loop_enabled = true
 	for i in 4:
@@ -56,6 +57,13 @@ func _shot(shot_name: String, from: Vector3, at: Vector3, fov := 60.0) -> void:
 		_print_cost(shot_name + "_without_city")
 		city.visible = true
 	RenderingServer.render_loop_enabled = false
+
+
+## A city that comes and goes around you, all there round a place.
+func _settle(at: Vector3) -> void:
+	var city := _main.get_node_or_null("City")
+	if city and city.has_method("settle"):
+		city.settle(at)
 
 
 func _print_cost(shot_name: String) -> void:
@@ -84,7 +92,7 @@ func _run() -> void:
 	_camera.far = 6000.0
 	_main.add_child(_camera)
 	await _wait(200)
-	# (CI draws the four parts on four machines.)
+	# (CI draws the five parts on five machines.)
 	var args := OS.get_cmdline_user_args()
 	var part := 0
 	for arg in args:
@@ -104,6 +112,8 @@ func _run() -> void:
 		await _screens()
 	if part in [0, 4]:
 		await _weapons()
+	if part in [0, 5]:
+		await _districts()
 	if part in [0, 3]:
 		await _steps()
 		await _skies()
@@ -185,6 +195,7 @@ func _studio() -> void:
 			plant.global_position = bed + Vector3((i - 1) * 8.5, 0, row * -9.0)
 	await _shot("studio_plants", bed + Vector3(2, 3.2, 15), bed + Vector3(0, 3.6, 0), 60)
 	await _shot("studio_plants_above", bed + Vector3(-8, 11, 9), bed + Vector3(-1, 3.5, 0), 60)
+	floor_mesh.visible = false  # (from over the city it is in the sky)
 
 
 ## Every class of vehicle by day, from close by and in rows; two with their lamps at night,
@@ -738,6 +749,94 @@ func _places() -> void:
 	await _shot("street_neon", Vector3(47.5, 2.4, 61), Vector3(66, 4.0, 40), 70)
 
 
+## The city's districts, with whoever is out at that hour: from a corner of its streets (or a
+## block of its shore) towards another, so many metres up at each.
+func _districts() -> void:
+	var city := _main.get_node_or_null("City")
+	if city == null or not city.has_method("settle"):
+		return
+	var plan: RefCounted = city.plan
+	var node := func(x: int, z: int, up: float) -> Vector3: return Vector3(plan.node(Vector2i(x, z)).x, up, plan.node(Vector2i(x, z)).y)
+	var shore := func(z: int, up: float) -> Vector3: return Vector3(plan.middle(Vector2i(3, z)).x, up, plan.middle(Vector2i(3, z)).y)
+	for one: Array in [
+			["city_beach", 10.0, shore.call(-2, 2.6), shore.call(3, 2.0), 70],
+			["city_beach_front", 9.5, shore.call(1, 2.2) + Vector3(5, 0, 0), node.call(3, -2, 9.0), 70],
+			["city_downtown", 15.0, node.call(-1, -2, 2.2), node.call(-3, -4, 45.0), 80],
+			["city_gardens", 15.0, node.call(-7, 6, 2.4), node.call(-9, 6, 2.0), 70],
+			["city_gardens_above", 15.0, node.call(-6, 7, 34.0), node.call(-9, 4, 0.0), 65],
+			["city_kiln_yard", 15.0, node.call(-5, -8, 2.2), node.call(-7, -8, 5.0), 70],
+			["city_port", 15.0, node.call(2, -9, 14.0), node.call(0, -11, 6.0), 70],
+			["city_marina", 15.0, shore.call(9, 3.0), shore.call(12, 6.0), 70],
+			["city_wheel", 18.9, node.call(0, 13, 2.2), node.call(1, 12, 20.0), 80],
+			["city_strip_dusk", 18.4, node.call(-2, 0, 2.2), node.call(-2, 3, 5.0), 70],
+			["city_strip_night", 21.5, node.call(-2, 3, 2.6), node.call(-3, 2, 4.0), 70],
+			["city_downtown_night", 21.0, node.call(-1, -2, 2.2), node.call(-3, -4, 45.0), 80],
+			["city_above", 16.0, Vector3(520, 230, 560), Vector3(-180, 0, -40), 60],
+			["city_above_night", 20.5, Vector3(420, 170, -420), Vector3(-160, 0, 60), 60],
+			["city_roofs", 15.0, node.call(-6, 2, 95.0), node.call(-1, -4, 20.0), 65]]:
+		# (A machine with no graphics card needs half a minute for each on the high tier.)
+		if Materials.high_quality and one[0] in ["city_beach_front", "city_gardens", "city_gardens_above", "city_strip_dusk", "city_above", "city_roofs", "city_kiln_yard", "city_port", "city_marina", "city_wheel"]:
+			continue
+		_main.day_night.set_time(one[1])
+		_camera.global_position = one[2]
+		await _go(Vector3(one[2].x, 0.0, one[2].z) if one[2].y < 100.0 else node.call(0, 0, 0.0))
+		await _wait(36)  # (who is out looks twice a second whether anyone is there to see them)
+		await _shot(one[0], one[2], one[3], one[4])
+	_main.day_night.set_time(16.0)
+	await _in_the_city(plan)
+	await _go(Vector3(2.5, 0, 22))
+
+
+## What goes on in it: whoever has work for you, a gang on its corner, the police across an
+## avenue.
+func _in_the_city(plan: RefCounted) -> void:
+	var missions: Node = _main.systems["missions"]
+	var waiting: Array = missions.waiting()
+	if not waiting.is_empty():
+		var there: Transform3D = waiting[0]["at"]
+		await _go(there * Vector3(0.4, 0.1, -1.6))
+		_main.player.set_facing(there.basis.get_euler().y + PI)
+		_main.player.visible = true
+		await _wait(60)
+		await _shot("with_mission_start", there * Vector3(-3.4, 1.9, -5.2), there * Vector3(0.3, 1.3, -0.4), 60)
+		_main.player.visible = false
+	var gangs: Node = _main.systems["gangs"]
+	for block: Vector2i in plan.blocks_near(plan.node(Vector2i(-2, 3)), 160.0):
+		if plan.district(block) != "lantern_row" or plan.shore(block) != "":
+			continue
+		var ring: Array[Vector3] = plan.ring(block, 1.6)
+		var at := ring[0].lerp(ring[1], 0.4)
+		var houses: Vector3 = _main.systems["scenarios"]._inward(ring, 0)
+		_main.day_night.set_time(18.6)
+		await _go(at - houses * 7.0)
+		_stand(at - houses * 5.2)
+		gangs.set_process(false)  # (or they are told to come at whoever takes the picture)
+		gangs.stand_at("bayport.lanterns", at, houses)
+		await _wait(60)
+		await _shot("with_gang", at - houses * 5.2 + houses.cross(Vector3.UP) * 2.0 + Vector3.UP * 1.8, at + Vector3.UP * 1.1, 55)
+		gangs.set_process(true)
+		break
+	_main.day_night.set_time(16.0)
+	var Block: Script = load("res://core/roadblock.gd")
+	for lane: int in _main.lanes.streets_near(Vector3(-100, 0, -100), 400.0):
+		if _main.lanes.street_width(lane) < 16.0 or _main.lanes.lengths[lane] < 45.0:
+			continue
+		var place: Dictionary = Block._across(_main, lane, _main.lanes.lengths[lane] * 0.5)
+		await _go(place["at"] - place["along"] * 12.0)
+		var block: Node3D = Block.new()
+		_main.systems["response"].add_child(block)
+		var cars: Array[String] = ["base.police_car", "base.police_van", "base.police_car"]
+		_main.wanted.set_process(false)
+		_main.wanted.stars = 3
+		block.setup(_main, place, cars)
+		await _wait(30)
+		await _shot("with_roadblock", block.to_global(Vector3(3.6, 3.0, 24)), block.to_global(Vector3(0, 0.7, 0)), 60)
+		_main.wanted.stars = 0
+		_main.wanted.set_process(true)
+		block.clear_away()
+		break
+
+
 ## The same places under other skies. The city is on the east shore: the sun comes up over
 ## the open sea.
 func _skies() -> void:
@@ -769,7 +868,11 @@ func _jakarta() -> void:
 	var here: Node = _main.get_node("City")
 	_main.remove_child(here)
 	here.queue_free()
-	_main.add_child(load("res://core/city_builder.gd").build(cfg))
+	Materials.set_streets(Rect2(-46, -46, 248, 248), 52.0, 12.0)
+	var theirs: Node3D = load("res://core/city_builder.gd").build(cfg)
+	_main.add_child(theirs)
+	if "city" in _main:
+		_main.city = theirs
 	await _shot("street_jakarta", Vector3(1.5, 1.9, 30), Vector3(3.0, 2.6, 0), 70)
 	await _shot("street_jakarta_corner", Vector3(47.5, 2.4, 61), Vector3(66, 4.0, 40), 70)
 	_main.day_night.set_time(12.0)
@@ -808,7 +911,7 @@ func _street_life() -> void:
 			await _wait(30)
 			await _where_they_are("life_" + place, one.global_position, 5.5)
 	# A car on fire, those who film it, and who comes to put it out.
-	var car: Node3D = get_tree().get_nodes_in_group("vehicle").filter(func(v: Node) -> bool: return v.vehicle_id == "base.hatchback")[0]
+	var car: Node3D = _main._find_by_key("vehicle:1")
 	await _go(car.global_position + Vector3(20, 0, 0))
 	_stand(car.global_position + Vector3(3.0, 1.9, 4.5))
 	var crowd := _gather(car.global_position + Vector3(10.6, 0, 0), 7)
@@ -996,7 +1099,8 @@ func _at_a(scenarios: Node, place: String) -> Node3D:
 ## From the road, a little along it.
 func _where_they_are(shot_name: String, at: Vector3, from := 8.0) -> void:
 	var beside: Array = Nearby.around(&"npc", at, 30.0)
-	var ring: Array[Vector3] = beside[0]._ring_points(Vector2i(clampi(floori(at.x / 52.0), 0, 2), clampi(floori(at.z / 52.0), 0, 2)))
+	var plan: RefCounted = load("res://core/city_plan.gd").of(_main.city_cfg)
+	var ring: Array[Vector3] = beside[0]._ring_points(plan.nearest_block(Vector2(at.x, at.z)))
 	var scenarios: Node = _main.systems["scenarios"]
 	var side: int = maxi(0, scenarios._side_of(ring, at, 20.0))
 	var road: Vector3 = -scenarios._inward(ring, side)
@@ -1224,9 +1328,13 @@ func _steps() -> void:
 	_main.quality.hold(_main.quality.TIERS["low"])
 
 
-## The first dry sand going west from the city's west side.
+## The first dry sand coming in from the open sea to the beach, or, for a city without one,
+## going west from its west side.
 func _shore() -> Vector3:
 	var gen = _main.world_gen
+	for x in range(700, 0, -4) if _main.get("city") != null and _main.city.has_method("settle") else []:
+		if gen.height(x, 80.0) > gen.sea_level + 0.3:
+			return Vector3(x, gen.height(x, 80.0), 80.0)
 	var last := Vector3(-60, 0, 80)
 	for x in range(-60, -2400, -4):
 		var here := Vector3(x, gen.height(x, 80.0), 80.0)
@@ -1542,6 +1650,7 @@ func _menu_shot(shot_name: String) -> void:
 ## A picture through the game's own camera, with everything over it.
 func _screen(shot_name: String) -> void:
 	_main.camera_rig._camera.make_current()
+	_settle(_main.player.global_position)
 	await _wait(50)
 	RenderingServer.render_loop_enabled = true
 	for i in 10:  # (the light from the sky takes a few to follow the hour)

@@ -40,7 +40,27 @@ func _ready() -> void:
 	Settings.path = "user://test_%d.cfg" % OS.get_process_id()
 	Settings.again()
 	OS.add_logger(_script_errors)
+	small_bayport()
 	_run.call_deferred()
+
+
+## These checks know the streets of Bayport by heart, as they were when it was three blocks
+## each way (tests/small_bayport.json), and play in those. The city as it is now, with the
+## streets that come and go, is tests/parts/city.gd's. `small`: false puts it back.
+static var _whole := {}
+
+static func small_bayport(small := true) -> void:
+	if _whole.is_empty():
+		_whole = Content.regions["bayport"]
+	if not small:
+		Content.regions["bayport"] = _whole
+		return
+	var region: Dictionary = _whole.duplicate()
+	var then: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/small_bayport.json"))
+	region["city"] = then["city"]
+	region["world"] = _whole["world"].duplicate(true)
+	region["world"]["settlements"].erase("people")
+	Content.regions["bayport"] = region
 
 
 func check(condition: bool, label: String) -> void:
@@ -635,7 +655,10 @@ func _run() -> void:
 	var ln_unsettled := 0
 	var ln_wayless := 0
 	for ln_goal in [ln_ahead, lanes.along_road(0, true), lanes.along_road(3, false)]:
-		var ln_ends: PackedFloat64Array = lanes._ends_to(ln_goal)
+		var ln_search: RefCounted = lanes._ends_to(ln_goal)
+		var ln_ends := PackedFloat64Array()
+		for lane in lanes.from.size():
+			ln_ends.append(ln_search.from_end_of(lane))
 		for lane in lanes.from.size():
 			var ln_best := INF
 			for next in lanes.leaving(lanes.to[lane]):
@@ -3970,10 +3993,11 @@ func _run() -> void:
 		fine_wait += 30
 	check(mini.map_texture.get_width() == mini.FINE_MAP, "the sharper island picture is built in the background (%d px, %.1f s more)" % [mini.map_texture.get_width(), fine_wait / 60.0])
 	# (One still in town: one on its way out through the gate may go while you are at its
-	# door. Ten minutes on, the first of the cars counted then may be gone already.)
+	# door. Ten minutes on, the first of the cars counted then may be gone already. And no
+	# truck or bus: it goes into your garage further on, and the shutter comes down behind it.)
 	var tk_cell: float = float(_main.region["city"].get("block_size", 40.0)) + float(_main.region["city"].get("road_width", 12.0))
 	var tk_town := Rect2(0, 0, int(_main.region["city"].get("blocks_x", 3)) * tk_cell, int(_main.region["city"].get("blocks_z", 3)) * tk_cell)
-	var victim: Node3D = _main.traffic.cars().filter(func(c: Node) -> bool: return not c.police and tk_town.has_point(Vector2(c.global_position.x, c.global_position.z)))[0]
+	var victim: Node3D = _main.traffic.cars().filter(func(c: Node) -> bool: return not c.police and c.hull.size.z < 5.8 and tk_town.has_point(Vector2(c.global_position.x, c.global_position.z)))[0]
 	# (On your feet: the waits above were stood out in the street, and a car that has just
 	# knocked you down leaves you lying there, where no door is gone for.)
 	player.get_up()
@@ -4983,6 +5007,7 @@ func _run() -> void:
 	player.global_position = sink_end - sink_out * 6.0 + Vector3(0, 0.5, 0)
 	player.velocity = Vector3.ZERO
 	await frames(5)
+	_hush(sink_splash)  # (one that ends while the car falls would hide the new one)
 	sink_sounds = _sounds(sink_splash)
 	var sink_drop: Vector3 = sink_end - sink_side * 6.0 - sink_out * 3.0 + Vector3(0, 1.5, 0)
 	var sink_diver: Node3D = _main.spawn_vehicle("base.hatchback", sink_drop, sink_yaw, "test:sink3")
@@ -5591,31 +5616,13 @@ func _run() -> void:
 	# stopped. With something in the way the scooter got 2.4 m (once, on CI): cleared.
 	# (The one car the save section looks for later is put behind the scooter, not freed:
 	# freed, "save records the car taken from traffic" failed whenever it stood here.)
-	var drive_forward: Vector3 = -scooter.global_transform.basis.z
-	for other in get_tree().get_nodes_in_group("traffic") + get_tree().get_nodes_in_group("vehicle"):
-		var drive_to: Vector3 = other.global_position - scooter.global_position
-		var drive_along := drive_to.dot(drive_forward)
-		if other == scooter or drive_along < -4.0 or drive_along > 45.0 or (drive_to - drive_forward * drive_along).length() > 7.0:
-			continue
-		if other.is_in_group("traffic"):
-			other.remove_from_group("traffic")
-			other.queue_free()
-		elif String(other.key) == taken_key:
-			other.global_position -= drive_forward * (drive_along + 12.0)
-		elif String(other.key).begins_with("taken:"):
-			other.queue_free()
+	_clear_ahead(scooter, taken_key)
 	await frames(2)
 	Input.action_press("move_forward")
 	await frames(120)
 	Input.action_release("move_forward")
 	var travelled := scooter.global_position.distance_to(scooter_start)
-	var drive_nearest := ""
-	var drive_gap := 12.0
-	for other in get_tree().get_nodes_in_group("traffic") + get_tree().get_nodes_in_group("vehicle") + get_tree().get_nodes_in_group("npc"):
-		if other != scooter and not other.is_queued_for_deletion() and other.global_position.distance_to(scooter.global_position) < drive_gap:
-			drive_gap = other.global_position.distance_to(scooter.global_position)
-			drive_nearest = "; nearest to it %s at %.1f m" % [other.name, drive_gap]
-	check(travelled > 8.0, "scooter drove forward (%.1f m; %.1f m/s, %.0f health%s)" % [travelled, scooter.speed, scooter.health, drive_nearest])
+	check(travelled > 8.0, "scooter drove forward (%.1f m; %.1f m/s, %.0f health%s)" % [travelled, scooter.speed, scooter.health, _nearest_to(scooter)])
 	player.exit_vehicle()
 	check(player.vehicle == null and player.visible, "player got off")
 
@@ -5667,6 +5674,11 @@ func _run() -> void:
 	scooter.global_position = Vector3(3.0, 0.05, 28.5)
 	scooter.rotation.y = deg_to_rad(-90)
 	scooter.speed = 0.0
+	# (Once in some forty runs it came no further than the kerb: what drives by on the lanes it
+	# crosses is taken off them, and nobody stands where it goes up.)
+	_clear_ahead(scooter, taken_key, 35.0)
+	var curb_people := _nobody_around(scooter.global_position, 12.0)
+	await frames(2)
 	player.enter_vehicle(scooter)
 	Input.action_press("move_forward")
 	await frames(40)
@@ -5674,7 +5686,8 @@ func _run() -> void:
 	await frames(30)
 	# It stops astride the curb: front wheel on the sidewalk, rear wheel still on the road.
 	check(scooter.global_position.x > 6.3 and scooter.global_position.y > 0.05 and _wheel_gap(scooter) < 0.02,
-			"scooter rides up the curb (%.2f, %.2f; wheels %.3f m off the ground)" % [scooter.global_position.x, scooter.global_position.y, _wheel_gap(scooter)])
+			"scooter rides up the curb (%.2f, %.2f; wheels %.3f m off the ground; %.1f m/s, %.0f health%s)" % [scooter.global_position.x, scooter.global_position.y, _wheel_gap(scooter), scooter.speed, scooter.health, _nearest_to(scooter)])
+	_back_again(curb_people)
 	check(player.visible, "scooter rider is visible")
 	player.exit_vehicle()
 	_main.day_night.paused = true
@@ -5793,10 +5806,12 @@ func _run() -> void:
 	var dg_far_side := false
 	if dg_one:
 		# (Put out during the step, they have had that frame's run since: 4.5 m/s.)
+		var dg_corners: PackedVector2Array = _main._plan().quad(dg_one.block)
+		var dg_block := Rect2(dg_corners[0], dg_corners[2] - dg_corners[0])
 		dg_got = [dg_one.state, _flat_distance(dg_one.global_position, dg_door) < 0.1, absf(dg_one.global_position.y - dg_one._footing(dg_one.global_position)) < 0.01,
 				[dg_one._body.shirt, dg_one._body.skin, dg_one.fighter] == [dg_who["look"]["shirt"], dg_who["look"]["skin"], dg_who["fighter"]], _main.wanted.stars, dg_count.call() == dg_before + 1,
-				dg_one._bounds(dg_one.block).grow(float(_main.region["city"].get("road_width", 12.0)) + 0.01).has_point(Vector2(dg_door.x, dg_door.z))]  # (the road round the town's edge is all the edge blocks')
-		var dg_inside: Rect2 = dg_one._bounds(dg_one.block).grow(-dg_one._lane - 1.0)
+				dg_block.grow(float(_main.region["city"].get("road_width", 12.0)) + 0.01).has_point(Vector2(dg_door.x, dg_door.z))]  # (the road round the town's edge is all the edge blocks')
+		var dg_inside: Rect2 = dg_block.grow(-dg_one._lane - 1.0)
 		var dg_into := 0
 		var dg_through := 0
 		for dg_f in 240:  # (whichever way leads from you: past their own car it is the longer)
@@ -6897,6 +6912,13 @@ func _sounds(stream: AudioStream) -> int:
 	return count
 
 
+func _hush(stream: AudioStream) -> void:
+	var scene := get_tree().current_scene if get_tree().current_scene else get_tree().root
+	for node in scene.get_children():
+		if node is AudioStreamPlayer3D and node.stream == stream:
+			node.queue_free()
+
+
 func _count_dynamic_items() -> int:
 	var count := 0
 	for node in get_tree().get_nodes_in_group("world_item"):
@@ -7003,7 +7025,12 @@ func _pull_up(cab: Node3D, waving: Node3D) -> void:
 	var held := _traffic_stands_still(stop)
 	cab.global_transform = Transform3D(Basis(Vector3.UP, PI * 0.5 if absf(stop.x - waving.global_position.x) < 0.01 else 0.0), stop + Vector3(0, 0.8, 0))
 	cab.speed = 0.0
-	await frames(30)
+	for k in 12:
+		await frames(15)
+		if k > 0 and _main.taxi_fares.state != _main.taxi_fares.State.HAILING:
+			break
+	if _main.taxi_fares.state != _main.taxi_fares.State.RIDING:
+		print("  (no fare: they %s at %s, the taxi at %s, %.1f m/s, for a stop at %s)" % [waving.state, waving.global_position, cab.global_position, cab.speed, stop])
 	_traffic_drives_on(held)
 	_main.traffic.set_process(streets_ran)
 
@@ -7119,6 +7146,35 @@ func _phoned_in(who: Node3D) -> float:
 			return i / 60.0
 		await get_tree().physics_frame
 	return INF
+
+
+## Nothing on wheels in the 45 m before a vehicle and so far to each side; `kept` (a key) is
+## put behind it.
+func _clear_ahead(who: Node3D, kept: String, aside := 7.0) -> void:
+	var forward := -who.global_basis.z
+	for other in get_tree().get_nodes_in_group("traffic") + get_tree().get_nodes_in_group("vehicle"):
+		var to: Vector3 = other.global_position - who.global_position
+		var along := to.dot(forward)
+		if other == who or along < -4.0 or along > 45.0 or (to - forward * along).length() > aside:
+			continue
+		if other.is_in_group("traffic"):
+			other.remove_from_group("traffic")
+			other.queue_free()
+		elif String(other.key) == kept:
+			other.global_position -= forward * (along + 12.0)
+		elif String(other.key).begins_with("taken:"):
+			other.queue_free()
+
+
+## What is nearest to a vehicle within 12 m, for a failure to say.
+func _nearest_to(who: Node3D) -> String:
+	var out := ""
+	var gap := 12.0
+	for other in get_tree().get_nodes_in_group("traffic") + get_tree().get_nodes_in_group("vehicle") + get_tree().get_nodes_in_group("npc"):
+		if other != who and not other.is_queued_for_deletion() and other.global_position.distance_to(who.global_position) < gap:
+			gap = other.global_position.distance_to(who.global_position)
+			out = "; nearest to it %s at %.1f m" % [other.name, gap]
+	return out
 
 
 ## Takes the traffic off the stretch of street where people are run down: how many cars.

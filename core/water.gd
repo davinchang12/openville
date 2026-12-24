@@ -43,7 +43,7 @@ func _process(_delta: float) -> void:
 ## How much water stands over the ground at a spot (m), 0 on dry land. For those who
 ## decide where to go (an officer who won't follow you in).
 func over_ground(x: float, z: float) -> float:
-	if _gen.city_rect.has_point(Vector2(x, z)):
+	if _gen.in_city(x, z):
 		return 0.0
 	return maxf(0.0, level - _gen.height(x, z))
 

@@ -35,6 +35,8 @@ const CARD_WIDTH := 210.0
 const TITLE_HOUR := 18.15
 ## How long it waits for the key an action is to go on (s).
 const WAITS := 6.0
+## How long it may stay dark for the street you come out in (ms).
+const LONGEST_DARK := 2500
 
 var _world: Node
 var _shade: Control
@@ -49,6 +51,7 @@ var _open: Array[Dictionary] = []
 var _tab: String = Settings.PAGES[0]
 var _by := "keys"  # "finger", "mouse", "keys" or "pad": what was used last
 var _busy := false  # the screen is dark between two places
+var _dark := 0  # or because you have been put down somewhere: how many times over
 var _picture: Image  # the game as it was when you paused
 var _mouse_was_ours := false
 var _taking := {}  # an action waiting for its new key: {"action", "left"}
@@ -153,9 +156,11 @@ func _leave_out_the_player(out: bool) -> void:
 ## region has no sea there: from higher up, over whatever there is.)
 func _look_at_the_city() -> void:
 	var city: Rect2 = _world.world_gen.city_rect if _world.world_gen else CityBuilder.footprint(_world.city_cfg)
-	var off := maxf(125.0, city.size.y * 0.5)
-	var sway := sin(_drift * 0.04) * city.size.y * 0.22
-	var middle := city.get_center()
+	# (Of a long shore a stretch: farther out its houses would be a line along the water.)
+	var stretch := minf(city.size.y, 320.0)
+	var off := maxf(125.0, stretch * 0.5)
+	var sway := sin(_drift * 0.04) * stretch * 0.22
+	var middle := Vector2(city.end.x - off, float(_world.city_cfg.get("plan", {}).get("title_at", city.get_center().y)))
 	var from := Vector3(city.end.x + off, 0.0, middle.y + sway)
 	var at_sea: bool = _world.water != null and _world.water.over_ground(from.x, from.z) > 0.0
 	from.y = (19.0 if at_sea else 60.0) + sin(_drift * 0.027) * 4.0
@@ -210,10 +215,36 @@ func _through_the_dark(change: Callable) -> void:
 	down.tween_property(_veil, "color:a", 1.0, 0.25)
 	await down.finished
 	change.call()
-	for i in 3:
-		await get_tree().process_frame
+	await _until_it_is_there()
 	_busy = false
 	create_tween().tween_property(_veil, "color:a", 0.0, 0.5)
+
+
+## Three pictures, and then until what is right in front of you stands there and the street is
+## full. (After the title it mostly is.)
+func _until_it_is_there() -> void:
+	for i in 3:
+		await get_tree().process_frame
+	var until := Time.get_ticks_msec() + LONGEST_DARK
+	while _world.city and _world.city.has_method("wanting") and Time.get_ticks_msec() < until \
+			and (_world.city.wanting() or _world.systems["population"].filling):
+		await get_tree().process_frame
+
+
+## You are put down somewhere else now, by an arrest or an ambulance: dark at once, and light
+## when that place is there, or after LONGEST_DARK. The game goes on, without you till then.
+func wake_up_elsewhere() -> void:
+	_dark += 1
+	_veil.color.a = 1.0
+	if _world.city:
+		_world.city.set("unhurried", true)
+	_world.player.away = true
+	await _until_it_is_there()
+	_dark -= 1
+	if _dark == 0:
+		_world.player.away = false
+	if _dark == 0 and not _busy:
+		create_tween().tween_property(_veil, "color:a", 0.0, 0.5)
 
 
 ## What was on the screen a moment ago, small, for the card of a save.
@@ -709,6 +740,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
+	if _world.city and "unhurried" in _world.city:
+		_world.city.unhurried = is_open() or _dark > 0  # (nobody is playing: time to build what comes next)
 	if page() == "title" or (not _open.is_empty() and _open[0]["name"] == "title"):
 		_drift += delta
 		_look_at_the_city()
