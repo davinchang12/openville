@@ -6127,9 +6127,6 @@ func _run() -> void:
 			var lk_lit: Array = [lk_car.lights._left.any(func(lk_m: Node) -> bool: return lk_m.visible), lk_car.lights._right.any(func(lk_m: Node) -> bool: return lk_m.visible)]
 			lk_both += int(lk_lit == [true, true])
 			lk_none += int(lk_lit == [false, false])
-		for lk_w in lk_moving:
-			if is_instance_valid(lk_w):
-				lk_w.set_physics_process(true)
 		_main.wanted.clear()
 		lk_cop.free()
 		for one in lk_police:
@@ -6176,6 +6173,9 @@ func _run() -> void:
 			lk_second += 1
 		check(lk_quiet_said == [true, 0.0, false, 0] and lk_off == [true, true, true, false] and player.vehicle == lk_quiet and absf(lk_second / 60.0 - lk_quiet.DOOR_SECONDS) < 0.1,
 				"with no alarm, an officer as far off does not know; walk off and the window stays broken, the car unlocked: next time half a second at the door (%s; %s; in after %.2f s)" % [lk_quiet_said, lk_off, lk_second / 60.0])
+		for lk_w in lk_moving:
+			if is_instance_valid(lk_w):
+				lk_w.set_physics_process(true)
 		player.exit_vehicle()
 		_main.wanted.clear()
 		# Saved, a broken window is in the save (and back after loading: below); new again,

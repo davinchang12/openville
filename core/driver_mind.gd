@@ -461,6 +461,9 @@ func _free(over: float, needs: float, but: Node3D) -> bool:
 			var theirs := going.x * _fx + going.z * _fz
 			if free < needs + maxf(0.0, -theirs) * 3.0:
 				return false
+	var player := _car.get_tree().get_first_node_in_group("player") as Node3D
+	if player and player.vehicle == null and player != but and gap_to_person(player, over, needs) < INF:
+		return false
 	for person: Node3D in Nearby.along(&"npc", _at, end, 4.0):
 		if person.global_position.y < 0.1 and gap_to_person(person, over, needs) < INF:
 			return false
