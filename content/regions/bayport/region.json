@@ -48,17 +48,17 @@
 			"curb": "plain",
 			"service_drops": 0,
 			"wall_colors": [
-				"brick",
+				"wall_pink",
 				"wall_cream",
-				"wall_sand",
-				"wall_white",
-				"wall_grey",
-				"wall_sky",
 				"wall_mint",
+				"wall_white",
+				"wall_sky",
 				"wall_salmon",
-				"wall_terracotta",
-				"navy",
-				"teal_dark"
+				"wall_yellow",
+				"wall_sand",
+				"wall_teal",
+				"brick",
+				"wall_terracotta"
 			],
 			"awning_colors": [
 				"awning_blue",
@@ -121,7 +121,56 @@
 				"RECORDS",
 				"SHOE REPAIR",
 				"ARCADE"
-			]
+			],
+			"trim_colors": [
+				"wall_white",
+				"wall_white",
+				"wall_cream",
+				"wall_white",
+				"teal_dark",
+				"wall_salmon"
+			],
+			"facades": [
+				"deco",
+				"deco",
+				"arcade",
+				"loft",
+				"modern"
+			],
+			"towers": [
+				"balconies",
+				"balconies",
+				"stepped",
+				"piers"
+			],
+			"side_walls": [
+				"mural",
+				"windows",
+				"mural",
+				"bands",
+				"creeper"
+			],
+			"neon_colors": [
+				"#ff4fa8",
+				"#2fe6e0",
+				"#ffb13d",
+				"#a86bff"
+			],
+			"street_trees": [
+				"palm"
+			],
+			"park_trees": [
+				"shade",
+				"palm"
+			],
+			"street_furniture": [
+				"bench",
+				"planter",
+				"planter",
+				"hydrant",
+				"shelter"
+			],
+			"power_lines": false
 		},
 		"landmarks": [
 			{
@@ -148,6 +197,12 @@
 			],
 			"bed": "base.bed",
 			"wardrobe": "base.wardrobe"
+		},
+		"houses": {
+			"blocks": [[1, 0], [2, 1], [0, 1], [1, 2], [2, 2]],
+			"alarm": 0.5,
+			"break_in_seconds": 3.0,
+			"stash": "base.cash"
 		},
 		"default_hours": [
 			9,
@@ -350,6 +405,14 @@
 			"bayport.taxi",
 			"base.hatchback"
 		],
+		"variants": {
+			"base.hatchback": [
+				"base.hatchback",
+				"base.hatchback",
+				"base.pickup",
+				"base.coupe"
+			]
+		},
 		"speed": [
 			7,
 			11

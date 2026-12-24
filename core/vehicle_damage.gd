@@ -83,7 +83,7 @@ func _update_wear(health: float) -> void:
 	_shown_wear = wear
 	_overlay.albedo_color.a = minf(wear, 0.35)
 	for child in _model.get_children():
-		if child is MeshInstance3D:
+		if child is GeometryInstance3D:
 			if not child.has_meta("own_material"):
 				child.set_meta("own_material", child.material_override)
 			child.material_override = _charred() if vehicle.wrecked else child.get_meta("own_material")

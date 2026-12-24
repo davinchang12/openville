@@ -116,40 +116,249 @@ func color(color_name: String) -> Color:
 
 ## Shared material for a palette color. kind (paint, glass, metal...) defaults to a guess
 ## based on the color name; see core/materials.gd.
-func material(color_name: String, kind := "") -> StandardMaterial3D:
+func material(color_name: String, kind := "") -> Material:
 	if kind == "":
 		kind = Materials.kind_for_color(color_name)
 	return Materials.get_material(color(color_name), kind)
 
 
-## Builds a model from a list of primitive parts. The returned node carries an "aabb" meta
-## value (its bounding box) that callers use to create a collision shape.
-## Items and vehicles are built from many small parts; past this distance they are not drawn.
+## Nothing is drawn past this distance: a vehicle's stand-in, which takes the place of the
+## vehicle itself past `vehicle_detail()`, up to it; an item up to this many times its size.
 const MODEL_VISIBLE_UP_TO := 350.0
+const ITEM_VISIBLE_SIZES := 160.0
+## Further off, a vehicle's stand-in has its tail lamps, but nobody sees it brake.
+const BRAKES_SEEN_UP_TO := 150.0
+const Model := preload("res://core/model.gd")
+const ModelFaces := preload("res://core/model_faces.gd")
+const CarPaint := preload("res://core/car_paint.gd")
+## How far a cover (a lit signal, a broken window) stands off the faces it covers (m).
+const COVER_OFF := 0.012
+
+var _recipes: Dictionary = {}  # [model, paint] -> what Model.setup() takes
 
 
-func build_model(model: Dictionary) -> Node3D:
-	var root := Node3D.new()
-	root.name = "Model"
-	var bounds := AABB()
-	var first := true
-	for raw_part in model.get("parts", []):
-		var part: Dictionary = raw_part
-		var type := String(part.get("type", "box"))
-		var size := vec3(part.get("size", [1, 1, 1]))
-		var unit_scale := Vector3(size.x, size.y * 0.5, size.z) if type == "capsule" else size
-		var instance := MeshInstance3D.new()
-		instance.mesh = unit_mesh(type)
-		instance.material_override = material(String(part.get("color", "white")), String(part.get("material", "")))
-		instance.visibility_range_end = MODEL_VISIBLE_UP_TO
-		instance.transform = Transform3D(Basis.from_euler(vec3(part.get("rot", [0, 0, 0])) * PI / 180.0), vec3(part.get("offset", [0, 0, 0]))) \
-				* Transform3D(Basis.from_scale(unit_scale), Vector3.ZERO)
-		root.add_child(instance)
-		var part_bounds: AABB = instance.transform * instance.mesh.get_aabb()
-		bounds = part_bounds if first else bounds.merge(part_bounds)
-		first = false
-	root.set_meta("aabb", bounds)
+func vehicle_detail() -> float:
+	return 45.0 if Materials.high_quality else 24.0
+
+
+## Builds a model from its parts (see core/model.gd). Its "aabb" meta value is its box,
+## which callers use to create a collision shape. paint: the palette color the bodywork
+## has instead of its own.
+func build_model(model: Dictionary, paint := "") -> Node3D:
+	var key := [model, paint]
+	if not _recipes.has(key):
+		_recipes[key] = _recipe(model) if paint == "" else _painted(model, paint)
+	var root := Model.new()
+	root.setup(_recipes[key])
 	return root
+
+
+## Which of the colors its definition offers ("paints") a vehicle has: by its key, not by
+## the dice. "": the color it is drawn in.
+func paint_for(def: Dictionary, key: String) -> String:
+	var paints: Array = def.get("paints", [])
+	return "" if paints.is_empty() else String(paints[rand_from_seed(hash(key + "/paint"))[0] % paints.size()])
+
+
+## What one of a kind of vehicle on the streets is (a region's "traffic.variants"): any of
+## those listed for the kind the dice chose, by where it sets out from. More kinds on the
+## road than the dice know of, so that a new one does not send every car another way.
+func variant(region_traffic: Dictionary, vehicle_id: String, pos: Vector3) -> String:
+	var kinds: Array = region_traffic.get("variants", {}).get(vehicle_id, [])
+	return vehicle_id if kinds.is_empty() else String(kinds[rand_from_seed(hash(str(pos) + "/kind"))[0] % kinds.size()])
+
+
+## The color a model's bodywork is drawn in ("": it has none).
+func bodywork(model: Dictionary) -> String:
+	for part in model.get("parts", []):
+		if part.get("material", "") == "carpaint":
+			return String(part.get("color", "white"))
+	return ""
+
+
+## The same in another color: only the points of the bodywork change.
+func _painted(model: Dictionary, paint: String) -> Dictionary:
+	var plain := [model, ""]
+	if not _recipes.has(plain):
+		_recipes[plain] = _recipe(model)
+	var out: Dictionary = _recipes[plain].duplicate()
+	var was := color(bodywork(model))
+	var finish := CarPaint.uv("carpaint", "")
+	out["drawn"] = out["drawn"].map(func(drawn: Dictionary) -> Dictionary:
+		var arrays: Array = drawn["mesh"].surface_get_arrays(0)
+		if arrays[Mesh.ARRAY_COLOR] == null:
+			return drawn
+		var tints: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+		var finishes: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+		for i in tints.size():
+			if finishes[i].is_equal_approx(finish) and absf(tints[i].r - was.r) + absf(tints[i].g - was.g) + absf(tints[i].b - was.b) < 0.02:
+				tints[i] = color(paint)
+		arrays[Mesh.ARRAY_COLOR] = tints
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		var other := drawn.duplicate()
+		other["mesh"] = mesh
+		return other)
+	return out
+
+
+## A model with `carpaint` in it is one skin: every finish in it comes from one material
+## (core/car_paint.gd), and from afar one simpler mesh stands in for all of it.
+func _recipe(model: Dictionary) -> Dictionary:
+	var parts: Array = model.get("parts", [])
+	var skin := bodywork(model) != ""
+	var near := {}   # material -> faces
+	var lamps := []  # the faces of the tail lamps
+	var roles := {}  # [role, side] -> faces
+	var wheel_kinds := {}
+	for part: Dictionary in parts:
+		if part.get("type", "box") == "wheel":
+			_add_wheels(wheel_kinds, part)
+			continue
+		for face in ModelFaces.of_part(part):
+			var role: String = face[2][2]
+			if role != "":
+				var place := [role, -1 if _middle(face[0]).x < 0.0 else 1]
+				if not roles.has(place):
+					roles[place] = []
+				roles[place].append(face)
+			if role == "tail_lamp":
+				lamps.append(face)
+			else:
+				_sort_face(near, face, skin)
+	var bounds := _bounds(model, parts)
+	var detail := vehicle_detail() if skin else clampf(bounds.size.length() * ITEM_VISIBLE_SIZES, 40.0, MODEL_VISIBLE_UP_TO)
+	var out := {"drawn": [], "wheels": [], "roles": {}, "bounds": bounds}
+	for material_used in near:
+		out["drawn"].append(_drawn(_mesh(near[material_used], skin), material_used, 0.0, detail))
+	if not lamps.is_empty():
+		var lamp: Array = lamps[0][2]
+		out["drawn"].append(_drawn(_mesh(lamps, false), material(lamp[0], lamp[1]), 0.0, BRAKES_SEEN_UP_TO, true))
+	if skin:
+		var far := []
+		for part: Dictionary in parts:
+			if part.get("type", "box") != "wheel":
+				far.append_array(ModelFaces.of_part(part, bounds.size.z))
+				continue
+			for center in _wheel_centers(part):
+				var turn := Transform3D(Basis(Vector3.UP, PI if center.x < 0.0 else 0.0), center)
+				for face in ModelFaces.wheel(part, absf(center.x) < 0.01, true):
+					far.append([turn * (face[0] as PackedVector3Array), Transform3D(turn.basis, Vector3.ZERO) * (face[1] as PackedVector3Array), face[2]])
+		out["drawn"].append(_drawn(_mesh(far, true), material("white", "carpaint"), detail, MODEL_VISIBLE_UP_TO))
+	for place in roles:
+		out["roles"][place] = _mesh(roles[place], false, COVER_OFF)
+		if place[0] == "tail_lamp":  # (over a signal lit there too)
+			out["roles"][["reverse_lamp", place[1]]] = _mesh(ModelFaces.inner_half(roles[place]), false, COVER_OFF * 1.4)
+	for kind in wheel_kinds.values():
+		var faces := {}
+		for face in ModelFaces.wheel(kind["part"], kind["both"]):
+			_sort_face(faces, face, true)
+		var radius: float = vec3(kind["part"].get("size")).y * 0.5
+		var box := AABB(kind["centers"][0], Vector3.ZERO)
+		for center in kind["centers"]:
+			box = box.expand(center)
+		out["wheels"].append({"mesh": _mesh(faces.values()[0], true), "material": faces.keys()[0], "centers": kind["centers"],
+				"radius": radius, "box": box.grow(radius * 1.5), "to": detail})
+	return out
+
+
+func _drawn(mesh: Mesh, material_used: Material, from: float, to: float, brakes := false) -> Dictionary:
+	return {"mesh": mesh, "material": material_used, "from": from, "to": to, "brakes": brakes}
+
+
+## Wheels alike are drawn together, whatever parts they come from.
+func _add_wheels(kinds: Dictionary, part: Dictionary) -> void:
+	var centers := _wheel_centers(part)
+	var both := absf(centers[0].x) < 0.01
+	var kind := [part.get("size"), part.get("spokes"), part.get("color"), part.get("material"), both]
+	if not kinds.has(kind):
+		kinds[kind] = {"part": part, "both": both, "centers": []}
+	kinds[kind]["centers"].append_array(centers)
+
+
+func _wheel_centers(part: Dictionary) -> Array[Vector3]:
+	var center := vec3(part.get("offset", [0, 0, 0]))
+	if not part.get("mirror", false):
+		return [center]
+	return [Vector3(-absf(center.x), center.y, center.z), Vector3(absf(center.x), center.y, center.z)]
+
+
+func _sort_face(by_material: Dictionary, face: Array, skin: bool) -> void:
+	var used := material("white", "carpaint") if skin else material(face[2][0], face[2][1])
+	if not by_material.has(used):
+		by_material[used] = []
+	by_material[used].append(face)
+
+
+func _middle(points: PackedVector3Array) -> Vector3:
+	var sum := Vector3.ZERO
+	for p in points:
+		sum += p
+	return sum / points.size()
+
+
+## One mesh of faces. finished: with each point's color and finish in it (for the skin's
+## material). off: moved this far the way it looks, all of it together.
+func _mesh(faces: Array, finished: bool, off := 0.0) -> ArrayMesh:
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	var points := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var tints := PackedColorArray()
+	var finishes := PackedVector2Array()
+	var out := Vector3.ZERO
+	if off > 0.0:
+		for face in faces:
+			for normal: Vector3 in face[1]:
+				out += normal
+		out = out.normalized() * off
+	for face in faces:
+		var tint := color(face[2][0])
+		var finish := CarPaint.uv(face[2][1], face[2][0]) if finished else Vector2.ZERO
+		for k in range(1, face[0].size() - 1):
+			for i in [0, k, k + 1]:
+				points.append(face[0][i] + out)
+				normals.append(face[1][i])
+				if finished:
+					tints.append(tint)
+					finishes.append(finish)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	if finished:
+		arrays[Mesh.ARRAY_COLOR] = tints
+		arrays[Mesh.ARRAY_TEX_UV] = finishes
+	var tool := SurfaceTool.new()
+	tool.create_from_arrays(arrays)
+	tool.index()
+	return tool.commit()
+
+
+## The model's own "box" if it gives one, else the box round its parts.
+func _bounds(model: Dictionary, parts: Array) -> AABB:
+	if model.has("box"):
+		var from := vec3(model["box"][0])
+		return AABB(from, vec3(model["box"][1]) - from)
+	var out := AABB()
+	for i in parts.size():
+		var part: Dictionary = parts[i]
+		var type := String(part.get("type", "box"))
+		var at := ModelFaces.placement(part)
+		var box: AABB
+		if type in ["loft", "rounded"]:
+			var faces := ModelFaces.of_part(part)
+			box = AABB(faces[0][0][0], Vector3.ZERO)
+			for face in faces:
+				for p in face[0]:
+					box = box.expand(p)
+		else:
+			var size := vec3(part.get("size", [1, 1, 1]))
+			if type != "wheel":
+				at = at * Transform3D(Basis.from_scale(ModelFaces.unit_scale(type, size)), Vector3.ZERO)
+			box = at * (AABB(-size * 0.5, size) if type == "wheel" else unit_mesh(type).get_aabb())
+			if part.get("mirror", false):
+				box = box.merge(AABB(Vector3(-box.end.x, box.position.y, box.position.z), box.size))
+		out = box if i == 0 else out.merge(box)
+	return out
 
 
 var _unit_meshes: Dictionary = {}

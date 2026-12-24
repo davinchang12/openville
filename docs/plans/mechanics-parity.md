@@ -24,7 +24,7 @@ it is scored row by row in section 3:
 | 3 | Deep: comparable variety, driven by data, and other systems react to it. |
 
 **Parity is every row at 2 or more, and the ten core rows (marked ●) at 3.** Today the
-card reads 35 of 186.
+card reads 40 of 186.
 
 ## 2. What it does not mean
 
@@ -81,9 +81,9 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 
 | # | System | Benchmark | Openville today | Now | To 2 |
 |---|---|---|---|---|---|
-| 18 ● | How a crime is noticed | line of sight, view cones, civilians phone it in | officer within 35 m with line of sight, or anyone within 20 m; 4 crimes and a red-light ticket | 1 | M3 |
+| 18 ● | How a crime is noticed | line of sight, view cones, civilians phone it in | an officer's view cone (120° to 35 m on foot, 200° to 40 m from a patrol car (out of the windscreen and both side windows), shorter at night and in rain or fog) with line of sight, or anyone within 3 m of them: at once; a pedestrian within 20 m with line of sight gets clear, takes out a phone and has told the police after about 10 s, unless you stop them; 14 crimes as a table (`core/crimes.gd`: heat, from how far it is reported and heard), stealing a parked car, ramming, speeding or a red light before a patrol, and hit and run among them; what they tell is what they saw: shirt, on foot or in which vehicle, which way (3.1 to 3.3) | 3 | done |
 | 19 ● | What each star sends | cars, then helicopters and roadblocks at 3, tactical teams at 4 | 2 to 10 officers on foot and 2 patrol cars; officers hit back from three stars | 1 | M3 |
-| 20 ● | Search and escape | stars flash, cones on the radar, swap car or clothes, respray | 12 to 30 s out of sight; stars blink and officers show on the minimap; no cones, nothing to swap | 1 | M3 |
+| 20 ● | Search and escape | stars flash, cones on the radar, swap car or clothes, respray | out of every cone, officers search round where you were last seen, in a circle that grows 2 m a second from 10 m to 60 m, and give up after 12 to 30 s; stars blink; officers, their cones and the search circle on the minimap; they look for what was seen (shirt; on foot, or the vehicle's kind and colour), know you again after 0.5 to 2 s and only if you fit it; change shirt or vehicle out of their sight and a star goes; a car you took is reported after a minute (3.1, 3.2); no respray | 2 | 3.8 for 3 |
 | 21 | Busted and wasted | fees, ammo taken, car impounded | fine per star, hospital fee, clock moves on | 2 | M3 for 3 |
 | 22 | Places you may not be | base, airport, prison: stars on entry | none | 0 | M3 |
 
@@ -91,7 +91,7 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 
 | # | System | Benchmark | Openville today | Now | To 2 |
 |---|---|---|---|---|---|
-| 23 ● | Handling | mass, traction curve, drive bias, handbrake, gears | one scalar speed, grip only from wet roads | 1 | M4 |
+| 23 ● | Handling | mass, traction curve, drive bias, handbrake, gears | velocity as a vector (4.1a): grip per axle on a friction circle, weight on each axle, drive bias, a traction curve past the slip angle, the handbrake (Space, pad A, touch), understeer at speed, the wet road scaling every grip; skid marks. No gears; no mass between vehicles | 2 | 4.2 for 3 |
 | 24 | Damage | body flexes, parts fall off, tyres burst, tanks leak | health, smoke, fire, explosion, wreck towed, flooding; none of the four | 1 | M4 |
 | 25 | Getting in | carjack, locked cars, broken windows, alarms, drivers who fight | walk up and take it: at the door, the driver pulled out (R6a), who may lock up, hit back, or (an officer) come after you; parked cars locked, a window to break, alarms that officers hear (R6b) | 2 | M0 |
 | 26 | Land vehicles | 20 classes: cars, bikes, bicycles, trucks, buses | hatchback, taxi, scooter, police car, minibus | 1 | M4 |
@@ -106,8 +106,8 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | # | System | Benchmark | Openville today | Now | To 2 |
 |---|---|---|---|---|---|
 | 32 ● | Scale | about 75 km², a city of districts | 7.5 km² of land; the city is 3×3 blocks, 250 m across with its edge | 1 | M1 |
-| 33 | Map and route | waypoints, a route drawn on the radar | minimap and phone map with blips; no waypoint, no route | 1 | M1 |
-| 34 | Interiors | homes, about 19 shops, bars, cinemas | 6 one-room shops, a motel room | 1 | M5 |
+| 33 | Map and route | waypoints, a route drawn on the radar | a place marked on the phone's map, a job's or a fare's goal, and the way there drawn on both maps, by the lanes at the wheel and by the ways on foot (1.7) | 2 | done |
+| 34 | Interiors | homes, about 19 shops, bars, cinemas | 6 one-room shops, a motel room, your home, front rooms of homes you break into (R7b) | 1 | M5 |
 | 35 | Time and weather | 48-minute day, 9 weathers that change grip | 24-minute day, dates, 5 weathers, wet roads | 2 | 6.6 for 3 |
 | 36 ● | People on the street | talk, film you, phone the police, fight back, flee | 24 walkers who cross on red, flee, and one in four fights back | 1 | M6 |
 | 37 | Drivers | lights, lane changes, road rage, give way to sirens | lanes, lights, turn signals, honking; no lane changes | 1 | M6 |
@@ -152,7 +152,7 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | 61 | Menus and settings | pause, options, rebinding | none | 0 | M1 |
 | 62 | Radio and music | stations, a way to pick one, news that follows the story | none | 0 | M4 |
 
-**Total today: 35 of 186** (62 rows × 3). Zero in 32 rows, one in 25, two in 5.
+**Total today: 40 of 186** (62 rows × 3). Zero in 32 rows, one in 21, two in 8, three in 1.
 
 ### The ten core rows at 3
 
@@ -172,7 +172,8 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 ### Where Openville already goes past the benchmark
 
 Not scored, but worth keeping: fuel and gas stations, a calendar with opening hours,
-tickets for running a red light, a driving side per region, saves under 1 KB, play in a
+tickets for running a red light, homes you can break into (the benchmark's story mode
+has none), a driving side per region, saves under 1 KB, play in a
 browser and on a phone, and every item, vehicle and region as a JSON file anyone can
 add.
 
@@ -204,8 +205,8 @@ is what decides whether the shape is right. The number is the PR that builds it.
 | **Ways** (0.2a ✅ on foot, 0.2b ✅ to 0.2e ✅ on wheels) | how do I get from here to there, on foot or on wheels? | an officer going round water (left open by R4) | grid maths that only works on the 3×3 city |
 | **Actor** (0.3 ✅: on foot, the clerk, the driver) | what is this person doing, and what may they do next? | the driver R6 pulls out of a car, who then walks away | separate scripts for pedestrian, officer, clerk; a carjacked driver who is deleted with the car |
 | **Hit volumes** (2.1) | what did this ray or blow touch? | a pistol shot | distance checks against people with no body |
-| **Description** (3.2) | what do the police know about who they are after? | losing a star by changing shirt unseen | police who always know where you are once seen |
-| **Handling** (4.1) | which way is this vehicle really moving? | the handbrake | one scalar speed along the nose |
+| **Description** (3.2 ✅) | what do the police know about who they are after? | losing a star by changing shirt unseen | police who always know where you are once seen |
+| **Handling** (4.1a ✅) | which way is this vehicle really moving? | the handbrake | one scalar speed along the nose |
 | **Objective** (5.1) | what must happen next, and what ends it? | today's delivery job and taxi fare, moved onto it | two hand-written job scripts |
 | **Scenario** (6.1) | what would someone be doing here at this hour? | a bench, a queue, a bus stop | walkers who only walk |
 
@@ -305,7 +306,14 @@ thing that needs it, not as a milestone of its own.
     never comes down on a car, and a room behind it with a bed (sleep, which saves) and a
     wardrobe (every shirt you have bought). While you sleep, the cars you took and left
     in the street go back to their owners; the one in your garage is yours.
-  - R7b `feat(buildings): break-ins`: other homes are locked; you break in (a crime).
+  - R7b ✅ `feat(buildings): break-ins`: in five blocks of Bayport a shophouse is someone
+    else's home, with a front door, a window and a front room. The door is locked: you
+    force it, which takes three seconds at the door (got into the way a car is) and is a
+    crime for anyone who sees it. When it gives it swings in; a house with a burglar
+    alarm (the region's share, half, chosen by where it stands and not by the dice: four
+    of Bayport's five) sets it off, its lamp blinking over the door, and officers within
+    50 m hear it. On the sideboard inside there is cash; what you
+    take stays gone in the save, and a forced door is mended overnight.
 - R8 `feat(world): street life`: more building variety and street props.
 
 Loop test: hit a pedestrian, lose the officer who saw it by crossing a river he has
@@ -319,16 +327,22 @@ to go round, pull a driver out of a car.
   buttons mean what the moment offers; on touch they change their icons.
 - 1.3 `feat(save): slots, versions and autosave`: stable keys in place of spawn
   indices, a migration per version, several slots, the wanted level saved.
-- 1.4 `perf(people): a person is one draw`: a person is about fourteen meshes today;
-  merged or instanced, so that more people fit the budget in section 8.
+- 1.4 ✅ `feat(people): a person is one draw`: a person was fifteen or so meshes on
+  pivots; now one skin over a skeleton (`core/body_mesh.gd`), painted in their own
+  colours by one shader, with 2,100 to 2,500 triangles close by and about 450 far off.
+  Women and men, slight and heavy, in what they were given to wear, always the same
+  for the same person. They walk, run, stand and change pose as people do: planted
+  feet do not slide, and how a body moves is looked up in tables worked out once
+  (`core/body_motion.gd`).
 - 1.5 ◆ `feat(city): districts`: the city is built and streamed block by block like
   terrain tiles, and Bayport grows from 3×3 to 12×12 blocks (720 m across with its
   edge) in named districts with their own buildings. Grown in steps (decision 5).
 - 1.6 `feat(world): population by place and hour`: how many people and cars, and
   which, from a table per district and two-hour slot and per quality tier; they appear
   ahead of you and retire behind.
-- 1.7 `feat(map): a waypoint and a route`: mark a place on the phone's map; the route
-  is drawn on the minimap from the graphs of 0.2a and 0.2b to 0.2e.
+- 1.7 ✅ `feat(map): a waypoint and a route`: mark a place on the phone's map; the route
+  is drawn on the minimap from the graphs of 0.2a and 0.2b to 0.2e. Jobs and fares draw
+  theirs. The mark is in the save. (Tested in `tests/parts/route.gd`.)
 
 Loop test: walk from the harbour to a town on the route the map draws, at night and at
 noon, and count who you meet.
@@ -365,14 +379,30 @@ Loop test: buy a pistol, be shot at from cover, shoot out a tyre.
 The benchmark's signature is police who work by line of sight and a hide-and-seek
 phase. This milestone takes rows 18 to 20 to 3.
 
-- 3.1 `feat(police): cones and the search`: officers have a view cone drawn on the
-  minimap; out of sight, the search runs around a marker where you were last seen.
-- 3.2 `feat(police): a description, not a homing signal`: the police look for what
-  was seen (your shirt, your vehicle and its colour). Change either unseen and the
-  search loses a star.
-- 3.3 `feat(crime): crimes as data`: heat, who can report it and how; adds stealing a
-  parked car, damage, shoplifting, trespass, speeding past a patrol, gunfire. A
-  civilian phones it in after a delay you can interrupt.
+- 3.1 ✅ `feat(police): cones and the search`: officers see by a cone (`Wanted.SIGHT`:
+  half-angle and reach for an officer on foot and for a patrol car's crew; night and
+  `Weather.sight()` shorten the reach), plus anyone within 3 m whichever way they face.
+  The same rule decides whether an officer saw a crime. Out of every cone the police
+  know only where you were last seen: officers on foot go there, then from spot to spot
+  in a circle round it that grows the longer you stay unseen (`search_radius`), turning
+  to look round at each; patrol cars search round it as before. The minimap draws each
+  officer's cone, and out of sight the circle and a marker at its centre.
+- 3.2 ✅ `feat(police): a description, not a homing signal`: the police look for what
+  was seen (`core/description.gd`: your shirt, on foot or in which vehicle, its
+  colour), put together from what each witness told and brought up to date while an
+  officer has you in view. An officer who sees you again has to make sure (0.5 s beside
+  you, 2 s at the end of their sight, twice that when only half of it fits). Told of a
+  car they pass over people on foot more than 40 m from it, and the other way round.
+  Change shirt or vehicle out of their sight and after 5 s a star goes; do it in front
+  of them and they know the new one. A car you took is reported stolen after a minute
+  and then known to every officer. The radio says what they know.
+- 3.3 ✅ `feat(crime): crimes as data`: `core/crimes.gd` says for each crime its heat,
+  from how far a bystander reports it and an officer hears it. New: stealing a parked
+  car, ramming cars and street furniture, speeding and running a red light in front of
+  an officer, hit and run. The nearest two who saw it get clear (4 s), then phone (6 s);
+  come near and they run on and phone from further off, knock them down and they tell
+  nobody. Shoplifting, trespass and gunfire are a line each once there are goods on
+  shelves (5.x), zones (3.9) and guns (M2).
 - 3.4 `feat(police): roadblocks`: more cars at two stars; at three, cars parked across
   the road ahead of you and spike strips (flat tyres from 2.11).
 - 3.5 `feat(police): an eye in the sky`: at three stars a helicopter circles where you
@@ -395,6 +425,17 @@ Loop test: three stars downtown, a roadblock run, a car swap in an alley, clear.
 - 4.1 ◆ `feat(vehicles): handling`: velocity as a vector with grip per axle; mass,
   drive bias, a traction curve, the handbrake, slides on wet roads; a handling block
   in the vehicle's JSON. Every existing test about speed must still hold.
+  - 4.1a ✅ `feat(vehicles): handling`: a vehicle on wheels keeps its speed along the
+    nose and now also its slip sideways (`core/vehicle_handling.gd`). Each axle carries
+    its share of the weight and has a grip it shares between pushing and holding (a
+    friction circle, with traction control, anti-lock brakes and stability control as a
+    new car has them): the front decides how sharp it turns at speed (it runs wide past
+    that), the rear whether the tail follows. The handbrake locks the rear: the back
+    steps out, the car pivots on its front wheels and leaves rubber on the road, and the
+    slide is yours to catch. A wet road scales every grip. Straight-line speed is as it
+    was, to the hundredth.
+  - 4.1b: gears and the engine's note through them; mass, so that a bus pushes a
+    scooter aside; the yaw of a car with inertia of its own.
 - 4.2 `feat(vehicles): classes as data`: sedan, sports, SUV, pickup, van, truck, bus,
   with a traffic mix per district.
 - 4.3 `feat(vehicles): two wheels`: motorbike and bicycle; lean, wheelie, pedalling
@@ -562,17 +603,21 @@ these, measured alone.
 
 | | Today | Budget at parity |
 |---|---|---|
-| People awake around you | 24 in the city on every tier, 10 to 12 of them awake where the game starts | 60 on High; on Low 20 until a person is one draw (1.4), then 30 |
-| Vehicles moving around you | 22 | 40 on High, 20 on Low |
+| People awake around you | 24 in the city (40 to 85 % of them out on the three lowest steps), 10 to 12 of them awake where the game starts; each is one draw (1.4), and one more in each shadow map they are in | 60 on High, 30 on Low |
+| Vehicles moving around you | 22 (40 to 85 % on the three lowest steps) | 40 on High, 20 on Low |
 | Draw calls, the fixed street shots | 1,515 and 2,009 | at most 2,500 |
+| The same on a browser's step, `street` and `street_corner` of `tests/look.gd` | 342 and 1,003 calls, 0.22 and 0.44 million triangles | at most 1,200 calls and 0.5 million triangles |
 | Player's own physics step | about 60 µs on foot | at most 250 µs |
 | A driven car's physics step | about 110 µs | at most 400 µs |
 | Everyone's thinking, per frame (traffic, people, you) | 0.65 ms, with 22 vehicles and 11 people awake | at most 2.0 ms with 40 and 60 |
-| The web build's download | not measured | measured in 1.1, budgeted before radio (4.8) and models (A1) add to it |
+| The web build's first download, compressed | 11.0 MB: engine 10.1, the game 0.9, its script 0.07 (40.8 MB unpacked) | at most 14 MB before you can play; radio (4.8) and models (A1) are fetched after that |
 | Save file | under 1 KB | under 50 KB |
 
-One of these is an honest blank: nobody has yet weighed the web build. The first PR
-that touches it fills it in.
+How much is drawn, and how many are out, follows the device: the steps are the table at
+the top of `core/quality.gd`, and the game moves along it by how long its frames take. The
+web build is weighed by every run of `Web build` (`tools/weigh_web.py`), as it is and
+compressed as a server sends it. The engine is 92 % of it and comes ready made, so what
+is ours to keep small is the game's own part. After the first visit nothing is fetched.
 
 **How the times are taken.** In the game in its window, on the machine it is built on
 (newer and faster than the MacBook Air M1), alone, with a fixed piece of work, the
@@ -648,7 +693,7 @@ The work does not wait on these, but each can be overturned before the PR named.
 - The scorecard in section 3 is edited by the PR that moves a row, with the test that
   justifies the new score.
 - A milestone is done when its loop test passes in CI and every row it names reads 2.
-- The total is the one number: 35 of 186 today (32 when this plan was written). Every row at 2 is 124, and the ten
+- The total is the one number: 40 of 186 today (32 when this plan was written). Every row at 2 is 124, and the ten
   core rows at 3 make parity 134 or more.
 
 ## References

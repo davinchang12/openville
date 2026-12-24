@@ -10,7 +10,8 @@ extends Node3D
 ## the street to a neighbouring block at a zebra crossing, waiting until the cars on that
 ## road have a red light. An officer walks a beat the same way; while the player is
 ## wanted, chases: straight at them across open ground, or along the streets when a
-## building is in the way. Close enough for long enough, they make the arrest; from
+## building is in the way; while no officer sees them, round where they were last seen,
+## spot by spot. Close enough for long enough, they make the arrest; from
 ## three stars they get rough first. Backup officers (spawned out of sight) go home
 ## once the chase is over; so does the driver of a car the player takes, once nobody
 ## can see them (`backup`: not from here). A clerk has a place of their own (`post`), behind a shop's
@@ -20,6 +21,7 @@ extends Node3D
 const Humanoid := preload("res://core/humanoid.gd")
 const CityBuilder := preload("res://core/city_builder.gd")
 const Injury := preload("res://core/injury.gd")
+const Crimes := preload("res://core/crimes.gd")
 const PierBuilder := preload("res://core/pier_builder.gd")
 
 ## What each role is. "may": for each thing someone of that role can be doing, what
@@ -32,9 +34,10 @@ const ROLES := {
 	&"pedestrian": {
 		"health": 100.0,
 		"may": {
-			"walk": ["flee", "fight", "down", "thrown"],
-			"flee": ["walk", "flee", "fight", "down", "thrown"],
+			"walk": ["flee", "fight", "call", "down", "thrown"],
+			"flee": ["walk", "flee", "fight", "call", "down", "thrown"],
 			"fight": ["walk", "flee", "fight", "down", "thrown"],
+			"call": ["walk", "flee", "fight", "down", "thrown"],
 			"down": ["walk"],
 			"thrown": ["walk", "down"],
 		},
@@ -58,9 +61,10 @@ const ROLES := {
 		"notices": 7.0,
 		"look": {"shirt": "teal_dark", "pants": "dark"},
 		"may": {
-			"walk": ["stand", "flee", "down", "thrown"],
+			"walk": ["stand", "flee", "call", "down", "thrown"],
 			"stand": ["flee", "down", "thrown"],
-			"flee": ["walk", "flee", "down", "thrown"],
+			"flee": ["walk", "flee", "call", "down", "thrown"],
+			"call": ["walk", "flee", "down", "thrown"],
 			"down": ["walk"],
 			"thrown": ["walk", "down"],
 		},
@@ -103,7 +107,7 @@ var _door_along := 0.0
 
 ## Fights: walk -> flee (runs along its own sidewalk), fight (only "fighter"s hit back),
 ## down (knocked out for a while, then gets up), thrown (run into: in the air, then lying
-## where they land, then up and away, or down).
+## where they land, then up and away, or down), call (on the phone to the police).
 var health := 100.0
 var state := "walk"
 var fighter := false
@@ -125,6 +129,16 @@ var _airborne := false
 var _tipped := 0.0
 var _face_down := false
 var _hit_from := Vector3.ZERO
+
+## What they saw you do and have yet to tell the police: the incidents of core/wanted.gd.
+## They get clear of it first (`flee`), then stand and phone, which takes a while. With you
+## too near they run on and phone from further off; knocked down, they tell nobody.
+var reports: Array[Dictionary] = []
+const CLEAR_SECONDS := 4.0
+const CALL_SECONDS := 6.0
+const CALL_ROOM := 8.0
+## You hear what they shout into the phone from this near (m): further than they get.
+const CALL_HEARD := 45.0
 
 ## A chase on foot.
 const CHASE_SPEED := 6.0  # slower than a running player, faster than a walking one
@@ -160,6 +174,24 @@ var _asked_the_ways := false
 ## The frame of their last step of a chase.
 var _chased_frame := -1
 var _wanted: Node
+## The search, while nobody sees the player: the last-seen point it is round (INF: none
+## yet), the spot this officer is heading for, how long they still give it, and how many
+## spots they have picked round this point.
+var _search_at := Vector3.INF
+var _search_spot := Vector3.ZERO
+var _search_left := 0.0
+var _search_picks := 0
+## Seconds an officer gives the last-seen point itself, and each spot after it, before
+## trying another (water or a wall may keep them from it).
+const SEARCH_FIRST := 30.0
+const SEARCH_EACH := 8.0
+## Near enough to a spot (m) to have looked there; and how many spots are tried for one
+## that can be walked to.
+const SEARCH_LOOKED := 1.5
+const SEARCH_TRIES := 4
+## Seconds spent looking round a spot once there, turning this fast (rad/s).
+const SEARCH_PAUSE := 1.5
+const LOOK_ROUND := 2.0
 ## Back on their feet outside the city, until they have walked back into it. (Asked
 ## when they start walking, not every frame: nobody walks out of town.)
 var _abroad := false
@@ -319,6 +351,10 @@ func may(next: String) -> bool:
 func go(next: String) -> bool:
 	if not _may[state].has(next):
 		return false
+	if state == "call" or next == "call":
+		_body.phoning = next == "call"
+	if next == "down" or next == "thrown":
+		reports.clear()
 	state = next
 	return true
 
@@ -463,7 +499,7 @@ func struck(velocity: Vector3, _by: Node) -> void:
 ## Touched by something too slow to hurt: out of its way. (Whoever may not run stays:
 ## an officer doesn't step aside for a car.)
 func _nudged() -> void:
-	if state == "walk":
+	if state == "walk" or state == "call":
 		flee(_hit_from)
 
 
@@ -533,7 +569,7 @@ func flee(danger: Vector3) -> void:
 		return
 	_state_time = FLEE_SECONDS
 	var ahead := _ring[_index]
-	var behind := _ring[wrapi(_index - direction * 2, 0, 4)]
+	var behind := _ring[wrapi(_index - direction, 0, 4)]
 	if ahead.distance_to(danger) < behind.distance_to(danger):
 		direction = -direction
 		_index = wrapi(_index + direction, 0, 4)
@@ -542,10 +578,41 @@ func flee(danger: Vector3) -> void:
 
 
 ## Trouble nearby: away from it. (Officers don't run from trouble; the wanted level
-## sends them towards it.)
-func _on_crime(_kind: String, where: Vector3, by: Node) -> void:
-	if (state == "walk" or state == "stand") and by != self and global_position.distance_to(where) < notices:
+## sends them towards it. And nobody runs from what they would not phone in.)
+func _on_crime(kind: String, where: Vector3, by: Node) -> void:
+	if Crimes.TABLE[kind]["reported"] <= 0.0:
+		return
+	if (state == "walk" or state == "stand" or state == "call") and by != self and global_position.distance_to(where) < notices:
 		flee(where)
+
+
+## They saw it, and the police don't know yet (see core/wanted.gd).
+func witness(incident: Dictionary) -> void:
+	if _may.has("call"):
+		reports.append(incident)
+
+
+## Clear of it: on the phone. Not with you at their heels, nor in the middle of a road.
+func _phone_it_in() -> void:
+	if _threatened():
+		flee(_wanted.player_position())
+	elif (not is_crossing() or _wait_axis != "") and go("call"):
+		_state_time = CALL_SECONDS
+		if _flat(_wanted.player_position(), global_position) < CALL_HEARD:
+			GameState.say(Content.t("bystander"), Content.t("call_" + Crimes.TABLE[reports[-1]["kind"]]["words"]))
+
+
+func _threatened() -> bool:
+	return _flat(_wanted.player_position(), global_position) < CALL_ROOM
+
+
+## Nothing (more) to tell the police: back to what they were about.
+func hang_up() -> void:
+	reports.clear()
+	if state == "call":
+		go("walk")
+		if posted():
+			_turn_home()
 
 
 ## Fight states. Returns true when the normal walk shouldn't run this frame.
@@ -589,10 +656,24 @@ func _brawl(delta: float) -> bool:
 					GameState.hurt(10.0)
 			return true
 		"flee":
+			if not reports.is_empty() and _state_time <= FLEE_SECONDS - CLEAR_SECONDS:
+				_phone_it_in()
+				return state == "call"
 			if _state_time <= 0.0:
 				go("walk")
 				if posted():
 					_turn_home()
+		"call":
+			if _threatened():
+				flee(_wanted.player_position())
+				return false
+			_face(Vector3(1, 0, 1) * (reports[-1]["where"] - global_position))
+			_body.animate(0.0, delta)
+			if _state_time <= 0.0:
+				for incident in reports:
+					_wanted.learn(incident)
+				hang_up()
+			return true
 	return false
 
 
@@ -700,6 +781,8 @@ func _process(delta: float) -> void:
 			_out_of_sight(camera)
 	if not visible:
 		return
+	if state == "walk" and not reports.is_empty():
+		_phone_it_in()
 	if state != "walk" and _brawl(delta):
 		return
 
@@ -799,7 +882,7 @@ func _out_of_town() -> bool:
 
 func _chase(delta: float) -> void:
 	var player: Node3D = _wanted.world.player
-	var goal: Vector3 = _wanted.target()
+	var goal: Vector3 = _wanted.target() if _wanted.seen else _search_spot_now(delta)
 	# A new plan when there is none, when this one is old, or when they have moved on
 	# from where it was heading. A way round takes thought, so it is kept longer than
 	# "straight at them", and only so many officers think in one frame.
@@ -834,8 +917,11 @@ func _chase(delta: float) -> void:
 		if _route.size() > 1:
 			_route.pop_front()
 		else:
-			# At the last place they were seen: look around. (The plan is kept, so
-			# standing here does not ask for a new one every frame.)
+			# At the last place they were seen, or a spot of the search: look around,
+			# turning where they stand (what they see is what they face). (The plan is
+			# kept, so standing here does not ask for a new one every frame.)
+			if not _wanted.seen:
+				rotate_y(LOOK_ROUND * delta)
 			_body.animate(0.0, delta)
 		return
 	var step := minf(CHASE_SPEED * delta, to_next.length())
@@ -847,6 +933,39 @@ func _chase(delta: float) -> void:
 		return
 	position = Vector3(next.x, y, next.z)
 	_body.animate(CHASE_SPEED, delta)
+
+
+## Where to look while nobody sees the player: first where they were last seen, then one
+## spot after another somewhere in the search's circle round it (Wanted.search_radius,
+## which grows), each picked when this officer has looked at the last or given up on it.
+## A spot is drawn from where the officer stands and how many they have picked, so each
+## officer goes their own way and a run is the same every time.
+func _search_spot_now(delta: float) -> Vector3:
+	var at: Vector3 = _wanted.last_seen
+	if at != _search_at:
+		_search_at = at
+		_search_spot = at
+		_search_left = SEARCH_FIRST
+		_search_picks = 0
+		return at
+	_search_left -= delta
+	if _flat(global_position, _search_spot) < SEARCH_LOOKED:
+		_search_left = minf(_search_left, SEARCH_PAUSE)  # a look round, then on
+	if _search_left <= 0.0:
+		# (A spot inside a building, or across water, is no place to look: one that can be
+		# walked to straight from the last-seen point, or that point again.)
+		_search_spot = at
+		for attempt in SEARCH_TRIES:
+			_search_picks += 1
+			var dice := hash([global_position.snapped(Vector3.ONE * 0.5), _search_picks])
+			var turn := float(dice % 3600) / 3600.0 * TAU
+			var out: float = _wanted.search_radius() * sqrt(float((dice / 3600) % 1000) / 1000.0)
+			var spot := at + Vector3(cos(turn), 0.0, sin(turn)) * out
+			if _can_go(at, spot):
+				_search_spot = spot
+				break
+		_search_left = SEARCH_EACH
+	return _search_spot
 
 
 ## Close to the player: hold on until the arrest; from three stars, throw punches too.

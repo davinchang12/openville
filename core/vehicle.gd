@@ -4,7 +4,10 @@ const VehicleDamage := preload("res://core/vehicle_damage.gd")
 const VehicleSuspension := preload("res://core/vehicle_suspension.gd")
 const VehicleStrike := preload("res://core/vehicle_strike.gd")
 const VehicleSecurity := preload("res://core/vehicle_security.gd")
+const VehicleHandling := preload("res://core/vehicle_handling.gd")
+const SkidMarks := preload("res://core/skid_marks.gd")
 const Injury := preload("res://core/injury.gd")
+const Crimes := preload("res://core/crimes.gd")
 
 ## Crashes: an impact (speed into whatever was hit) above this does damage.
 ## How long it takes to open a door and get in (a scooter or a boat has none).
@@ -13,7 +16,8 @@ const CRASH_FROM := 2.5
 const CRASH_DAMAGE := 5.0       # health lost per m/s above CRASH_FROM (divided by "toughness")
 const HURT_DRIVER_FROM := 12.0  # m/s: hard enough to hurt whoever drives
 ## Arcade vehicle driven by values from its JSON definition:
-## max_speed (m/s), acceleration, braking, steering. Models face -Z.
+## max_speed (m/s), acceleration, braking, steering, and how it holds the road
+## ("handling", see core/vehicle_handling.gd). Models face -Z.
 
 const GRAVITY := 20.0
 ## Boats need at least this much water (m below sea level) under the bow.
@@ -22,6 +26,9 @@ const SHALLOW := 0.6
 var vehicle_id := ""
 var def: Dictionary = {}
 var key := ""
+## The color of its bodywork, one of its definition's "paints" ("": as it is drawn). Its
+## key's, unless it was given one before `setup`.
+var paint := ""
 var driver: Node = null
 var speed := 0.0
 var _engine: AudioStreamPlayer3D
@@ -31,6 +38,19 @@ var _model: Node3D
 ## Land vehicles ride on their wheels (VehicleSuspension): the wheels find the ground, the
 ## body follows them, and the collision box hangs above the road, tilted like the model.
 var suspension: RefCounted
+## Land vehicles: which way they really move (core/vehicle_handling.gd): `speed` is along
+## the nose, `handling.slip` sideways.
+var handling: RefCounted
+## `speed` and the heading as this vehicle's own step left them. Changed in between, the
+## vehicle was put somewhere by hand (towed, a test, a save), and its slide is forgotten.
+var _speed_seen := 0.0
+var _yaw_seen := 0.0
+## The rear wheels (indices into suspension.wheels), and where each last touched the road
+## while sliding (empty when not sliding): the skid marks run from there.
+var _rear_wheels: Array[int] = []
+var _skid_from: Array[Vector3] = []
+## Locked by the handbrake, the rear tyres leave rubber from this speed (m/s).
+const SKID_FROM := 2.0
 ## Wheels on the ground (or, failing that, the belly). Boats: never.
 var on_ground := false
 ## Standing on its wheels, on the world itself. On its belly it may be lying on something
@@ -132,12 +152,14 @@ func setup(p_vehicle_id: String, p_def: Dictionary, p_key: String) -> void:
 	fuel = fuel_capacity
 	if water:
 		floor_snap_length = 0.0
-	var model := Content.build_model(def.get("model", {}))
+	if paint == "":
+		paint = Content.paint_for(def, key)
+	var model := Content.build_model(def.get("model", {}), paint)
 	add_child(model)
 	_model = model
 	if not water:
 		lights = VehicleLights.new()
-		lights.setup(model, def)
+		lights.setup(model)
 		model.add_child(lights)
 	damage = VehicleDamage.new()
 	damage.setup(self, model)
@@ -150,7 +172,12 @@ func setup(p_vehicle_id: String, p_def: Dictionary, p_key: String) -> void:
 	_reach_radius = VehicleStrike.radius(_reach)
 	if not water:
 		suspension = VehicleSuspension.new()
-		suspension.setup(model, def)
+		suspension.setup(model)
+		handling = VehicleHandling.new()
+		handling.setup(def)
+		for i in suspension.wheels.size():
+			if suspension.wheels[i]["rest"].z > 0.0:
+				_rear_wheels.append(i)  # (models face -Z: the rear is +Z)
 		bounds = VehicleSuspension.body_box(bounds)
 		wade_depth = float(def.get("wade_depth", suspension.wheel_top if suspension.wheel_top > 0.0 else wade_depth))
 	var shape := BoxShape3D.new()
@@ -348,7 +375,7 @@ func _tilt_box(pitch: float, roll: float) -> void:
 ## Parked where it came to rest: no physics work until someone drives it or moves it.
 ## Moved by hand (towed home, put somewhere), it wakes up and finds the ground again.
 func _at_rest() -> bool:
-	_resting = _resting and driver == null and is_zero_approx(speed) and global_transform == _resting_at
+	_resting = _resting and driver == null and is_zero_approx(speed) and _slip() == 0.0 and global_transform == _resting_at
 	return _resting
 
 
@@ -356,7 +383,7 @@ func _at_rest() -> bool:
 ## more. Decided here, not from what was true a frame ago: the vehicle may be moved between
 ## frames, and "was on the ground" says nothing about where it is now.
 func _settle() -> void:
-	if driver != null or not is_zero_approx(speed) or not _on_wheels or absf(velocity.y) > 0.01 or not suspension.settled():
+	if driver != null or not is_zero_approx(speed) or _slip() != 0.0 or not _on_wheels or absf(velocity.y) > 0.01 or not suspension.settled():
 		return
 	suspension.rest(global_position.y)
 	_resting = true
@@ -413,6 +440,8 @@ func _tow_wreck(delta: float) -> void:
 	speed = 0.0
 	velocity = Vector3.ZERO
 	_lift = 0.0  # (or it lands at home with the speed of whatever fall it was in)
+	if handling:
+		handling.reset()
 	fuel = fuel_capacity
 	repair()
 	security.set_window(false)  # (a new car: whole, and locked as it was; not so at a pump)
@@ -457,7 +486,16 @@ func entry_seconds() -> float:
 	return (0.0 if def.get("rider_visible", false) else DOOR_SECONDS) + _break_in
 
 
+## A car people lock, standing where its owner left it.
+func parked_by_owner() -> bool:
+	return def.has("security") and not key.begins_with("taken:") and global_position.distance_to(home.origin) < 2.0
+
+
+## Getting into someone's parked car is a theft. (With its window broken for it, that was
+## the crime.)
 func got_in(player: Node) -> void:
+	if _break_in == 0.0 and parked_by_owner():
+		GameState.report_crime("car_theft", global_position, player)
 	player.enter_vehicle(self)
 
 
@@ -476,19 +514,41 @@ func _rescue_if_fallen() -> bool:
 	velocity = Vector3.ZERO
 	speed = 0.0
 	_lift = 0.0  # (or it lands with the speed of the fall it was saved from)
+	if handling:
+		handling.reset()  # (or it lands sliding the way it fell)
 	return true
 
 
+## How fast it goes sideways (m/s, + to its right); boats: 0.
+func _slip() -> float:
+	return handling.slip if handling else 0.0
+
+
+## The handbrake: held by whoever drives (a land vehicle's rear wheels lock).
+func handbraking() -> bool:
+	return handling != null and handling.handbrake
+
+
 func _physics_process(delta: float) -> void:
+	if handling and (speed != _speed_seen or rotation.y != _yaw_seen):
+		handling.reset()
+	_step(delta)
+	_speed_seen = speed
+	_yaw_seen = rotation.y
+
+
+func _step(delta: float) -> void:
 	if _rescue_if_fallen():
 		return
 	var max_speed := float(def.get("max_speed", 15.0))
 	var acceleration := float(def.get("acceleration", 6.0))
-	var braking := float(def.get("braking", 12.0)) * _road_grip()
+	var road := _road_grip()
+	var braking := float(def.get("braking", 12.0)) * road
 	var steering := float(def.get("steering", 2.0))
 
 	var throttle := 0.0
 	var turn := 0.0
+	var pulling := false
 	# Where it stood before this step, turn included: the tail of a turning car swings.
 	var was_at := global_transform
 	_crash_cool -= delta
@@ -504,11 +564,21 @@ func _physics_process(delta: float) -> void:
 	elif driver:
 		throttle = Input.get_axis("move_back", "move_forward")
 		turn = Input.get_axis("move_right", "move_left")
+		pulling = Input.is_action_pressed("handbrake")
+	if handling:
+		handling.handbrake = pulling
+	var was_going := absf(speed)
 
 	if fuel_capacity > 0.0 and fuel <= 0.0:
 		throttle = minf(throttle, 0.0) if speed > 0.5 else 0.0  # out of fuel: brakes still work
+	if pulling and not water:
+		# The rear wheels lock: they drag, and if they drive they no longer push.
+		speed = move_toward(speed, 0.0, handling.handbrake_drag(road) * delta)
+		throttle = minf(throttle, 0.0) if handling.drive_rear >= 0.5 else throttle
 	if throttle > 0.0:
-		speed = move_toward(speed, max_speed * throttle, acceleration * delta)
+		# (No more than the driven tyres can put down: on a wet road they would spin first.)
+		var pull_most: float = handling.most_pull(acceleration, road) if handling else acceleration
+		speed = move_toward(speed, max_speed * throttle, pull_most * delta)
 	elif throttle < 0.0:
 		if speed > 0.5:
 			speed = move_toward(speed, 0.0, braking * delta)
@@ -528,8 +598,17 @@ func _physics_process(delta: float) -> void:
 		lights.beam = driver != null
 
 	# Steering only bites when moving, and flips when reversing (like a real car).
-	var grip := clampf(absf(speed) / 4.0, 0.0, 1.0) * _road_grip()
-	rotation.y += turn * steering * grip * signf(speed) * delta
+	var asked := turn * steering * clampf(absf(speed) / 4.0, 0.0, 1.0) * signf(speed)
+	if handling == null:
+		rotation.y += asked * road * delta  # a boat: the water gives as the road does
+	else:
+		# Land: the tyres decide (core/vehicle_handling.gd). In the air nothing steers.
+		var pull := (absf(speed) - was_going) / delta
+		var yaw: float = handling.yaw_rate(asked, speed, road, pull) if on_ground else 0.0
+		rotation.y += yaw * delta
+		speed = handling.step(speed, yaw, road, pull, on_ground, delta)
+		if sunk:
+			handling.slip *= exp(-SINK_DRAG * delta)
 
 	if fuel_capacity > 0.0 and driver:
 		fuel = maxf(0.0, fuel - absf(speed) * delta / 1000.0 * float(def.get("fuel_per_km", 2.0)) * (0.4 + 0.6 * absf(throttle)))
@@ -540,15 +619,40 @@ func _physics_process(delta: float) -> void:
 		return
 	if _at_rest():
 		return  # Parked: skip physics work entirely.
-	velocity.x = forward.x * speed
-	velocity.z = forward.z * speed
+	var right := global_transform.basis.x
+	var aside := _slip()
+	velocity.x = forward.x * speed + right.x * aside
+	velocity.z = forward.z * speed + right.z * aside
 	_ride(delta)
 	var before := velocity
 	move_and_slide()
+	if aside != 0.0 and get_slide_collision_count() > 0:
+		# Slid into something: what it let through sideways is what is left.
+		var through := velocity.dot(right)
+		if absf(through) < absf(aside):
+			handling.slip = through
 	suspension.animate(global_position.y, delta)
+	_skid()
 	_crashes(before)
 	_run_into(was_at, delta)
 	_settle()
+
+
+## Rubber on the road: the rear tyres leave a mark while they slide (a slide past their
+## grip, or locked by the handbrake at speed). Not sliding, this is one comparison.
+func _skid() -> void:
+	var scrubbing: bool = on_ground and (handling.sliding or (handling.handbrake and absf(speed) > SKID_FROM))
+	if not scrubbing:
+		_skid_from.clear()
+		return
+	var marks: Node = SkidMarks.of(get_tree())
+	for k in _rear_wheels.size():
+		var at: Vector3 = suspension.contact_point(_rear_wheels[k])
+		if k < _skid_from.size():
+			marks.lay(_skid_from[k], at, 0.2)
+			_skid_from[k] = at
+		else:
+			_skid_from.append(at)
 
 
 ## What we hit this frame, and how hard: the part of our velocity going into it.
@@ -567,6 +671,7 @@ func _crashes(before: Vector3) -> void:
 			if not knocked.has(collider):
 				knocked.append(collider)
 				collider.knock(before, c.get_position())
+				_ram(Vector2(before.x, before.z).length())
 				speed *= 0.9  # a bin or a sign barely slows a car down
 			continue
 		var impact := -Vector3(before.x, 0, before.z).dot(normal)
@@ -593,6 +698,8 @@ func _crash(hardest: float, hit: Object, before: Vector3) -> void:
 	take_damage(amount)
 	if hit and hit != self and hit.has_method("take_damage"):
 		hit.take_damage(amount * 0.8)
+	if hit is Node and (hit.is_in_group("vehicle") or hit.is_in_group("on_wheels")):
+		_ram(hardest)
 	Audio.play_at("sounds/crash.wav", global_position, clampf(-12.0 + hardest, -12.0, 6.0), randf_range(0.9, 1.1))
 	if driver:
 		var rig := get_tree().get_first_node_in_group("camera_rig")
@@ -602,6 +709,12 @@ func _crash(hardest: float, hit: Object, before: Vector3) -> void:
 			_jolt_rider(hardest, before)
 		elif hardest > HURT_DRIVER_FROM:
 			GameState.hurt((hardest - HURT_DRIVER_FROM) * 3.0)
+
+
+## Someone's car, or the street's bins and signs, driven into at `impact` m/s.
+func _ram(impact: float) -> void:
+	if driver and impact >= Crimes.RAM_FROM:
+		GameState.report_crime("damage", global_position, driver)
 
 
 ## A scooter's rider has nothing around them; a car's driver, and a boat's, has.

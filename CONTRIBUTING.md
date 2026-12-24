@@ -36,19 +36,20 @@ Thanks for helping build the city! Most contributions are **content**: plain JSO
 |---|---|
 | `id` | `<base or region>.<snake_case_name>`, unique |
 | `name` | Display name per language. `en` is required, others optional |
-| `model.parts` | Up to 16 primitives: `box`, `cylinder`, `cone`, `sphere`, `capsule` |
+| `model.parts` | Up to 16 parts: `box`, `rounded` (a box with its edges rounded, `radius` in meters), `cylinder`, `cone`, `sphere`, `capsule`, `prism`, and `loft` and `wheel` (see [Draw a car](#draw-a-car)) |
 | part `size` | Meters `[x, y, z]`. Cylinders/spheres/capsules use `x` as diameter, `y` as height |
 | part `offset` | Center of the part. The item's origin is on the ground, so a 1 m tall box sits at `y = 0.5` |
 | part `rot` | Rotation in degrees `[x, y, z]` |
+| part `mirror` | `true` draws the part a second time on the other side (`x` turned round): one door mirror makes two |
 | part `color` | A name from `content/palette.json` (no hex codes, which keeps the world consistent) |
-| part `material` | What the surface is made of: `paint`, `concrete`, `asphalt`, `glass`, `window` (glows at night), `light` (lamps), `metal`, `plastic`, `wood`, `foliage`, `cloth`, `skin`, `rubber`, `dark`, `sign`. Optional: guessed from the color name |
+| part `material` | What the surface is made of: `paint`, `lacquer`, `concrete`, `asphalt`, `glass`, `window` (glows at night), `light` (lamps), `metal`, `plastic`, `wood`, `foliage`, `cloth`, `skin`, `rubber`, `dark`, `sign`, `carpaint` (a vehicle's bodywork). Optional: guessed from the color name |
 | `tags` | Behaviours, see below |
 | `solid` | `true` if people and cars should bump into it |
 | `economy.price` | Price in dollars |
 | `license` | `CC-BY-4.0` or `CC0-1.0` |
 | `author` | Your name or GitHub handle |
 
-Models face **-Z** (the front of a vehicle or the customer side of a stall points to -Z). The engine renders materials in the semi-realistic style (grime, normal detail, reflections), so pick colors and materials, not textures.
+Models face **-Z** (the front of a vehicle or the customer side of a stall points to -Z). The engine renders materials in the semi-realistic style (grime, normal detail, reflections), so pick colors and materials, not textures. A part's `material` says what it is made of: `paint` (plaster), `lacquer` (shiny paint, what a part without a `material` gets), `concrete`, `asphalt`, `glass`, `window` (glass with a lit room behind it), `light`, `metal`, `plastic`, `wood`, `foliage`, `cloth`, `skin`, `rubber`, `dark`, `sign`.
 
 ### Tags (behaviours)
 
@@ -63,6 +64,7 @@ There are no inventory screens or on-screen button prompts. Whatever the player 
 | `dropoff` | Takes deliverables automatically when the player walks up carrying one | — |
 | `sleep` | A bed: E sleeps until that hour of the morning, which saves the game (sold by a vendor and also `pickable`, it is a room for the night: buying it is the sleep) | `effects.sleep_until` (hour) |
 | `wardrobe` | Puts on the next shirt the player owns (the blue they start in and every one they have worn). With only one shirt it does not glow | — |
+| `cash` | Money, pocketed on the spot (what is worth taking in someone else's home) | `cash.amount` (whole dollars) |
 
 Want a new behaviour (sit, push, repair, cook...)? Open an issue first. New tags need a small code change in `core/`.
 
@@ -70,7 +72,58 @@ Want a new behaviour (sit, push, repair, cook...)? Open an issue first. New tags
 
 Same idea, in `content/base/vehicles/` or `content/regions/<region>/vehicles/`, with `max_speed` (m/s), `acceleration`, `braking` and `steering`. Optional: `seat` (where the rider sits, `[x, y, z]`), `rider_visible` (`true` for scooters and bikes, `false` for cars; a rider in the open is hurt by a crash from 3 m/s and thrown off from 6 m/s, where a car's driver is hurt from 12 m/s), `engine_sound` and `horn_sound` (paths under `content/`, like `sounds/engine_car.wav`) and `engine_pitch`. `security` says what it takes to get into one parked in the street: `locked` (the share of them locked, 0 to 1), `alarm` (the share of the locked ones with an alarm) and `break_in_seconds` (breaking the window and reaching in for the lock, before the door). Which ones is chosen by where each is parked, not by the dice. Without it, nothing is ever locked.
 
-Wheels need no extra data: any `cylinder` part lying on its side (`"rot": [0, 0, 90]`) whose bottom touches the ground (y = 0) is a wheel. Each one follows the ground under it, and a part with the same `offset` (a hub) moves with it. Keep the rest of the body at least 25 cm off the ground, where the collision box starts.
+### Draw a car
+
+A car is a skin over cross-sections, with its windows and lamps painted on. Copy the nearest one in `content/base/vehicles/` and move the numbers. The hatchback is two lofts (body and cabin), four wheels, a dark box for the underside, and door mirrors.
+
+**`loft`** is the skin. It has no `size`:
+
+| Field | Means |
+|---|---|
+| `sections` | 2 to 16 cross-sections from front to back, each `[z, half_low, half_high, y_low, y_high]`: where it is, its half width at the bottom and at the top, its lowest and its highest point. A bonnet, a raked windscreen and a roof are only `y_high` going up and down. Put sections close together where the shape bends (a bumper), far apart where it does not |
+| `corner` | how round each cross-section is: 0.05 a rectangle, 1 an ellipse, 0.3 to 0.45 a car |
+| `points` | how many points go round it (16; 8 to 12 for something small) |
+| `arches` | wheel arches, `[z, y, radius]`: an opening in the lower edge round that point, dark inside |
+| `open` | `true` leaves out the underside, for a skin whose bottom nobody sees |
+| `marks` | up to 20 flat shapes painted on the skin, each cut into it, so they cost no draw call and never flicker |
+
+A **mark** has a `color`, a `material`, and:
+
+| Field | Means |
+|---|---|
+| `from` | where you look from: `front` and `back` (the shape is `[x, y]`), `side` (both sides), `left`, `right` (`[z, y]`), `top` (`[x, z]`) |
+| `shape` | the points round it, with no hollow corners. Two points are the corners of a rectangle (a door's edge is a rectangle 1.5 cm wide) |
+| `mirror` | `true` for a second one with `x` turned round (a pair of headlamps) |
+| `depth` | `[from, to]` along the way you look, to keep a lamp from running back along the body |
+| `role` | what the game does with it. `tail_lamp` brightens when braking, and is the rear signal and the reverse light. `head_lamp` is the front signal. `driver_window` is the window broken to get in: a vehicle that can be locked needs one |
+
+**`wheel`** is a tyre and its rim: `size` is `[width, diameter, diameter]`, `color` the rim's, `spokes` how many (0: a plain steel wheel). Give the one on the left and `mirror` it. Each wheel follows the ground under it, rolls, and steers if it is in front of the middle. A vehicle on land needs at least one.
+
+Give the bodywork the material `carpaint`. A model with `carpaint` in it is drawn as one mesh whatever its colors, so everything else on it has to be `plastic`, `metal`, `glass`, `rubber`, `dark`, `cloth`, `wood`, `paint` or `light`. `paints`, a list of palette colors next to `model`, is what the bodywork comes in: which car has which goes by the car, not by the dice. Witnesses and the police radio name a car by it, so every color in `paints` needs a word of its own in `content/ui/strings.json`, as `color_<name>`.
+
+`model.box` (`[[x, y, z], [x, y, z]]`, lowest corner and highest) is what the vehicle collides with. Without it that is the box round all of its parts, mirrors too. Keep the body at least 25 cm off the ground, where the collision box starts.
+
+Aim at 2,500 triangles or fewer. From afar a simpler mesh is made for you. `tests/parts/vehicles.gd` prints what each vehicle takes, and the pictures `studio_vehicles_front` and `studio_vehicles_back` that CI draws of a branch named `look/...` show them all.
+
+### How it drives
+
+How it holds the road is its `handling` (every field optional, with these defaults):
+
+```json
+"handling": {"weight_front": 0.5, "grip_front": 1.4, "grip_rear": 1.4, "drive_rear": 0,
+             "peak_slip": 8, "slide_grip": 0.7, "handbrake_grip": 0.25}
+```
+
+| Field | Means |
+|---|---|
+| `weight_front` | share of the weight on the front wheels (0.2 to 0.8): about 0.6 for a front-engined car, 0.4 for a scooter |
+| `grip_front`, `grip_rear` | what each axle's tyres hold, in g of the weight on them, on a dry road (0.3 to 3). The front sets how sharp the car turns at speed; give the rear a little more than the front and the car runs wide when pushed (safe), less and the tail comes round |
+| `drive_rear` | share of the drive at the rear wheels: 0 front-wheel drive, 1 rear-wheel drive. Power at the rear can push the tail out |
+| `peak_slip` | the slide angle (degrees) where the rear tyres give up and start to slide |
+| `slide_grip` | share of grip a sliding tyre keeps: lower, and a slide lasts longer |
+| `handbrake_grip` | share of the rear's grip left with the handbrake on: lower, and the back steps out further |
+
+Without the block a vehicle gets the defaults. Boats have none. `tools/validate_content.py` checks the ranges.
 
 The wheels also say how much water a vehicle takes: it wades, slower the deeper, until the water is over the top of its tallest wheel; deeper than that the engine floods and it sinks. Give `wade_depth` (m) to set that depth yourself, for a truck with a snorkel or a low sports car. Boats (`"water": true`) float.
 
@@ -95,15 +148,25 @@ Sounds live in `content/sounds/` as WAV files. The current ones are generated by
 | `water_tank_chance` | How many roofs have a water tank (0 to 1) |
 | `curb` | `"painted"` (black and white) or `"plain"` |
 | `service_drops` | Cables from each power pole to the shops (0 for tidy streets) |
+| `facades` | How shophouses look, listed as often as you want to see each: `"deco"` (rounded, banded, by the sea), `"arcade"` (arches, shutters, a tiled eave), `"loft"` (brick, tall windows, a cornice), `"modern"` (long windows and balconies) or `"ruko"` (grilles, hoods, a wide sign) |
+| `towers` | The same for tall buildings: `"balconies"`, `"piers"` or `"stepped"` |
+| `side_walls` | What shows where a building stands taller than its neighbour: `"windows"`, `"mural"`, `"creeper"` or `"bands"` |
+| `neon_colors` | `"#rrggbb"` colours of the neon on `deco` and `modern` fronts (leave it out for none) |
+| `street_trees`, `park_trees` | `"palm"` or `"shade"`, along the streets and in the parks (without `park_trees`, the same in both) |
+| `street_furniture` | What stands along the curb: `"bench"`, `"planter"`, `"hydrant"`, `"shelter"` |
+| `power_lines` | Poles with cables (`true`) or lamp columns (`false`) |
+| `trim_colors` | Palette names for ledges, courses and frames |
 | `wall_colors`, `awning_colors`, `sign_colors` | Palette names (`"stripe"` makes a striped awning) |
 | `shop_names` | Text on the shop signs |
 | `tower_chance` | How often a taller building fills the middle of a block |
 
 `world` (optional) puts the city on a generated island: `seed`, `size` (meters), `island_center` (`[x, z]`, the city is around `[80, 80]`), `island_radius`, `sea_level`, `mountain_height` and `small_islands`. Without it the city is a standalone district with invisible walls.
 
-`traffic` sets the cars on the streets: `count` (the most the streets hold; where a road leads into the city, cars change places with the road's one for one), `vehicles` (vehicle ids) and `speed` (`[min, max]` m/s). Cars keep to the region's `driving_side`, and `traffic_light_compliance` (0 to 1) is the share of drivers who stop on red.
+`traffic` sets the cars on the streets: `count` (the most the streets hold; where a road leads into the city, cars change places with the road's one for one), `vehicles` (vehicle ids), `variants` (for one of those ids, a list of vehicles it may turn out to be, which one by where it sets out from: more kinds of car without moving the dice) and `speed` (`[min, max]` m/s). Cars keep to the region's `driving_side`, and `traffic_light_compliance` (0 to 1) is the share of drivers who stop on red.
 
 `city.home` (optional) gives the player a home: `block` (`[x, z]`, which block of the grid: the first shophouse there that is not on a corner, a landmark or a walk-in shop becomes it), `bed` and `wardrobe` (item ids with the `sleep` and `wardrobe` tags). The ground floor is a garage behind a rolling shutter that rises when the player comes near, and a room with the bed and the wardrobe. Without it the region has no home.
+
+`city.houses` (optional) gives the city homes that are not the player's: `blocks` (`[[x, z], ...]`: in each, the first shophouse that is not on a corner, a landmark, a walk-in shop or the player's home), `alarm` (the share of them with a burglar alarm, 0 to 1: which ones is chosen by where they are, not by the dice), `break_in_seconds` (how long forcing the front door takes) and `stash` (an item id with the `cash` tag, standing on the sideboard inside). The ground floor is a front door and a window with a room behind. Forcing the door is a crime for anyone who sees it; when it gives, the alarm, if the house has one, is heard by officers within 50 m. What is taken stays gone in the save; a forced door is mended overnight. Without it the city has none.
 
 Regions are best made by people who know the place. Please avoid stereotypes and keep things respectful.
 

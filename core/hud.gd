@@ -5,12 +5,29 @@ extends CanvasLayer
 ## - an energy bar appears only while it is changing or running low;
 ## - subtitles for people talking (street vendors...);
 ## - small system notices (game saved...);
-## - a minimap in the bottom-left corner;
+## - a minimap in the bottom-left corner, with how far it still is to where you are going;
 ## - a controls card, hidden until H is pressed.
+## On a touch screen the minimap is in the top-left corner, and what lies at the foot or the
+## right keeps clear of the thumbs' controls.
 ## There are no "press E to ..." prompts: usable things glow softly in the world instead.
+
+const Style := preload("res://core/ui_style.gd")
+## A screen lower than this is a phone's: everything smaller and closer.
+const SMALL := 560.0
+## The least a phone's short side is worth in the HUD's pixels.
+const SHORTEST := 360.0
+## A larger screen's short side is worth this many.
+const ROOMY := 900.0
+## Room under the minimap for its bars.
+const BARS := 54.0
 
 var player: Node
 var day_night: Node
+## How many of the screen's dots go to a point (0: asked of the screen).
+var dots := 0.0:
+	set(value):
+		dots = value
+		_fit_dots()
 
 var _corner: VBoxContainer
 var _clock: Label
@@ -20,7 +37,7 @@ var _energy: ProgressBar
 ## Fuel gauge: only while driving, and only when it matters (low, filling up, or Tab).
 var _fuel: ProgressBar
 var _health: ProgressBar
-## Speedometer, bottom-right, while driving: "42 mph" (region "speed_unit": "mph" or "km/h").
+## Speedometer, beside the minimap, while driving: "42 mph" (region "speed_unit": "mph" or "km/h").
 var _speed: Label
 ## Wanted stars, top-right under the money; they blink while no officer can see you.
 var _stars: Control
@@ -28,7 +45,14 @@ var _blink := 0.0
 var _health_time := 0.0
 var _fuel_time := 0.0
 var _subtitle: RichTextLabel
-var _notice: Label
+var _notice: PanelContainer
+var _notice_text: Label
+## How far it still is to where you are going.
+var _way: PanelContainer
+var _way_text: Label
+var _minimap: Control
+var _phone: Control
+var _touch: Control
 var _help: PanelContainer
 var _root: Control
 
@@ -40,43 +64,37 @@ var _last_energy := -1.0
 
 
 func _ready() -> void:
+	get_window().size_changed.connect(_fit_dots)
+	_fit_dots()
+
 	var root := Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.theme = Style.theme()
 	add_child(root)
+	_root = root
 
-	# Top-right corner: clock, money and the last change.
+	# Top-right corner: money, the last change, and the clock under them.
 	_corner = VBoxContainer.new()
 	_corner.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	_corner.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_corner.position += Vector2(-28, 22)
+	_corner.add_theme_constant_override("separation", -2)
 	root.add_child(_corner)
-	_clock = _label("", 18, HORIZONTAL_ALIGNMENT_RIGHT)
-	_money = _label("", 30, HORIZONTAL_ALIGNMENT_RIGHT)
-	_money.add_theme_color_override("font_color", Color("e9f5e1"))
-	_delta = _label("", 22, HORIZONTAL_ALIGNMENT_RIGHT)
-	for node in [_clock, _money, _delta]:
+	_money = _text(28, Style.TEXT, true)
+	_delta = _text(20, Style.MONEY, true)
+	_clock = _text(15, Style.TEXT, true)
+	_clock.add_theme_constant_override("outline_size", 8)  # (small type, on bright walls too)
+	_clock.add_theme_color_override("font_outline_color", Color(Style.INK, 0.8))
+	for node: Label in [_money, _clock, _delta]:
+		node.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		_corner.add_child(node)
 	_corner.modulate.a = 0.0
 
-	# Energy bar, bottom-left, only when relevant.
-	_energy = ProgressBar.new()
-	_energy.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	_energy.position += Vector2(24, -30)
-	_energy.custom_minimum_size = Vector2(260, 7)
-	_energy.max_value = GameState.MAX_ENERGY
-	_energy.show_percentage = false
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = Color("f2c94c")
-	fill.set_corner_radius_all(4)
-	var track := StyleBoxFlat.new()
-	track.bg_color = Color(0, 0, 0, 0.45)
-	track.set_corner_radius_all(4)
-	_energy.add_theme_stylebox_override("fill", fill)
-	_energy.add_theme_stylebox_override("background", track)
-	_energy.modulate.a = 0.0
-	root.add_child(_energy)
-	_root = root
+	# Health, energy and fuel, under the minimap, each only when it matters.
+	_health = _bar(Style.HEALTH, GameState.MAX_HEALTH)
+	_energy = _bar(Style.ENERGY, GameState.MAX_ENERGY)
+	_fuel = _bar(Style.FUEL, 100.0)
+	GameState.health_changed.connect(func(_a: float) -> void: _health_time = 3.0)
 
 	# Subtitles.
 	_subtitle = RichTextLabel.new()
@@ -84,73 +102,53 @@ func _ready() -> void:
 	_subtitle.fit_content = true
 	_subtitle.scroll_active = false
 	_subtitle.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_subtitle.custom_minimum_size = Vector2(900, 0)
-	_subtitle.position += Vector2(-450, -120)
-	_subtitle.add_theme_font_size_override("normal_font_size", 22)
-	_subtitle.add_theme_font_size_override("bold_font_size", 22)
-	_subtitle.add_theme_constant_override("outline_size", 6)
-	_subtitle.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	_subtitle.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_subtitle.add_theme_font_override("bold_font", Style.font(true))
+	_subtitle.add_theme_color_override("default_color", Style.TEXT)
+	Style.over_game(_subtitle)
 	_subtitle.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_subtitle)
 
-	# System notices (game saved, job accepted...), top-left like phone notifications.
-	_notice = _label("", 17, HORIZONTAL_ALIGNMENT_LEFT)
-	_notice.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	_notice.position = Vector2(28, 24)
+	# System notices (game saved, job accepted...), a card like a phone's notifications.
+	_notice = PanelContainer.new()
+	var card := Style.panel(Color(Style.INK, 0.82), 17, 9)
+	card.content_margin_left = 16
+	card.content_margin_right = 18
+	_notice.add_theme_stylebox_override("panel", card)
+	_notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_notice.modulate.a = 0.0
+	_notice_text = Style.label("", 16)
+	_notice.add_child(_notice_text)
 	root.add_child(_notice)
+
+	# How far it still is, under the minimap.
+	_way = PanelContainer.new()
+	var pill := Style.panel(Color(Style.INK, 0.94), 13, 3)
+	pill.content_margin_left = 11
+	pill.content_margin_right = 11
+	_way.add_theme_stylebox_override("panel", pill)
+	_way.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_way.visible = false
+	_way_text = Style.label("", 14, Style.MARK, true)
+	_way.add_child(_way_text)
 
 	# Controls card (H).
 	_help = PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.06, 0.07, 0.09, 0.8)
-	style.set_corner_radius_all(10)
-	style.set_content_margin_all(16)
-	_help.add_theme_stylebox_override("panel", style)
+	_help.add_theme_stylebox_override("panel", Style.panel(Color(Style.INK, 0.9), 22, 22))
 	_help.set_anchors_preset(Control.PRESET_CENTER)
+	_help.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_help.grow_vertical = Control.GROW_DIRECTION_BOTH
 	_help.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_help.add_child(_label(Content.t("help"), 16, HORIZONTAL_ALIGNMENT_LEFT))
+	_help.add_child(Style.label(Content.t("help"), 16))
 	_help.visible = false
 	root.add_child(_help)
 
-	_fuel = ProgressBar.new()
-	_fuel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	_fuel.position += Vector2(24, -44)
-	_fuel.custom_minimum_size = Vector2(260, 7)
-	_fuel.show_percentage = false
-	var fuel_fill := StyleBoxFlat.new()
-	fuel_fill.bg_color = Color("e07a3a")
-	_fuel.add_theme_stylebox_override("fill", fuel_fill)
-	_fuel.modulate.a = 0.0
-	root.add_child(_fuel)
-
-	# Health: red, above the others, shown while hurt.
-	_health = ProgressBar.new()
-	_health.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	_health.position += Vector2(24, -58)
-	_health.custom_minimum_size = Vector2(260, 7)
-	_health.max_value = GameState.MAX_HEALTH
-	_health.show_percentage = false
-	var health_fill := StyleBoxFlat.new()
-	health_fill.bg_color = Color("d94a4a")
-	health_fill.set_corner_radius_all(4)
-	_health.add_theme_stylebox_override("fill", health_fill)
-	_health.add_theme_stylebox_override("background", track)
-	_health.modulate.a = 0.0
-	root.add_child(_health)
-	GameState.health_changed.connect(func(_a: float) -> void: _health_time = 3.0)
-
-	_speed = _label("", 34, HORIZONTAL_ALIGNMENT_RIGHT)
-	_speed.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	_speed.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_speed.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_speed.position += Vector2(-28, -70)
+	_speed = _text(32, Style.TEXT, true)
 	_speed.visible = false
 	root.add_child(_speed)
 
 	_stars = Control.new()
 	_stars.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_stars.position += Vector2(-28 - STAR_STEP * 5, 128)
-	_stars.custom_minimum_size = Vector2(STAR_STEP * 5, STAR_STEP)
 	_stars.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_stars.draw.connect(_draw_stars)
 	root.add_child(_stars)
@@ -159,11 +157,96 @@ func _ready() -> void:
 	GameState.money_changed.connect(_on_money_changed)
 	GameState.subtitle.connect(show_subtitle)
 	GameState.notice.connect(show_notice)
+	root.resized.connect(_place)
+	_place()
+
+
+## Sizes are what they are to the finger and the eye, not to the screen's dots: a 6-inch
+## phone's 1170 dots from top to bottom are 390 of the HUD's (three to the point, as the
+## phone says), but never so few that the HUD has no room. A laptop's or a television's
+## grow past `ROOMY`.
+func _fit_dots() -> void:
+	var window := get_window()
+	var short_side := float(mini(window.size.x, window.size.y))
+	var scale_now := dots
+	if dots == 0.0:
+		scale_now = DisplayServer.screen_get_scale() if OS.has_feature("mobile") or OS.has_feature("web") else short_side / ROOMY
+	scale_now = clampf(scale_now, 1.0, maxf(short_side / SHORTEST, 1.0))
+	if not is_equal_approx(window.content_scale_factor, scale_now):
+		window.content_scale_factor = scale_now
+
+
+## Text that stands on the game.
+func _text(font_size: int, color: Color, bold := false) -> Label:
+	var made := Style.label("", font_size, color, bold)
+	Style.over_game(made)
+	return made
+
+
+func _bar(color: Color, most: float) -> ProgressBar:
+	var bar := ProgressBar.new()
+	bar.max_value = most
+	bar.show_percentage = false
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_theme_stylebox_override("fill", Style.panel(color, 3))
+	bar.add_theme_stylebox_override("background", Style.panel(Color(0.04, 0.06, 0.08, 0.55), 3))
+	bar.modulate.a = 0.0
+	_root.add_child(bar)
+	return bar
+
+
+## Lays everything out for the screen as it is: a laptop's with the minimap at the foot, a
+## touch screen's with it at the top, where no thumb rests, and smaller on a phone.
+func _place() -> void:
+	var screen := _root.size
+	var small := screen.y < SMALL
+	var touched := _touch != null and _touch.visible
+	var margin := 14.0 if small else 26.0
+	var width := 128.0 if small else 200.0
+	var top := margin if touched else screen.y - margin - BARS - width
+	var map := Rect2(margin, top, width, width)
+	if _minimap:
+		_minimap.position = map.position
+		_minimap.size = map.size
+	for k in 3:
+		var bar: ProgressBar = [_health, _energy, _fuel][k]
+		bar.position = Vector2(margin + width * 0.1, map.end.y + (35.0 if _way.visible else 9.0) + k * 8.0)
+		bar.size = Vector2(width * 0.8, 5)
+	_way.position = Vector2(map.get_center().x - _way.size.x * 0.5, map.end.y + 3.0)
+	_notice.position = Vector2(map.end.x + 14.0 if touched else margin, margin)
+	_money.add_theme_font_size_override("font_size", 22 if small else 28)
+	_delta.add_theme_font_size_override("font_size", 17 if small else 20)
+	_speed.position = Vector2(map.end.x + 16.0, map.end.y - 42.0)
+	_speed.add_theme_font_size_override("font_size", 26 if small else 32)
+	if _phone:
+		_phone.size = _phone.size_on(screen)
+		_phone.position = Vector2(screen.x - _phone.size.x - (12.0 if small else margin), (screen.y - _phone.size.y) * (0.5 if small else 1.0) - (0.0 if small else margin * 0.7))
+	var phone_out := _phone != null and _phone.visible
+	var line := minf(screen.x * (0.5 if small else 0.62), 860.0)
+	var type := 17 if small else 21
+	_subtitle.add_theme_font_size_override("normal_font_size", type)
+	_subtitle.add_theme_font_size_override("bold_font_size", type)
+	_subtitle.offset_left = -line * 0.5
+	_subtitle.offset_right = line * 0.5
+	_subtitle.offset_bottom = -26.0 if small else -64.0
+	_subtitle.offset_top = _subtitle.offset_bottom - 10.0
+	_subtitle.visible = not (small and phone_out)  # (there the phone leaves no line's width free)
+	# (Beside the phone while it is out.)
+	var right := margin if not phone_out or touched else screen.x - _phone.position.x + 20.0
+	_corner.offset_right = -right
+	_corner.offset_left = -right
+	_corner.offset_top = 12.0 if small else 20.0
+	# (Beside the thumb's button for the phone, not on it.)
+	_stars.offset_right = -right - (64.0 if touched else 2.0)
+	_stars.offset_left = _stars.offset_right - STAR_STEP * 5
+	_stars.offset_top = 88.0 if small else 128.0
+	_stars.offset_bottom = _stars.offset_top + STAR_STEP
 
 
 func _process(delta: float) -> void:
 	_corner_time -= delta
 	_corner.modulate.a = clampf(_corner_time, 0.0, 1.0)
+	_show_way()
 	if _corner.modulate.a > 0.0 and day_night:
 		_clock.text = "%s  %s" % [day_night.date_text(), day_night.clock_text()]
 
@@ -212,25 +295,47 @@ func _unhandled_input(event: InputEvent) -> void:
 		_fuel_time = 3.0
 
 
-## The minimap sits in the bottom-left corner, just above the energy bar.
+## The minimap, and under it what is left of the way and the bars.
 func add_minimap(map: Control) -> void:
-	map.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	map.position += Vector2(24, -map.custom_minimum_size.y - 38)
+	_minimap = map
 	_root.add_child(map)
+	_root.add_child(_way)
+	_way.resized.connect(_place)
+	_way.visibility_changed.connect(_place)
+	_place()
 
 
-## The phone slides up in the bottom-right corner.
 func add_touch_controls(controls: Control) -> void:
+	_touch = controls
 	_root.add_child(controls)
+	controls.visibility_changed.connect(_place)
 
 
+## Everything stays this far from the window's edges (left, top, right, bottom): a notch,
+## round corners.
+func keep_clear(margins: Vector4) -> void:
+	_root.offset_left = margins.x
+	_root.offset_top = margins.y
+	_root.offset_right = -margins.z
+	_root.offset_bottom = -margins.w
+
+
+## The phone, in the bottom-right corner.
 func add_phone(phone: Control) -> void:
+	_phone = phone
+	_place()
 	_root.add_child(phone)
-	phone.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	phone.offset_left = -326
-	phone.offset_top = -594
-	phone.offset_right = -26
-	phone.offset_bottom = -26
+	phone.visibility_changed.connect(_place)
+
+
+func _show_way() -> void:
+	var world := get_tree().get_first_node_in_group("world_root")
+	var route: Node = world.get("route") if world else null
+	_way.visible = route != null and route.kind != route.Kind.NONE
+	if _way.visible and _way_text.text != Style.distance(route.metres):
+		_way_text.text = Style.distance(route.metres)
+		_way.reset_size()
+		_way_text.add_theme_color_override("font_color", Style.MARK if route.kind == route.Kind.WAYPOINT else Style.WORK)
 
 
 func _on_money_changed(amount: int) -> void:
@@ -238,7 +343,7 @@ func _on_money_changed(amount: int) -> void:
 		Audio.play_ui("sounds/cash.wav", -6.0)
 	_money.text = GameState.format_money(GameState.money)
 	_delta.text = ("+" if amount >= 0 else "-") + GameState.format_money(absi(amount))
-	_delta.add_theme_color_override("font_color", Color("7ee08a") if amount >= 0 else Color("ff8a7a"))
+	_delta.add_theme_color_override("font_color", Style.MONEY if amount >= 0 else Style.LOSS)
 	_corner_time = 4.0
 
 
@@ -252,13 +357,14 @@ func flash_status() -> void:
 func show_subtitle(speaker: String, text: String) -> void:
 	var line := text
 	if speaker != "":
-		line = "[color=#f2c94c][b]%s:[/b][/color] %s" % [speaker, text]
+		line = "[color=#%s][b]%s[/b][/color]  %s" % [Style.WORK.to_html(false), speaker, text]
 	_subtitle.text = "[center]%s[/center]" % line
-	_subtitle_time = 3.5
+	_subtitle_time = maxf(3.5, text.length() * 0.06)  # (the police radio takes some reading)
 
 
 func show_notice(text: String) -> void:
-	_notice.text = text
+	_notice_text.text = text
+	_notice.reset_size()
 	_notice_time = 2.5
 
 
@@ -295,14 +401,3 @@ func _draw_stars() -> void:
 		else:
 			_stars.draw_colored_polygon(points, Color(0, 0, 0, 0.35))
 			_stars.draw_polyline(outline, Color(1, 1, 1, 0.35), 1.5)
-
-
-func _label(text: String, font_size: int, align: HorizontalAlignment) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.horizontal_alignment = align
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_constant_override("outline_size", 6)
-	label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return label

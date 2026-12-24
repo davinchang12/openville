@@ -1,10 +1,8 @@
 extends RefCounted
 ## Suspension: every wheel follows the ground under it, and the body rides on the wheels.
 ##
-## The data is `wheels`, one entry per wheel found in the vehicle's model:
+## The data is `wheels`, one entry per wheel of the vehicle's model, in the same order:
 ##   rest: Vector3       where the tyre touches the ground, in the vehicle's space
-##   nodes: Array        the model parts that make up the wheel (tyre, hub)
-##   rest_y: Array       how high those parts sit in the model at rest
 ##   ground: float       world height of the ground under the wheel, as last probed
 ##   hit: bool           the probe found ground within reach
 ##   compression: float  how far the wheel is pushed up into the body (m; negative: hanging)
@@ -52,54 +50,24 @@ var _last_rise := 0.0
 var _fresh := true
 
 
-func setup(model: Node3D, def: Dictionary) -> void:
+func setup(model: Node3D) -> void:
 	_model = model
-	var parts: Array = def.get("model", {}).get("parts", [])
 	var bounds: AABB = model.get_meta("aabb")
-	var count := mini(parts.size(), model.get_child_count())
-	var centers: Array[Vector3] = []
-	for i in count:
-		var part: Dictionary = parts[i]
-		var offset := Content.vec3(part.get("offset", [0, 0, 0]))
-		var radius := _wheel_radius(part)
-		# A wheel is a cylinder on its side that touches the ground.
-		if radius > 0.0 and offset.y - radius < bounds.position.y + 0.05:
-			wheels.append({
-				"rest": Vector3(offset.x, offset.y - radius, offset.z),
-				"nodes": [model.get_child(i)], "rest_y": [offset.y],
-				"ground": 0.0, "hit": false, "compression": 0.0,
-			})
-			centers.append(offset)
-			wheel_top = maxf(wheel_top, 2.0 * radius)
-	# Hubs and rims share a wheel's axle and move with it.
-	for i in count:
-		var offset := Content.vec3(parts[i].get("offset", [0, 0, 0]))
-		for w in wheels.size():
-			var node: Node3D = model.get_child(i)
-			if node != wheels[w]["nodes"][0] and offset.distance_to(centers[w]) < 0.02:
-				wheels[w]["nodes"].append(node)
-				wheels[w]["rest_y"].append(offset.y)
+	for wheel in model.wheels:
+		var radius: float = wheel["radius"]
+		_add_wheel(wheel["center"] - Vector3(0, radius, 0))
+		wheel_top = maxf(wheel_top, 2.0 * radius)
 	if wheels.is_empty():
 		# No wheels to be seen (a sled, a crate on skids): stand on the corners.
 		for x in [bounds.position.x + 0.1, bounds.end.x - 0.1]:
 			for z in [bounds.position.z + 0.1, bounds.end.z - 0.1]:
-				wheels.append({
-					"rest": Vector3(x, bounds.position.y, z), "nodes": [], "rest_y": [],
-					"ground": 0.0, "hit": false, "compression": 0.0,
-				})
+				_add_wheel(Vector3(x, bounds.position.y, z))
 	_query = PhysicsRayQueryParameters3D.new()
 	_query.collision_mask = WORLD_LAYER
 
 
-## Radius of a cylinder part lying on its side (its axle level), or 0 for anything else.
-static func _wheel_radius(part: Dictionary) -> float:
-	if String(part.get("type", "box")) != "cylinder":
-		return 0.0
-	var axle := Basis.from_euler(Content.vec3(part.get("rot", [0, 0, 0])) * PI / 180.0).y
-	if absf(axle.y) > 0.3:
-		return 0.0
-	var size := Content.vec3(part.get("size", [1, 1, 1]))
-	return maxf(size.x, size.z) * 0.5
+func _add_wheel(rest_at: Vector3) -> void:
+	wheels.append({"rest": rest_at, "ground": 0.0, "hit": false, "compression": 0.0})
 
 
 ## The collision box for a model: its bounding box with the bottom lifted to CLEARANCE.
@@ -194,10 +162,11 @@ func rest(body_y: float) -> void:
 	_place_wheels(body_y)
 
 
-## Each wheel's parts slide up or down in the model so the tyre meets its ground.
+## Each wheel slides up or down in the model so the tyre meets its ground.
 func _place_wheels(body_y: float) -> void:
 	var tilt := _model.basis
-	for wheel in wheels:
+	for i in wheels.size():
+		var wheel := wheels[i]
 		var rest_at: Vector3 = wheel["rest"]
 		var squeeze := -DROOP
 		if wheel["hit"]:
@@ -206,9 +175,8 @@ func _place_wheels(body_y: float) -> void:
 			var contact_y: float = (wheel["ground"] - body_y - _bounce - tilt.x.y * rest_at.x - tilt.z.y * rest_at.z) / tilt.y.y
 			squeeze = clampf(contact_y - rest_at.y, -DROOP, BUMP)
 		wheel["compression"] = squeeze
-		var nodes: Array = wheel["nodes"]
-		for k in nodes.size():
-			nodes[k].position.y = wheel["rest_y"][k] + squeeze
+		if i < _model.wheels.size():
+			_model.lift_wheel(i, squeeze)
 
 
 ## World position of a wheel's contact point as drawn (for tests and effects).

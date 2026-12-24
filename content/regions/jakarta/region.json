@@ -114,7 +114,40 @@
 				"TOKO SEPATU",
 				"BENGKEL LAS",
 				"GROSIR PLASTIK"
-			]
+			],
+			"trim_colors": [
+				"wall_white",
+				"wall_cream",
+				"wall_grey"
+			],
+			"facades": [
+				"ruko",
+				"ruko",
+				"ruko",
+				"arcade"
+			],
+			"towers": [
+				"piers",
+				"piers",
+				"balconies"
+			],
+			"side_walls": [
+				"windows",
+				"bands",
+				"creeper",
+				"mural"
+			],
+			"street_trees": [
+				"shade",
+				"shade",
+				"palm"
+			],
+			"street_furniture": [
+				"planter",
+				"bench",
+				"shelter"
+			],
+			"power_lines": true
 		}
 	},
 	"spawns": {

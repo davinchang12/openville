@@ -57,7 +57,8 @@ Terrain streams in 256 m tiles: a coarse version of every tile (one vertex every
 
 ```text
 core/
-  materials.gd     autoload: quality tier, shared materials per (color, kind), night glow
+  materials.gd     autoload: quality tier, shared materials per kind (color by vertex) or per (color, kind)
+  sky.gd           the sky you see, and apart from it the light it gives (made anew only when it changes)
   content.gd       autoload: loads palette, items, vehicles, regions, UI strings; builds models
   game_state.gd    autoload: money, energy, carried item, subtitles, save file I/O
   nearby.gd        autoload: who in a scene group is near a point or along a line
@@ -66,37 +67,56 @@ core/
   city_builder.gd  deterministic city grid, edge blocks and skyline from region "city" settings
   street_kit.gd    shophouses, towers, power poles, lamps, trees, parked scooters
   home.gd          the player's home: the garage's rolling shutter (up while they are near, down once nothing is under it) and its lights
+  house.gd         someone else's home: its locked front door, forced the way a car is got into (a crime), and the burglar alarm some have
   mesh_batcher.gd  merges static parts into one mesh per block
   day_night.gd     sun, sky, light colors, window and street light glow
-  humanoid.gd      people with walking/sitting/riding/carrying poses
+  humanoid.gd      a person's body: how they look (from their clothes and skin), poses, walking, swimming, carrying
+  body_mesh.gd     the skin of a body, one mesh for everyone dressed alike, bent by a skeleton; person.gdshader paints it
+  body_motion.gd   how a body stands, walks and runs: tables worked out once, from the feet up
   world_item.gd    behaviour for every item, driven by tags
   vehicle.gd       arcade driving from JSON stats; its door (`door`, `door_tried`, `entry_seconds`, `got_in`, as every vehicle has)
   vehicle_security.gd  locked or not and the alarm, by where it is parked; the window broken to get in
+  vehicle_handling.gd  which way a vehicle on wheels really moves: speed along the nose and slip sideways, grip per axle (front: how sharp it turns; rear: whether the tail follows), the handbrake, the wet road
+  skid_marks.gd    rubber a sliding tyre leaves on the road: one MultiMesh for the world
   lanes.gd         where wheels go: junctions joined by one-way lanes, built from the streets and the roads between towns, which meet at the city's gates; and the shortest way along them to anywhere
   traffic.gd       city traffic: spawning cars, which lane a car takes at a junction, traffic lights, red-light tickets; at a gate, cars change places with the roads' one for one (one out when the streets are full, then one in)
   traffic_car.gd   one traffic car, in the streets or between towns: drives its lane, asks its traffic for the next, brakes, can be taken over; the lane under its wheels says whether it stops for lights and follows the road's surface. A patrol car is one of these: on a chase it takes the shortest way to you, out of town too, stops where the lanes lead no nearer, and drives home afterwards
-  minimap.gd       rotating minimap with blips
-  world_gen.gd     deterministic island: height, ground color, vegetation, map picture
+  route.gd         the way to where you are going: the place you marked, a job's or a fare's goal; asked of the lanes at the wheel and of the ways on foot, and drawn by both maps
+  map_sheet.gd     the map of the region as one picture of heights and one mesh in world metres: laid out once by each map, then only moved, turned and scaled
+  map_icons.gd     the signs on the maps and the phone, drawn from shapes in code
+  ui_style.gd      the colours, type and panels everything over the game shares
+  minimap.gd       round window on the map that turns with the camera, with signs and the way ahead; while you are wanted, the officers' view cones and the search circle round where you were last seen
+  world_gen.gd     deterministic island: height, ground color, vegetation
   road_network.gd  towns, villages and the graded roads between them (bridges flagged)
   road_mesh.gd     asphalt ribbons with markings (road.gdshader keeps far roads visible)
   settlement_builder.gd  houses, shop rows, lamps and name signs in towns and villages
   bridge_builder.gd      bridge decks, railings and piers
   pier_builder.gd        a pier from the shore out to deep water
   highway_traffic.gd     cars on the roads between towns, near the player; takes over a car that drives out of the city
-  terrain.gd       terrain streaming: coarse tiles everywhere, detailed tiles near the player
+  terrain.gd       terrain streaming: coarse tiles everywhere, detailed tiles near the player, and a patch of ground at once where one of those is late
+  terrain_tile.gd  one tile of the ground being worked out: whole on a worker thread, or a few rows a frame in the browser
+  plants.gd        the island's trees, palms and mangroves: one mesh and one material each, close by and from afar, moving in the wind
+  quality.gd       how much is drawn: a table of steps from an old phone to a good laptop, the step a device starts on, and going down or up by how long its frames take
+  ground_shade.gd  the soft dark patch where things meet the ground, on the steps with no shadow map
   water.gd         the sea (rivers and swamps are carved below sea level and share it)
-  phone.gd         in-game phone (P): home screen, map app, jobs app
-  phone_map.gd     north-up map of the whole district
+  phone.gd         in-game phone (P): home screen, map app, jobs app; on its side on a small screen
+  phone_map.gd     north-up map of the whole region: drag, pinch, wheel or stick; tap to mark a place
   jobs.gd          delivery jobs between shops (and out to towns), paid by distance
   taxi_fares.gd    taxi fares: someone hails, you pull up, they pay at the curb
-  touch_controls.gd  on-screen joystick, look drag and buttons for touch screens
+  touch_controls.gd  on-screen joystick, look drag and round buttons for touch screens; which ones depends on what you are doing
+  touch_icons.gd   the signs on those buttons, as strokes
+  screen.gd        how big a finger is on this screen, and how much of its edge a notch takes
   audio.gd         autoload: loads WAVs from content/sounds, positional and UI playback
   player.gd        movement, glow focus, carrying, vehicles (getting in takes time at the door: `get_in`)
+  wanted.gd        the stars: who noticed a crime, what the police know, where they look, when they give up
+  crimes.gd        what is a crime, as a table: its heat, from how far it is reported and heard
+  description.gd   someone as seen from outside (shirt, on foot or in which vehicle, which way): what an officer sees, and what the police know
   person.gd        everyone on foot who is not you: one script, a role each (pedestrian, officer, clerk) that is data: how they start out and what they may do after what; a clerk has a place of their own, behind a till; a driver is data on their car until they get out
   camera_rig.gd    third-person camera
   hud.gd           minimal HUD: money corner, subtitles, notices, controls card
   input_setup.gd   input actions (keyboard + gamepad); gameplay never reads raw keys
 content/           all data (see CONTRIBUTING.md)
+web/               the page the browser build loads in (shell.html), its offline page and the icon
 ```
 
 ### Money

@@ -26,8 +26,8 @@ Once GitHub Pages is on for this repository (Settings > Pages > Source: GitHub A
 - **Traffic**: cars drive the streets in their lanes, stop at traffic lights, turn at intersections, brake for you, and honk (and complain) if you block or ram them
 - **Sound**: engines that rev with speed, horns, footsteps, a city that hums by day and chirps with crickets at night
 - **Drive, ride, or take a car**: scooter, hatchback and taxi; walk up to a car in traffic and press E to take it (it stays yours in your save)
-- **Minimap**: turns with the camera, shows street vendors and parcels, and points to the drop-off while you carry one
-- **A phone (P)**: a map of the whole city and a jobs app with delivery work from shop to shop, paid by distance
+- **Minimap**: turns with the camera, shows shops, fuel, the police, the hospital and home, and draws the way to where you are going
+- **A phone (P)**: a map of the whole island (tap a place and follow the way there, by road when you drive) and a jobs app with delivery work from shop to shop, paid by distance
 - **Pedestrians** stroll the blocks and cross the street at zebra crossings when the cars have red
 - **No inventory screens, no button prompts**: you carry things in your hands, food is eaten on the spot, sellers talk to you, and whatever you can use glows softly
 - **Earn and spend**: deliver parcels by carrying them to the drop-off, buy hot dogs and coffee from street vendors
@@ -52,18 +52,22 @@ Once GitHub Pages is on for this repository (Settings > Pages > Source: GitHub A
 | Action | Keys |
 |---|---|
 | Move / run / jump | WASD · Shift · Space |
+| Handbrake (at the wheel) | Space |
 | Look | Mouse (click to capture, Esc to release) |
 | Use whatever glows (buy, pick up, ride, take a car, get off) | E |
 | Ask a seller about something else · honk while driving | Q |
 | Put down what you carry | G |
 | Check money and time | Tab |
 | Phone (map, jobs) | P |
+| On the phone's map | drag, wheel, click to mark a place (keys: I J K L, + −, Enter; gamepad: right stick, triggers, X) |
 | Save · load | F5 · F9 |
 | Controls card | H |
 
 A gamepad works for movement and the main actions too.
 
-Other regions: `godot --path . -- --region=jakarta`. Force the lighter graphics: `-- --quality=low`.
+Other regions: `godot --path . -- --region=jakarta`. How much is drawn follows what your device can do by itself; to hold it to the lighter graphics: `-- --quality=low` (or a step of `core/quality.gd` by name: `least`, `phone`, `browser`, `laptop`, `full`). In the browser: `?quality=low&region=jakarta`.
+
+On a phone or a tablet the controls are on the screen: the left thumb walks or steers, the right one looks round and has the buttons. The browser version can be installed (Add to Home Screen) and played without a connection after the first visit.
 
 ## Contribute
 

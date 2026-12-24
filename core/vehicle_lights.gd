@@ -2,11 +2,11 @@ extends Node3D
 ## Brake, reverse and turn-signal lights for any vehicle model, plus a headlight beam for
 ## the car the player drives at night.
 ##
-## The brake lights are the model's own tail lights: parts with material "light", colour
-## "red", in the rear part of the model and below 1.2 m (so a police light bar doesn't
-## count). They get their own material so they can flare when braking. Signals (amber, at
-## the four corners) and reverse lights (white, at the back) are small boxes added here, so
-## no vehicle file needs to change.
+## They are the model's own lamps (the marks with the role "tail_lamp" and "head_lamp"). The
+## tail lamps get their own material so they can flare when braking. A signal is the lamps
+## of its side, front and rear, lit amber, and the reverse lights are the tail lamps' inner
+## part lit white. A lamp in the middle (a scooter's) has no side: there the signals stick
+## out on stalks.
 
 const SIGNAL_COLOR := Color(1.0, 0.62, 0.1)
 const BLINK_HZ := 1.6
@@ -33,50 +33,47 @@ var _hold := 0.0
 var _spot: SpotLight3D
 
 
-func setup(model: Node3D, def: Dictionary) -> void:
+func setup(model: Node3D) -> void:
 	name = "Lights"
-	var parts: Array = def.get("model", {}).get("parts", [])
 	var bounds: AABB = model.get_meta("aabb")
-	var tail_y := 0.7
-	for i in mini(parts.size(), model.get_child_count()):
-		var part: Dictionary = parts[i]
-		var offset := Content.vec3(part.get("offset", [0, 0, 0]))
-		var rear := offset.z > bounds.end.z * 0.6
-		if String(part.get("material", "")) == "light" and String(part.get("color", "")) == "red" and rear and offset.y < 1.2:
-			var mi := model.get_child(i) as MeshInstance3D
-			var own: StandardMaterial3D = mi.material_override.duplicate()
-			mi.material_override = own
-			_brake_materials.append(own)
-			tail_y = offset.y
-	var half_x := bounds.size.x * 0.5 - 0.06
-	var narrow := bounds.size.x < 1.0  # scooters and bikes: signals stick out on stalks
-	if narrow:
-		half_x = 0.32
-	for front in [true, false]:
-		var z := bounds.position.z - 0.02 if front else bounds.end.z + 0.02
-		var y := tail_y if not front else maxf(0.55, tail_y - 0.05)
-		for dir in [-1, 1]:
-			var lamp := _box(Vector3(0.2, 0.12, 0.05), Vector3(dir * half_x, y + 0.12, z), SIGNAL_COLOR)
-			(_left if dir < 0 else _right).append(lamp)
-	if not narrow:
-		for dir in [-1, 1]:
-			_reverse.append(_box(Vector3(0.12, 0.08, 0.04), Vector3(dir * 0.3, tail_y, bounds.end.z + 0.02), Color(1, 1, 0.95)))
+	if model.brake_lamps:
+		var own: StandardMaterial3D = model.brake_lamps.material_override.duplicate()
+		model.brake_lamps.material_override = own
+		_brake_materials.append(own)
+	for side in [-1, 1]:
+		var signals := _left if side < 0 else _right
+		for role in ["head_lamp", "tail_lamp"]:
+			var lamp: Mesh = model.cover(role, side)
+			if lamp and bounds.size.x > 1.0:
+				signals.append(_lit(lamp, SIGNAL_COLOR))
+		var reverse: Mesh = model.cover("reverse_lamp", side)
+		if reverse and bounds.size.x > 1.0:
+			_reverse.append(_lit(reverse, Color(1, 1, 0.95)))
+		if signals.is_empty():
+			for z in [bounds.position.z + 0.12, bounds.end.z - 0.05]:
+				var stalk := BoxMesh.new()
+				stalk.size = Vector3(0.1, 0.07, 0.07)
+				signals.append(_lit(stalk, SIGNAL_COLOR))
+				signals[-1].position = Vector3(side * 0.2, 0.78, z)
 
 
-func _box(size: Vector3, pos: Vector3, color: Color) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	mi.mesh = mesh
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = color
-	mi.material_override = mat
-	mi.position = pos
-	mi.visible = false
-	mi.visibility_range_end = 120.0
-	add_child(mi)
-	return mi
+static var _glows := {}
+
+## A lamp's shape over the lamp itself, shown while it is lit.
+func _lit(mesh: Mesh, color: Color) -> MeshInstance3D:
+	if not _glows.has(color):
+		var glow := StandardMaterial3D.new()
+		glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		glow.albedo_color = color
+		_glows[color] = glow
+	var lamp := MeshInstance3D.new()
+	lamp.mesh = mesh
+	lamp.material_override = _glows[color]
+	lamp.visible = false
+	lamp.visibility_range_end = 120.0
+	lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(lamp)
+	return lamp
 
 
 func _process(delta: float) -> void:
@@ -95,7 +92,7 @@ func _process(delta: float) -> void:
 		lamp.visible = (_held_dir > 0 or hazards) and on
 	for lamp in _reverse:
 		lamp.visible = reversing
-	var tail := 0.3 + Materials.night * 2.5
+	var tail: float = Materials.lamp_energy()
 	for m in _brake_materials:
 		m.emission_energy_multiplier = BRAKE_GLOW if braking else tail
 	_update_beam()

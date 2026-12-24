@@ -58,6 +58,7 @@ var _highlighted: Node3D
 var _step_timer := 0.0
 var _sea: Node3D
 var _sea_looked := false
+var phone: Control  # core/phone.gd: open, a gamepad's buttons are for it
 static var _glow: StandardMaterial3D
 
 
@@ -139,7 +140,7 @@ func _physics_process(delta: float) -> void:
 		var rise := clampf((deep - FLOAT_DEPTH) * 3.0, -1.5, 3.0)
 		velocity.y = lerpf(velocity.y, rise, minf(1.0, 8.0 * delta))
 	elif is_on_floor():
-		if Input.is_action_just_pressed("jump"):
+		if Input.is_action_just_pressed("jump") and not (phone and phone.has_the_pad()):
 			velocity.y = JUMP_VELOCITY
 	else:
 		velocity.y -= GRAVITY * delta

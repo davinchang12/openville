@@ -19,12 +19,14 @@ const CameraRigScript := preload("res://core/camera_rig.gd")
 const HudScript := preload("res://core/hud.gd")
 const DayNightScript := preload("res://core/day_night.gd")
 const WeatherScript := preload("res://core/weather.gd")
+const SkyScript := preload("res://core/sky.gd")
 const TrafficScript := preload("res://core/traffic.gd")
 const MinimapScript := preload("res://core/minimap.gd")
 const JobsScript := preload("res://core/jobs.gd")
 const TouchControlsScript := preload("res://core/touch_controls.gd")
 const TaxiFaresScript := preload("res://core/taxi_fares.gd")
 const PhoneScript := preload("res://core/phone.gd")
+const RouteScript := preload("res://core/route.gd")
 const WorldGen := preload("res://core/world_gen.gd")
 const TerrainScript := preload("res://core/terrain.gd")
 const RoadMeshScript := preload("res://core/road_mesh.gd")
@@ -33,10 +35,13 @@ const HighwayTrafficScript := preload("res://core/highway_traffic.gd")
 const BridgeBuilder := preload("res://core/bridge_builder.gd")
 const GasStationsScript := preload("res://core/gas_stations.gd")
 const PierBuilder := preload("res://core/pier_builder.gd")
+const QualityScript := preload("res://core/quality.gd")
+const Screen := preload("res://core/screen.gd")
 const WaterScript := preload("res://core/water.gd")
 const Ways := preload("res://core/ways.gd")
 const Lanes := preload("res://core/lanes.gd")
 const HomeScript := preload("res://core/home.gd")
+const HouseScript := preload("res://core/house.gd")
 
 const DEFAULT_REGION := "bayport"
 const RESPAWN_SECONDS := 45.0
@@ -59,7 +64,11 @@ var traffic: Node3D
 var minimap: Control
 var jobs: Node
 var touch: Control
+## How much is drawn (core/quality.gd).
+var quality: Node
 var taxi_fares: Node
+## The way to where you are going (core/route.gd): your waypoint, a job's or a fare's goal.
+var route: Node
 ## Walk-in shops (see CityBuilder): {shop, item, hours, counter, clerk, way, block, door, yaw}.
 var shop_counters: Array = []
 var _doors: Dictionary = {}  # shop name -> door StaticBody3D (shut outside opening hours)
@@ -86,8 +95,14 @@ var city_cfg: Dictionary = {}
 ## The player's home (core/home.gd: its shutter and lights), null where the region gives
 ## them none. Its bed and wardrobe are items ("home:bed", "home:wardrobe").
 var home: Node3D
+## Someone else's homes (core/house.gd: a locked front door, maybe an alarm), one in each
+## block the region's "houses" names. What is worth taking in each is an item
+## ("<key>:stash"), and once taken it stays gone (saved).
+var houses: Array[Node3D] = []
 var _taken_counter := 0
 
+var _sun: DirectionalLight3D
+var _environment: Environment
 var _dynamic_counter := 0
 var _respawn_queue: Array[Dictionary] = []  # {key, spawn, index, time}
 
@@ -119,6 +134,11 @@ func _ready() -> void:
 		home = HomeScript.new()
 		home.setup(home_at["facade"], float(home_at["width"]))
 		add_child(home)
+	for at: Dictionary in city.get_meta("houses", []):
+		var house: Node3D = HouseScript.new()
+		house.setup(at["facade"], float(at["width"]), String(at["key"]), city_cfg.get("houses", {}))
+		add_child(house)
+		houses.append(house)
 	if region.has("world"):
 		_build_world()
 	if lanes == null:
@@ -178,9 +198,7 @@ func _ready() -> void:
 	minimap.name = "Minimap"
 	minimap.setup(self, city_cfg)
 	if world_gen:
-		minimap.map_texture = ImageTexture.create_from_image(world_gen.map_image(256))
-		minimap.map_rect = world_gen.map_rect()
-		minimap.refine_map(world_gen)
+		minimap.survey(world_gen)
 	hud.add_minimap(minimap)
 
 	jobs = JobsScript.new()
@@ -198,10 +216,16 @@ func _ready() -> void:
 	taxi_fares.name = "TaxiFares"
 	add_child(taxi_fares)
 	taxi_fares.setup(self)
+	route = RouteScript.new()
+	route.name = "Route"
+	add_child(route)
+	route.setup(self)
+	route.changed.connect(minimap.look_again)
 	touch = TouchControlsScript.new()
 	touch.name = "TouchControls"
 	touch.camera_rig = camera_rig
 	touch.phone = phone
+	player.phone = phone
 	hud.add_touch_controls(touch)
 	hud.add_phone(phone)
 
@@ -216,63 +240,85 @@ func _choose_region() -> String:
 	return String(Content.regions.keys()[0]) if Content.regions.size() > 0 else ""
 
 
-## Lighter settings on phones and in the browser; full settings on desktop.
+## Fits the game to the device: how many frames a second, how much is drawn in each
+## (core/quality.gd, once the world stands), and what of its edges to stay clear of.
 func _apply_device_profile() -> void:
 	var low_end := OS.has_feature("mobile") or OS.has_feature("web")
 	Engine.max_fps = 30 if low_end else 60
+	quality = QualityScript.new()
+	quality.name = "Quality"
+	add_child(quality)
+	ready.connect(_fit_to_device, CONNECT_ONE_SHOT)
+
+
+func _fit_to_device() -> void:
+	if player == null:
+		return  # (no region to play)
+	quality.begin(self, _sun, _environment)
+	_fit_screen()
+	get_tree().root.size_changed.connect(_fit_screen)
+	Screen.first_picture()
+
+
+## Clear of the screen's notch and round corners. (How big text is: the hud's _fit_dots.)
+func _fit_screen() -> void:
+	hud.keep_clear(Screen.margins(get_tree().root))
 
 
 func _setup_environment() -> void:
 	var high := Materials.high_quality
-	var sky_material := ProceduralSkyMaterial.new()
-	sky_material.ground_bottom_color = Color("5b5a55")
-	sky_material.sun_angle_max = 20.0
-	var sky := Sky.new()
-	sky.sky_material = sky_material
+	Materials.set_streets(CityBuilder.footprint(city_cfg), float(city_cfg.get("block_size", 40.0)) + float(city_cfg.get("road_width", 12.0)), float(city_cfg.get("road_width", 12.0)))
+	var sky := SkyScript.new()
 	var env := Environment.new()
-	env.background_mode = Environment.BG_SKY
-	env.sky = sky
+	# The sky you see is SkyScript's own; the engine's only gives light and mirror images.
+	env.background_mode = Environment.BG_COLOR
+	env.sky = sky.light
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_sky_contribution = 0.45
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
+	env.tonemap_agx_white = 2.0  # (what phones and browsers are held to: all look alike)
 	env.glow_enabled = true
-	env.glow_intensity = 0.5
-	env.glow_bloom = 0.04
+	env.glow_intensity = 0.45
+	# Lamps and the sun on the sea spill light, a white wall in the sun does not. (The same
+	# brightness for both: the low tier measures it as the screen shows it, not as light.)
+	env.glow_hdr_threshold = 2.2 if high else 1.42
+	env.glow_hdr_scale = 2.0 if high else 0.45  # (how far above that light spills in full)
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.1
+	env.adjustment_saturation = 1.12
 	env.adjustment_contrast = 1.05
+	# Haze: the same on every device, so far things look alike (its color is DayNight's).
+	env.fog_enabled = true
+	env.fog_density = 0.00035 if region.has("world") else 0.0015
+	env.fog_sky_affect = 0.0
 	if high:
-		# "High" preset: soft contact shadows, bounce light and distance haze.
+		# "High" preset: soft contact shadows.
 		env.ssao_enabled = true
 		env.ssao_radius = 1.4
 		env.ssao_intensity = 2.0
-		env.ssil_enabled = true
-		env.fog_enabled = true
-		env.fog_light_color = Color("e9c4a6")
-		env.fog_density = 0.0011 if region.has("world") else 0.003
-		env.fog_aerial_perspective = 0.7
-		env.fog_sky_affect = 0.15
+	_environment = env
 	var world_env := WorldEnvironment.new()
 	world_env.environment = env
 	add_child(world_env)
 
 	var sun := DirectionalLight3D.new()
 	sun.name = "Sun"
-	sun.shadow_enabled = high or not (OS.has_feature("mobile") or OS.has_feature("web"))
-	sun.directional_shadow_max_distance = 120.0 if high else 50.0
-	sun.shadow_blur = 1.4
+	sun.directional_shadow_split_1 = 0.2
+	sun.shadow_blur = 1.4  # (how far, how sharp and whether at all: core/quality.gd)
+	_sun = sun
 	add_child(sun)
 
 	day_night = DayNightScript.new()
 	day_night.name = "DayNight"
 	add_child(day_night)
 	day_night.start_date = String(region.get("start_date", day_night.start_date))
-	day_night.setup(sun, sky_material, env)
+	day_night.setup(sun, sky, env)
 	day_night.set_time(float(region.get("start_time", 16.5)))
 	weather = WeatherScript.new()
 	weather.name = "Weather"
 	add_child(weather)
 	weather.setup(day_night, region)
+	add_child(sky)
 
 
 ## +1 where the region drives on the right, -1 on the left.
@@ -387,6 +433,8 @@ func sleep_until(hour: float) -> void:
 	day_night.set_time(hour)
 	GameState.restore_energy(GameState.MAX_ENERGY)
 	update_shops()
+	for house in houses:
+		house.mend()  # (a door broken in is mended by morning)
 	var taken_back := _take_cars_back()
 	save_game()
 	GameState.notify(Content.t("slept", [day_night.clock_text()]))
@@ -545,6 +593,11 @@ func spawn_region_state() -> void:
 			var spot: Transform3D = layout[part]
 			spawn_item(String(furniture.get(part, "")), home.transform * spot.origin, "home:%s" % part,
 				home.transform.basis.get_euler().y + spot.basis.get_euler().y)
+	var stash := String(city_cfg.get("houses", {}).get("stash", ""))
+	for house in houses:
+		house.mend()
+		if stash != "":
+			spawn_item(stash, house.stash_position(), "%s:stash" % house.key, house.rotation.y)
 	if pier:
 		var mooring: Dictionary = pier.get_meta("mooring")
 		spawn_vehicle("base.boat", mooring["pos"], mooring["yaw"], "vehicle:boat")
@@ -581,17 +634,18 @@ func spawn_dropped_item(item_id: String, pos: Vector3, rot_y := 0.0) -> Node3D:
 
 
 ## A car the player took from traffic. It is kept in save files like region vehicles.
-func spawn_taken_vehicle(vehicle_id: String, pos: Vector3, rot_y: float) -> Node3D:
+func spawn_taken_vehicle(vehicle_id: String, pos: Vector3, rot_y: float, paint := "") -> Node3D:
 	_taken_counter += 1
-	return spawn_vehicle(vehicle_id, pos, rot_y, "taken:%d" % _taken_counter)
+	return spawn_vehicle(vehicle_id, pos, rot_y, "taken:%d" % _taken_counter, paint)
 
 
-func spawn_vehicle(vehicle_id: String, pos: Vector3, rot_y: float, key: String) -> Node3D:
+func spawn_vehicle(vehicle_id: String, pos: Vector3, rot_y: float, key: String, paint := "") -> Node3D:
 	var def: Dictionary = Content.vehicles.get(vehicle_id, {})
 	if def.is_empty():
 		push_warning("Unknown vehicle '%s'" % vehicle_id)
 		return null
 	var node: CharacterBody3D = VehicleScript.new()
+	node.paint = paint
 	node.setup(vehicle_id, def, key)
 	node.position = pos
 	node.rotation.y = rot_y
@@ -791,6 +845,11 @@ func build_save_data() -> Dictionary:
 		# Respawning spawns (like parcel boxes) come back by themselves, so skip them.
 		if _find_by_key(spawn_key) == null and not bool(item_spawns[i].get("respawn", false)):
 			removed.append(spawn_key)
+	# What was taken from someone else's home stays gone.
+	if String(city_cfg.get("houses", {}).get("stash", "")) != "":
+		for house in houses:
+			if _find_by_key("%s:stash" % house.key) == null:
+				removed.append("%s:stash" % house.key)
 	var added: Array[Dictionary] = []
 	var vehicle_states: Dictionary = {}
 	for child in dynamic_root.get_children():
@@ -810,6 +869,7 @@ func build_save_data() -> Dictionary:
 				state["window_broken"] = true
 			if String(child.key).begins_with("taken:"):
 				state["vehicle"] = child.vehicle_id
+				state["paint"] = child.paint
 			vehicle_states[child.key] = state
 	return {
 		"version": GameState.SAVE_VERSION,
@@ -821,6 +881,7 @@ func build_save_data() -> Dictionary:
 		"day": day_night.day,
 		"world": {"removed": removed, "added": added, "vehicles": vehicle_states},
 		"job": jobs.to_dict(),
+		"waypoint": _vec_to_array(route.waypoint) if route.waypoint != Vector3.INF else [],
 	}
 
 
@@ -858,7 +919,7 @@ func load_game() -> bool:
 	for vehicle_key in vehicle_states:
 		var state: Dictionary = vehicle_states[vehicle_key]
 		if String(vehicle_key).begins_with("taken:"):
-			var taken := spawn_taken_vehicle(String(state.get("vehicle", "")), Content.vec3(state.get("pos")), deg_to_rad(float(state.get("rot", 0))))
+			var taken := spawn_taken_vehicle(String(state.get("vehicle", "")), Content.vec3(state.get("pos")), deg_to_rad(float(state.get("rot", 0))), String(state.get("paint", "")))
 			if taken and state.has("fuel"):
 				taken.fuel = float(state["fuel"])
 			if taken and state.has("health"):
@@ -887,6 +948,8 @@ func load_game() -> bool:
 	camera_rig.snap_to_target()
 	GameState.stats_from_dict(data.get("stats", {}))
 	jobs.restore(data.get("job", {}))
+	var marked: Array = data.get("waypoint", [])
+	route.mark(Content.vec3(marked) if marked.size() == 3 else Vector3.INF)
 	day_night.day = int(data.get("day", 0))
 	if data.has("time_of_day"):
 		day_night.set_time(float(data["time_of_day"]))

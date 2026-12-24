@@ -1,0 +1,442 @@
+extends Node
+## Pictures of how the game looks, small and quick enough for a machine with no graphics
+## card: a studio with every vehicle and a row of people, and a few fixed places in the
+## world. CI renders them on a branch and on main (.github/workflows/look.yml):
+##   godot --path . res://tests/look.tscn -- --out=/tmp/look [--quality=low] [--only=studio]
+## Nothing is drawn while the world settles, only the pictures themselves. For each it
+## prints what drawing it takes, which does not depend on the machine:
+##   LOOK <name> draw_calls=<n> primitives=<n>
+## and how much of that is what you see and how much its shadows (OF_WHICH).
+
+const Humanoid := preload("res://core/humanoid.gd")
+const PLANTS := "res://core/plants.gd"
+## High over the city: its light, none of its streets.
+const STUDIO := Vector3(-60, 420, -60)
+
+var _out := "user://look"
+var _only := ""
+var _main: Node
+var _camera: Camera3D
+
+
+func _ready() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--out="):
+			_out = arg.trim_prefix("--out=")
+		elif arg.begins_with("--only="):
+			_only = arg.trim_prefix("--only=")
+	DirAccess.make_dir_recursive_absolute(_out)
+	_run.call_deferred()
+
+
+func _wait(steps: int) -> void:
+	for i in steps:
+		await get_tree().physics_frame
+
+
+func _shot(shot_name: String, from: Vector3, at: Vector3, fov := 60.0) -> void:
+	if _only != "" and not shot_name.begins_with(_only):
+		return
+	_camera.fov = fov
+	_camera.global_position = from
+	_camera.look_at(at)
+	_camera.make_current()
+	await _wait(4)
+	RenderingServer.render_loop_enabled = true
+	for i in 4:
+		await RenderingServer.frame_post_draw
+	_print_cost(shot_name)
+	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [_out, shot_name])
+	# The same view without the city's own meshes: the difference is what the city costs.
+	var city := _main.get_node_or_null("City") as Node3D
+	if city and shot_name.begins_with("street"):
+		city.visible = false
+		for i in 3:
+			await RenderingServer.frame_post_draw
+		_print_cost(shot_name + "_without_city")
+		city.visible = true
+	RenderingServer.render_loop_enabled = false
+
+
+func _print_cost(shot_name: String) -> void:
+	print("LOOK %s draw_calls=%d primitives=%d" % [shot_name,
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
+	var view := get_viewport().get_viewport_rid()
+	var parts := []
+	for type in [RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW]:
+		parts.append(RenderingServer.viewport_get_render_info(view, type, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME))
+		parts.append(RenderingServer.viewport_get_render_info(view, type, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME))
+	print("OF_WHICH %s seen %d draw calls, %d primitives; for shadows %d, %d" % ([shot_name] + parts))
+
+
+func _run() -> void:
+	RenderingServer.render_loop_enabled = false
+	var from := Time.get_ticks_msec()
+	_main = load("res://scenes/main.tscn").instantiate()
+	get_tree().root.add_child(_main)
+	print("READY after %d ms" % (Time.get_ticks_msec() - from))
+	_main.hud.visible = false
+	_sky_now("clear", 0.0)
+	_main.day_night.paused = true
+	_main.day_night.set_time(16.0)
+	_camera = Camera3D.new()
+	_camera.far = 6000.0
+	_main.add_child(_camera)
+	await _wait(200)
+	# (CI draws the three parts on three machines.)
+	var args := OS.get_cmdline_user_args()
+	var part := 0
+	for arg in args:
+		if arg.begins_with("--part="):
+			part = int(arg.trim_prefix("--part="))
+	if part in [0, 1]:
+		await _studio()
+		await _plain()
+		await _island()
+		await _buttons()
+	if part in [0, 2]:
+		await _places()
+		await _screens()
+	if part in [0, 3]:
+		await _steps()
+		await _skies()
+		await _jakarta()
+	get_tree().quit()
+
+
+func _studio() -> void:
+	var floor_mesh := MeshInstance3D.new()
+	var slab := BoxMesh.new()
+	slab.size = Vector3(80, 0.2, 80)
+	floor_mesh.mesh = slab
+	floor_mesh.material_override = Content.material("sidewalk", "concrete")
+	_main.add_child(floor_mesh)
+	floor_mesh.global_position = STUDIO - Vector3(0, 0.1, 0)
+	var ids: Array = Content.vehicles.keys()
+	ids.sort()
+	for i in ids.size():
+		var model := Content.build_model(Content.vehicles[ids[i]].get("model", {}))
+		_main.add_child(model)
+		model.global_position = STUDIO + Vector3((i - (ids.size() - 1) * 0.5) * 3.4, 0, 0)
+		model.rotation.y = deg_to_rad(25)
+	await _shot("studio_vehicles_front", STUDIO + Vector3(-3, 3.6, -13), STUDIO + Vector3(0, 0.6, 0), 55)
+	await _shot("studio_vehicles_back", STUDIO + Vector3(3, 3.2, 13), STUDIO + Vector3(0, 0.6, 0), 55)
+	var hatch := STUDIO + Vector3((ids.find("base.hatchback") - (ids.size() - 1) * 0.5) * 3.4, 0, 0)
+	await _shot("studio_car_close", hatch + Vector3(-2.6, 1.7, -4.4), hatch + Vector3(0, 0.6, 0), 45)
+
+	var people := STUDIO + Vector3(0, 0, 25)
+	var looks := [["red", "denim", "skin_light"], ["teal_dark", "dark", "skin_dark"], ["white", "navy", "skin_tan"],
+		["mustard", "denim", "skin_medium"], ["navy", "dark", "skin_light"], ["wall_sky", "denim", "skin_dark"]]
+	for i in looks.size():
+		var body := Humanoid.new()
+		body.configure(looks[i][0], looks[i][1], looks[i][2], i == 3)
+		if i == 4:
+			body.cap = "navy"
+		_main.add_child(body)
+		body.global_position = people + Vector3((i - 2.5) * 1.1, 0, 0)
+		if i == 5:
+			body.set_pose("sit")
+		elif i % 2 == 1:
+			for step in 12 + i * 7:
+				body.animate(4.0 if i == 1 else 1.6, 1.0 / 60.0)
+	await _shot("studio_people", people + Vector3(-1.2, 1.5, -6.2), people + Vector3(0, 0.95, 0), 45)
+	await _shot("studio_people_side", people + Vector3(-6.0, 1.6, -3.2), people + Vector3(0, 0.95, 0), 40)
+	await _shot("studio_person_close", people + Vector3(-3.1, 1.6, -1.7), people + Vector3(-2.7, 1.35, 0), 40)
+	# A walk and a run, seen from the side: moments of a stride next to each other.
+	for i in 8:
+		var body := Humanoid.new()
+		body.configure("blue", "denim", "skin_tan")
+		_main.add_child(body)
+		body.global_position = people + Vector3((i - 3.5) * 1.15, 0, 9)
+		body.rotation.y = PI * 0.5
+		for step in 60 + (i % 4) * (9 if i < 4 else 6):
+			body.animate(1.4 if i < 4 else 6.0, 1.0 / 60.0)
+	for i in 2:
+		var caller := Humanoid.new()
+		caller.configure(["wall_mint", "mustard"][i], "denim", ["skin_tan", "skin_dark"][i], i == 1)
+		_main.add_child(caller)
+		caller.global_position = people + Vector3(i * 0.9, 0, 18)
+		caller.rotation.y = -0.6 + i * 1.4
+		caller.phoning = true
+	await _shot("studio_phoning", people + Vector3(0.45, 1.5, 15.6), people + Vector3(0.45, 1.3, 18), 40)
+	await _shot("studio_people_moving", people + Vector3(0, 1.3, 2.2), people + Vector3(0, 0.9, 9), 45)
+
+	# What grows on the island, close by and (behind) as it is from afar.
+	var bed := STUDIO + Vector3(0, 0, -30)
+	var kinds := ["palm", "tree", "mangrove"]
+	for i in kinds.size():
+		for row in 2:
+			var plant := MeshInstance3D.new()
+			if ResourceLoader.exists(PLANTS):
+				plant.mesh = load(PLANTS).mesh(kinds[i], row == 0)
+			else:
+				plant.mesh = _main.terrain._tree_mesh(kinds[i])
+			_main.add_child(plant)
+			plant.global_position = bed + Vector3((i - 1) * 8.5, 0, row * -9.0)
+	await _shot("studio_plants", bed + Vector3(2, 3.2, 15), bed + Vector3(0, 3.6, 0), 60)
+	await _shot("studio_plants_above", bed + Vector3(-8, 11, 9), bed + Vector3(-1, 3.5, 0), 60)
+
+
+func _places() -> void:
+	# (The streets are 12 m wide, 52 m apart: crossings at multiples of 52.)
+	await _shot("street", Vector3(1.5, 1.9, 30), Vector3(3.0, 2.6, 0), 70)
+	await _shot("street_corner", Vector3(47.5, 2.4, 61), Vector3(66, 4.0, 40), 70)
+	await _shot("street_shops", Vector3(53.5, 1.7, 36), Vector3(61, 3.6, 24), 65)
+	await _shot("street_front", Vector3(80, 1.9, 58), Vector3(77, 5.2, 43), 75)
+	await _shot("street_from_above", Vector3(0, 30, 0), Vector3(60, 0, 60), 60)
+	await _shot("skyline", Vector3(-220, 60, 90), Vector3(80, 20, 80), 50)
+	if _main.world_gen:
+		var beach := _shore()
+		await _shot("beach", beach + Vector3(0, 3.0, 0), beach + Vector3(-40, 0, 60), 65)
+	_main.day_night.set_time(18.2)
+	await _shot("street_dusk", Vector3(47.5, 2.4, 61), Vector3(66, 4.0, 40), 70)
+	_main.day_night.set_time(21.0)
+	await _shot("street_night", Vector3(1.5, 1.9, 30), Vector3(3.0, 2.6, 0), 70)
+	await _shot("street_neon", Vector3(47.5, 2.4, 61), Vector3(66, 4.0, 40), 70)
+
+
+## The same places under other skies. The city is on the east shore: the sun comes up over
+## the open sea.
+func _skies() -> void:
+	if _main.world_gen:
+		_main.day_night.set_time(6.4)
+		await _shot("sea_sunrise", Vector3(228, 3.0, 60), Vector3(330, 4.0, 76), 65)
+		_main.day_night.set_time(12.0)
+		await _shot("sea_noon", Vector3(212, 9.0, 40), Vector3(262, 0.0, 90), 65)
+	_main.day_night.set_time(12.0)
+	await _shot("street_noon", Vector3(47.5, 2.4, 61), Vector3(66, 4.0, 40), 70)
+	_main.day_night.set_time(17.9)
+	await _shot("street_sunset", Vector3(80, 2.0, 52.5), Vector3(20, 5.5, 52), 70)
+	_main.day_night.set_time(21.0)
+	await _shot("skyline_night", Vector3(-220, 60, 90), Vector3(80, 20, 80), 50)
+	_sky_now("rain", 1.0)
+	await _shot("street_night_rain", Vector3(47.5, 2.4, 61), Vector3(66, 4.0, 40), 70)
+	_main.day_night.set_time(15.0)
+	await _shot("street_rain", Vector3(1.5, 1.9, 30), Vector3(3.0, 2.6, 0), 70)
+	_sky_now("cloudy", 0.0)
+	await _shot("skyline_cloudy", Vector3(-220, 60, 90), Vector3(80, 20, 80), 50)
+
+
+## The other region's city, stood in this one's place.
+func _jakarta() -> void:
+	_sky_now("clear", 0.0)
+	_main.day_night.set_time(16.0)
+	var cfg: Dictionary = Content.regions["jakarta"]["city"].duplicate()
+	cfg["standalone"] = false
+	var here: Node = _main.get_node("City")
+	_main.remove_child(here)
+	here.queue_free()
+	_main.add_child(load("res://core/city_builder.gd").build(cfg))
+	await _shot("street_jakarta", Vector3(1.5, 1.9, 30), Vector3(3.0, 2.6, 0), 70)
+	await _shot("street_jakarta_corner", Vector3(47.5, 2.4, 61), Vector3(66, 4.0, 40), 70)
+	_main.day_night.set_time(12.0)
+	await _shot("street_jakarta_noon", Vector3(47.5, 2.4, 61), Vector3(66, 4.0, 40), 70)
+	_main.day_night.set_time(18.2)
+	await _shot("street_jakarta_dusk", Vector3(47.5, 2.4, 61), Vector3(66, 4.0, 40), 70)
+	_main.day_night.set_time(21.0)
+	await _shot("street_jakarta_night", Vector3(47.5, 2.4, 61), Vector3(66, 4.0, 40), 70)
+
+
+## The weather as it is once it has settled, not half a minute from now.
+func _sky_now(state: String, wet: float) -> void:
+	var look: Array = _main.weather.LOOK[state]
+	_main.weather.forced = state
+	_main.weather._cloud = look[0]
+	_main.weather._rain = look[1]
+	_main.weather._fog = look[2]
+	_main.weather.wet = wet
+
+
+## Out of town: a wood, the first village and a road between towns, with the ground in
+## detail there as it is where you are.
+func _island() -> void:
+	if _main.world_gen == null:
+		return
+	_main.day_night.set_time(15.0)
+	var gen = _main.world_gen
+	var wood := Vector3.INF
+	for ring in range(2, 40):
+		for k in 24:
+			var x := cos(k * TAU / 24) * ring * 40.0 - 100.0
+			var z := sin(k * TAU / 24) * ring * 40.0
+			if wood == Vector3.INF and gen.vegetation(x, z, gen.height(x, z), 0.1) == "tree" and gen.is_forest(x + 40.0, z) and gen.is_forest(x, z + 40.0) and gen.is_forest(x + 40, z + 40):
+				wood = Vector3(x, gen.height(x, z), z)
+	await _go(wood)
+	await _shot("wood", wood + Vector3(0, 2.2, 0), wood + Vector3(40, gen.height(wood.x + 40, wood.z + 40) - wood.y + 3.0, 40), 70)
+	await _shot("wood_from_above", wood + Vector3(-30, 45, -30), wood + Vector3(70, 0, 70), 60)
+	var village: Dictionary = gen.roads.settlements.filter(func(s: Dictionary) -> bool: return String(s["kind"]) != "town")[0]
+	var middle := Vector3(village["center"].x, village["height"], village["center"].y)
+	await _go(middle)
+	await _shot("village", middle + Vector3(2, 2.4, 0), middle + Vector3(30, 3, 22), 70)
+	var road: PackedVector3Array = gen.roads.edges[0]["points"]
+	var here := road[road.size() / 2]
+	await _go(here)
+	await _shot("road", here + Vector3(0, 2.4, 0), road[road.size() / 2 + 3] + Vector3(0, 2.0, 0), 70)
+
+
+## The same streets with nothing casting a shadow, on both sides: what is left of the
+## difference is what stands there, and how it is drawn.
+func _plain() -> void:
+	if Materials.high_quality:
+		return
+	var sun: DirectionalLight3D = _main.find_child("Sun", true, false)
+	var shadowed := sun.shadow_enabled
+	sun.shadow_enabled = false
+	_main.day_night.set_time(16.0)
+	await _shot("plain_street", Vector3(1.5, 1.9, 30), Vector3(3.0, 2.6, 0), 70)
+	await _shot("plain_street_corner", Vector3(47.5, 2.4, 61), Vector3(66, 4.0, 40), 70)
+	if _main.world_gen:
+		var beach := _shore()
+		await _shot("plain_beach", beach + Vector3(0, 3.0, 0), beach + Vector3(-40, 0, 60), 65)
+	sun.shadow_enabled = shadowed
+
+
+func _go(to: Vector3) -> void:
+	_main.player.global_position = to + Vector3(0, 1, 0)
+	_main.player.visible = false
+	_main.terrain.build_near_now(to)
+	await _wait(10)
+
+
+## The screen of a phone: its buttons on foot, by something to buy, and at the wheel.
+func _buttons() -> void:
+	_main.day_night.set_time(16.0)
+	_main.hud.visible = true
+	_main.touch.visible = true
+	var fixed := _camera
+	var player: Node3D = _main.player
+	player.visible = true
+	player.global_position = Vector3(3, 0, 26)
+	_main.terrain.build_near_now(player.global_position)
+	await _screen_shot("screen_on_foot")
+	for item in get_tree().get_nodes_in_group("world_item"):
+		if item.item_id == "bayport.hotdog_cart":
+			player.global_position = item.global_position + Vector3(-1.4, 0, 0)
+	await _screen_shot("screen_by_a_seller")
+	for car in get_tree().get_nodes_in_group("vehicle"):
+		if car.vehicle_id == "base.hatchback" and player.vehicle == null:
+			player.enter_vehicle(car)
+	await _screen_shot("screen_at_the_wheel")
+	player.exit_vehicle()
+	_camera = fixed
+	_main.hud.visible = false
+
+
+## Through the player's own camera.
+func _screen_shot(shot_name: String) -> void:
+	await _wait(60)
+	_camera = _main.camera_rig._camera
+	await _shot(shot_name, _camera.global_position, _camera.global_position - _camera.global_basis.z, 70)
+
+
+## What each step of core/quality.gd takes in the same two places.
+func _steps() -> void:
+	if Materials.high_quality or _main.get("quality") == null:
+		return
+	_main.day_night.set_time(16.0)
+	for i in _main.quality.STEPS.size():
+		_main.quality.hold(i)
+		await _shot("step_%s_corner" % _main.quality.STEPS[i]["name"], Vector3(47.5, 2.4, 61), Vector3(66, 4.0, 40), 70)
+		await _shot("step_%s_skyline" % _main.quality.STEPS[i]["name"], Vector3(-220, 60, 90), Vector3(80, 20, 80), 50)
+	_main.quality.hold(_main.quality.TIERS["low"])
+
+
+## The first dry sand going west from the city's west side.
+func _shore() -> Vector3:
+	var gen = _main.world_gen
+	var last := Vector3(-60, 0, 80)
+	for x in range(-60, -2400, -4):
+		var here := Vector3(x, gen.height(x, 80.0), 80.0)
+		if here.y < gen.sea_level + 0.3:
+			return last
+		last = here
+	return last
+
+
+## What is drawn over the game: the minimap with a way on it by day and by night, and the
+## phone: a laptop's screen on the tier a laptop gets, a phone's on a phone's.
+func _screens() -> void:
+	if _only != "" and not "screen".begins_with(_only) and not _only.begins_with("screen"):
+		return
+	var player: Node3D = _main.player
+	var phone: Control = _main.phone
+	_main.hud.visible = true
+	player.global_position = Vector3(2.5, 0.1, 40)
+	player.set_facing(0.0)
+	_main.camera_rig.yaw = 0.0
+	_main.camera_rig.snap_to_target()
+	var route: Node = _main.get("route")  # (none on a base from before there was one)
+	var town: Dictionary = _main.world_gen.roads.settlements[0]
+	for screen: Vector2i in [Vector2i(1280, 720), Vector2i(844, 390)]:
+		var on := "wide" if screen.x > 1000 else "phone"
+		if (on == "wide") != Materials.high_quality:
+			continue
+		get_tree().root.size = screen
+		_main.touch.visible = on == "phone"
+		for hour: float in [13.0, 21.5]:
+			_main.day_night.set_time(hour)
+			if route:
+				route.mark(Vector3(150, 0.2, -10))
+			_main.hud.flash_status()
+			_main.hud.show_notice(Content.t("saved"))
+			GameState.say(Content.t("taxi_passenger"), Content.t("taxi_destination", ["LIBERTY DINER"]))
+			await _screen("screen_%s_%s" % [on, "day" if hour < 18.0 else "night"])
+		_main.day_night.set_time(16.0)
+		phone.toggle()
+		await _screen("screen_%s_home" % on)
+		phone._show("map")
+		await _screen("screen_%s_map" % on)
+		if route:
+			route.mark(_main.surface_at(town["center"].x, town["center"].y))
+			phone.map.show_way()
+		await _screen("screen_%s_map_far" % on)
+		phone._show("jobs")
+		await _screen("screen_%s_jobs" % on)
+		_main.jobs.accept(1)
+		await _screen("screen_%s_job" % on)
+		phone.toggle()
+		if on == "wide":
+			await _drive(route)
+		_main.jobs.cancel()
+	if route and not Materials.high_quality:  # (the land as a browser keeps it: the first, coarser picture)
+		var map: Control = _main.minimap
+		map.map_texture = ImageTexture.create_from_image(map.Sheet.land_picture(_main.world_gen, map.FIRST_MAP))
+		map.redrawn.emit()
+		phone.toggle()
+		phone._show("map")
+		await _screen("screen_phone_map_browser")
+		phone.toggle()
+		_main.hud.dots = 1.5
+		get_tree().root.size = Vector2i(1266, 585)
+		await _screen("screen_phone_sharp")
+		_main.hud.dots = 0.0
+
+
+## At the wheel with a job's way ahead, which the lanes give.
+func _drive(route: Node) -> void:
+	var player: Node3D = _main.player
+	for car in get_tree().get_nodes_in_group("vehicle"):
+		if car.vehicle_id == "base.hatchback":
+			player.global_position = car.global_position + Vector3(1.5, 0, 0)
+			player.enter_vehicle(car)
+			car.fuel = car.fuel_capacity * 0.2
+			break
+	if route:
+		await _screen("screen_wide_drive")
+	player.exit_vehicle()
+	player.global_position = Vector3(2.5, 0.1, 40)
+
+
+## A picture through the game's own camera, with everything over it.
+func _screen(shot_name: String) -> void:
+	_main.camera_rig._camera.make_current()
+	await _wait(50)
+	RenderingServer.render_loop_enabled = true
+	for i in 10:  # (the light from the sky takes a few to follow the hour)
+		await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [_out, shot_name])
+	print("LOOK %s draw_calls=%d primitives=%d" % [shot_name,
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
+	RenderingServer.render_loop_enabled = false

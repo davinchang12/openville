@@ -11,10 +11,14 @@ extends RefCounted
 
 const MeshBatcher := preload("res://core/mesh_batcher.gd")
 const StreetKit := preload("res://core/street_kit.gd")
+const CityShapes := preload("res://core/city_shapes.gd")
 
 const CURB_HEIGHT := 0.15
-## Past this distance each block is drawn as one plain surface (see MeshBatcher.build_far).
-const DETAIL_RANGE := 500.0
+## How round a sidewalk's corners are. (What you walk on stays square: see ground_height().)
+const CURB_RADIUS := 2.0
+## Past this distance a block is drawn plain (see MeshBatcher.build_with_far). A window is
+## two or three pixels wide there.
+const DETAIL_RANGE := 230.0
 
 
 ## Height of the walkable surface at a position: sidewalks are raised, roads are not.
@@ -108,14 +112,13 @@ static func build(cfg: Dictionary, avoid: Array[Vector3] = []) -> Node3D:
 		for iz in range(-1, blocks_z + 1):
 			var x0 := ix * cell + road * 0.5
 			var z0 := iz * cell + road * 0.5
-			var mid := Vector3(x0 + block * 0.5, 0, z0 + block * 0.5)
-			g.add("box", Vector3(block, CURB_HEIGHT, block), mid + Vector3(0, CURB_HEIGHT * 0.5, 0), "sidewalk", "concrete")
 			_sidewalk_collision(collision, x0, z0, block)
-			_painted_curb(g, x0, z0, block, String(style.get("curb", "painted")) == "painted")
 	_road_markings(g, blocks_x, blocks_z, cell, road)
 	if standalone:
 		_skyline(g, rng, center, maxf(size_x, size_z))
-	root.add_child(ground.build("Ground"))
+	var ground_mesh := ground.build("Ground")
+	ground_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # (it lies flat)
+	root.add_child(ground_mesh)
 
 	# --- Blocks: one mesh per block so off-screen blocks are culled -------------------------
 	var names: Array = style.get("shop_names", ["SHOP"]).duplicate()
@@ -141,6 +144,14 @@ static func build(cfg: Dictionary, avoid: Array[Vector3] = []) -> Node3D:
 	var home := {}
 	var home_cfg: Dictionary = cfg.get("home", {})
 	var home_block := Vector2i(int(home_cfg["block"][0]), int(home_cfg["block"][1])) if home_cfg.has("block") else Vector2i(-2, -2)
+	# Someone else's homes, one in each block the region names ("houses": {"blocks":
+	# [[x, z], ...]}): the first shophouse there that is not on a corner, a landmark, a
+	# walk-in shop or your home. [{facade: Transform3D, width, block: Vector2i, key}].
+	var houses: Array[Dictionary] = []
+	root.set_meta("houses", houses)
+	var house_blocks: Array[Vector2i] = []
+	for hb in cfg.get("houses", {}).get("blocks", []):
+		house_blocks.append(Vector2i(int(hb[0]), int(hb[1])))
 	var floors: Array = style.get("floors", [1, 3])
 	for ix in range(-1, blocks_x + 1):
 		for iz in range(-1, blocks_z + 1):
@@ -152,8 +163,11 @@ static func build(cfg: Dictionary, avoid: Array[Vector3] = []) -> Node3D:
 			var iz0 := z0 + walk
 			var inner := block - walk * 2.0
 			var ring := ix < 0 or iz < 0 or ix >= blocks_x or iz >= blocks_z
+			_sidewalk(kit, x0, z0, block, walk)
+			_painted_curb(kit, x0, z0, block, String(style.get("curb", "painted")) == "painted")
 			if ring:
 				name_index = _edge_block(kit, rng, ix, iz, blocks_x, blocks_z, ix0, iz0, inner, floors, names, name_index, shops)
+				kit.dress_sides()
 				root.add_child(batch.build_with_far("Edge_%d_%d" % [ix, iz], DETAIL_RANGE))
 				var occ := kit.build_occluder()
 				if occ:
@@ -162,6 +176,7 @@ static func build(cfg: Dictionary, avoid: Array[Vector3] = []) -> Node3D:
 			if rng.randf() < park_chance:
 				parks.append(Rect2(ix0, iz0, inner, inner))
 				kit.add("box", Vector3(inner, 0.04, inner), Vector3(ix0 + inner * 0.5, CURB_HEIGHT + 0.02, iz0 + inner * 0.5), "grass", "foliage")
+				_park(kit, Vector3(ix0 + inner * 0.5, CURB_HEIGHT, iz0 + inner * 0.5), inner)
 				for t in 6:
 					kit.tree(Vector3(ix0 + rng.randf_range(3, inner - 3), CURB_HEIGHT, iz0 + rng.randf_range(3, inner - 3)))
 			else:
@@ -192,16 +207,24 @@ static func build(cfg: Dictionary, avoid: Array[Vector3] = []) -> Node3D:
 							_record_landmark(landmarks, landmark, pos, row["yaw"])
 						var walk_in := _claim_walk_in(cfg, counters, shop_name)
 						var storeys := rng.randi_range(int(floors[0]), int(floors[1]))
-						if home.is_empty() and Vector2i(ix, iz) == home_block and landmark.is_empty() and not walk_in \
-								and not (corner and (k == 0 or k == count - 1)):
+						var block_at := Vector2i(ix, iz)
+						var plain: bool = landmark.is_empty() and not walk_in and not (corner and (k == 0 or k == count - 1))
+						var lived_in := false
+						if home.is_empty() and block_at == home_block and plain:
 							# Built from the same draws as the shophouse it replaces (see StreetKit.home).
 							kit.home(w, storeys, shop_name, k + 1)
-							home = {"facade": StreetKit.at(pos, row["yaw"]), "width": w, "block": Vector2i(ix, iz)}
+							home = {"facade": StreetKit.at(pos, row["yaw"]), "width": w, "block": block_at}
+							lived_in = true
+						elif plain and house_blocks.has(block_at) and not houses.any(func(hs: Dictionary) -> bool: return hs["block"] == block_at):
+							# (As the home: built from the same draws as the shophouse it replaces.)
+							kit.other_home(w, storeys, shop_name, k + 1)
+							houses.append({"facade": StreetKit.at(pos, row["yaw"]), "width": w, "block": block_at, "key": "house:%d,%d" % [ix, iz]})
+							lived_in = true
 						else:
 							kit.ruko(w, storeys, shop_name, corner and k == 0, corner and k == count - 1, walk_in)
-						# (The home is no shop: no job or fare goes to it. Both draw from dice of
+						# (A home is no shop: no job or fare goes to it. Both draw from dice of
 						# their own, so one shop fewer changes nothing else.)
-						if home.is_empty() or home["facade"].origin != pos:
+						if not lived_in:
 							_record_shop(shops, shop_name, pos, row["yaw"])
 						if walk_in:
 							_record_counter(cfg, counters, shop_name, StreetKit.at(pos, row["yaw"]), w, Vector2i(ix, iz))
@@ -212,6 +235,7 @@ static func build(cfg: Dictionary, avoid: Array[Vector3] = []) -> Node3D:
 					kit.push(StreetKit.at(Vector3(ix0 + inner * 0.5, CURB_HEIGHT, iz0 + inner * 0.5)))
 					kit.tower(Vector3(core - 0.5, rng.randf_range(14, 34), core - 0.5))
 					kit.pop()
+			kit.dress_sides()
 			_street_furniture(kit, rng, x0, z0, block, walk, avoid, props, counters,
 					home if Vector2i(ix, iz) == home_block else {})
 			root.add_child(batch.build_with_far("Block_%d_%d" % [ix, iz], DETAIL_RANGE))
@@ -357,17 +381,44 @@ static func _sidewalk_collision(body: StaticBody3D, x0: float, z0: float, block:
 		body.add_child(node)
 
 
-static func _painted_curb(g: StreetKit, x0: float, z0: float, block: float, painted: bool) -> void:
-	var segments := int(block)
-	var step := block / segments
-	for k in segments:
-		var c := ("white" if k % 2 == 0 else "dark") if painted else "concrete"
-		var t := x0 + step * (k + 0.5)
-		var u := z0 + step * (k + 0.5)
-		g.add("box", Vector3(step, 0.17, 0.2), Vector3(t, 0.085, z0 + 0.1), c, "concrete")
-		g.add("box", Vector3(step, 0.17, 0.2), Vector3(t, 0.085, z0 + block - 0.1), c, "concrete")
-		g.add("box", Vector3(0.2, 0.17, step), Vector3(x0 + 0.1, 0.085, u), c, "concrete")
-		g.add("box", Vector3(0.2, 0.17, step), Vector3(x0 + block - 0.1, 0.085, u), c, "concrete")
+## The paving of a block, its corners rounded, with joints between the slabs close by.
+static func _sidewalk(kit: StreetKit, x0: float, z0: float, block: float, walk: float) -> void:
+	var middle := Transform3D(Basis(), Vector3(x0 + block * 0.5, 0, z0 + block * 0.5))
+	var paving := Content.color("sidewalk").lerp(Color("d8cbb4"), 0.45)
+	var slab: Array = CityShapes.keep(["sidewalk", block], func() -> Array:
+		return CityShapes.extrude(CityShapes.plan(block, block, [CURB_RADIUS, CURB_RADIUS, CURB_RADIUS, CURB_RADIUS]), 0.0, CURB_HEIGHT))
+	kit.put(slab, middle, paving)
+	kit.put(slab, middle, paving, "paint", StreetKit.FAR)
+	var joints: Array = CityShapes.keep(["joints", block, walk], func() -> Array:
+		var parts := []
+		for side in 4:
+			var turn := Transform3D(Basis(Vector3.UP, side * PI * 0.5), Vector3.ZERO)
+			for k in range(1, int(block / 1.5)):
+				parts.append([StreetKit.unit("slab"), turn * StreetKit.sized(Vector3(0.025, 1, walk - 0.25), Vector3(-block * 0.5 + k * 1.5, 0, -block * 0.5 + 0.2 + (walk - 0.25) * 0.5)), Color.WHITE])
+			parts.append([StreetKit.unit("slab"), turn * StreetKit.sized(Vector3(block - walk, 1, 0.025), Vector3(0, 0, -block * 0.5 + walk * 0.55)), Color.WHITE])
+		var all: Array = StreetKit.joined(parts)
+		return [all[0], all[1]])
+	kit.put(joints, middle.translated(Vector3(0, CURB_HEIGHT + 0.006, 0)), paving.darkened(0.22), "paint", StreetKit.FINE)
+
+
+static func _painted_curb(kit: StreetKit, x0: float, z0: float, block: float, painted: bool) -> void:
+	var stripes := [Content.color("white"), Content.color("dark")] if painted else [Content.color("concrete").lightened(0.25)]
+	var kerb: Array = CityShapes.keep(["kerb", block, painted], func() -> Array:
+		var outline: Array = CityShapes.plan(block, block, [CURB_RADIUS, CURB_RADIUS, CURB_RADIUS, CURB_RADIUS])
+		return CityShapes.rim(CityShapes.divided(outline, 1.0) if painted else outline, 0.2, 0.0, CURB_HEIGHT + 0.02, stripes))
+	kit.put(kerb, Transform3D(Basis(), Vector3(x0 + block * 0.5, 0, z0 + block * 0.5)), Color.WHITE)
+
+
+## A park's paths: a round place in the middle and a way out to each side.
+static func _park(kit: StreetKit, middle: Vector3, inner: float) -> void:
+	var gravel := Color("d9c7a0")
+	for turned in 2:
+		kit.flat(Vector2(2.6, inner) if turned == 0 else Vector2(inner, 2.6), middle + Vector3(0, 0.05 + turned * 0.004, 0), gravel)
+	kit.put(CityShapes.keep(["round place"], func() -> Array: return CityShapes.extrude(CityShapes.circle(11.0, 20), 0.0, 0.065)), Transform3D(Basis(), middle), gravel)
+	kit.put(CityShapes.keep(["round bed"], func() -> Array: return CityShapes.extrude(CityShapes.circle(3.6, 16), 0.0, 0.42)), Transform3D(Basis(), middle), Color("e9e2d2"))
+	for k in 7:
+		var out := Vector3(cos(k * TAU / 7.0), 0, sin(k * TAU / 7.0)) * 1.05
+		kit.put(StreetKit.unit("bush"), StreetKit.sized(Vector3(1.1, 0.9, 1.1), middle + out + Vector3(0, 0.55, 0)), [Color("4c8a3d"), Color("e0567a"), Color("5a9a45")][k % 3], "foliage")
 
 
 static func _road_markings(g: StreetKit, blocks_x: int, blocks_z: int, cell: float, road: float) -> void:
@@ -378,26 +429,26 @@ static func _road_markings(g: StreetKit, blocks_x: int, blocks_z: int, cell: flo
 		var z := road * 0.5
 		while z < length_z - road * 0.5:
 			if fposmod(z, cell) > road * 0.5 + 4.0 and fposmod(z, cell) < cell - road * 0.5 - 1.0:
-				g.add("box", Vector3(0.14, 0.012, 2.4), Vector3(i * cell, 0.006, z), "road_line", "paint")
+				g.flat(Vector2(0.14, 2.4), Vector3(i * cell, 0.012, z), "road_line")
 			z += spacing
 	for j in blocks_z + 1:
 		var x := road * 0.5
 		while x < length_x - road * 0.5:
 			if fposmod(x, cell) > road * 0.5 + 4.0 and fposmod(x, cell) < cell - road * 0.5 - 1.0:
-				g.add("box", Vector3(2.4, 0.012, 0.14), Vector3(x, 0.006, j * cell), "road_line", "paint")
+				g.flat(Vector2(2.4, 0.14), Vector3(x, 0.012, j * cell), "road_line")
 			x += spacing
-	# Zebra crossings next to every intersection.
+	# Zebra crossings next to every intersection, of paint that many have walked on.
 	var stripes := int((road - 1.2) / 1.0)
 	for i in blocks_x + 1:
 		for j in blocks_z:
 			var z := j * cell + road * 0.5 + 2.0
 			for k in stripes:
-				g.add("box", Vector3(0.6, 0.012, 3.0), Vector3(i * cell - road * 0.5 + 1.1 + k, 0.007, z), "white", "paint")
+				g.flat(Vector2(0.6, 3.0), Vector3(i * cell - road * 0.5 + 1.1 + k, 0.013, z), "#d4d4cd")
 	for j in blocks_z + 1:
 		for i in blocks_x:
 			var x := i * cell + road * 0.5 + 2.0
 			for k in stripes:
-				g.add("box", Vector3(3.0, 0.012, 0.6), Vector3(x, 0.007, j * cell - road * 0.5 + 1.1 + k), "white", "paint")
+				g.flat(Vector2(3.0, 0.6), Vector3(x, 0.013, j * cell - road * 0.5 + 1.1 + k), "#d4d4cd")
 
 
 ## True when a spot is in the way of a car going from the road into the home's garage:
@@ -440,6 +491,8 @@ static func _street_furniture(kit: StreetKit, rng: RandomNumberGenerator, x0: fl
 		doors.append((c["door"] as Transform3D).origin)
 	if not home.is_empty():
 		doors.append((home["facade"] as Transform3D).origin)
+	# Where the benches and planters are: no scooter is parked in one.
+	var placed: Array[Vector3] = []
 	var h := CURB_HEIGHT
 	var edges := [
 		{"from": Vector3(x0 + 3, h, z0 + 0.5), "to": Vector3(x0 + block - 3, h, z0 + 0.5), "facade": Vector3(0, 0, walk - 0.5)},
@@ -467,6 +520,16 @@ static func _street_furniture(kit: StreetKit, rng: RandomNumberGenerator, x0: fl
 			var spot := a.lerp(b, t) + inward * 0.6
 			if _clear_of(spot, avoid, 2.0) and _clear_of(spot, doors, 4.5):
 				props.append({"kind": "bin", "pos": spot, "yaw": fposmod(spot.x * 37.0 + spot.z * 11.0, 360.0)})  # not rng: keeps the city's layout
+		# And between those, what the region has on its sidewalks, close to the curb.
+		for t: float in [0.12, 0.37, 0.63, 0.88]:
+			var spot := a.lerp(b, t) + inward * 0.35
+			kit.push(StreetKit.at(spot))
+			var own := kit.own_dice("furniture")
+			var kind := String(kit.pick_own(own, "street_furniture", ["planter"]))
+			kit.pop()
+			if own.randf() < 0.55 and _clear_of(spot, avoid, 3.0) and _clear_of(spot, doors, 4.5) and _clear_of(spot, poles, 1.8):
+				props.append({"kind": kind, "pos": spot, "yaw": rad_to_deg(atan2(inward.x, inward.z))})
+				placed.append(spot)
 		var drops := int(kit.style.get("service_drops", 2))
 		for p in poles:
 			for k in drops:
@@ -479,13 +542,14 @@ static func _street_furniture(kit: StreetKit, rng: RandomNumberGenerator, x0: fl
 		props.append({"kind": "sign", "pos": corner, "yaw": 45.0})
 	# Trees near the curb on the other two edges.
 	for k in 3:
-		var tree_spots := [Vector3(x0 + 8 + k * 12, h, z0 + block - 1.0), Vector3(x0 + block - 1.0, h, z0 + 8 + k * 12)]
-		for spot in tree_spots:
+		var tree_spots := [[Vector3(x0 + 8 + k * 12, h, z0 + block - 1.0), Vector3.BACK], [Vector3(x0 + block - 1.0, h, z0 + 8 + k * 12), Vector3.RIGHT]]
+		for tree_spot: Array in tree_spots:
+			var spot: Vector3 = tree_spot[0]
 			if rng.randf() < 0.55 and _clear_of(spot, avoid, 2.5):
 				# One in front of the home's shutter is drawn but not built (dry), so the
 				# rng moves on as it would have.
 				kit.dry = _in_home_way(home, spot, walk)
-				kit.tree(spot)
+				kit.tree(spot, tree_spot[1])
 				kit.dry = false
 	# Scooters parked at the curb in small groups.
 	for k in rng.randi_range(1, 3):
@@ -495,6 +559,6 @@ static func _street_furniture(kit: StreetKit, rng: RandomNumberGenerator, x0: fl
 			var pos := start + (Vector3(0.9 * j, 0, 0) if south else Vector3(0, 0, 0.9 * j))
 			if _clear_of(pos, avoid, 3.0):
 				var yaw := (25.0 if south else -65.0) + rng.randf_range(-8, 8)
-				kit.dry = _in_home_way(home, pos, walk)  # (as the trees)
+				kit.dry = _in_home_way(home, pos, walk) or not _clear_of(pos, placed, 1.3)  # (as the trees)
 				kit.parked_scooter(pos, yaw)
 				kit.dry = false

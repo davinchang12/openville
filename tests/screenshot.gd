@@ -338,6 +338,49 @@ func _world_shots(main: Node) -> void:
 		mine.queue_free()
 		main.player.global_position = hx * Vector3(-12.0, 0.3, -1.5)
 		await _wait(3)
+	# 08q: someone else's home, its door just forced in, the alarm's lamp blinking over it;
+	# 08u: the front room inside, the cash on the sideboard.
+	var house: Node3D = null
+	for h in main.houses:
+		if house == null and h.has_alarm:
+			house = h
+	if house:
+		var police: Array = get_tree().get_nodes_in_group("police")
+		for one in police:
+			one.remove_from_group("police")  # (no arrest in the middle of the picture)
+		var bx: Transform3D = house.global_transform  # (outside its door, +Z into the house)
+		house.force_open()
+		house.sound_alarm()
+		main.player.global_position = bx * Vector3(0.0, 0.3, 0.9)
+		main.player.set_facing(bx.basis.get_euler().y + PI)
+		var cam5 := Camera3D.new()
+		main.add_child(cam5)
+		cam5.global_position = bx * Vector3(2.8, 2.0, -5.5)
+		cam5.look_at(bx * Vector3(1.2, 1.6, 0.6))
+		cam5.make_current()
+		main.hud._subtitle_time = 0.0
+		for i in 40:  # (a frame with the lamp lit)
+			await _wait(1)
+			if house._lamp.visible:
+				break
+		await _shot("08q_break_in")
+		# (Inside, +X is to the left as you look in; the sideboard is along there, at the back.)
+		var stash_at: Vector3 = bx.affine_inverse() * house.stash_position()
+		main.player.global_position = bx * Vector3(stash_at.x - 1.25, 0.3, stash_at.z - 0.6)
+		main.player.set_facing(bx.basis.get_euler().y + PI * 0.6)
+		cam5.global_position = bx * Vector3(stash_at.x - 1.2, 1.9, stash_at.z - 3.0)
+		cam5.look_at(house.stash_position() + Vector3.DOWN * 0.2)
+		await _wait(10)
+		main.player.update_focus()  # (the cash glows: within reach)
+		await _shot("08u_house_inside")
+		cam5.queue_free()
+		main.camera_rig.get_child(0).get_child(0).make_current()
+		house.mend()
+		for one in police:
+			one.add_to_group("police")
+		main.wanted.clear()
+		main.player.global_position = bx * Vector3(0.0, 0.3, -3.0)
+		await _wait(3)
 	# 08w: wanted, two stars: an officer runs after you; stars blink when they lose sight.
 	if main.get("wanted"):
 		var beat: Node3D = get_tree().get_nodes_in_group("police")[0]
@@ -352,6 +395,43 @@ func _world_shots(main: Node) -> void:
 		await _shot("08w_wanted")
 		main.wanted.clear()
 		main.camera_rig.yaw = 0.0
+		await _wait(5)
+	# 08x: out of their sight. Two officers search round where you were last seen (the
+	# yellow circle and diamond on the minimap), each with their view cone; you are 45 m
+	# behind the nearer one, down the street.
+	if main.get("wanted"):
+		main.wanted._backup_check = 100000.0
+		# (The beat and the patrol cars sit this one out: any of them might be down this street.)
+		var others: Array = get_tree().get_nodes_in_group("police")
+		var ran: Array = others.map(func(one: Node) -> Array: return [one.is_processing(), one.is_physics_processing()])
+		for one in others:
+			one.remove_from_group("police")
+			one.set_process(false)
+			one.set_physics_process(false)
+		var seekers: Array[Node3D] = [main.spawn_cop_at(Vector3(2.5, 0, 60)), main.spawn_cop_at(Vector3(24.0, 0, 52))]
+		seekers[0].look_at(seekers[0].global_position + Vector3.FORWARD, Vector3.UP)
+		seekers[1].look_at(seekers[1].global_position + Vector3.RIGHT, Vector3.UP)
+		main.player.global_position = Vector3(2.5, 0.3, 105)
+		main.player.set_facing(0.0)
+		main.camera_rig.yaw = 0.0
+		main.camera_rig.snap_to_target()
+		main.wanted.heat = 3.0
+		main.wanted._set_stars(2)
+		main.wanted.last_seen = Vector3(2.5, 0, 45)
+		main.wanted.unseen_time = 0.0
+		await _wait(420)  # seven seconds: there, a look round, and off to a spot each
+		print("08x: seen %s, search radius %.0f m, officers %.0f and %.0f m from the last-seen point" % [main.wanted.seen, main.wanted.search_radius(),
+				seekers[0].global_position.distance_to(main.wanted.last_seen), seekers[1].global_position.distance_to(main.wanted.last_seen)])
+		await _shot("08x_search")
+		main.wanted.clear()
+		main.wanted._backup_check = 1.0
+		for one in seekers:
+			if is_instance_valid(one):
+				one.queue_free()
+		for k in others.size():
+			others[k].add_to_group("police")
+			others[k].set_process(ran[k][0])
+			others[k].set_physics_process(ran[k][1])
 		await _wait(5)
 	# 08p: a patrol car on a chase, lights flashing, officers getting out.
 	if main.get("traffic") and main.traffic.has_method("patrol_cars") and not main.traffic.patrol_cars().is_empty():
@@ -503,6 +583,44 @@ func _world_shots(main: Node) -> void:
 		curb_cam.queue_free()
 		main.camera_rig.get_child(0).get_child(0).make_current()
 		curb_car.queue_free()
+		main.player.global_position = stood
+		main.day_night.set_time(17.0)
+		await _wait(5)
+	# 08h: a handbrake turn: at 14 m/s the rear wheels lock and the back steps out; the car
+	# goes on the way it was going while its nose points into the turn.
+	if hurt_car and hurt_car.get("handling"):
+		var slide_from := Vector3(2.8, 0.6, 58.0)
+		for other in get_tree().get_nodes_in_group("traffic"):
+			if other.global_position.distance_to(slide_from + Vector3(0, 0, -20)) < 45.0:
+				other.remove_from_group("traffic")
+				other.queue_free()
+		var slider: Node3D = main.spawn_vehicle("base.hatchback", slide_from, 0.0, "shot:slide")
+		var stood: Vector3 = main.player.global_position
+		main.day_night.set_time(16.0)
+		await _wait(30)
+		main.player.global_position = slider.global_position + Vector3(-1.5, 0, 0)
+		main.player.enter_vehicle(slider)
+		slider.speed = 14.0
+		await _wait(2)
+		Input.action_press("handbrake")
+		Input.action_press("move_left")
+		await _wait(32)
+		Input.action_release("handbrake")
+		Input.action_release("move_left")
+		slider.set_physics_process(false)  # (held where it is for the picture)
+		print("slide: %.0f deg at %.1f m/s" % [rad_to_deg(slider.handling.angle(slider.speed)), slider.speed])
+		var slide_cam := Camera3D.new()
+		main.add_child(slide_cam)
+		var at: Vector3 = slider.global_position
+		slide_cam.global_position = at + Vector3(3.0, 4.2, 12.0)
+		slide_cam.look_at(at + Vector3(0.0, 0.0, 1.0))
+		slide_cam.make_current()
+		await _shot("08h_handbrake_slide")
+		slide_cam.queue_free()
+		main.camera_rig.get_child(0).get_child(0).make_current()
+		main.player.exit_vehicle()
+		slider.queue_free()
+		get_tree().get_first_node_in_group("skid_marks").queue_free()  # (no rubber in later shots)
 		main.player.global_position = stood
 		main.day_night.set_time(17.0)
 		await _wait(5)

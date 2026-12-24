@@ -1,6 +1,7 @@
 extends Node
-## Day/night cycle: moves the sun (and a dim moon), blends sky and light colors through
-## dawn, day, golden hour, dusk and night, and tells Materials when windows should glow.
+## Day/night cycle: moves the sun and the moon, blends sky and light colors through dawn,
+## day, golden hour, dusk and night, and tells Materials when windows should glow. The sky
+## itself is core/sky.gd's; this script says each frame what it is like.
 
 signal day_changed(day: int)
 signal hour_changed(hour: int)
@@ -16,30 +17,44 @@ var start_date := "2027-06-01"
 var paused := false
 
 var sun: DirectionalLight3D
-var sky_material: ProceduralSkyMaterial
+var sky: Node3D
 var environment: Environment
 
 var _last_hour := -1
+var _adds_on_screen := RenderingServer.get_current_rendering_method() == "gl_compatibility"  # (see settle_sun)
 var _ambience_day: AudioStreamPlayer
 var _ambience_night: AudioStreamPlayer
 
-# hour -> [sky top, sky horizon, light color, light energy, ambient energy]
+## The sun is above the horizon between these hours; it is highest halfway.
+const SUNRISE := 5.9
+const SUNSET := 18.7
+## The hours in between, when neither sun nor moon lights the ground: the one light the two
+## share can cross the sky then without a shadow jumping.
+const MOON_FROM := 18.85
+const MOON_UNTIL := 5.7
+
+# hour -> [zenith, horizon, the sky round the sun, light color, light energy,
+#          fill (what the sky and the walls around give the shadows), fill energy]
 const KEYS := [
-	[0.0, Color("0b1530"), Color("1d2b4c"), Color("8fa6d8"), 0.12, 0.25],
-	[5.0, Color("0f1c3d"), Color("2a3558"), Color("8fa6d8"), 0.12, 0.25],
-	[6.2, Color("4a6fa5"), Color("f2a477"), Color("ffb47a"), 0.9, 0.4],
-	[8.5, Color("3f77c4"), Color("bfd8ea"), Color("fff1dc"), 2.0, 0.55],
-	[15.0, Color("3f77c4"), Color("c9dff0"), Color("fff1dc"), 2.1, 0.55],
-	[17.3, Color("3e6fae"), Color("f2b98a"), Color("ffcf9e"), 2.3, 0.55],
-	[18.4, Color("2a3a6a"), Color("e07a5f"), Color("ff9f6e"), 1.0, 0.4],
-	[19.4, Color("111c3a"), Color("33395e"), Color("8fa6d8"), 0.15, 0.28],
-	[24.0, Color("0b1530"), Color("1d2b4c"), Color("8fa6d8"), 0.12, 0.25],
+	[0.0, Color("0a1230"), Color("2a3056"), Color("2a3056"), Color("a9bdf0"), 0.24, Color("626e9a"), 1.25],
+	[4.9, Color("0c1536"), Color("26335e"), Color("2c3562"), Color("a9bdf0"), 0.22, Color("626e9a"), 1.25],
+	[5.7, Color("24407c"), Color("c98a92"), Color("f0966e"), Color("ffa878"), 0.0, Color("7b7fa6"), 0.95],
+	[6.6, Color("3a6db4"), Color("f0bda2"), Color("ffcf94"), Color("ffc392"), 1.05, Color("b3b2bf"), 1.0],
+	[8.3, Color("2470c8"), Color("a8d4ec"), Color("fff0d2"), Color("fff0da"), 1.8, Color("cfd3d6"), 1.25],
+	[12.5, Color("1b64c2"), Color("a6d6f0"), Color("fff8ea"), Color("fff8ec"), 1.95, Color("d3d6d8"), 1.3],
+	[16.0, Color("2268c0"), Color("b8d9e8"), Color("ffeccb"), Color("fff0d4"), 1.95, Color("d6d3cc"), 1.25],
+	[17.4, Color("3b68a8"), Color("efcda6"), Color("ffc983"), Color("ffd29c"), 1.8, Color("cdbdb0"), 1.15],
+	[18.3, Color("3b4f8e"), Color("f3a184"), Color("ffa258"), Color("ffa566"), 1.2, Color("a893a4"), 1.05],
+	[18.8, Color("2b3a78"), Color("dc7788"), Color("ff8450"), Color("ff8a58"), 0.0, Color("8a7fa6"), 1.0],
+	[19.6, Color("152150"), Color("644c82"), Color("a05a80"), Color("a9bdf0"), 0.16, Color("6c709c"), 1.1],
+	[20.6, Color("0a1230"), Color("2a3056"), Color("2a3056"), Color("a9bdf0"), 0.24, Color("626e9a"), 1.25],
+	[24.0, Color("0a1230"), Color("2a3056"), Color("2a3056"), Color("a9bdf0"), 0.24, Color("626e9a"), 1.25],
 ]
 
 
-func setup(p_sun: DirectionalLight3D, p_sky: ProceduralSkyMaterial, p_env: Environment) -> void:
+func setup(p_sun: DirectionalLight3D, p_sky: Node3D, p_env: Environment) -> void:
 	sun = p_sun
-	sky_material = p_sky
+	sky = p_sky
 	environment = p_env
 	_ambience_day = _ambience("sounds/ambience_day.wav")
 	_ambience_night = _ambience("sounds/ambience_night.wav")
@@ -102,23 +117,32 @@ func apply() -> void:
 	if sun == null:
 		return
 	var k := _sample(time_of_day)
-	sky_material.sky_top_color = k[0]
-	sky_material.sky_horizon_color = k[1]
-	sky_material.ground_horizon_color = k[1]
-	sun.light_color = k[2]
-	sun.light_energy = k[3]
-	environment.ambient_light_energy = k[4]
+	sky.zenith = k[0]
+	sky.horizon = k[1]
+	sky.glow = k[2]
+	sun.light_color = k[3]
+	sun.light_energy = k[4]
+	environment.ambient_light_color = k[5]
+	environment.ambient_light_energy = k[6]
+	var bright := clampf(sun.light_energy / 1.95, 0.0, 1.0)
+	sky.gain = 1.0 + bright * 0.6
+	# Sunlit streets and sand throw warm light back up.
+	sky.ground = (k[5] as Color).darkened(0.45).lerp(Color("c9ab86"), bright * 0.7)
+	sky.cloud_lit = (k[1] as Color).lerp(k[3], 0.6).lightened(bright * 0.5)
+	sky.cloud_dark = (k[0] as Color).lerp(k[1], 0.6).lerp(k[5], 0.4)
+	environment.fog_light_color = (k[1] as Color).lerp(k[5], 0.35)
+	environment.background_color = k[1]
 
-	# The sun rises in the east (+X) at 6:00 and sets in the west at 18:00. At night the
-	# same light becomes a dim, bluish moon on the opposite side of the sky.
-	var day_t := (time_of_day - 6.0) / 12.0
-	var is_day := day_t >= 0.0 and day_t <= 1.0
-	var t := day_t if is_day else fposmod(day_t, 1.0)
-	var elevation := sin(t * PI) * 62.0 + 4.0
-	var azimuth := lerpf(100.0, -100.0, t)
-	sun.rotation_degrees = Vector3(-elevation, azimuth, 0.0)
+	# The sun rises in the east (+X) and sets in the west; the moon comes up as it goes.
+	sky.sun_dir = _on_arc((time_of_day - SUNRISE) / (SUNSET - SUNRISE), 66.0, 0.0)
+	sky.moon_dir = _on_arc(fposmod(time_of_day - MOON_FROM, 24.0) / (24.0 - MOON_FROM + MOON_UNTIL), 40.0, 24.0)  # (high: a low light has half the city to draw for its shadows)
+	var by_moon := time_of_day > MOON_FROM or time_of_day < MOON_UNTIL
+	var from: Vector3 = sky.moon_dir if by_moon else sky.sun_dir
+	from.y = maxf(from.y, 0.05)  # (light from below the horizon lights nothing)
+	sun.basis = Basis.looking_at(-from)
 
 	var night := 1.0 - smoothstep(5.6, 7.0, time_of_day) + smoothstep(17.8, 19.2, time_of_day)
+	sky.stars = clampf(night * 1.6 - 0.6, 0.0, 1.0)
 	Materials.set_night(clampf(night, 0.0, 1.0))
 	if _ambience_day:
 		var n := clampf(night, 0.0, 1.0)
@@ -134,6 +158,27 @@ func apply() -> void:
 		hour_changed.emit(hour)
 
 
+## The last word on the sun's strength, after the weather's. Where a light throws shadows the
+## Compatibility renderer does not add its light to the rest but how bright the two look, and
+## a wall that has both comes out white. So it gets what makes a wall look as it should.
+func settle_sun() -> void:
+	if not _adds_on_screen or not sun.shadow_enabled or sun.light_energy <= 0.0:
+		return
+	# A wall half as bright as white, turned 45 degrees to the sun.
+	var shade := environment.ambient_light_color.srgb_to_linear().get_luminance() * environment.ambient_light_energy * 0.4
+	var lit := sun.light_energy * 0.35
+	var both := Color(shade + lit, shade, 0.0).linear_to_srgb()
+	sun.light_energy *= Color(both.r - both.g, 0.0, 0.0).srgb_to_linear().r / lit
+
+
+## Where in the sky something is that rises in the east at t = 0 and sets in the west at 1,
+## `high` degrees up at its highest and `least` when it rises.
+static func _on_arc(t: float, high: float, least: float) -> Vector3:
+	var up := deg_to_rad(sin(t * PI) * high + least)
+	var heading := deg_to_rad(lerpf(100.0, -100.0, t))
+	return Vector3(sin(heading) * cos(up), sin(up), cos(heading) * cos(up))
+
+
 static func _sample(hour: float) -> Array:
 	for i in KEYS.size() - 1:
 		var a: Array = KEYS[i]
@@ -141,9 +186,8 @@ static func _sample(hour: float) -> Array:
 		if hour >= a[0] and hour <= b[0]:
 			var t: float = (hour - float(a[0])) / maxf(0.001, float(b[0]) - float(a[0]))
 			t = t * t * (3.0 - 2.0 * t)
-			return [
-				(a[1] as Color).lerp(b[1], t), (a[2] as Color).lerp(b[2], t), (a[3] as Color).lerp(b[3], t),
-				lerpf(a[4], b[4], t), lerpf(a[5], b[5], t),
-			]
-	var last: Array = KEYS[-1]
-	return [last[1], last[2], last[3], last[4], last[5]]
+			var out := []
+			for k in range(1, a.size()):
+				out.append(lerp(a[k], b[k], t))
+			return out
+	return (KEYS[-1] as Array).slice(1)
