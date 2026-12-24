@@ -17,20 +17,50 @@ const WORKED := 32
 const KEPT := 128
 ## Standing, a cycle is this long (s): two breaths, and the weight from one leg to the other.
 const STANDING_SECONDS := 9.0
-## Ways to stand: arms hanging, hands held in front, behind the back, on a belt. Where the
-## hands are then: [the left, the right] and where the elbows point, for a right arm.
-enum { LOOSE, FRONT, BEHIND, BELT }
+## Ways to stay in one place: arms hanging, hands held in front, behind the back, on a
+## belt; the back against a wall 0.22 m behind, arms crossed, one sole up on it; crouched;
+## on one knee, at work on something low in front; dancing. Where the hands are in some:
+## [the left, the right] and where the elbows point, for a right arm.
+enum { LOOSE, FRONT, BEHIND, BELT, LEANING, CROUCHED, KNEELING, DANCING }
 const HANDS := {
 	FRONT: [Vector3(0.012, 0.915, -0.165), Vector3(0.020, 0.940, -0.190), Vector3(1.0, 0.0, 0.5)],
 	BEHIND: [Vector3(0.018, 0.960, 0.195), Vector3(0.012, 0.935, 0.215), Vector3(1.0, 0.0, 0.3)],
 	BELT: [Vector3(0.118, 1.000, -0.155), Vector3(0.118, 1.000, -0.155), Vector3(0.8, 0.0, 1.0)],
+	LEANING: [Vector3(-0.075, 1.150, -0.215), Vector3(-0.095, 1.195, -0.185), Vector3(1.0, -0.8, 0.2)],
 }
+## Crouched, the hips are no higher than this (m).
+const CROUCH_HIPS := 0.62
 ## How far down the forearm the palm is (m from the elbow).
 const PALM := 0.34
 
 const LEG := Body.THIGH + Body.SHIN
 const HEEL := -0.06  # m from the ankle, along the foot
 const TOES := 0.15
+
+## What the arms do while the legs stand, walk or crouch under them: where the palms are
+## and where the elbows point, [the left, the right], x towards the arm's own side, on a
+## body standing still (null: that arm does what it would). "chest" and "head", in degrees
+## [up, to the left], are kept there however the hips turn; without a "chest" the back goes
+## with the stride. "aims": raised and lowered by `Humanoid.aim_pitch`. "seconds": it
+## moves, round and round, as `_gesture` says.
+const UPPER := {
+	"aim_one": {"aims": true, "chest": [-3, 0], "head": [-5, 0],
+		"palms": [Vector3(0.012, 1.440, -0.520), Vector3(0.032, 1.465, -0.545)], "elbows": [Vector3(0.9, -1.0, 0.2), Vector3(0.9, -1.0, 0.2)]},
+	"aim_two": {"aims": true, "chest": [-5, -30], "head": [-13, -3],
+		"palms": [Vector3(-0.088, 1.405, -0.530), Vector3(0.100, 1.400, -0.270)], "elbows": [Vector3(0.5, -1.0, 0.1), Vector3(1.0, -0.8, 0.3)]},
+	"phone": {"palms": [null, Vector3(0.118, 1.615, -0.020)], "elbows": [null, Vector3(0.5, 0.0, -1.0)]},
+	"film": {"chest": [2, 0], "head": [-3, 0],
+		"palms": [Vector3(0.080, 1.570, -0.370), Vector3(0.080, 1.570, -0.370)], "elbows": [Vector3(0.8, -1.0, 0.0), Vector3(0.8, -1.0, 0.0)]},
+	"hands_up": {"chest": [2, 0], "head": [-4, 0],
+		"palms": [Vector3(0.330, 1.690, -0.110), Vector3(0.330, 1.690, -0.110)], "elbows": [Vector3(1.0, -0.6, 0.1), Vector3(1.0, -0.6, 0.1)]},
+	"point": {"chest": [0, 12], "head": [0, 0],
+		"palms": [null, Vector3(0.110, 1.480, -0.575)], "elbows": [null, Vector3(1.0, -0.7, 0.0)]},
+	"talk": {"seconds": 5.2},
+	"sweep": {"seconds": 1.9},
+	"cheer": {"seconds": 2.4},
+}
+## Moments of a gesture worked out; between two of them is some of each.
+const GESTURE := 40
 
 
 class Gait:
@@ -40,9 +70,22 @@ class Gait:
 	var hips := PackedVector3Array()
 	## The ground one cycle covers (m).
 	var cycle := 0.0
+	## How long one takes where no ground is covered (s).
+	var seconds := STANDING_SECONDS
 
 
-static var _gaits: Array[Gait] = []
+class Upper:
+	## For each moment (one, where nothing moves): the chest and the head as they are to the
+	## body, then the left arm, the right arm, the left forearm and the right one.
+	var rows: Array = []
+	var chest := false
+	var arms := [false, false]
+	var aims := false
+	var seconds := 0.0
+
+
+static var _uppers: Dictionary = {}
+static var _gaits: Dictionary = {}
 static var _standing: Dictionary = {}
 static var _steady: Dictionary = {}
 static var _poses: Dictionary = {}
@@ -51,30 +94,36 @@ static var _poses: Dictionary = {}
 ## The weight from one leg to the other and back, in one of the ways to stand.
 static func standing(way := LOOSE) -> Gait:
 	if not _standing.has(way):
-		_standing[way] = _worked_out(_stand_at.bind(way))
+		var how := {LEANING: _lean_at, CROUCHED: _crouch_at, KNEELING: _kneel_at, DANCING: _dance_at}
+		_standing[way] = _worked_out(how.get(way, _stand_at.bind(way)))
+		_standing[way].seconds = {KNEELING: 3.0, DANCING: 2.0}.get(way, STANDING_SECONDS)
 	return _standing[way]
 
 
-## One for each of SPEEDS.
-static func gaits() -> Array[Gait]:
-	if _gaits.is_empty():
+## One for each of SPEEDS, upright or `low` (crouched: nobody runs like that, so the
+## fastest are a quick step).
+static func gaits(low := false) -> Array[Gait]:
+	if not _gaits.has(low):
+		var made: Array[Gait] = []
 		for speed: float in SPEEDS:
-			_gaits.append(_gait(speed))
-	return _gaits
+			made.append(_gait(minf(speed, 2.8) if low else speed, low))
+		_gaits[low] = made
+	return _gaits[low]
 
 
 ## The one for someone who keeps to a speed, 0.7 m/s or more: made of the two nearest once,
 ## so that what they do needs only looking up. (Good for a little faster or slower too:
 ## the ground a cycle covers goes with its strides.)
-static func steady(speed: float) -> Gait:
-	var key := roundi(clampf(speed, SPEEDS[0], SPEEDS[-1]) * 10.0)
+static func steady(speed: float, low := false) -> Gait:
+	var tenths := roundi(clampf(speed, SPEEDS[0], SPEEDS[-1]) * 10.0)
+	var key := tenths + (1000 if low else 0)
 	if not _steady.has(key):
 		var i := 1
-		while i < SPEEDS.size() - 1 and key * 0.1 > SPEEDS[i]:
+		while i < SPEEDS.size() - 1 and tenths * 0.1 > SPEEDS[i]:
 			i += 1
-		var slower := gaits()[i - 1]
-		var faster := gaits()[i]
-		var share := clampf((key * 0.1 - SPEEDS[i - 1]) / (SPEEDS[i] - SPEEDS[i - 1]), 0.0, 1.0)
+		var slower := gaits(low)[i - 1]
+		var faster := gaits(low)[i]
+		var share := clampf((tenths * 0.1 - SPEEDS[i - 1]) / (SPEEDS[i] - SPEEDS[i - 1]), 0.0, 1.0)
 		var out := Gait.new()
 		for n in slower.turns.size():
 			out.turns.append(slower.turns[n].slerp(faster.turns[n], share))
@@ -85,26 +134,27 @@ static func steady(speed: float) -> Gait:
 	return _steady[key]
 
 
-static func _gait(speed: float) -> Gait:
+static func _gait(speed: float, low := false) -> Gait:
 	var g := {}
-	var run := smoothstep(2.0, 2.8, speed)
+	var run := 0.0 if low else smoothstep(2.0, 2.8, speed)
 	g["run"] = run
+	g["low"] = 1.0 if low else 0.0
 	# How long a cycle takes, and how much of it each foot is on the ground.
-	var seconds := lerpf(1.036 * pow(1.4 / speed, 0.55), 0.785 - 0.031 * speed, run)
+	var seconds := lerpf(1.036 * pow(1.4 / speed, 0.55), 0.785 - 0.031 * speed, run) * (0.82 if low else 1.0)
 	g["stance"] = lerpf(0.62, 0.36 - 0.02 * speed, run)
 	g["back"] = speed * seconds * g["stance"]
 	g["strike"] = deg_to_rad(lerpf(minf(20.0, 13.0 * speed), 6.0, run))
 	g["push"] = deg_to_rad(lerpf(minf(62.0, 28.0 + 24.0 * speed), 52.0, run))
 	g["rise"] = lerpf(0.35, 0.45, run)
 	g["lift"] = lerpf(0.035, 0.07 + 0.032 * speed, run)
-	g["lean"] = deg_to_rad(lerpf(2.0, 5.0 + 1.3 * speed, run))
+	g["lean"] = deg_to_rad(30.0 if low else lerpf(2.0, 5.0 + 1.3 * speed, run))
 	g["share"] = clampf(speed / 1.4, 0.4, 1.0)
 	g["speed"] = speed
 	# Where the foot comes down, so that the ankle goes as far behind the hips as before.
 	g["front"] = (g["back"] - 0.127) * lerpf(0.42, 0.42 - 0.22 * exp((2.8 - speed) / 1.6), run)
 	# As high as the legs reach at every moment a foot is down.
-	var high := 0.94
-	while high > 0.6:
+	var high := CROUCH_HIPS if low else 0.94
+	while high > (0.4 if low else 0.6):
 		var fits := true
 		for n in WORKED:
 			var at := float(n) / WORKED
@@ -173,11 +223,11 @@ static func _go_at(at: float, g: Dictionary) -> Array:
 	for i in 2:
 		var side := -1.0 if i == 0 else 1.0
 		var foot := _foot(fposmod(at + 0.5 * i, 1.0), g)
-		_reach(out, i, middle, hips, Vector3(side * lerpf(0.082, 0.06, run), foot.y, -foot.x), foot.z, deg_to_rad(6.0))
+		_reach(out, i, middle, hips, Vector3(side * (lerpf(0.082, 0.06, run) + 0.02 * g["low"]), foot.y, -foot.x), foot.z, deg_to_rad(6.0))
 		var ahead: float = turn * side  # 1: this arm is ahead, the other side's leg being
 		var swing := deg_to_rad(lerpf(-3.0 + 18.0 * share * ahead, -13.0 + (24.0 + 1.5 * g["speed"]) * ahead, run))
 		out[Body.ARM_L + i] = Quaternion.from_euler(Vector3(swing + g["lean"], 0.0, side * deg_to_rad(lerpf(5.0, 9.0, run))))
-		out[Body.FORE_L + i] = Quaternion(Vector3.RIGHT, deg_to_rad(lerpf(12.0 + 4.0 * share * (ahead + 1.0), 90.0 + 5.0 * ahead, run)))
+		out[Body.FORE_L + i] = Quaternion(Vector3.RIGHT, deg_to_rad(lerpf(12.0 + 38.0 * g["low"] + 4.0 * share * (ahead + 1.0), 90.0 + 5.0 * ahead, run)))
 	return [out, middle - Vector3(0, Body.HIP_HEIGHT, 0)]
 
 
@@ -206,6 +256,145 @@ static func _stand_at(at: float, way: int) -> Array:
 	return [out, middle - Vector3(0, Body.HIP_HEIGHT, 0)]
 
 
+## Leaning back on a wall: the shoulders and one sole against it, the other foot out in
+## front, the arms crossed.
+static func _lean_at(at: float) -> Array:
+	var breath := sin(2.0 * TAU * at)
+	var hips := Quaternion(Vector3.RIGHT, deg_to_rad(8.0))
+	var middle := Vector3(0.0, 0.885, 0.02)
+	var out := _rest()
+	out[Body.HIPS] = hips
+	out[Body.SPINE] = Quaternion(Vector3.RIGHT, deg_to_rad(-1.0 + 0.9 * breath))
+	out[Body.HEAD] = Quaternion.from_euler(Vector3(deg_to_rad(-9.0 - 0.8 * breath), deg_to_rad(14.0) * sin(TAU * at), 0.0))
+	_reach(out, 0, middle, hips, Vector3(-0.100, Body.ANKLE, -0.165), 0.0, deg_to_rad(8.0))
+	_reach(out, 1, middle, hips, Vector3(0.105, 0.40, 0.140), deg_to_rad(-84.0), 0.0)
+	for i in 2:
+		_hold_at(out, i, HANDS[LEANING][i], HANDS[LEANING][2])
+	return [out, middle - Vector3(0, Body.HIP_HEIGHT, 0)]
+
+
+## Crouched and still: one foot ahead, on the ball of the other, the hands before the knees.
+static func _crouch_at(at: float) -> Array:
+	var breath := sin(2.0 * TAU * at)
+	var hips := Quaternion(Vector3.RIGHT, deg_to_rad(-12.0))
+	var middle := Vector3(0.0, CROUCH_HIPS - 0.03, 0.05)
+	var out := _rest()
+	out[Body.HIPS] = hips
+	out[Body.SPINE] = Quaternion(Vector3.RIGHT, deg_to_rad(-17.0 + breath))
+	out[Body.HEAD] = Quaternion.from_euler(Vector3(deg_to_rad(23.0), deg_to_rad(10.0) * sin(TAU * at), 0.0))
+	_reach(out, 0, middle, hips, Vector3(-0.115, Body.ANKLE, -0.170), 0.0, deg_to_rad(8.0))
+	_reach(out, 1, middle, hips, Vector3(0.115, _heel_up(25.0), 0.185), deg_to_rad(-25.0), deg_to_rad(12.0))
+	for i in 2:
+		var side := -1.0 if i == 0 else 1.0
+		out[Body.ARM_L + i] = Quaternion.from_euler(Vector3(deg_to_rad(38.0 - 6.0 * i), side * deg_to_rad(-14.0), side * deg_to_rad(9.0)))
+		out[Body.FORE_L + i] = Quaternion(Vector3.RIGHT, deg_to_rad(58.0 + 6.0 * i + 1.5 * breath))
+	return [out, middle - Vector3(0, Body.HIP_HEIGHT, 0)]
+
+
+## On the right knee, bent over something low in front, the hands busy at it.
+static func _kneel_at(at: float) -> Array:
+	var hips := Quaternion(Vector3.RIGHT, deg_to_rad(-9.0))
+	var middle := Vector3(0.0, 0.50, 0.05)
+	var out := _rest()
+	out[Body.HIPS] = hips
+	out[Body.SPINE] = Quaternion.from_euler(Vector3(deg_to_rad(-24.0 + 2.0 * sin(TAU * at)), deg_to_rad(3.0) * sin(TAU * at), 0.0))
+	out[Body.HEAD] = Quaternion(Vector3.RIGHT, deg_to_rad(-6.0 + 3.0 * sin(TAU * at + 1.0)))
+	_reach(out, 0, middle, hips, Vector3(-0.120, Body.ANKLE, -0.390), 0.0, deg_to_rad(6.0))
+	_reach(out, 1, middle, hips, Vector3(0.110, 0.115, 0.440), deg_to_rad(-72.0), 0.0)
+	for i in 2:
+		var side := -1.0 if i == 0 else 1.0
+		var work := sin(3.0 * TAU * at + PI * i)
+		out[Body.ARM_L + i] = Quaternion.from_euler(Vector3(deg_to_rad(52.0 + 5.0 * work), side * deg_to_rad(16.0), side * deg_to_rad(6.0)))
+		out[Body.FORE_L + i] = Quaternion(Vector3.RIGHT, deg_to_rad(34.0 - 9.0 * work))
+	return [out, middle - Vector3(0, Body.HIP_HEIGHT, 0)]
+
+
+## Dancing on the spot, two beats a second: the knees give on every beat, the hips go from
+## side to side, and the arms pump against them.
+static func _dance_at(at: float) -> Array:
+	var over := sin(2.0 * TAU * at)
+	var dip := 0.5 - 0.5 * cos(4.0 * TAU * at)
+	var turn := sin(2.0 * TAU * at + 0.7)
+	var hips := Quaternion.from_euler(Vector3(deg_to_rad(-3.0), deg_to_rad(12.0) * turn, deg_to_rad(6.0) * over))
+	var middle := Vector3(0.050 * over, Body.HIP_HEIGHT - 0.035 - 0.045 * dip, 0.02)
+	var out := _rest()
+	out[Body.HIPS] = hips
+	out[Body.SPINE] = Quaternion.from_euler(Vector3(deg_to_rad(-6.0 * dip), deg_to_rad(-24.0) * turn, deg_to_rad(-11.0) * over))
+	out[Body.HEAD] = Quaternion.from_euler(Vector3(deg_to_rad(7.0 - 11.0 * dip), deg_to_rad(12.0) * turn, deg_to_rad(5.0) * over))
+	for i in 2:
+		var side := -1.0 if i == 0 else 1.0
+		# (The heel of the leg the weight has left comes up.)
+		var heel := 28.0 * maxf(0.0, -side * over)
+		_reach(out, i, middle, hips, Vector3(side * 0.145, _heel_up(heel), 0.0), deg_to_rad(-heel), deg_to_rad(14.0))
+		var pump := sin(2.0 * TAU * at + PI * i)
+		out[Body.ARM_L + i] = Quaternion.from_euler(Vector3(deg_to_rad(26.0 + 24.0 * pump), side * deg_to_rad(12.0), side * deg_to_rad(20.0 + 6.0 * dip)))
+		out[Body.FORE_L + i] = Quaternion(Vector3.RIGHT, deg_to_rad(92.0 + 16.0 * pump))
+	return [out, middle - Vector3(0, Body.HIP_HEIGHT, 0)]
+
+
+## How high the ankle is with the toes on the ground and the heel up by so many degrees.
+static func _heel_up(degrees: float) -> float:
+	return TOES * sin(deg_to_rad(degrees)) + Body.ANKLE * cos(deg_to_rad(degrees))
+
+
+## One of UPPER, worked out the first time anyone does it.
+static func upper(pose: String) -> Upper:
+	if not _uppers.has(pose):
+		var how: Dictionary = UPPER[pose]
+		var out := Upper.new()
+		out.aims = how.get("aims", false)
+		out.seconds = how.get("seconds", 0.0)
+		for n in (GESTURE if out.seconds > 0.0 else 1):
+			var moment: Dictionary = _gesture(pose, float(n) / GESTURE) if out.seconds > 0.0 else how
+			out.chest = moment.has("chest")
+			var bones := _rest()
+			var chest := _turned(moment.get("chest", [0, 0]))
+			for i in 2:
+				if moment["palms"][i] == null:
+					continue
+				out.arms[i] = true
+				# (Where that is to a chest turned like this.)
+				var own := Vector3(-1.0 if i == 0 else 1.0, 1.0, 1.0)
+				var waist := Vector3(0, 1.06, 0.01)
+				var palm: Vector3 = waist + chest.inverse() * ((moment["palms"][i] as Vector3) * own - waist)
+				var elbow: Vector3 = chest.inverse() * ((moment["elbows"][i] as Vector3) * own)
+				_hold_at(bones, i, palm * own, elbow * own)
+			var row: Array[Quaternion] = [chest, _turned(moment.get("head", [0, 0])), bones[Body.ARM_L], bones[Body.ARM_R], bones[Body.FORE_L], bones[Body.FORE_R]]
+			out.rows.append(row)
+		_uppers[pose] = out
+	return _uppers[pose]
+
+
+## Degrees up and to the left.
+static func _turned(how: Array) -> Quaternion:
+	return Quaternion(Vector3.UP, deg_to_rad(how[1])) * Quaternion(Vector3.RIGHT, deg_to_rad(how[0]))
+
+
+## A moment (0 to 1) of a gesture, as a line of UPPER says it.
+static func _gesture(pose: String, at: float) -> Dictionary:
+	if pose == "sweep":
+		# The broom goes to and fro before the feet: the upper hand steers, the lower one pulls.
+		var over := sin(TAU * at)
+		return {"chest": [-13, 9.0 * over], "head": [-24, 4.0 * over],
+			"palms": [Vector3(0.050 + 0.070 * over, 0.960 + 0.015 * cos(TAU * at), -0.380), Vector3(0.050 + 0.020 * over, 1.240, -0.265)],
+			"elbows": [Vector3(0.8, -0.4, 0.6), Vector3(1.0, -0.4, 0.4)]}
+	if pose == "cheer":
+		# Clapping over the head, and between two rounds of it the arms thrown up and wide.
+		var wide := smoothstep(0.62, 0.70, at) - smoothstep(0.92, 1.0, at)
+		var apart := lerpf(0.035 + 0.100 * (0.5 + 0.5 * cos(TAU * at * 6.0)), 0.330 + 0.030 * sin(TAU * at * 4.0), wide)
+		var palm := Vector3(apart, 1.800 + 0.060 * wide + 0.015 * sin(TAU * at * 6.0), -0.150)
+		return {"chest": [4, 5.0 * sin(TAU * at)], "head": [7, 5.0 * sin(TAU * at)],
+			"palms": [palm, palm], "elbows": [Vector3(1.0, -0.2, 0.0), Vector3(1.0, -0.2, 0.0)]}
+	# Talking: one hand makes the point, then the other joins in, and both come down.
+	var right := smoothstep(0.04, 0.16, at) - smoothstep(0.52, 0.66, at)
+	var left := smoothstep(0.34, 0.46, at) - smoothstep(0.76, 0.92, at)
+	var beat := sin(TAU * at * 5.0)
+	return {"chest": [0, 4.0 * sin(TAU * at)], "head": [-2.0 + 3.0 * sin(TAU * at * 3.0), 6.0 * sin(TAU * at + 0.6)],
+		"palms": [Vector3(0.195, 0.905, -0.110).lerp(Vector3(0.150, 1.120, -0.340), left) + Vector3(0.03 * left * sin(TAU * at * 2.0), 0.025 * left * beat, 0.0),
+			Vector3(0.200, 0.900, -0.100).lerp(Vector3(0.140, 1.165, -0.350), right) + Vector3(0.04 * right * sin(TAU * at * 2.0 + 1.0), 0.035 * right * beat, 0.0)],
+		"elbows": [Vector3(0.7, -0.5, 0.8), Vector3(0.7, -0.5, 0.8)]}
+
+
 ## Bends arm `i` so that its palm is at `palm` on the resting body (x towards its own side)
 ## and its elbow points to `elbow`.
 static func _hold_at(out: Array[Quaternion], i: int, palm: Vector3, elbow: Vector3) -> void:
@@ -220,16 +409,6 @@ static func _hold_at(out: Array[Quaternion], i: int, palm: Vector3, elbow: Vecto
 	var aim := way.normalized()
 	out[Body.ARM_L + i] = Quaternion(_facing(aim, elbow * own) * _facing(hanging, Vector3.BACK).transposed())
 	out[Body.FORE_L + i] = Quaternion(Vector3.RIGHT, bend)
-
-
-## The right arm with its palm at the ear, the elbow down in front: [the arm, the forearm].
-static func at_the_ear() -> Array[Quaternion]:
-	if not _poses.has("ear"):
-		var out := _rest()
-		_hold_at(out, 1, Vector3(0.118, 1.615, -0.02), Vector3(0.5, 0.0, -1.0))
-		var arm: Array[Quaternion] = [out[Body.ARM_R], out[Body.FORE_R]]
-		_poses["ear"] = arm
-	return _poses["ear"]
 
 
 static func _facing(aim: Vector3, aside: Vector3) -> Basis:
@@ -287,7 +466,7 @@ const HELD := {
 
 
 ## How flat a skirt lies over the thighs, sitting (1: as it hangs).
-const LAP := {"sit": 0.58, "ride": 0.64}
+const LAP := {"sit": 0.58, "ride": 0.64, "crouch": 0.75, "kneel": 0.65}
 
 
 ## How the bones are turned in one of the HELD poses.
