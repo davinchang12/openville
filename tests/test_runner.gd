@@ -3267,6 +3267,11 @@ func _run() -> void:
 	var wettest := 0.0
 	for i in 480:
 		await get_tree().physics_frame
+		if not is_instance_valid(officer):
+			# (Seen twice on CI, in 50 runs or so, and never understood: so say how things stand.)
+			var boat: Node3D = _main.systems["response"].boat
+			check(false, "the officer who chases you to the water's edge stays there (gone after %d steps; %d stars, seen %s, $%d of $%d, health %.0f, energy %.0f, swimming %s, you at %s, the police boat %s)" % [i, wanted.stars, wanted.seen, GameState.money, swim_money, GameState.health, GameState.energy, player.swimming, player.global_position, "%.0f m off" % boat.global_position.distance_to(player.global_position) if is_instance_valid(boat) else "not out"])
+			officer = _main.spawn_cop_at(edge_shore)
 		wettest = maxf(wettest, the_sea.over_ground(officer.global_position.x, officer.global_position.z))
 	var short_of_you := _flat_distance(officer.global_position, player.global_position)
 	check(player.swimming and wanted.stars == 1 and wanted.seen and wettest <= officer.WADE_DEPTH + 0.05 and _flat_distance(officer.global_position, edge_shore) < 4.0, "an officer chases you to the water's edge and stops there (in %.2f m of water at most, %.1f m short of you)" % [wettest, short_of_you])
