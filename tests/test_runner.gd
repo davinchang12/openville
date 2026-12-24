@@ -2560,6 +2560,7 @@ func _run() -> void:
 		one.remove_from_group("police")
 		one.set_process(false)
 		one.set_physics_process(false)
+		one.global_position += OUT_OF_IT  # (a patrol car that held still in the lane stood between the two)
 	wanted.clear()
 	wanted._backup_check = 100000.0
 	var sr_clock: float = _main.day_night.time_of_day
@@ -2663,6 +2664,7 @@ func _run() -> void:
 	if is_instance_valid(sr_cop):
 		sr_cop.free()  # (a backup officer: gone by now unless someone could see them)
 	for k in sr_others.size():
+		sr_others[k].global_position -= OUT_OF_IT
 		sr_others[k].add_to_group("police")
 		sr_others[k].set_process(sr_ran[k][0])
 		sr_others[k].set_physics_process(sr_ran[k][1])
@@ -7264,6 +7266,10 @@ func _nearest_to(who: Node3D) -> String:
 	return out
 
 
+## Where nobody meets them.
+const OUT_OF_IT := Vector3(0, 0, 3000)
+
+
 ## So many steps with no traffic on that stretch of street.
 func _frames_alone(count: int, stretch: Rect2) -> void:
 	for i in count:
@@ -7273,14 +7279,15 @@ func _frames_alone(count: int, stretch: Rect2) -> void:
 
 
 ## Takes the traffic off a stretch of street (x by z), that where people are run down if
-## none is said: how many cars.
+## none is said: how many cars. (Of patrol cars there are always as many: another comes for one.)
 func _empty_the_lane(stretch := Rect2(-13.0, -20.0, 14.0, 90.0)) -> int:
 	var gone := 0
 	for car in get_tree().get_nodes_in_group("traffic"):
 		var at: Vector3 = car.global_position
 		if stretch.has_point(Vector2(at.x, at.z)):
-			car.remove_from_group("traffic")
-			car.queue_free()
+			if car.police and not car.sent:
+				_main.traffic.spawn_car(Vector3(stretch.get_center().x, 0, stretch.get_center().y), car.vehicle_id)
+			_main.traffic.retire(car)
 			gone += 1
 	return gone
 
