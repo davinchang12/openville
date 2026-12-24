@@ -22,7 +22,7 @@ uniform sampler2D relief : hint_normal, filter_linear_mipmap_anisotropic, repeat
 #else
 uniform sampler2D grain : filter_linear_mipmap, repeat_enable;
 #endif
-uniform float worn = 1.0;  // 0 for the paint on the road
+uniform float worn = 1.0;  // 0 for the paint on the road (as is a point whose UV.y is -1)
 uniform float pitch = 0.0;  // the city's streets: from one's middle to the next's (m)
 uniform float half_width = 6.0;
 uniform float lane = 2.8;  // from the middle of the road to the middle of a lane
@@ -54,12 +54,13 @@ vec2 traffic(float across) {
 }
 
 void fragment() {
+	float wear = UV.y < -0.5 ? 0.0 : worn;
 	vec2 at = world.xz;
 	float fine = texture(grain, at * 1.4).r - 0.5;
 	vec3 marks = texture(grain, at * 0.061).rgb;
 	float wide = marks.g - 0.5;
 	float blur = fwidth(at.x) + fwidth(at.y) + 0.004;
-	vec3 color = to_light(tint.rgb) * COLOR.rgb * (1.0 + (fine * 0.5 + wide * 0.42) * mix(0.35, 1.0, worn));
+	vec3 color = to_light(tint.rgb) * COLOR.rgb * (1.0 + (fine * 0.5 + wide * 0.42) * mix(0.35, 1.0, wear));
 
 	vec2 use = vec2(0.0);
 	if (ribbon) {
@@ -69,11 +70,11 @@ void fragment() {
 		vec2 on = step(abs(g), vec2(half_width));
 		use = (traffic(g.x) * on.x + traffic(g.y) * on.y) * (1.0 - on.x * on.y * 0.6);
 	}
-	use *= worn * (0.75 + wide);
+	use *= wear * (0.75 + wide);
 	color *= 1.0 + use.x * 0.2 - use.y * 0.2;
 
 	float lines = 0.0;
-	if (worn > 0.5) {
+	if (wear > 0.5) {
 		// Where the road was dug up and mended: newer, darker asphalt with a ragged edge, long
 		// ways along the street more often than square.
 		vec2 plot = floor(at / vec2(13.0, 11.0));
@@ -108,9 +109,9 @@ void fragment() {
 		}
 	}
 	float crack = smoothstep(0.86, 1.0, marks.b) * smoothstep(-0.02, 0.06, wide);
-	color *= 1.0 - max(crack * 0.7, lines) * 0.45 * worn;
+	color *= 1.0 - max(crack * 0.7, lines) * 0.45 * wear;
 	// (Paint on a road wears through where the tyres go.)
-	color = mix(color, color * 0.62, (1.0 - worn) * smoothstep(0.02, 0.24, fine + wide * 0.4));
+	color = mix(color, color * 0.62, (1.0 - wear) * smoothstep(0.02, 0.24, fine + wide * 0.4));
 
 	float puddle = smoothstep(0.03, 0.16, -wide + use.x * 0.04) * smoothstep(0.35, 0.9, city_wet);
 	ROUGHNESS = mix(mix(0.92, 0.42, city_wet), 0.04, puddle);

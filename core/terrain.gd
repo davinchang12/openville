@@ -3,7 +3,8 @@ extends Node3D
 ##
 ## - Far tiles (256 m, one vertex every 16 m, fewer the further off) cover the whole world
 ##   from the start, so mountains and coastlines are visible on the horizon. No collision,
-##   no trees.
+##   no trees. They are drawn REGION by REGION, nine in one draw, but for a region that has
+##   a near tile in it: there each of the rest is drawn by itself.
 ## - Near tiles (same 256 m, one vertex every 4 m) replace the far tiles in a 3x3 area
 ##   around the player, with collision and trees. They are worked out (terrain_tile.gd) on a
 ##   worker thread as the player moves, or a little each frame where there are no threads,
@@ -20,6 +21,7 @@ const GroundShade := preload("res://core/ground_shade.gd")
 const TILE := 256.0
 const FAR_CELLS := 16
 const NEAR_CELLS := 64
+const REGION := 3  # far tiles to a side of what is drawn in one go
 const NEAR_RADIUS := 1  # tiles around the player's tile (1 -> 3x3)
 
 ## Coarser versions of a far tile: how many cells go into one, and how far off that is at
@@ -50,7 +52,9 @@ var tiles_per_side := 24
 var threaded := not OS.has_feature("web")
 var _first_tile := Vector2i.ZERO
 var _material: ShaderMaterial
-var _far: Dictionary = {}    # Vector2i -> MeshInstance3D
+var _far: Dictionary = {}    # Vector2i -> Tile
+var _far_shown: Dictionary = {}  # Vector2i -> MeshInstance3D, of those drawn by themselves
+var _regions: Dictionary = {}  # Vector2i (in regions) -> MeshInstance3D
 var _near: Dictionary = {}   # Vector2i -> Node3D
 var _patches: Dictionary = {}  # Vector2i (in patches) -> StaticBody3D
 var _queue: Array[Vector2i] = []
@@ -70,10 +74,43 @@ func setup(p_gen: RefCounted) -> void:
 			var t := _first_tile + Vector2i(ix, iz)
 			var tile := Tile.new(gen, t, TILE, FAR_CELLS, [1] + FAR_COARSER.keys(), FAR_SKIRT, false)
 			tile.advance()
-			var mesh := _make_mesh(tile, FAR_COARSER)
-			if mesh:
-				_far[t] = mesh
-				add_child(mesh)
+			if not tile.indices[0].is_empty():
+				_far[t] = tile
+	for ix in ceili(float(tiles_per_side) / REGION):
+		for iz in ceili(float(tiles_per_side) / REGION):
+			var region := Vector2i(ix, iz)
+			var tiles: Array = _tiles_of(region).map(func(t: Vector2i) -> Tile: return _far[t])
+			if not tiles.is_empty():
+				_regions[region] = _make_mesh(tiles, FAR_COARSER)
+				add_child(_regions[region])
+
+
+## The far tiles of a region that have anything to see.
+func _tiles_of(region: Vector2i) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for k in REGION * REGION:
+		var t := _first_tile + region * REGION + Vector2i(k / REGION, k % REGION)
+		if _far.has(t):
+			out.append(t)
+	return out
+
+
+## A near tile came or went: its region whole, or what is left of it tile by tile.
+func _show_far_round(key: Vector2i) -> void:
+	var region := Vector2i(((key - _first_tile) / float(REGION)).floor())
+	if not _regions.has(region):
+		return
+	var tiles := _tiles_of(region)
+	var whole := tiles.all(func(t: Vector2i) -> bool: return not _near.has(t))
+	_regions[region].visible = whole
+	for t in tiles:
+		var alone := not whole and not _near.has(t)
+		if alone and not _far_shown.has(t):
+			_far_shown[t] = _make_mesh([_far[t]], FAR_COARSER)
+			add_child(_far_shown[t])
+		elif not alone and _far_shown.has(t):
+			_far_shown[t].queue_free()
+			_far_shown.erase(t)
 
 
 func tile_of(pos: Vector3) -> Vector2i:
@@ -169,8 +206,7 @@ func _update_wanted(pos: Vector3) -> void:
 		if not _is_wanted(key):
 			_near[key].queue_free()
 			_near.erase(key)
-			if _far.has(key):
-				_far[key].visible = true
+			_show_far_round(key)
 	for key: Vector2i in _patches.keys():
 		if not _is_wanted(_tile_of_patch(key)):
 			_take_up_patch(key)
@@ -189,9 +225,8 @@ func _update_wanted(pos: Vector3) -> void:
 func _install_near(tile: Tile) -> void:
 	var node := Node3D.new()
 	node.name = "Near_%d_%d" % [tile.key.x, tile.key.y]
-	var mesh := _make_mesh(tile, {})
-	if mesh:
-		node.add_child(mesh)
+	if not tile.indices[0].is_empty():  # (or all of it is under the sea or the city's floor)
+		node.add_child(_make_mesh([tile], {}))
 	node.add_child(_ground(tile.faces))
 	_add_plants(node, tile.plants)
 	for square in tile.shades:
@@ -201,8 +236,7 @@ func _install_near(tile: Tile) -> void:
 			node.add_child(shade)
 	add_child(node)
 	_near[tile.key] = node
-	if _far.has(tile.key):
-		_far[tile.key].visible = false
+	_show_far_round(tile.key)
 	for key: Vector2i in _patches.keys():
 		if _tile_of_patch(key) == tile.key:
 			_take_up_patch(key)
@@ -218,21 +252,38 @@ static func _ground(faces: PackedVector3Array) -> StaticBody3D:
 	return body
 
 
-## Null where there is nothing to see (all of it under the sea, or under the city's floor).
-## `coarser`: how far off each version of the tile after the first is (m).
-func _make_mesh(tile: Tile, coarser: Dictionary) -> MeshInstance3D:
-	if tile.indices[0].is_empty():
-		return null
+## Tiles in one draw. `coarser`: how far off each version of them after the first is (m).
+func _make_mesh(tiles: Array, coarser: Dictionary) -> MeshInstance3D:
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colors := PackedColorArray()
+	var indices: Array[PackedInt32Array] = []
+	for tile: Tile in tiles:
+		var first := verts.size()
+		verts.append_array(tile.verts)
+		normals.append_array(tile.normals)
+		colors.append_array(tile.colors)
+		for k in tile.indices.size():
+			var theirs := tile.indices[k].duplicate()
+			if first > 0:
+				for i in theirs.size():
+					theirs[i] += first
+			if k == indices.size():
+				indices.append(theirs)
+			else:
+				var all := indices[k]
+				all.append_array(theirs)
+				indices[k] = all
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = tile.verts
-	arrays[Mesh.ARRAY_NORMAL] = tile.normals
-	arrays[Mesh.ARRAY_COLOR] = tile.colors
-	arrays[Mesh.ARRAY_INDEX] = tile.indices[0]
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_INDEX] = indices[0]
 	var versions := {}
-	for k in range(1, tile.indices.size()):
-		if tile.indices[k].size() < tile.indices[k - 1].size():  # (a scrap of shore has nothing to leave out)
-			versions[coarser.values()[k - 1]] = tile.indices[k]
+	for k in range(1, indices.size()):
+		if indices[k].size() < indices[k - 1].size():  # (a scrap of shore has nothing to leave out)
+			versions[coarser.values()[k - 1]] = indices[k]
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], versions)
 	mesh.surface_set_material(0, _material)

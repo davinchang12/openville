@@ -9,6 +9,7 @@ extends Node
 ## and how much of that is what you see and how much its shadows (OF_WHICH).
 
 const Humanoid := preload("res://core/humanoid.gd")
+const SunShade := preload("res://core/sun_shade.gd")
 const PLANTS := "res://core/plants.gd"
 ## High over the city: its light, none of its streets.
 const STUDIO := Vector3(-60, 420, -60)
@@ -56,7 +57,26 @@ func _shot(shot_name: String, from: Vector3, at: Vector3, fov := 60.0) -> void:
 			await RenderingServer.frame_post_draw
 		_print_cost(shot_name + "_without_city")
 		city.visible = true
+		if SunShade.shown():
+			await _print_shade(shot_name)
 	RenderingServer.render_loop_enabled = false
+
+
+## What the shade laid flat in the sun costs in this view: the same picture with it and
+## without, and how long a frame of each takes on this machine (no graphics card: its time
+## goes by how many pixels are filled, which is what a phone is short of).
+func _print_shade(shot_name: String) -> void:
+	for on: bool in [true, false]:
+		SunShade.show_all(get_tree(), on)
+		for i in 3:
+			await RenderingServer.frame_post_draw
+		var from := Time.get_ticks_usec()
+		for i in 12:
+			await RenderingServer.frame_post_draw
+		print("SHADE %s %s: %.1f ms a frame, %d draw calls, %d primitives" % [shot_name, "with" if on else "without", (Time.get_ticks_usec() - from) / 12000.0,
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
+	SunShade.show_all(get_tree(), true)
 
 
 ## A city that comes and goes around you, all there round a place.
@@ -133,7 +153,8 @@ func _whose(node: Node) -> String:
 				return group
 		way.append(named.sub(String(up.name), "", true))
 		up = up.get_parent()
-	return "%s>%s" % [way[-1], way[0]] if way.size() > 1 else way[0]
+	way.reverse()
+	return ">".join(way.slice(0, 1) + way.slice(-2)) if way.size() > 2 else ">".join(way)
 
 
 func _run() -> void:

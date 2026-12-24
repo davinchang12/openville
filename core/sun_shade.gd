@@ -32,7 +32,11 @@ var _people: MultiMeshInstance3D
 var _cars: MultiMeshInstance3D
 
 
-## With a shadow map these would be a second shadow.
+static func shown() -> bool:
+	return _shown
+
+
+## With a shadow map these would be a second shadow, and the plainest steps go without.
 static func show_all(tree: SceneTree, on: bool) -> void:
 	_shown = on
 	for shade in tree.get_nodes_in_group(SHADES):
@@ -140,7 +144,7 @@ func lay(things: Dictionary, to_sun: Vector3) -> void:
 	_put(_cars, cars)
 
 
-const LOOKS := 6
+const LOOKS := 2
 
 func _look(things: Dictionary, to_sun: Vector3) -> void:
 	var all := things.keys()

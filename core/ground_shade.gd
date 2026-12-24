@@ -25,7 +25,7 @@ const NEAR := 70.0
 const MOST := 96
 const MOVING: Array[StringName] = [&"player", &"npc", &"vehicle", &"on_wheels", &"world_item", &"prop"]
 ## What stands: seen up to here (m).
-const STANDS_FAR := 260.0
+const STANDS_FAR := 120.0
 ## Seconds between two looks at what is near.
 const LOOK := 0.4
 ## The camera has jumped this far (m): look again at once.
@@ -115,7 +115,6 @@ static func show_all(tree: SceneTree, on: bool) -> void:
 	_shown = on
 	for shade in tree.get_nodes_in_group(SHADES):
 		shade.visible = on
-	SunShade.show_all(tree, on)
 
 
 # --- What stands --------------------------------------------------------------------------
@@ -232,7 +231,8 @@ func lay() -> void:
 	many.visible_instance_count = buffer.size() / 16
 	buffer.resize(MOST * 16)
 	many.buffer = buffer
-	_sun_shade.lay(_close, _world.day_night.sun.global_basis.z)
+	if SunShade.shown():
+		_sun_shade.lay(_close, _world.day_night.sun.global_basis.z)
 
 
 func _under(thing: Node3D, rise: Vector2) -> PackedFloat32Array:
