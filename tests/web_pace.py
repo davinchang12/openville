@@ -36,10 +36,18 @@ from playwright.sync_api import sync_playwright
 # 0.42 and 0.4 to 0.74, a phone 0.3 to 0.9 and 0.4 to 1.4.)
 SLOWER = 1.25  # times
 MORE = 3  # hitches, or shaders
+FEW = 30  # frames: a median of fewer says nothing
+# Put down somewhere else, the city is built round you first: with so much time a picture, so a
+# picture takes four times as long until it stands. How long that is goes by the machine, and
+# a median over both says no more than which of them was longer. So they are held against
+# main one by one, and how long it took.
+STANDS = "until the city stands"
+BUILDING, STANDING = ", the city being built", ", the city standing"
 LIMITS = {
     "browser": {
         "steps, physics and scripts": 0.55,  # yardsticks, the median of a stretch
         "work": 0.95,  # the same, with all that drawing takes
+        STANDS: 400,  # yardsticks, once
         "hitch": 50,  # ms; and so many yardsticks:
         "hitch in yardsticks": 4.5,
         "hitches": 4,  # in the whole route
@@ -48,6 +56,7 @@ LIMITS = {
     "phone": {
         "steps, physics and scripts": 0.65,
         "work": 1.0,
+        STANDS: 200,
         "hitch": 120,
         "hitch in yardsticks": 3.0,
         "hitches": 6,
@@ -256,6 +265,8 @@ def report(got: dict) -> list:
         early = [program["took"] for program in got["programs"] if program["at"] < got["marks"][0]["at"]]
         lines.append(f"- before the first stretch (loading, the title): {len(early)} shaders made, {sum(early):.0f} ms")
     for index, one in enumerate(got["stretches"]):
+        if one.get("stood"):
+            lines.append(f"- {one['stretch']}: the city stood after {one['stood'][0] / 1000:.1f} s, {one['stood'][1]} frames")
         lines.append(f"- {one['stretch']}: " + ", ".join(f"{key} {one[key]}" for key in ["rescues", "stars", "people", "cars", "nodes", "draw_calls"]))
         frames = max(len(one["frames"]), 1)
         first, then = got["marks"][index * 2:index * 2 + 2]
@@ -274,6 +285,18 @@ def report(got: dict) -> list:
     return lines
 
 
+def spells(stretch: dict, turns: list) -> list:
+    """What of a stretch is judged by itself: (its name, its frames, how long its turns took)."""
+    name, frames = stretch["stretch"], stretch["frames"]
+    if not stretch.get("stood"):
+        return [(name + (BUILDING if name == "arrested" else ""), frames, [took for _, took in turns])]
+    took_ms, count = stretch["stood"]
+    then = stretch["page"][0] + took_ms
+    both = [(name + BUILDING, frames[:count], [took for at, took in turns if at < then]),
+            (name + STANDING, frames[count:], [took for at, took in turns if at >= then])]
+    return [one for one in both if len(one[1]) >= FEW and one[2]]
+
+
 def figures(got: dict, limits: dict) -> tuple:
     """What a stretch takes (by its name and what of it, in yardsticks), the hitches, and the
     shaders made while playing."""
@@ -284,8 +307,12 @@ def figures(got: dict, limits: dict) -> tuple:
         turns = turns_of(got, one)
         if not one["frames"]:
             continue
-        times[one["stretch"], "steps, physics and scripts"] = statistics.median(sum(frame[2:5]) / 1000 for frame in one["frames"]) / yard
-        times[one["stretch"], "work"] = share([took for _, took in turns], 0.5) / yard
+        for name, frames, work in spells(one, turns):
+            times[name, "steps, physics and scripts"] = statistics.median(sum(frame[2:5]) / 1000 for frame in frames) / yard
+            times[name, "work"] = share(work, 0.5) / yard
+        if "stood" in one and one["stretch"] == "arrested":
+            begin, end = one["page"]
+            times[one["stretch"], STANDS] = (one["stood"][0] if one["stood"] else end - begin) / yard
         hitches += [f"{took:.0f} ms, {(at - one['page'][0]) / 1000:.0f} s into {one['stretch']}" for at, took in turns if took > max(limits["hitch"], limits["hitch in yardsticks"] * yard)]
         first, then = got["marks"][index * 2:index * 2 + 2]
         shaders += [f"{' '.join(program['uniforms'][:3])} ({one['stretch']})" for program in got["programs"] if first["at"] <= program["at"] <= then["at"]]
@@ -300,8 +327,10 @@ def too_slow(got: dict, limits: dict, than: dict = None) -> list:
     others, other_hitches, other_shaders = figures(than, limits) if than else ({}, [], [])
     for (stretch, what), took in times.items():
         other = others.get((stretch, what), 0.0)
+        if than and not other and stretch.endswith((BUILDING, STANDING)):
+            continue  # (one of the two had no such spell, and how long it took is held against main as well)
         if took > limits[what] and took > other * SLOWER:
-            out.append(f"{stretch}: {what} take {took:.2f} yardsticks a frame (from {limits[what]} on it is looked into)" + (f"; on main {other:.2f}, on this machine" if other else ""))
+            out.append(f"{stretch}: {what} {took:.2f} yardsticks{'' if what == STANDS else ' a frame'} (from {limits[what]} on it is looked into)" + (f"; on main {other:.2f}, on this machine" if other else ""))
     for what, ours, theirs in (("hitches", hitches, other_hitches), ("shaders", shaders, other_shaders)):
         if len(ours) > limits[what] and (not than or len(ours) > len(theirs) + MORE):
             out.append(f"{len(ours)} {what}" + (f", on main {len(theirs)}" if than else "") + (" (each a stumble on a real graphics card: has core/shader_warmth.gd got them all?)" if what == "shaders" else "") + f": {'; '.join(ours)}")
