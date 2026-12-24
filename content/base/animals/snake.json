@@ -1,0 +1,35 @@
+{
+	"id": "base.snake",
+	"name": {"en": "Rat snake", "id": "Ular tikus"},
+	"about": {"en": "Lies in the sun beside the path. Hisses first; anyone who stands on it has been told.", "id": "Berjemur di samping jalan setapak. Mendesis dulu; yang menginjaknya sudah diperingatkan."},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors",
+	"size": [0.8, 1.2],
+	"seen": 38,
+	"health": 10,
+	"moves": {"slither": 0.7},
+	"senses": {"sight": 9, "hearing": 0.3, "nose": 4},
+	"keeps_off": 2.6,
+	"sleeps": [20, 7],
+	"attack": {"damage": 9, "reach": 1.0, "every": 2.0, "warns": 3.4, "guards": 1.1, "bites": 1},
+	"does": {"lie": 8, "wander": 3},
+	"lives": [
+		{"where": "field", "weight": 0.7, "herd": [1, 1], "hours": [8, 18], "dry": true},
+		{"where": "marsh", "weight": 0.9, "herd": [1, 1], "hours": [8, 18]}
+	],
+	"calls": {"alarm": "sounds/hiss.wav"},
+	"hunt": {"protected": true},
+	"coats": [
+		{"coat": "8a7550", "back": "7a6643", "belly": "cbbd97", "mark": "473a26", "pattern": "saddles"},
+		{"coat": "2f3230", "back": "262927", "belly": "9a9a86"}
+	],
+	"body": {
+		"joints": {"body": [0.024, 0.7], "spine": [[0.024, 0.62], [0.024, 0.478], [0.024, 0.336], [0.024, 0.194], [0.024, 0.052], [0.024, -0.09], [0.024, -0.232], [0.024, -0.374], [0.024, -0.516], [0.024, -0.658]], "head": [0.028, -0.76], "mouth": [0.02, -0.855]},
+		"eye": [0.0185, 0.0385, -0.818, 0.004],
+		"marks": 40.0,
+		"rest": {"lie": 0.0},
+		"parts": [
+			{"on": "trunk", "around": 10, "color": "coat", "rows": [ [0.0, 0.008, 0.82, 0.004, 0.004], [0.0, 0.014, 0.7, 0.012, 0.011], [0.0, 0.021, 0.5, 0.023, 0.02], [0.0, 0.026, 0.25, 0.031, 0.026], [0.0, 0.028, 0.0, 0.033, 0.028], [0.0, 0.027, -0.25, 0.031, 0.027], [0.0, 0.025, -0.5, 0.026, 0.023], [0.0, 0.024, -0.68, 0.019, 0.018], [0.0, 0.027, -0.765, 0.021, 0.018], [0.0, 0.029, -0.8, 0.027, 0.019], [0.0, 0.027, -0.835, 0.02, 0.014], [0.0, 0.024, -0.862, 0.01, 0.008] ]}
+		]
+	}
+}

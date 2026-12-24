@@ -203,7 +203,10 @@ func price(good: String) -> int:
 	if tier_of(good) > 0:
 		return tier_of(good) * TIER_PRICE
 	var def: Dictionary = Content.weapons[good]
-	return int(def["magazine"]) * PACK * int(ROUND[def["ammo"]]) if is_rounds(good) else int(def["economy"]["price"])
+	if not is_rounds(good):
+		return int(def["economy"]["price"])
+	var known: float = world.systems["shooting_range"].rounds_cost(def["class"])
+	return ceili(int(def["magazine"]) * PACK * int(ROUND[def["ammo"]]) * known)
 
 
 func words(good: String) -> String:

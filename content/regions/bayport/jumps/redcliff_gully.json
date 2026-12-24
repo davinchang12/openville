@@ -1,0 +1,11 @@
+{
+	"id": "bayport.redcliff_gully",
+	"order": 8,
+	"name": {"en": "Redcliff Gully", "id": "Parit Redcliff"},
+	"at": {"round": "Redcliff", "angle": 120, "out": 46},
+	"size": [4.6, 9, 2.4],
+	"needs": 14,
+	"reward": {"money": 1500},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

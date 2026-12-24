@@ -21,6 +21,8 @@ var half := Vector2.ZERO  # along the road, away from it
 var batch := MeshBatcher.new()
 var body: StaticBody3D
 
+var _lamps: Array[Array] = []  # what lights the floor at night: Materials.built_lit_by()
+
 
 ## `gate`: where along its front the way in is, and how wide (m). `paved`: a floor all over;
 ## without it, it is the levelled land, and whoever furnishes it paves what they need.
@@ -138,6 +140,16 @@ func floodlight(at: Vector3, high: float, face: Vector3) -> void:
 		var head := at + Vector3(0, high, 0) + aim.x * side
 		batch.put(Shapes.rounded_box(Vector3(0.7, 0.45, 0.22), 0.06), Transform3D(aim, head), Color("3c4146"), "paint")
 		batch.put(Shapes.rounded_box(Vector3(0.6, 0.36, 0.03), 0.01), Transform3D(aim, head - aim.z * 0.115), Color("f4f1e2"), "light", MeshBatcher.MAIN, Color(1.6, 1.5, 1.2))
+	# (Brightest where it is aimed, and thrown on past that.)
+	var out := face.normalized() * high
+	light(at + out * 1.1, Color(1.0, 0.93, 0.76), high * 2.4)
+	light(at + out * 3.0, Color(1.0, 0.93, 0.76, 0.6), high * 2.8)
+
+
+## At night the floor is lit round here, this far.
+func light(at: Vector3, color: Color, reach: float) -> void:
+	var there := transform * at
+	_lamps.append([Vector2(there.x, there.z), color, reach])
 
 
 ## A windsock on its pole: rings of orange and white, a little limp.
@@ -180,6 +192,12 @@ func landing_mark(at: Vector3, radius: float) -> void:
 
 func finish(seen_from := 650.0) -> void:
 	var drawn := batch.build("Drawn")
+	if not _lamps.is_empty():
+		var lit := Materials.built_lit_by(_lamps, position.y)
+		for part: MeshInstance3D in [drawn] + drawn.get_children():
+			for k in part.mesh.get_surface_count():
+				if part.mesh.surface_get_material(k) == Materials.built_material():
+					part.mesh.surface_set_material(k, lit)
 	drawn.visibility_range_end = seen_from
 	for more in drawn.get_children():
 		(more as MeshInstance3D).visibility_range_end = seen_from

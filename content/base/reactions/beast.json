@@ -1,0 +1,37 @@
+{
+ "id": "base.beast",
+ "sees": [
+  "beast"
+ ],
+ "within": 28,
+ "answers": [
+  {
+   "do": "film",
+   "temper": [
+    "nosy",
+    "bold"
+   ],
+   "from": 12,
+   "weight": 2,
+   "seconds": [
+    6,
+    11
+   ],
+   "line": "react_film"
+  },
+  {
+   "do": "shout",
+   "temper": [
+    "kind"
+   ],
+   "from": 9,
+   "weight": 2,
+   "line": "react_beast"
+  },
+  {
+   "do": "flee",
+   "weight": 3,
+   "line": "react_beast"
+  }
+ ]
+}

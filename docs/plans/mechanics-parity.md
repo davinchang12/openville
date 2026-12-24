@@ -24,7 +24,7 @@ it is scored row by row in section 3:
 | 3 | Deep: comparable variety, driven by data, and other systems react to it. |
 
 **Parity is every row at 2 or more, and the ten core rows (marked ●) at 3.** Today the
-card reads 125 of 186.
+card reads 136 of 186.
 
 ## 2. What it does not mean
 
@@ -114,7 +114,7 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | 38 | Density by place and hour | 12 two-hour slots per zone | twelve two-hour numbers per district, for people and for cars, and for towns; who and what they are by district; they come out where you do not see it (`tests/parts/city.gd`: 1.6) | 2 | done |
 | 39 | Emergency services | ambulance, fire truck | someone rings, an ambulance or a fire truck comes by the lanes, siren on; two get out and treat, carry off or put out (6.4; `tests/parts/street_life.gd`); one of each at a time | 2 | done |
 | 40 | Gangs and turf | about 10 gangs who defend their ground | 3 gangs as data with colours, turf and rivals: they warn twice, then fight together; a standing with each that your acts move and the save keeps; friends stand up for you (6.7; `tests/parts/street_life.gd`) | 2 | done |
-| 41 | Animals | 31 kinds, some attack | none | 0 | M6 |
+| 41 | Animals | 31 kinds, some attack | 20 kinds as data (`content/**/animals`), each a body of its own with the gaits that fit its legs: they live by place, hour and weather, in herds, feed and rest, run from sight, noise and scent, fly up before you, warn and then attack (boar, alligator, cougar, snake), hunt each other; a dog on a lead at its owner's heel, dogs that bark at who creeps about; drivers brake for them, people run from a dangerous one and rangers fetch it (6.8; `tests/parts/wild.gd`: "come within 14 m and all four run", "stand next to it and it goes for you"). None can be kept, fed or ridden | 2 | done |
 | 42 | Under the sea | a sea floor worth exploring | reefs, kelp, sea grass and bare sand by depth and ground, down to a drop-off and 48 m; shoals that part before you, turtles, rays and a whale shark that keep away; two wrecked ships, two sunken flying boats, statues and a diving bell, with 15 things to bring up that the dive shop buys; all of it there only near a diver (7.3, 7.4; `tests/parts/sea.gd`: "in the water things grow all round", "whoever swims into a shoal scares it", "where they pay for it") | 2 | done |
 
 ### Things to do
@@ -126,11 +126,11 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | 45 | Side stories | givers on the map with their own arcs | three with their own people and two or three missions each, by the giver's letter on the map, at their hours; they write when something is up (`tests/parts/missions.gd`, `phone.gd`) | 2 | done |
 | 46 | Random events | 57 events of about 32 kinds | 13 kinds as data, one at a time with a cooldown, a dot on the map and a small reward: catch, stop, stay by, bring, race (6.5; `tests/parts/street_life.gd`) | 2 | done |
 | 47 | More than one protagonist | three, switched at will | one | 0 | M9 |
-| 48 | Completion | collectibles, stunt jumps, a 100% list | none | 0 | M9 |
-| 49 | Races | street, off-road, sea, air | none | 0 | M9 |
-| 50 | Pastimes | golf, tennis, darts, triathlon, cinema | none | 0 | M9 |
-| 51 | Schools and ranges | flight school, shooting range | a flying school with seven lessons and medals measured in metres and seconds (8.4; `tests/parts/air.gd`: "can be flown to a medal"). The range is 9.3 | 1 | M9 |
-| 52 | Hunting | by photo and trophy | none | 0 | M6 |
+| 48 | Completion | collectibles, stunt jumps, a 100% list | fifty radio parts, twenty painted cabinets to photograph, twelve bottles with notes, twelve ramps with a camera beside them; a list on the phone and in the pause menu that every system adds its own line to, and something worth having at 25, 50, 75 and 100 % (9.6, `tests/parts/pastimes.gd`: "with everything done it is a hundred") | 2 | done |
+| 49 | Races | street, off-road, sea, air | eleven from files: streets by car and motorbike, open country, bicycles, boats, on foot, a triathlon; up to five rivals who drive the course themselves, with nerve, mistakes and slipstream; gates, laps, prizes, records, hours, a patrol that minds; none in the air (9.3, `tests/parts/games.gd`) | 2 | done |
+| 50 | Pastimes | golf, tennis, darts, triathlon, cinema | darts, hoops, arm wrestling, fishing off the pier and off the quay, three holes of golf, each against someone who plays by the same rules, for a stake; the triathlon is a race (9.5, `tests/parts/pastimes.gd`: each is won by a good hand and lost by a bad one) | 2 | done |
+| 51 | Schools and ranges | flight school, shooting range | a flying school with seven lessons and medals measured in metres and seconds (8.4; `tests/parts/air.gd`: "can be flown to a medal"); a range out of town with five courses, one for each class of weapon, plates that pop up, slide and swing, three medals each, cheaper rounds for them (9.4, `tests/parts/pastimes.gd`) | 2 | done |
+| 52 | Hunting | by photo and trophy | by picture with the phone, graded by size, facing and what it is doing; by rifle with a licence from a ranger's hut, seasons, protected kinds, tags, a price that falls with every shot too many; prints to read, wind that gives you away; poaching is a crime; heads on the hut's wall, a journal on the phone, all in the save (6.9; `tests/parts/wild.gd`: "through the long lens it is a better one", "with it, in June, a deer is yours to shoot"). No bow | 2 | done |
 
 ### Money
 
@@ -152,7 +152,7 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | 61 | Menus and settings | pause, options, rebinding | title over the living city, a pause that stops everything, picture, volume, language and look settings, every key and pad button movable; by keys, pad and finger (`tests/parts/front.gd`, `tests/web_look.py`) | 2 | – |
 | 62 | Radio and music | stations, a way to pick one, news that follows the story | four stations of our own music, on the air whether you listen or not, a dial on one key, hosts who tell what you have been up to; heard from the car beside you, dull under water (4.8, `tests/parts/radio.gd`) | 2 | done |
 
-**Total today: 125 of 186** (62 rows × 3). Zero in 6, one in 2, two in 39, three in 15.
+**Total today: 136 of 186** (62 rows × 3). Zero in 1, one in 1, two in 45, three in 15.
 
 ### The ten core rows at 3
 
@@ -580,9 +580,12 @@ resumed from its checkpoint.
   their season and weather.
 - 6.7 ✅ `feat(world): factions` (`content/**/gangs`, `core/gangs.gd`): gangs with turf
   who warn you off and stand up for their own; a standing with each, in the save.
-- 6.8 `feat(world): wildlife`: animals in the hills, some that run and some that
-  don't.
-- 6.9 `feat(life): hunting`.
+- 6.8 ✅ `feat(world): wildlife` (`core/wildlife.gd`, `animal.gd`, `content/**/animals`):
+  twenty kinds, each one skinned mesh and one draw, brought out and taken in where you
+  do not see it, as many as the device has room for. `tools/draw_animals.py` draws one
+  without the game.
+- 6.9 ✅ `feat(life): hunting` (`core/hunting.gd`, `ranger_hut.gd`, `animal_signs.gd`): by
+  picture and by rifle, a licence, seasons, tracks, wind, trophies and a journal.
 - 6.10 `feat(buildings): more doors open`: bar, cinema, station, on 5.5.
 
 Loop test: a fender-bender event with bystanders filming, an ambulance, and a driver
@@ -632,11 +635,17 @@ Loop test: take off, fly under a bridge, jump, land by parachute on the pier.
   blows landed, driving, flying, shooting, breath.
 - 9.2 ✅ `feat(people): a special ability`: time slowed for a few seconds, on foot or at
   the wheel, refilled by playing well.
-- 9.3 `feat(missions): races`: street, off-road, sea and air, as objectives.
-- 9.4 `feat(missions): shooting range`: medals per weapon class.
-- 9.5 ◆ `feat(life): pastimes`: one per PR, starting with those made of verbs that
-  exist (a triathlon is swim, cycle, run; darts is aiming; fishing is carry and use).
-- 9.6 `feat(world): things to find`: collectibles, stunt jumps, a completion list.
+- 9.3 ✅ `feat(games): races`: `core/races.gd`, eleven files in `content/regions/bayport/races/`
+  (docs/games.md). The course is laid from named places by street, over land or over water;
+  rivals follow it by their own judgement, not on the lanes. None in the air yet.
+- 9.4 ✅ `feat(games): shooting range`: `core/shooting_range.gd`, out of town. Five courses,
+  medals per weapon class, and rounds of that class cheaper for each medal.
+- 9.5 ◆ ✅ `feat(games): pastimes`: darts, hoops, arm wrestling, fishing and golf, each a
+  script on `core/pastime.gd` played with the attack button, the stick and looking about;
+  the triathlon (swim, cycle, run) is one of the races.
+- 9.6 ✅ `feat(games): things to find`: `core/finds.gd` (three sets, 82 places),
+  `core/stunt_jumps.gd` (twelve ramps), and `core/completion.gd`, which sums what every
+  system says of itself.
 - 9.7 `feat(tools): cheats`.
 - 9.8 `feat(tools): director mode`: set the hour, the weather, the density, who you
   are.
@@ -703,17 +712,17 @@ these, measured alone.
 | People awake around you | 24 in the city (40 to 85 % of them out on the three lowest steps), 10 to 12 of them awake where the game starts; each is one draw (1.4), and one more in each shadow map they are in | 60 on High, 30 on Low |
 | Vehicles moving around you | 22 (40 to 85 % on the three lowest steps) | 40 on High, 20 on Low |
 | Draw calls, the fixed street shots | 1,515 and 2,009 | at most 2,500 |
-| The same on a browser's step, `street` and `street_corner` of `tests/look.gd` | 342 and 1,003 calls, 0.22 and 0.44 million triangles | at most 1,200 calls and 0.5 million triangles |
+| The same on a browser's step, `street` and `street_corner` of `tests/look.gd` | 115 and 97 calls, 0.39 and 0.42 million triangles with people and traffic | at most 300 calls and 0.5 million triangles in any street |
 | Player's own physics step | about 60 µs on foot | at most 250 µs |
 | A driven car's physics step | about 110 µs | at most 400 µs |
 | Everyone's thinking, per frame (traffic, people, you) | 0.65 ms, with 22 vehicles and 11 people awake | at most 2.0 ms with 40 and 60 |
-| The web build's first download, compressed | 11.0 MB: engine 10.1, the game 0.9, its script 0.07 (40.8 MB unpacked) | at most 14 MB before you can play; radio (4.8) and models (A1) are fetched after that |
+| The web build's first download, compressed | 12.3 MB: engine 10.1, the game 2.1, its script 0.07 (42.4 MB unpacked) | at most 14 MB before you can play; radio (4.8) and models (A1) are fetched after that |
 | Save file | under 1 KB | under 50 KB |
 
 How much is drawn, and how many are out, follows the device: the steps are the table at
 the top of `core/quality.gd`, and the game moves along it by how long its frames take. The
 web build is weighed by every run of `Web build` (`tools/weigh_web.py`), as it is and
-compressed as a server sends it. The engine is 92 % of it and comes ready made, so what
+compressed as a server sends it. The engine is 82 % of it and comes ready made, so what
 is ours to keep small is the game's own part. After the first visit nothing is fetched.
 
 **How the times are taken.** In the game in its window, on the machine it is built on
@@ -789,7 +798,7 @@ The work does not wait on these, but each can be overturned before the PR named.
 - The scorecard in section 3 is edited by the PR that moves a row, with the test that
   justifies the new score.
 - A milestone is done when its loop test passes in CI and every row it names reads 2.
-- The total is the one number: 125 of 186 today (32 when this plan was written). Every row at 2 is 124, and the ten
+- The total is the one number: 136 of 186 today (32 when this plan was written). Every row at 2 is 124, and the ten
   core rows at 3 make parity 134 or more.
 
 ## References

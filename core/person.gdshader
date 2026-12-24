@@ -6,13 +6,19 @@ shader_type spatial;
 // pockets are painted here, by where a point is on a body standing still, so they are as
 // sharp as the screen and cost no triangles. See core/body_mesh.gd.
 
+#include "res://core/screen_color.gdshaderinc"
+#include "res://core/lamps.gdshaderinc"
+
+global uniform float city_night;
+
 uniform vec4 skin_color : source_color = vec4(0.6, 0.4, 0.3, 1.0);
 uniform vec4 top_color : source_color = vec4(0.2, 0.3, 0.6, 1.0);
 uniform vec4 bottom_color : source_color = vec4(0.1, 0.1, 0.2, 1.0);
 uniform vec4 hair_color : source_color = vec4(0.05, 0.03, 0.02, 1.0);
 uniform vec4 shoe_color : source_color = vec4(0.8, 0.8, 0.8, 1.0);
 uniform vec4 cloth_color : source_color = vec4(0.3, 0.2, 0.4, 1.0);
-// x: how the top is made (0 T-shirt, 1 shirt, 2 open jacket, 3 uniform, 4 stripes),
+// x: how the top is made (0 T-shirt, 1 shirt, 2 open jacket, 3 uniform, 4 stripes, 5 a
+// medic's scrubs, 6 a firefighter's coat, 7 a shirt with big leaves on it, 8 two colors),
 // y: beard, z: how full the lips are drawn, w: hair clipped short at the sides and neck.
 uniform vec4 looks = vec4(0.0);
 
@@ -36,6 +42,12 @@ const float SHOE = 5.0;
 const float SOLE = 6.0;
 const float CLOTH = 7.0;
 const float FRAME = 9.0;
+
+varying vec3 world;
+
+void vertex() {
+	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
 
 // 1 inside a shape whose edge is at `d` = 0 (m, negative inside), smooth over a pixel.
 float inside(float d, float pixel) {
@@ -151,6 +163,13 @@ void fragment() {
 		if (part == BOTTOM) {
 			color *= 1.0 + 0.14 * exp(-pow((p.y - 0.70) / 0.12, 2.0)) * smoothstep(0.02, 0.07, -p.z);
 			color *= 1.0 - 0.3 * inside(abs(p.y - 0.075) - 0.0012, pixel);
+#ifndef DRESSED
+			if (looks.x > 4.5 && looks.x < 6.5) {
+				// A band that shines back in a headlight, round each shin.
+				color = mix(color, looks.x > 5.5 ? vec3(0.78, 0.86, 0.2) : vec3(0.72, 0.76, 0.78), inside(abs(p.y - 0.27) - 0.022, pixel));
+				color = mix(color, vec3(0.8, 0.82, 0.82), inside(abs(p.y - 0.27) - 0.009, pixel));
+			}
+#endif
 		} else {
 			float torso = step(front.x, 0.15);
 			float style = floor(looks.x + 0.5);
@@ -165,6 +184,56 @@ void fragment() {
 			}
 #else
 			const vec3 under = vec3(0.72, 0.70, 0.66);
+#endif
+#ifndef DRESSED
+			// (What only those in the street wear; for somebody dressed piece by piece 5 is nothing.)
+			if (style == 5.0) {
+				// Scrubs: a yoke in the service's green, a band round the chest and a cross.
+				vec3 green = vec3(0.02, 0.36, 0.33);
+				color = mix(color, green, inside(1.335 - p.y, pixel));
+				color = mix(color, vec3(0.70, 0.75, 0.78), inside(abs(p.y - 1.085) - 0.020, pixel) * torso);
+				color = mix(color, green, inside(abs(abs(p.y - 1.085) - 0.026) - 0.006, pixel) * torso);
+				vec2 cross_at = ahead ? p.xy - vec2(-0.080, 1.275) : p.xy - vec2(0.0, 1.215);
+				float arm = ahead ? 0.018 : 0.062;
+				float plus = min(block(cross_at, vec2(0.0), vec2(arm, arm * 0.34)), block(cross_at, vec2(0.0), vec2(arm * 0.34, arm)));
+				color = mix(color, green, inside(plus, pixel) * torso);
+				float neck = front.x - max(0.0, (p.y - 1.405) * 0.62);
+				color = mix(color, skin_color.rgb * 0.88, ahead ? inside(neck, pixel) * step(1.405, p.y) : 0.0);
+				color *= 1.0 - 0.3 * (ahead ? inside(abs(neck - 0.006) - 0.0015, pixel) * step(1.40, p.y) : 0.0);
+				color *= 1.0 - 0.25 * inside(abs(p.y - 0.920) - 0.0012, pixel);
+			} else if (style == 6.0) {
+				// A heavy coat: bands of lime and silver round the body and the arms, a flap down
+				// the front, a collar that stands up.
+				float band = min(abs(p.y - 1.045), abs(p.y - 1.275));
+				color = mix(color, vec3(0.78, 0.86, 0.2), inside(band - 0.026, pixel));
+				color = mix(color, vec3(0.8, 0.82, 0.82), inside(band - 0.011, pixel));
+				if (ahead) {
+					color *= 1.0 - 0.4 * inside(abs(front.x - 0.028) - 0.0016, pixel) * torso;
+					color *= 1.0 - 0.35 * inside(abs(block(front, vec2(0.100, 1.000), vec2(0.034, 0.026))) - 0.0014, pixel);
+				}
+				color = mix(color, vec3(0.05, 0.05, 0.06), torso * inside(1.452 - p.y, pixel));
+				color *= 1.0 - 0.3 * inside(abs(p.y - 0.920) - 0.0016, pixel);
+			} else if (style == 7.0) {
+				// Big leaves and flowers, the ground between them in the shirt's own color.
+				vec2 at = vec2(p.x + p.z * 0.7, p.y) * 11.0;
+				vec2 cell = floor(at);
+				vec2 luck = fract(sin(vec2(dot(cell, vec2(12.99, 78.23)), dot(cell, vec2(39.35, 11.13)))) * 4375.85);
+				vec2 off = at - cell - 0.5 - (luck - 0.5) * 0.35;
+				float turn = atan(off.y, off.x) + luck.x * 6.28;
+				float petal = length(off) - (0.27 + (luck.y > 0.5 ? 0.035 : 0.07) * cos(turn * (luck.y > 0.5 ? 5.0 : 2.0)));
+				vec3 print = luck.y > 0.5 ? vec3(0.94, 0.88, 0.78) : mix(color * 0.45, vec3(0.05, 0.3, 0.2), 0.5);
+				color = mix(color, print, inside(petal / 11.0, pixel) * 0.9);
+				float neck = front.x - max(0.0, (p.y - 1.395) * 0.5);
+				color = mix(color, skin_color.rgb * 0.88, ahead ? inside(neck, pixel) * step(1.395, p.y) : 0.0);
+				color *= 1.0 - 0.3 * (ahead ? inside(abs(front.x - 0.012) - 0.0010, pixel) * step(p.y, 1.395) : 0.0);
+				color *= 1.0 - 0.3 * inside(abs(p.y - 0.920) - 0.0012, pixel) - 0.25 * step(0.170, front.x) * inside(abs(p.y - 1.243) - 0.0012, pixel);
+			} else if (style == 8.0) {
+				// The shoulders and sleeves in another shade, with a pale line where they meet.
+				float seam = p.y - 1.27 - 0.25 * front.x;
+				color = mix(color, color * 0.42 + vec3(0.03, 0.04, 0.07), inside(-seam, pixel));
+				color = mix(color, vec3(0.86, 0.84, 0.8), inside(abs(seam) - 0.010, pixel) * torso);
+				color *= 1.0 - 0.18 * torso * smoothstep(1.4735, 1.4765, p.y) - 0.25 * inside(abs(p.y - 0.920) - 0.0012, pixel);
+			} else
 #endif
 			if (style == 0.0 || style == 4.0) {
 				if (style == 4.0) {
@@ -248,7 +317,16 @@ void fragment() {
 		rough = 0.62;
 	}
 #endif
-	ALBEDO = color * mix(0.35, 1.0, shade);
+	color *= mix(0.35, 1.0, shade);
+	ALBEDO = color;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	// (Where no lamp is a light, those who walk under one are lit by the map of them, most
+	// from above.)
+	if (city_night > 0.02) {
+		float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y * 0.5 + 0.5;
+		EMISSION = to_screen(to_light(color) * (lamps_at(world) * (0.55 + 0.9 * up) + vec3(0.03, 0.035, 0.06)) * city_night);
+	}
+#endif
 	ROUGHNESS = rough;
 	SPECULAR = 0.35;
 }

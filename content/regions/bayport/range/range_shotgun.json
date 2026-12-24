@@ -1,0 +1,16 @@
+{
+	"id": "bayport.range_shotgun",
+	"name": {"en": "Shotgun", "id": "Senapan gentel"},
+	"class": "shotgun",
+	"weapon": "base.shotgun",
+	"lane": 2,
+	"fee": 45,
+	"plates": 18,
+	"far": [7, 16],
+	"every": 2.0,
+	"stays": [3.2, 2.1],
+	"kinds": ["move", "pop", "swing"],
+	"medals": {"bronze": 72, "silver": 105, "gold": 135},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

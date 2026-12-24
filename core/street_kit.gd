@@ -131,23 +131,23 @@ static func unit(what: String) -> Array:
 					sheet.triangle(Vector3.ZERO, Vector3(a.x, a.y, 0), Vector3(b.x, b.y, 0), Vector3.FORWARD)
 				return sheet.shape())
 		"drum", "cylinder":
-			return CityShapes.keep(["drum"], func() -> Array: return CityShapes.extrude(CityShapes.circle(1.0, 10), -0.5, 0.5, true, true))
+			return CityShapes.keep(["drum"], func() -> Array: return MeshBatcher.one_wide(CityShapes.extrude(CityShapes.circle(1.0, 10), -0.5, 0.5, true, true)))
 		"pot":  # wider at the top
 			return CityShapes.keep(["pot"], func() -> Array: return _cone(0.36, 0.5))
 		"cone":
 			return CityShapes.keep(["cone"], func() -> Array: return _cone(0.5, 0.0))
 		"rod":
-			return CityShapes.keep(["rod"], func() -> Array: return CityShapes.tube(PackedVector3Array([Vector3(0, -0.5, 0), Vector3(0, 0.5, 0)]), PackedFloat32Array([0.5]), 4))
+			return CityShapes.keep(["rod"], func() -> Array: return MeshBatcher.one_wide(CityShapes.tube(PackedVector3Array([Vector3(0, -0.5, 0), Vector3(0, 0.5, 0)]), PackedFloat32Array([0.5]), 4)))
 		"bush":
 			return CityShapes.keep(["bush"], func() -> Array: return CityShapes.ball(8, 5))
 		"bead":  # a ball no bigger than a fist or a head
-			return CityShapes.keep(["bead"], func() -> Array: return CityShapes.ball(6, 4))
+			return CityShapes.keep(["bead"], func() -> Array: return MeshBatcher.one_wide(CityShapes.ball(6, 4)))
 		"bloom":
-			return CityShapes.keep(["bloom"], func() -> Array: return CityShapes.ball(6, 3))
+			return CityShapes.keep(["bloom"], func() -> Array: return MeshBatcher.one_wide(CityShapes.ball(6, 3)))
 		"jar":
-			return CityShapes.keep(["jar"], func() -> Array: return CityShapes.extrude(CityShapes.circle(1.0, 6), -0.5, 0.5))
+			return CityShapes.keep(["jar"], func() -> Array: return MeshBatcher.one_wide(CityShapes.extrude(CityShapes.circle(1.0, 6), -0.5, 0.5)))
 		"stud", "rail":  # a box against a wall, without the back and the two ends nobody sees
-			return CityShapes.keep([what], func() -> Array: return _seen(MeshBatcher.unit_arrays("box"), Vector3.RIGHT if what == "stud" else Vector3.UP))
+			return CityShapes.keep([what], func() -> Array: return MeshBatcher.one_wide(_seen(MeshBatcher.unit_arrays("box"), Vector3.RIGHT if what == "stud" else Vector3.UP)))
 		_:
 			return CityShapes.keep(["ball"], func() -> Array: return CityShapes.ball())
 
@@ -167,13 +167,14 @@ static func _cone(low: float, high: float) -> Array:
 	return CityShapes.tube(PackedVector3Array([Vector3(0, -0.5, 0), Vector3(0, 0.5, 0)]), PackedFloat32Array([low, high]), 10, high > 0.0)
 
 
-## A shape (see CityShapes) in the space of the building being made.
+## A shape (see CityShapes) in the space of the building being made. (What is slight goes to
+## another layer than the one it is put in: the batcher knows whether it takes it.)
 func put(shape: Array, xform: Transform3D, color: Color, kind := "paint", layer := MAIN, glow := Color.BLACK) -> void:
-	if takes(layer):
+	if with_looks and not dry:
 		batcher.put(shape, _stack[-1] * xform, color, kind, layer, glow)
 
 
-## A wall with its windows drawn on it (see CityShapes.walls and core/facade.gdshader).
+## A wall with its windows drawn on it (see CityShapes.walls and core/facade.gdshaderinc).
 func put_face(shape: Array, xform: Transform3D, color: Color, look: int, own: int, layer := MAIN) -> void:
 	if takes(layer):
 		batcher.put_face(shape, _stack[-1] * xform, color, look, own, layer)
@@ -205,14 +206,14 @@ func add(type: String, size: Vector3, pos: Vector3, color: Variant, kind := "pai
 			put(unit(type), xf, color_of(color), "paint", SHADE)
 
 
-func solid(size: Vector3, pos: Vector3) -> void:
+func solid(size: Vector3, pos: Vector3, turn := Basis()) -> void:
 	if dry or not with_solids:
 		return
 	var shape := BoxShape3D.new()
 	shape.size = size
 	var node := CollisionShape3D.new()
 	node.shape = shape
-	node.transform = _stack[-1] * Transform3D(Basis(), pos)
+	node.transform = _stack[-1] * Transform3D(turn, pos)
 	collision.add_child(node)
 
 
@@ -255,7 +256,7 @@ func build_occluder(node_name := "Occluder") -> OccluderInstance3D:
 func segment(a: Vector3, b: Vector3, diameter: float, color: Variant, kind := "rubber", layer := MAIN) -> void:
 	var dir := b - a
 	var length := dir.length()
-	if length < 0.001 or not takes(layer):
+	if length < 0.001 or not takes(layer) and not takes(FINE):
 		return
 	put(unit("rod"), Transform3D(Basis(Quaternion(Vector3.UP, dir / length)) * Basis.from_scale(Vector3(diameter, length, diameter)), (a + b) * 0.5), color_of(color), kind, layer)
 
@@ -670,9 +671,9 @@ func _home_rooms(width: float, depth: float, h: float, wall: Color) -> void:
 	solid(Vector3(width, room_h - HOME_SHUTTER_HEIGHT, 0.2), Vector3(0, (room_h + HOME_SHUTTER_HEIGHT) * 0.5, 0))
 	# Floors (thin, so a car's wheels do not sink into them) and the ceiling.
 	var room_d := depth - 0.2 - garage_d
-	add("box", Vector3(width - 0.4, 0.02, garage_d - 0.1), Vector3(0, 0.01, 0.1 + (garage_d - 0.1) * 0.5), "#8f8d88", "concrete")
-	add("box", Vector3(width - 0.4, 0.02, room_d), Vector3(0, 0.01, garage_d + room_d * 0.5), "#a0714a", "wood")
-	add("box", Vector3(1.4, 0.012, 1.0), Vector3(0, 0.026, 8.6), "#8c3b3b", "cloth")
+	add("box", Vector3(width - 0.4, 0.035, garage_d - 0.1), Vector3(0, 0.0175, 0.1 + (garage_d - 0.1) * 0.5), "#8f8d88", "concrete")
+	add("box", Vector3(width - 0.4, 0.04, room_d), Vector3(0, 0.02, garage_d + room_d * 0.5), "#a0714a", "wood")
+	add("box", Vector3(1.4, 0.012, 1.0), Vector3(0, 0.046, 8.6), "#8c3b3b", "cloth")
 	add("box", Vector3(width - 0.4, 0.05, depth - 0.3), Vector3(0, room_h - 0.025, 0.1 + (depth - 0.3) * 0.5), "#f2efe8")
 	for lamp in layout["lamps"]:
 		add("box", Vector3(0.9, 0.05, 0.25), Vector3(lamp.x, room_h - 0.075, lamp.z), "#fff3c4", "light")
@@ -798,12 +799,12 @@ func _house_rooms(width: float, depth: float, h: float, wall: Color) -> void:
 	solid(Vector3(window_size.x, window_size.y, 0.06), Vector3(window.x, window.y, 0))
 	add("box", Vector3(window_size.x + 0.1, 0.06, 0.3), Vector3(window.x, window_lo - 0.03, -0.05), wall.darkened(0.2))
 	# Floor, ceiling and the ceiling lamp.
-	add("box", Vector3(width - 0.4, 0.02, room_d - 0.1), Vector3(0, 0.01, 0.1 + (room_d - 0.1) * 0.5), "#9a6a45", "wood")
+	add("box", Vector3(width - 0.4, 0.04, room_d - 0.1), Vector3(0, 0.02, 0.1 + (room_d - 0.1) * 0.5), "#9a6a45", "wood")
 	add("box", Vector3(width - 0.4, 0.05, room_d - 0.1), Vector3(0, room_h - 0.025, 0.1 + (room_d - 0.1) * 0.5), "#f2efe8")
 	var lamp: Vector3 = layout["lamp"]
 	add("box", Vector3(0.7, 0.05, 0.25), Vector3(lamp.x, room_h - 0.075, lamp.z), "#fff3c4", "light")
 	# A rug, a sofa against the back wall, and a sideboard where the stash stands.
-	add("box", Vector3(1.6, 0.012, 1.1), Vector3(-0.3, 0.026, room_d * 0.55), "#2f5d7a", "cloth")
+	add("box", Vector3(1.6, 0.012, 1.1), Vector3(-0.3, 0.046, room_d * 0.55), "#2f5d7a", "cloth")
 	var sofa_x := -inner + 1.2
 	add("box", Vector3(1.9, 0.42, 0.85), Vector3(sofa_x, 0.21, room_d - 0.5), "#6b4a3a", "cloth")
 	add("box", Vector3(1.9, 0.5, 0.2), Vector3(sofa_x, 0.67, room_d - 0.18), "#6b4a3a", "cloth")
@@ -912,7 +913,7 @@ func _palm(own: RandomNumberGenerator, lean: Vector3) -> void:
 	var head := CityShapes.keep(["fronds", kind], func() -> Array: return CityShapes.fronds(kind, LEAF_DARK, Color("86b34e")))
 	var top := Transform3D(Basis(Vector3.UP, own.randf() * TAU) * Basis.from_scale(Vector3.ONE * own.randf_range(0.85, 1.05)), trunk[-1])
 	put(head, top, LEAF_LIGHT, "foliage")
-	put([head[0], head[1]], top, LEAF_LIGHT, "paint", SHADE)
+	put(CityShapes.keep(["fronds' shade", kind], func() -> Array: return CityShapes.fronds(kind, LEAF_DARK, LEAF_LIGHT, 13, 6)), top, LEAF_LIGHT, "paint", SHADE)
 	put([head[0], head[1]], top, LEAF_DARK.lerp(LEAF_LIGHT, 0.4), "foliage", FAR)
 	put(unit("bush"), Transform3D(Basis.from_scale(Vector3(0.5, 0.4, 0.5)), trunk[-1] - Vector3(0, 0.12, 0)), Color("7d5f35"), "paint", FINE)
 
@@ -929,6 +930,7 @@ func _shade_tree(own: RandomNumberGenerator) -> void:
 	var wide := own.randf_range(4.0, 5.0)
 	var top := Transform3D(Basis(Vector3.UP, own.randf() * TAU) * Basis.from_scale(Vector3(wide, wide * 1.15, wide)), Vector3(0, tall + wide * 0.4, 0))
 	put(crown, top, LEAF_LIGHT, "foliage")
+	put(CityShapes.keep(["leaves", kind], func() -> Array: return CityShapes.crown(kind, LEAF_DARK, LEAF_LIGHT, true)), top, LEAF_LIGHT, "foliage", FINE)
 	var plain := top * Transform3D(Basis.from_scale(Vector3(0.95, 0.72, 0.95)), Vector3.ZERO)
 	put(unit("bush"), plain, LEAF_LIGHT, "paint", SHADE)
 	put(unit("bush"), plain, LEAF_DARK.lerp(LEAF_LIGHT, 0.5), "foliage", FAR)

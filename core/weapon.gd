@@ -15,6 +15,7 @@ var loaded := 0
 var reloading := 0.0
 ## How far this burst has already pushed the shots apart (degrees).
 var bloom := 0.0
+var _bloom_then := 0.0
 var _cool := 0.0
 var _since := INF  # s, the last shot
 
@@ -84,6 +85,7 @@ func fire() -> bool:
 	loaded -= 1
 	_since = 0.0
 	rest()
+	_bloom_then = bloom
 	bloom = minf(bloom + float(def.get("bloom", 0.0)), float(def.get("bloom_most", 4.0)))
 	return true
 
@@ -109,9 +111,20 @@ func fill(spare: int) -> int:
 
 ## How far a shot may stray from where it is aimed (radians, half the cone): between its
 ## two figures for a steady aim and for one on the run or from the hip, and the burst's.
+## A shot goes by what the ones before it did, not by what it does itself.
 func spread(steady: float) -> float:
+	return _apart(steady, _bloom_then if _since == 0.0 else bloom)
+
+
+## The same of someone who is not you: they do not hold it that still, and their own shot
+## goes as wide as its kick.
+func spread_of_theirs(steady: float) -> float:
+	return _apart(steady, bloom)
+
+
+func _apart(steady: float, wide: float) -> float:
 	var ends: Array = def.get("spread", [0.0, 0.0])
-	return deg_to_rad(lerpf(float(ends[1]), float(ends[0]), clampf(steady, 0.0, 1.0)) + bloom)
+	return deg_to_rad(lerpf(float(ends[1]), float(ends[0]), clampf(steady, 0.0, 1.0)) + wide)
 
 
 # --- What a shot does --------------------------------------------------------------------

@@ -1,0 +1,24 @@
+{
+	"id": "bayport.redcliff_rally",
+	"name": {"en": "Redcliff Rally", "id": "Reli Redcliff"},
+	"about": {"en": "Round Redcliff where there is no road.", "id": "Mengelilingi Redcliff di tempat tanpa jalan."},
+	"order": 7,
+	"hours": [7, 20],
+	"fee": 120,
+	"prize": 1000,
+	"lends": "base.suv",
+	"laps": 1,
+	"loop": true,
+	"start": {"round": "Redcliff", "angle": 90, "out": 50},
+	"legs": [
+		{"by": "car", "way": "country", "through": [{"round": "Redcliff", "angle": 90, "out": 70}, {"round": "Redcliff", "angle": 150, "out": 130}, {"round": "Redcliff", "angle": 200, "out": 80}, {"round": "Redcliff", "angle": 250, "out": 150}, {"round": "Redcliff", "angle": 310, "out": 80}, {"round": "Redcliff", "angle": 10, "out": 120}, {"round": "Redcliff", "angle": 50, "out": 90}]}
+	],
+	"rivals": [
+		{"name": "Corbin", "nerve": 0.93, "look": {"shirt": "white", "pants": "navy", "skin": "skin_light"}, "vehicle": "base.suv"},
+		{"name": "Tobin", "nerve": 0.9, "look": {"shirt": "wall_mint", "pants": "denim", "skin": "skin_medium"}, "vehicle": "base.pickup", "paint": "brick"},
+		{"name": "Marisol", "nerve": 0.87, "look": {"shirt": "wall_pink", "pants": "white", "skin": "skin_tan"}, "vehicle": "base.suv"},
+		{"name": "Rafe", "nerve": 0.84, "look": {"shirt": "red", "pants": "denim", "skin": "skin_light"}, "vehicle": "base.pickup", "paint": "white"}
+	],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

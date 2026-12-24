@@ -75,10 +75,69 @@ func _print_cost(shot_name: String) -> void:
 		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
 	var view := get_viewport().get_viewport_rid()
 	var parts := []
-	for type in [RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW]:
+	for type in [RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_CANVAS]:
 		parts.append(RenderingServer.viewport_get_render_info(view, type, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME))
 		parts.append(RenderingServer.viewport_get_render_info(view, type, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME))
-	print("OF_WHICH %s seen %d draw calls, %d primitives; for shadows %d, %d" % ([shot_name] + parts))
+	print("OF_WHICH %s seen %d draw calls, %d primitives; for shadows %d, %d; on the screen over it %d, %d" % ([shot_name] + parts))
+	_print_whose(shot_name)
+
+
+## Whose the draws and triangles of a picture are, the greatest share first: a guess (no
+## levels of detail, nothing hidden behind a house), but it says where to look.
+func _print_whose(shot_name: String) -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	var planes := camera.get_frustum()
+	var whose := {}
+	for node: GeometryInstance3D in get_tree().root.find_children("*", "GeometryInstance3D", true, false):
+		if not node.is_visible_in_tree() or node.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
+			continue
+		var box := node.global_transform * node.get_aabb()
+		var away := camera.global_position.distance_to(box.get_center())
+		if away < node.visibility_range_begin or (node.visibility_range_end > 0.0 and away > node.visibility_range_end):
+			continue
+		if planes.any(func(plane: Plane) -> bool: return plane.is_point_over(box.get_support(-plane.normal))):
+			continue
+		var many := 1
+		var mesh: Mesh = null
+		if node is MeshInstance3D:
+			mesh = node.mesh
+		elif node is MultiMeshInstance3D and node.multimesh:
+			mesh = node.multimesh.mesh
+			many = node.multimesh.visible_instance_count if node.multimesh.visible_instance_count >= 0 else node.multimesh.instance_count
+		var draws := 1
+		var triangles := 0
+		var made := mesh as ArrayMesh
+		if made:
+			draws = made.get_surface_count()
+			for k in draws:
+				var corners := made.surface_get_array_index_len(k)
+				triangles += (corners if corners > 0 else made.surface_get_array_len(k)) / 3 * many
+		var key := _whose(node)
+		var sum: Vector2i = whose.get(key, Vector2i.ZERO)
+		whose[key] = sum + Vector2i(draws if many > 0 else 0, triangles)
+	var keys := whose.keys()
+	keys.sort_custom(func(a: String, b: String) -> bool: return whose[a].x * 1500 + whose[a].y > whose[b].x * 1500 + whose[b].y)
+	var out := PackedStringArray()
+	for key: String in keys.slice(0, 14):
+		out.append("%s %d/%dk" % [key, whose[key].x, whose[key].y / 1000])
+	print("WHOSE %s %s" % [shot_name, ", ".join(out)])
+
+
+## The system a thing belongs to, and which part of it, without the numbers in names.
+func _whose(node: Node) -> String:
+	var named := RegEx.create_from_string("[0-9@_-]+")
+	var way: Array[String] = [named.sub(String(node.name), "", true)]
+	var up := node.get_parent()
+	while up and up != _main and up != get_tree().root:
+		for group in ["npc", "vehicle", "player", "prop"]:
+			if up.is_in_group(group):
+				return group
+		way.append(named.sub(String(up.name), "", true))
+		up = up.get_parent()
+	way.reverse()
+	return ">".join(way.slice(0, 1) + way.slice(-2)) if way.size() > 2 else ">".join(way)
 
 
 func _run() -> void:
@@ -88,6 +147,9 @@ func _run() -> void:
 	get_tree().root.add_child(_main)
 	print("READY after %d ms" % (Time.get_ticks_msec() - from))
 	_main.hud.visible = false
+	_main.systems["wildlife"].closed = true  # (no animals but those a picture is of: look_wild.gd)
+	if not Materials.high_quality:
+		get_viewport().use_occlusion_culling = false  # (a browser has none: what is counted is what it draws)
 	_sky_now("clear", 0.0)
 	_main.day_night.paused = true
 	_main.day_night.set_time(16.0)
@@ -95,7 +157,7 @@ func _run() -> void:
 	_camera.far = 6000.0
 	_main.add_child(_camera)
 	await _wait(200)
-	# (CI draws the six parts on six machines.)
+	# (CI draws the eight parts on eight machines.)
 	var args := OS.get_cmdline_user_args()
 	var part := 0
 	for arg in args:
@@ -117,8 +179,11 @@ func _run() -> void:
 		await _air()
 		await _weapons()
 		await _arms()
+	if part in [0, 8]:
+		await _games()
 	if part in [0, 7]:
 		await _sea()
+		await load("res://tests/look_wild.gd").new().run(self)
 	if part in [0, 5]:
 		await _districts()
 	if part in [0, 6] and ResourceLoader.exists("res://core/rooms.gd"):
@@ -1195,6 +1260,170 @@ func _weapons() -> void:
 	await _wait(5)
 
 
+## What there is to win and to find: a race on its grid and under way, the range, each of
+## the pastimes, something of each kind that lies about, a ramp, and the list of it all.
+func _games() -> void:
+	if not _main.systems.has("completion") or (_only != "" and not _only.begins_with("game")):
+		return
+	var player: CharacterBody3D = _main.player
+	var races: Node = _main.systems["races"]
+	var pastimes: Node = _main.systems["pastimes"]
+	var card: Control = _main.systems["missions"].card
+	var high := Materials.high_quality
+	player.visible = true
+	GameState.money = 5000
+	_main.hud.visible = true
+	# (Drawn from here on by whatever camera the game itself has. A software renderer takes
+	# its time over the high tier: there, one of each kind, and none of what looks the same.)
+	var spared: Array[String] = ["game_race_boats", "game_range_aim", "game_darts", "game_arms", "game_golf", "game_find_part", "game_find_bottle", "game_jump"]
+	var drawn := func(shot_name: String) -> bool: return not (high and shot_name in spared)
+	if not high:
+		await _race_pictures(drawn)
+	var range_: Node3D = _main.systems["shooting_range"]
+	if range_._yard:
+		_main.day_night.set_time(15.0)
+		var stand: Transform3D = range_.stand_of("bayport.range_shotgun")
+		await _go(stand.origin)
+		player.visible = true
+		_main.hud.visible = false
+		_camera.make_current()
+		await _shot("game_range", stand * Vector3(5.4, 1.9, 6.2), stand * Vector3(-1.5, 1.0, -9.0), 68)
+		_main.hud.visible = true
+		_main.camera_rig._camera.make_current()
+		if drawn.call("game_range_aim") and range_.begin("bayport.range_rifle"):
+			await _wait(190)
+			player.gunplay.hold_aim(true)
+			await _as_it_is("game_range_aim", 330)
+			player.gunplay.hold_aim(false)
+			range_._stop()
+	for one: Array in [["game_darts", 19.5, "bayport.marina_darts", 110], ["game_hoops", 17.0, "bayport.heron_hoops", 105], ["game_arms", 16.0, "bayport.boardwalk_arms", 110], ["game_fishing", 7.5, "bayport.pier_fishing", 110], ["game_golf", 9.0, "bayport.links_golf", 60]]:
+		var table: Node3D = pastimes.table(one[2])
+		if table == null or high and one[0] in ["game_darts", "game_arms"]:
+			continue
+		_main.day_night.set_time(one[1])
+		await _go(table.global_position)
+		player.visible = true
+		await _wait(40)
+		if not pastimes.begin(one[2], 20):
+			continue
+		if one[2] == "bayport.links_golf":
+			await _wait(100)
+			pastimes.game.film(Vector3(-50, 20, -34), Vector3(6, 0, -2), 62.0)
+			pastimes.set_physics_process(false)
+			await _as_it_is("game_golf_links", 2)
+			pastimes.set_physics_process(true)
+		if drawn.call(one[0]):
+			Input.action_press("attack")
+			await _as_it_is(one[0], one[3])
+		if one[2] == "bayport.pier_fishing":
+			var game: Node3D = pastimes.game
+			game.out = 1.0
+			game.fish = game.def["fish"][3]
+			game.kilos = 4.2
+			game._landed()
+			await _as_it_is("game_fish", 60)
+		Input.action_release("attack")
+		pastimes._stop()
+	var finds: Node3D = _main.systems["finds"]
+	var spots: Array = finds.places()
+	_main.day_night.set_time(14.0)
+	for one: Array in [["game_find_part", "bayport.radio_parts", Vector3(0.5, 0.9, -1.1), 0.05], ["game_find_box", "bayport.painted_boxes", Vector3(1.4, 1.5, -3.4), 0.8], ["game_find_bottle", "bayport.bottles", Vector3(0.6, 0.8, 1.2), 0.05]]:
+		for spot: Dictionary in spots:
+			if spot["set"] == one[1] and drawn.call(one[0]):
+				await _go(spot["at"].origin)
+				_main.hud.visible = false
+				await _wait(30)
+				finds._time = PI * 0.5 / 2.6
+				await _shot(one[0], spot["at"] * (one[2] as Vector3), spot["at"] * Vector3(0, one[3], 0), 50)
+				break
+	var ramp: Node3D = _main.systems["stunt_jumps"].ramp("bayport.redcliff_edge")
+	if ramp:
+		await _go(ramp.global_position)
+		await _shot("game_ramp", ramp.global_transform * Vector3(8.0, 3.2, 9.0), ramp.global_transform * Vector3(0, 1.4, -6.0), 60)
+	if ramp and drawn.call("game_jump"):
+		_main.hud.visible = true
+		player.visible = true
+		var car: Node3D = _main.spawn_taken_vehicle("base.supercar", ramp.global_transform * Vector3(0, 0.6, 14.0), ramp.global_rotation.y)
+		await _wait(4)
+		player.enter_vehicle(car)
+		car.speed = 30.0
+		await _as_it_is("game_jump", 52)
+		player.exit_vehicle()
+	if high:
+		await _race_pictures(drawn)  # (last: the longest by far)
+	player.global_position = Vector3(2.5, 0.1, 40)
+	_main.camera_rig._camera.make_current()
+	finds.have = {"bayport.radio_parts": range(17), "bayport.bottles": range(12)}
+	races.records = {"bayport.port_run": {"place": 1}, "bayport.pier_regatta": {"place": 2}}
+	if not high:
+		get_tree().root.size = Vector2i(844, 390)
+	_main.phone.toggle()
+	await _screen("game_phone_home")
+	_main.phone._open_app("progress")
+	await _screen("game_phone_progress")
+	_main.phone.toggle()
+	_main.systems["menu"].pause()
+	_main.systems["menu"]._go_to("progress")
+	await _menu_shot("game_menu_progress")
+	_main.systems["menu"].resume()
+	get_tree().root.size = Vector2i(1280, 720)
+	if card.asking():
+		card.pick(1)
+	finds.restore({})
+	races.restore({})
+	_main.hud.visible = false
+	_camera.make_current()
+
+
+func _race_pictures(drawn: Callable) -> void:
+	var player: CharacterBody3D = _main.player
+	var races: Node = _main.systems["races"]
+	var card: Control = _main.systems["missions"].card
+	_main.hud.visible = true
+	player.visible = true
+	for one: Array in [["game_race", 21.0, "bayport.glasswater_loop", 330], ["game_race_country", 16.5, "bayport.ashby_scramble", 300], ["game_race_boats", 10.0, "bayport.pier_regatta", 330]]:
+		if not drawn.call(one[0]) and one[2] != "bayport.glasswater_loop":
+			continue
+		_main.day_night.set_time(one[1])
+		player.global_position = races.start_of(one[2]).origin
+		_main.terrain.build_near_now(player.global_position)
+		await _wait(20)
+		if card.asking():
+			card.pick(1)  # (you stand at the start: they ask, and everything waits for an answer)
+		if not races.begin(one[2]):
+			continue
+		if one[2] == "bayport.glasswater_loop":
+			_main.camera_rig._camera.make_current()
+			await _as_it_is("game_race_grid", 110)
+		if drawn.call(one[0]):
+			await _race_under_way(one[0], one[3])
+		races._clear()
+		_main.wanted.clear()
+		if player.vehicle:
+			player.exit_vehicle()
+		player.global_position = Vector3(2.5, 0.1, 40)
+
+
+## A race so many steps on, with your foot down.
+func _race_under_way(shot_name: String, steps: int) -> void:
+	_main.camera_rig._camera.make_current()
+	Input.action_press("move_forward")
+	await _as_it_is(shot_name, steps)
+	Input.action_release("move_forward")
+
+
+## So many steps on, through the camera the game has now, with everything over it.
+func _as_it_is(shot_name: String, steps: int) -> void:
+	_settle(_main.player.global_position)
+	await _wait(steps)
+	RenderingServer.render_loop_enabled = true
+	for i in 5:
+		await RenderingServer.frame_post_draw
+	_print_cost(shot_name)
+	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [_out, shot_name])
+	RenderingServer.render_loop_enabled = false
+
+
 func _places() -> void:
 	# (The streets are 12 m wide, 52 m apart: crossings at multiples of 52.)
 	await _shot("street", Vector3(1.5, 1.9, 30), Vector3(3.0, 2.6, 0), 70)
@@ -1372,9 +1601,9 @@ func _street_life() -> void:
 	for place: String in ["shelter", "stall", "bench", "wall"]:
 		var one := _at_a(scenarios, place)
 		if one:
+			var at := one.global_position  # (they may have gone home by then)
 			await _wait(30)
-			if is_instance_valid(one):  # (they may have had enough of it)
-				await _where_they_are("life_" + place, one.global_position, 5.5)
+			await _where_they_are("life_" + place, at, 5.5)
 	# A car on fire, those who film it, and who comes to put it out.
 	var car: Node3D = _main._find_by_key("vehicle:1")
 	await _go(car.global_position + Vector3(20, 0, 0))
@@ -2076,8 +2305,10 @@ func _menus() -> void:
 		menu._by = "keys" if on == "wide" else "finger"
 		rows.by_finger = on != "wide"
 		_main.hud.visible = true
-		if on == "upright":
-			await _screen("menu_upright_buttons")
+		if on != "wide":
+			_main.hud.show_subtitle("Mara", "One door, one counter, one vault, and a sergeant's box in the middle of it.")
+			_main.systems["district_name"]._say("Heron Beach")
+			await _screen("menu_%s_buttons" % on)
 		menu.pause()
 		await _menu_shot("menu_%s_pause" % on)
 		for tab: String in ["game", "sound", "controls"]:
@@ -2106,9 +2337,7 @@ func _menu_shot(shot_name: String) -> void:
 	for i in 6:
 		await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [_out, shot_name])
-	print("LOOK %s draw_calls=%d primitives=%d" % [shot_name,
-		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
-		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
+	_print_cost(shot_name)
 	RenderingServer.render_loop_enabled = false
 
 
@@ -2121,7 +2350,5 @@ func _screen(shot_name: String) -> void:
 	for i in 10:  # (the light from the sky takes a few to follow the hour)
 		await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [_out, shot_name])
-	print("LOOK %s draw_calls=%d primitives=%d" % [shot_name,
-		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
-		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
+	_print_cost(shot_name)
 	RenderingServer.render_loop_enabled = false

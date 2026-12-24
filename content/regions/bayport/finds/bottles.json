@@ -1,0 +1,79 @@
+{
+	"id": "bayport.bottles",
+	"order": 3,
+	"name": {"en": "Message bottles", "id": "Pesan dalam botol"},
+	"take": "pick",
+	"glint": 0.14,
+	"each": 80,
+	"voice": {"en": "In the bottle", "id": "Di dalam botol"},
+	"model": {
+		"parts": [
+			{
+				"type": "cylinder",
+				"size": [0.09, 0.2, 0.09],
+				"offset": [0, 0.05, 0],
+				"rot": [0, 0, 82],
+				"color": "teal_dark",
+				"material": "glass"
+			},
+			{
+				"type": "cylinder",
+				"size": [0.035, 0.1, 0.035],
+				"offset": [0.14, 0.07, 0],
+				"rot": [0, 0, 82],
+				"color": "teal_dark",
+				"material": "glass"
+			},
+			{
+				"type": "cylinder",
+				"size": [0.04, 0.03, 0.04],
+				"offset": [0.195, 0.078, 0],
+				"rot": [0, 0, 82],
+				"color": "cardboard",
+				"material": "wood"
+			},
+			{
+				"type": "cylinder",
+				"size": [0.045, 0.13, 0.045],
+				"offset": [-0.01, 0.055, 0],
+				"rot": [0, 0, 84],
+				"color": "white",
+				"material": "cloth"
+			}
+		]
+	},
+	"places": [
+		{"coast": 9, "inland": 4.3},
+		{"coast": 35, "inland": 4.5},
+		{"coast": 52, "inland": 4.5},
+		{"coast": 85, "inland": 3.1},
+		{"coast": 128, "inland": 3.2},
+		{"coast": 144, "inland": 4.6},
+		{"coast": 178, "inland": 4.6},
+		{"coast": 204, "inland": 3.6},
+		{"coast": 234, "inland": 2.8},
+		{"coast": 271, "inland": 3.6},
+		{"coast": 295, "inland": 4.8},
+		{"coast": 333, "inland": 3.2}
+	],
+	"notes": [
+		{"en": "Day one. The engine has stopped. I have not told the others that I never filled the tank.", "id": "Hari pertama. Mesinnya mati. Belum kubilang ke yang lain kalau tangkinya tidak pernah kuisi."},
+		{"en": "Day two. Teodora says the lights in the north are Bayport. Anselm says they are fish.", "id": "Hari kedua. Teodora bilang cahaya di utara itu Bayport. Anselm bilang itu ikan."},
+		{"en": "Day three. We have shared out the biscuits. I ate mine at once, so as not to have to guard it.", "id": "Hari ketiga. Biskuit sudah dibagi. Punyaku langsung kumakan, biar tidak perlu kujaga."},
+		{"en": "Day four. A gull has joined us. It takes the best seat.", "id": "Hari keempat. Seekor camar ikut. Ia ambil tempat duduk terbaik."},
+		{"en": "Day five. Anselm sang. We asked him to row instead.", "id": "Hari kelima. Anselm menyanyi. Kami minta ia mendayung saja."},
+		{"en": "Day six. I have told them about the tank. Teodora laughed until the boat rocked.", "id": "Hari keenam. Soal tangki sudah kuakui. Teodora tertawa sampai perahunya goyang."},
+		{"en": "Day seven. Rain. We are rich: four hats of water.", "id": "Hari ketujuh. Hujan. Kami kaya: air empat topi."},
+		{"en": "Day eight. If you find this: we are fine. If you find us: we are less fine.", "id": "Hari kedelapan. Kalau kau temukan ini: kami baik. Kalau kau temukan kami: kurang baik."},
+		{"en": "Day nine. A light on the water every ten seconds. Anselm agrees that it is not a fish.", "id": "Hari kesembilan. Ada cahaya di air tiap sepuluh detik. Anselm setuju itu bukan ikan."},
+		{"en": "Day ten. We can smell bread. Nobody speaks.", "id": "Hari kesepuluh. Tercium bau roti. Tidak ada yang bicara."},
+		{"en": "Day eleven. Ashore. The gull has gone with the baker.", "id": "Hari kesebelas. Mendarat. Camarnya ikut tukang roti."},
+		{"en": "Last bottle. We have bought the boat a new tank and named it after what I forgot. Come and look for her: she is fast.", "id": "Botol terakhir. Perahunya kami belikan tangki baru, dan kami namai sesuai yang kulupakan. Carilah: ia kencang."}
+	],
+	"reward": {
+		"money": 9000,
+		"skill": {"breath": 120}
+	},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

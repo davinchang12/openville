@@ -10,6 +10,7 @@ extends Control
 ##   back    the same, as an arrow
 ##   tab     a page of the settings, "on" the one that is open
 ##   head    only words
+##   tally   only words too: what there is, "said" how much of it is done, "share" the same as a bar
 ##   choice  "of" the names to pick from, "names" how they are said, "value"
 ##   level   "from", "to", "step", "value", "said" how the value is said
 ##   toggle  "value"
@@ -169,6 +170,14 @@ func _draw() -> void:
 	if on:
 		draw_style_box(Style.panel(Style.SUN, minf(size.y * 0.5, 26.0)), Rect2(Vector2.ZERO, size))
 	var middle := _middle()
+	if row["kind"] == "tally":
+		var end := size.x - INSET - type * 3.4
+		_say(row["text"], Vector2(INSET, middle + type * 0.36), end - INSET, type, ink)
+		_say(row["said"], Vector2(end, middle + type * 0.36), type * 3.4, type, Style.SUN if row["share"] >= 1.0 and not on else ink)
+		var bar := Rect2(INSET, size.y - 7.0, size.x - INSET * 2.0, 3.0)
+		draw_rect(bar, Color(Style.CREAM, 0.16))
+		draw_rect(Rect2(bar.position, Vector2(bar.size.x * row["share"], bar.size.y)), ink if on else Style.SUN)
+		return
 	if row["kind"] == "head":
 		_say(row["text"], Vector2(INSET, size.y - type * 0.6), size.x - INSET, type, Color(Style.CREAM, 0.7))
 		return

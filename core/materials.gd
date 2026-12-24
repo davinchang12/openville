@@ -37,9 +37,18 @@ const PLAIN := {
 
 ## Kinds that shine at night, each part of a mesh with a color of its own (see kind_material).
 const GLOWING := ["window", "light"]
+## What stands in a street is one material and one draw whatever it is made of: these, as
+## core/built.gdshader counts them, and SIGNAL for the lamps of traffic lights. (Which of
+## them a point is, is in its UV: see core/mesh_batcher.gd.)
+const BUILT := {"paint": 0, "plastic": 1, "lacquer": 2, "light": 3, "window": 4}
+const SIGNAL := 5
 
 const TEXTURE_SIZE := 256
-const CITY_LAMP_REACH := 14  # m of ground a street lamp lights
+## m of ground a street lamp lights, and with what.
+const LAMP_REACH := 13.0
+const LAMP_LIGHT := Color(1.0, 0.66, 0.36)
+## The map of what is lit at night: m to a texel.
+const LIT_TEXEL := 2.0
 
 ## High: Forward+/Mobile renderer with normal maps and reflections.
 ## Low: Compatibility renderer (phones, browser), no normal maps.
@@ -62,7 +71,9 @@ var _street_width := 12.0
 ## only the near ones do.
 var _lit: Array[ShaderMaterial] = []
 var _lamp_spots: Array[Vector2] = []
-var _lamps_drawn := 0
+var _glows: Array[Array] = []  # [where, what color, how far] of what else lights the ground
+var _lit_map: Image
+var _lit_drawn := 0
 
 
 func _ready() -> void:
@@ -90,9 +101,44 @@ func get_material(color: Color, kind: String) -> Material:
 ## One material for everything of this kind: it takes its color from the mesh, whose vertex
 ## colors (Mesh.ARRAY_COLOR) are palette colors as they are written there (sRGB). For the
 ## GLOWING kinds the mesh also says what each part shines with at night, in Mesh.ARRAY_CUSTOM0
-## (MeshBatcher.put() packs it).
+## (MeshBatcher.put() packs it). What a street is built of is all one material.
 func kind_material(kind: String) -> Material:
-	return _made(kind, Color.WHITE, kind, true)
+	return built_material() if BUILT.has(kind) else _made(kind, Color.WHITE, kind, true)
+
+
+## Whatever is built in a street (core/built.gdshader): MeshBatcher says of each point what
+## it is made of.
+func built_material() -> ShaderMaterial:
+	if not _cache.has("built"):
+		var m := _shaded("built", [], {})
+		_textured(m)
+		m.set_meta("color", Color.WHITE)
+		_cache["built"] = m
+	return _cache["built"]
+
+
+## The same for a yard far out of town, lit at night by lamps of its own: [where, what color,
+## how far] of each. `stands`: how high the ground is there (m).
+func built_lit_by(lamps: Array[Array], stands: float) -> ShaderMaterial:
+	var area := Rect2(lamps[0][0], Vector2.ZERO)
+	for one in lamps:
+		area = area.merge(Rect2(one[0], Vector2.ZERO).grow(one[2] + LIT_TEXEL * 2.0))
+	var across := Vector2i((area.size / LIT_TEXEL).ceil())
+	area.size = Vector2(across) * LIT_TEXEL
+	var m: ShaderMaterial = built_material().duplicate()
+	_lay_map(m, ImageTexture.create_from_image(_map_of(lamps, area.position, across)), area)
+	m.set_shader_parameter("stands", stands)
+	m.set_shader_parameter("lamps_near", 1.0)  # (none of these is a light)
+	return m
+
+
+## What is only there to throw a shadow (MeshBatcher.SHADE).
+func shade_material() -> Material:
+	if not _cache.has("shade"):
+		var m := StandardMaterial3D.new()
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_cache["shade"] = m
+	return _cache["shade"]
 
 
 ## The color a material was asked for (white if it goes by vertex).
@@ -111,9 +157,12 @@ func _made(kind: String, color: Color, key: String, by_vertex: bool) -> Material
 	elif kind == "asphalt":
 		made = _road({"pitch": _pitch, "half_width": _street_width * 0.5})
 	elif kind == "window":
-		made = _shaded("window", defines, {})
-	elif kind == "light" and by_vertex:
-		made = _shaded("lamp", [], {})
+		made = _shaded("window", [], {})
+	elif kind == "carpaint":
+		made = _shaded("car_paint", [], {})
+		load("res://core/car_paint.gd").dress(made, high_quality)
+		_lit.append(made)
+		light_by_lamps(made)
 	else:
 		made = _plain(kind, color, by_vertex)
 	if made is ShaderMaterial:
@@ -147,10 +196,6 @@ func _plain(kind: String, color: Color, by_vertex: bool) -> StandardMaterial3D:
 		m.emission = color
 		_lamps.append(m)
 		_light(m)
-	elif kind == "carpaint":
-		load("res://core/car_paint.gd").dress(m, high_quality)
-		_lamps.append(m)
-		_light(m)
 	return m
 
 
@@ -158,12 +203,7 @@ func _plain(kind: String, color: Color, by_vertex: bool) -> StandardMaterial3D:
 ## to see who is in there.
 func car_glass() -> Material:
 	if not _cache.has("car_glass"):
-		var m := StandardMaterial3D.new()
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.albedo_color = Color(0.05, 0.08, 0.10, 0.52)
-		m.roughness = 0.05
-		m.metallic_specular = 0.9
-		_cache["car_glass"] = m
+		_cache["car_glass"] = _shaded("car_glass", [], {})
 	return _cache["car_glass"]
 
 
@@ -176,13 +216,23 @@ func road_material(color: Color, worn := 1.0) -> Material:
 	return _cache[key]
 
 
-## Walls with their windows drawn on them (core/facade.gdshader). far: for what stands in for
-## the blocks of a city that are far away.
-func face_material(far := false) -> ShaderMaterial:
-	var key := "far faces" if far else "faces"
-	if not _cache.has(key):
-		_cache[key] = _shaded("facade", ["FAR_AWAY"] if far else [], {})
-	return _cache[key]
+## What stands in for the blocks of a city that are far away: walls with their windows drawn
+## on them (core/facade.gdshader).
+func far_material() -> ShaderMaterial:
+	if not _cache.has("far"):
+		_cache["far"] = _shaded("facade", [], {})
+	return _cache["far"]
+
+
+## The land round the city (core/terrain.gdshader), with the sea this high.
+func land_material(sea: float) -> ShaderMaterial:
+	if not _cache.has("land"):
+		_cache["land"] = _shaded("terrain", [], {})
+		_cache["land"].set_shader_parameter("grain", _grain())
+		if high_quality:
+			_cache["land"].set_shader_parameter("relief", _relief())
+	_cache["land"].set_shader_parameter("sea", sea)
+	return _cache["land"]
 
 
 ## What a room you walk into is made of, and its light (core/room.gdshader): one for each
@@ -193,14 +243,9 @@ func room_material() -> ShaderMaterial:
 
 ## A body dressed piece by piece, with prints and tattoos (core/humanoid.gd `dress`).
 func dressed_material() -> ShaderMaterial:
-	return _shaded("person", ["DRESSED"], {})
-
-
-## The lamps of a city's traffic lights (core/signal.gdshader).
-func signal_material() -> ShaderMaterial:
-	if not _cache.has("signals"):
-		_cache["signals"] = _shaded("signal", [], {})
-	return _cache["signals"]
+	var made := _shaded("person", ["DRESSED"], {})
+	light_by_lamps(made)
+	return made
 
 
 ## The streets of a city whose streets bend: UV.x is meters from the middle of the street.
@@ -241,18 +286,25 @@ func _textured(m: ShaderMaterial) -> void:
 	if high_quality:
 		m.set_shader_parameter("relief", _relief())
 	_lit.append(m)
-	_show_lamps(m)
+	light_by_lamps(m)
 
 
 # --- The streets and their lamps -------------------------------------------------------------
 
-## Tells the asphalt where the city's streets run, before the city is built.
+## Tells the asphalt where the city's streets run, before the city is built, and lays out an
+## empty map for its lamps.
 func set_streets(city: Rect2, pitch: float, width: float) -> void:
-	_city = city
+	var across := Vector2i((city.size / LIT_TEXEL).ceil()) + Vector2i.ONE * 4
+	_city = Rect2(city.position - Vector2.ONE * LIT_TEXEL * 2.0, Vector2(across) * LIT_TEXEL)
 	_pitch = pitch
 	_street_width = width
 	_lamp_spots.clear()
-	_lamps_drawn = 0
+	_glows.clear()
+	_lit_drawn = 0
+	_lit_map = Image.create(across.x, across.y, false, Image.FORMAT_RGB8)
+	_textures["lamps"] = ImageTexture.create_from_image(_lit_map)
+	for m in _lit:
+		light_by_lamps(m)
 	for key: String in _cache:
 		if key.ends_with("asphalt"):
 			_cache[key].set_shader_parameter("pitch", pitch)
@@ -264,6 +316,11 @@ func add_lamp(at: Vector3) -> void:
 	_lamp_spots.append(Vector2(at.x, at.z))
 
 
+## A shopfront or a sign lights the ground here at night.
+func add_glow(at: Vector3, color: Color, reach: float) -> void:
+	_glows.append([Vector2(at.x, at.z), color, reach])
+
+
 ## Is there a street lamp that near (m, along the ground)?
 func lamp_near(at: Vector3, reach: float) -> bool:
 	var here := Vector2(at.x, at.z)
@@ -273,31 +330,53 @@ func lamp_near(at: Vector3, reach: float) -> bool:
 	return false
 
 
-## Draws the map of what the city's lamps light, a texel to the meter.
+## Draws the map of what is lit at night: the same picture for every surface, so a wall, the
+## road and whoever stands on it are in the same pool of light.
 func _draw_lamps() -> void:
-	_lamps_drawn = _lamp_spots.size()
-	var area := _city.grow(2.0)
-	var map := Image.create(int(area.size.x), int(area.size.y), false, Image.FORMAT_RGBA8)
-	map.fill(Color.BLACK)
-	var across := CITY_LAMP_REACH * 2
-	var pool := Image.create(across, across, false, Image.FORMAT_RGBA8)
-	for y in across:
-		for x in across:
-			var off := Vector2(x + 0.5, y + 0.5).distance_to(Vector2.ONE * CITY_LAMP_REACH) / CITY_LAMP_REACH
-			pool.set_pixel(x, y, Color(1, 1, 1, pow(maxf(0.0, 1.0 - off * off), 2.0) * 0.7))
+	_lit_drawn = _lamp_spots.size() + _glows.size()
+	var lamps: Array[Array] = _glows.duplicate()
 	for spot in _lamp_spots:
-		map.blend_rect(pool, Rect2i(0, 0, across, across), Vector2i((spot - area.position).round()) - Vector2i.ONE * CITY_LAMP_REACH)
-	map.convert(Image.FORMAT_L8)
-	_textures["lamps"] = ImageTexture.create_from_image(map)
-	for m in _lit:
-		_show_lamps(m)
+		lamps.append([spot, LAMP_LIGHT, LAMP_REACH])
+	_lit_map = _map_of(lamps, _city.position, _lit_map.get_size())
+	(_textures["lamps"] as ImageTexture).update(_lit_map)
 
 
-func _show_lamps(m: ShaderMaterial) -> void:
-	if _lamps_drawn > 0:
-		var area := _city.grow(2.0)
-		m.set_shader_parameter("lamp_light", _textures["lamps"])
-		m.set_shader_parameter("lamp_area", Vector4(area.position.x, area.position.y, 1.0 / area.size.x, 1.0 / area.size.y))
+static func _map_of(lamps: Array[Array], corner: Vector2, across: Vector2i) -> Image:
+	var map := Image.create(across.x, across.y, false, Image.FORMAT_RGBA8)
+	map.fill(Color.BLACK)
+	var pools := {}
+	for one in lamps:
+		_pool(map, pools, (one[0] - corner) / LIT_TEXEL, one[1], one[2])
+	map.convert(Image.FORMAT_RGB8)
+	return map
+
+
+## Four stamps for each color and size, a half texel apart: laid by whole texels alone, the
+## pools of a row of lamps would stand unevenly.
+static func _pool(map: Image, pools: Dictionary, spot: Vector2, color: Color, reach: float) -> void:
+	var part := Vector2i(int(fposmod(spot.x, 1.0) * 2.0), int(fposmod(spot.y, 1.0) * 2.0))
+	var wide := ceili(reach / LIT_TEXEL) + 1
+	var key := [color, reach, part]
+	if not pools.has(key):
+		var pool := Image.create(wide * 2, wide * 2, false, Image.FORMAT_RGBA8)
+		var middle := Vector2.ONE * wide + (Vector2(part) + Vector2.ONE * 0.5) * 0.5
+		for y in wide * 2:
+			for x in wide * 2:
+				var off := (Vector2(x + 0.5, y + 0.5) - middle).length() * LIT_TEXEL / reach
+				pool.set_pixel(x, y, Color(color, pow(maxf(0.0, 1.0 - off * off), 2.0) * 0.9 * color.a))
+		pools[key] = pool
+	map.blend_rect(pools[key], Rect2i(0, 0, wide * 2, wide * 2), Vector2i(spot.floor()) - Vector2i.ONE * wide)
+
+
+## Any material with core/lamps.gdshaderinc in it.
+func light_by_lamps(m: ShaderMaterial) -> void:
+	if _lit_map:
+		_lay_map(m, _textures["lamps"], _city)
+
+
+static func _lay_map(m: ShaderMaterial, map: Texture2D, area: Rect2) -> void:
+	m.set_shader_parameter("lamp_light", map)
+	m.set_shader_parameter("lamp_area", Vector4(area.position.x, area.position.y, 1.0 / area.size.x, 1.0 / area.size.y))
 
 
 # --- Night and rain --------------------------------------------------------------------------
@@ -316,7 +395,7 @@ func set_night(amount: float) -> void:
 	RenderingServer.global_shader_parameter_set("city_night", night)
 	for m in _lamps:
 		_light(m)
-	if night > 0.02 and _lamps_drawn != _lamp_spots.size():
+	if night > 0.02 and _lit_map and _lit_drawn != _lamp_spots.size() + _glows.size():
 		_draw_lamps()
 
 

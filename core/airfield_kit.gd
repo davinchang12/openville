@@ -74,6 +74,7 @@ static func number(yard: Yard, text: String, at: Vector2, turn: float, high: flo
 
 static func lamp(yard: Yard, at: Vector2, color: Color, glow: Color) -> void:
 	yard.batch.put(Shapes.rounded_box(Vector3(0.36, 0.38, 0.36), 0.14), Transform3D(Basis.IDENTITY, Vector3(at.x, 0.17, at.y)), color, "light", MeshBatcher.MAIN, glow)
+	yard.light(Vector3(at.x, 0, at.y), Color(color, 0.5), 5.0)
 
 
 ## The yellow line a craft follows to where it stands, and the bar it stops at.
@@ -120,6 +121,8 @@ static func hangar(yard: Yard, at: Vector3, wide: float, high: float, long: floa
 		for x: float in [-0.22, 0.22]:
 			yard.batch.put(Shapes.rounded_box(Vector3(0.7, 0.16, 0.7), 0.07), Transform3D(Basis.IDENTITY, at + Vector3(x * wide, high * 0.86, z + 0.1)), Color("f4f1e2"), "light", MeshBatcher.MAIN, Color(1.9, 1.75, 1.35))
 		z += 5.2
+	# (It is light inside, and before its doors.)
+	yard.light(at + Vector3(0, 0, front * 0.5), Color(1.0, 0.92, 0.72, 0.9), wide * 0.9)
 	# The doors, two leaves either side, and the rail they run on.
 	for side: float in [-1.0, 1.0]:
 		for leaf in 2:
