@@ -24,7 +24,7 @@ it is scored row by row in section 3:
 | 3 | Deep: comparable variety, driven by data, and other systems react to it. |
 
 **Parity is every row at 2 or more, and the ten core rows (marked ●) at 3.** Today the
-card reads 40 of 186.
+card reads 91 of 186.
 
 ## 2. What it does not mean
 
@@ -152,7 +152,7 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | 61 | Menus and settings | pause, options, rebinding | title over the living city, a pause that stops everything, picture, volume, language and look settings, every key and pad button movable; by keys, pad and finger (`tests/parts/front.gd`, `tests/web_look.py`) | 2 | – |
 | 62 | Radio and music | stations, a way to pick one, news that follows the story | four stations of our own music, on the air whether you listen or not, a dial on one key, hosts who tell what you have been up to; heard from the car beside you, dull under water (4.8, `tests/parts/radio.gd`) | 2 | done |
 
-**Total today: 40 of 186** (62 rows × 3). Zero in 32 rows, one in 21, two in 8, three in 1.
+**Total today: 91 of 186** (62 rows × 3). Zero in 14, one in 10, two in 33, three in 5.
 
 ### The ten core rows at 3
 
@@ -722,7 +722,7 @@ The work does not wait on these, but each can be overturned before the PR named.
 - The scorecard in section 3 is edited by the PR that moves a row, with the test that
   justifies the new score.
 - A milestone is done when its loop test passes in CI and every row it names reads 2.
-- The total is the one number: 40 of 186 today (32 when this plan was written). Every row at 2 is 124, and the ten
+- The total is the one number: 91 of 186 today (32 when this plan was written). Every row at 2 is 124, and the ten
   core rows at 3 make parity 134 or more.
 
 ## References
