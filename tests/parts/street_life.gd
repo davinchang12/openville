@@ -363,6 +363,10 @@ func _at_gunpoint() -> void:
 func _shot_down() -> void:
 	await _world([])
 	_stand(PAVEMENT + Vector3(0, 0, 6))
+	for one in _main.npc_root.get_children():
+		one.queue_free()  # (nobody to tell the police, and no police to take you away)
+	_main.wanted._backup_check = INF
+	await _t.frames(3)
 	var one := _someone(PAVEMENT, &"kind")
 	one.do({"seconds": 600.0})
 	await _t.frames(5)
@@ -385,9 +389,15 @@ func _shot_down() -> void:
 	again.take_hit(500.0, null)
 	again.struck_by_shot(&"torso", 20.0, null, again.position)
 	_stand(one.global_position + Vector3(0, 0, 4))
+	_main.wanted.clear()
+	_main.wanted._backup_check = INF
 	Engine.time_scale = 4.0
-	await _until(func() -> bool: return out.state != "down", 40.0)
+	await _until(func() -> bool: return not is_instance_valid(out) or out.state != "down", 40.0)
 	await _t.frames(30)
+	var here: bool = [one, out, again].all(func(who: Variant) -> bool: return is_instance_valid(who))
+	_t.check(here, "all three are still there")
+	if not here:
+		return
 	_t.check(out.state != "down" and one.state == "down" and again.state == "down", "and does; who has been shot does not, nor who is shot lying there (%s, %s, %s)" % [out.state, one.state, again.state])
 
 
