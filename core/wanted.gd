@@ -319,8 +319,6 @@ func _set_stars(value: int) -> void:
 		return
 	var was := stars
 	stars = value
-	print("DBG stars %d -> %d at %.2f, unseen %.2f shaken %s sure %.2f heat %.1f you %s health %.0f" % [was, value, _now, unseen_time, _shaken, _sure, heat, player_position(), GameState.health])
-	for b in Engine.capture_script_backtraces(): print("DBG ", b.format())
 	stars_changed.emit(stars)
 	if stars == 0 and was > 0:
 		heat = 0.0
@@ -344,8 +342,6 @@ func clear() -> void:
 	seen = false
 	if stars != 0:
 		stars = 0
-		print("DBG clear at %.2f health %.0f money %d you %s" % [_now, GameState.health, GameState.money, player_position()])
-		for b in Engine.capture_script_backtraces(): print("DBG ", b.format())
 		stars_changed.emit(0)
 
 

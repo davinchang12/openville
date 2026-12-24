@@ -43,22 +43,6 @@ jobs:
           ./godot --headless --path . --import 2>&1 | grep -E "SCRIPT ERROR|Parse Error|ERROR: Failed to load script" -A3 | head -60 || true
       - run: timeout 900 ./godot --headless --path . res://tests/parts.tscn -- --part=${{ matrix.part }} 2>&1 | head -c 400000
         shell: bash -o pipefail {0}
-  long:
-    needs: plan
-    strategy: {fail-fast: false, matrix: {n: [1, 2, 3, 4, 5, 6]}}
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - run: |
-          curl -sSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
-          unzip -q godot.zip && mv "Godot_v${GODOT_VERSION}_linux.x86_64" godot
-      - run: |
-          for i in 1 2 3 4 5; do
-            timeout 200 ./godot --headless --fixed-fps 60 --path . res://tests/test_runner.tscn -- --no-clock > long.txt 2>&1 || true
-            echo "RUN $i: $(grep -cE '^  PASS' long.txt) pass"; grep -E "^  FAIL|SCRIPT ERROR" -A2 long.txt | cut -c1-600 | head -20
-            if grep -q "OFFICER GONE" long.txt; then sed -n '/within 600 m of the city a bank/,$p' long.txt | head -60; fi
-          done
   look:
     needs: plan
     if: needs.plan.outputs.look != '[]'
@@ -78,8 +62,8 @@ jobs:
       - run: |
           ./godot --headless --path . --import > /dev/null 2>&1 || true
           mkdir look
-          timeout 700 xvfb-run -a -s "-screen 0 1280x720x24" ./godot --path . ${{ matrix.tier == 'low' && '$LOW' || '$HIGH' }} --audio-driver Dummy --fixed-fps 60 \
-            res://tests/look.tscn -- --quality=${{ matrix.tier }} --part=9 --out="$PWD/look" 2>&1 | head -c 400000 > look/drawn.log || true
+          timeout 700 xvfb-run -a -s "-screen 0 1280x720x24" ./godot --path . ${{ startsWith(matrix.tier, 'low') && '$LOW' || '$HIGH' }} --audio-driver Dummy --fixed-fps 60 \
+            res://tests/look.tscn -- --quality=${{ matrix.tier == 'low8' && 'low' || matrix.tier }} --part=${{ matrix.tier == 'low8' && '8' || '9' }} --out="$PWD/look" 2>&1 | head -c 400000 > look/drawn.log || true
           grep "LOOK\|ERROR" -A2 look/drawn.log | head -80
       - uses: actions/upload-artifact@v4
         if: always()

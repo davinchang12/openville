@@ -1,6 +1,7 @@
 core/bus.gd
 core/bus_line.gd
 core/buses.gd
+core/car_paint.gd
 core/crimes.gd
 core/doorway.gd
 core/driver_mind.gd
