@@ -31,6 +31,8 @@ static func build(net: RefCounted, style: Dictionary, vendors: Array, seed_value
 	var gate_count: int = net.nodes.size() - net.settlements.size()
 	var shop_names: Array = style.get("shop_names", ["SHOP"])
 	var name_index := 7
+	# Where people walk up and down, in front of the houses: {town, points: four of them}.
+	var rounds: Array[Dictionary] = []
 	for index in net.settlements.size():
 		var town: Dictionary = net.settlements[index]
 		var rng := RandomNumberGenerator.new()
@@ -94,6 +96,7 @@ static func build(net: RefCounted, style: Dictionary, vendors: Array, seed_value
 						destinations.append({"name": "", "place": town["name"], "pos": Vector3(door.x, h, door.z)})
 						_claim(placed, facade, s, w, d)
 					along += rng.randf_range(15.0, 19.0)
+			rounds.append_array(_rounds(net, line, town, shop_end))
 			# Lamps on the right-hand side, and the name sign where the road comes in.
 			var lamp_at := 14.0
 			while lamp_at < radius:
@@ -146,8 +149,33 @@ static func build(net: RefCounted, style: Dictionary, vendors: Array, seed_value
 		root.add_child(node)
 	root.set_meta("vendor_spots", vendor_spots)
 	root.set_meta("destinations", destinations)
+	root.set_meta("rounds", rounds)
 	root.set_meta("buildings", buildings)
 	return root
+
+
+## Stretches of roadside, short enough that the road's bends do not matter, clear of the
+## other roads. In front of the shops that is their pavement.
+static func _rounds(net: RefCounted, line: Array[Vector3], town: Dictionary, shop_end: float) -> Array[Dictionary]:
+	const LONG := 22.0
+	var out: Array[Dictionary] = []
+	for side: float in [1.0, -1.0]:
+		var along := 12.0
+		while along + LONG < float(town["radius"]):
+			var from := _spot(line, along)
+			var to := _spot(line, along + LONG)
+			if from.is_empty() or to.is_empty():
+				break
+			var points: Array[Vector3] = []
+			var clear := true
+			for one: Array in [[from, 2.0], [to, 2.0], [to, 2.9], [from, 2.9]]:
+				var p: Vector3 = one[0]["pos"] + one[0]["side"] * side * (net.HALF_WIDTH + float(one[1]))
+				points.append(Vector3(p.x, float(town["height"]) + (0.12 if along + LONG * 0.5 < shop_end else 0.0), p.z))
+				clear = clear and net.distance(p.x, p.z) > net.HALF_WIDTH + 0.8
+			if clear:
+				out.append({"town": town["name"], "points": points})
+			along += LONG + 2.0
+	return out
 
 
 ## Every road touching a settlement node, as points ordered from the center outward.

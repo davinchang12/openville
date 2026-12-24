@@ -16,6 +16,7 @@ const YARD := Color("6a8069")
 const PARK := Color("4f7a57")
 const PATH := Color("6d9170")
 const PIER := Color("b59a72")
+const SAND := Color("b9aa84")
 
 ## How a vertex is drawn, kept in its colour's alpha (see the shader).
 enum Stroke { ROAD_EDGE = 1, ROAD = 2, PIER_EDGE = 3, PIER = 4, FILL = 10 }
@@ -190,19 +191,25 @@ static func land_picture(gen: RefCounted, resolution: int) -> Image:
 
 ## Everything drawn on the land, as one mesh.
 ## roads: [{line}] between towns. blocks, parks: Rect2 in the city, whose streets are
-## what is left of `city`. houses: [{corners}] out of town. pier: its two ends, or none.
-static func drawing(roads: Array[Dictionary], city: Rect2, blocks: Array[Rect2], parks: Array, houses: Array[Dictionary], pier: PackedVector2Array) -> ArrayMesh:
+## what is left of `city`; or `lots` (core/city_lots.gd) of a city too big for that. houses: [{corners}] out of town. pier: its two ends, or none.
+static func drawing(roads: Array[Dictionary], city: Rect2, blocks: Array[Rect2], parks: Array, houses: Array[Dictionary], pier: PackedVector2Array, lots: RefCounted = null) -> ArrayMesh:
 	var pen := Pen.new()
 	if pier.size() > 1:
 		pen.stroke(pier, Stroke.PIER_EDGE, EDGE)
 		pen.stroke(pier, Stroke.PIER, PIER)
 	for one in roads:
 		pen.stroke(one["line"], Stroke.ROAD_EDGE, EDGE)
-	if city.has_area():
+	if lots:
+		_ground_of(pen, lots.plan)
+	elif city.has_area():
 		pen.box(city.grow(1.4), 7.0, EDGE)
 		pen.box(city, 6.0, ROAD)
 	for one in roads:
 		pen.stroke(one["line"], Stroke.ROAD, ROAD)
+	if lots:
+		for b: Dictionary in lots.by_number:
+			_block_of(pen, b)
+		parks = []
 	for block in blocks:
 		_block(pen, block)
 	for park: Rect2 in parks:
@@ -215,6 +222,66 @@ static func drawing(roads: Array[Dictionary], city: Rect2, blocks: Array[Rect2],
 		var c: Array = house["corners"]
 		pen.fill(PackedVector2Array([c[0], c[1], c[3], c[2]]), BUILDING)
 	return pen.mesh()
+
+
+## The asphalt of a city whose streets bend.
+static func _ground_of(pen: Pen, plan: RefCounted) -> void:
+	for how: Array in [[1.4, EDGE], [0.0, ROAD]]:
+		for x in plan.across:
+			for z in plan.down:
+				var out: float = -how[0]
+				pen.fill(plan.inset(plan.cell_ground(plan.first + Vector2i(x, z)), out, out, out, out), how[1])
+
+
+## A block of such a city: its pavement, then a park, a shore, a row of houses round a yard
+## or what else is big enough to know it by from above.
+static func _block_of(pen: Pen, b: Dictionary) -> void:
+	var inner: PackedVector2Array = b["inner"]
+	match String(b["mode"]):
+		"shore":
+			pen.fill(b["quad"], {"beach": SAND, "verge": PARK}.get(b["shore"], BLOCK))
+			return
+		"park", "field":
+			pen.fill(b["quad"], BLOCK)
+			pen.fill(inner, PARK)
+			var middle := (inner[0] + inner[1] + inner[2] + inner[3]) * 0.25
+			if b["mode"] == "park":
+				for k in 2:
+					pen.stroke(PackedVector2Array([inner[k].lerp(inner[k + 1], 0.5), inner[k + 2].lerp(inner[(k + 3) % 4], 0.5)]), Stroke.PIER, PATH)
+				pen.disc(middle, 9.0, PATH)
+			return
+	pen.fill(b["quad"], BLOCK)
+	var tone := BUILDING.lightened(0.02 * (int(b["number"]) % 6))
+	if b["mode"] == "rows":
+		pen.fill(inner, tone)
+		pen.fill(_shrunk(inner, 0.68), YARD)
+	elif b["mode"] in ["villas", "slabs"]:
+		pen.fill(inner, YARD)
+	for lot: Dictionary in b["lots"]:
+		if lot["kind"] in ["shop", "hall", "containers"] or (b["mode"] == "rows" and lot["kind"] != "tower"):
+			continue
+		var at: Transform3D = lot["at"]
+		var half: float = lot["w"] * 0.5
+		var deep: float = lot["d"]
+		var back := 0.0
+		if lot["kind"] == "villa":
+			half *= 0.62
+			back = 4.0
+			deep = 12.0
+		elif lot["kind"] in ["spire", "wheel", "lighthouse", "chimney"]:
+			back = -deep * 0.5
+			deep = deep * 0.5
+		var ring := PackedVector2Array()
+		for p: Vector3 in [Vector3(-half, 0, back), Vector3(half, 0, back), Vector3(half, 0, deep), Vector3(-half, 0, deep)]:
+			var on := at * p
+			ring.append(Vector2(on.x, on.z))
+		pen.fill(ring, tone.lightened(0.08) if lot["kind"] == "tower" else tone)
+
+
+## The same piece of ground, each corner drawn in toward the middle by a share.
+static func _shrunk(q: PackedVector2Array, by: float) -> PackedVector2Array:
+	var middle := (q[0] + q[1] + q[2] + q[3]) * 0.25
+	return PackedVector2Array([q[0].lerp(middle, by), q[1].lerp(middle, by), q[2].lerp(middle, by), q[3].lerp(middle, by)])
 
 
 ## A block of the city: houses along its four streets, some wider and deeper than others,

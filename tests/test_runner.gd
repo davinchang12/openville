@@ -40,7 +40,27 @@ func _ready() -> void:
 	Settings.path = "user://test_%d.cfg" % OS.get_process_id()
 	Settings.again()
 	OS.add_logger(_script_errors)
+	small_bayport()
 	_run.call_deferred()
+
+
+## These checks know the streets of Bayport by heart, as they were when it was three blocks
+## each way (tests/small_bayport.json), and play in those. The city as it is now, with the
+## streets that come and go, is tests/parts/city.gd's. `small`: false puts it back.
+static var _whole := {}
+
+static func small_bayport(small := true) -> void:
+	if _whole.is_empty():
+		_whole = Content.regions["bayport"]
+	if not small:
+		Content.regions["bayport"] = _whole
+		return
+	var region: Dictionary = _whole.duplicate()
+	var then: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/small_bayport.json"))
+	region["city"] = then["city"]
+	region["world"] = _whole["world"].duplicate(true)
+	region["world"]["settlements"].erase("people")
+	Content.regions["bayport"] = region
 
 
 func check(condition: bool, label: String) -> void:
@@ -635,7 +655,10 @@ func _run() -> void:
 	var ln_unsettled := 0
 	var ln_wayless := 0
 	for ln_goal in [ln_ahead, lanes.along_road(0, true), lanes.along_road(3, false)]:
-		var ln_ends: PackedFloat64Array = lanes._ends_to(ln_goal)
+		var ln_search: RefCounted = lanes._ends_to(ln_goal)
+		var ln_ends := PackedFloat64Array()
+		for lane in lanes.from.size():
+			ln_ends.append(ln_search.from_end_of(lane))
 		for lane in lanes.from.size():
 			var ln_best := INF
 			for next in lanes.leaving(lanes.to[lane]):
@@ -2668,6 +2691,7 @@ func _run() -> void:
 	for car in patrols:
 		car._deploy_cool = 0.0  # (left from the checks on patrol cars before)
 	var deployed: Node3D = null
+	var heard := {}  # (on the way: one that has got there and looks for you has its siren off)
 	var chase_time := 0
 	var chase_from := Engine.get_physics_frames()
 	# You are at the corner furthest from both patrol cars, and they come by car alone,
@@ -2685,9 +2709,11 @@ func _run() -> void:
 				on_foot.append(c)
 				c.set_process(false)
 		for car in patrols:
+			if car._siren == null or car._siren.playing:
+				heard[car] = true
 			if car._deploy_cool > 0.0:
 				deployed = car
-	check(patrols.all(func(c: Node) -> bool: return c.state == "chase") and (deployed == null or deployed._siren == null or deployed._siren.playing), "on a chase, patrol cars turn their sirens on")
+	check(patrols.all(func(c: Node) -> bool: return c.state == "chase") and (deployed == null or heard.has(deployed)), "on a chase, patrol cars turn their sirens on")
 	check(deployed != null and deployed.global_position.distance_to(player.global_position) < 20.0, "a patrol car runs you down and stops (%.1f m from you, from %.0f m away in %.1f s; stars %d, health %.0f, you at %s)" % [deployed.global_position.distance_to(player.global_position) if deployed else INF, start_gap, chase_time / 60.0, wanted.stars, GameState.health, player.global_position])
 	var out_of_car := get_tree().get_nodes_in_group("police").filter(func(c: Node) -> bool: return c.get("backup") == true and deployed != null and c.global_position.distance_to(deployed.global_position) < 6.0)
 	check(out_of_car.size() >= 2, "and two officers get out (%d)" % out_of_car.size())
@@ -3967,10 +3993,11 @@ func _run() -> void:
 		fine_wait += 30
 	check(mini.map_texture.get_width() == mini.FINE_MAP, "the sharper island picture is built in the background (%d px, %.1f s more)" % [mini.map_texture.get_width(), fine_wait / 60.0])
 	# (One still in town: one on its way out through the gate may go while you are at its
-	# door. Ten minutes on, the first of the cars counted then may be gone already.)
+	# door. Ten minutes on, the first of the cars counted then may be gone already. And no
+	# truck or bus: it goes into your garage further on, and the shutter comes down behind it.)
 	var tk_cell: float = float(_main.region["city"].get("block_size", 40.0)) + float(_main.region["city"].get("road_width", 12.0))
 	var tk_town := Rect2(0, 0, int(_main.region["city"].get("blocks_x", 3)) * tk_cell, int(_main.region["city"].get("blocks_z", 3)) * tk_cell)
-	var victim: Node3D = _main.traffic.cars().filter(func(c: Node) -> bool: return not c.police and tk_town.has_point(Vector2(c.global_position.x, c.global_position.z)))[0]
+	var victim: Node3D = _main.traffic.cars().filter(func(c: Node) -> bool: return not c.police and c.hull.size.z < 5.8 and tk_town.has_point(Vector2(c.global_position.x, c.global_position.z)))[0]
 	# (On your feet: the waits above were stood out in the street, and a car that has just
 	# knocked you down leaves you lying there, where no door is gone for.)
 	player.get_up()
@@ -4974,6 +5001,7 @@ func _run() -> void:
 	player.global_position = sink_end - sink_out * 6.0 + Vector3(0, 0.5, 0)
 	player.velocity = Vector3.ZERO
 	await frames(5)
+	_hush(sink_splash)  # (one that ends while the car falls would hide the new one)
 	sink_sounds = _sounds(sink_splash)
 	var sink_drop: Vector3 = sink_end - sink_side * 6.0 - sink_out * 3.0 + Vector3(0, 1.5, 0)
 	var sink_diver: Node3D = _main.spawn_vehicle("base.hatchback", sink_drop, sink_yaw, "test:sink3")
@@ -5783,10 +5811,12 @@ func _run() -> void:
 	var dg_far_side := false
 	if dg_one:
 		# (Put out during the step, they have had that frame's run since: 4.5 m/s.)
+		var dg_corners: PackedVector2Array = _main._plan().quad(dg_one.block)
+		var dg_block := Rect2(dg_corners[0], dg_corners[2] - dg_corners[0])
 		dg_got = [dg_one.state, _flat_distance(dg_one.global_position, dg_door) < 0.1, absf(dg_one.global_position.y - dg_one._footing(dg_one.global_position)) < 0.01,
 				[dg_one._body.shirt, dg_one._body.skin, dg_one.fighter] == [dg_who["look"]["shirt"], dg_who["look"]["skin"], dg_who["fighter"]], _main.wanted.stars, dg_count.call() == dg_before + 1,
-				dg_one._bounds(dg_one.block).grow(float(_main.region["city"].get("road_width", 12.0)) + 0.01).has_point(Vector2(dg_door.x, dg_door.z))]  # (the road round the town's edge is all the edge blocks')
-		var dg_inside: Rect2 = dg_one._bounds(dg_one.block).grow(-dg_one._lane - 1.0)
+				dg_block.grow(float(_main.region["city"].get("road_width", 12.0)) + 0.01).has_point(Vector2(dg_door.x, dg_door.z))]  # (the road round the town's edge is all the edge blocks')
+		var dg_inside: Rect2 = dg_block.grow(-dg_one._lane - 1.0)
 		var dg_into := 0
 		var dg_through := 0
 		for dg_f in 240:  # (whichever way leads from you: past their own car it is the longer)
@@ -6887,6 +6917,13 @@ func _sounds(stream: AudioStream) -> int:
 	return count
 
 
+func _hush(stream: AudioStream) -> void:
+	var scene := get_tree().current_scene if get_tree().current_scene else get_tree().root
+	for node in scene.get_children():
+		if node is AudioStreamPlayer3D and node.stream == stream:
+			node.queue_free()
+
+
 func _count_dynamic_items() -> int:
 	var count := 0
 	for node in get_tree().get_nodes_in_group("world_item"):
@@ -6993,7 +7030,12 @@ func _pull_up(cab: Node3D, waving: Node3D) -> void:
 	var held := _traffic_stands_still(stop)
 	cab.global_transform = Transform3D(Basis(Vector3.UP, PI * 0.5 if absf(stop.x - waving.global_position.x) < 0.01 else 0.0), stop + Vector3(0, 0.8, 0))
 	cab.speed = 0.0
-	await frames(30)
+	for k in 12:
+		await frames(15)
+		if k > 0 and _main.taxi_fares.state != _main.taxi_fares.State.HAILING:
+			break
+	if _main.taxi_fares.state != _main.taxi_fares.State.RIDING:
+		print("  (no fare: they %s at %s, the taxi at %s, %.1f m/s, for a stop at %s)" % [waving.state, waving.global_position, cab.global_position, cab.speed, stop])
 	_traffic_drives_on(held)
 	_main.traffic.set_process(streets_ran)
 

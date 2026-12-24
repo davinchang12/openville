@@ -1,0 +1,266 @@
+{
+	"about": "The streets Bayport had when it was three blocks each way. The long run (tests/test_runner.gd) plays in them: it knows them by heart.",
+	"city": {
+		"seed": 2026,
+		"blocks_x": 3,
+		"blocks_z": 3,
+		"block_size": 40,
+		"road_width": 12,
+		"sidewalk_width": 3,
+		"park_chance": 0.08,
+		"buildings": {
+			"style": "shophouse",
+			"floors": [
+				1,
+				4
+			],
+			"tower_chance": 0.7,
+			"shopfront": "glass",
+			"balcony_laundry": false,
+			"water_tank_chance": 0.15,
+			"curb": "plain",
+			"service_drops": 0,
+			"wall_colors": [
+				"wall_pink",
+				"wall_cream",
+				"wall_mint",
+				"wall_white",
+				"wall_sky",
+				"wall_salmon",
+				"wall_yellow",
+				"wall_sand",
+				"wall_teal",
+				"brick",
+				"wall_terracotta"
+			],
+			"awning_colors": [
+				"awning_blue",
+				"awning_green",
+				"awning_red",
+				"awning_orange",
+				"navy",
+				"teal_dark",
+				"stripe"
+			],
+			"sign_colors": [
+				[
+					"dark",
+					"yellow"
+				],
+				[
+					"white",
+					"red"
+				],
+				[
+					"navy",
+					"white"
+				],
+				[
+					"sign_red",
+					"white"
+				],
+				[
+					"teal_dark",
+					"white"
+				],
+				[
+					"wall_cream",
+					"dark"
+				]
+			],
+			"shop_names": [
+				"CORNER DELI",
+				"HARBOR ARMS",
+				"LAUNDROMAT",
+				"MOTEL",
+				"PIZZA SLICE",
+				"HARDWARE",
+				"PHARMACY",
+				"BAYPORT COFFEE",
+				"USED BOOKS",
+				"SUNSET DINER",
+				"TACO STAND",
+				"PAWN SHOP",
+				"PHONE REPAIR",
+				"BAKERY",
+				"FLOWERS",
+				"24H MARKET",
+				"NOODLE BAR",
+				"THRIFT STORE",
+				"TATTOO",
+				"BIKE SHOP",
+				"DRY CLEANING",
+				"SUSHI",
+				"RECORDS",
+				"SHOE REPAIR",
+				"ARCADE"
+			],
+			"trim_colors": [
+				"wall_white",
+				"wall_white",
+				"wall_cream",
+				"wall_white",
+				"teal_dark",
+				"wall_salmon"
+			],
+			"facades": [
+				"deco",
+				"deco",
+				"arcade",
+				"loft",
+				"modern"
+			],
+			"towers": [
+				"balconies",
+				"balconies",
+				"stepped",
+				"piers"
+			],
+			"side_walls": [
+				"mural",
+				"windows",
+				"mural",
+				"bands",
+				"creeper"
+			],
+			"neon_colors": [
+				"#ff4fa8",
+				"#2fe6e0",
+				"#ffb13d",
+				"#a86bff"
+			],
+			"street_trees": [
+				"palm"
+			],
+			"park_trees": [
+				"shade",
+				"palm"
+			],
+			"street_furniture": [
+				"bench",
+				"planter",
+				"planter",
+				"hydrant",
+				"shelter"
+			],
+			"power_lines": false
+		},
+		"landmarks": [
+			{
+				"name": "POLICE",
+				"role": "police_station",
+				"block": [
+					0,
+					2
+				]
+			},
+			{
+				"name": "HOSPITAL",
+				"role": "hospital",
+				"block": [
+					2,
+					0
+				]
+			},
+			{
+				"name": "BAYPORT TRUST",
+				"role": "bank",
+				"block": [
+					1,
+					1
+				],
+				"interior": "bayport.bank"
+			}
+		],
+		"home": {
+			"block": [
+				0,
+				0
+			],
+			"bed": "base.bed",
+			"wardrobe": "base.wardrobe"
+		},
+		"houses": {
+			"blocks": [
+				[
+					1,
+					0
+				],
+				[
+					2,
+					1
+				],
+				[
+					0,
+					1
+				],
+				[
+					1,
+					2
+				],
+				[
+					2,
+					2
+				]
+			],
+			"alarm": 0.5,
+			"break_in_seconds": 3.0,
+			"stash": "base.cash"
+		},
+		"default_hours": [
+			9,
+			18
+		],
+		"shops": {
+			"24H MARKET": {
+				"walk_in": true,
+				"hours": [
+					0,
+					24
+				],
+				"counter": "bayport.market_counter"
+			},
+			"CORNER DELI": {
+				"walk_in": true,
+				"hours": [
+					7,
+					22
+				],
+				"counter": "bayport.deli_counter"
+			},
+			"PIZZA SLICE": {
+				"walk_in": true,
+				"hours": [
+					11,
+					23
+				],
+				"counter": "bayport.pizza_counter"
+			},
+			"HARBOR ARMS": {
+				"walk_in": true,
+				"role": "gun_store",
+				"hours": [
+					8,
+					21
+				],
+				"counter": "base.gun_counter"
+			},
+			"THRIFT STORE": {
+				"walk_in": true,
+				"hours": [
+					10,
+					19
+				],
+				"counter": "bayport.thrift_counter"
+			},
+			"MOTEL": {
+				"walk_in": true,
+				"hours": [
+					0,
+					24
+				],
+				"counter": "bayport.motel_desk"
+			}
+		}
+	}
+}

@@ -193,7 +193,7 @@ func place() -> String:
 	var flat := Vector2(at.x, at.z)
 	var city := Content.display_name(GameState.region())
 	var gen: RefCounted = _world.world_gen
-	if gen == null or gen.city_rect.has_point(flat):
+	if gen == null or gen.in_city(at.x, at.z):
 		if _world.home and _world.home.global_position.distance_to(at) < 9.0:
 			return "%s, %s" % [Content.t("place_home"), city]
 		var nearest := ""

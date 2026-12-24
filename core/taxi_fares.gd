@@ -13,6 +13,7 @@ signal paid(amount: int)
 
 enum State { IDLE, HAILING, RIDING }
 
+const CityPlan := preload("res://core/city_plan.gd")
 const HAIL_RANGE := Vector2(20.0, 90.0)
 const BOARD_DISTANCE := 7.0
 const ARRIVE_DISTANCE := 10.0
@@ -206,17 +207,13 @@ func _pick_destination(from: Vector3) -> Dictionary:
 	return {"name": shop["name"], "pos": shop["pos"]}
 
 
-## The spot on the nearest road beside a place: where the driver stops. City streets
-## run along the grid lines; out of town, the nearest point of the road network.
+## The spot on the nearest road beside a place: where the driver stops. In the city the
+## side of its street; out of town, the nearest point of the road network.
 func _curbside(pos: Vector3) -> Vector3:
 	var gen: RefCounted = world.world_gen
-	if gen == null or gen._rect_distance(Vector2(pos.x, pos.z), gen.city_rect) <= 0.0:
-		var cell: float = world.traffic.cell
-		var sx := roundf(pos.x / cell) * cell
-		var sz := roundf(pos.z / cell) * cell
-		if absf(sx - pos.x) < absf(sz - pos.z):
-			return Vector3(sx + signf(pos.x - sx) * 2.8, 0.0, pos.z)
-		return Vector3(pos.x, 0.0, sz + signf(pos.z - sz) * 2.8)
+	if gen == null or gen.city_gap(pos.x, pos.z) <= 0.0:
+		var spot: Vector2 = CityPlan.of(world.city_cfg).curbside(Vector2(pos.x, pos.z))
+		return Vector3(spot.x, 0.0, spot.y)
 	var best := pos
 	var best_d := INF
 	for edge in gen.roads.edges:

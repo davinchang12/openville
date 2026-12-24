@@ -154,7 +154,7 @@ func _row_of_cells(j: int) -> void:
 		if _solid:
 			faces.append_array([p, q, r, q, s, r])
 		# The city stands on a floor of its own.
-		var under_city := by_city and p.x >= city.position.x and q.x <= city.end.x
+		var under_city: bool = by_city and p.x >= city.position.x and q.x <= city.end.x and _gen.city_gap(p.x + _step * 0.5, z + _step * 0.5) < -_step * 0.72
 		_seen[j * _cells + i] = int(not under_city and (p.y > surface or q.y > surface or r.y > surface or s.y > surface))
 	for k in _strides.size():
 		var stride: int = _strides[k]

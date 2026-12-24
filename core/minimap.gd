@@ -9,6 +9,7 @@ extends Control
 ## It is drawn again only when you, the camera or something on it has moved.
 
 const Sheet := preload("res://core/map_sheet.gd")
+const CityPlan := preload("res://core/city_plan.gd")
 const Icons := preload("res://core/map_icons.gd")
 const Style := preload("res://core/ui_style.gd")
 
@@ -66,15 +67,14 @@ var _shown := 0
 func setup(p_world: Node, cfg: Dictionary) -> void:
 	world = p_world
 	var blocks: Array[Rect2] = []
-	var block := float(cfg.get("block_size", 40.0))
-	var road := float(cfg.get("road_width", 12.0))
-	var cell := block + road
-	var across := int(cfg.get("blocks_x", 3))
-	var down := int(cfg.get("blocks_z", 3))
-	for ix in range(-1, across + 1):
-		for iz in range(-1, down + 1):
-			blocks.append(Rect2(ix * cell + road * 0.5, iz * cell + road * 0.5, block, block))
-	var city := Rect2(road * 0.5 - cell, road * 0.5 - cell, (across + 2) * cell - road, (down + 2) * cell - road)
+	var plan: CityPlan = CityPlan.of(cfg)
+	var lots: RefCounted = world.city.lots if plan.streamed else null
+	if lots == null:
+		for ix in plan.across:
+			for iz in plan.down:
+				var corners := plan.quad(plan.first + Vector2i(ix, iz))
+				blocks.append(Rect2(corners[0], corners[2] - corners[0]))
+	var city := plan.bounds()
 	var gen = world.get("world_gen")
 	if gen and gen.roads:
 		for edge in gen.roads.edges:
@@ -84,7 +84,7 @@ func setup(p_world: Node, cfg: Dictionary) -> void:
 		_houses.assign(places.get_meta("buildings", []))
 	var parks: Array = world.city_parks if world.get("city_parks") != null else []
 	var pier: Node3D = world.get("pier")
-	drawing = Sheet.drawing(_roads, city, blocks, parks, _houses, _flat_line(PackedVector3Array([pier.get_meta("start"), pier.get_meta("end")])) if pier else PackedVector2Array())
+	drawing = Sheet.drawing(_roads, city, blocks, parks, _houses, _flat_line(PackedVector3Array([pier.get_meta("start"), pier.get_meta("end")])) if pier else PackedVector2Array(), lots)
 	map_rect = city.grow(40.0)
 
 

@@ -140,20 +140,25 @@ func _pick_settlements(settings: Dictionary, rng: RandomNumberGenerator) -> void
 				site["score"] += rng.randf() * 3.0
 				scored.append(site)
 		scored.sort_custom(func(x, y): return x["score"] < y["score"])
+		# (Where a big city leaves too little room for all of them, closer to it and to each other.)
 		for site in scored:
-			if _count(kind) >= wanted:
-				break
-			if _too_close(site["pos"], spec):
-				continue
-			var index := _count(kind)
-			_towns.append_array([site["pos"].x, site["pos"].y, float(spec["radius"]), site["height"]])
-			settlements.append({
-				"name": String(names[index % names.size()]) if not names.is_empty() else "%s %d" % [kind.capitalize(), index + 1],
-				"kind": kind,
-				"center": site["pos"],
-				"radius": float(spec["radius"]),
-				"height": site["height"],
-			})
+			if _count(kind) < wanted and not _too_close(site["pos"], spec):
+				_settle(kind, spec, names, site)
+		for site in scored:
+			if _count(kind) < wanted and not _too_close(site["pos"], spec, 0.6):
+				_settle(kind, spec, names, site)
+
+
+func _settle(kind: String, spec: Dictionary, names: Array, site: Dictionary) -> void:
+	var index := _count(kind)
+	_towns.append_array([site["pos"].x, site["pos"].y, float(spec["radius"]), site["height"]])
+	settlements.append({
+		"name": String(names[index % names.size()]) if not names.is_empty() else "%s %d" % [kind.capitalize(), index + 1],
+		"kind": kind,
+		"center": site["pos"],
+		"radius": float(spec["radius"]),
+		"height": site["height"],
+	})
 
 
 func _count(kind: String) -> int:
@@ -182,11 +187,11 @@ func _site(p: Vector2, spec: Dictionary) -> Dictionary:
 	return {"pos": p, "height": total / samples, "score": highest - lowest}
 
 
-func _too_close(p: Vector2, spec: Dictionary) -> bool:
-	if _gen._rect_distance(p, _gen.city_rect) < float(spec["city_gap"]):
+func _too_close(p: Vector2, spec: Dictionary, share := 1.0) -> bool:
+	if _gen.city_gap(p.x, p.y) < float(spec["city_gap"]) * share:
 		return true
 	for s in settlements:
-		if p.distance_to(s["center"]) < 600.0:
+		if p.distance_to(s["center"]) < 600.0 * share:
 			return true
 	return false
 
@@ -408,6 +413,8 @@ func _astar(from: Vector2, to: Vector2, heading := Vector2i.ZERO) -> Array[Vecto
 				cost *= 6.0  # causeway
 			if h1 > 120.0:
 				cost *= 3.0
+			if _gen.keeps_roads_out(origin.x + (next.x + 0.5) * GRID, origin.y + (next.y + 0.5) * GRID):
+				cost *= 20.0  # (round the city, not through its houses)
 			# Turning costs extra, so roads sweep instead of zigzagging or doubling back.
 			var before := heading if current == start else Vector2i.ZERO
 			if came.has(current):
@@ -677,7 +684,7 @@ func _yard_beside_a_road(size: Vector2, reach: Vector2, climb: float) -> Diction
 		var deck: PackedByteArray = edge["deck"]
 		for k in range(4, points.size() - 4, 3):
 			var at := points[k]
-			var out: float = _gen._rect_distance(Vector2(at.x, at.z), _gen.city_rect)
+			var out: float = _gen.city_gap(at.x, at.z)
 			if out < reach.x or out > reach.y or deck[k]:
 				continue
 			var forward := Vector3(points[k + 1].x - points[k - 1].x, 0, points[k + 1].z - points[k - 1].z).normalized()
