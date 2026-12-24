@@ -291,6 +291,62 @@ def check_aircraft(path: Path, d: dict) -> None:
             err(path, f"{key} must be {{\"at\": [x, y, z], \"radius\": m}}")
 
 
+# What each field of a boat's "hull" may be, and which it cannot do without.
+HULL = {
+    "draft": (0.1, 4.0),           # m of water it needs under it
+    "planes_from": (0.0, 20.0),    # m/s (0: never)
+    "trim": (0.0, 0.3),            # rad its bow lifts
+    "answers": (0.05, 4.0),        # s it takes to swing
+    "holds": (0.5, 20.0),          # m/s2 sideways, at most, in a turn
+    "grip": (0.3, 6.0),            # 1/s: how soon the keel stops a slide
+    "glides": (0.3, 30.0),         # s its way lasts with the engine cut
+    "leans": (-0.1, 0.1),          # rad for each m/s2, into the turn (or out of it)
+    "rolls": (0.5, 8.0),           # s from side to side and back
+    "pitches": (0.5, 8.0),
+    "freeboard": (0.1, 3.0),       # m it settles before it is gone
+}
+HULL_ALSO = {"motors": (0.5, 8.0)}  # m/s under its engine, for one that sails
+SUBMARINE = {"depth": (5, 200), "crush": (6, 300), "air": (30, 3600)}
+
+
+def check_boat(path: Path, d: dict, palette: set) -> None:
+    """A vehicle with "water": true has a hull (core/boat.gd), and may go under."""
+    if not d.get("water"):
+        for key in ("hull", "submarine", "rigging"):
+            if key in d:
+                err(path, f"{key} is for a vehicle with \"water\": true")
+        return
+    hull = d.get("hull")
+    if not isinstance(hull, dict):
+        err(path, "a boat needs a \"hull\" (see CONTRIBUTING.md)")
+        return
+    check_block(path, {k: v for k, v in hull.items() if k not in ("jet", "astride")}, {**HULL, **HULL_ALSO}, "hull")
+    for key in HULL:
+        if key not in hull:
+            err(path, f"hull.{key} is missing")
+    for key in ("jet", "astride"):
+        if not isinstance(hull.get(key, False), bool):
+            err(path, f"hull.{key} must be true or false")
+    if "mass" not in d:
+        err(path, "a boat needs its mass: boats push each other by it")
+    if "handling" in d:
+        err(path, "handling is for wheels: a boat has a hull")
+    rigging = d.get("rigging", {})
+    if ("motors" in hull) != ("sails" in rigging) or ("sails" in rigging) != ("furled" in rigging):
+        err(path, "a boat that sails has hull.motors, rigging.sails and rigging.furled")
+    for name, model in rigging.items():
+        if name not in ("mast", "sails", "furled"):
+            err(path, f"rigging.{name} is not one of its parts (mast, sails, furled)")
+        check_model(path, model, palette, MAX_VEHICLE_SIZE)
+    sub = d.get("submarine")
+    if sub is not None:
+        check_block(path, {k: v for k, v in sub.items() if k not in ("hatch", "lamps")}, SUBMARINE, "submarine")
+        if not all(key in sub for key in SUBMARINE) or sub["crush"] <= sub["depth"]:
+            err(path, "submarine needs depth, a deeper crush, and air")
+        if not is_numbers(sub.get("hatch"), 3) or not is_points(sub.get("lamps"), 3):
+            err(path, "submarine needs a hatch [x, y, z] and lamps [[x, y, z], ...]")
+
+
 def check_police_vehicle(path: Path, d: dict) -> None:
     if "light_bar" in d and not is_numbers(d["light_bar"], 2):
         err(path, "light_bar must be [height, z] (m)")
@@ -643,6 +699,7 @@ def main() -> int:
         check_handling(path, d)
         check_drive(path, d)
         check_aircraft(path, d)
+        check_boat(path, d, palette)
         check_police_vehicle(path, d)
         check_vehicle_model(path, d, palette)
         security = d.get("security", {})

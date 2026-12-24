@@ -36,6 +36,7 @@ const ALL := {
 	"stealth": "res://core/stealth.gd",
 	"diving": "res://core/diving.gd",
 	"sea_floor": "res://core/sea_floor.gd",
+	"wakes": "res://core/wakes.gd",
 	"skills": "res://core/skills.gd",
 	"radio": "res://core/radio.gd",
 	"response": "res://core/response.gd",

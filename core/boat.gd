@@ -13,7 +13,7 @@ extends "res://core/vehicle.gd"
 ##   water inside a hard knock, shots or fire hole it. It settles, slows, lists, and in the end
 ##                goes down, and lies on the bed until it is fetched.
 ##
-## What it does of all this is numbers in its definition's "hull" (docs/content-guide.md).
+## What it does of all this is numbers in its definition's "hull" (CONTRIBUTING.md).
 ## Whoever has the helm is `driver` (the player), a crew of its own (`crewed`) or a `pilot` (anything with
 ## `hands(boat) -> Vector3`: core/skipper.gd). Lying where it belongs with nobody aboard, it is
 ## tied up: what the sea or a bump takes off its place it comes back to.

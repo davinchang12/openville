@@ -145,6 +145,22 @@ The wheels also say how much water a vehicle takes: it wades, slower the deeper,
 
 A vehicle with `"air": true` flies: it has no wheels and no `handling`, and the game turns its rotors, `"rotor": {"at": [x, y, z], "radius": m}` and a `"tail_rotor"` like it. `"camera"` (m) is how far behind it the camera stays. A police vehicle (`"police": true`) has a `"light_bar": [height, z]`, and `"crew": {"role": "tactical", "count": 4}` says who gets out of it if that is not two officers.
 
+A vehicle with `"water": true` is a boat: no wheels, no `handling`, but a `mass` and a `"hull"` (`core/boat.gd` rides the swell on it, `y = 0` is its water line):
+
+| Field | What it does |
+|---|---|
+| `draft` | metres of water it needs under it |
+| `planes_from` | m/s from which it climbs out of the water and skims (0: never) |
+| `trim`, `leans` | how far its bow lifts (radians), and how far it leans into a turn (radians for each m/s² of it; below 0: out of it) |
+| `answers`, `holds`, `grip` | seconds until it swings as it was asked to, the most it can turn against (m/s²), and how soon its keel stops a slide (1/s) |
+| `glides` | seconds its way lasts once the engine is cut |
+| `rolls`, `pitches` | seconds it takes to swing from side to side, and from end to end |
+| `freeboard` | metres it settles before the sea comes over the side |
+| `jet`, `astride` | steered only by what it pushes out behind; ridden like a motorbike |
+| `motors` | m/s under its little engine, for one that sails: then `"rigging"` has models for its `sails` and for them `furled` (and a `mast`) |
+
+`"pose"` is how whoever has the helm holds themselves (`"ride"`, `"helm"`, or `"drive"` with `model.seats`), and `"eyes": [x, y, z]` where they see from. With `"submarine": {"depth": m, "crush": m, "air": seconds, "hatch": [x, y, z], "lamps": [[x, y, z], ...]}` it also goes under.
+
 ## Write a mission
 
 A mission is a JSON file too, and so are the people in it, the shops one can buy and the rooms one can walk into. [docs/missions.md](docs/missions.md) has every field, with examples.
