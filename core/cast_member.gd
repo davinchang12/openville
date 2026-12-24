@@ -126,6 +126,7 @@ func walk_to(at: Vector3, hurry := false) -> void:
 	_leave_seat()
 	_put_gun_away()
 	order = "walk"
+	_body.feeling = ""
 	_goal = at
 	_pace = JOG if hurry else WALK
 	_line.clear()
@@ -133,6 +134,7 @@ func walk_to(at: Vector3, hurry := false) -> void:
 
 func follow(who: Node3D) -> void:
 	order = "follow"
+	_body.feeling = ""
 	_leader = who
 	_line.clear()
 
@@ -155,6 +157,7 @@ func fight(whom: Node3D) -> void:
 		return
 	_leave_seat()
 	order = "fight"
+	_body.feeling = "angry"
 	_target = whom
 	_line.clear()
 	_draw_on(whom)
@@ -207,6 +210,7 @@ func run_from(what: Vector3) -> void:
 	_leave_seat()
 	_put_gun_away()
 	order = "run"
+	_body.feeling = "afraid"
 	var away := global_position - what
 	away.y = 0.0
 	_goal = global_position + (away.normalized() if away.length() > 0.1 else Vector3.FORWARD) * 70.0
@@ -316,6 +320,7 @@ func _process(delta: float) -> void:
 
 func _rest() -> void:
 	if _body and state == "stand":
+		_body.feeling = ""
 		_body.set_pose(idle_pose if _body.has_pose(idle_pose) else "stand")
 
 

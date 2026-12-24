@@ -10,6 +10,7 @@ shader_type spatial;
 #include "res://core/lamps.gdshaderinc"
 
 global uniform float city_night;
+#include "res://core/after_dark.gdshaderinc"
 
 uniform vec4 skin_color : source_color = vec4(0.6, 0.4, 0.3, 1.0);
 uniform vec4 top_color : source_color = vec4(0.2, 0.3, 0.6, 1.0);
@@ -21,6 +22,16 @@ uniform vec4 cloth_color : source_color = vec4(0.3, 0.2, 0.4, 1.0);
 // medic's scrubs, 6 a firefighter's coat, 7 a shirt with big leaves on it, 8 two colors),
 // y: beard, z: how full the lips are drawn, w: hair clipped short at the sides and neck.
 uniform vec4 looks = vec4(0.0);
+// Whose face it is, each from -1 to 1: x how broad the jaw is, y how big the nose, z how big
+// the eyes; w how old they are, from 0 to 1.
+uniform vec4 features = vec4(0.0);
+// What the face shows: x the corners of the mouth (up is positive), y the inner ends of the
+// brows (up), z the lids (wider), w how far the mouth is open.
+uniform vec4 mood = vec4(0.0);
+// x, y: where they look, from -1 to 1 (to their left, up), z: they speak (under 1: by turns
+// with somebody else), w: the eyes are shut.
+uniform vec4 eyes = vec4(0.0);
+uniform float hairline = 1.0; // 0: there is no hair for the forehead to go over into
 
 #ifdef DRESSED
 // What only somebody dressed piece by piece needs (core/clothes.gd: you).
@@ -44,8 +55,26 @@ const float CLOTH = 7.0;
 const float FRAME = 9.0;
 
 varying vec3 world;
+varying flat vec2 alive; // how far the eyes are shut and the mouth is open, just now
 
 void vertex() {
+	if (floor(UV2.y) == FACE) {
+		// A blink every few seconds and a mouth that goes with the talking need nobody's
+		// script: everyone has their own time for it.
+		float own = fract(dot(features, vec4(3.17, 5.31, 7.13, 11.7)) + dot(hair_color.rgb, vec3(31.0)));
+		float blink = 1.0 - smoothstep(0.3, 1.0, abs(fract(TIME * (0.2 + 0.09 * own) + own * 7.0) - 0.5) / 0.028);
+		float turn = eyes.z > 0.8 ? 1.0 : smoothstep(-0.1, 0.1, sin(TIME * 0.9 + own * 40.0));
+		float word = (0.5 + 0.5 * sin(TIME * 19.0 + own * 9.0)) * (0.35 + 0.65 * abs(sin(TIME * 5.3 + own * 5.0)));
+		alive = vec2(max(blink, eyes.w), max(mood.w, step(0.1, eyes.z) * turn * word));
+		// Along the normals, so it goes with the head however that is held.
+		vec3 p = vec3(abs(UV.x), UV.y, UV2.x);
+		float jaw = smoothstep(1.605, 1.565, p.y) * smoothstep(1.522, 1.535, p.y) * smoothstep(0.015, 0.045, p.x) * smoothstep(0.02, -0.02, p.z);
+		float cheek = exp(-pow(length(vec2(p.x - 0.050, p.y - 1.606)) / 0.020, 2.0)) * step(p.z, -0.02);
+		float nose = smoothstep(0.022, 0.014, p.x) * smoothstep(1.585, 1.600, p.y) * smoothstep(1.660, 1.625, p.y) * step(p.z, -0.05);
+		VERTEX += NORMAL * (0.0042 * features.x * jaw + (0.0018 * features.z + 0.0012 * max(mood.x, 0.0) - 0.0026 * features.w) * cheek + 0.0028 * features.y * nose);
+	} else {
+		alive = vec2(0.0);
+	}
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
@@ -61,6 +90,98 @@ float oval(vec2 p, vec2 middle, vec2 size) {
 float block(vec2 p, vec2 middle, vec2 size) {
 	vec2 d = abs(p - middle) - size;
 	return max(d.x, d.y);
+}
+
+// A soft line from `a` to `b`: 1 on it, 0 from `wide` on.
+float fold(vec2 p, vec2 a, vec2 b, float wide) {
+	vec2 along = b - a;
+	float far = length(p - a - along * clamp(dot(p - a, along) / dot(along, along), 0.0, 1.0));
+	return 1.0 - smoothstep(0.0, wide, far);
+}
+
+float uneven(float x) {
+	float at = floor(x);
+	float on = fract(x);
+	return mix(fract(sin(at * 12.99) * 4375.85), fract(sin((at + 1.0) * 12.99) * 4375.85), on * on * (3.0 - 2.0 * on));
+}
+
+vec3 with_face(vec3 color, vec3 p, float pixel) {
+	vec2 front = vec2(abs(p.x), p.y);
+	vec3 skin = skin_color.rgb;
+	float woman = step(0.5, looks.z);
+	float age = features.w;
+	float shut = alive.x;
+	float open = alive.y;
+	// Warmer over the cheeks and on the tip of the nose.
+	float warm = exp(-pow(length(front - vec2(0.045, 1.610)) / 0.019, 2.0)) + 0.6 * exp(-pow(length(front - vec2(0.0, 1.607)) / 0.011, 2.0));
+	color = mix(color, color * vec3(1.05, 0.86, 0.82), 0.5 * warm);
+	// A beard, thinner towards its edge.
+	float ragged = 0.004 * uneven(atan(p.x, -p.z) * 60.0);
+	float jaw = smoothstep(1.612, 1.578, p.y + 0.35 * max(0.0, front.x - 0.030) + ragged) + smoothstep(0.0055, 0.001, abs(p.y - 1.5925 - 6.0 * pow(front.x - 0.008, 2.0))) * smoothstep(0.029, 0.023, front.x);
+	color = mix(color, hair_color.rgb * 1.1, clamp(jaw, 0.0, 1.0) * looks.y * smoothstep(1.522, 1.545, p.y));
+
+	// The mouth: a line, a lip over it with a dip in the middle, a fuller one under it, and
+	// what is seen between them when it opens.
+	float width = 0.0225 * (1.0 + 0.13 * max(mood.x, 0.0) - 0.16 * open);
+	float u = front.x / width;
+	float thick = max(0.0, 1.0 - u * u);
+	float parted = 0.0095 * open * thick;
+	float line = 1.5785 + 0.0042 * mood.x * (u * u - 0.25) + 0.25 * parted;
+	float full = 0.6 + 0.4 * looks.z;
+	float upper = p.y - line - 0.0056 * full * sqrt(thick) * (1.0 - 0.28 * exp(-pow(u / 0.18, 2.0)));
+	float lower = line - parted - 0.0072 * full * sqrt(thick) - p.y;
+	float lips = inside(max(upper, lower), pixel) * step(u, 1.0);
+	vec3 lip = skin * mix(vec3(0.84, 0.60, 0.57), vec3(0.92, 0.50, 0.50), woman);
+	color = mix(color, lip * (p.y > line ? 0.84 : 1.0 + 0.16 * exp(-pow((p.y - line + parted + 0.0040) / 0.0016, 2.0))), lips * (0.5 + 0.5 * looks.z));
+	float gap = inside(max(p.y - line, line - parted - p.y), pixel) * step(u, 1.0) * step(0.02, open);
+	color = mix(color, to_screen(p.y > line - 0.0030 ? vec3(0.42, 0.37, 0.31) : vec3(0.022, 0.006, 0.005)), gap);
+	color *= 1.0 - 0.55 * inside(abs(p.y - line) - 0.0006, pixel) * (1.0 - smoothstep(0.95, 1.08, u));
+	color *= 1.0 - 0.13 * exp(-pow(length((front - vec2(0.0, 1.5640 - parted)) / vec2(0.015, 0.0035)), 2.0));
+
+	// Under the nose, and where its wings go over into the cheek.
+	color *= 1.0 - 0.62 * inside(oval(front, vec2(0.0074, 1.5985), vec2(0.0040, 0.0019)), max(pixel, 0.0012));
+	color *= 1.0 - 0.22 * fold(front, vec2(0.0172, 1.6095), vec2(0.0162, 1.5985), 0.0030);
+	float lined = 0.30 * smoothstep(0.25, 1.0, age);
+	color *= 1.0 - (0.05 + lined + 0.14 * max(mood.x, 0.0)) * fold(front, vec2(0.0195, 1.6040), vec2(0.0325, 1.5830), 0.0042);
+	color *= 1.0 - lined * 0.8 * (fold(front, vec2(0.0210, 1.6300), vec2(0.0400, 1.6310), 0.0030) + fold(front, vec2(0.0500, 1.6430), vec2(0.0580, 1.6470), 0.0020) + fold(front, vec2(0.0500, 1.6400), vec2(0.0580, 1.6370), 0.0020));
+	// The forehead: lines across it with the years or a fright, upright ones between the brows
+	// of whoever is angry.
+	float wrinkled = max(lined, 0.16 * max(mood.y, 0.0)) * smoothstep(0.042, 0.026, front.x);
+	color *= 1.0 - wrinkled * (1.0 - smoothstep(0.0, 0.0016, abs(abs(p.y - 1.6890 + 3.0 * p.x * p.x) - 0.0050)));
+	color *= 1.0 - 0.34 * max(-mood.y, 0.0) * fold(front, vec2(0.0052, 1.6600), vec2(0.0062, 1.6720), 0.0020);
+
+	// An eye, in the shade of its socket: from here x is 0 in its middle and grows outwards.
+	color *= 1.0 - 0.26 * exp(-pow(length((front - vec2(0.0290, 1.6500)) / vec2(0.0200, 0.0100)), 2.0));
+	float size = 1.0 + 0.09 * features.z;
+	vec2 e = (front - vec2(0.0315, 1.6432)) / size;
+	float across = e.x / 0.0142;
+	float y = e.y - 0.0009 * across;
+	float arch = max(0.0, 1.0 - across * across);
+	float under = -0.0044 * arch;
+	float lid = mix(0.0068 * (1.0 + 0.30 * mood.z) * pow(arch, 0.7), under, shut);
+	float fine = pixel / size;
+	float seen = inside(max(y - lid, under - y), fine) * step(abs(across), 1.0) * (1.0 - step(0.97, shut));
+	if (seen > 0.0) {
+		vec2 iris = vec2(e.x + eyes.x * 0.0046 * sign(p.x), e.y - 0.0009 - 0.0022 * eyes.y);
+		float from = length(iris);
+		vec3 own = mix(vec3(0.045, 0.022, 0.012), vec3(0.135, 0.070, 0.030), clamp(0.5 + 0.5 * features.y, 0.0, 1.0));
+		vec3 ball = mix(vec3(0.44, 0.40, 0.36), own * mix(1.3, 0.35, smoothstep(0.0040, 0.0062, from)), inside(from - 0.0062, fine));
+		ball = mix(ball, vec3(0.006), inside(from - 0.0027, fine));
+		ball *= mix(0.55, 1.0, smoothstep(0.0, 0.0034, lid - y));
+		ball = mix(ball, vec3(0.95), inside(length(vec2(iris.x * sign(p.x) + 0.0021, iris.y - 0.0021)) - 0.0012, fine));
+		color = mix(color, to_screen(ball), seen);
+	}
+	float lash = inside(abs(y - lid) - mix(0.0007, 0.0012, woman), fine) * (1.0 - smoothstep(0.98, 1.10, abs(across)));
+	color = mix(color, to_screen(vec3(0.010, 0.006, 0.005)), 0.85 * lash);
+	color *= 1.0 - 0.30 * (1.0 - smoothstep(0.0, 0.0014, abs(y - lid - 0.0036 * (1.0 - 0.7 * shut)))) * smoothstep(1.05, 0.7, abs(across));
+	color *= 1.0 - 0.16 * (1.0 - smoothstep(0.0, 0.0012, abs(y - under))) * smoothstep(1.0, 0.8, abs(across));
+
+	// A brow, thickest near the nose.
+	float b = (front.x - 0.0315) / 0.0185;
+	float over = 1.6638 + 0.0022 * (1.0 - b * b) - 0.0008 * b + 0.0042 * mood.y * (0.35 - 0.65 * b) + 0.0018 * max(mood.z, 0.0);
+	float heavy = mix(0.0029, 0.0019, woman) * (1.0 + 0.18 * features.x) * (1.0 - 0.55 * smoothstep(-0.2, 1.0, b)) * smoothstep(-1.25, -0.75, b);
+	float brow = inside(abs(p.y - over) - heavy, max(pixel, 0.0013)) * smoothstep(1.04, 0.92, abs(b));
+	return mix(color, hair_color.rgb, 0.86 * brow);
 }
 
 #ifdef DRESSED
@@ -127,31 +248,23 @@ void fragment() {
 	}
 #endif
 	if (part == SKIN && front.x > 0.14 && p.y < 0.790) {
-		// Between the fingers.
-		float across = p.z + 0.024 - (p.y - 0.748) * 0.2;
-		color *= 1.0 - 0.35 * inside(abs(fract(across / 0.0165 + 0.5) - 0.5) * 0.0165 - 0.0009, pixel) * step(abs(across), 0.025);
+		// Between the fingers, for when they are too far off to be drawn one by one.
+		float across = (p.z + 0.018) / mix(1.0, 0.86, clamp((0.802 - p.y) / 0.085, 0.0, 1.0)) + 0.016;
+		color *= 1.0 - 0.35 * inside(abs(fract(across / 0.0187 + 0.5) - 0.5) * 0.0187 - 0.0010, pixel) * step(abs(across - 0.0187), 0.022);
+	} else if (part == SKIN && p.y > 1.55) {
+		// The hollow of an ear, and the rim round it.
+		vec2 ear = vec2(p.z - 0.012, p.y - 1.636);
+		color *= 1.0 - 0.34 * smoothstep(1.0, 0.55, length(ear / vec2(0.0085, 0.0170))) - 0.16 * (1.0 - smoothstep(0.0, 0.0018, abs(oval(ear, vec2(0.0), vec2(0.0115, 0.0215)))));
 	} else if (part == FACE) {
 		// Sideburns and the back of the neck, where the hair is too short to stand out.
 		float edge = min(p.z + 0.030 - 0.55 * max(0.0, p.y - 1.672) - 0.35 * max(0.0, 1.650 - p.y), 0.55 * (p.y - 1.618 + 0.66 * max(0.0, p.z)));
 		color = mix(color, hair_color.rgb * 1.15, looks.w * 0.88 * smoothstep(-0.004, 0.010, edge));
 		if (ahead && p.y > 1.5) {
-			color = mix(color, color * vec3(1.04, 0.88, 0.85), 0.4 * exp(-pow(length(front - vec2(0.043, 1.612)) / 0.018, 2.0)));
-			float jaw = smoothstep(1.612, 1.580, p.y + 0.35 * max(0.0, front.x - 0.030)) + smoothstep(0.004, 0.0, abs(p.y - 1.5935)) * step(front.x, 0.026);
-			color = mix(color, hair_color.rgb, clamp(jaw, 0.0, 1.0) * looks.y * smoothstep(1.522, 1.545, p.y));
-			vec2 mouth = vec2(front.x, p.y - 4.0 * p.x * p.x);
-			float lips = inside(oval(mouth, vec2(0.0, 1.5785), vec2(0.0245, 0.0070)), pixel);
-			color = mix(color, skin_color.rgb * vec3(0.86, 0.56, 0.54), lips * (0.55 + 0.45 * looks.z));
-			color *= 1.0 - 0.45 * inside(block(mouth, vec2(0.0, 1.5785), vec2(0.021, 0.0008)), pixel);
-			// (A socket's shade, then the eye in it, then the lid over that.)
-			color *= 1.0 - 0.22 * exp(-pow(length((front - vec2(0.030, 1.646)) / vec2(0.021, 0.013)), 2.0));
-			vec2 eye = vec2(0.0305, 1.6430);
-			float open = inside(oval(front, eye, vec2(0.0135, 0.0062)), pixel);
-			vec3 ball = mix(vec3(0.62, 0.60, 0.57), vec3(0.055, 0.032, 0.02), inside(oval(front, eye + vec2(-0.0005, 0.0006), vec2(0.0058)), pixel));
-			color = mix(color, ball, open);
-			color = mix(color, vec3(0.03, 0.02, 0.018), 0.8 * inside(abs(oval(front, eye - vec2(0.0, 0.0008), vec2(0.0145, 0.0078))) - 0.0008, pixel) * step(eye.y + 0.001, p.y));
-			float brow = inside(abs(p.y - (1.6625 - 14.0 * pow(front.x - 0.034, 2.0))) - 0.0026, pixel) * inside(abs(front.x - 0.032) - 0.0175, pixel);
-			color = mix(color, hair_color.rgb, 0.85 * brow);
+			color = with_face(color, p, pixel);
 		}
+		// Nobody's hair begins at a line: it thins out over the last of the skin.
+		float ends = 1.6580 - 0.62 * p.z - p.y + 0.007 * uneven(atan(p.x, -p.z) * 34.0) + 0.004 * uneven(atan(p.x, -p.z) * 90.0);
+		color = mix(color, hair_color.rgb, hairline * 0.9 * smoothstep(0.013, 0.004, ends));
 	} else if (part == TOP || part == BOTTOM) {
 		rough = 0.95;
 		color = part == TOP ? top_color.rgb : bottom_color.rgb;
@@ -274,8 +387,10 @@ void fragment() {
 			}
 		}
 	} else if (part == HAIR) {
-		float strand = sin(atan(p.x, p.z) * 46.0 + p.y * 30.0) * 0.5 + sin(atan(p.x, p.z) * 27.0 - p.y * 55.0) * 0.5;
-		color = hair_color.rgb * (1.0 + 0.28 * strand);
+		// In strands of all widths, that are not to be told apart from further off.
+		float round_it = atan(p.x, p.z) + 0.10 * sin(p.y * 60.0);
+		float strand = 0.55 * uneven(round_it * 17.0) + 0.45 * uneven(round_it * 61.0 + p.y * 9.0) - 0.5;
+		color = hair_color.rgb * (1.0 + 0.55 * strand * clamp(1.4 - pixel / 0.006, 0.0, 1.0));
 		rough = 0.55;
 	} else if (part == SHOE) {
 		color = shoe_color.rgb;
@@ -319,14 +434,18 @@ void fragment() {
 #endif
 	color *= mix(0.35, 1.0, shade);
 	ALBEDO = color;
-#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
-	// (Where no lamp is a light, those who walk under one are lit by the map of them, most
-	// from above.)
 	if (city_night > 0.02) {
-		float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y * 0.5 + 0.5;
-		EMISSION = to_screen(to_light(color) * (lamps_at(world) * (0.55 + 0.9 * up) + vec3(0.03, 0.035, 0.06)) * city_night);
-	}
+		// (Where no lamp is a light, those who walk under one are lit by the map of them, most
+		// from above.)
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+		vec3 lit = lamps_at(world) + yard_lamps_at(world);
+#else
+		vec3 lit = yard_lamps_at(world);
 #endif
+		float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y * 0.5 + 0.5;
+		vec3 own = to_light(color);
+		EMISSION = to_screen((own * lit * (0.55 + 0.9 * up) + moonlit(own, lit, up, NORMAL, VIEW)) * city_night);
+	}
 	ROUGHNESS = rough;
 	SPECULAR = 0.35;
 }

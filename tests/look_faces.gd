@@ -142,7 +142,7 @@ func _hands() -> void:
 	car.global_position = _middle + Vector3(0, 0, -6)
 	if car.has_method("sit"):
 		car.sit(0, {"shirt": "white", "pants": "denim", "skin": "skin_tan"}, 1.0)
-		var seat: Vector3 = car.to_global(car.seats[0] if car.get("seats") else Vector3(0.4, 1.0, 0))
+		var seat: Vector3 = car.to_global(Vector3(car.seats[0][0], car.seats[0][1], car.seats[0][2]))
 		var out := car.global_basis.x * signf(car.to_local(seat).x)
 		await _look._shot("hands_wheel", seat + out * 1.5 + car.global_basis.z * -1.0 + Vector3(0, 0.75, 0), seat + Vector3(0, 0.42, 0) - car.global_basis.z * 0.25, 45)
 	car.free()

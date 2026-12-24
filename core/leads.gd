@@ -761,7 +761,7 @@ func _on_spoken_to(id: String) -> void:
 	_spoke[id] = _clock
 	var here: Dictionary = _at.get(id, {})
 	var entry: Variant = here.get("entry")
-	GameState.say(name_of(id), Content.words(entry["says"]) if entry and entry.has("says") else Content.words(Content.people[id]["hello"]))
+	GameState.say(name_of(id), Content.words(entry["says"]) if entry and entry.has("says") else Content.words(Content.people[id]["hello"]), body_of(id))
 	GameState.notify(Content.t("lead_ask_again", [name_of(id)]))
 
 

@@ -153,6 +153,9 @@ const ROLES := {
 	},
 }
 
+## What is in their face while they are at it (core/humanoid.gd, MOODS).
+const FEELS := {"flee": "afraid", "call": "afraid", "fight": "angry", "chase": "angry"}
+
 const SLEEP_DISTANCE := 90.0  # Beyond this, people pause and hide (a cheap level of detail).
 const CROSS_CHANCE := 0.45
 
@@ -514,6 +517,7 @@ func go(next: String) -> bool:
 	elif gun:
 		_mind_the_gun(next)
 	state = next
+	_body.feeling = FEELS.get(next, "")
 	return true
 
 
@@ -1017,7 +1021,7 @@ func _phone_it_in() -> void:
 	elif (not is_crossing() or _wait_axis != "") and go("call"):
 		_state_time = CALL_SECONDS
 		if _flat(_wanted.player_position(), global_position) < CALL_HEARD:
-			GameState.say(Content.t("bystander"), Content.t("call_" + Crimes.TABLE[reports[-1]["kind"]]["words"]))
+			GameState.say(Content.t("bystander"), Content.t("call_" + Crimes.TABLE[reports[-1]["kind"]]["words"]), self)
 
 
 func _threatened() -> bool:

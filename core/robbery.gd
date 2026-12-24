@@ -115,11 +115,11 @@ func begin() -> bool:
 	var shop: String = c["shop"]
 	var clerk := _clerk_of(shop)
 	if world.systems.has("businesses") and world.systems["businesses"].owns_shop(shop):
-		GameState.say(Content.t("clerk"), Content.t("rob_yours"))
+		GameState.say(Content.t("clerk"), Content.t("rob_yours"), clerk)
 		return false
 	var holds := in_till(shop)
 	if holds == 0:
-		GameState.say(Content.t("clerk"), Content.t("rob_empty"))
+		GameState.say(Content.t("clerk"), Content.t("rob_empty"), clerk)
 		clerk.go("stand")
 		clerk.flee(world.player.global_position)
 		return false
@@ -130,7 +130,7 @@ func begin() -> bool:
 	clerk._body.set_pose("hands_up")
 	clerk.set_process(false)  # (their hands are ours: `_process`)
 	now = {"shop": shop, "till": c["counter"], "clerk": clerk, "nature": nature_of(shop), "time": 0.0, "given": 0, "holds": holds, "told": false}
-	GameState.say(Content.t("clerk"), Content.t("rob_" + now["nature"]))
+	GameState.say(Content.t("clerk"), Content.t("rob_" + now["nature"]), clerk)
 	return true
 
 
@@ -151,7 +151,7 @@ func _process(delta: float) -> void:
 		now["told"] = true
 		world.wanted.alarmed("robbery", you.global_position)
 	elif now["nature"] == "hits" and now["time"] > DRAWS_AFTER:
-		GameState.say(Content.t("clerk"), Content.t("rob_hit"))
+		GameState.say(Content.t("clerk"), Content.t("rob_hit"), clerk)
 		_gun = Gunman.new(clerk, REVOLVER, AIMS)
 		_gun.runs = false
 		_gun.foe = you

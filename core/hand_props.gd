@@ -15,6 +15,10 @@ const KINDS := ["rod", "cup", "bag", "loot", "case", "guitar", "hose", "tool", "
 const BOTH_HANDS := ["rod", "cup", "guitar", "hose", "popcorn"]
 ## Hung on another bone than the right forearm.
 const BONE := {"guitar": "spine", "towel": "hips"}
+## How far a hand is closed round one, and how far in from the middle of the hand its middle
+## is, for what is thicker than a handle (m).
+const CLOSES := {"rod": 0.85, "cup": 0.5, "bag": 0.95, "loot": 0.8, "case": 0.95, "guitar": 0.35, "hose": 0.55, "tool": 0.95, "glass": 0.5, "plate": 0.3, "book": 0.3, "popcorn": 0.3, "bar": 0.95, "comb": 0.8}
+const THICK := {"cup": 0.046, "glass": 0.044, "hose": 0.045, "popcorn": 0.03, "plate": 0.0, "book": 0.0}
 const VISIBLE_UP_TO := 60.0
 const HAND := "Prop"
 
@@ -32,6 +36,8 @@ static func give(body: Node3D, what: String) -> void:
 	body.set_meta(&"prop", what)
 	var hand := pelvis.get_node_or_null(HAND)
 	body.carrying = what in BOTH_HANDS
+	body.grip(1, CLOSES.get(what, 0.0))
+	body.grip(0, CLOSES[what] if what in BOTH_HANDS else 0.0)
 	if what == "":
 		if hand:
 			hand.visible = false
@@ -52,7 +58,7 @@ static func give(body: Node3D, what: String) -> void:
 static func mesh_of(what: String) -> Mesh:
 	if not _meshes.has(what):
 		var batch := MeshBatcher.new()
-		var palm := Vector3.ZERO if BONE.has(what) else Vector3(0, -Motion.PALM, 0)
+		var palm := Vector3.ZERO if BONE.has(what) else Motion.grasp(1, THICK.get(what, Motion.GRASP))
 		var put := func(shape: Array, at: Transform3D, color: String) -> void:
 			batch.put(shape, at.translated(palm), Color(color), "paint")
 		match what:

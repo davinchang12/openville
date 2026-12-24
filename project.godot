@@ -74,3 +74,11 @@ sea_now={
 "type": "vec2",
 "value": Vector2(0, 0)
 }
+yard_light={
+"type": "sampler2D",
+"value": ""
+}
+yard_area={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}

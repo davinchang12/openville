@@ -49,6 +49,10 @@ const LAMP_REACH := 13.0
 const LAMP_LIGHT := Color(1.0, 0.66, 0.36)
 ## The map of what is lit at night: m to a texel.
 const LIT_TEXEL := 2.0
+## Those far-out yards that have lamps of their own: who and what stands in one is lit by them
+## when it is no further than this from the camera (m), looked up every so often (s).
+const YARD_NEAR := 250.0
+const YARD_EVERY := 0.5
 
 ## High: Forward+/Mobile renderer with normal maps and reflections.
 ## Low: Compatibility renderer (phones, browser), no normal maps.
@@ -74,10 +78,17 @@ var _lamp_spots: Array[Vector2] = []
 var _glows: Array[Array] = []  # [where, what color, how far] of what else lights the ground
 var _lit_map: Image
 var _lit_drawn := 0
+var _yards: Array[Array] = []  # [the map of what its lamps light, where it lies]
+var _yard := -1
 
 
 func _ready() -> void:
 	high_quality = detect_high_quality()
+	var timer := Timer.new()
+	timer.wait_time = YARD_EVERY
+	timer.autostart = true
+	timer.timeout.connect(_light_yard)
+	add_child(timer)
 
 
 static func detect_high_quality() -> bool:
@@ -126,7 +137,9 @@ func built_lit_by(lamps: Array[Array], stands: float) -> ShaderMaterial:
 	var across := Vector2i((area.size / LIT_TEXEL).ceil())
 	area.size = Vector2(across) * LIT_TEXEL
 	var m: ShaderMaterial = built_material().duplicate()
-	_lay_map(m, ImageTexture.create_from_image(_map_of(lamps, area.position, across)), area)
+	var map := ImageTexture.create_from_image(_map_of(lamps, area.position, across))
+	_yards.append([map, area])
+	_lay_map(m, map, area)
 	m.set_shader_parameter("stands", stands)
 	m.set_shader_parameter("lamps_near", 1.0)  # (none of these is a light)
 	return m
@@ -301,6 +314,9 @@ func set_streets(city: Rect2, pitch: float, width: float) -> void:
 	_lamp_spots.clear()
 	_glows.clear()
 	_lit_drawn = 0
+	_yards.clear()
+	_yard = -1
+	RenderingServer.global_shader_parameter_set("yard_area", Vector4.ZERO)
 	_lit_map = Image.create(across.x, across.y, false, Image.FORMAT_RGB8)
 	_textures["lamps"] = ImageTexture.create_from_image(_lit_map)
 	for m in _lit:
@@ -376,7 +392,34 @@ func light_by_lamps(m: ShaderMaterial) -> void:
 
 static func _lay_map(m: ShaderMaterial, map: Texture2D, area: Rect2) -> void:
 	m.set_shader_parameter("lamp_light", map)
-	m.set_shader_parameter("lamp_area", Vector4(area.position.x, area.position.y, 1.0 / area.size.x, 1.0 / area.size.y))
+	m.set_shader_parameter("lamp_area", _lies(area))
+
+
+static func _lies(area: Rect2) -> Vector4:
+	return Vector4(area.position.x, area.position.y, 1.0 / area.size.x, 1.0 / area.size.y)
+
+
+## Hands people and vehicles the lamps of the yard the camera is in or nearest to
+## (core/after_dark.gdshaderinc).
+func _light_yard() -> void:
+	var camera := get_viewport().get_camera_3d()
+	if night <= 0.02 or _yards.is_empty() or camera == null:
+		return
+	var here := Vector2(camera.global_position.x, camera.global_position.z)
+	var nearest := -1
+	var least := YARD_NEAR
+	for k in _yards.size():
+		var area: Rect2 = _yards[k][1]
+		var off := here.distance_to(here.clamp(area.position, area.end))
+		if off < least:
+			least = off
+			nearest = k
+	if nearest == _yard:
+		return
+	_yard = nearest
+	if nearest >= 0:
+		RenderingServer.global_shader_parameter_set("yard_light", _yards[nearest][0].get_rid())
+	RenderingServer.global_shader_parameter_set("yard_area", _lies(_yards[nearest][1]) if nearest >= 0 else Vector4.ZERO)
 
 
 # --- Night and rain --------------------------------------------------------------------------

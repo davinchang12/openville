@@ -11,6 +11,7 @@ shader_type spatial;
 
 global uniform float city_night;
 global uniform float city_wet;
+#include "res://core/after_dark.gdshaderinc"
 
 uniform sampler2D finishes : filter_nearest, repeat_disable;  // r: clear coat (1), glass (0.5) or a lamp (0.25), g: roughness, b: metallic
 uniform sampler2D glows : filter_nearest, repeat_disable;  // what a lamp shines with, sRGB
@@ -60,10 +61,10 @@ void fragment() {
 	float lamps = 1.0;
 #endif
 	if (city_night > 0.02) {
-		vec3 lit = lamps_at(world) * city_night * lamps;
+		vec3 lit = (lamps_at(world) * lamps + yard_lamps_at(world)) * city_night;
 		// (From above: a roof catches it, a sill hardly.)
 		float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y * 0.5 + 0.5;
-		shine += lit * (color * (0.5 + 0.9 * up) + (coat || glass ? 0.05 + 0.4 * edge : 0.0) * up);
+		shine += lit * (color * (0.5 + 0.9 * up) + (coat || glass ? 0.05 + 0.4 * edge : 0.0) * up) + moonlit(color, lit, up, NORMAL, VIEW) * city_night;
 	}
 	ALBEDO = to_screen(color);
 	METALLIC = finish.b;
