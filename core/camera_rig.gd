@@ -1,7 +1,7 @@
 extends Node3D
 ## The game's camera: it follows a target (the player or the vehicle being driven) in one of
 ## a few styles, and is never inside a wall: whatever lies between it and what it looks at
-## brings it closer.
+## brings it closer. So does a vehicle that stays in its way (core/camera_room.gd).
 ##
 ## "follow" is how the player likes to look: one key (`view`) goes from near to far and to
 ## their own eyes, and at the wheel on to a film of the drive. Whoever needs another style for
@@ -9,6 +9,7 @@ extends Node3D
 
 const Cockpit := preload("res://core/cockpit.gd")
 const Settings := preload("res://core/settings.gd")
+const CameraRoom := preload("res://core/camera_room.gd")
 const MOUSE_SENSITIVITY := 0.0035
 ## Where each style looks from: how far back, how far up and to the right of the target's
 ## feet the point is that it turns about (m), how wide it sees (degrees), and how closely it
@@ -39,6 +40,10 @@ const SHOTS := [
 	{"turn": 112.0, "down": 3.0, "back": 5.0, "fov": 55.0, "drift": 3.0},
 ]
 const SHOT_SECONDS := 7.0
+## Closer than the first (m), a vehicle at your back, it looks past your shoulder: your own
+## head would be all there is to see. So far aside (m).
+const TIGHT := 1.3
+const PAST_SHOULDER := 0.5
 
 var target: Node3D
 var far_distance := 350.0:
@@ -71,14 +76,17 @@ var _filming := 0.0  # seconds in "cinematic"
 var _faced := 0.0  # which way what is driven was turned the last time
 var _up := 0.0
 var _behind := false
+var _length := 5.0  # how far back it wants to be: vehicles and walls make it less
+var _room := CameraRoom.new()
+var _cut := true  # it is somewhere else from one picture to the next
 
 
 func _ready() -> void:
 	add_to_group("camera_rig")
 	_spring = SpringArm3D.new()
-	_spring.collision_mask = 1  # Only buildings/ground push the camera in, not people or cars.
+	_spring.collision_mask = 1  # (Buildings and ground. People never move it, vehicles by `_room`.)
 	_spring.margin = 0.2
-	_spring.spring_length = 5.0
+	_spring.spring_length = _length
 	add_child(_spring)
 	_camera = Camera3D.new()
 	_camera.fov = 70.0
@@ -90,6 +98,7 @@ func _ready() -> void:
 func snap_to_target() -> void:
 	if target:
 		global_position = target.global_position + Vector3.UP * 1.5
+		_cut = true
 
 
 ## Turns the camera (radians, at the player's own speed): the mouse, a finger or a pad's
@@ -200,6 +209,7 @@ func _process(delta: float) -> void:
 		fov = shot["fov"]
 		if _filming == 0.0 or fmod(_filming, SHOT_SECONDS) < delta:
 			soon = 1.0  # (a cut, not a swing)
+			_cut = true
 		_filming += delta
 	else:
 		_filming = 0.0
@@ -213,21 +223,28 @@ func _process(delta: float) -> void:
 		focus_point = (target.deck() if target.has_method("deck") else target.global_transform) * Cockpit.eyes(target, get_parent()._driving_side())
 	elif first:
 		focus_point += Vector3.FORWARD.rotated(Vector3.UP, turned) * EYES
-	_right = lerpf(_right, how["right"], soon)
+	_right = lerpf(_right, maxf(how["right"], PAST_SHOULDER * (1.0 - minf(_room.room / TIGHT, 1.0))), soon)
 	if _right > 0.01:
 		focus_point = _beside(focus_point, global_basis.x * _right)
 	if first:
 		focus_point.y = maxf(focus_point.y, min_height)
 	global_position = focus_point if first or behind != _behind else global_position.lerp(focus_point, minf(1.0, float(how["hold"]) * delta))
+	_cut = _cut or behind != _behind
 	_behind = behind
 	# Looking up swings the camera down behind the target: only as far as min_height.
 	var lowest := asin(clampf((global_position.y - min_height) / maxf(_spring.spring_length, 0.1), -1.0, 1.0))
 	_spring.rotation.x = tipped if first else minf(tipped, lowest)
-	_spring.spring_length = lerpf(_spring.spring_length, back, 1.0 if first else soon if shown != &"follow" else minf(1.0, 4.0 * delta))
+	_length = lerpf(_length, back, 1.0 if first else soon if shown != &"follow" else minf(1.0, 4.0 * delta))
 	_camera.fov = lerpf(_camera.fov, fov, soon)
 	# High up nothing is close, and what lies flat on the ground far below (a runway on the
 	# grass) is told from it only by a depth that does not begin at the camera's nose.
 	var aloft: bool = target.high_up() if target.has_method("high_up") else true if target.get("seen_from") else false
+	if first or aloft:
+		_room.forget()
+	else:
+		_room.update(target, global_position, global_position - global_basis.x * _right, _spring.global_basis.z, _length, delta, _cut)
+	_cut = false
+	_spring.spring_length = minf(_length, _room.room)
 	_camera.near = 0.5 if aloft and not first else 0.05
 
 
