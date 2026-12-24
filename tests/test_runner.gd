@@ -1848,7 +1848,7 @@ func _run() -> void:
 	# (You stand before one of them, so that it is not left to luck whether anyone is.)
 	var near_stood: Vector3 = player.global_position
 	var near_car: Node3D = _main.traffic.cars()[0]
-	player.global_position = near_car.global_position - near_car.global_basis.z * 7.0 + Vector3.UP * 0.1
+	player.global_position = near_car.global_position - near_car.global_basis.z * (6.0 + near_car.speed * 0.8) + Vector3.UP * 0.1
 	for i in 240:
 		await get_tree().physics_frame
 		var near_cars: Array[Node] = _main.traffic.cars() + highway.cars()
