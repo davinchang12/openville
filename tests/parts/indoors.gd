@@ -194,7 +194,8 @@ func _shut() -> void:
 	for turn: float in [PI, 0.0]:
 		_player.camera_rig.yaw = room.transform.basis.get_euler().y + turn
 		_player.camera_rig.snap_to_target()
-		await _t.frames(12)
+		for k in 6:
+			await _t.get_tree().process_frame
 		seen.append([_player.camera_rig._camera.far, _main.city.root_of(room.block).visible])
 	_player.camera_rig.style = &"follow"
 	_t.check(seen[0][0] < 30.0 and not seen[0][1], "with the street behind you only the room is drawn (%s)" % [seen[0]])
