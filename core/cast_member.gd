@@ -8,7 +8,6 @@ extends "res://core/person.gd"
 ## They have business of their own and mind nobody else's: they do not phone the police.
 
 const Places := preload("res://core/places.gd")
-const Gunman := preload("res://core/gunman.gd")
 
 ## Down, for good.
 signal fell
@@ -66,7 +65,7 @@ var _leader: Node3D
 var _target: Node3D
 var _seat: Node3D
 var _line: Array[Vector3] = []
-var _trail: Array[Vector3] = []
+var _footsteps: Array[Vector3] = []
 var _rethink := 0.0
 var _pace := WALK
 var _was_down := false
@@ -306,10 +305,10 @@ func _rest() -> void:
 ## Where whoever they follow has walked, so that they come round the same corners and in at
 ## the same doors.
 func _mind_the_trail(at: Vector3) -> void:
-	if _trail.is_empty() or _flat(_trail[-1], at) > 0.8:
-		_trail.append(at)
-		if _trail.size() > 60:
-			_trail.pop_front()
+	if _footsteps.is_empty() or _flat(_footsteps[-1], at) > 0.8:
+		_footsteps.append(at)
+		if _footsteps.size() > 60:
+			_footsteps.pop_front()
 
 
 func _sees(at: Vector3) -> bool:
@@ -328,7 +327,7 @@ func _keep_up(delta: float) -> void:
 		ride(car)
 		return
 	if car:
-		_trail.clear()
+		_footsteps.clear()
 	else:
 		_mind_the_trail(at)
 	if gap > KEEP.z and not _near_camera(SLEEP_DISTANCE * 0.5) or gap > KEEP.z * 3.0:
@@ -350,7 +349,7 @@ func _come_up_to(who: Node3D) -> void:
 	var y := _footing(back)
 	global_position = Vector3(back.x, y, back.z) if not is_nan(y) else who.global_position
 	_line.clear()
-	_trail.clear()
+	_footsteps.clear()
 
 
 func _go_for(delta: float) -> void:
@@ -422,16 +421,16 @@ func _go(to: Vector3, pace: float, delta: float, near: float) -> bool:
 func _way_to(to: Vector3) -> Array[Vector3]:
 	var world: Node = get_tree().get_first_node_in_group("world_root")
 	var line: Array[Vector3] = [to]
-	if order == "follow" and not _trail.is_empty() and _flat(to, global_position) < 40.0:
+	if order == "follow" and not _footsteps.is_empty() and _flat(to, global_position) < 40.0:
 		if _sees(to):
-			_trail.clear()
+			_footsteps.clear()
 			return line
 		# (From wherever on the trail they are nearest to.)
 		var near := 0
-		for k in _trail.size():
-			if _flat(_trail[k], global_position) <= _flat(_trail[near], global_position):
+		for k in _footsteps.size():
+			if _flat(_footsteps[k], global_position) <= _flat(_footsteps[near], global_position):
 				near = k
-		line = _trail.slice(near)
+		line = _footsteps.slice(near)
 		line.append(to)
 		return line
 	if _flat(to, global_position) < 22.0 or world == null or world.ways_on_foot == null:
