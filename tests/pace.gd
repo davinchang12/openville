@@ -14,7 +14,7 @@ extends Node
 ## What a player spends on the title before going in (s): the game gets things ready there.
 const ON_TITLE := 8.0
 ## name -> seconds of the game's own time
-const ROUTE := {"arriving": 6.0, "standing": 12.0, "walking": 15.0, "driving": 35.0, "leaving_town": 30.0, "chase": 30.0}
+const ROUTE := {"arriving": 6.0, "standing": 12.0, "walking": 15.0, "driving": 35.0, "leaving_town": 30.0, "chase": 30.0, "arrested": 6.0}
 ## A stretch ends early when it has taken this many times as long as it should.
 const PATIENCE := 2.0
 const CAR := "base.sedan"
@@ -30,10 +30,12 @@ var _line := PackedVector3Array()
 var _next := 0
 var _stuck := 0.0
 var _rescues := 0
+var _cars := 0  # taken in this stretch: a second one means the first was lost
 var _targets: Array[Vector3] = []
 var _target := 0
 var _wait := 0  # steps until it may look for the way again
 var _measuring := false
+var _each: Array[Each] = []  # (for the steps, and for the frame)
 var _yard: Array[Dictionary] = []
 var _share := 1.0  # of each stretch that is played
 
@@ -52,17 +54,97 @@ var _frames: Array[Array] = []
 var _hitches: Array[Array] = []
 
 
+## Calls every script's _process or _physics_process itself, before the engine would, and adds
+## up by script what it takes: who it is that takes the time, in a browser, where there is no
+## script debugger.
+class Each extends Node:
+	var in_steps := false
+	var all: Array[Node] = []
+	var took := {}  # script -> [µs, calls, the longest]
+	var again: Array[Node] = []
+
+	func _init(p_in_steps: bool) -> void:
+		in_steps = p_in_steps
+		process_priority = -(1 << 20)
+		process_physics_priority = -(1 << 20)
+
+	func _ready() -> void:  # (and no sooner: the engine has just turned both on)
+		set_process(not in_steps)
+		set_physics_process(in_steps)
+
+	func _enter_tree() -> void:
+		get_tree().node_added.connect(func(node: Node) -> void:
+			if node.get_script() and node.has_method("_physics_process" if in_steps else "_process") and node.get_script().resource_path.begins_with("res://core/"):
+				all.append(node))
+
+	func _process(delta: float) -> void:
+		_call_all(delta)
+
+	func _physics_process(delta: float) -> void:
+		_call_all(delta)
+
+	func _runs(node: Node) -> bool:
+		return node.is_physics_processing() if in_steps else node.is_processing()
+
+	func _let_run(node: Node, on: bool) -> void:
+		if in_steps:
+			node.set_physics_process(on)
+		else:
+			node.set_process(on)
+
+	func _call_all(delta: float) -> void:
+		again.clear()
+		for i in range(all.size() - 1, -1, -1):
+			var node: Variant = all[i]
+			if not is_instance_valid(node):
+				all.remove_at(i)
+		for node: Variant in all.duplicate():
+			if not is_instance_valid(node) or not node.is_inside_tree() or not _runs(node) or not node.can_process():
+				continue
+			var who: String = node.get_script().resource_path.get_file()
+			var from := Time.get_ticks_usec()
+			if in_steps:
+				node._physics_process(delta)
+			else:
+				node._process(delta)
+			var now := Time.get_ticks_usec() - from
+			var one: Array = took.get_or_add(who, [0, 0, 0])
+			one[0] += now
+			one[1] += 1
+			one[2] = maxi(one[2], now)
+			if is_instance_valid(node) and _runs(node):
+				_let_run(node, false)
+				again.append(node)
+
+	func give_back() -> void:
+		for node: Variant in again:
+			if is_instance_valid(node):
+				_let_run(node, true)
+		again.clear()
+
+	func say(stretch: String, frames: int) -> void:
+		var who := took.keys()
+		who.sort_custom(func(a: String, b: String) -> bool: return took[a][0] > took[b][0])
+		for name_: String in who.slice(0, 25):
+			var one: Array = took[name_]
+			print("EACH %s %s %-24s %6.2f ms a frame, %5.1f calls, longest %.1f ms" % [stretch, "steps" if in_steps else "frame", name_, one[0] / 1000.0 / frames, float(one[1]) / frames, one[2] / 1000.0])
+
+
 ## Comes last of all nodes, in the step and in the frame.
 class Last extends Node:
 	var pace: Node
 
 	func _physics_process(_delta: float) -> void:
 		var now := Time.get_ticks_usec()
+		if pace._each:
+			pace._each[0].give_back()
 		pace._took[0] += now - pace._step_from
 		pace._step_until = now
 
 	func _process(_delta: float) -> void:
 		var now := Time.get_ticks_usec()
+		if pace._each:
+			pace._each[1].give_back()
 		pace._took[2] += now - pace._process_from
 		pace._process_until = now
 
@@ -85,6 +167,10 @@ func _run() -> void:
 	seed(20261224)
 	if OS.has_feature("web"):
 		_share = float(JavaScriptBridge.eval("window.share || 1", true))
+	if OS.has_feature("web") and JavaScriptBridge.eval("window.each || 0", true):
+		_each = [Each.new(true), Each.new(false)]
+		for one in _each:
+			add_child(one)
 	var from := Time.get_ticks_msec()
 	_main = load("res://scenes/main.tscn").instantiate()
 	get_tree().root.add_child(_main)
@@ -116,11 +202,15 @@ func _play(stretch: String, seconds: float) -> void:
 	_target = 0
 	_line.clear()
 	_rescues = 0
+	_cars = 0
 	if not _on_foot and not _targets.is_empty():
 		_take_a_car()
 	var yard := _yardstick()
 	var profiled := EngineDebugger.is_active() and EngineDebugger.has_profiler("scripts")
 	print("PACE_BEGIN %s" % stretch)
+	if stretch == "arrested":
+		_main.wanted._set_stars(1)
+		_main.busted()
 	if profiled:
 		EngineDebugger.profiler_enable("scripts", true)
 	var page_from := _page_clock()
@@ -128,12 +218,17 @@ func _play(stretch: String, seconds: float) -> void:
 	_hitches.clear()
 	_began = 0
 	_measuring = true
+	for one in _each:
+		one.took.clear()
 	var from := Time.get_ticks_msec()
 	var way := 0.0
+	var still := 0  # steps
 	var was := _player.global_position
 	for i in int(seconds * 60.0):
 		await get_tree().physics_frame
-		way += minf(was.distance_to(_player.global_position), 3.0)
+		var went := minf(was.distance_to(_player.global_position), 3.0)
+		way += went
+		still += 1 if went < 0.01 else 0
 		was = _player.global_position
 		if Time.get_ticks_msec() - from > seconds * PATIENCE * 1000.0:
 			break
@@ -144,10 +239,42 @@ func _play(stretch: String, seconds: float) -> void:
 		Input.action_release(action)
 	print("PACE " + JSON.stringify({
 		"stretch": stretch, "page": [page_from, _page_clock()], "yardstick": (yard + _yardstick()) / 2.0,
-		"metres": roundi(way), "rescues": _rescues, "stars": _main.wanted.stars, "people": get_tree().get_node_count_in_group(&"npc"),
+		"metres": roundi(way), "still": roundi(still / 60.0), "rescues": _rescues, "taken": _cars, "stars": _main.wanted.stars, "people": get_tree().get_node_count_in_group(&"npc"),
 		"cars": get_tree().get_node_count_in_group(&"traffic") + get_tree().get_node_count_in_group(&"highway_traffic"), "nodes": get_tree().get_node_count(),
 		"draw_calls": RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
 		"frames": _frames, "hitches": _hitches}))
+	print("CENSUS %s %s" % [stretch, JSON.stringify(_census())])
+	for one in _each:
+		one.say(stretch, maxi(_frames.size(), 1))
+
+
+## Who and what is there: people by what they are and how far off, everything drawn by what
+## draws it, and what is still being built.
+func _census() -> Dictionary:
+	var out := {"people": {}, "drawn": {}, "others": {}}
+	var at := _player.global_position
+	for one: Node3D in get_tree().get_nodes_in_group(&"npc"):
+		var off := one.global_position.distance_to(at)
+		var what := "%s %s %s" % [one.get("role"), one.get("state"), "near" if off < 60.0 else ("mid" if off < 140.0 else "far")]
+		out["people"][what] = int(out["people"].get(what, 0)) + 1
+	for node: Node in get_tree().root.find_children("*", "", true, false):
+		var owner_script: Script = node.get_script()
+		var parent_script: Script = node.get_parent().get_script() if node.get_parent() else null
+		var what := owner_script.resource_path.get_file() if owner_script else node.get_class()
+		if node is VisualInstance3D:
+			what += " of " + (parent_script.resource_path.get_file() if parent_script else node.get_parent().get_class())
+			out["drawn"][what] = int(out["drawn"].get(what, 0)) + 1
+		else:
+			out["others"][what] = int(out["others"].get(what, 0)) + 1
+	for kind: String in ["drawn", "others"]:
+		for what: String in out[kind].keys():
+			if out[kind][what] < 15:
+				out[kind].erase(what)
+	var city: Node3D = _main.city
+	if city.has_method("wanting"):
+		out["city"] = {"built": city.built_count(), "left": city._wanted.size(), "solid left": city._solid_wanted.size(), "far left": city._far_left.size(), "ease": city._ease, "longest": city.longest_step}
+		city.longest_step = 0
+	return out
 
 
 ## A fixed piece of script (ms), so that two machines, or one on two days, can be compared:
@@ -311,6 +438,7 @@ func _take_a_car() -> void:
 	var line: PackedVector3Array = _main.lanes.lines[lane]
 	var car: Node3D = _main.spawn_taken_vehicle(CAR, line[0].lerp(line[1], 0.5) + Vector3.UP * 0.3, _yaw(line[0], line[1]))
 	_player.enter_vehicle(car)
+	_cars += 1
 	_line.clear()
 	_next = 0
 
