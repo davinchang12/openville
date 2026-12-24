@@ -52,6 +52,11 @@ func setup(world: Node) -> void:
 	player.movers.append(self)
 
 
+## Nobody is put back into the middle of a climb.
+func may_save() -> bool:
+	return doing.is_empty()
+
+
 func let_go() -> void:
 	if not doing.is_empty():
 		_wait = AGAIN_AFTER
