@@ -52,6 +52,7 @@ var _player: CharacterBody3D
 var _slow := 0.0  # how far into it
 var _hud: Control
 var _shown := 0.0
+var _short := false  # of breath, when it was last drawn
 var _clean := 0.0  # seconds driven fast without a scratch
 var _car_health := 0.0
 var _driven: Node3D
@@ -192,8 +193,10 @@ func _process(delta: float) -> void:
 			AudioServer.playback_speed_scale = lerpf(1.0, 0.7, _slow)
 			_world.day_night.environment.adjustment_saturation = lerpf(1.12, 0.62, _slow)
 	_shown -= real
-	if _shown > -1.0 or _breath_left() < 1.0:
+	var short := _breath_left() < 1.0
+	if _shown > -1.0 or short or _short:  # (and once more when it is all back, or its line stays)
 		_hud.queue_redraw()
+	_short = short
 
 
 ## Somebody else's seconds from here on, the last one's put out at once.

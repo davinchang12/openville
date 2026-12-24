@@ -38,6 +38,7 @@ func run(p_t: Node) -> void:
 	await _standing_in_the_lane()
 	await _by_the_picture()
 	await _comes_close()
+	await _stopped_on_its_way_out()
 	await _road_shut()
 	await _junction()
 	await _queue()
@@ -494,6 +495,23 @@ func _comes_close() -> void:
 		if is_instance_valid(car):
 			car.free()
 	player.global_position = Vector3(26, 0.3, 26)
+	await t.frames(2)
+
+
+## Stopped as it swings out round somebody (you are at its door), a car stands still.
+func _stopped_on_its_way_out() -> void:
+	var car := _driver("base.hatchback", 10.0)
+	await t.frames(4)
+	car._aside = 2.2
+	car._way = car.rotation.y + 0.1
+	car._out = Basis(Vector3.UP, car._way).x * car._aside
+	car.global_position += car._out
+	car.speed = 0.0
+	car._stunned = 5.0
+	var spot := car.global_position
+	await t.frames(60)
+	t.check(car.global_position.distance_to(spot) < 0.005, "a car stopped as it swings out stands still (moved %.3f m in a second)" % car.global_position.distance_to(spot))
+	car.free()
 	await t.frames(2)
 
 
