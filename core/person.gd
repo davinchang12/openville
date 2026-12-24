@@ -911,7 +911,7 @@ func flee(danger: Vector3) -> void:
 ## Trouble nearby: away from it. (Officers don't run from trouble; the wanted level
 ## sends them towards it. And nobody runs from what they would not phone in.)
 func _on_crime(kind: String, where: Vector3, by: Node) -> void:
-	if Crimes.TABLE[kind]["reported"] <= 0.0:
+	if Crimes.TABLE[kind]["reported"] <= 0.0 or not is_inside_tree():
 		return
 	if kind == "brandish" and by != null and by.is_in_group("player") and _reacting() and _reactions.holds_up(self):
 		return  # (it is them it is pointed at)
