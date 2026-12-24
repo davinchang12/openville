@@ -269,7 +269,7 @@ func _light() -> void:
 	var lamp := OmniLight3D.new()
 	lamp.light_color = (sum * (1.0 / maxf(0.001, maxf(sum.r, maxf(sum.g, sum.b))))).linear_to_srgb() if weight > 0.01 else Color("fff1d6")
 	lamp.light_energy = float(def.get("on_people", 1.1))
-	lamp.omni_range = maxf(5.0, depth * 0.62)
+	lamp.omni_range = maxf(5.0, depth * 0.8)
 	lamp.omni_attenuation = 0.7
 	lamp.position = Vector3((middle / weight).x, 2.5, maxf(4.0, (middle / weight).z))
 	add_child(lamp)
@@ -430,13 +430,13 @@ func seen_from(eye: Vector3) -> bool:
 
 ## Is any of its front, where the street shows, in that camera's picture?
 func street_in(camera: Camera3D) -> bool:
-	var corners: Array[Vector3] = []
-	for corner: Vector2 in [Vector2(-0.5, -0.2), Vector2(0.5, -0.2), Vector2(0.5, 3.3), Vector2(-0.5, 3.3)]:
-		corners.append(transform * Vector3(corner.x * width, corner.y, 0.05))
+	var front := PackedVector3Array()
+	# (A little more than there is: the camera may turn before anyone asks again.)
+	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 4.5), Vector2(-1, 4.5)]:
+		front.append(transform * Vector3(corner.x * (width * 0.5 + 0.6), corner.y, 0.05))
 	for side: Plane in camera.get_frustum():
-		if corners.all(func(corner: Vector3) -> bool: return side.is_point_over(corner)):
-			return false
-	return true
+		front = Geometry3D.clip_polygon(front, side)
+	return not front.is_empty()
 
 
 func show_it(on: bool) -> void:

@@ -130,6 +130,15 @@ func root_of(block: Vector2i) -> Node3D:
 	return _built.get(lots.blocks[block]["number"]) if lots.blocks.has(block) else null
 
 
+## The blocks that are built with something of theirs that near to a place.
+func built_near(at: Vector3, metres: float) -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	for number: int in _built:
+		if _off(number, at) < metres:
+			out.append(_built[number])
+	return out
+
+
 ## What is solid on a block now, or null.
 func solids_of(block: Vector2i) -> StaticBody3D:
 	var held: Node3D = _solid.get(lots.blocks[block]["number"]) if lots.blocks.has(block) else null

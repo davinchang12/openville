@@ -28,6 +28,7 @@ var _look_in := 0.0
 ## The camera that sees no further than the walls round it, and how far it saw before.
 var _shut_in: Camera3D
 var _saw := 0.0
+var _hidden: Array[Node3D] = []
 
 
 func setup(world: Node) -> void:
@@ -55,7 +56,8 @@ func _process(delta: float) -> void:
 
 
 ## Inside a room, with the street behind you, nothing past its walls is drawn: the city there
-## is some hundred draws, and not one of them is seen.
+## is some hundred draws, and not one of them is seen. (The room has walls of its own: the
+## block it is in, all one mesh, goes as well.)
 func _no_further(camera: Camera3D, eye: Vector3) -> void:
 	var room: Node3D = at(eye) if camera else null
 	if room and not room.ready_now:
@@ -67,6 +69,10 @@ func _no_further(camera: Camera3D, eye: Vector3) -> void:
 			_shut_in = camera
 			_saw = camera.far
 			camera.far = enough
+			if _world.city.has_method("built_near"):
+				_hidden = _world.city.built_near(eye, enough)
+				for block in _hidden:
+					block.visible = false
 	else:
 		_as_far_as_before()
 
@@ -75,6 +81,10 @@ func _as_far_as_before() -> void:
 	if is_instance_valid(_shut_in):
 		_shut_in.far = _saw
 	_shut_in = null
+	for block: Variant in _hidden:
+		if is_instance_valid(block):
+			block.visible = true
+	_hidden.clear()
 
 
 func _look(eye: Vector3) -> void:

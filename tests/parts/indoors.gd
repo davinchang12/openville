@@ -187,6 +187,20 @@ func _shut() -> void:
 	var room: Node3D = await _to("books")
 	var door: Vector3 = room.transform * Vector3(0, 0.05, 0.0)
 	_t.check(_player.fits(door) and room.is_open(), "at noon the bookshop's door is open")
+	# From inside, looking in: no street, no city. Turned to the door: all of it.
+	_player.global_position = room.transform * Vector3(0, 0.05, 5.0)
+	_player.camera_rig.style = &"first"
+	var seen := []
+	for turn: float in [PI, 0.0]:
+		_player.camera_rig.yaw = room.transform.basis.get_euler().y + turn
+		_player.camera_rig.snap_to_target()
+		await _t.frames(12)
+		seen.append([_player.camera_rig._camera.far, _main.city.root_of(room.block).visible])
+	_player.camera_rig.style = &"follow"
+	_t.check(seen[0][0] < 30.0 and not seen[0][1], "with the street behind you only the room is drawn (%s)" % [seen[0]])
+	_t.check(seen[1][0] > 300.0 and seen[1][1], "with the door before you the street is there (%s)" % [seen[1]])
+	_player.global_position = room.transform * Vector3(0, 0.1, -1.6)
+	await _t.frames(3)
 	_main.day_night.set_time(3.0)
 	await _t.frames(3)
 	_t.check(not _player.fits(door) and room.server() == null, "at three at night it is shut, with nobody there")
