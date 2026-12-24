@@ -257,8 +257,7 @@ func _choose_region() -> String:
 ## Fits the game to the device: how many frames a second, how much is drawn in each
 ## (core/quality.gd, once the world stands), and what of its edges to stay clear of.
 func _apply_device_profile() -> void:
-	var low_end := OS.has_feature("mobile") or OS.has_feature("web")
-	Engine.max_fps = 30 if low_end else 60
+	Screen.pace(Screen.fastest())
 	quality = QualityScript.new()
 	quality.name = "Quality"
 	add_child(quality)
