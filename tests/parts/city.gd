@@ -360,7 +360,7 @@ func _check_people(t: Node) -> void:
 		_main.traffic.retire(car)
 	await t.frames(2)
 	var here: Vector3 = _main.player.global_position
-	var came: Array[int] = []
+	var late: Array[int] = []
 	for off: float in [Population.JUMP + 40.0, 0.0]:
 		_main.player.global_position = here + Vector3(off, 0, 0)
 		var before: int = _main.traffic.cars().size()
@@ -370,9 +370,9 @@ func _check_people(t: Node) -> void:
 			population._cars_due = true
 			population._look_in = Population.LOOK * 0.5
 			population._process(0.0)
-		came.append(_main.traffic.cars().size() - before)
+		late.append(_main.traffic.cars().size() - before)
 	_put(here)
-	t.check(came[0] == 0 and came[1] > 0, "put down elsewhere between a look and its car, none comes to where you were (%d in 40 goes; where you still are, %d)" % came)
+	t.check(late[0] == 0 and late[1] > 0, "put down elsewhere between a look and its car, none comes to where you were (%d in 40 goes; where you still are, %d)" % late)
 	var out := {}
 	for district: String in ["glasswater", "lantern_row", "banyan_gardens"]:
 		var on := _plan.pavement(middle[district])
