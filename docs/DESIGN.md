@@ -144,6 +144,12 @@ core/
   businesses.gd    shops you can buy, and what they pay a week
   market.gd        a small stock market, seeded by the hour and moved by what happens
   interior.gd      a room of the city furnished from a file (the bank)
+  rooms.gd         the rooms off the street: built a little each frame as you come near, drawn only from where one sees in; room.gd is one of them, from its file, with who works and sits there
+  furniture.gd     what can stand in a room, piece by piece; room_mesh.gd gathers it into a few meshes, room.gdshader has the room's own light in it (no shadow map, no lightmap)
+  indoors.gd       what you do in a room: sit and order, train, dance, play, watch, rent, take the lift; and what a drink does. rhythm.gd is anything done in time
+  dressing.gd      before a mirror: clothes, hair, ink, one after the other on yourself, paid for or taken off again
+  clothes.gd       what you wear and own piece by piece, your hair and beard, the ink in your skin
+  film.gd          three short films, drawn as they are watched
   touch_controls.gd  on-screen joystick, look drag and round buttons for touch screens; which ones depends on what you are doing
   touch_icons.gd   the signs on those buttons, as strokes
   screen.gd        how big a finger is on this screen, and how much of its edge a notch takes
