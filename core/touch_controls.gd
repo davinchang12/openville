@@ -313,10 +313,10 @@ func _button_rect(i: int) -> Rect2:
 	return _arranged().get(i, Rect2())
 
 
-## Where words at the foot of the window are clear of the thumb's buttons: beside wherever
-## one may be, or over those there are on a screen held upright, which is too narrow for that.
-func beside() -> Rect2:
-	var room := get_global_rect()
+## Where in `room`, the whole of the screen, words at its foot are clear of the thumb's
+## buttons: beside wherever one may be, or over those there are on a screen held upright,
+## which is too narrow for that.
+func beside(room: Rect2) -> Rect2:
 	if room.size.x >= room.size.y:
 		room.end.x -= (REACH.x + 30.0) * _dp()
 		return room

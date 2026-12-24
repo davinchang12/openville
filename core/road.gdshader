@@ -131,10 +131,10 @@ void fragment() {
 		}
 		// Here and there long cracks that wander, sealed with a band of tar: where the wide marks
 		// are just this dark (half way between two shades of its 256, or a flat spot is all crack).
-		float some = smoothstep(0.7, 1.3, sin(at.x * 0.13 + 1.7 * sin(at.y * 0.05)) + 0.6 * sin(at.y * 0.11 + 1.0));
+		float some = smoothstep(0.95, 1.45, sin(at.x * 0.13 + 1.7 * sin(at.y * 0.05)) + 0.6 * sin(at.y * 0.11 + 1.0));
 		float level = abs(marks.g - 0.4412) * blur / slope;
 		float sealed = (1.0 - smoothstep(0.015, 0.04 + blur, level)) * some * clamp(0.05 / blur, 0.0, 1.0);
-		color *= 1.0 - sealed * 0.28;
+		color *= 1.0 - sealed * 0.24;
 	}
 	float crack = smoothstep(0.86, 1.0, marks.b) * smoothstep(-0.02, 0.06, wide);
 	color *= 1.0 - max(crack * 0.7, lines) * 0.45 * wear;

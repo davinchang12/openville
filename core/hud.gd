@@ -223,7 +223,7 @@ func _place() -> void:
 	# What is said is clear of the thumb's buttons, or of the minimap and the speed beside it.
 	var room := Rect2(Vector2.ZERO, screen)
 	if touched:
-		room = _touch.beside()
+		room = _touch.beside(_root.get_global_rect())
 		room.position -= _root.global_position
 	elif screen.x > _speed.position.x + SPEED_WIDE + 300.0:
 		room = room.grow_side(SIDE_LEFT, -_speed.position.x - SPEED_WIDE)

@@ -2136,8 +2136,9 @@ func _menus() -> void:
 		menu._by = "keys" if on == "wide" else "finger"
 		rows.by_finger = on != "wide"
 		_main.hud.visible = true
-		if on == "upright":
-			await _screen("menu_upright_buttons")
+		if on != "wide":
+			_main.hud.show_subtitle("Mara", "One door, one counter, one vault, and a sergeant's box in the middle of it.")
+			await _screen("menu_%s_buttons" % on)
 		menu.pause()
 		await _menu_shot("menu_%s_pause" % on)
 		for tab: String in ["game", "sound", "controls"]:
