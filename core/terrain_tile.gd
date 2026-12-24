@@ -42,6 +42,9 @@ var _strides: Array
 var _skirt: float
 var _solid: bool
 var _heights := PackedFloat32Array()
+## For each of them: it is on the level floor well inside the city, which has streets of its
+## own on it. There is next to nothing to work out there, and nothing to see.
+var _floor := PackedByteArray()
 var _highest := -INF
 var _seen := PackedByteArray()
 var _rng := RandomNumberGenerator.new()
@@ -62,7 +65,10 @@ func _init(gen: RefCounted, p_key: Vector2i, size: float, cells: int, strides: A
 	_skirt = skirt
 	_solid = solid
 	_heights.resize((cells + 3) * (cells + 3))  # one extra on every side, for the normals
+	_floor.resize(_heights.size())
+	_floor.fill(0)
 	_seen.resize(cells * cells)
+	_seen.fill(0)
 	for stride in strides:
 		indices.append(PackedInt32Array())
 
@@ -105,7 +111,15 @@ func _next_row(rows: int) -> bool:
 func _heights_of(j: int, piece: int) -> void:
 	var n := _cells + 3
 	var z := key.y * _size + (j - 1) * _step
-	for i in range(n * piece / PIECES, n * (piece + 1) / PIECES):
+	var first := n * piece / PIECES
+	var beyond := n * (piece + 1) / PIECES
+	if _gen.is_floor(key.x * _size + (first - 1) * _step, key.x * _size + (beyond - 2) * _step, z):
+		for i in range(first, beyond):
+			_heights[j * n + i] = _gen.city_height
+			_floor[j * n + i] = 1
+		_highest = maxf(_highest, _gen.city_height)
+		return
+	for i in range(first, beyond):
 		var h: float = _gen.height(key.x * _size + (i - 1) * _step, z)
 		_heights[j * n + i] = h
 		_highest = maxf(_highest, h)
@@ -117,6 +131,11 @@ func _row_of_points(j: int) -> void:
 	for i in _cells + 1:
 		var at := (j + 1) * n + i + 1
 		var h := _heights[at]
+		if _floor[at]:
+			verts.append(Vector3(key.x * _size + i * _step, h, z))
+			normals.append(Vector3.UP)
+			colors.append(_gen.PAVED)
+			continue
 		var normal := Vector3(_heights[at - 1] - _heights[at + 1], 2.0 * _step, _heights[at - n] - _heights[at + n]).normalized()
 		var x := key.x * _size + i * _step
 		verts.append(Vector3(x, h, z))
@@ -148,7 +167,22 @@ func _row_of_cells(j: int) -> void:
 	var city: Rect2 = _gen.city_rect
 	var z := key.y * _size + j * _step
 	var by_city: bool = z >= city.position.y and z + _step <= city.end.y
-	for i in _cells:
+	var n := _cells + 3
+	var level := -1  # where the floor in this row begins
+	for i in _cells + 1:
+		var at := (j + 1) * n + i + 1
+		if i < _cells and _floor[at] and _floor[at + 1] and _floor[at + n] and _floor[at + n + 1]:
+			if level < 0:
+				level = i
+			continue
+		if level >= 0 and _solid:  # (two triangles for all of it)
+			var from := verts[j * size + level]
+			var to := verts[j * size + i]
+			var below := Vector3(0, 0, _step)
+			faces.append_array([from, to, from + below, to, to + below, from + below])
+		level = -1
+		if i == _cells:
+			break
 		var a := j * size + i
 		var p := verts[a]
 		var q := verts[a + 1]
@@ -203,7 +237,13 @@ func _plants_of(j: int, piece: int) -> void:
 	if j == 0 and piece == 0:
 		_rng.seed = hash(key)
 	var n := int(_size / PLANT_SPACING)
-	for i in range(n * piece / PIECES, n * (piece + 1) / PIECES):
+	var first := n * piece / PIECES
+	var beyond := n * (piece + 1) / PIECES
+	if _gen.is_floor(key.x * _size + first * PLANT_SPACING, key.x * _size + beyond * PLANT_SPACING, key.y * _size + (j + 0.5) * PLANT_SPACING):
+		for i in (beyond - first) * 2:
+			_rng.randf()  # (the dice thrown for them all the same)
+		return
+	for i in range(first, beyond):
 		var x := key.x * _size + (i + _rng.randf()) * PLANT_SPACING
 		var z := key.y * _size + (j + _rng.randf()) * PLANT_SPACING
 		var h: float = _gen.height(x, z)

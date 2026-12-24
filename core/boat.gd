@@ -24,7 +24,6 @@ signal slapped(hard: float)
 signal foundered
 
 const Swell := preload("res://core/swell.gd")
-const Screen := preload("res://core/screen.gd")
 
 ## No boat goes where there is less water than this (m), whatever it draws.
 const SHALLOW := 0.6

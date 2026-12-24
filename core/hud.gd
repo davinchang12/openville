@@ -21,6 +21,8 @@ const ROOMY := 900.0
 const BARS := 54.0
 ## And beside it for the speed, three figures of it.
 const SPEED_WIDE := 150.0
+## The widest a notice gets before it goes on underneath.
+const NOTICE := 460.0
 
 var player: Node
 var day_night: Node
@@ -211,6 +213,8 @@ func _place() -> void:
 		bar.size = Vector2(width * 0.8, 5)
 	_way.position = Vector2(map.get_center().x - _way.size.x * 0.5, map.end.y + 3.0)
 	_notice.position = Vector2(map.end.x + 14.0 if touched else margin, margin)
+	if touched and screen.x < SMALL:  # (no room beside the map: under it, and the bars)
+		_notice.position = Vector2(margin, map.end.y + 46.0)
 	_money.add_theme_font_size_override("font_size", 22 if small else 28)
 	_delta.add_theme_font_size_override("font_size", 17 if small else 20)
 	_speed.position = Vector2(map.end.x + 16.0, map.end.y - 48.0)
@@ -383,8 +387,14 @@ func show_subtitle(speaker: String, text: String) -> void:
 
 func show_notice(text: String) -> void:
 	_notice_text.text = text
+	# As wide as it is, and what is wider than the screen has room for goes on underneath.
+	var room := minf(NOTICE, _root.size.x - _notice.position.x - 48.0)
+	var wide := _notice_text.get_theme_font("font").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, _notice_text.get_theme_font_size("font_size")).x
+	_notice_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if wide > room else TextServer.AUTOWRAP_OFF
+	_notice_text.custom_minimum_size.x = room if wide > room else 0.0
+	_notice_text.size = Vector2(room, 0.0)
 	_notice.reset_size()
-	_notice_time = 2.5
+	_notice_time = maxf(2.5, text.length() * 0.05)
 
 
 ## m/s -> "42 mph" / "68 km/h".

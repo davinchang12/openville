@@ -1,6 +1,6 @@
 {
 	"id": "base.motorbike",
-	"name": {"en": "Kinzo Strada", "id": "Kinzo Strada"},
+	"name": {"en": "Kinzo Gallivant", "id": "Kinzo Gallivant"},
 	"price": 6800,
 	"max_speed": 34,
 	"acceleration": 12,

@@ -91,10 +91,11 @@ func _no_further(camera: Camera3D, eye: Vector3) -> void:
 			_shut_in = camera
 			_saw = camera.far
 			camera.far = enough
-			if _world.city.has_method("built_near"):
-				_hidden = _world.city.built_near(eye, enough + 40.0)  # (how far off a block is, is only about right)
-				for block in _hidden:
+		if _world.city.has_method("built_near"):  # (each time: one may only now have been built)
+			for block: Node3D in _world.city.built_near(eye, enough + 40.0):  # (how far off a block is, is only about right)
+				if block.visible:
 					block.visible = false
+					_hidden.append(block)
 	else:
 		_as_far_as_before()
 
@@ -207,13 +208,15 @@ func _people_in(delta: float) -> void:
 	_next_one -= delta
 	if _next_one > 0.0:
 		return
+	_next_one = ONE_BY_ONE
 	var you: Vector3 = _world.player.global_position
-	var there := _rooms.values().filter(func(room: Node3D) -> bool: return room.ready_now and room.looked_into)
-	there.sort_custom(func(a: Node3D, b: Node3D) -> bool: return a.position.distance_squared_to(you) < b.position.distance_squared_to(you))
-	for room: Node3D in there:
-		if room.let_one_in():
-			_next_one = ONE_BY_ONE
-			return
+	var nearest: Node3D = null
+	for room: Node3D in _rooms.values():
+		if room.looked_into and room.ready_now and room.waits_for_more() \
+				and (nearest == null or room.position.distance_squared_to(you) < nearest.position.distance_squared_to(you)):
+			nearest = room
+	if nearest:
+		nearest.let_one_in()
 
 
 ## All there round a place, now: for whoever is put down there.

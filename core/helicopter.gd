@@ -144,6 +144,12 @@ func saddle() -> Transform3D:
 	return _model.global_transform * at_the_door(door_side) if door_side != 0 else super()
 
 
+## (Standing where it came to rest.)
+func _left_alone() -> bool:
+	return driver == null and pilot == null and landed and not (wrecked or sunk) and spin == 0.0 and velocity == Vector3.ZERO \
+			and global_transform == _resting_at
+
+
 func _step(delta: float) -> void:
 	if _rescue_if_fallen():
 		return

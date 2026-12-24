@@ -29,8 +29,9 @@ func setup(vehicle: Node3D, def: Dictionary, key: String) -> void:
 	_vehicle = vehicle
 	_rules = def.get("security", {})
 	# (Taken from traffic, a car is the one you were in: not locked. Nor is anything
-	# with no key: it was not parked anywhere. Nor one somebody left there for you.)
-	if key != "" and not key.begins_with("taken:") and not key.begins_with("mission:"):
+	# with no key: it was not parked anywhere. Nor one somebody left there for
+	# you, nor a friend's: core/leads.gd.)
+	if key != "" and not key.begins_with("taken:") and not key.begins_with("mission:") and not key.begins_with("own:"):
 		# (Each drawn from a generator seeded by the key, and the alarm by the key and
 		# "/alarm": keys alike, as "vehicle:1" and "vehicle:2" are, still draw unalike,
 		# the two draws do not lean on each other, and the game's dice are not touched.

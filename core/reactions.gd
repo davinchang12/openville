@@ -197,7 +197,7 @@ func _incident(kind: String, where: Vector3) -> Dictionary:
 				_this_crime = report
 				return report
 	# (Nobody phones: an officer saw it, and what is on film only says what you look like.)
-	_this_crime = {"kind": kind, "where": where, "when": world.wanted._now, "known": true, "saw": Description.of(world.player)}
+	_this_crime = {"kind": kind, "where": where, "when": world.wanted._now, "known": true, "saw": Description.of(world.player), "who": GameState.who}
 	return _this_crime
 
 
@@ -296,6 +296,9 @@ func _look_at_the_films() -> void:
 		var who: Variant = film["who"]
 		if not is_instance_valid(who) or not is_same(who.job, film["job"]):
 			_films.remove_at(i)
+			continue
+		if film["incident"].get("who", GameState.who) != GameState.who:
+			_films.remove_at(i)  # (whoever they had in the picture is not you any more)
 			continue
 		if not who._arrived or not _open(who.global_position, world.wanted.player_position()):
 			continue
