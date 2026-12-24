@@ -923,7 +923,7 @@ func _behind_one_that_stopped() -> bool:
 func _physics_process(delta: float) -> void:
 	_owed += delta
 	if not _waits:
-		_go(_owed)
+		_go_on(_owed)
 
 
 func _process(_delta: float) -> void:
@@ -931,7 +931,7 @@ func _process(_delta: float) -> void:
 	_waits = Screen.sparing and step > _shown_at + 1 and not _is_close()
 	_shown_at = step
 	if _owed > 0.0:
-		_go(_owed)
+		_go_on(_owed)
 
 
 ## Near you, or with a place round you to keep.
@@ -942,7 +942,7 @@ func _is_close() -> bool:
 	return player != null and player.global_position.distance_squared_to(global_position) < CLOSE * CLOSE
 
 
-func _go(delta: float) -> void:
+func _go_on(delta: float) -> void:
 	_owed = 0.0
 	if _slide != Vector3.ZERO or _spin != 0.0:
 		_slip_back(delta)
