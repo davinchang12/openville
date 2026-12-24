@@ -17,6 +17,8 @@ var hair := "hair"
 var hijab := false
 ## A cap's colour (set before the body is built): they are in uniform. "" for none.
 var cap := ""
+## In uniform with a helmet (core/armour.gd) instead of the cap, and long sleeves.
+var helmet := false
 
 ## What they are doing with their body. Some hold still ("sit", "ride", "down", "prone",
 ## "thrown"), "swim" has a call of its own, and the rest go on in `animate`: "stand", "crouch",
@@ -167,6 +169,7 @@ func _ready() -> void:
 	var bottom := Content.color(pants)
 	if uniform:
 		style = 3
+		sleeves = "long" if helmet else "short"
 	else:
 		style = [0, 0, 1, 2, 4, 1, 2, 0][_own(6, 8)]
 		sleeves = "long" if style == 2 or (style == 1 and _own(7, 2) == 0) else "short"
@@ -180,7 +183,7 @@ func _ready() -> void:
 				bottom = Content.color(shirt)  # a dress
 		elif cut > 7 and pants == "denim":
 			legs = "shorts"
-	var head := "cap" if uniform else "hijab"
+	var head := "crop" if helmet else "cap" if uniform else "hijab"
 	if not uniform and not hijab:
 		head = (["bob", "long", "tail", "bun", "long"] if woman else ["short", "crop", "swept", "curls", "short"])[_own(9, 5)]
 

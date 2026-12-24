@@ -18,7 +18,7 @@ func setup(p_world: Node) -> void:
 			continue
 		var yard := Yard.new()
 		yard.name = "Helipad"
-		yard.setup(gen.roads.yards[cfg["yard"]], Vector2(-gen.roads.yards[cfg["yard"]]["size"].x * 0.5 + 5.0, 7.0))
+		yard.setup(gen.roads.yards[cfg["yard"]], Vector2(-gen.roads.yards[cfg["yard"]]["size"].x * 0.5 + 5.0, 7.0), gen)
 		add_child(yard)
 		_furnish(yard)
 		pads.append({"cfg": cfg, "yard": yard})

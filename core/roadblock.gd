@@ -13,6 +13,7 @@ const SpikeStrip := preload("res://core/spike_strip.gd")
 const MeshBatcher := preload("res://core/mesh_batcher.gd")
 const Lanes := preload("res://core/lanes.gd")
 const Around := preload("res://core/around.gd")
+const RoadMesh := preload("res://core/road_mesh.gd")
 
 ## Who a driver has to stop for (core/traffic_car.gd): the cars that stand here.
 const GROUP := &"roadblock"
@@ -120,7 +121,7 @@ func setup(p_world: Node, place: Dictionary, vehicles: Array[String], officer_ro
 	spikes.setup(half * 2.0 - GAP)
 	spikes.position = Vector3(-side * GAP * 0.5, 0.0, SPIKES_BEFORE)
 	add_child(spikes)
-	_put_on_the_ground(spikes)
+	_lay_on_the_road(spikes)
 	_add_cones(side, half)
 	for k in 2:
 		var cop: Node3D = world.spawn_cop_at(to_global(Vector3(-side * (half - 2.0 - k * 3.4), 0.0, -2.1)), officer_role)
@@ -149,6 +150,14 @@ func _put_on_the_ground(thing: Node3D) -> void:
 	thing.global_position.y = Around.ground(world, thing.global_position)
 
 
+## What lies flat on it would be under the asphalt, which out of town is drawn above the
+## ground that is driven on.
+func _lay_on_the_road(thing: Node3D) -> void:
+	_put_on_the_ground(thing)
+	if not Around.in_city(world, thing.global_position):
+		thing.global_position.y += RoadMesh.LIFT
+
+
 ## Cones from the spikes to the cars, along the edge of the gap.
 func _add_cones(side: float, half: float) -> void:
 	var batch := MeshBatcher.new()
@@ -162,7 +171,7 @@ func _add_cones(side: float, half: float) -> void:
 	var cones := batch.build("Cones")
 	cones.visibility_range_end = 90.0
 	add_child(cones)
-	_put_on_the_ground(cones)
+	_lay_on_the_road(cones)
 
 
 func _process(delta: float) -> void:

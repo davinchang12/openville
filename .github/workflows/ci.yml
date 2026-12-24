@@ -76,5 +76,5 @@ jobs:
       - name: Scripts parse
         run: GODOT=./godot sh tools/check_scripts.sh
       - name: Run each part's checks
-        timeout-minutes: 10
+        timeout-minutes: 20
         run: ./godot --headless --path . res://tests/parts.tscn

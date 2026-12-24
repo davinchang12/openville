@@ -6,6 +6,7 @@ extends Node3D
 
 const MeshBatcher := preload("res://core/mesh_batcher.gd")
 const Shapes := preload("res://core/shapes.gd")
+const RoadMesh := preload("res://core/road_mesh.gd")
 
 const FLOOR := Color("8d8a83")
 const LINE := Color("e6dfc6")
@@ -18,14 +19,39 @@ var body: StaticBody3D
 
 
 ## `gate`: where along its front the way in is, and how wide (m).
-func setup(yard: Dictionary, gate := Vector2(0.0, 8.0)) -> void:
+func setup(yard: Dictionary, gate: Vector2, gen: RefCounted) -> void:
 	var out: Vector3 = -yard["side"]
 	transform = Transform3D(Basis(Vector3.UP.cross(out), Vector3.UP, out), yard["center"])
 	half = yard["size"] * 0.5
 	body = StaticBody3D.new()
 	add_child(body)
 	slab(Vector3(half.x * 2.0, 1.0, half.y * 2.0), Vector3(0, UP - 0.5, 0), FLOOR, "concrete")
-	slab(Vector3(gate.y, 0.6, 9.0), Vector3(gate.x, UP - 0.32, half.y + 4.0), Color("5f5d59"), "concrete")
+	_drive(gate, gen)
+
+
+## From the floor's edge to the road's, over whatever rise there is between them.
+func _drive(gate: Vector2, gen: RefCounted) -> void:
+	const ACROSS := 4
+	var points := PackedVector3Array()
+	var before := PackedVector3Array()
+	var z := half.y - 0.3
+	var there := false
+	while not there and z < half.y + 20.0:
+		var middle := transform * Vector3(gate.x, 0.0, z)
+		there = gen.roads.road_height(middle.x, middle.z) != INF
+		var row := PackedVector3Array()
+		for k in ACROSS + 1:
+			var at := Vector3(gate.x + gate.y * (0.5 - float(k) / ACROSS), 0.0, z)
+			var on := transform * at
+			row.append(Vector3(at.x, gen.height(on.x, on.z) - position.y + RoadMesh.LIFT - 0.005, z))
+		for k in (ACROSS if not before.is_empty() else 0):
+			points.append_array([before[k], row[k + 1], before[k + 1], before[k], row[k], row[k + 1]])
+		before = row
+		z += 1.0
+	var normals := PackedVector3Array()
+	normals.resize(points.size())
+	normals.fill(Vector3.UP)
+	batch.put([points, normals], Transform3D(), Color("5f5d59"), "concrete")
 
 
 ## A box that is drawn and solid.

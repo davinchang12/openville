@@ -207,7 +207,7 @@ func _say(key: String) -> void:
 func _build(place: Dictionary) -> void:
 	var yard := Yard.new()
 	yard.name = "PaintShop"
-	yard.setup(place, Vector2(0.0, 9.0))
+	yard.setup(place, Vector2(0.0, 9.0), world.world_gen)
 	add_child(yard)
 	var wall := Color("e9dcc0")
 	var trim := Color("1f7d7a")
@@ -242,7 +242,14 @@ func _build(place: Dictionary) -> void:
 		var drum := Vector3(-WIDE * 0.5 - 1.1 - (k % 2) * 0.75, base, z + 2.6 - k * 0.8)
 		yard.pole(drum, drum + Vector3(0, 0.9, 0), 0.6, tint)
 		yard.batch.put(_splash(k), Transform3D(Basis.IDENTITY, Vector3(-1.9 + k * 0.95, base + 3.78, z + 4.52)), tint, "paint")
+		# (What went past the cars it was meant for, on the bay's walls; and the tins it came in.)
+		for side: float in [-1.0, 1.0]:
+			var past := Transform3D(Basis(Vector3.UP, -side * PI * 0.5) * Basis.from_scale(Vector3(2.6, 1.7, 1.0)), Vector3(side * (WIDE * 0.5 - 0.02), base + 1.1 + (k % 3) * 0.5, z - 3.0 + k * 1.45))
+			yard.batch.put(_splash(k + 3), past, wall.lerp(tint, 0.45), "paint")
+		yard.pole(Vector3(-1.6 + k * 0.8, base + 1.0, z - 4.2), Vector3(-1.6 + k * 0.8, base + 1.32, z - 4.2), 0.3, tint)
 	yard.block(Vector3(WIDE - 0.4, 0.06, 0.1), Vector3(0, base + 4.05, z + 4.0), Color("fff3d8"), "paint")
+	yard.rounded(Vector3(WIDE - 1.2, 0.12, 0.6), 0.04, Vector3(0, base + 0.94, z - 4.2), Color("8a6a48"), "wood")
+	yard.rounded(Vector3(WIDE - 1.6, 0.86, 0.5), 0.05, Vector3(0, base + 0.43, z - 4.2), trim)
 	yard.words("RESPRAY & PLATES", office + Vector3(0, 2.85, 4.16), 0.44, Color("1f5f5b"))
 	yard.floodlight(Vector3(-yard.half.x + 1.5, 0, yard.half.y - 1.5), 6.0, Vector3(1, 0, -1))
 	yard.finish()

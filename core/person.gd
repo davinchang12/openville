@@ -257,8 +257,9 @@ func setup(p_role: StringName, cfg: Dictionary, p_block: Vector2i, start_index: 
 	_body = Humanoid.new()
 	_body.configure(shirt, theirs.get("pants", "denim" if hash(shirt + skin) % 2 == 0 else "dark"), skin, theirs.get("hijab", false))
 	_body.cap = theirs.get("cap", "")
+	_body.helmet = kind.get("armoured", false)
 	add_child(_body)
-	if kind.get("armoured", false):
+	if _body.helmet:
 		_body.ready.connect(Armour.wear.bind(_body), CONNECT_ONE_SHOT)
 
 

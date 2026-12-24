@@ -172,7 +172,7 @@ func _build(cfg: Dictionary, place: Dictionary) -> Dictionary:
 	yard.name = String(cfg["yard"]).to_pascal_case()
 	var half: Vector2 = place["size"] * 0.5
 	var gate := -half.x * 0.5
-	yard.setup(place, Vector2(gate, GATE_WIDE))
+	yard.setup(place, Vector2(gate, GATE_WIDE), world.world_gen)
 	add_child(yard)
 	var front := half.y - 0.6
 	var side := half.x - 0.6
@@ -265,7 +265,7 @@ func _tank(yard: Yard, foot: Vector3) -> void:
 	for k in 6:
 		var way := Vector3.RIGHT.rotated(Vector3.UP, TAU * k / 6.0)
 		yard.pole(foot + way * 2.6, foot + way * 2.2 + Vector3(0, 8.0, 0), 0.22, white)
-	yard.batch.put(_turned([[7.4, 0.3], [7.9, 1.9], [8.8, 3.0], [11.6, 3.0], [12.5, 2.4], [13.2, 1.0], [13.4, 0.1]]), Transform3D(Basis.IDENTITY, foot), white, "metal")
+	yard.batch.put(_turned([[7.4, 0.3], [7.5, 1.0], [7.8, 1.75], [8.25, 2.4], [8.8, 2.8], [9.4, 3.0], [11.1, 3.0], [11.7, 2.85], [12.25, 2.5], [12.75, 1.95], [13.1, 1.3], [13.32, 0.65], [13.4, 0.1]]), Transform3D(Basis.IDENTITY, foot), white, "metal")
 	yard.batch.put(_turned([[9.9, 3.02], [9.95, 3.05], [10.5, 3.05], [10.55, 3.02]]), Transform3D(Basis.IDENTITY, foot), Color("a8322a"), "metal")
 	yard.pole(foot, foot + Vector3(0, 7.6, 0), 0.4, white)
 	yard.solid(Vector3(5.0, 13.0, 5.0), foot + Vector3(0, 6.5, 0))
@@ -276,8 +276,8 @@ static func _turned(rows: Array) -> Array:
 	var rings: Array[PackedVector3Array] = []
 	for row: Array in rows:
 		var ring := PackedVector3Array()
-		for k in 20:
-			ring.append(Vector3(cos(TAU * k / 20.0) * row[1], row[0], -sin(TAU * k / 20.0) * row[1]))
+		for k in 28:
+			ring.append(Vector3(cos(TAU * k / 28.0) * row[1], row[0], -sin(TAU * k / 28.0) * row[1]))
 		rings.append(ring)
 	return Shapes.loft(rings)
 

@@ -356,11 +356,13 @@ func _chase() -> void:
 		var block: Node3D = Block.new()
 		response.add_child(block)
 		var cars: Array[String] = ["base.police_car", "base.police_van", "base.police_car"]
+		wanted.stars = 3  # (or the officers behind it have nobody to wait for)
 		block.setup(world, spot, cars)
 		await _wait(30)
 		await _shot("chase_roadblock", block.to_global(Vector3(1.4, 2.0, 21)), block.to_global(Vector3(0, 0.7, 0)), 55)
 		await _shot("chase_roadblock_close", block.to_global(Vector3(-4, 1.7, 15)), block.to_global(Vector3(1.0, 0.4, 6)), 60)
-		block.free()
+		wanted.stars = 0
+		block.clear_away()
 	# The van at the side of the road, its team before it.
 	from.y = world.highway.ground(from.x, from.z)
 	await _go(from)
@@ -374,11 +376,11 @@ func _chase() -> void:
 	await _shot("chase_team", here * Vector3(6.2, 1.9, -6.0), here * Vector3(1.2, 1.1, -0.4), 55)
 	await _shot("chase_team_close", here * Vector3(4.4, 1.6, -4.2), here * Vector3(2.2, 1.35, -2.6), 40)
 	# A helicopter over it, by day; then over a street at night, its light on somebody.
-	await _shot_helicopter("chase_helicopter", from, 16.0, Vector3(9, 9, 9), Vector3(-5, 7.4, -9))
+	await _shot_helicopter("chase_helicopter", from, 16.0, Vector3(3, 9, 3), Vector3(-6, 7.4, -5))
 	await _go(Vector3(2.5, 0.2, 40))
-	await _shot_helicopter("chase_helicopter_night", Vector3(2.5, 0.2, 40), 22.0, Vector3(16, 30, -8), Vector3(0.5, 1.7, 62))
+	await _shot_helicopter("chase_helicopter_night", Vector3(2.5, 0.2, 40), 22.0, Vector3(-4, 24, -24), Vector3(-1.5, 1.7, 26))
 
-	for place: Array in [["paint_shop", Vector3(10, 3.2, 24), Vector3(1.5, 1.8, -2)], ["helipad", Vector3(-16, 5, 24), Vector3(0, 1.4, -2)],
+	for place: Array in [["paint_shop", Vector3(7, 2.4, 15), Vector3(0.5, 1.9, -2)], ["helipad", Vector3(-16, 5, 24), Vector3(0, 1.4, -2)],
 			["customs", Vector3(-34, 4.0, 42), Vector3(-6, 2.5, 4)], ["base", Vector3(-48, 5.0, 62), Vector3(2, 4, 0)]]:
 		var yard: Dictionary = world.world_gen.roads.yards.get(place[0], {})
 		if yard.is_empty():
