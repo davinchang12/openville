@@ -26,7 +26,7 @@ static var sparing := false
 ## What building may take of a picture before the next one waits for another; what a whole thing
 ## counts for; and how many pictures anyone waits at most.
 const FULL := 0.15
-const TURN := 0.12
+const TURN := 0.2
 const WAITS := 3
 
 static var _made_in := -1

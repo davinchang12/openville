@@ -55,7 +55,7 @@ const IN_MENU := 0.5
 const FRONT := 45.0
 ## Where pictures come late it is less, down to this much of it; but what is missing right in
 ## front of you is seen for as long as it is, so that is never put off as far.
-const LEAST := 0.12
+const LEAST := 0.3
 const LEAST_IN_FRONT := 0.45
 ## Late: this many times as long since the last one as there should be; or this many times
 ## as long on average over the last ten or so.

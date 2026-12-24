@@ -9,6 +9,7 @@ extends Node
 ## - The skin of every kind of animal (core/animal_mesh.gd): likewise, those of the street
 ##   first. None comes out before there is one.
 ## - The bodies of the people of the street, in all they wear there: one a frame, under a menu.
+## - How they walk, run and creep (core/body_motion.gd): likewise, one pace a frame.
 ## - What grows and swims in the sea (core/sea_life.gd): one shape a frame, under a menu.
 ## - Every sound: read, and in a browser handed to the page, which plays them.
 ## - Its look (core/shader_warmth.gd), where the graphics card is given its programs one by
@@ -34,6 +35,7 @@ const ANIMALS_IN_PLAY := 0.03
 var _world: Node
 var _models: Array[Dictionary] = []
 var _outfits := Humanoid.outfits()
+var _paces := Humanoid.Motion.SPEEDS.size() * 2  # upright and crouched: so many are left
 var _sounds: Array[Array] = []  # [path, whether it goes on]
 var _warmth: Node3D  # null: not begun, or done
 var _cold := RenderingServer.get_current_rendering_method() == "gl_compatibility" and DisplayServer.get_name() != "headless"
@@ -97,7 +99,10 @@ func _process(_delta: float) -> void:
 	var skins := AnimalBody.Shape.make_next(maxf(left, 0.0))
 	if in_menu:
 		_world.systems["sea_life"].make_next()
-		if not _outfits.is_empty():
+		if _paces > 0:
+			_paces -= 1
+			Humanoid.Motion.gait(_paces / 2, _paces % 2 == 0)
+		elif not _outfits.is_empty():
 			Humanoid.Body.of.callv(_outfits.pop_back())
 	if not _sounds.is_empty():
 		_have(_sounds.pop_front())

@@ -15,6 +15,9 @@ import sys
 
 import web_pace
 
+# At the start of these the test itself puts the car (and you) somewhere else in full light,
+# which no player sees happen: the first of it (ms) is left out, of every build alike.
+PUT_DOWN = {"driving": 500.0, "leaving_town": 500.0, "chase": 500.0}
 LONG = [33.4, 50.0]  # ms: a picture that a phone's screen and a laptop's has waited two and three turns for
 FIGURES = {
     "worst": lambda took: max(took),
@@ -26,7 +29,7 @@ FIGURES = {
 
 def read(folder: str) -> dict:
     got = json.loads(next(pathlib.Path(folder).glob("*.json")).read_text())
-    out = {one["stretch"]: [took for _, took in web_pace.turns_of(got, one)] for one in got["stretches"]}
+    out = {one["stretch"]: [took for at, took in web_pace.turns_of(got, one) if at >= one["page"][0] + PUT_DOWN.get(one["stretch"], 0.0)] for one in got["stretches"]}
     for one in got["stretches"]:
         if one["stretch"] == "arrested":  # (nobody sees what is late while it is dark)
             light = one["page"][0] + one["light"]

@@ -937,17 +937,16 @@ func animate(speed: float, delta: float) -> void:
 		at = int(_idle * Motion.KEPT)
 		step = at
 		if _pace > 0.01:
-			var gaits := Motion.gaits(crouched)
 			var i := 0
 			while i < Motion.SPEEDS.size() - 1 and _pace > Motion.SPEEDS[i]:
 				i += 1
-			two = gaits[i]
+			two = Motion.gait(i, crouched)
 			var cycle := two.cycle
 			if i == 0:
 				share = _pace / Motion.SPEEDS[0]
 				cycle *= share
 			else:
-				one = gaits[i - 1]
+				one = Motion.gait(i - 1, crouched)
 				share = minf(1.0, (_pace - Motion.SPEEDS[i - 1]) / (Motion.SPEEDS[i] - Motion.SPEEDS[i - 1]))
 				cycle = lerpf(one.cycle, cycle, share)
 			_phase = fposmod(_phase + way * _pace * delta / (cycle * _size), 1.0)
