@@ -105,6 +105,12 @@ func _names_of_the_story() -> void:
 				often[where["shop"]] = of_that_name
 	_t.check(said.size() > 100 and unknown.is_empty(), "every place the story names is there (%d times one is named, unknown %s)" % [said.size(), unknown.keys()])
 	_t.check(often.is_empty(), "and every shop it names there is one of (%s)" % often)
+	# Where a taxi stops for them is in the street they are on.
+	var astray: Array = _main.jobs.shops.filter(func(shop: Dictionary) -> bool:
+		var at := Vector2(shop["pos"].x, shop["pos"].z)
+		var stop := _plan.curbside(at)
+		return _plan.block_at(stop) != Vector2i.MAX or stop.distance_to(at) > 25.0)
+	_t.check(astray.is_empty(), "a taxi stops for each of %d shops in the street before it (not for %s)" % [_main.jobs.shops.size(), astray.map(func(shop: Dictionary) -> String: return shop["name"]).slice(0, 5)])
 
 
 ## The cast on ground they can stand on, the cars on the road, none of them in a house.
@@ -189,7 +195,12 @@ func _how_far(small: Dictionary) -> void:
 func _who_is_kept() -> void:
 	var population: Node = _main.systems["population"]
 	await _in("glasswater")
-	var some := _still_there(population.people).filter(func(one: Node3D) -> bool: return one.state == "walk")
+	var some: Array = []
+	for n in 60:  # (they come out a few at a time, and not all of them for a walk)
+		some = _still_there(population.people).filter(func(one: Node3D) -> bool: return one.state == "walk")
+		if some.size() >= 4:
+			break
+		await _t.frames(10)
 	if some.size() < 4:
 		_t.check(false, "there are people downtown at one (%d walking)" % some.size())
 		return
