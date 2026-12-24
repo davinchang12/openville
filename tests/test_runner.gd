@@ -70,7 +70,10 @@ func _run() -> void:
 	check(player.is_on_floor(), "player stands on the ground (y=%.2f)" % player.global_position.y)
 	var walkers := get_tree().get_nodes_in_group("npc").filter(func(n: Node) -> bool: return n.role == &"pedestrian")
 	check(walkers.size() == 24, "24 pedestrians spawned (%d)" % walkers.size())
-	check(get_tree().get_nodes_in_group("vehicle").size() == 4, "3 parked vehicles and a boat spawned")
+	# (What stands on a landing pad or behind a fence has its own checks: tests/parts/chase.gd.)
+	check(get_tree().get_nodes_in_group("vehicle").filter(func(one: Node) -> bool: return one.key.begins_with("vehicle:")).size() == 4, "3 parked vehicles and a boat spawned")
+	# This run counts on officers on foot and the city's own patrol cars alone.
+	_main.systems["response"].set_process(false)
 	var parked_high := 0.0
 	for parked in get_tree().get_nodes_in_group("vehicle"):
 		if not parked.water:
