@@ -1,7 +1,7 @@
 shader_type spatial;
 // Asphalt, the city's streets and the roads outside it: fine grit, lanes worn pale by tyres
-// with a darker line of oil between, a gutter along the kerb with its drains, manholes,
-// mended patches, cracks, and puddles in the rain that have the sky in them.
+// with a darker line of oil between, bays to park in along the kerb, a gutter, manholes,
+// mended patches, cracks sealed with tar, and puddles in the rain that have the sky in them.
 // Two texture reads a pixel, a third at night for the lamps, and on HIGH one for relief.
 //
 // Far terrain is coarse (a vertex every 16 m) and would poke through the road, so a road
@@ -46,8 +46,8 @@ vec2 dice(vec2 p) {
 }
 
 /** x: how worn by tyres, y: how oily, `across` meters from the road's middle. */
-vec2 traffic(float across) {
-	float off = abs(across) - lane;
+vec2 traffic(float across, float lane_at) {
+	float off = abs(across) - lane_at;
 	float wheel = (abs(off) - 0.78) / 0.32;
 	float drip = off / 0.34;
 	return vec2(exp(-wheel * wheel), exp(-drip * drip));
@@ -60,15 +60,16 @@ void fragment() {
 	vec3 marks = texture(grain, at * 0.061).rgb;
 	float wide = marks.g - 0.5;
 	float blur = fwidth(at.x) + fwidth(at.y) + 0.004;
-	vec3 color = to_light(tint.rgb) * COLOR.rgb * (1.0 + (fine * 0.5 + wide * 0.15) * mix(0.35, 1.0, wear));
+	float slope = max(fwidth(marks.g), 0.0001);
+	vec3 color = to_light(tint.rgb) * COLOR.rgb * (1.0 + (fine * mix(0.5, 0.85, clamp(0.02 / blur, 0.0, 1.0)) + wide * 0.3) * mix(0.35, 1.0, wear));
 
 	vec2 use = vec2(0.0);
 	if (ribbon) {
-		use = traffic(UV.x);
+		use = traffic(UV.x, lane + max(UV.y - 6.0, 0.0) * 0.2);  // (a little further out in a wide street: Lanes.WIDER)
 	} else if (pitch > 0.0) {
 		vec2 g = at - pitch * floor(at / pitch + 0.5);
 		vec2 on = step(abs(g), vec2(half_width));
-		use = (traffic(g.x) * on.x + traffic(g.y) * on.y) * (1.0 - on.x * on.y * 0.6);
+		use = (traffic(g.x, lane) * on.x + traffic(g.y, lane) * on.y) * (1.0 - on.x * on.y * 0.6);
 	}
 	use *= wear * (0.75 + wide);
 	color *= 1.0 + use.x * 0.2 - use.y * 0.2;
@@ -104,9 +105,31 @@ void fragment() {
 			color = mix(color, vec3(0.2, 0.185, 0.165) * (1.0 + fine * 0.5 + wide * 0.5), gutter * 0.75);
 			color *= 1.0 - 0.45 * smoothstep(0.22, 0.0, to_kerb + wide * 0.2);
 			lines = max(lines, (1.0 - smoothstep(0.01, 0.02 + blur, abs(to_kerb - 0.38))) * 0.5);
-			// Parked cars drip and scuff there.
-			color *= 1.0 - 0.1 * smoothstep(2.6, 1.0, to_kerb) * smoothstep(0.1, 0.35, marks.b);
+			// Bays to park in, on one side or both: older and paler asphalt with a seam along
+			// it, a stain of oil where an engine stood, and worn white lines between them.
+			const float BAY = 6.0;
+			const float DEEP = 2.0;
+			float sides = fract(UV2.y * 7.31);
+			float bays = floor((UV2.y - 20.0) / BAY);
+			float bay = (UV2.x - (UV2.y - bays * BAY) * 0.5) / BAY;
+			if (bays > 1.0 && bay > -0.05 && bay < bays + 0.05 && to_kerb < 2.8 && (sides < 0.4 || (sides < 0.7) == (UV.x > 0.0))) {
+				float aside = abs(fract(bay + 0.5) - 0.5) * BAY;
+				float strip = 1.0 - smoothstep(DEEP - blur, DEEP + blur, to_kerb);
+				color *= 1.0 + strip * 0.16;
+				vec2 stood = vec2(BAY * 0.5 - aside, to_kerb - 1.05) * vec2(0.8, 1.7);
+				color *= 1.0 - 0.42 * exp(-dot(stood, stood) * (2.0 - wide * 4.0)) * step(0.45, dice(vec2(floor(bay), UV2.y)).x);
+				float line = min(max(aside - 0.05, to_kerb - DEEP), max(abs(to_kerb - DEEP) - 0.05, aside - 0.5));
+				float paint = (1.0 - smoothstep(-blur * 0.5, blur * 0.5, line)) * step(0.4, to_kerb) * min(1.0, 0.1 / blur);
+				color = mix(color, vec3(0.56, 0.55, 0.5), paint * clamp(0.78 + fine * 1.2 + wide * 0.8, 0.0, 1.0));
+			}
+			// Where one strip of asphalt was laid against the next.
+			lines = max(lines, (1.0 - smoothstep(0.012, 0.024 + blur, abs(abs(UV.x) - 1.25 + wide * 0.14))) * clamp(0.04 / blur, 0.0, 1.0) * 0.6);
 		}
+		// Long cracks that wander, sealed with a band of tar: where the wide marks are just
+		// this dark, on some of the ground.
+		float level = abs(marks.g - 0.44) * blur / slope;
+		float sealed = (1.0 - smoothstep(0.022, 0.045 + blur, level)) * smoothstep(0.12, 0.3, marks.b) * clamp(0.05 / blur, 0.0, 1.0);
+		color *= 1.0 - sealed * 0.42;
 	}
 	float crack = smoothstep(0.86, 1.0, marks.b) * smoothstep(-0.02, 0.06, wide);
 	color *= 1.0 - max(crack * 0.7, lines) * 0.45 * wear;

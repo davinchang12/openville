@@ -25,6 +25,8 @@ uniform sampler2D grain : filter_linear_mipmap, repeat_enable;
 // Which of the traffic lights are on: 0 to 2 red, yellow and green along z, 3 to 5 along x
 // (core/traffic.gd).
 uniform float lit[6];
+uniform float stands = 0.0;  // how high the ground is that the lamps light (m)
+uniform float lamps_near = 0.4;  // on HIGH: of the map's light close by, where lamps are lights
 
 const float PLASTIC = 1.0;
 const float LACQUER = 2.0;
@@ -132,10 +134,10 @@ void fragment() {
 #ifdef HIGH
 	// (There the lamps near you are lights; this is for the rest, down the street, and for
 	// what the shops and signs throw.)
-	takes_light *= mix(0.4, 1.0, smoothstep(90.0, 150.0, distance(world, CAMERA_POSITION_WORLD)));
+	takes_light *= mix(lamps_near, 1.0, smoothstep(90.0, 150.0, distance(world, CAMERA_POSITION_WORLD)));
 #endif
 	if (city_night > 0.02 && takes_light > 0.0) {
-		float height = smoothstep(8.5, 3.0, world.y) * (n.y > 0.5 ? 1.0 : 0.6);
+		float height = smoothstep(8.5, 3.0, world.y - stands) * (n.y > 0.5 ? 1.0 : 0.6);
 		shine += color * lamps_at(world) * height * city_night * takes_light * 1.7;
 	}
 	ALBEDO = to_screen(color);

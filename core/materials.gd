@@ -117,6 +117,21 @@ func built_material() -> ShaderMaterial:
 	return _cache["built"]
 
 
+## The same for a yard far out of town, lit at night by lamps of its own: [where, what color,
+## how far] of each. `stands`: how high the ground is there (m).
+func built_lit_by(lamps: Array[Array], stands: float) -> ShaderMaterial:
+	var area := Rect2(lamps[0][0], Vector2.ZERO)
+	for one in lamps:
+		area = area.merge(Rect2(one[0], Vector2.ZERO).grow(one[2] + LIT_TEXEL * 2.0))
+	var across := Vector2i((area.size / LIT_TEXEL).ceil())
+	area.size = Vector2(across) * LIT_TEXEL
+	var m: ShaderMaterial = built_material().duplicate()
+	_lay_map(m, ImageTexture.create_from_image(_map_of(lamps, area.position, across)), area)
+	m.set_shader_parameter("stands", stands)
+	m.set_shader_parameter("lamps_near", 1.0)  # (none of these is a light)
+	return m
+
+
 ## What is only there to throw a shadow (MeshBatcher.SHADE).
 func shade_material() -> Material:
 	if not _cache.has("shade"):
@@ -319,22 +334,26 @@ func lamp_near(at: Vector3, reach: float) -> bool:
 ## road and whoever stands on it are in the same pool of light.
 func _draw_lamps() -> void:
 	_lit_drawn = _lamp_spots.size() + _glows.size()
-	var map := Image.create(_lit_map.get_width(), _lit_map.get_height(), false, Image.FORMAT_RGBA8)
+	var lamps: Array[Array] = _glows.duplicate()
+	for spot in _lamp_spots:
+		lamps.append([spot, LAMP_LIGHT, LAMP_REACH])
+	_lit_map = _map_of(lamps, _city.position, _lit_map.get_size())
+	(_textures["lamps"] as ImageTexture).update(_lit_map)
+
+
+static func _map_of(lamps: Array[Array], corner: Vector2, across: Vector2i) -> Image:
+	var map := Image.create(across.x, across.y, false, Image.FORMAT_RGBA8)
 	map.fill(Color.BLACK)
 	var pools := {}
-	for one in _glows:
-		_pool(map, pools, one[0], one[1], one[2])
-	for spot in _lamp_spots:
-		_pool(map, pools, spot, LAMP_LIGHT, LAMP_REACH)
+	for one in lamps:
+		_pool(map, pools, (one[0] - corner) / LIT_TEXEL, one[1], one[2])
 	map.convert(Image.FORMAT_RGB8)
-	_lit_map = map
-	(_textures["lamps"] as ImageTexture).update(map)
+	return map
 
 
 ## Four stamps for each color and size, a half texel apart: laid by whole texels alone, the
 ## pools of a row of lamps would stand unevenly.
-func _pool(map: Image, pools: Dictionary, at: Vector2, color: Color, reach: float) -> void:
-	var spot := (at - _city.position) / LIT_TEXEL
+static func _pool(map: Image, pools: Dictionary, spot: Vector2, color: Color, reach: float) -> void:
 	var part := Vector2i(int(fposmod(spot.x, 1.0) * 2.0), int(fposmod(spot.y, 1.0) * 2.0))
 	var wide := ceili(reach / LIT_TEXEL) + 1
 	var key := [color, reach, part]
@@ -352,8 +371,12 @@ func _pool(map: Image, pools: Dictionary, at: Vector2, color: Color, reach: floa
 ## Any material with core/lamps.gdshaderinc in it.
 func light_by_lamps(m: ShaderMaterial) -> void:
 	if _lit_map:
-		m.set_shader_parameter("lamp_light", _textures["lamps"])
-		m.set_shader_parameter("lamp_area", Vector4(_city.position.x, _city.position.y, 1.0 / _city.size.x, 1.0 / _city.size.y))
+		_lay_map(m, _textures["lamps"], _city)
+
+
+static func _lay_map(m: ShaderMaterial, map: Texture2D, area: Rect2) -> void:
+	m.set_shader_parameter("lamp_light", map)
+	m.set_shader_parameter("lamp_area", Vector4(area.position.x, area.position.y, 1.0 / area.size.x, 1.0 / area.size.y))
 
 
 # --- Night and rain --------------------------------------------------------------------------

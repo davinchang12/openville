@@ -25,6 +25,8 @@ const PropScript := preload("res://core/prop.gd")
 ## By night a shop's windows light the pavement before them: most warm, a few in a color.
 const SHOPLIGHT: Array[Color] = [Color(1.0, 0.76, 0.48, 0.85), Color(1.0, 0.7, 0.4, 0.8), Color(1.0, 0.84, 0.62, 0.8), Color(1.0, 0.4, 0.62, 0.75), Color(0.35, 0.85, 0.85, 0.7)]
 
+const CROSSING_LIGHT := Color(1.0, 0.74, 0.46, 0.5)
+
 signal block_built(block: Vector2i)
 signal block_freed(block: Vector2i)
 ## What can be bumped into on a block is there (solids_of): before the block is to be seen.
@@ -125,6 +127,11 @@ func setup(p_lots: CityLots) -> void:
 			Materials.add_lamp(lamp[0] + lamp[1] * 1.6)
 		for lot: Dictionary in b["lots"]:
 			_light_the_street(lot)
+	for x in range(plan.first.x, plan.first.x + plan.across + 1):
+		for z in range(plan.first.y, plan.first.y + plan.down + 1):
+			if plan.next_to(Vector2i(x, z)).size() > 2:  # (the lamps round a crossing light all of it)
+				var middle := plan.node(Vector2i(x, z))
+				Materials.add_glow(Vector3(middle.x, 0, middle.y), CROSSING_LIGHT, 16.0)
 	_flags = Image.create(32, (lots.by_number.size() + 31) / 32, false, Image.FORMAT_R8)
 	_near = ImageTexture.create_from_image(_flags)
 	Materials.far_material().set_shader_parameter("near_blocks", _near)
@@ -488,10 +495,12 @@ func _flag(number: int, near: bool) -> void:
 # --- What is always there --------------------------------------------------------------------------
 
 ## The asphalt of every street: a strip from corner to corner, and what lies between the
-## corners where streets meet. (UV: meters from its middle, and how far that is to its kerb.)
+## corners where streets meet. (UV: meters from its middle, and how far that is to its kerb;
+## UV2: meters along it, and how long it is, 0 where streets meet.)
 func _streets() -> MeshInstance3D:
 	var v := PackedVector3Array()
 	var uv := PackedVector2Array()
+	var along := PackedVector2Array()
 	var corners := {}  # node -> the points round it
 	for one: Array in plan.streets():
 		var from: Vector2i = one[0]
@@ -507,6 +516,7 @@ func _streets() -> MeshInstance3D:
 		for k: int in [0, 1, 2, 0, 2, 3]:
 			v.append(Vector3(strip[k].x, 0, strip[k].y))
 			uv.append(Vector2(-half if k < 2 else half, half))
+			along.append(Vector2(a.distance_to(b) if k in [1, 2] else 0.0, a.distance_to(b)))
 		for end: Array in [[from, a], [to, b]]:
 			if not corners.has(end[0]):
 				corners[end[0]] = PackedVector2Array()
@@ -532,11 +542,13 @@ func _streets() -> MeshInstance3D:
 	var n := PackedVector3Array()
 	n.resize(v.size())
 	n.fill(Vector3.UP)
+	along.resize(v.size())
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = v
 	arrays[Mesh.ARRAY_NORMAL] = n
 	arrays[Mesh.ARRAY_TEX_UV] = uv
+	arrays[Mesh.ARRAY_TEX_UV2] = along
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	mesh.surface_set_material(0, Materials.street_material())
