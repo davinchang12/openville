@@ -253,6 +253,7 @@ func _setup_environment() -> void:
 	# Lamps and the sun on the sea spill light, a white wall in the sun does not. (The same
 	# brightness for both: the low tier measures it as the screen shows it, not as light.)
 	env.glow_hdr_threshold = 2.2 if high else 1.42
+	env.glow_hdr_scale = 2.0 if high else 0.45  # (how far above that light spills in full)
 	env.adjustment_enabled = true
 	env.adjustment_saturation = 1.12
 	env.adjustment_contrast = 1.05
@@ -272,7 +273,10 @@ func _setup_environment() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.name = "Sun"
 	sun.shadow_enabled = high or not (OS.has_feature("mobile") or OS.has_feature("web"))
-	sun.directional_shadow_max_distance = 120.0 if high else 50.0
+	sun.directional_shadow_max_distance = 100.0 if high else 50.0
+	if not high:
+		# Everything that throws a shadow is drawn once for each split: two do for 50 m.
+		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.shadow_blur = 1.4
 	add_child(sun)
 
