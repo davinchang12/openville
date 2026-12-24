@@ -95,7 +95,8 @@ func look(delta: Vector2) -> void:
 	turn(Settings.look(delta))
 
 
-## The same as it is, whatever the player set: a weapon's kick, a thumb's aim helped along.
+## Turns it by exactly this, whatever the player chose for their own hand: a weapon's kick, a
+## thumb's aim helped along.
 func turn(delta: Vector2) -> void:
 	yaw -= delta.x
 	pitch = _tilted(delta.y)

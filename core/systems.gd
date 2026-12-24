@@ -23,6 +23,11 @@ const ALL := {
 	"sea_floor": "res://core/sea_floor.gd",
 	"skills": "res://core/skills.gd",
 	"radio": "res://core/radio.gd",
+	"shots": "res://core/shots.gd",
+	"gunplay": "res://core/gunplay.gd",
+	"cover": "res://core/cover.gd",
+	"weapon_rack": "res://core/weapon_rack.gd",
+	"gun_store": "res://core/gun_store.gd",
 }
 
 

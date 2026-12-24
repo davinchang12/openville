@@ -22,6 +22,9 @@ func run(t: Node) -> void:
 	skills.restore(kept)
 	t.check(gone == 0.0 and skills.share(&"breath") > 0.8 and player.run_cost < 0.7, "it is in the save, and an old one without it still loads")
 
+	skills.practise(&"shooting", 300.0)
+	t.check(player.spread > skills.SPREAD_LEAST and player.spread < 0.65, "a practised hand shoots closer to where it aims (%.2f as wide)" % player.spread)
+
 	var car: Node3D = main.spawn_vehicle("base.hatchback", player.global_position + Vector3(0, 0.1, 8), 0.0, "test:car")
 	skills.practise(&"driving", 300.0)
 	player.enter_vehicle(car)

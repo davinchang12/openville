@@ -18,10 +18,11 @@ const TIERS := [20.0, 40.0, 60.0, 80.0, 95.0]
 const HALF_AFTER := 100.0
 
 ## What it comes to, all of it learnt: what a run costs beside a beginner's, how hard a blow is
-## beside theirs, seconds more under water, how far steps carry, and what a driver gets out
-## of the tyres.
+## beside theirs, how wide their shots go, seconds more under water, how far steps carry, and
+## what a driver gets out of the tyres.
 const RUN_COST_LEAST := 0.45
 const STRENGTH_MOST := 1.6
+const SPREAD_LEAST := 0.55
 const BREATH_MOST := 30.0
 const STEPS_LEAST := 0.6
 const GRIP_MOST := 1.1
@@ -86,6 +87,7 @@ func practise(skill: StringName, amount: float) -> void:
 func _apply() -> void:
 	_player.run_cost = lerpf(1.0, RUN_COST_LEAST, share(&"stamina"))
 	_player.strength = lerpf(1.0, STRENGTH_MOST, share(&"strength"))
+	_player.spread = lerpf(1.0, SPREAD_LEAST, share(&"shooting"))
 
 
 ## Something done well: 1 is all of the slow seconds.
