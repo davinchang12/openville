@@ -100,6 +100,7 @@ func _run() -> void:
 			part = int(arg.trim_prefix("--part="))
 	if part in [0, 1]:
 		await _studio()
+		await _districts()
 		await _plain()
 		await _island()
 		await _buttons()
@@ -239,6 +240,38 @@ func _places() -> void:
 	_main.day_night.set_time(21.0)
 	await _shot("street_night", Vector3(1.5, 1.9, 30), Vector3(3.0, 2.6, 0), 70)
 	await _shot("street_neon", Vector3(47.5, 2.4, 61), Vector3(66, 4.0, 40), 70)
+
+
+## The city's districts, with whoever is out at that hour: from a corner of its streets (or a
+## block of its shore) towards another, so many metres up at each.
+func _districts() -> void:
+	var city := _main.get_node_or_null("City")
+	if city == null or not city.has_method("settle"):
+		return
+	var plan: RefCounted = city.plan
+	var node := func(x: int, z: int, up: float) -> Vector3: return Vector3(plan.node(Vector2i(x, z)).x, up, plan.node(Vector2i(x, z)).y)
+	var shore := func(z: int, up: float) -> Vector3: return Vector3(plan.middle(Vector2i(3, z)).x, up, plan.middle(Vector2i(3, z)).y)
+	for one: Array in [
+			["city_beach", 10.0, shore.call(-2, 2.6), shore.call(3, 2.0), 70],
+			["city_beach_front", 9.5, shore.call(1, 2.2) + Vector3(5, 0, 0), node.call(3, -2, 9.0), 70],
+			["city_downtown", 15.0, node.call(-1, -2, 2.2), node.call(-3, -4, 45.0), 80],
+			["city_gardens", 15.0, node.call(-7, 6, 2.4), node.call(-9, 6, 2.0), 70],
+			["city_gardens_above", 15.0, node.call(-6, 7, 34.0), node.call(-9, 4, 0.0), 65],
+			["city_kiln_yard", 15.0, node.call(-5, -8, 2.2), node.call(-7, -8, 5.0), 70],
+			["city_port", 15.0, node.call(2, -9, 14.0), node.call(0, -11, 6.0), 70],
+			["city_marina", 15.0, shore.call(9, 3.0), shore.call(12, 6.0), 70],
+			["city_wheel", 17.5, node.call(-1, 10, 2.2), node.call(1, 12, 18.0), 75],
+			["city_strip_dusk", 18.4, node.call(-2, 0, 2.2), node.call(-2, 3, 5.0), 70],
+			["city_strip_night", 21.5, node.call(-1, 3, 2.2), node.call(-3, 3, 5.0), 70],
+			["city_downtown_night", 21.0, node.call(-1, -2, 2.2), node.call(-3, -4, 45.0), 80],
+			["city_above", 16.0, Vector3(520, 230, 560), Vector3(-180, 0, -40), 60],
+			["city_above_night", 20.5, Vector3(420, 170, -420), Vector3(-160, 0, 60), 60],
+			["city_roofs", 15.0, node.call(-6, 2, 95.0), node.call(-1, -4, 20.0), 65]]:
+		_main.day_night.set_time(one[1])
+		await _go(Vector3(one[2].x, 0.0, one[2].z) if one[2].y < 100.0 else node.call(0, 0, 0.0))
+		await _shot(one[0], one[2], one[3], one[4])
+	await _go(Vector3(2.5, 0, 22))
+	_main.day_night.set_time(16.0)
 
 
 ## The same places under other skies. The city is on the east shore: the sun comes up over

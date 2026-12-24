@@ -64,7 +64,14 @@ core/
   nearby.gd        autoload: who in a scene group is near a point or along a line
   ways.gd          where one kind of mover can go, as points and links; the one on foot is built from the streets, roads, bridges and pier
   main.gd          boots a region, environment, spawns everything, builds/applies save deltas
-  city_builder.gd  deterministic city grid, edge blocks and skyline from region "city" settings
+  city_plan.gd     where a city's streets and blocks lie: a grid, or a plan with bent lines, streets of different widths, merged blocks and shores; everyone who asks about a street asks this
+  city_builder.gd  a city from region "city" settings: a grid built whole, or a plan handed to city_stream.gd
+  city_lots.gd     what stands on every block of a planned city, every address and landmark, worked out at the start and not built yet
+  city_stream.gd   a planned city coming and going around you: blocks in full near by, a few milliseconds of work a frame, silhouettes beyond
+  city_block.gd    one block built in steps, and what is solid on it; city_buildings.gd and city_pieces.gd are its buildings and what is no building; city_far.gd its silhouette
+  population.gd    how many people and cars are around you, and which, by district, hour and quality step
+  district_name.gd the name of the district or town you come into, said once
+  old_places.gd    a save from before the city had its shape of today: what would stand in a wall is put on the street
   street_kit.gd    shophouses, towers, power poles, lamps, trees, parked scooters
   home.gd          the player's home: the garage's rolling shutter (up while they are near, down once nothing is under it) and its lights
   house.gd         someone else's home: its locked front door, forced the way a car is got into (a crime), and the burglar alarm some have

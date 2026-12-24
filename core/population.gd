@@ -65,8 +65,7 @@ func setup(p_world: Node) -> void:
 		_towns = world.world_gen.roads.settlements
 	if not _plan.streamed and _town_people().is_empty():
 		set_process(false)
-		return
-	_fill(world.player.global_position)
+	# (The first ones come out in the first frame, when every other system stands too.)
 
 
 ## A number out of twelve, one for each two hours, between the two nearest.
@@ -185,7 +184,7 @@ func _too_many(list: Array[Node3D], count: int) -> void:
 
 ## Not someone in the middle of something: a fight, a call to the police, a taxi.
 func _free_to_go(one: Node3D) -> bool:
-	return one.state == "walk" and one.reports.is_empty() and one != world.taxi_fares.caller \
+	return (one.state == "walk" or one.state == "busy") and one.reports.is_empty() and one != world.taxi_fares.caller \
 			and not one.is_in_group("objective") and not (one.has_method("wanted_here") and one.wanted_here())
 
 
@@ -215,6 +214,8 @@ func _out_on_a_block(role: StringName, at: Vector3, first: bool) -> bool:
 		one.position = pos
 		world.npc_root.add_child(one)
 		(officers if role == &"officer" else people).append(one)
+		if role == &"pedestrian" and world.systems.has("scenarios"):
+			world.systems["scenarios"].settle(one)  # (something to be doing: sitting, sweeping, talking)
 		return true
 	return false
 
