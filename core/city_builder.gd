@@ -138,6 +138,10 @@ static func build(cfg: Dictionary, avoid: Array[Vector3] = []) -> Node3D:
 	# Landmarks (police station, hospital): {role, name, pos (sidewalk in front), yaw}.
 	var landmarks: Array[Dictionary] = []
 	root.set_meta("landmarks", landmarks)
+	# Landmarks with a room of their own behind the door ("interior", see core/interior.gd):
+	# {role, facade: Transform3D, width, depth, interior}.
+	var halls: Array[Dictionary] = []
+	root.set_meta("halls", halls)
 	# The player's home, when the region has one ("home": {"block": [x, z]}): the first
 	# shophouse in that block that is not on a corner, a landmark or a walk-in shop (so no
 	# shop or landmark moves). {facade: Transform3D, width, block: Vector2i}, or {}.
@@ -221,7 +225,10 @@ static func build(cfg: Dictionary, avoid: Array[Vector3] = []) -> Node3D:
 							houses.append({"facade": StreetKit.at(pos, row["yaw"]), "width": w, "block": block_at, "key": "house:%d,%d" % [ix, iz]})
 							lived_in = true
 						else:
-							kit.ruko(w, storeys, shop_name, corner and k == 0, corner and k == count - 1, walk_in)
+							var hall := String(landmark.get("interior", ""))
+							kit.ruko(w, storeys, shop_name, corner and k == 0, corner and k == count - 1, walk_in, "", "hall" if hall != "" else "shutter")
+							if hall != "":
+								halls.append({"role": landmark["role"], "facade": StreetKit.at(pos, row["yaw"]), "width": w, "depth": depth, "interior": hall})
 						# (A home is no shop: no job or fare goes to it. Both draw from dice of
 						# their own, so one shop fewer changes nothing else.)
 						if not lived_in:

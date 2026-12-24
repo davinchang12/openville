@@ -77,7 +77,8 @@ static func _named(world: Node, where: Dictionary, run: Node) -> Transform3D:
 				return facade.translated_local(Vector3(0, 0, room.end.y + 2.6))
 		return facade.translated_local(Vector3(0, 0, -1.6))
 	if where.has("hall"):
-		return hall_spot(world, String(where["hall"]), String(where.get("spot", "door")))
+		var room := hall(world, String(where["hall"]))
+		return room.spot(String(where.get("spot", "door"))) if room else NOWHERE
 	if where.has("who") and run:
 		var person: Node3D = run.person(String(where["who"]))
 		return person.global_transform if person else NOWHERE
@@ -107,12 +108,12 @@ static func _town(world: Node, called: String, nth: int) -> Vector3:
 	return Vector3.INF if doors.is_empty() else doors[nth % doors.size()]["pos"]
 
 
-## A place in a room of the city that is furnished from a file ("" for no such place).
-static func hall_spot(world: Node, role: String, spot: String) -> Transform3D:
-	for hall: Node3D in world.get_tree().get_nodes_in_group("interior"):
-		if hall.role == role:
-			return hall.spot(spot)
-	return NOWHERE
+## The room of the city with that part in it ("bank"), or null.
+static func hall(world: Node, role: String) -> Node3D:
+	for one: Node3D in world.get_tree().get_nodes_in_group("interior"):
+		if one.role == role:
+			return one
+	return null
 
 
 ## Facing the road that passes nearest.

@@ -1,0 +1,10 @@
+{
+	"id": "bayport.bike_shop",
+	"name": {"en": "Bike Shop", "id": "Bike Shop"},
+	"shop": "BIKE SHOP",
+	"price": 3800,
+	"weekly": 470,
+	"about": {"en": "Teo runs it. You'd only get the worry.", "id": "Teo yang jalankan. Kamu cuma kebagian pusingnya."},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

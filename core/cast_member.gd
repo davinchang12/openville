@@ -54,6 +54,7 @@ var _leader: Node3D
 var _target: Node3D
 var _seat: Node3D
 var _line: Array[Vector3] = []
+var _trail: Array[Vector3] = []
 var _rethink := 0.0
 var _pace := WALK
 var _was_down := false
@@ -64,6 +65,7 @@ func cast_as(p_person: String, def: Dictionary, look := {}) -> void:
 	person_id = p_person
 	name_text = Content.display_name(def)
 	setup(&"pedestrian", GameState.region().get("city", {}), Vector2i.ZERO, 0, 1, (def.get("look", {}) as Dictionary).merged(look, true))
+	role = &"cast"  # (nobody of the street: no fare, no one to be counted among them)
 	fighter = false
 	state = "stand"
 	_may = {}
@@ -233,6 +235,20 @@ func _rest() -> void:
 		_body.set_pose(idle_pose if _body.has_pose(idle_pose) else "stand")
 
 
+## Where whoever they follow has walked, so that they come round the same corners and in at
+## the same doors.
+func _mind_the_trail(at: Vector3) -> void:
+	if _trail.is_empty() or _flat(_trail[-1], at) > 0.8:
+		_trail.append(at)
+		if _trail.size() > 60:
+			_trail.pop_front()
+
+
+func _sees(at: Vector3) -> bool:
+	var ray := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 1.1, at + Vector3.UP * 1.1, 1)
+	return get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+
+
 func _keep_up(delta: float) -> void:
 	if not is_instance_valid(_leader):
 		stand()
@@ -243,6 +259,10 @@ func _keep_up(delta: float) -> void:
 	if car and gap < BOARD and absf(car.speed) < 2.0 and not car.wrecked:
 		ride(car)
 		return
+	if car:
+		_trail.clear()
+	else:
+		_mind_the_trail(at)
 	if gap > KEEP.z and not _near_camera(SLEEP_DISTANCE * 0.5) or gap > KEEP.z * 3.0:
 		_come_up_to(_leader)
 		return
@@ -262,6 +282,7 @@ func _come_up_to(who: Node3D) -> void:
 	var y := _footing(back)
 	global_position = Vector3(back.x, y, back.z) if not is_nan(y) else who.global_position
 	_line.clear()
+	_trail.clear()
 
 
 func _go_for(delta: float) -> void:
@@ -325,6 +346,18 @@ func _go(to: Vector3, pace: float, delta: float, near: float) -> bool:
 func _way_to(to: Vector3) -> Array[Vector3]:
 	var world: Node = get_tree().get_first_node_in_group("world_root")
 	var line: Array[Vector3] = [to]
+	if order == "follow" and not _trail.is_empty() and _flat(to, global_position) < 40.0:
+		if _sees(to):
+			_trail.clear()
+			return line
+		# (From wherever on the trail they are nearest to.)
+		var near := 0
+		for k in _trail.size():
+			if _flat(_trail[k], global_position) <= _flat(_trail[near], global_position):
+				near = k
+		line = _trail.slice(near)
+		line.append(to)
+		return line
 	if _flat(to, global_position) < 22.0 or world == null or world.ways_on_foot == null:
 		return line
 	var way: PackedVector3Array = world.ways_on_foot.route(global_position, to)

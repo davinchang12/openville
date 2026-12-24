@@ -1,0 +1,7 @@
+{
+	"id": "bayport.van_guard",
+	"name": {"en": "Van guard", "id": "Penjaga mobil uang"},
+	"look": {"shirt": "wall_grey", "pants": "dark", "skin": "skin_medium"},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

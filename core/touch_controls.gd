@@ -254,6 +254,8 @@ func _is_so(what: String) -> bool:
 ## What using the thing within reach comes to.
 func _use_icon() -> String:
 	var focus: Node = _player().focus
+	if focus.has_method("touch_icon"):
+		return focus.touch_icon()
 	if focus.has_method("doorway"):
 		return "door"
 	if focus.has_method("has_tag"):

@@ -26,6 +26,8 @@ const FULL := 200.0
 ## Where you are in the window, down from its top: more of what is ahead than behind.
 const YOU := 0.6
 const RIM := 3.0
+## The city's landmarks that have a sign, by their role.
+const LANDMARKS := {"police_station": &"police", "hospital": &"hospital", "bank": &"bank"}
 ## How far apart two signs stand (px at size 1).
 const SIGN_ROOM := 19.0
 ## How often the signs are looked for (s).
@@ -244,7 +246,8 @@ func signs() -> Array[Dictionary]:
 	if world.get("home"):
 		out.append({"sign": &"home", "at": world.home.global_position, "pin": &""})
 	for place: Dictionary in world.landmarks:
-		out.append({"sign": &"hospital" if place["role"] == "hospital" else &"police", "at": place["pos"], "pin": &""})
+		if LANDMARKS.has(place["role"]):
+			out.append({"sign": LANDMARKS[place["role"]], "at": place["pos"], "pin": &""})
 	for station in get_tree().get_nodes_in_group("gas_station"):
 		out.append({"sign": &"fuel", "at": station.global_position, "pin": &""})
 	out.append_array(shops)

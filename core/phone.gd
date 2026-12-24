@@ -1,18 +1,38 @@
 extends Control
 ## The in-game phone (P): a rounded body with a screen: the time and the signal along its
-## top, a home screen with the hour, your money, what is next and the apps, a map of the
-## region to mark a place on, and a jobs app with delivery work.
+## top, a home screen with the hour, your money, what is next and the apps, and the apps: a
+## map of the region to mark a place on, and those of APPS, a script each
+## (core/phone_app.gd). The camera is the screen itself (core/phone_camera.gd).
 ## While it is open the mouse is free so you can tap the screen; walking still works. On a
 ## screen too low for a standing phone it lies on its side.
 
 const MapView := preload("res://core/phone_map.gd")
 const Icons := preload("res://core/map_icons.gd")
 const Style := preload("res://core/ui_style.gd")
+const Camera := preload("res://core/phone_camera.gd")
 
+## What is on it besides the map: its screen's name -> its script and its title.
+const APPS := {
+	"jobs": ["res://core/phone_work.gd", "phone_jobs"],
+	"messages": ["res://core/phone_messages.gd", "phone_messages"],
+	"people": ["res://core/phone_people.gd", "phone_people"],
+	"photos": ["res://core/phone_photos.gd", "phone_photos"],
+	"bank": ["res://core/phone_bank.gd", "phone_bank"],
+	"market": ["res://core/phone_market.gd", "phone_market"],
+}
+## The signs on the home screen, in rows: a screen, its sign's two colours; the camera and
+## the save are no screens.
+const HOME := [
+	["map", "phone_map", "1f5f6b", "2f8f86"], ["jobs", "phone_jobs", "b4532f", "e58a3f"],
+	["messages", "phone_messages", "2f7a48", "4fb36b"], ["people", "phone_people", "5a45a0", "8a6fdc"],
+	["camera", "phone_camera", "3c464e", "66747e"], ["bank", "phone_bank", "1d4f7c", "3a86c0"],
+	["market", "phone_market", "1c262d", "33444f"], ["save", "phone_save", "8a3550", "cc5f78"],
+]
 const STANDING := Vector2(324, 640)
 const LYING := Vector2(520, 366)
 ## The case round the glass, and the corners of the two.
 const CASE := 11.0
+const APP := 58.0
 const CORNER := 42.0
 const STATUS_HEIGHT := 34.0
 const EDGE := 14.0
@@ -20,6 +40,7 @@ const EDGE := 14.0
 var world: Node
 var jobs: Node
 var map: Control
+var camera: Control
 
 var _lying := false
 var _body: Control
@@ -40,7 +61,7 @@ var _place_spot: Control
 var _place_title: Label
 var _place_line: Label
 var _clear_button: Button
-var _jobs_list: VBoxContainer
+var _dock: GridContainer
 var _was_captured := false
 var _by_pad := false
 var _shown := 0
@@ -63,11 +84,17 @@ func _ready() -> void:
 	_glass.clip_contents = true
 	var paper := _layer(_glass)
 	paper.draw.connect(_draw_paper.bind(paper))
-	for screen_name: String in ["home", "map", "jobs"]:
+	for screen_name: String in ["home", "map"]:
 		_screens[screen_name] = _layer(_glass)
+	for app: String in APPS:
+		_screens[app] = load(APPS[app][0]).new()
+		_screens[app].setup(self, APPS[app][1])
+		_glass.add_child(_screens[app])
 	_build_home(_screens["home"])
 	_build_map(_screens["map"])
-	_build_jobs(_screens["jobs"])
+	camera = Camera.new()
+	camera.setup(world)
+	get_parent().add_child.call_deferred(camera)
 	_status = _layer(_glass)
 	_status.draw.connect(_draw_status)
 	_clock = Style.label("", 14, Style.TEXT, true)
@@ -75,8 +102,6 @@ func _ready() -> void:
 	var bezel := _layer(_body)
 	bezel.draw.connect(_draw_bezel.bind(bezel))
 	resized.connect(_fit)
-	if jobs:
-		jobs.changed.connect(_refresh_jobs)
 	if world.get("route"):
 		world.route.changed.connect(_refresh_next)
 	_fit()
@@ -108,6 +133,7 @@ func _fit() -> void:
 	_glass.offset_bottom = -CASE
 	_clock.position = Vector2(24, 7)
 	_home_box.vertical = not _lying
+	_dock.columns = 3 if _lying else 4
 	map.covered = Vector4(0, STATUS_HEIGHT, 0, 86)
 	_place_card.anchor_right = 0.62 if _lying else 1.0
 	_place_card.offset_right = 0.0 if _lying else -EDGE + 4.0
@@ -132,8 +158,8 @@ func _show(screen_name: String) -> void:
 	_open = screen_name
 	for one: String in _screens:
 		_screens[one].visible = one == screen_name
-	if screen_name == "jobs":
-		_refresh_jobs()
+	if APPS.has(screen_name):
+		_screens[screen_name].opened()
 	elif screen_name == "map":
 		map.center_on_you()
 	_refresh_next()
@@ -151,6 +177,8 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
 		if _open == "home":
 			toggle()
+		elif APPS.has(_open):
+			_screens[_open].go_back()
 		else:
 			_show("home")
 		get_viewport().set_input_as_handled()
@@ -181,7 +209,7 @@ func _process(_delta: float) -> void:
 	if not visible or world.day_night == null:
 		return
 	var time: String = world.day_night.clock_text()
-	var now := hash([time, GameState.money, _open, roundi(world.route.metres / 10.0)])
+	var now := hash([time, GameState.money, _open, roundi(world.route.metres / 10.0), _unread()])
 	if now == _shown:
 		return
 	_shown = now
@@ -189,7 +217,12 @@ func _process(_delta: float) -> void:
 	_big_clock.text = time
 	_today.text = "%s · %s" % [world.day_night.date_text(), world.weather.label() if world.get("weather") else ""]
 	_money.text = GameState.format_money(GameState.money)
+	_dock.get_child(2).get_child(0).queue_redraw()
 	_refresh_next()
+
+
+func _unread() -> int:
+	return world.systems["missions"].unread() if world.systems.has("missions") else 0
 
 
 # --- The home screen --------------------------------------------------------------------
@@ -219,7 +252,9 @@ func _build_home(screen: Control) -> void:
 	wallet.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	today.add_child(wallet)
 	var purse := _column(wallet, 0)
-	purse.add_child(Style.label(Content.t("phone_wallet"), 13, Color(Style.TEXT, 0.7)))
+	var wallet_name := Style.label("", 13, Color(Style.TEXT, 0.7))
+	Content.write(wallet_name, "phone_wallet")
+	purse.add_child(wallet_name)
 	_money = Style.label("", 26, Style.MONEY, true)
 	purse.add_child(_money)
 	today.add_child(_gap(8))
@@ -243,33 +278,49 @@ func _build_home(screen: Control) -> void:
 	lines.add_child(_next_title)
 	lines.add_child(_next_line)
 
-	var dock := HBoxContainer.new()
-	dock.alignment = BoxContainer.ALIGNMENT_CENTER
-	dock.size_flags_vertical = Control.SIZE_SHRINK_END
-	dock.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	dock.add_theme_constant_override("separation", 30)
-	_home_box.add_child(dock)
-	dock.add_child(_app(&"app_map", Content.t("phone_map"), Color("1f5f6b"), Color("2f8f86"), _show.bind("map")))
-	dock.add_child(_app(&"app_jobs", Content.t("phone_jobs"), Color("b4532f"), Color("e58a3f"), _show.bind("jobs")))
+	_dock = GridContainer.new()
+	_dock.size_flags_vertical = Control.SIZE_SHRINK_END
+	_dock.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_dock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dock.add_theme_constant_override("h_separation", 10)
+	_dock.add_theme_constant_override("v_separation", 12)
+	_home_box.add_child(_dock)
+	for one: Array in HOME:
+		_dock.add_child(_app(StringName("app_" + String(one[0])), one[1], Color(String(one[2])), Color(String(one[3])), _open_app.bind(one[0])))
 
 
-## An app: its drawn sign on a rounded square, its name under it.
+func _open_app(app: String) -> void:
+	match app:
+		"camera":
+			toggle()
+			camera.open()
+		"save":
+			world.save_game()
+		_:
+			_show(app)
+
+
+## An app: its drawn sign on a rounded square, its name under it, and how many messages
+## nobody has read yet.
 func _app(sign_name: StringName, title: String, low: Color, high: Color, action: Callable) -> Control:
 	var box := VBoxContainer.new()
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_theme_constant_override("separation", 6)
+	box.add_theme_constant_override("separation", 4)
 	var button := Button.new()
-	button.custom_minimum_size = Vector2(76, 76)
+	button.custom_minimum_size = Vector2(APP, APP)
 	button.focus_mode = Control.FOCUS_NONE
-	Style.faces(button, low, 21)
+	Style.faces(button, low, 17)
 	button.draw.connect(func() -> void:
-		var shine := Style.panel(high, 21)
-		shine.set_corner_radius_all(19)
-		button.draw_style_box(shine, Rect2(2, 2, 72, 68))
-		Icons.draw(button, sign_name, Vector2(38, 37), 1.1))
+		button.draw_style_box(Style.panel(high, 15), Rect2(2, 2, APP - 4, APP - 7))
+		Icons.draw(button, sign_name, Vector2(APP * 0.5, APP * 0.5 - 1.0), 0.86)
+		if sign_name == &"app_messages" and _unread() > 0:
+			var at := Vector2(APP - 5, 5)
+			button.draw_circle(at, 10.0, Color("e2525c"), true, -1.0, true)
+			button.draw_string(Style.font(true), at + Vector2(-9, 5), str(mini(_unread(), 9)), HORIZONTAL_ALIGNMENT_CENTER, 18, 13, Color.WHITE))
 	button.pressed.connect(action)
 	box.add_child(button)
-	var label := Style.label(title, 13)
+	var label := Style.label("", 12)
+	Content.write(label, title)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(label)
 	return box
@@ -311,7 +362,7 @@ func _build_map(screen: Control) -> void:
 	_place_spot = Control.new()
 	_place_spot.custom_minimum_size = Vector2(26, 0)
 	_place_spot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_place_spot.draw.connect(func() -> void: Icons.draw(_place_spot, &"goal_far" if world.route.kind in [world.route.Kind.JOB, world.route.Kind.FARE] else &"mark_far", Vector2(15, _place_spot.size.y * 0.5), 1.15))
+	_place_spot.draw.connect(func() -> void: Icons.draw(_place_spot, &"goal_far" if world.route.kind in [world.route.Kind.JOB, world.route.Kind.FARE, world.route.Kind.MISSION] else &"mark_far", Vector2(15, _place_spot.size.y * 0.5), 1.15))
 	row.add_child(_place_spot)
 	var words := _column(row, -2)
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -359,6 +410,9 @@ func _refresh_next() -> void:
 
 func _name_of_goal() -> String:
 	var route: Node = world.route
+	if route.kind == route.Kind.MISSION:
+		var run: Node = world.systems["missions"].run
+		return Content.words(run.def["title"]) if run else ""
 	if route.kind == route.Kind.FARE:
 		return Content.t("map_fare")
 	if route.kind == route.Kind.JOB and not jobs.active.is_empty():
@@ -379,97 +433,7 @@ func name_of(place: Vector3) -> String:
 	return Content.t("map_waypoint")
 
 
-# --- Jobs -------------------------------------------------------------------------------
-
-func _build_jobs(screen: Control) -> void:
-	var ground := _layer(screen)
-	ground.draw.connect(func() -> void: ground.draw_rect(Rect2(Vector2.ZERO, ground.size), Style.INK))
-	var back := _round_button(&"back", _show.bind("home"))
-	back.position = Vector2(EDGE - 2, STATUS_HEIGHT + 4)
-	screen.add_child(back)
-	var title := Style.label(Content.t("phone_jobs"), 22, Style.TEXT, true)
-	title.position = Vector2(EDGE + 50, STATUS_HEIGHT + 9)
-	screen.add_child(title)
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
-	scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
-	scroll.offset_left = EDGE - 2
-	scroll.offset_right = -EDGE + 2
-	scroll.offset_top = STATUS_HEIGHT + 56
-	scroll.offset_bottom = -20
-	screen.add_child(scroll)
-	_jobs_list = VBoxContainer.new()
-	_jobs_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_jobs_list.add_theme_constant_override("separation", 10)
-	scroll.add_child(_jobs_list)
-
-
-func _refresh_jobs() -> void:
-	if _jobs_list == null:
-		return
-	if _open == "jobs":
-		_focus_first.call_deferred()
-	for child in _jobs_list.get_children():
-		child.queue_free()
-	if jobs == null:
-		return
-	if jobs.active.is_empty():
-		_jobs_list.add_child(Style.label(Content.t("job_offers"), 13, Style.MUTED))
-		for i in jobs.offers.size():
-			var offer := _job_card(jobs.offers[i], Style.CARD)
-			offer.pressed.connect(jobs.accept.bind(i))
-			_jobs_list.add_child(offer)
-		return
-	var job: Dictionary = jobs.active
-	_jobs_list.add_child(Style.label(Content.t("job_active"), 13, Style.MUTED))
-	var card := _job_card(job, Style.CARD_LIT)
-	var to_map := func() -> void:
-		_show("map")
-		map.show_way()
-	card.pressed.connect(to_map)
-	_jobs_list.add_child(card)
-	var hint := Style.label(Content.t("job_go_drop") if GameState.carrying_job else Content.t("job_go_pickup", [job["from"]]), 14, Style.TEXT)
-	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_jobs_list.add_child(hint)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	row.add_child(_pill(Content.t("job_show"), Style.WORK, Color("2b2415"), to_map))
-	row.add_child(_pill(Content.t("job_cancel"), Color("4b2a2c"), Color("ffc9c0"), jobs.cancel))
-	_jobs_list.add_child(row)
-
-
-## A job: from where to where, down a dotted line, and what it pays. All of it is a button.
-func _job_card(job: Dictionary, color: Color) -> Button:
-	var card := Button.new()
-	card.custom_minimum_size.y = 92
-	card.focus_mode = Control.FOCUS_NONE
-	Style.faces(card, color, 20)
-	card.draw.connect(func() -> void:
-		Icons.draw(card, &"parcel", Vector2(26, 27), 0.95)
-		for k in 3:
-			card.draw_circle(Vector2(26, 41.0 + k * 5.5), 1.5, Color(Style.MUTED, 0.7), true, -1.0, true)
-		Icons.draw(card, &"goal_far", Vector2(26, 65), 1.05))
-	var pay := Style.label(GameState.format_money(int(job["reward"])), 20, Style.MONEY, true)
-	var far := Style.label(Style.distance(float(job.get("distance", 0.0))), 13, Style.MUTED)
-	for side: Array in [[pay, 13.0], [far, 55.0]]:
-		var label: Label = side[0]
-		label.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-		label.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-		label.offset_right = -16
-		label.offset_top = side[1]
-		card.add_child(label)
-	for line: Array in [[job["from"], 16.0, Color(Style.TEXT, 0.8), false], [job["to"], 54.0, Style.TEXT, true]]:
-		var label := Style.label(String(line[0]), 15, line[2], line[3])
-		label.set_anchors_preset(Control.PRESET_TOP_WIDE)
-		label.offset_left = 48
-		label.offset_right = -80
-		label.offset_top = line[1]
-		label.clip_text = true
-		label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		card.add_child(label)
-	return card
-
+# --- Small helpers and what is drawn ----------------------------------------------------
 
 func _pill(text: String, color: Color, ink: Color, action: Callable) -> Button:
 	var button := Button.new()
@@ -486,8 +450,6 @@ func _pill(text: String, color: Color, ink: Color, action: Callable) -> Button:
 	button.pressed.connect(action)
 	return button
 
-
-# --- Small helpers and what is drawn ----------------------------------------------------
 
 func _column(parent: Node, gap: int) -> VBoxContainer:
 	var box := VBoxContainer.new()

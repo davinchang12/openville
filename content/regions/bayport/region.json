@@ -188,6 +188,12 @@
 					2,
 					0
 				]
+			},
+			{
+				"name": "BAYPORT TRUST",
+				"role": "bank",
+				"block": [1, 1],
+				"interior": "bayport.bank"
 			}
 		],
 		"home": {

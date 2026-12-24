@@ -103,7 +103,7 @@
 			"within": 3,
 			"by": "foot",
 			"with": ["box"],
-			"unlock": "bank",
+			"open": "bank.front",
 			"if": "approach=quiet",
 			"task": {"en": "Go in with the cleaners' key.", "id": "Masuk pakai kunci petugas kebersihan."},
 			"say": [{"you": {"en": "Morning. Floors.", "id": "Pagi. Mau ngepel."}}]
@@ -114,7 +114,7 @@
 			"enter": ["guard"],
 			"ready": true,
 			"if": "approach=loud",
-			"unlock": "bank",
+			"open": "bank.front",
 			"alarm": "bank_robbery",
 			"checkpoint": true,
 			"task": {"en": "Put the guard down.", "id": "Jatuhkan penjaganya."},
@@ -187,7 +187,7 @@
 				]
 			},
 			"at": {"hall": "bank", "spot": "box"},
-			"open": "vault",
+			"open": "bank.vault",
 			"checkpoint": true,
 			"task": {"en": "Take box 212.", "id": "Ambil kotak 212."}
 		},

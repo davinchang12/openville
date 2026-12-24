@@ -49,6 +49,7 @@ var _cast := {}
 var _cars := {}
 var _things := {}
 var _taken := {}
+var _opened: Array = []  # the doors of the city's rooms it has opened, "bank.vault"
 var _lines: Array = []
 var _line_left := 0.0
 var _taken_out := ""
@@ -108,6 +109,8 @@ func go_back(to := {}) -> void:
 		_bring_person(name_, kept["cast"][name_])
 	for name_: String in kept["taken"]:
 		_taken[name_] = true
+	for door: String in kept["opened"]:
+		_open_door(door)
 	if GameState.carrying != "":
 		GameState.put_down()
 	if String(kept["hand"]) != "":
@@ -150,7 +153,7 @@ func _keep() -> void:
 	kept = {
 		"step": objective.at, "facts": facts.duplicate(), "haul": haul, "tally": tally.duplicate(), "hand": GameState.carrying if not GameState.carrying_job else "",
 		"you": {"pos": _vec(you() + (Vector3.ZERO if in_car != "" or player.vehicle == null else player.vehicle.global_basis.x * 1.6)), "yaw": player.vehicle.rotation.y if player.vehicle else player.facing(), "car": in_car},
-		"cast": {}, "cars": {}, "taken": _taken.keys(),
+		"cast": {}, "cars": {}, "taken": _taken.keys(), "opened": _opened.duplicate(),
 	}
 	for name_: String in _cast:
 		var one: Node3D = _cast[name_]
@@ -197,6 +200,11 @@ func put_away() -> void:
 	_cars.clear()
 	_things.clear()
 	_taken.clear()
+	for door: String in _opened:
+		var hall := Places.hall(world, door.get_slice(".", 0))
+		if hall:
+			hall.shut(door.get_slice(".", 1))
+	_opened.clear()
 
 
 # --- What it brings into the world ------------------------------------------------------
@@ -292,6 +300,15 @@ func put_thing(step: Dictionary) -> void:
 	_things[name_] = one
 
 
+## A door of one of the city's rooms: "bank.front", "bank.vault". It is shut again when the
+## mission is over.
+func _open_door(which: String) -> void:
+	var hall := Places.hall(world, which.get_slice(".", 0))
+	if hall and not _opened.has(which):
+		_opened.append(which)
+		hall.open(which.get_slice(".", 1))
+
+
 func has_thing(name_: String) -> bool:
 	return _taken.has(name_)
 
@@ -377,6 +394,8 @@ func come_to(step: Dictionary) -> void:
 	task = Content.words(step.get("task", {}))
 	if step.has("say"):
 		speak(step["say"])
+	if step.has("open"):
+		_open_door(step["open"])
 	if step.has("alarm"):
 		world.wanted.alarmed(step["alarm"], you())
 	if step.get("checkpoint", false) or kept.is_empty():

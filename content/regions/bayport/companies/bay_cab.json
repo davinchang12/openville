@@ -1,0 +1,11 @@
+{
+	"id": "bayport.bay_cab",
+	"name": {"en": "Bay Cab"},
+	"code": "CAB",
+	"price": 22,
+	"swing": 0.01,
+	"about": {"en": "Yellow, on time, in that order.", "id": "Kuning, tepat waktu, urutannya begitu."},
+	"moved_by": {"fare": 0.012, "carjack": -0.012, "rain": 0.004},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

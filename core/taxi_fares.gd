@@ -8,6 +8,9 @@ extends Node
 
 const Objective := preload("res://core/objective.gd")
 
+## A fare was brought to the door and paid.
+signal paid(amount: int)
+
 enum State { IDLE, HAILING, RIDING }
 
 const HAIL_RANGE := Vector2(20.0, 90.0)
@@ -121,6 +124,7 @@ func _on_a_mission() -> bool:
 func _over(why: String) -> void:
 	if why == "":
 		GameState.earn(fare)
+		paid.emit(fare)
 		_end(Content.t("taxi_thanks"))
 	else:
 		_end(Content.t(why) if why == "taxi_gave_up" else "")

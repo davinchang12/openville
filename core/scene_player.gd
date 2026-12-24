@@ -60,14 +60,28 @@ func _ready() -> void:
 	_camera.far = world.camera_rig.far_distance
 	add_child(_camera)
 	_camera.make_current()
-	# (Not seen, but as they were: the HUD goes on showing and hiding them by itself.)
-	for child: Control in world.hud._root.get_children():
-		if child != world.hud._subtitle and child != run.missions.card:
-			child.visibility_layer = 0
-			_hidden.append(child)
+	_hidden = clear_screen(world.hud, [world.hud._subtitle, run.missions.card])
 	_bars = _black_bars()
 	add_child(_bars)
 	_next_shot()
+
+
+## Takes everything off the screen but `leave`: not seen, but as they were, so the HUD goes
+## on showing and hiding them by itself. Gives back what to give to `bring_back`.
+static func clear_screen(hud: Node, leave: Array) -> Array[Control]:
+	var gone: Array[Control] = []
+	for child: Control in hud._root.get_children():
+		if not leave.has(child):
+			child.visibility_layer = 0
+			gone.append(child)
+	return gone
+
+
+static func bring_back(gone: Array[Control]) -> void:
+	for child in gone:
+		if is_instance_valid(child):
+			child.visibility_layer = 1
+	gone.clear()
 
 
 func _black_bars() -> CanvasLayer:
@@ -205,9 +219,7 @@ func close() -> void:
 	world.camera_rig._camera.make_current()
 	world.camera_rig.yaw = world.player.facing()
 	world.camera_rig.snap_to_target()
-	for child in _hidden:
-		child.visibility_layer = 1
-	_hidden.clear()
+	bring_back(_hidden)
 	_camera.queue_free()
 	_camera = null
 	_bars.queue_free()

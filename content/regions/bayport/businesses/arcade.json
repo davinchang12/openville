@@ -1,0 +1,13 @@
+{
+	"id": "bayport.arcade",
+	"name": {"en": "Arcade", "id": "Arcade"},
+	"shop": "ARCADE",
+	"price": 9000,
+	"weekly": 1150,
+	"about": {
+		"en": "Everything here was built to take money. It still does.",
+		"id": "Semua di sini dibuat buat makan uang. Sampai sekarang masih."
+	},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

@@ -7,11 +7,16 @@ extends Node
 ## A mission that fails can be tried again from its last checkpoint; after three times it
 ## can be let go, and the story goes on as if it had been done, without its money or its
 ## medal. One that is done can be played again from the phone.
+##
+## Most begin with whoever gives them, face to face. Some ("starts") begin at the board on
+## the garage wall at home, where the big job is planned, and some with a call: those are
+## taken on the phone.
 
 const Run := preload("res://core/mission_run.gd")
 const Card := preload("res://core/mission_card.gd")
 const CastMember := preload("res://core/cast_member.gd")
 const Places := preload("res://core/places.gd")
+const MissionThing := preload("res://core/mission_thing.gd")
 
 ## Something about what there is to do has changed.
 signal changed
@@ -30,6 +35,10 @@ const CALLS_AFTER := 14.0
 const MESSAGES_KEPT := 40
 ## Played again, a mission pays this share of what it did.
 const AGAIN := 0.1
+## The board: what it looks like, and where it hangs in the garage (on the wall between you
+## and the neighbours, at the height of your eyes).
+const BOARD := "bayport.plan_board"
+const BOARD_AT := {"home": "garage", "offset": [-2.55, 0.0, -0.6], "turn": -90}
 ## What someone good at something makes of the time it takes: skill 1 to 5.
 const SKILL := [1.4, 1.4, 1.15, 0.95, 0.75, 0.6]
 
@@ -41,6 +50,8 @@ var run: Node
 var again := false
 ## mission id -> "" (let go), "bronze", "silver", "gold"
 var done := {}
+## mission id -> the day it was last done, for those that come round again.
+var last_done := {}
 var facts := {}
 ## How often the one under way has failed.
 var failures := 0
@@ -50,6 +61,7 @@ var messages: Array[Dictionary] = []
 var _told := {}  # mission id -> true: they have rung about it
 var _tell_in := {}
 var _givers := {}  # person id -> CastMember
+var _board: Node3D
 var _look := 0.0
 var _picture := {}  # the last picture taken: {from: Transform3D, fov, aspect}
 
@@ -69,9 +81,13 @@ func all() -> Array:
 	return mine
 
 
-## Is it open to you: what comes before it done, and what it asks for so?
+## Is it open to you: what comes before it done, what it asks for so, and it not done yet
+## (or long enough ago, for work that comes round again)?
 func open(def: Dictionary) -> bool:
-	return not done.has(def["id"]) and def.get("after", []).all(func(id: String) -> bool: return done.has(id)) and holds(def.get("if", []))
+	var was_done := func(id: String) -> bool: return done.has(id)
+	if done.has(def["id"]) and (not def.has("repeat_days") or world.day_night.day - int(last_done.get(def["id"], 0)) < int(def["repeat_days"])):
+		return false
+	return def.get("after", []).all(was_done) and (not def.has("after_any") or def["after_any"].any(was_done)) and holds(def.get("if", []))
 
 
 func offered() -> Array:
@@ -139,10 +155,37 @@ func signs() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if run and run.goal() != Vector3.INF:
 		out.append({"sign": &"goal", "at": run.goal(), "pin": &"goal_far"})
+	if run == null and is_instance_valid(_board) and on_the_board() != "":
+		out.append({"sign": &"giver_BOARD", "at": _board.global_position, "pin": &"giver_BOARD"})
 	for one in waiting():
 		var letter := StringName("giver_" + String(Content.people[one["who"]].get("letter", "?")))
 		out.append({"sign": letter, "at": one["at"].origin, "pin": letter})
 	return out
+
+
+## What the board at home has for you now (a mission's id, or "").
+func on_the_board() -> String:
+	for def: Dictionary in offered():
+		if def.get("starts", "giver") == "board":
+			return def["id"]
+	return ""
+
+
+## The board goes up with the first plan there is to make, and stays.
+func _hang_board() -> void:
+	if is_instance_valid(_board) or world.home == null or not all().any(func(def: Dictionary) -> bool: return def.get("starts", "") == "board" and (done.has(def["id"]) or open(def))):
+		return
+	_board = MissionThing.new()
+	_board.setup(Content.items[BOARD]["model"], Places.find(world, BOARD_AT))
+	_board.when = func() -> bool: return run == null and on_the_board() != ""
+	_board.used.connect(func() -> void: start(on_the_board()))
+	world.add_child(_board)
+
+
+func _take_board_down() -> void:
+	if is_instance_valid(_board):
+		_board.queue_free()
+	_board = null
 
 
 func _place_givers() -> void:
@@ -233,6 +276,8 @@ func _done() -> void:
 			come_true(name_, def["sets"][name_])
 	if not done.has(def["id"]) or MEDALS.find(medal) > MEDALS.find(done[def["id"]]):
 		done[def["id"]] = medal
+	last_done[def["id"]] = world.day_night.day
+	_told.erase(def["id"])
 	if pay > 0:
 		GameState.earn(pay)
 	var line := GameState.format_money(pay) if pay > 0 else ""
@@ -344,7 +389,7 @@ func unread() -> int:
 func _ring_round(delta: float) -> void:
 	for def: Dictionary in offered():
 		var id: String = def["id"]
-		if _told.has(id) or not def.has("call"):
+		if not def.has("call") or _told.has(id):
 			continue
 		_tell_in[id] = float(_tell_in.get(id, CALLS_AFTER)) - delta
 		if _tell_in[id] <= 0.0 and run == null:
@@ -394,6 +439,7 @@ func _process(delta: float) -> void:
 	if _look > 0.0:
 		return
 	_look = LOOK_EVERY
+	_hang_board()
 	_place_givers()
 	_ring_round(LOOK_EVERY)
 
@@ -410,6 +456,8 @@ func save() -> Dictionary:
 		kept["messages"] = messages.duplicate(true)
 	if not _told.is_empty():
 		kept["told"] = _told.keys()
+	if not last_done.is_empty():
+		kept["last_done"] = last_done.duplicate()
 	if run and not again:
 		kept["run"] = {"id": run.def["id"], "kept": run.kept, "failures": failures}
 	return kept
@@ -423,6 +471,7 @@ func restore(data: Dictionary) -> void:
 		run.queue_free()
 		run = null
 	_send_givers_off()
+	_take_board_down()
 	again = false
 	done = (data.get("done", {}) as Dictionary).duplicate()
 	facts = (data.get("facts", {}) as Dictionary).duplicate()
@@ -430,6 +479,7 @@ func restore(data: Dictionary) -> void:
 	_told.clear()
 	for id: String in data.get("told", []):
 		_told[id] = true
+	last_done = (data.get("last_done", {}) as Dictionary).duplicate()
 	_tell_in.clear()
 	var was: Dictionary = data.get("run", {})
 	failures = int(was.get("failures", 0))

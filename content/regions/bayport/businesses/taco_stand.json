@@ -1,0 +1,13 @@
+{
+	"id": "bayport.taco_stand",
+	"name": {"en": "Taco Stand", "id": "Taco Stand"},
+	"shop": "TACO STAND",
+	"price": 1200,
+	"weekly": 150,
+	"about": {
+		"en": "Three stools, one opinion. Pays for itself in tacos.",
+		"id": "Tiga bangku, satu pendapat. Balik modal pakai taco."
+	},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

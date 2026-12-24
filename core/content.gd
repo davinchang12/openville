@@ -5,6 +5,8 @@ extends Node
 ## are all plain JSON files, so contributors can extend the world without touching code.
 
 const CONTENT_ROOT := "res://content"
+## The group (and the note on each of them) of what is written in the player's language.
+const SIGNS := &"written_words"
 
 var palette: Dictionary = {}    # color name -> Color
 var items: Dictionary = {}      # item id -> definition
@@ -13,6 +15,7 @@ var regions: Dictionary = {}    # region id -> definition
 var people: Dictionary = {}     # person id -> someone with a name (the missions' cast)
 var missions: Dictionary = {}   # mission id -> definition (docs/missions.md)
 var businesses: Dictionary = {} # business id -> definition
+var companies: Dictionary = {}  # company id -> definition (what the market trades in)
 var interiors: Dictionary = {}  # interior id -> what stands in a hall
 var strings: Dictionary = {}    # language -> { key -> text }
 var language := "en"
@@ -28,7 +31,7 @@ func load_all() -> void:
 	palette.clear()
 	items.clear()
 	vehicles.clear()
-	for kept: Dictionary in [regions, people, missions, businesses, interiors]:
+	for kept: Dictionary in [regions, people, missions, businesses, companies, interiors]:
 		kept.clear()
 	strings.clear()
 	errors.clear()
@@ -64,6 +67,7 @@ func load_all() -> void:
 			_load_definitions(region_path + "/people", region_id, people)
 			_load_definitions(region_path + "/missions", region_id, missions)
 			_load_definitions(region_path + "/businesses", region_id, businesses)
+			_load_definitions(region_path + "/companies", region_id, companies)
 			_load_definitions(region_path + "/interiors", region_id, interiors)
 
 	for message in errors:
@@ -114,6 +118,14 @@ func display_name(def: Dictionary) -> String:
 ## to English.
 func words(said: Dictionary) -> String:
 	return String(said.get(language, said.get("en", "")))
+
+
+## Writes a UI string on something with a `text`, for as long as it stands, in whatever
+## language is spoken.
+func write(on: Node, key: String) -> void:
+	on.set_meta(SIGNS, key)
+	on.add_to_group(SIGNS)
+	on.set(&"text", t(key))
 
 
 ## Translates a UI string key. "{0}", "{1}" ... are replaced by args.

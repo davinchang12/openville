@@ -8,9 +8,6 @@ signal used
 ## Whether it can be used now (asked every frame you are near), or none: always.
 var when := Callable()
 var icon := "use"
-## Kept in the pocket, not in the hands.
-var pocket := true
-var item_id := ""
 
 
 ## p_model: an item's or a room's model from content (core/model.gd).

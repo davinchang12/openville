@@ -1,0 +1,11 @@
+{
+	"id": "bayport.tidelight",
+	"name": {"en": "Tidelight Power"},
+	"code": "TDL",
+	"price": 47,
+	"swing": 0.006,
+	"about": {"en": "Keeps the lamps on. Mostly.", "id": "Bikin lampu tetap nyala. Biasanya."},
+	"moved_by": {"storm": -0.012, "clear": 0.001},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

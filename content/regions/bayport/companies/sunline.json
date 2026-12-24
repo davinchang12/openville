@@ -1,0 +1,11 @@
+{
+	"id": "bayport.sunline",
+	"name": {"en": "Sunline Hotels"},
+	"code": "SUN",
+	"price": 56,
+	"swing": 0.011,
+	"about": {"en": "Sells the beach by the night.", "id": "Jual pantai per malam."},
+	"moved_by": {"clear": 0.003, "rain": -0.004, "storm": -0.01, "shooting": -0.012, "run_over": -0.006},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

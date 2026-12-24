@@ -138,6 +138,9 @@ func _process(delta: float) -> void:
 		_clock_text.text = "%d:%02d" % [int(ceilf(left)) / 60, int(ceilf(left)) % 60]
 		_clock_text.add_theme_color_override("font_color", Style.LOSS if left < 10.0 else Style.TEXT)
 	var share: float = run.share() if run else -1.0
+	for other: String in ["robbery", "cash_van"]:
+		if share < 0.0 and missions.world.systems.has(other):
+			share = missions.world.systems[other].share()
 	_bar.visible = share > 0.0 and share < 1.0
 	_bar.value = maxf(share, 0.0)
 

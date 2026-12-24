@@ -60,6 +60,12 @@ static func _draw(pen: Pen, sign_name: StringName) -> void:
 		&"hospital":
 			_tile(pen, Color("e2525c"))
 			pen.shape([Vector2(-1.7, -5.2), Vector2(1.7, -5.2), Vector2(1.7, -1.7), Vector2(5.2, -1.7), Vector2(5.2, 1.7), Vector2(1.7, 1.7), Vector2(1.7, 5.2), Vector2(-1.7, 5.2), Vector2(-1.7, 1.7), Vector2(-5.2, 1.7), Vector2(-5.2, -1.7), Vector2(-1.7, -1.7)], white)
+		&"bank":
+			_tile(pen, Color("2f7fb8"))
+			pen.shape([Vector2(-5.8, -2), Vector2(0, -5.8), Vector2(5.8, -2)], white)
+			for k in 3:
+				pen.box(Rect2(-4.4 + k * 3.3, -1.2, 2.0, 4.4), 0.3, white)
+			pen.box(Rect2(-5.8, 3.8, 11.6, 1.8), 0.4, white)
 		&"fuel":
 			_tile(pen, Color("8a63d2"))
 			pen.box(Rect2(-4.6, -5, 6.4, 10), 1.2, white)
@@ -104,6 +110,48 @@ static func _draw(pen: Pen, sign_name: StringName) -> void:
 			pen.shape([Vector2(-19, -8), Vector2(0, 1), Vector2(0, 21), Vector2(-19, 11)], Color("f3c98a"))
 			pen.shape([Vector2(19, -8), Vector2(19, 11), Vector2(0, 21), Vector2(0, 1)], Color("dba862"))
 			pen.shape([Vector2(-11.5, -11.6), Vector2(-7, -13.7), Vector2(12, -4.7), Vector2(12, 3), Vector2(7.6, 5.1), Vector2(7.6, -2.6)], Color("c4574a"))
+		&"app_messages":
+			pen.box(Rect2(-20, -17, 40, 28), 11.0, white)
+			pen.shape([Vector2(-13, 8), Vector2(-1, 10), Vector2(-15, 20)], white)
+			for k in 3:
+				pen.disc(Vector2(-9.0 + k * 9.0, -3), 2.9, Color("3d9a5a"))
+		&"app_people":
+			for one: Array in [[Vector2(9, 0), 0.8, Color("c9bdf2")], [Vector2(-5, 1), 1.0, white]]:
+				var at: Vector2 = one[0]
+				var by: float = one[1]
+				pen.disc(at + Vector2(0, -8.5) * by, 7.4 * by, one[2])
+				var body: Array[Vector2] = []
+				for k in 17:
+					body.append(at + (Vector2(0, 17) + Vector2(-14, 0).rotated(PI * k / 16.0) * Vector2(1, 1.05)) * by)
+				pen.shape(body, one[2])
+		&"app_camera":
+			pen.box(Rect2(-8, -17, 16, 10), 3.0, Color("dfe5e8"))
+			pen.box(Rect2(-21, -11, 42, 28), 6.0, white)
+			pen.disc(Vector2(0, 3), 10.4, Color("2a333a"))
+			pen.disc(Vector2(0, 3), 7.0, Color("4c9bd0"))
+			pen.disc(Vector2(-2.4, 0.6), 2.1, white)
+			pen.disc(Vector2(15, -5.6), 1.9, Color("f2674f"))
+		&"app_bank":
+			pen.shape([Vector2(-20, -7), Vector2(0, -19), Vector2(20, -7)], white)
+			for k in 4:
+				pen.box(Rect2(-16.0 + k * 9.4, -4, 4.8, 15), 1.0, white)
+			pen.box(Rect2(-20, 12.5, 40, 5), 1.4, white)
+		&"app_market":
+			pen.line([Vector2(-20, 17), Vector2(20, 17)], 1.6, Color(1, 1, 1, 0.35))
+			pen.line([Vector2(-19, 9), Vector2(-10, 0), Vector2(-3, 6), Vector2(8, -8), Vector2(18, -15)], 3.6, Style.MONEY)
+			pen.shape([Vector2(9.5, -17.5), Vector2(20.5, -17.5), Vector2(20.5, -6.5)], Style.MONEY)
+		&"app_save":
+			pen.shape([Vector2(-17, -17), Vector2(11, -17), Vector2(17, -11), Vector2(17, 17), Vector2(-17, 17)], white)
+			pen.box(Rect2(-9, -17, 16, 11), 1.0, Color("a8465f"))
+			pen.box(Rect2(1.5, -15, 3.6, 7), 0.6, white)
+			pen.box(Rect2(-11, 0, 22, 17), 1.5, Color("f0b7c3"))
+		&"sale":
+			_tile(pen, Color("2e8b57"))
+			pen.shape([Vector2(0, -5.6), Vector2(5.2, -5.6), Vector2(5.2, -0.4), Vector2(-0.8, 5.6), Vector2(-6, 0.4)], white)
+			pen.disc(Vector2(3, -3.4), 1.1, Color("2e8b57"))
+		&"yours":
+			_tile(pen, Color("2e8b57"))
+			pen.line([Vector2(-4.4, 0.4), Vector2(-1.2, 3.6), Vector2(4.6, -3.4)], 2.0, white)
 		&"back":
 			pen.line([Vector2(2.6, -6), Vector2(-3.4, 0), Vector2(2.6, 6)], 2.4, white)
 		&"plus":

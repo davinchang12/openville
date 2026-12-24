@@ -1,0 +1,13 @@
+{
+	"id": "bayport.laundromat",
+	"name": {"en": "Laundromat", "id": "Laundromat"},
+	"shop": "LAUNDROMAT",
+	"price": 2400,
+	"weekly": 300,
+	"about": {
+		"en": "Fourteen machines, thirteen of them working. Mara stays.",
+		"id": "Empat belas mesin, tiga belas yang nyala. Mara tetap di sini."
+	},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}
