@@ -94,6 +94,19 @@ static func _draw(pen: Pen, sign_name: StringName) -> void:
 			pen.line([Vector2(-3.4, -5), Vector2(-3.4, 5)], 2.2, white)
 			pen.line([Vector2(3.4, -5), Vector2(3.4, 5)], 2.2, white)
 			pen.line([Vector2(-3.4, 0), Vector2(3.4, 0)], 2.2, white)
+		&"airfield":
+			_tile(pen, Color("3f6f8f"))
+			pen.shape([Vector2(0, -6.4), Vector2(1.0, -5.0), Vector2(1.0, 4.6), Vector2(-1.0, 4.6), Vector2(-1.0, -5.0)] as Array[Vector2], white)
+			pen.shape([Vector2(-6.4, 0.9), Vector2(0, -2.6), Vector2(6.4, 0.9), Vector2(6.4, 2.2), Vector2(0, 0.6), Vector2(-6.4, 2.2)] as Array[Vector2], white)
+			pen.line([Vector2(-2.6, 5.2), Vector2(2.6, 5.2)], 1.5, white)
+		&"sea":
+			# An anchor.
+			_tile(pen, Color("2f7fb8"))
+			pen.line([Vector2(0, -3.4), Vector2(0, 5.0)], 1.9, white)
+			pen.line([Vector2(-2.8, -1.4), Vector2(2.8, -1.4)], 1.7, white)
+			pen.line([Vector2(-5.2, 1.2), Vector2(-4.0, 3.9), Vector2(0, 5.4), Vector2(4.0, 3.9), Vector2(5.2, 1.2)], 1.9, white)
+			pen.disc(Vector2(0, -4.6), 1.9, white)
+			pen.disc(Vector2(0, -4.6), 0.8, Color("2f7fb8"))
 		&"parcel":
 			_disc(pen, Color("b98652"))
 			_parcel(pen, white, Color("b98652"))
@@ -120,6 +133,12 @@ static func _draw(pen: Pen, sign_name: StringName) -> void:
 		&"town":
 			pen.disc(Vector2.ZERO, 5.0, Color(0.05, 0.08, 0.1, 0.75))
 			pen.disc(Vector2.ZERO, 3.2, white)
+		&"officer_blue", &"officer_red":
+			pen.disc(Vector2.ZERO, 5.4, Color("0f171c"))
+			pen.disc(Vector2.ZERO, 4.0, Color("4a86ff") if sign_name == &"officer_blue" else Color("ff5a4e"))
+		&"last_seen":
+			pen.shape([Vector2(0, -8), Vector2(8, 0), Vector2(0, 8), Vector2(-8, 0)], Color("0f171c"))
+			pen.shape([Vector2(0, -5.5), Vector2(5.5, 0), Vector2(0, 5.5), Vector2(-5.5, 0)], Color(1.0, 0.8, 0.36, 0.9))
 		&"me":
 			var arrow: Array[Vector2] = [Vector2(0, -10.5), Vector2(7.6, 7.4), Vector2(0, 3.9), Vector2(-7.6, 7.4)]
 			pen.outline(arrow, 2.2, Color("10202b"))

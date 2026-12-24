@@ -33,6 +33,8 @@ var _blink := 0.0
 var _held_dir := 0
 var _hold := 0.0
 var _spot: SpotLight3D
+var _lit_now := -1  # which lamps are lit (a bit each for left, right and reverse), and how many are broken
+var _glow_now := -1.0
 
 
 func setup(model: Node3D) -> void:
@@ -94,16 +96,25 @@ func _process(delta: float) -> void:
 		if _hold <= 0.0:
 			_held_dir = 0
 	var on := fmod(_blink * BLINK_HZ, 1.0) < 0.5
-	for lamp in _left:
-		lamp.visible = (_held_dir < 0 or hazards) and on and not _is_out(lamp)
-	for lamp in _right:
-		lamp.visible = (_held_dir > 0 or hazards) and on and not _is_out(lamp)
-	for lamp in _reverse:
-		lamp.visible = reversing and not _is_out(lamp)
-	var tail: float = Materials.lamp_energy()
-	for m in _brake_materials:
-		m.emission_energy_multiplier = BRAKE_GLOW if braking else tail
-	_update_beam()
+	var left := (_held_dir < 0 or hazards) and on
+	var right := (_held_dir > 0 or hazards) and on
+	# (Mostly nothing has changed, and to set a material's value again is not free.)
+	var lit_now := int(left) + 2 * int(right) + 4 * int(reversing) + 8 * out.size()
+	if lit_now != _lit_now:
+		_lit_now = lit_now
+		for lamp in _left:
+			lamp.visible = left and not _is_out(lamp)
+		for lamp in _right:
+			lamp.visible = right and not _is_out(lamp)
+		for lamp in _reverse:
+			lamp.visible = reversing and not _is_out(lamp)
+	var glow: float = BRAKE_GLOW if braking else Materials.lamp_energy()
+	if glow != _glow_now:
+		_glow_now = glow
+		for m in _brake_materials:
+			m.emission_energy_multiplier = glow
+	if beam or _spot:
+		_update_beam()
 
 
 ## One spotlight for the player's car after dark (lights are costly: only one car gets it).

@@ -24,6 +24,7 @@
 	"pitch": 0.8,
 	"zoom": 16,
 	"muzzle": [0, 0.07, -0.82],
+	"mounts": {"muzzle": [0, 0.07, -0.82], "under": [0, 0.02, -0.36]},
 	"left_hand": [0, 0.026, -0.3],
 	"economy": {"price": 4200},
 	"license": "CC-BY-4.0",

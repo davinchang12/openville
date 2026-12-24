@@ -1,0 +1,10 @@
+{
+  "id": "base.shirt",
+  "name": {"en": "Shirt", "id": "Kemeja"},
+  "license": "CC0-1.0",
+  "author": "Openville",
+  "part": "top",
+  "price": 28,
+  "colors": ["blue", "white", "dark", "olive"],
+  "cut": "shirt"
+}

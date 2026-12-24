@@ -1,0 +1,49 @@
+{
+ "id": "base.gun_out",
+ "sees": [
+  "gun_out"
+ ],
+ "within": 10,
+ "answers": [
+  {
+   "do": "back_off",
+   "weight": 4,
+   "seconds": [
+    2,
+    4
+   ],
+   "line": "react_gun_out"
+  },
+  {
+   "do": "flee",
+   "weight": 2,
+   "line": "react_gun"
+  },
+  {
+   "do": "hands_up",
+   "to": 4,
+   "weight": 2,
+   "seconds": [
+    2,
+    4
+   ],
+   "line": "react_please"
+  },
+  {
+   "do": "film",
+   "temper": [
+    "nosy"
+   ],
+   "from": 5,
+   "weight": 1,
+   "seconds": [
+    3,
+    5
+   ]
+  },
+  {
+   "do": "ignore",
+   "weight": 3
+  }
+ ]
+}

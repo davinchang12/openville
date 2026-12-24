@@ -1,0 +1,44 @@
+{
+  "id": "base.diner",
+  "name": {"en": "Diner", "id": "Rumah makan"},
+  "license": "CC0-1.0",
+  "author": "Openville",
+  "hours": [6, 24],
+  "deep": 11.0,
+  "aisle": 0.1,
+  "walls": {"color": "#f1e6cf", "dado": "#4fa3a0", "dado_look": "tiles"},
+  "floor": {"color": "#f0ebe0", "look": "checks"},
+  "ambient": "#988c78",
+  "pieces": [
+    {"put": "pendant", "at": [-1.6, 2.6], "bright": 1.0, "color": "#c8382f"},
+    {"put": "pendant", "at": [-1.6, 4.9], "bright": 1.0, "color": "#c8382f"},
+    {"put": "pendant", "at": [-1.6, 7.2], "bright": 1.0, "color": "#c8382f"},
+    {"put": "pendant", "at": [1.3, 3.6], "bright": 1.0, "color": "#c8382f"},
+    {"put": "pendant", "at": [1.3, 6.4], "bright": 1.0, "color": "#c8382f"},
+    {"put": "booth", "at": [-1.75, 2.7], "turn": 90},
+    {"put": "booth", "at": [-1.75, 4.95], "turn": 90},
+    {"put": "booth", "at": [-1.75, 7.2], "turn": 90},
+    {"put": "bar", "at": [1.2, 5.0], "turn": 90, "wide": 4.6, "stools": 5, "color": "#4fa3a0", "top": "#e6e2d8", "top_look": "stone", "seats": "#c8382f", "till": 0.3},
+    {"put": "kitchen", "at": 5.0, "by": "right", "wide": 4.2, "color": "#d9d3c4"},
+    {"put": "menu_board", "at": 0.4, "by": "back", "wide": 2.4},
+    {"put": "fridge", "at": 1.7, "by": "back", "wide": 1.2},
+    {"put": "words", "at": 9.4, "by": "left", "say": "HOT PIE", "color": "#c8382f", "glow": 2.0, "tall": 0.34},
+    {"put": "poster", "at": 3.8, "by": "left", "of": [0.1, 0.2, 0.3], "up": 1.75},
+    {"put": "plant", "at": -2.1, "by": "back", "out": 0.35}
+  ],
+  "staff": [
+    {"at": [1.75, 5.2], "turn": 90, "way": [[1.75, 8.0], [0.2, 8.0]], "pose": "serve", "look": {"shirt": "wall_pink", "pants": "dark"}}
+  ],
+  "guests": [
+    {"spot": "sit", "count": 6, "pose": ["sit", "sip", "sit"], "prop": ["", "plate", "cup"]}
+  ],
+  "sells": [
+    {"name": {"en": "Cheeseburger", "id": "Burger keju"}, "price": 9, "energy": 34, "prop": "plate"},
+    {"name": {"en": "Pancakes", "id": "Panekuk"}, "price": 7, "energy": 30, "prop": "plate"},
+    {"name": {"en": "Tomato soup", "id": "Sup tomat"}, "price": 6, "energy": 24, "prop": "plate"},
+    {"name": {"en": "Cherry pie", "id": "Pai ceri"}, "price": 5, "energy": 20, "prop": "plate"},
+    {"name": {"en": "Filter coffee", "id": "Kopi tubruk"}, "price": 2, "energy": 14, "prop": "cup"}
+  ],
+  "music": "gold_2",
+  "loud": -24
+}

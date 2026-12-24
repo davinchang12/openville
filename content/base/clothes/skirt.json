@@ -1,0 +1,10 @@
+{
+  "id": "base.skirt",
+  "name": {"en": "Skirt", "id": "Rok"},
+  "license": "CC0-1.0",
+  "author": "Openville",
+  "part": "bottom",
+  "price": 24,
+  "colors": ["red", "navy", "mustard"],
+  "legs": "skirt"
+}

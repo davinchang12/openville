@@ -1,0 +1,10 @@
+{
+  "id": "base.brimmed_hat",
+  "name": {"en": "Brimmed hat", "id": "Topi laken"},
+  "license": "CC0-1.0",
+  "author": "Openville",
+  "part": "hat",
+  "price": 60,
+  "colors": ["dark", "wall_grey", "wall_sand"],
+  "shape": "brim"
+}

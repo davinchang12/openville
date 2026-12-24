@@ -1,0 +1,10 @@
+{
+  "id": "base.bucket_hat",
+  "name": {"en": "Bucket hat", "id": "Topi bundar"},
+  "license": "CC0-1.0",
+  "author": "Openville",
+  "part": "hat",
+  "price": 18,
+  "colors": ["wall_sand", "olive", "navy"],
+  "shape": "bucket"
+}

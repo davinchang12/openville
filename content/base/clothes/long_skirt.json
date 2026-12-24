@@ -1,0 +1,10 @@
+{
+  "id": "base.long_skirt",
+  "name": {"en": "Long skirt", "id": "Rok panjang"},
+  "license": "CC0-1.0",
+  "author": "Openville",
+  "part": "bottom",
+  "price": 36,
+  "colors": ["teal_dark", "brick", "navy"],
+  "legs": "long_skirt"
+}

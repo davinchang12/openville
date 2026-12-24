@@ -279,6 +279,7 @@ func _whose_corner() -> void:
 			if gangs.corners.is_empty():
 				found[district] = "nobody"
 				continue
+			var corner: RefCounted = gangs.corners[0]
 			var middle: Vector3 = gangs.corners[0].middle
 			if gangs.corners[0].gang != gang:
 				found[district] = gangs.corners[0].gang
@@ -288,11 +289,12 @@ func _whose_corner() -> void:
 				found[district] = "theirs"
 			await _in("heron_beach", 21.0)
 			await _t.frames(90)
-			if not gangs.corners.is_empty():
-				found[district] += ", and they stay when you leave"
-				for one: Node in _still_there(gangs.corners[0].members):
+			if gangs.corners.has(corner):
+				found[district] += ", and they stay when you leave (%.0f s on, %.0f m away)" % [corner.time, Places.flat(corner.middle, _main.player.global_position)]
+			for other: RefCounted in gangs.corners:  # (or others, near where you are now)
+				for one: Node in _still_there(other.members):
 					one.queue_free()
-				gangs.corners.clear()
+			gangs.corners.clear()
 	_t.check(found.size() >= 3 and found.values().all(func(how: String) -> bool: return how == "theirs"), "a gang has a corner on its own streets, near you, for as long as you are about (%s)" % found)
 
 
@@ -472,7 +474,7 @@ func _out_of_town() -> void:
 		var half: float = yard["size"].length() * 0.5
 		if gen.city_gap(middle.x, middle.z) < half or absf(gen.height(middle.x, middle.z) - middle.y) > 0.6 or middle.y < gen.sea_level:
 			wrong.append(id)
-	_t.check(gen.roads.yards.size() == 4 and wrong.is_empty(), "the helipad, the respray, the customs yard and the base are out of town on level land (%d, wrong: %s)" % [gen.roads.yards.size(), wrong])
+	_t.check(gen.roads.yards.size() == 6 and wrong.is_empty(), "the helipad, the respray, the customs yard, the base, the airfield and its apron are out of town on level land (%d, wrong: %s)" % [gen.roads.yards.size(), wrong])
 
 
 # --- Shops with a part -------------------------------------------------------------------------------

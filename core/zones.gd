@@ -8,7 +8,8 @@ extends Node3D
 ##
 ## A zone in region data:
 ##   "yard"      which of the world's yards it is
-##   "look"      what stands on it: "base" or "customs"
+##   "look"      what stands on it: "base", "customs" or "apron" (an airfield's, whose fence is
+##               open to the field)
 ##   "name"      in each language
 ##   "crime"     what being in there is (core/crimes.gd)
 ##   "team"      who comes out: {"role", "count"}
@@ -21,6 +22,7 @@ const Boom := preload("res://core/gate_boom.gd")
 const PersonScript := preload("res://core/person.gd")
 const Shapes := preload("res://core/shapes.gd")
 const Around := preload("res://core/around.gd")
+const AirfieldKit := preload("res://core/airfield_kit.gd")
 
 const GATE_WIDE := 7.6
 ## Beside the barrier there is room for someone on foot (m).
@@ -32,6 +34,8 @@ const WARNS_AGAIN := 40.0
 const ABOVE := 45.0
 const CHECK_EVERY := 0.25
 const FENCE_HIGH := 2.9
+## How much of an apron's back is open to the field, to either side of where (m).
+const TAXI_WIDE := 27.0
 
 var world: Node
 var zones: Array[Dictionary] = []
@@ -178,16 +182,26 @@ func _build(cfg: Dictionary, place: Dictionary) -> Dictionary:
 	var side := half.x - 0.6
 	var back := -front
 	var fence: Array[Vector3] = [Vector3(gate + GATE_WIDE * 0.5, 0, front), Vector3(side, 0, front), Vector3(side, 0, back), Vector3(-side, 0, back), Vector3(-side, 0, front), Vector3(gate - GATE_WIDE * 0.5, 0, front)]
+	if cfg["look"] == "apron":
+		var way_out := half.x - TAXI_WIDE - 1.0
+		var before: Array[Vector3] = [fence[0], fence[1], fence[2], Vector3(way_out + TAXI_WIDE, 0, back)]
+		Fence.along(yard, before, FENCE_HIGH)
+		var after: Array[Vector3] = [Vector3(way_out - TAXI_WIDE, 0, back), fence[3], fence[4], fence[5]]
+		fence = after
 	Fence.along(yard, fence, FENCE_HIGH)
 	var boom := Boom.new()
 	boom.setup(GATE_WIDE - WAY_ROUND)
 	yard.add_child(boom)
 	boom.position = Vector3(gate - GATE_WIDE * 0.5 + 0.1, Yard.UP, front)
 	_booth(yard, Vector3(gate + GATE_WIDE * 0.5 + 2.2, 0, front - 2.6))
-	var doors: Array = _base(yard, half) if cfg["look"] == "base" else _customs(yard, half)
+	var doors: Array = []
+	match cfg["look"]:
+		"base": doors = _base(yard, half)
+		"customs": doors = _customs(yard, half)
+		"apron": doors = AirfieldKit.apron(yard, half)
 	yard.words(Content.display_name(cfg).to_upper(), Vector3(gate + GATE_WIDE * 0.5 + 6.6, 1.95, front + 0.12), 0.42, Color("f4f4f0"))
 	yard.block(Vector3(6.4, 0.9, 0.08), Vector3(gate + GATE_WIDE * 0.5 + 6.6, 1.95, front + 0.05), Color("a8322a"))
-	yard.finish()
+	yard.finish(1500.0 if cfg["look"] == "apron" else 650.0)  # (a hangar is seen from the air)
 	var guard: Node3D = PersonScript.new()
 	guard.setup(&"guard", world.region.get("city", {}), Vector2i.ZERO, 0, 1)
 	guard.go("stand")

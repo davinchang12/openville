@@ -28,11 +28,14 @@ const FULL := 200.0
 const YOU := 0.6
 const RIM := 3.0
 ## The city's landmarks that have a sign, by their role.
-const LANDMARKS := {"police_station": &"police", "hospital": &"hospital", "bank": &"bank", "garage": &"garage", "dealer": &"dealer", "paint_shop": &"paint", "helipad": &"helipad"}
+const LANDMARKS := {"police_station": &"police", "hospital": &"hospital", "bank": &"bank", "garage": &"garage", "dealer": &"dealer", "paint_shop": &"paint", "helipad": &"helipad", "airfield": &"airfield", "sea_lab": &"sea", "dive_shop": &"sea"}
 ## How far apart two signs stand (px at size 1).
 const SIGN_ROOM := 19.0
 ## How often the signs are looked for (s).
 const LOOK_EVERY := 0.5
+## How often the lines and cones on the land are drawn anew (s). In between they lie where
+## the land under them has gone.
+const LINES_EVERY := 0.1
 
 ## While wanted: what each officer sees, and the search round where you were last seen.
 const COLOR_CONE := Color(0.95, 0.42, 0.36, 0.34)
@@ -56,10 +59,15 @@ var _fine_task := -1
 var _fine_image: Image
 
 var _sheet: Node2D
-var _under: Control  # cut to the window: the way, cones, the search
-var _over: Control  # over the rim: signs, north, you
+var _under: Node2D  # cut to the window: the way, cones, the search
+var _under_as := Transform2D()  # the world to the canvas, when those were drawn
+var _lines_in := 0.0
+var _rim: Control
+var _north: Control
+var _over: Control  # over the rim: signs, you (all of it meshes that are there already)
 var _zoom := CLOSE
 var _signs: Array[Dictionary] = []
+var _signs_now := 0
 var _look := 0.0
 var _shown := 0
 
@@ -121,8 +129,12 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_sheet = new_sheet()
 	add_child(_sheet)
-	_under = _layer(_draw_under)
+	_under = Node2D.new()
 	_under.material = Sheet.material_of(Sheet.CUT_ONLY)
+	_under.draw.connect(_draw_under)
+	add_child(_under)
+	_rim = _layer(_draw_rim)
+	_north = _layer(_draw_north)
 	_over = _layer(_draw_over)
 	item_rect_changed.connect(_fit)
 	_fit()
@@ -142,7 +154,9 @@ func _fit() -> void:
 	_sheet.cut_to(window, window.size.x * 0.5)
 	Sheet.cut(_under.material, window, window.size.x * 0.5)
 	_shown = 0
+	_lines_in = 0.0
 	queue_redraw()
+	_rim.queue_redraw()
 
 
 func _process(delta: float) -> void:
@@ -159,6 +173,8 @@ func _process(delta: float) -> void:
 	if _look <= 0.0:
 		_look = LOOK_EVERY
 		_signs = signs()
+		_signs_now = hash(_signs)
+	_lines_in -= delta
 	var car: Node3D = world.player.vehicle
 	var full := size.x / FULL
 	_zoom = lerpf(_zoom, lerpf(CLOSE, FAR, clampf(absf(car.speed) / FAR_SPEED, 0.0, 1.0)) if car else CLOSE, minf(delta * 1.5, 1.0))
@@ -166,13 +182,19 @@ func _process(delta: float) -> void:
 	var yaw: float = world.camera_rig.yaw
 	var search := _search()
 	var night: float = Materials.night
-	var now := hash([origin.snapped(Vector3.ONE * 0.1), snappedf(yaw, 0.004), snappedf(_heading(), 0.02), snappedf(_zoom, 0.004), snappedf(night, 0.05), full, _signs, world.route.ahead.size(), world.route.goal, search != null])
+	var now := hash([origin.snapped(Vector3.ONE * 0.1), snappedf(yaw, 0.004), snappedf(_heading(), 0.02), snappedf(_zoom, 0.004), snappedf(night, 0.05), full, _signs_now, world.route.ahead.size(), world.route.goal, search != null])
 	if now == _shown and search == null:
 		return
 	_shown = now
 	_sheet.aim(Vector2(origin.x, origin.z), _center(), scale_now(), yaw)
 	_sheet.light(lerpf(1.0, 0.72, night))
-	_under.queue_redraw()
+	_north.position = _on_rim(_center() + Vector2(0, -900).rotated(yaw), RIM)
+	var as_now := _to_px(origin, yaw)
+	if _lines_in <= 0.0:
+		_lines_in = LINES_EVERY
+		_under_as = as_now
+		_under.queue_redraw()
+	_under.transform = as_now * _under_as.affine_inverse()
 	_over.queue_redraw()
 
 
@@ -354,21 +376,25 @@ func _draw_under() -> void:
 			_under.draw_colored_polygon(_cone_points(cop, sight, origin, yaw), COLOR_CONE)
 
 
+func _draw_rim() -> void:
+	var half := size.x * 0.5
+	_rim.draw_arc(size * 0.5, half - RIM * 0.5, 0.0, TAU, 72, Color("0f171c"), RIM + 1.0, true)
+	_rim.draw_arc(size * 0.5, half - RIM - 0.5, 0.0, TAU, 72, Color(1, 1, 1, 0.22), 1.0, true)
+
+
+func _draw_north() -> void:
+	_north.draw_circle(Vector2.ZERO, 9.0, Color("0f171c"), true, -1.0, true)
+	_north.draw_string(Style.font(true), Vector2(-10, 4.6), "N", HORIZONTAL_ALIGNMENT_CENTER, 20, 12, Style.TEXT)
+
+
+## (Drawn in every picture while you move: a circle or a line would be worked out and handed
+## to the graphics card anew each time, a sign is there already.)
 func _draw_over() -> void:
 	if world == null or world.player == null:
 		return
 	var origin := _origin()
 	var yaw: float = world.camera_rig.yaw
 	var full := size.x / FULL
-	var half := size.x * 0.5
-	_over.draw_arc(size * 0.5, half - RIM * 0.5, 0.0, TAU, 72, Color("0f171c"), RIM + 1.0, true)
-	_over.draw_arc(size * 0.5, half - RIM - 0.5, 0.0, TAU, 72, Color(1, 1, 1, 0.22), 1.0, true)
-
-	# North, on the rim.
-	var north := _on_rim(_center() + Vector2(0, -900).rotated(yaw), RIM)
-	_over.draw_circle(north, 9.0, Color("0f171c"), true, -1.0, true)
-	var font := Style.font(true)
-	_over.draw_string(font, north + Vector2(-10, 4.6), "N", HORIZONTAL_ALIGNMENT_CENTER, 20, 12, Style.TEXT)
 
 	var search := _search()
 	if search:
@@ -376,14 +402,12 @@ func _draw_over() -> void:
 		for cop in get_tree().get_nodes_in_group("police"):
 			var at := to_map(cop.global_position, origin, yaw)
 			if _in_window(at, 4.0):
-				_over.draw_circle(at, 5.4, Color("0f171c"), true, -1.0, true)
-				_over.draw_circle(at, 4.0, Color("4a86ff") if flash else Color("ff5a4e"), true, -1.0, true)
+				Icons.draw(_over, &"officer_blue" if flash else &"officer_red", at)
 		if not search.seen:
 			var last := to_map(search.last_seen, origin, yaw)
 			if not _in_window(last, 6.0):
 				last = _on_rim(last, RIM)
-			_over.draw_colored_polygon(PackedVector2Array([last + Vector2(0, -8), last + Vector2(8, 0), last + Vector2(0, 8), last + Vector2(-8, 0)]), Color("0f171c"))
-			_over.draw_colored_polygon(PackedVector2Array([last + Vector2(0, -5.5), last + Vector2(5.5, 0), last + Vector2(0, 5.5), last + Vector2(-5.5, 0)]), COLOR_SEARCH)
+			Icons.draw(_over, &"last_seen", last)
 
 	var inside: Array[Dictionary] = []
 	for one in _signs:

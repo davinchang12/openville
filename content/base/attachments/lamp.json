@@ -1,0 +1,15 @@
+{
+	"id": "base.lamp",
+	"name": {"en": "weapon light", "id": "senter senjata"},
+	"slot": "under",
+	"classes": ["pistol", "smg", "shotgun", "rifle"],
+	"price": 130,
+	"sets": {"lamp": 16},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors",
+	"model": {"parts": [
+		{"type": "rounded", "size": [0.024, 0.02, 0.045], "radius": 0.005, "offset": [0, -0.01, 0.0], "color": "dark", "material": "plastic"},
+		{"type": "cylinder", "size": [0.023, 0.028, 0.023], "offset": [0, -0.011, -0.034], "rot": [90, 0, 0], "color": "dark", "material": "metal"},
+		{"type": "cylinder", "size": [0.018, 0.003, 0.018], "offset": [0, -0.011, -0.049], "rot": [90, 0, 0], "color": "headlight", "material": "glass"}
+	]}
+}

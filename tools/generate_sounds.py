@@ -393,6 +393,47 @@ def rotor(seconds: float) -> np.ndarray:
     return loopable(out, 2 / 15)
 
 
+def propeller(seconds: float) -> np.ndarray:
+    # A light aircraft: four cylinders firing 80 times a second, one a little louder than the
+    # others, and the two blades of its propeller droning at half that. Whole numbers of all
+    # of them, so the loop is seamless. Has its own random stream.
+    own = np.random.default_rng(8131)
+    time = t(seconds)
+    fire = 80.0
+    phase = (time * fire) % 1.0
+    beat = 1.0 + 0.22 * np.cos(2 * np.pi * time * fire / 4) + 0.1 * np.cos(2 * np.pi * time * fire / 2 + 1.0)
+    bang = np.exp(-phase * 6.0) * np.sin(2 * np.pi * phase * 2.4) * beat
+    drone = sum(np.sin(2 * np.pi * 40 * n * time + n * 0.7) / n ** 1.15 for n in range(1, 13))
+    air = bandpass(own.standard_normal(len(time)), 180, 1400) * (0.7 + 0.3 * np.cos(2 * np.pi * time * 40))
+    return loopable(lowpass(bang * 0.9 + drone * 0.42 + air * 0.28, 3200), 0.1)
+
+
+def stall_horn() -> np.ndarray:
+    # A reed in the wing's edge: a thin, nasal note that wavers.
+    time = t(1.0)
+    note_of = 2 * np.pi * (620 * time + 1.2 * np.sin(2 * np.pi * 5 * time))
+    return sum(np.sin(note_of * n) / n for n in (1, 2, 3, 5)) * (0.85 + 0.15 * np.sin(2 * np.pi * 10 * time))
+
+
+def rush(seconds: float) -> np.ndarray:
+    # The wind in your ears, falling: a roar with flutter in it.
+    own = np.random.default_rng(8132)
+    time = t(seconds)
+    roar = lowpass(own.standard_normal(len(time)), 700) + 0.35 * bandpass(own.standard_normal(len(time)), 900, 3200)
+    flutter = 1.0 + 0.3 * np.sin(2 * np.pi * 7 * time) * np.sin(2 * np.pi * 1.5 * time)
+    return loopable(roar * flutter, 0.3)
+
+
+def canopy() -> np.ndarray:
+    # A parachute: cloth streaming out, then the crack of it filling.
+    own = np.random.default_rng(8133)
+    time = t(1.1)
+    stream = bandpass(own.standard_normal(len(time)), 500, 3800) * np.clip(time / 0.3, 0, 1) * np.exp(-np.maximum(0.0, time - 0.42) * 9) * (0.6 + 0.4 * np.sin(2 * np.pi * 31 * time))
+    after = np.maximum(0.0, time - 0.42)
+    crack = lowpass(own.standard_normal(len(time)), 420) * np.exp(-after * 13) * (time > 0.42)
+    return stream * 0.5 + crack * 2.6
+
+
 def tyre_burst() -> np.ndarray:
     # A tyre on spikes: a bang, then the air out of it.
     own = np.random.default_rng(8129)
@@ -449,6 +490,85 @@ def swing() -> np.ndarray:
     return bandpass(own.standard_normal(len(time)), 350, 1900) * np.sin(np.pi * time / 0.28) ** 3
 
 
+def at_sea() -> None:
+    """Boats and what is under them. Dice of their own: what is made before stays as it is."""
+    dice = np.random.default_rng(4207)
+
+    def hiss(seconds: float) -> np.ndarray:
+        return dice.standard_normal(int(seconds * RATE))
+
+    def motor(base: float, seconds: float, soft: float, grit: float, note: float) -> np.ndarray:
+        """Firing pulses through a wet exhaust: harmonics that fall off with `soft`, water
+        burbling over them, and a mechanical whine at `note` times the base."""
+        time = t(seconds)
+        out = np.zeros_like(time)
+        for k in range(1, 15):
+            f = round(base * k * seconds) / seconds
+            uneven = 1.0 + 0.35 * np.sin(2 * np.pi * round(base * seconds / 4) / seconds * time + k * 1.7)
+            out += uneven * np.sin(2 * np.pi * f * time + dice.uniform(0, 6.28)) / k**soft
+        out += 0.12 * np.sin(2 * np.pi * round(base * note * seconds) / seconds * time)
+        burble = bandpass(hiss(seconds), 140, 900) * (0.6 + 0.4 * np.sin(2 * np.pi * round(base * seconds / 2) / seconds * time))
+        return loopable(out / np.max(np.abs(out)) + grit * burble / np.max(np.abs(burble)), 0.12)
+
+    save("engine_outboard", motor(46, 2.0, 0.75, 0.35, 11.3), 0.6)
+    save("engine_marine", motor(38, 2.0, 0.95, 0.5, 7.6), 0.65)
+    save("engine_diesel", motor(17, 2.4, 0.55, 0.3, 9.0), 0.65)
+    save("engine_jet_ski", motor(62, 1.6, 0.6, 0.6, 9.7), 0.55)
+
+    # Electric thrusters: a hum with a little gear in it.
+    time = t(2.0)
+    hum = sum(np.sin(2 * np.pi * f * time) * a for f, a in [(110, 1.0), (220, 0.5), (331, 0.35), (662, 0.18), (1324, 0.06)])
+    save("engine_electric", loopable(hum + 0.5 * lowpass(hiss(2.0), 500), 0.2), 0.4)
+
+    # Water along a hull: hiss with a slow lap in it.
+    time = t(4.0)
+    lap = 0.55 + 0.45 * np.sin(2 * np.pi * 0.75 * time) * np.sin(2 * np.pi * 0.25 * time + 0.6)
+    save("hull_rush", loopable(bandpass(hiss(4.0), 260, 2600) * lap + 0.6 * lowpass(hiss(4.0), 260), 0.5), 0.5)
+
+    # The hull comes down on a wave: a hollow thump and the water it throws.
+    for n, tone in [(1, 86), (2, 64)]:
+        time = t(0.8)
+        thump = np.sin(2 * np.pi * (tone * time + 14 * np.exp(-time * 18))) * np.exp(-time * 13)
+        save(f"wave_slap_{n}", thump + 0.7 * bandpass(hiss(0.8), 500, 4200) * np.minimum(1, time / 0.03) * np.exp(-time * 6), 0.8)
+
+    # Sand and stones under the keel.
+    time = t(1.1)
+    grains = np.repeat(dice.random(len(time) // 90 + 1), 90)[: len(time)] ** 3
+    save("hull_scrape", bandpass(hiss(1.1), 180, 1700) * (0.25 + grains) * np.minimum(1, time / 0.02) * np.exp(-time * 2.6), 0.75)
+
+    # A pressed hull: a groan of steel that slides, and a knock at the end.
+    for n, (tone, seconds, slide) in enumerate([(92, 1.7, 0.72), (131, 1.2, 1.25), (74, 2.1, 0.85)], 1):
+        time = t(seconds)
+        phase = 2 * np.pi * np.cumsum(tone * slide ** (time / seconds) * (1 + 0.03 * lowpass(hiss(seconds), 14) * 20)) / RATE
+        groan = signal.sawtooth(phase) * (0.4 + 0.6 * np.abs(np.sin(phase * 0.031)))
+        rung = sum(bandpass(groan, f * 0.93, f * 1.07) * a for f, a in [(tone * 3.1, 1.0), (tone * 5.3, 0.8), (tone * 8.9, 0.4)])
+        envelope = np.sin(np.pi * np.minimum(1, time / seconds)) ** 0.7
+        knock = np.sin(2 * np.pi * 58 * time) * np.where(time > seconds * 0.82, np.exp(-(time - seconds * 0.82) * 22), 0)
+        save(f"hull_creak_{n}", rung / np.max(np.abs(rung)) * envelope + 0.8 * knock, 0.75)
+
+    def bubbles(seconds: float, count: int, low: float, high: float) -> np.ndarray:
+        out = np.zeros(int(seconds * RATE))
+        for _ in range(count):
+            length = dice.uniform(0.02, 0.09)
+            one = t(length)
+            tone = dice.uniform(low, high)
+            blip = np.sin(2 * np.pi * (tone * one + tone * 2.5 * one**2)) * np.sin(np.pi * one / length) * dice.uniform(0.3, 1.0)
+            at = dice.integers(0, len(out) - len(blip))
+            out[at : at + len(blip)] += blip
+        return out
+
+    # Air out of the tanks, a breath let go, and a ship filling up.
+    save("ballast", loopable(bubbles(2.5, 150, 160, 700) + 0.5 * bandpass(hiss(2.5), 300, 1500), 0.4), 0.5)
+    save("bubbles", bubbles(0.9, 26, 280, 1100) * np.exp(-t(0.9) * 1.8), 0.45)
+    time = t(3.4)
+    save("boat_goes_down", bubbles(3.4, 170, 70, 420) * np.exp(-time * 0.7) + 0.5 * lowpass(hiss(3.4), 300) * np.exp(-time * 1.3), 0.85)
+
+    # A ship's horn: two low reeds.
+    time = t(1.5)
+    reeds = sum(signal.sawtooth(2 * np.pi * f * time, 0.35) for f in [116.5, 155.6, 117.4])
+    save("horn_ship", lowpass(reeds, 900) * np.minimum(1, time / 0.08) * np.minimum(1, (1.5 - time) / 0.25), 0.7)
+
+
 if __name__ == "__main__":
     save("engine_car", engine(42, 2.0, 0.2), 0.7)
     save("engine_scooter", engine(88, 1.0, 0.6), 0.6)
@@ -482,6 +602,10 @@ if __name__ == "__main__":
     save("mission_done", mission_done(), 0.6)
     save("camera_click", camera_click(), 0.5)
     save("rotor", rotor(2.0), 0.7)
+    save("propeller", propeller(2.0), 0.7)
+    save("stall_horn", stall_horn(), 0.35)
+    save("rush", rush(2.4), 0.5)
+    save("canopy", canopy(), 0.7)
     save("tyre_burst", tyre_burst(), 0.8)
     save("spray", spray(), 0.4)
     save("shot_light", shot(8001, 0.55, 150, 1.0, 0.9, 0.35), 0.85)
@@ -491,3 +615,4 @@ if __name__ == "__main__":
     save("gun_empty", click(8101, 0.09, [(0.0, 2300, 1.0)]), 0.45)
     save("gun_reload", click(8102, 0.62, [(0.0, 1500, 0.6), (0.05, 900, 0.5), (0.36, 1250, 0.9), (0.54, 2100, 0.8), (0.575, 1700, 1.0)]), 0.55)
     save("swing", swing(), 0.5)
+    at_sea()

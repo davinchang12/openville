@@ -1,0 +1,10 @@
+{
+  "id": "base.trousers",
+  "name": {"en": "Trousers", "id": "Celana panjang"},
+  "license": "CC0-1.0",
+  "author": "Openville",
+  "part": "bottom",
+  "price": 54,
+  "colors": ["dark", "olive", "wall_grey", "wall_sand"],
+  "legs": "trousers"
+}

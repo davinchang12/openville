@@ -64,6 +64,9 @@ const ROOM := Vector2(400, 300)
 ## A finger this much outside a button still means it.
 const FORGIVING := 1.12
 
+## Whether other buttons are called for is asked once in so many pictures.
+const LOOK_EVERY := 4
+
 const DISC := Color(0.04, 0.06, 0.1, 0.34)
 const DISC_HELD := Color(1, 1, 1, 0.3)
 const RING := Color(1, 1, 1, 0.3)
@@ -274,7 +277,7 @@ func _is_so(what: String) -> bool:
 		"reach":
 			return focus != null
 		"choice":
-			return focus != null and focus.has_method("cycle") and focus.has_method("has_tag") and focus.has_tag("vendor")
+			return focus != null and focus.has_method("cycle") and focus.has_method("has_tag") and (focus.has_tag("vendor") or focus.has_tag("wardrobe"))
 		"carrying":
 			return GameState.carrying != ""
 		"dry":
@@ -385,7 +388,7 @@ static func rect_of(button: Dictionary, area: Rect2, dp: float) -> Rect2:
 
 
 func _process(_delta: float) -> void:
-	if not visible:
+	if not visible or Engine.get_process_frames() % LOOK_EVERY != 0:
 		return
 	if _at_wheel() != has_meta("at_wheel"):
 		if has_meta("at_wheel"):

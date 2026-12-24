@@ -84,7 +84,7 @@ func follow(seconds: float) -> void:
 	var player: Node3D = world.player
 	var by := By.FOOT
 	if player.vehicle:
-		by = By.BOAT if player.vehicle.get("water") else By.WHEELS
+		by = By.BOAT if player.vehicle.get("water") or player.vehicle.def.get("air", false) else By.WHEELS
 	var at: Vector3 = player.vehicle.global_position if player.vehicle else player.global_position
 	if by != _by or ahead.is_empty() or led_to.distance_to(goal) > 1.0:
 		_by = by
@@ -125,7 +125,8 @@ func _choose() -> void:
 	var fare: Vector3 = world.taxi_fares.goal()
 	var job: Vector3 = world.jobs.goal()
 	var missions: Node = world.systems.get("missions")
-	var mission: Vector3 = missions.run.goal() if missions and missions.run else Vector3.INF
+	var to_do: Node = (missions.run if missions.run else missions.guest) if missions else null
+	var mission: Vector3 = to_do.goal() if to_do else Vector3.INF
 	var errand := mission if mission != Vector3.INF else fare if fare != Vector3.INF else job
 	if errand == Vector3.INF:
 		_mark_leads = true

@@ -128,6 +128,11 @@ core/
   quality.gd       how much is drawn: a table of steps from an old phone to a good laptop, the step a device starts on, and going down or up by how long its frames take
   ground_shade.gd  the soft dark patch where things meet the ground, on the steps with no shadow map
   water.gd         the sea (rivers and swamps are carved below sea level and share it)
+  swell.gd         how high the sea stands at a place and a moment: the same sum for the hulls here and for the surface in swell.gdshaderinc
+  boat.gd          a hull on the swell: lifted and tipped, planing, sliding in a turn, aground, holed and sinking; the engine and the dash are vehicle.gd's
+  submarine.gd     what a boat needs to go under: tanks, air, lamps, what the hull says beyond its depth
+  lamp_beam.gdshader  its lamps' light in dark water, with no edge to it
+  wakes.gd         the foam behind whatever moves on the water, one mesh for all of it
   phone.gd         in-game phone (P): home screen, map, and an app per script (phone_work, _messages, _people, _bank, _market, _photos on phone_app.gd); on its side on a small screen
   phone_camera.gd  the phone held up: a viewfinder with a zoom, small pictures kept in user://photos
   phone_map.gd     north-up map of the whole region: drag, pinch, wheel or stick; tap to mark a place
@@ -137,6 +142,7 @@ core/
   missions.gd      the work people have for you (docs/missions.md): what is open, who waits where, calls, medals, what is so
   mission_run.gd   one go at a mission: its cast, cars and things, what is said, checkpoints; mission_steps.gd has the kinds of step
   mission_card.gd  what a mission has on the screen: the task, the clock, a choice, the medal
+  company.gd       a friend who comes along because you rang them up
   cast_member.gd   someone with a part: they follow, ride along, wait, walk somewhere or fight, by hand or with a gun
   scene_player.gd  a staged scene from data: shots, marks, poses, lines
   places.gd        where something is by what it is called, for missions
@@ -144,20 +150,32 @@ core/
   businesses.gd    shops you can buy, and what they pay a week
   market.gd        a small stock market, seeded by the hour and moved by what happens
   interior.gd      a room of the city furnished from a file (the bank)
+  rooms.gd         the rooms off the street: built a little each frame as you come near, drawn only from where one sees in; room.gd is one of them, from its file, with who works and sits there
+  furniture.gd     what can stand in a room, piece by piece; room_mesh.gd gathers it into a few meshes, room.gdshader has the room's own light in it (no shadow map, no lightmap)
+  indoors.gd       what you do in a room: sit and order, train, dance, play, watch, rent, take the lift; and what a drink does. rhythm.gd is anything done in time
+  dressing.gd      before a mirror: clothes, hair, ink, one after the other on yourself, paid for or taken off again
+  clothes.gd       what you wear and own piece by piece, your hair and beard, the ink in your skin
+  film.gd          three short films, drawn as they are watched
   touch_controls.gd  on-screen joystick, look drag and round buttons for touch screens; which ones depends on what you are doing
   touch_icons.gd   the signs on those buttons, as strokes
   screen.gd        how big a finger is on this screen, and how much of its edge a notch takes
   audio.gd         autoload: loads WAVs from content/sounds, positional and UI playback
   player.gd        movement, glow focus, carrying, vehicles (getting in takes time at the door: `get_in`)
   weapon.gd        one weapon in anyone's hands: magazine, reload, how far its shots stray, what one does
-  weapon_in_hand.gd  the weapons on a body: in the hand, along the aim, and worn at the belt and on the back
+  weapon_in_hand.gd  the weapons on a body: in the hand, along the aim, out of a seat, being loaded, and worn at the belt and on the back
+  attachments.gd   what is fitted to a weapon, and the definition the two make together; gun_bench.gd: where it is done
   hit_volumes.gd   what a straight line touches first: a wall, a part of a person, a part of a vehicle
   shots.gd         what a shot or a blast does, whoever's it is: harm, tracer, puff, sound, and the crime
   gunplay.gd       you and your weapons: what you carry, aiming, firing, the help a thumb gets, the save
-  cover.gd         behind a wall or down behind a car: along it, up or out to aim, blind fire
-  reticle.gd       the marks in the middle of the picture while a weapon is up, and the rounds left
+  cover.gd         behind a wall or down behind a car: along it, up or out to aim, blind fire, on to the next
+  reticle.gd       the marks in the middle of the picture while a weapon is up, the rounds left, where you were hit from
+  gun_marks.gd     the holes and the shells a shot leaves
+  car_window.gd    where a weapon can point from a seat, and whom a shot through the glass finds
+  drive_by.gd      you with a weapon at the wheel; car_gunner.gd: anyone else in a seat; car_crew.gd: who rides along in a car of the traffic
+  hunters.gd       who comes after you by car and is not the police
+  brawl.gd         fists against more than one: whom you are squared up to, and the last blow
   gunman.gd        how anyone else fights with a weapon: police, gangs and jobs use the same one
-  thrown_weapon.gd, ground_fire.gd  a grenade or a bottle in the air, and ground that burns
+  thrown_weapon.gd, ground_fire.gd  what is thrown, lobbed or stuck somewhere, and ground that burns
   weapon_rack.gd, gun_store.gd, weapon_pickup.gd  the locker and the trunk, the shop, one lying on the ground
   wanted.gd        the stars: who noticed a crime, what the police know, where they look, when they give up
   crimes.gd        what is a crime, as a table: its heat, from how far it is reported and heard
@@ -166,6 +184,8 @@ core/
   roadblock.gd     cars across the road ahead of you, with a gap (spike_strip.gd: what lies before the rest)
   helicopter.gd    a vehicle that one rotor holds up: lift, tilt, drag; flown by you, or by spotter.gd, the police's eyes in the air
   patrol_boat.gd   the police at sea
+  harbour.gd       where the boats you may take lie: marina, quay and pier, with fuel, and the research barge with the submarine
+  sea_traffic.gd   the boats that go about by themselves, how many by the hour; skipper.gd: the hands at the helm of one
   light_bar.gd     the lights on a police vehicle; armour.gd: what a tactical team wears
   zones.gd         places you may not be: a yard with a fence.gd, a gate_boom.gd and a guard (yard.gd: what stands on a levelled yard is built from)
   helipads.gd      where the helicopters you may fly stand
@@ -183,6 +203,10 @@ core/
   diving.gd        under water: breath, swimming where you look, how it looks and sounds down there
   sea_bed.gd       the sea floor round a diver, which the ground's own tiles leave out
   sea_floor.gd     the wreck off the pier with its crates, coral and fish
+  sea_life.gd      what grows and swims off this coast: reefs, kelp, meadows, shoals that part, a few shy big ones, there only near a diver
+  sea_plants.gd    the meshes of what grows down there, one each
+  sea_sites.gd     the wrecks, the plane and the statues on the bottom (content/base/sites) and the relics in them
+  salvage.gd       the net on your belt, and the dive shop on the pier that buys what is in it and sells the tank
   skills.gd        what you get better at by doing it, and the seconds that go slowly
   radio.gd         the stations, the dial and the hosts; songs from content/radio, fetched when first tuned to on the web
   hud.gd           minimal HUD: money corner, subtitles, notices, controls card

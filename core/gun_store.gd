@@ -8,15 +8,21 @@ extends Node
 const Weapon := preload("res://core/weapon.gd")
 const WeaponInHand := preload("res://core/weapon_in_hand.gd")
 const StreetKit := preload("res://core/street_kit.gd")
+const GunBench := preload("res://core/gun_bench.gd")
 
 const ROLE := "gun_store"
-const ORDER := ["pistol", "smg", "shotgun", "rifle", "sniper", "thrown", "melee"]
+const ORDER := ["pistol", "smg", "shotgun", "rifle", "sniper", "launcher", "thrown", "melee"]
 ## Credits a round.
-const ROUND := {"light": 1, "heavy": 3, "shell": 3, "rifle": 2}
+const ROUND := {"light": 1, "heavy": 3, "shell": 3, "rifle": 2, "canister": 45}
 ## Two magazines at a time.
 const PACK := 2
 const TIERS := 5
 const TIER_PRICE := 120
+## Where the middle of what is for sale and of the bench are along the counter, from its spot
+## in the shop's line (m). Beside the till there is room for the longest weapon and, next to
+## it, for the longest with a suppressor on.
+const GOODS := -0.25
+const BENCH := 1.09
 const LOOK_EVERY := 0.25
 const VEST := {"parts": [
 	{"type": "rounded", "size": [0.40, 0.46, 0.12], "radius": 0.05, "offset": [0, 0.25, 0], "color": "navy", "material": "cloth"},
@@ -25,6 +31,11 @@ const VEST := {"parts": [
 	{"type": "rounded", "size": [0.08, 0.16, 0.11], "radius": 0.03, "offset": [0.13, 0.49, 0], "color": "navy", "material": "cloth"},
 	{"type": "rounded", "size": [0.09, 0.09, 0.04], "radius": 0.015, "offset": [-0.09, 0.13, -0.10], "color": "dark", "material": "cloth"},
 	{"type": "rounded", "size": [0.09, 0.09, 0.04], "radius": 0.015, "offset": [0.03, 0.13, -0.10], "color": "dark", "material": "cloth"}]}
+
+
+const Parachute := preload("res://core/parachute.gd")
+## The last of the goods: a pack for your back (core/parachute.gd).
+const PARACHUTE := "parachute"
 
 
 ## The counter, with one of the goods on it.
@@ -50,6 +61,7 @@ class Counter extends Node3D:
 var world: Node3D
 var gunplay: Node
 var counter: Counter
+var bench: GunBench
 ## Its line in the world's `shop_counters`. Empty: this region has none.
 var shop: Dictionary = {}
 var goods: Array[String] = []
@@ -71,11 +83,17 @@ func setup(p_world: Node) -> void:
 	goods.sort_custom(func(a: String, b: String) -> bool: return _place(a) < _place(b))
 	for tier in TIERS:
 		goods.append("armour:%d" % (tier + 1))
+	goods.append(PARACHUTE)
 	counter = Counter.new()
 	counter.store = self
 	world.add_child(counter)
 	counter.global_position = shop["counter"]
 	counter.rotation.y = shop["yaw"]
+	bench = GunBench.new()
+	bench.store = self
+	bench.gunplay = gunplay
+	counter.add_sibling(bench)
+	bench.global_transform = counter.global_transform.translated_local(Vector3(BENCH, 0.0, 0.0))
 	_fill_the_wall()
 
 
@@ -111,9 +129,9 @@ func _fill_the_wall() -> void:
 			row = "small"
 		var nth: int = hung[row]
 		hung[row] = nth + 1
-		var place := Vector3(-1.2 + 0.8 * nth, 1.56, -0.1)
+		var place := Vector3(-1.4 + 0.52 * nth, 1.56, -0.1)
 		if row != "small":
-			place = Vector3(-0.72 if nth % 2 == 0 else 0.92, (2.6 if row == "long" else 1.88) - 0.34 * floorf(nth / 2.0), -0.1)
+			place = Vector3(-0.72 if nth % 2 == 0 else 0.92, (2.66 if row == "long" else 1.86) - 0.28 * floorf(nth / 2.0), -0.1)
 		model.transform = Transform3D(side, place)
 		wall.add_child(model)
 
@@ -124,6 +142,22 @@ static func _seen_near(model: Node3D) -> Node3D:
 			part.visibility_range_end = 22.0
 			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return model
+
+
+## A weapon on its side with its middle at `at`, its muzzle to the right of whoever buys.
+static func lay(model: Node3D, at: Vector3) -> void:
+	model.transform = Transform3D(Basis(Vector3.UP, PI * 0.5) * Basis(Vector3.BACK, PI * 0.5), at)
+	model.position.x += at.x - span(model).get_center().x
+
+
+## What a model takes up, in the space of what it lies on.
+static func span(model: Node3D) -> AABB:
+	var out := AABB()
+	for part in model.get_children():
+		if part is GeometryInstance3D and not part.is_queued_for_deletion():
+			var box: AABB = model.transform * (part.transform * part.get_aabb())
+			out = out.merge(box) if out.has_surface() else box
+	return out
 
 
 # --- Trade -------------------------------------------------------------------------------
@@ -164,6 +198,8 @@ func is_rounds(good: String) -> bool:
 
 
 func price(good: String) -> int:
+	if good == PARACHUTE:
+		return Parachute.PRICE
 	if tier_of(good) > 0:
 		return tier_of(good) * TIER_PRICE
 	var def: Dictionary = Content.weapons[good]
@@ -171,6 +207,8 @@ func price(good: String) -> int:
 
 
 func words(good: String) -> String:
+	if good == PARACHUTE:
+		return Content.t("parachute")
 	if tier_of(good) > 0:
 		return Content.t("armour_%d" % tier_of(good))
 	var title := Content.display_name(Content.weapons[good])
@@ -189,6 +227,8 @@ func next() -> void:
 
 ## Is there any use in more of it?
 func wanted(good: String) -> bool:
+	if good == PARACHUTE:
+		return not world.systems["parachute"].packed
 	if tier_of(good) > 0:
 		return GameState.armour < GameState.MAX_ARMOUR * tier_of(good) / TIERS
 	var def: Dictionary = Content.weapons[good]
@@ -211,11 +251,13 @@ func buy() -> bool:
 	if tier_of(good) > 0:
 		GameState.armour = GameState.MAX_ARMOUR * tier_of(good) / TIERS
 		GameState.health_changed.emit(0.0)
+	elif good == PARACHUTE:
+		world.systems["parachute"].packed = true
 	elif is_rounds(good):
 		gunplay.add_rounds(Content.weapons[good]["ammo"], int(Content.weapons[good]["magazine"]) * PACK)
 	elif not gunplay.take(good):
 		line = "locker_sent"
-		if not world.get_node("WeaponRack").send(good, int(Content.weapons[good].get("magazine", 1))):
+		if not world.get_node("WeaponRack").send(good, int(Content.weapons[good].get("magazine", Content.weapons[good].get("comes", 1)))):
 			line = "gun_full"
 			GameState.earn(price(good))
 	Audio.play_at("sounds/gun_reload.wav", counter.global_position, -8.0)
@@ -238,7 +280,11 @@ func _lay_out() -> void:
 	if tier_of(good) > 0:
 		_laid_out = _seen_near(Content.build_model(VEST))
 		_laid_out.scale = Vector3.ONE * (0.8 + 0.06 * tier_of(good))
+	elif good == PARACHUTE:
+		_laid_out = _seen_near(Content.build_model(Parachute.PACK))
+		_laid_out.position.y = 0.26
 	else:
 		_laid_out = _seen_near(WeaponInHand.model_of(good))
-		_laid_out.transform = Transform3D(Basis(Vector3.UP, PI * 0.5) * Basis(Vector3.BACK, PI * 0.5), Vector3(0.1, 0.05, -0.05))
+		lay(_laid_out, Vector3(0.0, 0.05, -0.05))
+	_laid_out.position.x += GOODS
 	counter.add_child(_laid_out)

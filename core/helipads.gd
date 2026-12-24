@@ -32,7 +32,7 @@ func setup(p_world: Node) -> void:
 
 func _flying() -> bool:
 	var craft: Node3D = world.player.vehicle
-	return craft != null and craft.def.get("air", false)
+	return craft != null and (craft.def.get("air", false) or craft.def.has("submarine"))
 
 
 func populate() -> void:
@@ -71,21 +71,6 @@ func _furnish(yard: Yard) -> void:
 	for x: float in [-1.1, 1.1]:
 		yard.block(Vector3(0.3, 0.7, 1.5), Vector3(half.x - 4.0 + x, 0.4, -half.y + 2.4), Color("6d7479"))
 	yard.solid(Vector3(3.9, 2.1, 1.7), Vector3(half.x - 4.0, 1.05, -half.y + 2.4))
-	# The windsock: rings of orange and white, a little limp.
-	var foot := Vector3(-half.x + 1.6, 0, half.y - 2.0)
-	yard.pole(foot, foot + Vector3(0, 5.6, 0), 0.1, Color("e9e6dc"))
-	for k in 5:
-		var one := foot + Vector3(0.1 + k * 0.5, 5.5 - k * k * 0.035, 0)
-		var two := foot + Vector3(0.6 + k * 0.5, 5.5 - (k + 1) * (k + 1) * 0.035, 0)
-		var piece: Array[PackedVector3Array] = [_hoop(one, 0.34 - k * 0.035), _hoop(two, 0.34 - (k + 1) * 0.035)]
-		yard.batch.put(Shapes.loft(piece), Transform3D(), Color("e8641e") if k % 2 == 0 else Color("f4f4f0"), "cloth")
+	yard.windsock(Vector3(-half.x + 1.6, 0, half.y - 2.0), 5.6)
 	yard.floodlight(Vector3(half.x - 1.5, 0, half.y - 1.5), 6.5, Vector3(-1, 0, -1))
 	yard.finish()
-
-
-## A ring round the X axis.
-static func _hoop(middle: Vector3, radius: float) -> PackedVector3Array:
-	var ring := PackedVector3Array()
-	for k in 12:
-		ring.append(middle + Vector3(0, cos(TAU * k / 12.0), sin(TAU * k / 12.0)) * radius)
-	return ring

@@ -6,6 +6,7 @@ extends RefCounted
 
 const TrafficCar := preload("res://core/traffic_car.gd")
 const FuelTrail := preload("res://core/fuel_trail.gd")
+const Screen := preload("res://core/screen.gd")
 const FASTER := 4
 const PAD := Vector3(0, 400, -2600)
 
@@ -35,6 +36,9 @@ func run(p_t: Node) -> void:
 	await _shot_at()
 	await _two_wheels()
 	await _standing_in_the_lane()
+	await _by_the_picture()
+	await _comes_close()
+	await _stopped_on_its_way_out()
 	await _road_shut()
 	await _junction()
 	await _queue()
@@ -394,6 +398,121 @@ func _standing_in_the_lane() -> void:
 			car.free()
 		standing.free()
 		await t.frames(2)
+
+
+## Comes last in every picture: where everything is then is what would be seen.
+class Picture extends Node:
+	signal made
+
+	func _ready() -> void:
+		process_priority = 1000
+
+	func _process(_delta: float) -> void:
+		made.emit()
+
+
+## Three steps of the game to a picture, on a device with little to spare and with you far
+## off: a car drives as one that takes every step, goes round what stands there as well, and
+## is somewhere new in every picture.
+func _by_the_picture() -> void:
+	player.global_position = PAD + Vector3(0, 0.3, 0)
+	Engine.max_fps = 60 * FASTER / 3
+	var picture := Picture.new()
+	t.add_child(picture)
+	var took := []
+	var waited := []
+	var stood := []
+	var bumped := 0.0
+	for spares: bool in [false, true]:
+		Screen.sparing = spares
+		var standing := _parked("base.hatchback", 24.0)
+		await t.frames(40)
+		var spot := standing.global_position
+		var car := _driver("base.hatchback", 2.0)
+		var from := Engine.get_physics_frames()
+		var was := car.global_position
+		waited.append(0)
+		stood.append(0)
+		while is_instance_valid(car) and _along(car) < 40.0 and Engine.get_physics_frames() - from < 1500:
+			await picture.made
+			if not is_instance_valid(car):
+				break
+			waited[-1] += 1 if car._waits else 0
+			stood[-1] += 1 if waited[-1] > 1 and car.speed > 2.0 and car.global_position.distance_to(was) < 0.01 else 0
+			was = car.global_position
+		took.append((Engine.get_physics_frames() - from) / 60.0)
+		bumped = maxf(bumped, standing.global_position.distance_to(spot))
+		if is_instance_valid(car):
+			car.free()
+		standing.free()
+		await t.frames(2)
+	Screen.sparing = false
+	Engine.max_fps = 0
+	picture.queue_free()
+	player.global_position = Vector3(26, 0.3, 26)
+	t.check(waited[0] == 0 and waited[1] > 10 and stood[1] == 0 and absf(took[1] - took[0]) < took[0] * 0.1 and bumped < 0.02,
+			"a car that only drives for the picture gets there as one that takes every step (%s s; %s pictures waited for, in %s it stood still, %.2f m)" % [took, waited, stood, bumped])
+
+
+## You sit in a car in the lane, and one behind another comes up to you from where they only
+## drive for the picture to where they take every step. In no picture does either go further
+## than its speed takes it, and neither runs into the one before it.
+func _comes_close() -> void:
+	var mine := _parked("base.hatchback", 37.0)
+	await t.frames(40)
+	player.enter_vehicle(mine)
+	Screen.sparing = true
+	Engine.max_fps = 60 * FASTER / 3
+	var picture := Picture.new()
+	t.add_child(picture)
+	var cars: Array[Node3D] = [_driver("base.hatchback", 10.0, 13.0), _driver("base.hatchback", 1.0, 13.0)]
+	var seen: Array[Vector2i] = [Vector2i.ZERO, Vector2i.ZERO]  # pictures it was far off in, and near
+	await picture.made  # (from one picture on: a step that is half over would count for none)
+	var was := cars.map(func(car: Node3D) -> Array: return [car.global_position, car.speed])
+	var jumped := 0.0  # m further in a picture than its speed takes it
+	var least := INF
+	var shown := Engine.get_physics_frames()
+	var from := shown
+	while shown - from < 420:
+		await picture.made
+		var step := Engine.get_physics_frames()
+		for k in cars.size():
+			var car := cars[k]
+			var went: float = car.global_position.distance_to(was[k][0])
+			jumped = maxf(jumped, went - maxf(car.speed, was[k][1]) * (step - shown) / 60.0)
+			was[k] = [car.global_position, car.speed]
+			seen[k] += Vector2i(1, 0) if car._waits else Vector2i(0, 1)
+		var gaps := [_along(mine) - _along(cars[0]) - (mine.hull.size.z + cars[0].hull.size.z) * 0.5, _along(cars[0]) - _along(cars[1]) - cars[0].hull.size.z]
+		least = minf(least, gaps.min())
+		shown = step
+	Screen.sparing = false
+	Engine.max_fps = 0
+	picture.queue_free()
+	t.check(seen.all(func(one: Vector2i) -> bool: return one.x > 3 and one.y > 3) and jumped < 0.05 and least > 1.0,
+			"two cars come up to you from far off: neither jumps where it begins to take every step (%.2f m too far), and they stop %.1f m apart (pictures far and near: %s)" % [jumped, least, seen])
+	player.exit_vehicle()
+	for car: Node3D in cars + [mine]:
+		if is_instance_valid(car):
+			car.free()
+	player.global_position = Vector3(26, 0.3, 26)
+	await t.frames(2)
+
+
+## Stopped as it swings out round somebody (you are at its door), a car stands still.
+func _stopped_on_its_way_out() -> void:
+	var car := _driver("base.hatchback", 10.0)
+	await t.frames(4)
+	car._aside = 2.2
+	car._way = car.rotation.y + 0.1
+	car._out = Basis(Vector3.UP, car._way).x * car._aside
+	car.global_position += car._out
+	car.speed = 0.0
+	car._stunned = 5.0
+	var spot := car.global_position
+	await t.frames(60)
+	t.check(car.global_position.distance_to(spot) < 0.005, "a car stopped as it swings out stands still (moved %.3f m in a second)" % car.global_position.distance_to(spot))
+	car.free()
+	await t.frames(2)
 
 
 ## A van across the lane and another in the lane beside it: nobody gets through, and nobody

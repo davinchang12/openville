@@ -16,6 +16,17 @@ uniform vec4 cloth_color : source_color = vec4(0.3, 0.2, 0.4, 1.0);
 // y: beard, z: how full the lips are drawn, w: hair clipped short at the sides and neck.
 uniform vec4 looks = vec4(0.0);
 
+#ifdef DRESSED
+// What only somebody dressed piece by piece needs (core/clothes.gd: you).
+uniform float pattern = 0.0; // 1 stripes, 2 dots, 3 checks, 4 a sunset on the chest, 5 leaves
+uniform vec4 pattern_color : source_color = vec4(0.8, 0.8, 0.8, 1.0);
+uniform vec4 under_color : source_color = vec4(0.88, 0.86, 0.83, 1.0); // the top under an open jacket
+uniform vec4 frame_color : source_color = vec4(0.05, 0.05, 0.05, 1.0); // of glasses
+// Tattoos: how far a place is from the edge of the ink (0.5 on it), 4 x 4 drawings.
+uniform sampler2D motifs : filter_linear, repeat_disable, hint_default_black;
+uniform vec4 inked = vec4(0.0); // which of them, from 1: left arm, right arm, back, neck
+#endif
+
 const float SKIN = 0.0;
 const float FACE = 1.0;
 const float TOP = 2.0;
@@ -24,6 +35,7 @@ const float HAIR = 4.0;
 const float SHOE = 5.0;
 const float SOLE = 6.0;
 const float CLOTH = 7.0;
+const float FRAME = 9.0;
 
 // 1 inside a shape whose edge is at `d` = 0 (m, negative inside), smooth over a pixel.
 float inside(float d, float pixel) {
@@ -39,6 +51,51 @@ float block(vec2 p, vec2 middle, vec2 size) {
 	return max(d.x, d.y);
 }
 
+#ifdef DRESSED
+// Skin with drawing number `which` in it; `at` goes from -1 to 1 across the drawing, `fine`
+// is a pixel in the same measure.
+vec3 tattooed(vec3 skin, vec2 at, float which, float fine) {
+	if (which < 0.5 || max(abs(at.x), abs(at.y)) > 1.0) {
+		return skin;
+	}
+	vec2 cell = vec2(mod(which - 1.0, 4.0), floor((which - 1.0) / 4.0));
+	float near = textureLod(motifs, (cell + vec2(at.x, -at.y) * 0.5 + 0.5) * 0.25, 0.0).r;
+	float soft = clamp(fine * 4.0, 0.05, 0.5);
+	return mix(skin, skin * vec3(0.10, 0.13, 0.17), 0.88 * smoothstep(0.5 - soft, 0.5 + soft, near));
+}
+
+vec3 printed(vec3 color, vec3 p, float pixel) {
+	vec2 at = vec2(abs(p.x) > 0.155 ? atan(p.x - sign(p.x) * 0.2, p.z) * 0.055 : atan(p.x, p.z) * 0.15, p.y);
+	vec3 other = pattern_color.rgb;
+	if (pattern < 1.5) {
+		return mix(color, other, inside(abs(fract(p.y / 0.052) - 0.5) * 0.052 - 0.009, pixel) * step(p.y, 1.44));
+	} else if (pattern < 2.5) {
+		vec2 cell = vec2(at.x + 0.0225 * mod(floor(p.y / 0.036), 2.0), p.y);
+		return mix(color, other, inside(length((fract(cell / vec2(0.045, 0.036)) - 0.5) * vec2(0.045, 0.036)) - 0.0085, pixel));
+	} else if (pattern < 3.5) {
+		vec2 band = abs(fract(at / 0.062) - 0.5) * 0.062;
+		return color * mix(vec3(1.0), other + 0.12, 0.42 * (inside(band.x - 0.011, pixel) + inside(band.y - 0.011, pixel)))
+				+ 0.22 * vec3(inside(abs(band.x - 0.026) - 0.0012, pixel) + inside(abs(band.y - 0.026) - 0.0012, pixel));
+	} else if (pattern < 4.5) {
+		if (p.z > 0.0) {
+			return color;
+		}
+		vec2 q = p.xy - vec2(0.0, 1.285);
+		float bars = q.y < 0.012 ? step(0.30 - q.y * 5.0, fract((0.012 - q.y) / 0.0165)) : 1.0;
+		color = mix(color, mix(vec3(0.75, 0.10, 0.22), other, clamp(q.y * 9.0 + 0.55, 0.0, 1.0)), inside(length(q) - 0.066, pixel) * bars);
+		return mix(color, vec3(0.03, 0.09, 0.13), inside(abs(q.y + 0.072 - 0.004 * sin(p.x * 130.0)) - 0.0028, pixel) * step(abs(p.x), 0.08));
+	}
+	vec2 cell = at / vec2(0.075, 0.082);
+	cell.x += 0.5 * mod(floor(cell.y), 2.0);
+	float turn = fract(sin(dot(floor(cell), vec2(12.99, 78.23))) * 43758.5) * 6.283;
+	vec2 q = (fract(cell) - 0.5) * vec2(0.075, 0.082);
+	q = vec2(q.x * cos(turn) - q.y * sin(turn), q.x * sin(turn) + q.y * cos(turn));
+	float leaf = abs(q.x) - 0.011 * (1.0 - pow(q.y / 0.031, 2.0));
+	float veins = step(0.22, abs(fract((q.y + abs(q.x) * 1.3) / 0.0085) - 0.5));
+	return mix(color, other, inside(leaf, pixel) * step(abs(q.y), 0.031) * veins);
+}
+#endif
+
 void fragment() {
 	float part = floor(UV2.y);
 	float shade = clamp((fract(UV2.y) - 0.05) / 0.9, 0.0, 1.0);
@@ -49,6 +106,14 @@ void fragment() {
 	vec3 color = skin_color.rgb;
 	float rough = 0.62;
 
+#ifdef DRESSED
+	if (part == SKIN && p.y > 0.9 && front.x > 0.175) {
+		// (On the outside of a forearm, the right way up with the arm hanging.)
+		color = tattooed(color, vec2(-p.z * sign(p.x) / 0.040, (p.y - 1.030) / 0.056), front.x < 0.196 ? 0.0 : (p.x < 0.0 ? inked.x : inked.y), pixel / 0.04);
+	} else if (part == FACE && p.y < 1.53 && p.x > 0.0) {
+		color = tattooed(color, vec2(-(p.z - 0.020), p.y - 1.492) / 0.027, inked.w, pixel / 0.027);
+	}
+#endif
 	if (part == SKIN && front.x > 0.14 && p.y < 0.790) {
 		// Between the fingers.
 		float across = p.z + 0.024 - (p.y - 0.748) * 0.2;
@@ -89,6 +154,18 @@ void fragment() {
 		} else {
 			float torso = step(front.x, 0.15);
 			float style = floor(looks.x + 0.5);
+#ifdef DRESSED
+			vec3 under = under_color.rgb;
+			if (pattern > 0.5) {
+				if (style == 2.0) {
+					under = printed(under, p, pixel);
+				} else {
+					color = printed(color, p, pixel);
+				}
+			}
+#else
+			const vec3 under = vec3(0.72, 0.70, 0.66);
+#endif
 			if (style == 0.0 || style == 4.0) {
 				if (style == 4.0) {
 					color = mix(color, vec3(0.82, 0.80, 0.76), inside(abs(fract(p.y / 0.052) - 0.5) * 0.052 - 0.009, pixel) * step(p.y, 1.44));
@@ -99,7 +176,7 @@ void fragment() {
 				// Open in front, over a pale T-shirt.
 				float edge = front.x - (0.030 + 0.022 * smoothstep(0.95, 1.40, p.y));
 				float seen = ahead ? inside(edge, pixel) : 0.0;
-				color = mix(color, vec3(0.72, 0.70, 0.66) * (0.72 + 0.28 * smoothstep(0.0, 0.02, -edge)), seen);
+				color = mix(color, under * (0.72 + 0.28 * smoothstep(0.0, 0.02, -edge)), seen);
 				if (ahead) {
 					color *= 1.0 - 0.35 * inside(abs(edge - 0.002) - 0.0018, pixel);
 					color *= 1.0 - 0.3 * inside(abs(block(front, vec2(0.105, 1.02), vec2(0.028, 0.035))) - 0.0011, pixel);
@@ -145,6 +222,11 @@ void fragment() {
 		float fold = sin(p.x * 60.0 + (p.y - 1.5) * 55.0 * sign(p.x)) * 0.6 + sin(p.y * 90.0 + p.x * 20.0) * 0.4;
 		color = cloth_color.rgb * (1.0 + 0.13 * fold * smoothstep(1.56, 1.48, p.y));
 		rough = 0.95;
+#ifdef DRESSED
+	} else if (part == FRAME) {
+		color = frame_color.rgb;
+		rough = 0.35;
+#endif
 	} else if (part > CLOTH) {
 		color = vec3(0.022, 0.022, 0.026);
 		rough = 0.45;
@@ -154,6 +236,18 @@ void fragment() {
 			color = mix(color, vec3(0.80, 0.62, 0.22), inside(oval(p.xy, vec2(0.0, 1.732), vec2(0.014, 0.014)), pixel));
 		}
 	}
+#ifdef DRESSED
+	if (part == TOP && looks.x > 4.5) {
+		// Nothing on: the chest and the shoulders, and what is drawn on the back.
+		float pecs = ahead ? exp(-pow((p.y - 1.262 - 1.6 * pow(front.x - 0.075, 2.0)) / 0.007, 2.0)) * smoothstep(0.13, 0.10, front.x) * smoothstep(0.012, 0.04, front.x) : 0.0;
+		float middle = exp(-pow(front.x / 0.006, 2.0)) * smoothstep(1.42, 1.36, p.y) * smoothstep(1.05, 1.12, p.y);
+		color = skin_color.rgb * (1.0 - 0.16 * pecs - 0.13 * middle);
+		if (!ahead) {
+			color = tattooed(color, vec2(p.x, p.y - 1.285) / 0.118, inked.z, pixel / 0.118);
+		}
+		rough = 0.62;
+	}
+#endif
 	ALBEDO = color * mix(0.35, 1.0, shade);
 	ROUGHNESS = rough;
 	SPECULAR = 0.35;

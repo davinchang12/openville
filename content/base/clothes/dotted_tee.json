@@ -1,0 +1,12 @@
+{
+  "id": "base.dotted_tee",
+  "name": {"en": "Dotted T-shirt", "id": "Kaos polkadot"},
+  "license": "CC0-1.0",
+  "author": "Openville",
+  "part": "top",
+  "price": 16,
+  "colors": ["mustard", "navy", "red"],
+  "cut": "tee",
+  "print": "dots",
+  "print_color": "white"
+}

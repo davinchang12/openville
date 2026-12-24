@@ -31,6 +31,7 @@ const PierBuilder := preload("res://core/pier_builder.gd")
 const HandProps := preload("res://core/hand_props.gd")
 const Armour := preload("res://core/armour.gd")
 const Gunman := preload("res://core/gunman.gd")
+const Screen := preload("res://core/screen.gd")
 
 ## What each role is. "may": for each thing someone of that role can be doing, what
 ## they may go on to from it (see `go`). Whatever asks for something else is refused:
@@ -71,6 +72,7 @@ const ROLES := {
 		"armoured": true,
 		"weapon": "base.smg",
 		"skill": 0.6,
+		"grenades": 1,
 		"look": {"lane": 1.8, "speed": 1.3, "shirt": "dark", "pants": "dark", "cap": "dark"},
 		"may": {
 			"walk": ["chase", "down", "thrown"],
@@ -98,6 +100,20 @@ const ROLES := {
 		"health": 100.0,
 		"notices": 7.0,
 		"look": {"shirt": "teal_dark", "pants": "dark"},
+		"may": {
+			"walk": ["stand", "flee", "call", "down", "thrown"],
+			"stand": ["flee", "down", "thrown"],
+			"flee": ["walk", "flee", "call", "down", "thrown"],
+			"call": ["walk", "flee", "down", "thrown"],
+			"down": ["walk"],
+			"thrown": ["walk", "down"],
+		},
+	},
+	# Whoever sits, eats or dances in a room you can walk into (core/room.gd): a place of their
+	# own as a clerk has, and they run from trouble and phone as anyone does.
+	&"guest": {
+		"health": 100.0,
+		"notices": 7.0,
 		"may": {
 			"walk": ["stand", "flee", "call", "down", "thrown"],
 			"stand": ["flee", "down", "thrown"],
@@ -155,6 +171,12 @@ var _path: Array[Vector3] = []  # a way off the round: a crossing in progress [c
 var _wait_axis := ""            # waiting at the curb for this traffic axis to be red
 var _crossing_to := Vector2i.ZERO
 var _check_timer := 0.0
+## Further from the camera than this (m) a step or two at once looks like one: there they
+## only move in every other picture, where the device has little to spare.
+const AFAR := 45.0
+var _afar := false
+var _afar_in := 0.0
+var _sat_out := 0.0  # s
 var _body: Node3D
 ## The role's "may", and whether a chase is among what it allows: asked every frame.
 var _may: Dictionary = {}
@@ -167,6 +189,9 @@ var notices := WITNESS_RANGE
 ## on its round the way comes out (the side, and how far along it).
 var _way: Array[Vector3] = []
 var _post_yaw := 0.0
+## How they are there, and what is in their hand.
+var _post_pose := "stand"
+var _post_prop := ""
 var _home := Vector2i.ZERO
 var _door_side := 0
 var _door_along := 0.0
@@ -364,9 +389,11 @@ func _ready() -> void:
 ## A place of their own on their block: they stand at the first point of `way` facing
 ## `yaw`, and `way` leads from there out at the door. Whatever takes them from it,
 ## walking brings them back: for someone with a place, to walk is to walk there.
-func post(way: Array, yaw: float) -> void:
+func post(way: Array, yaw: float, pose := "stand", prop := "") -> void:
 	_way.assign(way)
 	_post_yaw = yaw
+	_post_pose = pose_of(pose)
+	_post_prop = prop
 	_home = block
 	# The way ends on the round of their block, straight out from the door.
 	var door: Vector3 = _way[-1]
@@ -391,7 +418,9 @@ func _take_post() -> void:
 		return
 	position = _way[0]
 	rotation.y = _post_yaw
-	_body.set_pose("stand")  # (feet together: nothing moves them again while they stand)
+	_body.set_pose(_post_pose)  # (feet together: nothing moves them again while they stand)
+	if _post_prop != "":
+		HandProps.give(_body, _post_prop)
 	set_process(false)  # (standing there costs nothing; whatever happens to them switches it on)
 
 
@@ -478,7 +507,7 @@ func go(next: String) -> bool:
 		_body.phoning = next == "call"
 	if next == "down" or next == "thrown":
 		reports.clear()
-	if state == "busy" and not job.is_empty():
+	if state == "busy" and not job.is_empty() or state == "stand" and (_post_prop != "" or _post_pose != "stand"):
 		_put_away(next)
 	if _weapon != "":
 		_handle_weapon(next)
@@ -734,6 +763,7 @@ func _handle_weapon(next: String) -> void:
 	elif next == "chase" and gun == null:
 		gun = Gunman.new(self, _weapon, ROLES[role]["skill"])
 		gun.runs = false
+		gun.grenades = int(ROLES[role].get("grenades", 0))
 	elif next == "chase":
 		gun.take_out()
 	elif state == "chase":
@@ -966,7 +996,8 @@ func _on_crime(kind: String, where: Vector3, by: Node) -> void:
 		return
 	if kind == "brandish" and by != null and by.is_in_group("player") and _reacting() and _reactions.holds_up(self):
 		return  # (it is them it is pointed at)
-	if (state == "walk" or state == "stand" or state == "call" or state == "busy") and by != self and not needed and global_position.distance_to(where) < notices:
+	var near := minf(notices, float(Crimes.TABLE[kind]["heard"])) if kind == "muffled" else notices
+	if (state == "walk" or state == "stand" or state == "call" or state == "busy") and by != self and not needed and global_position.distance_to(where) < near:
 		# (Whoever is going to phone it in gets clear first, as anyone frightened does.)
 		if reports.is_empty() and _reacting() and _reactions.answer(self, kind, where, by):
 			return
@@ -1193,6 +1224,10 @@ func _on_duty(delta: float) -> bool:
 ## people are asleep in its first lines: a call more for each of them, every frame,
 ## is what a tidier split would cost.)
 func _process(delta: float) -> void:
+	if Screen.sparing and _sits_out(delta):
+		return
+	delta += _sat_out
+	_sat_out = 0.0
 	if _chases and _on_duty(delta):
 		return
 	_check_timer -= delta
@@ -1277,6 +1312,19 @@ func _process(delta: float) -> void:
 		_abroad = _out_of_town()
 
 
+## Far off, one picture in two goes by without them (never while they fly).
+func _sits_out(delta: float) -> bool:
+	_afar_in -= delta
+	if _afar_in <= 0.0:
+		_afar_in = 0.3
+		var camera := get_viewport().get_camera_3d()
+		_afar = camera != null and camera.global_position.distance_squared_to(global_position) > AFAR * AFAR
+	if not _afar or _sat_out > 0.0 or state == "thrown":
+		return false
+	_sat_out = delta
+	return true
+
+
 ## Walking where nobody can see them, someone who is not from here is gone; someone
 ## from here who was out of town (a fare let out in a village, a fight that went up
 ## the road) is back in it, at the corner they were walking to (of the block nearest
@@ -1323,7 +1371,7 @@ func _chase(delta: float) -> void:
 	# "straight at them", and only so many officers think in one frame.
 	# (Back on a chase after anything else, a beat or the ground: the old plan is from
 	# another place.)
-	if Engine.get_process_frames() != _chased_frame + 1:
+	if Engine.get_process_frames() > _chased_frame + 2:
 		_route.clear()
 	_chased_frame = Engine.get_process_frames()
 	_route_timer -= delta

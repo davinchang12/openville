@@ -1,43 +1,82 @@
 extends MeshInstance3D
-## The sea (and the water in rivers and swamps, which are carved below sea level).
-## One large plane that follows the player. What it looks like is water.gdshader's work: it
-## stays flat, and its waves are only light on it.
+## The sea (and the water in rivers and swamps, which are carved below sea level): one net of
+## points, close round the camera and wide out to the horizon, that goes where the camera goes.
+## Its shader lifts it by the swell (core/swell.gd) and paints it (water.gdshader).
+
+const Swell := preload("res://core/swell.gd")
+
+## The net: this close at the middle (m), out to NEAR, then each ring wider than the last by
+## GROWS up to where the swell is lost to the eye, and by leaps from there to the horizon.
+const CLOSE := 1.2
+const NEAR := 24.0
+const HORIZON := 5000.0
 
 var follow: Node3D
-## The surface. It is flat and at the same height everywhere: a river or a swamp is
-## ground carved below it, so "is this wet?" never needs more than this and the ground.
+## The surface at rest. It is at the same height everywhere: a river or a swamp is ground
+## carved below it, so "is this wet?" never needs more than this and the ground. What is seen
+## to ride on the sea asks `swell` for how far over it (or under) the water stands just now.
 var level := 0.0
 
 var _gen: RefCounted
 var _look := ShaderMaterial.new()
+## Others who draw on the sea and need its depths and its swell (core/wakes.gd).
+var _alike: Array[ShaderMaterial] = []
+var _weather: Node
 
 
 func setup(gen: RefCounted) -> void:
 	_gen = gen
 	level = gen.sea_level
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(9000, 9000)
-	mesh = plane
+	mesh = _net(160, 1.05, 230.0) if Materials.high_quality else _net(96, 1.075, 130.0)
+	custom_aabb = AABB(Vector3(-HORIZON, -4.0, -HORIZON), Vector3(HORIZON, 4.0, HORIZON) * 2.0)
 	position.y = level
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_look.shader = load("res://core/water.gdshader")
 	_look.set_shader_parameter("waves", Materials.waves())
 	material_override = _look
+	ride(_look)
+
+
+## Lets a material lie on this sea as the sea itself does (it includes swell.gdshaderinc).
+func ride(material: ShaderMaterial) -> void:
+	_alike.append(material)
+	material.set_shader_parameter("swell", Swell.table())
+	material.set_shader_parameter("swell_reach", 1.8 if Materials.high_quality else 1.0)
+	for name: String in ["depths", "depth_range", "depth_area"]:
+		var known: Variant = _look.get_shader_parameter(name)
+		if known != null:
+			material.set_shader_parameter(name, known)
 
 
 ## How deep the water is, for its color and foam: Sheet.land_picture() measures it along
 ## with the map, coarse at first, finer once the finer map is there.
 func set_depths(image: Image, area: Rect2) -> void:
 	image.generate_mipmaps()
-	_look.set_shader_parameter("depths", ImageTexture.create_from_image(image))
-	_look.set_shader_parameter("depth_range", _gen.DEPTH_RANGE)
-	_look.set_shader_parameter("depth_area", Vector4(area.position.x, area.position.y, 1.0 / area.size.x, 1.0 / area.size.y))
+	var map := ImageTexture.create_from_image(image)
+	for material in _alike:
+		material.set_shader_parameter("depths", map)
+		material.set_shader_parameter("depth_range", _gen.DEPTH_RANGE)
+		material.set_shader_parameter("depth_area", Vector4(area.position.x, area.position.y, 1.0 / area.size.x, 1.0 / area.size.y))
 
 
-func _process(_delta: float) -> void:
-	if follow:
-		position.x = snappedf(follow.global_position.x, 64.0)
-		position.z = snappedf(follow.global_position.z, 64.0)
+func _process(delta: float) -> void:
+	Swell.clock = fposmod(Swell.clock + delta, Swell.ROUND)
+	if _weather == null:
+		_weather = get_tree().get_first_node_in_group("weather")
+	if _weather:
+		Swell.strength = Swell.FAIR + _weather._cloud * Swell.CLOUD + _weather._rain * Swell.RAIN
+	RenderingServer.global_shader_parameter_set("sea_now", Vector2(Swell.clock, Swell.strength))
+	var eye: Node3D = get_viewport().get_camera_3d()
+	if eye == null:
+		eye = follow
+	if eye:
+		position.x = snappedf(eye.global_position.x, 2.0)
+		position.z = snappedf(eye.global_position.z, 2.0)
+
+
+## How far over its level the sea stands at a spot just now (y, m), and its slope there (x, z).
+func swell(x: float, z: float) -> Vector3:
+	return Swell.at(x, z, over_ground(x, z))
 
 
 ## How much water stands over the ground at a spot (m), 0 on dry land. For those who
@@ -55,3 +94,29 @@ func depth(at: Vector3) -> float:
 	if at.y >= level:
 		return 0.0
 	return minf(level - at.y, over_ground(at.x, at.z))
+
+
+## Rings of points round a middle.
+static func _net(around: int, grows: float, swells_to: float) -> ArrayMesh:
+	var points := PackedVector3Array([Vector3.ZERO])
+	var indices := PackedInt32Array()
+	var far := 0.0
+	while far < HORIZON:
+		far = far + CLOSE if far < NEAR else far * grows if far < swells_to else minf(far * 1.5, HORIZON)
+		var first := points.size()
+		for i in around:
+			var way := TAU * i / around
+			points.append(Vector3(cos(way) * far, 0.0, sin(way) * far))
+			var next := (i + 1) % around
+			if first == 1:
+				indices.append_array([0, first + i, first + next])
+			else:
+				var inner := first - around
+				indices.append_array([inner + i, first + i, first + next, inner + i, first + next, inner + next])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var net := ArrayMesh.new()
+	net.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return net

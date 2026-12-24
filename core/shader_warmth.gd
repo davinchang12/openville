@@ -14,6 +14,7 @@ const VehicleDamage := preload("res://core/vehicle_damage.gd")
 const GroundFire := preload("res://core/ground_fire.gd")
 const Helicopter := preload("res://core/helicopter.gd")
 const Spotter := preload("res://core/spotter.gd")
+const Canopy := preload("res://core/canopy.gd")
 
 ## How far in front of the camera (m), how far apart the four ways, and how big a thing is.
 const AHEAD := 12.0
@@ -171,18 +172,26 @@ static func _of_a_city() -> Array[Material]:
 
 
 ## What nothing in the world looks like until something happens: a skid, spilt fuel, a car
-## that smokes, burns and burns out, a helicopter and its beam.
+## that smokes, burns and burns out, a helicopter and its beam, a parachute, a room one walks
+## into, all there is under water.
 static func _later(world: Node) -> Array[Material]:
 	var tree := world.get_tree()
 	var trail := FuelTrail.of(tree)
 	var damage := VehicleDamage.new()
 	var fire := GroundFire.new()
+	var canopy := Canopy.new()
 	Spotter._cone_of_light()
 	var out: Array[Material] = [SkidMarks.of(tree).multimesh.mesh.material, trail._puddles.multimesh.mesh.material, trail._fire.multimesh.mesh.material,
 		VehicleDamage._charred(), damage._particles(Color.WHITE, 1, 1.0, 1.0, 1.0).mesh.material,
-		fire._cloud(1, 1.0, Vector2.ONE, 1.0, true).mesh.material, Helicopter._blur(), Spotter._beam_material]
+		fire._cloud(1, 1.0, Vector2.ONE, 1.0, true).mesh.material, Helicopter._blur(), Spotter._beam_material, canopy.material_override]
 	damage.free()
 	fire.free()
+	canopy.free()
+	# (Rooms are built as you come near them, and each has a material of its own.)
+	out.append(Materials.room_material())
+	# (And what is seen only at sea and under it.)
+	for name: String in ["diving", "sea_life", "wakes"]:
+		out.append_array(world.systems[name].looks())
 	return out
 
 

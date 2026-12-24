@@ -38,14 +38,17 @@ static var _taken := {}
 
 var car: Node3D
 var place := -1
+var _world: Node
 var _look := 0.0
 var _people := false
 var _in_the_way := 0.0
 
 
-## One step of it. False: it is not that near, and the lanes are its business.
-func drive(delta: float, wanted: Node) -> bool:
-	var you: Node3D = wanted.world.player.vehicle
+## One step of it, for whoever is after you: the police (core/wanted.gd) or others
+## (core/hunters.gd). False: it is not that near, and the lanes are its business.
+func drive(delta: float, wanted: Object) -> bool:
+	_world = wanted.world
+	var you: Node3D = _world.player.vehicle
 	if you == null or you.handling == null or not wanted.seen or absf(you.speed) < STOPPED:
 		give_up()
 		return false
@@ -149,7 +152,7 @@ func _go(delta: float, you: Node3D) -> void:
 	var step: Vector3 = _flat(-car.global_basis.z).normalized() * car.speed * delta
 	step += _keep_clear(here, frame) * delta
 	var next: Vector3 = car.global_position + step
-	next.y = Around.ground(car._wanted.world, next)
+	next.y = Around.ground(_world, next)
 	car.global_position = next
 	if car._engine:
 		car._engine.pitch_scale = float(car.def.get("engine_pitch", 1.0)) * (0.7 + car.speed / 14.0)

@@ -8,6 +8,7 @@ extends "res://core/person.gd"
 ## They have business of their own and mind nobody else's: they do not phone the police.
 
 const Places := preload("res://core/places.gd")
+const CarGunner := preload("res://core/car_gunner.gd")
 
 ## Down, for good.
 signal fell
@@ -57,6 +58,10 @@ var gave_up := false
 var weapon := ""
 ## The pose they stand in, where the body knows it.
 var idle_pose := "stand"
+## What they ride in, as yours is (core/player.gd): null on their feet.
+var vehicle: Node3D:
+	get:
+		return _seat if riding() else null
 ## What they are at: "stand", "walk", "follow", "ride", "fight", "run".
 var order := "stand"
 
@@ -71,6 +76,7 @@ var _rethink := 0.0
 var _pace := WALK
 var _was_down := false
 var _gun: RefCounted
+var _gunner: CarGunner
 var _looks_in := 0.0
 var _lands_in := 0.0
 
@@ -208,6 +214,12 @@ func run_from(what: Vector3) -> void:
 	_line.clear()
 
 
+## From the seat they are in, out of its window (whoever comes along with you does so by
+## themselves). Null: no more.
+func fire_from_the_seat(whom: Node3D) -> void:
+	_target = whom
+
+
 func riding() -> bool:
 	return is_instance_valid(_seat)
 
@@ -221,6 +233,8 @@ func take_hit(damage: float, from: Node3D) -> void:
 	Audio.play_at("sounds/punch.wav", global_position + Vector3.UP)
 	if _gun:
 		_gun.felt(damage)
+	if _gunner:
+		_gunner.felt(damage)
 	if health <= 0.0:
 		_go_down()
 	elif gives_up_at >= 0.0 and health <= gives_up_at:
@@ -282,7 +296,7 @@ func _process(delta: float) -> void:
 	if state == "down":
 		return
 	if riding():
-		_ride_along()
+		_ride_along(delta)
 		return
 	_punch_cool -= delta
 	match order:
@@ -452,17 +466,46 @@ func _way_to(to: Vector3) -> Array[Vector3]:
 	return line
 
 
-func _ride_along() -> void:
+func _ride_along(delta: float) -> void:
 	var leader_left: bool = order == "follow" and is_instance_valid(_leader) and _leader.get("vehicle") != _seat
 	if leader_left or not _seat.is_inside_tree():
 		_leave_seat()
 		return
 	if _place < _seat._model.seats.size():
 		global_transform = _seat._model.global_transform * _seat._model.seat_at(_place, get_tree().get_first_node_in_group("world_root")._driving_side())
-		return
-	var seat := Content.vec3(_seat.def.get("seat", [0, 0, 0]))
-	global_position = _seat.global_transform * (seat + Vector3(0, 0, 0.55))
-	rotation.y = _seat.global_rotation.y
+	else:
+		var seat := Content.vec3(_seat.def.get("seat", [0, 0, 0]))
+		global_position = _seat.global_transform * (seat + Vector3(0, 0, 0.55))
+		rotation.y = _seat.global_rotation.y
+	if visible and CarGunner.suits(weapon):
+		_fire_along(delta)
+
+
+## Out of the window beside them: at whoever comes for you, if they are with you.
+func _fire_along(delta: float) -> void:
+	if _gunner == null or _gunner.car != _seat or _gunner.seat != _place:
+		_gunner = CarGunner.new(_seat, _place, self, weapon, FOES_AIM if foe else FRIENDS_AIM)
+		_gunner.health = health
+	_looks_in -= delta
+	if _looks_in <= 0.0:
+		_looks_in = LOOKS
+		_gunner.foe = _target if foe else _after_you()
+	_gunner.step(delta, _body)
+
+
+## The nearest of those who are after you now: on their feet, or at the wheel (then their
+## car). Of the police only while they fire at you too.
+func _after_you() -> Node3D:
+	var nearest: Node3D = null
+	var gap := COVERS
+	var them: Array = get_tree().get_nodes_in_group("fair_game").filter(func(one: Node3D) -> bool: return one.get("state") == "fight" or (one.get("order") == "fight" and one.state == "stand"))
+	them += Nearby.around(&"on_wheels", global_position, COVERS).filter(func(car: Node3D) -> bool: return car._crew_foe() != null)
+	for one: Node3D in them:
+		var far := _flat(one.global_position, global_position)
+		if far < gap:
+			gap = far
+			nearest = one
+	return nearest
 
 
 func _leave_seat() -> void:
@@ -471,6 +514,9 @@ func _leave_seat() -> void:
 		return
 	var car := _seat
 	_seat = null
+	if _gunner:
+		_gunner.rest()
+		_gunner = null
 	visible = true
 	rotation = Vector3(0, rotation.y, 0)
 	_body.set_pose("stand")
