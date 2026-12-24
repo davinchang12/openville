@@ -6,6 +6,8 @@ extends RefCounted
 ##   func setup(world: Node) -> void     what it needs is on the world (player, hud, touch...)
 ##   func save() -> Dictionary           optional: what of it is kept. {} is not written.
 ##   func restore(data: Dictionary)      optional: always called on a load, {} if none was kept
+##   func may_save() -> bool             optional: false while a save made now would be no use
+##                                       (halfway up a wall, in the middle of a mission)
 ##
 ## A system that moves the player adds itself to `player.movers`, one that has a button on a
 ## touch screen adds it to `touch.buttons`.
@@ -16,6 +18,9 @@ const ALL := {
 	"emergency": "res://core/emergency.gd",
 	"events": "res://core/random_events.gd",
 	"gangs": "res://core/gangs.gd",
+	"saving": "res://core/saving.gd",
+	"pad_look": "res://core/pad_look.gd",
+	"menu": "res://core/menu.gd",
 }
 
 

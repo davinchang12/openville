@@ -16,6 +16,11 @@ const WORK := Color("ffc850")
 const HEALTH := Color("ef6a5e")
 const ENERGY := Color("f4cf5d")
 const FUEL := Color("f0914c")
+## The hour the menus are drawn in, the one the page loads in too (web/shell.html).
+const SUN := Color("ffd98a")
+const EMBER := Color("f0905a")
+const DUSK := Color("231a3a")
+const CREAM := Color("fff4df")
 
 static var _regular: FontVariation
 static var _bold: FontVariation
