@@ -75,7 +75,10 @@ func lay(world: Node, def: Dictionary) -> bool:
 		var part := _way(world, way, stops)
 		if part.size() < 2:
 			return false
-		part = _smooth(_even(part, STEP), int(SMOOTH[way]))
+		part = _even(part, STEP)
+		if way in ["country", "water"]:
+			part = _no_dead_ends(part)
+		part = _smooth(part, int(SMOOTH[way]))
 		if not _rooms.is_empty():
 			# (The corners are cut since: the shares of the way are what stays.)
 			var share := _long(part) / float(_rooms[-1][0])
@@ -345,6 +348,23 @@ static func _long(points: PackedVector3Array) -> float:
 	for k in range(1, points.size()):
 		out += points[k - 1].distance_to(points[k])
 	return out
+
+
+## Not into a pocket and back out of it: where the way comes by again within a few metres,
+## it goes on from there. (A place it leads through can lie in one.)
+static func _no_dead_ends(points: PackedVector3Array) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var k := 0
+	while k < points.size():
+		out.append(points[k])
+		var next := k + 1
+		for on in range(mini(k + 36, points.size() - 1), k + 4, -1):
+			var gap := points[k].distance_to(points[on])
+			if gap < 18.0 and (on - k) * STEP > gap * 2.5:
+				next = on
+				break
+		k = next
+	return _even(out, STEP)
 
 
 ## The same line with its points as good as `apart` from each other, first and last kept.

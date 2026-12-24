@@ -65,6 +65,10 @@ var _inner := {}  # block -> the ends of the two diagonals of what is inside its
 var _rounds: Array = []  # of the towns: [{town, kind, points}]
 var _towns: Array = []
 
+## Of the cars there would be, this share is let out: fewer while a race is on
+## (core/races.gd), none on a course that is closed for one.
+var cars_let_out := 1.0
+
 
 func setup(p_world: Node) -> void:
 	world = p_world
@@ -303,7 +307,7 @@ func _cars(at: Vector3, first: bool) -> bool:
 	if not _plan.streamed:
 		return false
 	var traffic: Node = world.traffic
-	var most := wanted("cars", at)
+	var most := roundi(wanted("cars", at) * cars_let_out)
 	traffic.settings["count"] = most
 	var own: Array[Node3D] = []
 	var patrols := 0

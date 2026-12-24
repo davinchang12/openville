@@ -50,6 +50,7 @@ const ASTRAY := 70.0
 const ASTRAY_FOR := 20.0
 ## Once the last of the others is home you have this long (s).
 const TOO_LATE := 60.0
+const OUT_LATE := 0.4
 ## In somebody's wind shadow: from how near and how far behind (m), going how fast (m/s),
 ## and what it is worth.
 const SHADOW := Vector2(4.0, 19.0)
@@ -328,11 +329,25 @@ func _slot(k: int, _of: int) -> Vector2:
 	return Vector2(GRID - ROW * (k / 2), middle + (apart if k % 2 == 1 else -apart))
 
 
-## Nothing of the street's stands on the grid.
+## Nothing of the street's stands on the grid, and on the way there is less of it: a race
+## the police look for is run between those who are up late, any other on a closed course.
+## (It is dark for a moment, as the grid is made: nobody sees them go.)
 func _make_room() -> void:
+	if course.legs.any(func(leg: Dictionary) -> bool: return leg["way"] == "streets"):
+		var share := OUT_LATE if def.get("police", false) else 0.0
+		_open_streets(share)
+		for car: Node3D in world.traffic.cars():
+			if not car.on_call and not car.sent and car.mind.called_by == null and randf() >= share:
+				world.traffic.retire(car)
 	for car: Node3D in Nearby.around(&"on_wheels", course.at(GRID * 0.5), 45.0):
 		if car.get("traffic") != null and (world.wanted.stars == 0 or not car.get("police")):
 			car.traffic.retire(car)
+
+
+## To so much of the traffic there would be.
+func _open_streets(share: float) -> void:
+	if world.systems.has("population"):
+		world.systems["population"].cars_let_out = share
 
 
 func _put_you(own: bool, slot: Vector2) -> void:
@@ -620,6 +635,7 @@ func _over(seconds: float) -> void:
 
 func _result() -> void:
 	state = IDLE
+	_open_streets(1.0)
 	var id := String(def["id"])
 	var card: Control = world.systems["missions"].card
 	_asked = id  # (nobody asks again until you have been out of the ring)
@@ -663,6 +679,7 @@ func _clear() -> void:
 	for one in rivals:
 		one.queue_free()
 	rivals.clear()
+	_open_streets(1.0)
 	for car in _lent:
 		if is_instance_valid(car) and car.is_inside_tree():
 			if world.player.vehicle == car:

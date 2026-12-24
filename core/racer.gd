@@ -14,8 +14,9 @@ const Humanoid := preload("res://core/humanoid.gd")
 ## Further than this from the camera (m) nobody can tell gliding from driving. (What stands
 ## in a city's streets is solid up to 130 m from you.)
 const UNSEEN := 85.0
-## How much of what the tyres hold they use at most, and what they leave of it.
-const HOLDS := 0.72
+## How much of what the tyres hold they use at most: as much as somebody does who plays well,
+## not what the figures allow.
+const HOLDS := 0.5
 const TURNS := 0.8
 ## Seconds between two mistakes, from the least sure to the surest hand.
 const SLIPS := Vector2(9.0, 26.0)

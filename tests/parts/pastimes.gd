@@ -103,6 +103,15 @@ func _round(range_: Node3D, id: String, well: bool) -> Array:
 	var held := 0
 	var was := {}  # where each plate was a step ago: a good shot leads what moves
 	var missed: Array[String] = []
+	var shots: Array[String] = []  # by how much of a plate each went past the nearest
+	var fired := func(_by: Node3D, muzzle: Vector3, hits: Array[Dictionary]) -> void:
+		var off := INF
+		for one: Dictionary in range_._shown:
+			var to: Vector3 = range_.middle(one) - muzzle
+			for hit in hits:
+				off = minf(off, ((hit["at"] as Vector3) - muzzle).cross(to.normalized()).length() * to.length() / ((hit["at"] as Vector3) - muzzle).length() / 0.3)
+		shots.append("%.1f" % off)
+	_main.get_node("Shots").fired.connect(fired)
 	while came.is_empty() and steps < 60 * 150:
 		steps += 1
 		gunplay.hold_aim(well)
@@ -137,7 +146,8 @@ func _round(range_: Node3D, id: String, well: bool) -> Array:
 	gunplay.pull(false)
 	gunplay.hold_aim(false)
 	range_.ended.disconnect(over)
-	print("        %s: %s, %d of %d hit; missed: %s" % [id, came, range_._hit, range_._coming.size(), ", ".join(missed)])
+	_main.get_node("Shots").fired.disconnect(fired)
+	print("        %s: %s, %d of %d hit; missed: %s; the shots: %s" % [id, came, range_._hit, range_._coming.size(), ", ".join(missed), " ".join(shots)])
 	await _no_card()
 	return came if came.size() == 2 else [0, "-"]
 

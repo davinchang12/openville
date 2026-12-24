@@ -71,6 +71,10 @@ func _courses() -> void:
 			elif leg["way"] == "streets":
 				var room: Vector2 = course.room(k * course.step)
 				wrong += int(room.x > 0.0 or room.y < 0.0 or room.y - room.x < 1.9)
+		var tightest := 0.0
+		for k in range(4, course.line.size() - 4):
+			tightest = maxf(tightest, course.ahead((k - 3) * course.step).angle_to(course.ahead((k + 3) * course.step)))
+		_t.check(tightest < 2.7, "%s never doubles back on itself (%d° in 30 m at most)" % [id, rad_to_deg(tightest)])
 		var far := Places.flat(start.origin, course.at(0.0))
 		print("        %s: %d m, %d laps, %d gates, start %d m from the line, laid in %d ms" % [id, course.length, course.laps, course.gates.size(), far, took])
 		_t.check(wrong == 0 and steepest < 0.6, "%s keeps to where it can be done (%d points off, steepest %.2f)" % [id, wrong, steepest])
