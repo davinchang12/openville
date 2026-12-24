@@ -60,7 +60,7 @@ func _studio() -> void:
 				body.act(row[i][1], row[i][2], 0.03, false)
 			made.append(body)
 		var off := apart * row.size() * 0.72
-		await _look._shot(picture, middle + Vector3(-off * 0.35, off * 0.42, -off), middle + Vector3(0, apart * 0.24, 0), 48)
+		await _look._shot(picture, middle + Vector3(0, off * 0.3, -off * 1.05), middle + Vector3(0, apart * 0.24, 0), 48)
 		for body in made:
 			body.queue_free()
 	floor_mesh.queue_free()
@@ -91,7 +91,7 @@ func _country() -> void:
 	# A herd in a field, the sun behind it.
 	var field := _somewhere(&"field", 40.0)
 	await _look._go(field + Vector3(60, 0, 0))
-	_main.day_night.set_time(18.6)
+	_main.day_night.set_time(18.2)
 	var deer: Array = _wild.bring("base.deer", field, 6)
 	await _look._wait(150)
 	var sun: Vector3 = _main.day_night.sun.global_basis.z * Vector3(1, 0, 1) if _main.day_night.get("sun") else Vector3.LEFT
@@ -120,8 +120,11 @@ func _country() -> void:
 	await _look._wait(60)
 	for gull: Node3D in gulls:
 		gull.startle(gull.global_position + Vector3(2, 0, 3))
-	await _look._wait(55)
-	await _look._shot("wild_gulls", _over(sand + Vector3(9, 0, 8), 1.4), sand + Vector3(-3, 2.6, -3), 60)
+	await _look._wait(45)
+	var flock := Vector3.ZERO
+	for gull: Node3D in gulls:
+		flock += gull.global_position / gulls.size()
+	await _look._shot("wild_gulls", _over(flock + Vector3(5, 0, 4), 1.3), flock, 60)
 	_clear()
 	# The marsh.
 	var marsh := _somewhere(&"marsh", 14.0)
@@ -161,16 +164,16 @@ func _country() -> void:
 	whose.do({"way": [pavement + Vector3(0, 0, -30)], "seconds": 60.0})
 	var dog: Node3D = Dog.new()
 	dog.setup(0, whose)
-	_main.npc_root.add_child(dog)
+	_main.add_child(dog)
 	dog.global_position = pavement
-	await _look._wait(150)
+	await _look._wait(260)
 	var by: Vector3 = whose.global_position
 	await _look._shot("wild_dog_lead", by + Vector3(-2.6, 1.1, -2.4), by + Vector3(-0.2, 0.7, 0), 50)
 	whose.queue_free()
 	# And the pigeons of the same pavement.
-	_wild.bring("base.pigeon", pavement + Vector3(0, 0, -6), 7)
+	_wild.bring("base.pigeon", pavement + Vector3(0, 0, -1.5), 7)
 	await _look._wait(90)
-	await _look._shot("wild_pigeons", pavement + Vector3(1.4, 0.9, -2.2), pavement + Vector3(0, 0.1, -6), 50)
+	await _look._shot("wild_pigeons", pavement + Vector3(-2.2, 0.9, 1.8), pavement + Vector3(0, 0.1, -1.5), 55)
 	_clear()
 	player.visible = true
 	_main.day_night.set_time(16.0)

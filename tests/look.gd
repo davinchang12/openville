@@ -112,8 +112,8 @@ func _run() -> void:
 		await _places()
 		await _screens()
 	if part in [0, 4]:
-		await _weapons()
 		await load("res://tests/look_wild.gd").new().run(self)
+		await _weapons()
 	if part in [0, 5]:
 		await _districts()
 	if part in [0, 3]:

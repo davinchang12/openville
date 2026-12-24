@@ -265,7 +265,7 @@ func _dogs() -> void:
 	whose.do({"way": [PAVEMENT + Vector3(0, 0, -12)], "seconds": 600.0})
 	var dog: Node3D = Dog.new()
 	dog.setup(1, whose)
-	_main.npc_root.add_child(dog)
+	_main.add_child(dog)
 	dog.global_position = PAVEMENT
 	await _t.frames(180)
 	_t.check(dog.is_in_group("animal") and dog.global_position.distance_to(whose.global_position) < 1.3 and dog._lead.visible, "a dog on a lead walks at heel")
@@ -292,10 +292,11 @@ func _by_car() -> void:
 	_main.traffic.process_mode = Node.PROCESS_MODE_DISABLED
 	await _t.frames(3)
 	var lane := 0
-	while lanes.kinds[lane] != load("res://core/lanes.gd").STREET or lanes.lengths[lane] < 40.0:
-		lane += 1
+	for other: int in lanes.lengths.size():
+		if lanes.kinds[other] == load("res://core/lanes.gd").STREET and lanes.lengths[other] > lanes.lengths[lane]:
+			lane = other
 	await _put_you(lanes.point_at(lane, 30.0) + Vector3(40, 0, 40))
-	var at: Vector3 = lanes.point_at(lane, 6.0)
+	var at: Vector3 = lanes.point_at(lane, 2.0)
 	var car: Node3D = TrafficCar.new()
 	car.setup(_main.traffic, "base.hatchback", Content.vehicles["base.hatchback"], lane, lanes.next_point(lane, at), at, 9.0)
 	car.runs_reds = true

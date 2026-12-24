@@ -434,7 +434,8 @@ func place_for(one: Animal, to: Vector3) -> Vector3:
 func landing_for(one: Animal, to: Vector3) -> Vector3:
 	var spot := place_for(one, to)
 	if spot == Vector3.INF:
-		spot = one.herd.get("home", to)
+		# (None of its own near: on whatever is dry there, and not back to where it was scared.)
+		spot = to if ground(to.x, to.z) > sea_level() else one.herd.get("home", to)
 		spot.y = stands_at(one, spot.x, spot.z)
 	return spot
 

@@ -137,7 +137,7 @@ func _build() -> void:
 	yard.rounded(Vector3(2.9, 0.08, 0.72), 0.03, Vector3(2.2, up + 1.02, _front + 2.0), Color("a98458"), "wood")
 	yard.solid(Vector3(2.7, 1.05, 0.6), Vector3(2.2, up + 0.53, _front + 2.0))
 	yard.rounded(Vector3(2.9, 0.05, 0.34), 0.02, Vector3(0.35, up + 1.2, _front + 0.32), Color("a98458"), "wood")
-	yard.batch.put(Shapes.rounded_box(Vector3(0.5, 0.1, 0.5), 0.04), Transform3D(Basis.IDENTITY, Vector3(1.6, up + 2.72, _front + 1.7)), Color("f6e7bd"), "light", Yard.MeshBatcher.MAIN, Color(1.6, 1.25, 0.7))
+	yard.batch.put(Shapes.rounded_box(Vector3(0.5, 0.1, 0.5), 0.04), Transform3D(Basis.IDENTITY, Vector3(3.0, up + 2.72, _front + 1.7)), Color("f6e7bd"), "light", Yard.MeshBatcher.MAIN, Color(1.6, 1.25, 0.7))
 	# Its name along the eave, and what everybody is told at the gate.
 	yard.block(Vector3(3.4, 0.55, 0.07), Vector3(0, up + 3.25, _front + PORCH + 0.42), Color("3f4a2c"), "wood")
 	yard.words("RANGER STATION", Vector3(0, up + 3.25, _front + PORCH + 0.47), 0.34, Color("efe3c4"))
@@ -145,8 +145,8 @@ func _build() -> void:
 	for side: float in [-1.0, 1.0]:
 		yard.pole(board + Vector3(side, 0, 0), board + Vector3(side, 1.9, 0), 0.12, wood, "wood")
 	yard.slab(Vector3(2.2, 1.0, 0.08), board + Vector3(0, 1.4, 0), Color("3f4a2c"), "wood")
-	yard.words("NO LICENCE, NO HUNT", board + Vector3(0, 1.58, 0.05), 0.19, Color("efe3c4"))
-	yard.words("PICTURES ARE FREE", board + Vector3(0, 1.26, 0.05), 0.17, Color("d8c890"))
+	yard.words("NO LICENCE, NO HUNT", board + Vector3(0, 1.58, 0.05), 0.15, Color("efe3c4"))
+	yard.words("PICTURES ARE FREE", board + Vector3(0, 1.26, 0.05), 0.15, Color("d8c890"))
 	# Firewood under the side eave.
 	for k in 15:
 		var row := k / 6
