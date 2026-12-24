@@ -12,8 +12,10 @@ extends Node
 ## - Its look (core/shader_warmth.gd), where the graphics card is given its programs one by
 ##   one as they are first drawn with (the Compatibility renderer): only while a menu is
 ##   open, since nothing can be done about how long one takes.
+## - The big letters said over the game (core/letters_ready.gd), a few a picture.
 
 const ShaderWarmth := preload("res://core/shader_warmth.gd")
+const LettersReady := preload("res://core/letters_ready.gd")
 const Screen := preload("res://core/screen.gd")
 const AnimalBody := preload("res://core/animal_body.gd")
 
@@ -35,6 +37,9 @@ var _cold := RenderingServer.get_current_rendering_method() == "gl_compatibility
 func setup(world: Node) -> void:
 	_world = world
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	var letters := LettersReady.new()
+	add_child(letters)
+	letters.setup.call_deferred(world)  # (when all who say something stand)
 	for id in _kinds():
 		_models.append(Content.vehicles[id].get("model", {}))
 		for what in ["engine_sound", "siren_sound"]:
