@@ -82,7 +82,9 @@ func _ready() -> void:
 	root.add_child(_corner)
 	_money = _text(28, Style.TEXT, true)
 	_delta = _text(20, Style.MONEY, true)
-	_clock = _text(15, Color(Style.TEXT, 0.85))
+	_clock = _text(15, Style.TEXT, true)
+	_clock.add_theme_constant_override("outline_size", 8)  # (small type, on bright walls too)
+	_clock.add_theme_color_override("font_outline_color", Color(Style.INK, 0.8))
 	for node: Label in [_money, _clock, _delta]:
 		node.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		_corner.add_child(node)
@@ -225,19 +227,15 @@ func _place() -> void:
 		_phone.size = _phone.size_on(screen)
 		_phone.position = Vector2(screen.x - _phone.size.x - (12.0 if small else margin), (screen.y - _phone.size.y) * (0.5 if small else 1.0) - (0.0 if small else margin * 0.7))
 	var phone_out := _phone != null and _phone.visible
-	var beside := small and phone_out  # (what room the phone leaves is by the minimap)
 	var line := minf(screen.x * (0.5 if small else 0.62), 860.0)
-	var type := 14 if beside else 17 if small else 21
+	var type := 17 if small else 21
 	_subtitle.add_theme_font_size_override("normal_font_size", type)
 	_subtitle.add_theme_font_size_override("bold_font_size", type)
 	_subtitle.offset_left = -line * 0.5
 	_subtitle.offset_right = line * 0.5
 	_subtitle.offset_bottom = -26.0 if small else -64.0
 	_subtitle.offset_top = _subtitle.offset_bottom - 10.0
-	_subtitle.grow_vertical = Control.GROW_DIRECTION_END if beside else Control.GROW_DIRECTION_BEGIN
-	if beside:
-		_subtitle.position = Vector2(map.end.x + 14.0, margin + 46.0)
-		_subtitle.size = Vector2(_phone.position.x - map.end.x - 26.0, 0.0)
+	_subtitle.visible = not (small and phone_out)  # (there the phone leaves no line's width free)
 	# (Beside the phone while it is out.)
 	var right := margin if not phone_out or touched else screen.x - _phone.position.x + 20.0
 	_corner.offset_right = -right

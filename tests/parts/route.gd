@@ -387,6 +387,15 @@ func _fits_the_screen() -> void:
 				if not all.encloses(touch._button_rect(i)):
 					bad.append("%s off the screen" % touch.BUTTONS[i]["action"])
 		_t.check(bad.is_empty(), "at %d by %d the minimap, the phone and every button are on the screen and clear of each other %s" % [screen.x, screen.y, bad])
+	# (On that last, small screen the phone is still out.)
+	var left: Array = range(touch.BUTTONS.size()).filter(touch._shown).map(func(i: int) -> String: return touch.BUTTONS[i]["action"])
+	var punch: int = touch.BUTTONS.map(func(b: Dictionary) -> String: return b["action"]).find("attack")
+	_touch(0, touch._button_rect(punch).get_center(), true)
+	await _seen()
+	var held: Array = touch._button_fingers.values()
+	_touch(0, touch._button_rect(punch).get_center(), false)
+	await _seen()
+	_t.check(left == ["phone"] and held.is_empty() and not _main.hud._subtitle.visible, "beside an open phone there is only the button that puts it away, no subtitle, and no punch where its button was (%s, %s)" % [left, held])
 	# A real phone's screen, three dots to the point: laid out as at 844 by 390, and a tap
 	# lands where the finger is.
 	var window: Window = _t.get_tree().root

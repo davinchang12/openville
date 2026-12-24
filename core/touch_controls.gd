@@ -62,7 +62,7 @@ func _touch_down(finger: int, pos: Vector2) -> void:
 	if phone and phone.visible and phone.get_global_rect().has_point(pos):
 		return  # the phone's own buttons handle it
 	for i in BUTTONS.size():
-		if _button_rect(i).has_point(pos):
+		if _shown(i) and _button_rect(i).has_point(pos):
 			var at_wheel: bool = _at_wheel() and BUTTONS[i].has("wheel")
 			var action: String = BUTTONS[i]["wheel" if at_wheel else "action"]
 			_button_fingers[finger] = action
@@ -128,13 +128,19 @@ static func _send(action: String, pressed: bool) -> void:
 	Input.parse_input_event(event)
 
 
+## With the phone in your hand there is the button that puts it away, and at the wheel
+## those that drive.
+func _shown(i: int) -> bool:
+	return not (phone and phone.visible) or BUTTONS[i]["action"] == "phone" or (_at_wheel() and BUTTONS[i].has("wheel"))
+
+
 func _button_rect(i: int) -> Rect2:
 	var gap := 14.0
 	var screen := get_viewport_rect().size
 	var top := screen.y * 0.5 - (BUTTONS.size() * (BUTTON_SIZE + gap)) * 0.5
 	var column := 0
 	if top < 0.0:  # (too low a screen for one column: two of three, at the foot)
-		column = i / 3
+		column = i / 3 if not (phone and phone.visible) else 0
 		i %= 3
 		top = screen.y - 12.0 - 3 * BUTTON_SIZE - 2 * gap
 	var right := screen.x - 24.0
@@ -168,6 +174,8 @@ func _process(_delta: float) -> void:
 func _draw() -> void:
 	var font := ThemeDB.fallback_font
 	for i in BUTTONS.size():
+		if not _shown(i):
+			continue
 		var r := _button_rect(i)
 		var at_wheel: bool = has_meta("at_wheel") and BUTTONS[i].has("wheel")
 		var held: bool = _button_fingers.values().has(BUTTONS[i]["wheel" if at_wheel else "action"])
