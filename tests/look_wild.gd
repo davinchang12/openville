@@ -173,7 +173,7 @@ func _country() -> void:
 	# And the pigeons of the same pavement.
 	_wild.bring("base.pigeon", pavement + Vector3(0, 0, -1.5), 7)
 	await _look._wait(90)
-	await _look._shot("wild_pigeons", pavement + Vector3(-2.2, 0.9, 1.8), pavement + Vector3(0, 0.1, -1.5), 55)
+	await _look._shot("wild_pigeons", pavement + Vector3(0.2, 0.9, 1.6), pavement + Vector3(0, 0.1, -1.8), 55)
 	_clear()
 	player.visible = true
 	_main.day_night.set_time(16.0)

@@ -305,11 +305,14 @@ func _by_car() -> void:
 	deer.set_process(false)
 	_wild.process_mode = Node.PROCESS_MODE_DISABLED  # (it stays there, whatever comes)
 	deer._on_road = _wild.on_road(deer.global_position)
+	# (Having waited a while it may go round it: what counts is that it stood before it.)
 	var nearest := INF
+	var stood := false
 	for n in 300:
 		await _t.get_tree().physics_frame
 		nearest = minf(nearest, car.global_position.distance_to(deer.global_position))
-	_t.check(deer._on_road and car.speed < 0.3 and nearest > 2.0 and nearest < 12.0, "a driver stops for a deer in the road (%.1f m from it)" % nearest)
+		stood = stood or (car.speed < 0.3 and nearest < 12.0)
+	_t.check(deer._on_road and stood and nearest > 2.0, "a driver stops for a deer in the road (on it: %s, stood: %s, %.1f m from it, now at %.1f m/s)" % [deer._on_road, stood, nearest, car.speed])
 	car.free()
 	_main.traffic.process_mode = Node.PROCESS_MODE_INHERIT
 	_wild.process_mode = Node.PROCESS_MODE_INHERIT
