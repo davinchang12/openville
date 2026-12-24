@@ -9,6 +9,7 @@ const Lanes := preload("res://core/lanes.gd")
 const Ways := preload("res://core/ways.gd")
 const WorldGen := preload("res://core/world_gen.gd")
 const Population := preload("res://core/population.gd")
+const ChangeOver := preload("res://core/change_over.gd")
 const ShaderWarmth := preload("res://core/shader_warmth.gd")
 
 ## How fast you cross it, driving (m/s).
@@ -39,6 +40,7 @@ func run(t: Node) -> void:
 	await _check_buildings(t)
 	_check_looks(t)
 	_check_layers(t)
+	await _check_change(t)
 	await _check_people(t)
 	await _check_names(t)
 	_check_offers(t)
@@ -322,6 +324,40 @@ func _check_layers(t: Node) -> void:
 	var late: float = _city._allowance(0.07)
 	t.check(late < on_time * 0.3 and late > 0.0, "when pictures come late less is built between them, but never nothing (%.1f ms, %.1f on time)" % [late / 1000.0, on_time / 1000.0])
 	_main.quality.apply()
+	_city.settle(_main.player.global_position)
+
+
+## A block and what stands in for it change places over a moment in which both are there.
+func _check_change(t: Node) -> void:
+	var at := Vector2i(0, 0)
+	var middle := _plan.middle(at)
+	var near := Vector3(middle.x + 45.0, 0.2, middle.y)
+	var far := Vector3(middle.x + 900.0, 0.2, middle.y)
+	var number: int = _city.lots.blocks[at]["number"]
+	var away := func() -> float: return _city._flags.get_pixel(number % 32, number / 32).r
+	var running: bool = _city.is_processing()
+	_city.set_process(false)
+	_city.settle(far)
+	var before: float = away.call()
+	_city.settle(near)
+	t.check(before < 0.1 and away.call() > 0.9 and not ChangeOver.is_on(_city.root_of(at)), "a block you are put down at is there at once")
+	var block: Node3D = _city.root_of(at)
+	_city._look(far, far)
+	t.check(block.visible and away.call() > 0.3 and away.call() < 0.7, "one you leave goes while what stands in for it is there already")
+	await t.get_tree().create_timer(ChangeOver.SECONDS + 0.2, true, false, true).timeout
+	t.check(not block.visible and away.call() < 0.1, "and is gone after that")
+	_city._look(near, near)
+	var coming: bool = block.visible and away.call() > 0.3 and away.call() < 0.7
+	await t.get_tree().create_timer(ChangeOver.SECONDS + 0.2, true, false, true).timeout
+	var bare := true
+	for part: MeshInstance3D in block.find_children("*", "MeshInstance3D", true, false):
+		for i in part.get_surface_override_material_count():
+			bare = bare and part.get_surface_override_material(i) == null
+	t.check(coming and block.visible and away.call() > 0.9 and bare, "one that comes back does so the same way, and is as it was")
+	_city._look(far, far)
+	_city.settle(far)
+	t.check(not _city.is_built(at) and away.call() < 0.1, "put down elsewhere meanwhile, nothing of it is left")
+	_city.set_process(running)
 	_city.settle(_main.player.global_position)
 
 

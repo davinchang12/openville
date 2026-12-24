@@ -14,6 +14,8 @@ func run(t: Node) -> void:
 	_t = t
 	_one_draw()
 	_looks()
+	_outlines()
+	_stances()
 	_walks()
 	_arms()
 	await _poses()
@@ -94,6 +96,69 @@ func _looks() -> void:
 	_t.check(kinds.size() >= 8 and heights.size() >= 6, "24 people are dressed %d ways and of %d heights" % [kinds.size(), heights.size()])
 	for body in people + [one, again]:
 		body.free()
+
+
+## Up close nobody's head has corners: seen from the front, no hair nor hat has an outline
+## that turns by much at any one point of its crown.
+func _outlines() -> void:
+	var sharpest := 0.0
+	var whose := ""
+	for head: String in Body.HAIR_CAPS:
+		var seen := PackedVector2Array()
+		for p: Vector3 in Body.of(false, "trousers", "short", false, head).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			if p.y > 1.69:
+				seen.append(Vector2(p.x, p.y))
+		var hull := Geometry2D.convex_hull(seen)  # (closed: the last is the first)
+		for i in range(1, hull.size() - 1):
+			if minf(minf(hull[i - 1].y, hull[i].y), hull[i + 1].y) < 1.70 or hull[i].distance_to(hull[i - 1]) < 0.002 or hull[i].distance_to(hull[i + 1]) < 0.002:
+				continue
+			var turn := rad_to_deg(absf((hull[i] - hull[i - 1]).angle_to(hull[i + 1] - hull[i])))
+			if turn > sharpest:
+				sharpest = turn
+				whose = head
+	_t.check(sharpest > 5.0 and sharpest < 25.0, "a head of hair is round from the front (its outline turns by %.0f degrees at the most, %s)" % [sharpest, whose])
+
+
+## Who stands about does so each in a way of their own, on their feet.
+func _stances() -> void:
+	var ways := {}
+	var people := 0
+	for shirt in ["red", "blue", "white", "mustard", "navy", "teal_dark"]:
+		for pants in ["denim", "dark"]:
+			for skin in ["skin_light", "skin", "skin_tan", "skin_dark"]:
+				var one := _made(shirt, pants, skin)
+				ways[one._way] = int(ways.get(one._way, 0)) + 1
+				people += 1
+				one.free()
+	_t.check(ways.size() >= 6 and ways.values().max() < people * 0.35, "in a crowd people stand in many ways (%d of them, %d of %d alike at the most)" % [ways.size(), ways.values().max(), people])
+	var body := _made()
+	var floating := 0.0
+	var beside: Array[String] = []
+	for way: int in [Motion.LOOSE, Motion.FRONT, Motion.BEHIND, Motion.BELT] + Motion.CARRIES.keys():
+		body._way = way
+		body._choose_stand()
+		body.set_pose("stand")
+		body.settle()
+		for i in 60:
+			body.animate(0.0, STEP)
+		for which in 2:
+			floating = maxf(floating, absf(_sole(body, which).y))
+		if Motion.CARRIES.has(way):
+			var on: int = 0 if Motion.CARRIES[way] < 0.0 else 1
+			var hips := _joint(body, Body.HIPS).x
+			if absf(hips - body.foot(on).origin.x) > absf(hips - body.foot(1 - on).origin.x) - 0.04:
+				beside.append(str(way))
+	_t.check(floating < 0.02, "however they stand, both soles are on the ground (%.3f m off at the most)" % floating)
+	_t.check(beside.is_empty(), "with the weight on one leg the hips are over it (not in %s)" % [beside])
+	body._way = Motion.CROSSED
+	body._choose_stand()
+	body.settle()
+	var folded: float = _palm(body, 1).y / body._size
+	body.grip(1, 1.0)
+	body.settle()
+	var hangs: float = _palm(body, 1).y / body._size
+	_t.check(folded > 1.1 and hangs < 0.95, "arms are crossed only with nothing in the hands (a hand %.2f m up, %.2f with something in it)" % [folded, hangs])
+	body.free()
 
 
 ## The lowest point of a foot's sole (heel or toes), seen from the person: they face -Z.

@@ -54,6 +54,9 @@ static func bare(part: Dictionary, far: bool) -> Array:
 		return loft(part, loft_points(part, far), far)
 	if far:
 		return _plain(part, size)
+	if type == "seat":
+		var made := Shapes.seat(size, int(part.get("places", 1)))
+		return _triangles(made[0], Vector3.ONE, finish_of(part)) + _triangles(made[1], Vector3.ONE, finish_of({"color": part.get("shell", part.get("color")), "material": "plastic"}))
 	if type == "rounded":
 		return _triangles(Shapes.rounded_box(size, float(part.get("radius", 0.05))), Vector3.ONE, finish_of(part))
 	return _triangles(MeshBatcher.unit_arrays(type), unit_scale(type, size), finish_of(part))
@@ -94,6 +97,11 @@ static func box_round(faces: Array) -> AABB:
 
 ## From afar anything that is not a skin is a box.
 static func _plain(part: Dictionary, size: Vector3) -> Array:
+	if part.get("type", "") == "seat":  # (of a seat, its back)
+		var back := []
+		for face in _triangles(MeshBatcher.unit_arrays("box"), Vector3(size.x, size.y, Shapes.SEAT_THICK), finish_of(part)):
+			back.append([Transform3D(Basis(), Vector3(0, 0, (size.z - Shapes.SEAT_THICK) * 0.5)) * (face[0] as PackedVector3Array), face[1], face[2]])
+		return back
 	return _triangles(MeshBatcher.unit_arrays("box"), size, finish_of(part))
 
 

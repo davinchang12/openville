@@ -176,6 +176,86 @@ static func rounded_box(size: Vector3, radius: float) -> Array:
 	return [out_v, out_n]
 
 
+## The upper edge of a seat's back, from its middle to its side, for one and for two: how far
+## out (1: the side), and how high (1: the top). It goes up round each head.
+const SEAT_EDGE := {
+	1: [Vector2(0, 1), Vector2(0.28, 0.99), Vector2(0.43, 0.94), Vector2(0.51, 0.84), Vector2(0.64, 0.75), Vector2(0.86, 0.70), Vector2(0.97, 0.60), Vector2(1, 0.42), Vector2(0.96, 0)],
+	2: [Vector2(0, 0.74), Vector2(0.10, 0.77), Vector2(0.20, 0.89), Vector2(0.31, 0.98), Vector2(0.46, 1), Vector2(0.61, 0.97), Vector2(0.71, 0.88), Vector2(0.82, 0.77), Vector2(0.94, 0.68), Vector2(1, 0.52), Vector2(0.97, 0)],
+}
+const SEAT_THICK := 0.10
+const SEAT_LEANS := 0.13  # m back for a meter up
+
+## A seat for one, or for two side by side, that looks along -Z: its back, leaning, and what
+## you sit on, in a box of this size round the origin. Returns [the cushions, the shell behind
+## them]: 128 triangles for one, 152 for two.
+static func seat(size: Vector3, places: int) -> Array:
+	var half := size * 0.5
+	var edge: Array = SEAT_EDGE[places]
+	var outline := PackedVector2Array()
+	for i in range(edge.size() - 1, 0, -1):
+		outline.append(edge[i] * Vector2(-1, 1))
+	outline.append_array(edge)
+	for i in outline.size():
+		outline[i] = Vector2(outline[i].x * half.x, lerpf(-half.y + 0.05, half.y, outline[i].y))
+	# Three rounds of it: drawn in at the front, whole half way through, drawn in at the back.
+	var rounds: Array = [PackedVector3Array(), PackedVector3Array(), PackedVector3Array()]
+	var facing: Array = [PackedVector3Array(), PackedVector3Array(), PackedVector3Array()]
+	var count := outline.size()
+	for i in count:
+		var along := outline[(i + 1) % count] - outline[(i + count - 1) % count]
+		var out := Vector2(-along.y, along.x).normalized()
+		for k in 3:
+			var p := outline[i] - out * (0.0 if k == 1 else SEAT_THICK * 0.36)
+			rounds[k].append(Vector3(p.x, p.y, half.z - SEAT_THICK * (1.0 - k * 0.5) - SEAT_LEANS * (half.y - p.y)))
+			facing[k].append(Vector3(out.x, out.y, 0) if k == 1 else Vector3(out.x * 0.55, out.y * 0.55, k - 1.0).normalized())
+	var cushions := [PackedVector3Array(), PackedVector3Array()]
+	var shell := [PackedVector3Array(), PackedVector3Array()]
+	for i in count:
+		var j := (i + 1) % count
+		for k in 2:
+			_patch(shell if k == 1 else cushions, [rounds[k][i], rounds[k][j], rounds[k + 1][j], rounds[k + 1][i]], [facing[k][i], facing[k][j], facing[k + 1][j], facing[k + 1][i]])
+	var cut := Geometry2D.triangulate_polygon(outline)
+	for i in range(0, cut.size(), 3):
+		for k in [0, 2]:
+			var flat := Vector3(0, 0, k - 1.0)
+			_patch(shell if k == 2 else cushions, [rounds[k][cut[i]], rounds[k][cut[i + 1]], rounds[k][cut[i + 2]]], [flat, flat, flat])
+	# What you sit on, seen from the side: a round front edge; and drawn in at its two ends.
+	var back := half.z - SEAT_THICK - SEAT_LEANS * size.y + 0.02
+	var side := [Vector2(back, -half.y + 0.15), Vector2(-half.z + 0.07, -half.y + 0.17), Vector2(-half.z, -half.y + 0.11), Vector2(-half.z + 0.05, -half.y), Vector2(back, -half.y + 0.03)]
+	var ways := [Vector2(0.05, 1), Vector2(-0.35, 1), Vector2(-1, 0.1), Vector2(-0.3, -1), Vector2(0, -1)]
+	var across := [-half.x * 0.97, -half.x * 0.86, half.x * 0.86, half.x * 0.97]
+	var middle := Vector2(back, -half.y + 0.085)
+	for i in 4:
+		for k in 3:
+			var points: Array[Vector3] = []
+			var normals: Array[Vector3] = []
+			for corner: Vector2i in [Vector2i(k, i), Vector2i(k + 1, i), Vector2i(k + 1, i + 1), Vector2i(k, i + 1)]:
+				var ends := corner.x in [0, 3]
+				var p: Vector2 = middle + (side[corner.y] - middle) * (Vector2(0.9, 0.62) if ends else Vector2.ONE)
+				points.append(Vector3(across[corner.x], p.y, p.x))
+				normals.append(Vector3((signf(across[corner.x]) if ends else 0.0), ways[corner.y].y, ways[corner.y].x).normalized())
+			_patch(cushions, points, normals)
+	for x: float in [across[0], across[3]]:
+		var points: Array[Vector3] = []
+		for one: Vector2 in side:
+			var p := middle + (one - middle) * Vector2(0.9, 0.62)
+			points.append(Vector3(x, p.y, p.x))
+		var out := Vector3(signf(x), 0, 0)
+		_patch(cushions, points, [out, out, out, out, out])
+	return [cushions, shell]
+
+
+## Three or four corners with their normals, put the way round that these look out.
+static func _patch(to: Array, points: Array, normals: Array) -> void:
+	for k in range(2, points.size()):
+		var a: Vector3 = points[0]
+		var out: Vector3 = normals[0] + normals[k - 1] + normals[k]
+		var order := [0, k - 1, k] if (points[k] - a).cross(points[k - 1] - a).dot(out) > 0.0 else [0, k, k - 1]
+		for i: int in order:
+			to[0].append(points[i])
+			to[1].append(normals[i])
+
+
 ## The shape as a mesh of its own.
 static func mesh(shape: Array) -> ArrayMesh:
 	var arrays := []

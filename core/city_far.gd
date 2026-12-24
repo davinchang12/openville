@@ -18,6 +18,8 @@ const ROOF := 7
 ## Where a browser draws it, the trees of a square are there up to so many metres, from its
 ## middle: beyond it they are a few pixels, and they are most of what there is to draw.
 const TREES_UP_TO := 600.0
+## The windows of a row of shops are counted from here, for core/facade.gdshader to know it by.
+const SHOPS := 1000.0
 
 static var _shapes := {}
 
@@ -110,7 +112,7 @@ func _add_block(b: Dictionary) -> void:
 			_shape(_unit("front"), (piece["at"] as Transform3D) * Transform3D(Basis.from_scale(Vector3(piece["length"], down, 1.0)), Vector3(float(piece["length"]) * 0.5, -down * 0.5, 0.5)), Color("a59c8c"), plain)
 	for lot: Dictionary in b["lots"]:
 		for m: Dictionary in Buildings.masses(lot):
-			_mass(lot["at"], m, int(lot["own"]), number)
+			_mass(lot["at"], m, int(lot["own"]), number, String(lot["kind"]) in ["shop", "hall"])
 	var palms: bool = "palm" in _lots.style_of(b["district"]).get("street_trees", []) or b["shore"] == "beach" or b["shore"] == "marina"
 	var crown := Transform3D(Basis.from_scale(Vector3(4.6, 2.4, 4.6)), Vector3(0, 7.3, 0)) if palms else Transform3D(Basis.from_scale(Vector3(4.4, 4.6, 4.4)), Vector3(0, 4.9, 0))
 	var stem := Transform3D(Basis.from_scale(Vector3(0.3, 7.4, 0.3) if palms else Vector3(0.36, 3.6, 0.36)), Vector3.ZERO)
@@ -120,7 +122,7 @@ func _add_block(b: Dictionary) -> void:
 		_shape(_unit("fronds" if palms else "lump"), at * crown, Color("5d8f3c") if palms else Color("4a7a38"), plain, Transform2D(), _trees)
 
 
-func _mass(at: Transform3D, m: Dictionary, own: int, number: int) -> void:
+func _mass(at: Transform3D, m: Dictionary, own: int, number: int, shops: bool) -> void:
 	var size: Vector3 = m["size"]
 	var look: int = m["look"]
 	var color: Color = m["color"]
@@ -133,7 +135,7 @@ func _mass(at: Transform3D, m: Dictionary, own: int, number: int) -> void:
 	var up := maxf(1.0, roundf(size.y / float(m["floor"])))
 	for side: Array in [["front", size.x], ["side", size.z]]:
 		var wide := maxf(1.0, roundf(float(side[1]) / float(m["bay"])))
-		_shape(_unit(side[0]), stand, color, code, Transform2D(Vector2(wide, 0), Vector2(0, up), Vector2.ZERO))
+		_shape(_unit(side[0]), stand, color, code, Transform2D(Vector2(wide, 0), Vector2(0, up), Vector2(SHOPS if shops else 0.0, 0)))
 	var hip := float(m["hip"]) > 0.0
 	var roof_code := code if look == 6 else MeshBatcher.face_code(PLAIN if hip else ROOF, own, number)
 	if hip:
