@@ -370,7 +370,7 @@ func _falls() -> void:
 	var craft := _aloft("base.wagtail", 40.0, 380.0)
 	await t.frames(20)
 	var packed: bool = chute.packed
-	var going := craft.velocity
+	var going: Vector3 = craft.velocity
 	await _press("interact")
 	await t.frames(6)
 	var out: bool = player.vehicle == null and chute.state == &"fall"
@@ -378,7 +378,7 @@ func _falls() -> void:
 	t.check(packed and out and kept > 25.0 and player.global_position.distance_to(craft.global_position) > 1.0, "out of a plane in the air you fall, going as it went (%.0f m/s), with the pack from under its seat" % kept)
 	await t.frames(60 * 4)
 	var spread := -player.velocity.y
-	var facing := player.facing()
+	var facing: float = player.facing()
 	_stick(1.0, 0.0)
 	await t.frames(60)
 	var turned := absf(wrapf(player.facing() - facing, -PI, PI))

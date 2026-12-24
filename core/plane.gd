@@ -185,7 +185,7 @@ func _step(delta: float) -> void:
 	if wrecked or sunk:
 		_tow_wreck(delta)
 	var manned := driver != null or pilot != null
-	if not manned and landed and _still() and velocity == Vector3.ZERO and global_transform == _resting_at:
+	if not manned and landed and _still() and velocity == Vector3.ZERO and global_transform == _resting_at and attitude.y.y > 0.9999:
 		return  # (standing where it came to rest)
 	if rotation.y != _yaw_set:
 		_put_here()
@@ -439,7 +439,7 @@ func _steer(asked: Vector3, share: float, pace: float, slip: float, gust: float,
 	var to := _angle_for(wants)
 	if asked.y > 0.5 and share < CAREFUL:
 		to = CRITICAL + 0.14
-	var bends := (load_factor - up.y) * GRAVITY / pace
+	var bends := (load_factor - up.y) * GRAVITY / maxf(pace, stall * 0.4)  # (let fall from a hand's height it just falls)
 	var pitches := clampf((to - angle) * 4.0, -1.2, 1.2) * holds + clampf(bends, -1.5, 1.5) - maxf(angle, 0.0) * 1.8 * (1.0 - holds) - gone * 0.25
 	var yaws := -clampf(slip * 2.5, -1.0, 1.0) + clampf(aside.y * GRAVITY / pace, -1.5, 1.5) - _uneven() * 0.35
 	attitude = (attitude * Basis.from_euler(Vector3(pitches, yaws, -_rolling) * delta)).orthonormalized()

@@ -134,8 +134,8 @@ func _air() -> void:
 	await _wait(60)
 	_main.day_night.set_time(9.5)
 	await _shot("air_field", on.call(-300, 95, -190), on.call(20, 0, 0), 55.0)
-	await _shot("air_club", on.call(-92, 3.2, 14), on.call(-62, 2.2, 44), 60.0)
-	await _shot("air_hangars", on.call(60, 4.5, -22), on.call(86, 4.0, 30), 65.0)
+	await _shot("air_club", on.call(-71, 1.8, 31), on.call(-63, 1.9, 44), 65.0)
+	await _shot("air_hangars", on.call(70, 3.0, -4), on.call(92, 4.0, 40), 65.0)
 	await _shot("air_bridge", on.call(60, 16, -190), on.call(180, 16, -262), 62.0)
 	await _shot("air_jetty", on.call(-88, 4.5, -80), on.call(-112, 0.5, -88), 58.0)
 	_main.day_night.set_time(21.5)
@@ -164,11 +164,19 @@ func _air() -> void:
 	player.velocity = Vector3(0, -30, -8)
 	chute.packed = true
 	await _wait(40)
-	await _shot("air_fall", player.global_position + Vector3(2.4, 1.6, -3.4), player.global_position + Vector3(0, -0.6, 0), 55.0)
+	player.set_physics_process(false)  # (it hangs still for its picture)
+	var way: Basis = Basis(Vector3.UP, player.facing())
+	await _shot("air_fall", player.global_position + way * Vector3(2.0, 1.9, -2.6), player.global_position + Vector3(0, 0.7, 0), 50.0)
+	player.set_physics_process(true)
 	chute.open()
 	await _wait(200)
-	await _shot("air_canopy", player.global_position + Vector3(6.5, -2.5, -9.0), player.global_position + Vector3(0, 3.4, 0), 60.0)
-	await _shot("air_canopy_behind", player.global_position + player.body().global_basis * Vector3(1.0, 4.2, 12.0), player.global_position + Vector3(0, 2.2, 0), 62.0)
+	player.set_physics_process(false)
+	way = Basis(Vector3.UP, player.facing())
+	_camera.near = 0.5  # (as the game's own has it up here)
+	await _shot("air_canopy", player.global_position + way * Vector3(3.5, -1.5, -5.5), player.global_position + Vector3(0, 3.6, 0), 68.0)
+	await _shot("air_canopy_behind", player.global_position + way * Vector3(1.0, 4.2, 12.0), player.global_position + Vector3(0, 2.2, 0), 62.0)
+	_camera.near = 0.05
+	player.set_physics_process(true)
 	player.get_up()
 	player.velocity = Vector3.ZERO
 	player.global_position = was

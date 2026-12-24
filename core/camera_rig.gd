@@ -216,6 +216,10 @@ func _process(delta: float) -> void:
 	_spring.rotation.x = tipped if first else minf(tipped, lowest)
 	_spring.spring_length = lerpf(_spring.spring_length, back, 1.0 if first else soon if shown != &"follow" else minf(1.0, 4.0 * delta))
 	_camera.fov = lerpf(_camera.fov, fov, soon)
+	# High up nothing is close, and what lies flat on the ground far below (a runway on the
+	# grass) is told from it only by a depth that does not begin at the camera's nose.
+	var aloft: bool = target.high_up() if target.has_method("high_up") else not driving and target.seen_from > 0.0
+	_camera.near = 0.5 if aloft and not first else 0.05
 
 
 ## In someone's head: the head itself is in the way, and gone while the camera is there.
