@@ -171,7 +171,8 @@ func stand_at(gang: String, at: Vector3, to_the_houses: Vector3) -> Post:
 		var shirts: Array = what["shirts"]
 		var one := Strangers.make(world, self, rng, at + places[i], &"gang", {"shirt": String(shirts[i % shirts.size()]), "pants": what.get("pants", "dark"), "hijab": false})
 		one.set_meta(&"gang", gang)
-		one.set_meta(&"armed", rng.randf() < float(what.get("armed", 0.0)))
+		if rng.randf() < float(what.get("armed", 0.0)):
+			one.arm("base.pistol")
 		one.fighter = true
 		corner.members.append(one)
 		corner.places.append(at + places[i])

@@ -177,6 +177,11 @@ var hurt_badly := false
 const LEFT_LYING := 20.0
 var _unwatched := 0.0
 
+## Their weapon, for whoever carries one (core/gunman.gd): out in a fight, and left lying
+## where they fall.
+var gun: RefCounted
+const GUNMAN := "res://core/gunman.gd"
+
 ## What they are busy with (see `do`):
 ##   "way"      Array of points to walk to first, one after another
 ##   "loop"     walk that way over and over until the time is up (a jogger)
@@ -432,8 +437,28 @@ func go(next: String) -> bool:
 		reports.clear()
 	if state == "busy" and not job.is_empty():
 		_put_away(next)
+	if gun:
+		_mind_the_gun(next)
 	state = next
 	return true
+
+
+## With a weapon of content/base/weapons, put away for now. (Once there are any.)
+func arm(id: String, skill := 0.3) -> void:
+	if ResourceLoader.exists(GUNMAN):
+		gun = load(GUNMAN).new(self, id, skill)
+		gun.put_away()
+
+
+func _mind_the_gun(next: String) -> void:
+	if next == "fight":
+		gun.take_out()
+	elif next == "down" or next == "thrown":
+		gun.take_out()
+		gun.drop()
+		gun = null
+	elif next != "busy":
+		gun.put_away()
 
 
 # --- Something to do ---------------------------------------------------------------------
@@ -726,6 +751,8 @@ func take_hit(damage: float, from: Node3D) -> void:
 	if state == "down" or state == "thrown":
 		return  # (nothing more lands on someone in the air or on the ground)
 	health -= damage
+	if gun:
+		gun.felt(damage)
 	set_process(true)  # (hailing a taxi they stand still, with this switched off)
 	Audio.play_at("sounds/punch.wav", global_position + Vector3.UP)
 	_path.clear()
@@ -940,6 +967,14 @@ func _brawl(delta: float) -> bool:
 					_turn_home()
 			return true
 		"fight":
+			if gun:
+				if _state_time > 0.0 and is_instance_valid(_foe):
+					gun.foe = _foe
+					if gun.fight(delta):
+						return true
+				if state == "fight":  # (they may have turned and run)
+					_back_to_walking()
+				return false
 			_punch_cool -= delta
 			var gone: bool = not is_instance_valid(_foe) or _foe.get("vehicle") != null or _foe.get("state") == "down"
 			if gone or _state_time <= 0.0 or _foe.global_position.distance_to(global_position) > 15.0:

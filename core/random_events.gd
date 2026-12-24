@@ -12,7 +12,8 @@ extends Node3D
 ##   "cast"     who is in it: {"as", "name" (a line's key: who says it), "at" ([along the
 ##              pavement, towards the houses] in m), "pose", "prop", "faces" (another of the
 ##              cast, or "car"), "look", "wants" (what they do, below), "foul" (they are up
-##              to no good: hitting them is no crime), "drives" (gets into the car in the end)}
+##              to no good: hitting them is no crime), "drives" (gets into the car in the end),
+##              "armed"}
 ##   "show"     people stop to watch
 ##   "wants"    "run": off with it when you come near; "fight": another of the cast;
 ##              "rob": another of the cast, and you if you step in
@@ -145,6 +146,8 @@ func begin(what: Dictionary, at: Dictionary = {}) -> bool:
 		who.fighter = one.get("wants", "") in ["fight", "rob"]
 		if one.get("foul", false):
 			who.add_to_group("fair_game")
+		if one.get("armed", false):
+			who.arm("base.pistol")
 		people[one["as"]] = who
 	for one: Dictionary in what["cast"]:
 		if people.has(one["as"]):
@@ -233,6 +236,8 @@ func _stand(one: Dictionary, here: Transform3D) -> void:
 	elif people.has(at):
 		face = people[at]
 	who.do({"pose": one.get("pose", "stand"), "prop": one.get("prop", ""), "face": face, "seconds": 9999.0})
+	if who.gun:
+		who.gun.take_out()
 
 
 # --- Going on ------------------------------------------------------------------------------
