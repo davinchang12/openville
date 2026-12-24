@@ -238,6 +238,9 @@ func _solid(at: Transform3D, size: Vector3) -> void:
 ## room: people are not of the room's material.
 func _light() -> void:
 	spots = _mesh.spots
+	if def.has("sells") and not spots.any(func(one: Dictionary) -> bool: return one["kind"] == "till"):
+		# (No counter: one deals with whoever stands there. There is no money in their pockets.)
+		spots.append({"kind": "till", "at": Transform3D(Basis(), _point(def["staff"][0]["at"]) + Vector3.UP), "pockets": true})
 	var where := PackedVector4Array()
 	var how := PackedVector4Array()
 	var day := Color("dfe9f2").srgb_to_linear() * 1.15

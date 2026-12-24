@@ -174,7 +174,7 @@ func tills() -> Array[Dictionary]:
 		if not room.is_open() or room.staff.is_empty() or not is_instance_valid(room.staff[0]):
 			continue
 		for spot: Dictionary in room.spots:
-			if spot["kind"] == "till":
+			if spot["kind"] == "till" and not spot.has("pockets"):
 				out.append({"shop": room.id, "counter": room.transform * (spot["at"] as Transform3D).origin, "server": room.staff[0]})
 				break
 	return out

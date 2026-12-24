@@ -253,6 +253,7 @@ func _hair_and_ink() -> void:
 	await _press("interact")
 	var cut: String = _clothes.hair["cut"]
 	await _press("cycle")
+	await _t.frames(25)
 	Input.action_press("move_right")
 	await _t.frames(6)
 	Input.action_release("move_right")
@@ -373,7 +374,7 @@ func _a_film() -> void:
 func _a_flat() -> void:
 	var room: Node3D = await _to("flat")
 	_t.check(not await _up_to(room, "bed"), "somebody else's bed is not yours to sleep in")
-	_t.check(await _up_to(room, "till") or _indoors.spot.get("kind", "") == "till", "the flat is let by whoever stands there")
+	_t.check(await _up_to(room, "till"), "the flat is let by whoever stands there")
 	var money := GameState.money
 	await _press("interact")
 	await _t.frames(3)
