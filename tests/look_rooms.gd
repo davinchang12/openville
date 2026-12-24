@@ -37,6 +37,7 @@ func run(look: Node) -> void:
 	await _dressed()
 	await _at_the_mirror()
 	await _from_the_street()
+	await _nearer()
 	for kind: String in VIEWS:
 		if look._only != "" and not ("room_" + kind).begins_with(look._only):
 			continue
@@ -90,6 +91,28 @@ func _from_the_street() -> void:
 				if room.ready_now and room.is_open() and room.seen_from(eye):
 					print("FRONT %s%s: %s, %.0f m off, %d of %d in%s" % [view[0], from[0], room.title, eye.distance_to(room.position), room._came, room._due.size(), ", straight ahead" if room.id == best["id"] else ""])
 			await _look._shot(String(view[0]) + String(from[0]), eye, facade * Vector3(0, 1.4, 0), 68.0)
+
+
+## The two shops with the most on their shelves as one walks up to them and in.
+func _nearer() -> void:
+	var rooms: Node = _main.systems["rooms"]
+	_main.day_night.set_time(13.0)
+	for kind: String in ["supermarket", "pharmacy"]:
+		var place: Dictionary = rooms.place("base." + kind)
+		var facade: Transform3D = place["facade"]
+		for view: Array in [["14m", 14.0], ["7m", 7.0], ["door", 1.8], ["inside", -0.8]]:
+			var shot := "walk_%s_%s" % [kind, view[0]]
+			if _look._only != "" and not shot.begins_with(_look._only):
+				continue
+			_main.player.global_position = facade * Vector3(0, 0.1, -float(view[1]) - 1.0)
+			_look._camera.global_position = facade * Vector3(0.1, 1.7, -float(view[1]))
+			_look._camera.look_at(facade * Vector3(-0.1, 1.2, 6.0))
+			_look._camera.make_current()
+			_main.city.settle(facade.origin)
+			await _look._wait(150)
+			var room: Node3D = rooms.named(place["id"])
+			print("WALK %s: %s" % [shot, "as it is, %d triangles" % room.triangles() if room.close else "from the street, %d triangles" % room.triangles(false)])
+			await _look._shot(shot, _look._camera.global_position, facade * Vector3(-0.1, 1.2, 6.0), 30.0 if view[1] > 5.0 else 68.0)
 
 
 func _point(at: Array) -> Vector3:
