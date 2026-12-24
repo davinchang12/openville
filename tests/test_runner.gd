@@ -4595,6 +4595,30 @@ func _run() -> void:
 			break
 	var hailer: Node3D = fares.caller
 	check(fares.state == fares.State.HAILING and hailer != null and hailer.is_in_group("objective"), "someone on the sidewalk hails the taxi")
+	# Only one a taxi can stop beside: with nobody about but one far from any road, nobody.
+	var yard := Vector3.INF
+	for i in 400:
+		var try_at: Vector3 = cab.global_position + Vector3(25.0 + (i % 20) * 3.0, 0, 0).rotated(Vector3.UP, (i / 20) * TAU / 20.0)
+		if yard == Vector3.INF and _flat_distance(fares._curbside(try_at), try_at) > 12.0:
+			yard = try_at
+	if hailer and yard != Vector3.INF:
+		var bystanders: Array = get_tree().get_nodes_in_group("npc").filter(func(one: Node3D) -> bool: return one != hailer and one.visible)
+		for one: Node3D in bystanders:
+			one.visible = false
+		var stood: Vector3 = hailer.global_position
+		fares._end("")
+		hailer.set_process(false)
+		hailer.global_position = yard
+		fares._hail(cab)
+		check(fares.state == fares.State.IDLE and fares.caller == null, "nobody hails you from where no taxi can stop beside them (%.0f m from the road)" % _flat_distance(fares._curbside(yard), yard))
+		hailer.global_position = stood
+		fares._end("")
+		fares._hail(cab)
+		for one: Node3D in bystanders:
+			one.visible = true
+		check(fares.state == fares.State.HAILING and fares.caller == hailer, "and from the kerb they do")
+	else:
+		check(false, "somewhere there is no road beside (%s)" % yard)
 	# From the middle of town few shops, or none, are the usual 120 m away: there must still
 	# always be somewhere to go, and it is the furthest there is. (Drawing shops at random
 	# until one fit left such a fare with no destination, and it ended without a word.)
