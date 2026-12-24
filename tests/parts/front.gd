@@ -57,7 +57,7 @@ func _choices() -> void:
 	Settings.keep("choices", "music", "loud")
 	Settings.keep("choices", "language", 7)
 	Settings.keep("choices", "touch_size", 900.0)
-	_t.check(Settings.value("music") == 1.0 and Settings.value("language") == "auto" and Settings.value("touch_size") == 1.4, "nonsense in the file counts as nothing chosen, too much as the most there is")
+	_t.check(Settings.value("music") == 1.0 and Settings.value("language") == "auto" and is_equal_approx(Settings.value("touch_size"), 1.4), "nonsense in the file counts as nothing chosen, too much as the most there is")
 	Settings.forget("choices")
 	Settings.apply()
 	_t.check(not AudioServer.is_bus_mute(effects), "and with nothing chosen everything is heard")

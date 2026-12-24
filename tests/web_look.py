@@ -139,7 +139,7 @@ def main() -> int:
             check(page.evaluate("document.scrollingElement.scrollTop") == 0 and page.evaluate("visualViewport.scale") == 1, "and does not scroll or zoom the page")
             size = page.evaluate("[document.getElementById('canvas').clientWidth, document.getElementById('canvas').clientHeight, innerWidth, innerHeight]")
             check(size[:2] == size[2:], f"the game has the whole window ({size})")
-            tap(PHONE["viewport"]["width"] - 34, 34)
+            tap(PHONE["viewport"]["width"] - 30, 30)
             comes_to("pause", "the button in the corner pauses it")
             shoot("5_paused")
             tap_first_line()

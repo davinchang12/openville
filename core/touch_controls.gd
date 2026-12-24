@@ -50,8 +50,8 @@ const BUTTONS := [
 		"wheel": {"action": "cycle", "icon": "horn", "at": Vector2(-226, -100), "size": 52.0}},
 	{"action": "phone", "icon": "phone", "at": Vector2(-52, -240), "size": 50.0, "rank": 5,
 		"wheel": {"action": "phone", "icon": "phone", "at": Vector2(-52, -240), "size": 50.0, "rank": 5}},
-	{"action": "menu", "icon": "pause", "at": Vector2(-34, 34), "size": 50.0, "above": true, "rank": -1,
-		"wheel": {"action": "menu", "icon": "pause", "at": Vector2(-34, 34), "size": 50.0, "above": true, "rank": -1}},
+	{"action": "menu", "icon": "pause", "at": Vector2(-30, 30), "size": 50.0, "above": true, "rank": -1,
+		"wheel": {"action": "menu", "icon": "pause", "at": Vector2(-30, 30), "size": 50.0, "above": true, "rank": -1}},
 ]
 ## As many buttons as a thumb can keep apart, the one that pauses besides.
 const MOST := 8

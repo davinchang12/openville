@@ -275,6 +275,7 @@ func _show(moving := false) -> void:
 	else:
 		_heads["head"] = Style.label(_heading(now), 40, Style.CREAM, true)
 		_heads["head"].autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_heads["head"].clip_text = true  # (else it is as high as it would be a word to a line)
 		if now["name"] == "pause":
 			_heads["under"] = Style.label(_where_you_are(), 18, Color(Style.CREAM, 0.8))
 			_heads["under"].clip_text = true
