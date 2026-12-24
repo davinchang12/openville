@@ -187,6 +187,7 @@ func _studio() -> void:
 			plant.global_position = bed + Vector3((i - 1) * 8.5, 0, row * -9.0)
 	await _shot("studio_plants", bed + Vector3(2, 3.2, 15), bed + Vector3(0, 3.6, 0), 60)
 	await _shot("studio_plants_above", bed + Vector3(-8, 11, 9), bed + Vector3(-1, 3.5, 0), 60)
+	floor_mesh.visible = false  # (from over the city it is in the sky)
 
 
 ## Every pose a body has, from the side and from the front, eight to a picture.
@@ -261,15 +262,17 @@ func _districts() -> void:
 			["city_kiln_yard", 15.0, node.call(-5, -8, 2.2), node.call(-7, -8, 5.0), 70],
 			["city_port", 15.0, node.call(2, -9, 14.0), node.call(0, -11, 6.0), 70],
 			["city_marina", 15.0, shore.call(9, 3.0), shore.call(12, 6.0), 70],
-			["city_wheel", 17.5, node.call(-1, 10, 2.2), node.call(1, 12, 18.0), 75],
+			["city_wheel", 18.9, node.call(0, 13, 2.2), node.call(1, 12, 20.0), 80],
 			["city_strip_dusk", 18.4, node.call(-2, 0, 2.2), node.call(-2, 3, 5.0), 70],
-			["city_strip_night", 21.5, node.call(-1, 3, 2.2), node.call(-3, 3, 5.0), 70],
+			["city_strip_night", 21.5, node.call(-2, 3, 2.4) + Vector3(0, 0, -16), node.call(-3, 2, 5.0), 70],
 			["city_downtown_night", 21.0, node.call(-1, -2, 2.2), node.call(-3, -4, 45.0), 80],
 			["city_above", 16.0, Vector3(520, 230, 560), Vector3(-180, 0, -40), 60],
 			["city_above_night", 20.5, Vector3(420, 170, -420), Vector3(-160, 0, 60), 60],
 			["city_roofs", 15.0, node.call(-6, 2, 95.0), node.call(-1, -4, 20.0), 65]]:
 		_main.day_night.set_time(one[1])
+		_camera.global_position = one[2]
 		await _go(Vector3(one[2].x, 0.0, one[2].z) if one[2].y < 100.0 else node.call(0, 0, 0.0))
+		await _wait(36)  # (who is out looks twice a second whether anyone is there to see them)
 		await _shot(one[0], one[2], one[3], one[4])
 	await _go(Vector3(2.5, 0, 22))
 	_main.day_night.set_time(16.0)
@@ -425,9 +428,13 @@ func _steps() -> void:
 	_main.quality.hold(_main.quality.TIERS["low"])
 
 
-## The first dry sand going west from the city's west side.
+## The first dry sand coming in from the open sea to the beach, or, for a city without one,
+## going west from its west side.
 func _shore() -> Vector3:
 	var gen = _main.world_gen
+	for x in range(700, 0, -4) if _main.get("city") != null and _main.city.has_method("settle") else []:
+		if gen.height(x, 80.0) > gen.sea_level + 0.3:
+			return Vector3(x, gen.height(x, 80.0), 80.0)
 	var last := Vector3(-60, 0, 80)
 	for x in range(-60, -2400, -4):
 		var here := Vector3(x, gen.height(x, 80.0), 80.0)

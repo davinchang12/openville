@@ -23,8 +23,12 @@ const Quality := preload("res://core/quality.gd")
 const LOOK := 0.1
 ## Metres from you: come out no nearer and no further than this, are gone beyond "gone", and
 ## are too small to be seen appearing beyond "seen" (people hide at 90 m of themselves).
-const PEOPLE := {"near": 26.0, "far": 112.0, "gone": 140.0, "seen": 91.0}
-const CARS := {"near": 45.0, "far": 215.0, "gone": 260.0, "seen": 175.0}
+## "afoot" is how much of "far" and "gone" there is for someone who is not driving: there are
+## so many people, and they are where you are.
+const PEOPLE := {"near": 26.0, "far": 112.0, "gone": 140.0, "seen": 91.0, "afoot": 0.8}
+const CARS := {"near": 45.0, "far": 215.0, "gone": 260.0, "seen": 175.0, "afoot": 0.7}
+## From this fast on (m/s) you are driving.
+const DRIVING := 16.0
 ## The first few seconds of a street, and wherever you are put down: this near is all right.
 const AT_FIRST := 9.0
 ## You have been put somewhere else if you went this far between two looks (m).
@@ -166,7 +170,7 @@ func _drop(list: Array[Node3D], at: Vector3) -> void:
 		var one: Variant = list[k]
 		if not is_instance_valid(one) or one.is_queued_for_deletion():
 			list.remove_at(k)
-		elif one.is_inside_tree() and _flat(one.global_position, at) > PEOPLE["gone"] and not _needed(one):
+		elif one.is_inside_tree() and _flat(one.global_position, at) > _to(PEOPLE, "gone") and not _needed(one):
 			list.remove_at(k)
 			one.queue_free()
 
@@ -274,7 +278,7 @@ func _cars(at: Vector3, first: bool) -> bool:
 	var patrols := 0
 	for car: Node3D in traffic.cars():
 		var off := _flat(car.global_position, at)
-		if off > CARS["gone"] and not (car.police and car._chasing()) and _unseen(car.global_position, CARS):
+		if off > _to(CARS, "gone") and not (car.police and car._chasing()) and _unseen(car.global_position, CARS):
 			traffic.retire(car)
 		elif car.police:
 			patrols += 1
@@ -305,9 +309,14 @@ static func _flat(a: Vector3, b: Vector3) -> float:
 	return Vector2(a.x - b.x, a.z - b.z).length()
 
 
+## How far "far" or "gone" is, as fast as you are going.
+func _to(reach: Dictionary, what: String) -> float:
+	return float(reach[what]) * lerpf(reach["afoot"], 1.0, minf(_going.length() / DRIVING, 1.0))
+
+
 func _may_come_out(pos: Vector3, at: Vector3, reach: Dictionary, first: bool) -> bool:
 	var off := _flat(pos, at)
-	if off > reach["far"]:
+	if off > _to(reach, "far"):
 		return false
 	if first:
 		return off > AT_FIRST

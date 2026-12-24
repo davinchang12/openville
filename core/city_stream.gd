@@ -308,11 +308,12 @@ func _streets() -> MeshInstance3D:
 		for k in range(2, hull.size() - 1):
 			_triangle(v, uv, [hull[0], hull[k - 1], hull[k]], AWAY)
 	# (A pavement's corners are round: asphalt under what is cut off them.)
+	const CUT := CityBlock.CURB_RADIUS * 1.4
 	for b in lots.by_number:
 		var q: PackedVector2Array = b["quad"]
 		for k in 4:
 			var at := q[k]
-			_triangle(v, uv, [at, at + (q[(k + 1) % 4] - at).normalized() * 1.2, at + (q[(k + 3) % 4] - at).normalized() * 1.2], AWAY)
+			_triangle(v, uv, [at, at + (q[(k + 1) % 4] - at).normalized() * CUT, at + (q[(k + 3) % 4] - at).normalized() * CUT], AWAY)
 	var n := PackedVector3Array()
 	n.resize(v.size())
 	n.fill(Vector3.UP)
