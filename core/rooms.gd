@@ -27,6 +27,7 @@ var places: Array = []
 var longest_step := 0
 
 var _world: Node
+var _by_cell := {}  # a square of the city, NEAR wide -> the numbers in `places` of the doors in it
 var _rooms := {}  # number in `places` -> Room
 var _people: Node3D
 var _look_in := 0.0
@@ -41,6 +42,8 @@ var _hidden: Array[Node3D] = []
 func setup(world: Node) -> void:
 	_world = world
 	places = world.city.get_meta("rooms", [])
+	for n in places.size():
+		_by_cell.get_or_add(_cell(places[n]["facade"].origin), []).append(n)
 	_people = Node3D.new()
 	_people.name = "Indoors"
 	world.add_child(_people)
@@ -57,7 +60,7 @@ func _process(delta: float) -> void:
 	_look_in -= delta
 	if _look_in <= 0.0:
 		_look_in = LOOK
-		_look(eye)
+		_look(eye, camera)
 	_work(eye)
 	_people_in(delta)
 	_no_further(camera, eye)
@@ -95,23 +98,38 @@ func _as_far_as_before() -> void:
 	_hidden.clear()
 
 
-func _look(eye: Vector3) -> void:
+func _cell(at: Vector3) -> Vector2i:
+	return Vector2i(floori(at.x / NEAR), floori(at.z / NEAR))
+
+
+## The numbers of the doors within a distance of a place, NEAR at most.
+func _doors_near(at: Vector3, within := NEAR) -> Array[int]:
+	var out: Array[int] = []
+	var middle := _cell(at)
+	for x in range(middle.x - 1, middle.x + 2):
+		for y in range(middle.y - 1, middle.y + 2):
+			for n: int in _by_cell.get(Vector2i(x, y), []):
+				if at.distance_to(places[n]["facade"].origin) < within:
+					out.append(n)
+	return out
+
+
+func _look(eye: Vector3, camera: Camera3D) -> void:
 	var you: Vector3 = _world.player.global_position
-	for n in places.size():
-		# (From you as from the camera: that may still be on its way to where you were put.)
-		var door: Vector3 = places[n]["facade"].origin
-		var off := minf(eye.distance_to(door), you.distance_to(door))
+	# (From you as from the camera: that may still be on its way to where you were put.)
+	for n in _doors_near(eye) + _doors_near(you):
 		if not _rooms.has(n):
-			if off < NEAR:
-				_begin(n)
-		elif off > FAR and not _rooms[n].holds(_world.player.global_position):
+			_begin(n)
+	for n: int in _rooms.keys():
+		var door: Vector3 = places[n]["facade"].origin
+		if minf(eye.distance_to(door), you.distance_to(door)) > FAR and not _rooms[n].holds(you):
 			_rooms[n].leave()
 			_rooms.erase(n)
 	var in_passing := you.distance_to(_you_were) > GOING_BY * LOOK
 	_you_were = you
 	for room: Node3D in _rooms.values():
 		var on: bool = room.ready_now and room.seen_from(eye)
-		room.show_it(on)
+		room.show_it(on, on and (camera == null or room.holds(eye) or room.street_in(camera)))
 		room.hum(on)
 		if room.made_out_from(eye) or room.made_out_from(you):
 			room.looked_into = room.looked_into or not in_passing
@@ -160,8 +178,8 @@ func _people_in(delta: float) -> void:
 
 ## All there round a place, now: for whoever is put down there.
 func settle(at: Vector3) -> void:
-	for n in places.size():
-		if at.distance_to(places[n]["facade"].origin) < NEAR * 0.5 and not _rooms.has(n):
+	for n in _doors_near(at, NEAR * 0.5):
+		if not _rooms.has(n):
 			_begin(n)
 	for room: Node3D in _rooms.values():
 		while not room.ready_now:
