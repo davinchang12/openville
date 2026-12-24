@@ -1,0 +1,14 @@
+{
+	"id": "base.grip",
+	"name": {"en": "foregrip", "id": "gagang depan"},
+	"slot": "under",
+	"classes": ["smg", "shotgun", "rifle", "sniper"],
+	"price": 190,
+	"times": {"recoil": [0.68, 0.68], "bloom": 0.75, "spread": [0.92, 0.85]},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors",
+	"model": {"parts": [
+		{"type": "rounded", "size": [0.024, 0.012, 0.05], "radius": 0.005, "offset": [0, -0.005, 0], "color": "dark", "material": "plastic"},
+		{"type": "loft", "sections": [[-0.016, 0.009, 0.011, -0.085, -0.008], [0.0, 0.012, 0.0125, -0.092, -0.006], [0.016, 0.009, 0.011, -0.085, -0.008]], "corner": 0.8, "points": 12, "color": "dark", "material": "plastic"}
+	]}
+}

@@ -35,6 +35,9 @@ const SET_UP := Vector2(40.0, 100.0)
 const MOST_CORNERS := 2
 const TRY_EVERY := 4.0
 
+## You hurt one of theirs, and they are your enemies.
+signal wronged(gang: String)
+
 class Post:
 	var gang := ""
 	var members: Array[Node3D] = []
@@ -92,6 +95,8 @@ func hurt_one(person: Node3D) -> void:
 		return
 	var down: bool = person.health <= 0.0
 	moved(gang, ACTS["down"] if down else ACTS["blow"])
+	if of_you(gang) <= ENEMIES_FROM:
+		wronged.emit(gang)
 	for rival: String in Content.kinds("gangs")[gang].get("rivals", []):
 		moved(rival, ACTS["rival_down"] if down else ACTS["rival_blow"])
 	for corner in corners:

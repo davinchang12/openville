@@ -68,6 +68,8 @@ const ROLL_TAKES := 30.0
 signal did(skill: StringName, amount: float)
 ## Something done well: how much of the slow seconds it earns (1: all of them).
 signal done_well(amount: float)
+## Someone hurt you, from there.
+signal hurt_by(from: Vector3)
 
 ## Systems that may move the player in a step of their own (climbing, diving, cover): each is
 ## asked in turn, `move_player(player, delta) -> bool`, and one that says true has done it.
@@ -78,6 +80,10 @@ var camera_rig: Node3D
 var gunplay: Node
 var aiming := false
 var vehicle: Node3D = null
+## Fists against more than one (core/brawl.gd), and whom of them you are squared up to: you
+## face them however you step.
+var brawl: Node
+var rival: Node3D
 var focus: Node3D = null
 ## At a car's door, getting in: {"car", "left"} (the car, and the seconds still to go),
 ## or empty. See `get_in`.
@@ -206,7 +212,7 @@ func _physics_process(delta: float) -> void:
 	if rolling > 0.0 or sliding > 0.0:
 		_tuck(direction, delta)
 		return
-	var facing_view: bool = aiming or (camera_rig != null and camera_rig.in_first())
+	var facing_view: bool = aiming or is_instance_valid(rival) or (camera_rig != null and camera_rig.in_first())
 	var running := moving and Input.is_action_pressed("run") and GameState.energy > 0.0 and GameState.carrying == "" and not aiming
 	if crouching and running and not swimming:
 		stand_up()
@@ -249,7 +255,11 @@ func _physics_process(delta: float) -> void:
 		return  # (came down in this step)
 
 	if facing_view:
-		_model.rotation.y = lerp_angle(_model.rotation.y, yaw, minf(1.0, 24.0 * delta))
+		var faces := yaw
+		if is_instance_valid(rival) and not aiming:
+			var to := rival.global_position - global_position
+			faces = atan2(-to.x, -to.z)
+		_model.rotation.y = lerp_angle(_model.rotation.y, faces, minf(1.0, 24.0 * delta))
 	var ahead := atan2(-direction.x, -direction.z) if moving else facing()
 	_model.heading = wrapf(ahead - facing(), -PI, PI) if facing_view else 0.0
 	var before := facing()
@@ -693,13 +703,13 @@ func punch() -> Node3D:
 	if tool.get("class", "") != "melee":
 		tool = {}
 	_punch_cool = 1.0 / float(tool["rate"]) if not tool.is_empty() else PUNCH_COOLDOWN
-	_model.punch()
+	_model.punch(["jab", "cross", "hook"][_combo % 3] if tool.is_empty() and _combo_left > 0.0 else "jab")
 	if not tool.is_empty():
 		Audio.play_at("sounds/swing.wav", global_position + Vector3.UP * 1.2, -8.0, randf_range(0.92, 1.08))
 	var reach := float(tool.get("reach", PUNCH_REACH))
 	var forward := Vector3(0, 0, -1).rotated(Vector3.UP, facing())
-	var target: Node3D = null
-	var best := reach
+	var target: Node3D = brawl.struck_at(reach) if brawl else null
+	var best := reach if target == null else 0.0
 	for npc in Nearby.around(&"npc", global_position, reach):
 		var to: Vector3 = npc.global_position - global_position
 		to.y = 0.0
@@ -708,7 +718,11 @@ func punch() -> Node3D:
 			best = distance
 			target = npc
 	if target:
-		target.take_hit(float(tool.get("damage", PUNCH_DAMAGE)) * _weight_of_blow(target) * strength, self)
+		var harm := float(tool.get("damage", PUNCH_DAMAGE)) * _weight_of_blow(target) * strength
+		if brawl and brawl.ends(target, harm):
+			brawl.finish(target, not tool.is_empty())
+		else:
+			target.take_hit(harm, self)
 		did.emit(&"strength", 1.5)
 		if not target.is_in_group("fair_game"):
 			GameState.report_crime("assault_cop" if target.is_in_group("police") else "assault", global_position, self)
@@ -776,20 +790,23 @@ const SHOT_MOST := 35.0
 
 
 ## A blow from someone. Nothing, if you are just getting out of its way: then it is yours.
-func take_hit(damage: float, _from: Node3D) -> void:
+func take_hit(damage: float, from: Node3D) -> void:
 	if thrown:
 		return
 	if _dodging > 0.0:
 		_counter_left = COUNTER_SECONDS
 		return
 	_hurt(damage)
+	if is_instance_valid(from) and from.is_inside_tree():
+		hurt_by.emit(from.global_position)
 
 
 ## A bullet that found you (core/shots.gd), at the wheel through the glass too.
-func struck_by_shot(_part: StringName, damage: float, _from: Node3D, point: Vector3) -> void:
+func struck_by_shot(_part: StringName, damage: float, from: Node3D, point: Vector3) -> void:
 	var harm := minf(damage * SHOT_SHARE, SHOT_MOST)
 	Audio.play_at("sounds/thud.wav", point, -12.0, randf_range(1.2, 1.4))
 	_hurt(harm)
+	hurt_by.emit(from.global_position if is_instance_valid(from) and from.is_inside_tree() else point)
 
 
 ## Armour takes it first, and what gets through is yours.

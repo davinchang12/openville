@@ -19,6 +19,7 @@ STEPS = {
     "bring": ({"to"}, {"item", "who", "car", "within", "by"}),
     "follow": ({"to"}, {"who", "car", "near", "far", "pace"}),
     "lose_police": (set(), {"crime"}),
+    "shake_off": ({"cars"}, {"vehicle", "gang"}),
     "reach_before": ({"to"}, {"seconds", "pace", "rival", "within", "by", "passing"}),
     "protect": ({"who"}, {"foes", "seconds"}),
     "knock_out": ({"who"}, {"ready"}),

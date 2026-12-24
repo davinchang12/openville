@@ -71,6 +71,7 @@ const ROLES := {
 		"armoured": true,
 		"weapon": "base.smg",
 		"skill": 0.6,
+		"grenades": 1,
 		"look": {"lane": 1.8, "speed": 1.3, "shirt": "dark", "pants": "dark", "cap": "dark"},
 		"may": {
 			"walk": ["chase", "down", "thrown"],
@@ -723,6 +724,7 @@ func _handle_weapon(next: String) -> void:
 	elif next == "chase" and gun == null:
 		gun = Gunman.new(self, _weapon, ROLES[role]["skill"])
 		gun.runs = false
+		gun.grenades = int(ROLES[role].get("grenades", 0))
 	elif next == "chase":
 		gun.take_out()
 	elif state == "chase":
@@ -941,7 +943,8 @@ func _on_crime(kind: String, where: Vector3, by: Node) -> void:
 		return
 	if kind == "brandish" and by != null and by.is_in_group("player") and _reacting() and _reactions.holds_up(self):
 		return  # (it is them it is pointed at)
-	if (state == "walk" or state == "stand" or state == "call" or state == "busy") and by != self and not needed and global_position.distance_to(where) < notices:
+	var near := minf(notices, float(Crimes.TABLE[kind]["heard"])) if kind == "muffled" else notices
+	if (state == "walk" or state == "stand" or state == "call" or state == "busy") and by != self and not needed and global_position.distance_to(where) < near:
 		# (Whoever is going to phone it in gets clear first, as anyone frightened does.)
 		if reports.is_empty() and _reacting() and _reactions.answer(self, kind, where, by):
 			return

@@ -22,5 +22,6 @@
   "bayport.lanterns",
   "bayport.dock_nine"
  ],
- "armed": 0.35
+ "armed": 0.35,
+ "car": "base.muscle"
 }

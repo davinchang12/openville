@@ -48,7 +48,7 @@ func setup(p_world: Node) -> void:
 	gunplay.cover = self
 	player.movers.append(self)
 	world.touch.buttons.append({"action": "cover", "icon": "cover", "at": Vector2(-206, -164), "size": 48.0, "rank": 5,
-		"when": func() -> bool: return covered() or (gunplay.can_aim() and not _found().is_empty())})
+		"when": func() -> bool: return covered() or (player.vehicle == null and gunplay.can_aim() and not _found().is_empty())})
 
 
 func covered() -> bool:

@@ -1,0 +1,27 @@
+{
+ "id": "base.muffled",
+ "sees": [
+  "muffled"
+ ],
+ "within": 11,
+ "answers": [
+  {
+   "do": "watch",
+   "weight": 2,
+   "seconds": [
+    2,
+    4
+   ],
+   "line": "react_what_noise"
+  },
+  {
+   "do": "flee",
+   "weight": 1,
+   "line": "react_gun"
+  },
+  {
+   "do": "ignore",
+   "weight": 2
+  }
+ ]
+}

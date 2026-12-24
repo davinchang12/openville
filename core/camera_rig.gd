@@ -124,7 +124,8 @@ func shows() -> StringName:
 
 ## Seen through their own eyes?
 func in_first() -> bool:
-	return shows() == &"first" or (style == &"aim" and VIEWS[_driving()][views[_driving()]][0] == &"first")
+	# (At the wheel whoever aims leans out: that is seen from outside.)
+	return shows() == &"first" or (style == &"aim" and not _driving() and VIEWS[_driving()][views[_driving()]][0] == &"first")
 
 
 func next_view() -> void:
@@ -166,7 +167,7 @@ func _process(delta: float) -> void:
 		yaw += wrapf(target.global_rotation.y - _faced, -PI, PI)
 	_faced = target.global_rotation.y
 	# While driving, swing back behind the vehicle when the mouse is left alone.
-	if driving and _mouse_idle > 1.0:
+	if driving and _mouse_idle > 1.0 and style != &"aim":
 		yaw = lerp_angle(yaw, target.global_rotation.y, 3.0 * delta)
 	var turned := yaw
 	var tipped := pitch
@@ -175,6 +176,8 @@ func _process(delta: float) -> void:
 		if driving:
 			back = float(target.def.get("camera", back))  # (bigger than a car: further off)
 		back *= VIEWS[driving][views[driving]][1] if style == &"follow" else 1.0
+	elif shown == &"aim" and driving:
+		back = maxf(back, float(target.def.get("camera", back)) * 0.7)
 	var fov: float = aim_fov if shown == &"aim" else how["fov"]
 	var soon := minf(1.0, 10.0 * delta)
 	# Over the shoulder and back again: cuts, both of them.

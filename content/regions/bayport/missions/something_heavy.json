@@ -90,6 +90,12 @@
 		{"do": "get_in", "car": "truck", "task": {"en": "Load it on their pickup.", "id": "Naikkan ke pikap mereka."}},
 		{"do": "lose_police", "task": {"en": "Lose the police.", "id": "Lepas dari polisi."}},
 		{
+			"do": "shake_off",
+			"cars": 1,
+			"say": [{"teo": {"en": "The site has friends, by the way. They have a car.", "id": "Oh ya, orang proyek itu punya teman. Temannya punya mobil."}}],
+			"task": {"en": "Shake off the crew's car, or stop it.", "id": "Lepas dari mobil kru itu, atau hentikan."}
+		},
+		{
 			"do": "bring",
 			"car": "truck",
 			"to": {"home": "front", "road": true},

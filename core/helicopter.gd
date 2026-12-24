@@ -58,6 +58,11 @@ var turning := 0.0
 ## Metres of air under the skids, as far as it feels them (INF: more than CUSHION).
 var over := INF
 var landed := false
+## Someone leans out of one of its doors with a weapon: which (-1 left, 1 right, 0 nobody),
+## the way they look, and whether the pad's two triggers are the weapon's meanwhile.
+var door_side := 0
+var door_way := Vector3.FORWARD
+var triggers_taken := false
 var _drag_more := 0.0
 var _rotor: Node3D
 var _tail: Node3D
@@ -108,8 +113,30 @@ func _asked() -> Vector3:
 	if pilot:
 		return pilot.hands(self)
 	if driver:
+		if door_side != 0:
+			return _held_for_the_door()
 		return Vector3(Input.get_axis("move_right", "move_left"), Input.get_axis("move_back", "move_forward"), Input.get_axis("sink", "rise"))
 	return Vector3(0, 0, -1)  # (nobody: down it goes)
+
+
+## With you in the door it keeps its height and flies on where the stick says. Whoever came
+## along has the controls then, and turns that door to what you look at.
+func _held_for_the_door() -> Vector3:
+	var turn := Input.get_axis("move_right", "move_left")
+	if not _riding().is_empty():
+		var out := global_basis.x * door_side
+		turn = clampf(turn + clampf(out.signed_angle_to(Vector3(door_way.x, 0.0, door_way.z), Vector3.UP) * 1.2, -0.6, 0.6), -1.0, 1.0)
+	return Vector3(turn, Input.get_axis("move_back", "move_forward"), 0.0 if triggers_taken else Input.get_axis("sink", "rise"))
+
+
+## Where whoever sits in the door (`own`: -1 the left one, 1 the right one) has their hips'
+## place on the sill, facing out, in the model's space.
+func at_the_door(own: float) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, -own * PI * 0.5), Vector3(own * 0.86, 0.2, 0.15))
+
+
+func saddle() -> Transform3D:
+	return _model.global_transform * at_the_door(door_side) if door_side != 0 else super()
 
 
 func _step(delta: float) -> void:

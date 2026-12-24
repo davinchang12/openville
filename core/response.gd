@@ -120,6 +120,15 @@ func send_car(kind: String) -> Node3D:
 
 
 func _car_near(id: String, near: Vector3, from: Vector2, kind: String, only := -1) -> Node3D:
+	var car := put_car(id, near, from, only)
+	if car:
+		cars.append([car, kind])
+	return car
+
+
+## Any car, on a lane between `from.x` and `from.y` metres from `near` and out of sight; on a
+## kind of lane (core/lanes.gd) if `only` says so. Null: nowhere just now.
+func put_car(id: String, near: Vector3, from: Vector2, only := -1) -> Node3D:
 	var lanes: RefCounted = world.lanes
 	for attempt in 40:
 		# (Anywhere in that ring, and from there to the lane that is nearest.)
@@ -136,7 +145,6 @@ func _car_near(id: String, near: Vector3, from: Vector2, kind: String, only := -
 		car.sent = true
 		car.setup(traffic, id, Content.vehicles[id], lane, lanes.next_point(lane, at), at, _rng.randf_range(9.0, 13.0))
 		traffic.add_child(car)
-		cars.append([car, kind])
 		return car
 	return null
 

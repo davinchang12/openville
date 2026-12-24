@@ -97,16 +97,17 @@ const HANDS := "with empty hands"
 const LADEN := "carrying"
 const ARMED := "armed"
 const WHEEL := "at the wheel"
+const SHOOTS := "shooting at the wheel"
 const AIR := "in the air"
 const FOOT := [HANDS, LADEN, ARMED]
-const ANYWHERE := [HANDS, LADEN, ARMED, WHEEL]
+const ANYWHERE := [HANDS, LADEN, ARMED, WHEEL, SHOOTS]
 const WHEN := {
 	"move_forward": ANYWHERE, "move_back": ANYWHERE, "move_left": ANYWHERE, "move_right": ANYWHERE,
 	"run": FOOT, "jump": FOOT, "crouch": FOOT, "cover": FOOT,
 	"interact": ANYWHERE, "cycle": ANYWHERE, "drop": [LADEN],
-	"attack": ANYWHERE, "aim": ANYWHERE, "reload": [ARMED], "next_weapon": FOOT,
+	"attack": ANYWHERE, "aim": ANYWHERE, "reload": [ARMED, SHOOTS], "next_weapon": [HANDS, LADEN, ARMED, SHOOTS],
 	"rise": [AIR], "sink": [AIR],
-	"handbrake": [WHEEL], "radio": [WHEEL], "look_behind": ANYWHERE, "view": ANYWHERE,
+	"handbrake": [WHEEL, SHOOTS], "radio": [WHEEL], "look_behind": ANYWHERE, "view": ANYWHERE,
 	"ability": ANYWHERE, "phone": ANYWHERE, "show_status": ANYWHERE, "save_game": ANYWHERE, "load_game": ANYWHERE,
 }
 

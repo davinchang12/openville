@@ -14,6 +14,8 @@ const Siren := preload("res://core/siren.gd")
 const SkidMarks := preload("res://core/skid_marks.gd")
 const Injury := preload("res://core/injury.gd")
 const Crimes := preload("res://core/crimes.gd")
+const CarCrew := preload("res://core/car_crew.gd")
+const CarWindow := preload("res://core/car_window.gd")
 
 ## Crashes: an impact (speed into whatever was hit) above this does damage.
 ## How long it takes to open a door and get in (a scooter or a boat has none).
@@ -68,6 +70,8 @@ var left_behind := false
 var yours := false
 ## Who sits stunned at its wheel after a crash: they get out once it stands (see `crashed_out`).
 var dazed := {}
+## Who sat in its other seats then (seat -> who, as in core/car_crew.gd).
+var also_in := {}
 ## Blue lights and a siren, where it has them.
 var siren: Node3D
 ## `speed` and the heading as this vehicle's own step left them. Changed in between, the
@@ -929,11 +933,16 @@ func thrown_in(going: Vector3, turning: float) -> void:
 	_held = true
 
 
-## Somebody is still at the wheel, dazed.
-func seat_dazed(who: Dictionary) -> void:
+## Somebody is still at the wheel, dazed, and `others` in the other seats.
+func seat_dazed(who: Dictionary, others := {}) -> void:
 	dazed = who
-	var world := get_tree().get_first_node_in_group("world_root")
-	_model.sit(0, who["look"], world._driving_side())
+	also_in = others
+	var side: float = get_tree().get_first_node_in_group("world_root")._driving_side()
+	for at: int in [0] + others.keys():
+		var one: Dictionary = who if at == 0 else others[at]
+		_model.sit(at, one["look"], side)
+		if one.get("down", false):
+			_model.slump(at)
 
 
 ## The driver of a car the traffic lost to a crash comes to and gets out: to have it out
@@ -942,10 +951,48 @@ func _crawl_out() -> void:
 	var world := get_tree().get_first_node_in_group("world_root")
 	var player := get_tree().get_first_node_in_group("player") as Node3D
 	var who := dazed
+	var others := also_in
 	dazed = {}
-	_model.sit(0, null, 1.0)
+	also_in = {}
 	left_behind = true
-	world.put_out(who, global_transform, player, hull.end.z, hull.size.x * 0.5)
+	for at: int in [0] + others.keys():
+		_model.sit(at, null, 1.0)
+		CarCrew.put_out(world, who if at == 0 else others[at], at, global_transform, player, hull.end.z, hull.size.x * 0.5)
+
+
+## The seats with someone in them who can be hit through the glass (yours is not among
+## them: core/shots.gd): dazed after a crash, or along with you.
+func seats_taken() -> Array:
+	var out: Array = also_in.keys() if not dazed.is_empty() else []
+	if not dazed.is_empty():
+		out.append(0)
+	for one: Node3D in _riding():
+		out.append(one._place)
+	return out
+
+
+func _riding() -> Array:
+	return CarCrew.CarGunner.riders_of(self)
+
+
+func driver_spot() -> Vector3:
+	return _model.global_transform * (CarWindow.head_at(self, 0, get_tree().get_first_node_in_group("world_root")._driving_side()) - Vector3(0.0, 0.32, 0.0))
+
+
+## Hit where they sit. True: it was the last they could take.
+func occupant_hit(at: int, _part: StringName, harm: float, by: Node3D) -> bool:
+	for one: Node3D in _riding():
+		if one._place == at:
+			one.take_hit(harm, by)
+			return one.state == "down"
+	var who: Dictionary = dazed if at == 0 else also_in.get(at, {})
+	if who.is_empty() or who.get("down", false):
+		return false
+	who["health"] = float(who.get("health", 100.0)) - harm
+	who["down"] = who["health"] <= 0.0
+	if who["down"]:
+		_model.slump(at)
+	return who["down"]
 
 
 ## What is broken and what is fitted, for a save, and back.

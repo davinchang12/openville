@@ -60,6 +60,11 @@ const UPPER := {
 	"talk": {"seconds": 5.2},
 	"sweep": {"seconds": 1.9},
 	"cheer": {"seconds": 2.4},
+	# A weapon loaded: a magazine changed with it held in one hand or two, or one round after
+	# the other (core/weapon_in_hand.gd).
+	"reload_one": {"seconds": 1.4},
+	"reload_two": {"seconds": 2.0},
+	"reload_rounds": {"seconds": 0.72},
 	"choke": {"chest": [5, 0], "head": [-6, 0],
 		"palms": [Vector3(0.030, 1.350, -0.300), Vector3(-0.080, 1.430, -0.270)], "elbows": [Vector3(1.0, -0.5, 0.0), Vector3(1.0, -0.2, 0.0)]},
 }
@@ -251,7 +256,7 @@ static func _stand_at(at: float, way: int) -> Array:
 		var side := -1.0 if i == 0 else 1.0
 		_reach(out, i, middle, hips, Vector3(side * 0.112, Body.ANKLE, side * 0.008), 0.0, deg_to_rad(7.0 + 5.0 * i))
 		if HANDS.has(way):
-			_hold_at(out, i, HANDS[way][i], HANDS[way][2])
+			hold_at(out, i, HANDS[way][i], HANDS[way][2])
 			continue
 		# (The arm on the side that drops hangs a little further out and more bent.)
 		var free := 0.5 - 0.5 * side * over
@@ -273,7 +278,7 @@ static func _lean_at(at: float) -> Array:
 	_reach(out, 0, middle, hips, Vector3(-0.100, Body.ANKLE, -0.165), 0.0, deg_to_rad(8.0))
 	_reach(out, 1, middle, hips, Vector3(0.105, 0.40, 0.140), deg_to_rad(-84.0), 0.0)
 	for i in 2:
-		_hold_at(out, i, HANDS[LEANING][i], HANDS[LEANING][2])
+		hold_at(out, i, HANDS[LEANING][i], HANDS[LEANING][2])
 	return [out, middle - Vector3(0, Body.HIP_HEIGHT, 0)]
 
 
@@ -362,7 +367,7 @@ static func upper(pose: String) -> Upper:
 				var waist := Vector3(0, 1.06, 0.01)
 				var palm: Vector3 = waist + chest.inverse() * ((moment["palms"][i] as Vector3) * own - waist)
 				var elbow: Vector3 = chest.inverse() * ((moment["elbows"][i] as Vector3) * own)
-				_hold_at(bones, i, palm * own, elbow * own)
+				hold_at(bones, i, palm * own, elbow * own)
 			var row: Array[Quaternion] = [chest, _turned(moment.get("head", [0, 0])), bones[Body.ARM_L], bones[Body.ARM_R], bones[Body.FORE_L], bones[Body.FORE_R]]
 			out.rows.append(row)
 		_uppers[pose] = out
@@ -389,6 +394,16 @@ static func _gesture(pose: String, at: float) -> Dictionary:
 		var palm := Vector3(apart, 1.800 + 0.060 * wide + 0.015 * sin(TAU * at * 6.0), -0.150)
 		return {"chest": [4, 5.0 * sin(TAU * at)], "head": [7, 5.0 * sin(TAU * at)],
 			"palms": [palm, palm], "elbows": [Vector3(1.0, -0.2, 0.0), Vector3(1.0, -0.2, 0.0)]}
+	if pose.begins_with("reload_"):
+		# The right hand has the weapon before the chest, the left goes to the belt and back.
+		var away := smoothstep(0.16, 0.42, at) - smoothstep(0.54, 0.82, at)
+		var two := pose != "reload_one"
+		var grip := Vector3(0.140, 1.225, -0.250) if two else Vector3(0.095, 1.285, -0.330)
+		var breech := Vector3(-0.055, 1.235, -0.370) if two else Vector3(-0.075, 1.245, -0.355)
+		var belt := Vector3(0.120, 1.020, -0.150) if pose == "reload_rounds" else Vector3(0.200, 0.960, -0.080)
+		return {"chest": [-5, -12 if two else -4], "head": [-20, 4],
+			"palms": [breech.lerp(belt, away), grip + Vector3(0.0, 0.012 * away, 0.0)],
+			"elbows": [Vector3(0.8, -0.9, 0.3), Vector3(0.9, -1.0, 0.3)]}
 	# Talking: one hand makes the point, then the other joins in, and both come down.
 	var right := smoothstep(0.04, 0.16, at) - smoothstep(0.52, 0.66, at)
 	var left := smoothstep(0.34, 0.46, at) - smoothstep(0.76, 0.92, at)
@@ -401,11 +416,11 @@ static func _gesture(pose: String, at: float) -> Dictionary:
 
 ## Bends arm `i` so that its palm is at `palm` on the resting body (x towards its own side)
 ## and its elbow points to `elbow`.
-static func _hold_at(out: Array[Quaternion], i: int, palm: Vector3, elbow: Vector3) -> void:
+static func hold_at(out: Array[Quaternion], i: int, palm: Vector3, elbow: Vector3) -> void:
 	var own := Vector3(-1.0 if i == 0 else 1.0, 1.0, 1.0)
 	var upper := Body.SHOULDER.y - Body.ELBOW.y
 	var way := (palm - Body.SHOULDER) * own
-	var far := minf(way.length(), upper + PALM - 0.001)
+	var far := clampf(way.length(), 0.08, upper + PALM - 0.001)
 	var bend := PI - acos((upper * upper + PALM * PALM - far * far) / (2.0 * upper * PALM))
 	# The same three directions on the arm hanging down and on the arm as it should be:
 	# to the palm, to the elbow, and across both.

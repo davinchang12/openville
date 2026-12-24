@@ -12,7 +12,11 @@ extends RefCounted
 ## find you and a longer one to settle. They fire in bursts, reload behind something, get
 ## behind something real when they are shot at (whatever the level has: the place is found
 ## by looking, no one has marked it), go round to your side, come after you when they have
-## lost sight of you, and run when they have had enough.
+## lost sight of you, and run or give up when they have had enough.
+##
+## With others of theirs they work together: whoever goes round has someone firing at where
+## you are meanwhile, whoever has a grenade throws it to get you out from behind something,
+## and they say what they do, so that you can hear it coming.
 ##
 ## All chance is in `dice`. Everything goes by `delta`.
 
@@ -20,6 +24,7 @@ const Weapon := preload("res://core/weapon.gd")
 const WeaponInHand := preload("res://core/weapon_in_hand.gd")
 const HitVolumes := preload("res://core/hit_volumes.gd")
 const WeaponPickup := preload("res://core/weapon_pickup.gd")
+const ThrownWeapon := preload("res://core/thrown_weapon.gd")
 
 ## How far off they are with a steady aim at nothing much of a distance (degrees), a
 ## beginner and the best; and what makes it worse: each metre, each m/s of whoever they aim
@@ -62,6 +67,31 @@ const LOW_CHEST := 0.65
 const HIDE := [0.9, 2.1]
 const PEEK := [1.2, 2.6]
 
+## Firing at where you were, to keep you there: for this long after they saw you (s), and
+## this much wider.
+const SUPPRESSES_FOR := 6.0
+const SUPPRESSES_WIDE := 1.8
+const MATES := 26.0
+const COVERS_FOR := 3.5
+## A grenade goes to someone out of sight this long (s), this far off (m); no two of theirs
+## within so long (s). It lies there a while before it goes off: `GRENADE_WAITS` more.
+const GRENADE_AFTER := [2.5, 11.0]
+const GRENADE_RANGE := [9.0, 27.0]
+const GRENADES_EVERY := 14.0
+const GRENADE_WAITS := 1.3
+const GRENADE := "base.grenade"
+## From a live one this near (m) they run.
+const SHY_OF := 6.5
+## Beaten, this many in a hundred throw their weapon down rather than run, with you this near.
+const GIVES_UP := 60
+const GIVES_UP_WITHIN := 25.0
+const HANDS_UP_FOR := 14.0
+## One of them says something at most this often (s).
+const CALLS_EVERY := 3.5
+
+static var _called_at := {}
+static var _last_grenade := -INF
+
 var who: Node3D
 var world: Node3D
 var weapon: Weapon
@@ -85,6 +115,8 @@ var dice := RandomNumberGenerator.new()
 var doing: StringName = &"open"
 ## May they turn and run when it goes against them?
 var runs := true
+## Grenades on them (what an officer of a tactical team carries).
+var grenades := 0
 
 var _start_health := 100.0
 var _sees := false
@@ -104,6 +136,9 @@ var _wants_cover := false
 var _search := -1
 var _best := {}
 var _barrel := Vector3.ZERO
+var _covering := 0.0  # seconds they keep firing at where you are, for a mate who moves
+var _shy_for := 0.0
+var _shy_of := Vector3.ZERO
 
 
 ## `p_who` is a Person in the scene, `id` a weapon of content/base/weapons.
@@ -141,6 +176,8 @@ func fight(delta: float) -> bool:
 		weapon.fill(weapon.magazine())
 	_watch(delta)
 	if runs and who.health < _start_health * RUNS_BELOW and who.has_method("flee"):
+		if _gives_up():
+			return true
 		var from := foe.global_position
 		foe = null
 		_stand_down()
@@ -149,10 +186,17 @@ func fight(delta: float) -> bool:
 	if weapon.loaded <= 0 and weapon.reloading <= 0.0:
 		weapon.reload()
 		_sound_of_reload()
+		call_out("foe_loads")
 		_wants_cover = doing != &"cover"
 	_pause -= delta
 	_turn -= delta
 	_think -= delta
+	_covering -= delta
+	if _shies(delta):
+		hands.follow(delta)
+		return true
+	if grenades > 0 and _looked:
+		_throw_a_grenade()
 	if _search >= 0:
 		_look_for_cover()
 	elif _wants_cover and doing != &"to_cover" and doing != &"cover":
@@ -185,6 +229,8 @@ func felt(damage: float) -> void:
 	_unsettled = 1.0
 	_pause = maxf(_pause, 0.25)
 	_burst = 0
+	if damage > 0.0 and who.health > 0.0:
+		call_out("foe_hit")
 	if damage > 0.0 and doing != &"cover":
 		_wants_cover = true
 	elif doing == &"cover":
@@ -199,7 +245,7 @@ func drop() -> void:
 	foe = null
 	_stand_down()
 	hands.hold("")
-	WeaponPickup.lay(world, weapon.id, weapon.loaded, who.global_position + who.global_basis.x * 0.5)
+	WeaponPickup.lay(world, weapon.id, weapon.loaded, who.global_position + who.global_basis.x * 0.5, weapon.fitted)
 
 
 ## Out of their hand, or back into it, as with an officer who is off the chase.
@@ -256,9 +302,10 @@ func _can_see(from: Vector3) -> bool:
 func _in_the_open(delta: float) -> bool:
 	who._body.low = false
 	if not _sees:
-		if _unseen < PRESS_AFTER:
+		if _unseen < PRESS_AFTER or (_covering > 0.0 and _unseen < SUPPRESSES_FOR):
 			_raise(last_seen + Vector3.UP * 1.2, delta)
 			who._body.animate(0.0, delta)
+			_suppress()
 			return true
 		if _unseen > LOST_AFTER or last_seen == Vector3.INF:
 			return false
@@ -310,8 +357,12 @@ func _from_cover(delta: float) -> void:
 	else:
 		who._body.heading = 0.0
 		who._body.animate(0.0, delta)
+	if _covering > 0.0 and _unseen < SUPPRESSES_FOR:
+		_up = weapon.reloading <= 0.0
 	if _up and _sees:
 		_shoot()
+	elif _up:
+		_suppress()
 
 
 ## To cover, or round to your side, firing on the way when they see you.
@@ -332,6 +383,114 @@ func _go(delta: float) -> void:
 		_shoot()
 
 
+## At where you went out of sight, so that you stay there: only while someone goes round or
+## closes in, and only so long.
+func _suppress() -> void:
+	if _covering <= 0.0 or _unseen > SUPPRESSES_FOR or _pause > 0.0 or not weapon.ready() or weapon.loaded <= 0 or last_seen == Vector3.INF:
+		return
+	if _burst <= 0:
+		_burst = dice.randi_range(BURST[0], BURST[1])
+	var from := hands.muzzle()
+	var to := last_seen + Vector3.UP * dice.randf_range(0.9, 1.5)
+	if not nobody_between(from, to, [who, foe]) or not weapon.fire():
+		return
+	_burst -= 1
+	if _burst <= 0:
+		_pause = dice.randf_range(PAUSE[0], PAUSE[1]) * 0.6
+	var off := aim_error(skill, from.distance_to(to), 0.0, 1.0, 1.0) * SUPPRESSES_WIDE
+	world.get_node("Shots").fire(who, weapon.def, from, Weapon.within_cone((to - from).normalized(), off, dice), weapon.spread(0.6), dice)
+	hands.kick()
+
+
+## Someone of theirs moves: this one keeps you busy meanwhile.
+func cover_for(seconds: float) -> void:
+	_covering = seconds
+	_turn = 0.0
+	call_out("foe_pinned")
+
+
+func _ask_for_cover() -> void:
+	for mate: Node3D in Nearby.around(&"npc", who.global_position, MATES):
+		var theirs: Variant = mate.get("gun") if mate.get("gun") else mate.get("_gun")
+		if mate != who and theirs != null and theirs.foe == foe and theirs.doing in [&"cover", &"open"] and theirs.weapon.loaded > 0:
+			theirs.cover_for(COVERS_FOR)
+			return
+
+
+## Something said out loud, if none of them has just said something.
+func call_out(line: String) -> void:
+	var now := Time.get_ticks_msec() / 1000.0
+	if now - float(_called_at.get("any", -INF)) < CALLS_EVERY or now - float(_called_at.get(line, -INF)) < CALLS_EVERY * 3.0:
+		return
+	var reactions: Node = world.systems.get("reactions")
+	if reactions and reactions.say(who, line, true):
+		_called_at["any"] = now
+		_called_at[line] = now
+
+
+## You have gone behind something and stay there: one of these gets you out.
+func _throw_a_grenade() -> void:
+	var now := Time.get_ticks_msec() / 1000.0
+	if foe == null or foe.get("vehicle") != null or _unseen < GRENADE_AFTER[0] or _unseen > GRENADE_AFTER[1] or now - _last_grenade < GRENADES_EVERY:
+		return
+	var to := _flat(last_seen)
+	var far := to.length()
+	if far < GRENADE_RANGE[0] or far > GRENADE_RANGE[1] or not HitVolumes.clear(world, who.global_position + Vector3.UP * 1.7, who.global_position + Vector3.UP * 3.4 + to / far * 2.0):
+		return
+	# (Not onto their own.)
+	for mate: Node3D in Nearby.around(&"npc", last_seen, SHY_OF):
+		if mate != who and mate.visible and mate.get("state") != "down":
+			return
+	_last_grenade = now
+	grenades -= 1
+	call_out("foe_grenade")
+	who._body.punch()
+	# (Up at 45 degrees it goes as far as its speed squared over what pulls it down.)
+	var speed := sqrt(ThrownWeapon.GRAVITY * maxf(far - 1.5, 4.0))
+	var way := (to / far + Vector3.UP).normalized().rotated(Vector3.UP, dice.randf_range(-0.06, 0.06))
+	var bomb := ThrownWeapon.new()
+	world.add_child(bomb)
+	bomb.throw(world, GRENADE, who, who.global_position + Vector3.UP * 1.7 + to / far * 0.4, way * speed)
+	bomb.wait_longer(GRENADE_WAITS)
+
+
+## A live grenade near by, whoever's: away from it. True: they are running from one.
+func _shies(delta: float) -> bool:
+	if _looked:
+		for bomb: Node3D in who.get_tree().get_nodes_in_group(ThrownWeapon.LIVE):
+			if _shy_for <= 0.0 and bomb.global_position.distance_to(who.global_position) < SHY_OF and bomb.velocity.length() < 8.0:
+				_shy_of = bomb.global_position
+				_shy_for = bomb.left() + 0.3
+				_drop_plan()
+				call_out("foe_run")
+	if _shy_for <= 0.0:
+		return false
+	_shy_for -= delta
+	who._body.low = false
+	if hands.raised:
+		hands.lower()
+	var away := (who.global_position - _shy_of) * Vector3(1, 0, 1)
+	away = away.normalized() if away.length() > 0.1 else Vector3.FORWARD
+	who._face(away)
+	for turn: float in [0.0, 0.9, -0.9]:
+		if _step(who.global_position + away.rotated(Vector3.UP, turn) * 3.0, RUN * 1.15, delta):
+			break
+	return true
+
+
+## Beaten, with you close: the weapon on the ground and their hands up. They are no part of
+## it any more. False: not this one, they run.
+func _gives_up() -> bool:
+	if not foe.is_in_group("player") or not who.has_method("do") or not who.may("busy") or foe.get("vehicle") != null or _flat(foe.global_position).length() > GIVES_UP_WITHIN or dice.randi() % 100 >= GIVES_UP:
+		return false
+	var you := foe
+	call_out("foe_gives_up")
+	drop()
+	who.set_deferred("gun", null)  # (not now: this is that gun)
+	who.remove_from_group("fair_game")
+	return who.do({"pose": "hands_up", "face": you, "seconds": HANDS_UP_FOR, "gave_up": true, "then": func(one: Node3D) -> void: one.flee(you.global_position if is_instance_valid(you) else one.global_position)})
+
+
 func _shoot() -> void:
 	if _seen_for < lerpf(NOTICE[0], NOTICE[1], skill) or _pause > 0.0 or not weapon.ready() or weapon.loaded <= 0:
 		return
@@ -342,7 +501,7 @@ func _shoot() -> void:
 	if not HitVolumes.clear(world, chest, from):
 		from = chest
 	var to := HitVolumes.chest(foe)
-	if not _way_is_free(from, to):
+	if not nobody_between(from, to, [who, foe]):
 		_pause = 0.4  # (a friend, or a passer-by, in the line)
 		return
 	if not weapon.fire():
@@ -350,24 +509,27 @@ func _shoot() -> void:
 	_burst -= 1
 	if _burst <= 0:
 		_pause = dice.randf_range(PAUSE[0], PAUSE[1])
-	var fast := 0.0
-	var moves: Variant = foe.get("velocity")
-	var car: Node3D = foe.get("vehicle")
-	if car:
-		fast = absf(float(car.speed))
-	elif moves is Vector3:
-		fast = moves.length()
-	var off := aim_error(skill, from.distance_to(to), fast, clampf(who.health / _start_health, 0.0, 1.0), 1.0 - _unsettled)
+	var off := aim_error(skill, from.distance_to(to), pace_of(foe).length(), clampf(who.health / _start_health, 0.0, 1.0), 1.0 - _unsettled)
 	world.get_node("Shots").fire(who, weapon.def, from, Weapon.within_cone((to - from).normalized(), off, dice), weapon.spread(0.8), dice)
 	hands.kick()
 
 
-## Nobody who has nothing to do with it between here and there.
-func _way_is_free(from: Vector3, to: Vector3) -> bool:
+## How someone moves, on their feet or at the wheel.
+static func pace_of(someone: Node3D) -> Vector3:
+	var car: Node3D = someone.get("vehicle")
+	if car or someone.is_in_group("on_wheels"):
+		car = car if car else someone
+		return -car.global_basis.z * float(car.speed)
+	var moves: Variant = someone.get("velocity")
+	return moves if moves is Vector3 else Vector3.ZERO
+
+
+## Nobody who has nothing to do with it (`except`: who has) between here and there.
+static func nobody_between(from: Vector3, to: Vector3, except: Array) -> bool:
 	var way := to - from
 	var far := way.length()
 	for someone: Node3D in Nearby.along(&"npc", from, to, 0.6):
-		if someone == who or someone == foe or not someone.visible or someone.get("state") == "down":
+		if except.has(someone) or not someone.visible or someone.get("state") == "down":
 			continue
 		if not HitVolumes.person(someone, from, way / far, far).is_empty():
 			return false
@@ -478,6 +640,8 @@ func _plan_flank() -> void:
 		if _walkable(who.global_position, at) and _open(at + Vector3.UP * EYES, HitVolumes.chest(foe)):
 			_spot = at
 			doing = &"flank"
+			call_out("foe_flank")
+			_ask_for_cover()
 			return
 
 

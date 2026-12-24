@@ -23,6 +23,8 @@
 	"sound": "sounds/shot_light.wav",
 	"pitch": 1.0,
 	"muzzle": [0, 0.063, -0.15],
+	"one_handed": true,
+	"mounts": {"muzzle": [0, 0.063, -0.146], "sight": [0, 0.082, 0.01], "magazine": [0, -0.076, 0.032], "under": [0, 0.027, -0.085]},
 	"economy": {"price": 350},
 	"license": "CC-BY-4.0",
 	"author": "openville-contributors",

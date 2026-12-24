@@ -13,6 +13,8 @@ const HitVolumes := preload("res://core/hit_volumes.gd")
 const Weapon := preload("res://core/weapon.gd")
 const Injury := preload("res://core/injury.gd")
 const VehicleDamage := preload("res://core/vehicle_damage.gd")
+const CarWindow := preload("res://core/car_window.gd")
+const GunMarks := preload("res://core/gun_marks.gd")
 
 ## What flies off each surface: [colour, how many, how big (m), how fast (m/s), how it falls
 ## (m/s²), seconds].
@@ -40,6 +42,11 @@ const ON_A_VEHICLE := {&"body": 0.25, &"glass": 0.08, &"tyre": 0.1, &"tank": 1.0
 const THROUGH_GLASS := 0.6
 ## One gun is one noise to the street for this long (s): a burst is not ten crimes.
 const SAME_NOISE := 3.0
+## A shot that carries less far than this (the weapon's "loudness", m) is no noise to the
+## street, only to who stands near.
+const QUIET := 30.0
+## A shot this near a spill of petrol lights it (m).
+const LIGHTS := 0.9
 ## Behind something solid a blast has this share of its harm left.
 const SHELTERED := 0.12
 
@@ -49,6 +56,8 @@ signal fired(by: Node3D, muzzle: Vector3, hits: Array[Dictionary])
 
 var _flashes: Array[MeshInstance3D] = []
 var _flash_left := PackedFloat32Array()
+## The holes and the shells they leave.
+var marks: GunMarks
 ## At a muzzle, and of a blast.
 var _star: Mesh
 var _ball: QuadMesh
@@ -91,6 +100,8 @@ func setup(p_world: Node3D) -> void:
 		voice.max_distance = HEARD
 		add_child(voice)
 		_voices.append(voice)
+	marks = GunMarks.new()
+	add_child(marks)
 	set_process(false)
 
 
@@ -170,9 +181,10 @@ func _puffer() -> CPUParticles3D:
 
 ## One pull of the trigger: every bullet or pellet of it from `muzzle` along `aim`, each
 ## anywhere within `spread` (radians) of it. `dice` are the shooter's own. What each hit.
-func fire(by: Node3D, def: Dictionary, muzzle: Vector3, aim: Vector3, spread: float, dice: RandomNumberGenerator) -> Array[Dictionary]:
+## `with`: who sits in the same car, and the car: out of the line, since they fire out of it.
+func fire(by: Node3D, def: Dictionary, muzzle: Vector3, aim: Vector3, spread: float, dice: RandomNumberGenerator, with: Array = []) -> Array[Dictionary]:
 	var reach := float(def.get("reach", 100.0))
-	var except: Array = [by]
+	var except: Array = [by] + with
 	if by.get("vehicle"):
 		except.append(by.get("vehicle"))
 	var hits: Array[Dictionary] = []
@@ -186,15 +198,63 @@ func fire(by: Node3D, def: Dictionary, muzzle: Vector3, aim: Vector3, spread: fl
 			continue
 		if i < 5:
 			puff(hit["surface"], hit["at"], hit["normal"])
+			if hit["who"] == null:
+				marks.hole(hit["surface"], hit["at"], hit["normal"])
 		hits.append(hit)
-	_flash(muzzle)
-	sound(String(def.get("sound", "")), muzzle, 0.0, float(def.get("pitch", 1.0)) * randf_range(0.96, 1.04))
-	_noise_of(by, muzzle)
+	left(by, def, muzzle)
+	marks.shell(by, def, muzzle, aim)
 	for hit in hits:
 		if is_instance_valid(hit["who"]):
-			hurt(hit["who"], hit["part"], Weapon.damage(def, hit["far"], hit["part"]), by, hit["at"])
+			_lands(hit, def, by)
+		elif hit["who"] == null and hit["surface"] != &"water":
+			var spilt := get_tree().get_first_node_in_group("fuel_trail")
+			if spilt:
+				spilt.light(hit["at"], LIGHTS)
 	fired.emit(by, muzzle, hits)
 	return hits
+
+
+## What anyone sees and hears of a shot leaving a weapon.
+func left(by: Node3D, def: Dictionary, muzzle: Vector3) -> void:
+	if def.get("flash", true):
+		_flash(muzzle)
+	sound(String(def.get("sound", "")), muzzle, float(def.get("volume", 0.0)), float(def.get("pitch", 1.0)) * randf_range(0.96, 1.04))
+	_noise_of(by, muzzle, float(def.get("loudness", HEARD)) < QUIET)
+
+
+## A shot has reached someone or something. Through a car's window it goes on to whoever sits
+## behind it; a rider has nothing before them.
+func _lands(hit: Dictionary, def: Dictionary, by: Node3D) -> void:
+	var who: Node3D = hit["who"]
+	if hit.get("rider", false):
+		hit["found"] = true
+		hit["fell"] = _hurt_occupant(who, 0, hit["part"], Weapon.damage(def, hit["far"], hit["part"]), by)
+		return
+	if hit["part"] == &"glass" and who.has_method("seats_taken"):
+		var behind := CarWindow.behind_glass(who, who.seats_taken(), hit["at"], -hit["normal"], world._driving_side())
+		if not behind.is_empty():
+			hit["found"] = true
+			hit["behind"] = behind["part"]
+			who.break_glass()
+			if not who.get("became"):  # (its driver may have run for it from the noise of the glass)
+				hit["fell"] = _hurt_occupant(who, behind["seat"], behind["part"], Weapon.damage(def, hit["far"], behind["part"]) * THROUGH_GLASS, by)
+			return
+	hurt(who, hit["part"], Weapon.damage(def, hit["far"], hit["part"]), by, hit["at"])
+
+
+## Whoever sits in a car has been hit in it. Yours is a crime as it is on the pavement.
+## True: they went down for it.
+func _hurt_occupant(car: Node3D, seat: int, part: StringName, harm: float, by: Node3D) -> bool:
+	var fair: bool = car.get("hunt") != null
+	var cop := "_cop" if car.is_in_group("police") else ""
+	var where := car.global_position
+	var known: bool = car.has_meta("shot_by_you")
+	car.set_meta("shot_by_you", true)
+	var fell: bool = car.occupant_hit(seat, part, harm, by)
+	if fair or not is_instance_valid(by) or not by.is_in_group("player") or (known and not fell):
+		return fell
+	GameState.report_crime(("killing" if fell else "shooting") + cop, where, by)
+	return fell
 
 
 ## Harm from a weapon to whoever or whatever `who` is. Yours is a crime: the first time
@@ -236,14 +296,14 @@ static func _is_down(who: Node3D) -> bool:
 
 ## Anyone near runs from the noise (Person._on_crime), and when it is yours an officer who
 ## hears it comes to look.
-func _noise_of(by: Node3D, where: Vector3) -> void:
+func _noise_of(by: Node3D, where: Vector3, muffled := false) -> void:
 	var id := by.get_instance_id()
 	if _now - float(_noise.get(id, -SAME_NOISE)) < SAME_NOISE:
 		return
 	if _noise.size() > 64:
 		_noise.clear()  # (long forgotten, most of them)
 	_noise[id] = _now
-	GameState.report_crime("gunfire", where, by)
+	GameState.report_crime("muffled" if muffled else "gunfire", where, by)
 
 
 # --- A blast -----------------------------------------------------------------------------
@@ -256,6 +316,9 @@ func blast(where: Vector3, radius: float, harm: float, by: Node3D, loud := true)
 	_flash(where, 14.0 if loud else 6.0)
 	for k in 3:
 		puff(&"stone" if k else &"metal", where + Vector3.UP * (0.3 + 0.4 * k), Vector3.UP, 6.0)
+	var spilt := get_tree().get_first_node_in_group("fuel_trail")
+	if spilt:
+		spilt.light(where, radius * 0.6)
 	var people: Array = Nearby.around(&"npc", where, radius)
 	if world.player.vehicle == null:
 		people.append(world.player)

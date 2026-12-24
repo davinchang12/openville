@@ -25,5 +25,6 @@
  "rivals": [
   "bayport.kiln_crew"
  ],
- "armed": 0.25
+ "armed": 0.25,
+ "car": "base.sedan"
 }

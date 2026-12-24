@@ -113,6 +113,7 @@ Each has `do`, and a `task`: the line that says what to do now.
 | `bring` | it is there | `to`, and `item`, `who` or `car` |
 | `follow` | they are where they were going | `who` or `car`, `to`, `near` (noticed), `far` (lost), `pace` |
 | `lose_police` | nobody is after you | `crime`: the alarm that starts it |
+| `shake_off` | whoever came after you by car has lost you, or drives no more | `cars` (how many), `vehicle`, `gang` (whose: a file of `gangs/`) |
 | `reach_before` | you are there in time | `to`, and `seconds`, `pace` (m/s you would have to average) or `rival` |
 | `protect` | the foes are beaten or the time is up | `who`, `foes`, `seconds` |
 | `knock_out` | they are down or have run | `who` (a list), `ready` (they come at you) |
