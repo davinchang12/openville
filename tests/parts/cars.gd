@@ -458,7 +458,7 @@ func _taxi() -> void:
 		await t.get_tree().physics_frame
 		steps += 1
 	var gap: float = cab.global_position.distance_to(player.global_position)
-	t.check(waved and gap < ride.BOARDS_WITHIN and cab.speed < 0.2, "a taxi you wave at stops beside you (%.1f m, %.1f s)" % [gap, steps / 60.0])
+	t.check(waved and gap < 4.5 and cab.speed < 0.2, "a taxi you wave at stops beside you (%.1f m, %.1f s)" % [gap, steps / 60.0])
 	cab.interact(player)
 	await t.frames(3)
 	t.check(ride.riding and player.vehicle == null and player.visible and main.camera_rig.target == cab and player.global_position.distance_to(cab.global_position) < 1.8, "and you sit in the back of it")

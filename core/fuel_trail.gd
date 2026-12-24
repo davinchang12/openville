@@ -96,13 +96,6 @@ func light(at: Vector3, reach := SPREADS_TO) -> bool:
 	return caught
 
 
-func on_fire() -> int:
-	var count := 0
-	for seconds in burning:
-		count += 1 if seconds >= 0.0 else 0
-	return count
-
-
 func _process(delta: float) -> void:
 	_hurt_in -= delta
 	var hurts := _hurt_in <= 0.0

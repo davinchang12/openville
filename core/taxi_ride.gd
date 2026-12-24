@@ -7,7 +7,6 @@ extends Node
 ## Nobody is on their feet meanwhile: this system moves the player (player.gd `movers`).
 
 const HEARD_FROM := 40.0     # m: a driver sees you wave from here
-const BOARDS_WITHIN := 4.5   # m from the middle of the cab
 const WAITS := 25.0          # s it stands there for you
 const START := 8             # what it costs to sit down
 const PER_METRE := 0.12
