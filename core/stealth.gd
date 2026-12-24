@@ -87,9 +87,9 @@ func carries() -> float:
 		return TUMBLING * _ground()
 	if speed < 0.4 or not (_player.is_on_floor() or _player.swimming):
 		return STILL
-	if _player.crouching:
-		return CROUCHED * _ground()
-	return (RUNNING if speed > _player.WALK_SPEED + 1.0 else WALKING) * _ground()
+	var pace := CROUCHED if _player.crouching else RUNNING if speed > _player.WALK_SPEED + 1.0 else WALKING
+	var skills: Node = _world.systems.get("skills")
+	return pace * _ground() * (lerpf(1.0, skills.STEPS_LEAST, skills.share(&"stealth")) if skills else 1.0)
 
 
 func _ground() -> float:
@@ -105,7 +105,8 @@ func _ground() -> float:
 
 
 ## Whoever is within `far` of a sound and can hear, hears it (and not again for a while).
-func tell(where: Vector3, far: float) -> int:
+## `called`: a sound made to be heard, not just steps.
+func tell(where: Vector3, far: float, called := false) -> int:
 	var heard := 0
 	for someone: Node3D in Nearby.around(&"npc", where, far):
 		if not someone.has_method("hear") or someone.global_position.distance_to(where) > far:
@@ -115,7 +116,7 @@ func tell(where: Vector3, far: float) -> int:
 		if _told.size() > 64:
 			_told.clear()
 		_told[someone] = _now
-		someone.hear(where)
+		someone.hear(where, called)
 		heard += 1
 	return heard
 
@@ -126,14 +127,7 @@ func tell(where: Vector3, far: float) -> int:
 func noticed(where: Vector3, near: float) -> Vector2:
 	if not _player.crouching or _player.vehicle or where.distance_to(_player.global_position) > 0.5:
 		return Vector2(near, 1.0)
-	return Vector2(minf(near, NEAR_CROUCHED), lerpf(SEEN_CROUCHED, SEEN_CROUCHED if _lit(where) else SEEN_IN_THE_DARK, Materials.night))
-
-
-func _lit(at: Vector3) -> bool:
-	for lamp: Node3D in Nearby.around(&"street_light", at, LAMP):
-		if Vector2(lamp.global_position.x - at.x, lamp.global_position.z - at.z).length() < LAMP:
-			return true
-	return false
+	return Vector2(minf(near, NEAR_CROUCHED), lerpf(SEEN_CROUCHED, SEEN_CROUCHED if Materials.lamp_near(where, LAMP) else SEEN_IN_THE_DARK, Materials.night))
 
 
 # --- What can be done with it --------------------------------------------------------------
@@ -146,7 +140,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func whistle() -> int:
 	Audio.play_at("sounds/whistle.wav", _player.global_position + Vector3.UP, -6.0, randf_range(0.96, 1.04))
 	_told.clear()  # (it is made to be heard)
-	return tell(_player.global_position, WHISTLE)
+	return tell(_player.global_position, WHISTLE, true)
 
 
 ## Someone with their back to you, near enough and unaware: who a quiet arm would take.

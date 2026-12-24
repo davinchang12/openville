@@ -18,10 +18,13 @@ const TIERS := [20.0, 40.0, 60.0, 80.0, 95.0]
 const HALF_AFTER := 100.0
 
 ## What it comes to, all of it learnt: what a run costs beside a beginner's, how hard a blow is
-## beside theirs, and seconds more under water.
+## beside theirs, seconds more under water, how far steps carry, and what a driver gets out
+## of the tyres.
 const RUN_COST_LEAST := 0.45
 const STRENGTH_MOST := 1.6
 const BREATH_MOST := 30.0
+const STEPS_LEAST := 0.6
+const GRIP_MOST := 1.1
 
 ## The slow seconds.
 const SLOW := 0.35
@@ -41,6 +44,7 @@ var _hud: Control
 var _shown := 0.0
 var _clean := 0.0  # seconds driven fast without a scratch
 var _car_health := 0.0
+var _driven: Node3D
 
 
 func setup(world: Node) -> void:
@@ -95,16 +99,29 @@ func _physics_process(delta: float) -> void:
 	var speed := Vector2(_player.velocity.x, _player.velocity.z).length()
 	if _player.vehicle:
 		_drive(delta)
-	elif _player.swimming and speed > 0.5:
+		return
+	_let_go_of_wheel()
+	if _player.swimming and speed > 0.5:
 		practise(&"stamina", delta * (1.0 if speed > _player.SWIM_SPEED + 0.3 else 0.4))
 	elif speed > _player.WALK_SPEED + 1.0 and _player.is_on_floor():
 		practise(&"stamina", delta)
+
+
+func _let_go_of_wheel() -> void:
+	if is_instance_valid(_driven) and "skill" in _driven:
+		_driven.skill = 1.0
+	_driven = null
 
 
 func _drive(delta: float) -> void:
 	var car: Node3D = _player.vehicle
 	var fast: float = absf(car.speed)
 	var skill := &"flying" if car.def.get("flies", false) else &"driving"
+	if car != _driven:
+		_let_go_of_wheel()
+		_driven = car
+	if "skill" in car:
+		car.skill = lerpf(1.0, GRIP_MOST, share(skill))
 	if fast > 8.0:
 		practise(skill, delta * 0.35)
 	if car.health < _car_health - 0.5 or fast < 14.0:

@@ -52,6 +52,12 @@ Once GitHub Pages is on for this repository (Settings > Pages > Source: GitHub A
 | Action | Keys |
 |---|---|
 | Move / run / jump | WASD · Shift · Space |
+| Crouch (running: slide; swimming: dive; from behind: take someone down with F) | C |
+| Vault, climb, pull up from a ledge | Space at it |
+| Whistle, crouched | Q |
+| Slow time for a few seconds | T |
+| Camera: nearer, further, first person, cinematic at the wheel · look behind | V · B |
+| Radio, at the wheel | R |
 | Handbrake (at the wheel) | Space |
 | Look | Mouse (click to capture, Esc to release) |
 | Use whatever glows (buy, pick up, ride, take a car, get off) | E |

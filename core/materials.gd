@@ -217,6 +217,15 @@ func add_lamp(at: Vector3) -> void:
 	_lamp_spots.append(Vector2(at.x, at.z))
 
 
+## Is there a street lamp that near (m, along the ground)?
+func lamp_near(at: Vector3, reach: float) -> bool:
+	var here := Vector2(at.x, at.z)
+	for spot in _lamp_spots:
+		if spot.distance_squared_to(here) < reach * reach:
+			return true
+	return false
+
+
 ## Draws the map of what the city's lamps light, a texel to the meter.
 func _draw_lamps() -> void:
 	_lamps_drawn = _lamp_spots.size()

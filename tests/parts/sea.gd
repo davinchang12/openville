@@ -59,3 +59,72 @@ func run(t: Node) -> void:
 	var full: bool = sea._crates.all(func(crate: Node3D) -> bool: return crate.visible)
 	sea.restore(kept)
 	t.check(full and not sea._crates[0].visible and sea._crates[1].visible, "a crate once opened stays open in the save")
+	await _without_a_stop(main, player, Vector3(sea.spot.x + 25.0, level, sea.spot.z))
+
+
+## Run, vault, climb, drop, swim, dive and up a ladder, with the way ahead held down from
+## start to end.
+func _without_a_stop(main: Node, player: CharacterBody3D, sea: Vector3) -> void:
+	_t.check(main.water.over_ground(sea.x, sea.z) > 3.0 and main.water.over_ground(sea.x, sea.z - 14.0) > 3.0, "there is water enough for what follows")
+	_slab(main, sea + Vector3(0, 0.7, 12), Vector3(8, 1, 16))  # a deck 1.2 m over the water,
+	_slab(main, sea + Vector3(0, 1.65, 14), Vector3(8, 0.9, 0.3))  # a wall across it,
+	_slab(main, sea + Vector3(0, 2.1, 5.5), Vector3(8, 1.8, 3))  # a block at its end,
+	_slab(main, sea + Vector3(0, -1.0, -16), Vector3(8, 4.4, 4))  # and a quay beyond
+	main.add_child(load("res://core/ladder.gd").build(sea + Vector3(0, -2.5, -14), sea + Vector3(0, 1.2, -14), Vector3(0, 0, 1)))
+	main.camera_rig.yaw = 0.0
+	main.camera_rig.pitch = -0.1
+	player.get_up()
+	player.velocity = Vector3.ZERO
+	player.global_position = sea + Vector3(0, 1.25, 19)
+	GameState.energy = 100.0
+	GameState.health = 100.0
+	await _steps(5)
+	Input.action_press("move_forward")
+	Input.action_press("run")
+	var did := []
+	var still := 0
+	var longest := 0
+	var steps := 0
+	var dived := 0
+	var before := player.global_position
+	while player.global_position.z > sea.z - 14.6 and steps < 1500:
+		var z := player.global_position.z - sea.z
+		_hold("jump", (z < 15.6 and z > 14.6) or (z < 8.3 and z > 7.6) or dived > 45)
+		if player.swimming and dived == 0:
+			Input.action_press("crouch")
+		if player.diving:
+			dived += 1
+		if dived > 45:
+			Input.action_release("crouch")
+			if not player.diving:
+				dived = 1
+		await _steps(1)
+		steps += 1
+		still = still + 1 if player.global_position.distance_to(before) < 0.4 / 60.0 else 0
+		longest = maxi(longest, still)
+		before = player.global_position
+		var doing: String = "dive" if player.diving else "swim" if player.swimming else player.body().pose
+		if doing in ["vault", "mantle", "swim", "dive", "climb"] and not did.has(doing):
+			did.append(doing)
+	for action: String in ["move_forward", "run", "jump", "crouch"]:
+		Input.action_release(action)
+	_t.check(did == ["vault", "mantle", "swim", "dive", "climb"], "a wall, a block, a drop into the sea, a dive and a ladder (%s, %.1f s)" % [did, steps / 60.0])
+	_t.check(longest < 15, "all in one go: never still for as long as a quarter of a second (%d steps, ends at %s)" % [longest, player.global_position - sea])
+
+
+func _hold(action: String, on: bool) -> void:
+	if on and not Input.is_action_pressed(action):
+		Input.action_press(action)
+	elif not on and Input.is_action_pressed(action):
+		Input.action_release(action)
+
+
+func _slab(main: Node, at: Vector3, size: Vector3) -> void:
+	var body := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	body.add_child(shape)
+	main.add_child(body)
+	body.global_position = at

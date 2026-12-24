@@ -54,16 +54,16 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 
 | # | System | Benchmark | Openville today | Now | To 2 |
 |---|---|---|---|---|---|
-| 1 ● | Moving | walk, sprint, jump, climb, vault, ladders, crouch | walk 4 m/s, run 8, jump, wade | 1 | M7 |
+| 1 ● | Moving | walk, sprint, jump, climb, vault, ladders, crouch | walk 4 m/s, run 8, gathered in 0.15 s and leaned into; crouch, a slide out of a run, a roll out of a fall; vault what is low (a car's bonnet too), climb to 2.45 m, hang and go along an edge, ladders, swim and dive; all found by asking the shapes that are there, none marked (7.1 to 7.3). Run, vault, climb, drop, swim, dive and ladder in one go, never still for a quarter of a second (`tests/parts/sea.gd`, `moves.gd`) | 3 | done |
 | 2 | Health, stamina, armour | regen only up to 50%, five armour tiers, stamina drains health when spent | health regen to full, energy as stamina, no armour | 1 | M2 |
 | 3 | Falls and being hit | fall damage, ragdoll, hit by cars | falls hurt by landing speed; cars throw people and you; a rider is thrown off; thrown by rule, no ragdoll (R5) | 2 | done |
 | 4 | Cover | snap, peek, blind fire | none | 0 | M2 |
-| 5 | Stealth | stealth mode, takedowns, noise | none | 0 | M7 |
-| 6 | Swimming and diving | dive, about 15 s of breath plus skill, scuba | surface swimming, drowning | 1 | M7 |
+| 5 | Stealth | steps heard as far as pace, ground and rain let them; an officer notices you crouched from nearer and later, in the dark later still; a whistle to draw someone; from behind, an arm round the neck and no witness (7.2, `tests/parts/stealth.gd`) | 2 | done |
+| 6 | Swimming and diving | dive, about 15 s of breath plus skill, scuba | dive where you look on 15 s of breath, up to 40 with practice; under the surface near, blue, dull to the ear; a wreck with crates, coral and fish off the pier (7.3, `tests/parts/sea.gd`); no scuba | 2 | done |
 | 7 | Parachute | steer, brake, land | none | 0 | M8 |
-| 8 | Cameras | third person at several distances, first person, cinematic, aim | one third-person arm | 1 | M4 |
-| 9 | Skills | eight that grow by doing (175 m run = +1% stamina) | none | 0 | M9 |
-| 10 | A special ability | one per protagonist: slowed time on foot or at the wheel, a rage | none | 0 | M9 |
+| 8 | Cameras | third person at several distances, first person, cinematic, aim | three distances, first person on foot and at the wheel (a dashboard with dials, your hands on the wheel), a cinematic one at the wheel that cuts between four sides, look behind, aim; one key goes through them (4.9, `tests/parts/camera.gd`) | 2 | done |
+| 9 | Skills | seven that grow by doing: stamina, strength, driving, shooting, breath, stealth, flying; quick at first, slower the better you are, saved, each changing what it is about (9.1, `tests/parts/skills.gd`) | 2 | done |
+| 10 | A special ability | time slowed to about a third for up to 8 s, on foot or at the wheel, earned by near misses, vaults, takedowns and hits (9.2, `tests/parts/skills.gd`) | 2 | done |
 
 ### Combat
 
@@ -98,7 +98,7 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | 27 | Boats and submarines | several classes, a submarine | one motorboat | 1 | M7 |
 | 28 | Aircraft | helicopters and planes with flight controls | none | 0 | M8 |
 | 29 | Being a passenger | taxis, trains you can ride | none | 0 | M4 |
-| 30 | In the car | radio wheel, horn, lights, roofs | horn, brake and turn lights, headlight, speedometer | 1 | M4 |
+| 30 | In the car | radio wheel, horn, lights, roofs | horn, brake and turn lights, headlight, speedometer, a radio with a dial on one key (4.8), a dashboard to look at (4.9); no roofs | 2 | done |
 | 31 | Workshop, garage, impound | upgrades, respray, stored cars | repair at a pump | 1 | M4 |
 
 ### The world
@@ -150,7 +150,7 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | 59 | Phone | calls, texts, web, camera, quick save | map and jobs | 1 | M5 |
 | 60 | Saving | autosave, quick save, several slots | one slot, F5, motel | 1 | M1 |
 | 61 | Menus and settings | pause, options, rebinding | none | 0 | M1 |
-| 62 | Radio and music | stations, a way to pick one, news that follows the story | none | 0 | M4 |
+| 62 | Radio and music | four stations of our own music, on the air whether you listen or not, a dial on one key, hosts who tell what you have been up to; heard from the car beside you, dull under water (4.8, `tests/parts/radio.gd`) | 2 | done |
 
 **Total today: 40 of 186** (62 rows × 3). Zero in 32 rows, one in 21, two in 8, three in 1.
 
@@ -447,10 +447,11 @@ Loop test: three stars downtown, a roadblock run, a car swap in an alley, clear.
 - 4.6 `feat(vehicles): the workshop`: engine, brakes and armour as parts in data.
 - 4.7 ◆ `feat(vehicles): yours`: buy one (a dealer app), keep it in a garage, and buy
   it back from the impound after a bust.
-- 4.8 `feat(audio): radio`: stations as content folders, a dial, news lines that
-  follow what you did; volume per kind of sound.
-- 4.9 `feat(camera): more ways to look`: first person on foot and at the wheel, a
-  cinematic camera, a look behind.
+- 4.8 ✅ `feat(audio): radio`: four stations, a dial, hosts whose lines follow what you
+  did. The music is made by `tools/make_radio.py`, eight pieces of 72 to 84 s, and is
+  fetched after the start on the web (5 MB that the first download does not have).
+- 4.9 ✅ `feat(camera): more ways to look`: first person on foot and at the wheel, a
+  cinematic camera, a look behind. The inside of a car is measured from its shell.
 - 4.10 `feat(vehicles): work trucks`: a tow truck with a hook; trailers.
 
 Loop test: steal a sports car, slide it round a wet corner on the handbrake, respray
@@ -509,10 +510,10 @@ who gets out to argue.
 
 ### M7 · Up, down and under
 
-- 7.1 `feat(people): climbing`: vault, climb a ledge, ladders (the pier ladders R4
-  left open).
-- 7.2 `feat(people): stealth`: noise, sight, a takedown from behind.
-- 7.3 `feat(world): under the surface`: diving, breath, and things on the sea floor
+- 7.1 ✅ `feat(people): climbing`: vault, climb a ledge, hang, ladders (the pier has one).
+  Found by rays against the shapes there are, so whatever is built can be climbed.
+- 7.2 ✅ `feat(people): stealth`: noise, sight, a takedown from behind.
+- 7.3 ✅ `feat(world): under the surface`: diving, breath, and things on the sea floor
   worth going down for.
 - 7.4 `feat(vehicles): more boats`: classes, a jet ski, a submarine.
 - 7.5 `feat(world): a railway`: track laid by the road network's rules, stations in
@@ -533,9 +534,9 @@ Loop test: take off, fly under a bridge, jump, land by parachute on the pier.
 
 ### M9 · Things to be good at
 
-- 9.1 `feat(people): skills that grow by doing`: stamina by distance, strength by
+- 9.1 ✅ `feat(people): skills that grow by doing`: stamina by distance, strength by
   blows landed, driving, flying, shooting, breath.
-- 9.2 `feat(people): a special ability`: time slowed for a few seconds, on foot or at
+- 9.2 ✅ `feat(people): a special ability`: time slowed for a few seconds, on foot or at
   the wheel, refilled by playing well.
 - 9.3 `feat(missions): races`: street, off-road, sea and air, as objectives.
 - 9.4 `feat(missions): shooting range`: medals per weapon class.

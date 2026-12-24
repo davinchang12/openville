@@ -92,6 +92,7 @@ func _fit(car: Node3D) -> void:
 	var half: float = shell["half"]
 	var top_half: float = shell["top_half"]
 	_inside = Node3D.new()
+	_inside.name = "Cockpit"
 	car.add_child(_inside)
 	# The dashboard comes back from the foot of the windscreen to an arm's length.
 	var dash_end := eye.z - 0.5

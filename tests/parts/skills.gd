@@ -22,6 +22,22 @@ func run(t: Node) -> void:
 	skills.restore(kept)
 	t.check(gone == 0.0 and skills.share(&"breath") > 0.8 and player.run_cost < 0.7, "it is in the save, and an old one without it still loads")
 
+	var car: Node3D = main.spawn_vehicle("base.hatchback", player.global_position + Vector3(0, 0.1, 8), 0.0, "test:car")
+	skills.practise(&"driving", 300.0)
+	player.enter_vehicle(car)
+	await t.frames(5)
+	var held: float = car.skill
+	player.exit_vehicle()
+	await t.frames(40)
+	t.check(held > 1.05 and car.skill == 1.0, "a practised driver gets more out of the tyres (%.2f), and only while driving" % held)
+	car.queue_free()
+	player.velocity = Vector3(0, 0, -8)
+	var heavy: float = main.systems["stealth"].carries()
+	skills.practise(&"stealth", 300.0)
+	player.velocity = Vector3(0, 0, -8)
+	t.check(heavy > 10.0 and main.systems["stealth"].carries() < heavy * 0.75, "and practised feet are softer (%.0f m, then %.0f)" % [heavy, main.systems["stealth"].carries()])
+	player.velocity = Vector3.ZERO
+
 	skills.focus = 0.0
 	t.check(not skills.can_focus(), "with nothing earned the world does not slow down")
 	player.done_well.emit(0.5)
