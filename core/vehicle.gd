@@ -30,6 +30,8 @@ var key := ""
 ## key's, unless it was given one before `setup`.
 var paint := ""
 var driver: Node = null
+## Somebody else is at the wheel, who has their own `_controls` (core/patrol_boat.gd).
+var crewed := false
 var speed := 0.0
 var _engine: AudioStreamPlayer3D
 ## The visual model leans with the ground (pitch and roll); the body stays upright so
@@ -569,7 +571,7 @@ func _step(delta: float) -> void:
 		max_speed *= lerpf(1.0, WADE_CRAWL, wade)
 	if wrecked or sunk:
 		_tow_wreck(delta)
-	elif driver:
+	elif driver or crewed:
 		var hands := _controls()
 		throttle = hands.x
 		turn = hands.y

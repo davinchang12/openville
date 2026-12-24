@@ -103,7 +103,7 @@ func _step(delta: float) -> void:
 	_bar.on = chasing and not wrecked
 	if _siren.playing != _bar.on:
 		_siren.playing = _bar.on
-	driver = null if wrecked else self  # (someone is at the wheel: see Vehicle._step)
+	crewed = not wrecked
 	super(delta)
 	if chasing:
 		_hold(delta)

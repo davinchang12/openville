@@ -23,6 +23,7 @@ const CityBuilder := preload("res://core/city_builder.gd")
 const Injury := preload("res://core/injury.gd")
 const Crimes := preload("res://core/crimes.gd")
 const PierBuilder := preload("res://core/pier_builder.gd")
+const Armour := preload("res://core/armour.gd")
 
 ## What each role is. "may": for each thing someone of that role can be doing, what
 ## they may go on to from it (see `go`). Whatever asks for something else is refused:
@@ -49,6 +50,31 @@ const ROLES := {
 		"may": {
 			"walk": ["chase", "down", "thrown"],
 			"chase": ["walk", "down", "thrown"],
+			"down": ["walk"],
+			"thrown": ["walk", "down"],
+		},
+	},
+	# The tactical team, out of a van at four stars: officers who take more to put down.
+	&"tactical": {
+		"health": 240.0,
+		"groups": ["police"],
+		"armoured": true,
+		"look": {"lane": 1.8, "speed": 1.3, "shirt": "dark", "pants": "dark", "cap": "dark"},
+		"may": {
+			"walk": ["chase", "down", "thrown"],
+			"chase": ["walk", "down", "thrown"],
+			"down": ["walk"],
+			"thrown": ["walk", "down"],
+		},
+	},
+	# Who watches a gate (core/zones.gd): they stand there, and tell you to turn back.
+	&"guard": {
+		"health": 150.0,
+		"look": {"shirt": "wall_olive", "pants": "dark", "cap": "wall_olive"},
+		"may": {
+			"walk": ["stand", "fight", "down", "thrown"],
+			"stand": ["walk", "fight", "down", "thrown"],
+			"fight": ["walk", "fight", "down", "thrown"],
 			"down": ["walk"],
 			"thrown": ["walk", "down"],
 		},
@@ -232,6 +258,8 @@ func setup(p_role: StringName, cfg: Dictionary, p_block: Vector2i, start_index: 
 	_body.configure(shirt, theirs.get("pants", "denim" if hash(shirt + skin) % 2 == 0 else "dark"), skin, theirs.get("hijab", false))
 	_body.cap = theirs.get("cap", "")
 	add_child(_body)
+	if kind.get("armoured", false):
+		_body.ready.connect(Armour.wear.bind(_body), CONNECT_ONE_SHOT)
 
 
 func _ready() -> void:

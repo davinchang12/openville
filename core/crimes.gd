@@ -23,6 +23,9 @@ const TABLE := {
 	"damage": {"heat": 0.6, "reported": 20.0, "heard": 0.0, "words": "damage"},
 	"speeding": {"heat": 0.6, "reported": 0.0, "heard": 0.0, "words": "driving"},
 	"stolen_car": {"heat": 1.0, "reported": 0.0, "heard": 0.0, "words": "stolen_car"},
+	# Where you may not be (core/zones.gd): a yard, and a base.
+	"trespass": {"heat": 3.0, "reported": 0.0, "heard": 0.0, "words": "trespass"},
+	"trespass_base": {"heat": 6.0, "reported": 0.0, "heard": 0.0, "words": "trespass_base"},
 	"red_light": {"heat": 0.6, "reported": 0.0, "heard": 0.0, "words": "driving"},
 }
 ## Driving into a car, a bin or a sign this fast (m/s) is damage; slower, it is a bump.

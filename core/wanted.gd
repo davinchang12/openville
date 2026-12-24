@@ -25,6 +25,7 @@ signal backup_called
 
 const Crimes := preload("res://core/crimes.gd")
 const Description := preload("res://core/description.gd")
+const Around := preload("res://core/around.gd")
 
 ## Heat needed for each star.
 const STAR_HEAT := [1.0, 3.0, 6.0, 10.0, 15.0]
@@ -474,8 +475,7 @@ func _watch_for_stolen() -> void:
 ## How fast you may drive there before an officer minds (m/s): in the streets, or out on
 ## the roads between towns.
 func speed_limit(at: Vector3) -> float:
-	var gen: RefCounted = world.get("world_gen")
-	var in_town: bool = gen == null or gen.city_rect.has_point(Vector2(at.x, at.z))
+	var in_town := Around.in_city(world, at)
 	var place: Dictionary = world.region if in_town else world.region.get("world", {})
 	return float(place.get("traffic", {}).get("speed", [7, 11])[1]) * OVER_TRAFFIC
 
