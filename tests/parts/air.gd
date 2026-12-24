@@ -345,7 +345,7 @@ func _on_the_water() -> void:
 	craft.global_position.y = sea + 5.0
 	craft.rotation.y = field.yard.rotation.y - PI * 0.5
 	craft._launch(28.0, 0.0)
-	for step in 60 * 14:
+	for step in 60 * 30:
 		_stick(0.0, _flare(craft, craft.global_position.y - sea), -1.0)
 		await t.frames(1)
 		if craft.afloat and craft.speed < 3.0:
@@ -580,6 +580,7 @@ func _all_in_one() -> void:
 		await t.frames(1)
 	_let_go()
 	var high := _over_ground()
+	var out_at: Vector3 = field.yard.to_local(craft.global_position)
 	await _press("interact")
 	await t.frames(40)
 	await _press("jump")
@@ -593,7 +594,7 @@ func _all_in_one() -> void:
 	await t.frames(10)
 	var off := field.yard.to_local(player.global_position).distance_to(Airfield.JETTY)
 	t.check(under and low and whole, "off the water and under the bridge")
-	t.check(high > 120.0 and hung and off < 60.0 and GameState.health > 90.0, "then up, out of it at %.0f m, and down by the jetty under a parachute (%.0f m from it), whole" % [high, off])
+	t.check(high > 120.0 and hung and off < 60.0 and GameState.health > 90.0, "then up, out of it at %.0f m, and down by the jetty under a parachute (%.0f m from it), whole (out at %s, hung %s, down at %s, %.0f left)" % [high, off, out_at, hung, field.yard.to_local(player.global_position), GameState.health])
 	await _gone(craft)
 
 

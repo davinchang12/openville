@@ -47,8 +47,9 @@ const MOST_G := 3.4
 const BEST_AT := 1.45
 ## Hands off, the wings are never asked for more than this of what they have.
 const EASY := 0.7
-## Slower than this many stalling speeds the stick all the way back stalls it.
-const CAREFUL := 0.98
+## Slower than this many stalling speeds the stick all the way back stalls it, unless it is
+## just over the ground: held back too soon on the runway it only climbs badly.
+const CAREFUL := 1.02
 const MOST_BANK := deg_to_rad(62.0)
 const ROTATES := deg_to_rad(11.0)
 const SIDE := 0.9        # 1/s: how the hull stops it going sideways
@@ -439,7 +440,7 @@ func _steer(asked: Vector3, share: float, pace: float, slip: float, gust: float,
 	elif asked.y < 0.0:
 		wants = lerpf(wants, maxf(-1.2 / steep, -0.5), -asked.y)
 	var to := _angle_for(wants)
-	if asked.y > 0.5 and share < CAREFUL:
+	if asked.y > 0.5 and share < CAREFUL and over == INF:
 		to = CRITICAL + 0.14
 	var bends := (load_factor - up.y) * GRAVITY / pace
 	var pitches := clampf((to - angle) * 4.0, -1.2, 1.2) * holds + (clampf(bends, -1.5, 1.5) - maxf(angle, 0.0) * 1.8 * (1.0 - holds) - gone * 0.25) * blows

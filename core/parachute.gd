@@ -254,7 +254,7 @@ func _hang(who: CharacterBody3D, delta: float) -> void:
 	var turned := _turning / TURNS_CANOPY
 	var down := goes.y + TURN_SINKS * turned * turned
 	if not stalled:
-		down -= maxf(0.0, along - goes.x) * LIFTS
+		down = maxf(0.0, down - maxf(0.0, along - goes.x) * LIFTS)  # (it holds you up, never lifts you)
 	# (Filling, it takes hold little by little: nobody is stopped dead.)
 	sink = lerpf(sink, down, minf(1.0, 4.0 * _filled * _filled * delta))
 	if _filled < 1.0:
