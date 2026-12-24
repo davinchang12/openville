@@ -352,7 +352,7 @@ static func _goods(m: RoomMesh, of: String, wide: float, at: Vector3, high: floa
 				broad = dice.randf_range(0.1, 0.2)
 				var tall := dice.randf_range(0.16, high * 0.72)
 				m.ware(Vector3(broad, tall, 0.17), at + Vector3(x + broad * 0.5, tall * 0.5, 0), color)
-				m.ware(Vector3(broad * 0.7, tall * 0.3, 0.174), at + Vector3(x + broad * 0.5, tall * 0.62, 0), WHITE)
+				m.picture(Vector2(broad * 0.7, tall * 0.3), at + Vector3(x + broad * 0.5, tall * 0.62, -0.087), WHITE, RoomMesh.PLAIN)
 		x += broad + gap
 
 

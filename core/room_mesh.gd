@@ -16,6 +16,8 @@ const LOOKS := {"plain": PLAIN, "wood": WOOD, "tiles": TILES, "checks": CHECKS, 
 ## what is round and no bigger than the second is a flat card with its front to you (m).
 const TRIFLE := 0.1
 const TRINKET := Vector2(0.2, 0.4)
+## What is narrower than this stands too close to the next for its side to show (m).
+const SLIM := 0.07
 ## Softer than this a box's edges are rounded, smaller than this nobody sees it (m).
 const SMALL := 0.09
 
@@ -102,13 +104,24 @@ func hard(size: Vector3, at: Vector3, color: Color, look := PLAIN, turn := Vecto
 		put(StreetKit.unit("box"), _placed(at, turn) * Transform3D(Basis.from_scale(size), Vector3.ZERO), color, look, glow)
 
 
-## One of many on a shelf, its front to -Z: a plain box, of which one sees no more than that
-## from afar.
+## One of many on a shelf, its front to -Z: a plain box, of which one sees no more from afar
+## than what shows from the door.
 func ware(size: Vector3, at: Vector3, color: Color, look := PLAIN) -> void:
 	if plain:
-		picture(Vector2(size.x, size.y), at - Vector3(0, 0, size.z * 0.5), color, look)
+		_card(size, at, color, look)
 	else:
 		hard(size, at, color, look)
+
+
+## The front of a box, and if that looks along the street (on a shelf down the middle of a
+## shop) the side to the door as well: the front alone is edge on to who looks in, and the
+## shelf seems bare.
+func _card(size: Vector3, at: Vector3, color: Color, look: int, glow := 0.0) -> void:
+	picture(Vector2(size.x, size.y), at - Vector3(0, 0, size.z * 0.5), color, look, glow)
+	var to_door := (_at[-1].basis.inverse() * Vector3.FORWARD).normalized()
+	if size.x > SLIM and absf(to_door.x) > 0.7:
+		var side := signf(to_door.x)
+		picture(Vector2(size.z, size.y), at + Vector3(size.x * 0.5 * side, 0, 0), color, look, glow, Vector3(0, -90.0 * side, 0))
 
 
 ## Round and upright: wide, tall, wide.
@@ -156,7 +169,7 @@ func _as_cards(outline: Array, at: Vector3, color: Color, look: int, glow: float
 			neck = one[0]
 	if top - neck < 0.03:
 		neck = top
-	picture(Vector2(half * 2.0, neck - low), at + Vector3(0, (low + neck) * 0.5, -half), color, look, glow)
+	_card(Vector3(half * 2.0, neck - low, half * 2.0), at + Vector3(0, (low + neck) * 0.5, 0), color, look, glow)
 	if neck < top:
 		picture(Vector2(float(outline[-1][1]) * 2.0, top - neck), at + Vector3(0, (neck + top) * 0.5, -half), color, look, glow)
 	return true
