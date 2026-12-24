@@ -225,7 +225,7 @@ static func grade(p_world: Node, taken: Dictionary, one: Animal) -> float:
 	# (How much of the picture's height it would fill lying along it.)
 	var long := maxf(one.body.shape.length, one.body.shape.height) * one.size
 	var share := long / (2.0 * up)
-	var size_of := smoothstep(0.02, 0.42, share) * (1.0 - 0.4 * smoothstep(1.2, 2.0, share))
+	var size_of := smoothstep(0.0, 0.3, share) * (1.0 - 0.4 * smoothstep(1.2, 2.0, share))
 	var aside := maxf(absf(seen.x) / (up * float(taken["aspect"])), absf(seen.y) / up)
 	var faces := (-one.global_basis.z).dot((from.origin - at).normalized())
 	return size_of * lerpf(1.0, 0.65, aside) * lerpf(0.5, 1.0, smoothstep(-0.8, 0.35, faces)) * float(DOING.get(one.what_it_does(), 0.8))

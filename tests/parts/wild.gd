@@ -151,6 +151,7 @@ func _put_you(at: Vector3) -> void:
 func _herd(id: String, at: Vector3, count := 1) -> Array:
 	for one in _wild.animals.duplicate():
 		_wild.take_in(one)
+	_wild.noises.clear()  # (what the last ones heard is no business of theirs)
 	var out: Array = _wild.bring(id, Vector3(at.x, _wild.ground(at.x, at.z), at.z), count)
 	for one: Node3D in out:
 		one.kept = true
@@ -291,7 +292,7 @@ func _by_car() -> void:
 	_main.traffic.process_mode = Node.PROCESS_MODE_DISABLED
 	await _t.frames(3)
 	var lane := 0
-	while lanes.kinds[lane] != load("res://core/lanes.gd").STREET or lanes.lengths[lane] < 60.0:
+	while lanes.kinds[lane] != load("res://core/lanes.gd").STREET or lanes.lengths[lane] < 40.0:
 		lane += 1
 	await _put_you(lanes.point_at(lane, 30.0) + Vector3(40, 0, 40))
 	var at: Vector3 = lanes.point_at(lane, 6.0)
@@ -299,7 +300,7 @@ func _by_car() -> void:
 	car.setup(_main.traffic, "base.hatchback", Content.vehicles["base.hatchback"], lane, lanes.next_point(lane, at), at, 9.0)
 	car.runs_reds = true
 	_main.add_child(car)
-	var deer: Node3D = _herd("base.deer", lanes.point_at(lane, 34.0))[0]
+	var deer: Node3D = _herd("base.deer", lanes.point_at(lane, lanes.lengths[lane] - 6.0))[0]
 	deer.set_process(false)
 	_wild.process_mode = Node.PROCESS_MODE_DISABLED  # (it stays there, whatever comes)
 	deer._on_road = _wild.on_road(deer.global_position)

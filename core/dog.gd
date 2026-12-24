@@ -20,7 +20,12 @@ const LEAD_SEEN := 25.0
 static var _lead_mesh: Mesh
 
 ## Whose it is, or null.
-var owner_of: Node3D
+var owner_of: Node3D:
+	set(whose):
+		owner_of = whose
+		_owned = whose != null
+## (An owner who is gone is equal to null, and so to never having had one.)
+var _owned := false
 ## Where it is going when it is nobody's just now (INF: it stays), and how fast (m/s).
 var goal := Vector3.INF
 var pace := 4.5
@@ -42,7 +47,7 @@ func setup(coat: int, whose: Node3D = null) -> void:
 
 
 func _process(delta: float) -> void:
-	if owner_of != null and not is_instance_valid(owner_of):
+	if _owned and not is_instance_valid(owner_of):
 		queue_free()
 		return
 	_lead.visible = false
