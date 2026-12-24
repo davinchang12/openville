@@ -92,7 +92,7 @@
 			"if": "pell=unforgiven",
 			"checkpoint": true,
 			"task": {"en": "She's shut. But the harbour lights are off. Change over to Jun, at the pier.", "id": "Katupnya ketutup. Tapi lampu pelabuhan mati. Ganti jadi Jun, di dermaga."},
-			"say": [{"bram": {"en": "That's got it! Now where's the land? Some swine's turned the pier off.", "id": "Beres! Sekarang daratannya mana? Ada babi yang matiin lampu dermaga."}}]
+			"say": [{"bram": {"en": "That's got it! Now where's the land? Some swine's turned the pier off.", "id": "Beres! Sekarang daratannya mana? Ada orang kurang ajar yang matiin lampu dermaga."}}]
 		},
 		{
 			"do": "change",
@@ -101,7 +101,7 @@
 			"if": "pell=forgiven",
 			"checkpoint": true,
 			"task": {"en": "She's shut. But the harbour lights are off. Change over to Jun, at the pier.", "id": "Katupnya ketutup. Tapi lampu pelabuhan mati. Ganti jadi Jun, di dermaga."},
-			"say": [{"bram": {"en": "That's got it! Now where's the land? Some swine's turned the pier off.", "id": "Beres! Sekarang daratannya mana? Ada babi yang matiin lampu dermaga."}}]
+			"say": [{"bram": {"en": "That's got it! Now where's the land? Some swine's turned the pier off.", "id": "Beres! Sekarang daratannya mana? Ada orang kurang ajar yang matiin lampu dermaga."}}]
 		},
 		{
 			"do": "knock_out",
