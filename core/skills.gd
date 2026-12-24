@@ -199,10 +199,12 @@ func _process(delta: float) -> void:
 ## Somebody else's seconds from here on, the last one's put out at once.
 func take_up(p_ability: StringName) -> void:
 	slowed = false
-	_slow = 0.0
-	Engine.time_scale = 1.0
-	AudioServer.playback_speed_scale = 1.0
-	_world.day_night.environment.adjustment_saturation = 1.12
+	if _slow > 0.0:
+		_slow = 0.0
+		if ability != &"steel":
+			Engine.time_scale = 1.0
+			AudioServer.playback_speed_scale = 1.0
+		_world.day_night.environment.adjustment_saturation = 1.12
 	ability = p_ability
 
 
