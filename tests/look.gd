@@ -571,6 +571,8 @@ func _chase() -> void:
 		var cop: Node3D = world.spawn_cop_at(here * Vector3(2.0 + i * 0.3, 0, -3.4 + i * 1.5), &"tactical")
 		cop.set_process(false)
 		cop.rotation.y = van.rotation.y - 0.9
+		for step in (20 if i % 2 == 0 else 0):
+			cop.gun.point(0.05, here * Vector3(9.0, 1.2, -9.0))
 	await _shot("chase_team", here * Vector3(6.2, 1.9, -6.0), here * Vector3(1.2, 1.1, -0.4), 55)
 	await _shot("chase_team_close", here * Vector3(4.4, 1.6, -4.2), here * Vector3(2.2, 1.35, -2.6), 40)
 	# A helicopter over it, by day; then over a street at night, its light on somebody.
