@@ -327,7 +327,7 @@ func _jumps() -> void:
 		await _off_it(at, 30.0)
 		var how: Array = came.get(id, [0.0, false])
 		good += int(how[1])
-		print("        %s: %.1f m of %.0f, %s; the ground %s" % [id, how[0], one["needs"], "good" if how[1] else "not", " ".join(rise)])
+		print("        %s: %.1f m of %.0f, %s; the ground %s" % [id, how[0], one["needs"], "good" if how[1] else "not", " ".join(rise)] + ("" if how[1] else "; " + _last))
 	_t.check(jumps.all().size() >= 10 and good == jumps.all().size(), "every ramp can be jumped as it asks, in a fast car (%d of %d)" % [good, jumps.all().size()])
 	var first := String(jumps.all()[0]["id"])
 	came.clear()
@@ -341,6 +341,9 @@ func _jumps() -> void:
 	var gone: bool = jumps.done.is_empty()
 	jumps.restore(kept)
 	_t.check(gone and jumps.done.size() == good and jumps.all_paid, "and they are in the save")
+
+
+var _last := ""  # where the car of `_off_it` last had its wheels down
 
 
 ## A run at a ramp, from 30 m before it and already going so fast (m/s).
@@ -361,8 +364,11 @@ func _off_it(at: Transform3D, speed: float) -> void:
 	var ended := [false]
 	var over := func(_id: String, _metres: float, _good: bool) -> void: ended[0] = true
 	jumps.flown.connect(over)
+	_last = "never got there"
 	for k in 60 * 9:
 		var here: Vector3 = at.affine_inverse() * car.global_position
+		if ended[0] == false and car.on_ground:
+			_last = "last on the ground %.0f m on, %.1f aside, %.1f up, at %.0f m/s" % [-here.z, here.x, here.y, car.speed]
 		if here.z > -14.0:
 			if speed > 20.0:
 				car.speed = maxf(car.speed, speed)
