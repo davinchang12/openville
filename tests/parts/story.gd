@@ -18,9 +18,28 @@ func run(t: Node) -> void:
 			await _play_every_way(def)
 			played += 1
 	t.check(played > 5 and here.size() > 20, "%d were played in the first streets and %d here" % [here.size(), played])
+	await _one_plane_to_a_hangar()
 	_from_the_first_to_the_last()
 	_what_is_said_of_it()
 	await _heard_in_the_street()
+
+
+## Saved in the middle of the job at the airfield and loaded: the plane that is parked there
+## anyway is the one the job means, and there are not two in one place.
+func _one_plane_to_a_hangar() -> void:
+	_missions.restore({"facts": {"way_in": "sky", "opener": "bayport.teo"}})
+	_missions.start("bayport.excess_baggage")
+	_missions.run.come_to({"enter": ["nightjar"]})
+	_missions.run._keep()
+	_main.apply(JSON.parse_string(JSON.stringify(_main.build_save_data())))
+	await _t.frames(60)
+	var plane: Node3D = _missions.run.car("nightjar") if _missions.run else null
+	var there: Array = _main.dynamic_root.get_children().filter(func(one: Node) -> bool:
+		return plane and one.get("vehicle_id") == "base.nightjar" and one.global_position.distance_to(plane.global_position) < 12.0)
+	_t.check(there.size() == 1 and plane.health > 99.0, "loaded in the middle of that job, one plane stands in the hangar, and whole (%d, %.0f)" % [there.size(), plane.health if plane else -1.0])
+	_missions.leave()
+	_missions.restore({})
+	await _moment()
 
 
 ## However it is chosen, the story gets to its end, the two of them take turns, and what was

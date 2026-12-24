@@ -355,9 +355,12 @@ func _bring_car(name_: String, was := {}) -> void:
 		return
 	if world.terrain:
 		world.terrain.build_near_now(at.origin)
-	var there := _standing_there(id, at.origin) if was.is_empty() else null
+	# (A game that is loaded has parked it there too, before the mission brings back its own.)
+	var there := _standing_there(id, at.origin)
 	if there:
 		adopt(name_, there)
+		if not was.is_empty():
+			there.set_condition(maxf(float(was.get("health", 100.0)), 20.0))
 		return
 	var one: Node3D = world.spawn_vehicle(id, at.origin + Vector3.UP * 0.25, at.basis.get_euler().y, "mission:" + name_, String(was.get("paint", part.get("paint", ""))))
 	one.set_condition(maxf(float(was.get("health", part.get("health", 100.0))), 20.0))

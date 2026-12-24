@@ -319,6 +319,8 @@ func _save_and_load(at: int) -> String:
 	var before := [run._cast.size(), run._cars.size(), run._taken.size(), run._opened.size(), run.facts.size()]
 	var where: Vector3 = run.you()
 	var kept: Dictionary = JSON.parse_string(JSON.stringify(_missions.save()))
+	if _main.player.vehicle:
+		_main.player.exit_vehicle()  # (as main.gd `apply` does: what you sat in is not left behind)
 	_missions.restore(kept)
 	run = _missions.run
 	if run == null:
