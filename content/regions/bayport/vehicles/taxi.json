@@ -7,7 +7,6 @@
 	"steering": 1.6,
 	"mass": 1600,
 	"gears": [0.2, 0.37, 0.57, 0.79, 1.0],
-	"shift_seconds": 0.24,
 	"handling": {"weight_front": 0.6, "grip_front": 1.35, "grip_rear": 1.45, "drive_rear": 0, "peak_slip": 8, "slide_grip": 0.7, "handbrake_grip": 0.25, "turn_in": 14, "soft": 1.2},
 	"seats": 4,
 	"rider_visible": false,

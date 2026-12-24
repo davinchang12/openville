@@ -19,6 +19,7 @@ static func drop(from: Node3D, mesh: ArrayMesh, at: Transform3D, velocity: Vecto
 	panel.mass = 8.0
 	panel.collision_layer = 16
 	panel.collision_mask = 1
+	panel.add_to_group("loose_panel")
 	var drawn := MeshInstance3D.new()
 	drawn.mesh = mesh
 	drawn.material_override = Content.material("white", "carpaint")

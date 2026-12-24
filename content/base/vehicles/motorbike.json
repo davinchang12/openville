@@ -7,7 +7,6 @@
 	"steering": 2.0,
 	"mass": 200,
 	"gears": [0.24, 0.38, 0.53, 0.68, 0.84, 1.0],
-	"shift_seconds": 0.09,
 	"two_wheels": {"lean": 48, "wheelie": 1.0},
 	"handling": {"weight_front": 0.46, "grip_front": 1.5, "grip_rear": 1.75, "drive_rear": 1, "peak_slip": 8, "slide_grip": 0.7, "handbrake_grip": 0.3, "turn_in": 22},
 	"seats": 1,

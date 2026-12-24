@@ -33,6 +33,8 @@ const WAITS := 4.0
 const WAITS_CRAWLING := 1.5
 const CRAWLS := 0.6
 const WAITS_TRAFFIC := 6.0
+## Out of patience with someone on foot in the way: on at this (m/s), so they step aside.
+const EASES_THROUGH := 3.0
 ## Going round leaves this much between the sides (m), and needs this much free road past
 ## the one gone round (m).
 const PASSES_BY := 0.55
@@ -71,6 +73,10 @@ var waited := 0.0
 var at_red := false
 var fright := 0.0
 var rage := 0.0
+## Someone at the roadside waving for a taxi (core/taxi_ride.gd), and told to stand where
+## it is, whatever the lights say.
+var called_by: Node3D
+var holds := false
 var _room_for := 0.0  # seconds it still makes room for a siren
 var _siren_near := false
 var _car: Node3D
@@ -209,19 +215,38 @@ func drive(wish: float, red: bool, delta: float) -> float:
 		look()
 	else:
 		gap -= (_car.speed - pace) * delta
-	if not is_instance_valid(who):
+	if not is_instance_valid(who) or not who.is_inside_tree():
 		who = null
 		gap = INF
 	_listen(delta)
 	var out := wish
-	if _car._impatient <= 0.0 and who:
+	if who and _car._impatient <= 0.0:
 		out = minf(out, _behind(gap, pace))
+	elif who and not who.has_method("moving"):
+		out = minf(out, EASES_THROUGH)
 	out = _go_round(out, wish, delta)
+	if holds:
+		return 0.0
+	if is_instance_valid(called_by):
+		out = minf(out, _to_the_kerb())
 	if _room_for > 0.0:
 		_room_for -= delta
 		out = minf(out, 0.0 if _siren_near else 3.0)
 	_wait(out, delta)
 	return out
+
+
+## Over to the kerb beside whoever waved, and there it stands.
+func _to_the_kerb() -> float:
+	_face_ahead()
+	var off := called_by.global_position - _at
+	var along := off.x * _fx + off.z * _fz
+	var far := Vector2(off.x, off.z).length()
+	if passing == null and not _car._turning.is_empty() and not _car._turning[0]:
+		aside = MAKES_ROOM * _car.lanes._side
+	if along > 0.0:
+		return _behind(along + STANDS_OFF, 0.0)
+	return 0.0 if far < 14.0 else INF
 
 
 ## The speed that keeps the right distance to someone `free` metres ahead going `their` way.
@@ -289,7 +314,7 @@ func _unseen() -> bool:
 ## Decides to go round whoever is ahead, and drives it. Returns how fast.
 func _go_round(out: float, wish: float, delta: float) -> float:
 	if passing == null:
-		if _room_for <= 0.0:
+		if _room_for <= 0.0 and called_by == null:
 			aside = 0.0
 		if who and _car._impatient <= 0.0 and _fed_up(wish) and _start_round():
 			_passed_for = 0.0

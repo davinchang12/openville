@@ -95,6 +95,10 @@ var _siren: AudioStreamPlayer3D
 var _flashers: Array[MeshInstance3D] = []
 var _flash_time := 0.0
 var _ran_reds_before := false
+## Told where to drive (Vector3.INF: anywhere, as traffic does), and what to do with
+## someone who goes for its door, when it is a taxi that stopped for them.
+var sent_to := Vector3.INF
+var takes_aboard := Callable()
 ## Where it was put on the streets: where it drives back to from out of town.
 var _home := Vector3.ZERO
 ## Seconds until it next looks at the way to where it is heading, and how often it does.
@@ -275,9 +279,29 @@ func can_interact(_player: Node) -> bool:
 	return not locked or absf(speed) < STANDING
 
 
-## Going for the car: at its door (see player.gd `get_in`).
+## Going for the car: at its door (see player.gd `get_in`), or into the back of a taxi that
+## stopped for you.
 func interact(player: Node) -> void:
-	player.get_in(self)
+	if takes_aboard.is_valid():
+		takes_aboard.call()
+	else:
+		player.get_in(self)
+
+
+## Put down further along the way, by the point of a lane nearest `near`.
+func put_on_lane(lane: int, near: Vector3) -> void:
+	global_position = lanes.point_at(lane, lanes.along(lane, near))
+	_aside = 0.0
+	_out = Vector3.ZERO
+	speed = 0.0
+	_waypoints.clear()
+	_turning.clear()
+	_lane_of.clear()
+	_lane = lane
+	_index = mini(lanes.next_point(lane, global_position), lanes.lines[lane].size() - 1)
+	look_at_direction(lanes.lines[lane][_index] - global_position)
+	_plan_lane()
+	_now_on(lane)
 
 
 ## Where you stand to get in, facing the car: beside its driver's door (on the side away
@@ -610,6 +634,8 @@ func _heading_for() -> Vector3:
 	if mind.rage > 0.0:
 		var you := get_tree().get_first_node_in_group("player") as Node3D
 		return you.global_position if you else Vector3.INF
+	if sent_to != Vector3.INF:
+		return sent_to
 	return _home if police and _on_road else Vector3.INF
 
 
@@ -808,9 +834,9 @@ func _drive(delta: float) -> void:
 		_look_at_the_way(delta)
 		if _patrol(delta):
 			return
-	elif mind.rage > 0.0:
+	elif mind.rage > 0.0 or sent_to != Vector3.INF:
 		_look_at_the_way(delta)
-		if _square_up():
+		if mind.rage > 0.0 and _square_up():
 			return
 	if _waypoints.size() < 3:
 		_plan_next()
