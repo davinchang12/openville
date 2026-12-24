@@ -78,7 +78,7 @@ func _apps() -> void:
 		for box: Control in _phone._dock.get_children():
 			if not _phone._glass.get_global_rect().grow(1.0).encloses(box.get_global_rect()):
 				out.append(box.get_child(1).text)
-		_t.check(out.is_empty() and _phone._dock.get_child_count() == 8, "all eight signs are on the glass of a phone of %s %s" % [lying, out])
+		_t.check(out.is_empty() and _phone._dock.get_child_count() == 9, "all nine signs are on the glass of a phone of %s %s" % [lying, out])
 	_phone.size = _phone.STANDING
 
 

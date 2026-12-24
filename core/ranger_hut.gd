@@ -157,7 +157,7 @@ func _build() -> void:
 ## A ranger at the counter: the first, or another when that one is no more.
 func _send_someone() -> void:
 	ranger = PersonScript.new()
-	ranger.setup(&"clerk", world.region.get("city", {}), Vector2i.ZERO, 0, 1, LOOKS_LIKE)
+	ranger.setup(&"guard", world.region.get("city", {}), Vector2i.ZERO, 0, 1, LOOKS_LIKE)
 	add_child(ranger)
 	_stand_there()
 
