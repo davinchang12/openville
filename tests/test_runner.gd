@@ -4990,6 +4990,7 @@ func _run() -> void:
 	player.global_position = sink_end - sink_out * 6.0 + Vector3(0, 0.5, 0)
 	player.velocity = Vector3.ZERO
 	await frames(5)
+	_hush(sink_splash)  # (one that ends while the car falls would hide the new one)
 	sink_sounds = _sounds(sink_splash)
 	var sink_drop: Vector3 = sink_end - sink_side * 6.0 - sink_out * 3.0 + Vector3(0, 1.5, 0)
 	var sink_diver: Node3D = _main.spawn_vehicle("base.hatchback", sink_drop, sink_yaw, "test:sink3")
@@ -6905,6 +6906,13 @@ func _sounds(stream: AudioStream) -> int:
 	return count
 
 
+func _hush(stream: AudioStream) -> void:
+	var scene := get_tree().current_scene if get_tree().current_scene else get_tree().root
+	for node in scene.get_children():
+		if node is AudioStreamPlayer3D and node.stream == stream:
+			node.queue_free()
+
+
 func _count_dynamic_items() -> int:
 	var count := 0
 	for node in get_tree().get_nodes_in_group("world_item"):
@@ -7011,7 +7019,12 @@ func _pull_up(cab: Node3D, waving: Node3D) -> void:
 	var held := _traffic_stands_still(stop)
 	cab.global_transform = Transform3D(Basis(Vector3.UP, PI * 0.5 if absf(stop.x - waving.global_position.x) < 0.01 else 0.0), stop + Vector3(0, 0.8, 0))
 	cab.speed = 0.0
-	await frames(30)
+	for k in 12:
+		await frames(15)
+		if k > 0 and _main.taxi_fares.state != _main.taxi_fares.State.HAILING:
+			break
+	if _main.taxi_fares.state != _main.taxi_fares.State.RIDING:
+		print("  (no fare: they %s at %s, the taxi at %s, %.1f m/s, for a stop at %s)" % [waving.state, waving.global_position, cab.global_position, cab.speed, stop])
 	_traffic_drives_on(held)
 	_main.traffic.set_process(streets_ran)
 
