@@ -41,6 +41,7 @@ func run(t: Node) -> void:
 	await _lost_tourist()
 	await _warned_off()
 	await _with_you()
+	await _cost()
 	GameState.subtitle.disconnect(_hear)
 	Engine.time_scale = 1.0
 
@@ -524,3 +525,44 @@ func _with_you() -> void:
 	corner = _corner()
 	var at_once: bool = await _until(func() -> bool: return corner.mood == "fight", 2.0)
 	_t.check(at_once, "enemies of yours do not bother with a warning")
+
+
+# --- What it costs ---------------------------------------------------------------------------
+
+## Someone busy costs no more than someone walking, and the five systems next to nothing a
+## frame. (Beside each other, in one run: how fast the machine is does not come into it.)
+func _cost() -> void:
+	Engine.time_scale = 1.0
+	_main = await _t.world(true)
+	_player = _main.player
+	await _t.frames(120)
+	var took := {"walk": 0.0, "busy": 0.0}
+	var steps := {"walk": 0, "busy": 0}
+	for one: Node3D in _main.npc_root.get_children():
+		if one.role != &"pedestrian" or not steps.has(one.state) or one.job.has("after"):
+			continue
+		one.visible = true
+		var doing: String = one.state
+		var from := Time.get_ticks_usec()
+		for n in 200:
+			one._check_timer = 1.0  # (awake, wherever the camera is)
+			one._process(1.0 / 600.0)
+		took[doing] += Time.get_ticks_usec() - from
+		steps[doing] += 200
+	var walk: float = took["walk"] / maxi(1, steps["walk"])
+	var busy: float = took["busy"] / maxi(1, steps["busy"])
+	print("STREET_LIFE a step of someone walking %.1f us, of someone busy %.1f us" % [walk, busy])
+	_t.check(steps["busy"] > 0 and busy < walk * 1.5, "someone busy costs about what someone walking does")
+	var all := 0.0
+	for system: String in _t.STREET_LIFE:
+		var worst := 0
+		var sum := 0
+		for n in 1200:
+			var from := Time.get_ticks_usec()
+			_main.systems[system]._process(1.0 / 60.0)
+			var it := Time.get_ticks_usec() - from
+			sum += it
+			worst = maxi(worst, it)
+		all += sum / 1200.0
+		print("STREET_LIFE %s: %.1f us a frame, %d us at worst" % [system, sum / 1200.0, worst])
+	_t.check(all < 60.0 * walk, "all five systems together cost less than %d people walking (%.0f us)" % [60, all])

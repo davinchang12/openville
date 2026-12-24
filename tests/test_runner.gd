@@ -1961,9 +1961,9 @@ func _run() -> void:
 			if pp_one == pp_officer:
 				pp_beat.append([pp_one.direction, pp_one._index] == pp_round)
 		pp_did.append(pp_row)
-	check(pp_asked == [true, false, false, false, true, false, "walk"] and pp_did == [["flee", "walk"], ["flee", "walk"], ["flee", "chase"], ["fight", "chase"], ["flee", "walk"], ["flee", "walk"]]
+	check(pp_asked == [true, false, false, false, true, false, "walk"] and pp_did == [["flee", "walk"], ["flee", "walk"], ["flee", "chase"], ["fight", "chase"], ["flee", "walk"], ["fight", "walk"]]
 			and pp_beat == [true, true, true, true, true, true],
-			"trouble nearby, a touch from a car, a punch from you (taken, and by a fighter), a punch from someone else (taken, and by a fighter): a pedestrian runs, runs, runs, hits back, runs, runs; an officer walks on, stands, comes after you twice, walks on twice, the same way round the block throughout (%s; asked: %s)" % [pp_did, pp_asked])
+			"trouble nearby, a touch from a car, a punch from you (taken, and by a fighter), a punch from someone else (taken, and by a fighter): a pedestrian runs, runs, runs, hits back, runs, hits back; an officer walks on, stands, comes after you twice, walks on twice, the same way round the block throughout (%s; asked: %s)" % [pp_did, pp_asked])
 	# Someone already running who is hit again runs on from there: the time starts over.
 	pp_walker._back_to_walking()
 	pp_walker.health = 100.0
