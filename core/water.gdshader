@@ -6,6 +6,7 @@ render_mode cull_disabled;
 // a fourth in the shallows.
 
 #include "res://core/screen_color.gdshaderinc"
+#include "res://core/mirrored.gdshaderinc"
 
 global uniform float city_wet;
 global uniform float city_night;
@@ -47,7 +48,7 @@ void fragment() {
 		vec3 color = mix(to_light(sand), to_light(shallow), smoothstep(0.0, 1.6, depth));
 		color = mix(color, to_light(deep), smoothstep(1.2, 9.0, depth));
 		float foam = 0.0;
-		if (depth < 0.8) {
+		if (depth < 1.1) {
 			// Out on the coast the water round about is deep; in a swamp or a river it is not.
 			float open = smoothstep(0.17, 0.33, textureLod(depths, on_map, 5.0).r);
 			// A soft white edge where it meets the land, frayed and thinner further out, and now
@@ -55,10 +56,15 @@ void fragment() {
 			float lace = a.x + b.y + a.y * 0.6 - 1.3;  // -0.4 to 0.4
 			float edge = depth + lace * 0.35;
 			float wave = smoothstep(0.55, 1.0, sin(depth * 8.0 + TIME * 0.7 + b.x * 7.0)) * smoothstep(-0.05, 0.3, lace);
-			foam = max(smoothstep(0.3, -0.02, edge) * 0.8, wave * smoothstep(0.8, 0.25, depth) * 0.45) * open;
+			foam = max(smoothstep(0.3, -0.02, edge) * 0.8, wave * smoothstep(1.1, 0.35, depth) * 0.65) * open;
 		}
 		ALBEDO = to_screen(mix(color * 0.8, vec3(0.92, 0.96, 0.95), foam));
 		ROUGHNESS = mix(mix(0.07, 0.2, smoothstep(100.0, 1500.0, away)), 0.8, foam);
 		SPECULAR = 0.5;
+		// The sun's path over the water: sparks where a small wave happens to face it.
+		vec3 way = normalize(world - CAMERA_POSITION_WORLD);
+		vec3 facet = normalize(vec3(-(a.x - 0.5) * 0.9 - (b.x - 0.5) * 0.7, 1.0, -(a.y - 0.5) * 0.9 - (b.y - 0.5) * 0.7));
+		float toward = max(dot(reflect(way, facet), sun_way), 0.0);
+		EMISSION = to_screen(sun_glint * smoothstep(0.985, 0.999, toward) * 0.55 * (1.0 - foam));
 	}
 }
