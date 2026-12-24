@@ -153,12 +153,12 @@ const CLOSED := {"drive": [0.8, 0.8], "ride": [0.85, 0.85], "sit": [0.15, 0.15],
 	"phone": [0.1, 0.5], "film": [0.45, 0.45], "sweep": [0.9, 0.9], "box": [1.0, 1.0], "helm": [0.85, 0.85], "play": [0.8, 0.3], "choke": [0.6, 0.7],
 	"read": [0.4, 0.4], "serve": [0.3, 0.4], "reload_one": [0.5, 0.9], "reload_two": [0.5, 0.9], "reload_rounds": [0.5, 0.9], "climb": [0.8, 0.8], "point": [0.1, 0.3]}
 const FIST := [1.0, 1.0]
-## Riding, the palms lie on the grips (m over the middle of them), the elbows point this way
-## (x: outward), and whose arms are too short for it (m) leans forward, so far at most (steps
-## of LEANS radians).
-const ON_GRIPS := 0.03
-const ELBOWS_OUT := Vector3(1.0, -0.6, 0.15)
-const ARM := 0.575
+## Riding, this is where a closed hand has the grip (m, seen from the forearm, x: to the palm),
+## the elbows point this way (x: outward), and whose arms are too short for it (m) leans
+## forward, so far at most (steps of LEANS radians).
+const IN_FIST := Vector3(0.038, -0.322, -0.012)
+const ELBOWS_OUT := Vector3(0.8, -0.85, 0.1)
+const ARM := 0.56
 const LEANS := 0.05
 const MOST_LEANS := 9
 ## How far the knuckles and the middle joints turn for a fist (radians).
@@ -511,7 +511,7 @@ func _turn_head(delta: float) -> void:
 		var head: Vector3 = _pelvis.global_transform * _pelvis.get_bone_global_pose(Body.HEAD).origin
 		var way := global_basis.orthonormalized().inverse() * (_watched.global_position + Vector3.UP * 1.55 - head)
 		# (Not over the shoulder: whoever is behind them they only hear.)
-		if way.z < 0.0 or absf(way.x) > -way.z:
+		if way.z < absf(way.x):
 			to = Vector2(clampf(atan2(-way.x, -way.z), -TURNS.x, TURNS.x), clampf(atan2(way.y, Vector2(way.x, way.z).length()), -TURNS.y, TURNS.y))
 	else:
 		_watched = null
@@ -654,8 +654,15 @@ func _held() -> Array[Quaternion]:
 	return out
 
 
+## (The palm is put where the grip should be, then moved by as much as the grip is off.)
 func _grip(out: Array[Quaternion], i: int) -> void:
-	Motion.hold_at(out, i, _to_grip(out, i) + Body.SHOULDER, ELBOWS_OUT)
+	var own := Vector3(-1.0 if i == 0 else 1.0, 1.0, 1.0)
+	var way := _to_grip(out, i)
+	var palm := way
+	for again in 3:
+		Motion.hold_at(out, i, palm + Body.SHOULDER, ELBOWS_OUT)
+		var held := out[Body.ARM_L + i] * (_pelvis.get_bone_rest(Body.FORE_L + i).origin + out[Body.FORE_L + i] * (IN_FIST * Vector3(-own.x, 1.0, 1.0)))
+		palm += way - held * own
 
 
 ## From shoulder `i` to its grip, as the chest is turned (x: outward).
@@ -663,7 +670,7 @@ func _to_grip(out: Array[Quaternion], i: int) -> Vector3:
 	var own := Vector3(-1.0 if i == 0 else 1.0, 1.0, 1.0)
 	var hips := Transform3D(Basis.from_scale(Vector3.ONE * _size), Vector3(0.0, LOW["ride"], 0.0))
 	var chest := hips * Transform3D(Basis(out[Body.SPINE]), _pelvis.get_bone_rest(Body.SPINE).origin)
-	return (chest.affine_inverse() * (grips * own + Vector3(0.0, ON_GRIPS, 0.0)) - _pelvis.get_bone_rest(Body.ARM_L + i).origin) * own
+	return (chest.affine_inverse() * (grips * own) - _pelvis.get_bone_rest(Body.ARM_L + i).origin) * own
 
 
 ## At once in the pose they were going into.
