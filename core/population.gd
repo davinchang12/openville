@@ -24,8 +24,9 @@ const LOOK := 0.1
 ## Metres from you: come out no nearer and no further than this, are gone beyond "gone", and
 ## are too small to be seen appearing beyond "seen" (people hide at 90 m of themselves).
 ## "afoot" is how much of "far" and "gone" there is for someone who is not driving: there are
-## so many people, and they are where you are.
-const PEOPLE := {"near": 26.0, "far": 112.0, "gone": 140.0, "seen": 91.0, "afoot": 0.8}
+## so many people, and they are where you are. (Down the street you look along they come out
+## as far off as "far" all the same.)
+const PEOPLE := {"near": 26.0, "far": 112.0, "gone": 140.0, "seen": 91.0, "afoot": 0.84}
 const CARS := {"near": 45.0, "far": 215.0, "gone": 260.0, "seen": 175.0, "afoot": 0.7}
 ## From this fast on (m/s) you are driving.
 const DRIVING := 16.0
@@ -35,6 +36,9 @@ const AT_FIRST := 9.0
 const JUMP := 60.0
 ## The phone's renderer has half the time for a person that the other has.
 const SMALL_DEVICE := 0.55
+## Of the places nobody can see from where you stand, round the corner and behind the houses,
+## this many are good enough: the people there are, are for the streets you look down.
+const HIDDEN := 0.3
 ## How many too many there may be before those nobody can see go in.
 const SPARE := 3
 ## How much of what is near is looked up again after so many metres.
@@ -57,6 +61,7 @@ var _going := Vector3.ZERO  # which way and how fast you have been moving (m/s)
 var _looked_at := Vector3.INF
 var _blocks: Array[Vector2i] = []
 var _lanes := PackedInt32Array()
+var _inner := {}  # block -> the ends of the two diagonals of what is inside its pavement
 var _rounds: Array = []  # of the towns: [{town, kind, points}]
 var _towns: Array = []
 
@@ -218,7 +223,22 @@ func _out_on_a_block(role: StringName, at: Vector3, first: bool) -> bool:
 		var corner := _dice.randi() % 4
 		var way := 1 if _dice.randf() < 0.5 else -1
 		var pos := ring[corner].lerp(ring[posmod(corner + way, 4)], _dice.randf())
-		if not _may_come_out(pos, at, PEOPLE, first):
+		if not first and attempt % 2 == 0:
+			# (Down the street you look along, too far off yet to be made out.)
+			var there := _down_the_street(at)
+			block = _plan.nearest_block(Vector2(there.x, there.z))
+			ring = _plan.ring(block, lane)
+			corner = _nearest_side(ring, there)
+			way = 1
+			if _dice.randf() < 0.5:
+				corner = posmod(corner + 1, 4)
+				way = -1
+			pos = Geometry3D.get_closest_point_to_segment(there, ring[corner], ring[posmod(corner + way, 4)])
+			var off := _flat(pos, at)
+			if off > PEOPLE["far"] or off < PEOPLE["near"] or not _unseen(pos, PEOPLE) or not _in_sight(pos, at):
+				continue
+			district = _district(_plan.district(block))
+		elif not _may_come_out(pos, at, PEOPLE, first) or (first and _dice.randf() > HIDDEN and not _in_sight(pos, at)):
 			continue
 		var look := _look_of(role, district, lane)
 		var one: Node3D = PersonScript.new()
@@ -313,10 +333,47 @@ func _cars(at: Vector3, first: bool) -> bool:
 
 
 func _on_the_road(vehicle: String, at: Vector3, first: bool) -> bool:
-	return world.traffic.spawn_near(vehicle, _lanes, func(pos: Vector3) -> bool: return _may_come_out(pos, at, CARS, first), TRIES_AT_FIRST if first else TRIES) != null
+	return world.traffic.spawn_near(vehicle, _lanes, func(pos: Vector3) -> bool: return _may_come_out(pos, at, CARS, first) and (not first or _dice.randf() < HIDDEN or _in_sight(pos, at)), TRIES_AT_FIRST if first else TRIES) != null
 
 
 # --- Where nobody sees it -------------------------------------------------------------------
+
+## Somewhere straight ahead as you look, about as far off as people are drawn.
+func _down_the_street(at: Vector3) -> Vector3:
+	var camera := get_viewport().get_camera_3d()
+	var ahead := -camera.global_basis.z if camera else Vector3.FORWARD
+	ahead.y = 0.0
+	return at + ahead.normalized().rotated(Vector3.UP, _dice.randf_range(-0.12, 0.12)) * _dice.randf_range(PEOPLE["seen"], PEOPLE["far"])
+
+
+## Which side of a block (from this corner of its ring to the next) a place is nearest to.
+static func _nearest_side(ring: Array[Vector3], at: Vector3) -> int:
+	var best := 0
+	var least := INF
+	for k in 4:
+		var gap := at.distance_to(Geometry3D.get_closest_point_to_segment(at, ring[k], ring[(k + 1) % 4]))
+		if gap < least:
+			least = gap
+			best = k
+	return best
+
+
+## Are there no houses between a place and you, whichever way you look? By the plan, where a
+## line to it goes through what is inside the pavement of a block: a street that is only now
+## put up has nothing solid in it yet for a ray to meet.
+func _in_sight(pos: Vector3, at: Vector3) -> bool:
+	var from := Vector2(at.x, at.z)
+	var to := Vector2(pos.x, pos.z)
+	for block in _blocks:
+		if not _inner.has(block):
+			var ring := _plan.ring(block, _plan.walk + 1.0)
+			_inner[block] = [Vector2(ring[0].x, ring[0].z), Vector2(ring[2].x, ring[2].z), Vector2(ring[1].x, ring[1].z), Vector2(ring[3].x, ring[3].z)]
+		# (Whatever goes through a square crosses one of its diagonals.)
+		var corners: Array = _inner[block]
+		if Geometry2D.segment_intersects_segment(from, to, corners[0], corners[1]) != null or Geometry2D.segment_intersects_segment(from, to, corners[2], corners[3]) != null:
+			return false
+	return true
+
 
 static func _flat(a: Vector3, b: Vector3) -> float:
 	return Vector2(a.x - b.x, a.z - b.z).length()

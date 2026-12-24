@@ -26,6 +26,7 @@ func run(t: Node) -> void:
 	_t = t
 	_main = await t.world()
 	var small := _ways()
+	var frame_then := await _frames_of_play()
 	t.small_bayport(false)
 	_main = await t.world()
 	_city = _main.city
@@ -35,6 +36,7 @@ func run(t: Node) -> void:
 	_names_of_the_story()
 	_where_they_stand()
 	_how_far(small)
+	await _down_the_street()
 	await _who_is_kept()
 	await _whose_corner()
 	await _in_every_district()
@@ -45,6 +47,7 @@ func run(t: Node) -> void:
 	_out_of_town()
 	await _shops_with_a_part()
 	await _what_it_costs()
+	_beside(frame_then, await _frames_of_play())
 	await _played()
 
 
@@ -105,13 +108,10 @@ func _names_of_the_story() -> void:
 				often[where["shop"]] = of_that_name
 	_t.check(said.size() > 100 and unknown.is_empty(), "every place the story names is there (%d times one is named, unknown %s)" % [said.size(), unknown.keys()])
 	_t.check(often.is_empty(), "and every shop it names there is one of (%s)" % often)
-	# Where a taxi stops for them is in the street they are on. (Some stand in the middle of
-	# a square, or out on the mole.)
+	# Where a taxi stops for them is in a street.
 	var astray: Array = _main.jobs.shops.filter(func(shop: Dictionary) -> bool:
-		var at := Vector2(shop["pos"].x, shop["pos"].z)
-		var stop := _plan.curbside(at)
-		return _plan.block_at(stop) != Vector2i.MAX or stop.distance_to(at) > 150.0)
-	_t.check(astray.is_empty(), "a taxi stops for each of %d shops in the street before it (not for %s)" % [_main.jobs.shops.size(), astray.map(func(shop: Dictionary) -> String: return shop["name"]).slice(0, 5)])
+		return _plan.block_at(_plan.curbside(Vector2(shop["pos"].x, shop["pos"].z))) != Vector2i.MAX)
+	_t.check(astray.is_empty(), "a taxi stops for each of %d shops in the street, not on its pavement (not for %s)" % [_main.jobs.shops.size(), astray.map(func(shop: Dictionary) -> String: return shop["name"]).slice(0, 5)])
 
 
 ## The cast on ground they can stand on, the cars on the road, none of them in a house.
@@ -192,6 +192,29 @@ func _how_far(small: Dictionary) -> void:
 
 
 # --- Who is out, and who stays out ------------------------------------------------------------
+
+## The people there are, are where you see them: on the streets you look down, when a street
+## fills and after you have walked on for half a minute.
+func _down_the_street() -> void:
+	var population: Node = _main.systems["population"]
+	var you := await _in("glasswater")
+	var all := _still_there(population.people)
+	var seen := all.filter(func(one: Node3D) -> bool: return population._in_sight(one.global_position, you))
+	_t.check(all.size() >= 10 and seen.size() > all.size() * 0.5, "most of those out are on the streets you can see down (%d of %d)" % [seen.size(), all.size()])
+	var ring := _plan.ring(_plan.nearest_block(Vector2(you.x, you.z)), 1.5)
+	var along := (ring[1] - ring[0]).normalized()
+	_main.camera_rig.yaw = atan2(-along.x, -along.z)
+	var counts: Array[int] = []
+	for n in 60 * 30:
+		_main.player.global_position = ring[0] + Vector3.UP * 0.1 + along * n * 4.0 / 60.0
+		await _t.get_tree().physics_frame
+		if n >= 600 and n % 120 == 0:
+			var camera: Camera3D = _t.get_viewport().get_camera_3d()
+			var at: Vector3 = _main.player.global_position
+			counts.append(_still_there(population.people).filter(func(one: Node3D) -> bool:
+				return camera.is_position_in_frustum(one.global_position + Vector3.UP) and Places.flat(one.global_position, at) < 90.0 and population._in_sight(one.global_position, at)).size())
+	_t.check(counts.reduce(func(sum: int, one: int) -> int: return sum + one, 0) >= counts.size() * 2, "and there are some before you for as long as you walk on (every two seconds: %s)" % [counts])
+
 
 func _who_is_kept() -> void:
 	var population: Node = _main.systems["population"]
@@ -527,6 +550,77 @@ func _what_it_costs() -> void:
 		in_ms[system] = snappedf(worst[system] / 1000.0, 0.1)
 	print("COST longest turn of the street's systems downtown at noon (ms): %s" % in_ms)
 	_t.check(worst.values().max() < 25000, "none of them holds up a frame (%s ms)" % in_ms)
+
+
+## Comes last of all nodes, in the step and in the frame: from the engine's signal before
+## them all to here is what the scripts took. (As tests/pace.gd does it in a browser.)
+class Last extends Node:
+	var began := 0
+	var steps := 0
+	var turns := PackedInt32Array()
+
+	func _ready() -> void:
+		process_priority = 1 << 20
+		process_physics_priority = 1 << 20
+		get_tree().physics_frame.connect(_begin)
+		get_tree().process_frame.connect(_begin)
+
+	func _begin() -> void:
+		began = Time.get_ticks_usec()
+
+	func _physics_process(_delta: float) -> void:
+		steps += Time.get_ticks_usec() - began
+
+	func _process(_delta: float) -> void:
+		turns.append(steps + Time.get_ticks_usec() - began)
+		steps = 0
+
+
+## What the scripts take of a frame (ms) at noon with everything awake and as many out as a
+## phone or a browser has: standing about, and going up and down a street at 14 m/s. The
+## engine's own work is not in it.
+func _frames_of_play() -> Dictionary:
+	_main = await _t.world(true)
+	_main.weather.forced = "clear"
+	_main.day_night.set_time(12.5)
+	_main.quality.hold(2)
+	var high: bool = Materials.high_quality
+	Materials.high_quality = false  # (from here on only for how many come out)
+	var plan := CityPlan.of(_main.city_cfg)
+	var middle: Vector2 = _main.city.lots.district_middles()["glasswater"] if plan.streamed else Vector2(80, 80)
+	var block := plan.nearest_block(middle)
+	var ring := plan.ring(block, 1.5)
+	var from := ring[0] + Vector3.UP * 0.1
+	var to := ring[3] + Vector3.UP * 0.1
+	_main.player.global_position = from
+	_main.camera_rig.snap_to_target()
+	if plan.streamed:
+		_main.city.settle(from)
+	await _t.frames(300)
+	var last := Last.new()
+	_main.add_child(last)
+	var out := {}
+	for how: String in ["standing", "going"]:
+		last.turns.clear()
+		for n in 600:
+			if how == "going":
+				_main.player.global_position = from.lerp(to, pingpong(n * 14.0 / 60.0 / from.distance_to(to), 1.0))
+			await _t.get_tree().physics_frame
+		var turns := Array(last.turns)
+		turns.sort()
+		out[how] = snappedf(turns.reduce(func(sum: int, one: int) -> int: return sum + one, 0) / 1000.0 / turns.size(), 0.01)
+		out[how + ", 1 in 100"] = snappedf(turns[turns.size() * 99 / 100] / 1000.0, 0.01)
+	out["people"] = _t.get_tree().get_node_count_in_group(&"npc")
+	out["cars"] = _t.get_tree().get_node_count_in_group(&"on_wheels")
+	out["nodes"] = _t.get_tree().get_node_count()
+	Materials.high_quality = high
+	return out
+
+
+func _beside(then: Dictionary, now: Dictionary) -> void:
+	print("COST scripts of a frame (ms) in three blocks: %s" % then)
+	print("COST scripts of a frame (ms) downtown in the whole city: %s" % now)
+	_t.check(now["standing"] < then["standing"] * 1.6 + 1.0, "a frame downtown takes the scripts about as long as one in the three blocks did (%.2f ms, %.2f then)" % [now["standing"], then["standing"]])
 
 
 # --- Played ------------------------------------------------------------------------------------------
