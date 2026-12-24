@@ -1146,6 +1146,10 @@ func _footing(p: Vector3) -> float:
 	# onto it. Nowhere in Bayport can anyone stand under one: no deck has ground or
 	# shallows within 9 m of it more than 2.8 m below. A region with a bridge over
 	# land has to ask which level someone is on.)
+	if gen.rails:
+		var platform: float = gen.rails.floor_at(p.x, p.z)
+		if not is_nan(platform):
+			return platform
 	if gen.roads:
 		var road: float = gen.roads.road_height(p.x, p.z)
 		if road != INF:

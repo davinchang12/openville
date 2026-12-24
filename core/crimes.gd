@@ -43,6 +43,8 @@ const TABLE := {
 	"trespass_base": {"heat": 6.0, "reported": 0.0, "heard": 0.0, "words": "trespass_base"},
 	# Taking part in a race through the streets (core/races.gd): now and then for as long as it goes.
 	"street_race": {"heat": 0.8, "reported": 22.0, "heard": 45.0, "words": "street_race"},
+	# Aboard a train without a ticket or the money for the fine (core/transit.gd).
+	"fare_dodging": {"heat": 1.0, "reported": 0.0, "heard": 0.0, "words": "fare_dodging"},
 	"red_light": {"heat": 0.6, "reported": 0.0, "heard": 0.0, "words": "driving"},
 }
 ## Driving into a car, a bin or a sign this fast (m/s) is damage; slower, it is a bump.

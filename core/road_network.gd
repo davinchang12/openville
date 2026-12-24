@@ -497,9 +497,9 @@ static func _smooth(line: Array[Vector2], keep: int) -> Array[Vector2]:
 
 ## Pulls each point toward its neighbors' midpoint, many times over: tight curves open up,
 ## straights stay straight. The first and last few points stay where they are.
-static func _relax(line: Array[Vector2], fixed_start: int, fixed_end: int) -> Array[Vector2]:
+static func _relax(line: Array[Vector2], fixed_start: int, fixed_end: int, times := 40) -> Array[Vector2]:
 	var out := line.duplicate()
-	for iteration in 40:
+	for iteration in times:
 		var next := out.duplicate()
 		for k in range(fixed_start, out.size() - fixed_end):
 			next[k] = out[k].lerp((out[k - 1] + out[k + 1]) * 0.5, 0.5)
@@ -827,6 +827,21 @@ func road_height(x: float, z: float) -> float:
 	if r.is_empty() or r["distance"] > HALF_WIDTH + 1.0:
 		return INF
 	return r["height"]
+
+
+## Where a line from p to q crosses a road: {at: Vector2, height, way (the road's, level),
+## deck (is the road a bridge there?)}, or {}.
+func crossing(p: Vector2, q: Vector2) -> Dictionary:
+	var span := _bucket(p.x, p.y)
+	for k in range(span.x, span.y):
+		var id := _flat_ids[k]
+		var a := _seg_a[id]
+		var b := _seg_b[id]
+		var at: Variant = Geometry2D.segment_intersects_segment(p, q, Vector2(a.x, a.z), Vector2(b.x, b.z))
+		if at != null:
+			var share := Vector2(a.x, a.z).distance_to(at) / maxf(Vector2(a.x, a.z).distance_to(Vector2(b.x, b.z)), 0.001)
+			return {"at": at, "height": lerpf(a.y, b.y, share), "way": Vector3(b.x - a.x, 0.0, b.z - a.z).normalized(), "deck": _seg_deck[id] == 1}
+	return {}
 
 
 ## Total road length in meters.

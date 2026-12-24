@@ -6,6 +6,8 @@ extends Node
 ##
 ## Nobody is on their feet meanwhile: this system moves the player (player.gd `movers`).
 
+const Passenger := preload("res://core/passenger.gd")
+
 const HEARD_FROM := 40.0     # m: a driver sees you wave from here
 const WAITS := 25.0          # s it stands there for you
 const START := 8             # what it costs to sit down
@@ -48,7 +50,12 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _may_wave() -> bool:
 	var player: Node3D = world.player
-	return not riding and cab == null and player.vehicle == null and not player.swimming and not player.thrown and player.focus == null and _coming() != null
+	return not riding and cab == null and player.vehicle == null and not player.swimming and not player.thrown and player.focus == null and not _at_a_stop() and _coming() != null
+
+
+## Waiting for a bus, that is what the same button is for (core/transit.gd).
+func _at_a_stop() -> bool:
+	return world.systems.has("transit") and world.systems["transit"].may_wait()
 
 
 ## The nearest free taxi that is driving toward you, or null.
@@ -94,11 +101,7 @@ func board() -> void:
 	_at = cab.global_transform
 	cab.mind.called_by = null
 	cab.mind.holds = true
-	player.get_up()
-	player.focus = null
-	player.velocity = Vector3.ZERO
-	player._collider.disabled = true
-	player._model.set_pose("drive")
+	Passenger.get_in(player)
 	player.visible = not cab._model.seats.is_empty()
 	world.camera_rig.target = cab
 	Audio.play_at("sounds/thud.wav", cab.global_position, -6.0, 1.2)
@@ -148,10 +151,7 @@ func move_player(player: Node3D, _delta: float) -> bool:
 	var seat: Transform3D = cab.global_transform
 	if not cab._model.seats.is_empty():
 		seat = cab._model.global_transform * cab._model.seat_at(mini(SEAT, cab._model.seats.size() - 1), world._driving_side())
-	player.global_position = seat.origin
-	player._model.global_basis = seat.basis
-	player.velocity = Vector3.ZERO
-	player.focus = null
+	Passenger.keep(player, seat)
 	if Input.is_action_just_pressed("interact") and _driven > 1.0:
 		cab.mind.holds = true
 		_out(true)
@@ -168,11 +168,7 @@ func skip() -> void:
 	if way == INF:
 		return
 	_driven += way
-	var clock: Node = world.day_night
-	var hour: float = clock.time_of_day + way / SKIPPED_AT * 24.0 / (clock.day_length_minutes * 60.0)
-	if hour >= 24.0:
-		clock.day += 1
-	clock.set_time(hour)
+	Passenger.pass_time(world.day_night, way / SKIPPED_AT)
 	cab.put_on_lane(cab.lanes.nearest_lane(goal), goal)
 	_at = cab.global_transform
 	world.camera_rig.snap_to_target()
@@ -196,13 +192,9 @@ func _out(paid: bool) -> void:
 
 
 func _on_foot() -> void:
-	var player: Node3D = world.player
 	riding = false
-	player._collider.disabled = false
-	player._model.set_pose("stand")
-	player._model.rotation = Vector3.ZERO
-	player.visible = true
-	world.camera_rig.target = player
+	Passenger.get_out(world.player)
+	world.camera_rig.target = world.player
 
 
 ## Another game is loaded: whoever was in the back is where that one has them, on foot or
