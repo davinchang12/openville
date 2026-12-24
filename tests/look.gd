@@ -942,7 +942,7 @@ func _arms() -> void:
 	foe.state = "walk"
 	var theirs: Node3D = load("res://core/traffic_car.gd").new()
 	var lane: int = _main.traffic.lanes.nearest_lane(here)
-	theirs.setup(_main.traffic, "base.pickup", Content.vehicles["base.pickup"], lane, 1, here, 0.0)
+	theirs.setup(_main.traffic, "base.pickup", Content.vehicles["base.pickup"], lane, _main.traffic.lanes.next_point(lane, here), here, 0.0)
 	_main.traffic.add_child(theirs)
 	theirs.set_physics_process(false)
 	theirs.global_position = here + Vector3(-3.6, 0, 9)
@@ -1454,7 +1454,7 @@ func _street_life() -> void:
 	await _go(at + Vector3(12, 0, 10))
 	_stand(at + Vector3(-3.6, 1.9, -4.2))
 	var hurt: Node3D = _gather(at, 1)[0]
-	hurt.take_hit(500.0, null)
+	hurt.struck_by_shot(&"torso", 500.0, null, at)
 	hurt.health = -100.0
 	var theirs := func(stage: String) -> bool: return emergency.trips.any(func(trip: RefCounted) -> bool: return trip.kind == "ambulance" and trip.stage == stage)
 	await _till(theirs.bind("working"), 120.0)
