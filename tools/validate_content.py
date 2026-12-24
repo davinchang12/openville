@@ -405,6 +405,8 @@ def check_plan(path: Path, city: dict, palette: set, vehicles: dict) -> None:
             for color in district.get("dress", {}).get(key, []):
                 if color not in palette:
                     err(path, f"{where}.dress.{key}: '{color}' is not in content/palette.json")
+        if not is_number(district.get("prices", 1)) or not 0.5 <= district.get("prices", 1) <= 3:
+            err(path, f"{where}.prices must be how dear its rooms are, 0.5 to 3")
         for vid in district.get("vehicles", []):
             if vid not in vehicles:
                 err(path, f"{where}.vehicles uses unknown vehicle '{vid}'")
@@ -568,6 +570,85 @@ def check_houses(path: Path, houses, city: dict, items: dict) -> None:
             err(path, f"city.houses.stash '{stash}' needs the 'cash' tag")
 
 
+# Rooms one walks into (core/room.gd) and clothes (core/clothes.gd).
+ROOM_SPOTS = {"sit", "look", "play", "run", "press", "bag", "dance"}
+SELLS_DO = {"pass", "song", "teach", "night", "rent"}
+PARTS = {"top": "cut", "jacket": None, "bottom": "legs", "shoes": None, "hat": "shape", "glasses": "shape"}
+SHAPES = {"cut": {"tee", "shirt"}, "legs": {"trousers", "shorts", "skirt", "long_skirt"},
+          "hat": {"ball_cap", "beanie", "bucket", "brim"}, "glasses": {"round", "square", "sport"}}
+PRINTS = {"stripes", "dots", "checks", "sunset", "leaves"}
+
+
+def check_clothes(path: Path, d: dict, palette: set) -> None:
+    part = d.get("part")
+    if part not in PARTS:
+        err(path, f"part must be one of {sorted(PARTS)}")
+        return
+    if not isinstance(d.get("price"), int) or d["price"] <= 0:
+        err(path, "price must be a whole number above 0")
+    colors = d.get("colors")
+    if not isinstance(colors, list) or not colors:
+        err(path, "colors must be a list of palette colors")
+        colors = []
+    for color in colors + [d[k] for k in ("print_color",) if k in d]:
+        if color not in palette:
+            err(path, f"color '{color}' is not in content/palette.json")
+    key = PARTS[part]
+    if key and d.get(key) not in SHAPES.get(key, SHAPES.get(part)):
+        err(path, f"{key} must be one of {sorted(SHAPES.get(key, SHAPES.get(part)))}")
+    if "print" in d and d["print"] not in PRINTS:
+        err(path, f"print must be one of {sorted(PRINTS)}")
+
+
+def check_room(path: Path, d: dict, palette: set, clothes: dict) -> None:
+    kinds = set(re.findall(r"^static func ([a-z]\w*)\(", (Path(__file__).resolve().parent.parent / "core" / "furniture.gd").read_text(), re.M))
+
+    def colors_of(where: str, block: dict) -> None:
+        for key, value in block.items():
+            if key in ("color", "top", "bottom", "glow", "seats", "dado", "foot", "light", "frame", "body", "seat", "pillow", "card", "name_color") and isinstance(value, str):
+                if not (re.fullmatch(r"#[0-9a-fA-F]{6}", value) or value in palette):
+                    err(path, f"{where}.{key} '{value}' is neither \"#rrggbb\" nor in content/palette.json")
+
+    for key in ("walls", "floor"):
+        colors_of(key, d.get(key, {}))
+    if not is_numbers(d.get("hours"), 2):
+        err(path, "hours must be [from, to]")
+    lamps = 0
+    for i, piece in enumerate(d.get("pieces", [])):
+        where = f"pieces[{i}]"
+        if piece.get("put") not in kinds:
+            err(path, f"{where}.put '{piece.get('put')}' is not a piece of core/furniture.gd")
+        if "by" in piece:
+            if piece["by"] not in ("left", "right", "back", "front") or not is_number(piece.get("at")):
+                err(path, f"{where} needs \"by\": left, right, back or front, and \"at\": how far along it")
+        elif not is_numbers(piece.get("at"), 2):
+            err(path, f"{where}.at must be [x, z]")
+        colors_of(where, piece)
+        lamps += piece.get("put") in ("pendant", "panel", "spotlight", "floor_lamp", "party_lamp", "nightstand", "couch", "kitchen", "fridge", "lift", "pool_table", "screen") or (piece.get("put") == "neon" and "bright" in piece)
+    if lamps == 0:
+        err(path, "a room needs a lamp")
+    for i, who in enumerate(d.get("staff", [])):
+        for point in [who.get("at")] + who.get("way", []):
+            if not is_numbers(point, 2) and not (isinstance(point, list) and len(point) == 3 and point[0] in ("left", "right")):
+                err(path, f"staff[{i}] has a place that is not [x, z]")
+        for key in ("shirt", "pants", "cap"):
+            if key in who.get("look", {}) and who["look"][key] not in palette:
+                err(path, f"staff[{i}].look.{key} is not in content/palette.json")
+    for i, lot in enumerate(d.get("guests", [])):
+        if lot.get("spot") not in ROOM_SPOTS:
+            err(path, f"guests[{i}].spot must be one of {sorted(ROOM_SPOTS)}")
+    for i, thing in enumerate(d.get("sells", [])):
+        if not isinstance(thing.get("name"), dict) or not thing["name"].get("en") or not isinstance(thing.get("price"), int):
+            err(path, f"sells[{i}] needs a name and a price")
+        if "does" in thing and thing["does"] not in SELLS_DO:
+            err(path, f"sells[{i}].does must be one of {sorted(SELLS_DO)}")
+        if not any(k in thing for k in ("does", "energy", "health")):
+            err(path, f"sells[{i}] does nothing: energy, health or does")
+    for one in d.get("clothes", []):
+        if one not in clothes:
+            err(path, f"clothes has unknown '{one}'")
+
+
 def main() -> int:
     palette_raw = load(ROOT / "palette.json") or {}
     palette = {k for k in palette_raw if not k.startswith("_")}
@@ -658,6 +739,19 @@ def main() -> int:
             if key in d and not (ROOT / d[key]).is_file():
                 err(path, f"{key} '{d[key]}' not found under content/")
 
+    clothes: dict[str, tuple[Path, dict]] = {}
+    rooms: dict[str, tuple[Path, dict]] = {}
+    for folder, target in (("clothes", clothes), ("rooms", rooms)):
+        for path in sorted((ROOT / "base" / folder).glob("*.json")):
+            d = load(path)
+            if isinstance(d, dict):
+                check_common(path, d, "base")
+                target[d.get("id")] = (path, d)
+    for path, d in clothes.values():
+        check_clothes(path, d, palette)
+    for path, d in rooms.values():
+        check_room(path, d, palette, clothes)
+
     # Region checks.
     for region_dir in region_dirs:
         path = region_dir / "region.json"
@@ -698,6 +792,9 @@ def main() -> int:
         for name, shop in region.get("city", {}).get("shops", {}).items():
             if shop.get("counter", "") and shop["counter"] not in items:
                 err(path, f"city.shops.{name}.counter uses unknown item '{shop['counter']}'")
+        for name, room in region.get("city", {}).get("rooms", {}).items():
+            if room not in rooms:
+                err(path, f"city.rooms.{name} is an unknown room '{room}'")
         home = region.get("city", {}).get("home")
         if home is not None:
             check_home(path, home, region.get("city", {}), items)
@@ -764,7 +861,7 @@ def main() -> int:
         for e in errors:
             print("  -", e)
         return 1
-    print(f"Content OK: {len(items)} items, {len(vehicles)} vehicles, {len(weapons)} weapons, {len(region_dirs)} region(s), {len(palette)} colors, "
+    print(f"Content OK: {len(items)} items, {len(vehicles)} vehicles, {len(weapons)} weapons, {len(region_dirs)} region(s), {len(palette)} colors, {len(rooms)} rooms, {len(clothes)} clothes, "
           + ", ".join(f"{count} {kind}" for kind, count in (list(people.items()) + list(story.counts.items()))) + ".")
     return 0
 

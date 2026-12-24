@@ -63,7 +63,7 @@ There are no inventory screens or on-screen button prompts. Whatever the player 
 | `deliverable` | Pays a reward when carried to a drop-off | `deliverable.reward` (dollars) |
 | `dropoff` | Takes deliverables automatically when the player walks up carrying one | — |
 | `sleep` | A bed: E sleeps until that hour of the morning, which saves the game (sold by a vendor and also `pickable`, it is a room for the night: buying it is the sleep) | `effects.sleep_until` (hour) |
-| `wardrobe` | Puts on the next shirt the player owns (the blue they start in and every one they have worn). With only one shirt it does not glow | — |
+| `wardrobe` | Puts on the next shirt the player owns (the blue they start in and every one they have worn). With more in it than shirts, Q goes through all of it on yourself, piece by piece. With only one shirt it does not glow | — |
 | `cash` | Money, pocketed on the spot (what is worth taking in someone else's home) | `cash.amount` (whole dollars) |
 
 Want a new behaviour (sit, push, repair, cook...)? Open an issue first. New tags need a small code change in `core/`.
@@ -164,6 +164,18 @@ One JSON file in `content/base/weapons/` or `content/regions/<region>/weapons/`;
 | `throw`, `blast`, `most`, `fuse` or `burns` | (thrown) speed (m/s), radius (m), how many you can carry, seconds until it goes off, or seconds the ground burns |
 
 The model faces -Z with the palm at the origin, no longer than 1.5 m, and one of its parts has the material `carpaint`, so that the whole of it is one draw.
+
+## Add a room
+
+A shop, bar or lobby one walks into straight from the street is a file in `content/<pack>/rooms/`. The top of `core/room.gd` explains every field, `core/furniture.gd` has the pieces (each `static func` there is something you can `"put"`), and `content/base/rooms/coffee.json` is a short one to start from. Then say over which door it is: `city.rooms` in the region's file, `{"NAME ON THE SIGN": "base.coffee"}`.
+
+A room needs a lamp, a way through it to everything there is to use (`tests/parts/indoors.gd` walks it) and at most 60,000 triangles. What it `sells` is a list of `{"name", "price"}` with what it does: `energy`, `health`, `head` (how much of a drink it is, 0 to 1), a `prop` to hold, or `"does"`: `pass`, `song`, `teach`, `night`, `rent`.
+
+## Add clothes
+
+A piece of clothing is a file in `content/<pack>/clothes/`: its `part` (`top`, `jacket`, `bottom`, `shoes`, `hat`, `glasses`), `price`, the `colors` of `content/palette.json` it comes in, and by part a `cut` (`tee`, `shirt`), `sleeves`, a `print` (`stripes`, `dots`, `checks`, `sunset`, `leaves`), `legs` or `shape`. Shops name what they have in `"clothes"`. Every colour needs a `color_<name>` line in `content/ui/strings.json`.
+
+Tattoos are drawn by `tools/make_motifs.py`, which writes `content/base/motifs.json`.
 
 ## Add or improve sounds
 

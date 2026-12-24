@@ -24,7 +24,7 @@ it is scored row by row in section 3:
 | 3 | Deep: comparable variety, driven by data, and other systems react to it. |
 
 **Parity is every row at 2 or more, and the ten core rows (marked ●) at 3.** Today the
-card reads 109 of 186.
+card reads 112 of 186.
 
 ## 2. What it does not mean
 
@@ -107,7 +107,7 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 |---|---|---|---|---|---|
 | 32 ● | Scale | about 75 km², a city of districts | 7.5 km² of land; a city of 389 blocks in seven districts, 0.9 by 1.4 km, about six minutes to cross on foot, built block by block as you come near; seven towns and villages with people in them (`tests/parts/city.gd`: 1.5, 1.6) | 3 | done |
 | 33 | Map and route | waypoints, a route drawn on the radar | a place marked on the phone's map, a job's or a fare's goal, and the way there drawn on both maps, by the lanes at the wheel and by the ways on foot (1.7) | 2 | done |
-| 34 | Interiors | homes, about 19 shops, bars, cinemas | 6 one-room shops, a motel room, your home, front rooms of homes you break into (R7b) | 1 | M5 |
+| 34 | Interiors | homes, about 19 shops, bars, cinemas | 28 kinds of rooms as files behind some 560 doors in every district, straight from the street: shops, bars, clubs, cinemas, arcades, a gym, a hotel, a ward, a flat to rent, an office with a lift to its roof; with hours, people who work and sit there, a till to rob, and guests who mind a gun; besides them the bank, your home and homes you break into. One sits, orders, trains, dances, plays, watches a film, sleeps (`tests/parts/indoors.gd`: "one can walk up to everything there is to use in all 28 kinds", "at the sight of a gun", "and at the counter it is a robbery") | 3 | done |
 | 35 | Time and weather | 48-minute day, 9 weathers that change grip | 24-minute day, dates, 5 weathers, wet roads | 2 | 6.6 for 3 |
 | 36 ● | People on the street | talk, film you, phone the police, fight back, flee | about half of a street is busy with something (20 scenarios as data: bench, stall, bus stop, wall, a talk, jogging, the beach, the pier, dancing at night); they film, shout, watch, help, join in or run by temper and distance (10 reaction files), the police learn from the film, and they know you again for minutes (6.1, 6.2; `tests/parts/street_life.gd`) | 3 | done |
 | 37 | Drivers | lights, lane changes, road rage, give way to sirens | lanes, lights, turn signals; they keep a gap, go round who stands or crawls, make room for a siren, drive for it when shots fall, come after whoever dents their car, and never stand for ever (6.3; `tests/parts/cars.gd`) | 2 | done |
@@ -140,8 +140,8 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | 54 | Robbery | stores, armoured vans | throw a punch or point a gun at a counter and the till empties over six seconds; the clerk gives it up, rings, or has a revolver under there; empty for two days, and that shirt is not served for three; a van on its rounds with an armed guard, once a day (`tests/parts/money.gd`) | 2 | done |
 | 55 | Property | 23 properties with weekly income | seven shops for sale by a board on the pavement, each paid back in about eight weeks; two have work of their own (`tests/parts/money.gd`) | 2 | done |
 | 56 | Markets | two stock exchanges moved by events | one, of six local companies, seeded by the hour and moved by crimes, weather, fares, property and what the story makes true (`tests/parts/money.gd`) | 2 | done |
-| 57 | Shops | weapons, cars, clothes, hair, tattoos | food, three shirts, fuel | 1 | M5 |
-| 58 | Home | save, sleep, wardrobe, garage | a home of your own (R7a): its bed sleeps and saves, its wardrobe has every shirt you bought, a car in its garage is kept while cars left in the street go back to their owners; a motel room | 2 | done |
+| 57 | Shops | weapons, cars, clothes, hair, tattoos | weapons, cars, food, fuel, books that teach, songs; 27 pieces of clothing by part in their colours and prints, tried on before a mirror, at the prices of the district; ten cuts, ten hair colours, four beards; twelve tattoos in four places; the police describe the jacket and hat you wear; saved (`tests/parts/indoors.gd`: "what you do not pay for comes off again", "a drawing stays in your arm", "is what they would tell the police") | 2 | done |
+| 58 | Home | save, sleep, wardrobe, garage | a home of your own (R7a): its bed sleeps and saves, its wardrobe has all the clothes you bought, seen on yourself, a car in its garage is kept while cars left in the street go back to their owners; a motel room | 2 | done |
 
 ### Around the game
 
@@ -152,7 +152,7 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | 61 | Menus and settings | pause, options, rebinding | title over the living city, a pause that stops everything, picture, volume, language and look settings, every key and pad button movable; by keys, pad and finger (`tests/parts/front.gd`, `tests/web_look.py`) | 2 | – |
 | 62 | Radio and music | stations, a way to pick one, news that follows the story | four stations of our own music, on the air whether you listen or not, a dial on one key, hosts who tell what you have been up to; heard from the car beside you, dull under water (4.8, `tests/parts/radio.gd`) | 2 | done |
 
-**Total today: 109 of 186** (62 rows × 3). Zero in 10, one in 5, two in 37, three in 10.
+**Total today: 112 of 186** (62 rows × 3). Zero in 10, one in 3, two in 38, three in 11.
 
 ### The ten core rows at 3
 
@@ -529,7 +529,9 @@ it, park it at home.
 - 5.4 ✅ `feat(missions): staged scenes`: `core/scene_player.gd`: shots, marks, poses,
   walks and lines in the frame of one place, skipped with a press.
 - 5.5 ✅ `feat(buildings): interiors as data`: `core/interior.gd` furnishes a hall the
-  city leaves behind a facade; the bank is the first, with a vault.
+  city leaves behind a facade; the bank is the first, with a vault. Later 28 more kinds,
+  entered straight from the street (`core/rooms.gd`, `core/room.gd`), and what one does
+  in them (`core/indoors.gd`).
 - 5.6 ✅ `feat(people): allies`: people on your side who follow, ride along, wait and
   shoot (`core/cast_member.gd`, with `core/gunman.gd`).
 - 5.7 ◆ ✅ `feat(crime): heists` (item 10): BOX 212, from the board in the garage to the
@@ -632,7 +634,8 @@ the rules are. Cover (2.9) and climbing (7.1) read far better with it.
 - A1 `feat(models): .glb support with polygon budgets` (item 14).
 - A2 ◆ `feat(people): character models and animations` (item 15).
 - A3 `feat(people): bodies that fall`: physical limbs in place of R5's simple throw.
-- A4 `feat(economy): looks`: clothes by part, hair.
+- A4 ✅ `feat(economy): looks`: clothes by part, hair, beards, tattoos (`core/clothes.gd`,
+  chosen before a mirror: `core/dressing.gd`).
 
 ### Track C · Community (items 16 to 18)
 
@@ -765,7 +768,7 @@ The work does not wait on these, but each can be overturned before the PR named.
 - The scorecard in section 3 is edited by the PR that moves a row, with the test that
   justifies the new score.
 - A milestone is done when its loop test passes in CI and every row it names reads 2.
-- The total is the one number: 109 of 186 today (32 when this plan was written). Every row at 2 is 124, and the ten
+- The total is the one number: 112 of 186 today (32 when this plan was written). Every row at 2 is 124, and the ten
   core rows at 3 make parity 134 or more.
 
 ## References

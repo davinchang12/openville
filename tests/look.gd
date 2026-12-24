@@ -64,6 +64,9 @@ func _settle(at: Vector3) -> void:
 	var city := _main.get_node_or_null("City")
 	if city and city.has_method("settle"):
 		city.settle(at)
+	var rooms: Node = _main.systems.get("rooms")  # (none on a base from before there were any)
+	if rooms:
+		rooms.settle(at)
 
 
 func _print_cost(shot_name: String) -> void:
@@ -92,7 +95,7 @@ func _run() -> void:
 	_camera.far = 6000.0
 	_main.add_child(_camera)
 	await _wait(200)
-	# (CI draws the five parts on five machines.)
+	# (CI draws the six parts on six machines.)
 	var args := OS.get_cmdline_user_args()
 	var part := 0
 	for arg in args:
@@ -114,6 +117,8 @@ func _run() -> void:
 		await _weapons()
 	if part in [0, 5]:
 		await _districts()
+	if part in [0, 6] and ResourceLoader.exists("res://core/rooms.gd"):
+		await load("res://tests/look_rooms.gd").new().run(self)
 	if part in [0, 3]:
 		await _steps()
 		await _skies()
@@ -645,6 +650,8 @@ func _weapons() -> void:
 	await _wait(90)
 	await _shot("guns_fire", Vector3(3.6, 1.8, 38), Vector3(1.0, 0.9, 30), 55)
 	_main.day_night.set_time(16.0)
+	# (Or the police come for the shot, and take the guns before they are all drawn.)
+	_main.wanted.clear()
 
 	# You, down behind a parked car, and up to aim over it.
 	var cover: Node = _main.systems["cover"]
@@ -909,7 +916,8 @@ func _street_life() -> void:
 		var one := _at_a(scenarios, place)
 		if one:
 			await _wait(30)
-			await _where_they_are("life_" + place, one.global_position, 5.5)
+			if is_instance_valid(one):  # (they may have had enough of it)
+				await _where_they_are("life_" + place, one.global_position, 5.5)
 	# A car on fire, those who film it, and who comes to put it out.
 	var car: Node3D = _main._find_by_key("vehicle:1")
 	await _go(car.global_position + Vector3(20, 0, 0))

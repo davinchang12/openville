@@ -216,6 +216,16 @@ func solid(size: Vector3, pos: Vector3) -> void:
 	collision.add_child(node)
 
 
+## There is a floor to walk on in here, `width` by `depth` from the facade: what stands
+## round it throws no shade of the street's over it (core/ground_shade.gd).
+func _indoors(width: float, depth: float) -> void:
+	if dry or not with_solids:
+		return
+	var rooms: Array = collision.get_meta(&"rooms", [])
+	rooms.append([here() * Transform3D(Basis(), Vector3(0, 0, depth * 0.5)), Vector2(width * 0.5, depth * 0.5)])
+	collision.set_meta(&"rooms", rooms)
+
+
 ## A box that hides what's behind it (see build_occluder()). Inset a little so the
 ## facade details on its faces are never hidden by it.
 func occluder(size: Vector3, pos: Vector3, inset := 0.3) -> void:
@@ -293,7 +303,8 @@ func _pick(key: String, fallback: Array) -> Variant:
 ## home_plate: not empty for a home (see home() and other_home()): the ground floor is lived
 ## in, and this goes on a small house-number plate instead of the shop sign.
 ## front: a home's ground floor: "shutter" (yours: a garage and a room, see home()) or
-## "door" (someone else's: a front door and a room, see other_home()).
+## "door" (someone else's: a front door and a room, see other_home()); or a landmark's or
+## a shop's: "hall" and "room" (empty, to be furnished: core/interior.gd, core/room.gd).
 const SHOP_ROOM_DEPTH := 6.0
 const SHOP_ROOM_HEIGHT := 3.0
 const SHOP_COUNTER_Z := 4.3
@@ -313,13 +324,13 @@ func ruko(width: float, floors: int, shop_name: String, left_exposed := false, r
 	var corner := -1 if left_exposed else (1 if right_exposed else 0)
 	var house := Shophouse.new()
 	if with_looks:
-		house.build(self, width, floors, shop_name, corner, interior or front == "hall", home_plate, dice)
+		house.build(self, width, floors, shop_name, corner, interior or front in ["hall", "room"], home_plate, dice)
 	if not home_plate.is_empty() and front == "door":
 		_house_rooms(width, depth, h, wall)
 	elif not home_plate.is_empty():
 		_home_rooms(width, depth, h, wall)
-	elif front == "hall":
-		_hall_room(width, depth, h, wall)
+	elif front in ["hall", "room"]:
+		_hall_room(width, depth, h, wall, front == "hall")
 	elif interior:
 		_shop_room(width, depth, h, wall, dice["goods"])
 	else:
@@ -327,7 +338,7 @@ func ruko(width: float, floors: int, shop_name: String, left_exposed := false, r
 	if not with_looks:
 		return
 	# What hides things behind it: the body, but where it is rounded only what is inside.
-	var foot := SHOP_ROOM_HEIGHT if interior or front == "hall" or not home_plate.is_empty() else 0.0
+	var foot := SHOP_ROOM_HEIGHT if interior or front in ["hall", "room"] or not home_plate.is_empty() else 0.0
 	var inset := 0.05 if foot > 0.0 else 0.3
 	if corner == 0:
 		occluder(Vector3(width, h - foot, depth), Vector3(0, (h + foot) * 0.5, depth * 0.5), inset)
@@ -497,6 +508,7 @@ func _goods_color() -> Color:
 ## The walk-in ground floor: a room SHOP_ROOM_DEPTH deep with the building's upper floors
 ## and back half solid around it.
 func _shop_room(width: float, depth: float, h: float, wall: Color, goods: Array) -> void:
+	_indoors(width, SHOP_ROOM_DEPTH)
 	var half := width * 0.5
 	var room_h := SHOP_ROOM_HEIGHT
 	var room_d := SHOP_ROOM_DEPTH
@@ -540,8 +552,9 @@ func _shop_room(width: float, depth: float, h: float, wall: Color, goods: Array)
 
 ## An empty ground floor from the street to the back wall, for a landmark whose room is
 ## furnished from a file (core/interior.gd): walls, a stone floor and a ceiling, the glass
-## either side of the door, and nothing else.
-func _hall_room(width: float, depth: float, h: float, wall: Color) -> void:
+## either side of the door, and nothing else. (paved: with a floor; core/room.gd lays its own.)
+func _hall_room(width: float, depth: float, h: float, wall: Color, paved := true) -> void:
+	_indoors(width, depth)
 	var half := width * 0.5
 	var room_h := SHOP_ROOM_HEIGHT
 	var inside := wall.lightened(0.2)
@@ -552,7 +565,8 @@ func _hall_room(width: float, depth: float, h: float, wall: Color) -> void:
 		occluder(Vector3(0.2, room_h, depth), Vector3(x, room_h * 0.5, depth * 0.5), 0.05)
 	add("box", Vector3(width - 0.4, room_h, 0.2), Vector3(0, room_h * 0.5, depth - 0.1), inside)
 	solid(Vector3(width - 0.4, room_h, 0.2), Vector3(0, room_h * 0.5, depth - 0.1))
-	add("box", Vector3(width - 0.4, 0.04, depth - 0.2), Vector3(0, 0.02, (depth - 0.2) * 0.5), "#cfc8b8", "concrete")
+	if paved:
+		add("box", Vector3(width - 0.4, 0.04, depth - 0.2), Vector3(0, 0.02, (depth - 0.2) * 0.5), "#cfc8b8", "concrete")
 	add("box", Vector3(width - 0.4, 0.05, depth - 0.2), Vector3(0, room_h - 0.03, (depth - 0.2) * 0.5), "#f2efe8")
 	var pane := (width - SHOP_DOOR_WIDTH) * 0.5 - 0.2
 	for side: float in [-1.0, 1.0]:
@@ -620,6 +634,7 @@ func home(width: float, floors: int, shop_name: String, number: int) -> void:
 ## behind with a wooden floor and a rug. The upper floors over it all are solid, as over a
 ## shop; every wall is solid too, so nothing drives or walks through one.
 func _home_rooms(width: float, depth: float, h: float, wall: Color) -> void:
+	_indoors(width, depth)
 	var half := width * 0.5
 	var room_h := SHOP_ROOM_HEIGHT
 	var layout := home_layout(width)
@@ -717,6 +732,7 @@ func other_home(width: float, floors: int, shop_name: String, number: int) -> vo
 ## a wooden floor, a sofa, a sideboard and a rug, and the rest of the ground floor solid
 ## behind its back wall. Every wall is solid; the window's glass too.
 func _house_rooms(width: float, depth: float, h: float, wall: Color) -> void:
+	_indoors(width, HOUSE_ROOM_DEPTH)
 	var half := width * 0.5
 	var room_h := SHOP_ROOM_HEIGHT
 	var room_d := HOUSE_ROOM_DEPTH

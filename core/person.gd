@@ -107,6 +107,20 @@ const ROLES := {
 			"thrown": ["walk", "down"],
 		},
 	},
+	# Whoever sits, eats or dances in a room you can walk into (core/room.gd): a place of their
+	# own as a clerk has, and they run from trouble and phone as anyone does.
+	&"guest": {
+		"health": 100.0,
+		"notices": 7.0,
+		"may": {
+			"walk": ["stand", "flee", "call", "down", "thrown"],
+			"stand": ["flee", "down", "thrown"],
+			"flee": ["walk", "flee", "call", "down", "thrown"],
+			"call": ["walk", "flee", "down", "thrown"],
+			"down": ["walk"],
+			"thrown": ["walk", "down"],
+		},
+	},
 	# The crew of an ambulance or a fire truck (core/emergency.gd): they are at work or on
 	# their way back to it, and they tell nobody: they have a radio, and other things to do.
 	&"crew": {
@@ -167,6 +181,9 @@ var notices := WITNESS_RANGE
 ## on its round the way comes out (the side, and how far along it).
 var _way: Array[Vector3] = []
 var _post_yaw := 0.0
+## How they are there, and what is in their hand.
+var _post_pose := "stand"
+var _post_prop := ""
 var _home := Vector2i.ZERO
 var _door_side := 0
 var _door_along := 0.0
@@ -364,9 +381,11 @@ func _ready() -> void:
 ## A place of their own on their block: they stand at the first point of `way` facing
 ## `yaw`, and `way` leads from there out at the door. Whatever takes them from it,
 ## walking brings them back: for someone with a place, to walk is to walk there.
-func post(way: Array, yaw: float) -> void:
+func post(way: Array, yaw: float, pose := "stand", prop := "") -> void:
 	_way.assign(way)
 	_post_yaw = yaw
+	_post_pose = pose_of(pose)
+	_post_prop = prop
 	_home = block
 	# The way ends on the round of their block, straight out from the door.
 	var door: Vector3 = _way[-1]
@@ -391,7 +410,9 @@ func _take_post() -> void:
 		return
 	position = _way[0]
 	rotation.y = _post_yaw
-	_body.set_pose("stand")  # (feet together: nothing moves them again while they stand)
+	_body.set_pose(_post_pose)  # (feet together: nothing moves them again while they stand)
+	if _post_prop != "":
+		HandProps.give(_body, _post_prop)
 	set_process(false)  # (standing there costs nothing; whatever happens to them switches it on)
 
 
@@ -478,7 +499,7 @@ func go(next: String) -> bool:
 		_body.phoning = next == "call"
 	if next == "down" or next == "thrown":
 		reports.clear()
-	if state == "busy" and not job.is_empty():
+	if state == "busy" and not job.is_empty() or state == "stand" and (_post_prop != "" or _post_pose != "stand"):
 		_put_away(next)
 	if _weapon != "":
 		_handle_weapon(next)

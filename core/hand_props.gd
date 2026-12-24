@@ -10,9 +10,9 @@ const StreetKit := preload("res://core/street_kit.gd")
 const Shapes := preload("res://core/shapes.gd")
 const Motion := preload("res://core/body_motion.gd")
 
-const KINDS := ["rod", "cup", "bag", "loot", "case", "guitar", "hose", "tool", "towel"]
+const KINDS := ["rod", "cup", "bag", "loot", "case", "guitar", "hose", "tool", "towel", "glass", "plate", "book", "popcorn", "bar", "comb"]
 ## Held out in front with both hands.
-const BOTH_HANDS := ["rod", "cup", "guitar", "hose"]
+const BOTH_HANDS := ["rod", "cup", "guitar", "hose", "popcorn"]
 ## Hung on another bone than the right forearm.
 const BONE := {"guitar": "spine", "towel": "hips"}
 const VISIBLE_UP_TO := 60.0
@@ -90,6 +90,27 @@ static func mesh_of(what: String) -> Mesh:
 				# (Under someone on their back, whose back is +Z and whose head is up.)
 				for k in 6:
 					put.call(StreetKit.unit("box"), StreetKit.sized(Vector3(0.86, 0.34, 0.02), Vector3(0, -0.92 + k * 0.34, 0.135)), "f4f4f0" if k % 2 == 0 else "2ea3a0")
+			"glass":
+				put.call(CityShapes.tube(PackedVector3Array([Vector3(0, 0, 0.06), Vector3(0, 0, -0.07)]), PackedFloat32Array([0.026, 0.036]), 10, true), Transform3D.IDENTITY, "d99a3c")
+				put.call(CityShapes.tube(PackedVector3Array([Vector3(0, 0, -0.07), Vector3(0, 0, -0.09)]), PackedFloat32Array([0.036, 0.034]), 10, true), Transform3D.IDENTITY, "fbf3e0")
+			"plate":
+				put.call(CityShapes.tube(PackedVector3Array([Vector3(-0.05, -0.05, 0.0), Vector3(0.05, -0.05, -0.01)]), PackedFloat32Array([0.035, 0.03]), 9, true), Transform3D.IDENTITY, "d39a55")
+				put.call(CityShapes.tube(PackedVector3Array([Vector3(-0.045, -0.05, -0.012), Vector3(0.045, -0.05, -0.022)]), PackedFloat32Array([0.031, 0.027]), 9, true), Transform3D.IDENTITY, "7f9a3e")
+			"book":
+				for side: float in [-1.0, 1.0]:
+					put.call(StreetKit.unit("box"), Transform3D(Basis(Vector3.UP, side * 0.22), Vector3(-0.085 + side * 0.075, -0.02, -0.03)) * Transform3D(Basis.from_scale(Vector3(0.15, 0.21, 0.018)), Vector3.ZERO), "f1ead8")
+					put.call(StreetKit.unit("box"), Transform3D(Basis(Vector3.UP, side * 0.22), Vector3(-0.085 + side * 0.077, -0.02, -0.018)) * Transform3D(Basis.from_scale(Vector3(0.155, 0.22, 0.008)), Vector3.ZERO), "8c3a34")
+			"popcorn":
+				put.call(CityShapes.tube(PackedVector3Array([Vector3(0, 0, 0.07), Vector3(0, 0, -0.08)]), PackedFloat32Array([0.045, 0.062]), 10), Transform3D.IDENTITY, "c8382f")
+				for k in 7:
+					put.call(StreetKit.unit("bead"), StreetKit.sized(Vector3.ONE * 0.045, Vector3(cos(k * 2.4) * 0.035 * (k % 3), sin(k * 2.4) * 0.035 * (k % 3), -0.09)), "f6e6b4")
+			"bar":
+				# (Across both hands on a bench, its weights outside them.)
+				put.call(CityShapes.tube(PackedVector3Array([Vector3(0.62, 0, 0), Vector3(-1.16, 0, 0)]), PackedFloat32Array([0.014]), 6, true), Transform3D.IDENTITY, "c4c9cd")
+				for x: float in [0.46, 0.51, -1.0, -1.05]:
+					put.call(StreetKit.unit("drum"), StreetKit.sized(Vector3(0.36, 0.045, 0.36), Vector3(x, 0, 0), Vector3(0, 0, 90)), "2f3136")
+			"comb":
+				put.call(StreetKit.unit("box"), StreetKit.sized(Vector3(0.012, 0.16, 0.03), Vector3(0, -0.08, 0)), "2b2b30")
 			"tool":
 				put.call(CityShapes.tube(PackedVector3Array([Vector3(0, 0.08, 0), Vector3(0, -0.34, 0), Vector3(0.05, -0.41, 0)]), PackedFloat32Array([0.013]), 5, true), Transform3D.IDENTITY, "8c939b")
 		_meshes[what] = batch.build().mesh

@@ -1,0 +1,10 @@
+{
+  "id": "base.jeans",
+  "name": {"en": "Jeans", "id": "Celana jins"},
+  "license": "CC0-1.0",
+  "author": "Openville",
+  "part": "bottom",
+  "price": 35,
+  "colors": ["denim", "navy", "dark"],
+  "legs": "trousers"
+}

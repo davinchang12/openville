@@ -109,7 +109,7 @@ func can_interact(_player: Node) -> bool:
 	if has_tag("vendor"):
 		return not _products().is_empty() and _tended()
 	if has_tag("wardrobe"):
-		return GameState.wardrobe.size() > 1  # (one shirt: nothing to change into)
+		return GameState.wardrobe.size() > 1 or _more_to_wear()  # (one shirt: nothing to change into)
 	if has_tag("cash"):
 		return true
 	if has_tag("sleep") and not has_tag("pickable"):
@@ -140,14 +140,21 @@ func interact(player: Node) -> void:
 			get_tree().get_first_node_in_group("world_root").remove_item(self)
 
 
+func _more_to_wear() -> bool:
+	var world := get_tree().get_first_node_in_group("world_root")
+	return world != null and world.systems.has("clothes") and world.systems["clothes"].has_choice()
+
+
 ## The shirt after the one you have on, of the ones you own (none bought yet: the blue).
 static func next_shirt() -> String:
 	var worn := GameState.outfit if GameState.outfit != "" else "blue"
 	return GameState.wardrobe[(GameState.wardrobe.find(worn) + 1) % GameState.wardrobe.size()]
 
 
-## Ask the seller about the next thing they sell.
+## Ask the seller about the next thing they sell. At your wardrobe: all that is yours, on you.
 func cycle() -> void:
+	if has_tag("wardrobe") and _more_to_wear():
+		get_tree().get_first_node_in_group("world_root").systems["indoors"].dress_at(self)
 	if has_tag("vendor") and _products().size() > 0 and _tended():
 		_product_index = (_product_index + 1) % _products().size()
 		_offer()

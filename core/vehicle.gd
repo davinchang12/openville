@@ -686,6 +686,8 @@ func _step(delta: float) -> void:
 		var hands := _controls()
 		throttle = hands.x
 		turn = hands.y
+		if driver != null and "sway" in driver:
+			turn = clampf(turn + driver.sway * 0.42 * minf(1.0, absf(speed) / 6.0), -1.0, 1.0)  # (a drink or two)
 		pulling = hands.z > 0.0
 	elif _held and not water:
 		pulling = true

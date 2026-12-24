@@ -1,0 +1,42 @@
+{
+  "id": "base.books",
+  "name": {"en": "Bookshop", "id": "Toko buku"},
+  "license": "CC0-1.0",
+  "author": "Openville",
+  "hours": [9, 20],
+  "deep": 10.8,
+  "aisle": 0.0,
+  "walls": {"color": "#d9c7a4", "dado": "#6b4a30", "dado_look": "wood"},
+  "floor": {"color": "#94683f", "look": "planks"},
+  "ambient": "#8f7d62",
+  "pieces": [
+    {"put": "pendant", "at": [0, 2.6], "bright": 1.1, "color": "#2f5d5a"},
+    {"put": "pendant", "at": [0, 5.2], "bright": 1.1, "color": "#2f5d5a"},
+    {"put": "floor_lamp", "at": [-2.1, 9.6], "bright": 1.2},
+    {"put": "pendant", "at": [1.2, 8.2], "bright": 0.9, "color": "#2f5d5a"},
+    {"put": "shelf", "at": 2.8, "by": "left", "of": "books", "wide": 2.3, "tall": 2.5},
+    {"put": "shelf", "at": 5.2, "by": "left", "of": "books", "wide": 2.3, "tall": 2.5, "own": 1},
+    {"put": "shelf", "at": 2.8, "by": "right", "of": "books", "wide": 2.3, "tall": 2.5, "own": 2},
+    {"put": "shelf", "at": 5.2, "by": "right", "of": "books", "wide": 2.3, "tall": 2.5, "own": 3},
+    {"put": "shelf", "at": 0.9, "by": "back", "of": "books", "wide": 2.4, "tall": 2.5, "own": 4},
+    {"put": "display", "at": [0, 3.6], "turn": 90, "wide": 1.5, "of": "books"},
+    {"put": "counter", "at": [1.4, 7.6], "wide": 1.7, "color": "#6b4a30", "till": 0.3},
+    {"put": "armchair", "at": 8.4, "by": "left", "color": "#2f5d5a"},
+    {"put": "armchair", "at": -1.5, "by": "back", "color": "#8c4a3a"},
+    {"put": "rug", "at": [-1.3, 8.8], "wide": 1.8, "long": 1.8, "color": "#2f5d5a"},
+    {"put": "low_table", "at": [-1.2, 8.6], "wide": 0.7}
+  ],
+  "staff": [
+    {"at": [1.4, 8.4], "turn": 0, "way": [[0.1, 8.4]], "pose": "read", "prop": "book", "look": {"shirt": "wall_white", "pants": "olive"}}
+  ],
+  "guests": [
+    {"spot": "look", "count": 2, "pose": ["read", "stand"], "prop": ["book", ""]},
+    {"spot": "sit", "count": 1, "pose": "sit", "prop": "book"}
+  ],
+  "sells": [
+    {"name": {"en": "The Patient Driver", "id": "Sopir yang Sabar"}, "price": 18, "does": "teach", "skill": "driving"},
+    {"name": {"en": "Long Breath, Deep Water", "id": "Napas Panjang, Air Dalam"}, "price": 18, "does": "teach", "skill": "breath"},
+    {"name": {"en": "Quiet Feet", "id": "Langkah Sunyi"}, "price": 18, "does": "teach", "skill": "stealth"},
+    {"name": {"en": "Running for Beginners", "id": "Lari untuk Pemula"}, "price": 18, "does": "teach", "skill": "stamina"}
+  ]
+}

@@ -153,6 +153,7 @@ func _feet(body: StaticBody3D) -> PackedFloat32Array:
 	# (In front of a town's shops there is paving on the ground: above that too.)
 	var shops: Variant = body.get_parent().get_meta("shops", 0)  # (a town's is a number, the city's a list)
 	var above := 0.14 if shops is int and shops > 0 else 0.03
+	var rooms: Array = body.get_meta(&"rooms", [])
 	for node in body.get_children():
 		if not (node is CollisionShape3D and node.shape is BoxShape3D):
 			continue
@@ -164,9 +165,66 @@ func _feet(body: StaticBody3D) -> PackedFloat32Array:
 			continue
 		var post := maxf(box.size.x, box.size.z) < 0.6
 		var soft := 0.8 if post else clampf(box.size.y * 0.5, 0.4, 2.2)
-		out.append_array(patch(Vector3(at.origin.x, maxf(ground, foot) + above, at.origin.z),
-				at.basis.x * box.size.x * 0.5, at.basis.z * box.size.z * 0.5, soft, 0.45 if post else 0.65, STANDS_FAR))
+		var dark := 0.45 if post else 0.65
+		var half := Vector2(box.size.x, box.size.z) * 0.5
+		var middle := Vector2.ZERO
+		if not rooms.is_empty():
+			var clear := _clear_of(rooms, at, half, soft)
+			if clear.is_empty():
+				continue
+			middle = clear["middle"]
+			half = clear["half"]
+			soft = clear["soft"]
+			dark *= clear["dark"]
+		out.append_array(patch(Vector3(at.origin.x, maxf(ground, foot) + above, at.origin.z) + at.basis.x * middle.x + at.basis.z * middle.y,
+				at.basis.x * half.x, at.basis.z * half.y, soft, dark, STANDS_FAR))
 	return out
+
+
+## A room one can walk into is lit from inside, and the shade the walls round it throw is the
+## street's: it ends at the room. Without this the soft edges of four walls, the shelves and
+## the house next door lie on top of each other over its floor, and that is black. The patch
+## under a box (its half size, and how soft) with each side that would reach into a room drawn
+## back; what stands in a room has a small one of its own, a wall between rooms none ({}).
+func _clear_of(rooms: Array, at: Transform3D, half: Vector2, soft: float) -> Dictionary:
+	var low := -half - Vector2.ONE * soft
+	var high := half + Vector2.ONE * soft
+	var back := at.affine_inverse()
+	for room: Array in rooms:
+		var frame: Transform3D = back * (room[0] as Transform3D)
+		var size: Vector2 = room[1]
+		var from := Vector2(INF, INF)
+		var to := -from
+		for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			var p := frame * Vector3(corner.x * size.x, 0, corner.y * size.y)
+			from = from.min(Vector2(p.x, p.z))
+			to = to.max(Vector2(p.x, p.z))
+		if from.x >= high.x or to.x <= low.x or from.y >= high.y or to.y <= low.y:
+			continue
+		# How far the box itself goes into the room, from each side: past the smallest is where
+		# the shade has to stop.
+		var into := [half.x - from.x, to.x + half.x, half.y - from.y, to.y + half.y]
+		var least := 0
+		for k in 4:
+			if into[k] < into[least]:
+				least = k
+		if into[least] > 0.35:
+			var inside := maxf(half.x, half.y) < 2.6
+			return {"middle": Vector2.ZERO, "half": half, "soft": 0.3, "dark": 0.45} if inside else {}
+		# (What is left of the shade of a thin wall lies close to its foot.)
+		var axis := least / 2
+		var reach := 0.9 if half[axis] < 0.3 else 1e6
+		if least % 2 == 0:
+			high[axis] = minf(high[axis], from[axis] + 0.05)
+			low[axis] = maxf(low[axis], high[axis] - reach)
+		else:
+			low[axis] = maxf(low[axis], to[axis] - 0.05)
+			high[axis] = minf(high[axis], low[axis] + reach)
+	var whole := high - low
+	if whole.x < 0.25 or whole.y < 0.25:
+		return {}
+	soft = minf(soft, minf(whole.x, whole.y) * 0.48)
+	return {"middle": (low + high) * 0.5, "half": whole * 0.5 - Vector2.ONE * soft, "soft": soft, "dark": 1.0 if soft > 0.6 else 0.75}
 
 
 func _in_town(at: Vector3) -> bool:
@@ -279,7 +337,7 @@ func _under(thing: Node3D, rise: Vector2) -> PackedFloat32Array:
 	var along := thing.global_basis.z.normalized()
 	across.y = across.x * rise.x + across.z * rise.y
 	along.y = along.x * rise.x + along.z * rise.y
-	var dark := 0.6
+	var dark := 0.36 if thing.has_meta(&"room") else 0.6  # (indoors the light comes from all over)
 	# In the air it stays on the ground below, fainter the higher.
 	if thing.get("on_ground") == false or (thing.is_in_group("player") and not thing.is_on_floor()):
 		var down := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.3, at + Vector3.DOWN * 6.0, 1)

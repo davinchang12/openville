@@ -1,0 +1,11 @@
+{
+  "id": "base.striped_tee",
+  "name": {"en": "Striped T-shirt", "id": "Kaos garis"},
+  "license": "CC0-1.0",
+  "author": "Openville",
+  "part": "top",
+  "price": 16,
+  "colors": ["navy", "red", "teal_dark"],
+  "cut": "tee",
+  "print": "stripes"
+}
