@@ -95,7 +95,9 @@ traffic goes. Cars need `"road": true`.
 `later` keeps them out of the world until a step says `"enter": ["one"]`. `who` can be a
 fact, `"=wheels"`: whoever the player chose for that. Other fields of the cast: `along`
 (follows from the start), `pose`, `look`, `gives_up_at` (runs at that health instead of
-going down). Of cars: `driven` (somebody is at the wheel and it is not for taking),
+going down), `gun` (a weapon of `content/base/weapons`: a foe fires it at you, a friend who
+follows you at whichever foe has come for you; without one they fight with their fists).
+Of cars: `driven` (somebody is at the wheel and it is not for taking),
 `pace`, `health`.
 
 ## Steps

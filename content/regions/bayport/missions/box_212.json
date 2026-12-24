@@ -14,13 +14,23 @@
 		"id": "Semuanya sudah di dinding. Lihat sekali lagi, terus jangan pernah lagi."
 	},
 	"cast": {
-		"box": {"who": "=box", "at": {"landmark": "bank", "offset": [0.8, 0, 1.0]}, "later": true, "health": 160},
+		"box": {"who": "=box", "at": {"landmark": "bank", "offset": [0.8, 0, 1.0]}, "later": true, "health": 220, "gun": "base.pistol"},
 		"wheels": {"who": "=wheels", "at": {"landmark": "bank", "offset": [-6, 0, 0.6]}, "later": true, "pose": "lean"},
 		"guard": {
 			"who": "bayport.guard",
 			"at": {"hall": "bank", "spot": "guard"},
 			"side": "foe",
+			"gun": "base.pistol",
 			"health": 90,
+			"gives_up_at": 25,
+			"later": true
+		},
+		"second": {
+			"who": "bayport.guard_two",
+			"at": {"hall": "bank", "spot": "guard", "offset": [-1.7, 0, 1.0]},
+			"side": "foe",
+			"gun": "base.pistol",
+			"health": 70,
 			"gives_up_at": 25,
 			"later": true
 		}
@@ -110,14 +120,15 @@
 		},
 		{
 			"do": "knock_out",
-			"who": ["guard"],
-			"enter": ["guard"],
+			"who": ["guard", "second"],
+			"enter": ["guard", "second"],
+			"with": ["box"],
 			"ready": true,
 			"if": "approach=loud",
 			"open": "bank.front",
 			"alarm": "bank_robbery",
 			"checkpoint": true,
-			"task": {"en": "Put the guard down.", "id": "Jatuhkan penjaganya."},
+			"task": {"en": "Deal with the two guards.", "id": "Urus dua penjaganya."},
 			"say": [
 				{
 					"you": {

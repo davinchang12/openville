@@ -45,9 +45,10 @@ PLACE_KEYS = {"shop", "counter", "landmark", "town", "pier", "home", "hall", "wh
 
 
 class Story:
-    def __init__(self, root: Path, load, err, check_model, palette: set, items: dict, vehicles: dict):
+    def __init__(self, root: Path, load, err, check_model, palette: set, items: dict, vehicles: dict, weapons: dict):
         self.root, self.load, self.err, self.check_model = root, load, err, check_model
         self.palette, self.items, self.vehicles = palette, items, vehicles
+        self.guns = {i for i, (_, w) in weapons.items() if w.get("class") not in ("melee", "thrown")}
         self.people: dict = {}
         self.interiors: dict = {}
         self.counts = {"missions": 0, "businesses": 0, "companies": 0}
@@ -201,6 +202,8 @@ class Story:
                 self.err(path, f"cast.{name}.who '{who}' is not in people/")
             self.spot(path, part.get("at"), f"cast.{name}.at", cast, cars)
             self.look(path, part.get("look", {}), f"cast.{name}.look")
+            if "gun" in part and part["gun"] not in self.guns:
+                self.err(path, f"cast.{name}.gun '{part['gun']}' is not a gun in content/base/weapons")
         for name, part in cars.items():
             if part.get("vehicle") not in self.vehicles:
                 self.err(path, f"cars.{name}: unknown vehicle '{part.get('vehicle')}'")

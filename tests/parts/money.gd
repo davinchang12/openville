@@ -108,12 +108,38 @@ func _tills() -> void:
 	_day_when(shop, "hits")
 	await _clerk_back(shop)
 	await _at_the_counter(c)
-	GameState.heal(100.0)
+	GameState.health = 100.0
 	robbery.begin()
-	await _t.frames(120)
-	_t.check(GameState.health < 90.0 and robbery.now.is_empty(), "one of them keeps something under the counter (health %.0f)" % GameState.health)
+	for k in 60 * 12:
+		await _t.frames(1)
+		if robbery._gun:
+			robbery._gun.dice.seed = 5 + k
+		if GameState.health < 100.0:
+			break
+	var clerk: Node3D = _main._clerks[shop]
+	_t.check(GameState.health < 100.0 and robbery.now.is_empty() and robbery._gun != null, "one of them keeps a revolver under the counter, and uses it (health %.0f)" % GameState.health)
+	_t.check(not robbery.begin(), "which is no time to ask for the till again")
+	GameState.health = 100.0
+	var till_at: Vector3 = _main.player.global_position
+	await _t.frames(1)
+	_main.player.global_position = till_at + Vector3(0, 0, robbery.LETS_GO + 8.0)
+	await _moment()
+	_t.check(robbery._gun == null and not String(clerk._body.pose).begins_with("aim_"), "until you are gone")
+	await _clerk_back(shop)
+	await _at_the_counter(c)
+	robbery.past.clear()
+	GameState.health = 100.0
+	robbery.begin()
+	for k in 200:
+		await _t.frames(1)
+		if robbery._gun:
+			break
+	clerk = _main._clerks[shop]
+	clerk.take_hit(1000.0, _main.player)
+	await _moment()
+	_t.check(robbery._gun == null and clerk.state == "down", "or they are down")
 	_main.wanted.clear()
-	GameState.heal(100.0)
+	GameState.health = 100.0
 
 	_day_when(shop, "gives")
 	await _clerk_back(shop)

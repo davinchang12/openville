@@ -234,6 +234,9 @@ func _bring_person(name_: String, was := {}) -> void:
 	var one: Node3D = CastMember.new()
 	one.cast_as(who, Content.people[who], part.get("look", {}))
 	one.foe = part.get("side", "friend") == "foe"
+	if one.foe:
+		one.add_to_group("fair_game")  # (hurting them is no crime: they started it)
+	one.weapon = part.get("gun", "")
 	one.health = float(part.get("health", 100.0))
 	one.gives_up_at = float(part.get("gives_up_at", -1.0))
 	one.idle_pose = part.get("pose", "stand")

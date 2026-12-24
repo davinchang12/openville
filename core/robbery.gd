@@ -3,12 +3,13 @@ extends Node
 ## behind it, or point a gun at them, and that is a robbery. Their hands go up and the till
 ## empties, a little at a time, for as long as you stand there. What they do about it is
 ## in their nature: most give it up, some press the button under the counter, and one or
-## two keep something else under there.
+## two keep a revolver under there, and use it until you are out of the shop.
 ##
 ## Afterwards the till is empty for a couple of days, and whoever served you knows that
 ## shirt: for a while they will not serve it.
 
 const Places := preload("res://core/places.gd")
+const Gunman := preload("res://core/gunman.gd")
 
 ## You are at the counter within this many metres of the till, and out of it past the second.
 const NEAR := Vector2(2.3, 3.6)
@@ -24,8 +25,12 @@ const REMEMBERS := 3
 const RINGS := 0.3
 const HITS := 0.2
 const BUTTON_AFTER := 2.2
-const BAT_AFTER := 1.6
-const BAT := 24.0
+## When it comes out (s), what it is, and how well they shoot (0 to 1).
+const DRAWS_AFTER := 1.6
+const REVOLVER := "base.revolver"
+const AIMS := 0.35
+## They leave it at that once you are this far from the till (m).
+const LETS_GO := 14.0
 
 ## A till was emptied: how much there was in it.
 signal robbed(shop: String, amount: int)
@@ -36,6 +41,9 @@ var now := {}
 ## shop -> {"day": when, "shirt": what you wore}
 var past := {}
 var _shirt := ""
+## The clerk who has had enough, with what was under the counter; or null.
+var _gun: Gunman
+var _health_was := 0.0
 
 
 func setup(p_world: Node) -> void:
@@ -96,7 +104,7 @@ func in_till(shop: String) -> int:
 
 
 func begin() -> bool:
-	if not now.is_empty():
+	if not now.is_empty() or _gun:
 		return false
 	var c := counter()
 	if c.is_empty():
@@ -124,6 +132,8 @@ func begin() -> bool:
 
 
 func _process(delta: float) -> void:
+	if _gun:
+		_shoot_it_out(delta)
 	if now.is_empty():
 		return
 	var clerk: Node3D = now["clerk"] if is_instance_valid(now["clerk"]) else null
@@ -137,11 +147,12 @@ func _process(delta: float) -> void:
 	if now["nature"] == "rings" and not now["told"] and now["time"] > BUTTON_AFTER:
 		now["told"] = true
 		world.wanted.alarmed("robbery", you.global_position)
-	elif now["nature"] == "hits" and now["time"] > BAT_AFTER:
-		clerk._body.punch()
-		Audio.play_at("sounds/punch.wav", you.global_position + Vector3.UP)
-		GameState.hurt(BAT)
+	elif now["nature"] == "hits" and now["time"] > DRAWS_AFTER:
 		GameState.say(Content.t("clerk"), Content.t("rob_hit"))
+		_gun = Gunman.new(clerk, REVOLVER, AIMS)
+		_gun.runs = false
+		_gun.foe = you
+		_health_was = clerk.health
 		_over()
 		return
 	var due := roundi(now["holds"] * minf(1.0, floorf(now["time"] / SECONDS * SHARES) / SHARES))
@@ -158,19 +169,49 @@ func _process(delta: float) -> void:
 func _over() -> void:
 	var was := now
 	now = {}
-	if is_instance_valid(was["clerk"]):
-		var clerk: Node3D = was["clerk"]
-		clerk._may = clerk.ROLES[clerk.role]["may"]
-		if clerk.state == "stand":
-			clerk._body.set_pose("stand")
+	if is_instance_valid(was["clerk"]) and _gun == null:
+		_as_before(was["clerk"])
 	past[was["shop"]] = {"day": world.day_night.day, "shirt": GameState.outfit}
 	if int(was["given"]) > 0:
 		robbed.emit(was["shop"], int(was["given"]))
 	if not was["told"]:
 		GameState.report_crime("robbery", world.player.global_position, world.player)
-	if is_instance_valid(was["clerk"]) and was["clerk"].state == "stand":
+	if is_instance_valid(was["clerk"]) and was["clerk"].state == "stand" and _gun == null:
 		was["clerk"].flee(world.player.global_position)
 	_bar_the_shirt()
+
+
+## Their hands and their feet are their own again.
+func _as_before(clerk: Node3D) -> void:
+	clerk._may = clerk.ROLES[clerk.role]["may"]
+	clerk.set_process(true)
+	if clerk.state == "stand":
+		clerk._body.set_pose("stand")
+
+
+## The clerk fires until you are gone, or down, or they are.
+func _shoot_it_out(delta: float) -> void:
+	if not is_instance_valid(_gun.who):
+		_gun = null
+		return
+	var clerk: Node3D = _gun.who
+	var you: Node3D = world.player
+	if clerk.state != "stand":
+		_gun.drop()
+	elif GameState.health > 0.0 and Places.flat(clerk.global_position, you.global_position) < LETS_GO:
+		if clerk.health < _health_was:
+			_gun.felt(_health_was - clerk.health)
+			_health_was = clerk.health
+		clerk.set_process(false)  # (being hit sets them going by themselves again)
+		if not _gun.fight(delta):
+			clerk._body.animate(0.0, delta)
+		return
+	else:
+		_gun.put_away()
+	_gun = null
+	_as_before(clerk)
+	if clerk.state == "stand":
+		clerk.flee(you.global_position)
 
 
 ## Whoever you robbed does not serve that shirt again for a while. (Change it, and you
@@ -196,5 +237,9 @@ func save() -> Dictionary:
 
 func restore(data: Dictionary) -> void:
 	now = {}
+	if _gun and is_instance_valid(_gun.who):
+		_gun.put_away()
+		_as_before(_gun.who)
+	_gun = null
 	past = (data.get("past", {}) as Dictionary).duplicate(true)
 	_bar_the_shirt()

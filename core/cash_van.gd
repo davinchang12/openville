@@ -91,6 +91,7 @@ func _stand_at(shop: String, at: Transform3D) -> void:
 	guard = CastMember.new()
 	guard.cast_as(GUARD, Content.people[GUARD])
 	guard.foe = true
+	guard.weapon = "base.pistol"
 	guard.health = 130.0
 	world.npc_root.add_child(guard)
 	guard.place(van.global_transform * Transform3D(Basis(Vector3.UP, PI * 0.8), Vector3(1.7, 0, 3.0)))

@@ -17,6 +17,7 @@
 			"who": "bayport.guard",
 			"at": {"shop": "HARDWARE", "offset": [-2.4, 0, 0.4], "turn": -40},
 			"side": "foe",
+			"gun": "base.pistol",
 			"health": 80,
 			"later": true
 		},

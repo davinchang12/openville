@@ -6,6 +6,7 @@ extends RefCounted
 ## steps can be done in the world as it is, not how long the way is.
 
 const Places := preload("res://core/places.gd")
+const CastMember := preload("res://core/cast_member.gd")
 
 ## What a mission asks to be so before it can be played, and what is chosen in it: played
 ## once for each.
@@ -38,6 +39,7 @@ func run(t: Node) -> void:
 	_t.check(_missions.all().size() >= 20, "there is a story to play (%d missions)" % _missions.all().size())
 	await _order_of_things()
 	await _failing_and_letting_go()
+	await _with_guns_and_without()
 	for def: Dictionary in _missions.all():
 		for way: Array in WAYS.get(def["id"], [[{}, []]]):
 			await _play(def, way[0], way[1])
@@ -104,6 +106,78 @@ func _failing_and_letting_go() -> void:
 	var said: Control = frame.get_child(0)
 	_t.check(said.get_combined_minimum_size().y > 60.0 and frame.size.y >= said.get_combined_minimum_size().y + 16.0 and card._panel.size.y < 400.0, "an answer's frame is as high as its words (%s round %s, card %s)" % [frame.size, said.get_combined_minimum_size(), card._panel.size])
 	card.pick(0)
+
+
+# --- Those on your side and those who are not ---------------------------------------------
+
+func _cast(id: String, at: Vector3, foe: bool, weapon := "") -> Node3D:
+	var one: Node3D = CastMember.new()
+	one.cast_as(id, Content.people[id])
+	one.foe = foe
+	one.weapon = weapon
+	if foe:
+		one.add_to_group("fair_game")
+	_main.npc_root.add_child(one)
+	one.place(Transform3D(Basis.IDENTITY, at))
+	return one
+
+
+func _with_guns_and_without() -> void:
+	var here := Vector3(2.5, 0.1, 40)
+	await _stand(here)
+	_main.wanted.clear()
+	GameState.health = 100.0
+	var friend := _cast("bayport.teo", here + Vector3(1.4, 0, 0.6), false, "base.pistol")
+	friend.follow(_main.player)
+	await _t.frames(40)
+	_t.check(friend._gun == null, "with nobody to shoot at, a friend keeps the gun where it is")
+	var foe := _cast("bayport.guard", here + Vector3(0, 0, -9), true)
+	foe.fight(_main.player)
+	foe.set_process(false)
+	for k in 60 * 15:
+		await _t.frames(1)
+		if friend._gun and k % 60 == 0:
+			friend._gun.dice.seed = 5 + k
+		if foe.down():
+			break
+	_t.check(foe.down(), "whoever comes for you is shot at by whoever is with you")
+	_t.check(_main.wanted.stars == 0, "and that is not your crime (%d stars)" % _main.wanted.stars)
+	await _t.frames(60)
+	_t.check(friend.order == "follow" and friend._gun.hands.held == "", "then the gun is put away and they come along again")
+	friend.free()
+	foe.free()
+
+	foe = _cast("bayport.guard", here + Vector3(0, 0, -7), true, "base.pistol")
+	foe.fight(_main.player)
+	for k in 60 * 15:
+		await _t.frames(1)
+		if k % 60 == 0:
+			foe._gun.dice.seed = 5 + k
+		if GameState.health < 100.0:
+			break
+	_t.check(GameState.health < 100.0, "one of theirs with a gun fires at you (health %.0f)" % GameState.health)
+	foe.take_hit(1000.0, _main.player)
+	await _moment()
+	var lie := _main.get_tree().get_nodes_in_group("interactable").filter(func(node: Node) -> bool: return node.get("id") == "base.pistol")
+	_t.check(foe.down() and lie.size() == 1, "and down they drop it (%d)" % lie.size())
+	for one: Node in lie:
+		one.free()
+	foe.free()
+
+	await _stand(here)
+	GameState.health = 100.0
+	foe = _cast("bayport.guard", here + Vector3(0, 0, -1), true)
+	foe.fight(_main.player)
+	var dodged := false
+	for k in 60 * 6:
+		await _t.frames(1)
+		if _main.player._coming > 0.0:
+			dodged = _main.player.dodge(Vector3.ZERO)
+			break
+	await _t.frames(25)
+	_t.check(dodged and GameState.health == 100.0, "a blow is seen coming, and can be got out of the way of (health %.0f)" % GameState.health)
+	foe.free()
+	await _stand(here)
 
 
 # --- One mission, from its first step to its last ----------------------------------------

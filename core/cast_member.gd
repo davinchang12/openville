@@ -8,6 +8,7 @@ extends "res://core/person.gd"
 ## They have business of their own and mind nobody else's: they do not phone the police.
 
 const Places := preload("res://core/places.gd")
+const Gunman := preload("res://core/gunman.gd")
 
 ## Down, for good.
 signal fell
@@ -25,7 +26,16 @@ const JOG := 4.2
 const RUN := 7.4
 const HIT_REACH := 1.2
 const HIT_EVERY := 1.1
+## A blow is seen coming this long (s): time to get out of its way.
+const WARNS := 0.3
 const HIT := 9.0
+## Armed and with you, they fire at whoever has come for you from this near (m), and look
+## round for them so often (s).
+const COVERS := 40.0
+const LOOKS := 0.4
+## How well they shoot (0 to 1): whoever is in your way, and whoever you brought.
+const FOES_AIM := 0.35
+const FRIENDS_AIM := 0.55
 ## Into a car that stands still this near (m).
 const BOARD := 7.0
 
@@ -44,6 +54,8 @@ var ready_to_talk := false:
 ## Runs when they have had enough (health at or under this), instead of going down.
 var gives_up_at := -1.0
 var gave_up := false
+## What they carry (content/base/weapons), or "" for their fists.
+var weapon := ""
 ## The pose they stand in, where the body knows it.
 var idle_pose := "stand"
 ## What they are at: "stand", "walk", "follow", "ride", "fight", "run".
@@ -58,6 +70,9 @@ var _trail: Array[Vector3] = []
 var _rethink := 0.0
 var _pace := WALK
 var _was_down := false
+var _gun: RefCounted
+var _looks_in := 0.0
+var _lands_in := 0.0
 
 
 ## def: their file in people/. look: what a mission has them wear instead.
@@ -94,6 +109,7 @@ func display_name() -> String:
 
 func stand(facing: Variant = null) -> void:
 	_leave_seat()
+	_put_gun_away()
 	order = "stand"
 	_rest()
 	if facing != null:
@@ -102,6 +118,7 @@ func stand(facing: Variant = null) -> void:
 
 func walk_to(at: Vector3, hurry := false) -> void:
 	_leave_seat()
+	_put_gun_away()
 	order = "walk"
 	_goal = at
 	_pace = JOG if hurry else WALK
@@ -117,6 +134,7 @@ func follow(who: Node3D) -> void:
 ## Into a car, and along with it until told otherwise (someone who follows you gets in and
 ## out as you do).
 func ride(car: Node3D) -> void:
+	_put_gun_away()
 	_seat = car
 	if order != "follow":
 		order = "ride"
@@ -131,10 +149,55 @@ func fight(whom: Node3D) -> void:
 	order = "fight"
 	_target = whom
 	_line.clear()
+	_draw_on(whom)
+
+
+## Their gun out, if they have one, and on someone.
+func _draw_on(whom: Node3D) -> void:
+	if weapon == "":
+		return
+	if _gun == null:
+		_gun = Gunman.new(self, weapon, FOES_AIM if foe else FRIENDS_AIM)
+		_gun.runs = false
+	elif _gun.foe == null:
+		_gun.take_out()
+	_gun.foe = whom
+
+
+func _put_gun_away() -> void:
+	if _gun and _gun.hands.held != "":
+		_gun.foe = null
+		_gun.put_away()
+
+
+## Down, it falls from their hand.
+func _drop_gun() -> void:
+	if _gun:
+		_gun.drop()
+
+
+## With you and armed: whoever of the other side is up and fighting is fired at.
+func _covers_you(delta: float) -> bool:
+	if weapon == "" or not is_instance_valid(_leader) or _flat(_leader.global_position, global_position) > COVERS:
+		return false
+	_looks_in -= delta
+	if _looks_in <= 0.0:
+		_looks_in = LOOKS
+		var nearest: Node3D = null
+		for one: Node3D in get_tree().get_nodes_in_group("fair_game"):
+			if one.get("order") == "fight" and one.state == "stand" and _flat(one.global_position, global_position) < COVERS \
+					and (nearest == null or _flat(one.global_position, global_position) < _flat(nearest.global_position, global_position)):
+				nearest = one
+		if nearest:
+			_draw_on(nearest)
+		else:
+			_put_gun_away()
+	return _gun != null and _gun.foe != null and _gun.fight(delta)
 
 
 func run_from(what: Vector3) -> void:
 	_leave_seat()
+	_put_gun_away()
 	order = "run"
 	var away := global_position - what
 	away.y = 0.0
@@ -154,6 +217,8 @@ func take_hit(damage: float, from: Node3D) -> void:
 		return
 	health -= damage
 	Audio.play_at("sounds/punch.wav", global_position + Vector3.UP)
+	if _gun:
+		_gun.felt(damage)
 	if health <= 0.0:
 		_go_down()
 	elif gives_up_at >= 0.0 and health <= gives_up_at:
@@ -166,6 +231,7 @@ func take_hit(damage: float, from: Node3D) -> void:
 func _go_down() -> void:
 	_leave_seat()
 	state = "down"
+	_drop_gun()
 	_body.set_pose("down")
 	_tell_down()
 
@@ -173,6 +239,7 @@ func _go_down() -> void:
 func _tell_down() -> void:
 	if not _was_down:
 		_was_down = true
+		_drop_gun()
 		ready_to_talk = false
 		fell.emit()
 
@@ -223,7 +290,8 @@ func _process(delta: float) -> void:
 				_rest()
 				arrived.emit()
 		"follow":
-			_keep_up(delta)
+			if not _covers_you(delta):
+				_keep_up(delta)
 		"fight":
 			_go_for(delta)
 		_:
@@ -286,26 +354,34 @@ func _come_up_to(who: Node3D) -> void:
 
 
 func _go_for(delta: float) -> void:
-	var gone: bool = not is_instance_valid(_target) or (_target.has_method("down") and _target.down())
+	var gone: bool = not is_instance_valid(_target) or (_target.has_method("down") and _target.down()) or (_target.is_in_group("player") and GameState.health <= 0.0)
 	if gone:
 		stand()
 		return
 	var car: Node3D = _target.get("vehicle")
 	var at: Vector3 = car.global_position if car else _target.global_position
+	if _gun:
+		_gun.foe = _target
+		if _gun.fight(delta):
+			return
 	if _flat(at, global_position) > (HIT_REACH if car == null else 2.6):
+		_lands_in = 0.0
 		_go(at, JOG * 1.25, delta, HIT_REACH * 0.8)
 		return
 	_line.clear()
 	_face_to(at, delta)
 	_body.animate(0.0, delta)
-	if _punch_cool <= 0.0 and car == null:
-		_punch_cool = HIT_EVERY
-		_body.punch()
-		Audio.play_at("sounds/punch.wav", global_position + Vector3.UP)
-		if _target.is_in_group("player"):
-			GameState.hurt(HIT)
-		elif _target.has_method("take_hit"):
+	if _lands_in > 0.0:
+		_lands_in -= delta
+		if _lands_in <= 0.0:
+			Audio.play_at("sounds/punch.wav", global_position + Vector3.UP)
 			_target.take_hit(HIT, self)
+	elif _punch_cool <= 0.0 and car == null:
+		_punch_cool = HIT_EVERY
+		_lands_in = WARNS
+		_body.punch()
+		if _target.has_method("blow_coming"):
+			_target.blow_coming(self, WARNS)
 
 
 func _face_to(at: Vector3, delta: float) -> void:
