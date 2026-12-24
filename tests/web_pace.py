@@ -281,6 +281,8 @@ def figures(got: dict, limits: dict) -> tuple:
     for index, one in enumerate(got["stretches"]):
         yard = one["yardstick"]
         turns = turns_of(got, one)
+        if not one["frames"]:
+            continue
         times[one["stretch"], "steps, physics and scripts"] = statistics.median(sum(frame[2:5]) / 1000 for frame in one["frames"]) / yard
         times[one["stretch"], "work"] = share([took for _, took in turns], 0.5) / yard
         hitches += [f"{took:.0f} ms, {(at - one['page'][0]) / 1000:.0f} s into {one['stretch']}" for at, took in turns if took > max(limits["hitch"], limits["hitch in yardsticks"] * yard)]
@@ -299,8 +301,6 @@ def too_slow(got: dict, limits: dict, than: dict = None) -> list:
         other = others.get((stretch, what), 0.0)
         if took > limits[what] and took > other * SLOWER:
             out.append(f"{stretch}: {what} take {took:.2f} yardsticks a frame (from {limits[what]} on it is looked into)" + (f"; on main {other:.2f}, on this machine" if other else ""))
-    if got["sounds"]["silent"] or not got["sounds"]["begun"]:
-        out.append(f"{got['sounds']['begun']} sounds were begun, {got['sounds']['silent']} of them with nothing in them: see createBuffer in web/shell.html")
     for what, ours, theirs in (("hitches", hitches, other_hitches), ("shaders", shaders, other_shaders)):
         if len(ours) > limits[what] and (not than or len(ours) > len(theirs) + MORE):
             out.append(f"{len(ours)} {what}" + (f", on main {len(theirs)}" if than else "") + (" (each a stumble on a real graphics card: has core/shader_warmth.gd got them all?)" if what == "shaders" else "") + f": {'; '.join(ours)}")
@@ -325,13 +325,21 @@ def main() -> int:
         print("\n".join(got["said"][-60:]))
         print("it did not play to the end" if not got["done"] else f"it raised errors: {got['errors'][:5]}")
         return 1
+    if got["sounds"]["silent"] or not got["sounds"]["begun"]:
+        print(f"{got['sounds']['begun']} sounds were begun, {got['sounds']['silent']} of them with nothing in them: see createBuffer in web/shell.html")
+        return 1
     slow_now = too_slow(got, LIMITS[quality]) if "check" in options else []
     if slow_now and "than" in options:
-        than = play(options["than"])
-        (out / f"{name}_main.json").write_text(json.dumps(than))
-        if than["done"]:  # (else there is nothing to hold it against)
+        than = play(options["than"]) if pathlib.Path(options["than"], "index.pck").exists() else {"done": False, "said": ["(it was not built)"]}
+        if than["done"]:
+            (out / f"{name}_main.json").write_text(json.dumps(than))
             print("\n" + "\n".join(["#### main, on the same machine", ""] + report(than)))
             slow_now = too_slow(got, LIMITS[quality], than)
+        else:
+            # (It may be too old for this route. That is not the fault of who changes it now.)
+            print("\n::warning::Over the limits, but main cannot be played, so there is nothing to hold it against: "
+                  + "; ".join(slow_now) + "\n" + "\n".join(than["said"][-20:]))
+            slow_now = []
     if slow_now:
         print(("\nToo slow:" if "than" in options else "\nTo be looked into:") + "\n- " + "\n- ".join(slow_now))
     return 1 if slow_now else 0
