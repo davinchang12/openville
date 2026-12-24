@@ -586,7 +586,7 @@ func _frames_of_play() -> Dictionary:
 	_main.quality.hold(2)
 	var high: bool = Materials.high_quality
 	Materials.high_quality = false  # (from here on only for how many come out)
-	var plan := CityPlan.of(_main.city_cfg)
+	var plan: CityPlan = CityPlan.of(_main.city_cfg)
 	var middle: Vector2 = _main.city.lots.district_middles()["glasswater"] if plan.streamed else Vector2(80, 80)
 	var block := plan.nearest_block(middle)
 	var ring := plan.ring(block, 1.5)
