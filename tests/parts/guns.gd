@@ -150,7 +150,7 @@ func _data() -> void:
 	var classes := {}
 	for id: String in Content.weapons:
 		classes[Content.weapons[id]["class"]] = true
-	t.check(classes.size() == 7, "weapons of every class: %s" % [classes.keys()])
+	t.check(classes.size() == 8, "weapons of every class: %s" % [classes.keys()])
 	var pistol: Dictionary = Content.weapons["base.pistol"]
 	var near: Array = [&"limb", &"torso", &"head"].map(func(part: StringName) -> float: return Weapon.damage(pistol, 5.0, part))
 	t.check(near[0] < near[1] and near[1] < near[2] and near[2] >= 100.0, "a hit in the head counts for more than one in the body, and that for more than an arm (%.0f, %.0f, %.0f)" % [near[2], near[1], near[0]])

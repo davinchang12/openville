@@ -253,7 +253,7 @@ func draw(index: int) -> void:
 func usable() -> bool:
 	return player.vehicle == null and not player.swimming and not player.thrown and player.getting_in.is_empty() \
 		and GameState.carrying == "" and not (player.phone and player.phone.visible) \
-		and (player._model.pose in ["stand", "crouch", "leap"] or player._model.pose.begins_with("aim_"))
+		and (player._model.pose in ["stand", "crouch", "leap"] or player._model.pose.begins_with("aim_") or player._model.pose.begins_with("reload_"))
 
 
 ## Something that is aimed is in the hand.
@@ -383,6 +383,8 @@ func _physics_process(delta: float) -> void:
 		steady = move_toward(steady, goal, delta / STEADY_IN)
 		if seated:
 			seat.hold(aim_point())
+		elif weapon().reloading > 0.0:
+			hands.reload(true)
 		else:
 			hands.aim(_from_hand(aim_point()))
 	else:
@@ -391,6 +393,7 @@ func _physics_process(delta: float) -> void:
 			hands.lower()
 		if not seat.window.is_empty():
 			seat.rest()
+		hands.reload(weapon() != null and weapon().reloading > 0.0 and usable())
 	hands.follow(delta)
 	if _to_settle > 0.0:
 		var back := _to_settle * minf(1.0, SETTLE_RATE * delta)

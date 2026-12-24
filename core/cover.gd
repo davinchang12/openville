@@ -4,7 +4,9 @@ extends Node
 ## away from it again; so does walking away from it. Along it you walk with your back to
 ## it, as far as it goes. Aiming, you stand up over it, or at the end of a wall step out
 ## past it; let go and you are behind it again. Firing without aiming, only the weapon
-## comes up over it: nobody can hit you, and you hit little.
+## comes up over it: nobody can hit you, and you hit little. The key with the way to
+## somewhere else held runs you to the next thing that way which hides you from where you
+## look.
 ##
 ## Whether you are hidden is no rule of its own: what is between you and a shot stops it
 ## (core/hit_volumes.gd), and down here something is.
@@ -25,6 +27,11 @@ const STEP_OUT := 0.75
 const STEP_SPEED := 3.6
 ## Walking away from it this long (s) is leaving it.
 const LEAVES_AFTER := 0.15
+## The next one is looked for this far off (m), a bit to either side too (radians), and run
+## to this fast (m/s).
+const NEXT := 11.0
+const NEXT_ASIDE: Array[float] = [0.0, 0.3, -0.3]
+const RUN := 6.4
 const SOLID := HitVolumes.SOLID | 4
 
 var world: Node3D
@@ -39,6 +46,9 @@ var _leaving := 0.0
 var _there := false  # up against it, not still on the way
 ## How far you have stepped out past the end, and to which side (m along `_along()`).
 var _stepped := 0.0
+## On the run to the next: where that is (INF: not), and how long it has to get there (s).
+var _next := Vector3.INF
+var _next_in := 0.0
 
 
 func setup(p_world: Node) -> void:
@@ -61,15 +71,19 @@ func tall() -> bool:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("cover") and not (player.phone and player.phone.visible):
-		if covered():
+		if _next != Vector3.INF:
+			_next = Vector3.INF
+		elif (covered() or not take()) and not run_on():
 			leave()
-		else:
-			take()
+
+
+func _able() -> bool:
+	return not (player.vehicle or player.swimming or player.thrown or player.busy or player.sliding > 0.0 or player.rolling > 0.0 or not player.getting_in.is_empty() or not player.is_on_floor())
 
 
 ## Against whatever is in reach. False: nothing is that would do.
 func take() -> bool:
-	if player.vehicle or player.swimming or player.thrown or player.busy or player.sliding > 0.0 or player.rolling > 0.0 or not player.getting_in.is_empty() or not player.is_on_floor():
+	if not _able():
 		return false
 	var found := _found()
 	if found.is_empty():
@@ -83,6 +97,7 @@ func take() -> bool:
 
 
 func leave() -> void:
+	_next = Vector3.INF
 	if not covered():
 		return
 	out = Vector3.ZERO
@@ -110,7 +125,7 @@ func _found() -> Dictionary:
 		if hit.is_empty() or absf(hit["normal"].y) > 0.5:
 			continue
 		var normal := ((hit["normal"] as Vector3) * Vector3(1, 0, 1)).normalized()
-		var high := _height(hit["position"] - normal * 0.08)
+		var high := _height(hit["position"] - normal * 0.08, player.global_position)
 		if high >= LOWEST:
 			return {"out": normal, "top": high}
 	return {}
@@ -120,18 +135,72 @@ func _ray(from: Vector3, way: Vector3) -> Dictionary:
 	return player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + way, SOLID))
 
 
-## How high the thing at `at` is over your feet: up to where nothing is in the way any more.
-func _height(at: Vector3) -> float:
-	var feet := player.global_position.y
-	if not _ray(Vector3(at.x, feet + TALL, at.z) + out_of(at) * 0.6, -out_of(at) * 0.7).is_empty():
+## Off to the next one, the way that is held. False: none is held, or nothing is there.
+func run_on() -> bool:
+	var way := _held_way()
+	if way == Vector3.ZERO or not _able():
+		return false
+	for aside in NEXT_ASIDE:
+		var spot := _next_along(way.rotated(Vector3.UP, aside))
+		if spot != Vector3.INF:
+			leave()
+			_next = spot
+			_next_in = player.global_position.distance_to(spot) / RUN + 0.6
+			return true
+	return false
+
+
+func _held_way() -> Vector3:
+	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	return Vector3(input.x, 0, input.y).rotated(Vector3.UP, world.camera_rig.yaw).normalized() if input.length() > 0.3 else Vector3.ZERO
+
+
+## A place that way with something high enough between it and where you look, that you can run
+## straight to. What you are behind now is another one only once it has come to an end.
+func _next_along(way: Vector3) -> Vector3:
+	var looked := Vector3.FORWARD.rotated(Vector3.UP, world.camera_rig.yaw)
+	var here := player.global_position
+	var ended := not covered()
+	for metres in range(1, int(NEXT) + 1):
+		var at := here + way * metres
+		if not _ray(here + Vector3.UP * 0.5, at - here).is_empty():
+			return Vector3.INF
+		var hit := _ray(at + Vector3.UP * 0.5, looked * REACH)
+		if hit.is_empty() or absf(hit["normal"].y) > 0.5 or hit["collider"].is_in_group("on_wheels"):
+			ended = true
+			continue
+		var normal := ((hit["normal"] as Vector3) * Vector3(1, 0, 1)).normalized()
+		if ended and metres > 1 and _height(hit["position"] - normal * 0.08, at) >= LOWEST:
+			return (hit["position"] as Vector3) - Vector3.UP * 0.5 + normal * GAP
+	return Vector3.INF
+
+
+func _run(delta: float) -> bool:
+	var to := (_next - player.global_position) * Vector3(1, 0, 1)
+	_next_in -= delta
+	if to.length() < 0.35 or _next_in <= 0.0 or _held_way() == Vector3.ZERO or not _able() or Input.is_action_just_pressed("jump"):
+		_next = Vector3.INF
+		take()
+		return false
+	var way := to.normalized()
+	player.velocity = Vector3(way.x * RUN, -2.0, way.z * RUN)
+	player._move(delta)
+	var model: Node3D = player._model
+	model.rotation.y = lerp_angle(model.rotation.y, atan2(-way.x, -way.z), minf(1.0, 14.0 * delta))
+	model.heading = 0.0
+	model.animate(RUN, delta)
+	return true
+
+
+## How high the thing at `at` is over the feet of whoever stands at `from`: up to where
+## nothing is in the way any more.
+func _height(at: Vector3, from: Vector3) -> float:
+	var feet := from.y
+	var towards := ((from - at) * Vector3(1, 0, 1)).normalized()
+	if not _ray(Vector3(at.x, feet + TALL, at.z) + towards * 0.6, -towards * 0.7).is_empty():
 		return TALL
 	var down := _ray(Vector3(at.x, feet + TALL, at.z), Vector3.DOWN * TALL)
 	return down["position"].y - feet if not down.is_empty() else 0.0
-
-
-## From a thing towards you.
-func out_of(at: Vector3) -> Vector3:
-	return ((player.global_position - at) * Vector3(1, 0, 1)).normalized()
 
 
 func _along() -> Vector3:
@@ -167,6 +236,8 @@ func blind() -> Vector3:
 
 ## A step of yours in cover (see Player.movers).
 func move_player(_player: Node3D, delta: float) -> bool:
+	if _next != Vector3.INF:
+		return _run(delta)
 	if not covered():
 		return false
 	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")

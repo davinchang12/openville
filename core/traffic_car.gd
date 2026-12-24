@@ -891,11 +891,11 @@ func _patrol(delta: float) -> bool:
 		_stopped = true
 		if _wanted.on_foot() < _wanted.RESPONDERS[_wanted.stars] + OFFICERS_OVER:
 			var world := get_tree().get_first_node_in_group("world_root")
-			var crew: Dictionary = def.get("crew", {})
+			var brings: Dictionary = def.get("crew", {})
 			crew.leave()  # (whoever sat beside the driver is one of them)
 			var beside := global_transform.basis.x * (_reach.size.x * 0.5 + 0.25)
-			for k in int(crew.get("count", 2)):
-				world.spawn_cop_at(global_position + beside * (1 if k % 2 == 0 else -1) + global_transform.basis.z * (0.8 - k * 1.6 if k < 2 else 2.4), StringName(crew.get("role", "officer")))
+			for k in int(brings.get("count", 2)):
+				world.spawn_cop_at(global_position + beside * (1 if k % 2 == 0 else -1) + global_transform.basis.z * (0.8 - k * 1.6 if k < 2 else 2.4), StringName(brings.get("role", "officer")))
 		return true
 	return false
 

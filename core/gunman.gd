@@ -661,11 +661,15 @@ func _raise(where: Vector3, delta: float) -> void:
 		_barrel = -who.global_basis.z
 	_barrel = _barrel.slerp(way, minf(1.0, 11.0 * delta)).normalized() if _barrel.dot(way) > -0.95 else way
 	who._face(_barrel * Vector3(1, 0, 1))
-	hands.aim(_barrel)
+	if weapon.reloading > 0.0:
+		hands.reload(true)
+	else:
+		hands.aim(_barrel)
 
 
 func _stand_down() -> void:
 	who._body.low = false
+	hands.reload(false)
 	hands.lower()
 	_barrel = Vector3.ZERO
 

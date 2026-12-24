@@ -83,9 +83,9 @@ func _process(delta: float) -> void:
 		var camera: Camera3D = gunplay.world.camera_rig._camera
 		var strays: float = one.spread(gunplay.steady) if one and one.is_gun() else 0.0
 		_gap = lerpf(_gap, tan(strays) / tan(deg_to_rad(camera.fov * 0.5)) * get_viewport_rect().size.y * 0.5, minf(1.0, 20.0 * delta))
-	for one in _hurts:
-		one[1] -= delta
-	_hurts = _hurts.filter(func(one: Array) -> bool: return one[1] > 0.0)
+	for mark in _hurts:
+		mark[1] -= delta
+	_hurts = _hurts.filter(func(mark: Array) -> bool: return mark[1] > 0.0)
 	_bombs = get_tree().get_nodes_in_group(ThrownWeapon.LIVE).filter(func(bomb: Node3D) -> bool: return bomb.by != gunplay.player and bomb.global_position.distance_to(gunplay.player.global_position) < GRENADE_WITHIN)
 	shown = shown or not _hurts.is_empty() or not _bombs.is_empty()
 	if shown or visible:
@@ -95,9 +95,9 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var at := middle()
-	for one in _hurts:
-		var turn := _turned_to(one[0]) - PI * 0.5
-		var fades := clampf(one[1] / HURT_SECONDS * 1.6, 0.0, 1.0)
+	for hurt in _hurts:
+		var turn := _turned_to(hurt[0]) - PI * 0.5
+		var fades := clampf(hurt[1] / HURT_SECONDS * 1.6, 0.0, 1.0)
 		draw_arc(at, HURT_OUT, turn - HURT_WIDE * 0.5, turn + HURT_WIDE * 0.5, 20, Color(0, 0, 0, 0.35 * fades), 11.0, true)
 		draw_arc(at, HURT_OUT, turn - HURT_WIDE * 0.46, turn + HURT_WIDE * 0.46, 20, Color(Style.LOSS, 0.9 * fades), 6.0, true)
 	for bomb in _bombs:
