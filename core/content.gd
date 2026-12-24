@@ -170,8 +170,8 @@ const CarPaint := preload("res://core/car_paint.gd")
 const PANELS := {"front_bumper": false, "rear_bumper": false, "hood": false, "door": true}
 ## The dark lining of a cabin, seen through its windows, lies this far in (m).
 const LINING := 0.035
-## How far the wheels are moved out in the stand-in for afar (m).
-const WHEELS_OUT := 0.06
+## How far the wheels stand out of the body in the stand-in for afar (m).
+const WHEELS_OUT := 0.01
 ## How far a cover (a lit signal, a broken window) stands off the faces it covers (m).
 const COVER_OFF := 0.012
 
@@ -294,8 +294,9 @@ func _recipe(model: Dictionary) -> Dictionary:
 				far.append_array(ModelFaces.of_part(part, bounds.size.z))
 				continue
 			for center in _wheel_centers(part):
-				# (A body seen from afar has no arches cut in it: the wheels stand out of it.)
-				var turn := Transform3D(Basis(Vector3.UP, PI if center.x < 0.0 else 0.0), center + Vector3(0.0 if absf(center.x) < 0.01 else signf(center.x) * WHEELS_OUT, 0, 0))
+				# (A body seen from afar has no arches cut in it: the wheels are just outside it.)
+				var out_by := maxf(0.0, _half_wide(parts) + WHEELS_OUT - absf(center.x) - float(part["size"][0]) * 0.5) if absf(center.x) > 0.01 else 0.0
+				var turn := Transform3D(Basis(Vector3.UP, PI if center.x < 0.0 else 0.0), center + Vector3(signf(center.x) * out_by, 0, 0))
 				for face in ModelFaces.wheel(part, absf(center.x) < 0.01, true):
 					far.append([turn * (face[0] as PackedVector3Array), Transform3D(turn.basis, Vector3.ZERO) * (face[1] as PackedVector3Array), face[2]])
 		out["drawn"].append(_drawn(_mesh(far, true), material("white", "carpaint"), detail, MODEL_VISIBLE_UP_TO))
@@ -362,6 +363,16 @@ func _add_wheels(kinds: Dictionary, part: Dictionary) -> void:
 	if not kinds.has(kind):
 		kinds[kind] = {"part": part, "both": both, "centers": []}
 	kinds[kind]["centers"].append_array(centers)
+
+
+## Half the width of a vehicle's body, its mirrors aside.
+func _half_wide(parts: Array) -> float:
+	var out := 0.0
+	for part: Dictionary in parts:
+		if not part.has("offset"):
+			for section: Array in part.get("sections", []):
+				out = maxf(out, section[1])
+	return out
 
 
 func _wheel_centers(part: Dictionary) -> Array[Vector3]:

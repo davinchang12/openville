@@ -3876,7 +3876,7 @@ func _run() -> void:
 	# (Nor is a car that a crash above took out of the traffic left in one of the lanes, or
 	# one of the town's that a check drove there and walked away from.)
 	for car in get_tree().get_nodes_in_group("vehicle"):
-		if car.left_behind:
+		if car.driver == null and (car.left_behind or car.key.begins_with("taken:")):
 			car.free()
 		elif car.driver == null and not car.water:
 			car.global_transform = car.home
@@ -5697,7 +5697,7 @@ func _run() -> void:
 	var dg_town := Rect2(0, 0, int(dg_city.get("blocks_x", 3)) * dg_cell, int(dg_city.get("blocks_z", 3)) * dg_cell)
 	var dg_plain := func() -> Node3D:
 		var dg_in_town := func(dg_o: Node) -> bool: return dg_town.has_point(Vector2(dg_o.global_position.x, dg_o.global_position.z))  # (not on its way out)
-		var dg_c: Node3D = _main.traffic.cars().filter(func(dg_o: Node) -> bool: return not dg_o.police and not dg_o.locked and not dg_o.def.get("rider_visible", false) and dg_in_town.call(dg_o))[0]
+		var dg_c: Node3D = _main.traffic.cars().filter(func(dg_o: Node) -> bool: return not dg_o.police and not dg_o.locked and not dg_o.def.get("rider_visible", false) and dg_o.hull.size.z < 5.5 and dg_in_town.call(dg_o))[0]  # (round a bus is a longer run)
 		dg_c.driver["fighter"] = false
 		dg_c.driver["locks"] = false
 		return dg_c

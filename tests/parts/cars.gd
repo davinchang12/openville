@@ -6,6 +6,7 @@ extends RefCounted
 
 const TrafficCar := preload("res://core/traffic_car.gd")
 const FuelTrail := preload("res://core/fuel_trail.gd")
+const FASTER := 4
 const PAD := Vector3(0, 400, -2600)
 
 var t: Node
@@ -21,6 +22,10 @@ func run(p_t: Node) -> void:
 	GameState.subtitle.connect(_on_said)
 	_empty_the_town()
 	_pad()
+	# (Four of the game's seconds in one of ours, in the same steps of a sixtieth: drivers
+	# take their time, and so would these checks.)
+	Engine.time_scale = FASTER
+	Engine.physics_ticks_per_second = 60 * FASTER
 	await _weight()
 	await _overlapping()
 	await _gears()
@@ -39,6 +44,8 @@ func run(p_t: Node) -> void:
 	await _tempers()
 	await _taxi()
 	await _trade()
+	Engine.time_scale = 1.0
+	Engine.physics_ticks_per_second = 60
 	await _what_it_takes()
 	GameState.subtitle.disconnect(_on_said)
 	for action in ["move_forward", "move_left", "run"]:
