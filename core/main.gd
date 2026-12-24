@@ -43,6 +43,7 @@ const Lanes := preload("res://core/lanes.gd")
 const HomeScript := preload("res://core/home.gd")
 const HouseScript := preload("res://core/house.gd")
 const Systems := preload("res://core/systems.gd")
+const Settings := preload("res://core/settings.gd")
 
 const DEFAULT_REGION := "bayport"
 const RESPAWN_SECONDS := 45.0
@@ -107,12 +108,13 @@ var _taken_counter := 0
 var _sun: DirectionalLight3D
 var _environment: Environment
 var _dynamic_counter := 0
-var _respawn_queue: Array[Dictionary] = []  # {key, spawn, index, time}
+var _respawn_queue: Array[Dictionary] = []  # {key, spawn, time}
 
 
 func _ready() -> void:
 	add_to_group("world_root")
 	InputSetup.ensure_actions()
+	Settings.apply()
 	_apply_device_profile()
 
 	GameState.region_id = _choose_region()
@@ -415,7 +417,7 @@ func _build_shop_doors() -> void:
 		glass.material_override = Content.material("glass", "glass")
 		door.add_child(glass)
 		var sign := Label3D.new()
-		sign.text = Content.t("shop_closed")
+		Content.write(sign, "shop_closed")
 		sign.font_size = 48
 		sign.pixel_size = 0.006
 		sign.modulate = Color("e04a3a")
@@ -570,12 +572,11 @@ func spawn_region_state() -> void:
 	_clerks.clear()
 	var spawns: Dictionary = region.get("spawns", {})
 	var item_spawns: Array = spawns.get("items", [])
-	for i in item_spawns.size():
-		_spawn_from_entry(item_spawns[i], i)
+	for entry: Dictionary in item_spawns:
+		_spawn_from_entry(entry)
 	var vehicle_spawns: Array = spawns.get("vehicles", [])
-	for i in vehicle_spawns.size():
-		var entry: Dictionary = vehicle_spawns[i]
-		spawn_vehicle(String(entry.get("vehicle", "")), on_ground(Content.vec3(entry.get("pos"))), deg_to_rad(float(entry.get("rot", 0))), "vehicle:%d" % i)
+	for entry: Dictionary in vehicle_spawns:
+		spawn_vehicle(String(entry.get("vehicle", "")), on_ground(Content.vec3(entry.get("pos"))), deg_to_rad(float(entry.get("rot", 0))), spawn_key(entry))
 	for c in shop_counters:
 		if String(c["item"]) == "":
 			continue
@@ -610,12 +611,20 @@ func spawn_region_state() -> void:
 			spawn_item(spot["item"], spot["pos"], spot["key"], deg_to_rad(spot["yaw"]))
 
 
-func _spawn_from_entry(entry: Dictionary, index: int) -> Node3D:
-	var node := spawn_item(String(entry.get("item", "")), on_ground(Content.vec3(entry.get("pos"))), "spawn:%d" % index, deg_to_rad(float(entry.get("rot", 0))))
+## What something in a region's "spawns" is known by in a save: the "key" it is given
+## there, or what it is and where it stands. (Not its place in the list: that is another
+## one as soon as a line is put in above it.)
+static func spawn_key(entry: Dictionary) -> String:
+	var pos := Content.vec3(entry.get("pos"))
+	var is_item := entry.has("item")
+	return String(entry.get("key", ("spawn:" if is_item else "vehicle:") + "%s@%.1f,%.1f" % [entry.get("item" if is_item else "vehicle", ""), pos.x, pos.z]))
+
+
+func _spawn_from_entry(entry: Dictionary) -> Node3D:
+	var node := spawn_item(String(entry.get("item", "")), on_ground(Content.vec3(entry.get("pos"))), spawn_key(entry), deg_to_rad(float(entry.get("rot", 0))))
 	if node:
 		node.respawn = bool(entry.get("respawn", false))
 		node.spawn_data = entry
-		node.set_meta("spawn_index", index)
 	return node
 
 
@@ -660,7 +669,7 @@ func spawn_vehicle(vehicle_id: String, pos: Vector3, rot_y: float, key: String, 
 ## Called when the player picks something up.
 func remove_item(node: Node3D) -> void:
 	if node.respawn:
-		_respawn_queue.append({"key": node.key, "spawn": node.spawn_data, "index": node.get_meta("spawn_index", 0), "time": RESPAWN_SECONDS})
+		_respawn_queue.append({"key": node.key, "spawn": node.spawn_data, "time": RESPAWN_SECONDS})
 	dynamic_root.remove_child(node)
 	node.queue_free()
 
@@ -672,7 +681,7 @@ func _process(delta: float) -> void:
 		if entry["time"] <= 0.0:
 			_respawn_queue.remove_at(i)
 			if _find_by_key(entry["key"]) == null:
-				_spawn_from_entry(entry["spawn"], int(entry["index"]))
+				_spawn_from_entry(entry["spawn"])
 
 
 func _find_by_key(key: String) -> Node3D:
@@ -842,13 +851,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func build_save_data() -> Dictionary:
 	var removed: Array[String] = []
-	var spawn_count: int = region.get("spawns", {}).get("items", []).size()
-	var item_spawns: Array = region.get("spawns", {}).get("items", [])
-	for i in spawn_count:
-		var spawn_key := "spawn:%d" % i
+	for entry: Dictionary in region.get("spawns", {}).get("items", []):
 		# Respawning spawns (like parcel boxes) come back by themselves, so skip them.
-		if _find_by_key(spawn_key) == null and not bool(item_spawns[i].get("respawn", false)):
-			removed.append(spawn_key)
+		if not bool(entry.get("respawn", false)) and _find_by_key(spawn_key(entry)) == null:
+			removed.append(spawn_key(entry))
 	# What was taken from someone else's home stays gone.
 	if String(city_cfg.get("houses", {}).get("stash", "")) != "":
 		for house in houses:
@@ -878,28 +884,28 @@ func build_save_data() -> Dictionary:
 				state["vehicle"] = child.vehicle_id
 				state["paint"] = child.paint
 			vehicle_states[child.key] = state
+	var you := {"pos": _vec_to_array(player.global_position), "rot": rad_to_deg(player.facing())}
+	if player.vehicle:
+		you["in"] = player.vehicle.key
 	return {
-		"version": GameState.SAVE_VERSION,
+		"version": GameState.SaveFile.VERSION,
 		"region": GameState.region_id,
 		"saved_at": Time.get_datetime_string_from_system(true),
-		"player": {"pos": _vec_to_array(player.global_position), "rot": rad_to_deg(player.facing())},
+		"player": you,
 		"stats": GameState.stats_to_dict(),
 		"time_of_day": snappedf(day_night.time_of_day, 0.01),
 		"day": day_night.day,
 		"world": {"removed": removed, "added": added, "vehicles": vehicle_states},
 		"job": jobs.to_dict(),
+		"wanted": wanted.save(),
 		"systems": Systems.save(systems),
 		"waypoint": _vec_to_array(route.waypoint) if route.waypoint != Vector3.INF else [],
 	}
 
 
 func save_game() -> bool:
-	# A save has you on foot, so you step out of what you drive. Not off a boat, though:
-	# at sea that is over the side.
-	if player.vehicle and not player.vehicle.get("water"):
-		player.exit_vehicle()
 	var ok := GameState.write_save(build_save_data())
-	GameState.notify(Content.t("saved") if ok else "Save failed")
+	GameState.notify(Content.t("saved" if ok else "save_failed"))
 	return ok
 
 
@@ -908,22 +914,32 @@ func load_game() -> bool:
 	if data.is_empty():
 		GameState.notify(Content.t("no_save"))
 		return false
-	if String(data.get("region", "")) != GameState.region_id:
-		push_warning("Save belongs to region '%s'" % data.get("region"))
+	if String(data["region"]) != GameState.region_id:
+		push_warning("Save belongs to region '%s'" % data["region"])
+	apply(data)
+	GameState.notify(Content.t("loaded"))
+	return true
+
+
+## The world and the player as a save has them; as the region starts out where it says
+## nothing, so {} is a new game.
+func apply(data: Dictionary) -> void:
 	if player.vehicle:
 		player.exit_vehicle()
 	player.get_up()
 
 	spawn_region_state()
 	var world: Dictionary = data.get("world", {})
-	for spawn_key in world.get("removed", []):
-		var node := _find_by_key(String(spawn_key))
+	for gone in world.get("removed", []):
+		var node := _find_by_key(String(gone))
 		if node:
 			dynamic_root.remove_child(node)
 			node.queue_free()
 	for entry in world.get("added", []):
 		spawn_dropped_item(String(entry.get("item", "")), Content.vec3(entry.get("pos")), deg_to_rad(float(entry.get("rot", 0))))
 	var vehicle_states: Dictionary = world.get("vehicles", {})
+	var player_data: Dictionary = data.get("player", {})
+	var yours: Node3D = null  # (the one you were in)
 	for vehicle_key in vehicle_states:
 		var state: Dictionary = vehicle_states[vehicle_key]
 		if String(vehicle_key).begins_with("taken:"):
@@ -938,6 +954,8 @@ func load_game() -> bool:
 				taken.security.set_window(true)
 			if taken:
 				taken.state_from_dict(state.get("parts", {}))
+			if vehicle_key == player_data.get("in", ""):
+				yours = taken
 			continue
 		var vehicle := _find_by_key(String(vehicle_key))
 		if vehicle and state.has("fuel"):
@@ -948,25 +966,32 @@ func load_game() -> bool:
 			vehicle.security.set_window(bool(state.get("window_broken", false)))
 			vehicle.state_from_dict(state.get("parts", {}))
 		if vehicle:
-			vehicle.global_position = Content.vec3(vehicle_states[vehicle_key].get("pos"))
-			vehicle.rotation.y = deg_to_rad(float(vehicle_states[vehicle_key].get("rot", 0)))
+			vehicle.global_position = Content.vec3(state.get("pos"))
+			vehicle.rotation.y = deg_to_rad(float(state.get("rot", 0)))
+			if vehicle_key == player_data.get("in", ""):
+				yours = vehicle
 
-	var player_data: Dictionary = data.get("player", {})
-	player.global_position = Content.vec3(player_data.get("pos", [0, 0, 0]))
+	GameState.reset_for_region()
+	if player_data.is_empty():
+		_place_player_at_start()
+	else:
+		player.global_position = Content.vec3(player_data["pos"])
+		player.set_facing(deg_to_rad(float(player_data.get("rot", 0))))
 	player.velocity = Vector3.ZERO
-	player.set_facing(deg_to_rad(float(player_data.get("rot", 0))))
-	camera_rig.yaw = player.facing()
+	if yours:
+		player.enter_vehicle(yours)
+	camera_rig.yaw = yours.rotation.y if yours else player.facing()
 	camera_rig.snap_to_target()
 	GameState.stats_from_dict(data.get("stats", {}))
 	jobs.restore(data.get("job", {}))
 	var marked: Array = data.get("waypoint", [])
 	route.mark(Content.vec3(marked) if marked.size() == 3 else Vector3.INF)
 	day_night.day = int(data.get("day", 0))
-	if data.has("time_of_day"):
-		day_night.set_time(float(data["time_of_day"]))
+	day_night.set_time(float(data.get("time_of_day", region.get("start_time", 16.5))))
+	update_shops()
+	weather.settle()
+	wanted.restore(data.get("wanted", {}))
 	Systems.restore(systems, data.get("systems", {}))
-	GameState.notify(Content.t("loaded"))
-	return true
 
 
 static func _vec_to_array(v: Vector3) -> Array:

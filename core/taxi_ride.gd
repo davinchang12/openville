@@ -183,19 +183,37 @@ func skip() -> void:
 func _out(paid: bool) -> void:
 	var player: Node3D = world.player
 	var was_riding := riding
-	riding = false
 	if was_riding:
+		_on_foot()
 		var kerb := _at.basis.x * float(world._driving_side()) * 1.9
 		player.global_position = _at.origin + kerb + Vector3.UP * 0.2
-		player._collider.disabled = false
-		player._model.set_pose("stand")
-		player._model.rotation = Vector3(0.0, _at.basis.get_euler().y, 0.0)
-		player.visible = true
-		world.camera_rig.target = player
+		player.set_facing(_at.basis.get_euler().y)
 	if was_riding and paid:
 		fare = mini(GameState.money, START + roundi(_driven * PER_METRE))
 		GameState.try_spend(fare)
 		GameState.say(Content.t("driver"), Content.t("taxi_paid", [GameState.format_money(fare)]))
+	_let_go()
+
+
+func _on_foot() -> void:
+	var player: Node3D = world.player
+	riding = false
+	player._collider.disabled = false
+	player._model.set_pose("stand")
+	player._model.rotation = Vector3.ZERO
+	player.visible = true
+	world.camera_rig.target = player
+
+
+## Another game is loaded: whoever was in the back is where that one has them, on foot or
+## at a wheel.
+func restore(_data: Dictionary) -> void:
+	if riding and world.player.vehicle:
+		riding = false
+	elif riding:
+		var facing: float = world.player.facing()
+		_on_foot()
+		world.player.set_facing(facing)
 	_let_go()
 
 

@@ -1,7 +1,8 @@
 extends Node
 ## Autoload "Audio": loads sounds from content/sounds (plain WAV files, like all content)
 ## and plays them. Positional sounds fade with distance; looping sounds are for engines
-## and city ambience.
+## and city ambience. Each kind of sound goes to a bus of its own, which is what the player
+## makes louder or softer (core/settings.gd): "Effects" here, "Music" and "Voices".
 
 const SOUND_ROOT := "res://content/"
 
@@ -34,6 +35,7 @@ func stream(path: String, loop := false) -> AudioStreamWAV:
 ## A looping positional player, e.g. an engine. The caller adds it as a child.
 func loop_player(path: String, volume_db := 0.0, max_distance := 45.0) -> AudioStreamPlayer3D:
 	var player := AudioStreamPlayer3D.new()
+	player.bus = &"Effects"
 	player.stream = stream(path, true)
 	player.volume_db = volume_db
 	player.max_distance = max_distance
@@ -49,6 +51,7 @@ func play_at(path: String, pos: Vector3, volume_db := 0.0, pitch := 1.0) -> void
 	if s == null or scene == null:
 		return
 	var player := AudioStreamPlayer3D.new()
+	player.bus = &"Effects"
 	player.stream = s
 	player.volume_db = volume_db
 	player.pitch_scale = pitch
@@ -66,6 +69,7 @@ func play_ui(path: String, volume_db := 0.0) -> void:
 	if s == null:
 		return
 	var player := AudioStreamPlayer.new()
+	player.bus = &"Effects"
 	player.stream = s
 	player.volume_db = volume_db
 	add_child(player)
