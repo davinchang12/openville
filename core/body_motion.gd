@@ -58,6 +58,8 @@ const UPPER := {
 	"talk": {"seconds": 5.2},
 	"sweep": {"seconds": 1.9},
 	"cheer": {"seconds": 2.4},
+	"choke": {"chest": [5, 0], "head": [-6, 0],
+		"palms": [Vector3(0.030, 1.350, -0.300), Vector3(-0.080, 1.430, -0.270)], "elbows": [Vector3(1.0, -0.5, 0.0), Vector3(1.0, -0.2, 0.0)]},
 }
 ## Moments of a gesture worked out; between two of them is some of each.
 const GESTURE := 40
@@ -465,21 +467,82 @@ const HELD := {
 }
 
 
+## Moves that go through a few moments: how far on each is (0 to 1), and how the limbs are
+## then, as in HELD, with "hips", how high they are over where the feet are said to be (m).
+## "climb" goes round: a cycle is two rungs. (`Humanoid.stage`)
+const STAGES := {
+	# Hanging from an edge by the hands, 2.0 m over the feet; then up on it: pulled up, pressed
+	# up, a knee on it, and standing (core/climbing.gd says how high the feet are at each).
+	"mantle": [
+		[0.0, {"thigh": [[7, 3], [-5, 3]], "shin": [[-16, 0], [-24, 0]], "foot": [[-35, 0]], "arm": [[173, 3]], "fore": [[8, 0]], "head": 14, "hips": 0.92}],
+		[0.35, {"thigh": [[42, 5], [8, 4]], "shin": [[-78, 0], [-34, 0]], "foot": [[-25, 0]], "arm": [[118, 12]], "fore": [[104, 0]], "spine": -8, "head": 10, "hips": 0.92}],
+		[0.6, {"thigh": [[18, 4], [70, 8]], "shin": [[-22, 0], [-104, 0]], "foot": [[-20, 0]], "arm": [[34, 16]], "fore": [[18, 0]], "spine": -34, "head": 14, "hips": 0.92}],
+		[0.8, {"thigh": [[96, 6], [52, 6]], "shin": [[-112, 0], [-104, 0]], "foot": [[12, 0], [-30, 0]], "arm": [[52, 12]], "fore": [[26, 0]], "spine": -42, "head": 22, "hips": 0.56}],
+		[1.0, {"thigh": [[14, 3], [-8, 3]], "shin": [[-22, 0], [-16, 0]], "arm": [[10, 8]], "fore": [[26, 0]], "spine": -6, "hips": 0.90}]],
+	# Over something low on one hand, the knees drawn up beside it.
+	"vault": [
+		[0.0, {"thigh": [[52, 4], [-14, 4]], "shin": [[-62, 0], [-38, 0]], "foot": [[-10, 0], [-35, 0]], "arm": [[72, 4], [48, 8]], "fore": [[16, 0], [30, 0]], "spine": -16, "head": 10, "hips": 0.90}],
+		[0.45, {"thigh": [[98, -4], [82, 14]], "shin": [[-100, 0], [-84, 0]], "foot": [[-15, 0]], "arm": [[40, 16], [-28, 40]], "fore": [[4, 0], [34, 0]], "spine": -30, "head": 20, "hips": 0.80}],
+		[0.78, {"thigh": [[62, 4], [26, 8]], "shin": [[-34, 0], [-62, 0]], "foot": [[4, 0], [-20, 0]], "arm": [[10, 30], [16, 34]], "fore": [[28, 0]], "spine": -14, "head": 6, "hips": 0.90}],
+		[1.0, {"thigh": [[30, 3], [-16, 3]], "shin": [[-40, 0], [-34, 0]], "arm": [[-24, 8], [30, 8]], "fore": [[70, 0]], "spine": -12, "head": 6, "hips": 0.88}]],
+	"climb": [
+		[0.0, {"thigh": [[30, 7], [82, 9]], "shin": [[-48, 0], [-106, 0]], "foot": [[14, 0], [18, 0]], "arm": [[150, 3], [98, 8]], "fore": [[14, 0], [72, 0]], "head": 12, "hips": 0.82}],
+		[0.5, {"thigh": [[82, 9], [30, 7]], "shin": [[-106, 0], [-48, 0]], "foot": [[18, 0], [14, 0]], "arm": [[98, 8], [150, 3]], "fore": [[72, 0], [14, 0]], "head": 12, "hips": 0.82}],
+		[1.0, {"thigh": [[30, 7], [82, 9]], "shin": [[-48, 0], [-106, 0]], "foot": [[14, 0], [18, 0]], "arm": [[150, 3], [98, 8]], "fore": [[14, 0], [72, 0]], "head": 12, "hips": 0.82}]],
+	# Along the ground on a hip and a hand, one leg out ahead.
+	"slide": [
+		[0.0, {"thigh": [[56, 4], [86, 16]], "shin": [[-12, 0], [-128, 0]], "foot": [[8, 0], [-10, 0]], "arm": [[34, 34], [-52, 26]], "fore": [[34, 0], [6, 0]], "spine": -24, "head": -14, "hips": 0.25, "tip": 40}]],
+	# In the air: going up (0), and down again with the legs reaching for the ground (1).
+	"leap": [
+		[0.0, {"thigh": [[64, 3], [-12, 3]], "shin": [[-72, 0], [-36, 0]], "foot": [[-20, 0], [-40, 0]], "arm": [[-22, 14], [58, 10]], "fore": [[58, 0], [70, 0]], "spine": -8, "hips": 0.92}],
+		[1.0, {"thigh": [[34, 5], [12, 5]], "shin": [[-44, 0], [-32, 0]], "foot": [[-16, 0], [-26, 0]], "arm": [[26, 44], [12, 48]], "fore": [[42, 0], [46, 0]], "spine": -12, "head": -6, "hips": 0.92}]],
+	"roll": [
+		[0.0, {"thigh": [[116, 7]], "shin": [[-126, 0]], "foot": [[-20, 0]], "arm": [[74, 10]], "fore": [[84, 0]], "spine": -38, "head": -32, "hips": 0.44}]],
+}
+
+
+## A moment of one of STAGES: how the bones are turned, and [the tip (radians), the hips].
+static func staged(move: String, share: float, turns: Array[Quaternion]) -> Vector2:
+	var moments: Array = STAGES[move]
+	var i := 0
+	while i < moments.size() - 1 and share > moments[i + 1][0]:
+		i += 1
+	var j := mini(i + 1, moments.size() - 1)
+	var one := _stage(move, i)
+	var two := _stage(move, j)
+	var between := 0.0 if i == j else smoothstep(0.0, 1.0, (share - moments[i][0]) / (moments[j][0] - moments[i][0]))
+	for bone in Body.BONES:
+		turns[bone] = one[bone].slerp(two[bone], between)
+	var from: Dictionary = moments[i][1]
+	var to: Dictionary = moments[j][1]
+	return Vector2(deg_to_rad(lerpf(from.get("tip", 0.0), to.get("tip", 0.0), between)), lerpf(from["hips"], to["hips"], between))
+
+
+static func _stage(move: String, i: int) -> Array[Quaternion]:
+	var key := "%s %d" % [move, i]
+	if not _poses.has(key):
+		_poses[key] = _limbs(STAGES[move][i][1])
+	return _poses[key]
+
+
 ## How flat a skirt lies over the thighs, sitting (1: as it hangs).
-const LAP := {"sit": 0.58, "ride": 0.64, "crouch": 0.75, "kneel": 0.65}
+const LAP := {"sit": 0.58, "ride": 0.64, "crouch": 0.75, "kneel": 0.65, "slide": 0.7, "roll": 0.55, "climb": 0.75, "vault": 0.6}
 
 
 ## How the bones are turned in one of the HELD poses.
 static func held(pose: String) -> Array[Quaternion]:
 	if not _poses.has(pose):
-		var how: Dictionary = HELD[pose]
-		var out := _rest()
-		out[Body.SPINE] = Quaternion(Vector3.RIGHT, deg_to_rad(how.get("spine", 0)))
-		out[Body.HEAD] = Quaternion(Vector3.RIGHT, deg_to_rad(how.get("head", 0)))
-		for limb: Array in [["thigh", Body.THIGH_L], ["shin", Body.SHIN_L], ["foot", Body.FOOT_L], ["arm", Body.ARM_L], ["fore", Body.FORE_L]]:
-			var two: Array = how.get(limb[0], [[0, 0]])
-			for i in 2:
-				var turn: Array = two[mini(i, two.size() - 1)]
-				out[limb[1] + i] = Quaternion.from_euler(Vector3(deg_to_rad(turn[0]), 0.0, deg_to_rad(turn[1]) * (-1.0 if i == 0 else 1.0)))
-		_poses[pose] = out
+		_poses[pose] = _limbs(HELD[pose])
 	return _poses[pose]
+
+
+static func _limbs(how: Dictionary) -> Array[Quaternion]:
+	var out := _rest()
+	out[Body.SPINE] = Quaternion(Vector3.RIGHT, deg_to_rad(how.get("spine", 0)))
+	out[Body.HEAD] = Quaternion(Vector3.RIGHT, deg_to_rad(how.get("head", 0)))
+	for limb: Array in [["thigh", Body.THIGH_L], ["shin", Body.SHIN_L], ["foot", Body.FOOT_L], ["arm", Body.ARM_L], ["fore", Body.FORE_L]]:
+		var two: Array = how.get(limb[0], [[0, 0]])
+		for i in 2:
+			var turn: Array = two[mini(i, two.size() - 1)]
+			out[limb[1] + i] = Quaternion.from_euler(Vector3(deg_to_rad(turn[0]), 0.0, deg_to_rad(turn[1]) * (-1.0 if i == 0 else 1.0)))
+	return out

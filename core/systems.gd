@@ -11,6 +11,13 @@ extends RefCounted
 ## touch screen adds it to `touch.buttons`.
 
 const ALL := {
+	"climbing": "res://core/climbing.gd",
+	"cockpit": "res://core/cockpit.gd",
+	"stealth": "res://core/stealth.gd",
+	"diving": "res://core/diving.gd",
+	"sea_floor": "res://core/sea_floor.gd",
+	"skills": "res://core/skills.gd",
+	"radio": "res://core/radio.gd",
 }
 
 

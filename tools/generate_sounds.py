@@ -294,6 +294,26 @@ def shutter() -> np.ndarray:
     return ((hum + ticks * 0.45 + rattle * 0.18) * run + clank(0.0, 0.7) + clank(1.47, 1.0)) * tail
 
 
+def whistle() -> np.ndarray:
+    """Two notes through the teeth: "psst, over here"."""
+    time = t(0.62)
+    pitch = np.where(time < 0.26, 1900 + 700 * time, 2450 - 2100 * np.clip(time - 0.3, 0, None) ** 1.4)
+    tone = np.sin(2 * np.pi * np.cumsum(pitch) / RATE + 0.25 * np.sin(2 * np.pi * 6.5 * time))
+    air = bandpass(np.random.default_rng(3).standard_normal(len(time)), 1600, 3400) * 0.14
+    first = np.clip(time / 0.02, 0, 1) * np.clip((0.25 - time) / 0.03, 0, 1)
+    second = np.clip((time - 0.29) / 0.02, 0, 1) * np.clip((0.6 - time) / 0.1, 0, 1)
+    return (tone + air) * (first + second)
+
+
+def tuning() -> np.ndarray:
+    """A dial going past what is between two stations."""
+    time = t(0.45)
+    dice = np.random.default_rng(12)
+    noise = bandpass(dice.standard_normal(len(time)), 700, 4200) * (0.6 + 0.4 * np.sin(2 * np.pi * 9 * time))
+    squeal = np.sin(2 * np.pi * np.cumsum(900 + 1500 * np.abs(np.sin(5.0 * time))) / RATE) * 0.22
+    return (noise + squeal) * np.sin(np.pi * time / 0.45) ** 0.7
+
+
 if __name__ == "__main__":
     save("engine_car", engine(42, 2.0, 0.2), 0.7)
     save("engine_scooter", engine(88, 1.0, 0.6), 0.6)
@@ -315,3 +335,5 @@ if __name__ == "__main__":
     save("glass_break", glass_break(), 0.8)
     save("car_alarm", car_alarm(3.0), 0.6)
     save("shutter", shutter(), 0.75)
+    save("whistle", whistle(), 0.6)
+    save("tuning", tuning(), 0.45)

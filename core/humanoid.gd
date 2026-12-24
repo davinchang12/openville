@@ -35,6 +35,13 @@ var aim_pitch := 0.0
 ## Which way they walk, seen from where they face (radians, to the left; PI is backwards):
 ## the hips and the legs turn that way and the shoulders stay.
 var heading := 0.0
+## How far the whole body leans over its feet, forward (negative) and to the left (radians),
+## and how far the shoulders have turned ahead of the hips (to the left): starting, stopping
+## and turning have weight. For whoever has a speed of their own that changes: the player.
+var lean := Vector2.ZERO
+var twist := 0.0
+## How fast the legs take up a new speed (m/s each second).
+var pick_up := PICK_UP
 ## Arms held forward, holding something in front of the chest.
 var carrying := false:
 	set(value):
@@ -54,6 +61,13 @@ var phoning := false:
 const VISIBLE_UP_TO := 160.0
 ## The poses in which a body stays where it is, but moves (Motion.standing).
 const STILL := {"lean": Motion.LEANING, "kneel": Motion.KNEELING, "dance": Motion.DANCING}
+## The head is not drawn: the camera is in it.
+var headless := false:
+	set(value):
+		headless = value
+		if _pelvis:
+			_pelvis.set_bone_pose_scale(Body.HEAD, Vector3.ONE * (0.001 if value else 1.0))
+
 ## The height of the hips in a pose that is not standing (m), and how far the body is
 ## tipped over (degrees: 90 on the back, -90 on the face).
 const LOW := {"sit": 0.47, "ride": 0.86, "down": 0.14, "prone": 0.14}
@@ -61,7 +75,6 @@ const TIPPED := {"down": 90.0, "prone": -90.0}
 ## Seconds from one pose to the next, and up off the ground.
 const CHANGE := 0.22
 const GET_UP := 0.5
-## How fast the legs take up a new speed (m/s each second).
 const PICK_UP := 16.0
 ## Further from the eye than the first of these a body moves every second frame, than the
 ## second every third.
@@ -121,6 +134,7 @@ var _camera_phone: BoneAttachment3D
 ## Where in a gesture they are (0 to 1), and how far the hips have turned to `heading`.
 var _moment := 0.0
 var _aside := 0.0
+var _leant := false
 ## How far the body has tipped from treading water (0, upright) to a crawl (1, lying
 ## along the surface).
 var _stroke := 0.0
@@ -230,12 +244,30 @@ func _ready() -> void:
 
 
 static func has_pose(p_pose: String) -> bool:
-	return Motion.HELD.has(p_pose) or Motion.UPPER.has(p_pose) or STILL.has(p_pose) or p_pose in ["stand", "crouch", "swim"]
+	return Motion.HELD.has(p_pose) or Motion.UPPER.has(p_pose) or STILL.has(p_pose) or Motion.STAGES.has(p_pose) or p_pose in ["stand", "crouch", "swim"]
 
 
 ## Someone whose legs `animate` moves: not lying, sitting or swimming.
 func _on_their_feet() -> bool:
-	return not Motion.HELD.has(pose) and pose != "swim"
+	return not Motion.HELD.has(pose) and not Motion.STAGES.has(pose) and pose != "swim"
+
+
+## A moment (0 to 1) of a move in Motion.STAGES, pose "vault", "mantle", "climb"... Call it
+## as the move goes on, instead of animate().
+func stage(share: float) -> void:
+	if _pelvis == null or not Motion.STAGES.has(pose):
+		return
+	_stage_at(share)
+	_show()
+
+
+func _stage_at(share: float) -> void:
+	if _to.size() != Body.BONES:
+		_to.resize(Body.BONES)
+	_hips_to = Vector3.ZERO
+	var lie := Motion.staged(pose, share, _to)
+	# (A roll goes over the head once.)
+	_lie_to = Vector2(lie.x - (TAU * share if pose == "roll" and share < 1.0 else 0.0), lie.y * _size)
 
 
 ## How they are with their legs at rest.
@@ -255,18 +287,23 @@ func set_pose(p_pose: String) -> void:
 	for bone in Body.BONES:
 		_from.append(_pelvis.get_bone_pose_rotation(bone))
 	_hips_from = _pelvis.get_bone_pose_position(Body.HIPS)
+	_pelvis.rotation = Vector3(_pelvis.rotation.x, 0.0, 0.0)
+	_pelvis.position = Vector3(0.0, _pelvis.position.y, 0.0)
+	_leant = false
 	_lie_from = Vector2(_pelvis.rotation.x, _pelvis.position.y)
 	_lap_from = _lap_to
 	_lap_to = Motion.LAP.get("crouch" if low else pose, 1.0)
+	_lie_to = Vector2(deg_to_rad(TIPPED.get(pose, 0.0)), LOW.get(pose, Body.HIP_HEIGHT * _size))
 	if Motion.HELD.has(pose):
 		_to = Motion.held(pose).duplicate()
 		_hips_to = Vector3.ZERO
+	elif Motion.STAGES.has(pose):
+		_stage_at(0.0)
 	else:
 		var at := int(_idle * Motion.KEPT)
 		var still := _at_rest()
 		_to = still.turns.slice(at * Body.BONES, (at + 1) * Body.BONES)
 		_hips_to = still.hips[at]
-	_lie_to = Vector2(deg_to_rad(TIPPED.get(pose, 0.0)), LOW.get(pose, Body.HIP_HEIGHT * _size))
 	_take_in_hand()
 	_hold()
 	_punch = 0.0
@@ -378,8 +415,9 @@ func _show() -> void:
 		for bone in Body.BONES:
 			_pelvis.set_bone_pose_rotation(bone, _to[bone])
 		_pelvis.set_bone_pose_position(Body.HIPS, _hips_to)
-		_pelvis.rotation.x = _lie_to.x
-		_pelvis.position.y = _lie_to.y
+		if not _leant:
+			_pelvis.rotation.x = _lie_to.x
+			_pelvis.position.y = _lie_to.y
 		_lay_lap(_lap_to)
 		_lap_from = _lap_to
 		_place_broom()
@@ -442,7 +480,8 @@ func animate(speed: float, delta: float) -> void:
 		var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
 		var far := camera.global_position.distance_to(global_position) if camera else 0.0
 		_every = 1 if far < FAR[0] else (2 if far < FAR[1] else 3)
-	_pace = move_toward(_pace, speed, PICK_UP * delta)
+	_pace = move_toward(_pace, speed, pick_up * delta)
+	_lean_over()
 	# Backwards the legs go through their steps the other way round.
 	var back := absf(heading) > PI * 0.5 + 0.1
 	var aside := (heading - signf(heading) * PI if back else heading) if speed > 0.0 else 0.0
@@ -451,7 +490,7 @@ func animate(speed: float, delta: float) -> void:
 	var acts := Motion.UPPER.has(pose)
 	if acts and Motion.upper(pose).seconds > 0.0:
 		_moment = fmod(_moment + delta / Motion.upper(pose).seconds, 1.0)
-	var free := _blend >= 1.0 and _punch <= 0.0 and not carrying and not phoning and not acts and _aside == 0.0
+	var free := _blend >= 1.0 and _punch <= 0.0 and not carrying and not phoning and not acts and _aside == 0.0 and twist == 0.0
 	var crouched := low or pose == "crouch"
 
 	# Keeping to a speed, as nearly everyone does nearly always: one table.
@@ -522,8 +561,21 @@ func animate(speed: float, delta: float) -> void:
 		_to[Body.HIPS] = turn * _to[Body.HIPS]
 		_hips_to = turn * _hips_to
 		_to[Body.SPINE] = _to[Body.HIPS].inverse() * chest
+	if twist != 0.0:
+		_to[Body.SPINE] = _to[Body.SPINE] * Quaternion(Vector3.UP, twist * 0.55)
+		_to[Body.HEAD] = _to[Body.HEAD] * Quaternion(Vector3.UP, twist * 0.45)
 	_hold()
 	_show()
+
+
+## Tips the body over about its feet by `lean`. (Not while it is still getting up.)
+func _lean_over() -> void:
+	if _blend < 1.0 or (lean == Vector2.ZERO and not _leant):
+		return
+	_leant = lean != Vector2.ZERO
+	var over := Basis.from_euler(Vector3(lean.x, 0.0, lean.y))
+	_pelvis.rotation = Vector3(lean.x, 0.0, lean.y)
+	_pelvis.position = over * Vector3(0.0, Body.HIP_HEIGHT * _size, 0.0)
 
 
 ## Where a foot is (its ankle; toes to -Z, the sole `Body.ANKLE` below), seen from this
@@ -579,5 +631,37 @@ func swim(speed: float, delta: float, float_depth := 1.35) -> void:
 		var over := Quaternion.from_euler(Vector3(-(turn + PI * i), 0, out * 0.15))
 		_to[Body.ARM_L + i] = tread.slerp(over, _stroke)
 		_to[Body.FORE_L + i] = Quaternion(Vector3.RIGHT, lerpf(0.5, 0.2 + 1.2 * maxf(0.0, sin(turn + PI * i)), _stroke))
+	_hold()
+	_show()
+
+
+## Under water, pose "swim": along `up` (radians, the way they are going, up is positive), the
+## legs kicking and the arms reaching ahead and drawing back; still, they hang in the water
+## and scull. speed in m/s. Call every frame instead of animate().
+func swim_under(speed: float, delta: float, up: float) -> void:
+	if pose != "swim" or _pelvis == null:
+		return
+	_stroke = move_toward(_stroke, 1.0 if speed > 0.3 else 0.0, delta * 2.5)
+	_idle = fposmod(_idle + delta * (1.6 + speed * 1.1) / TAU, 1.0)
+	var turn := _idle * TAU
+	_lie(lerpf(deg_to_rad(-14.0), deg_to_rad(-88.0) + up, _stroke), 0.95)
+	_hips_to = Vector3.ZERO
+	_to[Body.HIPS] = Quaternion.IDENTITY
+	_to[Body.SPINE] = Quaternion.from_euler(Vector3(0.06 * sin(turn), 0.0, 0.0))
+	_to[Body.HEAD] = Quaternion.from_euler(Vector3(lerpf(0.1, 0.75, _stroke), 0.0, 0.0))
+	# A stroke: out from ahead of the head (0), round and down to the hips, and up again
+	# close under the chest.
+	var draw := smoothstep(0.0, 0.55, _idle) - smoothstep(0.62, 1.0, _idle)
+	var wide := sin(PI * clampf(_idle / 0.55, 0.0, 1.0))
+	for i in 2:
+		var out := -1.0 if i == 0 else 1.0
+		var beat := sin(turn * 3.0 + PI * i)
+		_to[Body.THIGH_L + i] = Quaternion(Vector3.RIGHT, beat * 0.24 + 0.25 * (1.0 - _stroke))
+		_to[Body.SHIN_L + i] = Quaternion(Vector3.RIGHT, -0.22 - maxf(0.0, beat) * 0.35 - 0.35 * (1.0 - _stroke))
+		_to[Body.FOOT_L + i] = Quaternion(Vector3.RIGHT, -0.95)
+		var scull := Quaternion.from_euler(Vector3(deg_to_rad(35.0) + sin(turn + PI * i) * 0.35, 0.0, out * deg_to_rad(52.0)))
+		var pull := Quaternion.from_euler(Vector3(lerpf(deg_to_rad(168.0), deg_to_rad(18.0), draw), 0.0, out * (0.08 + wide * 0.75)))
+		_to[Body.ARM_L + i] = scull.slerp(pull, _stroke)
+		_to[Body.FORE_L + i] = Quaternion(Vector3.RIGHT, lerpf(0.6, 0.12 + 1.3 * maxf(0.0, sin(TAU * (_idle - 0.55))), _stroke))
 	_hold()
 	_show()

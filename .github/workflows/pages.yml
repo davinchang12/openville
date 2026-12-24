@@ -57,6 +57,8 @@ jobs:
           ~/godot-cache/godot --headless --path . --import
           ~/godot-cache/godot --headless --path . --export-release "Web" build/web/index.html
           test -f build/web/index.pck
+          # The car radio's songs lie beside the game and are fetched when a station is tuned to.
+          mkdir -p build/web/radio && cp content/radio/*.mp3 build/web/radio/
       - name: Weigh it
         run: python3 tools/weigh_web.py build/web | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-pages-artifact@v3
