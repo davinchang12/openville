@@ -1352,7 +1352,7 @@ func _games() -> void:
 		await _wait(4)
 		player.enter_vehicle(car)
 		car.speed = 30.0
-		await _as_it_is("game_jump", 52)
+		await _as_it_is("game_jump", 60)
 		player.exit_vehicle()
 	if high:
 		await _race_pictures(drawn)  # (last: the longest by far)
