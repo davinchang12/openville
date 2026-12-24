@@ -57,6 +57,8 @@ const UPPER := {
 		"palms": [Vector3(0.330, 1.690, -0.110), Vector3(0.330, 1.690, -0.110)], "elbows": [Vector3(1.0, -0.6, 0.1), Vector3(1.0, -0.6, 0.1)]},
 	"point": {"chest": [0, 12], "head": [0, 0],
 		"palms": [null, Vector3(0.110, 1.480, -0.575)], "elbows": [null, Vector3(1.0, -0.7, 0.0)]},
+	"helm": {"chest": [2, 0], "head": [-2, 0],
+		"palms": [Vector3(0.170, 1.020, -0.400), Vector3(0.170, 1.020, -0.400)], "elbows": [Vector3(0.8, -1.0, 0.2), Vector3(0.8, -1.0, 0.2)]},
 	"talk": {"seconds": 5.2},
 	"sweep": {"seconds": 1.9},
 	"cheer": {"seconds": 2.4},

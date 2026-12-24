@@ -26,8 +26,6 @@ const HURT_DRIVER_FROM := 12.0  # m/s: hard enough to hurt whoever drives
 ## ("handling", see core/vehicle_handling.gd). Models face -Z.
 
 const GRAVITY := 20.0
-## Boats need at least this much water (m below sea level) under the bow.
-const SHALLOW := 0.6
 
 var vehicle_id := ""
 var def: Dictionary = {}
@@ -119,13 +117,12 @@ var _box_center := Vector3.ZERO
 ## Where the vehicle came to rest; while it is still there, parked, it does no work.
 var _resting_at := Transform3D()
 var _resting := false
-## Boats ("water": true) float at sea level and stop where the water gets shallow.
+## A boat ("water": true): core/boat.gd.
 var water := false
 ## Litres in the tank; vehicles with "fuel_capacity" burn "fuel_per_km" as they drive
 ## (scaled for the game: a tank lasts tens of kilometres) and won't pull when empty.
 var fuel := 0.0
 var fuel_capacity := 0.0
-var _bob_time := 0.0
 var lights: Node3D
 ## 100 = new, 0 = burnt out. Low health smokes, then burns, then explodes (VehicleDamage).
 var health := 100.0
@@ -204,9 +201,9 @@ func setup(p_vehicle_id: String, p_def: Dictionary, p_key: String) -> void:
 	collision_layer = 4
 	water = bool(def.get("water", false))
 	var on_wheels: bool = not water and not def.get("air", false)
-	# (On wheels, other vehicles are met in `_meet`, by mass. A boat still bumps into things
-	# as the engine has it, and so does whatever flies.)
-	collision_mask = (1 | 8) if on_wheels else (1 | 4 | 8)
+	# (On wheels and afloat, others of their kind are met by mass: `_meet`, core/boat.gd. What
+	# flies bumps into things as the engine has it.)
+	collision_mask = (1 | 4 | 8) if def.get("air", false) else (1 | 8)
 	floor_snap_length = 0.3
 	mass = float(def.get("mass", USUAL_MASS))
 	two_wheels = def.get("two_wheels", {})
@@ -292,26 +289,6 @@ func _update_engine_sound(max_speed: float) -> void:
 	else:
 		_engine.pitch_scale = float(def.get("engine_pitch", 1.0)) * (0.75 + load_factor * 1.1)
 		_engine.volume_db = -8.0 + load_factor * 6.0
-
-
-## Boats: hold the water line with a gentle bob, and run aground before reaching land.
-func _sail(delta: float, forward: Vector3) -> void:
-	var world := get_tree().get_first_node_in_group("world_root")
-	var gen: RefCounted = world.world_gen if world else null
-	if gen == null:
-		return
-	_bob_time += delta
-	if absf(speed) > 0.1:
-		var bow: Vector3 = global_position + forward * signf(speed) * 3.2 + forward * speed * delta
-		if gen.height(bow.x, bow.z) > gen.sea_level - SHALLOW:
-			speed = 0.0  # too shallow ahead: the boat stops short of the shore
-	var level: float = gen.sea_level + float(def.get("float_height", 0.0)) + sin(_bob_time * 1.4) * 0.05
-	velocity = forward * speed
-	velocity.y = (level - global_position.y) * 4.0
-	move_and_slide()
-	# Nose lifts a little with speed; the hull rocks on the swell.
-	_model.rotation.x = -absf(speed) * 0.006 + sin(_bob_time * 1.1) * 0.02
-	_model.rotation.z = sin(_bob_time * 0.9) * 0.03
 
 
 ## What a practised driver gets out of the same tyres (core/skills.gd).
@@ -625,7 +602,7 @@ func _rescue_if_fallen() -> bool:
 	return true
 
 
-## How fast it goes sideways (m/s, + to its right); boats: 0.
+## How fast it goes sideways (m/s, + to its right).
 func _slip() -> float:
 	return handling.slip if handling else 0.0
 
@@ -673,7 +650,7 @@ func _step(delta: float) -> void:
 	if health < 30.0:
 		max_speed *= 0.6  # the engine coughs and loses power
 	# Parked, a vehicle is dry (it was driven to where it stands), and sunk it stays sunk.
-	var wade := 0.0 if water or sunk or _resting else _wade()
+	var wade := 0.0 if sunk or _resting else _wade()
 	if wade > 0.0:
 		max_speed *= lerpf(1.0, WADE_CRAWL, wade)
 	if wear.leaking:
@@ -687,25 +664,24 @@ func _step(delta: float) -> void:
 		throttle = hands.x
 		turn = hands.y
 		pulling = hands.z > 0.0
-	elif _held and not water:
+	elif _held:
 		pulling = true
 	if two_wheels and driver:
 		max_speed *= _pedal(throttle, delta)
 		_rear_up(throttle, delta)
-	if handling:
-		handling.handbrake = pulling
+	handling.handbrake = pulling
 	var was_going := absf(speed)
 
 	if fuel_capacity > 0.0 and fuel <= 0.0:
 		throttle = minf(throttle, 0.0) if speed > 0.5 else 0.0  # out of fuel: brakes still work
-	if pulling and not water:
+	if pulling:
 		# The rear wheels lock: they drag, and if they drive they no longer push.
 		speed = move_toward(speed, 0.0, handling.handbrake_drag(road) * delta)
 		throttle = minf(throttle, 0.0) if handling.drive_rear >= 0.5 else throttle
 	if throttle > 0.0:
 		# (No more than the driven tyres can put down: on a wet road they would spin first.)
 		var engine: float = acceleration * gears.pull(speed / fittings.top_speed) if gears else acceleration
-		var pull_most: float = handling.most_pull(engine, road) if handling else engine
+		var pull_most: float = handling.most_pull(engine, road)
 		speed = move_toward(speed, max_speed * throttle, pull_most * delta)
 	elif throttle < 0.0:
 		if speed > 0.5:
@@ -731,28 +707,22 @@ func _step(delta: float) -> void:
 
 	# Steering only bites when moving, and flips when reversing (like a real car).
 	var asked := turn * steering * clampf(absf(speed) / 4.0, 0.0, 1.0) * signf(speed)
-	if handling == null:
-		rotation.y += asked * road * delta  # a boat: the water gives as the road does
-	else:
-		# Land: the tyres decide (core/vehicle_handling.gd). In the air nothing steers.
-		var pull := (absf(speed) - was_going) / delta
-		if not wear.tyres.is_empty():
-			asked += _flats_pull()
-		asked *= 1.0 - minf(rearing, 1.0) * 0.8  # (nothing to steer with, up there)
-		var yaw: float = handling.swing(handling.yaw_rate(asked, speed, road, pull), speed, on_ground, delta)
-		rotation.y += yaw * delta
-		speed = handling.step(speed, yaw, road, pull, on_ground, delta)
-		if sunk:
-			handling.slip *= exp(-SINK_DRAG * delta)
-		_lean(pull, yaw)
+	# The tyres decide (core/vehicle_handling.gd). In the air nothing steers.
+	var pull := (absf(speed) - was_going) / delta
+	if not wear.tyres.is_empty():
+		asked += _flats_pull()
+	asked *= 1.0 - minf(rearing, 1.0) * 0.8  # (nothing to steer with, up there)
+	var yaw: float = handling.swing(handling.yaw_rate(asked, speed, road, pull), speed, on_ground, delta)
+	rotation.y += yaw * delta
+	speed = handling.step(speed, yaw, road, pull, on_ground, delta)
+	if sunk:
+		handling.slip *= exp(-SINK_DRAG * delta)
+	_lean(pull, yaw)
 
 	if fuel_capacity > 0.0 and driver:
 		fuel = maxf(0.0, fuel - absf(speed) * delta / 1000.0 * float(def.get("fuel_per_km", 2.0)) * (0.4 + 0.6 * absf(throttle)))
 	_update_engine_sound(max_speed)
 	var forward := -global_transform.basis.z
-	if water:
-		_sail(delta, forward)
-		return
 	if _at_rest():
 		return  # Parked: skip physics work entirely.
 	var right := global_transform.basis.x
@@ -1019,7 +989,7 @@ func tank_spot() -> Vector3:
 
 
 func _leak(delta: float) -> void:
-	if water or sunk or fuel <= 0.0:
+	if sunk or fuel <= 0.0:
 		wear.leaking = false
 		return
 	fuel = maxf(0.0, fuel - LEAKS * delta)

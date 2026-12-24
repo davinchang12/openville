@@ -261,6 +261,7 @@ func _physics_process(delta: float) -> void:
 		_sprang = false
 	if swimming:
 		_model.swim(ground_speed, delta, FLOAT_DEPTH)
+		_model.position.y = _sea.swell(global_position.x, global_position.z).y  # (what is seen of you rides the swell)
 	else:
 		_weigh((Vector2(asked.x, asked.z) - was) / delta, 0.0 if facing_view else wrapf(ahead - before, -PI, PI), ground_speed, delta)
 		if not _leap():
@@ -533,6 +534,7 @@ func _set_swimming(now: bool) -> void:
 	if now == swimming:
 		return
 	swimming = now
+	_model.position.y = 0.0
 	if swimming:
 		_end_tuck()
 		crouching = false
@@ -965,6 +967,7 @@ func enter_vehicle(v: Node3D) -> void:
 	vehicle = v
 	v.driver = self
 	swimming = false
+	_model.position.y = 0.0
 	visible = bool(v.def.get("rider_visible", false)) or not v._model.seats.is_empty()
 	_model.set_pose(v.sitting())
 	_collider.disabled = true
@@ -977,7 +980,8 @@ func exit_vehicle() -> void:
 	if vehicle == null:
 		return
 	var v := vehicle
-	var step_off: Vector3 = v.global_position + v.global_transform.basis.x * 1.6 + Vector3.UP * 0.2
+	var clear: float = maxf(1.6, v.hull.end.x + 0.45) if v.get("water") else 1.6  # (some hulls are wide)
+	var step_off: Vector3 = v.global_position + v.global_transform.basis.x * clear + Vector3.UP * 0.2
 	if v.get("water"):
 		# Off a boat onto a pier or the shore where one is in reach, otherwise over the
 		# side into the water.
@@ -1002,6 +1006,8 @@ func exit_vehicle() -> void:
 	_collider.disabled = false
 	if camera_rig:
 		camera_rig.target = self
+	if v.has_method("let_out"):
+		v.let_out(self)
 
 
 ## Solid again to the vehicle you were thrown off, once you are up and none of you is

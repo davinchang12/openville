@@ -13,6 +13,8 @@ const InputSetup := preload("res://core/input_setup.gd")
 const PlayerScript := preload("res://core/player.gd")
 const VehicleScript := preload("res://core/vehicle.gd")
 const HelicopterScript := preload("res://core/helicopter.gd")
+const BoatScript := preload("res://core/boat.gd")
+const SubmarineScript := preload("res://core/submarine.gd")
 const WorldItemScript := preload("res://core/world_item.gd")
 const PersonScript := preload("res://core/person.gd")
 const WantedScript := preload("res://core/wanted.gd")
@@ -684,7 +686,8 @@ func spawn_vehicle(vehicle_id: String, pos: Vector3, rot_y: float, key: String, 
 	if def.is_empty():
 		push_warning("Unknown vehicle '%s'" % vehicle_id)
 		return null
-	var node: CharacterBody3D = HelicopterScript.new() if def.get("air", false) else VehicleScript.new()
+	var node: CharacterBody3D = (HelicopterScript if def.get("air", false) else SubmarineScript if def.has("submarine")
+			else BoatScript if def.get("water", false) else VehicleScript).new()
 	node.paint = paint
 	node.setup(vehicle_id, def, key)
 	node.position = pos

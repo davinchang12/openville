@@ -1,12 +1,14 @@
 extends Node
 ## Under water. A swimmer goes down with the key that crouches, swims where the camera looks,
-## and has as long as a breath lasts; out of it they drown as anyone does who is out of
-## strength up there. Left alone they come up again by themselves.
+## and has as long as a breath lasts, or an air tank (core/salvage.gd); out of it they drown as
+## anyone does who is out of strength up there. Left alone they come up again by themselves.
+## Whoever goes down in a submarine (core/submarine.gd) breathes its air.
 ##
 ## What it looks like down there is mostly haze: blue-green, near, and darker the deeper. That
 ## costs nothing. Where there is power to spare, light comes down from above in shafts.
 
 const SeaBed := preload("res://core/sea_bed.gd")
+const Submarine := preload("res://core/submarine.gd")
 
 const SHAFTS := 9
 const SPECKS := 70
@@ -27,11 +29,14 @@ const MIDDLE := 0.95
 
 const NEAR_THE_TOP := Color(0.13, 0.55, 0.6)
 const DEEP_DOWN := Color(0.03, 0.25, 0.38)
+const THE_ABYSS := Color(0.004, 0.035, 0.075)
 const HAZE := 0.06
 ## Nothing further than this comes through the haze (m).
 const SIGHT := 110.0
 
 var breath := BREATH
+## What an air tank on your back adds to a breath (s): core/salvage.gd fills it.
+var tank := 0.0
 var under := false  # the camera
 var _world: Node
 var _player: CharacterBody3D
@@ -58,19 +63,34 @@ func setup(world: Node) -> void:
 
 func full_breath() -> float:
 	var skills: Node = _world.systems.get("skills")
-	return BREATH + (skills.share(&"breath") * skills.BREATH_MOST if skills else 0.0)
+	return BREATH + tank + (skills.share(&"breath") * skills.BREATH_MOST if skills else 0.0)
 
 
 ## 0 to 1.
 func breath_left() -> float:
-	return breath / full_breath()
+	var sub := _aboard()
+	return sub.air if sub else breath / full_breath()
+
+
+## The submarine you are in, once it is under, or null.
+func _aboard() -> Submarine:
+	var sub := _player.vehicle as Submarine
+	return sub if sub and sub.submerged() else null
+
+
+## Down there already: out of a submarine's hatch.
+func start(who: CharacterBody3D) -> void:
+	who.swimming = true
+	who.diving = true
+	who.velocity = Vector3.ZERO
+	who.body().set_pose("swim")
+	_left = who.global_position
 
 
 func let_go() -> void:
 	if not _player.diving:
 		return
 	_player.diving = false
-	_world.camera_rig.min_height = _dry_height
 
 
 func move_player(who: CharacterBody3D, delta: float) -> bool:
@@ -83,7 +103,7 @@ func move_player(who: CharacterBody3D, delta: float) -> bool:
 				or _world.water.over_ground(who.global_position.x, who.global_position.z) < DEEP_ENOUGH:
 			return false
 		who.diving = true
-		_world.camera_rig.min_height = -INF
+		who.body().position.y = 0.0
 		who.velocity.y = -2.2
 		Audio.play_at("sounds/splash.wav", who.global_position + Vector3.UP, -12.0, 1.2)
 	_swim(who, deep, delta)
@@ -112,6 +132,10 @@ func _swim(who: CharacterBody3D, deep: float, delta: float) -> void:
 		who.set_facing(lerp_angle(who.facing(), atan2(-who.velocity.x, -who.velocity.z), minf(1.0, 6.0 * delta)))
 	who.body().swim_under(who.velocity.length() if way.length() > 0.1 else 0.0, delta, atan2(who.velocity.y, maxf(flat, 0.3)))
 
+	who.update_focus()
+	if who.focus and Input.is_action_just_pressed("interact"):
+		who.focus.interact(who)
+		return
 	breath = maxf(0.0, breath - delta)
 	who.did.emit(&"breath", delta * 0.8)
 	if breath == 0.0:
@@ -127,17 +151,19 @@ func _swim(who: CharacterBody3D, deep: float, delta: float) -> void:
 func _process(_delta: float) -> void:
 	if _world.water == null:
 		return
-	if _bed == null and _player.swimming:
+	var aboard := _aboard()
+	_world.camera_rig.min_height = -INF if _player.diving or aboard else _dry_height + maxf(0.0, _swell_at(_player.global_position))
+	if _bed == null and (_player.swimming or aboard):
 		_bed = SeaBed.new()
 		_bed.setup(_world.world_gen)
 		_bed.visible = false
 		add_child(_bed)
-	if _bed and (under or _player.swimming):
+	if _bed and (under or _player.swimming or aboard):
 		_bed.lay_round(_player.global_position)
 	var camera: Camera3D = get_viewport().get_camera_3d()
 	if camera == null:
 		return
-	var deep: float = _world.water.level - camera.global_position.y
+	var deep: float = _world.water.level + _swell_at(camera.global_position) - camera.global_position.y
 	var now: bool = deep > 0.0 and _world.water.over_ground(camera.global_position.x, camera.global_position.z) > 0.2
 	if now != under:
 		under = now
@@ -146,19 +172,27 @@ func _process(_delta: float) -> void:
 		return
 	var env: Environment = _world.day_night.environment
 	var day := 1.0 - Materials.night * 0.85
-	var color := NEAR_THE_TOP.lerp(DEEP_DOWN, clampf(deep / 13.0, 0.0, 1.0)) * day
+	var color := NEAR_THE_TOP.lerp(DEEP_DOWN, clampf(deep / 13.0, 0.0, 1.0)).lerp(THE_ABYSS, smoothstep(13.0, 45.0, deep)) * day
+	var dark := smoothstep(12.0, 42.0, deep)
 	_see_with(camera)
 	env.fog_light_color = color
 	env.background_color = color
 	env.fog_density = HAZE
 	env.ambient_light_color = env.ambient_light_color.lerp(Color(0.25, 0.62, 0.7), 0.6)
-	env.ambient_light_energy *= lerpf(1.5, 1.1, clampf(deep / 14.0, 0.0, 1.0))
-	_world.day_night.sun.light_energy *= lerpf(0.6, 0.3, clampf(deep / 14.0, 0.0, 1.0))
+	env.ambient_light_energy *= lerpf(1.5, 1.1, clampf(deep / 14.0, 0.0, 1.0)) * lerpf(1.0, 0.18, dark)
+	_world.day_night.sun.light_energy *= lerpf(0.6, 0.3, clampf(deep / 14.0, 0.0, 1.0)) * (1.0 - dark)
 	_look.global_position = Vector3(camera.global_position.x, _world.water.level, camera.global_position.z)
 	_specks.global_position = camera.global_position
 	_haze.global_position = camera.global_position
 	if _shafts:
 		(_shafts.material_override as ShaderMaterial).set_shader_parameter(&"strength", 0.32 * day * clampf(1.2 - deep / 14.0, 0.0, 1.0))
+
+
+## How far over its level the sea stands there, for whoever is in it or on it (0 ashore: there
+## nothing asks).
+func _swell_at(at: Vector3) -> float:
+	var afloat: bool = _player.swimming or _player.diving or (_player.vehicle != null and _player.vehicle.water)
+	return _world.water.swell(at.x, at.z).y if afloat and absf(at.y - _world.water.level) < 3.0 else 0.0
 
 
 ## The camera under water draws no further than it can see there; the one before it gets back

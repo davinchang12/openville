@@ -199,7 +199,7 @@ func _process(delta: float) -> void:
 	_up = lerpf(_up, up, minf(1.0, 14.0 * delta)) if _up > 0.0 else up
 	var focus_point := target.global_position + Vector3.UP * _up
 	if first and driving:
-		focus_point = target.global_transform * Cockpit.eyes(target, get_parent()._driving_side())
+		focus_point = (target.deck() if target.has_method("deck") else target.global_transform) * Cockpit.eyes(target, get_parent()._driving_side())
 	elif first:
 		focus_point += Vector3.FORWARD.rotated(Vector3.UP, turned) * EYES
 	_right = lerpf(_right, how["right"], soon)
