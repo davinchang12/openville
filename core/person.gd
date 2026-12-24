@@ -19,7 +19,7 @@ extends Node3D
 ## it is over walk back round their own block and in again.
 
 const Humanoid := preload("res://core/humanoid.gd")
-const CityBuilder := preload("res://core/city_builder.gd")
+const CityPlan := preload("res://core/city_plan.gd")
 const Injury := preload("res://core/injury.gd")
 const Crimes := preload("res://core/crimes.gd")
 const PierBuilder := preload("res://core/pier_builder.gd")
@@ -195,10 +195,12 @@ const LOOK_ROUND := 2.0
 ## Back on their feet outside the city, until they have walked back into it. (Asked
 ## when they start walking, not every frame: nobody walks out of town.)
 var _abroad := false
+## Their own round (see `walks`).
+var _own_round: Array[Vector3] = []
 ## The city's edge, asked for once (and whether there is country beyond it at all).
 var _town_known := false
 var _has_country := false
-var _town := Rect2()
+var _country: RefCounted
 
 
 ## Someone of a role, on the sidewalk of a block. `look` says what is theirs alone and
@@ -359,46 +361,26 @@ func go(next: String) -> bool:
 	return true
 
 
-func _bounds(b: Vector2i) -> Rect2:
-	var block_size := float(_cfg.get("block_size", 40.0))
-	var road := float(_cfg.get("road_width", 12.0))
-	var cell := block_size + road
-	return Rect2(b.x * cell + road * 0.5, b.y * cell + road * 0.5, block_size, block_size)
+## Somewhere of their own to walk, for someone who lives out of town: up and down between
+## four points. (Their own height: a town's pavement is a hand above its ground.)
+func walks(points: Array[Vector3]) -> void:
+	_own_round = points
+	_ring = points
+	position = points[0]
+	_index = 1
+	direction = 1
+	backup = true
+	_abroad = true
 
 
 ## Corners of the walking loop: 0 = (min x, min z), 1 = (max x, min z), 2 = max, 3 = (min x, max z).
 func _ring_points(b: Vector2i) -> Array[Vector3]:
-	var r := _bounds(b)
-	var y := CityBuilder.CURB_HEIGHT
-	var x0 := r.position.x + _lane
-	var z0 := r.position.y + _lane
-	var x1 := r.end.x - _lane
-	var z1 := r.end.y - _lane
-	return [Vector3(x0, y, z0), Vector3(x1, y, z0), Vector3(x1, y, z1), Vector3(x0, y, z1)]
-
-
-func _in_grid(b: Vector2i) -> bool:
-	return b.x >= 0 and b.y >= 0 and b.x < int(_cfg.get("blocks_x", 3)) and b.y < int(_cfg.get("blocks_z", 3))
+	return CityPlan.of(_cfg).ring(b, _lane) if _own_round.is_empty() else _own_round
 
 
 ## Crossings reachable from a corner: [neighbour block, curb point, far point, traffic axis].
-## Zebra crossings sit 2 m past each intersection, next to the blocks' low-x / low-z corners.
 func _crossings_at(corner: int) -> Array:
-	var r := _bounds(block)
-	var road := float(_cfg.get("road_width", 12.0))
-	var y := CityBuilder.CURB_HEIGHT
-	var options := []
-	var cz := r.position.y + 2.0
-	var cx := r.position.x + 2.0
-	match corner:
-		0:
-			options.append([block + Vector2i(-1, 0), Vector3(r.position.x + 0.4, y, cz), Vector3(r.position.x - road - 0.6, y, cz), "z"])
-			options.append([block + Vector2i(0, -1), Vector3(cx, y, r.position.y + 0.4), Vector3(cx, y, r.position.y - road - 0.6), "x"])
-		1:
-			options.append([block + Vector2i(1, 0), Vector3(r.end.x - 0.4, y, cz), Vector3(r.end.x + road + 0.6, y, cz), "z"])
-		3:
-			options.append([block + Vector2i(0, 1), Vector3(cx, y, r.end.y - 0.4), Vector3(cx, y, r.end.y + road + 0.6), "x"])
-	return options.filter(func(o): return _in_grid(o[0]))
+	return CityPlan.of(_cfg).crossings_at(block, corner) if _own_round.is_empty() else []
 
 
 ## Start crossing toward a neighbouring block (direction: -1/+1 on x or z). Returns false if
@@ -679,7 +661,7 @@ func _brawl(delta: float) -> bool:
 
 ## Height of the city's walkable surface at a spot: sidewalks are raised, roads are not.
 func _ground_y(p: Vector3) -> float:
-	return CityBuilder.ground_height(_cfg, p)
+	return CityPlan.of(_cfg).ground_height(p)
 
 
 ## Where someone on foot can stand at a spot: the height of the ground there (or of a
@@ -690,7 +672,7 @@ func _footing(p: Vector3) -> float:
 	if _world_node == null:
 		_world_node = get_tree().get_first_node_in_group("world_root")
 	var gen: RefCounted = _world_node.get("world_gen") if _world_node else null
-	if gen == null or gen.city_rect.has_point(Vector2(p.x, p.z)):
+	if gen == null or gen.in_city(p.x, p.z):
 		return _ground_y(p)
 	# On a road between towns the road is the ground: a bridge's deck, however high
 	# over the water it crosses. (Also for someone under the deck, who would be lifted
@@ -727,9 +709,7 @@ func _back_to_walking() -> void:
 	_abroad = _out_of_town()
 	_path.clear()
 	_wait_axis = ""
-	var cell := float(_cfg.get("block_size", 40.0)) + float(_cfg.get("road_width", 12.0))
-	block = Vector2i(floori(position.x / cell), floori(position.z / cell)).clamp(
-			Vector2i.ZERO, Vector2i(int(_cfg.get("blocks_x", 3)) - 1, int(_cfg.get("blocks_z", 3)) - 1))
+	block = CityPlan.of(_cfg).nearest_block(Vector2(position.x, position.z))
 	_ring = _ring_points(block)
 	var side := 0
 	var side_gap := INF
@@ -837,12 +817,12 @@ func _process(delta: float) -> void:
 	else:
 		position += to_target.normalized() * step
 		rotation.y = atan2(-to_target.x, -to_target.z)
-	position.y = CityBuilder.ground_height(_cfg, position)
+	position.y = _ground_y(position)
 	# (Left out of town, by a chase or a fight or a throw or a car, the way home is over
 	# the ground that is there, not at the height of the city's streets; and where it is
 	# over water, or off the side of a bridge, it ends at the edge.)
 	if _abroad:
-		var ground := _footing(position)
+		var ground := _footing(position) if state != "walk" or _own_round.is_empty() else _own_round[0].y
 		if is_nan(ground):
 			position = was
 			_path.clear()  # (a way off the round over the water ends at its edge: on from there)
@@ -875,9 +855,8 @@ func _out_of_town() -> bool:
 			_world_node = get_tree().get_first_node_in_group("world_root")
 		var gen: RefCounted = _world_node.get("world_gen") if _world_node else null
 		_has_country = gen != null
-		if gen:
-			_town = gen.city_rect
-	return _has_country and not _town.has_point(Vector2(position.x, position.z))
+		_country = gen
+	return _has_country and not _country.in_city(position.x, position.z)
 
 
 func _chase(delta: float) -> void:
@@ -1040,7 +1019,7 @@ func _can_go(from: Vector3, to: Vector3) -> bool:
 ## Nobody can tell further than SIGHT, and the answer stops there.
 func _as_far_as(from: Vector3, to: Vector3) -> Vector3:
 	var gen: RefCounted = _wanted.world.get("world_gen")
-	if gen == null or (gen.city_rect.has_point(Vector2(from.x, from.z)) and gen.city_rect.has_point(Vector2(to.x, to.z))):
+	if gen == null or (gen.in_city(from.x, from.z) and gen.in_city(to.x, to.z)):
 		return to
 	var flat := Vector3(to.x - from.x, 0.0, to.z - from.z)
 	var far := flat.length()

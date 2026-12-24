@@ -36,7 +36,28 @@ func _ready() -> void:
 	# A save file of this run's own: not the player's slot, nor another run's.
 	GameState.save_path = "user://saves/test_%d.json" % OS.get_process_id()
 	OS.add_logger(_script_errors)
+	small_bayport()
 	_run.call_deferred()
+
+
+## These checks know the streets of Bayport by heart, as they were when it was three blocks
+## each way (tests/small_bayport.json), and play in those. The city as it is now, with the
+## streets that come and go, is tests/parts/city.gd's. `small`: false puts it back.
+static var _whole := {}
+
+static func small_bayport(small := true) -> void:
+	if _whole.is_empty():
+		_whole = Content.regions["bayport"]
+	if not small:
+		Content.regions["bayport"] = _whole
+		return
+	var region: Dictionary = _whole.duplicate()
+	var then: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/small_bayport.json"))
+	for key: String in ["city", "npc_count", "traffic", "police"]:
+		region[key] = then[key]
+	region["world"] = _whole["world"].duplicate(true)
+	region["world"]["settlements"].erase("people")
+	Content.regions["bayport"] = region
 
 
 func check(condition: bool, label: String) -> void:
@@ -618,7 +639,10 @@ func _run() -> void:
 	var ln_unsettled := 0
 	var ln_wayless := 0
 	for ln_goal in [ln_ahead, lanes.along_road(0, true), lanes.along_road(3, false)]:
-		var ln_ends: PackedFloat64Array = lanes._ends_to(ln_goal)
+		var ln_search: RefCounted = lanes._ends_to(ln_goal)
+		var ln_ends := PackedFloat64Array()
+		for lane in lanes.from.size():
+			ln_ends.append(ln_search.from_end_of(lane))
 		for lane in lanes.from.size():
 			var ln_best := INF
 			for next in lanes.leaving(lanes.to[lane]):

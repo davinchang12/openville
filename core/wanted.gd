@@ -444,7 +444,7 @@ func _watch_for_stolen() -> void:
 ## the roads between towns.
 func speed_limit(at: Vector3) -> float:
 	var gen: RefCounted = world.get("world_gen")
-	var in_town: bool = gen == null or gen.city_rect.has_point(Vector2(at.x, at.z))
+	var in_town: bool = gen == null or gen.in_city(at.x, at.z)
 	var place: Dictionary = world.region if in_town else world.region.get("world", {})
 	return float(place.get("traffic", {}).get("speed", [7, 11])[1]) * OVER_TRAFFIC
 

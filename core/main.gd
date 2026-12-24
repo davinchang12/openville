@@ -7,6 +7,7 @@ extends Node3D
 ## The city itself is regenerated from region data on load, so saves stay tiny.
 
 const CityBuilder := preload("res://core/city_builder.gd")
+const CityPlan := preload("res://core/city_plan.gd")
 const StreetKitScript := preload("res://core/street_kit.gd")
 const InputSetup := preload("res://core/input_setup.gd")
 const PlayerScript := preload("res://core/player.gd")
@@ -93,6 +94,9 @@ var gas_stations: Node3D
 var pier: Node3D
 var water: MeshInstance3D
 var city_cfg: Dictionary = {}
+## The city's streets and houses. One laid out by a plan comes and goes around you, block by
+## block (core/city_stream.gd).
+var city: Node3D
 ## The player's home (core/home.gd: its shutter and lights), null where the region gives
 ## them none. Its bed and wardrobe are items ("home:bed", "home:wardrobe").
 var home: Node3D
@@ -124,8 +128,9 @@ func _ready() -> void:
 	city_cfg = region.get("city", {}).duplicate()
 	if region.has("world"):
 		city_cfg["standalone"] = false
+	CityPlan.share(region.get("city", {}), city_cfg)
 	_setup_environment()
-	var city := CityBuilder.build(city_cfg, _spawn_points())
+	city = CityBuilder.build(city_cfg, _spawn_points())
 	add_child(city)
 	shop_counters = city.get_meta("counters", [])
 	landmarks = city.get_meta("landmarks", [])
@@ -188,6 +193,8 @@ func _ready() -> void:
 		water.follow = player
 		terrain.build_near_now(player.global_position)
 		camera_rig.far_distance = 3000.0
+	if _plan().streamed:
+		city.begin(player.global_position)
 
 	traffic = TrafficScript.new()
 	traffic.name = "Traffic"
@@ -271,7 +278,9 @@ func _fit_screen() -> void:
 
 func _setup_environment() -> void:
 	var high := Materials.high_quality
-	Materials.set_streets(CityBuilder.footprint(city_cfg), float(city_cfg.get("block_size", 40.0)) + float(city_cfg.get("road_width", 12.0)), float(city_cfg.get("road_width", 12.0)))
+	var street := float(city_cfg.get("road_width", 12.0))
+	# (Streets that bend carry the way they run in their own mesh.)
+	Materials.set_streets(_plan().bounds(), 0.0 if _plan().streamed else float(city_cfg.get("block_size", 40.0)) + street, street)
 	var sky := SkyScript.new()
 	var env := Environment.new()
 	# The sky you see is SkyScript's own; the engine's only gives light and mirror images.
@@ -332,7 +341,9 @@ func _driving_side() -> float:
 
 ## The island around the city: terrain streaming in around the player, and the sea.
 func _build_world() -> void:
-	world_gen = WorldGen.new(region["world"], CityBuilder.footprint(city_cfg), CityBuilder.gates(city_cfg))
+	world_gen = WorldGen.new(region["world"], _plan().bounds(), _plan().gates, _plan() if _plan().streamed else null)
+	if _plan().streamed:
+		city.ground_at = world_gen.height
 	terrain = TerrainScript.new()
 	terrain.name = "Terrain"
 	add_child(terrain)
@@ -358,7 +369,7 @@ func _build_world() -> void:
 		add_child(highway)
 		highway.setup(world_gen, region, lanes)
 	# A pier where the city meets the sea, with a boat moored at the end.
-	for gate in CityBuilder.gates(city_cfg):
+	for gate: Dictionary in _plan().gates:
 		var out: Vector2 = gate["pos"] + gate["dir"] * 160.0
 		if world_gen.land(out.x, out.y) < 0.6:
 			pier = PierBuilder.build(world_gen, gate["pos"], gate["dir"])
@@ -381,15 +392,25 @@ func _spawn_points() -> Array[Vector3]:
 	return points
 
 
+func _plan() -> CityPlan:
+	return CityPlan.of(city_cfg)
+
+
+## The district of the city a place is in: its key in the city's "districts", "" where there
+## is none (out of town, or a city without districts).
+func district_at(pos: Vector3) -> String:
+	return _plan().district_at(pos)
+
+
 ## Spawn heights in region data are relative to the ground (road or raised sidewalk).
 func on_ground(pos: Vector3) -> Vector3:
-	return pos + Vector3(0, CityBuilder.ground_height(city_cfg, pos), 0)
+	return pos + Vector3(0, _plan().ground_height(pos), 0)
 
 
 ## The walkable surface at a spot: the ground (city curbs included), or the sea's surface.
 func surface_at(x: float, z: float) -> Vector3:
 	var spot := on_ground(Vector3(x, 0, z))
-	if world_gen and not world_gen.city_rect.has_point(Vector2(x, z)):
+	if world_gen and not world_gen.in_city(x, z):
 		spot.y = maxf(world_gen.height(x, z), world_gen.sea_level)
 	return spot
 
@@ -682,7 +703,11 @@ func _find_by_key(key: String) -> Node3D:
 	return null
 
 
+## Everyone a small city has, there from the start. (In one that comes and goes around you, so
+## do they: core/population.gd.)
 func _spawn_npcs() -> void:
+	if _plan().streamed:
+		return
 	var cfg: Dictionary = region.get("city", {})
 	var blocks_x := int(cfg.get("blocks_x", 3))
 	var blocks_z := int(cfg.get("blocks_z", 3))
@@ -720,6 +745,8 @@ func _spawn_props(spots: Array) -> void:
 func _spawn_cops() -> void:
 	var cfg: Dictionary = region.get("city", {})
 	_cop_rng.seed = int(cfg.get("seed", 1)) + 11
+	if _plan().streamed:
+		return
 	for n in int(region.get("police", {}).get("foot_patrol", 0)):
 		_add_cop(Vector2i(_cop_rng.randi_range(0, int(cfg.get("blocks_x", 3)) - 1), _cop_rng.randi_range(0, int(cfg.get("blocks_z", 3)) - 1)), false)
 
@@ -772,8 +799,16 @@ func spawn_backup_cop(near: Vector3) -> Node3D:
 	var cfg: Dictionary = region.get("city", {})
 	var cell := float(cfg.get("block_size", 40.0)) + float(cfg.get("road_width", 12.0))
 	var camera := get_viewport().get_camera_3d()
+	var plan := _plan()
+	var around: Array = []
+	if plan.streamed:
+		# (Not from the far end of a big city: they would never get there.)
+		around = plan.blocks.filter(func(at: Vector2i) -> bool: return plan.distance(at, Vector2(near.x, near.z)) < cell * 2.5)
+		if around.is_empty():
+			around = [plan.nearest_block(Vector2(near.x, near.z))]
 	for attempt in 8:
-		var block := Vector2i(_cop_rng.randi_range(0, int(cfg.get("blocks_x", 3)) - 1), _cop_rng.randi_range(0, int(cfg.get("blocks_z", 3)) - 1))
+		var block := Vector2i(_cop_rng.randi_range(0, int(cfg.get("blocks_x", 3)) - 1), _cop_rng.randi_range(0, int(cfg.get("blocks_z", 3)) - 1)) \
+				if around.is_empty() else around[_cop_rng.randi() % around.size()] as Vector2i
 		var cop: Node3D = _add_cop(block, true)
 		var spot: Vector3 = cop.global_position
 		var hidden := camera == null or not camera.is_position_in_frustum(spot + Vector3.UP) or camera.global_position.distance_to(spot) > 70.0
@@ -785,11 +820,7 @@ func spawn_backup_cop(near: Vector3) -> Node3D:
 
 ## Officers getting out of a patrol car: backup that heads home when the chase is over.
 func spawn_cop_at(pos: Vector3) -> Node3D:
-	var cfg: Dictionary = region.get("city", {})
-	var cell := float(cfg.get("block_size", 40.0)) + float(cfg.get("road_width", 12.0))
-	var block := Vector2i(floori(pos.x / cell), floori(pos.z / cell)).clamp(Vector2i.ZERO,
-			Vector2i(int(cfg.get("blocks_x", 3)) - 1, int(cfg.get("blocks_z", 3)) - 1))
-	var cop: Node3D = _add_cop(block, true)
+	var cop: Node3D = _add_cop(_plan().nearest_block(Vector2(pos.x, pos.z)), true)
 	# (On the ground there: out of town a road can be metres above the city's streets.)
 	var ground: float = cop._footing(pos)
 	cop.global_position = Vector3(pos.x, pos.y if is_nan(ground) else ground, pos.z)

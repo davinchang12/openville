@@ -246,6 +246,10 @@ func _draw_over() -> void:
 	var written: Array[Rect2] = []
 	if _zoom < TOWN_DOTS:
 		_draw_name(Content.display_name(world.region), CityBuilder.footprint(world.city_cfg).get_center(), 15, standing, written)
+	elif world.city.get("lots"):
+		var middles: Dictionary = world.city.lots.district_middles()
+		for id: String in middles:
+			_draw_name(Content.display_name(world.city_cfg["districts"][id]), middles[id], 13, standing, written)
 	if world.world_gen and world.world_gen.roads:
 		for font_size: int in [14, 12]:
 			for town: Dictionary in world.world_gen.roads.settlements:

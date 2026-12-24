@@ -162,7 +162,7 @@ func _site(p: Vector2, spec: Dictionary) -> Dictionary:
 
 
 func _too_close(p: Vector2, spec: Dictionary) -> bool:
-	if _gen._rect_distance(p, _gen.city_rect) < float(spec["city_gap"]):
+	if _gen.city_gap(p.x, p.y) < float(spec["city_gap"]):
 		return true
 	for s in settlements:
 		if p.distance_to(s["center"]) < 600.0:
@@ -374,6 +374,8 @@ func _astar(from: Vector2, to: Vector2, heading := Vector2i.ZERO) -> Array[Vecto
 				cost *= 6.0  # causeway
 			if h1 > 120.0:
 				cost *= 3.0
+			if _gen.keeps_roads_out(origin.x + (next.x + 0.5) * GRID, origin.y + (next.y + 0.5) * GRID):
+				cost *= 20.0  # (round the city, not through its houses)
 			# Turning costs extra, so roads sweep instead of zigzagging or doubling back.
 			var before := heading if current == start else Vector2i.ZERO
 			if came.has(current):

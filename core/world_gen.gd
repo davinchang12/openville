@@ -17,6 +17,7 @@ var center := Vector2.ZERO
 var origin := Vector2.ZERO
 var radius := 1800.0
 var mountain_height := 260.0
+## The box the city lies in; whether a place is in the city, in_city() knows.
 var city_rect := Rect2()
 var city_height := -0.3
 var city_blend := 90.0
@@ -32,10 +33,20 @@ var _detail := FastNoiseLite.new()
 var _islands: Array[Vector3] = []  # x, z, radius
 ## Settlements and roads; null for worlds without them.
 var roads: RefCounted
+## The city's plan (core/city_plan.gd) where it is no plain rectangle.
+var _plan: RefCounted
+
+# Where the city meets the sea: how far out a beach reaches the water, how deep the water at
+# a quay is, and how far out both are nature again (m).
+const BEACH := 34.0
+const QUAY_DEPTH := 6.0
+const SHORE_ENDS := 150.0
+## A quay stands over the water: the ground is that deep this far in under it already.
+const UNDER_QUAY := 9.0
 
 
 ## gates: where the city's roads reach its edge (see CityBuilder.gates()).
-func _init(settings: Dictionary, p_city_rect: Rect2, gates: Array = []) -> void:
+func _init(settings: Dictionary, p_city_rect: Rect2, gates: Array = [], city_plan: RefCounted = null) -> void:
 	var seed_value := int(settings.get("seed", 1))
 	sea_level = float(settings.get("sea_level", -1.0))
 	size = float(settings.get("size", 6144.0))
@@ -45,6 +56,7 @@ func _init(settings: Dictionary, p_city_rect: Rect2, gates: Array = []) -> void:
 	radius = float(settings.get("island_radius", 1800.0))
 	mountain_height = float(settings.get("mountain_height", 260.0))
 	city_rect = p_city_rect
+	_plan = city_plan
 	_setup(_coast, seed_value, 1.0 / 900.0, 4)
 	_setup(_hills, seed_value + 1, 1.0 / 700.0, 4)
 	_setup(_ridge, seed_value + 2, 1.0 / 1100.0, 5)
@@ -90,7 +102,45 @@ func swamp(x: float, z: float, h: float, land_amount: float) -> float:
 	return smoothstep(0.38, 0.6, _swamp.get_noise_2d(x, z)) * (1.0 - smoothstep(4.0, 14.0, h)) * land_amount
 
 
+## How far a place is from the city (m); in it, less than 0.
+func city_gap(x: float, z: float) -> float:
+	return _plan.gap(x, z) if _plan else _rect_distance(Vector2(x, z), city_rect)
+
+
+func in_city(x: float, z: float) -> bool:
+	return _plan.in_city(x, z) if _plan else city_rect.has_point(Vector2(x, z))
+
+
+## A road between towns goes round a big city. (A small one is out of the way by itself.)
+func keeps_roads_out(x: float, z: float) -> bool:
+	return _plan != null and _plan.streamed and _plan.gap(x, z) < 30.0
+
+
+## What the city's edge nearest to a place is like: x, how much of a beach, y, of a quay.
+func _shore(x: float, z: float, gap: float) -> Vector2:
+	return _plan.edge(x, z) if _plan and gap < SHORE_ENDS and gap > -UNDER_QUAY - 2.0 else Vector2.ZERO
+
+
+## The ground `gap` metres out from the city, between the shore the city made and nature (h).
+func _by_the_sea(shore: Vector2, gap: float, h: float) -> float:
+	var nature := smoothstep(BEACH * 1.6, SHORE_ENDS, gap)
+	if shore.x > 0.0:
+		# (Flat for a few towels, down into the water, and slowly deeper.)
+		var sand := lerpf(-0.12, sea_level, smoothstep(6.0, BEACH, gap)) if gap < BEACH else sea_level - (gap - BEACH) * 0.055
+		h = lerpf(h, lerpf(sand, h, nature), shore.x)
+	if shore.y > 0.0:
+		h = lerpf(h, lerpf(sea_level - QUAY_DEPTH, h, nature), smoothstep(0.35, 0.65, shore.y))
+	return h
+
+
 func height(x: float, z: float) -> float:
+	# The city sits on flattened ground; the land eases back to nature around it.
+	var dc := city_gap(x, z)
+	var shore := _shore(x, z, dc)
+	if dc <= 0.0:
+		if shore.y > 0.0 and dc > -UNDER_QUAY:
+			return lerpf(city_height, sea_level - QUAY_DEPTH, smoothstep(0.35, 0.65, shore.y))
+		return city_height
 	var l := land(x, z)
 	var h := lerpf(-28.0, 3.0, l)
 	h += _hills.get_noise_2d(x, z) * 18.0 * l
@@ -108,12 +158,10 @@ func height(x: float, z: float) -> float:
 	var s := swamp(x, z, h, l)
 	h = lerpf(h, sea_level + _detail.get_noise_2d(x, z) * 0.9, s)
 	h += _detail.get_noise_2d(x * 1.7, z * 1.7) * 0.6 * l
-	# The city sits on flattened ground; the land eases back to nature around it.
-	var dc := _rect_distance(Vector2(x, z), city_rect)
-	if dc <= 0.0:
-		return city_height
 	if dc < city_blend:
 		h = lerpf(0.0, h, smoothstep(0.0, city_blend, dc))
+	if shore != Vector2.ZERO:
+		h = _by_the_sea(shore, dc, h)
 	if roads:
 		h = roads.shape(x, z, h)
 	return h
@@ -138,7 +186,8 @@ func is_forest(x: float, z: float) -> bool:
 
 ## Ground color for terrain vertices and the map.
 func ground_color(x: float, z: float, h: float, slope: float) -> Color:
-	if _rect_distance(Vector2(x, z), city_rect) <= 0.0:
+	var gap := city_gap(x, z)
+	if gap <= 0.0:
 		return Color("6b6b66")
 	var to_road := road_distance(x, z)
 	if to_road < RoadNetwork.HALF_WIDTH:
@@ -147,6 +196,8 @@ func ground_color(x: float, z: float, h: float, slope: float) -> Color:
 		return Color("8c8270")  # gravel shoulder
 	if h < sea_level - 0.4:
 		return Color("b49e74").darkened(clampf((sea_level - h) / 30.0, 0.0, 0.6))
+	if gap < BEACH * 1.6 and _shore(x, z, gap).x > 0.4:
+		return Color("e4d2a4")
 	var l := land(x, z)
 	if swamp(x, z, h, l) > 0.45:
 		return Color("4b573a")
@@ -164,7 +215,10 @@ func ground_color(x: float, z: float, h: float, slope: float) -> Color:
 
 ## What grows here: "" (nothing), "palm", "tree", "mangrove".
 func vegetation(x: float, z: float, h: float, slope: float) -> String:
-	if h < sea_level + 0.2 or slope > 0.7 or h > 160.0 or _rect_distance(Vector2(x, z), city_rect) < 25.0:
+	if h < sea_level + 0.2 or slope > 0.7 or h > 160.0:
+		return ""
+	var gap := city_gap(x, z)
+	if gap < 25.0 or (gap < BEACH * 1.6 and _shore(x, z, gap) != Vector2.ZERO):
 		return ""
 	if road_distance(x, z) < RoadNetwork.HALF_WIDTH + RoadNetwork.SHOULDER + 3.0:
 		return ""

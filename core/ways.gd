@@ -16,6 +16,8 @@ extends RefCounted
 ## bridge, say) is sent to the nearest all the same, and stands where the line to it
 ## stops being walkable.
 
+const CityPlan := preload("res://core/city_plan.gd")
+
 const STREET := 0
 ## A road between towns, on the ground.
 const ROAD := 1
@@ -138,23 +140,23 @@ static func _reaches(reach: Callable, place: Vector3, point: Vector3, leaving: b
 ## or Vector3.INF.
 static func on_foot(cfg: Dictionary, gen: RefCounted, pier_start := Vector3.INF, pier_end := Vector3.INF) -> RefCounted:
 	var ways: RefCounted = load("res://core/ways.gd").new()
-	var cell := float(cfg.get("block_size", 40.0)) + float(cfg.get("road_width", 12.0))
-	var across := int(cfg.get("blocks_x", 3))
-	var down := int(cfg.get("blocks_z", 3))
 	# The streets: every intersection, joined along the streets.
+	var plan := CityPlan.of(cfg)
 	var corner: Dictionary = {}
-	for i in across + 1:
-		for j in down + 1:
-			var id: int = ways.add(Vector3(i * cell, 0, j * cell), STREET)
-			corner[Vector2i(i, j)] = id
-			if i > 0:
-				ways.join(id, corner[Vector2i(i - 1, j)])
-			if j > 0:
-				ways.join(id, corner[Vector2i(i, j - 1)])
-	# The gates: where the middle street of each side leaves the city.
-	var CityBuilder: GDScript = load("res://core/city_builder.gd")
+	for i in range(plan.first.x, plan.first.x + plan.across + 1):
+		for j in range(plan.first.y, plan.first.y + plan.down + 1):
+			var line := Vector2i(i, j)
+			var near: Array[Vector2i] = plan.next_to(line)
+			if near.is_empty():
+				continue
+			var at: Vector2 = plan.node(line)
+			corner[line] = ways.add(Vector3(at.x, 0, at.y), STREET)
+			for other in near:
+				if corner.has(other):
+					ways.join(corner[line], corner[other])
+	# The gates: where a street leaves the city.
 	var gate_ids: Array[int] = []
-	for gate in CityBuilder.gates(cfg):
+	for gate: Dictionary in plan.gates:
 		var at := Vector3(gate["pos"].x, 0, gate["pos"].y)
 		var inside: int = ways.nearest(at)
 		var id: int = ways.add(at, STREET)
@@ -171,7 +173,7 @@ static func on_foot(cfg: Dictionary, gen: RefCounted, pier_start := Vector3.INF,
 				for k in range(1, steps + 1):
 					var spot := from.lerp(stop, float(k) / steps)
 					if k < steps and stop == pier_start and gen != null:
-						spot.y = 0.0 if gen.city_rect.has_point(Vector2(spot.x, spot.z)) else gen.height(spot.x, spot.z)
+						spot.y = 0.0 if gen.in_city(spot.x, spot.z) else gen.height(spot.x, spot.z)
 					if _flat(spot, ways.points[last]) < 1.0:
 						continue  # (the planks begin at the gate itself)
 					var next: int = ways.add(spot, PIER)

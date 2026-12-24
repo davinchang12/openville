@@ -12,8 +12,11 @@ extends RefCounted
 const MeshBatcher := preload("res://core/mesh_batcher.gd")
 const StreetKit := preload("res://core/street_kit.gd")
 const CityShapes := preload("res://core/city_shapes.gd")
+const CityPlan := preload("res://core/city_plan.gd")
+const CityLots := preload("res://core/city_lots.gd")
+const CityStream := preload("res://core/city_stream.gd")
 
-const CURB_HEIGHT := 0.15
+const CURB_HEIGHT := CityPlan.CURB_HEIGHT
 ## How round a sidewalk's corners are. (What you walk on stays square: see ground_height().)
 const CURB_RADIUS := 2.0
 ## Past this distance a block is drawn plain (see MeshBatcher.build_with_far). A window is
@@ -23,43 +26,23 @@ const DETAIL_RANGE := 230.0
 
 ## Height of the walkable surface at a position: sidewalks are raised, roads are not.
 static func ground_height(cfg: Dictionary, pos: Vector3) -> float:
-	var block := float(cfg.get("block_size", 40.0))
-	var road := float(cfg.get("road_width", 12.0))
-	var cell := block + road
-	var fx := pos.x - road * 0.5
-	var fz := pos.z - road * 0.5
-	var ix := floori(fx / cell)
-	var iz := floori(fz / cell)
-	if ix < -1 or iz < -1 or ix > int(cfg.get("blocks_x", 3)) or iz > int(cfg.get("blocks_z", 3)):
-		return 0.0
-	if fx - ix * cell <= block and fz - iz * cell <= block:
-		return CURB_HEIGHT
-	return 0.0
+	return CityPlan.of(cfg).ground_height(pos)
 
 
-## The area the city covers (including its edge blocks), for flattening the terrain.
+## The box the city lies in, for flattening the terrain.
 static func footprint(cfg: Dictionary) -> Rect2:
-	var road := float(cfg.get("road_width", 12.0))
-	var cell := float(cfg.get("block_size", 40.0)) + road
-	var min_xz := -cell + road * 0.5
-	return Rect2(min_xz, min_xz, (int(cfg.get("blocks_x", 3)) + 1) * cell - road * 0.5 - min_xz, (int(cfg.get("blocks_z", 3)) + 1) * cell - road * 0.5 - min_xz)
+	return CityPlan.of(cfg).bounds()
 
 
-## Where the city's roads reach its edge: the middle road on each side, pointing outward.
+## Where the city's roads reach its edge, pointing outward: [{pos, dir}].
 static func gates(cfg: Dictionary) -> Array:
-	var cell := float(cfg.get("block_size", 40.0)) + float(cfg.get("road_width", 12.0))
-	var area := footprint(cfg)
-	var gx := roundi(int(cfg.get("blocks_x", 3)) / 2.0) * cell
-	var gz := roundi(int(cfg.get("blocks_z", 3)) / 2.0) * cell
-	return [
-		{"pos": Vector2(gx, area.position.y), "dir": Vector2(0, -1)},
-		{"pos": Vector2(gx, area.end.y), "dir": Vector2(0, 1)},
-		{"pos": Vector2(area.position.x, gz), "dir": Vector2(-1, 0)},
-		{"pos": Vector2(area.end.x, gz), "dir": Vector2(1, 0)},
-	]
+	return CityPlan.of(cfg).gates
 
 
+## A city with a "plan" is a city_stream.gd: known all at once and built as you come near.
 static func build(cfg: Dictionary, avoid: Array[Vector3] = []) -> Node3D:
+	if cfg.has("plan"):
+		return _streamed(cfg, avoid)
 	var root := Node3D.new()
 	root.name = "City"
 	var collision := StaticBody3D.new()
@@ -243,6 +226,21 @@ static func build(cfg: Dictionary, avoid: Array[Vector3] = []) -> Node3D:
 			if occ:
 				root.add_child(occ)
 	root.set_meta("home", home)
+	return root
+
+
+static func _streamed(cfg: Dictionary, avoid: Array[Vector3]) -> Node3D:
+	var lots := CityLots.new(cfg, avoid)
+	var root := CityStream.new()
+	root.setup(lots)
+	root.set_meta("shops", lots.shops)
+	root.set_meta("counters", lots.counters)
+	root.set_meta("props", [])  # (they come and go with their blocks)
+	root.set_meta("parks", lots.parks)
+	root.set_meta("landmarks", lots.landmarks)
+	root.set_meta("halls", lots.halls)
+	root.set_meta("houses", lots.houses)
+	root.set_meta("home", lots.home)
 	return root
 
 

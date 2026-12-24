@@ -16,6 +16,7 @@ func _run() -> void:
 		if file.get_extension() != "gd" or not (wanted.is_empty() or wanted.has(part)):
 			continue
 		print("== %s ==" % part)
+		small_bayport()  # (a part may have asked for the whole one)
 		await load("res://tests/parts/" + file).new().run(self)
 		ran += 1
 		await _leave_world()

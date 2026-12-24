@@ -41,6 +41,7 @@ func _shot(shot_name: String, from: Vector3, at: Vector3, fov := 60.0) -> void:
 	_camera.global_position = from
 	_camera.look_at(at)
 	_camera.make_current()
+	_settle(from)
 	await _wait(4)
 	RenderingServer.render_loop_enabled = true
 	for i in 4:
@@ -56,6 +57,13 @@ func _shot(shot_name: String, from: Vector3, at: Vector3, fov := 60.0) -> void:
 		_print_cost(shot_name + "_without_city")
 		city.visible = true
 	RenderingServer.render_loop_enabled = false
+
+
+## A city that comes and goes around you, all there round a place.
+func _settle(at: Vector3) -> void:
+	var city := _main.get_node_or_null("City")
+	if city and city.has_method("settle"):
+		city.settle(at)
 
 
 func _print_cost(shot_name: String) -> void:
@@ -264,7 +272,11 @@ func _jakarta() -> void:
 	var here: Node = _main.get_node("City")
 	_main.remove_child(here)
 	here.queue_free()
-	_main.add_child(load("res://core/city_builder.gd").build(cfg))
+	Materials.set_streets(Rect2(-46, -46, 248, 248), 52.0, 12.0)
+	var theirs: Node3D = load("res://core/city_builder.gd").build(cfg)
+	_main.add_child(theirs)
+	if "city" in _main:
+		_main.city = theirs
 	await _shot("street_jakarta", Vector3(1.5, 1.9, 30), Vector3(3.0, 2.6, 0), 70)
 	await _shot("street_jakarta_corner", Vector3(47.5, 2.4, 61), Vector3(66, 4.0, 40), 70)
 	_main.day_night.set_time(12.0)
@@ -468,6 +480,7 @@ func _drive(route: Node) -> void:
 ## A picture through the game's own camera, with everything over it.
 func _screen(shot_name: String) -> void:
 	_main.camera_rig._camera.make_current()
+	_settle(_main.player.global_position)
 	await _wait(50)
 	RenderingServer.render_loop_enabled = true
 	for i in 10:  # (the light from the sky takes a few to follow the hour)
