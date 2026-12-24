@@ -14,6 +14,10 @@ const FAR := 68.0
 const BUDGET := 1500
 const HURRY := 7000
 const AT_THE_DOOR := 11.0
+## Nobody sees into one that is further off than this (m): it is built a step at a time, so
+## far apart (s). (Put down in a street of shops, that is most of them.)
+const OUT_OF_SIGHT := 27.0
+const STEP_BY_STEP := 0.05
 const LOOK := 0.2
 ## Those in a room come one by one, so long apart (s), and go when you are this much further
 ## (m) than where they came. Nobody comes for somebody who goes by faster than this (m/s).
@@ -31,6 +35,7 @@ var _by_cell := {}  # a square of the city, NEAR wide -> the numbers in `places`
 var _rooms := {}  # number in `places` -> Room
 var _people: Node3D
 var _look_in := 0.0
+var _step_in := 0.0
 var _next_one := 0.0
 var _you_were := Vector3.ZERO
 ## The camera that sees no further than the walls round it, and how far it saw before.
@@ -61,7 +66,7 @@ func _process(delta: float) -> void:
 	if _look_in <= 0.0:
 		_look_in = LOOK
 		_look(eye, camera)
-	_work(eye)
+	_work(eye, delta)
 	_people_in(delta)
 	_no_further(camera, eye)
 
@@ -145,7 +150,8 @@ func _begin(n: int) -> void:
 	_rooms[n] = room
 
 
-func _work(eye: Vector3) -> void:
+func _work(eye: Vector3, delta: float) -> void:
+	_step_in -= delta
 	var next: Node3D = null
 	var nearest := INF
 	for room: Node3D in _rooms.values():
@@ -153,10 +159,12 @@ func _work(eye: Vector3) -> void:
 		if not room.ready_now and off < nearest:
 			nearest = off
 			next = room
-	if next == null:
+	if next == null or (nearest > OUT_OF_SIGHT and _step_in > 0.0):
 		return
-	var until := Time.get_ticks_usec() + (HURRY if nearest < AT_THE_DOOR else BUDGET)
-	while not next.ready_now and Time.get_ticks_usec() < until:
+	_step_in = STEP_BY_STEP
+	var spend := HURRY if nearest < AT_THE_DOOR else BUDGET if nearest < OUT_OF_SIGHT else 0
+	var until := Time.get_ticks_usec() + spend
+	while not next.ready_now and Time.get_ticks_usec() <= until:
 		var from := Time.get_ticks_usec()
 		next.step()
 		longest_step = maxi(longest_step, Time.get_ticks_usec() - from)
