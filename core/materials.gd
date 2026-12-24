@@ -185,6 +185,12 @@ func face_material(far := false) -> ShaderMaterial:
 	return _cache[key]
 
 
+## What a room you walk into is made of, and its light (core/room.gdshader): one for each
+## room, for the lamps are its own.
+func room_material() -> ShaderMaterial:
+	return _shaded("room", [], {})
+
+
 ## The lamps of a city's traffic lights (core/signal.gdshader).
 func signal_material() -> ShaderMaterial:
 	if not _cache.has("signals"):

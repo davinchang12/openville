@@ -1,0 +1,31 @@
+{
+  "id": "base.shoes",
+  "name": {"en": "Shoe shop", "id": "Toko sepatu"},
+  "license": "CC0-1.0",
+  "author": "Openville",
+  "hours": [9, 20],
+  "deep": 9.4,
+  "aisle": -0.4,
+  "walls": {"color": "#e9e0d0"},
+  "floor": {"color": "#7a6a80", "look": "carpet"},
+  "ambient": "#958a7c",
+  "pieces": [
+    {"put": "panel", "at": [0, 2.4], "bright": 1.2},
+    {"put": "panel", "at": [0, 5.8], "bright": 1.2},
+    {"put": "shelf", "at": 3.2, "by": "left", "of": "shoes", "wide": 2.4},
+    {"put": "shelf", "at": 5.8, "by": "left", "of": "shoes", "wide": 2.4, "own": 1},
+    {"put": "shelf", "at": 3.4, "by": "right", "of": "shoes", "wide": 2.6},
+    {"put": "bench", "at": [0.35, 4.2], "turn": 90, "wide": 1.5, "look": "cloth", "color": "#c8503c"},
+    {"put": "counter", "at": [1.4, 7.0], "wide": 1.8, "color": "#8a5f3c"},
+    {"put": "shelf", "at": 1.3, "by": "back", "of": "boxes", "wide": 2.0},
+    {"put": "mirror", "at": -1.3, "by": "back", "of": "clothes", "wide": 1.0, "tall": 1.9, "up": 1.1, "before": 1.9}
+  ],
+  "staff": [
+    {"at": [1.4, 7.9], "turn": 0, "way": [[0.1, 7.9]], "look": {"shirt": "navy", "pants": "dark"}}
+  ],
+  "guests": [
+    {"spot": "look", "count": 2}
+  ],
+  "clothes": ["base.trainers", "base.boots", "base.dress_shoes", "base.sandals"],
+  "prices": 1.2
+}

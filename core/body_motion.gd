@@ -60,6 +60,11 @@ const UPPER := {
 	"talk": {"seconds": 5.2},
 	"sweep": {"seconds": 1.9},
 	"cheer": {"seconds": 2.4},
+	"serve": {"seconds": 5.0},
+	"play": {"seconds": 1.7},
+	"box": {"seconds": 1.1},
+	"read": {"chest": [-4, 0], "head": [-20, 0],
+		"palms": [Vector3(0.085, 1.175, -0.310), Vector3(0.085, 1.175, -0.310)], "elbows": [Vector3(0.8, -1.0, 0.2), Vector3(0.8, -1.0, 0.2)]},
 	"choke": {"chest": [5, 0], "head": [-6, 0],
 		"palms": [Vector3(0.030, 1.350, -0.300), Vector3(-0.080, 1.430, -0.270)], "elbows": [Vector3(1.0, -0.5, 0.0), Vector3(1.0, -0.2, 0.0)]},
 }
@@ -389,6 +394,25 @@ static func _gesture(pose: String, at: float) -> Dictionary:
 		var palm := Vector3(apart, 1.800 + 0.060 * wide + 0.015 * sin(TAU * at * 6.0), -0.150)
 		return {"chest": [4, 5.0 * sin(TAU * at)], "head": [7, 5.0 * sin(TAU * at)],
 			"palms": [palm, palm], "elbows": [Vector3(1.0, -0.2, 0.0), Vector3(1.0, -0.2, 0.0)]}
+	if pose == "serve":
+		# At a counter: something is put together with both hands, and wiped away round it.
+		var turn := TAU * at
+		return {"chest": [-7, 5.0 * sin(turn)], "head": [-16, 6.0 * sin(turn + 0.4)],
+			"palms": [Vector3(0.110 + 0.020 * sin(turn * 3.0), 1.090, -0.345), Vector3(0.130 + 0.090 * sin(turn), 1.085 + 0.012 * sin(turn * 4.0), -0.370 + 0.050 * cos(turn * 2.0))],
+			"elbows": [Vector3(0.8, -0.6, 0.5), Vector3(0.8, -0.6, 0.5)]}
+	if pose == "play":
+		# One hand on a stick, the other on the buttons.
+		var stick := sin(TAU * at * 2.0)
+		return {"chest": [-6, 2.0 * stick], "head": [-11, 0],
+			"palms": [Vector3(0.120 + 0.025 * stick, 1.075, -0.400), Vector3(0.105, 1.045 + 0.014 * sin(TAU * at * 6.0), -0.405)],
+			"elbows": [Vector3(0.7, -0.8, 0.5), Vector3(0.7, -0.8, 0.5)]}
+	if pose == "box":
+		# Guard up, and a left and a right out of it.
+		var one := pow(maxf(0.0, sin(TAU * at)), 3.0)
+		var two := pow(maxf(0.0, -sin(TAU * at)), 3.0)
+		return {"chest": [-6, 22.0 * (two - one)], "head": [-2, 0],
+			"palms": [Vector3(0.085, 1.450, -0.260).lerp(Vector3(0.020, 1.430, -0.600), one), Vector3(0.095, 1.440, -0.240).lerp(Vector3(0.020, 1.420, -0.600), two)],
+			"elbows": [Vector3(0.5, -1.0, 0.1), Vector3(0.5, -1.0, 0.1)]}
 	# Talking: one hand makes the point, then the other joins in, and both come down.
 	var right := smoothstep(0.04, 0.16, at) - smoothstep(0.52, 0.66, at)
 	var left := smoothstep(0.34, 0.46, at) - smoothstep(0.76, 0.92, at)
@@ -462,6 +486,8 @@ static func _worked_out(at_moment: Callable) -> Gait:
 ## side], the left one and the right one (the same, where there is one).
 const HELD := {
 	"sit": {"thigh": [[88, 5]], "shin": [[-88, 0]], "arm": [[17, 6]], "fore": [[44, 0]], "spine": 2},
+	# (Sitting, a cup or a fork at the mouth.)
+	"sip": {"thigh": [[88, 5]], "shin": [[-88, 0]], "arm": [[17, 6], [58, -14]], "fore": [[44, 0], [118, 0]], "spine": 1, "head": 5},
 	"drive": {"thigh": [[90, 5]], "shin": [[-32, 0]], "arm": [[34, 5]], "fore": [[42, 0]], "spine": 2},
 	"ride": {"thigh": [[75, 12]], "shin": [[-80, 0]], "foot": [[5, 0]], "arm": [[44, 4]], "fore": [[26, 0]], "spine": -12, "head": 8},
 	"down": {"thigh": [[4, 9], [14, 6]], "shin": [[-9, 0], [-34, 0]], "foot": [[-20, 0]], "arm": [[-9, 64], [-7, 38]], "fore": [[6, 0], [12, 0]], "head": 4},
@@ -500,6 +526,10 @@ const STAGES := {
 	"leap": [
 		[0.0, {"thigh": [[64, 3], [-12, 3]], "shin": [[-72, 0], [-36, 0]], "foot": [[-20, 0], [-40, 0]], "arm": [[-22, 14], [58, 10]], "fore": [[58, 0], [70, 0]], "spine": -8, "hips": 0.92}],
 		[1.0, {"thigh": [[34, 5], [12, 5]], "shin": [[-44, 0], [-32, 0]], "foot": [[-16, 0], [-26, 0]], "arm": [[26, 44], [12, 48]], "fore": [[42, 0], [46, 0]], "spine": -12, "head": -6, "hips": 0.92}]],
+	# On the back on a bench, a bar let down to the chest (0) and pushed up (1).
+	"press": [
+		[0.0, {"thigh": [[4, 12]], "shin": [[-84, 0]], "arm": [[14, 58]], "fore": [[104, 0]], "head": 4, "hips": 0.58, "tip": 90}],
+		[1.0, {"thigh": [[4, 12]], "shin": [[-84, 0]], "arm": [[86, 14]], "fore": [[8, 0]], "head": 4, "hips": 0.58, "tip": 90}]],
 	"roll": [
 		[0.0, {"thigh": [[116, 7]], "shin": [[-126, 0]], "foot": [[-20, 0]], "arm": [[74, 10]], "fore": [[84, 0]], "spine": -38, "head": -32, "hips": 0.44}]],
 }
@@ -530,7 +560,7 @@ static func _stage(move: String, i: int) -> Array[Quaternion]:
 
 
 ## How flat a skirt lies over the thighs, sitting (1: as it hangs).
-const LAP := {"sit": 0.58, "drive": 0.58, "ride": 0.64, "crouch": 0.75, "kneel": 0.65, "slide": 0.7, "roll": 0.55, "climb": 0.75, "vault": 0.6}
+const LAP := {"sit": 0.58, "sip": 0.58, "drive": 0.58, "ride": 0.64, "crouch": 0.75, "kneel": 0.65, "slide": 0.7, "roll": 0.55, "climb": 0.75, "vault": 0.6}
 
 
 ## How the bones are turned in one of the HELD poses.

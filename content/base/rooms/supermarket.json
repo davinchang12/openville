@@ -1,0 +1,41 @@
+{
+  "id": "base.supermarket",
+  "name": {"en": "Supermarket", "id": "Pasar swalayan"},
+  "license": "CC0-1.0",
+  "author": "Openville",
+  "hours": [7, 23],
+  "deep": 11.5,
+  "aisle": 0.0,
+  "walls": {"color": "#eef0e6", "dado": "#6c9a4e", "dado_look": "plain"},
+  "floor": {"color": "#e4e0d6", "look": "tiles"},
+  "ambient": "#a29d90",
+  "pieces": [
+    {"put": "panel", "at": [-1.0, 3.2], "bright": 0.8, "reach": 4.4, "light": "#fdf8ec", "wide": 0.3, "long": 1.6},
+    {"put": "panel", "at": [1.0, 3.2], "bright": 0.8, "reach": 4.4, "light": "#fdf8ec", "wide": 0.3, "long": 1.6},
+    {"put": "panel", "at": [-1.0, 6.2], "bright": 0.8, "reach": 4.4, "light": "#fdf8ec", "wide": 0.3, "long": 1.6},
+    {"put": "panel", "at": [1.0, 6.2], "bright": 0.8, "reach": 4.4, "light": "#fdf8ec", "wide": 0.3, "long": 1.6},
+    {"put": "panel", "at": [-1.0, 9.2], "bright": 0.8, "reach": 4.4, "light": "#fdf8ec", "wide": 0.3, "long": 1.6},
+    {"put": "panel", "at": [1.0, 9.2], "bright": 0.8, "reach": 4.4, "light": "#fdf8ec", "wide": 0.3, "long": 1.6},
+    {"put": "gondola", "at": [-0.95, 5.6], "long": 3.8, "of": "tins"},
+    {"put": "gondola", "at": [1.0, 5.6], "long": 3.8, "of": "boxes", "own": 4},
+    {"put": "shelf", "at": 5.4, "by": "left", "of": "bottles", "wide": 3.8, "color": "#d8d6cf", "tall": 1.9},
+    {"put": "shelf", "at": 6.2, "by": "right", "of": "jars", "wide": 3.0, "color": "#d8d6cf", "tall": 1.9},
+    {"put": "fridge", "at": -1.5, "by": "back", "wide": 1.6},
+    {"put": "fridge", "at": 0.2, "by": "back", "wide": 1.6, "own": 1},
+    {"put": "produce", "at": 2.3, "by": "left", "wide": 1.7},
+    {"put": "counter", "at": [1.65, 2.2], "turn": 90, "wide": 1.5, "color": "#6c9a4e", "top": "#e4e0d6", "till": 0.1},
+    {"put": "produce", "at": 1.8, "by": "back", "wide": 1.2}
+  ],
+  "staff": [
+    {"at": [2.2, 2.3], "turn": 90, "way": [[2.15, 3.5], [0.05, 3.5]], "look": {"shirt": "plastic_green", "pants": "dark"}}
+  ],
+  "guests": [
+    {"spot": "look", "count": 4, "pose": ["stand", "stand", "stand"], "prop": ["bag", "", "bag"]}
+  ],
+  "sells": [
+    {"name": {"en": "Bananas", "id": "Pisang"}, "price": 2, "energy": 14, "prop": "plate"},
+    {"name": {"en": "Cheese roll", "id": "Roti keju"}, "price": 4, "energy": 22, "prop": "plate"},
+    {"name": {"en": "Orange juice", "id": "Jus jeruk"}, "price": 3, "energy": 14, "prop": "glass"},
+    {"name": {"en": "Chocolate", "id": "Cokelat"}, "price": 2, "energy": 12, "prop": "plate"}
+  ]
+}

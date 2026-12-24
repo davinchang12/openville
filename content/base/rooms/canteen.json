@@ -1,0 +1,38 @@
+{
+  "id": "base.canteen",
+  "name": {"en": "Canteen", "id": "Kantin"},
+  "license": "CC0-1.0",
+  "author": "Openville",
+  "hours": [5, 21],
+  "deep": 11.0,
+  "aisle": -0.1,
+  "walls": {"color": "#dfe3d8", "dado": "#5c7350"},
+  "floor": {"color": "#a9a498", "look": "tiles"},
+  "ambient": "#96907f",
+  "pieces": [
+    {"put": "panel", "at": [0, 2.4], "bright": 1.1},
+    {"put": "panel", "at": [0, 5.2], "bright": 1.1},
+    {"put": "panel", "at": [0, 8.2], "bright": 1.1},
+    {"put": "table", "at": [-1.5, 2.7], "square": true, "chairs": 4, "chairs_from": 0},
+    {"put": "table", "at": [1.4, 2.9], "square": true, "chairs": 4, "chairs_from": 0, "own": 1},
+    {"put": "table", "at": [-1.5, 5.4], "square": true, "chairs": 4, "chairs_from": 0, "own": 2},
+    {"put": "table", "at": [1.4, 5.6], "square": true, "chairs": 4, "chairs_from": 0, "own": 3},
+    {"put": "counter", "at": [0.6, 8.6], "wide": 3.2, "glass": true, "color": "#5c7350", "till": 0.9},
+    {"put": "kitchen", "at": 0.7, "by": "back", "wide": 3.0},
+    {"put": "menu_board", "at": 7.8, "by": "left", "wide": 1.8},
+    {"put": "fridge", "at": 9.7, "by": "left", "wide": 1.2},
+    {"put": "poster", "at": 4.3, "by": "right"}
+  ],
+  "staff": [
+    {"at": [0.8, 9.4], "turn": 0, "way": [[-1.35, 9.4], [-1.35, 7.8]], "pose": "serve", "look": {"shirt": "wall_white", "pants": "denim"}}
+  ],
+  "guests": [
+    {"spot": "sit", "count": 6, "pose": ["sit", "sip", "sit"], "prop": ["", "plate", "cup"]}
+  ],
+  "sells": [
+    {"name": {"en": "Rice and stew", "id": "Nasi dan semur"}, "price": 6, "energy": 34, "prop": "plate"},
+    {"name": {"en": "Fish sandwich", "id": "Roti ikan"}, "price": 5, "energy": 26, "prop": "plate"},
+    {"name": {"en": "Sweet tea", "id": "Teh manis"}, "price": 2, "energy": 12, "prop": "cup"},
+    {"name": {"en": "Fried banana", "id": "Pisang goreng"}, "price": 3, "energy": 16, "prop": "plate"}
+  ]
+}

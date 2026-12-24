@@ -1,0 +1,150 @@
+extends Node
+## The rooms you can walk into (core/room.gd): the region's "city.rooms" says which name over
+## a door is which kind of room, the city's lots where they are (core/city_lots.gd). A room is
+## built a little each frame as you come near and gone again once you have left it behind. It
+## is drawn only from where one could see in at the door: from the street a row of them costs
+## nothing.
+
+const Room := preload("res://core/room.gd")
+
+## From the camera to a room's door (m): built within the first, gone beyond the second.
+const NEAR := 42.0
+const FAR := 68.0
+## Microseconds of a frame for building, and with you at the door of one that is not there yet.
+const BUDGET := 1500
+const HURRY := 7000
+const AT_THE_DOOR := 11.0
+const LOOK := 0.2
+
+## Every place there is: {id, name, room, facade, width, depth, block}.
+var places: Array = []
+## The longest any one step of the work has taken (µs), for the tests.
+var longest_step := 0
+
+var _world: Node
+var _rooms := {}  # number in `places` -> Room
+var _people: Node3D
+var _look_in := 0.0
+
+
+func setup(world: Node) -> void:
+	_world = world
+	places = world.city.get_meta("rooms", [])
+	_people = Node3D.new()
+	_people.name = "Indoors"
+	world.add_child(_people)
+	GameState.crime.connect(_on_crime)
+	world.day_night.hour_changed.connect(func(_hour: int) -> void:
+		for room: Node3D in _rooms.values():
+			room.keep_hours())
+	set_process(not places.is_empty())
+
+
+func _process(delta: float) -> void:
+	var camera := get_viewport().get_camera_3d()
+	var eye := camera.global_position if camera else _world.player.global_position as Vector3
+	_look_in -= delta
+	if _look_in <= 0.0:
+		_look_in = LOOK
+		_look(eye)
+	_work(eye)
+
+
+func _look(eye: Vector3) -> void:
+	for n in places.size():
+		var off := eye.distance_to(places[n]["facade"].origin)
+		if not _rooms.has(n):
+			if off < NEAR:
+				_begin(n)
+		elif off > FAR and not _rooms[n].holds(_world.player.global_position):
+			_rooms[n].leave()
+			_rooms.erase(n)
+	for room: Node3D in _rooms.values():
+		var on: bool = room.ready_now and room.seen_from(eye)
+		room.show_it(on)
+		room.hum(on)
+
+
+func _begin(n: int) -> void:
+	var room := Room.new()
+	_world.add_child(room)
+	room.setup(_world, places[n], _people)
+	_rooms[n] = room
+
+
+func _work(eye: Vector3) -> void:
+	var next: Node3D = null
+	var nearest := INF
+	for room: Node3D in _rooms.values():
+		var off := eye.distance_to(room.position)
+		if not room.ready_now and off < nearest:
+			nearest = off
+			next = room
+	if next == null:
+		return
+	var until := Time.get_ticks_usec() + (HURRY if nearest < AT_THE_DOOR else BUDGET)
+	while not next.ready_now and Time.get_ticks_usec() < until:
+		var from := Time.get_ticks_usec()
+		next.step()
+		longest_step = maxi(longest_step, Time.get_ticks_usec() - from)
+
+
+## All there round a place, now: for whoever is put down there.
+func settle(at: Vector3) -> void:
+	for n in places.size():
+		if at.distance_to(places[n]["facade"].origin) < NEAR * 0.5 and not _rooms.has(n):
+			_begin(n)
+	for room: Node3D in _rooms.values():
+		while not room.ready_now:
+			room.step()
+	_look_in = 0.0
+
+
+# --- For whoever asks --------------------------------------------------------------------------
+
+## The rooms that stand there now.
+func built() -> Array:
+	return _rooms.values()
+
+
+## The room a place is in, or null.
+func at(place: Vector3) -> Node3D:
+	for room: Node3D in _rooms.values():
+		if room.holds(place):
+			return room
+	return null
+
+
+## The first of the places with that name or that kind of room, or {}.
+func place(called: String) -> Dictionary:
+	for one: Dictionary in places:
+		if one["name"] == called or one["room"] == called:
+			return one
+	return {}
+
+
+func named(id: String) -> Node3D:
+	for room: Node3D in _rooms.values():
+		if room.id == id:
+			return room
+	return null
+
+
+## The tills of the rooms that are open just now, as core/main.gd has its shops': {shop,
+## counter, clerk}. What core/robbery.gd holds up.
+func tills() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for room: Node3D in _rooms.values():
+		if not room.is_open() or room.staff.is_empty() or not is_instance_valid(room.staff[0]):
+			continue
+		for spot: Dictionary in room.spots:
+			if spot["kind"] == "till":
+				out.append({"shop": room.id, "counter": room.transform * (spot["at"] as Transform3D).origin, "server": room.staff[0]})
+				break
+	return out
+
+
+func _on_crime(kind: String, where: Vector3, by: Node) -> void:
+	for room: Node3D in _rooms.values():
+		if room.ready_now:
+			room.minds(kind, where, by)

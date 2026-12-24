@@ -1,0 +1,48 @@
+{
+  "id": "base.gym",
+  "name": {"en": "Gym", "id": "Pusat kebugaran"},
+  "license": "CC0-1.0",
+  "author": "Openville",
+  "hours": [5, 23],
+  "deep": 11.4,
+  "aisle": 0.0,
+  "walls": {"color": "#cfd3cf", "dado": "#2f3b46", "dado_look": "plain"},
+  "floor": {"color": "#54575c", "look": "cloth"},
+  "ambient": "#8e8e8a",
+  "pieces": [
+    {"put": "panel", "at": [0, 2.4], "bright": 1.2, "light": "#fbf6ec", "long": 0.3, "wide": 2.4},
+    {"put": "panel", "at": [0, 5.4], "bright": 1.2, "light": "#fbf6ec", "long": 0.3, "wide": 2.4},
+    {"put": "panel", "at": [0, 8.6], "bright": 1.2, "light": "#fbf6ec", "long": 0.3, "wide": 2.4},
+    {"put": "counter", "at": [-1.5, 2.0], "wide": 1.5, "color": "#2f3b46", "top": "#e0a83c", "till": 0.2},
+    {"put": "treadmill", "at": [1.7, 3.1], "turn": 180},
+    {"put": "treadmill", "at": [0.75, 3.1], "turn": 180, "own": 1},
+    {"put": "press", "at": [-1.6, 5.6], "turn": 90},
+    {"put": "press", "at": [-1.6, 7.5], "turn": 90, "own": 1},
+    {"put": "weights", "at": 6.4, "by": "right", "wide": 2.4},
+    {"put": "punch_bag", "at": [1.3, 9.3]},
+    {"put": "punch_bag", "at": [-0.4, 9.6], "own": 1},
+    {"put": "mat", "at": [0.5, 9.4], "wide": 3.2, "long": 2.4, "color": "#8c2f2a"},
+    {"put": "mirror", "at": 9.3, "by": "right", "wide": 1.6, "tall": 2.0, "up": 1.2, "color": "#aeb4b8"},
+    {"put": "mirror", "at": 6.6, "by": "left", "wide": 3.4, "tall": 1.7, "up": 1.5, "color": "#aeb4b8"},
+    {"put": "lockers", "at": -1.4, "by": "back", "count": 5},
+    {"put": "words", "at": 1.2, "by": "back", "say": "ONE MORE", "color": "#e0a83c", "glow": 1.2, "tall": 0.36, "wide": 2.2},
+    {"put": "bench", "at": 4.7, "by": "right", "wide": 0.9}
+  ],
+  "staff": [
+    {"at": [-1.5, 2.8], "turn": 0, "way": [[-0.4, 3.0]], "look": {"shirt": "mustard", "pants": "dark"}}
+  ],
+  "guests": [
+    {"spot": "run", "count": 1},
+    {"spot": "press", "count": 1, "pose": "press", "prop": "bar"},
+    {"spot": "bag", "count": 1, "pose": "box"},
+    {"spot": "look", "count": 1}
+  ],
+  "sells": [
+    {"name": {"en": "A day pass", "id": "Karcis harian"}, "price": 12, "does": "pass"},
+    {"name": {"en": "Protein shake", "id": "Susu protein"}, "price": 5, "energy": 20, "prop": "glass"},
+    {"name": {"en": "Water", "id": "Air putih"}, "price": 2, "energy": 8, "prop": "glass", "sobers": 0.1}
+  ],
+  "fee": "gym_pass",
+  "music": "rust_1",
+  "loud": -22
+}
