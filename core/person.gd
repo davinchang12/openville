@@ -497,8 +497,11 @@ func struck(velocity: Vector3, _by: Node) -> void:
 
 
 ## Touched by something too slow to hurt: out of its way. (Whoever may not run stays:
-## an officer doesn't step aside for a car.)
+## an officer doesn't step aside for a car; nor does someone waving for a taxi, when it is
+## what rolls up to them.)
 func _nudged() -> void:
+	if is_in_group("objective"):
+		return
 	if state == "walk" or state == "call":
 		flee(_hit_from)
 

@@ -2364,6 +2364,7 @@ func _run() -> void:
 	check(bystander.state == "walk", "a passer-by is just walking")
 	player.get_up()  # (whatever drove by in the meantime)
 	_face(player, punched, 1.2)
+	punched.look_at(Vector3(player.global_position.x, punched.global_position.y, player.global_position.z))  # (seeing it come: from behind it is worse)
 	var you := _on_what(player)
 	var landed: Node3D = player.punch()
 	check(landed == punched and is_equal_approx(punched.health, 100.0 - player.PUNCH_DAMAGE), "a punch lands on whoever stands in front (%.0f hp left; you are %s)" % [punched.health, you])
@@ -2391,6 +2392,7 @@ func _run() -> void:
 	brawler._state_time = 0.0
 	await frames(3)
 	check(brawler.state == "walk", "the fight ends and they walk on")
+	GameState.health = 40.0  # (by itself it comes back to a half, no further)
 	var calm_health := GameState.health
 	player._calm = 6.0
 	await frames(60)
@@ -4506,11 +4508,9 @@ func _run() -> void:
 	check(nowhere == 0 and too_close == 0, "a fare from the middle of town always has somewhere to go, as far as it gets (furthest shop %.0f m; %d of 300 with nowhere, %d too close)" % [town_edge, nowhere, too_close])
 	check(said.size() > 0 and said[-1][1] == Content.t("taxi_hail"), "and calls out \"Taxi!\"")
 	if hailer:
-		cab.global_position = hailer.global_position + Vector3(0, 0.8, 0)
-		cab.speed = 0.0
-		await frames(30)
-		check(fares.state == fares.State.RIDING and not hailer.visible and fares.destination != null, "pulling up beside them, the passenger gets in and says where to (%s; state %d, %.1f m away, %.1f m/s)" % [
-			said[-1][1] if said.size() > 0 else "", fares.state, Vector2(cab.global_position.x - hailer.global_position.x, cab.global_position.z - hailer.global_position.z).length(), cab.speed])
+		await _pull_up(cab, hailer)
+		check(fares.state == fares.State.RIDING and not hailer.visible and fares.destination != null, "pulling up beside them, the passenger gets in and says where to (%s; state %d, %.1f m away, %.1f m/s; they %s)" % [
+			said[-1][1] if said.size() > 0 else "", fares.state, Vector2(cab.global_position.x - hailer.global_position.x, cab.global_position.z - hailer.global_position.z).length(), cab.speed, hailer.state])
 	if hailer and fares.destination != null:
 		var hailed_at: Vector3 = hailer.global_position
 		var fare_due: int = fares.fare
@@ -4595,6 +4595,9 @@ func _run() -> void:
 			break
 	var hit_hailer: Node3D = fares.caller
 	if hit_hailer:
+		hit_hailer.struck(Vector3(0, 0, 1.0), player)
+		await frames(20)
+		check(fares.state == fares.State.HAILING and hit_hailer.state == "walk", "a touch from the taxi as it rolls up, and whoever waves goes on waving (state %d, %s)" % [fares.state, hit_hailer.state])
 		var hailed_from: Vector3 = hit_hailer.position
 		hit_hailer.struck(Vector3(0, 0, 14), player)
 		var hailer_woke: bool = hit_hailer.is_processing()
@@ -4976,9 +4979,7 @@ func _run() -> void:
 			break
 	var sink_hailer: Node3D = sink_fares.caller
 	if sink_hailer:
-		sink_cab.global_position = sink_hailer.global_position + Vector3(0, 0.8, 0)
-		sink_cab.speed = 0.0
-		await frames(30)
+		await _pull_up(sink_cab, sink_hailer)
 	var sink_riding: bool = sink_fares.state == sink_fares.State.RIDING
 	var sink_money := GameState.money
 	sink_cab.global_position = sink_drop - sink_side * 8.0
@@ -6902,6 +6903,20 @@ func _traffic_stands_still(spot: Vector3) -> Array:
 			car.set_physics_process(false)
 			held.append(car)
 	return held
+
+
+## Stops the taxi for whoever waves, where a driver stops: in the street, at the kerb. (Put
+## down on top of them it is on the pavement, and what stands there pushes it about: off
+## them, or back onto them, and then they are hurt or run and there is no fare.)
+func _pull_up(cab: Node3D, waving: Node3D) -> void:
+	var stop: Vector3 = _main.taxi_fares._curbside(waving.global_position)
+	var streets_ran: bool = _main.traffic.is_processing()
+	var held := _traffic_stands_still(stop)
+	cab.global_transform = Transform3D(Basis(Vector3.UP, PI * 0.5 if absf(stop.x - waving.global_position.x) < 0.01 else 0.0), stop + Vector3(0, 0.8, 0))
+	cab.speed = 0.0
+	await frames(30)
+	_traffic_drives_on(held)
+	_main.traffic.set_process(streets_ran)
 
 
 ## How many cars the streets hold: staying, on their way out, and on their way in.
