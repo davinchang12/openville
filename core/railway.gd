@@ -25,6 +25,8 @@ const SEEN_FROM := 420.0
 const GONE_FROM := 480.0
 const BODIES := 2
 const STATION_FROM := 560.0
+## A station this near is put up at once, however long it takes: you may be about to stand on it (m).
+const STATION_NOW := 120.0
 const CROSSING_FROM := 380.0
 const LOOK := 0.25
 ## A level crossing shuts this long before a train is there, and opens this long after (s).
@@ -64,6 +66,7 @@ var fare := 0
 var fine := 0
 var track: Node3D
 var stations: Dictionary = {}  # number -> its node, those you have been near
+var _building: Node3D  # the station that is being put up
 var late := PackedFloat32Array()
 ## Unit -> its body, those near enough to be seen; and the bodies nobody needs.
 var bodies: Dictionary = {}
@@ -123,7 +126,7 @@ func setup(p_world: Node) -> void:
 	add_child(crowd)
 	crowd.setup(world, cfg.get("people", []))
 	_last = now()
-	_stations_near(world.player.global_position)
+	_stations_near(world.player.global_position, true)
 
 
 func _timetable(cfg: Dictionary) -> Timetable:
@@ -192,6 +195,8 @@ func time_text(wait: float) -> String:
 ## Once a picture, as the clock itself: a train is where that says, however many steps of
 ## the game went by.
 func _process(delta: float) -> void:
+	if _building:
+		_stations_near(_eye())
 	_since += delta
 	if bodies.is_empty() and _since < EVERY:
 		return
@@ -227,7 +232,8 @@ func _off(unit: int, here: Vector3) -> float:
 
 
 func _look_round(here: Vector3) -> void:
-	_stations_near(here)
+	if _building == null:
+		_stations_near(here)
 	for crossing in crossings:
 		if crossing.global_position.distance_to(here) < CROSSING_FROM:
 			crossing.close(_train_near(crossing.s))
@@ -254,17 +260,25 @@ func _train_near(s: float) -> bool:
 	return false
 
 
-func _stations_near(here: Vector3) -> void:
-	for number in line.stations.size():
-		if not stations.has(number) and line.stations[number]["at"].distance_to(here) < STATION_FROM:
-			_build_station(number)
+## The next bit of the station you come near, or all of it where it is late.
+func _stations_near(here: Vector3, whatever_it_takes := false) -> void:
+	if _building == null:
+		for number in line.stations.size():
+			if not stations.has(number) and line.stations[number]["at"].distance_to(here) < STATION_FROM:
+				_building = RailStation.new()
+				add_child(_building)
+				_building.setup(line, number, world.world_gen)
+				break
+	while _building:
+		if _building.step():
+			_open_station(_building)
+			_building = null
+		elif not whatever_it_takes and line.stations[_building.number]["at"].distance_to(here) > STATION_NOW:
 			return
 
 
-func _build_station(number: int) -> void:
-	var station := RailStation.new()
-	add_child(station)
-	station.setup(line, number, world.world_gen)
+func _open_station(station: Node3D) -> void:
+	var number: int = station.number
 	stations[number] = station
 	var share := 1.0 if line.stations[number]["town"] == "" else 0.55
 	for side: float in [-1.0, 1.0]:

@@ -5,7 +5,8 @@ extends Node3D
 ## a path to the town. The one in the city has a hall arched over both tracks instead of the
 ## roofs.
 ##
-## Everything lies along the line itself, which may bend here. Built when you come near.
+## Everything lies along the line itself, which may bend here. Built when you come near, a
+## little at a time (step() until it says it is done): all at once is a stumble.
 
 const RailLine := preload("res://core/rail_line.gd")
 const RailShapes := preload("res://core/rail_shapes.gd")
@@ -39,11 +40,13 @@ var path: Array[Vector3] = []
 ## Where you stand to buy a ticket.
 var window := Transform3D()
 
+var _steps: Array[Callable] = []
 var _gen: RefCounted
 var _at := 0.0
 var _batch := MeshBatcher.new()
 var _body := StaticBody3D.new()
 var _lamps: Array[Array] = []
+var _lit: ShaderMaterial
 var _boards := {}  # side -> Label3D
 
 
@@ -55,21 +58,36 @@ func setup(p_line: RefCounted, p_number: int, gen: RefCounted) -> void:
 	name = "Station_%s" % String(station["name"]).to_pascal_case()
 	_at = station["s"]
 	var grand: bool = station["town"] == ""
-	_find_the_town(station)
-	add_child(_body)
 	var floors := RailShapes.Band.new(RailShapes.Stuff.BUILT)
+	_steps.append(_find_the_town.bind(station))
+	_steps.append(add_child.bind(_body))
 	for side: float in [-1.0, 1.0]:
-		_platform(floors, side)
-		_furnish(side, station["name"], grand)
+		_steps.append(_platform.bind(floors, side))
+		_steps.append(_stairs.bind(side))
+		for half: float in [-1.0, 1.0]:
+			_steps.append(_railing.bind(side, half))
+			_steps.append(_benches.bind(side, half))
+			_steps.append(_name_board.bind(side, half, station["name"]))
+		_steps.append(_next_train_board.bind(side, grand))
 		if not grand:
-			_roof(floors, side)
+			_steps.append(_roof.bind(floors, side))
+			_steps.append(_roof_posts.bind(side))
 	if grand:
-		_hall(floors)
-	_house(town_side)
+		_steps.append(_hall.bind(floors))
+		_steps.append(_ribs)
+	_steps.append(_house)
 	for end: float in [-1.0, 1.0]:
-		_boarded_crossing(end)
-	_draw(floors, station["at"].y)
-	_draw_path()
+		_steps.append(_boarded_crossing.bind(end))
+	_steps.append(_light.bind(station["at"].y))
+	_steps.append(_draw_floors.bind(floors))
+	_steps.append(_draw_things)
+	_steps.append(_draw_path)
+
+
+## The next bit of it. True once there is no more.
+func step() -> bool:
+	(_steps.pop_front() as Callable).call()
+	return _steps.is_empty()
 
 
 ## Where the town is from here, or the city, and the way there from the steps.
@@ -131,25 +149,31 @@ func _platform(floors: RailShapes.Band, side: float) -> void:
 		var b := lane[k + 1].origin
 		var on := Transform3D(Basis.looking_at((b - a).normalized(), Vector3.UP), (a + b) * 0.5)
 		_solid(Vector3(RailLine.PLATFORM_WIDE, 1.2, a.distance_to(b) + 0.15), on * Transform3D(Basis(), Vector3(side * (EDGE + BACK) * 0.5, HIGH - 0.6, 0)))
-	# Steps down behind it, and a rail along the rest of its back.
+
+
+## Steps down behind it.
+func _stairs(side: float) -> void:
 	var here: Transform3D = line.frame(_at)
 	for step in 3:
 		var size := Vector3(0.36, HIGH * (3 - step) / 4.0, 3.2)
-		_put(Shapes.rounded_box(size, 0.04), here * Transform3D(Basis(), Vector3(side * (BACK + 0.18 + step * 0.36), size.y * 0.5, 0)), EDGING)
+		_put(_rounded(size, 0.04), here * Transform3D(Basis(), Vector3(side * (BACK + 0.18 + step * 0.36), size.y * 0.5, 0)), EDGING)
 	var slope := atan2(HIGH, 1.35)
 	_solid(Vector3(HIGH / sin(slope), 0.2, 3.2), here * Transform3D(Basis(Vector3.BACK, -side * slope), Vector3(side * (BACK + 0.62), HIGH * 0.5 - 0.1, 0)))
-	for half: float in [-1.0, 1.0]:
-		var rail := PackedVector3Array()
-		var z := 1.9
-		while z <= long:
-			var post: Transform3D = line.frame(_at + half * z)
-			var top := post * Vector3(side * (BACK - 0.14), HIGH + 1.0, 0)
-			_put(CityShapes.tube(PackedVector3Array([top - Vector3(0, 1.02, 0), top]), PackedFloat32Array([0.03]), 4), Transform3D(), POSTS)
-			rail.append(top)
-			z += 3.76
-		_put(CityShapes.tube(rail, PackedFloat32Array([0.045]), 5), Transform3D(), ROOF)
-		for k in rail.size() - 1:
-			_solid(Vector3(0.1, 1.0, rail[k].distance_to(rail[k + 1])), Transform3D(Basis.looking_at(rail[k + 1] - rail[k], Vector3.UP), (rail[k] + rail[k + 1]) * 0.5 - Vector3(0, 0.5, 0)))
+
+
+## And a rail along the rest of its back.
+func _railing(side: float, half: float) -> void:
+	var rail := PackedVector3Array()
+	var z := 1.9
+	while z <= RailLine.PLATFORM_HALF:
+		var post: Transform3D = line.frame(_at + half * z)
+		var top := post * Vector3(side * (BACK - 0.14), HIGH + 1.0, 0)
+		_put(_tube([Vector3(0, -1.02, 0), Vector3.ZERO], [0.03], 4), Transform3D(Basis(), top), POSTS)
+		rail.append(top)
+		z += 3.76
+	_put(CityShapes.tube(rail, PackedFloat32Array([0.045]), 5), Transform3D(), ROOF)
+	for k in rail.size() - 1:
+		_solid(Vector3(0.1, 1.0, rail[k].distance_to(rail[k + 1])), Transform3D(Basis.looking_at(rail[k + 1] - rail[k], Vector3.UP), (rail[k] + rail[k + 1]) * 0.5 - Vector3(0, 0.5, 0)))
 
 
 ## A roof like a gull's wings on posts down the middle of the platform.
@@ -170,55 +194,69 @@ func _roof(floors: RailShapes.Band, side: float) -> void:
 	if side < 0.0:
 		colors.reverse()
 	floors.along(outline, colors, _along(-14.0, 14.0), true)
-	for z: float in [-12.0, -4.0, 4.0, 12.0]:
-		var post: Transform3D = line.frame(_at + z)
-		var foot := post * Vector3(side * middle, HIGH, 0)
-		_put(CityShapes.tube(PackedVector3Array([foot, foot + Vector3(0, 0.3, 0), foot + Vector3(0, 2.8, 0)]), PackedFloat32Array([0.13, 0.085, 0.085]), 8), Transform3D(), POSTS)
-		for arm: float in [-1.0, 1.0]:
-			_put(CityShapes.tube(PackedVector3Array([foot + Vector3(0, 2.0, 0), foot + Vector3(0, 2.62, 0) + post.basis.x * arm * 0.35, foot + Vector3(0, 2.95, 0) + post.basis.x * arm * 1.15]), PackedFloat32Array([0.05]), 5), Transform3D(), POSTS)
-		_solid(Vector3(0.22, 2.8, 0.22), post * Transform3D(Basis(), Vector3(side * middle, HIGH + 1.4, 0)))
 	for z: float in [-11.2, -5.6, 0.0, 5.6, 11.2]:
 		_lamp_strip(side, z, EDGE + 1.3, HIGH + 2.86)
 
 
+func _roof_posts(side: float) -> void:
+	var middle := EDGE + 2.5
+	for z: float in [-12.0, -4.0, 4.0, 12.0]:
+		var post: Transform3D = line.frame(_at + z)
+		var foot := post * Vector3(side * middle, HIGH, 0)
+		_put(_tube([Vector3.ZERO, Vector3(0, 0.3, 0), Vector3(0, 2.8, 0)], [0.13, 0.085, 0.085], 8), Transform3D(Basis(), foot), POSTS)
+		for arm: float in [-1.0, 1.0]:
+			_put(_tube([Vector3(0, 2.0, 0), Vector3(arm * 0.35, 2.62, 0), Vector3(arm * 1.15, 2.95, 0)], [0.05], 5), Transform3D(post.basis, foot), POSTS)
+		_solid(Vector3(0.22, 2.8, 0.22), post * Transform3D(Basis(), Vector3(side * middle, HIGH + 1.4, 0)))
+
+
 func _lamp_strip(side: float, z: float, x: float, y: float) -> void:
 	var at: Transform3D = line.frame(_at + z)
-	_batch.put(Shapes.rounded_box(Vector3(0.16, 0.07, 4.6), 0.03), at * Transform3D(Basis(), Vector3(side * x, y, 0)), LAMP, "light", MeshBatcher.MAIN, LAMP * 1.3)
+	_batch.put(_rounded(Vector3(0.16, 0.07, 4.6), 0.03), at * Transform3D(Basis(), Vector3(side * x, y, 0)), LAMP, "light", MeshBatcher.MAIN, LAMP * 1.3)
 	var on := at * Vector3(side * x, 0, 0)
 	_lamps.append([Vector2(on.x, on.z), Color(1.0, 0.86, 0.62), 11.0])
 
 
-## Benches, a board with the name at either end, one with the next train, lamps on posts.
-func _furnish(side: float, called: String, grand: bool) -> void:
-	var turned := Basis(Vector3.UP, PI * 0.5 * side)  # (what faces -Z faces the track)
-	for z: float in [-10.0, -6.8, 6.8, 10.0]:
-		var at: Transform3D = line.frame(_at + z) * Transform3D(turned, Vector3(side * (BACK - 0.75), HIGH, 0))
-		var curve := PackedVector2Array([Vector2(-0.26, 0.36), Vector2(-0.24, 0.43), Vector2(0.1, 0.41), Vector2(0.17, 0.46), Vector2(0.27, 0.82), Vector2(0.3, 0.81), Vector2(0.21, 0.42), Vector2(0.12, 0.37), Vector2(-0.22, 0.39)])
-		_put(CityShapes.keep(["platform_bench"], func() -> Array: return CityShapes.sweep(curve, PackedFloat32Array([-0.95, 0.95]))), at, WOOD)
+## What faces -Z faces the track, there.
+static func _to_the_track(side: float) -> Basis:
+	return Basis(Vector3.UP, PI * 0.5 * side)
+
+
+## Two benches in either half, and a lamp on a post past them.
+func _benches(side: float, half: float) -> void:
+	for z: float in [6.8, 10.0]:
+		var at: Transform3D = line.frame(_at + half * z) * Transform3D(_to_the_track(side), Vector3(side * (BACK - 0.75), HIGH, 0))
+		_put(CityShapes.keep(["platform_bench"], func() -> Array:
+			var curve := PackedVector2Array([Vector2(-0.26, 0.36), Vector2(-0.24, 0.43), Vector2(0.1, 0.41), Vector2(0.17, 0.46), Vector2(0.27, 0.82), Vector2(0.3, 0.81), Vector2(0.21, 0.42), Vector2(0.12, 0.37), Vector2(-0.22, 0.39)])
+			return CityShapes.sweep(curve, PackedFloat32Array([-0.95, 0.95]))), at, WOOD)
 		for x: float in [-0.65, 0.65]:
-			_put(CityShapes.tube(PackedVector3Array([Vector3(x, 0, -0.2), Vector3(x, 0.37, -0.1), Vector3(x, 0.37, 0.12), Vector3(x, 0, 0.24)]), PackedFloat32Array([0.03]), 4), at, Color("3a3d42"))
-	for z: float in [-20.0, 20.0]:
-		var at: Transform3D = line.frame(_at + z) * Transform3D(turned, Vector3(side * (BACK - 0.5), HIGH, 0))
-		_put(Shapes.rounded_box(Vector3(3.3, 0.72, 0.1), 0.05), at * Transform3D(Basis(), Vector3(0, 2.15, 0)), ROOF)
-		for x: float in [-1.35, 1.35]:
-			_put(CityShapes.tube(PackedVector3Array([Vector3(x, 0, 0.06), Vector3(x, 2.4, 0.06)]), PackedFloat32Array([0.05]), 6), at, POSTS)
-		_words(called, at * Transform3D(Basis(Vector3.UP, PI), Vector3(0, 2.15, -0.07)), 0.42, Color.WHITE)
-	for z: float in [-28.0, 28.0]:
-		_post_lamp(line.frame(_at + z) * Transform3D(turned, Vector3(side * (BACK - 0.3), HIGH, 0)))
-	var board: Transform3D = line.frame(_at + 2.4) * Transform3D(Basis(Vector3.UP, 0.0), Vector3(side * (EDGE + 1.75), HIGH + (2.5 if not grand else 2.9), 0))
-	_put(Shapes.rounded_box(Vector3(2.5, 0.56, 0.16), 0.06), board, Color("22292e"))
+			_put(_tube([Vector3(0, 0, -0.2), Vector3(0, 0.37, -0.1), Vector3(0, 0.37, 0.12), Vector3(0, 0, 0.24)], [0.03], 4), at * Transform3D(Basis(), Vector3(x, 0, 0)), Color("3a3d42"))
+	_post_lamp(line.frame(_at + half * 28.0) * Transform3D(_to_the_track(side), Vector3(side * (BACK - 0.3), HIGH, 0)))
+
+
+## A board with the name at either end.
+func _name_board(side: float, half: float, called: String) -> void:
+	var at: Transform3D = line.frame(_at + half * 20.0) * Transform3D(_to_the_track(side), Vector3(side * (BACK - 0.5), HIGH, 0))
+	_put(_rounded(Vector3(3.3, 0.72, 0.1), 0.05), at * Transform3D(Basis(), Vector3(0, 2.15, 0)), ROOF)
+	for x: float in [-1.35, 1.35]:
+		_put(_tube([Vector3.ZERO, Vector3(0, 2.4, 0)], [0.05], 6), at * Transform3D(Basis(), Vector3(x, 0, 0.06)), POSTS)
+	_words(called, at * Transform3D(Basis(Vector3.UP, PI), Vector3(0, 2.15, -0.07)), 0.42, Color.WHITE)
+
+
+func _next_train_board(side: float, grand: bool) -> void:
+	var board: Transform3D = line.frame(_at + 2.4) * Transform3D(Basis(), Vector3(side * (EDGE + 1.75), HIGH + (2.5 if not grand else 2.9), 0))
+	_put(_rounded(Vector3(2.5, 0.56, 0.16), 0.06), board, Color("22292e"))
 	for x: float in [-0.9, 0.9]:
-		_put(CityShapes.tube(PackedVector3Array([Vector3(x, 0.25, 0), Vector3(x, 0.55 if not grand else 4.5, 0)]), PackedFloat32Array([0.025]), 4), board, POSTS)
+		_put(_tube([Vector3.ZERO, Vector3(0, 0.3 if not grand else 4.25, 0)], [0.025], 4), board * Transform3D(Basis(), Vector3(x, 0.25, 0)), POSTS)
 	_boards[side] = [_words("", board * Transform3D(Basis(), Vector3(0, 0, 0.09)), 0.2, WARNING), _words("", board * Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0, -0.09)), 0.2, WARNING)]
 
 
 func _post_lamp(at: Transform3D) -> void:
-	var arm := PackedVector3Array()
-	for k in 6:
-		var t := k / 5.0
-		arm.append(Vector3(0, 3.6 + 0.5 * sin(t * PI * 0.5), -1.2 * t))
-	arm.insert(0, Vector3.ZERO)
-	_put(CityShapes.tube(arm, PackedFloat32Array([0.075, 0.055, 0.05, 0.045, 0.04]), 6), at, POSTS)
+	_put(CityShapes.keep(["platform_lamp"], func() -> Array:
+		var arm := PackedVector3Array([Vector3.ZERO])
+		for k in 6:
+			var t := k / 5.0
+			arm.append(Vector3(0, 3.6 + 0.5 * sin(t * PI * 0.5), -1.2 * t))
+		return CityShapes.tube(arm, PackedFloat32Array([0.075, 0.055, 0.05, 0.045, 0.04]), 6)), at, POSTS)
 	_batch.put(StreetKit.unit("bush"), at * StreetKit.sized(Vector3(0.44, 0.22, 0.44), Vector3(0, 4.05, -1.25)), LAMP, "light", MeshBatcher.MAIN, LAMP * 1.4)
 	var on := at * Vector3(0, 0, -1.2)
 	_lamps.append([Vector2(on.x, on.z), Color(1.0, 0.86, 0.62), 12.0])
@@ -226,9 +264,10 @@ func _post_lamp(at: Transform3D) -> void:
 
 # --- The hall, the ticket house, the way over ---------------------------------------------
 
+const AROUND := 14
+
 ## In the city: a vault of ribs and glass over both platforms, open at its ends.
 func _hall(floors: RailShapes.Band) -> void:
-	const AROUND := 14
 	var top: Array[Vector2] = []
 	var under: Array[Vector2] = []
 	for k in AROUND + 1:
@@ -243,25 +282,31 @@ func _hall(floors: RailShapes.Band) -> void:
 		var j := k if k < AROUND else AROUND * 2 - k
 		colors.append(glass if j in [3, 4, 5, 8, 9, 10] else POSTS)
 	floors.along(outline, colors, _along(-24.0, 24.0), true)
-	for z: float in [-24.0, -16.0, -8.0, 0.0, 8.0, 16.0, 24.0]:
-		var at: Transform3D = line.frame(_at + z)
-		var rib := PackedVector3Array([Vector3(-BACK - 0.2, HIGH - 0.6, 0)])
+
+
+func _ribs() -> void:
+	var rib: Array = CityShapes.keep(["station_rib"], func() -> Array:
+		var arch := PackedVector3Array([Vector3(-BACK - 0.2, HIGH - 0.6, 0)])
 		for k in AROUND + 1:
 			var a := PI - PI * k / AROUND
-			rib.append(Vector3(cos(a) * (BACK + 0.12), 4.1 + pow(sin(a), 0.85) * 5.36, 0))
-		rib.append(Vector3(BACK + 0.2, HIGH - 0.6, 0))
-		_put(CityShapes.tube(rib, PackedFloat32Array([0.15]), 6), at, ROOF)
+			arch.append(Vector3(cos(a) * (BACK + 0.12), 4.1 + pow(sin(a), 0.85) * 5.36, 0))
+		arch.append(Vector3(BACK + 0.2, HIGH - 0.6, 0))
+		return CityShapes.tube(arch, PackedFloat32Array([0.15]), 6))
+	for z: float in [-24.0, -16.0, -8.0, 0.0, 8.0, 16.0, 24.0]:
+		var at: Transform3D = line.frame(_at + z)
+		_put(rib, at, ROOF)
 		for side: float in [-1.0, 1.0]:
 			_solid(Vector3(0.4, 4.0, 0.4), at * Transform3D(Basis(), Vector3(side * (BACK + 0.1), 2.0, 0)))
 	for z: float in [-18.0, -9.0, 0.0, 9.0, 18.0]:
 		for side: float in [-1.0, 1.0]:
 			var at: Transform3D = line.frame(_at + z)
-			_put(CityShapes.tube(PackedVector3Array([Vector3(side * 4.9, 4.7, 0), Vector3(side * 4.9, 8.5, 0)]), PackedFloat32Array([0.02]), 3), at, POSTS)
+			_put(_tube([Vector3(0, 4.7, 0), Vector3(0, 8.5, 0)], [0.02], 3), at * Transform3D(Basis(), Vector3(side * 4.9, 0, 0)), POSTS)
 			_lamp_strip(side, z, 4.9, 4.65)
 
 
 ## Tickets: a small house with round corners, a wide window and a clock, on the town's side.
-func _house(side: float) -> void:
+func _house() -> void:
+	var side := town_side
 	var at: Transform3D = line.frame(_at + 13.0) * Transform3D(Basis(Vector3.UP, -PI * 0.5 * side), Vector3(side * (BACK + 2.0), 0, 0))  # (its front, -Z, looks to the town)
 	var walls: Array = CityShapes.keep(["ticket_house"], func() -> Array: return CityShapes.extrude(CityShapes.plan(6.4, 3.0, [0.7, 0.7, 0.7, 0.7], 4), 0.0, 3.0, false))
 	_put(walls, at * Transform3D(Basis(), Vector3(0, -0.1, 0)), Color("efe4cd"))
@@ -272,8 +317,8 @@ func _house(side: float) -> void:
 	_put(brim, at * Transform3D(Basis(), Vector3(0, 2.9, 0)), ROOF)
 	_put(brim, at * Transform3D(Basis.from_scale(Vector3(0.62, 1.6, 0.6)), Vector3(0, 3.08, 0)), ROOF.lightened(0.12))
 	for face: float in [-1.0, 1.0]:
-		_batch.put(Shapes.rounded_box(Vector3(2.4, 1.15, 0.08), 0.04), at * Transform3D(Basis(), Vector3(-1.2, 1.65, face * 1.5)), Color("4f6f86"), "window", MeshBatcher.MAIN, Color(1.0, 0.8, 0.5))
-	_put(Shapes.rounded_box(Vector3(1.05, 2.1, 0.1), 0.05), at * Transform3D(Basis(), Vector3(1.6, 1.05, -1.48)), Color("8a4b32"))
+		_batch.put(_rounded(Vector3(2.4, 1.15, 0.08), 0.04), at * Transform3D(Basis(), Vector3(-1.2, 1.65, face * 1.5)), Color("4f6f86"), "window", MeshBatcher.MAIN, Color(1.0, 0.8, 0.5))
+	_put(_rounded(Vector3(1.05, 2.1, 0.1), 0.05), at * Transform3D(Basis(), Vector3(1.6, 1.05, -1.48)), Color("8a4b32"))
 	_put(StreetKit.unit("drum"), at * StreetKit.sized(Vector3(0.7, 0.08, 0.7), Vector3(0.55, 2.2, -1.52), Vector3(90, 0, 0)), Color("f7f4ea"))
 	for hand: Array in [[0.3, 0.05, 40.0], [0.2, 0.06, -75.0]]:
 		_put(StreetKit.unit("box"), at * Transform3D(Basis(Vector3.FORWARD, deg_to_rad(hand[2])), Vector3(0.55, 2.2, -1.57)) * StreetKit.sized(Vector3(hand[1], hand[0], 0.015), Vector3(0, hand[0] * 0.4, 0)), Color("22292e"))
@@ -288,10 +333,19 @@ func _boarded_crossing(end: float) -> void:
 	var at: Transform3D = line.frame(_at + end * (RailLine.PLATFORM_HALF + RailLine.RAMP - 1.2))
 	for x: float in [-3.3, -2.0, -0.35, 0.35, 2.0, 3.3]:
 		var wide := 1.3 if absf(x) == 2.0 else 0.62 if absf(x) < 1.0 else 0.55
-		_put(Shapes.rounded_box(Vector3(wide, 0.1, 2.3), 0.02), at * Transform3D(Basis(), Vector3(x, 0.09, 0)), Color("8a6a4c"))
+		_put(_rounded(Vector3(wide, 0.1, 2.3), 0.02), at * Transform3D(Basis(), Vector3(x, 0.09, 0)), Color("8a6a4c"))
 
 
 # --- Putting it up ------------------------------------------------------------------------
+
+## (The same few posts and boards again and again: each is worked out once.)
+static func _rounded(size: Vector3, radius: float) -> Array:
+	return CityShapes.keep(["rounded", size, radius], func() -> Array: return Shapes.rounded_box(size, radius))
+
+
+static func _tube(points: Array[Vector3], radii: Array[float], sides: int) -> Array:
+	return CityShapes.keep(["tube", points, radii, sides], func() -> Array: return CityShapes.tube(PackedVector3Array(points), PackedFloat32Array(radii), sides))
+
 
 func _put(shape: Array, at: Transform3D, color: Color) -> void:
 	_batch.put(shape, at, color, "paint")
@@ -319,20 +373,30 @@ func _words(text: String, at: Transform3D, high: float, color: Color) -> Label3D
 	return label
 
 
-func _draw(floors: RailShapes.Band, stands: float) -> void:
-	var lit := Materials.built_lit_by(_lamps, stands)
+func _light(stands: float) -> void:
+	_lit = Materials.built_lit_by(_lamps, stands)
+
+
+func _draw_floors(floors: RailShapes.Band) -> void:
 	var ground := ArrayMesh.new()
 	floors.onto(ground)
 	var drawn := MeshInstance3D.new()
 	drawn.name = "Platforms"
 	drawn.mesh = ground
-	add_child(drawn)
-	add_child(_batch.build("Things"))
-	for part: MeshInstance3D in [drawn, get_node("Things")]:
-		part.visibility_range_end = SEEN
-		for k in part.mesh.get_surface_count():
-			if part.mesh.surface_get_material(k) == Materials.built_material():
-				part.mesh.surface_set_material(k, lit)
+	_show(drawn)
+
+
+func _draw_things() -> void:
+	_show(_batch.build("Things"))
+	_batch = null
+
+
+func _show(part: MeshInstance3D) -> void:
+	part.visibility_range_end = SEEN
+	for k in part.mesh.get_surface_count():
+		if part.mesh.surface_get_material(k) == Materials.built_material():
+			part.mesh.surface_set_material(k, _lit)
+	add_child(part)
 
 
 ## Trodden earth from the steps to the first houses.
