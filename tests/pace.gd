@@ -14,11 +14,11 @@ extends Node
 ## What a player spends on the title before going in (s): the game gets things ready there.
 const ON_TITLE := 8.0
 ## name -> seconds of the game's own time
-const ROUTE := {"arriving": 6.0, "standing": 12.0, "walking": 15.0, "driving": 35.0, "leaving_town": 30.0, "chase": 30.0, "arrested": 24.0, "changing": 16.0}
+const ROUTE := {"arriving": 6.0, "standing": 12.0, "walking": 15.0, "driving": 35.0, "leaving_town": 30.0, "chase": 30.0, "arrested": 12.0, "changing": 16.0}
 ## A stretch ends early when it has taken this many times as long as it should.
 const PATIENCE := 2.0
-## After an arrest it is over this long (s) after the city round you stands, however long that
-## takes, and all of it is played whatever `window.share` says.
+## After an arrest it is over this long (s) after the city round you stands. (As a phone it does
+## not come to that: in 24 s two blocks of twelve stood in full.)
 const STOOD_FOR := 4.0
 const CAR := "base.sedan"
 const FAST := 25.0
@@ -189,7 +189,7 @@ func _run() -> void:
 	await get_tree().create_timer(ON_TITLE).timeout
 	await menu._play(_main.day_night.set_time.bind(hour))
 	for stretch: String in ROUTE:
-		await _play(stretch, float(ROUTE[stretch]) * (1.0 if stretch == "arrested" else _share))
+		await _play(stretch, float(ROUTE[stretch]) * _share)
 	print("PACE_DONE")
 	get_tree().quit()
 

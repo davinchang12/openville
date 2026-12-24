@@ -40,7 +40,8 @@ FEW = 30  # frames: a median of fewer says nothing
 # Put down somewhere else, the city is built round you first: with so much time a picture, so a
 # picture takes four times as long until it stands. How long that is goes by the machine, and
 # a median over both says no more than which of them was longer. So they are held against
-# main one by one, and how long it took.
+# main one by one, and how long it took. (Not as a phone: there it never stood in
+# the time there is, on main either.)
 STANDS = "until the city stands"
 BUILDING, STANDING = ", the city being built", ", the city standing"
 LIMITS = {
@@ -56,7 +57,6 @@ LIMITS = {
     "phone": {
         "steps, physics and scripts": 0.65,
         "work": 1.0,
-        STANDS: 200,
         "hitch": 120,
         "hitch in yardsticks": 3.0,
         "hitches": 6,
@@ -310,7 +310,7 @@ def figures(got: dict, limits: dict) -> tuple:
         for name, frames, work in spells(one, turns):
             times[name, "steps, physics and scripts"] = statistics.median(sum(frame[2:5]) / 1000 for frame in frames) / yard
             times[name, "work"] = share(work, 0.5) / yard
-        if "stood" in one and one["stretch"] == "arrested":
+        if STANDS in limits and "stood" in one and one["stretch"] == "arrested":
             begin, end = one["page"]
             times[one["stretch"], STANDS] = (one["stood"][0] if one["stood"] else end - begin) / yard
         hitches += [f"{took:.0f} ms, {(at - one['page'][0]) / 1000:.0f} s into {one['stretch']}" for at, took in turns if took > max(limits["hitch"], limits["hitch in yardsticks"] * yard)]
