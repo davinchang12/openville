@@ -2489,6 +2489,8 @@ func _run() -> void:
 	mark.state = "walk"
 	# (In the open street: beside a building there may be a wall between them. The one who
 	# was punched used to tell at once, and hid it when the officer could not see.)
+	# (And no car comes along there: one that ran you over kept you from hitting anybody.)
+	_empty_the_lane(Rect2(-2.0, 25.0, 9.0, 30.0))
 	beat.global_position = Vector3(2.5, 0, 34)
 	player.global_position = beat.global_position + Vector3(0, 1, 6)
 	_main.camera_rig.snap_to_target()
@@ -3334,6 +3336,7 @@ func _run() -> void:
 	GameState.money = swim_money
 	GameState.energy = GameState.MAX_ENERGY
 	GameState.health = GameState.MAX_HEALTH
+	_empty_the_lane(Rect2(-2.0, 7.0, 9.0, 30.0))
 	player.global_position = Vector3(2.5, 0, 22)
 	player.velocity = Vector3.ZERO
 	_main.terrain.build_near_now(player.global_position)
@@ -7225,12 +7228,13 @@ func _nearest_to(who: Node3D) -> String:
 	return out
 
 
-## Takes the traffic off the stretch of street where people are run down: how many cars.
-func _empty_the_lane() -> int:
+## Takes the traffic off a stretch of street (x by z), that where people are run down if
+## none is said: how many cars.
+func _empty_the_lane(stretch := Rect2(-13.0, -20.0, 14.0, 90.0)) -> int:
 	var gone := 0
 	for car in get_tree().get_nodes_in_group("traffic"):
 		var at: Vector3 = car.global_position
-		if at.x > -13.0 and at.x < 1.0 and at.z > -20.0 and at.z < 70.0:
+		if stretch.has_point(Vector2(at.x, at.z)):
 			car.remove_from_group("traffic")
 			car.queue_free()
 			gone += 1
