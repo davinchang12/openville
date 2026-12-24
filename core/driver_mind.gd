@@ -133,6 +133,9 @@ func look() -> void:
 		# anyone at all on a road between towns, which has no sidewalk.)
 		if _car._on_road or person.global_position.y < 0.1:
 			_mind(person, gap_to_person(person))
+	for animal: Node3D in Nearby.along(&"animal", _at, end, FOR_PEOPLE):
+		if animal.on_road():
+			_mind(animal, gap_to_person(animal))
 
 
 func _mind(other: Node3D, free: float) -> void:

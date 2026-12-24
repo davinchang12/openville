@@ -9,6 +9,7 @@ import re
 import sys
 from pathlib import Path
 
+import validate_animals
 import validate_people
 from validate_story import Story, check_strings
 
@@ -758,6 +759,7 @@ def main() -> int:
     check_strings(ROOT, load, err)
 
     people = validate_people.check(ROOT, load, err, vehicles, palette)
+    people["animals"] = validate_animals.check(ROOT, load, err)
 
     if errors:
         print(f"Found {len(errors)} problem(s):")

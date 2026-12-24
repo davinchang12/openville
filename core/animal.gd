@@ -21,6 +21,7 @@ extends Node3D
 const Body := preload("res://core/animal_body.gd")
 const Injury := preload("res://core/injury.gd")
 const HitVolumes := preload("res://core/hit_volumes.gd")
+const VehicleStrike := preload("res://core/vehicle_strike.gd")
 
 ## Seconds between two thoughts, and what it does without thinking: how fast it turns
 ## (radians a second: walking, running, flying).
@@ -40,6 +41,10 @@ const CHASES := 14.0
 const CHASE_FAR := 60.0
 ## Seconds something killed lies there with nobody to see it.
 const LIES := 90.0
+## A dart lasts so long (s).
+const SLEEPS := 40.0
+## People look round for a dog that barks this far off (m).
+const BARK_HEARD := 24.0
 ## This heavy (half as wide as it is, m) and up, a car feels it.
 const HEAVY := 0.08
 
@@ -62,6 +67,8 @@ var velocity := Vector3.ZERO
 ## The harm it was last done, and by whom: core/hunting.gd judges by it.
 var shots := 0
 var last_part := &""
+## It attacked you, and you had not touched it.
+var went_for_you := false
 var on_ground := true
 ## Down, but only asleep: animal control has a dart for it.
 var asleep := false
@@ -83,6 +90,8 @@ var _from := Vector3.INF
 var _in_state := 0.0
 var _calm := 0.0
 var _call_in := 6.0
+var _barks_in := 0.0
+var _on_road := false
 var _bite_in := 0.0
 var _bites := 0
 var _nerve := 0.0
@@ -156,6 +165,11 @@ func step(delta: float, close: bool) -> void:
 	_in_state += delta
 	if state == &"down":
 		_down_for += delta
+		if asleep and not kept and _down_for > SLEEPS:
+			asleep = false  # (left where it lay, it comes round and is off)
+			_set_state(&"about")
+			startle(global_position + Vector3.FORWARD.rotated(Vector3.UP, _heading), false)
+			return
 		body.act(&"down", 0.0, delta, false)
 		return
 	if state == &"thrown":
@@ -227,6 +241,9 @@ func _look_about() -> void:
 
 func _thought() -> void:
 	_sound()
+	_on_road = wildlife.on_road(global_position)
+	if (state == &"about" or state == &"alert") and _watches():
+		return
 	match state:
 		&"about":
 			if _minds():
@@ -412,6 +429,40 @@ func _keep_going() -> void:
 			_settle_down()
 	elif _busy <= 0.0 or _goal == Vector3.INF:
 		_choose_flight()
+
+
+## Someone it does not trust, for the kinds that watch over their street ("watches", m): with
+## a weapon up, on tiptoe, on the run from the police, or running right at it.
+func _suspect() -> Node3D:
+	var player: Node3D = world.player
+	if not def.has("watches") or player.vehicle or _flat(player.global_position, global_position) > float(def["watches"]):
+		return null
+	var gunplay: Node = world.systems.get("gunplay")
+	if player.crouching or world.wanted.stars > 0 or (gunplay and gunplay.raised):
+		return player
+	var going := _velocity_of(player) * Vector3(1, 0, 1)
+	return player if going.length() > player.WALK_SPEED + 1.0 and going.dot(global_position - player.global_position) > 0.0 else null
+
+
+## True: there is one, and everybody within earshot is told where.
+func _watches() -> bool:
+	var who := _suspect()
+	if who == null:
+		return false
+	_threat = who
+	_from = who.global_position
+	_calm = 0.0
+	_goal = Vector3.INF
+	_pace = 0.0
+	_set_state(&"alert")
+	_barks_in -= THINKS
+	if _barks_in <= 0.0:
+		_barks_in = _dice.randf_range(0.6, 2.4)
+		_call(&"alarm", 1.4)
+		var stealth: Node = world.systems.get("stealth")
+		if stealth:
+			stealth.tell(_from, BARK_HEARD)
+	return true
 
 
 # --- Its own affairs -------------------------------------------------------------------------
@@ -735,6 +786,7 @@ func _faced_by(who: Node3D) -> bool:
 
 
 func _attack() -> void:
+	went_for_you = went_for_you or (shots == 0 and is_instance_valid(_threat) and _threat.is_in_group("player"))
 	_set_state(&"attack")
 	_bites = 0
 	_bite_in = 0.35
@@ -919,6 +971,23 @@ func struck(blow: Vector3, by: Node) -> void:
 	Audio.play_at("sounds/punch.wav", global_position + Vector3.UP * 0.3, -2.0, 0.8)
 
 
+## Where cars go, and not above it: a driver brakes for it (core/driver_mind.gd).
+func on_road() -> bool:
+	return _on_road and state != &"fly"
+
+
+## A car of the traffic that could not stop any more. (Yours looks for itself who it hits.)
+func meet_the_traffic() -> void:
+	if not on_road() or state == &"thrown" or state == &"down":
+		return
+	for car: Node3D in Nearby.around(&"on_wheels", global_position, 3.0):
+		if car.speed > 2.0 and VehicleStrike.inside(car._reach, car.to_local(global_position)):
+			struck(car.moving(), null)
+			if heavy():
+				car.speed *= 0.5
+			return
+
+
 ## Does a car notice that it hit this?
 func heavy() -> bool:
 	return body.shape.girth * size > HEAVY
@@ -966,8 +1035,18 @@ func put_to_sleep() -> void:
 		return
 	asleep = true
 	speed = 0.0
-	_set_state(&"down")
 	velocity = Vector3.ZERO
+	_down_for = 0.0
+	_set_state(&"down")
+	lie_down()
+
+
+## On the ground where it is, if it is down.
+func lie_down() -> void:
+	if state == &"down":
+		position.y = wildlife.stands_at(self, position.x, position.z)
+		_y = position.y
+		on_ground = true
 
 
 func down_for() -> float:

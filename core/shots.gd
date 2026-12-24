@@ -256,7 +256,7 @@ func blast(where: Vector3, radius: float, harm: float, by: Node3D, loud := true)
 	_flash(where, 14.0 if loud else 6.0)
 	for k in 3:
 		puff(&"stone" if k else &"metal", where + Vector3.UP * (0.3 + 0.4 * k), Vector3.UP, 6.0)
-	var people: Array = Nearby.around(&"npc", where, radius)
+	var people: Array = Nearby.around(&"npc", where, radius) + Nearby.around(&"animal", where, radius)
 	if world.player.vehicle == null:
 		people.append(world.player)
 	var killed := false

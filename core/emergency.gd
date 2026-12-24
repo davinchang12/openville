@@ -3,6 +3,7 @@ extends Node3D
 ## ambulance or a fire truck sets out from a street you cannot see and comes by the lanes,
 ## siren on (core/traffic_car.gd `sent_to`), and two get out and do what they came for: kneel
 ## by whoever is hurt, bring them round or carry them off on a stretcher; put a fire out.
+## A dangerous animal in town brings the rangers' truck: a dart, a stretcher, and off with it.
 ## Then they get in again and drive away. Everyone in it is a person (core/person.gd) of the
 ## "crew" role with something to do; get in their way and it goes as it would.
 ##
@@ -20,6 +21,7 @@ const StreetKit := preload("res://core/street_kit.gd")
 const SERVICES := {
 	"ambulance": {"car": "base.ambulance", "look": {"shirt": "wall_white", "pants": "navy", "cap": "blue"}, "carry": "case"},
 	"fire": {"car": "base.fire_truck", "look": {"shirt": "mustard", "pants": "dark", "cap": "red"}, "carry": ""},
+	"warden": {"car": "base.pickup", "look": {"shirt": "olive", "pants": "dark", "cap": "olive"}, "carry": "tool"},
 }
 const EVERY := 0.25
 ## How near you anything has to be for someone to come for it (m).
@@ -37,6 +39,11 @@ const SETS_OUT := Vector2(70.0, 190.0)
 const TREATING := 6.0
 const HOSING := 6.0
 const HOSE_FROM := 4.2
+## How near a ranger goes to an animal, from how far off the dart is shot (m), and how long
+## that takes them (s).
+const DART_FROM := 8.0
+const DART_WITHIN := 20.0
+const DARTING := 1.2
 const CREW_PACE := 3.2
 const CARRY_PACE := 1.3
 ## Given up when the way there takes longer than this (s).
@@ -108,6 +115,8 @@ func _on_it(what: Node3D) -> bool:
 static func needs_help(what: Variant, kind: String) -> bool:
 	if not is_instance_valid(what):
 		return false
+	if kind == "warden":
+		return what.asleep or what.alive()
 	return what.state == "down" if kind == "ambulance" else what.damage._fire != null
 
 
@@ -181,6 +190,8 @@ func send(kind: String, target: Node3D) -> bool:
 	if kind == "ambulance":
 		target.hurt_badly = true  # (they lie still for it)
 		target.needed = true
+	elif kind == "warden":
+		target.kept = true
 	else:
 		target._wrecked_for = 0.0
 	return true
@@ -244,7 +255,8 @@ func _go_on(trip: Trip) -> void:
 			elif trip.time > TOO_LONG:
 				_back_to_the_car(trip)
 		"walking":
-			if trip.crew.all(func(who: Node3D) -> bool: return who._arrived) or trip.time > 25.0:
+			var in_range: bool = trip.kind == "warden" and _flat(trip.crew[0].global_position, trip.target.global_position) < DART_WITHIN
+			if in_range or trip.crew.all(func(who: Node3D) -> bool: return who._arrived) or trip.time > 25.0:
 				_next(trip, "working")
 				if trip.kind == "fire":
 					for who in trip.crew:
@@ -254,6 +266,8 @@ func _go_on(trip: Trip) -> void:
 				_bring_round_or_carry(trip)
 			elif trip.kind == "fire" and trip.time > HOSING:
 				_put_out(trip)
+			elif trip.kind == "warden" and trip.time > DARTING:
+				_dart(trip)
 		"lifting":
 			if trip.crew.all(func(who: Node3D) -> bool: return who._arrived) or trip.time > 6.0:
 				_lift(trip)
@@ -289,7 +303,7 @@ func _get_out(trip: Trip) -> void:
 			spot = trip.target.global_transform * Vector3(0.72 * side, 0.0, 0.35)
 		else:
 			var off := (who.global_position - down) * Vector3(1, 0, 1)
-			spot = down + off.normalized().rotated(Vector3.UP, 0.3 * side) * HOSE_FROM
+			spot = down + off.normalized().rotated(Vector3.UP, 0.3 * side) * (HOSE_FROM if trip.kind == "fire" else DART_FROM)
 		who.do({"way": _way_round(trip.car, who.global_position, spot, side), "pace": CREW_PACE, "face": down, "carry": service["carry"] if i == 0 else "",
 				"prop": "hose" if trip.kind == "fire" else "", "pose": "kneel" if trip.kind == "ambulance" else "stand", "seconds": 600.0})
 	if trip.kind == "ambulance":
@@ -319,7 +333,22 @@ func _bring_round_or_carry(trip: Trip) -> void:
 			reactions.say(hurt, "medic_thanks", true)
 		_back_to_the_car(trip)
 		return
-	# One to the head, one to the feet.
+	_go_to_its_ends(trip)
+
+
+## Asleep at once, and gone from where it was a danger; one that got away is let be.
+func _dart(trip: Trip) -> void:
+	if _flat(trip.crew[0].global_position, trip.target.global_position) > DART_WITHIN * 1.5:
+		_back_to_the_car(trip)
+		return
+	Audio.play_at("sounds/swing.wav", trip.crew[0].global_position + Vector3.UP * 1.3, 0.0, 1.5)
+	trip.target.put_to_sleep()
+	_go_to_its_ends(trip)
+
+
+## One to the head, one to the feet.
+func _go_to_its_ends(trip: Trip) -> void:
+	var hurt := trip.target
 	_next(trip, "lifting")
 	for i in 2:
 		var end := 1.3 if i == 0 else -1.3
@@ -421,6 +450,9 @@ func _let_go(trip: Trip) -> void:
 		var ground: float = trip.target._footing(trip.target.global_position) if trip.target.visible else NAN
 		if not is_nan(ground):
 			trip.target.global_position.y = ground
+	elif is_instance_valid(trip.target) and trip.kind == "warden":
+		trip.target.kept = false
+		trip.target.lie_down()
 
 
 func _leave(trip: Trip) -> void:

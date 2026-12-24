@@ -16,6 +16,7 @@
 		{"where": "street", "weight": 3.0, "herd": [4, 8], "hours": [5.5, 19.5], "dry": true}
 	],
 	"calls": {"idle": "sounds/coo.wav", "alarm": "sounds/wings.wav"},
+	"hunt": {"protected": true},
 	"coats": [
 		{"coat": "80868e", "back": "8d939b", "belly": "8a9098", "leg": "a5594a", "wing": "a3a8ae", "tip": "3c4047", "tail": "7f858d", "tailtip": "33363c", "beak": "3a3a3c", "beaktip": "55524f", "hood": "4d6a5c"},
 		{"coat": "4a4c52", "back": "43454b", "belly": "55575e", "leg": "a5594a", "wing": "4a4c52", "tip": "2b2c30", "tail": "43454b", "tailtip": "2b2c30", "beak": "2a2a2c", "beaktip": "45423f", "hood": "4a3f5e"},

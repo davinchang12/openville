@@ -32,6 +32,8 @@ const TABLE := {
 	"killing": {"heat": 3.0, "reported": 30.0, "heard": 0.0, "words": "killing"},
 	"killing_cop": {"heat": 6.0, "reported": 30.0, "heard": 0.0, "words": "killing"},
 	"explosion": {"heat": 2.0, "reported": 40.0, "heard": 90.0, "words": "explosion"},
+	# A protected animal, one out of season, or any at all without a licence (core/hunting.gd).
+	"poaching": {"heat": 1.0, "reported": 45.0, "heard": 0.0, "words": "poaching"},
 	"speeding": {"heat": 0.6, "reported": 0.0, "heard": 0.0, "words": "driving"},
 	"stolen_car": {"heat": 1.0, "reported": 0.0, "heard": 0.0, "words": "stolen_car"},
 	# Where you may not be (core/zones.gd): a yard, and a base.

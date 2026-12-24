@@ -15,7 +15,7 @@ const MOMENTS := 48
 ## down (front left, hind left, front right, hind right), how much the back rocks and arches
 ## (degrees), how far it rises, how low it is carried (in legs), and how much a foot turns.
 const GAITS := {
-	&"walk": {"stance": 0.62, "step": 0.90, "lift": 0.10, "feet": [0.25, 0.0, 0.75, 0.5], "rock": 0.6, "arch": 0.8, "rise": 0.008, "low": 0.0, "fold": 1.0},
+	&"walk": {"stance": 0.62, "step": 0.90, "lift": 0.09, "feet": [0.25, 0.0, 0.75, 0.5], "rock": 0.6, "arch": 0.8, "rise": 0.008, "low": 0.0, "fold": 0.6},
 	&"stalk": {"stance": 0.70, "step": 0.85, "lift": 0.09, "feet": [0.25, 0.0, 0.75, 0.5], "rock": 0.4, "arch": 0.6, "rise": 0.004, "low": 0.20, "fold": 0.9},
 	&"trot": {"stance": 0.38, "step": 0.90, "lift": 0.17, "feet": [0.0, 0.5, 0.5, 0.0], "rock": 0.5, "arch": 1.0, "rise": 0.035, "low": 0.0, "fold": 1.0},
 	&"gallop": {"stance": 0.20, "step": 1.05, "lift": 0.30, "feet": [0.42, 0.0, 0.54, 0.10], "rock": 6.0, "arch": 11.0, "rise": 0.09, "low": 0.0, "fold": 1.0},

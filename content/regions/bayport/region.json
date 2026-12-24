@@ -545,7 +545,8 @@
 			"helipad": {"size": [36, 30], "from": [30, 900]},
 			"paint_shop": {"size": [30, 20], "from": [30, 1500]},
 			"customs": {"size": [74, 52], "from": [120, 3000]},
-			"base": {"size": [110, 84], "from": [600, 5000]}
+			"base": {"size": [110, 84], "from": [600, 5000]},
+			"ranger": {"size": [30, 24], "from": [350, 4000]}
 		},
 		"helipads": [
 			{"yard": "helipad", "vehicle": "base.helicopter"}

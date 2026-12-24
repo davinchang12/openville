@@ -103,7 +103,8 @@ func take() -> void:
 	_taking = true
 	Audio.play_ui("sounds/camera_click.wav", -6.0)
 	var screen := get_viewport_rect().size
-	world.systems["missions"].picture_taken(_lens.global_transform, _lens.fov, screen.x / maxf(screen.y, 1.0))
+	for name_: String in ["missions", "hunting"]:  # (who has asked for one, and the journal of animals)
+		world.systems[name_].picture_taken(_lens.global_transform, _lens.fov, screen.x / maxf(screen.y, 1.0))
 	if DisplayServer.get_name() != "headless":
 		_hide_words(true)
 		await RenderingServer.frame_post_draw

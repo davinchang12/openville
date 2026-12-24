@@ -16,6 +16,7 @@ const APPS := {
 	"jobs": ["res://core/phone_work.gd", "phone_jobs"],
 	"messages": ["res://core/phone_messages.gd", "phone_messages"],
 	"people": ["res://core/phone_people.gd", "phone_people"],
+	"journal": ["res://core/phone_journal.gd", "phone_journal"],
 	"photos": ["res://core/phone_photos.gd", "phone_photos"],
 	"bank": ["res://core/phone_bank.gd", "phone_bank"],
 	"market": ["res://core/phone_market.gd", "phone_market"],
@@ -25,6 +26,7 @@ const APPS := {
 const HOME := [
 	["map", "phone_map", "1f5f6b", "2f8f86"], ["jobs", "phone_jobs", "b4532f", "e58a3f"],
 	["messages", "phone_messages", "2f7a48", "4fb36b"], ["people", "phone_people", "5a45a0", "8a6fdc"],
+	["journal", "phone_journal", "4d5a2a", "8a9a4a"],
 	["camera", "phone_camera", "3c464e", "66747e"], ["bank", "phone_bank", "1d4f7c", "3a86c0"],
 	["market", "phone_market", "1c262d", "33444f"], ["save", "phone_save", "8a3550", "cc5f78"],
 ]

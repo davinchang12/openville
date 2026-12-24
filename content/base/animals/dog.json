@@ -10,6 +10,7 @@
 	"moves": {"walk": 1.2, "trot": 3.0, "gallop": 8.5},
 	"senses": {"sight": 25, "hearing": 1.6, "nose": 20},
 	"keeps_off": 2.0,
+	"watches": 11,
 	"does": {"stand": 3, "graze": 3, "wander": 4, "sit": 2, "lie": 1},
 	"lives": [
 		{"where": "street", "weight": 1.0, "herd": [1, 1], "hours": [0, 24]}

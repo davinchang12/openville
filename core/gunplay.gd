@@ -364,7 +364,8 @@ func _muzzle() -> Vector3:
 ## nearest to it who can be seen from there and hit from `muzzle`. Null: nobody.
 static func meant(p_world: Node3D, from: Vector3, way: Vector3, muzzle: Vector3, cone: float, reach: float, whose: Node3D) -> Node3D:
 	var near := []
-	for who: Node3D in Nearby.along(&"npc", from, from + way * reach, reach * tan(cone) + 1.0):
+	var wide := reach * tan(cone) + 1.0
+	for who: Node3D in Nearby.along(&"npc", from, from + way * reach, wide) + Nearby.along(&"animal", from, from + way * reach, wide):
 		if who == whose or not who.visible or who.get("state") == "down":
 			continue
 		var to := HitVolumes.chest(who) - from

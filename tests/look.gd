@@ -85,6 +85,7 @@ func _run() -> void:
 	get_tree().root.add_child(_main)
 	print("READY after %d ms" % (Time.get_ticks_msec() - from))
 	_main.hud.visible = false
+	_main.systems["wildlife"].closed = true  # (no animals but those a picture is of: look_wild.gd)
 	_sky_now("clear", 0.0)
 	_main.day_night.paused = true
 	_main.day_night.set_time(16.0)
@@ -112,6 +113,7 @@ func _run() -> void:
 		await _screens()
 	if part in [0, 4]:
 		await _weapons()
+		await load("res://tests/look_wild.gd").new().run(self)
 	if part in [0, 5]:
 		await _districts()
 	if part in [0, 3]:

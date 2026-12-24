@@ -39,6 +39,8 @@ const HERE := 48.0
 ## The terrain is drawn with a point at every so many metres (core/terrain.gd).
 const GRID := 4.0
 const MARSH := 0.45
+## From the middle of a road to its edge (m).
+const ROAD := 4.5
 ## Seconds between two of the same call, and between two trucks for a dangerous one.
 const SAME_CALL := 1.1
 const WARDEN_AGAIN := 150.0
@@ -98,6 +100,7 @@ func _exit_tree() -> void:
 func _night_sound(path: String) -> AudioStreamPlayer:
 	var player := AudioStreamPlayer.new()
 	player.stream = Audio.stream(path, true)
+	player.bus = &"Effects"
 	player.volume_db = -80.0
 	add_child(player)
 	return player
@@ -134,7 +137,7 @@ func _process(delta: float) -> void:
 func _move(delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
 	var eye := camera.global_position if camera else your_place
-	for i in animals.size():
+	for i in range(animals.size() - 1, -1, -1):  # (one may be eaten on the way)
 		var one := animals[i]
 		one.waited += delta
 		var off := eye.distance_to(one.position)
@@ -144,6 +147,7 @@ func _move(delta: float) -> void:
 		if (_frame + i) % every == 0:
 			one.step(minf(one.waited, 0.2), off < CLOSE)
 			one.waited = 0.0
+			one.meet_the_traffic()
 	# One of them a frame looks whether something is in its way.
 	if not animals.is_empty():
 		_feels = (_feels + 1) % animals.size()
@@ -302,10 +306,18 @@ func _herd_out(first: bool) -> bool:
 	var chosen: Array = could[_dice.rand_weighted(weights)]
 	var def: Dictionary = chosen[0]
 	var spot := Vector3(at.x, ground(at.x, at.y), at.y)
-	if not out_of_sight(spot, float(def["seen"])) and not first:
-		return false
 	var herd: Array = chosen[1]["herd"]
-	return not bring(def["id"], spot, mini(_dice.randi_range(herd[0], herd[1]), maxi(1, room() + 2 - animals.size())), chosen[1]).is_empty()
+	var count := mini(_dice.randi_range(herd[0], herd[1]), maxi(1, room() + 2 - animals.size()))
+	# (Nor any of those round the first of them.)
+	for aside: Vector3 in [Vector3.ZERO] if count == 1 else [Vector3.ZERO, Vector3(1, 0, 1), Vector3(-1, 0, 1), Vector3(1, 0, -1), Vector3(-1, 0, -1)]:
+		if not first and not out_of_sight(spot + aside * _spread(def, count) * 0.71, float(def["seen"])):
+			return false
+	return not bring(def["id"], spot, count, chosen[1]).is_empty()
+
+
+## How far a herd of so many is spread out from its first (m).
+static func _spread(def: Dictionary, count: int) -> float:
+	return (1.6 + count * 0.8) * clampf(sqrt(float(def["health"])) * 0.16, 1.0, 2.4)
 
 
 func _a_bin() -> Vector3:
@@ -338,7 +350,7 @@ func bring(id: String, at: Vector3, count: int, life: Dictionary = {}) -> Array[
 		one.herd = herd
 		var spot := at
 		if i > 0:
-			spot = place_for(one, at + Vector3.FORWARD.rotated(Vector3.UP, _dice.randf() * TAU) * _dice.randf_range(0.8, 1.6 + count * 0.8) * maxf(1.0, one.body.shape.length))
+			spot = place_for(one, at + Vector3.FORWARD.rotated(Vector3.UP, _dice.randf() * TAU) * lerpf(0.8, _spread(def, count), _dice.randf()))
 			if spot == Vector3.INF:
 				spot = at
 		spot.y = stands_at(one, spot.x, spot.z)
@@ -438,6 +450,13 @@ func openness(at: Vector3, from_height: float, swims: bool) -> float:
 	if _gen.city_gap(at.x, at.z) > 0.0 and _gen.is_forest(at.x, at.z):
 		good -= 0.25
 	return good
+
+
+## Is that where cars go? The streets of the city, and the roads between towns.
+func on_road(at: Vector3) -> bool:
+	if _gen == null or _gen.city_gap(at.x, at.z) <= 0.0:
+		return _plan.block_at(Vector2(at.x, at.z)) == Vector2i.MAX
+	return _gen.road_distance(at.x, at.z) < ROAD
 
 
 func clear(from: Vector3, way: Vector3, far: float) -> bool:

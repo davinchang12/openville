@@ -65,6 +65,12 @@ static func ray(world: Node3D, from: Vector3, to: Vector3, except: Array = []) -
 			if not hit.is_empty():
 				far = hit["far"]
 				found = hit
+	for one: Node3D in Nearby.along(&"animal", from, end, PERSON_REACH):
+		if not except.has(one):
+			var hit: Dictionary = one.hit(from, aim, far)
+			if not hit.is_empty():
+				far = hit["far"]
+				found = hit
 	var player: Node3D = world.get("player")
 	if player and player.visible and not except.has(player):
 		var hit := person(player, from, aim, far)
@@ -88,6 +94,8 @@ static func clear(world: Node3D, from: Vector3, to: Vector3) -> bool:
 
 ## Someone's middle, as they stand, crouch or lie: what others aim at.
 static func chest(someone: Node3D) -> Vector3:
+	if someone.has_method("middle"):
+		return someone.middle()  # (an animal)
 	var bones := _bones(someone)
 	if bones == null:
 		return someone.global_position + Vector3.UP * 0.9
