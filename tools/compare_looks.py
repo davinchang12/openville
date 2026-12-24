@@ -35,6 +35,9 @@ def main() -> int:
     for name, (calls, tris) in branch.items():
         old_calls, old_tris = base.get(name, (0, 0))
         print(f"| {name} | {old_calls or '–'} | {calls}{change(old_calls, calls)} | {old_tris or '–'} | {tris}{change(old_tris, tris)} |")
+    gone = [name for name in base if name not in branch]
+    if gone:
+        print(f"\nOn the base and not on the branch ({len(gone)}): {', '.join(gone)}")
     return 0
 
 

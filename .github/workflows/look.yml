@@ -25,14 +25,29 @@ jobs:
   draw:
     # (Not for a draft: it takes a dozen machines, and a draft is not done.)
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
-    name: Draw (${{ matrix.tier }}, ${{ matrix.part }} of 8)
+    name: Draw (${{ matrix.tier }}, ${{ matrix.part }})
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     strategy:
       fail-fast: false
+      # (Which pictures are whose: STAGES in tests/look.gd. The high tier takes a machine with no
+      # graphics card three times as long.)
       matrix:
-        tier: [low, high]
-        part: [1, 2, 3, 4, 5, 6, 7, 8]
+        tier: [low]
+        part: [1 of 4, 2 of 4, 3 of 4, 4 of 4]
+        include:
+          - {tier: high, part: 1 of 12}
+          - {tier: high, part: 2 of 12}
+          - {tier: high, part: 3 of 12}
+          - {tier: high, part: 4 of 12}
+          - {tier: high, part: 5 of 12}
+          - {tier: high, part: 6 of 12}
+          - {tier: high, part: 7 of 12}
+          - {tier: high, part: 8 of 12}
+          - {tier: high, part: 9 of 12}
+          - {tier: high, part: 10 of 12}
+          - {tier: high, part: 11 of 12}
+          - {tier: high, part: 12 of 12}
     env:
       GODOT_VERSION: 4.7.2-stable
       LOW: --rendering-method gl_compatibility --rendering-driver opengl3
@@ -53,16 +68,19 @@ jobs:
         run: |
           ./godot --headless --path . --import > /dev/null 2>&1 || true
           mkdir look
-          timeout 600 xvfb-run -a -s "-screen 0 1280x720x24" \
+          PART="${{ matrix.part }}"
+          timeout 900 xvfb-run -a -s "-screen 0 1280x720x24" \
             ./godot --path . ${{ matrix.tier == 'low' && '$LOW' || '$HIGH' }} --audio-driver Dummy --fixed-fps 60 \
-            res://tests/look.tscn -- --quality=${{ matrix.tier }} --part=${{ matrix.part }} --out="$PWD/look" > look/drawn.log 2>&1 \
-            || echo "::warning::stopped with $?"
+            res://tests/look.tscn -- --quality=${{ matrix.tier }} --share="${PART/ of //}" --out="$PWD/look" > look/drawn.log 2>&1 \
+            || echo "::error::stopped with $?"
           tail -n 30 look/drawn.log
+          grep "^STAGE" look/drawn.log
           ! grep -m 5 "SCRIPT ERROR\|SHADER ERROR" look/drawn.log
+          if ! grep "^DONE" look/drawn.log; then echo "::error::not every picture was drawn"; exit 1; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: look-${{ matrix.tier }}-${{ matrix.part }}
+          name: look-${{ matrix.tier }}-${{ strategy.job-index }}
           path: look
 
   compare:

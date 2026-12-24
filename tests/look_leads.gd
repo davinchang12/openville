@@ -142,9 +142,4 @@ func _phone(on: String) -> void:
 
 ## What is on the screen at this moment.
 func _now(shot_name: String) -> void:
-	RenderingServer.render_loop_enabled = true
-	for i in 3:
-		await RenderingServer.frame_post_draw
-	_look._print_cost(shot_name)
-	_look.get_viewport().get_texture().get_image().save_png("%s/%s.png" % [_look._out, shot_name])
-	RenderingServer.render_loop_enabled = false
+	await _look._drawn(shot_name, 3)
