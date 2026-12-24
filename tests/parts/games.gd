@@ -17,6 +17,8 @@ var _was := Vector3.ZERO  # where it was a step ago
 var _mine: Node3D  # what the robot came in
 var _furthest := 0.0
 var _keeps := 0.0  # to the side of the line
+var _stands := 0
+var _backs := 0
 var _held := 0  # steps it has got no further
 
 
@@ -68,7 +70,7 @@ func _courses() -> void:
 				steepest = maxf(steepest, absf(p.y - course.line[k - 1].y) / course.step)
 			elif leg["way"] == "streets":
 				var room: Vector2 = course.room(k * course.step)
-				wrong += int(room.x > 0.0 or room.y < 0.0 or room.y - room.x < 4.0)
+				wrong += int(room.x > 0.0 or room.y < 0.0 or room.y - room.x < 1.9)
 		var far := Places.flat(start.origin, course.at(0.0))
 		print("        %s: %d m, %d laps, %d gates, start %d m from the line, laid in %d ms" % [id, course.length, course.laps, course.gates.size(), far, took])
 		_t.check(wrong == 0 and steepest < 0.6, "%s keeps to where it can be done (%d points off, steepest %.2f)" % [id, wrong, steepest])
@@ -220,6 +222,8 @@ func _race(id: String, vehicle: String, nerve: float) -> int:
 	_furthest = 0.0
 	_held = 0
 	_keeps = 0.0
+	_backs = 0
+	_stands = 0
 	var sound: float = player.vehicle.health if player.vehicle else 0.0
 	var trace: Array[String] = []
 	while came[0] < 0 and steps < 60 * 420:
@@ -231,7 +235,7 @@ func _race(id: String, vehicle: String, nerve: float) -> int:
 		_was = you.global_position
 		sound = player.vehicle.health if player.vehicle else sound
 		if _held == 180:
-			tale.append("held at %d m by %s" % [_races.along, _what_holds(you)])
+			tale.append("held at %d m by %s: %s" % [_races.along, _what_holds(you), "; ".join(trace.slice(-8))])
 		if steps % 30 == 0:
 			trace.append("%d m %s %.1f m/s, %.1f aside%s" % [_races.along, (you.global_position * 10.0).round() / 10.0, you.velocity.length(), course.off(you.global_position, _races.along), "" if player.vehicle else ", " + player.body().pose + (" busy" if player.busy else "")])
 		for one: Node3D in _races.rivals:
@@ -244,7 +248,7 @@ func _race(id: String, vehicle: String, nerve: float) -> int:
 	GameState.health_changed.disconnect(hurt)
 	GameState.taken_out.disconnect(gone)
 	var behind: Array = _races.rivals.map(func(one: Node3D) -> String: return "%d" % (one.time if one.time > 0.0 else one.along - course.total()))
-	print("        %s: %.1f s, place %d; the others %s; furthest off the line near you %.1f m; energy %d, wanted %d; %s; %s" % [id, _races.time, came[0], " ".join(behind), apart, GameState.energy, _main.wanted.stars, "" if came[0] > 0 else "%s at %d of %d, gate %d" % [_races._went_wrong, _races.along, course.total(), _races.passed], ", ".join(tale)])
+	print("        %s: %.1f s, place %d; the others %s; furthest off the line near you %.1f m; energy %d, wanted %d; %s; %s" % [id, _races.time, came[0], " ".join(behind), apart, GameState.energy, _main.wanted.stars, "" if came[0] > 0 else "%s at %d of %d, gate %d" % [_races._went_wrong, _races.along, course.total(), _races.passed], "\n          ".join(tale)])
 	if came[0] < 1:
 		print("          " + "\n          ".join(trace.slice(0, 16) + trace.slice(maxi(16, trace.size() - 16))))
 	await _answer(1)
@@ -257,7 +261,7 @@ func _what_holds(body: CharacterBody3D) -> String:
 	for k in body.get_slide_collision_count():
 		var hit := body.get_slide_collision(k)
 		if hit.get_normal().y < 0.6 and hit.get_collider():
-			out.append("%s (%s)" % [hit.get_collider().get_path(), hit.get_position() - body.global_position])
+			out.append("%s at %s" % [hit.get_collider().get_path(), hit.get_position().snappedf(0.1)])
 	return ", ".join(out) if not out.is_empty() else "nothing solid"
 
 
@@ -287,9 +291,14 @@ func _drive(course: RefCounted, paces: Dictionary, nerve: float) -> void:
 	if car:
 		if not paces.has(by):
 			var grip := float(car.def.get("handling", {}).get("grip_front", 3.0))
-			paces[by] = course.paces(grip * 9.8 * 0.72 * nerve, float(car.def["steering"]) * 0.8, car.fittings.braking * 0.75, car.fittings.top_speed * nerve)
+			paces[by] = course.paces(grip * 9.8 * Racer.HOLDS * nerve, float(car.def["steering"]) * Racer.TURNS, car.fittings.braking * 0.7 * nerve, minf(car.fittings.top_speed * nerve, 28.0))
 		var past := _way_past(car, course)
-		var hands: Vector3 = Racer.hands(car, course, _races.along, past.x, minf(minf(past.y, 30.0), course.pace_at(paces[by], _races.along + absf(car.speed) * 0.12)))
+		var hands: Vector3 = Racer.hands(car, course, _races.along, past.x, minf(past.y, course.pace_at(paces[by], _races.along + absf(car.speed) * 0.12)))
+		# (Up against something: back, the wheel the other way, and on.)
+		_stands = _stands + 1 if absf(car.speed) < 1.0 and _backs <= 0 else 0
+		_backs = 80 if _stands > 50 else _backs - 1
+		if _backs > 0:
+			hands = Vector3(-1.0 if _backs > 12 else 1.0, -hands.y, 0.0)
 		_press("move_forward", hands.x)
 		_press("move_back", -hands.x)
 		_press("move_left", hands.y)

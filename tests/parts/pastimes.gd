@@ -71,14 +71,15 @@ func _the_range() -> void:
 	var store: Node = _main.systems["gun_store"]
 	var before: int = store.price("base.pistol")
 	var medals := {}
-	for id: String in ["bayport.range_pistol", "bayport.range_shotgun", "bayport.range_rifle"]:
+	var idle: Array = await _round(range_, "bayport.range_sniper", false)
+	_t.check(idle[0] == 0 and idle[1] == "" and range_.medal_of("bayport.range_sniper") == "", "who hits nothing gets nothing")
+	for course: Dictionary in range_.all():
+		var id := String(course["id"])
 		var skill: float = _main.systems["skills"].practice[&"shooting"]
 		var came: Array = await _round(range_, id, true)
 		medals[id] = came[1]
 		_t.check(came[1] == "gold" and _main.systems["skills"].practice[&"shooting"] > skill, "a steady hand has gold in the %s, and gets better by it (%d points)" % [id, came[0]])
 	_t.check(store.price("base.pistol") < before, "after which the rounds cost less ($%d, not $%d)" % [store.price("base.pistol"), before])
-	var idle: Array = await _round(range_, "bayport.range_sniper", false)
-	_t.check(idle[0] == 0 and idle[1] == "" and range_.medal_of("bayport.range_sniper") == "", "who hits nothing gets nothing")
 	_t.check(gunplay.carried.size() == 2 and gunplay.has("base.bat") and gunplay.carried[1].loaded == 7, "and what you came with is on you again, as it was")
 	_t.check(_main.wanted.stars == 0, "nobody calls the police for it")
 	var kept: Dictionary = JSON.parse_string(JSON.stringify(range_.save()))
@@ -109,6 +110,7 @@ func _round(range_: Node3D, id: String, well: bool) -> Array:
 			var sight: Array[Vector3] = gunplay._sight()
 			var least := INF
 			var to := Vector3.ZERO
+			var far := 1.0
 			var goes := Vector2.ZERO  # (as fast as it moves, the aim moves with it)
 			for one: Dictionary in range_._shown:
 				var here: Vector3 = range_.middle(one)
@@ -120,12 +122,13 @@ func _round(range_: Node3D, id: String, well: bool) -> Array:
 				if not one["down"] and float(one["until"]) < least:
 					least = one["until"]
 					to = way.normalized()
+					far = way.length()
 					goes = Vector2(angle_difference(atan2(-before.x, -before.z), atan2(-way.x, -way.z)), asin(to.y) - asin(before.normalized().y))
 			if to != Vector3.ZERO:
 				var aside := angle_difference(atan2(-sight[1].x, -sight[1].z), atan2(-to.x, -to.z))
 				var up := asin(to.y) - asin(sight[1].y)
 				_rig.turn(-Vector2(aside, up) * 0.35 - goes)
-				held = held + 1 if sight[1].angle_to(to) < 0.0035 and gunplay.steady > 0.97 else 0
+				held = held + 1 if sight[1].angle_to(to) < 0.07 / far and gunplay.steady > 0.9 else 0
 				gunplay.pull(held > 2 and steps % 2 == 0)
 			if gunplay.weapon() and gunplay.weapon().loaded == 0:
 				gunplay.reload()

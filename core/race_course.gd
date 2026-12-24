@@ -32,6 +32,10 @@ const DEEP := 2.2
 ## In a street the line keeps to its own side, and the other side is there too, unless
 ## something is planted down the middle (`_street`); a road is as good as a street.
 const ROADSIDE := Vector2(-6.2, 1.6)
+## In a bend, and so far out of it, as good as none: its kerb is close on one side, and on the
+## other are those who come the other way (m).
+const IN_BENDS := Vector2(-1.2, 0.8)
+const OUT_OF_BENDS := 12.0
 ## From the middle of a car to its side, and a hand's breadth (m).
 const HALF_CAR := 1.2
 const WIDTHS := {"country": Vector2(-7.0, 7.0), "water": Vector2(-13.0, 13.0), "straight": Vector2(-2.4, 2.4)}
@@ -240,18 +244,25 @@ func _by_lanes(lanes: RefCounted, stops: PackedVector3Array) -> PackedVector3Arr
 			return PackedVector3Array()
 		way.append_array(part.slice(1))
 	var out := PackedVector3Array()
+	var in_bends := IN_BENDS if lanes._side > 0.0 else Vector2(-IN_BENDS.y, -IN_BENDS.x)
 	var before := -1
 	for k in range(1, way.size()):
 		var lane: int = lanes.between(way[k - 1], way[k])
 		if before >= 0:
 			out.append_array(lanes.turn(before, lane))
+			if _bends(lanes.lines[before], lanes.lines[lane]):
+				_rooms.append([_long(out) + OUT_OF_BENDS, in_bends])
 		out.append_array(lanes.lines[lane])
 		_rooms.append([_long(out), _street(lanes, lane)])
 		before = lane
 	if closed:
 		out.append_array(lanes.turn(before, lanes.between(way[0], way[1])))
-		_rooms[-1][0] = _long(out)
+		_rooms.append([_long(out), in_bends])
 	return out
+
+
+static func _bends(from: PackedVector3Array, to: PackedVector3Array) -> bool:
+	return (from[-1] - from[-2]).angle_to(to[1] - to[0]) > 0.3
 
 
 ## The room to either side of a lane: to the kerb on its own side, and on the other to the

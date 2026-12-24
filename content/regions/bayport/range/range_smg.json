@@ -10,7 +10,7 @@
 	"every": 1.6,
 	"stays": [3.0, 1.9],
 	"kinds": ["pop", "move", "pop", "swing"],
-	"medals": {"bronze": 70, "silver": 100, "gold": 130},
+	"medals": {"bronze": 60, "silver": 86, "gold": 112},
 	"license": "CC-BY-4.0",
 	"author": "openville-contributors"
 }

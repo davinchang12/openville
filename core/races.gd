@@ -331,7 +331,7 @@ func _slot(k: int, _of: int) -> Vector2:
 ## Nothing of the street's stands on the grid.
 func _make_room() -> void:
 	for car: Node3D in Nearby.around(&"on_wheels", course.at(GRID * 0.5), 45.0):
-		if car.get("traffic") != null and not car.get("police"):
+		if car.get("traffic") != null and (world.wanted.stars == 0 or not car.get("police")):
 			car.traffic.retire(car)
 
 
