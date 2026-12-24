@@ -51,7 +51,7 @@ static func bare(part: Dictionary, far: bool) -> Array:
 	var type := String(part.get("type", "box"))
 	var size: Vector3 = Content.vec3(part.get("size", [1, 1, 1]))
 	if type == "loft":
-		return _loft(part, far)
+		return loft(part, loft_points(part, far), far)
 	if far:
 		return _plain(part, size)
 	if type == "rounded":
@@ -121,10 +121,15 @@ static func _triangles(shape: Array, scale: Vector3, finish: Array) -> Array:
 
 # --- Skins ------------------------------------------------------------------------------
 
-static func _loft(part: Dictionary, far: bool) -> Array:
-	var sections: Array = part.get("sections", [])
+## The faces of a "loft" part as nothing but their points, which loft() makes faces of.
+## (Each of the two takes long enough to be done on its own: core/recipe.gd.)
+static func loft_points(part: Dictionary, far: bool) -> Array[PackedVector3Array]:
 	var arches: Array = [] if far else part.get("arches", [])
-	var points := _split_at_arches(Shapes.skin_faces(_rings(part, sections, arches, far)), arches)
+	return _split_at_arches(Shapes.skin_faces(_rings(part, part.get("sections", []), arches, far)), arches)
+
+
+static func loft(part: Dictionary, points: Array[PackedVector3Array], far: bool) -> Array:
+	var arches: Array = [] if far else part.get("arches", [])
 	var normals := Shapes.crease(points, CREASE_FAR if far else CREASE)
 	var finish := finish_of(part)
 	var out := []
