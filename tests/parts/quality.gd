@@ -76,6 +76,14 @@ func _the_judge(t: Node) -> void:
 	var worst := _play(2, poor, 60.0)
 	t.check(_last(worst, 2) == 0 and worst.size() == 2, "on the lowest step it stays there, however slow (%s)" % [worst])
 
+	var asks: Array = []
+	for cost: float in [0.012, 0.022]:
+		var at_60 := Quality.Judge.new(0, 0, 1.0 / 60.0)
+		for i in 600:
+			at_60.frame(maxf(cost, 1.0 / 60.0))
+		asks.append(at_60.beaten())
+	t.check(asks == [false, true], "slow on the lowest step it asks for fewer pictures a second, and only then (%s)" % [asks])
+
 	t.check(_play(2, middling, 15.0, 0.6, 5.0).is_empty(), "a hitch now and then changes nothing")
 	var spike: Array = []
 	var judge := Quality.Judge.new(2, 4, TARGET)
