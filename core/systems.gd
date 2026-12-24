@@ -18,6 +18,8 @@ const ALL := {
 	"emergency": "res://core/emergency.gd",
 	"events": "res://core/random_events.gd",
 	"gangs": "res://core/gangs.gd",
+	"car_trade": "res://core/car_trade.gd",
+	"taxi_ride": "res://core/taxi_ride.gd",
 	"saving": "res://core/saving.gd",
 	"pad_look": "res://core/pad_look.gd",
 	"menu": "res://core/menu.gd",

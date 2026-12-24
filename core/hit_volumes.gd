@@ -28,7 +28,7 @@ const CAPSULES := [
 ]
 ## Nobody's hand is further than this from their middle (m), and no vehicle's bumper.
 const PERSON_REACH := 1.25
-const VEHICLE_REACH := 4.5
+const VEHICLE_REACH := 5.2  # (a bus)
 ## Along the inside of a vehicle's outline a shot is followed in steps of this (m).
 const STEP := 0.08
 

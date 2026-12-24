@@ -11,6 +11,7 @@ const SIGNS := &"written_words"
 var palette: Dictionary = {}    # color name -> Color
 var items: Dictionary = {}      # item id -> definition
 var vehicles: Dictionary = {}   # vehicle id -> definition
+var workshop: Dictionary = {}   # what a workshop fits: slot -> its steps (core/vehicle_fittings.gd)
 var weapons: Dictionary = {}    # weapon id -> definition
 var regions: Dictionary = {}    # region id -> definition
 var people: Dictionary = {}     # person id -> someone with a name (the missions' cast)
@@ -52,6 +53,10 @@ func load_all() -> void:
 			for tongue: String in table:
 				if table[tongue] is Dictionary:
 					strings[tongue] = (strings.get(tongue, {}) as Dictionary).merged(table[tongue])
+
+	var raw_workshop = _read_json(CONTENT_ROOT + "/base/workshop.json")
+	workshop = raw_workshop if raw_workshop is Dictionary else {}
+	workshop.erase("_about")
 
 	_load_definitions(CONTENT_ROOT + "/base/items", "base", items)
 	_load_definitions(CONTENT_ROOT + "/base/vehicles", "base", vehicles)
@@ -193,6 +198,13 @@ const BRAKES_SEEN_UP_TO := 150.0
 const Model := preload("res://core/model.gd")
 const ModelFaces := preload("res://core/model_faces.gd")
 const CarPaint := preload("res://core/car_paint.gd")
+## The marks that are panels: they can come off (core/vehicle_body.gd). A bumper is one,
+## a door is one on each side.
+const PANELS := {"front_bumper": false, "rear_bumper": false, "hood": false, "door": true}
+## The dark lining of a cabin, seen through its windows, lies this far in (m).
+const LINING := 0.035
+## How far the wheels stand out of the body in the stand-in for afar (m).
+const WHEELS_OUT := 0.01
 ## How far a cover (a lit signal, a broken window) stands off the faces it covers (m).
 const COVER_OFF := 0.012
 
@@ -271,6 +283,7 @@ func _recipe(model: Dictionary) -> Dictionary:
 	var skin := bodywork(model) != ""
 	var near := {}   # material -> faces
 	var lamps := []  # the faces of the tail lamps
+	var glass := []
 	var roles := {}  # [role, side] -> faces
 	var wheel_kinds := {}
 	for part: Dictionary in parts:
@@ -279,23 +292,34 @@ func _recipe(model: Dictionary) -> Dictionary:
 			continue
 		for face in ModelFaces.of_part(part):
 			var role: String = face[2][2]
-			if role != "":
+			if role != "" and not PANELS.has(role):
 				var place := [role, -1 if _middle(face[0]).x < 0.0 else 1]
 				if not roles.has(place):
 					roles[place] = []
 				roles[place].append(face)
 			if role == "tail_lamp":
 				lamps.append(face)
+			elif skin and face[2][1] == "glass":
+				glass.append(face)
 			else:
 				_sort_face(near, face, skin)
+	if not glass.is_empty():
+		for part: Dictionary in parts:
+			if part.get("marks", []).any(func(mark: Dictionary) -> bool: return mark.get("color", "") == "glass"):
+				for face in _lining(part):
+					_sort_face(near, face, skin)
 	var bounds := _bounds(model, parts)
 	var detail := vehicle_detail() if skin else clampf(bounds.size.length() * ITEM_VISIBLE_SIZES, 40.0, MODEL_VISIBLE_UP_TO)
-	var out := {"drawn": [], "wheels": [], "roles": {}, "bounds": bounds}
+	var out := {"drawn": [], "wheels": [], "roles": {}, "bounds": bounds, "panels": {}, "seats": model.get("seats", [])}
 	for material_used in near:
-		out["drawn"].append(_drawn(_mesh(near[material_used], skin), material_used, 0.0, detail))
+		out["drawn"].append(_drawn(_mesh(near[material_used], skin), material_used, 0.0, detail, "skin" if skin else ""))
+		if skin:
+			out["panels"] = _panels(near[material_used])
+	if not glass.is_empty():
+		out["drawn"].append(_drawn(_mesh(glass, false), Materials.car_glass(), 0.0, detail, "glass"))
 	if not lamps.is_empty():
 		var lamp: Array = lamps[0][2]
-		out["drawn"].append(_drawn(_mesh(lamps, false), material(lamp[0], lamp[1]), 0.0, BRAKES_SEEN_UP_TO, true))
+		out["drawn"].append(_drawn(_mesh(lamps, false), material(lamp[0], lamp[1]), 0.0, BRAKES_SEEN_UP_TO, "brakes"))
 	if skin:
 		var far := []
 		for part: Dictionary in parts:
@@ -303,7 +327,9 @@ func _recipe(model: Dictionary) -> Dictionary:
 				far.append_array(ModelFaces.of_part(part, bounds.size.z))
 				continue
 			for center in _wheel_centers(part):
-				var turn := Transform3D(Basis(Vector3.UP, PI if center.x < 0.0 else 0.0), center)
+				# (A body seen from afar has no arches cut in it: the wheels are just outside it.)
+				var out_by := maxf(0.0, _half_wide(parts) + WHEELS_OUT - absf(center.x) - float(part["size"][0]) * 0.5) if absf(center.x) > 0.01 else 0.0
+				var turn := Transform3D(Basis(Vector3.UP, PI if center.x < 0.0 else 0.0), center + Vector3(signf(center.x) * out_by, 0, 0))
 				for face in ModelFaces.wheel(part, absf(center.x) < 0.01, true):
 					far.append([turn * (face[0] as PackedVector3Array), Transform3D(turn.basis, Vector3.ZERO) * (face[1] as PackedVector3Array), face[2]])
 		out["drawn"].append(_drawn(_mesh(far, true), material("white", "carpaint"), detail, MODEL_VISIBLE_UP_TO))
@@ -324,18 +350,62 @@ func _recipe(model: Dictionary) -> Dictionary:
 	return out
 
 
-func _drawn(mesh: Mesh, material_used: Material, from: float, to: float, brakes := false) -> Dictionary:
-	return {"mesh": mesh, "material": material_used, "from": from, "to": to, "brakes": brakes}
+func _drawn(mesh: Mesh, material_used: Material, from: float, to: float, what := "") -> Dictionary:
+	return {"mesh": mesh, "material": material_used, "from": from, "to": to, "what": what}
+
+
+## The inside of a part with windows in it, as its simpler stand-in has it: what is not
+## window, dark, a little further in and turned to look inward.
+func _lining(part: Dictionary) -> Array:
+	var out := []
+	for face in ModelFaces.of_part(part, 0.01):
+		if face[2][1] == "glass" or face[2][1] == "light":
+			continue
+		var points := PackedVector3Array()
+		var normals := PackedVector3Array()
+		for i in range(face[0].size() - 1, -1, -1):
+			points.append(face[0][i] - face[1][i] * LINING)
+			normals.append(-face[1][i])
+		out.append([points, normals, ["dark", "cloth", ""]])
+	return out
+
+
+## Which triangles of a mesh made of these faces are which panel: [role, side] -> their
+## numbers. (side: 0 for one that goes right across, else -1 left, 1 right.)
+func _panels(faces: Array) -> Dictionary:
+	var out := {}
+	var triangle := 0
+	for face in faces:
+		var role: String = face[2][2]
+		var count: int = face[0].size() - 2
+		if PANELS.has(role):
+			var panel := [role, 0 if not PANELS[role] else (-1 if _middle(face[0]).x < 0.0 else 1)]
+			if not out.has(panel):
+				out[panel] = PackedInt32Array()
+			for k in count:
+				out[panel].append(triangle + k)
+		triangle += count
+	return out
 
 
 ## Wheels alike are drawn together, whatever parts they come from.
 func _add_wheels(kinds: Dictionary, part: Dictionary) -> void:
 	var centers := _wheel_centers(part)
 	var both := absf(centers[0].x) < 0.01
-	var kind := [part.get("size"), part.get("spokes"), part.get("color"), part.get("material"), both]
+	var kind := [part.get("size"), part.get("spokes"), part.get("color"), part.get("material"), part.get("open", false), both]
 	if not kinds.has(kind):
 		kinds[kind] = {"part": part, "both": both, "centers": []}
 	kinds[kind]["centers"].append_array(centers)
+
+
+## Half the width of a vehicle's body, its mirrors aside.
+func _half_wide(parts: Array) -> float:
+	var out := 0.0
+	for part: Dictionary in parts:
+		if not part.has("offset"):
+			for section: Array in part.get("sections", []):
+				out = maxf(out, section[1])
+	return out
 
 
 func _wheel_centers(part: Dictionary) -> Array[Vector3]:

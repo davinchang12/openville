@@ -26,6 +26,8 @@ const STIFFNESS := 196.0  # 14 rad/s
 const DAMPING := 19.6     # a little under critical: one small rebound
 const BODY_TRAVEL := 0.09
 const WORLD_LAYER := 1
+## A two-wheeler on its side lies this high (m): on its handlebar and its pedal.
+const LYING := 0.14
 
 var wheels: Array[Dictionary] = []
 ## Wheels that found ground at the last probe.
@@ -35,6 +37,11 @@ var height := 0.0
 ## The plane through the wheels: nose up is positive pitch; roll as Node3D.rotation.z.
 var pitch := 0.0
 var roll := 0.0
+## What the body leans by itself, on top of the ground's slope (radians, as pitch and
+## roll): back when it pulls away, out of a bend, or into it on two wheels.
+var lean := Vector2.ZERO
+## Two wheels: how far behind the middle the rear one stands (m). The front lifts round it.
+var rears_round := 0.0
 ## Probes made so far (for the performance test).
 var probes := 0
 ## How high the tallest wheel stands above the ground (m); 0 with no wheels to be seen.
@@ -67,7 +74,14 @@ func setup(model: Node3D) -> void:
 
 
 func _add_wheel(rest_at: Vector3) -> void:
-	wheels.append({"rest": rest_at, "ground": 0.0, "hit": false, "compression": 0.0})
+	wheels.append({"rest": rest_at, "foot": rest_at.y, "ground": 0.0, "hit": false, "compression": 0.0})
+
+
+## A wheel with a flat tyre stands this much lower (0: on its tyre again).
+func sag(index: int, by: float) -> void:
+	var rest_at: Vector3 = wheels[index]["rest"]
+	rest_at.y = wheels[index]["foot"] + by
+	wheels[index]["rest"] = rest_at
 
 
 ## The collision box for a model: its bounding box with the bottom lifted to CLEARANCE.
@@ -138,16 +152,24 @@ func animate(body_y: float, delta: float) -> void:
 		_bounce = signf(_bounce) * BODY_TRAVEL  # bump stops
 		_bounce_speed = 0.0
 	var rate := minf(1.0, 10.0 * delta)
-	_model.rotation.x = lerp_angle(_model.rotation.x, pitch, rate)
-	_model.rotation.z = lerp_angle(_model.rotation.z, roll, rate)
-	_model.position.y = _bounce
+	_model.rotation.x = lerp_angle(_model.rotation.x, pitch + lean.x, rate)
+	_model.rotation.z = lerp_angle(_model.rotation.z, roll + lean.y, rate)
+	_model.position.y = _bounce + _reared()
 	_place_wheels(body_y)
 
 
 ## True once nothing is moving any more (the vehicle may stop updating).
 func settled() -> bool:
 	return absf(_bounce) < 0.001 and absf(_bounce_speed) < 0.01 \
-			and absf(_model.rotation.x - pitch) < 0.001 and absf(_model.rotation.z - roll) < 0.001
+			and absf(_model.rotation.x - pitch - lean.x) < 0.001 and absf(_model.rotation.z - roll - lean.y) < 0.001
+
+
+## How far a two-wheeler is lifted so that its rear wheel stays on the road while the front
+## one is in the air, or its side while it lies there.
+func _reared() -> float:
+	if rears_round <= 0.0:
+		return 0.0
+	return rears_round * maxf(0.0, sin(_model.rotation.x - pitch)) + LYING * maxf(0.0, absf(sin(_model.rotation.z - roll)) - 0.75) * 4.0
 
 
 ## Stops all motion where it would end up (for a vehicle that goes to rest).
@@ -156,9 +178,9 @@ func rest(body_y: float) -> void:
 	_bounce_speed = 0.0
 	_last_y = body_y
 	_last_rise = 0.0
-	_model.rotation.x = pitch
-	_model.rotation.z = roll
-	_model.position.y = 0.0
+	_model.rotation.x = pitch + lean.x
+	_model.rotation.z = roll + lean.y
+	_model.position.y = _reared()
 	_place_wheels(body_y)
 
 
@@ -172,7 +194,7 @@ func _place_wheels(body_y: float) -> void:
 		if wheel["hit"]:
 			# World height of a model point p is body_y + bounce + (tilt * p).y; solve for
 			# the p.y that puts the contact point on the ground.
-			var contact_y: float = (wheel["ground"] - body_y - _bounce - tilt.x.y * rest_at.x - tilt.z.y * rest_at.z) / tilt.y.y
+			var contact_y: float = (wheel["ground"] - body_y - _model.position.y - tilt.x.y * rest_at.x - tilt.z.y * rest_at.z) / tilt.y.y
 			squeeze = clampf(contact_y - rest_at.y, -DROOP, BUMP)
 		wheel["compression"] = squeeze
 		if i < _model.wheels.size():

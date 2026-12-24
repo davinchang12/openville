@@ -416,12 +416,7 @@
 			"base.hatchback"
 		],
 		"variants": {
-			"base.hatchback": [
-				"base.hatchback",
-				"base.hatchback",
-				"base.pickup",
-				"base.coupe"
-			]
+			"base.hatchback": ["base.hatchback", "base.hatchback", "base.sedan", "base.sedan", "base.sedan", "base.suv", "base.suv", "base.pickup", "base.pickup", "base.coupe", "base.coupe", "base.van", "base.van", "base.motorbike", "base.muscle", "base.supercar", "base.truck", "base.bus"]
 		},
 		"speed": [
 			7,

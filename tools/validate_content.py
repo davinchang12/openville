@@ -20,13 +20,16 @@ MATERIALS = {"paint", "lacquer", "concrete", "asphalt", "glass", "window", "ligh
 # What a part of a vehicle can be made of: the finishes in core/car_paint.gd, and lamps.
 CARPAINT_FINISHES = {"carpaint", "plastic", "metal", "glass", "rubber", "dark", "cloth", "wood", "paint", "light"}
 MARK_SIDES = {"front", "back", "top", "side", "left", "right"}
-MARK_ROLES = {"head_lamp", "tail_lamp", "driver_window"}
+MARK_ROLES = {"head_lamp", "tail_lamp", "driver_window", "front_bumper", "rear_bumper", "door", "hood"}
 ALLOWED_LICENSES = {"CC-BY-4.0", "CC0-1.0"}
 MAX_PARTS = 16          # keeps models low-poly and cheap to draw
 MAX_SECTIONS = 16       # in one loft
 MAX_MARKS = 20          # on one loft
 MAX_ITEM_SIZE = 6.0     # meters, any axis
-MAX_VEHICLE_SIZE = 8.0
+MAX_VEHICLE_SIZE = 12.0
+# (All of a vehicle is one mesh, whatever it is made of.)
+MAX_VEHICLE_PARTS = 30
+MAX_VEHICLE_MARKS = 40
 MAX_WEAPON_SIZE = 1.5
 
 errors: list[str] = []
@@ -52,12 +55,14 @@ def check_vec3(path: Path, value, label: str) -> bool:
 
 
 def check_model(path: Path, model, palette: set, max_size: float) -> None:
+    vehicle = max_size == MAX_VEHICLE_SIZE
     if not isinstance(model, dict) or not isinstance(model.get("parts"), list) or not model["parts"]:
         err(path, "model.parts must be a non-empty list")
         return
     parts = model["parts"]
-    if len(parts) > MAX_PARTS:
-        err(path, f"model has {len(parts)} parts (max {MAX_PARTS})")
+    most = MAX_VEHICLE_PARTS if vehicle else MAX_PARTS
+    if len(parts) > most:
+        err(path, f"model has {len(parts)} parts (max {most})")
     for i, part in enumerate(parts):
         where = f"model.parts[{i}]"
         if part.get("type", "box") not in PART_TYPES:
@@ -119,8 +124,9 @@ def check_loft(path: Path, part: dict, where: str, palette: set, max_size: float
     if not is_points(part.get("arches", []), 3) or any(a[2] <= 0 for a in part.get("arches", [])):
         err(path, f"{where}.arches must be a list of [z, y, radius]")
     marks = part.get("marks", [])
-    if not isinstance(marks, list) or len(marks) > MAX_MARKS:
-        err(path, f"{where}.marks must be a list of at most {MAX_MARKS}")
+    most = MAX_VEHICLE_MARKS if max_size == MAX_VEHICLE_SIZE else MAX_MARKS
+    if not isinstance(marks, list) or len(marks) > most:
+        err(path, f"{where}.marks must be a list of at most {most}")
         return
     for k, mark in enumerate(marks):
         check_mark(path, mark, f"{where}.marks[{k}]", palette)
@@ -203,7 +209,66 @@ HANDLING = {
     "peak_slip": (2.0, 30.0),      # degrees
     "slide_grip": (0.2, 1.0),      # share of grip left once sliding
     "handbrake_grip": (0.0, 1.0),  # share of the rear's grip left with the wheels locked
+    "turn_in": (2.0, 40.0),        # rad/s², how fast it takes up a turn
+    "soft": (0.0, 3.0),            # how much the body leans on its springs
 }
+
+# What each field of "two_wheels" may be.
+TWO_WHEELS = {
+    "lean": (10.0, 60.0),          # degrees
+    "wheelie": (0.0, 2.0),         # how eagerly the front comes up
+    "pedal": (0.0, 5.0),           # energy a second (a bicycle)
+}
+
+
+def check_block(path: Path, block, fields: dict, name: str) -> None:
+    if not isinstance(block, dict):
+        err(path, f"{name} must be an object")
+        return
+    for key, value in block.items():
+        if key not in fields:
+            err(path, f"{name}.{key} is not one of its fields ({', '.join(fields)})")
+        elif not isinstance(value, (int, float)) or isinstance(value, bool) or not fields[key][0] <= value <= fields[key][1]:
+            err(path, f"{name}.{key} must be a number from {fields[key][0]} to {fields[key][1]}")
+
+
+def check_drive(path: Path, d: dict) -> None:
+    """Weight, gears, two wheels, and where people sit."""
+    if "mass" in d and not (isinstance(d["mass"], (int, float)) and 5 <= d["mass"] <= 40000):
+        err(path, "mass must be a number of kilograms from 5 to 40000")
+    gears = d.get("gears")
+    if gears is not None and not (isinstance(gears, list) and gears and gears[-1] == 1 and all(a < b for a, b in zip([0] + gears, gears))):
+        err(path, "gears must be a rising list of shares of the top speed that ends at 1")
+    if "two_wheels" in d:
+        check_block(path, d["two_wheels"], TWO_WHEELS, "two_wheels")
+    seats = d.get("model", {}).get("seats", []) if isinstance(d.get("model"), dict) else []
+    if not (seats == [] or is_points(seats, 3)):
+        err(path, "model.seats must be a list of [x, y, z] (the hips of whoever sits there, the driver first)")
+
+
+# What a workshop fits (content/base/workshop.json), slot by slot.
+WORKSHOP = {"grip": (1.0, 1.5), "top_speed": (1.0, 2.0), "pull": (1.0, 2.0), "braking": (1.0, 2.0), "armour": (1.0, 5.0)}
+
+
+def check_workshop(path: Path, table) -> None:
+    if not isinstance(table, dict):
+        err(path, "must be an object of slots")
+        return
+    for slot, parts in table.items():
+        if slot.startswith("_"):
+            continue
+        if not isinstance(parts, list) or not parts:
+            err(path, f"{slot} must be a list of parts, the simplest first")
+            continue
+        for k, part in enumerate(parts):
+            where = f"{slot}[{k}]"
+            if not isinstance(part.get("name"), dict) or not part["name"].get("en"):
+                err(path, f"{where}.name must include at least an English ('en') entry")
+            if not isinstance(part.get("price"), int) or part["price"] <= 0:
+                err(path, f"{where}.price must be a whole number above 0")
+            for key, (low, high) in WORKSHOP.items():
+                if key in part and not (isinstance(part[key], (int, float)) and low <= part[key] <= high):
+                    err(path, f"{where}.{key} must be a number from {low} to {high}")
 
 
 def check_handling(path: Path, d: dict) -> None:
@@ -388,6 +453,8 @@ def main() -> int:
             target[d.get("id")] = (path, d)
 
     collect(ROOT / "base" / "items", "base", items, MAX_ITEM_SIZE)
+    workshop = ROOT / "base" / "workshop.json"
+    check_workshop(workshop, load(workshop))
     collect(ROOT / "base" / "vehicles", "base", vehicles, MAX_VEHICLE_SIZE)
     collect(ROOT / "base" / "weapons", "base", weapons, MAX_WEAPON_SIZE)
     region_dirs = sorted(p for p in (ROOT / "regions").iterdir() if p.is_dir())
@@ -428,6 +495,8 @@ def main() -> int:
                 err(path, f"{key} must be a positive number")
         if d.get("max_speed", 0) > 60:
             err(path, "max_speed above 60 m/s is not allowed")
+        if "price" in d and (not isinstance(d["price"], int) or d["price"] <= 0):
+            err(path, "price must be a whole number above 0 (what a dealer asks for it)")
         if "seat" in d:
             check_vec3(path, d["seat"], "seat")
         if "rider_visible" in d and not isinstance(d["rider_visible"], bool):
@@ -435,6 +504,7 @@ def main() -> int:
         if "wade_depth" in d and (not isinstance(d["wade_depth"], (int, float)) or d["wade_depth"] <= 0):
             err(path, "wade_depth must be a positive number (m of water the vehicle can drive through)")
         check_handling(path, d)
+        check_drive(path, d)
         check_vehicle_model(path, d, palette)
         security = d.get("security", {})
         if not isinstance(security, dict):

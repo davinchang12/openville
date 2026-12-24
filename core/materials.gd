@@ -154,6 +154,19 @@ func _plain(kind: String, color: Color, by_vertex: bool) -> StandardMaterial3D:
 	return m
 
 
+## The windows of a vehicle seen from close by: dark enough to read as glass, clear enough
+## to see who is in there.
+func car_glass() -> Material:
+	if not _cache.has("car_glass"):
+		var m := StandardMaterial3D.new()
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.albedo_color = Color(0.05, 0.08, 0.10, 0.52)
+		m.roughness = 0.05
+		m.metallic_specular = 0.9
+		_cache["car_glass"] = m
+	return _cache["car_glass"]
+
+
 ## The asphalt of a road outside the city (and, not `worn`, the paint on it): for a mesh
 ## whose UV.x is meters from the road's middle. It is lifted where only far terrain is.
 func road_material(color: Color, worn := 1.0) -> Material:

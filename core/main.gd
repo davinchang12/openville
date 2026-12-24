@@ -455,15 +455,15 @@ const MOVED_TURN := deg_to_rad(15.0)
 
 
 ## While you sleep, the cars you took are found: one taken from traffic is gone, a parked
-## one you moved is put back where it was parked. Not one standing in your garage (that
-## is yours now), not the one you are in, and not a wreck (the tow sees to those: see
+## one you moved is put back where it was parked. Not one you bought (core/car_trade.gd), nor
+## one standing in your garage (that is yours now), not the one you are in, and not a wreck (the tow sees to those: see
 ## vehicle.gd `_tow_wreck`). Returns how many went.
 func _take_cars_back() -> int:
 	var count := 0
 	for car in dynamic_root.get_children():
 		if not car.is_in_group("vehicle") or car == player.vehicle or car.wrecked or car.sunk:
 			continue
-		if home and home.holds(car.global_position):
+		if car.yours or home and home.holds(car.global_position):
 			continue
 		if String(car.key).begins_with("taken:"):
 			dynamic_root.remove_child(car)
@@ -757,8 +757,10 @@ func _add_cop(block: Vector2i, backup: bool) -> Node3D:
 ## towards it as far as there is ground), and then walks on. `rear`: how far behind
 ## the car's middle its back end is. Someone who runs to the far side of it goes round
 ## the back first, not through it (nobody walks through a car; 0: nothing to go round).
-func put_out(driver: Dictionary, spot: Transform3D, from: Node3D, rear := 0.0) -> Node3D:
-	var door: Vector3 = spot.origin - spot.basis.x * 1.4 * _driving_side()
+## `half_wide`: how far its side is from its middle.
+func put_out(driver: Dictionary, spot: Transform3D, from: Node3D, rear := 0.0, half_wide := 0.9) -> Node3D:
+	var out := maxf(0.9, half_wide) + 0.5
+	var door: Vector3 = spot.origin - spot.basis.x * out * _driving_side()
 	if driver["role"] == &"officer":
 		return spawn_cop_at(door)  # (as anyone sent for a chase: out of `_cop_rng`)
 	var someone: Node3D = PersonScript.new()
@@ -770,7 +772,7 @@ func put_out(driver: Dictionary, spot: Transform3D, from: Node3D, rear := 0.0) -
 	someone.global_position = Vector3(door.x, door.y if is_nan(ground) else ground, door.z)
 	someone._back_to_walking()
 	someone.confront(from)
-	var across := spot.basis.x.normalized() * 1.4 * _driving_side()
+	var across := spot.basis.x.normalized() * out * _driving_side()
 	var behind := spot.basis.z.normalized() * (rear + 0.8)
 	if rear > 0.0 and someone.state == "flee" and (someone._ring[someone._index] - spot.origin).dot(across) > 0.0:
 		var round_back: Array[Vector3] = [door + behind, spot.origin + behind + across]
@@ -880,6 +882,9 @@ func build_save_data() -> Dictionary:
 				state["sunk"] = true
 			if child.security.window_broken:
 				state["window_broken"] = true
+			var parts: Dictionary = child.state_to_dict()  # (what is broken on it, and what a workshop fitted)
+			if not parts.is_empty():
+				state["parts"] = parts
 			if String(child.key).begins_with("taken:"):
 				state["vehicle"] = child.vehicle_id
 				state["paint"] = child.paint
@@ -952,6 +957,8 @@ func apply(data: Dictionary) -> void:
 				taken.set_sunk(true)
 			if taken and state.has("window_broken"):
 				taken.security.set_window(true)
+			if taken:
+				taken.state_from_dict(state.get("parts", {}))
 			if vehicle_key == player_data.get("in", ""):
 				yours = taken
 			continue
@@ -962,6 +969,7 @@ func apply(data: Dictionary) -> void:
 			vehicle.set_condition(float(state.get("health", 100.0)))
 			vehicle.set_sunk(bool(state.get("sunk", false)))
 			vehicle.security.set_window(bool(state.get("window_broken", false)))
+			vehicle.state_from_dict(state.get("parts", {}))
 		if vehicle:
 			vehicle.global_position = Content.vec3(state.get("pos"))
 			vehicle.rotation.y = deg_to_rad(float(state.get("rot", 0)))

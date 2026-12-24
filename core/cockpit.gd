@@ -90,8 +90,10 @@ func _process(delta: float) -> void:
 
 
 func _show_outside(car: Node3D, on: bool) -> void:
-	for part: GeometryInstance3D in car.get_node("Model").find_children("*", "GeometryInstance3D", true, false):
-		part.layers = 1 if on else OUTSIDE
+	# (And whoever sits in it: the arms at the wheel here are the ones you see.)
+	for whole: Node in [car.get_node("Model"), _world.player.body()]:
+		for part: GeometryInstance3D in whole.find_children("*", "GeometryInstance3D", true, false):
+			part.layers = 1 if on else OUTSIDE
 	var camera: Camera3D = _world.camera_rig._camera
 	camera.set_cull_mask_value(19, on)
 

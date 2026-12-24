@@ -50,7 +50,7 @@ func break_in_seconds() -> float:
 func smash() -> void:
 	set_window(true)
 	Audio.play_at(GLASS_SOUND, _vehicle.global_position + Vector3.UP)
-	_scatter_glass()
+	scatter_glass()
 	if has_alarm:
 		sound_alarm()
 
@@ -108,7 +108,7 @@ func _hole() -> MeshInstance3D:
 
 
 ## Glass on the road below the door, for a while.
-func _scatter_glass() -> void:
+func scatter_glass() -> void:
 	var world := get_tree().get_first_node_in_group("world_root")
 	if world == null:
 		return

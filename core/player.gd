@@ -163,10 +163,10 @@ func _physics_process(delta: float) -> void:
 	if _thrown_off:
 		_solid_again()
 	if vehicle:
-		# Sit on the vehicle's seat (or ride hidden inside a car).
-		var seat := Content.vec3(vehicle.def.get("seat", [0, 0, 0]))
-		global_position = vehicle.global_transform * seat
-		_model.rotation.y = vehicle.global_rotation.y
+		# In the vehicle's seat, leaning as it leans.
+		var seat: Transform3D = vehicle.saddle()
+		global_position = seat.origin
+		_model.global_basis = seat.basis
 		focus = null
 		return
 
@@ -838,6 +838,7 @@ func throw(p_velocity: Vector3) -> void:
 		var v := vehicle
 		v.driver = null
 		vehicle = null
+		_model.rotation = Vector3(0.0, v.rotation.y, 0.0)
 		visible = true
 		_collider.disabled = false
 		if v is PhysicsBody3D:
@@ -964,8 +965,8 @@ func enter_vehicle(v: Node3D) -> void:
 	vehicle = v
 	v.driver = self
 	swimming = false
-	visible = bool(v.def.get("rider_visible", false))
-	_model.set_pose("ride")
+	visible = bool(v.def.get("rider_visible", false)) or not v._model.seats.is_empty()
+	_model.set_pose(v.sitting())
 	_collider.disabled = true
 	velocity = Vector3.ZERO
 	if camera_rig:
@@ -995,7 +996,7 @@ func exit_vehicle() -> void:
 	vehicle = null
 	# Step off on the right-hand side of the vehicle.
 	global_position = step_off
-	set_facing(v.rotation.y)
+	_model.rotation = Vector3(0.0, v.rotation.y, 0.0)
 	_model.set_pose("stand")
 	visible = true
 	_collider.disabled = false

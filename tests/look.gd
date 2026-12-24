@@ -98,6 +98,7 @@ func _run() -> void:
 	if part in [0, 2]:
 		await _poses()
 		await _moves()
+		await _vehicles()
 		await _places()
 		await _screens()
 	if part in [0, 4]:
@@ -120,8 +121,8 @@ func _studio() -> void:
 	floor_mesh.material_override = Content.material("sidewalk", "concrete")
 	_main.add_child(floor_mesh)
 	floor_mesh.global_position = STUDIO - Vector3(0, 0.1, 0)
-	var ids: Array = Content.vehicles.keys()
-	ids.sort()
+	# (The rest of them are in `_vehicles`.)
+	var ids: Array = ["base.boat", "base.coupe", "base.hatchback", "base.pickup", "base.police_car", "base.scooter", "bayport.taxi", "jakarta.angkot"]
 	for i in ids.size():
 		var model := Content.build_model(Content.vehicles[ids[i]].get("model", {}))
 		_main.add_child(model)
@@ -183,6 +184,103 @@ func _studio() -> void:
 			plant.global_position = bed + Vector3((i - 1) * 8.5, 0, row * -9.0)
 	await _shot("studio_plants", bed + Vector3(2, 3.2, 15), bed + Vector3(0, 3.6, 0), 60)
 	await _shot("studio_plants_above", bed + Vector3(-8, 11, 9), bed + Vector3(-1, 3.5, 0), 60)
+
+
+## Every class of vehicle by day, from close by and in rows; two with their lamps at night,
+## one that has been in a crash, and a motorbike in a bend. High over the city, on a slab.
+func _vehicles() -> void:
+	var here := STUDIO + Vector3(0, 0, 220)
+	var slab := MeshInstance3D.new()
+	slab.mesh = BoxMesh.new()
+	slab.mesh.size = Vector3(120, 0.2, 90)
+	slab.material_override = Content.material("asphalt", "asphalt")
+	_main.add_child(slab)
+	slab.global_position = here - Vector3(0, 0.1, 0)
+	var cars := ["base.hatchback", "base.sedan", "base.suv", "base.pickup", "base.coupe", "base.muscle", "base.supercar"]
+	var large := ["bayport.taxi", "base.police_car", "jakarta.angkot", "base.van", "base.truck", "base.bus"]
+	var two := ["base.bicycle", "base.scooter", "base.motorbike"]
+	var rows := [_row(cars, here, 3.7), _row(large, here + Vector3(0, 0, 24), 5.4), _row(two, here + Vector3(-40, 0, 0), 1.9)]
+	await _shot("vehicles_cars", here + Vector3(-1, 3.0, -11.5), here + Vector3(0, 0.3, 0), 74)
+	await _shot("vehicles_cars_back", here + Vector3(1, 3.0, 11.5), here + Vector3(0, 0.3, 0), 74)
+	await _shot("vehicles_large", here + Vector3(-1, 4.4, 10), here + Vector3(0, 0.8, 24), 74)
+	await _shot("vehicles_afar", here + Vector3(-1, 4.4, -18), here + Vector3(0, 0.8, 12), 40)
+	await _shot("vehicles_two_wheels", here + Vector3(-41.5, 1.5, -4.2), here + Vector3(-40, 0.6, 0), 48)
+	for i in cars.size():
+		if i > 0 and rows[0][i]:
+			var at: Vector3 = rows[0][i].global_position
+			await _shot("vehicle_%s" % cars[i].get_slice(".", 1), at + Vector3(-3.4, 1.7, -4.6), at + Vector3(0, 0.55, 0), 42)
+	for row in rows:
+		for model in row:
+			if model:
+				model.free()
+
+	# Real ones, that do not drive: with lamps, wear and somebody at the wheel.
+	var sedan := _standing("base.sedan", here)
+	var bike := _standing("base.motorbike", here + Vector3(3.4, 0, 1.0))
+	if sedan and bike:
+		_seat(bike)
+		bike._model.rotation.z = 0.0
+		sedan.lights.beam = true
+		bike.lights.beam = true
+		_main.day_night.set_time(21.5)
+		await _wait(30)
+		await _shot("vehicles_night", here + Vector3(-3.4, 1.8, -6.4), here + Vector3(1.4, 0.7, 0), 50)
+		sedan.lights.braking = true
+		await _shot("vehicles_night_back", here + Vector3(-2.6, 1.9, 7.4), here + Vector3(1.4, 0.7, 0), 50)
+		_main.day_night.set_time(16.0)
+		await _wait(30)
+		bike._model.rotation.z = 0.62
+		_seat(bike)
+		await _shot("vehicle_leaning", bike.global_position + Vector3(-1.6, 1.0, -3.6), bike.global_position + Vector3(0, 0.75, 0), 45)
+		bike.free()
+		# Into a wall at 15 m/s, and hit in the door by the next one.
+		var nose: Vector3 = sedan.global_position + Vector3(-0.35, 0.6, -2.3).rotated(Vector3.UP, sedan.rotation.y)
+		sedan.wear.blow(nose, sedan.global_basis.z, 15.0)
+		sedan.wear.blow(sedan.global_position + sedan.global_basis.x * -0.9 + Vector3(0, 0.6, 0), sedan.global_basis.x, 10.0)
+		sedan.burst_tyre(0)
+		await _wait(40)
+		await _shot("vehicle_wrecked", here + Vector3(-3.6, 1.7, -4.8), here + Vector3(0, 0.5, 0), 45)
+	if sedan:
+		sedan.free()
+	slab.free()
+
+
+func _row(ids: Array, middle: Vector3, apart: float) -> Array:
+	var out := []
+	for i in ids.size():
+		if not Content.vehicles.has(ids[i]):
+			out.append(null)  # (not on main yet)
+			continue
+		var def: Dictionary = Content.vehicles[ids[i]]
+		var paints: Array = def.get("paints", [""])
+		var model := Content.build_model(def.get("model", {}), String(paints[i % paints.size()]))
+		_main.add_child(model)
+		model.global_position = middle + Vector3((i - (ids.size() - 1) * 0.5) * apart, 0, 0)
+		model.rotation.y = deg_to_rad(-22)
+		if model.has_method("sit") and i % 2 == 1:
+			model.sit(0, {"shirt": ["red", "white", "teal_dark"][i % 3], "pants": "denim", "skin": "skin_tan"}, 1.0)
+		out.append(model)
+	return out
+
+
+func _standing(id: String, at: Vector3) -> Node3D:
+	if not Content.vehicles.has(id):
+		return null
+	var car: Node3D = _main.spawn_vehicle(id, at, deg_to_rad(-20), "")
+	car.set_physics_process(false)
+	return car
+
+
+## Somebody in the saddle, leaning as it leans.
+func _seat(bike: Node3D) -> void:
+	var rider := bike.get_node_or_null("Rider") as Node3D
+	if rider == null:
+		rider = Humanoid.new()
+		rider.name = "Rider"
+		rider.configure("brick", "dark", "skin_medium")
+		bike.add_child(rider)
+		rider.set_pose("ride")
+	rider.global_transform = bike.saddle()
 
 
 ## Every pose a body has, from the side and from the front, eight to a picture.

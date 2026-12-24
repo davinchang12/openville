@@ -64,6 +64,7 @@ var _goal := Vector3.INF
 var _leader: Node3D
 var _target: Node3D
 var _seat: Node3D
+var _place := 1
 var _line: Array[Vector3] = []
 var _footsteps: Array[Vector3] = []
 var _rethink := 0.0
@@ -137,8 +138,10 @@ func ride(car: Node3D) -> void:
 	_seat = car
 	if order != "follow":
 		order = "ride"
-	visible = bool(car.def.get("rider_visible", false))
-	_body.set_pose("ride" if visible else "stand")
+	var others := get_tree().get_nodes_in_group("npc").filter(func(one: Node) -> bool: return one != self and one.get("_seat") == car)
+	_place = others.size() + 1  # (0 is the driver's)
+	visible = bool(car.def.get("rider_visible", false)) or _place < car._model.seats.size()
+	_body.set_pose("stand" if not visible else "ride" if car._model.seats.is_empty() else "drive")
 
 
 func fight(whom: Node3D) -> void:
@@ -454,6 +457,9 @@ func _ride_along() -> void:
 	if leader_left or not _seat.is_inside_tree():
 		_leave_seat()
 		return
+	if _place < _seat._model.seats.size():
+		global_transform = _seat._model.global_transform * _seat._model.seat_at(_place, get_tree().get_first_node_in_group("world_root")._driving_side())
+		return
 	var seat := Content.vec3(_seat.def.get("seat", [0, 0, 0]))
 	global_position = _seat.global_transform * (seat + Vector3(0, 0, 0.55))
 	rotation.y = _seat.global_rotation.y
@@ -466,6 +472,7 @@ func _leave_seat() -> void:
 	var car := _seat
 	_seat = null
 	visible = true
+	rotation = Vector3(0, rotation.y, 0)
 	_body.set_pose("stand")
 	if car.is_inside_tree():
 		var side: Vector3 = car.global_position - car.global_basis.x * 1.7

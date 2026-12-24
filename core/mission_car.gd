@@ -75,6 +75,7 @@ func _heading_for() -> Vector3:
 
 
 func _drive(delta: float) -> void:
+	mind.holds = cruise <= 0.0  # (it waits where it is, and for nobody)
 	_look_at_the_way(delta)
 	_spot -= delta
 	if _spot <= 0.0:
@@ -104,6 +105,15 @@ func _now_on(lane: int) -> void:
 
 
 func _chasing() -> bool:
+	return false
+
+
+## Whatever goes on around it, its driver has somewhere to be.
+func _frighten(_where: Vector3) -> void:
+	pass
+
+
+func _hits_back() -> bool:
 	return false
 
 
