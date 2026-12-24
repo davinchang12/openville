@@ -487,13 +487,17 @@ func hide_car(car: Node3D, away: bool) -> void:
 ## What they look like, for a body, a seat (core/model.gd `sit`) or a stand-in.
 func look_of(id: String) -> Dictionary:
 	var how: Dictionary = (Content.people.get(id, {}).get("look", {}) as Dictionary).duplicate()
-	var clothes := _system("clothes")
+	how["build"] = defs().get(id, {}).get("build", {})
+	how["dress"] = _dress_of(id).merged({"motifs": _system("clothes")._sheet})
+	return how
+
+
+## What they have on, in the terms of core/humanoid.gd.
+func _dress_of(id: String) -> Dictionary:
 	var kept: Dictionary = others.get(id, {}).get("systems", {}).get("clothes", {})
 	var start: Dictionary = defs().get(id, {}).get("wears", Clothes.START)
 	var ink := {"left_arm": 0, "right_arm": 0, "back": 0, "neck": 0}
-	how["build"] = defs().get(id, {}).get("build", {})
-	how["dress"] = Clothes.look(kept.get("worn", start), kept.get("hair", defs().get(id, {}).get("hair", Clothes.HAIR)), ink.merged(kept.get("ink", {}), true)).merged({"motifs": clothes._sheet})
-	return how
+	return Clothes.look(kept.get("worn", start), kept.get("hair", defs().get(id, {}).get("hair", Clothes.HAIR)), ink.merged(kept.get("ink", {}), true))
 
 
 ## Somebody you are not, as a person of the street. (Before it is added to the tree they are
@@ -1092,7 +1096,7 @@ func begin(kept: Dictionary) -> void:
 			others[id] = beginning(id).merged(state if state != null else {}, true)
 	_be(GameState.who)
 	for id: String in others:
-		Humanoid.make_ready(look_of(id))
+		Humanoid.make_ready(defs()[id].get("build", {}), _dress_of(id))
 	changed.emit()
 
 
