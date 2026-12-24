@@ -136,6 +136,12 @@ static func _parasol(kit: RefCounted, at: Transform3D, color: Color) -> void:
 			sheet.triangle(Vector3(0, 0.55, 0), a, b, (a + b).normalized() * 0.4 + Vector3.UP, tint)
 			sheet.triangle(Vector3(0, 0.5, 0), a, b, Vector3.DOWN, tint.darkened(0.35))
 		return sheet.shape()), at * _on(Vector3(0, 2.0, 0)), Color.WHITE)
+	# The sand in its shade.
+	kit.put(CityShapes.keep(["sand in the shade"], func() -> Array:
+		var sheet := CityShapes.Sheet.new()
+		for k in 10:
+			sheet.triangle(Vector3.ZERO, Vector3(cos(TAU * k / 10.0) * 1.7, 0, sin(TAU * k / 10.0) * 1.3), Vector3(cos(TAU * (k + 1) / 10.0) * 1.7, 0, sin(TAU * (k + 1) / 10.0) * 1.3), Vector3.UP, Color("c2aa82"))
+		return sheet.shape()), at * _on(Vector3(0.2, 0.06, 0.1)), Color.WHITE, "paint", FINE)
 
 
 ## A way in from the middle of each side.
