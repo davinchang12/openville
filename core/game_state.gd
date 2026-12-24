@@ -144,7 +144,8 @@ func carrying_tag(tag: String) -> bool:
 
 ## Damage to the player; reaching zero ends with being wasted.
 func hurt(amount: float) -> void:
-	if health <= 0.0:
+	var you := get_tree().get_first_node_in_group("player")
+	if health <= 0.0 or (you and you.get("away")):
 		return
 	health = maxf(0.0, health - amount)
 	health_changed.emit(-amount)

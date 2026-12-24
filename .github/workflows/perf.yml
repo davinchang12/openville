@@ -1,11 +1,15 @@
 name: Pace
 
-# How smoothly the browser build runs: tests/pace.gd's route, played in Chromium and, for
-# which functions take the time, with the script debugger on.
+# How smoothly the browser build runs: tests/pace.gd's route, played in Chromium. A pull
+# request may not make it clearly slower, as a laptop or as a phone: what is over the LIMITS of
+# tests/web_pace.py is held against main, on the same machine. A branch perf/... is also played on a faster screen, and told which functions take
+# the time.
 
 on:
   push:
     branches: ["perf/**"]
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
   contents: read
@@ -17,10 +21,12 @@ concurrency:
 env:
   GODOT_VERSION: 4.7.2-stable
   TEMPLATES_DIR: 4.7.2.stable
+  BASE: ${{ github.base_ref || 'main' }}
 
 jobs:
   browser:
     name: Play it in a browser
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -60,16 +66,41 @@ jobs:
           pip install -q --only-binary :all: --require-hashes -r tests/web_requirements.txt
           playwright install --with-deps chromium > /dev/null
           lscpu | grep "Model name"
-      - name: As a laptop, hollow
-        run: python tests/web_pace.py build/pace pace --hollow | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: As a laptop, hollow, and which functions take the time
+      # (What is over the limits is played again, and main after it. Machines differ too much
+      # for a limit alone.)
+      - name: How to play main
+        run: |
+          cat > main.sh <<'EOF'
+          set -e
+          [ ! -f build/main/index.pck ] || exit 0
+          git fetch -q --depth=1 origin "$BASE"
+          git worktree add -q --detach ../main FETCH_HEAD
+          cp tests/pace.gd tests/pace.tscn ../main/tests/
+          sed -i 's#^run/main_scene=.*#run/main_scene="res://tests/pace.tscn"#' ../main/project.godot
+          sed -i 's#tests/\*, ##; s#^progressive_web_app/enabled=true#progressive_web_app/enabled=false#' ../main/export_presets.cfg
+          mkdir -p build/main
+          ~/godot-cache/godot --headless --path ../main --import > /dev/null
+          ~/godot-cache/godot --headless --path ../main --export-release "Web" "$PWD/build/main/index.html" > /dev/null
+          test -f build/main/index.pck
+          EOF
+      - name: As a laptop
+        run: |
+          set -o pipefail
+          play() { python tests/web_pace.py build/pace "$1" --hollow --check "${@:2}" | tee -a "$GITHUB_STEP_SUMMARY"; }
+          play pace || { bash main.sh || true; play pace/again --than=build/main; }
+      - name: As a phone
         if: always()
+        env:
+          SHARE: ${{ github.event_name == 'push' && '1' || '0.5' }}
+        run: |
+          set -o pipefail
+          play() { python tests/web_pace.py build/pace "$1" --hollow --slow=4 --quality=phone --size=422x195 --share=$SHARE --check "${@:2}" | tee -a "$GITHUB_STEP_SUMMARY"; }
+          play pace || { bash main.sh || true; play pace/again --than=build/main; }
+      - name: As a laptop, and which functions take the time
+        if: always() && github.event_name == 'push'
         run: python tests/web_pace.py build/pace pace --hollow --profile | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: As a phone, hollow
-        if: always()
-        run: python tests/web_pace.py build/pace pace --hollow --slow=4 --quality=phone --size=422x195 | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: As a laptop, hollow, on a faster screen
-        if: always()
+      - name: As a laptop, on a faster screen
+        if: always() && github.event_name == 'push'
         run: python tests/web_pace.py build/pace pace --hollow --screen=90 | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
@@ -79,6 +110,7 @@ jobs:
 
   functions:
     name: Which functions take the time
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -96,7 +128,7 @@ jobs:
             res://tests/pace.tscn -- --quality=browser 2>&1 | python3 tests/pace_profile.py | tee pace/functions.txt
       - name: Its own checks
         if: always()
-        run: ./godot --headless --path . res://tests/parts.tscn -- --part=ready,quality,vehicles,cars,front
+        run: ./godot --headless --path . res://tests/parts.tscn -- --part=ready,quality,vehicles,cars,front,ground,shade
       - uses: actions/upload-artifact@v4
         if: always()
         with:

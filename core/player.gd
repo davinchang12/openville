@@ -98,6 +98,9 @@ var crouching := false:
 ## Moved by one of `movers` in the last step, and the hands are busy with it. (Not in cover:
 ## that one says it `leaves_hands_free`.)
 var busy := false
+## Being put down somewhere while the screen is dark (core/menu.gd): what you press and what
+## happens there does not reach you, and you stay where you were put.
+var away := false
 var _mover: Node  # and which of them it was
 ## Under water (core/diving.gd).
 var diving := false:
@@ -159,6 +162,8 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if away:
+		return
 	_tick_fists(delta)
 	if _thrown_off:
 		_solid_again()
@@ -625,7 +630,7 @@ func set_facing(angle: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if thrown or busy:
+	if thrown or busy or away:
 		return
 	if event is InputEventMouseButton and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		return  # (that click is how the game gets the mouse)
@@ -818,7 +823,7 @@ var _thrown_off: PhysicsBody3D
 ## Run into by something moving at `velocity` relative to you (see core/injury.gd).
 ## Too slow to hurt, it is a push and you keep your feet.
 func struck(velocity: Vector3, _by: Node) -> void:
-	if thrown or vehicle:
+	if thrown or vehicle or away:
 		return  # (nothing more lands on someone in the air or on the ground; in a
 		        # vehicle it is the vehicle that is hit)
 	var harm := Injury.hit(Vector3(velocity.x, 0.0, velocity.z).length())

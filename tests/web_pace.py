@@ -2,7 +2,7 @@
 """How smoothly the browser build runs: plays the route of tests/pace.gd in Chromium and
 says, for each stretch, how long the frames took and what in them took it.
 
-    python tests/web_pace.py build/pace out [--hollow] [--slow=4] [--quality=browser] [--size=480x270] [--screen=90] [--profile]
+    python tests/web_pace.py build/pace out [--hollow] [--slow=4] [--quality=browser] [--size=480x270] [--screen=90] [--profile] [--share=0.5] [--check [--than=build/main]]
 
 The build is one with tests/pace.tscn as its main scene (.github/workflows/perf.yml).
 
@@ -14,7 +14,9 @@ player's device, faster or slower; how long its graphics card takes nobody can t
 Without it the pictures are real and the times are not. --slow slows the page's thread down,
 as Chrome's own tools do for a phone. --screen has it think the screen shows that many
 pictures a second (Chrome's own here shows 60). --profile has Chrome say which functions the time
-goes to, which itself takes time. Every time is in milliseconds.
+goes to, which itself takes time. --share plays only that much of each stretch. --check fails
+when the game takes more than LIMITS; with --than, only if it is also clearly slower than that
+other build, played after it. Every time is in milliseconds.
 """
 import functools
 import http.server
@@ -26,6 +28,32 @@ import threading
 
 from playwright.sync_api import sync_playwright
 
+# From where on it is looked into, hollow, as a laptop and as a phone (four times slowed down).
+# Times go by the yardstick, the same piece of script timed on the machine before and after
+# each stretch. That does not even all of it out: the same game takes up to twice as many on
+# one kind of processor as on another. So what is over these only counts if it is also
+# SLOWER than main, played on the same machine (--than). (December 2026: a laptop 0.27 to
+# 0.42 and 0.4 to 0.74, a phone 0.3 to 0.9 and 0.4 to 1.4.)
+SLOWER = 1.25  # times
+MORE = 3  # hitches, or shaders
+LIMITS = {
+    "browser": {
+        "steps, physics and scripts": 0.55,  # yardsticks, the median of a stretch
+        "work": 0.95,  # the same, with all that drawing takes
+        "hitch": 50,  # ms; and so many yardsticks:
+        "hitch in yardsticks": 4.5,
+        "hitches": 4,  # in the whole route
+        "shaders": 12,  # made while playing, in the whole route (core/shader_warmth.gd)
+    },
+    "phone": {
+        "steps, physics and scripts": 0.65,
+        "work": 1.0,
+        "hitch": 120,
+        "hitch in yardsticks": 3.0,
+        "hitches": 6,
+        "shaders": 12,
+    },
+}
 PARTS = ["steps", "physics", "scripts", "rest", "draw"]
 # Every turn of the page's own loop: when, and how long it kept the thread.
 WATCH = """(() => {
@@ -35,6 +63,20 @@ WATCH = """(() => {
     window.mark = () => {
         marks.push({ at: performance.now(), calls: Object.assign({}, calls), pace: [openville.refresh(), openville.apart, openville.step] });
         return performance.now();
+    };
+    // Every sound that begins or comes round again, and whether there is anything in it
+    // (web/shell.html has a hand in that).
+    window.sounds = { begun: 0, silent: 0 };
+    const start = AudioBufferSourceNode.prototype.start, heard = new WeakMap();
+    AudioBufferSourceNode.prototype.start = function (...when) {
+        if (!heard.has(this.buffer)) {
+            const all = new Float32Array(this.buffer.length);
+            this.buffer.copyFromChannel(all, 0);
+            heard.set(this.buffer, all.some((one) => one !== 0));
+        }
+        sounds.begun += 1;
+        sounds.silent += heard.get(this.buffer) ? 0 : 1;
+        return start.apply(this, when);
     };
 })();"""
 # A screen with turns of its own.
@@ -136,7 +178,7 @@ def share(values: list, part: float) -> float:
     return sorted(values)[min(int(len(values) * part), len(values) - 1)] if values else 0.0
 
 
-def measure(build: str, out: pathlib.Path, name: str, slow: float, quality: str, size: tuple, hollow: bool, profiled: bool, screen: float) -> dict:
+def measure(build: str, out: pathlib.Path, name: str, slow: float, quality: str, size: tuple, hollow: bool, profiled: bool, screen: float, part: float) -> dict:
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Isolated, directory=build))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     said, stretches = [], []
@@ -159,7 +201,7 @@ def measure(build: str, out: pathlib.Path, name: str, slow: float, quality: str,
         page.set_default_timeout(300_000)
         page.on("console", heard)
         page.on("pageerror", lambda error: done.is_set() or said.append(f"PAGE ERROR {error}"))
-        page.add_init_script((SCREEN if screen else "") + WATCH.replace("SCREEN", f"{screen:g}") + (HOLLOW if hollow else ""))
+        page.add_init_script(f"window.share = {part:g};" + (SCREEN if screen else "") + WATCH.replace("SCREEN", f"{screen:g}") + (HOLLOW if hollow else ""))
         tools = page.context.new_cdp_session(page)
         tools.send("Performance.enable")
         if slow > 1:
@@ -179,11 +221,17 @@ def measure(build: str, out: pathlib.Path, name: str, slow: float, quality: str,
             if waited % 60 == 0 and not hollow:
                 page.screenshot(path=str(out / f"{name}_{waited}s.png"), timeout=60_000)
         functions = _functions(tools.send("Profiler.stop")["profile"], begun, page.evaluate("[turns, marks]")) if profiled else []
-        turns, marks, programs = page.evaluate("[turns, marks, window.programs || []]")
+        turns, marks, programs, sounds = page.evaluate("[turns, marks, window.programs || [], sounds]")
         browser.close()
     server.shutdown()
     errors = [line for line in said if "SCRIPT ERROR" in line or "PAGE ERROR" in line or "Parse Error" in line]
-    return {"stretches": stretches, "turns": turns, "marks": marks, "programs": programs, "functions": functions, "busy": busy, "errors": errors, "said": said, "done": done.is_set()}
+    return {"stretches": stretches, "turns": turns, "marks": marks, "programs": programs, "sounds": sounds, "functions": functions, "busy": busy, "errors": errors, "said": said, "done": done.is_set()}
+
+
+def turns_of(got: dict, stretch: dict) -> list:
+    """The page's turns within a stretch. (The one it ends in also has the yardstick in it.)"""
+    begin, end = stretch["page"]
+    return [(at, took) for at, took in got["turns"] if begin <= at and at + took <= end and took > 0.5]
 
 
 def report(got: dict) -> list:
@@ -194,7 +242,7 @@ def report(got: dict) -> list:
         if not frames:
             continue
         begin, end = one["page"]
-        turns = [took for at, took in got["turns"] if begin <= at <= end and took > 0.5]
+        turns = [took for _, took in turns_of(got, one)]
         parts = [statistics.median(frame[2 + k] for frame in frames) / 1000 for k in range(len(PARTS))]
         within = [one for one in got["busy"] if begin <= one[0] <= end]
         busy = 100 * (within[-1][1] - within[0][1]) / (within[-1][0] - within[0][0]) if len(within) > 1 else 0
@@ -203,6 +251,7 @@ def report(got: dict) -> list:
                      + " | ".join(f"{part:.1f}" for part in parts)
                      + f" | {share(between, 0.5):.0f} | {share(between, 0.95):.0f} | {sum(t > 50 for t in turns)} | {busy:.0f} % | {one['yardstick']:.1f} |")
     lines.append("")
+    lines.append(f"- sounds begun, or come round again: {got['sounds']['begun']}, {got['sounds']['silent']} of them with nothing in them")
     if got["programs"] and got["marks"]:
         early = [program["took"] for program in got["programs"] if program["at"] < got["marks"][0]["at"]]
         lines.append(f"- before the first stretch (loading, the title): {len(early)} shaders made, {sum(early):.0f} ms")
@@ -225,6 +274,39 @@ def report(got: dict) -> list:
     return lines
 
 
+def figures(got: dict, limits: dict) -> tuple:
+    """What a stretch takes (by its name and what of it, in yardsticks), the hitches, and the
+    shaders made while playing."""
+    times, hitches, shaders = {}, [], []
+    for index, one in enumerate(got["stretches"]):
+        yard = one["yardstick"]
+        turns = turns_of(got, one)
+        if not one["frames"]:
+            continue
+        times[one["stretch"], "steps, physics and scripts"] = statistics.median(sum(frame[2:5]) / 1000 for frame in one["frames"]) / yard
+        times[one["stretch"], "work"] = share([took for _, took in turns], 0.5) / yard
+        hitches += [f"{took:.0f} ms, {(at - one['page'][0]) / 1000:.0f} s into {one['stretch']}" for at, took in turns if took > max(limits["hitch"], limits["hitch in yardsticks"] * yard)]
+        first, then = got["marks"][index * 2:index * 2 + 2]
+        shaders += [f"{' '.join(program['uniforms'][:3])} ({one['stretch']})" for program in got["programs"] if first["at"] <= program["at"] <= then["at"]]
+    return times, hitches, shaders
+
+
+def too_slow(got: dict, limits: dict, than: dict = None) -> list:
+    """What is over the limits, in words. With another game to hold it against, only what is
+    worse than there."""
+    out = []
+    times, hitches, shaders = figures(got, limits)
+    others, other_hitches, other_shaders = figures(than, limits) if than else ({}, [], [])
+    for (stretch, what), took in times.items():
+        other = others.get((stretch, what), 0.0)
+        if took > limits[what] and took > other * SLOWER:
+            out.append(f"{stretch}: {what} take {took:.2f} yardsticks a frame (from {limits[what]} on it is looked into)" + (f"; on main {other:.2f}, on this machine" if other else ""))
+    for what, ours, theirs in (("hitches", hitches, other_hitches), ("shaders", shaders, other_shaders)):
+        if len(ours) > limits[what] and (not than or len(ours) > len(theirs) + MORE):
+            out.append(f"{len(ours)} {what}" + (f", on main {len(theirs)}" if than else "") + (" (each a stumble on a real graphics card: has core/shader_warmth.gd got them all?)" if what == "shaders" else "") + f": {'; '.join(ours)}")
+    return out
+
+
 def main() -> int:
     options = dict((arg[2:] + "=").split("=")[:2] for arg in sys.argv[3:])
     out = pathlib.Path(sys.argv[2])
@@ -232,7 +314,8 @@ def main() -> int:
     slow, quality, hollow = float(options.get("slow", 1)), options.get("quality", "browser"), "hollow" in options
     screen = float(options.get("screen", 0))
     name = f"{quality}_{slow:g}" + ("_hollow" if hollow else "") + ("_profiled" if "profile" in options else "") + (f"_on_{screen:g}" if screen else "")
-    got = measure(sys.argv[1], out, name, slow, quality, tuple(int(n) for n in options.get("size", "480x270").split("x")), hollow, "profile" in options, screen)
+    play = functools.partial(measure, out=out, name=name, slow=slow, quality=quality, size=tuple(int(n) for n in options.get("size", "480x270").split("x")), hollow=hollow, profiled="profile" in options, screen=screen, part=float(options.get("share", 1)))
+    got = play(sys.argv[1])
     (out / f"{name}.json").write_text(json.dumps(got))
     table = [f"### {quality}" + (f", {slow:g} times slowed down" if slow > 1 else "") + (", hollow" if hollow else "") + (f", on a screen of {screen:g} a second" if screen else ""), ""] + report(got)
     table += got["functions"]
@@ -242,7 +325,24 @@ def main() -> int:
         print("\n".join(got["said"][-60:]))
         print("it did not play to the end" if not got["done"] else f"it raised errors: {got['errors'][:5]}")
         return 1
-    return 0
+    if got["sounds"]["silent"] or not got["sounds"]["begun"]:
+        print(f"{got['sounds']['begun']} sounds were begun, {got['sounds']['silent']} of them with nothing in them: see createBuffer in web/shell.html")
+        return 1
+    slow_now = too_slow(got, LIMITS[quality]) if "check" in options else []
+    if slow_now and "than" in options:
+        than = play(options["than"]) if pathlib.Path(options["than"], "index.pck").exists() else {"done": False, "said": ["(it was not built)"]}
+        if than["done"]:
+            (out / f"{name}_main.json").write_text(json.dumps(than))
+            print("\n" + "\n".join(["#### main, on the same machine", ""] + report(than)))
+            slow_now = too_slow(got, LIMITS[quality], than)
+        else:
+            # (It may be too old for this route. That is not the fault of who changes it now.)
+            print("\n::warning::Over the limits, but main cannot be played, so there is nothing to hold it against: "
+                  + "; ".join(slow_now) + "\n" + "\n".join(than["said"][-20:]))
+            slow_now = []
+    if slow_now:
+        print(("\nToo slow:" if "than" in options else "\nTo be looked into:") + "\n- " + "\n- ".join(slow_now))
+    return 1 if slow_now else 0
 
 
 if __name__ == "__main__":

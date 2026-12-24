@@ -1,7 +1,7 @@
 extends RefCounted
 ## One tile of the ground being worked out: its points, which of its cells can be seen, the
 ## faces you stand on, and where plants grow. It touches no node, so a worker thread can do
-## it whole; where there are no threads (the browser) the game does a few rows a frame.
+## it whole; where there are no threads (the browser) the game does a few pieces a frame.
 ## See advance().
 
 const GroundShade := preload("res://core/ground_shade.gd")
@@ -15,6 +15,9 @@ const PLANT_SQUARES := 2
 ## How far the shade under a plant reaches from its trunk (m), and how far off it is seen.
 const PLANT_SHADES := {"palm": 1.9, "tree": 3.3, "mangrove": 3.2}
 const SHADES_FAR := 200.0
+
+## Into how many pieces a row goes where every point of it takes long.
+const PIECES := 4
 
 enum { HEIGHTS, POINTS, CELLS, PLANTS, DONE }
 
@@ -69,8 +72,8 @@ func advance(until := 0) -> bool:
 	while _stage != DONE:
 		match _stage:
 			HEIGHTS:
-				_row_of_heights(_row)
-				if _next_row(_cells + 3) and _highest < _gen.sea_level - UNSEEN_DEPTH and not _solid:
+				_heights_of(_row / PIECES, _row % PIECES)
+				if _next_row((_cells + 3) * PIECES) and _highest < _gen.sea_level - UNSEEN_DEPTH and not _solid:
 					_stage = DONE  # all of it under the sea
 			POINTS:
 				_row_of_points(_row)
@@ -83,8 +86,8 @@ func advance(until := 0) -> bool:
 					if not _solid:
 						_stage = DONE
 			PLANTS:
-				_row_of_plants(_row)
-				_next_row(int(_size / PLANT_SPACING))
+				_plants_of(_row / PIECES, _row % PIECES)
+				_next_row(int(_size / PLANT_SPACING) * PIECES)
 		if until > 0 and Time.get_ticks_usec() >= until:
 			break
 	return _stage == DONE
@@ -99,10 +102,10 @@ func _next_row(rows: int) -> bool:
 	return true
 
 
-func _row_of_heights(j: int) -> void:
+func _heights_of(j: int, piece: int) -> void:
 	var n := _cells + 3
 	var z := key.y * _size + (j - 1) * _step
-	for i in n:
+	for i in range(n * piece / PIECES, n * (piece + 1) / PIECES):
 		var h: float = _gen.height(key.x * _size + (i - 1) * _step, z)
 		_heights[j * n + i] = h
 		_highest = maxf(_highest, h)
@@ -196,13 +199,16 @@ func _close_up() -> void:
 
 
 ## Where plants stand never changes: the dice are the tile's own, thrown in the same order.
-func _row_of_plants(j: int) -> void:
-	if j == 0:
+func _plants_of(j: int, piece: int) -> void:
+	if j == 0 and piece == 0:
 		_rng.seed = hash(key)
-	for i in int(_size / PLANT_SPACING):
+	var n := int(_size / PLANT_SPACING)
+	for i in range(n * piece / PIECES, n * (piece + 1) / PIECES):
 		var x := key.x * _size + (i + _rng.randf()) * PLANT_SPACING
 		var z := key.y * _size + (j + _rng.randf()) * PLANT_SPACING
 		var h: float = _gen.height(x, z)
+		if _gen.vegetation(x, z, h, 0.0) == "":
+			continue  # (nor on a slope, and that takes two more heights to know)
 		var rise_x: float = (_gen.height(x + 2.0, z) - h) * 0.5
 		var rise_z: float = (_gen.height(x, z + 2.0) - h) * 0.5
 		var slope := absf(rise_x) + absf(rise_z)

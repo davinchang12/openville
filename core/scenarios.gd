@@ -207,14 +207,15 @@ static func idle(person: Node3D) -> bool:
 
 
 ## Something for this person to do near where they are, if there is anything. Where nobody
-## can see them (or they are only now put there: `at_once`) they are at it already.
-func settle(person: Node3D, at_once := false) -> bool:
+## can see them (or they are only now put there: `at_once`) they are at it already, on any
+## side of their block (or only on the one they are on: `here`).
+func settle(person: Node3D, at_once := false, here := false) -> bool:
 	_look_at_the_clock()
 	at_once = at_once or _starting or not person.visible
 	var side: int = wrapi(person._index - 1, 0, 4) if person.direction == 1 else person._index
 	var by_place := {}
 	for spot: Dictionary in spots(person):
-		if spot["side"] != side and not at_once:
+		if spot["side"] != side and (here or not at_once):
 			continue
 		if _whose(spot["key"]) != null or (not at_once and _flat(spot["at"], person.position) > REACH):
 			continue
