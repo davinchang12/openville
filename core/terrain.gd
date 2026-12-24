@@ -39,6 +39,8 @@ const PLANTS_FAR := 430.0
 
 ## Where there are no threads: how long a frame may work on a tile.
 const SLICE_USEC := 4000
+## The faces you stand on are handed over this many points at a time (eight rows of cells).
+const FACES_AT_ONCE := 8 * NEAR_CELLS * 6
 
 ## The ground laid at once is in patches of this size, as much of it as is within REACH of
 ## whoever the terrain follows now and within REACH of where they will be in LEAD seconds.
@@ -58,6 +60,7 @@ var _regions: Dictionary = {}  # Vector2i (in regions) -> MeshInstance3D
 var _near: Dictionary = {}   # Vector2i -> Node3D
 var _patches: Dictionary = {}  # Vector2i (in patches) -> StaticBody3D
 var _queue: Array[Vector2i] = []
+var _left: Array[Callable] = []  # what is left to do of putting a tile in the world
 var _player_tile := Vector2i(999999, 999999)
 var _tile: Tile  # the one being worked out
 var _task_id := -1
@@ -120,7 +123,7 @@ func tile_of(pos: Vector3) -> Vector2i:
 ## Builds the detailed tiles around a position right away (used at start and after loading).
 func build_near_now(pos: Vector3) -> void:
 	_update_wanted(pos)
-	while _tile or not _queue.is_empty():
+	while _tile or not _queue.is_empty() or not _left.is_empty():
 		_work(0)
 		if _task_id != -1:
 			WorkerThreadPool.wait_for_task_completion(_task_id)
@@ -158,6 +161,9 @@ func _subject() -> Node3D:
 ## The next piece of work: hands the tile whose turn it is to a worker thread, or gets on
 ## with it until the time given (0: until it is done).
 func _work(until: int) -> void:
+	if not _left.is_empty():
+		(_left.pop_front() as Callable).call()
+		return
 	if _task_id != -1:
 		if WorkerThreadPool.is_task_completed(_task_id):
 			WorkerThreadPool.wait_for_task_completion(_task_id)
@@ -186,10 +192,32 @@ func _exit_tree() -> void:
 
 
 func _finish_tile() -> void:
+	# Putting it in the world takes longer than a picture has, so that goes a piece a frame
+	# too: the faces you stand on first, then the ground you see, then what grows on it.
+	var shapes: Array[Shape3D] = []
+	for from in range(0, _tile.faces.size(), FACES_AT_ONCE):
+		_left.append(_shape.bind(_tile.faces, from, shapes))
+	_left.append(_install.bind(_tile, shapes))
+	for kind: String in _tile.plants:
+		_left.append(_plant.bind(_tile, kind))
+
+
+static func _shape(faces: PackedVector3Array, from: int, into: Array[Shape3D]) -> void:
+	var concave := ConcavePolygonShape3D.new()
+	concave.set_faces(faces.slice(from, from + FACES_AT_ONCE))
+	into.append(concave)
+
+
+func _install(tile: Tile, shapes: Array[Shape3D]) -> void:
 	# The player may have moved on while the tile was being computed.
-	if _is_wanted(_tile.key) and not _near.has(_tile.key):
-		_install_near(_tile)
+	if _is_wanted(tile.key) and not _near.has(tile.key):
+		_install_near(tile, shapes)
 	_tile = null
+
+
+func _plant(tile: Tile, kind: String) -> void:
+	if _near.has(tile.key):
+		_add_plants(_near[tile.key], {kind: tile.plants[kind]})
 
 
 func _is_wanted(key: Vector2i) -> bool:
@@ -222,13 +250,12 @@ func _update_wanted(pos: Vector3) -> void:
 	_queue.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return (a - t).length_squared() < (b - t).length_squared())
 
 
-func _install_near(tile: Tile) -> void:
+func _install_near(tile: Tile, shapes: Array[Shape3D]) -> void:
 	var node := Node3D.new()
 	node.name = "Near_%d_%d" % [tile.key.x, tile.key.y]
 	if not tile.indices[0].is_empty():  # (or all of it is under the sea or the city's floor)
 		node.add_child(_make_mesh([tile], {}))
-	node.add_child(_ground(tile.faces))
-	_add_plants(node, tile.plants)
+	node.add_child(_ground(shapes))
 	for square in tile.shades:
 		if not square.is_empty():
 			var shade := GroundShade.batch(square)
@@ -242,13 +269,12 @@ func _install_near(tile: Tile) -> void:
 			_take_up_patch(key)
 
 
-static func _ground(faces: PackedVector3Array) -> StaticBody3D:
+static func _ground(shapes: Array[Shape3D]) -> StaticBody3D:
 	var body := StaticBody3D.new()
-	var shape := CollisionShape3D.new()
-	var concave := ConcavePolygonShape3D.new()
-	concave.set_faces(faces)
-	shape.shape = concave
-	body.add_child(shape)
+	for one in shapes:
+		var shape := CollisionShape3D.new()
+		shape.shape = one
+		body.add_child(shape)
 	return body
 
 
@@ -330,7 +356,9 @@ func _lay_patch(key: Vector2i) -> void:
 			var a := j * (cells + 1) + i
 			var c := a + cells + 1
 			faces.append_array([points[a], points[a + 1], points[c], points[a + 1], points[c + 1], points[c]])
-	var body := _ground(faces)
+	var shapes: Array[Shape3D] = []
+	_shape(faces, 0, shapes)
+	var body := _ground(shapes)
 	add_child(body)
 	_patches[key] = body
 

@@ -37,31 +37,38 @@ static func finish_of(entry: Dictionary, role := "") -> Array:
 
 
 ## Any part but a wheel, where the part puts it (and mirrored, if it says so). far: for
-## the stand-in of a model this long (m), 0 for the model itself.
+## the stand-in of a model this long (m), 0 for the model itself. (core/recipe.gd takes the
+## same three steps one by one.)
 static func of_part(part: Dictionary, far_length := 0.0) -> Array:
-	var far := far_length > 0.0
+	var faces := bare(part, far_length > 0.0)
+	for mark: Dictionary in marks_of(part):
+		faces = paint(faces, mark, far_length > 0.0)
+	return place(part, faces, far_length)
+
+
+## The part's shape about its own middle, before anything is painted on it.
+static func bare(part: Dictionary, far: bool) -> Array:
 	var type := String(part.get("type", "box"))
 	var size: Vector3 = Content.vec3(part.get("size", [1, 1, 1]))
-	var faces: Array
-	match type:
-		"loft":
-			faces = _loft(part, far)
-		"rounded":
-			if far:
-				faces = _plain(part, size)
-			else:
-				faces = _triangles(Shapes.rounded_box(size, float(part.get("radius", 0.05))), Vector3.ONE, finish_of(part))
-		_ when far:
-			faces = _plain(part, size)
-		_:
-			faces = _triangles(MeshBatcher.unit_arrays(type), unit_scale(type, size), finish_of(part))
-	if far and finish_of(part)[1] != "light":
-		var box := AABB(faces[0][0][0], Vector3.ZERO)
-		for face in faces:
-			for p: Vector3 in face[0]:
-				box = box.expand(p)
-		if box.size.length() < minf(FAR_PART * far_length, FAR_PART_MOST):
-			return []
+	if type == "loft":
+		return _loft(part, far)
+	if far:
+		return _plain(part, size)
+	if type == "rounded":
+		return _triangles(Shapes.rounded_box(size, float(part.get("radius", 0.05))), Vector3.ONE, finish_of(part))
+	return _triangles(MeshBatcher.unit_arrays(type), unit_scale(type, size), finish_of(part))
+
+
+## What is painted on a part. (Only skins can be painted on.)
+static func marks_of(part: Dictionary) -> Array:
+	return part.get("marks", []) if part.get("type", "box") == "loft" else []
+
+
+## Faces of `bare` where the part puts them; none of them if they are too small for the
+## stand-in of a model `far_length` long.
+static func place(part: Dictionary, faces: Array, far_length := 0.0) -> Array:
+	if far_length > 0.0 and finish_of(part)[1] != "light" and box_round(faces).size.length() < minf(FAR_PART * far_length, FAR_PART_MOST):
+		return []
 	var at := placement(part)
 	var out := []
 	for face in faces:
@@ -71,6 +78,14 @@ static func of_part(part: Dictionary, far_length := 0.0) -> Array:
 		if part.get("mirror", false):
 			out.append([_mirrored(points), _mirrored(normals), face[2]])
 	return out
+
+
+static func box_round(faces: Array) -> AABB:
+	var box := AABB(faces[0][0][0], Vector3.ZERO)
+	for face in faces:
+		for p: Vector3 in face[0]:
+			box = box.expand(p)
+	return box
 
 
 ## From afar anything that is not a skin is a box.
@@ -120,8 +135,6 @@ static func _loft(part: Dictionary, far: bool) -> Array:
 		elif (far or part.get("open", false)) and Shapes.outward(points[f]).normalized().y < (-0.9 if far else -0.5):
 			continue
 		out.append([points[f], normals[f], own])
-	for mark in part.get("marks", []):
-		out = _paint(out, mark, far)
 	return out
 
 
@@ -233,7 +246,7 @@ static func _lift(ring: PackedVector3Array, height: float) -> PackedVector3Array
 
 ## Paints a mark (a window, a lamp, a door's edge) on the faces that look its way: they
 ## are cut along its outline, and what is inside takes its finish.
-static func _paint(faces: Array, mark: Dictionary, far: bool) -> Array:
+static func paint(faces: Array, mark: Dictionary, far: bool) -> Array:
 	var seen: Array = SEEN_FROM[String(mark.get("from", "side"))]
 	var shape := _outline(mark.get("shape", []))
 	if far and not mark.has("role") and _narrowest(shape) < FAR_MARK:
