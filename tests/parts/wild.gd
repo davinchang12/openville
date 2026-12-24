@@ -38,6 +38,7 @@ func run(t: Node) -> void:
 	await _by_the_wind()
 	await _birds()
 	await _stands_its_ground()
+	await _each_other()
 	await _dogs()
 	await _by_car()
 	await _by_picture()
@@ -250,6 +251,30 @@ func _stands_its_ground() -> void:
 	_t.check(sprang, "turn your back on it and it does not")
 	GameState.health = GameState.MAX_HEALTH
 	_wild.take_in(cat)
+
+
+## What eats and what is eaten, and what people make of one that bites.
+func _each_other() -> void:
+	await _put_you(_field)
+	var rabbit: Node3D = _herd("base.rabbit", _field + Vector3(28, 0, 0))[0]
+	var fox: Node3D = _wild.bring("base.fox", rabbit.global_position + Vector3(0, 0, 38), 1)[0]
+	fox.kept = true
+	Engine.time_scale = 4.0
+	var after: bool = await _until(func() -> bool: return fox.state == &"stalk", 60.0)
+	_t.check(after, "a fox goes after a rabbit (%s)" % fox.state)
+	var ran: bool = await _until(func() -> bool: return rabbit.state == &"flee", 70.0)
+	_t.check(ran, "that runs for it (%s)" % rabbit.state)
+	Engine.time_scale = 1.0
+	var beast: Node3D = _herd("bayport.alligator", _field + Vector3(25, 0, 0))[0]
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 8
+	var there: Vector3 = beast.global_position + Vector3(0, 0, 4.5)
+	there.y = _wild.ground(there.x, there.z)
+	var someone := Strangers.make(_main, _main.npc_root, dice, there)
+	var off: bool = await _until(func() -> bool: return someone.state == "flee", 4.0)
+	_t.check(off, "someone near an alligator that shows its teeth runs (%s, it %s)" % [someone.state, beast.state])
+	someone.free()
+	_wild.take_in(beast)
 
 
 # --- In town ---------------------------------------------------------------------------------
