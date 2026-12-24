@@ -498,7 +498,7 @@ const STAGES := {
 		[0.0, {"thigh": [[42, 4], [78, 16]], "shin": [[-8, 0], [-124, 0]], "foot": [[8, 0], [-10, 0]], "arm": [[34, 34], [-58, 26]], "fore": [[34, 0], [6, 0]], "spine": -12, "head": -20, "hips": 0.24, "tip": 44}]],
 	# Falling free, face down: spread out on the air (0), and head first with the arms back (1).
 	"skydive": [
-		[0.0, {"thigh": [[-14, 24]], "shin": [[-58, 0]], "foot": [[-40, 0]], "arm": [[24, 88]], "fore": [[74, 0]], "spine": 10, "head": 26, "hips": 0.9, "tip": -84}],
+		[0.0, {"thigh": [[-14, 24]], "shin": [[-58, 0]], "foot": [[-40, 0]], "arm": [[-14, 104]], "fore": [[26, 0]], "spine": 10, "head": 26, "hips": 0.9, "tip": -84}],
 		[1.0, {"thigh": [[-3, 4]], "shin": [[-5, 0]], "foot": [[-55, 0]], "arm": [[-16, 13]], "fore": [[5, 0]], "spine": 0, "head": 14, "hips": 0.9, "tip": -142}]],
 	# Hanging from a parachute, the hands up at its toggles (0) and those pulled down (1).
 	"canopy": [

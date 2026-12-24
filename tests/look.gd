@@ -135,7 +135,7 @@ func _air() -> void:
 	_main.day_night.set_time(9.5)
 	await _shot("air_field", on.call(-300, 95, -190), on.call(20, 0, 0), 55.0)
 	await _shot("air_club", on.call(-71, 1.8, 31), on.call(-63, 1.9, 44), 65.0)
-	await _shot("air_hangars", on.call(70, 3.0, -4), on.call(92, 4.0, 40), 65.0)
+	await _shot("air_hangars", on.call(80, 2.6, 6), on.call(98, 3.6, 42), 68.0)
 	await _shot("air_bridge", on.call(60, 16, -190), on.call(180, 16, -262), 62.0)
 	await _shot("air_jetty", on.call(-88, 4.5, -80), on.call(-112, 0.5, -88), 58.0)
 	_main.day_night.set_time(21.5)

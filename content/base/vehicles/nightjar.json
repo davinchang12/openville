@@ -94,7 +94,7 @@
 			{"type": "box", "size": [0.08, 0.08, 0.128], "color": "red", "material": "light", "offset": [-5.82, 1.4, 0.05]},
 			{"type": "box", "size": [0.08, 0.08, 0.128], "color": "green", "material": "light", "offset": [5.82, 1.4, 0.05]},
 			{"type": "box", "size": [0.06, 0.06, 0.096], "color": "headlight", "material": "light", "offset": [0, 3.28, 4.95]},
-			{"type": "box", "size": [0.1, 0.1, 0.16000000000000003], "color": "headlight", "material": "light", "offset": [0, 0.95, -3.92]}
+			{"type": "box", "size": [0.1, 0.1, 0.16000000000000003], "color": "headlight", "material": "light", "offset": [0, 1.0, -3.78]}
 		]
 	}
 }

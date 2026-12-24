@@ -497,6 +497,8 @@ func _not_through_the_ground(before: Vector3) -> void:
 	var world := get_tree().get_first_node_in_group("world_root")
 	if world == null or sunk or landed:
 		return
+	if _water() and _sea.over_ground(global_position.x, global_position.z) > 0.0:
+		return  # (the sea is there wherever it is)
 	var ground: float = world.surface_at(global_position.x, global_position.z).y
 	if global_position.y < ground:
 		global_position.y = ground

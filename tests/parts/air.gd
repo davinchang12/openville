@@ -2,6 +2,8 @@ extends RefCounted
 ## Planes, the airfield, falling and the parachute, and the flying school: as whoever holds
 ## the stick has them, by the same actions a keyboard, a pad and a touch screen send.
 
+## A flare from a few metres up carries a plane on for about this far (m).
+const FLOATS := 70.0
 const Airfield := preload("res://core/airfield.gd")
 const School := preload("res://core/flight_school.gd")
 
@@ -37,6 +39,8 @@ func run(p_t: Node) -> void:
 	await _falls()
 	await _under_the_canopy()
 	await _comes_down()
+	await _where_from()
+	await _all_in_one()
 	await _lessons()
 	await _saved()
 	await _apron()
@@ -57,6 +61,11 @@ func _stick(aside: float, back: float, lever := 0.0) -> void:
 	for one: Array in [["move_right", "move_left", aside], ["move_back", "move_forward", back], ["rise", "sink", lever]]:
 		if absf(one[2]) > 0.02:
 			Input.action_press(one[0] if one[2] > 0.0 else one[1], minf(absf(one[2]), 1.0))
+
+
+## How far back the stick is to bring a plane down softly from so many metres.
+func _flare(craft: Node3D, high: float) -> float:
+	return clampf((-0.7 - high * 0.55 - craft.velocity.y) * 0.25, -0.3, 0.8)
 
 
 ## A hand that flies a plane towards a place, and with the lever towards a speed.
@@ -157,8 +166,9 @@ func _takes_off() -> void:
 		await t.frames(20)
 		var still: float = craft.speed
 		var used: float = await _take_off(craft)
-		whole = whole and still < 0.2 and used < Airfield.RUNWAY.x * 0.6 and used > 25.0 and craft.global_position.y > start.origin.y + 14.0 and craft.health == 100.0
-		lines.append("%s %.0f m at %.0f m/s" % [id.trim_prefix("base."), used, craft.speed])
+		var up := craft.global_position.y - start.origin.y
+		whole = whole and still < 0.2 and used < Airfield.RUNWAY.x * 0.6 and used > 25.0 and up > 14.0 and craft.health == 100.0
+		lines.append("%s %.0f m, up %.0f at %.0f m/s, %.1f before, %.0f left" % [id.trim_prefix("base."), used, up, craft.speed, still, craft.health])
 		await _gone(craft)
 	t.check(whole, "each takes off well within the runway (%s)" % ", ".join(lines))
 	# With the stick left alone it does not leave the ground at walking pace.
@@ -220,11 +230,12 @@ func _stalls() -> void:
 	var craft := _aloft("base.wagtail", 34.0, 300.0)
 	var fell_at := INF
 	for step in 60 * 14:
-		_stick(0.0, 1.0, -1.0)
+		_stick(0.0, clampf(-craft.velocity.y * 0.4, 0.0, 1.0), -1.0)  # (held level, slower and slower)
 		await t.frames(1)
 		if craft.stalled():
 			fell_at = craft.speed
 			break
+	_stick(0.0, 1.0)
 	var from := craft.global_position.y
 	await t.frames(60 * 2)
 	var lost := from - craft.global_position.y
@@ -291,12 +302,12 @@ func _lands_hard() -> void:
 	var craft := _craft("base.wagtail", _up(66, 1.0, -22), field.yard.rotation.y + PI)
 	craft._launch(45.0, 0.6)
 	craft.global_position = _up(66, 5.0, -30)
-	for step in 90:
+	for step in 60 * 4:
 		_stick(0, 0)
 		await t.frames(1)
 		if craft.wrecked:
 			break
-	t.check(craft.wrecked and GameState.health < 100.0, "into a hangar's roof at speed, that is the end of it")
+	t.check(craft.wrecked and GameState.health < 100.0, "into the back of a hangar at speed, that is the end of it (%.0f left of it, %.0f of you)" % [craft.health, GameState.health])
 	await t.frames(30)
 	await _gone(craft)
 
@@ -310,8 +321,8 @@ func _engine_shot() -> void:
 	for shot in 6:
 		craft.struck_by_shot(&"body", 30.0, null, craft._model.global_transform * (left["at"] + Vector3(0, 0, 0.5)))
 	_stick(0, 0)
-	await t.frames(120)
-	t.check(left["health"] == 0.0 and left["spin"] == 0.0 and left["smoke"] != null and craft.engines[1]["health"] == 100.0, "shot in one engine, that one smokes and stops, the other runs on")
+	await t.frames(180)
+	t.check(left["health"] == 0.0 and left["spin"] == 0.0 and left["smoke"] != null and craft.engines[1]["health"] == 100.0, "shot in one engine, that one smokes and stops, the other runs on (%.0f, %.2f)" % [left["health"], left["spin"]])
 	t.check(craft._pull_at(40.0) < before * 0.6 and craft.speed > craft.stall and not craft.landed, "and on one it still flies (%.0f m/s)" % craft.speed)
 	await _gone(craft)
 
@@ -330,11 +341,11 @@ func _on_the_water() -> void:
 	craft.rotation.y = field.yard.rotation.y - PI * 0.5
 	craft._launch(30.0, 0.0)
 	for step in 60 * 14:
-		_stick(0.0, 0.0, -1.0)
+		_stick(0.0, _flare(craft, craft.global_position.y - sea), -1.0)
 		await t.frames(1)
 		if craft.afloat and craft.speed < 3.0:
 			break
-	t.check(craft.afloat and craft.health == 100.0 and not craft.sunk, "and comes down on it")
+	t.check(craft.afloat and craft.health == 100.0 and not craft.sunk and craft.speed < 3.0, "and comes down on it (%.0f left, %.1f m/s)" % [craft.health, craft.speed])
 	await _gone(craft)
 	craft = _craft("base.wagtail", _up(-100, 6.0, -230), field.yard.rotation.y - PI * 0.5)
 	craft._launch(28.0, 0.0)
@@ -498,6 +509,82 @@ func _comes_down() -> void:
 	t.check(player.swimming and GameState.health > 99.0, "over the bay it puts you in the water, and you swim")
 
 
+## Where a pack comes from, besides under a seat; and what a touch screen has for it.
+func _where_from() -> void:
+	player.global_position = _up(-60, 0.2, 38)
+	chute.packed = false
+	await t.frames(5)
+	var rack: Node3D = null
+	for one in school.get_children():
+		if one != school._board and one.has_method("interact"):
+			rack = one
+	var hung: bool = rack != null and rack.can_interact(player)
+	if hung:
+		rack.interact(player)
+	t.check(hung and chute.packed and chute._pack.visible and not rack.can_interact(player), "a pack hangs by the school's door, and is on your back once you take it")
+	chute.packed = false
+	var store: Node = main.systems["gun_store"]
+	GameState.money = 1000
+	store.at = store.goods.find("parachute")
+	var sold: bool = store.buy()
+	t.check(sold and chute.packed and GameState.money == 1000 - chute.PRICE and not store.wanted("parachute"), "the gun store sells one, and not a second while you have it")
+	var opens := -1
+	for i in main.touch.buttons.size():
+		if main.touch.buttons[i].get("icon", "") == "parachute":
+			opens = i
+	var before: bool = main.touch._shown(opens)
+	_drop_you(200.0)
+	await t.frames(10)
+	t.check(opens >= 0 and not before and main.touch._shown(opens), "a touch screen has a button to open it, while you fall")
+	player.get_up()
+	player.velocity = Vector3.ZERO
+	chute.packed = false
+
+
+## The whole of it in one go: off the water, under the bridge, up, out, and down under a
+## parachute beside the jetty, with nothing put right by hand on the way.
+func _all_in_one() -> void:
+	var sea: float = main.world_gen.sea_level
+	var at := _up(-140, 0, -200)
+	at.y = sea
+	var craft := _craft("base.dabchick", at, field.yard.rotation.y - PI * 0.5)
+	await t.frames(30)
+	await _take_off(craft)
+	var under := false
+	var bridge := Airfield.BRIDGE
+	for step in 60 * 40:
+		var here: Vector3 = field.yard.to_local(craft.global_position)
+		under = here.x > bridge.x
+		if under:
+			break
+		_towards(craft, _up(maxf(here.x + 70.0, bridge.x - 60.0) if here.x < bridge.x - 130.0 else bridge.x + 60.0, 9.0, bridge.z), 44.0)
+		await t.frames(1)
+	var low: bool = field.yard.to_local(craft.global_position).y < bridge.y and absf(field.yard.to_local(craft.global_position).z - bridge.z) < Airfield.BRIDGE_OPEN * 0.5
+	var whole: bool = craft.health == 100.0
+	for step in 60 * 60:
+		if craft.global_position.y > field.yard.global_position.y + 190.0 and field.yard.to_local(craft.global_position).distance_to(Vector3(-60, 190, -60)) < 140.0:
+			break
+		_towards(craft, _up(-60, 215, -60), 46.0)
+		await t.frames(1)
+	_let_go()
+	var high := _over_ground()
+	await _press("interact")
+	await t.frames(40)
+	await _press("jump")
+	var hung: bool = chute.state == &"canopy"
+	for step in 60 * 70:
+		_onto(Airfield.JETTY + Vector3(6, 0, 12))
+		await t.frames(1)
+		if chute.state == &"":
+			break
+	_let_go()
+	await t.frames(10)
+	var off := field.yard.to_local(player.global_position).distance_to(Airfield.JETTY)
+	t.check(under and low and whole, "off the water and under the bridge")
+	t.check(high > 120.0 and hung and off < 60.0 and GameState.health > 90.0, "then up, out of it at %.0f m, and down by the jetty under a parachute (%.0f m from it), whole" % [high, off])
+	await _gone(craft)
+
+
 # --- The school ---------------------------------------------------------------------------
 
 var _said := []
@@ -529,12 +616,11 @@ func _approach(mark: float, slope: float) -> void:
 		_stick(0.0, 0.0, -1.0)
 		return
 	var ahead := mark - at.x
-	if at.y < 5.0:
-		var level := clampf((-1.1 - craft.velocity.y) * 0.22, -0.3, 0.75)
-		_stick(clampf(-(at.z - Airfield.RUNWAY_Z) * 0.05 - craft.velocity.x * 0.05, -0.3, 0.3), level, -1.0)
+	if at.y < 4.5:
+		_stick(clampf(-(at.z - Airfield.RUNWAY_Z) * 0.05, -0.3, 0.3), _flare(craft, at.y), -1.0)
 		return
-	var aim := Vector3(at.x + 90.0, maxf(1.0, (ahead - 90.0) * slope), Airfield.RUNWAY_Z)
-	_towards(craft, field.yard.to_global(aim), 33.0)
+	var aim := Vector3(at.x + 90.0, maxf(2.0, 3.0 + (ahead - FLOATS - 90.0) * slope), Airfield.RUNWAY_Z)
+	_towards(craft, field.yard.to_global(aim), 29.0)
 
 
 func _lessons() -> void:
@@ -564,14 +650,7 @@ func _lessons() -> void:
 	results["bridge"] = await _lesson("bridge", 120, _under_the_bridge)
 	results["set_down"] = await _lesson("set_down", 90, _onto_the_pad)
 	results["jump"] = await _lesson("jump", 150, _onto_the_target)
-	results["glide"] = await _lesson("glide", 120, func() -> void:
-		var craft := school.craft
-		if craft.landed:
-			_stick(0, 0, -1.0)
-		elif craft.global_position.y < field.yard.global_position.y + 5.0:
-			_stick(0, clampf((-1.0 - craft.velocity.y) * 0.22, -0.3, 0.75))
-		else:
-			_stick(0, 0))
+	results["glide"] = await _lesson("glide", 120, func() -> void: _approach(0.0, 0.118))
 	for id: String in results:
 		print("LESSON %s %s" % [id, results[id]])
 		t.check(results[id][0] != "", "'%s' can be flown to a medal (%s)" % [id, results[id]])
@@ -635,15 +714,20 @@ func _onto_the_target() -> void:
 		if _over_ground() < 190.0:
 			player._jump_asked = 0.0
 		return
-	var to: Vector3 = field.yard.to_global(Airfield.TARGET) - player.global_position
+	_onto(Airfield.TARGET)
+
+
+## Under the canopy, towards a place on the field.
+func _onto(place: Vector3) -> void:
+	var to: Vector3 = field.yard.to_global(place) - player.global_position
 	var far := Vector2(to.x, to.z).length()
 	var turn := wrapf(atan2(-to.x, -to.z) - player.facing(), -PI, PI)
 	var high := _over_ground()
 	var reach := high * 2.5
 	var brake := 0.0
-	if high < 3.4:
+	if high < 3.0:
 		brake = 1.0
-	elif far < reach * 0.8:
+	elif high > 14.0 and far < reach * 0.8:
 		brake = 0.55
 	if far < reach * 0.62 and high > 24.0:
 		turn = 1.0  # (too high: round once more)

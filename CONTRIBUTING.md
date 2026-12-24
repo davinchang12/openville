@@ -145,6 +145,10 @@ The wheels also say how much water a vehicle takes: it wades, slower the deeper,
 
 A vehicle with `"air": true` flies: it has no wheels and no `handling`, and the game turns its rotors, `"rotor": {"at": [x, y, z], "radius": m}` and a `"tail_rotor"` like it. `"camera"` (m) is how far behind it the camera stays. A police vehicle (`"police": true`) has a `"light_bar": [height, z]`, and `"crew": {"role": "tactical", "count": 4}` says who gets out of it if that is not two officers.
 
+An aeroplane is `"air": true` with a `plane` block in place of a rotor: `stall` (m/s, the slowest it flies level), `thrust` (m/s² standing, all engines together), `glide` (metres on for each one down, engine off), `roll` (rad/s), `propellers` (`[{"at": [x, y, z], "radius": m, "blades": n}]`, an engine behind each), `wing` (`{"at", "size"}`, what a wall meets), `floats` (`true`: it comes down on water too) and `gear` (a model of the wheels that go up). `max_speed` and `glide` give its drag, so those are what it does, not limits it is held to.
+
+An airfield is `world.airfield` (what may be there: the head of `core/airfield.gd`) on a yard with a place of its own (`"at"`, `"height"`, `"faces"`: the land is levelled for it). Its `lessons` are the flying school's: what is flown, from where, the `steps` (`core/lesson_steps.gd`) and the number that says the medal (`core/flight_school.gd`).
+
 ## Write a mission
 
 A mission is a JSON file too, and so are the people in it, the shops one can buy and the rooms one can walk into. [docs/missions.md](docs/missions.md) has every field, with examples.

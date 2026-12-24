@@ -22,11 +22,11 @@ const PACK := {"parts": [
 	{"type": "rounded", "size": [0.36, 0.5, 0.17], "radius": 0.07, "color": "navy", "material": "cloth"},
 	{"type": "rounded", "size": [0.3, 0.16, 0.06], "radius": 0.028, "offset": [0, 0.1, 0.09], "color": "orange", "material": "cloth"},
 	{"type": "rounded", "size": [0.3, 0.2, 0.05], "radius": 0.024, "offset": [0, -0.12, 0.09], "color": "navy", "material": "cloth"},
-	{"type": "rounded", "size": [0.055, 0.52, 0.03], "radius": 0.013, "offset": [0.12, 0.0, -0.31], "color": "dark", "material": "cloth", "mirror": true},
-	{"type": "rounded", "size": [0.055, 0.03, 0.27], "radius": 0.013, "offset": [0.12, 0.25, -0.19], "color": "dark", "material": "cloth", "mirror": true},
-	{"type": "rounded", "size": [0.055, 0.03, 0.27], "radius": 0.013, "offset": [0.12, -0.24, -0.19], "color": "dark", "material": "cloth", "mirror": true},
-	{"type": "rounded", "size": [0.26, 0.035, 0.03], "radius": 0.013, "offset": [0, 0.06, -0.32], "color": "dark", "material": "cloth"},
-	{"type": "rounded", "size": [0.05, 0.08, 0.04], "radius": 0.018, "offset": [0.15, -0.08, -0.335], "color": "red", "material": "plastic"}]}
+	{"type": "rounded", "size": [0.055, 0.52, 0.03], "radius": 0.013, "offset": [0.12, 0.0, -0.28], "color": "dark", "material": "cloth", "mirror": true},
+	{"type": "rounded", "size": [0.055, 0.03, 0.24], "radius": 0.013, "offset": [0.12, 0.25, -0.175], "color": "dark", "material": "cloth", "mirror": true},
+	{"type": "rounded", "size": [0.055, 0.03, 0.24], "radius": 0.013, "offset": [0.12, -0.24, -0.175], "color": "dark", "material": "cloth", "mirror": true},
+	{"type": "rounded", "size": [0.26, 0.035, 0.03], "radius": 0.013, "offset": [0, 0.06, -0.29], "color": "dark", "material": "cloth"},
+	{"type": "rounded", "size": [0.05, 0.08, 0.04], "radius": 0.018, "offset": [0.13, -0.08, -0.3], "color": "red", "material": "plastic"}]}
 
 ## Falling this fast (m/s) with this much air underfoot (m), it is more than a jump.
 const FALLS_FROM := 9.0

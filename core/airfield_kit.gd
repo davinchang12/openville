@@ -109,7 +109,8 @@ static func hangar(yard: Yard, at: Vector3, wide: float, high: float, long: floa
 		yard.batch.put(Shapes.loft(rib, false, false), here, color.darkened(0.16), "metal")
 		z += 2.6
 	# Its back wall from within, with a row of windows; the ribs that carry the roof.
-	yard.block(Vector3(wide * 0.86, high * 0.72, 0.1), at + Vector3(0, high * 0.36, -front - 0.35), Color("aab0ac"))
+	var end_wall: Array[PackedVector3Array] = [_arc(half - 0.3, high - 0.3, -front - 0.35), _arc(half - 0.3, high - 0.3, -front - 0.25)]
+	yard.batch.put(Shapes.loft(end_wall, true, false), here, Color("9aa19d"), "paint")
 	for k in 5:
 		yard.batch.put(Shapes.rounded_box(Vector3(wide * 0.13, 1.3, 0.12), 0.04), Transform3D(Basis.IDENTITY, at + Vector3((k - 2) * wide * 0.155, high * 0.5, -front - 0.42)), GLASS, "window", MeshBatcher.MAIN, Color(1.0, 0.82, 0.5))
 	z = front + 3.0
