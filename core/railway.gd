@@ -418,7 +418,7 @@ func _free_ahead(body: Node3D) -> float:
 		return INF
 	var off := step * 0.5
 	while off < reach:
-		var s := front + body.way * off
+		var s: float = front + body.way * off
 		var here: Transform3D = line.frame(s) * Transform3D(Basis(), Vector3(RailTrack.side_at(line, s, body.way) * RailLine.TRACK * _side, 0, 0))
 		var inverse := here.affine_inverse()
 		for one: Node3D in near:
@@ -467,7 +467,7 @@ func way_off(unit: int, from: Vector3) -> Transform3D:
 	var body: Node3D = bodies[unit]
 	var door: Node3D = body.door_nearest(from)
 	var car: Node3D = body.cars[door.get_meta(&"car")]
-	var out := car.global_basis.x * signf(car.global_basis.x.dot(door.global_position - car.global_position))
+	var out: Vector3 = car.global_basis.x * signf(car.global_basis.x.dot(door.global_position - car.global_position))
 	return Transform3D(Basis.looking_at(Vector3(out.x, 0, out.z).normalized(), Vector3.UP), door.global_position + out * 0.8 + Vector3.UP * 0.12)
 
 
