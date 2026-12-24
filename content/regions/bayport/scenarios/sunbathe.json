@@ -1,0 +1,16 @@
+{
+ "id": "bayport.sunbathe",
+ "place": "sand",
+ "hours": [
+  9,
+  18
+ ],
+ "weight": 5,
+ "pose": "sunbathe",
+ "prop": "towel",
+ "seconds": [
+  60,
+  180
+ ],
+ "dry": true
+}

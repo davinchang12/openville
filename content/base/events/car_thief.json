@@ -1,0 +1,38 @@
+{
+ "id": "base.car_thief",
+ "hours": [
+  20,
+  6
+ ],
+ "weight": 2.5,
+ "place": "corner",
+ "mark": "trouble",
+ "speaker": "bystander",
+ "cars": [
+  {
+   "ahead": 0
+  }
+ ],
+ "goal": {
+  "do": "stop",
+  "seconds": 35,
+  "reward": 30
+ },
+ "cast": [
+  {
+   "as": "thief",
+   "at": [
+    0,
+    -1.1
+   ],
+   "pose": "crouch",
+   "faces": "car",
+   "prop": "tool",
+   "foul": true,
+   "drives": true,
+   "look": {
+    "shirt": "dark"
+   }
+  }
+ ]
+}

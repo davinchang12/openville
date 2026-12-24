@@ -1,0 +1,50 @@
+{
+ "id": "base.someone_down",
+ "sees": [
+  "down"
+ ],
+ "within": 16,
+ "answers": [
+  {
+   "do": "help",
+   "temper": [
+    "kind"
+   ],
+   "weight": 8,
+   "line": "react_help"
+  },
+  {
+   "do": "watch",
+   "temper": [
+    "nosy",
+    "bold"
+   ],
+   "from": 3,
+   "weight": 3,
+   "seconds": [
+    9,
+    18
+   ],
+   "line": "react_down"
+  },
+  {
+   "do": "film",
+   "temper": [
+    "nosy"
+   ],
+   "from": 4,
+   "weight": 2,
+   "seconds": [
+    8,
+    14
+   ]
+  },
+  {
+   "do": "ignore",
+   "temper": [
+    "timid"
+   ],
+   "weight": 1
+  }
+ ]
+}

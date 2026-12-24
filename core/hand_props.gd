@@ -1,0 +1,100 @@
+extends RefCounted
+## What people of the street have in their hands: a fishing rod, a cup, a bag, a guitar. One
+## small mesh for all of a kind, hung on the right forearm of a body (core/humanoid.gd). In
+## the forearm's own space the hand is down (-Y), and for a forearm held out level the sky
+## is at -Z. (The broom and the phone come with the poses that need them.)
+
+const MeshBatcher := preload("res://core/mesh_batcher.gd")
+const CityShapes := preload("res://core/city_shapes.gd")
+const StreetKit := preload("res://core/street_kit.gd")
+const Shapes := preload("res://core/shapes.gd")
+const Motion := preload("res://core/body_motion.gd")
+
+const KINDS := ["rod", "cup", "bag", "loot", "case", "guitar", "hose", "tool", "towel"]
+## Held out in front with both hands.
+const BOTH_HANDS := ["rod", "cup", "guitar", "hose"]
+## Hung on another bone than the right forearm.
+const BONE := {"guitar": "spine", "towel": "hips"}
+const VISIBLE_UP_TO := 60.0
+const HAND := "Prop"
+
+static var _meshes: Dictionary = {}
+
+
+## Puts one of KINDS in someone's hand, in place of what was there ("": nothing).
+static func give(body: Node3D, what: String) -> void:
+	var held: String = body.get_meta(&"prop", "")
+	if held == what:
+		return
+	var pelvis: Node3D = body.get("_pelvis")
+	if pelvis == null:
+		return
+	body.set_meta(&"prop", what)
+	var hand := pelvis.get_node_or_null(HAND)
+	body.carrying = what in BOTH_HANDS
+	if what == "":
+		if hand:
+			hand.visible = false
+		return
+	if hand == null:
+		hand = BoneAttachment3D.new()
+		hand.name = HAND
+		pelvis.add_child(hand)
+		var made := MeshInstance3D.new()
+		made.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		made.visibility_range_end = VISIBLE_UP_TO
+		hand.add_child(made)
+	hand.bone_name = BONE.get(what, "forearm_r")
+	hand.visible = true
+	(hand.get_child(0) as MeshInstance3D).mesh = mesh_of(what)
+
+
+static func mesh_of(what: String) -> Mesh:
+	if not _meshes.has(what):
+		var batch := MeshBatcher.new()
+		var palm := Vector3.ZERO if BONE.has(what) else Vector3(0, -Motion.PALM, 0)
+		var put := func(shape: Array, at: Transform3D, color: String) -> void:
+			batch.put(shape, at.translated(palm), Color(color), "paint")
+		match what:
+			"rod":
+				put.call(CityShapes.tube(PackedVector3Array([Vector3(0, 0.22, 0.14), Vector3(0, -0.35, -0.28), Vector3(0, -0.9, -0.74), Vector3(0, -1.45, -1.13), Vector3(0, -2.0, -1.42)]), PackedFloat32Array([0.014, 0.012, 0.009, 0.006, 0.003]), 6), Transform3D.IDENTITY, "3b3f46")
+				put.call(StreetKit.unit("drum"), StreetKit.sized(Vector3(0.06, 0.05, 0.06), Vector3(0, -0.06, 0.02), Vector3(0, 0, 90)), "c9ccd1")
+				put.call(CityShapes.tube(PackedVector3Array([Vector3(0, -2.0, -1.42), Vector3(0, -2.5, 2.0)]), PackedFloat32Array([0.002]), 3), Transform3D.IDENTITY, "e8edf0")
+			"cup":
+				put.call(CityShapes.tube(PackedVector3Array([Vector3(0, 0, 0.055), Vector3(0, 0, -0.06)]), PackedFloat32Array([0.028, 0.037]), 9, true), Transform3D.IDENTITY, "efe9df")
+				put.call(CityShapes.tube(PackedVector3Array([Vector3(0, 0, 0.025), Vector3(0, 0, -0.025)]), PackedFloat32Array([0.0325, 0.036]), 9), Transform3D.IDENTITY, "b5651d")
+			"bag":
+				put.call(Shapes.rounded_box(Vector3(0.11, 0.21, 0.30), 0.05), _at(Vector3(0, -0.30, 0)), "a8323e")
+				put.call(CityShapes.tube(PackedVector3Array([Vector3(0, -0.21, -0.10), Vector3(0, -0.03, -0.05), Vector3(0, -0.03, 0.05), Vector3(0, -0.21, 0.10)]), PackedFloat32Array([0.009]), 5), Transform3D.IDENTITY, "6d1f28")
+				put.call(StreetKit.unit("bead"), StreetKit.sized(Vector3(0.03, 0.03, 0.03), Vector3(0.05, -0.25, 0)), "e8c25a")
+			"loot":
+				put.call(CityShapes.tube(PackedVector3Array([Vector3(0, -0.02, 0), Vector3(0, -0.10, 0), Vector3(0, -0.20, 0), Vector3(0, -0.36, 0), Vector3(0, -0.45, 0)]), PackedFloat32Array([0.05, 0.03, 0.12, 0.17, 0.09]), 10, true), Transform3D.IDENTITY, "7c6a4d")
+			"case":
+				put.call(Shapes.rounded_box(Vector3(0.15, 0.27, 0.42), 0.04), _at(Vector3(0, -0.19, 0)), "d8412f")
+				for turned in 2:
+					put.call(StreetKit.unit("box"), StreetKit.sized(Vector3(0.156, 0.15, 0.045) if turned == 0 else Vector3(0.156, 0.045, 0.15), Vector3(0, -0.19, 0)), "f4f4f0")
+				put.call(CityShapes.tube(PackedVector3Array([Vector3(0, -0.06, -0.09), Vector3(0, -0.01, -0.07), Vector3(0, -0.01, 0.07), Vector3(0, -0.06, 0.09)]), PackedFloat32Array([0.012]), 5), Transform3D.IDENTITY, "2b2b30")
+			"guitar":
+				# (Flat against the belly, its neck up to the left hand.)
+				var flat := Basis(Vector3.RIGHT, PI * 0.5)
+				var middle := Vector3(0.10, 0.04, -0.21)
+				put.call(CityShapes.extrude(CityShapes.circle(0.38, 18), -0.045, 0.045, true, true), Transform3D(flat, middle), "b06a32")
+				put.call(CityShapes.extrude(CityShapes.circle(0.28, 18), -0.044, 0.044, true, true), Transform3D(flat, middle + Vector3(-0.20, 0.06, 0)), "b06a32")
+				put.call(CityShapes.extrude(CityShapes.circle(0.10, 12), -0.047, 0.047, true, true), Transform3D(flat, middle + Vector3(-0.12, 0.035, 0)), "2a1b12")
+				put.call(CityShapes.tube(PackedVector3Array([middle + Vector3(-0.28, 0.085, -0.03), middle + Vector3(-0.80, 0.24, -0.03)]), PackedFloat32Array([0.026, 0.02]), 6), Transform3D.IDENTITY, "3a2619")
+				put.call(Shapes.rounded_box(Vector3(0.15, 0.07, 0.03), 0.012), Transform3D(Basis(Vector3.BACK, -0.28), middle + Vector3(-0.86, 0.257, -0.03)), "3a2619")
+			"hose":
+				put.call(CityShapes.tube(PackedVector3Array([Vector3(0, 0.55, 0.35), Vector3(0, 0.25, 0.10), Vector3(0, 0.0, 0.0), Vector3(0, -0.22, 0.0)]), PackedFloat32Array([0.035, 0.035, 0.035, 0.03]), 7), Transform3D.IDENTITY, "c9a23a")
+				put.call(CityShapes.tube(PackedVector3Array([Vector3(0, -0.2, 0), Vector3(0, -0.34, 0), Vector3(0, -0.42, 0)]), PackedFloat32Array([0.038, 0.026, 0.034]), 8, true), Transform3D.IDENTITY, "c8382f")
+			"towel":
+				# (Under someone on their back, whose back is +Z and whose head is up.)
+				for k in 6:
+					put.call(StreetKit.unit("box"), StreetKit.sized(Vector3(0.86, 0.34, 0.02), Vector3(0, -0.92 + k * 0.34, 0.135)), "f4f4f0" if k % 2 == 0 else "2ea3a0")
+			"tool":
+				put.call(CityShapes.tube(PackedVector3Array([Vector3(0, 0.08, 0), Vector3(0, -0.34, 0), Vector3(0.05, -0.41, 0)]), PackedFloat32Array([0.013]), 5, true), Transform3D.IDENTITY, "8c939b")
+		_meshes[what] = batch.build().mesh
+	return _meshes[what]
+
+
+static func _at(place: Vector3) -> Transform3D:
+	return Transform3D(Basis(), place)

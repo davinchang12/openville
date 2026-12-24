@@ -1,0 +1,14 @@
+{
+ "id": "base.phone_by_wall",
+ "place": "wall",
+ "hours": [
+  7,
+  1
+ ],
+ "weight": 1.5,
+ "pose": "phone",
+ "seconds": [
+  15,
+  45
+ ]
+}

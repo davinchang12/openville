@@ -1,0 +1,44 @@
+{
+ "id": "base.shoplifter",
+ "hours": [
+  9,
+  21
+ ],
+ "weight": 2,
+ "place": "front",
+ "mark": "trouble",
+ "speaker": "event_shopkeeper",
+ "goal": {
+  "do": "catch",
+  "who": "thief",
+  "seconds": 60,
+  "reward": 25
+ },
+ "cast": [
+  {
+   "as": "keeper",
+   "at": [
+    0,
+    0.4
+   ],
+   "pose": "point",
+   "faces": "thief",
+   "look": {
+    "shirt": "white"
+   }
+  },
+  {
+   "as": "thief",
+   "at": [
+    3.0,
+    0
+   ],
+   "wants": "run",
+   "prop": "loot",
+   "foul": true,
+   "look": {
+    "speed": 1.5
+   }
+  }
+ ]
+}

@@ -16,6 +16,7 @@ var regions: Dictionary = {}    # region id -> definition
 var strings: Dictionary = {}    # language -> { key -> text }
 var language := "en"
 var errors: PackedStringArray = []
+var _kinds: Dictionary = {}     # [folder, region] -> what `kinds` found there
 
 
 func _ready() -> void:
@@ -30,6 +31,7 @@ func load_all() -> void:
 	weapons.clear()
 	regions.clear()
 	strings.clear()
+	_kinds.clear()
 	errors.clear()
 
 	var raw_palette = _read_json(CONTENT_ROOT + "/palette.json")
@@ -38,9 +40,12 @@ func load_all() -> void:
 			if not String(key).begins_with("_"):
 				palette[key] = Color.html(String(raw_palette[key]))
 
-	var raw_strings = _read_json(CONTENT_ROOT + "/ui/strings.json")
-	if raw_strings is Dictionary:
-		strings = raw_strings
+	# (ui/strings.json, and beside it a file for each part of the game with lines of its own.)
+	for file_name in DirAccess.get_files_at(CONTENT_ROOT + "/ui"):
+		var more = _read_json(CONTENT_ROOT + "/ui/" + file_name) if file_name.ends_with(".json") else null
+		if more is Dictionary:
+			for code: String in more.keys().filter(func(k: String) -> bool: return more[k] is Dictionary):
+				strings[code] = strings.get(code, {}).merged(more[code])
 
 	_load_definitions(CONTENT_ROOT + "/base/items", "base", items)
 	_load_definitions(CONTENT_ROOT + "/base/vehicles", "base", vehicles)
@@ -62,6 +67,19 @@ func load_all() -> void:
 	for message in errors:
 		push_warning("[content] " + message)
 	print("[content] %d items, %d vehicles, %d regions, %d colors" % [items.size(), vehicles.size(), regions.size(), palette.size()])
+
+
+## Every definition of one more kind of thing, by id: what content/base/<folder> has and
+## what the region being played adds in a folder of the same name. Read the first time
+## somebody asks.
+func kinds(folder: String) -> Dictionary:
+	var key := [folder, GameState.region_id]
+	if not _kinds.has(key):
+		var found := {}
+		_load_definitions(CONTENT_ROOT + "/base/" + folder, "base", found)
+		_load_definitions(CONTENT_ROOT + "/regions/%s/%s" % [GameState.region_id, folder], GameState.region_id, found)
+		_kinds[key] = found
+	return _kinds[key]
 
 
 func _load_definitions(path: String, id_prefix: String, target: Dictionary) -> void:

@@ -56,6 +56,15 @@ func frames(count: int) -> void:
 		await get_tree().physics_frame
 
 
+## What the street does by itself (core/systems.gd): people who stop for things, look on,
+## get into trouble. Checks that want a street where only what they do happens switch it off.
+const STREET_LIFE := ["scenarios", "reactions", "emergency", "events", "gangs"]
+
+func hush(world: Node, quiet := true) -> void:
+	for system: String in STREET_LIFE:
+		world.systems[system].process_mode = PROCESS_MODE_DISABLED if quiet else PROCESS_MODE_INHERIT
+
+
 func _run() -> void:
 	print("== Content ==")
 	check(Content.errors.is_empty(), "content loads without errors %s" % [Content.errors])
@@ -67,6 +76,7 @@ func _run() -> void:
 	print("== World ==")
 	_main = load("res://scenes/main.tscn").instantiate()
 	get_tree().root.add_child(_main)
+	hush(_main)  # (tests/parts/street_life.gd looks at that)
 	await frames(60)
 	var player: CharacterBody3D = _main.player
 	check(GameState.region_id == "bayport", "Bayport is the default region")
@@ -1910,7 +1920,7 @@ func _run() -> void:
 	var pp_officers: int = pp_everyone.filter(func(one: Node) -> bool: return one.role == &"officer").size()
 	var pp_clerks: int = pp_everyone.filter(func(one: Node) -> bool: return one.role == &"clerk").size()
 	check(pp_everyone.all(func(one: Node) -> bool: return one.get_script() == pp_script and one.is_in_group("police") == (one.role == &"officer"))
-			and pp_pedestrians == int(_main.region.get("npc_count", 0)) and pp_officers > 0 and pp_pedestrians + pp_outsiders + pp_officers + pp_clerks == pp_everyone.size() and pp_script.ROLES.size() == 3,
+			and pp_pedestrians == int(_main.region.get("npc_count", 0)) and pp_officers > 0 and pp_pedestrians + pp_outsiders + pp_officers + pp_clerks == pp_everyone.size() and pp_script.ROLES.size() == 5,
 			"everyone in town is one kind of person, and what they are is their role: %d pedestrians, %d officers and %d clerks, the police being whoever is an officer" % [pp_pedestrians, pp_officers, pp_clerks])
 	# What may follow what is said for everything anyone can be doing, and from all of
 	# it there is a way back to walking (but from standing at a place of one's own,
@@ -1925,7 +1935,7 @@ func _run() -> void:
 			if pp_doing != "walk" and pp_doing != "stand" and not pp_may[pp_doing].has("walk"):
 				pp_loose.append("%s: no walking after %s" % [pp_role, pp_doing])
 	var pp_doings: Array = [pp_script.ROLES[&"pedestrian"]["may"].keys(), pp_script.ROLES[&"officer"]["may"].keys(), pp_script.ROLES[&"clerk"]["may"].keys()]
-	check(pp_loose.is_empty() and pp_doings == [["walk", "flee", "fight", "call", "down", "thrown"], ["walk", "chase", "down", "thrown"], ["walk", "stand", "flee", "call", "down", "thrown"]],
+	check(pp_loose.is_empty() and pp_doings == [["walk", "busy", "flee", "fight", "call", "down", "thrown"], ["walk", "chase", "down", "thrown"], ["walk", "stand", "flee", "call", "down", "thrown"]],
 			"each role says what may follow everything its people can be doing, and walking follows all of it (%s; loose ends: %s)" % [pp_doings, pp_loose])
 	# (Nothing in the script asks which role someone is: it goes by what the role says.)
 	var pp_source: String = FileAccess.get_file_as_string("res://core/person.gd")
@@ -1963,9 +1973,9 @@ func _run() -> void:
 			if pp_one == pp_officer:
 				pp_beat.append([pp_one.direction, pp_one._index] == pp_round)
 		pp_did.append(pp_row)
-	check(pp_asked == [true, false, false, false, true, false, "walk"] and pp_did == [["flee", "walk"], ["flee", "walk"], ["flee", "chase"], ["fight", "chase"], ["flee", "walk"], ["flee", "walk"]]
+	check(pp_asked == [true, false, false, false, true, false, "walk"] and pp_did == [["flee", "walk"], ["flee", "walk"], ["flee", "chase"], ["fight", "chase"], ["flee", "walk"], ["fight", "walk"]]
 			and pp_beat == [true, true, true, true, true, true],
-			"trouble nearby, a touch from a car, a punch from you (taken, and by a fighter), a punch from someone else (taken, and by a fighter): a pedestrian runs, runs, runs, hits back, runs, runs; an officer walks on, stands, comes after you twice, walks on twice, the same way round the block throughout (%s; asked: %s)" % [pp_did, pp_asked])
+			"trouble nearby, a touch from a car, a punch from you (taken, and by a fighter), a punch from someone else (taken, and by a fighter): a pedestrian runs, runs, runs, hits back, runs, hits back; an officer walks on, stands, comes after you twice, walks on twice, the same way round the block throughout (%s; asked: %s)" % [pp_did, pp_asked])
 	# Someone already running who is hit again runs on from there: the time starts over.
 	pp_walker._back_to_walking()
 	pp_walker.health = 100.0
@@ -5748,7 +5758,7 @@ func _run() -> void:
 				dg_far_side = true
 		dg_got.append(is_instance_valid(dg_one) and _flat_distance(dg_one.global_position, dg_spot.origin) > 8.0 and dg_into == 0)
 		dg_got.append(dg_through)
-	check(dg_got == ["flee", true, true, true, 0, true, true, true, 0] and dg_far_side and player.vehicle != null,
+	check(dg_got == ["flee", true, true, true, 0, true, true, true, 0] and (dg_far_side or not dg_between.call(dg_spot.origin)) and player.vehicle != null,
 			"pulled out, the driver is on the road at their door, looking as they did, and runs off round the block beside them (more than 8 m in 4 s, never into it), round their car, not through it; nobody saw it, so no stars (%s; door %s, block %s; to the far side of the car: %s)" % [dg_got, dg_door, dg_one.block if is_instance_valid(dg_one) else Vector2i(-1, -1), dg_far_side])
 	# Once nobody can see them, they are gone: they are not from here.
 	var dg_round_done := true

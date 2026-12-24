@@ -1,0 +1,32 @@
+{
+ "id": "base.busker",
+ "hours": [
+  10,
+  23
+ ],
+ "weight": 2.5,
+ "dry": true,
+ "place": "corner",
+ "mark": "help",
+ "speaker": "event_busker",
+ "show": true,
+ "goal": {
+  "do": "stay",
+  "who": "busker",
+  "for": 8,
+  "near": 5,
+  "seconds": 150,
+  "rest": 25
+ },
+ "cast": [
+  {
+   "as": "busker",
+   "at": [
+    0,
+    0.8
+   ],
+   "pose": "stand",
+   "prop": "guitar"
+  }
+ ]
+}

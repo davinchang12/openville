@@ -1,0 +1,50 @@
+{
+ "id": "base.show",
+ "sees": [
+  "show"
+ ],
+ "within": 18,
+ "answers": [
+  {
+   "do": "watch",
+   "temper": [
+    "nosy",
+    "kind"
+   ],
+   "weight": 4,
+   "seconds": [
+    14,
+    35
+   ]
+  },
+  {
+   "do": "watch",
+   "temper": [
+    "nosy",
+    "kind",
+    "bold"
+   ],
+   "weight": 1,
+   "pose": "cheer",
+   "seconds": [
+    8,
+    18
+   ]
+  },
+  {
+   "do": "film",
+   "temper": [
+    "nosy"
+   ],
+   "weight": 1,
+   "seconds": [
+    8,
+    15
+   ]
+  },
+  {
+   "do": "ignore",
+   "weight": 2
+  }
+ ]
+}

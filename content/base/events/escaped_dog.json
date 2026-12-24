@@ -1,0 +1,34 @@
+{
+ "id": "base.escaped_dog",
+ "hours": [
+  7,
+  21
+ ],
+ "weight": 2.5,
+ "place": "corner",
+ "mark": "help",
+ "speaker": "event_dog_owner",
+ "goal": {
+  "do": "catch",
+  "who": "dog",
+  "seconds": 90,
+  "reward": 25
+ },
+ "cast": [
+  {
+   "as": "owner",
+   "at": [
+    0,
+    0
+   ],
+   "pose": "point"
+  },
+  {
+   "as": "dog",
+   "at": [
+    5,
+    0
+   ]
+  }
+ ]
+}

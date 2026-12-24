@@ -188,7 +188,7 @@ func ways_on(lane: int, staying := false) -> PackedInt32Array:
 	return ways
 
 
-## The cars that are staying in the streets: their own (patrol cars apart: they come on
+## The cars that are staying in the streets: their own (patrol cars and ambulances apart: they come on
 ## top of what the region asks for) that have not taken a way out, and the ones still on
 ## the roads that have planned their way in.
 func staying_cars() -> int:
@@ -217,7 +217,7 @@ func spare() -> int:
 func _held() -> Vector2i:
 	var held := Vector2i.ZERO
 	for car in cars():
-		if car.police:
+		if car.police or car.on_call:
 			continue
 		if lanes.kinds[car._lane] == Lanes.STREET and not lanes.leads_out(car._lane):
 			held.x += 1
@@ -225,7 +225,7 @@ func _held() -> Vector2i:
 			held.y += 1
 	if beyond:
 		for car in beyond.cars():
-			if not car.police and lanes.kinds[car._lane] == Lanes.STREET:
+			if not car.police and not car.on_call and lanes.kinds[car._lane] == Lanes.STREET:
 				held.x += 1
 	return held
 
@@ -292,7 +292,7 @@ func take_over(car: Node3D) -> void:
 	car.traffic = self
 	car.cruise = _a_speed()
 	var runs := rng.randf() > compliance
-	if not car.police:
+	if not car.police and not car.on_call:
 		car.runs_reds = runs
 	car.global_position.y = lanes.lines[car._under][0].y
 	car.rotation.x = 0.0

@@ -1,0 +1,25 @@
+{
+ "id": "base.look_in_window",
+ "place": "front",
+ "hours": [
+  9,
+  22
+ ],
+ "weight": 1.5,
+ "pose": "stand",
+ "seconds": [
+  8,
+  20
+ ],
+ "shops": [
+  "BOOKS",
+  "RECORDS",
+  "SHOE",
+  "BIKE",
+  "THRIFT",
+  "PAWN",
+  "FLOWERS",
+  "BAKERY"
+ ],
+ "into": true
+}

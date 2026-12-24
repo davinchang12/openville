@@ -9,6 +9,8 @@ import re
 import sys
 from pathlib import Path
 
+import validate_people
+
 ROOT = Path(__file__).resolve().parent.parent / "content"
 
 KNOWN_TAGS = {"pickable", "edible", "vendor", "deliverable", "dropoff", "wearable", "sleep", "wardrobe", "cash"}
@@ -538,12 +540,15 @@ def main() -> int:
             if key not in english:
                 err(ROOT / "ui" / "strings.json", f"'{lang}.{key}' has no English version")
 
+    people = validate_people.check(ROOT, load, err, vehicles, palette)
+
     if errors:
         print(f"Found {len(errors)} problem(s):")
         for e in errors:
             print("  -", e)
         return 1
-    print(f"Content OK: {len(items)} items, {len(vehicles)} vehicles, {len(weapons)} weapons, {len(region_dirs)} region(s), {len(palette)} colors.")
+    print(f"Content OK: {len(items)} items, {len(vehicles)} vehicles, {len(weapons)} weapons, {len(region_dirs)} region(s), {len(palette)} colors, "
+          + ", ".join(f"{count} {kind}" for kind, count in people.items()) + ".")
     return 0
 
 

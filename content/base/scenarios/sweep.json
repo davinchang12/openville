@@ -1,0 +1,27 @@
+{
+ "id": "base.sweep",
+ "place": "front",
+ "hours": [
+  6,
+  11
+ ],
+ "weight": 2.5,
+ "pose": "sweep",
+ "seconds": [
+  25,
+  70
+ ],
+ "dry": true,
+ "shops": [
+  "MARKET",
+  "DELI",
+  "BAKERY",
+  "DINER",
+  "COFFEE",
+  "FLOWERS",
+  "HARDWARE",
+  "LAUNDROMAT",
+  "WARUNG",
+  "TOKO"
+ ]
+}

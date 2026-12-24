@@ -1,0 +1,15 @@
+{
+ "id": "bayport.fish_off_pier",
+ "place": "pier",
+ "hours": [
+  4,
+  22
+ ],
+ "weight": 5,
+ "pose": "stand",
+ "prop": "rod",
+ "seconds": [
+  90,
+  240
+ ]
+}

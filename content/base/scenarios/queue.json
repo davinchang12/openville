@@ -1,0 +1,14 @@
+{
+ "id": "base.queue",
+ "place": "stall",
+ "hours": [
+  7,
+  22
+ ],
+ "weight": 5,
+ "pose": "stand",
+ "seconds": [
+  12,
+  30
+ ]
+}

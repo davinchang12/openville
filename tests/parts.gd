@@ -26,10 +26,12 @@ func _run() -> void:
 
 
 ## A world of this part's own, new each time it is asked for.
-func world() -> Node:
+## `alive`: with what the street does by itself (see `hush`).
+func world(alive := false) -> Node:
 	await _leave_world()
 	_main = load("res://scenes/main.tscn").instantiate()
 	get_tree().root.add_child(_main)
+	hush(_main, not alive)
 	await frames(5)
 	return _main
 
