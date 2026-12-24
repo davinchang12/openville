@@ -146,6 +146,9 @@ func _weather(t: Node, main: Node) -> void:
 	weather._rain = 1.0
 	weather._fog = 0.5
 	await _drawn(t, 3)
+	while weather._flash > 0.0:  # (but for a moment, by lightning)
+		await _drawn(t, 1)
+	await _drawn(t, 1)
 	t.check(clock.sun.light_energy < sun * 0.5 and clock.sky.cover > 0.9 and clock.sky.zenith.s < blue * 0.5, "a storm hides the sun behind grey cloud")
 	t.check(clock.environment.fog_density > clear_air * 2.0, "and you see less far")
 	var grey: Color = clock.sky.zenith

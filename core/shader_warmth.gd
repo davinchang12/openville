@@ -165,7 +165,7 @@ static func _looks(world: Node) -> Array[Array]:
 ## What the blocks of a city are drawn with (core/city_block.gd, core/city_far.gd): hardly
 ## any of them stands yet when the title opens.
 static func _of_a_city() -> Array[Material]:
-	var out: Array[Material] = [Materials.built_material(), Materials.far_material(), Materials.street_material()]
+	var out: Array[Material] = [Materials.built_material(), Materials.far_material(), Materials.street_material(), Materials.shade_material()]
 	for kind: String in Materials.SURFACES.keys() + Materials.GLOWING + ["lacquer", "metal", "asphalt"]:
 		out.append(Materials.kind_material(kind))
 	return out

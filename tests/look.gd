@@ -942,7 +942,7 @@ func _arms() -> void:
 	foe.state = "walk"
 	var theirs: Node3D = load("res://core/traffic_car.gd").new()
 	var lane: int = _main.traffic.lanes.nearest_lane(here)
-	theirs.setup(_main.traffic, "base.pickup", Content.vehicles["base.pickup"], lane, here, here, 0.0)
+	theirs.setup(_main.traffic, "base.pickup", Content.vehicles["base.pickup"], lane, 1, here, 0.0)
 	_main.traffic.add_child(theirs)
 	theirs.set_physics_process(false)
 	theirs.global_position = here + Vector3(-3.6, 0, 9)

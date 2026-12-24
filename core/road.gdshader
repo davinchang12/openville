@@ -122,14 +122,19 @@ void fragment() {
 				float paint = (1.0 - smoothstep(-blur * 0.5, blur * 0.5, line)) * step(0.4, to_kerb) * min(1.0, 0.1 / blur);
 				color = mix(color, vec3(0.56, 0.55, 0.5), paint * clamp(0.78 + fine * 1.2 + wide * 0.8, 0.0, 1.0));
 			}
-			// Where one strip of asphalt was laid against the next.
+			// Where one strip of asphalt was laid against the next, and across the street, now and
+			// then, where one day's work ended.
+			float stretch = UV2.x / 14.0 + sides;
+			float across = abs((fract(stretch) - 0.5) * 14.0 + wide * 0.5);
+			lines = max(lines, (1.0 - smoothstep(0.02, 0.035 + blur, across)) * step(0.5, dice(vec2(floor(stretch), UV2.y)).y) * clamp(0.05 / blur, 0.0, 1.0) * 0.7);
 			lines = max(lines, (1.0 - smoothstep(0.012, 0.024 + blur, abs(abs(UV.x) - 1.25 + wide * 0.14))) * clamp(0.04 / blur, 0.0, 1.0) * 0.6);
 		}
-		// Long cracks that wander, sealed with a band of tar: where the wide marks are just
-		// this dark, on some of the ground.
-		float level = abs(marks.g - 0.44) * blur / slope;
-		float sealed = (1.0 - smoothstep(0.022, 0.045 + blur, level)) * smoothstep(0.12, 0.3, marks.b) * clamp(0.05 / blur, 0.0, 1.0);
-		color *= 1.0 - sealed * 0.42;
+		// Here and there long cracks that wander, sealed with a band of tar: where the wide marks
+		// are just this dark (half way between two shades of its 256, or a flat spot is all crack).
+		float some = smoothstep(0.7, 1.3, sin(at.x * 0.13 + 1.7 * sin(at.y * 0.05)) + 0.6 * sin(at.y * 0.11 + 1.0));
+		float level = abs(marks.g - 0.4412) * blur / slope;
+		float sealed = (1.0 - smoothstep(0.015, 0.04 + blur, level)) * some * clamp(0.05 / blur, 0.0, 1.0);
+		color *= 1.0 - sealed * 0.28;
 	}
 	float crack = smoothstep(0.86, 1.0, marks.b) * smoothstep(-0.02, 0.06, wide);
 	color *= 1.0 - max(crack * 0.7, lines) * 0.45 * wear;
