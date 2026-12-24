@@ -3,6 +3,7 @@ extends RefCounted
 ## stands on the way to it, or keeps pace with you, brings it closer, gently: a truck pulled
 ## up behind you, a parked van, a bus at its stop. Whatever is gone again in a moment does
 ## not move it: a view that ducks for every passing car is worse than a car in it for a blink.
+## But never one seen from inside: while the camera is in a vehicle it does not draw it.
 ##
 ## A vehicle is its `hull`, and is judged by how it moves past whoever is looked at.
 
@@ -29,12 +30,18 @@ const FASTEST := 16.0
 const WAIT := 0.35
 const OUT := 3.5
 
+## The layer of what the camera is in the middle of, which it does not see (others do, and
+## the light: it keeps its shadow); and so near its sides already (m).
+const INSIDE_OF := 20
+const SKIN := 0.12
+
 ## INF: nothing holds it.
 var room := INF
 
 var _near := {}  # vehicle -> has the camera given way to it
 var _look := 0.0
 var _free := 0.0
+var _in := {}  # vehicle the camera is in -> {its parts -> their layers}
 
 
 ## from: where the arm to the camera begins, and `beside`, where it would without a step
@@ -66,6 +73,34 @@ func forget() -> void:
 	_near.clear()
 	_look = 0.0
 	room = INF
+	for body: Variant in _in.keys():
+		_draw_again(body)
+
+
+## What the camera is inside of now is not drawn by it, and what it has come out of is again.
+func see_past(camera: Camera3D) -> void:
+	for body: Variant in _in.keys():
+		if not is_instance_valid(body) or not _holds(body, camera.global_position):
+			_draw_again(body)
+	for body: Variant in _near:
+		if _in.has(body) or not is_instance_valid(body) or not body.is_visible_in_tree() or not _holds(body, camera.global_position):
+			continue
+		var parts := {}
+		for part: GeometryInstance3D in body.find_children("*", "GeometryInstance3D", true, false):
+			parts[part] = part.layers
+			part.layers = 1 << (INSIDE_OF - 1)
+		_in[body] = parts
+
+
+func _holds(body: Node3D, at: Vector3) -> bool:
+	return body.hull.grow(SKIN).has_point(body.global_transform.affine_inverse() * at)
+
+
+func _draw_again(body: Variant) -> void:
+	for part: Variant in _in[body]:
+		if is_instance_valid(part) and part.layers == 1 << (INSIDE_OF - 1):
+			part.layers = _in[body][part]
+	_in.erase(body)
 
 
 func _ask(target: Node3D, from: Vector3, reach: float) -> void:

@@ -115,15 +115,25 @@ func _stopped_behind(t: Node, main: Node, rig: Node3D, player: Node3D) -> void:
 			var truck := _parked(main, one[0], player.global_position, one[1])
 			var worst := 0.0
 			var hidden := 0
+			var lost := 0
 			for pitch: float in [-0.35, -0.28, 0.0, 0.2]:
 				rig.pitch = pitch
 				await t.frames(60)
 				worst = maxf(worst, _share(camera, truck))
 				hidden += int(_between(truck, camera.global_position, player.global_position + Vector3.UP * 1.6))
+				if one[2] == &"follow":
+					# (Head and chest: on a narrow screen it looked past your shoulder, and past you.)
+					for high: float in [1.6, 1.2]:
+						lost += int(not camera.is_position_in_frustum(player.global_position + Vector3.UP * high))
 			t.check(worst < 0.1 and hidden == 0, "%s stopped %.2f m behind you (%s, %d x %d): it takes %.0f%% of the picture at most and never hides you (%d times)" % [one[0], one[1], one[2], screen_now.x, screen_now.y, worst * 100.0, hidden])
+			t.check(lost == 0, "and you are in the picture (%d times not)" % lost)
 			truck.free()
-	window.size = screen
+	# Gone again, it comes back down behind you.
 	rig.style = &"follow"
+	rig.pitch = -0.1
+	await t.frames(150)
+	t.check(absf(_off(rig) - 5.0) < 0.3 and absf(camera.global_rotation.x + 0.1) < 0.05, "with nothing behind you it is behind you again (%.1f m, %.2f rad down)" % [_off(rig), camera.global_rotation.x])
+	window.size = screen
 	rig.pitch = 0.0
 	var low := _parked(main, "base.sedan", player.global_position, 0.8)
 	await t.frames(60)
@@ -184,12 +194,20 @@ func _stopped_behind(t: Node, main: Node, rig: Node3D, player: Node3D) -> void:
 	await t.frames(60)
 
 
+## Is any of a vehicle drawn by the camera?
+func _drawn(car: Node3D, camera: Camera3D) -> bool:
+	return car.find_children("*", "GeometryInstance3D", true, false).any(func(part: GeometryInstance3D) -> bool: return part.is_visible_in_tree() and part.layers & camera.cull_mask != 0)
+
+
 ## What goes by behind you: a car, right through where the camera stands, does not move it.
-## A bus takes a second to pass, and the camera makes room for it without a jolt.
+## A bus takes a second to pass, and the camera makes room for it without a jolt. And while it
+## is in one of them, you do not see that from inside.
 func _goes_by(t: Node, main: Node, rig: Node3D, player: Node3D) -> void:
 	rig.pitch = 0.15
 	await t.frames(120)
-	for one: Array in [["base.sedan", 9.0], ["base.van", 10.0], ["base.bus", 9.0]]:
+	for one: Array in [["base.sedan", 9.0], ["base.van", 10.0], ["base.bus", 9.0], ["base.van", 10.0, 0.0]]:
+		rig.pitch = one[2] if one.size() > 2 else 0.15
+		await t.frames(30)
 		var far := _off(rig)
 		var by := _parked(main, one[0], player.global_position, 0.0)
 		by.set_physics_process(false)
@@ -201,6 +219,7 @@ func _goes_by(t: Node, main: Node, rig: Node3D, player: Node3D) -> void:
 		var met := 0
 		var filled := 0
 		var last := far
+		var from_inside := 0
 		for i in 200:
 			by.global_position.x -= by.speed / 60.0
 			await t.frames(1)
@@ -211,12 +230,15 @@ func _goes_by(t: Node, main: Node, rig: Node3D, player: Node3D) -> void:
 				last = now
 			least = minf(least, now)
 			met += int(_within(by, rig.global_position + rig._spring.global_basis.z * far))
-			filled += int(_within(by, rig._camera.global_position))
+			var in_it := _within(by, rig._camera.global_position)
+			filled += int(in_it)
+			from_inside += int(in_it and _drawn(by, rig._camera))
 		if one[0] == "base.bus":
 			t.check(met > 40 and least < 4.0 and filled <= 12, "a bus passing where the camera stood for %d steps: it comes closer (%.2f m) and is in it for %d" % [met, least, filled])
 			t.check(fastest < 14.0, "and that is a move, not a jump (%.1f m/s at most)" % fastest)
 		else:
 			t.check(met > 5 and far - least < 0.1, "%s at %d km/h goes by through where the camera stands (%d steps) and it does not move (%.2f m)" % [one[0], roundi(one[1] * 3.6), met, far - least])
+		t.check((filled > 0 or one[0] == "base.bus") and from_inside == 0 and _drawn(by, rig._camera), "for the %d steps it is in it, it does not see it from inside (%d times), and sees it again after" % [filled, from_inside])
 		by.queue_free()
 		await t.frames(120)
 	t.check(absf(_off(rig) - 5.0) < 0.3, "and after them it stands where it stood (%.2f m)" % _off(rig))
