@@ -1,0 +1,18 @@
+{
+	"id": "bayport.kask",
+	"name": {"en": "Prof. Imre Kask"},
+	"letter": "K",
+	"at": {"moored": "base.submarine", "offset": [1.6, 0, 0.4], "turn": 180},
+	"hours": [7, 20],
+	"look": {"shirt": "wall_mint", "pants": "dark", "skin": "skin_light"},
+	"about": {
+		"en": "Oceanographer at the Tidewater Lab. Speaks in numbered points and forgets the last one.",
+		"id": "Ahli oseanografi di Lab Tidewater. Bicaranya pakai nomor, dan nomor terakhirnya selalu lupa."
+	},
+	"hello": [
+		{"if": "linnet_seen", "en": "Kask. First, hello. Second, the tank. Third, we do not discuss the tank.", "id": "Kask. Pertama, halo. Kedua, soal tabung itu. Ketiga, kita tidak membahas tabung itu."},
+		{"en": "Kask. First, good day. Second, I am under water in ten minutes. There was a third.", "id": "Kask. Pertama, selamat siang. Kedua, sepuluh menit lagi saya di bawah air. Tadi ada yang ketiga."}
+	],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

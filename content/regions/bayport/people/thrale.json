@@ -1,0 +1,11 @@
+{
+	"id": "bayport.thrale",
+	"name": {"en": "Corwin Thrale"},
+	"look": {"shirt": "sign_blue", "pants": "dark", "skin": "skin_light"},
+	"about": {
+		"en": "Marine superintendent, Halden Harbour Group. Calls everyone shipmate. Always has a sandwich.",
+		"id": "Kepala armada Halden Harbour Group. Semua orang dipanggil kawan. Selalu bawa roti lapis."
+	},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

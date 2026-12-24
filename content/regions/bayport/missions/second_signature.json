@@ -1,0 +1,86 @@
+{
+	"id": "bayport.second_signature",
+	"title": {"en": "The Second Signature", "id": "Tanda Tangan Kedua"},
+	"giver": "bayport.pell",
+	"lead": "bayport.dita",
+	"arc": "dita",
+	"order": 67,
+	"after": ["bayport.the_23_12"],
+	"pay": 0,
+	"call": {
+		"en": "It's your grandfather. You've been down to her. I can tell from how long you haven't rung. Come and sit with me.",
+		"id": "Ini kakekmu. Kamu sudah turun ke kapal itu. Kakek tahu dari lamanya kamu nggak telepon. Sini, duduk sama Kakek."
+	},
+	"cast": {
+		"pell": {"who": "bayport.pell", "at": {"pier": "start", "offset": [1.3, 0, 3.0], "turn": 150}, "health": 260},
+		"one": {"who": "bayport.deckhand", "at": {"pier": "start", "offset": [-7, 0, -13]}, "side": "foe", "health": 80, "gives_up_at": 25, "later": true},
+		"two": {"who": "bayport.deckhand_two", "at": {"pier": "start", "offset": [6, 0, -15]}, "side": "foe", "health": 90, "gives_up_at": 25, "later": true}
+	},
+	"steps": [
+		{
+			"do": "talk",
+			"checkpoint": true,
+			"lines": [
+				{"pell": {"en": "I signed two papers for Halden in my life. The survey, you know about.", "id": "Seumur hidup Kakek tanda tangan dua surat buat Halden. Soal survei, kamu sudah tahu."}},
+				{"you": {"en": "Say the second one.", "id": "Bilang yang kedua."}},
+				{"pell": {"en": "In a minute. There are two men behind you who'd rather I didn't.", "id": "Sebentar. Di belakangmu ada dua orang yang lebih suka Kakek diam."}}
+			]
+		},
+		{
+			"do": "protect",
+			"who": "pell",
+			"foes": ["one", "two"],
+			"enter": ["one", "two"],
+			"checkpoint": true,
+			"task": {"en": "Keep Thrale's men off your grandfather.", "id": "Jauhkan anak buah Thrale dari kakekmu."},
+			"say": [
+				{"one": {"en": "Mr Thrale says you're to rest your voice, Grandad.", "id": "Kata Pak Thrale, suaranya diistirahatkan dulu, Kek."}},
+				{"you": {"en": "He's mine to shout at. Get in line.", "id": "Yang boleh marahi dia cuma aku. Antre."}}
+			]
+		},
+		{
+			"do": "talk",
+			"who": "pell",
+			"checkpoint": true,
+			"task": {"en": "Hear him out.", "id": "Dengarkan dia."},
+			"lines": [
+				{"pell": {"en": "They came with the report already typed. Lost by error of her mate, A. Pell. They wanted a pilot under it.", "id": "Mereka datang, laporannya sudah diketik. Karam karena kesalahan mualim, A. Pell. Mereka butuh tanda tangan pandu di bawahnya."}},
+				{"you": {"en": "He was your son.", "id": "Dia anak Kakek."}},
+				{"pell": {"en": "He was dead, and you were eight. With my name on it there was a widow's pension. Without it there was a debt for one ship.", "id": "Dia sudah meninggal, dan kamu umur delapan. Kalau Kakek teken, ada pensiun janda. Kalau nggak, ada utang seharga satu kapal."}},
+				{"you": {"en": "I've been the daughter of the man who sank the Linnet for nineteen years. For the rent.", "id": "Sembilan belas tahun aku jadi anak orang yang nenggelamin Linnet. Demi uang sewa."}},
+				{"pell": {"en": "Yes. I thought you'd be angry at him less than you'd be hungry.", "id": "Iya. Kakek pikir, marah sama dia masih lebih ringan daripada kamu kelaparan."}}
+			]
+		},
+		{
+			"do": "choose",
+			"checkpoint": true,
+			"question": {"en": "Nineteen years. What do you say to him?", "id": "Sembilan belas tahun. Kamu bilang apa ke dia?"},
+			"options": [
+				{
+					"text": {"en": "\"Move over.\"", "id": "\"Geser.\""},
+					"detail": {"en": "Sit down beside him. He'll be there on the night it matters.", "id": "Duduk di sampingnya. Di malam yang penting nanti, dia bakal datang."},
+					"set": {"pell": "forgiven"}
+				},
+				{
+					"text": {"en": "\"I'm not done being angry.\"", "id": "\"Aku belum selesai marah.\""},
+					"detail": {"en": "Leave him the pier. You'll do this without him.", "id": "Tinggalkan dia di dermaga. Kamu urus ini tanpa dia."},
+					"set": {"pell": "unforgiven"}
+				}
+			]
+		},
+		{
+			"do": "talk",
+			"lines": [
+				{"if": "pell=forgiven", "you": {"en": "Move over. You're in my light.", "id": "Geser. Kakek nutupin cahaya."}},
+				{"if": "pell=forgiven", "pell": {"en": "He'd have shut all three, you know. Given another minute.", "id": "Dia pasti bisa nutup ketiganya, lho. Kalau ada semenit lagi."}},
+				{"if": "pell=forgiven", "you": {"en": "I know. I had the wheel in my hand.", "id": "Aku tahu. Rodanya sudah kupegang sendiri."}},
+				{"if": "pell=unforgiven", "you": {"en": "I'm not done being angry. I've only just found out who at.", "id": "Aku belum selesai marah. Baru juga tahu harus marah sama siapa."}},
+				{"if": "pell=unforgiven", "pell": {"en": "No. Well. You know where I sit.", "id": "Iya. Ya sudah. Kamu tahu Kakek duduknya di mana."}}
+			]
+		}
+	],
+	"skipped": {"pell": "forgiven"},
+	"extras": [{"kind": "unhurt"}, {"kind": "unseen"}],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

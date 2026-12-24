@@ -1,0 +1,109 @@
+{
+	"id": "bayport.weather_permitting",
+	"title": {"en": "Weather Permitting", "id": "Kalau Cuaca Mengizinkan"},
+	"giver": "bayport.ivy",
+	"starts": "board",
+	"arc": "tide",
+	"order": 71,
+	"after": ["bayport.night_bus"],
+	"call": {
+		"en": "Ivy Lanning, Lanyard Mutual. I insured the bank you robbed. I'm in your garage. Nice string.",
+		"id": "Ivy Lanning, Lanyard Mutual. Saya yang mengasuransikan bank yang kamu rampok. Saya di garasimu. Benangnya bagus."
+	},
+	"cast": {
+		"ivy": {"who": "bayport.ivy", "at": {"home": "garage", "offset": [0.9, 0, -1.0], "turn": 100}},
+		"dita": {"who": "bayport.dita", "at": {"home": "garage", "offset": [-1.3, 0, -0.4], "turn": -150}, "pose": "lean"},
+		"teo": {"who": "bayport.teo", "at": {"home": "garage", "offset": [1.9, 0, 1.3], "turn": 40}}
+	},
+	"scenes": {
+		"plan": {
+			"at": {"home": "garage"},
+			"shots": [
+				{
+					"from": [1.6, 1.9, 1.9],
+					"look": [-1.4, 1.4, -0.6],
+					"to": [0.9, 1.7, 1.4],
+					"seconds": 5,
+					"fov": 52,
+					"marks": {
+						"you": {"at": [0.1, 0, -1.1], "turn": 80},
+						"ivy": {"at": [-1.2, 0, -1.2], "turn": 66, "pose": "point"},
+						"dita": {"at": [-1.0, 0, 1.4], "turn": 130},
+						"teo": {"at": [2.0, 0, 1.6], "turn": 60}
+					},
+					"lines": [
+						{"ivy": {"en": "The Linnet was my first file. I was twenty-two. I wrote: seems in order. I should like it back.", "id": "Linnet itu berkas pertama saya. Umur saya dua puluh dua. Saya tulis: tampaknya beres. Saya mau menariknya kembali."}},
+						{"dita": {"en": "You paid them for her.", "id": "Kalian yang bayar mereka."}},
+						{"ivy": {"en": "In full. I also sent you a condolence card. It had a gull on it.", "id": "Lunas. Saya juga kirim kartu duka cita. Ada gambar camarnya."}},
+						{"dita": {"en": "I remember the gull.", "id": "Aku ingat camarnya."}}
+					]
+				},
+				{
+					"from": [-0.4, 1.7, 1.2],
+					"look": [-1.3, 1.5, -1.2],
+					"seconds": 4,
+					"fov": 40,
+					"lines": [
+						{"ivy": {"en": "The grey ledgers leave Heron Point in a Nightjar on the first clear night, with whatever cash Mr Thrale can't explain. I can't take a stolen ledger. I can take a found one.", "id": "Buku abu-abu itu berangkat dari Tanjung Bangau naik Nightjar, malam cerah pertama, bareng uang tunai yang nggak bisa Pak Thrale jelaskan. Buku curian nggak bisa saya terima. Buku temuan bisa."}},
+						{"you": {"en": "And the cash?", "id": "Terus uangnya?"}},
+						{"ivy": {"en": "What cash?", "id": "Uang apa?"}}
+					]
+				}
+			]
+		}
+	},
+	"steps": [
+		{"do": "scene", "scene": "plan", "checkpoint": true},
+		{
+			"do": "choose",
+			"question": {"en": "There's a fence, a gate, and a great deal of sky. How do you get to the aeroplane?", "id": "Ada pagar, ada gerbang, dan langitnya luas. Ke pesawatnya lewat mana?"},
+			"options": [
+				{
+					"text": {"en": "Through the gate, with the soup", "id": "Lewat gerbang, bareng sup"},
+					"detail": {
+						"en": "The night shift gets fed at eleven. Drive in with their supper, drive off without it. Dita keeps the police busy, and you go home by bus.",
+						"id": "Sif malam dikirimi makan jam sebelas. Masuk bawa makan malam mereka, pergi tanpa itu. Dita yang bikin sibuk polisi, kamu pulang naik bus."
+					},
+					"set": {"way_in": "gate"}
+				},
+				{
+					"text": {"en": "Over the fence, from three hundred metres", "id": "Lewat atas pagar, dari tiga ratus meter"},
+					"detail": {
+						"en": "Jump in by parachute, stay out of sight, and leave in the Nightjar. You can't land it anywhere, so you won't.",
+						"id": "Terjun pakai parasut, jangan sampai kelihatan, dan pergi naik Nightjar-nya. Nggak bisa didaratkan di mana pun, jadi nggak usah."
+					},
+					"set": {"way_in": "sky"}
+				}
+			]
+		},
+		{
+			"do": "choose",
+			"question": {"en": "The hold has a customs lock. Who opens it?", "id": "Bagasinya pakai gembok bea cukai. Siapa yang buka?"},
+			"options": [
+				{
+					"text": {"en": "Billie Stroud, 12%", "id": "Billie Stroud, 12%"},
+					"detail": {"en": "A pilot. Has locked herself out of better aeroplanes than this. Quick.", "id": "Pilot. Pernah kekunci di luar pesawat yang lebih bagus dari ini. Cepat."},
+					"set": {"opener": "bayport.billie"}
+				},
+				{
+					"text": {"en": "Teo, 8%", "id": "Teo, 8%"},
+					"detail": {"en": "It's a lock. It hasn't got wheels. He'll need a while.", "id": "Ini gembok. Nggak ada rodanya. Dia butuh waktu."},
+					"set": {"opener": "bayport.teo"}
+				}
+			]
+		},
+		{
+			"do": "talk",
+			"lines": [
+				{"if": "way_in=gate", "teo": {"en": "So we're robbing an airport with soup.", "id": "Jadi kita ngerampok bandara pakai sup."}},
+				{"if": "way_in=gate", "dita": {"en": "Nobody has ever searched soup.", "id": "Nggak pernah ada yang geledah sup."}},
+				{"if": "way_in=sky", "teo": {"en": "So he jumps out of one aeroplane to steal another, to jump out of that.", "id": "Jadi dia loncat dari satu pesawat buat nyolong pesawat lain, terus loncat dari situ juga."}},
+				{"if": "way_in=sky", "dita": {"en": "I'll bring the boat. He'll land in the sea. He lands in everything else.", "id": "Aku bawa perahunya. Dia bakal jatuh di laut. Biasanya juga jatuh ke mana-mana."}},
+				{"ivy": {"en": "I was never here. I shall leave by the front, slowly.", "id": "Saya nggak pernah ke sini. Saya keluar lewat depan, pelan-pelan."}}
+			]
+		}
+	],
+	"skipped": {"way_in": "gate", "opener": "bayport.teo"},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

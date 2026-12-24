@@ -9,7 +9,10 @@
 		"en": "Thirty-one years a driving examiner. Failed the mayor twice.",
 		"id": "Tiga puluh satu tahun jadi penguji SIM. Dua kali nggak lulusin wali kota."
 	},
-	"hello": {"en": "Mirrors, dear. Then speak.", "id": "Lihat spion dulu, Nak. Baru ngomong."},
+	"hello": [
+		{"if": "gideon_safe", "en": "He has timed my kettle, dear. Four minutes ten. Mirrors, then speak.", "id": "Dia menghitung ceret saya, Nak. Empat menit sepuluh detik. Lihat spion, baru ngomong."},
+		{"en": "Mirrors, dear. Then speak.", "id": "Lihat spion dulu, Nak. Baru ngomong."}
+	],
 	"license": "CC-BY-4.0",
 	"author": "openville-contributors"
 }

@@ -1,0 +1,91 @@
+{
+	"id": "bayport.dead_slow",
+	"title": {"en": "Dead Slow", "id": "Pelan Sekali"},
+	"giver": "bayport.bram",
+	"lead": "bayport.dita",
+	"arc": "dita",
+	"order": 64,
+	"after": ["bayport.two_names"],
+	"pay": 160,
+	"call": {
+		"en": "Somebody's been putting lights on the water over the Linnet. Three nights now. I'm not a superstitious man. Come and be one with me.",
+		"id": "Ada yang nyalain lampu di atas Linnet. Sudah tiga malam. Aku bukan orang yang percaya hantu. Sini, temani aku nggak percaya."
+	},
+	"cast": {
+		"bram": {"who": "bayport.bram", "at": {"pier": "end", "offset": [1.4, 0, 1.5], "turn": 160}},
+		"thrale": {"who": "bayport.thrale", "at": {"site": "base.coaster", "offset": [13, 0, 12], "afloat": true}, "wheel": "launch", "later": true}
+	},
+	"cars": {
+		"skiff": {"vehicle": "base.skiff", "at": {"pier": "end", "offset": [-3.7, 0, 4.0], "afloat": true}, "paint": "wood"},
+		"launch": {"vehicle": "base.speedboat", "at": {"site": "base.coaster", "offset": [13, 0, 12], "afloat": true}, "paint": "white", "later": true}
+	},
+	"steps": [
+		{
+			"do": "talk",
+			"checkpoint": true,
+			"lines": [
+				{"bram": {"en": "Nineteen years she's lain there, and nobody's so much as left a flower. Now it's lit up like a fish market.", "id": "Sembilan belas tahun dia di situ, nggak ada yang pernah naruh bunga. Sekarang terangnya kayak pasar ikan."}},
+				{"you": {"en": "It's my father's ship. I'd have noticed flowers.", "id": "Itu kapal ayahku. Kalau ada bunga, aku pasti tahu."}},
+				{"bram": {"en": "Take the skiff before it gets light. Dead slow. Fog carries an engine like gossip.", "id": "Pakai sampan motor itu sebelum terang. Pelan sekali. Di kabut, suara mesin nyebarnya kayak gosip."}}
+			]
+		},
+		{
+			"do": "get_in",
+			"car": "skiff",
+			"time": 5.2,
+			"weather": "fog",
+			"task": {"en": "Get in Bram's skiff, at the end of the pier.", "id": "Naik sampan motor Bram, di ujung dermaga."}
+		},
+		{
+			"do": "go",
+			"to": {"site": "base.coaster", "offset": [-10, 0, -14], "afloat": true},
+			"within": 24,
+			"by": "boat",
+			"passing": true,
+			"enter": ["launch", "thrale"],
+			"checkpoint": true,
+			"fails": {"wrecked": ["skiff"]},
+			"task": {"en": "Take the skiff out to where the Linnet lies.", "id": "Bawa sampannya ke tempat Linnet karam."},
+			"say": [
+				{"bram": {"en": "Her mate was a careful man, your father. I never liked how that report read.", "id": "Ayahmu itu mualim yang hati-hati. Dari dulu aku nggak suka isi laporannya."}},
+				{"you": {"en": "Mate's error. Two words. I can read them.", "id": "Kesalahan mualim. Dua kata. Aku bisa baca."}}
+			]
+		},
+		{
+			"do": "photograph",
+			"who": "thrale",
+			"near": 45,
+			"checkpoint": true,
+			"fails": {"wrecked": ["skiff"]},
+			"task": {"en": "Take a picture of whoever is at the wheel of that launch.", "id": "Foto siapa pun yang pegang kemudi perahu itu."},
+			"say": [
+				{"thrale": {"en": "A buoy here and a buoy there, shipmates. Friday week she's gravel, and we all go to lunch.", "id": "Pelampung di sini, pelampung di sana, kawan-kawan. Jumat depan dia jadi kerikil, terus kita makan siang."}},
+				{"you": {"en": "That's a Halden jacket.", "id": "Itu jaket Halden."}}
+			]
+		},
+		{
+			"do": "go",
+			"to": {"pier": "end", "offset": [-3.7, 0, 6.0], "afloat": true},
+			"within": 14,
+			"by": "boat",
+			"limit": 90,
+			"checkpoint": true,
+			"fails": {"wrecked": ["skiff"]},
+			"task": {"en": "They've seen the flash. Be back at the pier before they've started their engine.", "id": "Mereka lihat kilatnya. Balik ke dermaga sebelum mesin mereka nyala."},
+			"say": [{"thrale": {"en": "Who's there? Speak up, shipmate! We've sandwiches!", "id": "Siapa itu? Bersuara, kawan! Kami punya roti lapis!"}}]
+		},
+		{
+			"do": "talk",
+			"who": "bram",
+			"task": {"en": "Show Bram the picture.", "id": "Tunjukkan fotonya ke Bram."},
+			"lines": [
+				{"bram": {"en": "Corwin Thrale. He's superintendent now. He was only the clerk when she sank.", "id": "Corwin Thrale. Sekarang dia kepala armada. Waktu Linnet karam, dia baru juru tulis."}},
+				{"you": {"en": "They're going to blow her up on Friday week. What's a wreck got that needs blowing up?", "id": "Jumat depan mau diledakkan. Memangnya bangkai kapal punya apa sampai harus diledakkan?"}},
+				{"bram": {"en": "There's a professor at the Tidewater Lab with an air tank. I'd go and be polite to him.", "id": "Ada profesor di Lab Tidewater yang punya tabung udara. Kalau aku jadi kamu, aku bakal sopan sama dia."}}
+			]
+		}
+	],
+	"extras": [{"kind": "under", "seconds": 300}, {"kind": "unhurt"}, {"kind": "whole_car"}],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

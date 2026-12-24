@@ -1,0 +1,323 @@
+{
+	"id": "bayport.excess_baggage",
+	"title": {"en": "Excess Baggage", "id": "Kelebihan Bagasi"},
+	"giver": "bayport.ivy",
+	"starts": "board",
+	"both": true,
+	"arc": "tide",
+	"order": 74,
+	"after": ["bayport.regatta"],
+	"after_any": ["bayport.soup_of_the_day", "bayport.ground_school"],
+	"crew": ["opener"],
+	"pay": 0,
+	"call": {
+		"en": "The forecast is clear. I'm told that matters to some people. I'm told nothing else.",
+		"id": "Ramalan cuacanya cerah. Kata orang itu penting buat sebagian orang. Cuma itu yang saya dengar."
+	},
+	"cast": {
+		"dita": {"who": "bayport.dita", "at": {"stop": "Airfield", "nth": 1, "offset": [16, 0, 0]}, "wheel": "truck", "later": true},
+		"dita_afloat": {"who": "bayport.dita", "at": {"pier": "end", "offset": [-3.8, 0, 4.0], "afloat": true}, "wheel": "boat", "later": true},
+		"opener": {"who": "=opener", "at": {"town": "Redcliff", "offset": [1.4, 0, 0.6]}, "pose": "lean", "health": 200, "later": true},
+		"one": {"who": "bayport.night_watch", "at": {"yard": "apron", "offset": [-20, 0, -13], "turn": 90}, "watch": {"yard": "apron", "offset": [-54, 0, -13], "turn": -90}, "later": true},
+		"two": {"who": "bayport.night_watch_two", "at": {"yard": "apron", "offset": [24, 0, 24], "turn": 90}, "watch": {"yard": "apron", "offset": [-16, 0, 26], "turn": -90}, "later": true}
+	},
+	"cars": {
+		"soup": {"vehicle": "base.van", "at": {"town": "Redcliff", "road": true}, "paint": "white", "later": true},
+		"truck": {"vehicle": "base.pickup", "at": {"stop": "Airfield", "nth": 1, "offset": [16, 0, 0], "road": true}, "paint": "teal_dark", "later": true},
+		"plane": {"vehicle": "base.wagtail", "at": {"yard": "airfield", "offset": [206, 0, -40], "turn": 90}, "paint": "sign_blue", "pilot": true, "later": true},
+		"nightjar": {"vehicle": "base.nightjar", "at": {"yard": "apron", "offset": [-42, 0, 8]}, "pilot": true, "later": true},
+		"boat": {"vehicle": "base.boat", "at": {"pier": "end", "offset": [-3.8, 0, 4.0], "afloat": true}, "later": true}
+	},
+	"steps": [
+		{
+			"do": "talk",
+			"checkpoint": true,
+			"lines": [
+				{"if": "way_in=gate", "ivy": {"en": "I'm not on the line. If I were, I'd say the lock on that hold rings a bell at the police post by the airfield. Somebody might give them something nearer to look at.", "id": "Saya nggak sedang menelepon. Kalau iya, saya bakal bilang gembok bagasi itu nyambung ke pos polisi dekat lapangan. Ada baiknya mereka dikasih tontonan yang lebih dekat."}},
+				{"if": "way_in=gate", "dita": {"en": "I'm good at being nearer.", "id": "Aku jago jadi yang lebih dekat."}},
+				{"if": "way_in=sky", "ivy": {"en": "I'm not on the line. If I were, I'd say the roster has two men on the apron and neither of them looks up.", "id": "Saya nggak sedang menelepon. Kalau iya, saya bakal bilang di daftar itu ada dua penjaga di apron, dan nggak ada yang pernah lihat ke atas."}},
+				{"if": "way_in=sky", "dita": {"en": "I'll be under you with the boat. Try to fall on the wet part.", "id": "Aku di bawahmu, bawa perahu. Usahakan jatuhnya di bagian yang basah."}}
+			]
+		},
+		{
+			"do": "ride",
+			"on": "train",
+			"to": "Redcliff",
+			"if": "way_in=gate",
+			"time": 22,
+			"weather": "clear",
+			"enter": ["opener", "soup"],
+			"checkpoint": true,
+			"task": {"en": "Take the train to Redcliff. The van is where you left it.", "id": "Naik kereta ke Redcliff. Mobilnya masih di tempat kamu tinggal."}
+		},
+		{
+			"do": "get_in",
+			"car": "soup",
+			"if": "way_in=gate",
+			"checkpoint": true,
+			"task": {"en": "Get in the soup van.", "id": "Naik mobil sup."},
+			"say": [{"opener": {"en": "I've put the hat on. Don't look at the hat.", "id": "Topinya sudah kupakai. Jangan lihat topinya."}}]
+		},
+		{
+			"do": "go",
+			"to": {"yard": "apron", "offset": [37.5, 0, 22]},
+			"within": 11,
+			"by": "wheels",
+			"if": "way_in=gate",
+			"with": ["opener"],
+			"let_in": ["apron"],
+			"enter": ["one", "two", "nightjar"],
+			"checkpoint": true,
+			"fails": {"wrecked": ["soup"], "police": true},
+			"task": {"en": "Drive the soup in through the apron gate, at the airfield.", "id": "Bawa supnya masuk lewat gerbang apron, di lapangan terbang."}
+		},
+		{
+			"do": "go",
+			"to": {"yard": "apron", "offset": [-31, 0, -8]},
+			"within": 9,
+			"by": "wheels",
+			"if": "way_in=gate",
+			"with": ["opener"],
+			"fails": {"wrecked": ["soup"], "police": true},
+			"task": {"en": "Round to the far hangar, and stop by the Nightjar.", "id": "Memutar ke hanggar yang jauh, berhenti dekat Nightjar."},
+			"say": [
+				{"two": {"en": "Supper? What is it?", "id": "Makan malam? Sup apa?"}},
+				{"you": {"en": "Lentil.", "id": "Lentil."}},
+				{"two": {"en": "Oh.", "id": "Oh."}}
+			]
+		},
+		{
+			"do": "get_in",
+			"car": "plane",
+			"if": "way_in=sky",
+			"time": 22.5,
+			"weather": "clear",
+			"enter": ["plane"],
+			"checkpoint": true,
+			"task": {"en": "Billie's blue Wagtail is at the end of the runway. Take it.", "id": "Wagtail biru Billie ada di ujung landasan. Pakai itu."}
+		},
+		{
+			"do": "go",
+			"to": {"town": "Marlow Springs"},
+			"within": 280,
+			"by": "plane",
+			"passing": true,
+			"if": "way_in=sky",
+			"fails": {"wrecked": ["plane"]},
+			"task": {"en": "Take off, and climb out over Marlow Springs. Three hundred metres at least.", "id": "Lepas landas, lalu naik sampai atas Marlow Springs. Paling nggak tiga ratus meter."},
+			"say": [{"billie": {"en": "Stroud on the radio. Lights, off. Me, asleep, if anybody asks. Leave the door shut behind you, there's a draught.", "id": "Stroud di radio. Lampu, mati. Aku, tidur, kalau ada yang tanya. Pintunya tutup lagi, anginnya masuk."}}]
+		},
+		{
+			"do": "go",
+			"to": {"yard": "apron", "offset": [26, 0, -16]},
+			"within": 24,
+			"by": "chute",
+			"if": "way_in=sky",
+			"let_in": ["apron"],
+			"enter": ["one", "two", "nightjar"],
+			"checkpoint": true,
+			"task": {"en": "Jump, and come down on the dark end of the apron.", "id": "Loncat, dan mendarat di ujung apron yang gelap."}
+		},
+		{
+			"do": "go",
+			"to": {"yard": "apron", "offset": [-44.4, 0, 11.5]},
+			"within": 3,
+			"by": "foot",
+			"if": "way_in=sky",
+			"checkpoint": true,
+			"fails": {"seen": true},
+			"task": {"en": "Get to the Nightjar in the far hangar. Don't be seen.", "id": "Dekati Nightjar di hanggar yang jauh. Jangan sampai kelihatan."},
+			"say": [{"one": {"en": "Did you hear something?", "id": "Dengar sesuatu nggak?"}}, {"two": {"en": "My stomach. The soup's late.", "id": "Perutku. Supnya telat."}}]
+		},
+		{
+			"do": "wait",
+			"seconds": 26,
+			"skill": "opener",
+			"at": {"yard": "apron", "offset": [-44.4, 0, 11.5]},
+			"within": 5,
+			"by": "foot",
+			"with": ["opener"],
+			"if": "way_in=gate",
+			"checkpoint": true,
+			"task": {"en": "Stay by the hold while the lock comes off.", "id": "Tunggu di dekat bagasi sampai gemboknya lepas."},
+			"say": [
+				{"if": "opener=bayport.billie", "opener": {"en": "Lock, one. Hairpin, one. Dignity, none. And... open.", "id": "Gembok, satu. Jepit rambut, satu. Harga diri, nol. Dan... kebuka."}},
+				{"if": "opener=bayport.teo", "opener": {"en": "If this had an exhaust I'd be done by now.", "id": "Kalau ini ada knalpotnya, dari tadi sudah beres."}}
+			]
+		},
+		{
+			"do": "wait",
+			"seconds": 26,
+			"skill": "opener",
+			"at": {"yard": "apron", "offset": [-44.4, 0, 11.5]},
+			"within": 4,
+			"by": "foot",
+			"if": "way_in=sky",
+			"checkpoint": true,
+			"fails": {"seen": true},
+			"task": {"en": "Work the lock the way you were shown. Stay low.", "id": "Buka gemboknya seperti yang diajarkan. Tetap menunduk."},
+			"say": [
+				{"if": "opener=bayport.billie", "billie": {"en": "Third pin sticks. Swear at it. Not loud.", "id": "Pin ketiga suka macet. Maki saja. Jangan keras-keras."}},
+				{"if": "opener=bayport.teo", "teo": {"en": "Left. No, my left. I'm facing you. In my head I'm facing you.", "id": "Kiri. Bukan, kiriku. Aku menghadap kamu. Di kepalaku aku menghadap kamu."}}
+			]
+		},
+		{
+			"do": "take",
+			"thing": "ledgers",
+			"at": {"yard": "apron", "offset": [-43.6, 0, 10.6], "turn": 90},
+			"checkpoint": true,
+			"model": {
+				"parts": [
+					{"type": "rounded", "size": [0.7, 0.34, 0.46], "radius": 0.03, "offset": [0, 0.17, 0], "color": "olive", "material": "metal"},
+					{"type": "box", "size": [0.3, 0.05, 0.22], "offset": [-0.06, 0.37, 0], "color": "wall_grey", "material": "cloth"},
+					{"type": "box", "size": [0.3, 0.05, 0.22], "offset": [-0.03, 0.42, 0.02], "rot": [0, 11, 0], "color": "wall_grey", "material": "cloth"},
+					{"type": "box", "size": [0.3, 0.05, 0.22], "offset": [-0.07, 0.47, -0.01], "rot": [0, -6, 0], "color": "wall_grey", "material": "cloth"}
+				]
+			},
+			"task": {"en": "Take the grey ledgers.", "id": "Ambil buku abu-abunya."}
+		},
+		{
+			"do": "loot",
+			"at": {"yard": "apron", "offset": [-44.4, 0, 11.5]},
+			"each": 2600,
+			"seconds": 4,
+			"bags": 8,
+			"within": 3,
+			"by": "foot",
+			"task": {"en": "And the cash nobody can explain. Walk off when you've had enough.", "id": "Sama uang yang nggak bisa dijelaskan siapa pun. Pergi kalau sudah cukup."}
+		},
+		{
+			"do": "change",
+			"to": "bayport.dita",
+			"if": "way_in=gate",
+			"enter": ["truck", "dita"],
+			"checkpoint": true,
+			"task": {"en": "The bell's gone at the police post. Change over to Dita.", "id": "Alarm di pos polisi bunyi. Ganti jadi Dita."},
+			"say": [{"dita": {"en": "I can hear them putting their boots on. My turn.", "id": "Kedengaran mereka lagi pakai sepatu. Giliranku."}}]
+		},
+		{
+			"do": "go",
+			"to": {"town": "Marlow Springs", "road": true},
+			"within": 60,
+			"by": "wheels",
+			"passing": true,
+			"if": "way_in=gate",
+			"alarm": "robbery",
+			"checkpoint": true,
+			"fails": {"calm": true, "wrecked": ["truck"]},
+			"task": {"en": "Draw them off to Marlow Springs. Don't lose them yet.", "id": "Pancing mereka ke Marlow Springs. Jangan sampai mereka kehilangan kamu dulu."},
+			"say": [{"dita": {"en": "That's right. Big truck, loud girl. Nothing at all happening at the airfield.", "id": "Benar. Pikap besar, cewek berisik. Di lapangan terbang nggak ada apa-apa."}}]
+		},
+		{
+			"do": "lose_police",
+			"if": "way_in=gate",
+			"checkpoint": true,
+			"task": {"en": "Far enough. Now lose them.", "id": "Sudah cukup jauh. Sekarang lepaskan mereka."}
+		},
+		{
+			"do": "change",
+			"to": "bayport.jun",
+			"if": "way_in=gate",
+			"checkpoint": true,
+			"task": {"en": "Change over to Jun.", "id": "Ganti jadi Jun."}
+		},
+		{
+			"do": "ride",
+			"on": "bus",
+			"from": {"stop": "Airfield"},
+			"to": "Redcliff",
+			"if": "way_in=gate",
+			"checkpoint": true,
+			"orders": {"opener": {"yard": "apron", "offset": [-33, 0, -6]}},
+			"fails": {"police": true},
+			"task": {"en": "Walk out with the bags and take the Line 2 bus to Redcliff.", "id": "Jalan keluar bawa tasnya, naik bus Jalur 2 ke Redcliff."},
+			"say": [
+				{"opener": {"en": "I'll take the pot back to Tansy. She counts the spoons.", "id": "Pancinya kubalikin ke Tansy. Sendoknya dia hitung."}},
+				{"two": {"en": "Off already? You've left the bags.", "id": "Sudah mau pergi? Tasnya ketinggalan."}},
+				{"you": {"en": "They're coming with me. It's bread.", "id": "Ini kubawa. Isinya roti."}}
+			]
+		},
+		{
+			"do": "ride",
+			"on": "train",
+			"from": {"station": "Redcliff"},
+			"to": "Bayport Central",
+			"if": "way_in=gate",
+			"leave": ["opener", "soup"],
+			"checkpoint": true,
+			"fails": {"police": true},
+			"task": {"en": "And the train home.", "id": "Lalu kereta pulang."}
+		},
+		{
+			"do": "get_in",
+			"car": "nightjar",
+			"if": "way_in=sky",
+			"checkpoint": true,
+			"task": {"en": "Get in the Nightjar. The way out is up.", "id": "Naik Nightjar. Jalan keluarnya ke atas."}
+		},
+		{
+			"do": "go",
+			"to": {"pier": "end"},
+			"within": 320,
+			"by": "plane",
+			"passing": true,
+			"if": "way_in=sky",
+			"enter": ["boat"],
+			"fails": {"wrecked": ["nightjar"]},
+			"checkpoint": true,
+			"task": {"en": "Fly it back to Bayport, high, and out over the pier.", "id": "Terbangkan ke Bayport, yang tinggi, sampai lewat dermaga."},
+			"say": [
+				{"two": {"en": "The aeroplane's leaving.", "id": "Pesawatnya pergi."}},
+				{"one": {"en": "It's on the roster.", "id": "Memang ada di daftar."}}
+			]
+		},
+		{
+			"do": "go",
+			"to": {"site": "base.coaster", "afloat": true},
+			"within": 110,
+			"by": "chute",
+			"if": "way_in=sky",
+			"task": {"en": "Jump, and come down in the bay over the Linnet. Dita's on her way.", "id": "Loncat, dan turun di teluk, di atas Linnet. Dita sudah di jalan."},
+			"say": [{"you": {"en": "Fuel for an hour, nose to the horizon. Sorry, old bird.", "id": "Bensin buat satu jam, hidung ke cakrawala. Maaf, ya, burung tua."}}]
+		},
+		{
+			"do": "change",
+			"to": "bayport.dita",
+			"if": "way_in=sky",
+			"enter": ["dita_afloat"],
+			"checkpoint": true,
+			"task": {"en": "Change over to Dita, and go and get him.", "id": "Ganti jadi Dita, dan jemput dia."}
+		},
+		{
+			"do": "bring",
+			"who": "dita_afloat",
+			"to": {"pier": "end", "offset": [-3.8, 0, 6.0], "afloat": true},
+			"within": 14,
+			"by": "boat",
+			"if": "way_in=sky",
+			"checkpoint": true,
+			"task": {"en": "Fish Jun out of the water, and bring him in to the pier.", "id": "Angkat Jun dari air, dan bawa ke dermaga."},
+			"say": [
+				{"dita": {"en": "You're waving. I can see you. Everyone can see you.", "id": "Kamu melambai. Aku lihat. Semua orang lihat."}}
+			]
+		},
+		{
+			"do": "talk",
+			"who": "ivy",
+			"by_phone": true,
+			"lines": [
+				{"if": "way_in=gate", "you": {"en": "I've found some ledgers. On a bus.", "id": "Saya nemu buku besar. Di bus."}},
+				{"if": "way_in=gate", "ivy": {"en": "People leave the most extraordinary things on buses.", "id": "Orang memang suka ketinggalan barang aneh-aneh di bus."}},
+				{"if": "way_in=sky", "you": {"en": "I've found some ledgers. In the sea.", "id": "Saya nemu buku besar. Di laut."}},
+				{"if": "way_in=sky", "ivy": {"en": "They're bone dry.", "id": "Ini kering sekali."}},
+				{"if": "way_in=sky", "you": {"en": "It was a calm night.", "id": "Lautnya tenang."}},
+				{"ivy": {"en": "Page one, the Linnet. Two signatures. I know one of them is a Pell. She ought to hear that from you, not from me.", "id": "Halaman satu, Linnet. Dua tanda tangan. Saya tahu salah satunya Pell. Sebaiknya dia dengar dari kamu, bukan dari saya."}},
+				{"you": {"en": "She knows.", "id": "Dia sudah tahu."}}
+			]
+		}
+	],
+	"sets": {"grey_ledgers": true},
+	"extras": [{"kind": "under", "seconds": 1080}, {"kind": "unhurt"}, {"kind": "whole_car"}],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

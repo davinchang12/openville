@@ -9,7 +9,11 @@
 		"en": "Skipper of the Constance. Pays on Fridays, when Halden pays him.",
 		"id": "Nakhoda Constance. Gajian hari Jumat, kalau Halden bayar dia."
 	},
-	"hello": {"en": "Constance. If you're Halden, she's sunk.", "id": "Constance. Kalau ini Halden, kapalnya sudah karam."},
+	"hello": [
+		{"if": "constance_safe", "en": "Constance. If you're Halden, she's mine now, and no.", "id": "Constance. Kalau ini Halden, kapalnya sekarang punyaku, dan jawabannya nggak."},
+		{"if": "linnet_seen", "en": "Constance. Bilge is dry. I check it every hour now. Every half.", "id": "Constance. Lambungnya kering. Sekarang kucek tiap jam. Tiap setengah jam."},
+		{"en": "Constance. If you're Halden, she's sunk.", "id": "Constance. Kalau ini Halden, kapalnya sudah karam."}
+	],
 	"license": "CC-BY-4.0",
 	"author": "openville-contributors"
 }

@@ -1,0 +1,94 @@
+{
+	"id": "bayport.soup_of_the_day",
+	"title": {"en": "Soup of the Day", "id": "Sup Hari Ini"},
+	"giver": "bayport.mara",
+	"arc": "tide",
+	"order": 72,
+	"after": ["bayport.weather_permitting"],
+	"if": "way_in=gate",
+	"pay": 120,
+	"call": {
+		"en": "I do the books for the woman who feeds Heron Point. She's owed four months by Halden. She'd like to hear your idea about the soup.",
+		"id": "Aku pegang pembukuan ibu yang masak buat Tanjung Bangau. Halden nunggak empat bulan. Dia mau dengar idemu soal sup."
+	},
+	"cast": {
+		"mara": {"who": "bayport.mara", "at": {"shop": "LAUNDROMAT", "offset": [1.1, 0, 0.2], "turn": -15}},
+		"driver": {"who": "bayport.soup_driver", "at": {"shop": "SUNSET DINER", "offset": [-1.6, 0, 1.0], "turn": 70}, "watch": {"shop": "SUNSET DINER", "offset": [2.6, 0, 1.4], "turn": 0}, "later": true}
+	},
+	"cars": {
+		"soup": {"vehicle": "base.van", "at": {"shop": "SUNSET DINER", "offset": [9, 0, 0], "road": true}, "paint": "white", "later": true}
+	},
+	"steps": [
+		{
+			"do": "talk",
+			"checkpoint": true,
+			"lines": [
+				{"mara": {"en": "The van's Tansy's. The driver isn't. He's Halden's cousin, and he wears the gate pass like a medal.", "id": "Mobilnya punya Tansy. Sopirnya bukan. Dia sepupunya Halden, dan kartu gerbangnya dipakai kayak medali."}},
+				{"you": {"en": "Every minute of the day?", "id": "Dipakai terus?"}},
+				{"mara": {"en": "Not at lunch. It gets in his gravy. He hangs it on the chair behind him.", "id": "Kecuali waktu makan siang. Suka kena kuah. Digantung di kursi di belakangnya."}}
+			]
+		},
+		{
+			"do": "go",
+			"to": {"shop": "SUNSET DINER", "offset": [-9, 0, 0.6]},
+			"within": 5,
+			"by": "foot",
+			"time": 13,
+			"enter": ["driver", "soup"],
+			"checkpoint": true,
+			"task": {"en": "Go to the Sunset Diner. Come up on it on foot.", "id": "Pergi ke Sunset Diner. Dekati jalan kaki."}
+		},
+		{
+			"do": "take",
+			"thing": "pass",
+			"at": {"shop": "SUNSET DINER", "offset": [-3.4, 0, 0.3], "turn": 30},
+			"checkpoint": true,
+			"fails": {"seen": true},
+			"model": {
+				"parts": [
+					{"type": "box", "size": [0.42, 0.04, 0.42], "offset": [0, 0.46, 0], "color": "wood", "material": "wood"},
+					{"type": "box", "size": [0.04, 0.46, 0.04], "offset": [0.18, 0.23, 0.18], "mirror": true, "color": "wood", "material": "wood"},
+					{"type": "box", "size": [0.04, 0.95, 0.04], "offset": [0.18, 0.47, -0.19], "mirror": true, "color": "wood", "material": "wood"},
+					{"type": "box", "size": [0.4, 0.12, 0.03], "offset": [0, 0.86, -0.19], "color": "wood", "material": "wood"},
+					{"type": "box", "size": [0.09, 0.13, 0.01], "offset": [0.02, 0.72, -0.215], "color": "sign_blue", "material": "plastic"},
+					{"type": "box", "size": [0.015, 0.14, 0.01], "offset": [0.02, 0.83, -0.213], "color": "sign_yellow", "material": "cloth"}
+				]
+			},
+			"task": {"en": "Take the pass off the chair while he looks the other way.", "id": "Ambil kartunya dari kursi waktu dia lihat ke arah lain."}
+		},
+		{
+			"do": "get_in",
+			"car": "soup",
+			"checkpoint": true,
+			"fails": {"seen": true},
+			"task": {"en": "Now the van. Quietly. It's full.", "id": "Sekarang mobilnya. Pelan-pelan. Isinya penuh."}
+		},
+		{
+			"do": "bring",
+			"car": "soup",
+			"to": {"town": "Redcliff", "road": true},
+			"within": 12,
+			"checkpoint": true,
+			"fails": {"police": true},
+			"task": {"en": "Leave the van in Redcliff, a street from the station. Don't spill.", "id": "Tinggal mobilnya di Redcliff, satu jalan dari stasiun. Jangan sampai tumpah."},
+			"say": [
+				{"tansy": {"en": "Is that my van I can hear? This is Tansy. Take the corners like you're carrying a baby. Forty litres of baby.", "id": "Itu suara mobilku, kan? Ini Tansy. Kalau belok, anggap lagi gendong bayi. Bayi empat puluh liter."}},
+				{"you": {"en": "What's in it?", "id": "Isinya apa?"}},
+				{"tansy": {"en": "Lentil. It's always lentil. They keep asking what the soup of the day is, and I keep telling them which day it is.", "id": "Lentil. Selalu lentil. Mereka nanya terus sup hari ini apa, dan aku jawab terus hari ini hari apa."}}
+			]
+		},
+		{
+			"do": "talk",
+			"who": "tansy",
+			"by_phone": true,
+			"lines": [
+				{"you": {"en": "It's in Redcliff. Hardly spilt.", "id": "Sudah di Redcliff. Hampir nggak tumpah."}},
+				{"tansy": {"en": "Then on the night you say supper, and they say what is it, and you say lentil, and they'll look so sad they won't look at anything else.", "id": "Nanti malamnya kamu bilang makan malam, mereka tanya sup apa, kamu jawab lentil, dan saking sedihnya mereka nggak bakal lihat yang lain."}}
+			]
+		}
+	],
+	"sets": {"has_pass": true},
+	"extras": [{"kind": "under", "seconds": 660}, {"kind": "whole_car"}, {"kind": "unseen"}],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

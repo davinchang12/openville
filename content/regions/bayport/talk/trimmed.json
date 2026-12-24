@@ -1,0 +1,10 @@
+{
+	"id": "bayport.trimmed",
+	"if": "tide=trimmed",
+	"lines": [
+		{"en": "One bad apple, Halden says. Funny how the barrel keeps its name on the building.", "id": "Kata Halden cuma satu oknum. Lucu, ya, nama perusahaannya tetap nempel di gedung."},
+		{"en": "Thrale's gone inside. I hear he calls the guards shipmate.", "id": "Thrale sudah dipenjara. Katanya sipirnya dipanggil kawan juga."}
+	],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

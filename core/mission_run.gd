@@ -700,7 +700,7 @@ func name_of(who: String) -> String:
 		return person(who).name_text
 	if def.get("cast", {}).has(who):
 		return _name_of(who)
-	return Content.display_name(Content.people.get(who, {"name": {"en": who}}))
+	return Content.display_name(Content.people.get(GameState.region_id + "." + who, {"name": {"en": who}}))
 
 
 func hold_phone(up: bool) -> void:

@@ -7,7 +7,7 @@ extends RefCounted
 ##   {"counter": "CORNER DELI"}     inside a walk-in shop, where you stand to buy
 ##   {"landmark": "hospital"}    in front of it
 ##   {"town": "Ashby"}           at a door there ("nth" for another one)
-##   {"pier": "start"|"end"}
+##   {"pier": "start"|"end"}     on its planks; before the start of them, on the land there
 ##   {"home": "front"|"garage"|"room"}
 ##   {"hall": "bank", "spot": "vault"}   a place in a room (core/interior.gd)
 ##   {"who": "teo"}, {"car": "van"}      wherever they are now (in a mission)
@@ -43,7 +43,7 @@ static func find(world: Node, where: Dictionary, run: Node = null) -> Transform3
 	var spot := _named(world, where, run)
 	if not known(spot):
 		return NOWHERE
-	var level := where.has("counter") or where.has("hall") or where.has("pier") or where.has("home") or where.has("who") or where.has("car") or where.has("station")
+	var level := where.has("counter") or where.has("hall") or _on_the_planks(where) or where.has("home") or where.has("who") or where.has("car") or where.has("station")
 	if where.has("offset"):
 		var aside: Array = where["offset"]
 		spot.origin += spot.basis * Vector3(float(aside[0]), float(aside[1]), -float(aside[2]))
@@ -60,6 +60,11 @@ static func find(world: Node, where: Dictionary, run: Node = null) -> Transform3
 	if not level:
 		spot.origin.y = ground(world, spot.origin) + (float(where["offset"][1]) if where.has("offset") else 0.0)
 	return spot
+
+
+## At the pier, and not on the land before it?
+static func _on_the_planks(where: Dictionary) -> bool:
+	return where.has("pier") and not (where["pier"] == "start" and where.has("offset") and float(where["offset"][2]) < 0.0)
 
 
 static func _named(world: Node, where: Dictionary, run: Node) -> Transform3D:

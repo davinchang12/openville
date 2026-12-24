@@ -1,0 +1,128 @@
+{
+	"id": "bayport.night_bus",
+	"title": {"en": "Night Bus", "id": "Bus Malam"},
+	"giver": "bayport.linus",
+	"starts": "phone",
+	"both": true,
+	"arc": "tide",
+	"order": 70,
+	"after": ["bayport.high_water", "bayport.second_signature"],
+	"pay": 0,
+	"call": {
+		"en": "It's Linus Achterberg. I'm at the bus stop by the marina. I've been here since lunch. There are two cars that have also been here since lunch.",
+		"id": "Ini Linus Achterberg. Saya di halte dekat marina. Dari siang saya di sini. Ada dua mobil yang juga dari siang di sini."
+	},
+	"cast": {
+		"dita": {"who": "bayport.dita", "at": {"shop": "HALYARD DELI", "offset": [1.2, 0, 0.8], "turn": 20}, "pose": "lean"},
+		"linus": {"who": "bayport.linus", "at": {"stop": "Halyard Marina", "offset": [0.8, 0, -0.4]}, "health": 160, "later": true}
+	},
+	"cars": {
+		"truck": {"vehicle": "base.pickup", "at": {"shop": "HALYARD DELI", "road": true}, "paint": "teal_dark"}
+	},
+	"steps": [
+		{
+			"do": "go",
+			"to": {"shop": "HALYARD DELI"},
+			"within": 6,
+			"time": 22,
+			"checkpoint": true,
+			"task": {"en": "Meet Dita outside the Halyard Deli.", "id": "Temui Dita di depan Halyard Deli."}
+		},
+		{
+			"do": "talk",
+			"who": "dita",
+			"checkpoint": true,
+			"task": {"en": "Talk to Dita.", "id": "Bicara sama Dita."},
+			"lines": [
+				{"dita": {"en": "One accountant, one stop, two sedans. They're waiting for him to go home so nobody sees.", "id": "Satu akuntan, satu halte, dua sedan. Mereka nunggu dia pulang biar nggak ada yang lihat."}},
+				{"you": {"en": "Then somebody should be more interesting than an accountant.", "id": "Berarti harus ada yang lebih menarik daripada akuntan."}},
+				{"dita": {"en": "I'll be interesting. You be boring. Put him on the bus and sit on him.", "id": "Aku yang jadi menarik. Kamu jadi membosankan. Naikkan dia ke bus, terus jagain."}},
+				{"you": {"en": "I've waited my whole life to be asked that.", "id": "Seumur hidup aku nunggu disuruh begitu."}}
+			]
+		},
+		{
+			"do": "change",
+			"to": "bayport.dita",
+			"checkpoint": true,
+			"task": {"en": "Change over to Dita.", "id": "Ganti jadi Dita."}
+		},
+		{
+			"do": "get_in",
+			"car": "truck",
+			"orders": {"dita": {"stop": "Halyard Marina", "offset": [-1.6, 0, -0.6]}},
+			"task": {"en": "Get in the truck. Let Jun walk to the stop.", "id": "Naik pikap. Biar Jun jalan ke halte."}
+		},
+		{
+			"do": "go",
+			"to": {"stop": "Halyard Marina", "road": true},
+			"within": 16,
+			"by": "wheels",
+			"passing": true,
+			"enter": ["linus"],
+			"checkpoint": true,
+			"fails": {"wrecked": ["truck"]},
+			"task": {"en": "Drive past the stop. Be seen.", "id": "Lewat di depan halte. Sampai kelihatan."}
+		},
+		{
+			"do": "shake_off",
+			"cars": 2,
+			"vehicle": "base.sedan",
+			"checkpoint": true,
+			"fails": {"wrecked": ["truck"]},
+			"task": {"en": "They took it. Lead them away, then lose them.", "id": "Mereka kepancing. Bawa mereka menjauh, terus lepaskan."},
+			"say": [
+				{"dita": {"en": "Good evening, gentlemen. Yes. The Pell girl. The one with the photographs.", "id": "Malam, Bapak-bapak. Iya. Anaknya Pell. Yang punya fotonya."}},
+				{"you": {"en": "Is it working?", "id": "Berhasil?"}},
+				{"dita": {"en": "One of them's eating. He's put it down. It's working.", "id": "Yang satu lagi makan. Makanannya ditaruh. Berarti berhasil."}}
+			]
+		},
+		{
+			"do": "change",
+			"to": "bayport.jun",
+			"checkpoint": true,
+			"task": {"en": "They're off you. Change over to Jun, at the stop.", "id": "Mereka sudah lepas. Ganti jadi Jun, di halte."}
+		},
+		{
+			"do": "talk",
+			"who": "linus",
+			"checkpoint": true,
+			"task": {"en": "Collect the accountant.", "id": "Jemput akuntannya."},
+			"lines": [
+				{"linus": {"en": "You came. I'd prepared a speech in case you didn't.", "id": "Kamu datang. Saya sudah siapkan pidato, siapa tahu nggak."}},
+				{"you": {"en": "Tell it to me on the bus. Have you got two dollars?", "id": "Nanti ceritanya di bus. Punya dua dolar?"}},
+				{"linus": {"en": "I'm an accountant. I have exactly two dollars.", "id": "Saya akuntan. Uang saya pas dua dolar."}}
+			]
+		},
+		{
+			"do": "ride",
+			"on": "bus",
+			"from": {"stop": "Halyard Marina"},
+			"to": "Bayport Central",
+			"with": ["linus"],
+			"checkpoint": true,
+			"task": {"en": "Take the Line 1 bus to Bayport Central with Linus.", "id": "Naik bus Jalur 1 ke Bayport Central sama Linus."},
+			"say": [
+				{"linus": {"en": "There are three sets of books. White for the auditors, black for the owners. And grey, for the sea.", "id": "Pembukuannya ada tiga. Putih buat auditor, hitam buat pemilik. Dan abu-abu, buat laut."}},
+				{"you": {"en": "What does the sea need books for?", "id": "Buat apa laut punya pembukuan?"}},
+				{"linus": {"en": "Everything Halden ever sank on purpose is in the grey ones. What it cost, what it was insured for, and who signed. The Linnet is on page one.", "id": "Semua yang pernah sengaja ditenggelamkan Halden ada di yang abu-abu. Harganya, nilai asuransinya, dan siapa yang teken. Linnet ada di halaman satu."}},
+				{"linus": {"en": "The last line is new. Constance. The amount is filled in. The date says: first bad storm.", "id": "Baris terakhir masih baru. Constance. Jumlahnya sudah diisi. Tanggalnya tertulis: badai besar pertama."}},
+				{"you": {"en": "Bram lives on that tug.", "id": "Bram tinggal di kapal tunda itu."}},
+				{"linus": {"en": "I know. That's when I stopped sleeping.", "id": "Saya tahu. Sejak itu saya nggak bisa tidur."}}
+			]
+		},
+		{
+			"do": "talk",
+			"who": "linus",
+			"task": {"en": "See Linus off.", "id": "Lepas Linus pergi."},
+			"lines": [
+				{"linus": {"en": "Thrale flies the books out of Heron Point after the regatta, in the Nightjar. Someone from Lanyard Mutual should be told. Not by me. I'm going to my sister's.", "id": "Habis regata, Thrale menerbangkan bukunya dari Tanjung Bangau, pakai Nightjar. Orang Lanyard Mutual harus dikasih tahu. Jangan saya. Saya mau ke rumah kakak saya."}},
+				{"you": {"en": "Where's that?", "id": "Di mana itu?"}},
+				{"linus": {"en": "On a train. She's a conductor. It's the safest place I know.", "id": "Di kereta. Dia kondektur. Itu tempat paling aman yang saya tahu."}}
+			]
+		}
+	],
+	"sets": {"linus_away": true},
+	"extras": [{"kind": "under", "seconds": 720}, {"kind": "whole_car"}, {"kind": "unseen"}],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

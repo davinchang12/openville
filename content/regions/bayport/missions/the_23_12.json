@@ -1,0 +1,102 @@
+{
+	"id": "bayport.the_23_12",
+	"title": {"en": "The 23:12", "id": "Pukul 23.12"},
+	"giver": "bayport.bram",
+	"lead": "bayport.dita",
+	"arc": "dita",
+	"order": 66,
+	"after": ["bayport.the_linnet"],
+	"pay": 240,
+	"call": {
+		"en": "I dried out that log of your father's on the engine. There's a name on the last page, and he's alive. He lives by the railway. You'll see why.",
+		"id": "Buku catatan ayahmu sudah kukeringkan di atas mesin. Ada nama di halaman terakhir, dan orangnya masih hidup. Rumahnya dekat rel. Nanti kamu tahu kenapa."
+	},
+	"cast": {
+		"bram": {"who": "bayport.bram", "at": {"pier": "end", "offset": [1.4, 0, 1.5], "turn": 160}},
+		"gideon": {"who": "bayport.gideon", "at": {"station": "Saltmarsh", "offset": [3, 0, -1.2]}, "health": 160, "later": true},
+		"agnes": {"who": "bayport.agnes", "at": {"shop": "BAKERY", "offset": [-1.0, 0, 0.4], "turn": 15}, "later": true}
+	},
+	"cars": {
+		"sedan": {"vehicle": "base.sedan", "at": {"town": "Saltmarsh", "road": true}, "paint": "wall_sand", "later": true}
+	},
+	"steps": [
+		{
+			"do": "talk",
+			"checkpoint": true,
+			"lines": [
+				{"bram": {"en": "Gideon Frome, steward. Five went out on the Linnet and he's the one who walked home.", "id": "Gideon Frome, pelayan kapal. Lima orang berangkat naik Linnet, dan cuma dia yang pulang."}},
+				{"you": {"en": "Nobody told me anyone did.", "id": "Nggak ada yang pernah bilang ada yang selamat."}},
+				{"bram": {"en": "Nobody was told. Take the train. Thrale's lads know your truck, and they know my everything.", "id": "Memang nggak ada yang dikasih tahu. Naik kereta. Anak buah Thrale hafal pikapmu, dan hafal semua punyaku."}}
+			]
+		},
+		{
+			"do": "ride",
+			"on": "train",
+			"to": "Saltmarsh",
+			"enter": ["gideon", "sedan"],
+			"checkpoint": true,
+			"task": {"en": "Take the train to Saltmarsh.", "id": "Naik kereta ke Saltmarsh."}
+		},
+		{
+			"do": "talk",
+			"who": "gideon",
+			"checkpoint": true,
+			"task": {"en": "Speak to the man on the platform with the watch.", "id": "Ajak bicara orang yang pegang jam di peron."},
+			"lines": [
+				{"gideon": {"en": "You are Anders's girl. You have his way of looking at a clock as if it owed you.", "id": "Anda anaknya Anders. Cara Anda melihat jam sama persis, seolah jamnya punya utang."}},
+				{"you": {"en": "I found the valves.", "id": "Aku sudah ketemu katupnya."}},
+				{"gideon": {"en": "Ah. Then there is a car outside, and two gentlemen who have been pretending to read since the 9:40. I suggest we leave before the 10:15.", "id": "Ah. Kalau begitu, di luar ada mobil, dan dua orang yang pura-pura membaca sejak kereta 9.40. Saya sarankan kita pergi sebelum 10.15."}}
+			]
+		},
+		{
+			"do": "get_in",
+			"car": "sedan",
+			"with": ["gideon"],
+			"task": {"en": "Get in his car. It has never been over forty.", "id": "Naik mobilnya. Belum pernah lebih dari empat puluh."}
+		},
+		{
+			"do": "shake_off",
+			"cars": 1,
+			"vehicle": "base.coupe",
+			"with": ["gideon"],
+			"checkpoint": true,
+			"fails": {"wrecked": ["sedan"]},
+			"task": {"en": "Shake off the men from the station.", "id": "Lepas dari orang-orang stasiun itu."},
+			"say": [
+				{"gideon": {"en": "They are gaining. I say so only for the record.", "id": "Mereka makin dekat. Saya bilang begini hanya untuk dicatat."}},
+				{"you": {"en": "Hold on to something.", "id": "Pegangan."}},
+				{"gideon": {"en": "I am holding my hat. It was the last thing I saved.", "id": "Saya pegang topi. Itu barang terakhir yang saya selamatkan."}}
+			]
+		},
+		{
+			"do": "bring",
+			"who": "gideon",
+			"to": {"shop": "BAKERY", "road": true},
+			"within": 10,
+			"enter": ["agnes"],
+			"checkpoint": true,
+			"fails": {"police": true},
+			"task": {"en": "Bring Gideon to Agnes, at the bakery. Nobody argues with Agnes.", "id": "Antar Gideon ke Agnes, di toko roti. Nggak ada yang berani bantah Agnes."},
+			"say": [
+				{"gideon": {"en": "It was 23:12. The sea was flat. Ships do not sink on a flat sea at 23:12.", "id": "Waktu itu pukul 23.12. Lautnya tenang. Kapal tidak tenggelam di laut tenang pukul 23.12."}},
+				{"gideon": {"en": "Your father sent me up for the flare gun. He said, tell them I shut the first one. Then he went back down for the others.", "id": "Ayah Anda menyuruh saya naik ambil pistol suar. Katanya, bilang ke mereka katup pertama sudah saya tutup. Lalu dia turun lagi untuk yang lain."}},
+				{"you": {"en": "And you told them?", "id": "Dan Bapak bilang ke mereka?"}},
+				{"gideon": {"en": "I told a clerk with a sandwich. He wrote down: mate's error. I was given a pension and a house by the line. I have met every train since, in case it was somebody asking.", "id": "Saya bilang ke juru tulis yang sedang makan roti lapis. Dia tulis: kesalahan mualim. Saya diberi pensiun dan rumah di dekat rel. Sejak itu saya tunggu setiap kereta, siapa tahu ada yang datang bertanya."}}
+			]
+		},
+		{
+			"do": "talk",
+			"who": "agnes",
+			"task": {"en": "Ask Agnes for a room.", "id": "Minta kamar ke Agnes."},
+			"lines": [
+				{"agnes": {"en": "He may have the back room. Does he snore?", "id": "Boleh pakai kamar belakang. Dia ngorok?"}},
+				{"gideon": {"en": "Between two and four, madam.", "id": "Antara jam dua dan empat, Bu."}},
+				{"agnes": {"en": "Then we shall get on. And you, girl. Forty, in a thirty.", "id": "Kalau begitu cocok. Dan kamu, Nak. Empat puluh, di jalan tiga puluh."}}
+			]
+		}
+	],
+	"sets": {"gideon_safe": true},
+	"extras": [{"kind": "under", "seconds": 900}, {"kind": "whole_car"}, {"kind": "unseen"}],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

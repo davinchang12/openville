@@ -1,0 +1,11 @@
+{
+	"id": "bayport.published",
+	"if": "ending=published",
+	"lines": [
+		{"en": "They found all forty names. My gran's on it. Spelled right, even.", "id": "Empat puluh nama itu ketemu semua. Nenekku ada. Ejaannya benar, lagi."},
+		{"en": "Halden's sign on Tern Street has come down. It's being used as a table.", "id": "Papan Halden di Tern Street sudah turun. Sekarang dipakai jadi meja."},
+		{"en": "You're the one with the uncle, aren't you? He'd have hated the fuss.", "id": "Kamu yang pamannya itu, kan? Dia pasti benci ribut-ribut begini."}
+	],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

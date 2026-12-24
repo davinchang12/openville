@@ -1,0 +1,7 @@
+{
+	"id": "bayport.night_watch_two",
+	"name": {"en": "Night watchman", "id": "Penjaga malam"},
+	"look": {"shirt": "navy", "pants": "olive", "skin": "skin_dark"},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

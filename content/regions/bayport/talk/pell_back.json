@@ -1,0 +1,9 @@
+{
+	"id": "bayport.pell_back",
+	"if": "pell=forgiven",
+	"lines": [
+		{"en": "Old Pell's got company on the pier these evenings. They don't talk. It looks nice.", "id": "Pak Pell sekarang ada temannya di dermaga tiap sore. Nggak ngobrol. Kelihatannya enak."}
+	],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

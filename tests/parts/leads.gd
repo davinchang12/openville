@@ -515,6 +515,26 @@ func _a_job_for_two() -> void:
 	await t.frames(3)
 	t.check(leads.body_of(DITA) != null, "given up, she is still there beside you")
 
+	missions.start("bayport.night_bus")
+	missions.run._from_step(1)
+	var hers: Vector3 = missions.run.person("dita").global_position
+	await _put(hers + Vector3(0, 0, 260))
+	t.check(_refused("part"), "each at an end of it, there is no changing over until the job asks for it (%s)" % [told])
+	missions.run._from_step(2)
+	main.wanted.alarmed("stolen_car", player.global_position)
+	await t.frames(2)
+	t.check(leads.switch() and leads.flight.on, "when it does, there is a way over, the police after you or not")
+	await _until(20.0, func() -> bool: return not leads.flight.on)
+	t.check(GameState.who == DITA and player.global_position.distance_to(hers) < 4.0 and main.wanted.stars == 0, "to where she waits, and nobody is after her (%.1f m off, %d stars)" % [player.global_position.distance_to(hers), main.wanted.stars])
+	var his: Node3D = missions.run.person("dita")
+	t.check(his != null and his.person_id == JUN and his.global_position.distance_to(hers) > 200.0, "and he is where you left him")
+	await _until(3.0, func() -> bool: return missions.run.objective.at == 3)
+	t.check(missions.run.objective.at == 3, "and the job goes on with her")
+	missions.leave()
+	await _as(JUN)
+	main.wanted.clear()
+	await t.frames(3)
+
 
 # --- How it is asked for ---------------------------------------------------------------------------------
 

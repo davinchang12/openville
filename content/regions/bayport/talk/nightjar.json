@@ -1,0 +1,10 @@
+{
+	"id": "bayport.nightjar",
+	"if": ["grey_ledgers", "way_in=sky"],
+	"lines": [
+		{"en": "A Nightjar went out over the bay with nobody in it. They say it's still going.", "id": "Ada Nightjar terbang ke teluk, nggak ada orangnya. Katanya masih terbang sampai sekarang."},
+		{"en": "The night watch at Heron Point signed for that aeroplane leaving. Both of them. In ink.", "id": "Penjaga malam Tanjung Bangau tanda tangan waktu pesawat itu pergi. Dua-duanya. Pakai tinta."}
+	],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

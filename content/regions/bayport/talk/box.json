@@ -1,0 +1,10 @@
+{
+	"id": "bayport.box",
+	"if": "has_papers",
+	"lines": [
+		{"en": "Somebody did the Bayport Trust. Took one box and wiped their feet.", "id": "Ada yang bobol Bayport Trust. Cuma ambil satu kotak, dan sempat ngelap sepatu."},
+		{"en": "My sister banks there. She said the robbers were politer than the counter.", "id": "Kakakku nabung di sana. Katanya perampoknya lebih sopan dari tellernya."}
+	],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}
