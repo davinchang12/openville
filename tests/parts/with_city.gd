@@ -445,7 +445,7 @@ func _out_of_town() -> void:
 		var half: float = yard["size"].length() * 0.5
 		if gen.city_gap(middle.x, middle.z) < half or absf(gen.height(middle.x, middle.z) - middle.y) > 0.6 or middle.y < gen.sea_level:
 			wrong.append(id)
-	_t.check(gen.roads.yards.size() == 4 and wrong.is_empty(), "the helipad, the respray, the customs yard and the base are out of town on level land (%d, wrong: %s)" % [gen.roads.yards.size(), wrong])
+	_t.check(gen.roads.yards.size() == 5 and wrong.is_empty(), "the helipad, the respray, the customs yard, the base and the ranger are out of town on level land (%d, wrong: %s)" % [gen.roads.yards.size(), wrong])
 
 
 # --- Shops with a part -------------------------------------------------------------------------------
