@@ -96,7 +96,16 @@ func _by_key(t: Node, main: Node, rig: Node3D, player: Node3D) -> void:
 	player.exit_vehicle()
 	await t.frames(2)
 	t.check(not player.body().headless, "and the head is on again")
-	car.queue_free()
+	# (As when a game is loaded from the driver's seat: out of it, and the car gone, at once.)
+	player.enter_vehicle(car)
+	rig.views[true] = 2
+	await t.frames(10)
+	var hidden := not _drawn(player.body(), camera)
+	player.exit_vehicle()
+	car.free()
+	await t.frames(5)
+	rig.views[true] = 0
+	t.check(hidden and _drawn(player.body(), camera), "the car gone from under you, you are still seen afterwards")
 
 
 ## A truck, a bus, a van standing at your back, however you look and on whatever screen: what
@@ -194,7 +203,7 @@ func _stopped_behind(t: Node, main: Node, rig: Node3D, player: Node3D) -> void:
 	await t.frames(60)
 
 
-## Is any of a vehicle drawn by the camera?
+## Is any of a vehicle, or a body, drawn by the camera?
 func _drawn(car: Node3D, camera: Camera3D) -> bool:
 	return car.find_children("*", "GeometryInstance3D", true, false).any(func(part: GeometryInstance3D) -> bool: return part.is_visible_in_tree() and part.layers & camera.cull_mask != 0)
 

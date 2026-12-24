@@ -13,6 +13,7 @@ const OUTSIDE := 1 << 18
 
 var _world: Node
 var _car: Node3D
+var _hides := false  # a car, and you in it, are out of the camera's sight
 var _inside: Node3D
 var _wheel: Node3D
 var _needles: Array[Node3D] = []
@@ -75,12 +76,13 @@ func _process(delta: float) -> void:
 	var car: Node3D = _world.player.vehicle
 	if car and (not rig.in_first() or car.def.get("rider_visible", false) or car.def.get("air", false)):
 		car = null
-	if car != _car or (car and not is_instance_valid(_inside)):
+	# (A car may be gone the moment you are out of it, as when a game is loaded: you are not.)
+	if car != _car or (car and not is_instance_valid(_inside)) or (car == null and _hides):
 		if is_instance_valid(_inside):
 			_inside.queue_free()
 		_inside = null
-		if is_instance_valid(_car):
-			_show_outside(_car, true)
+		if _hides:
+			_show_outside(_car if is_instance_valid(_car) else null, true)
 		_car = car
 		if car:
 			_fit(car)
@@ -94,8 +96,9 @@ func _process(delta: float) -> void:
 
 
 func _show_outside(car: Node3D, on: bool) -> void:
+	_hides = not on
 	# (And whoever sits in it: the arms at the wheel here are the ones you see.)
-	for whole: Node in [car.get_node("Model"), _world.player.body()]:
+	for whole: Node in [car.get_node("Model"), _world.player.body()] if car else [_world.player.body()]:
 		for part: GeometryInstance3D in whole.find_children("*", "GeometryInstance3D", true, false):
 			part.layers = 1 if on else OUTSIDE
 	var camera: Camera3D = _world.camera_rig._camera
