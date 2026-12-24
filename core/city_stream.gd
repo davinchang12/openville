@@ -54,7 +54,7 @@ const LATE := 1.25
 ## there are no shadows: to hand a big one over takes too long there.
 const PHONE := 85.0  # (a reach of less is one's)
 const PHONE_PIECE := 9000
-const PIECE := 24000
+const PIECE := 40000
 ## For the first picture.
 const FIRST_BUDGET := 260000
 const FIRST_RADIUS := 80.0
@@ -325,6 +325,8 @@ func _look(eye: Vector3, feet: Vector3, ahead := Vector3.ZERO) -> void:
 			_making = null
 		elif _making_layers & 1 << MeshBatcher.MAIN:
 			_nearest_missing = minf(_nearest_missing, off)
+	for number: int in _built:
+		_show(number)
 	# (The nearest last: they are taken from the end.)
 	var farther := func(a: int, b: int) -> bool: return urgent[a] > urgent[b]
 	_solid_wanted.sort_custom(farther)
@@ -431,7 +433,7 @@ func _finish() -> void:
 	for left in _wanted:
 		if not _built.has(left):
 			_nearest_missing = minf(_nearest_missing, _off(left, _eye))
-	_flag(number, true)
+	_show(number)
 	block_built.emit(lots.by_number[number]["at"])
 
 
@@ -447,7 +449,17 @@ func _let_go(number: int) -> void:
 		_solid.erase(number)
 
 
+## In full, or what stands in for it: built round you under the title, while the picture is
+## from high over another part of town, it need not be drawn yet.
+func _show(number: int) -> void:
+	var near := _off(number, _eye) <= reach + LINGER
+	_built[number].visible = near
+	_flag(number, near)
+
+
 func _flag(number: int, near: bool) -> void:
+	if (_flags.get_pixel(number % 32, number / 32).r > 0.5) == near:
+		return
 	_flags.set_pixel(number % 32, number / 32, Color.RED if near else Color.BLACK)
 	_near.update(_flags)
 
