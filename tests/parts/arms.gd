@@ -5,6 +5,8 @@ extends "res://tests/parts/guns.gd"
 ## the next cover (core/cover.gd), and what those on the other side do together
 ## (core/gunman.gd). On the street of tests/parts/guns.gd, with the same helpers.
 
+const StreetKit := preload("res://core/street_kit.gd")
+const WeaponInHand := preload("res://core/weapon_in_hand.gd")
 const Attachments := preload("res://core/attachments.gd")
 const CarWindow := preload("res://core/car_window.gd")
 const FuelTrail := preload("res://core/fuel_trail.gd")
@@ -487,6 +489,43 @@ func _seen_with_it() -> void:
 
 # --- The bench, and what lies about ------------------------------------------------------
 
+## Whatever is for sale and whatever is fitted beside it: on the counter, not in the till
+## and not in one another.
+func _room_on_the_counter() -> void:
+	var way: Array = store.shop["way"]
+	var facade := Transform3D(Basis(Vector3.UP, store.shop["yaw"]), Vector3.ZERO)
+	facade.origin = (way[4] as Vector3) - facade.basis * Vector3(0, 0, -0.4)
+	# (Its end is midway between the counter's and the wall: core/street_kit.gd.)
+	var width := absf((facade.affine_inverse() * (way[1] as Vector3)).x) * 4.0 - 2.6
+	var half := StreetKit.counter_width(width) * 0.5
+	var till := AABB(StreetKit.till_at(width) - StreetKit.TILL * 0.5, StreetKit.TILL)
+	var amiss: Array[String] = []
+	var for_sale := 0.0
+	for id: String in Content.weapons:
+		var one: Node3D = WeaponInHand.model_of(id)
+		store.lay(one, Vector3(store.GOODS, 0.05, -0.05))
+		var takes: AABB = facade.affine_inverse() * store.counter.global_transform * store.span(one)
+		for_sale = maxf(for_sale, takes.end.x + half)
+		if takes.intersects(till) or takes.position.x < -half:
+			amiss.append("%s for sale %s" % [id, takes])
+		one.free()
+	var least := INF
+	var longest := 0.0
+	for id: String in Content.weapons:
+		var fits: Array = store.bench.options(id)
+		if fits.is_empty():
+			continue
+		var one: Node3D = WeaponInHand.model_of(id, Attachments.fitting(fits, id))
+		store.lay(one, store.bench.LIES)
+		var takes: AABB = facade.affine_inverse() * store.bench.global_transform * store.span(one)
+		least = minf(least, takes.position.x + half)
+		longest = maxf(longest, takes.size.x)
+		if takes.intersects(till) or takes.end.x > half:
+			amiss.append("%s on the bench %s" % [id, takes])
+		one.free()
+	t.check(amiss.is_empty() and least > for_sale and longest > 1.0, "every weapon has room on the bench with all that fits it (the longest %.2f m), clear of the till and of what is for sale beside it (%.2f m along the counter to %.2f) %s" % [longest, for_sale, least, amiss])
+
+
 func _at_the_bench() -> void:
 	await _alone()
 	main.day_night.set_time(12.0)
@@ -496,10 +535,11 @@ func _at_the_bench() -> void:
 	gunplay.take("base.pistol")
 	gunplay.take("base.smg")
 	gunplay.draw(0)
-	player.global_position = bench.global_transform * Vector3(0, 0, 0.9)
+	player.global_position = bench.global_transform * Vector3(0, 0, -0.7)
 	player.global_position.y = HERE.y
 	await t.frames(20)
 	t.check(bench.can_interact(player), "at the end of the gun store's counter there is a bench")
+	_room_on_the_counter()
 	bench.at = bench.options("base.pistol").find("base.suppressor")
 	GameState.money = 100
 	bench.interact(player)

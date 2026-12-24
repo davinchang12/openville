@@ -309,6 +309,7 @@ const SHOP_ROOM_DEPTH := 6.0
 const SHOP_ROOM_HEIGHT := 3.0
 const SHOP_COUNTER_Z := 4.3
 const SHOP_DOOR_WIDTH := 1.6
+const TILL := Vector3(0.3, 0.25, 0.4)
 
 
 func ruko(width: float, floors: int, shop_name: String, left_exposed := false, right_exposed := false, interior := false, home_plate := "", front := "shutter") -> void:
@@ -539,9 +540,9 @@ func _shop_room(width: float, depth: float, h: float, wall: Color, goods: Array)
 				var one: Array = goods[(0 if side < 0.0 else 21) + level * 7 + k]
 				add("box", Vector3(0.22, one[0], 0.3), Vector3(sx - side * 0.05, board_y + 0.02 + one[0] * 0.5, 0.9 + k * 0.43), one[1], "plastic", Vector3.ZERO, FINE)
 	# Counter across the back with a till, and a lamp over the aisle.
-	add("box", Vector3(_counter_width(width), 1.0, 0.7), Vector3(0, 0.5, SHOP_COUNTER_Z + 0.35), "#5a4634", "wood", Vector3.ZERO, FINE)
-	solid(Vector3(_counter_width(width), 1.0, 0.7), Vector3(0, 0.5, SHOP_COUNTER_Z + 0.35))
-	add("box", Vector3(0.4, 0.25, 0.3), Vector3(0.6, 1.12, SHOP_COUNTER_Z + 0.35), "#2b2b2b", "metal", Vector3.ZERO, FINE)
+	add("box", Vector3(counter_width(width), 1.0, 0.7), Vector3(0, 0.5, SHOP_COUNTER_Z + 0.35), "#5a4634", "wood", Vector3.ZERO, FINE)
+	solid(Vector3(counter_width(width), 1.0, 0.7), Vector3(0, 0.5, SHOP_COUNTER_Z + 0.35))
+	add("box", TILL, till_at(width), "#2b2b2b", "metal", Vector3.ZERO, FINE)
 	add("box", Vector3(width * 0.6, 0.08, 0.3), Vector3(0, 2.9, 2.4), "#fff3c4", "light", Vector3.ZERO, FINE)
 	# The glass either side of the door is solid too. (The door is main.gd's: it opens and
 	# shuts with the shop's hours.)
@@ -573,8 +574,14 @@ func _hall_room(width: float, depth: float, h: float, wall: Color, paved := true
 		solid(Vector3(pane, 2.8, 0.2), Vector3(side * (SHOP_DOOR_WIDTH * 0.5 + pane * 0.5), 1.4, -0.03))
 
 
-static func _counter_width(width: float) -> float:
+static func counter_width(width: float) -> float:
 	return minf(width - 1.6, 3.0)
+
+
+## The till of a walk-in shop of this width, in the shophouse's own space: at one end of its
+## counter, so that the rest is free for what is sold (core/gun_store.gd needs all of it).
+static func till_at(width: float) -> Vector3:
+	return Vector3(TILL.x * 0.5 + 0.02 - counter_width(width) * 0.5, 1.0 + TILL.y * 0.5, SHOP_COUNTER_Z + 0.4)
 
 
 ## The way through a walk-in shop of this width, in the shophouse's own space: from
@@ -584,7 +591,7 @@ static func _counter_width(width: float) -> float:
 static func shop_way(width: float) -> Array[Vector3]:
 	var behind := SHOP_COUNTER_Z + 1.15
 	var front := SHOP_COUNTER_Z - 0.3
-	var end := (_counter_width(width) * 0.5 + width * 0.5 - 0.2) * 0.5
+	var end := (counter_width(width) * 0.5 + width * 0.5 - 0.2) * 0.5
 	return [Vector3(0, 0, behind), Vector3(end, 0, behind), Vector3(end, 0, front), Vector3(0, 0, front), Vector3(0, 0, -0.4)]
 
 
