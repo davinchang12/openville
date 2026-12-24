@@ -3,7 +3,7 @@
 	"order": 11,
 	"name": {"en": "Redcliff Edge", "id": "Tepi Redcliff"},
 	"at": {"round": "Redcliff", "angle": 60, "out": 46},
-	"size": [4.8, 11, 3.2],
+	"size": [4.8, 11, 3.6],
 	"needs": 16,
 	"reward": {"money": 2200},
 	"license": "CC-BY-4.0",
