@@ -29,9 +29,6 @@ func setup(world: Node) -> void:
 	_world = world
 	_label = Style.label("", 34, Style.TEXT, true)
 	Style.over_game(_label)
-	_label.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	_label.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_label.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_label.modulate.a = 0.0
 	world.hud.add_child(_label)
@@ -73,9 +70,19 @@ func _say(what: String) -> void:
 	_shown_for = 0.0
 	var small: bool = get_viewport().get_visible_rect().size.y < 500.0
 	_label.add_theme_font_size_override("font_size", 24 if small else 34)
-	# (Above the thumbs' buttons on a touch screen, in the corner otherwise.)
+	# On a touch screen, whose lower corner is the thumb's, under the minimap and its bars, or
+	# where that is too low beside it, between the notices and the speed. Otherwise in that
+	# corner, over what is said where there is no room beside it.
 	var touched: bool = _world.touch != null and _world.touch.visible
-	_label.offset_right = -30.0
-	_label.offset_left = -30.0
-	_label.offset_bottom = -26.0 if not touched else -minf(get_viewport().get_visible_rect().size.y * 0.55, 330.0)
-	_label.offset_top = _label.offset_bottom
+	var grows := Control.GROW_DIRECTION_END if touched else Control.GROW_DIRECTION_BEGIN
+	_label.grow_horizontal = grows
+	_label.grow_vertical = grows
+	_label.set_anchors_preset(Control.PRESET_TOP_LEFT if touched else Control.PRESET_BOTTOM_RIGHT)
+	var map: Rect2 = _world.minimap.get_global_rect()
+	var at := Vector2(-30.0, -110.0 if small else -26.0)
+	if touched:
+		at = Vector2(map.end.x + 14.0, map.position.y + 44.0) if small else Vector2(map.position.x, map.end.y + 68.0)
+	_label.offset_left = at.x
+	_label.offset_right = at.x
+	_label.offset_top = at.y
+	_label.offset_bottom = at.y

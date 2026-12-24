@@ -22,7 +22,7 @@ const NEAR := 70.0
 const MOST := 96
 const MOVING: Array[StringName] = [&"player", &"npc", &"animal", &"vehicle", &"on_wheels", &"world_item", &"prop"]
 ## What stands: seen up to here (m).
-const STANDS_FAR := 260.0
+const STANDS_FAR := 70.0
 ## Seconds between two looks at what is near.
 const LOOK := 0.4
 ## The camera has jumped this far (m): look again at once.
@@ -31,23 +31,27 @@ const HIDDEN := Transform3D(Basis.IDENTITY, Vector3(0, -1e6, 0))
 
 const SHADER := """
 shader_type spatial;
-render_mode unshaded, blend_mix, depth_draw_never, shadows_disabled, cull_disabled, fog_disabled;
+render_mode unshaded, depth_draw_never, shadows_disabled, cull_disabled, fog_disabled;
 
 varying float off;
 
 void vertex() {
 	vec4 seen = VIEW_MATRIX * MODEL_MATRIX * vec4(VERTEX, 1.0);
 	off = length(seen.xyz);
-	// (Drawn where it is, but a hand nearer, so uneven ground does not cut through it.)
-	seen.xyz *= 1.0 - min(0.08 / max(off, 0.1), 0.2);
+	// (Drawn where it is, but a hand nearer, so uneven ground does not cut through it. Not in
+	// the city: there the ground is level, and it would lie on the floors of the shops.)
+	float level = step(abs((MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).y - 0.18), 0.006) * (1.0 - smoothstep(20.0, 60.0, off));
+	seen.xyz *= 1.0 - min(0.08 / max(off, 0.1), 0.2) * (1.0 - level);
 	POSITION = PROJECTION_MATRIX * seen;
 }
 
 void fragment() {
 	vec2 out_from = max(abs(UV * 2.0 - 1.0) - COLOR.rg, 0.0) / max(1.0 - COLOR.rg, 0.001);
 	float edge = 1.0 - min(length(out_from), 1.0);
-	ALBEDO = vec3(0.0);
-	ALPHA = COLOR.a * edge * edge * (3.0 - 2.0 * edge) * (1.0 - smoothstep(0.6, 1.0, off / (COLOR.b * 400.0)));
+	float dark = COLOR.a * edge * edge * (3.0 - 2.0 * edge) * (1.0 - smoothstep(0.6, 1.0, off / (COLOR.b * 400.0)));
+	// (Shade under the sky is blue, not black.)
+	ALBEDO = vec3(0.03, 0.05, 0.1);
+	ALPHA = dark;
 }
 """
 
@@ -64,6 +68,11 @@ var _at: Array[Transform3D] = []
 var _buffer := PackedFloat32Array()
 ## Blocks of the city whose houses have no shade yet.
 var _unshaded: Array[Vector2i] = []
+## What stands on those that have: block -> its patches, and the box they lie in. The ones
+## near you are one draw, laid anew when others come near.
+var _standing := {}
+var _in_reach: Array = []
+var _blocks: MultiMeshInstance3D
 var _look_in := 0.0
 var _looked_from := Vector3.INF
 
@@ -130,20 +139,45 @@ func setup(world: Node) -> void:
 	for body: StaticBody3D in world.find_children("*", "StaticBody3D", true, false):
 		if world.terrain and world.terrain.is_ancestor_of(body) or comes_and_goes and world.city.is_ancestor_of(body):
 			continue
-		_stands(body, self)
+		var patches := _feet(body)
+		if patches.size() >= 16 * 4:  # (a door or a cart by itself is not worth a draw)
+			var shade := batch(patches)
+			shade.visibility_range_end = STANDS_FAR + shade.get_aabb().size.length() * 0.5
+			add_child(shade)
 	if comes_and_goes:
-		# What stands on a block of the city has its shade once it is there, a block a frame,
-		# and the shade goes when it goes.
+		# What stands on a block of the city has its shade once it is there, a block a frame.
+		_blocks = batch(PackedFloat32Array())
+		add_child(_blocks)
 		world.city.block_solid.connect(func(block: Vector2i) -> void: _unshaded.append(block))
 		_unshaded = world.city.plan.blocks.filter(func(block: Vector2i) -> bool: return world.city.solids_of(block) != null)
 
 
-func _stands(body: StaticBody3D, under: Node3D) -> void:
-	var patches := _feet(body)
-	if patches.size() >= 16 * 4:  # (a door or a cart by itself is not worth a draw)
-		var shade := batch(patches)
-		shade.visibility_range_end = STANDS_FAR + shade.get_aabb().size.length() * 0.5
-		under.add_child(shade)
+func _shade_block(block: Vector2i) -> void:
+	var solids: StaticBody3D = _world.city.solids_of(block)
+	if solids == null or _standing.has(block):
+		return
+	var patches := _feet(solids)
+	if patches.is_empty():
+		return
+	var box := Rect2(patches[3], patches[11], 0.0, 0.0)
+	for i in range(0, patches.size(), 16):
+		box = box.expand(Vector2(patches[i + 3], patches[i + 11]))
+	_standing[block] = {"patches": patches, "box": box}
+
+
+## Puts the shade of the blocks in reach in the one draw they have.
+func _lay_blocks(eye: Vector3) -> void:
+	var near := _standing.keys().filter(func(block: Vector2i) -> bool:
+		return (_standing[block]["box"] as Rect2).grow(STANDS_FAR).has_point(Vector2(eye.x, eye.z)))
+	if near == _in_reach:
+		return
+	_in_reach = near
+	var buffer := PackedFloat32Array()
+	for block: Vector2i in near:
+		buffer.append_array(_standing[block]["patches"])
+	_blocks.multimesh.instance_count = buffer.size() / 16
+	if not buffer.is_empty():
+		_blocks.multimesh.buffer = buffer
 
 
 ## A patch under every solid box of a body that stands on the ground: not the ground
@@ -164,8 +198,8 @@ func _feet(body: StaticBody3D) -> PackedFloat32Array:
 		if absf(foot - ground) > 0.6 or foot + box.size.y < ground + 0.7 or maxf(box.size.x, box.size.z) > 60.0:
 			continue
 		var post := maxf(box.size.x, box.size.z) < 0.6
-		var soft := 0.8 if post else clampf(box.size.y * 0.5, 0.4, 2.2)
-		var dark := 0.45 if post else 0.65
+		var soft := 0.5 if post else clampf(box.size.y * 0.5, 0.4, 1.8)
+		var dark := 0.45 if post else 0.5
 		var half := Vector2(box.size.x, box.size.z) * 0.5
 		var middle := Vector2.ZERO
 		if not rooms.is_empty():
@@ -253,9 +287,7 @@ func _process(delta: float) -> void:
 	if _world == null:
 		return
 	if not _unshaded.is_empty():
-		var solids: StaticBody3D = _world.city.solids_of(_unshaded.pop_back())
-		if solids:
-			_stands(solids, solids.get_parent())
+		_shade_block(_unshaded.pop_back())
 	if not _shown:
 		return
 	var camera := get_viewport().get_camera_3d()
@@ -265,6 +297,8 @@ func _process(delta: float) -> void:
 	if _look_in <= 0.0 or camera.global_position.distance_to(_looked_from) > JUMP:
 		_look_in = LOOK
 		_looked_from = camera.global_position
+		if _blocks:
+			_lay_blocks(_looked_from)
 		_look()
 	lay()
 
@@ -337,7 +371,7 @@ func _under(thing: Node3D, rise: Vector2) -> PackedFloat32Array:
 	var along := thing.global_basis.z.normalized()
 	across.y = across.x * rise.x + across.z * rise.y
 	along.y = along.x * rise.x + along.z * rise.y
-	var dark := 0.36 if thing.has_meta(&"room") else 0.6  # (indoors the light comes from all over)
+	var dark := 0.36 if thing.has_meta(&"room") else 0.55  # (indoors the light comes from all over)
 	# In the air it stays on the ground below, fainter the higher.
 	if thing.get("on_ground") == false or (thing.is_in_group("player") and not thing.is_on_floor()):
 		var down := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.3, at + Vector3.DOWN * 6.0, 1)

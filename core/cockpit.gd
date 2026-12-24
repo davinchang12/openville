@@ -155,11 +155,30 @@ func _fit(car: Node3D) -> void:
 		{"type": "rounded", "size": [half * 2.0 - 0.06, 0.16, along], "radius": 0.05, "offset": [0, sill - 0.12, dash_from + along * 0.5], "color": "dark", "material": "plastic"},
 		{"type": "rounded", "size": [half * 2.0 - 0.1, 0.3, 0.12], "radius": 0.05, "offset": [0, sill - 0.3, dash_end - 0.1], "color": "dark", "material": "plastic"},
 		{"type": "rounded", "size": [0.34, 0.1, 0.14], "radius": 0.04, "offset": [eye.x, sill - 0.02, dash_end - 0.06], "color": "dark", "material": "plastic"},
-		{"type": "box", "size": [0.2, 0.1, 0.01], "offset": [0, sill - 0.24, dash_end - 0.035], "color": "teal_dark", "material": "plastic"},
+		# A pale band across it with a round vent at each end and two in the middle, a screen
+		# between them, knobs under that, and the lid of the glove box.
+		{"type": "rounded", "size": [half * 2.0 - 0.14, 0.085, 0.02], "radius": 0.009, "offset": [0, sill - 0.205, dash_end - 0.035], "color": "wall_grey", "material": "plastic"},
+		{"type": "rounded", "size": [0.25, 0.135, 0.03], "radius": 0.012, "offset": [0, sill - 0.2, dash_end - 0.024], "color": "dark", "material": "plastic"},
+		{"type": "box", "size": [0.222, 0.108, 0.004], "offset": [0, sill - 0.2, dash_end - 0.008], "color": "teal_dark", "material": "light"},
+		{"type": "box", "size": [0.09, 0.006, 0.005], "offset": [-0.04, sill - 0.175, dash_end - 0.0065], "color": "white", "material": "light"},
+		{"type": "box", "size": [0.13, 0.006, 0.005], "offset": [-0.02, sill - 0.2, dash_end - 0.0065], "color": "white", "material": "light"},
+		{"type": "box", "size": [0.03, 0.03, 0.005], "offset": [0.075, sill - 0.21, dash_end - 0.0065], "color": "headlight", "material": "light"},
+		{"type": "rounded", "size": [0.44, 0.13, 0.014], "radius": 0.006, "offset": [-eye.x, sill - 0.345, dash_end - 0.036], "color": "dark", "material": "plastic"},
+		{"type": "rounded", "size": [0.09, 0.016, 0.02], "radius": 0.007, "offset": [-eye.x, sill - 0.3, dash_end - 0.026], "color": "silver", "material": "metal"},
 		{"type": "rounded", "size": [0.2, 0.06, 0.02], "radius": 0.01, "offset": [0, roof - 0.1, front + 0.1], "color": "silver", "material": "metal"},
 		{"type": "rounded", "size": [top_half * 2.0, 0.05, back - front + 0.1], "radius": 0.02, "offset": [0, roof - 0.035, (front + back) * 0.5], "color": "wall_grey", "material": "cloth"},
 	]
+	for x: float in [-half + 0.14, -0.185, 0.185, half - 0.14]:
+		parts.append({"type": "cylinder", "size": [0.088, 0.02, 0.088], "offset": [x, sill - 0.2, dash_end - 0.02], "rot": [90, 0, 0], "color": "silver", "material": "metal"})
+		parts.append({"type": "cylinder", "size": [0.072, 0.022, 0.072], "offset": [x, sill - 0.2, dash_end - 0.018], "rot": [90, 0, 0], "color": "dark", "material": "plastic"})
+		for y: float in [-0.017, 0.0, 0.017]:
+			parts.append({"type": "box", "size": [0.062, 0.005, 0.006], "offset": [x, sill - 0.2 + y, dash_end - 0.007], "color": "wall_grey", "material": "plastic"})
+	for x: float in [-0.07, 0.0, 0.07]:
+		parts.append({"type": "cylinder", "size": [0.03, 0.026, 0.03], "offset": [x, sill - 0.3, dash_end - 0.03], "rot": [90, 0, 0], "color": "silver", "material": "metal"})
 	for x: float in [-1.0, 1.0]:
+		# (A door: its arm rest, its pull, and cloth above.)
+		parts.append({"type": "rounded", "size": [0.09, 0.05, 0.46], "radius": 0.022, "offset": [x * (half - 0.115), sill - 0.22, eye.z - 0.16], "color": "wall_grey", "material": "cloth"})
+		parts.append({"type": "rounded", "size": [0.02, 0.02, 0.13], "radius": 0.009, "offset": [x * (half - 0.108), sill - 0.075, eye.z - 0.32], "color": "silver", "material": "metal"})
 		parts.append({"type": "rounded", "size": [0.1, 0.42, back - nose - 0.2], "radius": 0.03, "offset": [x * (half - 0.05), sill - 0.2, (nose + back) * 0.5 + 0.1], "color": "dark", "material": "plastic"})
 	# A floor, and a seat beside the driver's; behind them a bench where there is room.
 	parts.append({"type": "box", "size": [half * 2.0, 0.04, back - nose], "offset": [0, sill - 0.62, (nose + back) * 0.5], "color": "dark", "material": "cloth"})
@@ -189,21 +208,26 @@ func _fit(car: Node3D) -> void:
 	_build_wheel()
 
 
-## Round, seen from the driver's side, with a needle that turns about its middle.
+## Round, seen from the driver's side: dark, with marks that light up, and a needle that
+## turns about its middle.
 func _dial(at: Vector3, radius: float) -> Node3D:
-	var face := MeshInstance3D.new()
-	face.mesh = Content.unit_mesh("cylinder")
-	face.material_override = Content.material("wall_white", "plastic")
-	face.transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5) * Basis.from_scale(Vector3(radius * 2.0, 0.006, radius * 2.0)), at)
+	var parts := [
+		{"type": "cylinder", "size": [radius * 2.16, 0.004, radius * 2.16], "rot": [90, 0, 0], "color": "silver", "material": "metal"},
+		{"type": "cylinder", "size": [radius * 2.0, 0.007, radius * 2.0], "rot": [90, 0, 0], "color": "dark", "material": "plastic"},
+	]
+	for k in 9:
+		var turn := deg_to_rad(lerpf(130.0, -130.0, k / 8.0))
+		var out := Vector3(-sin(turn), cos(turn), 0.0) * radius * 0.82
+		parts.append({"type": "box", "size": [0.0035 if k % 2 else 0.005, radius * (0.14 if k % 2 else 0.24), 0.002], "offset": [out.x, out.y, 0.0045], "rot": [0, 0, rad_to_deg(turn)], "color": "white", "material": "light"})
+	var face: Node3D = Content.build_model({"parts": parts})
+	face.position = at
 	_inside.add_child(face)
 	var needle := Node3D.new()
-	needle.position = at + Vector3(0, 0, 0.006)
+	needle.position = at + Vector3(0, 0, 0.007)
 	_inside.add_child(needle)
-	var hand := MeshInstance3D.new()
-	hand.mesh = Content.unit_mesh("box")
-	hand.material_override = Content.material("red", "plastic")
-	hand.transform = Transform3D(Basis.from_scale(Vector3(0.006, radius * 0.85, 0.003)), Vector3(0, radius * 0.4, 0))
-	needle.add_child(hand)
+	needle.add_child(Content.build_model({"parts": [
+		{"type": "box", "size": [0.005, radius * 0.85, 0.003], "offset": [0, radius * 0.4, 0], "color": "red", "material": "light"},
+		{"type": "cylinder", "size": [0.018, 0.004, 0.018], "rot": [90, 0, 0], "color": "dark", "material": "plastic"}]}))
 	return needle
 
 
@@ -237,5 +261,12 @@ func _build_wheel() -> void:
 	for x: float in [-1.0, 1.0]:
 		parts.append({"type": "rounded", "size": [0.055, 0.095, 0.06], "radius": 0.025, "offset": [x * (HANDS + 0.008), 0.0, 0.012], "color": body.skin, "material": "skin"})
 		parts.append({"type": "rounded", "size": [0.07, 0.024, 0.026], "radius": 0.011, "offset": [x * (HANDS - 0.02), 0.045, 0.026], "rot": [0, 0, x * 25.0], "color": body.skin, "material": "skin"})
-		parts.append({"type": "cylinder", "size": [0.062, 0.26, 0.062], "offset": [x * (HANDS + 0.035), -0.115, 0.1], "rot": [48, 0, x * 14.0], "color": body.skin, "material": "skin"})
+		for finger in 4:  # (round the rim, seen from their backs)
+			parts.append({"type": "rounded", "size": [0.05, 0.019, 0.022], "radius": 0.009, "offset": [x * (HANDS - 0.012), 0.024 - finger * 0.0205, 0.034 - absf(finger - 1.0) * 0.002], "rot": [0, x * 18.0, x * (6.0 - finger * 5.0)], "color": body.skin, "material": "skin"})
+		# (An arm, from the wrist down and back to a sleeve.)
+		var way := Vector3(x * 0.242, -0.597, 0.764)
+		var wrist := Vector3(x * (HANDS + 0.012), -0.03, 0.03)
+		for one: Array in [[0.16, 0.34, 0.06, body.skin, "skin"], [0.36, 0.18, 0.096, body.shirt, "cloth"]]:
+			var at := wrist + way * float(one[0])
+			parts.append({"type": "capsule", "size": [one[2], one[1], one[2]], "offset": [at.x, at.y, at.z], "rot": [-52, 0, x * 14.0], "color": one[3], "material": one[4]})
 	_wheel.add_child(Content.build_model({"parts": parts}))

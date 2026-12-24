@@ -177,6 +177,9 @@ func _puffer() -> CPUParticles3D:
 	fade.set_color(0, Color(1, 1, 1, 1))
 	fade.set_color(1, Color(1, 1, 1, 0))
 	p.color_ramp = fade
+	# (One at rest would still be drawn, with nothing in it.)
+	p.visible = false
+	p.finished.connect(p.hide)
 	add_child(p)
 	return p
 
@@ -423,6 +426,7 @@ func puff(surface: StringName, where: Vector3, normal: Vector3, larger := 1.0) -
 	p.initial_velocity_max = look[3] * sqrt(larger)
 	p.gravity = Vector3(0, look[4], 0)
 	p.lifetime = look[5] * sqrt(larger)
+	p.visible = true
 	p.restart()
 	p.emitting = true
 

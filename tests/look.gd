@@ -75,10 +75,69 @@ func _print_cost(shot_name: String) -> void:
 		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
 	var view := get_viewport().get_viewport_rid()
 	var parts := []
-	for type in [RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW]:
+	for type in [RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_CANVAS]:
 		parts.append(RenderingServer.viewport_get_render_info(view, type, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME))
 		parts.append(RenderingServer.viewport_get_render_info(view, type, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME))
-	print("OF_WHICH %s seen %d draw calls, %d primitives; for shadows %d, %d" % ([shot_name] + parts))
+	print("OF_WHICH %s seen %d draw calls, %d primitives; for shadows %d, %d; on the screen over it %d, %d" % ([shot_name] + parts))
+	_print_whose(shot_name)
+
+
+## Whose the draws and triangles of a picture are, the greatest share first: a guess (no
+## levels of detail, nothing hidden behind a house), but it says where to look.
+func _print_whose(shot_name: String) -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	var planes := camera.get_frustum()
+	var whose := {}
+	for node: GeometryInstance3D in get_tree().root.find_children("*", "GeometryInstance3D", true, false):
+		if not node.is_visible_in_tree() or node.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
+			continue
+		var box := node.global_transform * node.get_aabb()
+		var away := camera.global_position.distance_to(box.get_center())
+		if away < node.visibility_range_begin or (node.visibility_range_end > 0.0 and away > node.visibility_range_end):
+			continue
+		if planes.any(func(plane: Plane) -> bool: return plane.is_point_over(box.get_support(-plane.normal))):
+			continue
+		var many := 1
+		var mesh: Mesh = null
+		if node is MeshInstance3D:
+			mesh = node.mesh
+		elif node is MultiMeshInstance3D and node.multimesh:
+			mesh = node.multimesh.mesh
+			many = node.multimesh.visible_instance_count if node.multimesh.visible_instance_count >= 0 else node.multimesh.instance_count
+		var draws := 1
+		var triangles := 0
+		var made := mesh as ArrayMesh
+		if made:
+			draws = made.get_surface_count()
+			for k in draws:
+				var corners := made.surface_get_array_index_len(k)
+				triangles += (corners if corners > 0 else made.surface_get_array_len(k)) / 3 * many
+		var key := _whose(node)
+		var sum: Vector2i = whose.get(key, Vector2i.ZERO)
+		whose[key] = sum + Vector2i(draws if many > 0 else 0, triangles)
+	var keys := whose.keys()
+	keys.sort_custom(func(a: String, b: String) -> bool: return whose[a].x * 1500 + whose[a].y > whose[b].x * 1500 + whose[b].y)
+	var out := PackedStringArray()
+	for key: String in keys.slice(0, 14):
+		out.append("%s %d/%dk" % [key, whose[key].x, whose[key].y / 1000])
+	print("WHOSE %s %s" % [shot_name, ", ".join(out)])
+
+
+## The system a thing belongs to, and which part of it, without the numbers in names.
+func _whose(node: Node) -> String:
+	var named := RegEx.create_from_string("[0-9@_-]+")
+	var way: Array[String] = [named.sub(String(node.name), "", true)]
+	var up := node.get_parent()
+	while up and up != _main and up != get_tree().root:
+		for group in ["npc", "vehicle", "player", "prop"]:
+			if up.is_in_group(group):
+				return group
+		way.append(named.sub(String(up.name), "", true))
+		up = up.get_parent()
+	way.reverse()
+	return ">".join(way.slice(0, 1) + way.slice(-2)) if way.size() > 2 else ">".join(way)
 
 
 func _run() -> void:
@@ -89,6 +148,8 @@ func _run() -> void:
 	print("READY after %d ms" % (Time.get_ticks_msec() - from))
 	_main.hud.visible = false
 	_main.systems["wildlife"].closed = true  # (no animals but those a picture is of: look_wild.gd)
+	if not Materials.high_quality:
+		get_viewport().use_occlusion_culling = false  # (a browser has none: what is counted is what it draws)
 	_sky_now("clear", 0.0)
 	_main.day_night.paused = true
 	_main.day_night.set_time(16.0)
@@ -1540,9 +1601,9 @@ func _street_life() -> void:
 	for place: String in ["shelter", "stall", "bench", "wall"]:
 		var one := _at_a(scenarios, place)
 		if one:
+			var at := one.global_position  # (they may have gone home by then)
 			await _wait(30)
-			if is_instance_valid(one):  # (they may have had enough of it)
-				await _where_they_are("life_" + place, one.global_position, 5.5)
+			await _where_they_are("life_" + place, at, 5.5)
 	# A car on fire, those who film it, and who comes to put it out.
 	var car: Node3D = _main._find_by_key("vehicle:1")
 	await _go(car.global_position + Vector3(20, 0, 0))
@@ -2244,8 +2305,10 @@ func _menus() -> void:
 		menu._by = "keys" if on == "wide" else "finger"
 		rows.by_finger = on != "wide"
 		_main.hud.visible = true
-		if on == "upright":
-			await _screen("menu_upright_buttons")
+		if on != "wide":
+			_main.hud.show_subtitle("Mara", "One door, one counter, one vault, and a sergeant's box in the middle of it.")
+			_main.systems["district_name"]._say("Heron Beach")
+			await _screen("menu_%s_buttons" % on)
 		menu.pause()
 		await _menu_shot("menu_%s_pause" % on)
 		for tab: String in ["game", "sound", "controls"]:
@@ -2274,9 +2337,7 @@ func _menu_shot(shot_name: String) -> void:
 	for i in 6:
 		await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [_out, shot_name])
-	print("LOOK %s draw_calls=%d primitives=%d" % [shot_name,
-		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
-		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
+	_print_cost(shot_name)
 	RenderingServer.render_loop_enabled = false
 
 
@@ -2289,7 +2350,5 @@ func _screen(shot_name: String) -> void:
 	for i in 10:  # (the light from the sky takes a few to follow the hour)
 		await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [_out, shot_name])
-	print("LOOK %s draw_calls=%d primitives=%d" % [shot_name,
-		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
-		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
+	_print_cost(shot_name)
 	RenderingServer.render_loop_enabled = false

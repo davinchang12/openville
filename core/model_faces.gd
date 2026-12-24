@@ -19,9 +19,9 @@ const FAR_SECTIONS := 0.16
 const FAR_PART := 0.18
 const FAR_PART_MOST := 0.75
 const FAR_MARK := 0.12
-const TYRE_POINTS := 18
+const TYRE_POINTS := 20
 const OPEN_POINTS := 18
-const ARCH_STEPS := 6
+const ARCH_STEPS := 8
 ## Where a mark is seen from: [the axis it is projected along, the side it is put on
 ## (0: both), the axes its shape is drawn in].
 const SEEN_FROM := {

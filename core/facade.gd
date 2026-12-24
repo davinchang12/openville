@@ -72,7 +72,7 @@ func moulding(profile: PackedVector2Array, x0: float, x1: float, color: Color, k
 
 
 func box(x0: float, x1: float, y0: float, y1: float, z0: float, z1: float, color: Color, kind := "paint", layer := MeshBatcher.MAIN, glow := Color.BLACK) -> void:
-	if not kit.takes(layer):
+	if not kit.takes(layer) and not kit.takes(MeshBatcher.FINE):
 		return
 	if x1 <= from or x0 >= from + arc():
 		var middle := at((x0 + x1) * 0.5, (y0 + y1) * 0.5, (z0 + z1) * 0.5)

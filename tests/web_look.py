@@ -155,7 +155,7 @@ def main() -> int:
                 shoot("6_offline")
             except Exception as error:
                 check(False, f"it is kept for playing offline ({error})")
-        errors = [line for line in said if "SCRIPT ERROR" in line or "PAGE ERROR" in line or "Parse Error" in line]
+        errors = [line for line in said if "SCRIPT ERROR" in line or "PAGE ERROR" in line or "Parse Error" in line or "SHADER ERROR" in line]
         check(not errors, f"nothing raised an error {errors[:5]}")
         (out / "console.txt").write_text("\n".join(said))
         if failures:

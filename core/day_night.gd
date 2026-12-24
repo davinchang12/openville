@@ -21,6 +21,7 @@ var sky: Node3D
 var environment: Environment
 
 var _last_hour := -1
+var _mirrored := [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
 var _adds_on_screen := RenderingServer.get_current_rendering_method() == "gl_compatibility"  # (see settle_sun)
 var _ambience_day: AudioStreamPlayer
 var _ambience_night: AudioStreamPlayer
@@ -163,6 +164,7 @@ func apply() -> void:
 ## Compatibility renderer does not add its light to the rest but how bright the two look, and
 ## a wall that has both comes out white. So it gets what makes a wall look as it should.
 func settle_sun() -> void:
+	_show_in_mirrors()
 	if not _adds_on_screen or not sun.shadow_enabled or sun.light_energy <= 0.0:
 		return
 	# A wall half as bright as white, turned 45 degrees to the sun.
@@ -170,6 +172,21 @@ func settle_sun() -> void:
 	var lit := sun.light_energy * 0.35
 	var both := Color(shade + lit, shade, 0.0).linear_to_srgb()
 	sun.light_energy *= Color(both.r - both.g, 0.0, 0.0).srgb_to_linear().r / lit
+
+
+## What a car or a window mirrors (core/mirrored.gdshaderinc): the sky as it is now.
+func _show_in_mirrors() -> void:
+	var gain: float = sky.gain
+	var now := [_light(sky.zenith, gain), _light(sky.horizon, gain), _light(sun.light_color, sun.light_energy), sun.basis.z]
+	for k in 4:
+		if not (now[k] as Vector3).is_equal_approx(_mirrored[k]):
+			RenderingServer.global_shader_parameter_set(["sky_high", "sky_low", "sun_glint", "sun_way"][k], now[k])
+	_mirrored = now
+
+
+static func _light(color: Color, strength: float) -> Vector3:
+	var light := color.srgb_to_linear() * strength
+	return Vector3(light.r, light.g, light.b)
 
 
 ## Where in the sky something is that rises in the east at t = 0 and sets in the west at 1,

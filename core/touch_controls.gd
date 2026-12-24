@@ -19,6 +19,7 @@ extends Control
 
 const Screen := preload("res://core/screen.gd")
 const Icons := preload("res://core/touch_icons.gd")
+const MapIcons := preload("res://core/map_icons.gd")
 const Settings := preload("res://core/settings.gd")
 
 const LOOK_SENSITIVITY := 0.006  # radians a dp
@@ -64,11 +65,13 @@ const ROOM := Vector2(400, 300)
 ## A finger this much outside a button still means it.
 const FORGIVING := 1.12
 
-const DISC := Color(0.04, 0.06, 0.1, 0.34)
-const DISC_HELD := Color(1, 1, 1, 0.3)
+const DISC := Color(0.04, 0.06, 0.1, 0.46)
+const FACE_TOP := Color(0.16, 0.21, 0.28, 0.4)
+const FACE_HELD := Color(1, 1, 1, 0.78)
 const RING := Color(1, 1, 1, 0.3)
 const RING_READY := Color(1.0, 0.86, 0.5, 0.85)  # something within reach: the glow's own color
-const ICON := Color(1, 1, 1, 0.92)
+const ICON := Color(1, 1, 1, 0.95)
+const INK_HELD := Color(0.07, 0.1, 0.13, 0.95)
 
 ## BUTTONS, and after them what the game's systems add (core/systems.gd). Theirs may have a
 ## Callable for "when".
@@ -85,6 +88,9 @@ var _button_fingers: Dictionary = {}  # finger index -> action
 var _drawn: Array = []  # what the last picture was drawn from
 var _places: Dictionary = {}  # button -> Rect2, of those that are there
 var _placed: Array = []  # what they were arranged for
+var _faces: Array = []  # what `_picture` shows: [Rect2, held, ready, icon] of each
+var _picture: ArrayMesh
+var _stick_picture: ArrayMesh
 
 
 func _ready() -> void:
@@ -307,6 +313,20 @@ func _button_rect(i: int) -> Rect2:
 	return _arranged().get(i, Rect2())
 
 
+## Where in `room`, the whole of the screen, words at its foot are clear of the thumb's
+## buttons: beside wherever one may be, or over those there are on a screen held upright,
+## which is too narrow for that.
+func beside(room: Rect2) -> Rect2:
+	if room.size.x >= room.size.y:
+		room.end.x -= (REACH.x + 30.0) * _dp()
+		return room
+	var half_way := room.get_center().y
+	for place: Rect2 in _arranged().values():
+		if place.get_center().y > half_way:
+			room.end.y = minf(room.end.y, place.position.y)
+	return room
+
+
 ## The buttons there are now and where, arranged anew only when that is something else.
 func _arranged() -> Dictionary:
 	# (The hud keeps this clear of the notch: its own rectangle, not the window's.)
@@ -411,15 +431,34 @@ func _icon(i: int) -> String:
 func _draw() -> void:
 	var dp := _dp()
 	draw_set_transform(-global_position)
+	var faces := []
 	for i: int in _arranged():
-		var r := _button_rect(i)
-		var held: bool = _button_fingers.values().has(_button(i)["action"])
-		var radius := r.size.x * 0.5
-		draw_circle(r.get_center(), radius, DISC_HELD if held else DISC, true, -1.0, true)
-		draw_arc(r.get_center(), radius, 0, TAU, 48, RING_READY if _button(i).get("icon", "") == "use" else RING, 1.6 * dp, true)
-		Icons.draw(self, _icon(i), r.get_center(), radius * 0.56, ICON)
+		faces.append([_button_rect(i), _button_fingers.values().has(_button(i)["action"]), _button(i).get("icon", "") == "use", _icon(i)])
+	if faces != _faces:
+		_faces = faces
+		_picture = _faces_of(faces, dp)
+	if _picture:
+		draw_mesh(_picture, null)
 	if _stick_finger != -1:
-		var knob := _stick_center + _stick_offset * STICK_RADIUS * dp
-		draw_circle(_stick_center, STICK_RADIUS * dp, DISC, true, -1.0, true)
-		draw_arc(_stick_center, STICK_RADIUS * dp, 0, TAU, 64, RING_READY if _running else RING, 1.6 * dp, true)
-		draw_circle(knob, STICK_KNOB * dp, Color(1, 1, 1, 0.42), true, -1.0, true)
+		var pen := MapIcons.Pen.new()
+		pen.disc(_stick_center, STICK_RADIUS * dp, DISC)
+		pen.ring(_stick_center, STICK_RADIUS * dp, 1.6 * dp, RING_READY if _running else RING)
+		pen.face(_stick_center + _stick_offset * STICK_RADIUS * dp, STICK_KNOB * dp, Color(1, 1, 1, 0.62), Color(1, 1, 1, 0.36))
+		_stick_picture = pen.mesh()
+		draw_mesh(_stick_picture, null)
+
+
+## All the buttons in one mesh, and so in one draw. One that is held is lit and a little
+## smaller, like something pressed.
+static func _faces_of(faces: Array, dp: float) -> ArrayMesh:
+	if faces.is_empty():
+		return null
+	var pen := MapIcons.Pen.new()
+	for one: Array in faces:
+		var middle: Vector2 = one[0].get_center()
+		var radius: float = one[0].size.x * (0.47 if one[1] else 0.5)
+		pen.disc(middle + Vector2(0, 1.5) * dp, radius + 1.5 * dp, Color(0, 0, 0, 0.12))
+		pen.face(middle, radius, FACE_HELD if one[1] else FACE_TOP, FACE_HELD if one[1] else DISC)
+		pen.ring(middle, radius - 0.8 * dp, 1.6 * dp, RING_READY if one[2] else RING)
+		Icons.lay(pen, one[3], middle, radius * 0.56, INK_HELD if one[1] else ICON)
+	return pen.mesh()

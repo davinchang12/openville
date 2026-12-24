@@ -16,7 +16,8 @@ extends Node
 ##     split it reaches: never more than two)
 ## detail: how far things are drawn (every visibility range), and changed for simpler ones
 ## blocks: how far off the houses of a city that comes and goes around you (city_stream.gd)
-##     stand there in full (m), beyond it as silhouettes; solid: how far off they can be hit
+##     stand there in full (m), beyond it a plain stand-in with its windows painted on
+##     (core/city_far.gd); solid: how far off they can be hit
 ## coarse: how far off a coarser version of the ground may be before it is not used (pixels)
 ## people, cars: how many of the region's are out in the streets
 ## animals: how many there may be about you, wherever you are (core/wildlife.gd)
@@ -27,9 +28,9 @@ const STEPS: Array[Dictionary] = [
 	{"name": "phone", "pixels": 0.55, "msaa": Viewport.MSAA_DISABLED, "shadows": 0.0, "shadow_size": 1024, "splits": DirectionalLight3D.SHADOW_ORTHOGONAL,
 		"detail": 0.6, "blocks": 75.0, "solid": 95.0, "coarse": 3.0, "people": 0.6, "cars": 0.6, "animals": 9, "glow": false, "contact": false},
 	{"name": "browser", "pixels": 0.95, "msaa": Viewport.MSAA_2X, "shadows": 0.0, "shadow_size": 1024, "splits": DirectionalLight3D.SHADOW_ORTHOGONAL,
-		"detail": 0.8, "blocks": 125.0, "solid": 130.0, "coarse": 2.0, "people": 0.85, "cars": 0.85, "animals": 13, "glow": true, "contact": false},
+		"detail": 0.8, "blocks": 95.0, "solid": 130.0, "coarse": 2.0, "people": 0.85, "cars": 0.85, "animals": 13, "glow": true, "contact": false},
 	{"name": "laptop", "pixels": 2.1, "msaa": Viewport.MSAA_2X, "shadows": 60.0, "shadow_size": 2048, "splits": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS,
-		"detail": 1.0, "blocks": 185.0, "solid": 130.0, "coarse": 1.0, "people": 1.0, "cars": 1.0, "animals": 18, "glow": true, "contact": false},
+		"detail": 1.0, "blocks": 160.0, "solid": 130.0, "coarse": 1.0, "people": 1.0, "cars": 1.0, "animals": 18, "glow": true, "contact": false},
 	{"name": "full", "pixels": 4.1, "msaa": Viewport.MSAA_4X, "shadows": 100.0, "shadow_size": 4096, "splits": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS,
 		"detail": 1.0, "blocks": 185.0, "solid": 130.0, "coarse": 1.0, "people": 1.0, "cars": 1.0, "animals": 22, "glow": true, "contact": true},
 ]

@@ -10,7 +10,7 @@ extends RefCounted
 ## (`lot["own"]` seeds its dice; what both have to agree on is drawn first, or goes by it.)
 ##
 ## A mass: {size, at (the middle of its foot), color, look (of its windows, see
-## core/facade.gdshader), bay and floor (how wide and tall one window's share of the wall
+## core/facade.gdshaderinc), bay and floor (how wide and tall one window's share of the wall
 ## is), hip (how high a roof rises on it), roof (that roof's color), solid}, and for a few
 ## `tall` (how high it is solid, where that is not its own height) or `shape` (what it looks
 ## like from afar, where that is no box).

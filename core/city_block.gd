@@ -27,7 +27,7 @@ var root := Node3D.new()
 
 var _plan: CityPlan
 var _kit: StreetKit
-var _batch := MeshBatcher.new()
+var _batch := _sorting()
 var _steps: Array[Callable] = []
 var _next := 0
 var _turns := []  # (what one of the steps has left to be done bit by bit: StreetKit.turns)
@@ -171,10 +171,11 @@ func _floor() -> void:
 	var plan := outline(_plan, block["at"])
 	_kit.put(CityShapes.extrude(plan, 0.0, GROUND), at, paving())
 	_kit.put(CityShapes.rim(plan, 0.2, 0.0, GROUND + 0.02, [Content.color("concrete").lightened(0.25)]), at, Color.WHITE)
-	var lift := 0.02
+	# (Low: the shade in the sun lies on it, and under the floors of the shops.)
+	var lift := 0.012
 	for ground: Array in block["grounds"]:
 		_kit.put(patch(ground[0], GROUND + lift), Transform3D.IDENTITY, ground[1], ground[2])
-		lift += 0.01
+		lift += 0.008
 	if block["shore"] == "" and _kit.takes(StreetKit.FINE):
 		_kit.put(_joints(), Transform3D.IDENTITY, paving().darkened(0.22), "paint", StreetKit.FINE)
 
@@ -326,8 +327,8 @@ func _down_the_middle() -> void:
 		var long := way.length()
 		var frame := Transform3D(Basis(Vector3.UP, atan2(way.x, way.z)), (strip[0] + strip[1]) * 0.5)
 		var r := MEDIAN * 0.5 - 0.01
-		_kit.put(CityShapes.extrude(CityShapes.plan(MEDIAN, long, [r, r, r, r]), 0.0, 0.17), frame, Color("b9b4a8"))
-		_kit.put(CityShapes.extrude(CityShapes.plan(MEDIAN - 0.4, long - 0.4, [r - 0.2, r - 0.2, r - 0.2, r - 0.2]), 0.0, 0.2), frame, CityLots.GRASS, "foliage")
+		_kit.put(CityShapes.extrude(CityShapes.plan(MEDIAN, long, [r, r, r, r]), 0.0, 0.15), frame, Color("b9b4a8"))
+		_kit.put(CityShapes.extrude(CityShapes.plan(MEDIAN - 0.4, long - 0.4, [r - 0.2, r - 0.2, r - 0.2, r - 0.2]), 0.0, 0.165), frame, CityLots.GRASS, "foliage")
 		for n in palms(strip):
 			_kit.in_turn(_tree.bind(from + way * (n + 0.5) / palms(strip) + Vector3(0, 0.1, 0), way.normalized() * 0.3))
 
@@ -337,6 +338,12 @@ func _paint(size: Vector2, at: Vector2, turn: Basis, color: Color) -> void:
 
 
 # --- Into the world -----------------------------------------------------------------------------
+
+static func _sorting() -> MeshBatcher:
+	var batch := MeshBatcher.new()
+	batch.sorts = true
+	return batch
+
 
 func _hide() -> void:
 	var hides := _kit.build_occluder()

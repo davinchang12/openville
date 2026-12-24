@@ -1,7 +1,8 @@
 extends Node3D
 ## Draws the roads of a RoadNetwork: an asphalt ribbon with edge lines and a dashed center
 ## line, laid just above the graded ground (the ground itself carries the collision).
-## Each road is cut into chunks of about 256 m, so chunks out of view are culled.
+## Each road is cut into chunks of about 256 m, so chunks out of view are culled; a chunk is
+## one draw, the paint on it told from the asphalt by its color and its UV.y (road.gdshader).
 
 const CHUNK_POINTS := 32
 const LIFT := 0.08
@@ -11,9 +12,10 @@ const DASH := 4.0
 
 
 func setup(network: RefCounted) -> void:
-	var asphalt: Material = Materials.road_material(Content.color("asphalt"))
-	var white: Material = Materials.road_material(Content.color("road_line"), 0.0)
-	var yellow: Material = Materials.road_material(Content.color("yellow"), 0.0)
+	var look: Material = Materials.road_material(Color.WHITE)
+	var asphalt := Content.color("asphalt")
+	var white := Content.color("road_line")
+	var yellow := Content.color("yellow")
 	var half: float = network.HALF_WIDTH
 	var index := 0
 	for edge in network.edges:
@@ -34,26 +36,31 @@ func setup(network: RefCounted) -> void:
 				# Dashes: the first DASH meters of every segment.
 				var t := minf(1.0, DASH / maxf(a.distance_to(b), 0.01))
 				_strip(surfaces[yellow], a, a.lerp(b, t), side_a, side_a.lerp(side_b, t), -CENTER_LINE * 0.5, CENTER_LINE * 0.5, LIFT + 0.01)
-			var mesh := ArrayMesh.new()
-			for material in surfaces:
-				var verts: PackedVector3Array = surfaces[material]
-				var normals := PackedVector3Array()
-				normals.resize(verts.size())
-				normals.fill(Vector3.UP)
-				var across := PackedVector2Array()
-				if material == asphalt:
+			var verts := PackedVector3Array()
+			var across := PackedVector2Array()
+			var colors := PackedColorArray()
+			for color: Color in surfaces:
+				var theirs: PackedVector3Array = surfaces[color]
+				verts.append_array(theirs)
+				var same := PackedColorArray()
+				same.resize(theirs.size())
+				same.fill(color)
+				colors.append_array(same)
+				for v in theirs.size():
 					# (_strip's six corners: left, left, right, right, left, right)
-					across.resize(verts.size())
-					for v in verts.size():
-						across[v].x = -half if v % 6 in [0, 1, 4] else half
-				var arrays := []
-				arrays.resize(Mesh.ARRAY_MAX)
-				arrays[Mesh.ARRAY_VERTEX] = verts
-				arrays[Mesh.ARRAY_NORMAL] = normals
-				if not across.is_empty():
-					arrays[Mesh.ARRAY_TEX_UV] = across
-				mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-				mesh.surface_set_material(mesh.get_surface_count() - 1, material)
+					across.append(Vector2(-half if v % 6 in [0, 1, 4] else half, 0.0) if color == asphalt else Vector2(0.0, -1.0))
+			var normals := PackedVector3Array()
+			normals.resize(verts.size())
+			normals.fill(Vector3.UP)
+			var arrays := []
+			arrays.resize(Mesh.ARRAY_MAX)
+			arrays[Mesh.ARRAY_VERTEX] = verts
+			arrays[Mesh.ARRAY_NORMAL] = normals
+			arrays[Mesh.ARRAY_COLOR] = colors
+			arrays[Mesh.ARRAY_TEX_UV] = across
+			var mesh := ArrayMesh.new()
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+			mesh.surface_set_material(0, look)
 			var instance := MeshInstance3D.new()
 			instance.name = "Road_%d" % index
 			instance.mesh = mesh

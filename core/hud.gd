@@ -19,6 +19,8 @@ const SHORTEST := 360.0
 const ROOMY := 900.0
 ## Room under the minimap for its bars.
 const BARS := 54.0
+## And beside it for the speed, three figures of it.
+const SPEED_WIDE := 150.0
 
 var player: Node
 var day_night: Node
@@ -134,6 +136,10 @@ func _ready() -> void:
 	_way.add_child(_way_text)
 
 	_speed = _text(32, Style.TEXT, true)
+	var plate := Style.panel(Color(Style.INK, 0.5), 12, 3)
+	plate.content_margin_left = 12
+	plate.content_margin_right = 12
+	_speed.add_theme_stylebox_override("normal", plate)
 	_speed.visible = false
 	root.add_child(_speed)
 
@@ -206,21 +212,34 @@ func _place() -> void:
 	_notice.position = Vector2(map.end.x + 14.0 if touched else margin, margin)
 	_money.add_theme_font_size_override("font_size", 22 if small else 28)
 	_delta.add_theme_font_size_override("font_size", 17 if small else 20)
-	_speed.position = Vector2(map.end.x + 16.0, map.end.y - 42.0)
+	_speed.position = Vector2(map.end.x + 16.0, map.end.y - 48.0)
 	_speed.add_theme_font_size_override("font_size", 26 if small else 32)
 	if _phone:
 		_phone.size = _phone.size_on(screen)
 		_phone.position = Vector2(screen.x - _phone.size.x - (12.0 if small else margin), (screen.y - _phone.size.y) * (0.5 if small else 1.0) - (0.0 if small else margin * 0.7))
 	var phone_out := _phone != null and _phone.visible
-	var line := minf(screen.x * (0.5 if small else 0.62), 860.0)
-	var type := 17 if small else 21
+	var in_hand := minf(screen.x, screen.y) < SMALL  # (a phone, held either way)
+	var line := minf(screen.x * (0.5 if small else 1.0 if in_hand else 0.62), 860.0)
+	# What is said is clear of the thumb's buttons, or of the minimap and the speed beside it.
+	var room := Rect2(Vector2.ZERO, screen)
+	if touched:
+		room = _touch.beside(_root.get_global_rect())
+		room.position -= _root.global_position
+	elif screen.x > _speed.position.x + SPEED_WIDE + 300.0:
+		room = room.grow_side(SIDE_LEFT, -_speed.position.x - SPEED_WIDE)
+		line = minf(line, maxf(screen.x - room.position.x * 2.0, 400.0))  # (in the middle, with room for that)
+	else:
+		room.end.y = map.position.y
+	line = minf(line, room.size.x - margin)
+	var from := clampf((screen.x - line) * 0.5, room.position.x, room.end.x - line) - screen.x * 0.5
+	var type := 17 if in_hand else 21
 	_subtitle.add_theme_font_size_override("normal_font_size", type)
 	_subtitle.add_theme_font_size_override("bold_font_size", type)
-	_subtitle.offset_left = -line * 0.5
-	_subtitle.offset_right = line * 0.5
-	_subtitle.offset_bottom = -26.0 if small else -64.0
+	_subtitle.offset_left = from
+	_subtitle.offset_right = from + line
+	_subtitle.offset_bottom = minf(-26.0 if small else -64.0, room.end.y - screen.y - 12.0)
 	_subtitle.offset_top = _subtitle.offset_bottom - 10.0
-	_subtitle.visible = not (small and phone_out)  # (there the phone leaves no line's width free)
+	_subtitle.visible = not (in_hand and phone_out)  # (there the phone leaves no line's width free)
 	# (Beside the phone while it is out.)
 	var right := margin if not phone_out or touched else screen.x - _phone.position.x + 20.0
 	_corner.offset_right = -right - (56.0 if touched else 0.0)  # (beside the thumb's button that pauses)
@@ -253,7 +272,10 @@ func _process(delta: float) -> void:
 	var car: Node = player.vehicle if player else null
 	_speed.visible = car != null
 	if car:
-		_speed.text = speed_text(car.speed, String(GameState.region().get("speed_unit", "km/h")))
+		var now := speed_text(car.speed, String(GameState.region().get("speed_unit", "km/h")))
+		if _speed.text != now:
+			_speed.text = now
+			_speed.reset_size()
 	if car and car.fuel_capacity > 0.0:
 		var ratio: float = car.fuel / car.fuel_capacity
 		_fuel.value = ratio * 100.0
@@ -299,6 +321,7 @@ func add_touch_controls(controls: Control) -> void:
 	_touch = controls
 	_root.add_child(controls)
 	controls.visibility_changed.connect(_place)
+	controls.resized.connect(_place)  # (after the root's own: where its buttons are now)
 
 
 ## Everything stays this far from the window's edges (left, top, right, bottom): a notch,
@@ -349,6 +372,7 @@ func show_subtitle(speaker: String, text: String) -> void:
 	if speaker != "":
 		line = "[color=#%s][b]%s[/b][/color]  %s" % [Style.WORK.to_html(false), speaker, text]
 	_subtitle.text = "[center]%s[/center]" % line
+	_place()
 	_subtitle_time = maxf(3.5, text.length() * 0.06)  # (the police radio takes some reading)
 
 

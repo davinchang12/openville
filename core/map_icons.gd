@@ -373,6 +373,43 @@ class Pen:
 			if not Geometry2D.is_polygon_clockwise(ring):
 				shape(Array(ring), color)
 
+	## A line laid piece by piece, for one that crosses or touches itself: round at its ends
+	## and where it turns.
+	func stroke(along: Array[Vector2], width: float, color: Color) -> void:
+		for k in along.size() - 1:
+			var way := (along[k + 1] - along[k]).normalized() * width * 0.5
+			var side := way.orthogonal()
+			var ring: Array[Vector2] = []
+			for turn in 5:
+				ring.append(along[k] + side.rotated(-PI * turn / 4.0))
+			for turn in 5:
+				ring.append(along[k + 1] - side.rotated(-PI * turn / 4.0))
+			shape(ring, color)
+
+	## A circle's line, `width` wide.
+	func ring(center: Vector2, radius: float, width: float, color: Color) -> void:
+		var count := clampi(int(radius * 1.5) + 12, 20, 64)
+		var first := points.size()
+		var clear := Color(color, 0.0)
+		for k in count:
+			var out := Vector2.RIGHT.rotated(TAU * k / count)
+			for edge: Array in [[-0.5 * width - SOFT, clear], [-0.5 * width, color], [0.5 * width, color], [0.5 * width + SOFT, clear]]:
+				var at := center + out * (radius + float(edge[0]))
+				points.append(Vector3(at.x, at.y, 0))
+				colors.append(edge[1])
+			var here := first + k * 4
+			var next := first + (k + 1) % count * 4
+			for band in 3:
+				indices.append_array(PackedInt32Array([here + band, next + band, next + band + 1, here + band, next + band + 1, here + band + 1]))
+
+	## A round button's face: a little lighter at its top, as if light fell on it.
+	func face(center: Vector2, radius: float, top: Color, foot: Color) -> void:
+		var from := points.size()
+		disc(center, radius, foot)
+		for k in range(from, points.size()):
+			var up := clampf((center.y - points[k].y) / radius * 0.5 + 0.5, 0.0, 1.0)
+			colors[k] = Color(foot.lerp(top, up), foot.lerp(top, up).a if colors[k].a > 0.0 else 0.0)
+
 	## A shape grown by so much on every side, to stand under it.
 	func outline(ring: Array, by: float, color: Color) -> void:
 		for grown in Geometry2D.offset_polygon(PackedVector2Array(ring), by, Geometry2D.JOIN_ROUND):
