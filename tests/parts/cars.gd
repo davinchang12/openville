@@ -60,6 +60,8 @@ func _empty_the_town() -> void:
 	main.traffic.set_process(false)
 	if main.highway:
 		main.highway.set_process(false)
+	for filler in ["events", "gangs", "scenarios", "emergency"]:  # (who put people and cars out by themselves)
+		main.systems[filler].set_process(false)
 	for car in t.get_tree().get_nodes_in_group("on_wheels"):
 		car.free()
 	for person in _people():
@@ -549,7 +551,7 @@ func _crashed_out() -> void:
 	while loose and not loose.dazed.is_empty() and waited < 600:
 		await t.get_tree().physics_frame
 		waited += 1
-	t.check(loose and loose.dazed.is_empty() and _people().size() == 1 and absf(loose.global_position.y) < 0.2, "who gets out once it stands still on the road (after %.1f s)" % (waited / 60.0))
+	t.check(loose and loose.dazed.is_empty() and _people().size() == 1 and absf(loose.global_position.y) < 0.2, "who gets out once it stands still on the road (after %.1f s; %s about, car at %.2f m)" % [waited / 60.0, _people().map(func(one: Node) -> String: return "%s %s" % [one.role, one.state]), loose.global_position.y if loose else NAN])
 	for one in _people() + [truck, loose]:
 		if one:
 			one.free()
