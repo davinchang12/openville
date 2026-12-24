@@ -18,8 +18,8 @@ const PLANTS := "res://core/plants.gd"
 const STAGES := {
 	"studio": [20, 90], "plain": [10, 1], "island": [15, 60], "chase": [30, 120], "buttons": [25, 100], "faces": [30, 120],
 	"poses": [15, 60], "moves": [40, 200], "vehicles": [25, 120], "places": [40, 175], "screens": [40, 150], "air": [40, 160],
-	"weapons_and_arms": [80, 400], "leads": [50, 150], "games": [65, 500], "sea": [60, 250], "wild": [50, 200], "districts": [70, 150],
-	"rooms": [70, 350], "rails": [70, 540], "steps": [30, 1], "skies": [20, 100], "work": [60, 250], "menus": [35, 120], "street_life": [60, 250], "jakarta": [20, 80],
+	"weapons_and_arms": [80, 400], "leads": [50, 150], "games": [45, 190], "races": [30, 70], "sea": [60, 250], "wild": [50, 200], "districts": [70, 150],
+	"rooms": [70, 350], "rails": [70, 190], "steps": [30, 1], "skies": [20, 100], "work": [60, 250], "menus": [35, 120], "street_life": [60, 250], "jakarta": [20, 80],
 }
 ## Frames that only lead up to a picture are this much smaller, on the high tier.
 const WARMING_UP := 0.25
@@ -43,9 +43,20 @@ func _ready() -> void:
 	_run.call_deferred()
 
 
+## (On the high tier the screen is drawn meanwhile, with nothing of the world on it. With
+## nothing drawn at all, whatever changes on a mesh or a map is kept for the next picture and
+## gone through again in every step: that took a second or two each, and most of the time.
+## As many frames as steps, at least: trees, track and the like come one a frame.)
 func _wait(steps: int) -> void:
+	get_viewport().disable_3d = Materials.high_quality
+	RenderingServer.render_loop_enabled = Materials.high_quality
+	var last := Engine.get_process_frames() + steps
 	for i in steps:
 		await get_tree().physics_frame
+	while Engine.get_process_frames() < last:
+		await get_tree().process_frame
+	RenderingServer.render_loop_enabled = false
+	get_viewport().disable_3d = false
 
 
 func _shot(shot_name: String, from: Vector3, at: Vector3, fov := 60.0) -> void:
@@ -101,6 +112,9 @@ func _settle(at: Vector3) -> void:
 	var rooms: Node = _main.systems.get("rooms")  # (none on a base from before there were any)
 	if rooms:
 		rooms.settle(at)
+	var railway: Node = _main.systems.get("railway")
+	if railway and railway.track and railway.track.has_method("settle"):
+		railway.track.settle(at)
 
 
 func _print_cost(shot_name: String) -> void:
@@ -1330,10 +1344,8 @@ func _games() -> void:
 	_main.hud.visible = true
 	# (Drawn from here on by whatever camera the game itself has. A software renderer takes
 	# its time over the high tier: there, one of each kind, and none of what looks the same.)
-	var spared: Array[String] = ["game_race_boats", "game_range_aim", "game_darts", "game_arms", "game_golf", "game_find_part", "game_find_bottle", "game_jump"]
+	var spared: Array[String] = ["game_range_aim", "game_darts", "game_arms", "game_golf", "game_find_part", "game_find_bottle", "game_jump"]
 	var drawn := func(shot_name: String) -> bool: return not (high and shot_name in spared)
-	if not high:
-		await _race_pictures(drawn)
 	var range_: Node3D = _main.systems["shooting_range"]
 	if range_._yard:
 		_main.day_night.set_time(15.0)
@@ -1406,9 +1418,13 @@ func _games() -> void:
 		car.speed = 30.0
 		await _as_it_is("game_jump", 60)
 		player.exit_vehicle()
-	if high:
-		await _race_pictures(drawn)  # (last: the longest by far)
+	_main.hud.visible = true
+	player.visible = true
 	player.global_position = Vector3(2.5, 0.1, 40)
+	player.set_facing(0.0)
+	_main.camera_rig.yaw = 0.0
+	_main.camera_rig.pitch = -0.35
+	_main.camera_rig.snap_to_target()
 	_main.camera_rig._camera.make_current()
 	finds.have = {"bayport.radio_parts": range(17), "bayport.bottles": range(12)}
 	races.records = {"bayport.port_run": {"place": 1}, "bayport.pier_regatta": {"place": 2}}
@@ -1432,15 +1448,19 @@ func _games() -> void:
 	_camera.make_current()
 
 
-func _race_pictures(drawn: Callable) -> void:
+## A race at its start, through the streets, across country and on the water.
+func _races() -> void:
+	if not _main.systems.has("completion") or (_only != "" and not _only.begins_with("game")):
+		return
 	var player: CharacterBody3D = _main.player
 	var races: Node = _main.systems["races"]
 	var card: Control = _main.systems["missions"].card
+	GameState.money = 5000
 	_main.hud.visible = true
 	player.visible = true
 	for one: Array in [["game_race", 21.0, "bayport.glasswater_loop", 330], ["game_race_country", 16.5, "bayport.ashby_scramble", 300], ["game_race_boats", 10.0, "bayport.pier_regatta", 330]]:
-		if not drawn.call(one[0]) and one[2] != "bayport.glasswater_loop":
-			continue
+		if Materials.high_quality and one[0] == "game_race_boats":
+			continue  # (as with the others that look the same: `_games`)
 		_main.day_night.set_time(one[1])
 		player.global_position = races.start_of(one[2]).origin
 		_main.terrain.build_near_now(player.global_position)
@@ -1452,13 +1472,13 @@ func _race_pictures(drawn: Callable) -> void:
 		if one[2] == "bayport.glasswater_loop":
 			_main.camera_rig._camera.make_current()
 			await _as_it_is("game_race_grid", 110)
-		if drawn.call(one[0]):
-			await _race_under_way(one[0], one[3])
+		await _race_under_way(one[0], one[3])
 		races._clear()
 		_main.wanted.clear()
 		if player.vehicle:
 			player.exit_vehicle()
 		player.global_position = Vector3(2.5, 0.1, 40)
+	_main.hud.visible = false
 
 
 ## A race so many steps on, with your foot down.
