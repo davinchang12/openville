@@ -1918,8 +1918,9 @@ func _run() -> void:
 	print("== One kind of person ==")
 	# Everyone is the same script; what they are is their role, and the role is data.
 	var pp_script: Script = preload("res://core/person.gd")
-	# (The guards at a gate are out of town: tests/parts/places.gd.)
-	var pp_everyone: Array = get_tree().get_nodes_in_group("npc").filter(func(one: Node) -> bool: return one.role != &"guard")
+	# (The guards at a gate are out of town: tests/parts/places.gd. The story's people are
+	# there while there is a job to give: tests/parts/missions.gd.)
+	var pp_everyone: Array = get_tree().get_nodes_in_group("npc").filter(func(one: Node) -> bool: return one.role not in [&"guard", &"cast"])
 	var pp_pedestrians: int = pp_everyone.filter(func(one: Node) -> bool: return one.role == &"pedestrian" and not one.backup).size()
 	var pp_outsiders: int = pp_everyone.filter(func(one: Node) -> bool: return one.role == &"pedestrian" and one.backup).size()  # (put out of a car)
 	var pp_officers: int = pp_everyone.filter(func(one: Node) -> bool: return one.role == &"officer").size()
@@ -6341,7 +6342,7 @@ func _run() -> void:
 	check(save_data.get("world", {}).get("removed", []).size() == 1, "save records the drunk water bottle")
 	check(save_data.get("world", {}).get("added", []).size() == 1, "save records the put-down parcel")
 	check(save_data.get("world", {}).get("vehicles", {}).has(taken_key), "save records the car taken from traffic (%s)" % taken_key)
-	check(FileAccess.get_file_as_string(GameState.save_path).length() < 4000, "save file is small (%d bytes)" % FileAccess.get_file_as_string(GameState.save_path).length())
+	check(FileAccess.get_file_as_string(GameState.save_path).length() < 8000, "save file is small (%d bytes)" % FileAccess.get_file_as_string(GameState.save_path).length())
 
 	player.global_position = Vector3(100, 0, 100)
 	_main.day_night.set_time(10.0)

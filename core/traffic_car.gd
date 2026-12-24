@@ -954,7 +954,7 @@ func _drive(delta: float) -> void:
 		_engine.pitch_scale = float(def.get("engine_pitch", 1.0)) * _gears.note()
 	var dir := to_target.normalized()
 	var was_at := global_transform
-	if mind.backing():
+	if mind.backing() and _stunned <= 0.0:  # (not with someone at their door)
 		step = -BACKS * delta
 	var heading := atan2(-dir.x, -dir.z)
 	var before := _aside

@@ -40,6 +40,7 @@ func run(p_t: Node) -> void:
 	await _queue()
 	await _on_foot_in_the_lane()
 	await _siren()
+	await _backing_off()
 	await _crashed_out()
 	await _tempers()
 	await _taxi()
@@ -70,9 +71,9 @@ func _empty_the_town() -> void:
 		car.free()
 
 
-## Whoever is about, but for those who stand at a counter.
+## Whoever is about, but for those who stand at a counter or wait to give you a job.
 func _people() -> Array:
-	return t.get_tree().get_nodes_in_group("npc").filter(func(one: Node) -> bool: return not one.posted() and not one.is_queued_for_deletion())
+	return t.get_tree().get_nodes_in_group("npc").filter(func(one: Node) -> bool: return not one.posted() and one.role != &"cast" and not one.is_queued_for_deletion())
 
 
 func _pad() -> void:
@@ -525,6 +526,26 @@ func _siren() -> void:
 	t.check(most > 0.7 and slowest < 3.5, "a driver makes room for a siren behind: %.1f m over to the kerb, down to %.1f m/s" % [most, slowest])
 	t.check(is_instance_valid(car) and car.speed > 3.0 and absf(car._aside) < 0.1, "and drives on in its lane when it has gone")
 	car.free()
+
+
+## A driver backing off to go round someone stands still once you are at their door.
+func _backing_off() -> void:
+	player.global_position = Vector3(26, 0.3, 26)
+	var truck := _parked("base.truck", 24.0)
+	var car := _driver("base.sedan", 15.0, 8.0)
+	var went: Array[float] = []
+	for stunned: float in [0.0, 5.0]:
+		car.speed = 0.0
+		car._stunned = stunned
+		var from := car.global_position
+		for i in 40:
+			car.mind._backing = true
+			await t.get_tree().physics_frame
+		went.append(car.global_position.distance_to(from))
+	t.check(went[0] > 0.3 and went[1] < 0.02, "a driver who backs off to go round stops for whoever is at their door (%.2f m, then %.2f m)" % went)
+	for one: Node in [truck, car]:
+		if is_instance_valid(one):
+			one.free()
 
 
 ## Hit hard, a car leaves the traffic: loose, dented, and its driver gets out once it stands.
