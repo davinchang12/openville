@@ -120,7 +120,7 @@ func _play(def: Dictionary, facts: Dictionary, choices: Array) -> void:
 		var way := _way_to_fail(step.def, failed, at)
 		if way != "":
 			failed["%d %s" % [at, way]] = true
-			stuck = await _fail(run, step, way)
+			stuck = await _fail(run, step, way, at)
 			if stuck != "":
 				break
 			continue
@@ -168,12 +168,18 @@ func _way_to_fail(def: Dictionary, tried: Dictionary, at: int) -> String:
 		theirs.append(def["who"])
 	if theirs.any(func(who: String) -> bool: return run.person(who) != null):
 		ways.append("down")
-	if not fails.get("wrecked", []).is_empty() or def["do"] in ["get_in"]:
+	if not fails.get("wrecked", []).is_empty() or def["do"] == "get_in" or def["do"] == "bring" and def.has("car"):
 		ways.append("wrecked")
 	if fails.get("police", false):
 		ways.append("police")
 	if def.has("seconds") and def["do"] == "reach_before" or def.has("pace") and def["do"] == "reach_before" and not def.has("rival"):
 		ways.append("late")
+	if def.has("rival"):
+		ways.append("beaten")
+	if def["do"] == "follow":
+		ways.append_array(["lost", "noticed"])
+	if def["do"] == "bring" and def.has("item") and GameState.carrying == def["item"]:
+		ways.append("gone")
 	for way in ways:
 		if not tried.has("%d %s" % [at, way]):
 			return way
@@ -181,7 +187,7 @@ func _way_to_fail(def: Dictionary, tried: Dictionary, at: int) -> String:
 
 
 ## Makes that happen, sees that it is over for that reason, and tries again.
-func _fail(run: Node, step: RefCounted, way: String) -> String:
+func _fail(run: Node, step: RefCounted, way: String, at: int) -> String:
 	var def: Dictionary = step.def
 	_why = ""
 	match way:
@@ -199,13 +205,26 @@ func _fail(run: Node, step: RefCounted, way: String) -> String:
 			_main.wanted.alarmed("stolen_car", run.you())
 		"late":
 			run.time_left = 0.01
+		"beaten":
+			step._rival.global_position = step.goal()
+		"lost", "noticed":
+			# (A moment before it matters.)
+			var them: Node3D = step._whom()
+			step._off = true
+			await _stand(them.global_position + Vector3(0, 0, 3.0 if way == "noticed" else step.reach().y + 30.0))
+			step._lost = step.LOST_AFTER - 0.02
+			step._seen = step.NOTICED_AFTER - 0.02
+		"gone":
+			GameState.put_down()
 	await _t.frames(5)
 	if _why != way or not _missions.card.asking():
 		return "step %d did not fail with '%s' but with '%s'" % [run.objective.at, way, _why]
 	_missions.failures = 0  # (as often as you like, here)
 	_missions.card.pick(0)
 	await _t.frames(2)
-	if not _missions.run.objective.running() or _missions.run.objective.at != int(_missions.run.kept["step"]):
+	# (On from there already, where the checkpoint is at something said.)
+	var back: int = _missions.run.objective.at
+	if back < int(_missions.run.kept["step"]) or back > at:
 		return "after failing with '%s' it is not back at its checkpoint" % way
 	return ""
 
@@ -312,9 +331,11 @@ func _be_at(run: Node, to: Vector3, def: Dictionary, others := []) -> void:
 		_put_car(_main.player.vehicle, to)
 	else:
 		await _stand(to)
+	if not is_instance_valid(run):
+		return  # (that was the end of it)
 	for who: String in others + def.get("with", []):
-		if run.person(who):
-			run.person(who).global_position = to + Vector3(1, 0, 0)
+		if run.person(who) and not run.person(who).riding():
+			run.person(who).global_position = to + Vector3(3, 0, 0)
 
 
 func _put_car(car: Node3D, to: Vector3) -> void:

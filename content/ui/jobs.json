@@ -79,7 +79,8 @@
 		"market_buy": "Buy {0}",
 		"market_sell": "Sell {0}",
 		"market_sell_all": "Sell all",
-		"market_short": "Not enough money for one share."
+		"market_short": "Not enough money for one share.",
+		"color_wall_white": "white"
 	},
 	"id": {
 		"you_name": "Jun",
@@ -161,6 +162,7 @@
 		"market_buy": "Beli {0}",
 		"market_sell": "Jual {0}",
 		"market_sell_all": "Jual semua",
-		"market_short": "Uangmu nggak cukup buat satu lembar."
+		"market_short": "Uangmu nggak cukup buat satu lembar.",
+		"color_wall_white": "putih"
 	}
 }
