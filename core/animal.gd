@@ -411,7 +411,7 @@ func _choose_flight() -> void:
 	for turn: float in [0.0, 0.5, -0.5, 1.0, -1.0, 1.5, -1.5]:
 		var way := away.rotated(Vector3.UP, turn)
 		var spot := global_position + way * 16.0
-		var good := cos(turn) * 1.4 + wildlife.openness(spot, global_position.y, swims) + _dice.randf() * 0.15
+		var good: float = cos(turn) * 1.4 + wildlife.openness(spot, global_position.y, swims) + _dice.randf() * 0.15
 		if good > best and (turn == 1.5 or _way_free(way, 5.0)):
 			best = good
 			_goal = global_position + way * 24.0
