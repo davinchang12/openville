@@ -54,6 +54,7 @@ func run(p_t: Node) -> void:
 	await _behind_something()
 	_human_error()
 	await _takes_cover()
+	await _first_past_you()
 	await _gunman_in_the_open()
 	await _what_it_takes()
 	await _the_store()
@@ -624,6 +625,46 @@ func _takes_cover() -> void:
 		await t.get_tree().physics_frame
 	shots.fired.disconnect(count)
 	t.check(fired[0] >= 3 and low > 60 and up > 60, "they come up to fire and go down again (%d shots, %.0f s down, %.0f s up)" % [fired[0], low / 60.0, up / 60.0])
+
+
+## Whoever has just found you, with whatever, from however far: the first shot never hits,
+## and it goes by close.
+func _first_past_you() -> void:
+	var tried := 0
+	var hit: Array[String] = []
+	var later := 0
+	t.quickly()
+	for id: String in ["base.pistol", "base.smg", "base.shotgun", "base.rifle", "base.revolver"]:
+		for metres: float in [3.0, 9.0, 20.0]:
+			await _afresh()
+			var gun := _armed(HERE + Vector3(0, 0, -metres), id)
+			gun.runs = false
+			gun.dice.seed = 40 + tried
+			var touched: Array[bool] = []
+			var count := func(by: Node3D, _muzzle: Vector3, hits: Array[Dictionary]) -> void:
+				if by == gun.who:
+					touched.append(hits.any(func(one: Dictionary) -> bool: return one["who"] == player))
+			shots.fired.connect(count)
+			for i in 60 * 5:
+				GameState.health = 100.0
+				gun.fight(1.0 / 60.0)
+				await t.get_tree().physics_frame
+			shots.fired.disconnect(count)
+			tried += 1
+			if touched.is_empty() or touched[0]:
+				hit.append("%s from %.0f m" % [id, metres])
+			later += touched.count(true)
+	t.quickly(false)
+	t.check(tried == 15 and hit.is_empty() and later >= 15, "whoever has just found you puts the first shot past you, with any weapon from any distance (%d tried, not %s), and hits with some of the others (%d)" % [tried, hit, later])
+	var near: Array = [2.0, 10.0, 40.0].map(func(metres: float) -> float:
+		var to := Vector3(0, 1.3, -metres)
+		var way := Gunman.over_head(Vector3(0, 1.4, 0), to, deg_to_rad(1.0))
+		var from := Vector3(0, 1.4, 0)
+		return (from + way * (to - from).dot(way)).distance_to(to))
+	t.check(near.all(func(off: float) -> bool: return off > 0.7 and off < 1.6), "near enough to hear (%s m from the middle of you)" % [near])
+	var weapon := Weapon.new("base.revolver")
+	weapon.fire()
+	t.check(weapon.spread_of_theirs(1.0) > weapon.spread(1.0), "a shot of theirs goes as wide as its own kick, yours only as wide as those before it")
 
 
 func _gunman_in_the_open() -> void:
