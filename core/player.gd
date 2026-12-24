@@ -127,6 +127,10 @@ var sway := 0.0
 var run_cost := 1.0
 var strength := 1.0
 var spread := 1.0
+## Standing your ground (core/skills.gd), 0 to 1: that much less of a blow is felt, and fully in
+## it nothing knocks you down.
+var braced := 0.0
+const BRACED_TAKES := 0.3
 ## How fast the body really came down in the last step (m/s), whatever `velocity` says.
 var _descent := 0.0
 ## How fast the last landing was (m/s), whether it hurt or not.
@@ -830,6 +834,7 @@ func struck_by_shot(_part: StringName, damage: float, from: Node3D, point: Vecto
 
 ## Armour takes it first, and what gets through is yours.
 func _hurt(harm: float) -> void:
+	harm *= lerpf(1.0, BRACED_TAKES, braced)
 	if camera_rig:
 		camera_rig.shake(clampf(harm / 40.0, 0.08, 0.5))
 	GameState.hurt(GameState.wear_down(harm))
@@ -860,9 +865,11 @@ func struck(velocity: Vector3, _by: Node) -> void:
 	var harm := Injury.hit(Vector3(velocity.x, 0.0, velocity.z).length())
 	if harm <= 0.0:
 		return
+	harm *= lerpf(1.0, BRACED_TAKES, braced)
 	_jolt(harm)
 	GameState.hurt(GameState.wear_down(harm))
-	throw(Injury.toss(velocity))
+	if braced < 1.0:
+		throw(Injury.toss(velocity))
 
 
 ## Leave whatever you ride and fly with this velocity. No harm of its own: the landing

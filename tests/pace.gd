@@ -14,7 +14,7 @@ extends Node
 ## What a player spends on the title before going in (s): the game gets things ready there.
 const ON_TITLE := 8.0
 ## name -> seconds of the game's own time
-const ROUTE := {"arriving": 6.0, "standing": 12.0, "walking": 15.0, "driving": 35.0, "leaving_town": 30.0, "chase": 30.0, "arrested": 6.0}
+const ROUTE := {"arriving": 6.0, "standing": 12.0, "walking": 15.0, "driving": 35.0, "leaving_town": 30.0, "chase": 30.0, "arrested": 6.0, "changing": 16.0}
 ## A stretch ends early when it has taken this many times as long as it should.
 const PATIENCE := 2.0
 const CAR := "base.sedan"
@@ -224,8 +224,11 @@ func _play(stretch: String, seconds: float) -> void:
 	var way := 0.0
 	var still := 0  # steps
 	var was := _player.global_position
-	for i in int(seconds * 60.0):
+	var steps := int(seconds * 60.0)
+	for i in steps:
 		await get_tree().physics_frame
+		if stretch == "changing" and i in [30, steps / 2]:
+			_change_over()
 		var went := minf(was.distance_to(_player.global_position), 3.0)
 		way += went
 		still += 1 if went < 0.01 else 0
@@ -246,6 +249,14 @@ func _play(stretch: String, seconds: float) -> void:
 	print("CENSUS %s %s" % [stretch, JSON.stringify(_census())])
 	for one in _each:
 		one.say(stretch, maxi(_frames.size(), 1))
+
+
+## Over the city to the other one you can be, and back. (On a base from before there were two,
+## you stand there.)
+func _change_over() -> void:
+	var leads: Node = _main.systems.get("leads")
+	if leads:
+		print("PACE_CHANGE to %s: %s" % [leads.other(), "off" if leads.switch() else leads.why_not(leads.other())])
 
 
 ## Who and what is there: people by what they are and how far off, everything drawn by what

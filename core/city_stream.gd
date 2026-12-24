@@ -83,6 +83,9 @@ var fine := MeshBatcher.FINE_RANGE
 var shadows := true
 ## A menu is open, or the screen is dark: core/menu.gd says so.
 var unhurried := false
+## The camera is on its way over the city to where you will be (core/lead_flight.gd): nothing
+## is made at once, for every picture of it is seen, and what is wanted there comes first.
+var gently := false
 ## The longest any one step of the work has taken (µs), for the tests.
 var longest_step := 0
 
@@ -260,7 +263,7 @@ func _process(delta: float) -> void:
 	# the screen is dark until it is there.)
 	if feet.distance_to(_feet) > ELSEWHERE and _feet != Vector3.INF:
 		_look(eye, feet)
-		if not unhurried:
+		if not unhurried and not gently:
 			_hurry(ELSEWHERE_BUDGET)
 	_look_in -= delta
 	if _look_in <= 0.0 or eye.distance_to(_looked_from) > MOVED or feet.distance_to(_feet) > MOVED:
@@ -285,7 +288,7 @@ func _allowance(delta: float) -> float:
 		_ease = maxf(_ease * 0.95, LEAST)
 	else:
 		_ease = minf(_ease + 0.02, 1.0)
-	var share := IN_MENU if unhurried else (HURRY if _nearest_missing < FRONT else SHARE)
+	var share := IN_MENU if unhurried else (HURRY if _nearest_missing < FRONT or gently else SHARE)
 	return Screen.between * 1e6 * share * _ease
 
 
@@ -358,7 +361,7 @@ func _look(eye: Vector3, feet: Vector3, ahead := Vector3.ZERO) -> void:
 	var farther := func(a: int, b: int) -> bool: return urgent[a] > urgent[b]
 	_solid_wanted.sort_custom(farther)
 	_wanted.sort_custom(farther)
-	var now := UNDERFOOT if unhurried else AT_ONCE
+	var now := -1.0 if gently else UNDERFOOT if unhurried else AT_ONCE
 	if _making_solid and _off(_making_solid.block["number"], feet) < now:
 		_make_solid()
 	while not _solid_wanted.is_empty() and _off(_solid_wanted[-1], feet) < now:

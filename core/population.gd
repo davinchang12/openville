@@ -122,7 +122,7 @@ func _town_people() -> Dictionary:
 
 func _process(delta: float) -> void:
 	if filling:
-		filling = _more(_at, UNSEEN, UNSEEN) and world.city.unhurried
+		filling = _more(_at, 1 if world.city.gently else UNSEEN, 1 if world.city.gently else UNSEEN) and (world.city.unhurried or world.city.gently)
 	_look_in -= delta
 	if _look_in > 0.0:
 		return
@@ -146,7 +146,7 @@ func _fill(at: Vector3) -> void:
 	_going = Vector3.ZERO
 	_looked_at = Vector3.INF
 	_near(at)
-	filling = _plan.streamed and world.city.unhurried
+	filling = _plan.streamed and (world.city.unhurried or world.city.gently)
 	if not filling:
 		_more(at, 60, 40)
 

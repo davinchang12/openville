@@ -15,6 +15,9 @@ var pants := "denim"
 var skin := "skin"
 var hair := "hair"
 var hijab := false
+## How they are made, where a file says so and their clothes do not have to ("woman", "size",
+## "weight": content/regions/<region>/leads). What it does not name is as it would be.
+var build := {}
 ## A cap's colour (set before the body is built): they are in uniform. "" for none.
 var cap := ""
 ## Dressed for the beach: shorts and short sleeves (set before the body is built).
@@ -223,11 +226,46 @@ func _put_on(how: Dictionary) -> void:
 		_paint.set_shader_parameter(color, how["colors"][color])
 
 
+## The mesh of somebody who will be needed (their `build` and what `dress` takes), made now
+## and kept: it is a lot of work for the middle of a game.
+static func make_ready(p_build: Dictionary, how: Dictionary) -> void:
+	if p_build.has("woman"):
+		Body.of(p_build["woman"], how["legs"], how["sleeves"], false, how["head"], how.get("more", {}))
+
+
+## Somebody else in the same place: their skin and their build, in the skeleton that is there,
+## so that whatever hangs on it (a weapon, a lamp) stays. Their clothes come with `dress`.
+## `dressed`: as before until then; otherwise `dress` follows at once.
+func become(p_shirt: String, p_pants: String, p_skin: String, p_build := {}, dressed := true) -> void:
+	configure(p_shirt, p_pants, p_skin)
+	build = p_build
+	if _pelvis == null:
+		return
+	var woman: bool = build.get("woman", _own(1, 100) < 48)
+	var weight: float = build.get("weight", _own(2, 9) / 4.0 - 1.0)
+	_size = build.get("size", (0.915 if woman else 0.972) + _own(3, 8) * 0.0095)
+	var joints := Body.joints(woman)
+	for bone in _pelvis.get_bone_count():
+		_seat_bone(bone, joints, weight)
+	_pelvis.scale = Vector3.ONE * _size
+	_by_nature.merge({"woman": woman, "weight": weight}, true)
+	_paint.set_shader_parameter(&"skin_color", Content.color(skin))
+	if dressed:
+		dress(_dressed)
+	set_pose(pose)
+	settle()
+
+
 func _add_bone(bone: int, joints: PackedVector3Array, weight: float) -> void:
 	var parent: int = Body.PARENTS[bone]
 	_pelvis.add_bone(Body.NAMES[bone])
 	if parent >= 0:
 		_pelvis.set_bone_parent(bone, parent)
+	_seat_bone(bone, joints, weight)
+
+
+func _seat_bone(bone: int, joints: PackedVector3Array, weight: float) -> void:
+	var parent: int = Body.PARENTS[bone]
 	var at := joints[bone] - (joints[parent] if parent >= 0 else joints[Body.HIPS])
 	if bone == Body.ARM_L or bone == Body.ARM_R:
 		at.x *= 1.0 + 0.06 * weight
@@ -246,9 +284,9 @@ func _own(what: int, count: int) -> int:
 func _ready() -> void:
 	_born = Engine.get_process_frames()
 	var uniform := cap != ""
-	var woman := hijab or _own(1, 100) < (30 if uniform else 48)
-	var weight := _own(2, 9) / 4.0 - 1.0
-	_size = (0.915 if woman else 0.972) + _own(3, 8) * 0.0095
+	var woman: bool = build.get("woman", hijab or _own(1, 100) < (30 if uniform else 48))
+	var weight: float = build.get("weight", _own(2, 9) / 4.0 - 1.0)
+	_size = build.get("size", (0.915 if woman else 0.972) + _own(3, 8) * 0.0095)
 	_idle = _own(4, 97) / 97.0
 	_phase = _own(5, 97) / 97.0
 	_moment = _own(14, 97) / 97.0
