@@ -4,12 +4,17 @@ extends RefCounted
 ## it whole; where there are no threads (the browser) the game does a few rows a frame.
 ## See advance().
 
+const GroundShade := preload("res://core/ground_shade.gd")
+
 ## The sea is not see-through: ground this far under its surface is never drawn (m).
 const UNSEEN_DEPTH := 0.5
 const PLANT_SPACING := 9.0
 ## Plants are drawn in squares, this many to a tile's side. Every square in sight is a draw
 ## for each kind in it: smaller ones cost more draws than they save triangles.
 const PLANT_SQUARES := 2
+## How far the shade under a plant reaches from its trunk (m), and how far off it is seen.
+const PLANT_SHADES := {"palm": 1.9, "tree": 3.3, "mangrove": 3.2}
+const SHADES_FAR := 200.0
 
 enum { HEIGHTS, POINTS, CELLS, PLANTS, DONE }
 
@@ -23,6 +28,8 @@ var faces := PackedVector3Array()
 ## kind -> one buffer for each square of the tile, as MultiMesh.buffer wants it (16 numbers
 ## a plant: where it stands, and its own shade of the plant's color).
 var plants: Dictionary = {}
+## One buffer for each square, of the shade under its plants (ground_shade.gd).
+var shades: Array[PackedFloat32Array] = []
 
 var _gen: RefCounted
 var _size: float
@@ -196,15 +203,17 @@ func _row_of_plants(j: int) -> void:
 		var x := key.x * _size + (i + _rng.randf()) * PLANT_SPACING
 		var z := key.y * _size + (j + _rng.randf()) * PLANT_SPACING
 		var h: float = _gen.height(x, z)
-		var slope := absf(_gen.height(x + 2.0, z) - h) * 0.5 + absf(_gen.height(x, z + 2.0) - h) * 0.5
+		var rise_x: float = (_gen.height(x + 2.0, z) - h) * 0.5
+		var rise_z: float = (_gen.height(x, z + 2.0) - h) * 0.5
+		var slope := absf(rise_x) + absf(rise_z)
 		var kind: String = _gen.vegetation(x, z, h, slope)
 		if kind == "" or (kind == "palm" and _rng.randf() > 0.25) or (kind == "mangrove" and _rng.randf() > 0.45):
 			continue
 		var turn := Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * _rng.randf_range(0.8, 1.25))
-		_plant(kind, turn, Vector3(x, h - 0.2, z))
+		_plant(kind, turn, Vector3(x, h - 0.2, z), Vector2(rise_x, rise_z))
 
 
-func _plant(kind: String, turn: Basis, at: Vector3) -> void:
+func _plant(kind: String, turn: Basis, at: Vector3, rise: Vector2) -> void:
 	if not plants.has(kind):
 		var squares := []
 		for k in PLANT_SQUARES * PLANT_SQUARES:
@@ -217,6 +226,12 @@ func _plant(kind: String, turn: Basis, at: Vector3) -> void:
 	var shade := lerpf(0.8, 1.12, two)
 	var across := clampi(int((at.x / _size - key.x) * PLANT_SQUARES), 0, PLANT_SQUARES - 1)
 	var down := clampi(int((at.z / _size - key.y) * PLANT_SQUARES), 0, PLANT_SQUARES - 1)
-	plants[kind][down * PLANT_SQUARES + across].append_array([
+	var square := down * PLANT_SQUARES + across
+	if shades.is_empty():
+		shades.resize(PLANT_SQUARES * PLANT_SQUARES)
+	var wide: float = PLANT_SHADES[kind] * turn.x.length()
+	shades[square].append_array(GroundShade.patch(at + Vector3.UP * 0.25, Vector3(1, rise.x, 0) * wide * 0.15,
+			Vector3(0, rise.y, 1) * wide * 0.15, wide * 0.85, 0.5, SHADES_FAR))
+	plants[kind][square].append_array([
 		b.x.x, b.y.x, b.z.x, at.x, b.x.y, b.y.y, b.z.y, at.y, b.x.z, b.y.z, b.z.z, at.z,
 		shade * lerpf(0.9, 1.15, one), shade, shade * 0.95, 1.0])

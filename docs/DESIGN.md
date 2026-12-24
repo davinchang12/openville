@@ -90,6 +90,7 @@ core/
   terrain_tile.gd  one tile of the ground being worked out: whole on a worker thread, or a few rows a frame in the browser
   plants.gd        the island's trees, palms and mangroves: one mesh and one material each, close by and from afar, moving in the wind
   quality.gd       how much is drawn: a table of steps from an old phone to a good laptop, the step a device starts on, and going down or up by how long its frames take
+  ground_shade.gd  the soft dark patch where things meet the ground, on the steps with no shadow map
   water.gd         the sea (rivers and swamps are carved below sea level and share it)
   phone.gd         in-game phone (P): home screen, map app, jobs app
   phone_map.gd     north-up map of the whole district

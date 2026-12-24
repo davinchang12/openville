@@ -15,6 +15,7 @@ extends Node3D
 const Tile := preload("res://core/terrain_tile.gd")
 const Plants := preload("res://core/plants.gd")
 const Quality := preload("res://core/quality.gd")
+const GroundShade := preload("res://core/ground_shade.gd")
 
 const TILE := 256.0
 const FAR_CELLS := 16
@@ -204,6 +205,11 @@ func _install_near(tile: Tile) -> void:
 		node.add_child(mesh)
 	node.add_child(_ground(tile.faces))
 	_add_plants(node, tile.plants)
+	for square in tile.shades:
+		if not square.is_empty():
+			var shade := GroundShade.batch(square)
+			shade.visibility_range_end = Tile.SHADES_FAR + 90.0
+			node.add_child(shade)
 	add_child(node)
 	_near[tile.key] = node
 	if _far.has(tile.key):

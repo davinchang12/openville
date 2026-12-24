@@ -10,7 +10,8 @@ extends Node
 ## pixels: at most this many are drawn in 3D (millions); the rest is scaled up, never the
 ##     text and the buttons
 ## msaa: Viewport.MSAA_*
-## shadows: how far off things cast one (m), 0 for none; shadow_size: of their map (pixels);
+## shadows: how far off things cast one (m), 0 for none, and a soft dark patch where they
+##     stand instead (ground_shade.gd); shadow_size: of their map (pixels);
 ##     splits: DirectionalLight3D.SHADOW_*
 ## detail: how far things are drawn (every visibility range), and changed for simpler ones
 ## coarse: how far off a coarser version of the ground may be before it is not used (pixels)
@@ -31,6 +32,7 @@ const STEPS: Array[Dictionary] = [
 ## What the two tiers by name mean: what a browser starts with, and everything.
 const TIERS := {"low": 2, "high": 4}
 
+const GroundShade := preload("res://core/ground_shade.gd")
 const SETTLED_PATH := "user://quality.cfg"
 ## Nobody is taken off the street this near the camera (m).
 const UNSEEN := 95.0
@@ -181,6 +183,10 @@ func begin(world: Node, sun: DirectionalLight3D, environment: Environment) -> vo
 	if not held:
 		var screen := DisplayServer.screen_get_refresh_rate()
 		_judge = Judge.new(step, STEPS.size() - 1, maxf(1.0 / Engine.max_fps, 1.0 / (screen if screen > 0.0 else 60.0)))
+	var shade := GroundShade.new()
+	shade.name = "GroundShade"
+	add_child(shade)
+	shade.setup(world)
 	get_tree().node_added.connect(_on_node_added)
 	get_tree().root.size_changed.connect(_fit_pixels)
 	for thing in world.find_children("*", "GeometryInstance3D", true, false):
@@ -219,6 +225,7 @@ func apply() -> void:
 		_sun.directional_shadow_max_distance = now["shadows"]
 		_sun.directional_shadow_mode = now["splits"]
 		RenderingServer.directional_shadow_atlas_set_size(now["shadow_size"], true)
+	GroundShade.show_all(get_tree(), not _sun.shadow_enabled)
 	_environment.glow_enabled = now["glow"]
 	_environment.ssao_enabled = now["contact"] and Materials.high_quality
 	_environment.ssil_enabled = now["contact"] and Materials.high_quality
@@ -241,7 +248,7 @@ func _process(delta: float) -> void:
 	if _world == null:
 		return
 	for thing: Variant in _new:
-		if is_instance_valid(thing) and (thing.visibility_range_end > 0.0 or thing.visibility_range_begin > 0.0):
+		if is_instance_valid(thing) and not thing.is_in_group(GroundShade.SHADES) and (thing.visibility_range_end > 0.0 or thing.visibility_range_begin > 0.0):
 			thing.set_meta(RANGED, [thing.visibility_range_begin, thing.visibility_range_begin_margin, thing.visibility_range_end, thing.visibility_range_end_margin])
 			thing.add_to_group(RANGED)
 			_set_range(thing)

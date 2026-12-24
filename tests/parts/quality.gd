@@ -112,6 +112,8 @@ func _the_streets(t: Node) -> void:
 	var full_to := 0.0
 	var plants := 0
 	for thing: Node in world.terrain.find_children("*", "MultiMeshInstance3D", true, false):
+		if thing.is_in_group("ground_shade"):
+			continue
 		plants += 1
 		if thing.visibility_range_begin > 0.0:
 			simple_from = minf(simple_from, thing.visibility_range_begin)
