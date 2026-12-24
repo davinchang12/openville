@@ -137,6 +137,7 @@ core/
   missions.gd      the work people have for you (docs/missions.md): what is open, who waits where, calls, medals, what is so
   mission_run.gd   one go at a mission: its cast, cars and things, what is said, checkpoints; mission_steps.gd has the kinds of step
   mission_card.gd  what a mission has on the screen: the task, the clock, a choice, the medal
+  company.gd       a friend who comes along because you rang them up
   cast_member.gd   someone with a part: they follow, ride along, wait, walk somewhere or fight, by hand or with a gun
   scene_player.gd  a staged scene from data: shots, marks, poses, lines
   places.gd        where something is by what it is called, for missions

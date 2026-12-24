@@ -167,7 +167,8 @@ All in `content/regions/<region>/`. Copy the nearest file.
 
 - **`people/`**: `name`, `look`, `about`; for whoever gives work, `letter` (their sign on
   the map), `at`, `hours` and `hello` (what they say when rung up); for a crew, `skills`
-  (`{"box": 4}`, 1 to 5) and `cut` (their share of the loot).
+  (`{"box": 4}`, 1 to 5) and `cut` (their share of the loot); for a friend who comes along
+  when asked on the phone, `along` (`{"weapon": "base.pistol"}`).
 - **`businesses/`**: `shop` (the name over its door), `price`, `weekly`, `about`. Buying
   one makes `own_<file name>` so: a mission with `"if": "own_arcade"` is work for its
   owner. Bayport's pay for themselves in about eight weeks; a week is not quite three

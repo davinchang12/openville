@@ -43,6 +43,7 @@ func run(p_t: Node) -> void:
 	await _driver_hit()
 	await _an_officer_fires_back()
 	await _a_friend_beside_you()
+	await _company()
 	await _hunted()
 	await _who_hears_it()
 	await _at_the_bench()
@@ -371,6 +372,32 @@ func _a_friend_beside_you() -> void:
 	var harm: float = friend.health
 	car.occupant_hit(friend._place, &"torso", 20.0, foe)
 	t.check(friend.health < harm, "and can be hit there")
+
+
+func _company() -> void:
+	await _alone()
+	var company: Node = main.systems["company"]
+	var missions: Node = main.systems["missions"]
+	missions.run = null
+	main.camera_rig.yaw = 0.0
+	await t.frames(2)
+	company.ask("bayport.teo")
+	var friend: Node3D = company.friend
+	var far: float = friend.global_position.distance_to(player.global_position) if friend else 0.0
+	var seen: bool = friend != null and preload("res://core/around.gd").in_view(main, friend.global_position + Vector3.UP, 90.0)
+	t.quickly()
+	var took := await _until(40.0, func() -> bool: return company.friend != null and company.friend.global_position.distance_to(player.global_position) < 5.0)
+	t.quickly(false)
+	t.check(far > 15.0 and not seen and took < 40.0 and friend.weapon == "base.pistol", "rung up, a friend comes from round a corner (%.0f m, there after %.0f s)" % [far, took])
+	company.ask("bayport.teo")
+	t.check(company.friend == null and company.who == "" and friend.order == "run", "and goes home when asked to")
+	company.ask("bayport.teo")
+	var again: Node3D = company.friend
+	if again:
+		again.take_hit(1000.0, null)
+	company.ask("bayport.teo")
+	t.check(again != null and company.friend == null, "hurt, they are no company for a while")
+	company.restore({})
 
 
 func _hunted() -> void:

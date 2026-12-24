@@ -156,6 +156,8 @@ class Story:
         hours = d.get("hours", [])
         if hours and not (len(hours) == 2 and all(0 <= h <= 24 for h in hours)):
             self.err(path, "hours must be [from, until]")
+        if "along" in d and (d["along"].get("weapon", "") not in self.guns | {""} or "hello" not in d):
+            self.err(path, "along is {\"weapon\": a gun of weapons/}, for someone with a hello")
         for skill, level in d.get("skills", {}).items():
             if not isinstance(level, int) or not 1 <= level <= 5:
                 self.err(path, f"skills.{skill} must be from 1 to 5")

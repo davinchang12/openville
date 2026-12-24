@@ -33,7 +33,13 @@
   "bench_yours": "You've paid for the {0}. On the {1}?",
   "bench_off": "The {0} is on. Want it off the {1}?",
   "hunt_starts": "{0} are looking for you. They have a car.",
-  "police_officer": "Officer"
+  "police_officer": "Officer",
+  "company_ask": "Ask {0} along",
+  "company_send": "Send {0} home",
+  "company_yes": "On my way. Stay where I can find you.",
+  "company_no": "Not now. Ask me when it's quiet.",
+  "company_hurt": "I'm still picking glass out of my arm. Give me a while.",
+  "company_bye": "Right. I'll walk."
  },
  "id": {
   "react_gun_out_1": "Eh, itu pistol?",
@@ -68,6 +74,12 @@
   "bench_yours": "{0} sudah kamu bayar. Pasang di {1}?",
   "bench_off": "{0} sudah terpasang. Mau dilepas dari {1}?",
   "hunt_starts": "{0} mencarimu. Mereka naik mobil.",
-  "police_officer": "Petugas"
+  "police_officer": "Petugas",
+  "company_ask": "Ajak {0}",
+  "company_send": "Suruh {0} pulang",
+  "company_yes": "Oke, aku ke situ. Jangan jauh-jauh.",
+  "company_no": "Jangan sekarang. Nanti aja kalau sudah tenang.",
+  "company_hurt": "Lenganku masih penuh beling. Kasih waktu dulu.",
+  "company_bye": "Ya sudah. Aku jalan kaki."
  }
 }

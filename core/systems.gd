@@ -48,6 +48,7 @@ const ALL := {
 	"gunplay": "res://core/gunplay.gd",
 	"cover": "res://core/cover.gd",
 	"brawl": "res://core/brawl.gd",
+	"company": "res://core/company.gd",
 	"weapon_rack": "res://core/weapon_rack.gd",
 	"gun_store": "res://core/gun_store.gd",
 	"interiors": "res://core/interiors.gd",
