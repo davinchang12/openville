@@ -314,6 +314,6 @@ static func surface_of(world: Node3D, solid: Dictionary) -> StringName:
 		return &"metal"
 	var at: Vector3 = solid["position"]
 	var gen: RefCounted = world.get("world_gen")
-	if gen and not gen.city_rect.has_point(Vector2(at.x, at.z)) and (solid["normal"] as Vector3).y > 0.6:
+	if gen and not gen.in_city(at.x, at.z) and (solid["normal"] as Vector3).y > 0.6:
 		return &"earth"
 	return &"stone"

@@ -28,14 +28,7 @@ var _why := ""
 
 
 func run(t: Node) -> void:
-	_t = t
-	_main = await t.world()
-	_missions = _main.systems["missions"]
-	_missions.quick = true
-	_main.weather.forced = "clear"
-	# (Nobody of the street in the way of what is asked.)
-	for one: Node in _main.npc_root.get_children() + _main.get_tree().get_nodes_in_group("traffic"):
-		one.process_mode = Node.PROCESS_MODE_DISABLED
+	await in_a_world(t)
 	_t.check(_missions.all().size() >= 20, "there is a story to play (%d missions)" % _missions.all().size())
 	await _order_of_things()
 	await _failing_and_letting_go()
@@ -44,6 +37,19 @@ func run(t: Node) -> void:
 		for way: Array in WAYS.get(def["id"], [[{}, []]]):
 			await _play(def, way[0], way[1])
 	await _medals_and_again()
+
+
+## A clear day in a street where nobody is in the way of what is asked.
+func in_a_world(t: Node) -> void:
+	_t = t
+	_main = await t.world()
+	_missions = _main.systems["missions"]
+	_missions.quick = true
+	_main.weather.forced = "clear"
+	_main.systems["population"].process_mode = Node.PROCESS_MODE_DISABLED
+	for one: Node in _main.npc_root.get_children() + _main.get_tree().get_nodes_in_group("traffic"):
+		one.process_mode = Node.PROCESS_MODE_DISABLED
+
 
 ## A moment for whatever goes by the frame and whatever goes by the step. (On a slow machine
 ## there are several steps in a frame.)
