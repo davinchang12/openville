@@ -258,6 +258,7 @@ func _bring_out(unit: int, whatever_it_takes: bool) -> void:
 	for door: Node3D in bus.doorways:
 		door.use = func(_player: Node3D) -> void: world.systems["transit"].board(self, unit, door)
 	bodies[unit] = bus
+	bus.tree_exiting.connect(_leaves.bind(unit, bus))
 	bus.leg = there["leg"]
 	_as_the_clock_says(unit, where)
 	_seat_them(unit)
@@ -318,6 +319,23 @@ func _lose(unit: int) -> void:
 	bodies.erase(unit)
 	_lost[unit] = true
 	late[unit] = 0.0
+
+
+## Taken or wrecked, another car stands where it was (core/traffic_car.gd: `became`), and
+## whoever sat in it gets out of that.
+func _leaves(unit: int, bus: Node3D) -> void:
+	if bodies.get(unit) == bus:
+		_everybody_out.call_deferred(unit, bus)
+
+
+func _everybody_out(unit: int, bus: Variant) -> void:  # (put away, it is not there any more)
+	if not is_instance_valid(bus) or not is_instance_valid(bus.car.became):
+		return
+	var doors: Array[Vector3] = []
+	for door: Node3D in bus.doorways:
+		doors.append(door.position * Vector3(1, 0, 1) + Vector3(_side * 0.8, 0.0, 0.0))
+	crowd.all_out(bus.car.became, doors, _load[unit])
+	_load[unit] = 0
 
 
 func _put_away(unit: int) -> void:

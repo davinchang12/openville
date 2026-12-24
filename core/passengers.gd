@@ -21,6 +21,8 @@ const UNSEEN := 30.0
 const POSES := ["stand", "phone", "stand", "read", "stand"]
 ## Getting on takes no more than this (s): who has not made it by then stays.
 const BOARDS_FOR := 11.0
+## Out in a hurry, there is one through a door this often (s).
+const HURRY := 0.3
 ## Nobody new comes for so long after something called (s).
 const QUIET_AFTER := 20.0
 
@@ -29,6 +31,8 @@ var world: Node
 var hours: Array = []
 var _stops: Dictionary = {}  # key -> {at, spots, way, share, who: {spot -> person}, here}
 var _walking: Array[Node3D] = []  # got out, on their way off
+## Those who get out in a hurry: [what of, its doors, how many are in there still, the next in (s)].
+var _hurrying: Array[Array] = []
 var _look := 0.0
 var _now := 0.0
 var _dice := RandomNumberGenerator.new()
@@ -69,6 +73,8 @@ func waiting(key: Variant) -> int:
 
 
 func _process(delta: float) -> void:
+	if not _hurrying.is_empty():
+		_hurry(delta)
 	_look -= delta
 	if _look > 0.0 or _stops.is_empty():
 		return
@@ -187,6 +193,34 @@ func call_at(key: Variant, doors: Array[Dictionary], room: int, off: int, on_boa
 			p.queue_free()})
 
 
+## Something happened to what they sit in (it crashed, or has somebody else at the wheel): all
+## of them out, one after the other, and off. doors: where one stands before each, from the
+## middle of it.
+func all_out(of: Node3D, doors: Array[Vector3], many: int) -> void:
+	if many > 0 and of.global_position.distance_to(world.player.global_position) < OUT_FROM:
+		_hurrying.append([of, doors, many, 0.0])
+
+
+func _hurry(delta: float) -> void:
+	for one: Array in _hurrying:
+		one[3] -= delta
+		if one[3] > 0.0 or not is_instance_valid(one[0]):
+			continue
+		one[3] = HURRY
+		one[2] -= 1
+		var at: Vector3 = one[0].global_transform * (one[1][one[2] % one[1].size()] as Vector3)
+		var who: Node3D = PersonScript.new()
+		who.setup(&"pedestrian", world.city_cfg, Vector2i.ZERO, 0, 1, look(_dice))
+		who.backup = true  # (not from this street: gone once nobody can see them)
+		who.add_to_group(OUT)
+		world.npc_root.add_child(who)
+		var ground: float = who._footing(at)
+		who.global_position = Vector3(at.x, at.y if is_nan(ground) else ground, at.z)
+		who._back_to_walking()
+		who.flee(one[0].global_position)
+	_hurrying = _hurrying.filter(func(one: Array) -> bool: return one[2] > 0 and is_instance_valid(one[0]))
+
+
 func _gone(one: Node3D) -> void:
 	if one.global_position.distance_to(world.player.global_position) > UNSEEN:
 		one.queue_free()
@@ -200,6 +234,7 @@ func clear() -> void:
 		if is_instance_valid(one):
 			one.queue_free()
 	_walking.clear()
+	_hurrying.clear()
 
 
 # --- On the seats -------------------------------------------------------------------------

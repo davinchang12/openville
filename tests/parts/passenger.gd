@@ -408,6 +408,38 @@ func _by_bus() -> void:
 	t.check(not transit.riding and player.is_on_floor() and player.global_position.distance_to(at) < 8.0, "and you get off there (%.1f m from the stop)" % player.global_position.distance_to(at))
 	transit.board(buses, unit, buses.body_of(unit).doorways[0])
 	await t.frames(20)
+	buses._load[unit] = 5
+	var wreck: Vector3 = buses.body_of(unit).car.global_position
 	buses.body_of(unit).car.take_damage(1.0)
 	await t.frames(10)
 	t.check(not transit.riding and not player._collider.disabled, "a bus that crashes out of the traffic lets you out")
+	await _all_out(5, wreck, "and the five others in it")
+	# Driven off with, by you.
+	var other: int = (unit + 1) % buses._units.size()
+	bus = buses.body_of(other)
+	player.global_position = buses.way_off(other, bus.doorways[0].global_position).origin
+	main.terrain.build_near_now(player.global_position)
+	buses._load[other] = 4
+	wreck = bus.car.global_position
+	bus.car.got_in(player)
+	t.check(player.vehicle != null, "a bus can be taken")
+	await _all_out(4, wreck, "and the four who sat in it")
+	player.exit_vehicle()
+	main.wanted.clear()
+
+
+## So many get out of a bus that was there, and away from it.
+func _all_out(many: int, from: Vector3, who: String) -> void:
+	var seen := {}
+	var out := func() -> int:
+		for one: Node3D in main.get_tree().get_nodes_in_group("passengers"):
+			if one.backup and not seen.has(one):
+				seen[one] = [one.state, one.global_position.distance_to(from)]
+		return seen.size()
+	await _until(func() -> bool: return out.call() >= many, 6.0)
+	await _until(func() -> bool: return false, 3.0)
+	var away := seen.keys().filter(func(one: Variant) -> bool: return is_instance_valid(one) and one.global_position.distance_to(from) > 8.0).size()
+	t.check(out.call() == many and seen.values().all(func(one: Array) -> bool: return one[0] == "flee" and one[1] < 9.0) and away == many, "%s get out at its doors and run (%s; %d of them more than 8 m off 3 s later)" % [who, seen.values(), away])
+	for one: Variant in seen:
+		if is_instance_valid(one):
+			one.free()
