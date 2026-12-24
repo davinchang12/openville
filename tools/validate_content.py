@@ -441,6 +441,16 @@ def main() -> int:
         if not 0 <= region.get("start_time", 12) < 24:
             err(path, "start_time must be an hour between 0 and 24")
         spawns = region.get("spawns", {})
+        # A save knows them by their key, or by what they are and where (spawn_key, core/main.gd).
+        known = set()
+        for spawn in spawns.get("items", []) + spawns.get("vehicles", []):
+            pos = spawn.get("pos")
+            if not (isinstance(pos, list) and all(isinstance(n, (int, float)) for n in pos) and pos):
+                continue  # (said below)
+            key = spawn.get("key") or f"{spawn.get('item') or spawn.get('vehicle')}@{pos[0]:.1f},{pos[-1]:.1f}"
+            if key in known:
+                err(path, f"spawns: two are '{key}' to a save; give one a \"key\" of its own")
+            known.add(key)
         for i, spawn in enumerate(spawns.get("items", [])):
             if spawn.get("item") not in items:
                 err(path, f"spawns.items[{i}] uses unknown item '{spawn.get('item')}'")

@@ -6,8 +6,12 @@ extends Control
 ##   accelerate in a vehicle). Pulled well past its rim, you run.
 ## - Right half: drag to look around.
 ## - Round buttons where the right thumb falls (BUTTONS). What a button is depends on what
-##   you are doing: on foot, at the wheel ("wheel"), and what is within reach. One that
-##   would do nothing is not there.
+##   you are doing: on foot, in the water, at the wheel ("wheel"), and what is within reach.
+##   One that would do nothing is not there, and there are never more than MOST.
+## - The parts of the game that hang on the world add their own to `buttons`. Each goes where
+##   it asks to, or as near to that as there is room (`arrange`): nobody has to know what
+##   else is there. Two with the same action are one button, the last that is there now: a
+##   gun in the hand makes the fist's button the trigger, in the fist's place.
 ##
 ## Everything is measured in dp (core/screen.gd), so it is as big as a thumb on any screen,
 ## and only smaller where the screen has no room for that. Hidden until the device has a
@@ -15,6 +19,7 @@ extends Control
 
 const Screen := preload("res://core/screen.gd")
 const Icons := preload("res://core/touch_icons.gd")
+const Settings := preload("res://core/settings.gd")
 
 const LOOK_SENSITIVITY := 0.006  # radians a dp
 const STICK_RADIUS := 62.0
@@ -26,24 +31,34 @@ const STICK_DEAD := 0.15
 ## At the wheel the stick has to be pushed further for the pedals than for steering.
 const STICK_DEAD_PEDALS := 0.4
 
-## at: the middle, from the bottom right corner (dp). size: across (dp). hold: the action
-## lasts as long as the finger does (else it is a tap). when: only there while this is so
-## (see _is_so). "wheel": what the button is at the wheel instead, if anything.
+## at: the middle, from the bottom right corner (dp); above: from the top right one. size:
+## across (dp). hold: the action lasts as long as the finger does (else it is a tap). when:
+## only there while this is so (see _is_so). rank: with more than MOST to show, the highest
+## goes first (4 if it does not say). "wheel": what the button is at the wheel instead, if
+## anything.
 const BUTTONS := [
-	{"action": "interact", "icon": "use", "at": Vector2(-140, -126), "size": 66.0, "when": "reach",
-		"wheel": {"action": "interact", "icon": "leave", "at": Vector2(-148, -138), "size": 56.0}},
-	{"action": "jump", "icon": "jump", "at": Vector2(-60, -58), "size": 74.0,
-		"wheel": {"action": "handbrake", "icon": "handbrake", "at": Vector2(-60, -164), "size": 60.0, "hold": true}},
-	{"action": "run", "icon": "run", "at": Vector2(-146, -48), "size": 60.0, "hold": true,
-		"wheel": {"action": "move_forward", "icon": "faster", "at": Vector2(-64, -68), "size": 88.0, "hold": true}},
-	{"action": "attack", "icon": "punch", "at": Vector2(-60, -144), "size": 60.0,
-		"wheel": {"action": "move_back", "icon": "slower", "at": Vector2(-158, -54), "size": 68.0, "hold": true}},
-	{"action": "drop", "icon": "drop", "at": Vector2(-214, -100), "size": 52.0, "when": "carrying"},
+	{"action": "interact", "icon": "use", "at": Vector2(-140, -126), "size": 66.0, "when": "reach", "rank": 0,
+		"wheel": {"action": "interact", "icon": "leave", "at": Vector2(-148, -138), "size": 56.0, "rank": 1}},
+	{"action": "jump", "icon": "jump", "at": Vector2(-60, -58), "size": 74.0, "when": "dry", "rank": 2,
+		"wheel": {"action": "handbrake", "icon": "handbrake", "at": Vector2(-60, -164), "size": 60.0, "hold": true, "rank": 1}},
+	{"action": "run", "icon": "run", "at": Vector2(-146, -48), "size": 60.0, "hold": true, "rank": 6,
+		"wheel": {"action": "move_forward", "icon": "faster", "at": Vector2(-64, -68), "size": 88.0, "hold": true, "rank": 0}},
+	{"action": "attack", "icon": "punch", "at": Vector2(-60, -144), "size": 60.0, "when": "dry", "rank": 1,
+		"wheel": {"action": "move_back", "icon": "slower", "at": Vector2(-158, -54), "size": 68.0, "hold": true, "rank": 0}},
+	{"action": "drop", "icon": "drop", "at": Vector2(-214, -100), "size": 52.0, "when": "carrying", "rank": 3},
 	{"action": "cycle", "icon": "next", "at": Vector2(-206, -164), "size": 50.0, "when": "choice",
 		"wheel": {"action": "cycle", "icon": "horn", "at": Vector2(-226, -100), "size": 52.0}},
-	{"action": "phone", "icon": "phone", "at": Vector2(-52, -240), "size": 50.0,
-		"wheel": {"action": "phone", "icon": "phone", "at": Vector2(-52, -240), "size": 50.0}},
+	{"action": "phone", "icon": "phone", "at": Vector2(-52, -240), "size": 50.0, "rank": 5,
+		"wheel": {"action": "phone", "icon": "phone", "at": Vector2(-52, -240), "size": 50.0, "rank": 5}},
+	{"action": "menu", "icon": "pause", "at": Vector2(-34, 34), "size": 50.0, "above": true, "rank": -1,
+		"wheel": {"action": "menu", "icon": "pause", "at": Vector2(-34, 34), "size": 50.0, "above": true, "rank": -1}},
 ]
+## As many buttons as a thumb can keep apart, the one that pauses besides.
+const MOST := 8
+## Where a button goes that does not ask for a place, and how far from the corner one may
+## end up (dp).
+const ANYWHERE := Vector2(-150, -130)
+const REACH := Vector2(270, 330)
 ## Room for all of that (dp): on a smaller window everything shrinks to fit.
 const ROOM := Vector2(400, 300)
 ## A finger this much outside a button still means it.
@@ -68,6 +83,8 @@ var _running := false
 var _look_finger := -1
 var _button_fingers: Dictionary = {}  # finger index -> action
 var _drawn: Array = []  # what the last picture was drawn from
+var _places: Dictionary = {}  # button -> Rect2, of those that are there
+var _placed: Array = []  # what they were arranged for
 
 
 func _ready() -> void:
@@ -100,9 +117,14 @@ func _input(event: InputEvent) -> void:
 ## Fingers that were down when the game went out of sight never come up again.
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
-		for finger: int in [_stick_finger, _look_finger] + _button_fingers.keys():
-			if finger != -1:
-				_touch_up(finger)
+		let_go()
+
+
+## As if every finger had been lifted (a menu has the screen now).
+func let_go() -> void:
+	for finger: int in [_stick_finger, _look_finger] + _button_fingers.keys():
+		if finger != -1:
+			_touch_up(finger)
 
 
 func _on_phone(pos: Vector2) -> bool:
@@ -112,9 +134,9 @@ func _on_phone(pos: Vector2) -> bool:
 func _touch_down(finger: int, pos: Vector2) -> void:
 	if _on_phone(pos):
 		return  # the phone's own buttons handle it
-	for i in buttons.size():
+	for i: int in _arranged():
 		var r := _button_rect(i)
-		if _shown(i) and pos.distance_to(r.get_center()) < r.size.x * 0.5 * FORGIVING:
+		if pos.distance_to(r.get_center()) < r.size.x * 0.5 * FORGIVING:
 			var button := _button(i)
 			_button_fingers[finger] = button["action"]
 			if _is_pedal(button["action"]):
@@ -227,9 +249,13 @@ func _button(i: int) -> Dictionary:
 	return buttons[i].get("wheel", {}) if _at_wheel() else buttons[i]
 
 
+func _shown(i: int) -> bool:
+	return _arranged().has(i)
+
+
 ## With the phone in your hand there is only the button that puts it away, and at the
 ## wheel those that drive.
-func _shown(i: int) -> bool:
+func _wanted(i: int) -> bool:
 	var button := _button(i)
 	if button.is_empty() or (button.has("when") and not (button["when"].call() if button["when"] is Callable else _is_so(button["when"]))):
 		return false
@@ -248,6 +274,8 @@ func _is_so(what: String) -> bool:
 			return focus != null and focus.has_method("cycle") and focus.has_method("has_tag") and focus.has_tag("vendor")
 		"carrying":
 			return GameState.carrying != ""
+		"dry":
+			return not player.swimming
 	return true
 
 
@@ -263,7 +291,7 @@ func _use_icon() -> String:
 
 ## A dp here, or less where the window has no room for the buttons at their size.
 func _dp() -> float:
-	return fit(get_viewport_rect().size, Screen.dp(get_tree().root))
+	return fit(get_viewport_rect().size, Screen.dp(get_tree().root) * float(Settings.value("touch_size")))
 
 
 static func fit(window: Vector2, dp: float) -> float:
@@ -271,19 +299,84 @@ static func fit(window: Vector2, dp: float) -> float:
 
 
 func _button_rect(i: int) -> Rect2:
-	var button := _button(i)
-	if button.is_empty():
-		return Rect2()
-	# (The hud keeps this clear of the notch: its corner, not the window's.)
-	var corner := get_global_rect().end if size.x > 0.0 else get_viewport_rect().size
+	return _arranged().get(i, Rect2())
+
+
+## The buttons there are now and where, arranged anew only when that is something else.
+func _arranged() -> Dictionary:
+	# (The hud keeps this clear of the notch: its own rectangle, not the window's.)
+	var area := get_global_rect() if size.x > 0.0 else get_viewport_rect()
 	if phone and phone.visible:
-		corner.x = phone.get_global_rect().position.x
-	return rect_of(button, corner, _dp())
+		area.end.x = phone.get_global_rect().position.x
+	var there := {}  # action -> button
+	var first := {}  # action -> the first button with it, whose place it is
+	for i in buttons.size():
+		if _wanted(i):
+			var action: String = _button(i)["action"]
+			there[action] = i
+			if not first.has(action):
+				first[action] = i
+	var now := [area, _dp(), _at_wheel(), there]
+	if now != _placed:
+		_placed = now
+		var asked: Array[Dictionary] = []
+		for action: String in there:
+			asked.append(_button(first[action]).merged(_button(there[action]), true))
+			if there[action] != first[action]:
+				asked[-1]["at"] = _button(first[action]).get("at", ANYWHERE)
+		var rects := arrange(asked, area, _dp())
+		_places = {}
+		for k in rects.size():
+			if rects[k].size.x > 0.0:
+				_places[there.values()[k]] = rects[k]
+	return _places
 
 
-static func rect_of(button: Dictionary, corner: Vector2, dp: float) -> Rect2:
-	var across: float = button["size"] * dp
-	return Rect2(corner + (button["at"] as Vector2) * dp - Vector2.ONE * across * 0.5, Vector2.ONE * across)
+## Where each of these buttons goes, in the order they are given: where it asks to be, or
+## the nearest place to that where it is clear of those before it. The least needed of more
+## than MOST, and one there is no room left for, get none.
+static func arrange(asked: Array[Dictionary], area: Rect2, dp: float) -> Array[Rect2]:
+	var by_need := range(asked.size())
+	by_need.sort_custom(func(a: int, b: int) -> bool:
+		var one: int = asked[a].get("rank", 4)
+		var other: int = asked[b].get("rank", 4)
+		return one < other or (one == other and a < b))
+	var kept := by_need.filter(func(i: int) -> bool: return not asked[i].get("above", false)).slice(0, MOST)
+	var out: Array[Rect2] = []
+	out.resize(asked.size())
+	for i in asked.size():
+		if kept.has(i) or asked[i].get("above", false):
+			var wanted := rect_of(asked[i], area, dp)
+			out[i] = wanted if _is_free(wanted, out, area) else _nearest_free(wanted, out, area, dp)
+	return out
+
+
+static func _nearest_free(wanted: Rect2, taken: Array[Rect2], area: Rect2, dp: float) -> Rect2:
+	var best := Rect2()
+	var least := INF
+	var x := 30.0
+	while x <= REACH.x:
+		var y := 30.0
+		while y <= REACH.y:
+			var here := Rect2(area.end - Vector2(x, y) * dp - wanted.size * 0.5, wanted.size)
+			var far := here.position.distance_squared_to(wanted.position)
+			if far < least and _is_free(here, taken, area):
+				best = here
+				least = far
+			y += 15.0
+		x += 15.0
+	return best
+
+
+static func _is_free(here: Rect2, taken: Array[Rect2], area: Rect2) -> bool:
+	return area.encloses(here) and not taken.any(func(other: Rect2) -> bool:
+		return other.size.x > 0.0 and here.get_center().distance_to(other.get_center()) < (here.size.x + other.size.x) * 0.51)
+
+
+static func rect_of(button: Dictionary, area: Rect2, dp: float) -> Rect2:
+	var across: float = button.get("size", 56.0) * dp
+	var corner := Vector2(area.end.x, area.position.y) if button.get("above", false) else area.end
+	return Rect2(corner + (button.get("at", ANYWHERE) as Vector2) * dp - Vector2.ONE * across * 0.5, Vector2.ONE * across)
 
 
 func _process(_delta: float) -> void:
@@ -294,9 +387,10 @@ func _process(_delta: float) -> void:
 			remove_meta("at_wheel")
 		else:
 			set_meta("at_wheel", true)
-	var now := [_dp(), get_global_rect(), phone != null and phone.visible]
-	for i in buttons.size():
-		now.append(_icon(i) if _shown(i) else "")
+	var there := _arranged()
+	var now := [there]
+	for i: int in there:
+		now.append(_icon(i))
 	if now != _drawn:
 		_drawn = now
 		queue_redraw()
@@ -304,15 +398,15 @@ func _process(_delta: float) -> void:
 
 func _icon(i: int) -> String:
 	var icon: String = _button(i)["icon"]
+	if icon == "run" and _player().swimming:
+		return "swim"
 	return _use_icon() if icon == "use" else icon
 
 
 func _draw() -> void:
 	var dp := _dp()
 	draw_set_transform(-global_position)
-	for i in buttons.size():
-		if not _shown(i):
-			continue
+	for i: int in _arranged():
 		var r := _button_rect(i)
 		var held: bool = _button_fingers.values().has(_button(i)["action"])
 		var radius := r.size.x * 0.5

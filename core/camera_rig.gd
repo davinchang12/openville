@@ -1,6 +1,7 @@
 extends Node3D
 ## Third-person camera that follows a target (the player or the vehicle being driven).
 
+const Settings := preload("res://core/settings.gd")
 const MOUSE_SENSITIVITY := 0.0035
 
 var target: Node3D
@@ -39,8 +40,10 @@ func snap_to_target() -> void:
 		global_position = target.global_position + Vector3.UP * 1.5
 
 
-## Turns the camera (radians), e.g. from a touch drag.
+## Turns the camera (radians, at the player's own speed): the mouse, a finger or a pad's
+## stick.
 func look(delta: Vector2) -> void:
+	delta = Settings.look(delta)
 	yaw -= delta.x
 	pitch = clampf(pitch - delta.y, -1.2, 0.35)
 	_mouse_idle = 0.0
@@ -48,13 +51,9 @@ func look(delta: Vector2) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		yaw -= event.screen_relative.x * MOUSE_SENSITIVITY
-		pitch = clampf(pitch - event.screen_relative.y * MOUSE_SENSITIVITY, -1.2, 0.35)
-		_mouse_idle = 0.0
+		look(event.screen_relative * MOUSE_SENSITIVITY)
 	elif event is InputEventMouseButton and event.pressed:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	elif event.is_action_pressed("release_mouse"):
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
 ## A jolt (a crash): 0..1, fades out in about half a second.

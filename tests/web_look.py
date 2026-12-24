@@ -5,8 +5,8 @@ graphics card, plays it with two fingers, and opens it again with no connection.
     pip install --require-hashes -r tests/web_requirements.txt && playwright install --with-deps chromium
     python tests/web_look.py build/web pictures
 
-Fails when the game does not come up, raises a script error, draws nothing, does not
-answer a touch, or does not open offline. How fast it runs here says nothing about a
+Fails when the game does not come up, raises a script error, draws nothing, does not let
+a finger through its title and into play, or does not open offline. How fast it runs here says nothing about a
 player's device; that it starts, and what it looks like at a phone's size, does.
 """
 import base64
@@ -98,8 +98,7 @@ def main() -> int:
         if up:
             print(f"  (after {page.evaluate('openville.started') / 1000:.0f} s here)")
         time.sleep(8)
-        first = shoot("2_playing")
-        check(colors(first) > 20, "and there is a picture")
+        check(colors(shoot("2_title")) > 20, "and there is a picture")
 
         if up:
             touch = context.new_cdp_session(page)
@@ -107,17 +106,44 @@ def main() -> int:
             def fingers(kind: str, points: list) -> None:
                 touch.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": [{"x": x, "y": y, "id": i} for i, (x, y) in enumerate(points)]})
 
+            def tap(x: float, y: float) -> None:
+                fingers("touchStart", [(x, y)])
+                time.sleep(0.4)
+                fingers("touchEnd", [])
+
+            def comes_to(menu: str, what: str) -> None:
+                try:
+                    page.wait_for_function("(name) => openville.menu.page === name", arg=menu, timeout=60_000)
+                    check(True, what)
+                except Exception:
+                    check(False, f"{what} ({page.evaluate('JSON.stringify(openville.menu)')})")
+                time.sleep(4)
+
+            def tap_first_line() -> None:
+                first_line = page.evaluate("openville.menu")
+                tap(first_line["x"], first_line["y"])
+
+            comes_to("title", "the title is there")
+            tap_first_line()
+            comes_to("", "a tap on its first line and you are in the game")
+            first = shoot("3_playing")
+
             fingers("touchStart", [(180, 250)])
             for step in range(1, 7):
                 fingers("touchMove", [(180, 250 - step * 10)])
                 time.sleep(0.2)
             time.sleep(6)
-            walked = shoot("3_walking")
+            walked = shoot("4_walking")
             fingers("touchEnd", [])
             check(walked != first, "a finger on the left walks")
             check(page.evaluate("document.scrollingElement.scrollTop") == 0 and page.evaluate("visualViewport.scale") == 1, "and does not scroll or zoom the page")
             size = page.evaluate("[document.getElementById('canvas').clientWidth, document.getElementById('canvas').clientHeight, innerWidth, innerHeight]")
             check(size[:2] == size[2:], f"the game has the whole window ({size})")
+            tap(PHONE["viewport"]["width"] - 34, 34)
+            comes_to("pause", "the button in the corner pauses it")
+            shoot("5_paused")
+            tap_first_line()
+            comes_to("", "and a tap on the first line goes on")
             print("  the step it is on:", page.evaluate("openville.step"))
 
             try:
@@ -126,7 +152,7 @@ def main() -> int:
                 server.shutdown()
                 page.goto(url, wait_until="commit")
                 check(comes_up(), "opened again with no connection, it comes up")
-                shoot("4_offline")
+                shoot("6_offline")
             except Exception as error:
                 check(False, f"it is kept for playing offline ({error})")
         errors = [line for line in said if "SCRIPT ERROR" in line or "PAGE ERROR" in line or "Parse Error" in line]
