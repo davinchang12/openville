@@ -1,0 +1,52 @@
+{
+ "id": "base.wrecked_things",
+ "sees": [
+  "damage",
+  "crash"
+ ],
+ "within": 16,
+ "answers": [
+  {
+   "do": "shout",
+   "temper": [
+    "bold"
+   ],
+   "weight": 2,
+   "line": "react_careful"
+  },
+  {
+   "do": "film",
+   "temper": [
+    "nosy"
+   ],
+   "from": 4,
+   "weight": 2,
+   "seconds": [
+    5,
+    9
+   ],
+   "line": "react_film"
+  },
+  {
+   "do": "watch",
+   "temper": [
+    "kind",
+    "nosy"
+   ],
+   "from": 5,
+   "weight": 2,
+   "seconds": [
+    4,
+    8
+   ]
+  },
+  {
+   "do": "flee",
+   "temper": [
+    "timid"
+   ],
+   "to": 8,
+   "weight": 2
+  }
+ ]
+}

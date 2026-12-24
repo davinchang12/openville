@@ -1,0 +1,35 @@
+{
+ "id": "base.broken_down",
+ "hours": [
+  6,
+  24
+ ],
+ "weight": 3,
+ "place": "corner",
+ "mark": "help",
+ "speaker": "event_driver",
+ "cars": [
+  {
+   "ahead": 0
+  }
+ ],
+ "goal": {
+  "do": "stay",
+  "who": "driver",
+  "for": 5,
+  "seconds": 120,
+  "reward": 20
+ },
+ "cast": [
+  {
+   "as": "driver",
+   "at": [
+    0,
+    -1.0
+   ],
+   "pose": "phone",
+   "faces": "car",
+   "drives": true
+  }
+ ]
+}

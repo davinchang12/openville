@@ -53,6 +53,11 @@ static func _draw(pen: Pen, sign_name: StringName) -> void:
 			for k in 13:
 				shoulders.append(Vector2(0, 5.0) + Vector2(-4.6, 0).rotated(PI * k / 12.0) * Vector2(1, 0.95))
 			pen.shape(shoulders, Color("2b2415"))
+		&"event_help", &"event_trouble":
+			# (A ring round a dot: blue where someone could do with a hand, red where there is trouble.)
+			var tint := Color("3fa7e6") if sign_name == &"event_help" else Color("e5484d")
+			_disc(pen, tint)
+			pen.disc(Vector2.ZERO, 3.4, white)
 		&"goal":
 			_pin(pen, Style.WORK)
 		&"goal_far":

@@ -1,0 +1,15 @@
+{
+ "id": "base.take_a_picture",
+ "place": "corner",
+ "hours": [
+  9,
+  20
+ ],
+ "weight": 0.7,
+ "pose": "film",
+ "seconds": [
+  6,
+  12
+ ],
+ "dry": true
+}

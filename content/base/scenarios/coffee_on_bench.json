@@ -1,0 +1,16 @@
+{
+ "id": "base.coffee_on_bench",
+ "place": "bench",
+ "hours": [
+  7,
+  12
+ ],
+ "weight": 2,
+ "pose": "sit",
+ "prop": "cup",
+ "seconds": [
+  25,
+  60
+ ],
+ "dry": true
+}

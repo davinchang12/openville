@@ -1,0 +1,15 @@
+{
+ "id": "base.sit_on_bench",
+ "place": "bench",
+ "hours": [
+  6,
+  23
+ ],
+ "weight": 3,
+ "pose": "sit",
+ "seconds": [
+  25,
+  80
+ ],
+ "dry": true
+}

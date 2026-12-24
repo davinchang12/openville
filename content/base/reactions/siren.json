@@ -1,0 +1,45 @@
+{
+ "id": "base.siren",
+ "sees": [
+  "siren"
+ ],
+ "within": 22,
+ "answers": [
+  {
+   "do": "watch",
+   "temper": [
+    "nosy",
+    "kind"
+   ],
+   "weight": 2,
+   "seconds": [
+    3,
+    6
+   ],
+   "line": "react_siren"
+  },
+  {
+   "do": "ignore",
+   "weight": 3
+  },
+  {
+   "do": "flee",
+   "temper": [
+    "timid"
+   ],
+   "to": 8,
+   "weight": 1
+  },
+  {
+   "do": "film",
+   "temper": [
+    "nosy"
+   ],
+   "weight": 1,
+   "seconds": [
+    4,
+    8
+   ]
+  }
+ ]
+}

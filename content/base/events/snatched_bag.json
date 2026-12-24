@@ -1,0 +1,41 @@
+{
+ "id": "base.snatched_bag",
+ "hours": [
+  8,
+  24
+ ],
+ "weight": 3,
+ "place": "corner",
+ "mark": "trouble",
+ "speaker": "event_victim",
+ "goal": {
+  "do": "catch",
+  "who": "thief",
+  "seconds": 60,
+  "reward": 30
+ },
+ "cast": [
+  {
+   "as": "victim",
+   "at": [
+    0,
+    0
+   ],
+   "pose": "point",
+   "faces": "thief"
+  },
+  {
+   "as": "thief",
+   "at": [
+    3.2,
+    0.2
+   ],
+   "wants": "run",
+   "prop": "bag",
+   "foul": true,
+   "look": {
+    "speed": 1.45
+   }
+  }
+ ]
+}

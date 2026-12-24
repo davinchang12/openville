@@ -1,0 +1,29 @@
+{
+ "id": "bayport.lanterns",
+ "name": {
+  "en": "The Lanterns",
+  "id": "Kaum Lentera"
+ },
+ "shirts": [
+  "mustard",
+  "awning_orange"
+ ],
+ "pants": "dark",
+ "districts": [
+  "lantern_row"
+ ],
+ "blocks": [
+  [
+   1,
+   2
+  ],
+  [
+   2,
+   2
+  ]
+ ],
+ "rivals": [
+  "bayport.kiln_crew"
+ ],
+ "armed": 0.25
+}

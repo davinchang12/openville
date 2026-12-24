@@ -1,0 +1,47 @@
+{
+ "id": "base.crash_argument",
+ "hours": [
+  7,
+  24
+ ],
+ "weight": 2.5,
+ "place": "corner",
+ "mark": "help",
+ "speaker": "event_driver",
+ "cars": [
+  {
+   "ahead": 0
+  },
+  {
+   "ahead": 5.3
+  }
+ ],
+ "goal": {
+  "do": "stay",
+  "who": "one",
+  "for": 5,
+  "seconds": 90,
+  "reward": 10
+ },
+ "cast": [
+  {
+   "as": "one",
+   "at": [
+    -0.6,
+    -0.6
+   ],
+   "pose": "talk",
+   "faces": "two",
+   "drives": true
+  },
+  {
+   "as": "two",
+   "at": [
+    0.7,
+    -0.6
+   ],
+   "pose": "point",
+   "faces": "one"
+  }
+ ]
+}

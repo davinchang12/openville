@@ -1,0 +1,58 @@
+{
+ "id": "base.theft",
+ "sees": [
+  "carjack",
+  "carjack_cop",
+  "car_theft",
+  "break_in",
+  "car_alarm",
+  "house_alarm"
+ ],
+ "within": 20,
+ "answers": [
+  {
+   "do": "shout",
+   "temper": [
+    "bold",
+    "kind"
+   ],
+   "weight": 3,
+   "line": "react_thief"
+  },
+  {
+   "do": "film",
+   "temper": [
+    "nosy",
+    "bold"
+   ],
+   "from": 4,
+   "weight": 4,
+   "seconds": [
+    7,
+    13
+   ],
+   "line": "react_film"
+  },
+  {
+   "do": "flee",
+   "temper": [
+    "timid"
+   ],
+   "weight": 2,
+   "line": "react_scared"
+  },
+  {
+   "do": "watch",
+   "temper": [
+    "kind",
+    "nosy"
+   ],
+   "from": 8,
+   "weight": 1,
+   "seconds": [
+    4,
+    9
+   ]
+  }
+ ]
+}

@@ -1,0 +1,47 @@
+{
+ "id": "base.fire",
+ "sees": [
+  "fire"
+ ],
+ "within": 26,
+ "answers": [
+  {
+   "do": "flee",
+   "to": 9,
+   "weight": 4,
+   "line": "react_fire"
+  },
+  {
+   "do": "film",
+   "temper": [
+    "nosy",
+    "bold"
+   ],
+   "from": 9,
+   "weight": 3,
+   "seconds": [
+    8,
+    16
+   ],
+   "line": "react_film"
+  },
+  {
+   "do": "shout",
+   "temper": [
+    "kind",
+    "bold"
+   ],
+   "from": 7,
+   "weight": 1,
+   "line": "react_fire"
+  },
+  {
+   "do": "ignore",
+   "temper": [
+    "timid"
+   ],
+   "from": 9,
+   "weight": 1
+  }
+ ]
+}

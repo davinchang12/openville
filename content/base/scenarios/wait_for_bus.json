@@ -1,0 +1,14 @@
+{
+ "id": "base.wait_for_bus",
+ "place": "stop",
+ "hours": [
+  5,
+  24
+ ],
+ "weight": 5,
+ "pose": "stand",
+ "seconds": [
+  25,
+  80
+ ]
+}

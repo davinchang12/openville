@@ -1,0 +1,26 @@
+{
+ "id": "bayport.kiln_crew",
+ "name": {
+  "en": "Kiln Yard Crew",
+  "id": "Geng Kiln Yard"
+ },
+ "shirts": [
+  "brick",
+  "ketchup"
+ ],
+ "pants": "denim",
+ "districts": [
+  "kiln_yard"
+ ],
+ "blocks": [
+  [
+   0,
+   1
+  ]
+ ],
+ "rivals": [
+  "bayport.lanterns",
+  "bayport.dock_nine"
+ ],
+ "armed": 0.35
+}

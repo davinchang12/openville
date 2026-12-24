@@ -90,10 +90,11 @@ const ROLES := {
 		},
 	},
 	# One of a gang (core/gangs.gd): stands about on a corner, stands up for the others,
-	# and never phones the police.
+	# and never runs from trouble or phones the police.
 	&"gang": {
 		"health": 120.0,
 		"blow": 7.0,
+		"notices": 0.0,
 		"may": {
 			"walk": ["busy", "flee", "fight", "down", "thrown"],
 			"busy": ["walk", "busy", "flee", "fight", "down", "thrown"],
@@ -185,9 +186,13 @@ var _unwatched := 0.0
 ##   "prop"     what they have in their hand there, "carry" on the way too (core/hand_props.gd)
 ##   "face"     which way they look there: a Node3D, a point, or an angle
 ##   "seconds"  for how long (from getting there; with "after" or "loop", from the start)
+##   "out"      points to walk to after it, before their round (up from a bench, round its end)
+##   "company"  who they are doing it with, themselves among them
 ##   "then"     called with them once it has run its course. Broken off, it is not.
 var job := {}
 var _arrived := false
+## Whoever they are here with: they stand up for each other (core/reactions.gd).
+var company: Array = []
 var _trail: Array[Vector3] = []
 ## Taking part in something that is going on (an event, a rescue): awake however far off
 ## the camera is, and not to be taken off the street by whoever keeps the numbers.
@@ -435,6 +440,7 @@ func do(p_job: Dictionary) -> bool:
 	if not go("busy"):
 		return false
 	job = p_job
+	company = job.get("company", [])
 	_path.clear()
 	_wait_axis = ""
 	_trail.clear()
@@ -496,7 +502,12 @@ func _work(delta: float) -> void:
 ## It has run its course: on with their round, or whatever they were to do next.
 func _done() -> void:
 	var then: Callable = job.get("then", Callable())
+	var out: Array = job.get("out", [])
 	_back_to_walking()
+	if not out.is_empty():
+		var points: Array[Vector3] = []
+		points.assign(out)
+		round_first(points)
 	if then.is_valid():
 		then.call(self)
 
@@ -599,8 +610,8 @@ func taken_away() -> void:
 	var most := -1.0
 	for x in int(_cfg.get("blocks_x", 3)):
 		for z in int(_cfg.get("blocks_z", 3)):
-			var middle := _bounds(Vector2i(x, z)).get_center()
-			var gap := Vector2(from.x - middle.x, from.z - middle.y).length()
+			var ring := _ring_points(Vector2i(x, z))
+			var gap := _flat(from, (ring[0] + ring[2]) * 0.5)
 			if gap > most:
 				most = gap
 				block = Vector2i(x, z)
@@ -832,6 +843,8 @@ func _get_up() -> void:
 
 ## Runs away along its own sidewalk, in whichever direction leads away from the danger.
 func flee(danger: Vector3) -> void:
+	if state == "busy" and may("flee"):
+		_back_to_walking()  # (from wherever that was: their round is the block they are beside)
 	if not go("flee"):
 		return
 	_state_time = FLEE_SECONDS

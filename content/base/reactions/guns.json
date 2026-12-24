@@ -1,0 +1,39 @@
+{
+ "id": "base.guns",
+ "sees": [
+  "brandish",
+  "gunfire",
+  "shooting",
+  "killing"
+ ],
+ "within": 30,
+ "answers": [
+  {
+   "do": "hands_up",
+   "to": 7,
+   "weight": 3,
+   "seconds": [
+    3,
+    6
+   ],
+   "line": "react_please"
+  },
+  {
+   "do": "film",
+   "temper": [
+    "nosy"
+   ],
+   "from": 14,
+   "weight": 2,
+   "seconds": [
+    4,
+    8
+   ]
+  },
+  {
+   "do": "flee",
+   "weight": 3,
+   "line": "react_gun"
+  }
+ ]
+}

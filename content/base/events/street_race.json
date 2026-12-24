@@ -1,0 +1,55 @@
+{
+ "id": "base.street_race",
+ "hours": [
+  19,
+  4
+ ],
+ "weight": 3,
+ "place": "corner",
+ "mark": "help",
+ "speaker": "event_racer",
+ "cars": [
+  {
+   "ahead": 0,
+   "id": "base.coupe"
+  },
+  {
+   "ahead": 8,
+   "id": "base.coupe"
+  }
+ ],
+ "goal": {
+  "do": "race",
+  "seconds": 120,
+  "reward": 120
+ },
+ "cast": [
+  {
+   "as": "starter",
+   "at": [
+    1.5,
+    0
+   ],
+   "pose": "cheer",
+   "faces": "car"
+  },
+  {
+   "as": "friend",
+   "at": [
+    3.0,
+    0.6
+   ],
+   "pose": "film",
+   "faces": "car"
+  },
+  {
+   "as": "other",
+   "at": [
+    -1.2,
+    0.5
+   ],
+   "pose": "cheer",
+   "faces": "car"
+  }
+ ]
+}

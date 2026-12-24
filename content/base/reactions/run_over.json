@@ -1,0 +1,45 @@
+{
+ "id": "base.run_over",
+ "sees": [
+  "run_over",
+  "run_over_cop",
+  "hit_and_run"
+ ],
+ "within": 20,
+ "answers": [
+  {
+   "do": "shout",
+   "temper": [
+    "bold",
+    "kind"
+   ],
+   "weight": 2,
+   "line": "react_run_over"
+  },
+  {
+   "do": "film",
+   "temper": [
+    "nosy"
+   ],
+   "from": 4,
+   "weight": 4,
+   "seconds": [
+    8,
+    14
+   ],
+   "line": "react_film"
+  },
+  {
+   "do": "flee",
+   "temper": [
+    "timid"
+   ],
+   "weight": 3,
+   "line": "react_scared"
+  },
+  {
+   "do": "flee",
+   "weight": 0.5
+  }
+ ]
+}

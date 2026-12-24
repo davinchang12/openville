@@ -1,0 +1,14 @@
+{
+ "id": "base.jog",
+ "place": "round",
+ "hours": [
+  5,
+  10
+ ],
+ "weight": 1.2,
+ "pace": 3.1,
+ "seconds": [
+  60,
+  150
+ ]
+}
