@@ -1,0 +1,12 @@
+{
+	"id": "base.gun_counter",
+	"name": {"en": "Gun store counter", "id": "Konter toko senjata"},
+	"model": {"parts": [
+		{"type": "rounded", "size": [0.95, 0.012, 0.42], "radius": 0.005, "offset": [0.1, 0.006, -0.05], "color": "dark", "material": "cloth"},
+		{"type": "rounded", "size": [0.13, 0.09, 0.09], "radius": 0.012, "offset": [-0.55, 0.045, 0.1], "color": "olive", "material": "metal"},
+		{"type": "rounded", "size": [0.13, 0.09, 0.09], "radius": 0.012, "offset": [-0.54, 0.135, 0.1], "color": "olive", "material": "metal", "rot": [0, 11, 0]}
+	]},
+	"tags": [],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}
