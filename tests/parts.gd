@@ -4,12 +4,18 @@ extends "res://tests/test_runner.gd"
 ##   func run(t: Node) -> void
 ## and `t` gives it check(), frames() and world(). Run them all, or the ones you name:
 ##   godot --headless --path . res://tests/parts.tscn [-- --part=shapes,vehicles]
+## or a share of them, so that CI has several machines at it: --share=2/4.
 
 func _run() -> void:
 	var wanted := PackedStringArray()
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--part="):
 			wanted = arg.trim_prefix("--part=").split(",")
+		elif arg.begins_with("--share="):
+			var share := arg.trim_prefix("--share=").split("/")
+			var all := Array(DirAccess.get_files_at("res://tests/parts")).filter(func(f: String) -> bool: return f.get_extension() == "gd")
+			for i in range(int(share[0]) - 1, all.size(), int(share[1])):
+				wanted.append(all[i].get_basename())
 	var ran := 0
 	for file in DirAccess.get_files_at("res://tests/parts"):
 		var part := file.get_basename()
