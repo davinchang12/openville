@@ -366,10 +366,11 @@ func _go_round(out: float, wish: float, delta: float) -> float:
 	var free := gap_to(passing) if long > BODY else gap_to_person(passing)
 	if free == INF:
 		return minf(out, maxf(pace_of(passing) + 5.0, 5.0))
-	# Not clear of it yet: no faster than it can swing out.
-	if free < 0.4 and _car.speed < 0.5 and _passed_for > 3.0:
-		_backing = true
-		passing = null
+	# Not clear of it yet: no faster than it can swing out, and never into it.
+	if free < 0.4:
+		if _car.speed < 0.5 and _passed_for > 3.0:
+			_backing = true
+			passing = null
 		return 0.0
 	return minf(out, maxf(1.6, free * 0.8))
 

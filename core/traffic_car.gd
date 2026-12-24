@@ -909,7 +909,7 @@ func _drive(delta: float) -> void:
 	var heading := atan2(-dir.x, -dir.z)
 	var before := _aside
 	if _aside != mind.aside:
-		_aside = move_toward(_aside, mind.aside, speed * SWINGS * delta)
+		_aside = move_toward(_aside, mind.aside, speed * lerpf(SWINGS_SLOW, SWINGS, clampf((speed - 2.0) / 3.0, 0.0, 1.0)) * delta)
 		# (The nose points where it is really going: out, and back in.)
 		if speed > 0.5:
 			heading -= clampf((_aside - before) / (speed * delta), -0.7, 0.7)
@@ -996,6 +996,8 @@ func _red_light_ahead(distance_to_stop_line: float) -> bool:
 ## How fast it backs off, and how far it swings out sideways for each metre it drives.
 const BACKS := 1.4
 const SWINGS := 0.55
+## ...and at a crawl, on full lock.
+const SWINGS_SLOW := 1.0
 
 
 ## Honk at a player standing in the way, and complain when the player nearly rams us.

@@ -1867,7 +1867,8 @@ func _run() -> void:
 	Input.action_press("move_forward")
 	await frames(90)
 	Input.action_release("move_forward")
-	check(absf(thirsty.speed) < 0.5, "an empty tank won't pull (%.1f m/s)" % thirsty.speed)
+	var thirsty_near: Array = Nearby.around(&"on_wheels", thirsty.global_position, 8.0).map(func(c: Node3D) -> String: return "%.1f m off at %.1f m/s, going round %s" % [c.global_position.distance_to(thirsty.global_position), c.speed, c.mind.passing == thirsty])
+	check(absf(thirsty.speed) < 0.5, "an empty tank won't pull (%.1f m/s; at %.0v, traffic near: %s)" % [thirsty.speed, thirsty.global_position, thirsty_near])
 	player.exit_vehicle()
 	var pump: Vector3 = stations.pumps[0]
 	_main.terrain.build_near_now(pump)
@@ -3972,10 +3973,13 @@ func _run() -> void:
 	_main.highway.set_process(false)
 	for car in _main.highway.cars():
 		_main.highway.retire(car)
-	# (Nor a car that a crash took out of the traffic, standing in one of the lanes.)
+	# (Nor a car that a crash took out of the traffic, standing in one of the lanes, or the
+	# one just taken from it: that waits at the kerb.)
 	for car in get_tree().get_nodes_in_group("vehicle"):
 		if car.left_behind:
 			car.free()
+		elif car.key == taken_key:
+			car.global_transform = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(2.0 * tk_cell + 25.0, 0.25, 7.4))
 	var test_car: Node3D = load("res://core/traffic_car.gd").new()
 	var lane_id: int = lanes.between(lanes.corner(1, 0), lanes.corner(1, 1))
 	var lane: PackedVector3Array = lanes.lines[lane_id]
