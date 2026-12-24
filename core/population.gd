@@ -270,7 +270,7 @@ func _out_on_a_block(role: StringName, at: Vector3, first: bool) -> bool:
 		(officers if role == &"officer" else people).append(one)
 		var scenarios: Node = world.systems.get("scenarios")
 		if role == &"pedestrian" and scenarios and _dice.randf() < scenarios.SHARE:
-			scenarios.settle(one, first)  # (something to be doing: sitting, sweeping, talking)
+			scenarios.settle(one, first, in_view)  # (something to be doing: sitting, sweeping, talking)
 		return true
 	return false
 
