@@ -60,7 +60,7 @@ func _empty_the_town() -> void:
 	main.traffic.set_process(false)
 	if main.highway:
 		main.highway.set_process(false)
-	for filler in ["events", "gangs", "scenarios", "emergency"]:  # (who put people and cars out by themselves)
+	for filler in ["events", "gangs", "scenarios", "emergency", "population"]:  # (who put people and cars out by themselves)
 		main.systems[filler].set_process(false)
 	for car in t.get_tree().get_nodes_in_group("on_wheels"):
 		car.free()
