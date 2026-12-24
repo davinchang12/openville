@@ -2610,8 +2610,9 @@ func _run() -> void:
 	await frames(20)
 	check(wanted.stars == 1 and not wanted.seen, "wanted, 10 m behind an officer who looks the other way: not seen")
 	sr_cop.look_at(sr_cop.global_position + Vector3.BACK, Vector3.UP)
-	await frames(20)
-	check(wanted.seen and _flat_distance(wanted.last_seen, player.global_position) < 0.5, "turned round, they see you, and the police know where you are")
+	# (With no car between the two of them, who stand in its lane.)
+	await _frames_alone(20, Rect2(-2.0, 10.0, 9.0, 60.0))
+	check(wanted.seen and _flat_distance(wanted.last_seen, player.global_position) < 0.5, "turned round, they see you, and the police know where you are (seen %s, %.1f m from it)" % [wanted.seen, _flat_distance(wanted.last_seen, player.global_position)])
 	# Out of sight, the search: to where you were last seen, not to you.
 	sr_cop.look_at(sr_cop.global_position + Vector3.FORWARD, Vector3.UP)
 	player.global_position = Vector3(2.5, 0.2, 150)
@@ -5667,7 +5668,8 @@ func _run() -> void:
 	# is saved. Put back on the road, it must not land with that.
 	faller.repair()
 	faller.global_position = Vector3(fall_spot.x, -60.0, fall_spot.z)
-	await frames(300)
+	# (Onto the road, and not onto a car that comes along it, or in front of one.)
+	await _frames_alone(300, Rect2(fall_spot.x - 5.0, fall_spot.z - 60.0, 10.0, 120.0))
 	check(faller.global_position.y > -5.0 and faller.on_ground and faller.health == 100.0, "one that fell there by itself is put back whole, not landed at the speed of its fall (y=%.1f, %.0f health)" % [faller.global_position.y, faller.health])
 
 	print("== Drive ==")
@@ -7260,6 +7262,14 @@ func _nearest_to(who: Node3D) -> String:
 			gap = other.global_position.distance_to(who.global_position)
 			out = "; nearest to it %s at %.1f m" % [other.name, gap]
 	return out
+
+
+## So many steps with no traffic on that stretch of street.
+func _frames_alone(count: int, stretch: Rect2) -> void:
+	for i in count:
+		if i % 15 == 0:
+			_empty_the_lane(stretch)
+		await frames(1)
 
 
 ## Takes the traffic off a stretch of street (x by z), that where people are run down if
