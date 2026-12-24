@@ -14,6 +14,7 @@ const VehicleStrike := preload("res://core/vehicle_strike.gd")
 const MeshBatcher := preload("res://core/mesh_batcher.gd")
 const Shapes := preload("res://core/shapes.gd")
 const Doorway := preload("res://core/doorway.gd")
+const Passengers := preload("res://core/passengers.gd")
 
 const KINDS: Array[String] = ["base.train_cab", "base.train_car", "base.train_cab"]
 ## From the middle of one car to the middle of the next, and of a car to its bogies (m).
@@ -323,34 +324,16 @@ func door_nearest(at: Vector3) -> Node3D:
 	return best
 
 
-## Seats people, or takes out those who are there, until so many are aboard. The same
-## numbers always come out the same: `dice` is this train's on this stretch of its way.
 func fill(count: int, looks: Callable, dice: RandomNumberGenerator, kept := Vector2i(-1, -1)) -> void:
-	var seats: Array[Vector2i] = []
-	for k in cars.size():
-		for seat in range(first_seat(k), cars[k].model.seats.size()):
-			if Vector2i(k, seat) != kept:
-				seats.append(Vector2i(k, seat))
-	var there := seats.filter(func(at: Vector2i) -> bool: return cars[at.x].model.who_sits(at.y) != null)
-	while there.size() > count:
-		var gone: Vector2i = there.pop_at(dice.randi() % there.size())
-		cars[gone.x].model.sit(gone.y, null, 1.0)
-	var free := seats.filter(func(at: Vector2i) -> bool: return cars[at.x].model.who_sits(at.y) == null)
-	while there.size() < count and not free.is_empty():
-		var at: Vector2i = free.pop_at(dice.randi() % free.size())
-		there.append(at)
-		_seat(at, looks.call(dice))
-
-
-func _seat(at: Vector2i, look: Dictionary) -> void:
-	cars[at.x].model.sit(at.y, look, 1.0)
-	var person: Node3D = cars[at.x].model.who_sits(at.y)
-	for part in person.find_children("*", "GeometryInstance3D", true, false):
-		part.visibility_range_end = 45.0
+	Passengers.fill(cars.map(func(car: Car) -> Node3D: return car.model), range(cars.size()).map(first_seat), count, looks, dice, kept)
 
 
 func aboard() -> int:
-	return cars.reduce(func(sum: int, car: Car) -> int: return sum + car.model.seated(), 0)
+	var out := 0
+	for k in cars.size():
+		for seat in range(first_seat(k), cars[k].model.seats.size()):
+			out += 1 if cars[k].model.who_sits(seat) else 0
+	return out
 
 
 ## Drivers in both cabs would be one too many: only the front one has somebody in it.

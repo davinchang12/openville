@@ -48,6 +48,8 @@ var _inspector: Node3D
 var _comes_in := INF
 var _asked := 0.0
 var _settled := 1.0
+## Where you would stand if you got out here.
+var _beside := Transform3D()
 var _from := Transform3D()
 var _stop := -1  # the one the doors were open at last
 var _told := -1
@@ -59,6 +61,7 @@ var _dice := RandomNumberGenerator.new()
 
 func setup(p_world: Node) -> void:
 	world = p_world
+	process_priority = -1  # (after what you sit in has moved, before the camera)
 	_dice.randomize()
 	world.player.movers.append(self)
 	GameState.taken_out.connect(func(_how: String) -> void: _let_go())
@@ -90,7 +93,7 @@ func board(p_service: Node, p_unit: int, door: Node3D) -> void:
 	if riding:
 		return
 	if p_service.PAY_THE_DRIVER:
-		if not GameState.try_spend(p_service.fare):
+		if world.wanted.stars > 0 or not GameState.try_spend(p_service.fare):
 			GameState.say(Content.t("driver"), Content.t("ride_no_money", [GameState.format_money(p_service.fare)]))
 			return
 		GameState.say(Content.t("driver"), Content.t("ride_paid", [p_service.bound_for(p_service.open_at(p_unit)), GameState.format_money(p_service.fare)]))
@@ -127,13 +130,16 @@ func _pose() -> String:
 func move_player(player: Node3D, delta: float) -> bool:
 	if not riding:
 		return false
-	service.body_of(unit)
+	if service.body_of(unit) == null:
+		_thrown_out()
+		return false
+	_beside = service.way_off(unit, player.global_position)
 	var there: Transform3D = service.seat_at(unit, seat)
 	if _settled < 1.0:
 		_settled = minf(1.0, _settled + delta / GETS_IN)
 		there = Transform3D(Basis(_from.basis.get_rotation_quaternion().slerp(there.basis.get_rotation_quaternion(), _settled)), _from.origin.lerp(there.origin, smoothstep(0.0, 1.0, _settled)))
 	Passenger.keep(player, there)
-	if _settled >= 1.0 and not world.phone.visible:
+	if delta > 0.0 and _settled >= 1.0 and not world.phone.visible:
 		if Input.is_action_just_pressed("interact"):
 			_use()
 		elif Input.is_action_just_pressed("jump"):
@@ -170,6 +176,13 @@ func _unhandled_input(event: InputEvent) -> void:
 			wait_here()
 
 
+## (The clock moves once a picture, and a train with it: you have to go with that, and not
+## only with the steps of the game.)
+func _process(_delta: float) -> void:
+	if riding:
+		move_player(world.player, 0.0)
+
+
 func _physics_process(delta: float) -> void:
 	_look -= delta
 	if _look <= 0.0:
@@ -202,7 +215,7 @@ func _physics_process(delta: float) -> void:
 
 ## The next stop, now: the clock moves on by what it takes to get there.
 func skip() -> void:
-	if not riding:
+	if not riding or world.wanted.stars > 0:
 		return
 	_send_away()
 	_comes_in = INF
@@ -222,6 +235,13 @@ func get_off() -> void:
 	player.set_facing(out.basis.get_euler().y)
 	if slipped:
 		_police()
+
+
+## It crashed, or somebody drove off with it: you stand beside where it was.
+func _thrown_out() -> void:
+	_let_go()
+	world.player.global_position = _beside.origin
+	world.player.set_facing(_beside.basis.get_euler().y)
 
 
 func _let_go() -> void:

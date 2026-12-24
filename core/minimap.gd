@@ -92,7 +92,7 @@ func setup(p_world: Node, cfg: Dictionary) -> void:
 		_houses.assign(places.get_meta("buildings", []))
 	var parks: Array = world.city_parks if world.get("city_parks") != null else []
 	var pier: Node3D = world.get("pier")
-	drawing = Sheet.drawing(_roads, city, blocks, parks, _houses, _flat_line(PackedVector3Array([pier.get_meta("start"), pier.get_meta("end")])) if pier else PackedVector2Array(), lots)
+	drawing = Sheet.drawing(_roads, city, blocks, parks, _houses, _flat_line(PackedVector3Array([pier.get_meta("start"), pier.get_meta("end")])) if pier else PackedVector2Array(), lots, _flat_line(gen.rails.points) if gen and gen.rails else PackedVector2Array())
 	map_rect = city.grow(40.0)
 
 
@@ -262,7 +262,7 @@ func signs() -> Array[Dictionary]:
 		out.append({"sign": &"person" if target.is_in_group("npc") else &"goal", "at": target.global_position, "pin": &"goal_far"})
 	for event in get_tree().get_nodes_in_group("event_mark"):  # (core/random_events.gd)
 		out.append({"sign": StringName("event_" + String(event.get_meta(&"mark"))), "at": event.global_position, "pin": &""})
-	for name_: String in ["missions", "races", "pastimes", "shooting_range", "stunt_jumps", "businesses"]:  # (who has work for you, where there is something on, and what is yours)
+	for name_: String in ["missions", "races", "pastimes", "shooting_range", "stunt_jumps", "businesses", "railway", "buses"]:  # (who has work for you, where there is something on, and what is yours)
 		if world.systems.has(name_):
 			out.append_array(world.systems[name_].signs())
 	if world.route.waypoint != Vector3.INF:

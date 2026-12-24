@@ -188,6 +188,8 @@ func _run() -> void:
 		await _districts()
 	if part in [0, 6] and ResourceLoader.exists("res://core/rooms.gd"):
 		await load("res://tests/look_rooms.gd").new().run(self)
+	if part in [0, 6, 9] and _main.systems.has("railway"):
+		await load("res://tests/look_rails.gd").new().run(self)
 	if part in [0, 3]:
 		await _steps()
 		await _skies()

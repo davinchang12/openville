@@ -173,3 +173,34 @@ func clear() -> void:
 		if is_instance_valid(one):
 			one.queue_free()
 	_walking.clear()
+
+
+# --- On the seats -------------------------------------------------------------------------
+
+## Drawn on their seats while the camera is this near (m).
+const SEEN := 45.0
+
+## Seats people, or takes out those who are there, until so many are aboard. models: what
+## has the seats, one for each car (core/model.gd); firsts: the first seat of each that is
+## not a driver's; kept: x the car, y the seat, that is yours.
+static func fill(models: Array, firsts: Array, count: int, looks: Callable, dice: RandomNumberGenerator, kept := Vector2i(-1, -1)) -> void:
+	var there: Array[Vector2i] = []
+	var free: Array[Vector2i] = []
+	for k in models.size():
+		for seat in range(int(firsts[k]), models[k].seats.size()):
+			if models[k].who_sits(seat):
+				there.append(Vector2i(k, seat))
+			elif Vector2i(k, seat) != kept:
+				free.append(Vector2i(k, seat))
+	if kept in there:
+		models[kept.x].sit(kept.y, null, 1.0)
+		there.erase(kept)
+	while there.size() > count:
+		var gone: Vector2i = there.pop_at(dice.randi() % there.size())
+		models[gone.x].sit(gone.y, null, 1.0)
+	while there.size() < count and not free.is_empty():
+		var at: Vector2i = free.pop_at(dice.randi() % free.size())
+		there.append(at)
+		models[at.x].sit(at.y, looks.call(dice), 1.0)
+		for part in models[at.x].who_sits(at.y).find_children("*", "GeometryInstance3D", true, false):
+			part.visibility_range_end = SEEN

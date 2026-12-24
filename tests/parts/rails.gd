@@ -1,0 +1,393 @@
+extends RefCounted
+## Trains and buses, and you aboard them: core/railway.gd, core/buses.gd, core/transit.gd.
+## In the whole of Bayport, whose railway and lines these are.
+
+const Timetable := preload("res://core/timetable.gd")
+const TrafficCar := preload("res://core/traffic_car.gd")
+const RailLine := preload("res://core/rail_line.gd")
+
+const REDCLIFF := 2
+
+var t: Node
+var main: Node
+var player: Node3D
+var railway: Node
+var buses: Node
+var transit: Node
+var said: Array[String] = []
+
+
+func run(p_t: Node) -> void:
+	t = p_t
+	t.small_bayport(false)
+	main = await t.world()
+	player = main.player
+	railway = main.systems["railway"]
+	buses = main.systems["buses"]
+	transit = main.systems["transit"]
+	GameState.subtitle.connect(func(_who: String, text: String) -> void: said.append(text))
+	main.day_night.set_time(9.0)
+	_line()
+	_by_the_clock()
+	await _far_away()
+	t.quickly()
+	await _at_the_platform()
+	await _aboard()
+	await _saved()
+	await _no_ticket()
+	await _crossing()
+	await _in_the_way()
+	await _round_the_city()
+	await _by_bus()
+	t.quickly(false)
+
+
+func _until(done: Callable, seconds: float) -> bool:
+	var from := Engine.get_physics_frames()
+	while Engine.get_physics_frames() - from < seconds * 60.0:
+		if done.call():
+			return true
+		await t.frames(1)
+	return done.call()
+
+
+func _go(to: Vector3) -> void:
+	player.global_position = to
+	player.velocity = Vector3.ZERO
+	main.terrain.build_near_now(to)
+	await t.frames(20)
+
+
+## The clock so far on that this unit gets to that stop in so many seconds.
+func _due(service: Node, unit: int, stop: int, seconds: float) -> void:
+	service.on_time(unit)
+	var wait: float = service.until(unit, stop)
+	if wait < seconds:
+		wait += service.table.round_time if service == railway else service._units[unit][0].table.round_time
+	load("res://core/passenger.gd").pass_time(main.day_night, wait - seconds)
+
+
+# --- The line -----------------------------------------------------------------------------
+
+func _line() -> void:
+	var line: RefCounted = railway.line
+	t.check(line != null and line.stations.size() == 6 and line.length > 5000.0, "a railway goes across the island, with six stations on it (%.1f km)" % (line.length / 1000.0))
+	var steepest := 0.0
+	var buried := 0.0
+	for k in range(1, line.points.size()):
+		var a: Vector3 = line.points[k - 1]
+		var b: Vector3 = line.points[k]
+		steepest = maxf(steepest, absf(b.y - a.y) / maxf(Vector2(b.x - a.x, b.z - a.z).length(), 0.1))
+		buried = maxf(buried, main.world_gen.height(b.x, b.z) - b.y)
+	t.check(steepest < 0.07 and buried < 0.35, "no steeper than a train can climb, and nowhere under the ground (%.1f%%, %.2f m)" % [steepest * 100.0, buried])
+	var closest := INF
+	for house: Dictionary in main.settlements.get_meta("buildings", []):
+		for corner: Vector2 in house["corners"]:
+			closest = minf(closest, line.distance(corner.x, corner.y))
+	t.check(closest > RailLine.HALF_WIDTH, "it goes through nobody's house (%.1f m from the nearest)" % closest)
+	var level := 0.0
+	for one: Dictionary in line.crossings:
+		level = maxf(level, absf(main.world_gen.roads.road_height(one["at"].x, one["at"].z) - one["at"].y))
+	t.check(line.crossings.size() == 2 and level < 0.25, "where it meets a road on the level, the two are as high (%d crossings, %.2f m)" % [line.crossings.size(), level])
+
+
+## What anyone could see with a watch in their hand, asked of the timetable alone.
+func _by_the_clock() -> void:
+	var worst := 0.0
+	var fastest := 0.0
+	var off := 0.0
+	for service: Array in [[railway.table, 0.9], [buses.lines[0].table, 1.0], [buses.lines[1].table, 1.0]]:
+		var table: Timetable = service[0]
+		var before := table.where(0, 1000.0)
+		var calls := {}
+		for k in range(1, int(table.round_time * 4.0) + 1):
+			var now := table.where(0, 1000.0 + k * 0.25)
+			worst = maxf(worst, absf(now["speed"] - before["speed"]) / 0.25 / float(service[1]))
+			var went := fposmod(float(now["at"]) - float(before["at"]) + 1.0, table.metres) - 1.0
+			off = maxf(off, absf(went - (now["speed"] + before["speed"]) * 0.125))
+			fastest = maxf(fastest, now["speed"])
+			if now["stop"] >= 0:
+				calls[now["stop"]] = true
+			before = now
+		t.check(calls.size() == table.marks.size(), "round once, it has stood at every one of its %d stops" % table.marks.size())
+	t.check(worst < 1.05 and off < 0.2, "it pulls away and brakes with its weight, and never jumps (%.2f of what it can, %.2f m)" % [worst, off])
+	t.check(fastest > 20.0, "between stations a train gets up to %.0f m/s" % fastest)
+
+
+func _far_away() -> void:
+	await _go(main.on_ground(Vector3(20, 0, 30)))
+	await t.frames(40)
+	var unit := 0
+	var from: float = railway.state(unit)["s"]
+	_due(railway, unit, 1, 30.0)
+	var to: float = railway.state(unit)["s"]
+	await t.frames(5)
+	t.check(railway.bodies.is_empty() and absf(from - to) > 1.0 or railway.table.count > 1 and railway.bodies.is_empty(), "far from the line there is no train to draw, and they run all the same (%d of them, %.0f m on)" % [railway.table.count, absf(to - from)])
+
+
+# --- By train -----------------------------------------------------------------------------
+
+func _on_the_platform(stop: int) -> Transform3D:
+	return railway.line.on_platform(railway.station_of(stop), railway.side_of(stop), 1.0, 2.6)
+
+
+func _at_the_platform() -> void:
+	var stop := REDCLIFF
+	await _go(_on_the_platform(stop).origin + Vector3.UP * 0.3)
+	await t.frames(60)
+	var high: float = player.global_position.y - railway.line.stations[REDCLIFF]["at"].y
+	t.check(player.is_on_floor() and absf(high - RailLine.PLATFORM_HIGH) < 0.15, "you stand on the platform (%.2f m over the track)" % high)
+	t.check(railway.stop_near(player.global_position) >= 0 and transit.may_wait(), "and may wait there for the next train")
+	_due(railway, 0, stop, 26.0)
+	await t.frames(30)
+	var waits: int = railway.crowd.waiting([railway.station_of(stop), railway.side_of(stop)])
+	t.check(waits > 0, "with others who wait for it (%d)" % waits)
+	var came := await _until(func() -> bool: return railway.bodies.has(0) and railway.bodies[0].speed > 3.0, 20.0)
+	var body: Node3D = railway.body_of(0)
+	var full: int = body.aboard()
+	var last := body.global_position
+	var opened := await _until(func() -> bool: return railway.open_at(0) == stop, 40.0)
+	t.check(came and opened and body.speed == 0.0, "it comes in, stops and opens its doors (%s, %s)" % [came, opened])
+	t.check(last.distance_to(body.global_position) > 5.0, "having come in from out along the line (%.0f m)" % last.distance_to(body.global_position))
+	var gap := 0.0
+	var step := 0.0
+	for door: Node3D in body.doorways:
+		var floor_there: float = railway.line.floor_at(door.global_position.x, door.global_position.z)
+		step = maxf(step, absf(door.global_position.y - floor_there) if not is_nan(floor_there) else INF)
+		var on: Vector3 = railway.line.frame(railway.line.stations[REDCLIFF]["s"]).affine_inverse() * door.global_position
+		gap = maxf(gap, absf(absf(on.x) - (RailLine.TRACK + RailLine.EDGE)))
+	t.check(step < 0.25 and gap < 0.35, "every door at the platform: a step of %.2f m over a gap of %.2f m" % [step, gap])
+	var on_board := await _until(func() -> bool: return railway.crowd.waiting([railway.station_of(stop), railway.side_of(stop)]) < waits, 12.0)
+	t.check(on_board, "those who waited get on (%d aboard before, %d now)" % [full, body.aboard()])
+
+
+func _aboard() -> void:
+	GameState.money = 100
+	GameState.health = GameState.MAX_HEALTH
+	transit.inspected = 0.0
+	var stop := REDCLIFF
+	await _go(_on_the_platform(stop).origin + Vector3.UP * 0.3)
+	_due(railway, 0, stop, 3.0)
+	await _until(func() -> bool: return railway.open_at(0) == stop, 30.0)
+	transit.buy_ticket(player)
+	t.check(GameState.money == 100 - railway.fare and transit.ticket, "a ticket costs %d at the window" % railway.fare)
+	var body: Node3D = railway.body_of(0)
+	var door: Node3D = body.door_nearest(player.global_position)
+	player.global_position = railway.way_off(0, door.global_position).origin
+	await t.frames(3)
+	var glows: bool = player.focus != null and body.doorways.has(player.focus)
+	player.focus.interact(player)
+	await t.frames(60)
+	t.check(glows and transit.aboard(railway, 0) and transit.paid and not transit.ticket, "through the open door, and you are aboard with a ticket (%s)" % glows)
+	var car: Node3D = body.cars[transit.seat.x]
+	var inside: Vector3 = car.global_transform.affine_inverse() * player.global_position
+	t.check(absf(inside.x) < 1.2 and absf(inside.z) < 7.8 and player._model.pose == "drive" and player.visible, "in a seat by the door (%s)" % inside.snappedf(0.1))
+	transit.stand_or_sit()
+	await t.frames(60)
+	inside = car.global_transform.affine_inverse() * player.global_position
+	t.check(player._model.pose == "stand" and absf(inside.y - 0.82) < 0.1, "or on your feet, as you like (%.2f)" % inside.y)
+	transit.stand_or_sit()
+	var worst := [0.0]
+	var from := player.global_position
+	var left := await _until(func() -> bool:
+		worst[0] = maxf(worst[0], player.global_position.distance_to(railway.seat_at(0, transit.seat).origin) if transit._settled >= 1.0 else 0.0)
+		return body.speed > 12.0, 60.0)
+	t.check(left and player.global_position.distance_to(from) > 30.0 and worst[0] < 0.05, "it goes, and takes you along (%.0f m, never more than %.2f m from your seat)" % [player.global_position.distance_to(from), worst[0]])
+	t.check(body.is_open() == false and railway.open_at(0) < 0, "with its doors shut")
+	var hour: float = main.day_night.time_of_day
+	var next: int = railway.next_stop(0)
+	transit.skip()
+	await t.frames(5)
+	t.check(railway.open_at(0) == next and next == stop + 1 and transit.riding, "press on, and it stands at the next station")
+	t.check(main.day_night.time_of_day > hour or main.day_night.time_of_day < 1.0, "as much later as it takes to get there (%.0f minutes)" % ((main.day_night.time_of_day - hour) * 60.0))
+	transit.get_off()
+	await t.frames(30)
+	var ground: float = railway.line.floor_at(player.global_position.x, player.global_position.z)
+	t.check(not transit.riding and player.is_on_floor() and not is_nan(ground) and absf(player.global_position.y - ground) < 0.15 and player.global_position.distance_to(railway.line.stations[next]["at"]) < 40.0, "you get off on the platform of %s" % railway.stop_name(next))
+	t.check(player._model.pose == "stand" and not player._collider.disabled and main.wanted.stars == 0, "on your own feet, and nobody has anything against you")
+
+
+func _saved() -> void:
+	_due(railway, 0, REDCLIFF + 1, 3.0)
+	await _until(func() -> bool: return railway.open_at(0) >= 0, 30.0)
+	transit.board(railway, 0, railway.body_of(0).doorways[0])
+	await _until(func() -> bool: return railway.state(0)["stop"] < 0 and railway.state(0)["speed"] > 5.0, 60.0)
+	var seat: Vector2i = transit.seat
+	t.check(main.systems["saving"].trouble() == "", "the game can be saved on the way (%s)" % main.systems["saving"].trouble())
+	var data: Dictionary = main.build_save_data()
+	var at := player.global_position
+	transit.skip()
+	transit.get_off()
+	await _go(main.on_ground(Vector3(20, 0, 30)))
+	main.apply(JSON.parse_string(JSON.stringify(data)))
+	await t.frames(6)
+	t.check(transit.aboard(railway, 0) and transit.seat == seat and not transit.paid and player.global_position.distance_to(at) < 25.0, "loaded again, you sit where you sat, on the same stretch of the line (%.0f m on)" % player.global_position.distance_to(at))
+	transit.skip()
+	await t.frames(3)
+	transit.get_off()
+	await t.frames(20)
+	t.check(not transit.riding and player.is_on_floor(), "and get off as you would have")
+
+
+func _no_ticket() -> void:
+	transit.inspected = 1.0
+	GameState.money = 100
+	main.wanted.clear()
+	_due(railway, 0, 1, 2.0)
+	await _until(func() -> bool: return railway.open_at(0) == 1 or railway.state(0)["stop"] == 1, 5.0)
+	transit.board(railway, 0, railway.body_of(0).doorways[2])
+	said.clear()
+	var asked := await _until(func() -> bool: return said.has(Content.t("inspector_ticket")), 90.0)
+	t.check(asked, "aboard without a ticket, somebody comes through and asks for it")
+	var fined := await _until(func() -> bool: return GameState.money < 100, 15.0)
+	t.check(fined and GameState.money == 100 - railway.fine and transit.paid and main.wanted.stars == 0, "that is a fine of %d, and the ride is paid" % railway.fine)
+	transit.paid = false
+	GameState.money = 3
+	transit.skip()
+	await _until(func() -> bool: return railway.open_at(0) < 0, 40.0)
+	said.clear()
+	asked = await _until(func() -> bool: return said.has(Content.t("inspector_police")), 120.0)
+	t.check(asked and main.wanted.stars == 1 and GameState.money == 3, "with nothing to pay it with it is a matter for the police (%d stars)" % main.wanted.stars)
+	await _until(func() -> bool: return not transit.riding, 200.0)
+	t.check(not transit.riding, "and you are put off at the next station")
+	main.wanted.clear()
+	transit.inspected = 0.0
+	GameState.money = 100
+
+
+# --- The road and the line ----------------------------------------------------------------
+
+func _crossing() -> void:
+	main.wanted.clear()
+	var crossing: Node3D = railway.crossings[0]
+	var there: Vector3 = crossing.global_position
+	await _go(main.on_ground(there + Vector3(16, 0, 22)))
+	var lanes: RefCounted = main.lanes
+	var lane: int = lanes.nearest_lane(there)
+	var over: float = lanes.along(lane, there)
+	for car in Nearby.around(&"on_wheels", there, 200.0):
+		car.free()
+	var moment: float = railway.table.moment_at(railway.crossings[0].s - railway.line.stations[0]["s"])
+	var wait := fposmod(moment - railway.now(), railway.table.round_time)
+	load("res://core/passenger.gd").pass_time(main.day_night, wait - 24.0)
+	await t.frames(10)
+	t.check(not crossing.shut, "with no train near, the crossing is open")
+	var car := TrafficCar.new()
+	var at: Vector3 = lanes.point_at(lane, over - 95.0)
+	car.setup(main.highway, "base.sedan", Content.vehicles["base.sedan"], lane, lanes.next_point(lane, at), at, 10.0)
+	main.highway.add_child(car)
+	var shut := await _until(func() -> bool: return crossing.shut, 20.0)
+	t.check(shut, "it shuts before one comes")
+	var stopped := await _until(func() -> bool: return car.speed < 0.2 and railway.bodies.has(0) and railway.bodies[0].global_position.distance_to(there) < 90.0, 25.0)
+	var off: float = over - lanes.along(lane, car.global_position)
+	t.check(stopped and off > 5.0 and off < 22.0, "a driver waits before the barrier (%.0f m from the line)" % off)
+	var body: Node3D = railway.body_of(0)
+	var through := await _until(func() -> bool: return body.s - 30.0 > crossing.s, 30.0)
+	t.check(through and car.is_inside_tree() and lanes.along(lane, car.global_position) < over, "the train goes by before them")
+	var on := await _until(func() -> bool: return not is_instance_valid(car) or lanes.along(lane, car.global_position) > over + 10.0, 30.0)
+	t.check(on and not crossing.shut, "it opens, and they drive on")
+	if is_instance_valid(car):
+		car.free()
+
+
+## A van left on the track, and someone who will not get off it.
+func _in_the_way() -> void:
+	var line: RefCounted = railway.line
+	var s: float = line.stations[3]["s"] - 330.0
+	var side: float = load("res://core/rail_track.gd").side_at(line, s, 1.0) * main._driving_side()
+	var on: Vector3 = line.frame(s) * Vector3(RailLine.TRACK * side, 0.4, 0)
+	await _go(line.frame(s) * Vector3(26, 1.0, 0))
+	var van: Node3D = main.spawn_vehicle("base.van", on, 0.7, "taken:rails")
+	var moment: float = railway.table.moment_at(s - line.stations[0]["s"])
+	railway.on_time(0)
+	load("res://core/passenger.gd").pass_time(main.day_night, fposmod(moment - railway.now(), railway.table.round_time) - 17.0)
+	await t.frames(10)
+	var body: Node3D = railway.body_of(0)
+	var stood := await _until(func() -> bool: return body.speed < 0.1, 40.0)
+	var short: float = s - body.s - 24.0
+	t.check(stood and short > 1.0 and van.global_position.distance_to(on) < 2.5, "a train brakes for a van on the track, and stops short of it (%.0f m)" % short)
+	van.free()
+	var goes := await _until(func() -> bool: return body.speed > 5.0, 30.0)
+	t.check(goes and railway.late[0] > 3.0, "the track free again it goes on, late (%.0f s)" % railway.late[0])
+	GameState.health = GameState.MAX_HEALTH
+	await _until(func() -> bool: return body.speed > 11.0, 30.0)
+	player.global_position = line.frame(body.s + 38.0) * Vector3(RailLine.TRACK * side, 0.5, 0)
+	var hit := await _until(func() -> bool: return player.thrown or GameState.health < GameState.MAX_HEALTH, 8.0)
+	t.check(hit, "step out right in front of one and it hits you (%.0f health left)" % GameState.health)
+	GameState.health = GameState.MAX_HEALTH
+	player.get_up()
+	railway.on_time(0)
+
+
+# --- By bus -------------------------------------------------------------------------------
+
+func _round_the_city() -> void:
+	for line: RefCounted in buses.lines:
+		var worst := 0.0
+		var turns := 0
+		for k in line.legs.size():
+			var lanes: RefCounted = main.lanes
+			var before: int = line.legs[k - 1]
+			if lanes.to[before] != lanes.from[line.legs[k]]:
+				worst = INF
+			turns += 1 if lanes.back(before) == line.legs[k] else 0
+		t.check(worst == 0.0 and turns == (0 if line == buses.lines[0] else 2), "%s goes round on the lanes from stop to stop (%.1f km, %d minutes by its clock, turning back %d times)" % [Content.display_name({"name": line.name}), line.metres / 1000.0, roundi(line.table.round_time), turns])
+	var off := 0.0
+	for k in buses.lines[0].stops.size():
+		var stop: Dictionary = buses.lines[0].stops[k]
+		off = maxf(off, buses.lines[0].point_at(buses.lines[0].table.marks[k]).distance_to(stop["at"].origin))
+	t.check(off < 4.5, "each stop is at the side of its way (%.1f m)" % off)
+
+
+func _by_bus() -> void:
+	main.wanted.clear()
+	GameState.money = 50
+	GameState.health = GameState.MAX_HEALTH
+	var stop := 2
+	var kerb: Transform3D = buses.lines[0].stops[stop]["at"]
+	await _go(main.on_ground(kerb.origin + kerb.basis.x * 2.4 - kerb.basis.z * 3.0))
+	await t.frames(60)
+	t.check(buses.stop_near(player.global_position) == stop and transit.may_wait(), "at a bus stop you may wait for the bus")
+	var next: Dictionary = buses.next_at(stop)
+	transit.wait_here()
+	t.check(next["wait"] < 9.0 or buses.next_at(stop)["wait"] < 9.0, "and wait as long as it takes in one go (%.0f s)" % next["wait"])
+	var unit: int = next["unit"]
+	_due(buses, unit, stop, 14.0)
+	var waits: int = buses.crowd.waiting(stop)
+	var came := await _until(func() -> bool: return buses.bodies.has(unit) and buses.open_at(unit) == stop, 60.0)
+	t.check(came, "it drives up through the traffic and opens its doors")
+	if not came:
+		return
+	var bus: Node3D = buses.body_of(unit)
+	var pole: Vector3 = buses._posts[stop].global_position
+	t.check(bus.doorways[0].global_position.distance_to(pole) < 4.0 and bus.car.speed < 0.1, "at the sign (%.1f m from the front door)" % bus.doorways[0].global_position.distance_to(pole))
+	var got_on := await _until(func() -> bool: return buses.crowd.waiting(stop) < waits, 6.0)
+	t.check(waits == 0 or got_on, "those who waited get on (%d waited)" % waits)
+	player.global_position = buses.way_off(unit, bus.doorways[0].global_position).origin
+	await t.frames(3)
+	t.check(bus.doorways.has(player.focus), "its door is there to go in at")
+	transit.board(buses, unit, bus.doorways[0])
+	await t.frames(50)
+	t.check(transit.aboard(buses, unit) and GameState.money == 50 - buses.fare, "the driver takes %d for the ride" % buses.fare)
+	var from := player.global_position
+	var drove := await _until(func() -> bool: return bus.car.speed > 4.0 and player.global_position.distance_to(from) > 25.0, 60.0)
+	t.check(drove and player.global_position.distance_to(bus.car.global_position) < 5.5, "it drives, and you with it (%.0f m)" % player.global_position.distance_to(from))
+	var data: Dictionary = main.build_save_data()
+	main.apply(JSON.parse_string(JSON.stringify(data)))
+	await t.frames(6)
+	t.check(transit.aboard(buses, unit), "saved and loaded on the way, you are still on it")
+	bus = buses.body_of(unit)
+	var there := await _until(func() -> bool: return buses.open_at(unit) == stop + 1, 200.0)
+	t.check(there, "it gets to the next stop by itself and opens its doors (%.0f s late)" % buses.late[unit])
+	transit.skip()
+	await t.frames(5)
+	t.check(buses.open_at(unit) == stop + 2, "press on, and it stands at the one after")
+	transit.get_off()
+	await t.frames(30)
+	var at: Vector3 = buses.lines[0].stops[stop + 2]["at"].origin
+	t.check(not transit.riding and player.is_on_floor() and player.global_position.distance_to(at) < 8.0, "and you get off there (%.1f m from the stop)" % player.global_position.distance_to(at))
+	transit.board(buses, unit, buses.body_of(unit).doorways[0])
+	await t.frames(20)
+	buses.body_of(unit).car.take_damage(1.0)
+	await t.frames(10)
+	t.check(not transit.riding and not player._collider.disabled, "a bus that crashes out of the traffic lets you out")

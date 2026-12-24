@@ -133,7 +133,7 @@ func look() -> void:
 		if free > -0.6:  # (past it already: on, and off the track)
 			_mind(bar, free)
 	var player := tree.get_first_node_in_group("player") as Node3D
-	if player and player.vehicle == null:
+	if player and player.vehicle == null and player != _car.carries:
 		_mind(player, gap_to_person(player))
 	for person: Node3D in Nearby.along(&"npc", _at, end, FOR_PEOPLE):
 		# (People on the road: crossing in the streets, where the sidewalk is a step up, and
