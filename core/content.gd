@@ -197,7 +197,6 @@ const ITEM_VISIBLE_SIZES := 160.0
 const BRAKES_SEEN_UP_TO := 150.0
 const Model := preload("res://core/model.gd")
 const Recipe := preload("res://core/recipe.gd")
-const CarPaint := preload("res://core/car_paint.gd")
 ## The marks that are panels: they can come off (core/vehicle_body.gd). A bumper is one,
 ## a door is one on each side.
 const PANELS := {"front_bumper": false, "rear_bumper": false, "hood": false, "door": true}
@@ -267,17 +266,14 @@ func bodywork(model: Dictionary) -> String:
 func _painted(model: Dictionary, paint: String) -> Dictionary:
 	make_ready(model)
 	var out: Dictionary = _recipes[[model, ""]].duplicate()
-	var was := color(bodywork(model))
-	var finish := CarPaint.uv("carpaint", "")
+	var tint := color(paint)
 	out["drawn"] = out["drawn"].map(func(drawn: Dictionary) -> Dictionary:
-		if not drawn["mesh"].has_meta(&"points"):
+		if not drawn.has("bodywork"):
 			return drawn  # (glass, lamps: no color of its own in it)
 		var arrays: Array = Recipe.points_of(drawn["mesh"]).duplicate()
 		var tints: PackedColorArray = arrays[Mesh.ARRAY_COLOR].duplicate()
-		var finishes: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
-		for i in tints.size():
-			if finishes[i].is_equal_approx(finish) and absf(tints[i].r - was.r) + absf(tints[i].g - was.g) + absf(tints[i].b - was.b) < 0.02:
-				tints[i] = color(paint)
+		for i: int in drawn["bodywork"]:
+			tints[i] = tint
 		arrays[Mesh.ARRAY_COLOR] = tints
 		var other := drawn.duplicate()
 		other["mesh"] = Recipe.made_of(arrays)
