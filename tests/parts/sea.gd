@@ -105,7 +105,7 @@ func _without_a_stop(main: Node, player: CharacterBody3D, sea: Vector3) -> void:
 		still = still + 1 if player.global_position.distance_to(before) < 0.4 / 60.0 else 0
 		longest = maxi(longest, still)
 		before = player.global_position
-		var doing: String = "dive" if player.diving else "swim" if player.swimming else player.body().pose
+		var doing: String = player.body().pose if player.busy else "dive" if player.diving else "swim" if player.swimming else player.body().pose
 		if doing in ["vault", "mantle", "swim", "dive", "climb"] and not did.has(doing):
 			did.append(doing)
 	for action: String in ["move_forward", "run", "jump", "crouch"]:
