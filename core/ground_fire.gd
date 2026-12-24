@@ -42,7 +42,7 @@ static func light(p_world: Node3D, where: Vector3, seconds: float, p_by: Node3D)
 
 
 func _ready() -> void:
-	_flames = _cloud(60 if Materials.high_quality else 38, 0.7, Vector2(0.55, 1.15), 1.7, true)
+	_flames = _cloud(60 if Materials.high_quality else 38, 0.8, Vector2(1.0, 1.9), 1.5, true)
 	var glow := Gradient.new()
 	glow.set_color(0, Color(1.0, 0.86, 0.42, 0.0))
 	glow.set_color(1, Color(0.75, 0.13, 0.03, 0.0))

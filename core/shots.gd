@@ -49,6 +49,9 @@ signal fired(by: Node3D, muzzle: Vector3, hits: Array[Dictionary])
 
 var _flashes: Array[MeshInstance3D] = []
 var _flash_left := PackedFloat32Array()
+## At a muzzle, and of a blast.
+var _star: Mesh
+var _ball: QuadMesh
 var _light: OmniLight3D
 var _tracers: Array[MeshInstance3D] = []
 var _tracer_left := PackedFloat32Array()
@@ -62,11 +65,12 @@ var _now := 0.0
 
 func setup(p_world: Node3D) -> void:
 	world = p_world
-	var star := QuadMesh.new()
-	star.size = Vector2(0.34, 0.34)
-	star.material = _glowing(Color(1.0, 0.78, 0.38), true)
+	_star = _spikes()
+	_ball = QuadMesh.new()
+	_ball.size = Vector2(0.34, 0.34)
+	_ball.material = _glowing(Color(1.0, 0.78, 0.38), true)
 	for i in FLASHES:
-		_flashes.append(_shown(star))
+		_flashes.append(_shown(_star))
 		_flash_left.append(0.0)
 	var streak := BoxMesh.new()
 	streak.size = Vector3(0.018, 0.018, 1.0)
@@ -110,6 +114,28 @@ static func _glowing(color: Color, facing: bool) -> StandardMaterial3D:
 		glow.billboard_keep_scale = true
 		glow.albedo_texture = VehicleDamage._puff_texture()
 	return glow
+
+
+## The flash at a muzzle: long and short tongues, white hot in the middle and gone at the tips.
+static func _spikes() -> Mesh:
+	var kit := SurfaceTool.new()
+	kit.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const TONGUES := [0.27, 0.15, 0.22, 0.13, 0.25, 0.17, 0.2]
+	var count := TONGUES.size() * 2
+	var rim: Array[Vector3] = []
+	for k in count:
+		var turn := TAU * k / count + 0.3
+		rim.append(Vector3(cos(turn), sin(turn), 0.0) * (float(TONGUES[k / 2]) if k % 2 == 0 else 0.055))
+	for k in count:
+		for corner: Array in [[Vector3.ZERO, Color(1.0, 0.95, 0.75, 1.0)], [rim[(k + 1) % count], Color(1.0, 0.55, 0.15, 0.6 if k % 2 == 0 else 0.0)], [rim[k], Color(1.0, 0.55, 0.15, 0.0 if k % 2 == 0 else 0.6)]]:
+			kit.set_color(corner[1])
+			kit.add_vertex(corner[0])
+	var look := _glowing(Color.WHITE, true)
+	look.albedo_texture = null
+	look.vertex_color_use_as_albedo = true
+	look.cull_mode = BaseMaterial3D.CULL_DISABLED
+	kit.set_material(look)
+	return kit.commit()
 
 
 func _puffer() -> CPUParticles3D:
@@ -281,6 +307,7 @@ func sound(path: String, where: Vector3, volume_db := 0.0, pitch := 1.0) -> void
 func _flash(where: Vector3, size := 1.0) -> void:
 	var i := _turn("flash", FLASHES)
 	_flashes[i].global_position = where
+	_flashes[i].mesh = _star if size <= 1.0 else _ball
 	_flashes[i].scale = Vector3.ONE * size
 	_flashes[i].visible = true
 	_flash_left[i] = FLASH_SECONDS * (1.0 if size <= 1.0 else 4.0)

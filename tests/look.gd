@@ -84,7 +84,7 @@ func _run() -> void:
 	_camera.far = 6000.0
 	_main.add_child(_camera)
 	await _wait(200)
-	# (CI draws the three parts on three machines.)
+	# (CI draws the four parts on four machines.)
 	var args := OS.get_cmdline_user_args()
 	var part := 0
 	for arg in args:
@@ -98,8 +98,9 @@ func _run() -> void:
 	if part in [0, 2]:
 		await _poses()
 		await _places()
-		await _weapons()
 		await _screens()
+	if part in [0, 4]:
+		await _weapons()
 	if part in [0, 3]:
 		await _steps()
 		await _skies()
@@ -393,6 +394,7 @@ func _weapons() -> void:
 	if not Materials.high_quality:
 		get_tree().root.size = Vector2i(844, 390)
 		_main.touch.visible = true
+		_main.hud.visible = true
 		player.global_position = Vector3(2.5, 0.1, 40)
 		rig.snap_to_target()
 		gunplay.device = &"touch"
