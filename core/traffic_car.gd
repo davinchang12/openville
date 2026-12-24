@@ -311,7 +311,7 @@ func put_on_lane(lane: int, near: Vector3) -> void:
 func door() -> Transform3D:
 	var side: float = get_tree().get_first_node_in_group("world_root")._driving_side()
 	var to_car := global_transform.basis.x * side
-	return Transform3D(Basis(Vector3.UP, atan2(-to_car.x, -to_car.z)), global_position - to_car * 1.9)
+	return Transform3D(Basis(Vector3.UP, atan2(-to_car.x, -to_car.z)), global_transform * Vector3(-side * maxf(1.9, _half_wide + 0.9), 0.0, _model.seats[0][2] if not _model.seats.is_empty() else 0.0))
 
 
 ## You go for the door, and whoever is in the seat sees you: it is a carjack from here
@@ -339,7 +339,7 @@ func door_tried(player: Node) -> bool:
 	var gets_out: bool = driver["role"] == &"officer" or driver["fighter"]
 	var locks: bool = driver["locks"] and not gets_out and not (_glass and _glass.window_broken)  # (no locking a broken window)
 	if driver["role"] == &"officer":
-		world.put_out(driver, global_transform, player, _rear)
+		world.put_out(driver, global_transform, player, _rear, _half_wide)
 	GameState.say(Content.t("driver"), Content.t("locked_up" if locks else "carjacked"))
 	GameState.report_crime("carjack_cop" if police else "carjack", global_position, player)
 	if locks:
@@ -350,7 +350,7 @@ func door_tried(player: Node) -> bool:
 	_stunned = maxf(_stunned, DOOR_SECONDS + PULL_SECONDS + 0.5)
 	if gets_out:
 		if driver["role"] != &"officer":
-			world.put_out(driver, global_transform, player, _rear)
+			world.put_out(driver, global_transform, player, _rear, _half_wide)
 		_leave_standing(world)
 		return false
 	return true
@@ -365,7 +365,7 @@ func entry_seconds() -> float:
 ## they could tell anyone what happened: what they saw was reported already.)
 func got_in(player: Node) -> void:
 	var world := get_tree().get_first_node_in_group("world_root")
-	world.put_out(driver, global_transform, player, _rear)
+	world.put_out(driver, global_transform, player, _rear, _half_wide)
 	var taken := _leave_standing(world)
 	if taken:
 		player.enter_vehicle(taken)
@@ -530,7 +530,7 @@ func _frighten(where: Vector3) -> void:
 		var rear := _rear
 		var car := _leave_standing(world)
 		car.left_behind = true
-		world.put_out(who, car.global_transform, player, rear)
+		world.put_out(who, car.global_transform, player, rear, car.hull.size.x * 0.5)
 
 
 ## Angry enough to get out: whoever dented the car is standing right there.
@@ -557,7 +557,7 @@ func _square_up(delta: float) -> bool:
 	var rear := _rear
 	var car := _leave_standing(world)
 	car.left_behind = true
-	world.put_out(who, car.global_transform, player, rear)
+	world.put_out(who, car.global_transform, player, rear, car.hull.size.x * 0.5)
 	return true
 
 

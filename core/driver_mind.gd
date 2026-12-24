@@ -376,8 +376,10 @@ func _go_round(out: float, wish: float, delta: float) -> float:
 
 ## Is it time to go round whoever is ahead?
 func _fed_up(wish: float) -> bool:
-	if _backing or at_red or _car._turning.is_empty() or _car._turning[0] or wish < 1.0 or _mate_ahead():
+	if _backing or at_red or _car._turning.is_empty() or wish < 1.0 or _mate_ahead():
 		return false
+	if _car._turning[0] and waited < WAITS_TRAFFIC:
+		return false  # (in a junction whoever is ahead is mostly gone in a moment)
 	if rage > 0.0 and _is_you(who):
 		return false  # (it is you they want)
 	var theirs := pace

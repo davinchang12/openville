@@ -30,6 +30,7 @@ func run(p_t: Node) -> void:
 	await _two_wheels()
 	await _standing_in_the_lane()
 	await _road_shut()
+	await _junction()
 	await _queue()
 	await _on_foot_in_the_lane()
 	await _siren()
@@ -350,6 +351,35 @@ func _road_shut() -> void:
 	t.check(_along(car) > from + 3.0, "backing away from a car that drives off, it stops that and drives on (%.1f m)" % (_along(car) - from))
 	car.free()
 	await t.frames(2)
+
+
+## A car left in the middle of a junction: whichever way they go on, they get past it.
+func _junction() -> void:
+	var lanes: RefCounted = main.traffic.lanes
+	var line: PackedVector3Array = lanes.lines[_lane()]
+	var way := (line[-1] - line[0]).normalized()
+	var here: float = line[0].distance_to(line[-1])
+	var left := _parked("base.hatchback", 0.0, "test:junction")
+	left.global_position = line[-1] + way * 7.0 + Vector3(0, 0.05, 0)
+	await t.frames(20)
+	var spot := left.global_position
+	for k in 3:
+		var car := _driver("base.hatchback", here - 14.0)
+		car.sent_to = [spot + way * 45.0, spot + way.cross(Vector3.UP) * 45.0, spot - way.cross(Vector3.UP) * 45.0][k]
+		var steps := 0
+		while is_instance_valid(car) and steps < 2400 and (car._under == _lane() or car.global_position.distance_to(spot) < 9.0):
+			await t.get_tree().physics_frame
+			steps += 1
+		t.check(is_instance_valid(car) and steps < 2400 and left.global_position.distance_to(spot) < 0.02, "a car left in the middle of a junction is got past, going %s (after %.0f s)" % [["straight on", "right", "left"][k], steps / 60.0])
+		if is_instance_valid(car):
+			car.free()
+		await t.frames(2)
+	left.free()
+	# The driver's door of a bus is by its driver, and clear of its side.
+	var bus := _driver("base.bus", 10.0)
+	var door: Vector3 = bus.global_transform.affine_inverse() * bus.door().origin
+	t.check(door.z < -3.0 and absf(door.x) > bus._half_wide + 0.5, "you get into a bus by its driver, not halfway along it (%.1v)" % door)
+	bus.free()
 
 
 ## You stand in the lane at the wheel: they queue behind you, and then go round.

@@ -3870,6 +3870,10 @@ func _run() -> void:
 	await frames(5)
 
 	print("== Traffic & minimap ==")
+	# (Nor is a car that a crash above took out of the traffic left in one of the lanes.)
+	for car in get_tree().get_nodes_in_group("vehicle"):
+		if car.left_behind:
+			car.free()
 	# The sections above cleared cars out of their way and took one. The street refills at
 	# one car every few seconds: wait for that, not for however many happened to be missing.
 	var refill := 0
@@ -3887,13 +3891,14 @@ func _run() -> void:
 	await frames(720)
 	var moved := 0
 	var on_right := 0
+	var elsewhere := []
 	var standing := []
 	for car in traffic_cars:
 		if car.global_position.distance_to(starts[car]) > 3.0:
 			moved += 1
 		else:
 			var in_way: Node3D = car.mind.who
-			standing.append("%.0v%s%s" % [car.global_position, " at a red light" if car.mind.at_red else "", " %.1f m behind %s at %.0v for %.0f s" % [car.mind.gap, in_way.name, in_way.global_position, car.mind.waited] if in_way else ""])
+			standing.append("%.0v%s%s" % [car.global_position, " at a red light" if car.mind.at_red else "", " %.1f m behind %s at %.0v for %.0f s" % [car.mind.gap, in_way.get("key") if in_way.get("key") else in_way.name, in_way.global_position, car.mind.waited] if in_way else ""])
 		var forward: Vector3 = -car.global_transform.basis.z
 		var right := Vector3(-forward.z, 0, forward.x)
 		# Distance from the nearest road center line, measured to the car's right.
@@ -3903,8 +3908,10 @@ func _run() -> void:
 		var offset := Vector3(dx, 0, 0) if absf(forward.z) > 0.9 else Vector3(0, 0, dz)
 		if offset.dot(right) > 1.0:
 			on_right += 1
+		else:
+			elsewhere.append("%.0v facing %.1v%s%s" % [car.global_position, forward, ", going round someone" if car.mind.passing else "", ", in a turn" if car._turning.size() > 0 and car._turning[0] else ""])
 	check(moved >= 10, "most cars are moving (%d/14; standing: %s)" % [moved, standing])
-	check(on_right >= 10, "cars keep to the right-hand lane (%d/14)" % on_right)
+	check(on_right >= 10, "cars keep to the right-hand lane (%d/14; not: %s)" % [on_right, elsewhere])
 	var signalled := 0
 	var braked := 0
 	for i in 40:
@@ -5701,7 +5708,8 @@ func _run() -> void:
 		one.add_to_group("police")
 	var dg_spot: Transform3D = dg_car.global_transform
 	var dg_stopped_at: Vector3 = dg_spot.origin
-	var dg_door: Vector3 = dg_spot.origin - dg_spot.basis.x * 1.4 * _main._driving_side()
+	var dg_aside: float = (maxf(0.9, dg_car._half_wide) + 0.5) * _main._driving_side()
+	var dg_door: Vector3 = dg_spot.origin - dg_spot.basis.x * dg_aside
 	await frames(60)
 	var dg_stand: Transform3D = dg_car.door() if is_instance_valid(dg_car) else Transform3D()
 	var dg_mid: Array = [not player.getting_in.is_empty(), player.vehicle == null, is_instance_valid(dg_car) and dg_car.speed < 0.01 and dg_car.global_position.distance_to(dg_spot.origin) < 0.01,
@@ -5712,7 +5720,7 @@ func _run() -> void:
 			dg_spot = dg_car.global_transform  # (stopped, it may still finish a turn)
 		await get_tree().physics_frame
 		dg_waited += 1
-	dg_door = dg_spot.origin - dg_spot.basis.x * 1.4 * _main._driving_side()
+	dg_door = dg_spot.origin - dg_spot.basis.x * dg_aside
 	check(dg_mid == [true, true, true, true, true, true, true] and player.vehicle != null and absf(dg_waited / 60.0 - (dg_tc.DOOR_SECONDS + dg_tc.PULL_SECONDS)) < 0.1 and dg_spot.origin.distance_to(dg_stopped_at) < 0.05,
 			"go for a car in the street and you stand at its driver's door, facing it, the car stopped and its driver still in it, while the door is opened and they are pulled out (in after %.2f s; %s)" % [dg_waited / 60.0, dg_mid])
 	var dg_out: Array = get_tree().get_nodes_in_group("npc").filter(func(one: Node) -> bool: return one.backup and one.role == &"pedestrian")
@@ -5907,10 +5915,11 @@ func _run() -> void:
 		var dg_officers: int = dg_other_police.filter(func(one: Node) -> bool: return one.get("backup") != null).size()
 		for one in dg_other_police:
 			one.remove_from_group("police")
+		var dg_patrol_aside: float = (dg_patrol._half_wide + 0.5) * _main._driving_side()
 		dg_patrol.interact(player)
 		for one in dg_other_police:
 			one.add_to_group("police")
-		var dg_new: Array = get_tree().get_nodes_in_group("police").filter(func(one: Node) -> bool: return one.get("backup") != null and one.backup and _flat_distance(one.global_position, dg_patrol_spot.origin - dg_patrol_spot.basis.x * 1.4 * _main._driving_side()) < 0.01)
+		var dg_new: Array = get_tree().get_nodes_in_group("police").filter(func(one: Node) -> bool: return one.get("backup") != null and one.backup and _flat_distance(one.global_position, dg_patrol_spot.origin - dg_patrol_spot.basis.x * dg_patrol_aside) < 0.01)
 		await frames(2)
 		check(dg_new.size() == 1 and get_tree().get_nodes_in_group("police").filter(func(one: Node) -> bool: return one.get("backup") != null).size() == dg_officers + 1 and _main.wanted.stars >= 1 and dg_new[0].state == "chase" and player.vehicle == null,
 				"go for a patrol car and its officer gets out at their door, saw you do it, and comes after you (%d stars, %s)" % [_main.wanted.stars, dg_new[0].state if dg_new.size() == 1 else "nobody"])

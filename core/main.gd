@@ -754,8 +754,10 @@ func _add_cop(block: Vector2i, backup: bool) -> Node3D:
 ## towards it as far as there is ground), and then walks on. `rear`: how far behind
 ## the car's middle its back end is. Someone who runs to the far side of it goes round
 ## the back first, not through it (nobody walks through a car; 0: nothing to go round).
-func put_out(driver: Dictionary, spot: Transform3D, from: Node3D, rear := 0.0) -> Node3D:
-	var door: Vector3 = spot.origin - spot.basis.x * 1.4 * _driving_side()
+## `half_wide`: how far its side is from its middle.
+func put_out(driver: Dictionary, spot: Transform3D, from: Node3D, rear := 0.0, half_wide := 0.9) -> Node3D:
+	var out := maxf(0.9, half_wide) + 0.5
+	var door: Vector3 = spot.origin - spot.basis.x * out * _driving_side()
 	if driver["role"] == &"officer":
 		return spawn_cop_at(door)  # (as anyone sent for a chase: out of `_cop_rng`)
 	var someone: Node3D = PersonScript.new()
@@ -767,7 +769,7 @@ func put_out(driver: Dictionary, spot: Transform3D, from: Node3D, rear := 0.0) -
 	someone.global_position = Vector3(door.x, door.y if is_nan(ground) else ground, door.z)
 	someone._back_to_walking()
 	someone.confront(from)
-	var across := spot.basis.x.normalized() * 1.4 * _driving_side()
+	var across := spot.basis.x.normalized() * out * _driving_side()
 	var behind := spot.basis.z.normalized() * (rear + 0.8)
 	if rear > 0.0 and someone.state == "flee" and (someone._ring[someone._index] - spot.origin).dot(across) > 0.0:
 		var round_back: Array[Vector3] = [door + behind, spot.origin + behind + across]

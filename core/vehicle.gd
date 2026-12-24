@@ -560,7 +560,7 @@ func interact(player: Node) -> void:
 func door() -> Transform3D:
 	var side: float = get_tree().get_first_node_in_group("world_root")._driving_side()
 	var to_car := global_transform.basis.x * side
-	return Transform3D(Basis(Vector3.UP, atan2(-to_car.x, -to_car.z)), global_position - to_car * 1.9)
+	return Transform3D(Basis(Vector3.UP, atan2(-to_car.x, -to_car.z)), global_transform * Vector3(-side * maxf(1.9, hull.size.x * 0.5 + 0.9), 0.0, _model.seats[0][2] if not _model.seats.is_empty() else 0.0))
 
 
 ## Locked, the way in is the window: broken now, and that is a crime, heard as far as
@@ -927,7 +927,7 @@ func _crawl_out() -> void:
 	dazed = {}
 	_model.sit(0, null, 1.0)
 	left_behind = true
-	world.put_out(who, global_transform, player, hull.end.z)
+	world.put_out(who, global_transform, player, hull.end.z, hull.size.x * 0.5)
 
 
 ## What is broken and what is fitted, for a save, and back.
