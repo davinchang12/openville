@@ -176,7 +176,7 @@ func _physics_process(delta: float) -> void:
 	# (Out of the way of a blow, where there is one, comes before up on whatever is near.)
 	if wants_to_jump() and is_on_floor() and _mover == null and not crouching and dodge(wish()):
 		jumped()
-	if not thrown:
+	if not thrown and getting_in.is_empty():
 		for mover in movers:
 			if mover.move_player(self, delta):
 				if _mover != null and _mover != mover and _mover.has_method("let_go"):

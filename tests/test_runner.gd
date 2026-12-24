@@ -6186,8 +6186,14 @@ func _run() -> void:
 	var lk_taken_at := Vector3.INF
 	var lk_in: Array = _main.traffic.cars().filter(func(lk_c: Node) -> bool: return not lk_c.police and not lk_c.def.get("rider_visible", false) and lk_town.has_point(Vector2(lk_c.global_position.x, lk_c.global_position.z)))
 	check(not lk_in.is_empty(), "there is a car in the town's traffic to go for")
+	# (Its door is on the road: whoever comes along it meanwhile would run you over.)
+	var lk_hold := func(lk_but: Node3D) -> void:
+		for lk_c: Node3D in _main.traffic.cars():
+			if lk_c != lk_but and _flat_distance(lk_c.global_position, lk_but.global_position) < 60.0:
+				lk_c._stunned = 6.0
 	if not lk_in.is_empty():
 		var lk_locker: Node3D = lk_in[0]
+		lk_hold.call(lk_locker)
 		lk_locker.driver["fighter"] = false
 		lk_locker.locked = true
 		lk_locker.speed = maxf(lk_locker.speed, 5.0)  # (on the move: it may have been standing at a light)
@@ -6219,6 +6225,7 @@ func _run() -> void:
 	lk_in = _main.traffic.cars().filter(func(lk_c: Node) -> bool: return not lk_c.police and not lk_c.def.get("rider_visible", false) and lk_town.has_point(Vector2(lk_c.global_position.x, lk_c.global_position.z)))
 	if not lk_in.is_empty():
 		var lk_back: Node3D = lk_in[0]
+		lk_hold.call(lk_back)
 		lk_back.driver["fighter"] = false
 		lk_back.driver["locks"] = true
 		lk_back.locked = true
@@ -6243,7 +6250,7 @@ func _run() -> void:
 			lk_again_in += 1
 		var lk_tc2: GDScript = preload("res://core/traffic_car.gd")
 		check(lk_left_it == [true, true, true, false] and player.vehicle != null and absf(lk_again_in / 60.0 - (lk_tc2.DOOR_SECONDS + lk_tc2.PULL_SECONDS)) < 0.1,
-				"break a locked-in driver's window and walk off: it stays broken, the doors no longer locked; back at it, the door and the pull, and you are in (after %.2f s; %s)" % [lk_again_in / 60.0, lk_left_it])
+				"break a locked-in driver's window and walk off: it stays broken, the doors no longer locked; back at it, the door and the pull, and you are in (after %.2f s; %s%s)" % [lk_again_in / 60.0, lk_left_it, "; run over" if player.thrown or GameState.health < 100.0 else ""])
 		if player.vehicle:
 			player.exit_vehicle()
 	_main.wanted.clear()
