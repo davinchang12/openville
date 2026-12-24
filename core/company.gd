@@ -107,7 +107,7 @@ func _on_fell(id: String) -> void:
 
 func _send_home() -> void:
 	if is_instance_valid(friend):
-		var away := (friend.global_position - world.player.global_position) * Vector3(1, 0, 1)
+		var away: Vector3 = (friend.global_position - world.player.global_position) * Vector3(1, 0, 1)
 		friend.run_from(friend.global_position - (away.normalized() if away.length() > 0.5 else Vector3.RIGHT))
 		_going.append([friend, 0.0])
 	who = ""
