@@ -93,6 +93,7 @@ var _astray := 0.0
 var _late := 0.0
 var _minds := 0.0
 var _sweeps := 0.0
+var _waved := []  # cars that go through the red for it
 var _place := 0
 var _after := 0.0
 var _went_wrong := ""
@@ -349,11 +350,17 @@ func _make_room() -> void:
 			car.traffic.retire(car)
 
 
-## A queue at a light on the course would decide the race for whoever comes to it first.
+## A queue at a light on the course would decide the race for whoever comes to it first: who
+## is in sight there is waved through the red.
 func _marshal() -> void:
 	var camera := get_viewport().get_camera_3d()
 	_send_off(func(car: Node3D) -> bool:
-		return course.lanes_used.has(car._under) and (camera == null or not camera.is_position_in_frustum(car.global_position) or camera.global_position.distance_to(car.global_position) > OUT_OF_SIGHT))
+		if not course.lanes_used.has(car._under):
+			return false
+		if not car.runs_reds:
+			car.runs_reds = true
+			_waved.append(car)
+		return (camera == null or not camera.is_position_in_frustum(car.global_position) or camera.global_position.distance_to(car.global_position) > OUT_OF_SIGHT))
 
 
 ## Off the road with whoever `which` says, but for those somebody has called, and the police
@@ -368,6 +375,11 @@ func _send_off(which: Callable) -> void:
 
 ## To so much of the traffic there would be, in town and on the roads.
 func _open_streets(share: float) -> void:
+	if share == 1.0:
+		for car: Variant in _waved:
+			if is_instance_valid(car):
+				car.runs_reds = false  # (the lights count again)
+		_waved.clear()
 	if world.get("highway"):
 		if _on_the_roads < 0:
 			_on_the_roads = world.highway.count

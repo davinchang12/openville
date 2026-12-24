@@ -6,9 +6,9 @@
 	"hours": [6, 21],
 	"fee": 10,
 	"prize": 180,
-	"start": {"shore": [3, 11]},
+	"start": {"shore": [3, 10]},
 	"legs": [
-		{"by": "foot", "way": "straight", "through": [{"shore": [3, 11]}, {"shore": [3, 10]}, {"shore": [3, 9]}, {"shore": [3, 8]}, {"shore": [3, 7]}, {"shore": [3, 6]}, {"shore": [3, 5]}, {"shore": [3, 4]}, {"shore": [3, 3]}]}
+		{"by": "foot", "way": "straight", "through": [{"shore": [3, 10]}, {"shore": [3, 9]}, {"shore": [3, 8]}, {"shore": [3, 7]}, {"shore": [3, 6]}, {"shore": [3, 5]}, {"shore": [3, 4]}, {"shore": [3, 3]}]}
 	],
 	"rivals": [
 		{"name": "Osei", "nerve": 0.95, "look": {"shirt": "yellow", "pants": "navy", "skin": "skin_dark"}},

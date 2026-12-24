@@ -268,6 +268,11 @@ func _race(id: String, vehicle: String, nerve: float) -> int:
 	if came[0] < 1:
 		print("          " + "\n          ".join(trace.slice(0, 16) + trace.slice(maxi(16, trace.size() - 16))))
 	await _answer(1)
+	# (What it came in is not left standing at the finish for the next one.)
+	if vehicle != "" and is_instance_valid(_mine):
+		if player.vehicle == _mine:
+			player.exit_vehicle()
+		_mine.queue_free()
 	return maxi(came[0], 0)
 
 
