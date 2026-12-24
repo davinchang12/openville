@@ -99,7 +99,7 @@ func _ground() -> float:
 		share = IN_WATER
 	elif _world.pier and absf(at.y - PierBuilder.deck_height(_world.pier, at.x, at.z)) < 0.3:
 		share = ON_PLANKS
-	elif _world.world_gen and not _world.world_gen.city_rect.has_point(Vector2(at.x, at.z)) and _world.world_gen.road_distance(at.x, at.z) > 6.0:
+	elif _world.world_gen and not _world.world_gen.in_city(at.x, at.z) and _world.world_gen.road_distance(at.x, at.z) > 6.0:
 		share = ON_GRASS
 	return share * lerpf(1.0, IN_RAIN, clampf(_world.weather._rain, 0.0, 1.0))
 

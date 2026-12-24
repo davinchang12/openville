@@ -2691,6 +2691,7 @@ func _run() -> void:
 	for car in patrols:
 		car._deploy_cool = 0.0  # (left from the checks on patrol cars before)
 	var deployed: Node3D = null
+	var heard := {}  # (on the way: one that has got there and looks for you has its siren off)
 	var chase_time := 0
 	var chase_from := Engine.get_physics_frames()
 	# You are at the corner furthest from both patrol cars, and they come by car alone,
@@ -2708,9 +2709,11 @@ func _run() -> void:
 				on_foot.append(c)
 				c.set_process(false)
 		for car in patrols:
+			if car._siren == null or car._siren.playing:
+				heard[car] = true
 			if car._deploy_cool > 0.0:
 				deployed = car
-	check(patrols.all(func(c: Node) -> bool: return c.state == "chase") and (deployed == null or deployed._siren == null or deployed._siren.playing), "on a chase, patrol cars turn their sirens on")
+	check(patrols.all(func(c: Node) -> bool: return c.state == "chase") and (deployed == null or heard.has(deployed)), "on a chase, patrol cars turn their sirens on")
 	check(deployed != null and deployed.global_position.distance_to(player.global_position) < 20.0, "a patrol car runs you down and stops (%.1f m from you, from %.0f m away in %.1f s; stars %d, health %.0f, you at %s)" % [deployed.global_position.distance_to(player.global_position) if deployed else INF, start_gap, chase_time / 60.0, wanted.stars, GameState.health, player.global_position])
 	var out_of_car := get_tree().get_nodes_in_group("police").filter(func(c: Node) -> bool: return c.get("backup") == true and deployed != null and c.global_position.distance_to(deployed.global_position) < 6.0)
 	check(out_of_car.size() >= 2, "and two officers get out (%d)" % out_of_car.size())
@@ -4987,6 +4990,7 @@ func _run() -> void:
 	player.global_position = sink_end - sink_out * 6.0 + Vector3(0, 0.5, 0)
 	player.velocity = Vector3.ZERO
 	await frames(5)
+	_hush(sink_splash)  # (one that ends while the car falls would hide the new one)
 	sink_sounds = _sounds(sink_splash)
 	var sink_drop: Vector3 = sink_end - sink_side * 6.0 - sink_out * 3.0 + Vector3(0, 1.5, 0)
 	var sink_diver: Node3D = _main.spawn_vehicle("base.hatchback", sink_drop, sink_yaw, "test:sink3")
@@ -5258,10 +5262,10 @@ func _run() -> void:
 		await get_tree().physics_frame
 		ro_closest = minf(ro_closest, ro_traffic.global_position.distance_to(player.global_position))
 	check(ro_traffic.speed < 0.5 and ro_closest > 3.5 and GameState.health == GameState.MAX_HEALTH, "traffic that sees you 18 m ahead stops short of you (%.1f m away, %.1f m/s), and you are unhurt (%.0f)" % [ro_closest, ro_traffic.speed, GameState.health])
-	# It has lost patience (or you stepped out too close): 9 m/s, 5 m away.
+	# It has lost patience (or you stepped out too close): 9 m/s, 2.8 m from its nose.
 	ro_traffic._impatient = 3.0
 	ro_traffic.speed = 9.0
-	player.global_position = ro_traffic.global_position + ro_ahead * 5.0 + Vector3(0, 0.1, 0)
+	player.global_position = ro_traffic.global_position + ro_ahead * (ro_traffic._front + 2.8) + Vector3(0, 0.1, 0)
 	player.velocity = Vector3.ZERO
 	var ro_after := -1.0
 	var ro_at_hit := -1.0
@@ -6902,6 +6906,13 @@ func _sounds(stream: AudioStream) -> int:
 	return count
 
 
+func _hush(stream: AudioStream) -> void:
+	var scene := get_tree().current_scene if get_tree().current_scene else get_tree().root
+	for node in scene.get_children():
+		if node is AudioStreamPlayer3D and node.stream == stream:
+			node.queue_free()
+
+
 func _count_dynamic_items() -> int:
 	var count := 0
 	for node in get_tree().get_nodes_in_group("world_item"):
@@ -7008,7 +7019,12 @@ func _pull_up(cab: Node3D, waving: Node3D) -> void:
 	var held := _traffic_stands_still(stop)
 	cab.global_transform = Transform3D(Basis(Vector3.UP, PI * 0.5 if absf(stop.x - waving.global_position.x) < 0.01 else 0.0), stop + Vector3(0, 0.8, 0))
 	cab.speed = 0.0
-	await frames(30)
+	for k in 12:
+		await frames(15)
+		if k > 0 and _main.taxi_fares.state != _main.taxi_fares.State.HAILING:
+			break
+	if _main.taxi_fares.state != _main.taxi_fares.State.RIDING:
+		print("  (no fare: they %s at %s, the taxi at %s, %.1f m/s, for a stop at %s)" % [waving.state, waving.global_position, cab.global_position, cab.speed, stop])
 	_traffic_drives_on(held)
 	_main.traffic.set_process(streets_ran)
 

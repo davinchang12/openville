@@ -29,7 +29,6 @@ const Strangers := preload("res://core/strangers.gd")
 const TrafficCar := preload("res://core/traffic_car.gd")
 const HandProps := preload("res://core/hand_props.gd")
 const Dog := preload("res://core/dog.gd")
-const Lanes := preload("res://core/lanes.gd")
 
 const EVERY := 0.25
 const GOALS := ["catch", "stop", "stay", "bring", "race"]
@@ -219,7 +218,7 @@ func _park_the_cars(what: Dictionary, here: Transform3D) -> bool:
 		car.setup(world.traffic, id, Content.vehicles[id], lane, lanes.next_point(lane, at), at, 10.0)
 		world.traffic.add_child(car)
 		var to_kerb := (here.origin - at) * Vector3(1, 0, 1)
-		car.global_position += to_kerb.normalized() * minf(KERB, to_kerb.length())
+		car.global_position += to_kerb.normalized() * minf(KERB + lanes.further_to_kerb(lane), to_kerb.length())
 		car.speed = 0.0
 		car.sent_to = car.global_position
 		car._there = true
@@ -432,7 +431,12 @@ func _somewhere_to_go(from: Vector3) -> Dictionary:
 	var places: Array = world.landmarks.map(func(l: Dictionary) -> Dictionary: return {"name": String(l["name"]).capitalize(), "pos": l["pos"]})
 	for shop: Dictionary in world.shop_counters:
 		places.append({"name": String(shop["shop"]).capitalize(), "pos": (shop["door"] as Transform3D).origin})
-	places = places.filter(func(p: Dictionary) -> bool: return _flat(p["pos"], from) > 55.0 and _flat(p["pos"], from) < 260.0)
+	var fits := func(p: Dictionary) -> bool: return _flat(p["pos"], from) > 55.0 and _flat(p["pos"], from) < 260.0
+	places = places.filter(fits)
+	if places.is_empty():  # (nothing everyone knows round here: some shop, then)
+		for shop: Dictionary in world.jobs.shops:
+			if shop["name"] != "" and fits.call(shop):
+				places.append({"name": String(shop["name"]).capitalize(), "pos": shop["pos"]})
 	return places[rng.randi() % places.size()] if not places.is_empty() else {}
 
 
@@ -476,9 +480,7 @@ func _far_corner(from: Vector3) -> Vector3:
 	var best := from
 	var most := 0.0
 	var lanes: RefCounted = world.lanes
-	for lane in lanes.kinds.size():
-		if lanes.kinds[lane] != Lanes.STREET:
-			continue
+	for lane: int in lanes.streets_near(from, 280.0):
 		var at: Vector3 = lanes.point_at(lane, lanes.lengths[lane] * 0.5)
 		var gap := _flat(at, from)
 		if gap > most and gap < 280.0:

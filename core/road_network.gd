@@ -698,7 +698,7 @@ func _yard_beside_a_road(size: Vector2, reach: Vector2, climb: float) -> Diction
 		var deck: PackedByteArray = edge["deck"]
 		for k in range(4, points.size() - 4, 3):
 			var at := points[k]
-			var out: float = _gen._rect_distance(Vector2(at.x, at.z), _gen.city_rect)
+			var out: float = _gen.city_gap(at.x, at.z)
 			if out < reach.x or out > reach.y or deck[k]:
 				continue
 			var forward := Vector3(points[k + 1].x - points[k - 1].x, 0, points[k + 1].z - points[k - 1].z).normalized()
