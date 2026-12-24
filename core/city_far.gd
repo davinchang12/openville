@@ -91,7 +91,7 @@ func _add_block(b: Dictionary) -> void:
 	for lot: Dictionary in b["lots"]:
 		for m: Dictionary in Buildings.masses(lot):
 			_mass(lot["at"], m, int(lot["own"]), number)
-	var palms := "palm" in _lots.style_of(b["district"]).get("street_trees", []) or b["shore"] == "beach" or b["shore"] == "marina"
+	var palms: bool = "palm" in _lots.style_of(b["district"]).get("street_trees", []) or b["shore"] == "beach" or b["shore"] == "marina"
 	var crown := Transform3D(Basis.from_scale(Vector3(3.6, 1.7, 3.6)), Vector3(0, 7.3, 0)) if palms else Transform3D(Basis.from_scale(Vector3(4.4, 4.6, 4.4)), Vector3(0, 4.9, 0))
 	for tree: Array in b["trees"]:
 		_shape(_unit("lump"), Transform3D(Basis(), tree[0]) * crown, Color("5d8f3c") if palms else Color("4a7a38"), plain)

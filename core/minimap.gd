@@ -65,7 +65,7 @@ var _shown := 0
 func setup(p_world: Node, cfg: Dictionary) -> void:
 	world = p_world
 	var blocks: Array[Rect2] = []
-	var plan := CityPlan.of(cfg)
+	var plan: CityPlan = CityPlan.of(cfg)
 	var lots: RefCounted = world.city.lots if plan.streamed else null
 	if lots == null:
 		for ix in plan.across:

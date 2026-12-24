@@ -53,7 +53,7 @@ func _to_the_kerb(vehicle: Node3D) -> void:
 	var along: float = clampf(lanes.along(lane, vehicle.global_position), 4.0, lanes.lengths[lane] - 4.0)
 	var line: PackedVector3Array = lanes.lines[lane]
 	var way := (line[line.size() - 1] - line[0]).normalized()
-	var out := Vector3(-way.z, 0, way.x) * _world._driving_side() * 0.8
+	var out: Vector3 = Vector3(-way.z, 0, way.x) * _world._driving_side() * 0.8
 	var spot := Vector3.ZERO
 	for n in 12:
 		spot = lanes.point_at(lane, fposmod(along + n * ROOM, lanes.lengths[lane])) + out

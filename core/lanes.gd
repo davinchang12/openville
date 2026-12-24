@@ -581,7 +581,7 @@ static func on_wheels(cfg: Dictionary, network: RefCounted, side: float) -> RefC
 ## between two of them. (A junction's lanes are added east, west, south, north: the order
 ## a car's choice among them is drawn from.)
 func _streets(cfg: Dictionary) -> void:
-	var plan := CityPlan.of(cfg)
+	var plan: CityPlan = CityPlan.of(cfg)
 	for i in range(plan.first.x, plan.first.x + plan.across + 1):
 		for j in range(plan.first.y, plan.first.y + plan.down + 1):
 			if not plan.next_to(Vector2i(i, j)).is_empty():

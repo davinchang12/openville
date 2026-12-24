@@ -141,7 +141,7 @@ static func _reaches(reach: Callable, place: Vector3, point: Vector3, leaving: b
 static func on_foot(cfg: Dictionary, gen: RefCounted, pier_start := Vector3.INF, pier_end := Vector3.INF) -> RefCounted:
 	var ways: RefCounted = load("res://core/ways.gd").new()
 	# The streets: every intersection, joined along the streets.
-	var plan := CityPlan.of(cfg)
+	var plan: CityPlan = CityPlan.of(cfg)
 	var corner: Dictionary = {}
 	for i in range(plan.first.x, plan.first.x + plan.across + 1):
 		for j in range(plan.first.y, plan.first.y + plan.down + 1):
