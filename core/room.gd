@@ -54,13 +54,15 @@ var def: Dictionary = {}
 var width := 0.0
 var depth := 0.0
 var block := Vector2i.ZERO
-## Everyone who works there, whoever serves first, and everyone who came in.
+## Everyone who works there, whoever serves first, and everyone who came in: those who are
+## there, for they are only while somebody can make them out (`looked_into`).
 var staff: Array[Node3D] = []
 var guests: Array[Node3D] = []
+var looked_into := false
 ## What there is to use: see RoomMesh.spots. "taken": by a guest.
 var spots: Array[Dictionary] = []
 var material: ShaderMaterial
-## Built, with everyone in it who should be.
+## Built, down to its door.
 var ready_now := false
 var triangles := 0
 
@@ -72,6 +74,10 @@ var _body: StaticBody3D
 var _door: Node3D
 var _door_shape: CollisionShape3D
 var _open := false
+## Who belongs there in these hours, each a call that puts them there, and how many of them
+## have come.
+var _due: Array[Callable] = []
+var _came := 0
 var _dice := RandomNumberGenerator.new()
 var _frozen := {}  # guest -> seconds they still stand there with their hands up
 var _music: AudioStreamPlayer3D
@@ -97,6 +103,7 @@ func setup(world: Node, place: Dictionary, people: Node3D) -> void:
 	_dice.seed = hash(id)
 	add_to_group("room")
 	visible = false
+	set_process(false)
 	_body = StaticBody3D.new()
 	add_child(_body)
 	for piece: Dictionary in def.get("pieces", []):
@@ -304,7 +311,7 @@ func is_open() -> bool:
 	return _open
 
 
-## Open in its hours, with everyone in it; shut and empty outside them.
+## Open in its hours, for everyone who belongs there; shut and empty outside them.
 func keep_hours() -> void:
 	if _door == null:
 		return
@@ -316,11 +323,13 @@ func keep_hours() -> void:
 	_open = in_hours
 	_send_home()
 	if in_hours:
-		_let_in()
-		if not _staffed():
-			return
-		for who: Dictionary in def.get("staff", []):
-			_employ(who)
+		_ask_in()
+		if _staffed():
+			var staff_due: Array = def.get("staff", [])
+			for n in staff_due.size():
+				_due.insert(n, _employed(staff_due[n]))
+		if looked_into:
+			let_one_in()  # (whoever serves is there when it opens)
 
 
 ## A flat you rent has nobody waiting in it.
@@ -338,13 +347,13 @@ func _look_of(who: Dictionary) -> Dictionary:
 	return look.merged(who.get("look", {}), true)
 
 
-func _employ(who: Dictionary) -> void:
+func _employed(who: Dictionary) -> Callable:
 	var at := _point(who["at"])
 	var way := [transform * at]
 	for point: Array in who.get("way", []):
 		way.append(transform * _point(point))
-	staff.append(_someone(&"clerk", _look_of({"look": {"shirt": "teal_dark", "pants": "dark"}.merged(who.get("look", {}), true)}), way + _way_out(at.z if who.get("way", []).is_empty() else float(who["way"][-1][1])),
-			deg_to_rad(float(who.get("turn", 0.0))), String(who.get("pose", "stand")), String(who.get("prop", ""))))
+	return _someone.bind(staff, &"clerk", _look_of({"look": {"shirt": "teal_dark", "pants": "dark"}.merged(who.get("look", {}), true)}), way + _way_out(at.z if who.get("way", []).is_empty() else float(who["way"][-1][1])),
+			deg_to_rad(float(who.get("turn", 0.0))), String(who.get("pose", "stand")), String(who.get("prop", "")))
 
 
 ## [x, z] of a file, or ["left", 0.5, z]: so far from a wall.
@@ -363,18 +372,20 @@ func _way_out(z: float) -> Array:
 	return out
 
 
-func _someone(role: StringName, look: Dictionary, way: Array, yaw: float, pose: String, prop: String) -> Node3D:
+func _someone(among: Array[Node3D], role: StringName, look: Dictionary, way: Array, yaw: float, pose: String, prop: String, runs := false) -> void:
 	var person := Person.new()
 	person.setup(role, _world.city_cfg, block, 0, 1, look)
 	_people.add_child(person)
 	person.post(way, transform.basis.get_euler().y + yaw, pose, prop)
 	person.set_meta(&"room", id)
 	person.visible = visible
-	return person
+	if runs:
+		person.set_meta(&"runs", true)
+	among.append(person)
 
 
-## The guests take the places they came for, and leave you some.
-func _let_in() -> void:
+## Which places the guests of these hours take, so that some are left for you.
+func _ask_in() -> void:
 	for spot in spots:
 		spot.erase("taken")
 	for lot: Dictionary in def.get("guests", []):
@@ -391,19 +402,47 @@ func _let_in() -> void:
 			var way := [transform * place, transform * beside] + _way_out(beside.z)
 			var poses: Array = lot["pose"] if lot.get("pose") is Array else [lot.get("pose", "stand")]
 			var props: Array = lot["prop"] if lot.get("prop") is Array else [lot.get("prop", "")]
-			var guest := _someone(&"guest", _look_of(lot), way, at.basis.get_euler().y, poses[n % poses.size()], props[n % props.size()])
-			if spot["kind"] == "run":
-				guest.set_meta(&"runs", true)
-			guests.append(guest)
+			_due.append(_someone.bind(guests, &"guest", _look_of(lot), way, at.basis.get_euler().y, String(poses[n % poses.size()]), String(props[n % props.size()]), spot["kind"] == "run"))
 
 
-func _send_home() -> void:
+## The next of those who belong there is there. False once everyone is.
+func let_one_in() -> bool:
+	if _came >= _due.size():
+		return false
+	_due[_came].call()
+	_came += 1
+	return true
+
+
+## Nobody is there while nobody can see them; the same people are when somebody can again.
+## (Unless something goes on: a robbery, someone running or hurt.)
+func clear_out() -> void:
+	if _came == 0 or not _frozen.is_empty() or _robbed():
+		return
+	for person: Variant in staff + guests:
+		if not is_instance_valid(person) or person.state != "stand":
+			return
+	_all_gone()
+
+
+func _robbed() -> bool:
+	var robbery: Node = _world.systems.get("robbery")
+	return robbery != null and (robbery.now.get("shop", "") == id or int(robbery.past.get(id, {}).get("day", -1)) == _world.day_night.day)
+
+
+func _all_gone() -> void:
 	for person: Variant in staff + guests:
 		if is_instance_valid(person):
 			person.queue_free()
 	staff.clear()
 	guests.clear()
 	_frozen.clear()
+	_came = 0
+
+
+func _send_home() -> void:
+	_all_gone()
+	_due.clear()
 
 
 ## Whoever serves, if they are at their place.
@@ -428,6 +467,15 @@ func seen_from(eye: Vector3) -> bool:
 	return holds(eye) or (local.z < 0.6 and local.z > -26.0 and absf(local.x) < 1.6 - local.z * 1.8)
 
 
+## From where someone could tell who is in there: inside, at its front or straight over the
+## street from it, and `more` metres beyond.
+func made_out_from(eye: Vector3, more := 0.0) -> bool:
+	var local := transform.affine_inverse() * eye
+	if local.y > 9.0 or local.y < -2.0:
+		return false
+	return holds(eye) or (local.z < 0.6 and local.z > -20.0 - more and absf(local.x) < width * 0.5 + 1.0 + more - local.z * 0.3)
+
+
 ## Is any of its front, where the street shows, in that camera's picture?
 func street_in(camera: Camera3D) -> bool:
 	var front := PackedVector3Array()
@@ -443,14 +491,13 @@ func show_it(on: bool) -> void:
 	if on == visible:
 		return
 	visible = on
+	set_process(on)
 	for person: Variant in staff + guests:
 		if is_instance_valid(person) and person.state == "stand":
 			person.visible = on
 
 
 func _process(delta: float) -> void:
-	if not visible:
-		return
 	_time += delta
 	for person: Variant in staff + guests:
 		if is_instance_valid(person) and person.state == "stand":
