@@ -4,6 +4,10 @@ extends RefCounted
 ## (web/shell.html), elsewhere the system does.
 
 
+## How far apart the pictures come for now (s).
+static var between := 1.0 / 60.0
+
+
 ## Pixels to a dp, the size a finger goes by whatever the screen (160 to an inch).
 static func pixels_per_dp() -> float:
 	if OS.has_feature("web"):
@@ -47,6 +51,7 @@ static func fastest() -> int:
 ## (web/shell.html), never the engine: there it waits for the next picture by keeping the
 ## page busy until it is due, and sound, touches and the browser itself wait with it.
 static func pace(most: int) -> void:
+	between = 1.0 / most
 	if OS.has_feature("web"):
 		Engine.max_fps = 0
 		JavaScriptBridge.eval("window.openville && (openville.rate = %d)" % most, true)

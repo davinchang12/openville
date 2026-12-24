@@ -36,6 +36,7 @@ func run(t: Node) -> void:
 	_check_places(t)
 	_check_streets(t)
 	await _check_buildings(t)
+	_check_layers(t)
 	await _check_people(t)
 	await _check_names(t)
 	_check_offers(t)
@@ -217,6 +218,45 @@ func _check_buildings(t: Node) -> void:
 	await t.frames(10)
 	t.check(_main.player.is_on_floor() and absf(_main.player.global_position.y) < 0.2, "you stand in the street where the game starts (%s)" % _main.player.global_position)
 	t.check(_city.is_built(Vector2i(0, 0)) and _city.is_built(Vector2i(1, 1)) and not _city.is_built(Vector2i(-11, -10)), "the blocks round you stand there, the far ones do not")
+
+
+## What stands there bit by bit is what a block is all at once: no layer is made that is not
+## asked for, and one that comes later goes with those that are there.
+func _check_layers(t: Node) -> void:
+	var at := Vector2i(0, 0)
+	var middle := _plan.middle(at)
+	var far := Vector3(middle.x + 150.0, 0.2, middle.y)
+	_city.fit(185.0, 130.0, 1.0, false)
+	_put(far)
+	_city.settle(Vector3(middle.x + 900.0, 0.2, middle.y))
+	_city.settle(far)
+	var parts := func() -> Array: return _city.root_of(at).get_children().filter(func(part: Node) -> bool: return part is MeshInstance3D).map(func(part: Node) -> String: return String(part.name)) if _city.is_built(at) else []
+	var from_afar: Array = parts.call()
+	_city.settle(Vector3(middle.x + 45.0, 0.2, middle.y))
+	var near: Array = parts.call()
+	_city.fit(185.0, 130.0, 1.0, true)
+	_city.settle(Vector3(middle.x + 45.0, 0.2, middle.y))
+	var shaded: Array = parts.call()
+	t.check(from_afar == ["Detail"] and near == ["Detail", "Fine"] and shaded == ["Detail", "Fine", "Shade"], "a block has its small things once they can be seen and its shadows where there are any (%s, %s, %s)" % [from_afar, near, shaded])
+	# A phone: less of it, and never long at it.
+	_city.fit(75.0, 95.0, 0.6, false)
+	_city.settle(Vector3(middle.x + 900.0, 0.2, middle.y))
+	_city.longest_step = 0
+	var before: int = Time.get_ticks_usec()
+	_city.settle(Vector3(middle.x, 0.2, middle.y))
+	var took := Time.get_ticks_usec() - before
+	print("COST a street on a phone's step: %d blocks in %.0f ms, longest piece %.1f ms" % [_city.built_count(), took / 1000.0, _city.longest_step / 1000.0])
+	t.check(_city.longest_step < 8000, "on a phone's step no piece of building is a long one (%.1f ms)" % (_city.longest_step / 1000.0))
+	_city.unhurried = false
+	for n in 40:
+		_city._allowance(1.0 / 60.0)
+	var on_time: float = _city._allowance(1.0 / 60.0)
+	for n in 20:
+		_city._allowance(0.07)
+	var late: float = _city._allowance(0.07)
+	t.check(late < on_time * 0.3 and late > 0.0, "when pictures come late less is built between them, but never nothing (%.1f ms, %.1f on time)" % [late / 1000.0, on_time / 1000.0])
+	_main.quality.apply()
+	_city.settle(_main.player.global_position)
 
 
 # --- Who is out ---------------------------------------------------------------------------------

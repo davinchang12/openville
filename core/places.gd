@@ -92,10 +92,7 @@ static func _named(world: Node, where: Dictionary, run: Node) -> Transform3D:
 
 ## The pavement in front of a shop: the one you can walk into where there is one.
 static func _shop(world: Node, called: String, nth: int) -> Vector3:
-	var found: Array[Vector3] = []
-	for shop: Dictionary in world.jobs.shops:
-		if shop["name"] == called:
-			found.append(shop["pos"])
+	var found: Array[Vector3] = world.jobs.shops_called(called)
 	for c: Dictionary in world.shop_counters:
 		if c["shop"] == called:
 			var door: Vector3 = (c["door"] as Transform3D).origin

@@ -37,6 +37,8 @@ func at(x: float, y: float, z: float) -> Transform3D:
 ## The wall with openings in it (see CityShapes.wall): its surface at z, the sides of the
 ## openings `depth` deep and in a color of their own.
 func wall(x0: float, x1: float, y0: float, y1: float, openings: Array, z: float, depth: float, color: Color, side_color: Color) -> void:
+	if not kit.takes(MeshBatcher.MAIN):
+		return
 	var made := CityShapes.keep(["wall", x0, x1, y0, y1, openings, z, depth, from, radius], func() -> Array:
 		var both: Array = CityShapes.wall(x0, x1, y0, y1, openings, depth, _cuts(x0, x1))
 		var out := []
@@ -51,6 +53,8 @@ func wall(x0: float, x1: float, y0: float, y1: float, openings: Array, z: float,
 
 ## A moulding along the face from x0 to x1 (see CityShapes.sweep).
 func moulding(profile: PackedVector2Array, x0: float, x1: float, color: Color, kind := "paint", layer := MeshBatcher.MAIN, smooth := false, stripes := [], glow := Color.BLACK) -> void:
+	if not kit.takes(layer):
+		return
 	var straight := x1 <= from
 	var start := x0 if not straight else 0.0
 	var key := ["sweep", profile, start, snappedf(x1 - x0 + start, 0.001), smooth, stripes]
@@ -68,6 +72,8 @@ func moulding(profile: PackedVector2Array, x0: float, x1: float, color: Color, k
 
 
 func box(x0: float, x1: float, y0: float, y1: float, z0: float, z1: float, color: Color, kind := "paint", layer := MeshBatcher.MAIN, glow := Color.BLACK) -> void:
+	if not kit.takes(layer):
+		return
 	if x1 <= from or x0 >= from + arc():
 		var middle := at((x0 + x1) * 0.5, (y0 + y1) * 0.5, (z0 + z1) * 0.5)
 		kit.put(kit.unit("box"), middle * Transform3D(Basis.from_scale(Vector3(x1 - x0, y1 - y0, z1 - z0).abs()), Vector3.ZERO), color, kind, layer, glow)
@@ -80,6 +86,8 @@ func box(x0: float, x1: float, y0: float, y1: float, z0: float, z1: float, color
 ## A thin box against the wall (see StreetKit.unit: "stud" upright, "rail" lying), half the
 ## faces of a whole one.
 func bar(what: String, x0: float, x1: float, y0: float, y1: float, z0: float, z1: float, color: Color) -> void:
+	if not kit.takes(MeshBatcher.FINE):
+		return
 	if x1 > from and x0 < from + arc():
 		box(x0, x1, y0, y1, z0, z1, color, "plastic", MeshBatcher.FINE)
 		return
@@ -89,6 +97,8 @@ func bar(what: String, x0: float, x1: float, y0: float, y1: float, z0: float, z1
 
 ## A flat piece facing out, with no thickness: a window's glass, a painted stripe.
 func pane(x0: float, x1: float, y0: float, y1: float, z: float, color: Color, kind := "paint", layer := MeshBatcher.MAIN, glow := Color.BLACK) -> void:
+	if not kit.takes(layer):
+		return
 	if x1 <= from or x0 >= from + arc():
 		var middle := at((x0 + x1) * 0.5, (y0 + y1) * 0.5, z)
 		kit.put(kit.unit("pane"), middle * Transform3D(Basis.from_scale(Vector3(x1 - x0, y1 - y0, 1.0)), Vector3.ZERO), color, kind, layer, glow)
