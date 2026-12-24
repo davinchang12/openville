@@ -13,6 +13,14 @@ extends Node3D
 ## on that circle it aims (rad).
 const HEIGHT := 46.0
 const CIRCLE := 42.0
+## And over the roof of a tower it comes near (m; how near is near).
+const OVER_ROOFS := 16.0
+const ROOFS_WITHIN := 26.0
+## It looks this far ahead for them (m, every STEP), and climbs this fast (m/s): one it
+## could not be over in time it comes to as slowly as that takes.
+const LOOKS_AHEAD := 130.0
+const STEP := 13.0
+const CLIMBS := 6.5
 const LEADS := 0.75
 const CRUISE := 38.0
 const CIRCLING := 13.0
@@ -22,6 +30,7 @@ const ON_STATION := 80.0
 const SWEEPS := 17.0
 const FOLLOWS := 34.0
 const BEAM := deg_to_rad(8.0)
+const LIGHT := 150.0
 const GONE := 380.0
 
 ## Down, it sees nothing (see Wanted._can_tell); "chase" while it is after you, "walk" on
@@ -37,6 +46,9 @@ var leaving := false
 var _way_off := Vector3.ZERO
 var _sweep := 0.0
 var _climb_over := 0.0
+var _roof := 0.0
+## As fast as it may go towards a tower it is not over yet (m/s).
+var _held_back := INF
 var _feel := 0.0
 var _light: SpotLight3D
 var _beam: MeshInstance3D
@@ -59,7 +71,7 @@ func setup(p_helicopter: Node3D, p_wanted: Node) -> void:
 	add_to_group("police")
 	looking = wanted.last_seen
 	_light = SpotLight3D.new()
-	_light.spot_range = 150.0
+	_light.spot_range = LIGHT
 	_light.spot_angle = rad_to_deg(BEAM)
 	_light.spot_angle_attenuation = 0.35
 	_light.spot_attenuation = 0.3
@@ -100,10 +112,11 @@ func _look(delta: float) -> void:
 	var to := looking - global_position
 	if Vector2(to.x, to.z).length() > 0.5:
 		global_basis = Basis.looking_at(Vector3(to.x, 0.0, to.z), Vector3.UP)
-	var lit: bool = not leaving and Materials.night > 0.35 and to.length() < 140.0
+	var lit: bool = not leaving and Materials.night > 0.35 and to.length() < LIGHT - 10.0 + kept_up()
 	_light.visible = lit
 	_beam.visible = lit
 	if lit:
+		_light.spot_range = LIGHT + kept_up()
 		var down := atan2(-to.y, Vector2(to.x, to.z).length())
 		_light.rotation.x = -down
 		_beam.rotation.x = -down
@@ -132,8 +145,8 @@ func hands(_helicopter: Node3D) -> Vector3:
 	var way := goal - here
 	var wrong := wrapf(atan2(-way.x, -way.z) - helicopter.global_rotation.y, -PI, PI)
 	# (Pointing the wrong way it turns first: slowly on, so that it turns tightly.)
-	pace *= clampf(1.25 - absf(wrong) / PI * 1.4, 0.15, 1.0)
-	return Vector3(clampf(wrong * 1.6, -1.0, 1.0), clampf((pace - helicopter.speed) * 0.16, -1.0, 1.0), clampf((_height_here() - here.y) * 0.2, -1.0, 1.0))
+	pace = minf(pace * clampf(1.25 - absf(wrong) / PI * 1.4, 0.15, 1.0), _held_back)
+	return Vector3(clampf(wrong * 1.6, -1.0, 1.0), clampf((pace - helicopter.speed) * 0.16, -1.0, 1.0), clampf((_height_here(way) - here.y) * 0.2, -1.0, 1.0))
 
 
 ## Someone in a car has to be flown after, not only round.
@@ -142,8 +155,14 @@ func _their_pace() -> float:
 	return absf(car.speed) if car and wanted.seen else 0.0
 
 
-## How high to be just here: over the ground, and over whatever stands in the way ahead.
-func _height_here() -> float:
+## How much higher than usual the towers keep it (m): its light has to
+## reach that much further.
+func kept_up() -> float:
+	return maxf(0.0, _roof - looking.y - HEIGHT)
+
+
+## How high to be just here: over the ground, and over whatever stands on its `way`.
+func _height_here(way: Vector3) -> float:
 	_feel -= get_physics_process_delta_time()
 	if _feel <= 0.0:
 		_feel = 0.4
@@ -151,8 +170,34 @@ func _height_here() -> float:
 		var ahead := Vector3(helicopter.velocity.x, 0.0, helicopter.velocity.z) * 3.0 + Vector3.DOWN * 8.0
 		var ray := PhysicsRayQueryParameters3D.create(from, from + ahead, 1)
 		_climb_over = 30.0 if not get_world_3d().direct_space_state.intersect_ray(ray).is_empty() else move_toward(_climb_over, 0.0, 2.0)
+		_mind_the_towers(from, way)
 	var ground: float = wanted.world.surface_at(helicopter.global_position.x, helicopter.global_position.z).y
-	return maxf(ground, wanted.last_seen.y) + HEIGHT + _climb_over
+	return maxf(maxf(ground, wanted.last_seen.y) + HEIGHT + _climb_over, _roof)
+
+
+## The highest tower it comes near on its `way`, and how slowly to come to it. It may be
+## pointing elsewhere still, and goes that way first: that counts as well. (Those of a big
+## city are solid only near you: a ray does not find them all.)
+func _mind_the_towers(from: Vector3, way: Vector3) -> void:
+	_roof = 0.0
+	_held_back = INF
+	var goes := Vector3(helicopter.velocity.x, 0.0, helicopter.velocity.z)
+	for along: Vector3 in [Vector3(way.x, 0.0, way.z), goes * 4.0]:
+		var far := minf(along.length(), LOOKS_AHEAD)
+		var metres := 0.0
+		while metres <= far:
+			var over := roof_over(wanted.world, from + along.normalized() * metres)
+			_roof = maxf(_roof, over)
+			if over > from.y + 3.0:
+				_held_back = minf(_held_back, maxf(0.0, metres - STEP) * CLIMBS / (over - from.y))
+			metres += STEP
+
+
+## How high to be so as to clear the towers near a place.
+static func roof_over(world: Node, at: Vector3) -> float:
+	if world.city == null or not world.city.has_method("roof_near"):
+		return 0.0
+	return world.city.roof_near(at, ROOFS_WITHIN) + OVER_ROOFS
 
 
 ## Off the scene and out of sight: it can go.

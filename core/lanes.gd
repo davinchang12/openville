@@ -211,6 +211,23 @@ func back(lane: int) -> int:
 	return _back[lane]
 
 
+## How wide the street a lane is of is (m), by how far apart its two lanes are.
+func street_width(lane: int) -> float:
+	var other := _back[lane]
+	if other < 0:
+		return CityPlan.USUAL_WIDTH
+	var here := point_at(lane, lengths[lane] * 0.5)
+	var over := point_at(other, along(other, here))
+	var off := Vector2(here.x - over.x, here.z - over.z).length() * 0.5
+	return CityPlan.USUAL_WIDTH + maxf(0.0, (off - STREET_OFFSET) / WIDER)
+
+
+## How much further it is from the middle of a lane to its kerb than in a street of the usual
+## width (m).
+func further_to_kerb(lane: int) -> float:
+	return (street_width(lane) - CityPlan.USUAL_WIDTH) * (0.5 - WIDER) if kinds[lane] == STREET else 0.0
+
+
 ## The lane from one junction to another, or -1.
 func between(a: int, b: int) -> int:
 	for lane in _leaving[a]:

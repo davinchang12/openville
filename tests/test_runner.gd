@@ -2692,6 +2692,7 @@ func _run() -> void:
 	for car in patrols:
 		car._deploy_cool = 0.0  # (left from the checks on patrol cars before)
 	var deployed: Node3D = null
+	var heard := {}  # (on the way: one that has got there and looks for you has its siren off)
 	var chase_time := 0
 	var chase_from := Engine.get_physics_frames()
 	# You are at the corner furthest from both patrol cars, and they come by car alone,
@@ -2709,9 +2710,11 @@ func _run() -> void:
 				on_foot.append(c)
 				c.set_process(false)
 		for car in patrols:
+			if car._siren == null or car._siren.playing:
+				heard[car] = true
 			if car._deploy_cool > 0.0:
 				deployed = car
-	check(patrols.all(func(c: Node) -> bool: return c.state == "chase") and (deployed == null or deployed._siren == null or deployed._siren.playing), "on a chase, patrol cars turn their sirens on")
+	check(patrols.all(func(c: Node) -> bool: return c.state == "chase") and (deployed == null or heard.has(deployed)), "on a chase, patrol cars turn their sirens on")
 	check(deployed != null and deployed.global_position.distance_to(player.global_position) < 20.0, "a patrol car runs you down and stops (%.1f m from you, from %.0f m away in %.1f s; stars %d, health %.0f, you at %s)" % [deployed.global_position.distance_to(player.global_position) if deployed else INF, start_gap, chase_time / 60.0, wanted.stars, GameState.health, player.global_position])
 	var out_of_car := get_tree().get_nodes_in_group("police").filter(func(c: Node) -> bool: return c.get("backup") == true and deployed != null and c.global_position.distance_to(deployed.global_position) < 6.0)
 	check(out_of_car.size() >= 2, "and two officers get out (%d)" % out_of_car.size())

@@ -10,7 +10,6 @@ extends Node3D
 ## One of each is out at a time. Whoever else is down waits for the next.
 
 const TrafficCar := preload("res://core/traffic_car.gd")
-const Lanes := preload("res://core/lanes.gd")
 const Strangers := preload("res://core/strangers.gd")
 const PersonScript := preload("res://core/person.gd")
 const MeshBatcher := preload("res://core/mesh_batcher.gd")
@@ -204,10 +203,9 @@ func _where_from(where: Vector3) -> Dictionary:
 	var eye: Vector3 = camera.global_position if camera else world.wanted.player_position()
 	var best := {}
 	var least := INF
-	for attempt in 40:
-		var lane := rng.randi() % int(lanes.kinds.size())
-		if lanes.kinds[lane] != Lanes.STREET or lanes.leads_out(lane):
-			continue
+	var near: PackedInt32Array = lanes.streets_near(eye, SETS_OUT.y)
+	for attempt in 40 if not near.is_empty() else 0:
+		var lane := near[rng.randi() % near.size()]
 		var at: Vector3 = lanes.point_at(lane, lanes.lengths[lane] * rng.randf_range(0.2, 0.7))
 		var gap := _flat(at, eye)
 		if gap < SETS_OUT.x or gap > SETS_OUT.y or world.traffic._occupied(at):
