@@ -1,5 +1,6 @@
 core/around.gd
 core/boat.gd
+core/body_motion.gd
 core/bus.gd
 core/bus_line.gd
 core/buses.gd

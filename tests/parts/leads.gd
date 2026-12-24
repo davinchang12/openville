@@ -445,6 +445,9 @@ func _driven() -> void:
 	t.quickly()
 	await _until(75.0, func() -> bool: return Places.flat(player.global_position, from) > 60.0)
 	t.quickly(false)
+	if ride.on_road:
+		var m: RefCounted = ride.on_road.mind
+		print("DBG at %s from %s who %s (%s, %s at %s) gap %s waited %.1f holds %s called %s impatient %.1f at_red %s backing %s passing %s aside %.1f there %s driver %s dist-you %s route %s" % [ride.on_road.global_position, from, m.who, m.who.get_script().resource_path if m.who and m.who.get_script() else "", m.who.get("vehicle_id") if m.who else "", m.who.global_position if m.who else Vector3.ZERO, m.gap, m.waited, m.holds, m.called_by, ride.on_road._impatient, m.at_red, m._backing, m.passing, m.aside, ride.on_road.there, ride.on_road.driver, main.route.waypoint, ride._goal])
 	t.check(Places.flat(player.global_position, from) > 60.0, "and drives to the place on your map, you beside her (%.0f m on, %s)" % [Places.flat(player.global_position, from), ride.on_road.speed if ride.on_road else -1.0])
 	t.check(leads.why_not(DITA) == "" and leads.switch(), "you can be her in the middle of it")
 	t.check(GameState.who == DITA and player.vehicle == car and not ride.on() and car.visible, "and then the wheel is yours, of the car you came in")
