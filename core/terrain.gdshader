@@ -43,7 +43,7 @@ void fragment() {
 	float close = 1.0 - smoothstep(25.0, 70.0, away);
 
 	// Grass: dry and lush patches, and close by the tufts of it.
-	vec3 grass = color * mix(vec3(0.72, 0.84, 0.7), vec3(1.4, 1.14, 0.72), smoothstep(-0.22, 0.24, wide));
+	vec3 grass = color * mix(vec3(0.76, 0.86, 0.76), vec3(1.24, 1.06, 0.9), smoothstep(-0.26, 0.28, wide));
 	grass *= 1.0 + fine * (0.2 + 0.7 * close);
 	// Sand: ripples the wind made, which bend with the wide marks, and prints of feet.
 	float ripple = sin((at.x * 0.8 + at.y * 1.7) * 5.2 + wide * 26.0) * 0.5 + 0.5;
