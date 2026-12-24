@@ -69,8 +69,9 @@ func _empty_the_town() -> void:
 		main.systems[filler].set_process(false)
 	for car in t.get_tree().get_nodes_in_group("on_wheels"):
 		car.free()
-	for person in _people():
+	for person in _people() + main.quality._indoors:  # (on a phone's step some are kept in, and would come out later)
 		person.free()
+	main.quality._indoors.clear()
 	for car in t.get_tree().get_nodes_in_group("vehicle"):
 		car.free()
 
@@ -423,8 +424,16 @@ func _by_the_picture() -> void:
 	var waited := []
 	var stood := []
 	var bumped := 0.0
-	for spares: bool in [false, true]:
-		Screen.sparing = spares
+	var before := t.get_viewport().get_camera_3d()
+	var eye := Camera3D.new()
+	t.add_child(eye)
+	eye.make_current()
+	var line: PackedVector3Array = main.traffic.lanes.lines[_lane()]
+	var way := (line[1] - line[0]).normalized()
+	for how: String in ["every step", "in view", "behind you"]:
+		Screen.sparing = how != "every step"
+		var stands := line[0] + way * (70.0 if how == "behind you" else -20.0) + Vector3.UP * 12.0
+		eye.look_at_from_position(stands, stands + way * 30.0 + Vector3.DOWN * 5.0)
 		var standing := _parked("base.hatchback", 24.0)
 		await t.frames(40)
 		var spot := standing.global_position
@@ -449,9 +458,13 @@ func _by_the_picture() -> void:
 	Screen.sparing = false
 	Engine.max_fps = 0
 	picture.queue_free()
+	before.make_current()
+	eye.queue_free()
 	player.global_position = Vector3(26, 0.3, 26)
 	t.check(waited[0] == 0 and waited[1] > 10 and stood[1] == 0 and absf(took[1] - took[0]) < took[0] * 0.1 and bumped < 0.02,
 			"a car that only drives for the picture gets there as one that takes every step (%s s; %s pictures waited for, in %s it stood still, %.2f m)" % [took, waited, stood, bumped])
+	t.check(stood[2] > 10 and absf(took[2] - took[0]) < took[0] * 0.1,
+			"and so does one behind you, that drives for every second picture (%.1f s; it stood still in %d)" % [took[2], stood[2]])
 
 
 ## You sit in a car in the lane, and one behind another comes up to you from where they only
@@ -468,7 +481,10 @@ func _comes_close() -> void:
 	var cars: Array[Node3D] = [_driver("base.hatchback", 10.0, 13.0), _driver("base.hatchback", 1.0, 13.0)]
 	var seen: Array[Vector2i] = [Vector2i.ZERO, Vector2i.ZERO]  # pictures it was far off in, and near
 	await picture.made  # (from one picture on: a step that is half over would count for none)
-	var was := cars.map(func(car: Node3D) -> Array: return [car.global_position, car.speed])
+	# (Where each was in the picture it last moved in, how fast it went, and when that was: far
+	# off behind you one moves in every second picture. How long it had waited the first time
+	# nobody knows.)
+	var was := cars.map(func(car: Node3D) -> Array: return [car.global_position, car.speed, 0])
 	var jumped := 0.0  # m further in a picture than its speed takes it
 	var least := INF
 	var shown := Engine.get_physics_frames()
@@ -479,8 +495,9 @@ func _comes_close() -> void:
 		for k in cars.size():
 			var car := cars[k]
 			var went: float = car.global_position.distance_to(was[k][0])
-			jumped = maxf(jumped, went - maxf(car.speed, was[k][1]) * (step - shown) / 60.0)
-			was[k] = [car.global_position, car.speed]
+			if went > 0.001 or not car._waits:
+				jumped = maxf(jumped, went - maxf(car.speed, was[k][1]) * (step - was[k][2]) / 60.0)
+				was[k] = [car.global_position, car.speed, step]
 			seen[k] += Vector2i(1, 0) if car._waits else Vector2i(0, 1)
 		var gaps := [_along(mine) - _along(cars[0]) - (mine.hull.size.z + cars[0].hull.size.z) * 0.5, _along(cars[0]) - _along(cars[1]) - cars[0].hull.size.z]
 		least = minf(least, gaps.min())

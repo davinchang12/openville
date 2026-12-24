@@ -16,6 +16,8 @@ const YARD := Color("6a8069")
 const PARK := Color("4f7a57")
 const PATH := Color("6d9170")
 const PIER := Color("b59a72")
+const RAIL := Color("3b3440")
+const SLEEPER := Color("e8e2d4")
 const SAND := Color("b9aa84")
 
 ## How a vertex is drawn, kept in its colour's alpha (see the shader).
@@ -86,6 +88,8 @@ void fragment() { COLOR.a *= cut(at); }
 ## What stands on the land is drawn by squares this wide (m): a window on a street shows one
 ## to four of them, not the houses of the whole island.
 const SQUARE := 400.0
+## Points of the railway to a light dash on it, and to a dark one.
+const DASH := 4
 
 static var _shaders: Dictionary = {}
 
@@ -209,8 +213,9 @@ static func land_picture(gen: RefCounted, resolution: int) -> Image:
 ## Everything drawn on the land: the roads and the asphalt of the city, then what stands on
 ## them, a mesh for each SQUARE there is something in.
 ## roads: [{line}] between towns. blocks, parks: Rect2 in the city, whose streets are
-## what is left of `city`; or `lots` (core/city_lots.gd) of a city too big for that. houses: [{corners}] out of town. pier: its two ends, or none.
-static func drawing(roads: Array[Dictionary], city: Rect2, blocks: Array[Rect2], parks: Array, houses: Array[Dictionary], pier: PackedVector2Array, lots: RefCounted = null) -> Array[ArrayMesh]:
+## what is left of `city`; or `lots` (core/city_lots.gd) of a city too big for that. rails: the railway, a dark line
+## with light dashes on it. houses: [{corners}] out of town. pier: its two ends, or none.
+static func drawing(roads: Array[Dictionary], city: Rect2, blocks: Array[Rect2], parks: Array, houses: Array[Dictionary], pier: PackedVector2Array, lots: RefCounted = null, rails := PackedVector2Array()) -> Array[ArrayMesh]:
 	var ground := Pen.new()
 	var pen := ground
 	if pier.size() > 1:
@@ -225,6 +230,10 @@ static func drawing(roads: Array[Dictionary], city: Rect2, blocks: Array[Rect2],
 		pen.box(city, 6.0, ROAD)
 	for one in roads:
 		pen.stroke(one["line"], Stroke.ROAD, ROAD)
+	if rails.size() > 1:
+		pen.stroke(rails, Stroke.PIER_EDGE, RAIL)
+		for k in range(0, rails.size() - 2, DASH * 2):
+			pen.stroke(rails.slice(k, k + DASH + 1), Stroke.PIER, SLEEPER, false)
 	var squares := {}
 	if lots:
 		for b: Dictionary in lots.by_number:
@@ -364,7 +373,7 @@ class Pen:
 		_outward.append(outward)
 		_colors.append(Color(color, stroke / 10.0))
 
-	func stroke(line: PackedVector2Array, how: Stroke, color: Color) -> void:
+	func stroke(line: PackedVector2Array, how: Stroke, color: Color, round_ends := true) -> void:
 		var first := _points.size()
 		var last := line.size() - 1
 		for k in line.size():
@@ -374,6 +383,8 @@ class Pen:
 			if k > 0:
 				var i := first + k * 2
 				_indices.append_array(PackedInt32Array([i - 2, i - 1, i, i - 1, i + 1, i]))
+		if not round_ends:
+			return
 		# Round ends: discs the shader opens.
 		for end in [line[0], line[last]]:
 			var middle := _points.size()

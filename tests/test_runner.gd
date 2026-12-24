@@ -60,7 +60,7 @@ static func small_bayport(small := true) -> void:
 	region["city"] = then["city"]
 	region["world"] = _whole["world"].duplicate(true)
 	region["world"]["settlements"].erase("people")
-	for what: String in ["harbour", "sea_sites"]:  # (it has no marina, and its pier is the one these checks know)
+	for what: String in ["harbour", "sea_sites", "railway", "buses"]:  # (it has no marina, and its pier is the one these checks know)
 		region["world"].erase(what)
 	Content.regions["bayport"] = region
 
@@ -79,9 +79,9 @@ func frames(count: int) -> void:
 
 
 ## What the street does by itself (core/systems.gd): people who stop for things, look on,
-## get into trouble. Checks that want a street where only what they do happens switch it off,
+## get into trouble, and the other one you can be going about their day. Checks that want a street where only what they do happens switch it off,
 ## and the animals (core/wildlife.gd) with it.
-const STREET_LIFE := ["scenarios", "reactions", "emergency", "events", "gangs", "sea_traffic"]
+const STREET_LIFE := ["scenarios", "reactions", "emergency", "events", "gangs", "sea_traffic", "leads"]
 
 func hush(world: Node, quiet := true) -> void:
 	for system: String in STREET_LIFE + ["wildlife"]:
@@ -3267,6 +3267,11 @@ func _run() -> void:
 	var wettest := 0.0
 	for i in 480:
 		await get_tree().physics_frame
+		if not is_instance_valid(officer):
+			# (Seen twice on CI, in 50 runs or so, and never understood: so say how things stand.)
+			var police_boat: Node3D = _main.systems["response"].boat
+			check(false, "the officer who chases you to the water's edge stays there (gone after %d steps; %d stars, seen %s, $%d of $%d, health %.0f, energy %.0f, swimming %s, you at %s, the police boat %s)" % [i, wanted.stars, wanted.seen, GameState.money, swim_money, GameState.health, GameState.energy, player.swimming, player.global_position, "%.0f m off" % police_boat.global_position.distance_to(player.global_position) if is_instance_valid(police_boat) else "not out"])
+			officer = _main.spawn_cop_at(edge_shore)
 		wettest = maxf(wettest, the_sea.over_ground(officer.global_position.x, officer.global_position.z))
 	var short_of_you := _flat_distance(officer.global_position, player.global_position)
 	check(player.swimming and wanted.stars == 1 and wanted.seen and wettest <= officer.WADE_DEPTH + 0.05 and _flat_distance(officer.global_position, edge_shore) < 4.0, "an officer chases you to the water's edge and stops there (in %.2f m of water at most, %.1f m short of you)" % [wettest, short_of_you])
@@ -4183,17 +4188,13 @@ func _run() -> void:
 	jobs.accept(0)
 	check(not jobs.active.is_empty() and jobs.parcel_node() != null and jobs.dropoff_node() != null, "accepting a job puts a parcel and a drop-off in the city")
 	var job_parcel: Node3D = jobs.parcel_node()
-	player.global_position = job_parcel.global_position + Vector3(-1.0, 0, 0)
-	player.update_focus()
-	player.focus.interact(player)
+	_pick_up(job_parcel)
 	check(GameState.carrying_job, "the player picks up the job parcel")
 	player.drop_carried()
 	await frames(2)
 	check(not jobs.active.is_empty() and jobs.parcel_node() != null, "putting the job parcel down keeps the job going")
-	player.global_position = jobs.parcel_node().global_position + Vector3(-0.8, 0, 0)
-	player.update_focus()
-	player.focus.interact(player)
-	check(GameState.carrying_job, "and picking it up again still counts")
+	var used := _pick_up(jobs.parcel_node())
+	check(GameState.carrying_job, "and picking it up again still counts (%s)" % used)
 	money_before = GameState.money
 	var region_drop := _first_item("base.delivery_point")
 	player.global_position = region_drop.global_position + Vector3(-1.0, 0, 0)
@@ -4206,9 +4207,7 @@ func _run() -> void:
 	# The out-of-town run, start to finish.
 	jobs.accept(3)
 	var far_job: Dictionary = jobs.active
-	player.global_position = jobs.parcel_node().global_position + Vector3(-1.0, 0, 0)
-	player.update_focus()
-	player.focus.interact(player)
+	_pick_up(jobs.parcel_node())
 	money_before = GameState.money
 	var far_drop: Vector3 = jobs.dropoff_node().global_position
 	_main.terrain.build_near_now(far_drop)
@@ -6453,9 +6452,7 @@ func _run() -> void:
 	jobs.refresh_offers()
 	jobs.accept(0)
 	var saved_job: Dictionary = jobs.active.duplicate()
-	player.global_position = jobs.parcel_node().global_position + Vector3(-1.0, 0, 0)
-	player.update_focus()
-	player.focus.interact(player)
+	_pick_up(jobs.parcel_node())
 	check(_main.save_game(), "game saved mid-job, parcel in hand")
 	jobs.cancel()
 	check(_main.load_game(), "game loaded")
@@ -6691,6 +6688,18 @@ func _finish() -> void:
 	else:
 		printerr("%d TEST(S) FAILED" % _failures)
 	get_tree().quit(1 if _failures > 0 else 0)
+
+
+## You use what lies there, standing over it: from a step away something else may be nearer
+## (a scooter somebody left beside the parcel). The name of what was used.
+func _pick_up(what: Node3D) -> String:
+	var player: CharacterBody3D = _main.player
+	player.global_position = what.global_position + Vector3(-0.1, 0, 0)
+	player.update_focus()
+	var name_ := String(player.focus.name) if player.focus else "nothing"
+	if player.focus:
+		player.focus.interact(player)
+	return name_
 
 
 func _first_item(item_id: String, spawned_only := false) -> Node3D:

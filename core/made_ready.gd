@@ -41,6 +41,9 @@ func setup(world: Node) -> void:
 			var path := String(Content.vehicles[id].get(what, ""))
 			if path != "" and not _sounds.has([path, true]):
 				_sounds.append([path, true])
+	if world.region.get("world", {}).has("railway"):
+		for car: Dictionary in Content.kinds("trains").values():
+			_models.append(car["model"])
 	var animals := Content.kinds("animals").values()
 	var of_the_street := animals.filter(func(def: Dictionary) -> bool: return def["lives"].any(func(life: Dictionary) -> bool: return life["where"] == "street"))
 	AnimalBody.order(of_the_street + animals)

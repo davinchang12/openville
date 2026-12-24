@@ -208,7 +208,8 @@ func point() -> Vector2:
 
 func step(delta: float) -> void:
 	_time += delta
-	film(Vector3(0.16, 1.74, -0.75), Vector3(0.0, HIGH - 0.02, WALL), 24.0 if yours else 30.0)
+	# (The board in the upper part of the picture: what is said stands under it.)
+	film(Vector3(0.16, 1.74, -0.75), Vector3(0.0, HIGH - 0.075, WALL), 29.0 if yours else 30.0)
 	if _flying >= 0.0:
 		_fly(delta)
 		return

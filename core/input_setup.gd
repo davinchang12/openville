@@ -36,6 +36,7 @@ const BINDINGS := {
 	"crouch": [KEY_C, KEY_CTRL],
 	"cover": [KEY_Z],
 	"ability": [KEY_T],
+	"switch": [KEY_N],  # (on a pad: "ability" held)
 	"look_behind": [KEY_B],
 	"view": [KEY_V],
 	"radio": [KEY_R],
@@ -108,7 +109,7 @@ const WHEN := {
 	"attack": ANYWHERE, "aim": ANYWHERE, "reload": [ARMED, SHOOTS], "next_weapon": [HANDS, LADEN, ARMED, SHOOTS],
 	"rise": [AIR], "sink": [AIR],
 	"handbrake": [WHEEL, SHOOTS], "radio": [WHEEL], "look_behind": ANYWHERE, "view": ANYWHERE,
-	"ability": ANYWHERE, "phone": ANYWHERE, "show_status": ANYWHERE, "save_game": ANYWHERE, "load_game": ANYWHERE,
+	"ability": ANYWHERE, "switch": ANYWHERE, "phone": ANYWHERE, "show_status": ANYWHERE, "save_game": ANYWHERE, "load_game": ANYWHERE,
 }
 
 

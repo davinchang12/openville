@@ -178,6 +178,12 @@ func _asked() -> Vector3:
 	return Vector3(0.0 if landed else 0.35, 0.0 if landed else -0.3, -1.0)  # (nobody: round and down it goes)
 
 
+## (Standing where it came to rest.)
+func _left_alone() -> bool:
+	return driver == null and pilot == null and landed and not (wrecked or sunk) and _still() and velocity == Vector3.ZERO \
+			and global_transform == _resting_at and attitude.y.y > 0.9999
+
+
 func _step(delta: float) -> void:
 	if _rescue_if_fallen():
 		return

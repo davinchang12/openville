@@ -113,7 +113,8 @@ func _sort(index: int) -> void:
 
 
 ## The inside of a part with windows in it, as its simpler stand-in has it: what is not
-## window, dark, a little further in and turned to look inward.
+## window, dark (or in the part's "lining", and lit at night), a little further in and turned
+## to look inward.
 func _line() -> void:
 	if _glass.is_empty():
 		return
@@ -126,6 +127,7 @@ func _line() -> void:
 
 func _add_lining(index: int) -> void:
 	_simple[index] = _faces
+	var looks := [_parts[index]["lining"], "cabin", ""] if _parts[index].has("lining") else ["dark", "cloth", ""]
 	for face in ModelFaces.place(_parts[index], _faces, 0.01):
 		if face[2][1] == "glass" or face[2][1] == "light":
 			continue
@@ -134,7 +136,7 @@ func _add_lining(index: int) -> void:
 		for i in range(face[0].size() - 1, -1, -1):
 			points.append(face[0][i] - face[1][i] * LINING)
 			normals.append(-face[1][i])
-		_sort_face([points, normals, ["dark", "cloth", ""]])
+		_sort_face([points, normals, looks])
 
 
 func _measure() -> void:
@@ -207,7 +209,10 @@ func _draw_far() -> void:
 func _add_far(index: int) -> void:
 	var part: Dictionary = _parts[index]
 	if part.get("type", "box") != "wheel":
-		_far.append_array(ModelFaces.place(part, _faces, out["bounds"].size.z))
+		for face in ModelFaces.place(part, _faces, out["bounds"].size.z):
+			if part.has("lining") and face[2][1] == "glass":
+				face = [face[0], face[1], [face[2][0], "lit_glass", ""]]
+			_far.append(face)
 		return
 	for center in _wheel_centers(part):
 		# (A body seen from afar has no arches cut in it: the wheels are just outside it.)

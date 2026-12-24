@@ -12,6 +12,7 @@ const LETTERS := {
 	"D": [[[-0.65, -1], [-0.65, 1], [0.1, 1], [0.7, 0.45], [0.7, -0.45], [0.1, -1], [-0.65, -1]]],
 	"G": [[[0.7, -0.6], [0.2, -1], [-0.4, -0.85], [-0.75, 0], [-0.4, 0.85], [0.2, 1], [0.7, 0.6], [0.7, 0.1], [0.15, 0.1]]],
 	"I": [[[0, -1], [0, 1]]],
+	"J": [[[0.5, -1], [0.5, 0.5], [0.15, 0.95], [-0.35, 0.9], [-0.6, 0.4]]],
 	"K": [[[-0.6, -1], [-0.6, 1]], [[0.65, -1], [-0.55, 0.15]], [[-0.2, -0.15], [0.7, 1]]],
 	"M": [[[-0.8, 1], [-0.8, -1], [0, 0.3], [0.8, -1], [0.8, 1]]],
 	"P": [[[-0.55, 1], [-0.55, -1], [0.2, -1], [0.65, -0.5], [0.2, 0.1], [-0.55, 0.1]]],
@@ -149,6 +150,19 @@ static func _draw(pen: Pen, sign_name: StringName) -> void:
 			pen.line([Vector2(-5.2, 1.2), Vector2(-4.0, 3.9), Vector2(0, 5.4), Vector2(4.0, 3.9), Vector2(5.2, 1.2)], 1.9, white)
 			pen.disc(Vector2(0, -4.6), 1.9, white)
 			pen.disc(Vector2(0, -4.6), 0.8, Color("2f7fb8"))
+		&"train":
+			_tile(pen, Color("8a3f5c"))
+			pen.box(Rect2(-4.4, -5.8, 8.8, 9.2), 2.4, white)
+			pen.box(Rect2(-3.1, -4.2, 6.2, 3.4), 0.9, Color("8a3f5c"))
+			for side: float in [-2.4, 2.4]:
+				pen.disc(Vector2(side, 1.4), 0.9, Color("8a3f5c"))
+				pen.line([Vector2(side * 0.9, 3.4), Vector2(side * 1.7, 6.0)], 1.3, white)
+		&"bus":
+			_disc(pen, Color("1c7f7a"))
+			pen.box(Rect2(-4.6, -4.4, 9.2, 7.6), 1.6, white)
+			pen.box(Rect2(-3.5, -3.2, 7.0, 2.8), 0.6, Color("1c7f7a"))
+			for side: float in [-2.6, 2.6]:
+				pen.disc(Vector2(side, 3.7), 1.2, white)
 		&"parcel":
 			_disc(pen, Color("b98652"))
 			_parcel(pen, white, Color("b98652"))

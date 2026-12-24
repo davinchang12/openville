@@ -1,0 +1,78 @@
+{
+	"id": "bayport.short_pay",
+	"title": {"en": "Short Pay", "id": "Gaji Kurang"},
+	"lead": "bayport.dita",
+	"giver": "bayport.bram",
+	"arc": "dita",
+	"order": 61,
+	"pay": 240,
+	"call": {
+		"en": "Eleven Fridays, Dita. Halden's man has our wages in an envelope and he's ordering lunch with it.",
+		"id": "Sebelas Jumat, Dit. Orangnya Halden pegang gaji kita di amplop, dan sekarang dipakai buat makan siang."
+	},
+	"cast": {
+		"bram": {"who": "bayport.bram", "at": {"pier": "end", "offset": [1.4, 0, 1.5], "turn": 160}},
+		"one": {
+			"who": "bayport.guard_two",
+			"at": {"shop": "SUSHI", "offset": [-1.4, 0, 0.5], "turn": -50},
+			"side": "foe",
+			"health": 80,
+			"gives_up_at": 25
+		},
+		"two": {
+			"who": "bayport.guard_three",
+			"at": {"shop": "SUSHI", "offset": [1.7, 0, 0.6], "turn": 40},
+			"side": "foe",
+			"health": 90
+		}
+	},
+	"steps": [
+		{
+			"do": "talk",
+			"checkpoint": true,
+			"lines": [
+				{"bram": {"en": "He says the money's delayed. He said it with rice in his mouth.", "id": "Katanya uangnya tertunda. Ngomongnya sambil mulut penuh nasi."}},
+				{"you": {"en": "Where?", "id": "Di mana?"}},
+				{"bram": {"en": "The sushi place. There are two of them. I'd come, but I've a bad knee.", "id": "Di tempat sushi. Mereka berdua. Aku mau ikut, tapi lututku sakit."}},
+				{"you": {"en": "You've two bad knees. Sit down.", "id": "Lututmu sakit dua-duanya. Duduk."}}
+			]
+		},
+		{
+			"do": "knock_out",
+			"who": ["one", "two"],
+			"checkpoint": true,
+			"task": {"en": "Ask the two outside the sushi place for the crew's wages.", "id": "Minta gaji kru ke dua orang di depan tempat sushi."}
+		},
+		{
+			"do": "take",
+			"thing": "wages",
+			"model": {
+				"parts": [
+					{"type": "rounded", "size": [0.28, 0.07, 0.2], "radius": 0.02, "offset": [0, 0.9, 0], "color": "cardboard", "material": "cloth"},
+					{"type": "cylinder", "size": [0.44, 0.86, 0.44], "offset": [0, 0.43, 0], "color": "wall_grey", "material": "metal"}
+				]
+			},
+			"at": {"shop": "SUSHI", "offset": [0.3, 0, 0.6]},
+			"task": {"en": "Take the envelope.", "id": "Ambil amplopnya."},
+			"say": [
+				{"one": {"en": "That's Halden's money.", "id": "Itu uang Halden."}},
+				{"you": {"en": "It's Friday's.", "id": "Ini uang hari Jumat."}}
+			]
+		},
+		{"do": "lose_police", "task": {"en": "Lose the police.", "id": "Lepas dari polisi."}},
+		{
+			"do": "talk",
+			"who": "bram",
+			"checkpoint": true,
+			"task": {"en": "Bring Bram the envelope.", "id": "Bawa amplopnya ke Bram."},
+			"lines": [
+				{"bram": {"en": "It's all here. There's extra.", "id": "Lengkap. Malah lebih."}},
+				{"you": {"en": "Late fee.", "id": "Denda telat."}},
+				{"bram": {"en": "Your grandfather was here. He asked what you were doing. Then he asked if you'd won.", "id": "Tadi kakekmu ke sini. Dia nanya kamu lagi apa. Habis itu dia nanya kamu menang nggak."}}
+			]
+		}
+	],
+	"extras": [{"kind": "under", "seconds": 420}, {"kind": "unhurt"}, {"kind": "unseen"}],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

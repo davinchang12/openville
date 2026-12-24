@@ -39,6 +39,8 @@ jobs:
       HIGH: --rendering-method forward_plus --rendering-driver vulkan
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Software renderers and a screen that is not there
         run: |
           sudo apt-get update -q
@@ -70,6 +72,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - env:
           GH_TOKEN: ${{ github.token }}
         run: sh tools/fetch_look.sh --run ${{ github.run_id }} looks | tee -a "$GITHUB_STEP_SUMMARY"

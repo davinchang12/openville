@@ -42,7 +42,7 @@ Thanks for helping build the city! Most contributions are **content**: plain JSO
 | part `rot` | Rotation in degrees `[x, y, z]` |
 | part `mirror` | `true` draws the part a second time on the other side (`x` turned round): one door mirror makes two |
 | part `color` | A name from `content/palette.json` (no hex codes, which keeps the world consistent) |
-| part `material` | What the surface is made of: `paint`, `lacquer`, `concrete`, `asphalt`, `glass`, `window` (glows at night), `light` (lamps), `metal`, `plastic`, `wood`, `foliage`, `cloth`, `skin`, `rubber`, `dark`, `sign`, `carpaint` (a vehicle's bodywork). Optional: guessed from the color name |
+| part `material` | What the surface is made of: `paint`, `lacquer`, `concrete`, `asphalt`, `glass`, `window` (glows at night), `light` (lamps), `metal`, `plastic`, `wood`, `foliage`, `cloth`, `skin`, `rubber`, `dark`, `sign`, `cabin` (the inside of a vehicle that is lit after dark), `carpaint` (a vehicle's bodywork). Optional: guessed from the color name |
 | `tags` | Behaviours, see below |
 | `solid` | `true` if people and cars should bump into it |
 | `economy.price` | Price in dollars |
@@ -84,6 +84,7 @@ A car is a skin over cross-sections, with its windows and lamps painted on. Copy
 | `corner` | how round each cross-section is: 0.05 a rectangle, 1 an ellipse, 0.3 to 0.45 a car |
 | `points` | how many points go round it (16; 8 to 12 for something small) |
 | `arches` | wheel arches, `[z, y, radius]`: an opening in the lower edge round that point, dark inside |
+| `lining` | the color of the inside, seen through its windows (default `dark`); with one it is lit after dark |
 | `open` | `true` leaves out the underside, for a skin whose bottom nobody sees |
 | `well` | an open boat: hollows the hull out `from` one z `to` another, down to `floor` (y) and `wall` (m) in from its skin, with a `color` and `material` inside and a `"rim": [wide, high, color, material]` round it. The sections go up to the gunwale all along |
 | `marks` | up to 20 flat shapes (40 on a vehicle) painted on the skin, each cut into it, so they cost no draw call and never flicker |
@@ -100,7 +101,7 @@ A **mark** has a `color`, a `material`, and:
 
 **`wheel`** is a tyre and its rim: `size` is `[width, diameter, diameter]`, `color` the rim's, `spokes` how many (0: a plain steel wheel). Give the one on the left and `mirror` it. Each wheel follows the ground under it, rolls, and steers if it is in front of the middle. A vehicle on land needs at least one.
 
-Give the bodywork the material `carpaint`. A model with `carpaint` in it is drawn as one mesh whatever its colors, so everything else on it has to be `plastic`, `metal`, `glass`, `rubber`, `dark`, `cloth`, `wood`, `paint` or `light`. `paints`, a list of palette colors next to `model`, is what the bodywork comes in: which car has which goes by the car, not by the dice. Witnesses and the police radio name a car by it, so every color in `paints` needs a word of its own in `content/ui/strings.json`, as `color_<name>`.
+Give the bodywork the material `carpaint`. A model with `carpaint` in it is drawn as one mesh whatever its colors, so everything else on it has to be `plastic`, `metal`, `glass`, `rubber`, `dark`, `cloth`, `wood`, `paint`, `cabin` or `light`. `paints`, a list of palette colors next to `model`, is what the bodywork comes in: which car has which goes by the car, not by the dice. Witnesses and the police radio name a car by it, so every color in `paints` needs a word of its own in `content/ui/strings.json`, as `color_<name>`.
 
 `model.box` (`[[x, y, z], [x, y, z]]`, lowest corner and highest) is what the vehicle collides with. Without it that is the box round all of its parts, mirrors too. Keep the body at least 25 cm off the ground, where the collision box starts.
 
@@ -256,6 +257,10 @@ A bigger city has a `city.plan` in place of `blocks_x` and `blocks_z`. It is bui
 `world.harbour` says where the boats one may take lie: `berths`, each with a `vehicle` and either a marina's `block` with a `pontoon` (and `side`, 1 or -1), a quay's `block` with `along` (0 to 1), or `pier` (meters back from its end). `fuel` is a pontoon with a pump, `lab` the berth of the submarine, `dive_shop` where on the pier it stands.
 
 `world.sea_sites` is what lies on the sea floor: a `site`, `at` (`[x, z]`) and a `yaw` in degrees. A site is a file in `content/base/sites/` (or the region's own `sites/`): a `model` like a vehicle's, `sinks` (meters of it in the sand), `solid` (boxes `[middle, size, turn]` one cannot swim through) and `relics` (`[item, x, y, z]`). A relic is an item with the tag `relic`: its `economy.price` is what the dive shop pays.
+
+`world.railway` (optional) is a railway: `way`, the places it goes by (`[x, z]`; smoothed into wide curves by `smooth`, no steeper than `grade`), `over` (roads it passes above; it crosses the others on the level), and `stations`, each with a `name`, `at` on the line and the `town` it is for (`""`: the city, which gets the hall with the arched roof). `speed`, `gain` and `stands` (m/s, m/s², s) are how the trains drive, `every` how many hours lie between two of them, `people` twelve numbers, one for each two hours, of how many wait. `fare` is a ticket, `fine` what being caught without one costs. The cars are in `content/base/trains/`: a model like a vehicle's, with its `doors` along it.
+
+`world.buses` (optional) has a `fare`, `people` as above, and `lines`: a `name`, a `color`, `speed`, `gain`, `stands` and `every` as for the trains, and `stops` in the order they come, each `at` a place beside the road: the lane nearest to it is the one the bus stops on, so the side of the road says which way it goes. After the last it drives to the first again.
 
 In towns, `world.settlements.people` says the same as a district's `people`, for a `town` and a `village`.
 

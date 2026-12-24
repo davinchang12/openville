@@ -10,8 +10,13 @@ extends RefCounted
 ## in the traffic: nobody drives into it, and nobody waits behind it for ever.
 
 const ON_WHEELS := &"on_wheels"
+## What bars the way for a while, as a level crossing does that is shut (core/level_crossing.gd):
+## there one waits as at a red light, however long it takes.
+const BARRED := &"barred"
 ## Seconds between two looks at the road. In between, the gap is reckoned on.
 const LOOK_EVERY := 0.05
+## ...and for one that only drives for the picture (TrafficCar._waits).
+const LOOK_EVERY_AFAR := 0.1
 ## How far ahead someone looks: this, and this many seconds of their speed (m, s).
 const LOOK_LEAST := 7.0
 const LOOK_SECONDS := 1.25
@@ -113,7 +118,7 @@ func _init(car: Node3D) -> void:
 # --- Who is ahead -------------------------------------------------------------------------
 
 func look() -> void:
-	_look_in = LOOK_EVERY
+	_look_in = LOOK_EVERY_AFAR if _car._waits else LOOK_EVERY
 	_face_ahead()
 	gap = INF
 	pace = 0.0
@@ -125,8 +130,12 @@ func look() -> void:
 		for other: Node3D in Nearby.along(group, _at, end, FOR_PEOPLE):
 			if other != _car and other != passing:
 				_mind(other, gap_to(other))
+	for bar: Node3D in tree.get_nodes_in_group(BARRED):
+		var free := gap_to(bar)
+		if free > -0.6:  # (past it already: on, and off the track)
+			_mind(bar, free)
 	var player := tree.get_first_node_in_group("player") as Node3D
-	if player and player.vehicle == null:
+	if player and player.vehicle == null and player != _car.carries:
 		_mind(player, gap_to_person(player))
 	for person: Node3D in Nearby.along(&"npc", _at, end, FOR_PEOPLE):
 		# (People on the road: crossing in the streets, where the sidewalk is a step up, and
@@ -275,9 +284,12 @@ func _wait(out: float, delta: float) -> void:
 		if _car.speed > 1.0:
 			waited = 0.0
 		return
+	var first := _first_in_line()
+	if first and first.is_in_group(BARRED):
+		waited = 0.0
+		return
 	waited += delta * (3.0 if _car._chasing() or _car.hurry else 1.0)
 	_honk_in -= delta
-	var first := _first_in_line()
 	if waited > WAITS_ON_FOOT and not who.has_method("moving") and not (rage > 0.0 and _is_you(who)):
 		_car._impatient = 2.0
 		waited = WAITS_TRAFFIC

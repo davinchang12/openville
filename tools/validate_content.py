@@ -11,6 +11,8 @@ from pathlib import Path
 
 import validate_games
 import validate_animals
+import validate_transit
+import validate_leads
 import validate_people
 from validate_story import Story, check_strings
 
@@ -18,9 +20,9 @@ ROOT = Path(__file__).resolve().parent.parent / "content"
 
 KNOWN_TAGS = {"pickable", "edible", "vendor", "deliverable", "dropoff", "wearable", "sleep", "wardrobe", "cash", "board", "relic"}
 PART_TYPES = {"box", "rounded", "loft", "wheel", "cylinder", "cone", "sphere", "capsule", "prism"}
-MATERIALS = {"paint", "lacquer", "concrete", "asphalt", "glass", "window", "light", "metal", "plastic", "wood", "foliage", "cloth", "skin", "rubber", "dark", "sign", "carpaint"}
+MATERIALS = {"paint", "lacquer", "concrete", "asphalt", "glass", "window", "light", "metal", "plastic", "wood", "foliage", "cloth", "skin", "rubber", "dark", "sign", "carpaint", "cabin"}
 # What a part of a vehicle can be made of: the finishes in core/car_paint.gd, and lamps.
-CARPAINT_FINISHES = {"carpaint", "plastic", "metal", "glass", "rubber", "dark", "cloth", "wood", "paint", "light"}
+CARPAINT_FINISHES = {"carpaint", "plastic", "metal", "glass", "rubber", "dark", "cloth", "wood", "paint", "light", "cabin"}
 MARK_SIDES = {"front", "back", "top", "side", "left", "right"}
 MARK_ROLES = {"head_lamp", "tail_lamp", "driver_window", "front_bumper", "rear_bumper", "door", "hood"}
 ALLOWED_LICENSES = {"CC-BY-4.0", "CC0-1.0"}
@@ -123,6 +125,8 @@ def check_loft(path: Path, part: dict, where: str, palette: set, max_size: float
         err(path, f"{where}.points must be an even number from 8 to 24")
     if not isinstance(part.get("open", False), bool):
         err(path, f"{where}.open must be true or false")
+    if part.get("lining", "dark") not in palette:
+        err(path, f"{where}.lining: no color '{part['lining']}' in the palette")
     if "well" in part:
         check_well(path, part["well"], sections, f"{where}.well", palette)
     if not is_points(part.get("arches", []), 3) or any(a[2] <= 0 for a in part.get("arches", [])):
@@ -1054,6 +1058,7 @@ def main() -> int:
                 err(path, "world.island_radius must be between 200 m and half the world size")
             check_yards(path, world, vehicles, palette)
             check_harbour(path, world, vehicles)
+            validate_transit.check_region(path, region, err)
         for key in ("car", "van", "heavy", "helicopter", "boat"):
             if key in region.get("police", {}) and region["police"][key] not in vehicles:
                 err(path, f"police.{key} is not a vehicle")
@@ -1092,13 +1097,18 @@ def main() -> int:
             check_vec3(path, spawn.get("pos"), f"spawns.vehicles[{i}].pos")
 
     story = Story(ROOT, load, err, check_model, palette, items, vehicles, weapons)
+    leads = 0
     for region_dir in region_dirs:
         story.region(region_dir, load(region_dir / "region.json") or {})
+        leads += validate_leads.check(ROOT, region_dir, load, err, vehicles, palette, weapons, story)
     check_strings(ROOT, load, err)
 
     people = validate_people.check(ROOT, load, err, vehicles, palette)
     games = validate_games.check(ROOT, load, err, vehicles, palette, weapons, check_model)
     people["animals"] = validate_animals.check(ROOT, load, err)
+    people["train cars"] = validate_transit.check_trains(ROOT, load, err, check_model, palette)
+
+    people["leads"] = leads
 
     if errors:
         print(f"Found {len(errors)} problem(s):")

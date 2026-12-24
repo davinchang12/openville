@@ -1,6 +1,6 @@
 {
 	"id": "bayport.good_citizen",
-	"title": {"en": "Good Citizen", "id": "Warga Teladan"},
+	"title": {"en": "Model Citizen", "id": "Warga Teladan"},
 	"giver": "bayport.mara",
 	"arc": "main",
 	"order": 7,

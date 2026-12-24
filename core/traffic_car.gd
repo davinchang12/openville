@@ -121,6 +121,13 @@ var _pursuit: RefCounted
 var _ran_reds_before := false
 ## What to do with someone who goes for its door, when it is a taxi that stopped for them.
 var takes_aboard := Callable()
+## A way of its own, round and round, instead of whatever lane comes next (core/buses.gd):
+## its lanes, the points that turn into each of them, and which it is planning on.
+var rounds := PackedInt32Array()
+var round_turns: Array[PackedVector3Array] = []
+var round_at := 0
+## You, on one of its seats: not somebody in its way.
+var carries: Node3D
 ## Where it was put on the streets: where it drives back to from out of town.
 var _home := Vector3.ZERO
 ## Seconds until it next looks at the way to where it is heading, and how often it does.
@@ -201,6 +208,10 @@ var _waits := false
 var _shown_at := 0
 ## This near you (m) it drives in every step: you may run into it.
 const CLOSE := 22.0
+## One that is not looks only so often (s) whether it can go on, once it stands; and while it
+## is behind the camera it drives at least so much at a time (s): every second picture or so.
+const LOOKS_UP := 0.15
+const UNSEEN := 0.06
 
 
 ## Call before adding the car to the tree. lane: the lane it starts on. index: the point
@@ -734,7 +745,13 @@ func _now_on(lane: int) -> void:
 ## with no lane to go on to (a road into a city with no room for it, a street that ends)
 ## is taken off the road.
 func _plan_next() -> void:
-	if _index >= lanes.lines[_lane].size():
+	if _index >= lanes.lines[_lane].size() and not rounds.is_empty():
+		round_at = (round_at + 1) % rounds.size()
+		_lane = rounds[round_at]
+		for p in round_turns[round_at]:
+			_push(p, true, _lane)
+		_index = 1
+	elif _index >= lanes.lines[_lane].size():
 		var line: PackedVector3Array = lanes.lines[_lane]
 		if _heading_for() != Vector3.INF and global_position.distance_to(line[line.size() - 1]) > ASK_WITHIN:
 			return
@@ -825,6 +842,8 @@ func _turn_speed() -> float:
 ## before it has slowed: the junction is where it turns.
 func _turn_round() -> void:
 	_turn_due = false
+	if not rounds.is_empty():
+		return  # (it has nowhere else to go)
 	var other: int = lanes.back(_under)
 	var slowed: float = lanes.along(_under, global_position) + 2.0 + maxf(0.0, speed * speed - _turn_speed() * _turn_speed()) / (2.0 * BRAKING)
 	if _lane == other or slowed > lanes.lengths[_under] - 4.0:
@@ -930,8 +949,18 @@ func _process(_delta: float) -> void:
 	var step := Engine.get_physics_frames()
 	_waits = Screen.sparing and step > _shown_at + 1 and not _is_close()
 	_shown_at = step
-	if _owed > 0.0:
+	if _owed > 0.0 and not (_waits and _owed < _patience()):
 		_go_on(_owed)
+
+
+## How long (s) it may be left where it is, being none of the close ones.
+func _patience() -> float:
+	if _slide != Vector3.ZERO or _chasing():
+		return 0.0
+	if speed == 0.0:
+		return LOOKS_UP
+	var camera := get_viewport().get_camera_3d()
+	return UNSEEN if camera and camera.is_position_behind(global_position - camera.global_basis.z * 6.0) else 0.0
 
 
 ## Near you, or with a place round you to keep.
@@ -939,7 +968,7 @@ func _is_close() -> bool:
 	if _pursuit and _pursuit.place >= 0:
 		return true
 	var player := get_tree().get_first_node_in_group("player") as Node3D
-	return player != null and player.global_position.distance_squared_to(global_position) < CLOSE * CLOSE
+	return player != null and not player.away and player.global_position.distance_squared_to(global_position) < CLOSE * CLOSE
 
 
 func _go_on(delta: float) -> void:
@@ -995,10 +1024,10 @@ func _show_driver() -> void:
 		return
 	var camera := get_viewport().get_camera_3d()
 	var far := camera.global_position.distance_to(global_position) if camera else INF
-	if far < DRIVER_SEEN and _model.seated() == 0:
+	if far < DRIVER_SEEN and _model.who_sits(0) == null:
 		_model.sit(0, driver["look"], lanes._side)
 		crew.show(true)
-	elif far > DRIVER_GONE and _model.seated() > 0:
+	elif far > DRIVER_GONE and _model.who_sits(0):
 		_model.sit(0, null, lanes._side)
 		crew.show(false)
 
@@ -1070,7 +1099,7 @@ func _along(delta: float) -> void:
 	target_speed = mind.drive(target_speed, red, delta)
 	if is_queued_for_deletion():
 		return  # (stuck for good, and nobody was looking)
-	if not _chasing():
+	if not _chasing() and not _waits:
 		_react_to_player(delta)
 	if _stunned > 0.0:
 		_stunned -= delta
@@ -1114,7 +1143,8 @@ func _along(delta: float) -> void:
 	rotation.y = lerp_angle(rotation.y, heading, minf(1.0, 8.0 * delta))
 	if def.has("two_wheels"):
 		_model.rotation.z = clampf(atan2(speed * wrapf(rotation.y - turned, -PI, PI) / delta, 9.8), -0.7, 0.7)
-	_run_into(was_at, delta)
+	if not _waits:
+		_run_into(was_at, delta)
 	# (Several steps at once may go past the point it drives to: on it goes from there.)
 	var left := delta - to_target.length() / speed if speed > 0.5 and not red and not mind.backing() else 0.0
 	if left > 0.001:
@@ -1197,7 +1227,7 @@ const SWINGS_SLOW := 1.0
 func _react_to_player(delta: float) -> void:
 	_complain_cooldown = maxf(0.0, _complain_cooldown - delta)
 	var player := get_tree().get_first_node_in_group("player") as Node3D
-	if player == null:
+	if player == null or player == carries:
 		return
 	var forward := -global_transform.basis.z
 	var p: Vector3 = player.vehicle.global_position if player.vehicle else player.global_position

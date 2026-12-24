@@ -988,6 +988,7 @@ func apply(data: Dictionary) -> void:
 	if player.vehicle:
 		player.exit_vehicle()
 	player.get_up()
+	systems["leads"].begin(data.get("systems", {}).get("leads", {}))  # (who you are, before what you have)
 
 	spawn_region_state()
 	var world: Dictionary = data.get("world", {})

@@ -9,6 +9,7 @@ extends Node
 ## and how much of that is what you see and how much its shadows (OF_WHICH).
 
 const Humanoid := preload("res://core/humanoid.gd")
+const Places := preload("res://core/places.gd")
 const PLANTS := "res://core/plants.gd"
 ## High over the city: its light, none of its streets.
 const STUDIO := Vector3(-60, 420, -60)
@@ -179,6 +180,8 @@ func _run() -> void:
 		await _air()
 		await _weapons()
 		await _arms()
+	if part in [0, 4, 9]:  # (9: nothing but these)
+		await load("res://tests/look_leads.gd").new().run(self)
 	if part in [0, 8]:
 		await _games()
 	if part in [0, 7]:
@@ -188,6 +191,8 @@ func _run() -> void:
 		await _districts()
 	if part in [0, 6] and ResourceLoader.exists("res://core/rooms.gd"):
 		await load("res://tests/look_rooms.gd").new().run(self)
+	if part in [0, 6, 9] and _main.systems.has("railway"):
+		await load("res://tests/look_rails.gd").new().run(self)
 	if part in [0, 3]:
 		await _steps()
 		await _skies()
@@ -1343,11 +1348,13 @@ func _games() -> void:
 	if ramp and drawn.call("game_jump"):
 		_main.hud.visible = true
 		player.visible = true
-		var car: Node3D = _main.spawn_taken_vehicle("base.supercar", ramp.global_transform * Vector3(0, 0.6, 14.0), ramp.global_rotation.y)
+		var before: Vector3 = ramp.global_transform * Vector3(0, 0, 14.0)
+		before.y = Places.ground(_main, before) + 0.6  # (on the slope that is there, not in it)
+		var car: Node3D = _main.spawn_taken_vehicle("base.supercar", before, ramp.global_rotation.y)
 		await _wait(4)
 		player.enter_vehicle(car)
 		car.speed = 30.0
-		await _as_it_is("game_jump", 52)
+		await _as_it_is("game_jump", 60)
 		player.exit_vehicle()
 	if high:
 		await _race_pictures(drawn)  # (last: the longest by far)
@@ -2064,7 +2071,7 @@ func _screens() -> void:
 				route.mark(Vector3(150, 0.2, -10))
 			_main.hud.flash_status()
 			_main.hud.show_notice(Content.t("saved"))
-			GameState.say(Content.t("taxi_passenger"), Content.t("taxi_destination", ["LIBERTY DINER"]))
+			GameState.say(Content.t("taxi_passenger"), Content.t("taxi_destination", ["SUNSET DINER"]))
 			await _screen("screen_%s_%s" % [on, "day" if hour < 18.0 else "night"])
 		_main.day_night.set_time(16.0)
 		phone.toggle()

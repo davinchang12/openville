@@ -10,6 +10,9 @@ const CityPlan := preload("res://core/city_plan.gd")
 const Roadblock := preload("res://core/roadblock.gd")
 const Response := preload("res://core/response.gd")
 const Lanes := preload("res://core/lanes.gd")
+const Tile := preload("res://core/terrain_tile.gd")
+const Terrain := preload("res://core/terrain.gd")
+const Ground := preload("res://tests/parts/ground.gd")
 
 ## No medal asks for more than this on average, by the way there (m/s): the first in the
 ## streets, for the first kilometre, where there are lights and something to do at each end;
@@ -34,6 +37,7 @@ func run(t: Node) -> void:
 	_plan = _city.plan
 	_middles = _city.lots.district_middles()
 	_main.weather.forced = "clear"
+	_under_the_city()
 	_names_of_the_story()
 	_where_they_stand()
 	_how_far(small)
@@ -50,6 +54,31 @@ func run(t: Node) -> void:
 	await _what_it_costs()
 	_beside(frame_then, await _frames_of_play())
 	await _played()
+
+
+## Most of a tile in the city is the floor under it, and laid without asking about every point:
+## it is the ground it would have been.
+func _under_the_city() -> void:
+	var gen: RefCounted = _main.world_gen
+	var floors := 0
+	var wrong := 0
+	var bare := 0
+	var gaps := 0.0
+	for x in range(-3, 2):
+		for z in range(-3, 3):
+			var tile := Tile.new(gen, Vector2i(x, z), Terrain.TILE, 64, [1], 2.0, true)
+			tile.advance()
+			floors += tile._floor.count(1)
+			gaps = maxf(gaps, absf(Ground.area(tile) - Terrain.TILE * Terrain.TILE))
+			for k in range(0, 65 * 65, 3):
+				var at := tile.verts[k]
+				if absf(at.y - gen.height(at.x, at.z)) > 0.001 or tile._floor[(k / 65 + 1) * 67 + k % 65 + 1] and tile.colors[k] != gen.ground_color(at.x, at.z, at.y, 0.0):
+					wrong += 1
+			for k in tile.indices[0]:
+				var at := tile.verts[k]
+				bare += int(gen.city_gap(at.x, at.z) < -20.0)
+	_t.check(floors > 10000 and wrong == 0 and bare == 0 and gaps < 1.0,
+			"what lies under the city is the ground it was (%d points of its floor, %d wrong, %d drawn), with no hole in it (%.1f m²)" % [floors, wrong, bare, gaps])
 
 
 func _wake(systems: Array) -> void:

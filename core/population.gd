@@ -122,7 +122,7 @@ func _town_people() -> Dictionary:
 
 func _process(delta: float) -> void:
 	if filling:
-		filling = _more(_at, UNSEEN, UNSEEN) and world.city.unhurried
+		filling = _more(_at, 1 if world.city.gently else UNSEEN, 1 if world.city.gently else UNSEEN) and (world.city.unhurried or world.city.gently)
 	_look_in -= delta
 	if _look_in > 0.0:
 		return
@@ -146,7 +146,7 @@ func _fill(at: Vector3) -> void:
 	_going = Vector3.ZERO
 	_looked_at = Vector3.INF
 	_near(at)
-	filling = _plan.streamed and world.city.unhurried
+	filling = _plan.streamed and (world.city.unhurried or world.city.gently)
 	if not filling:
 		_more(at, 60, 40)
 
@@ -186,9 +186,11 @@ func _people(at: Vector3, first: bool) -> bool:
 		var count := roundi(at_hour(_town_people().get(town["kind"], []), world.day_night.time_of_day) * _room("people"))
 		_too_many(people, count)
 		return people.size() < count and _out_in_town(town, at, first)
+	# (Who waits for a bus is one of them: core/passengers.gd.)
 	var most := wanted("people", at)
-	_too_many(people, most)
-	if people.size() < most and _out_on_a_block(&"pedestrian", at, first):
+	var own := maxi(0, most - get_tree().get_node_count_in_group(&"passengers"))
+	_too_many(people, own)
+	if people.size() < own and _out_on_a_block(&"pedestrian", at, first):
 		return true
 	var beat := int(world.region.get("police", {}).get("foot_patrol", 0)) if most > 0 else 0
 	return officers.size() < beat and _out_on_a_block(&"officer", at, first)
@@ -328,7 +330,9 @@ func _cars(at: Vector3, first: bool) -> bool:
 	if not _plan.streamed:
 		return false
 	var traffic: Node = world.traffic
-	var most := roundi(wanted("cars", at) * cars_let_out)
+	# (A bus on its line is one of them: core/buses.gd.)
+	var in_service: int = traffic.cars().filter(func(car: Node3D) -> bool: return not car.rounds.is_empty()).size()
+	var most := maxi(0, roundi(wanted("cars", at) * cars_let_out) - in_service)
 	traffic.settings["count"] = most
 	var own: Array[Node3D] = []
 	var patrols := 0

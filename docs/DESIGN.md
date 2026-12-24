@@ -109,6 +109,11 @@ core/
   skid_marks.gd    rubber a sliding tyre leaves on the road: one MultiMesh for the world
   lanes.gd         where wheels go: junctions joined by one-way lanes, built from the streets and the roads between towns, which meet at the city's gates; and the shortest way along them to anywhere
   traffic.gd       city traffic: spawning cars, which lane a car takes at a junction, traffic lights, red-light tickets; at a gate, cars change places with the roads' one for one (one out when the streets are full, then one in)
+  transit.gd       you aboard a train or a bus: on through a door, a seat, a ticket or the inspector, off at a stop, skip to the next, wait for one; what a taxi shares with it is passenger.gd
+  railway.gd       the trains: numbers on a timetable (timetable.gd), with a body (train.gd) only near you; shuts the level crossings (level_crossing.gd), brakes for what is on the track
+  rail_line.gd     where the track runs (region `world.railway`), laid by the road network's rules; rail_track.gd draws it, rail_station.gd builds its stations
+  buses.gd         the buses: lines (bus_line.gd, region `world.buses`) driven by a car of the traffic near you (bus.gd: its doors and seats), numbers elsewhere
+  passengers.gd    those who wait at a stop, get on and get off
   traffic_car.gd   one traffic car, in the streets or between towns: drives its lane, asks its traffic for the next, brakes, can be taken over; the lane under its wheels says whether it stops for lights and follows the road's surface. A patrol car is one of these: on a chase it takes the shortest way to you, out of town too, stops where the lanes lead no nearer, and drives home afterwards
   route.gd         the way to where you are going: the place you marked, a job's or a fare's goal; asked of the lanes at the wheel and of the ways on foot, and drawn by both maps
   map_sheet.gd     the map of the region as one picture of heights and one mesh in world metres: laid out once by each map, then only moved, turned and scaled
@@ -215,7 +220,8 @@ core/
   sea_plants.gd    the meshes of what grows down there, one each
   sea_sites.gd     the wrecks, the plane and the statues on the bottom (content/base/sites) and the relics in them
   salvage.gd       the net on your belt, and the dive shop on the pier that buys what is in it and sells the tank
-  skills.gd        what you get better at by doing it, and the seconds that go slowly
+  skills.gd        what you get better at by doing it, and the seconds each of the two has that are special
+  leads.gd         the two people you can be: whose state is whose, where the other one is by the hour, changing over (lead_flight.gd: the way over the city; lead_card.gd: whose turn it is; lead_ride.gd: the other one drives)
   radio.gd         the stations, the dial and the hosts; songs from content/radio, fetched when first tuned to on the web
   hud.gd           minimal HUD: money corner, subtitles, notices, controls card
   input_setup.gd   input actions (keyboard + gamepad); gameplay never reads raw keys
