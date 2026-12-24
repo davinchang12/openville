@@ -109,6 +109,8 @@ $GODOT_HEAD_INCLUDE
 	window.openville = {
 		started: 0,
 		step: '',
+		// How many pictures a second there are at most (core/screen.gd).
+		rate: touch ? 30 : 60,
 		menu: { page: null, x: 0, y: 0 },
 		ready() {
 			this.started = performance.now();
@@ -121,6 +123,21 @@ $GODOT_HEAD_INCLUDE
 			return ['Left', 'Top', 'Right', 'Bottom'].map((side) => parseFloat(style['padding' + side]) || 0).join(',');
 		},
 	};
+
+	// --- The pace. The engine makes a picture whenever the screen can show one; here it is let
+	// at every one, or every second, third... of them, whichever comes nearest to the rate, so
+	// that they are evenly apart. (Left to hold a rate by itself, the engine keeps the page
+	// busy until the next one is due: no sound and no touches meanwhile.)
+	const ask = window.requestAnimationFrame.bind(window);
+	let last = 0;
+	window.requestAnimationFrame = (draw) => ask(function turn(at) {
+		if (at - last < 1000 / window.openville.rate - 4) {
+			ask(turn);
+			return;
+		}
+		last = at;
+		draw(at);
+	});
 
 	// --- Touches are the game's: no scrolling, no zooming, no menus.
 	for (const kind of ['gesturestart', 'gesturechange', 'dblclick', 'contextmenu', 'selectstart']) {

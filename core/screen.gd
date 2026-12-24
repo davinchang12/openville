@@ -35,6 +35,14 @@ static func margins(window: Window) -> Vector4:
 	return out / maxf(window.get_final_transform().get_scale().x, 0.01)
 
 
+## How often the picture is made anew: 60 times a second, half as often on what is held in
+## the hand and runs on its battery.
+static func pictures_a_second() -> int:
+	if OS.has_feature("web"):
+		return int(JavaScriptBridge.eval("window.openville ? openville.rate : 60", true))
+	return 30 if OS.has_feature("mobile") else 60
+
+
 ## Tells the page that the game can be seen, so that it takes its curtain away.
 static func first_picture() -> void:
 	if not OS.has_feature("web"):

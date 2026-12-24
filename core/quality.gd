@@ -35,6 +35,7 @@ const TIERS := {"low": 2, "high": 4}
 
 const GroundShade := preload("res://core/ground_shade.gd")
 const Settings := preload("res://core/settings.gd")
+const Screen := preload("res://core/screen.gd")
 const SETTLED_PATH := "user://quality.cfg"
 ## Nobody is taken off the street this near the camera (m).
 const UNSEEN := 95.0
@@ -200,7 +201,7 @@ func begin(world: Node, sun: DirectionalLight3D, environment: Environment) -> vo
 
 func _start_judging() -> void:
 	var screen := DisplayServer.screen_get_refresh_rate()
-	_judge = Judge.new(step, STEPS.size() - 1, maxf(1.0 / Engine.max_fps, 1.0 / (screen if screen > 0.0 else 60.0)))
+	_judge = Judge.new(step, STEPS.size() - 1, maxf(1.0 / Screen.pictures_a_second(), 1.0 / (screen if screen > 0.0 else 60.0)))
 
 
 ## The player's own choice (core/settings.gd): a step by name, kept whatever it costs, or
