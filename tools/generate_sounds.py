@@ -336,6 +336,44 @@ def camera_click() -> np.ndarray:
     return out
 
 
+def shot(seed: int, seconds: float, weight: float, snap: float, body: float, tail: float) -> np.ndarray:
+    """A shot out in the street: a crack, the thump under it, and the street giving it back.
+    `weight`: how low the thump is (Hz), `snap` and `body` how much of each, `tail` how long
+    the street goes on (s). Has its own random stream, like vehicle_splash."""
+    own = np.random.default_rng(seed)
+    time = t(seconds)
+    crack = highpass(own.standard_normal(len(time)), 1800) * np.exp(-time * 95) * snap
+    blast = bandpass(own.standard_normal(len(time)), 160, 2600) * np.exp(-time * 34) * body
+    thump = np.sin(2 * np.pi * (weight * time + 3.2 * (1 - np.exp(-time * 26)))) * np.exp(-time * 21) * 1.1
+    walls = np.zeros(len(time))
+    for start in own.uniform(0.03, tail * 0.7, 9):
+        local = np.clip(time - start, 0, None)
+        walls += (time >= start) * np.exp(-local * 30) * np.exp(-start * 9) * own.uniform(0.3, 1.0)
+    echo = bandpass(own.standard_normal(len(time)), 220, 1700) * (walls * 0.45 + np.exp(-time * 3.2 / tail) * 0.10)
+    out = np.tanh((crack + blast + thump + echo) * 1.6)
+    return out * np.minimum(1, (seconds - time) / 0.08)
+
+
+def click(seed: int, seconds: float, knocks: list[tuple[float, float, float]]) -> np.ndarray:
+    """Small metal parts: knocks of (when, pitch, how hard)."""
+    own = np.random.default_rng(seed)
+    time = t(seconds)
+    out = np.zeros(len(time))
+    for start, pitch, size in knocks:
+        local = np.clip(time - start, 0, None)
+        ring = np.sin(2 * np.pi * pitch * local) + 0.5 * np.sin(2 * np.pi * pitch * 2.31 * local)
+        tick = highpass(own.standard_normal(len(time)), 1600) * np.exp(-local * 260)
+        out += (time >= start) * (ring * np.exp(-local * 120) * 0.6 + tick) * size
+    return out
+
+
+def swing() -> np.ndarray:
+    # A bat through the air: a breath of noise that rises and falls.
+    own = np.random.default_rng(8104)
+    time = t(0.28)
+    return bandpass(own.standard_normal(len(time)), 350, 1900) * np.sin(np.pi * time / 0.28) ** 3
+
+
 if __name__ == "__main__":
     save("engine_car", engine(42, 2.0, 0.2), 0.7)
     save("engine_scooter", engine(88, 1.0, 0.6), 0.6)
@@ -363,3 +401,10 @@ if __name__ == "__main__":
     save("pick_up", pick_up(), 0.5)
     save("mission_done", mission_done(), 0.6)
     save("camera_click", camera_click(), 0.5)
+    save("shot_light", shot(8001, 0.55, 150, 1.0, 0.9, 0.35), 0.85)
+    save("shot_heavy", shot(8002, 0.7, 92, 0.9, 1.3, 0.5), 0.9)
+    save("shot_shell", shot(8003, 0.75, 70, 0.7, 1.7, 0.55), 0.92)
+    save("shot_rifle", shot(8004, 0.75, 115, 1.5, 1.2, 0.6), 0.9)
+    save("gun_empty", click(8101, 0.09, [(0.0, 2300, 1.0)]), 0.45)
+    save("gun_reload", click(8102, 0.62, [(0.0, 1500, 0.6), (0.05, 900, 0.5), (0.36, 1250, 0.9), (0.54, 2100, 0.8), (0.575, 1700, 1.0)]), 0.55)
+    save("swing", swing(), 0.5)

@@ -70,9 +70,15 @@ func snap_to_target() -> void:
 
 
 ## Turns the camera (radians, at the player's own speed): the mouse, a finger or a pad's
-## stick.
+## stick. (Narrowed by a sight, by as much less.)
 func look(delta: Vector2) -> void:
-	delta = Settings.look(delta)
+	if style == &"aim":
+		delta *= _camera.fov / STYLES[&"follow"]["fov"]
+	turn(Settings.look(delta))
+
+
+## Turns it by exactly this, whatever the player chose for their own hand: a weapon's kick.
+func turn(delta: Vector2) -> void:
 	yaw -= delta.x
 	pitch = clampf(pitch - delta.y, -1.2, 0.35)
 	_mouse_idle = 0.0

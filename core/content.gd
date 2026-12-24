@@ -11,6 +11,7 @@ const SIGNS := &"written_words"
 var palette: Dictionary = {}    # color name -> Color
 var items: Dictionary = {}      # item id -> definition
 var vehicles: Dictionary = {}   # vehicle id -> definition
+var weapons: Dictionary = {}    # weapon id -> definition
 var regions: Dictionary = {}    # region id -> definition
 var people: Dictionary = {}     # person id -> someone with a name (the missions' cast)
 var missions: Dictionary = {}   # mission id -> definition (docs/missions.md)
@@ -31,7 +32,7 @@ func load_all() -> void:
 	palette.clear()
 	items.clear()
 	vehicles.clear()
-	for kept: Dictionary in [regions, people, missions, businesses, companies, interiors]:
+	for kept: Dictionary in [weapons, regions, people, missions, businesses, companies, interiors]:
 		kept.clear()
 	strings.clear()
 	errors.clear()
@@ -52,6 +53,7 @@ func load_all() -> void:
 
 	_load_definitions(CONTENT_ROOT + "/base/items", "base", items)
 	_load_definitions(CONTENT_ROOT + "/base/vehicles", "base", vehicles)
+	_load_definitions(CONTENT_ROOT + "/base/weapons", "base", weapons)
 
 	var regions_dir := DirAccess.open(CONTENT_ROOT + "/regions")
 	if regions_dir:
@@ -64,6 +66,7 @@ func load_all() -> void:
 				errors.append("Region '%s' has no valid region.json" % region_id)
 			_load_definitions(region_path + "/items", region_id, items)
 			_load_definitions(region_path + "/vehicles", region_id, vehicles)
+			_load_definitions(region_path + "/weapons", region_id, weapons)
 			_load_definitions(region_path + "/people", region_id, people)
 			_load_definitions(region_path + "/missions", region_id, missions)
 			_load_definitions(region_path + "/businesses", region_id, businesses)

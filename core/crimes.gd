@@ -23,6 +23,15 @@ const TABLE := {
 	"robbery": {"heat": 3.0, "reported": 20.0, "heard": 0.0, "words": "robbery"},
 	"bank_robbery": {"heat": 10.0, "reported": 20.0, "heard": 60.0, "words": "bank"},
 	"damage": {"heat": 0.6, "reported": 20.0, "heard": 0.0, "words": "damage"},
+	# Weapons (core/gunplay.gd, core/shots.gd): one held up, a shot fired, someone hit, and
+	# someone who does not get up from it.
+	"brandish": {"heat": 0.6, "reported": 15.0, "heard": 0.0, "words": "brandish"},
+	"gunfire": {"heat": 1.0, "reported": 30.0, "heard": 60.0, "words": "gunfire"},
+	"shooting": {"heat": 2.0, "reported": 30.0, "heard": 0.0, "words": "shooting"},
+	"shooting_cop": {"heat": 4.0, "reported": 30.0, "heard": 0.0, "words": "shooting"},
+	"killing": {"heat": 3.0, "reported": 30.0, "heard": 0.0, "words": "killing"},
+	"killing_cop": {"heat": 6.0, "reported": 30.0, "heard": 0.0, "words": "killing"},
+	"explosion": {"heat": 2.0, "reported": 40.0, "heard": 90.0, "words": "explosion"},
 	"speeding": {"heat": 0.6, "reported": 0.0, "heard": 0.0, "words": "driving"},
 	"stolen_car": {"heat": 1.0, "reported": 0.0, "heard": 0.0, "words": "stolen_car"},
 	"red_light": {"heat": 0.6, "reported": 0.0, "heard": 0.0, "words": "driving"},

@@ -102,7 +102,7 @@
 				"MOTEL",
 				"PIZZA SLICE",
 				"HARDWARE",
-				"BARBER SHOP",
+				"HARBOR ARMS",
 				"BAYPORT COFFEE",
 				"USED BOOKS",
 				"SUNSET DINER",
@@ -246,6 +246,15 @@
 					21
 				],
 				"counter": "bayport.pharmacy_counter"
+			},
+			"HARBOR ARMS": {
+				"walk_in": true,
+				"role": "gun_store",
+				"hours": [
+					8,
+					21
+				],
+				"counter": "base.gun_counter"
 			},
 			"THRIFT STORE": {
 				"walk_in": true,
