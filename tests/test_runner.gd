@@ -3997,10 +3997,11 @@ func _run() -> void:
 		fine_wait += 30
 	check(mini.map_texture.get_width() == mini.FINE_MAP, "the sharper island picture is built in the background (%d px, %.1f s more)" % [mini.map_texture.get_width(), fine_wait / 60.0])
 	# (One still in town: one on its way out through the gate may go while you are at its
-	# door. Ten minutes on, the first of the cars counted then may be gone already.)
+	# door. Ten minutes on, the first of the cars counted then may be gone already. And no
+	# truck or bus: it goes into your garage further on, and the shutter comes down behind it.)
 	var tk_cell: float = float(_main.region["city"].get("block_size", 40.0)) + float(_main.region["city"].get("road_width", 12.0))
 	var tk_town := Rect2(0, 0, int(_main.region["city"].get("blocks_x", 3)) * tk_cell, int(_main.region["city"].get("blocks_z", 3)) * tk_cell)
-	var victim: Node3D = _main.traffic.cars().filter(func(c: Node) -> bool: return not c.police and tk_town.has_point(Vector2(c.global_position.x, c.global_position.z)))[0]
+	var victim: Node3D = _main.traffic.cars().filter(func(c: Node) -> bool: return not c.police and c.hull.size.z < 5.8 and tk_town.has_point(Vector2(c.global_position.x, c.global_position.z)))[0]
 	# (On your feet: the waits above were stood out in the street, and a car that has just
 	# knocked you down leaves you lying there, where no door is gone for.)
 	player.get_up()
@@ -4379,14 +4380,24 @@ func _run() -> void:
 		check(home.open >= 1.0 and home._shape.disabled, "walk up to it and it rolls up (%.2f up)" % home.open)
 		_main.camera_rig.yaw = atan2(-hx.basis.z.x, -hx.basis.z.z)
 		await frames(5)
+		# (The car the motel night left in the garage, above, is a long one or a short one:
+		# it is not in your way here.)
+		var hm_parked: Node3D = _main._find_by_key(taken_key) if taken_key != "" else null
+		var hm_solid: int = hm_parked.collision_layer if hm_parked else 0
+		if hm_parked:
+			hm_parked.collision_layer = 0
 		Input.action_press("move_forward")
-		await frames(120)
+		for i in 120:
+			await get_tree().physics_frame
+			if (hx.affine_inverse() * player.global_position).z > 1.5:
+				break
 		Input.action_release("move_forward")
 		await frames(10)
 		var hm_in: Vector3 = hx.affine_inverse() * player.global_position
-		# (As far as the car the motel night left in the garage, above.)
 		check(hm_in.z > 0.6 and hm_in.z < StreetKitScript.HOME_GARAGE_DEPTH, "and you walk in off the street, into the garage (%.1f m in)" % hm_in.z)
 		player.global_position = at_home.call(-12.0, -1.5)
+		if hm_parked:
+			hm_parked.collision_layer = hm_solid
 		await frames(120)
 		check(home.shut() and not home._shape.disabled, "walk off and it comes down behind you")
 
