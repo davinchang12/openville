@@ -292,11 +292,11 @@ func _flowers(x: float, wide: float, y: float) -> void:
 	upper.box(x - wide * 0.5, x + wide * 0.5, y - 0.12, y + 0.1, -SKIN - 0.34, -SKIN - 0.08, Color("a5603f"), "paint", FINE)
 	var blooms := [Color("e0567a"), Color("f2b23c"), Color("f4f0e6"), Color("c84fa0")]
 	var bloom: Color = choose(blooms)
-	var count := int(wide / 0.32)
+	var count := int(wide / 0.38)
 	for k in count:
 		var at_x := x + wide * ((k + 0.5) / count - 0.5)
-		var s := own.randf_range(0.3, 0.42)
-		kit.put(kit.unit("bloom"), upper.at(at_x, y + 0.16, -SKIN - 0.22) * Transform3D(Basis.from_scale(Vector3(s, s * 0.8, s)), Vector3.ZERO),
+		var s := own.randf_range(0.36, 0.48)
+		kit.put(kit.unit("bead"), upper.at(at_x, y + 0.16, -SKIN - 0.22) * Transform3D(Basis.from_scale(Vector3(s, s * 0.8, s)), Vector3.ZERO),
 			Color("4c8a3d") if k % 2 == 0 else bloom, "foliage", FINE)
 
 
