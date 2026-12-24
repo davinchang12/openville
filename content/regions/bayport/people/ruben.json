@@ -1,0 +1,18 @@
+{
+	"id": "bayport.ruben",
+	"name": {"en": "Dr. Ruben Salt"},
+	"letter": "R",
+	"at": {"shop": "PHARMACY", "offset": [1.3, 0, 0.4], "turn": -20},
+	"hours": [20, 5],
+	"look": {"shirt": "wall_mint", "pants": "dark", "skin": "skin_medium"},
+	"about": {
+		"en": "Night pharmacist. Has seen the city without its make-up.",
+		"id": "Apoteker malam. Sudah lihat kota ini tanpa dandan."
+	},
+	"hello": {
+		"en": "If it still hurts in the morning, it's not my shift.",
+		"id": "Kalau pagi masih sakit, itu bukan sif saya."
+	},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

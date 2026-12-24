@@ -1,0 +1,7 @@
+{
+	"id": "bayport.collector",
+	"name": {"en": "Mr. Brand", "id": "Pak Brand"},
+	"look": {"shirt": "dark", "pants": "dark", "skin": "skin"},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

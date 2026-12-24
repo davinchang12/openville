@@ -1,0 +1,43 @@
+extends "res://core/phone_app.gd"
+## The people you know: everyone who has been in touch, or whom you have worked for. Ring
+## one up and they say what is on their mind.
+
+
+func listen() -> void:
+	system("missions").changed.connect(refresh)
+
+
+## Whose number you have: their ids.
+func known() -> Array:
+	var missions := system("missions")
+	var out := []
+	for one: Dictionary in missions.messages:
+		if not out.has(one["from"]):
+			out.append(one["from"])
+	for id: String in missions.done:
+		var who: String = Content.missions.get(id, {}).get("giver", "")
+		if who != "" and not out.has(who):
+			out.append(who)
+	return out.filter(func(id: String) -> bool: return Content.people.has(id) and Content.people[id].has("hello"))
+
+
+func fill() -> void:
+	var numbers := known()
+	if numbers.is_empty():
+		words(Content.t("people_none"), Style.MUTED)
+	for id: String in numbers:
+		var def: Dictionary = Content.people[id]
+		row(StringName("giver_" + String(def.get("letter", ""))), Content.display_name(def), Content.words(def.get("about", {})), "", Style.MONEY, call_up.bind(id))
+
+
+## It rings, and they answer: with what they have for you, if they have something.
+func call_up(id: String) -> void:
+	var missions := system("missions")
+	var def: Dictionary = Content.people[id]
+	var says: Dictionary = def["hello"]
+	for mission: Dictionary in missions.offered():
+		if mission["giver"] == id and mission.has("call"):
+			says = mission["call"]
+			break
+	Audio.play_ui("sounds/phone_ring.wav", -10.0)
+	GameState.say(Content.display_name(def), Content.words(says))

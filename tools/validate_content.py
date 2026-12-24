@@ -10,10 +10,11 @@ import sys
 from pathlib import Path
 
 import validate_people
+from validate_story import Story, check_strings
 
 ROOT = Path(__file__).resolve().parent.parent / "content"
 
-KNOWN_TAGS = {"pickable", "edible", "vendor", "deliverable", "dropoff", "wearable", "sleep", "wardrobe", "cash"}
+KNOWN_TAGS = {"pickable", "edible", "vendor", "deliverable", "dropoff", "wearable", "sleep", "wardrobe", "cash", "board"}
 PART_TYPES = {"box", "rounded", "loft", "wheel", "cylinder", "cone", "sphere", "capsule", "prism"}
 MATERIALS = {"paint", "lacquer", "concrete", "asphalt", "glass", "window", "light", "metal", "plastic", "wood", "foliage", "cloth", "skin", "rubber", "dark", "sign", "carpaint"}
 # What a part of a vehicle can be made of: the finishes in core/car_paint.gd, and lamps.
@@ -530,15 +531,10 @@ def main() -> int:
                 err(path, f"spawns.vehicles[{i}] uses unknown vehicle '{spawn.get('vehicle')}'")
             check_vec3(path, spawn.get("pos"), f"spawns.vehicles[{i}].pos")
 
-    # UI strings: every language must only use keys that English defines.
-    strings = load(ROOT / "ui" / "strings.json") or {}
-    english = set(strings.get("en", {}))
-    for lang, table in strings.items():
-        if lang.startswith("_"):
-            continue
-        for key in table:
-            if key not in english:
-                err(ROOT / "ui" / "strings.json", f"'{lang}.{key}' has no English version")
+    story = Story(ROOT, load, err, check_model, palette, items, vehicles, weapons)
+    for region_dir in region_dirs:
+        story.region(region_dir, load(region_dir / "region.json") or {})
+    check_strings(ROOT, load, err)
 
     people = validate_people.check(ROOT, load, err, vehicles, palette)
 
@@ -548,7 +544,7 @@ def main() -> int:
             print("  -", e)
         return 1
     print(f"Content OK: {len(items)} items, {len(vehicles)} vehicles, {len(weapons)} weapons, {len(region_dirs)} region(s), {len(palette)} colors, "
-          + ", ".join(f"{count} {kind}" for kind, count in people.items()) + ".")
+          + ", ".join(f"{count} {kind}" for kind, count in (list(people.items()) + list(story.counts.items()))) + ".")
     return 0
 
 

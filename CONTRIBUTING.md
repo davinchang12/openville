@@ -127,6 +127,10 @@ Without the block a vehicle gets the defaults. Boats have none. `tools/validate_
 
 The wheels also say how much water a vehicle takes: it wades, slower the deeper, until the water is over the top of its tallest wheel; deeper than that the engine floods and it sinks. Give `wade_depth` (m) to set that depth yourself, for a truck with a snorkel or a low sports car. Boats (`"water": true`) float.
 
+## Write a mission
+
+A mission is a JSON file too, and so are the people in it, the shops one can buy and the rooms one can walk into. [docs/missions.md](docs/missions.md) has every field, with examples.
+
 ## Add a weapon
 
 One JSON file in `content/base/weapons/` or `content/regions/<region>/weapons/`; the gun store sells it and the rest follows. Make up the name: no real makers or models. Copy the nearest one and move the numbers.

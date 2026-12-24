@@ -2067,7 +2067,7 @@ func _run() -> void:
 	var ck_passer: Node3D = _stander(Vector3(0, 0, 400))
 	var ck_no_place: bool = not ck_passer.posted()
 	ck_passer.free()
-	check(ck_open >= 4 and ck_wrong.is_empty() and ck_count == ck_open and _main._clerks.size() == ck_open and ck_who != null and ck_no_place
+	check(ck_open >= 4 and ck_wrong.is_empty() and ck_count == ck_open + get_tree().get_nodes_in_group("interior").size() and _main._clerks.size() == ck_open and ck_who != null and ck_no_place
 			and [ck_who._body.shirt, ck_who._body.pants, ck_who.health, ck_who.notices] == ["teal_dark", "dark", 100.0, 7.0],
 			"behind the till of every open shop stands its clerk, facing the door: one of the people of the town, with a place of their own (%d of them at noon; wrong: %s)" % [ck_count, ck_wrong])
 	# The way from each one's place to the pavement goes round the counter, not through
@@ -5758,7 +5758,7 @@ func _run() -> void:
 				dg_far_side = true
 		dg_got.append(is_instance_valid(dg_one) and _flat_distance(dg_one.global_position, dg_spot.origin) > 8.0 and dg_into == 0)
 		dg_got.append(dg_through)
-	check(dg_got == ["flee", true, true, true, 0, true, true, true, 0] and (dg_far_side or not dg_between.call(dg_spot.origin)) and player.vehicle != null,
+	check(dg_got == ["flee", true, true, true, 0, true, true, true, 0] and dg_far_side and player.vehicle != null,
 			"pulled out, the driver is on the road at their door, looking as they did, and runs off round the block beside them (more than 8 m in 4 s, never into it), round their car, not through it; nobody saw it, so no stars (%s; door %s, block %s; to the far side of the car: %s)" % [dg_got, dg_door, dg_one.block if is_instance_valid(dg_one) else Vector2i(-1, -1), dg_far_side])
 	# Once nobody can see them, they are gone: they are not from here.
 	var dg_round_done := true

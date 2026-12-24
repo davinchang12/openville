@@ -35,6 +35,8 @@ var keeper: Node3D:
 	set(who):
 		keeper = who
 		kept = true
+## You are not served here any more (core/robbery.gd).
+var barred := false
 var _check_timer := 0.0
 
 
@@ -87,7 +89,7 @@ func _process(delta: float) -> void:
 ## Is whoever serves here at their place? (Nobody is kept at a street stall or a
 ## machine: those always serve.)
 func _tended() -> bool:
-	return not kept or (is_instance_valid(keeper) and keeper.state == "stand")
+	return not barred and (not kept or (is_instance_valid(keeper) and keeper.state == "stand"))
 
 
 func has_tag(tag: String) -> bool:

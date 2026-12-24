@@ -1,0 +1,59 @@
+{
+	"id": "bayport.high_score",
+	"title": {"en": "High Score", "id": "Skor Tertinggi"},
+	"giver": "bayport.vandal",
+	"starts": "phone",
+	"arc": "business",
+	"order": 51,
+	"if": "own_arcade",
+	"repeat_days": 6,
+	"pay": 160,
+	"call": {
+		"en": "Hey, is this the arcade guy? There's two dudes kicking the claw machine and they're not even good at it.",
+		"id": "Halo, ini yang punya arcade? Ada dua orang nendangin mesin capit, mana mainnya jelek lagi."
+	},
+	"cast": {
+		"one": {
+			"who": "bayport.vandal",
+			"at": {"shop": "ARCADE", "offset": [-1.0, 0, 0.5], "turn": 160},
+			"side": "foe",
+			"health": 60,
+			"gives_up_at": 26
+		},
+		"two": {
+			"who": "bayport.vandal_two",
+			"at": {"shop": "ARCADE", "offset": [1.0, 0, 0.5], "turn": 200},
+			"side": "foe",
+			"health": 60,
+			"gives_up_at": 26
+		}
+	},
+	"steps": [
+		{
+			"do": "go",
+			"to": {"shop": "ARCADE"},
+			"within": 12,
+			"passing": true,
+			"checkpoint": true,
+			"task": {"en": "Go and see what's happening at your arcade.", "id": "Lihat ada apa di arcade-mu."}
+		},
+		{
+			"do": "knock_out",
+			"who": ["one", "two"],
+			"ready": true,
+			"task": {"en": "See them off.", "id": "Usir mereka."},
+			"say": [
+				{"one": {"en": "It ate my dollar!", "id": "Dolarku ditelan!"}},
+				{
+					"you": {
+						"en": "It eats everyone's dollar. That's the business.",
+						"id": "Dolar semua orang juga ditelan. Memang begitu bisnisnya."
+					}
+				}
+			]
+		}
+	],
+	"extras": [{"kind": "under", "seconds": 180}, {"kind": "unhurt"}],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

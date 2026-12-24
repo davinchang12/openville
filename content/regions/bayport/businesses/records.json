@@ -1,0 +1,10 @@
+{
+	"id": "bayport.records",
+	"name": {"en": "Records", "id": "Records"},
+	"shop": "RECORDS",
+	"price": 1800,
+	"weekly": 220,
+	"about": {"en": "Sells music to people who remember it.", "id": "Jual musik ke orang yang masih ingat."},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

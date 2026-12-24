@@ -1,0 +1,98 @@
+{
+	"id": "bayport.overalls",
+	"title": {"en": "Overalls", "id": "Baju Kerja"},
+	"giver": "bayport.mara",
+	"arc": "main",
+	"order": 10,
+	"after": ["bayport.the_board"],
+	"if": "approach=quiet",
+	"pay": 100,
+	"call": {
+		"en": "The bank's cleaners send their overalls out on Wednesdays. It is Wednesday somewhere. Ask me about it.",
+		"id": "Petugas kebersihan bank kirim baju kerjanya tiap Rabu. Di suatu tempat sekarang hari Rabu. Tanya aku soal itu."
+	},
+	"cast": {
+		"mara": {"who": "bayport.mara", "at": {"shop": "LAUNDROMAT", "offset": [1.1, 0, 0.2], "turn": -15}},
+		"lookout": {
+			"who": "bayport.lookout",
+			"at": {"shop": "DRY CLEANING", "offset": [2.8, 0, 0.5], "turn": 60},
+			"pose": "lean"
+		}
+	},
+	"steps": [
+		{
+			"do": "talk",
+			"checkpoint": true,
+			"lines": [
+				{
+					"mara": {
+						"en": "A grey bin behind the rail at the dry cleaner's. Two sets. Sign nothing.",
+						"id": "Tong abu-abu di dekat gantungan binatu. Dua setel. Jangan tanda tangan apa-apa."
+					}
+				},
+				{"you": {"en": "And if somebody asks?", "id": "Kalau ada yang nanya?"}},
+				{
+					"mara": {
+						"en": "Look tired. Nobody has ever stopped a tired man carrying laundry.",
+						"id": "Pasang muka capek. Nggak ada yang pernah nyetop orang capek bawa cucian."
+					}
+				}
+			]
+		},
+		{
+			"do": "take",
+			"thing": "overalls",
+			"model": {
+				"parts": [
+					{
+						"type": "rounded",
+						"size": [0.42, 0.12, 0.32],
+						"radius": 0.04,
+						"offset": [0, 0.62, 0],
+						"color": "wall_sky",
+						"material": "cloth"
+					},
+					{
+						"type": "rounded",
+						"size": [0.4, 0.1, 0.3],
+						"radius": 0.04,
+						"offset": [0, 0.73, 0],
+						"color": "wall_sky",
+						"material": "cloth"
+					},
+					{
+						"type": "rounded",
+						"size": [0.56, 0.56, 0.42],
+						"radius": 0.03,
+						"offset": [0, 0.28, 0],
+						"color": "wall_grey",
+						"material": "plastic"
+					}
+				]
+			},
+			"at": {"shop": "DRY CLEANING", "offset": [1.0, 0, 0.2]},
+			"crime": "damage",
+			"task": {"en": "Take the overalls from the dry cleaner's.", "id": "Ambil baju kerja dari binatu."}
+		},
+		{"do": "lose_police", "task": {"en": "Lose the police.", "id": "Lepas dari polisi."}},
+		{
+			"do": "go",
+			"to": {"home": "front"},
+			"within": 6,
+			"checkpoint": true,
+			"task": {"en": "Bring the overalls home.", "id": "Bawa baju kerjanya pulang."}
+		},
+		{
+			"do": "talk",
+			"who": "mara",
+			"by_phone": true,
+			"lines": [
+				{"you": {"en": "They smell of lemon.", "id": "Baunya lemon."}},
+				{"mara": {"en": "So will the vault.", "id": "Brankasnya juga nanti."}}
+			]
+		}
+	],
+	"extras": [{"kind": "under", "seconds": 240}, {"kind": "unhurt"}, {"kind": "unseen"}],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

@@ -1,0 +1,18 @@
+{
+	"id": "bayport.mara",
+	"name": {"en": "Mara Okonjo"},
+	"letter": "M",
+	"at": {"shop": "LAUNDROMAT", "offset": [1.1, 0, 0.2], "turn": -15},
+	"hours": [7, 21],
+	"look": {"shirt": "mustard", "pants": "dark", "skin": "skin_dark"},
+	"about": {
+		"en": "Keeps the books for half of Tern Street, and remembers the other half.",
+		"id": "Pegang pembukuan setengah Tern Street, dan ingat setengahnya lagi."
+	},
+	"hello": {
+		"en": "If it's about money, sit down. If it's not, be quick.",
+		"id": "Kalau soal uang, duduk dulu. Kalau bukan, cepat aja."
+	},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

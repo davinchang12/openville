@@ -33,6 +33,7 @@ func run(p_t: Node) -> void:
 	shots = main.systems["shots"]
 	rack = main.systems["weapon_rack"]
 	store = main.systems["gun_store"]
+	main.systems["missions"].set_process(false)  # (nobody stands about with work for you)
 	gunplay.dice.seed = 11
 	GameState.crime.connect(_on_crime)
 	main.traffic.set_process(false)

@@ -1,0 +1,134 @@
+{
+	"id": "bayport.pells_account",
+	"title": {"en": "Pell's Account", "id": "Pengakuan Pell"},
+	"giver": "bayport.pell",
+	"hours": [],
+	"arc": "main",
+	"order": 8,
+	"after": ["bayport.good_citizen"],
+	"pay": 300,
+	"call": {
+		"en": "You were on the wall last night. You breathe through your mouth. Drive me to Saltmarsh and I'll tell you the rest.",
+		"id": "Semalam kamu di atas tembok. Napasmu lewat mulut. Antar saya ke Saltmarsh, nanti saya ceritakan sisanya."
+	},
+	"cast": {"pell": {"who": "bayport.pell", "at": {"pier": "start", "offset": [1.3, 0, 3.0], "turn": 150}}},
+	"cars": {"mine": {"vehicle": "base.hatchback", "at": {"pier": "start", "road": true}, "paint": "green"}},
+	"steps": [
+		{
+			"do": "talk",
+			"checkpoint": true,
+			"lines": [
+				{"you": {"en": "You work for them.", "id": "Bapak kerja buat mereka."}},
+				{
+					"pell": {
+						"en": "I signed for them. Once. It's a longer job than working.",
+						"id": "Saya tanda tangan buat mereka. Sekali. Lebih lama daripada kerja."
+					}
+				}
+			]
+		},
+		{
+			"do": "get_in",
+			"car": "mine",
+			"with": ["pell"],
+			"task": {"en": "Get in the car. Pell is coming with you.", "id": "Naik mobil. Pell ikut kamu."}
+		},
+		{
+			"do": "bring",
+			"who": "pell",
+			"to": {"town": "Saltmarsh", "road": true},
+			"within": 14,
+			"checkpoint": true,
+			"task": {"en": "Drive Pell to Saltmarsh.", "id": "Antar Pell ke Saltmarsh."},
+			"say": [
+				{
+					"pell": {
+						"en": "Thirty years ago Halden wanted the waterfront condemned. You need a pilot's word that the ground is moving.",
+						"id": "Tiga puluh tahun lalu Halden mau tepi laut itu dinyatakan nggak layak. Perlu kata pandu bahwa tanahnya bergerak."
+					}
+				},
+				{"you": {"en": "Was it?", "id": "Memang bergerak?"}},
+				{
+					"pell": {
+						"en": "Everything moves. Not that. I wrote that it did, and forty families took a cheque and left.",
+						"id": "Semua bergerak. Yang itu nggak. Saya tulis iya, dan empat puluh keluarga terima cek lalu pergi."
+					}
+				},
+				{"you": {"en": "And my uncle?", "id": "Terus pamanku?"}},
+				{
+					"pell": {
+						"en": "He bought back what he could, one door at a time. He knew. He used to bring me soup.",
+						"id": "Dia beli balik semampunya, satu pintu demi satu pintu. Dia tahu. Dulu dia suka bawain saya sup."
+					}
+				}
+			]
+		},
+		{
+			"do": "take",
+			"thing": "key",
+			"model": {
+				"parts": [
+					{
+						"type": "cylinder",
+						"size": [0.05, 0.012, 0.05],
+						"offset": [0, 0.86, 0],
+						"color": "mustard",
+						"material": "metal"
+					},
+					{
+						"type": "box",
+						"size": [0.012, 0.008, 0.07],
+						"offset": [0, 0.86, 0.055],
+						"color": "mustard",
+						"material": "metal"
+					},
+					{
+						"type": "cylinder",
+						"size": [0.4, 0.84, 0.4],
+						"offset": [0, 0.42, 0],
+						"color": "cardboard",
+						"material": "wood"
+					}
+				]
+			},
+			"at": {"town": "Saltmarsh", "offset": [0.9, 0, 0.2]},
+			"checkpoint": true,
+			"orders": {"pell": {"town": "Saltmarsh", "offset": [-0.6, 0, -0.4]}},
+			"task": {"en": "Take the key from the barrel by the door.", "id": "Ambil kunci dari tong di samping pintu."},
+			"say": [
+				{
+					"pell": {
+						"en": "This was my sister's. There's a key on the barrel. Box two hundred and twelve.",
+						"id": "Ini dulu rumah kakak saya. Ada kunci di atas tong. Kotak dua ratus dua belas."
+					}
+				}
+			]
+		},
+		{
+			"do": "talk",
+			"lines": [
+				{
+					"pell": {
+						"en": "The true survey, the real deeds. Dunmore keeps them so Halden keeps paying him.",
+						"id": "Survei yang asli, akta yang asli. Dunmore simpan biar Halden terus bayar dia."
+					}
+				},
+				{
+					"you": {
+						"en": "The key's no good without his face on the door.",
+						"id": "Kuncinya percuma kalau bukan dia yang datang ke pintunya."
+					}
+				},
+				{
+					"pell": {
+						"en": "No. You'd have to go in some other way. I shall be here. Bring soup.",
+						"id": "Iya. Kamu harus masuk lewat cara lain. Saya di sini terus. Bawain sup."
+					}
+				}
+			]
+		}
+	],
+	"extras": [{"kind": "under", "seconds": 420}, {"kind": "whole_car"}, {"kind": "unseen"}],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

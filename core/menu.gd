@@ -719,7 +719,7 @@ func _process(delta: float) -> void:
 	# In a browser Esc gives the mouse back without telling the game that it was pressed.
 	if OS.has_feature("web"):
 		var ours := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
-		if _mouse_was_ours and not ours and not is_open() and not _world.phone.visible:
+		if _mouse_was_ours and not ours and not is_open() and not _world.phone.visible and not get_tree().paused:  # (a card that asks has the mouse)
 			pause()
 			_mouse_was_ours = true
 		elif not is_open():

@@ -27,7 +27,9 @@ Once GitHub Pages is on for this repository (Settings > Pages > Source: GitHub A
 - **Sound**: engines that rev with speed, horns, footsteps, a city that hums by day and chirps with crickets at night
 - **Drive, ride, or take a car**: scooter, hatchback and taxi; walk up to a car in traffic and press E to take it (it stays yours in your save)
 - **Minimap**: turns with the camera, shows shops, fuel, the police, the hospital and home, and draws the way to where you are going
-- **A phone (P)**: a map of the whole island (tap a place and follow the way there, by road when you drive) and a jobs app with delivery work from shop to shop, paid by distance
+- **A phone (P)**: a map of the whole island (tap a place and follow the way there, by road when you drive), delivery work from shop to shop, messages from people you know, your bank, a small stock market, and a camera that takes pictures
+- **Work with a plan**: people around town have something for you: one story of thirteen missions with two endings, three side stories, a bank job planned on the wall of your garage. Fail, and you go on from the last checkpoint; done, play it again from the phone for a better medal
+- **Money that means something**: shops you can buy pay you every week; tills and an armoured van can be robbed, and are remembered
 - **Pedestrians** stroll the blocks and cross the street at zebra crossings when the cars have red
 - **No inventory screens, no button prompts**: you carry things in your hands, food is eaten on the spot, sellers talk to you, and whatever you can use glows softly
 - **Earn and spend**: deliver parcels by carrying them to the drop-off, buy hot dogs and coffee from street vendors
@@ -66,7 +68,7 @@ Once GitHub Pages is on for this repository (Settings > Pages > Source: GitHub A
 | Ask a seller about something else · honk while driving | Q |
 | Put down what you carry | G |
 | Check money and time | Tab |
-| Phone (map, jobs) | P |
+| Phone (map, work, messages, bank, camera) | P |
 | On the phone's map | drag, wheel, click to mark a place (keys: I J K L, + −, Enter; gamepad: right stick, triggers, X) |
 | Pause | Esc |
 | Save · load | F5 · F9 |

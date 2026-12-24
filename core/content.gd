@@ -13,6 +13,11 @@ var items: Dictionary = {}      # item id -> definition
 var vehicles: Dictionary = {}   # vehicle id -> definition
 var weapons: Dictionary = {}    # weapon id -> definition
 var regions: Dictionary = {}    # region id -> definition
+var people: Dictionary = {}     # person id -> someone with a name (the missions' cast)
+var missions: Dictionary = {}   # mission id -> definition (docs/missions.md)
+var businesses: Dictionary = {} # business id -> definition
+var companies: Dictionary = {}  # company id -> definition (what the market trades in)
+var interiors: Dictionary = {}  # interior id -> what stands in a hall
 var strings: Dictionary = {}    # language -> { key -> text }
 var language := "en"
 var errors: PackedStringArray = []
@@ -28,8 +33,8 @@ func load_all() -> void:
 	palette.clear()
 	items.clear()
 	vehicles.clear()
-	weapons.clear()
-	regions.clear()
+	for kept: Dictionary in [weapons, regions, people, missions, businesses, companies, interiors]:
+		kept.clear()
 	strings.clear()
 	_kinds.clear()
 	errors.clear()
@@ -40,12 +45,13 @@ func load_all() -> void:
 			if not String(key).begins_with("_"):
 				palette[key] = Color.html(String(raw_palette[key]))
 
-	# (ui/strings.json, and beside it a file for each part of the game with lines of its own.)
+	# (A file for each part of the game that has much to say: together they are one table.)
 	for file_name in DirAccess.get_files_at(CONTENT_ROOT + "/ui"):
-		var more = _read_json(CONTENT_ROOT + "/ui/" + file_name) if file_name.ends_with(".json") else null
-		if more is Dictionary:
-			for code: String in more.keys().filter(func(k: String) -> bool: return more[k] is Dictionary):
-				strings[code] = strings.get(code, {}).merged(more[code])
+		var table = _read_json(CONTENT_ROOT + "/ui/" + file_name) if file_name.ends_with(".json") else null
+		if table is Dictionary:
+			for tongue: String in table:
+				if table[tongue] is Dictionary:
+					strings[tongue] = (strings.get(tongue, {}) as Dictionary).merged(table[tongue])
 
 	_load_definitions(CONTENT_ROOT + "/base/items", "base", items)
 	_load_definitions(CONTENT_ROOT + "/base/vehicles", "base", vehicles)
@@ -63,6 +69,11 @@ func load_all() -> void:
 			_load_definitions(region_path + "/items", region_id, items)
 			_load_definitions(region_path + "/vehicles", region_id, vehicles)
 			_load_definitions(region_path + "/weapons", region_id, weapons)
+			_load_definitions(region_path + "/people", region_id, people)
+			_load_definitions(region_path + "/missions", region_id, missions)
+			_load_definitions(region_path + "/businesses", region_id, businesses)
+			_load_definitions(region_path + "/companies", region_id, companies)
+			_load_definitions(region_path + "/interiors", region_id, interiors)
 
 	for message in errors:
 		push_warning("[content] " + message)
@@ -117,9 +128,13 @@ func _read_json(path: String) -> Variant:
 ## Returns a definition's name in the player's language, falling back to English.
 func display_name(def: Dictionary) -> String:
 	var names = def.get("name", {})
-	if names is Dictionary:
-		return String(names.get(language, names.get("en", def.get("id", "?"))))
-	return String(def.get("id", "?"))
+	return words(names) if names is Dictionary and names.has("en") else String(def.get("id", "?"))
+
+
+## What a definition says, {"en": ..., "id": ...}, in the player's language, falling back
+## to English.
+func words(said: Dictionary) -> String:
+	return String(said.get(language, said.get("en", "")))
 
 
 ## The languages there are words in.

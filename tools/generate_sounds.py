@@ -323,6 +323,46 @@ def tuning() -> np.ndarray:
     noise = bandpass(dice.standard_normal(len(time)), 700, 4200) * (0.6 + 0.4 * np.sin(2 * np.pi * 9 * time))
     squeal = np.sin(2 * np.pi * np.cumsum(900 + 1500 * np.abs(np.sin(5.0 * time))) / RATE) * 0.22
     return (noise + squeal) * np.sin(np.pi * time / 0.45) ** 0.7
+def note(freq: float, start: float, seconds: float, fall: float, whole: float, over: float = 0.25) -> np.ndarray:
+    """One struck note in a sound `whole` seconds long."""
+    local = np.clip(t(whole) - start, 0, None)
+    on = (t(whole) >= start) * (local < seconds)
+    tone = np.sin(2 * np.pi * freq * local) + over * np.sin(2 * np.pi * freq * 2.01 * local)
+    return on * tone * np.minimum(1, local / 0.004) * np.exp(-local * fall) * np.minimum(1, (seconds - np.minimum(local, seconds)) / 0.02)
+
+
+def phone_ring() -> np.ndarray:
+    """Two rising calls of a marimba, and a rest."""
+    return sum(note(f, s + again, 0.4, 9, 2.4) for again in (0.0, 0.62) for f, s in [(523, 0.0), (659, 0.12), (784, 0.24), (659, 0.36)])
+
+
+def message() -> np.ndarray:
+    return note(880, 0.0, 0.3, 14, 0.5) + note(1319, 0.09, 0.4, 11, 0.5)
+
+
+def tap() -> np.ndarray:
+    return note(1500, 0.0, 0.06, 70, 0.08, 0.6)
+
+
+def pick_up() -> np.ndarray:
+    return note(392, 0.0, 0.12, 24, 0.3) + note(587, 0.06, 0.2, 18, 0.3)
+
+
+def mission_done() -> np.ndarray:
+    """Four notes up to an open chord that rings on."""
+    steps = [(294, 0.0), (440, 0.16), (587, 0.32)]
+    chord = [(740, 0.5), (587, 0.5), (880, 0.52)]
+    return sum(note(f, s, 1.0, 5, 2.4) for f, s in steps) + sum(note(f, s, 1.9, 2.4, 2.4) * 0.8 for f, s in chord)
+
+
+def camera_click() -> np.ndarray:
+    own = np.random.default_rng(5)
+    out = np.zeros(int(0.22 * RATE))
+    for start, size in [(0.0, 1.0), (0.09, 0.7)]:
+        local = np.clip(t(0.22) - start, 0, None)
+        out += (t(0.22) >= start) * own.standard_normal(len(out)) * np.exp(-local * 160) * size
+        out += note(2100, start, 0.03, 120, 0.22) * size * 0.5
+    return out
 
 
 def shot(seed: int, seconds: float, weight: float, snap: float, body: float, tail: float) -> np.ndarray:
@@ -388,6 +428,12 @@ if __name__ == "__main__":
     save("menu_pick", marimba([523, 784], 0.06, 0.26), 0.5)
     save("whistle", whistle(), 0.6)
     save("tuning", tuning(), 0.45)
+    save("phone_ring", phone_ring(), 0.55)
+    save("message", message(), 0.5)
+    save("tap", tap(), 0.4)
+    save("pick_up", pick_up(), 0.5)
+    save("mission_done", mission_done(), 0.6)
+    save("camera_click", camera_click(), 0.5)
     save("shot_light", shot(8001, 0.55, 150, 1.0, 0.9, 0.35), 0.85)
     save("shot_heavy", shot(8002, 0.7, 92, 0.9, 1.3, 0.5), 0.9)
     save("shot_shell", shot(8003, 0.75, 70, 0.7, 1.7, 0.55), 0.92)

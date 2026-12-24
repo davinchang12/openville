@@ -1,0 +1,180 @@
+{
+	"id": "bayport.first_of_the_month",
+	"title": {"en": "First of the Month", "id": "Tanggal Satu"},
+	"giver": "bayport.mara",
+	"arc": "main",
+	"order": 1,
+	"pay": 150,
+	"call": {
+		"en": "Jun, it's Mara, from the laundromat. Your uncle left you a house. He also left you a problem. Come by before nine.",
+		"id": "Jun, ini Mara, dari laundry. Pamanmu ninggalin rumah buat kamu. Dia juga ninggalin masalah. Mampir sebelum jam sembilan."
+	},
+	"cast": {
+		"mara": {"who": "bayport.mara", "at": {"shop": "LAUNDROMAT", "offset": [0.9, 0, 0.2], "turn": -10}},
+		"collector": {
+			"who": "bayport.collector",
+			"at": {"shop": "PAWN SHOP", "offset": [0.6, 0, 0.4]},
+			"pose": "lean",
+			"later": true
+		}
+	},
+	"scenes": {
+		"talk": {
+			"at": {"shop": "LAUNDROMAT"},
+			"shots": [
+				{
+					"from": [3.4, 1.7, 5.2],
+					"look": [0.2, 1.2, 0.4],
+					"to": [2.6, 1.6, 4.6],
+					"seconds": 4,
+					"fov": 42,
+					"marks": {
+						"you": {"at": [-0.5, 0, 1.2], "turn": -120},
+						"mara": {"at": [0.6, 0, 0.6], "turn": 60, "pose": "talk"}
+					},
+					"lines": [
+						{
+							"mara": {
+								"en": "You have his jaw. I hope that's all you have.",
+								"id": "Rahangmu mirip dia. Semoga cuma itu yang mirip."
+							}
+						},
+						{"you": {"en": "He said the house was paid for.", "id": "Dia bilang rumahnya sudah lunas."}}
+					]
+				},
+				{
+					"from": [-1.9, 1.6, 1.9],
+					"look": [0.6, 1.5, 0.6],
+					"seconds": 4,
+					"fov": 34,
+					"marks": {"mara": {"pose": "talk"}},
+					"lines": [
+						{
+							"mara": {
+								"en": "It was. Then he borrowed against it. For the whole street, he said. A new roof here, a boiler there.",
+								"id": "Memang. Terus dia gadaikan lagi. Buat satu jalan ini, katanya. Atap baru di sini, pemanas di sana."
+							}
+						},
+						{
+							"mara": {
+								"en": "Last week the note changed hands. Now we all owe Halden Harbour Group, and Halden doesn't bake.",
+								"id": "Minggu lalu surat utangnya pindah tangan. Sekarang kita semua ngutang ke Halden Harbour Group, dan Halden nggak bisa diajak ngopi."
+							}
+						}
+					]
+				},
+				{
+					"from": [1.7, 1.65, 1.6],
+					"look": [-0.5, 1.5, 1.2],
+					"seconds": 3,
+					"fov": 36,
+					"lines": [
+						{"you": {"en": "So what do they want?", "id": "Terus maunya mereka apa?"}},
+						{
+							"mara": {
+								"en": "Today? The first payment. Bakery, then flowers. Take it to a Mr. Brand outside the pawn shop, and get a receipt.",
+								"id": "Hari ini? Cicilan pertama. Toko roti, terus toko bunga. Antar ke Pak Brand di depan pegadaian, dan minta kuitansi."
+							}
+						}
+					]
+				}
+			]
+		}
+	},
+	"steps": [
+		{"do": "scene", "scene": "talk", "checkpoint": true},
+		{
+			"do": "take",
+			"thing": "bakery",
+			"model": {
+				"parts": [
+					{
+						"type": "rounded",
+						"size": [0.26, 0.02, 0.18],
+						"radius": 0.008,
+						"offset": [0, 0.88, 0],
+						"color": "wall_sand",
+						"material": "cloth"
+					},
+					{
+						"type": "cylinder",
+						"size": [0.42, 0.86, 0.42],
+						"offset": [0, 0.43, 0],
+						"color": "wall_grey",
+						"material": "metal"
+					}
+				]
+			},
+			"at": {"shop": "BAKERY", "offset": [1.2, 0, 0.1]},
+			"task": {"en": "Collect the envelope outside the bakery.", "id": "Ambil amplop di depan toko roti."}
+		},
+		{
+			"do": "take",
+			"thing": "flowers",
+			"model": {
+				"parts": [
+					{
+						"type": "rounded",
+						"size": [0.26, 0.02, 0.18],
+						"radius": 0.008,
+						"offset": [0, 0.88, 0],
+						"color": "wall_sand",
+						"material": "cloth"
+					},
+					{
+						"type": "cylinder",
+						"size": [0.42, 0.86, 0.42],
+						"offset": [0, 0.43, 0],
+						"color": "wall_grey",
+						"material": "metal"
+					}
+				]
+			},
+			"at": {"shop": "FLOWERS", "offset": [1.2, 0, 0.1]},
+			"task": {"en": "Collect the envelope outside the flower shop.", "id": "Ambil amplop di depan toko bunga."},
+			"say": [{"you": {"en": "Eight hundred and a coupon for scones.", "id": "Delapan ratus, plus kupon roti."}}]
+		},
+		{
+			"do": "talk",
+			"who": "collector",
+			"enter": ["collector"],
+			"checkpoint": true,
+			"task": {
+				"en": "Take the money to Mr. Brand, outside the pawn shop.",
+				"id": "Antar uangnya ke Pak Brand di depan pegadaian."
+			},
+			"lines": [
+				{
+					"collector": {"en": "Tern Street. All of it? That's sweet.", "id": "Tern Street. Semuanya? Manis sekali."}
+				},
+				{"you": {"en": "And a receipt.", "id": "Sama kuitansinya."}},
+				{
+					"collector": {
+						"en": "There's a late fee. Same again, by Friday. Every Friday.",
+						"id": "Ada denda telat. Segini lagi, hari Jumat. Setiap Jumat."
+					}
+				},
+				{"you": {"en": "It's the first. It isn't late.", "id": "Ini tanggal satu. Belum telat."}},
+				{"collector": {"en": "It is where I'm standing.", "id": "Dari tempat saya berdiri, sudah."}}
+			]
+		},
+		{
+			"do": "talk",
+			"who": "mara",
+			"by_phone": true,
+			"lines": [
+				{"mara": {"en": "He gave you a receipt?", "id": "Dia kasih kuitansi?"}},
+				{"you": {"en": "He gave me a Friday.", "id": "Dia kasih hari Jumat."}},
+				{
+					"mara": {
+						"en": "Then it isn't money they want. Go and see Teo at the bike shop. Buy a lock.",
+						"id": "Berarti bukan duit yang mereka mau. Temui Teo di bengkel sepeda. Beli gembok."
+					}
+				}
+			]
+		}
+	],
+	"extras": [{"kind": "under", "seconds": 420}, {"kind": "unhurt"}, {"kind": "unseen"}],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

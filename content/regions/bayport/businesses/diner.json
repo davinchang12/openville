@@ -1,0 +1,13 @@
+{
+	"id": "bayport.diner",
+	"name": {"en": "Sunset Diner", "id": "Sunset Diner"},
+	"shop": "SUNSET DINER",
+	"price": 6500,
+	"weekly": 800,
+	"about": {
+		"en": "Open late. The pie is older than the lease.",
+		"id": "Buka sampai malam. Painya lebih tua dari kontrak sewanya."
+	},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

@@ -1,0 +1,8 @@
+{
+	"id": "bayport.linus",
+	"name": {"en": "Linus Achterberg"},
+	"look": {"shirt": "wall_grey", "pants": "dark", "skin": "skin_light"},
+	"about": {"en": "Halden's accountant. Sleeps badly.", "id": "Akuntan Halden. Susah tidur."},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

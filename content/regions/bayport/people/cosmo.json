@@ -1,0 +1,15 @@
+{
+	"id": "bayport.cosmo",
+	"name": {"en": "Cosmo Vane"},
+	"letter": "C",
+	"at": {"shop": "SUNSET DINER", "offset": [1.2, 0, 0.4], "turn": 10},
+	"hours": [11, 23],
+	"look": {"shirt": "wall_pink", "pants": "dark", "skin": "skin_light"},
+	"about": {
+		"en": "Reviews restaurants for a paper nobody admits to reading.",
+		"id": "Nulis ulasan restoran di koran yang nggak ada yang ngaku baca."
+	},
+	"hello": {"en": "I'm between meals. It's a dark place.", "id": "Saya lagi di antara dua jam makan. Masa yang kelam."},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

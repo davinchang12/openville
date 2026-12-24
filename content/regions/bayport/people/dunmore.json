@@ -1,0 +1,11 @@
+{
+	"id": "bayport.dunmore",
+	"name": {"en": "Sgt. Coyle Dunmore"},
+	"look": {"shirt": "navy", "pants": "dark", "skin": "skin_light"},
+	"about": {
+		"en": "Desk sergeant. His watch costs more than his desk.",
+		"id": "Sersan jaga. Jamnya lebih mahal dari mejanya."
+	},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

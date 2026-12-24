@@ -105,6 +105,7 @@ func _run() -> void:
 	if part in [0, 3]:
 		await _steps()
 		await _skies()
+		await _work()
 		await _menus()
 		await _street_life()
 		await _jakarta()
@@ -1079,6 +1080,164 @@ func _screens() -> void:
 		get_tree().root.size = Vector2i(1266, 585)
 		await _screen("screen_phone_sharp")
 		_main.hud.dots = 0.0
+
+
+## Work: its board at home and somebody with a plan at it, the bank it is about, a hold-up,
+## a van, a shop for sale, and what the phone shows of all that. (None of it is on a base
+## from before there were missions.)
+func _work() -> void:
+	if not _main.systems.has("missions"):
+		return
+	var missions: Node = _main.systems["missions"]
+	var player: Node3D = _main.player
+	var fixed := _camera
+	var screen: Vector2i = get_tree().root.size
+	_sky_now("clear", 0.0)
+	_main.day_night.set_time(12.0)
+	_main.update_shops()
+	player.visible = true
+	await _bank()
+	await _held_up()
+	await _for_sale()
+	_main.hud.visible = true
+	await _phone_apps()
+	# A scene as it is played: its bars, its words, its camera.
+	missions.restore({})
+	missions.start("bayport.first_of_the_month")
+	await _wait(100)
+	await _scene_shot("work_scene")
+	missions.leave()
+	missions.restore({"done": {"bayport.pells_account": "gold"}})
+	await _wait(40)
+	missions.start("bayport.the_board")
+	await _wait(100)
+	await _scene_shot("work_scene_board")
+	if missions.run:
+		missions.quick = true
+		missions.run.objective.current().finish()
+		await _wait(20)
+		await _screen("work_choice")
+		missions.quick = false
+	missions.leave()
+	if is_instance_valid(missions._board):
+		_main.hud.visible = false
+		player.visible = false
+		var board: Node3D = missions._board
+		await _shot("work_board", board.global_transform * Vector3(0.3, 1.6, -2.0), board.global_transform * Vector3(0, 1.5, 0), 55)
+	missions.restore({})
+	_camera = fixed
+	player.visible = true
+	_main.hud.visible = false
+	_main.touch.visible = false
+	get_tree().root.size = screen
+
+
+## The bank: its front, its hall, behind the counter, and the vault with its door open.
+func _bank() -> void:
+	var bank: Node3D = null
+	for one: Node3D in get_tree().get_nodes_in_group("interior"):
+		bank = one
+	if bank == null:
+		return
+	var here := bank.global_transform
+	_main.player.visible = false
+	await _go(here * Vector3(0, 0, -6))
+	await _shot("work_bank_front", here * Vector3(-7, 2.0, -13), here * Vector3(0, 3.6, 0), 60)
+	await _go(here * Vector3(0, 0, 2))
+	await _shot("work_bank_hall", here * Vector3(1.6, 1.75, 0.5), here * Vector3(-0.7, 1.1, 6.5), 75)
+	bank.open("vault")
+	await _wait(200)
+	await _shot("work_bank_vault", here * Vector3(0.7, 1.7, maxf(7.8, bank.depth - 6.4)), here * Vector3(-0.1, 1.0, bank.depth - 1.0), 62)
+	bank.shut("vault")
+
+
+## A till with its clerk's hands up, and the van outside a shop with its guard.
+func _held_up() -> void:
+	var player: Node3D = _main.player
+	var c: Dictionary = _main.shop_counters[0]
+	var facing := Basis(Vector3.UP, float(c["yaw"]))
+	var till: Vector3 = c["counter"]
+	player.visible = true
+	player.global_position = till - facing.z * 1.4
+	player.set_facing(float(c["yaw"]) + PI)
+	await _wait(5)
+	var robbery: Node = _main.systems["robbery"]
+	robbery.begin()
+	await _wait(30)
+	await _shot("work_hold_up", till - facing.z * 2.6 + facing.x * 1.3 + Vector3.UP * 1.0, till + facing.z * 0.8 + Vector3.UP * 0.5, 65)
+	if not robbery.now.is_empty():
+		robbery.now["nature"] = "hits"
+		robbery.now["time"] = robbery.DRAWS_AFTER
+		await _wait(25)
+		await _shot("work_clerk_armed", till - facing.z * 2.6 + facing.x * 1.3 + Vector3.UP * 1.0, till + facing.z * 0.8 + Vector3.UP * 0.5, 65)
+	robbery.restore({})
+	GameState.heal(100.0)
+	_main.update_shops()
+	_main.wanted.clear()
+	_main.systems["missions"].done["bayport.first_of_the_month"] = "gold"
+	var rounds: Node = _main.systems["cash_van"]
+	var at: Vector3 = _main.jobs.shops.filter(func(shop: Dictionary) -> bool: return shop["name"] == rounds.shop_now())[0]["pos"]
+	player.visible = false
+	await _go(at)
+	await _wait(90)
+	if is_instance_valid(rounds.van):
+		var van: Transform3D = rounds.van.global_transform
+		await _shot("work_van", van * Vector3(-3.4, 1.8, 7.4), van * Vector3(0.5, 1.1, 1.6), 50)
+	_main.systems["missions"].done.clear()
+
+
+## A board on the pavement in front of a shop one can buy.
+func _for_sale() -> void:
+	var mine: Node = _main.systems["businesses"]
+	for id: String in mine._boards:
+		var board: Transform3D = mine._boards[id].global_transform
+		await _go(board.origin)
+		await _shot("work_for_sale", board * Vector3(-1.6, 1.5, -4.2), board * Vector3(0.9, 1.2, 0.5), 60)
+		return
+
+
+## The phone's screens, as the hud of this tier shows them.
+func _phone_apps() -> void:
+	var player: Node3D = _main.player
+	var phone: Control = _main.phone
+	var missions: Node = _main.systems["missions"]
+	player.visible = true
+	player.global_position = Vector3(2.5, 0.1, 40)
+	_main.camera_rig.yaw = 0.0
+	_main.camera_rig.snap_to_target()
+	var on := "wide" if Materials.high_quality else "phone"
+	get_tree().root.size = Vector2i(1280, 720) if on == "wide" else Vector2i(844, 390)
+	_main.touch.visible = on == "phone"
+	missions.restore({"done": {"bayport.first_of_the_month": "gold", "bayport.critics_table": "silver", "bayport.mirrors": "bronze"}, "facts": {"own_arcade": true}})
+	for k in 4:
+		missions._ring_round(missions.CALLS_AFTER + 1.0)
+	GameState.money = 2600
+	_main.systems["businesses"].buy(_main.systems["businesses"].all()[0]["id"])
+	_main.systems["market"].buy(_main.systems["market"].companies()[0]["id"], 6)
+	phone.toggle()
+	await _screen("work_%s_home" % on)
+	for app: String in ["jobs", "messages", "people", "bank", "market"]:
+		phone._open_app(app)
+		await _screen("work_%s_%s" % [on, app])
+	phone._screens["market"]._open_page(_main.systems["market"].companies()[0]["id"])
+	await _screen("work_%s_company" % on)
+	phone.toggle()
+	player.set_facing(0.0)
+	phone.camera.open()
+	await _wait(20)
+	await _scene_shot("work_%s_camera" % on)
+	phone.camera.close()
+	_main.systems["businesses"].restore({})
+	_main.systems["market"].restore({})
+
+
+## Whatever camera is looking now, with everything over it.
+func _scene_shot(shot_name: String) -> void:
+	RenderingServer.render_loop_enabled = true
+	for i in 8:
+		await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [_out, shot_name])
+	RenderingServer.render_loop_enabled = false
 
 
 ## At the wheel with a job's way ahead, which the lanes give.

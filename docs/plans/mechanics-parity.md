@@ -72,10 +72,10 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | 11 | Melee | punch, kick, dodge, counter, weapons | a combo, dodge and counter, double from behind, a bat and a wrench; people flee or fight back; no locking on to one of several (tested in `tests/parts/guns.gd`: "the third blow in a row", "out of the way of a blow") | 2 | done |
 | 12 ● | Firearms and aiming | free aim to full lock-on, eight weapon classes | seven classes as data; aim over the shoulder or fire from the hip, by hand on a mouse, helped on a pad and by touch, never through a wall; damage by part and distance, spread, kick (tested in `tests/parts/guns.gd`: "a shot finds the head", "nor anyone behind a wall") | 2 | done |
 | 13 | Weapon handling | ammo, attachments, a store, everything carried at once | magazines, reloads and four kinds of round; two sidearms and two long guns worn in sight, the rest in a trunk or the locker at home, all in the save; a gun store; no attachments (tested in `tests/parts/guns.gd`: "and no more", "a save keeps what you carry") | 2 | done |
-| 14 | Armed opponents | shoot back, use cover, chase by car | the way armed people fight is there (`core/gunman.gd`: error that grows with distance, speed and hurt, bursts, cover, flanking, giving up), tested in `tests/parts/guns.gd`; some of each gang and an armed robber fight so (tested in `tests/parts/street_life.gd`: "they fire, and it hurts"); the police do not yet (2.8) | 1 | M2 |
+| 14 | Armed opponents | shoot back, use cover, chase by car | the way armed people fight is there (`core/gunman.gd`: error that grows with distance, speed and hurt, bursts, cover, flanking, giving up), tested in `tests/parts/guns.gd`; armed so far: some of each gang and a robber in the street (`tests/parts/street_life.gd`: "they fire, and it hurts"), those in your way in three missions, the guard of the cash van and one clerk in five (`tests/parts/missions.gd`, `money.gd`); no officer (2.8) | 1 | M2 |
 | 15 | Shooting from vehicles | one-handed guns, thrown explosives | none | 0 | M4 |
 | 16 | Explosives and fire | grenades, sticky bombs, fuel trails that burn | grenades with a fuse, petrol bombs that leave the ground burning, cars that burn and explode; no trails, nothing that sticks (tested in `tests/parts/guns.gd`: "a grenade goes off", "leaves the ground burning") | 2 | done |
-| 17 | Allies | crew who follow, ride along and shoot | none | 0 | M5 |
+| 17 | Allies | crew who follow, ride along and shoot | people with a part to play (`core/cast_member.gd`): they walk where you walked, get in and out of your car with you, wait where they are told, and those with a gun fire at whoever comes for you; a mission is off if you lose one or let them go down. They do not shoot from a car (`tests/parts/missions.gd`: "is shot at by whoever is with you") | 2 | done |
 
 ### Police
 
@@ -121,9 +121,9 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 
 | # | System | Benchmark | Openville today | Now | To 2 |
 |---|---|---|---|---|---|
-| 43 ● | Missions | checkpoints, retry, replay, medals | delivery jobs and taxi fares | 1 | M5 |
-| 44 ● | Heists | board, approach, crew cuts of 4 to 15%, setup errands | none | 0 | M5 |
-| 45 | Side stories | givers on the map with their own arcs | none | 0 | M5 |
+| 43 ● | Missions | checkpoints, retry, replay, medals | a mission is a file (`docs/missions.md`): 16 kinds of step, checkpoints that are also what a save keeps, retry, let go after three failures, staged scenes, medals, replay. Bayport has 23, 13 of them one story with two endings; a scripted player finishes and fails every one of them in CI (`tests/parts/missions.gd`) | 3 | done |
+| 44 ● | Heists | board, approach, crew cuts of 4 to 15%, setup errands | one, in the bank: planned at a board at home, quiet or loud, a box man and a driver chosen by skill against cut (which is the time the vault takes and the car outside), two errands, eight bags for as long as you dare, the split; failed, it goes on from its last checkpoint (`tests/parts/missions.gd`, both ways) | 3 | done |
+| 45 | Side stories | givers on the map with their own arcs | three with their own people and two or three missions each, by the giver's letter on the map, at their hours; they write when something is up (`tests/parts/missions.gd`, `phone.gd`) | 2 | done |
 | 46 | Random events | 57 events of about 32 kinds | 13 kinds as data, one at a time with a cooldown, a dot on the map and a small reward: catch, stop, stay by, bring, race (6.5; `tests/parts/street_life.gd`) | 2 | done |
 | 47 | More than one protagonist | three, switched at will | one | 0 | M9 |
 | 48 | Completion | collectibles, stunt jumps, a 100% list | none | 0 | M9 |
@@ -136,10 +136,10 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 
 | # | System | Benchmark | Openville today | Now | To 2 |
 |---|---|---|---|---|---|
-| 53 | Earning | missions, heists, side jobs | deliveries ($8 and up), taxi fares | 1 | M5 |
-| 54 | Robbery | stores, armoured vans | none | 0 | M5 |
-| 55 | Property | 23 properties with weekly income | none (R7 brings a home) | 0 | M5 |
-| 56 | Markets | two stock exchanges moved by events | none | 0 | M5 |
+| 53 | Earning | missions, heists, side jobs | deliveries ($8 and up), taxi fares, missions ($100 to $500), a vault of $24,000 before the cuts, work only an owner gets, tills, a cash van, shares | 2 | done |
+| 54 | Robbery | stores, armoured vans | throw a punch or point a gun at a counter and the till empties over six seconds; the clerk gives it up, rings, or has a revolver under there; empty for two days, and that shirt is not served for three; a van on its rounds with an armed guard, once a day (`tests/parts/money.gd`) | 2 | done |
+| 55 | Property | 23 properties with weekly income | seven shops for sale by a board on the pavement, each paid back in about eight weeks; two have work of their own (`tests/parts/money.gd`) | 2 | done |
+| 56 | Markets | two stock exchanges moved by events | one, of six local companies, seeded by the hour and moved by crimes, weather, fares, property and what the story makes true (`tests/parts/money.gd`) | 2 | done |
 | 57 | Shops | weapons, cars, clothes, hair, tattoos | food, three shirts, fuel | 1 | M5 |
 | 58 | Home | save, sleep, wardrobe, garage | a home of your own (R7a): its bed sleeps and saves, its wardrobe has every shirt you bought, a car in its garage is kept while cars left in the street go back to their owners; a motel room | 2 | done |
 
@@ -147,7 +147,7 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 
 | # | System | Benchmark | Openville today | Now | To 2 |
 |---|---|---|---|---|---|
-| 59 | Phone | calls, texts, web, camera, quick save | map and jobs | 1 | M5 |
+| 59 | Phone | calls, texts, web, camera, quick save | map, work, messages, people to ring up, bank, market, a camera with a zoom that keeps small pictures and that missions ask for, save. No web (`tests/parts/phone.gd`) | 2 | done |
 | 60 | Saving | autosave, quick save, several slots | eight slots with where, when and a picture; quick save on F5; an autosave that waits for a safe moment; older saves brought up to date, damaged ones survived (`tests/parts/saves.gd`) | 2 | – |
 | 61 | Menus and settings | pause, options, rebinding | title over the living city, a pause that stops everything, picture, volume, language and look settings, every key and pad button movable; by keys, pad and finger (`tests/parts/front.gd`, `tests/web_look.py`) | 2 | – |
 | 62 | Radio and music | stations, a way to pick one, news that follows the story | four stations of our own music, on the air whether you listen or not, a dial on one key, hosts who tell what you have been up to; heard from the car beside you, dull under water (4.8, `tests/parts/radio.gd`) | 2 | done |
@@ -480,27 +480,29 @@ it, park it at home.
 
 ### M5 · Jobs with a plan
 
-- 5.1 `feat(missions): objectives as data`: a mission is a JSON file of steps, each
-  with a trigger, a goal and what fails it; checkpoints, retry, a skip after three
-  failures. The delivery job and the taxi fare move onto it first.
-- 5.2 `feat(crime): robberies` (item 9): aim at the clerk, the register empties, the
-  clerk remembers you; armoured vans.
-- 5.3 `feat(missions): people with work for you`: givers on the map and story arcs as
-  region content.
-- 5.4 `feat(missions): staged scenes`: a scene is camera moves, places to stand and
-  subtitles, in data.
-- 5.5 `feat(buildings): interiors as data`: rooms, doors and what stands in them from
-  JSON; a bank is the first.
-- 5.6 `feat(people): allies`: people on your side who follow, ride along, shoot and
-  wait with the car.
-- 5.7 ◆ `feat(crime): heists` (item 10): a board with two approaches, a crew chosen
-  by skill and cut, setup errands, the job, the split.
-- 5.8 `feat(economy): property`: businesses bought for a weekly income, some with
-  jobs of their own.
-- 5.9 `feat(economy): the market`: a local, seeded stock market moved by what happens
-  in the world.
-- 5.10 `feat(phone): calls, messages and a camera`.
-- 5.11 `feat(missions): replay and medals`: play one again against optional goals.
+- 5.1 ✅ `feat(missions): objectives as data`: one list of steps (`core/objective.gd`)
+  under the delivery, the taxi fare and every mission. A mission is a JSON file of
+  16 kinds of step (`core/mission_steps.gd`), which says places by what they are near.
+  Checkpoints, retry, let go after three failures. The validator knows every field.
+- 5.2 ✅ `feat(crime): robberies` (item 9): `core/robbery.gd` for the tills and
+  `core/cash_van.gd` for the van. How a clerk takes it goes by the shop and the day.
+- 5.3 ✅ `feat(missions): people with work for you`: people are files, with a letter for
+  the map and their hours. One story of 13 missions with two ways through the middle
+  and two endings, and three side stories.
+- 5.4 ✅ `feat(missions): staged scenes`: `core/scene_player.gd`: shots, marks, poses,
+  walks and lines in the frame of one place, skipped with a press.
+- 5.5 ✅ `feat(buildings): interiors as data`: `core/interior.gd` furnishes a hall the
+  city leaves behind a facade; the bank is the first, with a vault.
+- 5.6 ✅ `feat(people): allies`: people on your side who follow, ride along, wait and
+  shoot (`core/cast_member.gd`, with `core/gunman.gd`).
+- 5.7 ◆ ✅ `feat(crime): heists` (item 10): BOX 212, from the board in the garage to the
+  split. Skill is how long the lock takes and which car waits; a cut is a cut.
+- 5.8 ✅ `feat(economy): property`: `core/businesses.gd`, seven shops.
+- 5.9 ✅ `feat(economy): the market`: `core/market.gd`. The same hours bring the same
+  prices, played through or slept through.
+- 5.10 ✅ `feat(phone): calls, messages and a camera`: an app is a script
+  (`core/phone_app.gd`).
+- 5.11 ✅ `feat(missions): replay and medals`: from the phone, for a tenth of the money.
 
 Loop test: a three-step heist from the board to the split, failed once on purpose and
 resumed from its checkpoint.
@@ -593,7 +595,8 @@ the rules are. Cover (2.9) and climbing (7.1) read far better with it.
 - C1 `docs: contributing guide and templates` (item 16).
 - C2 `feat(tools): OpenStreetMap import` (item 17).
 - C3 `feat(save): world export and import` (item 18).
-- C4 `docs: writing missions and scenarios`, once 5.1 and 6.1 exist.
+- C4 `docs: writing missions and scenarios`: missions ✅ (`docs/missions.md`), scenarios
+  once 6.1 exists.
 
 **Size.** 96 lines here, and the 10 marked ◆ are several PRs each. Phase R so far ran at
 about three lines per working session, so this is on the order of 150 PRs. That is an
@@ -613,7 +616,7 @@ planned above.
 | Fuel as a resource | already here since Phase B | – |
 | Phone apps in place of websites | already the direction | 4.4, 4.7 |
 | Car theft gated by the car's security | R6 starts it | R6 |
-| Stores and banks robbed without a mission, with cooldowns | planned | 5.2 |
+| Stores and banks robbed without a mission, with cooldowns | stores and a van are here (5.2); the bank only by its mission | 5.2 |
 | 15 save slots and an autosave | eight and an autosave | 1.3 |
 | Two protagonists who can act together: the partner drives, covers you or waits with the car | switching is planned; acting together is a stretch on top of allies | 9.10, 5.6 |
 | A criminal reputation that changes how people react | stretch | 6.7 |

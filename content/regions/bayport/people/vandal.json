@@ -1,0 +1,7 @@
+{
+	"id": "bayport.vandal",
+	"name": {"en": "Bored kid", "id": "Anak iseng"},
+	"look": {"shirt": "orange", "pants": "dark", "skin": "skin_light"},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

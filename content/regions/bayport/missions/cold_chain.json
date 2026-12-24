@@ -1,0 +1,93 @@
+{
+	"id": "bayport.cold_chain",
+	"title": {"en": "Cold Chain", "id": "Rantai Dingin"},
+	"giver": "bayport.ruben",
+	"arc": "ruben",
+	"order": 42,
+	"after": ["bayport.night_shift"],
+	"pay": 280,
+	"call": {
+		"en": "Somebody has stolen a week of vaccines because the box looked like lunch.",
+		"id": "Ada yang nyolong vaksin seminggu, gara-gara kotaknya mirip bekal."
+	},
+	"cast": {
+		"ruben": {"who": "bayport.ruben", "at": {"shop": "PHARMACY", "offset": [1.3, 0, 0.4], "turn": -20}},
+		"one": {
+			"who": "bayport.thief",
+			"at": {"shop": "ARCADE", "offset": [-1.2, 0, 0.4], "turn": -60},
+			"side": "foe",
+			"health": 80,
+			"gives_up_at": 30
+		},
+		"two": {
+			"who": "bayport.thief_two",
+			"at": {"shop": "ARCADE", "offset": [1.4, 0, 0.5], "turn": 50},
+			"side": "foe",
+			"health": 70
+		}
+	},
+	"steps": [
+		{
+			"do": "talk",
+			"checkpoint": true,
+			"lines": [
+				{
+					"ruben": {
+						"en": "Two of them, outside the arcade, trying to work out what flavour it is.",
+						"id": "Berdua, di depan arcade, lagi nebak-nebak itu rasa apa."
+					}
+				},
+				{"you": {"en": "Should I call somebody?", "id": "Perlu saya telepon seseorang?"}},
+				{
+					"ruben": {
+						"en": "You're the somebody. I tried the sergeant. He asked if it was valuable.",
+						"id": "Kamu orangnya. Saya sudah coba sersan. Dia malah nanya itu mahal nggak."
+					}
+				}
+			]
+		},
+		{
+			"do": "knock_out",
+			"who": ["one", "two"],
+			"checkpoint": true,
+			"task": {
+				"en": "Get the box back from the two outside the arcade.",
+				"id": "Rebut kotaknya dari dua orang di depan arcade."
+			}
+		},
+		{
+			"do": "take",
+			"thing": "box",
+			"item": "bayport.cool_box",
+			"at": {"shop": "ARCADE", "offset": [0.2, 0, 0.7]},
+			"task": {"en": "Take the cool box.", "id": "Ambil kotak pendinginnya."}
+		},
+		{"do": "lose_police", "task": {"en": "Lose the police.", "id": "Lepas dari polisi."}},
+		{
+			"do": "bring",
+			"item": "bayport.cool_box",
+			"to": {"shop": "PHARMACY"},
+			"within": 3,
+			"checkpoint": true,
+			"task": {"en": "Bring it back to the pharmacy.", "id": "Bawa balik ke apotek."}
+		},
+		{
+			"do": "talk",
+			"who": "ruben",
+			"task": {"en": "Talk to Dr. Salt.", "id": "Ngobrol sama Dr. Salt."},
+			"lines": [
+				{
+					"ruben": {
+						"en": "Four degrees. You've kept your head. And theirs, mostly.",
+						"id": "Empat derajat. Kepalamu tetap dingin. Kepala mereka juga, sebagian besar."
+					}
+				},
+				{"you": {"en": "What do I owe you for a plaster?", "id": "Kalau plester bayarnya berapa?"}},
+				{"ruben": {"en": "Nothing. Hold still.", "id": "Gratis. Diam dulu."}}
+			]
+		}
+	],
+	"extras": [{"kind": "under", "seconds": 300}, {"kind": "unhurt"}, {"kind": "unseen"}],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

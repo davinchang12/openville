@@ -278,17 +278,19 @@ func ruko(width: float, floors: int, shop_name: String, left_exposed := false, r
 	var wall: Color = dice["wall"]
 	var corner := -1 if left_exposed else (1 if right_exposed else 0)
 	var house := Shophouse.new()
-	house.build(self, width, floors, shop_name, corner, interior, home_plate, dice)
+	house.build(self, width, floors, shop_name, corner, interior or front == "hall", home_plate, dice)
 	if not home_plate.is_empty() and front == "door":
 		_house_rooms(width, depth, h, wall)
 	elif not home_plate.is_empty():
 		_home_rooms(width, depth, h, wall)
+	elif front == "hall":
+		_hall_room(width, depth, h, wall)
 	elif interior:
 		_shop_room(width, depth, h, wall, dice["goods"])
 	else:
 		solid(Vector3(width, h, depth), Vector3(0, h * 0.5, depth * 0.5))
 	# What hides things behind it: the body, but where it is rounded only what is inside.
-	var foot := SHOP_ROOM_HEIGHT if interior or not home_plate.is_empty() else 0.0
+	var foot := SHOP_ROOM_HEIGHT if interior or front == "hall" or not home_plate.is_empty() else 0.0
 	var inset := 0.05 if foot > 0.0 else 0.3
 	if corner == 0:
 		occluder(Vector3(width, h - foot, depth), Vector3(0, (h + foot) * 0.5, depth * 0.5), inset)
@@ -488,6 +490,27 @@ func _shop_room(width: float, depth: float, h: float, wall: Color, goods: Array)
 	add("box", Vector3(width * 0.6, 0.08, 0.3), Vector3(0, 2.9, 2.4), "#fff3c4", "light", Vector3.ZERO, FINE)
 	# The glass either side of the door is solid too. (The door is main.gd's: it opens and
 	# shuts with the shop's hours.)
+	var pane := (width - SHOP_DOOR_WIDTH) * 0.5 - 0.2
+	for side: float in [-1.0, 1.0]:
+		solid(Vector3(pane, 2.8, 0.2), Vector3(side * (SHOP_DOOR_WIDTH * 0.5 + pane * 0.5), 1.4, -0.03))
+
+
+## An empty ground floor from the street to the back wall, for a landmark whose room is
+## furnished from a file (core/interior.gd): walls, a stone floor and a ceiling, the glass
+## either side of the door, and nothing else.
+func _hall_room(width: float, depth: float, h: float, wall: Color) -> void:
+	var half := width * 0.5
+	var room_h := SHOP_ROOM_HEIGHT
+	var inside := wall.lightened(0.2)
+	solid(Vector3(width, h - room_h, depth), Vector3(0, room_h + (h - room_h) * 0.5, depth * 0.5))
+	for x in [-half + 0.1, half - 0.1]:
+		add("box", Vector3(0.2, room_h, depth), Vector3(x, room_h * 0.5, depth * 0.5), inside)
+		solid(Vector3(0.2, room_h, depth), Vector3(x, room_h * 0.5, depth * 0.5))
+		occluder(Vector3(0.2, room_h, depth), Vector3(x, room_h * 0.5, depth * 0.5), 0.05)
+	add("box", Vector3(width - 0.4, room_h, 0.2), Vector3(0, room_h * 0.5, depth - 0.1), inside)
+	solid(Vector3(width - 0.4, room_h, 0.2), Vector3(0, room_h * 0.5, depth - 0.1))
+	add("box", Vector3(width - 0.4, 0.04, depth - 0.2), Vector3(0, 0.02, (depth - 0.2) * 0.5), "#cfc8b8", "concrete")
+	add("box", Vector3(width - 0.4, 0.05, depth - 0.2), Vector3(0, room_h - 0.03, (depth - 0.2) * 0.5), "#f2efe8")
 	var pane := (width - SHOP_DOOR_WIDTH) * 0.5 - 0.2
 	for side: float in [-1.0, 1.0]:
 		solid(Vector3(pane, 2.8, 0.2), Vector3(side * (SHOP_DOOR_WIDTH * 0.5 + pane * 0.5), 1.4, -0.03))
