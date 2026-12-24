@@ -25,6 +25,9 @@ var _world: Node
 var _rooms := {}  # number in `places` -> Room
 var _people: Node3D
 var _look_in := 0.0
+## The camera that sees no further than the walls round it, and how far it saw before.
+var _shut_in: Camera3D
+var _saw := 0.0
 
 
 func setup(world: Node) -> void:
@@ -48,6 +51,30 @@ func _process(delta: float) -> void:
 		_look_in = LOOK
 		_look(eye)
 	_work(eye)
+	_no_further(camera, eye)
+
+
+## Inside a room, with the street behind you, nothing past its walls is drawn: the city there
+## is some hundred draws, and not one of them is seen.
+func _no_further(camera: Camera3D, eye: Vector3) -> void:
+	var room: Node3D = at(eye) if camera else null
+	if room and not room.ready_now:
+		room = null
+	if room and not room.street_in(camera):
+		var enough := Vector2(room.width, room.depth).length() + 2.0
+		if _shut_in != camera or not is_equal_approx(camera.far, enough):
+			_as_far_as_before()
+			_shut_in = camera
+			_saw = camera.far
+			camera.far = enough
+	else:
+		_as_far_as_before()
+
+
+func _as_far_as_before() -> void:
+	if is_instance_valid(_shut_in):
+		_shut_in.far = _saw
+	_shut_in = null
 
 
 func _look(eye: Vector3) -> void:

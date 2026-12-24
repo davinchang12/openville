@@ -369,7 +369,7 @@ func _leap() -> bool:
 
 ## How much lower the head is than standing (m), for the camera.
 func stoops() -> float:
-	return 0.95 if rolling > 0.0 else 0.85 if sliding > 0.0 else 0.45 if crouching and _mover == null else 0.0
+	return 0.95 if rolling > 0.0 else 0.85 if sliding > 0.0 else 0.45 if crouching and _mover == null else 0.4 if busy and _model.pose in ["sit", "sip"] else 0.0
 
 
 # --- Low ----------------------------------------------------------------------------------

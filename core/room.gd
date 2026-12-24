@@ -425,6 +425,17 @@ func seen_from(eye: Vector3) -> bool:
 	return holds(eye) or (local.z < 0.6 and local.z > -26.0 and absf(local.x) < 1.6 - local.z * 1.8)
 
 
+## Is any of its front, where the street shows, in that camera's picture?
+func street_in(camera: Camera3D) -> bool:
+	var corners: Array[Vector3] = []
+	for corner: Vector2 in [Vector2(-0.5, -0.2), Vector2(0.5, -0.2), Vector2(0.5, 3.3), Vector2(-0.5, 3.3)]:
+		corners.append(transform * Vector3(corner.x * width, corner.y, 0.05))
+	for side: Plane in camera.get_frustum():
+		if corners.all(func(corner: Vector3) -> bool: return side.is_point_over(corner)):
+			return false
+	return true
+
+
 func show_it(on: bool) -> void:
 	if on == visible:
 		return

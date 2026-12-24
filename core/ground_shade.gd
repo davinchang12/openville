@@ -286,7 +286,7 @@ func _under(thing: Node3D, rise: Vector2) -> PackedFloat32Array:
 	var along := thing.global_basis.z.normalized()
 	across.y = across.x * rise.x + across.z * rise.y
 	along.y = along.x * rise.x + along.z * rise.y
-	var dark := 0.6
+	var dark := 0.36 if thing.has_meta(&"room") else 0.6  # (indoors the light comes from all over)
 	# In the air it stays on the ground below, fainter the higher.
 	if thing.get("on_ground") == false or (thing.is_in_group("player") and not thing.is_on_floor()):
 		var down := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.3, at + Vector3.DOWN * 6.0, 1)

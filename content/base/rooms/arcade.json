@@ -8,8 +8,8 @@
   "aisle": 0.0,
   "walls": {"color": "#33305a", "dado": "#241f42"},
   "floor": {"color": "#3c3560", "look": "carpet"},
-  "ceiling": "#2c2848",
-  "ambient": "#6a5f88",
+  "ceiling": "#3e3860",
+  "ambient": "#7f74a0",
   "pieces": [
     {"put": "neon", "at": 5.0, "by": "left", "color": "#38d6d0", "wide": 7.0, "up": 2.6, "bright": 1.1, "reach": 5.0},
     {"put": "neon", "at": 5.0, "by": "right", "color": "#ff4fa0", "wide": 7.0, "up": 2.6, "bright": 1.1, "reach": 5.0},

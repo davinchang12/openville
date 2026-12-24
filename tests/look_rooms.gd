@@ -9,21 +9,21 @@ const Clothes := preload("res://core/clothes.gd")
 ## Kind -> [the hour, where the camera stands and looks at in the room's own space (z below
 ## zero: from its back)].
 const VIEWS := {
-	"clothes_smart": [13.0, [1.7, 1.75, 0.7], [-0.7, 0.9, 6.0]],
-	"clothes_cheap": [13.0, [1.7, 1.75, 0.7], [-0.7, 0.9, 6.0]],
+	"clothes_smart": [13.0, [0.2, 1.75, 1.0], [-0.5, 0.9, 6.0]],
+	"clothes_cheap": [13.0, [0.2, 1.75, 1.0], [-0.5, 0.9, 6.0]],
 	"barber": [13.0, [-1.6, 1.7, 0.8], [0.9, 0.95, 5.2]],
 	"tattoo": [16.0, [-1.6, 1.7, 0.8], [0.6, 0.9, 5.2]],
 	"bar": [21.0, [1.6, 1.7, 0.8], [-0.7, 1.0, 6.0]],
-	"club": [23.0, [2.6, 1.8, 0.9], [-1.0, 1.0, 8.0]],
-	"cinema": [19.0, [-3.0, 1.9, 4.6], [0.5, 1.4, 12.0]],
+	"club": [23.0, [1.4, 1.8, 0.9], [-0.6, 1.0, 8.0]],
+	"cinema": [19.0, [-2.6, 1.9, 4.6], [0.5, 1.5, 12.0]],
 	"arcade": [19.0, [1.6, 1.7, 0.8], [-0.6, 1.0, 6.0]],
 	"diner": [9.0, [1.6, 1.7, 0.8], [-0.6, 0.9, 6.0]],
 	"coffee": [9.0, [1.6, 1.7, 0.8], [-0.6, 0.9, 6.0]],
 	"gym": [9.0, [1.6, 1.7, 0.8], [-0.6, 0.9, 6.0]],
 	"supermarket": [13.0, [1.8, 1.8, 0.7], [-0.5, 0.9, 6.0]],
 	"records": [13.0, [1.6, 1.7, 0.8], [-0.6, 0.9, 6.0]],
-	"hotel_lobby": [20.0, [1.7, 1.75, 0.8], [-0.6, 1.0, 7.0]],
-	"flat": [10.0, [1.7, 1.75, 0.7], [-0.6, 0.8, 6.5]],
+	"hotel_lobby": [20.0, [0.2, 1.75, 0.9], [0.2, 1.0, 7.0]],
+	"flat": [10.0, [0.2, 1.75, 0.7], [-0.6, 0.8, 6.5]],
 }
 
 var _look: Node
@@ -34,6 +34,8 @@ func run(look: Node) -> void:
 	_look = look
 	_main = look._main
 	var rooms: Node = _main.systems["rooms"]
+	await _dressed()
+	await _at_the_mirror()
 	for kind: String in VIEWS:
 		if look._only != "" and not ("room_" + kind).begins_with(look._only):
 			continue
@@ -43,10 +45,9 @@ func run(look: Node) -> void:
 		var view: Array = VIEWS[kind]
 		_main.day_night.set_time(view[0])
 		var facade: Transform3D = place["facade"]
-		_main.player.global_position = facade * Vector3(0, 0.1, -2.5)
+		# (You are behind the camera; at a cinema inside, or there is no film on.)
+		_main.player.global_position = facade * Vector3(0, 0.1, 1.2 if kind.begins_with("cinema") else -2.5)
 		await _look._shot("room_" + kind, facade * _point(view[1]), facade * _point(view[2]), 72.0)
-	await _dressed()
-	await _at_the_mirror()
 
 
 func _point(at: Array) -> Vector3:
@@ -73,20 +74,21 @@ func _dressed() -> void:
 		[{"top": "base.dotted_tee", "bottom": "base.pleated_skirt", "shoes": "base.canvas_shoes"}, {"cut": "bob", "color": "pink", "beard": "none"}, "woman"]]
 	var there: Array[Node3D] = []
 	for n in outfits.size():
-		there.append(_someone(clothes, facade, Vector3(-1.2 + n * 0.8, 0.02, 4.6), PI if n % 2 == 0 else PI * 0.92, _colored(outfits[n][0]), outfits[n][1], none, outfits[n][2] == "woman"))
-	await _look._shot("dressed_outfits", facade * Vector3(0.0, 1.35, 1.1), facade * Vector3(0.0, 0.95, 4.6), 42.0)
-	await _look._shot("dressed_outfits_back", facade * Vector3(0.0, 1.35, 8.1), facade * Vector3(0.0, 0.95, 4.6), 42.0)
+		there.append(_someone(clothes, facade, Vector3(-1.2 + n * 0.8, 0.02, 2.9), 0.0 if n % 2 == 0 else -0.25, _colored(outfits[n][0]), outfits[n][1], none, outfits[n][2] == "woman"))
+	await _look._shot("dressed_outfits", facade * Vector3(0.0, 1.35, 0.35), facade * Vector3(0.0, 0.95, 2.9), 56.0)
+	await _look._shot("dressed_outfits_back", facade * Vector3(0.0, 1.5, 5.4), facade * Vector3(0.0, 0.95, 2.9), 56.0)
 	_gone(there)
 	var cuts := [["curls", "black_brown", "stubble"], ["short", "blond", "none"], ["swept", "chestnut", "full"], ["crest", "teal", "short"], ["shaved", "dark", "stubble"], ["long", "copper", "none"], ["bun", "dark", "none"]]
 	for n in cuts.size():
-		there.append(_someone(clothes, facade, Vector3(-1.35 + n * 0.45, 0.02, 3.6), PI + (n - 3) * 0.12, Clothes.START, {"cut": cuts[n][0], "color": cuts[n][1], "beard": cuts[n][2]}, none, n > 4))
+		there.append(_someone(clothes, facade, Vector3(-1.35 + n * 0.45, 0.02, 3.6), (3 - n) * 0.12, Clothes.START, {"cut": cuts[n][0], "color": cuts[n][1], "beard": cuts[n][2]}, none, n > 4))
 	await _look._shot("dressed_hair", facade * Vector3(0.0, 1.66, 1.7), facade * Vector3(0.0, 1.58, 3.6), 44.0)
 	_gone(there)
 	for n in 3:
 		var ink := [{"left_arm": 0, "right_arm": 0, "back": 3, "neck": 0}, {"left_arm": 2, "right_arm": 5, "back": 0, "neck": 0}, {"left_arm": 9, "right_arm": 8, "back": 0, "neck": 6}][n] as Dictionary
-		there.append(_someone(clothes, facade, Vector3(-0.75 + n * 0.75, 0.02, 3.4), [0.0, PI + 1.0, PI - 0.9][n], Clothes.START.merged({"top": "base.tee:white"}, true), {"cut": "crop", "color": "dark", "beard": "none"}, ink, false, n == 0))
+		there.append(_someone(clothes, facade, Vector3(-0.75 + n * 0.75, 0.02, 3.4), [PI, 1.0, -0.9][n], Clothes.START.merged({"top": "base.tee:white"}, true), {"cut": "crop", "color": "dark", "beard": "none"}, ink, false, n == 0))
 	await _look._shot("dressed_ink", facade * Vector3(0.0, 1.35, 1.5), facade * Vector3(0.0, 1.2, 3.4), 44.0)
 	_gone(there)
+	room.keep_staff()
 
 
 ## Each piece in one of the colours it comes in.

@@ -95,7 +95,7 @@ func _run() -> void:
 	_camera.far = 6000.0
 	_main.add_child(_camera)
 	await _wait(200)
-	# (CI draws the five parts on five machines.)
+	# (CI draws the six parts on six machines.)
 	var args := OS.get_cmdline_user_args()
 	var part := 0
 	for arg in args:
@@ -115,10 +115,10 @@ func _run() -> void:
 		await _screens()
 	if part in [0, 4]:
 		await _weapons()
-		if ResourceLoader.exists("res://core/rooms.gd"):
-			await load("res://tests/look_rooms.gd").new().run(self)
 	if part in [0, 5]:
 		await _districts()
+	if part in [0, 6] and ResourceLoader.exists("res://core/rooms.gd"):
+		await load("res://tests/look_rooms.gd").new().run(self)
 	if part in [0, 3]:
 		await _steps()
 		await _skies()

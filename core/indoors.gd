@@ -151,9 +151,11 @@ func _look() -> void:
 	var room: Node3D = _rooms().at(at) if on_foot else null
 	if room == null:
 		_greeted = ""
+		_player.remove_meta(&"room")
 		_show_film(null)
 		spot = _on_a_roof(at)
 	else:
+		_player.set_meta(&"room", room.id)
 		_show_film(room if room.ready_now else null)
 		spot = _nearest(room, at) if room.ready_now else {}
 	if spot.is_empty():
