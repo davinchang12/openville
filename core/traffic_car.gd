@@ -1114,6 +1114,10 @@ func _along(delta: float) -> void:
 	if def.has("two_wheels"):
 		_model.rotation.z = clampf(atan2(speed * wrapf(rotation.y - turned, -PI, PI) / delta, 9.8), -0.7, 0.7)
 	_run_into(was_at, delta)
+	# (Several steps at once may go past the point it drives to: on it goes from there.)
+	var left := delta - to_target.length() / speed if speed > 0.5 and not red and not mind.backing() else 0.0
+	if left > 0.001:
+		_along(left)
 
 
 ## Traffic brakes for whoever is ahead (see core/driver_mind.gd). If you are on foot and it reaches

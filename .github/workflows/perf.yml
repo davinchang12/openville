@@ -121,14 +121,19 @@ jobs:
         run: ./godot --headless --path . res://tests/parts.tscn -- --part=cars
       - name: The same as a phone, three steps to a picture
         if: always()
-        run: ./godot --headless --fixed-fps 20 --path . res://tests/parts.tscn -- --quality=phone --part=cars,chase
+        run: |
+          bad=0
+          # (chase runs ten times as fast, the others four times: this many is three steps to a picture)
+          ./godot --headless --fixed-fps 200 --path . res://tests/parts.tscn -- --quality=phone --part=chase || bad=1
+          ./godot --headless --fixed-fps 80 --path . res://tests/parts.tscn -- --quality=phone --part=cars,street_life || bad=1
+          exit $bad
       - name: And without this branch
         if: always()
         run: |
           git fetch -q --depth=1 origin wave/four && git worktree add -q --detach ../main FETCH_HEAD
-          cp tests/parts/chase.gd ../main/tests/parts/
           ./godot --headless --path ../main --import > /dev/null 2>&1 || true
-          ./godot --headless --fixed-fps 20 --path ../main res://tests/parts.tscn -- --quality=phone --part=cars,chase
+          ./godot --headless --fixed-fps 200 --path ../main res://tests/parts.tscn -- --quality=phone --part=chase || true
+          ./godot --headless --fixed-fps 80 --path ../main res://tests/parts.tscn -- --quality=phone --part=cars,street_life
       - uses: actions/upload-artifact@v4
         if: always()
         with:
