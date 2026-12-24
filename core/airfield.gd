@@ -29,6 +29,9 @@ const BRIDGE := Vector3(180.0, 21.0, -262.0)
 const BRIDGE_OPEN := 104.0
 const JETTY := Vector3(-104.0, 0.0, -63.5)
 
+## From how far off (m) the field is drawn: from the air, not from the streets of the city.
+const SEEN_FROM := 1800.0
+
 ## A plane goes over this often (s), at this speed and this high over everything on its way.
 const GOES_OVER := Vector2(150.0, 280.0)
 const PASSES_AT := 46.0
@@ -117,7 +120,7 @@ func _furnish() -> void:
 	Kit.unfinished_bridge(yard, BRIDGE, BRIDGE_OPEN, world.world_gen.sea_level - yard.global_position.y)
 	yard.floodlight(Vector3(-150.0, 0, 40.0), 9.0, Vector3(1, 0, -0.6))
 	yard.floodlight(Vector3(-24.0, 0, 38.0), 9.0, Vector3(-1, 0, -0.6))
-	yard.finish(3200.0)
+	yard.finish(SEEN_FROM)
 
 
 # --- One of nobody's ----------------------------------------------------------------------

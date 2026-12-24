@@ -201,7 +201,7 @@ func _build(cfg: Dictionary, place: Dictionary) -> Dictionary:
 		"apron": doors = AirfieldKit.apron(yard, half)
 	yard.words(Content.display_name(cfg).to_upper(), Vector3(gate + GATE_WIDE * 0.5 + 6.6, 1.95, front + 0.12), 0.42, Color("f4f4f0"))
 	yard.block(Vector3(6.4, 0.9, 0.08), Vector3(gate + GATE_WIDE * 0.5 + 6.6, 1.95, front + 0.05), Color("a8322a"))
-	yard.finish()
+	yard.finish(1500.0 if cfg["look"] == "apron" else 650.0)  # (a hangar is seen from the air)
 	var guard: Node3D = PersonScript.new()
 	guard.setup(&"guard", world.region.get("city", {}), Vector2i.ZERO, 0, 1)
 	guard.go("stand")
