@@ -91,11 +91,9 @@ jobs:
           mkdir pace
           (yes c || true) | timeout 600 ./godot --headless -d --fixed-fps 60 --path . --rendering-method gl_compatibility \
             res://tests/pace.tscn -- --quality=browser 2>&1 | python3 tests/pace_profile.py | tee pace/functions.txt
-      - name: What each vehicle takes to build
-        run: |
-          (yes c || true) | timeout 200 ./godot --headless -d --path . --rendering-method gl_compatibility -s tests/model_times.gd > models.txt 2>&1 || true
-          grep MODEL models.txt
-          python3 tests/pace_profile.py < models.txt | tee pace/models.txt
+      - name: Its own checks
+        if: always()
+        run: ./godot --headless --path . res://tests/parts.tscn -- --part=ready,quality,vehicles,cars,front
       - uses: actions/upload-artifact@v4
         if: always()
         with:
