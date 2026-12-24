@@ -53,6 +53,7 @@ func _ready() -> void:
 		world.terrain.build_near_now(_frame.origin)
 	if world.phone.visible:
 		world.phone.toggle()
+	world.phone.camera.close()  # (a picture may be what the scene follows on)
 	if world.player.vehicle:
 		world.player.exit_vehicle()
 	world.player.movers.push_front(self)
