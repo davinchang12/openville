@@ -213,7 +213,7 @@ func _process(delta: float) -> void:
 		else:
 			late[unit] = maxf(0.0, late[unit] - delta * CATCHES_UP)
 			if looking and bodies.size() < BODIES and _off(unit, here) < SEEN_FROM:
-				_bring_out(unit)
+				_bring_out(unit, jumped)
 	if looking:
 		_look_round(here)
 
@@ -291,12 +291,15 @@ func _write_the_boards(number: int) -> void:
 
 # --- One you can see ----------------------------------------------------------------------
 
-func _bring_out(unit: int) -> void:
+## The first one takes some working out: a little at a time while it is still far off, all of
+## it in one go where the clock has just jumped and it may stand right before you.
+func _bring_out(unit: int, whatever_it_takes: bool) -> void:
 	var body: Node3D
 	if _spare.is_empty():
 		for def: Dictionary in _kinds.values():
-			if not Content.make_ready(def["model"], Time.get_ticks_usec() + 3000):
-				return  # (a little in every look, until it is there to be built)
+			if not Content.make_ready(def["model"], 0 if whatever_it_takes else Time.get_ticks_usec() + 3000):
+				_look = 0.0
+				return
 		body = Train.new()
 		add_child(body)
 		body.setup(_kinds, _side)
@@ -316,11 +319,9 @@ func _bring_out(unit: int) -> void:
 ## The body of a unit whatever it takes: you are about to be in it.
 func body_of(unit: int) -> Node3D:
 	if not bodies.has(unit):
-		for def: Dictionary in _kinds.values():
-			Content.make_ready(def["model"])
 		if bodies.size() >= BODIES:
 			_put_away(bodies.keys()[0])
-		_bring_out(unit)
+		_bring_out(unit, true)
 	return bodies[unit]
 
 
