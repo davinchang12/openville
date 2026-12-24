@@ -997,6 +997,15 @@ func _search_spot_now(delta: float) -> Vector3:
 	return _search_spot
 
 
+## They heard something over there (a whistle, running feet): looking for you, that is
+## where they look next.
+func hear(where: Vector3) -> void:
+	if state == "chase" and _wanted != null and not _wanted.seen:
+		_search_at = _wanted.last_seen
+		_search_spot = where
+		_search_left = SEARCH_EACH
+
+
 ## Close to the player: hold on until the arrest; from three stars, throw punches too.
 func _arrest(delta: float, player: Node3D) -> void:
 	if player.vehicle and absf(player.vehicle.speed) > 1.0:
