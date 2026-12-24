@@ -217,7 +217,7 @@ func _at_gunpoint() -> void:
 	# Out of their sight there is nobody to shoot at.
 	wanted.set_process(false)
 	wanted.seen = false
-	await t.frames(2)
+	await t.frames(12)  # (steps, several of them to a frame when time is hurried)
 	t.check(cop.gun.foe == null and not cop.gun.hands.raised, "nobody sees you, nobody aims")
 	wanted.set_process(true)
 	var id: String = cop.gun.weapon.id
