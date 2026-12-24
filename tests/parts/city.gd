@@ -4,6 +4,10 @@ extends RefCounted
 ## (The other parts and the long run play in the three blocks it once was.)
 
 const CityPlan := preload("res://core/city_plan.gd")
+const CityLots := preload("res://core/city_lots.gd")
+const Lanes := preload("res://core/lanes.gd")
+const Ways := preload("res://core/ways.gd")
+const WorldGen := preload("res://core/world_gen.gd")
 const Population := preload("res://core/population.gd")
 
 ## How fast you cross it, driving (m/s).
@@ -16,13 +20,19 @@ var _plan: CityPlan
 
 
 func run(t: Node) -> void:
+	# (Beside the three blocks it once was: the first picture must not come later for it.)
+	var began := Time.get_ticks_msec()
+	await t.world()
+	var once := Time.get_ticks_msec() - began
+	await t._leave_world()
 	t.small_bayport(false)
 	var before := Performance.get_monitor(Performance.MEMORY_STATIC)
-	var began := Time.get_ticks_msec()
+	began = Time.get_ticks_msec()
 	_main = await t.world()
-	print("COST bayport ready with its first five steps in %d ms" % (Time.get_ticks_msec() - began))
+	print("COST bayport ready with its first five steps in %d ms, %d ms when it was three blocks" % [Time.get_ticks_msec() - began, once])
 	_city = _main.city
 	_plan = _city.plan
+	_time_the_start()
 	_check_places(t)
 	_check_streets(t)
 	await _check_buildings(t)
@@ -31,6 +41,23 @@ func run(t: Node) -> void:
 	await _check_crossing(t, before)
 	await _check_old_save(t)
 	await _check_towns(t)
+
+
+## What of the start each part of a planned city takes (ms).
+func _time_the_start() -> void:
+	var cfg: Dictionary = _main.city_cfg
+	var parts := {
+		"every address": func() -> void: CityLots.new(cfg),
+		"lanes": func() -> void: Lanes.on_wheels(cfg, _main.world_gen.roads, 1.0),
+		"ways on foot": func() -> void: Ways.on_foot(cfg, _main.world_gen, Vector3.INF, Vector3.INF),
+		"the land": func() -> void: WorldGen.new(_main.region["world"], _plan.bounds(), _plan.gates, _plan),
+	}
+	var took := {}
+	for part: String in parts:
+		var began := Time.get_ticks_usec()
+		(parts[part] as Callable).call()
+		took[part] = snappedf((Time.get_ticks_usec() - began) / 1000.0, 0.1)
+	print("COST of the start: ", took)
 
 
 func _put(at: Vector3) -> void:
