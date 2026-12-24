@@ -1888,7 +1888,9 @@ func _run() -> void:
 	check(thirsty.fuel < full - 0.05, "driving burns fuel (%.2f L used)" % (full - thirsty.fuel))
 	player.exit_vehicle()
 	thirsty.fuel = thirsty.fuel_capacity
-	player.global_position = Vector3(2.5, 0, 22)
+	# (On the pavement: in the lane beside it a passing car throws them, and somebody lying
+	# in the street throws no punch in the checks below.)
+	player.global_position = Vector3(7.5, 0.15, 25)
 	player.velocity = Vector3.ZERO
 	_main.terrain.build_near_now(player.global_position)
 	await frames(5)
@@ -1924,7 +1926,7 @@ func _run() -> void:
 	var pp_asks: Array = Array(pp_source.split("\n")).filter(func(line: String) -> bool: return line.contains("role ==") or line.contains("role !=") or line.contains("match role"))
 	check(pp_source.length() > 1000 and pp_asks.is_empty(), "no line of the script asks which role someone is (%s)" % [pp_asks])
 	# One of each, made by hand, standing still.
-	var pp_spot: Vector3 = player.global_position + Vector3(30, 0, 0)
+	var pp_spot := Vector3(32.5, 0, 22)
 	var pp_walker: Node3D = _stander(pp_spot)
 	var pp_officer: Node3D = pp_script.new()
 	pp_officer.setup(&"officer", _main.region.get("city", {}), Vector2i.ZERO, 0, 1, {"skin": "skin_tan", "speed": 1.6})
@@ -2148,6 +2150,7 @@ func _run() -> void:
 	player.global_position = ck_deli["way"][1]  # (behind the counter, at its end)
 	_face(player, ck_who, 1.2)
 	player._punch_cool = 0.0
+	var ck_you := _on_what(player)
 	var ck_landed: Node3D = player.punch()
 	_main.wanted.clear()
 	# (Along the pavement, to the end of that side that is further from where it happened.)
@@ -2199,7 +2202,7 @@ func _run() -> void:
 			and ck_furthest > 15.0 and ck_seconds < 65.0 and ck_bought and ck_who.block == ck_deli["block"] and ck_who.crossings == 0 and ck_no_dice
 			and ck_who.position.distance_to(ck_deli["clerk"]) < 0.01 and absf(angle_difference(ck_who.rotation.y, ck_deli["yaw"])) < 0.01 and not ck_who.is_processing()
 			and ck_who.health == 100.0 - player.PUNCH_DAMAGE and player.focus == ck_till and ck_till.can_interact(player),
-			"punched, the clerk runs out round the counter and at the door, as far as %.0f m off along their own block; nobody is at the till meanwhile, to sell, to call out or to ask; %.0f s later they are back behind it and serve again (%s; points of the way passed: %d; away from where it happened: %s; at the till meanwhile: %s; calls out again after: %s; dice thrown: %s)" % [ck_furthest, ck_seconds, ck_went, ck_passed, ck_away, ck_refused, ck_bought, not ck_no_dice])
+			"punched (you are %s), the clerk runs out round the counter and at the door, as far as %.0f m off along their own block; nobody is at the till meanwhile, to sell, to call out or to ask; %.0f s later they are back behind it and serve again (%s; points of the way passed: %d; away from where it happened: %s; at the till meanwhile: %s; calls out again after: %s; dice thrown: %s)" % [ck_you, ck_furthest, ck_seconds, ck_went, ck_passed, ck_away, ck_refused, ck_bought, not ck_no_dice])
 	# From wherever they end up they come back: knocked out at their place; and left on
 	# another side of their block, or across the street, the shorter way round.
 	var ck_backs: Array = []
@@ -2359,9 +2362,11 @@ func _run() -> void:
 	await frames(40)  # NPCs near the camera wake up
 	bystander.global_position = punched.global_position + Vector3(6, 0, 0)
 	check(bystander.state == "walk", "a passer-by is just walking")
+	player.get_up()  # (whatever drove by in the meantime)
 	_face(player, punched, 1.2)
+	var you := _on_what(player)
 	var landed: Node3D = player.punch()
-	check(landed == punched and is_equal_approx(punched.health, 100.0 - player.PUNCH_DAMAGE), "a punch lands on whoever stands in front (%.0f hp left)" % punched.health)
+	check(landed == punched and is_equal_approx(punched.health, 100.0 - player.PUNCH_DAMAGE), "a punch lands on whoever stands in front (%.0f hp left; you are %s)" % [punched.health, you])
 	check(punched.state == "flee", "a punched pedestrian runs away (%s)" % punched.state)
 	check(bystander.state == "flee", "people who saw it run too (%s)" % bystander.state)
 	check(player.punch() == null, "punches need a moment between them")
@@ -6951,6 +6956,15 @@ func _face(player: Node3D, other: Node3D, gap: float) -> void:
 	player.global_position = other.global_position + away * gap + Vector3(0, 0.1, 0)
 	player.velocity = Vector3.ZERO
 	player.set_facing(atan2(away.x, away.z))
+
+
+## What a punch depends on, in a word, for the check that one landed.
+func _on_what(player: Node3D) -> String:
+	if player.vehicle:
+		return "in a vehicle"
+	if player.swimming:
+		return "swimming"
+	return "thrown" if player.thrown else "on your feet"
 
 
 ## Injected input reaches nodes on the next process frame (physics frames can run several
