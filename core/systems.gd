@@ -13,6 +13,7 @@ extends RefCounted
 const ALL := {
 	"shots": "res://core/shots.gd",
 	"gunplay": "res://core/gunplay.gd",
+	"cover": "res://core/cover.gd",
 	"weapon_rack": "res://core/weapon_rack.gd",
 	"gun_store": "res://core/gun_store.gd",
 }

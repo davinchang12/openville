@@ -113,6 +113,7 @@ core/
   hit_volumes.gd   what a straight line touches first: a wall, a part of a person, a part of a vehicle
   shots.gd         what a shot or a blast does, whoever's it is: harm, tracer, puff, sound, and the crime
   gunplay.gd       you and your weapons: what you carry, aiming, firing, the help a thumb gets, the save
+  cover.gd         behind a wall or down behind a car: along it, up or out to aim, blind fire
   reticle.gd       the marks in the middle of the picture while a weapon is up, and the rounds left
   gunman.gd        how anyone else fights with a weapon: police, gangs and jobs use the same one
   thrown_weapon.gd, ground_fire.gd  a grenade or a bottle in the air, and ground that burns

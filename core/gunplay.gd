@@ -46,6 +46,8 @@ var world: Node3D
 var player: Node3D
 var shots: Node3D
 var hands: WeaponInHand
+## What you are behind (core/cover.gd).
+var cover: Node
 ## What you have on you, and which of it is in your hand (-1: nothing).
 var carried: Array[Weapon] = []
 var held := -1
@@ -310,6 +312,8 @@ func _sight() -> Array[Vector3]:
 	var eye: Transform3D = world.camera_rig._camera.global_transform
 	var way := -eye.basis.z
 	var level := maxf(0.0, (player.global_position + Vector3.UP * 1.4 - eye.origin).dot(way))
+	if cover and cover.covered():
+		level += 1.0  # (nor what you are behind)
 	return [eye.origin + way * level, way]
 
 
@@ -329,6 +333,8 @@ func _from_hand(there: Vector3) -> Vector3:
 
 ## Where the shots start: the muzzle, or your chest where it pokes through a wall.
 func _muzzle() -> Vector3:
+	if cover and cover.covered() and not aiming:
+		return cover.blind()
 	var chest := player.global_position + Vector3.UP * (1.0 if player._model.low else 1.35)
 	var out := hands.muzzle()
 	return out if HitVolumes.clear(world, chest, out) else chest

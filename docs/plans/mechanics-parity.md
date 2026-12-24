@@ -57,7 +57,7 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | 1 ● | Moving | walk, sprint, jump, climb, vault, ladders, crouch | walk 4 m/s, run 8, jump, wade | 1 | M7 |
 | 2 | Health, stamina, armour | regen only up to 50%, five armour tiers, stamina drains health when spent | health comes back by itself to a half, food and sleep give the rest; armour in five weights takes blows and shots first; energy is stamina (tested in `tests/parts/guns.gd`: "health comes back to a half", "five weights of armour") | 2 | done |
 | 3 | Falls and being hit | fall damage, ragdoll, hit by cars | falls hurt by landing speed; cars throw people and you; a rider is thrown off; thrown by rule, no ragdoll (R5) | 2 | done |
-| 4 | Cover | snap, peek, blind fire | none | 0 | M2 |
+| 4 | Cover | snap, peek, blind fire | one key puts you behind whatever there is, low or high; along it to its end, up or out to aim, blind fire over it, no going round corners (tested in `tests/parts/guns.gd`: "you get down behind a low wall", "only the weapon comes up over it") | 2 | done |
 | 5 | Stealth | stealth mode, takedowns, noise | none | 0 | M7 |
 | 6 | Swimming and diving | dive, about 15 s of breath plus skill, scuba | surface swimming, drowning | 1 | M7 |
 | 7 | Parachute | steer, brake, land | none | 0 | M8 |
@@ -371,8 +371,9 @@ noon, and count who you meet.
   go round to your side, press forward and run when hurt.
 - 2.8 `feat(police): armed response`: arrest at gunpoint at one star, fire at three.
   (Body armour for you in five weights: ✅.)
-- 2.9 `feat(combat): cover`: crouch, snap to cover, peek, fire blind. The crouch pose
-  is built here.
+- 2.9 ✅ `feat(combat): cover`: down behind whatever is there, or with your back to a
+  wall; along it, up over it or out past its end to aim, blind fire. (The crouch pose
+  came with the poses.)
 - 2.10 `feat(combat): shooting from the saddle`: one-handed guns from a scooter,
   where the rider is in the open. From a car it waits for 4.4.
 - 2.11 `feat(vehicles): bullets and cars`: tyres burst (open since R2), a holed tank

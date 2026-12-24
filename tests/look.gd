@@ -325,6 +325,25 @@ func _weapons() -> void:
 	await _shot("guns_fire", Vector3(3.6, 1.8, 38), Vector3(1.0, 0.9, 30), 55)
 	_main.day_night.set_time(16.0)
 
+	# You, down behind a parked car, and up to aim over it.
+	var cover: Node = _main.systems["cover"]
+	for one in get_tree().get_nodes_in_group("vehicle"):
+		if one.vehicle_id == "base.hatchback":
+			player.global_position = one.global_position + one.global_basis.x.normalized() * 1.9 + Vector3.UP * 0.2
+			player.set_facing(atan2(one.global_basis.x.x, one.global_basis.x.z))
+			rig.yaw = player.facing()
+	rig.pitch = -0.05
+	rig.snap_to_target()
+	_main.hud.visible = true
+	await _wait(20)
+	cover.take()
+	await _screen("guns_you_in_cover")
+	gunplay.hold_aim(true)
+	await _screen("guns_you_over_it")
+	gunplay.hold_aim(false)
+	cover.leave()
+	_main.hud.visible = false
+
 	# Someone who shoots back, behind a parked car.
 	var car: Node3D = null
 	for one in get_tree().get_nodes_in_group("vehicle"):

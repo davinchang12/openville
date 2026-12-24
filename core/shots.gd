@@ -192,13 +192,14 @@ func hurt(who: Node3D, part: StringName, damage: float, by: Node3D, point: Vecto
 
 
 func _hurt_vehicle(car: Node3D, part: StringName, damage: float, by: Node3D, point: Vector3) -> void:
+	var player: Node3D = world.player
+	if part == &"glass" and player.vehicle == car and by != player:
+		player.struck_by_shot(&"torso", damage * THROUGH_GLASS, by, point)
+	# (Last: a car out of the traffic may be another node after it.)
 	if car.has_method("struck_by_shot"):
 		car.struck_by_shot(part, damage, by, point)
 	elif car.has_method("take_damage"):
 		car.take_damage(damage * float(ON_A_VEHICLE.get(part, 0.25)))
-	var player: Node3D = world.player
-	if part == &"glass" and player.vehicle == car and by != player:
-		player.struck_by_shot(&"torso", damage * THROUGH_GLASS, by, point)
 
 
 static func _is_down(who: Node3D) -> bool:

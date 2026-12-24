@@ -50,6 +50,7 @@ func run(p_t: Node) -> void:
 	await _room_on_you()
 	await _thrown()
 	await _fists()
+	await _behind_something()
 	_human_error()
 	await _takes_cover()
 	await _gunman_in_the_open()
@@ -76,6 +77,7 @@ func _afresh() -> void:
 	if player.vehicle:
 		player.exit_vehicle()
 	player.get_up()
+	main.systems["cover"].leave()
 	player.global_position = HERE
 	player.velocity = Vector3.ZERO
 	player.set_facing(0.0)
@@ -472,6 +474,73 @@ func _fists() -> void:
 	player._punch_cool = 0.0
 	var landed: Node3D = player.punch()
 	t.check(landed == two and is_equal_approx(1000.0 - two.health, float(bat["damage"])) and float(bat["damage"]) > player.PUNCH_DAMAGE, "a bat reaches further than a fist and hits harder (%.0f)" % (1000.0 - two.health))
+
+
+## Down behind a low wall, up to aim, and firing over it without looking.
+func _behind_something() -> void:
+	await _afresh()
+	var cover: Node = main.systems["cover"]
+	_wall(HERE + Vector3(0, 0.45, -1.2), Vector3(4, 1.1, 0.4))
+	var foe := _someone(HERE + Vector3(0, 0, -12))
+	await t.frames(10)
+	var took: bool = cover.take()
+	await t.frames(40)
+	var eyes: Vector3 = foe.global_position + Vector3.UP * 1.6
+	t.check(took and player._model.low and absf(player.global_position.z - (HERE.z - 1.0 + cover.GAP)) < 0.08, "you get down behind a low wall, close up to it (%.2f m off)" % (player.global_position.z - HERE.z + 1.0))
+	t.check(not HitVolumes.clear(main, eyes, HitVolumes.chest(player)), "and it is between you and whoever is over there")
+	Input.action_press("move_right")
+	await t.frames(150)
+	Input.action_release("move_right")
+	var end := player.global_position.x - HERE.x
+	t.check(cover.covered() and end > 1.2 and end < 2.0, "along it you go as far as it goes (%.2f of 2.00 m)" % end)
+	player.global_position.x = HERE.x
+	gunplay.take("base.pistol")
+	gunplay.draw(0)
+	gunplay.hold_aim(true)
+	await t.frames(40)
+	t.check(not player._model.low and HitVolumes.clear(main, eyes, HitVolumes.chest(player)) and cover.covered(), "aiming, you are up over it, and can be hit")
+	await _look_at(HitVolumes.chest(foe))
+	gunplay.pull(true)
+	await t.frames(3)
+	gunplay.pull(false)
+	t.check(foe.health < 100.0, "and can hit (%.0f left)" % foe.health)
+	gunplay.hold_aim(false)
+	await t.frames(40)
+	t.check(player._model.low and not HitVolumes.clear(main, eyes, HitVolumes.chest(player)), "let go, and you are down again")
+	var went := [INF]
+	var count := func(by: Node3D, muzzle: Vector3, _hits: Array[Dictionary]) -> void:
+		if by == player:
+			went[0] = muzzle.y - player.global_position.y if HitVolumes.clear(main, muzzle, muzzle + Vector3(0, 0, -6)) else -1.0
+	shots.fired.connect(count)
+	await t.frames(20)
+	gunplay.pull(true)
+	await t.frames(4)
+	gunplay.pull(false)
+	shots.fired.disconnect(count)
+	t.check(went[0] > 1.0 and went[0] < 1.5 and player._model.low, "fired without aiming, only the weapon comes up over it (%.2f m)" % went[0])
+	Input.action_press("move_back")
+	await t.frames(30)
+	Input.action_release("move_back")
+	t.check(not cover.covered() and not player._model.low, "walk away from it and you are out of it")
+	# Behind the end of a wall you cannot see over.
+	await _afresh()
+	_wall(HERE + Vector3(-1.6, 1.5, -1.2), Vector3(4, 3, 0.4))
+	await t.frames(3)
+	took = cover.take()
+	await t.frames(40)
+	var foe_too := _someone(HERE + Vector3(1.0, 0, -12))
+	await t.frames(3)
+	eyes = foe_too.global_position + Vector3.UP * 1.6
+	var hidden := not HitVolumes.clear(main, eyes, HitVolumes.chest(player))
+	gunplay.take("base.pistol")
+	gunplay.draw(0)
+	gunplay.hold_aim(true)
+	await t.frames(40)
+	var peeks := HitVolumes.clear(main, eyes, HitVolumes.chest(player))
+	gunplay.hold_aim(false)
+	await t.frames(40)
+	t.check(took and hidden and peeks and not HitVolumes.clear(main, eyes, HitVolumes.chest(player)), "at the end of a high wall you step out to aim, and back (%s, %s)" % [hidden, peeks])
+	cover.leave()
 
 
 # --- Them --------------------------------------------------------------------------------
