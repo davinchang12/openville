@@ -8,8 +8,6 @@ const FOOT := "foot"
 ## On foot when the police were told of a car, or the other way round: they might be the
 ## one only this near to where they were last seen (m).
 const NEARBY := 40.0
-## The parts of a vehicle that do not make its colour.
-const TRIM := ["rubber", "chrome", "dark", "glass"]
 
 var shirt := ""
 var ride := ""  # FOOT, or a vehicle's id
@@ -24,19 +22,16 @@ static func of(player: Node3D) -> RefCounted:
 	if car == null or car.def.get("rider_visible", false):
 		look.shirt = GameState.outfit if GameState.outfit != "" else "blue"
 	look.ride = FOOT if car == null else car.vehicle_id
-	look.paint = "" if car == null else paint_of(car.def)
+	look.paint = "" if car == null else paint_of(car.def, car.paint)
 	var way: Vector3 = player.velocity if car == null else -car.global_transform.basis.z * car.speed
 	if Vector2(way.x, way.z).length() > 1.0:
 		look.going = ("east" if way.x > 0.0 else "west") if absf(way.x) > absf(way.z) else ("south" if way.z > 0.0 else "north")
 	return look
 
 
-## The colour a vehicle is called by.
-static func paint_of(def: Dictionary) -> String:
-	for part: Dictionary in def["model"]["parts"]:
-		if not TRIM.has(part["color"]):
-			return part["color"]
-	return ""
+## The colour a vehicle is called by: its own (`paint`), or the one all of its kind have.
+static func paint_of(def: Dictionary, paint: String) -> String:
+	return paint if paint != "" else Content.bodywork(def["model"])
 
 
 func known() -> bool:

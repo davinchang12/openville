@@ -99,7 +99,7 @@ A **mark** has a `color`, a `material`, and:
 
 **`wheel`** is a tyre and its rim: `size` is `[width, diameter, diameter]`, `color` the rim's, `spokes` how many (0: a plain steel wheel). Give the one on the left and `mirror` it. Each wheel follows the ground under it, rolls, and steers if it is in front of the middle. A vehicle on land needs at least one.
 
-Give the bodywork the material `carpaint`. A model with `carpaint` in it is drawn as one mesh whatever its colors, so everything else on it has to be `plastic`, `metal`, `glass`, `rubber`, `dark`, `cloth`, `wood`, `paint` or `light`. `paints`, a list of palette colors next to `model`, is what the bodywork comes in: which car has which goes by the car, not by the dice.
+Give the bodywork the material `carpaint`. A model with `carpaint` in it is drawn as one mesh whatever its colors, so everything else on it has to be `plastic`, `metal`, `glass`, `rubber`, `dark`, `cloth`, `wood`, `paint` or `light`. `paints`, a list of palette colors next to `model`, is what the bodywork comes in: which car has which goes by the car, not by the dice. Witnesses and the police radio name a car by it, so every color in `paints` needs a word of its own in `content/ui/strings.json`, as `color_<name>`.
 
 `model.box` (`[[x, y, z], [x, y, z]]`, lowest corner and highest) is what the vehicle collides with. Without it that is the box round all of its parts, mirrors too. Keep the body at least 25 cm off the ground, where the collision box starts.
 

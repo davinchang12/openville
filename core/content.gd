@@ -169,7 +169,7 @@ func variant(region_traffic: Dictionary, vehicle_id: String, pos: Vector3) -> St
 
 
 ## The color a model's bodywork is drawn in ("": it has none).
-func _bodywork(model: Dictionary) -> String:
+func bodywork(model: Dictionary) -> String:
 	for part in model.get("parts", []):
 		if part.get("material", "") == "carpaint":
 			return String(part.get("color", "white"))
@@ -182,7 +182,7 @@ func _painted(model: Dictionary, paint: String) -> Dictionary:
 	if not _recipes.has(plain):
 		_recipes[plain] = _recipe(model)
 	var out: Dictionary = _recipes[plain].duplicate()
-	var was := color(_bodywork(model))
+	var was := color(bodywork(model))
 	var finish := CarPaint.uv("carpaint", "")
 	out["drawn"] = out["drawn"].map(func(drawn: Dictionary) -> Dictionary:
 		var arrays: Array = drawn["mesh"].surface_get_arrays(0)
@@ -206,7 +206,7 @@ func _painted(model: Dictionary, paint: String) -> Dictionary:
 ## (core/car_paint.gd), and from afar one simpler mesh stands in for all of it.
 func _recipe(model: Dictionary) -> Dictionary:
 	var parts: Array = model.get("parts", [])
-	var skin := _bodywork(model) != ""
+	var skin := bodywork(model) != ""
 	var near := {}   # material -> faces
 	var lamps := []  # the faces of the tail lamps
 	var roles := {}  # [role, side] -> faces

@@ -37,6 +37,7 @@ func run(p_t: Node) -> void:
 	await _known_again()
 	await _another_shirt()
 	await _another_way_to_travel()
+	await _another_colour()
 	await _told_what_was_seen()
 	await _missed_car()
 	GameState.subtitle.disconnect(_on_said)
@@ -124,7 +125,14 @@ func _the_table() -> void:
 				without.append("%s in %s" % [kind, language])
 	var colours := {}
 	for id: String in Content.vehicles:
-		colours[Description.paint_of(Content.vehicles[id])] = true
+		var paints: Array = Content.vehicles[id].get("paints", [""])
+		var called := {}
+		for paint: String in paints:
+			var colour: String = Description.paint_of(Content.vehicles[id], paint)
+			colours[colour] = true
+			called[Content.strings["en"].get("color_" + colour, colour)] = true
+		if called.size() < paints.size():
+			without.append("%s, two of whose colours are called the same" % id)
 	for shirt: String in ["blue"] + Content.items.values().map(func(item: Dictionary) -> String: return item.get("effects", {}).get("outfit", {}).get("shirt", "blue")):
 		colours[shirt] = true
 	for colour: String in colours:
@@ -391,6 +399,27 @@ func _another_way_to_travel() -> void:
 	wanted.last_seen = player.global_position + Vector3(0, 0, 5)
 	var beside_it: float = await _until(5.0, func() -> bool: return wanted.seen)
 	t.check(far_off == INF and beside_it < 5.0, "told of a car, they pass over someone on foot 80 m from it, and look twice at one beside it (known after %.1f s)" % beside_it)
+
+
+## From one hatchback into the next, with nobody looking.
+func _another_colour() -> void:
+	var known: Array = []
+	var starred: Array = []
+	for next: String in ["navy", "red"]:
+		await _afresh()
+		var first: Node3D = main.spawn_vehicle("base.hatchback", HERE + Vector3(0, 0.2, 0), 0.0, "test:first", "red")
+		var second: Node3D = main.spawn_vehicle("base.hatchback", HERE + Vector3(0, 0.2, 7), 0.0, "test:second", next)
+		player.enter_vehicle(first)
+		_wanted_and_gone(2)
+		player.exit_vehicle()
+		player.enter_vehicle(second)
+		starred.append(await _until(8.0, func() -> bool: return wanted.stars == 1) < 8.0)
+		_officer_at(second.global_position + Vector3(0, 0, -10), Vector3.BACK)
+		known.append(await _until(4.0, func() -> bool: return wanted.seen) < 4.0)
+		player.exit_vehicle()
+		first.queue_free()
+		second.queue_free()
+	t.check(starred == [true, false] and known == [false, true], "wanted in a red hatchback: in a dark blue one a star goes and an officer lets you by, in another red one neither (a star gone %s, known %s)" % [starred, known])
 
 
 func _told_what_was_seen() -> void:
