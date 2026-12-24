@@ -142,6 +142,14 @@ core/
   places.gd        where something is by what it is called, for missions
   robbery.gd       holding up a till; cash_van.gd: the van on its rounds
   businesses.gd    shops you can buy, and what they pay a week
+  races.gd         races (docs/games.md): who waits where and when, the grid, the countdown, places, prizes and records; score_board.gd shows them
+  race_course.gd   the line a race is run along, laid from its places by street, over land or over water, and its gates (race_gate.gd)
+  racer.gd         a rival at the wheel, on two wheels or in a boat; race_runner.gd: one on foot or swimming
+  shooting_range.gd  the range out of town: a course for each class of weapon, medals, cheaper rounds
+  pastimes.gd      who plays what where, and for how much; pastime.gd is one game, with its rules in pastime_darts, _hoops, _arms, _fishing and _golf
+  finds.gd         what lies about to be picked up or photographed, with a glint and a sound near by; stunt_jumps.gd: the ramps, and the camera that films you
+  completion.gd    how much of it all is done, summed from whatever system has a `tally()`; reward.gd: what finishing something brings
+  town_places.gd   the parts of the land by their own names: a corner, a kerb, a promenade, a village's edge, the coast
   market.gd        a small stock market, seeded by the hour and moved by what happens
   interior.gd      a room of the city furnished from a file (the bank)
   touch_controls.gd  on-screen joystick, look drag and round buttons for touch screens; which ones depends on what you are doing

@@ -149,6 +149,8 @@ A vehicle with `"air": true` flies: it has no wheels and no `handling`, and the 
 
 A mission is a JSON file too, and so are the people in it, the shops one can buy and the rooms one can walk into. [docs/missions.md](docs/missions.md) has every field, with examples.
 
+Races, courses on the shooting range, pastimes, things to find and stunt jumps are JSON files as well: [docs/games.md](docs/games.md).
+
 ## Add a weapon
 
 One JSON file in `content/base/weapons/` or `content/regions/<region>/weapons/`; the gun store sells it and the rest follows. Make up the name: no real makers or models. Copy the nearest one and move the numbers.
