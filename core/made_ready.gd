@@ -7,6 +7,7 @@ extends Node
 ##   turn is finished on the spot, as ever.
 ## - The skin of every kind of animal (core/animal_mesh.gd): likewise, those of the street
 ##   first. None comes out before there is one.
+## - The bodies of the people of the street, in all they wear there: one a frame, under a menu.
 ## - What grows and swims in the sea (core/sea_life.gd): one shape a frame, under a menu.
 ## - Every sound: read, and in a browser handed to the page, which plays them.
 ## - Its look (core/shader_warmth.gd), where the graphics card is given its programs one by
@@ -18,6 +19,7 @@ const ShaderWarmth := preload("res://core/shader_warmth.gd")
 const LettersReady := preload("res://core/letters_ready.gd")
 const Screen := preload("res://core/screen.gd")
 const AnimalBody := preload("res://core/animal_body.gd")
+const Humanoid := preload("res://core/humanoid.gd")
 
 const SOUNDS := "sounds/"
 ## What goes on for as long as its cause does, beside the engines and sirens of vehicles.
@@ -29,6 +31,7 @@ const ANIMALS_IN_PLAY := 0.03
 
 var _world: Node
 var _models: Array[Dictionary] = []
+var _outfits := Humanoid.outfits()
 var _sounds: Array[Array] = []  # [path, whether it goes on]
 var _warmth: Node3D  # null: not begun, or done
 var _cold := RenderingServer.get_current_rendering_method() == "gl_compatibility" and DisplayServer.get_name() != "headless"
@@ -86,6 +89,8 @@ func _process(_delta: float) -> void:
 	var skins := AnimalBody.Shape.make_next(maxf(left, 0.0))
 	if in_menu:
 		_world.systems["sea_life"].make_next()
+		if not _outfits.is_empty():
+			Humanoid.Body.of.callv(_outfits.pop_back())
 	if not _sounds.is_empty():
 		_have(_sounds.pop_front())
 	if _models.is_empty() and _sounds.is_empty() and skins and not _cold:

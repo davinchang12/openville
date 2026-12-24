@@ -30,6 +30,8 @@ const WOOD := Color("b07a4b")
 const LAMP := Color("fff0cf")
 ## The board turns to the next train every so many seconds.
 const TURNS_EVERY := 1.0
+## Points of the way to the town that are found in one step.
+const POINTS := 4
 
 var number := 0
 var line: RefCounted
@@ -106,13 +108,20 @@ func _find_the_town(station: Dictionary) -> void:
 	if reach == 0.0:  # (to the edge of the city, straight out from the steps)
 		way = here.basis.x * town_side
 		far = maxf(_gen.city_gap(from.x, from.z) + 2.0, 6.0)
-	way = way.normalized()
-	for k in ceili(far / 4.0) + 1:
+	_steps.push_front(_find_the_way.bind(from, way.normalized(), far, 0))
+
+
+## A few points of the way there, 4 m apart, as far as water or a road.
+func _find_the_way(from: Vector3, way: Vector3, far: float, first: int) -> void:
+	var last := ceili(far / 4.0)
+	for k in range(first, mini(first + POINTS, last + 1)):
 		var p := from + way * minf(k * 4.0, far)
 		p.y = Yard._as_drawn(_gen, p)
 		if _gen.height(p.x, p.z) < _gen.sea_level + 0.4 or path.size() > 2 and _gen.roads.distance(p.x, p.z) < 5.0:
-			break
+			return
 		path.append(p)
+	if first + POINTS <= last:
+		_steps.push_front(_find_the_way.bind(from, way, far, first + POINTS))
 
 
 # --- Platforms ----------------------------------------------------------------------------
@@ -387,8 +396,16 @@ func _draw_floors(floors: RailShapes.Band) -> void:
 
 
 func _draw_things() -> void:
-	_show(_batch.build("Things"))
+	var pieces := _batch.pieces(MeshBatcher.MAIN)
 	_batch = null
+	var drawn := MeshInstance3D.new()
+	drawn.name = "Things"
+	drawn.mesh = ArrayMesh.new()
+	_show(drawn)
+	for piece: Array in pieces:
+		if piece[0] == Materials.built_material():
+			piece[0] = _lit
+		_steps.push_front(MeshBatcher.add_piece.bind(drawn.mesh, piece))
 
 
 func _show(part: MeshInstance3D) -> void:

@@ -103,6 +103,9 @@ func setup(p_world: Node) -> void:
 		lines.append(line)
 	late.resize(_units.size())
 	_last = now()
+	# (What a stop is made of, while nobody waits for it.)
+	_sign_mesh()
+	Prop.mesh_of("shelter")
 
 
 # --- By the clock -------------------------------------------------------------------------
@@ -226,7 +229,8 @@ func _process(delta: float) -> void:
 			_bring_out(unit, false)
 	if looking:
 		for stop in _stops.size():
-			_mind_the_stop(stop, here)
+			if _mind_the_stop(stop, here):
+				break  # (the next one at the next look)
 
 
 func _bring_out(unit: int, whatever_it_takes: bool) -> void:
@@ -457,11 +461,14 @@ func _mark(line: BusLine, k: int) -> Node3D:
 	return _marks[stop]
 
 
-func _mind_the_stop(stop: int, here: Vector3) -> void:
+## True when it was put up just now.
+func _mind_the_stop(stop: int, here: Vector3) -> bool:
 	var one: Dictionary = _stops[stop][0].stops[_stops[stop][1]]
 	var far: float = (one["at"] as Transform3D).origin.distance_to(here)
-	if not _posts.has(stop) and far < STOP_FROM:
-		_posts[stop] = _build_stop(stop, one["at"])
+	if _posts.has(stop) or far >= STOP_FROM:
+		return false
+	_posts[stop] = _build_stop(stop, one["at"])
+	return true
 
 
 ## A pole with the sign, where the front door comes to stand, and a shelter behind it.
