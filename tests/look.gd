@@ -76,6 +76,64 @@ func _print_cost(shot_name: String) -> void:
 		parts.append(RenderingServer.viewport_get_render_info(view, type, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME))
 		parts.append(RenderingServer.viewport_get_render_info(view, type, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME))
 	print("OF_WHICH %s seen %d draw calls, %d primitives; for shadows %d, %d" % ([shot_name] + parts))
+	_print_whose(shot_name)
+
+
+## Whose the draws and triangles of a picture are, the greatest share first: a guess (no
+## levels of detail, nothing hidden behind a house), but it says where to look.
+func _print_whose(shot_name: String) -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	var planes := camera.get_frustum()
+	var whose := {}
+	for node: GeometryInstance3D in get_tree().root.find_children("*", "GeometryInstance3D", true, false):
+		if not node.is_visible_in_tree() or node.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
+			continue
+		var box := node.global_transform * node.get_aabb()
+		var away := camera.global_position.distance_to(box.get_center())
+		if away < node.visibility_range_begin or (node.visibility_range_end > 0.0 and away > node.visibility_range_end):
+			continue
+		if planes.any(func(plane: Plane) -> bool: return plane.is_point_over(box.get_support(-plane.normal))):
+			continue
+		var many := 1
+		var mesh: Mesh = null
+		if node is MeshInstance3D:
+			mesh = node.mesh
+		elif node is MultiMeshInstance3D and node.multimesh:
+			mesh = node.multimesh.mesh
+			many = node.multimesh.visible_instance_count if node.multimesh.visible_instance_count >= 0 else node.multimesh.instance_count
+		var draws := 1
+		var triangles := 0
+		var made := mesh as ArrayMesh
+		if made:
+			draws = made.get_surface_count()
+			for k in draws:
+				var corners := made.surface_get_array_index_len(k)
+				triangles += (corners if corners > 0 else made.surface_get_array_len(k)) / 3 * many
+		var key := _whose(node)
+		var sum: Vector2i = whose.get(key, Vector2i.ZERO)
+		whose[key] = sum + Vector2i(draws if many > 0 else 0, triangles)
+	var keys := whose.keys()
+	keys.sort_custom(func(a: String, b: String) -> bool: return whose[a].x * 1500 + whose[a].y > whose[b].x * 1500 + whose[b].y)
+	var out := PackedStringArray()
+	for key: String in keys.slice(0, 14):
+		out.append("%s %d/%dk" % [key, whose[key].x, whose[key].y / 1000])
+	print("WHOSE %s %s" % [shot_name, ", ".join(out)])
+
+
+## The system a thing belongs to, and which part of it, without the numbers in names.
+func _whose(node: Node) -> String:
+	var named := RegEx.create_from_string("[0-9@_-]+")
+	var way: Array[String] = [named.sub(String(node.name), "", true)]
+	var up := node.get_parent()
+	while up and up != _main and up != get_tree().root:
+		for group in ["npc", "vehicle", "player", "prop"]:
+			if up.is_in_group(group):
+				return group
+		way.append(named.sub(String(up.name), "", true))
+		up = up.get_parent()
+	return "%s>%s" % [way[-1], way[0]] if way.size() > 1 else way[0]
 
 
 func _run() -> void:
@@ -1607,4 +1665,5 @@ func _screen(shot_name: String) -> void:
 	print("LOOK %s draw_calls=%d primitives=%d" % [shot_name,
 		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
 		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
+	_print_whose(shot_name)
 	RenderingServer.render_loop_enabled = false

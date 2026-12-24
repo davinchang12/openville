@@ -64,7 +64,7 @@ func mesh() -> MeshInstance3D:
 	arrays[Mesh.ARRAY_CUSTOM0] = _codes
 	var made := ArrayMesh.new()
 	made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, MeshBatcher.GLOW_FORMAT)
-	made.surface_set_material(0, Materials.face_material(true))
+	made.surface_set_material(0, Materials.far_material())
 	var out := MeshInstance3D.new()
 	out.name = "Far"
 	out.mesh = made

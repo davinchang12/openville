@@ -11,6 +11,7 @@ const MeshBatcher := preload("res://core/mesh_batcher.gd")
 const StreetKit := preload("res://core/street_kit.gd")
 const Buildings := preload("res://core/city_buildings.gd")
 const Pieces := preload("res://core/city_pieces.gd")
+const SunShade := preload("res://core/sun_shade.gd")
 
 const GROUND := CityPlan.CURB_HEIGHT
 const CURB_RADIUS := 2.0
@@ -168,10 +169,11 @@ func _floor() -> void:
 	var plan := outline(_plan, block["at"])
 	_kit.put(CityShapes.extrude(plan, 0.0, GROUND), at, paving())
 	_kit.put(CityShapes.rim(plan, 0.2, 0.0, GROUND + 0.02, [Content.color("concrete").lightened(0.25)]), at, Color.WHITE)
-	var lift := 0.02
+	# (Low: the shade in the sun lies on it, and under the floors of the shops.)
+	var lift := 0.012
 	for ground: Array in block["grounds"]:
 		_kit.put(patch(ground[0], GROUND + lift), Transform3D.IDENTITY, ground[1], ground[2])
-		lift += 0.01
+		lift += 0.008
 	if block["shore"] == "":
 		_kit.put(_joints(), Transform3D.IDENTITY, paving().darkened(0.22), "paint", StreetKit.FINE)
 
@@ -300,8 +302,8 @@ func _streets() -> void:
 		var long := way.length()
 		var frame := Transform3D(Basis(Vector3.UP, atan2(way.x, way.z)), (strip[0] + strip[1]) * 0.5)
 		var r := MEDIAN * 0.5 - 0.01
-		_kit.put(CityShapes.extrude(CityShapes.plan(MEDIAN, long, [r, r, r, r]), 0.0, 0.17), frame, Color("b9b4a8"))
-		_kit.put(CityShapes.extrude(CityShapes.plan(MEDIAN - 0.4, long - 0.4, [r - 0.2, r - 0.2, r - 0.2, r - 0.2]), 0.0, 0.2), frame, CityLots.GRASS, "foliage")
+		_kit.put(CityShapes.extrude(CityShapes.plan(MEDIAN, long, [r, r, r, r]), 0.0, 0.15), frame, Color("b9b4a8"))
+		_kit.put(CityShapes.extrude(CityShapes.plan(MEDIAN - 0.4, long - 0.4, [r - 0.2, r - 0.2, r - 0.2, r - 0.2]), 0.0, 0.165), frame, CityLots.GRASS, "foliage")
 		for n in _palms(strip):
 			_kit.push(StreetKit.at(from + way * (n + 0.5) / _palms(strip) + Vector3(0, 0.1, 0)))
 			_kit.grow(way.normalized() * 0.3)
@@ -325,4 +327,6 @@ func _mesh(called: String, layer: int) -> void:
 		var hides := _kit.build_occluder()
 		if hides:
 			root.add_child(hides)
+	if layer == MeshBatcher.SHADE:
+		root.add_child(SunShade.thrown(part.mesh))
 	root.add_child(part)

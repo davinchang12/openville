@@ -1,15 +1,17 @@
 shader_type spatial;
 #ifdef LEAVES
 #ifdef BY_VERTEX
-render_mode cull_disabled;  // (a frond of a street's trees is one leaf thick)
+render_mode cull_disabled, diffuse_lambert_wrap;  // (a frond of a street's trees is one leaf thick)
 #endif
 #endif
 // Plaster, concrete, wood, leaves: a matt surface with a fine grain, long faint streaks of
 // weather and dirt that gathers toward the ground. Textures lie flat on whichever side of
 // the thing a face looks to, so a map takes one read and not triplanar mapping's three:
 // two reads by day, a third for the lamps' light at night, and on HIGH one more for relief.
+// Leaves stir in the wind, the more the higher up they are.
 
 #include "res://core/screen_color.gdshaderinc"
+#include "res://core/lamps.gdshaderinc"
 
 global uniform float city_night;
 
@@ -21,8 +23,6 @@ uniform float relief_depth = 0.3;
 #else
 uniform sampler2D grain : filter_linear_mipmap, repeat_enable;
 #endif
-uniform sampler2D lamp_light : filter_linear, repeat_disable, hint_default_black;
-uniform vec4 lamp_area = vec4(0.0);  // its corner (m), and 1 / its size
 uniform float fine_scale = 0.5;
 uniform float fine_amount = 0.2;
 uniform float wide_amount = 0.2;
@@ -42,6 +42,13 @@ void vertex() {
 	place = VERTEX * size;
 	facing = NORMAL / size;
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+#ifdef LEAVES
+	// The whole crown leans with a gust, and every spray of leaves has a flutter of its own.
+	float up = smoothstep(0.6, 7.0, world.y);
+	float gust = TIME * 1.1 + world.x * 0.11 + world.z * 0.07;
+	float flutter = TIME * 3.7 + dot(world, vec3(2.3, 1.7, 2.9));
+	VERTEX += vec3(sin(gust) + 0.4 * sin(gust * 2.7), sin(flutter) * 0.45, cos(gust * 0.8) * 0.5 + sin(flutter * 1.3) * 0.3) * 0.085 * up;
+#endif
 	// The palette's colors, as they are written in the mesh.
 	COLOR.rgb = mix(COLOR.rgb / 12.92, pow((COLOR.rgb + 0.055) / 1.055, vec3(2.4)), step(0.04045, COLOR.rgb));
 }
@@ -62,6 +69,10 @@ void fragment() {
 	float wide = texture(grain, at * (flat_face ? vec2(0.06) : vec2(0.13, 0.03))).g - 0.5;
 	vec3 color = to_light(tint.rgb) * COLOR.rgb;
 	color *= 1.0 + fine * fine_amount + wide * wide_amount;
+#ifdef LEAVES
+	// Grass and leaves are never one green: drier here, lusher there.
+	color *= mix(vec3(1.0), vec3(1.3, 1.08, 0.62), clamp(wide * 2.0 + 0.2, 0.0, 0.7));
+#endif
 	if (slab > 0.0 && flat_face) {
 		vec2 stone = at / slab;
 		color *= 0.94 + dice(floor(stone)) * 0.12;
@@ -80,19 +91,23 @@ void fragment() {
 	SPECULAR = 0.3;
 #ifdef LEAVES
 	BACKLIGHT = color * see_through;
+#ifdef BY_VERTEX
+	// (A leaf is lit as part of its crown, whichever side of it you see.)
+	NORMAL = FRONT_FACING ? NORMAL : -NORMAL;
+#endif
 #endif
 #ifdef HIGH
 	vec2 bump = (texture(relief, at * fine_scale).xy - 0.5) * relief_depth;
 	vec3 lean = flat_face ? vec3(bump.x, 0.0, bump.y) : (by_x ? vec3(0.0, bump.y, bump.x) : vec3(bump, 0.0));
 	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(lean, 0.0)).xyz);
-	// (There the lamps near you are lights; this is for the rest, down the street.)
-	float drawn_lamps = smoothstep(90.0, 150.0, distance(world, CAMERA_POSITION_WORLD));
+	// (There the lamps near you are lights; this is for the rest, down the street, and for
+	// what the shops and signs throw.)
+	float drawn_lamps = mix(0.4, 1.0, smoothstep(90.0, 150.0, distance(world, CAMERA_POSITION_WORLD)));
 #else
 	float drawn_lamps = 1.0;
 #endif
-	if (city_night > 0.02 && drawn_lamps > 0.0 && lamp_area.z > 0.0) {
-		float lamp = texture(lamp_light, (world.xz - lamp_area.xy) * lamp_area.zw).r;
-		float height = smoothstep(8.5, 4.0, world.y) * (flat_face ? 1.0 : 0.55);
-		EMISSION = to_screen(color * vec3(1.0, 0.7, 0.42) * lamp * height * city_night * drawn_lamps * 1.1);
+	if (city_night > 0.02) {
+		float height = smoothstep(8.5, 3.0, world.y) * (flat_face ? 1.0 : 0.6);
+		EMISSION = to_screen(color * lamps_at(world) * height * city_night * drawn_lamps * 1.7);
 	}
 }

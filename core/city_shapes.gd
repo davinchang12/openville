@@ -407,7 +407,8 @@ static func _smooth_triangle(sheet: Sheet, a: Vector3, b: Vector3, d: Vector3, n
 # --- Plants --------------------------------------------------------------------------------
 
 ## The crown of a tree 1 across: lumps round a middle, lit as one mass (each normal leans
-## toward straight out of the middle) and darker underneath and between the lumps.
+## toward straight out of the middle) and darker underneath and between the lumps, and
+## sprays of leaves that stand out of it all round, so that its edge is a tree's.
 static func crown(seed_value: int, dark: Color, light: Color) -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
@@ -430,8 +431,40 @@ static func crown(seed_value: int, dark: Color, light: Color) -> Array:
 			var out: Vector3 = unit[1][i]
 			v.append(p)
 			n.append((out + (p + Vector3(0, 0.15, 0)).normalized() * 0.9).normalized())
-			c.append(dark.lerp(light, clampf(0.45 + p.y * 1.3 + out.y * 0.3 + tone, 0.0, 1.0)))
+			c.append(dark.lerp(light, clampf(0.4 + p.y * 1.4 + out.y * 0.35 + tone, 0.0, 1.0)))
+	for k in SPRAYS:
+		var lump := lumps[1 + k % (lumps.size() - 1)]
+		var turn := rng.randf() * TAU
+		var up := rng.randf_range(-0.55, 1.0)
+		var way := Vector3(cos(turn) * sqrt(1.0 - up * up), up, sin(turn) * sqrt(1.0 - up * up))
+		# (Out of the crown, not into the lump beside it.)
+		way = (way + (lump.origin * Vector3(1, 0.4, 1)).normalized() * 0.8).normalized()
+		var foot := lump * (way * 0.44)
+		var tone := clampf(0.55 + foot.y * 1.4 + rng.randf_range(-0.25, 0.3), 0.0, 1.0)
+		spray([v, n, c], foot, (way + Vector3(0, 0.25, 0)).normalized(), rng.randf_range(0.085, 0.14), rng.randf() * TAU, dark.lerp(light, tone), light)
 	return [v, n, c]
+
+
+const SPRAYS := 74
+
+## A spray of leaves out of a crown along `way`, `long` long and turned by `turn`: two leaves
+## crossing, each folded along its middle. `to`: [vertices, normals, colors].
+static func spray(to: Array, foot: Vector3, way: Vector3, long: float, turn: float, color: Color, tip: Color) -> void:
+	var side := way.cross(Vector3.UP if absf(way.y) < 0.9 else Vector3.RIGHT).normalized().rotated(way, turn)
+	for k in 2:
+		var across := side.rotated(way, PI * 0.5 * k) * long * 0.42
+		var end := foot + way * long
+		var waist := foot + way * long * 0.45
+		for half: float in [-1.0, 1.0]:
+			var edge := waist + across * half
+			var out := (end - foot).cross(edge - foot).normalized()
+			var over := out.y < 0.0
+			to[0].append_array([foot, end, edge] if over else [foot, edge, end])
+			# (Lit as part of the crown rather than as a leaf by itself.)
+			var facing := (way + (-out if over else out) * 0.5 + Vector3(0, 0.35, 0)).normalized()
+			to[1].append_array([facing, facing, facing])
+			var ends := [color.darkened(0.15), color, color.lerp(tip, 0.5)]
+			to[2].append_array([ends[0], ends[2], ends[1]] if over else ends)
 
 
 ## Leaves climbing a wall behind them (at z = 0), one wide and one high from the ground up:

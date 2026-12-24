@@ -15,6 +15,7 @@ const CityShapes := preload("res://core/city_shapes.gd")
 const CityPlan := preload("res://core/city_plan.gd")
 const CityLots := preload("res://core/city_lots.gd")
 const CityStream := preload("res://core/city_stream.gd")
+const SunShade := preload("res://core/sun_shade.gd")
 
 const CURB_HEIGHT := CityPlan.CURB_HEIGHT
 ## How round a sidewalk's corners are. (What you walk on stays square: see ground_height().)
@@ -155,7 +156,7 @@ static func build(cfg: Dictionary, avoid: Array[Vector3] = []) -> Node3D:
 			if ring:
 				name_index = _edge_block(kit, rng, ix, iz, blocks_x, blocks_z, ix0, iz0, inner, floors, names, name_index, shops)
 				kit.dress_sides()
-				root.add_child(batch.build_with_far("Edge_%d_%d" % [ix, iz], DETAIL_RANGE))
+				root.add_child(_with_shade(batch.build_with_far("Edge_%d_%d" % [ix, iz], DETAIL_RANGE)))
 				var occ := kit.build_occluder()
 				if occ:
 					root.add_child(occ)
@@ -228,12 +229,19 @@ static func build(cfg: Dictionary, avoid: Array[Vector3] = []) -> Node3D:
 			kit.dress_sides()
 			_street_furniture(kit, rng, x0, z0, block, walk, avoid, props, counters,
 					home if Vector2i(ix, iz) == home_block else {})
-			root.add_child(batch.build_with_far("Block_%d_%d" % [ix, iz], DETAIL_RANGE))
+			root.add_child(_with_shade(batch.build_with_far("Block_%d_%d" % [ix, iz], DETAIL_RANGE)))
 			var occ := kit.build_occluder()
 			if occ:
 				root.add_child(occ)
 	root.set_meta("home", home)
 	return root
+
+
+## The big masses of a block throw their shade on the ground where there is no shadow map.
+static func _with_shade(block: Node3D) -> Node3D:
+	if block.has_node("Shade"):
+		block.add_child(SunShade.thrown((block.get_node("Shade") as MeshInstance3D).mesh))
+	return block
 
 
 static func _streamed(cfg: Dictionary, avoid: Array[Vector3]) -> Node3D:

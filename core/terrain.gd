@@ -49,7 +49,7 @@ var tiles_per_side := 24
 ## False: tiles are worked out on the main thread, a little each frame.
 var threaded := not OS.has_feature("web")
 var _first_tile := Vector2i.ZERO
-var _material: StandardMaterial3D
+var _material: ShaderMaterial
 var _far: Dictionary = {}    # Vector2i -> MeshInstance3D
 var _near: Dictionary = {}   # Vector2i -> Node3D
 var _patches: Dictionary = {}  # Vector2i (in patches) -> StaticBody3D
@@ -64,18 +64,7 @@ func setup(p_gen: RefCounted) -> void:
 	tiles_per_side = int(ceil(gen.size / TILE))
 	var world_min: Vector2 = gen.origin - Vector2.ONE * gen.size * 0.5
 	_first_tile = Vector2i(floori(world_min.x / TILE), floori(world_min.y / TILE))
-	_material = StandardMaterial3D.new()
-	_material.vertex_color_use_as_albedo = true
-	_material.vertex_color_is_srgb = true
-	_material.roughness = 0.95
-	_material.uv1_triplanar = true
-	_material.uv1_world_triplanar = true
-	_material.uv1_scale = Vector3.ONE * 0.15
-	_material.albedo_texture = Materials.noise_texture("grime", 512, 0.012, false)
-	if Materials.high_quality:
-		_material.normal_enabled = true
-		_material.normal_texture = Materials.noise_texture("plaster_n", 512, 0.05, true)
-		_material.normal_scale = 0.6
+	_material = Materials.land_material(gen.sea_level)
 	for ix in tiles_per_side:
 		for iz in tiles_per_side:
 			var t := _first_tile + Vector2i(ix, iz)

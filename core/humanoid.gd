@@ -95,6 +95,12 @@ const BROOM := {"parts": [
 	{"type": "rounded", "size": [0.29, 0.035, 0.12], "radius": 0.012, "offset": [0, 0, -1.35], "color": "mustard", "material": "plastic"}]}
 const HOLDING := [Vector3(0.21, 0.0, -0.10), Vector3(1.06, 0.0, 0.0)]
 
+## How the top of a service's uniform is made (person.gdshader's `looks`), by its color: a
+## medic's scrubs, with hair and no cap, and a firefighter's coat. Any other is an officer's.
+const MEDIC := 5
+const FIRE := 6
+const SERVES := {"wall_white": MEDIC, "mustard": FIRE}
+
 const HAIR_COLORS := [Color("1a1410"), Color("241a14"), Color("3a2619"), Color("5a3a22"), Color("15110f"), Color("77736e")]
 const SHOE_COLORS := [Color("d8d5cd"), Color("1c1c1f"), Color("5a4030"), Color("3a4658"), Color("b8b2a6")]
 
@@ -183,11 +189,12 @@ func _ready() -> void:
 	var sleeves := "short"
 	var style := 0
 	var bottom := Content.color(pants)
+	var serves: int = SERVES.get(shirt, 3) if uniform and not helmet else 3
 	if uniform:
-		style = 3
-		sleeves = "long" if helmet else "short"
+		style = serves
+		sleeves = "long" if helmet or serves == FIRE else "short"
 	else:
-		style = [0, 0, 1, 2, 4, 1, 2, 0][_own(6, 8)]
+		style = [0, 7, 1, 2, 4, 1, 2, 8][_own(6, 8)]
 		sleeves = "long" if style == 2 or (style == 1 and _own(7, 2) == 0) else "short"
 		var cut := _own(8, 10)
 		if hijab:
@@ -203,7 +210,7 @@ func _ready() -> void:
 		elif cut > 7 and pants == "denim":
 			legs = "shorts"
 	var head := "crop" if helmet else "cap" if uniform else "hijab"
-	if not uniform and not hijab:
+	if not hijab and (not uniform or serves == MEDIC):
 		head = (["bob", "long", "tail", "bun", "long"] if woman else ["short", "crop", "swept", "curls", "short"])[_own(9, 5)]
 
 	_skirt = legs == "skirt" or legs == "long_skirt"
@@ -231,6 +238,7 @@ func _ready() -> void:
 	_mesh.skin = Body.skin(woman, weight, bones)
 	_paint = ShaderMaterial.new()
 	_paint.shader = preload("res://core/person.gdshader")
+	Materials.light_by_lamps(_paint)
 	_mesh.material_override = _paint
 	_mesh.visibility_range_end = VISIBLE_UP_TO
 	# (Room for any pose, given once: worked out from the bones it would be every frame.)

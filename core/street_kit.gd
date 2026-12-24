@@ -156,7 +156,7 @@ func put(shape: Array, xform: Transform3D, color: Color, kind := "paint", layer 
 		batcher.put(shape, _stack[-1] * xform, color, kind, layer, glow)
 
 
-## A wall with its windows drawn on it (see CityShapes.walls and core/facade.gdshader).
+## A wall with its windows drawn on it (see CityShapes.walls and core/facade.gdshaderinc).
 func put_face(shape: Array, xform: Transform3D, color: Color, look: int, own: int, layer := MAIN) -> void:
 	if not dry and with_looks:
 		batcher.put_face(shape, _stack[-1] * xform, color, look, own, layer)
@@ -623,9 +623,9 @@ func _home_rooms(width: float, depth: float, h: float, wall: Color) -> void:
 	solid(Vector3(width, room_h - HOME_SHUTTER_HEIGHT, 0.2), Vector3(0, (room_h + HOME_SHUTTER_HEIGHT) * 0.5, 0))
 	# Floors (thin, so a car's wheels do not sink into them) and the ceiling.
 	var room_d := depth - 0.2 - garage_d
-	add("box", Vector3(width - 0.4, 0.02, garage_d - 0.1), Vector3(0, 0.01, 0.1 + (garage_d - 0.1) * 0.5), "#8f8d88", "concrete")
-	add("box", Vector3(width - 0.4, 0.02, room_d), Vector3(0, 0.01, garage_d + room_d * 0.5), "#a0714a", "wood")
-	add("box", Vector3(1.4, 0.012, 1.0), Vector3(0, 0.026, 8.6), "#8c3b3b", "cloth")
+	add("box", Vector3(width - 0.4, 0.035, garage_d - 0.1), Vector3(0, 0.0175, 0.1 + (garage_d - 0.1) * 0.5), "#8f8d88", "concrete")
+	add("box", Vector3(width - 0.4, 0.04, room_d), Vector3(0, 0.02, garage_d + room_d * 0.5), "#a0714a", "wood")
+	add("box", Vector3(1.4, 0.012, 1.0), Vector3(0, 0.046, 8.6), "#8c3b3b", "cloth")
 	add("box", Vector3(width - 0.4, 0.05, depth - 0.3), Vector3(0, room_h - 0.025, 0.1 + (depth - 0.3) * 0.5), "#f2efe8")
 	for lamp in layout["lamps"]:
 		add("box", Vector3(0.9, 0.05, 0.25), Vector3(lamp.x, room_h - 0.075, lamp.z), "#fff3c4", "light")
@@ -750,12 +750,12 @@ func _house_rooms(width: float, depth: float, h: float, wall: Color) -> void:
 	solid(Vector3(window_size.x, window_size.y, 0.06), Vector3(window.x, window.y, 0))
 	add("box", Vector3(window_size.x + 0.1, 0.06, 0.3), Vector3(window.x, window_lo - 0.03, -0.05), wall.darkened(0.2))
 	# Floor, ceiling and the ceiling lamp.
-	add("box", Vector3(width - 0.4, 0.02, room_d - 0.1), Vector3(0, 0.01, 0.1 + (room_d - 0.1) * 0.5), "#9a6a45", "wood")
+	add("box", Vector3(width - 0.4, 0.04, room_d - 0.1), Vector3(0, 0.02, 0.1 + (room_d - 0.1) * 0.5), "#9a6a45", "wood")
 	add("box", Vector3(width - 0.4, 0.05, room_d - 0.1), Vector3(0, room_h - 0.025, 0.1 + (room_d - 0.1) * 0.5), "#f2efe8")
 	var lamp: Vector3 = layout["lamp"]
 	add("box", Vector3(0.7, 0.05, 0.25), Vector3(lamp.x, room_h - 0.075, lamp.z), "#fff3c4", "light")
 	# A rug, a sofa against the back wall, and a sideboard where the stash stands.
-	add("box", Vector3(1.6, 0.012, 1.1), Vector3(-0.3, 0.026, room_d * 0.55), "#2f5d7a", "cloth")
+	add("box", Vector3(1.6, 0.012, 1.1), Vector3(-0.3, 0.046, room_d * 0.55), "#2f5d7a", "cloth")
 	var sofa_x := -inner + 1.2
 	add("box", Vector3(1.9, 0.42, 0.85), Vector3(sofa_x, 0.21, room_d - 0.5), "#6b4a3a", "cloth")
 	add("box", Vector3(1.9, 0.5, 0.2), Vector3(sofa_x, 0.67, room_d - 0.18), "#6b4a3a", "cloth")

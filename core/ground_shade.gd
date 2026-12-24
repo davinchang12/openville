@@ -11,8 +11,11 @@ extends Node3D
 ## An instance's color says how it looks: red and green how much of it is fully dark across
 ## and along (the rest is the soft edge), blue how far off it is seen (in units of FAR), and
 ## alpha how dark it is.
+##
+## The shade they throw in the sun is core/sun_shade.gd's.
 
 const CityBuilder := preload("res://core/city_builder.gd")
+const SunShade := preload("res://core/sun_shade.gd")
 
 const SHADES := &"ground_shade"
 const FAR := 400.0
@@ -30,23 +33,26 @@ const JUMP := 8.0
 
 const SHADER := """
 shader_type spatial;
-render_mode unshaded, blend_mix, depth_draw_never, shadows_disabled, cull_disabled, fog_disabled;
+render_mode unshaded, blend_mul, depth_draw_never, shadows_disabled, cull_disabled, fog_disabled;
 
 varying float off;
 
 void vertex() {
 	vec4 seen = VIEW_MATRIX * MODEL_MATRIX * vec4(VERTEX, 1.0);
 	off = length(seen.xyz);
-	// (Drawn where it is, but a hand nearer, so uneven ground does not cut through it.)
-	seen.xyz *= 1.0 - min(0.08 / max(off, 0.1), 0.2);
+	// (Drawn where it is, but a hand nearer, so uneven ground does not cut through it. Not in
+	// the city: there the ground is level, and it would lie on the floors of the shops.)
+	float level = step(abs((MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).y - 0.18), 0.006) * (1.0 - smoothstep(20.0, 60.0, off));
+	seen.xyz *= 1.0 - min(0.08 / max(off, 0.1), 0.2) * (1.0 - level);
 	POSITION = PROJECTION_MATRIX * seen;
 }
 
 void fragment() {
 	vec2 out_from = max(abs(UV * 2.0 - 1.0) - COLOR.rg, 0.0) / max(1.0 - COLOR.rg, 0.001);
 	float edge = 1.0 - min(length(out_from), 1.0);
-	ALBEDO = vec3(0.0);
-	ALPHA = COLOR.a * edge * edge * (3.0 - 2.0 * edge) * (1.0 - smoothstep(0.6, 1.0, off / (COLOR.b * 400.0)));
+	float dark = COLOR.a * edge * edge * (3.0 - 2.0 * edge) * (1.0 - smoothstep(0.6, 1.0, off / (COLOR.b * 400.0)));
+	// (Shade under the sky is blue, not black.)
+	ALBEDO = mix(vec3(1.0), vec3(0.03, 0.06, 0.13), dark);
 }
 """
 
@@ -54,6 +60,7 @@ static var _shown := false
 static var _square: QuadMesh
 
 var _world: Node
+var _sun_shade: SunShade
 var _moving: MultiMeshInstance3D
 var _close: Dictionary = {}  # Node3D -> how the ground rises there, along x and z (m per m)
 ## Blocks of the city whose houses have no shade yet.
@@ -108,6 +115,7 @@ static func show_all(tree: SceneTree, on: bool) -> void:
 	_shown = on
 	for shade in tree.get_nodes_in_group(SHADES):
 		shade.visible = on
+	SunShade.show_all(tree, on)
 
 
 # --- What stands --------------------------------------------------------------------------
@@ -120,6 +128,8 @@ func setup(world: Node) -> void:
 	_moving.multimesh.visible_instance_count = 0
 	_moving.custom_aabb = AABB(Vector3.ONE * -1e5, Vector3.ONE * 2e5)
 	add_child(_moving)
+	_sun_shade = SunShade.new()
+	add_child(_sun_shade)
 	var comes_and_goes: bool = world.city != null and world.city.has_signal("block_solid")
 	for body: StaticBody3D in world.find_children("*", "StaticBody3D", true, false):
 		if world.terrain and world.terrain.is_ancestor_of(body) or comes_and_goes and world.city.is_ancestor_of(body):
@@ -157,9 +167,11 @@ func _feet(body: StaticBody3D) -> PackedFloat32Array:
 		if absf(foot - ground) > 0.6 or foot + box.size.y < ground + 0.7 or maxf(box.size.x, box.size.z) > 60.0:
 			continue
 		var post := maxf(box.size.x, box.size.z) < 0.6
-		var soft := 0.8 if post else clampf(box.size.y * 0.5, 0.4, 2.2)
+		# (A thin wall is one of a room's: hardly any, or the room is dark all round.)
+		var thin := minf(box.size.x, box.size.z) < 0.5
+		var soft := 0.5 if post else (0.3 if thin else clampf(box.size.y * 0.5, 0.4, 1.8))
 		out.append_array(patch(Vector3(at.origin.x, maxf(ground, foot) + above, at.origin.z),
-				at.basis.x * box.size.x * 0.5, at.basis.z * box.size.z * 0.5, soft, 0.45 if post else 0.65, STANDS_FAR))
+				at.basis.x * box.size.x * 0.5, at.basis.z * box.size.z * 0.5, soft, 0.4 if post else (0.3 if thin else 0.42), STANDS_FAR))
 	return out
 
 
@@ -220,6 +232,7 @@ func lay() -> void:
 	many.visible_instance_count = buffer.size() / 16
 	buffer.resize(MOST * 16)
 	many.buffer = buffer
+	_sun_shade.lay(_close, _world.day_night.sun.global_basis.z)
 
 
 func _under(thing: Node3D, rise: Vector2) -> PackedFloat32Array:
@@ -228,7 +241,7 @@ func _under(thing: Node3D, rise: Vector2) -> PackedFloat32Array:
 	var along := thing.global_basis.z.normalized()
 	across.y = across.x * rise.x + across.z * rise.y
 	along.y = along.x * rise.x + along.z * rise.y
-	var dark := 0.6
+	var dark := 0.5
 	# In the air it stays on the ground below, fainter the higher.
 	if thing.get("on_ground") == false or (thing.is_in_group("player") and not thing.is_on_floor()):
 		var down := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.3, at + Vector3.DOWN * 6.0, 1)

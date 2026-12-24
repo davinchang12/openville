@@ -25,12 +25,14 @@ func _kinds(t: Node) -> void:
 	for kind in Materials.KINDS:
 		made[Materials.kind_material(kind)] = true
 		t.check(Materials.kind_material(kind) == Materials.kind_material(kind), "%s: one material for all its colors" % kind)
-	t.check(made.size() == Materials.KINDS.size(), "and each kind has its own (%d)" % made.size())
+	t.check(made.size() == Materials.KINDS.size() - Materials.BUILT.size() + 1 and made.has(Materials.built_material()),
+			"and each kind has its own, but for what a street is built of: that is all one (%d)" % made.size())
 	var red := Materials.get_material(Color.RED, "paint")
 	t.check(red == Materials.get_material(Color.RED, "paint") and red != Materials.get_material(Color.BLUE, "paint"), "a color of its own is shared by all who ask for it")
 	t.check(Materials.color_of(red) == Color.RED, "and knows what color it is")
 	var from := Time.get_ticks_usec()
-	Materials._textures.clear()
+	for texture in ["grain", "fine", "relief", "waves", "clouds"]:
+		Materials._textures.erase(texture)
 	Materials._grain()
 	Materials._relief()
 	Materials.waves()
@@ -62,8 +64,10 @@ func _glow(t: Node) -> void:
 ## Texture reads a pixel on phones: what a surface may cost (triplanar mapping took three
 ## for each map, six with relief). At night one of them is the street lamps' light.
 func _reads(t: Node) -> void:
-	for budget in [["surface", 3], ["road", 3], ["window", 0], ["water", 4], ["sky", 3]]:
-		var code: String = load("res://core/%s.gdshader" % budget[0]).code
+	for budget in [["built", 3], ["surface", 3], ["road", 3], ["terrain", 2], ["window", 0], ["car_paint", 3], ["person", 1], ["water", 4], ["sky", 3]]:
+		var code := ""
+		for line: String in (load("res://core/%s.gdshader" % budget[0]).code as String).split("\n"):
+			code += ((load(line.get_slice("\"", 1)) as ShaderInclude).code if line.begins_with("#include") else line) + "\n"
 		var reads := 0
 		var high := false
 		for line in code.split("\n"):

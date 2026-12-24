@@ -1,0 +1,146 @@
+shader_type spatial;
+// Everything that is built in a street, in one material and so in one draw however many
+// colors and stuffs it has: plaster, metal, lacquer, lamps and neon, windows to look into,
+// walls with their windows drawn on, traffic lights. What a point is made of is in its UV.x
+// (Materials.BUILT), what it shines with at night in CUSTOM0.
+//
+// Plaster has a fine grain, long faint streaks of weather and dirt that gathers toward the
+// ground, as surface.gdshader's kinds do: two texture reads by day, a third for the lamps'
+// light at night, and on HIGH one more for relief. The rest reads none by day.
+
+#include "res://core/screen_color.gdshaderinc"
+#include "res://core/lamps.gdshaderinc"
+#include "res://core/rooms.gdshaderinc"
+#include "res://core/facade.gdshaderinc"
+
+global uniform float city_night;
+global uniform float city_wet;
+
+#ifdef HIGH
+uniform sampler2D grain : filter_linear_mipmap_anisotropic, repeat_enable;  // r fine, g wide, b cracks
+uniform sampler2D relief : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+#else
+uniform sampler2D grain : filter_linear_mipmap, repeat_enable;
+#endif
+// Which of the traffic lights are on: 0 to 2 red, yellow and green along z, 3 to 5 along x
+// (core/traffic.gd).
+uniform float lit[6];
+
+const float PLASTIC = 1.0;
+const float LACQUER = 2.0;
+const float LIGHT = 3.0;
+const float WINDOW = 4.0;
+const float SIGNAL = 5.0;
+const float FACE = 6.0;
+
+varying flat float made;
+varying flat float style;
+varying flat float own;
+varying vec3 place;  // on the thing itself (m), so nothing slides over what moves
+varying vec3 facing;
+varying vec3 world;
+varying vec3 look;  // from the eye, in the thing's own axes
+varying vec3 lamp;
+
+void vertex() {
+	vec3 size = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
+	mat3 axes = mat3(MODEL_MATRIX[0].xyz / size.x, MODEL_MATRIX[1].xyz / size.y, MODEL_MATRIX[2].xyz / size.z);
+	place = VERTEX * size;
+	facing = NORMAL / size;
+	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	look = place - (CAMERA_POSITION_WORLD - MODEL_MATRIX[3].xyz) * axes;
+	// The palette's colors, as they are written in the mesh.
+	COLOR.rgb = mix(COLOR.rgb / 12.92, pow((COLOR.rgb + 0.055) / 1.055, vec3(2.4)), step(0.04045, COLOR.rgb));
+	made = UV.x < -900.0 ? floor(-999.5 - UV.x) : FACE;
+	style = 0.0;
+	own = 0.0;
+	lamp = vec3(0.0);
+	if (made == FACE) {
+		float code = floor(CUSTOM0.x + 0.5);
+		own = mod(code, 64.0);
+		style = mod(floor(code / 64.0), 8.0);
+	} else if (made == SIGNAL) {
+		lamp = COLOR.rgb * lit[int(CUSTOM0.x + 0.5)];
+	} else {
+		lamp = glow_of(CUSTOM0.x);
+	}
+}
+
+void fragment() {
+	vec3 color = COLOR.rgb;
+	vec3 shine = vec3(0.0);
+	vec3 n = normalize(facing);
+	vec2 blur = fwidth(UV);
+	float rough = 0.88;
+	float metal = 0.0;
+	float gloss = 0.3;
+	float takes_light = 1.0;  // of the street lamps
+	if (made < 0.5) {
+		vec3 side = abs(n);
+		bool flat_face = side.y > max(side.x, side.z);
+		bool by_x = side.x > side.z;
+		vec2 at = flat_face ? place.xz : (by_x ? place.zy : place.xy);
+		float fine = texture(grain, at).r - 0.5;
+		// On walls the wide marks are drawn out downward, the way rain leaves them.
+		float wide = texture(grain, at * (flat_face ? vec2(0.06) : vec2(0.13, 0.03))).g - 0.5;
+		color *= 1.0 + fine * 0.12 + wide * 0.2;
+		if (flat_face) {
+			// Paving and roofs shine a little in the rain.
+			color *= 1.0 - city_wet * 0.25;
+			rough = mix(0.88, 0.35, city_wet * step(0.5, n.y));
+		} else {
+			// Splashed and brushed against near the ground.
+			float low_down = smoothstep(1.7 + wide * 2.4, -0.1, world.y);
+			color *= mix(vec3(1.0), vec3(0.66, 0.6, 0.53), low_down * 0.8);
+		}
+#ifdef HIGH
+		vec2 bump = (texture(relief, at).xy - 0.5) * 0.3;
+		vec3 lean = flat_face ? vec3(bump.x, 0.0, bump.y) : (by_x ? vec3(0.0, bump.y, bump.x) : vec3(bump, 0.0));
+		NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(lean, 0.0)).xyz);
+#endif
+	} else if (made == PLASTIC) {
+		rough = 0.42;
+		gloss = 0.5;
+	} else if (made == LACQUER) {
+		rough = 0.24;
+		metal = 0.2;
+		gloss = 0.65;
+	} else if (made == LIGHT) {
+		shine = lamp * (0.3 + city_night * 3.0);
+		rough = 0.5;
+		takes_light = 0.0;
+	} else if (made == WINDOW) {
+		shine = room_behind(place, n, look, lamp, city_night);
+		color *= 0.35;
+		metal = 0.35;
+		gloss = 0.9;
+		rough = 0.05;
+		takes_light = 0.0;
+	} else if (made == SIGNAL) {
+		shine = lamp * 3.0;
+		color *= 0.25;
+		rough = 0.4;
+		takes_light = 0.0;
+	} else {
+		float glass = facade_look(UV, blur, style, own, city_night, color, shine);
+		color *= 1.0 - glass * city_night * 0.5;
+		rough = mix(0.85, 0.12, glass);
+		metal = glass * 0.4;
+		gloss = mix(0.35, 0.8, glass);
+		takes_light = 1.0 - glass;
+	}
+#ifdef HIGH
+	// (There the lamps near you are lights; this is for the rest, down the street, and for
+	// what the shops and signs throw.)
+	takes_light *= mix(0.4, 1.0, smoothstep(90.0, 150.0, distance(world, CAMERA_POSITION_WORLD)));
+#endif
+	if (city_night > 0.02 && takes_light > 0.0) {
+		float height = smoothstep(8.5, 3.0, world.y) * (n.y > 0.5 ? 1.0 : 0.6);
+		shine += color * lamps_at(world) * height * city_night * takes_light * 1.7;
+	}
+	ALBEDO = to_screen(color);
+	ROUGHNESS = rough;
+	METALLIC = metal;
+	SPECULAR = gloss;
+	EMISSION = to_screen(shine);
+}

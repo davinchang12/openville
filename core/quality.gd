@@ -34,6 +34,7 @@ const STEPS: Array[Dictionary] = [
 const TIERS := {"low": 2, "high": 4}
 
 const GroundShade := preload("res://core/ground_shade.gd")
+const SunShade := preload("res://core/sun_shade.gd")
 const Settings := preload("res://core/settings.gd")
 const SETTLED_PATH := "user://quality.cfg"
 ## Nobody is taken off the street this near the camera (m).
@@ -268,7 +269,7 @@ func _process(delta: float) -> void:
 	if _world == null:
 		return
 	for thing: Variant in _new:
-		if is_instance_valid(thing) and not thing.is_in_group(GroundShade.SHADES) and (thing.visibility_range_end > 0.0 or thing.visibility_range_begin > 0.0):
+		if is_instance_valid(thing) and not thing.is_in_group(GroundShade.SHADES) and not thing.is_in_group(SunShade.SHADES) and (thing.visibility_range_end > 0.0 or thing.visibility_range_begin > 0.0):
 			thing.set_meta(RANGED, [thing.visibility_range_begin, thing.visibility_range_begin_margin, thing.visibility_range_end, thing.visibility_range_end_margin])
 			thing.add_to_group(RANGED)
 			_set_range(thing)

@@ -134,6 +134,10 @@ func _ready() -> void:
 	_way.add_child(_way_text)
 
 	_speed = _text(32, Style.TEXT, true)
+	var plate := Style.panel(Color(Style.INK, 0.5), 12, 3)
+	plate.content_margin_left = 12
+	plate.content_margin_right = 12
+	_speed.add_theme_stylebox_override("normal", plate)
 	_speed.visible = false
 	root.add_child(_speed)
 
@@ -206,7 +210,7 @@ func _place() -> void:
 	_notice.position = Vector2(map.end.x + 14.0 if touched else margin, margin)
 	_money.add_theme_font_size_override("font_size", 22 if small else 28)
 	_delta.add_theme_font_size_override("font_size", 17 if small else 20)
-	_speed.position = Vector2(map.end.x + 16.0, map.end.y - 42.0)
+	_speed.position = Vector2(map.end.x + 16.0, map.end.y - 48.0)
 	_speed.add_theme_font_size_override("font_size", 26 if small else 32)
 	if _phone:
 		_phone.size = _phone.size_on(screen)
@@ -253,7 +257,10 @@ func _process(delta: float) -> void:
 	var car: Node = player.vehicle if player else null
 	_speed.visible = car != null
 	if car:
-		_speed.text = speed_text(car.speed, String(GameState.region().get("speed_unit", "km/h")))
+		var now := speed_text(car.speed, String(GameState.region().get("speed_unit", "km/h")))
+		if _speed.text != now:
+			_speed.text = now
+			_speed.reset_size()
 	if car and car.fuel_capacity > 0.0:
 		var ratio: float = car.fuel / car.fuel_capacity
 		_fuel.value = ratio * 100.0

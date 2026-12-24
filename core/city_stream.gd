@@ -14,7 +14,11 @@ const CityPlan := preload("res://core/city_plan.gd")
 const CityLots := preload("res://core/city_lots.gd")
 const CityBlock := preload("res://core/city_block.gd")
 const CityFar := preload("res://core/city_far.gd")
+const Buildings := preload("res://core/city_buildings.gd")
 const PropScript := preload("res://core/prop.gd")
+
+## By night a shop's windows light the pavement before them: most warm, a few in a color.
+const SHOPLIGHT: Array[Color] = [Color(1.0, 0.76, 0.48, 0.85), Color(1.0, 0.7, 0.4, 0.8), Color(1.0, 0.84, 0.62, 0.8), Color(1.0, 0.4, 0.62, 0.75), Color(0.35, 0.85, 0.85, 0.7)]
 
 signal block_built(block: Vector2i)
 signal block_freed(block: Vector2i)
@@ -86,12 +90,31 @@ func setup(p_lots: CityLots) -> void:
 		_reach.append(reach)
 		for lamp: Array in b["lamps"]:
 			Materials.add_lamp(lamp[0] + lamp[1] * 1.6)
+		for lot: Dictionary in b["lots"]:
+			_light_the_street(lot)
 	_flags = Image.create(32, (lots.by_number.size() + 31) / 32, false, Image.FORMAT_R8)
 	_near = ImageTexture.create_from_image(_flags)
-	Materials.face_material(true).set_shader_parameter("near_blocks", _near)
+	Materials.far_material().set_shader_parameter("near_blocks", _near)
 	_far_left = CityFar.squares(lots)
 	add_child(_streets())
 	add_child(_ground())
+
+
+## What a building throws on the pavement at night: its shop windows warm, its neon in color.
+func _light_the_street(lot: Dictionary) -> void:
+	var at: Transform3D = lot["at"]
+	var wide: float = lot["w"]
+	match String(lot["kind"]):
+		"shop", "hall":
+			if lot.get("lived_in", "") == "":
+				var one: Color = SHOPLIGHT[int(lot["own"]) % SHOPLIGHT.size()]
+				Materials.add_glow(at * Vector3(0, 0, -1.6), one, 4.0 + wide * 0.45)
+		"hotel", "club":
+			var neon: Color = Buildings.NEON[int(lot["own"]) % Buildings.NEON.size()]
+			for k: float in [-0.3, 0.3]:
+				Materials.add_glow(at * Vector3(wide * k, 0, -2.6), neon, 9.0)
+		"office", "skyscraper", "showroom":
+			Materials.add_glow(at * Vector3(0, 0, -2.0), Color(0.62, 0.72, 0.85, 0.7), minf(5.0 + wide * 0.3, 11.0))
 
 
 ## The first picture: what is right in front of whoever starts at a place, in so many
@@ -273,7 +296,7 @@ func _flag(number: int, near: bool) -> void:
 # --- What is always there --------------------------------------------------------------------------
 
 ## The asphalt of every street: a strip from corner to corner, and what lies between the
-## corners where streets meet.
+## corners where streets meet. (UV: meters from its middle, and how far that is to its kerb.)
 func _streets() -> MeshInstance3D:
 	var v := PackedVector3Array()
 	var uv := PackedVector2Array()
@@ -291,7 +314,7 @@ func _streets() -> MeshInstance3D:
 		var strip := PackedVector2Array([a - side, b - side, b + side, a + side])
 		for k: int in [0, 1, 2, 0, 2, 3]:
 			v.append(Vector3(strip[k].x, 0, strip[k].y))
-			uv.append(Vector2(-half if k < 2 else half, 0))
+			uv.append(Vector2(-half if k < 2 else half, half))
 		for end: Array in [[from, a], [to, b]]:
 			if not corners.has(end[0]):
 				corners[end[0]] = PackedVector2Array()

@@ -13,7 +13,8 @@ extends RefCounted
 ##   MAIN   seen up to the range given to build_with_far()
 ##   FINE   small things, only drawn close by (FINE_RANGE)
 ##   FAR    what stands in for MAIN from further away
-##   SHADE  the big masses, drawn only into the shadow map (nothing else casts a shadow)
+##   SHADE  the big masses, drawn only into the shadow map (nothing else casts a shadow), or
+##          laid flat on the ground where there is none (core/sun_shade.gd)
 
 const MAIN := 0
 const FINE := 1
@@ -36,10 +37,15 @@ const STUFF := {
 }
 
 
-## How Materials.kind_material() wants what a part shines with, in Mesh.ARRAY_CUSTOM0: one
-## float with a byte for each of red, green and blue, 255 for twice what a color can say.
-## (Four bytes would do too, but the Compatibility renderer reads only the first of them.)
+## How core/built.gdshader and Materials.kind_material() want what a part shines with, in
+## Mesh.ARRAY_CUSTOM0: one float with a byte for each of red, green and blue, 255 for twice
+## what a color can say. (Four bytes would do too, but the Compatibility renderer reads only
+## the first of them.)
 const GLOW_FORMAT := Mesh.ARRAY_CUSTOM_R_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+## Which of Materials.BUILT a point is, is in its UV.x, that far below this. (The windows of
+## a face count up from zero there: see put_face().)
+const MARKED := -1000.0
+
 
 static func _glow_code(glow: Color) -> float:
 	var code := 0
@@ -53,67 +59,60 @@ static func _glow_code(glow: Color) -> float:
 ## for what is brighter than a sign.
 func put(shape: Array, xform: Transform3D, color: Color, kind: String, layer := MAIN, glow := Color.BLACK) -> void:
 	kind = STUFF.get(kind, kind)
-	var material := Materials.kind_material(kind)
+	if layer == SHADE:
+		_part(Materials.shade_material(), shape, xform, color, layer)
+	elif Materials.BUILT.has(kind):
+		_coded(shape, xform, color, MARKED - Materials.BUILT[kind], _glow_code(glow), layer)
+	else:
+		_part(Materials.kind_material(kind), shape, xform, color, layer)
+
+
+## The code a piece of facade.gdshaderinc's carries: the block it stands on (its number in the
+## city, only for what stands in from afar), the look of its windows, and dice of its own.
+static func face_code(style: int, own: int, block := 0) -> float:
+	return block * 512 + style * 64 + posmod(own, 64)
+
+
+## A wall with its windows drawn on it (core/facade.gdshaderinc): a shape of CityShapes.walls().
+func put_face(shape: Array, xform: Transform3D, color: Color, style: int, own: int, layer := MAIN) -> void:
+	_coded(shape, xform, color, 0.0, face_code(style, own), layer, shape[2] if shape.size() > 2 else null)
+
+
+## A lamp of a traffic light: which of the six it is.
+func put_signal(shape: Array, xform: Transform3D, color: Color, which: int) -> void:
+	_coded(shape, xform, color, MARKED - Materials.SIGNAL, which, MAIN)
+
+
+func _part(material: Material, shape: Array, xform: Transform3D, color: Color, layer: int) -> Dictionary:
 	var surfaces := _layers[layer]
 	if not surfaces.has(material):
 		surfaces[material] = {"v": [], "n": [], "size": PackedFloat32Array(), "c": []}
-		if kind in Materials.GLOWING:
-			surfaces[material]["glow"] = PackedFloat32Array()
 	var surface: Dictionary = surfaces[material]
 	surface["v"].append(xform * (shape[0] as PackedVector3Array))
 	surface["n"].append(Transform3D(xform.basis.inverse().transposed(), Vector3.ZERO) * (shape[1] as PackedVector3Array))
-	if shape.size() > 2:
+	if shape.size() > 2 and shape[2] is PackedColorArray:
 		surface["c"].append(shape[2])
 	else:
 		var colors := PackedColorArray()
 		colors.resize(shape[0].size())
 		colors.fill(color)
 		surface["c"].append(colors)
-	if surface.has("glow"):
-		var glows := PackedFloat32Array()
-		glows.resize(shape[0].size())
-		glows.fill(_glow_code(glow))
-		surface["glow"].append_array(glows)
 	part_count += 1
+	return surface
 
 
-## The code a piece of facade.gdshader's carries: the block it stands on (its number in the
-## city, only for what stands in from afar), the look of its windows, and dice of its own.
-static func face_code(style: int, own: int, block := 0) -> float:
-	return block * 512 + style * 64 + posmod(own, 64)
-
-
-## A wall with its windows drawn on it (core/facade.gdshader): a shape of CityShapes.walls().
-func put_face(shape: Array, xform: Transform3D, color: Color, style: int, own: int, layer := MAIN) -> void:
-	_put_coded(Materials.face_material(), shape, xform, color, face_code(style, own), layer)
-
-
-## A lamp of a traffic light (core/signal.gdshader): which of the six it is.
-func put_signal(shape: Array, xform: Transform3D, color: Color, which: int) -> void:
-	_put_coded(Materials.signal_material(), shape, xform, color, which, MAIN)
-
-
-func _put_coded(material: Material, shape: Array, xform: Transform3D, color: Color, code: float, layer: int) -> void:
-	var surfaces := _layers[layer]
-	if not surfaces.has(material):
-		surfaces[material] = {"v": [], "n": [], "size": PackedFloat32Array(), "c": [], "uv": PackedVector2Array(), "glow": PackedFloat32Array()}
-	var surface: Dictionary = surfaces[material]
+## A part of what is one material (Materials.BUILT). Its marks are the same for all of it, and
+## for most of its neighbours too, so they are kept as runs and spelled out in _arrays().
+func _coded(shape: Array, xform: Transform3D, color: Color, mark: float, code: float, layer: int, windows: Variant = null) -> void:
+	var surface := _part(Materials.built_material(), shape, xform, color, layer)
+	if not surface.has("runs"):
+		surface["runs"] = []
+	var runs: Array = surface["runs"]
 	var count: int = shape[0].size()
-	surface["v"].append(xform * (shape[0] as PackedVector3Array))
-	surface["n"].append(Transform3D(xform.basis.inverse().transposed(), Vector3.ZERO) * (shape[1] as PackedVector3Array))
-	var colors := PackedColorArray()
-	colors.resize(count)
-	colors.fill(color)
-	surface["c"].append(colors)
-	var codes := PackedFloat32Array()
-	codes.resize(count)
-	codes.fill(code)
-	surface["glow"].append_array(codes)
-	if shape.size() > 2:
-		surface["uv"].append_array(shape[2])
+	if windows == null and not runs.is_empty() and runs[-1][1] == mark and runs[-1][2] == code and runs[-1][3] == null:
+		runs[-1][0] += count
 	else:
-		surface["uv"].resize(surface["uv"].size() + count)
-	part_count += 1
+		runs.append([count, mark, code, windows])
 
 
 static func unit_arrays(type: String) -> Array:
@@ -203,7 +202,7 @@ func build(node_name := "Batch", layer := MAIN) -> MeshInstance3D:
 			instance = _attach(instance, mesh, node_name)
 			mesh = ArrayMesh.new()
 		var surface: Dictionary = _layers[layer][material]
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _arrays(surface), [], {}, GLOW_FORMAT if surface.has("glow") else 0)
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _arrays(surface), [], {}, GLOW_FORMAT if surface.has("runs") else 0)
 		mesh.surface_set_material(mesh.get_surface_count() - 1, material)
 	return _attach(instance, mesh, node_name)
 
@@ -224,10 +223,24 @@ static func _arrays(surface: Dictionary) -> Array:
 		for chunk in surface["c"]:
 			colors.append_array(chunk)
 		arrays[Mesh.ARRAY_COLOR] = colors
-	if surface.has("glow"):
-		arrays[Mesh.ARRAY_CUSTOM0] = surface["glow"]
-	if surface.has("uv"):
-		arrays[Mesh.ARRAY_TEX_UV] = surface["uv"]
+	if surface.has("runs"):
+		var uv := PackedVector2Array()
+		var codes := PackedFloat32Array()
+		for run: Array in surface["runs"]:
+			var windows: PackedVector2Array
+			if run[3] != null:
+				windows = run[3]
+			else:
+				windows = PackedVector2Array()
+				windows.resize(run[0])
+				windows.fill(Vector2(run[1], 0.0))
+			uv.append_array(windows)
+			var same := PackedFloat32Array()
+			same.resize(run[0])
+			same.fill(run[2])
+			codes.append_array(same)
+		arrays[Mesh.ARRAY_TEX_UV] = uv
+		arrays[Mesh.ARRAY_CUSTOM0] = codes
 	return arrays
 
 

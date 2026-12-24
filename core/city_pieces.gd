@@ -112,7 +112,7 @@ static func _paths(kit: RefCounted, q: PackedVector2Array) -> void:
 		var strip := PackedVector2Array([from - side, middle - side, middle + side, from + side])
 		var v := PackedVector3Array()
 		for n: int in [0, 1, 2, 0, 2, 3]:
-			v.append(_flat(strip[n], CityPlan.CURB_HEIGHT + 0.045 + k * 0.002))
+			v.append(_flat(strip[n], CityPlan.CURB_HEIGHT + 0.022 + k * 0.002))
 		var up := PackedVector3Array()
 		up.resize(6)
 		up.fill(Vector3.UP)
