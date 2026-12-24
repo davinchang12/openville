@@ -222,6 +222,16 @@ static func _hold_at(out: Array[Quaternion], i: int, palm: Vector3, elbow: Vecto
 	out[Body.FORE_L + i] = Quaternion(Vector3.RIGHT, bend)
 
 
+## The right arm with its palm at the ear, the elbow down in front: [the arm, the forearm].
+static func at_the_ear() -> Array[Quaternion]:
+	if not _poses.has("ear"):
+		var out := _rest()
+		_hold_at(out, 1, Vector3(0.118, 1.615, -0.02), Vector3(0.5, 0.0, -1.0))
+		var arm: Array[Quaternion] = [out[Body.ARM_R], out[Body.FORE_R]]
+		_poses["ear"] = arm
+	return _poses["ear"]
+
+
 static func _facing(aim: Vector3, aside: Vector3) -> Basis:
 	var out := (aside - aim * aim.dot(aside)).normalized()
 	return Basis(aim, out, aim.cross(out))

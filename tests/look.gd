@@ -126,6 +126,14 @@ func _studio() -> void:
 		body.rotation.y = PI * 0.5
 		for step in 60 + (i % 4) * (9 if i < 4 else 6):
 			body.animate(1.4 if i < 4 else 6.0, 1.0 / 60.0)
+	for i in 2:
+		var caller := Humanoid.new()
+		caller.configure(["wall_mint", "mustard"][i], "denim", ["skin_tan", "skin_dark"][i], i == 1)
+		_main.add_child(caller)
+		caller.global_position = people + Vector3(i * 0.9, 0, 18)
+		caller.rotation.y = -0.6 + i * 1.4
+		caller.phoning = true
+	await _shot("studio_phoning", people + Vector3(0.45, 1.5, 15.6), people + Vector3(0.45, 1.3, 18), 40)
 	await _shot("studio_people_moving", people + Vector3(0, 1.3, 2.2), people + Vector3(0, 0.9, 9), 45)
 
 

@@ -154,7 +154,7 @@ func _phoned_in() -> void:
 		return witness.state == "call")
 	var walked: float = from.distance_to(elsewhere.global_position) / ((Engine.get_physics_frames() - walked_from) / 60.0)
 	var clear_by: float = witness.global_position.distance_to(HERE)
-	var with_phone: Array = [witness._body.carrying, witness._phone != null and witness._phone.visible]
+	var with_phone: Array = [witness._body.phoning, witness._body._phone != null and witness._body._phone.visible]
 	var told: float = await _until(12.0, func() -> bool:
 		strayed[elsewhere.state] = true
 		return wanted.stars > 0)
@@ -173,7 +173,7 @@ func _stopped() -> void:
 	var phoned: float = await _until(12.0, func() -> bool: return witness.state == "call")
 	witness.take_hit(500.0, player)
 	await t.frames(480)
-	t.check(phoned < 12.0 and witness.state == "down" and wanted.stars == 0 and not witness._phone.visible, "knock them down while they are on the phone and nobody ever knows (%s, %d stars)" % [witness.state, wanted.stars])
+	t.check(phoned < 12.0 and witness.state == "down" and wanted.stars == 0 and not witness._body._phone.visible, "knock them down while they are on the phone and nobody ever knows (%s, %d stars)" % [witness.state, wanted.stars])
 
 
 func _threatened() -> void:

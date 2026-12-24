@@ -26,6 +26,17 @@ var carrying := false:
 			return  # (asked every time the player's stats change: don't redo the pose)
 		carrying = value
 		set_pose(pose)
+## A phone at the right ear.
+var phoning := false:
+	set(value):
+		if value == phoning:
+			return
+		phoning = value
+		if _phone == null and _pelvis:
+			_phone = _telephone()
+		if _phone:
+			_phone.visible = value
+		set_pose(pose)
 
 ## People are small: past this distance they are a pixel or two, so skip drawing them.
 const VISIBLE_UP_TO := 160.0
@@ -84,6 +95,7 @@ var _skirt := false
 var _lap_from := 1.0
 var _lap_to := 1.0
 var _punch := 0.0
+var _phone: BoneAttachment3D
 ## How far the body has tipped from treading water (0, upright) to a crawl (1, lying
 ## along the surface).
 var _stroke := 0.0
@@ -187,6 +199,8 @@ func _ready() -> void:
 	var clipped := 0.0 if hijab or head in ["bob", "long"] else 0.45 if woman and not uniform else 1.0
 	_mesh.set_instance_shader_parameter(&"looks", Vector4(style, beard, 1.0 if woman else 0.25, clipped))
 
+	if phoning:
+		_phone = _telephone()
 	set_process(false)
 	set_pose(pose)
 
@@ -228,8 +242,12 @@ func settle() -> void:
 	_show()
 
 
-## The arms round something held in front of the chest.
+## The arms round something held in front of the chest, or a hand at the ear.
 func _hold() -> void:
+	if phoning:
+		var arm := Motion.at_the_ear()
+		_to[Body.ARM_R] = arm[0]
+		_to[Body.FORE_R] = arm[1]
 	if not carrying:
 		return
 	for i in 2:
@@ -237,6 +255,21 @@ func _hold() -> void:
 		for part in 2:
 			var turn: Vector3 = HOLDING[part]
 			_to[Body.ARM_L + part * 2 + i] = Quaternion.from_euler(Vector3(turn.x, 0.0, turn.z * side))
+
+
+## In the palm of the right hand.
+func _telephone() -> BoneAttachment3D:
+	var hand := BoneAttachment3D.new()
+	hand.bone_name = Body.NAMES[Body.FORE_R]
+	_pelvis.add_child(hand)
+	var phone := MeshInstance3D.new()
+	phone.mesh = Content.unit_mesh("box")
+	phone.material_override = Content.material("dark", "plastic")
+	phone.transform = Transform3D(Basis.from_scale(Vector3(0.011, 0.15, 0.072)), Vector3(-0.028, -Motion.PALM - 0.01, -0.012))
+	phone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	phone.visibility_range_end = 40.0
+	hand.add_child(phone)
+	return hand
 
 
 ## Puts the bones where they are wanted, or as far on the way there as they have come.
@@ -308,7 +341,7 @@ func animate(speed: float, delta: float) -> void:
 		var far := camera.global_position.distance_to(global_position) if camera else 0.0
 		_every = 1 if far < FAR[0] else (2 if far < FAR[1] else 3)
 	_pace = move_toward(_pace, speed, PICK_UP * delta)
-	var free := _blend >= 1.0 and _punch <= 0.0 and not carrying
+	var free := _blend >= 1.0 and _punch <= 0.0 and not carrying and not phoning
 
 	# Keeping to a speed, as nearly everyone does nearly always: one table.
 	var one: Motion.Gait

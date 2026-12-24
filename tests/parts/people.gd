@@ -201,6 +201,19 @@ func _poses() -> void:
 			flat = flat and is_equal_approx(someone._pelvis.get_bone_pose_scale(Body.LAP_L).z, 1.0)
 		someone.free()
 	_t.check(skirts > 0 and flat, "a skirt lies over the lap of whoever sits, and hangs again when they stand (%d in a skirt)" % skirts)
+	# On the phone: at the right ear, standing and walking, the left arm as it was.
+	var ear := Vector3(0.09, 1.63, 0.0)
+	var off := 0.0
+	body.phoning = true
+	body.settle()
+	for i in 90:
+		body.animate(1.4 if i > 30 else 0.0, STEP)
+		var phone: Vector3 = _palm(body, 1) / body._size
+		off = maxf(off, (body._pelvis.transform * body._pelvis.get_bone_global_pose(Body.HEAD) * (ear - Vector3(0, 1.5, 0.012)) / body._size).distance_to(phone))
+	_t.check(off < 0.15 and body._phone.visible and _palm(body, 0).y / body._size < 1.1, "on the phone, the right hand is at the ear, walking too (%.2f m off at the most), and the left hangs" % off)
+	body.phoning = false
+	body.settle()
+	_t.check(not body._phone.visible and _palm(body, 1).y / body._size < 1.1, "the call over, the phone is gone and the hand is down")
 	body.punch()
 	_t.check(body.is_processing(), "a punch is thrown from any pose")
 	for i in 40:

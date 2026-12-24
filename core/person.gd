@@ -134,7 +134,6 @@ var _hit_from := Vector3.ZERO
 ## They get clear of it first (`flee`), then stand and phone, which takes a while. With you
 ## too near they run on and phone from further off; knocked down, they tell nobody.
 var reports: Array[Dictionary] = []
-var _phone: MeshInstance3D
 const CLEAR_SECONDS := 4.0
 const CALL_SECONDS := 6.0
 const CALL_ROOM := 8.0
@@ -353,7 +352,7 @@ func go(next: String) -> bool:
 	if not _may[state].has(next):
 		return false
 	if state == "call" or next == "call":
-		_hold_phone(next == "call")
+		_body.phoning = next == "call"
 	if next == "down" or next == "thrown":
 		reports.clear()
 	state = next
@@ -614,18 +613,6 @@ func hang_up() -> void:
 		go("walk")
 		if posted():
 			_turn_home()
-
-
-## In both hands in front of them.
-func _hold_phone(out: bool) -> void:
-	_body.carrying = out
-	if _phone == null:
-		_phone = MeshInstance3D.new()
-		_phone.mesh = Content.unit_mesh("box")
-		_phone.transform = Transform3D(Basis.from_euler(Vector3(deg_to_rad(-35.0), 0, 0)).scaled_local(Vector3(0.08, 0.17, 0.012)), Vector3(0, 1.24, -0.56))
-		_phone.material_override = Content.material("dark", "plastic")
-		add_child(_phone)
-	_phone.visible = out
 
 
 ## Fight states. Returns true when the normal walk shouldn't run this frame.
