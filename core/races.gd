@@ -320,7 +320,7 @@ func _on_foot() -> bool:
 
 ## Where on the grid the k-th of so many stands: metres along, and to the side.
 func _slot(k: int, _of: int) -> Vector2:
-	var room: Vector2 = course.legs[0]["room"]
+	var room: Vector2 = course.room(0.0, GRID)
 	var middle := (room.x + room.y) * 0.5
 	if _on_foot():
 		return Vector2(AFOOT_ROW * 2.0 - AFOOT_ROW * (k / 3), middle + (k % 3 - 1) * 1.6)
@@ -478,7 +478,7 @@ func _follow_you() -> void:
 	if along < next - 2.0:
 		return
 	var by := String(_leg()["by"])
-	if absf(course.off(you, next) - _middle(_leg())) > REACH[by] or not _rightly():
+	if absf(course.off(you, next) - _middle(next - 0.5)) > REACH[by] or not _rightly():
 		along = next - 2.0
 		return
 	passed += 1
@@ -495,8 +495,10 @@ func _follow_you() -> void:
 	_stand_gates()
 
 
-static func _middle(leg: Dictionary) -> float:
-	return (leg["room"].x + leg["room"].y) * 0.5
+## The middle of the way there, to the side of the line.
+func _middle(metres: float) -> float:
+	var room: Vector2 = course.room(metres)
+	return (room.x + room.y) * 0.5
 
 
 func _stand_gates() -> void:
@@ -508,7 +510,7 @@ func _stand_gates() -> void:
 			continue
 		var metres := _gate_at(nth)
 		var leg: Dictionary = course.leg_at(metres - 1.0)
-		var spot: Transform3D = course.place(metres - 0.01, _middle(leg))
+		var spot: Transform3D = course.place(metres - 0.01, _middle(metres - 0.5))
 		spot.origin.y = Places.ground(world, spot.origin)
 		_gates[k].stand(spot, FLAGS[leg["by"]], "last" if nth == last else "next" if k == 0 else "after")
 

@@ -109,19 +109,22 @@ func _round(range_: Node3D, id: String, well: bool) -> Array:
 			var sight: Array[Vector3] = gunplay._sight()
 			var least := INF
 			var to := Vector3.ZERO
+			var goes := Vector2.ZERO  # (as fast as it moves, the aim moves with it)
 			for one: Dictionary in range_._shown:
 				var here: Vector3 = range_.middle(one)
-				var way := here + (here - (was.get(one["at"], here) as Vector3)) - sight[0]
+				var way := here - sight[0]
+				var before: Vector3 = was.get(one["at"], here) - sight[0]
 				was[one["at"]] = here
 				if not one["down"] and float(one["until"]) - range_.time < 0.03:
 					missed.append("%s at %d m" % [one["kind"], one["far"]])
 				if not one["down"] and float(one["until"]) < least:
 					least = one["until"]
 					to = way.normalized()
+					goes = Vector2(angle_difference(atan2(-before.x, -before.z), atan2(-way.x, -way.z)), asin(to.y) - asin(before.normalized().y))
 			if to != Vector3.ZERO:
 				var aside := angle_difference(atan2(-sight[1].x, -sight[1].z), atan2(-to.x, -to.z))
 				var up := asin(to.y) - asin(sight[1].y)
-				_rig.turn(Vector2(-aside, -up))
+				_rig.turn(-Vector2(aside, up) * 0.35 - goes)
 				held = held + 1 if sight[1].angle_to(to) < 0.0035 and gunplay.steady > 0.97 else 0
 				gunplay.pull(held > 2 and steps % 2 == 0)
 			if gunplay.weapon() and gunplay.weapon().loaded == 0:

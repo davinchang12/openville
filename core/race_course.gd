@@ -8,6 +8,9 @@ extends RefCounted
 ## A leg is a stretch done one way ("by"): most courses have one, a triathlon three.
 
 const Places := preload("res://core/places.gd")
+const Lanes := preload("res://core/lanes.gd")
+const CityPlan := preload("res://core/city_plan.gd")
+const CityBlock := preload("res://core/city_block.gd")
 
 ## Points of the line are this far apart (m, or a little less, so that they come out even).
 const STEP := 5.0
@@ -26,8 +29,11 @@ const WOOD_COSTS := 2.5  # (between trees: they go round a wood where they can)
 const DRY := 1.2
 const DEEP := 2.2
 ## How far to the left and to the right of the line there is room for someone passing (m).
-## In a street the line keeps to its own side, and the other side is there too.
+## In a street the line keeps to its own side, and the other side is there too, unless
+## something is planted down the middle (`_street`); a road is as good as a street.
 const ROADSIDE := Vector2(-6.2, 1.6)
+## From the middle of a car to its side, and a hand's breadth (m).
+const HALF_CAR := 1.2
 const WIDTHS := {"country": Vector2(-7.0, 7.0), "water": Vector2(-13.0, 13.0), "straight": Vector2(-2.4, 2.4)}
 
 var line := PackedVector3Array()
@@ -37,10 +43,12 @@ var length := 0.0
 var laps := 1
 ## Its end is its start.
 var closed := false
-## [{by, way, from, to, room}], metres along; room: see WIDTHS.
+## [{by, way, from, to, room}], metres along; room: see WIDTHS. In the streets it goes by the
+## street: [[up to so many metres, room]].
 var legs: Array[Dictionary] = []
 ## Metres along of each gate of one lap; the last is the end of it.
 var gates := PackedFloat32Array()
+var _rooms: Array = []
 
 
 ## False: one of its places is not there, or there is no way between them.
@@ -59,10 +67,16 @@ func lay(world: Node, def: Dictionary) -> bool:
 		if closed:
 			stops.append(stops[0])
 		var way := String(leg["way"])
+		_rooms = []
 		var part := _way(world, way, stops)
 		if part.size() < 2:
 			return false
 		part = _smooth(_even(part, STEP), int(SMOOTH[way]))
+		if not _rooms.is_empty():
+			# (The corners are cut since: the shares of the way are what stays.)
+			var share := _long(part) / float(_rooms[-1][0])
+			for one in _rooms:
+				one[0] = one[0] * share
 		if leg.has("metres"):
 			part = _cut(part, float(leg["metres"]))
 		var starts := far
@@ -71,8 +85,7 @@ func lay(world: Node, def: Dictionary) -> bool:
 		for k in range(1, part.size()):
 			far += part[k - 1].distance_to(part[k])
 		raw.append_array(part)
-		legs.append({"by": String(leg["by"]), "way": way, "from": starts, "to": far,
-				"room": WIDTHS[way] if WIDTHS.has(way) else ROADSIDE if world._driving_side() > 0.0 else Vector2(-ROADSIDE.y, -ROADSIDE.x)})
+		legs.append({"by": String(leg["by"]), "way": way, "from": starts, "to": far, "room": WIDTHS.get(way, _rooms)})
 	line = _even(raw, STEP)
 	step = far / (line.size() - 1)
 	length = far
@@ -95,6 +108,22 @@ func leg_at(metres: float) -> Dictionary:
 		if m < leg["to"]:
 			return leg
 	return legs[legs.size() - 1]
+
+
+## How far to the left and to the right of the line there is room, there and for so many
+## metres on.
+func room(metres: float, on := 0.0) -> Vector2:
+	var m := fposmod(metres, length) if closed else clampf(metres, 0.0, length)
+	var leg := leg_at(m)
+	if leg["room"] is Vector2:
+		return leg["room"]
+	var out := Vector2(-INF, INF)
+	for one: Array in leg["room"]:
+		if leg["from"] + one[0] > m:
+			out = Vector2(maxf(out.x, one[1].x), minf(out.y, one[1].y))
+			if leg["from"] + one[0] > m + on:
+				break
+	return out if out.x > -INF else leg["room"][-1][1]
 
 
 # --- Asked in metres ----------------------------------------------------------------------
@@ -217,10 +246,24 @@ func _by_lanes(lanes: RefCounted, stops: PackedVector3Array) -> PackedVector3Arr
 		if before >= 0:
 			out.append_array(lanes.turn(before, lane))
 		out.append_array(lanes.lines[lane])
+		_rooms.append([_long(out), _street(lanes, lane)])
 		before = lane
 	if closed:
 		out.append_array(lanes.turn(before, lanes.between(way[0], way[1])))
+		_rooms[-1][0] = _long(out)
 	return out
+
+
+## The room to either side of a lane: to the kerb on its own side, and on the other to the
+## kerb over there, or to what is planted down the middle of a wide street.
+static func _street(lanes: RefCounted, lane: int) -> Vector2:
+	var out := ROADSIDE
+	if lanes.kinds[lane] == Lanes.STREET:
+		var wide: float = lanes.street_width(lane)
+		var middle: float = Lanes.STREET_OFFSET + (wide - CityPlan.USUAL_WIDTH) * Lanes.WIDER
+		out.y = ROADSIDE.y + lanes.further_to_kerb(lane)
+		out.x = HALF_CAR + CityBlock.MEDIAN * 0.5 - middle if wide >= CityBlock.AVENUE - 0.1 else ROADSIDE.x - lanes.further_to_kerb(lane)
+	return out if lanes._side > 0.0 else Vector2(-out.y, -out.x)
 
 
 ## Over open country, or over open water: round what is too steep or too wet for the one and
@@ -286,11 +329,16 @@ func _free(grid: AStarGrid2D, spot: Vector3) -> Vector2i:
 	return Vector2i.MAX
 
 
+static func _long(points: PackedVector3Array) -> float:
+	var out := 0.0
+	for k in range(1, points.size()):
+		out += points[k - 1].distance_to(points[k])
+	return out
+
+
 ## The same line with its points as good as `apart` from each other, first and last kept.
 static func _even(points: PackedVector3Array, apart: float) -> PackedVector3Array:
-	var long := 0.0
-	for k in range(1, points.size()):
-		long += points[k - 1].distance_to(points[k])
+	var long := _long(points)
 	var count := maxi(ceili(long / apart), 1)
 	var each := long / count
 	var out := PackedVector3Array([points[0]])

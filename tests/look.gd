@@ -750,27 +750,8 @@ func _games() -> void:
 	# its time over the high tier: there, one of each kind, and none of what looks the same.)
 	var spared: Array[String] = ["game_race_boats", "game_range_aim", "game_darts", "game_arms", "game_golf", "game_find_part", "game_find_bottle", "game_jump"]
 	var drawn := func(shot_name: String) -> bool: return not (high and shot_name in spared)
-	for one: Array in [["game_race", 21.0, "bayport.glasswater_loop", 330], ["game_race_country", 16.5, "bayport.ashby_scramble", 300], ["game_race_boats", 10.0, "bayport.pier_regatta", 330]]:
-		if not drawn.call(one[0]) and one[2] != "bayport.glasswater_loop":
-			continue
-		_main.day_night.set_time(one[1])
-		player.global_position = races.start_of(one[2]).origin
-		_main.terrain.build_near_now(player.global_position)
-		await _wait(20)
-		if card.asking():
-			card.pick(1)  # (you stand at the start: they ask, and everything waits for an answer)
-		if not races.begin(one[2]):
-			continue
-		if one[2] == "bayport.glasswater_loop":
-			_main.camera_rig._camera.make_current()
-			await _as_it_is("game_race_grid", 110)
-		if drawn.call(one[0]):
-			await _under_way(one[0], one[3])
-		races._clear()
-		_main.wanted.clear()
-		if player.vehicle:
-			player.exit_vehicle()
-		player.global_position = Vector3(2.5, 0.1, 40)
+	if not high:
+		await _race_pictures(drawn)
 	var range_: Node3D = _main.systems["shooting_range"]
 	if range_._yard:
 		_main.day_night.set_time(15.0)
@@ -841,6 +822,8 @@ func _games() -> void:
 		car.speed = 30.0
 		await _as_it_is("game_jump", 52)
 		player.exit_vehicle()
+	if high:
+		await _race_pictures(drawn)  # (last: the longest by far)
 	player.global_position = Vector3(2.5, 0.1, 40)
 	_main.camera_rig._camera.make_current()
 	finds.have = {"bayport.radio_parts": range(17), "bayport.bottles": range(12)}
@@ -863,6 +846,35 @@ func _games() -> void:
 	races.restore({})
 	_main.hud.visible = false
 	_camera.make_current()
+
+
+func _race_pictures(drawn: Callable) -> void:
+	var player: CharacterBody3D = _main.player
+	var races: Node = _main.systems["races"]
+	var card: Control = _main.systems["missions"].card
+	_main.hud.visible = true
+	player.visible = true
+	for one: Array in [["game_race", 21.0, "bayport.glasswater_loop", 330], ["game_race_country", 16.5, "bayport.ashby_scramble", 300], ["game_race_boats", 10.0, "bayport.pier_regatta", 330]]:
+		if not drawn.call(one[0]) and one[2] != "bayport.glasswater_loop":
+			continue
+		_main.day_night.set_time(one[1])
+		player.global_position = races.start_of(one[2]).origin
+		_main.terrain.build_near_now(player.global_position)
+		await _wait(20)
+		if card.asking():
+			card.pick(1)  # (you stand at the start: they ask, and everything waits for an answer)
+		if not races.begin(one[2]):
+			continue
+		if one[2] == "bayport.glasswater_loop":
+			_main.camera_rig._camera.make_current()
+			await _as_it_is("game_race_grid", 110)
+		if drawn.call(one[0]):
+			await _under_way(one[0], one[3])
+		races._clear()
+		_main.wanted.clear()
+		if player.vehicle:
+			player.exit_vehicle()
+		player.global_position = Vector3(2.5, 0.1, 40)
 
 
 ## A race so many steps on, with your foot down.

@@ -194,7 +194,8 @@ func step(delta: float) -> void:
 	_draw_line()
 	var to := _float.position if _float.visible else _place_of(16.0)
 	if state == SHOWN and _shown.visible:
-		film(Vector3(-0.75, 1.6, -2.1), Vector3(0.05, 1.22, 0.0), 44.0, minf(1.0, 8.0 * delta))
+		world.player.body().carrying = true  # (held up before you; being paid for it lets the arms down)
+		film(Vector3(-0.75, 1.7, -2.2), Vector3(0.05, 1.42, 0.0), 48.0, minf(1.0, 8.0 * delta))
 	else:
 		film(Vector3(-0.7, 2.25, 2.3), to.lerp(Vector3(0, 1.0, -4.0), 0.45), 46.0 if state == FIGHT else 56.0, 1.0 if _time < 0.1 else minf(1.0, 4.0 * delta))
 
@@ -277,7 +278,6 @@ func _landed() -> void:
 	_shown.rotation = Vector3(0, PI * 0.5 + 0.12, 0)
 	_shown.visible = true
 	HandProps.give(world.player.body(), "")
-	world.player.body().carrying = true  # (held up before you, for the look of it)
 	var pay := roundi(kilos * float(fish["worth"]))
 	GameState.earn(pay)
 	sound("sounds/splash.wav", Vector3(0, _level, -2.0), 0.0)
