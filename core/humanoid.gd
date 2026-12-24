@@ -394,7 +394,6 @@ func _ready() -> void:
 	_mesh.skin = Body.skin(woman, weight, bones)
 	_paint = ShaderMaterial.new()
 	_paint.shader = preload("res://core/person.gdshader")
-	Materials.light_by_lamps(_paint)
 	_mesh.material_override = _paint
 	_mesh.visibility_range_end = VISIBLE_UP_TO
 	# (Room for any pose, given once: worked out from the bones it would be every frame.)

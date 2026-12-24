@@ -7,7 +7,6 @@ shader_type spatial;
 // sharp as the screen and cost no triangles. See core/body_mesh.gd.
 
 #include "res://core/screen_color.gdshaderinc"
-#include "res://core/lamps.gdshaderinc"
 
 global uniform float city_night;
 #include "res://core/after_dark.gdshaderinc"
@@ -437,10 +436,9 @@ void fragment() {
 	if (city_night > 0.02) {
 		// (Where no lamp is a light, those who walk under one are lit by the map of them, most
 		// from above.)
-#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
-		vec3 lit = lamps_at(world) + yard_lamps_at(world);
-#else
-		vec3 lit = yard_lamps_at(world);
+		vec3 lit = lamps_about(world);
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+		lit *= lamps_of_yard;
 #endif
 		float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y * 0.5 + 0.5;
 		vec3 own = to_light(color);

@@ -141,9 +141,12 @@ func _hands() -> void:
 	_main.add_child(car)
 	car.global_position = _middle + Vector3(0, 0, -6)
 	car.rotation.y = PI
-	if car.has_method("sit"):
-		car.sit(0, {"shirt": "red", "pants": "denim", "skin": "skin_tan"}, 1.0)
-		await _look._shot("hands_wheel", car.global_position + Vector3(-0.75, 1.55, 1.25), car.global_position + Vector3(0, 1.0, 0.3), 45)
+	var rider := _person(0, Vector3.ZERO, 0.0)
+	rider.reparent(car, false)
+	rider.pose = "ride"
+	rider.position = Content.vec3(Content.vehicles["base.scooter"].get("seat", [0, 0, 0]))
+	rider.settle()
+	await _look._shot("hands_wheel", car.global_position + Vector3(-0.75, 1.65, 1.35), car.global_position + Vector3(0, 1.1, 0.2), 45)
 	car.free()
 
 

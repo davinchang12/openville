@@ -1,18 +1,15 @@
-// Who and what is about at night away from the street lamps: the lamps of the yard they are in
-// (core/yard.gd), of which only its own floor knows otherwise, and the moon and the sky, by which
-// anything can be made out. Needs lamps.gdshaderinc and city_night. One texture read, and only
-// where there is such a yard near the camera (Materials hands on its map).
+// Who and what is about at night. The lamps where the camera is light them: the city's, or
+// those of a yard far out of town (core/yard.gd), which its own floor knows and nothing else.
+// Materials hands on one map of both. One texture read.
 
-global uniform sampler2D yard_light;
-global uniform vec4 yard_area;  // as lamp_area; all 0: none is near
+global uniform sampler2D lamps_here;
+global uniform vec4 lamps_here_area;  // its corner (m), and 1 / its size; all 0: there is none
+global uniform float lamps_of_yard;  // 1: a yard's. None of those is a light on high either.
 
-vec3 yard_lamps_at(vec3 world) {
-	vec2 on_map = (world.xz - yard_area.xy) * yard_area.zw;
+vec3 lamps_about(vec3 world) {
+	vec2 on_map = (world.xz - lamps_here_area.xy) * lamps_here_area.zw;
 	vec2 inside_it = step(vec2(0.0), on_map) * step(on_map, vec2(1.0));
-	if (yard_area.z <= 0.0 || inside_it.x * inside_it.y < 0.5) {
-		return vec3(0.0);
-	}
-	return textureLod(yard_light, on_map, 0.0).rgb;
+	return textureLod(lamps_here, on_map, 0.0).rgb * inside_it.x * inside_it.y * step(0.0000001, lamps_here_area.z);
 }
 
 // What the moon and the sky give a thing of this color (all in amounts of light), least where

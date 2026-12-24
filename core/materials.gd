@@ -49,10 +49,12 @@ const LAMP_REACH := 13.0
 const LAMP_LIGHT := Color(1.0, 0.66, 0.36)
 ## The map of what is lit at night: m to a texel.
 const LIT_TEXEL := 2.0
-## Those far-out yards that have lamps of their own: who and what stands in one is lit by them
-## when it is no further than this from the camera (m), looked up every so often (s).
-const YARD_NEAR := 250.0
+## Yards out of town have lamps of their own. People and vehicles are lit by them, not by the
+## city's, while the camera is no further than this from such a yard (m); it is looked up every
+## so often (s). So far round it the city's lamps are on the yard's map too (m).
+const YARD_NEAR := 60.0
 const YARD_EVERY := 0.5
+const YARD_AROUND := 200.0
 
 ## High: Forward+/Mobile renderer with normal maps and reflections.
 ## Low: Compatibility renderer (phones, browser), no normal maps.
@@ -78,7 +80,9 @@ var _lamp_spots: Array[Vector2] = []
 var _glows: Array[Array] = []  # [where, what color, how far] of what else lights the ground
 var _lit_map: Image
 var _lit_drawn := 0
-var _yards: Array[Array] = []  # [the map of what its lamps light, where it lies]
+## [its lamps, where they light the ground, the map of that and of what is round it, how much of
+## the city was lit when that was drawn, where the map lies].
+var _yards: Array[Array] = []
 var _yard := -1
 
 
@@ -137,9 +141,10 @@ func built_lit_by(lamps: Array[Array], stands: float) -> ShaderMaterial:
 	var across := Vector2i((area.size / LIT_TEXEL).ceil())
 	area.size = Vector2(across) * LIT_TEXEL
 	var m: ShaderMaterial = built_material().duplicate()
-	var map := ImageTexture.create_from_image(_map_of(lamps, area.position, across))
-	_yards.append([map, area])
-	_lay_map(m, map, area)
+	_yards = _yards.filter(func(one: Array) -> bool: return one[1] != area)  # (built once more)
+	_yard = -1
+	_yards.append([lamps, area, null, -1, Rect2()])
+	_lay_map(m, ImageTexture.create_from_image(_map_of(lamps, area.position, across)), area)
 	m.set_shader_parameter("stands", stands)
 	m.set_shader_parameter("lamps_near", 1.0)  # (none of these is a light)
 	return m
@@ -174,8 +179,6 @@ func _made(kind: String, color: Color, key: String, by_vertex: bool) -> Material
 	elif kind == "carpaint":
 		made = _shaded("car_paint", [], {})
 		load("res://core/car_paint.gd").dress(made, high_quality)
-		_lit.append(made)
-		light_by_lamps(made)
 	else:
 		made = _plain(kind, color, by_vertex)
 	if made is ShaderMaterial:
@@ -256,9 +259,7 @@ func room_material() -> ShaderMaterial:
 
 ## A body dressed piece by piece, with prints and tattoos (core/humanoid.gd `dress`).
 func dressed_material() -> ShaderMaterial:
-	var made := _shaded("person", ["DRESSED"], {})
-	light_by_lamps(made)
-	return made
+	return _shaded("person", ["DRESSED"], {})
 
 
 ## The streets of a city whose streets bend: UV.x is meters from the middle of the street.
@@ -316,9 +317,9 @@ func set_streets(city: Rect2, pitch: float, width: float) -> void:
 	_lit_drawn = 0
 	_yards.clear()
 	_yard = -1
-	RenderingServer.global_shader_parameter_set("yard_area", Vector4.ZERO)
 	_lit_map = Image.create(across.x, across.y, false, Image.FORMAT_RGB8)
 	_textures["lamps"] = ImageTexture.create_from_image(_lit_map)
+	_light_whoever(_textures["lamps"], _city, false)
 	for m in _lit:
 		light_by_lamps(m)
 	for key: String in _cache:
@@ -357,9 +358,15 @@ func _draw_lamps() -> void:
 	(_textures["lamps"] as ImageTexture).update(_lit_map)
 
 
-static func _map_of(lamps: Array[Array], corner: Vector2, across: Vector2i) -> Image:
+## `under`: another map with what is lit already, whose texel `at` is the first of this one.
+static func _map_of(lamps: Array[Array], corner: Vector2, across: Vector2i, under: Image = null, at := Vector2i.ZERO) -> Image:
 	var map := Image.create(across.x, across.y, false, Image.FORMAT_RGBA8)
 	map.fill(Color.BLACK)
+	var shared := Rect2i(at, across).intersection(Rect2i(Vector2i.ZERO, under.get_size())) if under else Rect2i()
+	if shared.has_area():
+		var laid := under.get_region(shared)
+		laid.convert(Image.FORMAT_RGBA8)
+		map.blit_rect(laid, Rect2i(Vector2i.ZERO, shared.size), shared.position - at)
 	var pools := {}
 	for one in lamps:
 		_pool(map, pools, (one[0] - corner) / LIT_TEXEL, one[1], one[2])
@@ -399,11 +406,17 @@ static func _lies(area: Rect2) -> Vector4:
 	return Vector4(area.position.x, area.position.y, 1.0 / area.size.x, 1.0 / area.size.y)
 
 
-## Hands people and vehicles the lamps of the yard the camera is in or nearest to
-## (core/after_dark.gdshaderinc).
+## The lamps people and vehicles are lit by (core/after_dark.gdshaderinc).
+static func _light_whoever(map: Texture2D, area: Rect2, of_yard: bool) -> void:
+	RenderingServer.global_shader_parameter_set("lamps_here", map.get_rid())
+	RenderingServer.global_shader_parameter_set("lamps_here_area", _lies(area))
+	RenderingServer.global_shader_parameter_set("lamps_of_yard", 1.0 if of_yard else 0.0)
+
+
+## Has them lit by the yard the camera is in or beside, or by the city.
 func _light_yard() -> void:
 	var camera := get_viewport().get_camera_3d()
-	if night <= 0.02 or _yards.is_empty() or camera == null:
+	if night <= 0.02 or _yards.is_empty() or camera == null or _lit_map == null:
 		return
 	var here := Vector2(camera.global_position.x, camera.global_position.z)
 	var nearest := -1
@@ -414,12 +427,22 @@ func _light_yard() -> void:
 		if off < least:
 			least = off
 			nearest = k
-	if nearest == _yard:
+	if nearest == _yard and (nearest < 0 or _yards[nearest][3] == _lit_drawn):
 		return
 	_yard = nearest
-	if nearest >= 0:
-		RenderingServer.global_shader_parameter_set("yard_light", _yards[nearest][0].get_rid())
-	RenderingServer.global_shader_parameter_set("yard_area", _lies(_yards[nearest][1]) if nearest >= 0 else Vector4.ZERO)
+	if nearest < 0:
+		_light_whoever(_textures["lamps"], _city, false)
+		return
+	var yard: Array = _yards[nearest]
+	# (Texel on texel with the city's map, which is laid under the yard's lamps.)
+	var corner: Vector2 = ((yard[1].position - _city.position) / LIT_TEXEL - Vector2.ONE * YARD_AROUND / LIT_TEXEL).floor()
+	var across := Vector2i((yard[1].size / LIT_TEXEL).ceil()) + Vector2i.ONE * int(YARD_AROUND / LIT_TEXEL * 2.0)
+	var area := Rect2(_city.position + corner * LIT_TEXEL, Vector2(across) * LIT_TEXEL)
+	if yard[3] != _lit_drawn:
+		yard[3] = _lit_drawn
+		yard[4] = area
+		yard[2] = ImageTexture.create_from_image(_map_of(yard[0], area.position, across, _lit_map, Vector2i(corner)))
+	_light_whoever(yard[2], area, true)
 
 
 # --- Night and rain --------------------------------------------------------------------------

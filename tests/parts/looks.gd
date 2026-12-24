@@ -99,3 +99,18 @@ func _night(world: Node) -> void:
 	for k in 400:
 		dark += 1 if map.get_pixel((k * 97) % map.get_width(), (k * 61) % map.get_height()).get_luminance() < 0.02 else 0
 	_t.check(dark > 20, "and not the whole city (%d of 400 places are dark)" % dark)
+	# Out in a yard with lamps of its own, whoever stands under one is lit by it.
+	var before: Camera3D = _t.get_viewport().get_camera_3d()
+	var yard: Array = Materials._yards[0]
+	var lamp: Vector2 = yard[0][0][0]
+	var eye := Camera3D.new()
+	_t.add_child(eye)
+	eye.global_position = Vector3(lamp.x, 30.0, lamp.y)
+	eye.make_current()
+	Materials._light_yard()
+	var there: Color = (yard[2].get_image() as Image).get_pixelv(Vector2i(((lamp - yard[4].position) / Materials.LIT_TEXEL).floor()))
+	_t.check(there.get_luminance() > 0.4, "in a yard out of town at night people are lit by its lamps (%s)" % there)
+	eye.free()
+	if before:
+		before.make_current()
+	Materials._light_yard()
