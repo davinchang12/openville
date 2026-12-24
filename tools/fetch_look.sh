@@ -7,8 +7,8 @@ gh run download "$run" -D "$2"
 for tier in low high; do
 	for side in base branch; do
 		mkdir -p "$2/look-$tier-$side/$side"
-		cat "$2/look-$tier-$side"-[123]/$side.log > "$2/look-$tier-$side/$side.log"
-		mv "$2/look-$tier-$side"-[123]/$side/*.png "$2/look-$tier-$side/$side/"
+		cat "$2/look-$tier-$side"-[1234]/$side.log > "$2/look-$tier-$side/$side.log"
+		mv "$2/look-$tier-$side"-[1234]/$side/*.png "$2/look-$tier-$side/$side/"
 	done
 done
 for tier in low high; do

@@ -202,8 +202,12 @@ func _buy(_player: Node) -> void:
 		GameState.carry(product_id)
 
 
+## Eaten or drunk: energy, and health with it (half as much, unless it says otherwise),
+## which past the half does not come back by itself (core/player.gd).
 func _consume(food: Dictionary) -> void:
-	GameState.restore_energy(float(food.get("effects", {}).get("energy", 0)))
+	var effects: Dictionary = food.get("effects", {})
+	GameState.restore_energy(float(effects.get("energy", 0)))
+	GameState.heal(float(effects.get("health", float(effects.get("energy", 0)) * 0.5)))
 
 
 func deliver(_player: Node) -> void:
