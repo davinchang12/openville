@@ -14,7 +14,7 @@ player's device, faster or slower; how long its graphics card takes nobody can t
 Without it the pictures are real and the times are not. --slow slows the page's thread down,
 as Chrome's own tools do for a phone. --screen has it think the screen shows that many
 pictures a second (Chrome's own here shows 60). --profile has Chrome say which functions the time
-goes to, which itself takes time. --each times every script of the game. --share plays only that much of each stretch. --check fails
+goes to, which itself takes time. --each times every script of the game, and says who it was in the longest pictures. --share plays only that much of each stretch. --check fails
 when the game takes more than LIMITS; with --than, only if it is also clearly slower than that
 other build, played after it. Every time is in milliseconds.
 """
@@ -278,10 +278,11 @@ def report(got: dict) -> list:
         for program in sorted(made, key=lambda program: -program["took"])[:12]:
             lines.append(f"  - shader, {program['took']:.0f} ms: {' '.join(program['uniforms'])} ({' '.join(d for d in program['defines'] if not d.endswith('_USED'))})")
         worst = sorted(one["hitches"], key=lambda h: -sum(one["frames"][h[0]][2:7]))[:6]
-        for number, added in worst:
+        for number, added, took, rest in worst:
             frame = one["frames"][number]
             lines.append(f"  - frame {number}: {frame[1]} steps; " + ", ".join(f"{PARTS[k]} {frame[2 + k] / 1000:.0f}" for k in range(len(PARTS)))
-                         + f"; {frame[7]} nodes came in " + str(dict(sorted(added.items(), key=lambda kv: -kv[1])[:6])))
+                         + f"; {frame[7]} nodes came in " + str(dict(sorted(added.items(), key=lambda kv: -kv[1])[:6]))
+                         + (f"; {dict(sorted(took.items(), key=lambda kv: -kv[1])[:8])} ms" if took else "") + f"; the rest: {rest}")
     return lines
 
 

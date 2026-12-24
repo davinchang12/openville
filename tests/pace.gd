@@ -52,6 +52,10 @@ var _draw_from := 0
 var _took := PackedInt32Array([0, 0, 0, 0, 0])  # steps' scripts, engine's physics, frame's scripts, the rest of the frame, drawing
 var _added := 0
 var _who_was_added := {}
+var _rest := {}  # of a frame, what of it is what (ms)
+var _put_off_until := 0
+var _freed_until := 0
+var _went := 0
 var _frames: Array[Array] = []
 var _hitches: Array[Array] = []
 
@@ -63,6 +67,7 @@ class Each extends Node:
 	var in_steps := false
 	var all: Array[Node] = []
 	var took := {}  # script -> [µs, calls, the longest]
+	var just_now := {}  # script -> µs, in the picture that is being timed
 	var again: Array[Node] = []
 
 	func _init(p_in_steps: bool) -> void:
@@ -114,6 +119,7 @@ class Each extends Node:
 			one[0] += now
 			one[1] += 1
 			one[2] = maxi(one[2], now)
+			just_now[who] = int(just_now.get(who, 0)) + now
 			if is_instance_valid(node) and _runs(node):
 				_let_run(node, false)
 				again.append(node)
@@ -149,6 +155,26 @@ class Last extends Node:
 			pace._each[1].give_back()
 		pace._took[2] += now - pace._process_from
 		pace._process_until = now
+		if pace._measuring:
+			pace._put_off_until = 0
+			_said.call_deferred()
+			var going := Going.new()
+			going.pace = pace
+			add_child(going)
+			going.queue_free()
+
+	## (All that was put off to the end of the frame before this has been called.)
+	func _said() -> void:
+		pace._put_off_until = Time.get_ticks_usec()
+
+
+## The last to be freed in a frame.
+class Going extends Node:
+	var pace: Node
+
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_PREDELETE and pace:
+			pace._freed_until = Time.get_ticks_usec()
 
 
 func _ready() -> void:
@@ -162,6 +188,7 @@ func _ready() -> void:
 	RenderingServer.frame_pre_draw.connect(_on_draw)
 	RenderingServer.frame_post_draw.connect(_on_drawn)
 	get_tree().node_added.connect(_on_added)
+	get_tree().node_removed.connect(func(_node: Node) -> void: _went += 1)
 	_run.call_deferred()
 
 
@@ -355,6 +382,7 @@ func _on_frame() -> void:
 func _on_draw() -> void:
 	_draw_from = Time.get_ticks_usec()
 	_took[3] = _draw_from - _process_until
+	_rest = {"put off": (_put_off_until - _process_until) / 1000, "freeing": (_freed_until - _put_off_until) / 1000, "nodes gone": _went}
 
 
 func _on_drawn() -> void:
@@ -370,11 +398,24 @@ func _new_frame(now: int) -> void:
 			work += part
 		_frames.append([now - _began, _last_steps] + Array(_took) + [_added])
 		if work > 30000:
-			_hitches.append([_frames.size() - 1, _who_was_added])
+			_hitches.append([_frames.size() - 1, _who_was_added, _who_took(), _rest])
+	for one in _each:
+		one.just_now.clear()
 	_began = now
 	_took.fill(0)
 	_added = 0
+	_went = 0
 	_who_was_added = {}
+
+
+## Script -> ms, those that took one or more of the picture that is over.
+func _who_took() -> Dictionary:
+	var out := {}
+	for one in _each:
+		for who: String in one.just_now:
+			if one.just_now[who] >= 1000:
+				out[who + (" (steps)" if one.in_steps else "")] = snappedf(one.just_now[who] / 1000.0, 0.1)
+	return out
 
 
 var _last_steps := 0
@@ -386,6 +427,8 @@ func _process(_delta: float) -> void:
 
 
 func _on_added(node: Node) -> void:
+	if node is Going:
+		return
 	_added += 1
 	if _measuring:
 		var script: Script = node.get_script()
