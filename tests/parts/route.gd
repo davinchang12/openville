@@ -372,6 +372,26 @@ func _by_the_pad() -> void:
 	_route.mark(Vector3.INF)
 
 
+## The longest there is, on being arrested: every word of it on the screen, held either way.
+func _a_long_notice() -> void:
+	var window: Window = _t.get_tree().root
+	var screen := window.size
+	var hud: CanvasLayer = _main.hud
+	for held: Vector2i in [Vector2i(844, 390), Vector2i(390, 844)]:
+		window.size = held
+		await _seen()
+		var wide := []
+		for text: String in ["Saved.", "Hauled in. The fine is $450. They kept your weapons. Your pickup is by the station: $300 to have it back."]:
+			hud.show_notice(text)
+			await _seen()
+			var card: Rect2 = hud._notice.get_global_rect()
+			wide.append(card.size)
+			_t.check(Rect2(Vector2.ZERO, Vector2(held)).encloses(card) and card.encloses(hud._notice_text.get_global_rect()), "at %d by %d a notice of %d letters is on the screen (%s)" % [held.x, held.y, text.length(), card])
+		_t.check(wide[0].x < 140.0 and wide[1].y > wide[0].y * 1.5 and wide[1].y < 170.0, "a short one on one line, a long one on a few (%s)" % [wide])
+	window.size = screen
+	await _seen()
+
+
 ## On a laptop's screen and on a phone's: all of it on the screen, clear of the thumbs.
 func _fits_the_screen() -> void:
 	var touch: Control = _main.touch
@@ -399,6 +419,7 @@ func _fits_the_screen() -> void:
 				if not all.encloses(touch._button_rect(i)):
 					bad.append("%s off the screen" % touch.BUTTONS[i]["action"])
 		_t.check(bad.is_empty(), "at %d by %d the minimap, the phone and every button are on the screen and clear of each other %s" % [screen.x, screen.y, bad])
+	await _a_long_notice()
 	# (On that last, small screen the phone is still out.)
 	var left: Array = range(touch.BUTTONS.size()).filter(touch._shown).map(func(i: int) -> String: return touch.BUTTONS[i]["action"])
 	var punch: int = touch.BUTTONS.map(func(b: Dictionary) -> String: return b["action"]).find("attack")
