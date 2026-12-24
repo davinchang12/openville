@@ -220,36 +220,33 @@ func _noise_of(by: Node3D, where: Vector3) -> void:
 # --- A blast -----------------------------------------------------------------------------
 
 ## Something goes off at `where`: `harm` at its middle, nothing at `radius`, little behind
-## anything solid. It takes people off their feet and dents cars, or worse.
-func blast(where: Vector3, radius: float, harm: float, by: Node3D) -> void:
-	sound("sounds/explosion.wav", where, 6.0)
-	_flash(where, 14.0)
+## anything solid. It takes people off their feet and dents cars, or worse. `loud`: a bang,
+## not a bottle breaking.
+func blast(where: Vector3, radius: float, harm: float, by: Node3D, loud := true) -> void:
+	sound("sounds/explosion.wav" if loud else "sounds/glass_break.wav", where, 6.0 if loud else 0.0)
+	_flash(where, 14.0 if loud else 6.0)
 	for k in 3:
 		puff(&"stone" if k else &"metal", where + Vector3.UP * (0.3 + 0.4 * k), Vector3.UP, 6.0)
 	var people: Array = Nearby.around(&"npc", where, radius)
 	if world.player.vehicle == null:
 		people.append(world.player)
-	var hurt_someone := false
+	var killed := false
 	for who: Node3D in people:
 		var share := _blast_share(where, who.global_position + Vector3.UP * 0.9, radius)
-		if share <= 0.0 or not who.visible or not who.has_method("struck"):
+		if share <= 0.0 or not who.visible or not who.has_method("struck") or _is_down(who):
 			continue
-		var was_down := _is_down(who)
 		var away := (who.global_position - where) * Vector3(1, 0, 1)
 		away = away.normalized() if away.length() > 0.05 else Vector3.FORWARD
 		who.struck(away * (Injury.HIT_FREE + harm * share / Injury.HIT_HARM), by)
-		hurt_someone = hurt_someone or not (was_down or who == world.player or who.is_in_group("fair_game"))
+		killed = killed or (who != world.player and float(who.get("health")) <= 0.0 and not who.is_in_group("fair_game"))
 	for group: StringName in [&"vehicle", &"on_wheels"]:
 		for car: Node3D in Nearby.around(group, where, radius + 2.0):
 			var share := _blast_share(where, car.global_position + Vector3.UP * 0.7, radius + 1.5)
 			if share > 0.0 and car.has_method("take_damage"):
 				car.take_damage(harm * share)
-	if is_instance_valid(by) and by.is_in_group("player"):
-		GameState.report_crime("explosion", where, by)
-		if hurt_someone:
-			GameState.report_crime("killing", where, by)
-	else:
-		GameState.report_crime("explosion", where, by)
+	GameState.report_crime("explosion", where, by)
+	if killed:
+		GameState.report_crime("killing", where, by)
 
 
 func _blast_share(where: Vector3, at: Vector3, radius: float) -> float:

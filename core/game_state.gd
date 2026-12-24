@@ -21,6 +21,7 @@ const SAVE_PATH := "user://saves/slot1.json"
 const SAVE_VERSION := 1
 const MAX_ENERGY := 100.0
 const MAX_HEALTH := 100.0
+const MAX_ARMOUR := 100.0
 
 var region_id := ""
 var money := 0
@@ -35,6 +36,9 @@ var outfit := ""
 var wardrobe: Array[String] = ["blue"]
 ## The player's health; at zero they are "wasted" (see the world's wasted()).
 var health := MAX_HEALTH
+## What body armour is left of (core/gunplay.gd keeps it in the save): it takes blows and
+## shots before you do.
+var armour := 0.0
 ## The file the game is saved to. (The tests point it at one of their own: a run never
 ## writes over the player's slot, and two runs at once do not read each other's.)
 var save_path := SAVE_PATH
@@ -48,6 +52,7 @@ func reset_for_region() -> void:
 	money = int(region().get("start_money", 300))
 	energy = MAX_ENERGY
 	health = MAX_HEALTH
+	armour = 0.0
 	carrying = ""
 	carrying_job = false
 	outfit = ""
@@ -146,6 +151,15 @@ func hurt(amount: float) -> void:
 		var world := get_tree().get_first_node_in_group("world_root")
 		if world and world.has_method("wasted"):
 			world.wasted()
+
+
+## What of a blow of `amount` the armour lets through, the armour the worse for it.
+func wear_down(amount: float) -> float:
+	var taken := minf(armour, amount)
+	armour -= taken
+	if taken > 0.0:
+		health_changed.emit(-taken)
+	return amount - taken
 
 
 func heal(amount: float) -> void:

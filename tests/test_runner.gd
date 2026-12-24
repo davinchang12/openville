@@ -2356,6 +2356,7 @@ func _run() -> void:
 	bystander.global_position = punched.global_position + Vector3(6, 0, 0)
 	check(bystander.state == "walk", "a passer-by is just walking")
 	_face(player, punched, 1.2)
+	punched.look_at(Vector3(player.global_position.x, punched.global_position.y, player.global_position.z))  # (seeing it come: from behind it is worse)
 	var landed: Node3D = player.punch()
 	check(landed == punched and is_equal_approx(punched.health, 100.0 - player.PUNCH_DAMAGE), "a punch lands on whoever stands in front (%.0f hp left)" % punched.health)
 	check(punched.state == "flee", "a punched pedestrian runs away (%s)" % punched.state)
@@ -2382,6 +2383,7 @@ func _run() -> void:
 	brawler._state_time = 0.0
 	await frames(3)
 	check(brawler.state == "walk", "the fight ends and they walk on")
+	GameState.health = 40.0  # (by itself it comes back to a half, no further)
 	var calm_health := GameState.health
 	player._calm = 6.0
 	await frames(60)
