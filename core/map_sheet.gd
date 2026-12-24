@@ -155,9 +155,13 @@ func light(amount: float) -> void:
 
 ## The picture of the land: how high it is over the sea (red, 32 m from black to white,
 ## the shore in the middle), how much woods (green), and its slope to the light (blue).
+## Its "depths" meta is a second picture, for the sea (core/water.gd): black on land, white
+## DEPTH_RANGE down, and the square root in between: finest where it is shallow.
 static func land_picture(gen: RefCounted, resolution: int) -> Image:
 	var data := PackedByteArray()
 	data.resize(resolution * resolution * 3)
+	var depths := PackedByteArray()
+	depths.resize(resolution * resolution)
 	var step: float = gen.size / resolution
 	var corner: Vector2 = gen.origin - Vector2.ONE * (gen.size * 0.5 - step * 0.5)
 	var i := 0
@@ -168,6 +172,8 @@ static func land_picture(gen: RefCounted, resolution: int) -> Image:
 			var x := corner.x + column * step
 			var h: float = gen.height(x, z)
 			var up: float = h - gen.sea_level
+			if up < 0.0:
+				depths[row * resolution + column] = int(sqrt(minf(-up / gen.DEPTH_RANGE, 1.0)) * 255.0)
 			data[i] = clampi(roundi(127.5 + up * 7.97), 0, 255)
 			data[i + 1] = 0
 			data[i + 2] = 128
@@ -178,6 +184,7 @@ static func land_picture(gen: RefCounted, resolution: int) -> Image:
 			i += 3
 	var image := Image.create_from_data(resolution, resolution, false, Image.FORMAT_RGB8, data)
 	image.generate_mipmaps()
+	image.set_meta("depths", Image.create_from_data(resolution, resolution, false, Image.FORMAT_L8, depths))
 	return image
 
 

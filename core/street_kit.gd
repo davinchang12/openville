@@ -754,7 +754,8 @@ func street_lamp(pos: Vector3, toward: Vector3) -> void:
 		arm.append(pos + toward * 1.6 * t + Vector3(0, 6.2 + 0.4 * sin(t * PI * 0.5) + 0.12 * sin(t * PI), 0))
 	put(CityShapes.tube(arm, PackedFloat32Array([0.05]), 4), Transform3D.IDENTITY, Color("8d9297") if style.get("power_lines", true) else COLUMN, "plastic")
 	add("ball", Vector3(0.62, 0.2, 0.36) if absf(toward.x) > 0.5 else Vector3(0.36, 0.2, 0.62), arm_end + toward * 0.15 - Vector3(0, 0.02, 0), "#4a4e54", "metal", Vector3.ZERO, FINE)
-	add("box", Vector3(0.42, 0.05, 0.22) if absf(toward.x) > 0.5 else Vector3(0.22, 0.05, 0.42), arm_end + toward * 0.15 - Vector3(0, 0.12, 0), "headlight", "light")
+	put(unit("box"), sized(Vector3(0.42, 0.05, 0.22) if absf(toward.x) > 0.5 else Vector3(0.22, 0.05, 0.42), arm_end + toward * 0.15 - Vector3(0, 0.12, 0)), color_of("headlight"), "light", MAIN, color_of("headlight") * 1.25)
+	Materials.add_lamp((_stack[-1] * Transform3D(Basis(), arm_end)).origin)
 	if Materials.high_quality:
 		var light := OmniLight3D.new()
 		light.add_to_group("street_light")

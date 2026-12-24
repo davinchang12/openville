@@ -7,7 +7,7 @@ extends RefCounted
 ## reflections worth the name there: a mirror would be a black hole).
 const FINISHES := {
 	"carpaint": [0.3, 0.38], "plastic": [0.0, 0.5], "metal": [0.45, 0.42], "glass": [0.75, 0.06],
-	"rubber": [0.0, 0.9], "dark": [0.0, 0.95], "cloth": [0.0, 1.0], "wood": [0.0, 0.7], "paint": [0.0, 0.85],
+	"rubber": [0.0, 0.9], "dark": [0.0, 0.95], "cloth": [0.0, 1.0], "wood": [0.0, 0.7], "paint": [0.0, 0.85], "lacquer": [0.0, 0.85],
 }
 const FINISHES_LOW := {"carpaint": [0.1, 0.32], "metal": [0.4, 0.35], "glass": [0.3, 0.2]}
 ## A lamp of any palette color has a column of its own, after the finishes.

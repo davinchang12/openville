@@ -36,3 +36,14 @@ renderer/rendering_method="forward_plus"
 renderer/rendering_method.mobile="gl_compatibility"
 renderer/rendering_method.web="gl_compatibility"
 textures/vram_compression/import_etc2_astc=true
+
+[shader_globals]
+
+city_night={
+"type": "float",
+"value": 0.0
+}
+city_wet={
+"type": "float",
+"value": 0.0
+}

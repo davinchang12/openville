@@ -92,7 +92,7 @@ func _process(delta: float) -> void:
 		lamp.visible = (_held_dir > 0 or hazards) and on
 	for lamp in _reverse:
 		lamp.visible = reversing
-	var tail := 0.3 + Materials.night * 2.5
+	var tail: float = Materials.lamp_energy()
 	for m in _brake_materials:
 		m.emission_energy_multiplier = BRAKE_GLOW if braking else tail
 	_update_beam()

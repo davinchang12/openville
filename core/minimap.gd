@@ -90,7 +90,9 @@ func setup(p_world: Node, cfg: Dictionary) -> void:
 ## in when done. (Where threads aren't available, the web build, the first one stays.)
 func survey(gen: RefCounted) -> void:
 	map_rect = gen.map_rect()
-	map_texture = ImageTexture.create_from_image(Sheet.land_picture(gen, FIRST_MAP))
+	var land := Sheet.land_picture(gen, FIRST_MAP)
+	map_texture = ImageTexture.create_from_image(land)
+	world.water.set_depths(land.get_meta("depths"), map_rect)
 	if OS.has_feature("web") or OS.get_processor_count() < 2:
 		return
 	_fine_task = WorkerThreadPool.add_task(func() -> void: _fine_image = Sheet.land_picture(gen, FINE_MAP), false, "fine minimap")
@@ -146,6 +148,7 @@ func _process(delta: float) -> void:
 		WorkerThreadPool.wait_for_task_completion(_fine_task)
 		_fine_task = -1
 		map_texture = ImageTexture.create_from_image(_fine_image)
+		world.water.set_depths(_fine_image.get_meta("depths"), map_rect)
 		_fine_image = null
 		redrawn.emit()
 	if world == null or world.player == null or not is_visible_in_tree():

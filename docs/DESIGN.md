@@ -57,7 +57,8 @@ Terrain streams in 256 m tiles: a coarse version of every tile (one vertex every
 
 ```text
 core/
-  materials.gd     autoload: quality tier, shared materials per (color, kind), night glow
+  materials.gd     autoload: quality tier, shared materials per kind (color by vertex) or per (color, kind)
+  sky.gd           the sky you see, and apart from it the light it gives (made anew only when it changes)
   content.gd       autoload: loads palette, items, vehicles, regions, UI strings; builds models
   game_state.gd    autoload: money, energy, carried item, subtitles, save file I/O
   nearby.gd        autoload: who in a scene group is near a point or along a line

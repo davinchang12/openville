@@ -11,9 +11,9 @@ const DASH := 4.0
 
 
 func setup(network: RefCounted) -> void:
-	var asphalt := _material(Content.color("asphalt"), 1.0)
-	var white := _material(Content.color("road_line"), 0.0)
-	var yellow := _material(Content.color("yellow"), 0.0)
+	var asphalt: Material = Materials.road_material(Content.color("asphalt"))
+	var white: Material = Materials.road_material(Content.color("road_line"), 0.0)
+	var yellow: Material = Materials.road_material(Content.color("yellow"), 0.0)
 	var half: float = network.HALF_WIDTH
 	var index := 0
 	for edge in network.edges:
@@ -40,10 +40,18 @@ func setup(network: RefCounted) -> void:
 				var normals := PackedVector3Array()
 				normals.resize(verts.size())
 				normals.fill(Vector3.UP)
+				var across := PackedVector2Array()
+				if material == asphalt:
+					# (_strip's six corners: left, left, right, right, left, right)
+					across.resize(verts.size())
+					for v in verts.size():
+						across[v].x = -half if v % 6 in [0, 1, 4] else half
 				var arrays := []
 				arrays.resize(Mesh.ARRAY_MAX)
 				arrays[Mesh.ARRAY_VERTEX] = verts
 				arrays[Mesh.ARRAY_NORMAL] = normals
+				if not across.is_empty():
+					arrays[Mesh.ARRAY_TEX_UV] = across
 				mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 				mesh.surface_set_material(mesh.get_surface_count() - 1, material)
 			var instance := MeshInstance3D.new()
@@ -54,19 +62,6 @@ func setup(network: RefCounted) -> void:
 			add_child(instance)
 			index += 1
 			start = end
-
-
-static var shader_materials: Array[ShaderMaterial] = []
-
-
-static func _material(color: Color, grain: float) -> ShaderMaterial:
-	var m := ShaderMaterial.new()
-	shader_materials.append(m)
-	m.shader = preload("res://core/road.gdshader")
-	m.set_shader_parameter("albedo", color)
-	m.set_shader_parameter("grain_amount", grain)
-	m.set_shader_parameter("grain", Materials.noise_texture("asphalt", 512, 0.08, false))
-	return m
 
 
 ## Unit vector across the road at point k (pointing to the right of travel).

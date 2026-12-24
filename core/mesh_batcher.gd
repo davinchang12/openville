@@ -3,8 +3,8 @@ extends RefCounted
 ## A whole city block (thousands of parts) becomes one node and a few draw calls.
 ##
 ## Parts are "unit" primitives (1 m box, 1 m diameter cylinder/sphere...) placed with a
-## transform whose basis carries the size. Materials use world-space triplanar mapping,
-## so the merged mesh needs only positions and normals.
+## transform whose basis carries the size. Materials lay their textures on by position, so
+## the merged mesh needs only positions and normals.
 ##
 ## A street is colorful, and a material for each color is a draw call for each: put() keeps
 ## the color in the vertices instead, so everything made of the same stuff is one surface
@@ -29,80 +29,36 @@ var _layers: Array[Dictionary] = [_surfaces, {}, {}, {}]
 var part_count := 0
 
 
-## What a part is made of, as far as drawing it goes. Kinds that look alike share one.
+## Kinds that look alike in a street are one kind there, and one surface.
 const STUFF := {
 	"concrete": "paint", "sign": "paint", "wood": "paint", "cloth": "paint", "rubber": "paint",
 	"dark": "paint", "skin": "paint", "metal": "plastic", "glass": "window",
 }
-static var _stuff: Dictionary = {}
-
-## The one material of a kind, colored by its vertices. It is a material of Materials' own
-## (so windows and lamps come on at night with all the others), asked for by a color nobody
-## else asks for.
-static func stuff(kind: String) -> StandardMaterial3D:
-	kind = STUFF.get(kind, kind)
-	if not _stuff.has(kind):
-		var m := Materials.get_material(Color("fdfeff"), kind)
-		m.albedo_color = Color.WHITE
-		m.vertex_color_use_as_albedo = true
-		m.vertex_color_is_srgb = true
-		if kind == "paint":
-			# Broad, faint weathering: the shared grime is made for small models, and on a
-			# wall it reads as camouflage.
-			m.albedo_texture = _weathering()
-			m.uv1_scale = Vector3.ONE * 0.11
-			m.normal_scale = 0.15
-		if kind == "foliage":
-			m.cull_mode = BaseMaterial3D.CULL_DISABLED  # (a frond is one leaf thick)
-		if kind in ["window", "light"]:
-			m.emission = Color.WHITE
-			m.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
-			m.emission_texture = _glow_chart()
-			m.emission_on_uv2 = true
-		_stuff[kind] = m
-	return _stuff[kind]
 
 
-static func _weathering() -> NoiseTexture2D:
-	var noise := FastNoiseLite.new()
-	noise.seed = 7
-	noise.frequency = 0.012
-	noise.fractal_octaves = 6
-	noise.fractal_gain = 0.6
-	var ramp := Gradient.new()
-	ramp.set_color(0, Color(0.86, 0.85, 0.83))
-	ramp.set_color(1, Color(1, 1, 1))
-	var texture := NoiseTexture2D.new()
-	texture.width = 256
-	texture.height = 256
-	texture.seamless = true
-	texture.generate_mipmaps = true
-	texture.noise = noise
-	texture.color_ramp = ramp
-	return texture
+## How Materials.kind_material() wants what a part shines with, in Mesh.ARRAY_CUSTOM0: one
+## float with a byte for each of red, green and blue, 255 for twice what a color can say.
+## (Four bytes would do too, but the Compatibility renderer reads only the first of them.)
+const GLOW_FORMAT := Mesh.ARRAY_CUSTOM_R_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
 
-
-## Every color a part can glow with, 16 steps of each of red, green and blue: a part's
-## second UV says which (glow_at()).
-static func _glow_chart() -> ImageTexture:
-	var image := Image.create(64, 64, false, Image.FORMAT_RGB8)
-	for i in 4096:
-		image.set_pixel(i % 64, i / 64, Color((i % 16) / 15.0, (i / 16 % 16) / 15.0, (i / 256) / 15.0))
-	return ImageTexture.create_from_image(image)
-
-
-static func glow_at(color: Color) -> Vector2:
-	var i := roundi(color.r * 15.0) + roundi(color.g * 15.0) * 16 + roundi(color.b * 15.0) * 256
-	return Vector2((i % 64 + 0.5) / 64.0, (i / 64 + 0.5) / 64.0)
+static func _glow_code(glow: Color) -> float:
+	var code := 0
+	for k in 3:
+		code += clampi(roundi(glow[k] * 127.5), 0, 255) << (k * 8)
+	return code
 
 
 ## A shape ([vertices, normals] or [vertices, normals, colors]) of a kind and a color in one
-## of the layers. glow: what it shines with at night, for a "window" or a "light".
+## of the layers. glow: what it shines with at night, for a "window" or a "light"; above 1
+## for what is brighter than a sign.
 func put(shape: Array, xform: Transform3D, color: Color, kind: String, layer := MAIN, glow := Color.BLACK) -> void:
-	var material: Material = stuff(kind)
+	kind = STUFF.get(kind, kind)
+	var material := Materials.kind_material(kind)
 	var surfaces := _layers[layer]
 	if not surfaces.has(material):
-		surfaces[material] = {"v": [], "n": [], "size": PackedFloat32Array(), "c": [], "glow": PackedVector2Array()}
+		surfaces[material] = {"v": [], "n": [], "size": PackedFloat32Array(), "c": []}
+		if kind in Materials.GLOWING:
+			surfaces[material]["glow"] = PackedFloat32Array()
 	var surface: Dictionary = surfaces[material]
 	surface["v"].append(xform * (shape[0] as PackedVector3Array))
 	surface["n"].append(Transform3D(xform.basis.inverse().transposed(), Vector3.ZERO) * (shape[1] as PackedVector3Array))
@@ -113,7 +69,11 @@ func put(shape: Array, xform: Transform3D, color: Color, kind: String, layer := 
 		colors.resize(shape[0].size())
 		colors.fill(color)
 		surface["c"].append(colors)
-	surface["glow"].append(glow_at(glow))
+	if surface.has("glow"):
+		var glows := PackedFloat32Array()
+		glows.resize(shape[0].size())
+		glows.fill(_glow_code(glow))
+		surface["glow"].append_array(glows)
 	part_count += 1
 
 
@@ -199,12 +159,13 @@ func build(node_name := "Batch", layer := MAIN) -> MeshInstance3D:
 		if mesh.get_surface_count() == MAX_SURFACES:
 			instance = _attach(instance, mesh, node_name)
 			mesh = ArrayMesh.new()
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _arrays(_layers[layer][material], material))
+		var surface: Dictionary = _layers[layer][material]
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _arrays(surface), [], {}, GLOW_FORMAT if surface.has("glow") else 0)
 		mesh.surface_set_material(mesh.get_surface_count() - 1, material)
 	return _attach(instance, mesh, node_name)
 
 
-static func _arrays(surface: Dictionary, material: Material) -> Array:
+static func _arrays(surface: Dictionary) -> Array:
 	var verts := PackedVector3Array()
 	var normals := PackedVector3Array()
 	for chunk in surface["v"]:
@@ -220,14 +181,8 @@ static func _arrays(surface: Dictionary, material: Material) -> Array:
 		for chunk in surface["c"]:
 			colors.append_array(chunk)
 		arrays[Mesh.ARRAY_COLOR] = colors
-		if material is StandardMaterial3D and material.emission_on_uv2:
-			var glows := PackedVector2Array()
-			for i in surface["c"].size():
-				var one := PackedVector2Array()
-				one.resize(surface["c"][i].size())
-				one.fill(surface["glow"][i])
-				glows.append_array(one)
-			arrays[Mesh.ARRAY_TEX_UV2] = glows
+	if surface.has("glow"):
+		arrays[Mesh.ARRAY_CUSTOM0] = surface["glow"]
 	return arrays
 
 
@@ -255,9 +210,7 @@ func build_far(node_name := "BatchFar") -> MeshInstance3D:
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
 	for material in _surfaces:
-		var color := Color.WHITE
-		if material is StandardMaterial3D:
-			color = (material as StandardMaterial3D).albedo_color
+		var color: Color = Materials.color_of(material)
 		var start := verts.size()
 		var sizes: PackedFloat32Array = _surfaces[material]["size"]
 		for k in sizes.size():
@@ -323,5 +276,6 @@ static func _far_material() -> StandardMaterial3D:
 	if _shared_far_material == null:
 		_shared_far_material = StandardMaterial3D.new()
 		_shared_far_material.vertex_color_use_as_albedo = true
+		_shared_far_material.vertex_color_is_srgb = true  # (or the far city is paler than the near)
 		_shared_far_material.roughness = 0.9
 	return _shared_far_material

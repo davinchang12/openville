@@ -32,7 +32,7 @@ const SEEN_FROM := {
 static func finish_of(entry: Dictionary, role := "") -> Array:
 	var color_name := String(entry.get("color", "white"))
 	var kind := String(entry.get("material", ""))
-	return [color_name, Materials.kind_for_color(color_name) if kind == "" else kind, role]
+	return [color_name, Materials.kind_for_color(color_name, "lacquer") if kind == "" else kind, role]
 
 
 ## Any part but a wheel, where the part puts it (and mirrored, if it says so). far: for

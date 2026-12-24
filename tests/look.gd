@@ -6,6 +6,7 @@ extends Node
 ## Nothing is drawn while the world settles, only the pictures themselves. For each it
 ## prints what drawing it takes, which does not depend on the machine:
 ##   LOOK <name> draw_calls=<n> primitives=<n>
+## and how much of that is what you see and how much its shadows (OF_WHICH).
 
 const Humanoid := preload("res://core/humanoid.gd")
 ## High over the city: its light, none of its streets.
@@ -60,23 +61,37 @@ func _print_cost(shot_name: String) -> void:
 	print("LOOK %s draw_calls=%d primitives=%d" % [shot_name,
 		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
 		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
+	var view := get_viewport().get_viewport_rid()
+	var parts := []
+	for type in [RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW]:
+		parts.append(RenderingServer.viewport_get_render_info(view, type, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME))
+		parts.append(RenderingServer.viewport_get_render_info(view, type, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME))
+	print("OF_WHICH %s seen %d draw calls, %d primitives; for shadows %d, %d" % ([shot_name] + parts))
 
 
 func _run() -> void:
 	RenderingServer.render_loop_enabled = false
+	var from := Time.get_ticks_msec()
 	_main = load("res://scenes/main.tscn").instantiate()
 	get_tree().root.add_child(_main)
+	print("READY after %d ms" % (Time.get_ticks_msec() - from))
 	_main.hud.visible = false
-	_main.weather.forced = "clear"
+	_sky_now("clear", 0.0)
 	_main.day_night.paused = true
 	_main.day_night.set_time(16.0)
 	_camera = Camera3D.new()
 	_camera.far = 6000.0
 	_main.add_child(_camera)
 	await _wait(200)
-	await _studio()
-	await _places()
-	await _screens()
+	# (CI draws the two halves on two machines.)
+	var args := OS.get_cmdline_user_args()
+	if not args.has("--half=2"):
+		await _studio()
+		await _places()
+		await _screens()
+	if not args.has("--half=1"):
+		await _skies()
+		await _jakarta()
 	get_tree().quit()
 
 
@@ -154,7 +169,33 @@ func _places() -> void:
 	_main.day_night.set_time(21.0)
 	await _shot("street_night", Vector3(1.5, 1.9, 30), Vector3(3.0, 2.6, 0), 70)
 	await _shot("street_neon", Vector3(47.5, 2.4, 61), Vector3(66, 4.0, 40), 70)
-	# The other region's city, stood in this one's place.
+
+
+## The same places under other skies. The city is on the east shore: the sun comes up over
+## the open sea.
+func _skies() -> void:
+	if _main.world_gen:
+		_main.day_night.set_time(6.4)
+		await _shot("sea_sunrise", Vector3(228, 3.0, 60), Vector3(330, 4.0, 76), 65)
+		_main.day_night.set_time(12.0)
+		await _shot("sea_noon", Vector3(212, 9.0, 40), Vector3(262, 0.0, 90), 65)
+	_main.day_night.set_time(12.0)
+	await _shot("street_noon", Vector3(47.5, 2.4, 61), Vector3(66, 4.0, 40), 70)
+	_main.day_night.set_time(17.9)
+	await _shot("street_sunset", Vector3(80, 2.0, 52.5), Vector3(20, 5.5, 52), 70)
+	_main.day_night.set_time(21.0)
+	await _shot("skyline_night", Vector3(-220, 60, 90), Vector3(80, 20, 80), 50)
+	_sky_now("rain", 1.0)
+	await _shot("street_night_rain", Vector3(47.5, 2.4, 61), Vector3(66, 4.0, 40), 70)
+	_main.day_night.set_time(15.0)
+	await _shot("street_rain", Vector3(1.5, 1.9, 30), Vector3(3.0, 2.6, 0), 70)
+	_sky_now("cloudy", 0.0)
+	await _shot("skyline_cloudy", Vector3(-220, 60, 90), Vector3(80, 20, 80), 50)
+
+
+## The other region's city, stood in this one's place.
+func _jakarta() -> void:
+	_sky_now("clear", 0.0)
 	_main.day_night.set_time(16.0)
 	var cfg: Dictionary = Content.regions["jakarta"]["city"].duplicate()
 	cfg["standalone"] = false
@@ -164,6 +205,22 @@ func _places() -> void:
 	_main.add_child(load("res://core/city_builder.gd").build(cfg))
 	await _shot("street_jakarta", Vector3(1.5, 1.9, 30), Vector3(3.0, 2.6, 0), 70)
 	await _shot("street_jakarta_corner", Vector3(47.5, 2.4, 61), Vector3(66, 4.0, 40), 70)
+	_main.day_night.set_time(12.0)
+	await _shot("street_jakarta_noon", Vector3(47.5, 2.4, 61), Vector3(66, 4.0, 40), 70)
+	_main.day_night.set_time(18.2)
+	await _shot("street_jakarta_dusk", Vector3(47.5, 2.4, 61), Vector3(66, 4.0, 40), 70)
+	_main.day_night.set_time(21.0)
+	await _shot("street_jakarta_night", Vector3(47.5, 2.4, 61), Vector3(66, 4.0, 40), 70)
+
+
+## The weather as it is once it has settled, not half a minute from now.
+func _sky_now(state: String, wet: float) -> void:
+	var look: Array = _main.weather.LOOK[state]
+	_main.weather.forced = state
+	_main.weather._cloud = look[0]
+	_main.weather._rain = look[1]
+	_main.weather._fog = look[2]
+	_main.weather.wet = wet
 
 
 ## The first dry sand going west from the city's west side.

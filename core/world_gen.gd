@@ -188,3 +188,7 @@ func vegetation(x: float, z: float, h: float, slope: float) -> String:
 ## The whole world from above (x, z): what its map shows.
 func map_rect() -> Rect2:
 	return Rect2(origin - Vector2.ONE * size * 0.5, Vector2.ONE * size)
+
+
+## How deep a picture of the water's depth goes (m); deeper is all the same.
+const DEPTH_RANGE := 20.0

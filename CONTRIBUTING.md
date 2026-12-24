@@ -42,14 +42,14 @@ Thanks for helping build the city! Most contributions are **content**: plain JSO
 | part `rot` | Rotation in degrees `[x, y, z]` |
 | part `mirror` | `true` draws the part a second time on the other side (`x` turned round): one door mirror makes two |
 | part `color` | A name from `content/palette.json` (no hex codes, which keeps the world consistent) |
-| part `material` | What the surface is made of: `paint`, `concrete`, `asphalt`, `glass`, `window` (glows at night), `light` (lamps), `metal`, `plastic`, `wood`, `foliage`, `cloth`, `skin`, `rubber`, `dark`, `sign`, `carpaint` (a vehicle's bodywork). Optional: guessed from the color name |
+| part `material` | What the surface is made of: `paint`, `lacquer`, `concrete`, `asphalt`, `glass`, `window` (glows at night), `light` (lamps), `metal`, `plastic`, `wood`, `foliage`, `cloth`, `skin`, `rubber`, `dark`, `sign`, `carpaint` (a vehicle's bodywork). Optional: guessed from the color name |
 | `tags` | Behaviours, see below |
 | `solid` | `true` if people and cars should bump into it |
 | `economy.price` | Price in dollars |
 | `license` | `CC-BY-4.0` or `CC0-1.0` |
 | `author` | Your name or GitHub handle |
 
-Models face **-Z** (the front of a vehicle or the customer side of a stall points to -Z). The engine renders materials in the semi-realistic style (grime, normal detail, reflections), so pick colors and materials, not textures.
+Models face **-Z** (the front of a vehicle or the customer side of a stall points to -Z). The engine renders materials in the semi-realistic style (grime, normal detail, reflections), so pick colors and materials, not textures. A part's `material` says what it is made of: `paint` (plaster), `lacquer` (shiny paint, what a part without a `material` gets), `concrete`, `asphalt`, `glass`, `window` (glass with a lit room behind it), `light`, `metal`, `plastic`, `wood`, `foliage`, `cloth`, `skin`, `rubber`, `dark`, `sign`.
 
 ### Tags (behaviours)
 

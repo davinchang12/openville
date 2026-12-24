@@ -116,7 +116,7 @@ func color(color_name: String) -> Color:
 
 ## Shared material for a palette color. kind (paint, glass, metal...) defaults to a guess
 ## based on the color name; see core/materials.gd.
-func material(color_name: String, kind := "") -> StandardMaterial3D:
+func material(color_name: String, kind := "") -> Material:
 	if kind == "":
 		kind = Materials.kind_for_color(color_name)
 	return Materials.get_material(color(color_name), kind)

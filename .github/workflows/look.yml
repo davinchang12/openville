@@ -1,7 +1,7 @@
 name: Look
 
 # Pictures of the game drawn on a machine with no graphics card, for a branch and for main:
-# the artifacts look-<tier>-<side> have them, the run's summary what each takes to draw. "low" is
+# the artifacts look-<tier>-<side>-<half> have them, the run's summary what each takes to draw. "low" is
 # what phones and browsers get (WebGL 2's renderer), "high" what a laptop gets.
 
 on:
@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   draw:
-    name: Draw (${{ matrix.tier }}, ${{ matrix.side }})
+    name: Draw (${{ matrix.tier }}, ${{ matrix.side }}, ${{ matrix.half }} of 2)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -25,6 +25,7 @@ jobs:
       matrix:
         tier: [low, high]
         side: [base, branch]
+        half: [1, 2]
     env:
       GODOT_VERSION: 4.7.2-stable
       LOW: --rendering-method gl_compatibility --rendering-driver opengl3
@@ -55,14 +56,14 @@ jobs:
           mkdir -p look/$side
           timeout 600 xvfb-run -a -s "-screen 0 1280x720x24" \
             ./godot --path $side ${{ matrix.tier == 'low' && '$LOW' || '$HIGH' }} --audio-driver Dummy --fixed-fps 60 \
-            res://tests/look.tscn -- --quality=${{ matrix.tier }} --out="$PWD/look/$side" > look/$side.log 2>&1 \
+            res://tests/look.tscn -- --quality=${{ matrix.tier }} --half=${{ matrix.half }} --out="$PWD/look/$side" > look/$side.log 2>&1 \
             || echo "::warning::$side stopped with $?"
           tail -n 30 look/$side.log
           test $side = base || ! grep -m 5 "SCRIPT ERROR" look/$side.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: look-${{ matrix.tier }}-${{ matrix.side }}
+          name: look-${{ matrix.tier }}-${{ matrix.side }}-${{ matrix.half }}
           path: look
 
   compare:
@@ -78,6 +79,7 @@ jobs:
       - run: |
           for tier in low high; do
             echo "### $tier"
-            python3 tools/compare_looks.py looks/look-$tier-base/base.log looks/look-$tier-branch/branch.log
+            for side in base branch; do cat looks/look-$tier-$side-*/$side.log > $side.log; done
+            python3 tools/compare_looks.py base.log branch.log
             echo
           done | tee -a "$GITHUB_STEP_SUMMARY"
