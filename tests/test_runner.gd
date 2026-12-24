@@ -4583,15 +4583,20 @@ func _run() -> void:
 		# (The camera there with the taxi, as it is when you drive there: put that far
 		# behind, it saw them get out from beyond the sleep distance, and they slept.)
 		_main.camera_rig.snap_to_target()
-		await frames(30)
-		# (Half a second after getting out at the back door, 1.8 m from the middle of the
-		# taxi, they have walked a step or two: on round the block they got out beside.)
-		var let_out: float = _flat_distance(hailer.global_position, cab.global_position)
-		var kerb_side: float = (hailer.global_position - cab.global_position).dot(cab.global_transform.basis.x * _main._driving_side())
+		# (They get out at the back door, 1.8 m from the middle of the taxi, and walk on. How
+		# far that is, is measured then: half a second later they have taken a step or two and
+		# the taxi, set down on whatever slope is there, may have rolled the other way.)
+		var let_out := INF
+		var kerb_side := 0.0
+		for i in 30:
+			await frames(1)
+			if let_out == INF and fares.state == fares.State.IDLE:
+				let_out = _flat_distance(hailer.global_position, cab.global_position)
+				kerb_side = (hailer.global_position - cab.global_position).dot(cab.global_transform.basis.x * _main._driving_side())
 		var walking_to: float = _flat_distance(hailer.position, hailer._ring[hailer._index])
-		check(fares.state == fares.State.IDLE and GameState.money == money_before + fare_due and hailer.is_processing() and hailer.visible and let_out < Vector2(1.4, 1.2).length() + 0.5 * 1.8 and hailer.state == "walk"
+		check(fares.state == fares.State.IDLE and GameState.money == money_before + fare_due and hailer.is_processing() and hailer.visible and let_out < Vector2(1.4, 1.2).length() + 0.3 and hailer.state == "walk"
 				and _flat_distance(hailer.global_position, hailed_at) > 100.0 and (walking_to < 60.0 or hailer._abroad),
-				"stopping there, they pay the fare (+%s) and get out there, beside the taxi (%.1f m from it, %.1f m to the kerb side, half a second on; which side is checked where they get out, below), not where they waved from (%.0f m away), and walk on round the block there, or out of town towards it (%.0f m to the corner%s; %s; fare state %d, %s earned, processing %s, visible %s)" % [
+				"stopping there, they pay the fare (+%s) and get out there, beside the taxi (%.1f m from it, %.1f m to the kerb side; which side is checked where they get out, below), not where they waved from (%.0f m away), and walk on round the block there, or out of town towards it (%.0f m to the corner%s; %s; fare state %d, %s earned, processing %s, visible %s)" % [
 				GameState.format_money(fare_due), let_out, kerb_side, _flat_distance(hailer.global_position, hailed_at), walking_to, ", out of town" if hailer._abroad else "", hailer.state,
 				fares.state, GameState.format_money(GameState.money - money_before), hailer.is_processing(), hailer.visible])
 		# Out of that taxi and into another, or the taxi gone, or in the water: they are
