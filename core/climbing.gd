@@ -14,7 +14,7 @@ const LOWEST := 0.45
 const VAULTED := 1.25
 const HIGHEST := 2.45
 ## How far under an edge the feet of someone hanging from it are.
-const HANG := 2.0
+const HANG := 2.06
 ## In the air, an edge this far over the feet is within the hands' reach, and from this near
 ## the body goes on up without hanging first.
 const GRABBED := Vector2(0.4, 2.15)

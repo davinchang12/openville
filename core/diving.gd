@@ -38,6 +38,7 @@ var _player: CharacterBody3D
 var _look: Node3D
 var _shafts: MeshInstance3D
 var _specks: MultiMeshInstance3D
+var _haze: MeshInstance3D
 var _muffle: AudioEffectLowPassFilter
 var _left := Vector3.INF
 var _dry_height := 0.0
@@ -155,6 +156,7 @@ func _process(_delta: float) -> void:
 	_world.day_night.sun.light_energy *= lerpf(0.6, 0.3, clampf(deep / 14.0, 0.0, 1.0))
 	_look.global_position = Vector3(camera.global_position.x, _world.water.level, camera.global_position.z)
 	_specks.global_position = camera.global_position
+	_haze.global_position = camera.global_position
 	if _shafts:
 		(_shafts.material_override as ShaderMaterial).set_shader_parameter(&"strength", 0.16 * day * clampf(1.2 - deep / 14.0, 0.0, 1.0))
 
@@ -179,6 +181,7 @@ func _dip() -> void:
 		_make_look()
 	_look.visible = under
 	_specks.visible = under
+	_haze.visible = under
 	var env: Environment = _world.day_night.environment
 	if under:
 		_sky_share = env.ambient_light_sky_contribution
@@ -210,6 +213,21 @@ func _exit_tree() -> void:
 func _make_look() -> void:
 	_look = Node3D.new()
 	add_child(_look)
+	# Behind everything, where the sky is in the air: so far off that it is all haze.
+	_haze = MeshInstance3D.new()
+	var ball := SphereMesh.new()
+	ball.radius = SIGHT * 0.9
+	ball.height = SIGHT * 1.8
+	ball.radial_segments = 16
+	ball.rings = 8
+	_haze.mesh = ball
+	var dark := StandardMaterial3D.new()
+	dark.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dark.albedo_color = Color.BLACK
+	dark.cull_mode = BaseMaterial3D.CULL_FRONT
+	_haze.material_override = dark
+	_haze.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_haze)
 	if Materials.high_quality:
 		_shafts = MeshInstance3D.new()
 		var tool := SurfaceTool.new()

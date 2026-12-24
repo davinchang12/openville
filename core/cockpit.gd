@@ -30,7 +30,7 @@ static func eyes(car: Node3D, side: float) -> Vector3:
 	if car.def.get("rider_visible", false):
 		return seat + Vector3(0.0, 1.5, -0.16)
 	var shell := _shell(car.def)
-	return Vector3(-side * shell["half"] * 0.46, shell["roof"] - minf(0.24, (shell["roof"] - shell["sill"]) * 0.5), shell["front"] + 0.32)
+	return Vector3(-side * shell["half"] * 0.46, minf(shell["roof"] - minf(0.24, (shell["roof"] - shell["sill"]) * 0.5), shell["sill"] + 0.34), shell["front"] + 0.32)
 
 
 ## The cabin of a car as its model has it: where the windscreen starts ("nose") and meets the
@@ -160,7 +160,7 @@ func _fit(car: Node3D) -> void:
 	parts.append({"type": "rounded", "size": [0.48, 0.18, 0.5], "radius": 0.07, "offset": [-eye.x, sill - 0.45, eye.z - 0.02], "color": "wall_grey", "material": "cloth"})
 	parts.append({"type": "rounded", "size": [0.48, 0.66, 0.16], "radius": 0.07, "offset": [-eye.x, sill - 0.08, eye.z + 0.3], "rot": [-14, 0, 0], "color": "wall_grey", "material": "cloth"})
 	parts.append({"type": "rounded", "size": [0.26, 0.18, 0.1], "radius": 0.045, "offset": [-eye.x, sill + 0.34, eye.z + 0.41], "rot": [-14, 0, 0], "color": "wall_grey", "material": "cloth"})
-	if back - eye.z > 1.5:
+	if back - eye.z > 1.1:
 		parts.append({"type": "rounded", "size": [half * 1.7, 0.6, 0.18], "radius": 0.07, "offset": [0, sill - 0.12, back - 0.45], "rot": [-14, 0, 0], "color": "wall_grey", "material": "cloth"})
 	_inside.add_child(Content.build_model({"parts": parts}))
 	var ends := _ends(car.def, nose + 0.14, back)
