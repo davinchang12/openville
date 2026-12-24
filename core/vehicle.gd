@@ -1098,7 +1098,10 @@ func struck_by_shot(part: StringName, harm: float, from: Node3D, point: Vector3)
 			hole_tank()
 		&"glass":
 			break_glass()
-	take_hit(harm * (0.3 if part == &"body" or part == &"tank" else 0.1), from)
+	var wears := harm * (0.3 if part == &"body" or part == &"tank" else 0.1)
+	if driver and driver.is_in_group("player") and from != driver:
+		wears = clampf((health - SHOT_AT_LEAST) * float(def.get("toughness", 1.0)) * fittings.armour / SHOT_SHARE, 0.0, wears * SHOT_AT_YOURS)
+	take_hit(wears, from)
 
 
 func take_hit(harm: float, _from: Node3D) -> void:
@@ -1107,6 +1110,11 @@ func take_hit(harm: float, _from: Node3D) -> void:
 
 ## What a hit made for a body does to a car.
 const SHOT_SHARE := 0.6
+## The car you drive takes this much of it from those who fire at you, who are many, and is
+## left with this much health: it smokes, and it is a crash or a hit in the tank that sets
+## it on fire.
+const SHOT_AT_YOURS := 0.5
+const SHOT_AT_LEAST := 20.0
 
 
 # --- Two wheels and leaning ---------------------------------------------------------------
