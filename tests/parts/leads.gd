@@ -28,6 +28,7 @@ func run(p_t: Node) -> void:
 	t.small_bayport(false)
 	main = await t.world()
 	leads = main.systems["leads"]
+	leads.process_mode = Node.PROCESS_MODE_INHERIT  # (the one thing in the street that goes on by itself)
 	player = main.player
 	main.weather.forced = "clear"
 	main.systems["missions"].quick = true
@@ -399,7 +400,8 @@ func _at_the_wheel() -> void:
 	await _until(20.0, func() -> bool: return company.friend.riding())
 	t.quickly(false)
 	t.check(company.friend.riding(), "she rides along")
-	t.check(leads.switch() and player.vehicle == car and GameState.who == DITA and company.friend.riding(), "changed over, she has the wheel and he sits beside her")
+	var no: String = leads.why_not(DITA)
+	t.check(leads.switch() and player.vehicle == car and GameState.who == DITA and company.friend.riding(), "changed over, she has the wheel and he sits beside her (%s; %s)" % [no, main.systems["saving"].trouble()])
 	await _until(3.0, func() -> bool: return not leads.flight.on)
 	# Let out, he waits by the car.
 	player.exit_vehicle()

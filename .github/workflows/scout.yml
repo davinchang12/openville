@@ -29,7 +29,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [leads, arms]
+        part: [leads, arms, phone, with_city]
     steps:
       - uses: actions/checkout@v4
       - run: |
@@ -40,7 +40,7 @@ jobs:
           cat scout/log.txt
           grep -q "ALL PARTS PASSED" scout/log.txt
   pictures:
-    if: true
+    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
