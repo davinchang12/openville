@@ -132,7 +132,9 @@ func _process(delta: float) -> void:
 	# (Half a look after the people: to make somebody and a car in one picture is felt.)
 	if _cars_due and _look_in <= LOOK * 0.5:
 		_cars_due = false
-		_cars(_at, false)
+		var now_at: Vector3 = world.player.global_position
+		if now_at.distance_to(_at) <= JUMP:  # (put down somewhere else since, that street is filled next)
+			_cars(now_at, false)
 	if _look_in > 0.0:
 		return
 	var passed := LOOK - _look_in
