@@ -146,7 +146,7 @@ func _go(delta: float, you: Node3D) -> void:
 	car.speed = move_toward(car.speed, want, (car.BRAKING if want < car.speed else PULLS) * delta)
 	var turns := minf(TURNS, 11.0 / maxf(car.speed, 1.0)) * clampf(car.speed / 3.0, 0.0, 1.0)
 	car.rotation.y += clampf(wrong * 4.0, -turns, turns) * delta
-	var step := _flat(-car.global_basis.z).normalized() * car.speed * delta
+	var step: Vector3 = _flat(-car.global_basis.z).normalized() * car.speed * delta
 	step += _keep_clear(here, frame) * delta
 	var next: Vector3 = car.global_position + step
 	next.y = Around.ground(car._wanted.world, next)

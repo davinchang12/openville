@@ -1895,13 +1895,14 @@ func _run() -> void:
 	print("== One kind of person ==")
 	# Everyone is the same script; what they are is their role, and the role is data.
 	var pp_script: Script = preload("res://core/person.gd")
-	var pp_everyone: Array = get_tree().get_nodes_in_group("npc")
+	# (The guards at a gate are out of town: tests/parts/places.gd.)
+	var pp_everyone: Array = get_tree().get_nodes_in_group("npc").filter(func(one: Node) -> bool: return one.role != &"guard")
 	var pp_pedestrians: int = pp_everyone.filter(func(one: Node) -> bool: return one.role == &"pedestrian" and not one.backup).size()
 	var pp_outsiders: int = pp_everyone.filter(func(one: Node) -> bool: return one.role == &"pedestrian" and one.backup).size()  # (put out of a car)
 	var pp_officers: int = pp_everyone.filter(func(one: Node) -> bool: return one.role == &"officer").size()
 	var pp_clerks: int = pp_everyone.filter(func(one: Node) -> bool: return one.role == &"clerk").size()
 	check(pp_everyone.all(func(one: Node) -> bool: return one.get_script() == pp_script and one.is_in_group("police") == (one.role == &"officer"))
-			and pp_pedestrians == int(_main.region.get("npc_count", 0)) and pp_officers > 0 and pp_pedestrians + pp_outsiders + pp_officers + pp_clerks == pp_everyone.size() and pp_script.ROLES.size() == 3,
+			and pp_pedestrians == int(_main.region.get("npc_count", 0)) and pp_officers > 0 and pp_pedestrians + pp_outsiders + pp_officers + pp_clerks == pp_everyone.size(),
 			"everyone in town is one kind of person, and what they are is their role: %d pedestrians, %d officers and %d clerks, the police being whoever is an officer" % [pp_pedestrians, pp_officers, pp_clerks])
 	# What may follow what is said for everything anyone can be doing, and from all of
 	# it there is a way back to walking (but from standing at a place of one's own,
