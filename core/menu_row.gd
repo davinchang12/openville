@@ -119,20 +119,20 @@ func _step(way: int) -> void:
 	match row["kind"]:
 		"choice":
 			var of: Array = row["of"]
-			_set(of[posmod(of.find(row["value"]) + way, of.size())])
+			_make_it(of[posmod(of.find(row["value"]) + way, of.size())])
 		"toggle":
-			_set(not row["value"])
+			_make_it(not row["value"])
 		"level":
-			_set(clampf(snappedf(row["value"] + way * row["step"], row["step"]), row["from"], row["to"]))
+			_make_it(clampf(snappedf(row["value"] + way * row["step"], row["step"]), row["from"], row["to"]))
 
 
 func _pull(x: float) -> void:
 	var track := _track()
 	var along := clampf((x - track.position.x) / track.size.x, 0.0, 1.0)
-	_set(snappedf(lerpf(row["from"], row["to"], along), row["step"]))
+	_make_it(snappedf(lerpf(row["from"], row["to"], along), row["step"]))
 
 
-func _set(value: Variant) -> void:
+func _make_it(value: Variant) -> void:
 	if value != row["value"]:
 		row["value"] = value
 		changed.emit(value)
