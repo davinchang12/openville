@@ -1,16 +1,22 @@
 extends Node3D
-## A low-poly person with realistic proportions and simple procedural animation
-## (walk cycle, idle breathing, sitting and riding poses). Faces -Z.
+## A person's body: one mesh (core/body_mesh.gd) bent by a skeleton and painted in their
+## own colours, so a person is one draw, and moved by looking up how a body stands, walks
+## and runs (core/body_motion.gd). Faces -Z. Going from one pose to another takes a moment.
 ##
-## Limbs hang from pivot nodes at the hips and shoulders, so swinging a pivot moves the
-## whole limb naturally. A limb hangs down, so turning its pivot by a positive angle
-## about X swings it forward (toward -Z) and a negative one swings it back.
+## What they look like besides the clothes they are given (their build, hair, shoes, the
+## cut of the clothes) follows from those clothes and their skin: the same person looks
+## the same wherever they are met, and nobody's dice are asked.
+
+const Body := preload("res://core/body_mesh.gd")
+const Motion := preload("res://core/body_motion.gd")
 
 var shirt := "blue"
 var pants := "denim"
 var skin := "skin"
 var hair := "hair"
 var hijab := false
+## A cap's colour (set before the body is built): they are in uniform. "" for none.
+var cap := ""
 
 var pose := "stand"  # stand, sit, down, prone, thrown, ride, swim
 ## Arms held forward, holding something in front of the chest.
@@ -20,26 +26,69 @@ var carrying := false:
 			return  # (asked every time the player's stats change: don't redo the pose)
 		carrying = value
 		set_pose(pose)
+
+## People are small: past this distance they are a pixel or two, so skip drawing them.
+const VISIBLE_UP_TO := 160.0
+## The height of the hips in a pose that is not standing (m), and how far the body is
+## tipped over (degrees: 90 on the back, -90 on the face).
+const LOW := {"sit": 0.47, "ride": 0.86, "down": 0.14, "prone": 0.14}
+const TIPPED := {"down": 90.0, "prone": -90.0}
+## Seconds from one pose to the next, and up off the ground.
+const CHANGE := 0.22
+const GET_UP := 0.5
+## How fast the legs take up a new speed (m/s each second).
+const PICK_UP := 16.0
+## Further from the eye than the first of these a body moves every second frame, than the
+## second every third.
+const FAR := [28.0, 50.0]
+
+const PUNCH_OUT := 0.08
+const PUNCH_BACK := 0.18
+const PUNCHING := [Vector3(1.55, 0.1, 0.0), Vector3(0.12, 0.0, 0.0)]  # the arm, the forearm
+const HOLDING := [Vector3(0.21, 0.0, -0.10), Vector3(1.06, 0.0, 0.0)]
+
+const HAIR_COLORS := [Color("1a1410"), Color("241a14"), Color("3a2619"), Color("5a3a22"), Color("15110f"), Color("77736e")]
+const SHOE_COLORS := [Color("d8d5cd"), Color("1c1c1f"), Color("5a4030"), Color("3a4658"), Color("b8b2a6")]
+
+## The skeleton, hung at the hips: tipping it tips the whole body over.
+var _pelvis: Skeleton3D
+var _mesh: MeshInstance3D
+## Taller or shorter than 1.76 m.
+var _size := 1.0
+var _born := -1
+## Where in a cycle they are, walking and standing (0 to 1), and how fast the legs go.
 var _phase := 0.0
-var _hips: Array[Node3D] = []
-var _knees: Array[Node3D] = []
-var _shoulders: Array[Node3D] = []
-var _torso: Node3D
-var _pelvis: Node3D
+var _idle := 0.0
+var _pace := 0.0
+## The gait of whoever keeps to a speed, and that speed.
+var _gait: Motion.Gait
+var _gait_for := 0.0
+## How they stand.
+var _stand: Motion.Gait
+## Frames let go by between two moves, and the time in them.
+var _every := 1
+var _frame := 0
+var _since := 0.0
+var _look := 0.0
+## Going from one pose to another: how far (1: there), out of what, into what.
+var _blend := 1.0
+var _change := CHANGE
+var _from: Array[Quaternion] = []
+var _to: Array[Quaternion] = []
+var _hips_from := Vector3.ZERO
+var _hips_to := Vector3.ZERO
+var _lie_from := Vector2.ZERO  # tip (radians) and height of the skeleton
+var _lie_to := Vector2.ZERO
+## How flat the lap of a skirt is, out of what and into what.
+var _skirt := false
+var _lap_from := 1.0
+var _lap_to := 1.0
+var _punch := 0.0
+## How far the body has tipped from treading water (0, upright) to a crawl (1, lying
+## along the surface).
+var _stroke := 0.0
 
-
-var _shirt_parts: Array[MeshInstance3D] = []
-
-
-## Changes the shirt colour of a built humanoid (new clothes).
-func set_shirt(color_name: String) -> void:
-	shirt = color_name
-	for part in _shirt_parts:
-		part.material_override = Content.material(color_name, "cloth")
-
-
-## A cap's colour instead of hair (set before the body is built); "" for none.
-var cap := ""
+static var _paint: ShaderMaterial
 
 
 func configure(p_shirt: String, p_pants: String, p_skin: String, p_hijab := false) -> void:
@@ -49,159 +98,303 @@ func configure(p_shirt: String, p_pants: String, p_skin: String, p_hijab := fals
 	hijab = p_hijab
 
 
+## Changes the shirt colour of a built humanoid (new clothes).
+func set_shirt(color_name: String) -> void:
+	shirt = color_name
+	if _mesh:
+		_mesh.set_instance_shader_parameter(&"top_color", Content.color(shirt))
+
+
+## One of `count`, the person's own for each `what`: always the same one.
+func _own(what: int, count: int) -> int:
+	var h := ("%s %s %s %s %s" % [shirt, pants, skin, hijab, cap]).hash() + what * 0x9e3779b1
+	h = ((h ^ (h >> 16)) * 0x45d9f3b) & 0xffffffff
+	h = ((h ^ (h >> 16)) * 0x45d9f3b) & 0xffffffff
+	return ((h ^ (h >> 16)) & 0x7fffffff) % count
+
+
 func _ready() -> void:
-	_pelvis = Node3D.new()
-	_pelvis.position.y = 0.92
-	add_child(_pelvis)
-	for side in [-1, 1]:
-		var hip := Node3D.new()
-		hip.position = Vector3(side * 0.1, 0, 0)
-		_pelvis.add_child(hip)
-		_part(hip, "capsule", Vector3(0.17, 0.48, 0.17), Vector3(0, -0.22, 0), pants)
-		var knee := Node3D.new()
-		knee.position.y = -0.44
-		hip.add_child(knee)
-		_part(knee, "capsule", Vector3(0.15, 0.48, 0.15), Vector3(0, -0.22, 0), pants)
-		_part(knee, "box", Vector3(0.12, 0.08, 0.26), Vector3(0, -0.44, -0.05), "dark", "rubber")
-		_hips.append(hip)
-		_knees.append(knee)
-	_torso = Node3D.new()
-	_pelvis.add_child(_torso)
-	_shirt_parts.append(_part(_torso, "capsule", Vector3(0.4, 0.66, 0.25), Vector3(0, 0.3, 0), shirt, "cloth"))
-	_part(_torso, "cylinder", Vector3(0.1, 0.12, 0.1), Vector3(0, 0.66, 0), skin, "skin")
-	_part(_torso, "sphere", Vector3(0.23, 0.27, 0.24), Vector3(0, 0.84, 0), skin, "skin")
-	if hijab:
-		_part(_torso, "sphere", Vector3(0.28, 0.33, 0.29), Vector3(0, 0.86, 0.02), "hijab", "cloth")
-		_part(_torso, "capsule", Vector3(0.36, 0.3, 0.28), Vector3(0, 0.64, 0), "hijab", "cloth")
-	elif cap != "":
-		# A peaked cap (police).
-		_part(_torso, "cylinder", Vector3(0.27, 0.1, 0.28), Vector3(0, 0.97, 0.0), cap, "cloth")
-		_part(_torso, "box", Vector3(0.22, 0.02, 0.12), Vector3(0, 0.93, -0.16), "dark", "cloth")
+	_born = Engine.get_process_frames()
+	var uniform := cap != ""
+	var woman := hijab or _own(1, 100) < (30 if uniform else 48)
+	var weight := _own(2, 9) / 4.0 - 1.0
+	_size = (0.915 if woman else 0.972) + _own(3, 8) * 0.0095
+	_idle = _own(4, 97) / 97.0
+	_phase = _own(5, 97) / 97.0
+
+	var legs := "trousers"
+	var sleeves := "short"
+	var style := 0
+	var bottom := Content.color(pants)
+	if uniform:
+		style = 3
 	else:
-		_part(_torso, "sphere", Vector3(0.25, 0.15, 0.26), Vector3(0, 0.93, 0.02), hair, "cloth")
-	for side in [-1, 1]:
-		var shoulder := Node3D.new()
-		shoulder.position = Vector3(side * 0.26, 0.56, 0)
-		_torso.add_child(shoulder)
-		_shirt_parts.append(_part(shoulder, "capsule", Vector3(0.11, 0.34, 0.11), Vector3(0, -0.15, 0), shirt, "cloth"))
-		_part(shoulder, "capsule", Vector3(0.09, 0.34, 0.09), Vector3(0, -0.44, 0), skin, "skin")
-		_shoulders.append(shoulder)
+		style = [0, 0, 1, 2, 4, 1, 2, 0][_own(6, 8)]
+		sleeves = "long" if style == 2 or (style == 1 and _own(7, 2) == 0) else "short"
+		var cut := _own(8, 10)
+		if hijab:
+			legs = "long_skirt" if cut < 6 else "trousers"
+			sleeves = "long"
+		elif woman and cut < 4:
+			legs = "skirt"
+			if cut < 2:
+				bottom = Content.color(shirt)  # a dress
+		elif cut > 7 and pants == "denim":
+			legs = "shorts"
+	var head := "cap" if uniform else "hijab"
+	if not uniform and not hijab:
+		head = (["bob", "long", "tail", "bun", "long"] if woman else ["short", "crop", "swept", "curls", "short"])[_own(9, 5)]
+
+	_skirt = legs == "skirt" or legs == "long_skirt"
+	_stand = Motion.standing(([Motion.BELT, Motion.BELT, Motion.BEHIND, Motion.LOOSE] if uniform
+			else [Motion.LOOSE, Motion.LOOSE, Motion.FRONT, Motion.LOOSE, Motion.BEHIND, Motion.LOOSE])[_own(13, 4 if uniform else 6)])
+
+	_pelvis = Skeleton3D.new()
+	var joints := Body.joints(woman)
+	var bones := Body.ALL if _skirt else Body.BONES
+	for bone in bones:
+		var parent: int = Body.PARENTS[bone]
+		_pelvis.add_bone(Body.NAMES[bone])
+		if parent >= 0:
+			_pelvis.set_bone_parent(bone, parent)
+		var at := joints[bone] - (joints[parent] if parent >= 0 else joints[Body.HIPS])
+		if bone == Body.ARM_L or bone == Body.ARM_R:
+			at.x *= 1.0 + 0.06 * weight
+		_pelvis.set_bone_rest(bone, Transform3D(Basis.IDENTITY, at))
+		_pelvis.set_bone_pose_position(bone, at)
+	_pelvis.scale = Vector3.ONE * _size
+	add_child(_pelvis)
+
+	_mesh = MeshInstance3D.new()
+	_mesh.mesh = Body.of(woman, legs, sleeves, uniform, head)
+	_mesh.skin = Body.skin(woman, weight, bones)
+	if _paint == null:
+		_paint = ShaderMaterial.new()
+		_paint.shader = preload("res://core/person.gdshader")
+	_mesh.material_override = _paint
+	_mesh.visibility_range_end = VISIBLE_UP_TO
+	# (Room for any pose, given once: worked out from the bones it would be every frame.)
+	_mesh.custom_aabb = AABB(Vector3(-1.0, -1.0, -1.0), Vector3(2.0, 2.0, 2.0))
+	_pelvis.add_child(_mesh)
+	_mesh.skeleton = NodePath("..")
+	_mesh.set_instance_shader_parameter(&"skin_color", Content.color(skin))
+	_mesh.set_instance_shader_parameter(&"top_color", Content.color(shirt))
+	_mesh.set_instance_shader_parameter(&"bottom_color", bottom)
+	_mesh.set_instance_shader_parameter(&"hair_color", HAIR_COLORS[_own(10, HAIR_COLORS.size())])
+	_mesh.set_instance_shader_parameter(&"shoe_color", SHOE_COLORS[1 if uniform else _own(11, SHOE_COLORS.size())])
+	_mesh.set_instance_shader_parameter(&"cloth_color", Content.color("hijab" if hijab else cap if uniform else "white"))
+	var beard: float = 0.0 if woman else [0.0, 0.0, 0.25, 0.85, 0.12, 0.0][_own(12, 6)]
+	var clipped := 0.0 if hijab or head in ["bob", "long"] else 0.45 if woman and not uniform else 1.0
+	_mesh.set_instance_shader_parameter(&"looks", Vector4(style, beard, 1.0 if woman else 0.25, clipped))
+
+	set_process(false)
 	set_pose(pose)
-
-
-## People are small: past this distance they are a pixel or two, so skip drawing them.
-const VISIBLE_UP_TO := 160.0
-
-
-func _part(parent: Node3D, type: String, size: Vector3, pos: Vector3, color: String, kind := "") -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	mi.mesh = Content.unit_mesh(type)
-	var scale := Vector3(size.x, size.y * 0.5, size.z) if type == "capsule" else size
-	mi.transform = Transform3D(Basis.from_scale(scale), pos)
-	mi.material_override = Content.material(color, kind)
-	mi.visibility_range_end = VISIBLE_UP_TO
-	parent.add_child(mi)
-	return mi
 
 
 func set_pose(p_pose: String) -> void:
 	pose = p_pose
-	if _hips.is_empty():
+	if _pelvis == null:
+		return
+	_from.clear()
+	for bone in Body.BONES:
+		_from.append(_pelvis.get_bone_pose_rotation(bone))
+	_hips_from = _pelvis.get_bone_pose_position(Body.HIPS)
+	_lie_from = Vector2(_pelvis.rotation.x, _pelvis.position.y)
+	_lap_from = _lap_to
+	_lap_to = Motion.LAP.get(pose, 1.0)
+	if Motion.HELD.has(pose):
+		_to = Motion.held(pose).duplicate()
+		_hips_to = Vector3.ZERO
+	else:
+		var at := int(_idle * Motion.KEPT)
+		_to = _stand.turns.slice(at * Body.BONES, (at + 1) * Body.BONES)
+		_hips_to = _stand.hips[at]
+	_lie_to = Vector2(deg_to_rad(TIPPED.get(pose, 0.0)), LOW.get(pose, Body.HIP_HEIGHT * _size))
+	_hold()
+	_punch = 0.0
+	_pace = 0.0
+	_stroke = 0.0  # upright, treading water, until swim() says otherwise
+	_blend = 0.0
+	_change = GET_UP if absf(_lie_from.x) > 1.0 and _lie_to.x == 0.0 else CHANGE
+	if Engine.get_process_frames() == _born:
+		settle()
+	else:
+		set_process(true)
+
+
+## At once in the pose they were going into.
+func settle() -> void:
+	_blend = 1.0
+	_show()
+
+
+## The arms round something held in front of the chest.
+func _hold() -> void:
+	if not carrying:
 		return
 	for i in 2:
-		_hips[i].rotation = Vector3.ZERO
-		_knees[i].rotation = Vector3.ZERO
-		_shoulders[i].rotation = Vector3(0, 0, (0.08 if i == 0 else -0.08))
-	_torso.rotation = Vector3.ZERO
-	_pelvis.rotation = Vector3.ZERO
-	_pelvis.position.y = 0.92
-	if carrying:
-		for i in 2:
-			_shoulders[i].rotation = Vector3(deg_to_rad(62), 0, deg_to_rad(18 if i == 0 else -18))
-	match pose:
-		"sit":
-			_pelvis.position.y = 0.47
-			for i in 2:
-				_hips[i].rotation.x = deg_to_rad(90)
-				_knees[i].rotation.x = deg_to_rad(-90)
-		"down":
-			# Knocked down: the whole body tips over onto its back, arms flung out.
-			_pelvis.position.y = 0.14
-			_pelvis.rotation.x = deg_to_rad(90)
-			for i in 2:
-				_shoulders[i].rotation = Vector3(0, 0, deg_to_rad(70 if i == 0 else -70))
-				_knees[i].rotation.x = deg_to_rad(-15)
-		"prone":
-			# Down on the face, head the way they were going.
-			_pelvis.position.y = 0.14
-			_pelvis.rotation.x = deg_to_rad(-90)
-			for i in 2:
-				_shoulders[i].rotation = Vector3(deg_to_rad(165), 0, deg_to_rad(-30 if i == 0 else 30))
-				_knees[i].rotation.x = deg_to_rad(-12)
-		"thrown":
-			# Off their feet and in the air: limbs flung out; tumble() tips the body over.
-			for i in 2:
-				_shoulders[i].rotation = Vector3(deg_to_rad(30), 0, deg_to_rad(100 if i == 0 else -100))
-				_hips[i].rotation = Vector3(deg_to_rad(25 if i == 0 else -20), 0, deg_to_rad(-10 if i == 0 else 10))
-				_knees[i].rotation.x = deg_to_rad(-35)
-		"swim":
-			_stroke = 0.0  # upright, treading water, until swim() says otherwise
-		"ride":
-			_pelvis.position.y = 0.86
-			_torso.rotation.x = deg_to_rad(-12)
-			for i in 2:
-				_hips[i].rotation = Vector3(deg_to_rad(75), 0, deg_to_rad(-12 if i == 0 else 12))
-				_knees[i].rotation.x = deg_to_rad(-80)
-				_shoulders[i].rotation = Vector3(deg_to_rad(55), 0, 0)
+		var side := -1.0 if i == 0 else 1.0
+		for part in 2:
+			var turn: Vector3 = HOLDING[part]
+			_to[Body.ARM_L + part * 2 + i] = Quaternion.from_euler(Vector3(turn.x, 0.0, turn.z * side))
+
+
+## Puts the bones where they are wanted, or as far on the way there as they have come.
+func _show() -> void:
+	if _blend >= 1.0:
+		for bone in Body.BONES:
+			_pelvis.set_bone_pose_rotation(bone, _to[bone])
+		_pelvis.set_bone_pose_position(Body.HIPS, _hips_to)
+		_pelvis.rotation.x = _lie_to.x
+		_pelvis.position.y = _lie_to.y
+		_lay_lap(_lap_to)
+		_lap_from = _lap_to
+		return
+	var share := smoothstep(0.0, 1.0, _blend)
+	for bone in Body.BONES:
+		_pelvis.set_bone_pose_rotation(bone, _from[bone].slerp(_to[bone], share))
+	_pelvis.set_bone_pose_position(Body.HIPS, _hips_from.lerp(_hips_to, share))
+	_pelvis.rotation.x = lerpf(_lie_from.x, _lie_to.x, share)
+	_pelvis.position.y = lerpf(_lie_from.y, _lie_to.y, share)
+	_lay_lap(lerpf(_lap_from, _lap_to, share))
+
+
+func _lay_lap(flat: float) -> void:
+	if _skirt and _lap_from != _lap_to:
+		for bone in range(Body.LAP_L, Body.ALL):
+			_pelvis.set_bone_pose_scale(bone, Vector3(1.0, 1.0, flat))
+
+
+## Only while a pose changes or a punch is thrown.
+func _process(delta: float) -> void:
+	if _blend < 1.0:
+		_blend = minf(1.0, _blend + delta / _change)
+		_show()
+	if _punch > 0.0:
+		_punch = maxf(0.0, _punch - delta)
+		var out := minf(1.0, (PUNCH_OUT + PUNCH_BACK - _punch) / PUNCH_OUT) if _punch > PUNCH_BACK else _punch / PUNCH_BACK
+		_pelvis.set_bone_pose_rotation(Body.ARM_R, _to[Body.ARM_R].slerp(Quaternion.from_euler(PUNCHING[0]), out))
+		_pelvis.set_bone_pose_rotation(Body.FORE_R, _to[Body.FORE_R].slerp(Quaternion.from_euler(PUNCHING[1]), out))
+		_pelvis.set_bone_pose_rotation(Body.SPINE, _to[Body.SPINE] * Quaternion(Vector3.UP, 0.4 * out))
+	if _blend >= 1.0 and _punch <= 0.0:
+		set_process(false)
 
 
 ## A quick jab with the right arm.
 func punch() -> void:
-	if _shoulders.is_empty():
+	if _pelvis == null:
 		return
-	var arm: Node3D = _shoulders[1]
-	var tween := create_tween()
-	tween.tween_property(arm, "rotation:x", deg_to_rad(95), 0.08)
-	tween.tween_property(arm, "rotation:x", 0.0, 0.18)
+	if _blend >= 1.0:
+		for bone in Body.BONES:
+			_to[bone] = _pelvis.get_bone_pose_rotation(bone)
+	_punch = PUNCH_OUT + PUNCH_BACK
+	set_process(true)
 
 
 ## speed in m/s. Call every frame.
 func animate(speed: float, delta: float) -> void:
-	if pose != "stand" or _hips.is_empty():
+	if pose != "stand" or _pelvis == null:
 		return
-	if speed > 0.2:
-		_phase += delta * (4.0 + speed * 1.6)
-		var swing := clampf(speed / 4.0, 0.3, 1.0) * 0.6
-		for i in 2:
-			var s := sin(_phase + PI * i) * swing
-			_hips[i].rotation.x = s
-			_knees[i].rotation.x = -maxf(0.0, -sin(_phase + PI * i + 0.6)) * swing * 1.4
-			if not carrying:
-				_shoulders[i].rotation.x = -s * 0.8
-		_pelvis.position.y = 0.92 + absf(sin(_phase)) * 0.03
+	_since += delta
+	_frame += 1
+	if _frame % _every != 0:
+		return
+	delta = _since
+	_since = 0.0
+	_look -= delta
+	if _look <= 0.0:
+		_look = 0.5
+		var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
+		var far := camera.global_position.distance_to(global_position) if camera else 0.0
+		_every = 1 if far < FAR[0] else (2 if far < FAR[1] else 3)
+	_pace = move_toward(_pace, speed, PICK_UP * delta)
+	var free := _blend >= 1.0 and _punch <= 0.0 and not carrying
+
+	# Keeping to a speed, as nearly everyone does nearly always: one table.
+	var one: Motion.Gait
+	var two: Motion.Gait
+	var at := 0
+	var step := 0
+	var share := 0.0
+	if _pace == speed and speed >= Motion.SPEEDS[0]:
+		if _gait_for != speed:
+			_gait = Motion.steady(speed)
+			_gait_for = speed
+		_phase = fmod(_phase + speed * delta / (_gait.cycle * _size), 1.0)
+		step = int(_phase * Motion.KEPT)
+		if free:
+			var turns := _gait.turns
+			var row := step * Body.BONES
+			for bone in Body.BONES:
+				_pelvis.set_bone_pose_rotation(bone, turns[row + bone])
+			_pelvis.set_bone_pose_position(Body.HIPS, _gait.hips[step])
+			return
+		one = _gait
+		two = _gait
+		at = step
 	else:
-		_phase += delta * 1.5
-		for i in 2:
-			_hips[i].rotation.x = lerpf(_hips[i].rotation.x, 0.0, 10.0 * delta)
-			_knees[i].rotation.x = lerpf(_knees[i].rotation.x, 0.0, 10.0 * delta)
-			if not carrying:
-				_shoulders[i].rotation.x = lerpf(_shoulders[i].rotation.x, 0.0, 10.0 * delta)
-		_torso.scale.y = 1.0 + sin(_phase) * 0.006
+		# Between two: standing and the slowest walk, or two speeds.
+		one = _stand
+		two = one
+		_idle = fmod(_idle + delta / Motion.STANDING_SECONDS, 1.0)
+		at = int(_idle * Motion.KEPT)
+		step = at
+		if _pace > 0.01:
+			var gaits := Motion.gaits()
+			var i := 0
+			while i < Motion.SPEEDS.size() - 1 and _pace > Motion.SPEEDS[i]:
+				i += 1
+			two = gaits[i]
+			var cycle := two.cycle
+			if i == 0:
+				share = _pace / Motion.SPEEDS[0]
+				cycle *= share
+			else:
+				one = gaits[i - 1]
+				share = minf(1.0, (_pace - Motion.SPEEDS[i - 1]) / (Motion.SPEEDS[i] - Motion.SPEEDS[i - 1]))
+				cycle = lerpf(one.cycle, cycle, share)
+			_phase = fmod(_phase + _pace * delta / (cycle * _size), 1.0)
+			step = int(_phase * Motion.KEPT)
+			if i > 0:
+				at = step
+	_hips_to = one.hips[at].lerp(two.hips[step], share)
+	var from := at * Body.BONES
+	var to := step * Body.BONES
+	if free and share == 0.0:
+		var still := one.turns
+		for bone in Body.BONES:
+			_pelvis.set_bone_pose_rotation(bone, still[from + bone])
+		_pelvis.set_bone_pose_position(Body.HIPS, _hips_to)
+		return
+	var slower := one.turns
+	var faster := two.turns
+	for bone in Body.BONES:
+		_to[bone] = slower[from + bone].slerp(faster[to + bone], share)
+	_hold()
+	_show()
+
+
+## Where a foot is (its ankle; toes to -Z, the sole `Body.ANKLE` below), seen from this
+## node: 0 the left, 1 the right.
+func foot(which: int) -> Transform3D:
+	return _pelvis.transform * _pelvis.get_bone_global_pose(Body.FOOT_L + which)
 
 
 ## In the air after a blow, pose "thrown": `share` goes from 0 (still upright) to 1 (lying
 ## along the ground, as "prone" or "down" will have it when they land). Face down when
 ## thrown the way they face, on the back otherwise.
 func tumble(share: float, face_down: bool) -> void:
-	if pose != "thrown" or _hips.is_empty():
+	if pose != "thrown" or _pelvis == null:
 		return
-	_pelvis.rotation.x = deg_to_rad(-90.0 if face_down else 90.0) * share
-	_pelvis.position.y = lerpf(0.92, 0.14, share)
+	_lie(deg_to_rad(-90.0 if face_down else 90.0) * share, lerpf(Body.HIP_HEIGHT * _size, LOW["down"], share))
 
 
-## How far the body has tipped from treading water (0, upright) to a crawl (1, lying
-## along the surface).
-var _stroke := 0.0
+## Tips the body over, now and not over a moment.
+func _lie(tip: float, height: float) -> void:
+	_lie_to = Vector2(tip, height)
+	_lie_from = _lie_to
+	_pelvis.rotation.x = tip
+	_pelvis.position.y = height
 
 
 ## In the water, pose "swim": the feet (this node's origin) hang `float_depth` under the
@@ -209,23 +402,30 @@ var _stroke := 0.0
 ## body lies along the surface and crawls. Holding something, you stay upright and kick.
 ## speed in m/s. Call every frame instead of animate().
 func swim(speed: float, delta: float, float_depth := 1.35) -> void:
-	if pose != "swim" or _hips.is_empty():
+	if pose != "swim" or _pelvis == null:
 		return
 	var crawl := speed > 0.3 and not carrying
 	_stroke = move_toward(_stroke, 1.0 if crawl else 0.0, delta * 2.5)
-	_phase += delta * (2.5 + speed * 1.2)
+	_idle = fposmod(_idle + delta * (2.5 + speed * 1.2) / TAU, 1.0)
+	var turn := _idle * TAU
 	# Lying down, head forward: the back is awash and the face clear of the water.
-	_pelvis.rotation.x = deg_to_rad(-72.0) * _stroke
-	_pelvis.position.y = lerpf(0.92, float_depth - 0.05, _stroke)
+	_lie(deg_to_rad(-72.0) * _stroke, lerpf(Body.HIP_HEIGHT * _size, float_depth - 0.05, _stroke))
+	_hips_to = Vector3.ZERO
+	_to[Body.HIPS] = Quaternion.IDENTITY
+	var roll := 0.3 * _stroke * sin(turn)
+	_to[Body.SPINE] = Quaternion.from_euler(Vector3(0.1 * _stroke, roll, 0.0))
+	_to[Body.HEAD] = Quaternion.from_euler(Vector3(0.7 * _stroke, -roll, 0.0))
 	for i in 2:
-		var beat := sin(_phase * (2.0 if crawl else 1.0) + PI * i)
-		_hips[i].rotation = Vector3(beat * 0.3, 0, 0)
-		_knees[i].rotation.x = -maxf(0.0, beat) * 0.5
-		if carrying:
-			continue
+		var beat := sin(turn * (2.0 if crawl else 1.0) + PI * i)
+		_to[Body.THIGH_L + i] = Quaternion(Vector3.RIGHT, beat * 0.3 + 0.12 * (1.0 - _stroke))
+		_to[Body.SHIN_L + i] = Quaternion(Vector3.RIGHT, -maxf(0.0, beat) * 0.5 - 0.3 * (1.0 - _stroke))
+		_to[Body.FOOT_L + i] = Quaternion(Vector3.RIGHT, -0.9 * _stroke - 0.3)
 		var out := -1.0 if i == 0 else 1.0
 		# Treading: arms out to the sides, sculling. Crawling: each arm in turn goes up
-		# over the back, forward, and pulls down through the water.
-		var tread := Vector3(deg_to_rad(25) + sin(_phase + PI * i) * 0.3, 0, out * deg_to_rad(55))
-		var over := Vector3(-(_phase + PI * i), 0, out * 0.15)
-		_shoulders[i].rotation = over if _stroke >= 1.0 else tread.lerp(Vector3(wrapf(over.x, -PI, PI), 0, over.z), _stroke)
+		# over the back, elbow high, forward, and pulls down through the water.
+		var tread := Quaternion.from_euler(Vector3(deg_to_rad(25) + sin(turn + PI * i) * 0.3, 0, out * deg_to_rad(55)))
+		var over := Quaternion.from_euler(Vector3(-(turn + PI * i), 0, out * 0.15))
+		_to[Body.ARM_L + i] = tread.slerp(over, _stroke)
+		_to[Body.FORE_L + i] = Quaternion(Vector3.RIGHT, lerpf(0.5, 0.2 + 1.2 * maxf(0.0, sin(turn + PI * i)), _stroke))
+	_hold()
+	_show()
