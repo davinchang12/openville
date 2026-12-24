@@ -1,7 +1,9 @@
 extends MeshInstance3D
 ## The sea (and the water in rivers and swamps, which are carved below sea level): one net of
 ## points, close round the camera and wide out to the horizon, that goes where the camera goes.
-## Its shader lifts it by the swell (core/swell.gd) and paints it (water.gdshader).
+## Its shader lifts it by the swell (core/swell.gd) and paints it (water.gdshader). Where no
+## water is close enough for a swell to be seen, in the middle of the city, it is a flat sheet
+## of a few triangles.
 
 const Swell := preload("res://core/swell.gd")
 
@@ -10,6 +12,9 @@ const Swell := preload("res://core/swell.gd")
 const CLOSE := 1.2
 const NEAR := 24.0
 const HORIZON := 5000.0
+## Water this deep has a swell (m: swell.gdshaderinc), looked for every so many metres.
+const DEEP := 1.0
+const LOOKS := 40.0
 
 var follow: Node3D
 ## The surface at rest. It is at the same height everywhere: a river or a swamp is ground
@@ -22,12 +27,20 @@ var _look := ShaderMaterial.new()
 ## Others who draw on the sea and need its depths and its swell (core/wakes.gd).
 var _alike: Array[ShaderMaterial] = []
 var _weather: Node
+var _swells: ArrayMesh
+var _flat: ArrayMesh
+var _swells_to := 0.0  # (m) where the swell is lost to the eye
+var _depths: Image
+var _area := Rect2()
 
 
 func setup(gen: RefCounted) -> void:
 	_gen = gen
 	level = gen.sea_level
-	mesh = _net(160, 1.05, 230.0) if Materials.high_quality else _net(96, 1.075, 130.0)
+	_swells_to = 230.0 if Materials.high_quality else 130.0
+	_swells = _net(160, _rings(1.05, _swells_to)) if Materials.high_quality else _net(96, _rings(1.075, _swells_to))
+	_flat = _net(48, [_swells_to, HORIZON])
+	mesh = _swells
 	custom_aabb = AABB(Vector3(-HORIZON, -4.0, -HORIZON), Vector3(HORIZON, 4.0, HORIZON) * 2.0)
 	position.y = level
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -52,6 +65,8 @@ func ride(material: ShaderMaterial) -> void:
 ## with the map, coarse at first, finer once the finer map is there.
 func set_depths(image: Image, area: Rect2) -> void:
 	image.generate_mipmaps()
+	_depths = image
+	_area = area
 	var map := ImageTexture.create_from_image(image)
 	for material in _alike:
 		material.set_shader_parameter("depths", map)
@@ -70,8 +85,26 @@ func _process(delta: float) -> void:
 	if eye == null:
 		eye = follow
 	if eye:
-		position.x = snappedf(eye.global_position.x, 2.0)
-		position.z = snappedf(eye.global_position.z, 2.0)
+		var here := Vector3(snappedf(eye.global_position.x, 2.0), position.y, snappedf(eye.global_position.z, 2.0))
+		if here != position:
+			position = here
+			mesh = _swells if _is_open(here) else _flat
+
+
+## Is there water about that is deep enough to have a swell, as near as one can be seen?
+func _is_open(here: Vector3) -> bool:
+	if _depths == null:
+		return true
+	var across := Vector2(_depths.get_size()) / _area.size
+	var least := sqrt(DEEP / _gen.DEPTH_RANGE)
+	var rings := ceili(_swells_to / LOOKS)
+	for ring in rings + 1:
+		for i in (16 if ring > 0 else 1):
+			var at := Vector2(here.x, here.z) + Vector2.from_angle(TAU * i / 16.0) * _swells_to * ring / rings
+			var spot := Vector2i((at - _area.position) * across).clamp(Vector2i.ZERO, _depths.get_size() - Vector2i.ONE)
+			if _depths.get_pixelv(spot).r > least:
+				return true
+	return false
 
 
 ## How far over its level the sea stands at a spot just now (y, m), and its slope there (x, z).
@@ -96,13 +129,21 @@ func depth(at: Vector3) -> float:
 	return minf(level - at.y, over_ground(at.x, at.z))
 
 
-## Rings of points round a middle.
-static func _net(around: int, grows: float, swells_to: float) -> ArrayMesh:
-	var points := PackedVector3Array([Vector3.ZERO])
-	var indices := PackedInt32Array()
+## How far out each ring of the net that swells is.
+static func _rings(grows: float, swells_to: float) -> Array[float]:
+	var out: Array[float] = []
 	var far := 0.0
 	while far < HORIZON:
 		far = far + CLOSE if far < NEAR else far * grows if far < swells_to else minf(far * 1.5, HORIZON)
+		out.append(far)
+	return out
+
+
+## Rings of points round a middle.
+static func _net(around: int, rings: Array[float]) -> ArrayMesh:
+	var points := PackedVector3Array([Vector3.ZERO])
+	var indices := PackedInt32Array()
+	for far in rings:
 		var first := points.size()
 		for i in around:
 			var way := TAU * i / around

@@ -34,6 +34,7 @@ const OPENS_AFTER := 2.5
 ## stops. After so long it goes on at a walk and pushes it off (s, m/s).
 const BRAKES := 1.7
 const LOOKS_AHEAD := 190.0
+const MINDS_EVERY := 0.1
 const STOPS_SHORT := 9.0
 const PATIENCE := 40.0
 const CREEPS := 1.6
@@ -69,6 +70,7 @@ var _kinds: Dictionary = {}
 var _rate := PackedFloat32Array()  # how much of the timetable's speed each goes at now
 var _stood := PackedFloat32Array()  # how long each has stood for what is in its way
 var _served := PackedInt32Array()  # the stop each opened its doors at last, or -1
+var _looks_in := PackedFloat32Array()  # s until each looks ahead again
 var _load := PackedInt32Array()  # how many are aboard each
 var _look := 0.0
 var _last := 0.0
@@ -81,11 +83,13 @@ func setup(p_world: Node) -> void:
 	world = p_world
 	var cfg: Dictionary = world.region.get("world", {}).get("railway", {})
 	if world.world_gen == null or world.world_gen.rails == null:
-		set_physics_process(false)
+		set_process(false)
 		return
 	line = world.world_gen.rails
 	_side = world._driving_side()
-	process_physics_priority = -10  # (before the player, who may be aboard)
+	# (The clock first, then the trains by it, then whoever is aboard, then the camera.)
+	world.day_night.process_priority = -4
+	process_priority = -3
 	fare = int(cfg.get("fare", 4))
 	fine = int(cfg.get("fine", 40))
 	table = _timetable(cfg)
@@ -93,6 +97,7 @@ func setup(p_world: Node) -> void:
 	_rate.resize(table.count)
 	_rate.fill(1.0)
 	_stood.resize(table.count)
+	_looks_in.resize(table.count)
 	_served.resize(table.count)
 	_served.fill(-1)
 	_load.resize(table.count)
@@ -178,7 +183,9 @@ func time_text(wait: float) -> String:
 
 # --- Every step ---------------------------------------------------------------------------
 
-func _physics_process(delta: float) -> void:
+## Once a picture, as the clock itself: a train is where that says, however many steps of
+## the game went by.
+func _process(delta: float) -> void:
 	var time := now()
 	var jumped := absf(time - _last) > JUMP
 	_last = time
@@ -371,7 +378,9 @@ func _mind_the_line(unit: int, body: Node3D, delta: float) -> void:
 	if usual < 0.1:
 		_rate[unit] = 1.0
 	else:
-		if Engine.get_physics_frames() % 6 == unit % 6:
+		_looks_in[unit] -= delta
+		if _looks_in[unit] <= 0.0:
+			_looks_in[unit] = MINDS_EVERY
 			var free := _free_ahead(body)
 			body.set_meta(&"free", free)
 			if free < LOOKS_AHEAD and now() - _whistled > 4.0:

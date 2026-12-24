@@ -21,18 +21,19 @@ extends Node
 ## coarse: how far off a coarser version of the ground may be before it is not used (pixels)
 ## people, cars: how many of the region's are out in the streets
 ## animals: how many there may be about you, wherever you are (core/wildlife.gd)
+## spares: whoever is far off does less often what they do (Screen.sparing)
 ## glow: light spills over bright edges; contact: soft shadow in corners (Forward+ only)
 const STEPS: Array[Dictionary] = [
 	{"name": "least", "pixels": 0.3, "msaa": Viewport.MSAA_DISABLED, "shadows": 0.0, "shadow_size": 1024, "splits": DirectionalLight3D.SHADOW_ORTHOGONAL,
-		"detail": 0.45, "blocks": 55.0, "solid": 85.0, "coarse": 4.0, "people": 0.4, "cars": 0.4, "animals": 6, "glow": false, "contact": false},
+		"detail": 0.45, "blocks": 55.0, "solid": 85.0, "coarse": 4.0, "people": 0.4, "cars": 0.4, "animals": 6, "spares": true, "glow": false, "contact": false},
 	{"name": "phone", "pixels": 0.55, "msaa": Viewport.MSAA_DISABLED, "shadows": 0.0, "shadow_size": 1024, "splits": DirectionalLight3D.SHADOW_ORTHOGONAL,
-		"detail": 0.6, "blocks": 75.0, "solid": 95.0, "coarse": 3.0, "people": 0.6, "cars": 0.6, "animals": 9, "glow": false, "contact": false},
+		"detail": 0.6, "blocks": 75.0, "solid": 95.0, "coarse": 3.0, "people": 0.6, "cars": 0.6, "animals": 9, "spares": true, "glow": false, "contact": false},
 	{"name": "browser", "pixels": 0.95, "msaa": Viewport.MSAA_2X, "shadows": 0.0, "shadow_size": 1024, "splits": DirectionalLight3D.SHADOW_ORTHOGONAL,
-		"detail": 0.8, "blocks": 95.0, "solid": 130.0, "coarse": 2.0, "people": 0.85, "cars": 0.85, "animals": 13, "glow": true, "contact": false},
+		"detail": 0.8, "blocks": 95.0, "solid": 130.0, "coarse": 2.0, "people": 0.85, "cars": 0.85, "animals": 13, "spares": true, "glow": true, "contact": false},
 	{"name": "laptop", "pixels": 2.1, "msaa": Viewport.MSAA_2X, "shadows": 60.0, "shadow_size": 2048, "splits": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS,
-		"detail": 1.0, "blocks": 160.0, "solid": 130.0, "coarse": 1.0, "people": 1.0, "cars": 1.0, "animals": 18, "glow": true, "contact": false},
+		"detail": 1.0, "blocks": 160.0, "solid": 130.0, "coarse": 1.0, "people": 1.0, "cars": 1.0, "animals": 18, "spares": false, "glow": true, "contact": false},
 	{"name": "full", "pixels": 4.1, "msaa": Viewport.MSAA_4X, "shadows": 100.0, "shadow_size": 4096, "splits": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS,
-		"detail": 1.0, "blocks": 185.0, "solid": 130.0, "coarse": 1.0, "people": 1.0, "cars": 1.0, "animals": 22, "glow": true, "contact": true},
+		"detail": 1.0, "blocks": 185.0, "solid": 130.0, "coarse": 1.0, "people": 1.0, "cars": 1.0, "animals": 22, "spares": false, "glow": true, "contact": true},
 ]
 ## What the two tiers by name mean: what a browser starts with, and everything.
 const TIERS := {"low": 2, "high": 4}
@@ -282,6 +283,7 @@ func apply() -> void:
 	var view := get_viewport()
 	view.msaa_3d = now["msaa"]
 	view.mesh_lod_threshold = now["coarse"]
+	Screen.sparing = now["spares"]
 	_fit_pixels()
 	_sun.shadow_enabled = now["shadows"] > 0.0
 	if _sun.shadow_enabled:

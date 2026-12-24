@@ -174,6 +174,9 @@ static func _glow(color: Color) -> Material:
 ## Puts it with its middle at `p_s`, going (or about to go) `p_way` at `p_speed`. `drove`:
 ## it came from where it was a step ago, and did not just turn up here.
 func place(line: RefCounted, p_s: float, p_way: float, p_speed: float, drove: bool, delta: float) -> void:
+	if drove and p_s == s and p_way == way and p_speed == 0.0 and speed == 0.0:
+		_hear(delta, true)
+		return
 	s = p_s
 	if way != p_way or not drove:
 		way = p_way
