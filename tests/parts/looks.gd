@@ -90,7 +90,9 @@ func _sea(world: Node) -> void:
 ## The light on whoever stands here at night.
 func _lit_at(at: Vector2) -> Color:
 	var on: Rect2 = Materials._lit_where
-	return Materials._lit_by.get_image().get_pixelv(Vector2i(((at - on.position) / Materials.LIT_TEXEL).floor())) if on.has_point(at) else Color.BLACK
+	# (Without a screen a texture keeps the picture it was made with: the city's, before any lamp.)
+	var map: Image = Materials._lit_map if Materials._lit_by == Materials._textures["lamps"] else Materials._lit_by.get_image()
+	return map.get_pixelv(Vector2i(((at - on.position) / Materials.LIT_TEXEL).floor())) if on.has_point(at) else Color.BLACK
 
 
 ## At night the ground under a lamp is lit, warm, and dark away from all of them.
