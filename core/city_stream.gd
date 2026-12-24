@@ -136,6 +136,33 @@ func solids_of(block: Vector2i) -> StaticBody3D:
 	return held.get_child(0) if held else null
 
 
+## How high the highest roof within so many metres of a place is (m), solid now or not.
+func roof_near(at: Vector3, metres: float) -> float:
+	var high := 0.0
+	for block in plan.blocks_near(Vector2(at.x, at.z), metres):
+		for lot: Dictionary in lots.blocks[block]["lots"]:
+			if float(lot["tall"]) <= high:
+				continue
+			var half := Vector2(float(lot["w"]), float(lot["d"])) * 0.5
+			var middle: Vector3 = lot["at"] * Vector3(0, 0, 0.0 if lot["kind"] in ["spire", "wheel"] else half.y)
+			if Vector2(middle.x - at.x, middle.z - at.z).length() < metres + half.length():
+				high = float(lot["tall"])
+	return high
+
+
+## A place in the middle of a street, moved along it to where none of the palms down the
+## middle of a wide one stand.
+func between_palms(at: Vector3) -> Vector3:
+	for block in plan.blocks_near(Vector2(at.x, at.z), 20.0):
+		for strip: Array in CityBlock.medians(plan, block):
+			if Geometry3D.get_closest_point_to_segment(at, strip[0], strip[1]).distance_to(at) > 1.0:
+				continue
+			var apart: float = strip[0].distance_to(strip[1]) / CityBlock.palms(strip)
+			var along: float = strip[0].distance_to(at) / apart
+			return strip[0].move_toward(strip[1], roundf(along) * apart)
+	return at
+
+
 func _process(delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
 	var player := get_tree().get_first_node_in_group("player") as Node3D

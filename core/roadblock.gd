@@ -88,7 +88,9 @@ static func _across(world: Node, lane: int, metres: float) -> Dictionary:
 	if other >= 0:
 		middle = (on + lanes.point_at(other, lanes.along(other, on))) * 0.5
 	var street: bool = lanes.kinds[lane] == Lanes.STREET
-	return {"at": middle, "along": along.normalized(), "half": float(world.city_cfg.get("road_width", 12.0)) * 0.5 if street else 4.5, "lane": lane}
+	if street and world.city.has_method("between_palms"):
+		middle = world.city.between_palms(middle)
+	return {"at": middle, "along": along.normalized(), "half": lanes.street_width(lane) * 0.5 if street else 4.5, "lane": lane}
 
 
 ## Stood up at a place from `ahead_of`: as many of `vehicles` as the road is wide for.

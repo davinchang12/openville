@@ -158,7 +158,7 @@ func send_helicopter() -> Node3D:
 	# (The second comes from the other side.)
 	behind = behind.normalized().rotated(Vector3.UP, 0.9 * (1 if helicopters.is_empty() else -1))
 	var from: Vector3 = wanted.last_seen + behind * 260.0
-	from.y = world.surface_at(from.x, from.z).y + 80.0
+	from.y = maxf(world.surface_at(from.x, from.z).y + 80.0, Spotter.roof_on_the_way(world, from, -behind * 25.0))
 	var helicopter: Node3D = HelicopterScript.new()
 	helicopter.paint = "navy"
 	helicopter.setup(id, Content.vehicles[id], "taken:police")

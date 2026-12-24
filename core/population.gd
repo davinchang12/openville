@@ -188,10 +188,11 @@ func _too_many(list: Array[Node3D], count: int) -> void:
 			return
 
 
-## Someone something else counts on: a call to the police, a taxi, a mission.
+## Someone something else counts on: a call to the police or for an ambulance, a taxi, a
+## mission, whoever lies there and waits for help.
 func _needed(one: Node3D) -> bool:
 	return not one.reports.is_empty() or one == world.taxi_fares.caller or one.is_in_group("objective") \
-			or (one.has_method("wanted_here") and one.wanted_here())
+			or one.wanted_here() or one.job.has("then")
 
 
 ## Somebody on the pavement of a block near you, ahead of you rather than behind.
@@ -223,10 +224,12 @@ func _out_on_a_block(role: StringName, at: Vector3, first: bool) -> bool:
 		var one: Node3D = PersonScript.new()
 		one.setup(role, _cfg, block, corner, way, look)
 		one.position = pos
+		one.passing = true
 		world.npc_root.add_child(one)
 		(officers if role == &"officer" else people).append(one)
-		if role == &"pedestrian" and world.systems.has("scenarios"):
-			world.systems["scenarios"].settle(one)  # (something to be doing: sitting, sweeping, talking)
+		var scenarios: Node = world.systems.get("scenarios")
+		if role == &"pedestrian" and scenarios and _dice.randf() < scenarios.SHARE:
+			scenarios.settle(one, first)  # (something to be doing: sitting, sweeping, talking)
 		return true
 	return false
 
@@ -267,6 +270,7 @@ func _out_in_town(town: Dictionary, at: Vector3, first: bool) -> bool:
 		one.setup(&"pedestrian", _cfg, _plan.blocks[0], 0, 1, _look_of(&"pedestrian", {}, 1.5))
 		one.walks(points)
 		one.position = pos
+		one.passing = true
 		world.npc_root.add_child(one)
 		people.append(one)
 		return true
@@ -284,6 +288,8 @@ func _cars(at: Vector3, first: bool) -> bool:
 	var own: Array[Node3D] = []
 	var patrols := 0
 	for car: Node3D in traffic.cars():
+		if car.on_call or car.sent:
+			continue  # (whoever sent it takes it off the road again)
 		var off := _flat(car.global_position, at)
 		if off > _to(CARS, "gone") and not (car.police and car._chasing()) and _unseen(car.global_position, CARS):
 			traffic.retire(car)
@@ -293,7 +299,7 @@ func _cars(at: Vector3, first: bool) -> bool:
 			own.append(car)
 	if own.size() > most + SPARE:
 		for car in own:
-			if _unseen(car.global_position, CARS):
+			if car.sent_to == Vector3.INF and not car.mind.holds and car.mind.called_by == null and _unseen(car.global_position, CARS):
 				traffic.retire(car)
 				break
 	var police: Dictionary = world.region.get("police", {})

@@ -13,6 +13,9 @@ extends Node3D
 ## on that circle it aims (rad).
 const HEIGHT := 46.0
 const CIRCLE := 42.0
+## And over the roof of a tower it comes near (m; how near is near).
+const OVER_ROOFS := 16.0
+const ROOFS_WITHIN := 26.0
 const LEADS := 0.75
 const CRUISE := 38.0
 const CIRCLING := 13.0
@@ -37,6 +40,7 @@ var leaving := false
 var _way_off := Vector3.ZERO
 var _sweep := 0.0
 var _climb_over := 0.0
+var _roof := 0.0
 var _feel := 0.0
 var _light: SpotLight3D
 var _beam: MeshInstance3D
@@ -151,8 +155,20 @@ func _height_here() -> float:
 		var ahead := Vector3(helicopter.velocity.x, 0.0, helicopter.velocity.z) * 3.0 + Vector3.DOWN * 8.0
 		var ray := PhysicsRayQueryParameters3D.create(from, from + ahead, 1)
 		_climb_over = 30.0 if not get_world_3d().direct_space_state.intersect_ray(ray).is_empty() else move_toward(_climb_over, 0.0, 2.0)
+		_roof = roof_on_the_way(wanted.world, from, helicopter.velocity)
 	var ground: float = wanted.world.surface_at(helicopter.global_position.x, helicopter.global_position.z).y
-	return maxf(ground, wanted.last_seen.y) + HEIGHT + _climb_over
+	return maxf(maxf(ground, wanted.last_seen.y) + HEIGHT + _climb_over, _roof)
+
+
+## How high to be so as to clear the towers here and in the next few seconds. (Those of a big
+## city are solid only near you: a ray does not find them all.)
+static func roof_on_the_way(world: Node, from: Vector3, velocity: Vector3) -> float:
+	if world.city == null or not world.city.has_method("roof_near"):
+		return 0.0
+	var high := 0.0
+	for seconds: float in [0.0, 1.5, 3.0]:
+		high = maxf(high, world.city.roof_near(from + Vector3(velocity.x, 0.0, velocity.z) * seconds, ROOFS_WITHIN))
+	return high + OVER_ROOFS
 
 
 ## Off the scene and out of sight: it can go.

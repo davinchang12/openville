@@ -62,7 +62,7 @@ func _place(there: Array) -> Transform3D:
 		var way: Vector3 = (lanes.point_at(lane, along + 1.0) - lanes.point_at(lane, along - 1.0)).normalized()
 		var kerb := Vector3(door.x - on.x, 0, door.z - on.z)
 		kerb = (kerb - way * kerb.dot(way)).normalized()
-		var at := on + kerb * TO_KERB
+		var at := on + kerb * (TO_KERB + lanes.further_to_kerb(lane))
 		if there.all(func(one: Node3D) -> bool: return one.global_position.distance_to(at) > APART * 0.8) \
 				and world.get_tree().get_nodes_in_group("vehicle").all(func(one: Node3D) -> bool: return one.global_position.distance_to(at) > 4.6):
 			return Transform3D(Basis.looking_at(way, Vector3.UP), at)
