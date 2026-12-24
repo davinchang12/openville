@@ -35,6 +35,9 @@ const WADE_SLOWEST := 0.45
 const Humanoid := preload("res://core/humanoid.gd")
 const Injury := preload("res://core/injury.gd")
 
+## Systems that may move the player in a step of their own (climbing, diving, cover): each is
+## asked in turn, `move_player(player, delta) -> bool`, and one that says true has done it.
+var movers: Array[Node] = []
 var camera_rig: Node3D
 var vehicle: Node3D = null
 var focus: Node3D = null
@@ -100,6 +103,10 @@ func _physics_process(delta: float) -> void:
 		_model.rotation.y = vehicle.global_rotation.y
 		focus = null
 		return
+
+	for mover in movers:
+		if not thrown and mover.move_player(self, delta):
+			return
 
 	var deep := water_depth()
 	if thrown and deep >= SWIM_DEPTH:
@@ -296,6 +303,10 @@ func set_facing(angle: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if thrown:
 		return
+	if event is InputEventMouseButton and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		return  # (that click is how the game gets the mouse)
+	if event is InputEventJoypadMotion and phone and phone.visible:
+		return  # (the triggers zoom the phone's map)
 	if event.is_action_pressed("interact"):
 		if vehicle:
 			exit_vehicle()

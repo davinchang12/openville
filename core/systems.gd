@@ -1,0 +1,41 @@
+extends RefCounted
+## The parts of the game that hang on the world and are not built into core/main.gd. Each is
+## one script, a Node, and one line in ALL. main.gd starts them in this order once everything
+## else stands, and other scripts find one as `world.systems["name"]`.
+##
+##   func setup(world: Node) -> void     what it needs is on the world (player, hud, touch...)
+##   func save() -> Dictionary           optional: what of it is kept. {} is not written.
+##   func restore(data: Dictionary)      optional: always called on a load, {} if none was kept
+##
+## A system that moves the player adds itself to `player.movers`, one that has a button on a
+## touch screen adds it to `touch.buttons`.
+
+const ALL := {
+}
+
+
+static func start(world: Node, all: Dictionary = ALL) -> Dictionary:
+	var started := {}
+	for name: String in all:
+		var system: Node = load(all[name]).new()
+		system.name = name.to_pascal_case()
+		world.add_child(system)
+		system.setup(world)
+		started[name] = system
+	return started
+
+
+static func save(systems: Dictionary) -> Dictionary:
+	var kept := {}
+	for name: String in systems:
+		if systems[name].has_method("save"):
+			var data: Dictionary = systems[name].save()
+			if not data.is_empty():
+				kept[name] = data
+	return kept
+
+
+static func restore(systems: Dictionary, kept: Dictionary) -> void:
+	for name: String in systems:
+		if systems[name].has_method("restore"):
+			systems[name].restore(kept.get(name, {}))

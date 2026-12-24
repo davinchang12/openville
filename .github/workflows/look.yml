@@ -7,8 +7,6 @@ name: Look
 on:
   pull_request:
     paths: ["core/**", "content/**", "scenes/**", "project.godot", "tests/look.*", "tools/compare_looks.py", ".github/workflows/look.yml"]
-  push:
-    branches: ["look/**"]
   workflow_dispatch:
 
 concurrency:

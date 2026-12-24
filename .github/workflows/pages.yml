@@ -1,14 +1,13 @@
 name: Web build
 
-# Builds the browser version on every pull request (and on branches named look/**), weighs
-# it, and opens it in a browser the size of a phone: the artifact web-pictures has what that
+# Builds the browser version on every pull request, weighs it, and opens it in a browser the size of a phone: the artifact web-pictures has what that
 # looks like. On main it is also published to GitHub Pages. Publishing needs Pages turned
 # on once: repository Settings > Pages > Source: GitHub Actions. Only the job that
 # publishes may: the others build and run what a branch brings, and may read.
 
 on:
   push:
-    branches: [main, "look/**"]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 

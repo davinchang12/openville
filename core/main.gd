@@ -42,6 +42,7 @@ const Ways := preload("res://core/ways.gd")
 const Lanes := preload("res://core/lanes.gd")
 const HomeScript := preload("res://core/home.gd")
 const HouseScript := preload("res://core/house.gd")
+const Systems := preload("res://core/systems.gd")
 
 const DEFAULT_REGION := "bayport"
 const RESPAWN_SECONDS := 45.0
@@ -99,6 +100,8 @@ var home: Node3D
 ## block the region's "houses" names. What is worth taking in each is an item
 ## ("<key>:stash"), and once taken it stays gone (saved).
 var houses: Array[Node3D] = []
+## What the game is made of beyond this file, by name (core/systems.gd).
+var systems: Dictionary = {}
 var _taken_counter := 0
 
 var _sun: DirectionalLight3D
@@ -228,6 +231,7 @@ func _ready() -> void:
 	player.phone = phone
 	hud.add_touch_controls(touch)
 	hud.add_phone(phone)
+	systems = Systems.start(self)
 
 
 func _choose_region() -> String:
@@ -881,6 +885,7 @@ func build_save_data() -> Dictionary:
 		"day": day_night.day,
 		"world": {"removed": removed, "added": added, "vehicles": vehicle_states},
 		"job": jobs.to_dict(),
+		"systems": Systems.save(systems),
 		"waypoint": _vec_to_array(route.waypoint) if route.waypoint != Vector3.INF else [],
 	}
 
@@ -953,6 +958,7 @@ func load_game() -> bool:
 	day_night.day = int(data.get("day", 0))
 	if data.has("time_of_day"):
 		day_night.set_time(float(data["time_of_day"]))
+	Systems.restore(systems, data.get("systems", {}))
 	GameState.notify(Content.t("loaded"))
 	return true
 
