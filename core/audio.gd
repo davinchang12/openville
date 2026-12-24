@@ -69,6 +69,7 @@ func play_ui(path: String, volume_db := 0.0) -> void:
 	if s == null:
 		return
 	var player := AudioStreamPlayer.new()
+	player.process_mode = Node.PROCESS_MODE_ALWAYS  # (heard while the game is paused, too)
 	player.bus = &"Effects"
 	player.stream = s
 	player.volume_db = volume_db

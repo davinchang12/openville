@@ -5,6 +5,9 @@ extends RefCounted
 const SaveFile := preload("res://core/save_file.gd")
 const Saving := preload("res://core/saving.gd")
 
+## Where the player waits: by the road, not in it. Somebody a car has thrown is in the air.
+const PAVEMENT := Vector3(7.5, 0.15, 25)
+
 var _t: Node
 var _world: Node
 var _saving: Node
@@ -83,10 +86,10 @@ func _broken_ones() -> void:
 		if _world.load_game() or SaveFile.read(SaveFile.path(1))["state"] != "broken" or Saving.card(1)["state"] != "broken":
 			played.append(text)
 	_t.check(played.is_empty() and GameState.money == before, "what is no save at all is said to be broken, and the game you are in goes on %s" % [played])
-	_put("""{"version": 2, "region": "bayport", "saved_at": 5, "player": {"pos": [4, 0.2, 30], "rot": "north", "in": "vehicle:99"}, "stats": "lots",
+	_put("""{"version": 2, "region": "bayport", "saved_at": 5, "player": {"pos": [7.5, 0.15, 25], "rot": "north", "in": "vehicle:99"}, "stats": "lots",
 		"world": {"removed": 5, "added": [3, {"item": "no.such", "pos": [0, 0, 0]}, {"item": "base.bench"}], "vehicles": {"vehicle:0": 7, "vehicle:1": {"pos": [1, 2]}, "taken:4": {"pos": [1, 0, 2]}}},
 		"job": {"from": 1}, "wanted": {"stars": "many", "looks": 3}, "systems": {"saving": 4}, "waypoint": ["a", "b", "c"], "time_of_day": "noon", "day": null}""")
-	_t.check(_world.load_game() and _world.player.global_position.distance_to(Vector3(4, 0.2, 30)) < 0.5 and _world.wanted.stars == 0, "with only parts of it spoiled, the rest is played")
+	_t.check(_world.load_game() and _world.player.global_position.distance_to(PAVEMENT) < 0.5 and _world.wanted.stars == 0, "with only parts of it spoiled, the rest is played")
 	_put("{\"version\": %d, \"region\": \"bayport\", \"player\": {\"pos\": [1, 2, 3]}}" % (SaveFile.VERSION + 1))
 	_t.check(not _world.load_game() and Saving.card(1)["state"] == "newer" and FileAccess.file_exists(SaveFile.path(1)), "one from a newer game is not played, and left as it is")
 	GameState.money = 77
@@ -125,7 +128,7 @@ func _by_itself() -> void:
 	var player: CharacterBody3D = _world.player
 	SaveFile.remove(SaveFile.path(SaveFile.AUTO))
 	_world.wanted.clear()
-	player.global_position = Vector3(4, 0.2, 30)
+	player.global_position = PAVEMENT
 	await _t.frames(30)
 	var said := {"standing": _saving.trouble()}
 	player.global_position.y = 12.0
@@ -137,7 +140,7 @@ func _by_itself() -> void:
 	await _t.get_tree().process_frame
 	await _t.get_tree().process_frame
 	var kept_falling := SaveFile.exists(SaveFile.path(SaveFile.AUTO))
-	player.global_position = Vector3(4, 0.2, 30)
+	player.global_position = PAVEMENT
 	await _t.frames(30)
 	_world.wanted.restore({"stars": 2, "heat": 3.0, "seen_at": [40, 0, 40]})
 	said["chased"] = _saving.trouble()
@@ -148,7 +151,7 @@ func _by_itself() -> void:
 	player.global_position = sea
 	await _t.frames(60)
 	said["at sea"] = _saving.trouble()
-	player.global_position = Vector3(4, 0.2, 30)
+	player.global_position = PAVEMENT
 	await _t.frames(60)
 	_t.check(said == {"standing": "", "falling": "air", "chased": "chase", "at sea": "water"}, "the game knows when a save would be a poor one %s" % said)
 	_saving._left = 0.0
@@ -165,7 +168,7 @@ func _at_the_wheel() -> void:
 	await _t.frames(10)
 	_t.check(_world.save_game() and player.vehicle == car, "saving at the wheel leaves you there")
 	player.exit_vehicle()
-	player.global_position = Vector3(4, 0.2, 30)
+	player.global_position = PAVEMENT
 	_world.load_game()
 	await _t.frames(10)
 	_t.check(player.vehicle != null and player.vehicle.vehicle_id == "base.hatchback" and _world.camera_rig.target == player.vehicle, "and so does loading it")

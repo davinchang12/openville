@@ -294,6 +294,17 @@ def shutter() -> np.ndarray:
     return ((hum + ticks * 0.45 + rattle * 0.18) * run + clank(0.0, 0.7) + clank(1.47, 1.0)) * tail
 
 
+def marimba(notes: list, gap: float, seconds: float) -> np.ndarray:
+    """A few soft wooden notes, one after the other: the menus."""
+    time = t(seconds)
+    out = np.zeros(len(time))
+    for i, note in enumerate(notes):
+        local = np.clip(time - i * gap, 0, None)
+        ring = np.sin(2 * np.pi * note * local) * np.exp(-local * 26) + 0.25 * np.sin(2 * np.pi * note * 3.9 * local) * np.exp(-local * 90)
+        out += (time >= i * gap) * ring * np.minimum(1, local / 0.002)
+    return out * np.minimum(1, (seconds - time) / 0.02)
+
+
 def shot(seed: int, seconds: float, weight: float, snap: float, body: float, tail: float) -> np.ndarray:
     """A shot out in the street: a crack, the thump under it, and the street giving it back.
     `weight`: how low the thump is (Hz), `snap` and `body` how much of each, `tail` how long
@@ -353,6 +364,8 @@ if __name__ == "__main__":
     save("glass_break", glass_break(), 0.8)
     save("car_alarm", car_alarm(3.0), 0.6)
     save("shutter", shutter(), 0.75)
+    save("menu_move", marimba([523], 0.0, 0.14), 0.35)
+    save("menu_pick", marimba([523, 784], 0.06, 0.26), 0.5)
     save("shot_light", shot(8001, 0.55, 150, 1.0, 0.9, 0.35), 0.85)
     save("shot_heavy", shot(8002, 0.7, 92, 0.9, 1.3, 0.5), 0.9)
     save("shot_shell", shot(8003, 0.75, 70, 0.7, 1.7, 0.55), 0.92)

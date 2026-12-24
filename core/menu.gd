@@ -23,7 +23,7 @@ const CityBuilder := preload("res://core/city_builder.gd")
 ## shade  how much of the game is still seen behind it: 0 all, 1 nothing
 const PAGES := {
 	"title": {"lines": "_title_lines", "wide": 460.0, "shade": 0.0},
-	"pause": {"lines": "_pause_lines", "wide": 460.0, "shade": 0.35},
+	"pause": {"lines": "_pause_lines", "wide": 460.0, "shade": 0.48},
 	"load": {"lines": "_card_lines", "wide": 1040.0, "shade": 0.8, "cards": true},
 	"save": {"lines": "_card_lines", "wide": 1040.0, "shade": 0.8, "cards": true},
 	"new": {"lines": "_card_lines", "wide": 1040.0, "shade": 0.8, "cards": true},
@@ -55,6 +55,7 @@ var _taking := {}  # an action waiting for its new key: {"action", "left"}
 var _eye: Camera3D
 var _drift := 0.0
 var _coming: Tween  # the page, in from the side
+var _settling := false  # you are put on a line, you did not go there
 
 
 func setup(world: Node) -> void:
@@ -329,7 +330,12 @@ func _line(row: Dictionary) -> Control:
 	if row["kind"] == "head":
 		type = 14 if _small() else 16
 	var line: Control = Card.new(row, 15 if _small() else 18) if row["kind"] == "card" else Row.new(row, type)
-	line.pressed.connect(func() -> void: (row["do"] as Callable).call())
+	line.pressed.connect(func() -> void:
+		Audio.play_ui("sounds/menu_pick.wav", -8.0)
+		(row["do"] as Callable).call())
+	line.focus_entered.connect(func() -> void:
+		if not _settling and _by != "finger":
+			Audio.play_ui("sounds/menu_move.wav", -10.0))
 	if row.has("set"):
 		line.changed.connect(row["set"])
 	return line
@@ -369,7 +375,7 @@ func _lay_out() -> void:
 		_heads["head"].add_theme_font_size_override("font_size", head_type)
 		_heads["head"].position = Vector2(head_x, y + 24.0 - head_type * 0.7)
 		var across := minf(_page.size.x - edge - head_x, 720.0)
-		var high := Style.font(true).get_multiline_string_size(_heads["head"].text, HORIZONTAL_ALIGNMENT_LEFT, across, head_type).y
+		var high := Style.font(true).get_multiline_string_size(_heads["head"].text, HORIZONTAL_ALIGNMENT_LEFT, across, head_type).y + head_type * 0.5  # (its lines stand apart)
 		_heads["head"].size = Vector2(across, high)
 		y = maxf(y + 48.0, _heads["head"].position.y + high)
 	if _heads.has("under"):
@@ -386,7 +392,7 @@ func _lay_out() -> void:
 	if _list is GridContainer:
 		wide = area.size.x + 14.0
 		from = area.position.x - 7.0
-		_list.columns = clampi(int(wide / (CARD_WIDTH * (0.75 if small else 1.0))), 2, 5)
+		_list.columns = clampi(int(wide / (CARD_WIDTH * (0.8 if small else 1.0))), 2, 5)
 		for card in _list.get_children():
 			card.fit((wide + 10.0) / _list.columns - 10.0)
 		_list.add_theme_constant_override("h_separation", 10)
@@ -411,7 +417,7 @@ func _draw_shade() -> void:
 	var from := Color(Style.DUSK, minf(shade + 0.5, 0.86))
 	var to := Color(Style.DUSK, shade)
 	var turn := all.x * (1.0 if all.x < all.y else 0.62)
-	_wash(Rect2(0.0, 0.0, turn, all.y), from if all.x > all.y else Color(Style.DUSK, shade + 0.1), to, false)
+	_wash(Rect2(0.0, 0.0, turn, all.y), from if all.x > all.y else Color(Style.DUSK, minf(shade * 1.5 + 0.1, 0.86)), to, false)
 	_shade.draw_rect(Rect2(turn, 0.0, all.x - turn, all.y), to)
 	if shade < 0.5:
 		_wash(Rect2(0.0, all.y * 0.45, all.x, all.y * 0.55), Color(Style.DUSK, 0.0), Color(Style.DUSK, 0.6), true)
@@ -433,7 +439,9 @@ func _line_you_are_on() -> int:
 func _put_you_on(at: int) -> void:
 	var lines := _lines()
 	if not lines.is_empty():
+		_settling = true
 		lines[clampi(at, 0, lines.size() - 1)].grab_focus()
+		_settling = false
 
 
 ## For the page the game is in (web/shell.html): what is open, and where its first line is,
@@ -521,7 +529,7 @@ func _card_lines() -> Array:
 		var fine: bool = card["state"] == "fine"
 		var row := {"kind": "card", "card": card, "off": name == "load" and not fine, "do": _pick.bind(name, of, card["state"]),
 				"text": card["place"] if fine or card["state"] == "elsewhere" else Content.t("slot_" + card["state"]),
-				"lines": ["%s · %s" % [card["when"], _hours(card["played"])] if card["when"] != "" else "", "%s%s" % [Content.t("slot_auto") if of == 0 else Content.t("slot", [of]), _day(card["saved_at"])]]}
+				"lines": ([card["when"], _hours(card["played"])] if card["when"] != "" else []) + ["%s%s" % [Content.t("slot_auto") if of == 0 else Content.t("slot", [of]), _day(card["saved_at"])]]}
 		out.append(row)
 	return out
 

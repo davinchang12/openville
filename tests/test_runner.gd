@@ -1888,7 +1888,9 @@ func _run() -> void:
 	check(thirsty.fuel < full - 0.05, "driving burns fuel (%.2f L used)" % (full - thirsty.fuel))
 	player.exit_vehicle()
 	thirsty.fuel = thirsty.fuel_capacity
-	player.global_position = Vector3(2.5, 0, 22)
+	# (On the pavement: in the lane beside it a passing car throws them, and somebody lying
+	# in the street throws no punch in the checks below.)
+	player.global_position = Vector3(7.5, 0.15, 25)
 	player.velocity = Vector3.ZERO
 	_main.terrain.build_near_now(player.global_position)
 	await frames(5)
@@ -1924,7 +1926,7 @@ func _run() -> void:
 	var pp_asks: Array = Array(pp_source.split("\n")).filter(func(line: String) -> bool: return line.contains("role ==") or line.contains("role !=") or line.contains("match role"))
 	check(pp_source.length() > 1000 and pp_asks.is_empty(), "no line of the script asks which role someone is (%s)" % [pp_asks])
 	# One of each, made by hand, standing still.
-	var pp_spot: Vector3 = player.global_position + Vector3(30, 0, 0)
+	var pp_spot := Vector3(32.5, 0, 22)
 	var pp_walker: Node3D = _stander(pp_spot)
 	var pp_officer: Node3D = pp_script.new()
 	pp_officer.setup(&"officer", _main.region.get("city", {}), Vector2i.ZERO, 0, 1, {"skin": "skin_tan", "speed": 1.6})
@@ -2148,6 +2150,7 @@ func _run() -> void:
 	player.global_position = ck_deli["way"][1]  # (behind the counter, at its end)
 	_face(player, ck_who, 1.2)
 	player._punch_cool = 0.0
+	var ck_you := _on_what(player)
 	var ck_landed: Node3D = player.punch()
 	_main.wanted.clear()
 	# (Along the pavement, to the end of that side that is further from where it happened.)
@@ -2199,7 +2202,7 @@ func _run() -> void:
 			and ck_furthest > 15.0 and ck_seconds < 65.0 and ck_bought and ck_who.block == ck_deli["block"] and ck_who.crossings == 0 and ck_no_dice
 			and ck_who.position.distance_to(ck_deli["clerk"]) < 0.01 and absf(angle_difference(ck_who.rotation.y, ck_deli["yaw"])) < 0.01 and not ck_who.is_processing()
 			and ck_who.health == 100.0 - player.PUNCH_DAMAGE and player.focus == ck_till and ck_till.can_interact(player),
-			"punched, the clerk runs out round the counter and at the door, as far as %.0f m off along their own block; nobody is at the till meanwhile, to sell, to call out or to ask; %.0f s later they are back behind it and serve again (%s; points of the way passed: %d; away from where it happened: %s; at the till meanwhile: %s; calls out again after: %s; dice thrown: %s)" % [ck_furthest, ck_seconds, ck_went, ck_passed, ck_away, ck_refused, ck_bought, not ck_no_dice])
+			"punched (you are %s), the clerk runs out round the counter and at the door, as far as %.0f m off along their own block; nobody is at the till meanwhile, to sell, to call out or to ask; %.0f s later they are back behind it and serve again (%s; points of the way passed: %d; away from where it happened: %s; at the till meanwhile: %s; calls out again after: %s; dice thrown: %s)" % [ck_you, ck_furthest, ck_seconds, ck_went, ck_passed, ck_away, ck_refused, ck_bought, not ck_no_dice])
 	# From wherever they end up they come back: knocked out at their place; and left on
 	# another side of their block, or across the street, the shorter way round.
 	var ck_backs: Array = []
@@ -2359,10 +2362,12 @@ func _run() -> void:
 	await frames(40)  # NPCs near the camera wake up
 	bystander.global_position = punched.global_position + Vector3(6, 0, 0)
 	check(bystander.state == "walk", "a passer-by is just walking")
+	player.get_up()  # (whatever drove by in the meantime)
 	_face(player, punched, 1.2)
 	punched.look_at(Vector3(player.global_position.x, punched.global_position.y, player.global_position.z))  # (seeing it come: from behind it is worse)
+	var you := _on_what(player)
 	var landed: Node3D = player.punch()
-	check(landed == punched and is_equal_approx(punched.health, 100.0 - player.PUNCH_DAMAGE), "a punch lands on whoever stands in front (%.0f hp left)" % punched.health)
+	check(landed == punched and is_equal_approx(punched.health, 100.0 - player.PUNCH_DAMAGE), "a punch lands on whoever stands in front (%.0f hp left; you are %s)" % [punched.health, you])
 	check(punched.state == "flee", "a punched pedestrian runs away (%s)" % punched.state)
 	check(bystander.state == "flee", "people who saw it run too (%s)" % bystander.state)
 	check(player.punch() == null, "punches need a moment between them")
@@ -4503,11 +4508,9 @@ func _run() -> void:
 	check(nowhere == 0 and too_close == 0, "a fare from the middle of town always has somewhere to go, as far as it gets (furthest shop %.0f m; %d of 300 with nowhere, %d too close)" % [town_edge, nowhere, too_close])
 	check(said.size() > 0 and said[-1][1] == Content.t("taxi_hail"), "and calls out \"Taxi!\"")
 	if hailer:
-		cab.global_position = hailer.global_position + Vector3(0, 0.8, 0)
-		cab.speed = 0.0
-		await frames(30)
-		check(fares.state == fares.State.RIDING and not hailer.visible and fares.destination != null, "pulling up beside them, the passenger gets in and says where to (%s; state %d, %.1f m away, %.1f m/s)" % [
-			said[-1][1] if said.size() > 0 else "", fares.state, Vector2(cab.global_position.x - hailer.global_position.x, cab.global_position.z - hailer.global_position.z).length(), cab.speed])
+		await _pull_up(cab, hailer)
+		check(fares.state == fares.State.RIDING and not hailer.visible and fares.destination != null, "pulling up beside them, the passenger gets in and says where to (%s; state %d, %.1f m away, %.1f m/s; they %s)" % [
+			said[-1][1] if said.size() > 0 else "", fares.state, Vector2(cab.global_position.x - hailer.global_position.x, cab.global_position.z - hailer.global_position.z).length(), cab.speed, hailer.state])
 	if hailer and fares.destination != null:
 		var hailed_at: Vector3 = hailer.global_position
 		var fare_due: int = fares.fare
@@ -4592,6 +4595,9 @@ func _run() -> void:
 			break
 	var hit_hailer: Node3D = fares.caller
 	if hit_hailer:
+		hit_hailer.struck(Vector3(0, 0, 1.0), player)
+		await frames(20)
+		check(fares.state == fares.State.HAILING and hit_hailer.state == "walk", "a touch from the taxi as it rolls up, and whoever waves goes on waving (state %d, %s)" % [fares.state, hit_hailer.state])
 		var hailed_from: Vector3 = hit_hailer.position
 		hit_hailer.struck(Vector3(0, 0, 14), player)
 		var hailer_woke: bool = hit_hailer.is_processing()
@@ -4973,9 +4979,7 @@ func _run() -> void:
 			break
 	var sink_hailer: Node3D = sink_fares.caller
 	if sink_hailer:
-		sink_cab.global_position = sink_hailer.global_position + Vector3(0, 0.8, 0)
-		sink_cab.speed = 0.0
-		await frames(30)
+		await _pull_up(sink_cab, sink_hailer)
 	var sink_riding: bool = sink_fares.state == sink_fares.State.RIDING
 	var sink_money := GameState.money
 	sink_cab.global_position = sink_drop - sink_side * 8.0
@@ -5669,9 +5673,15 @@ func _run() -> void:
 	var dg_city: Dictionary = _main.region["city"]
 	var dg_cell: float = float(dg_city.get("block_size", 40.0)) + float(dg_city.get("road_width", 12.0))
 	var dg_town := Rect2(0, 0, int(dg_city.get("blocks_x", 3)) * dg_cell, int(dg_city.get("blocks_z", 3)) * dg_cell)
+	# (The one furthest from a crossing: in the middle of one there is no kerb on the far side
+	# of the car, and its driver is off down whichever street is nearest without rounding it.)
+	var dg_from_crossing := func(dg_o: Node) -> float:
+		var dg_at: Vector3 = dg_o.global_position
+		return maxf(absf(dg_at.x - roundf(dg_at.x / dg_cell) * dg_cell), absf(dg_at.z - roundf(dg_at.z / dg_cell) * dg_cell))
 	var dg_plain := func() -> Node3D:
 		var dg_in_town := func(dg_o: Node) -> bool: return dg_town.has_point(Vector2(dg_o.global_position.x, dg_o.global_position.z))  # (not on its way out)
-		var dg_c: Node3D = _main.traffic.cars().filter(func(dg_o: Node) -> bool: return not dg_o.police and not dg_o.locked and not dg_o.def.get("rider_visible", false) and dg_in_town.call(dg_o))[0]
+		var dg_any: Array = _main.traffic.cars().filter(func(dg_o: Node) -> bool: return not dg_o.police and not dg_o.locked and not dg_o.def.get("rider_visible", false) and dg_in_town.call(dg_o))
+		var dg_c: Node3D = dg_any.reduce(func(dg_a: Node, dg_b: Node) -> Node: return dg_b if dg_from_crossing.call(dg_b) > dg_from_crossing.call(dg_a) else dg_a)
 		dg_c.driver["fighter"] = false
 		dg_c.driver["locks"] = false
 		return dg_c
@@ -6901,6 +6911,20 @@ func _traffic_stands_still(spot: Vector3) -> Array:
 	return held
 
 
+## Stops the taxi for whoever waves, where a driver stops: in the street, at the kerb. (Put
+## down on top of them it is on the pavement, and what stands there pushes it about: off
+## them, or back onto them, and then they are hurt or run and there is no fare.)
+func _pull_up(cab: Node3D, waving: Node3D) -> void:
+	var stop: Vector3 = _main.taxi_fares._curbside(waving.global_position)
+	var streets_ran: bool = _main.traffic.is_processing()
+	var held := _traffic_stands_still(stop)
+	cab.global_transform = Transform3D(Basis(Vector3.UP, PI * 0.5 if absf(stop.x - waving.global_position.x) < 0.01 else 0.0), stop + Vector3(0, 0.8, 0))
+	cab.speed = 0.0
+	await frames(30)
+	_traffic_drives_on(held)
+	_main.traffic.set_process(streets_ran)
+
+
 ## How many cars the streets hold: staying, on their way out, and on their way in.
 func _in_the_streets(traffic: Node) -> int:
 	return traffic.staying_cars() + traffic.leaving_cars()
@@ -6953,6 +6977,15 @@ func _face(player: Node3D, other: Node3D, gap: float) -> void:
 	player.global_position = other.global_position + away * gap + Vector3(0, 0.1, 0)
 	player.velocity = Vector3.ZERO
 	player.set_facing(atan2(away.x, away.z))
+
+
+## What a punch depends on, in a word, for the check that one landed.
+func _on_what(player: Node3D) -> String:
+	if player.vehicle:
+		return "in a vehicle"
+	if player.swimming:
+		return "swimming"
+	return "thrown" if player.thrown else "on your feet"
 
 
 ## Injected input reaches nodes on the next process frame (physics frames can run several
