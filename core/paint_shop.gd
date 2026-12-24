@@ -274,9 +274,9 @@ static func _splash(which: int) -> Array:
 	var rings: Array[PackedVector3Array] = []
 	for z: float in [0.0, 0.02]:
 		var ring := PackedVector3Array()
-		for k in 22:
-			var a := TAU * k / 22.0
-			var far := 0.24 + 0.09 * sin(a * 5.0 + which) + 0.06 * sin(a * 3.0 + which * 2.0)
+		for k in 40:
+			var a := TAU * k / 40.0
+			var far := 0.27 + 0.045 * sin(a * 3.0 + which * 1.7) + 0.035 * sin(a * 4.0 + which * 2.3) + 0.025 * sin(a * 9.0 + which * 3.1)
 			ring.append(Vector3(cos(a) * far, sin(a) * far, z))
 		rings.append(ring)
 	return Shapes.loft(rings)

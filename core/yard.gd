@@ -35,18 +35,20 @@ func _drive(gate: Vector2, gen: RefCounted) -> void:
 	var points := PackedVector3Array()
 	var before := PackedVector3Array()
 	var z := half.y - 0.3
-	var there := false
-	while not there and z < half.y + 20.0:
-		var middle := transform * Vector3(gate.x, 0.0, z)
-		there = gen.roads.road_height(middle.x, middle.z) != INF
+	var on_it := 0  # (rows that are on the road from side to side: a little way under its edge)
+	while on_it < 3 and z < half.y + 20.0:
+		var off := 0
 		var row := PackedVector3Array()
 		for k in ACROSS + 1:
 			var at := Vector3(gate.x + gate.y * (0.5 - float(k) / ACROSS), 0.0, z)
 			var on := transform * at
-			row.append(Vector3(at.x, gen.height(on.x, on.z) - position.y + RoadMesh.LIFT - 0.005, z))
+			if gen.roads.road_height(on.x, on.z) == INF:
+				off += 1
+			row.append(Vector3(at.x, gen.height(on.x, on.z) - position.y + RoadMesh.LIFT - 0.015, z))
 		for k in (ACROSS if not before.is_empty() else 0):
 			points.append_array([before[k], row[k + 1], before[k + 1], before[k], row[k], row[k + 1]])
 		before = row
+		on_it += 1 if off == 0 else 0
 		z += 1.0
 	var normals := PackedVector3Array()
 	normals.resize(points.size())
