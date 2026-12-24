@@ -371,7 +371,7 @@ func _lay_out() -> void:
 		var across := minf(_page.size.x - edge - head_x, 720.0)
 		var high := Style.font(true).get_multiline_string_size(_heads["head"].text, HORIZONTAL_ALIGNMENT_LEFT, across, head_type).y
 		_heads["head"].size = Vector2(across, high)
-		y += maxf(48.0, high)
+		y = maxf(y + 48.0, _heads["head"].position.y + high)
 	if _heads.has("under"):
 		_heads["under"].add_theme_font_size_override("font_size", 14 if small else 18)
 		_heads["under"].position = Vector2(area.position.x, y - (6.0 if small else 0.0))
