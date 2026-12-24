@@ -245,7 +245,7 @@ static func signals(plan: CityPlan, at: Vector2i) -> Dictionary:
 ## The streets a block paints: those on its north and west sides, and the ones to its south
 ## and east that no other block has on those sides.
 static func own_streets(plan: CityPlan, at: Vector2i) -> Array:
-	return plan.round(at).filter(func(one: Array) -> bool:
+	return plan.streets_round(at).filter(func(one: Array) -> bool:
 		var line: Vector2i = one[0]
 		if plan.kind(line) == CityPlan.CITY:
 			return plan.block_of(line) == at
