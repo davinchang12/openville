@@ -29,7 +29,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [leads, missions]
+        part: [leads, missions, touch, police]
     steps:
       - uses: actions/checkout@v4
       - run: |
@@ -61,7 +61,7 @@ jobs:
           mkdir look
           timeout 1100 xvfb-run -a -s "-screen 0 1280x1024x24" \
             ./godot --path . ${{ matrix.tier == 'low' && '$LOW' || '$HIGH' }} --audio-driver Dummy --fixed-fps 60 \
-            res://tests/look.tscn -- --quality=${{ matrix.tier }} --part=4 --only=lead --out="$PWD/look" 2>&1 | awk '{print strftime("%T"), $0; fflush()}' | head -c 5000000 > look/drawn.log || echo stopped
+            res://tests/look.tscn -- --quality=${{ matrix.tier }} --part=9 --only=lead --out="$PWD/look" 2>&1 | awk '{print strftime("%T"), $0; fflush()}' | head -c 5000000 > look/drawn.log || echo stopped
           tail -n 120 look/drawn.log
       - uses: actions/upload-artifact@v4
         if: always()

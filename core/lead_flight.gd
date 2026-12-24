@@ -70,7 +70,7 @@ func start(to: Vector3) -> void:
 	_glancing = false
 	_there = false
 	world.player.away = true
-	world.hud.visible = false
+	_show_what_is_said(false)
 	if "gently" in world.city:
 		world.city.gently = true
 
@@ -141,14 +141,21 @@ func _process(delta: float) -> void:
 	var ends := there.origin if _there else _to
 	var at := _from.origin.lerp(ends, along)
 	at.y = lerpf(lerpf(_from.origin.y, _height, up), ends.y, down)
-	var turned := _from.basis.get_rotation_quaternion().slerp(_heading.get_rotation_quaternion(), smoothstep(0.0, UP * 0.95, _time))
+	var turned := _turn(_from.basis, _heading, smoothstep(0.0, UP * 0.95, _time))
 	if _there:
-		turned = turned.slerp(there.basis.get_rotation_quaternion(), smoothstep(UP + _over * 0.75, whole, _time))
-	_look_from(Transform3D(Basis(turned), at), lerpf(_from_fov, _eye().fov, along))
+		turned = _turn(turned, there.basis, smoothstep(UP + _over * 0.75, whole, _time))
+	_look_from(Transform3D(turned, at), lerpf(_from_fov, _eye().fov, along))
 	if _time >= whole:
 		stop()
 		if landed.is_valid():
 			landed.call()
+
+
+## From looking one way to looking the other, with the horizon level all the way.
+static func _turn(from: Basis, to: Basis, share: float) -> Basis:
+	var a := from.get_euler()
+	var b := to.get_euler()
+	return Basis.from_euler(Vector3(lerpf(a.x, b.x, share), lerp_angle(a.y, b.y, share), 0.0))
 
 
 func _look_from(at: Transform3D, fov: float) -> void:
@@ -158,6 +165,12 @@ func _look_from(at: Transform3D, fov: float) -> void:
 
 func _is_ready() -> bool:
 	return not (world.city.has_method("wanting") and (world.city.wanting() or (world.has_node("Population") and world.get_node("Population").filling)))
+
+
+## The words and signs on the screen, and the bars of core/skills.gd, which are not among them.
+func _show_what_is_said(shown: bool) -> void:
+	world.hud.visible = shown
+	world.systems["skills"]._hud.visible = shown
 
 
 func _eye() -> Camera3D:
@@ -175,6 +188,6 @@ func stop() -> void:
 	if not _glancing:
 		world.player.away = false
 		world.player.visible = true if world.player.vehicle == null else world.player.visible
-		world.hud.visible = true
+		_show_what_is_said(true)
 		if "gently" in world.city:
 			world.city.gently = false

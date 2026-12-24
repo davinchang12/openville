@@ -22,6 +22,8 @@ func run(look: Node) -> void:
 	_leads = _main.systems["leads"]
 	_player = _main.player
 	_main.systems["missions"].restore({})
+	_main.wanted.clear()
+	_look._sky_now("clear", 0.0)
 	await _studio()
 	await _her_day()
 	_main.hud.visible = true
@@ -71,7 +73,7 @@ func _studio() -> void:
 
 ## At the gym, on the quay and on the beach, as you would come upon her.
 func _her_day() -> void:
-	for one: Array in [["lead_gym", 15.3], ["lead_quay", 8.0], ["lead_beach", 18.0], ["lead_records", 21.8]]:
+	for one: Array in [["lead_gym", 15.3, Vector3(1.6, 1.7, -3.4)], ["lead_quay", 8.0, Vector3(1.6, 1.7, -3.4)], ["lead_beach", 18.0, Vector3(1.6, 1.7, -3.4)], ["lead_records", 21.8, Vector3(3.2, 1.7, -1.4)]]:
 		if _look._only != "" and not String(one[0]).begins_with(_look._only):
 			continue
 		_main.day_night.set_time(one[1])
@@ -83,9 +85,8 @@ func _her_day() -> void:
 		_look._camera.global_position = at.origin + Vector3(0, 300, 0)
 		_look._camera.look_at(at.origin + Vector3(0, 400, 1))
 		_look._settle(at.origin)
-		await _look._till(func() -> bool: return _leads.body_of(DITA) != null, 5.0)
-		var side := at.basis * Vector3(1.6, 0, -3.4)
-		await _look._shot(one[0], at.origin + side + Vector3(0, 1.7, 0), at.origin + Vector3(0, 1.0, 0), 55)
+		await _look._till(func() -> bool: return _leads.body_of(DITA) != null and _leads.body_of(DITA).global_position.distance_to(at.origin) < 3.0, 8.0)
+		await _look._shot(one[0], at.origin + at.basis * (one[2] as Vector3), at.origin + Vector3(0, 1.0, 0), 55)
 
 
 ## From a street of his to the gym she is at.
@@ -94,6 +95,7 @@ func _over_the_city(on: String) -> void:
 	_main.day_night.set_time(15.3)
 	_player.global_position = Vector3(2.5, 0.1, 40)
 	_player.set_facing(0.0)
+	_main.wanted.clear()
 	_main.camera_rig.yaw = 0.0
 	_main.camera_rig.pitch = -0.28
 	_main.camera_rig.snap_to_target()

@@ -14,8 +14,8 @@
 	"car": {"vehicle": "base.pickup", "paint": "teal_dark"},
 	"day": [
 		{"from": 0, "at": [{"shop": "ROOMS TO LET"}, {"shop": "MOTEL"}], "inside": true, "does": {"en": "Asleep. The tug leaves at six.", "id": "Tidur. Kapal tundanya berangkat jam enam."}},
-		{"from": 5, "at": [{"shop": "ROOMS TO LET"}, {"shop": "MOTEL"}], "to": [{"shore": [3, -10]}, {"shop": "HARDWARE"}], "does": {"en": "Driving to the quay with the window down.", "id": "Nyetir ke dermaga, jendela dibuka."}},
-		{"from": 6, "at": [{"shore": [3, -10]}, {"shop": "HARDWARE", "offset": [1.0, 0, 0.8]}], "pose": "kneel", "does": {"en": "Splicing line on the quay.", "id": "Nyambung tali tambang di dermaga."}, "says": {"en": "Hold this. Not like that.", "id": "Pegangin ini. Bukan begitu."}},
+		{"from": 5, "at": [{"shop": "ROOMS TO LET"}, {"shop": "MOTEL"}], "to": [{"shore": [3, -10], "along": 0.12}, {"shop": "HARDWARE"}], "does": {"en": "Driving to the quay with the window down.", "id": "Nyetir ke dermaga, jendela dibuka."}},
+		{"from": 6, "at": [{"shore": [3, -10], "along": 0.12}, {"shop": "HARDWARE", "offset": [1.0, 0, 0.8]}], "pose": "kneel", "does": {"en": "Splicing line on the quay.", "id": "Nyambung tali tambang di dermaga."}, "says": {"en": "Hold this. Not like that.", "id": "Pegangin ini. Bukan begitu."}},
 		{"from": 13, "at": [{"shop": "NOODLE BAR", "offset": [-1.0, 0, 0.7], "turn": 20}], "pose": "phone", "does": {"en": "Noodles. Two bowls.", "id": "Makan mi. Dua mangkuk."}, "says": {"en": "Second bowl's not for you.", "id": "Mangkuk kedua bukan buat kamu."}},
 		{"from": 14, "at": [{"shop": "NOODLE BAR"}], "to": [{"shop": "IRON TIDE GYM"}, {"shop": "THRIFT STORE"}], "does": {"en": "Driving to the gym the long way.", "id": "Nyetir ke sasana, ambil jalan muter."}},
 		{"from": 15, "at": [{"shop": "IRON TIDE GYM", "offset": [1.2, 0, 1.0], "turn": 150}, {"shop": "THRIFT STORE", "offset": [1.0, 0, 0.9], "turn": 150}], "pose": "box", "does": {"en": "Shadow boxing outside the gym.", "id": "Latihan tinju bayangan di depan sasana."}, "says": {"en": "Hands up. Higher. You're dead.", "id": "Tangan naik. Lebih tinggi. Kamu kalah."}},
