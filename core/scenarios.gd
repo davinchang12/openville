@@ -192,7 +192,8 @@ func _ask(person: Node3D) -> void:
 		return
 	var id := person.get_instance_id()
 	if not _again.has(id):
-		_again[id] = _now if _starting and rng.randf() < SHARE else _now + rng.randf_range(5.0, 40.0)
+		# (Whoever only passes through was asked as they came out: core/population.gd.)
+		_again[id] = _now if _starting and not person.passing and rng.randf() < SHARE else _now + rng.randf_range(5.0, 40.0)
 	if _again[id] > _now or (_busy >= int(_people * SHARE) and not _starting):
 		return
 	if not settle(person):
@@ -207,11 +208,11 @@ static func idle(person: Node3D) -> bool:
 
 
 ## Something for this person to do near where they are, if there is anything. Where nobody
-## can see them they may be at it already on any side of the block; or, if they are only now
-## put there (`at_once`), in the street that they were put in.
+## can see them they are at it already, on any side of the block; if they are only now put
+## there (`at_once`) too, but in the street that they were put in.
 func settle(person: Node3D, at_once := false) -> bool:
 	_look_at_the_clock()
-	var anywhere := _starting or not person.visible
+	var anywhere := not at_once and (_starting or not person.visible)
 	at_once = at_once or anywhere
 	var side: int = wrapi(person._index - 1, 0, 4) if person.direction == 1 else person._index
 	var by_place := {}
@@ -239,7 +240,7 @@ func settle(person: Node3D, at_once := false) -> bool:
 		var pick := rng.rand_weighted(weights)
 		var what: Dictionary = could[pick]["what"]
 		var where: Array = could[pick]["where"]
-		if begin(what, where[rng.randi() % where.size()], person, at_once):
+		if begin(what, where[rng.randi() % where.size()], person, at_once, anywhere):
 			return true
 		could.remove_at(pick)
 		weights.remove_at(pick)
@@ -247,12 +248,12 @@ func settle(person: Node3D, at_once := false) -> bool:
 
 
 ## Has them do `what` at `spot`, with whoever else it takes. False: not enough people.
-func begin(what: Dictionary, spot: Dictionary, person: Node3D, at_once: bool) -> bool:
+func begin(what: Dictionary, spot: Dictionary, person: Node3D, at_once: bool, anywhere := false) -> bool:
 	var least := int(what.get("people", [1, 1])[0])
 	var most := int(what.get("people", [1, 1])[1])
 	var who: Array = [person]
 	if most > 1:
-		who.append_array(_others(person, rng.randi_range(least, most) - 1, at_once))
+		who.append_array(_others(person, rng.randi_range(least, most) - 1, at_once, anywhere))
 		if who.size() < least:
 			return false
 	var seconds := rng.randf_range(float(what["seconds"][0]), float(what["seconds"][1]))
@@ -261,15 +262,16 @@ func begin(what: Dictionary, spot: Dictionary, person: Node3D, at_once: bool) ->
 	return true
 
 
-## Who else could join: near them, or, unseen, from anywhere nobody is looking.
-func _others(person: Node3D, count: int, unseen: bool) -> Array:
+## Who else could join: near them, at once from anywhere on the block, or, unseen, from
+## anywhere nobody is looking.
+func _others(person: Node3D, count: int, at_once: bool, anywhere: bool) -> Array:
 	var found := []
 	for other: Node3D in world.npc_root.get_children():
 		if found.size() >= count:
 			break
 		if other == person or not idle(other):
 			continue
-		if (unseen and (_starting or not other.visible)) or (not unseen and other.visible and other.block == person.block and _flat(other.position, person.position) < REACH):
+		if (_starting or not other.visible) if anywhere else (other.visible and other.block == person.block and (at_once or _flat(other.position, person.position) < REACH)):
 			found.append(other)
 	return found
 
