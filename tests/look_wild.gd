@@ -171,9 +171,11 @@ func _country() -> void:
 	var by: Vector3 = whose.global_position
 	await _look._shot("wild_dog_lead", by + Vector3(-2.6, 1.1, -2.4), by + Vector3(-0.2, 0.7, 0), 50)
 	whose.queue_free()
-	# And the pigeons of the same pavement.
+	# And the pigeons of the same pavement, with nobody about whose feet they keep out of.
+	for someone: Node3D in Nearby.around(&"npc", pavement, 14.0):
+		someone.queue_free()
 	_wild.bring("base.pigeon", pavement + Vector3(0, 0, -1.5), 7)
-	await _look._wait(90)
+	await _look._wait(40)
 	await _look._shot("wild_pigeons", pavement + Vector3(0.2, 0.9, 1.6), pavement + Vector3(0, 0.1, -1.8), 55)
 	_clear()
 	player.visible = true
