@@ -174,8 +174,7 @@ static func _of_a_city() -> Array[Material]:
 
 ## What nothing in the world looks like until something happens: a skid, spilt fuel, a car
 ## that smokes, burns and burns out, a helicopter and its beam, a parachute, an animal
-## and its tracks,
-## all there is under water.
+## and its tracks, all there is under water.
 static func _later(world: Node) -> Array[Material]:
 	var tree := world.get_tree()
 	var trail := FuelTrail.of(tree)
