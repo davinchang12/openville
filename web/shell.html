@@ -103,10 +103,13 @@ $GODOT_HEAD_INCLUDE
 		$('why').textContent = why;
 	}
 
-	// What the game asks of the page (core/screen.gd, core/quality.gd).
+	// What the game asks of the page and tells it (core/screen.gd, core/quality.gd). `menu` is
+	// the page of the game's own menus that is open, '' in play, and where its first line is
+	// (core/menu.gd): the title comes up by itself, and tests/web_look.py taps its way in.
 	window.openville = {
 		started: 0,
 		step: '',
+		menu: { page: null, x: 0, y: 0 },
 		ready() {
 			this.started = performance.now();
 			curtain.classList.add('up');

@@ -250,6 +250,12 @@ func _go_under() -> void:
 		velocity = Vector3.ZERO
 
 
+## Loaded from a save: in the air it was flying.
+func carry_on() -> void:
+	if _air_under() > 1.0:
+		spin = 1.0
+
+
 ## Back to new, on its skids with its rotor still.
 func repair() -> void:
 	super()

@@ -63,6 +63,7 @@ func setup(p_sun: DirectionalLight3D, p_sky: Node3D, p_env: Environment) -> void
 
 func _ambience(path: String) -> AudioStreamPlayer:
 	var player := AudioStreamPlayer.new()
+	player.bus = &"Effects"
 	player.stream = Audio.stream(path, true)
 	player.volume_db = -80.0
 	player.autoplay = true

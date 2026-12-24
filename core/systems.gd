@@ -11,11 +11,16 @@ extends RefCounted
 ##                                       does it the first time)
 ##   func busted(car: Node3D) -> String  optional: what an arrest costs you here, and what to
 ##                                       say of it ("": nothing); car: what you drove, or null
+##   func may_save() -> bool             optional: false while a save made now would be no use
+##                                       (halfway up a wall, in the middle of a mission)
 ##
 ## A system that moves the player adds itself to `player.movers`, one that has a button on a
 ## touch screen adds it to `touch.buttons`.
 
 const ALL := {
+	"saving": "res://core/saving.gd",
+	"pad_look": "res://core/pad_look.gd",
+	"menu": "res://core/menu.gd",
 	"response": "res://core/response.gd",
 	"zones": "res://core/zones.gd",
 	"helipads": "res://core/helipads.gd",

@@ -3,6 +3,7 @@ extends Node3D
 ## a few styles, and is never inside a wall: whatever lies between it and what it looks at
 ## brings it closer.
 
+const Settings := preload("res://core/settings.gd")
 const MOUSE_SENSITIVITY := 0.0035
 ## Where each style looks from: how far back, how far up and to the right of the target's
 ## feet the point is that it turns about (m), how wide it sees (degrees), and how closely it
@@ -68,8 +69,10 @@ func snap_to_target() -> void:
 		global_position = target.global_position + Vector3.UP * 1.5
 
 
-## Turns the camera (radians), e.g. from a touch drag.
+## Turns the camera (radians, at the player's own speed): the mouse, a finger or a pad's
+## stick.
 func look(delta: Vector2) -> void:
+	delta = Settings.look(delta)
 	yaw -= delta.x
 	pitch = clampf(pitch - delta.y, -1.2, 0.35)
 	_mouse_idle = 0.0
@@ -77,13 +80,9 @@ func look(delta: Vector2) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		yaw -= event.screen_relative.x * MOUSE_SENSITIVITY
-		pitch = clampf(pitch - event.screen_relative.y * MOUSE_SENSITIVITY, -1.2, 0.35)
-		_mouse_idle = 0.0
+		look(event.screen_relative * MOUSE_SENSITIVITY)
 	elif event is InputEventMouseButton and event.pressed:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	elif event.is_action_pressed("release_mouse"):
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
 ## A jolt (a crash): 0..1, fades out in about half a second.

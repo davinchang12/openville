@@ -27,7 +27,7 @@ func setup(p_world: Node) -> void:
 	var never := func() -> bool: return false
 	for button: Array in [["rise", "faster", Vector2(-64, -68), 88.0], ["sink", "slower", Vector2(-158, -54), 68.0]]:
 		world.touch.buttons.append({"action": button[0], "icon": button[1], "at": button[2], "size": button[3], "when": never,
-				"wheel": {"action": button[0], "icon": button[1], "at": button[2], "size": button[3], "hold": true, "when": _flying}})
+				"wheel": {"action": button[0], "icon": button[1], "at": button[2], "size": button[3], "hold": true, "rank": 0, "when": _flying}})
 
 
 func _flying() -> bool:

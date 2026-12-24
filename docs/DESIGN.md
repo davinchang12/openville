@@ -22,6 +22,7 @@ Instead of hand-writing each activity, items carry **tags** (properties) and the
 ### 4. Your world, saved locally (local-first)
 - The world runs entirely on the device: offline, no account, no server costs.
 - The city is regenerated deterministically from region data, so saves store only the **delta**: removed spawns, items the player added, vehicle positions, player state. Typical size: well under 1 KB.
+- There are eight slots, and one the game keeps by itself when nothing is going on that a save would spoil. What is in a region is saved under a stable key, never its place in a list. A save has a version; an older one is brought up to date a version at a time, and one that is damaged is said to be, never played (`core/save_file.gd`).
 - Each player's world diverges based on what they do.
 - Later: export/import worlds as files, visit a friend's world. Real-time multiplayer is intentionally last.
 
@@ -62,7 +63,15 @@ core/
   materials.gd     autoload: quality tier, shared materials per kind (color by vertex) or per (color, kind)
   sky.gd           the sky you see, and apart from it the light it gives (made anew only when it changes)
   content.gd       autoload: loads palette, items, vehicles, regions, UI strings; builds models
-  game_state.gd    autoload: money, energy, carried item, subtitles, save file I/O
+  game_state.gd    autoload: money, energy, carried item, subtitles, which file the game is saved to
+  save_file.gd     a save as a file: written whole or not at all, read only as far as it has the shape it should, older versions brought up to date
+  saving.gd        the slots, what is on their cards, and the game keeping itself when it is safe to
+  settings.gd      what the player chose for themselves, as one table: language, picture, loudness of each audio bus, look speed, keys
+  input_setup.gd   every action and what it is on, for keyboard, mouse and pad; moving them, and which are in each other's way
+  pad_look.gd      looking about with a pad's right stick
+  menu.gd          the title over the living city, the pause, saved games and settings: pages of lines
+  menu_row.gd      one line of a menu, drawn whole; menu_card.gd is the card of a save
+  wordmark.gd      the game's name, drawn as strokes
   nearby.gd        autoload: who in a scene group is near a point or along a line
   ways.gd          where one kind of mover can go, as points and links; the one on foot is built from the streets, roads, bridges and pier
   main.gd          boots a region, environment, spawns everything, builds/applies save deltas

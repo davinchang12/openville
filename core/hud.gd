@@ -5,8 +5,7 @@ extends CanvasLayer
 ## - an energy bar appears only while it is changing or running low;
 ## - subtitles for people talking (street vendors...);
 ## - small system notices (game saved...);
-## - a minimap in the bottom-left corner, with how far it still is to where you are going;
-## - a controls card, hidden until H is pressed.
+## - a minimap in the bottom-left corner, with how far it still is to where you are going.
 ## On a touch screen the minimap is in the top-left corner, and what lies at the foot or the
 ## right keeps clear of the thumbs' controls.
 ## There are no "press E to ..." prompts: usable things glow softly in the world instead.
@@ -53,7 +52,6 @@ var _way_text: Label
 var _minimap: Control
 var _phone: Control
 var _touch: Control
-var _help: PanelContainer
 var _root: Control
 
 var _corner_time := 0.0
@@ -131,17 +129,6 @@ func _ready() -> void:
 	_way.visible = false
 	_way_text = Style.label("", 14, Style.MARK, true)
 	_way.add_child(_way_text)
-
-	# Controls card (H).
-	_help = PanelContainer.new()
-	_help.add_theme_stylebox_override("panel", Style.panel(Color(Style.INK, 0.9), 22, 22))
-	_help.set_anchors_preset(Control.PRESET_CENTER)
-	_help.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_help.grow_vertical = Control.GROW_DIRECTION_BOTH
-	_help.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_help.add_child(Style.label(Content.t("help"), 16))
-	_help.visible = false
-	root.add_child(_help)
 
 	_speed = _text(32, Style.TEXT, true)
 	_speed.visible = false
@@ -233,8 +220,8 @@ func _place() -> void:
 	_subtitle.visible = not (small and phone_out)  # (there the phone leaves no line's width free)
 	# (Beside the phone while it is out.)
 	var right := margin if not phone_out or touched else screen.x - _phone.position.x + 20.0
-	_corner.offset_right = -right
-	_corner.offset_left = -right
+	_corner.offset_right = -right - (56.0 if touched else 0.0)  # (beside the thumb's button that pauses)
+	_corner.offset_left = _corner.offset_right
 	_corner.offset_top = 12.0 if small else 20.0
 	# (Beside the thumb's button for the phone, not on it.)
 	_stars.offset_right = -right - (64.0 if touched else 2.0)
@@ -288,9 +275,7 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("toggle_help"):
-		_help.visible = not _help.visible
-	elif event.is_action_pressed("show_status"):
+	if event.is_action_pressed("show_status"):
 		flash_status()
 		_fuel_time = 3.0
 

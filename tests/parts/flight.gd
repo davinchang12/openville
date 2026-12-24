@@ -34,6 +34,7 @@ func run(p_t: Node) -> void:
 	await _turns()
 	await _lands()
 	await _saved()
+	await _saved_in_the_air()
 	await _hits_a_wall()
 	await _in_the_sea()
 	_let_go()
@@ -152,6 +153,25 @@ func _saved() -> void:
 		if one.key == "helipad:0" and not one.is_queued_for_deletion():
 			craft = one
 	t.check(craft != null and craft.global_position.distance_to(at) < 0.5, "a save keeps it where you left it (%s)" % ["gone" if craft == null else "%.2f m off" % craft.global_position.distance_to(at)])
+
+
+func _saved_in_the_air() -> void:
+	player.enter_vehicle(craft)
+	craft.spin = 1.0
+	craft.global_position.y += 30.0
+	craft.velocity = Vector3.ZERO
+	await t.frames(5)
+	main.save_game()
+	main.load_game()
+	for one in t.get_tree().get_nodes_in_group("vehicle"):
+		if one.key == "helipad:0" and not one.is_queued_for_deletion():
+			craft = one
+	var from: float = craft.global_position.y
+	await t.frames(120)
+	t.check(player.vehicle == craft and absf(craft.global_position.y - from) < 3.0 and not craft.wrecked, "saved in the air, it is flying when you come back (%.1f m lower)" % (from - craft.global_position.y))
+	player.exit_vehicle()
+	player.get_up()
+	GameState.health = GameState.MAX_HEALTH
 
 
 ## Straight at the front of a building.
