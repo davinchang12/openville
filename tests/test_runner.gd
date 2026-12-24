@@ -3609,6 +3609,8 @@ func _run() -> void:
 	for one in onlookers:
 		if is_instance_valid(one):
 			one.add_to_group("police")
+			if one.get("water"):
+				one.queue_free()  # (or you come down on its deck below, not in the water)
 	for one in held:
 		if is_instance_valid(one):
 			one.set_process(true)
