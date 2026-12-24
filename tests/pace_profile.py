@@ -8,7 +8,7 @@ import re
 import sys
 
 TOTALS = re.compile(r"total: ([\d.e-]+)/.*self: ([\d.e-]+)/.*tcalls: (\d+)")
-SHOWN = 400
+SHOWN = 45
 
 
 def main() -> int:
