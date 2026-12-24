@@ -679,7 +679,7 @@ func _name_board(words: Array, x: float, room: float) -> void:
 		# Letters on their own along the edge of the canopy, neon where there is some.
 		var neon := _neon()
 		# (By day it is paint that has to show on the wall behind it.)
-		var color := neon.darkened(0.3) if neon.a > 0.0 else (Color("33475c") if wall.get_luminance() > 0.4 else WHITE)
+		var color := Color("2b3a4e") if wall.get_luminance() > 0.35 else WHITE
 		var place := ground.at(x, 3.52, -FRONT_SKIN - 0.95)
 		kit.put(words, place * Transform3D(Basis.from_scale(Vector3(scale, scale, 1) * 1.12), Vector3.ZERO), color, "light", MAIN, neon if neon.a > 0.0 else Color("ffe9c4"))
 		ground.box(x - wide * scale * 0.56, x + wide * scale * 0.56, 3.25, 3.29, -FRONT_SKIN - 0.98, -FRONT_SKIN - 0.93, IRON, "plastic", FINE)
