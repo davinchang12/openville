@@ -81,11 +81,18 @@ func _init(p_cfg: Dictionary, avoid: Array[Vector3] = []) -> void:
 	for key: String in places:
 		var at := key.split(",")
 		_placed[Vector2i(int(at[0]), int(at[1]))] = places[key]
-	for at in plan.blocks:
-		_lay(at)
-	# (Of two shops with one name, the first is the one nearest where the game starts.)
 	var start := _avoid[-1] if not _avoid.is_empty() else Vector3.ZERO
-	shops.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["pos"].distance_squared_to(start) < b["pos"].distance_squared_to(start))
+	var by_block: Array[Array] = []  # [how far the block is, its shops as they stand in their rows]
+	for at in plan.blocks:
+		shops = []
+		_lay(at)
+		by_block.append([plan.middle(at).distance_squared_to(Vector2(start.x, start.z)), shops])
+	# (The nearest block first: of two shops with one name, the first is the one near where
+	# the game starts. Next door in the list is still next door in the street.)
+	by_block.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	shops = []
+	for one in by_block:
+		shops.append_array(one[1])
 
 
 ## Is a place inside a building (or in the garden of a villa, among containers: anywhere that

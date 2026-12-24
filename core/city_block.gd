@@ -108,10 +108,7 @@ static func _lot(kit: StreetKit, lot: Dictionary) -> void:
 				"house":
 					kit.other_home(lot["w"], lot["floors"], lot["name"], lot["number"])
 				_:
-					if kind == "hall" and kit.has_method("hall"):
-						kit.call("hall", lot["w"], lot["floors"], lot["name"], corner)
-					else:
-						kit.ruko(lot["w"], lot["floors"], lot["name"], corner < 0, corner > 0, lot.get("walk_in", false))
+					kit.ruko(lot["w"], lot["floors"], lot["name"], corner < 0, corner > 0, lot.get("walk_in", false), "", "hall" if kind == "hall" else "shutter")
 		"tower":
 			kit.rng.seed = int(lot["own"])
 			kit.push(Transform3D(Basis(), Vector3(0, 0, float(lot["d"]) * 0.5)))
