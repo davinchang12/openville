@@ -46,11 +46,16 @@ const MOVED := 12.0
 const TRIES := 6
 ## And while a street is being filled, when each has to find its place at once.
 const TRIES_AT_FIRST := 40
+## So many a picture while a menu has the screen or it is dark: nobody sees them come.
+const UNSEEN := 3
 
 var world: Node
 ## The people and officers that are out because of this.
 var people: Array[Node3D] = []
 var officers: Array[Node3D] = []
+
+## The street is not full yet, and nobody is looking.
+var filling := false
 
 var _plan: CityPlan
 var _cfg: Dictionary = {}
@@ -116,6 +121,8 @@ func _town_people() -> Dictionary:
 
 
 func _process(delta: float) -> void:
+	if filling:
+		filling = _more(_at, UNSEEN, UNSEEN) and world.city.unhurried
 	_look_in -= delta
 	if _look_in > 0.0:
 		return
@@ -132,18 +139,30 @@ func _process(delta: float) -> void:
 	_cars(at, false)
 
 
-## All of them at once, wherever there is room: nobody has seen this street before.
+## All of them at once, wherever there is room: nobody has seen this street before. (Or, while
+## nobody sees it, a few a picture.)
 func _fill(at: Vector3) -> void:
 	_at = at
 	_going = Vector3.ZERO
 	_looked_at = Vector3.INF
 	_near(at)
-	for n in 60:
+	filling = _plan.streamed and world.city.unhurried
+	if not filling:
+		_more(at, 60, 40)
+
+
+## So many more people and cars at most. False: there were enough.
+func _more(at: Vector3, someone: int, cars: int) -> bool:
+	var came := false
+	for n in someone:
 		if not _people(at, true):
 			break
-	for n in 40:
+		came = true
+	for n in cars:
 		if not _cars(at, true):
 			break
+		came = true
+	return came
 
 
 func _near(at: Vector3) -> void:
@@ -210,6 +229,7 @@ func _out_on_a_block(role: StringName, at: Vector3, first: bool) -> bool:
 		return false
 	var hour: float = world.day_night.time_of_day
 	var busiest := 1.0
+	var in_view := first and _dice.randf() > HIDDEN
 	for attempt in TRIES_AT_FIRST if first else TRIES:
 		var block: Vector2i = _blocks[_dice.randi() % _blocks.size()]
 		if _going.length() < DRIVING * 0.5:
@@ -227,9 +247,10 @@ func _out_on_a_block(role: StringName, at: Vector3, first: bool) -> bool:
 		var corner := _dice.randi() % 4
 		var way := 1 if _dice.randf() < 0.5 else -1
 		var pos := ring[corner].lerp(ring[posmod(corner + way, 4)], _dice.randf())
-		if not first and attempt % 2 == 0:
-			# (Down the street you look along, too far off yet to be made out.)
-			var there := _down_the_street(at)
+		if attempt % 2 == 0 and (in_view or not first):
+			# (Down the street you look along, too far off yet to be made out; at first
+			# anywhere up and down the one you are in.)
+			var there := _up_or_down(at) if first else _down_the_street(at)
 			block = _plan.nearest_block(Vector2(there.x, there.z))
 			ring = _plan.ring(block, lane)
 			corner = _nearest_side(ring, there)
@@ -239,10 +260,10 @@ func _out_on_a_block(role: StringName, at: Vector3, first: bool) -> bool:
 				way = -1
 			pos = Geometry3D.get_closest_point_to_segment(there, ring[corner], ring[posmod(corner + way, 4)])
 			var off := _flat(pos, at)
-			if off > PEOPLE["far"] or off < PEOPLE["near"] or not _unseen(pos, PEOPLE) or not _in_sight(pos, at):
+			if off > PEOPLE["far"] or off < (AT_FIRST if first else PEOPLE["near"]) or not (first or _unseen(pos, PEOPLE)) or not _in_sight(pos, at):
 				continue
 			district = _district(_plan.district(block))
-		elif not _may_come_out(pos, at, PEOPLE, first) or (first and _dice.randf() > HIDDEN and not _in_sight(pos, at)):
+		elif not _may_come_out(pos, at, PEOPLE, first) or in_view and not _in_sight(pos, at):
 			continue
 		var look := _look_of(role, district, lane)
 		var one: Node3D = PersonScript.new()
@@ -253,7 +274,7 @@ func _out_on_a_block(role: StringName, at: Vector3, first: bool) -> bool:
 		(officers if role == &"officer" else people).append(one)
 		var scenarios: Node = world.systems.get("scenarios")
 		if role == &"pedestrian" and scenarios and _dice.randf() < scenarios.SHARE:
-			scenarios.settle(one, first)  # (something to be doing: sitting, sweeping, talking)
+			scenarios.settle(one, first, in_view)  # (something to be doing: sitting, sweeping, talking)
 		return true
 	return false
 
@@ -348,6 +369,14 @@ func _down_the_street(at: Vector3) -> Vector3:
 	var ahead := -camera.global_basis.z if camera else Vector3.FORWARD
 	ahead.y = 0.0
 	return at + ahead.normalized().rotated(Vector3.UP, _dice.randf_range(-0.12, 0.12)) * _dice.randf_range(PEOPLE["seen"], PEOPLE["far"])
+
+
+## Somewhere along the street you are in, either way.
+func _up_or_down(at: Vector3) -> Vector3:
+	var ring := _plan.ring(_plan.nearest_block(Vector2(at.x, at.z)), 0.0)
+	var side := _nearest_side(ring, at)
+	var way := (ring[(side + 1) % 4] - ring[side]).normalized() * (1.0 if _dice.randf() < 0.5 else -1.0)
+	return at + way * _dice.randf_range(AT_FIRST, _to(PEOPLE, "far"))
 
 
 ## Which side of a block (from this corner of its ring to the next) a place is nearest to.

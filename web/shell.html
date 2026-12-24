@@ -109,9 +109,15 @@ $GODOT_HEAD_INCLUDE
 	window.openville = {
 		started: 0,
 		step: '',
-		// Pictures a second at most: ever, and for now (core/screen.gd).
+		// Pictures a second at most, and how far apart they are for now (ms; core/screen.gd).
 		fastest: touch ? 30 : 60,
-		rate: touch ? 30 : 60,
+		apart: touch ? 1000 / 30 : 1000 / 60,
+		// How many a second the screen shows, by its last turns. Where the page was too busy
+		// for one, two or more look like one long one: those say nothing.
+		refresh() {
+			const clean = turns.filter((gap) => gap < 17.5).sort((a, b) => a - b);
+			return clean.length < 10 ? 60 : 1000 / clean[clean.length >> 1];
+		},
 		menu: { page: null, x: 0, y: 0 },
 		ready() {
 			this.started = performance.now();
@@ -126,20 +132,109 @@ $GODOT_HEAD_INCLUDE
 	};
 
 	// --- The pace. The engine makes a picture whenever the screen can show one; here it is let
-	// at every one, or every second, third... of them, whichever comes nearest to the rate, so
+	// at every one, or every second, third... of them, as the game asks (core/screen.gd), so
 	// that they are evenly apart. (Left to hold a rate by itself, the engine keeps the page
 	// busy until the next one is due: no sound and no touches meanwhile.) Whoever else asks
 	// for a turn gets the same ones: `at` is one and the same for all who are called in it.
 	const ask = window.requestAnimationFrame.bind(window);
-	let last = 0;
+	const turns = [];  // how far apart the screen's own were (ms)
+	let last = 0, before = 0;
+	function count(at) {
+		if (at > before) {
+			turns.push(at - before);
+			before = at;
+		}
+		if (turns.length > 240) {
+			turns.shift();
+		}
+	}
+	ask(function idle(at) {
+		count(at);
+		if (!window.openville.started) {
+			ask(idle);
+		}
+	});
 	window.requestAnimationFrame = (draw) => ask(function turn(at) {
-		if (at !== last && at - last < 1000 / window.openville.rate - 4) {
+		count(at);
+		if (at !== last && at - last < window.openville.apart - 4) {
 			ask(turn);
 			return;
 		}
 		last = at;
 		draw(at);
 	});
+
+	// --- What the engine asks of the browser in every picture that makes it wait.
+	// Whether drawing is cut to a part of the canvas (once a picture, to put it back after):
+	// asked in this way, the page waits until the graphics card's side has caught up with
+	// everything drawn so far. The page itself knows, and says so if asked in another.
+	if (window.WebGL2RenderingContext) {
+		const card = WebGL2RenderingContext.prototype, get = card.getParameter;
+		card.getParameter = function (what) {
+			return what === card.SCISSOR_TEST ? this.isEnabled(what) : get.call(this, what);
+		};
+	}
+	// And how far each sound has got: the engine has every one that plays report it for every
+	// 128 samples of it, some 375 times a second, to the thread the game runs on. For every
+	// 4096 is often enough.
+	const POSITION = `registerProcessor('godot-position-reporting-processor', class extends AudioWorkletProcessor {
+		static get parameterDescriptors() {
+			return [{ name: 'reset', defaultValue: 0, minValue: 0, maxValue: 1, automationRate: 'k-rate' }];
+		}
+		constructor(...args) {
+			super(...args);
+			this.position = 0;
+			this.told = 0;
+		}
+		process(inputs, _outputs, parameters) {
+			if (parameters.reset[0] > 0) {
+				this.position = this.told = 0;
+			}
+			if (inputs.length > 0 && inputs[0].length > 0) {
+				this.position += inputs[0][0].length;
+				if (this.told === 0 || this.position - this.told >= 4096) {
+					this.told = this.position;
+					this.port.postMessage({ type: 'position', data: this.position });
+				}
+			}
+			return true;
+		}
+	});`;
+	if (window.AudioWorklet) {
+		const add = AudioWorklet.prototype.addModule;
+		AudioWorklet.prototype.addModule = function (path, ...more) {
+			const ours = String(path).endsWith('.audio.position.worklet.js');
+			return add.call(this, ours ? URL.createObjectURL(new Blob([POSITION], { type: 'text/javascript' })) : path, ...more);
+		};
+	}
+
+	// And each time a sound begins, or one that goes on and on (an engine, a siren, the birds)
+	// comes round again, the engine copies the whole of it, twice: megabytes for the birds. It
+	// looks into a sound for nothing else, and any number may play from the same one: so what
+	// it is given for the copy is the sound itself.
+	if (window.BaseAudioContext && window.AudioBuffer) {
+		const context = BaseAudioContext.prototype, create = context.createBuffer;
+		const read = AudioBuffer.prototype.getChannelData;
+		const made = new WeakSet(), NOTHING = new Float32Array(0);
+		let wanted = null;
+		AudioBuffer.prototype.getChannelData = function (channel) {
+			if (!made.has(this)) {
+				return read.call(this, channel);
+			}
+			wanted = this;
+			return NOTHING;
+		};
+		context.createBuffer = function (channels, length, rate) {
+			const same = wanted;
+			wanted = null;
+			if (same) {
+				return same;
+			}
+			const buffer = create.call(this, channels, length, rate);
+			made.add(buffer);
+			return buffer;
+		};
+	}
 
 	// --- Touches are the game's: no scrolling, no zooming, no menus.
 	for (const kind of ['gesturestart', 'gesturechange', 'dblclick', 'contextmenu', 'selectstart']) {

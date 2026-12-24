@@ -12,6 +12,7 @@ extends RefCounted
 ## the dark behind it.
 
 const CarPaint := preload("res://core/car_paint.gd")
+const Recipe := preload("res://core/recipe.gd")
 
 ## How deep one blow goes at most (m), what of the speed it takes to get there, and how
 ## many blows are worth keeping: after that the car is as crumpled as it gets.
@@ -38,6 +39,7 @@ var _finishes := PackedVector2Array()
 var _index := PackedInt32Array()
 var _piece_of := PackedByteArray()  # for each triangle: 0, or which of _names, from 1
 var _names: Array = []
+var _to_show := false
 
 
 ## skin: the instance that draws the bodywork from close by. pieces: from the recipe.
@@ -60,7 +62,7 @@ func hit(at: Vector3, way: Vector3, speed: float) -> void:
 	dents.append([at, push])
 	_own_copy()
 	_bend(at, push)
-	_show()
+	_show_soon()
 
 
 ## Takes a panel off. Returns it as a mesh, both its sides, or null where there is none.
@@ -91,7 +93,7 @@ func take_off(piece: Array) -> ArrayMesh:
 		for k in 3:
 			var i: int = corners[k]
 			_index[t * 3 + k] = _add(_points[i] - _normals[i] * BEHIND, _normals[i], dark, behind)
-	_show()
+	_show_soon()
 	if points.is_empty():
 		return null
 	var arrays := []
@@ -139,18 +141,18 @@ func from_list(blows: Array, gone: Array) -> void:
 		_bend(at, push)
 	for piece: Array in gone:
 		take_off([String(piece[0]), int(piece[1])])
-	_show()
+	_show_soon()
 
 
 func _own_copy() -> void:
 	if not _points.is_empty():
 		return
-	var arrays := _whole.surface_get_arrays(0)
-	_points = arrays[Mesh.ARRAY_VERTEX]
-	_normals = arrays[Mesh.ARRAY_NORMAL]
-	_tints = arrays[Mesh.ARRAY_COLOR]
-	_finishes = arrays[Mesh.ARRAY_TEX_UV]
-	_index = arrays[Mesh.ARRAY_INDEX]
+	var arrays := Recipe.points_of(_whole)
+	_points = arrays[Mesh.ARRAY_VERTEX].duplicate()
+	_normals = arrays[Mesh.ARRAY_NORMAL].duplicate()
+	_tints = arrays[Mesh.ARRAY_COLOR].duplicate()
+	_finishes = arrays[Mesh.ARRAY_TEX_UV].duplicate()
+	_index = arrays[Mesh.ARRAY_INDEX].duplicate()
 	_piece_of = PackedByteArray()
 	_piece_of.resize(_index.size() / 3)
 	for k in _names.size():
@@ -158,7 +160,17 @@ func _own_copy() -> void:
 			_piece_of[t] = k + 1
 
 
+## Once a picture, however many blows and panels there were in it.
+func _show_soon() -> void:
+	if not _to_show:
+		_to_show = true
+		_show.call_deferred()
+
+
 func _show() -> void:
+	_to_show = false
+	if _points.is_empty() or not is_instance_valid(_skin):
+		return  # (mended since, or gone)
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = _points
@@ -185,8 +197,9 @@ func _bend(at: Vector3, push: Vector3) -> void:
 	var deep := push.length()
 	var radius := 0.4 + deep * 2.6
 	var near := PackedInt32Array()  # the triangles a cut or a push may reach
+	var reach := (radius + 1.2) * (radius + 1.2)
 	for t in _piece_of.size():
-		if _points[_index[t * 3]].distance_squared_to(at) < (radius + 1.2) * (radius + 1.2):
+		if _points[_index[t * 3]].distance_squared_to(at) < reach:
 			near.append(t)
 	near = _finer(near, at, radius)
 	var bare := Color(0.42, 0.42, 0.43)
@@ -221,6 +234,12 @@ func _finer(near: PackedInt32Array, at: Vector3, radius: float) -> PackedInt32Ar
 		var before := near.size()
 		for n in before:
 			var t := near[n]
+			# (Most have nothing to cut: that is seen first, with as little as it takes.)
+			var a0 := _points[_index[t * 3]]
+			var a1 := _points[_index[t * 3 + 1]]
+			var a2 := _points[_index[t * 3 + 2]]
+			if maxf(a0.distance_squared_to(a1), maxf(a1.distance_squared_to(a2), a2.distance_squared_to(a0))) <= fine * fine:
+				continue
 			var i := [_index[t * 3], _index[t * 3 + 1], _index[t * 3 + 2]]
 			var cut: Array[int] = [-1, -1, -1]
 			var cuts := 0

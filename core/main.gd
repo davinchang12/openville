@@ -197,6 +197,7 @@ func _ready() -> void:
 		terrain.build_near_now(player.global_position)
 		camera_rig.far_distance = 3000.0
 	if _plan().streamed:
+		quality.fit_city(city)
 		city.begin(player.global_position)
 
 	traffic = TrafficScript.new()
@@ -258,6 +259,10 @@ func _choose_region() -> String:
 ## (core/quality.gd, once the world stands), and what of its edges to stay clear of.
 func _apply_device_profile() -> void:
 	Screen.pace(Screen.fastest())
+	if OS.has_feature("web") or OS.has_feature("mobile"):
+		# With fewer than 20 pictures a second the game goes slower. Were it to catch up, the
+		# steps it has to catch up with would themselves cost it more pictures.
+		Engine.max_physics_steps_per_frame = 3
 	quality = QualityScript.new()
 	quality.name = "Quality"
 	add_child(quality)
@@ -514,6 +519,7 @@ func _wake_up() -> void:
 	GameState.heal(GameState.MAX_HEALTH)
 	wanted.clear()
 	_place_player_at("hospital")
+	systems["menu"].wake_up_elsewhere()
 	day_night.set_time(fmod(day_night.time_of_day + 2.0, 24.0))
 	GameState.notify(Content.t("wasted", [GameState.format_money(fee)]))
 	GameState.taken_out.emit("wasted")
@@ -534,6 +540,7 @@ func _on_busted() -> void:
 	GameState.try_spend(fine)
 	wanted.clear()
 	_place_player_at("police_station")
+	systems["menu"].wake_up_elsewhere()
 	day_night.set_time(fmod(day_night.time_of_day + 1.0, 24.0))
 	GameState.notify(" ".join([Content.t("busted", [GameState.format_money(fine)])] + Systems.busted(systems, car)))
 	GameState.taken_out.emit("busted")

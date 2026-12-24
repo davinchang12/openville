@@ -16,6 +16,7 @@ const Tile := preload("res://core/terrain_tile.gd")
 const Plants := preload("res://core/plants.gd")
 const Quality := preload("res://core/quality.gd")
 const GroundShade := preload("res://core/ground_shade.gd")
+const Screen := preload("res://core/screen.gd")
 
 const TILE := 256.0
 const FAR_CELLS := 16
@@ -35,14 +36,20 @@ const NEAR_SKIRT := 2.0
 const PLANTS_NEAR := 120.0
 const PLANTS_FAR := 430.0
 
-## Where there are no threads: how long a frame may work on a tile.
+## Where there are no threads: how long a frame may work on a tile, and when pictures come
+## late as it is.
 const SLICE_USEC := 4000
+const SLICE_LEAST := 1000
+## The faces you stand on are handed over this many points at a time (eight rows of cells).
+const FACES_AT_ONCE := 8 * NEAR_CELLS * 6
 
 ## The ground laid at once is in patches of this size, as much of it as is within REACH of
 ## whoever the terrain follows now and within REACH of where they will be in LEAD seconds.
 const PATCH := 64.0
 const REACH := 6.0
 const LEAD := 0.75
+## For where they will be there is time: so many rows of its points (of 17) a step.
+const ROWS_AHEAD := 4
 
 var gen: RefCounted
 var tiles_per_side := 24
@@ -53,10 +60,16 @@ var _material: StandardMaterial3D
 var _far: Dictionary = {}    # Vector2i -> MeshInstance3D
 var _near: Dictionary = {}   # Vector2i -> Node3D
 var _patches: Dictionary = {}  # Vector2i (in patches) -> StaticBody3D
+var _ahead := Vector2i(999999, 999999)  # the patch that is being worked out, and its points so far
+var _ahead_points := PackedVector3Array()
 var _queue: Array[Vector2i] = []
+var _left: Array[Callable] = []  # what is left to do of putting a tile in the world
 var _player_tile := Vector2i(999999, 999999)
 var _tile: Tile  # the one being worked out
 var _task_id := -1
+var _ground: StaticBody3D  # of the tile that is being put in the world, until it is
+var _slice := SLICE_USEC
+var _last_frame := 0
 
 
 func setup(p_gen: RefCounted) -> void:
@@ -94,7 +107,7 @@ func tile_of(pos: Vector3) -> Vector2i:
 ## Builds the detailed tiles around a position right away (used at start and after loading).
 func build_near_now(pos: Vector3) -> void:
 	_update_wanted(pos)
-	while _tile or not _queue.is_empty():
+	while _tile or not _queue.is_empty() or not _left.is_empty():
 		_work(0)
 		if _task_id != -1:
 			WorkerThreadPool.wait_for_task_completion(_task_id)
@@ -106,7 +119,16 @@ func _process(_delta: float) -> void:
 	var subject := _subject()
 	if subject:
 		_update_wanted(subject.global_position)
-		_work(Time.get_ticks_usec() + SLICE_USEC)
+		_work(Time.get_ticks_usec() + _next_slice())
+
+
+## Half as long after a picture that came late, and then a little longer with each that did not.
+func _next_slice() -> int:
+	var now := Time.get_ticks_usec()
+	var late := now - _last_frame > Screen.between * 1.2e6
+	_last_frame = now
+	_slice = maxi(SLICE_LEAST, _slice / 2) if late else mini(SLICE_USEC, _slice + 100)
+	return _slice
 
 
 func _physics_process(_delta: float) -> void:
@@ -118,7 +140,11 @@ func _physics_process(_delta: float) -> void:
 		_lay_patch(key)
 	var ahead := _missing_ground(here + (subject.get("velocity") as Vector3) * LEAD)
 	if not ahead.is_empty():
-		_lay_patch(ahead[0])  # (one a step: there is time for the others)
+		if ahead[0] != _ahead:
+			_ahead = ahead[0]
+			_ahead_points = PackedVector3Array()
+		if _more_points(_ahead, _ahead_points, ROWS_AHEAD):
+			_lay_patch(_ahead)
 
 
 ## Whoever the terrain follows: the player, or what they ride.
@@ -132,6 +158,9 @@ func _subject() -> Node3D:
 ## The next piece of work: hands the tile whose turn it is to a worker thread, or gets on
 ## with it until the time given (0: until it is done).
 func _work(until: int) -> void:
+	if not _left.is_empty():
+		(_left.pop_front() as Callable).call()
+		return
 	if _task_id != -1:
 		if WorkerThreadPool.is_task_completed(_task_id):
 			WorkerThreadPool.wait_for_task_completion(_task_id)
@@ -157,13 +186,41 @@ func _exit_tree() -> void:
 	if _task_id != -1:
 		WorkerThreadPool.wait_for_task_completion(_task_id)
 		_task_id = -1
+	if _ground:
+		_ground.free()
 
 
 func _finish_tile() -> void:
+	# Putting it in the world takes longer than a picture has, so that goes a piece a frame
+	# too: the faces you stand on first, then the ground you see, then what grows on it.
+	_ground = StaticBody3D.new()
+	for from in range(0, _tile.faces.size(), FACES_AT_ONCE):
+		_left.append(_stand_on.bind(_ground, _tile.faces.slice(from, from + FACES_AT_ONCE)))
+	_left.append(_install.bind(_tile))
+	for kind: String in _tile.plants:
+		_left.append(_plant.bind(_tile, kind))
+
+
+static func _stand_on(body: StaticBody3D, faces: PackedVector3Array) -> void:
+	var shape := CollisionShape3D.new()
+	shape.shape = ConcavePolygonShape3D.new()
+	shape.shape.set_faces(faces)
+	body.add_child(shape)
+
+
+func _install(tile: Tile) -> void:
 	# The player may have moved on while the tile was being computed.
-	if _is_wanted(_tile.key) and not _near.has(_tile.key):
-		_install_near(_tile)
+	if _is_wanted(tile.key) and not _near.has(tile.key):
+		_install_near(tile)
+	else:
+		_ground.free()
+	_ground = null
 	_tile = null
+
+
+func _plant(tile: Tile, kind: String) -> void:
+	if _near.has(tile.key):
+		_add_plants(_near[tile.key], {kind: tile.plants[kind]})
 
 
 func _is_wanted(key: Vector2i) -> bool:
@@ -203,8 +260,7 @@ func _install_near(tile: Tile) -> void:
 	var mesh := _make_mesh(tile, {})
 	if mesh:
 		node.add_child(mesh)
-	node.add_child(_ground(tile.faces))
-	_add_plants(node, tile.plants)
+	node.add_child(_ground)
 	for square in tile.shades:
 		if not square.is_empty():
 			var shade := GroundShade.batch(square)
@@ -217,16 +273,6 @@ func _install_near(tile: Tile) -> void:
 	for key: Vector2i in _patches.keys():
 		if _tile_of_patch(key) == tile.key:
 			_take_up_patch(key)
-
-
-static func _ground(faces: PackedVector3Array) -> StaticBody3D:
-	var body := StaticBody3D.new()
-	var shape := CollisionShape3D.new()
-	var concave := ConcavePolygonShape3D.new()
-	concave.set_faces(faces)
-	shape.shape = concave
-	body.add_child(shape)
-	return body
 
 
 ## Null where there is nothing to see (all of it under the sea, or under the city's floor).
@@ -274,23 +320,32 @@ func _missing_ground(pos: Vector3) -> Array[Vector2i]:
 	return out
 
 
-## The same faces the tile will have there, so nothing moves when it takes over.
-func _lay_patch(key: Vector2i) -> void:
+## Adds so many rows to a patch's points. True when it has them all.
+func _more_points(key: Vector2i, points: PackedVector3Array, rows: int) -> bool:
 	var step := TILE / NEAR_CELLS
-	var cells := int(PATCH / step)
-	var points := PackedVector3Array()
-	for j in cells + 1:
-		for i in cells + 1:
+	var across := int(PATCH / step) + 1
+	var done := points.size() / across
+	for j in range(done, mini(done + rows, across)):
+		for i in across:
 			var x := key.x * PATCH + i * step
 			var z := key.y * PATCH + j * step
 			points.append(Vector3(x, gen.height(x, z), z))
+	return points.size() == across * across
+
+
+## The same faces the tile will have there, so nothing moves when it takes over.
+func _lay_patch(key: Vector2i) -> void:
+	var cells := int(PATCH / (TILE / NEAR_CELLS))
+	var points := _ahead_points if key == _ahead else PackedVector3Array()
+	_more_points(key, points, cells + 1)
 	var faces := PackedVector3Array()
 	for j in cells:
 		for i in cells:
 			var a := j * (cells + 1) + i
 			var c := a + cells + 1
 			faces.append_array([points[a], points[a + 1], points[c], points[a + 1], points[c + 1], points[c]])
-	var body := _ground(faces)
+	var body := StaticBody3D.new()
+	_stand_on(body, faces)
 	add_child(body)
 	_patches[key] = body
 

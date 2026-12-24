@@ -15,20 +15,22 @@ extends Node
 ##     splits: DirectionalLight3D.SHADOW_* (whatever throws a shadow is drawn again for each
 ##     split it reaches: never more than two)
 ## detail: how far things are drawn (every visibility range), and changed for simpler ones
+## blocks: how far off the houses of a city that comes and goes around you (city_stream.gd)
+##     stand there in full (m), beyond it as silhouettes; solid: how far off they can be hit
 ## coarse: how far off a coarser version of the ground may be before it is not used (pixels)
 ## people, cars: how many of the region's are out in the streets
 ## glow: light spills over bright edges; contact: soft shadow in corners (Forward+ only)
 const STEPS: Array[Dictionary] = [
 	{"name": "least", "pixels": 0.3, "msaa": Viewport.MSAA_DISABLED, "shadows": 0.0, "shadow_size": 1024, "splits": DirectionalLight3D.SHADOW_ORTHOGONAL,
-		"detail": 0.45, "coarse": 4.0, "people": 0.4, "cars": 0.4, "glow": false, "contact": false},
+		"detail": 0.45, "blocks": 55.0, "solid": 85.0, "coarse": 4.0, "people": 0.4, "cars": 0.4, "glow": false, "contact": false},
 	{"name": "phone", "pixels": 0.55, "msaa": Viewport.MSAA_DISABLED, "shadows": 0.0, "shadow_size": 1024, "splits": DirectionalLight3D.SHADOW_ORTHOGONAL,
-		"detail": 0.6, "coarse": 3.0, "people": 0.6, "cars": 0.6, "glow": false, "contact": false},
+		"detail": 0.6, "blocks": 75.0, "solid": 95.0, "coarse": 3.0, "people": 0.6, "cars": 0.6, "glow": false, "contact": false},
 	{"name": "browser", "pixels": 0.95, "msaa": Viewport.MSAA_2X, "shadows": 0.0, "shadow_size": 1024, "splits": DirectionalLight3D.SHADOW_ORTHOGONAL,
-		"detail": 0.8, "coarse": 2.0, "people": 0.85, "cars": 0.85, "glow": true, "contact": false},
+		"detail": 0.8, "blocks": 125.0, "solid": 130.0, "coarse": 2.0, "people": 0.85, "cars": 0.85, "glow": true, "contact": false},
 	{"name": "laptop", "pixels": 2.1, "msaa": Viewport.MSAA_2X, "shadows": 60.0, "shadow_size": 2048, "splits": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS,
-		"detail": 1.0, "coarse": 1.0, "people": 1.0, "cars": 1.0, "glow": true, "contact": false},
+		"detail": 1.0, "blocks": 185.0, "solid": 130.0, "coarse": 1.0, "people": 1.0, "cars": 1.0, "glow": true, "contact": false},
 	{"name": "full", "pixels": 4.1, "msaa": Viewport.MSAA_4X, "shadows": 100.0, "shadow_size": 4096, "splits": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS,
-		"detail": 1.0, "coarse": 1.0, "people": 1.0, "cars": 1.0, "glow": true, "contact": true},
+		"detail": 1.0, "blocks": 185.0, "solid": 130.0, "coarse": 1.0, "people": 1.0, "cars": 1.0, "glow": true, "contact": true},
 ]
 ## What the two tiers by name mean: what a browser starts with, and everything.
 const TIERS := {"low": 2, "high": 4}
@@ -39,6 +41,9 @@ const Screen := preload("res://core/screen.gd")
 const SETTLED_PATH := "user://quality.cfg"
 ## Pictures a second where the device cannot keep up with more.
 const HALF := 30
+## The page learns how fast the screen is by watching it, and the window may be moved to
+## another one: how often to ask again (s).
+const PACE_EVERY := 5.0
 ## Nobody is taken off the street this near the camera (m).
 const UNSEEN := 95.0
 
@@ -147,6 +152,7 @@ var _last_frame := 0
 var _new: Array = []  # (some may be gone again by then)
 var _indoors: Array[Node] = []  # people taken off the street
 var _count_timer := 0.0
+var _pace_timer := PACE_EVERY
 
 
 ## What the device looks like it can do. `device`: {strong (not the renderer for phones
@@ -181,14 +187,32 @@ static func render_scale(window: Vector2, pixels: float) -> float:
 	return clampf(sqrt(pixels * 1e6 / maxf(window.x * window.y, 1.0)), 0.25, 1.0)
 
 
+## The step it is held to by hand, or -1.
+static func _asked() -> int:
+	var asked := asked_for(OS.get_cmdline_user_args())
+	return asked if asked >= 0 else named(Settings.value("quality"))
+
+
+## Tells a city that comes and goes around you what there is room for. Before begin() by
+## the step this device is about to start on.
+func fit_city(city: Node3D) -> void:
+	var now := STEPS[step]
+	if _world == null:
+		var settled := ConfigFile.new()
+		settled.load(SETTLED_PATH)
+		if _asked() >= 0:
+			now = STEPS[_asked()]
+		elif DisplayServer.get_name() != "headless":
+			now = STEPS[starting_step(_device(), int(settled.get_value("quality", "step", -1)))]
+	city.fit(now["blocks"], now["solid"], now["detail"], now["shadows"] > 0.0)
+
+
 ## Once the world stands.
 func begin(world: Node, sun: DirectionalLight3D, environment: Environment) -> void:
 	_world = world
 	_sun = sun
 	_environment = environment
-	var asked := asked_for(OS.get_cmdline_user_args())
-	if asked < 0:
-		asked = named(Settings.value("quality"))
+	var asked := _asked()
 	held = asked >= 0 or DisplayServer.get_name() == "headless"
 	if asked >= 0:
 		step = asked
@@ -211,10 +235,11 @@ func begin(world: Node, sun: DirectionalLight3D, environment: Environment) -> vo
 
 
 func _start_judging() -> void:
-	var most := mini(Screen.fastest(), HALF) if halved else Screen.fastest()
-	Screen.pace(most)
-	var screen := DisplayServer.screen_get_refresh_rate()
-	_judge = Judge.new(step, STEPS.size() - 1, maxf(1.0 / most, 1.0 / (screen if screen > 0.0 else 60.0)))
+	_judge = Judge.new(step, STEPS.size() - 1, _set_pace())
+
+
+func _set_pace() -> float:
+	return Screen.pace(mini(Screen.fastest(), HALF) if halved else Screen.fastest())
 
 
 ## The player's own choice (core/settings.gd): a step by name, kept whatever it costs, or
@@ -222,7 +247,7 @@ func _start_judging() -> void:
 ## all the pictures a second there can be.
 func choose(wanted: String) -> void:
 	halved = false
-	Screen.pace(Screen.fastest())
+	_set_pace()
 	if named(wanted) >= 0:
 		hold(named(wanted))
 	else:
@@ -267,7 +292,7 @@ func apply() -> void:
 	for thing in get_tree().get_nodes_in_group(RANGED):
 		_set_range(thing)
 	if _comes_and_goes():
-		_world.city.detail = now["detail"]
+		fit_city(_world.city)
 	for traffic: Node in [_world.traffic, _world.highway]:
 		if traffic and not (_comes_and_goes() and traffic == _world.traffic):
 			_ask_for_cars(traffic)
@@ -302,6 +327,12 @@ func _process(delta: float) -> void:
 			_start_judging()
 			_remember()
 	_last_frame = now
+	_pace_timer -= delta
+	if _pace_timer <= 0.0 and OS.has_feature("web"):
+		_pace_timer = PACE_EVERY
+		var was := Screen.between
+		if absf(_set_pace() / was - 1.0) > 0.05 and _judge:
+			_start_judging()
 	_count_timer -= delta
 	if _count_timer <= 0.0:
 		_count_timer = 1.0
