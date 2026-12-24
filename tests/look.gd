@@ -111,6 +111,7 @@ func _run() -> void:
 		await _places()
 		await _screens()
 	if part in [0, 4]:
+		await _air()
 		await _weapons()
 	if part in [0, 5]:
 		await _districts()
@@ -122,6 +123,62 @@ func _run() -> void:
 		await _street_life()
 		await _jakarta()
 	get_tree().quit()
+
+
+## The airfield, its planes in the air and on the ground, and someone under a parachute.
+func _air() -> void:
+	var field: Node3D = _main.systems["airfield"]
+	var yard: Node3D = field.yard
+	var on := func(x: float, y: float, z: float) -> Vector3: return yard.to_global(Vector3(x, y, z))
+	_main.terrain.build_near_now(on.call(0, 0, 0))
+	await _wait(60)
+	_main.day_night.set_time(9.5)
+	await _shot("air_field", on.call(-300, 95, -190), on.call(20, 0, 0), 55.0)
+	await _shot("air_club", on.call(-92, 3.2, 14), on.call(-62, 2.2, 44), 60.0)
+	await _shot("air_hangars", on.call(60, 4.5, -22), on.call(86, 4.0, 30), 65.0)
+	await _shot("air_bridge", on.call(60, 16, -190), on.call(180, 16, -262), 62.0)
+	await _shot("air_jetty", on.call(-88, 4.5, -80), on.call(-112, 0.5, -88), 58.0)
+	_main.day_night.set_time(21.5)
+	await _wait(20)
+	await _shot("air_night", on.call(-250, 14, -40), on.call(-60, 0, -20), 60.0)
+	_main.day_night.set_time(10.5)
+	await _wait(20)
+	var stand := 0
+	for id: String in ["base.wagtail", "base.dabchick", "base.nightjar"]:
+		var craft: Node3D = _main.spawn_vehicle(id, on.call(-120 + stand * 26, 0.2, -40), yard.rotation.y - PI * 0.5, "taken:look%d" % stand)
+		await _wait(30)
+		var at: Vector3 = craft.global_position
+		await _shot("air_" + id.trim_prefix("base."), at + yard.global_basis * Vector3(8.5, 3.4, 7.5), at + Vector3.UP * 1.3, 52.0)
+		craft.pilot = self
+		craft.global_position = on.call(-140, 60, -230)
+		craft._launch(45.0, 0.8)
+		await _wait(50)
+		at = craft.global_position + craft.velocity * 0.12
+		await _shot("air_%s_up" % id.trim_prefix("base."), at + yard.global_basis * Vector3(-13.0, 3.5, 9.0), at + Vector3.UP * 0.6, 55.0)
+		craft.queue_free()
+		stand += 1
+	var player: CharacterBody3D = _main.player
+	var chute: Node = _main.systems["parachute"]
+	var was := player.global_position
+	player.global_position = on.call(-190, 240, -60)
+	player.velocity = Vector3(0, -30, -8)
+	chute.packed = true
+	await _wait(40)
+	await _shot("air_fall", player.global_position + Vector3(2.4, 1.6, -3.4), player.global_position + Vector3(0, -0.6, 0), 55.0)
+	chute.open()
+	await _wait(200)
+	await _shot("air_canopy", player.global_position + Vector3(6.5, -2.5, -9.0), player.global_position + Vector3(0, 3.4, 0), 60.0)
+	await _shot("air_canopy_behind", player.global_position + player.body().global_basis * Vector3(1.0, 4.2, 12.0), player.global_position + Vector3(0, 2.2, 0), 62.0)
+	player.get_up()
+	player.velocity = Vector3.ZERO
+	player.global_position = was
+	_main.day_night.set_time(16.0)
+	await _wait(20)
+
+
+## (At the controls of what `_air` photographs.)
+func hands(_craft: Node3D) -> Vector3:
+	return Vector3(0.45, 0.0, 0.0)
 
 
 func _studio() -> void:

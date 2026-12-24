@@ -118,7 +118,7 @@ func _let_go_of_wheel() -> void:
 func _drive(delta: float) -> void:
 	var car: Node3D = _player.vehicle
 	var fast: float = absf(car.speed)
-	var skill := &"flying" if car.def.get("flies", false) else &"driving"
+	var skill := &"flying" if car.def.get("air", false) else &"driving"
 	if car != _driven:
 		_let_go_of_wheel()
 		_driven = car

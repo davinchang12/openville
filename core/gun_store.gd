@@ -27,6 +27,11 @@ const VEST := {"parts": [
 	{"type": "rounded", "size": [0.09, 0.09, 0.04], "radius": 0.015, "offset": [0.03, 0.13, -0.10], "color": "dark", "material": "cloth"}]}
 
 
+const Parachute := preload("res://core/parachute.gd")
+## The last of the goods: a pack for your back (core/parachute.gd).
+const PARACHUTE := "parachute"
+
+
 ## The counter, with one of the goods on it.
 class Counter extends Node3D:
 	var store: Node
@@ -71,6 +76,7 @@ func setup(p_world: Node) -> void:
 	goods.sort_custom(func(a: String, b: String) -> bool: return _place(a) < _place(b))
 	for tier in TIERS:
 		goods.append("armour:%d" % (tier + 1))
+	goods.append(PARACHUTE)
 	counter = Counter.new()
 	counter.store = self
 	world.add_child(counter)
@@ -164,6 +170,8 @@ func is_rounds(good: String) -> bool:
 
 
 func price(good: String) -> int:
+	if good == PARACHUTE:
+		return Parachute.PRICE
 	if tier_of(good) > 0:
 		return tier_of(good) * TIER_PRICE
 	var def: Dictionary = Content.weapons[good]
@@ -171,6 +179,8 @@ func price(good: String) -> int:
 
 
 func words(good: String) -> String:
+	if good == PARACHUTE:
+		return Content.t("parachute")
 	if tier_of(good) > 0:
 		return Content.t("armour_%d" % tier_of(good))
 	var title := Content.display_name(Content.weapons[good])
@@ -189,6 +199,8 @@ func next() -> void:
 
 ## Is there any use in more of it?
 func wanted(good: String) -> bool:
+	if good == PARACHUTE:
+		return not world.systems["parachute"].packed
 	if tier_of(good) > 0:
 		return GameState.armour < GameState.MAX_ARMOUR * tier_of(good) / TIERS
 	var def: Dictionary = Content.weapons[good]
@@ -211,6 +223,8 @@ func buy() -> bool:
 	if tier_of(good) > 0:
 		GameState.armour = GameState.MAX_ARMOUR * tier_of(good) / TIERS
 		GameState.health_changed.emit(0.0)
+	elif good == PARACHUTE:
+		world.systems["parachute"].packed = true
 	elif is_rounds(good):
 		gunplay.add_rounds(Content.weapons[good]["ammo"], int(Content.weapons[good]["magazine"]) * PACK)
 	elif not gunplay.take(good):
@@ -238,6 +252,9 @@ func _lay_out() -> void:
 	if tier_of(good) > 0:
 		_laid_out = _seen_near(Content.build_model(VEST))
 		_laid_out.scale = Vector3.ONE * (0.8 + 0.06 * tier_of(good))
+	elif good == PARACHUTE:
+		_laid_out = _seen_near(Content.build_model(Parachute.PACK))
+		_laid_out.position.y = 0.26
 	else:
 		_laid_out = _seen_near(WeaponInHand.model_of(good))
 		_laid_out.transform = Transform3D(Basis(Vector3.UP, PI * 0.5) * Basis(Vector3.BACK, PI * 0.5), Vector3(0.1, 0.05, -0.05))

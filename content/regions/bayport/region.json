@@ -545,7 +545,28 @@
 			"helipad": {"size": [36, 30], "from": [30, 900]},
 			"paint_shop": {"size": [30, 20], "from": [30, 1500]},
 			"customs": {"size": [74, 52], "from": [120, 3000]},
-			"base": {"size": [110, 84], "from": [600, 5000]}
+			"base": {"size": [110, 84], "from": [600, 5000]},
+			"airfield": {"size": [480, 128], "at": [-2120, 836], "faces": [1, 0], "height": 2.4},
+			"apron": {"size": [150, 62], "at": [-2087, 774], "faces": [1, 0], "height": 2.4}
+		},
+		"airfield": {
+			"yard": "airfield",
+			"name": {"en": "Heron Point Airfield", "id": "Lapangan Terbang Tanjung Bangau"},
+			"planes": [
+				{"vehicle": "base.wagtail", "at": [-32, 9]},
+				{"vehicle": "base.wagtail", "at": [-51, 9]},
+				{"vehicle": "base.dabchick", "at": [-112, -87], "afloat": true}
+			],
+			"goes_over": "base.wagtail",
+			"lessons": [
+				{"id": "take_off", "name": {"en": "Take-off", "id": "Lepas landas"}, "brief": {"en": "Full throttle down the runway, ease the nose up, and climb to 45 metres.", "id": "Gas penuh di landasan, angkat hidung pelan-pelan, lalu naik ke 45 meter."}, "vehicle": "base.wagtail", "starts": "runway", "at": [-206, 0.06, -40], "way": 1, "steps": [{"do": "climb", "to": 45}], "score": "run", "medals": [95, 130, 220], "limit": 60},
+				{"id": "landing", "name": {"en": "On the mark", "id": "Tepat di tanda"}, "brief": {"en": "Bring it down on the ring at the near end of the runway, and stop.", "id": "Turunkan di lingkaran pada ujung dekat landasan, lalu berhenti."}, "vehicle": "base.wagtail", "starts": "air", "at": [-820, 72, -40], "way": 1, "speed": 38, "lever": 0.35, "steps": [{"do": "touch_down", "mark": [-136, -40]}], "score": "off", "medals": [15, 40, 90], "limit": 90},
+				{"id": "circuit", "name": {"en": "Through the rings", "id": "Menembus cincin"}, "brief": {"en": "Off the runway and round the bay, through every ring.", "id": "Lepas landas dan keliling teluk, menembus semua cincin."}, "vehicle": "base.wagtail", "starts": "runway", "at": [-206, 0.06, -40], "way": 1, "steps": [{"do": "rings", "rings": [[230, 38, -40], [370, 62, -150], [310, 78, -320], [80, 78, -390], [-150, 66, -290], [-280, 48, -140]]}], "score": "time", "medals": [48, 58, 80], "limit": 150},
+				{"id": "bridge", "name": {"en": "Under the bridge", "id": "Lewat bawah jembatan"}, "brief": {"en": "Out over the bay, turn back, and go under the bridge nobody finished.", "id": "Terbang ke teluk, berbalik, lalu lewat di bawah jembatan yang tak pernah selesai."}, "vehicle": "base.dabchick", "starts": "air", "at": [-140, 55, -60], "way": 1, "speed": 40, "lever": 0.9, "steps": [{"do": "bridge"}], "score": "time", "medals": [26, 34, 60], "limit": 120},
+				{"id": "set_down", "name": {"en": "Set it down", "id": "Mendarat di alas"}, "brief": {"en": "Bring the helicopter down in the middle of the pad.", "id": "Daratkan helikopter di tengah alas."}, "vehicle": "base.helicopter", "starts": "air", "at": [20, 32, -90], "way": -1, "steps": [{"do": "set_down", "mark": [-138, 18], "within": 8}], "score": "off", "medals": [1.2, 2.5, 5], "limit": 90},
+				{"id": "jump", "name": {"en": "The rings in the grass", "id": "Lingkaran di rumput"}, "brief": {"en": "Fall, open it well before the ground, and land on the orange middle. Brake just before your feet touch.", "id": "Terjun, buka jauh sebelum tanah, dan mendarat di tengah yang oranye. Rem tepat sebelum kakimu menyentuh."}, "starts": "air", "at": [-420, 330, -60], "way": 1, "speed": 25, "steps": [{"do": "target"}], "score": "off", "medals": [4, 10, 22], "limit": 150},
+				{"id": "glide", "name": {"en": "No engine", "id": "Tanpa mesin"}, "brief": {"en": "The engine is out. Glide down to the ring on the runway: one try, no throttle.", "id": "Mesinnya mati. Melayanglah ke lingkaran di landasan: sekali coba, tanpa gas."}, "vehicle": "base.wagtail", "starts": "air", "at": [-900, 120, -40], "way": 1, "speed": 40, "dead": true, "steps": [{"do": "touch_down", "mark": [0, -40]}], "score": "off", "medals": [20, 50, 110], "limit": 120}
+			]
 		},
 		"helipads": [
 			{"yard": "helipad", "vehicle": "base.helicopter"}
@@ -575,6 +596,18 @@
 					{"vehicle": "base.helicopter", "at": [34, 18], "rot": 180, "paint": "olive"},
 					{"vehicle": "base.pickup", "at": [-8, -6], "rot": 180, "paint": "olive"},
 					{"vehicle": "base.pickup", "at": [-3, -6], "rot": 180, "paint": "olive"}
+				]
+			},
+			{
+				"yard": "apron",
+				"look": "apron",
+				"name": {"en": "Heron Point apron", "id": "Apron Tanjung Bangau"},
+				"crime": "trespass",
+				"team": {"role": "officer", "count": 2},
+				"vehicles": [
+					{"vehicle": "base.nightjar", "at": [42, 8]},
+					{"vehicle": "base.wagtail", "at": [4, 9], "paint": "sign_blue"},
+					{"vehicle": "base.pickup", "at": [-30, 2], "rot": 90}
 				]
 			}
 		]

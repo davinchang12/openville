@@ -12,6 +12,8 @@ const FLOOR := Color("8d8a83")
 ## The terrain close by is drawn with a point at every so many metres (core/terrain.gd).
 const GRID := 4.0
 const LINE := Color("e6dfc6")
+## The road is no further than this from a yard's front (m).
+const DRIVE_MOST := 36.0
 ## The floor is this much above the levelled ground (m).
 const UP := 0.06
 
@@ -20,14 +22,16 @@ var batch := MeshBatcher.new()
 var body: StaticBody3D
 
 
-## `gate`: where along its front the way in is, and how wide (m).
-func setup(yard: Dictionary, gate: Vector2, gen: RefCounted) -> void:
+## `gate`: where along its front the way in is, and how wide (m). `paved`: a floor all over;
+## without it, it is the levelled land, and whoever furnishes it paves what they need.
+func setup(yard: Dictionary, gate: Vector2, gen: RefCounted, paved := true) -> void:
 	var out: Vector3 = -yard["side"]
 	transform = Transform3D(Basis(Vector3.UP.cross(out), Vector3.UP, out), yard["center"])
 	half = yard["size"] * 0.5
 	body = StaticBody3D.new()
 	add_child(body)
-	slab(Vector3(half.x * 2.0, 1.0, half.y * 2.0), Vector3(0, UP - 0.5, 0), FLOOR, "concrete")
+	if paved:
+		slab(Vector3(half.x * 2.0, 1.0, half.y * 2.0), Vector3(0, UP - 0.5, 0), FLOOR, "concrete")
 	_drive(gate, gen)
 
 
@@ -38,7 +42,7 @@ func _drive(gate: Vector2, gen: RefCounted) -> void:
 	var before := PackedVector3Array()
 	var z := half.y - 0.3
 	var on_it := 0  # (rows that are on the road from side to side: a little way under its edge)
-	while on_it < 3 and z < half.y + 20.0:
+	while on_it < 3 and z < half.y + DRIVE_MOST:
 		var off := 0
 		var row := PackedVector3Array()
 		for k in ACROSS + 1:
@@ -130,6 +134,20 @@ func floodlight(at: Vector3, high: float, face: Vector3) -> void:
 		var head := at + Vector3(0, high, 0) + aim.x * side
 		batch.put(Shapes.rounded_box(Vector3(0.7, 0.45, 0.22), 0.06), Transform3D(aim, head), Color("3c4146"), "paint")
 		batch.put(Shapes.rounded_box(Vector3(0.6, 0.36, 0.03), 0.01), Transform3D(aim, head - aim.z * 0.115), Color("f4f1e2"), "light", MeshBatcher.MAIN, Color(1.6, 1.5, 1.2))
+
+
+## A windsock on its pole: rings of orange and white, a little limp.
+func windsock(foot: Vector3, high: float) -> void:
+	pole(foot, foot + Vector3(0, high, 0), 0.1, Color("e9e6dc"))
+	for k in 5:
+		var piece: Array[PackedVector3Array] = []
+		for end in 2:
+			var along := k + end
+			var ring := PackedVector3Array()
+			for i in 12:
+				ring.append(foot + Vector3(0.1 + along * 0.5, high - 0.1 - along * along * 0.035, 0) + Vector3(0, cos(TAU * i / 12.0), sin(TAU * i / 12.0)) * (0.34 - along * 0.035))
+			piece.append(ring)
+		batch.put(Shapes.loft(piece), Transform3D(), Color("e8641e") if k % 2 == 0 else Color("f4f4f0"), "cloth")
 
 
 ## A ring painted on the floor.

@@ -174,6 +174,8 @@ func _process(delta: float) -> void:
 	if shown == &"follow":
 		if driving:
 			back = float(target.def.get("camera", back))  # (bigger than a car: further off)
+		elif target.get("seen_from"):
+			back = target.seen_from
 		back *= VIEWS[driving][views[driving]][1] if style == &"follow" else 1.0
 	var fov: float = aim_fov if shown == &"aim" else how["fov"]
 	var soon := minf(1.0, 10.0 * delta)

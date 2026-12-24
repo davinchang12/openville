@@ -280,7 +280,11 @@ def is_numbers(value, count: int) -> bool:
 
 
 def check_aircraft(path: Path, d: dict) -> None:
-    """A vehicle with "air": true flies on its rotors, which the game turns."""
+    """A vehicle with "air": true flies on its rotors, which the game turns, or, with a
+    "plane" block, on its wings (core/plane.gd)."""
+    if "plane" in d:
+        check_plane(path, d)
+        return
     for key in ("rotor", "tail_rotor"):
         if key not in d and not d.get("air"):
             continue
@@ -289,6 +293,31 @@ def check_aircraft(path: Path, d: dict) -> None:
             err(path, f"{key} is for a vehicle with \"air\": true")
         elif not isinstance(rotor, dict) or not is_numbers(rotor.get("at"), 3) or not is_number(rotor.get("radius")) or rotor["radius"] <= 0:
             err(path, f"{key} must be {{\"at\": [x, y, z], \"radius\": m}}")
+
+
+def check_plane(path: Path, d: dict) -> None:
+    plane = d["plane"]
+    if not d.get("air") or not isinstance(plane, dict):
+        err(path, "plane must be an object, on a vehicle with \"air\": true")
+        return
+    for key, low, high in (("stall", 8, 60), ("thrust", 2, 25), ("glide", 3, 40), ("roll", 0.3, 5)):
+        if not is_number(plane.get(key)) or not low <= plane[key] <= high:
+            err(path, f"plane.{key} must be a number from {low} to {high}")
+    if is_number(plane.get("stall")) and d.get("max_speed", 0) < plane["stall"] * 1.8:
+        err(path, "plane.stall is too near max_speed: it would hardly fly")
+    if not isinstance(plane.get("propellers"), list) or not plane["propellers"]:
+        err(path, "plane.propellers must list at least one")
+    else:
+        for k, one in enumerate(plane["propellers"]):
+            if not isinstance(one, dict) or not is_numbers(one.get("at"), 3) or not is_number(one.get("radius")) or not 0.3 <= one["radius"] <= 3:
+                err(path, f"plane.propellers[{k}] must be {{\"at\": [x, y, z], \"radius\": m}}")
+            elif one["at"][1] - one["radius"] < 0.1:
+                err(path, f"plane.propellers[{k}] would strike the ground")
+    wing = plane.get("wing")
+    if not isinstance(wing, dict) or not is_numbers(wing.get("at"), 3) or not is_numbers(wing.get("size"), 3):
+        err(path, "plane.wing must be {\"at\": [x, y, z], \"size\": [span, thick, deep]}")
+    if not isinstance(plane.get("floats", False), bool):
+        err(path, "plane.floats must be true or false")
 
 
 def check_police_vehicle(path: Path, d: dict) -> None:
@@ -301,14 +330,63 @@ def check_police_vehicle(path: Path, d: dict) -> None:
 
 
 # What stands on a zone's yard, and what being in there is (core/zones.gd, core/crimes.gd).
-ZONE_LOOKS = {"base", "customs"}
+ZONE_LOOKS = {"base", "customs", "apron"}
 ZONE_CRIMES = {"trespass", "trespass_base"}
+
+
+LESSON_CRAFT_STARTS = {"runway", "air", "stand"}
+LESSON_STEPS = {"climb", "rings", "touch_down", "bridge", "set_down", "target", "home"}
+LESSON_SCORES = {"run", "off", "time"}
+
+
+def check_airfield(path: Path, world: dict, vehicles: dict) -> None:
+    """An airfield (core/airfield.gd) and the lessons of its school (core/flight_school.gd)."""
+    field = world.get("airfield")
+    if field is None:
+        return
+    if field.get("yard") not in world.get("yards", {}):
+        err(path, f"world.airfield.yard '{field.get('yard')}' is not in world.yards")
+    if not isinstance(field.get("name"), dict) or not field["name"].get("en"):
+        err(path, "world.airfield.name needs at least English ('en')")
+    for k, plane in enumerate(field.get("planes", [])):
+        if plane.get("vehicle") not in vehicles or not vehicles[plane["vehicle"]][1].get("air") or not is_numbers(plane.get("at"), 2):
+            err(path, f"world.airfield.planes[{k}] must have a vehicle that flies and \"at\": [x, z]")
+    if "goes_over" in field and "plane" not in vehicles.get(field["goes_over"], (None, {}))[1]:
+        err(path, "world.airfield.goes_over must be a plane")
+    seen = set()
+    for k, lesson in enumerate(field.get("lessons", [])):
+        where = f"world.airfield.lessons[{k}]"
+        if not lesson.get("id") or lesson["id"] in seen:
+            err(path, f"{where}.id is missing or used twice")
+        seen.add(lesson.get("id"))
+        for key in ("name", "brief"):
+            if not isinstance(lesson.get(key), dict) or not lesson[key].get("en"):
+                err(path, f"{where}.{key} needs at least English ('en')")
+        if "vehicle" in lesson and (lesson["vehicle"] not in vehicles or not vehicles[lesson["vehicle"]][1].get("air")):
+            err(path, f"{where}.vehicle is not a vehicle that flies")
+        if lesson.get("starts") not in LESSON_CRAFT_STARTS:
+            err(path, f"{where}.starts must be one of {sorted(LESSON_CRAFT_STARTS)}")
+        if not isinstance(lesson.get("steps"), list) or not lesson["steps"]:
+            err(path, f"{where}.steps must be a list")
+        else:
+            for n, step in enumerate(lesson["steps"]):
+                if not isinstance(step, dict) or step.get("do") not in LESSON_STEPS:
+                    err(path, f"{where}.steps[{n}].do must be one of {sorted(LESSON_STEPS)}")
+        if lesson.get("score") not in LESSON_SCORES:
+            err(path, f"{where}.score must be one of {sorted(LESSON_SCORES)}")
+        medals = lesson.get("medals")
+        if not is_numbers(medals, 3) or not medals[0] < medals[1] < medals[2]:
+            err(path, f"{where}.medals must be [gold, silver, bronze], less is better")
 
 
 def check_yards(path: Path, world: dict, vehicles: dict, palette: set) -> None:
     """The level yards a region asks for, and what is put on them."""
     yards = world.get("yards", {})
     for yard_id, yard in yards.items():
+        if isinstance(yard, dict) and "at" in yard:
+            if not is_numbers(yard.get("size"), 2) or not is_numbers(yard["at"], 2) or not is_numbers(yard.get("faces"), 2) or not any(yard["faces"]) or not is_number(yard.get("height")):
+                err(path, f"world.yards.{yard_id} must be {{\"size\": [along its front, away from it], \"at\": [x, z], \"faces\": [x, z], \"height\": m}}")
+            continue
         if not isinstance(yard, dict) or not is_numbers(yard.get("size"), 2) or not is_numbers(yard.get("from"), 2) or not yard["from"][0] < yard["from"][1]:
             err(path, f"world.yards.{yard_id} must be {{\"size\": [along the road, away from it], \"from\": [nearest, furthest]}} in metres")
     for kind in ("zones", "helipads", "paint_shops"):
@@ -318,6 +396,7 @@ def check_yards(path: Path, world: dict, vehicles: dict, palette: set) -> None:
     for i, pad in enumerate(world.get("helipads", [])):
         if pad.get("vehicle") not in vehicles or not vehicles[pad["vehicle"]][1].get("air"):
             err(path, f"world.helipads[{i}].vehicle must be a vehicle with \"air\": true")
+    check_airfield(path, world, vehicles)
     for i, zone in enumerate(world.get("zones", [])):
         where = f"world.zones[{i}]"
         if zone.get("look") not in ZONE_LOOKS:
@@ -630,8 +709,8 @@ def main() -> int:
         for key in ("max_speed", "acceleration", "braking", "steering"):
             if not isinstance(d.get(key), (int, float)) or d[key] <= 0:
                 err(path, f"{key} must be a positive number")
-        if d.get("max_speed", 0) > 60:
-            err(path, "max_speed above 60 m/s is not allowed")
+        if d.get("max_speed", 0) > (100 if "plane" in d else 60):
+            err(path, "max_speed above 60 m/s (100 for a plane) is not allowed")
         if "price" in d and (not isinstance(d["price"], int) or d["price"] <= 0):
             err(path, "price must be a whole number above 0 (what a dealer asks for it)")
         if "seat" in d:
