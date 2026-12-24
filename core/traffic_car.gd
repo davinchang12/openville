@@ -152,6 +152,8 @@ const TYRES_HOLD := 9.0      # m/s²
 ## Hit harder than this (as the speed of a crash into a wall, m/s) nobody keeps driving:
 ## the car is off its lane, a loose car like any other with its driver dazed at the wheel.
 const COMES_OFF := 4.0
+## Someone with a quarrel stops this close behind your car (m).
+const UP_CLOSE := 3.0
 ## What is broken on it (null while nothing is), and the harm shots have done it so far.
 var wear: RefCounted
 var _harm := 0.0
@@ -540,6 +542,8 @@ func _square_up(delta: float) -> bool:
 	if you.global_position.distance_to(global_position) > mind.SQUARES_UP or (player.vehicle and absf(player.vehicle.speed) > 1.5) or speed > 4.0:
 		return false
 	if player.vehicle:
+		if mind.who != player.vehicle or mind.gap > UP_CLOSE:
+			return false
 		# (You stay in your car: they lean on the horn, and wait for you to get out.)
 		speed = move_toward(speed, 0.0, BRAKING * delta)
 		mind.rage -= delta

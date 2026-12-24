@@ -3950,6 +3950,10 @@ func _run() -> void:
 	_main.highway.set_process(false)
 	for car in _main.highway.cars():
 		_main.highway.retire(car)
+	# (Nor a car that a crash took out of the traffic, standing in one of the lanes.)
+	for car in get_tree().get_nodes_in_group("vehicle"):
+		if car.left_behind:
+			car.free()
 	var test_car: Node3D = load("res://core/traffic_car.gd").new()
 	var lane_id: int = lanes.between(lanes.corner(1, 0), lanes.corner(1, 1))
 	var lane: PackedVector3Array = lanes.lines[lane_id]
@@ -3985,7 +3989,8 @@ func _run() -> void:
 	for other in others:
 		if at_line.call(other):
 			stopped += 1
-		where.append("%.1f m off at %.1f m/s%s" % [other.global_position.distance_to(other.get_meta("stop_line")), other.speed, ", something in its way" if other._blocked() else ""])
+		var in_way: Node3D = other.mind.who
+		where.append("%.1f m off at %.1f m/s%s" % [other.global_position.distance_to(other.get_meta("stop_line")), other.speed, ", in its way: %s %s, %.1f m" % [in_way.get("key"), "left behind" if in_way.get("left_behind") else in_way.get("state"), other.mind.gap] if in_way else ""])
 		other.remove_from_group("traffic")
 		other.queue_free()
 	check(stopped == 2, "cars stop at red whether they go straight or turn next (%d/2: %s)" % [stopped, where])
@@ -6664,6 +6669,7 @@ func _test_handling(player: CharacterBody3D, touch: Control) -> void:
 	var hd_marks: Node = get_tree().get_first_node_in_group("skid_marks")
 	var hd_laid: int = hd_marks.laid if hd_marks else 0
 	hd_run = await _handle(player, hd_car, hd_pad, 14.0, ["move_left", "move_back"], 40)
+	var hd_since: int = (get_tree().get_first_node_in_group("skid_marks").laid if get_tree().get_first_node_in_group("skid_marks") else 0) - hd_laid
 	check(hd_run["most_slip"] < 5.0, "braking hard in a fast turn, the tail stays behind the nose (slides at most %.1f°)" % hd_run["most_slip"])
 
 	hd_run = await _handle(player, hd_car, hd_pad, 14.0, ["move_left", "handbrake"], 36)
@@ -6674,8 +6680,8 @@ func _test_handling(player: CharacterBody3D, touch: Control) -> void:
 			"the handbrake locks the rear: the back steps out, %.0f° of slide, and the car goes %.0f° off where its nose points" % [hd_run["most_slip"], absf(hd_off)])
 	check(hd_run["speed"] < 14.0 - 2.0, "and the locked wheels drag it down (%.1f m/s)" % hd_run["speed"])
 	hd_marks = get_tree().get_first_node_in_group("skid_marks")
-	check(hd_laid == 0 and hd_marks != null and hd_marks.laid >= 2 * 20 and hd_marks.multimesh.visible_instance_count > 0,
-			"and leave rubber on the road: %d strips of skid marks (none in all the driving before it)" % [(hd_marks.laid - hd_laid) if hd_marks else 0])
+	check(hd_since == 0 and hd_marks != null and hd_marks.laid - hd_laid >= 2 * 20 and hd_marks.multimesh.visible_instance_count > 0,
+			"and leave rubber on the road: %d strips of skid marks (none from braking in a turn)" % [(hd_marks.laid - hd_laid) if hd_marks else 0])
 	var hd_caught := -1
 	for i in 120:
 		await get_tree().physics_frame

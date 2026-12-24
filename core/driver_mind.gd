@@ -86,6 +86,7 @@ var _honk_in := HONKS_EVERY
 var _passed_for := 0.0
 var _crawled := 0.0  # seconds behind someone much slower
 var _backing := false
+var _own := 0  # (a number of its own: not everyone loses patience in the same step)
 
 # The line it looks along, as the last look had it.
 var _at := Vector3.ZERO
@@ -97,8 +98,9 @@ var _far := 0.0
 func _init(car: Node3D) -> void:
 	_car = car
 	# (Not every car on the road in the same step.)
-	_look_in = hash(car.position) % LOOK_EVERY
-	_listen_in = (hash(car.position) % 10) * 0.03
+	_own = hash(car.position)
+	_look_in = _own % LOOK_EVERY
+	_listen_in = (_own % 10) * 0.03
 
 
 # --- Who is ahead -------------------------------------------------------------------------
@@ -273,12 +275,12 @@ func _wait(out: float, delta: float) -> void:
 		return
 	if first == null or first == _car:
 		# Everyone here waits for someone who waits for them: the one who has had enough goes.
-		if waited > 1.5 + float(_car.get_instance_id() % 5) * 0.4:
+		if waited > 1.5 + float(_own % 5) * 0.4:
 			_car._impatient = 2.0
 			waited = 0.0
 		return
 	if _honk_in <= 0.0 and waited > 1.5 and first.is_in_group("vehicle"):
-		_honk_in = HONKS_EVERY + float(_car.get_instance_id() % 4)
+		_honk_in = HONKS_EVERY + float(_own % 4)
 		_car.honk()
 	if first.is_in_group(ON_WHEELS) and first.mind.at_red:
 		waited = minf(waited, 1.0)
