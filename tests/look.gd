@@ -96,6 +96,7 @@ func _run() -> void:
 		await _island()
 		await _buttons()
 	if part in [0, 2]:
+		await _poses()
 		await _places()
 		await _screens()
 	if part in [0, 3]:
@@ -176,6 +177,42 @@ func _studio() -> void:
 			plant.global_position = bed + Vector3((i - 1) * 8.5, 0, row * -9.0)
 	await _shot("studio_plants", bed + Vector3(2, 3.2, 15), bed + Vector3(0, 3.6, 0), 60)
 	await _shot("studio_plants_above", bed + Vector3(-8, 11, 9), bed + Vector3(-1, 3.5, 0), 60)
+
+
+## Every pose a body has, from the side and from the front, eight to a picture.
+func _poses() -> void:
+	var place := STUDIO + Vector3(120, 0, 0)
+	var floor_mesh := MeshInstance3D.new()
+	var slab := BoxMesh.new()
+	slab.size = Vector3(60, 0.2, 60)
+	floor_mesh.mesh = slab
+	floor_mesh.material_override = Content.material("sidewalk", "concrete")
+	_main.add_child(floor_mesh)
+	floor_mesh.global_position = place - Vector3(0, 0.1, 0)
+	# [the pose, how fast they walk in it, crouched or not]
+	var row := [["aim_one", 0.0, false], ["aim_two", 0.0, false], ["aim_two", 1.4, false], ["aim_one", 0.0, true], ["crouch", 0.0, false], ["crouch", 1.4, false], ["lean", 0.0, false], ["sit", 0.0, false],
+		["phone", 0.0, false], ["film", 0.0, false], ["hands_up", 0.0, false], ["talk", 0.0, false], ["sweep", 0.0, false], ["point", 0.0, false], ["kneel", 0.0, false], ["dance", 0.0, false], ["cheer", 0.0, false]]
+	var looks := [["red", "denim", "skin_light"], ["blue", "dark", "skin_tan"], ["mustard", "denim", "skin_dark"], ["white", "navy", "skin_tan"]]
+	for turn in 2:
+		var bodies: Array[Node3D] = []
+		for i in row.size():
+			var body := Humanoid.new()
+			body.configure(looks[i % 4][0], looks[i % 4][1], looks[i % 4][2])
+			_main.add_child(body)
+			bodies.append(body)
+			body.global_position = place + Vector3((i % 9 - 4) * 1.15, 0, i / 9 * 12.0)
+			body.rotation.y = PI * 0.5 if turn == 0 else 0.35
+			if body.has_pose(row[i][0]):
+				body.low = row[i][2]
+				body.set_pose(row[i][0])
+				body.settle()
+				for step in 90 + i * 5:
+					body.animate(row[i][1], 1.0 / 60.0)
+		for n in 2:
+			var middle := place + Vector3(0, 0.95, n * 12.0)
+			await _shot("poses_%s_%d" % [["side", "front"][turn], n + 1], middle + Vector3(0, 0.25, -6.6), middle, 46)
+		for body in bodies:
+			body.free()
 
 
 func _places() -> void:
