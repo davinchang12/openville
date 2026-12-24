@@ -56,7 +56,7 @@ func _process(delta: float) -> void:
 
 ## The game gone out of sight (another tab, another app) may never come back.
 func _notification(what: int) -> void:
-	if (what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED) and by_itself and _left < EVERY - 10.0 and trouble() == "":
+	if (what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED) and by_itself and (_left < EVERY - 10.0 or not _to_write.is_empty()) and trouble() == "":
 		keep()
 
 

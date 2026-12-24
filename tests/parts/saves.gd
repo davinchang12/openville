@@ -155,8 +155,8 @@ func _by_itself() -> void:
 	await _t.frames(60)
 	_t.check(said == {"standing": "", "falling": "air", "chased": "chase", "at sea": "water"}, "the game knows when a save would be a poor one %s" % said)
 	_saving._left = 0.0
-	await _t.get_tree().process_frame
-	await _t.get_tree().process_frame
+	for i in 4:  # (put together in one picture, written in the next)
+		await _t.get_tree().process_frame
 	_t.check(not kept_falling and SaveFile.exists(SaveFile.path(SaveFile.AUTO)) and _saving._left > 60.0, "it keeps itself once you are on your feet again, not in mid-air")
 	_saving.by_itself = false
 
