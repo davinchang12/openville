@@ -276,7 +276,7 @@ var _town := Rect2()
 
 ## Someone of a role, on the sidewalk of a block. `look` says what is theirs alone and
 ## overrides the role's: "lane" (m in from the curb), "speed", "shirt", "pants", "skin",
-## "hijab", "cap".
+## "hijab", "cap", "beach".
 func setup(p_role: StringName, cfg: Dictionary, p_block: Vector2i, start_index: int, p_direction: int, look := {}) -> void:
 	role = p_role
 	var kind: Dictionary = ROLES[role]
@@ -305,6 +305,7 @@ func setup(p_role: StringName, cfg: Dictionary, p_block: Vector2i, start_index: 
 	_body = Humanoid.new()
 	_body.configure(shirt, theirs.get("pants", "denim" if hash(shirt + skin) % 2 == 0 else "dark"), skin, theirs.get("hijab", false))
 	_body.cap = theirs.get("cap", "")
+	_body.beach = theirs.get("beach", false)
 	add_child(_body)
 
 
@@ -589,7 +590,7 @@ func hear(where: Vector3, called := false) -> void:
 			_search_spot = where
 			_search_left = SEARCH_EACH
 		return
-	if not called or role != &"pedestrian" or state != "walk" or needed or posted() or is_crossing() or not visible or not reports.is_empty():
+	if not called or state != "walk" or not may("call") or needed or posted() or is_crossing() or not visible or not reports.is_empty():
 		return
 	var minds := _reacting()
 	if minds and minds.holds_against_you(self) > 0:

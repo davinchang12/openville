@@ -61,7 +61,7 @@
     "color": "white",
     "material": "carpaint",
     "corner": 0.24,
-    "points": 16,
+    "points": 14,
     "arches": [
      [
       -1.65,
@@ -116,13 +116,6 @@
       0.88,
       0.35,
       2.08
-     ],
-     [
-      -0.55,
-      0.99,
-      0.89,
-      0.35,
-      2.12
      ],
      [
       -0.47,
@@ -334,42 +327,12 @@
       "from": "side",
       "shape": [
        [
-        -1.52,
-        0.46
-       ],
-       [
-        -1.505,
-        1.22
-       ]
-      ],
-      "color": "dark",
-      "material": "plastic"
-     },
-     {
-      "from": "side",
-      "shape": [
-       [
         -0.56,
         0.46
        ],
        [
         -0.545,
         2.0
-       ]
-      ],
-      "color": "dark",
-      "material": "plastic"
-     },
-     {
-      "from": "side",
-      "shape": [
-       [
-        -0.72,
-        1.12
-       ],
-       [
-        -0.6,
-        1.16
        ]
       ],
       "color": "dark",
@@ -456,13 +419,12 @@
     ]
    },
    {
-    "type": "rounded",
+    "type": "box",
     "size": [
      1.96,
      0.16,
      0.14
     ],
-    "radius": 0.05,
     "color": "dark",
     "material": "plastic",
     "offset": [
@@ -518,40 +480,20 @@
     "mirror": true
    },
    {
-    "type": "loft",
+    "type": "box",
+    "size": [
+     0.08,
+     0.26,
+     0.16
+    ],
     "color": "dark",
-    "material": "carpaint",
-    "corner": 0.6,
-    "points": 8,
+    "material": "plastic",
     "offset": [
-     1.06,
+     1.08,
      1.42,
      -1.32
     ],
-    "mirror": true,
-    "sections": [
-     [
-      -0.075,
-      0.06,
-      0.06,
-      -0.05,
-      0.1
-     ],
-     [
-      0,
-      0.11,
-      0.11,
-      -0.12,
-      0.17
-     ],
-     [
-      0.05,
-      0.11,
-      0.11,
-      -0.12,
-      0.17
-     ]
-    ]
+    "mirror": true
    }
   ]
  }

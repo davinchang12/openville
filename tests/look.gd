@@ -306,7 +306,7 @@ func _street_life() -> void:
 	var car: Node3D = get_tree().get_nodes_in_group("vehicle").filter(func(v: Node) -> bool: return v.vehicle_id == "base.hatchback")[0]
 	await _go(car.global_position + Vector3(20, 0, 0))
 	var crowd := _gather(car.global_position + Vector3(10.6, 0, 0), 7)
-	car.set_condition(20.0)
+	car.set_condition(14.0)
 	for one: Node3D in crowd:
 		_main.systems["reactions"]._does(one, {"do": "film" if crowd.find(one) % 3 != 2 else "shout", "seconds": [60.0, 60.0]}, "fire", car.global_position, car)
 	await _wait(90)
@@ -324,11 +324,11 @@ func _street_life() -> void:
 	var theirs := func(stage: String) -> bool: return emergency.trips.any(func(trip: RefCounted) -> bool: return trip.kind == "ambulance" and trip.stage == stage)
 	await _till(theirs.bind("working"), 120.0)
 	await _wait(100)
-	await _shot("life_ambulance", at + Vector3(4.5, 2.3, 7.0), at + Vector3(-1.5, 0.7, -1.0), 65)
+	await _shot("life_ambulance", at + Vector3(-4.5, 2.1, 5.0), at + Vector3(0.0, 0.6, 0.0), 60)
 	await _till(theirs.bind("loading"), 30.0)
 	await _wait(110)
 	var carried := hurt.global_position if is_instance_valid(hurt) else at
-	await _shot("life_stretcher", carried + Vector3(4.0, 1.4, 3.5), carried, 60)
+	await _shot("life_stretcher", carried + Vector3(-1.5, 1.3, 5.0), carried, 60)
 	# Whose corner it is.
 	var corner := Vector3(59.7, 0.15, 125.0)
 	await _go(corner + Vector3(8, 0, 22))
@@ -336,12 +336,18 @@ func _street_life() -> void:
 	await _wait(60)
 	await _shot("life_gang_corner", corner + Vector3(-4.6, 1.5, 3.2), corner + Vector3(0.6, 1.0, 0), 60)
 	# Music in the street.
-	events.begin(Content.kinds("events")["base.busker"], {"at": Vector3(59.65, 0.15, 30.0), "yaw": PI * 0.5})
 	await _go(Vector3(70, 0, 40))
-	for one in _gather(Vector3(59.2, 0.15, 26.5), 5):
+	var stage := Vector3.ZERO
+	for one: Node3D in _main.npc_root.get_children():
+		for spot: Dictionary in scenarios.spots(one) if stage == Vector3.ZERO and one.role == &"pedestrian" else []:
+			if spot["place"] == "corner" and spot["side"] == 3 and spot["block"].x > 0:
+				stage = spot["at"]  # (on the west side of a block, looking at the street)
+	events.begin(Content.kinds("events")["base.busker"], {"at": stage, "yaw": PI * 0.5})
+	await _go(stage + Vector3(10, 0, 14))
+	for one in _gather(stage + Vector3(-1.0, 0, -3.2), 5):
 		_main.systems["reactions"]._does(one, {"do": "watch", "seconds": [60.0, 60.0]}, "show", events.where, events.people["busker"])
 	await _wait(240)
-	await _shot("life_busker", Vector3(54.0, 1.8, 26.0), Vector3(60.0, 1.0, 29.6), 60)
+	await _shot("life_busker", stage + Vector3(-5.0, 1.8, 3.6), stage + Vector3(0.4, 0.9, -0.8), 60)
 	# The beach and the pier.
 	var start: Vector3 = _main.pier.get_meta("start")
 	var out: Vector3 = ((_main.pier.get_meta("end") as Vector3) - start) * Vector3(1, 0, 1)
@@ -385,11 +391,13 @@ func _busiest() -> Vector3:
 	var best := Vector3(60, 0.15, 60)
 	var most := 0
 	for one: Node3D in _main.npc_root.get_children():
-		var beside := Nearby.around(&"npc", one.global_position, 13.0).size()
-		if beside > most and not one.posted():
+		if one.posted():
+			continue
+		var beside := Nearby.around(&"npc", one.global_position, 9.0).filter(func(p: Node3D) -> bool: return not p.posted() and p.global_position.distance_to(one.global_position) < 9.0).size()
+		if beside > most:
 			most = beside
 			best = one.global_position
-	print("LOOK %d people within 13 m at %s" % [most, best])
+	print("LOOK %d people within 9 m at %s" % [most, best])
 	return best
 
 
@@ -420,6 +428,10 @@ func _where_they_are(shot_name: String, at: Vector3, from := 8.0) -> void:
 	var side: int = maxi(0, scenarios._side_of(ring, at, 20.0))
 	var road: Vector3 = -scenarios._inward(ring, side)
 	var along := Vector3(-road.z, 0, road.x)
+	# (Whoever is asleep further off wakes when the camera has been there a moment.)
+	_camera.global_position = at + road * from
+	_camera.make_current()
+	await _wait(45)
 	await _shot(shot_name, at + road * from * 0.75 + along * from * 0.6 + Vector3.UP * 1.9, at + Vector3.UP * 0.9, 65)
 
 

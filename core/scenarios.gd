@@ -44,7 +44,7 @@ const OUT_OF_TOWN := ["sand", "shore", "pier"]
 const DOG_FOR := 9
 const MOST_DOGS := 4
 const VISITORS := 9
-const VISITORS_LOW := 5
+const VISITORS_LOW := 7
 
 var world: Node
 var rng := RandomNumberGenerator.new()
@@ -451,7 +451,8 @@ func _a_visitor(camera: Camera3D, arrived: bool) -> void:
 	var gap := camera.global_position.distance_to(spot["at"])
 	if gap > PersonScript.SLEEP_DISTANCE - 4.0 or not (arrived or gap > 60.0 or (gap > 15.0 and not camera.is_position_in_frustum(spot["at"]))):
 		return
-	var person := Strangers.make(world, self, rng, spot["at"])
+	var pants: Array = ["teal_dark", "mustard", "navy", "red"]
+	var person := Strangers.make(world, self, rng, spot["at"], &"pedestrian", {"beach": what["place"] != "pier", "pants": pants[rng.randi() % pants.size()] if what["place"] != "pier" else "denim"})
 	_visitors.append(person)
 	_out_there(person, what, spot)
 

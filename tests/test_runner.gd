@@ -5673,11 +5673,14 @@ func _run() -> void:
 	var dg_city: Dictionary = _main.region["city"]
 	var dg_cell: float = float(dg_city.get("block_size", 40.0)) + float(dg_city.get("road_width", 12.0))
 	var dg_town := Rect2(0, 0, int(dg_city.get("blocks_x", 3)) * dg_cell, int(dg_city.get("blocks_z", 3)) * dg_cell)
+	# (In a junction the block beside them may be on either side of their car: none of those
+	# while there is another.)
+	var dg_between := func(dg_at: Vector3) -> bool: return [dg_at.x, dg_at.z].any(func(dg_x: float) -> bool: return absf(fposmod(dg_x, dg_cell) - dg_cell * 0.5) < dg_cell * 0.5 - 12.0)
 	var dg_plain := func() -> Node3D:
 		var dg_in_town := func(dg_o: Node) -> bool: return dg_town.has_point(Vector2(dg_o.global_position.x, dg_o.global_position.z))  # (not on its way out)
-		# (Nor in a junction, where the block beside them may be on either side of their car.)
-		var dg_between := func(dg_o: Node) -> bool: return [dg_o.global_position.x, dg_o.global_position.z].any(func(dg_x: float) -> bool: return absf(fposmod(dg_x, dg_cell) - dg_cell * 0.5) < dg_cell * 0.5 - 12.0)
-		var dg_c: Node3D = _main.traffic.cars().filter(func(dg_o: Node) -> bool: return not dg_o.police and not dg_o.locked and not dg_o.def.get("rider_visible", false) and dg_in_town.call(dg_o) and dg_between.call(dg_o))[0]
+		var dg_all: Array = _main.traffic.cars().filter(func(dg_o: Node) -> bool: return not dg_o.police and not dg_o.locked and not dg_o.def.get("rider_visible", false) and dg_in_town.call(dg_o))
+		var dg_best: Array = dg_all.filter(func(dg_o: Node) -> bool: return dg_between.call(dg_o.global_position))
+		var dg_c: Node3D = (dg_all if dg_best.is_empty() else dg_best)[0]
 		dg_c.driver["fighter"] = false
 		dg_c.driver["locks"] = false
 		return dg_c
@@ -5737,7 +5740,7 @@ func _run() -> void:
 				dg_far_side = true
 		dg_got.append(is_instance_valid(dg_one) and _flat_distance(dg_one.global_position, dg_spot.origin) > 8.0 and dg_into == 0)
 		dg_got.append(dg_through)
-	check(dg_got == ["flee", true, true, true, 0, true, true, true, 0] and dg_far_side and player.vehicle != null,
+	check(dg_got == ["flee", true, true, true, 0, true, true, true, 0] and (dg_far_side or not dg_between.call(dg_spot.origin)) and player.vehicle != null,
 			"pulled out, the driver is on the road at their door, looking as they did, and runs off round the block beside them (more than 8 m in 4 s, never into it), round their car, not through it; nobody saw it, so no stars (%s; door %s, block %s; to the far side of the car: %s)" % [dg_got, dg_door, dg_one.block if is_instance_valid(dg_one) else Vector2i(-1, -1), dg_far_side])
 	# Once nobody can see them, they are gone: they are not from here.
 	var dg_round_done := true

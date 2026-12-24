@@ -17,6 +17,8 @@ var hair := "hair"
 var hijab := false
 ## A cap's colour (set before the body is built): they are in uniform. "" for none.
 var cap := ""
+## Dressed for the beach: shorts and short sleeves (set before the body is built).
+var beach := false
 
 ## What they are doing with their body. Some hold still ("sit", "ride", "down", "prone",
 ## "thrown"), "swim" has a call of its own, and the rest go on in `animate`: "stand", "crouch",
@@ -56,8 +58,8 @@ const VISIBLE_UP_TO := 160.0
 const STILL := {"lean": Motion.LEANING, "kneel": Motion.KNEELING, "dance": Motion.DANCING}
 ## The height of the hips in a pose that is not standing (m), and how far the body is
 ## tipped over (degrees: 90 on the back, -90 on the face).
-const LOW := {"sit": 0.47, "ride": 0.86, "down": 0.14, "prone": 0.14}
-const TIPPED := {"down": 90.0, "prone": -90.0}
+const LOW := {"sit": 0.47, "ride": 0.86, "down": 0.14, "prone": 0.14, "sunbathe": 0.14}
+const TIPPED := {"down": 90.0, "prone": -90.0, "sunbathe": 90.0}
 ## Seconds from one pose to the next, and up off the ground.
 const CHANGE := 0.22
 const GET_UP := 0.5
@@ -174,10 +176,13 @@ func _ready() -> void:
 		if hijab:
 			legs = "long_skirt" if cut < 6 else "trousers"
 			sleeves = "long"
-		elif woman and cut < 4:
+		elif woman and cut < 4 and not beach:
 			legs = "skirt"
 			if cut < 2:
 				bottom = Content.color(shirt)  # a dress
+		elif beach:
+			sleeves = "short"
+			legs = "shorts"
 		elif cut > 7 and pants == "denim":
 			legs = "shorts"
 	var head := "cap" if uniform else "hijab"

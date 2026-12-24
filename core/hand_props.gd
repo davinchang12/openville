@@ -57,9 +57,9 @@ static func mesh_of(what: String) -> Mesh:
 			batch.put(shape, at.translated(palm), Color(color), "paint")
 		match what:
 			"rod":
-				put.call(CityShapes.tube(PackedVector3Array([Vector3(0, 0.22, 0.05), Vector3(0, -0.4, -0.2), Vector3(0, -1.3, -0.72), Vector3(0, -2.1, -1.02)]), PackedFloat32Array([0.014, 0.011, 0.007, 0.003]), 5), Transform3D.IDENTITY, "3b3f46")
+				put.call(CityShapes.tube(PackedVector3Array([Vector3(0, 0.22, 0.14), Vector3(0, -0.35, -0.28), Vector3(0, -0.9, -0.74), Vector3(0, -1.45, -1.13), Vector3(0, -2.0, -1.42)]), PackedFloat32Array([0.014, 0.012, 0.009, 0.006, 0.003]), 6), Transform3D.IDENTITY, "3b3f46")
 				put.call(StreetKit.unit("drum"), StreetKit.sized(Vector3(0.06, 0.05, 0.06), Vector3(0, -0.06, 0.02), Vector3(0, 0, 90)), "c9ccd1")
-				put.call(CityShapes.tube(PackedVector3Array([Vector3(0, -2.1, -1.02), Vector3(0, -2.75, 1.9)]), PackedFloat32Array([0.002]), 3), Transform3D.IDENTITY, "e8edf0")
+				put.call(CityShapes.tube(PackedVector3Array([Vector3(0, -2.0, -1.42), Vector3(0, -2.5, 2.0)]), PackedFloat32Array([0.002]), 3), Transform3D.IDENTITY, "e8edf0")
 			"cup":
 				put.call(CityShapes.tube(PackedVector3Array([Vector3(0, 0, 0.055), Vector3(0, 0, -0.06)]), PackedFloat32Array([0.028, 0.037]), 9, true), Transform3D.IDENTITY, "efe9df")
 				put.call(CityShapes.tube(PackedVector3Array([Vector3(0, 0, 0.025), Vector3(0, 0, -0.025)]), PackedFloat32Array([0.0325, 0.036]), 9), Transform3D.IDENTITY, "b5651d")
