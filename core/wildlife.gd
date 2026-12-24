@@ -89,6 +89,7 @@ var _made: Dictionary = {}
 ## The herd that is just coming out, and how many more are in it.
 var _coming: Dictionary = {}
 var _to_come := 0
+var _tries_left := 0  # to have the first herds of a place come out
 var _now := 0.0
 var _soon: Array[Dictionary] = []
 var _heights: Dictionary = {}
@@ -133,6 +134,7 @@ func restore(_data: Dictionary) -> void:
 	for one in animals.duplicate():
 		take_in(one)
 	_to_come = 0
+	_tries_left = 0
 	_was_at = Vector3.INF
 
 
@@ -147,6 +149,8 @@ func _process(delta: float) -> void:
 	if _look_in <= 0.0:
 		_look_in = LOOK
 		_look()
+	elif _tries_left > 0:
+		_first_ones(1 if _unwatched() else 0)
 	elif _to_come > 0:
 		_one_more_comes()
 	for i in range(_soon.size() - 1, -1, -1):
@@ -195,17 +199,36 @@ func _look() -> void:
 		return
 	if your_place.distance_to(_was_at) > JUMP:
 		_was_at = your_place
-		for n in TRIES_AT_FIRST:
-			if animals.size() >= room():
-				break
-			_herd_out(true)
+		_tries_left = TRIES_AT_FIRST
+		# (While it is dark, a herd a picture.)
+		if not _unwatched():
+			_first_ones(TRIES_AT_FIRST)
 		return
 	_was_at = your_place
+	if _tries_left > 0:
+		return
 	if _to_come > 0:
 		return
 	for n in TRIES if _speed < FAST else 1:
 		if animals.size() >= room() or _herd_out(false):
 			break
+
+
+## Is it dark, or has a menu the screen?
+func _unwatched() -> bool:
+	return world.city != null and (world.city.get("unhurried") == true or world.city.get("gently") == true)
+
+
+## The herds that were there before you came, so many of them at most (0: and no more then).
+func _first_ones(herds_at_most: int) -> void:
+	if herds_at_most == 0:
+		_tries_left = 0
+	while _tries_left > 0 and herds_at_most > 0:
+		_tries_left -= 1
+		if animals.size() >= room():
+			_tries_left = 0
+		elif _herd_out(true):
+			herds_at_most -= 1
 
 
 ## How many there may be.

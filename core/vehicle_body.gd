@@ -7,6 +7,9 @@ extends RefCounted
 ## the blow are cut smaller first. What happened is a short list (`dents`, `off`), and the
 ## list is what is saved: the same list gives the same wreck.
 ##
+## A crash is the worst moment for it to take long, and there are two in each: so what is hit
+## is bent over the next pictures, one step of one body in each (_later()).
+##
 ## A panel (a bumper, a door) is triangles of the skin that the model marks with a role.
 ## Taken off, they are handed out as a mesh to fall on the road, and what is left there is
 ## the dark behind it.
@@ -40,6 +43,10 @@ var _index := PackedInt32Array()
 var _piece_of := PackedByteArray()  # for each triangle: 0, or which of _names, from 1
 var _names: Array = []
 var _to_show := false
+var _near := PackedInt32Array()  # the triangles the blow being worked on may reach
+
+## What is still to be done to all of them: [body, what].
+static var _waiting: Array[Array] = []
 
 
 ## skin: the instance that draws the bodywork from close by. pieces: from the recipe.
@@ -60,16 +67,52 @@ func hit(at: Vector3, way: Vector3, speed: float) -> void:
 		return
 	var push := way.normalized() * minf(DEEPEST, speed * DEPTH_PER_SPEED)
 	dents.append([at, push])
-	_own_copy()
-	_bend(at, push)
-	_show_soon()
+	_later(_find_near.bind(at, push))
+	_later(_bend.bind(at, push))
+	_later(_show)
 
 
-## Takes a panel off. Returns it as a mesh, both its sides, or null where there is none.
-func take_off(piece: Array) -> ArrayMesh:
+## Takes a panel off, and once that is done tells `then` with it as a mesh, both its sides.
+func tear_off(piece: Array, then: Callable) -> void:
 	if _skin == null or not has_piece(piece):
-		return null
+		return
 	off.append(piece)
+	_later(func() -> void:
+		var loose := _cut_out(piece)
+		if loose:
+			then.call(loose))
+	_later(_show)
+
+
+## Puts it off to one of the next pictures.
+func _later(what: Callable) -> void:
+	if _waiting.is_empty():
+		_in_the_next_picture()
+	_waiting.append([self, what])
+
+
+static func _in_the_next_picture() -> void:
+	(Engine.get_main_loop() as SceneTree).process_frame.connect(_do_one, CONNECT_ONE_SHOT)
+
+
+static func _do_one() -> void:
+	if _waiting.is_empty():
+		return
+	var next: Array = _waiting.pop_front()
+	if not _waiting.is_empty():
+		_in_the_next_picture()
+	if is_instance_valid(next[0]._skin):
+		(next[1] as Callable).call()
+
+
+## Without what was still to be done to it.
+func _forget() -> void:
+	for i in range(_waiting.size() - 1, -1, -1):
+		if _waiting[i][0] == self:
+			_waiting.remove_at(i)
+
+
+func _cut_out(piece: Array) -> ArrayMesh:
 	_own_copy()
 	var mark := _names.find(piece) + 1
 	var points := PackedVector3Array()
@@ -93,7 +136,6 @@ func take_off(piece: Array) -> ArrayMesh:
 		for k in 3:
 			var i: int = corners[k]
 			_index[t * 3 + k] = _add(_points[i] - _normals[i] * BEHIND, _normals[i], dark, behind)
-	_show_soon()
 	if points.is_empty():
 		return null
 	var arrays := []
@@ -109,6 +151,7 @@ func take_off(piece: Array) -> ArrayMesh:
 
 ## As it left the factory.
 func mend() -> void:
+	_forget()
 	dents.clear()
 	off.clear()
 	_points = PackedVector3Array()
@@ -138,9 +181,13 @@ func from_list(blows: Array, gone: Array) -> void:
 		var at := Vector3(float(blow[0]), float(blow[1]), float(blow[2]))
 		var push := Vector3(float(blow[3]), float(blow[4]), float(blow[5]))
 		dents.append([at, push])
+		_find_near(at, push)
 		_bend(at, push)
 	for piece: Array in gone:
-		take_off([String(piece[0]), int(piece[1])])
+		var its := [String(piece[0]), int(piece[1])]
+		if has_piece(its):
+			off.append(its)
+			_cut_out(its)
 	_show_soon()
 
 
@@ -160,7 +207,7 @@ func _own_copy() -> void:
 			_piece_of[t] = k + 1
 
 
-## Once a picture, however many blows and panels there were in it.
+## Once a picture, however many blows and panels it was given.
 func _show_soon() -> void:
 	if not _to_show:
 		_to_show = true
@@ -191,17 +238,26 @@ func _add(point: Vector3, normal: Vector3, tint: Color, finish: Vector2) -> int:
 	return _points.size() - 1
 
 
+static func _radius(deep: float) -> float:
+	return 0.4 + deep * 2.6
+
+
+## The triangles round `at` that a cut or a push along `push` may reach.
+func _find_near(at: Vector3, push: Vector3) -> void:
+	_own_copy()
+	_near = PackedInt32Array()
+	var reach := (_radius(push.length()) + 1.2) * (_radius(push.length()) + 1.2)
+	for t in _piece_of.size():
+		if _points[_index[t * 3]].distance_squared_to(at) < reach:
+			_near.append(t)
+
+
 ## Pushes everything round `at` along `push`: all of it in the middle, less and less out
 ## to the edge, unevenly, as sheet metal crumples.
 func _bend(at: Vector3, push: Vector3) -> void:
 	var deep := push.length()
-	var radius := 0.4 + deep * 2.6
-	var near := PackedInt32Array()  # the triangles a cut or a push may reach
-	var reach := (radius + 1.2) * (radius + 1.2)
-	for t in _piece_of.size():
-		if _points[_index[t * 3]].distance_squared_to(at) < reach:
-			near.append(t)
-	near = _finer(near, at, radius)
+	var radius := _radius(deep)
+	var near := _finer(_near, at, radius)
 	var bare := Color(0.42, 0.42, 0.43)
 	var paint := CarPaint.uv("carpaint", "")
 	var done := {}

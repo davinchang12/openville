@@ -54,9 +54,9 @@ func blow(where: Vector3, way: Vector3, speed: float) -> void:
 
 ## A panel comes off and falls on the road.
 func tear_off(panel: Array) -> void:
-	var mesh: ArrayMesh = _model.body.take_off(panel)
-	if mesh:
-		LoosePanel.drop(_vehicle, mesh, _model.global_transform, _vehicle.moving())
+	_model.body.tear_off(panel, func(mesh: ArrayMesh) -> void:
+		if is_instance_valid(_vehicle) and _vehicle.is_inside_tree():
+			LoosePanel.drop(_vehicle, mesh, _model.global_transform, _vehicle.moving()))
 
 
 ## The panels it still has.
