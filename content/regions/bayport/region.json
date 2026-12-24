@@ -653,7 +653,7 @@
 					"stops": [
 						{"name": "Bayport Central", "at": [-632, 90]},
 						{"name": "Banyan Gardens", "at": [-455, 74]},
-						{"name": "Banyan Garage", "at": [-290, 56]},
+						{"name": "Banyan Garage", "at": [-300, 56]},
 						{"name": {"en": "Glasswater Bank", "id": "Bank Glasswater"}, "at": [-85, -152]},
 						{"name": "Heron Beach", "at": [157, 28]},
 						{"name": "Halyard Marina", "at": [90, 317]},
@@ -666,9 +666,9 @@
 					"speed": 10, "gain": 1, "stands": 14, "every": 2.5,
 					"stops": [
 						{"name": "Redcliff", "at": [-1961, 1176]},
-						{"name": {"en": "Airfield", "id": "Lapangan terbang"}, "at": [-2034, 900]},
+						{"name": {"en": "Airfield", "id": "Lapangan terbang"}, "at": [-2030, 836]},
 						{"name": "Marlow Springs", "at": [-1979, 470]},
-						{"name": {"en": "Airfield", "id": "Lapangan terbang"}, "at": [-2044, 880]}
+						{"name": {"en": "Airfield", "id": "Lapangan terbang"}, "at": [-2040, 826]}
 					]
 				}
 			]

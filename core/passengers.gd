@@ -19,6 +19,8 @@ const UNSEEN := 30.0
 const POSES := ["stand", "phone", "stand", "read", "stand"]
 ## Getting on takes no more than this (s): who has not made it by then stays.
 const BOARDS_FOR := 11.0
+## Nobody new comes for so long after something called (s).
+const QUIET_AFTER := 20.0
 
 var world: Node
 ## Twelve numbers, one for each two hours: how many wait at a stop with a "share" of 1.
@@ -26,6 +28,7 @@ var hours: Array = []
 var _stops: Dictionary = {}  # key -> {at, spots, way, share, who: {spot -> person}, here}
 var _walking: Array[Node3D] = []  # got out, on their way off
 var _look := 0.0
+var _now := 0.0
 var _dice := RandomNumberGenerator.new()
 
 
@@ -38,7 +41,7 @@ func setup(p_world: Node, p_hours: Array) -> void:
 ## spots: where they stand, the best first, facing (-Z) where it will come from. way: from
 ## there to where they come from and go off to. share: how busy it is next to the others.
 func add_stop(key: Variant, at: Vector3, spots: Array[Transform3D], way: Array[Vector3], share: float) -> void:
-	_stops[key] = {"at": at, "spots": spots, "way": way, "share": share, "who": {}, "here": false}
+	_stops[key] = {"at": at, "spots": spots, "way": way, "share": share, "who": {}, "here": false, "called": -INF}
 
 
 func waiting(key: Variant) -> int:
@@ -50,6 +53,7 @@ func _process(delta: float) -> void:
 	if _look > 0.0 or _stops.is_empty():
 		return
 	_look = LOOK
+	_now += LOOK
 	var you: Vector3 = world.player.global_position
 	for stop: Dictionary in _stops.values():
 		var far: float = stop["at"].distance_to(you)
@@ -84,7 +88,7 @@ func _keep(stop: Dictionary, far: float, you: Vector3) -> void:
 	var wanted := mini(roundi(Population.at_hour(hours, world.day_night.time_of_day) * float(stop["share"]) * room), stop["spots"].size())
 	var at_once: bool = not stop["here"] and far > UNSEEN
 	stop["here"] = true
-	while who.size() < wanted:
+	while who.size() < wanted and _now - float(stop["called"]) > QUIET_AFTER:
 		var free := range(stop["spots"].size()).filter(func(spot: int) -> bool: return not who.has(spot))
 		var spot: int = free[_dice.randi() % mini(free.size(), 4)]
 		var there: Transform3D = stop["spots"][spot]
@@ -133,6 +137,7 @@ func call_at(key: Variant, doors: Array[Dictionary], room: int, off: int, on_boa
 	var stop: Dictionary = _stops[key]
 	if not stop["here"]:
 		return
+	stop["called"] = _now
 	for k in off:
 		var door := doors[_dice.randi() % doors.size()]
 		var one := _someone(door["in"])

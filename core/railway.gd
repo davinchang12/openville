@@ -32,7 +32,7 @@ const SHUTS_BEFORE := 17.0
 const OPENS_AFTER := 2.5
 ## Braking for something on the track (m/s²), as far ahead as it looks (m), and how near it
 ## stops. After so long it goes on at a walk and pushes it off (s, m/s).
-const BRAKES := 1.7
+const BRAKES := 2.4
 const LOOKS_AHEAD := 190.0
 const MINDS_EVERY := 0.1
 const STOPS_SHORT := 9.0
@@ -332,6 +332,7 @@ func _run(unit: int, delta: float, drove: bool, here: Vector3) -> void:
 	var at := state(unit)
 	body.place(line, at["s"], at["way"], float(at["speed"]) * _rate[unit], drove, delta)
 	body.man_the_cab(body.global_position.distance_to(here) < 60.0)
+	body.light_up(here)
 	_call(unit, body, at, delta, drove)
 
 
@@ -358,8 +359,8 @@ func _call(unit: int, body: Node3D, at: Dictionary, delta: float, drove: bool) -
 	_seat_them(unit, body)
 	crowd.call_at([station_of(stop), side_of(stop)], doors, 24 - _load[unit], off if left > 6.0 else 0, func() -> void:
 		_load[unit] += 1
-		if bodies.get(unit) == body:
-			_seat_them(unit, body))
+		if bodies.has(unit):
+			_seat_them(unit, bodies[unit]))
 
 
 func _seat_them(unit: int, body: Node3D) -> void:
