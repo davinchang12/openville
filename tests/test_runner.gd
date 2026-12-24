@@ -2357,7 +2357,7 @@ func _run() -> void:
 	check(bystander.state == "walk", "a passer-by is just walking")
 	_face(player, punched, 1.2)
 	var landed: Node3D = player.punch()
-	check(landed == punched and is_equal_approx(punched.health, 100.0 - player.PUNCH_DAMAGE), "a punch lands on whoever stands in front (%.0f hp left)" % punched.health)
+	check(landed == punched and is_equal_approx(punched.health, 100.0 - player.PUNCH_DAMAGE * player.strength), "a punch lands on whoever stands in front (%.0f hp left)" % punched.health)
 	check(punched.state == "flee", "a punched pedestrian runs away (%s)" % punched.state)
 	check(bystander.state == "flee", "people who saw it run too (%s)" % bystander.state)
 	check(player.punch() == null, "punches need a moment between them")
