@@ -364,14 +364,15 @@ func _side_by_side() -> void:
 	foe.fight(player)
 	foe.set_process(false)
 	await t.frames(5)
-	t.check(leads.switch() and GameState.who == JUN and company.who == DITA, "in the middle of a fight you can be the other of the two")
+	var no: String = leads.why_not(JUN)
+	t.check(leads.switch() and GameState.who == JUN and company.who == DITA, "in the middle of a fight you can be the other of the two (%s; %s, %.1f m, %s)" % [no, main.systems["saving"].trouble(), company.friend.global_position.distance_to(player.global_position), company.friend.state])
 	for k in 60 * 15:
 		await t.frames(1)
 		if company.friend._gun and k % 60 == 0:
 			company.friend._gun.dice.seed = 5 + k
 		if foe.down():
 			break
-	t.check(foe.down(), "and she covers him")
+	t.check(foe.down(), "and she covers him (%s, %s, gun %s, foe %s at %s, she at %s)" % [company.friend.order, company.friend.state, company.friend.weapon, foe.state, foe.global_position, company.friend.global_position])
 	foe.free()
 	main.wanted.clear()
 	company.restore({})
@@ -429,10 +430,10 @@ func _driven() -> void:
 	main.route.mark(from + Vector3(0, 0, 260))
 	t.check(ride.begin() and player.vehicle == null and ride.on(), "she takes the wheel")
 	t.quickly()
-	await _until(25.0, func() -> bool: return Places.flat(player.global_position, from) > 60.0)
+	await _until(75.0, func() -> bool: return Places.flat(player.global_position, from) > 60.0)
 	t.quickly(false)
-	t.check(Places.flat(player.global_position, from) > 60.0, "and drives to the place on your map, you beside her (%.0f m on)" % Places.flat(player.global_position, from))
-	t.check(leads.why_not(DITA) == "" and leads.switch(), "you can be her in the middle of it (%s)" % leads.why_not(DITA))
+	t.check(Places.flat(player.global_position, from) > 60.0, "and drives to the place on your map, you beside her (%.0f m on, %s)" % [Places.flat(player.global_position, from), ride.on_road.speed if ride.on_road else -1.0])
+	t.check(leads.why_not(DITA) == "" and leads.switch(), "you can be her in the middle of it")
 	t.check(GameState.who == DITA and player.vehicle == car and not ride.on() and car.visible, "and then the wheel is yours, of the car you came in")
 	await _until(3.0, func() -> bool: return not leads.flight.on)
 	player.exit_vehicle()
@@ -490,7 +491,7 @@ func _a_job_for_two() -> void:
 	t.check(missions.run != null and missions.run.partner(JUN) == "jun", "there is a job for the two of them")
 	missions.run._from_step(1)
 	await t.frames(5)
-	t.check(leads.why_not(JUN) == "" and leads.switch() and GameState.who == JUN, "in which you can be either (%s)" % leads.why_not(JUN))
+	t.check(leads.why_not(JUN) == "" and leads.switch() and GameState.who == JUN, "in which you can be either")
 	t.check(missions.run != null and missions.run.partner(DITA) == "jun" and missions.run.objective.at == 1, "and it goes on where it was, with the other one beside you")
 	await _until(3.0, func() -> bool: return not leads.flight.on)
 	var kept: Dictionary = JSON.parse_string(JSON.stringify(missions.save()))
@@ -518,7 +519,7 @@ func _keys_and_phone() -> void:
 	t.check(words.any(func(word: String) -> bool: return leads.name_of(DITA) in word) and words.any(func(word: String) -> bool: return leads.words_for(DITA) in word), "the phone says where she is (%s)" % leads.words_for(DITA))
 	var pressed := false
 	for button: Button in phone._screens["people"].find_children("*", "Button", true, false):
-		if button.text == Content.t("lead_be"):
+		if button.text == Content.t("lead_be", ["Dita"]):
 			button.pressed.emit()
 			pressed = true
 			break

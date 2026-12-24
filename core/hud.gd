@@ -211,6 +211,8 @@ func _place() -> void:
 		bar.size = Vector2(width * 0.8, 5)
 	_way.position = Vector2(map.get_center().x - _way.size.x * 0.5, map.end.y + 3.0)
 	_notice.position = Vector2(map.end.x + 14.0 if touched else margin, margin)
+	if touched and screen.x < SMALL:  # (no room beside the map: under it, and the bars)
+		_notice.position = Vector2(margin, map.end.y + 46.0)
 	_money.add_theme_font_size_override("font_size", 22 if small else 28)
 	_delta.add_theme_font_size_override("font_size", 17 if small else 20)
 	_speed.position = Vector2(map.end.x + 16.0, map.end.y - 48.0)

@@ -2,7 +2,7 @@
 	"_about": "The people one can play and changing over between them (core/leads.gd, core/lead_ride.gd).",
 	"en": {
 		"control_switch": "Change person",
-		"lead_be": "Be them",
+		"lead_be": "Be %s",
 		"lead_ask": "Come along",
 		"lead_send": "Send home",
 		"lead_come": "Come along",
@@ -28,7 +28,7 @@
 	},
 	"id": {
 		"control_switch": "Ganti orang",
-		"lead_be": "Jadi dia",
+		"lead_be": "Jadi %s",
 		"lead_ask": "Ajak ikut",
 		"lead_send": "Suruh pulang",
 		"lead_come": "Ikut lagi",

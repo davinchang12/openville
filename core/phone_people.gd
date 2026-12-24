@@ -29,7 +29,7 @@ func fill() -> void:
 	var company := system("company")
 	_the_other_one(company)
 	var numbers := known()
-	if numbers.is_empty():
+	if numbers.is_empty() and system("leads").other() == "":
 		words(Content.t("people_none"), Style.MUTED)
 	for id: String in numbers:
 		var def: Dictionary = Content.people[id]
@@ -46,7 +46,7 @@ func _the_other_one(company: Node) -> void:
 	var def: Dictionary = Content.people[id]
 	row(StringName("giver_" + String(def["letter"])), Content.display_name(def), leads.words_for(id), "", Style.MONEY, call_up.bind(id), Style.CARD_LIT)
 	var with_you: bool = company.who == id
-	pills([[Content.t("lead_be"), func() -> void: leads.switch(id), true], [Content.t("lead_send" if with_you else "lead_ask"), company.ask.bind(id)]])
+	pills([[Content.t("lead_be", [Content.display_name(def).get_slice(" ", 0)]), func() -> void: leads.switch(id), true], [Content.t("lead_send" if with_you else "lead_ask"), company.ask.bind(id)]])
 	if not with_you:
 		return
 	var ride := system("lead_ride")

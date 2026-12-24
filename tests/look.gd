@@ -179,6 +179,7 @@ func _run() -> void:
 		await _air()
 		await _weapons()
 		await _arms()
+	if part in [0, 4, 9]:  # (9: nothing but these)
 		await load("res://tests/look_leads.gd").new().run(self)
 	if part in [0, 8]:
 		await _games()

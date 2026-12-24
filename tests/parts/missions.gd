@@ -467,6 +467,7 @@ func _medals_and_again() -> void:
 	_t.check(_missions.medal_for(def, good.merged({"wanted": true}, true)) == "silver", "most of them silver")
 	_t.check(_missions.medal_for(def, {"seconds": 90.0, "hurt": 10.0, "bumps": 0.0, "wanted": false}) == "bronze", "and none of them bronze")
 	_missions.restore({"done": {"bayport.night_shift": "bronze"}})
+	_main.systems["leads"].be(_missions.lead_of(Content.missions["bayport.night_shift"]))  # (the last one played was somebody else's)
 	var before := GameState.money
 	var facts: int = _missions.facts.size()
 	_t.check(_missions.start("bayport.night_shift", true), "one that is done can be played again")
