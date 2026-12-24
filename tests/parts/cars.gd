@@ -40,6 +40,7 @@ func run(p_t: Node) -> void:
 	await _queue()
 	await _on_foot_in_the_lane()
 	await _siren()
+	await _backing_off()
 	await _crashed_out()
 	await _tempers()
 	await _taxi()
@@ -60,6 +61,8 @@ func _empty_the_town() -> void:
 	main.traffic.set_process(false)
 	if main.highway:
 		main.highway.set_process(false)
+	for filler in ["events", "gangs", "scenarios", "emergency"]:  # (who put people and cars out by themselves)
+		main.systems[filler].set_process(false)
 	for car in t.get_tree().get_nodes_in_group("on_wheels"):
 		car.free()
 	for person in _people():
@@ -68,9 +71,9 @@ func _empty_the_town() -> void:
 		car.free()
 
 
-## Whoever is about, but for those who stand at a counter.
+## Whoever is about, but for those who stand at a counter or wait to give you a job.
 func _people() -> Array:
-	return t.get_tree().get_nodes_in_group("npc").filter(func(one: Node) -> bool: return not one.posted() and not one.is_queued_for_deletion())
+	return t.get_tree().get_nodes_in_group("npc").filter(func(one: Node) -> bool: return not one.posted() and one.role != &"cast" and not one.is_queued_for_deletion())
 
 
 func _pad() -> void:
@@ -525,6 +528,26 @@ func _siren() -> void:
 	car.free()
 
 
+## A driver backing off to go round someone stands still once you are at their door.
+func _backing_off() -> void:
+	player.global_position = Vector3(26, 0.3, 26)
+	var truck := _parked("base.truck", 24.0)
+	var car := _driver("base.sedan", 15.0, 8.0)
+	var went: Array[float] = []
+	for stunned: float in [0.0, 5.0]:
+		car.speed = 0.0
+		car._stunned = stunned
+		var from := car.global_position
+		for i in 40:
+			car.mind._backing = true
+			await t.get_tree().physics_frame
+		went.append(car.global_position.distance_to(from))
+	t.check(went[0] > 0.3 and went[1] < 0.02, "a driver who backs off to go round stops for whoever is at their door (%.2f m, then %.2f m)" % went)
+	for one: Node in [truck, car]:
+		if is_instance_valid(one):
+			one.free()
+
+
 ## Hit hard, a car leaves the traffic: loose, dented, and its driver gets out once it stands.
 func _crashed_out() -> void:
 	player.global_position = Vector3(26, 0.3, 26)
@@ -549,7 +572,7 @@ func _crashed_out() -> void:
 	while loose and not loose.dazed.is_empty() and waited < 600:
 		await t.get_tree().physics_frame
 		waited += 1
-	t.check(loose and loose.dazed.is_empty() and _people().size() == 1 and absf(loose.global_position.y) < 0.2, "who gets out once it stands still on the road (after %.1f s)" % (waited / 60.0))
+	t.check(loose and loose.dazed.is_empty() and _people().size() == 1 and absf(loose.global_position.y) < 0.2, "who gets out once it stands still on the road (after %.1f s; %s about, car at %.2f m)" % [waited / 60.0, _people().map(func(one: Node) -> String: return "%s %s" % [one.role, one.state]), loose.global_position.y if loose else NAN])
 	for one in _people() + [truck, loose]:
 		if one:
 			one.free()
