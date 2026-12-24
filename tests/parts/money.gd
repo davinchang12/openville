@@ -265,7 +265,7 @@ func _the_bank() -> void:
 	var clear := []
 	for k in range(1, path.size()):
 		var ray := PhysicsRayQueryParameters3D.create(path[k - 1] + Vector3.UP * 0.9, path[k] + Vector3.UP * 0.9, 1)
-		var hit := _main.get_world_3d().direct_space_state.intersect_ray(ray)
+		var hit: Dictionary = _main.get_world_3d().direct_space_state.intersect_ray(ray)
 		if not hit.is_empty():
 			clear.append("%d: %s" % [k, hit["position"]])
 	_t.check(clear.is_empty(), "both open, nothing stands in the way from the street to the money %s" % [clear])

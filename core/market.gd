@@ -34,6 +34,10 @@ var _hour := 0
 func setup(p_world: Node) -> void:
 	world = p_world
 	_open()
+	_listen.call_deferred()  # (when all the systems stand)
+
+
+func _listen() -> void:
 	GameState.crime.connect(func(kind: String, _where: Vector3, by: Node) -> void:
 		if by == world.player:
 			stir(kind))
