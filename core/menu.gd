@@ -37,7 +37,7 @@ const TITLE_HOUR := 18.15
 ## How long it waits for the key an action is to go on (s).
 const WAITS := 6.0
 ## How long it may stay dark for the street you come out in (ms).
-const LONGEST_DARK := 2500
+const LONGEST_DARK := 4000
 
 var _world: Node
 var _shade: Control

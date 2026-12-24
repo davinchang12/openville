@@ -53,8 +53,10 @@ const SHARE := 0.16
 const HURRY := 0.3
 const IN_MENU := 0.5
 const FRONT := 45.0
-## Where pictures come late it is less, down to this much of it.
+## Where pictures come late it is less, down to this much of it; but what is missing right in
+## front of you is seen for as long as it is, so that is never put off as far.
 const LEAST := 0.12
+const LEAST_IN_FRONT := 0.45
 ## Late: this many times as long since the last one as there should be; or this many times
 ## as long on average over the last ten or so.
 const LATE := 1.25
@@ -304,11 +306,12 @@ func _process(delta: float) -> void:
 func _allowance(delta: float) -> float:
 	_behind = lerpf(_behind, minf(delta / Screen.between, 2.0), 0.1)
 	if delta > Screen.between * LATE and not unhurried:
-		_ease = maxf(_ease * 0.7, LEAST)
+		_ease *= 0.7
 	elif _behind > LATE_ON_AVERAGE and not unhurried:
-		_ease = maxf(_ease * 0.95, LEAST)
+		_ease *= 0.95
 	else:
-		_ease = minf(_ease + 0.02, 1.0)
+		_ease += 0.02
+	_ease = clampf(_ease, LEAST_IN_FRONT if _nearest_missing < FRONT else LEAST, 1.0)
 	var share := IN_MENU if unhurried else (HURRY if _nearest_missing < FRONT or gently else SHARE)
 	return Screen.between * 1e6 * share * _ease
 
