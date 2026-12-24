@@ -37,6 +37,7 @@ const ALL := {
 	"diving": "res://core/diving.gd",
 	"harbour": "res://core/harbour.gd",
 	"sea_floor": "res://core/sea_floor.gd",
+	"sea_traffic": "res://core/sea_traffic.gd",
 	"sea_life": "res://core/sea_life.gd",
 	"sea_sites": "res://core/sea_sites.gd",
 	"salvage": "res://core/salvage.gd",
