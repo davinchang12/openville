@@ -15,7 +15,8 @@ const BUDGET := 1500
 const HURRY := 7000
 const AT_THE_DOOR := 11.0
 ## Nobody sees into one that is further off than this (m): it is built a step at a time, so
-## far apart (s). (Put down in a street of shops, that is most of them.)
+## far apart (s). So is any that you are not at the door of, while the street itself is still
+## being built: put down somewhere else, there is only so much of a picture for both.
 const OUT_OF_SIGHT := 27.0
 const STEP_BY_STEP := 0.05
 const LOOK := 0.2
@@ -159,10 +160,16 @@ func _work(eye: Vector3, delta: float) -> void:
 		if not room.ready_now and off < nearest:
 			nearest = off
 			next = room
-	if next == null or (nearest > OUT_OF_SIGHT and _step_in > 0.0):
+	if next == null:
 		return
-	_step_in = STEP_BY_STEP
-	var spend := HURRY if nearest < AT_THE_DOOR else BUDGET if nearest < OUT_OF_SIGHT else 0
+	var spend := BUDGET
+	if nearest < AT_THE_DOOR:
+		spend = HURRY
+	elif nearest > OUT_OF_SIGHT or (_world.city.has_method("wanting") and _world.city.wanting()):
+		if _step_in > 0.0:
+			return
+		_step_in = STEP_BY_STEP
+		spend = 0
 	var until := Time.get_ticks_usec() + spend
 	while not next.ready_now and Time.get_ticks_usec() <= until:
 		var from := Time.get_ticks_usec()

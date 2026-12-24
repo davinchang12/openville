@@ -24,6 +24,7 @@ signal slapped(hard: float)
 signal foundered
 
 const Swell := preload("res://core/swell.gd")
+const Screen := preload("res://core/screen.gd")
 
 ## No boat goes where there is less water than this (m), whatever it draws.
 const SHALLOW := 0.6
@@ -35,6 +36,8 @@ const COASTS := 0.12    # m/s² the last of the way is lost by
 const SOLID_TO := 0.15
 ## Asleep it looks up again after so long (s).
 const NAP := 0.6
+## This near you (m, and half its length) it goes in every step of the game, whatever the device.
+const CLOSE := 20.0
 const SCRAPES := 40.0   # m/s² the sand takes off it
 const TIED := 4.0       # m from its place: still on its ropes
 ## A knock this hard (m/s) holes it, and by how much more each m/s does (of what it holds, a
@@ -46,6 +49,8 @@ const PUMPS := 0.006
 const GOES_DOWN_AT := 0.55  # m/s, once it is full
 
 var pilot: Object
+## How long (s) the step it is taking lasts: more than one of the game's, some of them.
+var goes_for := 1.0 / 60.0
 var slip := 0.0  # m/s to its right
 var yaw_rate := 0.0
 ## How far it is up on the water (0 in it, 1 planing).
@@ -66,6 +71,8 @@ var _half := Vector2.ONE  # half its length, half its beam
 var _over := 0.0  # m of water under it
 var _sounded := 0.0
 var _awake := true
+var _owed := 0.0  # s it has not gone yet
+var _went_in := -1  # the picture it last went for
 var _bow_was := Vector2.ZERO
 var _throttle := 0.0
 var _note := 0.0
@@ -185,6 +192,27 @@ func state_from_dict(data: Dictionary) -> void:
 	var leaks: Array = data.get("leaks", [0.0, 0.0])
 	filled = float(leaks[0])
 	holes = float(leaks[1])
+
+
+## A harbour full of them lies on the swell. Where the device has little to spare, and so
+## several steps to a picture, those you are not near go once for each, all of it together.
+func _physics_process(delta: float) -> void:
+	_owed += delta
+	var picture := Engine.get_process_frames()
+	if Screen.sparing and picture == _went_in and not _is_close():
+		return
+	_went_in = picture
+	goes_for = _owed
+	_owed = 0.0
+	super(goes_for)
+
+
+func _is_close() -> bool:
+	if driver:
+		return true
+	var player := get_tree().get_first_node_in_group("player") as Node3D
+	var near := CLOSE + _half.x
+	return player != null and player.global_position.distance_squared_to(global_position) < near * near
 
 
 func _step(delta: float) -> void:
@@ -333,7 +361,11 @@ func _go(delta: float) -> void:
 	velocity = -here.z * speed + here.x * slip
 	velocity.y = _climb()
 	var before := velocity
+	# (The engine moves it for one step, whatever it goes for.)
+	var steps := delta / get_physics_process_delta_time()
+	velocity *= steps
 	move_and_slide()
+	velocity /= steps
 	if get_slide_collision_count() > 0:
 		var through := velocity.dot(here.x)
 		if absf(through) < absf(slip):
@@ -496,7 +528,7 @@ func _float(throttle: float, delta: float) -> void:
 	var damped := Vector3(0.6, 0.7, 0.22)
 	_going += (swings * swings * (want - riding) - 2.0 * damped * swings * _going) * delta
 	riding += _going * delta
-	_slap()
+	_slap(delta)
 	_show_riding()
 	_hear()
 
@@ -519,9 +551,9 @@ func _swell_under() -> Vector3:
 
 
 ## The bow comes down off a crest at speed: a slap and spray.
-func _slap() -> void:
+func _slap(delta: float) -> void:
 	var fell := _bow_was.x - _bow_was.y
-	var hard := absf(speed) * fell * 60.0
+	var hard := absf(speed) * fell / delta
 	if hard < 7.0 or _slapped_at + 700 > Time.get_ticks_msec():
 		return
 	_slapped_at = Time.get_ticks_msec()
