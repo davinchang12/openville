@@ -1845,6 +1845,10 @@ func _run() -> void:
 	var near_differ := 0
 	var near_blocked := 0
 	var near_asks := 0
+	# (You stand before one of them, so that it is not left to luck whether anyone is.)
+	var near_stood: Vector3 = player.global_position
+	var near_car: Node3D = _main.traffic.cars()[0]
+	player.global_position = near_car.global_position - near_car.global_basis.z * 7.0 + Vector3.UP * 0.1
 	for i in 240:
 		await get_tree().physics_frame
 		var near_cars: Array[Node] = _main.traffic.cars() + highway.cars()
@@ -1853,6 +1857,8 @@ func _run() -> void:
 			near_asks += 1
 			near_blocked += 1 if near_truth else 0
 			near_differ += 0 if car._blocked() == near_truth else 1
+	player.global_position = near_stood
+	player.velocity = Vector3.ZERO
 	check(near_differ == 0 and near_blocked > 20 and near_asks - near_blocked > 20, "traffic brakes for exactly who it braked for (%d of %d answers differ; someone ahead %d times)" % [near_differ, near_asks, near_blocked])
 
 	print("== Fuel ==")
