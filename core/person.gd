@@ -24,6 +24,7 @@ const Injury := preload("res://core/injury.gd")
 const Crimes := preload("res://core/crimes.gd")
 const PierBuilder := preload("res://core/pier_builder.gd")
 const Armour := preload("res://core/armour.gd")
+const Gunman := preload("res://core/gunman.gd")
 
 ## What each role is. "may": for each thing someone of that role can be doing, what
 ## they may go on to from it (see `go`). Whatever asks for something else is refused:
@@ -46,6 +47,8 @@ const ROLES := {
 	&"officer": {
 		"health": 150.0,
 		"groups": ["police"],
+		"weapon": "base.pistol",
+		"skill": 0.3,
 		"look": {"lane": 1.8, "speed": 1.3, "shirt": "navy", "pants": "dark", "cap": "navy"},
 		"may": {
 			"walk": ["chase", "down", "thrown"],
@@ -59,6 +62,8 @@ const ROLES := {
 		"health": 240.0,
 		"groups": ["police"],
 		"armoured": true,
+		"weapon": "base.smg",
+		"skill": 0.6,
 		"look": {"lane": 1.8, "speed": 1.3, "shirt": "dark", "pants": "dark", "cap": "dark"},
 		"may": {
 			"walk": ["chase", "down", "thrown"],
@@ -170,7 +175,9 @@ const CALL_HEARD := 45.0
 const CHASE_SPEED := 6.0  # slower than a running player, faster than a walking one
 const GRAB_RANGE := 1.4
 const GRAB_SECONDS := 1.2
-const ROUGH_FROM_STARS := 3
+## Up to two stars they want you to stop, and hold a pistol on you while they take you in;
+## from three they fire. One who has lost it uses their fists.
+const FIRES_FROM_STARS := 3
 ## How far an officer can tell that the way straight ahead is ground all the way (m),
 ## which is also the furthest point of a way they will say they can walk straight to;
 ## and how often along a line they look.
@@ -200,6 +207,10 @@ var _asked_the_ways := false
 ## The frame of their last step of a chase.
 var _chased_frame := -1
 var _wanted: Node
+## What an officer carries (core/gunman.gd): in their hand for as long as a chase lasts, and
+## lying in the street once they have been knocked off their feet.
+var gun: Gunman
+var _weapon := ""
 ## The search, while nobody sees the player: the last-seen point it is round (INF: none
 ## yet), the spot this officer is heading for, how long they still give it, and how many
 ## spots they have picked round this point.
@@ -253,6 +264,7 @@ func setup(p_role: StringName, cfg: Dictionary, p_block: Vector2i, start_index: 
 	var skin: String = theirs.get("skin", "skin")
 	fighter = hash(str(position) + shirt) % 4 == 0
 	health = kind["health"]
+	_weapon = kind.get("weapon", "")
 	GameState.crime.connect(_on_crime)
 	_body = Humanoid.new()
 	_body.configure(shirt, theirs.get("pants", "denim" if hash(shirt + skin) % 2 == 0 else "dark"), skin, theirs.get("hijab", false))
@@ -384,8 +396,25 @@ func go(next: String) -> bool:
 		_body.phoning = next == "call"
 	if next == "down" or next == "thrown":
 		reports.clear()
+	if _weapon != "":
+		_handle_weapon(next)
 	state = next
 	return true
+
+
+func _handle_weapon(next: String) -> void:
+	if next == "down" or next == "thrown":
+		if gun:
+			gun.drop()
+		gun = null
+		_weapon = ""
+	elif next == "chase" and gun == null:
+		gun = Gunman.new(self, _weapon, ROLES[role]["skill"])
+		gun.runs = false
+	elif next == "chase":
+		gun.take_out()
+	elif state == "chase":
+		gun.put_away()
 
 
 func _bounds(b: Vector2i) -> Rect2:
@@ -483,6 +512,8 @@ func take_hit(damage: float, from: Node3D) -> void:
 		flee(from.global_position)
 	elif by_you:
 		go("chase")
+	if gun:
+		gun.felt(damage)
 
 
 ## Someone they have a quarrel with (who went for their car): a fighter comes at them,
@@ -911,6 +942,15 @@ func _out_of_town() -> bool:
 
 func _chase(delta: float) -> void:
 	var player: Node3D = _wanted.world.player
+	var to_player: Vector3 = _wanted.player_position() - global_position
+	var within_reach := absf(to_player.y) < 3.0  # (not from under a helicopter)
+	to_player.y = 0.0
+	var close: bool = within_reach and to_player.length() < (2.6 if player.vehicle else GRAB_RANGE)
+	if gun and not close:
+		gun.foe = player if _wanted.stars >= FIRES_FROM_STARS and _wanted.seen else null
+		if gun.fight(delta):
+			_route.clear()
+			return
 	var goal: Vector3 = _wanted.target() if _wanted.seen else _search_spot_now(delta)
 	# A new plan when there is none, when this one is old, or when they have moved on
 	# from where it was heading. A way round takes thought, so it is kept longer than
@@ -927,14 +967,13 @@ func _chase(delta: float) -> void:
 		_route_goal = goal
 		_route_age = 0.0
 		_route_timer = WAY_FOR if _asked_the_ways else STRAIGHT_FOR
-	var to_player: Vector3 = _wanted.player_position() - global_position
-	var within_reach := absf(to_player.y) < 3.0  # (not from under a helicopter)
-	to_player.y = 0.0
-	var close: bool = within_reach and to_player.length() < (2.6 if player.vehicle else GRAB_RANGE)
 	# (Nobody is arrested while they swim: an officer can't get a hold from the bank.)
 	if close and _wanted.seen and not player.swimming:
 		_face(to_player)
-		_body.animate(0.0, delta)
+		if gun:
+			gun.point(delta, _wanted.player_position() + Vector3.UP * 1.2)
+		else:
+			_body.animate(0.0, delta)
 		_arrest(delta, player)
 		return
 	_grab = maxf(0.0, _grab - delta)
@@ -1007,14 +1046,15 @@ func hear(where: Vector3) -> void:
 		_search_left = SEARCH_EACH
 
 
-## Close to the player: hold on until the arrest; from three stars, throw punches too.
+## Close to the player: hold on until the arrest; from three stars, one without
+## a weapon throws punches too.
 func _arrest(delta: float, player: Node3D) -> void:
 	if player.vehicle and absf(player.vehicle.speed) > 1.0:
 		_grab = 0.0
 		return
 	_grab += delta
 	_punch_cool -= delta
-	if _wanted.stars >= ROUGH_FROM_STARS and _punch_cool <= 0.0 and not player.vehicle:
+	if gun == null and _wanted.stars >= FIRES_FROM_STARS and _punch_cool <= 0.0 and not player.vehicle:
 		_punch_cool = 1.2
 		_body.punch()
 		Audio.play_at("sounds/punch.wav", global_position + Vector3.UP)

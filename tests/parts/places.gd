@@ -219,6 +219,10 @@ func _busted() -> void:
 	player.enter_vehicle(car)
 	await t.frames(10)
 	GameState.money = 1000
+	var gunplay: Node = main.systems["gunplay"]
+	gunplay.take("base.pistol")
+	gunplay.add_rounds("light", 24)
+	GameState.armour = 50.0
 	wanted.heat = 3.0
 	wanted.spotted()
 	wanted._set_stars(2)
@@ -226,6 +230,7 @@ func _busted() -> void:
 	await t.frames(30)
 	t.check(player.vehicle == null and wanted.stars == 0 and GameState.money == 800 and impound.held() == [car] and car.global_position.distance_to(station) < 40.0 and car.global_position.distance_to(Vector3(-3, 0.3, 40)) > 5.0,
 			"arrested in a car, it is towed to the kerb by the station (%.0f m from its door)" % car.global_position.distance_to(station))
+	t.check(gunplay.carried.is_empty() and gunplay.rounds.is_empty() and GameState.armour == 0.0 and gunplay.busted(null) == "", "they keep your weapons, your rounds and your armour, and say so only if you had any")
 	var kept: Dictionary = impound.save()
 	impound.restore(kept)
 	t.check(kept.get("cars", []).size() == 1 and JSON.stringify(kept).length() < 100 and int(car.get_meta(&"impounded")) == impound.fee, "a save says which car they hold (%s)" % [kept])

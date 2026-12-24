@@ -72,7 +72,7 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | 11 | Melee | punch, kick, dodge, counter, weapons | a combo, dodge and counter, double from behind, a bat and a wrench; people flee or fight back; no locking on to one of several (tested in `tests/parts/guns.gd`: "the third blow in a row", "out of the way of a blow") | 2 | done |
 | 12 ● | Firearms and aiming | free aim to full lock-on, eight weapon classes | seven classes as data; aim over the shoulder or fire from the hip, by hand on a mouse, helped on a pad and by touch, never through a wall; damage by part and distance, spread, kick (tested in `tests/parts/guns.gd`: "a shot finds the head", "nor anyone behind a wall") | 2 | done |
 | 13 | Weapon handling | ammo, attachments, a store, everything carried at once | magazines, reloads and four kinds of round; two sidearms and two long guns worn in sight, the rest in a trunk or the locker at home, all in the save; a gun store; no attachments (tested in `tests/parts/guns.gd`: "and no more", "a save keeps what you carry") | 2 | done |
-| 14 | Armed opponents | shoot back, use cover, chase by car | the way armed people fight is there (`core/gunman.gd`: error that grows with distance, speed and hurt, bursts, cover, flanking, giving up), tested in `tests/parts/guns.gd`; nobody in the world is armed yet (2.8 and after) | 1 | M2 |
+| 14 | Armed opponents | shoot back, use cover, chase by car | the way armed people fight is there (`core/gunman.gd`: error that grows with distance, speed and hurt, bursts, cover, flanking, giving up), tested in `tests/parts/guns.gd`; officers hold a pistol on you to arrest you and fire from three stars, tactical teams with submachine guns from four (2.8; `tests/parts/chase.gd`); nobody shoots from a car, gangs come with theirs | 2 | M2 |
 | 15 | Shooting from vehicles | one-handed guns, thrown explosives | none | 0 | M4 |
 | 16 | Explosives and fire | grenades, sticky bombs, fuel trails that burn | grenades with a fuse, petrol bombs that leave the ground burning, cars that burn and explode; no trails, nothing that sticks (tested in `tests/parts/guns.gd`: "a grenade goes off", "leaves the ground burning") | 2 | done |
 | 17 | Allies | crew who follow, ride along and shoot | none | 0 | M5 |
@@ -381,7 +381,8 @@ noon, and count who you meet.
 - 2.7 ✅ `feat(combat): people who shoot back`: how anyone armed fights, for police,
   gangs and jobs alike (`core/gunman.gd`): they aim, take cover behind what there is,
   go round to your side, press forward and run when hurt.
-- 2.8 `feat(police): armed response`: arrest at gunpoint at one star, fire at three.
+- 2.8 ✅ `feat(police): armed response`: arrest at gunpoint at one star, fire at three.
+  An officer knocked off their feet loses the weapon, and has only their fists after.
   (Body armour for you in five weights: ✅.)
 - 2.9 ✅ `feat(combat): cover`: down behind whatever is there, or with your back to a
   wall; along it, up over it or out past its end to aim, blind fire. (The crouch pose
@@ -437,7 +438,7 @@ phase. This milestone takes rows 18 to 20 to 3.
   sees 105 m along the ground; walls, bridges, roofs and tree crowns hide you. It has
   fuel for 80 s, then another comes after a while. It flies by the model of 8.1.
 - 3.6 ✅ `feat(police): tactical teams`: at four stars a van with four people in helmets
-  and vests, who take twice as much to put down.
+  and vests, with submachine guns, who take half as much again to put down.
 - 3.7 ✅ `feat(police): five stars`: an armoured truck and a second helicopter; officers
   see a quarter further, and people in the street who see you say where you are.
 - 3.8 ✅ `feat(vehicles): paint shop`: `core/paint_shop.gd`. Another colour, other plates

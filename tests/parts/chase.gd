@@ -35,6 +35,7 @@ func run(p_t: Node) -> void:
 	car.set_meta(&"plated", true)
 	t.quickly()
 	await _what_is_sent()
+	await _at_gunpoint()
 	await _roadblocks()
 	await _boxed_in()
 	await _keeps_off_people()
@@ -172,6 +173,57 @@ func _go(to: Vector3, pace: float) -> void:
 
 func _flat(a: Vector3, b: Vector3) -> float:
 	return Vector2(a.x - b.x, a.z - b.z).length()
+
+
+# --- With a weapon in their hand -------------------------------------------------------------
+
+## In the open, on foot, an officer this far off who has you in sight.
+func _officer_before_you(gap: float, role := &"officer") -> Node3D:
+	var at := Vector3(2.5, 0.1, 40)
+	await _afresh(at, 0.0, false)
+	var cop: Node3D = main.spawn_cop_at(at + Vector3.FORWARD * gap, role)
+	cop.look_at(cop.global_position + Vector3.BACK, Vector3.UP)
+	return cop
+
+
+func _at_gunpoint() -> void:
+	var cop := await _officer_before_you(1.0)
+	_wanted_for(1)
+	await t.frames(30)
+	var full: int = cop.gun.weapon.magazine()
+	t.check(cop.gun.hands.held == "base.pistol" and cop.gun.hands.raised and cop._body.pose == "aim_one" and cop.gun.weapon.loaded == full and wanted.stars == 1, "at one star an officer who has got to you holds a pistol on you, and does not fire")
+	await t.frames(90)
+	t.check(wanted.stars == 0 and GameState.health == GameState.MAX_HEALTH, "stand still for it and you are arrested unhurt (health %.0f)" % GameState.health)
+
+	cop = await _officer_before_you(14.0)
+	_wanted_for(2)
+	await t.frames(80)
+	t.check(cop.gun.weapon.loaded == full and cop.global_position.distance_to(player.global_position) < 10.0, "at two stars they come for you (%.0f m, from 14) and still do not fire" % cop.global_position.distance_to(player.global_position))
+
+	for role: StringName in [&"officer", &"tactical"]:
+		cop = await _officer_before_you(14.0, role)
+		_wanted_for(3 if role == &"officer" else 4)
+		cop.gun.dice.seed = 5
+		var seconds := 0.0
+		var first := 0.0
+		while GameState.health == GameState.MAX_HEALTH and seconds < 20.0:
+			wanted.spotted()
+			await t.frames(1)
+			seconds += 1.0 / 60.0
+			if first == 0.0 and cop.gun.weapon.loaded < cop.gun.weapon.magazine():
+				first = seconds
+		t.check(first > 0.3 and GameState.health < GameState.MAX_HEALTH, "at %d stars %s with a %s fires (after %.1f s) and hits you (after %.1f s, for %.0f)" % [wanted.stars, "an officer" if role == &"officer" else "one of the team", cop.gun.weapon.id, first, seconds, GameState.MAX_HEALTH - GameState.health])
+	# Out of their sight there is nobody to shoot at.
+	wanted.seen = false
+	await t.frames(2)
+	t.check(cop.gun.foe == null and not cop.gun.hands.raised, "nobody sees you, nobody aims")
+	var id: String = cop.gun.weapon.id
+	cop.take_hit(1000.0, player)
+	await t.frames(2)
+	var lying := main.get_children().filter(func(one: Node) -> bool: return one.get("id") == id and one.is_in_group("interactable"))
+	t.check(cop.state == "down" and cop.gun == null and lying.size() == 1, "put down, their weapon lies in the street")
+	for one: Node in lying:
+		one.free()
 
 
 # --- What each star sends -------------------------------------------------------------------
@@ -577,7 +629,7 @@ func _get_away(stars: int, how: String, most: float, flee: Callable) -> void:
 	var highest := stars
 	var seconds := 0.0
 	var busted := [false]
-	var on_notice := func(text: String) -> void: busted[0] = busted[0] or text.begins_with(Content.t("busted", [""]).left(6))
+	var on_notice := func(text: String) -> void: busted[0] = busted[0] or text.begins_with(Content.t("busted", [""]).left(6)) or text.begins_with(Content.t("wasted", [""]).left(6))
 	GameState.notice.connect(on_notice)
 	while seconds < most and wanted.stars > 0 and not busted[0]:
 		flee.call(seconds)
@@ -590,7 +642,7 @@ func _get_away(stars: int, how: String, most: float, flee: Callable) -> void:
 		came["helicopters"] = maxi(came["helicopters"], response.helicopters.size())
 		came["roadblocks"] = maxi(came["roadblocks"], response.roadblocks.size())
 	GameState.notice.disconnect(on_notice)
-	t.check(wanted.stars == 0 and not busted[0] and highest == stars, "%d star%s, %s: lost after %.0f s (%d left, arrested: %s; what came: %s)" % [stars, "" if stars == 1 else "s", how, seconds, wanted.stars, busted[0], came])
+	t.check(wanted.stars == 0 and not busted[0] and highest == stars, "%d star%s, %s: lost after %.0f s (%d left, arrested or worse: %s, health %.0f; what came: %s)" % [stars, "" if stars == 1 else "s", how, seconds, wanted.stars, busted[0], GameState.health, came])
 
 
 ## Round the corner and away, faster than an officer runs, and never towards one: at each
