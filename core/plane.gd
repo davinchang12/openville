@@ -421,12 +421,14 @@ func _steer(asked: Vector3, share: float, pace: float, slip: float, gust: float,
 	var flat := Vector2(ahead.x, ahead.z).length()
 	# (The slower the air goes over them, the less its controls do.)
 	var holds := 0.0 if wrecked else smoothstep(0.35, 1.05, share)
+	# (And hardly any air does nothing to it: let fall from a hand's height it just falls.)
+	var blows := clampf(share * 2.0, 0.0, 1.0)
 	var bank := atan2(-aside.y, up.y)
 	var gone := smoothstep(CRITICAL, CRITICAL + 0.12, angle)
 	var rolls := 0.0
 	if up.y > 0.0 or asked.y < 0.3:  # (in a loop it is not righted on the way over)
 		rolls = clampf((asked.x * MOST_BANK - bank) * 2.6, -_rolls_by, _rolls_by) * clampf(flat * 2.0, 0.0, 1.0)
-	rolls = rolls * holds * (1.0 - gone * 0.7) + gust + gone * 0.55
+	rolls = rolls * holds * (1.0 - gone * 0.7) + (gust + gone * 0.55) * blows
 	_rolling = lerpf(_rolling, rolls, minf(1.0, 6.0 * delta))
 	var path := asin(clampf(velocity.y / maxf(velocity.length(), 0.1), -1.0, 1.0))
 	var steep := share * share
@@ -439,8 +441,8 @@ func _steer(asked: Vector3, share: float, pace: float, slip: float, gust: float,
 	var to := _angle_for(wants)
 	if asked.y > 0.5 and share < CAREFUL:
 		to = CRITICAL + 0.14
-	var bends := (load_factor - up.y) * GRAVITY / maxf(pace, stall * 0.4)  # (let fall from a hand's height it just falls)
-	var pitches := clampf((to - angle) * 4.0, -1.2, 1.2) * holds + clampf(bends, -1.5, 1.5) - maxf(angle, 0.0) * 1.8 * (1.0 - holds) - gone * 0.25
+	var bends := (load_factor - up.y) * GRAVITY / pace
+	var pitches := clampf((to - angle) * 4.0, -1.2, 1.2) * holds + (clampf(bends, -1.5, 1.5) - maxf(angle, 0.0) * 1.8 * (1.0 - holds) - gone * 0.25) * blows
 	var yaws := -clampf(slip * 2.5, -1.0, 1.0) + clampf(aside.y * GRAVITY / pace, -1.5, 1.5) - _uneven() * 0.35
 	attitude = (attitude * Basis.from_euler(Vector3(pitches, yaws, -_rolling) * delta)).orthonormalized()
 	_bank = bank

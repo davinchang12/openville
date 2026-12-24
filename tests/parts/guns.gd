@@ -697,7 +697,7 @@ func _the_store() -> void:
 	main.day_night.set_time(12.0)
 	main.update_shops()
 	await t.frames(3)
-	t.check(store.open() and store.goods.size() == Content.weapons.size() + 5, "there is a gun store, open at noon, with every weapon and five weights of armour (%d)" % store.goods.size())
+	t.check(store.open() and store.goods.size() == Content.weapons.size() + 6, "there is a gun store, open at noon, with every weapon, five weights of armour and a parachute (%d)" % store.goods.size())
 	player.global_position = store.shop["way"][3] + Vector3.UP * 0.1
 	await t.frames(20)
 	player.update_focus()

@@ -11,7 +11,7 @@ const APRON := Color("8d8a83")
 const WHITE := Color("f0efe8")
 const AMBER := Color("d9a441")
 const GLASS := Color("4f6f86")
-const LAMP_EVERY := 38.0
+const LAMP_EVERY := 28.0
 
 const LAMP_WHITE := Color(1.7, 1.55, 1.1)
 const LAMP_BLUE := Color(0.25, 0.5, 1.9)
@@ -73,7 +73,7 @@ static func number(yard: Yard, text: String, at: Vector2, turn: float, high: flo
 
 
 static func lamp(yard: Yard, at: Vector2, color: Color, glow: Color) -> void:
-	yard.batch.put(Shapes.rounded_box(Vector3(0.26, 0.3, 0.26), 0.1), Transform3D(Basis.IDENTITY, Vector3(at.x, 0.13, at.y)), color, "light", MeshBatcher.MAIN, glow)
+	yard.batch.put(Shapes.rounded_box(Vector3(0.36, 0.38, 0.36), 0.14), Transform3D(Basis.IDENTITY, Vector3(at.x, 0.17, at.y)), color, "light", MeshBatcher.MAIN, glow)
 
 
 ## The yellow line a craft follows to where it stands, and the bar it stops at.

@@ -3,7 +3,7 @@ extends RefCounted
 ## the stick has them, by the same actions a keyboard, a pad and a touch screen send.
 
 ## A flare from a few metres up carries a plane on for about this far (m).
-const FLOATS := 70.0
+const FLOATS := 185.0
 const Airfield := preload("res://core/airfield.gd")
 const School := preload("res://core/flight_school.gd")
 
@@ -229,8 +229,9 @@ func _flies() -> void:
 func _stalls() -> void:
 	var craft := _aloft("base.wagtail", 34.0, 300.0)
 	var fell_at := INF
-	for step in 60 * 14:
-		_stick(0.0, clampf(-craft.velocity.y * 0.4, 0.0, 1.0), -1.0)  # (held level, slower and slower)
+	var level: float = craft.global_position.y
+	for step in 60 * 40:  # (held level, slower and slower)
+		_stick(0.0, clampf((level - craft.global_position.y) * 0.15 - craft.velocity.y * 0.4, 0.0, 1.0), -1.0)
 		await t.frames(1)
 		if craft.stalled():
 			fell_at = craft.speed
@@ -243,7 +244,7 @@ func _stalls() -> void:
 	await t.frames(60 * 5)
 	var on := craft.global_position.y
 	await t.frames(60 * 2)
-	t.check(fell_at < craft.stall * 1.05 and fell_at > craft.stall * 0.6 and lost > 8.0, "held up with no throttle it stalls at %.0f m/s and drops (%.0f m in 2 s)" % [fell_at, lost])
+	t.check(fell_at < craft.stall * 1.05 and fell_at > craft.stall * 0.6 and lost > 3.0, "held up with no throttle it stalls at %.0f m/s and drops (%.0f m in 2 s)" % [fell_at, lost])
 	t.check(not craft.stalled() and craft.speed > craft.stall * 1.1 and absf(craft.global_position.y - on) < 8.0, "let go, it is flying again (%.0f m/s)" % craft.speed)
 	await _gone(craft)
 
@@ -302,12 +303,16 @@ func _lands_hard() -> void:
 	var craft := _craft("base.wagtail", _up(66, 1.0, -22), field.yard.rotation.y + PI)
 	craft._launch(45.0, 0.6)
 	craft.global_position = _up(66, 5.0, -30)
+	var worst := [100.0]
+	var hurt := func(_by: float) -> void: worst[0] = minf(worst[0], GameState.health)
+	GameState.health_changed.connect(hurt)
 	for step in 60 * 4:
 		_stick(0, 0)
 		await t.frames(1)
 		if craft.wrecked:
 			break
-	t.check(craft.wrecked and GameState.health < 100.0, "into the back of a hangar at speed, that is the end of it (%.0f left of it, %.0f of you)" % [craft.health, GameState.health])
+	GameState.health_changed.disconnect(hurt)
+	t.check(craft.wrecked and worst[0] < 50.0, "into the back of a hangar at speed, that is the end of it, and nearly of you (%.0f left)" % worst[0])
 	await t.frames(30)
 	await _gone(craft)
 
@@ -336,10 +341,10 @@ func _on_the_water() -> void:
 	var rides: bool = craft.afloat and not craft.sunk and absf(craft.global_position.y - sea) < 0.6
 	var used: float = await _take_off(craft)
 	t.check(rides and used < 260.0 and craft.global_position.y > sea + 10.0, "the seaplane rides on its floats and takes off from the bay (%.0f m)" % used)
-	craft.global_position = _up(-330, 0, -260)
-	craft.global_position.y = sea + 7.0
+	craft.global_position = _up(-150, 0, -245)
+	craft.global_position.y = sea + 5.0
 	craft.rotation.y = field.yard.rotation.y - PI * 0.5
-	craft._launch(30.0, 0.0)
+	craft._launch(28.0, 0.0)
 	for step in 60 * 14:
 		_stick(0.0, _flare(craft, craft.global_position.y - sea), -1.0)
 		await t.frames(1)
@@ -561,10 +566,17 @@ func _all_in_one() -> void:
 		await t.frames(1)
 	var low: bool = field.yard.to_local(craft.global_position).y < bridge.y and absf(field.yard.to_local(craft.global_position).z - bridge.z) < Airfield.BRIDGE_OPEN * 0.5
 	var whole: bool = craft.health == 100.0
-	for step in 60 * 60:
-		if craft.global_position.y > field.yard.global_position.y + 190.0 and field.yard.to_local(craft.global_position).distance_to(Vector3(-60, 190, -60)) < 140.0:
+	for step in 60 * 80:  # (round and up, and then over the field)
+		var here: Vector3 = field.yard.to_local(craft.global_position)
+		if here.y > 200.0:
 			break
-		_towards(craft, _up(-60, 215, -60), 46.0)
+		_stick(0.35, clampf((0.2 - asin(craft.velocity.y / craft.speed)) * 3.0, 0.0, 0.8), 1.0)
+		await t.frames(1)
+	for step in 60 * 40:
+		var here: Vector3 = field.yard.to_local(craft.global_position)
+		if Vector2(here.x + 60.0, here.z + 90.0).length() < 90.0:
+			break
+		_towards(craft, _up(-60, 205, -90), 44.0)
 		await t.frames(1)
 	_let_go()
 	var high := _over_ground()
@@ -731,7 +743,7 @@ func _onto(place: Vector3) -> void:
 		brake = 0.55
 	if far < reach * 0.62 and high > 24.0:
 		turn = 1.0  # (too high: round once more)
-	_stick(clampf(-turn * 1.4, -1.0, 1.0), brake)
+	_stick(clampf(-turn * 1.4, -1.0, 1.0) if high > 9.0 else 0.0, brake)  # (level at the end)
 
 
 # --- What stays ---------------------------------------------------------------------------

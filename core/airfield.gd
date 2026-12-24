@@ -13,6 +13,7 @@ extends Node3D
 const Yard := preload("res://core/yard.gd")
 const Kit := preload("res://core/airfield_kit.gd")
 const Helicopter := preload("res://core/helicopter.gd")
+const Plane := preload("res://core/plane.gd")
 
 ## On the yard (m): the runway's middle line and size, the taxiway's, where the clubhouse is,
 ## the middle of the ring a parachute is to land in, and the pad for the school's helicopter.
@@ -72,7 +73,7 @@ func populate() -> void:
 		var entry: Dictionary = planes[k]
 		var at := yard.to_global(Vector3(entry["at"][0], Yard.UP, entry["at"][1]))
 		if entry.get("afloat", false):
-			at.y = world.world_gen.sea_level - 0.3
+			at.y = world.world_gen.sea_level - Plane.DRAUGHT
 		world.spawn_vehicle(entry["vehicle"], at, yard.rotation.y + deg_to_rad(float(entry.get("rot", 0))), "airfield:%d" % k, entry.get("paint", ""))
 
 
