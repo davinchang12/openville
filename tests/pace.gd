@@ -67,6 +67,8 @@ class Each extends Node:
 		in_steps = p_in_steps
 		process_priority = -(1 << 20)
 		process_physics_priority = -(1 << 20)
+
+	func _ready() -> void:  # (and no sooner: the engine has just turned both on)
 		set_process(not in_steps)
 		set_physics_process(in_steps)
 
