@@ -204,10 +204,10 @@ func _people(at: Vector3, first: bool) -> bool:
 	var most := wanted("people", at)
 	var own := maxi(0, most - get_tree().get_node_count_in_group(&"passengers"))
 	_too_many(people, own)
-	if people.size() < own and _out_on_a_block(&"pedestrian", at, first):
+	if people.size() < own and (first or Screen.my_turn()) and _out_on_a_block(&"pedestrian", at, first):
 		return true
 	var beat := int(world.region.get("police", {}).get("foot_patrol", 0)) if most > 0 else 0
-	return officers.size() < beat and _out_on_a_block(&"officer", at, first)
+	return officers.size() < beat and (first or Screen.my_turn()) and _out_on_a_block(&"officer", at, first)
 
 
 ## Forgets those that are gone, and sends in those too far behind you.
@@ -376,6 +376,8 @@ func _cars(at: Vector3, first: bool) -> bool:
 
 
 func _on_the_road(vehicle: String, at: Vector3, first: bool) -> bool:
+	if not first and not Screen.my_turn():
+		return false
 	return world.traffic.spawn_near(vehicle, _lanes, func(pos: Vector3) -> bool: return _may_come_out(pos, at, CARS, first) and (not first or _dice.randf() < HIDDEN or _in_sight(pos, at)), TRIES_AT_FIRST if first else TRIES) != null
 
 

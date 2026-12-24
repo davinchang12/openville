@@ -17,6 +17,7 @@ extends Node3D
 const Animal := preload("res://core/animal.gd")
 const CityPlan := preload("res://core/city_plan.gd")
 const Quality := preload("res://core/quality.gd")
+const Screen := preload("res://core/screen.gd")
 
 const LOOK := 0.2
 ## You have been put somewhere else if you went this far between two looks (m).
@@ -151,7 +152,7 @@ func _process(delta: float) -> void:
 		_look()
 	elif _tries_left > 0:
 		_first_ones(1 if _unwatched() else 0)
-	elif _to_come > 0:
+	elif _to_come > 0 and Screen.my_turn():
 		_one_more_comes()
 	for i in range(_soon.size() - 1, -1, -1):
 		_soon[i]["in"] -= delta

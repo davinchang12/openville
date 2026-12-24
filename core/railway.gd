@@ -19,6 +19,7 @@ const Timetable := preload("res://core/timetable.gd")
 const Train := preload("res://core/train.gd")
 const Passengers := preload("res://core/passengers.gd")
 const Doorway := preload("res://core/doorway.gd")
+const Screen := preload("res://core/screen.gd")
 
 ## Seen from here on, and let go again beyond the second (m).
 const SEEN_FROM := 420.0
@@ -270,10 +271,13 @@ func _stations_near(here: Vector3, whatever_it_takes := false) -> void:
 				_building.setup(line, number, world.world_gen)
 				break
 	while _building:
+		var far: bool = not whatever_it_takes and line.stations[_building.number]["at"].distance_to(here) > STATION_NOW
+		if far and not Screen.my_turn():
+			return
 		if _building.step():
 			_open_station(_building)
 			_building = null
-		elif not whatever_it_takes and line.stations[_building.number]["at"].distance_to(here) > STATION_NOW:
+		elif far:
 			return
 
 

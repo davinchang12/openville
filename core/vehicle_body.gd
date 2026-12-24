@@ -16,6 +16,7 @@ extends RefCounted
 
 const CarPaint := preload("res://core/car_paint.gd")
 const Recipe := preload("res://core/recipe.gd")
+const Screen := preload("res://core/screen.gd")
 
 ## How deep one blow goes at most (m), what of the speed it takes to get there, and how
 ## many blows are worth keeping: after that the car is as crumpled as it gets.
@@ -98,6 +99,7 @@ static func _in_the_next_picture() -> void:
 static func _do_one() -> void:
 	if _waiting.is_empty():
 		return
+	Screen.my_turn()  # (it is first in every picture)
 	var next: Array = _waiting.pop_front()
 	if not _waiting.is_empty():
 		_in_the_next_picture()

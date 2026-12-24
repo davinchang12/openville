@@ -6,6 +6,7 @@ extends Node
 ## one could tell who they are: from the street a row of them costs nothing.
 
 const Room := preload("res://core/room.gd")
+const Screen := preload("res://core/screen.gd")
 
 ## From the camera to a room's door (m): built within the first, gone beyond the second.
 const NEAR := 42.0
@@ -75,7 +76,7 @@ func _process(delta: float) -> void:
 	if _look_in <= 0.0:
 		_look_in = LOOK
 		_look(eye, camera)
-	if not _coming.is_empty():
+	if not _coming.is_empty() and Screen.my_turn():
 		_begin(_coming.pop_back())
 	_work(eye, delta)
 	_people_in(delta)

@@ -16,6 +16,7 @@ const TrafficCar := preload("res://core/traffic_car.gd")
 const Lanes := preload("res://core/lanes.gd")
 const Passengers := preload("res://core/passengers.gd")
 const Prop := preload("res://core/prop.gd")
+const Screen := preload("res://core/screen.gd")
 const Places := preload("res://core/places.gd")
 const MeshBatcher := preload("res://core/mesh_batcher.gd")
 const StreetKit := preload("res://core/street_kit.gd")
@@ -225,7 +226,7 @@ func _process(delta: float) -> void:
 		var far: float = _units[unit][0].point_at(state(unit)["at"]).distance_to(here)
 		if far > GONE_FROM:
 			_lost.erase(unit)
-		elif far < SEEN_FROM and bodies.size() < BODIES and not _lost.has(unit):
+		elif far < SEEN_FROM and bodies.size() < BODIES and not _lost.has(unit) and Screen.my_turn():
 			_bring_out(unit, false)
 	if looking:
 		for stop in _stops.size():
@@ -465,7 +466,7 @@ func _mark(line: BusLine, k: int) -> Node3D:
 func _mind_the_stop(stop: int, here: Vector3) -> bool:
 	var one: Dictionary = _stops[stop][0].stops[_stops[stop][1]]
 	var far: float = (one["at"] as Transform3D).origin.distance_to(here)
-	if _posts.has(stop) or far >= STOP_FROM:
+	if _posts.has(stop) or far >= STOP_FROM or not Screen.my_turn():
 		return false
 	_posts[stop] = _build_stop(stop, one["at"])
 	return true

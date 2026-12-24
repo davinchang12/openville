@@ -16,6 +16,20 @@ static var between := 1.0 / 60.0
 static var sparing := false
 
 
+static var _made_in := -1
+
+
+## Whoever makes something that takes long (a person, a car, a room, a piece of a station) asks
+## first: there is one such thing in a picture, whoever's it is. Asked again in the same
+## picture it says no, and the next one will do.
+static func my_turn() -> bool:
+	var now := Engine.get_process_frames()
+	if now == _made_in:
+		return false
+	_made_in = now
+	return true
+
+
 ## Pixels to a dp, the size a finger goes by whatever the screen (160 to an inch).
 static func pixels_per_dp() -> float:
 	if OS.has_feature("web"):
