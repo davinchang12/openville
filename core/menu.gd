@@ -55,6 +55,7 @@ var _taking := {}  # an action waiting for its new key: {"action", "left"}
 var _eye: Camera3D
 var _drift := 0.0
 var _coming: Tween  # the page, in from the side
+var _settling := false  # you are put on a line, you did not go there
 
 
 func setup(world: Node) -> void:
@@ -329,7 +330,12 @@ func _line(row: Dictionary) -> Control:
 	if row["kind"] == "head":
 		type = 14 if _small() else 16
 	var line: Control = Card.new(row, 15 if _small() else 18) if row["kind"] == "card" else Row.new(row, type)
-	line.pressed.connect(func() -> void: (row["do"] as Callable).call())
+	line.pressed.connect(func() -> void:
+		Audio.play_ui("sounds/menu_pick.wav", -8.0)
+		(row["do"] as Callable).call())
+	line.focus_entered.connect(func() -> void:
+		if not _settling and _by != "finger":
+			Audio.play_ui("sounds/menu_move.wav", -10.0))
 	if row.has("set"):
 		line.changed.connect(row["set"])
 	return line
@@ -433,7 +439,9 @@ func _line_you_are_on() -> int:
 func _put_you_on(at: int) -> void:
 	var lines := _lines()
 	if not lines.is_empty():
+		_settling = true
 		lines[clampi(at, 0, lines.size() - 1)].grab_focus()
+		_settling = false
 
 
 ## For the page the game is in (web/shell.html): what is open, and where its first line is,

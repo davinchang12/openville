@@ -294,6 +294,17 @@ def shutter() -> np.ndarray:
     return ((hum + ticks * 0.45 + rattle * 0.18) * run + clank(0.0, 0.7) + clank(1.47, 1.0)) * tail
 
 
+def marimba(notes: list, gap: float, seconds: float) -> np.ndarray:
+    """A few soft wooden notes, one after the other: the menus."""
+    time = t(seconds)
+    out = np.zeros(len(time))
+    for i, note in enumerate(notes):
+        local = np.clip(time - i * gap, 0, None)
+        ring = np.sin(2 * np.pi * note * local) * np.exp(-local * 26) + 0.25 * np.sin(2 * np.pi * note * 3.9 * local) * np.exp(-local * 90)
+        out += (time >= i * gap) * ring * np.minimum(1, local / 0.002)
+    return out * np.minimum(1, (seconds - time) / 0.02)
+
+
 if __name__ == "__main__":
     save("engine_car", engine(42, 2.0, 0.2), 0.7)
     save("engine_scooter", engine(88, 1.0, 0.6), 0.6)
@@ -315,3 +326,5 @@ if __name__ == "__main__":
     save("glass_break", glass_break(), 0.8)
     save("car_alarm", car_alarm(3.0), 0.6)
     save("shutter", shutter(), 0.75)
+    save("menu_move", marimba([523], 0.0, 0.14), 0.35)
+    save("menu_pick", marimba([523, 784], 0.06, 0.26), 0.5)
