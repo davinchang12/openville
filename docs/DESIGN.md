@@ -149,6 +149,8 @@ core/
   mission_card.gd  what a mission has on the screen: the task, the clock, a choice, the medal
   company.gd       a friend who comes along because you rang them up
   cast_member.gd   someone with a part: they follow, ride along, wait, walk somewhere or fight, by hand or with a gun
+  watchman.gd      one of them who minds a place: a beat, what they see, how sure they are of you; mission_pilot.gd: who flies a plane on once you have jumped
+  street_talk.gd   what people you pass have to say about what you did (content/regions/<region>/talk)
   scene_player.gd  a staged scene from data: shots, marks, poses, lines
   places.gd        where something is by what it is called, for missions
   robbery.gd       holding up a till; cash_van.gd: the van on its rounds

@@ -7,7 +7,9 @@ around it: people, businesses, companies and rooms.
 Check your work with `python3 tools/validate_content.py`. It knows every field on this
 page, and names the file, the step and the field that is wrong. `tests/parts/missions.gd`
 then plays every mission to its end, fails it in every way its steps allow, and saves and
-loads it at each checkpoint: a file that passes both can be finished.
+loads it at each checkpoint: a file that passes both can be finished. (It plays in the first
+streets of Bayport; what needs a station, a wreck or the airfield is played in the whole city
+by `tests/parts/story.gd`.)
 
 Every name, place, person and plot must be your own invention (see "Prior art" in
 `DESIGN.md`).
@@ -48,14 +50,14 @@ Everything the player reads needs `en` and `id`.
 | `if` | what must be so: `"name"`, `"!name"`, `"name=value"`, or a list of them |
 | `starts` | `"giver"` (face to face, the default), `"board"` (at the plan board at home) or `"phone"` |
 | `at`, `hours` | where the giver waits and when, if not as in their own file |
-| `call` | what they write when it comes up |
+| `call` | what they write when it comes up. By what is so, if you like: see "What comes of it" |
 | `pay` | dollars when it is done |
 | `sets` | what is so from then on: `{"story_over": true}` |
 | `skipped` | what is so if the player lets it go. Needed when a step has a choice |
 | `repeat_days` | it comes round again after so many days |
 | `extras` | goals for a medal: all of them gold, half silver, fewer bronze |
 | `lead` | whose story it is, of those one can play (an id in `leads/`). Without it: the first one's |
-| `both` | `true`: the other one has a part in the `cast`, and you may change over in the middle of it. No scenes in one of these |
+| `both` | `true`: the other one has a part in the `cast`, and you may change over in the middle of it while they are beside you, or when a step says `change`. No scenes in one of these. When it comes up for one of the two, they tell the other |
 | `crew` | facts that name people who take their `cut` of the loot |
 | `cast`, `cars`, `scenes` | see below |
 
@@ -76,11 +78,17 @@ city has grown.
 | `{"pier": "start"}`, `{"pier": "end"}` | the pier |
 | `{"home": "front"}`, `"garage"`, `"room"` | the player's home |
 | `{"hall": "bank", "spot": "counter"}` | a place in a furnished room |
+| `{"station": "Ashby"}` | on the platform, a step from the edge |
+| `{"stop": "Heron Beach"}` | by the sign of a bus stop (its English name). `"nth"` where a line calls twice |
+| `{"site": "base.coaster"}` | what lies on the sea floor there, beside it |
+| `{"moored": "base.trawler"}` | on the quay by where one is moored, facing the water |
+| `{"yard": "airfield"}`, `{"shore": …}`, `{"block": …}` | a part of the land by its own name (`core/town_places.gd`) |
 | `{"who": "teo"}`, `{"car": "van"}` | wherever they are now |
 
 With any of them: `"offset": [right, up, out]` in metres, as you see it with your back to
 the thing; `"turn"` in degrees; `"road": true` for the nearest kerb, facing the way the
-traffic goes. Cars need `"road": true`.
+traffic goes; `"afloat": true` for the top of the water there. Cars need `"road": true`,
+boats `"afloat": true`.
 
 ## Cast and cars
 
@@ -97,10 +105,13 @@ traffic goes. Cars need `"road": true`.
 `later` keeps them out of the world until a step says `"enter": ["one"]`. `who` can be a
 fact, `"=wheels"`: whoever the player chose for that. Other fields of the cast: `along`
 (follows from the start), `pose`, `look`, `gives_up_at` (runs at that health instead of
-going down), `gun` (a weapon of `content/base/weapons`: a foe fires it at you, a friend who
+going down), `wheel` (they sit at the wheel of that car of `cars`, for the one of the two who
+waits at their end of the job), `watch` (they mind the place: `true` where they stand, or a
+place to walk to and fro to; see `fails.seen`), `gun` (a weapon of `content/base/weapons`: a foe fires it at you, a friend who
 follows you at whichever foe has come for you; without one they fight with their fists).
 Of cars: `driven` (somebody is at the wheel and it is not for taking),
-`pace`, `health`.
+`pace`, `health`, `pilot` (a plane that flies on by itself once you have jumped out of it).
+An aircraft of that make that stands in that very place already is the one that is meant.
 
 ## Steps
 
@@ -108,7 +119,7 @@ Each has `do`, and a `task`: the line that says what to do now.
 
 | `do` | Done when | Fields |
 |---|---|---|
-| `go` | you are there | `to`, `within`, `by` (`foot`, `wheels`), `passing` (no need to stop) |
+| `go` | you are there | `to`, `within`, `by` (`foot`, `wheels`, `boat`, `plane`, `chute`: under a parachute, and down anywhere else is the end of it), `passing` (no need to stop) |
 | `get_in` | you are in that car | `car` |
 | `get_vehicle` | you are in one of those | `kinds`, `as` (what it is called from then on) |
 | `take` | you have picked it up | `thing`, `at`, `model` (goes in a pocket) or `item` (in the hands), `crime` |
@@ -119,12 +130,15 @@ Each has `do`, and a `task`: the line that says what to do now.
 | `reach_before` | you are there in time | `to`, and `seconds`, `pace` (m/s you would have to average) or `rival` |
 | `protect` | the foes are beaten or the time is up | `who`, `foes`, `seconds` |
 | `knock_out` | they are down or have run | `who` (a list), `ready` (they come at you) |
-| `wait` | the time is up | `seconds`, `at`, `skill` (who is good at it), `until` (an hour: the clock jumps) |
+| `wait` | the time is up | `seconds`, `at`, `by`, `skill` (who is good at it), `until` (an hour: the clock jumps) |
 | `talk` | it has been said | `who`, `lines`, `by_phone` |
 | `photograph` | it is in a picture from the phone | `who`, `car` or `of`, `near`, `from` |
 | `choose` | an answer was picked | `question`, `options`: `text`, `detail`, `set`, `pay`, `if` |
 | `scene` | it is over | `scene` |
-| `loot` | it is empty, or you left with some | `at`, `each`, `seconds`, `bags` |
+| `loot` | it is empty, or you left with some | `at`, `by`, `each`, `seconds`, `bags` |
+| `change` | you are the other one | `to` (an id in `leads/`). Wherever they are, and with the police after you: they shake them off meanwhile |
+| `ride` | you got off there | `on` (`train`, `bus`), `to` (the name of the stop), `from` (where to wait; without it the nearest stop) |
+| `race` | you came in so high | `race` (a file of `races/`), `place` (1 to 5). You are on the grid at once, in what they lend |
 
 Any step can also have:
 
@@ -134,10 +148,18 @@ Any step can also have:
 - `enter`, `leave`: who and what comes into the world, or goes.
 - `orders`: `{"linus": "follow"}`, `"stand"`, `"fight"`, `"run"`, or a place to go to.
 - `with`: who has to be with you. They follow. Lost or knocked down, it is over.
-- `time`: the hour it is now.
+- `time`: the hour it is now. `weather`: `clear`, `cloudy`, `rain`, `storm` or `fog`, from
+  here to the end of the mission.
+- `limit`: seconds for this step.
+- `let_in`: yards you are expected in from here on, `["apron"]`: the barrier is up and nobody
+  asks (`zones` of the region).
+- `gives`: what someone lends you and does not ask back: `["tank"]`, to dive with, full.
 - `alarm`: a crime from `core/crimes.gd` the police hear of at once.
 - `open`: a door of a room, `"bank.vault"`. It is shut again when the mission ends.
-- `fails`: `{"down": ["teo"], "wrecked": ["van"], "police": true}`.
+- `fails`: `{"down": ["teo"], "wrecked": ["van"], "police": true}`. `"calm": true`: nobody is
+  after you any more, for whoever draws them off. `"seen": true`: someone who minds the place
+  (`watch`) is sure of you. They see as an officer does, and take a moment to be sure; the bar
+  on the card says how sure.
 
 It always fails when the player is knocked out or arrested. After three failures the
 player may let it go: the story then goes on, without its money or a medal.
@@ -147,6 +169,24 @@ is likely to go wrong.
 
 Whoever is in the `cast` and can be played themselves (`"who": "bayport.jun"`) looks as the
 player dressed them, and carries what they own.
+
+A job for two at two ends goes like this: whoever is to be changed over to has a part in the
+`cast` (at the `wheel` of something, if they are to drive), the step before may give them
+`orders`, and `change` is a step with a checkpoint of its own. From then on the name in the
+cast is whoever of the two you are not. In the lines `you` stays the one whose mission it is.
+
+## What comes of it
+
+What a mission `sets` and what is picked in a `choose` stay so. Later missions ask for it with
+`if`, on the mission, a step or an option. So can what is said:
+
+- a line: `{"if": "pell=forgiven", "pell": {"en": …}}`, in a step or a scene;
+- `call` in a mission and `hello` in `people/`: a list of `{"if": …, "en": …, "id": …}`, the
+  first that fits; the last has no `if`;
+- **`talk/`**: a file with an `if` and its `lines`. People you pass in the street say them to
+  you, each once before any again.
+
+`moved_by` in `companies/` moves a share by it.
 
 ## Scenes
 
