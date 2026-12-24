@@ -143,10 +143,10 @@ func _hands() -> void:
 	car.rotation.y = PI
 	var rider := _person(0, Vector3.ZERO, 0.0)
 	rider.reparent(car, false)
-	rider.pose = "ride"
+	rider.set_pose("ride")
 	rider.position = Content.vec3(Content.vehicles["base.scooter"].get("seat", [0, 0, 0]))
 	rider.settle()
-	await _look._shot("hands_wheel", car.global_position + Vector3(-0.75, 1.65, 1.35), car.global_position + Vector3(0, 1.1, 0.2), 45)
+	await _look._shot("hands_wheel", car.global_position + Vector3(-0.9, 1.7, 1.5), car.global_position + Vector3(0, 1.05, 0.15), 50)
 	car.free()
 
 
