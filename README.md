@@ -31,7 +31,7 @@ Once GitHub Pages is on for this repository (Settings > Pages > Source: GitHub A
 - **Pedestrians** stroll the blocks and cross the street at zebra crossings when the cars have red
 - **No inventory screens, no button prompts**: you carry things in your hands, food is eaten on the spot, sellers talk to you, and whatever you can use glows softly
 - **Earn and spend**: deliver parcels by carrying them to the drop-off, buy hot dogs and coffee from street vendors
-- **Your world, saved locally**: only what changed is saved (a save is under 1 KB), works offline
+- **Your world, saved locally**: only what changed is saved (a few KB), in eight slots and an autosave, works offline
 - **Regions**: Bayport is the default; a Jakarta-inspired district shows how the community can add their own cities
 
 | | |
@@ -59,17 +59,18 @@ Once GitHub Pages is on for this repository (Settings > Pages > Source: GitHub A
 | Camera: nearer, further, first person, cinematic at the wheel · look behind | V · B |
 | Radio, at the wheel | R |
 | Handbrake (at the wheel) | Space |
-| Look | Mouse (click to capture, Esc to release) |
+| Look | Mouse (click to capture) |
 | Use whatever glows (buy, pick up, ride, take a car, get off) | E |
 | Ask a seller about something else · honk while driving | Q |
 | Put down what you carry | G |
 | Check money and time | Tab |
 | Phone (map, jobs) | P |
 | On the phone's map | drag, wheel, click to mark a place (keys: I J K L, + −, Enter; gamepad: right stick, triggers, X) |
+| Pause | Esc |
 | Save · load | F5 · F9 |
-| Controls card | H |
+| What every key does, and moving them | H |
 
-A gamepad works for movement and the main actions too.
+A gamepad does all of it too: the left stick walks, the right one looks, Start pauses. Any action can go on another key or button in the settings.
 
 Other regions: `godot --path . -- --region=jakarta`. How much is drawn follows what your device can do by itself; to hold it to the lighter graphics: `-- --quality=low` (or a step of `core/quality.gd` by name: `least`, `phone`, `browser`, `laptop`, `full`). In the browser: `?quality=low&region=jakarta`.
 

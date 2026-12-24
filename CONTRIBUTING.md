@@ -136,7 +136,7 @@ The radio's songs are `content/radio/*.mp3`, made by `tools/make_radio.py` (it n
 ## Add a region (your city!)
 
 1. Create `content/regions/<your_city>/region.json`. Copy Bayport's or Jakarta's as a template.
-2. Set the layout (`city`), the building style (`city.buildings`) and where things spawn (`spawns`, heights are relative to the ground).
+2. Set the layout (`city`), the building style (`city.buildings`) and where things spawn (`spawns`, heights are relative to the ground). A save knows a spawn by what it is and where it stands; give it a `"key"` of its own if you may still move it, and keep the key.
 3. Add local items under `content/regions/<your_city>/items/` and vehicles under `vehicles/`.
 4. Play it: `godot --path . -- --region=<your_city>`
 

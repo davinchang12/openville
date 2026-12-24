@@ -8,6 +8,7 @@ extends Node3D
 ## a while (aiming) sets it and sets "follow" again when done.
 
 const Cockpit := preload("res://core/cockpit.gd")
+const Settings := preload("res://core/settings.gd")
 const MOUSE_SENSITIVITY := 0.0035
 ## Where each style looks from: how far back, how far up and to the right of the target's
 ## feet the point is that it turns about (m), how wide it sees (degrees), and how closely it
@@ -86,8 +87,10 @@ func snap_to_target() -> void:
 		global_position = target.global_position + Vector3.UP * 1.5
 
 
-## Turns the camera (radians), e.g. from a touch drag. (Narrowed by a sight, by as much less.)
+## Turns the camera (radians, at the player's own speed): the mouse, a finger or a pad's
+## stick. (Narrowed by a sight, by as much less.)
 func look(delta: Vector2) -> void:
+	delta = Settings.look(delta)
 	if style == &"aim":
 		delta *= _camera.fov / STYLES[&"follow"]["fov"]
 	yaw -= delta.x
@@ -107,8 +110,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif event.is_action_pressed("view"):
 		next_view()
-	elif event.is_action_pressed("release_mouse"):
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
 ## The style it has now: the one it was given, or the view chosen.

@@ -103,6 +103,7 @@ func _run() -> void:
 	if part in [0, 3]:
 		await _steps()
 		await _skies()
+		await _menus()
 		await _jakarta()
 	get_tree().quit()
 
@@ -670,6 +671,77 @@ func _drive(route: Node) -> void:
 		await _screen("screen_wide_drive")
 	player.exit_vehicle()
 	player.global_position = Vector3(2.5, 0.1, 40)
+
+
+## The title, the pause and the pages behind them: a laptop's on the tier a laptop gets, a
+## phone's, sideways and upright, on a phone's. (None on a base from before there was a menu.)
+func _menus() -> void:
+	if not ResourceLoader.exists("res://core/menu.gd") or (_only != "" and not _only.begins_with("menu")):
+		return
+	var menu: Node = _main.systems["menu"]
+	var files: GDScript = load("res://core/save_file.gd")
+	var rows: GDScript = load("res://core/menu_row.gd")
+	files.folder = "user://saves/look"
+	_sky_now("clear", 0.0)
+	_main.player.visible = true
+	# Two games to carry on with: one with a picture of it, one with only its sky.
+	for of in [[3, Vector3(-3.6, 0.2, 46), 21.4, 1840], [1, Vector3(60, 0.2, 61), 17.6, 320]]:
+		_main.player.global_position = of[1]
+		_main.camera_rig.snap_to_target()
+		_main.day_night.set_time(of[2])
+		_main.systems["saving"].played = of[3] * 13.0
+		GameState.money = of[3]
+		var picture: Image = null
+		if of[0] == 1:
+			_main.camera_rig._camera.make_current()
+			await _wait(30)
+			RenderingServer.render_loop_enabled = true
+			for i in 6:
+				await RenderingServer.frame_post_draw
+			picture = menu._last_picture()
+			RenderingServer.render_loop_enabled = false
+		_main.systems["saving"].save_in(of[0], picture)
+	var screens := {"wide": Vector2i(1280, 720)} if Materials.high_quality else {"phone": Vector2i(844, 390), "upright": Vector2i(390, 844)}
+	for on: String in screens:
+		get_tree().root.size = screens[on]
+		_main.touch.visible = on != "wide"
+		menu._by = "keys" if on == "wide" else "finger"
+		rows.by_finger = on != "wide"
+		_main.hud.visible = true
+		if on == "upright":
+			await _screen("menu_upright_buttons")
+		menu.pause()
+		await _menu_shot("menu_%s_pause" % on)
+		for tab: String in ["game", "sound", "controls"]:
+			menu._tab = tab
+			menu._go_to("settings")
+			if tab != "sound" or on == "wide":
+				await _menu_shot("menu_%s_%s" % [on, tab])
+			menu.back()
+		menu._go_to("save")
+		await _menu_shot("menu_%s_save" % on)
+		menu._ask("ask_over", "menu_save_game", menu.back)
+		await _menu_shot("menu_%s_ask" % on)
+		menu.open_title()
+		await _menu_shot("menu_%s_title" % on)
+		menu._play(func() -> void: pass)
+		await _wait(120)
+	_main.touch.visible = false
+	_main.hud.visible = false
+	get_tree().root.size = Vector2i(1280, 720)
+	_camera.make_current()
+
+
+func _menu_shot(shot_name: String) -> void:
+	await _wait(40)
+	RenderingServer.render_loop_enabled = true
+	for i in 6:
+		await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [_out, shot_name])
+	print("LOOK %s draw_calls=%d primitives=%d" % [shot_name,
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
+	RenderingServer.render_loop_enabled = false
 
 
 ## A picture through the game's own camera, with everything over it.

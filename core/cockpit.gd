@@ -20,6 +20,8 @@ var _needles: Array[Node3D] = []
 
 func setup(world: Node) -> void:
 	_world = world
+	var button := {"action": "view", "icon": "view", "at": Vector2(-92, 30), "size": 46.0, "above": true, "rank": 7}
+	world.touch.buttons.append(button.merged({"wheel": button}))
 
 
 ## Where a driver's eyes are in that vehicle (its own space).

@@ -402,10 +402,13 @@ func _fits_the_screen() -> void:
 	# (On that last, small screen the phone is still out.)
 	var left: Array = range(touch.BUTTONS.size()).filter(touch._shown).map(func(i: int) -> String: return touch.BUTTONS[i]["action"])
 	var punch: int = touch.BUTTONS.map(func(b: Dictionary) -> String: return b["action"]).find("attack")
-	_touch(0, touch._button_rect(punch).get_center(), true)
+	var there: Rect2 = touch.get_global_rect()
+	there.end.x = _main.phone.get_global_rect().position.x
+	var at: Vector2 = touch.rect_of(touch.BUTTONS[punch], there, touch._dp()).get_center()
+	_touch(0, at, true)
 	await _seen()
 	var held: Array = touch._button_fingers.values()
-	_touch(0, touch._button_rect(punch).get_center(), false)
+	_touch(0, at, false)
 	await _seen()
 	_t.check(left == ["phone"] and held.is_empty() and not _main.hud._subtitle.visible, "beside an open phone there is only the button that puts it away, no subtitle, and no punch where its button was (%s, %s)" % [left, held])
 	# A real phone's screen, three dots to the point: laid out as at 844 by 390, and a tap
