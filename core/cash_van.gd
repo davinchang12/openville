@@ -80,6 +80,7 @@ func _process(delta: float) -> void:
 
 
 func _stand_at(shop: String, at: Transform3D) -> void:
+	_drive_off()  # (a wreck leaves its guard behind)
 	_spot = shop
 	van = world.spawn_vehicle(VAN, at.origin + Vector3.UP * 0.25, at.basis.get_euler().y, "mission:cash_van")
 	_doors = MissionThing.new()

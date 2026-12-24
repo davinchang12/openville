@@ -142,7 +142,6 @@ func _process(delta: float) -> void:
 		Audio.play_at("sounds/punch.wav", you.global_position + Vector3.UP)
 		GameState.hurt(BAT)
 		GameState.say(Content.t("clerk"), Content.t("rob_hit"))
-		now["holds"] = now["given"]  # (and the till is shut)
 		_over()
 		return
 	var due := roundi(now["holds"] * minf(1.0, floorf(now["time"] / SECONDS * SHARES) / SHARES))
