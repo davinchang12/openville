@@ -18,6 +18,7 @@ const VehicleWear := preload("res://core/vehicle_wear.gd")
 const VehicleGears := preload("res://core/vehicle_gears.gd")
 const LightBar := preload("res://core/light_bar.gd")
 const Pursuit := preload("res://core/pursuit.gd")
+const Screen := preload("res://core/screen.gd")
 
 ## Everyone who drives the lanes by themselves, whichever traffic they belong to: who a
 ## car asks about when it looks ahead. (Each traffic counts its own cars in its own group.)
@@ -179,6 +180,13 @@ const DRIVER_GONE := 60.0
 var _look_at_driver := 0.0
 ## Times the player was close enough that it had to work out whether it ran into them.
 var people_examined := 0
+## Seconds it has not driven yet, whether it lets them add up until the next picture, and
+## the step of the game that the last one showed.
+var _owed := 0.0
+var _waits := false
+var _shown_at := 0
+## This near you (m) it drives in every step: you may run into it.
+const CLOSE := 22.0
 
 
 ## Call before adding the car to the tree. lane: the lane it starts on. index: the point
@@ -292,6 +300,7 @@ func is_there() -> bool:
 
 
 func _ready() -> void:
+	process_priority = -1  # (its patch of shade and the like are put where it is by then)
 	GameState.crime.connect(_on_crime)
 
 
@@ -818,7 +827,30 @@ func _behind_one_that_stopped() -> bool:
 	return false
 
 
+## A slow device takes two or three steps of the game for each picture, and nobody sees where
+## a car was in between. One that is not CLOSE to you then drives once a picture, as far as
+## the steps go together.
 func _physics_process(delta: float) -> void:
+	_owed += delta
+	if not _waits:
+		_go(_owed)
+
+
+func _process(_delta: float) -> void:
+	var step := Engine.get_physics_frames()
+	_waits = Screen.sparing and step > _shown_at + 1 and not _is_close()
+	_shown_at = step
+	if _owed > 0.0:
+		_go(_owed)
+
+
+func _is_close() -> bool:
+	var player := get_tree().get_first_node_in_group("player") as Node3D
+	return player != null and player.global_position.distance_squared_to(global_position) < CLOSE * CLOSE
+
+
+func _go(delta: float) -> void:
+	_owed = 0.0
 	if _slide != Vector3.ZERO or _spin != 0.0:
 		_slip_back(delta)
 	_drive(delta)
@@ -899,6 +931,11 @@ func _drive(delta: float) -> void:
 			return
 		if mind.rage > 0.0 and _square_up(delta):
 			return
+	_along(delta)
+
+
+## On to the next of the points ahead.
+func _along(delta: float) -> void:
 	if _waypoints.size() < 3:
 		_plan_next()
 		if _waypoints.is_empty():
@@ -915,6 +952,7 @@ func _drive(delta: float) -> void:
 		_waypoints.pop_front()
 		_turning.pop_front()
 		_lane_of.pop_front()
+		_along(delta)
 		return
 
 	var target_speed: float = mind.cruise(cruise)

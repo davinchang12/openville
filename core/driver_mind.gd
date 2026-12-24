@@ -10,8 +10,8 @@ extends RefCounted
 ## in the traffic: nobody drives into it, and nobody waits behind it for ever.
 
 const ON_WHEELS := &"on_wheels"
-## Steps of the game between two looks at the road. In between, the gap is reckoned on.
-const LOOK_EVERY := 3
+## Seconds between two looks at the road. In between, the gap is reckoned on.
+const LOOK_EVERY := 0.05
 ## How far ahead someone looks: this, and this many seconds of their speed (m, s).
 const LOOK_LEAST := 7.0
 const LOOK_SECONDS := 1.25
@@ -87,7 +87,7 @@ var holds := false
 var _room_for := 0.0  # seconds it still makes room for a siren
 var _siren_near := false
 var _car: Node3D
-var _look_in := 0
+var _look_in := 0.0
 var _listen_in := 0.0
 var _honk_in := HONKS_EVERY
 var _passed_for := 0.0
@@ -106,7 +106,7 @@ func _init(car: Node3D) -> void:
 	_car = car
 	# (Not every car on the road in the same step.)
 	_own = hash(car.position)
-	_look_in = _own % LOOK_EVERY
+	_look_in = _own % 3 / 60.0
 	_listen_in = (_own % 10) * 0.03
 
 
@@ -217,8 +217,8 @@ func drive(wish: float, red: bool, delta: float) -> float:
 	at_red = red
 	fright = maxf(0.0, fright - delta)
 	rage = maxf(0.0, rage - delta)
-	_look_in -= 1
-	if _look_in <= 0:
+	_look_in -= delta
+	if _look_in < 0.001:
 		look()
 	else:
 		gap -= (_car.speed - pace) * delta
@@ -345,7 +345,7 @@ func _go_round(out: float, wish: float, delta: float) -> float:
 	if passing == null:
 		if _room_for <= 0.0 and called_by == null:
 			aside = 0.0
-		if who and _car._impatient <= 0.0 and _fed_up(wish) and _start_round():
+		if who and _car._impatient <= 0.0 and _fed_up(wish, delta) and _start_round():
 			_passed_for = 0.0
 		return minf(out, 0.0) if _backing and passing == null else out
 	_passed_for += delta
@@ -376,7 +376,7 @@ func _go_round(out: float, wish: float, delta: float) -> float:
 
 
 ## Is it time to go round whoever is ahead?
-func _fed_up(wish: float) -> bool:
+func _fed_up(wish: float, delta: float) -> bool:
 	if _backing or at_red or _car._turning.is_empty() or wish < 1.0 or _mate_ahead():
 		return false
 	if _car._turning[0] and waited < WAITS_TRAFFIC:
@@ -396,7 +396,7 @@ func _fed_up(wish: float) -> bool:
 	elif theirs < 0.5:
 		return waited > WAITS or _in_a_hurry()
 	if theirs < wish * CRAWLS:
-		_crawled += float(LOOK_EVERY) / 60.0 if _look_in == LOOK_EVERY else 0.0
+		_crawled += delta
 		if _crawled > WAITS_CRAWLING or _in_a_hurry():
 			_crawled = 0.0
 			return true

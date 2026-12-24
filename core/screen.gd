@@ -10,6 +10,11 @@ const EARLY := 0.004
 ## How far apart the pictures come for now (s).
 static var between := 1.0 / 60.0
 
+## Whether whoever is too far off for anyone to tell does less often what they do (cars
+## between two pictures, people in every other one): on the steps of core/quality.gd for
+## devices that need it.
+static var sparing := false
+
 
 ## Pixels to a dp, the size a finger goes by whatever the screen (160 to an inch).
 static func pixels_per_dp() -> float:

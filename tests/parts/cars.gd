@@ -6,6 +6,7 @@ extends RefCounted
 
 const TrafficCar := preload("res://core/traffic_car.gd")
 const FuelTrail := preload("res://core/fuel_trail.gd")
+const Screen := preload("res://core/screen.gd")
 const FASTER := 4
 const PAD := Vector3(0, 400, -2600)
 
@@ -35,6 +36,7 @@ func run(p_t: Node) -> void:
 	await _shot_at()
 	await _two_wheels()
 	await _standing_in_the_lane()
+	await _by_the_picture()
 	await _road_shut()
 	await _junction()
 	await _queue()
@@ -394,6 +396,46 @@ func _standing_in_the_lane() -> void:
 			car.free()
 		standing.free()
 		await t.frames(2)
+
+
+## Three steps of the game to a picture, on a device with little to spare and with you far
+## off: a car drives as one that takes every step, goes round what stands there as well, and
+## is somewhere new in every picture.
+func _by_the_picture() -> void:
+	player.global_position = PAD + Vector3(0, 0.3, 0)
+	Engine.max_fps = 60 * FASTER / 3
+	var took := []
+	var waited := []
+	var stood := []
+	var bumped := 0.0
+	for spares: bool in [false, true]:
+		Screen.sparing = spares
+		var standing := _parked("base.hatchback", 24.0)
+		await t.frames(40)
+		var spot := standing.global_position
+		var car := _driver("base.hatchback", 2.0)
+		var from := Engine.get_physics_frames()
+		var was := car.global_position
+		waited.append(0)
+		stood.append(0)
+		while is_instance_valid(car) and _along(car) < 60.0 and Engine.get_physics_frames() - from < 1500:
+			await t.get_tree().process_frame
+			if not is_instance_valid(car):
+				break
+			waited[-1] += 1 if car._waits else 0
+			stood[-1] += 1 if car.speed > 2.0 and car.global_position.distance_to(was) < 0.01 else 0
+			was = car.global_position
+		took.append((Engine.get_physics_frames() - from) / 60.0)
+		bumped = maxf(bumped, standing.global_position.distance_to(spot))
+		if is_instance_valid(car):
+			car.free()
+		standing.free()
+		await t.frames(2)
+	Screen.sparing = false
+	Engine.max_fps = 0
+	player.global_position = Vector3(26, 0.3, 26)
+	t.check(waited[0] == 0 and waited[1] > 20 and stood[1] == 0 and absf(took[1] - took[0]) < took[0] * 0.1 and bumped < 0.02,
+			"a car that only drives for the picture gets there as one that takes every step (%s s; %s pictures waited for, in %s it stood still, %.2f m)" % [took, waited, stood, bumped])
 
 
 ## A van across the lane and another in the lane beside it: nobody gets through, and nobody

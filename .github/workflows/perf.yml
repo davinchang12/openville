@@ -103,7 +103,7 @@ jobs:
     name: Which functions take the time
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Download Godot
@@ -119,7 +119,10 @@ jobs:
             res://tests/pace.tscn -- --quality=browser 2>&1 | python3 tests/pace_profile.py | tee pace/functions.txt
       - name: Its own checks
         if: always()
-        run: ./godot --headless --path . res://tests/parts.tscn -- --part=ready,quality,vehicles,cars,front,ground,shade,route
+        run: ./godot --headless --path . res://tests/parts.tscn -- --part=ready,quality,vehicles,cars,front,ground,shade,route,chase,police,people,street_life
+      - name: The same as a phone, three steps to a picture
+        if: always()
+        run: ./godot --headless --fixed-fps 20 --path . res://tests/parts.tscn -- --quality=phone --part=cars,chase,police,people,street_life,guns
       - uses: actions/upload-artifact@v4
         if: always()
         with:
