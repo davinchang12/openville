@@ -25,7 +25,7 @@ var beach := false
 ## In uniform with a helmet (core/armour.gd) instead of the cap, and long sleeves.
 var helmet := false
 
-## What they are doing with their body. Some hold still ("sit", "drive" (as in a
+## What they are doing with their body. Some hold still ("sit", "aboard", "drive" (as in a
 ## car, the legs out ahead), "ride", "down", "prone", "thrown"), "swim" has a call of its own, and the rest go on in `animate`: "stand", "crouch",
 ## the ones in STILL, and those of Motion.UPPER, in which only the arms have something to
 ## do and the legs stand, walk or run under them (`has_pose` knows them all).
@@ -89,7 +89,7 @@ var headless := false:
 
 ## The height of the hips in a pose that is not standing (m), and how far the body is
 ## tipped over (degrees: 90 on the back, -90 on the face).
-const LOW := {"sit": 0.47, "sip": 0.47, "drive": 0.47, "ride": 0.86, "down": 0.14, "prone": 0.14, "sunbathe": 0.14}
+const LOW := {"sit": 0.47, "aboard": 0.47, "sip": 0.47, "drive": 0.47, "ride": 0.86, "down": 0.14, "prone": 0.14, "sunbathe": 0.14}
 const TIPPED := {"down": 90.0, "prone": -90.0, "sunbathe": 90.0}
 ## Seconds from one pose to the next, and up off the ground.
 const CHANGE := 0.22

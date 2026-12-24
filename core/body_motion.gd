@@ -507,9 +507,12 @@ static func _worked_out(at_moment: Callable) -> Gait:
 
 
 ## The poses that are held: how each limb is turned, in degrees as [forward, out to its own
-## side], the left one and the right one (the same, where there is one).
+## side], the left one and the right one (the same, where there is one). A third number turns
+## it about its own length, the palms down.
 const HELD := {
 	"sit": {"thigh": [[88, 5]], "shin": [[-88, 0]], "arm": [[17, 6]], "fore": [[44, 0]], "spine": 2},
+	# (Sitting with nothing to do, the hands on the thighs: aboard a train or a bus.)
+	"aboard": {"thigh": [[88, 5]], "shin": [[-88, 0]], "arm": [[-3, 8]], "fore": [[76, -21, 75]], "spine": 2},
 	# (Sitting, a cup or a fork at the mouth.)
 	"sip": {"thigh": [[88, 5]], "shin": [[-88, 0]], "arm": [[17, 6], [58, -14]], "fore": [[44, 0], [118, 0]], "spine": 1, "head": 5},
 	"drive": {"thigh": [[90, 5]], "shin": [[-32, 0]], "arm": [[34, 5]], "fore": [[42, 0]], "spine": 2},
@@ -592,7 +595,7 @@ static func _stage(move: String, i: int) -> Array[Quaternion]:
 
 
 ## How flat a skirt lies over the thighs, sitting (1: as it hangs).
-const LAP := {"sit": 0.58, "sip": 0.58, "drive": 0.58, "ride": 0.64, "crouch": 0.75, "kneel": 0.65, "slide": 0.7, "roll": 0.55, "climb": 0.75, "vault": 0.6}
+const LAP := {"sit": 0.58, "aboard": 0.58, "sip": 0.58, "drive": 0.58, "ride": 0.64, "crouch": 0.75, "kneel": 0.65, "slide": 0.7, "roll": 0.55, "climb": 0.75, "vault": 0.6}
 
 
 ## How the bones are turned in one of the HELD poses.
@@ -610,5 +613,8 @@ static func _limbs(how: Dictionary) -> Array[Quaternion]:
 		var two: Array = how.get(limb[0], [[0, 0]])
 		for i in 2:
 			var turn: Array = two[mini(i, two.size() - 1)]
-			out[limb[1] + i] = Quaternion.from_euler(Vector3(deg_to_rad(turn[0]), 0.0, deg_to_rad(turn[1]) * (-1.0 if i == 0 else 1.0)))
+			var side := -1.0 if i == 0 else 1.0
+			out[limb[1] + i] = Quaternion.from_euler(Vector3(deg_to_rad(turn[0]), 0.0, deg_to_rad(turn[1]) * side))
+			if turn.size() > 2:
+				out[limb[1] + i] *= Quaternion(Vector3.UP, deg_to_rad(turn[2]) * side)
 	return out

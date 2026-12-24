@@ -259,8 +259,8 @@ func _bring_out(unit: int, whatever_it_takes: bool) -> void:
 		door.use = func(_player: Node3D) -> void: world.systems["transit"].board(self, unit, door)
 	bodies[unit] = bus
 	bus.leg = there["leg"]
-	_seat_them(unit)
 	_as_the_clock_says(unit, where)
+	_seat_them(unit)
 
 
 ## Puts it where the timetable has it: at a stop, by the kerb and with its doors open.
@@ -338,6 +338,7 @@ func _run(unit: int, delta: float, jumped: bool, here: Vector3) -> void:
 	if jumped:
 		late[unit] = 0.0
 		_as_the_clock_says(unit, state(unit))
+		_seat_them(unit)
 		return
 	if not is_yours and car.global_position.distance_to(here) > GONE_FROM:
 		_put_away(unit)
@@ -350,6 +351,7 @@ func _run(unit: int, delta: float, jumped: bool, here: Vector3) -> void:
 		_stand(unit, bus, line, delta)
 	else:
 		_drive(unit, bus, line, delta)
+	_seat_them(unit, false)
 	_moves = _moves or is_yours or bus.doors_move()
 
 
@@ -409,7 +411,7 @@ func _call(unit: int, bus: Node3D, stop: int) -> void:
 		var before: Vector3 = door.global_position + out * 0.8
 		before.y = Places.ground(world, before)
 		doors.append({"out": before, "in": door.global_position - out * 0.7 + Vector3.UP * 0.3})
-	var off := mini(_dice.randi_range(0, 2), bus.aboard())
+	var off := mini(_dice.randi_range(0, 2), _load[unit])
 	_load[unit] = maxi(0, _load[unit] - off)
 	_seat_them(unit)
 	crowd.call_at(stop, doors, bus.car._model.seats.size() - 2 - _load[unit], off, func() -> void:
@@ -418,9 +420,10 @@ func _call(unit: int, bus: Node3D, stop: int) -> void:
 			_seat_them(unit))
 
 
-func _seat_them(unit: int) -> void:
+func _seat_them(unit: int, at_once := true) -> void:
 	var transit: Node = world.systems.get("transit")
-	bodies[unit].fill(_load[unit], crowd.look, _dice, transit.seat if transit and transit.aboard(self, unit) else Vector2i(-1, -1))
+	var yours: bool = transit != null and transit.aboard(self, unit)
+	crowd.seat(bodies[unit], _load[unit], _dice, yours, transit.seat if yours else Vector2i(-1, -1), at_once)
 
 
 # --- What core/transit.gd asks of it ------------------------------------------------------
