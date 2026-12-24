@@ -398,6 +398,8 @@ func _across_an_avenue() -> void:
 			continue
 		var place: Dictionary = Roadblock._across(_main, lane, lanes.lengths[lane] * 0.5)
 		await _at(place["at"] - place["along"] * 55.0 + place["along"].cross(Vector3.UP) * 11.0)
+		if _main.systems["response"]._taken(place["at"]):
+			continue  # (as the police do: somebody is just driving there)
 		var block := Roadblock.new()
 		_main.systems["response"].add_child(block)
 		var ids: Array[String] = ["base.police_car", "base.police_van", "base.police_car"]
