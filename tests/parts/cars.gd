@@ -466,7 +466,9 @@ func _comes_close() -> void:
 	t.add_child(picture)
 	var cars: Array[Node3D] = [_driver("base.hatchback", 10.0, 13.0), _driver("base.hatchback", 1.0, 13.0)]
 	var seen: Array[Vector2i] = [Vector2i.ZERO, Vector2i.ZERO]  # pictures it was far off in, and near
+	await picture.made  # (from one picture on: a step that is half over would count for none)
 	var was := cars.map(func(car: Node3D) -> Array: return [car.global_position, car.speed])
+	var worst := []
 	var jumped := 0.0  # m further in a picture than its speed takes it
 	var least := INF
 	var shown := Engine.get_physics_frames()
@@ -477,7 +479,10 @@ func _comes_close() -> void:
 		for k in cars.size():
 			var car := cars[k]
 			var went: float = car.global_position.distance_to(was[k][0])
-			jumped = maxf(jumped, went - maxf(car.speed, was[k][1]) * (step - shown) / 60.0)
+			var over: float = went - maxf(car.speed, was[k][1]) * (step - shown) / 60.0
+			if over > 0.02:
+				worst.append([k, step - from, step - shown, snappedf(over, 0.001), snappedf(went, 0.001), snappedf(was[k][1], 0.01), snappedf(car.speed, 0.01), snappedf(car._aside, 0.01), car._waits, car.mind.backing()])
+			jumped = maxf(jumped, over)
 			was[k] = [car.global_position, car.speed]
 			seen[k] += Vector2i(1, 0) if car._waits else Vector2i(0, 1)
 		var gaps := [_along(mine) - _along(cars[0]) - (mine.hull.size.z + cars[0].hull.size.z) * 0.5, _along(cars[0]) - _along(cars[1]) - cars[0].hull.size.z]
@@ -486,6 +491,7 @@ func _comes_close() -> void:
 	Screen.sparing = false
 	Engine.max_fps = 0
 	picture.queue_free()
+	print("TEMP over: ", worst)
 	t.check(seen.all(func(one: Vector2i) -> bool: return one.x > 3 and one.y > 3) and jumped < 0.05 and least > 1.0,
 			"two cars come up to you from far off: neither jumps where it begins to take every step (%.2f m too far), and they stop %.1f m apart (pictures far and near: %s)" % [jumped, least, seen])
 	player.exit_vehicle()

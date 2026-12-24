@@ -374,6 +374,10 @@ func _boxed_in() -> void:
 			if absf(at.x) < 4.0 and absf(at.z) < 11.0:
 				round[("left" if at.x < 0.0 else "right") if absf(at.z) < 3.5 else "ahead" if at.z < 0.0 else "behind"] = true
 		held.merge(round)
+		if step % 30 == 0:
+			print("TEMP ", step / 60.0, " ", cops.map(func(cop: Node3D) -> Array:
+				var at: Vector3 = car.global_transform.affine_inverse() * cop.global_position
+				return [cop._pursuit.place, snappedf(at.x, 0.1), snappedf(at.z, 0.1), snappedf(cop.speed, 0.1), cop.get("_waits"), snappedf(cop._pursuit._in_the_way, 0.01), cop.mind.gap if cop.mind else null, cop._chasing()]))
 		boxed = maxi(boxed, round.size())
 	t.check(boxed >= 3 and touched == 0, "four patrol cars come up round you: %d places at once (%s), and none of them drives into you (%d steps touching)" % [boxed, held.keys(), touched])
 	t.check(player.vehicle == car and hurt < 150.0, "and what they fire at you out of the window you live through for a while (%.0f health in 14 s)" % hurt)
