@@ -57,8 +57,7 @@ static func small_bayport(small := true) -> void:
 		return
 	var region: Dictionary = _whole.duplicate()
 	var then: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/small_bayport.json"))
-	for key: String in ["city", "npc_count", "traffic", "police"]:
-		region[key] = then[key]
+	region["city"] = then["city"]
 	region["world"] = _whole["world"].duplicate(true)
 	region["world"]["settlements"].erase("people")
 	Content.regions["bayport"] = region

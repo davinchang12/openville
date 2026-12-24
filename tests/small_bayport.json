@@ -1,33 +1,5 @@
 {
 	"about": "The streets Bayport had when it was three blocks each way. The long run (tests/test_runner.gd) plays in them: it knows them by heart.",
-	"npc_count": 24,
-	"traffic": {
-		"count": 14,
-		"vehicles": [
-			"base.hatchback",
-			"bayport.taxi",
-			"base.hatchback"
-		],
-		"variants": {
-			"base.hatchback": [
-				"base.hatchback",
-				"base.hatchback",
-				"base.pickup",
-				"base.coupe"
-			]
-		},
-		"speed": [
-			7,
-			11
-		]
-	},
-	"police": {
-		"foot_patrol": 3,
-		"fine_per_star": 100,
-		"patrol_cars": 2,
-		"car": "base.police_car",
-		"red_light_fine": 50
-	},
 	"city": {
 		"seed": 2026,
 		"blocks_x": 3,
