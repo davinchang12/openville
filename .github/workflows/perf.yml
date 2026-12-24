@@ -109,7 +109,7 @@ jobs:
             res://tests/pace.tscn -- --quality=browser 2>&1 | python3 tests/pace_profile.py | tee pace/functions.txt
       - name: Its own checks
         if: always()
-        run: ./godot --headless --path . res://tests/parts.tscn -- --part=ready,quality,front,buildings,ground,shade,city
+        run: ./godot --headless --path . res://tests/parts.tscn -- --part=ready,shade,places,city,with_city
       - uses: actions/upload-artifact@v4
         if: always()
         with:

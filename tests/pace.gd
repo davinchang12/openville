@@ -14,7 +14,7 @@ extends Node
 ## What a player spends on the title before going in (s): the game gets things ready there.
 const ON_TITLE := 8.0
 ## name -> seconds of the game's own time
-const ROUTE := {"arriving": 6.0, "standing": 12.0, "walking": 15.0, "driving": 35.0, "leaving_town": 30.0, "chase": 30.0}
+const ROUTE := {"arriving": 6.0, "standing": 12.0, "walking": 15.0, "driving": 35.0, "leaving_town": 30.0, "chase": 30.0, "arrested": 6.0}
 ## A stretch ends early when it has taken this many times as long as it should.
 const PATIENCE := 2.0
 const CAR := "base.sedan"
@@ -168,6 +168,9 @@ func _play(stretch: String, seconds: float) -> void:
 	var yard := _yardstick()
 	var profiled := EngineDebugger.is_active() and EngineDebugger.has_profiler("scripts")
 	print("PACE_BEGIN %s" % stretch)
+	if stretch == "arrested":
+		_main.wanted._set_stars(1)
+		_main.busted()
 	if profiled:
 		EngineDebugger.profiler_enable("scripts", true)
 	var page_from := _page_clock()
