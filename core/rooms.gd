@@ -2,8 +2,8 @@ extends Node
 ## The rooms you can walk into (core/room.gd): the region's "city.rooms" says which name over
 ## a door is which kind of room, the city's lots where they are (core/city_lots.gd). A room is
 ## built a little each frame as you come near and gone again once you have left it behind. It
-## is drawn only from where one could see in at the door: from the street a row of them costs
-## nothing.
+## is drawn only from where one could see in at the door, and those in it are there only while
+## one could tell who they are: from the street a row of them costs nothing.
 
 const Room := preload("res://core/room.gd")
 
@@ -15,6 +15,11 @@ const BUDGET := 1500
 const HURRY := 7000
 const AT_THE_DOOR := 11.0
 const LOOK := 0.2
+## Those in a room come one by one, so long apart (s), and go when you are this much further
+## (m) than where they came. Nobody comes for somebody who goes by faster than this (m/s).
+const ONE_BY_ONE := 0.06
+const LEEWAY := 4.0
+const GOING_BY := 9.0
 
 ## Every place there is: {id, name, room, facade, width, depth, block}.
 var places: Array = []
@@ -25,6 +30,8 @@ var _world: Node
 var _rooms := {}  # number in `places` -> Room
 var _people: Node3D
 var _look_in := 0.0
+var _next_one := 0.0
+var _you_were := Vector3.ZERO
 ## The camera that sees no further than the walls round it, and how far it saw before.
 var _shut_in: Camera3D
 var _saw := 0.0
@@ -52,6 +59,7 @@ func _process(delta: float) -> void:
 		_look_in = LOOK
 		_look(eye)
 	_work(eye)
+	_people_in(delta)
 	_no_further(camera, eye)
 
 
@@ -99,10 +107,17 @@ func _look(eye: Vector3) -> void:
 		elif off > FAR and not _rooms[n].holds(_world.player.global_position):
 			_rooms[n].leave()
 			_rooms.erase(n)
+	var in_passing := you.distance_to(_you_were) > GOING_BY * LOOK
+	_you_were = you
 	for room: Node3D in _rooms.values():
 		var on: bool = room.ready_now and room.seen_from(eye)
 		room.show_it(on)
 		room.hum(on)
+		if room.made_out_from(eye) or room.made_out_from(you):
+			room.looked_into = room.looked_into or not in_passing
+		elif not room.made_out_from(eye, LEEWAY) and not room.made_out_from(you, LEEWAY):
+			room.looked_into = false
+			room.clear_out()
 
 
 func _begin(n: int) -> void:
@@ -129,6 +144,20 @@ func _work(eye: Vector3) -> void:
 		longest_step = maxi(longest_step, Time.get_ticks_usec() - from)
 
 
+## The next one into the nearest of the rooms that are looked into.
+func _people_in(delta: float) -> void:
+	_next_one -= delta
+	if _next_one > 0.0:
+		return
+	var you: Vector3 = _world.player.global_position
+	var there := _rooms.values().filter(func(room: Node3D) -> bool: return room.ready_now and room.looked_into)
+	there.sort_custom(func(a: Node3D, b: Node3D) -> bool: return a.position.distance_squared_to(you) < b.position.distance_squared_to(you))
+	for room: Node3D in there:
+		if room.let_one_in():
+			_next_one = ONE_BY_ONE
+			return
+
+
 ## All there round a place, now: for whoever is put down there.
 func settle(at: Vector3) -> void:
 	for n in places.size():
@@ -137,6 +166,10 @@ func settle(at: Vector3) -> void:
 	for room: Node3D in _rooms.values():
 		while not room.ready_now:
 			room.step()
+		if room.made_out_from(at):
+			room.looked_into = true
+			while room.let_one_in():
+				pass
 	_look_in = 0.0
 
 
