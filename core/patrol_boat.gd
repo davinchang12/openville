@@ -27,7 +27,7 @@ var state := "chase"
 var wanted: Node
 var _bar: Node3D
 var _siren: AudioStreamPlayer3D
-var _held := 0.0
+var _caught_for := 0.0
 
 
 ## One on its way to `near`, from open water out of sight, or null where there is none.
@@ -115,9 +115,9 @@ func _hold(delta: float) -> void:
 	var you: Node3D = world.player.vehicle
 	var near := global_position.distance_to(wanted.player_position()) < REACH
 	var caught: bool = near and wanted.seen and ((you and you.water and absf(you.speed) < SLOW) or world.player.swimming)
-	_held = _held + delta if caught else 0.0
-	if _held >= HOLDS:
-		_held = 0.0
+	_caught_for = _caught_for + delta if caught else 0.0
+	if _caught_for >= HOLDS:
+		_caught_for = 0.0
 		world.busted()
 
 
