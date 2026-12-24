@@ -215,7 +215,8 @@ core/
   sea_plants.gd    the meshes of what grows down there, one each
   sea_sites.gd     the wrecks, the plane and the statues on the bottom (content/base/sites) and the relics in them
   salvage.gd       the net on your belt, and the dive shop on the pier that buys what is in it and sells the tank
-  skills.gd        what you get better at by doing it, and the seconds that go slowly
+  skills.gd        what you get better at by doing it, and the seconds each of the two has that are special
+  leads.gd         the two people you can be: whose state is whose, where the other one is by the hour, changing over (lead_flight.gd: the way over the city; lead_card.gd: whose turn it is; lead_ride.gd: the other one drives)
   radio.gd         the stations, the dial and the hosts; songs from content/radio, fetched when first tuned to on the web
   hud.gd           minimal HUD: money corner, subtitles, notices, controls card
   input_setup.gd   input actions (keyboard + gamepad); gameplay never reads raw keys

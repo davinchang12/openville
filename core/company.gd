@@ -203,15 +203,21 @@ func _see_if_you_are_back() -> void:
 		come_along()
 
 
-## Somewhere to stand near by, out of your sight.
+## Somewhere to stand near by, out of your sight: with no house in between if there is such a
+## place, for they come straight to you.
 func _spot(one: Node3D) -> Vector3:
 	var you: Vector3 = world.wanted.player_position()
+	var round_the_corner := Vector3.INF
 	for k in 40:
 		var at := you + Vector3.RIGHT.rotated(Vector3.UP, k * 2.4) * lerpf(FROM.x, FROM.y, fposmod(k * 0.618, 1.0))
-		var y: float = one._footing(at)
-		if not is_nan(y) and absf(y - you.y) < 3.0 and not Around.in_view(world, Vector3(at.x, y + 1.0, at.z), 90.0) and Around.open_sky(world, Vector3(at.x, y, at.z)):
-			return Vector3(at.x, y, at.z)
-	return Vector3.INF
+		at.y = one._footing(at)
+		if is_nan(at.y) or absf(at.y - you.y) > 3.0 or Around.in_view(world, at + Vector3.UP, 90.0) or not Around.open_sky(world, at):
+			continue
+		if Around.open_way(world, at, you):
+			return at
+		if round_the_corner == Vector3.INF:
+			round_the_corner = at
+	return round_the_corner
 
 
 func _on_fell(id: String) -> void:

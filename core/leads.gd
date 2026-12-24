@@ -898,6 +898,8 @@ func _change_places(id: String) -> void:
 	var theirs := Transform3D(Basis(Vector3.UP, node.rotation.y), node.global_position)
 	var yours := Transform3D(Basis(Vector3.UP, player.facing()), player.global_position)
 	var car: Node3D = player.vehicle
+	if not Around.open_sky(world, theirs.origin) and not Around.open_way(world, yours.origin, theirs.origin):
+		theirs.origin = yours.origin + yours.basis.x * 1.3  # (they had come through a wall to you, as they do)
 	var along: bool = company.who == id or part != ""
 	state["stats"]["health"] = node.health
 	others[was] = _packed()
