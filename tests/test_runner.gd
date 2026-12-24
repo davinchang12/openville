@@ -3993,10 +3993,11 @@ func _run() -> void:
 		fine_wait += 30
 	check(mini.map_texture.get_width() == mini.FINE_MAP, "the sharper island picture is built in the background (%d px, %.1f s more)" % [mini.map_texture.get_width(), fine_wait / 60.0])
 	# (One still in town: one on its way out through the gate may go while you are at its
-	# door. Ten minutes on, the first of the cars counted then may be gone already.)
+	# door. Ten minutes on, the first of the cars counted then may be gone already. And no
+	# truck or bus: it goes into your garage further on, and the shutter comes down behind it.)
 	var tk_cell: float = float(_main.region["city"].get("block_size", 40.0)) + float(_main.region["city"].get("road_width", 12.0))
 	var tk_town := Rect2(0, 0, int(_main.region["city"].get("blocks_x", 3)) * tk_cell, int(_main.region["city"].get("blocks_z", 3)) * tk_cell)
-	var victim: Node3D = _main.traffic.cars().filter(func(c: Node) -> bool: return not c.police and tk_town.has_point(Vector2(c.global_position.x, c.global_position.z)))[0]
+	var victim: Node3D = _main.traffic.cars().filter(func(c: Node) -> bool: return not c.police and c.hull.size.z < 5.8 and tk_town.has_point(Vector2(c.global_position.x, c.global_position.z)))[0]
 	# (On your feet: the waits above were stood out in the street, and a car that has just
 	# knocked you down leaves you lying there, where no door is gone for.)
 	player.get_up()
