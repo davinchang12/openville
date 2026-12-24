@@ -83,7 +83,9 @@ var _lit_drawn := 0
 ## [its lamps, where they light the ground, the map of that and of what is round it, how much of
 ## the city was lit when that was drawn, where the map lies].
 var _yards: Array[Array] = []
-var _yard := -1
+## The map people and vehicles are lit by now, and where it lies.
+var _lit_by: Texture2D
+var _lit_where := Rect2()
 
 
 func _ready() -> void:
@@ -142,7 +144,6 @@ func built_lit_by(lamps: Array[Array], stands: float) -> ShaderMaterial:
 	area.size = Vector2(across) * LIT_TEXEL
 	var m: ShaderMaterial = built_material().duplicate()
 	_yards = _yards.filter(func(one: Array) -> bool: return one[1] != area)  # (built once more)
-	_yard = -1
 	_yards.append([lamps, area, null, -1, Rect2()])
 	_lay_map(m, ImageTexture.create_from_image(_map_of(lamps, area.position, across)), area)
 	m.set_shader_parameter("stands", stands)
@@ -316,7 +317,6 @@ func set_streets(city: Rect2, pitch: float, width: float) -> void:
 	_glows.clear()
 	_lit_drawn = 0
 	_yards.clear()
-	_yard = -1
 	_lit_map = Image.create(across.x, across.y, false, Image.FORMAT_RGB8)
 	_textures["lamps"] = ImageTexture.create_from_image(_lit_map)
 	_light_whoever(_textures["lamps"], _city, false)
@@ -407,7 +407,11 @@ static func _lies(area: Rect2) -> Vector4:
 
 
 ## The lamps people and vehicles are lit by (core/after_dark.gdshaderinc).
-static func _light_whoever(map: Texture2D, area: Rect2, of_yard: bool) -> void:
+func _light_whoever(map: Texture2D, area: Rect2, of_yard: bool) -> void:
+	if map == _lit_by:
+		return
+	_lit_by = map
+	_lit_where = area
 	RenderingServer.global_shader_parameter_set("lamps_here", map.get_rid())
 	RenderingServer.global_shader_parameter_set("lamps_here_area", _lies(area))
 	RenderingServer.global_shader_parameter_set("lamps_of_yard", 1.0 if of_yard else 0.0)
@@ -427,22 +431,18 @@ func _light_yard() -> void:
 		if off < least:
 			least = off
 			nearest = k
-	if nearest == _yard and (nearest < 0 or _yards[nearest][3] == _lit_drawn):
-		return
-	_yard = nearest
 	if nearest < 0:
 		_light_whoever(_textures["lamps"], _city, false)
 		return
 	var yard: Array = _yards[nearest]
-	# (Texel on texel with the city's map, which is laid under the yard's lamps.)
-	var corner: Vector2 = ((yard[1].position - _city.position) / LIT_TEXEL - Vector2.ONE * YARD_AROUND / LIT_TEXEL).floor()
-	var across := Vector2i((yard[1].size / LIT_TEXEL).ceil()) + Vector2i.ONE * int(YARD_AROUND / LIT_TEXEL * 2.0)
-	var area := Rect2(_city.position + corner * LIT_TEXEL, Vector2(across) * LIT_TEXEL)
 	if yard[3] != _lit_drawn:
+		# (Texel on texel with the city's map, which is laid under the yard's lamps.)
+		var corner: Vector2 = ((yard[1].position - _city.position) / LIT_TEXEL - Vector2.ONE * YARD_AROUND / LIT_TEXEL).floor()
+		var across := Vector2i((yard[1].size / LIT_TEXEL).ceil()) + Vector2i.ONE * int(YARD_AROUND / LIT_TEXEL * 2.0)
 		yard[3] = _lit_drawn
-		yard[4] = area
-		yard[2] = ImageTexture.create_from_image(_map_of(yard[0], area.position, across, _lit_map, Vector2i(corner)))
-	_light_whoever(yard[2], area, true)
+		yard[4] = Rect2(_city.position + corner * LIT_TEXEL, Vector2(across) * LIT_TEXEL)
+		yard[2] = ImageTexture.create_from_image(_map_of(yard[0], yard[4].position, across, _lit_map, Vector2i(corner)))
+	_light_whoever(yard[2], yard[4], true)
 
 
 # --- Night and rain --------------------------------------------------------------------------
