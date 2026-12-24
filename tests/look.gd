@@ -92,10 +92,10 @@ func _print_cost(shot_name: String) -> void:
 		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
 	var view := get_viewport().get_viewport_rid()
 	var parts := []
-	for type in [RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW]:
+	for type in [RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_CANVAS]:
 		parts.append(RenderingServer.viewport_get_render_info(view, type, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME))
 		parts.append(RenderingServer.viewport_get_render_info(view, type, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME))
-	print("OF_WHICH %s seen %d draw calls, %d primitives; for shadows %d, %d" % ([shot_name] + parts))
+	print("OF_WHICH %s seen %d draw calls, %d primitives; for shadows %d, %d; on the screen over it %d, %d" % ([shot_name] + parts))
 	_print_whose(shot_name)
 
 
@@ -1668,9 +1668,7 @@ func _menu_shot(shot_name: String) -> void:
 	for i in 6:
 		await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [_out, shot_name])
-	print("LOOK %s draw_calls=%d primitives=%d" % [shot_name,
-		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
-		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
+	_print_cost(shot_name)
 	RenderingServer.render_loop_enabled = false
 
 
@@ -1683,8 +1681,5 @@ func _screen(shot_name: String) -> void:
 	for i in 10:  # (the light from the sky takes a few to follow the hour)
 		await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [_out, shot_name])
-	print("LOOK %s draw_calls=%d primitives=%d" % [shot_name,
-		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
-		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
-	_print_whose(shot_name)
+	_print_cost(shot_name)
 	RenderingServer.render_loop_enabled = false

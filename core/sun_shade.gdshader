@@ -1,9 +1,11 @@
 shader_type spatial;
-render_mode unshaded, blend_mul, depth_draw_never, shadows_disabled, cull_disabled, fog_disabled;
+render_mode unshaded, depth_draw_never, shadows_disabled, cull_disabled, fog_disabled;
 stencil_mode read, write, compare_not_equal, 1;
 // The shade something throws on level ground in the sun (core/sun_shade.gd): all of it laid
-// flat, each point as far along as it is high. What is there is multiplied by the shade's
-// color, once however many things throw theirs on it (the stencil).
+// flat, each point as far along as it is high. A layer of the shade's color goes over what is
+// there, once however many things throw theirs on it (the stencil). (Not blend_mul: with glow
+// on, the Compatibility renderer keeps the picture at a fraction of its brightness and what
+// is multiplied by that comes out black.)
 
 global uniform vec4 sun_slant;  // xz: m along the ground for each m up; w: how strong
 
@@ -29,5 +31,6 @@ void vertex() {
 
 void fragment() {
 	float strength = sun_slant.w * (1.0 - smoothstep(85.0, 125.0, off));
-	ALBEDO = mix(vec3(1.0), vec3(0.47, 0.53, 0.66), strength);
+	ALBEDO = vec3(0.10, 0.13, 0.22);
+	ALPHA = strength * 0.5;
 }

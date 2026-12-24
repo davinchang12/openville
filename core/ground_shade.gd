@@ -33,7 +33,7 @@ const JUMP := 8.0
 
 const SHADER := """
 shader_type spatial;
-render_mode unshaded, blend_mul, depth_draw_never, shadows_disabled, cull_disabled, fog_disabled;
+render_mode unshaded, depth_draw_never, shadows_disabled, cull_disabled, fog_disabled;
 
 varying float off;
 
@@ -52,7 +52,8 @@ void fragment() {
 	float edge = 1.0 - min(length(out_from), 1.0);
 	float dark = COLOR.a * edge * edge * (3.0 - 2.0 * edge) * (1.0 - smoothstep(0.6, 1.0, off / (COLOR.b * 400.0)));
 	// (Shade under the sky is blue, not black.)
-	ALBEDO = mix(vec3(1.0), vec3(0.03, 0.06, 0.13), dark);
+	ALBEDO = vec3(0.03, 0.05, 0.1);
+	ALPHA = dark;
 }
 """
 

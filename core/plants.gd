@@ -98,16 +98,16 @@ func _grow(kind: String, near: bool, fine: bool) -> void:
 				_stem([Vector3(0, 1.4, 0), Vector3(0.1, 2.9, 0)], [0.17, 0.1], 5, BARK, 0.05, 0.2)
 			_crown(MANGROVE_CROWN, Vector3(0.1, 3.4, 0), 5 if near else 2, MANGROVE_LEAF)
 			if near:
-				_sprays(MANGROVE_CROWN, Vector3(0.1, 3.4, 0), 60, MANGROVE_LEAF)
+				_sprays(MANGROVE_CROWN, Vector3(0.1, 3.4, 0), 110, MANGROVE_LEAF)
 		_:
 			_stem([Vector3.ZERO, Vector3(0.05, 0.5, 0), Vector3(0.12, 2.2, 0.05), Vector3(0, 4.2, 0)] if near else [Vector3.ZERO, Vector3(0, 4.2, 0)],
 					[0.36, 0.23, 0.18, 0.12] if near else [0.26, 0.14], 6 if near else 3, BARK, 0.0, 0.2)
 			if near:
 				_stem([Vector3(0.1, 2.0, 0), Vector3(1.0, 3.6, 0.4)], [0.12, 0.07], 4, BARK, 0.1, 0.2)
 				_stem([Vector3(0.1, 2.3, 0), Vector3(-0.9, 3.8, -0.5)], [0.11, 0.06], 4, BARK, 0.1, 0.2)
-			_crown(TREE_CROWN, Vector3(0, 5.2, 0), 6 if near else 2, LEAF)
+			_crown(TREE_CROWN, Vector3(0, 5.2, 0), 5 if near else 2, LEAF)
 			if near:
-				_sprays(TREE_CROWN, Vector3(0, 5.2, 0), 80, LEAF)
+				_sprays(TREE_CROWN, Vector3(0, 5.2, 0), 170, LEAF)
 
 
 ## A palm: a trunk that leans and curves, and two tiers of arching fronds, each a rib with
@@ -217,11 +217,11 @@ func _crown(lobes: Array, middle: Vector3, frequency: int, leaf: Array) -> void:
 func _sprays(lobes: Array, middle: Vector3, count: int, leaf: Array) -> void:
 	for k in count:
 		# (Spread evenly, each a little off its place.)
-		var up := 0.95 - 1.45 * (k + 0.5) / count
+		var up := 0.97 - 1.4 * (k + 0.5) / count
 		var turn := k * 2.39996 + 0.5 * sin(k * 7.3)
 		var way := Vector3(cos(turn) * sqrt(1.0 - up * up), up, sin(turn) * sqrt(1.0 - up * up))
-		var foot := middle + way * _reach(lobes, way).x * 0.93
-		var long := 0.5 + 0.22 * sin(k * 3.1)
+		var foot := middle + way * _reach(lobes, way).x * 0.95
+		var long := 0.4 + 0.14 * sin(k * 3.1)
 		var out := (way + Vector3(0.3 * sin(k * 5.7), 0.25, 0.3 * cos(k * 4.3))).normalized()
 		var side := out.cross(Vector3.UP).normalized().rotated(out, k * 1.9) * long * 0.4
 		var tone := clampf(0.45 + up * 0.35 + 0.25 * sin(k * 9.1), 0.0, 1.0)
