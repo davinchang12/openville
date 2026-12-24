@@ -61,6 +61,7 @@ var _plan: CityPlan
 var _cfg: Dictionary = {}
 var _dice := RandomNumberGenerator.new()
 var _look_in := 0.0
+var _cars_due := false
 var _at := Vector3.INF
 var _going := Vector3.ZERO  # which way and how fast you have been moving (m/s)
 var _looked_at := Vector3.INF
@@ -124,6 +125,10 @@ func _process(delta: float) -> void:
 	if filling:
 		filling = _more(_at, 1 if world.city.gently else UNSEEN, 1 if world.city.gently else UNSEEN) and (world.city.unhurried or world.city.gently)
 	_look_in -= delta
+	# (Half a look after the people: to make somebody and a car in one picture is felt.)
+	if _cars_due and _look_in <= LOOK * 0.5:
+		_cars_due = false
+		_cars(_at, false)
 	if _look_in > 0.0:
 		return
 	var passed := LOOK - _look_in
@@ -136,7 +141,7 @@ func _process(delta: float) -> void:
 	_at = at
 	_near(at)
 	_people(at, false)
-	_cars(at, false)
+	_cars_due = true
 
 
 ## All of them at once, wherever there is room: nobody has seen this street before. (Or, while
