@@ -189,12 +189,12 @@ static func _unit(what: String) -> Array:
 					n.append((a + b).normalized())
 					uv.append(Vector2.ZERO)
 		"fronds":
-			# (Each a blade that rises and hangs, seen from both sides.)
+			# (Each a blade that hangs, seen from both sides.)
 			for k in 7:
 				var out := Vector3(cos(k * TAU / 7.0), 0, sin(k * TAU / 7.0))
-				var side := Vector3(-out.z, 0, out.x) * 0.13
-				var blade := [Vector3.ZERO, out * 0.3 + side + Vector3(0, 0.16, 0), out * 0.5 - Vector3(0, 0.34, 0), out * 0.3 - side + Vector3(0, 0.16, 0)]
-				for corner: int in [0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2]:
+				var side := Vector3(-out.z, 0, out.x) * 0.14
+				var blade := [out * 0.06 + side + Vector3(0, 0.12, 0), out * 0.06 - side + Vector3(0, 0.12, 0), out * 0.5 - Vector3(0, 0.34, 0)]
+				for corner: int in [0, 1, 2, 0, 2, 1]:
 					v.append(blade[corner])
 					n.append((Vector3.UP + out * 0.4).normalized())
 					uv.append(Vector2.ZERO)
