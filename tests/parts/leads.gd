@@ -201,7 +201,7 @@ func _a_race_a_flight_and_the_other_found() -> void:
 	t.check(highest > 60.0 and not dark and flight.took < 9.0, "over the roofs, %.0f m up, in %.1f s, with nothing dark on the way" % [highest, flight.took])
 	print("        the longest picture of the flight: %.0f ms" % (flight.longest_picture * 1000.0))
 	t.check(not main.city.wanting(), "and the street she stands in is there")
-	t.check(t.get_viewport().get_camera_3d() == main.camera_rig._camera and main.hud.visible and player.visible and not player.away, "the picture is the game's own again, and so are you")
+	t.check(t.get_viewport().get_camera_3d() == main.camera_rig._camera and main.hud.visible and main.hud.offset == Vector2.ZERO and player.visible and not player.away, "the picture is the game's own again, and so are you")
 	t.check(GameState.money != purse and leads.state_of(JUN)["stats"]["money"] == purse, "her money is hers ($%d) and his is kept ($%d)" % [GameState.money, purse])
 	t.check(main.systems["races"].records.get(id, {}).get("place", 0) == 1, "what was won is won")
 
