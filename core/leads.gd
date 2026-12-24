@@ -866,7 +866,8 @@ func _arrive(id: String, here: Dictionary) -> void:
 	var car: Node3D = null
 	if here["kind"] == "drives":
 		car = car_of(id)
-		put_car(car, Places.at_the_kerb(world, at.origin))
+		var kerb := Places.at_the_kerb(world, at.origin)
+		put_car(car, kerb if Places.known(kerb) else at)
 		_put_at.erase(id)
 	elif String(here.get("in", "")) != "":
 		car = world._find_by_key(here["in"])
