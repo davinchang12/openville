@@ -19,6 +19,8 @@ const SHORTEST := 360.0
 const ROOMY := 900.0
 ## Room under the minimap for its bars.
 const BARS := 54.0
+## And beside it for the speed, three figures of it.
+const SPEED_WIDE := 150.0
 
 var player: Node
 var day_night: Node
@@ -218,12 +220,18 @@ func _place() -> void:
 	var phone_out := _phone != null and _phone.visible
 	var in_hand := minf(screen.x, screen.y) < SMALL  # (a phone, held either way)
 	var line := minf(screen.x * (0.5 if small else 1.0 if in_hand else 0.62), 860.0)
-	var room := Rect2(Vector2.ZERO, screen)  # clear of the thumb's buttons
+	# What is said is clear of the thumb's buttons, or of the minimap and the speed beside it.
+	var room := Rect2(Vector2.ZERO, screen)
 	if touched:
 		room = _touch.beside()
 		room.position -= _root.global_position
+	elif screen.x > _speed.position.x + SPEED_WIDE + 300.0:
+		room = room.grow_side(SIDE_LEFT, -_speed.position.x - SPEED_WIDE)
+		line = minf(line, maxf(screen.x - room.position.x * 2.0, 400.0))  # (in the middle, with room for that)
+	else:
+		room.end.y = map.position.y
 	line = minf(line, room.size.x - margin)
-	var from := minf((screen.x - line) * 0.5, room.end.x - line) - screen.x * 0.5
+	var from := clampf((screen.x - line) * 0.5, room.position.x, room.end.x - line) - screen.x * 0.5
 	var type := 17 if in_hand else 21
 	_subtitle.add_theme_font_size_override("normal_font_size", type)
 	_subtitle.add_theme_font_size_override("bold_font_size", type)
