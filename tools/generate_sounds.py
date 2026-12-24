@@ -393,6 +393,47 @@ def rotor(seconds: float) -> np.ndarray:
     return loopable(out, 2 / 15)
 
 
+def propeller(seconds: float) -> np.ndarray:
+    # A light aircraft: four cylinders firing 80 times a second, one a little louder than the
+    # others, and the two blades of its propeller droning at half that. Whole numbers of all
+    # of them, so the loop is seamless. Has its own random stream.
+    own = np.random.default_rng(8131)
+    time = t(seconds)
+    fire = 80.0
+    phase = (time * fire) % 1.0
+    beat = 1.0 + 0.22 * np.cos(2 * np.pi * time * fire / 4) + 0.1 * np.cos(2 * np.pi * time * fire / 2 + 1.0)
+    bang = np.exp(-phase * 6.0) * np.sin(2 * np.pi * phase * 2.4) * beat
+    drone = sum(np.sin(2 * np.pi * 40 * n * time + n * 0.7) / n ** 1.15 for n in range(1, 13))
+    air = bandpass(own.standard_normal(len(time)), 180, 1400) * (0.7 + 0.3 * np.cos(2 * np.pi * time * 40))
+    return loopable(lowpass(bang * 0.9 + drone * 0.42 + air * 0.28, 3200), 0.1)
+
+
+def stall_horn() -> np.ndarray:
+    # A reed in the wing's edge: a thin, nasal note that wavers.
+    time = t(1.0)
+    note_of = 2 * np.pi * (620 * time + 1.2 * np.sin(2 * np.pi * 5 * time))
+    return sum(np.sin(note_of * n) / n for n in (1, 2, 3, 5)) * (0.85 + 0.15 * np.sin(2 * np.pi * 10 * time))
+
+
+def rush(seconds: float) -> np.ndarray:
+    # The wind in your ears, falling: a roar with flutter in it.
+    own = np.random.default_rng(8132)
+    time = t(seconds)
+    roar = lowpass(own.standard_normal(len(time)), 700) + 0.35 * bandpass(own.standard_normal(len(time)), 900, 3200)
+    flutter = 1.0 + 0.3 * np.sin(2 * np.pi * 7 * time) * np.sin(2 * np.pi * 1.5 * time)
+    return loopable(roar * flutter, 0.3)
+
+
+def canopy() -> np.ndarray:
+    # A parachute: cloth streaming out, then the crack of it filling.
+    own = np.random.default_rng(8133)
+    time = t(1.1)
+    stream = bandpass(own.standard_normal(len(time)), 500, 3800) * np.clip(time / 0.3, 0, 1) * np.exp(-np.maximum(0.0, time - 0.42) * 9) * (0.6 + 0.4 * np.sin(2 * np.pi * 31 * time))
+    after = np.maximum(0.0, time - 0.42)
+    crack = lowpass(own.standard_normal(len(time)), 420) * np.exp(-after * 13) * (time > 0.42)
+    return stream * 0.5 + crack * 2.6
+
+
 def tyre_burst() -> np.ndarray:
     # A tyre on spikes: a bang, then the air out of it.
     own = np.random.default_rng(8129)
@@ -482,6 +523,10 @@ if __name__ == "__main__":
     save("mission_done", mission_done(), 0.6)
     save("camera_click", camera_click(), 0.5)
     save("rotor", rotor(2.0), 0.7)
+    save("propeller", propeller(2.0), 0.7)
+    save("stall_horn", stall_horn(), 0.35)
+    save("rush", rush(2.4), 0.5)
+    save("canopy", canopy(), 0.7)
     save("tyre_burst", tyre_burst(), 0.8)
     save("spray", spray(), 0.4)
     save("shot_light", shot(8001, 0.55, 150, 1.0, 0.9, 0.35), 0.85)

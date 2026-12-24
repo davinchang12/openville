@@ -522,6 +522,14 @@ const STAGES := {
 	# Along the ground on a hip and a hand, one leg out ahead.
 	"slide": [
 		[0.0, {"thigh": [[42, 4], [78, 16]], "shin": [[-8, 0], [-124, 0]], "foot": [[8, 0], [-10, 0]], "arm": [[34, 34], [-58, 26]], "fore": [[34, 0], [6, 0]], "spine": -12, "head": -20, "hips": 0.24, "tip": 44}]],
+	# Falling free, face down: spread out on the air (0), and head first with the arms back (1).
+	"skydive": [
+		[0.0, {"thigh": [[-14, 24]], "shin": [[-58, 0]], "foot": [[-40, 0]], "arm": [[-14, 104]], "fore": [[26, 0]], "spine": 10, "head": 26, "hips": 0.9, "tip": -84}],
+		[1.0, {"thigh": [[-3, 4]], "shin": [[-5, 0]], "foot": [[-55, 0]], "arm": [[-16, 13]], "fore": [[5, 0]], "spine": 0, "head": 14, "hips": 0.9, "tip": -142}]],
+	# Hanging from a parachute, the hands up at its toggles (0) and those pulled down (1).
+	"canopy": [
+		[0.0, {"thigh": [[24, 6], [13, 7]], "shin": [[-22, 0], [-30, 0]], "foot": [[-26, 0]], "arm": [[158, 16]], "fore": [[26, 0]], "head": 4, "hips": 0.92}],
+		[1.0, {"thigh": [[46, 6], [38, 7]], "shin": [[-34, 0], [-40, 0]], "foot": [[-6, 0]], "arm": [[22, 22]], "fore": [[58, 0]], "spine": -8, "head": -8, "hips": 0.92}]],
 	# In the air: going up (0), and down again with the legs reaching for the ground (1).
 	"leap": [
 		[0.0, {"thigh": [[64, 3], [-12, 3]], "shin": [[-72, 0], [-36, 0]], "foot": [[-20, 0], [-40, 0]], "arm": [[-22, 14], [58, 10]], "fore": [[58, 0], [70, 0]], "spine": -8, "hips": 0.92}],

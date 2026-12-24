@@ -138,6 +138,8 @@ var _break_in := 0.0
 ## The hardest impact this physics frame (for tests and effects).
 var last_impact := 0.0
 var _crash_cool := 0.0
+## In a lesson: told how hard a crash was, instead of the harm it would have done.
+var taught := Callable()
 ## Where this vehicle belongs: a wreck is towed back here (new again) once nobody's
 ## looking; a wrecked car the player took from traffic just disappears.
 var home := Transform3D()
@@ -840,6 +842,9 @@ func _crash(hardest: float, hit: Object, before: Vector3, where := Vector3.ZERO,
 	if hardest < CRASH_FROM or _crash_cool > 0.0 or sunk:
 		return  # (under water nothing hits hard enough to dent or to hear)
 	_crash_cool = 0.4
+	if taught.is_valid():
+		taught.call(hardest)
+		return
 	var amount := (hardest - CRASH_FROM) * CRASH_DAMAGE / float(def.get("toughness", 1.0))
 	take_damage(amount)
 	if way != Vector3.ZERO:

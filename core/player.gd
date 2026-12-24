@@ -122,6 +122,8 @@ var spread := 1.0
 var _descent := 0.0
 ## How fast the last landing was (m/s), whether it hurt or not.
 var last_landing := 0.0
+## From how far (m) the camera follows, where it is not as on foot (0: as on foot).
+var seen_from := 0.0
 
 var _model: Node3D
 var _collider: CollisionShape3D
@@ -640,7 +642,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventJoypadMotion and phone and phone.visible:
 		return  # (the triggers zoom the phone's map)
 	if event.is_action_pressed("interact"):
-		if vehicle:
+		if vehicle and vehicle.has_method("high_up") and vehicle.high_up():
+			jump_out()
+		elif vehicle:
 			exit_vehicle()
 		elif focus:
 			focus.interact(self)
@@ -905,6 +909,7 @@ func _tumble(delta: float) -> void:
 ## Out of whatever else the body was busy with: a slide, a roll, a ladder, a dive.
 func _let_go() -> void:
 	_end_tuck()
+	busy = false  # (into a craft out of a fall, no step on foot comes to say so)
 	for mover in movers:
 		if mover.has_method("let_go"):
 			mover.let_go()
@@ -1010,6 +1015,17 @@ func exit_vehicle() -> void:
 	_collider.disabled = false
 	if camera_rig:
 		camera_rig.target = self
+
+
+## Out of a craft in the air: from beside and under it, going as it goes, and through it
+## until clear of it.
+func jump_out() -> void:
+	var craft := vehicle
+	exit_vehicle()
+	global_position += Vector3.DOWN * 1.4
+	velocity = craft.velocity
+	_thrown_off = craft
+	add_collision_exception_with(craft)
 
 
 ## Solid again to the vehicle you were thrown off, once you are up and none of you is

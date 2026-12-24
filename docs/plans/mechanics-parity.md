@@ -24,7 +24,7 @@ it is scored row by row in section 3:
 | 3 | Deep: comparable variety, driven by data, and other systems react to it. |
 
 **Parity is every row at 2 or more, and the ten core rows (marked ●) at 3.** Today the
-card reads 112 of 186.
+card reads 87 of 186.
 
 ## 2. What it does not mean
 
@@ -60,7 +60,7 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | 4 | Cover | snap, peek, blind fire | one key puts you behind whatever there is, low or high; along it to its end, up or out to aim, blind fire over it, no going round corners (tested in `tests/parts/guns.gd`: "you get down behind a low wall", "only the weapon comes up over it") | 2 | done |
 | 5 | Stealth | stealth mode, takedowns, noise | steps heard as far as pace, ground and rain let them; an officer notices you crouched from nearer and later, in the dark later still; a whistle to draw someone; from behind, an arm round the neck and no witness (7.2, `tests/parts/stealth.gd`) | 2 | done |
 | 6 | Swimming and diving | dive, about 15 s of breath plus skill, scuba | dive where you look on 15 s of breath, up to 45 with practice; under the surface near, blue, dull to the ear; a wreck with crates, coral and fish off the pier (7.3, `tests/parts/sea.gd`); no scuba | 2 | done |
-| 7 | Parachute | steer, brake, land | none | 0 | M8 |
+| 7 | Parachute | steer, brake, land | you leave a plane in the air going as it goes, fall spread out or head first, steer, open it, glide, turn by the toggles, brake, stall when braked too long, flare to land on your feet or be hurt, cut it away, come down in water; from under a seat, a rack or the gun store (8.3; `tests/parts/air.gd`: "a flare takes more than half off the way down", "braked too long it folds and drops") | 2 | done |
 | 8 | Cameras | third person at several distances, first person, cinematic, aim | three distances, first person on foot and at the wheel (a dashboard with dials, your hands on the wheel), a cinematic one at the wheel that cuts between four sides, look behind, aim; one key goes through them (4.9, `tests/parts/camera.gd`) | 2 | done |
 | 9 | Skills | eight that grow by doing (175 m run = +1% stamina) | seven that grow by doing: stamina, strength, driving, shooting, breath, stealth, flying; quick at first, slower the better you are, saved; what a run costs, how hard a blow is, the grip a driver finds, how wide your shots go, how long a breath and the slow seconds last, how far steps carry (nothing flies yet) (9.1, `tests/parts/skills.gd`) | 2 | done |
 | 10 | A special ability | one per protagonist: slowed time on foot or at the wheel, a rage | time slowed to about a third for up to 8 s, on foot or at the wheel, earned by climbs, takedowns, what a dive brings up and driving fast without a scratch (9.2, `tests/parts/skills.gd`) | 2 | done |
@@ -96,7 +96,7 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | 25 | Getting in | carjack, locked cars, broken windows, alarms, drivers who fight | walk up and take it: at the door, the driver pulled out (R6a), who may lock up, hit back, or (an officer) come after you; parked cars locked, a window to break, alarms that officers hear (R6b) | 2 | M0 |
 | 26 | Land vehicles | 20 classes: cars, bikes, bicycles, trucks, buses | sixteen on wheels in thirteen classes as data (4.2, 4.3): hatchback, sedan, SUV, coupe, muscle, supercar, pickup, van, truck, bus, scooter, motorbike, bicycle, and a taxi, a minibus and a police car | 2 | done |
 | 27 | Boats and submarines | several classes, a submarine | one motorboat | 1 | M7 |
-| 28 | Aircraft | helicopters and planes with flight controls | a helicopter with a flight model (lift, tilt, drag, inertia, ground effect) from a pad or out of the base, on keyboard, pad and touch; it lands, crashes and sinks (8.1; `tests/parts/flight.gd`). No planes | 1 | 8.2 |
+| 28 | Aircraft | helicopters and planes with flight controls | a helicopter with a flight model (lift, tilt, drag, inertia, ground effect) from a pad or out of the base, on keyboard, pad and touch; it lands, crashes and sinks (8.1; `tests/parts/flight.gd`); a trainer, a seaplane and a twin that their wings hold up: they stall, glide, bank, are thrown about in a storm and lose an engine to a shot; an airfield to fly them from (8.2; `tests/parts/air.gd`: "each takes off well within the runway", "it stalls and drops", "off the water and under the bridge") | 2 | done |
 | 29 | Being a passenger | taxis, trains you can ride | a taxi you wave down, sit in the back of and pay, to the place on your map, or skip the way (4.4; `tests/parts/cars.gd`). No bus or train to ride | 1 | M4 |
 | 30 | In the car | radio wheel, horn, lights, roofs | horn, brake and turn lights, headlight, speedometer, a radio with a dial on one key (4.8), a dashboard to look at (4.9); no roofs | 2 | done |
 | 31 | Workshop, garage, impound | upgrades, respray, stored cars | repair at a pump; a workshop that mends and fits parts from a table (4.6), and a dealer who sells cars that stay yours (4.7), where a region has the landmarks `garage` and `dealer`; a paint shop that gives it another colour and other plates while nobody looks, and a pound by the police station that holds the car you were arrested in, for a fee (3.8, 3.9; `tests/parts/chase.gd`, `places.gd`) | 2 | done |
@@ -129,7 +129,7 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | 48 | Completion | collectibles, stunt jumps, a 100% list | none | 0 | M9 |
 | 49 | Races | street, off-road, sea, air | none | 0 | M9 |
 | 50 | Pastimes | golf, tennis, darts, triathlon, cinema | none | 0 | M9 |
-| 51 | Schools and ranges | flight school, shooting range | none | 0 | M9 |
+| 51 | Schools and ranges | flight school, shooting range | a flying school with seven lessons and medals measured in metres and seconds (8.4; `tests/parts/air.gd`: "can be flown to a medal"). The range is 9.3 | 1 | M9 |
 | 52 | Hunting | by photo and trophy | none | 0 | M6 |
 
 ### Money
@@ -152,7 +152,7 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | 61 | Menus and settings | pause, options, rebinding | title over the living city, a pause that stops everything, picture, volume, language and look settings, every key and pad button movable; by keys, pad and finger (`tests/parts/front.gd`, `tests/web_look.py`) | 2 | – |
 | 62 | Radio and music | stations, a way to pick one, news that follows the story | four stations of our own music, on the air whether you listen or not, a dial on one key, hosts who tell what you have been up to; heard from the car beside you, dull under water (4.8, `tests/parts/radio.gd`) | 2 | done |
 
-**Total today: 112 of 186** (62 rows × 3). Zero in 10, one in 3, two in 38, three in 11.
+**Total today: 87 of 186** (62 rows × 3). Zero in 8, one in 3, two in 39, three in 2.
 
 ### The ten core rows at 3
 
@@ -456,7 +456,7 @@ phase. This milestone takes rows 18 to 20 to 3.
 - 3.9 ✅ `feat(world): places you may not be`: `world.yards` levels a place beside a
   road, `world.zones` fences it (`core/zones.gd`): a base (three stars, a tactical team,
   a helicopter to get out with) and a customs yard (two stars). The guard warns you at
-  the gate, you have 7 s inside, then it counts. An airport apron joins with 8.2.
+  the gate, you have 7 s inside, then it counts. An airport apron joined with 8.2.
 - 3.10 ✅ `feat(police): what a bust costs`: the car you were in is towed to the kerb by
   the station and is yours again for $150 (`core/impound.gd`); weapons, rounds and
   armour are taken.
@@ -598,10 +598,17 @@ Loop test: climb onto a roof, drop to a ledge unseen, dive off a pier to a wreck
   ground, and a rotor that takes 2.6 s to wind up. You fly it from a pad out of town with
   the stick and two more actions (up, down), and can land it, hit a wall or lose it in
   the sea; the spotter of 3.5 flies by the same three controls.
-- 8.2 ◆ `feat(vehicles): planes`: an airfield, landing gear, turbulence; its apron
-  becomes a restricted zone.
-- 8.3 `feat(people): parachute`.
-- 8.4 `feat(missions): flight school`.
+- 8.2 ✅ `feat(vehicles): planes`: `core/plane.gd`. Lift by speed and the angle the wings
+  meet the air at, so a take-off run, a stall, a glide and a turn that costs speed all
+  follow; hands off, it flies on level. Three classes as data ("plane" in a vehicle), one
+  on floats, one with two engines. `core/airfield.gd`: a runway on land levelled out into
+  the bay, a clubhouse, a jetty, an unfinished bridge to fly under, a plane that goes over
+  by itself; the apron next door with its hangars is a restricted zone (3.9).
+- 8.3 ✅ `feat(people): parachute`: `core/parachute.gd`, `core/canopy.gd`. A flare is the
+  speed it had turned into lift, not a button.
+- 8.4 ✅ `feat(missions): flight school`: `core/flight_school.gd`, `core/lesson_steps.gd`.
+  Lessons are data, their steps those of an objective; one number each says the medal. A
+  craft broken in one costs the lesson and nothing else.
 
 Loop test: take off, fly under a bridge, jump, land by parachute on the pier.
 
@@ -768,7 +775,7 @@ The work does not wait on these, but each can be overturned before the PR named.
 - The scorecard in section 3 is edited by the PR that moves a row, with the test that
   justifies the new score.
 - A milestone is done when its loop test passes in CI and every row it names reads 2.
-- The total is the one number: 112 of 186 today (32 when this plan was written). Every row at 2 is 124, and the ten
+- The total is the one number: 87 of 186 today (32 when this plan was written). Every row at 2 is 124, and the ten
   core rows at 3 make parity 134 or more.
 
 ## References

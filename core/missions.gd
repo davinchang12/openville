@@ -46,6 +46,9 @@ var world: Node
 var card: Control
 ## The mission under way, or null.
 var run: Node
+## Somebody else with something to do on the card and the map (core/flight_school.gd): the
+## same `task`, `time_left`, `share()` and `goal()` as a run has.
+var guest: Node
 ## Whether it is one already done, played again.
 var again := false
 ## mission id -> "" (let go), "bronze", "silver", "gold"
@@ -155,8 +158,9 @@ func waiting() -> Array[Dictionary]:
 ## Signs for the maps: where the mission goes next, or a letter where someone waits.
 func signs() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	if run and run.goal() != Vector3.INF:
-		out.append({"sign": &"goal", "at": run.goal(), "pin": &"goal_far"})
+	var to_do := run if run else guest
+	if to_do and to_do.goal() != Vector3.INF:
+		out.append({"sign": &"goal", "at": to_do.goal(), "pin": &"goal_far"})
 	if run == null and is_instance_valid(_board) and on_the_board() != "":
 		out.append({"sign": &"giver_BOARD", "at": _board.global_position, "pin": &"giver_BOARD"})
 	for one in waiting():

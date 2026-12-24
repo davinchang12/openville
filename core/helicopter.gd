@@ -93,6 +93,11 @@ func flying() -> bool:
 	return spin >= FLIES_FROM and not wrecked and not sunk
 
 
+## Up in the air, with room for whoever leaves it to fall.
+func high_up() -> bool:
+	return not landed and over == INF
+
+
 func handbraking() -> bool:
 	return false
 
