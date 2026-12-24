@@ -10,9 +10,10 @@ const CityPlan := preload("res://core/city_plan.gd")
 const Roadblock := preload("res://core/roadblock.gd")
 const Lanes := preload("res://core/lanes.gd")
 
-## No medal asks for more than this on average, by the way there (m/s; a car in the streets
-## does 11 to 14 between the lights, and there is something to do at each end).
-const FAIR := 8.0
+## No medal asks for more than this on average, by the way there (m/s): the first in the
+## streets, for the first kilometre, where there are lights and something to do at each end;
+## the second beyond it, on the open road.
+const FAIR := Vector2(8.0, 15.0)
 
 var _t: Node
 var _main: Node
@@ -176,11 +177,11 @@ func _how_far(small: Dictionary) -> void:
 		for extra: Dictionary in Content.missions[id].get("extras", []):
 			if extra["kind"] == "under":
 				under = float(extra["seconds"])
-		var pace: float = now[id] / under if under > 0.0 else 0.0
-		print("COST way of %s: %.0f m, %.0f m when it was three blocks; %.0f s for a medal, %.1f m/s" % [id, now[id], small[id], under, pace])
-		if pace > FAIR:
-			unfair[id] = snappedf(pace, 0.1)
-	_t.check(unfair.is_empty(), "there is time enough for every medal (m/s on average: %s)" % unfair)
+		var takes: float = minf(now[id], 1000.0) / FAIR.x + maxf(0.0, now[id] - 1000.0) / FAIR.y
+		print("COST way of %s: %.0f m, %.0f m when it was three blocks; %.0f s for a medal, %.0f s to get there" % [id, now[id], small[id], under, takes])
+		if under > 0.0 and takes > under:
+			unfair[id] = roundi(takes)
+	_t.check(unfair.is_empty(), "there is time enough for every medal (seconds it takes to get there: %s)" % unfair)
 
 
 # --- Who is out, and who stays out ------------------------------------------------------------
@@ -223,7 +224,6 @@ func _who_is_kept() -> void:
 	clerk.taken_away()
 	var ring: Array[Vector3] = _plan.ring(clerk._home, 1.5)
 	_t.check(ring.any(func(corner: Vector3) -> bool: return Places.flat(corner, clerk.global_position) < 6.0), "a clerk who was hurt is back on their own block, on the way in (%s)" % clerk.global_position)
-	clerk.queue_free()
 
 
 # --- In every district ----------------------------------------------------------------------------
