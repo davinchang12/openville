@@ -23,7 +23,7 @@ const CityBuilder := preload("res://core/city_builder.gd")
 ## shade  how much of the game is still seen behind it: 0 all, 1 nothing
 const PAGES := {
 	"title": {"lines": "_title_lines", "wide": 460.0, "shade": 0.0},
-	"pause": {"lines": "_pause_lines", "wide": 460.0, "shade": 0.35},
+	"pause": {"lines": "_pause_lines", "wide": 460.0, "shade": 0.48},
 	"load": {"lines": "_card_lines", "wide": 1040.0, "shade": 0.8, "cards": true},
 	"save": {"lines": "_card_lines", "wide": 1040.0, "shade": 0.8, "cards": true},
 	"new": {"lines": "_card_lines", "wide": 1040.0, "shade": 0.8, "cards": true},
@@ -417,7 +417,7 @@ func _draw_shade() -> void:
 	var from := Color(Style.DUSK, minf(shade + 0.5, 0.86))
 	var to := Color(Style.DUSK, shade)
 	var turn := all.x * (1.0 if all.x < all.y else 0.62)
-	_wash(Rect2(0.0, 0.0, turn, all.y), from if all.x > all.y else Color(Style.DUSK, shade + 0.1), to, false)
+	_wash(Rect2(0.0, 0.0, turn, all.y), from if all.x > all.y else Color(Style.DUSK, minf(shade * 1.5 + 0.1, 0.86)), to, false)
 	_shade.draw_rect(Rect2(turn, 0.0, all.x - turn, all.y), to)
 	if shade < 0.5:
 		_wash(Rect2(0.0, all.y * 0.45, all.x, all.y * 0.55), Color(Style.DUSK, 0.0), Color(Style.DUSK, 0.6), true)
