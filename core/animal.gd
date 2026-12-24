@@ -69,6 +69,8 @@ var shots := 0
 var last_part := &""
 ## It attacked you, and you had not touched it.
 var went_for_you := false
+## What it is worth to you, once it is down (core/hunting.gd).
+var prize: RefCounted
 var on_ground := true
 ## Down, but only asleep: animal control has a dart for it.
 var asleep := false
@@ -880,6 +882,14 @@ func caught_by(_hunter: Node3D) -> void:
 
 
 # --- Being hurt ------------------------------------------------------------------------------
+
+func can_interact(player: Node) -> bool:
+	return prize != null and prize.can_interact(player)
+
+
+func interact(_player: Node) -> void:
+	prize.interact()
+
 
 ## Where a line meets it within `far` metres: as core/hit_volumes.gd `ray` answers, or empty.
 func hit(from: Vector3, aim: Vector3, far: float) -> Dictionary:

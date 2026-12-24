@@ -316,7 +316,7 @@ func _by_car() -> void:
 	_t.check(deer.state == &"thrown", "hit by a car it goes off its feet")
 	var lies: bool = await _until(func() -> bool: return deer.state == &"down", 5.0)
 	_t.check(lies and _crimes.is_empty(), "and does not get up at 54 km/h; that is no crime")
-	_t.check(_hunting.bag.is_empty() and deer.get_child_count() == 1, "nor anything to put a tag on")
+	_t.check(_hunting.bag.is_empty() and not deer.can_interact(_player), "nor anything to put a tag on")
 	_wild.take_in(deer)
 
 
@@ -381,7 +381,7 @@ func _by_rifle() -> void:
 	var hit := _shoot(deer, from, deer.body.mouth().lerp(deer.body.place(deer.body.shape.bone(&"head"), deer.body.shape.at[deer.body.shape.bone(&"head")]), 0.5), 40.0)
 	_t.check(hit.get("who") == deer and hit["part"] == &"head", "a rifle's line meets the head it is aimed at (%s)" % hit.get("part", "nothing"))
 	_t.check(deer.state == &"down" and _crimes == ["poaching"] and _hunting.bag.is_empty(), "shot without a licence: down, and poaching (%s)" % [_crimes])
-	_t.check(deer.find_children("*", "", true, false).all(func(n: Node) -> bool: return not n.is_in_group("interactable")), "with nothing to be had from it")
+	_t.check(not deer.can_interact(_player), "with nothing to be had from it")
 	# The hut.
 	GameState.money = 1000
 	_hunting.wrongs = 1
@@ -394,21 +394,17 @@ func _by_rifle() -> void:
 	deer = _herd("base.deer", spot)[0]
 	_shoot(deer, from, deer.middle(), 200.0)
 	_t.check(deer.state == &"down" and _crimes.is_empty(), "with it, in June, a deer is yours to shoot")
-	var tag: Node3D = null
-	for child in deer.get_children():
-		if child.is_in_group("interactable"):
-			tag = child
-	_t.check(tag != null and tag.can_interact(_player), "and to put your tag on")
-	if tag:
-		tag.interact(_player)
+	var yours: bool = deer.is_in_group("interactable") and deer.can_interact(_player)
+	_t.check(yours, "and to put your tag on")
+	if yours:
+		deer.interact(_player)
+	_t.check(not deer.can_interact(_player), "once")
 	var clean: int = _hunting.bag[0]["worth"] if not _hunting.bag.is_empty() else 0
 	deer = _herd("base.deer", spot)[0]
 	deer.size = 1.0
 	for n in 4:
 		_main.systems["shots"].hurt(deer, &"limb", 25.0, _player, deer.middle())
-	for child in deer.get_children():
-		if child.is_in_group("interactable"):
-			_t.check(child.quality < 0.6, "four shots where one would do spoil it (%.2f)" % child.quality)
+	_t.check(deer.prize != null and deer.prize.quality < 0.6, "four shots where one would do spoil it (%.2f)" % (deer.prize.quality if deer.prize else 0.0))
 	var cat: Node3D = _herd("bayport.cougar", spot)[0]
 	_shoot(cat, from, cat.middle(), 500.0)
 	_t.check(_crimes == ["poaching"], "a cougar is protected, licence or not")

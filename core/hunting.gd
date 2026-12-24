@@ -42,21 +42,18 @@ const WINDS := ["north", "north_east", "east", "south_east", "south", "south_wes
 const LOOK := 0.5
 
 
-## What an animal that is down can be asked for: put your tag on it.
-class Fallen extends Node3D:
+## What there is to be had from an animal that is yours: put your tag on it.
+class Prize:
 	var hunting: Node
 	var animal: Node3D
 	## What it will fetch, 0 to 1 and a little over.
 	var quality := 1.0
 	var tagged := false
 
-	func _ready() -> void:
-		add_to_group("interactable")
-
 	func can_interact(player: Node) -> bool:
 		return not tagged and player.vehicle == null and hunting.bag.size() < hunting.TAGS
 
-	func interact(_player: Node) -> void:
+	func interact() -> void:
 		hunting.take(self)
 
 
@@ -174,30 +171,45 @@ func fell(one: Animal, by: Node3D) -> void:
 			wrongs += 1
 			changed.emit()
 		return
-	var fallen := Fallen.new()
-	fallen.hunting = self
-	fallen.animal = one
-	fallen.quality = maxf(LEAST, 1.0 - WASTE * maxi(0, one.shots - 1)) * (IN_THE_HEAD if one.last_part == &"head" and one.shots <= 1 else 1.0)
-	one.add_child(fallen)
+	var prize := Prize.new()
+	prize.hunting = self
+	prize.animal = one
+	prize.quality = maxf(LEAST, 1.0 - WASTE * maxi(0, one.shots - 1)) * (IN_THE_HEAD if one.last_part == &"head" and one.shots <= 1 else 1.0)
+	one.prize = prize
+	one.add_to_group("interactable")
 	if bag.size() >= TAGS:
 		GameState.notify(Content.t("hunt_bag_full"))
 
 
 ## Your tag on it: a small one goes in the bag, a large one is fetched.
-func take(fallen: Fallen) -> void:
-	var one: Animal = fallen.animal
-	fallen.tagged = true
-	var worth := roundi(float(one.def["hunt"]["worth"]) * one.size * fallen.quality)
+func take(prize: Prize) -> void:
+	var one: Animal = prize.animal
+	prize.tagged = true
+	var worth := roundi(float(one.def["hunt"]["worth"]) * one.size * prize.quality)
 	bag.append({"kind": one.kind, "worth": worth})
 	var page := _page(one.kind)
 	page["shot"] += 1
-	page["best"] = maxi(page["best"], roundi(minf(1.0, fallen.quality) * 100.0))
-	GameState.notify(Content.t("hunt_tagged" if fallen.quality < 1.0 else "hunt_clean", [Content.display_name(one.def), GameState.format_money(worth)]))
+	page["best"] = maxi(page["best"], roundi(minf(1.0, prize.quality) * 100.0))
+	GameState.notify(Content.t("hunt_tagged" if prize.quality < 1.0 else "hunt_clean", [Content.display_name(one.def), GameState.format_money(worth)]))
 	Audio.play_at("sounds/pick_up.wav", one.global_position, -6.0)
 	if float(one.def["health"]) < CARRIED:
 		wildlife.take_in(one)
+	else:
+		one.add_child(_tag(one.to_local(one.collar())))
 	hut.hang_trophies()
 	changed.emit()
+
+
+## The orange strip on one that is spoken for.
+static func _tag(at: Vector3) -> MeshInstance3D:
+	var strip := BoxMesh.new()
+	strip.size = Vector3(0.035, 0.09, 0.012)
+	strip.material = Content.material("orange", "plastic")
+	var tag := MeshInstance3D.new()
+	tag.mesh = strip
+	tag.position = at + Vector3(0.0, 0.1, 0.0)
+	tag.visibility_range_end = 25.0
+	return tag
 
 
 # --- By picture ------------------------------------------------------------------------------
