@@ -329,7 +329,7 @@ def main() -> int:
         print(f"{got['sounds']['begun']} sounds were begun, {got['sounds']['silent']} of them with nothing in them: see createBuffer in web/shell.html")
         return 1
     slow_now = too_slow(got, LIMITS[quality]) if "check" in options else []
-    if slow_now and "than" in options:
+    if "than" in options:
         than = play(options["than"]) if pathlib.Path(options["than"], "index.pck").exists() else {"done": False, "said": ["(it was not built)"]}
         if than["done"]:
             (out / f"{name}_main.json").write_text(json.dumps(than))

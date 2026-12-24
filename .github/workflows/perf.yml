@@ -21,7 +21,7 @@ concurrency:
 env:
   GODOT_VERSION: 4.7.2-stable
   TEMPLATES_DIR: 4.7.2.stable
-  BASE: wave/five
+  BASE: main
 
 jobs:
   browser:
@@ -84,12 +84,54 @@ jobs:
           ~/godot-cache/godot --headless --path ../main --export-release "Web" "$PWD/build/main/index.html" > /dev/null
           test -f build/main/index.pck
           EOF
-      - name: As a phone, three times
+      - name: As a laptop
         run: |
-          for n in 1 2 3; do python tests/web_pace.py build/pace pace$n --hollow --slow=4 --quality=phone --size=422x195 --share=1 | tee -a "$GITHUB_STEP_SUMMARY"; done
+          set -o pipefail
+          play() { python tests/web_pace.py build/pace "$1" --hollow --check "${@:2}" | tee -a "$GITHUB_STEP_SUMMARY"; }
+          play pace || true; bash main.sh; play pace/again --than=build/main
+      - name: As a phone
+        if: always()
+        env:
+          SHARE: ${{ github.event_name == 'push' && '1' || '0.5' }}
+        run: |
+          set -o pipefail
+          play() { python tests/web_pace.py build/pace "$1" --hollow --slow=4 --quality=phone --size=422x195 --share=$SHARE --check "${@:2}" | tee -a "$GITHUB_STEP_SUMMARY"; }
+          play pace || true; bash main.sh; play pace/again --than=build/main
+      - name: As a laptop, and which functions take the time
+        if: always() && github.event_name == 'push'
+        run: python tests/web_pace.py build/pace pace --hollow --profile | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: As a laptop, on a faster screen
+        if: always() && github.event_name == 'push'
+        run: python tests/web_pace.py build/pace pace --hollow --screen=90 | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: pace
           path: pace
 
+  functions:
+    name: Which functions take the time
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download Godot
+        run: |
+          curl -sSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          unzip -q godot.zip
+          mv "Godot_v${GODOT_VERSION}_linux.x86_64" godot
+      - name: Play it with the script debugger on
+        run: |
+          ./godot --headless --path . --import > /dev/null 2>&1 || true
+          mkdir pace
+          (yes c || true) | timeout 600 ./godot --headless -d --fixed-fps 60 --path . --rendering-method gl_compatibility \
+            res://tests/pace.tscn -- --quality=browser 2>&1 | python3 tests/pace_profile.py | tee pace/functions.txt
+      - name: Its own checks
+        if: always()
+        run: ./godot --headless --path . res://tests/parts.tscn -- --part=ready,quality,vehicles,cars,front,ground,shade
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: functions
+          path: pace
