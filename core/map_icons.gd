@@ -133,6 +133,9 @@ static func _draw(pen: Pen, sign_name: StringName) -> void:
 		&"rival":
 			pen.disc(Vector2.ZERO, 5.4, Color("10202b"))
 			pen.disc(Vector2.ZERO, 4.0, Color("ff7a4d"))
+		&"ranger":
+			_tile(pen, Color("6b7a34"))
+			_paw(pen, Vector2(0, 0.6), 1.0, white)
 		&"airfield":
 			_tile(pen, Color("3f6f8f"))
 			pen.shape([Vector2(0, -6.4), Vector2(1.0, -5.0), Vector2(1.0, 4.6), Vector2(-1.0, 4.6), Vector2(-1.0, -5.0)] as Array[Vector2], white)
@@ -211,6 +214,8 @@ static func _draw(pen: Pen, sign_name: StringName) -> void:
 			pen.disc(Vector2(0, 3), 7.0, Color("4c9bd0"))
 			pen.disc(Vector2(-2.4, 0.6), 2.1, white)
 			pen.disc(Vector2(15, -5.6), 1.9, Color("f2674f"))
+		&"app_journal":
+			_paw(pen, Vector2(0, 2), 3.1, white)
 		&"app_bank":
 			pen.shape([Vector2(-20, -7), Vector2(0, -19), Vector2(20, -7)], white)
 			for k in 4:
@@ -308,6 +313,14 @@ static func _parcel(pen: Pen, color: Color, ground: Color) -> void:
 	pen.box(Rect2(-4.8, -4.2, 9.6, 8.6), 1.1, color)
 	pen.line([Vector2(-4.4, -1.4), Vector2(4.4, -1.4)], 0.9, ground)
 	pen.box(Rect2(-1.1, -4.2, 2.2, 5.0), 0.2, ground)
+
+
+static func _paw(pen: Pen, at: Vector2, size: float, color: Color) -> void:
+	pen.disc(at + Vector2(0, 1.7) * size, 2.7 * size, color)
+	for side: float in [-1.0, 1.0]:
+		pen.disc(at + Vector2(1.6 * side, 2.6) * size, 1.7 * size, color)
+		pen.disc(at + Vector2(1.5 * side, -3.3) * size, 1.45 * size, color)
+		pen.disc(at + Vector2(4.1 * side, -1.1) * size, 1.35 * size, color)
 
 
 ## Fills shapes with a soft edge into one mesh.

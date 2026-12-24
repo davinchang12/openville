@@ -24,7 +24,7 @@ it is scored row by row in section 3:
 | 3 | Deep: comparable variety, driven by data, and other systems react to it. |
 
 **Parity is every row at 2 or more, and the ten core rows (marked ●) at 3.** Today the
-card reads 132 of 186.
+card reads 136 of 186.
 
 ## 2. What it does not mean
 
@@ -114,7 +114,7 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | 38 | Density by place and hour | 12 two-hour slots per zone | twelve two-hour numbers per district, for people and for cars, and for towns; who and what they are by district; they come out where you do not see it (`tests/parts/city.gd`: 1.6) | 2 | done |
 | 39 | Emergency services | ambulance, fire truck | someone rings, an ambulance or a fire truck comes by the lanes, siren on; two get out and treat, carry off or put out (6.4; `tests/parts/street_life.gd`); one of each at a time | 2 | done |
 | 40 | Gangs and turf | about 10 gangs who defend their ground | 3 gangs as data with colours, turf and rivals: they warn twice, then fight together; a standing with each that your acts move and the save keeps; friends stand up for you (6.7; `tests/parts/street_life.gd`) | 2 | done |
-| 41 | Animals | 31 kinds, some attack | none | 0 | M6 |
+| 41 | Animals | 31 kinds, some attack | 20 kinds as data (`content/**/animals`), each a body of its own with the gaits that fit its legs: they live by place, hour and weather, in herds, feed and rest, run from sight, noise and scent, fly up before you, warn and then attack (boar, alligator, cougar, snake), hunt each other; a dog on a lead at its owner's heel, dogs that bark at who creeps about; drivers brake for them, people run from a dangerous one and rangers fetch it (6.8; `tests/parts/wild.gd`: "come within 14 m and all four run", "stand next to it and it goes for you"). None can be kept, fed or ridden | 2 | done |
 | 42 | Under the sea | a sea floor worth exploring | reefs, kelp, sea grass and bare sand by depth and ground, down to a drop-off and 48 m; shoals that part before you, turtles, rays and a whale shark that keep away; two wrecked ships, two sunken flying boats, statues and a diving bell, with 15 things to bring up that the dive shop buys; all of it there only near a diver (7.3, 7.4; `tests/parts/sea.gd`: "in the water things grow all round", "whoever swims into a shoal scares it", "where they pay for it") | 2 | done |
 
 ### Things to do
@@ -130,7 +130,7 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | 49 | Races | street, off-road, sea, air | eleven from files: streets by car and motorbike, open country, bicycles, boats, on foot, a triathlon; up to five rivals who drive the course themselves, with nerve, mistakes and slipstream; gates, laps, prizes, records, hours, a patrol that minds; none in the air (9.3, `tests/parts/games.gd`) | 2 | done |
 | 50 | Pastimes | golf, tennis, darts, triathlon, cinema | darts, hoops, arm wrestling, fishing off the pier and off the quay, three holes of golf, each against someone who plays by the same rules, for a stake; the triathlon is a race (9.5, `tests/parts/pastimes.gd`: each is won by a good hand and lost by a bad one) | 2 | done |
 | 51 | Schools and ranges | flight school, shooting range | a flying school with seven lessons and medals measured in metres and seconds (8.4; `tests/parts/air.gd`: "can be flown to a medal"); a range out of town with five courses, one for each class of weapon, plates that pop up, slide and swing, three medals each, cheaper rounds for them (9.4, `tests/parts/pastimes.gd`) | 2 | done |
-| 52 | Hunting | by photo and trophy | none | 0 | M6 |
+| 52 | Hunting | by photo and trophy | by picture with the phone, graded by size, facing and what it is doing; by rifle with a licence from a ranger's hut, seasons, protected kinds, tags, a price that falls with every shot too many; prints to read, wind that gives you away; poaching is a crime; heads on the hut's wall, a journal on the phone, all in the save (6.9; `tests/parts/wild.gd`: "through the long lens it is a better one", "with it, in June, a deer is yours to shoot"). No bow | 2 | done |
 
 ### Money
 
@@ -152,7 +152,7 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | 61 | Menus and settings | pause, options, rebinding | title over the living city, a pause that stops everything, picture, volume, language and look settings, every key and pad button movable; by keys, pad and finger (`tests/parts/front.gd`, `tests/web_look.py`) | 2 | – |
 | 62 | Radio and music | stations, a way to pick one, news that follows the story | four stations of our own music, on the air whether you listen or not, a dial on one key, hosts who tell what you have been up to; heard from the car beside you, dull under water (4.8, `tests/parts/radio.gd`) | 2 | done |
 
-**Total today: 132 of 186** (62 rows × 3). Zero in 3, one in 1, two in 43, three in 15.
+**Total today: 136 of 186** (62 rows × 3). Zero in 1, one in 1, two in 45, three in 15.
 
 ### The ten core rows at 3
 
@@ -580,9 +580,12 @@ resumed from its checkpoint.
   their season and weather.
 - 6.7 ✅ `feat(world): factions` (`content/**/gangs`, `core/gangs.gd`): gangs with turf
   who warn you off and stand up for their own; a standing with each, in the save.
-- 6.8 `feat(world): wildlife`: animals in the hills, some that run and some that
-  don't.
-- 6.9 `feat(life): hunting`.
+- 6.8 ✅ `feat(world): wildlife` (`core/wildlife.gd`, `animal.gd`, `content/**/animals`):
+  twenty kinds, each one skinned mesh and one draw, brought out and taken in where you
+  do not see it, as many as the device has room for. `tools/draw_animals.py` draws one
+  without the game.
+- 6.9 ✅ `feat(life): hunting` (`core/hunting.gd`, `ranger_hut.gd`, `animal_signs.gd`): by
+  picture and by rifle, a licence, seasons, tracks, wind, trophies and a journal.
 - 6.10 `feat(buildings): more doors open`: bar, cinema, station, on 5.5.
 
 Loop test: a fender-bender event with bystanders filming, an ambulance, and a driver
@@ -795,7 +798,7 @@ The work does not wait on these, but each can be overturned before the PR named.
 - The scorecard in section 3 is edited by the PR that moves a row, with the test that
   justifies the new score.
 - A milestone is done when its loop test passes in CI and every row it names reads 2.
-- The total is the one number: 132 of 186 today (32 when this plan was written). Every row at 2 is 124, and the ten
+- The total is the one number: 136 of 186 today (32 when this plan was written). Every row at 2 is 124, and the ten
   core rows at 3 make parity 134 or more.
 
 ## References

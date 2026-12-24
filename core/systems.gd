@@ -18,6 +18,7 @@ extends RefCounted
 ## touch screen adds it to `touch.buttons`.
 
 const ALL := {
+	"wildlife": "res://core/wildlife.gd",
 	"scenarios": "res://core/scenarios.gd",
 	"reactions": "res://core/reactions.gd",
 	"emergency": "res://core/emergency.gd",
@@ -61,6 +62,7 @@ const ALL := {
 	"company": "res://core/company.gd",
 	"weapon_rack": "res://core/weapon_rack.gd",
 	"gun_store": "res://core/gun_store.gd",
+	"hunting": "res://core/hunting.gd",
 	"interiors": "res://core/interiors.gd",
 	"missions": "res://core/missions.gd",
 	"races": "res://core/races.gd",

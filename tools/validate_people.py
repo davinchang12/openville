@@ -9,7 +9,7 @@ from pathlib import Path
 
 CORE = Path(__file__).resolve().parent.parent / "core"
 
-HAPPENINGS = {"down", "fire", "siren", "fight", "show", "crash", "gun_out"}
+HAPPENINGS = {"down", "fire", "siren", "fight", "show", "crash", "gun_out", "beast"}
 TEMPERS = {"bold", "timid", "nosy", "kind"}
 WEATHER_AND_HOURS = {"id", "hours", "weight", "dry", "districts"}
 

@@ -79,11 +79,12 @@ func frames(count: int) -> void:
 
 
 ## What the street does by itself (core/systems.gd): people who stop for things, look on,
-## get into trouble. Checks that want a street where only what they do happens switch it off.
+## get into trouble. Checks that want a street where only what they do happens switch it off,
+## and the animals (core/wildlife.gd) with it.
 const STREET_LIFE := ["scenarios", "reactions", "emergency", "events", "gangs", "sea_traffic"]
 
 func hush(world: Node, quiet := true) -> void:
-	for system: String in STREET_LIFE:
+	for system: String in STREET_LIFE + ["wildlife"]:
 		world.systems[system].process_mode = PROCESS_MODE_DISABLED if quiet else PROCESS_MODE_INHERIT
 
 
@@ -3970,6 +3971,7 @@ func _run() -> void:
 	var on_right := 0
 	var elsewhere := []
 	var standing := []
+	traffic_cars = traffic_cars.filter(func(c: Variant) -> bool: return is_instance_valid(c))  # (one may have left through the gate)
 	for car in traffic_cars:
 		if car.global_position.distance_to(starts[car]) > 3.0:
 			moved += 1

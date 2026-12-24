@@ -12,6 +12,8 @@ import wave
 import numpy as np
 from scipy import signal
 
+import animal_sounds
+
 RATE = 22050
 OUT = Path(__file__).resolve().parent.parent / "content" / "sounds"
 rng = np.random.default_rng(2026)
@@ -644,6 +646,7 @@ if __name__ == "__main__":
     save("glass_break", glass_break(), 0.8)
     save("car_alarm", car_alarm(3.0), 0.6)
     save("shutter", shutter(), 0.75)
+    animal_sounds.save_all(save)
     save("menu_move", marimba([523], 0.0, 0.14), 0.35)
     save("menu_pick", marimba([523, 784], 0.06, 0.26), 0.5)
     save("whistle", whistle(), 0.6)

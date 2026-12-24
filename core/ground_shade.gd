@@ -20,7 +20,7 @@ const FAR := 400.0
 ## What moves: seen up to here (m), and no more than so many.
 const NEAR := 70.0
 const MOST := 96
-const MOVING: Array[StringName] = [&"player", &"npc", &"vehicle", &"on_wheels", &"world_item", &"prop"]
+const MOVING: Array[StringName] = [&"player", &"npc", &"animal", &"vehicle", &"on_wheels", &"world_item", &"prop"]
 ## What stands: seen up to here (m).
 const STANDS_FAR := 260.0
 ## Seconds between two looks at what is near.

@@ -596,7 +596,8 @@
 			"airfield": {"size": [480, 128], "at": [-2120, 836], "faces": [1, 0], "height": 2.4},
 			"apron": {"size": [150, 62], "at": [-2087, 774], "faces": [1, 0], "height": 2.4},
 			"range": {"size": [36, 76], "from": [20, 2500]},
-			"links": {"size": [104, 72], "from": [20, 3500]}
+			"links": {"size": [104, 72], "from": [20, 3500]},
+			"ranger": {"size": [30, 24], "from": [350, 4000]}
 		},
 		"airfield": {
 			"yard": "airfield",

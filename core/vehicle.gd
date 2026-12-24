@@ -1205,7 +1205,7 @@ func _run_into(was_at: Transform3D, delta: float) -> void:
 	var to_before := Transform3D()
 	var to_now := Transform3D()
 	var near := _reach_radius * _reach_radius
-	var people := Nearby.around(&"npc", here, _reach_radius)
+	var people := Nearby.around(&"npc", here, _reach_radius) + Nearby.around(&"animal", here, _reach_radius)
 	var player := get_tree().get_first_node_in_group("player")
 	if player and player.get("vehicle") == null:
 		people.append(player)
@@ -1227,7 +1227,10 @@ func _run_into(was_at: Transform3D, delta: float) -> void:
 		person.struck(blow, driver)
 		if Injury.hit(closing) <= 0.0:
 			continue  # a nudge at walking pace: they get out of the way, and that is all
-		if driver:
+		var animal := person.is_in_group("animal")
+		if animal and not person.heavy():
+			continue
+		if driver and not animal:
 			GameState.report_crime("run_over_cop" if person.is_in_group("police") else "run_over", at, driver)
 		speed *= PERSON_SLOWS
 		take_damage(Injury.hit(closing) * PERSON_DENT / float(def.get("toughness", 1.0)))

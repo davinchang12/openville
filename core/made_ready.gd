@@ -5,6 +5,8 @@ extends Node
 ## - The shape of every kind of vehicle there is here (core/recipe.gd): a little in every
 ##   frame until all are done, more of it while a menu is open. What is needed before its
 ##   turn is finished on the spot, as ever.
+## - The skin of every kind of animal (core/animal_mesh.gd): likewise, those of the street
+##   first. None comes out before there is one.
 ## - What grows and swims in the sea (core/sea_life.gd): one shape a frame, under a menu.
 ## - Every sound: read, and in a browser handed to the page, which plays them.
 ## - Its look (core/shader_warmth.gd), where the graphics card is given its programs one by
@@ -13,6 +15,7 @@ extends Node
 
 const ShaderWarmth := preload("res://core/shader_warmth.gd")
 const Screen := preload("res://core/screen.gd")
+const AnimalBody := preload("res://core/animal_body.gd")
 
 const SOUNDS := "sounds/"
 ## What goes on for as long as its cause does, beside the engines and sirens of vehicles.
@@ -20,6 +23,7 @@ const GO_ON := ["sounds/fire.wav", "sounds/rush.wav", "sounds/stall_horn.wav", "
 ## The share of a picture's time that goes to it: in play, and under a menu.
 const IN_PLAY := 0.09
 const IN_MENU := 0.5
+const ANIMALS_IN_PLAY := 0.03
 
 var _world: Node
 var _models: Array[Dictionary] = []
@@ -37,6 +41,9 @@ func setup(world: Node) -> void:
 			var path := String(Content.vehicles[id].get(what, ""))
 			if path != "" and not _sounds.has([path, true]):
 				_sounds.append([path, true])
+	var animals := Content.kinds("animals").values()
+	var of_the_street := animals.filter(func(def: Dictionary) -> bool: return def["lives"].any(func(life: Dictionary) -> bool: return life["where"] == "street"))
+	AnimalBody.order(of_the_street + animals)
 	for path: String in GO_ON:
 		_sounds.append([path, true])
 	for file in ResourceLoader.list_directory(Audio.SOUND_ROOT + SOUNDS):
@@ -67,11 +74,13 @@ func _process(_delta: float) -> void:
 		_models.pop_front()
 		if Time.get_ticks_usec() >= until:
 			break
+	var left := float(until - Time.get_ticks_usec()) if in_menu else Screen.between * 1e6 * ANIMALS_IN_PLAY
+	var skins := AnimalBody.Shape.make_next(maxf(left, 0.0))
 	if in_menu:
 		_world.systems["sea_life"].make_next()
 	if not _sounds.is_empty():
 		_have(_sounds.pop_front())
-	if _models.is_empty() and _sounds.is_empty() and not _cold:
+	if _models.is_empty() and _sounds.is_empty() and skins and not _cold:
 		set_process(false)
 
 

@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 import validate_games
+import validate_animals
 import validate_people
 from validate_story import Story, check_strings
 
@@ -1097,6 +1098,7 @@ def main() -> int:
 
     people = validate_people.check(ROOT, load, err, vehicles, palette)
     games = validate_games.check(ROOT, load, err, vehicles, palette, weapons, check_model)
+    people["animals"] = validate_animals.check(ROOT, load, err)
 
     if errors:
         print(f"Found {len(errors)} problem(s):")

@@ -331,7 +331,7 @@ func blast(where: Vector3, radius: float, harm: float, by: Node3D, loud := true)
 	var spilt := get_tree().get_first_node_in_group("fuel_trail")
 	if spilt:
 		spilt.light(where, radius * 0.6)
-	var people: Array = Nearby.around(&"npc", where, radius)
+	var people: Array = Nearby.around(&"npc", where, radius) + Nearby.around(&"animal", where, radius)
 	if world.player.vehicle == null:
 		people.append(world.player)
 	var killed := false

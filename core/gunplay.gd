@@ -490,7 +490,7 @@ static func meant(p_world: Node3D, from: Vector3, way: Vector3, muzzle: Vector3,
 	var end := from + way * reach
 	var wide := reach * tan(cone) + 1.0
 	var after_you := Nearby.along(&"on_wheels", from, end, wide).filter(func(car: Node3D) -> bool: return car._chasing())
-	for who: Node3D in Nearby.along(&"npc", from, end, wide) + after_you:
+	for who: Node3D in Nearby.along(&"npc", from, end, wide) + Nearby.along(&"animal", from, end, wide) + after_you:
 		if who == whose or past.has(who) or not who.visible or who.get("state") == "down":
 			continue
 		var to := HitVolumes.chest(who) - from
