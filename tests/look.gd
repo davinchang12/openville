@@ -650,6 +650,8 @@ func _weapons() -> void:
 	await _wait(90)
 	await _shot("guns_fire", Vector3(3.6, 1.8, 38), Vector3(1.0, 0.9, 30), 55)
 	_main.day_night.set_time(16.0)
+	# (Or the police come for the shot, and take the guns before they are all drawn.)
+	_main.wanted.clear()
 
 	# You, down behind a parked car, and up to aim over it.
 	var cover: Node = _main.systems["cover"]
