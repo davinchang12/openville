@@ -195,7 +195,12 @@ func _how_far(small: Dictionary) -> void:
 func _who_is_kept() -> void:
 	var population: Node = _main.systems["population"]
 	await _in("glasswater")
-	var some := _still_there(population.people).filter(func(one: Node3D) -> bool: return one.state == "walk")
+	var some: Array = []
+	for n in 60:  # (they come out a few at a time, and not all of them for a walk)
+		some = _still_there(population.people).filter(func(one: Node3D) -> bool: return one.state == "walk")
+		if some.size() >= 4:
+			break
+		await _t.frames(10)
 	if some.size() < 4:
 		_t.check(false, "there are people downtown at one (%d walking)" % some.size())
 		return
