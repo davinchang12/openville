@@ -112,6 +112,7 @@ func _run() -> void:
 		await _screens()
 	if part in [0, 4]:
 		await _weapons()
+		await _sea()
 	if part in [0, 5]:
 		await _districts()
 	if part in [0, 3]:
@@ -495,6 +496,181 @@ func _under_water() -> void:
 	player.global_position = Vector3(3, 0.1, 26)
 	_main.day_night.set_time(16.0)
 	await _wait(30)
+
+
+## A hand on a boat's helm, for its picture.
+class Helm:
+	var asked := Vector3.ZERO
+
+	func hands(_boat: Node3D) -> Vector3:
+		return asked
+
+	func abandon() -> void:
+		pass
+
+
+## Every kind of boat under way and where it lies, the submarine up and down, and what there
+## is on the sea floor.
+func _sea() -> void:
+	if not ResourceLoader.exists("res://core/harbour.gd") or not _main.city.has_method("settle"):
+		return
+	_main.day_night.set_time(15.0)
+	await _under_way()
+	await _in_harbour()
+	await _on_a_jet_ski()
+	await _in_the_submarine()
+	await _on_the_floor()
+	_main.player.get_up()
+	await _go(Vector3(2.5, 0, 22))
+	_main.day_night.set_time(16.0)
+
+
+func _under_way() -> void:
+	var off := {"base.skiff": [Vector3(-5, 2.2, -5), 5.0, 0.2], "base.speedboat": [Vector3(-7.5, 2.4, -7), 7.0, 0.35], "base.trawler": [Vector3(-13, 4.5, -13), 6.0, 0.0],
+			"base.yacht": [Vector3(-15, 4.0, -13), 7.0, 0.0], "base.jet_ski": [Vector3(-4.2, 1.7, -4.0), 6.0, 0.6]}
+	var at := Vector3(380, -1, 20)
+	await _go(at)
+	for id: String in off:
+		var boat: Node3D = _main.systems["sea_traffic"].send(id, at, 0.4)
+		boat.pilot = Helm.new()
+		boat.pilot.asked = Vector3(1, 0, 0)
+		var rider := Humanoid.new()
+		rider.configure("red", "wall_sand", "skin_tan")
+		rider.pose = boat.sitting()
+		boat.add_child(rider)
+		for step in int(float(off[id][1]) * 60.0):
+			_camera.global_position = boat.global_position + Vector3(0, 8, 14)
+			await _wait(1)
+			rider.global_transform = boat.saddle()
+			if step == int(float(off[id][1]) * 60.0) - 50:
+				boat.pilot.asked = Vector3(1, off[id][2], 0)
+		boat.process_mode = Node.PROCESS_MODE_DISABLED
+		var eye: Vector3 = boat.global_transform * (off[id][0] as Vector3)
+		await _shot("sea_" + id.get_slice(".", 1), eye, boat.global_position + Vector3(0, 0.9 if id != "base.yacht" else 2.6, 0), 55)
+		if id == "base.speedboat":
+			await _shot("sea_wake", boat.global_transform * Vector3(6, 9, 24), boat.global_position, 60)
+		boat.free()
+		for child in _main.systems["sea_traffic"].get_children():
+			child.free()
+
+
+func _in_harbour() -> void:
+	var boats := {}
+	for one: Node3D in _main.dynamic_root.get_children():
+		if String(one.get("key")).begins_with("mooring:"):
+			boats[one.key] = one
+	for view: Array in [["harbour_marina", "mooring:1", Vector3(-9, 5.5, 15), 65], ["harbour_quay", "mooring:6", Vector3(-15, 6, -14), 65], ["harbour_lab", "mooring:lab", Vector3(13, 5.5, -13), 65], ["harbour_float", "mooring:8", Vector3(-8, 4.2, 9), 60]]:
+		var boat: Node3D = boats[view[1]]
+		await _go(boat.global_position)
+		await _wait(60)
+		await _shot(view[0], boat.global_transform * (view[2] as Vector3), boat.global_position + Vector3(0, 1.0, 0), view[3])
+	var dock: Vector3 = _main.gas_stations.docks[0]
+	await _go(dock)
+	await _shot("harbour_fuel", dock + Vector3(8, 3.2, 7), dock + Vector3(-1, 1.4, 0), 60)
+	var shop: Node3D = _main.systems["salvage"].counter
+	await _go(shop.global_position)
+	_main.player.global_position.x -= 14.0
+	await _wait(40)
+	await _shot("harbour_dive_shop", shop.to_global(Vector3(-4.6, 1.3, 6.5)), shop.to_global(Vector3(0, 0.6, -1)), 62)
+
+
+## You on one, in a bend, as you see it.
+func _on_a_jet_ski() -> void:
+	var player: Node3D = _main.player
+	var at := Vector3(340, -1, 40)
+	await _go(at)
+	var ski: Node3D = _main.spawn_vehicle("base.jet_ski", at, -0.6, "look:ski")
+	player.visible = true
+	player.enter_vehicle(ski)
+	_main.camera_rig.snap_to_target()
+	Input.action_press("move_forward")
+	await _wait(240)
+	Input.action_press("move_left")
+	await _wait(55)
+	await _screen("jet_ski_riding")
+	var fixed: Vector3 = ski.global_transform * Vector3(-3.4, 1.1, -3.4)
+	ski.process_mode = Node.PROCESS_MODE_DISABLED
+	await _shot("jet_ski_leaning", fixed, ski.global_position + Vector3(0, 0.8, 0), 50)
+	ski.process_mode = Node.PROCESS_MODE_INHERIT
+	Input.action_release("move_left")
+	Input.action_release("move_forward")
+	player.exit_vehicle()
+	ski.free()
+
+
+func _in_the_submarine() -> void:
+	var player: Node3D = _main.player
+	var at := Vector3(330, -1, 118)
+	await _go(at)
+	var sub: Node3D = _main.spawn_vehicle("base.submarine", at, -1.2, "look:sub")
+	player.enter_vehicle(sub)
+	await _wait(60)
+	await _shot("submarine_up", sub.global_transform * Vector3(-5.5, 2.4, -5), sub.global_position + Vector3(0, 0.5, 0), 55)
+	Input.action_press("sink")
+	for i in 1500:
+		await _wait(1)
+		if sub.under > 13.0:
+			break
+	Input.action_release("sink")
+	Input.action_press("move_forward")
+	await _wait(150)
+	Input.action_release("move_forward")
+	_main.camera_rig.snap_to_target()
+	await _wait(30)
+	await _screen("submarine_below")
+	await _shot("submarine_lights", sub.global_transform * Vector3(-5.0, 1.6, -5.6), sub.global_transform * Vector3(0, 0, -1.6), 62)
+	var before: int = _main.camera_rig.view if _main.camera_rig.get("view") != null else -1
+	print("SUBMARINE under %.1f m, view %d" % [sub.under, before])
+	player.exit_vehicle()
+	sub.free()
+	player.get_up()
+
+
+## What grows, by kind of floor, the edge of the shelf, and each thing that went down.
+func _on_the_floor() -> void:
+	var player: CharacterBody3D = _main.player
+	var life: Node3D = _main.systems["sea_life"]
+	var gen: RefCounted = _main.world_gen
+	_main.day_night.set_time(13.0)
+	var seen := {}
+	for z in range(-300, 300, 12):
+		for x in range(246, 330, 12):
+			var kind: int = life.kind_at(x, z)
+			var deep: float = gen.sea_level - gen.height(x, z)
+			if deep > 4.0 and kind in [life.REEF, life.KELP, life.MEADOW] and not seen.has(kind) and life.kind_at(x + 12, z) == kind and life.kind_at(x, z + 12) == kind:
+				seen[kind] = Vector3(x, gen.height(x, z), z)
+	var names := {life.REEF: "floor_reef", life.KELP: "floor_kelp", life.MEADOW: "floor_meadow"}
+	for kind: int in seen:
+		await _down_to(player, seen[kind])
+		await _shot(names[kind], seen[kind] + Vector3(-5, 2.6, 6), seen[kind] + Vector3(3, 1.0, -3), 72)
+	if seen.has(life.REEF):
+		await _down_to(player, seen[life.REEF])
+		player.visible = true
+		await _screen("floor_as_you_see_it")
+	var edge := Vector3(306, -14, 140)
+	await _down_to(player, edge)
+	await _shot("floor_drop", Vector3(302, -11, 150), Vector3(326, -24, 132), 75)
+	var sites: Node3D = _main.systems["sea_sites"]
+	var eyes := [Vector3(-12, 7, -14), Vector3(-9, 4.0, 10), Vector3(-9, 4.5, -9), Vector3(-4, 2.6, -5)]
+	for i in 4:
+		sites.build(i)
+		var spot: Vector3 = sites.spot(i)
+		await _down_to(player, spot + Vector3(6, 2, 6))
+		await _shot("floor_" + String(sites._places[i]["site"]).get_slice(".", 1), spot + eyes[i], spot + Vector3(0, 1.6, 0), 70)
+
+
+func _down_to(player: CharacterBody3D, at: Vector3) -> void:
+	_main.terrain.build_near_now(at)
+	player.visible = false
+	player.global_position = at + Vector3(0, 1.2, 0)
+	_main.systems["diving"].start(player)
+	_main.camera_rig.snap_to_target()
+	for i in 420:
+		await _wait(1)
+		player.global_position = at + Vector3(0, 1.2, 0)
+		_main.systems["diving"]._left = player.global_position
+		_main.systems["diving"].breath = 12.0
+		GameState.health = 100.0
 
 
 ## On foot and at the wheel, and the four sides the camera at the wheel cuts between.

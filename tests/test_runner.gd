@@ -60,6 +60,8 @@ static func small_bayport(small := true) -> void:
 	region["city"] = then["city"]
 	region["world"] = _whole["world"].duplicate(true)
 	region["world"]["settlements"].erase("people")
+	for what: String in ["harbour", "sea_sites"]:  # (it has no marina, and its pier is the one these checks know)
+		region["world"].erase(what)
 	Content.regions["bayport"] = region
 
 
