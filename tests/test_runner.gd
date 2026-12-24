@@ -5675,7 +5675,9 @@ func _run() -> void:
 	var dg_town := Rect2(0, 0, int(dg_city.get("blocks_x", 3)) * dg_cell, int(dg_city.get("blocks_z", 3)) * dg_cell)
 	var dg_plain := func() -> Node3D:
 		var dg_in_town := func(dg_o: Node) -> bool: return dg_town.has_point(Vector2(dg_o.global_position.x, dg_o.global_position.z))  # (not on its way out)
-		var dg_c: Node3D = _main.traffic.cars().filter(func(dg_o: Node) -> bool: return not dg_o.police and not dg_o.locked and not dg_o.def.get("rider_visible", false) and dg_in_town.call(dg_o))[0]
+		# (Nor in a junction, where the block beside them may be on either side of their car.)
+		var dg_between := func(dg_o: Node) -> bool: return [dg_o.global_position.x, dg_o.global_position.z].any(func(dg_x: float) -> bool: return absf(fposmod(dg_x, dg_cell) - dg_cell * 0.5) < dg_cell * 0.5 - 12.0)
+		var dg_c: Node3D = _main.traffic.cars().filter(func(dg_o: Node) -> bool: return not dg_o.police and not dg_o.locked and not dg_o.def.get("rider_visible", false) and dg_in_town.call(dg_o) and dg_between.call(dg_o))[0]
 		dg_c.driver["fighter"] = false
 		dg_c.driver["locks"] = false
 		return dg_c

@@ -29,6 +29,7 @@ func run(t: Node) -> void:
 	await _noon()
 	await _bench()
 	await _bump()
+	await _whistled_at()
 	await _friends_of_theirs()
 	await _film()
 	await _lines()
@@ -180,7 +181,7 @@ func _bench() -> void:
 
 func _bump() -> void:
 	await _world(["reactions"])
-	var person := _someone(Vector3(8.0, 0.15, 16.0), &"bold")
+	var person := _someone(PAVEMENT + Vector3(0, 0, -2), &"bold")
 	var poses: Array[String] = []
 	for time in 3:
 		person.do({"seconds": 600.0})
@@ -201,12 +202,27 @@ func _bump() -> void:
 	_t.check(_main.wanted.stars == 0, "and it is no crime")
 
 
+func _whistled_at() -> void:
+	await _world(["reactions"])
+	_stand(PAVEMENT + Vector3(0, 0, 6))
+	var one := _someone(PAVEMENT + Vector3(0, 0, -4), &"nosy")
+	one.visible = true
+	one.hear(_player.global_position)
+	_t.check(one.state == "walk", "nobody in the street minds the sound of steps")
+	one.hear(_player.global_position, true)
+	var looked: bool = await _until(func() -> bool: return one._arrived, 5.0)
+	var ahead: Vector3 = -one.global_transform.basis.z
+	_t.check(looked and one.position.z > PAVEMENT.z - 2.0 and ahead.dot((_player.global_position - one.global_position).normalized()) > 0.95, "whistled at, they come a few steps nearer and look")
+	var went_on: bool = await _until(func() -> bool: return one.state == "walk", 5.0)
+	_t.check(went_on, "and go on with what they were about")
+
+
 func _friends_of_theirs() -> void:
 	await _world(["reactions"])
-	_stand(Vector3(8.0, 0.2, 20.0))
-	var both: Array = [_someone(Vector3(8.0, 0.15, 18.9), &"bold"), _someone(Vector3(8.9, 0.15, 18.4), &"bold")]
+	_stand(PAVEMENT + Vector3(0, 0, 2))
+	var both: Array = [_someone(PAVEMENT + Vector3(0, 0, 0.9), &"bold"), _someone(PAVEMENT + Vector3(0.9, 0, 0.4), &"bold")]
 	for who: Node3D in both:
-		who.do({"pose": "talk", "seconds": 60.0, "company": both, "face": Vector3(8.4, 0, 18.7)})
+		who.do({"pose": "talk", "seconds": 60.0, "company": both, "face": PAVEMENT + Vector3(0.4, 0, 0.7)})
 	await _t.frames(3)
 	var hit: Node3D = _player.punch()
 	_t.check(hit == both[0] and both.all(func(who: Node3D) -> bool: return who.state == "fight" and who._foe == _player), "hit one of two friends and both of them go for you")
@@ -214,7 +230,7 @@ func _friends_of_theirs() -> void:
 
 func _film() -> void:
 	await _world(["reactions"])
-	_stand(Vector3(8.0, 0.2, 20.0))
+	_stand(PAVEMENT + Vector3(0, 0, 2))
 	for one in _main.npc_root.get_children():
 		one.queue_free()
 	await _t.frames(3)
@@ -222,18 +238,18 @@ func _film() -> void:
 	var here := _player.global_position
 	var does := {}
 	for temper: StringName in [&"nosy", &"timid", &"kind", &"bold"]:
-		var one := _someone(Vector3(8.0, 0.15, 12.0), temper)
+		var one := _someone(PAVEMENT + Vector3(0, 0, -6), temper)
 		does[temper] = {}
 		for n in 24:
 			one._back_to_walking()
 			reactions.answer(one, "assault", here, _player)
-			does[temper][one._body.pose if one.state == "busy" else one.state] = true
+			does[temper][one.job["pose"] if one.state == "busy" else one.state] = true
 		one.free()
 	_t.check(does[&"nosy"].has("film") and not does[&"timid"].has("film") and does[&"timid"].has("flee"), "who does what about a blow goes by their nature (%s)" % [does])
 	reactions._films.clear()
 	reactions._now += 60.0
 	reactions._this_crime = {"kind": "assault", "where": here, "when": _main.wanted._now, "known": false, "saw": Description.of(_player)}
-	var nosy := _someone(Vector3(8.0, 0.15, 12.0), &"nosy")
+	var nosy := _someone(PAVEMENT + Vector3(0, 0, -6), &"nosy")
 	reactions._does(nosy, {"do": "film", "seconds": [20.0, 20.0]}, "assault", here, _player)
 	await _t.frames(60)
 	_t.check(nosy._body.pose == "film" and _main.wanted.stars == 0, "a second of film is nothing the police can use")
@@ -273,21 +289,21 @@ func _lines() -> void:
 func _remembers() -> void:
 	await _world(["reactions"])
 	var reactions: Node = _main.systems["reactions"]
-	_stand(Vector3(8.0, 0.2, 20.0))
-	var victim := _someone(Vector3(8.0, 0.15, 19.0), &"kind")
+	_stand(PAVEMENT + Vector3(0, 0, 2))
+	var victim := _someone(PAVEMENT + Vector3(0, 0, 1), &"kind")
 	_player.punch()
 	await _t.frames(2)
 	_t.check(victim.state == "flee" and reactions.holds_against_you(victim) > 0, "someone you hit runs, and holds it against you")
 	victim.hang_up()
 	victim._back_to_walking()
-	victim.position = Vector3(8.0, 0.15, 12.0)
+	victim.position = PAVEMENT + Vector3(0, 0, -6)
 	victim.do({"seconds": 600.0})
 	reactions._now += 30.0
-	_stand(Vector3(8.0, 0.2, 16.0))
+	_stand(PAVEMENT + Vector3(0, 0, -2))
 	var ran: bool = await _until(func() -> bool: return victim.state == "flee", 3.0)
 	_t.check(ran, "they know you when you come back, and are off")
 	victim._back_to_walking()
-	victim.position = Vector3(8.0, 0.15, 12.0)
+	victim.position = PAVEMENT + Vector3(0, 0, -6)
 	victim.do({"seconds": 600.0})
 	reactions._now += reactions.REMEMBERS + 1.0
 	await _t.frames(40)
@@ -299,7 +315,6 @@ func _remembers() -> void:
 func _ambulance() -> void:
 	await _world(["emergency"])
 	var emergency: Node = _main.systems["emergency"]
-	var asked: int = _main.traffic._held().x
 	_stand(PAVEMENT + Vector3(0, 0, 8))
 	var hurt := _someone(PAVEMENT, &"kind")
 	var passer_by := _someone(PAVEMENT + Vector3(0, 0, -9), &"timid")
@@ -315,7 +330,11 @@ func _ambulance() -> void:
 		return
 	var trip: RefCounted = emergency.trips[0]
 	var gap: float = trip.car.global_position.distance_to(_player.global_position)
-	_t.check(gap > 60.0 and trip.car.siren_on() and trip.car.vehicle_id == "base.ambulance" and _main.traffic._held().x == asked, "from a street you cannot see (%.0f m off), siren on, no part of the region's traffic" % gap)
+	_t.check(gap > 60.0 and trip.car.siren_on() and trip.car.vehicle_id == "base.ambulance", "from a street you cannot see (%.0f m off), siren on" % gap)
+	var held: Vector2i = _main.traffic._held()
+	trip.car.on_call = false
+	_t.check(_main.traffic._held() - held == Vector2i(1, 0), "and is not one of the cars the streets have room for")
+	trip.car.on_call = true
 	var here: bool = await _until(func() -> bool: return trip.stage != "driving", 80.0)
 	gap = trip.car.global_position.distance_to(hurt.global_position)
 	_t.check(here and trip.crew.size() == 2 and gap < 24.0, "it comes by the streets to %.0f m from them, and two get out" % gap)

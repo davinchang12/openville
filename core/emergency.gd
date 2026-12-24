@@ -219,6 +219,14 @@ func _go_on(trip: Trip) -> void:
 	if trip.stage == "leaving":
 		_drive_off(trip)
 		return
+	if trip.stage == "returning":  # (whatever has become of whoever they came for)
+		trip.crew = trip.crew.filter(func(who: Variant) -> bool: return is_instance_valid(who) and who.state in ["busy", "walk"])
+		if trip.crew.all(func(who: Node3D) -> bool: return who._arrived) or trip.time > 15.0:
+			for who in trip.crew:
+				who.queue_free()
+			trip.crew.clear()
+			_leave(trip)
+		return
 	if not is_instance_valid(trip.target) or (trip.stage in ["driving", "walking"] and not needs_help(trip.target, trip.kind)):
 		_back_to_the_car(trip)
 		return
@@ -253,12 +261,6 @@ func _go_on(trip: Trip) -> void:
 			if trip.crew.all(func(who: Node3D) -> bool: return who._arrived) or trip.time > 40.0:
 				trip.target.taken_away()
 				_back_to_the_car(trip)
-		"returning":
-			if trip.crew.all(func(who: Node3D) -> bool: return who._arrived) or trip.time > 15.0:
-				for who in trip.crew:
-					who.queue_free()
-				trip.crew.clear()
-				_leave(trip)
 
 
 func _next(trip: Trip, stage: String) -> void:

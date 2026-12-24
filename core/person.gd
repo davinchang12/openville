@@ -191,6 +191,8 @@ var _unwatched := 0.0
 ##   "then"     called with them once it has run its course. Broken off, it is not.
 var job := {}
 var _arrived := false
+## What they look at may move, or be gone (see "face").
+var _watches := false
 ## Whoever they are here with: they stand up for each other (core/reactions.gd).
 var company: Array = []
 var _trail: Array[Vector3] = []
@@ -440,6 +442,7 @@ func do(p_job: Dictionary) -> bool:
 	if not go("busy"):
 		return false
 	job = p_job
+	_watches = job.get("face") is Object
 	company = job.get("company", [])
 	_path.clear()
 	_wait_axis = ""
@@ -491,7 +494,7 @@ func _work(delta: float) -> void:
 		_look_there()
 		_body.set_pose(pose_of(job.get("pose", "stand")))
 		HandProps.give(_body, job.get("prop", job.get("carry", "")))
-	elif job.get("face") is Node3D:
+	elif _watches:
 		_look_there()
 	_body.animate(0.0, delta)
 	_state_time -= delta
@@ -522,7 +525,7 @@ func pose_of(poses: Variant) -> String:
 
 func _look_there() -> void:
 	var face: Variant = job.get("face")
-	if face is Object:
+	if _watches:
 		if is_instance_valid(face):
 			_face(Vector3(1, 0, 1) * (face.global_position - global_position))
 	elif face is Vector3:
@@ -575,6 +578,25 @@ func temper() -> StringName:
 	if fighter:
 		return &"bold"
 	return [&"timid", &"nosy", &"kind", &"timid"][hash([_body.shirt, _body.skin, _body.pants, snappedf(speed, 0.01)]) % 4]
+
+
+## You, somewhere they cannot see you: steps, a splash, or a whistle (`called`; core/stealth.gd).
+## An officer looking for you looks there next. Anyone else minds only a whistle: a few steps
+## that way, a look, and on with their round. Not with a reason to keep away from you.
+func hear(where: Vector3, called := false) -> void:
+	if _chases:
+		if state == "chase" and not _wanted.seen:
+			_search_spot = where
+			_search_left = SEARCH_EACH
+		return
+	if not called or role != &"pedestrian" or state != "walk" or needed or posted() or is_crossing() or not visible or not reports.is_empty():
+		return
+	var minds := _reacting()
+	if minds and minds.holds_against_you(self) > 0:
+		return
+	var to := Vector3(where.x - position.x, 0.0, where.z - position.z)
+	var nearer := position + to.normalized() * clampf(to.length() - 2.0, 0.0, 3.0)
+	do({"way": [nearer] if _wanted._clear_line(global_position, nearer) else [], "face": where, "seconds": 2.5})
 
 
 ## Whoever answers for what people do about what they see, or null.
