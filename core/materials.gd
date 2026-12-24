@@ -35,6 +35,9 @@ const PLAIN := {
 	"dark": [0.0, 0.8, 0.4], "light": [0.0, 0.5, 0.5], "glass": [0.4, 0.06, 0.9],
 }
 
+## Kinds that shine at night, each part of a mesh with a color of its own (see kind_material).
+const GLOWING := ["window", "light"]
+
 const TEXTURE_SIZE := 256
 const CITY_LAMP_REACH := 14  # m of ground a street lamp lights
 
@@ -85,9 +88,9 @@ func get_material(color: Color, kind: String) -> Material:
 
 
 ## One material for everything of this kind: it takes its color from the mesh, whose vertex
-## colors (Mesh.ARRAY_COLOR) are palette colors as they are written there (sRGB). For
-## "window" the vertex alpha may be a number of the pane's own, 0 up to 0.99: which room is
-## behind it and how brightly it is lit then goes by that, not by where the pane is.
+## colors (Mesh.ARRAY_COLOR) are palette colors as they are written there (sRGB). For the
+## GLOWING kinds the mesh also says what each part shines with at night, in Mesh.ARRAY_CUSTOM0
+## (MeshBatcher.put() packs it).
 func kind_material(kind: String) -> Material:
 	return _made(kind, Color.WHITE, kind, true)
 
@@ -101,13 +104,14 @@ func _made(kind: String, color: Color, key: String, by_vertex: bool) -> Material
 	if _cache.has(key):
 		return _cache[key]
 	var made: Material
+	var defines := ["BY_VERTEX"] if by_vertex else []
 	if SURFACES.has(kind):
-		made = _shaded("surface", ["LEAVES"] if kind == "foliage" else [], SURFACES[kind])
+		made = _shaded("surface", (["LEAVES"] + defines) if kind == "foliage" else [], SURFACES[kind])
 		_textured(made)
 	elif kind == "asphalt":
 		made = _road({"pitch": _pitch, "half_width": _street_width * 0.5})
 	elif kind == "window":
-		made = _shaded("window", [], {})
+		made = _shaded("window", defines, {})
 	elif kind == "light" and by_vertex:
 		made = _shaded("lamp", [], {})
 	else:

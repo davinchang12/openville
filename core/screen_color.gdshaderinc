@@ -18,3 +18,8 @@ vec3 to_screen(vec3 c) {
 	return c;
 #endif
 }
+
+/** What a part shines with (MeshBatcher packs it): its hue, and in a half of how bright. */
+vec3 glow_of(vec4 custom) {
+	return pow(custom.rgb * custom.a * 2.0, vec3(2.2));
+}

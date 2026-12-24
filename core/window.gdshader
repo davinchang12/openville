@@ -1,10 +1,8 @@
 shader_type spatial;
 // A window someone lives behind: the sky mirrored in the glass, and behind it a hint of a
 // room (a wall, a floor, a ceiling, curtains), worked out from where you look: no texture
-// reads, no triangles. At night its lamp is on, in some rooms brighter than in others.
-//
-// Which room it is goes by the mesh's vertex alpha when that is below 1 (a number of the
-// pane's own), and by where the pane is when it is not.
+// reads, no triangles. At night its lamp is on. In a mesh colored by vertex (BY_VERTEX)
+// CUSTOM0 says how that lamp shines; elsewhere it goes by where the window is.
 
 #include "res://core/screen_color.gdshaderinc"
 
@@ -15,6 +13,9 @@ uniform vec4 tint : source_color = vec4(1.0);
 varying vec3 place;
 varying vec3 facing;
 varying vec3 look;  // from the eye, in the thing's own axes
+#ifdef BY_VERTEX
+varying vec3 lamp;
+#endif
 
 void vertex() {
 	vec3 size = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
@@ -22,6 +23,9 @@ void vertex() {
 	place = VERTEX * size;
 	facing = NORMAL / size;
 	look = place - (CAMERA_POSITION_WORLD - MODEL_MATRIX[3].xyz) * axes;
+#ifdef BY_VERTEX
+	lamp = glow_of(CUSTOM0);
+#endif
 	COLOR.rgb = mix(COLOR.rgb / 12.92, pow((COLOR.rgb + 0.055) / 1.055, vec3(2.4)), step(0.04045, COLOR.rgb));
 }
 
@@ -41,7 +45,7 @@ void fragment() {
 		vec3 d = vec3(dot(look, along), look.y, max(-dot(look, n), 0.001));
 		vec3 room = vec3(3.6, 3.2, 3.4);
 		vec2 cell = floor(at / room.xy);
-		vec4 luck = dice(vec3(cell, floor(dot(place, n) * 0.5) + (COLOR.a < 0.999 ? floor(COLOR.a * 255.0) * 7.0 : 0.0)));
+		vec4 luck = dice(vec3(cell, floor(dot(place, n) * 0.5)));
 		vec2 from = at - cell * room.xy;
 		vec3 reach = vec3((d.x > 0.0 ? room.x - from.x : -from.x) / (abs(d.x) < 0.001 ? 0.001 : d.x),
 			(d.y > 0.0 ? room.y - from.y : -from.y) / (abs(d.y) < 0.001 ? 0.001 : d.y), room.z / d.z);
@@ -52,15 +56,6 @@ void fragment() {
 		vec3 seen = wall;
 		if (hit == reach.y) {
 			seen = d.y > 0.0 ? vec3(0.75) : vec3(0.25, 0.17, 0.11);
-		} else if (cell.y == 0.0) {
-			// At street level a shop: shelves up the walls with things in many colors on them.
-			vec2 shelf = vec2(hit == reach.x ? spot.z : spot.x, spot.y - 0.25) / vec2(0.24, 0.46);
-			vec4 thing = dice(vec3(floor(shelf), cell.x));
-			vec2 on = fract(shelf);
-			if (shelf.y > 0.0 && shelf.y < 4.0) {
-				bool full = on.y > 0.12 && on.y < 0.45 + thing.w * 0.5 && on.x > 0.1;
-				seen = full ? 0.12 + thing.xyz * 0.7 : wall * (on.y < 0.12 ? 0.8 : 0.3);
-			}
 		} else if (hit == reach.x) {
 			seen = wall * 0.75;
 		} else if (spot.y < 0.9 + luck.z && abs(spot.x - room.x * luck.w) < 0.75) {
@@ -70,13 +65,16 @@ void fragment() {
 		vec3 off = spot - vec3(room.x * 0.5, room.y - 0.4, room.z * 0.5);
 		seen *= 1.7 / (1.0 + dot(off, off) * 0.3);
 		float edge = 0.35 + luck.w * 0.6;
-		bool curtain = cell.y != 0.0 && luck.z > 0.45 && (from.x < edge || from.x > room.x - edge);
+		bool curtain = cell.y > 0.0 && luck.z > 0.45 && (from.x < edge || from.x > room.x - edge);
 		if (curtain) {
 			seen = mix(vec3(0.75, 0.7, 0.6), vec3(0.6, 0.35, 0.28), luck.x) * (0.8 + 0.2 * sin(from.x * 40.0));
 		}
-		float lamp = city_night * (cell.y == 0.0 ? 0.9 : 0.25 + luck.x * 0.95) * (curtain ? 0.45 : 1.0);
-		vec3 bulb = mix(vec3(1.0, 0.62, 0.3), vec3(1.0, 0.87, 0.68), luck.y);
-		inside = seen * (0.2 * (1.0 - city_night) + 0.004 + bulb * lamp * 1.5);
+#ifdef BY_VERTEX
+		vec3 bulb = lamp * (0.7 + luck.x * 0.6);
+#else
+		vec3 bulb = mix(vec3(1.0, 0.62, 0.3), vec3(1.0, 0.87, 0.68), luck.y) * (0.2 + luck.x * 0.8);
+#endif
+		inside = seen * (0.2 * (1.0 - city_night) + 0.004 + bulb * city_night * (curtain ? 0.9 : 1.8));
 	}
 	ALBEDO = to_screen(color * 0.35);
 	METALLIC = 0.35;

@@ -1,15 +1,77 @@
 extends RefCounted
 ## Merges many primitive parts into one mesh with one surface per material.
-## A whole city block (thousands of parts) becomes one node and a few dozen draw calls.
+## A whole city block (thousands of parts) becomes one node and a few draw calls.
 ##
 ## Parts are "unit" primitives (1 m box, 1 m diameter cylinder/sphere...) placed with a
-## transform whose basis carries the size. Materials use world-space triplanar mapping,
-## so the merged mesh needs only positions and normals.
+## transform whose basis carries the size. Materials lay their textures on by position, so
+## the merged mesh needs only positions and normals.
+##
+## A street is colorful, and a material for each color is a draw call for each: put() keeps
+## the color in the vertices instead, so everything made of the same stuff is one surface
+## however many colors it has. What it glows with at night (a window, a lamp, neon) is kept
+## there too. And each part goes in the layers it is needed in:
+##   MAIN   seen up to the range given to build_with_far()
+##   FINE   small things, only drawn close by (FINE_RANGE)
+##   FAR    what stands in for MAIN from further away
+##   SHADE  the big masses, drawn only into the shadow map (nothing else casts a shadow)
+
+const MAIN := 0
+const FINE := 1
+const FAR := 2
+const SHADE := 3
+## Measured to the middle of the batch, so a block's near side is about 20 m less.
+const FINE_RANGE := 85.0
 
 static var _unit: Dictionary = {}
 
-var _surfaces: Dictionary = {}  # Material -> {"v": Array[PackedVector3Array], "n": [...]}
+var _surfaces: Dictionary = {}  # Material -> {"v": Array[PackedVector3Array], "n": [...]}, of MAIN
+var _layers: Array[Dictionary] = [_surfaces, {}, {}, {}]
 var part_count := 0
+
+
+## Kinds that look alike in a street are one kind there, and one surface.
+const STUFF := {
+	"concrete": "paint", "sign": "paint", "wood": "paint", "cloth": "paint", "rubber": "paint",
+	"dark": "paint", "skin": "paint", "metal": "plastic", "glass": "window",
+}
+
+
+## How Materials.kind_material() wants what a part shines with: its hue, and in the last byte
+## how bright that is, up to twice what a color can say.
+static func _glow_bytes(glow: Color) -> int:
+	var most := maxf(maxf(glow.r, glow.g), glow.b)
+	if most <= 0.0:
+		return 0
+	return Color(glow.r / most, glow.g / most, glow.b / most, minf(most * 0.5, 1.0)).to_abgr32()
+
+
+## A shape ([vertices, normals] or [vertices, normals, colors]) of a kind and a color in one
+## of the layers. glow: what it shines with at night, for a "window" or a "light"; above 1
+## for what is brighter than a sign.
+func put(shape: Array, xform: Transform3D, color: Color, kind: String, layer := MAIN, glow := Color.BLACK) -> void:
+	kind = STUFF.get(kind, kind)
+	var material := Materials.kind_material(kind)
+	var surfaces := _layers[layer]
+	if not surfaces.has(material):
+		surfaces[material] = {"v": [], "n": [], "size": PackedFloat32Array(), "c": []}
+		if kind in Materials.GLOWING:
+			surfaces[material]["glow"] = PackedInt32Array()
+	var surface: Dictionary = surfaces[material]
+	surface["v"].append(xform * (shape[0] as PackedVector3Array))
+	surface["n"].append(Transform3D(xform.basis.inverse().transposed(), Vector3.ZERO) * (shape[1] as PackedVector3Array))
+	if shape.size() > 2:
+		surface["c"].append(shape[2])
+	else:
+		var colors := PackedColorArray()
+		colors.resize(shape[0].size())
+		colors.fill(color)
+		surface["c"].append(colors)
+	if surface.has("glow"):
+		var glows := PackedInt32Array()
+		glows.resize(shape[0].size())
+		glows.fill(_glow_bytes(glow))
+		surface["glow"].append_array(glows)
+	part_count += 1
 
 
 static func unit_arrays(type: String) -> Array:
@@ -87,26 +149,37 @@ func is_empty() -> bool:
 const MAX_SURFACES := 256
 
 
-func build(node_name := "Batch") -> MeshInstance3D:
+func build(node_name := "Batch", layer := MAIN) -> MeshInstance3D:
 	var instance: MeshInstance3D = null
 	var mesh := ArrayMesh.new()
-	for material in _surfaces:
+	for material in _layers[layer]:
 		if mesh.get_surface_count() == MAX_SURFACES:
 			instance = _attach(instance, mesh, node_name)
 			mesh = ArrayMesh.new()
-		var verts := PackedVector3Array()
-		var normals := PackedVector3Array()
-		for chunk in _surfaces[material]["v"]:
-			verts.append_array(chunk)
-		for chunk in _surfaces[material]["n"]:
-			normals.append_array(chunk)
-		var arrays := []
-		arrays.resize(Mesh.ARRAY_MAX)
-		arrays[Mesh.ARRAY_VERTEX] = verts
-		arrays[Mesh.ARRAY_NORMAL] = normals
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _arrays(_layers[layer][material]))
 		mesh.surface_set_material(mesh.get_surface_count() - 1, material)
 	return _attach(instance, mesh, node_name)
+
+
+static func _arrays(surface: Dictionary) -> Array:
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	for chunk in surface["v"]:
+		verts.append_array(chunk)
+	for chunk in surface["n"]:
+		normals.append_array(chunk)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	if surface.has("c"):
+		var colors := PackedColorArray()
+		for chunk in surface["c"]:
+			colors.append_array(chunk)
+		arrays[Mesh.ARRAY_COLOR] = colors
+	if surface.has("glow"):
+		arrays[Mesh.ARRAY_CUSTOM0] = (surface["glow"] as PackedInt32Array).to_byte_array()
+	return arrays
 
 
 ## The first mesh becomes the batch's node; any further mesh is a child of it.
@@ -127,6 +200,8 @@ static func _attach(instance: MeshInstance3D, mesh: ArrayMesh, node_name: String
 const FAR_MIN_SIZE := 2.0
 
 func build_far(node_name := "BatchFar") -> MeshInstance3D:
+	if not _layers[FAR].is_empty():
+		return build(node_name, FAR)
 	var verts := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
@@ -156,20 +231,38 @@ func build_far(node_name := "BatchFar") -> MeshInstance3D:
 	return instance
 
 
-## A detailed mesh up close and the one-surface stand-in beyond `detail_range` meters.
+## A detailed mesh up close and the plain stand-in beyond `detail_range` meters; with the
+## small things in FINE only close by, and shadows cast by SHADE alone when it has anything.
+## How far a mesh is, is how far the middle of its box is: all of them get the same box, or
+## there are places from where neither the detail nor the stand-in shows.
 func build_with_far(node_name: String, detail_range: float) -> Node3D:
 	var root := Node3D.new()
 	root.name = node_name
 	var near := build("Detail")
-	for part in [near] + near.get_children():
-		part.visibility_range_end = detail_range
-		part.visibility_range_end_margin = 20.0
-	root.add_child(near)
 	var far := build_far("Far")
 	far.visibility_range_begin = detail_range
-	far.visibility_range_begin_margin = 20.0
 	far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(far)
+	var parts: Array[MeshInstance3D] = [near]
+	if not _layers[FINE].is_empty():
+		var fine := build("Fine", FINE)
+		fine.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parts.append(fine)
+	if not _layers[SHADE].is_empty():
+		for part in [near] + near.get_children():
+			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var shade := build("Shade", SHADE)
+		shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		parts.append(shade)
+	parts.append(far)
+	var box := near.mesh.get_aabb()
+	for part in parts:
+		box = box.merge(part.mesh.get_aabb())
+	for part in parts:
+		for mesh in [part] + part.get_children():
+			mesh.custom_aabb = box
+			if part != far:
+				mesh.visibility_range_end = FINE_RANGE if part.name == "Fine" else detail_range
+		root.add_child(part)
 	return root
 
 

@@ -44,6 +44,20 @@ func _shot(shot_name: String, from: Vector3, at: Vector3, fov := 60.0) -> void:
 	RenderingServer.render_loop_enabled = true
 	for i in 4:
 		await RenderingServer.frame_post_draw
+	_print_cost(shot_name)
+	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [_out, shot_name])
+	# The same view without the city's own meshes: the difference is what the city costs.
+	var city := _main.get_node_or_null("City") as Node3D
+	if city and shot_name.begins_with("street"):
+		city.visible = false
+		for i in 3:
+			await RenderingServer.frame_post_draw
+		_print_cost(shot_name + "_without_city")
+		city.visible = true
+	RenderingServer.render_loop_enabled = false
+
+
+func _print_cost(shot_name: String) -> void:
 	print("LOOK %s draw_calls=%d primitives=%d" % [shot_name,
 		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
 		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
@@ -53,8 +67,6 @@ func _shot(shot_name: String, from: Vector3, at: Vector3, fov := 60.0) -> void:
 		parts.append(RenderingServer.viewport_get_render_info(view, type, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME))
 		parts.append(RenderingServer.viewport_get_render_info(view, type, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME))
 	print("OF_WHICH %s seen %d draw calls, %d primitives; for shadows %d, %d" % ([shot_name] + parts))
-	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [_out, shot_name])
-	RenderingServer.render_loop_enabled = false
 
 
 func _run() -> void:
@@ -74,6 +86,7 @@ func _run() -> void:
 	await _studio()
 	await _places()
 	await _skies()
+	await _jakarta()
 	get_tree().quit()
 
 
@@ -121,7 +134,9 @@ func _places() -> void:
 	# (The streets are 12 m wide, 52 m apart: crossings at multiples of 52.)
 	await _shot("street", Vector3(1.5, 1.9, 30), Vector3(3.0, 2.6, 0), 70)
 	await _shot("street_corner", Vector3(47.5, 2.4, 61), Vector3(66, 4.0, 40), 70)
-	await _shot("street_from_above", Vector3(-20, 34, -20), Vector3(60, 0, 60), 60)
+	await _shot("street_shops", Vector3(53.5, 1.7, 36), Vector3(61, 3.6, 24), 65)
+	await _shot("street_front", Vector3(80, 1.9, 58), Vector3(77, 5.2, 43), 75)
+	await _shot("street_from_above", Vector3(0, 30, 0), Vector3(60, 0, 60), 60)
 	await _shot("skyline", Vector3(-220, 60, 90), Vector3(80, 20, 80), 50)
 	if _main.world_gen:
 		var beach := _shore()
@@ -130,6 +145,7 @@ func _places() -> void:
 	await _shot("street_dusk", Vector3(47.5, 2.4, 61), Vector3(66, 4.0, 40), 70)
 	_main.day_night.set_time(21.0)
 	await _shot("street_night", Vector3(1.5, 1.9, 30), Vector3(3.0, 2.6, 0), 70)
+	await _shot("street_neon", Vector3(47.5, 2.4, 61), Vector3(66, 4.0, 40), 70)
 
 
 ## The same places under other skies. The city is on the east shore: the sun comes up over
@@ -140,6 +156,8 @@ func _skies() -> void:
 		await _shot("sea_sunrise", Vector3(228, 3.0, 60), Vector3(330, 4.0, 76), 65)
 		_main.day_night.set_time(12.0)
 		await _shot("sea_noon", Vector3(212, 9.0, 40), Vector3(262, 0.0, 90), 65)
+	_main.day_night.set_time(12.0)
+	await _shot("street_noon", Vector3(47.5, 2.4, 61), Vector3(66, 4.0, 40), 70)
 	_main.day_night.set_time(17.9)
 	await _shot("street_sunset", Vector3(80, 2.0, 52.5), Vector3(20, 5.5, 52), 70)
 	_main.day_night.set_time(21.0)
@@ -150,6 +168,26 @@ func _skies() -> void:
 	await _shot("street_rain", Vector3(1.5, 1.9, 30), Vector3(3.0, 2.6, 0), 70)
 	_sky_now("cloudy", 0.0)
 	await _shot("skyline_cloudy", Vector3(-220, 60, 90), Vector3(80, 20, 80), 50)
+
+
+## The other region's city, stood in this one's place.
+func _jakarta() -> void:
+	_sky_now("clear", 0.0)
+	_main.day_night.set_time(16.0)
+	var cfg: Dictionary = Content.regions["jakarta"]["city"].duplicate()
+	cfg["standalone"] = false
+	var here: Node = _main.get_node("City")
+	_main.remove_child(here)
+	here.queue_free()
+	_main.add_child(load("res://core/city_builder.gd").build(cfg))
+	await _shot("street_jakarta", Vector3(1.5, 1.9, 30), Vector3(3.0, 2.6, 0), 70)
+	await _shot("street_jakarta_corner", Vector3(47.5, 2.4, 61), Vector3(66, 4.0, 40), 70)
+	_main.day_night.set_time(12.0)
+	await _shot("street_jakarta_noon", Vector3(47.5, 2.4, 61), Vector3(66, 4.0, 40), 70)
+	_main.day_night.set_time(18.2)
+	await _shot("street_jakarta_dusk", Vector3(47.5, 2.4, 61), Vector3(66, 4.0, 40), 70)
+	_main.day_night.set_time(21.0)
+	await _shot("street_jakarta_night", Vector3(47.5, 2.4, 61), Vector3(66, 4.0, 40), 70)
 
 
 ## The weather as it is once it has settled, not half a minute from now.

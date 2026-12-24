@@ -1,9 +1,12 @@
 extends RefCounted
 ## Light, sky, water and surfaces: core/day_night.gd, sky.gd, materials.gd, water.gd.
 
+const MeshBatcher := preload("res://core/mesh_batcher.gd")
+
 
 func run(t: Node) -> void:
 	_kinds(t)
+	_glow(t)
 	_reads(t)
 	var main: Node = await t.world()
 	var clock: Node = main.day_night
@@ -33,6 +36,27 @@ func _kinds(t: Node) -> void:
 	Materials.waves()
 	Materials.clouds()
 	print("TEXTURES made in %.0f ms" % ((Time.get_ticks_usec() - from) / 1000.0))
+
+
+## Neon of any color, a lamp brighter than a sign and a dark window, all in one mesh.
+func _glow(t: Node) -> void:
+	var asked: Array[Color] = [Color("ff4fa8"), Color("2fe6d6"), Color("fff3c4") * 1.25, Color("0a0a12"), Color.BLACK]
+	for kind: String in Materials.GLOWING:
+		var batch := MeshBatcher.new()
+		for color in asked:
+			batch.put(MeshBatcher.unit_arrays("box"), Transform3D.IDENTITY, Color.WHITE, kind, MeshBatcher.MAIN, color)
+		var node := batch.build("Glow")
+		var packed: PackedByteArray = node.mesh.surface_get_arrays(0)[Mesh.ARRAY_CUSTOM0]
+		var each := packed.size() / asked.size()
+		var wrong := 0
+		for i in asked.size():
+			# (as glow_of() of core/screen_color.gdshaderinc reads it)
+			var bright := packed[i * each + 3] / 255.0 * 2.0
+			for k in 3:
+				if absf(packed[i * each + k] / 255.0 * bright - asked[i][k]) > 0.01:
+					wrong += 1
+		t.check(node.mesh.get_surface_count() == 1 and wrong == 0, "%s: every part of a mesh shines in its own color (%d wrong)" % [kind, wrong])
+		node.free()
 
 
 ## Texture reads a pixel on phones: what a surface may cost (triplanar mapping took three

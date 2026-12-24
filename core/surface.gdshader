@@ -1,4 +1,9 @@
 shader_type spatial;
+#ifdef LEAVES
+#ifdef BY_VERTEX
+render_mode cull_disabled;  // (a frond of a street's trees is one leaf thick)
+#endif
+#endif
 // Plaster, concrete, wood, leaves: a matt surface with a fine grain, long faint streaks of
 // weather and dirt that gathers toward the ground. Textures lie flat on whichever side of
 // the thing a face looks to, so a map takes one read and not triplanar mapping's three:
