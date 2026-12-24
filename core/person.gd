@@ -29,6 +29,7 @@ const Injury := preload("res://core/injury.gd")
 const Crimes := preload("res://core/crimes.gd")
 const PierBuilder := preload("res://core/pier_builder.gd")
 const HandProps := preload("res://core/hand_props.gd")
+const Gunman := preload("res://core/gunman.gd")
 
 ## What each role is. "may": for each thing someone of that role can be doing, what
 ## they may go on to from it (see `go`). Whatever asks for something else is refused:
@@ -179,8 +180,7 @@ var _unwatched := 0.0
 
 ## Their weapon, for whoever carries one (core/gunman.gd): out in a fight, and left lying
 ## where they fall.
-var gun: RefCounted
-const GUNMAN := "res://core/gunman.gd"
+var gun: Gunman
 
 ## What they are busy with (see `do`):
 ##   "way"      Array of points to walk to first, one after another
@@ -443,11 +443,10 @@ func go(next: String) -> bool:
 	return true
 
 
-## With a weapon of content/base/weapons, put away for now. (Once there are any.)
+## With a weapon of content/base/weapons, put away for now. (Someone in the scene.)
 func arm(id: String, skill := 0.3) -> void:
-	if ResourceLoader.exists(GUNMAN):
-		gun = load(GUNMAN).new(self, id, skill)
-		gun.put_away()
+	gun = Gunman.new(self, id, skill)
+	gun.put_away()
 
 
 func _mind_the_gun(next: String) -> void:
@@ -776,6 +775,8 @@ func take_hit(damage: float, from: Node3D) -> void:
 ## Shot. `damage` is what this bullet does to them, wherever it went in. Someone it brings
 ## down does not get up by themselves.
 func struck_by_shot(_part: StringName, damage: float, from: Node3D, _point: Vector3) -> void:
+	if state == "down":
+		hurt_badly = true  # (knocked out, they would have come round)
 	if state == "down" or state == "thrown":
 		return
 	if health - damage <= 0.0:
@@ -912,6 +913,8 @@ func flee(danger: Vector3) -> void:
 func _on_crime(kind: String, where: Vector3, by: Node) -> void:
 	if Crimes.TABLE[kind]["reported"] <= 0.0:
 		return
+	if kind == "brandish" and by != null and by.is_in_group("player") and _reacting() and _reactions.holds_up(self):
+		return  # (it is them it is pointed at)
 	if (state == "walk" or state == "stand" or state == "call" or state == "busy") and by != self and not needed and global_position.distance_to(where) < notices:
 		# (Whoever is going to phone it in gets clear first, as anyone frightened does.)
 		if reports.is_empty() and _reacting() and _reactions.answer(self, kind, where, by):
@@ -968,7 +971,8 @@ func _brawl(delta: float) -> bool:
 			return true
 		"fight":
 			if gun:
-				if _state_time > 0.0 and is_instance_valid(_foe):
+				# (No clock: it is over when one of them is down, runs or has lost the other.)
+				if is_instance_valid(_foe):
 					gun.foe = _foe
 					if gun.fight(delta):
 						return true

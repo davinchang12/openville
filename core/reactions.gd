@@ -40,6 +40,10 @@ const BUMPS_COUNT := 25.0
 const SIREN_AGAIN := 15.0
 ## No more than so many go for you at once: the others stand round.
 const AT_ONCE := 3
+## How near your weapon has to be for someone to stand still for it (m), and how much longer
+## they do once it is off them (s).
+const GUNPOINT := 9.0
+const STILL_FOR := 1.6
 const POINTED := 2.2
 
 var world: Node
@@ -73,6 +77,8 @@ func _process(delta: float) -> void:
 		return
 	_tick = EVERY
 	_look_for_bumps()
+	if world.player.aiming:
+		_hold_them_up()
 	_look_at_the_films()
 	_meet_again()
 	_hear_sirens()
@@ -204,6 +210,45 @@ func _going_for_you() -> int:
 
 func _open(from: Vector3, to: Vector3) -> bool:
 	return world.wanted._clear_line(from, to)
+
+
+# --- At gunpoint ---------------------------------------------------------------------------
+
+## Is your weapon up, and on this one, no further off than this (m)?
+func at_gunpoint(person: Node3D, within := GUNPOINT) -> bool:
+	var you: Node3D = world.player
+	if not you.aiming or you.vehicle != null or absf(person.global_position.y - you.global_position.y) > 2.5:
+		return false
+	var to := (person.global_position - you.global_position) * Vector3(1, 0, 1)
+	var ahead := Vector3.FORWARD.rotated(Vector3.UP, you.facing())
+	var far := to.dot(ahead)
+	return far > 0.0 and far < within and (to - ahead * far).length() < 0.45 + far * 0.06 and _open(you.global_position, person.global_position)
+
+
+## Everyone it is on: hands up for as long as it is, and then they run (and whoever has
+## something to tell the police does so once they are clear). A gang does not stand for it.
+func _hold_them_up() -> void:
+	for person: Node3D in Nearby.around(&"npc", world.player.global_position, GUNPOINT):
+		if person.role == &"gang":
+			if person.state == "busy" and person.visible and at_gunpoint(person):
+				world.systems["gangs"].aimed_at(person)
+		else:
+			holds_up(person)
+
+
+## True: they stand there with their hands up.
+func holds_up(person: Node3D) -> bool:
+	if person.role != &"pedestrian" or not person.visible or person.needed or not (person.state == "walk" or person.state == "busy") or person.is_crossing() or not at_gunpoint(person):
+		return false
+	if person.job.has("held_up"):
+		person._state_time = maxf(person._state_time, STILL_FOR)
+		return true
+	var you: Node3D = world.player
+	var off := func(who: Node3D) -> void: who.flee(you.global_position)
+	if not person.do({"pose": "hands_up", "face": you, "seconds": STILL_FOR, "then": off, "held_up": true}):
+		return false
+	say(person, "react_please")
+	return true
 
 
 # --- Footage -------------------------------------------------------------------------------

@@ -4,7 +4,9 @@
   "brandish",
   "gunfire",
   "shooting",
-  "killing"
+  "shooting_cop",
+  "killing",
+  "killing_cop"
  ],
  "within": 30,
  "answers": [

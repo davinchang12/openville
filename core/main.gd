@@ -431,13 +431,14 @@ func _build_shop_doors() -> void:
 
 
 ## A night's sleep (a motel room, the bed at home): the clock jumps to the given hour of
-## the next morning, energy is full again, the cars you took and left about are found and
+## the next morning, energy and health are full again, the cars you took and left about are found and
 ## taken back, and the game is saved.
 func sleep_until(hour: float) -> void:
 	if day_night.time_of_day >= hour:
 		day_night.day += 1
 	day_night.set_time(hour)
 	GameState.restore_energy(GameState.MAX_ENERGY)
+	GameState.heal(GameState.MAX_HEALTH)
 	update_shops()
 	for house in houses:
 		house.mend()  # (a door broken in is mended by morning)

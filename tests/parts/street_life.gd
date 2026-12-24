@@ -8,6 +8,7 @@ extends RefCounted
 const Strangers := preload("res://core/strangers.gd")
 const Description := preload("res://core/description.gd")
 const HandProps := preload("res://core/hand_props.gd")
+const HitVolumes := preload("res://core/hit_volumes.gd")
 
 ## A bit of pavement by a road none of the region's own cars stand in, and up that pavement.
 const PAVEMENT := Vector3(59.65, 0.15, 26.0)
@@ -34,6 +35,8 @@ func run(t: Node) -> void:
 	await _film()
 	await _lines()
 	await _remembers()
+	await _at_gunpoint()
+	await _shot_down()
 	await _ambulance()
 	await _fire_truck()
 	await _every_event()
@@ -42,6 +45,8 @@ func run(t: Node) -> void:
 	await _lost_tourist()
 	await _warned_off()
 	await _with_you()
+	await _armed_corner()
+	await _armed_robbery()
 	await _cost()
 	GameState.subtitle.disconnect(_hear)
 	Engine.time_scale = 1.0
@@ -311,6 +316,81 @@ func _remembers() -> void:
 	_t.check(victim.state == "busy" and reactions.holds_against_you(victim) == 0, "minutes later it is forgotten")
 
 
+# --- With a gun ------------------------------------------------------------------------------
+
+## A pistol in your hand and up, on whatever is up the street.
+func _aim() -> Node:
+	var gunplay: Node = _main.systems["gunplay"]
+	gunplay.dice.seed = 3
+	if not gunplay.has("base.pistol"):
+		gunplay.take("base.pistol")
+	gunplay.draw(0)
+	gunplay.device = &"mouse"
+	_main.camera_rig.yaw = 0.0
+	_main.camera_rig.pitch = -0.1
+	_main.camera_rig.snap_to_target()
+	gunplay.hold_aim(true)
+	return gunplay
+
+
+## How often anyone but you has fired, counted in what this returns.
+func _shots_of_others() -> Array[int]:
+	var count: Array[int] = [0]
+	_main.systems["shots"].fired.connect(func(by: Node3D, _muzzle: Vector3, _hits: Array[Dictionary]) -> void:
+		if by != _player:
+			count[0] += 1)
+	return count
+
+
+func _at_gunpoint() -> void:
+	await _world(["reactions"])
+	_stand(PAVEMENT + Vector3(0, 0, 6))
+	var held := _someone(PAVEMENT, &"kind")
+	var behind := _someone(PAVEMENT + Vector3(0, 0, 16), &"kind")
+	for one: Node3D in [held, behind]:
+		one.do({"seconds": 600.0})
+	await _t.frames(5)
+	var gunplay := _aim()
+	var up: bool = await _until(func() -> bool: return held._body.pose == "hands_up", 1.5)
+	_t.check(up and behind._body.pose != "hands_up", "hold a gun on someone and their hands go up; not of whoever stands behind you")
+	await _t.frames(300)
+	_t.check(held._body.pose == "hands_up" and held.position.distance_to(PAVEMENT) < 0.3, "they stand still for as long as it is on them")
+	gunplay.hold_aim(false)
+	var ran: bool = await _until(func() -> bool: return held.state == "flee", 4.0)
+	_t.check(ran and _said.size() >= 1, "and run once it is not (%s)" % [_said])
+
+
+func _shot_down() -> void:
+	await _world([])
+	_stand(PAVEMENT + Vector3(0, 0, 6))
+	var one := _someone(PAVEMENT, &"kind")
+	one.do({"seconds": 600.0})
+	await _t.frames(5)
+	var shots: Node3D = _main.systems["shots"]
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 2
+	var ran := false
+	var fired := 0
+	while one.state != "down" and fired < 12:
+		var from := _player.global_position + Vector3.UP * 1.4
+		shots.fire(_player, Content.weapons["base.pistol"], from, (HitVolumes.chest(one) - from).normalized(), 0.0, dice)
+		fired += 1
+		ran = ran or one.state == "flee"
+		await _t.frames(6)
+	_t.check(one.state == "down" and one.hurt_badly and ran and fired > 1, "someone shot at runs, and is down after %d shots" % fired)
+	var out := _someone(PAVEMENT + Vector3(0.5, 0, 2), &"kind")
+	out.take_hit(500.0, null)
+	_t.check(out.state == "down" and not out.hurt_badly, "someone knocked out will come round")
+	var again := _someone(PAVEMENT + Vector3(-0.5, 0, 2), &"kind")
+	again.take_hit(500.0, null)
+	again.struck_by_shot(&"torso", 20.0, null, again.position)
+	_stand(one.global_position + Vector3(0, 0, 4))
+	Engine.time_scale = 4.0
+	await _until(func() -> bool: return out.state != "down", 40.0)
+	await _t.frames(30)
+	_t.check(out.state != "down" and one.state == "down" and again.state == "down", "and does; who has been shot does not, nor who is shot lying there (%s, %s, %s)" % [out.state, one.state, again.state])
+
+
 # --- Who comes -------------------------------------------------------------------------------
 
 func _ambulance() -> void:
@@ -545,6 +625,65 @@ func _with_you() -> void:
 	corner = _corner()
 	var at_once: bool = await _until(func() -> bool: return corner.mood == "fight", 2.0)
 	_t.check(at_once, "enemies of yours do not bother with a warning")
+
+
+func _armed_corner() -> void:
+	await _world(["reactions", "gangs"])
+	var gangs: Node = _main.systems["gangs"]
+	_stand(Vector3(59.7, 0.2, 142.0))
+	var corner := _corner()
+	for i in corner.members.size():
+		corner.members[i].arm("base.pistol")
+		corner.members[i].gun.dice.seed = 3 + i
+	await _t.frames(30)
+	_t.check(corner.members.all(func(m: Node3D) -> bool: return m.gun.hands.held == ""), "whoever of a gang has a gun does not show it")
+	var count := _shots_of_others()
+	var target: Node3D = corner.members[0]
+	_stand(target.global_position + Vector3(0, 0, 8))
+	var gunplay := _aim()
+	var fought: bool = await _until(func() -> bool: return corner.mood == "fight", 2.0)
+	var out: Array = corner.members.filter(func(m: Node3D) -> bool: return m.state == "fight" and m.gun.hands.held == "base.pistol")
+	_t.check(fought and out.size() >= 2 and gangs.of_you(LANTERNS) < 0.0, "hold a gun on one of them and %d draw theirs" % out.size())
+	gunplay.hold_aim(false)
+	GameState.health = 100.0
+	var hurt: bool = await _until(func() -> bool: return GameState.health < 100.0, 15.0)
+	_t.check(hurt and count[0] > 0, "they fire, and it hurts (%d shots, %.0f health left)" % [count[0], GameState.health])
+	GameState.health = 100.0
+	var fighting: Array = corner.members.filter(func(m: Node3D) -> bool: return m.state == "fight")
+	_t.check(not fighting.is_empty(), "it goes on until one side has had enough")
+	if fighting.is_empty():
+		return
+	var one: Node3D = fighting[0]
+	one.struck_by_shot(&"torso", 500.0, _player, one.global_position)
+	await _t.frames(3)
+	var lies: Array = _t.get_tree().get_nodes_in_group("interactable").filter(func(node: Node) -> bool: return node.get("id") == "base.pistol" and node.get("loaded") != null)
+	_t.check(one.state == "down" and one.gun == null and lies.size() == 1, "bring one down and the gun lies there (%d)" % lies.size())
+
+
+func _armed_robbery() -> void:
+	await _world(["reactions", "events"])
+	var events: Node = _main.systems["events"]
+	_stand(PAVEMENT + Vector3(0, 0, 34))
+	_set_up("base.robbery")
+	var robber: Node3D = events.people["robber"]
+	var lookout: Node3D = events.people["lookout"]
+	var victim: Node3D = events.people["victim"]
+	robber.gun.dice.seed = 4
+	await _t.frames(40)
+	_t.check(robber.gun.hands.held == "base.pistol" and robber._body.pose == "aim_one" and victim._body.pose == "hands_up", "a robbery: a gun, and hands up before it")
+	var purse := GameState.money
+	var count := _shots_of_others()
+	_stand(Vector3(robber.global_position.x, 0.2, robber.global_position.z + 9.0))
+	var gunplay := _aim()
+	var both: bool = await _until(func() -> bool: return robber.state == "fight" and lookout.state == "flee", 4.0)
+	_t.check(both, "hold a gun on them: whoever has one turns it on you, whoever has none runs (%s, %s)" % [robber.state, lookout.state])
+	gunplay.hold_aim(false)
+	var fired: bool = await _until(func() -> bool: return count[0] > 0, 8.0)
+	_t.check(fired, "and he fires")
+	GameState.health = 100.0
+	robber.struck_by_shot(&"torso", 500.0, _player, robber.global_position)
+	var won: bool = await _until(func() -> bool: return events.ended == "won", 3.0)
+	_t.check(won and GameState.money == purse + 60, "bring him down and there is something in it for you (%s, %+d)" % [events.ended, GameState.money - purse])
 
 
 # --- What it costs ---------------------------------------------------------------------------

@@ -315,10 +315,18 @@ func _act() -> void:
 					HandProps.give(who._body, one.get("prop", ""))
 			"rob":
 				# (You come too near, or lay hands on one of them: it is you they deal with.)
-				if who.state == "busy" and _flat(who.global_position, you) < 5.0 and world.player.vehicle == null:
+				# (Or hold a weapon on them: whoever has none thinks better of it.)
+				if who.state == "busy" and _held_up(who, 20.0) and who.gun == null:
+					who.flee(you)
+				elif who.state == "busy" and (_held_up(who, 20.0) or (_flat(who.global_position, you) < 5.0 and world.player.vehicle == null)):
 					who.confront(world.player)
 	if dog and now_on["goal"].get("who") == "dog":
 		_dog_runs(you)
+
+
+func _held_up(who: Node3D, within: float) -> bool:
+	var reactions: Node = world.systems.get("reactions")
+	return reactions != null and reactions.at_gunpoint(who, within)
 
 
 ## It lets you come quite near, and is off again.
@@ -355,7 +363,7 @@ func _catch() -> void:
 	if not is_instance_valid(who):
 		_end("lost")
 		return
-	var held: bool = you.vehicle == null and _flat(who.global_position, you.global_position) < CAUGHT and stage == "going" and who.state == "flee"
+	var held: bool = you.vehicle == null and (_flat(who.global_position, you.global_position) < CAUGHT or _held_up(who, 9.0)) and stage == "going" and who.state == "flee"
 	if held or who.state == "down" or who.state == "thrown" or (who.state == "fight" and who.health < 80.0):
 		if held:
 			who.do({"pose": "hands_up", "face": you, "seconds": 5.0})
@@ -515,7 +523,8 @@ func _clear() -> void:
 		if not is_instance_valid(who):
 			continue
 		who.needed = false
-		who.remove_from_group("fair_game")
+		if who.state != "fight" or who._foe != world.player:
+			who.remove_from_group("fair_game")  # (still going for you: hitting back is no crime)
 		if name_of in drivers and who.state == "busy" and not cars.is_empty() and is_instance_valid(cars[0]):
 			_gets_in(who, cars[0])
 			waits = true

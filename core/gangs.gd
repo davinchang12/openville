@@ -19,8 +19,8 @@ const EVERY := 0.25
 const FRIENDS_FROM := 40.0
 const ENEMIES_FROM := -40.0
 ## What it does to it: a blow, one of them brought down, a rival hit, a rival brought down,
-## someone helped out on their streets.
-const ACTS := {"blow": -8.0, "down": -18.0, "rival_blow": 3.0, "rival_down": 8.0, "helped": 5.0}
+## someone helped out on their streets, a weapon held on one of them.
+const ACTS := {"aimed": -6.0, "blow": -8.0, "down": -18.0, "rival_blow": 3.0, "rival_down": 8.0, "helped": 5.0}
 ## How near you are to them (m) when they mind, and when it is forgotten.
 const TOO_NEAR := 5.0
 const FAR_ENOUGH := 9.0
@@ -98,6 +98,15 @@ func hurt_one(person: Node3D) -> void:
 		if person in corner.members:
 			corner.mood = "fight"
 			corner.time = 0.0
+
+
+## You hold a weapon on one of them: that is all the warning there is.
+func aimed_at(person: Node3D) -> void:
+	for corner in corners:
+		if person in corner.members and corner.mood != "fight":
+			moved(corner.gang, ACTS["aimed"])
+			_say(corner, "gang_attack")
+			_go_for(corner, world.player)
 
 
 ## Whose streets are these ("": nobody's)?

@@ -10,8 +10,6 @@ from pathlib import Path
 CORE = Path(__file__).resolve().parent.parent / "core"
 
 HAPPENINGS = {"down", "fire", "siren", "fight", "show", "crash"}
-# Crimes that come with the guns.
-GUN_CRIMES = {"brandish", "gunfire", "shooting", "killing"}
 TEMPERS = {"bold", "timid", "nosy", "kind"}
 WEATHER_AND_HOURS = {"id", "hours", "weight", "dry", "districts"}
 
@@ -38,7 +36,7 @@ def check(root: Path, load, err, vehicles: dict, palette: set) -> dict:
     known = {
         "poses": poses(), "props": words_of("hand_props.gd", "KINDS") | {""}, "places": words_of("scenarios.gd", "PLACES"),
         "does": words_of("reactions.gd", "DOES"), "goals": words_of("random_events.gd", "GOALS"), "wants": words_of("random_events.gd", "WANTS"),
-        "crimes": words_of("crimes.gd", "TABLE") | HAPPENINGS | GUN_CRIMES,
+        "crimes": words_of("crimes.gd", "TABLE") | HAPPENINGS,
         "lines": check_lines(root, load, err), "vehicles": vehicles, "palette": palette,
     }
     checks = {"scenarios": check_scenario, "reactions": check_reaction, "events": check_event, "gangs": check_gang}
