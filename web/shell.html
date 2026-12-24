@@ -109,7 +109,8 @@ $GODOT_HEAD_INCLUDE
 	window.openville = {
 		started: 0,
 		step: '',
-		// How many pictures a second there are at most (core/screen.gd).
+		// Pictures a second at most: ever, and for now (core/screen.gd).
+		fastest: touch ? 30 : 60,
 		rate: touch ? 30 : 60,
 		menu: { page: null, x: 0, y: 0 },
 		ready() {
