@@ -30,7 +30,7 @@
     {"at": [3.2, 3.0], "turn": 0, "way": [[1.1, 3.0], [-1.0, 3.3]], "pose": "serve", "look": {"shirt": "sign_red", "pants": "dark"}}
   ],
   "guests": [
-    {"spot": "sit", "count": 11, "pose": ["sit", "sit", "sip"], "prop": ["", "popcorn", "glass"]}
+    {"spot": "sit", "count": 9, "pose": ["sit", "sit", "sip"], "prop": ["", "popcorn", "glass"]}
   ],
   "sells": [
     {"name": {"en": "A ticket for tonight", "id": "Tiket malam ini"}, "price": 10, "does": "pass"},
