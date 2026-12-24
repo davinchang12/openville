@@ -369,7 +369,6 @@ func walks(points: Array[Vector3]) -> void:
 	position = points[0]
 	_index = 1
 	direction = 1
-	backup = true
 	_abroad = true
 
 
@@ -833,13 +832,13 @@ func _process(delta: float) -> void:
 
 ## Walking where nobody can see them, someone who is not from here is gone; someone
 ## from here who was out of town (a fare let out in a village, a fight that went up
-## the road) is back in it, at the corner they were walking to (of the block nearest
+## the road) is back in it (unless a town is where they live), at the corner they were walking to (of the block nearest
 ## where they were: on the town's edge), unless someone can see that corner.
 func _out_of_sight(camera: Camera3D) -> void:
 	if backup:
 		queue_free()
 		return
-	if camera.global_position.distance_to(_ring[_index]) < SLEEP_DISTANCE:
+	if not _own_round.is_empty() or camera.global_position.distance_to(_ring[_index]) < SLEEP_DISTANCE:
 		return
 	position = _ring[_index]
 	_abroad = false
