@@ -12,9 +12,15 @@ const StreetKit := preload("res://core/street_kit.gd")
 enum { PLAIN, WOOD, TILES, CHECKS, CARPET, PLANKS, BRICK, MIRROR, DANCE, GAME, POSTER, METAL, CLOTH, FILM, PANELS, STONE, GLASS }
 const LOOKS := {"plain": PLAIN, "wood": WOOD, "tiles": TILES, "checks": CHECKS, "carpet": CARPET, "planks": PLANKS, "brick": BRICK,
 	"dance": DANCE, "metal": METAL, "cloth": CLOTH, "panels": PANELS, "stone": STONE, "glass": GLASS}
+## In a room as one sees it from the street, what is no bigger than the first is left out, and
+## what is round and no bigger than the second is a flat card with its front to you (m).
+const TRIFLE := 0.1
+const TRINKET := Vector2(0.2, 0.4)
 ## Softer than this a box's edges are rounded, smaller than this nobody sees it (m).
 const SMALL := 0.09
 
+## Made of few pieces, to be seen from the street: everything in its place and in its colour.
+var plain := false
 ## [Transform3D, size]: what is in your way.
 var solids: Array[Array] = []
 ## {kind, at (Transform3D: where someone stands or sits, looking to -Z), and more of the kind's own}
@@ -76,7 +82,7 @@ func _fill(count: int, color: Color, look: int, glow: float) -> void:
 
 ## A box with soft edges, its middle at `at`.
 func box(size: Vector3, at: Vector3, color: Color, look := PLAIN, turn := Vector3.ZERO, glow := 0.0) -> void:
-	if minf(size.x, minf(size.y, size.z)) < SMALL and size.length() < 0.6:
+	if plain or (minf(size.x, minf(size.y, size.z)) < SMALL and size.length() < 0.6):
 		hard(size, at, color, look, turn, glow)
 	else:
 		put(_soft(size, 0.022), _placed(at, turn), color, look, glow)
@@ -84,22 +90,45 @@ func box(size: Vector3, at: Vector3, color: Color, look := PLAIN, turn := Vector
 
 ## The same with its edges as round as a cushion's.
 func cushion(size: Vector3, at: Vector3, color: Color, look := CLOTH, turn := Vector3.ZERO) -> void:
-	put(_soft(size, 0.07), _placed(at, turn), color, look)
+	if plain:
+		hard(size, at, color, look, turn)
+	else:
+		put(_soft(size, 0.07), _placed(at, turn), color, look)
 
 
 ## A plain box, for what is small and there is much of.
 func hard(size: Vector3, at: Vector3, color: Color, look := PLAIN, turn := Vector3.ZERO, glow := 0.0) -> void:
-	put(StreetKit.unit("box"), _placed(at, turn) * Transform3D(Basis.from_scale(size), Vector3.ZERO), color, look, glow)
+	if not (plain and maxf(size.x, maxf(size.y, size.z)) < TRIFLE):
+		put(StreetKit.unit("box"), _placed(at, turn) * Transform3D(Basis.from_scale(size), Vector3.ZERO), color, look, glow)
+
+
+## One of many on a shelf, its front to -Z: a plain box, of which one sees no more than that
+## from afar.
+func ware(size: Vector3, at: Vector3, color: Color, look := PLAIN) -> void:
+	if plain:
+		picture(Vector2(size.x, size.y), at - Vector3(0, 0, size.z * 0.5), color, look)
+	else:
+		hard(size, at, color, look)
 
 
 ## Round and upright: wide, tall, wide.
 func drum(size: Vector3, at: Vector3, color: Color, look := PLAIN, glow := 0.0, sides := 14) -> void:
+	if plain:
+		if maxf(size.x, size.y) < TRINKET.x:
+			if maxf(size.x, size.y) > TRIFLE:
+				ware(size, at, color, look)
+			return
+		sides = mini(sides, 8)
 	var shape := CityShapes.keep(["room drum", sides], func() -> Array: return CityShapes.extrude(CityShapes.circle(1.0, sides), -0.5, 0.5, true, true))
 	put(shape, Transform3D(Basis.from_scale(size), at), color, look, glow)
 
 
 ## Round, by its outline: [height, half its width] from the bottom up.
 func turned(outline: Array, at: Vector3, color: Color, look := PLAIN, glow := 0.0, sides := 12) -> void:
+	if plain:
+		if _as_cards(outline, at, color, look, glow):
+			return
+		sides = mini(sides, 6)
 	var shape := CityShapes.keep(["turned", sides, outline], func() -> Array:
 		var points := PackedVector3Array()
 		var radii := PackedFloat32Array()
@@ -108,6 +137,29 @@ func turned(outline: Array, at: Vector3, color: Color, look := PLAIN, glow := 0.
 			radii.append(one[1])
 		return CityShapes.tube(points, radii, sides, true))
 	put(shape, Transform3D(Basis(), at), color, look, glow)
+
+
+## A jar, a tin, a glass: flat, and if it has a neck that is narrower. False: it is too big.
+func _as_cards(outline: Array, at: Vector3, color: Color, look: int, glow: float) -> bool:
+	var half := 0.0
+	for one: Array in outline:
+		half = maxf(half, one[1])
+	var low: float = outline[0][0]
+	var top: float = outline[-1][0]
+	if half * 2.0 > TRINKET.x or top - low > TRINKET.y:
+		return false
+	if maxf(half * 2.0, top - low) < TRIFLE:
+		return true
+	var neck := top
+	for one: Array in outline:
+		if float(one[1]) > half * 0.6:
+			neck = one[0]
+	if top - neck < 0.03:
+		neck = top
+	picture(Vector2(half * 2.0, neck - low), at + Vector3(0, (low + neck) * 0.5, -half), color, look, glow)
+	if neck < top:
+		picture(Vector2(float(outline[-1][1]) * 2.0, top - neck), at + Vector3(0, (neck + top) * 0.5, -half), color, look, glow)
+	return true
 
 
 ## A bar from one place to another.
@@ -121,12 +173,18 @@ func rod(from: Vector3, to: Vector3, thick: float, color: Color, look := METAL, 
 
 ## A bent pipe through some places.
 func pipe(points: Array, thick: float, color: Color, look := METAL, glow := 0.0) -> void:
+	if plain and thick < 0.05:
+		return
 	var shape := CityShapes.keep(["pipe", points, thick], func() -> Array: return CityShapes.tube(PackedVector3Array(points), PackedFloat32Array([thick * 0.5]), 6, true))
 	put(shape, Transform3D.IDENTITY, color, look, glow)
 
 
 func ball(size: Vector3, at: Vector3, color: Color, look := PLAIN, glow := 0.0) -> void:
-	put(StreetKit.unit("ball"), Transform3D(Basis.from_scale(size), at), color, look, glow)
+	var most := maxf(size.x, maxf(size.y, size.z))
+	if not plain or most > TRINKET.x:
+		put(StreetKit.unit("bloom" if plain else "ball"), Transform3D(Basis.from_scale(size), at), color, look, glow)
+	elif most > TRIFLE:
+		ware(size, at, color, look)
 
 
 ## A picture, flat, looking to -Z: a mirror, a poster, a screen (UV2 goes across it as you
