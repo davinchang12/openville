@@ -22,7 +22,7 @@ const SHADE := 3
 ## Measured to the middle of the batch, so a block's near side is about 20 m less.
 const FINE_RANGE := 75.0
 
-static var _unit: Dictionary = {}
+const CityShapes := preload("res://core/city_shapes.gd")
 
 var _surfaces: Dictionary = {}  # Material -> {"v": its vertices, "n": their normals...}, of MAIN
 var _layers: Array[Dictionary] = [_surfaces, {}, {}, {}]
@@ -68,7 +68,7 @@ static func _glow_code(glow: Color) -> float:
 ## for what is brighter than a sign.
 func put(shape: Array, xform: Transform3D, color: Color, kind: String, layer := MAIN, glow := Color.BLACK) -> void:
 	kind = STUFF.get(kind, kind)
-	if sorts and layer == MAIN and _slight(xform.basis) and _ones.any(func(one: Array) -> bool: return is_same(one, shape)):
+	if sorts and layer == MAIN and _slight(xform.basis) and _all_ones().any(func(one: Array) -> bool: return is_same(one, shape)):
 		layer = FINE
 	if not takes(layer):
 		return
@@ -90,8 +90,19 @@ static var _ones: Array[Array] = []
 
 
 static func one_wide(shape: Array) -> Array:
-	_ones.append(shape)
+	CityShapes.lock.lock()
+	var more: Array[Array] = _ones.duplicate()  # (a new one: others may be going through the old)
+	more.append(shape)
+	_ones = more
+	CityShapes.lock.unlock()
 	return shape
+
+
+static func _all_ones() -> Array[Array]:
+	CityShapes.lock.lock()
+	var ones := _ones
+	CityShapes.lock.unlock()
+	return ones
 
 
 static func _slight(size: Basis) -> bool:
@@ -175,7 +186,7 @@ func _coded(shape: Array, xform: Transform3D, color: Color, mark: float, code: f
 
 
 static func unit_arrays(type: String) -> Array:
-	if not _unit.has(type):
+	return CityShapes.keep(["unit", type], func() -> Array:
 		var mesh: PrimitiveMesh
 		match type:
 			"cylinder", "cone":
@@ -219,8 +230,7 @@ static func unit_arrays(type: String) -> Array:
 		for i in indices.size():
 			ev[i] = verts[indices[i]]
 			en[i] = normals[indices[i]]
-		_unit[type] = one_wide([ev, en]) if type == "box" else [ev, en]
-	return _unit[type]
+		return one_wide([ev, en]) if type == "box" else [ev, en])
 
 
 func add(type: String, xform: Transform3D, material: Material) -> void:

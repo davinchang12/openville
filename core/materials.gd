@@ -60,6 +60,9 @@ var wet := 0.0
 
 var _screen_colors := RenderingServer.get_current_rendering_method() == "gl_compatibility"
 var _cache: Dictionary = {}
+## What streets are built of (for_streets()), apart from the others: blocks are built on other
+## threads while those come and go.
+var _of_streets: Dictionary = {}
 var _textures: Dictionary = {}
 var _shaders: Dictionary = {}
 var _lamps: Array[StandardMaterial3D] = []
@@ -103,18 +106,27 @@ func get_material(color: Color, kind: String) -> Material:
 ## GLOWING kinds the mesh also says what each part shines with at night, in Mesh.ARRAY_CUSTOM0
 ## (MeshBatcher.put() packs it). What a street is built of is all one material.
 func kind_material(kind: String) -> Material:
-	return built_material() if BUILT.has(kind) else _made(kind, Color.WHITE, kind, true)
+	if BUILT.has(kind):
+		return built_material()
+	return _of_streets[kind] if _of_streets.has(kind) else _made(kind, Color.WHITE, kind, true)
+
+
+## Everything a block asks for here is there from now on.
+func for_streets() -> void:
+	built_material()
+	shade_material()
+	_of_streets["foliage"] = _made("foliage", Color.WHITE, "foliage", true)
 
 
 ## Whatever is built in a street (core/built.gdshader): MeshBatcher says of each point what
 ## it is made of.
 func built_material() -> ShaderMaterial:
-	if not _cache.has("built"):
+	if not _of_streets.has("built"):
 		var m := _shaded("built", [], {})
 		_textured(m)
 		m.set_meta("color", Color.WHITE)
-		_cache["built"] = m
-	return _cache["built"]
+		_of_streets["built"] = m
+	return _of_streets["built"]
 
 
 ## The same for a yard far out of town, lit at night by lamps of its own: [where, what color,
@@ -134,11 +146,11 @@ func built_lit_by(lamps: Array[Array], stands: float) -> ShaderMaterial:
 
 ## What is only there to throw a shadow (MeshBatcher.SHADE).
 func shade_material() -> Material:
-	if not _cache.has("shade"):
+	if not _of_streets.has("shade"):
 		var m := StandardMaterial3D.new()
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
-		_cache["shade"] = m
-	return _cache["shade"]
+		_of_streets["shade"] = m
+	return _of_streets["shade"]
 
 
 ## The color a material was asked for (white if it goes by vertex).

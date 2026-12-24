@@ -8,13 +8,22 @@ extends RefCounted
 const Shapes := preload("res://core/shapes.gd")
 
 static var _kept: Dictionary = {}
+## (Blocks and rooms are built on other threads too. Never held while a shape is made: one of
+## letters waits for the main thread.)
+static var lock := Mutex.new()
 
 
 ## The shape called `key` (anything that says all there is to say about it), made once.
 static func keep(key: Array, make: Callable) -> Array:
-	if not _kept.has(key):
-		_kept[key] = make.call()
-	return _kept[key]
+	lock.lock()
+	var kept: Variant = _kept.get(key)
+	lock.unlock()
+	if kept == null:
+		var made: Array = make.call()
+		lock.lock()
+		kept = _kept.get_or_add(key, made)
+		lock.unlock()
+	return kept
 
 
 ## Collects triangles. Quads may be given in either direction: their normals say which

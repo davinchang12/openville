@@ -130,6 +130,35 @@ HOLLOW = r"""(() => {
 })();"""
 
 
+# The engine's own memory, whichever way it comes by it.
+HEAPS = """(() => {
+    window.heaps = [];
+    const look = (all) => { for (const one of Object.values(all || {})) { if (one instanceof WebAssembly.Memory) heaps.push(one); } };
+    for (const name of ['instantiate', 'instantiateStreaming']) {
+        const call = WebAssembly[name];
+        WebAssembly[name] = async function (source, imports) {
+            const got = await call.call(this, source, imports);
+            Object.values(imports || {}).forEach(look);
+            look((got.instance || got).exports);
+            return got;
+        };
+    }
+})();"""
+
+
+def held_by(processes) -> dict:
+    """MB each kind of the browser's processes holds, what they share counted by parts."""
+    out = {}
+    for one in processes.send("SystemInfo.getProcessInfo")["processInfo"]:
+        try:
+            text = pathlib.Path(f"/proc/{one['id']}/smaps_rollup").read_text()
+        except OSError:
+            continue
+        held = sum(int(line.split()[1]) for line in text.splitlines() if line.startswith("Pss:")) / 1024
+        out[one["type"]] = out.get(one["type"], 0) + held
+    return out
+
+
 class Isolated(http.server.SimpleHTTPRequestHandler):
     """(With these a page's clock is good to 5 us instead of 100.)"""
     def end_headers(self):
@@ -178,7 +207,7 @@ def share(values: list, part: float) -> float:
     return sorted(values)[min(int(len(values) * part), len(values) - 1)] if values else 0.0
 
 
-def measure(build: str, out: pathlib.Path, name: str, slow: float, quality: str, size: tuple, hollow: bool, profiled: bool, screen: float, part: float, each: bool) -> dict:
+def measure(build: str, out: pathlib.Path, name: str, slow: float, quality: str, size: tuple, hollow: bool, profiled: bool, screen: float, part: float, each: bool, before="") -> dict:
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Isolated, directory=build))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     said, stretches = [], []
@@ -201,7 +230,7 @@ def measure(build: str, out: pathlib.Path, name: str, slow: float, quality: str,
         page.set_default_timeout(300_000)
         page.on("console", heard)
         page.on("pageerror", lambda error: done.is_set() or said.append(f"PAGE ERROR {error}"))
-        page.add_init_script(f"window.share = {part:g}; window.each = {int(each)};" + (SCREEN if screen else "") + WATCH.replace("SCREEN", f"{screen:g}") + (HOLLOW if hollow else ""))
+        page.add_init_script(HEAPS + before + f"; window.share = {part:g}; window.each = {int(each)};" + (SCREEN if screen else "") + WATCH.replace("SCREEN", f"{screen:g}") + (HOLLOW if hollow else ""))
         tools = page.context.new_cdp_session(page)
         tools.send("Performance.enable")
         if slow > 1:
@@ -212,20 +241,27 @@ def measure(build: str, out: pathlib.Path, name: str, slow: float, quality: str,
             tools.send("Profiler.setSamplingInterval", {"interval": 500})
             tools.send("Profiler.start")
             begun = page.evaluate("performance.now()")
+        processes = browser.new_browser_cdp_session()
+        most, load_took = {}, 0.0
         waited, busy = 0, []  # (how long the page's thread has worked so far, sound and all)
         while not done.is_set() and waited < 600:
             page.wait_for_timeout(1000)
             waited += 1
+            if waited % 4 == 0:
+                for kind, held in held_by(processes).items():
+                    most[kind] = max(most.get(kind, 0), held)
             spent = {one["name"]: one["value"] for one in tools.send("Performance.getMetrics")["metrics"]}
             busy.append([page.evaluate("performance.now()"), spent["TaskDuration"] * 1000])
             if waited % 60 == 0 and not hollow:
                 page.screenshot(path=str(out / f"{name}_{waited}s.png"), timeout=60_000)
         functions = _functions(tools.send("Profiler.stop")["profile"], begun, page.evaluate("[turns, marks]")) if profiled else []
         turns, marks, programs, sounds = page.evaluate("[turns, marks, window.programs || [], sounds]")
+        heap, started = page.evaluate("[Math.max(0, ...heaps.map((one) => one.buffer.byteLength)), openville.started]")
+        spent = {one["type"]: one["cpuTime"] for one in processes.send("SystemInfo.getProcessInfo")["processInfo"]}
         browser.close()
     server.shutdown()
     errors = [line for line in said if "SCRIPT ERROR" in line or "PAGE ERROR" in line or "Parse Error" in line]
-    return {"stretches": stretches, "turns": turns, "marks": marks, "programs": programs, "sounds": sounds, "functions": functions, "busy": busy, "errors": errors, "said": said, "done": done.is_set()}
+    return {"stretches": stretches, "turns": turns, "marks": marks, "programs": programs, "sounds": sounds, "functions": functions, "busy": busy, "errors": errors, "said": said, "done": done.is_set(), "heap": heap, "started": started, "cpu": spent, "held": most}
 
 
 def turns_of(got: dict, stretch: dict) -> list:

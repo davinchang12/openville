@@ -21,6 +21,7 @@ const CitySolids := preload("res://core/city_solids.gd")
 const MeshBatcher := preload("res://core/mesh_batcher.gd")
 const Screen := preload("res://core/screen.gd")
 const PropScript := preload("res://core/prop.gd")
+const Workers := preload("res://core/workers.gd")
 
 ## By night a shop's windows light the pavement before them: most warm, a few in a color.
 const SHOPLIGHT: Array[Color] = [Color(1.0, 0.76, 0.48, 0.85), Color(1.0, 0.7, 0.4, 0.8), Color(1.0, 0.84, 0.62, 0.8), Color(1.0, 0.4, 0.62, 0.75), Color(0.35, 0.85, 0.85, 0.7)]
@@ -98,6 +99,8 @@ var _built := {}  # number -> Node3D
 var _layers := {}  # number -> which of MeshBatcher's layers of it are there (a bit for each)
 var _making: CityBlock
 var _making_layers := 0
+var _task := -1  # it is being built on another thread
+var _at_once := false  # whoever asks waits for it
 var _making_solid: CitySolids
 var _ease := 1.0  # of the time there is for it, how much it takes: less when pictures come late
 var _behind := 1.0  # how many times as long pictures take as they should, on average
@@ -120,6 +123,7 @@ var _near: ImageTexture
 
 func setup(p_lots: CityLots) -> void:
 	name = "City"
+	Materials.for_streets()
 	lots = p_lots
 	plan = lots.plan
 	for b in lots.by_number:
@@ -188,17 +192,21 @@ func wanting() -> bool:
 
 func _hurry(microseconds: int) -> void:
 	var until := Time.get_ticks_usec() + microseconds
+	_at_once = true
 	while Time.get_ticks_usec() < until and (not _solid_wanted.is_empty() or _nearest_missing < FIRST_RADIUS):
 		if not _work():
 			break
+	_at_once = false
 
 
 ## Everything there is to see and to bump into around a place, now, however long it takes.
 func settle(at: Vector3) -> void:
+	_at_once = true
 	for again in 2:  # (what was being made may be wanted with more to it than it was begun with)
 		_look(at, at)
 		while _work():
 			pass
+	_at_once = false
 
 
 ## Is a block standing there in full?
@@ -278,7 +286,7 @@ func _process(delta: float) -> void:
 	while _credit > 0.0:
 		var from := Time.get_ticks_usec()
 		if not _work():
-			_all_there = true
+			_all_there = _making == null
 			break
 		_credit -= Time.get_ticks_usec() - from
 
@@ -356,7 +364,7 @@ func _look(eye: Vector3, feet: Vector3, ahead := Vector3.ZERO) -> void:
 		var off := _off(_making.block["number"], eye)
 		if away:
 			off = minf(off, _off(_making.block["number"], feet))
-		if off > reach + LINGER:
+		if off > reach + LINGER and _task == -1:
 			_making.drop()
 			_making = null
 		elif _making_layers & 1 << MeshBatcher.MAIN:
@@ -402,6 +410,8 @@ func _work() -> bool:
 		elif _far_making.step():
 			add_child(_far_making.mesh())
 			_far_making = null
+	elif _making and (_task != -1 or Workers.there and not _at_once):
+		worked = _on_a_worker()
 	elif _making:
 		if _making.step():
 			_finish()
@@ -415,6 +425,34 @@ func _work() -> bool:
 		worked = false
 	longest_step = maxi(longest_step, Time.get_ticks_usec() - began)
 	return worked
+
+
+## All of the block at once on another thread, and here only what puts it in the world. False
+## while there is nothing to do but wait.
+func _on_a_worker() -> bool:
+	if _task == -1:
+		_task = WorkerThreadPool.add_task(_all_of.bind(_making), false, "city block")
+		return false
+	if _at_once:
+		Workers.wait_for(_task)
+	elif WorkerThreadPool.is_task_completed(_task):
+		WorkerThreadPool.wait_for_task_completion(_task)
+	else:
+		return false
+	_task = -1
+	_finish()
+	return true
+
+
+static func _all_of(making: CityBlock) -> void:
+	while not making.step():
+		pass
+
+
+func _exit_tree() -> void:
+	if _task != -1:
+		Workers.wait_for(_task)
+		_task = -1
 
 
 func _begin_solid(number: int) -> void:

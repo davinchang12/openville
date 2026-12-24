@@ -136,7 +136,7 @@ func _look(eye: Vector3, camera: Camera3D) -> void:
 			_begin(n)
 	for n: int in _rooms.keys():
 		var door: Vector3 = places[n]["facade"].origin
-		if minf(eye.distance_to(door), you.distance_to(door)) > FAR and not _rooms[n].holds(you):
+		if minf(eye.distance_to(door), you.distance_to(door)) > FAR and not _rooms[n].holds(you) and not _rooms[n].busy():
 			_rooms[n].leave()
 			_rooms.erase(n)
 	var in_passing := you.distance_to(_you_were) > GOING_BY * LOOK
@@ -201,7 +201,9 @@ func _work(eye: Vector3, delta: float) -> void:
 	var there: bool = next.ready_now
 	while not next.finished and next.ready_now == there and Time.get_ticks_usec() <= until:
 		var from := Time.get_ticks_usec()
-		next.step()
+		next.step(false)
+		if next.busy():
+			break
 		longest_step = maxi(longest_step, Time.get_ticks_usec() - from)
 
 

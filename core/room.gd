@@ -29,6 +29,7 @@ extends Node3D
 const Person := preload("res://core/person.gd")
 const Furniture := preload("res://core/furniture.gd")
 const RoomMesh := preload("res://core/room_mesh.gd")
+const Workers := preload("res://core/workers.gd")
 const StreetKit := preload("res://core/street_kit.gd")
 const Crimes := preload("res://core/crimes.gd")
 const Motion := preload("res://core/body_motion.gd")
@@ -81,6 +82,10 @@ var _near_mesh := RoomMesh.new()
 var _layers: Array[Node3D] = []
 var _triangles := [0, 0, 0]  # in each of them
 var _steps: Array[Callable] = []
+var _here := {}  # the numbers of those that only the main thread may do
+var _task := -1  # the steps up to the next of those are being done on another thread
+var _on_worker := false
+var _owed: Array[Array] = []  # [layer, its mesh, what is solid] that those made, for the world
 var _next := 0
 var _ready_after := 0  # so many steps
 var _body: StaticBody3D
@@ -136,9 +141,9 @@ func setup(world: Node, place: Dictionary, people: Node3D) -> void:
 	_steps.append(_skirting)
 	_steps.append(_ceiling)
 	_steps.append(_hand_over.bind(_mesh, SHELL))
-	_steps.append(_light)
-	_steps.append(_doorway)
-	_steps.append(_open_up)
+	for step: Callable in [_light, _doorway, _open_up]:
+		_here[_steps.size()] = true
+		_steps.append(step)
 	_ready_after = _steps.size()
 	_furnish(_near_mesh, NEAR)
 
@@ -152,12 +157,39 @@ func _furnish(mesh: RoomMesh, layer: int) -> void:
 
 ## The next bit of it: first the room as it is from the street, with all there is to use and
 ## to bump into (`ready_now`), then what one sees when close (`finished`).
-func step() -> void:
-	if _next < _steps.size():
+func step(at_once := true) -> void:
+	if _task != -1:
+		if at_once:
+			Workers.wait_for(_task)
+		elif WorkerThreadPool.is_task_completed(_task):
+			WorkerThreadPool.wait_for_task_completion(_task)
+		else:
+			return
+		_task = -1
+		_on_worker = false
+	elif not _owed.is_empty():
+		_hang.callv(_owed.pop_front())
+	elif not at_once and Workers.there and _next < _steps.size() and not _here.has(_next):
+		_on_worker = true
+		_task = WorkerThreadPool.add_task(_steps_away, false, "room")
+		return
+	elif _next < _steps.size():
 		_steps[_next].call()
 		_next += 1
-	ready_now = _next >= _ready_after
-	finished = _next >= _steps.size()
+	ready_now = _next >= _ready_after and _owed.is_empty()
+	finished = _next >= _steps.size() and _owed.is_empty()
+
+
+func busy() -> bool:
+	return _task != -1 and not WorkerThreadPool.is_task_completed(_task)
+
+
+func _steps_away() -> void:
+	var until := _next
+	while until < _steps.size() and not _here.has(until) and not (_next < _ready_after and until >= _ready_after):
+		_steps[until].call()
+		until += 1
+	_next = until
 
 
 ## Everything in it as it is, or as one makes it out from the street.
@@ -261,7 +293,7 @@ func _skirting() -> void:
 		_mesh.hard(Vector3(0.03, 0.11, depth), Vector3(side * (_half - 0.014), 0.06, depth * 0.5), Furniture._color(how, "foot", Color("efe8da")))
 	_mesh.hard(Vector3(_half * 2.0, 0.11, 0.03), Vector3(0, 0.06, depth - 0.014), Furniture._color(how, "foot", Color("efe8da")))
 	if def.has("deep"):
-		_solid(Transform3D(Basis(), Vector3(0, 1.5, depth + 0.06)), Vector3(_half * 2.0, 3.0, 0.12))
+		_mesh.solids.append([Transform3D(Basis(), Vector3(0, 1.5, depth + 0.06)), Vector3(_half * 2.0, 3.0, 0.12)])
 
 
 func _ceiling() -> void:
@@ -274,6 +306,15 @@ func _ceiling() -> void:
 func _hand_over(from: RoomMesh, layer: int) -> void:
 	_triangles[layer] += from.triangles()
 	var mesh := from.take()
+	var solids: Array = from.solids.duplicate() if from == _mesh else []
+	from.solids.clear()
+	if _on_worker:
+		_owed.append([layer, mesh, solids])
+	else:
+		_hang(layer, mesh, solids)
+
+
+func _hang(layer: int, mesh: ArrayMesh, solids: Array) -> void:
 	if mesh:
 		if material == null:
 			material = Materials.room_material()
@@ -282,10 +323,8 @@ func _hand_over(from: RoomMesh, layer: int) -> void:
 		part.material_override = material
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_layers[layer].add_child(part)
-	if from == _mesh:
-		for one: Array in from.solids:
-			_solid(one[0], one[1])
-	from.solids.clear()
+	for one: Array in solids:
+		_solid(one[0], one[1])
 
 
 func _solid(at: Transform3D, size: Vector3) -> void:
@@ -657,6 +696,12 @@ func hum(on: bool) -> void:
 			_music.play(fmod(Time.get_ticks_msec() * 0.001, 60.0))
 		else:
 			_music.stop()
+
+
+func _exit_tree() -> void:
+	if _task != -1:
+		Workers.wait_for(_task)
+		_task = -1
 
 
 func leave() -> void:

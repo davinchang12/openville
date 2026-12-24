@@ -56,7 +56,7 @@ const ROWS_AHEAD := 4
 var gen: RefCounted
 var tiles_per_side := 24
 ## False: tiles are worked out on the main thread, a little each frame.
-var threaded := not OS.has_feature("web")
+var threaded := preload("res://core/workers.gd").there
 var _first_tile := Vector2i.ZERO
 var _material: ShaderMaterial
 var _far: Dictionary = {}    # Vector2i -> Tile
