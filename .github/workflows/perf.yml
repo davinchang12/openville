@@ -1,11 +1,14 @@
 name: Pace
 
-# How smoothly the browser build runs: tests/pace.gd's route, played in Chromium and, for
-# which functions take the time, with the script debugger on.
+# How smoothly the browser build runs: tests/pace.gd's route, played in Chromium. A pull
+# request may not make it slower than tests/web_pace.py allows (LIMITS). A branch perf/... is
+# also played as on a phone and on a faster screen, and told which functions take the time.
 
 on:
   push:
     branches: ["perf/**"]
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
   contents: read
@@ -21,6 +24,7 @@ env:
 jobs:
   browser:
     name: Play it in a browser
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -61,15 +65,19 @@ jobs:
           playwright install --with-deps chromium > /dev/null
           lscpu | grep "Model name"
       - name: As a laptop, hollow
-        run: python tests/web_pace.py build/pace pace --hollow | tee -a "$GITHUB_STEP_SUMMARY"
+        # (Twice before it is held against anyone: the machine may have had other things to do.)
+        run: |
+          set -o pipefail
+          python tests/web_pace.py build/pace pace --hollow --check | tee -a "$GITHUB_STEP_SUMMARY" \
+            || python tests/web_pace.py build/pace pace/again --hollow --check | tee -a "$GITHUB_STEP_SUMMARY"
       - name: As a laptop, hollow, and which functions take the time
-        if: always()
+        if: always() && github.event_name == 'push'
         run: python tests/web_pace.py build/pace pace --hollow --profile | tee -a "$GITHUB_STEP_SUMMARY"
       - name: As a phone, hollow
-        if: always()
+        if: always() && github.event_name == 'push'
         run: python tests/web_pace.py build/pace pace --hollow --slow=4 --quality=phone --size=422x195 | tee -a "$GITHUB_STEP_SUMMARY"
       - name: As a laptop, hollow, on a faster screen
-        if: always()
+        if: always() && github.event_name == 'push'
         run: python tests/web_pace.py build/pace pace --hollow --screen=90 | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
@@ -79,6 +87,7 @@ jobs:
 
   functions:
     name: Which functions take the time
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -96,7 +105,7 @@ jobs:
             res://tests/pace.tscn -- --quality=browser 2>&1 | python3 tests/pace_profile.py | tee pace/functions.txt
       - name: Its own checks
         if: always()
-        run: ./godot --headless --path . res://tests/parts.tscn -- --part=ready,quality,vehicles,cars,front
+        run: ./godot --headless --path . res://tests/parts.tscn -- --part=ready,quality,vehicles,cars,front,ground
       - uses: actions/upload-artifact@v4
         if: always()
         with:

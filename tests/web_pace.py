@@ -2,7 +2,7 @@
 """How smoothly the browser build runs: plays the route of tests/pace.gd in Chromium and
 says, for each stretch, how long the frames took and what in them took it.
 
-    python tests/web_pace.py build/pace out [--hollow] [--slow=4] [--quality=browser] [--size=480x270] [--screen=90] [--profile]
+    python tests/web_pace.py build/pace out [--hollow] [--slow=4] [--quality=browser] [--size=480x270] [--screen=90] [--profile] [--check]
 
 The build is one with tests/pace.tscn as its main scene (.github/workflows/perf.yml).
 
@@ -14,7 +14,8 @@ player's device, faster or slower; how long its graphics card takes nobody can t
 Without it the pictures are real and the times are not. --slow slows the page's thread down,
 as Chrome's own tools do for a phone. --screen has it think the screen shows that many
 pictures a second (Chrome's own here shows 60). --profile has Chrome say which functions the time
-goes to, which itself takes time. Every time is in milliseconds.
+goes to, which itself takes time. --check fails when the game has become slower than it may
+(LIMITS). Every time is in milliseconds.
 """
 import functools
 import http.server
@@ -26,6 +27,17 @@ import threading
 
 from playwright.sync_api import sync_playwright
 
+# What may not be passed on a machine like GitHub's, as a laptop and hollow. One machine is up
+# to three times as fast as the next: so times go by the yardstick, the same piece of script
+# timed on it before and after each stretch. Half as much again as they were when these
+# were set (December 2026), so that only what a player would notice fails.
+LIMITS = {
+    "steps, physics and scripts": 2.2,  # yardsticks, the median of a stretch
+    "work": 3.8,  # the same, with all that drawing takes
+    "hitch": 14.0,  # yardsticks, and at least 50 ms
+    "hitches": 4,  # in the whole route
+    "shaders": 12,  # made while playing, in the whole route (core/shader_warmth.gd)
+}
 PARTS = ["steps", "physics", "scripts", "rest", "draw"]
 # Every turn of the page's own loop: when, and how long it kept the thread.
 WATCH = """(() => {
@@ -225,6 +237,29 @@ def report(got: dict) -> list:
     return lines
 
 
+def too_slow(got: dict) -> list:
+    """What is over the LIMITS, in words."""
+    out, hitches, shaders = [], [], []
+    for index, one in enumerate(got["stretches"]):
+        begin, end = one["page"]
+        yard = one["yardstick"]
+        turns = [(at, took) for at, took in got["turns"] if begin <= at <= end and took > 0.5]
+        ours = statistics.median(sum(frame[2:5]) / 1000 for frame in one["frames"])
+        work = share([took for _, took in turns], 0.5)
+        for what, took in (("steps, physics and scripts", ours), ("work", work)):
+            if took > LIMITS[what] * yard:
+                out.append(f"{one['stretch']}: {what} take {took:.1f} ms a frame, {took / yard:.1f} yardsticks of {yard:.1f} ms; no more than {LIMITS[what]} will do")
+        hitches += [f"{took:.0f} ms, {(at - begin) / 1000:.0f} s into {one['stretch']}" for at, took in turns if took > max(50, LIMITS["hitch"] * yard)]
+        first, then = got["marks"][index * 2:index * 2 + 2]
+        shaders += [f"{' '.join(program['uniforms'][:3])} ({one['stretch']})" for program in got["programs"] if first["at"] <= program["at"] <= then["at"]]
+    if len(hitches) > LIMITS["hitches"]:
+        out.append(f"{len(hitches)} hitches; no more than {LIMITS['hitches']} will do: {'; '.join(hitches)}")
+    if len(shaders) > LIMITS["shaders"]:
+        out.append(f"{len(shaders)} shaders were made while playing, each of them a stumble on a real graphics card; no more than {LIMITS['shaders']} will do."
+                   f" Has core/shader_warmth.gd got them all? {'; '.join(shaders)}")
+    return out
+
+
 def main() -> int:
     options = dict((arg[2:] + "=").split("=")[:2] for arg in sys.argv[3:])
     out = pathlib.Path(sys.argv[2])
@@ -242,7 +277,10 @@ def main() -> int:
         print("\n".join(got["said"][-60:]))
         print("it did not play to the end" if not got["done"] else f"it raised errors: {got['errors'][:5]}")
         return 1
-    return 0
+    slow_now = too_slow(got) if "check" in options else []
+    if slow_now:
+        print("\nToo slow:\n- " + "\n- ".join(slow_now))
+    return 1 if slow_now else 0
 
 
 if __name__ == "__main__":

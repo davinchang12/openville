@@ -48,9 +48,13 @@ func _its_own_points(t: Node) -> void:
 	var was: Array = Recipe.points_of(plain.body._whole).duplicate(true)
 	var painted := Content.build_model(model, "yellow")
 	t.check(Recipe.points_of(painted.body._whole)[Mesh.ARRAY_COLOR] != was[Mesh.ARRAY_COLOR], "a car in another color has its own colors")
+	var clock := Time.get_ticks_usec()
 	plain.body.hit(Vector3(0, 0.6, -2), Vector3(0, 0, 1), 15.0)
+	var blow := Time.get_ticks_usec() - clock
+	clock = Time.get_ticks_usec()
 	plain.body.take_off(["hood", 0])
-	t.check(Recipe.points_of(plain.body._whole) == was and plain.body._skin.mesh != plain.body._whole, "and neither that nor a crash changes the shape the others share")
+	var panel := Time.get_ticks_usec() - clock
+	t.check(Recipe.points_of(plain.body._whole) == was and plain.body._skin.mesh != plain.body._whole, "and neither that nor a crash changes the shape the others share (a blow took %.1f ms, a panel %.1f)" % [blow / 1000.0, panel / 1000.0])
 	plain.free()
 	painted.free()
 

@@ -14,6 +14,8 @@ const CarPaint := preload("res://core/car_paint.gd")
 const LINING := 0.035
 ## How far the wheels stand out of the body in the stand-in for afar (m).
 const WHEELS_OUT := 0.01
+## Faces that go into a mesh in one piece of the work.
+const AT_ONCE := 150
 ## How far a cover (a lit signal, a broken window) stands off the faces it covers (m).
 const COVER_OFF := 0.012
 
@@ -70,8 +72,12 @@ func _begin(index: int, far: bool, then: Callable) -> void:
 		_faces = _simple[index]
 		then.call(index)
 		return
-	_faces = ModelFaces.bare(part, far)
 	var steps: Array[Callable] = []
+	if part.get("type", "box") == "loft":
+		var points := ModelFaces.loft_points(part, far)
+		steps.append(func() -> void: _faces = ModelFaces.loft(part, points, far))
+	else:
+		_faces = ModelFaces.bare(part, far)
 	for mark: Dictionary in ModelFaces.marks_of(part):
 		steps.append(_mark.bind(mark, far))
 	steps.append(then.bind(index))
@@ -152,7 +158,19 @@ func _draw_near() -> void:
 
 
 func _draw(faces: Array, material_used: Material, finished: bool, to: float, what: String) -> void:
-	out["drawn"].append({"mesh": _mesh(faces, finished), "material": material_used, "from": 0.0, "to": to, "what": what})
+	_draw_in_pieces(faces, {"material": material_used, "from": 0.0, "to": to, "what": what}, finished)
+
+
+## `drawn` is what goes into out["drawn"], but for its mesh.
+func _draw_in_pieces(faces: Array, drawn: Dictionary, finished: bool) -> void:
+	var points := _no_points()
+	var steps: Array[Callable] = []
+	for from in range(0, faces.size(), AT_ONCE):
+		steps.append(_gather.bind(points, faces.slice(from, from + AT_ONCE), finished))
+	steps.append(func() -> void:
+		drawn["mesh"] = _joined(points, finished)
+		out["drawn"].append(drawn))
+	_next(steps)
 
 
 func _name_panels(faces: Array) -> void:
@@ -183,7 +201,7 @@ func _add_far(index: int) -> void:
 
 
 func _draw_stand_in() -> void:
-	out["drawn"].append({"mesh": _mesh(_far, true), "material": _skin, "from": _detail, "to": Content.MODEL_VISIBLE_UP_TO, "what": ""})
+	_draw_in_pieces(_far, {"material": _skin, "from": _detail, "to": Content.MODEL_VISIBLE_UP_TO, "what": ""}, true)
 
 
 func _finish() -> void:
@@ -272,18 +290,27 @@ static func _middle(points: PackedVector3Array) -> Vector3:
 ## One mesh of faces. finished: with each point's color and finish in it (for the skin's
 ## material). off: moved this far the way it looks, all of it together.
 static func _mesh(faces: Array, finished: bool, off := 0.0) -> ArrayMesh:
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	var points := PackedVector3Array()
-	var normals := PackedVector3Array()
-	var tints := PackedColorArray()
-	var finishes := PackedVector2Array()
 	var out_by := Vector3.ZERO
 	if off > 0.0:
 		for face in faces:
 			for normal: Vector3 in face[1]:
 				out_by += normal
 		out_by = out_by.normalized() * off
+	var points := _no_points()
+	_gather(points, faces, finished, out_by)
+	return _joined(points, finished)
+
+
+## [points, normals, colors, finishes], to be filled by _gather and made a mesh by _joined.
+static func _no_points() -> Array:
+	return [PackedVector3Array(), PackedVector3Array(), PackedColorArray(), PackedVector2Array()]
+
+
+static func _gather(into: Array, faces: Array, finished: bool, out_by := Vector3.ZERO) -> void:
+	var points: PackedVector3Array = into[0]
+	var normals: PackedVector3Array = into[1]
+	var tints: PackedColorArray = into[2]
+	var finishes: PackedVector2Array = into[3]
 	for face in faces:
 		var tint: Color = Content.color(face[2][0])
 		var finish := CarPaint.uv(face[2][1], face[2][0]) if finished else Vector2.ZERO
@@ -294,11 +321,16 @@ static func _mesh(faces: Array, finished: bool, off := 0.0) -> ArrayMesh:
 				if finished:
 					tints.append(tint)
 					finishes.append(finish)
-	arrays[Mesh.ARRAY_VERTEX] = points
-	arrays[Mesh.ARRAY_NORMAL] = normals
+
+
+static func _joined(points: Array, finished: bool) -> ArrayMesh:
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points[0]
+	arrays[Mesh.ARRAY_NORMAL] = points[1]
 	if finished:
-		arrays[Mesh.ARRAY_COLOR] = tints
-		arrays[Mesh.ARRAY_TEX_UV] = finishes
+		arrays[Mesh.ARRAY_COLOR] = points[2]
+		arrays[Mesh.ARRAY_TEX_UV] = points[3]
 	var tool := SurfaceTool.new()
 	tool.create_from_arrays(arrays)
 	tool.index()

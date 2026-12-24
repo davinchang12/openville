@@ -16,6 +16,7 @@ const Tile := preload("res://core/terrain_tile.gd")
 const Plants := preload("res://core/plants.gd")
 const Quality := preload("res://core/quality.gd")
 const GroundShade := preload("res://core/ground_shade.gd")
+const Screen := preload("res://core/screen.gd")
 
 const TILE := 256.0
 const FAR_CELLS := 16
@@ -35,8 +36,10 @@ const NEAR_SKIRT := 2.0
 const PLANTS_NEAR := 120.0
 const PLANTS_FAR := 430.0
 
-## Where there are no threads: how long a frame may work on a tile.
+## Where there are no threads: how long a frame may work on a tile, and when pictures come
+## late as it is.
 const SLICE_USEC := 4000
+const SLICE_LEAST := 1000
 ## The faces you stand on are handed over this many points at a time (eight rows of cells).
 const FACES_AT_ONCE := 8 * NEAR_CELLS * 6
 
@@ -60,6 +63,8 @@ var _left: Array[Callable] = []  # what is left to do of putting a tile in the w
 var _player_tile := Vector2i(999999, 999999)
 var _tile: Tile  # the one being worked out
 var _task_id := -1
+var _slice := SLICE_USEC
+var _last_frame := 0
 
 
 func setup(p_gen: RefCounted) -> void:
@@ -109,7 +114,16 @@ func _process(_delta: float) -> void:
 	var subject := _subject()
 	if subject:
 		_update_wanted(subject.global_position)
-		_work(Time.get_ticks_usec() + SLICE_USEC)
+		_work(Time.get_ticks_usec() + _next_slice())
+
+
+## Half as long after a picture that came late, and then a little longer with each that did not.
+func _next_slice() -> int:
+	var now := Time.get_ticks_usec()
+	var late := now - _last_frame > Screen.between * 1.2e6
+	_last_frame = now
+	_slice = maxi(SLICE_LEAST, _slice / 2) if late else mini(SLICE_USEC, _slice + 100)
+	return _slice
 
 
 func _physics_process(_delta: float) -> void:
