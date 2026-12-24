@@ -1,6 +1,6 @@
 {
 	"id": "base.van",
-	"name": {"en": "Tavro Hauler", "id": "Tavro Hauler"},
+	"name": {"en": "Tavro Lugger", "id": "Tavro Lugger"},
 	"price": 6200,
 	"max_speed": 22,
 	"acceleration": 4,

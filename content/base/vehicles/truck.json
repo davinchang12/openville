@@ -1,6 +1,6 @@
 {
 	"id": "base.truck",
-	"name": {"en": "Kolvik Mule", "id": "Kolvik Mule"},
+	"name": {"en": "Kolvik Stevedore", "id": "Kolvik Stevedore"},
 	"max_speed": 19,
 	"acceleration": 2.9,
 	"braking": 8.5,
