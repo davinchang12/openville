@@ -7,12 +7,13 @@ render_mode depth_draw_never, cull_back;
 #include "res://core/mirrored.gdshaderinc"
 
 void fragment() {
+	NORMAL = sound(NORMAL, VIEW);
 	vec3 way = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz;
-	float edge = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 5.0);
+	float edge = glance(NORMAL, VIEW);
 	float sky = 0.1 + 0.8 * edge;
 	ALPHA = 0.42 + 0.55 * edge;
 	ALBEDO = to_screen(vec3(0.004, 0.007, 0.01));
 	EMISSION = to_screen(mirrored(way, 0.0) * sky);
-	ROUGHNESS = 0.08;
+	ROUGHNESS = 0.1;
 	SPECULAR = 0.6;
 }

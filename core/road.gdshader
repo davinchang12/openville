@@ -113,7 +113,7 @@ void fragment() {
 	// (Paint on a road wears through where the tyres go.)
 	color = mix(color, color * 0.62, (1.0 - wear) * smoothstep(0.02, 0.24, fine + wide * 0.4));
 
-	float puddle = smoothstep(0.03, 0.16, -wide + use.x * 0.04) * smoothstep(0.35, 0.9, city_wet);
+	float puddle = smoothstep(0.07, 0.24, -wide + use.x * 0.04) * smoothstep(0.35, 0.9, city_wet);
 	ROUGHNESS = mix(mix(0.92, 0.42, city_wet), 0.04, puddle);
 	SPECULAR = mix(mix(0.35, 0.6, city_wet), 1.0, puddle);
 	color *= 1.0 - city_wet * 0.35 - puddle * 0.2;
@@ -129,7 +129,7 @@ void fragment() {
 	if (city_wet > 0.05) {
 		vec3 toward = normalize(world - CAMERA_POSITION_WORLD);
 		float edge = pow(1.0 - clamp(-toward.y, 0.0, 1.0), 5.0);
-		shine = mirrored(reflect(toward, vec3(0.0, 1.0, 0.0)), 0.3) * (0.03 + 0.8 * edge) * mix(city_wet * 0.3, 1.0, puddle);
+		shine = mirrored(reflect(toward, vec3(0.0, 1.0, 0.0)), 0.3) * (0.03 + 0.8 * edge) * mix(city_wet * 0.35, mix(0.9, 0.5, clamp(blur * 6.0, 0.0, 1.0)), puddle);
 	}
 #endif
 	if (city_night > 0.02) {

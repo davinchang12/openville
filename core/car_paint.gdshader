@@ -30,9 +30,10 @@ void fragment() {
 	bool coat = finish.r > 0.75;
 	bool glass = finish.r > 0.37 && !coat;
 	bool lamp = finish.r > 0.12 && finish.r < 0.37;
-	vec3 color = COLOR.rgb;
+	vec3 color = max(COLOR.rgb, vec3(0.0));  // (at the rim of a face it is guessed from beyond it)
+	NORMAL = sound(NORMAL, VIEW);
 	vec3 way = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz;
-	float edge = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 5.0);
+	float edge = glance(NORMAL, VIEW);
 	vec3 shine = glow * (0.3 + city_night * 4.0);
 	if (glass) {
 		// Dark, as a cabin is from outside, and the sky on it.
@@ -66,7 +67,7 @@ void fragment() {
 	}
 	ALBEDO = to_screen(color);
 	METALLIC = finish.b;
-	ROUGHNESS = mix(finish.g, finish.g * 0.6, city_wet);
+	ROUGHNESS = max(mix(finish.g, finish.g * 0.6, city_wet), 0.09);
 	SPECULAR = 0.5;
 	EMISSION = to_screen(shine);
 }

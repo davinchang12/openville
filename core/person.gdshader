@@ -139,7 +139,7 @@ void fragment() {
 				vec2 luck = fract(sin(vec2(dot(cell, vec2(12.99, 78.23)), dot(cell, vec2(39.35, 11.13)))) * 4375.85);
 				vec2 off = at - cell - 0.5 - (luck - 0.5) * 0.35;
 				float turn = atan(off.y, off.x) + luck.x * 6.28;
-				float petal = length(off) - (0.25 + 0.07 * cos(turn * (luck.y > 0.5 ? 5.0 : 2.0)));
+				float petal = length(off) - (0.27 + (luck.y > 0.5 ? 0.035 : 0.07) * cos(turn * (luck.y > 0.5 ? 5.0 : 2.0)));
 				vec3 print = luck.y > 0.5 ? vec3(0.94, 0.88, 0.78) : mix(color * 0.45, vec3(0.05, 0.3, 0.2), 0.5);
 				color = mix(color, print, inside(petal / 11.0, pixel) * 0.9);
 				float neck = front.x - max(0.0, (p.y - 1.395) * 0.5);
