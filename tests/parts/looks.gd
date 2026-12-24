@@ -83,8 +83,8 @@ func _sea(world: Node) -> void:
 	while world.water.over_ground(shore.x, shore.z) < 3.0:
 		shore.x += 5.0
 	var nets := [sea._swells, sea._flat].map(func(net: ArrayMesh) -> int: return net.surface_get_array_index_len(0) / 3)
-	_t.check(sea._is_open(shore) and sea._is_open(shore + Vector3(-60, 0, 0)) and not sea._is_open(Vector3(0, 0, 60)) and nets[1] < 200,
-			"by the shore the sea is a net that swells, in the middle of the city a flat sheet (%d and %d triangles)" % nets)
+	_t.check(sea._is_open(shore) and sea._is_open(shore + Vector3(-60, 0, 0)) and not sea._is_open(Vector3(-1200, 0, 400)) and nets[1] < 200,
+			"by the shore the sea is a net that swells, up in the mountains a flat sheet (%d and %d triangles)" % nets)
 
 
 ## At night the ground under a lamp is lit, warm, and dark away from all of them.
