@@ -120,12 +120,12 @@ func want() -> float:
 
 
 func _step(delta: float) -> void:
-	along = course.along(global_position, along, 25.0)
 	_mind(delta)
 	if _unseen():
 		_glide(delta)
 		return
 	super(delta)
+	along = course.along(global_position, along, 25.0)
 	if lights:
 		lights.beam = true
 		lights.braking = going and _held_to < absf(speed)

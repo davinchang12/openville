@@ -212,7 +212,8 @@ func _process(delta: float) -> void:
 		_waited = 0.0
 		return
 	var car: Node3D = world.player.vehicle
-	var still: bool = absf(car.speed) < STOPPED if car else world.player.velocity.length() < STOPPED
+	# (Come to a stop, that is: not on the way past it through the air, or down in the water.)
+	var still: bool = absf(car.speed) < STOPPED and (car.water or car.on_ground) and not car.sunk if car else world.player.velocity.length() < STOPPED and world.player.is_on_floor()
 	_waited = _waited + LOOK_EVERY if still else 0.0
 	if _waited >= WAITS and _asked != near and not world.systems["missions"].card.asking() and world.wanted.stars == 0:
 		_ask(near)

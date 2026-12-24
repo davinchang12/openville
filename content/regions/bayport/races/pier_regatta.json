@@ -9,7 +9,7 @@
 	"only": true,
 	"lends": "base.boat",
 	"laps": 2,
-	"start": {"pier": "end"},
+	"start": {"pier": "end", "offset": [1.2, 0, -12]},
 	"legs": [
 		{"by": "boat", "way": "water", "through": [{"pier": "end", "offset": [-20, 0, 45]}, {"pier": "end", "offset": [-230, 0, 75]}, {"pier": "end", "offset": [-250, 0, 195]}, {"pier": "end", "offset": [0, 0, 235]}, {"pier": "end", "offset": [240, 0, 190]}, {"pier": "end", "offset": [220, 0, 70]}]}
 	],
