@@ -4054,6 +4054,12 @@ func _run() -> void:
 		if Vector2(far_offer["dropoff"].x, far_offer["dropoff"].z).distance_to(s["center"]) < s["radius"]:
 			far_town = s["name"]
 	check(far_offer["distance"] >= 600.0 and far_town != "" and far_town in String(far_offer["to"]), "the out-of-town job goes to %s (%s, %d m, %s)" % [far_town, far_offer["to"], int(far_offer["distance"]), GameState.format_money(far_offer["reward"])])
+	# (Offers are drawn at random: not one to the very place that is not to take its parcel.)
+	var not_there: Vector3 = _first_item("base.delivery_point").global_position
+	for draw in 50:
+		if _flat_distance(jobs.offers[0]["dropoff"], not_there) > 15.0:
+			break
+		jobs.refresh_offers()
 	var offer: Dictionary = jobs.offers[0]
 	jobs.accept(0)
 	check(not jobs.active.is_empty() and jobs.parcel_node() != null and jobs.dropoff_node() != null, "accepting a job puts a parcel and a drop-off in the city")
