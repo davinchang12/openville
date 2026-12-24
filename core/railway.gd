@@ -43,6 +43,8 @@ const CREEPS := 1.6
 const CATCHES_UP := 0.15
 ## The clock has been set, not run, if it moved by more than this between two steps (s).
 const JUMP := 1.0
+## With none of them there to be seen, the clock is looked at this often (s).
+const EVERY := 0.1
 ## The doors open this long after it stops and are shut this long before it goes (s).
 const DOORS_AFTER := 0.6
 const DOORS_BEFORE := 1.6
@@ -77,6 +79,7 @@ var _looks_in := PackedFloat32Array()  # s until each looks ahead again
 var _load := PackedInt32Array()  # how many are aboard each
 var _look := 0.0
 var _last := 0.0
+var _since := 0.0
 var _whistled := 0.0
 var _said := -1
 var _dice := RandomNumberGenerator.new()
@@ -189,6 +192,11 @@ func time_text(wait: float) -> String:
 ## Once a picture, as the clock itself: a train is where that says, however many steps of
 ## the game went by.
 func _process(delta: float) -> void:
+	_since += delta
+	if bodies.is_empty() and _since < EVERY:
+		return
+	delta = _since
+	_since = 0.0
 	var time := now()
 	var jumped := absf(time - _last) > JUMP
 	_last = time

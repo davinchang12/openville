@@ -99,6 +99,10 @@ func doors(open: bool, delta: float, at_once := false) -> void:
 		door.open(is_open())
 
 
+func doors_move() -> bool:
+	return _open > 0.0 and _open < 1.0
+
+
 func is_open() -> bool:
 	return _open > 0.8
 
