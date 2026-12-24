@@ -16,7 +16,7 @@ func run(t: Node) -> void:
 func _the_table(t: Node) -> void:
 	var lighter := true
 	for i in range(1, Quality.STEPS.size()):
-		for what in ["pixels", "msaa", "shadows", "detail", "people", "cars"]:
+		for what in ["pixels", "msaa", "shadows", "detail", "blocks", "people", "cars"]:
 			lighter = lighter and Quality.STEPS[i - 1][what] <= Quality.STEPS[i][what]
 		lighter = lighter and Quality.STEPS[i - 1]["coarse"] >= Quality.STEPS[i]["coarse"]
 	t.check(lighter, "every step down draws no more of anything than the one above it")

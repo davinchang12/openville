@@ -3,7 +3,7 @@ extends Node3D
 ## from the start (core/city_lots.gd); what you see of it comes and goes around you, a few
 ## milliseconds of work a frame:
 ## - the ground and the streets, all of them, always: next to nothing to draw or to stand on;
-## - each block in full within DETAIL metres (core/city_block.gd), nearest first, freed
+## - each block in full up to `built_to` metres off (core/city_block.gd), nearest first, freed
 ##   behind you, and what can be bumped into on it within SOLID metres;
 ## - every block beyond as a silhouette with lit windows (core/city_far.gd), made once.
 ##
@@ -25,8 +25,7 @@ signal block_freed(block: Vector2i)
 ## What can be bumped into on a block is there (solids_of): before the block is to be seen.
 signal block_solid(block: Vector2i)
 
-## To the near side of a block (m), for the full step of core/quality.gd ("detail").
-const DETAIL := 185.0
+## To the near side of a block (m).
 const SOLID := 130.0
 ## Solid at once, however long it takes: you may be standing on it next frame.
 const AT_ONCE := 45.0
@@ -50,10 +49,11 @@ var lots: CityLots
 var plan: CityPlan
 ## How high the land outside the city is: func(x, z) -> float.
 var ground_at := Callable()
-## How much of DETAIL this device has room for (core/quality.gd sets it).
-var detail := 1.0:
+## Up to here a block is built (m, to its near side): what this device has room for
+## (core/quality.gd sets it).
+var built_to := 185.0:
 	set(value):
-		detail = value
+		built_to = value
 		_look_in = 0.0
 ## The longest any one step of the work has taken (µs), for the tests.
 var longest_step := 0
@@ -220,7 +220,7 @@ func _look(eye: Vector3, feet: Vector3) -> void:
 	_wanted.clear()
 	_going.clear()
 	_nearest_missing = INF
-	var far := DETAIL * detail
+	var far := built_to
 	var offs := {}
 	for number in _middles.size():
 		var off := _off(number, eye)

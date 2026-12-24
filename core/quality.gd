@@ -15,20 +15,22 @@ extends Node
 ##     splits: DirectionalLight3D.SHADOW_* (whatever throws a shadow is drawn again for each
 ##     split it reaches: never more than two)
 ## detail: how far things are drawn (every visibility range), and changed for simpler ones
+## blocks: how far off (m) a block of the city is there with all that is on it; beyond that a
+##     plain stand-in with its windows painted on (core/city_far.gd)
 ## coarse: how far off a coarser version of the ground may be before it is not used (pixels)
 ## people, cars: how many of the region's are out in the streets
 ## glow: light spills over bright edges; contact: soft shadow in corners (Forward+ only)
 const STEPS: Array[Dictionary] = [
 	{"name": "least", "pixels": 0.3, "msaa": Viewport.MSAA_DISABLED, "shadows": 0.0, "shadow_size": 1024, "splits": DirectionalLight3D.SHADOW_ORTHOGONAL,
-		"detail": 0.45, "coarse": 4.0, "people": 0.4, "cars": 0.4, "glow": false, "contact": false},
+		"detail": 0.45, "blocks": 60.0, "coarse": 4.0, "people": 0.4, "cars": 0.4, "glow": false, "contact": false},
 	{"name": "phone", "pixels": 0.55, "msaa": Viewport.MSAA_DISABLED, "shadows": 0.0, "shadow_size": 1024, "splits": DirectionalLight3D.SHADOW_ORTHOGONAL,
-		"detail": 0.6, "coarse": 3.0, "people": 0.6, "cars": 0.6, "glow": false, "contact": false},
+		"detail": 0.6, "blocks": 85.0, "coarse": 3.0, "people": 0.6, "cars": 0.6, "glow": false, "contact": false},
 	{"name": "browser", "pixels": 0.95, "msaa": Viewport.MSAA_2X, "shadows": 0.0, "shadow_size": 1024, "splits": DirectionalLight3D.SHADOW_ORTHOGONAL,
-		"detail": 0.8, "coarse": 2.0, "people": 0.85, "cars": 0.85, "glow": true, "contact": false},
+		"detail": 0.8, "blocks": 115.0, "coarse": 2.0, "people": 0.85, "cars": 0.85, "glow": true, "contact": false},
 	{"name": "laptop", "pixels": 2.1, "msaa": Viewport.MSAA_2X, "shadows": 60.0, "shadow_size": 2048, "splits": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS,
-		"detail": 1.0, "coarse": 1.0, "people": 1.0, "cars": 1.0, "glow": true, "contact": false},
+		"detail": 1.0, "blocks": 160.0, "coarse": 1.0, "people": 1.0, "cars": 1.0, "glow": true, "contact": false},
 	{"name": "full", "pixels": 4.1, "msaa": Viewport.MSAA_4X, "shadows": 100.0, "shadow_size": 4096, "splits": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS,
-		"detail": 1.0, "coarse": 1.0, "people": 1.0, "cars": 1.0, "glow": true, "contact": true},
+		"detail": 1.0, "blocks": 185.0, "coarse": 1.0, "people": 1.0, "cars": 1.0, "glow": true, "contact": true},
 ]
 ## What the two tiers by name mean: what a browser starts with, and everything.
 const TIERS := {"low": 2, "high": 4}
@@ -250,7 +252,7 @@ func apply() -> void:
 	for thing in get_tree().get_nodes_in_group(RANGED):
 		_set_range(thing)
 	if _comes_and_goes():
-		_world.city.detail = now["detail"]
+		_world.city.built_to = now["blocks"]
 	for traffic: Node in [_world.traffic, _world.highway]:
 		if traffic and not (_comes_and_goes() and traffic == _world.traffic):
 			_ask_for_cars(traffic)

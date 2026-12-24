@@ -966,8 +966,9 @@ func _street_life() -> void:
 	for place: String in ["shelter", "stall", "bench", "wall"]:
 		var one := _at_a(scenarios, place)
 		if one:
+			var at := one.global_position  # (they may have gone home by then)
 			await _wait(30)
-			await _where_they_are("life_" + place, one.global_position, 5.5)
+			await _where_they_are("life_" + place, at, 5.5)
 	# A car on fire, those who film it, and who comes to put it out.
 	var car: Node3D = get_tree().get_nodes_in_group("vehicle").filter(func(v: Node) -> bool: return v.vehicle_id == "base.hatchback")[0]
 	await _go(car.global_position + Vector3(20, 0, 0))
