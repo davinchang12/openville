@@ -155,7 +155,7 @@ const DEPLOY_EVERY := 20.0
 ## otherwise let two more out every DEPLOY_EVERY seconds for as long as it stood).
 const OFFICERS_OVER := 4
 ## How well the one beside the driver shoots (0 to 1).
-const OFFICERS_AIM := 0.25
+const OFFICERS_AIM := 0.2
 ## Officers fire out of a car at as many stars as they do on their feet (core/person.gd).
 const FIRES_FROM_STARS := 3
 ## A car that is heading somewhere asks which lane comes next when it is this near the

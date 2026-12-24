@@ -40,6 +40,8 @@ const HEARD := 200.0
 const ON_A_VEHICLE := {&"body": 0.25, &"glass": 0.08, &"tyre": 0.1, &"tank": 1.0}
 ## Behind a window you are out of sight, not out of reach: the share that comes through.
 const THROUGH_GLASS := 0.6
+## Of you, at the wheel with nowhere to duck, a smaller one.
+const AT_YOU := 0.4
 ## One gun is one noise to the street for this long (s): a burst is not ten crimes.
 const SAME_NOISE := 3.0
 ## A shot that carries less far than this (the weapon's "loudness", m) is no noise to the
@@ -238,7 +240,7 @@ func _lands(hit: Dictionary, def: Dictionary, by: Node3D) -> void:
 			hit["behind"] = behind["part"]
 			who.break_glass()
 			if yours and behind["seat"] == 0:
-				world.player.struck_by_shot(behind["part"], Weapon.damage(def, hit["far"], behind["part"]) * THROUGH_GLASS, by, hit["at"])
+				world.player.struck_by_shot(behind["part"], Weapon.damage(def, hit["far"], behind["part"]) * AT_YOU, by, hit["at"])
 				return
 			if not who.get("became"):  # (its driver may have run for it from the noise of the glass)
 				hit["fell"] = _hurt_occupant(who, behind["seat"], behind["part"], Weapon.damage(def, hit["far"], behind["part"]) * THROUGH_GLASS, by)

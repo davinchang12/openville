@@ -358,7 +358,10 @@ func _boxed_in() -> void:
 	var touched := 0
 	var held := {}
 	var boxed := 0
+	var hurt := 0.0
 	for step in 60 * 14:
+		hurt += GameState.MAX_HEALTH - GameState.health
+		GameState.health = GameState.MAX_HEALTH
 		along += 12.0 / 60.0
 		_go(lanes.point_at(lane, along + 8.0), 12.0)
 		wanted.spotted()
@@ -373,6 +376,7 @@ func _boxed_in() -> void:
 		held.merge(round)
 		boxed = maxi(boxed, round.size())
 	t.check(boxed >= 3 and touched == 0, "four patrol cars come up round you: %d places at once (%s), and none of them drives into you (%d steps touching)" % [boxed, held.keys(), touched])
+	t.check(player.vehicle == car and hurt < 150.0, "and what they fire at you out of the window you live through for a while (%.0f health in 14 s)" % hurt)
 	# Then you are gone.
 	car.global_position += Vector3(0, 0, 400)
 	wanted.seen = false

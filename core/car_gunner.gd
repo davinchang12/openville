@@ -24,6 +24,11 @@ const BURST := [2, 3]
 ## The speed of the car they sit in counts for this much of the speed of whoever they aim
 ## at: it shakes.
 const SHAKES := 0.3
+## However near, a shot goes this far wide of the middle (m).
+const WIDE := 0.5
+## With several cars round you one of them fires at a time: the next burst at you from a seat
+## comes this long after the last (s), whoever's it is.
+const TAKE_TURNS := 2.2
 ## They look back at what they do and not at you once it has been out of sight this long (s).
 const LOSES := 2.5
 
@@ -36,6 +41,8 @@ var skill := 0.3
 var health := 100.0
 var dice := RandomNumberGenerator.new()
 var hands: WeaponInHand
+## Until which physics frame nobody else begins a burst at you.
+static var _your_turn := 0
 ## The weapon is out of the window now.
 var out := false
 var foe: Node3D:
@@ -174,8 +181,14 @@ func _hold(body: Node3D, window: Dictionary, delta: float) -> void:
 func _shoot(window: Dictionary) -> void:
 	if _seen_for < lerpf(Gunman.NOTICE[0], Gunman.NOTICE[1], skill) or _pause > 0.0 or not _sees or not weapon.ready():
 		return
+	var at_you := foe.is_in_group("player")
+	var now := Engine.get_physics_frames()
 	if _burst <= 0:
+		if at_you and now < _your_turn:
+			return
 		_burst = dice.randi_range(BURST[0], BURST[1])
+		if at_you:
+			_your_turn = now + int(TAKE_TURNS * 60.0)
 	var from: Vector3 = window["from"]
 	var to := HitVolumes.chest(foe)
 	var mates := _with_them()
@@ -191,6 +204,7 @@ func _shoot(window: Dictionary) -> void:
 		car.break_glass()
 	var fast := absf(float(car.speed)) * SHAKES + (Gunman.pace_of(foe) - _going()).length() * 0.5
 	var off := Gunman.aim_error(skill, from.distance_to(to), fast, clampf(health / 100.0, 0.0, 1.0), 1.0 - _unsettled)
+	off = maxf(off, atan(WIDE / maxf(from.distance_to(to), 1.0)))
 	_world.get_node("Shots").fire(who, weapon.def, from, Weapon.within_cone((to - from).normalized(), off, dice), weapon.spread(0.6), dice, mates)
 	if hands and is_instance_valid(hands.body):
 		hands.kick()
