@@ -35,6 +35,25 @@ static func margins(window: Window) -> Vector4:
 	return out / maxf(window.get_final_transform().get_scale().x, 0.01)
 
 
+## Pictures a second at most: 60, and half of that on what is held in the hand and runs on
+## its battery. (In a browser the page knows which it is.)
+static func fastest() -> int:
+	if OS.has_feature("web"):
+		return int(JavaScriptBridge.eval("window.openville ? openville.fastest : 60", true))
+	return 30 if OS.has_feature("mobile") else 60
+
+
+## No more pictures a second than this from here on. In a browser the page sees to it
+## (web/shell.html), never the engine: there it waits for the next picture by keeping the
+## page busy until it is due, and sound, touches and the browser itself wait with it.
+static func pace(most: int) -> void:
+	if OS.has_feature("web"):
+		Engine.max_fps = 0
+		JavaScriptBridge.eval("window.openville && (openville.rate = %d)" % most, true)
+	else:
+		Engine.max_fps = most
+
+
 ## Tells the page that the game can be seen, so that it takes its curtain away.
 static func first_picture() -> void:
 	if not OS.has_feature("web"):
