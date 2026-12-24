@@ -61,7 +61,7 @@
     "color": "red",
     "material": "carpaint",
     "corner": 0.24,
-    "points": 16,
+    "points": 14,
     "arches": [
      [
       -2.55,
@@ -76,13 +76,6 @@
       0.98,
       0.58,
       1.15
-     ],
-     [
-      -3.55,
-      1.15,
-      1.1,
-      0.5,
-      1.45
      ],
      [
       -3.42,
@@ -534,7 +527,7 @@
      1.0,
      1.0
     ],
-    "spokes": 8,
+    "spokes": 6,
     "color": "silver",
     "offset": [
      -1.0,
@@ -550,7 +543,7 @@
      1.0,
      1.0
     ],
-    "spokes": 8,
+    "spokes": 6,
     "color": "silver",
     "offset": [
      -1.0,

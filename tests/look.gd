@@ -324,7 +324,7 @@ func _street_life() -> void:
 	var theirs := func(stage: String) -> bool: return emergency.trips.any(func(trip: RefCounted) -> bool: return trip.kind == "ambulance" and trip.stage == stage)
 	await _till(theirs.bind("working"), 120.0)
 	await _wait(100)
-	await _shot("life_ambulance", at + Vector3(-4.5, 2.1, 5.0), at + Vector3(0.0, 0.6, 0.0), 60)
+	await _shot("life_ambulance", at + Vector3(-3.6, 1.9, -4.2), at + Vector3(0.0, 0.6, 0.4), 60)
 	await _till(theirs.bind("loading"), 30.0)
 	await _wait(110)
 	var carried := hurt.global_position if is_instance_valid(hurt) else at
@@ -403,13 +403,15 @@ func _busiest() -> Vector3:
 
 func _have_them(scenarios: Node, id: String, place: String) -> void:
 	for one: Node3D in _main.npc_root.get_children():
-		if one.role != &"pedestrian" or one.posted():
+		if one.role != &"pedestrian" or one.has_meta(&"asked"):
 			continue
 		for spot: Dictionary in scenarios.spots(one):
 			if spot["place"] == place and scenarios._whose(spot["key"]) == null:
 				one._back_to_walking()
 				one.visible = true
 				if scenarios.begin(Content.kinds("scenarios")[id], spot, one, true):
+					for other: Node3D in one.company + [one]:
+						other.set_meta(&"asked", true)  # (somebody else for the next)
 					return
 
 

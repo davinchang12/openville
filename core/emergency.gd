@@ -365,18 +365,20 @@ func _put_out(trip: Trip) -> void:
 func _water(who: Node3D, at: Vector3) -> void:
 	var jet := CPUParticles3D.new()
 	jet.name = "Water"
-	jet.amount = 70 if Materials.high_quality else 36
+	jet.amount = 90 if Materials.high_quality else 50
 	jet.lifetime = 0.55
-	jet.direction = Vector3(0.0, 0.30, -1.0)
+	jet.direction = Vector3(0.0, 0.12, -1.0)
 	jet.spread = 5.0
 	jet.initial_velocity_min = 8.0
 	jet.initial_velocity_max = 9.5
 	jet.gravity = Vector3(0.0, -9.8, 0.0)
-	var drop := QuadMesh.new()
-	drop.size = Vector2(0.13, 0.13)
+	var drop := SphereMesh.new()
+	drop.radius = 0.045
+	drop.height = 0.14
+	drop.radial_segments = 6
+	drop.rings = 2
 	var look := StandardMaterial3D.new()
 	look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	look.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	look.albedo_color = Color(0.86, 0.94, 1.0, 0.5)
 	drop.material = look

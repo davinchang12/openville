@@ -477,6 +477,8 @@ func _out_of_town_spot(place: String) -> Dictionary:
 		var over := Vector3(-out.z, 0.0, out.x) * side
 		var plank := rng.randi_range(2, 6)
 		var at := start.lerp(end, plank / 7.0) + over * (PierBuilder.WIDTH * 0.5 - 0.3)
+		if world.world_gen.height(at.x + over.x * 2.0, at.z + over.z * 2.0) > world.world_gen.sea_level - 0.3:
+			return {}  # (the sand is still under it here)
 		return {"key": "pier/%d/%d" % [plank, side], "at": at, "yaw": atan2(-over.x, -over.z)}
 	if _shore.size() < 2:
 		return {}

@@ -113,6 +113,7 @@ func _noon() -> void:
 	_main = await _t.world(true)
 	_player = _main.player
 	var scenarios: Node = _main.systems["scenarios"]
+	await _until(func() -> bool: return not scenarios._starting, 3.0)  # (its first look is the first frame's)
 	var people: Array = _main.npc_root.get_children().filter(func(p: Node) -> bool: return p.role == &"pedestrian")
 	var busy: Array = people.filter(func(p: Node) -> bool: return p.state == "busy" and p.job.has("scenario"))
 	var kinds := {}
