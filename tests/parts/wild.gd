@@ -342,7 +342,9 @@ func _by_car() -> void:
 	for n in 600:
 		await _t.get_tree().physics_frame
 		nearest = minf(nearest, car.global_position.distance_to(deer.global_position))
-		stood = stood or (car.speed < 0.3 and nearest < 12.0)
+		stood = car.speed < 0.3 and nearest < 12.0
+		if stood:
+			break
 	_t.check(deer._on_road and stood and nearest > 2.0, "a driver stops for a deer in the road (on it: %s, stood: %s, %.1f m from it, now at %.1f m/s)" % [deer._on_road, stood, nearest, car.speed])
 	car.free()
 	_main.traffic.process_mode = Node.PROCESS_MODE_INHERIT

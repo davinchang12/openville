@@ -569,10 +569,12 @@ class Last extends Node:
 		began = Time.get_ticks_usec()
 
 	func _physics_process(_delta: float) -> void:
-		steps += Time.get_ticks_usec() - began
+		if began > 0:
+			steps += Time.get_ticks_usec() - began
 
 	func _process(_delta: float) -> void:
-		turns.append(steps + Time.get_ticks_usec() - began)
+		if began > 0:  # (it may have come in the middle of a frame)
+			turns.append(steps + Time.get_ticks_usec() - began)
 		steps = 0
 
 

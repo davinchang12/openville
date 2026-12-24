@@ -13,6 +13,7 @@ const AROUND := 320.0
 
 var world: Node
 var shops: Array[Dictionary] = []
+var _by_name := {}  # name -> [where they are]: a big city has more than a thousand
 ## Out-of-town destinations: {name, place, pos} (see SettlementBuilder).
 var destinations: Array[Dictionary] = []
 var offers: Array[Dictionary] = []
@@ -47,10 +48,22 @@ class Bring extends Objective.Step:
 func setup(p_world: Node, p_shops: Array[Dictionary], p_destinations: Array[Dictionary] = []) -> void:
 	world = p_world
 	shops = p_shops
+	_by_name.clear()
 	destinations = p_destinations
 	_rng.randomize()
 	_objective.ended.connect(func(_why: String) -> void: cancel())
 	refresh_offers()
+
+
+## Where the shops of that name are, in the order they are in `shops`.
+func shops_called(what: String) -> Array[Vector3]:
+	if _by_name.is_empty():
+		for shop in shops:
+			var of_it: Array = _by_name.get_or_add(shop["name"], [])
+			of_it.append(shop["pos"])
+	var out: Array[Vector3] = []
+	out.assign(_by_name.get(what, []))
+	return out
 
 
 ## Offers for where you are, if those there are were made a long way from here.

@@ -3956,6 +3956,7 @@ func _run() -> void:
 	var on_right := 0
 	var elsewhere := []
 	var standing := []
+	traffic_cars = traffic_cars.filter(func(c: Variant) -> bool: return is_instance_valid(c))  # (one may have left through the gate)
 	for car in traffic_cars:
 		if car.global_position.distance_to(starts[car]) > 3.0:
 			moved += 1
