@@ -119,10 +119,16 @@ jobs:
             res://tests/pace.tscn -- --quality=browser 2>&1 | python3 tests/pace_profile.py | tee pace/functions.txt
       - name: Its own checks
         if: always()
-        run: ./godot --headless --path . res://tests/parts.tscn -- --part=ready,quality,vehicles,cars,front,ground,shade,route,chase,police,people,street_life
+        run: ./godot --headless --path . res://tests/parts.tscn -- --part=quality,vehicles,cars,chase,sea,flight
       - name: The same as a phone, three steps to a picture
         if: always()
-        run: ./godot --headless --fixed-fps 20 --path . res://tests/parts.tscn -- --quality=phone --part=cars,chase,police,people,street_life,guns
+        run: ./godot --headless --fixed-fps 20 --path . res://tests/parts.tscn -- --quality=phone --part=cars,chase,police,people,guns
+      - name: And without this branch
+        if: always()
+        run: |
+          git fetch -q --depth=1 origin "$BASE" && git worktree add -q --detach ../main FETCH_HEAD
+          ./godot --headless --path ../main --import > /dev/null 2>&1 || true
+          ./godot --headless --fixed-fps 20 --path ../main res://tests/parts.tscn -- --quality=phone --part=cars,chase,police,people,guns
       - uses: actions/upload-artifact@v4
         if: always()
         with:

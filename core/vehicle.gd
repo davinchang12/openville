@@ -294,6 +294,16 @@ func _update_engine_sound(max_speed: float) -> void:
 		_engine.volume_db = -8.0 + load_factor * 6.0
 
 
+## A boat with nobody in it, further from you than anyone sees it bob (m).
+const MOORED := 150.0
+
+func _moored_far_off() -> bool:
+	if driver or crewed or speed != 0.0 or wrecked or sunk or left_behind:
+		return false
+	var player := get_tree().get_first_node_in_group("player") as Node3D
+	return player != null and player.global_position.distance_squared_to(global_position) > MOORED * MOORED
+
+
 ## Boats: hold the water line with a gentle bob, and run aground before reaching land.
 func _sail(delta: float, forward: Vector3) -> void:
 	var world := get_tree().get_first_node_in_group("world_root")
@@ -640,6 +650,8 @@ func _physics_process(delta: float) -> void:
 		# (Parked, which most are: nothing below would change.)
 		_crash_cool -= delta
 		last_impact = 0.0
+		return
+	if water and _bob_time > 3.0 and _moored_far_off():
 		return
 	if handling and (speed != _speed_seen or rotation.y != _yaw_seen):
 		handling.reset(rotation.y != _yaw_seen)

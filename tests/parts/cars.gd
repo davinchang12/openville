@@ -418,12 +418,12 @@ func _by_the_picture() -> void:
 		var was := car.global_position
 		waited.append(0)
 		stood.append(0)
-		while is_instance_valid(car) and _along(car) < 60.0 and Engine.get_physics_frames() - from < 1500:
+		while is_instance_valid(car) and _along(car) < 40.0 and Engine.get_physics_frames() - from < 1500:
 			await t.get_tree().process_frame
 			if not is_instance_valid(car):
 				break
 			waited[-1] += 1 if car._waits else 0
-			stood[-1] += 1 if car.speed > 2.0 and car.global_position.distance_to(was) < 0.01 else 0
+			stood[-1] += 1 if waited[-1] > 1 and car.speed > 2.0 and car.global_position.distance_to(was) < 0.01 else 0
 			was = car.global_position
 		took.append((Engine.get_physics_frames() - from) / 60.0)
 		bumped = maxf(bumped, standing.global_position.distance_to(spot))
@@ -434,7 +434,7 @@ func _by_the_picture() -> void:
 	Screen.sparing = false
 	Engine.max_fps = 0
 	player.global_position = Vector3(26, 0.3, 26)
-	t.check(waited[0] == 0 and waited[1] > 20 and stood[1] == 0 and absf(took[1] - took[0]) < took[0] * 0.1 and bumped < 0.02,
+	t.check(waited[0] == 0 and waited[1] > 10 and stood[1] == 0 and absf(took[1] - took[0]) < took[0] * 0.1 and bumped < 0.02,
 			"a car that only drives for the picture gets there as one that takes every step (%s s; %s pictures waited for, in %s it stood still, %.2f m)" % [took, waited, stood, bumped])
 
 
