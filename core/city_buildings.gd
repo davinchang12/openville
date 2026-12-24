@@ -440,6 +440,11 @@ static func _club(kit: RefCounted, lot: Dictionary, own: RandomNumberGenerator) 
 	for k in 3:
 		var y := size.y - 0.55 - k * 0.32
 		tube.call(Vector3(-size.x * 0.5 + 1.5, y, 0.12), Vector3(size.x * 0.5 - 1.5, y, 0.12), neon if k != 1 else other)
+		if lot.get("corner", 0) != 0:
+			var side := float(lot["corner"]) * (size.x * 0.5 + 0.04)
+			tube.call(Vector3(side, y, 1.5), Vector3(side, y, size.z - 0.5), neon if k != 1 else other)
+	if lot.get("corner", 0) != 0:
+		_mural(kit, float(lot["corner"]) * (size.x * 0.5 + 0.02), size, neon.lerp(Color("ff8a4a"), 0.35), other)
 	var slits := roundi(size.x / 1.5)
 	for k in slits:
 		var x := lerpf(-size.x * 0.5 + 1.8, size.x * 0.5 - 1.8, (k + 0.5) / slits)
@@ -466,6 +471,20 @@ static func _club(kit: RefCounted, lot: Dictionary, own: RandomNumberGenerator) 
 		for z: float in [-0.7, -2.1]:
 			kit.segment(Vector3(side * 2.4, 0, z), Vector3(side * 2.4, 0.95, z), 0.06, Color("c9b27a"), "plastic", FINE)
 		kit.cable(Vector3(side * 2.4, 0.9, -0.7), Vector3(side * 2.4, 0.9, -2.1), 0.2, 0.05)
+
+
+## A sun going down in stripes over two lines of sea, painted on the wall round the corner
+## of a club: it has no windows there, and half a street would look at bare plaster.
+static func _mural(kit: RefCounted, x: float, size: Vector3, sun: Color, sea: Color) -> void:
+	var radius := minf(size.z * 0.3, size.y * 0.32)
+	var middle := Vector3(x, size.y * 0.42, size.z * 0.5)
+	const STRIPES := 7
+	for k in STRIPES:
+		var up := lerpf(-0.35, 0.93, float(k) / (STRIPES - 1)) * radius
+		var tall := radius * lerpf(0.08, 0.2, float(k) / (STRIPES - 1))
+		_box(kit, Vector3(0.05, tall, 2.0 * sqrt(radius * radius - up * up)), middle + Vector3(0, up, 0), sun.lerp(Color("ffd76a"), float(k) / STRIPES))
+	for k in 2:
+		_box(kit, Vector3(0.05, radius * 0.1, radius * (2.9 - k * 0.7)), middle - Vector3(0, radius * (0.55 + 0.2 * k), 0), sea)
 
 
 ## A roof on a box: four slopes up to a ridge, with eaves. ridge: straight ends instead,

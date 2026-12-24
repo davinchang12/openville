@@ -548,8 +548,8 @@ func _square(b: Dictionary, _place: Dictionary, _landmark: Dictionary) -> void:
 	var at := _middle_of(b)
 	b["pieces"].append({"what": "bed", "at": at})
 	var q: PackedVector2Array = b["inner"]
-	if minf(q[1].distance_to(q[2]), q[3].distance_to(q[0])) > 34.0:
-		var in_a_row := mini(8, floori((minf(q[0].distance_to(q[1]), q[2].distance_to(q[3])) - 14.0) / 5.5))
+	if minf(q[1].distance_to(q[2]), q[3].distance_to(q[0])) > 28.0:
+		var in_a_row := mini(8, floori((minf(q[0].distance_to(q[1]), q[2].distance_to(q[3])) - 8.0) / 5.5))
 		for n in in_a_row:
 			for side: float in [-1.0, 1.0]:
 				# (They sell towards the middle, and the middle of each row is the way in.)
