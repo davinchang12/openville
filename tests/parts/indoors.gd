@@ -8,6 +8,7 @@ const Room := preload("res://core/room.gd")
 const Clothes := preload("res://core/clothes.gd")
 const Description := preload("res://core/description.gd")
 const CityPlan := preload("res://core/city_plan.gd")
+const ShaderWarmth := preload("res://core/shader_warmth.gd")
 
 const KINDS := ["clothes_cheap", "clothes_smart", "barber", "tattoo", "bar", "club", "cinema", "arcade", "diner", "coffee", "gym", "supermarket", "pharmacy",
 	"records", "books", "hotel_lobby", "police_lobby", "hospital", "office_lobby", "flat"]
@@ -37,6 +38,7 @@ func run(t: Node) -> void:
 	_places()
 	await _ways_in()
 	await _shut()
+	await _while_you_look()
 	await _new_clothes()
 	await _hair_and_ink()
 	await _a_drink()
@@ -208,6 +210,42 @@ func _shut() -> void:
 	_main.day_night.set_time(12.0)
 	await _t.frames(3)
 	_t.check(_player.fits(door) and room.server() != null, "and open again the next day")
+
+
+## Who is in there is there for you to see, and for as long as you can. (An empty room is still
+## built, for when you come nearer.)
+func _while_you_look() -> void:
+	var room: Node3D = await _to("coffee")
+	var everyone := _in_there(room)
+	_player.global_position = room.transform * Vector3(34, 0.1, -4.0)
+	_player.camera_rig.snap_to_target()
+	await _until(func() -> bool: return _in_there(room).is_empty())
+	_t.check(everyone.size() > 3 and is_instance_valid(room) and _in_there(room).is_empty(), "out of sight of a coffee house its %d people are not there (%d)" % [everyone.size(), _in_there(room).size()])
+	_player.global_position = room.transform * Vector3(0, 0.1, -9.0)
+	_player.camera_rig.snap_to_target()
+	var most := 0
+	var before := 0
+	for k in 600:
+		await _t.get_tree().process_frame
+		most = maxi(most, _in_there(room).size() - before)
+		before = _in_there(room).size()
+		if before == everyone.size():
+			break
+	_t.check(_in_there(room) == everyone and room.server() != null and most == 1, "seen from over the street they are the same ones again, come one by one (%d, at most %d at once)" % [before, most])
+	_t.check(ShaderWarmth._later(_main).any(func(one: Material) -> bool: return one is ShaderMaterial and one.shader == room.material.shader), "what a room is drawn with is made under the title")
+
+
+## Everyone in a room: where they are and what they have on.
+func _in_there(room: Node3D) -> Array:
+	return (room.staff + room.guests).filter(func(one: Variant) -> bool: return is_instance_valid(one) and not one.is_queued_for_deletion()).map(func(one: Node3D) -> Array:
+		return [one.position.snapped(Vector3.ONE * 0.01), one._body.shirt])
+
+
+func _until(what: Callable) -> void:
+	for k in 600:
+		if what.call():
+			return
+		await _t.get_tree().process_frame
 
 
 # --- What you look like --------------------------------------------------------------------------------
