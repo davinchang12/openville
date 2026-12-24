@@ -199,6 +199,7 @@ func _ready() -> void:
 		terrain.build_near_now(player.global_position)
 		camera_rig.far_distance = 3000.0
 	if _plan().streamed:
+		quality.fit_city(city)
 		city.begin(player.global_position)
 
 	traffic = TrafficScript.new()
