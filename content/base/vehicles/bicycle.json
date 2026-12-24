@@ -1,0 +1,49 @@
+{
+	"id": "base.bicycle",
+	"name": {"en": "Lissom Bicycle", "id": "Sepeda Lissom"},
+	"price": 220,
+	"max_speed": 11,
+	"acceleration": 2.8,
+	"braking": 7,
+	"steering": 2.4,
+	"mass": 14,
+	"two_wheels": {"lean": 36, "pedal": 0.9},
+	"handling": {"weight_front": 0.45, "grip_front": 1.0, "grip_rear": 1.15, "drive_rear": 1, "peak_slip": 8, "slide_grip": 0.7, "handbrake_grip": 0.3, "turn_in": 26},
+	"seats": 1,
+	"seat": [0, 0.1, 0.16],
+	"rider_visible": true,
+	"horn_sound": "sounds/bell.wav",
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors",
+	"toughness": 0.5,
+	"paints": ["awning_red", "teal_dark", "white", "navy", "mustard"],
+	"model": {
+		"box": [[-0.3, 0.006, -0.94], [0.3, 1.08, 0.78]],
+		"parts": [
+			{"type": "wheel", "size": [0.045, 0.66, 0.66], "spokes": 12, "open": true, "color": "silver", "offset": [0, 0.33, -0.6]},
+			{"type": "wheel", "size": [0.045, 0.66, 0.66], "spokes": 12, "open": true, "color": "silver", "offset": [0, 0.33, 0.44]},
+			{"type": "cylinder", "size": [0.034, 0.5187, 0.034], "rot": [19.1336, 0.0, 0], "color": "awning_red", "material": "carpaint", "offset": [0.0, 0.535, 0.065]},
+			{"type": "cylinder", "size": [0.034, 0.5515, 0.034], "rot": [85.8404, 180.0, 0], "color": "awning_red", "material": "carpaint", "offset": [0.0, 0.8, -0.125]},
+			{"type": "cylinder", "size": [0.04, 0.542, 0.04], "rot": [52.4959, 180.0, 0], "color": "awning_red", "material": "carpaint", "offset": [0.0, 0.455, -0.235]},
+			{"type": "cylinder", "size": [0.042, 0.2474, 0.042], "rot": [14.0362, 0.0, 0], "color": "awning_red", "material": "carpaint", "offset": [0.0, 0.74, -0.42]},
+			{"type": "cylinder", "size": [0.02, 0.4644, 0.02], "rot": [94.9408, -173.7966, 0], "color": "awning_red", "material": "carpaint", "offset": [0.025, 0.31, 0.21], "mirror": true},
+			{"type": "cylinder", "size": [0.018, 0.5223, 0.018], "rot": [34.5896, -174.1933, 0], "color": "awning_red", "material": "carpaint", "offset": [0.035, 0.545, 0.2925], "mirror": true},
+			{"type": "cylinder", "size": [0.022, 0.3445, 0.022], "rot": [25.8708, -3.8141, 0], "color": "chrome", "material": "metal", "offset": [0.04, 0.485, -0.525], "mirror": true},
+			{"type": "cylinder", "size": [0.028, 0.1237, 0.028], "rot": [14.0362, 0.0, 0], "color": "chrome", "material": "metal", "offset": [0.0, 0.84, 0.165]},
+			{"type": "cylinder", "size": [0.028, 0.1825, 0.028], "rot": [9.4623, 0.0, 0], "color": "chrome", "material": "metal", "offset": [0.0, 0.93, -0.375]},
+			{"type": "cylinder", "size": [0.024, 0.54, 0.024], "rot": [90.0, 90.0, 0], "color": "chrome", "material": "metal", "offset": [0.0, 1.04, -0.36]},
+			{"type": "cylinder", "size": [0.034, 0.1304, 0.034], "rot": [94.3987, 67.3801, 0], "color": "dark", "material": "rubber", "offset": [0.23, 1.035, -0.335], "mirror": true},
+			{"type": "loft", "color": "dark", "material": "cloth", "corner": 0.6, "points": 10,
+				"sections": [
+					[0.06, 0.02, 0.018, 0.9, 0.93], [0.14, 0.045, 0.035, 0.895, 0.945], [0.26, 0.1, 0.08, 0.9, 0.955], [0.34, 0.075, 0.06, 0.92, 0.95]
+				]},
+			{"type": "cylinder", "size": [0.17, 0.012, 0.17], "rot": [0, 0, 90], "color": "silver", "material": "metal", "offset": [0.055, 0.29, -0.02]},
+			{"type": "cylinder", "size": [0.018, 0.1661, 0.018], "rot": [164.3839, 153.4349, 0], "color": "silver", "material": "metal", "offset": [0.09, 0.21, -0.04]},
+			{"type": "cylinder", "size": [0.018, 0.1661, 0.018], "rot": [15.6161, -26.5651, 0], "color": "silver", "material": "metal", "offset": [-0.09, 0.37, 0.0]},
+			{"type": "box", "size": [0.09, 0.02, 0.07], "color": "dark", "material": "plastic", "offset": [0.15, 0.13, -0.06]},
+			{"type": "box", "size": [0.09, 0.02, 0.07], "color": "dark", "material": "plastic", "offset": [-0.15, 0.45, 0.02]},
+			{"type": "sphere", "size": [0.09, 0.09, 0.07], "color": "headlight", "material": "light", "offset": [0, 0.93, -0.46]},
+			{"type": "sphere", "size": [0.05, 0.05, 0.03], "color": "ketchup", "material": "light", "offset": [0, 0.7, 0.25]}
+		]
+	}
+}

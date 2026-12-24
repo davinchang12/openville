@@ -19,9 +19,11 @@ var hijab := false
 var cap := ""
 ## Dressed for the beach: shorts and short sleeves (set before the body is built).
 var beach := false
+## In uniform with a helmet (core/armour.gd) instead of the cap, and long sleeves.
+var helmet := false
 
-## What they are doing with their body. Some hold still ("sit", "ride", "down", "prone",
-## "thrown"), "swim" has a call of its own, and the rest go on in `animate`: "stand", "crouch",
+## What they are doing with their body. Some hold still ("sit", "drive" (as in a
+## car, the legs out ahead), "ride", "down", "prone", "thrown"), "swim" has a call of its own, and the rest go on in `animate`: "stand", "crouch",
 ## the ones in STILL, and those of Motion.UPPER, in which only the arms have something to
 ## do and the legs stand, walk or run under them (`has_pose` knows them all).
 var pose := "stand"
@@ -72,7 +74,7 @@ var headless := false:
 
 ## The height of the hips in a pose that is not standing (m), and how far the body is
 ## tipped over (degrees: 90 on the back, -90 on the face).
-const LOW := {"sit": 0.47, "ride": 0.86, "down": 0.14, "prone": 0.14, "sunbathe": 0.14}
+const LOW := {"sit": 0.47, "drive": 0.47, "ride": 0.86, "down": 0.14, "prone": 0.14, "sunbathe": 0.14}
 const TIPPED := {"down": 90.0, "prone": -90.0, "sunbathe": 90.0}
 ## Seconds from one pose to the next, and up off the ground.
 const CHANGE := 0.22
@@ -183,6 +185,7 @@ func _ready() -> void:
 	var bottom := Content.color(pants)
 	if uniform:
 		style = 3
+		sleeves = "long" if helmet else "short"
 	else:
 		style = [0, 0, 1, 2, 4, 1, 2, 0][_own(6, 8)]
 		sleeves = "long" if style == 2 or (style == 1 and _own(7, 2) == 0) else "short"
@@ -199,7 +202,7 @@ func _ready() -> void:
 			legs = "shorts"
 		elif cut > 7 and pants == "denim":
 			legs = "shorts"
-	var head := "cap" if uniform else "hijab"
+	var head := "crop" if helmet else "cap" if uniform else "hijab"
 	if not uniform and not hijab:
 		head = (["bob", "long", "tail", "bun", "long"] if woman else ["short", "crop", "swept", "curls", "short"])[_own(9, 5)]
 

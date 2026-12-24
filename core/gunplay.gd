@@ -165,6 +165,13 @@ func strip() -> void:
 	GameState.armour = 0.0
 
 
+## An arrest (core/systems.gd): what the police say about it, if there was anything.
+func busted(_car: Node3D) -> String:
+	var armed := not carried.is_empty()
+	strip()
+	return Content.t("busted_weapons") if armed else ""
+
+
 ## The next of what you carry into your hand, and after the last nothing.
 func next() -> void:
 	draw(held + 1 if held + 1 < carried.size() else -1)

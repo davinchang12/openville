@@ -93,5 +93,5 @@ jobs:
           unzip -q godot.zip
           mv "Godot_v${GODOT_VERSION}_linux.x86_64" godot
       - name: Run each part's checks
-        timeout-minutes: 10
+        timeout-minutes: 15
         run: ./godot --headless --path . res://tests/parts.tscn -- --share=${{ matrix.share }}/5

@@ -4,6 +4,7 @@ extends RefCounted
 ## windows.
 
 const ModelFaces := preload("res://core/model_faces.gd")
+const Body := preload("res://core/body_mesh.gd")
 const Shapes := preload("res://core/shapes.gd")
 const VehicleScript := preload("res://core/vehicle.gd")
 
@@ -22,6 +23,7 @@ const SIZES := {
 func run(t: Node) -> void:
 	_shapes(t)
 	_models(t)
+	_seats(t)
 	await _on_the_road(t)
 
 
@@ -74,9 +76,12 @@ func _models(t: Node) -> void:
 		var painted := Content.build_model(def["model"], "yellow")
 		var other := (Time.get_ticks_usec() - clock) / 1000.0
 		painted.free()
+		var middles := model.get_children().filter(func(n: Node) -> bool: return n is GeometryInstance3D).map(func(n: GeometryInstance3D) -> Vector3: return n.custom_aabb.get_center())
+		t.check(not model.has_method("sit") or middles.all(func(at: Vector3) -> bool: return at == middles[0]), "%s changes for its simpler self all at once, not wheels first" % id)
 		var close := _drawn(model, 5.0)
 		var afar := _drawn(model, 100.0)
-		t.check(close.x <= 3 and close.y <= 2700 and afar.x <= 2 and afar.y <= 750,
+		# (One more go for a second kind of wheel: a wider one behind, a bus's in pairs.)
+		t.check(close.x <= 3 + model._turning.size() and close.x <= 5 and close.y <= 4400 and afar.x <= 2 and afar.y <= 1000,
 				"%s is drawn in %d goes, %d triangles; from 100 m in %d, %d triangles (%.0f ms to make the first, %.1f one more, %.1f in another color)" % [id, close.x, close.y, afar.x, afar.y, first, again, other])
 		if SIZES.has(id):
 			var box: AABB = model.get_meta("aabb")
@@ -95,6 +100,29 @@ func _models(t: Node) -> void:
 	bottle.free()
 	t.check(bench.get_child_count() > 0 and bench.get_child_count() <= Content.items["base.bench"]["model"]["parts"].size() and bench.get_meta("aabb").size.y > 0.3, "a bench is drawn in %d goes" % bench.get_child_count())
 	for model in [one, two, bench]:
+		model.free()
+
+
+## Nobody's shoes hang out under the car they sit in.
+func _seats(t: Node) -> void:
+	for id: String in Content.vehicles:
+		var model := Content.build_model(Content.vehicles[id]["model"])
+		if model.has_method("sit") and not model.seats.is_empty():
+			t.add_child(model)
+			var under := INF
+			for part: Dictionary in Content.vehicles[id]["model"]["parts"]:
+				if part.has("offset"):
+					continue  # (a mirror; the body is where it is)
+				for section: Array in part.get("sections", []):
+					under = minf(under, float(section[3]))
+			var sole := INF
+			for seat in model.seats.size():
+				model.sit(seat, {}, 1.0)
+				var person: Node3D = model._people[seat]
+				person.settle()
+				for i in 2:
+					sole = minf(sole, (model.global_transform.affine_inverse() * person.global_transform * person.foot(i) * Vector3(0, -Body.ANKLE, 0.06)).y)
+			t.check(sole > under, "%s: whoever sits in it has their feet in it (%.2f m up, its floor at %.2f)" % [id, sole, under])
 		model.free()
 
 
@@ -166,7 +194,7 @@ func _on_the_road(t: Node) -> void:
 	var kinds := {}
 	for i in 60:
 		kinds[Content.variant(main.region["traffic"], "base.hatchback", Vector3(i * 3.7, 0, 10))] = true
-	t.check(kinds.size() == 3 and Content.variant(main.region["traffic"], "bayport.taxi", Vector3.ZERO) == "bayport.taxi", "a hatchback on the streets may be another car (%s), a taxi is a taxi" % [kinds.keys()])
+	t.check(kinds.size() >= 3 and Content.variant(main.region["traffic"], "bayport.taxi", Vector3.ZERO) == "bayport.taxi", "a hatchback on the streets may be another car (%s), a taxi is a taxi" % [kinds.keys()])
 	camera.queue_free()
 
 

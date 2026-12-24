@@ -52,6 +52,8 @@ A region can describe a generated world around its city (`"world"` in `region.js
 
 Towns and villages (`"world.settlements"`) sit on flat, dry ground and are linked to the city by roads: a spanning tree plus one loop, each road an A* path that avoids steep ground and water and pays for sharp turns, then smoothed and graded to at most 10 %. The ground is shaped to fit them (`RoadNetwork.shape()`), so terrain, collision, trees and the map follow without extra work. Where a road crosses water for 24 m or more it becomes a bridge and the water stays underneath. A few cars drive the roads near the player (`"world.traffic"`), and a pier off the city's sea side has a boat moored at it.
 
+A region can ask for level yards beside those roads (`"world.yards"`: `{id: {"size": [along the road, away from it], "from": [nearest, furthest from the city]}}`, in metres): each is the first place that far out where the land is dry and nearly level. What stands on one is another line: `"world.zones"` (a base, a customs yard: places you may not be), `"world.helipads"` and `"world.paint_shops"`, each naming its `"yard"`.
+
 Terrain streams in 256 m tiles: a coarse version of every tile (one vertex every 16 m) is built at start for the horizon; the 3x3 tiles around the player are rebuilt in detail (one vertex every 4 m) with collision and trees, computed on a worker thread.
 
 ## Architecture
@@ -86,6 +88,17 @@ core/
   vehicle.gd       arcade driving from JSON stats; its door (`door`, `door_tried`, `entry_seconds`, `got_in`, as every vehicle has)
   vehicle_security.gd  locked or not and the alarm, by where it is parked; the window broken to get in
   vehicle_handling.gd  which way a vehicle on wheels really moves: speed along the nose and slip sideways, grip per axle (front: how sharp it turns; rear: whether the tail follows), the handbrake, the wet road
+  vehicle_gears.gd     which gear, how fast the engine turns, and so its note
+  vehicle_contact.gd   two vehicles meeting: found by their hulls, parted and shoved by their weights, whichever kind they are
+  vehicle_body.gd      the bodywork: dents pushed into its mesh where it was hit, and the panels that come off
+  vehicle_wear.gd      what is broken besides: tyres, tank, glass, lamps; what a blow of so many m/s does, and what a shot at a point hits
+  vehicle_fittings.gd  what a workshop put into it, and the numbers it drives by for that
+  loose_panel.gd   a bumper or door lying in the road until it is swept away
+  fuel_trail.gd    what a holed tank leaves behind, and the fire that runs along it
+  driver_mind.gd   what a driver makes of the road: the gap ahead, going round, giving way to sirens, patience, fright and temper
+  car_trade.gd     the workshop and the car dealer, where the region has landmarks for them; car_counter.gd is who stands there
+  taxi_ride.gd     being the passenger: wave a taxi down, sit in the back, pay at the end, or skip the way
+  siren.gd         a siren's sound and lamps
   skid_marks.gd    rubber a sliding tyre leaves on the road: one MultiMesh for the world
   lanes.gd         where wheels go: junctions joined by one-way lanes, built from the streets and the roads between towns, which meet at the city's gates; and the shortest way along them to anywhere
   traffic.gd       city traffic: spawning cars, which lane a car takes at a junction, traffic lights, red-light tickets; at a gate, cars change places with the roads' one for one (one out when the streets are full, then one in)
@@ -141,6 +154,17 @@ core/
   weapon_rack.gd, gun_store.gd, weapon_pickup.gd  the locker and the trunk, the shop, one lying on the ground
   wanted.gd        the stars: who noticed a crime, what the police know, where they look, when they give up
   crimes.gd        what is a crime, as a table: its heat, from how far it is reported and heard
+  response.gd      what each star sends besides officers on foot, as a table, from out of sight and back again; and the patrols out of town
+  pursuit.gd       a patrol car with you in front of it: its place round you, and what it keeps clear of
+  roadblock.gd     cars across the road ahead of you, with a gap (spike_strip.gd: what lies before the rest)
+  helicopter.gd    a vehicle that one rotor holds up: lift, tilt, drag; flown by you, or by spotter.gd, the police's eyes in the air
+  patrol_boat.gd   the police at sea
+  light_bar.gd     the lights on a police vehicle; armour.gd: what a tactical team wears
+  zones.gd         places you may not be: a yard with a fence.gd, a gate_boom.gd and a guard (yard.gd: what stands on a levelled yard is built from)
+  helipads.gd      where the helicopters you may fly stand
+  paint_shop.gd    another colour and other plates, if nobody sees you go in
+  impound.gd       the car you were arrested in, until you pay for it
+  around.gd        for whoever is sent somewhere: in the city or out of it, how high the ground is, would anyone see it appear
   description.gd   someone as seen from outside (shirt, on foot or in which vehicle, which way): what an officer sees, and what the police know
   person.gd        everyone on foot who is not you: one script, a role each (pedestrian, officer, clerk) that is data: how they start out and what they may do after what; a clerk has a place of their own, behind a till; a driver is data on their car until they get out
   camera_rig.gd    the camera: styles (behind, aim, first person, cinematic) and the views one key goes through

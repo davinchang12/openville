@@ -1,0 +1,87 @@
+{
+	"id": "base.motorbike",
+	"name": {"en": "Kinzo Strada", "id": "Kinzo Strada"},
+	"price": 6800,
+	"max_speed": 34,
+	"acceleration": 12,
+	"braking": 15,
+	"steering": 2.0,
+	"mass": 200,
+	"gears": [0.24, 0.38, 0.53, 0.68, 0.84, 1.0],
+	"two_wheels": {"lean": 48, "wheelie": 1.0},
+	"handling": {"weight_front": 0.46, "grip_front": 1.5, "grip_rear": 1.75, "drive_rear": 1, "peak_slip": 8, "slide_grip": 0.7, "handbrake_grip": 0.3, "turn_in": 22},
+	"seats": 1,
+	"seat": [0, 0.0, 0.3],
+	"rider_visible": true,
+	"horn_sound": "sounds/horn_scooter.wav",
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors",
+	"engine_sound": "sounds/engine_scooter.wav",
+	"engine_pitch": 0.62,
+	"fuel_capacity": 16,
+	"fuel_per_km": 1.1,
+	"toughness": 0.6,
+	"paints": ["red", "awning_blue", "dark", "white", "mustard"],
+	"model": {
+		"box": [[-0.4, 0.006, -1.06], [0.4, 1.32, 1.04]],
+		"parts": [
+			{"type": "wheel", "size": [0.13, 0.64, 0.64], "spokes": 5, "open": true, "color": "dark", "offset": [0, 0.32, -0.74]},
+			{"type": "wheel", "size": [0.18, 0.65, 0.65], "spokes": 5, "open": true, "color": "dark", "offset": [0, 0.325, 0.7]},
+			{"type": "loft", "color": "red", "material": "carpaint", "corner": 0.62, "points": 16,
+				"sections": [
+					[-0.36, 0.06, 0.05, 0.84, 0.9], [-0.28, 0.14, 0.11, 0.78, 0.99], [-0.12, 0.165, 0.14, 0.76, 1.04], [0.06, 0.14, 0.12, 0.76, 1.0],
+					[0.2, 0.1, 0.085, 0.77, 0.87]
+				],
+				"marks": [
+					{"from": "side", "shape": [[-0.2, 0.86], [0.02, 0.93]], "color": "white", "material": "plastic"}
+				]},
+			{"type": "loft", "color": "dark", "material": "cloth", "corner": 0.6, "points": 12,
+				"sections": [
+					[0.12, 0.08, 0.07, 0.8, 0.86], [0.26, 0.13, 0.115, 0.79, 0.865], [0.5, 0.13, 0.115, 0.8, 0.88], [0.66, 0.1, 0.09, 0.84, 0.95],
+					[0.86, 0.075, 0.07, 0.88, 0.98], [0.96, 0.05, 0.045, 0.92, 0.98]
+				]},
+			{"type": "loft", "color": "red", "material": "carpaint", "corner": 0.6, "points": 12,
+				"sections": [
+					[0.24, 0.1, 0.09, 0.7, 0.8], [0.5, 0.12, 0.11, 0.72, 0.82], [0.78, 0.09, 0.08, 0.78, 0.89], [0.98, 0.05, 0.045, 0.86, 0.93],
+					[1.02, 0.03, 0.03, 0.88, 0.92]
+				],
+				"marks": [
+					{"from": "back", "shape": [[-0.05, 0.86], [0.05, 0.92]], "color": "ketchup", "material": "light", "role": "tail_lamp", "depth": [0.85, 9]}
+				]},
+			{"type": "loft", "color": "red", "material": "carpaint", "corner": 0.6, "points": 14,
+				"sections": [
+					[-0.76, 0.07, 0.06, 0.86, 0.98], [-0.72, 0.12, 0.1, 0.8, 1.04], [-0.6, 0.15, 0.12, 0.78, 1.1], [-0.46, 0.11, 0.09, 0.86, 1.12]
+				],
+				"marks": [
+					{"from": "front", "shape": [[-0.095, 0.84], [0.095, 0.84], [0.08, 0.97], [-0.08, 0.97]], "color": "headlight", "material": "light", "role": "head_lamp", "depth": [-9, -0.55]},
+					{"from": "front", "shape": [[-0.1, 1.0], [0.1, 1.0], [0.07, 1.12], [-0.07, 1.12]], "color": "glass", "material": "plastic"}
+				]},
+			{"type": "loft", "color": "dark", "material": "plastic", "corner": 0.5, "points": 14,
+				"sections": [
+					[-0.3, 0.1, 0.09, 0.34, 0.62], [-0.2, 0.16, 0.14, 0.3, 0.7], [0.0, 0.18, 0.16, 0.28, 0.72], [0.2, 0.16, 0.13, 0.3, 0.64],
+					[0.3, 0.09, 0.08, 0.36, 0.56]
+				],
+				"marks": [
+					{"from": "side", "shape": [[-0.16, 0.44], [0.12, 0.6]], "color": "chrome", "material": "metal"},
+					{"from": "side", "shape": [[-0.2, 0.36], [0.18, 0.372]], "color": "silver", "material": "metal"},
+					{"from": "side", "shape": [[-0.2, 0.64], [0.18, 0.652]], "color": "silver", "material": "metal"}
+				]},
+			{"type": "loft", "color": "red", "material": "carpaint", "corner": 0.6, "points": 10,
+				"sections": [
+					[-1.04, 0.03, 0.03, 0.5, 0.54], [-0.98, 0.075, 0.06, 0.58, 0.665], [-0.78, 0.085, 0.07, 0.64, 0.71], [-0.56, 0.08, 0.065, 0.6, 0.68],
+					[-0.46, 0.05, 0.05, 0.54, 0.58]
+				]},
+			{"type": "cylinder", "size": [0.05, 0.7503, 0.05], "rot": [21.0923, 0.0, 0], "color": "chrome", "material": "metal", "offset": [0.085, 0.67, -0.605], "mirror": true},
+			{"type": "cylinder", "size": [0.09, 0.464, 0.09], "rot": [127.1169, 0.0, 0], "color": "dark", "material": "plastic", "offset": [0.0, 0.76, -0.285]},
+			{"type": "cylinder", "size": [0.06, 0.5944, 0.06], "rot": [77.3666, 180.0, 0], "color": "dark", "material": "plastic", "offset": [0.09, 0.395, 0.41], "mirror": true},
+			{"type": "cylinder", "size": [0.05, 0.4833, 0.05], "rot": [114.444, 0.0, 0], "color": "red", "material": "metal", "offset": [0.0, 0.62, 0.4]},
+			{"type": "cylinder", "size": [0.03, 0.68, 0.03], "rot": [90.0, 90.0, 0], "color": "dark", "material": "plastic", "offset": [0.0, 1.09, -0.36]},
+			{"type": "cylinder", "size": [0.05, 0.1845, 0.05], "rot": [96.2246, 78.9965, 0], "color": "dark", "material": "rubber", "offset": [0.29, 1.09, -0.3475], "mirror": true},
+			{"type": "cylinder", "size": [0.014, 0.1631, 0.014], "rot": [23.1164, 141.3402, 0], "color": "dark", "material": "plastic", "offset": [0.28, 1.195, -0.395], "mirror": true},
+			{"type": "sphere", "size": [0.15, 0.08, 0.03], "color": "dark", "material": "plastic", "offset": [0.32, 1.28, -0.42], "mirror": true},
+			{"type": "cylinder", "size": [0.055, 0.5299, 0.055], "rot": [100.8777, 2.2026, 0], "color": "chrome", "material": "metal", "offset": [0.14, 0.29, 0.04]},
+			{"type": "cylinder", "size": [0.095, 0.57, 0.095], "rot": [71.5915, 3.1798, 0], "color": "dark", "material": "metal", "offset": [0.165, 0.33, 0.55]},
+			{"type": "box", "size": [0.2, 0.025, 0.07], "color": "dark", "material": "plastic", "offset": [0.2, 0.36, 0.26], "mirror": true}
+		]
+	}
+}

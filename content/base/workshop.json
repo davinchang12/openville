@@ -1,0 +1,20 @@
+{
+	"_about": "What a workshop can put into a vehicle: a list of steps for each slot, each instead of the one before. The numbers multiply the vehicle's own (top_speed, pull, braking, grip, armour); run_flat tyres do not burst.",
+	"engine": [
+		{"name": {"en": "Engine tune", "id": "Setel mesin"}, "price": 450, "pull": 1.12, "top_speed": 1.03},
+		{"name": {"en": "Big turbo", "id": "Turbo besar"}, "price": 1100, "pull": 1.25, "top_speed": 1.07},
+		{"name": {"en": "Race engine", "id": "Mesin balap"}, "price": 2600, "pull": 1.4, "top_speed": 1.12}
+	],
+	"brakes": [
+		{"name": {"en": "Sport brakes", "id": "Rem sport"}, "price": 300, "braking": 1.15},
+		{"name": {"en": "Race brakes", "id": "Rem balap"}, "price": 850, "braking": 1.3}
+	],
+	"tyres": [
+		{"name": {"en": "Sport tyres", "id": "Ban sport"}, "price": 280, "grip": 1.07},
+		{"name": {"en": "Run-flat tyres", "id": "Ban anti-kempis"}, "price": 900, "grip": 1.07, "run_flat": true}
+	],
+	"armour": [
+		{"name": {"en": "Reinforced doors", "id": "Pintu diperkuat"}, "price": 600, "armour": 1.35},
+		{"name": {"en": "Steel plating", "id": "Pelat baja"}, "price": 1500, "armour": 1.8}
+	]
+}

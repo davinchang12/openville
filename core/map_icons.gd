@@ -71,6 +71,29 @@ static func _draw(pen: Pen, sign_name: StringName) -> void:
 			pen.box(Rect2(-4.6, -5, 6.4, 10), 1.2, white)
 			pen.box(Rect2(-3.3, -3.7, 3.8, 3.1), 0.5, Color("8a63d2"))
 			pen.line([Vector2(1.6, 0.6), Vector2(3.2, 0.9), Vector2(3.3, 3.3), Vector2(4.9, 3.3), Vector2(4.9, -1.8), Vector2(3.4, -3.6)], 1.2, white)
+		&"garage":
+			# A spanner.
+			_tile(pen, Color("5b6b78"))
+			pen.line([Vector2(-3.9, 4.1), Vector2(1.6, -1.6)], 2.8, white)
+			pen.line([Vector2(2.0, -5.6), Vector2(0.9, -2.6), Vector2(2.6, -0.9), Vector2(5.6, -2.0)], 2.2, white)
+		&"dealer":
+			_tile(pen, Color("3f8f6b"))
+			pen.shape([Vector2(-5.9, 0.2), Vector2(-3.7, -0.7), Vector2(-2.0, -3.8), Vector2(2.3, -3.8), Vector2(4.1, -0.7), Vector2(5.9, 0.2), Vector2(5.9, 2.8), Vector2(-5.9, 2.8)], white)
+			for side: float in [-3.1, 3.1]:
+				pen.disc(Vector2(side, 2.9), 1.9, Color("3f8f6b"))
+				pen.disc(Vector2(side, 2.9), 1.2, white)
+		&"paint":
+			# A spray can and what comes out of it.
+			_tile(pen, Color("2f9c95"))
+			pen.box(Rect2(-1.8, -2.2, 5.6, 8.0), 1.2, white)
+			pen.box(Rect2(-0.6, -5.0, 3.2, 2.2), 0.6, white)
+			for spot: Vector2 in [Vector2(-3.6, -4.2), Vector2(-6.0, -5.8), Vector2(-6.2, -3.0)]:
+				pen.disc(spot, 1.1, white)
+		&"helipad":
+			_tile(pen, Color("4a5a66"))
+			pen.line([Vector2(-3.4, -5), Vector2(-3.4, 5)], 2.2, white)
+			pen.line([Vector2(3.4, -5), Vector2(3.4, 5)], 2.2, white)
+			pen.line([Vector2(-3.4, 0), Vector2(3.4, 0)], 2.2, white)
 		&"parcel":
 			_disc(pen, Color("b98652"))
 			_parcel(pen, white, Color("b98652"))

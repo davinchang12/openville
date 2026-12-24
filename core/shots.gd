@@ -200,6 +200,8 @@ func fire(by: Node3D, def: Dictionary, muzzle: Vector3, aim: Vector3, spread: fl
 ## Harm from a weapon to whoever or whatever `who` is. Yours is a crime: the first time
 ## you hurt someone, and again when they go down for it.
 func hurt(who: Node3D, part: StringName, damage: float, by: Node3D, point: Vector3) -> void:
+	if who.get("became"):
+		who = who.became  # (out of the traffic since: its driver ran from the noise, or the pellet before)
 	if who.is_in_group("vehicle") or who.is_in_group("on_wheels"):
 		_hurt_vehicle(who, part, damage, by, point)
 		return

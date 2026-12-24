@@ -27,6 +27,11 @@ extends RefCounted
 ## and on a wet road the pull is what the driven tyres can give, not what the engine has.
 ## Grip is lateral only while the wheels touch the ground.
 ##
+## A car does not turn the moment the wheel does: its weight has to be swung round. `yaw` is
+## how fast it is turning, and goes after what the front tyres ask by `turn_in` (a kart's
+## snaps, a bus's takes its time). A blow on a corner of it adds `spin`, which nobody
+## steers, until the tyres have stopped it.
+##
 ## STABILITY: off the throttle the tail never lets go on its own. Braking or lifting off
 ## moves the load forward, and the bare rule would spin a car on the brakes in every fast
 ## corner; stability control (on every new car) brakes single wheels to keep the rear
@@ -43,6 +48,12 @@ const REAR_BRAKES := 0.3
 const CRAWL := 4.0
 ## The most of an axle's grip that pushing or braking may take (see above).
 const ASSIST := 0.8
+## The nose comes straight again this much faster than it turns in (the wheels centre
+## themselves), and the tyres take this much off a spin (rad/s²).
+const STRAIGHTENS := 1.6
+const SPIN_STOPS := 6.0
+## A burst tyre keeps this share of its grip: the rim on the road.
+const BURST_GRIP := 0.4
 
 ## The data: what the vehicle's JSON says under "handling", with these defaults.
 var grip_front := 1.4
@@ -52,6 +63,9 @@ var slide_grip := 0.7
 var drive_rear := 0.0
 var weight_front := 0.5
 var handbrake_grip := 0.25
+var turn_in := 16.0
+## How much the body leans on its springs: 1 a family car, 0.4 a sports car, 1.6 a van.
+var soft := 1.0
 
 ## The state.
 var slip := 0.0
@@ -61,6 +75,12 @@ var _front_hold := 0.0
 var sliding := false
 ## The handbrake is pulled (by the driver, each step).
 var handbrake := false
+## How fast it turns (rad/s, + to the left): what it is steered to, and what a blow left it.
+var yaw := 0.0
+var spin := 0.0
+## The share of each axle's grip its tyres still have (see `burst`).
+var front_tyres := 1.0
+var rear_tyres := 1.0
 
 
 func setup(def: Dictionary) -> void:
@@ -72,6 +92,14 @@ func setup(def: Dictionary) -> void:
 	drive_rear = float(data.get("drive_rear", drive_rear))
 	weight_front = clampf(float(data.get("weight_front", weight_front)), 0.2, 0.8)
 	handbrake_grip = float(data.get("handbrake_grip", handbrake_grip))
+	turn_in = float(data.get("turn_in", turn_in))
+	soft = float(data.get("soft", soft))
+
+
+## How many tyres of each axle are burst, of how many it has.
+func burst(front: int, front_of: int, rear: int, rear_of: int) -> void:
+	front_tyres = 1.0 - (1.0 - BURST_GRIP) * front / maxf(front_of, 1.0)
+	rear_tyres = 1.0 - (1.0 - BURST_GRIP) * rear / maxf(rear_of, 1.0)
 
 
 ## The slide: the angle between where the nose points and where the car goes (radians).
@@ -104,9 +132,9 @@ func _rear_load(pull: float) -> float:
 func most_pull(engine: float, road: float) -> float:
 	var most := engine
 	if drive_rear > 0.0:
-		most = minf(most, ASSIST * grip_rear * G * road * _rear_load(engine) * (1.0 - weight_front) / drive_rear)
+		most = minf(most, ASSIST * grip_rear * rear_tyres * G * road * _rear_load(engine) * (1.0 - weight_front) / drive_rear)
 	if drive_rear < 1.0:
-		most = minf(most, ASSIST * grip_front * G * road * maxf(_front_load(engine), 0.0) * weight_front / (1.0 - drive_rear))
+		most = minf(most, ASSIST * grip_front * front_tyres * G * road * maxf(_front_load(engine), 0.0) * weight_front / (1.0 - drive_rear))
 	return maxf(most, 0.0)  # (an engine strong enough to lift the front wheels pulls nothing, never backwards)
 
 
@@ -120,9 +148,19 @@ func yaw_rate(asked: float, speed: float, road: float, pull: float) -> float:
 	if sliding or moving < CRAWL:
 		return asked
 	var share := (1.0 - drive_rear) if pull > 0.0 else (1.0 - REAR_BRAKES)
-	_front_hold = _sideways(grip_front * road, _front_load(pull), pull * share / weight_front)
+	_front_hold = _sideways(grip_front * front_tyres * road, _front_load(pull), pull * share / weight_front)
 	var most := _front_hold / moving
 	return clampf(asked, -most, most)
+
+
+## One step of the turning, after what the front asks for (`yaw_rate`). Returns how fast it
+## turns now, a blow's spin included. In the air it goes on turning as it was.
+func swing(asked: float, speed: float, on_ground: bool, delta: float) -> float:
+	if on_ground:
+		var rate := turn_in * (STRAIGHTENS if absf(asked) < absf(yaw) or asked * yaw < 0.0 else 1.0)
+		yaw = asked if absf(speed) < CRAWL else move_toward(yaw, asked, rate * delta)
+		spin = move_toward(spin, 0.0, SPIN_STOPS * delta)
+	return yaw + spin
 
 
 ## One step of the motion sideways. The car turned by `yaw_rate` × delta: its momentum
@@ -138,9 +176,9 @@ func step(speed: float, yaw_rate: float, road: float, pull: float, on_ground: bo
 		slip = aside
 		return along
 	var share := drive_rear if pull > 0.0 else REAR_BRAKES
-	var hold := _sideways(grip_rear * road, _rear_load(pull), pull * share / (1.0 - weight_front))
+	var hold := _sideways(grip_rear * rear_tyres * road, _rear_load(pull), pull * share / (1.0 - weight_front))
 	if handbrake:
-		hold = grip_rear * road * G * handbrake_grip
+		hold = grip_rear * rear_tyres * road * G * handbrake_grip
 	elif sliding:
 		hold *= slide_grip
 	if not handbrake and pull <= 0.0:
@@ -166,7 +204,10 @@ func handbrake_drag(road: float) -> float:
 
 
 ## Forget any slide: the vehicle was put somewhere by hand, or stopped dead.
-func reset() -> void:
+func reset(turned := true) -> void:
 	slip = 0.0
 	sliding = false
 	_front_hold = 0.0
+	if turned:
+		yaw = 0.0
+	spin = 0.0

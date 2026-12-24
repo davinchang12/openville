@@ -36,7 +36,7 @@ Thanks for helping build the city! Most contributions are **content**: plain JSO
 |---|---|
 | `id` | `<base or region>.<snake_case_name>`, unique |
 | `name` | Display name per language. `en` is required, others optional |
-| `model.parts` | Up to 16 parts: `box`, `rounded` (a box with its edges rounded, `radius` in meters), `cylinder`, `cone`, `sphere`, `capsule`, `prism`, and `loft` and `wheel` (see [Draw a car](#draw-a-car)) |
+| `model.parts` | Up to 16 parts (a vehicle 30): `box`, `rounded` (a box with its edges rounded, `radius` in meters), `cylinder`, `cone`, `sphere`, `capsule`, `prism`, and `loft` and `wheel` (see [Draw a car](#draw-a-car)) |
 | part `size` | Meters `[x, y, z]`. Cylinders/spheres/capsules use `x` as diameter, `y` as height |
 | part `offset` | Center of the part. The item's origin is on the ground, so a 1 m tall box sits at `y = 0.5` |
 | part `rot` | Rotation in degrees `[x, y, z]` |
@@ -85,7 +85,7 @@ A car is a skin over cross-sections, with its windows and lamps painted on. Copy
 | `points` | how many points go round it (16; 8 to 12 for something small) |
 | `arches` | wheel arches, `[z, y, radius]`: an opening in the lower edge round that point, dark inside |
 | `open` | `true` leaves out the underside, for a skin whose bottom nobody sees |
-| `marks` | up to 20 flat shapes painted on the skin, each cut into it, so they cost no draw call and never flicker |
+| `marks` | up to 20 flat shapes (40 on a vehicle) painted on the skin, each cut into it, so they cost no draw call and never flicker |
 
 A **mark** has a `color`, a `material`, and:
 
@@ -95,7 +95,7 @@ A **mark** has a `color`, a `material`, and:
 | `shape` | the points round it, with no hollow corners. Two points are the corners of a rectangle (a door's edge is a rectangle 1.5 cm wide) |
 | `mirror` | `true` for a second one with `x` turned round (a pair of headlamps) |
 | `depth` | `[from, to]` along the way you look, to keep a lamp from running back along the body |
-| `role` | what the game does with it. `tail_lamp` brightens when braking, and is the rear signal and the reverse light. `head_lamp` is the front signal. `driver_window` is the window broken to get in: a vehicle that can be locked needs one |
+| `role` | what the game does with it. `front_bumper`, `rear_bumper`, `hood` and `door` are panels: what is painted with one comes off in a crash. `tail_lamp` brightens when braking, and is the rear signal and the reverse light. `head_lamp` is the front signal. `driver_window` is the window broken to get in: a vehicle that can be locked needs one |
 
 **`wheel`** is a tyre and its rim: `size` is `[width, diameter, diameter]`, `color` the rim's, `spokes` how many (0: a plain steel wheel). Give the one on the left and `mirror` it. Each wheel follows the ground under it, rolls, and steers if it is in front of the middle. A vehicle on land needs at least one.
 
@@ -103,7 +103,9 @@ Give the bodywork the material `carpaint`. A model with `carpaint` in it is draw
 
 `model.box` (`[[x, y, z], [x, y, z]]`, lowest corner and highest) is what the vehicle collides with. Without it that is the box round all of its parts, mirrors too. Keep the body at least 25 cm off the ground, where the collision box starts.
 
-Aim at 2,500 triangles or fewer. From afar a simpler mesh is made for you. `tests/parts/vehicles.gd` prints what each vehicle takes, and the pictures `studio_vehicles_front` and `studio_vehicles_back` that CI draws of a branch named `look/...` show them all.
+`model.seats` lists where people sit, their hips as `[x, y, z]`, the driver first, for a car that keeps to the right (the sides are swapped where they keep to the left). Whoever is in it is drawn there: leave `"open": true` on the body's loft so that it has no floor of its own under the cabin, and keep the glass see-through dark. A wheel with `"open": true` is only its spokes (a motorbike's, a bicycle's).
+
+Aim at 3,000 triangles or fewer (4,000 at most). From afar a simpler mesh is made for you. `tests/parts/vehicles.gd` prints what each vehicle takes, and the pictures `studio_vehicles_front` and `studio_vehicles_back` that CI draws of a branch named `look/...` show them all.
 
 ### How it drives
 
@@ -111,7 +113,7 @@ How it holds the road is its `handling` (every field optional, with these defaul
 
 ```json
 "handling": {"weight_front": 0.5, "grip_front": 1.4, "grip_rear": 1.4, "drive_rear": 0,
-             "peak_slip": 8, "slide_grip": 0.7, "handbrake_grip": 0.25}
+             "peak_slip": 8, "slide_grip": 0.7, "handbrake_grip": 0.25, "turn_in": 16, "soft": 1}
 ```
 
 | Field | Means |
@@ -122,10 +124,26 @@ How it holds the road is its `handling` (every field optional, with these defaul
 | `peak_slip` | the slide angle (degrees) where the rear tyres give up and start to slide |
 | `slide_grip` | share of grip a sliding tyre keeps: lower, and a slide lasts longer |
 | `handbrake_grip` | share of the rear's grip left with the handbrake on: lower, and the back steps out further |
+| `turn_in` | how fast it takes up a turn, in rad/s² (2 to 40): a sports car over 20, a bus under 4 |
+| `soft` | how much the body leans on its springs (0 to 3) |
+
+Next to it:
+
+| Field | Means |
+|---|---|
+| `mass` | kilograms (5 to 40,000). When two vehicles touch, the lighter one gives way by it, and is hurt more |
+| `gears` | the share of the top speed each gear runs out at, the last one 1. The engine's note follows. Up to half the top speed the engine gives all of `acceleration`, then less and less |
+| `shift_seconds` | how long a slow gearbox pulls nothing while it changes (a bus's, a truck's). A quick one goes without |
+| `two_wheels` | for a motorbike or bicycle: `lean` (degrees at most), `wheelie` (how eagerly the front comes up with run held, 0 to 2) and `pedal` (energy a second it costs the rider; then it needs no engine) |
+| `price` | what the car dealer asks for one. Without it, it is not for sale |
+
+What the workshop can fit is one table, `content/base/workshop.json`: for each slot a list of parts, the simplest first, with a `name`, a `price` and the numbers they multiply (`top_speed`, `pull`, `braking`, `grip`, `armour`; `run_flat` tyres do not burst). Another part is another line.
 
 Without the block a vehicle gets the defaults. Boats have none. `tools/validate_content.py` checks the ranges.
 
 The wheels also say how much water a vehicle takes: it wades, slower the deeper, until the water is over the top of its tallest wheel; deeper than that the engine floods and it sinks. Give `wade_depth` (m) to set that depth yourself, for a truck with a snorkel or a low sports car. Boats (`"water": true`) float.
+
+A vehicle with `"air": true` flies: it has no wheels and no `handling`, and the game turns its rotors, `"rotor": {"at": [x, y, z], "radius": m}` and a `"tail_rotor"` like it. `"camera"` (m) is how far behind it the camera stays. A police vehicle (`"police": true`) has a `"light_bar": [height, z]`, and `"crew": {"role": "tactical", "count": 4}` says who gets out of it if that is not two officers.
 
 ## Write a mission
 

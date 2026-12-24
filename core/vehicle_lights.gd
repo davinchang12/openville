@@ -23,6 +23,8 @@ var hazards := false
 ## The car the player drives: a headlight beam after dark.
 var beam := false
 
+## The lamps that are broken: ["head_lamp" or "tail_lamp", side] (core/vehicle_wear.gd).
+var out: Array = []
 var _brake_materials: Array[StandardMaterial3D] = []
 var _left: Array[MeshInstance3D] = []
 var _right: Array[MeshInstance3D] = []
@@ -46,15 +48,21 @@ func setup(model: Node3D) -> void:
 			var lamp: Mesh = model.cover(role, side)
 			if lamp and bounds.size.x > 1.0:
 				signals.append(_lit(lamp, SIGNAL_COLOR))
+				signals[-1].set_meta("lamp", [role, side])
 		var reverse: Mesh = model.cover("reverse_lamp", side)
 		if reverse and bounds.size.x > 1.0:
 			_reverse.append(_lit(reverse, Color(1, 1, 0.95)))
+			_reverse[-1].set_meta("lamp", ["tail_lamp", side])
 		if signals.is_empty():
 			for z in [bounds.position.z + 0.12, bounds.end.z - 0.05]:
 				var stalk := BoxMesh.new()
 				stalk.size = Vector3(0.1, 0.07, 0.07)
 				signals.append(_lit(stalk, SIGNAL_COLOR))
 				signals[-1].position = Vector3(side * 0.2, 0.78, z)
+
+
+func _is_out(lamp: MeshInstance3D) -> bool:
+	return not out.is_empty() and out.has(lamp.get_meta("lamp", []))
 
 
 static var _glows := {}
@@ -87,11 +95,11 @@ func _process(delta: float) -> void:
 			_held_dir = 0
 	var on := fmod(_blink * BLINK_HZ, 1.0) < 0.5
 	for lamp in _left:
-		lamp.visible = (_held_dir < 0 or hazards) and on
+		lamp.visible = (_held_dir < 0 or hazards) and on and not _is_out(lamp)
 	for lamp in _right:
-		lamp.visible = (_held_dir > 0 or hazards) and on
+		lamp.visible = (_held_dir > 0 or hazards) and on and not _is_out(lamp)
 	for lamp in _reverse:
-		lamp.visible = reversing
+		lamp.visible = reversing and not _is_out(lamp)
 	var tail: float = Materials.lamp_energy()
 	for m in _brake_materials:
 		m.emission_energy_multiplier = BRAKE_GLOW if braking else tail
@@ -100,7 +108,7 @@ func _process(delta: float) -> void:
 
 ## One spotlight for the player's car after dark (lights are costly: only one car gets it).
 func _update_beam() -> void:
-	var want := beam and Materials.night > 0.35
+	var want := beam and Materials.night > 0.35 and not (out.has(["head_lamp", -1]) and out.has(["head_lamp", 1]))
 	if want and _spot == null:
 		_spot = SpotLight3D.new()
 		_spot.position = Vector3(0, 0.75, -2.0)

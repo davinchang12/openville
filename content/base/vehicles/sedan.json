@@ -1,0 +1,83 @@
+{
+	"id": "base.sedan",
+	"name": {"en": "Orvane Lumen", "id": "Orvane Lumen"},
+	"price": 7400,
+	"max_speed": 27,
+	"acceleration": 5.6,
+	"braking": 12.5,
+	"steering": 1.55,
+	"mass": 1550,
+	"gears": [0.2, 0.36, 0.55, 0.77, 1.0],
+	"handling": {"weight_front": 0.56, "grip_front": 1.4, "grip_rear": 1.5, "drive_rear": 0, "peak_slip": 8, "slide_grip": 0.7, "handbrake_grip": 0.25, "turn_in": 14, "soft": 1.15},
+	"seats": 4,
+	"rider_visible": false,
+	"engine_sound": "sounds/engine_car.wav",
+	"horn_sound": "sounds/horn_car.wav",
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors",
+	"engine_pitch": 0.95,
+	"fuel_capacity": 55,
+	"fuel_per_km": 2.1,
+	"security": {"locked": 0.7, "alarm": 0.6, "break_in_seconds": 1.6},
+	"paints": ["silver", "navy", "white", "dark", "wall_grey", "brick", "teal_dark"],
+	"model": {
+		"box": [[-0.93, 0.008, -2.37], [0.93, 1.436, 2.36]],
+		"seats": [[-0.38, 0.5, 0.12], [0.38, 0.5, 0.12], [-0.38, 0.52, 1.0], [0.38, 0.52, 1.0]],
+		"parts": [
+			{"type": "loft", "color": "silver", "material": "carpaint", "corner": 0.42, "points": 18, "open": true, "arches": [[-1.42, 0.325, 0.39], [1.4, 0.325, 0.39]],
+				"sections": [
+					[-2.36, 0.52, 0.5, 0.34, 0.58], [-2.33, 0.68, 0.66, 0.28, 0.65], [-2.24, 0.8, 0.77, 0.24, 0.72], [-2.05, 0.865, 0.83, 0.21, 0.785],
+					[-1.7, 0.9, 0.86, 0.2, 0.855], [-1.1, 0.915, 0.87, 0.2, 0.925], [-0.2, 0.915, 0.87, 0.2, 0.955], [0.8, 0.915, 0.87, 0.2, 0.975],
+					[1.4, 0.915, 0.865, 0.2, 0.99], [1.85, 0.9, 0.85, 0.21, 1.0], [2.15, 0.86, 0.8, 0.24, 0.99], [2.28, 0.79, 0.74, 0.28, 0.96],
+					[2.35, 0.66, 0.62, 0.34, 0.88]
+				],
+				"marks": [
+					{"from": "side", "shape": [[-0.86, 0.27], [0.2, 1.0]], "color": "silver", "material": "carpaint", "role": "door"},
+					{"from": "top", "shape": [[-0.8, -2.0], [0.8, -1.0]], "color": "silver", "material": "carpaint", "role": "hood", "depth": [0.7, 9]},
+					{"from": "front", "shape": [[-1.4, 0.15], [1.4, 0.56]], "color": "silver", "material": "carpaint", "role": "front_bumper", "depth": [-9, -1.95]},
+					{"from": "back", "shape": [[-1.4, 0.15], [1.4, 0.6]], "color": "silver", "material": "carpaint", "role": "rear_bumper", "depth": [2.02, 9]},
+					{"from": "front", "shape": [[-0.8, 0.24], [0.8, 0.24], [0.66, 0.38], [-0.66, 0.38]], "color": "dark", "material": "plastic"},
+					{"from": "front", "shape": [[-0.46, 0.44], [0.46, 0.44], [0.54, 0.63], [-0.54, 0.63]], "color": "dark", "material": "plastic"},
+					{"from": "front", "shape": [[-0.44, 0.53], [0.44, 0.545]], "color": "chrome", "material": "metal"},
+					{"from": "front", "shape": [[0.56, 0.57], [0.93, 0.6], [0.93, 0.72], [0.62, 0.66]], "color": "headlight", "material": "light", "mirror": true, "role": "head_lamp", "depth": [-9, -1.96]},
+					{"from": "front", "shape": [[-0.19, 0.44], [0.19, 0.53]], "color": "white", "material": "plastic"},
+					{"from": "back", "shape": [[-0.78, 0.25], [0.78, 0.36]], "color": "dark", "material": "plastic"},
+					{"from": "back", "shape": [[0.4, 0.74], [0.93, 0.7], [0.93, 0.88], [0.44, 0.86]], "color": "ketchup", "material": "light", "mirror": true, "role": "tail_lamp", "depth": [1.99, 9]},
+					{"from": "back", "shape": [[-0.4, 0.79], [0.4, 0.805]], "color": "chrome", "material": "metal"},
+					{"from": "back", "shape": [[-0.2, 0.52], [0.2, 0.62]], "color": "white", "material": "plastic"},
+					{"from": "side", "shape": [[-0.94, 0.2], [0.96, 0.27]], "color": "dark", "material": "plastic"},
+					{"from": "side", "shape": [[-0.87, 0.27], [-0.87, 0.93], [-0.857, 0.93], [-0.857, 0.27]], "color": "dark", "material": "plastic"},
+					{"from": "side", "shape": [[0.19, 0.27], [0.19, 0.95], [0.203, 0.95], [0.203, 0.27]], "color": "dark", "material": "plastic"},
+					{"from": "side", "shape": [[1.05, 0.5], [1.0, 0.96], [1.013, 0.96], [1.063, 0.5]], "color": "dark", "material": "plastic"},
+					{"from": "side", "shape": [[0.02, 0.83], [0.17, 0.86]], "color": "dark", "material": "plastic"},
+					{"from": "side", "shape": [[0.82, 0.845], [0.97, 0.875]], "color": "dark", "material": "plastic"},
+					{"from": "top", "shape": [[-0.68, -0.95], [0.68, 1.7]], "color": "dark", "material": "cloth", "depth": [0.7, 9]}
+				]},
+			{"type": "loft", "color": "silver", "material": "carpaint", "corner": 0.36, "points": 18, "open": true,
+				"sections": [
+					[-1.12, 0.72, 0.7, 0.8, 0.92], [-0.78, 0.785, 0.67, 0.82, 1.12], [-0.4, 0.81, 0.615, 0.82, 1.325], [-0.16, 0.815, 0.6, 0.82, 1.4],
+					[0.25, 0.82, 0.595, 0.82, 1.435], [0.75, 0.815, 0.59, 0.82, 1.42], [1.1, 0.8, 0.595, 0.82, 1.35], [1.5, 0.76, 0.63, 0.82, 1.14],
+					[1.8, 0.7, 0.66, 0.82, 1.0]
+				],
+				"marks": [
+					{"from": "front", "shape": [[-0.705, 0.945], [0.705, 0.945], [0.555, 1.386], [-0.555, 1.386]], "color": "dark", "material": "plastic"},
+					{"from": "front", "shape": [[-0.67, 0.98], [0.67, 0.98], [0.525, 1.365], [-0.525, 1.365]], "color": "glass"},
+					{"from": "back", "shape": [[-0.6, 1.05], [0.6, 1.05], [0.52, 1.32], [-0.52, 1.32]], "color": "glass"},
+					{"from": "side", "shape": [[-0.76, 0.985], [-0.27, 1.31], [-0.08, 1.36], [0.14, 1.375], [0.14, 0.99]], "color": "glass", "role": "driver_window"},
+					{"from": "side", "shape": [[0.23, 0.99], [0.23, 1.375], [0.72, 1.36], [0.96, 1.32], [0.98, 1.0]], "color": "glass"},
+					{"from": "side", "shape": [[1.05, 1.0], [1.03, 1.295], [1.22, 1.2], [1.36, 1.02]], "color": "glass"}
+				]},
+			{"type": "wheel", "size": [0.22, 0.65, 0.65], "spokes": 7, "color": "silver", "offset": [-0.79, 0.325, -1.42], "mirror": true},
+			{"type": "wheel", "size": [0.22, 0.65, 0.65], "spokes": 7, "color": "silver", "offset": [-0.79, 0.325, 1.4], "mirror": true},
+			{"type": "box", "size": [1.26, 0.38, 3.8], "color": "dark", "offset": [0, 0.42, 0]},
+			{"type": "box", "size": [1.3, 0.16, 0.34], "color": "dark", "material": "plastic", "offset": [0, 0.9, -0.72]},
+			{"type": "box", "size": [0.46, 0.58, 0.12], "color": "dark", "material": "cloth", "offset": [-0.38, 0.79, 0.3896], "rot": [13, 0, 0]},
+			{"type": "box", "size": [0.46, 0.58, 0.12], "color": "dark", "material": "cloth", "offset": [0.38, 0.79, 0.3896], "rot": [13, 0, 0]},
+			{"type": "box", "size": [1.2, 0.55, 0.14], "color": "dark", "material": "cloth", "offset": [0, 0.775, 1.2], "rot": [13, 0, 0]},
+			{"type": "loft", "color": "silver", "material": "carpaint", "corner": 0.6, "points": 8, "offset": [0.93, 1.03, -0.68], "mirror": true,
+				"sections": [
+					[-0.07, 0.04, 0.04, -0.03, 0.035], [-0.03, 0.09, 0.085, -0.055, 0.06], [0.035, 0.1, 0.095, -0.06, 0.065]
+				]}
+		]
+	}
+}

@@ -41,6 +41,10 @@ func setup(p_vehicle: Node3D, model: Node3D) -> void:
 	_overlay.albedo_color = Color(0.05, 0.04, 0.03, 0.0)
 
 
+func burning() -> bool:
+	return _fire != null and not vehicle.sunk
+
+
 func _hood() -> Vector3:
 	return Vector3(0, _top * 0.75, -_length * 0.3)
 
@@ -176,6 +180,8 @@ func explode() -> void:
 	vehicle.speed = 0.0
 	var where: Vector3 = vehicle.global_position
 	last_blast = where
+	for panel: Array in vehicle.wear.panels():
+		vehicle.wear.tear_off(panel)
 	Audio.play_at("sounds/explosion.wav", where, 6.0)
 	_flash = OmniLight3D.new()
 	_flash.light_color = Color(1.0, 0.6, 0.25)
@@ -183,6 +189,9 @@ func explode() -> void:
 	_flash.position = Vector3.UP
 	add_child(_flash)
 	_flash_time = 0.4
+	if vehicle.wear.leaking or vehicle.fuel > 0.0:
+		load("res://core/fuel_trail.gd").of(get_tree()).light(where, BLAST_RADIUS * 0.6)
+	vehicle.wear.break_glass(true)
 	var burst := _particles(Color(1.0, 0.55, 0.15, 1.0), 60, 0.6, 2.5, 4.0)
 	burst.one_shot = true
 	burst.explosiveness = 1.0
@@ -193,6 +202,8 @@ func explode() -> void:
 		_fire.amount = 12
 	if _fire_sound:
 		_fire_sound.volume_db = -6.0
+	if vehicle.siren:
+		vehicle.siren.switch(false)
 	var lights: Node3D = vehicle.get("lights")
 	if lights:
 		lights.visible = false

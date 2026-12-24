@@ -20,9 +20,12 @@ extends Node
 ## vehicle with no officer looking and you no longer fit: a star goes.
 
 signal stars_changed(stars: int)
+## Once a second while they are after you: what else is sent is up to core/response.gd.
+signal backup_called
 
 const Crimes := preload("res://core/crimes.gd")
 const Description := preload("res://core/description.gd")
+const Around := preload("res://core/around.gd")
 
 ## Heat needed for each star.
 const STAR_HEAT := [1.0, 3.0, 6.0, 10.0, 15.0]
@@ -31,11 +34,19 @@ const LOSE_SECONDS := [0.0, 12.0, 16.0, 20.0, 25.0, 30.0]
 ## How the police see: for each kind of watcher, half the angle of their view cone
 ## (degrees either side of straight ahead) and how far it reaches (m) by day in clear
 ## weather. A patrol car's crew looks out of the windscreen and both side windows: a car
-## that pulls up beside you sees you, one that has gone past does not.
+## that pulls up beside you sees you, one that has gone past does not. From a helicopter
+## the reach is along the ground, whatever its height; what hides you there is a roof, a
+## bridge or a wood (core/spotter.gd).
 const SIGHT := {
 	"on_foot": {"half_angle": 60.0, "range": 35.0},
 	"car": {"half_angle": 100.0, "range": 40.0},
+	"air": {"half_angle": 55.0, "range": 105.0},
 }
+## With five stars the whole city is looking: officers see this much further, and this
+## often (s) someone in the street who sees you tells the police where. (It moves the
+## search. It does not start it over: you can still be lost.)
+const ALL_LOOK := 1.25
+const TIP_EVERY := 7.0
 ## Anyone this near (m) is noticed whichever way the officer faces: heard, or bumped into.
 const NEAR := 3.0
 ## At full night every range is this share of the day's (Weather.sight() takes its own
@@ -85,6 +96,10 @@ var last_seen := Vector3.ZERO
 var seen := false
 var description := Description.new()
 var unseen_time := 0.0
+## How long you have stood still on foot with nothing raised (s): for GIVES_UP_AFTER, and
+## they take it that you have had enough, hold their fire and come to arrest you.
+var still := 0.0
+const GIVES_UP_AFTER := 2.0
 var _check := 0.0
 var _backup_check := 0.0
 ## Seconds of play since the start: what a report is dated by.
@@ -92,6 +107,7 @@ var _now := 0.0
 ## Whoever you ran over last, until it is clear whether you left them: {"who", "where", "when"}.
 var _ran_over := {}
 var _speeding_cool := 0.0
+var _tip_in := 0.0
 ## How sure the officer who has you in view is that it is you (1: sure); whether any had
 ## at the last look, and what you looked like then.
 var _sure := 0.0
@@ -106,6 +122,10 @@ var _car := 0
 var _missed := {}
 var _radio := ""
 var _radio_in := 0.0
+
+
+func gives_up() -> bool:
+	return still > GIVES_UP_AFTER
 
 
 func setup(p_world: Node) -> void:
@@ -216,12 +236,13 @@ func sees(cop: Node3D, where: Vector3) -> bool:
 	if not _can_tell(cop):
 		return false
 	var to := where - cop.global_position
+	var level := absf(to.y) < 2.0 * NEAR
 	to.y = 0.0
 	var gap := to.length()
 	# (Someone creeping about is harder to notice: core/stealth.gd.)
 	var quiet: Node = world.systems.get("stealth") if world else null
 	var noticed: Vector2 = quiet.noticed(where, NEAR) if quiet else Vector2(NEAR, 1.0)
-	if gap < noticed.x:
+	if gap < noticed.x and level:
 		return true
 	var view := cone(cop)
 	if gap > view.y * noticed.y:
@@ -230,14 +251,31 @@ func sees(cop: Node3D, where: Vector3) -> bool:
 	forward.y = 0.0
 	if forward.length_squared() < 0.0001 or forward.normalized().dot(to / gap) < cos(view.x):
 		return false
+	if _from_the_air(cop) and under_leaves(where):
+		return false
 	return _clear_line(cop.global_position, where)
+
+
+static func _from_the_air(cop: Node) -> bool:
+	return cop.get("air") == true
+
+
+## In a wood, on the ground: the crowns close over it. (They are not solid: a ray would
+## go through them.)
+func under_leaves(at: Vector3) -> bool:
+	var gen: RefCounted = world.get("world_gen")
+	if gen == null:
+		return false
+	var ground: float = gen.height(at.x, at.z)
+	var grows: String = gen.vegetation(at.x, at.z, ground, 0.0)
+	return at.y - ground < 3.0 and (grows == "mangrove" or (grows == "tree" and gen.is_forest(at.x, at.z)))
 
 
 ## An officer's view cone now: (half its angle in radians, how far it reaches in m).
 ## Night and the weather shorten the reach.
 func cone(cop: Node) -> Vector2:
-	var kind: Dictionary = SIGHT["car" if cop.get("police") == true else "on_foot"]
-	return Vector2(deg_to_rad(kind["half_angle"]), kind["range"] * sight_share())
+	var kind: Dictionary = SIGHT["air" if _from_the_air(cop) else "car" if cop.get("police") == true else "on_foot"]
+	return Vector2(deg_to_rad(kind["half_angle"]), kind["range"] * sight_share() * (ALL_LOOK if stars >= 5 else 1.0))
 
 
 ## How much of a day's clear-weather sight there is: darkness, rain and fog take theirs.
@@ -361,14 +399,20 @@ func _process(delta: float) -> void:
 			_watch_for_stolen()
 	if stars == 0:
 		seen = false
+		still = 0.0
 		heat = move_toward(heat, 0.0, COOLS * delta)
 		return
+	var player: Node3D = world.player
+	var stands: bool = player.vehicle == null and player.velocity.length() < 0.5 and not (player.gunplay and player.gunplay.raised)
+	still = still + delta if stands else 0.0
 	if checking:
 		_look_out()
 	if seen:
 		unseen_time = 0.0
 	else:
 		unseen_time += delta
+		if stars >= 5:
+			_take_tips(delta)
 		if unseen_time > LOSE_SECONDS[stars]:
 			_set_stars(0)
 			return
@@ -439,7 +483,7 @@ func _look_back() -> void:
 func _watch_speed() -> void:
 	_speeding_cool -= CHECK_EVERY
 	var car: Node3D = world.player.vehicle
-	if car == null or car.water or _speeding_cool > 0.0 or absf(car.speed) <= speed_limit(car.global_position):
+	if car == null or car.water or car.def.get("air", false) or _speeding_cool > 0.0 or absf(car.speed) <= speed_limit(car.global_position):
 		return
 	if officer_sees(car.global_position):
 		_speeding_cool = SPEEDING_AGAIN
@@ -455,7 +499,7 @@ func _watch_the_car() -> void:
 		_car = id
 		if car and world.home and world.home.holds(car.global_position):
 			_missed.erase(id)
-		elif car and not _missed.has(id) and (String(car.key).begins_with("taken:") or car.parked_by_owner()):
+		elif car and not _missed.has(id) and not car.has_meta(&"plated") and (String(car.key).begins_with("taken:") or car.parked_by_owner()):
 			_missed[id] = {"left": MISSED_AFTER, "words": Description.of(world.player).vehicle_words()}
 	for taken: Dictionary in _missed.values():
 		if taken["left"] > 0.0:
@@ -478,8 +522,7 @@ func _watch_for_stolen() -> void:
 ## How fast you may drive there before an officer minds (m/s): in the streets, or out on
 ## the roads between towns.
 func speed_limit(at: Vector3) -> float:
-	var gen: RefCounted = world.get("world_gen")
-	var in_town: bool = gen == null or gen.city_rect.has_point(Vector2(at.x, at.z))
+	var in_town := Around.in_city(world, at)
 	var place: Dictionary = world.region if in_town else world.region.get("world", {})
 	return float(place.get("traffic", {}).get("speed", [7, 11])[1]) * OVER_TRAFFIC
 
@@ -510,3 +553,32 @@ func on_foot() -> int:
 func _call_backup() -> void:
 	if on_foot() < RESPONDERS[stars]:
 		world.spawn_backup_cop(last_seen)
+	backup_called.emit()
+
+
+## Five stars: anyone in the street who sees you while the police do not.
+func _take_tips(delta: float) -> void:
+	_tip_in -= delta
+	if _tip_in > 0.0:
+		return
+	_tip_in = TIP_EVERY
+	var at := player_position()
+	var seen_by := bystanders(at, WITNESS_RANGE)
+	if not seen_by.is_empty() and description.fits(Description.of(world.player), 0.0) > 0.0:
+		last_seen = at
+		_say_on_radio(Content.t("radio_tip"))
+
+
+## Caught where you may not be, or in the act: the police know at once, and see you.
+func caught(kind: String, where: Vector3) -> void:
+	learn({"kind": kind, "where": where, "when": _now, "known": false, "saw": Description.of(world.player)})
+	spotted()
+
+
+## This vehicle is painted and plated anew and nobody saw it done: neither its owner's
+## report nor what was seen of it is any use to them now. (The colour says the rest: it
+## no longer fits.)
+func forget_vehicle(car: Node) -> void:
+	_missed.erase(car.get_instance_id())
+	car.set_meta(&"plated", true)
+	_sure = 0.0

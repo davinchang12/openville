@@ -77,6 +77,17 @@ def horn(freqs: list[float], seconds: float) -> np.ndarray:
     return out * env
 
 
+def bell() -> np.ndarray:
+    """A bicycle's: two strokes on a little steel dome."""
+    time = t(0.9)
+    out = np.zeros_like(time)
+    for start, size in ((0.0, 1.0), (0.13, 0.8)):
+        on = np.clip(time - start, 0.0, None)
+        ring = sum(np.sin(2 * np.pi * f * on) * a * np.exp(-on * d) for f, a, d in ((2350, 1.0, 7), (4720, 0.5, 11), (7080, 0.25, 18)))
+        out += np.where(time >= start, ring * size, 0.0)
+    return out
+
+
 def footstep(seed: int) -> np.ndarray:
     local = np.random.default_rng(seed)
     time = t(0.12)
@@ -365,6 +376,41 @@ def camera_click() -> np.ndarray:
     return out
 
 
+def rotor(seconds: float) -> np.ndarray:
+    # A helicopter overhead: four blades slapping the air 15 times a second, each slap a
+    # low thump with a swish after it, over the whine of its turbine. Whole numbers of
+    # slaps and cycles, so the loop is seamless. Has its own random stream.
+    own = np.random.default_rng(8128)
+    time = t(seconds)
+    slaps = 15 * seconds
+    phase = (time * slaps / seconds) % 1.0
+    uneven = 1.0 + 0.16 * np.cos(2 * np.pi * time * 3.75)  # (one blade of the four bites harder)
+    thump = np.sin(2 * np.pi * (74 * phase / 15 + 1.6 * np.exp(-phase * 9))) * np.exp(-phase * 5.5)
+    swish = bandpass(own.standard_normal(len(time)), 260, 1500) * np.exp(-phase * 3.2)
+    wash = lowpass(own.standard_normal(len(time)), 240)
+    whine = sum(np.sin(2 * np.pi * f * time) * a for f, a in [(1180, 1.0), (1770, 0.5), (2360, 0.3)])
+    out = thump * uneven + swish * 0.55 * uneven + wash * 0.5 + whine * 0.035
+    return loopable(out, 2 / 15)
+
+
+def tyre_burst() -> np.ndarray:
+    # A tyre on spikes: a bang, then the air out of it.
+    own = np.random.default_rng(8129)
+    time = t(0.9)
+    bang = lowpass(own.standard_normal(len(time)), 1800) * np.exp(-time * 38)
+    hiss = highpass(own.standard_normal(len(time)), 1900) * np.exp(-time * 4.2) * np.clip(time / 0.03, 0, 1)
+    return bang * 1.6 + hiss * 0.28
+
+
+def spray() -> np.ndarray:
+    # A spray gun: three passes of hissing paint.
+    own = np.random.default_rng(8130)
+    seconds = 2.4
+    time = t(seconds)
+    passes = np.clip(np.sin(2 * np.pi * time * 1.25) * 3.0 + 1.6, 0, 1) * np.clip(time / 0.05, 0, 1) * np.clip((seconds - time) / 0.2, 0, 1)
+    return bandpass(own.standard_normal(len(time)), 1700, 6500) * passes
+
+
 def shot(seed: int, seconds: float, weight: float, snap: float, body: float, tail: float) -> np.ndarray:
     """A shot out in the street: a crack, the thump under it, and the street giving it back.
     `weight`: how low the thump is (Hz), `snap` and `body` how much of each, `tail` how long
@@ -408,6 +454,7 @@ if __name__ == "__main__":
     save("engine_scooter", engine(88, 1.0, 0.6), 0.6)
     save("horn_car", horn([415, 523], 0.55))
     save("horn_scooter", horn([660], 0.3), 0.6)
+    save("bell", bell(), 0.5)
     for i in range(3):
         save(f"footstep_{i + 1}", footstep(i), 0.6)
     save("ambience_day", city_day(16.0), 0.5)
@@ -434,6 +481,9 @@ if __name__ == "__main__":
     save("pick_up", pick_up(), 0.5)
     save("mission_done", mission_done(), 0.6)
     save("camera_click", camera_click(), 0.5)
+    save("rotor", rotor(2.0), 0.7)
+    save("tyre_burst", tyre_burst(), 0.8)
+    save("spray", spray(), 0.4)
     save("shot_light", shot(8001, 0.55, 150, 1.0, 0.9, 0.35), 0.85)
     save("shot_heavy", shot(8002, 0.7, 92, 0.9, 1.3, 0.5), 0.9)
     save("shot_shell", shot(8003, 0.75, 70, 0.7, 1.7, 0.55), 0.92)

@@ -17,6 +17,8 @@ const BINDINGS := {
 	"run": [KEY_SHIFT],
 	"jump": [KEY_SPACE],
 	"handbrake": [KEY_SPACE],  # (at the wheel; on foot Space jumps)
+	"rise": [KEY_SPACE],  # (in a helicopter; on a pad the triggers)
+	"sink": [KEY_C, KEY_CTRL],
 	"interact": [KEY_E],
 	"cycle": [KEY_Q],
 	"drop": [KEY_G],
@@ -82,6 +84,7 @@ const STICKS := [
 	["look_left", JOY_AXIS_RIGHT_X, -1], ["look_right", JOY_AXIS_RIGHT_X, 1],
 	["look_up", JOY_AXIS_RIGHT_Y, -1], ["look_down", JOY_AXIS_RIGHT_Y, 1],
 	["aim", JOY_AXIS_TRIGGER_LEFT, 1], ["attack", JOY_AXIS_TRIGGER_RIGHT, 1],
+	["rise", JOY_AXIS_TRIGGER_RIGHT, 1], ["sink", JOY_AXIS_TRIGGER_LEFT, 1],
 	["map_left", JOY_AXIS_RIGHT_X, -1], ["map_right", JOY_AXIS_RIGHT_X, 1],
 	["map_up", JOY_AXIS_RIGHT_Y, -1], ["map_down", JOY_AXIS_RIGHT_Y, 1],
 	["map_zoom_in", JOY_AXIS_TRIGGER_RIGHT, 1], ["map_zoom_out", JOY_AXIS_TRIGGER_LEFT, 1],
@@ -94,6 +97,7 @@ const HANDS := "with empty hands"
 const LADEN := "carrying"
 const ARMED := "armed"
 const WHEEL := "at the wheel"
+const AIR := "in the air"
 const FOOT := [HANDS, LADEN, ARMED]
 const ANYWHERE := [HANDS, LADEN, ARMED, WHEEL]
 const WHEN := {
@@ -101,6 +105,7 @@ const WHEN := {
 	"run": FOOT, "jump": FOOT, "crouch": FOOT, "cover": FOOT,
 	"interact": ANYWHERE, "cycle": ANYWHERE, "drop": [LADEN],
 	"attack": ANYWHERE, "aim": ANYWHERE, "reload": [ARMED], "next_weapon": FOOT,
+	"rise": [AIR], "sink": [AIR],
 	"handbrake": [WHEEL], "radio": [WHEEL], "look_behind": ANYWHERE, "view": ANYWHERE,
 	"ability": ANYWHERE, "phone": ANYWHERE, "show_status": ANYWHERE, "save_game": ANYWHERE, "load_game": ANYWHERE,
 }
