@@ -1,0 +1,73 @@
+{
+	"id": "base.police_van",
+	"name": {"en": "Tactical van", "id": "Van taktis"},
+	"max_speed": 27,
+	"acceleration": 5.0,
+	"braking": 11,
+	"steering": 1.45,
+	"handling": {"weight_front": 0.54, "grip_front": 1.25, "grip_rear": 1.35, "drive_rear": 1, "peak_slip": 9, "slide_grip": 0.72, "handbrake_grip": 0.3},
+	"seats": 6,
+	"rider_visible": false,
+	"engine_pitch": 0.72,
+	"engine_sound": "sounds/engine_car.wav",
+	"horn_sound": "sounds/horn_car.wav",
+	"siren_sound": "sounds/siren.wav",
+	"police": true,
+	"light_bar": [2.42, -0.72],
+	"crew": {"role": "tactical", "count": 4},
+	"fuel_capacity": 80,
+	"fuel_per_km": 3.6,
+	"security": {"locked": 1.0, "alarm": 1.0, "break_in_seconds": 4.0},
+	"toughness": 2.2,
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors",
+	"model": {
+		"box": [[-1.02, 0.008, -2.75], [1.02, 2.48, 2.75]],
+		"parts": [
+			{"type": "loft", "color": "navy", "material": "carpaint", "corner": 0.3, "points": 14, "open": true, "arches": [[-1.72, 0.37, 0.44], [1.66, 0.37, 0.44]],
+				"sections": [
+					[-2.7, 0.74, 0.7, 0.34, 0.84], [-2.66, 0.86, 0.82, 0.28, 0.98], [-2.5, 0.94, 0.88, 0.25, 1.08], [-2.1, 0.98, 0.93, 0.24, 1.2],
+					[-1.6, 1.0, 0.96, 0.24, 1.27], [-0.6, 1.0, 0.97, 0.24, 1.3], [2.45, 1.0, 0.97, 0.24, 1.3], [2.62, 0.97, 0.94, 0.26, 1.3],
+					[2.68, 0.9, 0.88, 0.32, 1.28]
+				],
+				"marks": [
+					{"from": "front", "shape": [[-0.84, 0.3], [0.84, 0.5]], "color": "dark", "material": "plastic"},
+					{"from": "front", "shape": [[-0.52, 0.6], [0.52, 0.84]], "color": "dark", "material": "plastic", "depth": [-3, -2.3]},
+					{"from": "front", "shape": [[0.54, 0.62], [0.88, 0.64], [0.88, 0.86], [0.6, 0.86]], "color": "headlight", "material": "light", "mirror": true, "role": "head_lamp", "depth": [-3, -2.3]},
+					{"from": "back", "shape": [[-0.9, 0.3], [0.9, 0.46]], "color": "dark", "material": "plastic"},
+					{"from": "back", "shape": [[0.78, 0.7], [0.94, 1.14]], "color": "ketchup", "material": "light", "mirror": true, "role": "tail_lamp", "depth": [2.4, 3]},
+					{"from": "back", "shape": [[-0.012, 0.48], [0.012, 1.4]], "color": "dark", "material": "plastic"},
+					{"from": "side", "shape": [[-2.72, 0.86], [2.72, 1.0]], "color": "white", "material": "carpaint"},
+					{"from": "side", "shape": [[-1.3, 0.28], [-1.285, 1.4]], "color": "dark", "material": "plastic"},
+					{"from": "side", "shape": [[-0.36, 0.28], [-0.345, 1.4]], "color": "dark", "material": "plastic"},
+					{"from": "side", "shape": [[-0.54, 1.06], [-0.4, 1.1]], "color": "dark", "material": "plastic"}
+				]},
+			{"type": "loft", "color": "navy", "material": "carpaint", "corner": 0.26, "points": 16, "open": true,
+				"sections": [
+					[-2.02, 0.9, 0.86, 1.1, 1.24], [-1.6, 0.95, 0.84, 1.12, 1.68], [-1.24, 0.96, 0.82, 1.12, 2.08], [-1.0, 0.965, 0.82, 1.12, 2.24],
+					[-0.6, 0.97, 0.83, 1.12, 2.32], [2.3, 0.97, 0.83, 1.12, 2.32], [2.56, 0.95, 0.8, 1.12, 2.26], [2.64, 0.9, 0.72, 1.14, 2.12]
+				],
+				"marks": [
+					{"from": "front", "shape": [[-0.8, 1.3], [0.8, 1.3], [0.7, 2.06], [-0.7, 2.06]], "color": "glass"},
+					{"from": "side", "shape": [[-1.62, 1.36], [-1.3, 1.96], [-1.12, 2.04], [-0.44, 2.04], [-0.44, 1.36]], "color": "glass", "role": "driver_window"},
+					{"from": "side", "shape": [[-0.1, 1.56], [0.8, 2.02]], "color": "glass"},
+					{"from": "side", "shape": [[-0.1, 1.7], [0.8, 1.725]], "color": "dark", "material": "plastic"},
+					{"from": "side", "shape": [[-0.1, 1.86], [0.8, 1.885]], "color": "dark", "material": "plastic"},
+					{"from": "side", "shape": [[1.25, 1.56], [2.2, 2.02]], "color": "glass"},
+					{"from": "side", "shape": [[1.25, 1.7], [2.2, 1.725]], "color": "dark", "material": "plastic"},
+					{"from": "side", "shape": [[1.25, 1.86], [2.2, 1.885]], "color": "dark", "material": "plastic"},
+					{"from": "back", "shape": [[0.1, 1.5], [0.66, 1.98]], "color": "glass", "mirror": true},
+					{"from": "back", "shape": [[-0.012, 1.1], [0.012, 2.2]], "color": "dark", "material": "plastic"}
+				]},
+			{"type": "wheel", "size": [0.26, 0.74, 0.74], "spokes": 0, "color": "dark", "offset": [-0.88, 0.37, -1.72], "mirror": true},
+			{"type": "wheel", "size": [0.26, 0.74, 0.74], "spokes": 0, "color": "dark", "offset": [-0.88, 0.37, 1.66], "mirror": true},
+			{"type": "box", "size": [1.42, 0.42, 4.7], "color": "dark", "offset": [0, 0.46, 0]},
+			{"type": "rounded", "size": [0.6, 0.15, 0.3], "radius": 0.05, "color": "red", "material": "light", "offset": [-0.33, 2.42, -0.72]},
+			{"type": "rounded", "size": [0.6, 0.15, 0.3], "radius": 0.05, "color": "blue", "material": "light", "offset": [0.33, 2.42, -0.72]},
+			{"type": "box", "size": [0.1, 0.3, 0.14], "color": "dark", "material": "plastic", "offset": [1.06, 1.48, -1.5], "mirror": true},
+			{"type": "box", "size": [1.7, 0.08, 0.08], "color": "dark", "material": "metal", "offset": [0, 0.86, -2.76]},
+			{"type": "box", "size": [0.08, 0.62, 0.09], "color": "dark", "material": "metal", "offset": [0.42, 0.58, -2.76], "mirror": true},
+			{"type": "box", "size": [2.26, 0.06, 2.2], "color": "dark", "material": "metal", "offset": [0, 0.3, 0.0]}
+		]
+	}
+}

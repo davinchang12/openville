@@ -36,6 +36,8 @@ var key := ""
 ## key's, unless it was given one before `setup`.
 var paint := ""
 var driver: Node = null
+## Somebody else is at the wheel, who has their own `_controls` (core/patrol_boat.gd).
+var crewed := false
 var speed := 0.0
 var _engine: AudioStreamPlayer3D
 ## The visual model leans with the ground (pitch and roll); the body stays upright so
@@ -201,9 +203,10 @@ func setup(p_vehicle_id: String, p_def: Dictionary, p_key: String) -> void:
 	add_to_group("interactable")
 	collision_layer = 4
 	water = bool(def.get("water", false))
+	var on_wheels: bool = not water and not def.get("air", false)
 	# (On wheels, other vehicles are met in `_meet`, by mass. A boat still bumps into things
-	# as the engine has it.)
-	collision_mask = (1 | 4 | 8) if water else (1 | 8)
+	# as the engine has it, and so does whatever flies.)
+	collision_mask = (1 | 8) if on_wheels else (1 | 4 | 8)
 	floor_snap_length = 0.3
 	mass = float(def.get("mass", USUAL_MASS))
 	two_wheels = def.get("two_wheels", {})
@@ -216,7 +219,7 @@ func setup(p_vehicle_id: String, p_def: Dictionary, p_key: String) -> void:
 	var model := Content.build_model(def.get("model", {}), paint)
 	add_child(model)
 	_model = model
-	if not water:
+	if on_wheels:
 		lights = VehicleLights.new()
 		lights.setup(model)
 		model.add_child(lights)
@@ -232,7 +235,7 @@ func setup(p_vehicle_id: String, p_def: Dictionary, p_key: String) -> void:
 	hull = bounds
 	_reach = VehicleStrike.reach(bounds)
 	_reach_radius = VehicleStrike.radius(_reach)
-	if not water:
+	if on_wheels:
 		suspension = VehicleSuspension.new()
 		suspension.setup(model)
 		handling = VehicleHandling.new()
@@ -256,7 +259,7 @@ func setup(p_vehicle_id: String, p_def: Dictionary, p_key: String) -> void:
 	if def.has("engine_sound"):
 		_engine = Audio.loop_player(String(def["engine_sound"]), -4.0)
 		add_child(_engine)
-		if not water:
+		if on_wheels:
 			gears = VehicleGears.new()
 			gears.setup(def)
 	if def.has("siren_sound"):
@@ -570,8 +573,11 @@ func door() -> Transform3D:
 ## Locked, the way in is the window: broken now, and that is a crime, heard as far as
 ## its alarm carries if it has one. Then it takes as long as the car's security says to
 ## reach in for the lock, and the door.
+## One the police hold (core/impound.gd) is paid for first.
 func door_tried(player: Node) -> bool:
 	_break_in = 0.0
+	if has_meta(&"impounded") and not get_tree().get_first_node_in_group("world_root").systems["impound"].pay(self):
+		return false
 	if not dazed.is_empty():
 		GameState.report_crime("carjack", global_position, player)
 		_crawl_out()
@@ -638,6 +644,13 @@ func _physics_process(delta: float) -> void:
 	_yaw_seen = rotation.y
 
 
+## What whoever drives asks of it: the pedals (-1 to 1), the wheel (+ to the left) and the
+## handbrake (above 0: pulled).
+func _controls() -> Vector3:
+	return Vector3(Input.get_axis("move_back", "move_forward"), Input.get_axis("move_right", "move_left"),
+			1.0 if Input.is_action_pressed("handbrake") else 0.0)
+
+
 func _step(delta: float) -> void:
 	if _rescue_if_fallen():
 		return
@@ -669,10 +682,11 @@ func _step(delta: float) -> void:
 		max_speed *= pow(FLAT_TOP, wear.tyres.size())
 	if wrecked or sunk or left_behind:
 		_tow_wreck(delta)
-	elif driver:
-		throttle = Input.get_axis("move_back", "move_forward")
-		turn = Input.get_axis("move_right", "move_left")
-		pulling = Input.is_action_pressed("handbrake")
+	elif driver or crewed:
+		var hands := _controls()
+		throttle = hands.x
+		turn = hands.y
+		pulling = hands.z > 0.0
 	elif _held and not water:
 		pulling = true
 	if two_wheels and driver:
@@ -956,9 +970,9 @@ func state_from_dict(data: Dictionary) -> void:
 ## A tyre lets go (`wheel` as in its model's `wheels`): it drags, pulls to that side, and
 ## that corner drives on its rim.
 func burst_tyre(wheel: int) -> void:
-	if water or fittings.run_flat or not wear.burst(wheel):
+	if handling == null or fittings.run_flat or not wear.burst(wheel):
 		return
-	Audio.play_at("sounds/thud.wav", global_position, 4.0, 1.7)
+	Audio.play_at("sounds/tyre_burst.wav", global_position, 2.0, randf_range(0.92, 1.08))
 	_tyres_changed()
 	_resting = false
 	if two_wheels and driver and absf(speed) > 7.0:

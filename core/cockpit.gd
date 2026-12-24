@@ -29,6 +29,8 @@ static func eyes(car: Node3D, side: float) -> Vector3:
 	var seat := Content.vec3(car.def.get("seat", [0, 0, 0]))
 	if car.def.get("rider_visible", false):
 		return seat + Vector3(0.0, 1.5, -0.16)
+	if car.def.get("air", false):
+		return seat + Vector3(0.0, 0.8, -0.3)  # (all glass ahead: you look out of its own nose)
 	var shell := _shell(car.def)
 	return Vector3(-side * shell["half"] * 0.46, minf(shell["roof"] - minf(0.24, (shell["roof"] - shell["sill"]) * 0.5), shell["sill"] + 0.34), shell["front"] + 0.32)
 
@@ -69,7 +71,7 @@ static func _top(part: Dictionary) -> float:
 func _process(delta: float) -> void:
 	var rig: Node3D = _world.camera_rig
 	var car: Node3D = _world.player.vehicle
-	if car and (not rig.in_first() or car.def.get("rider_visible", false)):
+	if car and (not rig.in_first() or car.def.get("rider_visible", false) or car.def.get("air", false)):
 		car = null
 	if car != _car or (car and not is_instance_valid(_inside)):
 		if is_instance_valid(_inside):

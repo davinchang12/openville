@@ -35,16 +35,16 @@ const STICK_DEAD_PEDALS := 0.4
 ## across (dp). hold: the action lasts as long as the finger does (else it is a tap). when:
 ## only there while this is so (see _is_so). rank: with more than MOST to show, the highest
 ## goes first (4 if it does not say). "wheel": what the button is at the wheel instead, if
-## anything.
+## anything ("ground": not in a helicopter, which has two of its own: core/helipads.gd).
 const BUTTONS := [
 	{"action": "interact", "icon": "use", "at": Vector2(-140, -126), "size": 66.0, "when": "reach", "rank": 0,
 		"wheel": {"action": "interact", "icon": "leave", "at": Vector2(-148, -138), "size": 56.0, "rank": 1}},
 	{"action": "jump", "icon": "jump", "at": Vector2(-60, -58), "size": 74.0, "when": "dry", "rank": 2,
-		"wheel": {"action": "handbrake", "icon": "handbrake", "at": Vector2(-60, -164), "size": 60.0, "hold": true, "rank": 1}},
+		"wheel": {"action": "handbrake", "icon": "handbrake", "at": Vector2(-60, -164), "size": 60.0, "hold": true, "ground": true, "rank": 1}},
 	{"action": "run", "icon": "run", "at": Vector2(-146, -48), "size": 60.0, "hold": true, "rank": 6,
-		"wheel": {"action": "move_forward", "icon": "faster", "at": Vector2(-64, -68), "size": 88.0, "hold": true, "rank": 0}},
+		"wheel": {"action": "move_forward", "icon": "faster", "at": Vector2(-64, -68), "size": 88.0, "hold": true, "ground": true, "rank": 0}},
 	{"action": "attack", "icon": "punch", "at": Vector2(-60, -144), "size": 60.0, "when": "dry", "rank": 1,
-		"wheel": {"action": "move_back", "icon": "slower", "at": Vector2(-158, -54), "size": 68.0, "hold": true, "rank": 0}},
+		"wheel": {"action": "move_back", "icon": "slower", "at": Vector2(-158, -54), "size": 68.0, "hold": true, "ground": true, "rank": 0}},
 	{"action": "drop", "icon": "drop", "at": Vector2(-214, -100), "size": 52.0, "when": "carrying", "rank": 3},
 	{"action": "cycle", "icon": "next", "at": Vector2(-206, -164), "size": 50.0, "when": "choice",
 		"wheel": {"action": "cycle", "icon": "horn", "at": Vector2(-226, -100), "size": 52.0}},
@@ -246,7 +246,10 @@ func _at_wheel() -> bool:
 
 ## What button i is just now. {}: nothing, at the wheel.
 func _button(i: int) -> Dictionary:
-	return buttons[i].get("wheel", {}) if _at_wheel() else buttons[i]
+	if not _at_wheel():
+		return buttons[i]
+	var button: Dictionary = buttons[i].get("wheel", {})
+	return {} if button.get("ground", false) and _player().vehicle.def.get("air", false) else button
 
 
 func _shown(i: int) -> bool:

@@ -79,5 +79,5 @@
 			{"type": "box", "size": [1.2, 0.55, 0.14], "color": "dark", "material": "cloth", "offset": [0, 0.775, 1.17], "rot": [13, 0, 0]}
 		]
 	},
-	"light_bar": [0.28, 1.565, 0.15]
+	"light_bar": [1.565, 0.15]
 }

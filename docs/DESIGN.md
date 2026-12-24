@@ -52,6 +52,8 @@ A region can describe a generated world around its city (`"world"` in `region.js
 
 Towns and villages (`"world.settlements"`) sit on flat, dry ground and are linked to the city by roads: a spanning tree plus one loop, each road an A* path that avoids steep ground and water and pays for sharp turns, then smoothed and graded to at most 10 %. The ground is shaped to fit them (`RoadNetwork.shape()`), so terrain, collision, trees and the map follow without extra work. Where a road crosses water for 24 m or more it becomes a bridge and the water stays underneath. A few cars drive the roads near the player (`"world.traffic"`), and a pier off the city's sea side has a boat moored at it.
 
+A region can ask for level yards beside those roads (`"world.yards"`: `{id: {"size": [along the road, away from it], "from": [nearest, furthest from the city]}}`, in metres): each is the first place that far out where the land is dry and nearly level. What stands on one is another line: `"world.zones"` (a base, a customs yard: places you may not be), `"world.helipads"` and `"world.paint_shops"`, each naming its `"yard"`.
+
 Terrain streams in 256 m tiles: a coarse version of every tile (one vertex every 16 m) is built at start for the horizon; the 3x3 tiles around the player are rebuilt in detail (one vertex every 4 m) with collision and trees, computed on a worker thread.
 
 ## Architecture
@@ -152,6 +154,17 @@ core/
   weapon_rack.gd, gun_store.gd, weapon_pickup.gd  the locker and the trunk, the shop, one lying on the ground
   wanted.gd        the stars: who noticed a crime, what the police know, where they look, when they give up
   crimes.gd        what is a crime, as a table: its heat, from how far it is reported and heard
+  response.gd      what each star sends besides officers on foot, as a table, from out of sight and back again; and the patrols out of town
+  pursuit.gd       a patrol car with you in front of it: its place round you, and what it keeps clear of
+  roadblock.gd     cars across the road ahead of you, with a gap (spike_strip.gd: what lies before the rest)
+  helicopter.gd    a vehicle that one rotor holds up: lift, tilt, drag; flown by you, or by spotter.gd, the police's eyes in the air
+  patrol_boat.gd   the police at sea
+  light_bar.gd     the lights on a police vehicle; armour.gd: what a tactical team wears
+  zones.gd         places you may not be: a yard with a fence.gd, a gate_boom.gd and a guard (yard.gd: what stands on a levelled yard is built from)
+  helipads.gd      where the helicopters you may fly stand
+  paint_shop.gd    another colour and other plates, if nobody sees you go in
+  impound.gd       the car you were arrested in, until you pay for it
+  around.gd        for whoever is sent somewhere: in the city or out of it, how high the ground is, would anyone see it appear
   description.gd   someone as seen from outside (shirt, on foot or in which vehicle, which way): what an officer sees, and what the police know
   person.gd        everyone on foot who is not you: one script, a role each (pedestrian, officer, clerk) that is data: how they start out and what they may do after what; a clerk has a place of their own, behind a till; a driver is data on their car until they get out
   camera_rig.gd    the camera: styles (behind, aim, first person, cinematic) and the views one key goes through

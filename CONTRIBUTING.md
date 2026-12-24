@@ -143,6 +143,8 @@ Without the block a vehicle gets the defaults. Boats have none. `tools/validate_
 
 The wheels also say how much water a vehicle takes: it wades, slower the deeper, until the water is over the top of its tallest wheel; deeper than that the engine floods and it sinks. Give `wade_depth` (m) to set that depth yourself, for a truck with a snorkel or a low sports car. Boats (`"water": true`) float.
 
+A vehicle with `"air": true` flies: it has no wheels and no `handling`, and the game turns its rotors, `"rotor": {"at": [x, y, z], "radius": m}` and a `"tail_rotor"` like it. `"camera"` (m) is how far behind it the camera stays. A police vehicle (`"police": true`) has a `"light_bar": [height, z]`, and `"crew": {"role": "tactical", "count": 4}` says who gets out of it if that is not two officers.
+
 ## Write a mission
 
 A mission is a JSON file too, and so are the people in it, the shops one can buy and the rooms one can walk into. [docs/missions.md](docs/missions.md) has every field, with examples.

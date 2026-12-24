@@ -11,6 +11,7 @@ const StreetKitScript := preload("res://core/street_kit.gd")
 const InputSetup := preload("res://core/input_setup.gd")
 const PlayerScript := preload("res://core/player.gd")
 const VehicleScript := preload("res://core/vehicle.gd")
+const HelicopterScript := preload("res://core/helicopter.gd")
 const WorldItemScript := preload("res://core/world_item.gd")
 const PersonScript := preload("res://core/person.gd")
 const WantedScript := preload("res://core/wanted.gd")
@@ -463,7 +464,7 @@ func _take_cars_back() -> int:
 	for car in dynamic_root.get_children():
 		if not car.is_in_group("vehicle") or car == player.vehicle or car.wrecked or car.sunk:
 			continue
-		if car.yours or home and home.holds(car.global_position):
+		if car.yours or car.has_meta(&"impounded") or (home and home.holds(car.global_position)):
 			continue
 		if String(car.key).begins_with("taken:"):
 			dynamic_root.remove_child(car)
@@ -506,14 +507,15 @@ func busted() -> void:
 func _on_busted() -> void:
 	if wanted.stars == 0:
 		return
-	if player.vehicle:
+	var car: Node3D = player.vehicle
+	if car:
 		player.exit_vehicle()
 	var fine := mini(GameState.money, wanted.stars * int(region.get("police", {}).get("fine_per_star", 100)))
 	GameState.try_spend(fine)
 	wanted.clear()
 	_place_player_at("police_station")
 	day_night.set_time(fmod(day_night.time_of_day + 1.0, 24.0))
-	GameState.notify(Content.t("busted", [GameState.format_money(fine)]))
+	GameState.notify(" ".join([Content.t("busted", [GameState.format_money(fine)])] + Systems.busted(systems, car)))
 	GameState.taken_out.emit("busted")
 
 
@@ -612,6 +614,7 @@ func spawn_region_state() -> void:
 	if settlements:
 		for spot in settlements.get_meta("vendor_spots"):
 			spawn_item(spot["item"], spot["pos"], spot["key"], deg_to_rad(spot["yaw"]))
+	Systems.populate(systems)
 
 
 ## What something in a region's "spawns" is known by in a save: the "key" it is given
@@ -660,13 +663,22 @@ func spawn_vehicle(vehicle_id: String, pos: Vector3, rot_y: float, key: String, 
 	if def.is_empty():
 		push_warning("Unknown vehicle '%s'" % vehicle_id)
 		return null
-	var node: CharacterBody3D = VehicleScript.new()
+	var node: CharacterBody3D = HelicopterScript.new() if def.get("air", false) else VehicleScript.new()
 	node.paint = paint
 	node.setup(vehicle_id, def, key)
 	node.position = pos
 	node.rotation.y = rot_y
 	dynamic_root.add_child(node)
 	return node
+
+
+## A car that was someone's part of the scenery (a roadblock's) and is the player's now: kept
+## and saved like one taken from traffic.
+func adopt_vehicle(car: Node3D) -> void:
+	_taken_counter += 1
+	car.key = "taken:%d" % _taken_counter
+	car.reparent(dynamic_root)
+	car.home = car.global_transform
 
 
 ## Called when the player picks something up.
@@ -736,12 +748,12 @@ func _spawn_cops() -> void:
 		_add_cop(Vector2i(_cop_rng.randi_range(0, int(cfg.get("blocks_x", 3)) - 1), _cop_rng.randi_range(0, int(cfg.get("blocks_z", 3)) - 1)), false)
 
 
-func _add_cop(block: Vector2i, backup: bool) -> Node3D:
+func _add_cop(block: Vector2i, backup: bool, role := &"officer") -> Node3D:
 	var skins: Array = region.get("npc_skins", ["skin"])
 	var cop: Node3D = PersonScript.new()
 	var corner := _cop_rng.randi_range(0, 3)
 	var way := 1 if _cop_rng.randf() < 0.5 else -1
-	cop.setup(&"officer", region.get("city", {}), block, corner, way, {"skin": String(skins[_cop_rng.randi() % skins.size()])})
+	cop.setup(role, region.get("city", {}), block, corner, way, {"skin": String(skins[_cop_rng.randi() % skins.size()])})
 	cop.backup = backup
 	npc_root.add_child(cop)
 	return cop
@@ -797,13 +809,14 @@ func spawn_backup_cop(near: Vector3) -> Node3D:
 	return null
 
 
-## Officers getting out of a patrol car: backup that heads home when the chase is over.
-func spawn_cop_at(pos: Vector3) -> Node3D:
+## Officers getting out of a patrol car (a tactical team, out of a van): backup that heads
+## home when the chase is over.
+func spawn_cop_at(pos: Vector3, role := &"officer") -> Node3D:
 	var cfg: Dictionary = region.get("city", {})
 	var cell := float(cfg.get("block_size", 40.0)) + float(cfg.get("road_width", 12.0))
 	var block := Vector2i(floori(pos.x / cell), floori(pos.z / cell)).clamp(Vector2i.ZERO,
 			Vector2i(int(cfg.get("blocks_x", 3)) - 1, int(cfg.get("blocks_z", 3)) - 1))
-	var cop: Node3D = _add_cop(block, true)
+	var cop: Node3D = _add_cop(block, true, role)
 	# (On the ground there: out of town a road can be metres above the city's streets.)
 	var ground: float = cop._footing(pos)
 	cop.global_position = Vector3(pos.x, pos.y if is_nan(ground) else ground, pos.z)
@@ -885,6 +898,8 @@ func build_save_data() -> Dictionary:
 			var parts: Dictionary = child.state_to_dict()  # (what is broken on it, and what a workshop fitted)
 			if not parts.is_empty():
 				state["parts"] = parts
+			if child.has_meta(&"plated"):
+				state["plated"] = true  # (nobody's record has this one: core/wanted.gd)
 			if String(child.key).begins_with("taken:"):
 				state["vehicle"] = child.vehicle_id
 				state["paint"] = child.paint
@@ -959,6 +974,8 @@ func apply(data: Dictionary) -> void:
 				taken.security.set_window(true)
 			if taken:
 				taken.state_from_dict(state.get("parts", {}))
+			if taken and state.has("plated"):
+				taken.set_meta(&"plated", true)
 			if vehicle_key == player_data.get("in", ""):
 				yours = taken
 			continue
@@ -985,6 +1002,8 @@ func apply(data: Dictionary) -> void:
 	player.velocity = Vector3.ZERO
 	if yours:
 		player.enter_vehicle(yours)
+		if yours.has_method("carry_on"):
+			yours.carry_on()
 	camera_rig.yaw = yours.rotation.y if yours else player.facing()
 	camera_rig.snap_to_target()
 	GameState.stats_from_dict(data.get("stats", {}))

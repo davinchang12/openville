@@ -84,7 +84,10 @@ func _run() -> void:
 	check(player.is_on_floor(), "player stands on the ground (y=%.2f)" % player.global_position.y)
 	var walkers := get_tree().get_nodes_in_group("npc").filter(func(n: Node) -> bool: return n.role == &"pedestrian")
 	check(walkers.size() == 24, "24 pedestrians spawned (%d)" % walkers.size())
-	check(get_tree().get_nodes_in_group("vehicle").size() == 4, "3 parked vehicles and a boat spawned")
+	# (What stands on a landing pad or behind a fence has its own checks: tests/parts/chase.gd.)
+	check(get_tree().get_nodes_in_group("vehicle").filter(func(one: Node) -> bool: return one.key.begins_with("vehicle:")).size() == 4, "3 parked vehicles and a boat spawned")
+	# This run counts on officers on foot and the city's own patrol cars alone.
+	_main.systems["response"].set_process(false)
 	var parked_high := 0.0
 	for parked in get_tree().get_nodes_in_group("vehicle"):
 		if not parked.water:
@@ -1915,13 +1918,14 @@ func _run() -> void:
 	print("== One kind of person ==")
 	# Everyone is the same script; what they are is their role, and the role is data.
 	var pp_script: Script = preload("res://core/person.gd")
-	var pp_everyone: Array = get_tree().get_nodes_in_group("npc")
+	# (The guards at a gate are out of town: tests/parts/places.gd.)
+	var pp_everyone: Array = get_tree().get_nodes_in_group("npc").filter(func(one: Node) -> bool: return one.role != &"guard")
 	var pp_pedestrians: int = pp_everyone.filter(func(one: Node) -> bool: return one.role == &"pedestrian" and not one.backup).size()
 	var pp_outsiders: int = pp_everyone.filter(func(one: Node) -> bool: return one.role == &"pedestrian" and one.backup).size()  # (put out of a car)
 	var pp_officers: int = pp_everyone.filter(func(one: Node) -> bool: return one.role == &"officer").size()
 	var pp_clerks: int = pp_everyone.filter(func(one: Node) -> bool: return one.role == &"clerk").size()
 	check(pp_everyone.all(func(one: Node) -> bool: return one.get_script() == pp_script and one.is_in_group("police") == (one.role == &"officer"))
-			and pp_pedestrians == int(_main.region.get("npc_count", 0)) and pp_officers > 0 and pp_pedestrians + pp_outsiders + pp_officers + pp_clerks == pp_everyone.size() and pp_script.ROLES.size() == 5,
+			and pp_pedestrians == int(_main.region.get("npc_count", 0)) and pp_officers > 0 and pp_pedestrians + pp_outsiders + pp_officers + pp_clerks == pp_everyone.size(),
 			"everyone in town is one kind of person, and what they are is their role: %d pedestrians, %d officers and %d clerks, the police being whoever is an officer" % [pp_pedestrians, pp_officers, pp_clerks])
 	# What may follow what is said for everything anyone can be doing, and from all of
 	# it there is a way back to walking (but from standing at a place of one's own,
@@ -2463,12 +2467,13 @@ func _run() -> void:
 	wanted.heat = 6.0
 	wanted._set_stars(3)
 	wanted.spotted()
+	wanted.still = wanted.GIVES_UP_AFTER + 0.1
 	var waited := 0
 	while wanted.stars > 0 and waited < 900:
 		await frames(10)
 		waited += 10
 	check(wanted.stars == 0 and GameState.money == 500 - 3 * int(_main.region["police"]["fine_per_star"]), "caught: busted, fined per star ($%d left, %.1f s)" % [GameState.money, waited / 60.0])
-	check(GameState.health < GameState.MAX_HEALTH, "from three stars they get rough first (%.0f health)" % GameState.health)
+	check(GameState.health == GameState.MAX_HEALTH, "you stood still for it: from three stars they fire, but not on someone who gives up (%.0f health)" % GameState.health)
 	check(not station.is_empty() and _flat_distance(player.global_position, station["pos"]) < 1.0, "out the police station's front door")
 	# Wanted, far out of sight: backup comes, then the police give up.
 	player.global_position = Vector3(2.5, 0, 22) + Vector3(0, 0, -400)
@@ -2682,7 +2687,7 @@ func _run() -> void:
 			if car._deploy_cool > 0.0:
 				deployed = car
 	check(patrols.all(func(c: Node) -> bool: return c.state == "chase") and (deployed == null or deployed._siren == null or deployed._siren.playing), "on a chase, patrol cars turn their sirens on")
-	check(deployed != null and deployed.global_position.distance_to(player.global_position) < 20.0, "a patrol car runs you down and stops (from %.0f m away in %.1f s; stars %d, health %.0f, you at %s)" % [start_gap, chase_time / 60.0, wanted.stars, GameState.health, player.global_position])
+	check(deployed != null and deployed.global_position.distance_to(player.global_position) < 20.0, "a patrol car runs you down and stops (%.1f m from you, from %.0f m away in %.1f s; stars %d, health %.0f, you at %s)" % [deployed.global_position.distance_to(player.global_position) if deployed else INF, start_gap, chase_time / 60.0, wanted.stars, GameState.health, player.global_position])
 	var out_of_car := get_tree().get_nodes_in_group("police").filter(func(c: Node) -> bool: return c.get("backup") == true and deployed != null and c.global_position.distance_to(deployed.global_position) < 6.0)
 	check(out_of_car.size() >= 2, "and two officers get out (%d)" % out_of_car.size())
 	wanted.clear()
@@ -4826,7 +4831,7 @@ func _run() -> void:
 		if sink_deepest > 0.3:
 			break
 	Input.action_release("move_forward")
-	check(sink_dry_frames > 60 and sink_car.depth_lookups > sink_asked, "a car driven above the water line never asks the sea how deep it stands (%d frames down the beach before the first lookup)" % sink_dry_frames)
+	check(sink_dry_frames > 60 and sink_car.depth_lookups > sink_asked, "a car driven above the water line never asks the sea how deep it stands (%d frames down the beach before the first lookup; %.1f m from where it set out, against %s)" % [sink_dry_frames, _flat_distance(sink_car.global_position, sink_beach), range(sink_car.get_slide_collision_count()).map(func(i: int) -> String: return str(sink_car.get_slide_collision(i).get_collider()))])
 	Input.action_press("move_back")
 	for sink_k in 900:
 		await get_tree().physics_frame

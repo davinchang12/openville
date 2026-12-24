@@ -16,6 +16,8 @@ const DriverMind := preload("res://core/driver_mind.gd")
 const VehicleContact := preload("res://core/vehicle_contact.gd")
 const VehicleWear := preload("res://core/vehicle_wear.gd")
 const VehicleGears := preload("res://core/vehicle_gears.gd")
+const LightBar := preload("res://core/light_bar.gd")
+const Pursuit := preload("res://core/pursuit.gd")
 
 ## Everyone who drives the lanes by themselves, whichever traffic they belong to: who a
 ## car asks about when it looks ahead. (Each traffic counts its own cars in its own group.)
@@ -92,8 +94,6 @@ var _wanted: Node
 var _deploy_cool := 0.0
 var _parked := 0.0
 var _siren: AudioStreamPlayer3D
-var _flashers: Array[MeshInstance3D] = []
-var _flash_time := 0.0
 ## Sent somewhere by whoever runs it (an ambulance, a fire truck, a taxi you are in), by the
 ## shortest way along the lanes; there, it stands still until it is sent on. INF: it drives
 ## about as any car does. One that is out on a call is no part of the traffic's numbers,
@@ -101,6 +101,12 @@ var _flash_time := 0.0
 var sent_to := Vector3.INF
 var on_call := false
 var hurry := false
+var _bar: Node3D
+## Sent for a chase, or to patrol out of town, and taken back after it (core/response.gd):
+## not one of the city's own.
+var sent := false
+## How it drives while it has you in front of it.
+var _pursuit: RefCounted
 var _ran_reds_before := false
 ## What to do with someone who goes for its door, when it is a taxi that stopped for them.
 var takes_aboard := Callable()
@@ -123,6 +129,8 @@ var became: Node3D
 var _searching := false
 const SEARCH_FAR := 110.0
 const CHASE_CRUISE := 15.0
+## Looking for you where they lost you they drive slowly, with the siren off.
+const SEARCH_CRUISE := 8.0
 ## How fast a car takes a turn (m/s), and a patrol car on a chase; and how hard any car
 ## brakes (m/s²).
 const TURN_SPEED := 4.5
@@ -249,53 +257,33 @@ func _make_patrol() -> void:
 	police = true
 	_home = position
 	_make_siren()
+	_pursuit = Pursuit.new()
+	_pursuit.car = self
 	_rethink = fposmod(_home.x + _home.z, RETHINK_EVERY)  # (not every patrol car in the same step)
 	_ran_reds_before = runs_reds
 	add_to_group("police")
 	_wanted = get_tree().get_first_node_in_group("wanted") if is_inside_tree() else null
 
 
-## Its siren, and bright copies of its light bar ("flashers": where each is), flashed in
-## turn while it is on.
+## Its siren and its light bar.
 func _make_siren() -> void:
 	if def.has("siren_sound"):
 		_siren = Audio.loop_player(String(def["siren_sound"]), -4.0, 90.0)
 		add_child(_siren)
-	for at: Array in def.get("flashers", [[-0.28, 1.6, 0.15], [0.28, 1.6, 0.15]]):
-		var x: float = at[0]
-		var flash := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = Vector3(0.52, 0.16, 0.28)
-		flash.mesh = box
-		var mat := StandardMaterial3D.new()
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.albedo_color = Color(1.0, 0.15, 0.1) if x < 0 or def.has("service") else Color(0.2, 0.4, 1.0)
-		flash.material_override = mat
-		flash.position = Content.vec3(at)
-		flash.visible = false
-		add_child(flash)
-		_flashers.append(flash)
+	_bar = LightBar.new()
+	_bar.setup(def)
+	add_child(_bar)
 
 
 ## In a hurry from now on, or not any more.
 func set_hurry(now: bool) -> void:
 	hurry = now
 	runs_reds = now
-	if _flashers.is_empty():
+	if _bar == null:
 		_make_siren()
 	if _siren:
 		_siren.playing = now
-	for flash in _flashers:
-		flash.visible = false
-
-
-func _flash(delta: float) -> void:
-	if _flashers.is_empty():
-		return  # (in a hurry, and no light bar: someone racing)
-	_flash_time += delta
-	var lit := int(_flash_time * 4.0) % 2
-	_flashers[0].visible = lit == 0
-	_flashers[1].visible = lit == 1
+	_bar.on = now
 
 
 ## Where it was sent, or as near as the lanes go to it?
@@ -603,7 +591,7 @@ func _square_up(delta: float) -> bool:
 
 ## Is there a siren going on it?
 func siren_on() -> bool:
-	return (police and state == "chase") or (hurry and _siren != null)
+	return (police and state == "chase" and not _searching) or (hurry and _siren != null)
 
 
 ## Nobody and nothing right behind it for so many metres.
@@ -689,7 +677,25 @@ func _heading_for() -> Vector3:
 	if mind.rage > 0.0:
 		var you := get_tree().get_first_node_in_group("player") as Node3D
 		return you.global_position if you else Vector3.INF
-	return _home if police and _on_road else Vector3.INF
+	return _home if police and _on_road and not sent else Vector3.INF
+
+
+## Off its lanes (it has been driving after you): onto the nearest that goes its way.
+func rejoin() -> void:
+	_waypoints.clear()
+	_turning.clear()
+	_lane_of.clear()
+	_aside = 0.0
+	_out = Vector3.ZERO
+	mind.aside = 0.0
+	mind.passing = null
+	_lane = lanes.lane_for(global_position, -global_basis.z)
+	_index = lanes.next_point(_lane, global_position)
+	_now_on(_lane)
+	if not _on_road:
+		global_position.y = lanes.lines[_lane][0].y
+		rotation.x = 0.0
+	_plan_lane()
 
 
 ## Every so often a car that is trying to get somewhere looks at the way there: how far
@@ -750,18 +756,18 @@ func _patrol(delta: float) -> bool:
 	state = "chase" if chasing else "walk"
 	if state != was:
 		# What is already planned stays; the next look at the way may turn it round.
-		if _siren:
-			_siren.playing = chasing
+		_bar.on = chasing
 		runs_reds = chasing or _ran_reds_before
-		for f in _flashers:
-			f.visible = false
 		if not chasing:
+			_pursuit.give_up()
 			# Each chase starts fresh. The wait between deployments only counts down during a
 			# chase, so what was left of it (and of sitting parked) used to carry over into the
 			# next one, however much later that was.
 			_deploy_cool = 0.0
 			_parked = 0.0
 	_stopped = false
+	if _siren and _siren.playing != (chasing and not _searching):
+		_siren.playing = chasing and not _searching
 	if not chasing:
 		_searching = false
 		return false
@@ -771,12 +777,13 @@ func _patrol(delta: float) -> bool:
 		_searching = true
 	elif _searching and global_position.distance_to(_wanted.last_seen) >= SEARCH_FAR:
 		_searching = false
-	_flash(delta)
 	_deploy_cool -= delta
 	if _parked > 0.0:
 		_parked -= delta
 		speed = move_toward(speed, 0.0, 14.0 * delta)
 		_stopped = true
+		return true
+	if _pursuit.drive(delta, _wanted):
 		return true
 	var to_you: Vector3 = _wanted.player_position() - global_position
 	var gap := to_you.length()
@@ -795,9 +802,10 @@ func _patrol(delta: float) -> bool:
 		_stopped = true
 		if _wanted.on_foot() < _wanted.RESPONDERS[_wanted.stars] + OFFICERS_OVER:
 			var world := get_tree().get_first_node_in_group("world_root")
-			var right := global_transform.basis.x
-			for k in 2:
-				world.spawn_cop_at(global_position + right * (1.6 if k == 0 else -1.6) + global_transform.basis.z * (0.8 - k * 1.6))
+			var crew: Dictionary = def.get("crew", {})
+			var beside := global_transform.basis.x * (_reach.size.x * 0.5 + 0.25)
+			for k in int(crew.get("count", 2)):
+				world.spawn_cop_at(global_position + beside * (1 if k % 2 == 0 else -1) + global_transform.basis.z * (0.8 - k * 1.6 if k < 2 else 2.4), StringName(crew.get("role", "officer")))
 		return true
 	return false
 
@@ -885,8 +893,6 @@ func _drive(delta: float) -> void:
 		if _patrol(delta):
 			return
 	elif on_call or mind.rage > 0.0 or sent_to != Vector3.INF:
-		if hurry:
-			_flash(delta)
 		_look_at_the_way(delta)
 		if on_call and is_there():
 			speed = move_toward(speed, 0.0, BRAKING * delta)
@@ -913,7 +919,9 @@ func _drive(delta: float) -> void:
 		_lane_of.pop_front()
 		return
 
-	var target_speed: float = CHASE_CRUISE if _chasing() or hurry else mind.cruise(cruise)
+	var target_speed: float = mind.cruise(cruise)
+	if hurry or _chasing():
+		target_speed = SEARCH_CRUISE if _searching else CHASE_CRUISE
 	if _turning[0] or (_turning.size() > 1 and _turning[1] and to_target.length() < 10.0):
 		target_speed = minf(target_speed, _turn_speed())
 	var stop_at := INF

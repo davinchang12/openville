@@ -6,6 +6,11 @@ extends RefCounted
 ##   func setup(world: Node) -> void     what it needs is on the world (player, hud, touch...)
 ##   func save() -> Dictionary           optional: what of it is kept. {} is not written.
 ##   func restore(data: Dictionary)      optional: always called on a load, {} if none was kept
+##   func populate() -> void             optional: puts what it has in the world's dynamic_root
+##                                       back there, when a load has emptied it (its own setup
+##                                       does it the first time)
+##   func busted(car: Node3D) -> String  optional: what an arrest costs you here, and what to
+##                                       say of it ("": nothing); car: what you drove, or null
 ##   func may_save() -> bool             optional: false while a save made now would be no use
 ##                                       (halfway up a wall, in the middle of a mission)
 ##
@@ -30,6 +35,11 @@ const ALL := {
 	"sea_floor": "res://core/sea_floor.gd",
 	"skills": "res://core/skills.gd",
 	"radio": "res://core/radio.gd",
+	"response": "res://core/response.gd",
+	"zones": "res://core/zones.gd",
+	"helipads": "res://core/helipads.gd",
+	"paint_shop": "res://core/paint_shop.gd",
+	"impound": "res://core/impound.gd",
 	"shots": "res://core/shots.gd",
 	"gunplay": "res://core/gunplay.gd",
 	"cover": "res://core/cover.gd",
@@ -53,6 +63,22 @@ static func start(world: Node, all: Dictionary = ALL) -> Dictionary:
 		system.setup(world)
 		started[name] = system
 	return started
+
+
+static func populate(systems: Dictionary) -> void:
+	for system: Node in systems.values():
+		if system.has_method("populate"):
+			system.populate()
+
+
+static func busted(systems: Dictionary, car: Node3D) -> Array[String]:
+	var said: Array[String] = []
+	for system: Node in systems.values():
+		if system.has_method("busted"):
+			var line: String = system.busted(car)
+			if line != "":
+				said.append(line)
+	return said
 
 
 static func save(systems: Dictionary) -> Dictionary:

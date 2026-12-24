@@ -42,7 +42,17 @@ func world(alive := false) -> Node:
 	return _main
 
 
+## Long waits need not go by the clock: on, the game runs as fast as the machine manages
+## (up to ten times). A physics step is still 1/60 s of play, and no frame has more than
+## three of them.
+func quickly(on := true) -> void:
+	Engine.time_scale = 10.0 if on else 1.0
+	Engine.physics_ticks_per_second = 600 if on else 60
+	Engine.max_physics_steps_per_frame = 3 if on else 8
+
+
 func _leave_world() -> void:
+	quickly(false)
 	if _main:
 		_main.queue_free()
 		_main = null
