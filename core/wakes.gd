@@ -136,8 +136,8 @@ func _draw(wake: Wake) -> void:
 	var trail := wake.trail
 	if is_instance_valid(wake.boat) and wake.boat.is_inside_tree():
 		var boat := wake.boat
-		var stern := boat.global_position + boat.global_basis.z * boat._half.x * 0.7
-		var much := 0.0 if boat.sunk or _under(boat) else smoothstep(FROM * 0.5, 9.0, absf(boat.speed)) * 0.75 + boat.planing * 0.25
+		var stern: Vector3 = boat.global_position + boat.global_basis.z * boat._half.x * 0.7
+		var much: float = 0.0 if boat.sunk or _under(boat) else smoothstep(FROM * 0.5, 9.0, absf(boat.speed)) * 0.75 + boat.planing * 0.25
 		var moved := INF if trail.size() < 2 else Vector2(trail[1].x - stern.x, trail[1].y - stern.z).length()
 		if moved > 40.0 and trail.size() > 1:
 			trail.clear()  # (put somewhere else)
