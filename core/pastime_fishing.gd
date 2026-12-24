@@ -106,19 +106,21 @@ func start() -> void:
 	_level = world.water.level - global_position.y
 	stand_at(Vector3.ZERO)
 	place_rival(Vector3(1.7, 0, 0.1), -0.12)
-	HandProps.give(world.player.body(), "rod")
 	if rival:
 		HandProps.give(rival._body, "rod")
 	_ready_to_cast()
 
 
 func clear() -> void:
+	world.player.body().carrying = false
 	for one: Node3D in [_float, _line, _shown]:
 		one.visible = false
 
 
 func _ready_to_cast() -> void:
 	state = READY
+	world.player.body().carrying = false
+	HandProps.give(world.player.body(), "rod")
 	_filling = 0.0
 	_float.visible = false
 	_line.visible = false
@@ -187,13 +189,12 @@ func step(delta: float) -> void:
 			_fight(delta)
 		SHOWN:
 			_wait -= delta
-			_shown.rotation.y += 0.7 * delta
 			if _wait <= 0.0:
 				_next()
 	_draw_line()
 	var to := _float.position if _float.visible else _place_of(16.0)
-	if state == SHOWN:
-		film(Vector3(-0.5, 1.75, -1.0), Vector3(0.3, 1.45, -0.1), 48.0, minf(1.0, 8.0 * delta))
+	if state == SHOWN and _shown.visible:
+		film(Vector3(-0.75, 1.6, -2.1), Vector3(0.05, 1.22, 0.0), 44.0, minf(1.0, 8.0 * delta))
 	else:
 		film(Vector3(-0.7, 2.25, 2.3), to.lerp(Vector3(0, 1.0, -4.0), 0.45), 46.0 if state == FIGHT else 56.0, 1.0 if _time < 0.1 else minf(1.0, 4.0 * delta))
 
@@ -272,9 +273,11 @@ func _landed() -> void:
 	var tint := Color(String(fish["color"]))
 	_shown.mesh = fish_mesh(tint, float(fish.get("deep", 1.0)))
 	_shown.scale = Vector3.ONE * clampf(0.42 * pow(kilos, 0.33), 0.25, 1.3)
-	_shown.position = Vector3(0.28, 1.4, -0.42)
-	_shown.rotation = Vector3(0, -1.2, 0)
+	_shown.position = Vector3(0.0, 1.13, -0.44)
+	_shown.rotation = Vector3(0, PI * 0.5 + 0.12, 0)
 	_shown.visible = true
+	HandProps.give(world.player.body(), "")
+	world.player.body().carrying = true  # (held up before you, for the look of it)
 	var pay := roundi(kilos * float(fish["worth"]))
 	GameState.earn(pay)
 	sound("sounds/splash.wav", Vector3(0, _level, -2.0), 0.0)

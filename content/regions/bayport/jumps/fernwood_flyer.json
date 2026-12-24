@@ -1,11 +1,11 @@
 {
 	"id": "bayport.fernwood_flyer",
-	"order": 9,
+	"order": 10,
 	"name": {"en": "Fernwood Flyer", "id": "Fernwood Melayang"},
-	"at": {"round": "Fernwood", "angle": 190, "out": 46},
-	"size": [4.6, 10, 2.8],
-	"needs": 22,
-	"reward": {"money": 1700},
+	"at": {"round": "Fernwood", "angle": 312, "out": 82, "turn": 90},
+	"size": [4.6, 10, 2.6],
+	"needs": 15,
+	"reward": {"money": 1800},
 	"license": "CC-BY-4.0",
 	"author": "openville-contributors"
 }

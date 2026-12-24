@@ -41,33 +41,45 @@ func build() -> void:
 		batch.put(Shapes.rounded_box(Vector3(0.17, 0.03, 0.17), 0.014), Transform3D(Basis.IDENTITY, Vector3(0.1 * side, TABLE + 0.01, 0.2 * side)), Color("a83c32"), "cloth")
 	show_batch(batch)
 	solid(Vector3(0.8, 1.0, 0.8), Vector3(0, 0.5, 0))
-	batch = MeshBatcher.new()
-	# The two forearms with the hands clasped, their elbows on the table.
-	for side: float in [-1.0, 1.0]:
-		var skin := Color("a8703f") if side > 0.0 else Color("c98f62")
-		var arm_rings: Array[PackedVector3Array] = []
-		for level: Array in [[0.0, 0.045], [0.1, 0.052], [0.22, 0.036], [0.27, 0.04], [0.33, 0.036], [0.36, 0.02]]:
+
+
+## The two forearms with the hands clasped, their elbows on the table: yours is the one to
+## the back (+Z).
+func _clasp(skins: Array[Color]) -> Node3D:
+	var batch := MeshBatcher.new()
+	for k in 2:
+		var side := 1.0 - 2.0 * k
+		var rings: Array[PackedVector3Array] = []
+		for level: Array in [[0.0, 0.046], [0.05, 0.052], [0.12, 0.052], [0.2, 0.04], [0.27, 0.031], [0.33, 0.03], [0.35, 0.02]]:
 			var ring := PackedVector3Array()
-			for k in 12:
-				ring.append(Vector3(cos(TAU * k / 12.0) * level[1], sin(TAU * k / 12.0) * level[1], level[0]))
-			arm_rings.append(ring)
-		var foot := Vector3(0.0, 0.03, 0.17 * side)
-		var to := (Vector3(0, 0.33, 0.012 * side) - foot).normalized()
-		batch.put(Shapes.loft(arm_rings), Transform3D(Basis(Vector3.RIGHT, to.cross(Vector3.RIGHT), to).orthonormalized(), foot), skin, "skin")
-	_fists = loose(batch)
-	_fists.position = Vector3(0, TABLE, 0)
+			for n in 16:
+				ring.append(Vector3(cos(TAU * n / 16.0) * level[1], sin(TAU * n / 16.0) * level[1], level[0]))
+			rings.append(ring)
+		var foot := Vector3(0.0, 0.03, 0.2 * side)
+		var to := (Vector3(0, 0.33, 0.035 * side) - foot).normalized()
+		batch.put(Shapes.loft(rings), Transform3D(Basis(Vector3.RIGHT, to.cross(Vector3.RIGHT), to).orthonormalized(), foot), skins[k], "skin")
+		# The palm, four fingers round the back of the other hand, and the thumb over it.
+		batch.put(Shapes.rounded_box(Vector3(0.088, 0.1, 0.036), 0.016), Transform3D(Basis(Vector3.RIGHT, 0.12 * side), Vector3(0, 0.375, 0.02 * side)), skins[k], "skin")
+		for n in 4:
+			batch.put(Shapes.rounded_box(Vector3(0.019, 0.022, 0.062), 0.009), Transform3D(Basis(Vector3.RIGHT, 0.35 * side), Vector3((n - 1.5) * 0.0215, 0.418 + 0.004 * side, -0.012 * side)), skins[k], "skin")
+			batch.put(Shapes.rounded_box(Vector3(0.018, 0.046, 0.019), 0.008), Transform3D(Basis(Vector3.RIGHT, -0.12 * side), Vector3((n - 1.5) * 0.0215, 0.394, -0.043 * side)), skins[k], "skin")
+		batch.put(Shapes.rounded_box(Vector3(0.022, 0.06, 0.024), 0.01), Transform3D(Basis(Vector3.BACK, 0.5 * side), Vector3(0.05 * side, 0.385, 0.0)), skins[k], "skin")
+	var made := loose(batch)
+	made.position = Vector3(0, TABLE, 0)
+	return made
 
 
 func start() -> void:
 	won = [0, 0]
 	stand_at(Vector3(-0.06, 0, 0.72))
 	place_rival(Vector3(0.06, 0, -0.72), PI)
+	_fists = _clasp([Content.color(world.player.body().skin), Content.color(String(def["rival"]["look"]["skin"]))])
 	_fists.visible = true
 	_round()
 
 
 func clear() -> void:
-	_fists.visible = false
+	_fists.queue_free()
 
 
 func _round() -> void:

@@ -754,7 +754,9 @@ func _games() -> void:
 		if not races.begin(one[2]):
 			continue
 		if one[2] == "bayport.glasswater_loop":
-			await _as_it_is("game_race_grid", 30)
+			_main.camera_rig._camera.make_current()
+			await _as_it_is("game_race_grid", 110)
+		_main.camera_rig._camera.make_current()
 		Input.action_press("move_forward")
 		await _as_it_is(one[0], one[3])
 		Input.action_release("move_forward")
@@ -772,13 +774,14 @@ func _games() -> void:
 		_camera.make_current()
 		await _shot("game_range", stand * Vector3(9.0, 4.6, 12.0), stand * Vector3(-3.0, 0.6, -9.0), 65)
 		_main.hud.visible = true
+		_main.camera_rig._camera.make_current()
 		range_.begin("bayport.range_rifle")
 		await _wait(190)
 		player.gunplay.hold_aim(true)
 		await _as_it_is("game_range_aim", 330)
 		player.gunplay.hold_aim(false)
 		range_._stop()
-	for one: Array in [["game_darts", 19.5, "bayport.marina_darts", 40], ["game_hoops", 17.0, "bayport.heron_hoops", 45], ["game_arms", 16.0, "bayport.boardwalk_arms", 110], ["game_fishing", 7.5, "bayport.pier_fishing", 50], ["game_golf", 9.0, "bayport.links_golf", 60]]:
+	for one: Array in [["game_darts", 19.5, "bayport.marina_darts", 110], ["game_hoops", 17.0, "bayport.heron_hoops", 105], ["game_arms", 16.0, "bayport.boardwalk_arms", 110], ["game_fishing", 7.5, "bayport.pier_fishing", 110], ["game_golf", 9.0, "bayport.links_golf", 60]]:
 		var table: Node3D = pastimes.table(one[2])
 		if table == null:
 			continue
@@ -789,7 +792,7 @@ func _games() -> void:
 		if not pastimes.begin(one[2], 20):
 			continue
 		if one[2] == "bayport.links_golf":
-			await _wait(20)
+			await _wait(100)
 			pastimes.game.film(Vector3(-50, 20, -34), Vector3(6, 0, -2), 62.0)
 			pastimes.set_physics_process(false)
 			await _as_it_is("game_golf_links", 2)

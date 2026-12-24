@@ -242,8 +242,8 @@ func _painted(own: int, nth: int) -> Node3D:
 	var ground := Color(SPRAYS[first])
 	var fill := Color(SPRAYS[(first + 1 + dice.randi() % 3) % SPRAYS.size()])
 	var cloud := PackedVector2Array()
-	for k in 25:
-		var a := TAU * k / 24.0
+	for k in 61:
+		var a := TAU * k / 60.0
 		cloud.append(Vector2(cos(a) * (0.62 + 0.05 * sin(a * 7.0 + first)), sin(a) * (0.44 + 0.05 * cos(a * 5.0))))
 	batch.put(_ribbon(cloud, 0.0, true), _front(0.214), ground, "paint")
 	var letters := 3 + dice.randi() % 2
@@ -251,11 +251,12 @@ func _painted(own: int, nth: int) -> Node3D:
 		var middle := Vector2(lerpf(-0.42, 0.42, (k + 0.5) / letters), dice.randf_range(-0.05, 0.05))
 		var stroke := PackedVector2Array()
 		var from := dice.randf() * TAU
-		var turns := dice.randf_range(0.7, 1.35) * (1.0 if dice.randf() < 0.5 else -1.0)
-		for i in 13:
-			var u := i / 12.0
+		var turns := dice.randf_range(0.7, 1.05) * (1.0 if dice.randf() < 0.5 else -1.0)
+		var loops: float = [1.0, 1.5, 2.0][dice.randi() % 3]  # (a bow, a hook, an eight)
+		for i in 37:
+			var u := i / 36.0
 			var a := from + TAU * turns * u
-			stroke.append(middle + Vector2(cos(a) * 0.15, sin(a) * 0.26) * (0.75 + 0.35 * sin(u * PI)) + Vector2(0.05 * sin(u * 9.0), 0.0))
+			stroke.append(middle + Vector2(cos(a) * 0.15, sin(a * loops) * 0.26) * (0.75 + 0.35 * sin(u * PI)) + Vector2(0.05 * sin(u * 9.0), 0.0))
 		batch.put(_ribbon(stroke, 0.085), _front(0.217 + 0.0015 * k), Color("20222a"), "paint")
 		batch.put(_ribbon(stroke, 0.056), _front(0.2225 + 0.0015 * k), fill.lerp(Color.WHITE, 0.12 * k), "paint")
 	var made := batch.build("Painted")

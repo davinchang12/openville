@@ -23,6 +23,7 @@ const FROM_SPEED := 11.0
 ## Down, you have to stay up this long (s).
 const STANDS := 0.9
 const LONGEST := 9.0
+const RUN_UP := 45.0
 const DEEP := 1.6  # m of the ramp under the ground, where that falls away
 
 var world: Node
@@ -42,6 +43,7 @@ func setup(p_world: Node) -> void:
 	_camera = Camera3D.new()
 	_camera.fov = 48.0
 	add_child(_camera)
+	var bare: Array[Dictionary] = []
 	for one: Dictionary in all():
 		var at := Places.find(world, one["at"])
 		if Places.known(at):
@@ -49,6 +51,9 @@ func setup(p_world: Node) -> void:
 			add_child(ramp)
 			ramp.global_transform = at
 			_ramps[one["id"]] = ramp
+			bare.append({"at": Vector2(at.origin.x, at.origin.z), "ahead": Vector2(-at.basis.z.x, -at.basis.z.z), "from": -RUN_UP, "to": RUN_UP + float(one["needs"]), "wide": 17.0})
+	if world.world_gen:
+		world.world_gen.bare = bare  # (no trees in the way, nor before the camera)
 
 
 func save() -> Dictionary:

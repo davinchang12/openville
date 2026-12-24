@@ -1,10 +1,10 @@
 {
 	"id": "bayport.marlow_high_jump",
-	"order": 11,
+	"order": 12,
 	"name": {"en": "Marlow High Jump", "id": "Lompat Tinggi Marlow"},
 	"at": {"round": "Marlow Springs", "angle": 100, "out": 46},
 	"size": [4.8, 11, 3.2],
-	"needs": 25,
+	"needs": 15,
 	"reward": {"money": 2200},
 	"license": "CC-BY-4.0",
 	"author": "openville-contributors"

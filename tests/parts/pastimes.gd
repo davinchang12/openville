@@ -115,8 +115,8 @@ func _round(range_: Node3D, id: String, well: bool) -> Array:
 			if to != Vector3.ZERO:
 				var aside := angle_difference(atan2(-sight[1].x, -sight[1].z), atan2(-to.x, -to.z))
 				var up := asin(to.y) - asin(sight[1].y)
-				_rig.turn(Vector2(-aside, -up) * 0.35)
-				held = held + 1 if sight[1].angle_to(to) < 0.006 and gunplay.steady > 0.8 else 0
+				_rig.turn(Vector2(-aside, -up) * 0.6)
+				held = held + 1 if sight[1].angle_to(to) < 0.0035 and gunplay.steady > 0.97 else 0
 				gunplay.pull(held > 2 and steps % 2 == 0)
 			if gunplay.weapon() and gunplay.weapon().loaded == 0:
 				gunplay.reload()
@@ -332,7 +332,7 @@ func _jumps() -> void:
 	var first := String(jumps.all()[0]["id"])
 	came.clear()
 	var best := float(jumps.done.get(first, 0.0))
-	await _off_it(jumps.ramp(first).global_transform, 13.0)
+	await _off_it(jumps.ramp(first).global_transform, 17.0)
 	_t.check(came.has(first) and not came[first][1] and float(jumps.done.get(first, 0.0)) == best, "too slowly, it does not count (%s)" % [came.get(first)])
 	jumps.flown.disconnect(note)
 	_t.check(jumps.all_paid, "all of them jumped, there is a machine in it")

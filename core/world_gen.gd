@@ -180,6 +180,21 @@ static func _rect_distance(p: Vector2, r: Rect2) -> float:
 	return sqrt(dx * dx + dz * dz)
 
 
+## What is kept clear of plants besides the yards: [{at, ahead: Vector2, from, to, wide}],
+## so many metres along and to either side of a line (core/stunt_jumps.gd). Put in whole,
+## never added to: the tiles are worked out on other threads.
+var bare: Array[Dictionary] = []
+
+
+func _is_bare(x: float, z: float) -> bool:
+	for one in bare:
+		var off := Vector2(x, z) - (one["at"] as Vector2)
+		var along := off.dot(one["ahead"])
+		if along > one["from"] and along < one["to"] and absf(off.cross(one["ahead"])) < one["wide"]:
+			return true
+	return false
+
+
 func is_forest(x: float, z: float) -> bool:
 	return _forest.get_noise_2d(x, z) > 0.12
 
@@ -223,7 +238,7 @@ func vegetation(x: float, z: float, h: float, slope: float) -> String:
 	if road_distance(x, z) < RoadNetwork.HALF_WIDTH + RoadNetwork.SHOULDER + 3.0:
 		return ""
 	if roads:
-		if roads.on_yard(x, z, 5.0):
+		if roads.on_yard(x, z, 5.0) or _is_bare(x, z):
 			return ""
 		var town: Dictionary = roads.settlement_at(Vector2(x, z))
 		if not town.is_empty() and town["blend"] < 0.2:

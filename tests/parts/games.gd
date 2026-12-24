@@ -13,6 +13,9 @@ const KEYS: Array[String] = ["move_forward", "move_back", "move_left", "move_rig
 var _t: Node
 var _main: Node
 var _races: Node
+var _mine: Node3D  # what the robot came in
+var _furthest := 0.0
+var _held := 0  # steps it has got no further
 
 
 func run(t: Node) -> void:
@@ -112,12 +115,15 @@ func _put(at: Vector3) -> void:
 
 
 func _a_robot_races() -> void:
+	# (Without the police, who are asked about further on: an arrest is not a lost race.)
+	for race: Dictionary in _races.all():
+		race["police"] = false
 	# In the fastest car there is, by somebody who can drive: first.
 	var place := await _race("bayport.glasswater_loop", "base.supercar", 1.0)
 	_t.check(place == 1, "a race through the streets can be won (place %d)" % place)
 	_t.check(_won("bayport.glasswater_loop") and float(_races.records["bayport.glasswater_loop"]["best"]) > 40.0, "and the time is kept")
 	# Dawdling, last.
-	place = await _race("bayport.port_run", "base.hatchback", 0.55)
+	place = await _race("bayport.port_run", "base.hatchback", 0.6)
 	_t.check(place > 3, "and lost by whoever dawdles (place %d)" % place)
 	place = await _race("bayport.pier_regatta", "", 1.0)
 	_t.check(place >= 1 and place <= 3, "a boat gets round the buoys (place %d)" % place)
@@ -127,9 +133,16 @@ func _a_robot_races() -> void:
 	_t.check(place >= 1, "the promenade can be run (place %d)" % place)
 	place = await _race("bayport.heron_triathlon", "", 1.0)
 	_t.check(place >= 1, "swim, ride and run: the triathlon can be done (place %d)" % place)
-	# Out of it halfway.
+	# Out of it halfway, and with someone who minds.
+	Content.kinds("races")["bayport.port_run"]["police"] = true
+	var minded: Array[String] = []
+	var note := func(kind: String, _where: Vector3, _by: Node) -> void: minded.append(kind)
+	GameState.crime.connect(note)
 	_races.begin("bayport.port_run")
 	await _until_off()
+	await _t.frames(3)
+	GameState.crime.disconnect(note)
+	_t.check("street_race" in minded, "racing in the streets is an offence, for whoever sees it")
 	_main.player.vehicle.health = 0.0
 	_main.player.vehicle.wrecked = true
 	await _t.frames(3)
@@ -189,14 +202,21 @@ func _race(id: String, vehicle: String, nerve: float) -> int:
 	var paces := {}
 	var steps := 0
 	var apart := 0.0
-	var harm := ""
-	var health := GameState.health
+	var tale: Array[String] = []  # what befell the robot
+	var hurt := func(amount: float) -> void:
+		if amount < 0.0:
+			tale.append("%d hurt at %d m going %d" % [-amount, _races.along, player.vehicle.speed if player.vehicle else 0.0])
+	var gone := func(how: String) -> void: tale.append(how)
+	GameState.health_changed.connect(hurt)
+	GameState.taken_out.connect(gone)
+	_mine = player.vehicle
+	_furthest = 0.0
+	_held = 0
 	while came[0] < 0 and steps < 60 * 420:
 		steps += 1
 		_drive(course, paces, nerve)
-		if GameState.health < health - 0.5:
-			harm += " %d at %d m going %d," % [health - GameState.health, _races.along, player.vehicle.speed if player.vehicle else 0.0]
-		health = GameState.health
+		if _held == 180:
+			tale.append("held at %d m by %s" % [_races.along, _what_holds(player.vehicle if player.vehicle else player)])
 		for one: Node3D in _races.rivals:
 			if one is CharacterBody3D and not one._unseen():
 				apart = maxf(apart, absf(course.off(one.global_position, one.along)))
@@ -204,10 +224,22 @@ func _race(id: String, vehicle: String, nerve: float) -> int:
 	_t.quickly(false)
 	_let_go()
 	_races.ended.disconnect(over)
+	GameState.health_changed.disconnect(hurt)
+	GameState.taken_out.disconnect(gone)
 	var behind: Array = _races.rivals.map(func(one: Node3D) -> String: return "%d" % (one.time if one.time > 0.0 else one.along - course.total()))
-	print("        %s: %.1f s, place %d; the others %s; furthest off the line near you %.1f m; energy %d, wanted %d, hurt%s%s" % [id, _races.time, came[0], " ".join(behind), apart, GameState.energy, _main.wanted.stars, harm, "" if came[0] > 0 else ", along %d of %d, gate %d, %s" % [_races.along, course.total(), _races.passed, _races._went_wrong]])
+	print("        %s: %.1f s, place %d; the others %s; furthest off the line near you %.1f m; energy %d, wanted %d; %s%s" % [id, _races.time, came[0], " ".join(behind), apart, GameState.energy, _main.wanted.stars, ", ".join(tale), "" if came[0] > 0 else ", along %d of %d, gate %d, %s" % [_races.along, course.total(), _races.passed, _races._went_wrong]])
 	await _answer(1)
 	return maxi(came[0], 0)
+
+
+## What a body that gets nowhere is up against.
+func _what_holds(body: CharacterBody3D) -> String:
+	var out: Array[String] = []
+	for k in body.get_slide_collision_count():
+		var hit := body.get_slide_collision(k)
+		if hit.get_normal().y < 0.6 and hit.get_collider():
+			out.append("%s (%s)" % [hit.get_collider().get_path(), hit.get_position() - body.global_position])
+	return ", ".join(out) if not out.is_empty() else "nothing solid"
 
 
 ## The robot's hands: what a player would press now.
@@ -218,12 +250,17 @@ func _drive(course: RefCounted, paces: Dictionary, nerve: float) -> void:
 	if _races.state != Races.RACING:
 		_let_go()
 		return
+	_held = 0 if _races.along > _furthest + 0.5 else _held + 1
+	_furthest = maxf(_furthest, _races.along)
 	if car and by in ["foot", "swim"]:
 		player.exit_vehicle()
 		return
-	if car == null and by == "bicycle":
-		for one: Node3D in _races._lent:
-			if is_instance_valid(one) and one.driver == null and Places.flat(one.global_position, player.global_position) < 9.0:
+	if car == null and not by in ["foot", "swim"]:
+		# (Off it, or not on it yet: on, as soon as you are on your feet.)
+		for one: Variant in _races._lent + [_mine]:
+			if is_instance_valid(one) and one.driver == null and Races.kind_of(one) == by and Places.flat(one.global_position, player.global_position) < 14.0 and not player.busy:
+				if "fallen" in one:
+					one.fallen = false
 				player.enter_vehicle(one)
 				return
 	if car:
@@ -231,7 +268,7 @@ func _drive(course: RefCounted, paces: Dictionary, nerve: float) -> void:
 			var grip := float(car.def.get("handling", {}).get("grip_front", 3.0))
 			paces[by] = course.paces(grip * 9.8 * 0.72 * nerve, float(car.def["steering"]) * 0.8, car.fittings.braking * 0.75, car.fittings.top_speed * nerve)
 		var past := _way_past(car, course)
-		var hands: Vector3 = Racer.hands(car, course, _races.along, past.x, minf(past.y, course.pace_at(paces[by], _races.along + absf(car.speed) * 0.12)))
+		var hands: Vector3 = Racer.hands(car, course, _races.along, past.x, minf(minf(past.y, 33.0), course.pace_at(paces[by], _races.along + absf(car.speed) * 0.12)))
 		_press("move_forward", hands.x)
 		_press("move_back", -hands.x)
 		_press("move_left", hands.y)
@@ -240,6 +277,7 @@ func _drive(course: RefCounted, paces: Dictionary, nerve: float) -> void:
 	var to: Vector3 = course.at(_races.along + 6.0) - player.global_position
 	_main.camera_rig.yaw = atan2(-to.x, -to.z)
 	_press("move_forward", 1.0)
+	_press("jump", 1.0 if by == "foot" and _held % 90 > 60 else 0.0)
 	_press("run", 1.0 if by == "foot" and GameState.energy > 4.0 or by == "swim" and GameState.energy > 40.0 else 0.0)
 
 
@@ -250,7 +288,8 @@ func _way_past(car: Node3D, course: RefCounted) -> Vector2:
 	var way: Vector3 = course.ahead(_races.along)
 	var room: Vector2 = course.leg_at(_races.along)["room"]
 	var pace := absf(car.speed)
-	var reach := 14.0 + pace * 3.0
+	var reach := 14.0 + pace * 5.0
+	var streets: bool = course.leg_at(_races.along)["way"] == "streets"
 	var others: Array[Vector3] = []  # so far on, so far to the side, so fast the same way
 	for group: StringName in [&"vehicle", &"on_wheels"]:
 		for other: Node3D in Nearby.around(group, car.global_position, reach):
@@ -268,7 +307,7 @@ func _way_past(car: Node3D, course: RefCounted) -> Vector2:
 				if meets < free:
 					free = meets
 					behind = maxf(other.z, 0.0) + maxf(other.x - 9.0, 0.0) * 0.6
-		if free > 2.2:
+		if free > (5.0 if streets and absf(aside) > 2.5 else 2.2):
 			return Vector2(aside, INF)
 		if free > longest:
 			longest = free

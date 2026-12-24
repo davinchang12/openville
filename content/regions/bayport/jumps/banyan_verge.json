@@ -1,0 +1,11 @@
+{
+	"id": "bayport.banyan_verge",
+	"order": 6,
+	"name": {"en": "Banyan Verge", "id": "Tepi Banyan"},
+	"at": {"shore": [-7, 13], "along": 0.5, "turn": 90},
+	"size": [4.2, 8, 1.8],
+	"needs": 10,
+	"reward": {"money": 900},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

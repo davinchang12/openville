@@ -86,7 +86,7 @@ func build() -> void:
 	for side: float in [-1.0, 1.0]:
 		bar(batch, Vector3(side * 0.95, 0, WALL - 0.12), Vector3(side * 0.95, 2.6, WALL - 0.12), 0.12, Color("4d3a2b"), "wood")
 	for k in 7:
-		batch.put(Shapes.rounded_box(Vector3(1.9, 0.235, 0.05), 0.02), Transform3D(Basis.IDENTITY, Vector3(0, 0.95 + k * 0.245, WALL - 0.075)), Color("7d5f43").darkened(0.12 * (k % 2)), "wood")
+		batch.put(Shapes.rounded_box(Vector3(1.9, 0.25, 0.05), 0.012), Transform3D(Basis.IDENTITY, Vector3(0, 0.95 + k * 0.245, WALL - 0.075)), Color("7d5f43").darkened(0.12 * (k % 2)), "wood")
 	var rings: Array[PackedVector3Array] = []
 	for x: float in [-1.25, 1.25]:
 		var ring := PackedVector3Array()

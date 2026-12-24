@@ -22,6 +22,7 @@ const SQUARE := 24.0
 const ROOM := 150.0
 const STEEPEST := 0.42
 const SLOPE_COSTS := 9.0
+const WOOD_COSTS := 2.5  # (between trees: they go round a wood where they can)
 const DRY := 1.2
 const DEEP := 2.2
 ## How far to the left and to the right of the line there is room for someone passing (m).
@@ -248,7 +249,7 @@ func _across(gen: RefCounted, stops: PackedVector3Array, afloat: bool) -> Packed
 				grid.set_point_solid(cell, h > gen.sea_level - DEEP)
 				continue
 			var slope := maxf(absf(h - heights[j * wide + mini(i + 1, wide - 1)]), absf(h - heights[mini(j + 1, grid.region.size.y - 1) * wide + i])) / SQUARE
-			grid.set_point_weight_scale(cell, 1.0 + slope * SLOPE_COSTS)
+			grid.set_point_weight_scale(cell, 1.0 + slope * SLOPE_COSTS + (WOOD_COSTS if gen.is_forest(cell.x * SQUARE, cell.y * SQUARE) else 0.0))
 			grid.set_point_solid(cell, h < gen.sea_level + DRY or slope > STEEPEST or _built_on(gen, Vector2(cell) * SQUARE))
 	var out := PackedVector3Array()
 	for k in range(1, stops.size()):
