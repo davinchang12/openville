@@ -186,9 +186,11 @@ func _people(at: Vector3, first: bool) -> bool:
 		var count := roundi(at_hour(_town_people().get(town["kind"], []), world.day_night.time_of_day) * _room("people"))
 		_too_many(people, count)
 		return people.size() < count and _out_in_town(town, at, first)
+	# (Who waits for a bus is one of them: core/passengers.gd.)
 	var most := wanted("people", at)
-	_too_many(people, most)
-	if people.size() < most and _out_on_a_block(&"pedestrian", at, first):
+	var own := maxi(0, most - get_tree().get_node_count_in_group(&"passengers"))
+	_too_many(people, own)
+	if people.size() < own and _out_on_a_block(&"pedestrian", at, first):
 		return true
 	var beat := int(world.region.get("police", {}).get("foot_patrol", 0)) if most > 0 else 0
 	return officers.size() < beat and _out_on_a_block(&"officer", at, first)
