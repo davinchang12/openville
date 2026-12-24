@@ -1,6 +1,7 @@
 extends RefCounted
 ## core/camera_rig.gd: the ways it looks at who it follows, and that no wall is between.
 
+const Train := preload("res://core/train.gd")
 const HAND := 0.05  # m
 
 
@@ -13,6 +14,7 @@ func run(t: Node) -> void:
 	# High over the city, where nothing drives by and nothing stands about.
 	var place := Vector3(-60, 300, -60)
 	var slab := _box(main, place - Vector3(0, 0.5, 0), Vector3(40, 1, 40))
+	slab.name = "CameraSlab"
 	player.global_position = place + Vector3(0, 0.1, 0)
 	rig.yaw = 0.0
 	rig.pitch = -0.1
@@ -56,6 +58,8 @@ func run(t: Node) -> void:
 	await t.frames(90)
 	t.check(absf(camera.fov - 70.0) < 1.0 and rig.rotation.y == rig.yaw, "and it comes back behind you")
 	await _by_key(t, main, rig, player)
+	await _stopped_behind(t, main, rig, player)
+	await _goes_by(t, main, rig, player)
 	slab.queue_free()
 
 
@@ -93,6 +97,160 @@ func _by_key(t: Node, main: Node, rig: Node3D, player: Node3D) -> void:
 	await t.frames(2)
 	t.check(not player.body().headless, "and the head is on again")
 	car.queue_free()
+
+
+## A truck, a bus, a van standing at your back, however you look and on whatever screen: what
+## you see is the street, not its paint, and it is never between you and the camera.
+func _stopped_behind(t: Node, main: Node, rig: Node3D, player: Node3D) -> void:
+	var camera: Camera3D = rig._camera
+	var window: Window = t.get_tree().root
+	var screen := window.size
+	rig.views[false] = 0
+	rig.yaw = 0.0
+	player.set_facing(0.0)
+	for screen_now: Vector2i in [Vector2i(844, 390), Vector2i(390, 844)]:
+		window.size = screen_now
+		for one: Array in [["base.fire_truck", 1.0, &"follow"], ["base.bus", 2.5, &"follow"], ["base.van", 0.45, &"follow"], ["base.fire_truck", 0.6, &"aim"]]:
+			rig.style = one[2]
+			var truck := _parked(main, one[0], player.global_position, one[1])
+			var worst := 0.0
+			var hidden := 0
+			for pitch: float in [-0.35, -0.28, 0.0, 0.2]:
+				rig.pitch = pitch
+				await t.frames(60)
+				worst = maxf(worst, _share(camera, truck))
+				hidden += int(_between(truck, camera.global_position, player.global_position + Vector3.UP * 1.6))
+			t.check(worst < 0.1 and hidden == 0, "%s stopped %.2f m behind you (%s, %d x %d): it takes %.0f%% of the picture at most and never hides you (%d times)" % [one[0], one[1], one[2], screen_now.x, screen_now.y, worst * 100.0, hidden])
+			truck.free()
+	window.size = screen
+	rig.style = &"follow"
+	rig.pitch = 0.0
+	var low := _parked(main, "base.sedan", player.global_position, 0.8)
+	await t.frames(60)
+	t.check(_share(camera, low) < 0.1, "nor is a car's roof half of it when you look straight ahead (%.0f%%)" % (_share(camera, low) * 100.0))
+	low.free()
+	# A train at the platform's edge is something solid, and no longer once it rolls.
+	var train := Train.Car.new()
+	train.sync_to_physics = false
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	shape.shape.size = train.hull.size
+	shape.position = train.hull.get_center()
+	train.add_child(shape)
+	train.collision_layer = 8
+	main.add_child(train)
+	train.global_transform = Transform3D(Basis(Vector3.UP, PI * 0.5), player.global_position + Vector3(0, 0, 2.6))
+	await t.frames(60)
+	var in_train := _share(camera, train)
+	train.collision_layer = 0
+	train.going = Vector3(1.0, 0, 0)
+	for i in 60:
+		train.global_position.x += 1.0 / 60.0
+		await t.frames(1)
+		in_train = maxf(in_train, _share(camera, train))
+	t.check(in_train < 0.1, "nor is a train behind you on a platform, standing or pulling out (%.0f%%)" % (in_train * 100.0))
+	train.free()
+	rig.pitch = -0.1
+	await t.frames(120)
+	t.check(absf(_off(rig) - 5.0) < 0.3, "gone again, the camera is back where it was (%.2f m)" % _off(rig))
+
+	var car := _parked(main, "base.hatchback", player.global_position + Vector3(3, 0, 0), 0.0)
+	await t.frames(5)
+	player.enter_vehicle(car)
+	rig.pitch = -0.05
+	await t.frames(120)
+	var alone := _off(rig)
+	var truck := _parked(main, "base.truck", car.global_position + Vector3(0, 0, car.hull.end.z), 1.2)
+	await t.frames(90)
+	t.check(alone > 7.0 and _share(camera, truck) < 0.1 and not _between(truck, camera.global_position, car.global_position + Vector3.UP * 1.3), "at the wheel with a truck close behind, it is between the two (%.2f m off, %.2f with nobody there)" % [_off(rig), alone])
+	# The same truck on your tail, up to 15 m/s: nothing moves, seen from the car.
+	for body: Node3D in [car, truck]:
+		body.set_physics_process(false)
+	var inside := 0
+	for i in 120:
+		for body: Node3D in [car, truck]:
+			body.speed = minf(15.0, i * 0.2)
+			body.global_position.z -= body.speed / 60.0
+		await t.frames(1)
+		inside += int(_within(truck, camera.global_position))
+	t.check(inside == 0, "nor is it in one that keeps up with you at 54 km/h (%d of 120 steps)" % inside)
+	car.set_physics_process(true)
+	truck.queue_free()
+	player.exit_vehicle()
+	car.queue_free()
+	player.global_position = main.get_node(^"CameraSlab").global_position + Vector3(0, 0.6, 0)
+	rig.yaw = 0.0
+	rig.snap_to_target()
+	await t.frames(60)
+
+
+## What goes by behind you: a car, right through where the camera stands, does not move it.
+## A bus takes a second to pass, and the camera makes room for it without a jolt.
+func _goes_by(t: Node, main: Node, rig: Node3D, player: Node3D) -> void:
+	rig.pitch = 0.15
+	await t.frames(120)
+	for one: Array in [["base.sedan", 9.0], ["base.van", 10.0], ["base.bus", 9.0]]:
+		var far := _off(rig)
+		var by := _parked(main, one[0], player.global_position, 0.0)
+		by.set_physics_process(false)
+		by.rotation.y = PI * 0.5
+		by.speed = one[1]
+		by.global_position = player.global_position + Vector3(16, 0, 4.6)
+		var least := far
+		var fastest := 0.0
+		var met := 0
+		var filled := 0
+		var last := far
+		for i in 200:
+			by.global_position.x -= by.speed / 60.0
+			await t.frames(1)
+			var now := _off(rig)
+			# (Of a few pictures, for a machine that draws fewer than sixty in a second.)
+			if i % 6 == 0:
+				fastest = maxf(fastest, absf(now - last) / 0.1)
+				last = now
+			least = minf(least, now)
+			met += int(_within(by, rig.global_position + rig._spring.global_basis.z * far))
+			filled += int(_within(by, rig._camera.global_position))
+		if one[0] == "base.bus":
+			t.check(met > 40 and least < 4.0 and filled <= 12, "a bus passing where the camera stood for %d steps: it comes closer (%.2f m) and is in it for %d" % [met, least, filled])
+			t.check(fastest < 14.0, "and that is a move, not a jump (%.1f m/s at most)" % fastest)
+		else:
+			t.check(met > 5 and far - least < 0.1, "%s at %d km/h goes by through where the camera stands (%d steps) and it does not move (%.2f m)" % [one[0], roundi(one[1] * 3.6), met, far - least])
+		by.queue_free()
+		await t.frames(120)
+	t.check(absf(_off(rig) - 5.0) < 0.3, "and after them it stands where it stood (%.2f m)" % _off(rig))
+
+
+## One of them with its nose so far behind a place, heading for it.
+func _parked(main: Node, id: String, place: Vector3, gap: float) -> Node3D:
+	var car: Node3D = main.spawn_vehicle(id, place + Vector3(0, 0.02, gap - Content.vehicles[id]["model"]["box"][0][2]), 0.0, "test:behind")
+	return car
+
+
+func _off(rig: Node3D) -> float:
+	return rig._camera.global_position.distance_to(rig.global_position)
+
+
+func _within(car: Node3D, at: Vector3) -> bool:
+	return car.hull.has_point(car.global_transform.affine_inverse() * at)
+
+
+func _between(car: Node3D, from: Vector3, to: Vector3) -> bool:
+	var into := car.global_transform.affine_inverse()
+	return car.hull.intersects_segment(into * from, into * to) != null
+
+
+## How much of the picture a vehicle takes up (0 to 1).
+func _share(camera: Camera3D, car: Node3D) -> float:
+	var into := car.global_transform.affine_inverse()
+	var size := camera.get_viewport().get_visible_rect().size
+	var hits := 0
+	for x in 11:
+		for y in 11:
+			var at := Vector2(x + 0.5, y + 0.5) / 11.0 * size
+			hits += int(car.hull.intersects_ray(into * camera.project_ray_origin(at), into.basis * camera.project_ray_normal(at)) != null)
+	return hits / 121.0
 
 
 func _box(main: Node, at: Vector3, size: Vector3) -> StaticBody3D:

@@ -249,6 +249,6 @@ static func fill(models: Array, firsts: Array, count: int, looks: Callable, dice
 	while there.size() < count and not free.is_empty():
 		var at: Vector2i = free.pop_at(dice.randi() % free.size())
 		there.append(at)
-		models[at.x].sit(at.y, looks.call(dice), 1.0)
+		models[at.x].sit(at.y, looks.call(dice), 1.0, "sit")
 		for part in models[at.x].who_sits(at.y).find_children("*", "GeometryInstance3D", true, false):
 			part.visibility_range_end = SEEN

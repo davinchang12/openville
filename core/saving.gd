@@ -189,7 +189,7 @@ static func free_slot() -> int:
 
 const BESIDE := 45.0
 
-## "Liberty Diner, Bayport": by the nearest shop in the city, the town or village out of it.
+## "Sunset Diner, Bayport": by the nearest shop in the city, the town or village out of it.
 func place() -> String:
 	var at: Vector3 = _world.player.global_position
 	var flat := Vector2(at.x, at.z)

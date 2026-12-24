@@ -1,0 +1,15 @@
+{
+	"id": "bayport.jun",
+	"name": {"en": "Jun"},
+	"letter": "J",
+	"at": {"home": "front", "offset": [0.8, 0, 0.6]},
+	"look": {"shirt": "blue", "pants": "denim", "skin": "skin_tan"},
+	"about": {
+		"en": "Came for a house and got a street. Talks his way in, drives his way out.",
+		"id": "Datang buat rumah, dapatnya satu jalan. Masuk pakai omongan, keluar pakai mobil."
+	},
+	"hello": {"en": "Dita. If this is about the truck, it was like that.", "id": "Dita. Kalau soal pikapmu, dari awal memang sudah begitu."},
+	"along": {"weapon": "base.pistol"},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

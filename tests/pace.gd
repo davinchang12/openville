@@ -14,7 +14,7 @@ extends Node
 ## What a player spends on the title before going in (s): the game gets things ready there.
 const ON_TITLE := 8.0
 ## name -> seconds of the game's own time
-const ROUTE := {"arriving": 6.0, "standing": 12.0, "walking": 15.0, "driving": 35.0, "leaving_town": 30.0, "chase": 30.0, "arrested": 6.0}
+const ROUTE := {"arriving": 6.0, "standing": 12.0, "walking": 15.0, "driving": 35.0, "leaving_town": 30.0, "chase": 30.0, "arrested": 6.0, "changing": 16.0}
 ## A stretch ends early when it has taken this many times as long as it should.
 const PATIENCE := 2.0
 const CAR := "base.sedan"
@@ -28,7 +28,6 @@ var _on_foot := false
 var _stars := 0
 var _line := PackedVector3Array()
 var _next := 0
-var _stuck := 0.0
 var _rescues := 0
 var _cars := 0  # taken in this stretch: a second one means the first was lost
 var _targets: Array[Vector3] = []
@@ -178,6 +177,9 @@ func _run() -> void:
 		await get_tree().process_frame
 	print("PACE_READY %d" % (Time.get_ticks_msec() - from))
 	_player = _main.player
+	var lane: int = _main.lanes.nearest_lane(_player.global_position)
+	var line: PackedVector3Array = _main.lanes.lines[lane]
+	_starts = Transform3D(Basis(Vector3.UP, _yaw(line[0], line[1])), line[0].lerp(line[1], 0.5))
 	var menu: CanvasLayer = _main.systems["menu"]
 	var hour: float = _main.day_night.time_of_day
 	menu.open_title()
@@ -201,6 +203,10 @@ func _play(stretch: String, seconds: float) -> void:
 			_targets.append(place.global_position)
 	_target = 0
 	_line.clear()
+	_next = 0
+	_past = 0
+	_into = 0.0
+	_came = 0.0
 	_rescues = 0
 	_cars = 0
 	if not _on_foot and not _targets.is_empty():
@@ -224,8 +230,11 @@ func _play(stretch: String, seconds: float) -> void:
 	var way := 0.0
 	var still := 0  # steps
 	var was := _player.global_position
-	for i in int(seconds * 60.0):
+	var steps := int(seconds * 60.0)
+	for i in steps:
 		await get_tree().physics_frame
+		if stretch == "changing" and i in [30, steps / 2]:
+			_change_over()
 		var went := minf(was.distance_to(_player.global_position), 3.0)
 		way += went
 		still += 1 if went < 0.01 else 0
@@ -239,13 +248,21 @@ func _play(stretch: String, seconds: float) -> void:
 		Input.action_release(action)
 	print("PACE " + JSON.stringify({
 		"stretch": stretch, "page": [page_from, _page_clock()], "yardstick": (yard + _yardstick()) / 2.0,
-		"metres": roundi(way), "still": roundi(still / 60.0), "rescues": _rescues, "taken": _cars, "stars": _main.wanted.stars, "people": get_tree().get_node_count_in_group(&"npc"),
+		"metres": roundi(way if _on_foot or _targets.is_empty() else _came), "still": roundi(still / 60.0), "rescues": _rescues, "taken": _cars, "stars": _main.wanted.stars, "people": get_tree().get_node_count_in_group(&"npc"),
 		"cars": get_tree().get_node_count_in_group(&"traffic") + get_tree().get_node_count_in_group(&"highway_traffic"), "nodes": get_tree().get_node_count(),
 		"draw_calls": RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
 		"frames": _frames, "hitches": _hitches}))
 	print("CENSUS %s %s" % [stretch, JSON.stringify(_census())])
 	for one in _each:
 		one.say(stretch, maxi(_frames.size(), 1))
+
+
+## Over the city to the other one you can be, and back. (On a base from before there were two,
+## you stand there.)
+func _change_over() -> void:
+	var leads: Node = _main.systems.get("leads")
+	if leads:
+		print("PACE_CHANGE to %s: %s" % [leads.other(), "off" if leads.switch() else leads.why_not(leads.other())])
 
 
 ## Who and what is there: people by what they are and how far off, everything drawn by what
@@ -364,6 +381,18 @@ func _on_added(node: Node) -> void:
 
 # --- The route ----------------------------------------------------------------------------
 
+## A drive goes by the clock: how far along the way it has come after so many steps is the
+## same in every build and on every machine, whatever the traffic lets through. The car is
+## driven after that place as a player would, and put there where it has lost it.
+const CRUISE := 15.0  # m/s, and round a corner:
+const CORNER := 7.0
+const LOST := 16.0  # m behind
+var _starts := Transform3D()  # where the drive goes on
+var _past := 0  # the point of the line the clock went by last
+var _into := 0.0  # m from there
+var _came := 0.0  # m in this stretch
+
+
 func _go_on() -> void:
 	if GameState.health < 50.0:
 		GameState.heal(GameState.MAX_HEALTH)
@@ -371,76 +400,115 @@ func _go_on() -> void:
 		_main.wanted._set_stars(_stars)
 	if _targets.is_empty():
 		return
-	if not _on_foot and _player.vehicle == null:
-		_take_a_car()
-	var who: Node3D = _player if _on_foot else _player.vehicle
-	var at := who.global_position
-	var speed := Vector2(_player.velocity.x, _player.velocity.z).length() if _on_foot else absf(who.speed)
-	while _next < _line.size() and _flat(at, _line[_next]) < (2.0 if _on_foot else 5.0 + speed * 0.35):
+	if _on_foot:
+		_walk()
+	else:
+		_drive()
+
+
+func _walk() -> void:
+	var at := _player.global_position
+	while _next < _line.size() and _flat(at, _line[_next]) < 2.0:
 		_next += 1
 	if _next >= _line.size():
 		_wait -= 1
 		if _wait <= 0:
-			_plan(who)
+			_target += 1
+			_line = _main.ways_on_foot.route(at, _targets[_target % _targets.size()])
+			_next = 0
+			_wait = 30
 		return
-	var ahead := _yaw(at, _line[_next])
-	if _on_foot:
-		_main.camera_rig.yaw = lerp_angle(_main.camera_rig.yaw, ahead, 0.1)
-		Input.action_press("move_forward")
+	_main.camera_rig.yaw = lerp_angle(_main.camera_rig.yaw, _yaw(at, _line[_next]), 0.1)
+	Input.action_press("move_forward")
+
+
+func _drive() -> void:
+	var pace := _clock()
+	if _player.vehicle == null:
+		_take_a_car()
+	var car: Node3D = _player.vehicle
+	if car.health < 60.0:
+		car.repair()  # (whether it lives through the chase is luck, and another car another drive)
+	var at := car.global_position
+	var speed := absf(car.speed)
+	while _next < _line.size() - 1 and _flat(at, _line[_next]) < 5.0 + speed * 0.35:
+		_next += 1
+	if _flat(at, _starts.origin) > LOST and _is_free(_starts.origin, car):
+		_rescues += 1
+		_put_on_the_way(car, pace)
 		return
-	var off := angle_difference(who.rotation.y, ahead)
+	if _line.is_empty():
+		return
+	var off := angle_difference(car.rotation.y, _yaw(at, _line[_next]))
 	Input.action_press("move_left", clampf(off * 2.0, 0.0, 1.0))
 	Input.action_press("move_right", clampf(-off * 2.0, 0.0, 1.0))
-	var bend := absf(off)
-	var seen := _flat(at, _line[_next])
-	for k in range(_next + 1, _line.size()):
-		seen += _flat(_line[k - 1], _line[k])
-		if seen > 12.0 + speed * 1.6:
-			break
-		bend = maxf(bend, absf(angle_difference(who.rotation.y, _yaw(_line[k - 1], _line[k]))))
-	var want := lerpf(FAST, 7.0, clampf(bend / 1.2, 0.0, 1.0))
+	var ahead := -_starts.basis.z.dot(_starts.origin - at)
+	var want := lerpf(FAST, CORNER, clampf(absf(off) / 1.2, 0.0, 1.0))
+	want = clampf(pace + ahead * 0.8, 0.0, want)
 	Input.action_press("move_forward", 1.0 if speed < want else 0.0)
 	Input.action_press("move_back", 1.0 if speed > want + 3.0 else 0.0)
-	_stuck = _stuck + 1.0 / 60.0 if speed < 1.0 else 0.0
-	if _stuck > 3.0:  # (in a wall or behind a queue: put down a little further on)
-		_rescues += 1
-		_put_on_the_way(who)
 
 
-func _plan(who: Node3D) -> void:
+## One step along the way. How fast it goes there (m/s).
+func _clock() -> float:
+	for again in _targets.size():  # (where one leads nowhere, the next)
+		if _past + 3 < _line.size():
+			break
+		_plan()
+	if _past + 3 >= _line.size():
+		return 0.0
+	var going := _yaw(_line[_past], _line[_past + 1])
+	var bend := 0.0
+	var seen := -_into
+	for k in range(_past + 1, _line.size() - 1):
+		seen += _flat(_line[k - 1], _line[k])
+		if seen > CRUISE:
+			break
+		bend = maxf(bend, absf(angle_difference(going, _yaw(_line[k], _line[k + 1]))))
+	var pace := lerpf(CRUISE, CORNER, clampf(bend / 1.2, 0.0, 1.0))
+	_into += pace / 60.0
+	_came += pace / 60.0
+	while _past + 2 < _line.size() and _into >= _flat(_line[_past], _line[_past + 1]):
+		_into -= _flat(_line[_past], _line[_past + 1])
+		_past += 1
+	var from := _line[_past]
+	var to := _line[_past + 1]
+	_starts = Transform3D(Basis(Vector3.UP, _yaw(from, to)), from.lerp(to, clampf(_into / maxf(_flat(from, to), 0.01), 0.0, 1.0)))
+	return pace
+
+
+## On to the next place, from the end of the way there is.
+func _plan() -> void:
 	_target += 1
-	var to := _targets[_target % _targets.size()]
-	if _on_foot:
-		_line = _main.ways_on_foot.route(who.global_position, to)
-	else:
-		_line = _main.lanes.route(_main.lanes.lane_for(who.global_position, -who.global_basis.z), who.global_position, to)
-	_next = 0
-	_wait = 30
+	var end := _line[-1] if _line else _starts.origin
+	var heading := end - _line[-2] if _line.size() > 1 else -_starts.basis.z
+	for point in _main.lanes.route(_main.lanes.lane_for(end, heading), end, _targets[_target % _targets.size()]):
+		if _line.is_empty() or _flat(_line[-1], point) > 0.3:
+			_line.append(point)
 
 
-func _put_on_the_way(car: Node3D) -> void:
-	_stuck = 0.0
-	_next = mini(_next + 1, _line.size() - 1)
-	if _next < 1:
-		return
-	car.global_position = _line[_next] + Vector3.UP * 0.5
-	car.rotation.y = _yaw(_line[_next - 1], _line[_next])
-	car.speed = 0.0
-	car.velocity = Vector3.ZERO
+## No other car there: put into one, it would be thrown who knows where.
+func _is_free(at: Vector3, car: Node3D) -> bool:
+	for group: StringName in [&"on_wheels", &"vehicle"]:
+		for other: Node3D in get_tree().get_nodes_in_group(group):
+			if other != car and _flat(other.global_position, at) < 6.0:
+				return false
+	return true
+
+
+func _put_on_the_way(car: Node3D, pace: float) -> void:
+	car.global_position = _starts.origin + Vector3.UP * 0.5
+	car.rotation.y = _starts.basis.get_euler().y
+	car.speed = pace
+	car.velocity = -_starts.basis.z * pace
+	_next = _past + 1
 
 
 func _take_a_car() -> void:
-	if _player.vehicle and _player.vehicle.health > 60.0:
-		return
-	if _player.vehicle:
-		_player.exit_vehicle()
-	var lane: int = _main.lanes.nearest_lane(_player.global_position)
-	var line: PackedVector3Array = _main.lanes.lines[lane]
-	var car: Node3D = _main.spawn_taken_vehicle(CAR, line[0].lerp(line[1], 0.5) + Vector3.UP * 0.3, _yaw(line[0], line[1]))
-	_player.enter_vehicle(car)
-	_cars += 1
-	_line.clear()
-	_next = 0
+	if _player.vehicle == null:
+		_player.enter_vehicle(_main.spawn_taken_vehicle(CAR, _starts.origin + Vector3.UP * 0.3, _starts.basis.get_euler().y))
+		_cars += 1
+	_put_on_the_way(_player.vehicle, CRUISE)
 
 
 static func _yaw(from: Vector3, to: Vector3) -> float:

@@ -11,11 +11,12 @@ func listen() -> void:
 
 func fill() -> void:
 	var missions := system("missions")
-	if missions.messages.is_empty():
+	var mine: Array = missions.yours()
+	if mine.is_empty():
 		words(Content.t("messages_none"), Style.MUTED)
 		return
-	for k in mini(SHOWN, missions.messages.size()):
-		_message(missions, missions.messages[-1 - k])
+	for k in mini(SHOWN, mine.size()):
+		_message(missions, mine[-1 - k])
 
 
 func _message(missions: Node, one: Dictionary) -> void:

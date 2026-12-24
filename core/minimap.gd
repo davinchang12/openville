@@ -269,13 +269,14 @@ func signs() -> Array[Dictionary]:
 		out.append({"sign": &"person" if target.is_in_group("npc") else &"goal", "at": target.global_position, "pin": &"goal_far"})
 	for event in get_tree().get_nodes_in_group("event_mark"):  # (core/random_events.gd)
 		out.append({"sign": StringName("event_" + String(event.get_meta(&"mark"))), "at": event.global_position, "pin": &""})
-	for name_: String in ["missions", "races", "pastimes", "shooting_range", "stunt_jumps", "businesses", "railway", "buses"]:  # (who has work for you, where there is something on, and what is yours)
+	for name_: String in ["missions", "races", "pastimes", "shooting_range", "stunt_jumps", "businesses", "railway", "buses", "leads"]:  # (who has work for you, where there is something on, and what is yours)
 		if world.systems.has(name_):
 			out.append_array(world.systems[name_].signs())
 	if world.route.waypoint != Vector3.INF:
 		out.append({"sign": &"mark", "at": world.route.waypoint, "pin": &"mark_far"})
-	if world.get("home"):
-		out.append({"sign": &"home", "at": world.home.global_position, "pin": &""})
+	var home: Vector3 = world.systems["leads"].home_at() if world.systems.has("leads") else world.home.global_position if world.get("home") else Vector3.INF
+	if home != Vector3.INF:
+		out.append({"sign": &"home", "at": home, "pin": &""})
 	for place: Dictionary in world.landmarks:
 		if LANDMARKS.has(place["role"]):
 			out.append({"sign": LANDMARKS[place["role"]], "at": place["pos"], "pin": &""})

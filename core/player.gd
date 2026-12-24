@@ -54,6 +54,7 @@ const WADE_SLOWEST := 0.45
 const Humanoid := preload("res://core/humanoid.gd")
 const Injury := preload("res://core/injury.gd")
 const Boat := preload("res://core/boat.gd")
+const Screen := preload("res://core/screen.gd")
 const HEIGHT := 1.8
 const LOW_HEIGHT := 1.2
 ## Crouching at this speed or more (m/s) is a slide: off at SLIDE_SPEED or as fast as you were
@@ -88,6 +89,7 @@ var vehicle: Node3D = null
 var brawl: Node
 var rival: Node3D
 var focus: Node3D = null
+var _focused_in := -1  # the picture it was last looked for in
 ## At a car's door, getting in: {"car", "left"} (the car, and the seconds still to go),
 ## or empty. See `get_in`.
 var getting_in := {}
@@ -127,6 +129,10 @@ var sway := 0.0
 var run_cost := 1.0
 var strength := 1.0
 var spread := 1.0
+## Standing your ground (core/skills.gd), 0 to 1: that much less of a blow is felt, and fully in
+## it nothing knocks you down.
+var braced := 0.0
+const BRACED_TAKES := 0.3
 ## How fast the body really came down in the last step (m/s), whatever `velocity` says.
 var _descent := 0.0
 ## How fast the last landing was (m/s), whether it hurt or not.
@@ -580,6 +586,9 @@ func _footsteps(ground_speed: float, delta: float) -> void:
 
 ## Finds the closest usable thing within reach and makes it glow softly.
 func update_focus() -> void:
+	if Screen.sparing and Engine.get_process_frames() == _focused_in:
+		return  # (once a picture will do, however many steps it takes)
+	_focused_in = Engine.get_process_frames()
 	var best: Node3D = null
 	var best_distance := INTERACT_RANGE
 	# (Through all of them, not through core/nearby.gd: a view is drawn up for whoever
@@ -830,6 +839,7 @@ func struck_by_shot(_part: StringName, damage: float, from: Node3D, point: Vecto
 
 ## Armour takes it first, and what gets through is yours.
 func _hurt(harm: float) -> void:
+	harm *= lerpf(1.0, BRACED_TAKES, braced)
 	if camera_rig:
 		camera_rig.shake(clampf(harm / 40.0, 0.08, 0.5))
 	GameState.hurt(GameState.wear_down(harm))
@@ -860,9 +870,11 @@ func struck(velocity: Vector3, _by: Node) -> void:
 	var harm := Injury.hit(Vector3(velocity.x, 0.0, velocity.z).length())
 	if harm <= 0.0:
 		return
+	harm *= lerpf(1.0, BRACED_TAKES, braced)
 	_jolt(harm)
 	GameState.hurt(GameState.wear_down(harm))
-	throw(Injury.toss(velocity))
+	if braced < 1.0:
+		throw(Injury.toss(velocity))
 
 
 ## Leave whatever you ride and fly with this velocity. No harm of its own: the landing

@@ -1,0 +1,96 @@
+{
+	"id": "bayport.two_names",
+	"title": {"en": "Two Names", "id": "Dua Nama"},
+	"lead": "bayport.dita",
+	"both": true,
+	"giver": "bayport.jun",
+	"arc": "dita",
+	"order": 63,
+	"after": ["bayport.missing_page", "bayport.loose_paper"],
+	"pay": 400,
+	"sets": {"page_found": true},
+	"call": {
+		"en": "It's Jun, from Tern Street. Mara's ledger has a page missing. Your grandfather says you've got a page missing a ledger.",
+		"id": "Ini Jun, dari Tern Street. Buku Mara kurang satu halaman. Kata kakekmu, kamu punya halaman yang kurang bukunya."
+	},
+	"cast": {
+		"jun": {"who": "bayport.jun", "at": {"home": "front", "offset": [0.8, 0, 0.6]}, "health": 160},
+		"mara": {"who": "bayport.mara", "at": {"shop": "LAUNDROMAT", "offset": [1.1, 0, 0.2], "turn": -15}, "health": 160},
+		"one": {
+			"who": "bayport.guard",
+			"at": {"shop": "LAUNDROMAT", "offset": [-6.5, 0, 0.5], "turn": -80},
+			"side": "foe",
+			"health": 80,
+			"later": true
+		},
+		"two": {
+			"who": "bayport.guard_two",
+			"at": {"shop": "LAUNDROMAT", "offset": [-7.6, 0, -0.1], "turn": -80},
+			"side": "foe",
+			"gun": "base.pistol",
+			"health": 70,
+			"later": true
+		},
+		"three": {
+			"who": "bayport.guard_three",
+			"at": {"shop": "LAUNDROMAT", "offset": [7.4, 0, 0.4], "turn": 80},
+			"side": "foe",
+			"health": 100,
+			"gives_up_at": 30,
+			"later": true
+		}
+	},
+	"steps": [
+		{
+			"do": "talk",
+			"checkpoint": true,
+			"lines": [
+				{"jun": {"en": "You're the one with the truck.", "id": "Kamu yang punya pikap itu."}},
+				{"you": {"en": "You're the one with the house.", "id": "Kamu yang punya rumah itu."}},
+				{"jun": {"en": "Halden's people are asking at the laundromat. Shall we go together?", "id": "Orang Halden lagi nanya-nanya di laundromat. Kita bareng aja?"}},
+				{"you": {"en": "I hit. You talk. Try not to swap.", "id": "Aku mukul. Kamu ngomong. Jangan sampai ketukar."}}
+			]
+		},
+		{
+			"do": "go",
+			"to": {"shop": "LAUNDROMAT"},
+			"within": 7,
+			"with": ["jun"],
+			"checkpoint": true,
+			"task": {"en": "Go to the laundromat with Jun.", "id": "Pergi ke laundromat sama Jun."},
+			"say": [
+				{"jun": {"en": "My uncle wrote the weather on every page. What does yours say?", "id": "Pamanku nulis cuaca di tiap halaman. Di punyamu tulisannya apa?"}},
+				{"you": {"en": "Fog.", "id": "Kabut."}}
+			]
+		},
+		{
+			"do": "protect",
+			"who": "mara",
+			"foes": ["one", "two", "three"],
+			"enter": ["one", "two", "three"],
+			"with": ["jun"],
+			"checkpoint": true,
+			"task": {"en": "Keep them off Mara, the two of you.", "id": "Jauhkan mereka dari Mara, kalian berdua."},
+			"say": [
+				{"three": {"en": "The ledger, please. And the page.", "id": "Bukunya, tolong. Sama halamannya."}},
+				{"jun": {"en": "Which of us is he asking?", "id": "Dia minta ke siapa?"}},
+				{"you": {"en": "Doesn't matter.", "id": "Nggak penting."}}
+			]
+		},
+		{
+			"do": "talk",
+			"who": "mara",
+			"checkpoint": true,
+			"task": {"en": "Give Mara the page.", "id": "Kasih halamannya ke Mara."},
+			"lines": [
+				{"mara": {"en": "It fits. Look at the tear. Like a coastline.", "id": "Pas. Lihat sobekannya. Kayak garis pantai."}},
+				{"jun": {"en": "Forty families, and the man who signed them away.", "id": "Empat puluh keluarga, dan orang yang neken mereka pergi."}},
+				{"you": {"en": "He can come and say it himself. I'll drive him.", "id": "Biar dia ke sini ngomong sendiri. Aku yang antar."}},
+				{"mara": {"en": "And you two? You'd better have each other's number.", "id": "Kalian berdua? Simpan nomor satu sama lain, gih."}}
+			]
+		}
+	],
+	"extras": [{"kind": "under", "seconds": 360}, {"kind": "unseen"}],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

@@ -16,6 +16,7 @@ const Injury := preload("res://core/injury.gd")
 const Crimes := preload("res://core/crimes.gd")
 const CarCrew := preload("res://core/car_crew.gd")
 const CarWindow := preload("res://core/car_window.gd")
+const Screen := preload("res://core/screen.gd")
 
 ## Crashes: an impact (speed into whatever was hit) above this does damage.
 ## How long it takes to open a door and get in (a scooter or a boat has none).
@@ -129,7 +130,11 @@ var fuel := 0.0
 var fuel_capacity := 0.0
 var lights: Node3D
 ## 100 = new, 0 = burnt out. Low health smokes, then burns, then explodes (VehicleDamage).
-var health := 100.0
+var health := 100.0:
+	set(value):
+		health = value
+		if damage:
+			damage.set_process(true)  # (it sleeps while nothing smokes)
 var wrecked := false
 var damage: Node3D
 ## Locked or not, the alarm, the window (see core/vehicle_security.gd).
@@ -413,6 +418,7 @@ func _flood() -> void:
 func set_sunk(value: bool) -> void:
 	sunk = value
 	_in_water = value
+	damage.set_process(true)
 	if sunk:
 		damage.douse()
 		if siren:
@@ -579,7 +585,7 @@ func entry_seconds() -> float:
 
 ## A car people lock, standing where its owner left it.
 func parked_by_owner() -> bool:
-	return def.has("security") and not key.begins_with("taken:") and global_position.distance_to(home.origin) < 2.0
+	return def.has("security") and not key.begins_with("taken:") and not key.begins_with("own:") and global_position.distance_to(home.origin) < 2.0
 
 
 ## Getting into someone's parked car is a theft. (With its window broken for it, that was
@@ -621,10 +627,14 @@ func handbraking() -> bool:
 
 
 func _physics_process(delta: float) -> void:
-	if _at_rest() and not (crewed or wear.leaking or wrecked or sunk or left_behind):
-		# (Parked, which most are: nothing below would change.)
+	if _dozes_for > 0.0:
+		_dozes_for -= delta
+		return
+	if _left_alone():
 		_crash_cool -= delta
 		last_impact = 0.0
+		if Screen.sparing and _far_off():
+			_dozes_for = DOZES
 		return
 	if handling and (speed != _speed_seen or rotation.y != _yaw_seen):
 		handling.reset(rotation.y != _yaw_seen)
@@ -632,6 +642,22 @@ func _physics_process(delta: float) -> void:
 	_step(delta)
 	_speed_seen = speed
 	_yaw_seen = rotation.y
+
+
+## Parked, which most are: a step of it would change nothing.
+func _left_alone() -> bool:
+	return _at_rest() and not (crewed or wear.leaking or wrecked or sunk or left_behind)
+
+
+## One that is left alone this far from you (m) is asked again only after so long (s), where
+## the device has little to spare.
+const DOZES_FROM := 60.0
+const DOZES := 0.25
+var _dozes_for := 0.0
+
+func _far_off() -> bool:
+	var player := get_tree().get_first_node_in_group("player") as Node3D
+	return player != null and player.global_position.distance_squared_to(global_position) > DOZES_FROM * DOZES_FROM
 
 
 ## What whoever drives asks of it: the pedals (-1 to 1), the wheel (+ to the left) and the

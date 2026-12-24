@@ -68,6 +68,8 @@ const ALL := {
 	"hunting": "res://core/hunting.gd",
 	"interiors": "res://core/interiors.gd",
 	"missions": "res://core/missions.gd",
+	"leads": "res://core/leads.gd",
+	"lead_ride": "res://core/lead_ride.gd",
 	"races": "res://core/races.gd",
 	"pastimes": "res://core/pastimes.gd",
 	"stunt_jumps": "res://core/stunt_jumps.gd",

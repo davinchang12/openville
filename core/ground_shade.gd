@@ -13,6 +13,7 @@ extends Node3D
 ## alpha how dark it is.
 
 const CityBuilder := preload("res://core/city_builder.gd")
+const Screen := preload("res://core/screen.gd")
 
 const SHADES := &"ground_shade"
 const FAR := 400.0
@@ -66,6 +67,11 @@ var _close: Array = []
 var _rises := PackedVector2Array()
 var _at: Array[Transform3D] = []
 var _buffer := PackedFloat32Array()
+## Of each: it stood where it was when it was last looked at. Where the device has little to
+## spare (Screen.sparing) those are looked at in turn, one in IN_TURN of them a picture.
+const IN_TURN := 4
+var _stood := PackedByteArray()
+var _turn := 0
 ## Blocks of the city whose houses have no shade yet.
 var _unshaded: Array[Vector2i] = []
 ## What stands on those that have: block -> its patches, and the box they lie in. The ones
@@ -341,6 +347,8 @@ func _look() -> void:
 	_rises = rises
 	_at = places
 	_buffer = buffer
+	_stood.resize(close.size())
+	_stood.fill(0)
 	_buffer.resize(MOST * 16)
 	_moving.multimesh.buffer = _buffer
 	_moving.multimesh.visible_instance_count = _close.size()
@@ -349,12 +357,16 @@ func _look() -> void:
 ## The patches under what is near, where it is now. (Most of it stands still.)
 func lay() -> void:
 	var moved := false
+	_turn += 1
 	for i in _close.size():
+		if _stood[i] and i > 0 and Screen.sparing and (i + _turn) % IN_TURN != 0:  # (the first is you)
+			continue
 		var thing: Variant = _close[i]
 		var here := HIDDEN
 		if is_instance_valid(thing) and thing.is_visible_in_tree():
 			here = thing.global_transform
-		if here == _at[i]:
+		_stood[i] = int(here == _at[i])
+		if _stood[i]:
 			continue
 		_at[i] = here
 		moved = true

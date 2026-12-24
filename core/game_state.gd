@@ -24,6 +24,9 @@ const MAX_HEALTH := 100.0
 const MAX_ARMOUR := 100.0
 
 var region_id := ""
+## Which of those one can play you are now, by their id (core/leads.gd). "" where a region has
+## nobody in particular.
+var who := ""
 var money := 0
 var energy := MAX_ENERGY
 var carrying := ""

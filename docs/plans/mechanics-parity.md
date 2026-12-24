@@ -24,7 +24,7 @@ it is scored row by row in section 3:
 | 3 | Deep: comparable variety, driven by data, and other systems react to it. |
 
 **Parity is every row at 2 or more, and the ten core rows (marked ●) at 3.** Today the
-card reads 137 of 186.
+card reads 139 of 186.
 
 ## 2. What it does not mean
 
@@ -63,7 +63,7 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | 7 | Parachute | steer, brake, land | you leave a plane in the air going as it goes, fall spread out or head first, steer, open it, glide, turn by the toggles, brake, stall when braked too long, flare to land on your feet or be hurt, cut it away, come down in water; from under a seat, a rack or the gun store (8.3; `tests/parts/air.gd`: "a flare takes more than half off the way down", "braked too long it folds and drops") | 2 | done |
 | 8 | Cameras | third person at several distances, first person, cinematic, aim | three distances, first person on foot and at the wheel (a dashboard with dials, your hands on the wheel), a cinematic one at the wheel that cuts between four sides, look behind, aim; one key goes through them (4.9, `tests/parts/camera.gd`) | 2 | done |
 | 9 | Skills | eight that grow by doing (175 m run = +1% stamina) | seven that grow by doing: stamina, strength, driving, shooting, breath, stealth, flying; quick at first, slower the better you are, saved; what a run costs, how hard a blow is, the grip a driver finds, how wide your shots go, how long a breath and the slow seconds last, how far steps carry (nothing flies yet) (9.1, `tests/parts/skills.gd`) | 2 | done |
-| 10 | A special ability | one per protagonist: slowed time on foot or at the wheel, a rage | time slowed to about a third for up to 8 s, on foot or at the wheel, earned by climbs, takedowns, what a dive brings up and driving fast without a scratch (9.2, `tests/parts/skills.gd`) | 2 | done |
+| 10 | A special ability | one per protagonist: slowed time on foot or at the wheel, a rage | one for each of the two (9.10): Dita stands her ground, hits harder and feels less; Jun has time slowed to about a third for up to 8 s, on foot or at the wheel, earned by climbs, takedowns, what a dive brings up and driving fast without a scratch (9.2, `tests/parts/skills.gd`) | 2 | done |
 
 ### Combat
 
@@ -125,7 +125,7 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | 44 ● | Heists | board, approach, crew cuts of 4 to 15%, setup errands | one, in the bank: planned at a board at home, quiet or loud, a box man and a driver chosen by skill against cut (which is the time the vault takes and the car outside), two errands, eight bags for as long as you dare, the split; failed, it goes on from its last checkpoint (`tests/parts/missions.gd`, both ways) | 3 | done |
 | 45 | Side stories | givers on the map with their own arcs | three with their own people and two or three missions each, by the giver's letter on the map, at their hours; they write when something is up (`tests/parts/missions.gd`, `phone.gd`) | 2 | done |
 | 46 | Random events | 57 events of about 32 kinds | 13 kinds as data, one at a time with a cooldown, a dot on the map and a small reward: catch, stop, stay by, bring, race (6.5; `tests/parts/street_life.gd`) | 2 | done |
-| 47 | More than one protagonist | three, switched at will | one | 0 | M9 |
+| 47 | More than one protagonist | three, switched at will | two, Jun and Dita Pell, each with a look, a home, a car, money, clothes, weapons, skills, stars and a special ability of their own. One key, a pad's button held, a button on glass or the phone takes you over the city to wherever the day of the other one has them; not in a chase, a fight, a race or a job of one, and you are told why. The one you left goes on by the hour and is met in the street; asked, they come along, cover you, wait with the car or drive, and you can change places in the middle of it. Dita has three missions, the last for both. A save has both, an old one the second at her beginning (9.10, `tests/parts/leads.gd`). Not three, and few missions are for two | 2 | done |
 | 48 | Completion | collectibles, stunt jumps, a 100% list | fifty radio parts, twenty painted cabinets to photograph, twelve bottles with notes, twelve ramps with a camera beside them; a list on the phone and in the pause menu that every system adds its own line to, and something worth having at 25, 50, 75 and 100 % (9.6, `tests/parts/pastimes.gd`: "with everything done it is a hundred") | 2 | done |
 | 49 | Races | street, off-road, sea, air | eleven from files: streets by car and motorbike, open country, bicycles, boats, on foot, a triathlon; up to five rivals who drive the course themselves, with nerve, mistakes and slipstream; gates, laps, prizes, records, hours, a patrol that minds; none in the air (9.3, `tests/parts/games.gd`) | 2 | done |
 | 50 | Pastimes | golf, tennis, darts, triathlon, cinema | darts, hoops, arm wrestling, fishing off the pier and off the quay, three holes of golf, each against someone who plays by the same rules, for a stake; the triathlon is a race (9.5, `tests/parts/pastimes.gd`: each is won by a good hand and lost by a bad one) | 2 | done |
@@ -152,7 +152,7 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | 61 | Menus and settings | pause, options, rebinding | title over the living city, a pause that stops everything, picture, volume, language and look settings, every key and pad button movable; by keys, pad and finger (`tests/parts/front.gd`, `tests/web_look.py`) | 2 | – |
 | 62 | Radio and music | stations, a way to pick one, news that follows the story | four stations of our own music, on the air whether you listen or not, a dial on one key, hosts who tell what you have been up to; heard from the car beside you, dull under water (4.8, `tests/parts/radio.gd`) | 2 | done |
 
-**Total today: 137 of 186** (62 rows × 3). Zero in 1, one in 0, two in 46, three in 15.
+**Total today: 139 of 186** (62 rows × 3). Zero in 0, one in 0, two in 47, three in 15.
 
 ### The ten core rows at 3
 
@@ -196,7 +196,7 @@ Three ways to climb the card.
 
 ## 5. Data shapes first
 
-Eight shapes carry most of the card. Each is named with its first user, because that
+Nine shapes carry most of the card. Each is named with its first user, because that
 is what decides whether the shape is right. The number is the PR that builds it.
 
 | Shape | The one question it answers | First user | Replaces |
@@ -209,6 +209,42 @@ is what decides whether the shape is right. The number is the PR that builds it.
 | **Handling** (4.1a ✅) | which way is this vehicle really moving? | the handbrake | one scalar speed along the nose |
 | **Objective** (5.1) | what must happen next, and what ends it? | today's delivery job and taxi fare, moved onto it | two hand-written job scripts |
 | **Scenario** (6.1) | what would someone be doing here at this hour? | a bench, a queue, a bus stop | walkers who only walk |
+| **Person** (9.10) | what is a protagonist's own, and what is the city's? | leaving one of two and taking up the other | one set of player state that every system takes for granted |
+
+### A person and the world
+
+There are two people to play (`content/regions/<region>/leads/`), and one of them at a
+time. `core/leads.gd` is the only place that knows it: every other system goes on holding
+the state of "you", and is given somebody else's when you change. What each thing belongs to:
+
+| A person's | The world's |
+|---|---|
+| where they are, which way they face, the car they sit in | the time, the weather, the day |
+| money, energy, health, what is in their hands, the errand they took | every car and thing lying about, and whether a car is reported stolen |
+| clothes, hair, ink (`clothes`) | which missions are done, the facts of the story, medals |
+| weapons, rounds, armour, kit (`gunplay`), a packed parachute, tank and net | the locker and the trunks |
+| what they are good at, their slow seconds (`skills`), their ability | records: races, games, jumps, the range, the flying school, finds |
+| rooms rented, books read (`indoors`) | businesses, and the prices of shares |
+| shares held (`market`), licence, wrongs and bag (`hunting`) | the book of animals |
+| what gangs and shopkeepers hold against them (`gangs`, `robbery`) | the pound, the radio |
+| **what the police know**: stars, description, last seen (`wanted`) | which officers and witnesses there are |
+| their messages, where they are headed on the map | |
+
+A person who is put aside is one dictionary, in the shape a save already has:
+
+```
+{"player": {"pos", "rot", "in"}, "stats": {...}, "job": {...}, "wanted": {...},
+ "waypoint": [x, y, z], "systems": {"clothes": {...}, "skills": {...}, ...}, "left": hour}
+```
+
+A save keeps the one you play where a save has always had the player, and the other under
+`systems.leads`: `{"who": id, "others": {id: that dictionary}}`. A save from before has no
+such key: you are the first of the two, and the other is at their beginning. What somebody
+saw is an incident with a name on it (`"who"`), so that a call that comes in after you have
+changed lands on whoever did it.
+
+Where somebody is who is not being played is a line of their timetable (`day` in their
+file) and the hour. They get a body only when you are near enough to see one.
 
 ### Choices without screens
 
@@ -654,8 +690,9 @@ Loop test: take off, fly under a bridge, jump, land by parachute on the pier.
 - 9.8 `feat(tools): director mode`: set the hour, the weather, the density, who you
   are.
 - 9.9 `feat(tools): replays`.
-- 9.10 ◆ `feat(people): a second protagonist`: switch to them; the one you left goes
-  on with their day (decision 3).
+- 9.10 ◆ ✅ `feat(leads): a second protagonist`: `core/leads.gd` holds whoever you are not,
+  `core/lead_flight.gd` is the way over, `core/lead_ride.gd` being driven by the other.
+  Who they are is `content/regions/bayport/leads/` (decision 3).
 
 Loop test: win a race, switch protagonist, find the first one where their day took
 them.
@@ -699,7 +736,7 @@ planned above.
 | Car theft gated by the car's security | R6 starts it | R6 |
 | Stores and banks robbed without a mission, with cooldowns | stores and a van are here (5.2); the bank only by its mission | 5.2 |
 | 15 save slots and an autosave | eight and an autosave | 1.3 |
-| Two protagonists who can act together: the partner drives, covers you or waits with the car | switching is planned; acting together is a stretch on top of allies | 9.10, 5.6 |
+| Two protagonists who can act together: the partner drives, covers you or waits with the car | done, on top of allies: `core/company.gd`, `core/lead_ride.gd`; one mission so far lets you change over in the middle of it (`"both"`) | 9.10, 5.6 |
 | A criminal reputation that changes how people react | stretch | 6.7 |
 | Weather that differs by district | stretch; `Weather` is one state today | – |
 | About 600,000 pedestrian animations | not matchable; see section 2 | – |
@@ -782,8 +819,8 @@ The work does not wait on these, but each can be overturned before the PR named.
    follows pillar 2 and is where the genre went.
 2. **Someone shot goes down and stays down until nobody is looking**, then is gone;
    an ambulance may come first (6.4). No blood, as the design rules say.
-3. **One protagonist until M9.** Missions are written for one player character; a
-   second you can switch to is the last line of the plan (9.10), and parity needs it.
+3. **One protagonist until M9**, and from then on two (9.10). A mission belongs to one of
+   them (`lead`, the first where it does not say).
 4. **Five stars brings the military**, as item 11 says, although the benchmark never
    sends it.
 5. **The city grew in one step** (1.5), to 16×26 blocks: once it is streamed, how long it
@@ -802,7 +839,7 @@ The work does not wait on these, but each can be overturned before the PR named.
 - The scorecard in section 3 is edited by the PR that moves a row, with the test that
   justifies the new score.
 - A milestone is done when its loop test passes in CI and every row it names reads 2.
-- The total is the one number: 137 of 186 today (32 when this plan was written). Every row at 2 is 124, and the ten
+- The total is the one number: 139 of 186 today (32 when this plan was written). Every row at 2 is 124, and the ten
   core rows at 3 make parity 134 or more.
 
 ## References

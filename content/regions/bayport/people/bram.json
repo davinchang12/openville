@@ -1,0 +1,15 @@
+{
+	"id": "bayport.bram",
+	"name": {"en": "Bram Oster"},
+	"letter": "B",
+	"at": {"pier": "end", "offset": [1.4, 0, 1.5], "turn": 160},
+	"hours": [5, 21],
+	"look": {"shirt": "mustard", "pants": "navy", "skin": "skin_light"},
+	"about": {
+		"en": "Skipper of the Constance. Pays on Fridays, when Halden pays him.",
+		"id": "Nakhoda Constance. Gajian hari Jumat, kalau Halden bayar dia."
+	},
+	"hello": {"en": "Constance. If you're Halden, she's sunk.", "id": "Constance. Kalau ini Halden, kapalnya sudah karam."},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

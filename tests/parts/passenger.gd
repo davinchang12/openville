@@ -195,7 +195,7 @@ func _aboard() -> void:
 	t.check(glows and transit.aboard(railway, 0) and transit.paid and not transit.ticket, "through the open door, and you are aboard with a ticket (%s)" % glows)
 	var car: Node3D = body.cars[transit.seat.x]
 	var inside: Vector3 = car.global_transform.affine_inverse() * player.global_position
-	t.check(absf(inside.x) < 1.2 and absf(inside.z) < 7.8 and player._model.pose == "drive" and player.visible, "in a seat by the door (%s)" % inside.snappedf(0.1))
+	t.check(absf(inside.x) < 1.2 and absf(inside.z) < 7.8 and player._model.pose == "sit" and player.visible, "in a seat by the door (%s)" % inside.snappedf(0.1))
 	transit.stand_or_sit()
 	await t.frames(60)
 	inside = car.global_transform.affine_inverse() * player.global_position
