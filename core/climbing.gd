@@ -15,8 +15,10 @@ const VAULTED := 1.25
 const HIGHEST := 2.45
 ## How far under an edge the feet of someone hanging from it are.
 const HANG := 2.0
-## In the air, an edge this far over the feet is within the hands' reach.
-const GRABBED := Vector2(1.35, 2.15)
+## In the air, an edge this far over the feet is within the hands' reach, and from this near
+## the body goes on up without hanging first.
+const GRABBED := Vector2(0.4, 2.15)
+const PULLED_UP := 1.75
 ## Between two tries at a ledge that has just been let go (s).
 const AGAIN_AFTER := 0.45
 ## Up on a ledge from hanging: how far along (Motion.STAGES "mantle"), how high the feet are
@@ -51,8 +53,9 @@ func setup(world: Node) -> void:
 
 
 func let_go() -> void:
+	if not doing.is_empty():
+		_wait = AGAIN_AFTER
 	doing = {}
-	_wait = AGAIN_AFTER
 
 
 func move_player(who: CharacterBody3D, delta: float) -> bool:
@@ -85,7 +88,7 @@ func _begin(who: CharacterBody3D) -> bool:
 		if not who.wants_to_jump():
 			return false
 		var speed := Vector2(who.velocity.x, who.velocity.z).length()
-		var ledge := find(who, way.normalized() if moving else _ahead(who), LOWEST if not who.swimming else 0.9, HIGHEST, (0.8 if moving else 0.62) + speed * 0.08)
+		var ledge := find(who, way.normalized() if moving else _ahead(who), LOWEST if not who.swimming else 0.9, HIGHEST, (1.0 if moving else 0.62) + speed * 0.08)
 		if ledge.is_empty():
 			return false
 		if ledge.has("landing"):
@@ -98,7 +101,15 @@ func _begin(who: CharacterBody3D) -> bool:
 		return true
 	if moving and who.velocity.y < 1.5:
 		var ledge := find(who, way.normalized(), GRABBED.x, GRABBED.y, 0.75)
-		if not ledge.is_empty() and not ledge.has("landing"):
+		if ledge.is_empty():
+			return false
+		if ledge.has("landing"):
+			_vault(who, ledge, Vector2(who.velocity.x, who.velocity.z).length())
+			return true
+		if ledge["high"] < PULLED_UP and (ledge["room"] or ledge["thin"]):
+			_climb_up(who, ledge)
+			return true
+		if ledge["high"] > HANG - 0.65:
 			_start_hanging(who, ledge)
 			return true
 	return false
@@ -156,7 +167,7 @@ func find(who: CharacterBody3D, way: Vector3, lowest: float, highest: float, rea
 	var edge := Vector3(at.x, y, at.z)
 	var out := {"edge": edge, "normal": normal, "high": y - feet.y, "room": false, "thin": false}
 	if y - feet.y <= VAULTED:
-		var landing := _other_side(who, edge, normal)
+		var landing := _other_side(who, edge, normal, car)
 		if landing != Vector3.INF:
 			out["landing"] = landing
 			return out
@@ -173,14 +184,14 @@ func find(who: CharacterBody3D, way: Vector3, lowest: float, highest: float, rea
 
 ## Where the feet come down beyond something low, or INF if it is too wide or there is no
 ## room there. (Something deep behind it is fine: that is a fall.)
-func _other_side(who: CharacterBody3D, edge: Vector3, normal: Vector3) -> Vector3:
+func _other_side(who: CharacterBody3D, edge: Vector3, normal: Vector3, car: Object) -> Vector3:
 	var over := edge + Vector3.UP * 0.5
 	var across := 0.5
 	while across <= VAULT_ACROSS:
 		var there := edge - normal * across
-		if not _ray(over + normal * 0.3, over - normal * (across + 0.35)).is_empty():
+		if not _ray(over + normal * 0.3, over - normal * (across + 0.35), car).is_empty():
 			return Vector3.INF
-		var ground := _ray(there + Vector3.UP * 0.35, there + Vector3.DOWN * 8.0)
+		var ground := _ray(there + Vector3.UP * 0.35, there + Vector3.DOWN * 8.0, car)
 		var landing := Vector3(there.x, maxf(edge.y - 1.35, ground["position"].y if not ground.is_empty() else -INF), there.z)
 		if (ground.is_empty() or ground["position"].y < edge.y - 0.4) and who.fits(landing, who.LOW_HEIGHT):
 			return landing
@@ -202,9 +213,9 @@ static func _car_top(car: Node3D, at: Vector3) -> float:
 	return car.global_position.y + (high if high > 0.0 else 1.0)
 
 
-func _ray(from: Vector3, to: Vector3) -> Dictionary:
+func _ray(from: Vector3, to: Vector3, but_for: Object = null) -> Dictionary:
 	var query := PhysicsRayQueryParameters3D.create(from, to, SOLID)
-	query.exclude = [player.get_rid()]
+	query.exclude = [player.get_rid()] if but_for == null else [player.get_rid(), (but_for as CollisionObject3D).get_rid()]
 	return player.get_world_3d().direct_space_state.intersect_ray(query)
 
 
@@ -230,6 +241,8 @@ func _along(who: CharacterBody3D, delta: float) -> void:
 	if time >= marks[last][0]:
 		who.global_position = marks[last][1]
 		who.hand_back(doing["leaving"])
+		# (What is left of this step belongs to the way on, or a run would falter here.)
+		who.move_and_collide(_flat(doing["leaving"]) * (time - marks[last][0]))
 		who.did.emit(&"strength", 0.7)
 		who.done_well.emit(0.015)
 		doing = {}

@@ -204,18 +204,20 @@ func _vault() -> void:
 
 
 func _climb() -> void:
-	for high: float in [1.7, 2.35]:
+	# From close by, and from two steps off, where a jump brings the edge to the hands.
+	for one: Array in [[1.7, 13.0], [2.35, 13.0], [1.7, 14.0], [2.35, 13.6]]:
+		var high: float = one[0]
 		var block := _box(Vector3(0, high * 0.5, 10), Vector3(6, high, 4))
-		await _stand(Vector3(0, 0.05, 13.0))
+		await _stand(Vector3(0, 0.05, one[1]))
 		Input.action_press("move_forward")
 		await _tap("jump")
 		var steps := 0
-		while _player.busy and steps < 150:
+		while (_player.busy or not _player.is_on_floor()) and steps < 150:
 			await _steps(1)
 			steps += 1
 		Input.action_release("move_forward")
 		await _steps(10)
-		_t.check(absf(_here().y - high) < 0.06 and steps < 110, "up on something %.2f m high (%.2f, after %d steps)" % [high, _here().y, steps])
+		_t.check(absf(_here().y - high) < 0.06 and steps < 110, "up on something %.2f m high from %.1f m off (%.2f, after %d steps)" % [high, one[1] - 12.0, _here().y, steps])
 		block.queue_free()
 	var tower := _box(Vector3(0, 1.6, 10), Vector3(6, 3.2, 4))
 	await _stand(Vector3(0, 0.05, 12.7))
@@ -259,6 +261,7 @@ func _never_through() -> void:
 func _hang() -> void:
 	var block := _box(Vector3(0, 6.0, 5), Vector3(6, 4.0, 4))
 	await _stand(Vector3(0, 0.05, 7.5))
+	await _steps(30)
 	Input.action_press("move_forward")
 	_player.global_position = PLACE + Vector3(0, 6.9, 7.4)
 	_player.velocity = Vector3.ZERO

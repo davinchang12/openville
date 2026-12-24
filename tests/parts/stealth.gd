@@ -23,7 +23,8 @@ func run(t: Node) -> void:
 	main.day_night.set_time(12.0)
 	main.weather.forced = "clear"
 	for npc in t.get_tree().get_nodes_in_group("npc"):
-		npc.queue_free()
+		if npc.get("role") != &"clerk":  # (who the shops open and shut with)
+			npc.queue_free()
 	await t.frames(2)
 	player.global_position = Vector3(0, 0.1, 26)
 	player.velocity = Vector3.ZERO

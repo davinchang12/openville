@@ -16,7 +16,7 @@ const CORAL_COLORS := [Color("e2725b"), Color("e8a13a"), Color("c94f7c"), Color(
 const FISH := 30
 ## From the wreck (m, east and south of it), and what is in it.
 const CRATES := [
-	[Vector2(2.6, 1.8), 900], [Vector2(-3.4, 3.0), 260], [Vector2(9.0, -7.0), 180], [Vector2(-12.0, -5.0), 220],
+	[Vector2(3.5, -0.4), 900], [Vector2(-3.4, 3.0), 260], [Vector2(9.0, -7.0), 180], [Vector2(-12.0, -5.0), 220],
 	[Vector2(17.0, 11.0), 340], [Vector2(-9.0, 18.0), 300]]
 
 const WRECK := {"parts": [

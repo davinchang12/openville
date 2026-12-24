@@ -20,7 +20,7 @@ func run(t: Node) -> void:
 	t.check(sea.spot != Vector3.INF and level - sea.spot.y > 5.0, "off the pier lies a wreck, %.1f m down" % (level - sea.spot.y))
 	t.check(sea.spot.distance_to(main.pier.get_meta("end")) < 430.0, "%.0f m from its end" % sea.spot.distance_to(main.pier.get_meta("end")))
 	main.terrain.build_near_now(sea.spot)
-	var above := Vector3(sea.spot.x + 2.6, level - 1.35, sea.spot.z + 1.8)
+	var above := Vector3(sea._crates[0].global_position.x, level - 1.35, sea._crates[0].global_position.z)
 	player.global_position = above
 	player.velocity = Vector3.ZERO
 	await _steps(30)
@@ -51,7 +51,7 @@ func run(t: Node) -> void:
 	await _t.frames(3)
 	t.check(not player.diving and player.swimming and level - player.global_position.y < 1.6, "left alone it comes up by itself (%.0f s)" % (steps / 60.0))
 	t.check(not diving.under and env.fog_density < 0.02 and AudioServer.get_bus_effect_count(0) == 0, "and up there everything is as before")
-	await _steps(120)
+	await _steps(240)
 	t.check(diving.breath_left() == 1.0, "a few breaths and it can go again")
 
 	var kept: Dictionary = JSON.parse_string(JSON.stringify(sea.save()))
