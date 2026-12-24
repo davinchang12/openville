@@ -6,6 +6,7 @@ extends Node
 ## one could tell who they are: from the street a row of them costs nothing.
 
 const Room := preload("res://core/room.gd")
+const Workers := preload("res://core/workers.gd")
 
 ## From the camera to a room's door (m): built within the first, gone beyond the second.
 const NEAR := 42.0
@@ -131,14 +132,24 @@ func _doors_near(at: Vector3, within := NEAR) -> Array[int]:
 func _look(eye: Vector3, camera: Camera3D) -> void:
 	var you: Vector3 = _world.player.global_position
 	# (From you as from the camera: that may still be on its way to where you were put.)
+	var new: Array[int] = []
 	for n in _doors_near(eye) + _doors_near(you):
-		if not _rooms.has(n):
-			_begin(n)
+		if not _rooms.has(n) and not new.has(n):
+			new.append(n)
+	if Workers.apart and new.size() > 1:
+		new.sort_custom(func(a: int, b: int) -> bool: return eye.distance_squared_to(places[a]["facade"].origin) < eye.distance_squared_to(places[b]["facade"].origin))
+		new.resize(1)
+		_look_in = 0.0
+	for n in new:
+		_begin(n)
 	for n: int in _rooms.keys():
 		var door: Vector3 = places[n]["facade"].origin
 		if minf(eye.distance_to(door), you.distance_to(door)) > FAR and not _rooms[n].holds(you) and not _rooms[n].busy():
 			_rooms[n].leave()
 			_rooms.erase(n)
+			if Workers.apart:
+				_look_in = 0.0
+				break
 	var in_passing := you.distance_to(_you_were) > GOING_BY * LOOK
 	_you_were = you
 	for room: Node3D in _rooms.values():

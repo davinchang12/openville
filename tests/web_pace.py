@@ -303,7 +303,7 @@ def report(got: dict) -> list:
         for program in sorted(made, key=lambda program: -program["took"])[:12]:
             lines.append(f"  - shader, {program['took']:.0f} ms: {' '.join(program['uniforms'])} ({' '.join(d for d in program['defines'] if not d.endswith('_USED'))})")
         worst = sorted(one["hitches"], key=lambda h: -sum(one["frames"][h[0]][2:7]))[:6]
-        for number, added in worst:
+        for number, added, *_ in worst:
             frame = one["frames"][number]
             lines.append(f"  - frame {number}: {frame[1]} steps; " + ", ".join(f"{PARTS[k]} {frame[2 + k] / 1000:.0f}" for k in range(len(PARTS)))
                          + f"; {frame[7]} nodes came in " + str(dict(sorted(added.items(), key=lambda kv: -kv[1])[:6])))

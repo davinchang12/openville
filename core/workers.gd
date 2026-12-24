@@ -3,6 +3,8 @@ extends RefCounted
 ## and only where the page is isolated).
 
 static var there := _look()
+## (Being tried: one room comes or goes a picture, and one block goes.)
+static var apart: bool = OS.has_feature("web") and bool(JavaScriptBridge.eval("window.apart === 1", true))
 
 
 static func _look() -> bool:

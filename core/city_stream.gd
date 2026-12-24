@@ -109,6 +109,7 @@ var _solid_wanted: Array[int] = []
 var _wanted: Array[int] = []
 var _props: Array[Array] = []  # [the Node3D of a block's solids, what is still to be put there]
 var _going: Array[int] = []
+var _one_went := false
 var _nearest_missing := INF
 var _far_left: Array[Array] = []
 var _far_making: CityFar
@@ -280,6 +281,7 @@ func _process(delta: float) -> void:
 	var moved := maxf(eye.distance_to(_looked_from), feet.distance_to(_feet))
 	if moved > MOVED or (_look_in <= 0.0 and (moved > STOOD or not _all_there)):
 		_look(eye, feet, -camera.global_basis.z if camera else Vector3.ZERO)
+	_one_went = false
 	var allowed := _allowance(delta)
 	_credit = minf(_credit + allowed, allowed)
 	_all_there = false
@@ -402,7 +404,8 @@ func _work() -> bool:
 		_put_prop()
 	elif not _solid_wanted.is_empty():
 		_begin_solid(_solid_wanted.pop_back())
-	elif not _going.is_empty():
+	elif not _going.is_empty() and not (Workers.apart and _one_went and not _at_once):
+		_one_went = true
 		_let_go(_going.pop_back())
 	elif far_first and (_far_making or not _far_left.is_empty()):
 		if _far_making == null:

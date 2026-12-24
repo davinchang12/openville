@@ -40,8 +40,8 @@ def main() -> int:
     all_of, failed = {name: [] for name, _ in builds}, []
     for go in range(goes):
         for name, where in builds[go % len(builds):] + builds[:go % len(builds)]:
-            path, _, workers = where.partition(":")
-            got = web_pace.measure(path, out, f"{name}_{go}", 4 if phone else 1, "phone" if phone else "browser", (422, 195) if phone else (480, 270), True, False, 0, 1, False, f"window.workers = {workers or 0}")
+            path, workers, apart = (where + ":0:0").split(":")[:3]
+            got = web_pace.measure(path, out, f"{name}_{go}", 4 if phone else 1, "phone" if phone else "browser", (422, 195) if phone else (480, 270), True, False, 0, 1, False, f"window.workers = {workers}; window.apart = {apart}")
             (out / f"{device}_{name}_{go}.json").write_text(json.dumps(got))
             errors = got["errors"] + (["did not play to the end"] if not got["done"] else []) + (["sounds with nothing in them"] if got["sounds"]["silent"] or not got["sounds"]["begun"] else [])
             print(f"{device}, go {go}, {name}: {len(got['stretches'])} stretches, {errors or 'no errors'}", flush=True)

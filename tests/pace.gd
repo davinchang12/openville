@@ -49,6 +49,7 @@ var _draw_from := 0
 var _took := PackedInt32Array([0, 0, 0, 0, 0])  # steps' scripts, engine's physics, frame's scripts, the rest of the frame, drawing
 var _added := 0
 var _who_was_added := {}
+var _who_went := {}
 var _frames: Array[Array] = []
 var _hitches: Array[Array] = []
 
@@ -159,6 +160,10 @@ func _ready() -> void:
 	RenderingServer.frame_pre_draw.connect(_on_draw)
 	RenderingServer.frame_post_draw.connect(_on_drawn)
 	get_tree().node_added.connect(_on_added)
+	get_tree().node_removed.connect(func(node: Node) -> void:
+		var script: Script = node.get_script()
+		var who := script.resource_path.get_file() if script else node.get_class()
+		_who_went[who] = int(_who_went.get(who, 0)) + 1)
 	_run.call_deferred()
 
 
@@ -356,11 +361,12 @@ func _new_frame(now: int) -> void:
 			work += part
 		_frames.append([now - _began, _last_steps] + Array(_took) + [_added])
 		if work > 30000:
-			_hitches.append([_frames.size() - 1, _who_was_added])
+			_hitches.append([_frames.size() - 1, _who_was_added, _who_went])
 	_began = now
 	_took.fill(0)
 	_added = 0
 	_who_was_added = {}
+	_who_went = {}
 
 
 var _last_steps := 0
