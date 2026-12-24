@@ -5168,7 +5168,7 @@ func _run() -> void:
 	ro_traffic.speed = 9.0
 	ro_traffic._stunned = 0.0
 	ro_traffic._impatient = 0.0
-	ro_traffic._stuck = 0.0
+	ro_traffic.mind.waited = 0.0
 	player.global_position = ro_base + ro_side * 20.0 + Vector3(0, 0.1, 22)
 	player.velocity = Vector3.ZERO
 	var ro_closest := 99.0
@@ -6957,23 +6957,22 @@ func _input_frames() -> void:
 
 
 ## Someone standing still at `at`, for a car to meet: a pedestrian the test owns.
-## What a traffic car's `_blocked` said before core/nearby.gd: through everyone.
+## What a traffic car's `_blocked` would say without core/nearby.gd: through everyone.
 func _blocked_by_scan(car: Node3D) -> bool:
 	if car._impatient > 0.0:
 		return false
-	var forward: Vector3 = -car.global_transform.basis.z
-	var origin: Vector3 = car.global_position
-	var look: float = 6.0 + car.speed * 0.9
-	for other in get_tree().get_nodes_in_group("on_wheels"):
-		if other != car and car._ahead(origin, forward, other.global_position, look):
-			return true
-	var p: Vector3 = _main.player.vehicle.global_position if _main.player.vehicle else _main.player.global_position
-	if car._ahead(origin, forward, p, look):
-		return true
+	var mind: RefCounted = car.mind
+	mind._face_ahead()
+	var free := INF
+	for other in get_tree().get_nodes_in_group("on_wheels") + get_tree().get_nodes_in_group("vehicle"):
+		if other != car and other != mind.passing:
+			free = minf(free, mind.gap_to(other))
+	if _main.player.vehicle == null:
+		free = minf(free, mind.gap_to_person(_main.player))
 	for npc in get_tree().get_nodes_in_group("npc"):
-		if npc.global_position.y < 0.1 and car._ahead(origin, forward, npc.global_position, look):
-			return true
-	return false
+		if car._on_road or npc.global_position.y < 0.1:
+			free = minf(free, mind.gap_to_person(npc))
+	return free < 4.0 + car.speed * 0.9
 
 
 ## Goes for a car in traffic as anyone would, one whose driver neither hits back nor

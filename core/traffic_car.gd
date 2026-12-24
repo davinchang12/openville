@@ -12,6 +12,10 @@ const VehicleStrike := preload("res://core/vehicle_strike.gd")
 const VehicleSecurity := preload("res://core/vehicle_security.gd")
 const Injury := preload("res://core/injury.gd")
 const Lanes := preload("res://core/lanes.gd")
+const DriverMind := preload("res://core/driver_mind.gd")
+const VehicleContact := preload("res://core/vehicle_contact.gd")
+const VehicleWear := preload("res://core/vehicle_wear.gd")
+const VehicleGears := preload("res://core/vehicle_gears.gd")
 
 ## Everyone who drives the lanes by themselves, whichever traffic they belong to: who a
 ## car asks about when it looks ahead. (Each traffic counts its own cars in its own group.)
@@ -39,8 +43,18 @@ var _lane_of: Array[int] = []
 ## The lane under its wheels: the lane of the point it is driving to.
 var _under := -1
 var _on_road := false
-var _stuck := 0.0
+## Seconds it still drives on whoever is in the way (of two that wait for each other, one
+## has to go first).
 var _impatient := 0.0
+## What its driver sees and has a mind to (core/driver_mind.gd).
+var mind: RefCounted
+## How far it is to the right of its lane now (m): round something standing there, or
+## over at the kerb for a siren.
+var _aside := 0.0
+var _out := Vector3.ZERO
+var _way := 0.0  # which way its lane runs under it, eased round corners
+var _model: Node3D
+var _gears: RefCounted
 var _blocked_by_player := 0.0
 var _complain_cooldown := 0.0
 var _stunned := 0.0
@@ -122,6 +136,26 @@ var _stopped := false
 var _reach := AABB()
 var _reach_radius := 0.0
 var _rear := 0.0  # how far behind its middle its back end is (out at the door, round that)
+var _front := 0.0
+var _half_wide := 0.0
+## Its bodywork as another vehicle meets it (core/vehicle_contact.gd), and its weight (kg).
+var hull := AABB()
+var mass := 1300.0
+## Knocked aside, but not off its way: how it slides (m/s), until the tyres have it again.
+var _slide := Vector3.ZERO
+var _spin := 0.0
+const TYRES_HOLD := 9.0      # m/s²
+## Hit harder than this (as the speed of a crash into a wall, m/s) nobody keeps driving:
+## the car is off its lane, a loose car like any other with its driver dazed at the wheel.
+const COMES_OFF := 4.0
+## What is broken on it (null while nothing is), and the harm shots have done it so far.
+var wear: RefCounted
+var _harm := 0.0
+const GIVES_UP := 45.0
+## Its driver is drawn while the camera is this near (m), and put away further off.
+const DRIVER_SEEN := 45.0
+const DRIVER_GONE := 60.0
+var _look_at_driver := 0.0
 ## Times the player was close enough that it had to work out whether it ran into them.
 var people_examined := 0
 
@@ -148,13 +182,18 @@ func setup(p_traffic: Node, p_vehicle_id: String, p_def: Dictionary, lane: int, 
 	paint = Content.paint_for(def, str(pos))
 	var model := Content.build_model(def.get("model", {}), paint)
 	add_child(model)
+	_model = model
+	mass = float(def.get("mass", mass))
 	lights = VehicleLights.new()
 	lights.setup(model)
 	model.add_child(lights)
 	var bounds: AABB = model.get_meta("aabb")
 	_reach = VehicleStrike.reach(bounds)
 	_reach_radius = VehicleStrike.radius(_reach)
+	hull = bounds
 	_rear = bounds.end.z
+	_front = -bounds.position.z
+	_half_wide = bounds.size.x * 0.5
 	var shape := BoxShape3D.new()
 	shape.size = bounds.size
 	var collider := CollisionShape3D.new()
@@ -177,12 +216,16 @@ func setup(p_traffic: Node, p_vehicle_id: String, p_def: Dictionary, lane: int, 
 		rider.configure(driver["look"]["shirt"], "denim", "skin_tan")
 		rider.pose = "ride"
 		rider.position = Content.vec3(def.get("seat", [0, 0, 0]))
-		add_child(rider)
+		model.add_child(rider)
 	if def.has("engine_sound"):
 		_engine = Audio.loop_player(String(def["engine_sound"]), -10.0, 35.0)
 		_engine.autoplay = true
 		add_child(_engine)
+		_gears = VehicleGears.new()
+		_gears.setup(def)
 	position = pos
+	mind = DriverMind.new(self)
+	_look_at_driver = fposmod(pos.x + pos.z, 0.5)
 	look_at_direction(lanes.lines[lane][index] - pos)
 	_plan_lane()
 	if def.get("police", false):
@@ -213,6 +256,10 @@ func _make_patrol() -> void:
 		flash.visible = false
 		add_child(flash)
 		_flashers.append(flash)
+
+
+func _ready() -> void:
+	GameState.crime.connect(_on_crime)
 
 
 func look_at_direction(dir: Vector3) -> void:
@@ -309,9 +356,199 @@ func _leave_standing(world: Node) -> Node3D:
 	get_parent().remove_child(self)
 	queue_free()
 	var taken: Node3D = world.spawn_taken_vehicle(vehicle_id, spot.origin, spot.basis.get_euler().y, paint)
+	if taken and wear:
+		taken.state_from_dict(wear.to_dict())
+	if taken and _harm > 0.0:
+		taken.take_damage(_harm)
 	if taken and _glass and _glass.window_broken:
 		taken.security.set_window(true)  # (the window you broke to get at them)
 	return taken
+
+
+# --- Knocks, dents and shots --------------------------------------------------------------
+
+## How it moves along the ground, and how it turns (see core/vehicle_contact.gd).
+func moving() -> Vector3:
+	var forward := -global_basis.z
+	return Vector3(forward.x, 0.0, forward.z) * speed + _slide
+
+
+func spinning() -> float:
+	return _spin
+
+
+func nudge(offset: Vector3) -> void:
+	global_position += offset
+
+
+## A blow: along its way it goes faster or slower for it, and the rest is a slide.
+func shove(change: Vector3, turn: float, _by: Node3D = null) -> void:
+	var forward := -global_basis.z
+	var along := change.dot(forward)
+	var kept := maxf(0.0, speed + along)
+	_slide += change - forward * (kept - speed)
+	_slide.y = 0.0
+	speed = kept
+	_spin += turn
+
+
+## Another vehicle ran into it, as hard as a wall at `hard` m/s. A nudge gets an answer and
+## maybe a temper; harder than COMES_OFF the car is out of the traffic.
+func knocked(hard: float, where: Vector3, way: Vector3, by: Node3D) -> void:
+	if hard >= COMES_OFF:
+		_come_off(by).knocked(hard, where, way, by)
+		return
+	_broken().blow(where, way, hard)
+	if hard < 0.8:
+		return
+	Audio.play_at("sounds/crash.wav", global_position, -12.0 + hard, randf_range(0.95, 1.1))
+	if by.get("driver") is Node and _complain_cooldown == 0.0:
+		_complain_cooldown = 5.0
+		honk()
+		GameState.say(Content.t("driver"), Content.t("driver_rage" if _hits_back() else "driver_watch"))
+		if _hits_back():
+			mind.anger()
+		else:
+			_stunned = maxf(_stunned, 2.5)
+			speed = 0.0
+
+
+func _hits_back() -> bool:
+	return bool(driver.get("fighter", false)) and driver["role"] != &"officer"
+
+
+func _broken() -> RefCounted:
+	if wear == null:
+		wear = VehicleWear.new()
+		wear.setup(self, _model)
+	return wear
+
+
+## Out of the traffic by force: a loose car from here on, going as this one went, with its
+## driver dazed at the wheel (they get out once it stands), or off a scooter altogether.
+func _come_off(by: Node3D) -> Node3D:
+	var world := get_tree().get_first_node_in_group("world_root")
+	var going := moving()
+	var turning := _spin
+	var player := get_tree().get_first_node_in_group("player") as Node3D
+	# (Only you are ever to blame, at the wheel or with a gun: nobody goes for a car.)
+	if by == null or (by != player and by.get("driver") != player):
+		driver["fighter"] = false
+	var car := _leave_standing(world)
+	car.left_behind = true
+	if def.get("rider_visible", false):
+		car.fallen = not car.two_wheels.is_empty()
+		var rider: Node3D = world.put_out(driver, car.global_transform, player)
+		if rider.has_method("struck"):
+			rider.struck(going, null)
+	else:
+		car.seat_dazed(driver)
+	car.thrown_in(going, turning)
+	return car
+
+
+## See core/vehicle.gd: the same, on a car somebody drives. A burst tyre or a holed tank is
+## the end of the drive.
+func burst_tyre(wheel: int) -> void:
+	_come_off(null).burst_tyre(wheel)
+
+
+func hole_tank() -> void:
+	_come_off(null).hole_tank()
+
+
+func break_glass() -> void:
+	if _broken().break_glass():
+		_frighten(global_position)
+
+
+func part_at(point: Vector3) -> StringName:
+	return VehicleWear.part_at(_model, point)
+
+
+func struck_by_shot(part: StringName, harm: float, from: Node3D, point: Vector3) -> void:
+	if part == &"tyre" or part == &"tank":
+		_come_off(from).struck_by_shot(part, harm, from, point)
+		return
+	if part == &"glass":
+		break_glass()
+	take_hit(harm * (0.3 if part == &"body" else 0.1), from)
+
+
+func take_hit(harm: float, from: Node3D) -> void:
+	_harm += harm * 0.6 / float(def.get("toughness", 1.0))
+	if _harm > GIVES_UP:
+		_come_off(from)
+	else:
+		_frighten(global_position)
+
+
+## An explosion near by.
+func take_damage(amount: float) -> void:
+	_harm += amount
+	_come_off(null)
+
+
+func _on_crime(kind: String, where: Vector3, _by: Node) -> void:
+	if (kind == "gunfire" or kind == "shooting") and is_inside_tree() and is_in_group(ON_WHEELS):
+		_frighten(where)
+
+
+## Shots: they drive for it, or, boxed in with the shots right in front, run for it.
+func _frighten(where: Vector3) -> void:
+	if mind.scare(where) and not def.get("rider_visible", false):
+		var world := get_tree().get_first_node_in_group("world_root")
+		driver["fighter"] = false
+		var player := get_tree().get_first_node_in_group("player") as Node3D
+		var who := driver
+		var rear := _rear
+		var car := _leave_standing(world)
+		car.left_behind = true
+		world.put_out(who, car.global_transform, player, rear)
+
+
+## Angry enough to get out: whoever dented the car is standing right there.
+func _square_up() -> bool:
+	var player := get_tree().get_first_node_in_group("player") as Node3D
+	if player == null or def.get("rider_visible", false):
+		return false
+	var you: Node3D = player.vehicle if player.vehicle else player
+	if you.global_position.distance_to(global_position) > mind.SQUARES_UP or (player.vehicle and absf(player.vehicle.speed) > 1.5) or speed > 4.0:
+		return false
+	var world := get_tree().get_first_node_in_group("world_root")
+	var who := driver
+	var rear := _rear
+	var car := _leave_standing(world)
+	car.left_behind = true
+	world.put_out(who, car.global_transform, player, rear)
+	return true
+
+
+## Is there a siren going on it?
+func siren_on() -> bool:
+	return police and state == "chase"
+
+
+## Nobody and nothing right behind it for so many metres.
+func free_behind(metres: float) -> bool:
+	var back := global_basis.z
+	var end := global_position + back * (_rear + metres)
+	for group: StringName in [ON_WHEELS, &"vehicle"]:
+		for other: Node3D in Nearby.along(group, global_position, end, 3.0):
+			if other == self:
+				continue
+			var off := other.global_position - global_position
+			if off.dot(back) > 0.0 and off.dot(back) - other.hull.size.z * 0.5 < _rear + metres and absf(off.dot(global_basis.x)) < _half_wide + other.hull.size.x * 0.5:
+				return false
+	return true
+
+
+## How far the stretch it is on still runs straight (m).
+func straight_on() -> float:
+	for k in _turning.size():
+		if _turning[k]:
+			return _waypoints[k].distance_to(global_position)
+	return INF
 
 
 func _push(point: Vector3, turning: bool, lane: int) -> void:
@@ -370,6 +607,9 @@ func _chasing() -> bool:
 func _heading_for() -> Vector3:
 	if _chasing():
 		return Vector3.INF if _searching else _wanted.target()
+	if mind.rage > 0.0:
+		var you := get_tree().get_first_node_in_group("player") as Node3D
+		return you.global_position if you else Vector3.INF
 	return _home if police and _on_road else Vector3.INF
 
 
@@ -496,9 +736,59 @@ func _behind_one_that_stopped() -> bool:
 
 
 func _physics_process(delta: float) -> void:
+	if _slide != Vector3.ZERO or _spin != 0.0:
+		_slip_back(delta)
 	_drive(delta)
+	if not is_inside_tree():
+		return  # (it has left the traffic)
 	if _on_road:
 		_keep_to_the_road()
+	if is_instance_valid(mind.touching) or is_instance_valid(mind.passing):
+		_keep_off(delta)
+	_look_at_driver -= delta
+	if _look_at_driver <= 0.0:
+		_look_at_driver = 0.5
+		_show_driver()
+
+
+## Knocked aside it slides until the tyres hold again.
+func _slip_back(delta: float) -> void:
+	global_position += _slide * delta
+	rotation.y += _spin * delta
+	_slide = _slide.move_toward(Vector3.ZERO, TYRES_HOLD * delta)
+	_spin = move_toward(_spin, 0.0, 4.0 * delta)
+
+
+## A car standing in the way is not pushed along: this one stops against it. (Come upon too
+## fast to stop, it is a crash like any other, by both their weights.)
+func _keep_off(delta: float) -> void:
+	var other: Node3D = mind.touching if is_instance_valid(mind.touching) else mind.passing
+	if not other.is_inside_tree() or not other.get("_resting"):
+		return
+	var hit := VehicleContact.touch(global_transform, hull, other.global_transform, other.hull)
+	if hit.is_empty():
+		return
+	var normal: Vector3 = hit["normal"]
+	if -moving().dot(normal) < 2.5:
+		global_position += normal * minf(hit["depth"], VehicleContact.PART_AT * delta)
+		if normal.dot(-global_basis.z) < -0.5:
+			speed = 0.0
+		return
+	hit = VehicleContact.meet(self, other, delta)
+	other.knocked(hit["other"], hit["at"], -normal, self)
+	knocked(hit["one"], hit["at"], normal, other)
+
+
+## Somebody sits in it, drawn while anyone could see them.
+func _show_driver() -> void:
+	if _model.seats.is_empty():
+		return
+	var camera := get_viewport().get_camera_3d()
+	var far := camera.global_position.distance_to(global_position) if camera else INF
+	if far < DRIVER_SEEN and _model.seated() == 0:
+		_model.sit(0, driver["look"], lanes._side)
+	elif far > DRIVER_GONE and _model.seated() > 0:
+		_model.sit(0, null, lanes._side)
 
 
 ## On a road between towns: up and down with its surface, nose tilted with the slope.
@@ -518,6 +808,10 @@ func _drive(delta: float) -> void:
 		_look_at_the_way(delta)
 		if _patrol(delta):
 			return
+	elif mind.rage > 0.0:
+		_look_at_the_way(delta)
+		if _square_up():
+			return
 	if _waypoints.size() < 3:
 		_plan_next()
 		if _waypoints.is_empty():
@@ -526,8 +820,9 @@ func _drive(delta: float) -> void:
 		_turn_round()
 	if _lane_of[0] != _under:
 		_now_on(_lane_of[0])
+	# (Where it would be in its lane: how far it is out of that is put on again below.)
 	var target := _waypoints[0]
-	var to_target := target - global_position
+	var to_target := target - (global_position - _out)
 	to_target.y = 0.0
 	if to_target.length() < 0.6:
 		_waypoints.pop_front()
@@ -535,35 +830,29 @@ func _drive(delta: float) -> void:
 		_lane_of.pop_front()
 		return
 
-	var target_speed := CHASE_CRUISE if _chasing() else cruise
+	var target_speed: float = CHASE_CRUISE if _chasing() else mind.cruise(cruise)
 	if _turning[0] or (_turning.size() > 1 and _turning[1] and to_target.length() < 10.0):
 		target_speed = minf(target_speed, _turn_speed())
 	var stop_at := INF
-	if _red_light_ahead(to_target.length()):
+	var red: bool = mind.fright <= 0.0 and _red_light_ahead(to_target.length())
+	if red:
 		# Roll up to the stop line and wait there.
 		target_speed = minf(target_speed, sqrt(2.0 * 3.0 * maxf(0.0, to_target.length() - 1.0)))
 		stop_at = to_target.length()
-	if _blocked():
-		target_speed = 0.0
-		if _chasing():
-			_stuck += delta * 2.0  # a patrol car in a hurry pushes through sooner
+	target_speed = mind.drive(target_speed, red, delta)
+	if is_queued_for_deletion():
+		return  # (stuck for good, and nobody was looking)
 	if not _chasing():
 		_react_to_player(delta)
 	if _stunned > 0.0:
 		_stunned -= delta
 		target_speed = 0.0
-	if target_speed == 0.0 and speed < 0.3:
-		_stuck += delta
-		if _stuck > 4.0:
-			_impatient = 2.0  # Two cars waiting for each other: one goes.
-			_stuck = 0.0
-	else:
-		_stuck = 0.0
 	_impatient = maxf(0.0, _impatient - delta)
 
 	var rate := BRAKING if target_speed < speed - 1.0 else 3.5
 	lights.braking = target_speed < speed - 0.5 or (speed < 0.3 and target_speed < 0.3)
-	lights.signal_dir = _upcoming_turn()
+	lights.signal_dir = _upcoming_turn() if mind.passing == null else -int(lanes._side)
+	lights.reversing = mind.backing()
 	speed = move_toward(speed, target_speed, rate * delta)
 	if stop_at != INF:
 		speed = minf(speed, target_speed + 0.3)
@@ -571,12 +860,31 @@ func _drive(delta: float) -> void:
 	if stop_at != INF:
 		step = minf(step, maxf(0.0, stop_at - 0.9))
 	if _engine:
-		_engine.pitch_scale = float(def.get("engine_pitch", 1.0)) * (0.7 + speed / 14.0)
+		_gears.step(speed / float(def.get("max_speed", 20.0)), 0.7 if target_speed >= speed else 0.0, delta)
+		_engine.pitch_scale = float(def.get("engine_pitch", 1.0)) * _gears.note()
 	var dir := to_target.normalized()
 	var was_at := global_transform
-	global_position += dir * step
+	if mind.backing():
+		step = -BACKS * delta
 	var heading := atan2(-dir.x, -dir.z)
+	var before := _aside
+	if _aside != mind.aside:
+		_aside = move_toward(_aside, mind.aside, speed * SWINGS * delta)
+		# (The nose points where it is really going: out, and back in.)
+		if speed > 0.5:
+			heading -= clampf((_aside - before) / (speed * delta), -0.7, 0.7)
+	if _aside == 0.0 and before == 0.0:
+		_way = heading
+		global_position += dir * step
+	else:
+		_way = lerp_angle(_way, atan2(-dir.x, -dir.z), minf(1.0, 8.0 * delta))
+		var out := Basis(Vector3.UP, _way).x * _aside
+		global_position += dir * step - _out + out
+		_out = out
+	var turned := rotation.y
 	rotation.y = lerp_angle(rotation.y, heading, minf(1.0, 8.0 * delta))
+	if def.has("two_wheels"):
+		_model.rotation.z = clampf(atan2(speed * wrapf(rotation.y - turned, -PI, PI) / delta, 9.8), -0.7, 0.7)
 	_run_into(was_at, delta)
 
 
@@ -645,7 +953,12 @@ func _red_light_ahead(distance_to_stop_line: float) -> bool:
 	return distance_to_stop_line < maxf(braking_distance + 6.0, 12.0)
 
 
-## Honk at a player standing in the way, and complain when the player rams us.
+## How fast it backs off, and how far it swings out sideways for each metre it drives.
+const BACKS := 1.4
+const SWINGS := 0.55
+
+
+## Honk at a player standing in the way, and complain when the player nearly rams us.
 func _react_to_player(delta: float) -> void:
 	_complain_cooldown = maxf(0.0, _complain_cooldown - delta)
 	var player := get_tree().get_first_node_in_group("player") as Node3D
@@ -676,29 +989,9 @@ func honk() -> void:
 		Audio.play_at(String(def["horn_sound"]), global_position, 0.0, randf_range(0.95, 1.05))
 
 
-## Something close in front of us: another car, the player, or the player's vehicle.
+## Something close in front of us: any vehicle, driven or standing, or someone on foot.
 func _blocked() -> bool:
-	if _impatient > 0.0:
-		return false
-	var forward := -global_transform.basis.z
-	var origin := global_position
-	var look := 6.0 + speed * 0.9
-	var far := _strip_end(origin, forward, look)
-	for car in Nearby.along(ON_WHEELS, origin, far, 1.9):
-		if car != self and _ahead(origin, forward, car.global_position, look):
-			return true
-	var player := get_tree().get_first_node_in_group("player") as Node3D
-	if player:
-		var p: Vector3 = player.vehicle.global_position if player.vehicle else player.global_position
-		if _ahead(origin, forward, p, look):
-			return true
-	# People on the road: crossing at a zebra in the streets (the sidewalk is a step up:
-	# nobody on it is in the way), and anyone at all on a road between towns, which has
-	# no sidewalk and is at whatever height the land is.
-	for npc in Nearby.along(&"npc", origin, far, 1.9):
-		if (_on_road or npc.global_position.y < 0.1) and _ahead(origin, forward, npc.global_position, look):
-			return true
-	return false
+	return _impatient <= 0.0 and mind.blocked()
 
 
 ## Where the strip that `_ahead` accepts ends, along the ground: everyone it accepts is

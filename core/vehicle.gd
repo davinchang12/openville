@@ -5,6 +5,12 @@ const VehicleSuspension := preload("res://core/vehicle_suspension.gd")
 const VehicleStrike := preload("res://core/vehicle_strike.gd")
 const VehicleSecurity := preload("res://core/vehicle_security.gd")
 const VehicleHandling := preload("res://core/vehicle_handling.gd")
+const VehicleGears := preload("res://core/vehicle_gears.gd")
+const VehicleContact := preload("res://core/vehicle_contact.gd")
+const VehicleWear := preload("res://core/vehicle_wear.gd")
+const VehicleFittings := preload("res://core/vehicle_fittings.gd")
+const FuelTrail := preload("res://core/fuel_trail.gd")
+const Siren := preload("res://core/siren.gd")
 const SkidMarks := preload("res://core/skid_marks.gd")
 const Injury := preload("res://core/injury.gd")
 const Crimes := preload("res://core/crimes.gd")
@@ -41,6 +47,25 @@ var suspension: RefCounted
 ## Land vehicles: which way they really move (core/vehicle_handling.gd): `speed` is along
 ## the nose, `handling.slip` sideways.
 var handling: RefCounted
+## Its gears and the note of its engine (null: it has no engine, or floats).
+var gears: RefCounted
+## What of it is broken: tyres, tank, glass, lamps, panels, dents (core/vehicle_wear.gd).
+var wear: RefCounted
+## What a workshop has put into it, and what that and its definition come to.
+var fittings := VehicleFittings.new()
+## Its bodywork as another vehicle meets it, in its own space, and what it weighs (kg).
+var hull := AABB()
+var mass := 1300.0
+const USUAL_MASS := 1300.0
+## Standing where someone parked it: its brakes are on, so a blow drags it along the road
+## and it does not roll away.
+var _held := false
+## Taken out of the traffic by a crash, not by you: gone again once nobody is looking.
+var left_behind := false
+## Who sits stunned at its wheel after a crash: they get out once it stands (see `crashed_out`).
+var dazed := {}
+## Blue lights and a siren, where it has them.
+var siren: Node3D
 ## `speed` and the heading as this vehicle's own step left them. Changed in between, the
 ## vehicle was put somewhere by hand (towed, a test, a save), and its slide is forgotten.
 var _speed_seen := 0.0
@@ -56,6 +81,33 @@ var on_ground := false
 ## Standing on its wheels, on the world itself. On its belly it may be lying on something
 ## that can leave (another car), so only a vehicle on its wheels may go to rest.
 var _on_wheels := false
+## Two wheels ("two_wheels" in its definition): how far it leans into a bend (degrees),
+## how eagerly its front comes up ("wheelie"), and for a bicycle what pedalling costs
+## ("pedal", energy a second). Empty for anything that stands by itself.
+var two_wheels := {}
+## The front wheel in the air: how far it is reared up (radians).
+var rearing := 0.0
+## On its side on the road, until someone picks it up.
+var fallen := false
+## Reared up further than this it goes over backwards; sliding further than this (radians)
+## at speed it goes down on its side.
+const GOES_OVER := 1.15
+const GOES_DOWN := 0.62
+const REARS_BY := 0.95        # rad/s while the front is being pulled up
+const PEDALS_EASY := 0.6      # share of a bicycle's top speed without sprinting
+const PEDALS_TIRED := 0.35    # and with no energy left
+const SPRINT_COSTS := 2.4     # times what easy pedalling does
+const KICKSTAND := 0.13       # rad it leans, standing by itself
+## Burst tyres: what each takes off the top speed, drags (m/s²), and pulls to its side by.
+const FLAT_TOP := 0.72
+const FLAT_DRAG := 1.1
+const FLAT_PULLS := 0.32      # rad/s at speed, a front one; a rear one a third of it
+## A tank with a hole in it: litres a second, and a spot on the road this often (m, s).
+const LEAKS := 0.35
+const SPILL_EVERY := 0.8
+const SPILL_SECONDS := 1.2
+var _spilt_at := Vector3.INF
+var _spilt_for := 0.0
 ## Vertical speed the vehicle keeps if the ground lets go of it (see _ride).
 var _lift := 0.0
 var _collider: CollisionShape3D
@@ -87,6 +139,7 @@ var _crash_cool := 0.0
 var home := Transform3D()
 var _wrecked_for := 0.0
 const TOW_AFTER := 90.0
+const LEFT_FOR := 45.0  # s a car is left standing after a crash that was none of yours
 const TOW_UNSEEN := 60.0  # m from the camera: far enough that nobody sees it go or come back
 
 ## Water. A land vehicle asks one thing, how deep its wheels stand (Water.depth at its
@@ -145,9 +198,13 @@ func setup(p_vehicle_id: String, p_def: Dictionary, p_key: String) -> void:
 	add_to_group("vehicle")
 	add_to_group("interactable")
 	collision_layer = 4
-	collision_mask = 1 | 4 | 8
-	floor_snap_length = 0.3
 	water = bool(def.get("water", false))
+	# (On wheels, other vehicles are met in `_meet`, by mass. A boat still bumps into things
+	# as the engine has it.)
+	collision_mask = (1 | 4 | 8) if water else (1 | 8)
+	floor_snap_length = 0.3
+	mass = float(def.get("mass", USUAL_MASS))
+	two_wheels = def.get("two_wheels", {})
 	fuel_capacity = float(def.get("fuel_capacity", 0.0))
 	fuel = fuel_capacity
 	if water:
@@ -161,6 +218,8 @@ func setup(p_vehicle_id: String, p_def: Dictionary, p_key: String) -> void:
 		lights = VehicleLights.new()
 		lights.setup(model)
 		model.add_child(lights)
+	wear = VehicleWear.new()
+	wear.setup(self, model)
 	damage = VehicleDamage.new()
 	damage.setup(self, model)
 	add_child(damage)
@@ -168,6 +227,7 @@ func setup(p_vehicle_id: String, p_def: Dictionary, p_key: String) -> void:
 	security.setup(self, def, key)
 	model.add_child(security)
 	var bounds: AABB = model.get_meta("aabb")
+	hull = bounds
 	_reach = VehicleStrike.reach(bounds)
 	_reach_radius = VehicleStrike.radius(_reach)
 	if not water:
@@ -175,6 +235,10 @@ func setup(p_vehicle_id: String, p_def: Dictionary, p_key: String) -> void:
 		suspension.setup(model)
 		handling = VehicleHandling.new()
 		handling.setup(def)
+		if two_wheels:
+			for wheel in model.wheels:
+				suspension.rears_round = maxf(suspension.rears_round, wheel["center"].z)
+			suspension.lean.y = KICKSTAND
 		for i in suspension.wheels.size():
 			if suspension.wheels[i]["rest"].z > 0.0:
 				_rear_wheels.append(i)  # (models face -Z: the rear is +Z)
@@ -190,10 +254,21 @@ func setup(p_vehicle_id: String, p_def: Dictionary, p_key: String) -> void:
 	if def.has("engine_sound"):
 		_engine = Audio.loop_player(String(def["engine_sound"]), -4.0)
 		add_child(_engine)
+		if not water:
+			gears = VehicleGears.new()
+			gears.setup(def)
+	if def.has("siren_sound"):
+		siren = Siren.new()
+		siren.setup(def)
+		add_child(siren)
+	fittings.fit(self)
 
 
+## The horn; in a car with a siren, the siren on and off.
 func honk() -> void:
-	if def.has("horn_sound"):
+	if siren:
+		siren.switch(not siren.on)
+	elif def.has("horn_sound"):
 		Audio.play_at(String(def["horn_sound"]), global_position, 2.0)
 
 
@@ -206,8 +281,12 @@ func _update_engine_sound(max_speed: float) -> void:
 	elif not running and _engine.playing:
 		_engine.stop()
 	var load_factor := absf(speed) / maxf(1.0, max_speed)
-	_engine.pitch_scale = float(def.get("engine_pitch", 1.0)) * (0.75 + load_factor * 1.1)
-	_engine.volume_db = -8.0 + load_factor * 6.0
+	if gears:
+		_engine.pitch_scale = float(def.get("engine_pitch", 1.0)) * gears.note()
+		_engine.volume_db = -9.0 + clampf(gears.revs, 0.0, 1.0) * 6.0
+	else:
+		_engine.pitch_scale = float(def.get("engine_pitch", 1.0)) * (0.75 + load_factor * 1.1)
+		_engine.volume_db = -8.0 + load_factor * 6.0
 
 
 ## Boats: hold the water line with a gentle bob, and run aground before reaching land.
@@ -342,6 +421,8 @@ func set_sunk(value: bool) -> void:
 	_in_water = value
 	if sunk:
 		damage.douse()
+		if siren:
+			siren.switch(false)
 	if lights:
 		lights.visible = not (sunk or wrecked)
 		lights.set_process(not (sunk or wrecked))
@@ -375,6 +456,8 @@ func _tilt_box(pitch: float, roll: float) -> void:
 ## Parked where it came to rest: no physics work until someone drives it or moves it.
 ## Moved by hand (towed home, put somewhere), it wakes up and finds the ground again.
 func _at_rest() -> bool:
+	if driver != null:
+		_held = false
 	_resting = _resting and driver == null and is_zero_approx(speed) and _slip() == 0.0 and global_transform == _resting_at
 	return _resting
 
@@ -385,9 +468,12 @@ func _at_rest() -> bool:
 func _settle() -> void:
 	if driver != null or not is_zero_approx(speed) or _slip() != 0.0 or not _on_wheels or absf(velocity.y) > 0.01 or not suspension.settled():
 		return
+	_held = true
 	suspension.rest(global_position.y)
 	_resting = true
 	_resting_at = global_transform
+	if not dazed.is_empty():
+		_crawl_out()
 
 
 func display_name() -> String:
@@ -402,7 +488,7 @@ func can_interact(_player: Node) -> bool:
 func take_damage(amount: float) -> void:
 	if wrecked or sunk or amount <= 0.0:
 		return
-	health = maxf(0.0, health - amount)
+	health = maxf(0.0, health - amount / fittings.armour)
 	if health <= 0.0:
 		damage.explode()
 
@@ -423,8 +509,10 @@ func set_condition(value: float) -> void:
 
 
 func _tow_wreck(delta: float) -> void:
+	if driver != null:
+		return
 	_wrecked_for += delta
-	if _wrecked_for < TOW_AFTER or driver != null:
+	if _wrecked_for < (LEFT_FOR if left_behind and not wrecked else TOW_AFTER):
 		return
 	var camera := get_viewport().get_camera_3d()
 	if camera and camera.global_position.distance_to(global_position) < TOW_UNSEEN:
@@ -453,6 +541,9 @@ func repair() -> void:
 	wrecked = false
 	sunk = false
 	_in_water = false
+	fallen = false
+	wear.mend()
+	_tyres_changed()
 	damage.reset()
 
 
@@ -475,6 +566,9 @@ func door() -> Transform3D:
 ## reach in for the lock, and the door.
 func door_tried(player: Node) -> bool:
 	_break_in = 0.0
+	if not dazed.is_empty():
+		GameState.report_crime("carjack", global_position, player)
+		_crawl_out()
 	if security.locked:
 		security.smash()
 		GameState.report_crime("car_alarm" if security.has_alarm else "break_in", global_position, player)
@@ -540,10 +634,10 @@ func _physics_process(delta: float) -> void:
 func _step(delta: float) -> void:
 	if _rescue_if_fallen():
 		return
-	var max_speed := float(def.get("max_speed", 15.0))
-	var acceleration := float(def.get("acceleration", 6.0))
+	var max_speed: float = fittings.top_speed
+	var acceleration: float = fittings.pull
 	var road := _road_grip()
-	var braking := float(def.get("braking", 12.0)) * road
+	var braking: float = fittings.braking * road
 	var steering := float(def.get("steering", 2.0))
 
 	var throttle := 0.0
@@ -553,18 +647,30 @@ func _step(delta: float) -> void:
 	var was_at := global_transform
 	_crash_cool -= delta
 	last_impact = 0.0
+	if driver:
+		fallen = false
+		left_behind = false
 	if health < 30.0:
 		max_speed *= 0.6  # the engine coughs and loses power
 	# Parked, a vehicle is dry (it was driven to where it stands), and sunk it stays sunk.
 	var wade := 0.0 if water or sunk or _resting else _wade()
 	if wade > 0.0:
 		max_speed *= lerpf(1.0, WADE_CRAWL, wade)
-	if wrecked or sunk:
+	if wear.leaking:
+		_leak(delta)
+	if not wear.tyres.is_empty():
+		max_speed *= pow(FLAT_TOP, wear.tyres.size())
+	if wrecked or sunk or left_behind:
 		_tow_wreck(delta)
 	elif driver:
 		throttle = Input.get_axis("move_back", "move_forward")
 		turn = Input.get_axis("move_right", "move_left")
 		pulling = Input.is_action_pressed("handbrake")
+	elif _held and not water:
+		pulling = true
+	if two_wheels and driver:
+		max_speed *= _pedal(throttle, delta)
+		_rear_up(throttle, delta)
 	if handling:
 		handling.handbrake = pulling
 	var was_going := absf(speed)
@@ -577,7 +683,8 @@ func _step(delta: float) -> void:
 		throttle = minf(throttle, 0.0) if handling.drive_rear >= 0.5 else throttle
 	if throttle > 0.0:
 		# (No more than the driven tyres can put down: on a wet road they would spin first.)
-		var pull_most: float = handling.most_pull(acceleration, road) if handling else acceleration
+		var engine: float = acceleration * gears.pull(speed / fittings.top_speed) if gears else acceleration
+		var pull_most: float = handling.most_pull(engine, road) if handling else engine
 		speed = move_toward(speed, max_speed * throttle, pull_most * delta)
 	elif throttle < 0.0:
 		if speed > 0.5:
@@ -586,6 +693,10 @@ func _step(delta: float) -> void:
 			speed = move_toward(speed, -max_speed * 0.3, acceleration * 0.6 * delta)
 	else:
 		speed = move_toward(speed, 0.0, acceleration * 0.4 * delta)
+	if not wear.tyres.is_empty():
+		speed = move_toward(speed, 0.0, FLAT_DRAG * wear.tyres.size() * delta)
+	if gears:
+		gears.step(speed / maxf(fittings.top_speed, 1.0), absf(throttle), delta)
 	if sunk:
 		speed *= exp(-SINK_DRAG * delta)
 	elif wade > 0.0 and absf(speed) > max_speed:
@@ -604,11 +715,15 @@ func _step(delta: float) -> void:
 	else:
 		# Land: the tyres decide (core/vehicle_handling.gd). In the air nothing steers.
 		var pull := (absf(speed) - was_going) / delta
-		var yaw: float = handling.yaw_rate(asked, speed, road, pull) if on_ground else 0.0
+		if not wear.tyres.is_empty():
+			asked += _flats_pull()
+		asked *= 1.0 - minf(rearing, 1.0) * 0.8  # (nothing to steer with, up there)
+		var yaw: float = handling.swing(handling.yaw_rate(asked, speed, road, pull), speed, on_ground, delta)
 		rotation.y += yaw * delta
 		speed = handling.step(speed, yaw, road, pull, on_ground, delta)
 		if sunk:
 			handling.slip *= exp(-SINK_DRAG * delta)
+		_lean(pull, yaw)
 
 	if fuel_capacity > 0.0 and driver:
 		fuel = maxf(0.0, fuel - absf(speed) * delta / 1000.0 * float(def.get("fuel_per_km", 2.0)) * (0.4 + 0.6 * absf(throttle)))
@@ -631,10 +746,13 @@ func _step(delta: float) -> void:
 		var through := velocity.dot(right)
 		if absf(through) < absf(aside):
 			handling.slip = through
+	_meet(delta)
 	suspension.animate(global_position.y, delta)
 	_skid()
 	_crashes(before)
 	_run_into(was_at, delta)
+	if two_wheels and driver:
+		_stay_up()
 	_settle()
 
 
@@ -659,6 +777,8 @@ func _skid() -> void:
 func _crashes(before: Vector3) -> void:
 	var hardest := 0.0
 	var hit: Object = null
+	var where := global_position
+	var way := Vector3.ZERO
 	var knocked: Array[Object] = []
 	for i in get_slide_collision_count():
 		var c := get_slide_collision(i)
@@ -678,6 +798,8 @@ func _crashes(before: Vector3) -> void:
 		if impact > hardest:
 			hardest = impact
 			hit = collider
+			where = c.get_position()
+			way = normal
 	if hardest <= 0.5:
 		return
 	last_impact = maxf(last_impact, hardest)
@@ -685,21 +807,20 @@ func _crashes(before: Vector3) -> void:
 	var head_on := clampf(hardest / maxf(flat_speed, 0.01), 0.0, 1.0)
 	# Glancing blows scrape along; head-on ones stop the car dead and bounce it back a bit.
 	speed = -speed * 0.15 if head_on > 0.8 else speed * (1.0 - 0.8 * head_on)
-	_crash(hardest, hit, before)
+	_crash(hardest, hit, before, where, way)
 
 
 ## A crash at `hardest` m/s, into a wall, another car (`hit`) or the ground: the dent, the
-## noise, and what it does to whoever drives. `before` is how the vehicle was moving.
-func _crash(hardest: float, hit: Object, before: Vector3) -> void:
+## noise, and what it does to whoever drives. `before` is how the vehicle was moving;
+## the metal is pushed along `way` at `where`.
+func _crash(hardest: float, hit: Object, before: Vector3, where := Vector3.ZERO, way := Vector3.ZERO) -> void:
 	if hardest < CRASH_FROM or _crash_cool > 0.0 or sunk:
 		return  # (under water nothing hits hard enough to dent or to hear)
 	_crash_cool = 0.4
 	var amount := (hardest - CRASH_FROM) * CRASH_DAMAGE / float(def.get("toughness", 1.0))
 	take_damage(amount)
-	if hit and hit != self and hit.has_method("take_damage"):
-		hit.take_damage(amount * 0.8)
-	if hit is Node and (hit.is_in_group("vehicle") or hit.is_in_group("on_wheels")):
-		_ram(hardest)
+	if way != Vector3.ZERO:
+		wear.blow(where, way, hardest)
 	Audio.play_at("sounds/crash.wav", global_position, clampf(-12.0 + hardest, -12.0, 6.0), randf_range(0.9, 1.1))
 	if driver:
 		var rig := get_tree().get_first_node_in_group("camera_rig")
@@ -709,6 +830,290 @@ func _crash(hardest: float, hit: Object, before: Vector3) -> void:
 			_jolt_rider(hardest, before)
 		elif hardest > HURT_DRIVER_FROM:
 			GameState.hurt((hardest - HURT_DRIVER_FROM) * 3.0)
+
+
+## Every other vehicle this one touches: they part along the ground, each gets its share of
+## the blow by its mass (core/vehicle_contact.gd). Of two that both move, one asks.
+func _meet(delta: float) -> void:
+	var near := _reach_radius + LONGEST
+	for group: StringName in [&"vehicle", &"on_wheels"]:
+		for other: Node3D in Nearby.around(group, global_position, near):
+			if other == self or not other.is_inside_tree():
+				continue
+			var apart := other.global_position - global_position
+			var reach: float = _reach_radius + other._reach_radius
+			if apart.x * apart.x + apart.z * apart.z > reach * reach:
+				continue
+			if group == &"vehicle" and (other.water or (not other._resting and other.get_instance_id() < get_instance_id())):
+				continue
+			var before := velocity
+			var hit := VehicleContact.meet(self, other, delta)
+			if hit.is_empty() or float(hit["closing"]) <= 0.5:
+				continue
+			var normal: Vector3 = hit["normal"]
+			last_impact = maxf(last_impact, hit["one"])
+			_ram(-before.dot(normal))
+			_crash(hit["one"], other, before, hit["at"], normal)
+			if is_instance_valid(other) and other.has_method("knocked"):
+				other.knocked(hit["other"], hit["at"], -normal, self)
+
+
+## No vehicle reaches further than this from its middle (m).
+const LONGEST := 7.0
+
+
+## Another vehicle ran into this one, as hard as a wall at `hard` m/s: what `_crash` is for
+## the one that did the asking.
+func knocked(hard: float, where: Vector3, way: Vector3, by: Node3D) -> void:
+	last_impact = maxf(last_impact, hard)
+	if hard > VehicleWear.BENDS and driver == null and security.locked and security.has_alarm:
+		security.sound_alarm()
+	_crash(hard, by, velocity, where, way)
+
+
+## How it moves along the ground, and how it turns (see core/vehicle_contact.gd).
+func moving() -> Vector3:
+	var out := -global_transform.basis.z * speed + global_transform.basis.x * _slip()
+	out.y = 0.0
+	return out
+
+
+func spinning() -> float:
+	return handling.yaw + handling.spin if handling else 0.0
+
+
+## A blow changes its speed by `change` and its turning by `turn`.
+func shove(change: Vector3, turn: float, _by: Node3D = null) -> void:
+	speed += change.dot(-global_transform.basis.z)
+	if handling:
+		handling.slip += change.dot(global_transform.basis.x)
+		handling.spin += turn
+	_speed_seen = speed
+	_resting = false
+
+
+func nudge(offset: Vector3) -> void:
+	global_position += offset
+	_resting = false
+
+
+## Out of the traffic at the speed it had there, with its brakes on.
+func thrown_in(going: Vector3, turning: float) -> void:
+	speed = going.dot(-global_transform.basis.z)
+	if handling:
+		handling.slip = going.dot(global_transform.basis.x)
+		handling.spin = turning
+	_speed_seen = speed
+	_yaw_seen = rotation.y
+	_held = true
+
+
+## Somebody is still at the wheel, dazed.
+func seat_dazed(who: Dictionary) -> void:
+	dazed = who
+	var world := get_tree().get_first_node_in_group("world_root")
+	_model.sit(0, who["look"], world._driving_side())
+
+
+## The driver of a car the traffic lost to a crash comes to and gets out: to have it out
+## with you, or away from you, as they are.
+func _crawl_out() -> void:
+	var world := get_tree().get_first_node_in_group("world_root")
+	var player := get_tree().get_first_node_in_group("player") as Node3D
+	var who := dazed
+	dazed = {}
+	_model.sit(0, null, 1.0)
+	left_behind = true
+	world.put_out(who, global_transform, player, hull.end.z)
+
+
+## What is broken and what is fitted, for a save, and back.
+func state_to_dict() -> Dictionary:
+	var out: Dictionary = wear.to_dict()
+	if not fittings.fitted.is_empty():
+		out["fitted"] = fittings.fitted.duplicate()
+	return out
+
+
+func state_from_dict(data: Dictionary) -> void:
+	wear.from_dict(data)
+	fittings.restore(self, data.get("fitted", {}))
+	_tyres_changed()
+
+
+# --- Broken things ------------------------------------------------------------------------
+
+## A tyre lets go (`wheel` as in its model's `wheels`): it drags, pulls to that side, and
+## that corner drives on its rim.
+func burst_tyre(wheel: int) -> void:
+	if water or fittings.run_flat or not wear.burst(wheel):
+		return
+	Audio.play_at("sounds/thud.wav", global_position, 4.0, 1.7)
+	_tyres_changed()
+	_resting = false
+	if two_wheels and driver and absf(speed) > 7.0:
+		_fall_off(0.5)
+
+
+func _tyres_changed() -> void:
+	if handling == null:
+		return
+	var gone := [0, 0]
+	for i in suspension.wheels.size():
+		var rear := 1 if suspension.wheels[i]["rest"].z > 0.0 else 0
+		var flat: bool = wear.tyres.has(i)
+		gone[rear] += 1 if flat else 0
+		suspension.sag(i, _model.wheels[i]["radius"] * _model.FLAT_SHARE if flat and i < _model.wheels.size() else 0.0)
+	handling.burst(gone[0], suspension.wheels.size() - _rear_wheels.size(), gone[1], _rear_wheels.size())
+
+
+## What the burst tyres turn it by (rad/s, + to the left).
+func _flats_pull() -> float:
+	var out := 0.0
+	for i: int in wear.tyres:
+		var at: Vector3 = _model.wheels[i]["center"]
+		out -= signf(at.x) * FLAT_PULLS * (1.0 if at.z < 0.0 else 0.33)
+	return out * clampf(speed / 10.0, -1.0, 1.0)
+
+
+## A hole in the tank: it leaves a trail of fuel until it is empty, and fire follows that.
+func hole_tank() -> void:
+	if fuel_capacity > 0.0 and fuel > 0.0 and not sunk:
+		wear.leaking = true
+		_spilt_at = Vector3.INF
+
+
+## The windows gone.
+func break_glass() -> void:
+	if wear.break_glass():
+		security.scatter_glass()
+
+
+## Where the tank is: under the back.
+func tank_spot() -> Vector3:
+	return global_transform * Vector3(0.0, 0.0, hull.end.z * 0.7)
+
+
+func _leak(delta: float) -> void:
+	if water or sunk or fuel <= 0.0:
+		wear.leaking = false
+		return
+	fuel = maxf(0.0, fuel - LEAKS * delta)
+	_spilt_for += delta
+	var at := tank_spot()
+	if _spilt_at.distance_to(at) > SPILL_EVERY or (_spilt_at.distance_to(at) > 0.3 and _spilt_for > SPILL_SECONDS):
+		_spilt_at = at
+		_spilt_for = 0.0
+		var trail := FuelTrail.of(get_tree())
+		trail.spill(at)
+		if damage.burning():
+			trail.light(at)
+
+
+## Fire has reached the tank.
+func catch_fire() -> void:
+	if not wrecked and not sunk and health > VehicleDamage.FIRE_BELOW:
+		health = VehicleDamage.FIRE_BELOW - 0.5
+
+
+## Shot at. `part`: what of it was hit ("tyre", "tank", "glass", "body", see `part_at`).
+func struck_by_shot(part: StringName, harm: float, from: Node3D, point: Vector3) -> void:
+	match part:
+		&"tyre":
+			burst_tyre(VehicleWear.wheel_near(_model, point, 1.6))
+		&"tank":
+			if wear.leaking:
+				FuelTrail.of(get_tree()).light(tank_spot(), 4.0)
+			hole_tank()
+		&"glass":
+			break_glass()
+	take_hit(harm * (0.3 if part == &"body" or part == &"tank" else 0.1), from)
+
+
+func take_hit(harm: float, _from: Node3D) -> void:
+	take_damage(harm * SHOT_SHARE / float(def.get("toughness", 1.0)))
+
+
+## What a hit made for a body does to a car.
+const SHOT_SHARE := 0.6
+
+
+## What of it a point (in the world) is, for a shot that met its box.
+func part_at(point: Vector3) -> StringName:
+	return VehicleWear.part_at(_model, point)
+
+
+# --- Two wheels and leaning ---------------------------------------------------------------
+
+## What the body does by itself: back as it pulls away and down at the nose as it brakes,
+## out of a bend on four wheels ("soft" in its handling: how much), into it on two.
+func _lean(pull: float, yaw: float) -> void:
+	var sideways := speed * yaw
+	if two_wheels:
+		var most := deg_to_rad(float(two_wheels.get("lean", 45.0)))
+		if fallen:
+			suspension.lean = Vector2(0.0, PI * 0.46)
+		elif driver == null and absf(speed) < 0.5:
+			suspension.lean = Vector2(0.0, KICKSTAND)
+		else:
+			suspension.lean = Vector2(rearing, clampf(atan2(sideways, 9.8), -most, most))
+		return
+	var soft: float = handling.soft
+	suspension.lean = Vector2(clampf(pull, -12.0, 12.0) * 0.0032, clampf(-sideways, -14.0, 14.0) * 0.0052) * soft if on_ground and absf(speed) > 0.3 else Vector2.ZERO
+
+
+## Pedalling: the share of the top speed the legs are good for, and what it costs them.
+func _pedal(throttle: float, delta: float) -> float:
+	var cost := float(two_wheels.get("pedal", 0.0))
+	if cost <= 0.0:
+		return 1.0
+	var sprinting := Input.is_action_pressed("run") and GameState.energy > 0.0
+	if throttle > 0.0:
+		GameState.drain_energy(cost * (SPRINT_COSTS if sprinting else 1.0) * throttle * delta)
+	return PEDALS_TIRED if GameState.energy <= 0.0 else (1.0 if sprinting else PEDALS_EASY)
+
+
+## Pulling the front up: hold run with the throttle open. Let go and it comes down; hold it
+## too long and you go over the back.
+func _rear_up(throttle: float, delta: float) -> void:
+	var eager := float(two_wheels.get("wheelie", 0.0))
+	if eager > 0.0 and throttle > 0.3 and speed > 2.0 and on_ground and Input.is_action_pressed("run"):
+		rearing += REARS_BY * eager * delta
+		if rearing > GOES_OVER:
+			_fall_off(0.35)
+	else:
+		rearing = move_toward(rearing, 0.0, 2.4 * delta)
+
+
+## A slide that has gone too far on two wheels ends on its side.
+func _stay_up() -> void:
+	if handling.sliding and absf(speed) > 6.0 and handling.angle(speed) > GOES_DOWN:
+		_fall_off(0.4)
+
+
+## The rider comes off, hurt by this share of the speed, and it slides on by itself.
+func _fall_off(share: float) -> void:
+	var rider := driver
+	rearing = 0.0
+	fallen = true
+	if rider == null:
+		return
+	var going := moving()
+	GameState.hurt(Injury.hit(going.length() * share))
+	if driver == rider and rider.has_method("throw"):
+		rider.throw(Injury.pitch(going))
+
+
+## Where whoever drives it sits, leaning as it leans, and the pose they sit in.
+func saddle() -> Transform3D:
+	if not _model.seats.is_empty():
+		var world := get_tree().get_first_node_in_group("world_root")
+		return _model.global_transform * _model.seat_at(0, world._driving_side() if world else 1.0)
+	return _model.global_transform * Transform3D(Basis.IDENTITY, Content.vec3(def.get("seat", [0, 0, 0])))
+
+
+func sitting() -> String:
+	return "ride" if _model.seats.is_empty() else "sit"
 
 
 ## Someone's car, or the street's bins and signs, driven into at `impact` m/s.
@@ -731,6 +1136,7 @@ func _jolt_rider(impact: float, before: Vector3) -> void:
 	GameState.hurt(Injury.hit(impact))
 	# (Wasted by it, they are already out and at the hospital.)
 	if impact >= THROWN_FROM and driver == rider and rider.has_method("throw"):
+		fallen = not two_wheels.is_empty()
 		rider.throw(Injury.pitch(before))
 
 

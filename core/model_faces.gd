@@ -312,6 +312,8 @@ static func _paint_shape(faces: Array, shape: PackedVector2Array, seen: Array, d
 static func _cut(face: Array, edges: Array, finish: Array, out: Array) -> void:
 	var points: PackedVector3Array = face[0]
 	var normals: PackedVector3Array = face[1]
+	if finish[2] == "" and Content.PANELS.has(face[2][2]):
+		finish = [finish[0], finish[1], face[2][2]]  # (a handle painted on a door goes with the door)
 	var rest := []
 	for edge in edges:
 		var way: Vector3 = edge[0]

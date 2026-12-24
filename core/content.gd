@@ -9,6 +9,7 @@ const CONTENT_ROOT := "res://content"
 var palette: Dictionary = {}    # color name -> Color
 var items: Dictionary = {}      # item id -> definition
 var vehicles: Dictionary = {}   # vehicle id -> definition
+var workshop: Dictionary = {}   # what a workshop fits: slot -> its steps (core/vehicle_fittings.gd)
 var regions: Dictionary = {}    # region id -> definition
 var strings: Dictionary = {}    # language -> { key -> text }
 var language := "en"
@@ -37,6 +38,10 @@ func load_all() -> void:
 	var raw_strings = _read_json(CONTENT_ROOT + "/ui/strings.json")
 	if raw_strings is Dictionary:
 		strings = raw_strings
+
+	var raw_workshop = _read_json(CONTENT_ROOT + "/base/workshop.json")
+	workshop = raw_workshop if raw_workshop is Dictionary else {}
+	workshop.erase("_about")
 
 	_load_definitions(CONTENT_ROOT + "/base/items", "base", items)
 	_load_definitions(CONTENT_ROOT + "/base/vehicles", "base", vehicles)
@@ -131,6 +136,11 @@ const BRAKES_SEEN_UP_TO := 150.0
 const Model := preload("res://core/model.gd")
 const ModelFaces := preload("res://core/model_faces.gd")
 const CarPaint := preload("res://core/car_paint.gd")
+## The marks that are panels: they can come off (core/vehicle_body.gd). A bumper is one,
+## a door is one on each side.
+const PANELS := {"front_bumper": false, "rear_bumper": false, "hood": false, "door": true}
+## The dark lining of a cabin, seen through its windows, lies this far in (m).
+const LINING := 0.035
 ## How far a cover (a lit signal, a broken window) stands off the faces it covers (m).
 const COVER_OFF := 0.012
 
@@ -209,6 +219,7 @@ func _recipe(model: Dictionary) -> Dictionary:
 	var skin := bodywork(model) != ""
 	var near := {}   # material -> faces
 	var lamps := []  # the faces of the tail lamps
+	var glass := []
 	var roles := {}  # [role, side] -> faces
 	var wheel_kinds := {}
 	for part: Dictionary in parts:
@@ -217,23 +228,34 @@ func _recipe(model: Dictionary) -> Dictionary:
 			continue
 		for face in ModelFaces.of_part(part):
 			var role: String = face[2][2]
-			if role != "":
+			if role != "" and not PANELS.has(role):
 				var place := [role, -1 if _middle(face[0]).x < 0.0 else 1]
 				if not roles.has(place):
 					roles[place] = []
 				roles[place].append(face)
 			if role == "tail_lamp":
 				lamps.append(face)
+			elif skin and face[2][1] == "glass":
+				glass.append(face)
 			else:
 				_sort_face(near, face, skin)
+	if not glass.is_empty():
+		for part: Dictionary in parts:
+			if part.get("marks", []).any(func(mark: Dictionary) -> bool: return mark.get("color", "") == "glass"):
+				for face in _lining(part):
+					_sort_face(near, face, skin)
 	var bounds := _bounds(model, parts)
 	var detail := vehicle_detail() if skin else clampf(bounds.size.length() * ITEM_VISIBLE_SIZES, 40.0, MODEL_VISIBLE_UP_TO)
-	var out := {"drawn": [], "wheels": [], "roles": {}, "bounds": bounds}
+	var out := {"drawn": [], "wheels": [], "roles": {}, "bounds": bounds, "panels": {}, "seats": model.get("seats", [])}
 	for material_used in near:
-		out["drawn"].append(_drawn(_mesh(near[material_used], skin), material_used, 0.0, detail))
+		out["drawn"].append(_drawn(_mesh(near[material_used], skin), material_used, 0.0, detail, "skin" if skin else ""))
+		if skin:
+			out["panels"] = _panels(near[material_used])
+	if not glass.is_empty():
+		out["drawn"].append(_drawn(_mesh(glass, false), Materials.car_glass(), 0.0, detail, "glass"))
 	if not lamps.is_empty():
 		var lamp: Array = lamps[0][2]
-		out["drawn"].append(_drawn(_mesh(lamps, false), material(lamp[0], lamp[1]), 0.0, BRAKES_SEEN_UP_TO, true))
+		out["drawn"].append(_drawn(_mesh(lamps, false), material(lamp[0], lamp[1]), 0.0, BRAKES_SEEN_UP_TO, "brakes"))
 	if skin:
 		var far := []
 		for part: Dictionary in parts:
@@ -262,8 +284,42 @@ func _recipe(model: Dictionary) -> Dictionary:
 	return out
 
 
-func _drawn(mesh: Mesh, material_used: Material, from: float, to: float, brakes := false) -> Dictionary:
-	return {"mesh": mesh, "material": material_used, "from": from, "to": to, "brakes": brakes}
+func _drawn(mesh: Mesh, material_used: Material, from: float, to: float, what := "") -> Dictionary:
+	return {"mesh": mesh, "material": material_used, "from": from, "to": to, "what": what}
+
+
+## The inside of a part with windows in it, as its simpler stand-in has it: what is not
+## window, dark, a little further in and turned to look inward.
+func _lining(part: Dictionary) -> Array:
+	var out := []
+	for face in ModelFaces.of_part(part, 0.01):
+		if face[2][1] == "glass" or face[2][1] == "light":
+			continue
+		var points := PackedVector3Array()
+		var normals := PackedVector3Array()
+		for i in range(face[0].size() - 1, -1, -1):
+			points.append(face[0][i] - face[1][i] * LINING)
+			normals.append(-face[1][i])
+		out.append([points, normals, ["dark", "cloth", ""]])
+	return out
+
+
+## Which triangles of a mesh made of these faces are which panel: [role, side] -> their
+## numbers. (side: 0 for one that goes right across, else -1 left, 1 right.)
+func _panels(faces: Array) -> Dictionary:
+	var out := {}
+	var triangle := 0
+	for face in faces:
+		var role: String = face[2][2]
+		var count: int = face[0].size() - 2
+		if PANELS.has(role):
+			var panel := [role, 0 if not PANELS[role] else (-1 if _middle(face[0]).x < 0.0 else 1)]
+			if not out.has(panel):
+				out[panel] = PackedInt32Array()
+			for k in count:
+				out[panel].append(triangle + k)
+		triangle += count
+	return out
 
 
 ## Wheels alike are drawn together, whatever parts they come from.
