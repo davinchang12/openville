@@ -257,13 +257,8 @@ func _no_ticket() -> void:
 	said.clear()
 	asked = await _until(func() -> bool: return said.has(Content.t("inspector_police")), 120.0)
 	t.check(asked and main.wanted.stars == 1 and GameState.money == 3, "with nothing to pay it with it is a matter for the police (%d stars)" % main.wanted.stars)
-	for k in 20:
-		if await _until(func() -> bool: return not transit.riding, 10.0):
-			break
-		if k % 4 == 0:
-			print("DEBUG paused ", t.get_tree().paused, " clock ", main.day_night.paused, " menu ", main.systems["menu"].page(), " card ", main.systems["missions"].card.find_children("*", "Label", true, false).map(func(one: Label) -> String: return one.text), " asked ", main.systems["races"]._asked, " at ", player.global_position)
-			continue
-		print("DEBUG ", railway.state(0), " late ", railway.late[0], " rate ", railway._rate[0], " free ", railway.bodies[0].get_meta(&"free", INF), " stars ", main.wanted.stars, " told ", transit._told, " stop ", transit._stop, " off ", transit._off_next)
+	await _until(func() -> bool: return not transit.riding or t.get_tree().paused, 200.0)
+	t.check(not t.get_tree().paused, "and nothing you pass on the way asks you anything")
 	t.check(not transit.riding, "and you are put off at the next station")
 	main.wanted.clear()
 	transit.inspected = 0.0
