@@ -5593,7 +5593,7 @@ func _run() -> void:
 	var car := _first_vehicle("base.hatchback")
 	player.global_position = car.global_position + Vector3(1.5, 0, 0)
 	player.enter_vehicle(car)
-	check(player.visible and player._model.pose == "sit", "whoever drives a car sits in it, behind its windows")
+	check(player.visible and player._model.pose == "drive", "whoever drives a car sits in it, behind its windows")
 	player.exit_vehicle()
 	scooter.global_position = Vector3(3.0, 0.05, 28.5)
 	scooter.rotation.y = deg_to_rad(-90)

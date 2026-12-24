@@ -121,7 +121,7 @@ func sit(seat: int, look: Variant, side: float) -> void:
 	person.configure(String(look.get("shirt", "navy")), String(look.get("pants", "denim" if look.has("shirt") else "navy")), String(look.get("skin", "skin_tan")), bool(look.get("hijab", false)))
 	if not look.has("shirt"):
 		person.cap = "navy"
-	person.pose = "sit"
+	person.pose = "drive"
 	add_child(person)
 	person.transform = seat_at(seat, side)
 	_people[seat] = person
@@ -132,11 +132,11 @@ func seated() -> int:
 
 
 ## Where someone in a seat has their feet and faces, in the model's space: as they stand
-## in the pose "sit", leaning back a little.
+## in the pose "drive", leaning back a little.
 func seat_at(seat: int, side: float) -> Transform3D:
 	var hips: Vector3 = Content.vec3(seats[seat]) * Vector3(side, 1, 1)
 	var back := Basis(Vector3.RIGHT, RECLINED)
-	return Transform3D(back, hips - back * Vector3(0, Humanoid.LOW["sit"], 0))
+	return Transform3D(back, hips - back * Vector3(0, Humanoid.LOW["drive"], 0))
 
 
 ## Where a wheel is drawn, in the model's space.

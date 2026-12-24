@@ -1119,7 +1119,7 @@ func saddle() -> Transform3D:
 
 
 func sitting() -> String:
-	return "ride" if _model.seats.is_empty() else "sit"
+	return "ride" if _model.seats.is_empty() else "drive"
 
 
 ## Someone's car, or the street's bins and signs, driven into at `impact` m/s.

@@ -4,6 +4,7 @@ extends RefCounted
 ## windows.
 
 const ModelFaces := preload("res://core/model_faces.gd")
+const Body := preload("res://core/body_mesh.gd")
 const Shapes := preload("res://core/shapes.gd")
 const VehicleScript := preload("res://core/vehicle.gd")
 
@@ -22,6 +23,7 @@ const SIZES := {
 func run(t: Node) -> void:
 	_shapes(t)
 	_models(t)
+	_seats(t)
 	await _on_the_road(t)
 
 
@@ -96,6 +98,27 @@ func _models(t: Node) -> void:
 	bottle.free()
 	t.check(bench.get_child_count() > 0 and bench.get_child_count() <= Content.items["base.bench"]["model"]["parts"].size() and bench.get_meta("aabb").size.y > 0.3, "a bench is drawn in %d goes" % bench.get_child_count())
 	for model in [one, two, bench]:
+		model.free()
+
+
+## Nobody's shoes hang out under the car they sit in.
+func _seats(t: Node) -> void:
+	for id: String in Content.vehicles:
+		var model := Content.build_model(Content.vehicles[id]["model"])
+		if model.has_method("sit") and not model.seats.is_empty():
+			t.add_child(model)
+			var under := INF
+			for part: Dictionary in Content.vehicles[id]["model"]["parts"]:
+				for section: Array in part.get("sections", []):
+					under = minf(under, float(section[3]))
+			var sole := INF
+			for seat in model.seats.size():
+				model.sit(seat, {}, 1.0)
+				var person: Node3D = model._people[seat]
+				person.settle()
+				for i in 2:
+					sole = minf(sole, (model.global_transform.affine_inverse() * person.global_transform * person.foot(i) * Vector3(0, -Body.ANKLE, 0)).y)
+			t.check(sole > under, "%s: whoever sits in it has their feet in it (%.2f m up, its floor at %.2f)" % [id, sole, under])
 		model.free()
 
 

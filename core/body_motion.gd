@@ -458,6 +458,7 @@ static func _worked_out(at_moment: Callable) -> Gait:
 ## side], the left one and the right one (the same, where there is one).
 const HELD := {
 	"sit": {"thigh": [[88, 5]], "shin": [[-88, 0]], "arm": [[17, 6]], "fore": [[44, 0]], "spine": 2},
+	"drive": {"thigh": [[90, 5]], "shin": [[-32, 0]], "arm": [[34, 5]], "fore": [[42, 0]], "spine": 2},
 	"ride": {"thigh": [[75, 12]], "shin": [[-80, 0]], "foot": [[5, 0]], "arm": [[44, 4]], "fore": [[26, 0]], "spine": -12, "head": 8},
 	"down": {"thigh": [[4, 9], [14, 6]], "shin": [[-9, 0], [-34, 0]], "foot": [[-20, 0]], "arm": [[-9, 64], [-7, 38]], "fore": [[6, 0], [12, 0]], "head": 4},
 	"prone": {"thigh": [[1, 9], [5, 7]], "shin": [[-4, 0], [-10, 0]], "foot": [[-58, 0]], "arm": [[165, 34], [150, 52]], "fore": [[28, 0], [48, 0]], "head": 12},
@@ -466,7 +467,7 @@ const HELD := {
 
 
 ## How flat a skirt lies over the thighs, sitting (1: as it hangs).
-const LAP := {"sit": 0.58, "ride": 0.64, "crouch": 0.75, "kneel": 0.65}
+const LAP := {"sit": 0.58, "drive": 0.58, "ride": 0.64, "crouch": 0.75, "kneel": 0.65}
 
 
 ## How the bones are turned in one of the HELD poses.

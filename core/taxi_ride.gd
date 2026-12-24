@@ -98,7 +98,7 @@ func board() -> void:
 	player.focus = null
 	player.velocity = Vector3.ZERO
 	player._collider.disabled = true
-	player._model.set_pose("sit")
+	player._model.set_pose("drive")
 	player.visible = not cab._model.seats.is_empty()
 	world.camera_rig.target = cab
 	Audio.play_at("sounds/thud.wav", cab.global_position, -6.0, 1.2)
