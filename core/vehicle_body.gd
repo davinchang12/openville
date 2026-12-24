@@ -12,6 +12,7 @@ extends RefCounted
 ## the dark behind it.
 
 const CarPaint := preload("res://core/car_paint.gd")
+const Recipe := preload("res://core/recipe.gd")
 
 ## How deep one blow goes at most (m), what of the speed it takes to get there, and how
 ## many blows are worth keeping: after that the car is as crumpled as it gets.
@@ -145,12 +146,12 @@ func from_list(blows: Array, gone: Array) -> void:
 func _own_copy() -> void:
 	if not _points.is_empty():
 		return
-	var arrays := _whole.surface_get_arrays(0)
-	_points = arrays[Mesh.ARRAY_VERTEX]
-	_normals = arrays[Mesh.ARRAY_NORMAL]
-	_tints = arrays[Mesh.ARRAY_COLOR]
-	_finishes = arrays[Mesh.ARRAY_TEX_UV]
-	_index = arrays[Mesh.ARRAY_INDEX]
+	var arrays := Recipe.points_of(_whole)
+	_points = arrays[Mesh.ARRAY_VERTEX].duplicate()
+	_normals = arrays[Mesh.ARRAY_NORMAL].duplicate()
+	_tints = arrays[Mesh.ARRAY_COLOR].duplicate()
+	_finishes = arrays[Mesh.ARRAY_TEX_UV].duplicate()
+	_index = arrays[Mesh.ARRAY_INDEX].duplicate()
 	_piece_of = PackedByteArray()
 	_piece_of.resize(_index.size() / 3)
 	for k in _names.size():

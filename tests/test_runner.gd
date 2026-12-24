@@ -4932,6 +4932,7 @@ func _run() -> void:
 		await get_tree().physics_frame
 		sink_car.speed = minf(sink_car.speed, 6.0)
 		sink_heard = sink_heard or _sounds(sink_splash) > sink_sounds
+		sink_sounds = mini(sink_sounds, _sounds(sink_splash))  # (the last car's may still be dying away)
 		if sink_car.sunk and sink_flood_frame < 0:
 			sink_flood_frame = sink_k
 			sink_flood_at = sink_car.global_position
@@ -5018,6 +5019,7 @@ func _run() -> void:
 	for sink_k in 1200:
 		await get_tree().physics_frame
 		sink_heard = sink_heard or _sounds(sink_splash) > sink_sounds
+		sink_sounds = mini(sink_sounds, _sounds(sink_splash))  # (the last car's may still be dying away)
 		if not sink_diver.sunk:
 			sink_hit_water = maxf(sink_hit_water, -sink_diver.velocity.y)
 		elif sink_mark < 0:
