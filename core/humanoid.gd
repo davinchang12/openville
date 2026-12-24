@@ -86,7 +86,21 @@ const FAR := [28.0, 50.0]
 
 const PUNCH_OUT := 0.08
 const PUNCH_BACK := 0.18
-const PUNCHING := [Vector3(1.55, 0.1, 0.0), Vector3(0.12, 0.0, 0.0)]  # the arm, the forearm
+## The blows there are: how each limb is turned at the end of it, and the chest on top of how
+## it is held.
+const BLOWS := {
+	"jab": {Body.ARM_R: Vector3(1.55, 0.1, 0.0), Body.FORE_R: Vector3(0.12, 0.0, 0.0), Body.SPINE: Vector3(0.0, 0.4, 0.0)},
+	"cross": {Body.ARM_L: Vector3(1.55, -0.1, 0.0), Body.FORE_L: Vector3(0.12, 0.0, 0.0), Body.SPINE: Vector3(-0.08, -0.5, 0.0)},
+	"hook": {Body.ARM_R: Vector3(1.4, 0.5, 0.45), Body.FORE_R: Vector3(1.25, 0.0, 0.0), Body.SPINE: Vector3(-0.1, 0.85, 0.0)},
+	"kick": {Body.THIGH_R: Vector3(1.5, 0.0, 0.08), Body.SHIN_R: Vector3(-0.12, 0.0, 0.0), Body.SPINE: Vector3(0.32, 0.1, 0.0),
+		Body.ARM_L: Vector3(0.6, 0.0, -0.5), Body.ARM_R: Vector3(-0.3, 0.0, 0.5)},
+	"knee": {Body.THIGH_R: Vector3(1.75, 0.0, 0.0), Body.SHIN_R: Vector3(-2.0, 0.0, 0.0), Body.SPINE: Vector3(-0.3, 0.0, 0.0),
+		Body.ARM_L: Vector3(1.3, 0.0, -0.1), Body.ARM_R: Vector3(1.3, 0.0, 0.1), Body.FORE_L: Vector3(0.7, 0.0, 0.0), Body.FORE_R: Vector3(0.7, 0.0, 0.0)},
+	"throw": {Body.ARM_L: Vector3(1.2, 0.9, 0.0), Body.ARM_R: Vector3(1.2, 1.2, 0.0), Body.FORE_L: Vector3(0.4, 0.0, 0.0), Body.FORE_R: Vector3(0.4, 0.0, 0.0),
+		Body.SPINE: Vector3(-0.45, 1.1, 0.0)},
+}
+## A move that ends a fight is slower than a jab: so many times.
+const LAST_BLOWS := {"kick": 2.0, "knee": 1.7, "throw": 2.3}
 ## What a pose has them hold: a broom from hand to hand, its handle along -Z from the
 ## upper one, and a phone held up on its side.
 const BROOM := {"parts": [
@@ -132,6 +146,8 @@ var _skirt := false
 var _lap_from := 1.0
 var _lap_to := 1.0
 var _punch := 0.0
+var _blow := "jab"
+var _slower := 1.0
 var _phone: BoneAttachment3D
 var _broom: Node3D
 var _camera_phone: BoneAttachment3D
@@ -499,24 +515,54 @@ func _process(delta: float) -> void:
 		_blend = minf(1.0, _blend + delta / _change)
 		_show()
 	if _punch > 0.0:
-		_punch = maxf(0.0, _punch - delta)
+		_punch = maxf(0.0, _punch - delta / _slower)
 		var out := minf(1.0, (PUNCH_OUT + PUNCH_BACK - _punch) / PUNCH_OUT) if _punch > PUNCH_BACK else _punch / PUNCH_BACK
-		_pelvis.set_bone_pose_rotation(Body.ARM_R, _to[Body.ARM_R].slerp(Quaternion.from_euler(PUNCHING[0]), out))
-		_pelvis.set_bone_pose_rotation(Body.FORE_R, _to[Body.FORE_R].slerp(Quaternion.from_euler(PUNCHING[1]), out))
-		_pelvis.set_bone_pose_rotation(Body.SPINE, _to[Body.SPINE] * Quaternion(Vector3.UP, 0.4 * out))
+		var ends: Dictionary = BLOWS[_blow]
+		for bone: int in ends:
+			var turned := Quaternion.from_euler(ends[bone])
+			_pelvis.set_bone_pose_rotation(bone, _to[bone] * Quaternion.IDENTITY.slerp(turned, out) if bone == Body.SPINE else _to[bone].slerp(turned, out))
 	if _blend >= 1.0 and _punch <= 0.0:
 		set_process(false)
 
 
-## A quick jab with the right arm.
-func punch() -> void:
+## A blow: a quick jab with the right arm, or another of BLOWS.
+func punch(blow := "jab") -> void:
 	if _pelvis == null:
 		return
 	if _blend >= 1.0:
 		for bone in Body.BONES:
 			_to[bone] = _pelvis.get_bone_pose_rotation(bone)
 	_punch = PUNCH_OUT + PUNCH_BACK
+	_blow = blow if BLOWS.has(blow) else "jab"
+	_slower = LAST_BLOWS.get(_blow, 1.0)
 	set_process(true)
+
+
+## Sitting, one hand (0 the left, 1 the right) held out to `palm` (in the world) and the
+## shoulders and the head turned after `way`: out of a car's window, over the side of a boat.
+## Each step for as long as it is held there; `rest_arms` takes it back.
+func stretch(arm: int, palm: Vector3, way: Vector3) -> void:
+	if _pelvis == null or not Motion.HELD.has(pose):
+		return
+	var sits := Motion.held(pose)
+	var ahead := _pelvis.global_basis.orthonormalized().inverse() * way
+	var turn := clampf(atan2(-ahead.x, -ahead.z), -1.5, 1.5)
+	_to = sits.duplicate()
+	_to[Body.SPINE] = Quaternion(Vector3.UP, turn * 0.42) * sits[Body.SPINE]
+	_to[Body.HEAD] = Quaternion(Vector3.UP, turn * 0.5) * Quaternion(Vector3.RIGHT, clampf(asin(clampf(ahead.y, -1.0, 1.0)), -0.5, 0.5)) * sits[Body.HEAD]
+	_pelvis.set_bone_pose_rotation(Body.SPINE, _to[Body.SPINE])
+	var chest := _pelvis.global_transform * _pelvis.get_bone_global_pose(Body.SPINE)
+	var own := Vector3(-1.0 if arm == 0 else 1.0, 1.0, 1.0)
+	var at := chest.affine_inverse() * palm + Body.joints(false)[Body.SPINE]
+	Motion.hold_at(_to, arm, at * own, Vector3(0.7, -1.0, 0.3) * own)
+	if _blend >= 1.0:
+		_show()
+
+
+## The arms back to where the pose has them.
+func rest_arms() -> void:
+	if Motion.HELD.has(pose):
+		set_pose(pose)
 
 
 ## speed in m/s. Call every frame.

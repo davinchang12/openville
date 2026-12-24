@@ -210,8 +210,8 @@ func _place_givers() -> void:
 					_givers[who].queue_free()
 				_givers.erase(who)
 	for who: String in here:
-		if _givers.has(who):
-			continue
+		if _givers.has(who) or world.systems["company"].who == who:
+			continue  # (there, or out with you)
 		var them: Node3D = CastMember.new()
 		them.cast_as(who, Content.people[who])
 		them.idle_pose = Content.people[who].get("pose", "stand")

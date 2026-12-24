@@ -159,15 +159,21 @@ One JSON file in `content/base/weapons/` or `content/regions/<region>/weapons/`;
 
 | Field | What it is |
 |---|---|
-| `class`, `carry`, `hold` | `melee`, `pistol`, `smg`, `shotgun`, `rifle`, `sniper` or `thrown`; `sidearm`, `long`, `melee` or `thrown` (where it is worn); held with `one` hand or `two`, or `throw` |
+| `class`, `carry`, `hold` | `melee`, `pistol`, `smg`, `shotgun`, `rifle`, `sniper`, `launcher` or `thrown`; `sidearm`, `long`, `melee` or `thrown` (where it is worn); held with `one` hand or `two`, or `throw` |
 | `damage`, `parts` | health one hit takes, and what that is multiplied by for `head`, `torso` and `limb` |
 | `range`, `far_share`, `reach` | whole damage up to the first distance (m), `far_share` of it from the second; `reach` is as far as it goes (for melee, how near you have to be) |
 | `spread`, `bloom`, `bloom_most`, `recoil` | degrees a shot may stray: aimed and still, and from the hip; what each shot of a burst adds, and at most; the kick up and to the side |
-| `rate`, `auto`, `magazine`, `reload`, `ammo`, `pellets` | shots a second; does it go on while the trigger is held; rounds; seconds; `light`, `heavy`, `shell` or `rifle`; how many leave at once |
+| `rate`, `auto`, `magazine`, `reload`, `ammo`, `pellets` | shots a second; does it go on while the trigger is held; rounds; seconds; `light`, `heavy`, `shell`, `rifle` or `canister`; how many leave at once |
 | `muzzle`, `left_hand`, `zoom` | where shots leave the model, where the other hand holds it, degrees of view through a scope |
-| `throw`, `blast`, `most`, `fuse` or `burns` | (thrown) speed (m/s), radius (m), how many you can carry, seconds until it goes off, or seconds the ground burns |
+| `loudness`, `flash` | how far off a shot is heard (m; under 30 it is no gunfire to the street); `false` for no flash at the muzzle |
+| `one_handed` | `true`: it can be fired or thrown from a seat |
+| `throw`, `blast`, `most`, `comes`, `fuse` or `burns` | (thrown) speed (m/s), radius (m), how many you can carry, how many one purchase is, seconds until it goes off, or seconds the ground burns |
+| `sticks`, `pours`, `lobs` | `true`: it stays where it lands until it is set off; `true`: it leaves a trail that burns; (launcher) `{"speed": m/s, "blast": m}` of its round |
+| `mounts` | where things can be fitted, `{"sight": [x, y, z], "muzzle": ..., "magazine": ..., "under": ...}`; a part of the model with `"mount": "sight"` makes room for one |
 
 The model faces -Z with the palm at the origin, no longer than 1.5 m, and one of its parts has the material `carpaint`, so that the whole of it is one draw.
+
+What can be fitted is a file in `content/base/attachments/`: its `slot`, the `classes` it goes on, a `price`, a small `model` with its origin at the mount, and what it does to the weapon's numbers: `times` multiplies them, `sets` gives them. The bench in the gun store offers it for every weapon that has the place.
 
 ## Add a room
 

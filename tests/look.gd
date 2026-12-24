@@ -116,6 +116,7 @@ func _run() -> void:
 	if part in [0, 4]:
 		await _air()
 		await _weapons()
+		await _arms()
 	if part in [0, 5]:
 		await _districts()
 	if part in [0, 6] and ResourceLoader.exists("res://core/rooms.gd"):
@@ -605,6 +606,218 @@ func _own_eyes() -> void:
 		player.exit_vehicle()
 		car.queue_free()
 		await _wait(5)
+
+
+## Weapons from a seat: out of a car's window, on two wheels, in a helicopter's door, by
+## whoever rides with you and by those who come after you; what is fitted to them, how they
+## are loaded, the bench, and a fight at night.
+func _arms() -> void:
+	if not ResourceLoader.exists("res://core/drive_by.gd"):
+		return  # (a base from before anyone fired from a seat)
+	var InHand: GDScript = load("res://core/weapon_in_hand.gd")
+	var here := Vector3(2.5, 0.1, 40)
+	var player: Node3D = _main.player
+	var gunplay: Node = _main.systems["gunplay"]
+	var rig: Node3D = _main.camera_rig
+	_main.day_night.set_time(16.0)
+	# Each with all that fits it, and the same without.
+	var place := STUDIO + Vector3(-120, 0, 0)
+	var shown: Array[Node3D] = []
+	var fits := {"base.pistol": ["base.suppressor", "base.dot_sight", "base.lamp", "base.long_magazine"], "base.smg": ["base.suppressor", "base.dot_sight", "base.grip", "base.long_magazine"],
+			"base.rifle": ["base.suppressor", "base.scope", "base.grip", "base.long_magazine"], "base.launcher": ["base.dot_sight"]}
+	var row := 0
+	for id: String in fits:
+		for column in 2:
+			var on: Array[String] = []
+			if column == 1:
+				on.assign(fits[id])
+			var model: Node3D = InHand.model_of(id, on)
+			_main.add_child(model)
+			model.global_position = place + Vector3(0.55 - column * 1.0, 1.9 - row * 0.32, 0)
+			model.rotation.y = -PI * 0.5
+			shown.append(model)
+		row += 1
+	await _shot("arms_fitted", place + Vector3(0, 1.45, -1.9), place + Vector3(0, 1.4, 0), 45)
+	for model in shown:
+		model.free()
+	# Loaded: a pistol, a rifle, a shotgun, a third and two thirds of the way.
+	var bodies: Array[Node3D] = []
+	for i in 6:
+		var body := Humanoid.new()
+		body.configure(["red", "blue", "mustard"][i % 3], "denim", "skin_tan")
+		_main.add_child(body)
+		body.global_position = place + Vector3((i % 6 - 2.5) * 1.15, 0, 0)
+		body.rotation.y = PI * 0.12
+		bodies.append(body)
+		var hand: RefCounted = InHand.new(body)
+		hand.hold(["base.pistol", "base.rifle", "base.shotgun"][i % 3])
+		hand.reload(true)
+		body.settle()
+		for step in (30 if i < 3 else 52):
+			body.animate(0.0, 1.0 / 60.0)
+			hand.follow(1.0 / 60.0)
+	await _shot("arms_loading", place + Vector3(0, 1.35, -4.2), place + Vector3(0, 1.1, 0), 60)
+	for body in bodies:
+		body.free()
+
+	# At the wheel, seen from the pavement and as you see it.
+	player.visible = true
+	_main.terrain.build_near_now(here)
+	gunplay.device = &"mouse"
+	gunplay.strip()
+	gunplay.take("base.pistol")
+	gunplay.take("base.smg", -1, ["base.suppressor", "base.dot_sight"])
+	gunplay.add_rounds("light", 90)
+	gunplay.draw(0)
+	var foe: Node3D = load("res://core/person.gd").new()
+	foe.setup(&"pedestrian", _main.region.get("city", {}), Vector2i.ZERO, 0, 1, {"shirt": "red", "pants": "dark"})
+	_main.npc_root.add_child(foe)
+	foe.set_process(false)
+	foe.global_position = here + Vector3(-7, 0, -5)
+	foe.rotation.y = -2.2
+	var car: Node3D = _main.spawn_vehicle("base.hatchback", here + Vector3(0, 0.2, 0), 0.0, "look:arms")
+	player.enter_vehicle(car)
+	await _aim_from_seat(foe.global_position + Vector3.UP * 1.2)
+	await _shot("arms_window", here + Vector3(-3.4, 1.0, -3.2), here + Vector3(-0.4, 1.0, 0.0), 52)
+	_main.hud.visible = true
+	await _screen("arms_window_yours")
+	_main.hud.visible = false
+
+	# Someone beside you, and a car full of them behind.
+	var friend: Node3D = load("res://core/cast_member.gd").new()
+	friend.cast_as("bayport.teo", Content.people["bayport.teo"])
+	friend.weapon = "base.pistol"
+	_main.npc_root.add_child(friend)
+	friend.place(Transform3D(Basis.IDENTITY, here + Vector3(2, 0, 0)))
+	friend.follow(player)
+	friend.ride(car)
+	gunplay.hold_aim(false)
+	foe.global_position = here + Vector3(9, 0, 1)
+	foe.state = "fight"
+	foe.health = 1000.0
+	foe.add_to_group("fair_game")
+	await _wait(150)
+	await _shot("arms_friend", here + Vector3(4.2, 1.3, -2.6), here + Vector3(0.6, 1.0, 0.0), 55)
+	friend.free()
+	foe.remove_from_group("fair_game")
+	foe.state = "walk"
+	var theirs: Node3D = load("res://core/traffic_car.gd").new()
+	var lane: int = _main.traffic.lanes.nearest_lane(here)
+	theirs.setup(_main.traffic, "base.pickup", Content.vehicles["base.pickup"], lane, here, here, 0.0)
+	_main.traffic.add_child(theirs)
+	theirs.set_physics_process(false)
+	theirs.global_position = here + Vector3(-3.6, 0, 9)
+	theirs.rotation = Vector3.ZERO
+	theirs.crew.seat(1, {"role": &"gang", "look": {"shirt": "teal_dark", "pants": "navy", "skin": "skin_dark"}, "gun": "base.pistol", "skill": 0.0})
+	theirs.crew.show(true)
+	for i in 90:
+		GameState.health = 100.0
+		theirs.crew.step(1.0 / 60.0, player)
+		await get_tree().physics_frame
+	await _shot("arms_hunters", here + Vector3(-0.6, 1.5, 4.0), here + Vector3(-3.0, 1.1, 9.0), 55)
+	_main.traffic.retire(theirs)
+	player.exit_vehicle()
+	car.free()
+
+	var bike: Node3D = _main.spawn_vehicle("base.motorbike", here + Vector3(0, 0.2, 0), 0.0, "look:arms")
+	player.enter_vehicle(bike)
+	foe.global_position = here + Vector3(7, 0, -5)
+	await _aim_from_seat(foe.global_position + Vector3.UP * 1.2)
+	await _shot("arms_bike", here + Vector3(2.9, 1.2, -3.0), here + Vector3(0.0, 0.95, 0.0), 52)
+	player.exit_vehicle()
+	bike.free()
+	var craft: Node3D = _main.spawn_vehicle("base.helicopter", here + Vector3(0, 16, 0), 0.0, "look:arms")
+	player.enter_vehicle(craft)
+	gunplay.draw(1)
+	foe.global_position = here + Vector3(16, 0, -2)
+	await _aim_from_seat(foe.global_position + Vector3.UP * 1.2)
+	var up := craft.global_position
+	await _shot("arms_door", up + Vector3(5.0, 1.6, -3.4), up + Vector3(0.4, 0.7, 0.0), 52)
+	player.exit_vehicle()
+	craft.free()
+
+	# At night against two of them, held at the moment of the shot.
+	_main.day_night.set_time(22.0)
+	player.global_position = here
+	player.velocity = Vector3.ZERO
+	player.set_facing(0.0)
+	foe.global_position = here + Vector3(-2.4, 0, -11)
+	var other: Node3D = load("res://core/person.gd").new()
+	other.setup(&"pedestrian", _main.region.get("city", {}), Vector2i.ZERO, 0, 2, {"shirt": "teal_dark", "pants": "navy"})
+	_main.npc_root.add_child(other)
+	other.set_process(false)
+	other.global_position = here + Vector3(1.6, 0, -13)
+	var guns: Array[RefCounted] = []
+	for one: Node3D in [foe, other]:
+		var gun: RefCounted = load("res://core/gunman.gd").new(one, "base.smg", 0.2)
+		gun.dice.seed = 6
+		gun.runs = false
+		gun.foe = player
+		guns.append(gun)
+	gunplay.draw(0)
+	gunplay.hold_aim(true)
+	for i in 100:
+		GameState.health = 100.0
+		var way: Vector3 = (foe.global_position + Vector3.UP * 1.2 - rig._camera.global_position).normalized()
+		rig.yaw = atan2(-way.x, -way.z)
+		rig.pitch = asin(way.y)
+		if i > 20:
+			for gun in guns:
+				gun.fight(1.0 / 60.0)
+		await get_tree().physics_frame
+	gunplay.pull(true)
+	await _wait(2)
+	gunplay.pull(false)
+	_hold_the_flash()
+	_main.hud.visible = true
+	var eye: Transform3D = rig._camera.global_transform
+	await _shot("arms_night", eye.origin, eye.origin - eye.basis.z, rig._camera.fov)
+	_main.hud.visible = false
+	_hold_the_flash()
+	await _shot("arms_night_aside", here + Vector3(6.0, 1.8, -3.0), here + Vector3(-0.5, 1.0, -7.0), 62)
+	gunplay.hold_aim(false)
+	for one: Node3D in [foe, other]:
+		one.free()
+
+	# The bench at the end of the counter.
+	var store: Node = _main.systems["gun_store"]
+	if not store.shop.is_empty():
+		_main.day_night.set_time(12.0)
+		_main.update_shops()
+		gunplay.strip()
+		gunplay.take("base.rifle", -1, ["base.scope"])
+		gunplay.draw(0)
+		var bench: Node3D = store.bench
+		_main.terrain.build_near_now(bench.global_position)
+		player.global_position = bench.global_transform * Vector3(0.0, -0.9, 1.0)
+		await _wait(40)
+		bench.at = bench.options("base.rifle").find("base.suppressor")
+		await _wait(20)
+		player.visible = false
+		await _shot("arms_bench", bench.global_transform * Vector3(0.35, 0.75, 1.0), bench.global_transform * Vector3(0.0, 0.05, 0.0), 58)
+		player.visible = true
+	gunplay.strip()
+
+
+## At the wheel, your weapon up and on `at`.
+func _aim_from_seat(at: Vector3) -> void:
+	var rig: Node3D = _main.camera_rig
+	_main.systems["gunplay"].hold_aim(true)
+	for i in 60:
+		var way: Vector3 = (at - rig._camera.global_position).normalized()
+		rig.yaw = atan2(-way.x, -way.z)
+		rig.pitch = asin(way.y)
+		await get_tree().physics_frame
+
+
+func _hold_the_flash() -> void:
+	var shots: Node3D = _main.systems["shots"]
+	for i in shots._flash_left.size():
+		shots._flash_left[i] = 5.0 if shots._flash_left[i] > 0.0 else 0.0
+	for i in shots._tracer_left.size():
+		shots._tracer_left[i] = 5.0 if shots._tracer_left[i] > 0.0 else 0.0
+
+
 ## Weapons: each by itself, one of each class in hand from the side, worn, aimed in the
 ## street as you see it, someone armed behind a car, the store, and what fire looks like.
 func _weapons() -> void:

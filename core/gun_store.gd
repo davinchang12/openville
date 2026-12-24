@@ -8,15 +8,18 @@ extends Node
 const Weapon := preload("res://core/weapon.gd")
 const WeaponInHand := preload("res://core/weapon_in_hand.gd")
 const StreetKit := preload("res://core/street_kit.gd")
+const GunBench := preload("res://core/gun_bench.gd")
 
 const ROLE := "gun_store"
-const ORDER := ["pistol", "smg", "shotgun", "rifle", "sniper", "thrown", "melee"]
+const ORDER := ["pistol", "smg", "shotgun", "rifle", "sniper", "launcher", "thrown", "melee"]
 ## Credits a round.
-const ROUND := {"light": 1, "heavy": 3, "shell": 3, "rifle": 2}
+const ROUND := {"light": 1, "heavy": 3, "shell": 3, "rifle": 2, "canister": 45}
 ## Two magazines at a time.
 const PACK := 2
 const TIERS := 5
 const TIER_PRICE := 120
+## Where the bench is, from the middle of the counter (m): at its end, clear of the till.
+const BENCH := 1.42
 const LOOK_EVERY := 0.25
 const VEST := {"parts": [
 	{"type": "rounded", "size": [0.40, 0.46, 0.12], "radius": 0.05, "offset": [0, 0.25, 0], "color": "navy", "material": "cloth"},
@@ -55,6 +58,7 @@ class Counter extends Node3D:
 var world: Node3D
 var gunplay: Node
 var counter: Counter
+var bench: GunBench
 ## Its line in the world's `shop_counters`. Empty: this region has none.
 var shop: Dictionary = {}
 var goods: Array[String] = []
@@ -82,6 +86,11 @@ func setup(p_world: Node) -> void:
 	world.add_child(counter)
 	counter.global_position = shop["counter"]
 	counter.rotation.y = shop["yaw"]
+	bench = GunBench.new()
+	bench.store = self
+	bench.gunplay = gunplay
+	counter.add_sibling(bench)
+	bench.global_transform = counter.global_transform.translated_local(Vector3(BENCH, 0.0, 0.0))
 	_fill_the_wall()
 
 
@@ -117,9 +126,9 @@ func _fill_the_wall() -> void:
 			row = "small"
 		var nth: int = hung[row]
 		hung[row] = nth + 1
-		var place := Vector3(-1.2 + 0.8 * nth, 1.56, -0.1)
+		var place := Vector3(-1.4 + 0.52 * nth, 1.56, -0.1)
 		if row != "small":
-			place = Vector3(-0.72 if nth % 2 == 0 else 0.92, (2.6 if row == "long" else 1.88) - 0.34 * floorf(nth / 2.0), -0.1)
+			place = Vector3(-0.72 if nth % 2 == 0 else 0.92, (2.66 if row == "long" else 1.86) - 0.28 * floorf(nth / 2.0), -0.1)
 		model.transform = Transform3D(side, place)
 		wall.add_child(model)
 
@@ -229,7 +238,7 @@ func buy() -> bool:
 		gunplay.add_rounds(Content.weapons[good]["ammo"], int(Content.weapons[good]["magazine"]) * PACK)
 	elif not gunplay.take(good):
 		line = "locker_sent"
-		if not world.get_node("WeaponRack").send(good, int(Content.weapons[good].get("magazine", 1))):
+		if not world.get_node("WeaponRack").send(good, int(Content.weapons[good].get("magazine", Content.weapons[good].get("comes", 1)))):
 			line = "gun_full"
 			GameState.earn(price(good))
 	Audio.play_at("sounds/gun_reload.wav", counter.global_position, -8.0)

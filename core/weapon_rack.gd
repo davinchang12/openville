@@ -27,7 +27,8 @@ const CASE := {"parts": [
 ## One of the two: a thing in reach with weapons in it.
 class Rack extends Node3D:
 	var gunplay: Node
-	## [[weapon id, rounds in it], ...], of whatever is thrown how many.
+	## [[weapon id, rounds in it, what is fitted to it, if anything], ...], of whatever is
+	## thrown how many.
 	var contents: Array = []
 	var top := 0
 	## Where the one on top is shown, and turned how.
@@ -49,11 +50,11 @@ class Rack extends Node3D:
 	func interact(_player: Node) -> void:
 		if gunplay.held >= 0:
 			var left: RefCounted = gunplay.part_with(gunplay.held)
-			put(left.id, left.loaded)
+			put(left.id, left.loaded, left.fitted)
 			GameState.notify(Content.t("locker_in", [Content.display_name(left.def)]))
 		else:
 			var one: Array = contents[top]
-			if gunplay.take(one[0], int(one[1])):
+			if gunplay.take(one[0], int(one[1]), one[2] if one.size() > 2 else []):
 				contents.remove_at(top)
 				GameState.notify(Content.t("locker_out", [Content.display_name(Content.weapons[one[0]])]))
 			else:
@@ -65,25 +66,28 @@ class Rack extends Node3D:
 		top += 1
 		show_top()
 
-	func put(id: String, loaded: int) -> void:
+	func put(id: String, loaded: int, fitted: Array = []) -> void:
 		for one: Array in contents:
 			if one[0] == id and Content.weapons[id]["carry"] == "thrown":
 				one[1] += loaded
 				return
-		contents.append([id, loaded])
+		contents.append(gunplay.kept_as(id, loaded, fitted))
 		top = contents.size() - 1
 
 	func show_top() -> void:
 		top = 0 if contents.is_empty() else top % contents.size()
 		var id: String = "" if contents.is_empty() else contents[top][0]
-		if id == _shown_id:
+		var fitted: Array[String] = []
+		if id != "" and contents[top].size() > 2:
+			fitted.assign(contents[top][2])
+		if id + "+".join(fitted) == _shown_id:
 			return
-		_shown_id = id
+		_shown_id = id + "+".join(fitted)
 		if _shown:
 			_shown.free()
 			_shown = null
 		if id != "":
-			_shown = WeaponInHand.model_of(id)
+			_shown = WeaponInHand.model_of(id, fitted)
 			_shown.transform = shown_at
 			add_child(_shown)
 
@@ -195,4 +199,4 @@ func restore(data: Dictionary) -> void:
 
 
 static func _known(kept: Array) -> Array:
-	return kept.filter(func(one: Array) -> bool: return Content.weapons.has(one[0])).map(func(one: Array) -> Array: return [one[0], int(one[1])])
+	return kept.filter(func(one: Array) -> bool: return Content.weapons.has(one[0])).map(func(one: Array) -> Array: return [one[0], int(one[1])] + ([one[2]] if one.size() > 2 else []))

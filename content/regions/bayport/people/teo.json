@@ -12,6 +12,7 @@
 	"hello": {"en": "It's running, isn't it? Then it's fixed.", "id": "Jalan, kan? Ya berarti beres."},
 	"skills": {"wheels": 2},
 	"cut": 0.08,
+	"along": {"weapon": "base.pistol"},
 	"license": "CC-BY-4.0",
 	"author": "openville-contributors"
 }

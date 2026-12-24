@@ -1,0 +1,17 @@
+{
+	"id": "base.suppressor",
+	"name": {"en": "suppressor", "id": "peredam"},
+	"slot": "muzzle",
+	"classes": ["pistol", "smg", "rifle", "sniper"],
+	"price": 480,
+	"sets": {"flash": false, "volume": -17, "length": 0.155},
+	"times": {"loudness": 0.22, "damage": 0.92, "pitch": 1.25},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors",
+	"model": {"parts": [
+		{"type": "cylinder", "size": [0.031, 0.14, 0.031], "offset": [0, 0, -0.08], "rot": [90, 0, 0], "color": "dark", "material": "metal"},
+		{"type": "cylinder", "size": [0.034, 0.014, 0.034], "offset": [0, 0, -0.012], "rot": [90, 0, 0], "color": "gunmetal", "material": "metal"},
+		{"type": "cylinder", "size": [0.028, 0.012, 0.028], "offset": [0, 0, -0.15], "rot": [90, 0, 0], "color": "gunmetal", "material": "metal"},
+		{"type": "cylinder", "size": [0.011, 0.004, 0.011], "offset": [0, 0, -0.157], "rot": [90, 0, 0], "color": "dark", "material": "dark"}
+	]}
+}

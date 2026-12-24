@@ -29,6 +29,7 @@ const STEER_MOST := 0.6     # rad
 ## A flat tyre's wheel is this much smaller; people in a car lean back this much (rad).
 const FLAT_SHARE := 0.17
 const RECLINED := 0.22
+const SLUMPED := 0.75
 const ROLLS_WITHIN := 70.0  # m from the camera; further off nobody sees a wheel turn
 var _turning: Array[MultiMesh] = []
 var _slots: Array[Vector2i] = []  # for each wheel, which MultiMesh and which of its places
@@ -139,6 +140,19 @@ func sit(seat: int, look: Variant, side: float) -> void:
 
 func seated() -> int:
 	return _people.size()
+
+
+func who_sits(seat: int) -> Humanoid:
+	return _people.get(seat)
+
+
+## Whoever sits there has fallen forward in the seat.
+func slump(seat: int) -> void:
+	var person: Humanoid = _people.get(seat)
+	if person:
+		var hips := person.transform * Vector3(0, Humanoid.LOW["drive"], 0)
+		var bent := person.transform.basis * Basis(Vector3.RIGHT, -SLUMPED)
+		person.transform = Transform3D(bent, hips - bent * Vector3(0, Humanoid.LOW["drive"], 0))
 
 
 ## Where someone in a seat has their feet and faces, in the model's space: as they stand

@@ -91,7 +91,7 @@ static func _has_one(car: Node3D) -> bool:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("radio") and has_radio() and not (_player.phone and _player.phone.has_the_pad()):
+	if event.is_action_pressed("radio") and has_radio() and not _player.aiming and not (_player.phone and _player.phone.has_the_pad()):
 		tune(OFF if station == STATIONS.size() - 1 else station + 1)
 
 

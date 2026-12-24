@@ -510,8 +510,8 @@ def check_plan(path: Path, city: dict, palette: set, vehicles: dict) -> None:
 
 # Weapons (core/weapon.gd): the classes, how each is carried, and what a gun's and a thrown
 # weapon's numbers may be: (lowest, highest).
-WEAPON_CLASSES = {"melee": {"melee"}, "pistol": {"sidearm"}, "smg": {"long"}, "shotgun": {"long"}, "rifle": {"long"}, "sniper": {"long"}, "thrown": {"thrown"}}
-AMMO = {"light", "heavy", "shell", "rifle"}                         # core/gunplay.gd AMMO
+WEAPON_CLASSES = {"melee": {"melee"}, "pistol": {"sidearm"}, "smg": {"long"}, "shotgun": {"long"}, "rifle": {"long"}, "sniper": {"long"}, "launcher": {"long"}, "thrown": {"thrown"}}
+AMMO = {"light", "heavy", "shell", "rifle", "canister"}  # core/gunplay.gd MOST_ROUNDS
 WEAPON = {"damage": (1, 400), "reach": (0.5, 800), "rate": (0.2, 20)}  # rate: a second
 GUN = {
     "pellets": (1, 16), "far_share": (0, 1), "bloom": (0, 10), "bloom_most": (0, 10),
@@ -547,8 +547,8 @@ def check_weapon(path: Path, d: dict) -> None:
         err(path, f"one part of a weapon must be 'carpaint' and the rest one of {sorted(CARPAINT_FINISHES)}: that draws it in one go")
     if kind == "thrown":
         check_numbers(path, d, THROWN)
-        if "fuse" not in d and "burns" not in d:
-            err(path, "a thrown weapon needs a fuse (s until it goes off) or burns (s the ground burns where it lands)")
+        if not {"fuse", "burns", "sticks", "pours"} & set(d):
+            err(path, "a thrown weapon needs a fuse (s until it goes off), burns (s the ground burns where it lands), sticks (it is set off) or pours (it is petrol)")
     elif kind != "melee":
         check_numbers(path, d, GUN)
         if d.get("ammo") not in AMMO:
@@ -563,10 +563,45 @@ def check_weapon(path: Path, d: dict) -> None:
         if is_points([d.get("range")], 2) and not d["range"][0] < d["range"][1] <= d.get("reach", 0):
             err(path, "range is [whole damage up to, far_share of it from] in m, and no further than reach")
         check_vec3(path, d.get("muzzle"), "muzzle")
+        lobs = d.get("lobs", {})
+        if (kind == "launcher") != ("lobs" in d) or (lobs and not (is_number(lobs.get("speed")) and is_number(lobs.get("blast")))):
+            err(path, "a launcher, and nothing else, has lobs: {\"speed\" (m/s), \"blast\" (m)}")
+        for slot, at in d.get("mounts", {}).items():
+            if slot not in MOUNTS:
+                err(path, f"mounts has unknown '{slot}' (known: {sorted(MOUNTS)})")
+            check_vec3(path, at, f"mounts.{slot}")
         if d.get("hold") == "two":
             check_vec3(path, d.get("left_hand"), "left_hand")
         if not (ROOT / str(d.get("sound"))).is_file():
             err(path, f"sound '{d.get('sound')}' not found under content/")
+
+
+# What can be fitted to a weapon (core/attachments.gd): where, and which of its numbers may
+# be multiplied and which set.
+MOUNTS = {"muzzle", "sight", "magazine", "under"}
+TIMES = {"loudness", "damage", "pitch", "spread", "range", "recoil", "bloom", "magazine", "reload"}
+SETS = {"zoom": (5, 60), "volume": (-40, 6), "length": (0, 0.4), "lamp": (4, 40)}
+
+
+def check_attachment(path: Path, d: dict) -> None:
+    if d.get("slot") not in MOUNTS:
+        err(path, f"slot must be one of {sorted(MOUNTS)}")
+    if not d.get("classes") or not set(d["classes"]) <= set(WEAPON_CLASSES):
+        err(path, f"classes must list some of {sorted(WEAPON_CLASSES)}")
+    if not isinstance(d.get("price"), int) or d["price"] <= 0:
+        err(path, "price must be whole credits")
+    if not d.get("times") and not d.get("sets"):
+        err(path, "an attachment changes something: times or sets")
+    for key, by in d.get("times", {}).items():
+        if key not in TIMES or not all(is_number(v) and 0 < v <= 3 for v in (by if isinstance(by, list) else [by])):
+            err(path, f"times.{key}: one of {sorted(TIMES)}, by a number above 0 and up to 3")
+    for key, value in d.get("sets", {}).items():
+        if key == "flash":
+            fine = isinstance(value, bool)
+        else:
+            fine = key in SETS and is_number(value) and SETS[key][0] <= value <= SETS[key][1]
+        if not fine:
+            err(path, f"sets.{key}: true or false for flash, or one of {SETS}")
 
 
 def check_home(path: Path, home, city: dict, items: dict) -> None:
@@ -759,6 +794,10 @@ def main() -> int:
         collect(region_dir / "items", region_dir.name, items, MAX_ITEM_SIZE)
         collect(region_dir / "vehicles", region_dir.name, vehicles, MAX_VEHICLE_SIZE)
         collect(region_dir / "weapons", region_dir.name, weapons, MAX_WEAPON_SIZE)
+    attachments: dict[str, tuple[Path, dict]] = {}
+    collect(ROOT / "base" / "attachments", "base", attachments, MAX_WEAPON_SIZE)
+    for path, d in attachments.values():
+        check_attachment(path, d)
 
     for path, d in weapons.values():
         check_weapon(path, d)
