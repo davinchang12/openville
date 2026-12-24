@@ -10,10 +10,10 @@ const Weapon := preload("res://core/weapon.gd")
 
 const LOOK_EVERY := 0.2
 const NEAR := 2.0
-## The weapon lies on its side, its muzzle to the left of whoever stands before it.
+## The middle of the weapon (core/gun_store.gd lays it down).
 const LIES := Vector3(0.0, 0.06, 0.0)
 const MAT := {"parts": [
-	{"type": "rounded", "size": [0.62, 0.012, 0.42], "radius": 0.005, "offset": [0, 0.006, 0], "color": "dark", "material": "cloth"},
+	{"type": "rounded", "size": [0.9, 0.012, 0.42], "radius": 0.005, "offset": [0, 0.006, 0], "color": "dark", "material": "cloth"},
 	{"type": "rounded", "size": [0.16, 0.05, 0.09], "radius": 0.012, "offset": [0.2, 0.03, 0.15], "color": "gunmetal", "material": "metal"},
 	{"type": "cylinder", "size": [0.012, 0.15, 0.012], "offset": [-0.2, 0.02, 0.16], "rot": [90, 60, 0], "color": "mustard", "material": "plastic"},
 	{"type": "cylinder", "size": [0.007, 0.1, 0.007], "offset": [-0.1, 0.02, 0.19], "rot": [90, 60, 0], "color": "chrome", "material": "metal"}]}
@@ -140,5 +140,5 @@ func _lay_out() -> void:
 	if id == "":
 		return
 	_shown = store._seen_near(WeaponInHand.model_of(id, fitted))
-	_shown.transform = Transform3D(Basis(Vector3.UP, PI * 0.5) * Basis(Vector3.BACK, PI * 0.5), LIES)
+	store.lay(_shown, LIES)
 	add_child(_shown)

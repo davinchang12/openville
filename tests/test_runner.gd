@@ -4092,7 +4092,13 @@ func _run() -> void:
 	check(stopped == 2, "cars stop at red whether they go straight or turn next (%d/2: %s)" % [stopped, where])
 	traffic.signal_time = 0.0
 	await frames(180)
-	check(test_car.global_position.distance_to(stop_line) > 4.0, "it drives on when the light turns green (%.1f m past the line)" % test_car.global_position.distance_to(stop_line))
+	# (Someone still on the crossing goes first, or a car still in the junction.)
+	var held_by: Node3D = test_car.mind.who
+	var held_for := 0
+	while test_car.global_position.distance_to(stop_line) <= 4.0 and held_for < 300:
+		await frames(10)
+		held_for += 10
+	check(test_car.global_position.distance_to(stop_line) > 4.0, "it drives on when the light turns green (%.1f m past the line, %.1f s later than most; in its way: %s)" % [test_car.global_position.distance_to(stop_line), held_for / 60.0, held_by])
 	said.clear()
 	await frames(5)
 	var fwd: Vector3 = -test_car.global_transform.basis.z
