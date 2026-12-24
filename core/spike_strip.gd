@@ -16,16 +16,13 @@ func setup(width: float) -> void:
 	name = "SpikeStrip"
 	half = width * 0.5
 	var batch := MeshBatcher.new()
-	var mat := Materials.get_material(Color("22242a"), "plastic")
-	var steel := Materials.get_material(Color("9aa0a6"), "metal")
-	var yellow := Materials.get_material(Color("e8b923"), "paint")
-	batch.add("box", Transform3D(Basis.from_scale(Vector3(width, 0.025, DEEP)), Vector3(0, 0.02, 0)), mat)
+	batch.put(MeshBatcher.unit_arrays("box"), Transform3D(Basis.from_scale(Vector3(width, 0.025, DEEP)), Vector3(0, 0.02, 0)), Color("22242a"), "plastic")
 	for side in [-1.0, 1.0]:
-		batch.add("box", Transform3D(Basis.from_scale(Vector3(0.18, 0.05, DEEP + 0.12)), Vector3(side * half, 0.03, 0)), yellow)
+		batch.put(MeshBatcher.unit_arrays("box"), Transform3D(Basis.from_scale(Vector3(0.18, 0.05, DEEP + 0.12)), Vector3(side * half, 0.03, 0)), Color("e8b923"), "plastic")
 	var k := 0
 	var x := -half + 0.16
 	while x < half - 0.1:
-		batch.add("cone", Transform3D(Basis.from_scale(Vector3(0.035, 0.075, 0.035)), Vector3(x, 0.065, (k % 3 - 1) * 0.15)), steel)
+		batch.put(MeshBatcher.unit_arrays("cone"), Transform3D(Basis.from_scale(Vector3(0.035, 0.075, 0.035)), Vector3(x, 0.065, (k % 3 - 1) * 0.15)), Color("9aa0a6"), "metal")
 		x += 0.13
 		k += 1
 	var mesh := batch.build("Spikes")

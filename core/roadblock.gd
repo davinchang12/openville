@@ -152,13 +152,13 @@ func _put_on_the_ground(thing: Node3D) -> void:
 ## Cones from the spikes to the cars, along the edge of the gap.
 func _add_cones(side: float, half: float) -> void:
 	var batch := MeshBatcher.new()
-	var orange := Materials.get_material(Color("e8641e"), "plastic")
-	var white := Materials.get_material(Color("f4f4f0"), "plastic")
+	var orange := Color("e8641e")
+	var white := Color("f4f4f0")
 	for k in 4:
 		var at := Vector3(side * (half - GAP - 0.1), 0.0, 2.6 + k * 2.5)
-		batch.add("box", Transform3D(Basis.from_scale(Vector3(0.36, 0.04, 0.36)), at + Vector3(0, 0.02, 0)), orange)
-		batch.add("cone", Transform3D(Basis.from_scale(Vector3(0.28, 0.66, 0.28)), at + Vector3(0, 0.36, 0)), orange)
-		batch.add("cylinder", Transform3D(Basis.from_scale(Vector3(0.165, 0.1, 0.165)), at + Vector3(0, 0.37, 0)), white)
+		batch.put(MeshBatcher.unit_arrays("box"), Transform3D(Basis.from_scale(Vector3(0.36, 0.04, 0.36)), at + Vector3(0, 0.02, 0)), orange, "plastic")
+		batch.put(MeshBatcher.unit_arrays("cone"), Transform3D(Basis.from_scale(Vector3(0.28, 0.66, 0.28)), at + Vector3(0, 0.36, 0)), orange, "plastic")
+		batch.put(MeshBatcher.unit_arrays("cylinder"), Transform3D(Basis.from_scale(Vector3(0.165, 0.1, 0.165)), at + Vector3(0, 0.37, 0)), white, "plastic")
 	var cones := batch.build("Cones")
 	cones.visibility_range_end = 90.0
 	add_child(cones)
