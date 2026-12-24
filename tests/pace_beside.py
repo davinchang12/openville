@@ -28,23 +28,36 @@ def read(folder: str) -> dict:
     got = json.loads(next(pathlib.Path(folder).glob("*.json")).read_text())
     out = {one["stretch"]: [took for _, took in web_pace.turns_of(got, one)] for one in got["stretches"]}
     for one in got["stretches"]:
-        if one["stretch"] == "arrested":  # (the first second and a half is another matter)
-            begin = one["page"][0]
-            out["arrested, first 2.5 s"] = [took for at, took in web_pace.turns_of(got, one) if at - begin < 2500]
-            out["arrested, after that"] = [took for at, took in web_pace.turns_of(got, one) if at - begin >= 2500]
-    return {name: took for name, took in out.items() if took}
+        if one["stretch"] == "arrested":  # (nobody sees what is late while it is dark)
+            light = one["page"][0] + one["light"]
+            out["arrested, in the dark"] = [took for at, took in web_pace.turns_of(got, one) if at < light]
+            out["arrested, in the light"] = [took for at, took in web_pace.turns_of(got, one) if at >= light]
+    return {name: took for name, took in out.items() if took} | {"": {one["stretch"]: one for one in got["stretches"]}}
+
+
+def there(goes: list, stretch: str) -> str:
+    """How soon it was light and the city stood, and how much of it did at the end, in each go."""
+    each = []
+    for one in (go[""][stretch] for go in goes if stretch in go[""]):
+        light = f"light after {one['light'] / 1000:.1f} s, " if one["light"] else ""
+        stood = f"stood after {one['stood'][0] / 1000:.1f} s, " if one["stood"] else ""
+        each.append(f"{light}{stood}{one['blocks'][0]} blocks of {sum(one['blocks'])}")
+    return "; ".join(each)
 
 
 def main() -> int:
     sides = {name: [read(folder) for folder in folders.split(",")] for name, folders in (arg.split("=") for arg in sys.argv[1:])}
     print("| stretch | build | " + " | ".join(FIGURES) + " |\n|---|---|" + "---|" * len(FIGURES))
-    for stretch in next(iter(sides.values()))[0]:
+    for stretch in [name for name in next(iter(sides.values()))[0] if name]:
         for name, goes in sides.items():
             cells = []
             for figure in FIGURES.values():
                 each = sorted(figure(go[stretch]) for go in goes if stretch in go)
                 cells.append(f"{statistics.median(each):.0f} ({each[0]:.0f} to {each[-1]:.0f})")
             print(f"| {stretch} | {name}, {len(goes)} goes | " + " | ".join(cells) + " |")
+    for stretch in ["driving", "leaving_town", "chase", "arrested", "changing"]:
+        for name, goes in sides.items():
+            print(f"- {stretch}, {name}: {there(goes, stretch)}")
     return 0
 
 

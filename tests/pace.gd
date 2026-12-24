@@ -259,6 +259,7 @@ func _play(stretch: String, seconds: float) -> void:
 	var from := Time.get_ticks_msec()
 	var way := 0.0
 	var still := 0  # steps
+	var light := 0  # after how many ms the picture came back, where it went dark
 	var stood := []  # after how many ms the city round you was there, and after how many frames
 	var was := _player.global_position
 	var steps := int(seconds * 60.0)
@@ -266,6 +267,8 @@ func _play(stretch: String, seconds: float) -> void:
 		await get_tree().physics_frame
 		if stretch == "arrested" and stood.is_empty() and i > 6 and _is_built():
 			stood = [Time.get_ticks_msec() - from, _frames.size()]
+		if stretch == "arrested" and light == 0 and i > 6 and int(_main.systems["menu"].get("_dark")) == 0:
+			light = Time.get_ticks_msec() - from
 		if stood and Time.get_ticks_msec() - from > stood[0] + STOOD_FOR * 1000.0:
 			break
 		if stretch == "changing" and i in [30, steps / 2]:
@@ -283,13 +286,19 @@ func _play(stretch: String, seconds: float) -> void:
 		Input.action_release(action)
 	print("PACE " + JSON.stringify({
 		"stretch": stretch, "page": [page_from, _page_clock()], "yardstick": (yard + _yardstick()) / 2.0,
-		"stood": stood, "metres": roundi(way if _on_foot or _targets.is_empty() else _came), "still": roundi(still / 60.0), "rescues": _rescues, "taken": _cars, "stars": _main.wanted.stars, "people": get_tree().get_node_count_in_group(&"npc"),
+		"stood": stood, "light": light, "blocks": _blocks(), "metres": roundi(way if _on_foot or _targets.is_empty() else _came), "still": roundi(still / 60.0), "rescues": _rescues, "taken": _cars, "stars": _main.wanted.stars, "people": get_tree().get_node_count_in_group(&"npc"),
 		"cars": get_tree().get_node_count_in_group(&"traffic") + get_tree().get_node_count_in_group(&"highway_traffic"), "nodes": get_tree().get_node_count(),
 		"draw_calls": RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
 		"frames": _frames, "hitches": _hitches}))
 	print("CENSUS %s %s" % [stretch, JSON.stringify(_census())])
 	for one in _each:
 		one.say(stretch, maxi(_frames.size(), 1))
+
+
+## How many blocks of the city stand in full, and how many of those wanted do not yet.
+func _blocks() -> Array:
+	var city: Node3D = _main.city
+	return [city.built_count(), city._wanted.size()] if city.has_method("wanting") else [0, 0]
 
 
 ## Is all of the city there that is wanted where you are?
