@@ -55,6 +55,9 @@ var _s := PackedFloat32Array()  # metres along, at each point
 var _wide := PackedByteArray()  # 1 where there are platforms
 var _flat_start := PackedInt32Array()
 var _flat_ids := PackedInt32Array()
+## The squares of the map (BUCKET m each way) the line has anything to say about: ask this
+## first, for nearly everywhere is somewhere else.
+var squares := {}
 var _corner := Vector2i.ZERO
 var _across := Vector2i.ZERO
 
@@ -247,6 +250,7 @@ func _file() -> void:
 		for bz in range(from.y, to.y + 1):
 			for bx in range(from.x, to.x + 1):
 				filed[bz * _across.x + bx].append(k)
+				squares[_corner + Vector2i(bx, bz)] = true
 	for ids in filed:
 		_flat_start.append(_flat_ids.size())
 		_flat_ids.append_array(ids)

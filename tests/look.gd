@@ -9,6 +9,7 @@ extends Node
 ## and how much of that is what you see and how much its shadows (OF_WHICH).
 
 const Humanoid := preload("res://core/humanoid.gd")
+const Places := preload("res://core/places.gd")
 const PLANTS := "res://core/plants.gd"
 ## High over the city: its light, none of its streets.
 const STUDIO := Vector3(-60, 420, -60)
@@ -1345,11 +1346,13 @@ func _games() -> void:
 	if ramp and drawn.call("game_jump"):
 		_main.hud.visible = true
 		player.visible = true
-		var car: Node3D = _main.spawn_taken_vehicle("base.supercar", ramp.global_transform * Vector3(0, 0.6, 14.0), ramp.global_rotation.y)
+		var before: Vector3 = ramp.global_transform * Vector3(0, 0, 14.0)
+		before.y = Places.ground(_main, before) + 0.6  # (on the slope that is there, not in it)
+		var car: Node3D = _main.spawn_taken_vehicle("base.supercar", before, ramp.global_rotation.y)
 		await _wait(4)
 		player.enter_vehicle(car)
 		car.speed = 30.0
-		await _as_it_is("game_jump", 52)
+		await _as_it_is("game_jump", 60)
 		player.exit_vehicle()
 	if high:
 		await _race_pictures(drawn)  # (last: the longest by far)

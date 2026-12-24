@@ -6,6 +6,8 @@ extends Node
 ##
 ## They are the same people as everywhere (core/person.gd), with this to do.
 
+## Those of them who are about: the street's own people are fewer by as many (core/population.gd).
+const OUT := &"passengers"
 const PersonScript := preload("res://core/person.gd")
 const Population := preload("res://core/population.gd")
 
@@ -134,6 +136,7 @@ func _someone(at: Vector3) -> Node3D:
 	var home: Array[Vector3] = [at, at + Vector3(1, 0, 0), at + Vector3(1, 0, 1), at]
 	one.walks(home)
 	one.passing = true
+	one.add_to_group(OUT)
 	world.npc_root.add_child(one)
 	one.position = at
 	return one

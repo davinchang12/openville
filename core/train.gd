@@ -117,7 +117,7 @@ func _hang_doors(car: Car, at: Array) -> void:
 	if _leaf == null:
 		var batch := MeshBatcher.new()
 		batch.put(Shapes.rounded_box(Vector3(LEAF.z, LEAF.y, LEAF.x), 0.02), Transform3D(), Content.color("mustard"), "plastic")
-		batch.put(Shapes.rounded_box(Vector3(LEAF.z + 0.012, 0.95, 0.42), 0.02), Transform3D(Basis(), Vector3(0, 0.38, 0)), Color("2c3a42"), "plastic")
+		batch.put(Shapes.rounded_box(Vector3(LEAF.z + 0.012, 0.95, 0.42), 0.02), Transform3D(Basis(), Vector3(0, 0.38, 0)), Color("2c3a42"), "light", MeshBatcher.MAIN, Color(0.36, 0.31, 0.22))
 		_leaf = batch.build("Leaf").mesh
 	car.leaves = MultiMesh.new()
 	car.leaves.transform_format = MultiMesh.TRANSFORM_3D
@@ -170,19 +170,20 @@ static var _linings: Dictionary = {}
 func _fit_out(car: Car, cab: bool) -> void:
 	if not _linings.has(cab):
 		var batch := MeshBatcher.new()
-		var put := func(size: Vector3, at: Vector3, color: String, kind := "paint") -> void:
-			batch.put(Shapes.rounded_box(size, minf(0.02, size[size.min_axis_index()] * 0.4)), Transform3D(Basis(), at), Color(color), kind)
+		var put := func(size: Vector3, at: Vector3, color: String, kind := "paint", glow := Color.BLACK) -> void:
+			batch.put(Shapes.rounded_box(size, minf(0.02, size[size.min_axis_index()] * 0.4)), Transform3D(Basis(), at), Color(color), kind, MeshBatcher.MAIN, glow)
+		var lit := Color(0.38, 0.35, 0.3)  # (by the strip of light, without its being one)
 		var front := -4.95 if cab else -7.42
 		var long := 7.42 - front
 		var middle := (7.42 + front) * 0.5
-		put.call(Vector3(2.16, 0.04, long), Vector3(0, 3.24, middle), "f1ece0")
-		put.call(Vector3(0.3, 0.05, long - 1.0), Vector3(0, 3.2, middle), "fff6dc", "light")
+		put.call(Vector3(2.16, 0.04, long), Vector3(0, 3.24, middle), "f1ece0", "light", lit)
+		put.call(Vector3(0.3, 0.05, long - 1.0), Vector3(0, 3.2, middle), "fff6dc", "light", Color("fff1d6"))
 		for side: float in [-1.0, 1.0]:
 			for z: float in [-3.3, 3.3, -5.08, 5.08]:
 				if z > front:
 					put.call(Vector3(0.045, 2.36, 0.045), Vector3(side * 0.62, 2.0, z), "f2b632")
 		for end: float in ([7.42] if cab else [7.42, -7.42]):
-			put.call(Vector3(2.3, 2.42, 0.04), Vector3(0, 2.02, end), "e4ddcd")
+			put.call(Vector3(2.3, 2.42, 0.04), Vector3(0, 2.02, end), "e4ddcd", "light", lit)
 			put.call(Vector3(0.8, 2.0, 0.05), Vector3(0, 1.84, end - signf(end) * 0.01), "50606a")
 		_linings[cab] = batch.build("Lining").mesh
 	var lining := MeshInstance3D.new()

@@ -177,7 +177,7 @@ func height(x: float, z: float) -> float:
 	h -= DROP * smoothstep(SHELF, SHELF - DROP_OVER, h)
 	if roads:
 		h = roads.shape(x, z, h)
-	if rails:
+	if rails and rails.squares.has(Vector2i(floori(x / RailLine.BUCKET), floori(z / RailLine.BUCKET))):
 		h = rails.shape(x, z, h)
 	return h
 
