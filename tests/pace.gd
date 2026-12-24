@@ -422,11 +422,11 @@ func _drive() -> void:
 	var speed := absf(car.speed)
 	while _next < _line.size() - 1 and _flat(at, _line[_next]) < 5.0 + speed * 0.35:
 		_next += 1
-	var behind := _flat(at, _starts.origin)
-	if behind > LOST:
-		if _is_free(_starts.origin, car):
-			_rescues += 1
-			_put_on_the_way(car, pace)
+	if _flat(at, _starts.origin) > LOST and _is_free(_starts.origin, car):
+		_rescues += 1
+		_put_on_the_way(car, pace)
+		return
+	if _line.is_empty():
 		return
 	var off := angle_difference(car.rotation.y, _yaw(at, _line[_next]))
 	Input.action_press("move_left", clampf(off * 2.0, 0.0, 1.0))
@@ -440,8 +440,12 @@ func _drive() -> void:
 
 ## One step along the way. How fast it goes there (m/s).
 func _clock() -> float:
-	while _past + 3 >= _line.size():
+	for again in _targets.size():  # (where one leads nowhere, the next)
+		if _past + 3 < _line.size():
+			break
 		_plan()
+	if _past + 3 >= _line.size():
+		return 0.0
 	var going := _yaw(_line[_past], _line[_past + 1])
 	var bend := 0.0
 	var seen := -_into
@@ -493,7 +497,7 @@ func _take_a_car() -> void:
 	if _player.vehicle == null:
 		_player.enter_vehicle(_main.spawn_taken_vehicle(CAR, _starts.origin + Vector3.UP * 0.3, _starts.basis.get_euler().y))
 		_cars += 1
-	_put_on_the_way(_player.vehicle, 0.0)
+	_put_on_the_way(_player.vehicle, CRUISE)
 
 
 static func _yaw(from: Vector3, to: Vector3) -> float:
