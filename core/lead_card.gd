@@ -10,8 +10,14 @@ const OUT := 0.7
 ## The line beside the name, by whose it is: the first's, the second's, and so on.
 const COLORS: Array[Color] = [Color("6fb7ff"), Color("ff9d5c"), Color("9be27a")]
 
+## How many letters of each are drawn for the first time in one picture, before it is shown.
+const LETTERS := 3
+
+## What it keeps to the edges of (core/hud.gd): room for a notch.
+var room: Control
 var _name: Label
 var _about: Label
+var _readying := false
 var _color := COLORS[0]
 var _time := INF
 
@@ -24,24 +30,49 @@ func _init() -> void:
 	for one: Label in [_name, _about]:
 		Style.over_game(one)
 		one.mouse_filter = MOUSE_FILTER_IGNORE
+		one.visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING
 		add_child(one)
 	modulate.a = 0.0
 	set_process(false)
 
 
+## What it is going to say, written a few letters a picture where nobody sees it: the first
+## time a letter is wanted in a size it has to be drawn, and forty at once are a picture late.
+func get_ready(id: String, about: String) -> void:
+	_write(id, about)
+	_time = INF
+	modulate.a = 0.0
+	_name.visible_characters = 0
+	_about.visible_characters = 0
+	_readying = true
+	set_process(true)
+
+
 func show_who(id: String, about: String) -> void:
+	_write(id, about)
+	_readying = false
+	_name.visible_characters = -1
+	_about.visible_characters = -1
+	_time = 0.0
+	set_process(true)
+
+
+func _write(id: String, about: String) -> void:
 	var leads := Content.kinds("leads")
 	_color = COLORS[(int(leads.get(id, {}).get("order", 1)) - 1) % COLORS.size()]
 	_name.text = Content.display_name(Content.people.get(id, {}))
 	_about.text = about
-	_time = 0.0
 	_place()
-	set_process(true)
 
 
 ## At the left, a little under the middle: between the maps of a big screen and of a small one,
 ## and clear of the thumbs.
 func _place() -> void:
+	if room:
+		offset_left = room.offset_left
+		offset_top = room.offset_top
+		offset_right = room.offset_right
+		offset_bottom = room.offset_bottom
 	var small := size.y < 500.0
 	_name.add_theme_font_size_override("font_size", 27 if small else 40)
 	_about.add_theme_font_size_override("font_size", 14 if small else 17)
@@ -55,6 +86,12 @@ func _place() -> void:
 
 
 func _process(delta: float) -> void:
+	if _readying:
+		var line := _name if _name.visible_characters < _name.text.length() else _about
+		line.visible_characters += LETTERS
+		_readying = _about.visible_characters < _about.text.length()
+		set_process(_readying)
+		return
 	_time += delta
 	modulate.a = clampf(minf(_time / IN, (SHOWN - _time) / OUT), 0.0, 1.0)
 	queue_redraw()

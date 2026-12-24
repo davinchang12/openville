@@ -133,9 +133,7 @@ func _process(delta: float) -> void:
 		if _time > UP + _over * 0.5:
 			do_the_rest()  # (few pictures a second: no more waiting for them)
 		elif not at_the_top.is_empty():
-			var from := Time.get_ticks_usec()
 			at_the_top.pop_front().call()
-			print("LEADSTEP %d: %d us" % [at_the_top.size(), Time.get_ticks_usec() - from])
 		_there = at_the_top.is_empty()
 	# (Not down into a street that is not there yet; but it never stands still.)
 	var holds: bool = _time > UP + _over * 0.8 and _time < UP + _over + 0.1 and _waited < LONGEST and _there and not _is_ready()
