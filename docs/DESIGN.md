@@ -150,14 +150,20 @@ core/
   audio.gd         autoload: loads WAVs from content/sounds, positional and UI playback
   player.gd        movement, glow focus, carrying, vehicles (getting in takes time at the door: `get_in`)
   weapon.gd        one weapon in anyone's hands: magazine, reload, how far its shots stray, what one does
-  weapon_in_hand.gd  the weapons on a body: in the hand, along the aim, and worn at the belt and on the back
+  weapon_in_hand.gd  the weapons on a body: in the hand, along the aim, out of a seat, being loaded, and worn at the belt and on the back
+  attachments.gd   what is fitted to a weapon, and the definition the two make together; gun_bench.gd: where it is done
   hit_volumes.gd   what a straight line touches first: a wall, a part of a person, a part of a vehicle
   shots.gd         what a shot or a blast does, whoever's it is: harm, tracer, puff, sound, and the crime
   gunplay.gd       you and your weapons: what you carry, aiming, firing, the help a thumb gets, the save
-  cover.gd         behind a wall or down behind a car: along it, up or out to aim, blind fire
-  reticle.gd       the marks in the middle of the picture while a weapon is up, and the rounds left
+  cover.gd         behind a wall or down behind a car: along it, up or out to aim, blind fire, on to the next
+  reticle.gd       the marks in the middle of the picture while a weapon is up, the rounds left, where you were hit from
+  gun_marks.gd     the holes and the shells a shot leaves
+  car_window.gd    where a weapon can point from a seat, and whom a shot through the glass finds
+  drive_by.gd      you with a weapon at the wheel; car_gunner.gd: anyone else in a seat; car_crew.gd: who rides along in a car of the traffic
+  hunters.gd       who comes after you by car and is not the police
+  brawl.gd         fists against more than one: whom you are squared up to, and the last blow
   gunman.gd        how anyone else fights with a weapon: police, gangs and jobs use the same one
-  thrown_weapon.gd, ground_fire.gd  a grenade or a bottle in the air, and ground that burns
+  thrown_weapon.gd, ground_fire.gd  what is thrown, lobbed or stuck somewhere, and ground that burns
   weapon_rack.gd, gun_store.gd, weapon_pickup.gd  the locker and the trunk, the shop, one lying on the ground
   wanted.gd        the stars: who noticed a crime, what the police know, where they look, when they give up
   crimes.gd        what is a crime, as a table: its heat, from how far it is reported and heard

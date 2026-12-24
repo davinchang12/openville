@@ -24,7 +24,7 @@ it is scored row by row in section 3:
 | 3 | Deep: comparable variety, driven by data, and other systems react to it. |
 
 **Parity is every row at 2 or more, and the ten core rows (marked ●) at 3.** Today the
-card reads 109 of 186.
+card reads 115 of 186.
 
 ## 2. What it does not mean
 
@@ -69,13 +69,13 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 
 | # | System | Benchmark | Openville today | Now | To 2 |
 |---|---|---|---|---|---|
-| 11 | Melee | punch, kick, dodge, counter, weapons | a combo, dodge and counter, double from behind, a bat and a wrench; people flee or fight back; no locking on to one of several (tested in `tests/parts/guns.gd`: "the third blow in a row", "out of the way of a blow") | 2 | done |
-| 12 ● | Firearms and aiming | free aim to full lock-on, eight weapon classes | seven classes as data; aim over the shoulder or fire from the hip, by hand on a mouse, helped on a pad and by touch, never through a wall; damage by part and distance, spread, kick (tested in `tests/parts/guns.gd`: "a shot finds the head", "nor anyone behind a wall") | 2 | done |
-| 13 | Weapon handling | ammo, attachments, a store, everything carried at once | magazines, reloads and four kinds of round; two sidearms and two long guns worn in sight, the rest in a trunk or the locker at home, all in the save; a gun store; no attachments (tested in `tests/parts/guns.gd`: "and no more", "a save keeps what you carry") | 2 | done |
-| 14 | Armed opponents | shoot back, use cover, chase by car | the way armed people fight is there (`core/gunman.gd`: error that grows with distance, speed and hurt, bursts, cover, flanking, giving up), tested in `tests/parts/guns.gd`; officers hold a pistol on you to arrest you and fire from three stars, tactical teams with submachine guns from four (2.8; `tests/parts/chase.gd`); some of each gang, a robber in the street, those in your way in three missions, the guard of the cash van and one clerk in five have theirs too (`street_life.gd`, `missions.gd`, `money.gd`); nobody shoots from a car | 2 | M2 |
-| 15 | Shooting from vehicles | one-handed guns, thrown explosives | none | 0 | M4 |
-| 16 | Explosives and fire | grenades, sticky bombs, fuel trails that burn | grenades with a fuse, petrol bombs that leave the ground burning, cars that burn and explode; no trails, nothing that sticks (tested in `tests/parts/guns.gd`: "a grenade goes off", "leaves the ground burning") | 2 | done |
-| 17 | Allies | crew who follow, ride along and shoot | people with a part to play (`core/cast_member.gd`): they walk where you walked, get in and out of your car with you, wait where they are told, and those with a gun fire at whoever comes for you; a mission is off if you lose one or let them go down. They do not shoot from a car (`tests/parts/missions.gd`: "is shot at by whoever is with you") | 2 | done |
+| 11 | Melee | punch, kick, dodge, counter, weapons | a combo of different blows, dodge and counter, double from behind, a bat and a wrench; hold the aim with empty hands and you square up to one of several, look at another and turn to them, and the blow that ends it is a kick, a throw, a knee or a swing by where everyone stands; people flee or fight back. The blows are not data (tested in `tests/parts/guns.gd`: "the third blow in a row", "out of the way of a blow"; `tests/parts/arms.gd`: "against two you square up") | 2 | done |
+| 12 ● | Firearms and aiming | free aim to full lock-on, eight weapon classes | eight classes as data, a launcher the newest, and what is fitted to them changes their numbers by data too; aim over the shoulder or fire from the hip, by hand on a mouse, helped on a pad and by touch, never through a wall; damage by part and distance, spread, kick, holes, shells; up, over and round cover, and on to the next. Others react: a shot is heard as far as the weapon says, through a suppressor by a few; people mind a gun in your hand, witnesses phone, police and gangs answer (tested in `tests/parts/guns.gd`: "weapons of every class", "a shot finds the head", "nor anyone behind a wall"; `tests/parts/arms.gd`: "mind a shot", "carried openly", "from one cover to the next") | 3 | done |
+| 13 | Weapon handling | ammo, attachments, a store, everything carried at once | magazines, reloads you see in the hands, five kinds of round; two sidearms and two long guns worn in sight, the rest in a trunk or the locker at home, all in the save; a gun store, and at its bench a sight, a scope, a longer magazine, a suppressor, a light and a grip, from data, seen on the weapon and paid for once; laid down and picked up as it was, yours or theirs (tested in `tests/parts/guns.gd`: "and no more", "a save keeps what you carry"; `tests/parts/arms.gd`: "a scope steadies the aim", "on the weapon in your hand", "held long enough, the drop key") | 3 | done |
+| 14 | Armed opponents | shoot back, use cover, chase by car | `core/gunman.gd`: error that grows with distance, speed and hurt, first shots that miss, bursts, cover, one who goes round while another keeps you down, a grenade when you stay behind something, running from yours, giving up with their hands up. Officers fire from three stars, also from the seat beside the driver; a gang you hurt comes after you by car, fires out of it and gets out when you stop (`core/hunters.gd`; which car, and how many are armed, is in the gang's file; a mission can send one: `shake_off`). Tested in `tests/parts/guns.gd`, `tests/parts/chase.gd`, `tests/parts/arms.gd` ("leans out and fires", "it finds you", "the other fires at where you hide", "others run") | 3 | done |
+| 15 | Shooting from vehicles | one-handed guns, thrown explosives | whatever one hand can hold (a pistol, a revolver, a submachine gun, a grenade, a petrol bomb, a sticky bomb) out of the window beside you, through the others, all round on two wheels and in a boat, out of the door of a helicopter; steering goes on, the aim is less steady the faster you go, and the camera, the pad and the thumb get more help. Who sits in a car is hit through its glass. Not from the seat beside the driver: you always drive (`tests/parts/arms.gd`: "never through its roof", "your hand is out of the window", "one hand steers", "on two wheels") | 2 | done |
+| 16 | Explosives and fire | grenades, sticky bombs, fuel trails that burn | grenades with a fuse, petrol bombs that leave the ground burning, a launcher, charges that stick to a wall or a car until you set them off, a can of petrol that leaves a trail, lit by a shot, a blast or a fire; fire goes on over grass, lights spilt petrol and leaking cars, and burns out; a live grenade is marked, and others run from it; all from data (tested in `tests/parts/guns.gd`: "a grenade goes off", "leaves the ground burning"; `tests/parts/arms.gd`: "one kind stays where it lands", "the fire runs to the other") | 3 | done |
+| 17 | Allies | crew who follow, ride along and shoot | people with a part to play (`core/cast_member.gd`): they walk where you walked, get in and out of your car with you, wait where they are told, and those with a gun fire at whoever comes for you; a mission is off if you lose one or let them go down. In your car they fire out of their own window at whoever comes after you (`tests/parts/missions.gd`: "is shot at by whoever is with you"; `tests/parts/arms.gd`: "whoever rides with you") | 2 | done |
 
 ### Police
 
@@ -152,14 +152,14 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | 61 | Menus and settings | pause, options, rebinding | title over the living city, a pause that stops everything, picture, volume, language and look settings, every key and pad button movable; by keys, pad and finger (`tests/parts/front.gd`, `tests/web_look.py`) | 2 | – |
 | 62 | Radio and music | stations, a way to pick one, news that follows the story | four stations of our own music, on the air whether you listen or not, a dial on one key, hosts who tell what you have been up to; heard from the car beside you, dull under water (4.8, `tests/parts/radio.gd`) | 2 | done |
 
-**Total today: 109 of 186** (62 rows × 3). Zero in 10, one in 5, two in 37, three in 10.
+**Total today: 115 of 186** (62 rows × 3). Zero in 9, one in 5, two in 34, three in 14.
 
 ### The ten core rows at 3
 
 | # | Row | What 3 means | Lines |
 |---|---|---|---|
 | 1 | Moving | climb, vault, ladder, crouch, swim and dive chain without a stop | 7.1 to 7.3 |
-| 12 | Firearms and aiming | six classes as data, free and assisted aim, cover | 2.2, 2.5, 2.9 |
+| 12 | Firearms and aiming | eight classes and what is fitted to them as data, free and assisted aim, cover, and a street that reacts to all of it | 2.2, 2.5, 2.6, 2.9, 2.13 |
 | 18 | How a crime is noticed | sight, cones and phoned-in reports, from a table of crimes | 3.1 to 3.3 |
 | 19 | What each star sends | every star adds a kind of unit, not just a number | 3.4 to 3.7 |
 | 20 | Search and escape | a shown search you beat by hiding, swapping or respraying | 3.1, 3.2, 3.8 |
@@ -387,6 +387,8 @@ noon, and count who you meet.
 - 2.6 ✅ `feat(people): under fire`: a gun held on someone puts their hands up, the others
   run and phone it in, and someone shot goes down and stays down (decision 2). Some of a
   gang and whoever holds up a passer-by are armed, and fight with `core/gunman.gd`.
+  Carried openly it is minded before it is up: they back off, run, film or phone
+  (`content/base/reactions/gun_out.json`).
 - 2.7 ✅ `feat(combat): people who shoot back`: how anyone armed fights, for police,
   gangs and jobs alike (`core/gunman.gd`): they aim, take cover behind what there is,
   go round to your side, press forward and run when hurt.
@@ -396,12 +398,20 @@ noon, and count who you meet.
 - 2.9 ✅ `feat(combat): cover`: down behind whatever is there, or with your back to a
   wall; along it, up over it or out past its end to aim, blind fire. (The crouch pose
   came with the poses.)
-- 2.10 `feat(combat): shooting from the saddle`: one-handed guns from a scooter,
-  where the rider is in the open. From a car it waits for 4.4.
-- 2.11 `feat(vehicles): bullets and cars`: tyres burst (open since R2), a holed tank
-  leaks and the trail burns, glass breaks.
+- 2.10 ✅ `feat(combat): shooting from the saddle`: one-handed guns and what is thrown,
+  from two wheels, a boat, a helicopter's door and out of a car's windows
+  (`core/car_window.gd`: where a seat can point at all, the same for you, officers, gangs
+  and friends; `core/drive_by.gd`: you; `core/car_gunner.gd`: everyone else).
+- 2.11 ✅ `feat(vehicles): bullets and cars`: tyres burst, a holed tank leaks and the
+  trail burns, glass breaks, and whoever sits behind it is hit.
 - 2.12 ✅ `feat(combat): fists grown up`: a combo, dodge, counter, a blow from behind,
-  and something to swing.
+  and something to swing; squaring up to one of several, and a last blow of its own
+  (`core/brawl.gd`).
+- 2.13 ✅ `feat(combat): fitted weapons`: attachments as data
+  (`content/base/attachments/`), fitted at the gun store's bench (`core/gun_bench.gd`), an
+  eighth class that lobs, charges that stick, petrol to pour.
+- 2.14 ✅ `feat(combat): who comes after you by car`: a gang you hurt, or a mission
+  (`core/hunters.gd`, `core/car_crew.gd`), with the driving of a patrol car on a chase.
 
 Loop test: buy a pistol, be shot at from cover, shoot out a tyre.
 
@@ -494,7 +504,8 @@ Loop test: three stars downtown, a roadblock run, a car swap in an alley, clear.
   seat; ride a taxi (hail one, or a taxi app; pay on arrival; skip the ride) and a
   bus; shoot from a car's window.
   - 4.4a ✅: drivers and you are drawn in the seat; a taxi to wave down, ride in, pay or
-    skip (`core/taxi_ride.gd`). Left: a bus to ride, shooting from the window.
+    skip (`core/taxi_ride.gd`). Shooting from the window came with 2.10. Left: a bus to
+    ride.
 - 4.5 ✅ `feat(vehicles): damage you can see`: dents pushed into the car's own mesh where
   it was hit, bumpers, bonnet and doors that come off, burst tyres driven on the rim, a
   holed tank with a trail that burns, broken glass and lamps (`core/vehicle_body.gd`,
@@ -765,7 +776,7 @@ The work does not wait on these, but each can be overturned before the PR named.
 - The scorecard in section 3 is edited by the PR that moves a row, with the test that
   justifies the new score.
 - A milestone is done when its loop test passes in CI and every row it names reads 2.
-- The total is the one number: 109 of 186 today (32 when this plan was written). Every row at 2 is 124, and the ten
+- The total is the one number: 115 of 186 today (32 when this plan was written). Every row at 2 is 124, and the ten
   core rows at 3 make parity 134 or more.
 
 ## References
