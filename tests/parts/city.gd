@@ -326,4 +326,4 @@ func _check_towns(t: Node) -> void:
 		var there: Array = _main.systems["population"].people.filter(func(one: Variant) -> bool: return is_instance_valid(one) and one.is_inside_tree() \
 				and Vector2(one.global_position.x, one.global_position.z).distance_to(town["center"]) < float(town["radius"]) + 10.0)
 		var sunk := there.filter(func(one: Node3D) -> bool: return absf(one.global_position.y - float(town["height"])) > 0.4)
-		t.check(there.size() >= (10 if kind == "town" else 4) and sunk.is_empty(), "there are people in a %s, on its ground (%d in %s, %d off it)" % [kind, there.size(), town["name"], sunk.size()])
+		t.check(there.size() >= (10 if kind == "town" else 4) and sunk.is_empty(), "there are people in a %s, on its ground (%d in %s of %d out, %d off it)" % [kind, there.size(), town["name"], _main.systems["population"].people.size(), sunk.size()])

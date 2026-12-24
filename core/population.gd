@@ -166,7 +166,7 @@ func _drop(list: Array[Node3D], at: Vector3) -> void:
 		var one: Variant = list[k]
 		if not is_instance_valid(one) or one.is_queued_for_deletion():
 			list.remove_at(k)
-		elif one.is_inside_tree() and _flat(one.global_position, at) > PEOPLE["gone"] and _free_to_go(one):
+		elif one.is_inside_tree() and _flat(one.global_position, at) > PEOPLE["gone"] and not _needed(one):
 			list.remove_at(k)
 			one.queue_free()
 
@@ -176,16 +176,16 @@ func _too_many(list: Array[Node3D], count: int) -> void:
 		return
 	for k in range(list.size() - 1, -1, -1):
 		var one := list[k]
-		if one.is_inside_tree() and _free_to_go(one) and _unseen(one.global_position, PEOPLE):
+		if one.is_inside_tree() and (one.state == "walk" or one.state == "busy") and not _needed(one) and _unseen(one.global_position, PEOPLE):
 			list.remove_at(k)
 			one.queue_free()
 			return
 
 
-## Not someone in the middle of something: a fight, a call to the police, a taxi.
-func _free_to_go(one: Node3D) -> bool:
-	return (one.state == "walk" or one.state == "busy") and one.reports.is_empty() and one != world.taxi_fares.caller \
-			and not one.is_in_group("objective") and not (one.has_method("wanted_here") and one.wanted_here())
+## Someone something else counts on: a call to the police, a taxi, a mission.
+func _needed(one: Node3D) -> bool:
+	return not one.reports.is_empty() or one == world.taxi_fares.caller or one.is_in_group("objective") \
+			or (one.has_method("wanted_here") and one.wanted_here())
 
 
 ## Somebody on the pavement of a block near you, ahead of you rather than behind.

@@ -34,6 +34,7 @@
 		"sidewalk_width": 3,
 		"plan": {
 			"first": [-12, -12],
+			"title_at": -90,
 			"columns": {
 				"blocks": [44, 40, 46, 40, 48, 40, 42, 40, 40, 44, 40, 40, 40, 40, 40, 14],
 				"streets": [12, 12, 12, 12, 12, 12, 12, 18, 12, 12, 12, 18, 12, 12, 12, 18, 0]
@@ -441,6 +442,7 @@
 		"vehicles": [
 			{
 				"vehicle": "base.scooter",
+				"key": "vehicle:0",
 				"pos": [
 					3.5,
 					0,
@@ -450,6 +452,7 @@
 			},
 			{
 				"vehicle": "base.hatchback",
+				"key": "vehicle:1",
 				"pos": [
 					-3,
 					0,
@@ -459,6 +462,7 @@
 			},
 			{
 				"vehicle": "bayport.taxi",
+				"key": "vehicle:2",
 				"pos": [
 					3.0,
 					0,

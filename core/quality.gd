@@ -34,6 +34,7 @@ const STEPS: Array[Dictionary] = [
 const TIERS := {"low": 2, "high": 4}
 
 const GroundShade := preload("res://core/ground_shade.gd")
+const Settings := preload("res://core/settings.gd")
 const SETTLED_PATH := "user://quality.cfg"
 ## Nobody is taken off the street this near the camera (m).
 const UNSEEN := 95.0
@@ -155,12 +156,13 @@ static func asked_for(args: PackedStringArray) -> int:
 	for arg in args:
 		if arg.begins_with("--quality="):
 			var wanted := arg.trim_prefix("--quality=")
-			if TIERS.has(wanted):
-				return TIERS[wanted]
-			for i in STEPS.size():
-				if STEPS[i]["name"] == wanted:
-					return i
+			return TIERS[wanted] if TIERS.has(wanted) else named(wanted)
 	return -1
+
+
+## Which step has this name, or -1.
+static func named(wanted: String) -> int:
+	return STEPS.map(func(one: Dictionary) -> String: return one["name"]).find(wanted)
 
 
 ## How much of the window's size is drawn in 3D so as to stay within a step's pixels.
@@ -174,6 +176,8 @@ func begin(world: Node, sun: DirectionalLight3D, environment: Environment) -> vo
 	_sun = sun
 	_environment = environment
 	var asked := asked_for(OS.get_cmdline_user_args())
+	if asked < 0:
+		asked = named(Settings.value("quality"))
 	held = asked >= 0 or DisplayServer.get_name() == "headless"
 	if asked >= 0:
 		step = asked
@@ -182,8 +186,7 @@ func begin(world: Node, sun: DirectionalLight3D, environment: Environment) -> vo
 		settled.load(SETTLED_PATH)
 		step = starting_step(_device(), int(settled.get_value("quality", "step", -1)))
 	if not held:
-		var screen := DisplayServer.screen_get_refresh_rate()
-		_judge = Judge.new(step, STEPS.size() - 1, maxf(1.0 / Engine.max_fps, 1.0 / (screen if screen > 0.0 else 60.0)))
+		_start_judging()
 	var shade := GroundShade.new()
 	shade.name = "GroundShade"
 	add_child(shade)
@@ -193,6 +196,21 @@ func begin(world: Node, sun: DirectionalLight3D, environment: Environment) -> vo
 	for thing in world.find_children("*", "GeometryInstance3D", true, false):
 		_new.append(thing)
 	apply()
+
+
+func _start_judging() -> void:
+	var screen := DisplayServer.screen_get_refresh_rate()
+	_judge = Judge.new(step, STEPS.size() - 1, maxf(1.0 / Engine.max_fps, 1.0 / (screen if screen > 0.0 else 60.0)))
+
+
+## The player's own choice (core/settings.gd): a step by name, kept whatever it costs, or
+## "auto", which goes on by itself from the step it is on.
+func choose(wanted: String) -> void:
+	if named(wanted) >= 0:
+		hold(named(wanted))
+	else:
+		held = DisplayServer.get_name() == "headless"
+		_start_judging()
 
 
 static func _device() -> Dictionary:
@@ -256,7 +274,8 @@ func _process(delta: float) -> void:
 			_set_range(thing)
 	_new.clear()
 	var now := Time.get_ticks_usec()
-	if _judge and not held and _last_frame > 0 and _judge.frame((now - _last_frame) / 1e6):
+	# (Not by the title, which is quicker to draw than the streets.)
+	if _judge and not held and _last_frame > 0 and not _world.systems["menu"].is_open() and _judge.frame((now - _last_frame) / 1e6):
 		step = _judge.step
 		apply()
 		var settled := ConfigFile.new()

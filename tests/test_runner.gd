@@ -7,6 +7,7 @@ const CityBuilderScript := preload("res://core/city_builder.gd")
 const RunInjury := preload("res://core/injury.gd")
 const VehicleStrikeScript := preload("res://core/vehicle_strike.gd")
 const StreetKitScript := preload("res://core/street_kit.gd")
+const Settings := preload("res://core/settings.gd")
 const VehicleHandlingScript := preload("res://core/vehicle_handling.gd")
 
 var _failures := 0
@@ -35,6 +36,9 @@ class ScriptErrors extends Logger:
 func _ready() -> void:
 	# A save file of this run's own: not the player's slot, nor another run's.
 	GameState.save_path = "user://saves/test_%d.json" % OS.get_process_id()
+	# Nor what they chose for themselves, their keys above all.
+	Settings.path = "user://test_%d.cfg" % OS.get_process_id()
+	Settings.again()
 	OS.add_logger(_script_errors)
 	small_bayport()
 	_run.call_deferred()
@@ -5731,10 +5735,12 @@ func _run() -> void:
 	var dg_far_side := false
 	if dg_one:
 		# (Put out during the step, they have had that frame's run since: 4.5 m/s.)
+		var dg_corners: PackedVector2Array = _main._plan().quad(dg_one.block)
+		var dg_block := Rect2(dg_corners[0], dg_corners[2] - dg_corners[0])
 		dg_got = [dg_one.state, _flat_distance(dg_one.global_position, dg_door) < 0.1, absf(dg_one.global_position.y - dg_one._footing(dg_one.global_position)) < 0.01,
 				[dg_one._body.shirt, dg_one._body.skin, dg_one.fighter] == [dg_who["look"]["shirt"], dg_who["look"]["skin"], dg_who["fighter"]], _main.wanted.stars, dg_count.call() == dg_before + 1,
-				dg_one._bounds(dg_one.block).grow(float(_main.region["city"].get("road_width", 12.0)) + 0.01).has_point(Vector2(dg_door.x, dg_door.z))]  # (the road round the town's edge is all the edge blocks')
-		var dg_inside: Rect2 = dg_one._bounds(dg_one.block).grow(-dg_one._lane - 1.0)
+				dg_block.grow(float(_main.region["city"].get("road_width", 12.0)) + 0.01).has_point(Vector2(dg_door.x, dg_door.z))]  # (the road round the town's edge is all the edge blocks')
+		var dg_inside: Rect2 = dg_block.grow(-dg_one._lane - 1.0)
 		var dg_into := 0
 		var dg_through := 0
 		for dg_f in 240:  # (whichever way leads from you: past their own car it is the longer)
