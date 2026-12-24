@@ -46,11 +46,16 @@ const MOVED := 12.0
 const TRIES := 6
 ## And while a street is being filled, when each has to find its place at once.
 const TRIES_AT_FIRST := 40
+## So many a picture while a menu has the screen or it is dark: nobody sees them come.
+const UNSEEN := 3
 
 var world: Node
 ## The people and officers that are out because of this.
 var people: Array[Node3D] = []
 var officers: Array[Node3D] = []
+
+## The street is not full yet, and nobody is looking.
+var filling := false
 
 var _plan: CityPlan
 var _cfg: Dictionary = {}
@@ -112,6 +117,8 @@ func _town_people() -> Dictionary:
 
 
 func _process(delta: float) -> void:
+	if filling:
+		filling = _more(_at, UNSEEN, UNSEEN) and world.city.unhurried
 	_look_in -= delta
 	if _look_in > 0.0:
 		return
@@ -128,18 +135,30 @@ func _process(delta: float) -> void:
 	_cars(at, false)
 
 
-## All of them at once, wherever there is room: nobody has seen this street before.
+## All of them at once, wherever there is room: nobody has seen this street before. (Or, while
+## nobody sees it, a few a picture.)
 func _fill(at: Vector3) -> void:
 	_at = at
 	_going = Vector3.ZERO
 	_looked_at = Vector3.INF
 	_near(at)
-	for n in 60:
+	filling = _plan.streamed and world.city.unhurried
+	if not filling:
+		_more(at, 60, 40)
+
+
+## So many more people and cars at most. False: there were enough.
+func _more(at: Vector3, someone: int, cars: int) -> bool:
+	var came := false
+	for n in someone:
 		if not _people(at, true):
 			break
-	for n in 40:
+		came = true
+	for n in cars:
 		if not _cars(at, true):
 			break
+		came = true
+	return came
 
 
 func _near(at: Vector3) -> void:

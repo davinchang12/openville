@@ -34,18 +34,18 @@ from playwright.sync_api import sync_playwright
 # would notice fails.
 LIMITS = {
     "browser": {
-        "steps, physics and scripts": 2.2,  # yardsticks, the median of a stretch
-        "work": 3.8,  # the same, with all that drawing takes
+        "steps, physics and scripts": 0.65,  # yardsticks, the median of a stretch
+        "work": 1.1,  # the same, with all that drawing takes
         "hitch": 50,  # ms; and so many yardsticks:
-        "hitch in yardsticks": 14.0,
+        "hitch in yardsticks": 4.5,
         "hitches": 4,  # in the whole route
         "shaders": 12,  # made while playing, in the whole route (core/shader_warmth.gd)
     },
     "phone": {
-        "steps, physics and scripts": 2.6,
-        "work": 4.0,
+        "steps, physics and scripts": 0.85,
+        "work": 1.3,
         "hitch": 120,
-        "hitch in yardsticks": 8.0,
+        "hitch in yardsticks": 3.0,
         "hitches": 6,
         "shaders": 12,
     },
@@ -59,6 +59,20 @@ WATCH = """(() => {
     window.mark = () => {
         marks.push({ at: performance.now(), calls: Object.assign({}, calls), pace: [openville.refresh(), openville.apart, openville.step] });
         return performance.now();
+    };
+    // Every sound that begins or comes round again, and whether there is anything in it
+    // (web/shell.html has a hand in that).
+    window.sounds = { begun: 0, silent: 0 };
+    const start = AudioBufferSourceNode.prototype.start, heard = new WeakMap();
+    AudioBufferSourceNode.prototype.start = function (...when) {
+        if (!heard.has(this.buffer)) {
+            const all = new Float32Array(this.buffer.length);
+            this.buffer.copyFromChannel(all, 0);
+            heard.set(this.buffer, all.some((one) => one !== 0));
+        }
+        sounds.begun += 1;
+        sounds.silent += heard.get(this.buffer) ? 0 : 1;
+        return start.apply(this, when);
     };
 })();"""
 # A screen with turns of its own.
@@ -203,11 +217,17 @@ def measure(build: str, out: pathlib.Path, name: str, slow: float, quality: str,
             if waited % 60 == 0 and not hollow:
                 page.screenshot(path=str(out / f"{name}_{waited}s.png"), timeout=60_000)
         functions = _functions(tools.send("Profiler.stop")["profile"], begun, page.evaluate("[turns, marks]")) if profiled else []
-        turns, marks, programs = page.evaluate("[turns, marks, window.programs || []]")
+        turns, marks, programs, sounds = page.evaluate("[turns, marks, window.programs || [], sounds]")
         browser.close()
     server.shutdown()
     errors = [line for line in said if "SCRIPT ERROR" in line or "PAGE ERROR" in line or "Parse Error" in line]
-    return {"stretches": stretches, "turns": turns, "marks": marks, "programs": programs, "functions": functions, "busy": busy, "errors": errors, "said": said, "done": done.is_set()}
+    return {"stretches": stretches, "turns": turns, "marks": marks, "programs": programs, "sounds": sounds, "functions": functions, "busy": busy, "errors": errors, "said": said, "done": done.is_set()}
+
+
+def turns_of(got: dict, stretch: dict) -> list:
+    """The page's turns within a stretch. (The one it ends in also has the yardstick in it.)"""
+    begin, end = stretch["page"]
+    return [(at, took) for at, took in got["turns"] if begin <= at and at + took <= end and took > 0.5]
 
 
 def report(got: dict) -> list:
@@ -218,7 +238,7 @@ def report(got: dict) -> list:
         if not frames:
             continue
         begin, end = one["page"]
-        turns = [took for at, took in got["turns"] if begin <= at <= end and took > 0.5]
+        turns = [took for _, took in turns_of(got, one)]
         parts = [statistics.median(frame[2 + k] for frame in frames) / 1000 for k in range(len(PARTS))]
         within = [one for one in got["busy"] if begin <= one[0] <= end]
         busy = 100 * (within[-1][1] - within[0][1]) / (within[-1][0] - within[0][0]) if len(within) > 1 else 0
@@ -227,6 +247,7 @@ def report(got: dict) -> list:
                      + " | ".join(f"{part:.1f}" for part in parts)
                      + f" | {share(between, 0.5):.0f} | {share(between, 0.95):.0f} | {sum(t > 50 for t in turns)} | {busy:.0f} % | {one['yardstick']:.1f} |")
     lines.append("")
+    lines.append(f"- sounds begun, or come round again: {got['sounds']['begun']}, {got['sounds']['silent']} of them with nothing in them")
     if got["programs"] and got["marks"]:
         early = [program["took"] for program in got["programs"] if program["at"] < got["marks"][0]["at"]]
         lines.append(f"- before the first stretch (loading, the title): {len(early)} shaders made, {sum(early):.0f} ms")
@@ -253,17 +274,19 @@ def too_slow(got: dict, limits: dict) -> list:
     """What is over the limits, in words."""
     out, hitches, shaders = [], [], []
     for index, one in enumerate(got["stretches"]):
-        begin, end = one["page"]
+        begin = one["page"][0]
         yard = one["yardstick"]
-        turns = [(at, took) for at, took in got["turns"] if begin <= at <= end and took > 0.5]
+        turns = turns_of(got, one)
         ours = statistics.median(sum(frame[2:5]) / 1000 for frame in one["frames"])
         work = share([took for _, took in turns], 0.5)
         for what, took in (("steps, physics and scripts", ours), ("work", work)):
             if took > limits[what] * yard:
-                out.append(f"{one['stretch']}: {what} take {took:.1f} ms a frame, {took / yard:.1f} yardsticks of {yard:.1f} ms; no more than {limits[what]} will do")
+                out.append(f"{one['stretch']}: {what} take {took:.1f} ms a frame, {took / yard:.2f} yardsticks of {yard:.1f} ms; no more than {limits[what]} will do")
         hitches += [f"{took:.0f} ms, {(at - begin) / 1000:.0f} s into {one['stretch']}" for at, took in turns if took > max(limits["hitch"], limits["hitch in yardsticks"] * yard)]
         first, then = got["marks"][index * 2:index * 2 + 2]
         shaders += [f"{' '.join(program['uniforms'][:3])} ({one['stretch']})" for program in got["programs"] if first["at"] <= program["at"] <= then["at"]]
+    if got["sounds"]["silent"] or not got["sounds"]["begun"]:
+        out.append(f"{got['sounds']['begun']} sounds were begun, {got['sounds']['silent']} of them with nothing in them: see createBuffer in web/shell.html")
     if len(hitches) > limits["hitches"]:
         out.append(f"{len(hitches)} hitches; no more than {limits['hitches']} will do: {'; '.join(hitches)}")
     if len(shaders) > limits["shaders"]:

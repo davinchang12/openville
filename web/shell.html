@@ -208,6 +208,34 @@ $GODOT_HEAD_INCLUDE
 		};
 	}
 
+	// And each time a sound begins, or one that goes on and on (an engine, a siren, the birds)
+	// comes round again, the engine copies the whole of it, twice: megabytes for the birds. It
+	// looks into a sound for nothing else, and any number may play from the same one: so what
+	// it is given for the copy is the sound itself.
+	if (window.BaseAudioContext && window.AudioBuffer) {
+		const context = BaseAudioContext.prototype, create = context.createBuffer;
+		const read = AudioBuffer.prototype.getChannelData;
+		const made = new WeakSet(), NOTHING = new Float32Array(0);
+		let wanted = null;
+		AudioBuffer.prototype.getChannelData = function (channel) {
+			if (!made.has(this)) {
+				return read.call(this, channel);
+			}
+			wanted = this;
+			return NOTHING;
+		};
+		context.createBuffer = function (channels, length, rate) {
+			const same = wanted;
+			wanted = null;
+			if (same) {
+				return same;
+			}
+			const buffer = create.call(this, channels, length, rate);
+			made.add(buffer);
+			return buffer;
+		};
+	}
+
 	// --- Touches are the game's: no scrolling, no zooming, no menus.
 	for (const kind of ['gesturestart', 'gesturechange', 'dblclick', 'contextmenu', 'selectstart']) {
 		document.addEventListener(kind, (e) => e.preventDefault(), { passive: false });
