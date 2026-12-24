@@ -29,8 +29,8 @@ const GLANCE := 0.55
 
 var world: Node
 var on := false
-## What to do up there, and when it is over.
-var at_the_top := Callable()
+## What to do up there, one a picture, and when it is over.
+var at_the_top: Array[Callable] = []
 var landed := Callable()
 ## How long the last one took, and its longest picture after the first few (s): for the tests.
 var took := 0.0
@@ -75,6 +75,12 @@ func start(to: Vector3) -> void:
 		world.city.gently = true
 
 
+## All that is left to do up there, at once.
+func do_the_rest() -> void:
+	while not at_the_top.is_empty():
+		at_the_top.pop_front().call()
+
+
 ## No way at all: the picture slides over from where it is to where the game's camera will be.
 func glance() -> void:
 	_begin()
@@ -96,7 +102,7 @@ func _begin() -> void:
 	_waited = 0.0
 	took = 0.0
 	longest_picture = 0.0
-	at_the_top = Callable()
+	at_the_top = []
 	landed = Callable()
 	on = true
 	set_process(true)
@@ -124,9 +130,11 @@ func _process(delta: float) -> void:
 			stop()
 		return
 	if not _there and _time >= UP * AWAY_AT:
-		_there = true
-		if at_the_top.is_valid():
-			at_the_top.call()
+		if _time > UP + _over * 0.5:
+			do_the_rest()  # (few pictures a second: no more waiting for them)
+		elif not at_the_top.is_empty():
+			at_the_top.pop_front().call()
+		_there = at_the_top.is_empty()
 	# (Not down into a street that is not there yet; but it never stands still.)
 	var holds: bool = _time > UP + _over * 0.8 and _time < UP + _over + 0.1 and _waited < LONGEST and _there and not _is_ready()
 	if holds:
