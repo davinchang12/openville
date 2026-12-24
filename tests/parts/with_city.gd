@@ -8,6 +8,7 @@ extends RefCounted
 const Places := preload("res://core/places.gd")
 const CityPlan := preload("res://core/city_plan.gd")
 const Roadblock := preload("res://core/roadblock.gd")
+const Response := preload("res://core/response.gd")
 const Lanes := preload("res://core/lanes.gd")
 
 ## No medal asks for more than this on average, by the way there (m/s): the first in the
@@ -398,7 +399,7 @@ func _across_an_avenue() -> void:
 			continue
 		var place: Dictionary = Roadblock._across(_main, lane, lanes.lengths[lane] * 0.5)
 		await _at(place["at"] - place["along"] * 55.0 + place["along"].cross(Vector3.UP) * 11.0)
-		if _main.systems["response"]._taken(place["at"]):
+		if _main.systems["response"]._taken(place["at"], Response.ROOM_TO_STOP):
 			continue  # (as the police do: somebody is just driving there)
 		var block := Roadblock.new()
 		_main.systems["response"].add_child(block)
