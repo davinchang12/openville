@@ -530,7 +530,26 @@ func _next_line() -> void:
 	_line_left = 0.02 if missions.quick else LINE.x + text.length() * LINE.y
 	var speaker := name_of(who)
 	GameState.say(speaker, text)
+	_see_them_say(who)
 	said.emit(speaker, text)
+
+
+## Whoever of those who are there has the line speaks it, and the others look at them.
+func _see_them_say(who: String) -> void:
+	var speaker: Node3D = world.player if who == "you" else person(who)
+	if speaker == null or missions.quick:
+		return
+	var there: Array[Node3D] = [world.player]
+	for name_: String in _cast:
+		if person(name_):
+			there.append(person(name_))
+	for one in there:
+		var body: Node3D = one.body() if one == world.player else one._body
+		if one != speaker:
+			body.watch(speaker, _line_left + 1.0)
+			continue
+		var near := there.filter(func(other: Node3D) -> bool: return other != speaker and other.global_position.distance_to(speaker.global_position) < 6.0)
+		body.speak(_line_left, near[0] if not near.is_empty() else null)
 
 
 func name_of(who: String) -> String:

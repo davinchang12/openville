@@ -1016,7 +1016,7 @@ func enter_vehicle(v: Node3D) -> void:
 	swimming = false
 	_model.position.y = 0.0
 	visible = bool(v.def.get("rider_visible", false)) or not v._model.seats.is_empty()
-	_model.set_pose(v.sitting())
+	_model.drive(v)
 	_collider.disabled = true
 	velocity = Vector3.ZERO
 	if camera_rig:

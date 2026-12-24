@@ -434,7 +434,7 @@ func say(person: Node3D, line: String, always := false) -> bool:
 	var chosen: String = fresh[rng.randi() % fresh.size()]
 	_said[chosen] = _now
 	_quiet_until = _now + HUSH
-	GameState.say(person.name_text if person.get("name_text") else Content.t("gang_member" if person.role == &"gang" else "police_officer" if person.is_in_group("police") else "bystander"), Content.t(chosen))
+	GameState.say(person.name_text if person.get("name_text") else Content.t("gang_member" if person.role == &"gang" else "police_officer" if person.is_in_group("police") else "bystander"), Content.t(chosen), person)
 	return true
 
 

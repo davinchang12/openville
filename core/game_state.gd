@@ -70,8 +70,15 @@ func reset_for_region() -> void:
 	changed.emit()
 
 
-func say(speaker: String, text: String) -> void:
+## `who`: whoever says it, if they stand there (somebody of the street, core/person.gd, or only
+## a body, core/humanoid.gd): they speak to you, and you look at each other.
+func say(speaker: String, text: String, who: Node3D = null) -> void:
 	subtitle.emit(speaker, text)
+	var you: Node3D = get_tree().get_first_node_in_group("player") if who else null
+	if you:
+		var seconds := 1.0 + text.length() * 0.05
+		(who if who.has_method("speak") else who._body).speak(seconds, you)
+		you.body().watch(who, seconds + 1.0)
 
 
 func notify(text: String) -> void:

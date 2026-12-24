@@ -99,6 +99,6 @@ func _offer() -> void:
 	_who.set_pose("talk")
 	_talks = TALKS
 	if offers.is_empty():
-		GameState.say(Content.t(role), Content.t("garage_nothing" if trade.in_front(global_position) else "garage_bring"))
+		GameState.say(Content.t(role), Content.t("garage_nothing" if trade.in_front(global_position) else "garage_bring"), _who)
 	else:
-		GameState.say(Content.t(role), offers[_at % offers.size()]["text"])
+		GameState.say(Content.t(role), offers[_at % offers.size()]["text"], _who)

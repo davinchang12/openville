@@ -275,7 +275,7 @@ func _hut(cfg: Dictionary) -> void:
 	keeper.cast_as("range_keeper", cfg["keeper"])
 	keeper.place(_yard.global_transform * Transform3D(Basis(Vector3.UP, -PI * 0.5), at + Vector3(4.6, 0, 0.2)))
 	keeper.ready_to_talk = true
-	keeper.spoken_to.connect(func() -> void: GameState.say(keeper.display_name(), Content.t("range_keeper")))
+	keeper.spoken_to.connect(func() -> void: GameState.say(keeper.display_name(), Content.t("range_keeper"), keeper))
 
 
 ## A plate on its stand, lying down until it is wanted: painted rings on steel, its foot a rail
