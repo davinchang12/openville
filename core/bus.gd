@@ -18,6 +18,9 @@ const OPENS_IN := 0.7
 const STEP := 0.4
 const FLOOR := 0.97
 
+## Its ends are so far from its middle (m).
+const REACHES := 6.0
+
 var car: Node3D
 ## (As a train has several: core/train.gd.)
 var cars: Array[Node3D] = []
@@ -30,6 +33,8 @@ var standing := false
 var stood := 0.0
 var held := 0.0
 var served := false
+## How many are drawn on its seats now (core/passengers.gd).
+var seated := 0
 var _side := 1.0
 var _open := 0.0
 var _leaves: Array[MeshInstance3D] = []
@@ -134,7 +139,3 @@ func door_nearest(at: Vector3) -> Node3D:
 
 func fill(count: int, looks: Callable, dice: RandomNumberGenerator, kept := Vector2i(-1, -1)) -> void:
 	Passengers.fill([car._model], [1], count, looks, dice, kept)
-
-
-func aboard() -> int:
-	return range(1, car._model.seats.size()).filter(func(seat: int) -> bool: return car._model.who_sits(seat) != null).size()
