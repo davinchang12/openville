@@ -213,13 +213,13 @@ var _stroke := 0.0
 var _own_calm := Vector4.ZERO
 var _shown := Vector4(9.0, 0.0, 0.0, 0.0)
 var _eyes := Vector4(9.0, 0.0, 0.0, 0.0)
-var _speaks_until := 0  # ms
+var _speaks_for := 0.0  # s more
 var _closed := [0.0, 0.0]
 var _runs := false
-## Whoever they look at, until when (ms), how far the head has turned to them (aside, up), and
+## Whoever they look at, for how long yet (s), how far the head has turned to them (aside, up), and
 ## how it was held before that and after.
 var _watched: Node3D
-var _watches_until := 0
+var _watches_for := 0.0
 var _turned := Vector2.ZERO
 var _head_was := Quaternion.IDENTITY
 var _head_is := Quaternion.IDENTITY
@@ -446,7 +446,7 @@ func show_mood(mood: String) -> void:
 ## Speaks for so long (s), to `whom` if there is somebody: the mouth moves, and the two look
 ## at each other.
 func speak(seconds: float, whom: Node3D = null) -> void:
-	_speaks_until = Time.get_ticks_msec() + int(seconds * 1000.0)
+	_speaks_for = seconds
 	_show_face()
 	set_process(true)
 	if whom:
@@ -454,7 +454,7 @@ func speak(seconds: float, whom: Node3D = null) -> void:
 
 
 func speaking() -> bool:
-	return Time.get_ticks_msec() < _speaks_until
+	return _speaks_for > 0.0
 
 
 ## Looks at someone for so long (s): the head goes after them as far as it turns, the eyes a
@@ -466,7 +466,7 @@ func watch(whom: Node3D, seconds: float) -> void:
 	if camera and camera.global_position.distance_to(global_position) > EYE_TO_EYE:
 		return
 	_watched = whom
-	_watches_until = Time.get_ticks_msec() + int(seconds * 1000.0)
+	_watches_for = seconds
 	set_process(true)
 
 
@@ -494,7 +494,8 @@ func _turn_head(delta: float) -> void:
 	if not now.is_equal_approx(_head_is):
 		_head_was = now
 	var to := Vector2.ZERO
-	if is_instance_valid(_watched) and Time.get_ticks_msec() < _watches_until and _watched.is_inside_tree():
+	_watches_for -= delta
+	if is_instance_valid(_watched) and _watches_for > 0.0 and _watched.is_inside_tree():
 		var head: Vector3 = _pelvis.global_transform * _pelvis.get_bone_global_pose(Body.HEAD).origin
 		var way := global_basis.orthonormalized().inverse() * (_watched.global_position + Vector3.UP * 1.55 - head)
 		# (Not over the shoulder: whoever is behind them they only hear.)
@@ -743,13 +744,14 @@ func _process(delta: float) -> void:
 		for bone: int in ends:
 			var turned := Quaternion.from_euler(ends[bone])
 			_pelvis.set_bone_pose_rotation(bone, _to[bone] * Quaternion.IDENTITY.slerp(turned, out) if bone == Body.SPINE else _to[bone].slerp(turned, out))
-	if _speaks_until > 0 and not speaking():
-		_speaks_until = 0
-		_show_face()
+	if speaking():
+		_speaks_for -= delta
+		if not speaking():
+			_show_face()
 	if _watched or _turned != Vector2.ZERO:
 		_turn_head(delta)
 		_show_face()
-	if _blend >= 1.0 and _punch <= 0.0 and _speaks_until == 0 and _watched == null and _turned == Vector2.ZERO:
+	if _blend >= 1.0 and _punch <= 0.0 and not speaking() and _watched == null and _turned == Vector2.ZERO:
 		set_process(false)
 
 

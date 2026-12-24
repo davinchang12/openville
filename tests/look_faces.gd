@@ -136,15 +136,14 @@ func _hands() -> void:
 	await _look._shot("hands_cup", made[3].global_position + Vector3(-0.05, 1.45, 0.95), made[3].global_position + Vector3(0, 1.15, 0.2), 45)
 	await _look._shot("hands_phone", made[4].global_position + Vector3(0.1, 1.65, 0.95), made[4].global_position + Vector3(0, 1.55, 0), 42)
 	_clear(made)
-	# At the wheel, seen from beside the car.
-	var car := Content.build_model(Content.vehicles["base.pickup"].get("model", {}))
+	# On a scooter, seen from ahead. (Behind the wheel of a car they are under the sill.)
+	var car := Content.build_model(Content.vehicles["base.scooter"].get("model", {}))
 	_main.add_child(car)
 	car.global_position = _middle + Vector3(0, 0, -6)
+	car.rotation.y = PI
 	if car.has_method("sit"):
-		car.sit(0, {"shirt": "white", "pants": "denim", "skin": "skin_tan"}, 1.0)
-		var seat: Vector3 = car.to_global(Vector3(car.seats[0][0], car.seats[0][1], car.seats[0][2]))
-		var out := car.global_basis.x * signf(car.to_local(seat).x)
-		await _look._shot("hands_wheel", seat + out * 1.05 + car.global_basis.z * -0.75 + Vector3(0, 0.95, 0), seat + Vector3(0, 0.36, 0) - car.global_basis.z * 0.3, 50)
+		car.sit(0, {"shirt": "red", "pants": "denim", "skin": "skin_tan"}, 1.0)
+		await _look._shot("hands_wheel", car.global_position + Vector3(-0.75, 1.55, 1.25), car.global_position + Vector3(0, 1.0, 0.3), 45)
 	car.free()
 
 

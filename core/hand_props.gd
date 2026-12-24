@@ -18,7 +18,7 @@ const BONE := {"guitar": "spine", "towel": "hips"}
 ## How far a hand is closed round one, and how far in from the middle of the hand its middle
 ## is, for what is thicker than a handle (m).
 const CLOSES := {"rod": 0.85, "cup": 0.5, "bag": 0.95, "loot": 0.8, "case": 0.95, "guitar": 0.35, "hose": 0.55, "tool": 0.95, "glass": 0.5, "plate": 0.3, "book": 0.3, "popcorn": 0.3, "bar": 0.95, "comb": 0.8}
-const THICK := {"cup": 0.046, "glass": 0.044, "hose": 0.045, "popcorn": 0.03, "plate": 0.0, "book": 0.0}
+const THICK := {"cup": 0.056, "glass": 0.054, "hose": 0.045, "popcorn": 0.03, "plate": 0.0, "book": 0.0}
 const VISIBLE_UP_TO := 60.0
 const HAND := "Prop"
 

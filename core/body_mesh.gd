@@ -578,9 +578,9 @@ func _hand(which: int, nearer: float) -> void:
 			var tip: float = finger[1]
 			var thick: float = finger[2]
 			made._draw([
-				[tip, 0.1835, -0.018 + (z + 0.018) * 0.86, thick * 0.72, thick * 0.76, thick * 0.76, 4.0, 0],
+				[tip, 0.1835, -0.018 + (z + 0.018) * 0.86, thick * 0.60, thick * 0.66, thick * 0.66, 4.0, 0],
 				[lerpf(tip, KNUCKLES.y, 0.52), 0.1912, z * 0.96, thick * 0.92, thick * 0.95, thick * 0.95, 3.5, 0],
-				[0.813, 0.1962, z, thick * 1.06, thick * 1.02, thick * 1.02, 2.4, 0]], 5, SKIN, chain, how)
+				[0.810, 0.1962, z, 0.0108 * sqrt(1.0 - pow((z + 0.015) / 0.042, 2.0)), thick * 1.02, thick * 1.02, 2.4, 0]], 5, SKIN, chain, how)
 		made._draw(THUMB, 5, SKIN, chain, how)
 		var tips := PackedInt32Array([firsts[0], firsts[1] + 1, firsts[3] + 2, firsts[2] + 4])
 		var knuckles := PackedInt32Array([0, 2, 4, 6])
@@ -593,6 +593,7 @@ func _hand(which: int, nearer: float) -> void:
 					var n := (i + 1) % 4
 					made._faces[coarse].append_array([up[r][i], up[r][n], up[r + 1][i], up[r][n], up[r + 1][n], up[r + 1][i]])
 		made._smooth()
+		made._even_wrist()
 		_tubes[key] = made
 	_join(_tubes[key])
 
@@ -675,6 +676,8 @@ func _tube(rows: Array, around: int, part: int, chain: Array, options: Dictionar
 		var made := new()
 		made._draw(rows, around, part, chain, options)
 		made._smooth()
+		if rows == BARE_ARM:
+			made._even_wrist()
 		_tubes[key] = made
 	_join(_tubes[key])
 
@@ -842,8 +845,17 @@ func _smooth() -> void:
 	for i in _normals.size():
 		# (In the middle of an armhole there are none: that point is for far off only.)
 		_normals[i] = _normals[i].normalized() if _normals[i] != Vector3.ZERO else Vector3(signf(_points[i].x), 0, 0)
-		if is_equal_approx(_points[i].y, WRIST) and absf(_points[i].x) > 0.14:
-			_normals[i] = (_normals[i] * Vector3(1, 0, 1)).normalized()  # (no seam between arm and hand)
+
+
+## No seam where a hand goes on from an arm: the points the two share there face the same way.
+func _even_wrist() -> void:
+	var there := range(_points.size()).filter(func(i: int) -> bool: return is_equal_approx(_points[i].y, WRIST))
+	var middle := Vector3.ZERO
+	for i: int in there:
+		middle += _points[i] / there.size()
+	for i: int in there:
+		var out := _points[i] - middle
+		_normals[i] = Vector3(out.x * 1.45, 0, out.z).normalized()
 
 
 func _mesh() -> ArrayMesh:

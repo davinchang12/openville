@@ -21,7 +21,7 @@ func run(t: Node) -> void:
 	_low()
 	_sideways()
 	_hands()
-	await _faces()
+	_faces()
 
 
 func _made(shirt := "red", pants := "denim", skin := "skin", hijab := false, cap := "") -> Node3D:
@@ -417,16 +417,13 @@ func _faces() -> void:
 	var other := _made("white")
 	other.global_position = body.global_position + Vector3(-1.0, 0, -1.2)
 	body.settle()
-	while body.is_processing():
-		await _t.get_tree().process_frame
 	body.speak(0.6, other)
 	var spoke: bool = body._paint.get_shader_parameter(&"eyes").z > 0.9
 	for i in 30:
 		body._process(STEP)
 	var turned := _faced(body).x
 	_t.check(spoke and turned > 0.4, "whoever speaks moves their mouth and looks at whom they speak to (%.2f radians round)" % turned)
-	await _t.get_tree().create_timer(2.0).timeout
-	for i in 120:
+	for i in 180:
 		body._process(STEP)
 	_t.check(body._paint.get_shader_parameter(&"eyes").z == 0.0 and absf(_faced(body).x) < 0.03 and not body.is_processing(), "then the mouth is still, the head comes back, and the body costs nothing again")
 	other.global_position = body.global_position + Vector3(0.2, 0, 1.5)
