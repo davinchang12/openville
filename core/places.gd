@@ -4,7 +4,7 @@ extends RefCounted
 ## still knows its way when the city has grown.
 ##
 ##   {"shop": "LAUNDROMAT"}      the pavement in front of it ("nth": 1 for the next of that name)
-##   {"counter": "PHARMACY"}     inside a walk-in shop, where you stand to buy
+##   {"counter": "CORNER DELI"}     inside a walk-in shop, where you stand to buy
 ##   {"landmark": "hospital"}    in front of it
 ##   {"town": "Ashby"}           at a door there ("nth" for another one)
 ##   {"pier": "start"|"end"}

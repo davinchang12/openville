@@ -97,12 +97,12 @@
 			],
 			"shop_names": [
 				"CORNER DELI",
-				"PHARMACY",
+				"HARBOR ARMS",
 				"LAUNDROMAT",
 				"MOTEL",
 				"PIZZA SLICE",
 				"HARDWARE",
-				"HARBOR ARMS",
+				"PHARMACY",
 				"BAYPORT COFFEE",
 				"USED BOOKS",
 				"SUNSET DINER",
@@ -238,14 +238,6 @@
 					23
 				],
 				"counter": "bayport.pizza_counter"
-			},
-			"PHARMACY": {
-				"walk_in": true,
-				"hours": [
-					8,
-					21
-				],
-				"counter": "bayport.pharmacy_counter"
 			},
 			"HARBOR ARMS": {
 				"walk_in": true,

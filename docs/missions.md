@@ -68,7 +68,7 @@ city has grown.
 | Place | Where |
 |---|---|
 | `{"shop": "BAKERY"}` | the pavement in front of it. `"nth": 1` for the next of that name |
-| `{"counter": "PHARMACY"}` | inside a walk-in shop, where you stand to buy |
+| `{"counter": "CORNER DELI"}` | inside a walk-in shop, where you stand to buy |
 | `{"landmark": "hospital"}` | in front of it |
 | `{"town": "Ashby"}` | at a door in that town. `"nth"` for another one |
 | `{"pier": "start"}`, `{"pier": "end"}` | the pier |
