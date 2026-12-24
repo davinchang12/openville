@@ -43,9 +43,11 @@ const HURRY := 0.3
 const IN_MENU := 0.5
 const FRONT := 45.0
 ## Where pictures come late it is less, down to this much of it.
-const LEAST := 0.2
-## Late: this many times as long since the last one as there should be.
+const LEAST := 0.12
+## Late: this many times as long since the last one as there should be; or this many times
+## as long on average over the last ten or so.
 const LATE := 1.25
+const LATE_ON_AVERAGE := 1.05
 ## A surface of a block's mesh has about this many vertices at most on a phone, and where
 ## there are no shadows: to hand a big one over takes too long there.
 const PHONE := 100.0  # (a reach of less is one's)
@@ -71,7 +73,7 @@ var reach := 185.0
 var solid := 130.0
 var fine := MeshBatcher.FINE_RANGE
 var shadows := true
-## A menu is open: core/menu.gd says so.
+## A menu is open, or the screen is dark: core/menu.gd says so.
 var unhurried := false
 ## The longest any one step of the work has taken (µs), for the tests.
 var longest_step := 0
@@ -85,6 +87,7 @@ var _making: CityBlock
 var _making_layers := 0
 var _making_solid: CitySolids
 var _ease := 1.0  # of the time there is for it, how much it takes: less when pictures come late
+var _behind := 1.0  # how many times as long pictures take as they should, on average
 var _credit := 0.0  # µs of work it may do; less than nothing after a long piece
 var _solid_wanted: Array[int] = []
 var _wanted: Array[int] = []
@@ -211,10 +214,12 @@ func _process(delta: float) -> void:
 	var player := get_tree().get_first_node_in_group("player") as Node3D
 	var feet: Vector3 = player.global_position if player else (camera.global_position if camera else Vector3.ZERO)
 	var eye := camera.global_position if camera else feet
-	# (Put down somewhere else: what is in front of you there before the next picture.)
+	# (Put down somewhere else: what is in front of you there before the next picture, unless
+	# the screen is dark until it is there.)
 	if feet.distance_to(_feet) > ELSEWHERE and _feet != Vector3.INF:
 		_look(eye, feet)
-		_hurry(ELSEWHERE_BUDGET)
+		if not unhurried:
+			_hurry(ELSEWHERE_BUDGET)
 	_look_in -= delta
 	if _look_in <= 0.0 or eye.distance_to(_looked_from) > MOVED or feet.distance_to(_feet) > MOVED:
 		_look(eye, feet, -camera.global_basis.z if camera else Vector3.ZERO)
@@ -231,8 +236,11 @@ func _process(delta: float) -> void:
 ## the next ones. When pictures come late there is less of it at once, and more again only
 ## slowly: a device that cannot keep up sees plain houses for longer, not a stumble.
 func _allowance(delta: float) -> float:
+	_behind = lerpf(_behind, minf(delta / Screen.between, 2.0), 0.1)
 	if delta > Screen.between * LATE and not unhurried:
 		_ease = maxf(_ease * 0.7, LEAST)
+	elif _behind > LATE_ON_AVERAGE and not unhurried:
+		_ease = maxf(_ease * 0.95, LEAST)
 	else:
 		_ease = minf(_ease + 0.02, 1.0)
 	var share := IN_MENU if unhurried else (HURRY if wanting() else SHARE)
