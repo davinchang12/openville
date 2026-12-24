@@ -3,6 +3,7 @@ extends RefCounted
 
 const Humanoid := preload("res://core/humanoid.gd")
 const Body := preload("res://core/body_mesh.gd")
+const Motion := preload("res://core/body_motion.gd")
 const STEP := 1.0 / 60.0
 
 var _t: Node
@@ -15,6 +16,9 @@ func run(t: Node) -> void:
 	_walks()
 	_arms()
 	await _poses()
+	_busy()
+	_low()
+	_sideways()
 
 
 func _made(shirt := "red", pants := "denim", skin := "skin", hijab := false, cap := "") -> Node3D:
@@ -100,8 +104,10 @@ func _sole(body: Node3D, which: int) -> Vector3:
 ## Walks someone on for a few cycles: how far a planted foot slips over the ground during a
 ## stance at the most (m), how far they step, the share of the time with a foot down, and
 ## the lowest a foot goes.
-func _walked(speed: float) -> Dictionary:
+func _walked(speed: float, pose := "stand") -> Dictionary:
 	var body := _made()
+	body.set_pose(pose)
+	body.settle()
 	for i in 90:
 		body.animate(speed, STEP)
 	var out := {"slip": 0.0, "step": 0.0, "down": 0, "low": 0.0, "both": 0}
@@ -235,3 +241,105 @@ func _poses() -> void:
 	var head: float = (body._pelvis.transform * body._pelvis.get_bone_global_pose(Body.HEAD)).origin.y
 	_t.check(body._stroke == 1.0 and absf(head - 1.3) < 0.35, "swimming, the head is at the surface (%.2f m up, the water 1.35)" % head)
 	body.queue_free()
+
+
+## Where a joint is, seen from the person, on a body 1.76 m tall.
+func _joint(body: Node3D, bone: int) -> Vector3:
+	return (body._pelvis.transform * body._pelvis.get_bone_global_pose(bone)).origin / body._size
+
+
+## The poses in which the arms do something while the legs go on.
+func _busy() -> void:
+	var body := _made("red", "dark", "skin_tan")
+	var known := ["aim_one", "aim_two", "crouch", "sit", "lean", "phone", "film", "hands_up", "talk", "sweep", "point", "kneel", "dance", "cheer"]
+	_t.check(known.all(func(pose: String) -> bool: return body.has_pose(pose)) and not body.has_pose("juggle"), "a body knows every pose it is asked for, and says so of one it does not")
+	var palms := {}
+	var stopped: Array[String] = []
+	for pose: String in Motion.UPPER:
+		body.set_pose(pose)
+		body.settle()
+		for i in 40:
+			body.animate(0.0, STEP)
+		palms[pose] = [_palm(body, 0) / body._size, _palm(body, 1) / body._size]
+		var step := 0.0
+		for i in 80:
+			body.animate(1.6, STEP)
+			step = maxf(step, absf(body.foot(0).origin.z - body.foot(1).origin.z))
+		if step < 0.45:
+			stopped.append(pose)
+	_t.check(stopped.is_empty(), "whatever the arms do, the legs walk (not in %s)" % [stopped])
+	var one: Array = palms["aim_one"]
+	var two: Array = palms["aim_two"]
+	_t.check(one[1].z < -0.48 and absf(one[1].x) < 0.07 and absf(one[1].y - 1.465) < 0.06 and one[0].distance_to(one[1]) < 0.09, "a gun for one hand is held out before the eyes, the other hand at it (%s, %s)" % one)
+	_t.check(two[0].z < two[1].z - 0.2 and absf(two[0].x - two[1].x) < 0.05 and two[1].x > 0.05 and two[1].z > -0.35, "a long one at the right shoulder, the left hand ahead along it (%s, %s)" % two)
+	_t.check(minf(palms["hands_up"][0].y, palms["hands_up"][1].y) > 1.6 and minf(palms["cheer"][0].y, palms["cheer"][1].y) > 1.7, "hands up are up, and higher for a cheer")
+	_t.check(palms["film"][0].y > 1.5 and palms["film"][0].distance_to(palms["film"][1]) < 0.2, "a phone is held up in both hands to film")
+	_t.check(palms["point"][1].z < -0.5 and palms["point"][0].y < 1.1, "one arm points, the other hangs")
+	body.set_pose("aim_one")
+	body.settle()
+	var level := _palm(body, 1).y
+	body.aim_pitch = 0.6
+	body.animate(0.0, STEP)
+	var up := _palm(body, 1).y
+	body.aim_pitch = -0.6
+	body.animate(0.0, STEP)
+	var down := _palm(body, 1).y
+	_t.check(up > level + 0.2 and down < level - 0.2, "the arms go up and down with the aim (%.2f, %.2f, %.2f m)" % [down, level, up])
+	body.set_pose("sweep")
+	body.settle()
+	var least := 9.0
+	var most := -9.0
+	for i in 120:
+		body.animate(0.0, STEP)
+		var brush: Vector3 = (body._pelvis.transform * body._broom.transform) * Vector3(0, 0, -1.39) / body._size
+		least = minf(least, brush.y)
+		most = maxf(most, absf(brush.y))
+	_t.check(body._broom.visible and least > -0.1 and most < 0.18, "the broom is on the ground as they sweep (%.2f to %.2f m)" % [least, most])
+	body.set_pose("stand")
+	_t.check(not body._broom.visible, "and put away after")
+	body.free()
+
+
+func _low() -> void:
+	var body := _made("red", "dark", "skin_tan")
+	body.set_pose("crouch")
+	body.settle()
+	var head := _joint(body, Body.HEAD).y
+	_t.check(head > 0.8 and head < 1.2, "crouched, the head is as high as a table's (%.2f m)" % head)
+	body.set_pose("kneel")
+	body.settle()
+	_t.check(_joint(body, Body.SHIN_R).y < 0.12 and _joint(body, Body.SHIN_L).y > 0.35, "kneeling, one knee is on the ground (%.2f and %.2f m)" % [_joint(body, Body.SHIN_R).y, _joint(body, Body.SHIN_L).y])
+	body.set_pose("aim_one")
+	body.low = true
+	body.settle()
+	_t.check(_joint(body, Body.HEAD).y < 1.25 and _palm(body, 1).z < -0.45 and absf(_palm(body, 1).y - _joint(body, Body.HEAD).y) < 0.2, "they aim crouched too (%.2f m up)" % _palm(body, 1).y)
+	body.free()
+	var creep := _walked(1.4, "crouch")
+	_t.check(creep["slip"] < 0.06 and creep["down"] == 240 and creep["low"] > -0.04 and creep["step"] > 0.35, "creeping, a planted foot stays where it is (slips %.3f m, steps of %.2f m)" % [creep["slip"], creep["step"]])
+
+
+## Aiming one way and walking another: the legs go where the body goes.
+func _sideways() -> void:
+	var body := _made()
+	body.set_pose("aim_two")
+	body.settle()
+	var reach := {}
+	for way: float in [0.0, PI * 0.5, PI]:
+		body.heading = way
+		var most := Vector2.ZERO
+		var back := 0
+		var last := 0.0
+		for i in 150:
+			body.animate(1.6, STEP)
+			var apart: Vector3 = body.foot(0).origin - body.foot(1).origin
+			if i > 60:
+				most = Vector2(maxf(most.x, absf(apart.x)), maxf(most.y, absf(apart.z)))
+				# A foot on the ground goes the way the ground does.
+				if _sole(body, 0).y < 0.01:
+					back += 1 if body.foot(0).origin.z > last else -1
+			last = body.foot(0).origin.z
+		reach[way] = [most, back, _palm(body, 1)]
+	_t.check(reach[PI * 0.5][0].x > reach[0.0][0].x + 0.1, "walking to the side, the feet go to the side (%.2f m apart across, %.2f ahead)" % [reach[PI * 0.5][0].x, reach[0.0][0].x])
+	_t.check(reach[0.0][1] > 10 and reach[PI][1] < -10, "and backwards they go back (%d, %d)" % [reach[0.0][1], reach[PI][1]])
+	_t.check(reach[0.0][2].distance_to(reach[PI * 0.5][2]) < 0.12, "while the aim holds still (%.2f m)" % reach[0.0][2].distance_to(reach[PI * 0.5][2]))
+	body.free()
