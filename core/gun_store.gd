@@ -218,9 +218,15 @@ func words(good: String) -> String:
 	return Content.t("gun_rounds", [int(Content.weapons[good]["magazine"]) * PACK, title]) if is_rounds(good) else title
 
 
+## The clerk says it.
+func _says(text: String) -> void:
+	var till: Node3D = world._find_by_key("shop:%s" % shop["shop"])
+	GameState.say(Content.t("store_clerk"), text, till._server() if till else null)
+
+
 func offer() -> void:
 	_lay_out()
-	GameState.say(Content.t("store_clerk"), Content.t("vendor_offer", [words(current()), GameState.format_money(price(current()))]))
+	_says(Content.t("vendor_offer", [words(current()), GameState.format_money(price(current()))]))
 
 
 func next() -> void:
@@ -245,10 +251,10 @@ func wanted(good: String) -> bool:
 func buy() -> bool:
 	var good := current()
 	if not wanted(good):
-		GameState.say(Content.t("store_clerk"), Content.t("gun_full"))
+		_says(Content.t("gun_full"))
 		return false
 	if not GameState.try_spend(price(good)):
-		GameState.say(Content.t("store_clerk"), Content.t("vendor_short"))
+		_says(Content.t("vendor_short"))
 		return false
 	var line := "vendor_thanks"
 	if tier_of(good) > 0:
@@ -264,7 +270,7 @@ func buy() -> bool:
 			line = "gun_full"
 			GameState.earn(price(good))
 	Audio.play_at("sounds/gun_reload.wav", counter.global_position, -8.0)
-	GameState.say(Content.t("store_clerk"), Content.t(line))
+	_says(Content.t(line))
 	return true
 
 

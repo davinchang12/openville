@@ -761,7 +761,7 @@ func _on_spoken_to(id: String) -> void:
 	_spoke[id] = _clock
 	var here: Dictionary = _at.get(id, {})
 	var entry: Variant = here.get("entry")
-	GameState.say(name_of(id), Content.words(entry["says"]) if entry and entry.has("says") else Content.words(Content.people[id]["hello"]))
+	GameState.say(name_of(id), Content.words(entry["says"]) if entry and entry.has("says") else Content.words(Content.people[id]["hello"]), body_of(id))
 	GameState.notify(Content.t("lead_ask_again", [name_of(id)]))
 
 
@@ -870,7 +870,10 @@ func _go_over_to(id: String) -> void:
 	flight.at_the_top = steps
 	card.get_ready(id, _doing(here))
 	flight.landed = func() -> void:
-		player.body().set_pose("stand" if player.vehicle == null else player.vehicle.sitting())
+		if player.vehicle:
+			player.body().drive(player.vehicle)
+		else:
+			player.body().set_pose("stand")
 		card.show_who(id, _doing(here))
 		_tick = 0.0
 

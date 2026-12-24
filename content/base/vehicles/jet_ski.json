@@ -11,6 +11,7 @@
 	"seats": 1,
 	"rider_visible": true,
 	"seat": [0, 0.05, 0.28],
+	"grips": [0.3, 1.08, -0.38],
 	"eyes": [0, 1.6, 0.05],
 	"pose": "ride",
 	"hull": {"draft": 0.3, "planes_from": 6, "trim": 0.13, "answers": 0.18, "holds": 13, "grip": 1.9, "glides": 1.5, "leans": 0.03, "rolls": 1.15, "pitches": 1.05, "freeboard": 0.3, "jet": true, "astride": true},

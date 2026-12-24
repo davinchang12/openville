@@ -12,6 +12,7 @@
 	"handling": {"weight_front": 0.46, "grip_front": 1.5, "grip_rear": 1.75, "drive_rear": 1, "peak_slip": 8, "slide_grip": 0.7, "handbrake_grip": 0.3, "turn_in": 22},
 	"seats": 1,
 	"seat": [0, 0.0, 0.3],
+	"grips": [0.29, 1.09, -0.3475],
 	"rider_visible": true,
 	"horn_sound": "sounds/horn_scooter.wav",
 	"license": "CC-BY-4.0",

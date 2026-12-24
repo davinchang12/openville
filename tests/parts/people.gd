@@ -4,6 +4,7 @@ extends RefCounted
 const Humanoid := preload("res://core/humanoid.gd")
 const Body := preload("res://core/body_mesh.gd")
 const Motion := preload("res://core/body_motion.gd")
+const Props := preload("res://core/hand_props.gd")
 const STEP := 1.0 / 60.0
 
 var _t: Node
@@ -19,6 +20,8 @@ func run(t: Node) -> void:
 	_busy()
 	_low()
 	_sideways()
+	_hands()
+	_faces()
 
 
 func _made(shirt := "red", pants := "denim", skin := "skin", hijab := false, cap := "") -> Node3D:
@@ -343,3 +346,105 @@ func _sideways() -> void:
 	_t.check(reach[0.0][1] > 10 and reach[PI][1] < -10, "and backwards they go back (%d, %d)" % [reach[0.0][1], reach[PI][1]])
 	_t.check(reach[0.0][2].distance_to(reach[PI * 0.5][2]) < 0.12, "while the aim holds still (%.2f m)" % reach[0.0][2].distance_to(reach[PI * 0.5][2]))
 	body.free()
+
+
+## How far the ends of the fingers are from the heel of the hand, seen from the person (m).
+func _reach(body: Node3D, which: int) -> float:
+	var skeleton: Skeleton3D = body._pelvis
+	var tips := skeleton.get_bone_global_pose(Body.TIPS_L + which) * Vector3(0, -0.05, 0)
+	return tips.distance_to(skeleton.get_bone_global_pose(Body.FORE_L + which) * Vector3(0, -0.27, 0))
+
+
+func _hands() -> void:
+	var body := _made()
+	body.set_pose("stand")
+	body.settle()
+	var open := _reach(body, 1)
+	Props.give(body, "bag")
+	var round_it := _reach(body, 1)
+	var other := _reach(body, 0)
+	Props.give(body, "")
+	_t.check(round_it < open - 0.04 and absf(other - open) < 0.01 and absf(_reach(body, 1) - open) < 0.01, "a hand closes round a bag, and only that one, and opens again after (%.0f, %.0f, %.0f mm)" % [open * 1000.0, round_it * 1000.0, other * 1000.0])
+	body.set_pose("drive")
+	body.settle()
+	_t.check(maxf(_reach(body, 0), _reach(body, 1)) < open - 0.04, "both are closed round a steering wheel")
+	body.set_pose("stand")
+	body.settle()
+	for i in 60:
+		body.animate(6.0, STEP)
+	var runs := _reach(body, 0)
+	for i in 90:
+		body.animate(0.0, STEP)
+	_t.check(runs < open - 0.02 and absf(_reach(body, 0) - open) < 0.01, "and half closed at a run, but not standing still")
+	body.free()
+	for who: String in ["red", "blue", "white", "mustard"]:
+		var rider := _made(who)
+		var off := {}
+		for id: String in ["base.scooter", "base.motorbike", "base.bicycle", "base.jet_ski"]:
+			var def: Dictionary = Content.vehicles[id]
+			rider.ride(def)
+			rider.settle()
+			var seat := Content.vec3(def["seat"])
+			var grip := Content.vec3(def["grips"])
+			for i in 2:
+				var held: Vector3 = rider._pelvis.transform * rider._pelvis.get_bone_global_pose(Body.FORE_L + i) * Motion.grasp(i) + seat
+				off[id] = maxf(off.get(id, 0.0), held.distance_to(grip * Vector3(-1.0 if i == 0 else 1.0, 1, 1)))
+		_t.check(off.values().max() < 0.03, "a rider has both hands on the grips, whatever they ride (%s: %s mm off)" % [who, off.values().map(func(m: float) -> int: return roundi(m * 1000.0))])
+		rider.free()
+
+
+## What a face shows: the corners of the mouth, the brows, the lids, the mouth open.
+func _shows(body: Node3D) -> Vector4:
+	return body._paint.get_shader_parameter(&"mood")
+
+
+## Which way the head is turned, seen from the person: to their left, up (radians).
+func _faced(body: Node3D) -> Vector2:
+	var ahead: Vector3 = body._pelvis.get_bone_global_pose(Body.HEAD).basis * Vector3.FORWARD
+	return Vector2(atan2(-ahead.x, -ahead.z), asin(ahead.normalized().y))
+
+
+func _faces() -> void:
+	var different := {}
+	var people: Array[Node3D] = []
+	for shirt in ["red", "blue", "white", "mustard", "navy", "teal_dark", "green", "yellow"]:
+		var one := _made(shirt, "denim", "skin_tan")
+		people.append(one)
+		different[one._paint.get_shader_parameter(&"features")] = true
+	_t.check(different.size() >= 7, "eight people have %d faces" % different.size())
+	for one in people:
+		one.free()
+	var body := _made()
+	body.set_pose("stand")
+	body.settle()
+	var calm := _shows(body)
+	body.set_pose("hands_up")
+	var afraid := _shows(body)
+	body.set_pose("stand")
+	body.show_mood("angry")
+	var angry := _shows(body)
+	body.show_mood("pleased")
+	var pleased := _shows(body)
+	body.show_mood("")
+	_t.check(afraid.y > 0.5 and afraid.w > 0.2 and angry.y < -0.5 and angry.x < 0.0 and pleased.x > calm.x + 0.4 and _shows(body) == calm, "whoever has their hands up looks afraid; someone angry frowns, someone pleased smiles, and it passes")
+	# Somebody to the left who is spoken to.
+	var other := _made("white")
+	other.global_position = body.global_position + Vector3(-1.0, 0, -1.2)
+	body.settle()
+	var ahead := _faced(body).x
+	body.speak(0.6, other)
+	var spoke: bool = body._paint.get_shader_parameter(&"eyes").z > 0.9
+	for i in 30:
+		body._process(STEP)
+	var turned := _faced(body).x - ahead
+	_t.check(spoke and turned > 0.4, "whoever speaks moves their mouth and looks at whom they speak to (%.2f radians round)" % turned)
+	for i in 180:
+		body._process(STEP)
+	_t.check(body._paint.get_shader_parameter(&"eyes").z == 0.0 and absf(_faced(body).x - ahead) < 0.03 and not body.is_processing(), "then the mouth is still, the head comes back, and the body costs nothing again")
+	other.global_position = body.global_position + Vector3(0.2, 0, 1.5)
+	body.watch(other, 1.0)
+	for i in 30:
+		body._process(STEP)
+	_t.check(absf(_faced(body).x - ahead) < 0.03, "nobody turns their head right round (%.3f)" % (_faced(body).x - ahead))
+	body.free()
+	other.free()

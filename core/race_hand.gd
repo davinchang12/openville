@@ -84,7 +84,7 @@ func take(p_car: Node3D, p_course: RefCounted, rival: Dictionary, dice: int, p_a
 		return
 	var rider := Humanoid.new()
 	rider.configure(String(look.get("shirt", "navy")), String(look.get("pants", "denim")), String(look.get("skin", "skin_tan")))
-	rider.pose = car.sitting()
+	rider.drive(car)
 	rider.position = Content.vec3(car.def.get("seat", [0, 0, 0]))
 	car._model.add_child(rider)
 

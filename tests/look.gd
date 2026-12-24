@@ -170,6 +170,8 @@ func _run() -> void:
 		await _island()
 		await _chase()
 		await _buttons()
+	if part in [0, 1, 10]:  # (10: nothing but these)
+		await load("res://tests/look_faces.gd").new().run(self)
 	if part in [0, 2]:
 		await _poses()
 		await _moves()

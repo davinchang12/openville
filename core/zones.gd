@@ -106,7 +106,7 @@ func _outside(zone: Dictionary, here: Vector3) -> void:
 		_watch(guard, here)
 		if zone["told"] <= 0.0:
 			zone["told"] = WARNS_AGAIN
-			GameState.say(Content.t("guard"), Content.t("guard_halt", [Content.display_name(zone["cfg"])]))
+			GameState.say(Content.t("guard"), Content.t("guard_halt", [Content.display_name(zone["cfg"])]), guard)
 	elif guard._body.pose != "stand":
 		guard._body.set_pose("stand")
 		guard.rotation.y = zone["guard_yaw"]
@@ -121,7 +121,7 @@ func _inside(zone: Dictionary, here: Vector3) -> void:
 		return
 	if zone["left"] == GRACE and world.wanted.stars == 0:
 		if watched:
-			GameState.say(Content.t("guard"), Content.t("guard_leave"))
+			GameState.say(Content.t("guard"), Content.t("guard_leave"), zone["guard"])
 		else:
 			GameState.say(Content.t("loudspeaker"), Content.t("zone_leave", [Content.display_name(zone["cfg"])]))
 	zone["left"] -= CHECK_EVERY
