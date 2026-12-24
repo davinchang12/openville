@@ -28,6 +28,8 @@ signal block_solid(block: Vector2i)
 
 ## Solid at once, however long it takes: you may be standing on it next frame.
 const AT_ONCE := 45.0
+## (While nobody plays only what is under your feet: the rest is there before you are let go.)
+const UNDERFOOT := 2.0
 ## So much further before it goes again.
 const LINGER := 25.0
 ## The small things of a block are made this much before they are to be seen (m, to its
@@ -142,9 +144,10 @@ func fit(p_reach: float, p_solid: float, detail: float, p_shadows: bool) -> void
 	_look_in = 0.0
 
 
-## Is there still something missing right in front of you?
+## Is there still something missing right in front of you, or to bump into close by?
 func wanting() -> bool:
-	return _nearest_missing < FRONT
+	return _nearest_missing < FRONT or _making_solid != null or not _props.is_empty() \
+			or (not _solid_wanted.is_empty() and _off(_solid_wanted[-1], _feet) < AT_ONCE)
 
 
 func _hurry(microseconds: int) -> void:
@@ -243,7 +246,7 @@ func _allowance(delta: float) -> float:
 		_ease = maxf(_ease * 0.95, LEAST)
 	else:
 		_ease = minf(_ease + 0.02, 1.0)
-	var share := IN_MENU if unhurried else (HURRY if wanting() else SHARE)
+	var share := IN_MENU if unhurried else (HURRY if _nearest_missing < FRONT else SHARE)
 	return Screen.between * 1e6 * share * _ease
 
 
@@ -314,9 +317,10 @@ func _look(eye: Vector3, feet: Vector3, ahead := Vector3.ZERO) -> void:
 	var farther := func(a: int, b: int) -> bool: return urgent[a] > urgent[b]
 	_solid_wanted.sort_custom(farther)
 	_wanted.sort_custom(farther)
-	if _making_solid and _off(_making_solid.block["number"], feet) < AT_ONCE:
+	var now := UNDERFOOT if unhurried else AT_ONCE
+	if _making_solid and _off(_making_solid.block["number"], feet) < now:
 		_make_solid()
-	while not _solid_wanted.is_empty() and _off(_solid_wanted[-1], feet) < AT_ONCE:
+	while not _solid_wanted.is_empty() and _off(_solid_wanted[-1], feet) < now:
 		_begin_solid(_solid_wanted.pop_back())
 		_make_solid()
 

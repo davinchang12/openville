@@ -2,7 +2,7 @@
 """How smoothly the browser build runs: plays the route of tests/pace.gd in Chromium and
 says, for each stretch, how long the frames took and what in them took it.
 
-    python tests/web_pace.py build/pace out [--hollow] [--slow=4] [--quality=browser] [--size=480x270] [--screen=90] [--profile] [--share=0.5] [--check]
+    python tests/web_pace.py build/pace out [--hollow] [--slow=4] [--quality=browser] [--size=480x270] [--screen=90] [--profile] [--share=0.5] [--check [--than=build/main]]
 
 The build is one with tests/pace.tscn as its main scene (.github/workflows/perf.yml).
 
@@ -14,8 +14,9 @@ player's device, faster or slower; how long its graphics card takes nobody can t
 Without it the pictures are real and the times are not. --slow slows the page's thread down,
 as Chrome's own tools do for a phone. --screen has it think the screen shows that many
 pictures a second (Chrome's own here shows 60). --profile has Chrome say which functions the time
-goes to, which itself takes time. --share plays only that much of each stretch. --check fails when the game has become slower than it may
-(LIMITS). Every time is in milliseconds.
+goes to, which itself takes time. --share plays only that much of each stretch. --check fails
+when the game takes more than LIMITS; with --than, only if it is also clearly slower than that
+other build, played after it. Every time is in milliseconds.
 """
 import functools
 import http.server
@@ -27,23 +28,26 @@ import threading
 
 from playwright.sync_api import sync_playwright
 
-# What may not be passed on a machine like GitHub's, hollow, as a laptop and as a phone (four
-# times slowed down). One machine is up to twice as fast as the next: so times go by the
-# yardstick, the same piece of script timed on it before and after each stretch. Half as
-# much again as they were when these were set (December 2026), so that only what a player
-# would notice fails.
+# From where on it is looked into, hollow, as a laptop and as a phone (four times slowed down).
+# Times go by the yardstick, the same piece of script timed on the machine before and after
+# each stretch. That does not even all of it out: the same game takes up to twice as many on
+# one kind of processor as on another. So what is over these only counts if it is also
+# SLOWER than main, played on the same machine (--than). (December 2026: a laptop 0.27 to
+# 0.42 and 0.4 to 0.74, a phone 0.3 to 0.9 and 0.4 to 1.4.)
+SLOWER = 1.25  # times
+MORE = 3  # hitches, or shaders
 LIMITS = {
     "browser": {
-        "steps, physics and scripts": 0.65,  # yardsticks, the median of a stretch
-        "work": 1.1,  # the same, with all that drawing takes
+        "steps, physics and scripts": 0.55,  # yardsticks, the median of a stretch
+        "work": 0.95,  # the same, with all that drawing takes
         "hitch": 50,  # ms; and so many yardsticks:
         "hitch in yardsticks": 4.5,
         "hitches": 4,  # in the whole route
         "shaders": 12,  # made while playing, in the whole route (core/shader_warmth.gd)
     },
     "phone": {
-        "steps, physics and scripts": 0.85,
-        "work": 1.3,
+        "steps, physics and scripts": 0.65,
+        "work": 1.0,
         "hitch": 120,
         "hitch in yardsticks": 3.0,
         "hitches": 6,
@@ -197,7 +201,7 @@ def measure(build: str, out: pathlib.Path, name: str, slow: float, quality: str,
         page.set_default_timeout(300_000)
         page.on("console", heard)
         page.on("pageerror", lambda error: done.is_set() or said.append(f"PAGE ERROR {error}"))
-        page.add_init_script(f"window.share = {part:g}; window.each = {int('--each' in sys.argv)};" + (SCREEN if screen else "") + WATCH.replace("SCREEN", f"{screen:g}") + (HOLLOW if hollow else ""))
+        page.add_init_script(f"window.share = {part:g};" + (SCREEN if screen else "") + WATCH.replace("SCREEN", f"{screen:g}") + (HOLLOW if hollow else ""))
         tools = page.context.new_cdp_session(page)
         tools.send("Performance.enable")
         if slow > 1:
@@ -270,28 +274,36 @@ def report(got: dict) -> list:
     return lines
 
 
-def too_slow(got: dict, limits: dict) -> list:
-    """What is over the limits, in words."""
-    out, hitches, shaders = [], [], []
+def figures(got: dict, limits: dict) -> tuple:
+    """What a stretch takes (by its name and what of it, in yardsticks), the hitches, and the
+    shaders made while playing."""
+    times, hitches, shaders = {}, [], []
     for index, one in enumerate(got["stretches"]):
-        begin = one["page"][0]
         yard = one["yardstick"]
         turns = turns_of(got, one)
-        ours = statistics.median(sum(frame[2:5]) / 1000 for frame in one["frames"])
-        work = share([took for _, took in turns], 0.5)
-        for what, took in (("steps, physics and scripts", ours), ("work", work)):
-            if took > limits[what] * yard:
-                out.append(f"{one['stretch']}: {what} take {took:.1f} ms a frame, {took / yard:.2f} yardsticks of {yard:.1f} ms; no more than {limits[what]} will do")
-        hitches += [f"{took:.0f} ms, {(at - begin) / 1000:.0f} s into {one['stretch']}" for at, took in turns if took > max(limits["hitch"], limits["hitch in yardsticks"] * yard)]
+        times[one["stretch"], "steps, physics and scripts"] = statistics.median(sum(frame[2:5]) / 1000 for frame in one["frames"]) / yard
+        times[one["stretch"], "work"] = share([took for _, took in turns], 0.5) / yard
+        hitches += [f"{took:.0f} ms, {(at - one['page'][0]) / 1000:.0f} s into {one['stretch']}" for at, took in turns if took > max(limits["hitch"], limits["hitch in yardsticks"] * yard)]
         first, then = got["marks"][index * 2:index * 2 + 2]
         shaders += [f"{' '.join(program['uniforms'][:3])} ({one['stretch']})" for program in got["programs"] if first["at"] <= program["at"] <= then["at"]]
+    return times, hitches, shaders
+
+
+def too_slow(got: dict, limits: dict, than: dict = None) -> list:
+    """What is over the limits, in words. With another game to hold it against, only what is
+    worse than there."""
+    out = []
+    times, hitches, shaders = figures(got, limits)
+    others, other_hitches, other_shaders = figures(than, limits) if than else ({}, [], [])
+    for (stretch, what), took in times.items():
+        other = others.get((stretch, what), 0.0)
+        if took > limits[what] and took > other * SLOWER:
+            out.append(f"{stretch}: {what} take {took:.2f} yardsticks a frame (from {limits[what]} on it is looked into)" + (f"; on main {other:.2f}, on this machine" if other else ""))
     if got["sounds"]["silent"] or not got["sounds"]["begun"]:
         out.append(f"{got['sounds']['begun']} sounds were begun, {got['sounds']['silent']} of them with nothing in them: see createBuffer in web/shell.html")
-    if len(hitches) > limits["hitches"]:
-        out.append(f"{len(hitches)} hitches; no more than {limits['hitches']} will do: {'; '.join(hitches)}")
-    if len(shaders) > limits["shaders"]:
-        out.append(f"{len(shaders)} shaders were made while playing, each of them a stumble on a real graphics card; no more than {limits['shaders']} will do."
-                   f" Has core/shader_warmth.gd got them all? {'; '.join(shaders)}")
+    for what, ours, theirs in (("hitches", hitches, other_hitches), ("shaders", shaders, other_shaders)):
+        if len(ours) > limits[what] and (not than or len(ours) > len(theirs) + MORE):
+            out.append(f"{len(ours)} {what}" + (f", on main {len(theirs)}" if than else "") + (" (each a stumble on a real graphics card: has core/shader_warmth.gd got them all?)" if what == "shaders" else "") + f": {'; '.join(ours)}")
     return out
 
 
@@ -301,8 +313,9 @@ def main() -> int:
     out.mkdir(parents=True, exist_ok=True)
     slow, quality, hollow = float(options.get("slow", 1)), options.get("quality", "browser"), "hollow" in options
     screen = float(options.get("screen", 0))
-    name = f"{quality}_{slow:g}" + ("_hollow" if hollow else "") + ("_profiled" if "profile" in options else "") + (f"_on_{screen:g}" if screen else "") + ("_each" if "each" in options else "")
-    got = measure(sys.argv[1], out, name, slow, quality, tuple(int(n) for n in options.get("size", "480x270").split("x")), hollow, "profile" in options, screen, float(options.get("share", 1)))
+    name = f"{quality}_{slow:g}" + ("_hollow" if hollow else "") + ("_profiled" if "profile" in options else "") + (f"_on_{screen:g}" if screen else "")
+    play = functools.partial(measure, out=out, name=name, slow=slow, quality=quality, size=tuple(int(n) for n in options.get("size", "480x270").split("x")), hollow=hollow, profiled="profile" in options, screen=screen, part=float(options.get("share", 1)))
+    got = play(sys.argv[1])
     (out / f"{name}.json").write_text(json.dumps(got))
     table = [f"### {quality}" + (f", {slow:g} times slowed down" if slow > 1 else "") + (", hollow" if hollow else "") + (f", on a screen of {screen:g} a second" if screen else ""), ""] + report(got)
     table += got["functions"]
@@ -313,8 +326,14 @@ def main() -> int:
         print("it did not play to the end" if not got["done"] else f"it raised errors: {got['errors'][:5]}")
         return 1
     slow_now = too_slow(got, LIMITS[quality]) if "check" in options else []
+    if slow_now and "than" in options:
+        than = play(options["than"])
+        (out / f"{name}_main.json").write_text(json.dumps(than))
+        if than["done"]:  # (else there is nothing to hold it against)
+            print("\n" + "\n".join(["#### main, on the same machine", ""] + report(than)))
+            slow_now = too_slow(got, LIMITS[quality], than)
     if slow_now:
-        print("\nToo slow:\n- " + "\n- ".join(slow_now))
+        print(("\nToo slow:" if "than" in options else "\nTo be looked into:") + "\n- " + "\n- ".join(slow_now))
     return 1 if slow_now else 0
 
 
