@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Makes a table of what the script debugger adds up while tests/pace.gd plays (see there):
-for each stretch, the functions that take most, by themselves and with all they call.
-Reads the game's output from its standard input. Times are milliseconds a frame."""
+for each stretch, the functions that take most, by themselves and with all they call, and
+those that take longest each time. Reads the game's output from its standard input. Times
+are milliseconds a frame, or a call."""
 import json
 import re
 import sys
@@ -43,6 +44,9 @@ def show(stretch: str, found: dict, pace: dict) -> None:
         print(f"\n{title}")
         for name, one in sorted(found.items(), key=lambda item: -item[1][key])[:SHOWN]:
             print(f"{one[key] * 1000 / frames:8.3f}  {one[2] / frames:8.1f} calls  {name}")
+    print("\neach time, with what they call")
+    for name, one in sorted(found.items(), key=lambda item: -item[1][0] / max(item[1][2], 1))[:SHOWN]:
+        print(f"{one[0] * 1000 / max(one[2], 1):8.3f}  {one[2]:8d} calls  {name}")
 
 
 if __name__ == "__main__":
