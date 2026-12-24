@@ -8,6 +8,7 @@ const RunInjury := preload("res://core/injury.gd")
 const VehicleStrikeScript := preload("res://core/vehicle_strike.gd")
 const StreetKitScript := preload("res://core/street_kit.gd")
 const Settings := preload("res://core/settings.gd")
+const Screen := preload("res://core/screen.gd")
 const VehicleHandlingScript := preload("res://core/vehicle_handling.gd")
 
 var _failures := 0
@@ -1874,7 +1875,20 @@ func _run() -> void:
 	await frames(2)
 	# (Several frames to one physics step cannot be had on demand: a slow machine never
 	# draws that fast. So for the frame's own step, only that it is listened to.)
-	check(get_tree().process_frame.is_connected(Nearby._forget), "and the frame's own step throws the views away too")
+	Nearby.around("near_test", Vector3.ZERO, 1.0)
+	Nearby._on_picture()
+	check(get_tree().process_frame.is_connected(Nearby._on_picture) and Nearby._cells.is_empty(), "and the frame's own step throws the views away too")
+	# Where the device is sparing they last a little: never past KEPT.
+	var near_spares := Screen.sparing
+	Screen.sparing = true
+	Nearby._forget()
+	Nearby.around("near_test", Vector3.ZERO, 1.0)
+	Nearby._on_picture()
+	var near_kept := Nearby._cells.has(&"near_test")
+	Nearby._kept_for = Nearby.KEPT
+	Nearby._on_picture()
+	check(near_kept == (get_process_delta_time() * 2.0 <= Nearby.KEPT) and Nearby._cells.is_empty(), "on a sparing device a view outlives a picture, and not %.2f s (%s)" % [Nearby.KEPT, near_kept])
+	Screen.sparing = near_spares
 	for dot in near_all:
 		dot.free()
 	await frames(1)
