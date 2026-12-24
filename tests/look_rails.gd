@@ -144,6 +144,23 @@ func _picture(called: String) -> void:
 	RenderingServer.render_loop_enabled = false
 
 
+## You at the station, with the map in the corner and the one on the phone.
+func _maps() -> void:
+	_main.hud.visible = true
+	await _look._go(_railway.line.on_platform(2, _railway.side_of(2), 1.0, 2.6).origin + Vector3.UP * 0.2)
+	_main.day_night.set_time(15.0)
+	_main.camera_rig._camera.make_current()
+	_main.camera_rig.snap_to_target()
+	await _look._wait(60)
+	await _picture("rails_hud")
+	_main.phone.toggle()
+	_main.phone._show("map")
+	await _look._wait(30)
+	await _picture("rails_map")
+	_main.phone.toggle()
+	_main.hud.visible = false
+
+
 func _stops() -> void:
 	for one: Array in [["bus_stop", 2, 16.0], ["bus_stop_night", 2, 21.0], ["bus_country", 9, 10.0]]:
 		var stop: int = one[1]
@@ -177,6 +194,7 @@ func _stops() -> void:
 	await _look._shot("bus_inside", car.global_transform * Vector3(0.1, 2.3, you.z + 2.6), car.global_transform * Vector3(you.x * 0.5, 1.7, you.z - 0.5), 72)
 	_transit.skip()
 	_transit.get_off()
+	await _maps()
 	_main.player.visible = false
 	kerb = _buses.lines[0].stops[4]["at"]
 	await _look._go(kerb.origin + kerb.basis.x * 5.0)

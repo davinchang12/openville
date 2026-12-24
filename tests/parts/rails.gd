@@ -150,7 +150,6 @@ func _at_the_platform() -> void:
 	await t.frames(30)
 	var waits: int = railway.crowd.waiting([railway.station_of(stop), railway.side_of(stop)])
 	t.check(waits > 0, "with others who wait for it (%d)" % waits)
-	var those: Array = railway.crowd._stops[[railway.station_of(stop), railway.side_of(stop)]]["who"].values()
 	var came := await _until(func() -> bool: return railway.bodies.has(0) and railway.bodies[0].speed > 3.0, 20.0)
 	var body: Node3D = railway.body_of(0)
 	var full: int = body.aboard()
@@ -167,9 +166,6 @@ func _at_the_platform() -> void:
 	t.check(step < 0.25 and gap < 0.35, "every door at the platform: a step of %.2f m over a gap of %.2f m" % [step, gap])
 	var fewest: int = body.aboard()
 	var on_board := await _until(func() -> bool: return body.aboard() >= fewest + mini(waits, 2), 12.0)
-	for one: Variant in those:
-		print("DEBUG waited: ", [one.state, one.job, one.global_position, one.visible] if is_instance_valid(one) else "gone")
-	print("DEBUG ", railway._load, " ", railway.state(0), " ", body.doorways.map(func(door: Node3D) -> Vector3: return door.global_position), " you ", player.global_position, " camera ", main.get_viewport().get_camera_3d().global_position)
 	t.check(on_board, "some get off, and those who waited get on (%d aboard, then %d, then %d)" % [full, fewest, body.aboard()])
 
 
@@ -264,6 +260,9 @@ func _no_ticket() -> void:
 	for k in 20:
 		if await _until(func() -> bool: return not transit.riding, 10.0):
 			break
+		if k % 4 == 0:
+			print("DEBUG paused ", t.get_tree().paused, " clock ", main.day_night.paused, " menu ", main.systems["menu"].page(), " card ", main.systems["missions"].card.find_children("*", "Label", true, false).map(func(one: Label) -> String: return one.text), " asked ", main.systems["races"]._asked, " at ", player.global_position)
+			continue
 		print("DEBUG ", railway.state(0), " late ", railway.late[0], " rate ", railway._rate[0], " free ", railway.bodies[0].get_meta(&"free", INF), " stars ", main.wanted.stars, " told ", transit._told, " stop ", transit._stop, " off ", transit._off_next)
 	t.check(not transit.riding, "and you are put off at the next station")
 	main.wanted.clear()

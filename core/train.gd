@@ -165,26 +165,19 @@ func _fit_lamps(car: Car) -> void:
 
 static var _linings: Dictionary = {}
 
-## What it is like inside: walls between the windows, a ceiling with a strip of light, poles
-## by the doors. Seen from near by, and lit in the dark while someone can see it.
+## What it is like inside: a ceiling with a strip of light, the walls at its ends, poles by
+## the doors. Seen from near by, and lit in the dark while someone can see it.
 func _fit_out(car: Car, cab: bool) -> void:
 	if not _linings.has(cab):
 		var batch := MeshBatcher.new()
-		var put := func(size: Vector3, at: Vector3, color: String, lean := 0.0, kind := "paint") -> void:
-			batch.put(Shapes.rounded_box(size, minf(0.02, size[size.min_axis_index()] * 0.4)), Transform3D(Basis(Vector3.BACK, lean), at), Color(color), kind)
+		var put := func(size: Vector3, at: Vector3, color: String, kind := "paint") -> void:
+			batch.put(Shapes.rounded_box(size, minf(0.02, size[size.min_axis_index()] * 0.4)), Transform3D(Basis(), at), Color(color), kind)
 		var front := -4.95 if cab else -7.42
 		var long := 7.42 - front
 		var middle := (7.42 + front) * 0.5
 		put.call(Vector3(2.16, 0.04, long), Vector3(0, 3.24, middle), "f1ece0")
-		put.call(Vector3(0.3, 0.05, long - 1.0), Vector3(0, 3.2, middle), "fff6dc", 0.0, "light")
-		var walls: Array[Vector2] = [Vector2(-3.36, 3.36), Vector2(5.04, 7.42)]
-		if not cab:
-			walls.append(Vector2(-7.42, -5.04))
+		put.call(Vector3(0.3, 0.05, long - 1.0), Vector3(0, 3.2, middle), "fff6dc", "light")
 		for side: float in [-1.0, 1.0]:
-			for wall in walls:
-				var at := (wall.x + wall.y) * 0.5
-				put.call(Vector3(0.03, 0.74, wall.y - wall.x), Vector3(side * 1.225, 1.2, at), "e4ddcd", side * 0.043)
-				put.call(Vector3(0.03, 0.5, wall.y - wall.x), Vector3(side * 1.135, 2.96, at), "f1ece0", side * 0.043)
 			for z: float in [-3.3, 3.3, -5.08, 5.08]:
 				if z > front:
 					put.call(Vector3(0.045, 2.36, 0.045), Vector3(side * 0.62, 2.0, z), "f2b632")

@@ -124,6 +124,8 @@ def check_loft(path: Path, part: dict, where: str, palette: set, max_size: float
         err(path, f"{where}.points must be an even number from 8 to 24")
     if not isinstance(part.get("open", False), bool):
         err(path, f"{where}.open must be true or false")
+    if part.get("lining", "dark") not in palette:
+        err(path, f"{where}.lining: no color '{part['lining']}' in the palette")
     if "well" in part:
         check_well(path, part["well"], sections, f"{where}.well", palette)
     if not is_points(part.get("arches", []), 3) or any(a[2] <= 0 for a in part.get("arches", [])):
