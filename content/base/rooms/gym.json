@@ -42,7 +42,6 @@
     {"name": {"en": "Protein shake", "id": "Susu protein"}, "price": 5, "energy": 20, "prop": "glass"},
     {"name": {"en": "Water", "id": "Air putih"}, "price": 2, "energy": 8, "prop": "glass", "sobers": 0.1}
   ],
-  "fee": "gym_pass",
   "music": "rust_1",
   "loud": -22
 }

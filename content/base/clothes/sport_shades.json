@@ -1,0 +1,11 @@
+{
+  "id": "base.sport_shades",
+  "name": {"en": "Sport shades", "id": "Kacamata sport"},
+  "license": "CC0-1.0",
+  "author": "Openville",
+  "part": "glasses",
+  "price": 42,
+  "colors": ["red", "white"],
+  "shape": "sport",
+  "dark": true
+}

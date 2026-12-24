@@ -34,7 +34,7 @@
     {"name": {"en": "Cola", "id": "Kola"}, "price": 3, "energy": 8, "prop": "glass"},
     {"name": {"en": "Crisps", "id": "Keripik"}, "price": 2, "energy": 9, "prop": "plate"}
   ],
-  "fee": "arcade_coin",
+  "coin": 1,
   "music": "tide_2",
   "loud": -20
 }

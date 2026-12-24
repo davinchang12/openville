@@ -1,0 +1,9 @@
+{
+  "id": "base.canvas_shoes",
+  "name": {"en": "Canvas shoes", "id": "Sepatu kanvas"},
+  "license": "CC0-1.0",
+  "author": "Openville",
+  "part": "shoes",
+  "price": 22,
+  "colors": ["wall_sand", "navy", "mustard"]
+}

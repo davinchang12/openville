@@ -1,0 +1,9 @@
+{
+  "id": "base.trainers",
+  "name": {"en": "Trainers", "id": "Sepatu kets"},
+  "license": "CC0-1.0",
+  "author": "Openville",
+  "part": "shoes",
+  "price": 45,
+  "colors": ["white", "red", "blue"]
+}

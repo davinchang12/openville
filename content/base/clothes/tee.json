@@ -1,0 +1,10 @@
+{
+  "id": "base.tee",
+  "name": {"en": "T-shirt", "id": "Kaos"},
+  "license": "CC0-1.0",
+  "author": "Openville",
+  "part": "top",
+  "price": 12,
+  "colors": ["red", "white", "green", "navy", "mustard", "dark"],
+  "cut": "tee"
+}

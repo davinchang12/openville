@@ -1,0 +1,10 @@
+{
+  "id": "base.ball_cap",
+  "name": {"en": "Cap", "id": "Topi"},
+  "license": "CC0-1.0",
+  "author": "Openville",
+  "part": "hat",
+  "price": 14,
+  "colors": ["red", "navy", "dark", "white"],
+  "shape": "ball_cap"
+}

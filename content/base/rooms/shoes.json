@@ -26,6 +26,6 @@
   "guests": [
     {"spot": "look", "count": 2}
   ],
-  "clothes": ["base.trainers", "base.boots", "base.dress_shoes", "base.sandals"],
+  "clothes": ["base.trainers", "base.boots", "base.dress_shoes", "base.canvas_shoes"],
   "prices": 1.2
 }

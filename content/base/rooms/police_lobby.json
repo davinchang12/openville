@@ -32,6 +32,6 @@
     {"spot": "sit", "count": 2, "pose": "sit"}
   ],
   "sells": [
-    {"name": {"en": "Pay what you owe", "id": "Bayar denda"}, "price": 0, "does": "fine"}
+    {"name": {"en": "Coffee from the waiting room", "id": "Kopi ruang tunggu"}, "price": 2, "energy": 12, "prop": "cup"}
   ]
 }

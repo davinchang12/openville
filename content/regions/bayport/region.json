@@ -246,13 +246,13 @@
 		},
 		"places": {
 			"0,0": {"blocks": "rows", "row": {"shop": 1}, "shops": {"0,1": "CORNER DELI", "0,2": "PHARMACY", "0,4": "MOTEL", "0,5": "PIZZA SLICE"}},
-			"0,1": {"blocks": "rows", "row": {"shop": 1}, "shops": {"0,0": "24H MARKET", "0,2": "THRIFT STORE"}},
+			"0,1": {"blocks": "rows", "row": {"shop": 1}, "shops": {"0,0": "24H MARKET", "0,2": "THRIFT STORE", "2,1": "IRON TIDE GYM"}},
 			"0,2": {"blocks": "rows", "row": {"shop": 1}},
-			"1,0": {"blocks": "rows", "row": {"shop": 1}},
-			"1,1": {"blocks": "rows", "row": {"shop": 1}},
+			"1,0": {"blocks": "rows", "row": {"shop": 1}, "shops": {"2,2": "HOTEL PELICAN", "2,4": "BAYSIDE PHARMACY"}},
+			"1,1": {"blocks": "rows", "row": {"shop": 1}, "shops": {"0,1": "HARBOUR MART"}},
 			"1,2": {"blocks": "rows", "row": {"shop": 1}},
 			"2,0": {"blocks": "rows", "row": {"shop": 1}},
-			"2,1": {"blocks": "rows", "row": {"shop": 1}},
+			"2,1": {"blocks": "rows", "row": {"shop": 1}, "shops": {"2,2": "TIDY THREADS"}},
 			"2,2": {"blocks": "rows", "row": {"shop": 1}},
 			"-5,3": {"blocks": "park"},
 			"-4,-5": {"blocks": "plaza"},
@@ -264,11 +264,11 @@
 			"-9,-2": {"blocks": "field"},
 			"-7,8": {"blocks": "field"},
 			"3,13": {"blocks": "lighthouse"},
-			"-2,-9": {"blocks": "rows", "row": {"shop": 1}, "shops": {"0,1": "DOCKSIDE MARKET"}},
+			"-2,-9": {"blocks": "rows", "row": {"shop": 1}, "shops": {"0,1": "DOCKSIDE MARKET", "2,1": "QUAYSIDE GYM"}},
 			"1,5": {"blocks": "rows", "row": {"shop": 1}, "shops": {"0,1": "HALYARD DELI"}},
-			"-2,0": {"blocks": "rows", "row": {"shop": 5, "club": 3}, "shops": {"0,1": "LANTERN PIZZA", "0,3": "HOTEL LANTERN"}},
-			"-7,3": {"blocks": "rows", "row": {"shop": 1}, "shops": {"0,1": "BANYAN MARKET", "0,3": "SECOND SPIN"}},
-			"-3,-6": {"blocks": "rows", "row": {"shop": 6, "office": 2}, "shops": {"0,1": "GLASSWATER DELI"}}
+			"-2,0": {"blocks": "rows", "row": {"shop": 5, "club": 3}, "shops": {"0,1": "LANTERN PIZZA", "0,3": "HOTEL LANTERN", "2,1": "ROOMS TO LET", "2,3": "IRON LANTERN GYM"}},
+			"-7,3": {"blocks": "rows", "row": {"shop": 1}, "shops": {"0,1": "BANYAN MARKET", "0,3": "SECOND SPIN", "2,1": "BANYAN PHARMACY"}},
+			"-3,-6": {"blocks": "rows", "row": {"shop": 6, "office": 2}, "shops": {"0,1": "GLASSWATER DELI", "2,1": "MAISON ORLO", "2,3": "HALCYON HOUSE"}}
 		},
 		"landmarks": [
 			{"name": "POLICE", "role": "police_station", "block": [0, 2]},
@@ -298,12 +298,25 @@
 			"SECOND SPIN": {"walk_in": true, "hours": [10, 20], "counter": "bayport.thrift_counter"},
 			"GLASSWATER DELI": {"walk_in": true, "hours": [6, 20], "counter": "bayport.deli_counter"}
 		},
+		"rooms": {
+			"BARBER SHOP": "base.barber", "TATTOO": "base.tattoo", "THE LOW NOTE": "base.bar", "JAZZ ROOM": "base.bar", "VINYL BAR": "base.bar",
+			"BREWERY": "base.bar", "OYSTER BAR": "base.bar", "POOL HALL": "base.pool_bar", "CLUB VOLTA": "base.club", "CLUB MIRAGE": "base.club",
+			"THE ORCHID CLUB": "base.club", "CLUB NEON TIDE": "base.club", "CLUB SATELLITE": "base.club", "THE VELVET CLUB": "base.club", "CLUB 88": "base.club",
+			"CLUB HAVEN": "base.club", "LANTERN PICTURES": "base.cinema", "CINEMA TWO": "base.cinema_small", "ARCADE": "base.arcade", "TIDEWAY ARCADE": "base.arcade_big",
+			"SUNSET DINER": "base.diner", "SEAFOOD GRILL": "base.diner", "CANTEEN": "base.canteen", "NOODLE BAR": "base.canteen", "BAYPORT COFFEE": "base.coffee",
+			"KILN COFFEE": "base.coffee", "HALYARD COFFEE": "base.coffee", "ANCHOR CAFE": "base.coffee", "TEA HOUSE": "base.coffee", "RECORDS": "base.records",
+			"USED BOOKS": "base.books", "CORNER BOOKS": "base.books", "BANYAN GROCER": "base.supermarket", "HARBOUR MART": "base.supermarket", "SECOND HAND": "base.clothes_second",
+			"TIDY THREADS": "base.clothes_cheap", "SURF SHOP": "base.clothes_beach", "SWIMWEAR": "base.clothes_beach", "MAISON ORLO": "base.clothes_smart", "BOAT SHOES": "base.shoes",
+			"SUNGLASSES": "base.eyewear", "IRON TIDE GYM": "base.gym", "IRON LANTERN GYM": "base.gym", "QUAYSIDE GYM": "base.gym", "BAYSIDE PHARMACY": "base.pharmacy",
+			"BANYAN PHARMACY": "base.pharmacy", "HOTEL PELICAN": "base.hotel_lobby", "HALCYON HOUSE": "base.office_lobby", "ROOMS TO LET": "base.flat", "POLICE": "base.police_lobby",
+			"HOSPITAL": "base.hospital"
+		},
 		"names": {
 			"hotel": [
 				"HOTEL MERIDIAN", "THE CORAL", "SEABREEZE", "HOTEL PALOMA", "THE HERON", "OCEAN TERRACE", "THE FLAMINGO TREE", "SUNDIAL HOTEL", "CASA LUZ",
 				"THE WHITECAP", "HOTEL AURORA", "THE LAGOON"
 			],
-			"club": ["CLUB VOLTA", "CLUB MIRAGE", "THE ORCHID CLUB", "CLUB NEON TIDE", "CLUB SATELLITE", "THE VELVET CLUB", "CLUB 88", "CLUB HAVEN"],
+			"club": ["CLUB VOLTA", "CLUB MIRAGE", "THE ORCHID CLUB", "CLUB NEON TIDE", "CLUB SATELLITE", "THE VELVET CLUB", "CLUB 88", "LANTERN PICTURES", "CLUB HAVEN", "TIDEWAY ARCADE"],
 			"office": ["HALCYON", "NORTHWIND", "TIDEWATER", "ORVANE & CO", "MARLIN HOUSE", "KESTREL", "PALMER WHITLOCK", "SABLE GROUP"],
 			"skyscraper": ["GLASSWATER ONE", "HARBOUR HOUSE", "THE NEEDLE", "SOLSTICE", "MARITIME", "PELICAN TOWER", "CLEARVIEW", "BAY EXCHANGE", "AZIMUTH", "THE PRISM"],
 			"warehouse": ["CALLAN FREIGHT", "DOCK 7", "BLUEFIN COLD STORE", "TRANSBAY", "ANVIL STEEL", "GULL LOGISTICS", "KILN TIMBER", "SALT & STORE"],

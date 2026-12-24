@@ -1,0 +1,12 @@
+{
+  "id": "base.palm_shirt",
+  "name": {"en": "Palm shirt", "id": "Kemeja palem"},
+  "license": "CC0-1.0",
+  "author": "Openville",
+  "part": "top",
+  "price": 34,
+  "colors": ["teal_dark", "orange", "navy"],
+  "cut": "shirt",
+  "print": "leaves",
+  "print_color": "white"
+}

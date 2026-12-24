@@ -1,0 +1,10 @@
+{
+  "id": "base.square_glasses",
+  "name": {"en": "Square glasses", "id": "Kacamata kotak"},
+  "license": "CC0-1.0",
+  "author": "Openville",
+  "part": "glasses",
+  "price": 38,
+  "colors": ["dark", "brick"],
+  "shape": "square"
+}

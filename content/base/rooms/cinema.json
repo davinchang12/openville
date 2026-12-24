@@ -37,5 +37,6 @@
     {"name": {"en": "Popcorn", "id": "Berondong jagung"}, "price": 5, "energy": 14, "prop": "popcorn"},
     {"name": {"en": "Cola", "id": "Kola"}, "price": 3, "energy": 8, "prop": "glass"}
   ],
-  "fee": "cinema_ticket"
+  "music": "lamp_1",
+  "loud": -24
 }

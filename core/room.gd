@@ -38,7 +38,7 @@ const FLOOR := 0.016
 const CHUNK := 9000
 ## Lamps core/room.gdshader has room for.
 const LAMPS := 8
-const SHIRTS := ["blue", "sign_red", "mustard", "teal_dark", "olive", "wall_white", "navy", "wall_pink", "plastic_green"]
+const SHIRTS := ["blue", "sign_red", "mustard", "teal_dark", "olive", "wall_white", "navy", "wall_pink", "green"]
 const SKINS := ["skin", "skin_tan", "skin_dark", "skin_light"]
 ## How fast the belt of a treadmill goes (m/s).
 const RUNS := 2.8

@@ -1,0 +1,13 @@
+{
+  "id": "base.checked_shirt",
+  "name": {"en": "Checked shirt", "id": "Kemeja kotak"},
+  "license": "CC0-1.0",
+  "author": "Openville",
+  "part": "top",
+  "price": 32,
+  "colors": ["red", "olive", "navy"],
+  "cut": "shirt",
+  "sleeves": "long",
+  "print": "checks",
+  "print_color": "dark"
+}

@@ -29,6 +29,6 @@
   "guests": [
     {"spot": "look", "count": 2}
   ],
-  "clothes": ["base.sunset_tee", "base.shorts", "base.sandals", "base.bucket_hat", "base.shades", "base.skirt", "base.palm_shirt"],
+  "clothes": ["base.sunset_tee", "base.shorts", "base.canvas_shoes", "base.bucket_hat", "base.shades", "base.skirt", "base.palm_shirt"],
   "prices": 1.0
 }

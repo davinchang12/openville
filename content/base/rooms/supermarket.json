@@ -27,7 +27,7 @@
     {"put": "produce", "at": 1.8, "by": "back", "wide": 1.2}
   ],
   "staff": [
-    {"at": [2.2, 2.3], "turn": 90, "way": [[2.15, 3.5], [0.05, 3.5]], "look": {"shirt": "plastic_green", "pants": "dark"}}
+    {"at": [2.2, 2.3], "turn": 90, "way": [[2.15, 3.5], [0.05, 3.5]], "look": {"shirt": "green", "pants": "dark"}}
   ],
   "guests": [
     {"spot": "look", "count": 4, "pose": ["stand", "stand", "stand"], "prop": ["bag", "", "bag"]}

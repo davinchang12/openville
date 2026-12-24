@@ -1,0 +1,9 @@
+{
+  "id": "base.dress_shoes",
+  "name": {"en": "Dress shoes", "id": "Sepatu pantofel"},
+  "license": "CC0-1.0",
+  "author": "Openville",
+  "part": "shoes",
+  "price": 95,
+  "colors": ["dark", "brick"]
+}
