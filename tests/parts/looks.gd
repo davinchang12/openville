@@ -17,6 +17,7 @@ func run(t: Node) -> void:
 	var world: Node = await t.world()
 	_land(world)
 	_night(world)
+	_sea(world)
 
 
 ## Plaster, metal, lacquer, a lamp and a window of any color: one surface, and each point
@@ -73,6 +74,17 @@ func _land(world: Node) -> void:
 			gone += 1 if ways == 0 else 0
 	_t.check(twice == 0 and gone == 0 and regions > 4, "every tile of the land is drawn, and once (%d twice, %d not at all)" % [twice, gone])
 	_t.check(regions + land._far_shown.size() < land._far.size() / 4, "in a quarter of the draws or fewer (%d for %d tiles)" % [regions + land._far_shown.size(), land._far.size()])
+
+
+## The sea has a net fine enough for its swell only where there is one to be seen.
+func _sea(world: Node) -> void:
+	var sea: Node3D = world.water
+	var shore := Vector3(world.world_gen.city_rect.end.x, 0.0, 60.0)
+	while world.water.over_ground(shore.x, shore.z) < 3.0:
+		shore.x += 5.0
+	var nets := [sea._swells, sea._flat].map(func(net: ArrayMesh) -> int: return net.surface_get_array_index_len(0) / 3)
+	_t.check(sea._is_open(shore) and sea._is_open(shore + Vector3(-60, 0, 0)) and not sea._is_open(Vector3(-1200, 0, 400)) and nets[1] < 200,
+			"by the shore the sea is a net that swells, up in the mountains a flat sheet (%d and %d triangles)" % nets)
 
 
 ## At night the ground under a lamp is lit, warm, and dark away from all of them.

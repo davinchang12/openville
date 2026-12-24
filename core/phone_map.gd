@@ -231,7 +231,7 @@ func _draw_over() -> void:
 		match one["sign"]:
 			&"shop", &"parcel":
 				least = SHOPS_FROM
-			&"fuel", &"police", &"hospital", &"garage", &"dealer":
+			&"fuel", &"police", &"hospital", &"garage", &"dealer", &"bus":
 				least = SERVICES_FROM
 		var at := to_map(Vector2(one["at"].x, one["at"].z))
 		if _zoom >= least and window.has_point(at):

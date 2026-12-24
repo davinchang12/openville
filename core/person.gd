@@ -31,6 +31,7 @@ const PierBuilder := preload("res://core/pier_builder.gd")
 const HandProps := preload("res://core/hand_props.gd")
 const Armour := preload("res://core/armour.gd")
 const Gunman := preload("res://core/gunman.gd")
+const Screen := preload("res://core/screen.gd")
 
 ## What each role is. "may": for each thing someone of that role can be doing, what
 ## they may go on to from it (see `go`). Whatever asks for something else is refused:
@@ -170,6 +171,12 @@ var _path: Array[Vector3] = []  # a way off the round: a crossing in progress [c
 var _wait_axis := ""            # waiting at the curb for this traffic axis to be red
 var _crossing_to := Vector2i.ZERO
 var _check_timer := 0.0
+## Further from the camera than this (m) a step or two at once looks like one: there they
+## only move in every other picture, where the device has little to spare.
+const AFAR := 45.0
+var _afar := false
+var _afar_in := 0.0
+var _sat_out := 0.0  # s
 var _body: Node3D
 ## The role's "may", and whether a chase is among what it allows: asked every frame.
 var _may: Dictionary = {}
@@ -1146,6 +1153,10 @@ func _footing(p: Vector3) -> float:
 	# onto it. Nowhere in Bayport can anyone stand under one: no deck has ground or
 	# shallows within 9 m of it more than 2.8 m below. A region with a bridge over
 	# land has to ask which level someone is on.)
+	if gen.rails:
+		var platform: float = gen.rails.floor_at(p.x, p.z)
+		if not is_nan(platform):
+			return platform
 	if gen.roads:
 		var road: float = gen.roads.road_height(p.x, p.z)
 		if road != INF:
@@ -1217,6 +1228,10 @@ func _on_duty(delta: float) -> bool:
 ## people are asleep in its first lines: a call more for each of them, every frame,
 ## is what a tidier split would cost.)
 func _process(delta: float) -> void:
+	if Screen.sparing and _sits_out(delta):
+		return
+	delta += _sat_out
+	_sat_out = 0.0
 	if _chases and _on_duty(delta):
 		return
 	_check_timer -= delta
@@ -1301,6 +1316,19 @@ func _process(delta: float) -> void:
 		_abroad = _out_of_town()
 
 
+## Far off, one picture in two goes by without them (never while they fly).
+func _sits_out(delta: float) -> bool:
+	_afar_in -= delta
+	if _afar_in <= 0.0:
+		_afar_in = 0.3
+		var camera := get_viewport().get_camera_3d()
+		_afar = camera != null and camera.global_position.distance_squared_to(global_position) > AFAR * AFAR
+	if not _afar or _sat_out > 0.0 or state == "thrown":
+		return false
+	_sat_out = delta
+	return true
+
+
 ## Walking where nobody can see them, someone who is not from here is gone; someone
 ## from here who was out of town (a fare let out in a village, a fight that went up
 ## the road) is back in it, at the corner they were walking to (of the block nearest
@@ -1347,7 +1375,7 @@ func _chase(delta: float) -> void:
 	# "straight at them", and only so many officers think in one frame.
 	# (Back on a chase after anything else, a beat or the ground: the old plan is from
 	# another place.)
-	if Engine.get_process_frames() != _chased_frame + 1:
+	if Engine.get_process_frames() > _chased_frame + 2:
 		_route.clear()
 	_chased_frame = Engine.get_process_frames()
 	_route_timer -= delta

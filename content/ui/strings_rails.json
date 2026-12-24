@@ -1,0 +1,31 @@
+{
+ "_about": "Trains and buses: core/railway.gd, buses.gd, transit.gd.",
+ "en": {
+  "ride_ticket": "One ticket: {0}.",
+  "ride_no_money": "That's {0}, and you don't have it.",
+  "ride_paid": "To {0}. {1}, thanks.",
+  "ride_unpaid": "No ticket. You can still buy one aboard ({0}).",
+  "ride_next": "Next stop: {0}",
+  "ride_coming": "Here it comes.",
+  "inspector": "Inspector",
+  "inspector_ticket": "Tickets, please.",
+  "inspector_thanks": "Thank you. Have a good trip.",
+  "inspector_fine": "No ticket? That's a {0} fine.",
+  "inspector_police": "No ticket and no money. You can explain that to the police.",
+  "radio_fare_dodging": "Fare dodger on public transport. Suspect gets off at the next stop."
+ },
+ "id": {
+  "ride_ticket": "Satu tiket: {0}.",
+  "ride_no_money": "Harganya {0}, uangmu kurang.",
+  "ride_paid": "Ke {0}. {1}, makasih.",
+  "ride_unpaid": "Belum ada tiket. Masih bisa beli di dalam ({0}).",
+  "ride_next": "Perhentian berikutnya: {0}",
+  "ride_coming": "Itu dia datang.",
+  "inspector": "Kondektur",
+  "inspector_ticket": "Tiketnya, tolong.",
+  "inspector_thanks": "Terima kasih. Selamat jalan.",
+  "inspector_fine": "Nggak punya tiket? Denda {0}.",
+  "inspector_police": "Nggak ada tiket, nggak ada uang. Jelaskan saja ke polisi.",
+  "radio_fare_dodging": "Penumpang gelap di angkutan umum. Tersangka turun di perhentian berikutnya."
+ }
+}

@@ -65,6 +65,8 @@ func trouble() -> String:
 			return "busy"
 	if _world.wanted.stars > 0:
 		return "chase"
+	if _world.systems["transit"].riding:
+		return ""
 	if player.vehicle:
 		if player.vehicle.get("water"):
 			return "water"

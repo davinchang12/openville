@@ -9,6 +9,7 @@ extends RefCounted
 ## come from core/road_network.gd and shape the ground too.
 
 const RoadNetwork := preload("res://core/road_network.gd")
+const RailLine := preload("res://core/rail_line.gd")
 
 var sea_level := -1.0
 var size := 6144.0
@@ -33,6 +34,8 @@ var _detail := FastNoiseLite.new()
 var _islands: Array[Vector3] = []  # x, z, radius
 ## Settlements and roads; null for worlds without them.
 var roads: RefCounted
+## The railway (core/rail_line.gd); null for worlds without one.
+var rails: RefCounted
 ## The city's plan (core/city_plan.gd) where it is no plain rectangle.
 var _plan: RefCounted
 
@@ -82,6 +85,10 @@ func _init(settings: Dictionary, p_city_rect: Rect2, gates: Array = [], city_pla
 		var network := RoadNetwork.new()
 		network.build(self, settings, gates)
 		roads = network
+	if roads and settings.has("railway"):
+		var line := RailLine.new()
+		line.build(self, settings["railway"])
+		rails = line
 
 
 static func _setup(noise: FastNoiseLite, seed_value: int, frequency: float, octaves: int) -> void:
@@ -170,6 +177,8 @@ func height(x: float, z: float) -> float:
 	h -= DROP * smoothstep(SHELF, SHELF - DROP_OVER, h)
 	if roads:
 		h = roads.shape(x, z, h)
+	if rails:
+		h = rails.shape(x, z, h)
 	return h
 
 
@@ -215,6 +224,8 @@ func ground_color(x: float, z: float, h: float, slope: float) -> Color:
 		return Color("4a4a48")
 	if to_road < RoadNetwork.HALF_WIDTH + RoadNetwork.SHOULDER + 1.0:
 		return Color("8c8270")  # gravel shoulder
+	if rails and rails.distance(x, z) < RailLine.HALF_WIDTH + 1.5:
+		return Color("8c8270")
 	if h < sea_level - 0.4:
 		return Color("b49e74").darkened(clampf((sea_level - h) / 30.0, 0.0, 0.6))
 	if gap < BEACH * 1.6 and _shore(x, z, gap).x > 0.4:
@@ -245,6 +256,8 @@ func vegetation(x: float, z: float, h: float, slope: float) -> String:
 		return ""
 	if roads:
 		if roads.on_yard(x, z, 5.0) or _is_bare(x, z):
+			return ""
+		if rails and rails.distance(x, z) < RailLine.AT_STATION + 1.5:
 			return ""
 		var town: Dictionary = roads.settlement_at(Vector2(x, z))
 		if not town.is_empty() and town["blend"] < 0.2:

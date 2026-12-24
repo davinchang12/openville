@@ -137,7 +137,9 @@ func _fit() -> void:
 	_glass.offset_bottom = -CASE
 	_clock.position = Vector2(24, 7)
 	_home_box.vertical = not _lying
-	_dock.columns = 3 if _lying else 4
+	# (Lying down there is room for three rows, close together beside the clock.)
+	_dock.add_theme_constant_override("h_separation", 4 if _lying else 10)
+	_next_title.custom_minimum_size.x = 134 if _lying else 170
 	map.covered = Vector4(0, STATUS_HEIGHT, 0, 86)
 	_place_card.anchor_right = 0.62 if _lying else 1.0
 	_place_card.offset_right = 0.0 if _lying else -EDGE + 4.0
@@ -276,17 +278,16 @@ func _build_home(screen: Control) -> void:
 	lines.position = Vector2(50, 11)
 	_next_title = Style.label("", 15, Style.TEXT, true)
 	_next_line = Style.label("", 13, Color(Style.TEXT, 0.75))
-	_next_title.custom_minimum_size.x = 170
 	_next_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_next_title.clip_text = true
 	lines.add_child(_next_title)
 	lines.add_child(_next_line)
 
 	_dock = GridContainer.new()
+	_dock.columns = 4
 	_dock.size_flags_vertical = Control.SIZE_SHRINK_END
 	_dock.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_dock.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_dock.add_theme_constant_override("h_separation", 10)
 	_dock.add_theme_constant_override("v_separation", 12)
 	_home_box.add_child(_dock)
 	for one: Array in HOME:

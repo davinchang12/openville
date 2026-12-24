@@ -60,7 +60,7 @@ static func small_bayport(small := true) -> void:
 	region["city"] = then["city"]
 	region["world"] = _whole["world"].duplicate(true)
 	region["world"]["settlements"].erase("people")
-	for what: String in ["harbour", "sea_sites"]:  # (it has no marina, and its pier is the one these checks know)
+	for what: String in ["harbour", "sea_sites", "railway", "buses"]:  # (it has no marina, and its pier is the one these checks know)
 		region["world"].erase(what)
 	Content.regions["bayport"] = region
 
@@ -5812,6 +5812,7 @@ func _run() -> void:
 	var dg_door: Vector3 = dg_spot.origin - dg_spot.basis.x * dg_aside
 	await frames(60)
 	var dg_stand: Transform3D = dg_car.door() if is_instance_valid(dg_car) else Transform3D()
+	var dg_crept: String = "%.3f m at %.2f m/s, knocked %s, touching %s" % [dg_car.global_position.distance_to(dg_spot.origin), dg_car.speed, dg_car._slide, dg_car.mind.touching] if is_instance_valid(dg_car) else "gone"
 	var dg_mid: Array = [not player.getting_in.is_empty(), player.vehicle == null, is_instance_valid(dg_car) and dg_car.speed < 0.01 and dg_car.global_position.distance_to(dg_spot.origin) < 0.01,
 			_flat_distance(player.global_position, dg_stand.origin) < 0.01, absf(wrapf(player.facing() - dg_stand.basis.get_euler().y, -PI, PI)) < 0.01, dg_count.call() == dg_before, said.slice(dg_said).any(func(dg_s: Array) -> bool: return dg_s[1] == Content.t("carjacked"))]
 	var dg_waited := 60
@@ -5822,7 +5823,7 @@ func _run() -> void:
 		dg_waited += 1
 	dg_door = dg_spot.origin - dg_spot.basis.x * dg_aside
 	check(dg_mid == [true, true, true, true, true, true, true] and player.vehicle != null and absf(dg_waited / 60.0 - (dg_tc.DOOR_SECONDS + dg_tc.PULL_SECONDS)) < 0.1 and dg_spot.origin.distance_to(dg_stopped_at) < 0.05,
-			"go for a car in the street and you stand at its driver's door, facing it, the car stopped and its driver still in it, while the door is opened and they are pulled out (in after %.2f s; %s)" % [dg_waited / 60.0, dg_mid])
+			"go for a car in the street and you stand at its driver's door, facing it, the car stopped and its driver still in it, while the door is opened and they are pulled out (in after %.2f s; %s; the car went %s)" % [dg_waited / 60.0, dg_mid, dg_crept])
 	var dg_out: Array = get_tree().get_nodes_in_group("npc").filter(func(one: Node) -> bool: return one.backup and one.role == &"pedestrian")
 	var dg_one: Node3D = dg_out[0] if dg_out.size() == 1 else null
 	var dg_got: Array = []

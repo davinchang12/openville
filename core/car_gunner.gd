@@ -2,7 +2,7 @@ extends RefCounted
 ## Someone in a seat who fires out of the window: an officer beside the one who drives, one
 ## of a gang that comes after you, whoever rides along with you. They are the people of
 ## core/gunman.gd sitting down: their aim is off by the same angles, they need as long to
-## find you, their first shots are as wide, they fire in bursts. What a seat adds is where
+## find you, their first goes past you too, they fire in bursts. What a seat adds is where
 ## they can point at all (core/car_window.gd) and that everything moves.
 ##
 ##   var gunner := CarGunner.new(car, 1, car, "base.pistol", 0.3)
@@ -62,6 +62,7 @@ var _unsettled := 1.0
 var _pause := 0.0
 var _burst := 0
 var _barrel := Vector3.ZERO
+var _at_you := -(1 << 30)  # the physics frame of their last shot at you
 var _arm := -1
 
 
@@ -205,7 +206,14 @@ func _shoot(window: Dictionary) -> void:
 	var fast := absf(float(car.speed)) * SHAKES + (Gunman.pace_of(foe) - _going()).length() * 0.5
 	var off := Gunman.aim_error(skill, from.distance_to(to), fast, clampf(health / 100.0, 0.0, 1.0), 1.0 - _unsettled)
 	off = maxf(off, atan(WIDE / maxf(from.distance_to(to), 1.0)))
-	_world.get_node("Shots").fire(who, weapon.def, from, Weapon.within_cone((to - from).normalized(), off, dice), weapon.spread(0.6), dice, mates)
+	var way := Weapon.within_cone((to - from).normalized(), off, dice)
+	var wide := weapon.spread_of_theirs(0.6)
+	if Gunman.warns(foe, _at_you):
+		way = Gunman.over_head(from, to, wide)
+		Gunman.hear_it_pass(from, way, to)
+	if at_you:
+		_at_you = now
+	_world.get_node("Shots").fire(who, weapon.def, from, way, wide, dice, mates)
 	if hands and is_instance_valid(hands.body):
 		hands.kick()
 

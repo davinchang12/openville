@@ -149,6 +149,19 @@ static func _draw(pen: Pen, sign_name: StringName) -> void:
 			pen.line([Vector2(-5.2, 1.2), Vector2(-4.0, 3.9), Vector2(0, 5.4), Vector2(4.0, 3.9), Vector2(5.2, 1.2)], 1.9, white)
 			pen.disc(Vector2(0, -4.6), 1.9, white)
 			pen.disc(Vector2(0, -4.6), 0.8, Color("2f7fb8"))
+		&"train":
+			_tile(pen, Color("8a3f5c"))
+			pen.box(Rect2(-4.4, -5.8, 8.8, 9.2), 2.4, white)
+			pen.box(Rect2(-3.1, -4.2, 6.2, 3.4), 0.9, Color("8a3f5c"))
+			for side: float in [-2.4, 2.4]:
+				pen.disc(Vector2(side, 1.4), 0.9, Color("8a3f5c"))
+				pen.line([Vector2(side * 0.9, 3.4), Vector2(side * 1.7, 6.0)], 1.3, white)
+		&"bus":
+			_disc(pen, Color("1c7f7a"))
+			pen.box(Rect2(-4.6, -4.4, 9.2, 7.6), 1.6, white)
+			pen.box(Rect2(-3.5, -3.2, 7.0, 2.8), 0.6, Color("1c7f7a"))
+			for side: float in [-2.6, 2.6]:
+				pen.disc(Vector2(side, 3.7), 1.2, white)
 		&"parcel":
 			_disc(pen, Color("b98652"))
 			_parcel(pen, white, Color("b98652"))
@@ -175,6 +188,12 @@ static func _draw(pen: Pen, sign_name: StringName) -> void:
 		&"town":
 			pen.disc(Vector2.ZERO, 5.0, Color(0.05, 0.08, 0.1, 0.75))
 			pen.disc(Vector2.ZERO, 3.2, white)
+		&"officer_blue", &"officer_red":
+			pen.disc(Vector2.ZERO, 5.4, Color("0f171c"))
+			pen.disc(Vector2.ZERO, 4.0, Color("4a86ff") if sign_name == &"officer_blue" else Color("ff5a4e"))
+		&"last_seen":
+			pen.shape([Vector2(0, -8), Vector2(8, 0), Vector2(0, 8), Vector2(-8, 0)], Color("0f171c"))
+			pen.shape([Vector2(0, -5.5), Vector2(5.5, 0), Vector2(0, 5.5), Vector2(-5.5, 0)], Color(1.0, 0.8, 0.36, 0.9))
 		&"me":
 			var arrow: Array[Vector2] = [Vector2(0, -10.5), Vector2(7.6, 7.4), Vector2(0, 3.9), Vector2(-7.6, 7.4)]
 			pen.outline(arrow, 2.2, Color("10202b"))

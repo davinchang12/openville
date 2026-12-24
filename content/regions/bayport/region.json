@@ -539,7 +539,7 @@
 			"base.hatchback"
 		],
 		"variants": {
-			"base.hatchback": ["base.hatchback", "base.hatchback", "base.sedan", "base.sedan", "base.sedan", "base.suv", "base.suv", "base.pickup", "base.pickup", "base.coupe", "base.coupe", "base.van", "base.van", "base.motorbike", "base.muscle", "base.supercar", "base.truck", "base.bus"]
+			"base.hatchback": ["base.hatchback", "base.hatchback", "base.sedan", "base.sedan", "base.sedan", "base.suv", "base.suv", "base.pickup", "base.pickup", "base.coupe", "base.coupe", "base.van", "base.van", "base.motorbike", "base.muscle", "base.supercar", "base.truck", "base.van"]
 		},
 		"speed": [
 			7,
@@ -621,6 +621,58 @@
 		"helipads": [
 			{"yard": "helipad", "vehicle": "base.helicopter"}
 		],
+		"railway": {
+			"way": [
+				[-962, -1106], [-962, -1000], [-940, -900], [-850, -790], [-745, -700], [-722, -560], [-718, -344], [-712, -100], [-712, 200],
+				[-742, 330], [-742, 516], [-742, 640], [-735, 800], [-705, 930], [-730, 1040], [-820, 1105], [-950, 1124], [-1100, 1136],
+				[-1220, 1170], [-1330, 1225], [-1440, 1235], [-1560, 1190], [-1700, 1165], [-1800, 1100], [-1900, 1082], [-2050, 1090], [-2190, 1096],
+				[-2290, 1040], [-2400, 985], [-2500, 935], [-2570, 870], [-2600, 780], [-2660, 660], [-2700, 520], [-2730, 400], [-2768, 260],
+				[-2768, 100], [-2800, 20], [-2835, -60], [-2800, -180], [-2700, -310], [-2600, -440], [-2540, -560], [-2528, -660], [-2527, -776]
+			],
+			"over": [[-718, -345], [-742, 517]],
+			"smooth": 60, "grade": 0.045, "fill": 0.6,
+			"stations": [
+				{"name": "Willow Creek", "at": [-962, -1066], "town": "Willow Creek"},
+				{"name": "Bayport Central", "at": [-712, 86], "town": ""},
+				{"name": "Redcliff", "at": [-1905, 1082], "town": "Redcliff"},
+				{"name": "Ashby", "at": [-2585, 838], "town": "Ashby"},
+				{"name": "Pinehaven", "at": [-2768, 150], "town": "Pinehaven"},
+				{"name": "Saltmarsh", "at": [-2527, -738], "town": "Saltmarsh"}
+			],
+			"speed": 26, "gain": 0.9, "stands": 14, "every": 3,
+			"fare": 4, "fine": 40,
+			"people": [1, 0, 1, 5, 9, 6, 6, 6, 9, 8, 5, 3]
+		},
+		"buses": {
+			"fare": 2,
+			"people": [1, 0, 1, 3, 5, 3, 3, 4, 5, 4, 3, 2],
+			"lines": [
+				{
+					"name": {"en": "Line 1, City loop", "id": "Jalur 1, Keliling kota"}, "color": "teal_dark",
+					"speed": 7, "gain": 1, "stands": 11, "every": 2,
+					"stops": [
+						{"name": "Bayport Central", "at": [-632, 90]},
+						{"name": "Banyan Gardens", "at": [-455, 74]},
+						{"name": "Banyan Garage", "at": [-290, 56]},
+						{"name": {"en": "Glasswater Bank", "id": "Bank Glasswater"}, "at": [-85, -152]},
+						{"name": "Heron Beach", "at": [157, 28]},
+						{"name": "Halyard Marina", "at": [90, 317]},
+						{"name": {"en": "Halyard Motors", "id": "Dealer Halyard"}, "at": [-145, 313]},
+						{"name": {"en": "South Gardens", "id": "Gardens Selatan"}, "at": [-430, 326]}
+					]
+				},
+				{
+					"name": {"en": "Line 2, Marlow Springs", "id": "Jalur 2, Marlow Springs"}, "color": "mustard",
+					"speed": 10, "gain": 1, "stands": 14, "every": 2.5,
+					"stops": [
+						{"name": "Redcliff", "at": [-1961, 1176]},
+						{"name": {"en": "Airfield", "id": "Lapangan terbang"}, "at": [-2034, 900]},
+						{"name": "Marlow Springs", "at": [-1979, 470]},
+						{"name": {"en": "Airfield", "id": "Lapangan terbang"}, "at": [-2044, 880]}
+					]
+				}
+			]
+		},
 		"harbour": {
 			"berths": [
 				{"block": [3, 6], "pontoon": 0, "vehicle": "base.yacht"},

@@ -18,6 +18,7 @@ const VehicleWear := preload("res://core/vehicle_wear.gd")
 const VehicleGears := preload("res://core/vehicle_gears.gd")
 const LightBar := preload("res://core/light_bar.gd")
 const Pursuit := preload("res://core/pursuit.gd")
+const Screen := preload("res://core/screen.gd")
 const CarCrew := preload("res://core/car_crew.gd")
 const CarWindow := preload("res://core/car_window.gd")
 
@@ -120,6 +121,13 @@ var _pursuit: RefCounted
 var _ran_reds_before := false
 ## What to do with someone who goes for its door, when it is a taxi that stopped for them.
 var takes_aboard := Callable()
+## A way of its own, round and round, instead of whatever lane comes next (core/buses.gd):
+## its lanes, the points that turn into each of them, and which it is planning on.
+var rounds := PackedInt32Array()
+var round_turns: Array[PackedVector3Array] = []
+var round_at := 0
+## You, on one of its seats: not somebody in its way.
+var carries: Node3D
 ## Where it was put on the streets: where it drives back to from out of town.
 var _home := Vector3.ZERO
 ## Seconds until it next looks at the way to where it is heading, and how often it does.
@@ -193,6 +201,13 @@ const DRIVER_GONE := 60.0
 var _look_at_driver := 0.0
 ## Times the player was close enough that it had to work out whether it ran into them.
 var people_examined := 0
+## Seconds it has not driven yet, whether it lets them add up until the next picture, and
+## the step of the game that the last one showed.
+var _owed := 0.0
+var _waits := false
+var _shown_at := 0
+## This near you (m) it drives in every step: you may run into it.
+const CLOSE := 22.0
 
 
 ## Call before adding the car to the tree. lane: the lane it starts on. index: the point
@@ -307,6 +322,7 @@ func is_there() -> bool:
 
 
 func _ready() -> void:
+	process_priority = -1  # (its patch of shade and the like are put where it is by then)
 	GameState.crime.connect(_on_crime)
 
 
@@ -725,7 +741,13 @@ func _now_on(lane: int) -> void:
 ## with no lane to go on to (a road into a city with no room for it, a street that ends)
 ## is taken off the road.
 func _plan_next() -> void:
-	if _index >= lanes.lines[_lane].size():
+	if _index >= lanes.lines[_lane].size() and not rounds.is_empty():
+		round_at = (round_at + 1) % rounds.size()
+		_lane = rounds[round_at]
+		for p in round_turns[round_at]:
+			_push(p, true, _lane)
+		_index = 1
+	elif _index >= lanes.lines[_lane].size():
 		var line: PackedVector3Array = lanes.lines[_lane]
 		if _heading_for() != Vector3.INF and global_position.distance_to(line[line.size() - 1]) > ASK_WITHIN:
 			return
@@ -816,6 +838,8 @@ func _turn_speed() -> float:
 ## before it has slowed: the junction is where it turns.
 func _turn_round() -> void:
 	_turn_due = false
+	if not rounds.is_empty():
+		return  # (it has nowhere else to go)
 	var other: int = lanes.back(_under)
 	var slowed: float = lanes.along(_under, global_position) + 2.0 + maxf(0.0, speed * speed - _turn_speed() * _turn_speed()) / (2.0 * BRAKING)
 	if _lane == other or slowed > lanes.lengths[_under] - 4.0:
@@ -908,7 +932,33 @@ func _behind_one_that_stopped() -> bool:
 	return false
 
 
+## A slow device takes two or three steps of the game for each picture, and nobody sees where
+## a car was in between. One that is not CLOSE to you then drives once a picture, as far as
+## the steps go together.
 func _physics_process(delta: float) -> void:
+	_owed += delta
+	if not _waits:
+		_go_on(_owed)
+
+
+func _process(_delta: float) -> void:
+	var step := Engine.get_physics_frames()
+	_waits = Screen.sparing and step > _shown_at + 1 and not _is_close()
+	_shown_at = step
+	if _owed > 0.0:
+		_go_on(_owed)
+
+
+## Near you, or with a place round you to keep.
+func _is_close() -> bool:
+	if _pursuit and _pursuit.place >= 0:
+		return true
+	var player := get_tree().get_first_node_in_group("player") as Node3D
+	return player != null and player.global_position.distance_squared_to(global_position) < CLOSE * CLOSE
+
+
+func _go_on(delta: float) -> void:
+	_owed = 0.0
 	if _slide != Vector3.ZERO or _spin != 0.0:
 		_slip_back(delta)
 	_drive(delta)
@@ -960,10 +1010,10 @@ func _show_driver() -> void:
 		return
 	var camera := get_viewport().get_camera_3d()
 	var far := camera.global_position.distance_to(global_position) if camera else INF
-	if far < DRIVER_SEEN and _model.seated() == 0:
+	if far < DRIVER_SEEN and _model.who_sits(0) == null:
 		_model.sit(0, driver["look"], lanes._side)
 		crew.show(true)
-	elif far > DRIVER_GONE and _model.seated() > 0:
+	elif far > DRIVER_GONE and _model.who_sits(0):
 		_model.sit(0, null, lanes._side)
 		crew.show(false)
 
@@ -997,6 +1047,11 @@ func _drive(delta: float) -> void:
 			return
 		if mind.rage > 0.0 and _square_up(delta):
 			return
+	_along(delta)
+
+
+## On to the next of the points ahead.
+func _along(delta: float) -> void:
 	if _waypoints.size() < 3:
 		_plan_next()
 		if _waypoints.is_empty():
@@ -1013,6 +1068,7 @@ func _drive(delta: float) -> void:
 		_waypoints.pop_front()
 		_turning.pop_front()
 		_lane_of.pop_front()
+		_along(delta)
 		return
 
 	var target_speed: float = mind.cruise(cruise)
@@ -1073,6 +1129,10 @@ func _drive(delta: float) -> void:
 	if def.has("two_wheels"):
 		_model.rotation.z = clampf(atan2(speed * wrapf(rotation.y - turned, -PI, PI) / delta, 9.8), -0.7, 0.7)
 	_run_into(was_at, delta)
+	# (Several steps at once may go past the point it drives to: on it goes from there.)
+	var left := delta - to_target.length() / speed if speed > 0.5 and not red and not mind.backing() else 0.0
+	if left > 0.001:
+		_along(left)
 
 
 ## Traffic brakes for whoever is ahead (see core/driver_mind.gd). If you are on foot and it reaches
@@ -1151,7 +1211,7 @@ const SWINGS_SLOW := 1.0
 func _react_to_player(delta: float) -> void:
 	_complain_cooldown = maxf(0.0, _complain_cooldown - delta)
 	var player := get_tree().get_first_node_in_group("player") as Node3D
-	if player == null:
+	if player == null or player == carries:
 		return
 	var forward := -global_transform.basis.z
 	var p: Vector3 = player.vehicle.global_position if player.vehicle else player.global_position
