@@ -94,6 +94,7 @@ func go_back(to := {}) -> void:
 	if world.player.vehicle:
 		world.player.exit_vehicle()
 	put_away()
+	world.systems["leads"].be(String(kept.get("as", missions.lead_of(def))))
 	_taken_out = ""
 	_behind = 0.0
 	time_left = -1.0
@@ -149,7 +150,7 @@ func _keep() -> void:
 		if player.vehicle != null and player.vehicle == _cars[name_]:
 			in_car = name_
 	kept = {
-		"step": objective.at, "facts": facts.duplicate(), "haul": haul, "tally": tally.duplicate(), "hand": GameState.carrying if not GameState.carrying_job else "",
+		"step": objective.at, "as": GameState.who, "facts": facts.duplicate(), "haul": haul, "tally": tally.duplicate(), "hand": GameState.carrying if not GameState.carrying_job else "",
 		"you": {"pos": _vec(you() + (Vector3.ZERO if in_car != "" or player.vehicle == null else player.vehicle.global_basis.x * 1.6)), "yaw": player.vehicle.rotation.y if player.vehicle else player.facing(), "car": in_car},
 		"cast": {}, "cars": {}, "taken": _taken.keys(), "opened": _opened.duplicate(),
 	}
@@ -211,6 +212,32 @@ func person(name_: String) -> Node3D:
 	return _cast[name_] if _cast.has(name_) and is_instance_valid(_cast[name_]) else null
 
 
+## The part of the other one you can be, if they are here and it is `id`: "" if not.
+func partner(id: String) -> String:
+	for name_: String in _cast:
+		if person(name_) and person(name_).person_id == id and world.systems["leads"].is_one(id):
+			return "" if person(name_).down() or person(name_).foe else name_
+	return ""
+
+
+func has_part(id: String) -> bool:
+	return _cast.keys().any(func(name_: String) -> bool: return person(name_) != null and person(name_).person_id == id)
+
+
+## It is over: they are still there, beside you, and go on with their day from here.
+func let_the_other_be() -> void:
+	for name_: String in _cast.keys():
+		var one := person(name_)
+		if one and world.systems["leads"].is_one(one.person_id) and not one.down():
+			_cast.erase(name_)
+			world.systems["leads"].take_body(one.person_id, one)
+
+
+## You have changed places with them: this is who has the part from now on.
+func recast(name_: String, one: Node3D) -> void:
+	_cast[name_] = one
+
+
 func car(name_: String) -> Node3D:
 	return _cars[name_] if _cars.has(name_) and is_instance_valid(_cars[name_]) else null
 
@@ -231,12 +258,19 @@ func _bring_person(name_: String, was := {}) -> void:
 		who = String(fact(who.trim_prefix("=")))
 	if not Content.people.has(who):
 		return  # (nobody was chosen for it)
-	var one: Node3D = CastMember.new()
-	one.cast_as(who, Content.people[who], part.get("look", {}))
+	var one: Node3D
+	if world.systems["leads"].is_one(who):
+		if who == GameState.who:
+			who = missions.lead_of(def)  # (you are the other one now, and they are with you)
+		world.systems["leads"].put_away_body(who)
+		one = world.systems["leads"].body_for(who)
+	else:
+		one = CastMember.new()
+		one.cast_as(who, Content.people[who], part.get("look", {}))
 	one.foe = part.get("side", "friend") == "foe"
 	if one.foe:
 		one.add_to_group("fair_game")  # (hurting them is no crime: they started it)
-	one.weapon = part.get("gun", "")
+	one.weapon = part.get("gun", one.weapon)
 	one.health = float(part.get("health", 100.0))
 	one.gives_up_at = float(part.get("gives_up_at", -1.0))
 	one.idle_pose = part.get("pose", "stand")
@@ -500,8 +534,11 @@ func _next_line() -> void:
 
 
 func name_of(who: String) -> String:
-	if who == "you":
-		return Content.t("you_name")
+	var leads: Node = world.systems["leads"]
+	if who == "you":  # (whose story it is, whichever of the two you are just now)
+		return leads.name_of(missions.lead_of(def)) if leads.is_one(missions.lead_of(def)) else Content.t("you_name")
+	if leads.is_one(String(def.get("cast", {}).get(who, {}).get("who", ""))):
+		return _name_of(who)
 	if person(who):
 		return person(who).name_text
 	if def.get("cast", {}).has(who):

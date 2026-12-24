@@ -60,7 +60,8 @@ var facts := {}
 var quick := false
 ## How often the one under way has failed.
 var failures := 0
-## [{from (a person's id), text ({en, id}), day, hour, read, mission}], the newest last.
+## [{from (a person's id), to (who you were), text ({en, id}), day, hour, read, mission}], the
+## newest last.
 var messages: Array[Dictionary] = []
 
 var _told := {}  # mission id -> true: they have rung about it
@@ -107,10 +108,17 @@ func tally() -> Array[Dictionary]:
 ## Is it open to you: what comes before it done, what it asks for so, and it not done yet
 ## (or long enough ago, for work that comes round again)?
 func open(def: Dictionary) -> bool:
+	if lead_of(def) != GameState.who:
+		return false
 	var was_done := func(id: String) -> bool: return done.has(id)
 	if done.has(def["id"]) and (not def.has("repeat_days") or world.day_night.day - int(last_done.get(def["id"], 0)) < int(def["repeat_days"])):
 		return false
 	return def.get("after", []).all(was_done) and (not def.has("after_any") or def["after_any"].any(was_done)) and holds(def.get("if", []))
+
+
+## Whose work it is, of those you can be (core/leads.gd): the first one's where it does not say.
+func lead_of(def: Dictionary) -> String:
+	return def.get("lead", world.systems["leads"].first())
 
 
 func offered() -> Array:
@@ -231,7 +239,12 @@ func _place_givers() -> void:
 		if _givers.has(who) or world.systems["company"].who == who:
 			continue  # (there, or out with you)
 		var them: Node3D = CastMember.new()
-		them.cast_as(who, Content.people[who])
+		if world.systems["leads"].is_one(who):
+			them.free()
+			world.systems["leads"].put_away_body(who)
+			them = world.systems["leads"].body_for(who)
+		else:
+			them.cast_as(who, Content.people[who])
 		them.idle_pose = Content.people[who].get("pose", "stand")
 		world.npc_root.add_child(them)
 		them.place(here[who]["at"])
@@ -259,6 +272,7 @@ func _send_givers_off() -> void:
 func start(id: String, replay := false) -> bool:
 	if run or not Content.missions.has(id):
 		return false
+	world.systems["leads"].be(lead_of(Content.missions[id]))  # (played again from the phone, or by a check)
 	_send_givers_off()
 	again = replay
 	failures = 0
@@ -358,6 +372,7 @@ func skip() -> void:
 
 
 func _end_run() -> void:
+	run.let_the_other_be()
 	run.put_away()
 	run.queue_free()
 	run = null
@@ -393,7 +408,7 @@ static func medal_for(def: Dictionary, tally: Dictionary) -> String:
 # --- Calls and messages -----------------------------------------------------------------
 
 func tell(from: String, text: Dictionary, about := "") -> void:
-	messages.append({"from": from, "text": text, "day": world.day_night.day, "hour": snappedf(world.day_night.time_of_day, 0.01), "read": false, "mission": about})
+	messages.append({"from": from, "to": GameState.who, "text": text, "day": world.day_night.day, "hour": snappedf(world.day_night.time_of_day, 0.01), "read": false, "mission": about})
 	if messages.size() > MESSAGES_KEPT:
 		messages.pop_front()
 	var who := Content.display_name(Content.people.get(from, {}))
@@ -403,8 +418,14 @@ func tell(from: String, text: Dictionary, about := "") -> void:
 	changed.emit()
 
 
+## What was written to whoever you are now.
+func yours() -> Array:
+	var first: String = world.systems["leads"].first()
+	return messages.filter(func(one: Dictionary) -> bool: return one.get("to", first) == GameState.who)
+
+
 func unread() -> int:
-	return messages.filter(func(one: Dictionary) -> bool: return not one["read"]).size()
+	return yours().filter(func(one: Dictionary) -> bool: return not one["read"]).size()
 
 
 func _ring_round(delta: float) -> void:
@@ -508,6 +529,7 @@ func restore(data: Dictionary) -> void:
 	failures = int(was.get("failures", 0))
 	if not was.is_empty() and Content.missions.has(was["id"]):
 		_new_run(Content.missions[was["id"]])
+		was["kept"]["as"] = GameState.who  # (whoever the save has you be goes on with it)
 		run.go_back(was["kept"])
 	for name_: String in facts:
 		fact_changed.emit(name_)

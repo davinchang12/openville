@@ -579,7 +579,7 @@ func entry_seconds() -> float:
 
 ## A car people lock, standing where its owner left it.
 func parked_by_owner() -> bool:
-	return def.has("security") and not key.begins_with("taken:") and global_position.distance_to(home.origin) < 2.0
+	return def.has("security") and not key.begins_with("taken:") and not key.begins_with("own:") and global_position.distance_to(home.origin) < 2.0
 
 
 ## Getting into someone's parked car is a theft. (With its window broken for it, that was

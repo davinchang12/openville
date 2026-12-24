@@ -132,6 +132,9 @@ func sit(seat: int, look: Variant, side: float) -> void:
 	person.configure(String(look.get("shirt", "navy")), String(look.get("pants", "denim" if look.has("shirt") else "navy")), String(look.get("skin", "skin_tan")), bool(look.get("hijab", false)))
 	if not look.has("shirt"):
 		person.cap = "navy"
+	if look.has("dress"):  # (someone with a name: core/leads.gd)
+		person.build = look["build"]
+		person.dress(look["dress"])
 	person.pose = "drive"
 	add_child(person)
 	person.transform = seat_at(seat, side)

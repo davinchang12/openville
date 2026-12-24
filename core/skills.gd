@@ -7,7 +7,9 @@ extends Node
 ## (`share`: 0 to 1).
 ##
 ## Playing well (a clean climb, someone put to sleep unseen, a fast drive with no scratch)
-## fills a few seconds of `focus`: one key slows the world down and you see it coming.
+## fills a few seconds of `focus`, and what one key makes of them is each person's own
+## (`ability`, core/leads.gd): "slow" slows the world down and you see it coming, "steel" has
+## you stand your ground, feel little of what lands on you, hit harder and run for nothing.
 
 signal grew(skill: StringName, tier: int)
 
@@ -33,9 +35,16 @@ const FOCUS_SECONDS := 8.0  # (of a clock, not of the slowed game)
 const FOCUS_FROM := 0.15  # not worth starting under this
 const FOCUS_BY_ITSELF := 1.0 / 420.0  # a second: a full one in seven minutes of nothing much
 const EASE := 5.0
+const ABILITIES: Array[StringName] = [&"slow", &"steel"]
+## Standing your ground: a blow of yours beside what it is otherwise, and how far the picture
+## goes warm.
+const STEEL_STRENGTH := 1.9
+const STEEL_WARMTH := 1.3
 
 var practice := {}  # skill -> how much of it was done
 var focus := 0.5
+## What the seconds are for, one of ABILITIES; and they are being spent now.
+var ability := &"slow"
 var slowed := false
 
 var _world: Node
@@ -77,7 +86,9 @@ func share(skill: StringName) -> float:
 func tally() -> Array[Dictionary]:
 	var sum := 0.0
 	for skill in ALL:
-		sum += minf(1.0, share(skill) * 100.0 / float(TIERS[-1]))
+		# (Of two people one can be, whoever knows more of it: changing over loses you nothing.)
+		var best: float = _world.systems["leads"].most_practice(String(skill), practice[skill])
+		sum += minf(1.0, (1.0 - pow(0.5, best / HALF_AFTER)) * 100.0 / float(TIERS[-1]))
 	return [{"name": "tally_skills", "sign": &"skill", "done": sum, "of": ALL.size(), "weight": 6.0, "measure": true}]
 
 
@@ -93,8 +104,10 @@ func practise(skill: StringName, amount: float) -> void:
 
 
 func _apply() -> void:
-	_player.run_cost = lerpf(1.0, RUN_COST_LEAST, share(&"stamina"))
-	_player.strength = lerpf(1.0, STRENGTH_MOST, share(&"strength"))
+	var steel := _slow if ability == &"steel" else 0.0
+	_player.run_cost = lerpf(1.0, RUN_COST_LEAST, share(&"stamina")) * (1.0 - steel)
+	_player.strength = lerpf(1.0, STRENGTH_MOST, share(&"strength")) * lerpf(1.0, STEEL_STRENGTH, steel)
+	_player.braced = steel
 	_player.spread = lerpf(1.0, SPREAD_LEAST, share(&"shooting"))
 
 
@@ -171,12 +184,26 @@ func _process(delta: float) -> void:
 		focus = minf(1.0, focus + real * FOCUS_BY_ITSELF)
 	if _slow != (1.0 if slowed else 0.0):
 		_slow = move_toward(_slow, 1.0 if slowed else 0.0, real * EASE)
-		Engine.time_scale = lerpf(1.0, SLOW, _slow)
-		AudioServer.playback_speed_scale = lerpf(1.0, 0.7, _slow)
-		_world.day_night.environment.adjustment_saturation = lerpf(1.12, 0.62, _slow)
+		if ability == &"steel":
+			_world.day_night.environment.adjustment_saturation = lerpf(1.12, STEEL_WARMTH, _slow)
+			_apply()
+		else:
+			Engine.time_scale = lerpf(1.0, SLOW, _slow)
+			AudioServer.playback_speed_scale = lerpf(1.0, 0.7, _slow)
+			_world.day_night.environment.adjustment_saturation = lerpf(1.12, 0.62, _slow)
 	_shown -= real
 	if _shown > -1.0 or _breath_left() < 1.0:
 		_hud.queue_redraw()
+
+
+## Somebody else's seconds from here on, the last one's put out at once.
+func take_up(p_ability: StringName) -> void:
+	slowed = false
+	_slow = 0.0
+	Engine.time_scale = 1.0
+	AudioServer.playback_speed_scale = 1.0
+	_world.day_night.environment.adjustment_saturation = 1.12
+	ability = p_ability
 
 
 func _exit_tree() -> void:
@@ -196,7 +223,8 @@ func _draw_hud() -> void:
 	var size := _hud.size
 	if _slow > 0.0:
 		for i in 6:
-			_hud.draw_rect(Rect2(Vector2.ZERO, size).grow(-i * size.y * 0.018 - 8.0), Color(0.02, 0.05, 0.12, 0.07 * _slow * (6 - i) / 3.0), false, size.y * 0.036)
+			var edge := Color(0.36, 0.12, 0.02) if ability == &"steel" else Color(0.02, 0.05, 0.12)
+			_hud.draw_rect(Rect2(Vector2.ZERO, size).grow(-i * size.y * 0.018 - 8.0), Color(edge, 0.07 * _slow * (6 - i) / 3.0), false, size.y * 0.036)
 	var lines := []
 	if _shown > 0.0:
 		lines.append([focus, Color(1.0, 0.82, 0.42), clampf(_shown, 0.0, 1.0)])

@@ -148,7 +148,7 @@ func _on_crime(kind: String, where: Vector3, by: Node) -> void:
 ## know, and whoever saw it phones as well. Otherwise it waits on the phone. `victim`:
 ## whoever knows of it wherever they are by now. `saw`: how you looked, if not as you do.
 func _notice(kind: String, where: Vector3, victim: Node3D = null, saw: RefCounted = null) -> void:
-	var incident := {"kind": kind, "where": where, "when": _now, "known": false, "saw": saw if saw else Description.of(world.player)}
+	var incident := {"kind": kind, "where": where, "when": _now, "known": false, "saw": saw if saw else Description.of(world.player), "who": GameState.who}
 	var callers := bystanders(where, Crimes.TABLE[kind]["reported"])
 	if victim and _can_tell(victim) and not callers.has(victim):
 		callers.push_front(victim)
@@ -167,6 +167,9 @@ func _notice(kind: String, where: Vector3, victim: Node3D = null, saw: RefCounte
 ## may phone in the same thing: it counts once.) The search moves to where it happened,
 ## unless they have seen you themselves since.
 func learn(incident: Dictionary, saw := true) -> void:
+	if incident.get("who", GameState.who) != GameState.who:
+		world.systems["leads"].told_of(incident, saw)  # (somebody else's doing: core/leads.gd)
+		return
 	var news: bool = stars == 0 or _now - incident["when"] <= unseen_time + CHECK_EVERY
 	if stars == 0:
 		description = Description.new()
@@ -189,7 +192,7 @@ func learn(incident: Dictionary, saw := true) -> void:
 ## An alarm that rings at the station: they know at once, and it was you they saw on the
 ## camera over the door.
 func alarmed(kind: String, where: Vector3) -> void:
-	learn({"kind": kind, "where": where, "when": _now, "known": false, "saw": Description.of(world.player)})
+	learn({"kind": kind, "where": where, "when": _now, "known": false, "saw": Description.of(world.player), "who": GameState.who})
 
 
 func _say_on_radio(line: String) -> void:
@@ -349,24 +352,65 @@ func clear() -> void:
 func save() -> Dictionary:
 	if stars == 0:
 		return {}
-	return {"stars": stars, "heat": snappedf(heat, 0.01), "seen_at": [snappedf(last_seen.x, 0.1), snappedf(last_seen.y, 0.1), snappedf(last_seen.z, 0.1)],
-			"looks": {"shirt": description.shirt, "hat": description.hat, "ride": description.ride, "paint": description.paint, "going": description.going}}
+	return {"stars": stars, "heat": snappedf(heat, 0.01), "seen_at": [snappedf(last_seen.x, 0.1), snappedf(last_seen.y, 0.1), snappedf(last_seen.z, 0.1)], "looks": looks_of(description)}
+
+
+## What is known of how somebody looks, as a save has it, and back.
+static func looks_of(what: Description) -> Dictionary:
+	return {"shirt": what.shirt, "hat": what.hat, "ride": what.ride, "paint": what.paint, "going": what.going}
+
+
+static func read_looks(looks: Dictionary) -> Description:
+	var out := Description.new()
+	if Content.vehicles.has(looks.get("ride", "")) or looks.get("ride", "") == Description.FOOT:
+		out.ride = looks["ride"]
+		out.paint = looks.get("paint", "")
+	out.shirt = looks.get("shirt", "")
+	out.hat = String(looks.get("hat", ""))
+	out.going = looks.get("going", "")
+	return out
 
 
 ## As it was: they start looking from where they saw you last, afresh.
 func restore(data: Dictionary) -> void:
 	clear()
-	description = Description.new()
+	_know(data)
+
+
+## Somebody else is you from now on (core/leads.gd), and this is what the police know of
+## them. Whoever is about to phone goes on phoning, about the one they saw; a car reported
+## stolen stays reported, whoever is in it. Whoever ran someone over and is gone has left them
+## there.
+func hand_over(data: Dictionary) -> void:
+	heat = 0.0
+	unseen_time = 0.0
+	still = 0.0
+	seen = false
+	_sure = 0.0
+	_in_view = false
+	_shaken = false
+	_speeding_cool = 0.0
+	var was := stars
+	stars = 0
+	_know(data)
+	if stars == 0 and was != 0:
+		stars_changed.emit(0)
+
+
+## Before they are gone: what they did is still theirs.
+func before_hand_over() -> void:
+	if not _ran_over.is_empty():
+		var left := _ran_over
+		_ran_over = {}
+		if is_instance_valid(left["who"]):
+			_notice("hit_and_run", left["where"], left["who"], left["saw"])
+
+
+func _know(data: Dictionary) -> void:
+	description = read_looks(data.get("looks", {}))
 	if data.is_empty():
 		return
 	last_seen = Content.vec3(data.get("seen_at"))
-	var looks: Dictionary = data.get("looks", {})
-	if Content.vehicles.has(looks.get("ride", "")) or looks.get("ride", "") == Description.FOOT:
-		description.ride = looks["ride"]
-		description.paint = looks.get("paint", "")
-	description.shirt = looks.get("shirt", "")
-	description.hat = String(looks.get("hat", ""))
-	description.going = looks.get("going", "")
 	heat = float(data.get("heat", 0.0))
 	stars = clampi(int(data.get("stars", 0)), 0, 5)
 	stars_changed.emit(stars)
@@ -572,7 +616,7 @@ func _take_tips(delta: float) -> void:
 
 ## Caught where you may not be, or in the act: the police know at once, and see you.
 func caught(kind: String, where: Vector3) -> void:
-	learn({"kind": kind, "where": where, "when": _now, "known": false, "saw": Description.of(world.player)})
+	learn({"kind": kind, "where": where, "when": _now, "known": false, "saw": Description.of(world.player), "who": GameState.who})
 	spotted()
 
 

@@ -38,6 +38,15 @@ var _world: Node
 var _sheet: ImageTexture
 
 
+## What whoever you are began in (core/leads.gd), and their hair.
+func _start() -> Dictionary:
+	return Content.kinds("leads").get(GameState.who, {}).get("wears", START)
+
+
+func _hair() -> Dictionary:
+	return Content.kinds("leads").get(GameState.who, {}).get("hair", HAIR)
+
+
 func setup(world: Node) -> void:
 	_world = world
 	var drawn: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/base/motifs.json"))
@@ -104,7 +113,7 @@ func take_off(part: String) -> void:
 
 ## More in your wardrobe than plain shirts?
 func has_choice() -> bool:
-	return owned.any(func(one: String) -> bool: return not one in START.values() and not one.begins_with(PLAIN_TOP + ":"))
+	return owned.any(func(one: String) -> bool: return not one in _start().values() and not one.begins_with(PLAIN_TOP + ":"))
 
 
 func _tell() -> void:
@@ -166,7 +175,7 @@ static func look(on: Dictionary, cut: Dictionary, drawn: Dictionary, bare := fal
 # --- Kept --------------------------------------------------------------------------------------
 
 func save() -> Dictionary:
-	if worn == START and owned.size() <= START.size() and hair == HAIR and ink.values().max() == 0:
+	if worn == _start() and owned.size() <= _start().size() and hair == _hair() and ink.values().max() == 0:
 		return {}
 	return {"worn": worn.duplicate(), "owned": Array(owned), "hair": hair.duplicate(), "ink": ink.duplicate()}
 
@@ -175,8 +184,8 @@ func save() -> Dictionary:
 ## the rest as you started.)
 func restore(data: Dictionary) -> void:
 	trying = {}
-	worn = START.duplicate()
-	owned.assign(START.values())
+	worn = _start().duplicate()
+	owned.assign(_start().values())
 	var kept: Variant = data.get("owned", [])
 	if kept is Array:
 		for one: Variant in kept:
@@ -190,7 +199,7 @@ func restore(data: Dictionary) -> void:
 		for part: String in PARTS:
 			if exists(String(on.get(part, ""))) and def_of(String(on[part]))["part"] == part:
 				worn[part] = String(on[part])
-	hair = HAIR.duplicate()
+	hair = _hair().duplicate()
 	var cut: Variant = data.get("hair", {})
 	if cut is Dictionary:
 		for key: String in hair:
