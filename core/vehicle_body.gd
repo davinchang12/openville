@@ -197,8 +197,9 @@ func _bend(at: Vector3, push: Vector3) -> void:
 	var deep := push.length()
 	var radius := 0.4 + deep * 2.6
 	var near := PackedInt32Array()  # the triangles a cut or a push may reach
+	var reach := (radius + 1.2) * (radius + 1.2)
 	for t in _piece_of.size():
-		if _points[_index[t * 3]].distance_squared_to(at) < (radius + 1.2) * (radius + 1.2):
+		if _points[_index[t * 3]].distance_squared_to(at) < reach:
 			near.append(t)
 	near = _finer(near, at, radius)
 	var bare := Color(0.42, 0.42, 0.43)
@@ -233,6 +234,12 @@ func _finer(near: PackedInt32Array, at: Vector3, radius: float) -> PackedInt32Ar
 		var before := near.size()
 		for n in before:
 			var t := near[n]
+			# (Most have nothing to cut: that is seen first, with as little as it takes.)
+			var a0 := _points[_index[t * 3]]
+			var a1 := _points[_index[t * 3 + 1]]
+			var a2 := _points[_index[t * 3 + 2]]
+			if maxf(a0.distance_squared_to(a1), maxf(a1.distance_squared_to(a2), a2.distance_squared_to(a0))) <= fine * fine:
+				continue
 			var i := [_index[t * 3], _index[t * 3 + 1], _index[t * 3 + 2]]
 			var cut: Array[int] = [-1, -1, -1]
 			var cuts := 0

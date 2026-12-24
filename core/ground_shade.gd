@@ -56,6 +56,7 @@ static var _square: QuadMesh
 var _world: Node
 var _moving: MultiMeshInstance3D
 var _close: Dictionary = {}  # Node3D -> how the ground rises there, along x and z (m per m)
+var _laid: Dictionary = {}  # Node3D -> [where it was and how the ground rose there, its patch]
 var _look_in := 0.0
 var _looked_from := Vector3.INF
 
@@ -191,13 +192,18 @@ func _process(delta: float) -> void:
 	lay()
 
 
-## The patches under what is near, where it is now.
+## The patches under what is near, where it is now. (Most of it stands still.)
 func lay() -> void:
 	var buffer := PackedFloat32Array()
+	if _laid.size() > MOST * 2:
+		_laid.clear()
 	for thing: Variant in _close:
 		# (Not under a boat, nor under whoever is at a wheel: their vehicle has its own.)
 		if is_instance_valid(thing) and thing.is_inside_tree() and thing.is_visible_in_tree() and not thing.get("water") and not thing.get("vehicle"):
-			buffer.append_array(_under(thing, _close[thing]))
+			var here := [thing.global_transform, _close[thing]]
+			if not _laid.has(thing) or _laid[thing][0] != here:
+				_laid[thing] = [here, _under(thing, _close[thing])]
+			buffer.append_array(_laid[thing][1])
 	var many := _moving.multimesh
 	many.visible_instance_count = buffer.size() / 16
 	buffer.resize(MOST * 16)

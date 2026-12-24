@@ -1,8 +1,9 @@
 name: Pace
 
 # How smoothly the browser build runs: tests/pace.gd's route, played in Chromium. A pull
-# request may not make it slower than tests/web_pace.py allows (LIMITS). A branch perf/... is
-# also played as on a phone and on a faster screen, and told which functions take the time.
+# request may not make it slower than tests/web_pace.py allows (LIMITS), as a laptop or as a
+# phone. A branch perf/... is also played on a faster screen, and told which functions take
+# the time.
 
 on:
   push:
@@ -64,19 +65,25 @@ jobs:
           pip install -q --only-binary :all: --require-hashes -r tests/web_requirements.txt
           playwright install --with-deps chromium > /dev/null
           lscpu | grep "Model name"
-      - name: As a laptop, hollow
-        # (Twice before it is held against anyone: the machine may have had other things to do.)
+      # (Each is played twice before it is held against anyone: the machine may have had other
+      # things to do.)
+      - name: As a laptop
         run: |
           set -o pipefail
-          python tests/web_pace.py build/pace pace --hollow --check | tee -a "$GITHUB_STEP_SUMMARY" \
-            || python tests/web_pace.py build/pace pace/again --hollow --check | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: As a laptop, hollow, and which functions take the time
+          play() { python tests/web_pace.py build/pace "$1" --hollow --check | tee -a "$GITHUB_STEP_SUMMARY"; }
+          play pace || play pace/again
+      - name: As a phone
+        if: always()
+        env:
+          SHARE: ${{ github.event_name == 'push' && '1' || '0.5' }}
+        run: |
+          set -o pipefail
+          play() { python tests/web_pace.py build/pace "$1" --hollow --slow=4 --quality=phone --size=422x195 --share=$SHARE --check | tee -a "$GITHUB_STEP_SUMMARY"; }
+          play pace || play pace/again
+      - name: As a laptop, and which functions take the time
         if: always() && github.event_name == 'push'
         run: python tests/web_pace.py build/pace pace --hollow --profile | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: As a phone, hollow
-        if: always() && github.event_name == 'push'
-        run: python tests/web_pace.py build/pace pace --hollow --slow=4 --quality=phone --size=422x195 | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: As a laptop, hollow, on a faster screen
+      - name: As a laptop, on a faster screen
         if: always() && github.event_name == 'push'
         run: python tests/web_pace.py build/pace pace --hollow --screen=90 | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
@@ -105,7 +112,7 @@ jobs:
             res://tests/pace.tscn -- --quality=browser 2>&1 | python3 tests/pace_profile.py | tee pace/functions.txt
       - name: Its own checks
         if: always()
-        run: ./godot --headless --path . res://tests/parts.tscn -- --part=ready,quality,vehicles,cars,front,ground
+        run: ./godot --headless --path . res://tests/parts.tscn -- --part=ready,quality,vehicles,cars,front,ground,shade
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -63,6 +63,7 @@ var _left: Array[Callable] = []  # what is left to do of putting a tile in the w
 var _player_tile := Vector2i(999999, 999999)
 var _tile: Tile  # the one being worked out
 var _task_id := -1
+var _ground: StaticBody3D  # of the tile that is being put in the world, until it is
 var _slice := SLICE_USEC
 var _last_frame := 0
 
@@ -177,29 +178,35 @@ func _exit_tree() -> void:
 	if _task_id != -1:
 		WorkerThreadPool.wait_for_task_completion(_task_id)
 		_task_id = -1
+	if _ground:
+		_ground.free()
 
 
 func _finish_tile() -> void:
 	# Putting it in the world takes longer than a picture has, so that goes a piece a frame
 	# too: the faces you stand on first, then the ground you see, then what grows on it.
-	var shapes: Array[Shape3D] = []
+	_ground = StaticBody3D.new()
 	for from in range(0, _tile.faces.size(), FACES_AT_ONCE):
-		_left.append(_shape.bind(_tile.faces, from, shapes))
-	_left.append(_install.bind(_tile, shapes))
+		_left.append(_stand_on.bind(_ground, _tile.faces.slice(from, from + FACES_AT_ONCE)))
+	_left.append(_install.bind(_tile))
 	for kind: String in _tile.plants:
 		_left.append(_plant.bind(_tile, kind))
 
 
-static func _shape(faces: PackedVector3Array, from: int, into: Array[Shape3D]) -> void:
-	var concave := ConcavePolygonShape3D.new()
-	concave.set_faces(faces.slice(from, from + FACES_AT_ONCE))
-	into.append(concave)
+static func _stand_on(body: StaticBody3D, faces: PackedVector3Array) -> void:
+	var shape := CollisionShape3D.new()
+	shape.shape = ConcavePolygonShape3D.new()
+	shape.shape.set_faces(faces)
+	body.add_child(shape)
 
 
-func _install(tile: Tile, shapes: Array[Shape3D]) -> void:
+func _install(tile: Tile) -> void:
 	# The player may have moved on while the tile was being computed.
 	if _is_wanted(tile.key) and not _near.has(tile.key):
-		_install_near(tile, shapes)
+		_install_near(tile)
+	else:
+		_ground.free()
+	_ground = null
 	_tile = null
 
 
@@ -239,13 +246,13 @@ func _update_wanted(pos: Vector3) -> void:
 	_queue.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return (a - t).length_squared() < (b - t).length_squared())
 
 
-func _install_near(tile: Tile, shapes: Array[Shape3D]) -> void:
+func _install_near(tile: Tile) -> void:
 	var node := Node3D.new()
 	node.name = "Near_%d_%d" % [tile.key.x, tile.key.y]
 	var mesh := _make_mesh(tile, {})
 	if mesh:
 		node.add_child(mesh)
-	node.add_child(_ground(shapes))
+	node.add_child(_ground)
 	for square in tile.shades:
 		if not square.is_empty():
 			var shade := GroundShade.batch(square)
@@ -258,15 +265,6 @@ func _install_near(tile: Tile, shapes: Array[Shape3D]) -> void:
 	for key: Vector2i in _patches.keys():
 		if _tile_of_patch(key) == tile.key:
 			_take_up_patch(key)
-
-
-static func _ground(shapes: Array[Shape3D]) -> StaticBody3D:
-	var body := StaticBody3D.new()
-	for one in shapes:
-		var shape := CollisionShape3D.new()
-		shape.shape = one
-		body.add_child(shape)
-	return body
 
 
 ## Null where there is nothing to see (all of it under the sea, or under the city's floor).
@@ -330,9 +328,8 @@ func _lay_patch(key: Vector2i) -> void:
 			var a := j * (cells + 1) + i
 			var c := a + cells + 1
 			faces.append_array([points[a], points[a + 1], points[c], points[a + 1], points[c + 1], points[c]])
-	var shapes: Array[Shape3D] = []
-	_shape(faces, 0, shapes)
-	var body := _ground(shapes)
+	var body := StaticBody3D.new()
+	_stand_on(body, faces)
 	add_child(body)
 	_patches[key] = body
 
