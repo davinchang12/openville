@@ -190,7 +190,7 @@ func _useful(room: Node3D, one: Dictionary) -> bool:
 		"sit", "play", "run", "press", "bag", "dance":
 			return not one.has("taken")
 		"mirror", "chair":
-			return rents(room.id) if one["of"] == "yours" else _serves(room)
+			return rents(room.id) and _world.systems["clothes"].has_choice() if one["of"] == "yours" else _serves(room)
 		"lift":
 			return true
 		"bed":

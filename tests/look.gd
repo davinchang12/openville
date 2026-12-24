@@ -64,6 +64,9 @@ func _settle(at: Vector3) -> void:
 	var city := _main.get_node_or_null("City")
 	if city and city.has_method("settle"):
 		city.settle(at)
+	var rooms: Node = _main.systems.get("rooms")  # (none on a base from before there were any)
+	if rooms:
+		rooms.settle(at)
 
 
 func _print_cost(shot_name: String) -> void:
@@ -112,6 +115,8 @@ func _run() -> void:
 		await _screens()
 	if part in [0, 4]:
 		await _weapons()
+		if ResourceLoader.exists("res://core/rooms.gd"):
+			await load("res://tests/look_rooms.gd").new().run(self)
 	if part in [0, 5]:
 		await _districts()
 	if part in [0, 3]:

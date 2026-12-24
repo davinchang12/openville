@@ -62,7 +62,7 @@ func _on_crime(kind: String, _where: Vector3, by: Node) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("attack") and now.is_empty() and world.player.vehicle == null:
+	if event.is_action_pressed("attack") and now.is_empty() and world.player.vehicle == null and not world.player.busy:
 		begin()
 
 
