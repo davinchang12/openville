@@ -177,13 +177,13 @@ func _roof(floors: RailShapes.Band, side: float) -> void:
 		for arm: float in [-1.0, 1.0]:
 			_put(CityShapes.tube(PackedVector3Array([foot + Vector3(0, 2.0, 0), foot + Vector3(0, 2.62, 0) + post.basis.x * arm * 0.35, foot + Vector3(0, 2.95, 0) + post.basis.x * arm * 1.15]), PackedFloat32Array([0.05]), 5), Transform3D(), POSTS)
 		_solid(Vector3(0.22, 2.8, 0.22), post * Transform3D(Basis(), Vector3(side * middle, HIGH + 1.4, 0)))
-	for z: float in [-9.0, 0.0, 9.0]:
+	for z: float in [-11.2, -5.6, 0.0, 5.6, 11.2]:
 		_lamp_strip(side, z, EDGE + 1.3, HIGH + 2.86)
 
 
 func _lamp_strip(side: float, z: float, x: float, y: float) -> void:
 	var at: Transform3D = line.frame(_at + z)
-	_batch.put(Shapes.rounded_box(Vector3(0.16, 0.07, 1.5), 0.03), at * Transform3D(Basis(), Vector3(side * x, y, 0)), LAMP, "light", MeshBatcher.MAIN, LAMP * 1.3)
+	_batch.put(Shapes.rounded_box(Vector3(0.16, 0.07, 4.6), 0.03), at * Transform3D(Basis(), Vector3(side * x, y, 0)), LAMP, "light", MeshBatcher.MAIN, LAMP * 1.3)
 	var on := at * Vector3(side * x, 0, 0)
 	_lamps.append([Vector2(on.x, on.z), Color(1.0, 0.86, 0.62), 11.0])
 

@@ -9,10 +9,13 @@ extends RefCounted
 const FINISHES := {
 	"carpaint": [0.3, 0.38], "plastic": [0.0, 0.5], "metal": [0.45, 0.42], "glass": [0.75, 0.06],
 	"rubber": [0.0, 0.9], "dark": [0.0, 0.95], "cloth": [0.0, 1.0], "wood": [0.0, 0.7], "paint": [0.0, 0.85], "lacquer": [0.0, 0.85],
+	# The inside of what has its lights on after dark, and its windows as they are from afar
+	# (core/recipe.gd, a part's "lining").
+	"cabin": [0.0, 1.0], "lit_glass": [0.75, 0.06],
 }
-const FINISHES_LOW := {"carpaint": [0.1, 0.32], "metal": [0.4, 0.35], "glass": [0.3, 0.2]}
+const FINISHES_LOW := {"carpaint": [0.1, 0.32], "metal": [0.4, 0.35], "glass": [0.3, 0.2], "lit_glass": [0.3, 0.2]}
 ## What is over the color (the shader's finishes.r).
-const COATS := {"carpaint": 1.0, "glass": 0.5, "light": 0.25}
+const COATS := {"carpaint": 1.0, "glass": 0.5, "light": 0.25, "cabin": 0.07, "lit_glass": 0.62}
 ## A lamp of any palette color has a column of its own, after the finishes.
 const LAMP := [0.0, 0.4]
 
