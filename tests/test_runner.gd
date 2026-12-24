@@ -4349,14 +4349,24 @@ func _run() -> void:
 		check(home.open >= 1.0 and home._shape.disabled, "walk up to it and it rolls up (%.2f up)" % home.open)
 		_main.camera_rig.yaw = atan2(-hx.basis.z.x, -hx.basis.z.z)
 		await frames(5)
+		# (The car the motel night left in the garage, above, is a long one or a short one:
+		# it is not in your way here.)
+		var hm_parked: Node3D = _main._find_by_key(taken_key) if taken_key != "" else null
+		var hm_solid: int = hm_parked.collision_layer if hm_parked else 0
+		if hm_parked:
+			hm_parked.collision_layer = 0
 		Input.action_press("move_forward")
-		await frames(120)
+		for i in 120:
+			await get_tree().physics_frame
+			if (hx.affine_inverse() * player.global_position).z > 1.5:
+				break
 		Input.action_release("move_forward")
 		await frames(10)
 		var hm_in: Vector3 = hx.affine_inverse() * player.global_position
-		# (As far as the car the motel night left in the garage, above.)
 		check(hm_in.z > 0.6 and hm_in.z < StreetKitScript.HOME_GARAGE_DEPTH, "and you walk in off the street, into the garage (%.1f m in)" % hm_in.z)
 		player.global_position = at_home.call(-12.0, -1.5)
+		if hm_parked:
+			hm_parked.collision_layer = hm_solid
 		await frames(120)
 		check(home.shut() and not home._shape.disabled, "walk off and it comes down behind you")
 
@@ -5235,10 +5245,10 @@ func _run() -> void:
 		await get_tree().physics_frame
 		ro_closest = minf(ro_closest, ro_traffic.global_position.distance_to(player.global_position))
 	check(ro_traffic.speed < 0.5 and ro_closest > 3.5 and GameState.health == GameState.MAX_HEALTH, "traffic that sees you 18 m ahead stops short of you (%.1f m away, %.1f m/s), and you are unhurt (%.0f)" % [ro_closest, ro_traffic.speed, GameState.health])
-	# It has lost patience (or you stepped out too close): 9 m/s, 5 m away.
+	# It has lost patience (or you stepped out too close): 9 m/s, 2.8 m from its nose.
 	ro_traffic._impatient = 3.0
 	ro_traffic.speed = 9.0
-	player.global_position = ro_traffic.global_position + ro_ahead * 5.0 + Vector3(0, 0.1, 0)
+	player.global_position = ro_traffic.global_position + ro_ahead * (ro_traffic._front + 2.8) + Vector3(0, 0.1, 0)
 	player.velocity = Vector3.ZERO
 	var ro_after := -1.0
 	var ro_at_hit := -1.0
