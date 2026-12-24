@@ -123,7 +123,7 @@ func flatten(index: int, flat := true) -> void:
 
 ## Puts someone in a seat ("look": shirt, pants, skin...; {}: an officer), or takes them
 ## out with null. `side`: +1 where they drive on the right.
-func sit(seat: int, look: Variant, side: float) -> void:
+func sit(seat: int, look: Variant, side: float, pose := "drive") -> void:
 	if _people.has(seat):
 		_people[seat].queue_free()
 		_people.erase(seat)
@@ -136,7 +136,7 @@ func sit(seat: int, look: Variant, side: float) -> void:
 	if look.has("dress"):  # (someone with a name: core/leads.gd)
 		person.build = look["build"]
 		person.dress(look["dress"])
-	person.pose = "drive"
+	person.pose = pose
 	add_child(person)
 	person.transform = seat_at(seat, side)
 	_people[seat] = person
