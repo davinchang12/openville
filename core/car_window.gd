@@ -124,6 +124,9 @@ static func _shell_of(def: Dictionary) -> Dictionary:
 
 # --- Who sits in it, for a shot through the glass -------------------------------------------
 
+## Half as wide as someone's shoulders, arms and all (m).
+const SHOULDERS := 0.22
+
 ## Whom a line through a window finds: {"seat", "part"} of the nearest of `seats`, or empty.
 ## `from` and `way` in the world, from the glass on. Someone sitting is a head and a chest.
 static func behind_glass(car: Node3D, seats: Array, from: Vector3, way: Vector3, side: float) -> Dictionary:
@@ -135,7 +138,7 @@ static func behind_glass(car: Node3D, seats: Array, from: Vector3, way: Vector3,
 	for seat: int in seats:
 		var head := head_at(car, seat, side)
 		var sits := hips(car, seat, side)
-		for ball: Array in [[head, head + Vector3(0, 0.08, 0), 0.125, &"head"], [sits + Vector3(0, 0.08, 0), head - Vector3(0, 0.27, 0.03), 0.19, &"torso"]]:
+		for ball: Array in [[head, head + Vector3(0, 0.08, 0), 0.125, &"head"], [sits + Vector3(0, 0.08, 0), sits + Vector3(0, 0.42, 0.04), SHOULDERS, &"torso"]]:
 			var far := HitVolumes._capsule(start, along, ball[0], ball[1], ball[2])
 			if far >= 0.0 and far < nearest:
 				nearest = far
@@ -143,12 +146,14 @@ static func behind_glass(car: Node3D, seats: Array, from: Vector3, way: Vector3,
 	return found
 
 
-## Where to aim for whoever is in a seat: their chest, or what of them is over the door.
+## Where to aim for whoever is in a seat: their chest, or what of them is over the door,
+## and before the pillar behind it.
 static func seen_of(car: Node3D, seat: int, side: float) -> Vector3:
 	var head := head_at(car, seat, side)
 	var chest := head - Vector3(0.0, 0.32, 0.0)
 	if not car.def.get("rider_visible", false) and not car.def.get("air", false):
 		chest.y = maxf(chest.y, minf(head.y, float(_shell_of(car.def)["sill"]) + 0.1))
+		chest.z = hips(car, seat, side).z - 0.03
 	return chest
 
 

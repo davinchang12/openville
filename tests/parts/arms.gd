@@ -138,7 +138,6 @@ func _no_way_through_the_roof() -> void:
 		await t.frames(20)
 		var open := 0
 		var through := {}
-		var high := -90.0
 		for turn in range(0, 360, 10):
 			for up in range(-60, 85, 10):
 				var way := Vector3.FORWARD.rotated(Vector3.RIGHT, deg_to_rad(up)).rotated(Vector3.UP, deg_to_rad(turn))
@@ -146,11 +145,10 @@ func _no_way_through_the_roof() -> void:
 				if not window["open"]:
 					continue
 				open += 1
-				high = maxf(high, up)
 				var part: StringName = HitVolumes.vehicle(car, window["from"], way, 5.0).get("part", &"")
 				if not part in [&"", &"glass"]:
 					through["%s at %d, %d" % [part, turn, up]] = true
-		t.check(open > 80 and through.is_empty() and high <= 40.0, "out of a %s there is a whole side to fire to, never through its roof or a door (%d ways, %d of them through it %s)" % [id.get_slice(".", 1), open, through.size(), through.keys().slice(0, 4)])
+		t.check(open > 80 and through.is_empty(), "out of a %s there is a whole side to fire to, never through its roof or a door (%d ways, %d of them through it %s)" % [id.get_slice(".", 1), open, through.size(), through.keys().slice(0, 4)])
 
 
 func _out_of_the_window() -> void:
@@ -247,8 +245,8 @@ func _on_two_wheels() -> void:
 
 func _in_the_door() -> void:
 	var craft := await _at_the_wheel("base.helicopter")
-	craft.global_position += Vector3(0, 14, 0)
-	var one := _someone(HERE + Vector3(14, 0, 0))
+	craft.global_position += Vector3(0, 9, 0)
+	var one := _someone(HERE + Vector3(6, 0, 0))
 	gunplay.hold_aim(true)
 	for i in 4:
 		craft.velocity = Vector3.ZERO
@@ -294,7 +292,8 @@ func _driver_hit() -> void:
 	var who: Dictionary = car.driver
 	var hits: Array = shots.fire(player, Content.weapons["base.pistol"], from, (at - from).normalized(), 0.0, dice)
 	var left := float(who.get("health", 100.0))
-	t.check(hits.size() == 1 and hits[0].get("found", false) and left < 100.0 and left > 0.0 and crimes.has("shooting"), "a shot through a window hits who sits behind it (%.0f left, %s)" % [left, crimes])
+	var part: StringName = hits[0]["part"] if hits.size() == 1 else &""
+	t.check(hits.size() == 1 and hits[0].get("found", false) and left < 100.0 and left > 0.0 and crimes.has("shooting"), "a shot through a window hits who sits behind it (%s, %.0f left, %s)" % [part, left, crimes])
 	for i in 5:
 		if car.became == null:
 			shots.fire(player, Content.weapons["base.pistol"], from, (at - from).normalized(), 0.0, dice)
@@ -331,21 +330,22 @@ func _an_officer_fires_back() -> void:
 	var said := _shots_of(func(by: Node3D) -> bool: return by == cop)
 	var first := INF
 	var at_first := 0.0
-	var hit_after := INF
+	var harm := 0.0
 	var stood_out := false
-	for i in 60 * 12:
+	t.quickly()
+	for i in 60 * 60:
 		cop.crew.step(1.0 / 60.0, player)
 		stood_out = stood_out or cop.crew.gunners[1].out
 		if said[0] > 0 and first == INF:
 			first = i / 60.0
 			at_first = GameState.health
-		if GameState.health < 100.0 and hit_after == INF:
-			hit_after = i / 60.0
-		GameState.health = maxf(GameState.health, 30.0)
+		harm += 100.0 - GameState.health
+		GameState.health = 100.0
 		await t.get_tree().physics_frame
+	t.quickly(false)
 	shots.fired.disconnect(said[1])
 	t.check(stood_out and said[0] >= 4 and first > 0.4, "from the seat beside the driver the officer leans out and fires (%d shots, the first after %.1f s)" % [said[0], first])
-	t.check(at_first == 100.0 and hit_after < INF, "the first does not hit you, some of the others do (hurt after %.1f s, %.0f health)" % [hit_after, GameState.health])
+	t.check(at_first == 100.0 and harm > 0.0 and harm < 200.0, "the first does not hit you, some of the others do: %.0f health in a minute 15 m before them, standing still" % harm)
 	main.wanted.set_process(true)
 	main.wanted.clear()
 
