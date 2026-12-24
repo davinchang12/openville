@@ -360,8 +360,25 @@ func _by_car() -> void:
 
 # --- Pictures --------------------------------------------------------------------------------
 
-func _picture(of: Node3D, from: Vector3, fov: float) -> void:
-	var eye: Vector3 = of.middle() + from
+## Which way from an animal someone can stand `far` off with nothing in between, and as well on
+## the other side of it; it is turned to face there.
+func _in_the_open(one: Node3D, far: float) -> Vector3:
+	for k in 32:
+		var way := Vector3.FORWARD.rotated(Vector3.UP, k * TAU / 32.0)
+		if HitVolumes.clear(_main, _eye(one, way * far), one.middle()) and HitVolumes.clear(_main, _eye(one, way * -far), one.middle()):
+			one._heading = atan2(-way.x, -way.z)
+			one.rotation.y = one._heading
+			return way
+	return Vector3.INF
+
+
+## The eye of someone standing so far from it, on the ground that is there.
+func _eye(one: Node3D, off: Vector3) -> Vector3:
+	var at: Vector3 = one.global_position + off
+	return Vector3(at.x, _wild.ground(at.x, at.z) + 1.6, at.z)
+
+
+func _picture(of: Node3D, eye: Vector3, fov: float) -> void:
 	_hunting.picture_taken(Transform3D(Basis.IDENTITY, eye).looking_at(of.middle()), fov, 16.0 / 9.0)
 
 
@@ -369,15 +386,18 @@ func _by_picture() -> void:
 	await _put_you(_field)
 	_hunting.restore({})
 	var deer: Node3D = _herd("base.deer", _field + _downwind() * -40.0)[0]
-	var face: Vector3 = -deer.global_basis.z
-	_picture(deer, Vector3(0, 60, 0) + face * 200.0, 62.0)
+	var face := _in_the_open(deer, 24.0)
+	_t.check(face != Vector3.INF, "there is a place to stand before a deer in a field, and one behind it")
+	if face == Vector3.INF:
+		return
+	_picture(deer, deer.middle() + Vector3(0, 60, 0) + face * 200.0, 62.0)
 	_t.check(_hunting.book.is_empty(), "a dot in the distance is no picture of a deer")
-	_picture(deer, face * 24.0 + Vector3.UP * 1.5, 62.0)
+	_picture(deer, _eye(deer, face * 24.0), 62.0)
 	var small: int = _hunting.book.get("base.deer", {}).get("photo", 0)
-	_picture(deer, face * 24.0 + Vector3.UP * 1.5, 18.0)
+	_picture(deer, _eye(deer, face * 24.0), 18.0)
 	var large: int = _hunting.book.get("base.deer", {}).get("photo", 0)
 	_t.check(small > 0 and large > small + 20 and _hunting.stars(large) >= 4, "through the long lens it is a better one (%d, then %d of 100)" % [small, large])
-	_picture(deer, -face * 24.0 + Vector3.UP * 1.5, 18.0)
+	_picture(deer, _eye(deer, face * -24.0), 18.0)
 	_t.check(_hunting.book["base.deer"]["photo"] == large and _noted[-1].contains("out of 5"), "one from behind does not beat it, and you are told so (%s)" % _noted[-1])
 	var worth: int = _hunting.pictures_worth()
 	GameState.money = 0
