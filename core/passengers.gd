@@ -41,7 +41,25 @@ func setup(p_world: Node, p_hours: Array) -> void:
 ## spots: where they stand, the best first, facing (-Z) where it will come from. way: from
 ## there to where they come from and go off to. share: how busy it is next to the others.
 func add_stop(key: Variant, at: Vector3, spots: Array[Transform3D], way: Array[Vector3], share: float) -> void:
-	_stops[key] = {"at": at, "spots": spots, "way": way, "share": share, "who": {}, "here": false, "called": -INF}
+	_stops[key] = {"at": at, "spots": spots, "way": way, "share": share, "who": {}, "here": false, "skipped": false, "called": -INF}
+
+
+## The clock was moved on: whoever was on their way to a stop has long been there.
+func time_went_by() -> void:
+	for stop: Dictionary in _stops.values():
+		stop["here"] = false
+		stop["skipped"] = true
+		stop["called"] = -INF
+		for spot: int in stop["who"]:
+			var one: Variant = stop["who"][spot]
+			if is_instance_valid(one) and one.state == "busy" and not one.job.get("way", []).is_empty():
+				one.position = stop["spots"][spot].origin
+				one.job["way"] = []
+
+
+## Are there people out at a stop, as many as there are?
+func is_here(key: Variant) -> bool:
+	return _stops.has(key) and _stops[key]["here"]
 
 
 func waiting(key: Variant) -> int:
@@ -58,7 +76,7 @@ func _process(delta: float) -> void:
 	for stop: Dictionary in _stops.values():
 		var far: float = stop["at"].distance_to(you)
 		if far > GONE_FROM:
-			if stop["here"]:
+			if not stop["who"].is_empty():
 				_clear(stop)
 		elif far < OUT_FROM:
 			_keep(stop, far, you)
@@ -86,8 +104,9 @@ func _keep(stop: Dictionary, far: float, you: Vector3) -> void:
 			who.erase(spot)
 	var room := 1.0 if Materials.high_quality else Population.SMALL_DEVICE
 	var wanted := mini(roundi(Population.at_hour(hours, world.day_night.time_of_day) * float(stop["share"]) * room), stop["spots"].size())
-	var at_once: bool = not stop["here"] and far > UNSEEN
+	var at_once: bool = not stop["here"] and (far > UNSEEN or stop["skipped"])
 	stop["here"] = true
+	stop["skipped"] = false
 	while who.size() < wanted and _now - float(stop["called"]) > QUIET_AFTER:
 		var free := range(stop["spots"].size()).filter(func(spot: int) -> bool: return not who.has(spot))
 		var spot: int = free[_dice.randi() % mini(free.size(), 4)]

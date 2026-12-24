@@ -42,6 +42,8 @@ const GIVES_UP := 3.5
 const DOORS_AFTER := 0.4
 const DOORS_BEFORE := 1.2
 const STANDS_LEAST := 7.0
+## Come by a jump of the clock, it waits this long at most for the people to be out (s).
+const SERVES_BY := 3.0
 const CATCHES_UP := 0.1
 const JUMP := 1.0
 const CRUISES := 10.0
@@ -195,6 +197,8 @@ func _process(delta: float) -> void:
 	var looking := _look <= 0.0 or jumped
 	if looking:
 		_look = LOOK
+	if jumped:
+		crowd.time_went_by()
 	var here: Vector3 = world.player.vehicle.global_position if world.player.vehicle else world.player.global_position
 	for unit in _units.size():
 		if bodies.has(unit):
@@ -376,7 +380,7 @@ func _stand(unit: int, bus: Node3D, line: BusLine, delta: float) -> void:
 		bus.car.mind.holds = false
 		return
 	bus.doors(bus.stood > DOORS_AFTER and not shuts, delta)
-	if bus.is_open() and not bus.served:
+	if bus.is_open() and not bus.served and (bus.stood > SERVES_BY or crowd.is_here(_first_stop(line) + k)):
 		bus.served = true
 		_call(unit, bus, _first_stop(line) + k)
 

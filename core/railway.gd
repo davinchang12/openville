@@ -45,6 +45,8 @@ const JUMP := 1.0
 ## The doors open this long after it stops and are shut this long before it goes (s).
 const DOORS_AFTER := 0.6
 const DOORS_BEFORE := 1.6
+## Come by a jump of the clock, it waits this long at most for the people to be out (s).
+const SERVES_BY := 3.0
 
 ## What core/transit.gd goes by: a ticket is bought at a window, and somebody may ask for it.
 const PAY_THE_DRIVER := false
@@ -193,6 +195,8 @@ func _process(delta: float) -> void:
 	var looking := _look <= 0.0 or jumped
 	if looking:
 		_look = LOOK
+	if jumped:
+		crowd.time_went_by()
 	var here := _eye()
 	for unit in table.count:
 		if bodies.has(unit):
@@ -347,7 +351,8 @@ func _call(unit: int, body: Node3D, at: Dictionary, delta: float, drove: bool) -
 	var stood: float = _stands(stop) - left
 	var is_open: bool = left > DOORS_BEFORE and stood > DOORS_AFTER
 	body.doors(side_of(stop) if is_open else 0.0, delta, not drove)
-	if not body.is_open() or _served[unit] == stop:
+	var platform := [station_of(stop), side_of(stop)]
+	if not body.is_open() or _served[unit] == stop or (stood < SERVES_BY and not crowd.is_here(platform)):
 		return
 	_served[unit] = stop
 	var doors: Array[Dictionary] = []
@@ -357,7 +362,7 @@ func _call(unit: int, body: Node3D, at: Dictionary, delta: float, drove: bool) -
 	var off := mini(_dice.randi_range(1, 5), body.aboard())
 	_load[unit] = maxi(0, _load[unit] - off)
 	_seat_them(unit, body)
-	crowd.call_at([station_of(stop), side_of(stop)], doors, 24 - _load[unit], off if left > 6.0 else 0, func() -> void:
+	crowd.call_at(platform, doors, 24 - _load[unit], off if left > 6.0 else 0, func() -> void:
 		_load[unit] += 1
 		if bodies.has(unit):
 			_seat_them(unit, bodies[unit]))
