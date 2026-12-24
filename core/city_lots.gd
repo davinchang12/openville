@@ -532,12 +532,23 @@ func _plaza(b: Dictionary, _place: Dictionary, _landmark: Dictionary) -> void:
 		b["props"].append({"kind": "bench", "pos": at * Vector3(cos(turn + 0.2) * 27.0, 0, sin(turn + 0.2) * 26.0), "yaw": 90.0 - rad_to_deg(turn + 0.2)})
 
 
-## A square with strings of lights over it, and a stage.
+## A square with strings of lights over it, and a market of two rows of stalls where there
+## is room for one: without it the largest is an empty floor.
 func _square(b: Dictionary, _place: Dictionary, _landmark: Dictionary) -> void:
 	b["grounds"].append([b["inner"], PLAZA.lerp(Color("b98a6a"), 0.35), "paint"])
 	_open_ground(b["inner"])
 	b["pieces"].append({"what": "lanterns", "quad": b["inner"]})
-	b["pieces"].append({"what": "bed", "at": _middle_of(b)})
+	var at := _middle_of(b)
+	b["pieces"].append({"what": "bed", "at": at})
+	var q: PackedVector2Array = b["inner"]
+	if minf(q[1].distance_to(q[2]), q[3].distance_to(q[0])) > 34.0:
+		var in_a_row := mini(8, floori((minf(q[0].distance_to(q[1]), q[2].distance_to(q[3])) - 14.0) / 5.5))
+		for n in in_a_row:
+			for side: float in [-1.0, 1.0]:
+				# (They sell towards the middle, and the middle of each row is the way in.)
+				var along := (n - (in_a_row - 1) * 0.5) * 5.5
+				if absf(along) > 2.0:
+					b["pieces"].append({"what": "stall", "at": at * Transform3D(Basis(Vector3.UP, 0.0 if side > 0.0 else PI), Vector3(along, 0, side * 9.5)), "own": n + (4 if side > 0.0 else 0)})
 	for k in 4:
 		for t: float in [0.3, 0.7]:
 			var p := _in(b["inner"], [t, 0.92, t, 0.08][k], [0.1, t, 0.9, t][k])
