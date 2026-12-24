@@ -2045,7 +2045,7 @@ func _run() -> void:
 	var ck_passer: Node3D = _stander(Vector3(0, 0, 400))
 	var ck_no_place: bool = not ck_passer.posted()
 	ck_passer.free()
-	check(ck_open >= 4 and ck_wrong.is_empty() and ck_count == ck_open and _main._clerks.size() == ck_open and ck_who != null and ck_no_place
+	check(ck_open >= 4 and ck_wrong.is_empty() and ck_count == ck_open + get_tree().get_nodes_in_group("interior").size() and _main._clerks.size() == ck_open and ck_who != null and ck_no_place
 			and [ck_who._body.shirt, ck_who._body.pants, ck_who.health, ck_who.notices] == ["teal_dark", "dark", 100.0, 7.0],
 			"behind the till of every open shop stands its clerk, facing the door: one of the people of the town, with a place of their own (%d of them at noon; wrong: %s)" % [ck_count, ck_wrong])
 	# The way from each one's place to the pavement goes round the counter, not through

@@ -38,8 +38,6 @@ var time_left := -1.0
 ## What a medal counts.
 var tally := {"seconds": 0.0, "hurt": 0.0, "bumps": 0.0, "wanted": false}
 var haul := 0
-## Lines are not waited for, and scenes are over at once. (Tests, and whoever has seen it.)
-var quick := false
 ## Who or what it went wrong with, for the words on the card.
 var with_whom := ""
 ## What to do now, in the player's language.
@@ -492,7 +490,7 @@ func _next_line() -> void:
 	var line: Dictionary = _lines.pop_front()
 	var who: String = line.keys()[0]
 	var text := Content.words(line[who])
-	_line_left = 0.02 if quick else LINE.x + text.length() * LINE.y
+	_line_left = 0.02 if missions.quick else LINE.x + text.length() * LINE.y
 	var speaker := name_of(who)
 	GameState.say(speaker, text)
 	said.emit(speaker, text)
@@ -517,7 +515,7 @@ func hold_phone(up: bool) -> void:
 
 func play(scene_name: String) -> void:
 	stop_playing()
-	if quick:
+	if missions.quick:
 		return
 	_scene = ScenePlayer.new()
 	_scene.setup(self, def["scenes"][scene_name])
@@ -563,7 +561,7 @@ func let_time_pass(hour: float) -> void:
 		clock.day += 1
 	clock.set_time(hour)
 	world.update_shops()
-	if not quick:
+	if not missions.quick:
 		missions.card.blink()
 
 

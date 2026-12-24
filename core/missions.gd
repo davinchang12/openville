@@ -53,6 +53,8 @@ var done := {}
 ## mission id -> the day it was last done, for those that come round again.
 var last_done := {}
 var facts := {}
+## Lines are not waited for, and scenes are over at once (for the checks in tests/parts/).
+var quick := false
 ## How often the one under way has failed.
 var failures := 0
 ## [{from (a person's id), text ({en, id}), day, hour, read, mission}], the newest last.
@@ -305,10 +307,7 @@ func _failed(why: String) -> void:
 	if failures >= SKIP_AFTER and not again:
 		options.append({"text": _both("mission_skip"), "detail": _both("mission_skip_more")})
 	card.ask(Content.t("fail_" + why, [run.with_whom]), options, func(k: int) -> void:
-		match k:
-			0: run.go_back()
-			1: leave()
-			2: skip())
+		([run.go_back, leave, skip][k] as Callable).call())
 
 
 ## A word of the game's own as a definition says one.

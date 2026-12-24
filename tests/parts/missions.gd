@@ -1,0 +1,355 @@
+extends RefCounted
+## Missions from their files (docs/missions.md): a scripted player plays every one of them
+## to its end, doing what each step asks for; on the way everything a step says can go wrong
+## is made to go wrong, and at every checkpoint the game is saved and loaded. The player is
+## put where they have to be rather than walked there: what is asked here is whether the
+## steps can be done in the world as it is, not how long the way is.
+
+const Places := preload("res://core/places.gd")
+
+## What a mission asks to be so before it can be played, and what is chosen in it: played
+## once for each.
+const WAYS := {
+	"bayport.overalls": [[{"approach": "quiet"}, []]],
+	"bayport.something_heavy": [[{"approach": "loud"}, []]],
+	"bayport.box_212": [
+		[{"approach": "quiet", "box": "bayport.kit", "wheels": "bayport.bex"}, []],
+		[{"approach": "loud", "box": "bayport.owen", "wheels": "bayport.teo"}, []]],
+	"bayport.high_water": [[{}, [0]], [{}, [1]]],
+	"bayport.high_score": [[{"own_arcade": true}, []]],
+	"bayport.spin_cycle": [[{"own_laundromat": true}, []]],
+}
+
+var _t: Node
+var _main: Node
+var _missions: Node
+var _why := ""
+
+
+func run(t: Node) -> void:
+	_t = t
+	_main = await t.world()
+	_missions = _main.systems["missions"]
+	_missions.quick = true
+	_main.weather.forced = "clear"
+	# (Nobody of the street in the way of what is asked.)
+	for one: Node in _main.npc_root.get_children() + _main.get_tree().get_nodes_in_group("traffic"):
+		one.process_mode = Node.PROCESS_MODE_DISABLED
+	_t.check(_missions.all().size() >= 20, "there is a story to play (%d missions)" % _missions.all().size())
+	await _order_of_things()
+	await _failing_and_letting_go()
+	for def: Dictionary in _missions.all():
+		for way: Array in WAYS.get(def["id"], [[{}, []]]):
+			await _play(def, way[0], way[1])
+	await _medals_and_again()
+
+
+# --- The story --------------------------------------------------------------------------
+
+## What is open at first, that doing it opens more, and that whoever has it stands there.
+func _order_of_things() -> void:
+	var first: Array = _missions.offered().map(func(def: Dictionary) -> String: return def["id"])
+	_t.check(first == ["bayport.first_of_the_month"], "at first one person has work for you (%s)" % [first])
+	var waiting: Array = _missions.waiting()
+	if waiting.is_empty():
+		_t.check(false, "and waits somewhere")
+		return
+	await _stand(waiting[0]["at"].origin + Vector3(0, 0, 1.2))
+	await _t.frames(40)
+	var giver: Node3D = _missions._givers.get(waiting[0]["who"])
+	_t.check(giver != null and giver.can_interact(_main.player), "who waits there and can be spoken to")
+	var signs: Array = _missions.signs()
+	_t.check(signs.size() == 1 and String(signs[0]["sign"]).begins_with("giver_"), "with their letter on the map (%s)" % [signs])
+	if giver:
+		giver.interact(_main.player)
+	_t.check(_missions.run != null and _missions.run.def["id"] == first[0], "speaking to them begins it")
+	_missions.leave()
+	await _t.frames(3)
+	_t.check(_missions.run == null and _missions.offered().size() == 1, "left, it is there to be begun again")
+
+
+## Three times failed, a mission can be let go, and what comes after it is open.
+func _failing_and_letting_go() -> void:
+	_missions.start("bayport.first_of_the_month")
+	var asked := []
+	for k in 3:
+		await _t.frames(6)
+		GameState.taken_out.emit("wasted")
+		await _t.frames(4)
+		asked.append(_missions.card._buttons.size())
+		if k < 2:
+			_missions.card.pick(0)
+	_t.check(asked == [2, 2, 3], "the third time it fails it can be let go (%s answers)" % [asked])
+	var before := GameState.money
+	_missions.card.pick(2)
+	await _t.frames(3)
+	_t.check(_missions.run == null and _missions.done.get("bayport.first_of_the_month") == "" and GameState.money == before, "let go it is done, for no money and no medal")
+	_t.check(_missions.offered().size() > 1, "and the story goes on (%d open)" % _missions.offered().size())
+	_missions.restore({})
+	GameState.heal(100.0)
+
+
+# --- One mission, from its first step to its last ----------------------------------------
+
+func _play(def: Dictionary, facts: Dictionary, choices: Array) -> void:
+	var id: String = def["id"]
+	_missions.restore({"facts": facts})
+	_main.wanted.clear()
+	GameState.heal(100.0)
+	var picks := choices.duplicate()
+	_missions.start(id)
+	_missions.run.ended.connect(func(why: String) -> void: _why = why)
+	var failed := {}
+	var loaded := {}
+	var stuck := ""
+	for guard in 160:
+		await _t.frames(2)
+		if _missions.run == null:
+			break
+		var run: Node = _missions.run
+		var at: int = run.objective.at
+		if at < 0:
+			continue
+		var step: RefCounted = run.objective.current()
+		if step.def.get("checkpoint", false) and not loaded.has(at):
+			loaded[at] = true
+			stuck = await _save_and_load(at)
+			if stuck != "":
+				break
+			continue
+		var way := _way_to_fail(step.def, failed, at)
+		if way != "":
+			failed["%d %s" % [at, way]] = true
+			stuck = await _fail(run, step, way)
+			if stuck != "":
+				break
+			continue
+		await _satisfy(run, step, picks)
+		for wait in 90:
+			if _missions.run == null or run.objective.at != at:
+				break
+			await _t.frames(1)
+		if _missions.run != null and run.objective.at == at:
+			stuck = "stuck at step %d (%s), %.1f m from it" % [at, step.def["do"], Places.flat(run.you(), step.goal()) if step.goal() != Vector3.INF else -1.0]
+			break
+	var ways := " as " + ", ".join(facts.values().map(func(one: Variant) -> String: return str(one))) if not facts.is_empty() else ""
+	_t.check(stuck == "" and _missions.run == null and _missions.done.has(id), "%s%s can be done, %d ways to fail and %d checkpoints on the way %s" % [id, ways, failed.size(), loaded.size(), stuck])
+	if _missions.run:
+		_missions.leave()
+	if _main.player.vehicle:
+		_main.player.exit_vehicle()
+	await _t.frames(2)
+
+
+## Saved and loaded, as a file would have it: the same step, the same people and cars.
+func _save_and_load(at: int) -> String:
+	var run: Node = _missions.run
+	var before := [run._cast.size(), run._cars.size(), run._taken.size(), run._opened.size(), run.facts.size()]
+	var where: Vector3 = run.you()
+	var kept: Dictionary = JSON.parse_string(JSON.stringify(_missions.save()))
+	_missions.restore(kept)
+	run = _missions.run
+	if run == null:
+		return "nothing under way after loading at step %d" % at
+	run.ended.connect(func(why: String) -> void: _why = why)
+	var after := [run._cast.size(), run._cars.size(), run._taken.size(), run._opened.size(), run.facts.size()]
+	if run.objective.at != at or after != before or Places.flat(run.you(), where) > 6.0:
+		return "loaded at step %d: on %d, %s for %s, %.1f m away" % [at, run.objective.at, after, before, Places.flat(run.you(), where)]
+	return ""
+
+
+## Something this step says ends the mission, that has not been tried here yet.
+func _way_to_fail(def: Dictionary, tried: Dictionary, at: int) -> String:
+	var ways: Array[String] = []
+	var run: Node = _missions.run
+	var fails: Dictionary = def.get("fails", {})
+	var theirs: Array = fails.get("down", []) + def.get("with", [])
+	if def["do"] in ["protect", "bring"] and def.has("who"):
+		theirs.append(def["who"])
+	if theirs.any(func(who: String) -> bool: return run.person(who) != null):
+		ways.append("down")
+	if not fails.get("wrecked", []).is_empty() or def["do"] in ["get_in"]:
+		ways.append("wrecked")
+	if fails.get("police", false):
+		ways.append("police")
+	if def.has("seconds") and def["do"] == "reach_before" or def.has("pace") and def["do"] == "reach_before" and not def.has("rival"):
+		ways.append("late")
+	for way in ways:
+		if not tried.has("%d %s" % [at, way]):
+			return way
+	return ""
+
+
+## Makes that happen, sees that it is over for that reason, and tries again.
+func _fail(run: Node, step: RefCounted, way: String) -> String:
+	var def: Dictionary = step.def
+	_why = ""
+	match way:
+		"down":
+			for who: String in def.get("fails", {}).get("down", []) + def.get("with", []) + ([def["who"]] if def.get("who") is String else []):
+				if run.person(who):
+					run.person(who).foe = false
+					run.person(who).take_hit(1000.0, _main.player)
+					break
+		"wrecked":
+			for car: String in def.get("fails", {}).get("wrecked", []) + ([def["car"]] if def.has("car") else []):
+				run.car(car).set_condition(0.0)
+				break
+		"police":
+			_main.wanted.alarmed("stolen_car", run.you())
+		"late":
+			run.time_left = 0.01
+	await _t.frames(5)
+	if _why != way or not _missions.card.asking():
+		return "step %d did not fail with '%s' but with '%s'" % [run.objective.at, way, _why]
+	_missions.failures = 0  # (as often as you like, here)
+	_missions.card.pick(0)
+	await _t.frames(2)
+	if not _missions.run.objective.running() or _missions.run.objective.at != int(_missions.run.kept["step"]):
+		return "after failing with '%s' it is not back at its checkpoint" % way
+	return ""
+
+
+# --- What each step asks for --------------------------------------------------------------
+
+func _satisfy(run: Node, step: RefCounted, picks: Array) -> void:
+	var def: Dictionary = step.def
+	GameState.heal(100.0)
+	match String(def["do"]):
+		"go", "reach_before":
+			await _be_at(run, step.goal(), def)
+		"get_in":
+			await _get_in(run.car(def["car"]))
+		"get_vehicle":
+			var here: Vector3 = _main.player.global_position
+			var one: Node3D = _main.spawn_vehicle(def["kinds"][0], here + Vector3(3, 0.3, 0), 0.0, "taken:test")
+			await _get_in(one)
+		"take":
+			await _stand(step.goal() + Vector3(0, 0, 0.8))
+			if run.thing(def["thing"]).can_interact(_main.player):
+				run.thing(def["thing"]).interact(_main.player)
+		"bring":
+			if def.has("item") and GameState.carrying != def["item"]:
+				GameState.carry(def["item"])
+			if def.has("car") and run.your_car() != run.car(def["car"]):
+				await _get_in(run.car(def["car"]))
+			await _be_at(run, step.spot("to"), def, [def["who"]] if def.has("who") else [])
+		"follow":
+			await _follow(run, step)
+		"lose_police":
+			_main.wanted.clear()
+		"protect", "knock_out":
+			if def["do"] == "knock_out":
+				await _stand(step.goal() + Vector3(1.5, 0, 0))
+			for who: String in def.get("foes", []) if def["do"] == "protect" else def["who"]:
+				if run.person(who):
+					run.person(who).take_hit(1000.0, _main.player)
+		"wait", "loot":
+			if def.has("at"):
+				await _be_at(run, step.goal(), def)
+			while _missions.run == run and run.objective.current() == step:
+				step._left = minf(step._left, 0.01)
+				await _t.frames(1)
+		"talk":
+			if step.goal() != Vector3.INF:
+				var them: Node3D = run.person(def["who"])
+				await _stand(them.global_position + Vector3(0, 0, 1.2))
+				if not them.can_interact(_main.player):
+					them.stand()
+				them.interact(_main.player)
+		"photograph":
+			_take_picture_of(step.subject(), float(def.get("near", 45.0)))
+		"choose":
+			_missions.card.pick(picks.pop_front() if not picks.is_empty() else 0)
+
+
+## A picture from somewhere that sees it.
+func _take_picture_of(at: Vector3, near: float) -> void:
+	for k in 32:
+		var from := at + Vector3(0, 1.5 + k / 8, minf(8.0, near * 0.5)).rotated(Vector3.UP, k * TAU / 8.0)
+		var taken := {"from": Transform3D(Basis.IDENTITY, from).looking_at(at), "fov": 50.0, "aspect": 1.78}
+		if _missions.in_picture(_main, taken, at, near):
+			_missions.picture_taken(taken["from"], 50.0, 1.78)
+			return
+
+
+## They set off when you are near, and are seen to; the rest of their way is not waited for.
+func _follow(run: Node, step: RefCounted) -> void:
+	var them: Node3D = step._whom()
+	var from := them.global_position
+	var aside := Vector3(0, 0, step.reach().x + 6.0)
+	if _main.player.vehicle:
+		_put_car(_main.player.vehicle, from + aside)
+	else:
+		await _stand(from + aside)
+	for k in 240:
+		await _t.frames(1)
+		if Places.flat(them.global_position, from) > 1.0:
+			break
+	_t.check(Places.flat(them.global_position, from) > 1.0, "  whoever is followed sets off (%.1f m)" % Places.flat(them.global_position, from))
+	if them.has_method("drive_to"):
+		them.drive_to(them.global_position)
+	else:
+		them.walk_to(them.global_position)
+
+
+func _get_in(car: Node3D) -> void:
+	if _main.player.vehicle == car:
+		return
+	if _main.player.vehicle:
+		_main.player.exit_vehicle()
+	await _stand(car.global_position + Vector3(2.5, 0.2, 0))
+	_main.player.enter_vehicle(car)
+
+
+## There, on foot or at the wheel as the step has it, with whoever is to be with you.
+func _be_at(run: Node, to: Vector3, def: Dictionary, others := []) -> void:
+	if def.get("by", "") == "wheels" and _main.player.vehicle == null:
+		await _get_in(_main.spawn_vehicle("base.hatchback", _main.player.global_position + Vector3(3, 0.3, 0), 0.0, "taken:test"))
+	if def.get("by", "") == "foot" and _main.player.vehicle:
+		_main.player.exit_vehicle()
+	if _main.player.vehicle:
+		_put_car(_main.player.vehicle, to)
+	else:
+		await _stand(to)
+	for who: String in others + def.get("with", []):
+		if run.person(who):
+			run.person(who).global_position = to + Vector3(1, 0, 0)
+
+
+func _put_car(car: Node3D, to: Vector3) -> void:
+	_main.terrain.build_near_now(to)
+	car.global_position = to + Vector3.UP * 0.4
+	car.velocity = Vector3.ZERO
+	car.speed = 0.0
+
+
+func _stand(at: Vector3) -> void:
+	if _main.player.vehicle:
+		_main.player.exit_vehicle()
+	_main.terrain.build_near_now(at)
+	_main.player.global_position = at + Vector3.UP * 0.15
+	_main.player.velocity = Vector3.ZERO
+	await _t.frames(2)
+
+
+# --- How well -----------------------------------------------------------------------------
+
+func _medals_and_again() -> void:
+	var def := {"extras": [{"kind": "under", "seconds": 60}, {"kind": "unhurt"}, {"kind": "unseen"}]}
+	var good := {"seconds": 40.0, "hurt": 0.0, "bumps": 0.0, "wanted": false}
+	_t.check(_missions.medal_for(def, good) == "gold", "all of the extra goals are gold")
+	_t.check(_missions.medal_for(def, good.merged({"wanted": true}, true)) == "silver", "most of them silver")
+	_t.check(_missions.medal_for(def, {"seconds": 90.0, "hurt": 10.0, "bumps": 0.0, "wanted": false}) == "bronze", "and none of them bronze")
+	_missions.restore({"done": {"bayport.night_shift": "bronze"}})
+	var before := GameState.money
+	var facts: int = _missions.facts.size()
+	_t.check(_missions.start("bayport.night_shift", true), "one that is done can be played again")
+	_missions.run.tally["seconds"] = 1.0
+	_missions.run.objective.stop()
+	_missions.run.objective.ended.emit("")
+	await _t.frames(3)
+	var pay := int(Content.missions["bayport.night_shift"]["pay"])
+	_t.check(GameState.money - before == roundi(pay * 0.1) and _missions.facts.size() == facts, "for a tenth of the money, and the story stays as it was")
+	_t.check(_missions.done["bayport.night_shift"] != "bronze", "with a better medal if you did better (%s)" % _missions.done["bayport.night_shift"])
+	_missions.restore({})
