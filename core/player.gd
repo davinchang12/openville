@@ -239,8 +239,8 @@ func _physics_process(delta: float) -> void:
 	if not facing_view and moving:
 		_model.rotation.y = lerp_angle(before, ahead, 12.0 * delta)
 	var ground_speed := Vector2(velocity.x, velocity.z).length()
-	_off_ground = 0.0 if is_on_floor() else _off_ground + delta
-	if is_on_floor():
+	_off_ground = 0.0 if is_on_floor() or swimming else _off_ground + delta
+	if is_on_floor() or swimming:
 		_sprang = false
 	if swimming:
 		_model.swim(ground_speed, delta, FLOAT_DEPTH)
@@ -788,6 +788,8 @@ func get_up() -> void:
 	getting_in = {}  # (put somewhere else: not at that door any more)
 	_let_go()
 	crouching = false
+	_off_ground = 0.0
+	_sprang = false
 	if thrown:
 		_end_tumble()
 

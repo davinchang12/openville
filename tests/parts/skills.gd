@@ -1,0 +1,35 @@
+extends RefCounted
+## core/skills.gd: getting better by doing, and the slow seconds.
+
+
+func run(t: Node) -> void:
+	var main: Node = await t.world()
+	var skills: Node = main.systems["skills"]
+	var player: CharacterBody3D = main.player
+	skills.restore({})
+	t.check(skills.share(&"stamina") == 0.0 and player.run_cost == 1.0, "nobody starts out good at anything")
+	skills.practise(&"stamina", 100.0)
+	var half: float = skills.share(&"stamina")
+	skills.practise(&"stamina", 100.0)
+	t.check(absf(half - 0.5) < 0.001 and skills.share(&"stamina") - half < half, "practice helps, the first of it most (%.2f, %.2f)" % [half, skills.share(&"stamina")])
+	t.check(player.run_cost < 0.7, "a run takes less out of them (%.2f of it)" % player.run_cost)
+	var before: float = main.systems["diving"].full_breath()
+	skills.practise(&"breath", 300.0)
+	t.check(before == 15.0 and main.systems["diving"].full_breath() > 35.0, "a breath of 15 s becomes one of %.0f" % main.systems["diving"].full_breath())
+	var kept: Dictionary = JSON.parse_string(JSON.stringify(skills.save()))
+	skills.restore({})
+	var gone: float = skills.share(&"breath")
+	skills.restore(kept)
+	t.check(gone == 0.0 and skills.share(&"breath") > 0.8 and player.run_cost < 0.7, "it is in the save, and an old one without it still loads")
+
+	skills.focus = 0.0
+	t.check(not skills.can_focus(), "with nothing earned the world does not slow down")
+	player.done_well.emit(0.5)
+	t.check(is_equal_approx(skills.focus, 0.5), "doing something well earns it")
+	skills.slow(true)
+	await t.frames(40)
+	var slow := Engine.time_scale
+	skills.focus = 0.001
+	await t.frames(60)
+	t.check(is_equal_approx(slow, skills.SLOW) and Engine.time_scale == 1.0 and not skills.slowed, "it lasts as long as there is any, and then the clock runs as before (%.2f)" % slow)
+	t.check(AudioServer.playback_speed_scale == 1.0, "and so do the sounds")

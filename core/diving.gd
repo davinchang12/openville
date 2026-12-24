@@ -65,7 +65,7 @@ func let_go() -> void:
 
 
 func move_player(who: CharacterBody3D, delta: float) -> bool:
-	var deep := who.water_depth()
+	var deep: float = who.water_depth()
 	if who.diving and who.global_position.distance_to(_left) > 1.0:
 		let_go()  # (put somewhere else)
 	if not who.diving:
@@ -122,7 +122,7 @@ func _process(delta: float) -> void:
 	if camera == null:
 		return
 	var deep: float = _world.water.level - camera.global_position.y
-	var now := deep > 0.0 and _world.water.over_ground(camera.global_position.x, camera.global_position.z) > 0.2
+	var now: bool = deep > 0.0 and _world.water.over_ground(camera.global_position.x, camera.global_position.z) > 0.2
 	if now != under:
 		under = now
 		_dip()
