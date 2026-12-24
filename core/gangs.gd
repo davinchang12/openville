@@ -142,8 +142,8 @@ func _process(delta: float) -> void:
 	_now += EVERY
 	_try_in -= EVERY
 	if _try_in <= 0.0:
-		_try_in = TRY_EVERY
-		if Screen.my_turn():
+		if Screen.my_turn():  # (else at the next tick)
+			_try_in = TRY_EVERY
 			_stand_somewhere()
 	for corner: Post in corners.duplicate():
 		_keep(corner)

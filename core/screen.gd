@@ -36,7 +36,8 @@ static var _spent_in := -1
 
 ## Whoever makes something that takes long (a person, a car, a room, a piece of a station) asks
 ## first: there is one such thing in a picture, whoever's it is. Asked again in the same
-## picture it says no, and the next one will do.
+## picture it says no: ask again in the next one, not in your next look round (another who
+## looks as often as you would be there first each time).
 static func my_turn() -> bool:
 	var now := Engine.get_process_frames()
 	if now == _made_in:

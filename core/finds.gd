@@ -129,7 +129,10 @@ func _process(delta: float) -> void:
 		if _near.has(k):
 			if metres > GONE:
 				_take_away(k)
-		elif metres < THERE and not has(spot["set"], spot["nth"]) and Screen.my_turn():
+		elif metres < THERE and not has(spot["set"], spot["nth"]):
+			if not Screen.my_turn():
+				_look = 0.0
+				continue
 			_near[k] = _put(k, spot)
 		if _near.has(k) and metres < nearest and not has(spot["set"], spot["nth"]):
 			nearest = metres

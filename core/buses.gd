@@ -226,8 +226,11 @@ func _process(delta: float) -> void:
 		var far: float = _units[unit][0].point_at(state(unit)["at"]).distance_to(here)
 		if far > GONE_FROM:
 			_lost.erase(unit)
-		elif far < SEEN_FROM and bodies.size() < BODIES and not _lost.has(unit) and Screen.my_turn():
-			_bring_out(unit, false)
+		elif far < SEEN_FROM and bodies.size() < BODIES and not _lost.has(unit):
+			if Screen.my_turn():
+				_bring_out(unit, false)
+			else:
+				_look = 0.0
 	if looking:
 		for stop in _stops.size():
 			if _mind_the_stop(stop, here):
@@ -462,12 +465,15 @@ func _mark(line: BusLine, k: int) -> Node3D:
 	return _marks[stop]
 
 
-## True when it was put up just now.
+## True when that is all for this picture: it was put up, or somebody else has the turn.
 func _mind_the_stop(stop: int, here: Vector3) -> bool:
 	var one: Dictionary = _stops[stop][0].stops[_stops[stop][1]]
 	var far: float = (one["at"] as Transform3D).origin.distance_to(here)
-	if _posts.has(stop) or far >= STOP_FROM or not Screen.my_turn():
+	if _posts.has(stop) or far >= STOP_FROM:
 		return false
+	if not Screen.my_turn():
+		_look = 0.0
+		return true
 	_posts[stop] = _build_stop(stop, one["at"])
 	return true
 
