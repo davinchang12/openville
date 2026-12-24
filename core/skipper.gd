@@ -41,7 +41,7 @@ func _init(p_world: Node, boat: Node3D, own: int) -> void:
 	var shirts := ["white", "wall_sky", "red", "mustard", "navy", "teal_dark"]
 	var skins := ["skin_light", "skin_tan", "skin_medium", "skin_dark"]
 	body.configure(shirts[_dice.randi() % shirts.size()], ["denim", "wall_sand", "dark"][_dice.randi() % 3], skins[_dice.randi() % skins.size()])
-	body.pose = boat.sitting()
+	body.drive(boat)
 	boat.add_child(body)
 
 

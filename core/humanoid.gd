@@ -37,6 +37,9 @@ var low := false:
 			return
 		low = value
 		set_pose(pose)
+## What they hold on to in the pose "ride": where its right grip is, seen from their feet (m;
+## the left one is across from it). ZERO: nothing.
+var grips := Vector3.ZERO
 ## How far up they aim (radians, down is negative), in the poses that aim.
 var aim_pitch := 0.0
 ## Which way they walk, seen from where they face (radians, to the left; PI is backwards):
@@ -68,6 +71,15 @@ var phoning := false:
 const VISIBLE_UP_TO := 160.0
 ## The poses in which a body stays where it is, but moves (Motion.standing).
 const STILL := {"lean": Motion.LEANING, "kneel": Motion.KNEELING, "dance": Motion.DANCING}
+## What they feel, whatever they are doing (one of MOODS; "": what their pose says).
+var feeling := "":
+	set(value):
+		if value == feeling:
+			return
+		feeling = value
+		_show_face()
+## What is in each hand (the left, the right): how far it is closed round it.
+var holding := [0.0, 0.0]
 ## The head is not drawn: the camera is in it.
 var headless := false:
 	set(value):
@@ -121,6 +133,46 @@ const SERVES := {"wall_white": MEDIC, "mustard": FIRE}
 const HAIR_COLORS := [Color("1a1410"), Color("241a14"), Color("3a2619"), Color("5a3a22"), Color("15110f"), Color("77736e")]
 const SHOE_COLORS := [Color("d8d5cd"), Color("1c1c1f"), Color("5a4030"), Color("3a4658"), Color("b8b2a6")]
 
+## What a face shows, as core/person.gdshader's `mood` has it: the corners of the mouth (up is
+## positive), the inner ends of the brows (up), the lids (wider), the mouth open.
+const MOODS := {
+	"calm": Vector4.ZERO,
+	"pleased": Vector4(1.0, 0.15, -0.3, 0.0),
+	"angry": Vector4(-0.6, -1.0, -0.2, 0.0),
+	"afraid": Vector4(-0.45, 1.0, 1.0, 0.4),
+}
+## What someone feels who holds themselves like this. (Poses that are not here say nothing.)
+const FELT := {"hands_up": "afraid", "thrown": "afraid", "cheer": "pleased", "dance": "pleased", "box": "angry", "choke": "angry",
+	"aim_one": "angry", "aim_two": "angry", "aim_throw": "angry"}
+## Their eyes are shut.
+const OUT := ["down", "prone", "sunbathe"]
+## In these there is somebody to talk to: they speak, and listen, by turns.
+const IN_TALK := ["talk", "phone"]
+## How far each hand is closed in a pose, from 0 (it hangs) to 1 (a fist): [the left, the right].
+const CLOSED := {"drive": [0.8, 0.8], "ride": [0.85, 0.85], "sit": [0.15, 0.15], "sip": [0.2, 0.6], "aim_one": [0.7, 0.9], "aim_two": [0.7, 0.9], "aim_throw": [0.2, 0.75],
+	"phone": [0.1, 0.5], "film": [0.45, 0.45], "sweep": [0.9, 0.9], "box": [1.0, 1.0], "helm": [0.85, 0.85], "play": [0.8, 0.3], "choke": [0.6, 0.7],
+	"read": [0.4, 0.4], "serve": [0.3, 0.4], "reload_one": [0.5, 0.9], "reload_two": [0.5, 0.9], "reload_rounds": [0.5, 0.9], "climb": [0.8, 0.8], "point": [0.1, 0.3]}
+const FIST := [1.0, 1.0]
+## Riding, this is where a closed hand has the grip (m, seen from the forearm, x: to the palm),
+## the elbows point this way (x: outward), and whose arms are too short for it (m) leans
+## forward, so far at most (steps of LEANS radians).
+const IN_FIST := Vector3(0.038, -0.322, -0.012)
+const ELBOWS_OUT := Vector3(0.8, -0.85, 0.1)
+const ARM := 0.56
+const LEANS := 0.05
+const MOST_LEANS := 9
+## How far the knuckles and the middle joints turn for a fist (radians).
+const FOLDS := Vector2(1.25, 1.6)
+## From this pace on the hands are half closed (m/s).
+const RUNS := 3.2
+## How far a head turns after whoever it looks at (radians: aside, up and down), how fast, and
+## how much further the eyes go.
+const TURNS := Vector2(1.05, 0.4)
+const TURN_SPEED := 5.0
+const EYES_GO := 0.5
+## Looked at from further off than this nobody sees where the eyes go (m).
+const EYE_TO_EYE := 14.0
+
 ## The skeleton, hung at the hips: tipping it tips the whole body over.
 var _pelvis: Skeleton3D
 var _mesh: MeshInstance3D
@@ -168,6 +220,21 @@ var _leant := false
 ## along the surface).
 var _stroke := 0.0
 
+## What the face shows at rest, and what is shown now.
+var _own_calm := Vector4.ZERO
+var _shown := Vector4(9.0, 0.0, 0.0, 0.0)
+var _eyes := Vector4(9.0, 0.0, 0.0, 0.0)
+var _speaks_for := 0.0  # s more
+var _closed := [0.0, 0.0]
+var _runs := false
+## Whoever they look at, for how long yet (s), how far the head has turned to them (aside, up), and
+## how it was held before that and after.
+var _watched: Node3D
+var _watches_for := 0.0
+var _turned := Vector2.ZERO
+var _head_was := Quaternion.IDENTITY
+var _head_is := Quaternion.IDENTITY
+
 ## What colour everything about them is.
 var _paint: ShaderMaterial
 ## How they look by who they are, and what `dress` has put over that.
@@ -198,16 +265,17 @@ func set_shirt(color_name: String) -> void:
 func dress(how: Dictionary) -> void:
 	_dressed = how
 	if _pelvis:
+		_make_face()
 		_put_on(_by_nature.merged(how, true))
 
 
 func _put_on(how: Dictionary) -> void:
 	var in_skirt: bool = how["legs"] in ["skirt", "long_skirt"]
 	if in_skirt and _pelvis.get_bone_count() < Body.ALL:
-		for bone in range(Body.BONES, Body.ALL):
+		for bone in range(Body.BARE, Body.ALL):
 			_add_bone(bone, Body.joints(how["woman"]), 0.0)
 	_skirt = in_skirt
-	for bone in range(Body.BONES, _pelvis.get_bone_count()):
+	for bone in range(Body.BARE, _pelvis.get_bone_count()):
 		_pelvis.set_bone_pose_scale(bone, Vector3(1.0, 1.0, _lap_to))
 	_mesh.mesh = Body.of(how["woman"], how["legs"], how["sleeves"], false, how["head"], how.get("more", {}))
 	_mesh.skin = Body.skin(how["woman"], how["weight"], _pelvis.get_bone_count())
@@ -215,10 +283,11 @@ func _put_on(how: Dictionary) -> void:
 		var plain := _paint
 		_paint = Materials.dressed_material()
 		_paint.set_meta(&"dressed", true)
-		for color: StringName in [&"skin_color", &"top_color", &"bottom_color", &"hair_color", &"shoe_color", &"cloth_color"]:
+		for color: StringName in [&"skin_color", &"top_color", &"bottom_color", &"hair_color", &"shoe_color", &"cloth_color", &"features", &"mood", &"eyes"]:
 			_paint.set_shader_parameter(color, plain.get_shader_parameter(color))
 		_mesh.material_override = _paint
 	_paint.set_shader_parameter(&"looks", Vector4(how["style"], how["beard"], 1.0 if how["woman"] else 0.25, how["clipped"]))
+	_paint.set_shader_parameter(&"hairline", 0.0 if how["head"] == "shaved" else 1.0)
 	_paint.set_shader_parameter(&"pattern", float(how.get("pattern", 0)))
 	_paint.set_shader_parameter(&"inked", how.get("inked", Vector4.ZERO))
 	_paint.set_shader_parameter(&"motifs", how.get("motifs"))
@@ -250,6 +319,7 @@ func become(p_shirt: String, p_pants: String, p_skin: String, p_build := {}, dre
 	_pelvis.scale = Vector3.ONE * _size
 	_by_nature.merge({"woman": woman, "weight": weight}, true)
 	_paint.set_shader_parameter(&"skin_color", Content.color(skin))
+	_make_face()
 	if dressed:
 		dress(_dressed)
 	set_pose(pose)
@@ -325,7 +395,7 @@ func _ready() -> void:
 
 	_pelvis = Skeleton3D.new()
 	var joints := Body.joints(woman)
-	var bones := Body.ALL if _skirt else Body.BONES
+	var bones := Body.ALL if _skirt else Body.BARE
 	for bone in bones:
 		_add_bone(bone, joints, weight)
 	_pelvis.scale = Vector3.ONE * _size
@@ -336,7 +406,6 @@ func _ready() -> void:
 	_mesh.skin = Body.skin(woman, weight, bones)
 	_paint = ShaderMaterial.new()
 	_paint.shader = preload("res://core/person.gdshader")
-	Materials.light_by_lamps(_paint)
 	_mesh.material_override = _paint
 	_mesh.visibility_range_end = VISIBLE_UP_TO
 	# (Room for any pose, given once: worked out from the bones it would be every frame.)
@@ -346,18 +415,137 @@ func _ready() -> void:
 	_paint.set_shader_parameter(&"skin_color", Content.color(skin))
 	_paint.set_shader_parameter(&"top_color", Content.color(shirt))
 	_paint.set_shader_parameter(&"bottom_color", bottom)
-	_paint.set_shader_parameter(&"hair_color", HAIR_COLORS[_own(10, HAIR_COLORS.size())])
+	_make_face()
+	_paint.set_shader_parameter(&"hair_color", HAIR_COLORS[-1 if _age() > 0.75 else _own(10, HAIR_COLORS.size() - 1)])
 	_paint.set_shader_parameter(&"shoe_color", SHOE_COLORS[1 if uniform else _own(11, SHOE_COLORS.size())])
 	_paint.set_shader_parameter(&"cloth_color", Content.color("hijab" if hijab else cap if uniform else "white"))
 	var beard: float = 0.0 if woman else [0.0, 0.0, 0.25, 0.85, 0.12, 0.0][_own(12, 6)]
 	var clipped := 0.0 if hijab or head in ["bob", "long"] else 0.45 if woman and not uniform else 1.0
 	_paint.set_shader_parameter(&"looks", Vector4(style, beard, 1.0 if woman else 0.25, clipped))
+	_paint.set_shader_parameter(&"hairline", 0.0 if hijab else 1.0)
 	_by_nature = {"woman": woman, "weight": weight, "legs": legs, "sleeves": sleeves, "style": style, "head": head, "beard": beard, "clipped": clipped}
 	if not _dressed.is_empty():
 		dress(_dressed)
 
 	set_process(false)
 	set_pose(pose)
+
+
+# --- The face ----------------------------------------------------------------------------------
+
+## From 0 (young) to 1 (grey, and lined). (You and whoever has a part of their own are neither,
+## if their file does not say otherwise.)
+func _age() -> float:
+	return float(build.get("age", pow(_own(18, 12) / 11.0, 1.6) if _dressed.is_empty() else 0.25))
+
+
+## Whose face it is: the jaw, the nose, the eyes and how old they are (`features` in
+## core/person.gdshader). Somebody who is built by a file has theirs whatever they wear.
+func _make_face() -> void:
+	var dice: Array[float] = []
+	for k in 4:
+		dice.append((hash([skin, build, k]) % 9 if not build.is_empty() else _own(15 + k if k < 3 else 19, 9)) / 4.0 - 1.0)
+	_paint.set_shader_parameter(&"features", Vector4(dice[0], dice[1], dice[2], _age()))
+	_own_calm = Vector4(0.25 + 0.25 * dice[3], 0.12 * dice[0], 0.0, 0.0)
+	_show_face()
+
+
+## `mood`: one of MOODS, for as long as nothing else is said of it.
+func show_mood(mood: String) -> void:
+	feeling = mood
+
+
+## Speaks for so long (s), to `whom` if there is somebody: the mouth moves, and the two look
+## at each other.
+func speak(seconds: float, whom: Node3D = null) -> void:
+	_speaks_for = seconds
+	_show_face()
+	set_process(true)
+	if whom:
+		watch(whom, seconds + 1.0)
+
+
+func speaking() -> bool:
+	return _speaks_for > 0.0
+
+
+## Looks at someone for so long (s): the head goes after them as far as it turns, the eyes a
+## little further.
+func watch(whom: Node3D, seconds: float) -> void:
+	if whom == self or whom == get_parent():
+		return
+	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if camera and camera.global_position.distance_to(global_position) > EYE_TO_EYE:
+		return
+	_watched = whom
+	_watches_for = seconds
+	set_process(true)
+
+
+## Only what has changed is told to the graphics card.
+func _show_face() -> void:
+	if _paint == null:
+		return
+	var mood: String = feeling if feeling != "" else FELT.get(pose, "calm")
+	var now: Vector4 = MOODS[mood] + (_own_calm if mood == "calm" else Vector4.ZERO)
+	if now != _shown:
+		_shown = now
+		_paint.set_shader_parameter(&"mood", now)
+	var talks := 1.0 if speaking() else 0.6 if phoning or pose in IN_TALK else 0.0
+	var way := (_turned / TURNS).clampf(-1.0, 1.0) if _watched else Vector2.ZERO
+	var eyes := Vector4(snappedf(way.x, 0.25), snappedf(way.y, 0.25), talks, 1.0 if pose in OUT else 0.0)
+	if eyes != _eyes:
+		_eyes = eyes
+		_paint.set_shader_parameter(&"eyes", eyes)
+
+
+## The head after whoever they look at. What the pose has it do goes on under that, whether
+## something moves the body this frame or not.
+func _turn_head(delta: float) -> void:
+	var now := _pelvis.get_bone_pose_rotation(Body.HEAD)
+	if not now.is_equal_approx(_head_is):
+		_head_was = now
+	var to := Vector2.ZERO
+	_watches_for -= delta
+	if is_instance_valid(_watched) and _watches_for > 0.0 and _watched.is_inside_tree():
+		var head: Vector3 = _pelvis.global_transform * _pelvis.get_bone_global_pose(Body.HEAD).origin
+		var way := global_basis.orthonormalized().inverse() * (_watched.global_position + Vector3.UP * 1.55 - head)
+		# (Not over the shoulder: whoever is behind them they only hear.)
+		if way.z < absf(way.x):
+			to = Vector2(clampf(atan2(-way.x, -way.z), -TURNS.x, TURNS.x), clampf(atan2(way.y, Vector2(way.x, way.z).length()), -TURNS.y, TURNS.y))
+	else:
+		_watched = null
+	_turned = _turned.move_toward(to, TURN_SPEED * delta * maxf(0.12, _turned.distance_to(to)))
+	if _watched == null and _turned.length() < 0.01:
+		_turned = Vector2.ZERO
+		_head_is = _head_was
+	else:
+		_head_is = Quaternion(Vector3.UP, _turned.x) * Quaternion(Vector3.RIGHT, _turned.y) * _head_was
+	_pelvis.set_bone_pose_rotation(Body.HEAD, _head_is)
+
+
+# --- The hands ---------------------------------------------------------------------------------
+
+## Something is in this hand (0 the left, 1 the right), and it is closed round it so far (0:
+## nothing is).
+func grip(hand: int, closed: float) -> void:
+	holding[hand] = closed
+	close_hands()
+
+
+## The hands as the pose has them, or round what is in them.
+func close_hands(fists := false) -> void:
+	if _pelvis == null:
+		return
+	var so: Array = FIST if fists else CLOSED.get(pose, [0.0, 0.0])
+	for i in 2:
+		var closed := maxf(maxf(so[i], holding[i]), 0.5 if phoning and i == 1 else 0.35 if carrying else 0.75 if feeling == "angry" else 0.45 if _runs else 0.0)
+		if closed == _closed[i]:
+			continue
+		_closed[i] = closed
+		var side := 1.0 if i == 0 else -1.0
+		_pelvis.set_bone_pose_rotation(Body.FINGERS_L + i, Quaternion(Vector3.BACK, side * FOLDS.x * closed))
+		_pelvis.set_bone_pose_rotation(Body.TIPS_L + i, Quaternion(Vector3.BACK, side * FOLDS.y * closed))
 
 
 static func has_pose(p_pose: String) -> bool:
@@ -412,7 +600,7 @@ func set_pose(p_pose: String) -> void:
 	_lap_to = Motion.LAP.get("crouch" if low else pose, 1.0)
 	_lie_to = Vector2(deg_to_rad(TIPPED.get(pose, 0.0)), LOW.get(pose, Body.HIP_HEIGHT * _size))
 	if Motion.HELD.has(pose):
-		_to = Motion.held(pose).duplicate()
+		_to = _held()
 		_hips_to = Vector3.ZERO
 	elif Motion.STAGES.has(pose):
 		_stage_at(0.0)
@@ -423,6 +611,8 @@ func set_pose(p_pose: String) -> void:
 		_hips_to = still.hips[at]
 	_take_in_hand()
 	_hold()
+	close_hands()
+	_show_face()
 	_punch = 0.0
 	if not walks_on or not _on_their_feet():
 		_pace = 0.0
@@ -433,6 +623,54 @@ func set_pose(p_pose: String) -> void:
 		settle()
 	else:
 		set_process(true)
+
+
+## Astride this vehicle, or on its saddle, with both hands on its grips if it has any.
+func ride(def: Dictionary) -> void:
+	grips = Content.vec3(def["grips"]) - Content.vec3(def.get("seat", [0, 0, 0])) if def.has("grips") else Vector3.ZERO
+	set_pose("ride")
+
+
+## As whoever drives this holds themselves.
+func drive(vehicle: Node3D) -> void:
+	if vehicle.sitting() == "ride":
+		ride(vehicle.def)
+	else:
+		set_pose(vehicle.sitting())
+
+
+## How the bones are turned in a pose that is held.
+func _held() -> Array[Quaternion]:
+	var out := Motion.held(pose).duplicate()
+	if pose != "ride" or grips == Vector3.ZERO:
+		return out
+	for step in MOST_LEANS:
+		if _to_grip(out, 1).length() < ARM:
+			break
+		out[Body.SPINE] = Quaternion(Vector3.RIGHT, -LEANS) * out[Body.SPINE]
+		out[Body.HEAD] = Quaternion(Vector3.RIGHT, LEANS) * out[Body.HEAD]
+	for i in 2:
+		_grip(out, i)
+	return out
+
+
+## (The palm is put where the grip should be, then moved by as much as the grip is off.)
+func _grip(out: Array[Quaternion], i: int) -> void:
+	var own := Vector3(-1.0 if i == 0 else 1.0, 1.0, 1.0)
+	var way := _to_grip(out, i)
+	var palm := way
+	for again in 3:
+		Motion.hold_at(out, i, palm + Body.SHOULDER, ELBOWS_OUT)
+		var held := out[Body.ARM_L + i] * (_pelvis.get_bone_rest(Body.FORE_L + i).origin + out[Body.FORE_L + i] * (IN_FIST * Vector3(-own.x, 1.0, 1.0)))
+		palm += way - held * own
+
+
+## From shoulder `i` to its grip, as the chest is turned (x: outward).
+func _to_grip(out: Array[Quaternion], i: int) -> Vector3:
+	var own := Vector3(-1.0 if i == 0 else 1.0, 1.0, 1.0)
+	var hips := Transform3D(Basis.from_scale(Vector3.ONE * _size), Vector3(0.0, LOW["ride"], 0.0))
+	var chest := hips * Transform3D(Basis(out[Body.SPINE]), _pelvis.get_bone_rest(Body.SPINE).origin)
+	return (chest.affine_inverse() * (grips * own) - _pelvis.get_bone_rest(Body.ARM_L + i).origin) * own
 
 
 ## At once in the pose they were going into.
@@ -501,9 +739,8 @@ func _take_in_hand() -> void:
 func _place_broom() -> void:
 	if pose != "sweep":
 		return
-	var palm := Vector3(0, -Motion.PALM, 0)
-	var upper := _pelvis.get_bone_global_pose(Body.FORE_R) * palm
-	var lower := _pelvis.get_bone_global_pose(Body.FORE_L) * palm
+	var upper := _pelvis.get_bone_global_pose(Body.FORE_R) * Motion.grasp(1)
+	var lower := _pelvis.get_bone_global_pose(Body.FORE_L) * Motion.grasp(0)
 	_broom.transform = Transform3D(Basis.looking_at(lower - upper, Vector3.FORWARD), upper)
 
 
@@ -555,7 +792,7 @@ func _lay_lap(flat: float) -> void:
 			_pelvis.set_bone_pose_scale(bone, Vector3(1.0, 1.0, flat))
 
 
-## Only while a pose changes or a punch is thrown.
+## Only while a pose changes, a punch is thrown, or they speak or look at someone.
 func _process(delta: float) -> void:
 	if _blend < 1.0:
 		_blend = minf(1.0, _blend + delta / _change)
@@ -567,7 +804,14 @@ func _process(delta: float) -> void:
 		for bone: int in ends:
 			var turned := Quaternion.from_euler(ends[bone])
 			_pelvis.set_bone_pose_rotation(bone, _to[bone] * Quaternion.IDENTITY.slerp(turned, out) if bone == Body.SPINE else _to[bone].slerp(turned, out))
-	if _blend >= 1.0 and _punch <= 0.0:
+	if speaking():
+		_speaks_for -= delta
+		if not speaking():
+			_show_face()
+	if _watched or _turned != Vector2.ZERO:
+		_turn_head(delta)
+		_show_face()
+	if _blend >= 1.0 and _punch <= 0.0 and not speaking() and _watched == null and _turned == Vector2.ZERO:
 		set_process(false)
 
 
@@ -581,6 +825,7 @@ func punch(blow := "jab") -> void:
 	_punch = PUNCH_OUT + PUNCH_BACK
 	_blow = blow if BLOWS.has(blow) else "jab"
 	_slower = LAST_BLOWS.get(_blow, 1.0)
+	close_hands(true)
 	set_process(true)
 
 
@@ -590,7 +835,7 @@ func punch(blow := "jab") -> void:
 func stretch(arm: int, palm: Vector3, way: Vector3) -> void:
 	if _pelvis == null or not Motion.HELD.has(pose):
 		return
-	var sits := Motion.held(pose)
+	var sits := _held()
 	var ahead := _pelvis.global_basis.orthonormalized().inverse() * way
 	var turn := clampf(atan2(-ahead.x, -ahead.z), -1.5, 1.5)
 	_to = sits.duplicate()
@@ -601,6 +846,8 @@ func stretch(arm: int, palm: Vector3, way: Vector3) -> void:
 	var own := Vector3(-1.0 if arm == 0 else 1.0, 1.0, 1.0)
 	var at := chest.affine_inverse() * palm + Body.joints(false)[Body.SPINE]
 	Motion.hold_at(_to, arm, at * own, Vector3(0.7, -1.0, 0.3) * own)
+	if pose == "ride" and grips != Vector3.ZERO:
+		_grip(_to, 1 - arm)
 	if _blend >= 1.0:
 		_show()
 
@@ -628,6 +875,9 @@ func animate(speed: float, delta: float) -> void:
 		var far := camera.global_position.distance_to(global_position) if camera else 0.0
 		_every = 1 if far < FAR[0] else (2 if far < FAR[1] else 3)
 	_pace = move_toward(_pace, speed, pick_up * delta)
+	if (_pace > RUNS) != _runs:
+		_runs = not _runs
+		close_hands()
 	_lean_over()
 	# Backwards the legs go through their steps the other way round.
 	var back := absf(heading) > PI * 0.5 + 0.1

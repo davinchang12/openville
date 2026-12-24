@@ -6,11 +6,11 @@ shader_type spatial;
 // that a car shines on a phone as well. On HIGH the engine's own reflections do the paint.
 
 #include "res://core/screen_color.gdshaderinc"
-#include "res://core/lamps.gdshaderinc"
 #include "res://core/mirrored.gdshaderinc"
 
 global uniform float city_night;
 global uniform float city_wet;
+#include "res://core/after_dark.gdshaderinc"
 
 uniform sampler2D finishes : filter_nearest, repeat_disable;  // r: clear coat (1), glass with a light on behind it (0.62), glass (0.5), a lamp (0.25) or a cabin with its lights on (0.07), g: roughness, b: metallic
 uniform sampler2D glows : filter_nearest, repeat_disable;  // what a lamp shines with, sRGB
@@ -58,7 +58,7 @@ void fragment() {
 #ifdef HIGH
 	CLEARCOAT = coat ? 1.0 : 0.0;
 	CLEARCOAT_ROUGHNESS = 0.12;
-	float lamps = 0.35;
+	float lamps = mix(0.35, 1.0, lamps_of_yard);
 #else
 	if (coat) {
 		shine += mirrored(way, 0.15) * (0.05 + 0.75 * edge);
@@ -66,10 +66,10 @@ void fragment() {
 	float lamps = 1.0;
 #endif
 	if (city_night > 0.02) {
-		vec3 lit = lamps_at(world) * city_night * lamps;
+		vec3 lit = lamps_about(world) * lamps * city_night;
 		// (From above: a roof catches it, a sill hardly.)
 		float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y * 0.5 + 0.5;
-		shine += lit * (color * (0.5 + 0.9 * up) + (coat || glass ? 0.05 + 0.4 * edge : 0.0) * up);
+		shine += lit * (color * (0.5 + 0.9 * up) + (coat || glass ? 0.05 + 0.4 * edge : 0.0) * up) + moonlit(color, lit, up, NORMAL, VIEW) * city_night;
 	}
 	ALBEDO = to_screen(color);
 	METALLIC = finish.b;

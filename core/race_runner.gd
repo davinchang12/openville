@@ -96,7 +96,9 @@ func _change() -> void:
 		_bicycle = Content.build_model(def["model"], def["paints"][int(_own * 97.0) % def["paints"].size()])
 		add_child(_bicycle)
 		_body.position = Content.vec3(def["seat"])
-	_body.set_pose({"bicycle": "ride", "swim": "swim", "foot": "stand"}[_by])
+		_body.ride(def)
+	else:
+		_body.set_pose("swim" if _by == "swim" else "stand")
 
 
 ## How it moves, for whoever asks to get past it.

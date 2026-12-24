@@ -87,6 +87,14 @@ func _sea(world: Node) -> void:
 			"by the shore the sea is a net that swells, up in the mountains a flat sheet (%d and %d triangles)" % nets)
 
 
+## The light on whoever stands here at night.
+func _lit_at(at: Vector2) -> Color:
+	var on: Rect2 = Materials._lit_where
+	# (Without a screen a texture keeps the picture it was made with: the city's, before any lamp.)
+	var map: Image = Materials._lit_map if Materials._lit_by == Materials._textures["lamps"] else Materials._lit_by.get_image()
+	return map.get_pixelv(Vector2i(((at - on.position) / Materials.LIT_TEXEL).floor())) if on.has_point(at) else Color.BLACK
+
+
 ## At night the ground under a lamp is lit, warm, and dark away from all of them.
 func _night(world: Node) -> void:
 	world.day_night.set_time(23.0)
@@ -99,3 +107,25 @@ func _night(world: Node) -> void:
 	for k in 400:
 		dark += 1 if map.get_pixel((k * 97) % map.get_width(), (k * 61) % map.get_height()).get_luminance() < 0.02 else 0
 	_t.check(dark > 20, "and not the whole city (%d of 400 places are dark)" % dark)
+	# Out in a yard with lamps of its own, whoever stands under one is lit by it.
+	var before: Camera3D = _t.get_viewport().get_camera_3d()
+	var yard: Array = Materials._yards[0]
+	var lamp: Vector2 = yard[0][0][0]
+	var eye := Camera3D.new()
+	_t.add_child(eye)
+	eye.global_position = Vector3(lamp.x, 30.0, lamp.y)
+	eye.make_current()
+	Materials._light_yard()
+	var there := _lit_at(lamp)
+	_t.check(there.get_luminance() > 0.4, "in a yard out of town at night people are lit by its lamps (%s)" % there)
+	# (Another yard is built meanwhile, as they are along the way.)
+	Materials.built_lit_by([[Vector2(90000, 90000), Color.WHITE, 8.0]], 0.0)
+	eye.global_position = Vector3(under.x, 5.0, under.y)
+	Materials._light_yard()
+	there = _lit_at(under)
+	_t.check(there.get_luminance() > 0.4, "and back in town by the street lamps (%s)" % there)
+	Materials._yards.pop_back()
+	eye.free()
+	if before:
+		before.make_current()
+	Materials._light_yard()

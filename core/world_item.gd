@@ -167,12 +167,17 @@ func _speaker() -> String:
 	return display_name()
 
 
+## Whoever serves here, where that is somebody who can be seen.
+func _server() -> Node3D:
+	return keeper if is_instance_valid(keeper) else null
+
+
 func _offer() -> void:
 	var product: Dictionary = Content.items.get(_current_product(), {})
 	if product.is_empty():
 		return
 	var price := int(product.get("economy", {}).get("price", 0))
-	GameState.say(_speaker(), Content.t("vendor_offer", [Content.display_name(product), GameState.format_money(price)]))
+	GameState.say(_speaker(), Content.t("vendor_offer", [Content.display_name(product), GameState.format_money(price)]), _server())
 
 
 func _products() -> Array:
@@ -198,9 +203,9 @@ func _buy(_player: Node) -> void:
 	if not edible and not wearable and not sleep and GameState.carrying != "":
 		return  # Hands are full.
 	if not GameState.try_spend(price):
-		GameState.say(_speaker(), Content.t("vendor_short"))
+		GameState.say(_speaker(), Content.t("vendor_short"), _server())
 		return
-	GameState.say(_speaker(), Content.t("vendor_thanks"))
+	GameState.say(_speaker(), Content.t("vendor_thanks"), _server())
 	if edible:
 		_consume(product)
 	elif wearable:

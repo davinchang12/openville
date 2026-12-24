@@ -15,6 +15,10 @@ const KINDS := ["rod", "cup", "bag", "loot", "case", "guitar", "hose", "tool", "
 const BOTH_HANDS := ["rod", "cup", "guitar", "hose", "popcorn"]
 ## Hung on another bone than the right forearm.
 const BONE := {"guitar": "spine", "towel": "hips"}
+## How far a hand is closed round one, and how far in from the middle of the hand its middle
+## is, for what is thicker than a handle (m).
+const CLOSES := {"rod": 0.85, "cup": 0.5, "bag": 0.95, "loot": 0.8, "case": 0.95, "guitar": 0.35, "hose": 0.55, "tool": 0.95, "glass": 0.5, "plate": 0.3, "book": 0.3, "popcorn": 0.3, "bar": 0.95, "comb": 0.8}
+const THICK := {"cup": 0.056, "glass": 0.054, "hose": 0.045, "popcorn": 0.03, "plate": 0.0, "book": 0.0}
 const VISIBLE_UP_TO := 60.0
 const HAND := "Prop"
 
@@ -32,6 +36,8 @@ static func give(body: Node3D, what: String) -> void:
 	body.set_meta(&"prop", what)
 	var hand := pelvis.get_node_or_null(HAND)
 	body.carrying = what in BOTH_HANDS
+	body.grip(1, CLOSES.get(what, 0.0))
+	body.grip(0, CLOSES[what] if what in BOTH_HANDS else 0.0)
 	if what == "":
 		if hand:
 			hand.visible = false
@@ -52,7 +58,7 @@ static func give(body: Node3D, what: String) -> void:
 static func mesh_of(what: String) -> Mesh:
 	if not _meshes.has(what):
 		var batch := MeshBatcher.new()
-		var palm := Vector3.ZERO if BONE.has(what) else Vector3(0, -Motion.PALM, 0)
+		var palm := Vector3.ZERO if BONE.has(what) else Motion.grasp(1, THICK.get(what, Motion.GRASP))
 		var put := func(shape: Array, at: Transform3D, color: String) -> void:
 			batch.put(shape, at.translated(palm), Color(color), "paint")
 		match what:
@@ -65,7 +71,7 @@ static func mesh_of(what: String) -> Mesh:
 				put.call(CityShapes.tube(PackedVector3Array([Vector3(0, 0, 0.025), Vector3(0, 0, -0.025)]), PackedFloat32Array([0.0325, 0.036]), 9), Transform3D.IDENTITY, "b5651d")
 			"bag":
 				put.call(Shapes.rounded_box(Vector3(0.11, 0.21, 0.30), 0.05), _at(Vector3(0, -0.30, 0)), "a8323e")
-				put.call(CityShapes.tube(PackedVector3Array([Vector3(0, -0.21, -0.10), Vector3(0, -0.03, -0.05), Vector3(0, -0.03, 0.05), Vector3(0, -0.21, 0.10)]), PackedFloat32Array([0.009]), 5), Transform3D.IDENTITY, "6d1f28")
+				put.call(CityShapes.tube(PackedVector3Array([Vector3(0, -0.21, -0.10), Vector3(0, -0.005, -0.06), Vector3(0, -0.005, 0.04), Vector3(0, -0.21, 0.10)]), PackedFloat32Array([0.009]), 5), Transform3D.IDENTITY, "6d1f28")
 				put.call(StreetKit.unit("bead"), StreetKit.sized(Vector3(0.03, 0.03, 0.03), Vector3(0.05, -0.25, 0)), "e8c25a")
 			"loot":
 				put.call(CityShapes.tube(PackedVector3Array([Vector3(0, -0.02, 0), Vector3(0, -0.10, 0), Vector3(0, -0.20, 0), Vector3(0, -0.36, 0), Vector3(0, -0.45, 0)]), PackedFloat32Array([0.05, 0.03, 0.12, 0.17, 0.09]), 10, true), Transform3D.IDENTITY, "7c6a4d")

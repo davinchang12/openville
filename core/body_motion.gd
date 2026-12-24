@@ -32,6 +32,8 @@ const HANDS := {
 const CROUCH_HIPS := 0.62
 ## How far down the forearm the palm is (m from the elbow).
 const PALM := 0.34
+## And how far in from the middle of the hand the fingers close round something (m).
+const GRASP := 0.026
 
 const LEG := Body.THIGH + Body.SHIN
 const HEEL := -0.06  # m from the ankle, along the foot
@@ -105,6 +107,11 @@ static var _gaits: Dictionary = {}
 static var _standing: Dictionary = {}
 static var _steady: Dictionary = {}
 static var _poses: Dictionary = {}
+
+
+## What is held in a hand (0 the left, 1 the right) has its middle here, seen from the forearm.
+static func grasp(hand: int, in_by := GRASP) -> Vector3:
+	return Vector3(in_by if hand == 0 else -in_by, -PALM, 0.0)
 
 
 ## The weight from one leg to the other and back, in one of the ways to stand.

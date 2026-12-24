@@ -13,11 +13,14 @@ extends RefCounted
 ## The bones, in this order; 0 of a pair is the left (-X). They lie along the body's own
 ## axes: a limb hangs down, and turning it by a positive angle about X swings it forward.
 enum { HIPS, SPINE, HEAD, THIGH_L, THIGH_R, SHIN_L, SHIN_R, FOOT_L, FOOT_R, ARM_L, ARM_R, FORE_L, FORE_R, BONES }
-## Four more, for whoever is in a skirt: they go with the thighs and the shins, and pressed
+## Two more in each hand: the fingers at the knuckles, and at their middle joints. No pose turns
+## them: they close round what is held (Humanoid.close_hands).
+enum { FINGERS_L = BONES, FINGERS_R, TIPS_L, TIPS_R, BARE }
+## And four for whoever is in a skirt: they go with the thighs and the shins, and pressed
 ## flat they lay the cloth over a lap.
-enum { LAP_L = BONES, LAP_R, DRAPE_L, DRAPE_R, ALL }
-const NAMES := ["hips", "spine", "head", "thigh_l", "thigh_r", "shin_l", "shin_r", "foot_l", "foot_r", "arm_l", "arm_r", "forearm_l", "forearm_r", "lap_l", "lap_r", "drape_l", "drape_r"]
-const PARENTS := [-1, HIPS, SPINE, HIPS, HIPS, THIGH_L, THIGH_R, SHIN_L, SHIN_R, SPINE, SPINE, ARM_L, ARM_R, THIGH_L, THIGH_R, SHIN_L, SHIN_R]
+enum { LAP_L = BARE, LAP_R, DRAPE_L, DRAPE_R, ALL }
+const NAMES := ["hips", "spine", "head", "thigh_l", "thigh_r", "shin_l", "shin_r", "foot_l", "foot_r", "arm_l", "arm_r", "forearm_l", "forearm_r", "fingers_l", "fingers_r", "fingertips_l", "fingertips_r", "lap_l", "lap_r", "drape_l", "drape_r"]
+const PARENTS := [-1, HIPS, SPINE, HIPS, HIPS, THIGH_L, THIGH_R, SHIN_L, SHIN_R, SPINE, SPINE, ARM_L, ARM_R, FORE_L, FORE_R, FINGERS_L, FINGERS_R, THIGH_L, THIGH_R, SHIN_L, SHIN_R]
 const HIP_HEIGHT := 0.92
 const THIGH := 0.43
 const SHIN := 0.415
@@ -25,6 +28,9 @@ const ANKLE := 0.075
 ## The shoulder and the elbow of a man's right arm.
 const SHOULDER := Vector3(0.180, 1.405, 0.002)
 const ELBOW := Vector3(0.200, 1.135, 0.0)
+## The joints of his right hand.
+const KNUCKLES := Vector3(0.1965, 0.802, -0.014)
+const FINGER_BEND := Vector3(0.1915, 0.760, -0.016)
 
 ## The parts of the body the shader tells apart.
 enum { SKIN, FACE, TOP, BOTTOM, HAIR, SHOE, SOLE, CLOTH, DARK, FRAME }
@@ -152,40 +158,54 @@ const LONG_SLEEVE := [
 	[1.3065, 0.1995, 0.000, 0.0475, 0.058, 0.061, 0.97, 0, 0.0, 1.0, 0.60],
 	[1.3400, 0.1965, 0.000, 0.0365, 0.059, 0.062, 0.75, 2, 0.0, 1.0, 1.30],
 	[1.3650, 0.1840, 0.001, 0.0160, 0.057, 0.061, 0.35, 0, 0.0, 1.0, 3.60]]
+## Where a hand goes on from an arm (the two have a row of points there, in the same places).
+const WRIST := 0.888
 const BARE_ARM := [
-	[0.885, 0.200, -0.004, 0.025, 0.031, 0.029, 2.0, 2],
+	[WRIST, 0.200, -0.004, 0.0245, 0.0305, 0.0285, 2.0, 2],
 	[0.950, 0.200, -0.003, 0.033, 0.039, 0.035, 2.0, 0],
 	[1.045, 0.200, -0.002, 0.043, 0.048, 0.042, 1.97, 1],
 	[1.105, 0.200, 0.000, 0.041, 0.045, 0.041, 1.8, 0],
 	[1.135, 0.200, 0.000, 0.039, 0.041, 0.043, 1.5, 2],
 	[1.170, 0.200, 0.000, 0.041, 0.043, 0.044, 1.2, 0],
 	[1.270, 0.200, 0.000, 0.045, 0.049, 0.049, 1.0, 1]]
-const HAND := [
-	[0.712, 0.183, -0.030, 0.012, 0.019, 0.018, 2.0, 1],
-	[0.748, 0.189, -0.024, 0.017, 0.032, 0.030, 2.0, 0],
-	[0.796, 0.196, -0.014, 0.0195, 0.041, 0.036, 2.0, 2],
-	[0.840, 0.199, -0.008, 0.0205, 0.040, 0.035, 2.0, 0]]
-const WRIST := [[0.892, 0.200, -0.004, 0.024, 0.030, 0.028, 2.0, 1]]
+## The palm, from the knuckles to the wrist, the back of the hand outward.
+const PALM := [
+	[0.798, 0.1960, -0.015, 0.0112, 0.041, 0.038, 2.0, 0],
+	[0.844, 0.1975, -0.010, 0.0175, 0.043, 0.037, 2.0, 0],
+	[WRIST, 0.2000, -0.004, 0.0245, 0.0305, 0.0285, 2.0, 0]]
+## The four fingers, the first one ahead: how far along the hand each is (z), how far down its
+## tip, and how thick it is. A little bent, as they hang.
+const FINGERS := [[-0.0435, 0.722, 0.0098], [-0.0245, 0.711, 0.0102], [-0.0055, 0.717, 0.0098], [0.0125, 0.735, 0.0086]]
+## Out from the palm's edge and across in front of it.
 const THUMB := [
-	[0.772, 0.184, -0.068, 0.009, 0.011, 0.010, 2.0, 0],
-	[0.812, 0.189, -0.058, 0.012, 0.014, 0.014, 2.0, 0],
-	[0.856, 0.198, -0.030, 0.015, 0.020, 0.020, 2.0, 0]]
-const HEAD_ROWS := [
-	[1.430, 0, 0.012, 0.062, 0.050, 0.060, 1.0, 2, 0.0, 0.7],
-	[1.475, 0, 0.012, 0.056, 0.047, 0.056, 1.4, 0, 0.1, 0.8],
-	[1.520, 0, 0.012, 0.055, 0.050, 0.060, 1.8, 1, 0.35, 0.72],
-	[1.553, 0, 0.004, 0.053, 0.083, 0.072, 2.0, 2, 0.36, 0.9],
-	[1.575, 0, 0.004, 0.0635, 0.092, 0.082, 2.0, 0, 0.22],
-	[1.603, 0, 0.004, 0.0690, 0.0935, 0.092, 2.0, 1, 0.08],
-	[1.640, 0, 0.004, 0.0735, 0.0900, 0.097, 2.0, 0],
-	[1.666, 0, 0.004, 0.0750, 0.0975, 0.100, 2.0, 2],
-	[1.700, 0, 0.004, 0.0735, 0.0930, 0.098, 2.0, 0],
-	[1.736, 0, 0.006, 0.0600, 0.0700, 0.080, 2.0, 0]]
-const NOSE := [
-	[1.5985, 0, -0.080, 0.0125, 0.0200, 0.01, 2.0, 0],
-	[1.6070, 0, -0.080, 0.0150, 0.0300, 0.01, 2.0, 0],
-	[1.6300, 0, -0.080, 0.0090, 0.0200, 0.01, 2.0, 0],
-	[1.6600, 0, -0.080, 0.0080, 0.0140, 0.01, 2.0, 0]]
+	[0.776, 0.1720, -0.0600, 0.0080, 0.0085, 0.0085, 2.35, 0],
+	[0.808, 0.1810, -0.0610, 0.0108, 0.0118, 0.0110, 2.15, 0],
+	[0.866, 0.1985, -0.0220, 0.0095, 0.0110, 0.0110, 2.0, 0]]
+## A head, from the neck up. Its front has features, so its rows are close together there and
+## few behind: [y at the front, half width, how far the front is at each of FACE_AT (mm ahead of
+## the ear), how far the back is (mm), tilt (m up for a meter back), place on the chain of
+## bones, shade, the last of the three sets of triangles that keeps the row all the way round
+## (-1: only the front has it)].
+const FACE_AT := [0.0, 9.0, 20.0, 34.0, 52.0, 75.0]
+const FACE_ROWS := [
+	[1.430, 0.0600, [38.0, 37.0, 33.0, 26.0, 14.0, -3.0], 70.0, 0.0, 1.0, 0.65, 2],
+	[1.478, 0.0520, [32.0, 31.0, 28.0, 21.0, 11.0, -4.0], 66.0, 0.05, 1.4, 0.75, -1],
+	[1.514, 0.0510, [36.0, 35.0, 32.0, 25.0, 14.0, -3.0], 68.0, 0.30, 1.8, 0.7, 1],
+	[1.5300, 0.0500, [73.0, 72.0, 67.0, 54.0, 35.0, 11.0], 72.0, 0.36, 2.0, 0.85, 2],
+	[1.5440, 0.0590, [85.5, 85.0, 78.0, 64.0, 44.0, 17.0], 82.0, 0.28, 2.0, 1.0, -1],
+	[1.5620, 0.0645, [82.0, 82.0, 77.5, 67.0, 48.5, 20.0], 88.0, 0.17, 2.0, 1.0, -1],
+	[1.5785, 0.0675, [90.0, 88.0, 81.0, 69.5, 51.0, 21.5], 92.0, 0.09, 2.0, 1.0, 0],
+	[1.5950, 0.0692, [87.5, 86.5, 81.5, 71.5, 53.0, 22.5], 95.0, 0.04, 2.0, 1.0, -1],
+	[1.6060, 0.0705, [108.0, 92.5, 83.0, 74.0, 55.0, 23.0], 97.0, 0.0, 2.0, 1.0, 1],
+	[1.6240, 0.0725, [101.0, 87.0, 82.0, 75.5, 57.0, 23.5], 98.0, 0.0, 2.0, 1.0, -1],
+	[1.6440, 0.0735, [92.0, 85.0, 78.0, 73.0, 57.5, 24.0], 99.0, 0.0, 2.0, 1.0, -1],
+	[1.6610, 0.0745, [94.0, 93.0, 90.0, 81.5, 60.0, 25.0], 100.0, 0.0, 2.0, 1.0, 2],
+	[1.6880, 0.0748, [92.5, 91.5, 88.0, 79.0, 58.5, 24.0], 101.0, 0.0, 2.0, 1.0, -1],
+	[1.7270, 0.0690, [84.5, 83.5, 79.5, 70.5, 51.5, 20.0], 95.0, 0.0, 2.0, 1.0, 2]]
+## The crown, for whoever has nothing on it.
+const CROWN := [1.7580, 0.0480, [56.0, 55.0, 52.0, 46.0, 33.0, 10.0], 68.0, 0.0, 2.0, 1.0, 0]
+## How far the wing of a nose is from its middle, for the rows that have one of their own.
+const NOSE_WIDE := {1.5950: 0.0120, 1.6060: 0.0158, 1.6240: 0.0118, 1.6440: 0.0100}
 const EAR := [
 	[1.600, 0.0720, 0.006, 0.005, 0.008, 0.007, 2.0, 0],
 	[1.620, 0.0745, 0.010, 0.009, 0.013, 0.014, 2.0, 0, -0.1, 0.8],
@@ -312,7 +332,7 @@ const HOLSTER := [
 
 const TRUNK := [HIPS, SPINE, HEAD]
 const LEG := [[HIPS, THIGH_L, SHIN_L, FOOT_L], [HIPS, THIGH_R, SHIN_R, FOOT_R]]
-const ARM := [[SPINE, ARM_L, FORE_L], [SPINE, ARM_R, FORE_R]]
+const ARM := [[SPINE, ARM_L, FORE_L, FINGERS_L, TIPS_L], [SPINE, ARM_R, FORE_R, FINGERS_R, TIPS_R]]
 
 static var _meshes: Dictionary = {}
 static var _skins: Dictionary = {}
@@ -343,6 +363,8 @@ static func joints(woman: bool) -> PackedVector3Array:
 		out[FOOT_L + i] = Vector3(side * 0.096, ANKLE, 0)
 		out[ARM_L + i] = Vector3(side * shoulder, SHOULDER.y, SHOULDER.z)
 		out[FORE_L + i] = Vector3(side * (shoulder + ELBOW.x - SHOULDER.x), ELBOW.y, 0)
+		out[FINGERS_L + i] = Vector3(side * (shoulder + KNUCKLES.x - SHOULDER.x), KNUCKLES.y, KNUCKLES.z)
+		out[TIPS_L + i] = Vector3(side * (shoulder + FINGER_BEND.x - SHOULDER.x), FINGER_BEND.y, FINGER_BEND.z)
 		out[LAP_L + i] = out[THIGH_L + i]
 		out[DRAPE_L + i] = out[SHIN_L + i]
 	return out
@@ -364,21 +386,21 @@ static func of(woman: bool, legs: String, sleeves: String, tucked: bool, head: S
 
 
 ## The bend of the body for someone of this frame and weight (-1 slight, 1 heavy): the same
-## mesh made narrower or wider about its bones. `bones`: ALL for a skirt, BONES otherwise.
+## mesh made narrower or wider about its bones. `bones`: ALL for a skirt, BARE otherwise.
 static func skin(woman: bool, weight: float, bones: int) -> Skin:
 	var step := roundi(clampf(weight, -1.0, 1.0) * 4.0)
 	var key := step + (100 if woman else 0) + bones * 1000
 	if not _skins.has(key):
 		var w := step / 4.0
 		var wide := {HIPS: Vector2(0.07, 0.13), SPINE: Vector2(0.08, 0.20), HEAD: Vector2(0.02, 0.03), THIGH_L: Vector2(0.10, 0.11),
-				SHIN_L: Vector2(0.06, 0.07), ARM_L: Vector2(0.13, 0.13), FORE_L: Vector2(0.09, 0.09), FOOT_L: Vector2.ZERO, LAP_L: Vector2(0.10, 0.11), DRAPE_L: Vector2(0.10, 0.11)}
+				SHIN_L: Vector2(0.06, 0.07), ARM_L: Vector2(0.13, 0.13), FORE_L: Vector2(0.09, 0.09), FINGERS_L: Vector2(0.09, 0.09), TIPS_L: Vector2(0.09, 0.09), FOOT_L: Vector2.ZERO, LAP_L: Vector2(0.10, 0.11), DRAPE_L: Vector2(0.10, 0.11)}
 		var at := joints(woman)
 		var limb := 0.93 if woman else 1.0
 		var made := Skin.new()
 		for bone in bones:
 			var more: Vector2 = wide.get(bone, wide.get(bone - 1, Vector2.ZERO))
 			var size := Vector3(1.0 + more.x * w, 1.0, 1.0 + more.y * w)
-			if bone >= ARM_L and bone < BONES:
+			if bone >= ARM_L and bone < BARE:
 				size *= Vector3(limb, 1.0, limb)
 			elif bone == HEAD:
 				size *= 1.05
@@ -392,7 +414,8 @@ func _dress(woman: bool, legs: String, sleeves: String, tucked: bool, head: Stri
 	if in_skirt:
 		_tube(SKIRT if legs == "skirt" else LONG_SKIRT, 16, BOTTOM, [], {"low": "hollow", "skirt": true, "smooth": true, "power": 0.9})
 	else:
-		_tube(PELVIS[woman], 16, BOTTOM, TRUNK, {"low": "round", "smooth": true, "power": 0.86})
+		# (Under a shirt that hangs over it, no further than out of sight.)
+		_tube(PELVIS[woman] if tucked or more.has("bare") else PELVIS[woman].slice(0, 4), 16, BOTTOM, TRUNK, {"low": "round", "smooth": true, "power": 0.86})
 	for i in 2:
 		var limb := {"side": -1.0 if i == 0 else 1.0}
 		if legs == "trousers":
@@ -413,10 +436,8 @@ func _dress(woman: bool, legs: String, sleeves: String, tucked: bool, head: Stri
 		_tube(SHOE_ROWS, 12, SHOE, LEG[i], limb.merged({"high": "round", "power": 0.85}))
 		var arm := limb.merged({"in": 0.019 if woman else 0.0})
 		if sleeves == "short":
-			_tube(HAND + BARE_ARM, 8, SKIN, ARM[i], arm.merged({"low": "round"}))
-		else:
-			_tube(HAND + WRIST, 8, SKIN, ARM[i], arm.merged({"low": "round"}))
-		_tube(THUMB, 6, SKIN, ARM[i], arm.merged({"low": "round", "sets": 1}))
+			_tube(BARE_ARM, 8, SKIN, ARM[i], arm)
+		_hand(i, 0.019 if woman else 0.0)
 	var top: Array = TORSO[woman].duplicate(true)
 	if tucked or in_skirt or more.has("bare"):
 		top.pop_front()
@@ -434,12 +455,7 @@ func _dress(woman: bool, legs: String, sleeves: String, tucked: bool, head: Stri
 
 
 func _head(woman: bool, head: String, hat: String) -> void:
-	var rows := HEAD_ROWS.duplicate(true)
-	for row: Array in rows.slice(0, 3):
-		for depth in [3, 4, 5]:
-			row[depth] *= 0.88 if woman else 1.0
-	_tube(rows, 16, FACE, TRUNK, {"high": "round", "smooth": true})
-	_tube(NOSE, 6, FACE, TRUNK, {"low": "round", "sets": 1})
+	_face(woman, head == "shaved" and hat == "", hat != "" or head in ["cap", "hijab"])
 	if head == "hijab":
 		_tube(HIJAB, 16, CLOTH, TRUNK, {"low": "hollow", "high": "round", "smooth": true})
 		return
@@ -450,7 +466,7 @@ func _head(woman: bool, head: String, hat: String) -> void:
 		_tube(HAIR_CAPS["crop"].slice(0, 2), 16, HAIR, TRUNK, {"smooth": true})
 		_tube(CAP_BAND, 16, DARK, TRUNK, {"smooth": true})
 		_tube(CAP_CROWN, 16, CLOTH, TRUNK, {"high": "round", "smooth": true})
-		_tube(CAP_PEAK, 12, DARK, TRUNK, {"low": "round", "high": "round"})
+		_tube(CAP_PEAK, 10, DARK, TRUNK, {"low": "round", "high": "round"})
 		return
 	if hat != "":
 		# (Of the hair only what comes out from under it.)
@@ -465,6 +481,121 @@ func _head(woman: bool, head: String, hat: String) -> void:
 		_tube(HAIR_CAPS.get(head, HAIR_CAPS["gathered"]), 16, HAIR, TRUNK, {"high": "round", "smooth": true, "bumps": 0.006 if head == "curls" else 0.0})
 	if HAIR_FALLS.has(head) and (hat == "" or head != "bun"):
 		_tube(HAIR_FALLS[head], 12 if head in ["bob", "long"] else 8, HAIR, TRUNK, {"low": "round", "high": "round"})
+
+
+## A head without its hair. `bald`: with a crown to it. `covered`: something comes down over the
+## forehead.
+func _face(woman: bool, bald: bool, covered: bool) -> void:
+	var key := hash(["face", woman, bald, covered])
+	if not _tubes.has(key):
+		var made := new()
+		made._head_of(woman, FACE_ROWS.filter(func(row: Array) -> bool: return not covered or row[0] != 1.6880) + ([CROWN] if bald else []), bald)
+		made._smooth()
+		_tubes[key] = made
+	_join(_tubes[key])
+
+
+## The points of each row go round from the front by +X, as those of a tube do; behind the ears
+## a row that only the front has leaves them out.
+func _head_of(woman: bool, rows: Array, bald: bool) -> void:
+	const AROUND := 16
+	const BEHIND := [105.0, 140.0, 180.0]
+	var last := rows.size() - 1
+	var grid: Array[PackedInt32Array] = []
+	for r in rows.size():
+		var row: Array = rows[r]
+		var slim := 1.0
+		if woman:
+			slim = 0.88 if r < 3 else 0.95 if row[0] < 1.59 else 1.0  # (the neck, the jaw)
+		var line := PackedInt32Array()
+		for i in AROUND:
+			var k := mini(i, AROUND - i)
+			var side := -1.0 if i > AROUND / 2 else 1.0
+			if k >= FACE_AT.size() and int(row[7]) < 0:
+				line.append(-1)
+				continue
+			line.append(_points.size())
+			var x: float
+			var ahead: float
+			if k < FACE_AT.size():
+				x = row[1] * sin(deg_to_rad(FACE_AT[k])) * slim
+				ahead = row[2][k] * 0.001
+				if k == 1:
+					x = NOSE_WIDE.get(row[0], x) * (0.92 if woman else 1.0)
+				if woman:
+					ahead -= {1.6060: 0.0035, 1.6240: 0.003, 1.6610: 0.0015}.get(row[0], 0.0) if k < 3 else 0.0
+			else:
+				x = row[1] * sin(deg_to_rad(BEHIND[k - FACE_AT.size()])) * slim
+				ahead = 0.004 + row[3] * 0.001 * cos(deg_to_rad(BEHIND[k - FACE_AT.size()]))
+			if r < 3:
+				ahead *= slim
+			_point(Vector3(x * side, row[0] + row[4] * (row[2][0] * 0.001 - ahead), -ahead), FACE, row[6], TRUNK, row[5], false)
+		grid.append(line)
+	for coarse in 3:
+		var step := 1 if coarse == 0 else 2
+		var rows_kept := range(rows.size()).filter(func(r: int) -> bool: return coarse == 0 or r == 0 or r == last or int(rows[r][7]) >= coarse)
+		for i in range(0, AROUND, step):
+			var left: Array[int] = []
+			var right: Array[int] = []
+			for r: int in rows_kept:
+				for side: Array in [[left, i], [right, (i + step) % AROUND]]:
+					if grid[r][side[1]] >= 0:
+						side[0].append(r)
+			# Up between the two, whichever of them has the nearer row next.
+			var a := 0
+			var b := 0
+			while a < left.size() - 1 or b < right.size() - 1:
+				var one := grid[left[a]][i]
+				var two := grid[right[b]][(i + step) % AROUND]
+				if b == right.size() - 1 or (a < left.size() - 1 and left[a + 1] <= right[b + 1]):
+					a += 1
+					_faces[coarse].append_array([one, two, grid[left[a]][i]])
+				else:
+					b += 1
+					_faces[coarse].append_array([two, grid[right[b]][(i + step) % AROUND], one])
+	if bald:
+		var hub := _points.size()
+		_point(Vector3(0, rows[last][0] + 0.012, 0.006), FACE, 1.0, TRUNK, 2.0, false)
+		for coarse in 3:
+			var step := 1 if coarse == 0 else 2
+			for i in range(0, AROUND, step):
+				_faces[coarse].append_array([grid[last][i], grid[last][(i + step) % AROUND], hub])
+
+
+## A palm, four fingers and a thumb. From further off the same points make a mitten, which
+## closes as the fingers do.
+func _hand(which: int, nearer: float) -> void:
+	var key := hash(["hand", which, nearer])
+	if not _tubes.has(key):
+		var made := new()
+		var how := {"side": -1.0 if which == 0 else 1.0, "in": nearer, "low": "blunt", "sets": 1}
+		var chain: Array = ARM[which]
+		made._draw(PALM, 8, SKIN, chain, how)
+		var firsts := PackedInt32Array()
+		for finger: Array in FINGERS:
+			firsts.append(made._points.size())
+			var z: float = finger[0]
+			var tip: float = finger[1]
+			var thick: float = finger[2]
+			made._draw([
+				[tip, 0.1835, -0.018 + (z + 0.018) * 0.86, thick * 0.60, thick * 0.66, thick * 0.66, 4.0, 0],
+				[lerpf(tip, KNUCKLES.y, 0.52), 0.1912, z * 0.96, thick * 0.92, thick * 0.95, thick * 0.95, 3.5, 0],
+				[0.810, 0.1962, z, 0.0108 * sqrt(1.0 - pow((z + 0.015) / 0.042, 2.0)), thick * 1.02, thick * 1.02, 2.4, 0]], 5, SKIN, chain, how)
+		made._draw(THUMB, 5, SKIN, chain, how)
+		var tips := PackedInt32Array([firsts[0], firsts[1] + 1, firsts[3] + 2, firsts[2] + 4])
+		var knuckles := PackedInt32Array([0, 2, 4, 6])
+		var wrist := PackedInt32Array([16, 18, 20, 22])
+		for coarse in [1, 2]:
+			var up: Array = [tips, knuckles, wrist] if coarse == 1 else [tips, wrist]
+			made._faces[coarse].append_array([tips[0], tips[2], tips[1], tips[0], tips[3], tips[2]])
+			for r in up.size() - 1:
+				for i in 4:
+					var n := (i + 1) % 4
+					made._faces[coarse].append_array([up[r][i], up[r][n], up[r + 1][i], up[r][n], up[r + 1][n], up[r + 1][i]])
+		made._smooth()
+		made._even_wrist()
+		_tubes[key] = made
+	_join(_tubes[key])
 
 
 ## Rims, a bridge and the temples, before the eyes; the lenses only where they are dark.
@@ -535,7 +666,7 @@ func _quad(corners: Array[Vector3], out: Vector3, part: int) -> void:
 ## A skin over rows of `around` points, from the lowest up. `chain`: the bones the rows'
 ## places are along. options: "side" (-1: the row's x to the left), "in" (m nearer the
 ## middle), "power" (under 1: squarer), "low" and "high" (how an end is closed: "round",
-## "flat", or "hollow", an opening with its edge turned in), "sets" (in how many of the
+## "blunt", as it is, "flat", with an edge, or "hollow", an opening with its edge turned in), "sets" (in how many of the
 ## three sets of triangles it is), "smooth" (eight points round even in the third), "bumps"
 ## (m the points stand out unevenly), "skirt" (hung from the hips and both legs),
 ## "armholes" (leaves room for the sleeves), "onto" (the points its upper end goes on to).
@@ -545,6 +676,8 @@ func _tube(rows: Array, around: int, part: int, chain: Array, options: Dictionar
 		var made := new()
 		made._draw(rows, around, part, chain, options)
 		made._smooth()
+		if rows == BARE_ARM:
+			made._even_wrist()
 		_tubes[key] = made
 	_join(_tubes[key])
 
@@ -643,6 +776,10 @@ func _draw(rows: Array, around: int, part: int, chain: Array, options: Dictionar
 			middle += _points[rim + i] / around
 		var out := 1.0 if top else -1.0
 		var shade := _shade(row)
+		if kind == "blunt":
+			for i in range(1, around - 1):
+				_faces[0].append_array([rim, rim + i, rim + i + 1] if top else [rim, rim + i + 1, rim + i])
+			continue
 		if kind == "round":
 			middle.y += out * minf(row[3], minf(row[4], row[5])) * 0.28
 		else:
@@ -708,6 +845,17 @@ func _smooth() -> void:
 	for i in _normals.size():
 		# (In the middle of an armhole there are none: that point is for far off only.)
 		_normals[i] = _normals[i].normalized() if _normals[i] != Vector3.ZERO else Vector3(signf(_points[i].x), 0, 0)
+
+
+## No seam where a hand goes on from an arm: the points the two share there face the same way.
+func _even_wrist() -> void:
+	var there := range(_points.size()).filter(func(i: int) -> bool: return is_equal_approx(_points[i].y, WRIST))
+	var middle := Vector3.ZERO
+	for i: int in there:
+		middle += _points[i] / there.size()
+	for i: int in there:
+		var out := _points[i] - middle
+		_normals[i] = Vector3(out.x * 1.45, 0, out.z).normalized()
 
 
 func _mesh() -> ArrayMesh:

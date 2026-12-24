@@ -275,7 +275,7 @@ func setup(p_traffic: Node, p_vehicle_id: String, p_def: Dictionary, lane: int, 
 		rider = Humanoid.new()
 		driver["look"] = {"shirt": DRIVER_SHIRTS[randi() % 4], "pants": "denim", "skin": "skin_tan"}
 		rider.configure(driver["look"]["shirt"], "denim", "skin_tan")
-		rider.pose = "ride"
+		rider.ride(def)
 		rider.position = Content.vec3(def.get("seat", [0, 0, 0]))
 		model.add_child(rider)
 	if def.has("engine_sound"):

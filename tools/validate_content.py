@@ -961,6 +961,8 @@ def main() -> int:
             err(path, "price must be a whole number above 0 (what a dealer asks for it)")
         if "seat" in d:
             check_vec3(path, d["seat"], "seat")
+        if "grips" in d:
+            check_vec3(path, d["grips"], "grips")
         if "rider_visible" in d and not isinstance(d["rider_visible"], bool):
             err(path, "rider_visible must be true or false")
         if "wade_depth" in d and (not isinstance(d["wade_depth"], (int, float)) or d["wade_depth"] <= 0):

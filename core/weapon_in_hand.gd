@@ -13,7 +13,8 @@ const Attachments := preload("res://core/attachments.gd")
 
 ## Further off than this nobody can tell a weapon from a hand (m).
 const SEEN := 60.0
-const PALM := Vector3(0.0, -Motion.PALM, 0.0)
+## How far a hand is closed round one.
+const GRIP := 0.9
 ## Along a limb that hangs: the barrel down it, the sights to the front.
 const HANGING := Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0))
 ## Where each way of carrying has room on a body: [bone, where, which way the barrel points,
@@ -71,6 +72,7 @@ func hold(id: String, fitted: Array[String] = []) -> void:
 	_held_key = key
 	held = id
 	_def = Attachments.on(id, fitted)
+	body.grip(arm, GRIP if id != "" else 0.0)
 	if raised:
 		lower()
 	_lamp = null
@@ -82,7 +84,7 @@ func hold(id: String, fitted: Array[String] = []) -> void:
 	if _grip == null:
 		_grip = _hung_on(Body.FORE_L + arm)
 	_weapon = model_of(id, fitted)
-	_weapon.transform = Transform3D(HANGING, PALM)
+	_weapon.transform = Transform3D(HANGING, Motion.grasp(arm))
 	_grip.add_child(_weapon)
 	if _def.has("lamp"):
 		_lamp = SpotLight3D.new()
@@ -99,7 +101,9 @@ func hold(id: String, fitted: Array[String] = []) -> void:
 func _change_hands(to: int) -> void:
 	if to == arm:
 		return
+	body.grip(arm, 0.0)
 	arm = to
+	body.grip(arm, GRIP if held != "" else 0.0)
 	if _grip:
 		_grip.bone_name = Body.NAMES[Body.FORE_L + arm]
 
@@ -195,7 +199,7 @@ func reload(on: bool) -> void:
 		_reloads = true
 	elif String(body.pose).begins_with("reload_"):
 		body.set_pose("stand")
-		_weapon.transform = Transform3D(HANGING, PALM)
+		_weapon.transform = Transform3D(HANGING, Motion.grasp(arm))
 
 
 func _reload_pose() -> String:
@@ -217,7 +221,7 @@ func lower() -> void:
 		_change_hands(1)
 	body.heading = 0.0
 	if _weapon:
-		_weapon.transform = Transform3D(HANGING, PALM)
+		_weapon.transform = Transform3D(HANGING, Motion.grasp(arm))
 	if String(body.pose).begins_with("aim_"):
 		body.set_pose("stand")
 
@@ -233,15 +237,15 @@ func follow(delta: float) -> void:
 	if _reloads and String(body.pose).begins_with("reload_"):
 		# (Before the chest, its nose up and to the left, where the other hand can get at it.)
 		var hand := _forearm()
-		_weapon.transform = hand.affine_inverse() * Transform3D(body.global_basis.orthonormalized() * _tipped, hand * PALM)
+		_weapon.transform = hand.affine_inverse() * Transform3D(body.global_basis.orthonormalized() * _tipped, hand * Motion.grasp(arm))
 		return
 	if not raised:
 		return
 	if _lamp:
 		_lamp.visible = Materials.night > DARK
 	_kick = maxf(0.0, _kick - delta / KICK_SECONDS)
-	var arm := _forearm()
-	_weapon.transform = arm.affine_inverse() * Transform3D(_along(), arm * PALM + _along() * Vector3(0, 0, KICK.x * _kick))
+	var hand := _forearm()
+	_weapon.transform = hand.affine_inverse() * Transform3D(_along(), hand * Motion.grasp(arm) + _along() * Vector3(0, 0, KICK.x * _kick))
 
 
 func _along() -> Basis:
@@ -257,5 +261,5 @@ func _forearm() -> Transform3D:
 ## Where the shots leave it.
 func muzzle() -> Vector3:
 	var out := Content.vec3(_def.get("muzzle", [0, 0.05, -0.2]))
-	var arm := _forearm()
-	return arm * PALM + (_along() * out if raised else arm.basis * HANGING * out)
+	var hand := _forearm()
+	return hand * Motion.grasp(arm) + (_along() * out if raised else hand.basis * HANGING * out)

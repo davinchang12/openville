@@ -276,7 +276,7 @@ func use() -> void:
 			_begin()
 			now["mirror"] = mirror
 			_swing = _player.camera_rig.yaw
-			GameState.say(_who(room), mirror.offer())
+			_says(room, mirror.offer())
 		_:
 			if spot["kind"] in ["run", "press", "bag"] or spot["spot"].get("watches", false):
 				if not _let_by(room):
@@ -324,7 +324,7 @@ func _act() -> void:
 				Audio.play_ui("sounds/cash.wav", -10.0)
 			GameState.say(_who(now["room"]) if mirror.of != "yours" else "", Content.t("suits_you") if mirror.of != "yours" else mirror.offer())
 		else:
-			GameState.say(_who(now["room"]), Content.t("vendor_short"))
+			_says(now["room"], Content.t("vendor_short"))
 	elif now.has("beat"):
 		_on_the_beat()
 	elif _to_order(now["room"]).is_empty():
@@ -367,6 +367,11 @@ func _who(room: Node3D) -> String:
 	return Content.display_name(room.def)
 
 
+## Whoever serves there says it.
+func _says(room: Node3D, text: String) -> void:
+	GameState.say(_who(room), text, _world.systems["rooms"].server_of(room.id))
+
+
 func _ask_on(room: Node3D, goods: Array) -> void:
 	_asked[room.id] = int(_asked.get(room.id, 0)) + 1
 	_say_offer(room, goods)
@@ -379,7 +384,7 @@ func _asked_for(room: Node3D, goods: Array) -> Dictionary:
 func _say_offer(room: Node3D, goods: Array) -> void:
 	var one := _asked_for(room, goods)
 	if not one.is_empty():
-		GameState.say(_who(room), Content.t("vendor_offer", [Content.display_name(one), GameState.format_money(price_of(room, one))]))
+		_says(room, Content.t("vendor_offer", [Content.display_name(one), GameState.format_money(price_of(room, one))]))
 
 
 func _buy(room: Node3D, goods: Array) -> void:
@@ -387,13 +392,13 @@ func _buy(room: Node3D, goods: Array) -> void:
 	if one.is_empty():
 		return
 	if one.get("does", "") == "pass" and _has_pass(room):
-		GameState.say(_who(room), Content.t("pass_already"))
+		_says(room, Content.t("pass_already"))
 		return
 	if not GameState.try_spend(price_of(room, one)):
-		GameState.say(_who(room), Content.t("vendor_short"))
+		_says(room, Content.t("vendor_short"))
 		return
 	Audio.play_ui("sounds/cash.wav", -12.0)
-	GameState.say(_who(room), Content.t("vendor_thanks"))
+	_says(room, Content.t("vendor_thanks"))
 	if one.has("piece"):
 		_world.systems["clothes"].wear(one["piece"])
 	if one.has("energy") or one.has("health"):
@@ -411,7 +416,7 @@ func _buy(room: Node3D, goods: Array) -> void:
 		"rent":
 			rented[room.id] = _world.day_night.day + RENTS_FOR
 			room.keep_staff()
-			GameState.say(_who(room), Content.t("rented", [RENTS_FOR]))
+			_says(room, Content.t("rented", [RENTS_FOR]))
 
 
 ## Eaten or drunk, with it in your hand for a little.
@@ -444,7 +449,7 @@ func _let_by(room: Node3D) -> bool:
 	var needs := offers(room).any(func(one: Dictionary) -> bool: return one.get("does", "") == "pass")
 	if not needs or _has_pass(room):
 		return true
-	GameState.say(_who(room), Content.t("pass_first"))
+	_says(room, Content.t("pass_first"))
 	return false
 
 
