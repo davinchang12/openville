@@ -1089,17 +1089,18 @@ func catch_fire() -> void:
 
 ## Shot at. `part`: what of it was hit ("tyre", "tank", "glass", "body": core/hit_volumes.gd).
 func struck_by_shot(part: StringName, harm: float, from: Node3D, point: Vector3) -> void:
+	var at_you: bool = driver != null and driver.is_in_group("player") and from != driver
 	match part:
 		&"tyre":
 			burst_tyre(VehicleWear.wheel_near(_model, point, 1.6))
 		&"tank":
-			if wear.leaking:
+			if wear.leaking and not at_you:
 				FuelTrail.of(get_tree()).light(tank_spot(), 4.0)
 			hole_tank()
 		&"glass":
 			break_glass()
 	var wears := harm * (0.3 if part == &"body" or part == &"tank" else 0.1)
-	if driver and driver.is_in_group("player") and from != driver:
+	if at_you:
 		wears = clampf((health - SHOT_AT_LEAST) * float(def.get("toughness", 1.0)) * fittings.armour / SHOT_SHARE, 0.0, wears * SHOT_AT_YOURS)
 	take_hit(wears, from)
 
@@ -1111,8 +1112,8 @@ func take_hit(harm: float, _from: Node3D) -> void:
 ## What a hit made for a body does to a car.
 const SHOT_SHARE := 0.6
 ## The car you drive takes this much of it from those who fire at you, who are many, and is
-## left with this much health: it smokes, and it is a crash or a hit in the tank that sets
-## it on fire.
+## left with this much health. It smokes, and its tank runs out; it is a crash or a flame
+## that sets it on fire, not their bullets: from behind that took one of them ten seconds.
 const SHOT_AT_YOURS := 0.5
 const SHOT_AT_LEAST := 20.0
 

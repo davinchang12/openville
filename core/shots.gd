@@ -208,7 +208,8 @@ func fire(by: Node3D, def: Dictionary, muzzle: Vector3, aim: Vector3, spread: fl
 	for hit in hits:
 		if is_instance_valid(hit["who"]):
 			_lands(hit, def, by)
-		elif hit["who"] == null and hit["surface"] != &"water":
+		elif by == world.player and hit["who"] == null and hit["surface"] != &"water":
+			# (Yours only: a shot of theirs beside your holed tank would be the end of you.)
 			var spilt := get_tree().get_first_node_in_group("fuel_trail")
 			if spilt:
 				spilt.light(hit["at"], LIGHTS)
