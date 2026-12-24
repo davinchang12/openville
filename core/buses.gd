@@ -446,6 +446,19 @@ func _seat_them(unit: int, at_once := true) -> void:
 
 # --- What core/transit.gd asks of it ------------------------------------------------------
 
+## Where they call, line by line: {stop, at (where you wait), table and k (its number there)}.
+func calls() -> Array[Array]:
+	var out: Array[Array] = []
+	for line in lines:
+		var first := _first_stop(line)
+		var theirs: Array[Dictionary] = []
+		for k in line.stops.size():
+			var kerb: Transform3D = line.stops[k]["at"]
+			theirs.append({"stop": first + k, "at": kerb.origin - kerb.basis.z * SIGN_AHEAD + kerb.basis.x * _side * 2.2, "table": line.table, "k": k})
+		out.append(theirs)
+	return out
+
+
 func way_off(unit: int, from: Vector3) -> Transform3D:
 	var bus: Node3D = bodies[unit]
 	var out: Vector3 = bus.car.global_basis.x * _side

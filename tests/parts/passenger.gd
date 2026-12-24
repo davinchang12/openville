@@ -2,6 +2,7 @@ extends RefCounted
 ## Trains and buses, and you aboard them: core/railway.gd, core/buses.gd, core/transit.gd.
 ## In the whole of Bayport, whose railway and lines these are.
 
+const Passenger := preload("res://core/passenger.gd")
 const Timetable := preload("res://core/timetable.gd")
 const TrafficCar := preload("res://core/traffic_car.gd")
 const RailLine := preload("res://core/rail_line.gd")
@@ -39,6 +40,7 @@ func run(p_t: Node) -> void:
 	await _in_the_way()
 	await _round_the_city()
 	await _by_bus()
+	await _the_faster_way()
 	t.quickly(false)
 
 
@@ -426,6 +428,75 @@ func _by_bus() -> void:
 	await _all_out(4, wreck, "and the four who sat in it")
 	player.exit_vehicle()
 	main.wanted.clear()
+
+
+## A place marked a long walk off, with a station or a stop near you and near it: the phone
+## offers the way by train or bus, and the line goes there, and on from where you get off.
+func _the_faster_way() -> void:
+	var route: Node = main.route
+	GameState.money = 100
+	main.wanted.clear()
+	for one: Array in [[railway, railway.calls()[0], 0, 2], [buses, buses.calls()[1], 0, 2]]:
+		var service: Node = one[0]
+		var from: Dictionary = one[1][one[2]]
+		var to: Dictionary = one[1][one[3]]
+		var beside: Vector3 = to["at"] + Vector3(12, 0, 12)
+		await _go(from["at"] + Vector3.UP * 0.2)
+		# (One that has just left is not faster than walking, everywhere: here one comes.)
+		var next: Dictionary = service.next_at(from["stop"])
+		service.on_time(next["unit"])
+		Passenger.pass_time(main.day_night, maxf(service.until(next["unit"], from["stop"]) - 15.0, 0.0))
+		await t.frames(5)
+		route.mark(beside)
+		var ride: Dictionary = route.ride
+		var called: String = service.stop_name(from["stop"])
+		t.check(not ride.is_empty() and float(ride["seconds"]) < float(ride["on_foot"]) - 20.0, "from %s to %s there is something faster than walking (%s; %.0f m on foot, the next in %.0f s, there in %.0f s)" % [called, service.stop_name(to["stop"]), ride, route.metres, service.until(next["unit"], from["stop"]), service.until(next["unit"], to["stop"])])
+		if ride.is_empty():
+			continue
+		var walk: float = route.metres
+		t.check(not route.by_ride and absf(float(ride["on_foot"]) - walk / player.WALK_SPEED) < 1.0, "until you take it the line is the way on foot (%.0f m)" % walk)
+		main.phone._show("map")
+		t.check(main.phone._ride_button.visible, "the phone's map offers it (%s)" % main.phone._ride_button.text)
+		main.phone._ride_button.pressed.emit()
+		t.check(route.by_ride and Vector2(route.ahead[-1].x - ride["at"].x, route.ahead[-1].z - ride["at"].z).length() < 60.0, "taken, the line goes to where it stops")
+		main.phone._ride_button.pressed.emit()
+		t.check(not route.by_ride and absf(route.metres - walk) < 1.0, "or you walk after all")
+		route.take_ride(true)
+		service = ride["service"]
+		# (As if you had got on there: what comes before is in the checks above.)
+		var unit: int = next["unit"]
+		for k in 600:
+			if service.body_of(unit):
+				break
+			await t.frames(1)
+		transit._sit_down(service, unit, Vector2i(0, -1))
+		await t.frames(15)
+		t.check(route.by_ride and route.ahead[0].distance_to(ride["off"]) < 60.0 and route.metres < walk * 0.5, "aboard, it is the way from where you get off (%.0f m)" % route.metres)
+		said.clear()
+		var told: Array[String] = []
+		var hear := func(text: String) -> void: told.append(text)
+		GameState.notice.connect(hear)
+		for k in 30:
+			if service.open_at(unit) == ride["to"]:
+				break
+			transit.skip()
+			await t.frames(12)
+		await t.frames(20)
+		GameState.notice.disconnect(hear)
+		t.check(told.has(Content.t("ride_off_here", [service.stop_name(ride["to"])])), "at your stop you are told (%s)" % [told.slice(-3)])
+		transit.get_off()
+		await t.frames(20)
+		t.check(not transit.riding and not route.by_ride and route.kind == route.Kind.WAYPOINT and route.metres < walk * 0.5, "and from there you walk on (%.0f m)" % route.metres)
+		route.mark(Vector3.INF)
+	var here: Vector3 = railway.calls()[0][0]["at"]
+	await _go(here + Vector3.UP * 0.2)
+	route.mark(here + Vector3(150, 0, 40))
+	t.check(route.ride.is_empty(), "nothing is offered for a place round the corner")
+	GameState.money = 0
+	route.mark(railway.calls()[0][2]["at"])
+	t.check(route.ride.is_empty(), "nor without the money for it")
+	GameState.money = 100
+	route.mark(Vector3.INF)
 
 
 ## So many get out of a bus that was there, and away from it.

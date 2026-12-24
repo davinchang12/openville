@@ -116,6 +116,7 @@ core/
   passengers.gd    those who wait at a stop, get on and get off
   traffic_car.gd   one traffic car, in the streets or between towns: drives its lane, asks its traffic for the next, brakes, can be taken over; the lane under its wheels says whether it stops for lights and follows the road's surface. A patrol car is one of these: on a chase it takes the shortest way to you, out of town too, stops where the lanes lead no nearer, and drives home afterwards
   route.gd         the way to where you are going: the place you marked, a job's or a fare's goal; asked of the lanes at the wheel and of the ways on foot, and drawn by both maps
+  ride_plan.gd     is a train or a bus faster than walking there: from which stop to which, and when; the phone's map offers it
   map_sheet.gd     the map of the region as one picture of heights and one mesh in world metres: laid out once by each map, then only moved, turned and scaled
   map_icons.gd     the signs on the maps and the phone, drawn from shapes in code
   ui_style.gd      the colours, type and panels everything over the game shares
