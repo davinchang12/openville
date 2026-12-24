@@ -27,6 +27,8 @@ const LEAF := Vector3(0.74, 2.1, 0.05)
 const SLIDES := 0.7
 const DOORS_IN := 1.0
 const DOORS_SEEN := 110.0
+const INSIDE_SEEN := 75.0
+const INSIDE_LIT := 45.0
 ## Under this it is as good as standing, and solid to whoever walks into it (m/s).
 const STILL := 1.2
 ## Heard: the motors, the wheels.
@@ -53,6 +55,7 @@ class Car extends AnimatableBody3D:
 	var model: Node3D
 	var leaves: MultiMesh
 	var lamps := {}  # role -> [MeshInstance3D]
+	var light: OmniLight3D
 	## -1 where the car lies the other way round.
 	var turned := 1.0
 
@@ -91,6 +94,7 @@ func setup(kinds: Dictionary, side: float) -> void:
 		car.add_child(shape)
 		_hang_doors(car, def["doors"])
 		_fit_lamps(car)
+		_fit_out(car, k != 1)
 		add_child(car)
 		cars.append(car)
 		for z: float in def["doors"]:
@@ -157,6 +161,58 @@ func _fit_lamps(car: Car) -> void:
 			lamp.visible = false
 			car.model.add_child(lamp)
 			car.lamps[role].append(lamp)
+
+
+static var _linings: Dictionary = {}
+
+## What it is like inside: walls between the windows, a ceiling with a strip of light, poles
+## by the doors. Seen from near by, and lit in the dark while someone can see it.
+func _fit_out(car: Car, cab: bool) -> void:
+	if not _linings.has(cab):
+		var batch := MeshBatcher.new()
+		var put := func(size: Vector3, at: Vector3, color: String, lean := 0.0, kind := "paint") -> void:
+			batch.put(Shapes.rounded_box(size, minf(0.02, size[size.min_axis_index()] * 0.4)), Transform3D(Basis(Vector3.BACK, lean), at), Color(color), kind)
+		var front := -4.95 if cab else -7.42
+		var long := 7.42 - front
+		var middle := (7.42 + front) * 0.5
+		put.call(Vector3(2.16, 0.04, long), Vector3(0, 3.24, middle), "f1ece0")
+		put.call(Vector3(0.3, 0.05, long - 1.0), Vector3(0, 3.2, middle), "fff6dc", 0.0, "light")
+		var walls: Array[Vector2] = [Vector2(-3.36, 3.36), Vector2(5.04, 7.42)]
+		if not cab:
+			walls.append(Vector2(-7.42, -5.04))
+		for side: float in [-1.0, 1.0]:
+			for wall in walls:
+				var at := (wall.x + wall.y) * 0.5
+				put.call(Vector3(0.03, 0.74, wall.y - wall.x), Vector3(side * 1.225, 1.2, at), "e4ddcd", side * 0.043)
+				put.call(Vector3(0.03, 0.5, wall.y - wall.x), Vector3(side * 1.135, 2.96, at), "f1ece0", side * 0.043)
+			for z: float in [-3.3, 3.3, -5.08, 5.08]:
+				if z > front:
+					put.call(Vector3(0.045, 2.36, 0.045), Vector3(side * 0.62, 2.0, z), "f2b632")
+		for end: float in ([7.42] if cab else [7.42, -7.42]):
+			put.call(Vector3(2.3, 2.42, 0.04), Vector3(0, 2.02, end), "e4ddcd")
+			put.call(Vector3(0.8, 2.0, 0.05), Vector3(0, 1.84, end - signf(end) * 0.01), "50606a")
+		_linings[cab] = batch.build("Lining").mesh
+	var lining := MeshInstance3D.new()
+	lining.mesh = _linings[cab]
+	lining.visibility_range_end = INSIDE_SEEN
+	lining.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	car.add_child(lining)
+	car.light = OmniLight3D.new()
+	car.light.light_color = Color("fff1d6")
+	car.light.light_energy = 1.1
+	car.light.omni_range = 8.0
+	car.light.omni_attenuation = 0.6
+	car.light.position = Vector3(0, 2.9, 1.2 if cab else 0.0)
+	car.light.visible = false
+	car.add_child(car.light)
+
+
+## The lights inside: on while it is dark, in the cars someone can see into.
+func light_up(from: Vector3) -> void:
+	for car in cars:
+		var on := Materials.night > 0.25 and car.global_position.distance_to(from) < INSIDE_LIT
+		if car.light.visible != on:
+			car.light.visible = on
 
 
 static var _glows: Dictionary = {}

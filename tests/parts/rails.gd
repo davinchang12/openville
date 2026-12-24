@@ -74,12 +74,16 @@ func _line() -> void:
 	t.check(line != null and line.stations.size() == 6 and line.length > 5000.0, "a railway goes across the island, with six stations on it (%.1f km)" % (line.length / 1000.0))
 	var steepest := 0.0
 	var buried := 0.0
+	var worst := Vector3.ZERO
 	for k in range(1, line.points.size()):
 		var a: Vector3 = line.points[k - 1]
 		var b: Vector3 = line.points[k]
 		steepest = maxf(steepest, absf(b.y - a.y) / maxf(Vector2(b.x - a.x, b.z - a.z).length(), 0.1))
-		buried = maxf(buried, main.world_gen.height(b.x, b.z) - b.y)
-	t.check(steepest < 0.07 and buried < 0.35, "no steeper than a train can climb, and nowhere under the ground (%.1f%%, %.2f m)" % [steepest * 100.0, buried])
+		var under: float = main.world_gen.height(b.x, b.z) - b.y
+		if under > buried:
+			buried = under
+			worst = b
+	t.check(steepest < 0.07 and buried < 0.35, "no steeper than a train can climb, and nowhere under the ground (%.1f%%, %.2f m at %s)" % [steepest * 100.0, buried, worst.snappedf(1.0)])
 	var closest := INF
 	for house: Dictionary in main.settlements.get_meta("buildings", []):
 		for corner: Vector2 in house["corners"]:
@@ -154,11 +158,11 @@ func _at_the_platform() -> void:
 	for door: Node3D in body.doorways:
 		var floor_there: float = railway.line.floor_at(door.global_position.x, door.global_position.z)
 		step = maxf(step, absf(door.global_position.y - floor_there) if not is_nan(floor_there) else INF)
-		var on: Vector3 = railway.line.frame(railway.line.stations[REDCLIFF]["s"]).affine_inverse() * door.global_position
-		gap = maxf(gap, absf(absf(on.x) - (RailLine.TRACK + RailLine.EDGE)))
+		gap = maxf(gap, absf(railway.line.distance(door.global_position.x, door.global_position.z) - (RailLine.TRACK + RailLine.EDGE)))
 	t.check(step < 0.25 and gap < 0.35, "every door at the platform: a step of %.2f m over a gap of %.2f m" % [step, gap])
-	var on_board := await _until(func() -> bool: return railway.crowd.waiting([railway.station_of(stop), railway.side_of(stop)]) < waits, 12.0)
-	t.check(on_board, "those who waited get on (%d aboard before, %d now)" % [full, body.aboard()])
+	var fewest: int = body.aboard()
+	var on_board := await _until(func() -> bool: return body.aboard() >= fewest + mini(waits, 2), 12.0)
+	t.check(on_board, "some get off, and those who waited get on (%d aboard, then %d, then %d)" % [full, fewest, body.aboard()])
 
 
 func _aboard() -> void:
@@ -175,8 +179,12 @@ func _aboard() -> void:
 	var door: Node3D = body.door_nearest(player.global_position)
 	player.global_position = railway.way_off(0, door.global_position).origin
 	await t.frames(3)
+	if player.focus == null:
+		print("NO FOCUS at ", player.global_position, " door ", door.global_position, " open ", body.is_open(), " in ", door.is_in_group("interactable"), " busy ", player.busy, " thrown ", player.thrown, " mover ", player._mover, " left ", railway.state(0))
+		door.interact(player)
 	var glows: bool = player.focus != null and body.doorways.has(player.focus)
-	player.focus.interact(player)
+	if player.focus:
+		player.focus.interact(player)
 	await t.frames(60)
 	t.check(glows and transit.aboard(railway, 0) and transit.paid and not transit.ticket, "through the open door, and you are aboard with a ticket (%s)" % glows)
 	var car: Node3D = body.cars[transit.seat.x]

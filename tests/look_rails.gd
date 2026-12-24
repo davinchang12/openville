@@ -49,18 +49,18 @@ func _trains() -> void:
 	await _look._go(_on(red, Vector3(30, 0, 40)))
 	await _look._wait(60)
 	await _in_at(_railway, 2, 15.0)
-	await _look._shot("rails_station", _on(red, Vector3(-24, 7.5, 40)), _on(red, Vector3(0, 1.0, 0)), 55)
+	await _look._shot("rails_station", _on(red, Vector3(-9.5, 4.6, 45)), _on(red, Vector3(1.0, 1.4, 12)), 60)
 	await _look._shot("rails_platform", _on(red, Vector3(5.6, 2.6, 24)), _on(red, Vector3(2.6, 1.9, 0)), 65)
 	await _look._shot("rails_train", _on(red, Vector3(-7.5, 2.4, -32)), _on(red, Vector3(1, 2.0, -14)), 55)
 	await _look._shot("rails_station_far", _on(red, Vector3(90, 30, 90)), _on(red, Vector3(0, 0, 0)), 50)
 	await _in_at(_railway, 2, 21.5)
-	await _look._shot("rails_station_night", _on(red, Vector3(-20, 5.5, 36)), _on(red, Vector3(0, 1.5, 0)), 55)
+	await _look._shot("rails_station_night", _on(red, Vector3(-9.5, 4.6, 45)), _on(red, Vector3(1.0, 1.4, 12)), 60)
 	await _look._shot("rails_platform_night", _on(red, Vector3(5.6, 2.6, 24)), _on(red, Vector3(2.6, 1.9, 0)), 65)
 	var middle: float = line.stations[1]["s"]
 	await _look._go(_on(middle, Vector3(30, 0, 40)))
 	await _look._wait(60)
 	await _in_at(_railway, 1, 14.0)
-	await _look._shot("rails_central", _on(middle, Vector3(34, 9, 52)), _on(middle, Vector3(0, 3.0, 0)), 58)
+	await _look._shot("rails_central", _on(middle, Vector3(6, 7, 72)), _on(middle, Vector3(0, 3.0, 10)), 55)
 	await _look._shot("rails_central_inside", _on(middle, Vector3(4.6, 2.7, 34)), _on(middle, Vector3(1.0, 3.0, 0)), 68)
 	# Over the water, with a train on it.
 	var over := _longest_deck()
@@ -73,8 +73,8 @@ func _trains() -> void:
 	var crossing: Node3D = _railway.crossings[0]
 	await _look._go(crossing.global_position + Vector3(20, 0, 20))
 	_main.day_night.set_time(11.0)
-	_train_at(crossing.s - 60.0)
-	await _look._wait(70)
+	_train_at(crossing.s - 330.0)
+	await _look._wait(620)
 	var road: Vector3 = _railway.line.crossings[0]["road"]
 	var beside := Vector3(-road.z, 0, road.x)
 	await _look._shot("rails_crossing", crossing.global_position - road * 24.0 + beside * 5.0 + Vector3.UP * 3.0, crossing.global_position + Vector3.UP * 1.2, 60)
@@ -101,7 +101,6 @@ func _longest_deck() -> float:
 
 func _riding() -> void:
 	var player: Node3D = _main.player
-	var game_camera: Camera3D = _main.camera_rig._camera
 	_transit.inspected = 1.0
 	await _look._go(_on(_railway.line.stations[1]["s"], Vector3(12, 0, 0)))
 	var unit := await _in_at(_railway, 1, 16.5)
@@ -109,17 +108,28 @@ func _riding() -> void:
 	_transit.board(_railway, unit, _railway.body_of(unit).doorways[2])
 	Passenger.pass_time(_main.day_night, 45.0)
 	await _look._wait(90)
-	var car: Node3D = _railway.body_of(unit).cars[_transit.seat.x]
-	var at := func(p: Vector3) -> Vector3: return car.global_transform * p
-	var you: Vector3 = car.global_transform.affine_inverse() * player.global_position
-	await _look._shot("rails_inside", at.call(Vector3(0.0, 2.35, you.z + 3.4)), at.call(Vector3(you.x * 0.6, 1.7, you.z)), 70)
-	await _look._shot("rails_window", at.call(Vector3(0.1, 2.0, you.z + 0.4)), at.call(Vector3(-6.0, 1.7, you.z - 3.0)), 70)
-	game_camera.make_current()
+	await _inside(unit, "rails_inside", true)
+	_main.day_night.set_time(11.0)
+	await _look._wait(5)
+	_railway.body_of(unit)
+	await _look._wait(5)
+	await _inside(unit, "rails_inside_day", false)
+	_main.camera_rig._camera.make_current()
 	await _look._wait(10)
 	await _picture("rails_ride")
 	_transit.skip()
 	_transit.get_off()
 	player.visible = false
+
+
+func _inside(unit: int, called: String, window: bool) -> void:
+	var player: Node3D = _main.player
+	var car: Node3D = _railway.body_of(unit).cars[_transit.seat.x]
+	var at := func(p: Vector3) -> Vector3: return car.global_transform * p
+	var you: Vector3 = car.global_transform.affine_inverse() * player.global_position
+	await _look._shot(called, at.call(Vector3(0.0, 2.35, you.z + 3.4)), at.call(Vector3(you.x * 0.6, 1.7, you.z)), 70)
+	if window:
+		await _look._shot("rails_window", at.call(Vector3(0.1, 2.0, you.z + 0.4)), at.call(Vector3(-6.0, 1.7, you.z - 3.0)), 70)
 
 
 ## What the player's own camera sees.
@@ -145,7 +155,28 @@ func _stops() -> void:
 		await _look._wait(60)
 		await _in_at(_buses, stop, one[2])
 		await _look._shot(one[0], kerb * Vector3(6.5, 2.6, -13.0), kerb * Vector3(0, 1.3, -1.0), 58)
-	var kerb: Transform3D = _buses.lines[0].stops[4]["at"]
+	_transit.inspected = 0.0
+	var stop := 3
+	var kerb: Transform3D = _buses.lines[0].stops[stop]["at"]
+	await _look._go(kerb.origin + kerb.basis.x * 5.0)
+	_look._settle(kerb.origin)
+	_main.day_night.set_time(12.0)
+	await _look._wait(60)
+	var unit := await _in_at(_buses, stop, 12.0)
+	GameState.money = 100
+	_main.player.visible = true
+	_transit.board(_buses, unit, _buses.body_of(unit).doorways[1])
+	await _look._wait(900)
+	_main.camera_rig._camera.make_current()
+	await _look._wait(5)
+	await _picture("bus_ride")
+	var car: Node3D = _buses.body_of(unit).car
+	var you: Vector3 = car.global_transform.affine_inverse() * _main.player.global_position
+	await _look._shot("bus_inside", car.global_transform * Vector3(0.1, 2.3, you.z + 2.6), car.global_transform * Vector3(you.x * 0.5, 1.7, you.z - 0.5), 72)
+	_transit.skip()
+	_transit.get_off()
+	_main.player.visible = false
+	kerb = _buses.lines[0].stops[4]["at"]
 	await _look._go(kerb.origin + kerb.basis.x * 5.0)
 	_look._settle(kerb.origin)
 	_main.day_night.set_time(9.0)

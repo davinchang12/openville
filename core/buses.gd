@@ -398,7 +398,7 @@ func _call(unit: int, bus: Node3D, stop: int) -> void:
 	_seat_them(unit)
 	crowd.call_at(stop, doors, bus.car._model.seats.size() - 2 - _load[unit], off, func() -> void:
 		_load[unit] += 1
-		if bodies.get(unit) == bus:
+		if bodies.has(unit) and _runs(unit):
 			_seat_them(unit))
 
 

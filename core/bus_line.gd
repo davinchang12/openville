@@ -8,7 +8,7 @@ const Timetable := preload("res://core/timetable.gd")
 const Lanes := preload("res://core/lanes.gd")
 
 ## Turning back is for the end of the road only: it counts as so many metres.
-const TURN_BACK := 5000.0
+const TURN_BACK := 1200.0
 ## Round at the end of a road: how wide (m), and how far past the end.
 const ROUND := 5.0
 const PAST := 6.5

@@ -32,6 +32,7 @@ const REACH := 40.0
 ## ground (m).
 const OVER_ROAD := 6.6
 const VIADUCT_FROM := 5.0
+const UNDER_DECK := 1.4
 ## A platform: its edge from the middle of its track, how wide and how high it is, half of
 ## its length, and how long the ramps at its ends are (m).
 const EDGE := 1.52
@@ -288,10 +289,17 @@ func _nearest_to(x: float, z: float, on_ground: bool) -> Vector3:
 ## The ground at a place once it is cut and filled for the track, given what it is without.
 ## Called for every terrain sample there is, so it allocates nothing.
 func shape(x: float, z: float, h: float) -> float:
-	var near := _nearest_to(x, z, true)
+	var near := _nearest_to(x, z, false)
 	if near.x < 0.0 or near.z >= REACH:
 		return h
 	var k := int(near.x)
+	if deck[k] and deck[k + 1]:
+		# (Under a bridge the ground is left alone, but where a hill would come up through it.)
+		h = minf(h, lerpf(points[k].y, points[k + 1].y, near.y) - UNDER_DECK + maxf(0.0, near.z - HALF_WIDTH) / BLEND_RISE)
+		near = _nearest_to(x, z, true)
+		if near.x < 0.0 or near.z >= REACH:
+			return h
+		k = int(near.x)
 	var flat := AT_STATION if _wide[k] and _wide[k + 1] else HALF_WIDTH
 	var y := lerpf(points[k].y, points[k + 1].y, near.y)
 	if near.z <= flat:
