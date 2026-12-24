@@ -50,6 +50,8 @@ const DROP := 22.0
 const DROP_OVER := 5.0
 ## A quay stands over the water: the ground is that deep this far in under it already.
 const UNDER_QUAY := 9.0
+## The ground's color in the city.
+const PAVED := Color("6b6b66")
 
 
 ## gates: where the city's roads reach its edge (see CityBuilder.gates()).
@@ -144,6 +146,13 @@ func _by_the_sea(shore: Vector2, gap: float, h: float) -> float:
 	return h
 
 
+## Is the ground from one x to another at a z all the level floor the city stands on? (Asked
+## at both ends: what lies between them is no nearer to its edge than a quarter of the way
+## from one to the other, for the outline bends less than half a metre a metre.)
+func is_floor(from_x: float, to_x: float, z: float) -> bool:
+	return maxf(city_gap(from_x, z), city_gap(to_x, z)) < -UNDER_QUAY - 2.0 - (to_x - from_x) * 0.25
+
+
 func height(x: float, z: float) -> float:
 	# The city sits on flattened ground; the land eases back to nature around it.
 	var dc := city_gap(x, z)
@@ -218,7 +227,7 @@ func is_forest(x: float, z: float) -> bool:
 func ground_color(x: float, z: float, h: float, slope: float) -> Color:
 	var gap := city_gap(x, z)
 	if gap <= 0.0:
-		return Color("6b6b66")
+		return PAVED
 	var to_road := road_distance(x, z)
 	if to_road < RoadNetwork.HALF_WIDTH:
 		return Color("4a4a48")

@@ -77,6 +77,7 @@ func _process(delta: float) -> void:
 		if _flash_time <= 0.0:
 			_flash.queue_free()
 			_flash = null
+	set_process(_flash != null or health < SMOKE_BELOW)
 
 
 ## Darker as it gets beaten up (a soot overlay); charred all over once burnt out.

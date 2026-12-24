@@ -54,6 +54,7 @@ const WADE_SLOWEST := 0.45
 const Humanoid := preload("res://core/humanoid.gd")
 const Injury := preload("res://core/injury.gd")
 const Boat := preload("res://core/boat.gd")
+const Screen := preload("res://core/screen.gd")
 const HEIGHT := 1.8
 const LOW_HEIGHT := 1.2
 ## Crouching at this speed or more (m/s) is a slide: off at SLIDE_SPEED or as fast as you were
@@ -88,6 +89,7 @@ var vehicle: Node3D = null
 var brawl: Node
 var rival: Node3D
 var focus: Node3D = null
+var _focused_in := -1  # the picture it was last looked for in
 ## At a car's door, getting in: {"car", "left"} (the car, and the seconds still to go),
 ## or empty. See `get_in`.
 var getting_in := {}
@@ -584,6 +586,9 @@ func _footsteps(ground_speed: float, delta: float) -> void:
 
 ## Finds the closest usable thing within reach and makes it glow softly.
 func update_focus() -> void:
+	if Screen.sparing and Engine.get_process_frames() == _focused_in:
+		return  # (once a picture will do, however many steps it takes)
+	_focused_in = Engine.get_process_frames()
 	var best: Node3D = null
 	var best_distance := INTERACT_RANGE
 	# (Through all of them, not through core/nearby.gd: a view is drawn up for whoever

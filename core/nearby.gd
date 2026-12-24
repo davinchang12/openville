@@ -20,6 +20,8 @@ extends Node
 ## - Someone who joined or left the group since. The view is drawn up again when the
 ##   head count is not what it was. One leaving the group as another joins, in the same
 ##   step and without leaving the scene, goes unseen until the step ends.
+## - Where the device has little to spare (Screen.sparing) a view is kept for all the steps
+##   between two pictures, and questions reach `SLACK_KEPT` further.
 ## - Someone picked up and put down further than `SLACK` away is found where they were
 ##   until the step ends. (A car asking who is ahead misses them for a sixtieth of a second.)
 
@@ -33,6 +35,11 @@ const CELL := 32.0
 ## blast (47 m/s) outruns it in a frame over 21 ms, and nobody asks after those: who is
 ## in the air cannot be hit again, cannot tell, and is not braked for.
 const SLACK := 1.0
+## The same for a view that lasts a picture and the three steps after it, 50 ms each: 4 m
+## is a car doing 40 m/s.
+const SLACK_KEPT := 4.0
+
+const Screen := preload("res://core/screen.gd")
 
 ## Group name -> {Vector2i cell -> Array of nodes}, and the group's head count when drawn up.
 var _cells: Dictionary = {}
@@ -45,18 +52,20 @@ var rebuilds := 0
 func _ready() -> void:
 	# (Connected before the first scene exists, so before anything that waits for a
 	# step: the views are gone by the time anyone else hears the step has begun.)
-	get_tree().physics_frame.connect(_forget)
+	get_tree().physics_frame.connect(func() -> void:
+		if not Screen.sparing:
+			_forget())
 	get_tree().process_frame.connect(_forget)
 	get_tree().node_removed.connect(_on_node_removed)
 
 
 func around(group: StringName, at: Vector3, radius: float) -> Array:
-	var reach := radius + SLACK
+	var reach := radius + (SLACK_KEPT if Screen.sparing else SLACK)
 	return _within(group, at.x - reach, at.x + reach, at.z - reach, at.z + reach)
 
 
 func along(group: StringName, from: Vector3, to: Vector3, width: float) -> Array:
-	var reach := width + SLACK
+	var reach := width + (SLACK_KEPT if Screen.sparing else SLACK)
 	return _within(group, minf(from.x, to.x) - reach, maxf(from.x, to.x) + reach, minf(from.z, to.z) - reach, maxf(from.z, to.z) + reach)
 
 

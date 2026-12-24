@@ -81,7 +81,7 @@ func _a_tile(t: Node, gen: RefCounted) -> void:
 		slices += 1
 	t.check(slices > 5 and sliced.verts == whole.verts and sliced.faces == whole.faces and sliced.indices == whole.indices and sliced.plants == whole.plants,
 			"a tile worked out a little at a time (%d times) is the same tile" % slices)
-	t.check(whole.faces.size() == 64 * 64 * 6, "there is ground to stand on in all of it")
+	t.check(absf(area(whole) - Terrain.TILE * Terrain.TILE) < 1.0, "there is ground to stand on in all of it (%.0f m²)" % area(whole))
 
 	# Along the shore: what is well under the sea is not drawn, what is above it all is.
 	var shore := Vector2i.ZERO
@@ -111,6 +111,16 @@ func _a_tile(t: Node, gen: RefCounted) -> void:
 	t.check(wet < tile.indices[0].size() / 3 * 0.12, "and hardly any of it deep under (%d triangles)" % wet)
 	t.check(tile.indices[1].size() < tile.indices[0].size() * 0.4 and tile.indices[2].size() < tile.indices[1].size() * 0.5 and not tile.indices[2].is_empty(),
 			"coarser versions have fewer triangles (%d, %d, %d)" % [tile.indices[0].size() / 3, tile.indices[1].size() / 3, tile.indices[2].size() / 3])
+
+
+## What there is to stand on in a tile, seen from above (m²).
+static func area(tile: Tile) -> float:
+	var out := 0.0
+	for i in range(0, tile.faces.size(), 3):
+		var a := tile.faces[i + 1] - tile.faces[i]
+		var b := tile.faces[i + 2] - tile.faces[i]
+		out += absf(a.x * b.z - a.z * b.x) * 0.5
+	return out
 
 
 ## The dice as they were thrown before the plants were drawn in squares.
