@@ -58,12 +58,12 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | 2 | Health, stamina, armour | regen only up to 50%, five armour tiers, stamina drains health when spent | health regen to full, energy as stamina, no armour | 1 | M2 |
 | 3 | Falls and being hit | fall damage, ragdoll, hit by cars | falls hurt by landing speed; cars throw people and you; a rider is thrown off; thrown by rule, no ragdoll (R5) | 2 | done |
 | 4 | Cover | snap, peek, blind fire | none | 0 | M2 |
-| 5 | Stealth | steps heard as far as pace, ground and rain let them; an officer notices you crouched from nearer and later, in the dark later still; a whistle to draw someone; from behind, an arm round the neck and no witness (7.2, `tests/parts/stealth.gd`) | 2 | done |
+| 5 | Stealth | stealth mode, takedowns, noise | steps heard as far as pace, ground and rain let them; an officer notices you crouched from nearer and later, in the dark later still; a whistle to draw someone; from behind, an arm round the neck and no witness (7.2, `tests/parts/stealth.gd`) | 2 | done |
 | 6 | Swimming and diving | dive, about 15 s of breath plus skill, scuba | dive where you look on 15 s of breath, up to 45 with practice; under the surface near, blue, dull to the ear; a wreck with crates, coral and fish off the pier (7.3, `tests/parts/sea.gd`); no scuba | 2 | done |
 | 7 | Parachute | steer, brake, land | none | 0 | M8 |
 | 8 | Cameras | third person at several distances, first person, cinematic, aim | three distances, first person on foot and at the wheel (a dashboard with dials, your hands on the wheel), a cinematic one at the wheel that cuts between four sides, look behind, aim; one key goes through them (4.9, `tests/parts/camera.gd`) | 2 | done |
-| 9 | Skills | seven that grow by doing: stamina, strength, driving, shooting, breath, stealth, flying; quick at first, slower the better you are, saved; what a run costs, how hard a blow is, the grip a driver finds, how long a breath and the slow seconds last, how far steps carry (nothing flies yet) (9.1, `tests/parts/skills.gd`) | 2 | done |
-| 10 | A special ability | time slowed to about a third for up to 8 s, on foot or at the wheel, earned by climbs, takedowns, what a dive brings up and driving fast without a scratch (9.2, `tests/parts/skills.gd`) | 2 | done |
+| 9 | Skills | eight that grow by doing (175 m run = +1% stamina) | seven that grow by doing: stamina, strength, driving, shooting, breath, stealth, flying; quick at first, slower the better you are, saved; what a run costs, how hard a blow is, the grip a driver finds, how long a breath and the slow seconds last, how far steps carry (nothing flies yet) (9.1, `tests/parts/skills.gd`) | 2 | done |
+| 10 | A special ability | one per protagonist: slowed time on foot or at the wheel, a rage | time slowed to about a third for up to 8 s, on foot or at the wheel, earned by climbs, takedowns, what a dive brings up and driving fast without a scratch (9.2, `tests/parts/skills.gd`) | 2 | done |
 
 ### Combat
 
@@ -150,7 +150,7 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | 59 | Phone | calls, texts, web, camera, quick save | map and jobs | 1 | M5 |
 | 60 | Saving | autosave, quick save, several slots | eight slots with where, when and a picture; quick save on F5; an autosave that waits for a safe moment; older saves brought up to date, damaged ones survived (`tests/parts/saves.gd`) | 2 | – |
 | 61 | Menus and settings | pause, options, rebinding | title over the living city, a pause that stops everything, picture, volume, language and look settings, every key and pad button movable; by keys, pad and finger (`tests/parts/front.gd`, `tests/web_look.py`) | 2 | – |
-| 62 | Radio and music | four stations of our own music, on the air whether you listen or not, a dial on one key, hosts who tell what you have been up to; heard from the car beside you, dull under water (4.8, `tests/parts/radio.gd`) | 2 | done |
+| 62 | Radio and music | stations, a way to pick one, news that follows the story | four stations of our own music, on the air whether you listen or not, a dial on one key, hosts who tell what you have been up to; heard from the car beside you, dull under water (4.8, `tests/parts/radio.gd`) | 2 | done |
 
 **Total today: 40 of 186** (62 rows × 3). Zero in 32 rows, one in 21, two in 8, three in 1.
 
