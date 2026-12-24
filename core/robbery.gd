@@ -51,7 +51,7 @@ func setup(p_world: Node) -> void:
 	GameState.crime.connect(_on_crime)
 	world.day_night.hour_changed.connect(func(_hour: int) -> void: _bar_the_shirt())
 	GameState.changed.connect(func() -> void:
-		if GameState.outfit != _shirt:
+		if GameState.seen_in() != _shirt:
 			_bar_the_shirt())
 
 
@@ -71,7 +71,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func counter() -> Dictionary:
 	var player: Node3D = world.player
 	var ahead := Vector3.FORWARD.rotated(Vector3.UP, player.facing())
-	for c: Dictionary in world.shop_counters:
+	var rooms: Node = world.systems.get("rooms")
+	for c: Dictionary in world.shop_counters + (rooms.tills() if rooms else []):
 		var to: Vector3 = c["counter"] - player.global_position
 		if absf(to.y) > 2.5:
 			continue
@@ -84,6 +85,8 @@ func counter() -> Dictionary:
 
 func _clerk_of(shop: String) -> Node3D:
 	var clerk: Variant = world._clerks.get(shop)
+	if clerk == null and world.systems.has("rooms"):
+		clerk = world.systems["rooms"].server_of(shop)
 	return clerk if is_instance_valid(clerk) else null
 
 
@@ -171,7 +174,7 @@ func _over() -> void:
 	now = {}
 	if is_instance_valid(was["clerk"]) and _gun == null:
 		_as_before(was["clerk"])
-	past[was["shop"]] = {"day": world.day_night.day, "shirt": GameState.outfit}
+	past[was["shop"]] = {"day": world.day_night.day, "shirt": GameState.seen_in()}
 	if int(was["given"]) > 0:
 		robbed.emit(was["shop"], int(was["given"]))
 	if not was["told"]:
@@ -217,11 +220,19 @@ func _shoot_it_out(delta: float) -> void:
 ## Whoever you robbed does not serve that shirt again for a while. (Change it, and you
 ## are a customer.)
 func _bar_the_shirt() -> void:
-	_shirt = GameState.outfit
+	_shirt = GameState.seen_in()
 	for shop: String in past:
 		var till: Node3D = world._find_by_key("shop:" + shop)
 		if till:
-			till.barred = past[shop]["shirt"] == GameState.outfit and world.day_night.day - int(past[shop]["day"]) < REMEMBERS
+			till.barred = bars(shop)
+
+
+## Does whoever serves there know you by what you wear?
+func bars(shop: String) -> bool:
+	if not past.has(shop):
+		return false
+	var shirt := String(past[shop]["shirt"])
+	return (shirt if shirt != "" else "blue") == GameState.seen_in() and world.day_night.day - int(past[shop]["day"]) < REMEMBERS
 
 
 ## How far along it is (0 to 1), or -1: for the bar on the screen.

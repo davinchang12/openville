@@ -5,11 +5,16 @@ extends RefCounted
 ## from what each witness saw. "" is what nobody could see.
 
 const FOOT := "foot"
+const NONE := "none"
+## How much of being them is left when the hat is not the one (a hat comes off easily).
+const OTHER_HAT := 0.6
 ## On foot when the police were told of a car, or the other way round: they might be the
 ## one only this near to where they were last seen (m).
 const NEARBY := 40.0
 
 var shirt := ""
+## A hat: its colour, NONE for a bare head, "" when nobody could see.
+var hat := ""
 var ride := ""  # FOOT, or a vehicle's id
 var paint := ""  # that vehicle's colour
 var going := ""  # "north", "east", "south", "west": not for telling them by
@@ -20,7 +25,8 @@ static func of(player: Node3D) -> RefCounted:
 	var look: RefCounted = new()
 	var car: Node3D = player.vehicle
 	if car == null or car.def.get("rider_visible", false):
-		look.shirt = GameState.outfit if GameState.outfit != "" else "blue"
+		look.shirt = GameState.seen_in()
+		look.hat = GameState.hat if GameState.hat != "" else NONE
 	look.ride = FOOT if car == null else car.vehicle_id
 	look.paint = "" if car == null else paint_of(car.def, car.paint)
 	var way: Vector3 = player.velocity if car == null else -car.global_transform.basis.z * car.speed
@@ -39,19 +45,21 @@ func known() -> bool:
 
 
 func same(other: RefCounted) -> bool:
-	return shirt == other.shirt and ride == other.ride and paint == other.paint
+	return shirt == other.shirt and hat == other.hat and ride == other.ride and paint == other.paint
 
 
 ## Seen now: this is how they look. (What could not be seen is as it was known.) True:
 ## that was news, for telling them by.
 func update(look: RefCounted) -> bool:
 	var was := [shirt, ride, paint]
+	var hatted: bool = hat != "" and look.hat != "" and look.hat != hat
 	if look.shirt != "":
 		shirt = look.shirt
+		hat = look.hat
 	ride = look.ride
 	paint = look.paint
 	going = look.going
-	return was != [shirt, ride, paint]
+	return hatted or was != [shirt, ride, paint]
 
 
 ## Told of how they looked before the police last saw them: only what is not known yet.
@@ -61,6 +69,7 @@ func fill_in(look: RefCounted) -> bool:
 	if shirt != "" or look.shirt == "":
 		return false
 	shirt = look.shirt
+	hat = look.hat
 	return true
 
 
@@ -70,6 +79,8 @@ func fits(look: RefCounted, gap: float) -> float:
 	var by_shirt := 0.5
 	if shirt != "" and look.shirt != "":
 		by_shirt = 1.0 if shirt == look.shirt else 0.0
+		if hat != "" and look.hat != "" and hat != look.hat:
+			by_shirt *= OTHER_HAT
 	if ride == look.ride and paint == look.paint:
 		if ride == FOOT:
 			return by_shirt
@@ -84,6 +95,8 @@ func words() -> String:
 	var parts: Array[String] = []
 	if shirt != "":
 		parts.append(Content.t("suspect_shirt", [Content.t("color_" + shirt)]))
+	if hat != "" and hat != NONE:
+		parts.append(Content.t("suspect_hat", [Content.t("color_" + hat)]))
 	if ride == FOOT:
 		parts.append(Content.t("suspect_on_foot"))
 	elif ride != "":

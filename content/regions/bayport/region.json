@@ -91,6 +91,7 @@
 		"districts": {
 			"heron_beach": {
 				"name": {"en": "Heron Beach", "id": "Heron Beach"},
+				"prices": 1.2,
 				"buildings": {
 					"floors": [2, 4],
 					"facades": ["deco", "deco", "deco", "arcade", "modern"],
@@ -109,6 +110,7 @@
 			},
 			"glasswater": {
 				"name": {"en": "Glasswater", "id": "Glasswater"},
+				"prices": 1.5,
 				"buildings": {
 					"floors": [3, 4],
 					"facades": ["modern", "loft", "modern", "arcade"],
@@ -130,6 +132,7 @@
 			},
 			"lantern_row": {
 				"name": {"en": "Lantern Row", "id": "Lantern Row"},
+				"prices": 1.1,
 				"buildings": {
 					"floors": [2, 4],
 					"facades": ["deco", "arcade", "loft", "arcade"],
@@ -151,6 +154,7 @@
 			},
 			"banyan_gardens": {
 				"name": {"en": "Banyan Gardens", "id": "Banyan Gardens"},
+				"prices": 0.9,
 				"buildings": {
 					"floors": [1, 2],
 					"facades": ["loft", "arcade", "modern"],
@@ -176,6 +180,7 @@
 			},
 			"kiln_yard": {
 				"name": {"en": "Kiln Yard", "id": "Kiln Yard"},
+				"prices": 0.8,
 				"buildings": {
 					"floors": [2, 3],
 					"facades": ["loft", "loft", "arcade"],
@@ -201,6 +206,7 @@
 			},
 			"port_callan": {
 				"name": {"en": "Port Callan", "id": "Port Callan"},
+				"prices": 0.8,
 				"buildings": {
 					"floors": [1, 2],
 					"facades": ["loft", "modern"],
@@ -223,6 +229,7 @@
 			},
 			"halyard_marina": {
 				"name": {"en": "Halyard Marina", "id": "Halyard Marina"},
+				"prices": 1.3,
 				"buildings": {
 					"floors": [2, 3],
 					"facades": ["modern", "deco", "arcade"],

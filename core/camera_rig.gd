@@ -17,6 +17,8 @@ const STYLES := {
 	&"follow": {"back": 5.0, "up": 1.5, "right": 0.0, "fov": 70.0, "hold": 14.0, "driving": {"back": 7.5, "up": 1.8}},
 	&"aim": {"back": 1.6, "up": 1.55, "right": 0.5, "fov": 55.0, "hold": 30.0, "driving": {"back": 4.5, "up": 1.8}},
 	&"first": {"back": 0.0, "up": 1.64, "right": 0.0, "fov": 78.0, "hold": 60.0, "driving": {}},
+	&"mirror": {"back": 1.95, "up": 1.12, "right": 0.0, "fov": 58.0, "hold": 14.0, "driving": {}},
+	&"close": {"back": 1.05, "up": 1.56, "right": 0.0, "fov": 40.0, "hold": 14.0, "driving": {}},
 	&"cinematic": {"back": 6.0, "up": 1.2, "right": 0.0, "fov": 45.0, "hold": 14.0, "driving": {}},
 }
 ## What the `view` key goes through on foot and at the wheel: a style, and for "follow" how
@@ -57,6 +59,9 @@ var pitch := -0.35
 ## The camera stays above this height (the world sets it just over the sea's surface, so
 ## looking up at a swimmer doesn't put the camera under water).
 var min_height := -INF
+
+## A light head (core/indoors.gd): aside, up (m) and over (radians).
+var sway := Vector3.ZERO
 
 var _spring: SpringArm3D
 var _camera: Camera3D
@@ -149,8 +154,9 @@ func _process(delta: float) -> void:
 	if _camera:
 		_shake = maxf(0.0, _shake - delta * 2.0)
 		var shaken := _shake * (0.08 if in_first() else 0.25)  # (inside a head it is a nod)
-		_camera.h_offset = randf_range(-1.0, 1.0) * shaken
-		_camera.v_offset = randf_range(-1.0, 1.0) * shaken
+		_camera.h_offset = randf_range(-1.0, 1.0) * shaken + sway.x
+		_camera.v_offset = randf_range(-1.0, 1.0) * shaken + sway.y
+		_camera.rotation.z = sway.z
 	_mouse_idle += delta
 	var driving := _driving()
 	var shown := shows()

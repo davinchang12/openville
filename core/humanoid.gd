@@ -145,6 +145,9 @@ var _stroke := 0.0
 
 ## What colour everything about them is.
 var _paint: ShaderMaterial
+## How they look by who they are, and what `dress` has put over that.
+var _by_nature := {}
+var _dressed := {}
 
 
 func configure(p_shirt: String, p_pants: String, p_skin: String, p_hijab := false) -> void:
@@ -159,6 +162,55 @@ func set_shirt(color_name: String) -> void:
 	shirt = color_name
 	if _mesh:
 		_paint.set_shader_parameter(&"top_color", Content.color(shirt))
+
+
+## Dressed piece by piece, and with other hair than their own: whoever chooses what they wear
+## (you, core/clothes.gd). Whatever is not named stays as it follows from who they are.
+##   "legs", "sleeves", "head": as Body.of has them, "more": its hat and glasses
+##   "style", "beard", "clipped": see `looks` in core/person.gdshader
+##   "colors": {a uniform's name: Color}, "pattern": a print, "inked": Vector4, "motifs": the
+##   sheet of tattoos
+func dress(how: Dictionary) -> void:
+	_dressed = how
+	if _pelvis:
+		_put_on(_by_nature.merged(how, true))
+
+
+func _put_on(how: Dictionary) -> void:
+	var in_skirt: bool = how["legs"] in ["skirt", "long_skirt"]
+	if in_skirt and _pelvis.get_bone_count() < Body.ALL:
+		for bone in range(Body.BONES, Body.ALL):
+			_add_bone(bone, Body.joints(how["woman"]), 0.0)
+	_skirt = in_skirt
+	for bone in range(Body.BONES, _pelvis.get_bone_count()):
+		_pelvis.set_bone_pose_scale(bone, Vector3(1.0, 1.0, _lap_to))
+	_mesh.mesh = Body.of(how["woman"], how["legs"], how["sleeves"], false, how["head"], how.get("more", {}))
+	_mesh.skin = Body.skin(how["woman"], how["weight"], _pelvis.get_bone_count())
+	if not _paint.has_meta(&"dressed"):
+		var plain := _paint
+		_paint = Materials.dressed_material()
+		_paint.set_meta(&"dressed", true)
+		for color: StringName in [&"skin_color", &"top_color", &"bottom_color", &"hair_color", &"shoe_color", &"cloth_color"]:
+			_paint.set_shader_parameter(color, plain.get_shader_parameter(color))
+		_mesh.material_override = _paint
+	_paint.set_shader_parameter(&"looks", Vector4(how["style"], how["beard"], 1.0 if how["woman"] else 0.25, how["clipped"]))
+	_paint.set_shader_parameter(&"pattern", float(how.get("pattern", 0)))
+	_paint.set_shader_parameter(&"inked", how.get("inked", Vector4.ZERO))
+	_paint.set_shader_parameter(&"motifs", how.get("motifs"))
+	for color: String in how.get("colors", {}):
+		_paint.set_shader_parameter(color, how["colors"][color])
+
+
+func _add_bone(bone: int, joints: PackedVector3Array, weight: float) -> void:
+	var parent: int = Body.PARENTS[bone]
+	_pelvis.add_bone(Body.NAMES[bone])
+	if parent >= 0:
+		_pelvis.set_bone_parent(bone, parent)
+	var at := joints[bone] - (joints[parent] if parent >= 0 else joints[Body.HIPS])
+	if bone == Body.ARM_L or bone == Body.ARM_R:
+		at.x *= 1.0 + 0.06 * weight
+	_pelvis.set_bone_rest(bone, Transform3D(Basis.IDENTITY, at))
+	_pelvis.set_bone_pose_position(bone, at)
 
 
 ## One of `count`, the person's own for each `what`: always the same one.
@@ -214,15 +266,7 @@ func _ready() -> void:
 	var joints := Body.joints(woman)
 	var bones := Body.ALL if _skirt else Body.BONES
 	for bone in bones:
-		var parent: int = Body.PARENTS[bone]
-		_pelvis.add_bone(Body.NAMES[bone])
-		if parent >= 0:
-			_pelvis.set_bone_parent(bone, parent)
-		var at := joints[bone] - (joints[parent] if parent >= 0 else joints[Body.HIPS])
-		if bone == Body.ARM_L or bone == Body.ARM_R:
-			at.x *= 1.0 + 0.06 * weight
-		_pelvis.set_bone_rest(bone, Transform3D(Basis.IDENTITY, at))
-		_pelvis.set_bone_pose_position(bone, at)
+		_add_bone(bone, joints, weight)
 	_pelvis.scale = Vector3.ONE * _size
 	add_child(_pelvis)
 
@@ -246,6 +290,9 @@ func _ready() -> void:
 	var beard: float = 0.0 if woman else [0.0, 0.0, 0.25, 0.85, 0.12, 0.0][_own(12, 6)]
 	var clipped := 0.0 if hijab or head in ["bob", "long"] else 0.45 if woman and not uniform else 1.0
 	_paint.set_shader_parameter(&"looks", Vector4(style, beard, 1.0 if woman else 0.25, clipped))
+	_by_nature = {"woman": woman, "weight": weight, "legs": legs, "sleeves": sleeves, "style": style, "head": head, "beard": beard, "clipped": clipped}
+	if not _dressed.is_empty():
+		dress(_dressed)
 
 	set_process(false)
 	set_pose(pose)

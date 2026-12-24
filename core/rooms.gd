@@ -123,6 +123,12 @@ func place(called: String) -> Dictionary:
 	return {}
 
 
+## Those with a lift to the roof.
+func with_lift() -> Array:
+	return places.filter(func(one: Dictionary) -> bool:
+		return (Content.kinds("rooms").get(one["room"], {}).get("pieces", []) as Array).any(func(piece: Dictionary) -> bool: return piece.get("roof", false)))
+
+
 func named(id: String) -> Node3D:
 	for room: Node3D in _rooms.values():
 		if room.id == id:
@@ -142,6 +148,12 @@ func tills() -> Array[Dictionary]:
 				out.append({"shop": room.id, "counter": room.transform * (spot["at"] as Transform3D).origin, "server": room.staff[0]})
 				break
 	return out
+
+
+## Whoever serves in the room with that name and address, or null.
+func server_of(id: String) -> Node3D:
+	var room := named(id)
+	return room.staff[0] if room and not room.staff.is_empty() and is_instance_valid(room.staff[0]) else null
 
 
 func _on_crime(kind: String, where: Vector3, by: Node) -> void:

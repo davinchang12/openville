@@ -12,7 +12,9 @@ extends Node3D
 ##   "staff"    who works there: {"at": [x, z], "turn", "pose", "prop", "look", "way"}; the first
 ##              serves you and holds the till. "way": the points from there to the aisle.
 ##   "guests"   {"spot": kind of place (Furniture's), "count", "pose", "prop"}
-##   "sells"    what one can order or buy (core/indoors.gd)
+##   "sells"    what one can order or buy (core/indoors.gd), "clothes" the clothes to try on
+##              (core/dressing.gd), "prices" how dear it is beside others
+##   "rents"    it is a flat: yours for as long as you have paid
 ##   "music"    a song of content/radio, "loud" (dB)
 ##
 ## x runs to the right with your back to the room, z from the street inwards, as in the
@@ -60,8 +62,6 @@ var spots: Array[Dictionary] = []
 var material: ShaderMaterial
 ## Built, with everyone in it who should be.
 var ready_now := false
-## Whoever serves will not serve you (core/robbery.gd).
-var barred := false
 var triangles := 0
 
 var _world: Node
@@ -75,6 +75,7 @@ var _open := false
 var _dice := RandomNumberGenerator.new()
 var _frozen := {}  # guest -> seconds they still stand there with their hands up
 var _music: AudioStreamPlayer3D
+var _song := ""
 var _people: Node3D
 var _time := 0.0
 var _half := 0.0
@@ -304,7 +305,7 @@ func is_open() -> bool:
 func keep_hours() -> void:
 	if _door == null:
 		return
-	var in_hours: bool = _world.shop_open(def.get("hours", [0, 24]), _world.day_night.time_of_day)
+	var in_hours: bool = _world.shop_open(def.get("hours", [0, 24]), _world.day_night.time_of_day) or not _staffed()
 	# (Nobody is shut in: the door stays open for you, whoever has gone home.)
 	_let(in_hours or holds(_world.player.global_position))
 	if in_hours == _open:
@@ -312,9 +313,16 @@ func keep_hours() -> void:
 	_open = in_hours
 	_send_home()
 	if in_hours:
+		_let_in()
+		if not _staffed():
+			return
 		for who: Dictionary in def.get("staff", []):
 			_employ(who)
-		_let_in()
+
+
+## A flat you rent has nobody waiting in it.
+func _staffed() -> bool:
+	return not (def.get("rents", false) and _world.systems.has("indoors") and _world.systems["indoors"].rents(id))
 
 
 func _let(through: bool) -> void:
@@ -452,6 +460,8 @@ func _move(person: Node3D, delta: float) -> void:
 	match body.pose:
 		"press":
 			body.stage(0.5 + 0.5 * sin(_time * 1.9 + own * TAU))
+		"hands_up" when not staff.is_empty() and person == staff[0]:
+			pass  # (held up: core/robbery.gd has them)
 		_:
 			body.animate(RUNS if person.has_meta(&"runs") else 0.0, delta)
 
@@ -477,8 +487,23 @@ func minds(kind: String, where: Vector3, by: Node) -> void:
 			person.flee(where)
 
 
+## Another song than the usual one: put on for you.
+func play(song: String) -> void:
+	_song = song
+	if _music:
+		_music.queue_free()
+		_music = null
+	hum(true)
+
+
+## Whoever works here goes, or comes back, as it is just now.
+func keep_staff() -> void:
+	_open = false
+	keep_hours()
+
+
 func hum(on: bool) -> void:
-	var song := String(def.get("music", ""))
+	var song := _song if _song != "" else String(def.get("music", ""))
 	if song == "" or (_music == null and not on):
 		return
 	if _music == null:

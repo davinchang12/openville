@@ -405,6 +405,8 @@ def check_plan(path: Path, city: dict, palette: set, vehicles: dict) -> None:
             for color in district.get("dress", {}).get(key, []):
                 if color not in palette:
                     err(path, f"{where}.dress.{key}: '{color}' is not in content/palette.json")
+        if not is_number(district.get("prices", 1)) or not 0.5 <= district.get("prices", 1) <= 3:
+            err(path, f"{where}.prices must be how dear its rooms are, 0.5 to 3")
         for vid in district.get("vehicles", []):
             if vid not in vehicles:
                 err(path, f"{where}.vehicles uses unknown vehicle '{vid}'")

@@ -107,6 +107,9 @@ var diving := false:
 ## Seconds of a slide or of a roll still to come.
 var sliding := 0.0
 var rolling := 0.0
+## How far a light head carries you to a side just now (-1 to 1, core/indoors.gd): your step,
+## and your hands on a wheel.
+var sway := 0.0
 ## What practice makes of you (core/skills.gd): what running takes, beside what it takes a
 ## beginner, and the same for what a blow of yours does and how wide your shots go.
 var run_cost := 1.0
@@ -272,7 +275,7 @@ func _physics_process(delta: float) -> void:
 ## Where the keys or the stick want to go, as the camera sees it: flat, up to 1 long.
 func wish() -> Vector3:
 	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
-	return Vector3(input.x, 0, input.y).rotated(Vector3.UP, camera_rig.yaw if camera_rig else 0.0)
+	return Vector3(input.x, 0, input.y).rotated(Vector3.UP, (camera_rig.yaw if camera_rig else 0.0) + sway * 0.55)
 
 
 ## Asked for a jump just now, and nobody has jumped or climbed for it yet (`jumped`).
