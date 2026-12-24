@@ -982,13 +982,13 @@ func _districts() -> void:
 			["city_marina", 15.0, shore.call(9, 3.0), shore.call(12, 6.0), 70],
 			["city_wheel", 18.9, node.call(0, 13, 2.2), node.call(1, 12, 20.0), 80],
 			["city_strip_dusk", 18.4, node.call(-2, 0, 2.2), node.call(-2, 3, 5.0), 70],
-			["city_strip_night", 21.5, node.call(-2, 3, 2.4) + Vector3(0, 0, -16), node.call(-3, 2, 5.0), 70],
+			["city_strip_night", 21.5, node.call(-2, 3, 2.6), node.call(-3, 2, 4.0), 70],
 			["city_downtown_night", 21.0, node.call(-1, -2, 2.2), node.call(-3, -4, 45.0), 80],
 			["city_above", 16.0, Vector3(520, 230, 560), Vector3(-180, 0, -40), 60],
 			["city_above_night", 20.5, Vector3(420, 170, -420), Vector3(-160, 0, 60), 60],
 			["city_roofs", 15.0, node.call(-6, 2, 95.0), node.call(-1, -4, 20.0), 65]]:
 		# (A machine with no graphics card needs half a minute for each on the high tier.)
-		if Materials.high_quality and one[0] in ["city_beach_front", "city_gardens", "city_gardens_above", "city_strip_dusk", "city_above", "city_roofs"]:
+		if Materials.high_quality and one[0] in ["city_beach_front", "city_gardens", "city_gardens_above", "city_strip_dusk", "city_above", "city_roofs", "city_kiln_yard", "city_port", "city_marina", "city_wheel"]:
 			continue
 		_main.day_night.set_time(one[1])
 		_camera.global_position = one[2]
@@ -1019,9 +1019,10 @@ func _in_the_city(plan: RefCounted) -> void:
 			continue
 		var ring: Array[Vector3] = plan.ring(block, 1.6)
 		var at := ring[0].lerp(ring[1], 0.4)
-		var houses := Vector3(plan.middle(block).x - at.x, 0, plan.middle(block).y - at.z).normalized()
+		var houses: Vector3 = _main.systems["scenarios"]._inward(ring, 0)
 		_main.day_night.set_time(18.6)
 		await _go(at - houses * 7.0)
+		_stand(at - houses * 5.2)
 		gangs.set_process(false)  # (or they are told to come at whoever takes the picture)
 		gangs.stand_at("bayport.lanterns", at, houses)
 		await _wait(60)
@@ -1123,7 +1124,7 @@ func _street_life() -> void:
 			await _wait(30)
 			await _where_they_are("life_" + place, one.global_position, 5.5)
 	# A car on fire, those who film it, and who comes to put it out.
-	var car: Node3D = get_tree().get_nodes_in_group("vehicle").filter(func(v: Node) -> bool: return v.vehicle_id == "base.hatchback")[0]
+	var car: Node3D = _main._find_by_key("vehicle:1")
 	await _go(car.global_position + Vector3(20, 0, 0))
 	_stand(car.global_position + Vector3(3.0, 1.9, 4.5))
 	var crowd := _gather(car.global_position + Vector3(10.6, 0, 0), 7)
@@ -1311,7 +1312,8 @@ func _at_a(scenarios: Node, place: String) -> Node3D:
 ## From the road, a little along it.
 func _where_they_are(shot_name: String, at: Vector3, from := 8.0) -> void:
 	var beside: Array = Nearby.around(&"npc", at, 30.0)
-	var ring: Array[Vector3] = beside[0]._ring_points(Vector2i(clampi(floori(at.x / 52.0), 0, 2), clampi(floori(at.z / 52.0), 0, 2)))
+	var plan: RefCounted = load("res://core/city_plan.gd").of(_main.city_cfg)
+	var ring: Array[Vector3] = beside[0]._ring_points(plan.nearest_block(Vector2(at.x, at.z)))
 	var scenarios: Node = _main.systems["scenarios"]
 	var side: int = maxi(0, scenarios._side_of(ring, at, 20.0))
 	var road: Vector3 = -scenarios._inward(ring, side)
