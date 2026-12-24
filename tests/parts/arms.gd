@@ -305,6 +305,10 @@ func _driver_hit() -> void:
 
 func _an_officer_fires_back() -> void:
 	await _at_the_wheel()
+	# (Nobody else comes: a car that pulls up behind you is in their line.)
+	var response: Node = main.systems["response"]
+	main.traffic.set_process(false)
+	response.set_process(false)
 	var cop := _traffic_car("base.police_car", HERE + Vector3(3.4, 0, 34))
 	cop.set_physics_process(false)
 	await t.frames(3)
@@ -322,7 +326,7 @@ func _an_officer_fires_back() -> void:
 	t.check(at_two == null and cop.crew.people.size() == 1 and cop._crew_foe() == player, "at three stars there is a second officer in a patrol car, and they may fire; at two not (%s, %s in it, at %s)" % [at_two, cop.crew.people.keys(), cop._crew_foe()])
 	if cop.crew.people.is_empty():
 		cop.crew.seat(1, {"role": &"officer", "look": {}, "gun": "base.pistol", "skill": 0.3})
-	cop.global_position = HERE + Vector3(3.4, 0.0, 15)
+	cop.global_position = HERE + Vector3(3.4, 0.0, 10)
 	cop.rotation = Vector3.ZERO
 	cop.speed = 0.0
 	cop.crew.gunners[1].dice.seed = 4
@@ -331,6 +335,8 @@ func _an_officer_fires_back() -> void:
 	var first := INF
 	var at_first := 0.0
 	var harm := 0.0
+	var fired := 0
+	var latest := 0.0
 	var stood_out := false
 	t.quickly()
 	for i in 60 * 60:
@@ -340,12 +346,17 @@ func _an_officer_fires_back() -> void:
 			first = i / 60.0
 			at_first = GameState.health
 		harm += 100.0 - GameState.health
+		if said[0] > fired:
+			fired = said[0]
+			latest = i / 60.0
 		GameState.health = 100.0
 		await t.get_tree().physics_frame
 	t.quickly(false)
 	shots.fired.disconnect(said[1])
-	t.check(stood_out and said[0] >= 4 and first > 0.4, "from the seat beside the driver the officer leans out and fires (%d shots, the first after %.1f s)" % [said[0], first])
-	t.check(at_first == 100.0 and harm > 0.0 and harm < 200.0, "the first does not hit you, some of the others do: %.0f health in a minute 15 m before them, standing still" % harm)
+	t.check(stood_out and said[0] >= 4 and first > 0.4, "from the seat beside the driver the officer leans out and fires (%d shots, the first after %.1f s, the last after %.1f s)" % [said[0], first, latest])
+	t.check(at_first == 100.0 and harm > 0.0 and harm < 200.0 and player.vehicle != null, "the first does not hit you, some of the others do: %.0f health in a minute 10 m before them, standing still (your car down to %.0f)" % [harm, player.vehicle.health if player.vehicle else 0.0])
+	main.traffic.set_process(true)
+	response.set_process(true)
 	main.wanted.set_process(true)
 	main.wanted.clear()
 
