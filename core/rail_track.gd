@@ -70,20 +70,30 @@ func _process(delta: float) -> void:
 	if camera == null:
 		return
 	var here := camera.global_position
-	var segments: int = line.points.size() - 1
-	for k in ceili(segments / float(LENGTH)):
-		if not _lengths.has(k) and _far_from(k * LENGTH, LENGTH, here) < VIADUCT_SEEN:
-			_lay_length(k)
-			return  # (the next one in the next frame)
+	# (What is beside you before what is far off: skip a ride and you are somewhere else at once.)
+	if _lay_next_length(here, SLEEPERS_SEEN) or _lay_next_piece(here) or _lay_next_length(here, VIADUCT_SEEN):
+		return  # (the next one in the next frame)
 	for k: int in _pieces.keys():
 		if _far_from(k * PIECE, PIECE, here) > SLEEPERS_SEEN * 2.0:
 			_pieces[k].queue_free()
 			_pieces.erase(k)
-	for k in ceili(segments / float(PIECE)):
+	_look = LOOK_EVERY
+
+
+func _lay_next_length(here: Vector3, within: float) -> bool:
+	for k in ceili((line.points.size() - 1) / float(LENGTH)):
+		if not _lengths.has(k) and _far_from(k * LENGTH, LENGTH, here) < within:
+			_lay_length(k)
+			return true
+	return false
+
+
+func _lay_next_piece(here: Vector3) -> bool:
+	for k in ceili((line.points.size() - 1) / float(PIECE)):
 		if not _pieces.has(k) and _far_from(k * PIECE, PIECE, here) < SLEEPERS_SEEN + 25.0:
 			_lay_piece(k)
-			return
-	_look = LOOK_EVERY
+			return true
+	return false
 
 
 ## How far off the nearer end of a length is (m).
