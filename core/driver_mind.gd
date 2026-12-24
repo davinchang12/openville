@@ -35,6 +35,8 @@ const CRAWLS := 0.6
 const WAITS_TRAFFIC := 6.0
 ## Out of patience with someone on foot in the way: on at this (m/s), so they step aside.
 const EASES_THROUGH := 3.0
+## ...once they have stood there this long and there is no way round them (s).
+const WAITS_ON_FOOT := 10.0
 ## Going round leaves this much between the sides (m), and needs this much free road past
 ## the one gone round (m).
 const PASSES_BY := 0.55
@@ -268,6 +270,10 @@ func _wait(out: float, delta: float) -> void:
 	waited += delta * (3.0 if _car._chasing() else 1.0)
 	_honk_in -= delta
 	var first := _first_in_line()
+	if waited > WAITS_ON_FOOT and not who.has_method("moving") and not (rage > 0.0 and _is_you(who)):
+		_car._impatient = 2.0
+		waited = WAITS_TRAFFIC
+		return
 	if _car._chasing() and waited > WAITS and not who.has_method("moving"):
 		# (A patrol car in a hurry pushes through, past its own officers getting out as well.)
 		_car._impatient = 2.0

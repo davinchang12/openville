@@ -3887,9 +3887,13 @@ func _run() -> void:
 	await frames(720)
 	var moved := 0
 	var on_right := 0
+	var standing := []
 	for car in traffic_cars:
 		if car.global_position.distance_to(starts[car]) > 3.0:
 			moved += 1
+		else:
+			var in_way: Node3D = car.mind.who
+			standing.append("%.0v%s%s" % [car.global_position, " at a red light" if car.mind.at_red else "", " %.1f m behind %s at %.0v for %.0f s" % [car.mind.gap, in_way.name, in_way.global_position, car.mind.waited] if in_way else ""])
 		var forward: Vector3 = -car.global_transform.basis.z
 		var right := Vector3(-forward.z, 0, forward.x)
 		# Distance from the nearest road center line, measured to the car's right.
@@ -3899,7 +3903,7 @@ func _run() -> void:
 		var offset := Vector3(dx, 0, 0) if absf(forward.z) > 0.9 else Vector3(0, 0, dz)
 		if offset.dot(right) > 1.0:
 			on_right += 1
-	check(moved >= 10, "most cars are moving (%d/14)" % moved)
+	check(moved >= 10, "most cars are moving (%d/14; standing: %s)" % [moved, standing])
 	check(on_right >= 10, "cars keep to the right-hand lane (%d/14)" % on_right)
 	var signalled := 0
 	var braked := 0

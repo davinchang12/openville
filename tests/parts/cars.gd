@@ -30,6 +30,7 @@ func run(p_t: Node) -> void:
 	await _two_wheels()
 	await _standing_in_the_lane()
 	await _queue()
+	await _on_foot_in_the_lane()
 	await _siren()
 	await _crashed_out()
 	await _tempers()
@@ -345,6 +346,29 @@ func _queue() -> void:
 			car.free()
 	player.exit_vehicle()
 	mine.free()
+
+
+## You stand in the lane on foot and the other lane is taken: they wait, and then ease on.
+func _on_foot_in_the_lane() -> void:
+	var beside := _parked("base.hatchback", 24.0)
+	beside.global_position -= beside.global_basis.x * 3.5 * main._driving_side()
+	var spot: Vector3 = main.traffic.lanes.point_at(_lane(), 24.0)
+	player.global_position = spot + Vector3(0, 0.1, 0)
+	player.velocity = Vector3.ZERO
+	GameState.health = GameState.MAX_HEALTH
+	var car := _driver("base.hatchback", 8.0)
+	await t.frames(300)
+	var left: float = 24.0 - _along(car) - car._front
+	t.check(car.speed < 0.3 and left > 1.0 and left < 5.0, "a driver stops for you on foot in the lane (%.1f m off)" % left)
+	var steps := 300
+	while steps < 1500 and _along(car) < 32.0:
+		await t.get_tree().physics_frame
+		steps += 1
+	t.check(_along(car) >= 32.0 and GameState.health == GameState.MAX_HEALTH, "nobody stands there for ever: after %.0f s they have eased past you, and you are unhurt (%.1f m on)" % [steps / 60.0, _along(car) - 24.0])
+	car.free()
+	beside.free()
+	player.global_position = Vector3(26, 0.3, 26)
+	await t.frames(5)
 
 
 ## A siren behind: over to the kerb and slow, and on again once it has gone by.
