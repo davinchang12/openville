@@ -24,7 +24,7 @@ it is scored row by row in section 3:
 | 3 | Deep: comparable variety, driven by data, and other systems react to it. |
 
 **Parity is every row at 2 or more, and the ten core rows (marked ●) at 3.** Today the
-card reads 136 of 186.
+card reads 137 of 186.
 
 ## 2. What it does not mean
 
@@ -97,7 +97,7 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | 26 | Land vehicles | 20 classes: cars, bikes, bicycles, trucks, buses | sixteen on wheels in thirteen classes as data (4.2, 4.3): hatchback, sedan, SUV, coupe, muscle, supercar, pickup, van, truck, bus, scooter, motorbike, bicycle, and a taxi, a minibus and a police car | 2 | done |
 | 27 | Boats and submarines | several classes, a submarine | six classes as data (dinghy, motorboat, speedboat, trawler, sailing yacht, jet ski) on a swell that is seen and felt: they heave, pitch and roll by their size, plane, slide in a turn, go aground, take on water and founder; they lie at the marina, the quay and the pier, and others go about by the hour; a submarine at the research barge, with tanks, air, lamps and a depth it should not go beyond (7.4, `tests/parts/sea.gd`: "every hull heaves, pitches and rolls", "the heavier, the longer to come about", "holed, it takes on water", "deeper than it is good for, it leaks") | 2 | done |
 | 28 | Aircraft | helicopters and planes with flight controls | a helicopter with a flight model (lift, tilt, drag, inertia, ground effect) from a pad or out of the base, on keyboard, pad and touch; it lands, crashes and sinks (8.1; `tests/parts/flight.gd`); a trainer, a seaplane and a twin that their wings hold up: they stall, glide, bank, are thrown about in a storm and lose an engine to a shot; an airfield to fly them from (8.2; `tests/parts/air.gd`: "each takes off well within the runway", "it stalls and drops", "off the water and under the bridge") | 2 | done |
-| 29 | Being a passenger | taxis, trains you can ride | a taxi you wave down, sit in the back of and pay, to the place on your map, or skip the way (4.4; `tests/parts/cars.gd`). No bus or train to ride | 1 | M4 |
+| 29 | Being a passenger | taxis, trains you can ride | a taxi you wave down, sit in the back of and pay, to the place on your map, or skip the way (4.4; `tests/parts/cars.gd`); a railway of 5.9 km with six stations and its trains, and two bus lines with twelve stops, by the game's clock whether you look or not (7.5, 7.6): get on through a door, sit or stand, look out, get off at any stop, skip to the next, buy a ticket or meet the inspector, save on the way; level crossings shut and drivers wait (`tests/parts/rails.gd`: "it goes, and takes you along", "it gets to the next stop by itself and opens its doors", "loaded again, you sit where you sat", "a driver waits before the barrier"). No helicopter taxi, no choice of what to look at on the way | 2 | done |
 | 30 | In the car | radio wheel, horn, lights, roofs | horn, brake and turn lights, headlight, speedometer, a radio with a dial on one key (4.8), a dashboard to look at (4.9); no roofs | 2 | done |
 | 31 | Workshop, garage, impound | upgrades, respray, stored cars | repair at a pump; a workshop that mends and fits parts from a table (4.6), and a dealer who sells cars that stay yours (4.7), where a region has the landmarks `garage` and `dealer`; a paint shop that gives it another colour and other plates while nobody looks, and a pound by the police station that holds the car you were arrested in, for a fee (3.8, 3.9; `tests/parts/chase.gd`, `places.gd`) | 2 | done |
 
@@ -152,7 +152,7 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | 61 | Menus and settings | pause, options, rebinding | title over the living city, a pause that stops everything, picture, volume, language and look settings, every key and pad button movable; by keys, pad and finger (`tests/parts/front.gd`, `tests/web_look.py`) | 2 | – |
 | 62 | Radio and music | stations, a way to pick one, news that follows the story | four stations of our own music, on the air whether you listen or not, a dial on one key, hosts who tell what you have been up to; heard from the car beside you, dull under water (4.8, `tests/parts/radio.gd`) | 2 | done |
 
-**Total today: 136 of 186** (62 rows × 3). Zero in 1, one in 1, two in 45, three in 15.
+**Total today: 137 of 186** (62 rows × 3). Zero in 1, one in 0, two in 46, three in 15.
 
 ### The ten core rows at 3
 
@@ -500,12 +500,13 @@ Loop test: three stars downtown, a roadblock run, a car swap in an alley, clear.
 - 4.3 ✅ `feat(vehicles): two wheels`: motorbike and bicycle; they lean by speed and turn,
   hold run and the front comes up (too long and you go over), a slide too far throws the
   rider, and pedalling costs energy.
-- 4.4 ◆ `feat(vehicles): seats and passengers`: whoever is in a car is drawn in their
+- 4.4 ✅ `feat(vehicles): seats and passengers`: whoever is in a car is drawn in their
   seat; ride a taxi (hail one, or a taxi app; pay on arrival; skip the ride) and a
   bus; shoot from a car's window.
   - 4.4a ✅: drivers and you are drawn in the seat; a taxi to wave down, ride in, pay or
-    skip (`core/taxi_ride.gd`). Shooting from the window came with 2.10. Left: a bus to
-    ride.
+    skip (`core/taxi_ride.gd`). Shooting from the window came with 2.10.
+  - 4.4b ✅: buses that go round on lines of their own (`world.buses`, `core/buses.gd`),
+    with stops, people who wait and get on, and you aboard by the code of the trains.
 - 4.5 ✅ `feat(vehicles): damage you can see`: dents pushed into the car's own mesh where
   it was hit, bumpers, bonnet and doors that come off, burst tyres driven on the rim, a
   holed tank with a trail that burns, broken glass and lamps (`core/vehicle_body.gd`,
@@ -602,9 +603,12 @@ who gets out to argue.
   six classes and a submarine as data (`"hull"`, `core/boat.gd`), at the marina, the quay and
   the pier (`world.harbour`), and some that go about by the hour; reefs, shoals and wrecks
   (`world.sea_sites`), a net to bring things up in and a dive shop that buys them.
-- 7.5 `feat(world): a railway`: track laid by the road network's rules, stations in
-  the city and the towns.
-- 7.6 `feat(world): trains you can ride`.
+- 7.5 ✅ `feat(world): a railway`: a double track laid by the road network's rules
+  (`world.railway`, `core/rail_line.gd`), on viaducts, over and across roads, with stations
+  at the city and in five towns and villages. Marlow Springs, too far up, has the bus.
+- 7.6 ✅ `feat(world): trains you can ride`: a train is a number on a timetable
+  (`core/timetable.gd`) until you are near, then three cars with doors, people and weight
+  (`core/railway.gd`, `core/train.gd`); you aboard are `core/transit.gd`.
 
 Loop test: climb onto a roof, drop to a ledge unseen, dive off a pier to a wreck.
 
@@ -798,7 +802,7 @@ The work does not wait on these, but each can be overturned before the PR named.
 - The scorecard in section 3 is edited by the PR that moves a row, with the test that
   justifies the new score.
 - A milestone is done when its loop test passes in CI and every row it names reads 2.
-- The total is the one number: 136 of 186 today (32 when this plan was written). Every row at 2 is 124, and the ten
+- The total is the one number: 137 of 186 today (32 when this plan was written). Every row at 2 is 124, and the ten
   core rows at 3 make parity 134 or more.
 
 ## References

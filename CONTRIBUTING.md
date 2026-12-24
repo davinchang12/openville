@@ -257,6 +257,10 @@ A bigger city has a `city.plan` in place of `blocks_x` and `blocks_z`. It is bui
 
 `world.sea_sites` is what lies on the sea floor: a `site`, `at` (`[x, z]`) and a `yaw` in degrees. A site is a file in `content/base/sites/` (or the region's own `sites/`): a `model` like a vehicle's, `sinks` (meters of it in the sand), `solid` (boxes `[middle, size, turn]` one cannot swim through) and `relics` (`[item, x, y, z]`). A relic is an item with the tag `relic`: its `economy.price` is what the dive shop pays.
 
+`world.railway` (optional) is a railway: `way`, the places it goes by (`[x, z]`; smoothed into wide curves by `smooth`, no steeper than `grade`), `over` (roads it passes above; it crosses the others on the level), and `stations`, each with a `name`, `at` on the line and the `town` it is for (`""`: the city, which gets the hall with the arched roof). `speed`, `gain` and `stands` (m/s, m/s², s) are how the trains drive, `every` how many hours lie between two of them, `people` twelve numbers, one for each two hours, of how many wait. `fare` is a ticket, `fine` what being caught without one costs. The cars are in `content/base/trains/`: a model like a vehicle's, with its `doors` along it.
+
+`world.buses` (optional) has a `fare`, `people` as above, and `lines`: a `name`, a `color`, `speed`, `gain`, `stands` and `every` as for the trains, and `stops` in the order they come, each `at` a place beside the road: the lane nearest to it is the one the bus stops on, so the side of the road says which way it goes. After the last it drives to the first again.
+
 In towns, `world.settlements.people` says the same as a district's `people`, for a `town` and a `village`.
 
 `city.home` (optional) gives the player a home: `block` (`[x, z]`, which block of the grid: the first shophouse there that is not on a corner, a landmark or a walk-in shop becomes it), `bed` and `wardrobe` (item ids with the `sleep` and `wardrobe` tags). The ground floor is a garage behind a rolling shutter that rises when the player comes near, and a room with the bed and the wardrobe. Without it the region has no home.

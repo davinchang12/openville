@@ -73,8 +73,8 @@ func _trains() -> void:
 	var crossing: Node3D = _railway.crossings[0]
 	await _look._go(crossing.global_position + Vector3(20, 0, 20))
 	_main.day_night.set_time(11.0)
-	_train_at(crossing.s - 330.0)
-	await _look._wait(620)
+	_train_at(crossing.s - 60.0)
+	await _look._wait(300)
 	var road: Vector3 = _railway.line.crossings[0]["road"]
 	var beside := Vector3(-road.z, 0, road.x)
 	await _look._shot("rails_crossing", crossing.global_position - road * 24.0 + beside * 5.0 + Vector3.UP * 3.0, crossing.global_position + Vector3.UP * 1.2, 60)
@@ -166,7 +166,9 @@ func _stops() -> void:
 	GameState.money = 100
 	_main.player.visible = true
 	_transit.board(_buses, unit, _buses.body_of(unit).doorways[1])
-	await _look._wait(900)
+	_main.day_night.paused = false
+	await _look._wait(1500)
+	_main.day_night.paused = true
 	_main.camera_rig._camera.make_current()
 	await _look._wait(5)
 	await _picture("bus_ride")

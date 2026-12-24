@@ -58,12 +58,16 @@ func _go(to: Vector3) -> void:
 	await t.frames(20)
 
 
-## The clock so far on that this unit gets to that stop in so many seconds.
+## The clock so far on that this unit gets to that stop in so many seconds. (By when it is
+## due: one that stands there now is a whole round away.)
 func _due(service: Node, unit: int, stop: int, seconds: float) -> void:
 	service.on_time(unit)
-	var wait: float = service.until(unit, stop)
+	var table: Timetable = railway.table if service == railway else buses._units[unit][0].table
+	var first := unit if service == railway else int(buses._units[unit][1])
+	var arrives: float = table.arrives[stop if service == railway else int(buses._stops[stop][1])]
+	var wait := fposmod(arrives - first * table.every - service.now(), table.round_time)
 	if wait < seconds:
-		wait += service.table.round_time if service == railway else service._units[unit][0].table.round_time
+		wait += table.round_time
 	load("res://core/passenger.gd").pass_time(main.day_night, wait - seconds)
 
 
@@ -146,6 +150,7 @@ func _at_the_platform() -> void:
 	await t.frames(30)
 	var waits: int = railway.crowd.waiting([railway.station_of(stop), railway.side_of(stop)])
 	t.check(waits > 0, "with others who wait for it (%d)" % waits)
+	var those: Array = railway.crowd._stops[[railway.station_of(stop), railway.side_of(stop)]]["who"].values()
 	var came := await _until(func() -> bool: return railway.bodies.has(0) and railway.bodies[0].speed > 3.0, 20.0)
 	var body: Node3D = railway.body_of(0)
 	var full: int = body.aboard()
@@ -162,6 +167,9 @@ func _at_the_platform() -> void:
 	t.check(step < 0.25 and gap < 0.35, "every door at the platform: a step of %.2f m over a gap of %.2f m" % [step, gap])
 	var fewest: int = body.aboard()
 	var on_board := await _until(func() -> bool: return body.aboard() >= fewest + mini(waits, 2), 12.0)
+	for one: Variant in those:
+		print("DEBUG waited: ", [one.state, one.job, one.global_position, one.visible] if is_instance_valid(one) else "gone")
+	print("DEBUG ", railway._load, " ", railway.state(0), " ", body.doorways.map(func(door: Node3D) -> Vector3: return door.global_position), " you ", player.global_position, " camera ", main.get_viewport().get_camera_3d().global_position)
 	t.check(on_board, "some get off, and those who waited get on (%d aboard, then %d, then %d)" % [full, fewest, body.aboard()])
 
 
@@ -179,9 +187,6 @@ func _aboard() -> void:
 	var door: Node3D = body.door_nearest(player.global_position)
 	player.global_position = railway.way_off(0, door.global_position).origin
 	await t.frames(3)
-	if player.focus == null:
-		print("NO FOCUS at ", player.global_position, " door ", door.global_position, " open ", body.is_open(), " in ", door.is_in_group("interactable"), " busy ", player.busy, " thrown ", player.thrown, " mover ", player._mover, " left ", railway.state(0))
-		door.interact(player)
 	var glows: bool = player.focus != null and body.doorways.has(player.focus)
 	if player.focus:
 		player.focus.interact(player)
@@ -256,7 +261,10 @@ func _no_ticket() -> void:
 	said.clear()
 	asked = await _until(func() -> bool: return said.has(Content.t("inspector_police")), 120.0)
 	t.check(asked and main.wanted.stars == 1 and GameState.money == 3, "with nothing to pay it with it is a matter for the police (%d stars)" % main.wanted.stars)
-	await _until(func() -> bool: return not transit.riding, 200.0)
+	for k in 20:
+		if await _until(func() -> bool: return not transit.riding, 10.0):
+			break
+		print("DEBUG ", railway.state(0), " late ", railway.late[0], " rate ", railway._rate[0], " free ", railway.bodies[0].get_meta(&"free", INF), " stars ", main.wanted.stars, " told ", transit._told, " stop ", transit._stop, " off ", transit._off_next)
 	t.check(not transit.riding, "and you are put off at the next station")
 	main.wanted.clear()
 	transit.inspected = 0.0
@@ -276,8 +284,8 @@ func _crossing() -> void:
 	for car in Nearby.around(&"on_wheels", there, 200.0):
 		car.free()
 	var moment: float = railway.table.moment_at(railway.crossings[0].s - railway.line.stations[0]["s"])
-	var wait := fposmod(moment - railway.now(), railway.table.round_time)
-	load("res://core/passenger.gd").pass_time(main.day_night, wait - 24.0)
+	railway.on_time(0)
+	load("res://core/passenger.gd").pass_time(main.day_night, fposmod(moment - 24.0 - railway.now(), railway.table.round_time))
 	await t.frames(10)
 	t.check(not crossing.shut, "with no train near, the crossing is open")
 	var car := TrafficCar.new()
@@ -308,7 +316,7 @@ func _in_the_way() -> void:
 	var van: Node3D = main.spawn_vehicle("base.van", on, 0.7, "taken:rails")
 	var moment: float = railway.table.moment_at(s - line.stations[0]["s"])
 	railway.on_time(0)
-	load("res://core/passenger.gd").pass_time(main.day_night, fposmod(moment - railway.now(), railway.table.round_time) - 17.0)
+	load("res://core/passenger.gd").pass_time(main.day_night, fposmod(moment - 17.0 - railway.now(), railway.table.round_time))
 	await t.frames(10)
 	var body: Node3D = railway.body_of(0)
 	var stood := await _until(func() -> bool: return body.speed < 0.1, 40.0)
