@@ -36,6 +36,7 @@ func run(look: Node) -> void:
 	var rooms: Node = _main.systems["rooms"]
 	await _dressed()
 	await _at_the_mirror()
+	await _from_the_street()
 	for kind: String in VIEWS:
 		if look._only != "" and not ("room_" + kind).begins_with(look._only):
 			continue
@@ -52,6 +53,43 @@ func run(look: Node) -> void:
 			await _look._wait(12)
 			_main.systems["indoors"].film.show_at(0, 27.0)
 		await _look._shot("room_" + kind, facade * _point(view[1]), facade * _point(view[2]), 72.0)
+
+
+## A row of shops as you come by it, by day and by night, with nothing hurried: who is in
+## there by then is who a player sees. (Said beside each: how many have come, of how many.)
+func _from_the_street() -> void:
+	var rooms: Node = _main.systems["rooms"]
+	for view: Array in [["front_day", 13.0], ["front_night", 21.5]]:
+		if _look._only != "" and not String(view[0]).begins_with(_look._only):
+			continue
+		_main.day_night.set_time(view[1])
+		var open: Array = rooms.places.filter(func(one: Dictionary) -> bool:
+			var def: Dictionary = Content.kinds("rooms")[one["room"]]
+			return def.has("guests") and _main.shop_open(def["hours"], view[1]))
+		# The open one with the most others beside it.
+		var best: Dictionary = open[0]
+		var most := -1
+		for one: Dictionary in open:
+			var beside := 0
+			for other: Dictionary in open:
+				if (one["facade"] as Transform3D).origin.distance_to(other["facade"].origin) < 20.0 and one["facade"].basis.z.dot(other["facade"].basis.z) > 0.9:
+					beside += 1
+			if beside > most:
+				most = beside
+				best = one
+		var facade: Transform3D = best["facade"]
+		_main.city.settle(facade.origin)
+		for from: Array in [["", 0.0, -7.0], ["_over", 0.0, -14.0], ["_aslant", 13.0, -9.0]]:
+			var eye := facade * Vector3(from[1], 1.7, from[2])
+			_main.player.global_position = facade * Vector3(from[1], 0.1, from[2] - 1.0)
+			_look._camera.global_position = eye
+			_look._camera.look_at(facade * Vector3(0, 1.4, 0))
+			_look._camera.make_current()
+			await _look._wait(240)
+			for room: Node3D in rooms.built():
+				if room.ready_now and room.is_open() and room.seen_from(eye):
+					print("FRONT %s%s: %s, %.0f m off, %d of %d in%s" % [view[0], from[0], room.title, eye.distance_to(room.position), room._came, room._due.size(), ", straight ahead" if room.id == best["id"] else ""])
+			await _look._shot(String(view[0]) + String(from[0]), eye, facade * Vector3(0, 1.4, 0), 68.0)
 
 
 func _point(at: Array) -> Vector3:

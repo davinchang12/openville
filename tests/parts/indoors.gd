@@ -39,6 +39,7 @@ func run(t: Node) -> void:
 	await _ways_in()
 	await _shut()
 	await _while_you_look()
+	await _what_is_near()
 	await _new_clothes()
 	await _hair_and_ink()
 	await _a_drink()
@@ -232,7 +233,40 @@ func _while_you_look() -> void:
 		if before == everyone.size():
 			break
 	_t.check(_in_there(room) == everyone and room.server() != null and most == 1, "seen from over the street they are the same ones again, come one by one (%d, at most %d at once)" % [before, most])
+	# Nobody troubles to move behind your back.
+	_player.camera_rig.style = &"first"
+	var moved := []
+	for turn: float in [0.0, PI]:
+		_player.camera_rig.yaw = room.transform.basis.get_euler().y + turn
+		_player.camera_rig.snap_to_target()
+		await _until(func() -> bool: return room.is_processing() == (turn == PI))
+		moved.append(room.is_processing())
+	_player.camera_rig.style = &"follow"
+	_t.check(moved == [false, true], "they move while you look in, and not behind your back (%s)" % [moved])
 	_t.check(ShaderWarmth._later(_main).any(func(one: Material) -> bool: return one is ShaderMaterial and one.shader == room.material.shader), "what a room is drawn with is made under the title")
+
+
+## How long it takes to see which rooms are near, and that none of them is forgotten.
+func _what_is_near() -> void:
+	var missed: Array[String] = []
+	var took := PackedInt32Array()
+	var there := 0
+	for kind: String in ["coffee", "office_lobby", "clothes_beach"]:
+		await _to(kind)
+		await _t.frames(3)
+		var at := _player.global_position
+		for k in 40:
+			var from := Time.get_ticks_usec()
+			_rooms._look(at, _player.camera_rig._camera)
+			took.append(Time.get_ticks_usec() - from)
+		for one: Dictionary in _rooms.places:
+			if at.distance_to(one["facade"].origin) < _rooms.NEAR:
+				there += 1
+				if _rooms.named(one["id"]) == null:
+					missed.append(one["id"])
+	took.sort()
+	print("COST looking which of %d rooms are near: %d us in the middle, %d at most" % [_rooms.places.size(), took[took.size() / 2], took[-1]])
+	_t.check(missed.is_empty() and there > 3, "every room near you is there (%d at three places, not %s)" % [there, missed])
 
 
 ## Everyone in a room: where they are and what they have on.

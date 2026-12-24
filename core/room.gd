@@ -30,6 +30,7 @@ const Furniture := preload("res://core/furniture.gd")
 const RoomMesh := preload("res://core/room_mesh.gd")
 const StreetKit := preload("res://core/street_kit.gd")
 const Crimes := preload("res://core/crimes.gd")
+const Motion := preload("res://core/body_motion.gd")
 
 ## From the building's side to where the room begins, and how high it is.
 const WALL := 0.215
@@ -79,6 +80,7 @@ var _open := false
 var _due: Array[Callable] = []
 var _came := 0
 var _dice := RandomNumberGenerator.new()
+var _moving: Array[Node3D] = []  # those of them who do not just sit there
 var _frozen := {}  # guest -> seconds they still stand there with their hands up
 var _music: AudioStreamPlayer3D
 var _song := ""
@@ -382,6 +384,8 @@ func _someone(among: Array[Node3D], role: StringName, look: Dictionary, way: Arr
 	if runs:
 		person.set_meta(&"runs", true)
 	among.append(person)
+	if not Motion.HELD.has(person._body.pose):
+		_moving.append(person)
 
 
 ## Which places the guests of these hours take, so that some are left for you.
@@ -436,6 +440,7 @@ func _all_gone() -> void:
 			person.queue_free()
 	staff.clear()
 	guests.clear()
+	_moving.clear()
 	_frozen.clear()
 	_came = 0
 
@@ -487,11 +492,12 @@ func street_in(camera: Camera3D) -> bool:
 	return not front.is_empty()
 
 
-func show_it(on: bool) -> void:
+## in_view: some of it is in the picture, so that those in it had better move.
+func show_it(on: bool, in_view: bool) -> void:
+	set_process(in_view or not _frozen.is_empty())
 	if on == visible:
 		return
 	visible = on
-	set_process(on)
 	for person: Variant in staff + guests:
 		if is_instance_valid(person) and person.state == "stand":
 			person.visible = on
@@ -499,7 +505,7 @@ func show_it(on: bool) -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
-	for person: Variant in staff + guests:
+	for person: Variant in _moving:
 		if is_instance_valid(person) and person.state == "stand":
 			_move(person, delta)
 	for person: Variant in _frozen.keys():
@@ -544,6 +550,9 @@ func minds(kind: String, where: Vector3, by: Node) -> void:
 			person._put_away("stand")
 			person._body.set_pose("hands_up")
 			_frozen[person] = FROZEN + 0.4 * n
+			if not _moving.has(person):
+				_moving.append(person)
+			set_process(true)
 		else:
 			person.flee(where)
 
