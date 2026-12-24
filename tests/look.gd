@@ -76,6 +76,9 @@ func _print_cost(shot_name: String) -> void:
 		parts.append(RenderingServer.viewport_get_render_info(view, type, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME))
 		parts.append(RenderingServer.viewport_get_render_info(view, type, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME))
 	print("OF_WHICH %s seen %d draw calls, %d primitives; for shadows %d, %d; on the screen over it %d, %d" % ([shot_name] + parts))
+	if _main.city.get("only_seen"):
+		var there: Array = _main.city._built.values()
+		print("HIDDEN %s %d of the %d blocks that stand there" % [shot_name, there.filter(func(block: Node3D) -> bool: return not block.visible).size(), there.size()])
 	_print_whose(shot_name)
 
 
