@@ -417,12 +417,13 @@ func _fail(run: Node, step: RefCounted, way: String, at: int) -> String:
 	if _why != way or not _missions.card.asking():
 		return "step %d did not fail with '%s' but with '%s'" % [run.objective.at, way, _why]
 	_missions.failures = 0  # (as often as you like, here)
+	_why = ""
 	_missions.card.pick(0)
 	await _moment()
 	# (On from there already, where the checkpoint is at something said.)
 	var back: int = _missions.run.objective.at
 	if back < int(_missions.run.kept["step"]) or back > at:
-		return "after failing with '%s' it is not back at its checkpoint" % way
+		return "after failing with '%s' at step %d it is not back at its checkpoint %d but at %d (%s)" % [way, at, int(_missions.run.kept["step"]), back, _why]
 	return ""
 
 
