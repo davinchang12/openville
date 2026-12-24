@@ -33,6 +33,8 @@ const LANDMARKS := {"police_station": &"police", "hospital": &"hospital", "bank"
 const SIGN_ROOM := 19.0
 ## How often the signs are looked for (s).
 const LOOK_EVERY := 0.5
+## As far as you get in that time, with room to spare (m).
+const GOES_IN_A_LOOK := 50.0
 ## How often the lines and cones on the land are drawn anew (s). In between they lie where
 ## the land under them has gone.
 const LINES_EVERY := 0.1
@@ -67,6 +69,8 @@ var _north: Control
 var _over: Control  # over the rim: signs, you (all of it meshes that are there already)
 var _zoom := CLOSE
 var _signs: Array[Dictionary] = []
+## Those of them that may come into the window, or are pinned to its rim, before the next look.
+var _signs_here: Array[Dictionary] = []
 var _signs_now := 0
 var _look := 0.0
 var _shown := 0
@@ -174,6 +178,9 @@ func _process(delta: float) -> void:
 		_look = LOOK_EVERY
 		_signs = signs()
 		_signs_now = hash(_signs)
+		var you := _origin()
+		var reach := size.x / (minf(CLOSE, FAR) * lerpf(1.0, size.x / FULL, 0.6)) + GOES_IN_A_LOOK
+		_signs_here = _signs.filter(func(one: Dictionary) -> bool: return one["pin"] != &"" or you.distance_to(one["at"]) < reach)
 	_lines_in -= delta
 	var car: Node3D = world.player.vehicle
 	var full := size.x / FULL
@@ -411,7 +418,7 @@ func _draw_over() -> void:
 			Icons.draw(_over, &"last_seen", last)
 
 	var inside: Array[Dictionary] = []
-	for one in _signs:
+	for one in _signs_here:
 		var at := to_map(one["at"], origin, yaw)
 		if _in_window(at, 9.0):
 			inside.append({"sign": one["sign"], "at": at, "pin": one["pin"]})

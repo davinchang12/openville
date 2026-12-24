@@ -46,6 +46,8 @@ const WAITS_ON_FOOT := 10.0
 ## the one gone round (m).
 const PASSES_BY := 0.55
 const PASS_CLEAR := 7.0
+## Seconds until they look again whether they can get past, when they could not.
+const TRIES_EVERY := 0.25
 const PASS_MOST := 4.4
 ## ...and after a while (WAITS_ON_FOOT) as wide as the whole other lane.
 const PASS_WIDEST := 6.2
@@ -96,6 +98,7 @@ var _look_in := 0.0
 var _listen_in := 0.0
 var _honk_in := HONKS_EVERY
 var _passed_for := 0.0
+var _tries_in := 0.0  # seconds until they look again for a way past
 var _crawled := 0.0  # seconds behind someone much slower
 var _backing := false
 var _own := 0  # (a number of its own: not everyone loses patience in the same step)
@@ -360,8 +363,12 @@ func _go_round(out: float, wish: float, delta: float) -> float:
 	if passing == null:
 		if _room_for <= 0.0 and called_by == null:
 			aside = 0.0
-		if who and _car._impatient <= 0.0 and _fed_up(wish, delta) and _start_round():
-			_passed_for = 0.0
+		_tries_in -= delta
+		if who and _car._impatient <= 0.0 and _tries_in <= 0.0 and _fed_up(wish, delta):
+			if _start_round():
+				_passed_for = 0.0
+			else:
+				_tries_in = TRIES_EVERY
 		return minf(out, 0.0) if _backing and passing == null else out
 	_passed_for += delta
 	if not is_instance_valid(passing) or not passing.is_inside_tree() or _passed_for > 14.0:

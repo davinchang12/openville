@@ -34,12 +34,17 @@ const STILL := 1.2
 ## Heard: the motors, the wheels.
 const HUM := -14.0
 
+## Its ends are so far from its middle (m).
+const REACHES := 24.0
+
 var cars: Array[Car] = []
 var doorways: Array[Node3D] = []
 var speed := 0.0
 ## 1 towards growing s, -1 back.
 var way := 1.0
 var s := 0.0
+## How many are drawn on its seats now (core/passengers.gd).
+var seated := 0
 var _side := 1.0
 var _open := 0.0
 var _opens_on := 0.0  # the side that is open, in the line's space: -1, 1 (0: neither)

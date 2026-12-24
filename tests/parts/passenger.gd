@@ -152,8 +152,13 @@ func _at_the_platform() -> void:
 	t.check(waits > 0, "with others who wait for it (%d)" % waits)
 	var came := await _until(func() -> bool: return railway.bodies.has(0) and railway.bodies[0].speed > 3.0, 20.0)
 	var body: Node3D = railway.body_of(0)
-	var full: int = body.aboard()
 	var last := body.global_position
+	var from_you := last.distance_to(player.global_position)
+	t.check(from_you > 100.0 and body.aboard() == 0, "%.0f m off nobody could be seen in it, and nobody is (%d)" % [from_you, body.aboard()])
+	await _until(func() -> bool: return body.global_position.distance_to(player.global_position) < 45.0, 30.0)
+	await t.frames(30)
+	var full: int = body.aboard()
+	t.check(full > 0 and not body.is_open(), "coming in it has people on its seats (%d)" % full)
 	var opened := await _until(func() -> bool: return railway.open_at(0) == stop, 40.0)
 	t.check(came and opened and body.speed == 0.0, "it comes in, stops and opens its doors (%s, %s)" % [came, opened])
 	t.check(last.distance_to(body.global_position) > 5.0, "having come in from out along the line (%.0f m)" % last.distance_to(body.global_position))
@@ -190,7 +195,7 @@ func _aboard() -> void:
 	t.check(glows and transit.aboard(railway, 0) and transit.paid and not transit.ticket, "through the open door, and you are aboard with a ticket (%s)" % glows)
 	var car: Node3D = body.cars[transit.seat.x]
 	var inside: Vector3 = car.global_transform.affine_inverse() * player.global_position
-	t.check(absf(inside.x) < 1.2 and absf(inside.z) < 7.8 and player._model.pose == "drive" and player.visible, "in a seat by the door (%s)" % inside.snappedf(0.1))
+	t.check(absf(inside.x) < 1.2 and absf(inside.z) < 7.8 and player._model.pose == "aboard" and player.visible, "in a seat by the door (%s)" % inside.snappedf(0.1))
 	transit.stand_or_sit()
 	await t.frames(60)
 	inside = car.global_transform.affine_inverse() * player.global_position
