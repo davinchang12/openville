@@ -434,6 +434,8 @@ static func in_picture(p_world: Node, taken: Dictionary, at: Vector3, near: floa
 # --- Every so often ---------------------------------------------------------------------
 
 func _process(delta: float) -> void:
+	if world.systems["menu"].is_open():
+		return  # (the title: nobody rings you there)
 	_look -= delta
 	if _look > 0.0:
 		return

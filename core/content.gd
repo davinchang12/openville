@@ -23,8 +23,8 @@ var errors: PackedStringArray = []
 
 
 func _ready() -> void:
-	language = OS.get_locale_language()
 	load_all()
+	speak("auto")
 
 
 func load_all() -> void:
@@ -72,8 +72,7 @@ func load_all() -> void:
 
 	for message in errors:
 		push_warning("[content] " + message)
-	print("[content] %d items, %d vehicles, %d regions, %d colors (language: %s)" % [
-		items.size(), vehicles.size(), regions.size(), palette.size(), language])
+	print("[content] %d items, %d vehicles, %d regions, %d colors" % [items.size(), vehicles.size(), regions.size(), palette.size()])
 
 
 func _load_definitions(path: String, id_prefix: String, target: Dictionary) -> void:
@@ -118,6 +117,22 @@ func display_name(def: Dictionary) -> String:
 ## to English.
 func words(said: Dictionary) -> String:
 	return String(said.get(language, said.get("en", "")))
+
+
+## The languages there are words in.
+func languages() -> Array:
+	return strings.keys().filter(func(key: String) -> bool: return not key.begins_with("_"))
+
+
+## From now on in this language ("auto": the device's). What is already written on the
+## screen or on a door is written again (`write`).
+func speak(wanted: String) -> void:
+	var now := OS.get_locale_language() if wanted == "auto" else wanted
+	if now == language:
+		return
+	language = now
+	for written in get_tree().get_nodes_in_group(SIGNS):
+		written.text = t(written.get_meta(SIGNS))
 
 
 ## Writes a UI string on something with a `text`, for as long as it stands, in whatever

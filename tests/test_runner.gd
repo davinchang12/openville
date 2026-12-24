@@ -7,6 +7,7 @@ const CityBuilderScript := preload("res://core/city_builder.gd")
 const RunInjury := preload("res://core/injury.gd")
 const VehicleStrikeScript := preload("res://core/vehicle_strike.gd")
 const StreetKitScript := preload("res://core/street_kit.gd")
+const Settings := preload("res://core/settings.gd")
 const VehicleHandlingScript := preload("res://core/vehicle_handling.gd")
 
 var _failures := 0
@@ -35,6 +36,9 @@ class ScriptErrors extends Logger:
 func _ready() -> void:
 	# A save file of this run's own: not the player's slot, nor another run's.
 	GameState.save_path = "user://saves/test_%d.json" % OS.get_process_id()
+	# Nor what they chose for themselves, their keys above all.
+	Settings.path = "user://test_%d.cfg" % OS.get_process_id()
+	Settings.again()
 	OS.add_logger(_script_errors)
 	_run.call_deferred()
 

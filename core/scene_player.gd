@@ -190,7 +190,7 @@ func _aim() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if over:
+	if over or event.is_action("menu"):
 		return
 	var press: bool = event.is_action_pressed("interact") or event.is_action_pressed("jump") or event.is_action_pressed("ui_accept") \
 			or (event is InputEventScreenTouch and event.pressed) or (event is InputEventMouseButton and event.pressed)

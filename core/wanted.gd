@@ -304,6 +304,32 @@ func clear() -> void:
 		stars_changed.emit(0)
 
 
+## For the save: how badly they want you, where they saw you last and what they know.
+func save() -> Dictionary:
+	if stars == 0:
+		return {}
+	return {"stars": stars, "heat": snappedf(heat, 0.01), "seen_at": [snappedf(last_seen.x, 0.1), snappedf(last_seen.y, 0.1), snappedf(last_seen.z, 0.1)],
+			"looks": {"shirt": description.shirt, "ride": description.ride, "paint": description.paint, "going": description.going}}
+
+
+## As it was: they start looking from where they saw you last, afresh.
+func restore(data: Dictionary) -> void:
+	clear()
+	description = Description.new()
+	if data.is_empty():
+		return
+	last_seen = Content.vec3(data.get("seen_at"))
+	var looks: Dictionary = data.get("looks", {})
+	if Content.vehicles.has(looks.get("ride", "")) or looks.get("ride", "") == Description.FOOT:
+		description.ride = looks["ride"]
+		description.paint = looks.get("paint", "")
+	description.shirt = looks.get("shirt", "")
+	description.going = looks.get("going", "")
+	heat = float(data.get("heat", 0.0))
+	stars = clampi(int(data.get("stars", 0)), 0, 5)
+	stars_changed.emit(stars)
+
+
 func player_position() -> Vector3:
 	var player: Node3D = world.player
 	return player.vehicle.global_position if player.vehicle else player.global_position

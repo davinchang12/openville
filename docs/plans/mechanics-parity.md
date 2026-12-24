@@ -148,8 +148,8 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | # | System | Benchmark | Openville today | Now | To 2 |
 |---|---|---|---|---|---|
 | 59 | Phone | calls, texts, web, camera, quick save | map, work, messages, people to ring up, bank, market, a camera with a zoom that keeps small pictures and that missions ask for, save. No web (`tests/parts/phone.gd`) | 2 | done |
-| 60 | Saving | autosave, quick save, several slots | one slot, F5, motel | 1 | M1 |
-| 61 | Menus and settings | pause, options, rebinding | none | 0 | M1 |
+| 60 | Saving | autosave, quick save, several slots | eight slots with where, when and a picture; quick save on F5; an autosave that waits for a safe moment; older saves brought up to date, damaged ones survived (`tests/parts/saves.gd`) | 2 | – |
+| 61 | Menus and settings | pause, options, rebinding | title over the living city, a pause that stops everything, picture, volume, language and look settings, every key and pad button movable; by keys, pad and finger (`tests/parts/front.gd`, `tests/web_look.py`) | 2 | – |
 | 62 | Radio and music | stations, a way to pick one, news that follows the story | none | 0 | M4 |
 
 **Total today: 40 of 186** (62 rows × 3). Zero in 32 rows, one in 21, two in 8, three in 1.
@@ -321,12 +321,24 @@ to go round, pull a driver out of a car.
 
 ### M1 · A city worth the name
 
-- 1.1 `feat(ui): front end`: title, pause, settings (quality, volume, language, keys),
-  camera on the right stick, every action reachable on a gamepad.
-- 1.2 `feat(ui): controls by context`: on foot, at the wheel and armed, the same few
-  buttons mean what the moment offers; on touch they change their icons.
-- 1.3 `feat(save): slots, versions and autosave`: stable keys in place of spawn
-  indices, a migration per version, several slots, the wanted level saved.
+- 1.1 ✅ `feat(ui): front end`: title, pause, settings (quality, volume, language, keys),
+  camera on the right stick, every action reachable on a gamepad. Built as pages of lines
+  over the running world (`core/menu.gd`): the title is the city at sundown from the sea,
+  with no second scene; Esc, Start or a touch button pause the whole tree. Settings are
+  one table (`core/settings.gd`): language at once, picture, four volumes on audio buses,
+  look speed and which way is up, the size of the touch buttons. Any action can go on
+  another key or button, and two in each other's way say so (`core/input_setup.gd`).
+- 1.2 ✅ `feat(ui): controls by context`: on foot, at the wheel and armed, the same few
+  buttons mean what the moment offers; on touch they change their icons. A part of the
+  game adds its buttons to `touch.buttons`; each goes where it asks or to the nearest
+  place that is free, two for one action are one button, and there are at most eight
+  (`arrange` in `core/touch_controls.gd`), on a screen 360 dp wide too.
+- 1.3 ✅ `feat(save): slots, versions and autosave`: stable keys in place of spawn
+  indices, a migration per version, several slots, the wanted level saved. Eight slots,
+  and one the game keeps by itself: every minute and a half, and when it goes out of
+  sight, but not in a chase, in mid-air or at sea (`core/saving.gd`). A file is written
+  whole or not at all, the one before is kept, and what is damaged in it is left out
+  (`core/save_file.gd`). At the wheel you stay at the wheel.
 - 1.4 ✅ `feat(people): a person is one draw`: a person was fifteen or so meshes on
   pivots; now one skin over a skeleton (`core/body_mesh.gd`), painted in their own
   colours by one shader, with 2,100 to 2,500 triangles close by and about 450 far off.
@@ -591,7 +603,7 @@ planned above.
 | Phone apps in place of websites | already the direction | 4.4, 4.7 |
 | Car theft gated by the car's security | R6 starts it | R6 |
 | Stores and banks robbed without a mission, with cooldowns | stores and a van are here (5.2); the bank only by its mission | 5.2 |
-| 15 save slots and an autosave | planned | 1.3 |
+| 15 save slots and an autosave | eight and an autosave | 1.3 |
 | Two protagonists who can act together: the partner drives, covers you or waits with the car | switching is planned; acting together is a stretch on top of allies | 9.10, 5.6 |
 | A criminal reputation that changes how people react | stretch | 6.7 |
 | Weather that differs by district | stretch; `Weather` is one state today | – |

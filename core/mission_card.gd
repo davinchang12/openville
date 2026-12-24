@@ -111,6 +111,8 @@ func _place() -> void:
 # --- While it goes on -------------------------------------------------------------------
 
 func _process(delta: float) -> void:
+	if asking():
+		get_tree().paused = true  # (a menu that was over it has let the game go on)
 	if _fade.visible:
 		_fade.color.a -= delta / 1.1
 		_fade.visible = _fade.color.a > 0.0
@@ -281,6 +283,8 @@ func done(title: String, line: String, medal: String) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if missions.world.systems["menu"].is_open():
+		return
 	if not asking():
 		if event.is_action_pressed("show_status"):
 			remind()
