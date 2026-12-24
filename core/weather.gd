@@ -45,7 +45,7 @@ func setup(p_day_night: Node, region: Dictionary) -> void:
 	world_seed = int(region.get("world", {}).get("seed", 1))
 	_base_fog = day_night.environment.fog_density
 	_rain_fx = CPUParticles3D.new()
-	_rain_fx.amount = 900
+	_rain_fx.amount = 900 if Materials.high_quality else 500
 	_rain_fx.lifetime = 0.9
 	_rain_fx.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 	_rain_fx.emission_box_extents = Vector3(22, 1, 22)
@@ -54,12 +54,13 @@ func setup(p_day_night: Node, region: Dictionary) -> void:
 	_rain_fx.gravity = Vector3(0, -30, 0)
 	_rain_fx.initial_velocity_min = 14.0
 	_rain_fx.initial_velocity_max = 18.0
-	var drop := BoxMesh.new()
-	drop.size = Vector3(0.02, 0.5, 0.02)
+	var drop := QuadMesh.new()
+	drop.size = Vector2(0.022, 0.5)
 	var drop_mat := StandardMaterial3D.new()
 	drop_mat.albedo_color = Color(0.8, 0.85, 0.95, 0.35)
 	drop_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	drop_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	drop_mat.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
 	drop.material = drop_mat
 	_rain_fx.mesh = drop
 	_rain_fx.emitting = false
