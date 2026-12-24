@@ -84,8 +84,8 @@ static func solids(lots: CityLots, b: Dictionary, ground_at: Callable) -> Static
 	for piece: Dictionary in b["pieces"]:
 		Pieces.build(kit, piece)
 	for strip: Array in medians(lots.plan, b["at"]):
-		for n in _palms(strip):
-			kit.solid(Vector3(0.4, 3.0, 0.4), strip[0].lerp(strip[1], (n + 0.5) / _palms(strip)) + Vector3(0, 1.6, 0))
+		for n in palms(strip):
+			kit.solid(Vector3(0.4, 3.0, 0.4), strip[0].lerp(strip[1], (n + 0.5) / palms(strip)) + Vector3(0, 1.6, 0))
 	return body
 
 
@@ -247,7 +247,7 @@ static func signals(plan: CityPlan, at: Vector2i) -> Dictionary:
 ## The streets a block paints: those on its north and west sides, and the ones to its south
 ## and east that no other block has on those sides.
 static func own_streets(plan: CityPlan, at: Vector2i) -> Array:
-	return plan.round(at).filter(func(one: Array) -> bool:
+	return plan.streets_round(at).filter(func(one: Array) -> bool:
 		var line: Vector2i = one[0]
 		if plan.kind(line) == CityPlan.CITY:
 			return plan.block_of(line) == at
@@ -272,7 +272,8 @@ static func medians(plan: CityPlan, at: Vector2i) -> Array:
 	return out
 
 
-static func _palms(strip: Array) -> int:
+## How many palms stand on one, all as far from one another.
+static func palms(strip: Array) -> int:
 	return maxi(1, roundi(strip[0].distance_to(strip[1]) / 11.0))
 
 
@@ -304,8 +305,8 @@ func _streets() -> void:
 		var r := MEDIAN * 0.5 - 0.01
 		_kit.put(CityShapes.extrude(CityShapes.plan(MEDIAN, long, [r, r, r, r]), 0.0, 0.17), frame, Color("b9b4a8"))
 		_kit.put(CityShapes.extrude(CityShapes.plan(MEDIAN - 0.4, long - 0.4, [r - 0.2, r - 0.2, r - 0.2, r - 0.2]), 0.0, 0.2), frame, CityLots.GRASS, "foliage")
-		for n in _palms(strip):
-			_kit.push(StreetKit.at(from + way * (n + 0.5) / _palms(strip) + Vector3(0, 0.1, 0)))
+		for n in palms(strip):
+			_kit.push(StreetKit.at(from + way * (n + 0.5) / palms(strip) + Vector3(0, 0.1, 0)))
 			_kit.grow(way.normalized() * 0.3)
 			_kit.pop()
 

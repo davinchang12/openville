@@ -292,6 +292,9 @@ static var _plans := 0
 ## Not one of the people who live here (sent for a chase; put out of a car): gone
 ## once they are walking and nobody can see them.
 var backup := false
+## One of those who are out because you are (core/population.gd): gone for good when they are
+## carried off, and another comes out in their place.
+var passing := false
 var _grab := 0.0
 var _route: Array[Vector3] = []
 var _route_timer := 0.0
@@ -709,7 +712,7 @@ func treated() -> void:
 ## their feet, in the block furthest from anyone who might see it.
 func taken_away() -> void:
 	needed = false
-	if backup:
+	if backup or passing:
 		queue_free()
 		return
 	hurt_badly = false
@@ -719,13 +722,21 @@ func taken_away() -> void:
 	var camera := get_viewport().get_camera_3d()
 	var from := camera.global_position if camera else global_position
 	var most := -1.0
-	for one: Vector2i in CityPlan.of(_cfg).blocks:
+	# (Whoever has a place to be, in a city it takes an hour to cross, is back beside it.)
+	var plan: CityPlan = CityPlan.of(_cfg)
+	var somewhere := plan.blocks
+	if posted() and plan.streamed:
+		somewhere = [_home]
+	for one: Vector2i in somewhere:
 		var ring := _ring_points(one)
 		var gap := _flat(from, (ring[0] + ring[2]) * 0.5)
 		if gap > most:
 			most = gap
 			block = one
 	_ring = _ring_points(block)
+	for k in 4 if somewhere.size() == 1 else 0:
+		if _flat(from, _ring[k]) > _flat(from, _ring[_index]):
+			_index = k
 	position = _ring[_index]
 	_index = wrapi(_index + direction, 0, 4)
 	_abroad = false
