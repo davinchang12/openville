@@ -766,17 +766,16 @@ func _patrol(delta: float) -> bool:
 			_deploy_cool = 0.0
 			_parked = 0.0
 	_stopped = false
-	if _siren and _siren.playing != (chasing and not _searching):
-		_siren.playing = chasing and not _searching
-	if not chasing:
-		_searching = false
-		return false
-	if _wanted.seen:
+	if not chasing or _wanted.seen:
 		_searching = false
 	elif _there:
 		_searching = true
 	elif _searching and global_position.distance_to(_wanted.last_seen) >= SEARCH_FAR:
 		_searching = false
+	if _siren and _siren.playing != (chasing and not _searching):
+		_siren.playing = chasing and not _searching
+	if not chasing:
+		return false
 	_deploy_cool -= delta
 	if _parked > 0.0:
 		_parked -= delta
