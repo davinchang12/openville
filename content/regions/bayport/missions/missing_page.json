@@ -68,7 +68,7 @@
 			]
 		}
 	],
-	"extras": [{"kind": "under", "seconds": 600}, {"kind": "whole_car"}, {"kind": "unseen"}],
+	"extras": [{"kind": "under", "seconds": 840}, {"kind": "whole_car"}, {"kind": "unseen"}],
 	"license": "CC-BY-4.0",
 	"author": "openville-contributors"
 }

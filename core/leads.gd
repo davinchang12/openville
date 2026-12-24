@@ -68,6 +68,7 @@ var card: Control
 ## id -> the state of whoever you are not.
 var others := {}
 
+var _ids := []
 var _tick := 0.0
 var _bodies := {}  # id -> {"node": CastMember or MissionCar, "entry": the line of their day, "kind"}
 var _leaving: Array[Node3D] = []
@@ -102,11 +103,12 @@ func defs() -> Dictionary:
 	return Content.kinds("leads")
 
 
-## Their ids, the first first.
+## Their ids, the first first. (Asked every picture by the button on the glass.)
 func all() -> Array:
-	var ids := defs().keys()
-	ids.sort_custom(func(a: String, b: String) -> bool: return int(defs()[a]["order"]) < int(defs()[b]["order"]))
-	return ids
+	if _ids.size() != defs().size():
+		_ids = defs().keys()
+		_ids.sort_custom(func(a: String, b: String) -> bool: return int(defs()[a]["order"]) < int(defs()[b]["order"]))
+	return _ids
 
 
 func first() -> String:
@@ -201,29 +203,40 @@ func _packed() -> Dictionary:
 
 ## You are them from here on, with what is theirs. Where they stand is up to whoever asks.
 func _take_up(id: String, state: Dictionary) -> void:
-	GameState.who = id
-	_take_errand_off()
-	GameState.over = ""
-	GameState.hat = ""
-	_be(id)
+	for step: Callable in _taking_up(id, state):
+		step.call()
+
+
+## The same in steps, each short enough for a picture of its own on a slow phone.
+func _taking_up(id: String, state: Dictionary) -> Array[Callable]:
 	var systems: Dictionary = state.get("systems", {})
-	GameState.stats_from_dict(state.get("stats", {}))
+	var out: Array[Callable] = []
+	out.append(func() -> void:
+		GameState.who = id
+		_take_errand_off()
+		GameState.over = ""
+		GameState.hat = ""
+		_be(id)
+		GameState.stats_from_dict(state.get("stats", {})))
 	for name_: String in OWN:
-		_system(name_).restore(systems.get(name_, {}))
-	for name_: String in PARTLY:
-		var data: Dictionary = _system(name_).save()
-		for key: String in PARTLY[name_]:
-			data.erase(key)
-		_system(name_).restore(data.merged(systems.get(name_, {}), true))
-	var market := _system("market")
-	market.held = (systems.get("market", {}).get("held", {}) as Dictionary).duplicate(true)
-	market.changed.emit()
-	world.jobs.restore(state.get("job", {}))
-	var marked: Array = state.get("waypoint", [])
-	world.route.mark(Content.vec3(marked) if marked.size() == 3 else Vector3.INF)
-	world.wanted.hand_over(state.get("wanted", {}))
-	others.erase(id)
-	changed.emit()
+		out.append(func() -> void: _system(name_).restore(systems.get(name_, {})))
+	out.append(func() -> void:
+		for name_: String in PARTLY:
+			var data: Dictionary = _system(name_).save()
+			for key: String in PARTLY[name_]:
+				data.erase(key)
+			_system(name_).restore(data.merged(systems.get(name_, {}), true))
+		var market := _system("market")
+		market.held = (systems.get("market", {}).get("held", {}) as Dictionary).duplicate(true)
+		market.changed.emit()
+		world.jobs.restore(state.get("job", {})))
+	out.append(func() -> void:
+		var marked: Array = state.get("waypoint", [])
+		world.route.mark(Content.vec3(marked) if marked.size() == 3 else Vector3.INF)
+		world.wanted.hand_over(state.get("wanted", {}))
+		others.erase(id)
+		changed.emit())
+	return out
 
 
 ## Their body, and what they can do that the other cannot.
@@ -840,10 +853,10 @@ func _go_over_to(id: String) -> void:
 		world.npc_root.add_child(stands)
 		stands.place(spot)
 		_stand_in(was, stands, null)
-	flight.at_the_top = func() -> void:
-		put_away_body(id)
-		_take_up(id, state)
-		_arrive(id, here)
+	var steps: Array[Callable] = [func() -> void: put_away_body(id)]
+	steps.append_array(_taking_up(id, state))
+	steps.append(func() -> void: _arrive(id, here))
+	flight.at_the_top = steps
 	flight.landed = func() -> void:
 		player.body().set_pose("stand" if player.vehicle == null else player.vehicle.sitting())
 		card.show_who(id, _doing(here))
@@ -866,7 +879,8 @@ func _arrive(id: String, here: Dictionary) -> void:
 	var car: Node3D = null
 	if here["kind"] == "drives":
 		car = car_of(id)
-		put_car(car, Places.at_the_kerb(world, at.origin))
+		var kerb := Places.at_the_kerb(world, at.origin)
+		put_car(car, kerb if Places.known(kerb) else at)
 		_put_at.erase(id)
 	elif String(here.get("in", "")) != "":
 		car = world._find_by_key(here["in"])
@@ -990,7 +1004,10 @@ func _room_at(at: Vector3) -> Vector3:
 func be(id: String) -> void:
 	if id == GameState.who or not others.has(id):
 		return
+	flight.do_the_rest()
 	flight.stop()
+	if id == GameState.who:
+		return
 	if world.player.vehicle:
 		world.player.exit_vehicle()
 	put_away_body(id)

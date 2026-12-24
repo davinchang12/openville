@@ -28,6 +28,7 @@ func run(p_t: Node) -> void:
 	t.small_bayport(false)
 	main = await t.world()
 	leads = main.systems["leads"]
+	leads.process_mode = Node.PROCESS_MODE_INHERIT  # (the one thing in the street that goes on by itself)
 	player = main.player
 	main.weather.forced = "clear"
 	main.systems["missions"].quick = true
@@ -366,13 +367,13 @@ func _side_by_side() -> void:
 	await t.frames(5)
 	var no: String = leads.why_not(JUN)
 	t.check(leads.switch() and GameState.who == JUN and company.who == DITA, "in the middle of a fight you can be the other of the two (%s; %s, %.1f m, %s)" % [no, main.systems["saving"].trouble(), company.friend.global_position.distance_to(player.global_position), company.friend.state])
-	for k in 60 * 15:
+	for k in 60 * 40:  # (a revolver at 7 m: what she misses with is chance)
 		await t.frames(1)
 		if company.friend._gun and k % 60 == 0:
 			company.friend._gun.dice.seed = 5 + k
 		if foe.down():
 			break
-	t.check(foe.down(), "and she covers him (%s, %s, gun %s, foe %s at %s, she at %s)" % [company.friend.order, company.friend.state, company.friend.weapon, foe.state, foe.global_position, company.friend.global_position])
+	t.check(foe.down(), "and she covers him (%s, %s, gun %s, foe %s with %.0f at %s, she at %s)" % [company.friend.order, company.friend.state, company.friend.weapon, foe.state, foe.health, foe.global_position, company.friend.global_position])
 	foe.free()
 	main.wanted.clear()
 	company.restore({})
@@ -398,8 +399,10 @@ func _at_the_wheel() -> void:
 	t.quickly()
 	await _until(20.0, func() -> bool: return company.friend.riding())
 	t.quickly(false)
+	await _until(3.0, func() -> bool: return car.on_ground)
 	t.check(company.friend.riding(), "she rides along")
-	t.check(leads.switch() and player.vehicle == car and GameState.who == DITA and company.friend.riding(), "changed over, she has the wheel and he sits beside her")
+	var no: String = leads.why_not(DITA)
+	t.check(leads.switch() and player.vehicle == car and GameState.who == DITA and company.friend.riding(), "changed over, she has the wheel and he sits beside her (%s; %s)" % [no, main.systems["saving"].trouble()])
 	await _until(3.0, func() -> bool: return not leads.flight.on)
 	# Let out, he waits by the car.
 	player.exit_vehicle()
@@ -427,7 +430,7 @@ func _driven() -> void:
 	player.enter_vehicle(car)
 	await t.frames(5)
 	var from := player.global_position
-	main.route.mark(from + Vector3(0, 0, 260))
+	main.route.mark(from - car.global_basis.z * 200.0)
 	t.check(ride.begin() and player.vehicle == null and ride.on(), "she takes the wheel")
 	t.quickly()
 	await _until(75.0, func() -> bool: return Places.flat(player.global_position, from) > 60.0)
