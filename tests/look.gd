@@ -293,7 +293,7 @@ func _street_life() -> void:
 		_main.day_night.set_time(hour)
 		await _go(Vector3(66, 0, 66))
 		await _shot("life_warm_up", Vector3(66, 3, 52), Vector3(80, 1, 52))
-		await _wait(900)
+		await _wait(400)
 		var when := "noon" if hour < 18.0 else "night"
 		await _where_they_are("life_pavement_" + when, _busiest())
 	_main.day_night.set_time(12.0)
@@ -356,7 +356,7 @@ func _street_life() -> void:
 	_main.day_night.set_time(14.0)
 	await _go(start)
 	await _shot("life_warm_up", start + Vector3(0, 6, 0) - out.normalized() * 12.0, start + out)
-	await _wait(1500)
+	await _wait(600)
 	var onto := start + Vector3(0, 7, 0) - out.normalized() * 6.0
 	var middle := onto + out.normalized() * 24.0
 	if not scenarios._visitors.is_empty():
