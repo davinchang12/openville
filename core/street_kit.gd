@@ -864,7 +864,7 @@ func _palm(own: RandomNumberGenerator, lean: Vector3) -> void:
 	var head := CityShapes.keep(["fronds", kind], func() -> Array: return CityShapes.fronds(kind, LEAF_DARK, Color("86b34e")))
 	var top := Transform3D(Basis(Vector3.UP, own.randf() * TAU) * Basis.from_scale(Vector3.ONE * own.randf_range(0.85, 1.05)), trunk[-1])
 	put(head, top, LEAF_LIGHT, "foliage")
-	put(CityShapes.keep(["fronds' shade", kind], func() -> Array: return CityShapes.fronds(kind, LEAF_DARK, LEAF_LIGHT, 13, 3)), top, LEAF_LIGHT, "paint", SHADE)
+	put(CityShapes.keep(["fronds' shade", kind], func() -> Array: return CityShapes.fronds(kind, LEAF_DARK, LEAF_LIGHT, 13, 6)), top, LEAF_LIGHT, "paint", SHADE)
 	put([head[0], head[1]], top, LEAF_DARK.lerp(LEAF_LIGHT, 0.4), "foliage", FAR)
 	put(unit("bush"), Transform3D(Basis.from_scale(Vector3(0.5, 0.4, 0.5)), trunk[-1] - Vector3(0, 0.12, 0)), Color("7d5f35"), "paint", FINE)
 

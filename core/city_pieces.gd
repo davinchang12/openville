@@ -104,18 +104,20 @@ static func _towel(kit: RefCounted, at: Transform3D, own: RandomNumberGenerator)
 	kit.pop()
 
 
-## A ribbon of stone that winds along a promenade `long` long, `wide` wide, `swing` to
-## either side of z.
-static func _wave(long: float, z: float, wide: float, swing: float) -> Array:
+## A ribbon of stone that winds along a promenade `long` long, `swing` to either side of z,
+## from `near` to `far` off the line it follows.
+static func _wave(long: float, z: float, near: float, far: float, swing: float) -> Array:
 	var turns := maxf(1.0, roundf(long / 9.0))
 	var steps := int(turns) * 16
 	var v := PackedVector3Array()
 	for k in steps:
 		var ends: Array[Vector3] = []
 		for at: int in [k, k + 1]:
-			ends.append(Vector3(long * at / steps, 0.0, z + sin(TAU * turns * at / steps) * swing))
-		var over := Vector3(0, 0, wide)
-		v.append_array([ends[0], ends[1], ends[1] + over, ends[0], ends[1] + over, ends[0] + over])
+			var turn := TAU * turns * at / steps
+			var on := Vector3(long * at / steps, 0.0, z + sin(turn) * swing)
+			var out := Vector3(-cos(turn) * swing * TAU * turns / long, 0, 1).normalized()
+			ends.append_array([on + out * near, on + out * far])
+		v.append_array([ends[0], ends[2], ends[3], ends[0], ends[3], ends[1]])
 	var n := PackedVector3Array()
 	n.resize(v.size())
 	n.fill(Vector3.UP)
@@ -295,7 +297,7 @@ static func _beach(kit: RefCounted, piece: Dictionary) -> void:
 	# Waves of colored stone run along its middle, slabs lie across it.
 	var swing := deep * 0.13
 	for one: Array in [[-1.5, 0.95, Color("c9907a")], [-0.45, 0.5, WHITE], [0.35, 0.95, Color("84aaa5")]]:
-		kit.put(_wave(long, deep * 0.5 + float(one[0]), one[1], swing), _on(Vector3(0, 0.024, 0)), one[2])
+		kit.put(_wave(long, deep * 0.5, one[0], float(one[0]) + float(one[1]), swing), _on(Vector3(0, 0.024, 0)), one[2])
 	for k in range(1, int(long / 1.8)):
 		kit.flat(Vector2(0.03, deep - 1.6), Vector3(k * 1.8, 0.017, deep * 0.5 + 0.4), Color("bfb096"), FINE)
 	for k in range(1, int(deep / 1.8)):

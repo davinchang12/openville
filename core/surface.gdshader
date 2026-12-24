@@ -92,8 +92,12 @@ void fragment() {
 #ifdef LEAVES
 	BACKLIGHT = color * see_through;
 #ifdef BY_VERTEX
-	// (A leaf is lit as part of its crown, whichever side of it you see.)
+	// (A leaf is lit as part of its crown, whichever side of it you see: from below you look
+	// up into the crown's own shade.)
 	NORMAL = FRONT_FACING ? NORMAL : -NORMAL;
+	SPECULAR = 0.1;
+	BACKLIGHT *= 0.4;
+	ALBEDO *= FRONT_FACING ? 0.92 : 0.7;
 #endif
 #endif
 #ifdef HIGH
