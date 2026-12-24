@@ -50,7 +50,7 @@ const ASTRAY := 70.0
 const ASTRAY_FOR := 20.0
 ## Once the last of the others is home you have this long (s).
 const TOO_LATE := 60.0
-const OUT_LATE := 0.4
+const OUT_LATE := 0.25
 ## In somebody's wind shadow: from how near and how far behind (m), going how fast (m/s),
 ## and what it is worth.
 const SHADOW := Vector2(4.0, 19.0)

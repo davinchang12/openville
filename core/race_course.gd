@@ -55,11 +55,13 @@ var legs: Array[Dictionary] = []
 ## Metres along of each gate of one lap; the last is the end of it.
 var gates := PackedFloat32Array()
 var _rooms: Array = []
+var _on_the_left := false  # they drive there
 
 
 ## False: one of its places is not there, or there is no way between them.
 func lay(world: Node, def: Dictionary) -> bool:
 	laps = int(def.get("laps", 1))
+	_on_the_left = world._driving_side() < 0.0
 	closed = laps > 1 or bool(def.get("loop", false))
 	var raw := PackedVector3Array()
 	var far := 0.0
@@ -119,20 +121,26 @@ func leg_at(metres: float) -> Dictionary:
 	return legs[legs.size() - 1]
 
 
-## How far to the left and to the right of the line there is room, there and for so many
-## metres on.
+## How far to the left and to the right of the line there is room, there, and towards the
+## middle of the street for so many metres on: what is planted there begins at a point, while
+## past a queue at the lights there is room along the kerb to the very corner.
 func room(metres: float, on := 0.0) -> Vector2:
 	var m := fposmod(metres, length) if closed else clampf(metres, 0.0, length)
 	var leg := leg_at(m)
 	if leg["room"] is Vector2:
 		return leg["room"]
-	var out := Vector2(-INF, INF)
+	var out := Vector2.INF
 	for one: Array in leg["room"]:
 		if leg["from"] + one[0] > m:
-			out = Vector2(maxf(out.x, one[1].x), minf(out.y, one[1].y))
+			if out == Vector2.INF:
+				out = one[1]
+			elif _on_the_left:
+				out.y = minf(out.y, one[1].y)
+			else:
+				out.x = maxf(out.x, one[1].x)
 			if leg["from"] + one[0] > m + on:
 				break
-	return out if out.x > -INF else leg["room"][-1][1]
+	return out if out != Vector2.INF else leg["room"][-1][1]
 
 
 # --- Asked in metres ----------------------------------------------------------------------

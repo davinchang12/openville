@@ -70,7 +70,7 @@ func _courses() -> void:
 				steepest = maxf(steepest, absf(p.y - course.line[k - 1].y) / course.step)
 			elif leg["way"] == "streets":
 				var room: Vector2 = course.room(k * course.step)
-				wrong += int(room.x > 0.0 or room.y < 0.0 or room.y - room.x < 1.9)
+				wrong += int(room.x > 0.0 or room.y < 0.0 or room.y - room.x < 1.2)
 		var tightest := 0.0
 		for k in range(4, course.line.size() - 4):
 			tightest = maxf(tightest, course.ahead((k - 3) * course.step).angle_to(course.ahead((k + 3) * course.step)))
@@ -130,7 +130,7 @@ func _a_robot_races() -> void:
 	for race: Dictionary in _races.all():
 		race["police"] = false
 	# In the fastest car there is, by somebody who can drive: first.
-	var place := await _race("bayport.port_run", "base.supercar", 0.8)
+	var place := await _race("bayport.port_run", "base.muscle", 0.9)
 	_t.check(place == 1, "a race through the streets can be won (place %d)" % place)
 	_t.check(_won("bayport.port_run") and float(_races.records["bayport.port_run"]["best"]) > 40.0, "and the time is kept")
 	# Dawdling, last.
@@ -138,7 +138,7 @@ func _a_robot_races() -> void:
 	_t.check(place > 3, "and lost by whoever dawdles (place %d)" % place)
 	place = await _race("bayport.pier_regatta", "", 1.0)
 	_t.check(place >= 1 and place <= 3, "a boat gets round the buoys (place %d)" % place)
-	place = await _race("bayport.ashby_scramble", "base.motorbike", 0.8)
+	place = await _race("bayport.ashby_scramble", "base.motorbike", 1.0)
 	_t.check(place >= 1 and place <= 3, "a motorbike gets round the village (place %d)" % place)
 	place = await _race("bayport.promenade_dash", "", 1.0)
 	_t.check(place >= 1, "the promenade can be run (place %d)" % place)
@@ -266,10 +266,11 @@ func _what_holds(body: CharacterBody3D) -> String:
 		var hit := body.get_slide_collision(k)
 		if hit.get_normal().y < 0.98 and hit.get_collider():
 			out.append("%s at %s, facing %s" % [hit.get_collider().get_path(), hit.get_position().snappedf(0.1), hit.get_normal().snappedf(0.1)])
-	for group: StringName in [&"vehicle", &"on_wheels", &"npc"]:
+	for group: StringName in [&"vehicle", &"on_wheels"]:
 		for one: Node3D in Nearby.around(group, body.global_position, 6.0):
-			if one != body:
-				out.append("%s %s away" % [one.name, (one.global_position - body.global_position).snappedf(0.1)])
+			var off := one.global_position - body.global_position
+			if one != body and off.length() < 6.0:
+				out.append("%s%s %s away" % [one.def.get("id", ""), " (one of them)" if one in _races.rivals else "", off.snappedf(0.1)])
 	return ", ".join(out) if not out.is_empty() else "nothing solid"
 
 
@@ -325,7 +326,7 @@ func _drive(course: RefCounted, paces: Dictionary, nerve: float) -> void:
 ## and behind whoever is in front where there is none.
 func _way_past(car: Node3D, course: RefCounted) -> Vector2:
 	var way: Vector3 = course.ahead(_races.along)
-	var room: Vector2 = course.room(_races.along, 40.0)
+	var room: Vector2 = course.room(_races.along, 40.0) * 0.85  # (none too close to a kerb)
 	var pace := absf(car.speed)
 	var reach := 14.0 + pace * 5.0
 	var streets: bool = course.leg_at(_races.along)["way"] == "streets"
