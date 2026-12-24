@@ -320,7 +320,6 @@ func _missing_ground(pos: Vector3) -> Array[Vector2i]:
 	return out
 
 
-## The same faces the tile will have there, so nothing moves when it takes over.
 ## Adds so many rows to a patch's points. True when it has them all.
 func _more_points(key: Vector2i, points: PackedVector3Array, rows: int) -> bool:
 	var step := TILE / NEAR_CELLS
@@ -334,6 +333,7 @@ func _more_points(key: Vector2i, points: PackedVector3Array, rows: int) -> bool:
 	return points.size() == across * across
 
 
+## The same faces the tile will have there, so nothing moves when it takes over.
 func _lay_patch(key: Vector2i) -> void:
 	var cells := int(PATCH / (TILE / NEAR_CELLS))
 	var points := _ahead_points if key == _ahead else PackedVector3Array()

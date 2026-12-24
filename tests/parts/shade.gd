@@ -49,6 +49,8 @@ func run(t: Node) -> void:
 			dark += 1 if _darkness(t, front) > 0.3 else 0
 	t.check(walls > 10 and dark == walls, "and along the foot of every house in the city (%d of %d)" % [dark, walls])
 
+	while not world.terrain._left.is_empty():  # (a tile's shade comes with its ground, its trees a frame or more later)
+		await t.frames(1)
 	var plants := 0
 	var shaded := 0
 	for many: MultiMeshInstance3D in world.terrain.find_children("*", "MultiMeshInstance3D", true, false):
