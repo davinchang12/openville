@@ -51,6 +51,9 @@ const BUOY := {"parts": [
 	{"type": "sphere", "size": [0.2, 0.2, 0.2], "offset": [0, 1.6, 0], "color": "headlight", "material": "light"},
 ]}
 
+## The buoy bobs for whoever is this near (m).
+const SEEN_FROM := 180.0
+
 var taken := {}  # which of CRATES are empty
 var spot := Vector3.INF  # the wreck, on the sea floor
 var _player: CharacterBody3D
@@ -103,6 +106,8 @@ func setup(world: Node) -> void:
 
 func _physics_process(delta: float) -> void:
 	_time += delta
+	if _player.global_position.distance_squared_to(spot) > SEEN_FROM * SEEN_FROM:
+		return
 	_buoy.position.y = _surface + 0.08 * sin(_time * 1.3)
 	_buoy.rotation = Vector3(0.12 * sin(_time * 0.9), 0.0, 0.1 * sin(_time * 1.17))
 	if not _player.diving:

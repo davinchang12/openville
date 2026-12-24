@@ -92,7 +92,7 @@ func _run() -> void:
 	_camera.far = 6000.0
 	_main.add_child(_camera)
 	await _wait(200)
-	# (CI draws the five parts on five machines.)
+	# (CI draws the six parts on six machines.)
 	var args := OS.get_cmdline_user_args()
 	var part := 0
 	for arg in args:
@@ -112,6 +112,7 @@ func _run() -> void:
 		await _screens()
 	if part in [0, 4]:
 		await _weapons()
+	if part in [0, 6]:
 		await _sea()
 	if part in [0, 5]:
 		await _districts()
@@ -532,6 +533,7 @@ func _under_way() -> void:
 	await _go(at)
 	for id: String in off:
 		var boat: Node3D = _main.systems["sea_traffic"].send(id, at, 0.4)
+		boat.pilot.body.free()
 		boat.pilot = Helm.new()
 		boat.pilot.asked = Vector3(1, 0, 0)
 		var rider := Humanoid.new()
@@ -559,7 +561,7 @@ func _in_harbour() -> void:
 	for one: Node3D in _main.dynamic_root.get_children():
 		if String(one.get("key")).begins_with("mooring:"):
 			boats[one.key] = one
-	for view: Array in [["harbour_marina", "mooring:1", Vector3(-9, 5.5, 15), 65], ["harbour_quay", "mooring:6", Vector3(-15, 6, -14), 65], ["harbour_lab", "mooring:lab", Vector3(13, 5.5, -13), 65], ["harbour_float", "mooring:8", Vector3(-8, 4.2, 9), 60]]:
+	for view: Array in [["harbour_marina", "mooring:1", Vector3(-9, 5.5, 15), 65], ["harbour_quay", "mooring:6", Vector3(15, 6, -14), 65], ["harbour_lab", "mooring:lab", Vector3(13, 5.5, -13), 65], ["harbour_float", "mooring:8", Vector3(-8, 4.2, 9), 60]]:
 		var boat: Node3D = boats[view[1]]
 		await _go(boat.global_position)
 		await _wait(60)

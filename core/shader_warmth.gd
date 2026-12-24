@@ -118,7 +118,7 @@ static func _looks(world: Node) -> Array[Array]:
 
 
 ## What nothing in the world looks like until something happens: a skid, spilt fuel, a car
-## that smokes, burns and burns out, a helicopter and its beam.
+## that smokes, burns and burns out, a helicopter and its beam, all there is under water.
 static func _later(world: Node) -> Array[Material]:
 	var tree := world.get_tree()
 	var trail := FuelTrail.of(tree)
@@ -130,6 +130,9 @@ static func _later(world: Node) -> Array[Material]:
 		fire._cloud(1, 1.0, Vector2.ONE, 1.0, true).mesh.material, Helicopter._blur(), Spotter._beam_material]
 	damage.free()
 	fire.free()
+	# (And what is seen only at sea and under it.)
+	for name: String in ["diving", "sea_life", "wakes"]:
+		out.append_array(world.systems[name].looks())
 	return out
 
 

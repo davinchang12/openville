@@ -30,6 +30,11 @@ const SHALLOW := 0.6
 const GOES_TO := 160.0  # m from the camera: beyond it nobody sees a hull move on the swell
 const PADDLES := 0.9    # m/s with an empty tank
 const COASTS := 0.12    # m/s² the last of the way is lost by
+## What is solid of it goes no deeper than this (m): on sand it is the sand that stops it, over
+## a stretch (_keep_off_the_ground), and not a wall.
+const SOLID_TO := 0.15
+## Asleep it looks up again after so long (s).
+const NAP := 0.6
 const SCRAPES := 40.0   # m/s² the sand takes off it
 const TIED := 4.0       # m from its place: still on its ropes
 ## A knock this hard (m/s) holes it, and by how much more each m/s does (of what it holds, a
@@ -79,6 +84,12 @@ func setup(p_vehicle_id: String, p_def: Dictionary, p_key: String) -> void:
 		_model.add_child(_rigging[part])
 	_set_sails()
 	_half = Vector2(hull.size.z, hull.size.x) * 0.5
+	if not def.has("submarine"):
+		var sole := maxf(hull.position.y, -SOLID_TO)
+		var solid: BoxShape3D = _collider.shape
+		solid.size.y = hull.end.y - sole
+		_box_center.y = (hull.end.y + sole) * 0.5
+		_collider.position = _box_center
 	_lists = 1.0 if hash(key) % 2 == 0 else -1.0
 	if _engine:
 		_engine.max_distance = 160.0
@@ -136,6 +147,7 @@ func off_the_rail(at: Vector3) -> float:
 
 ## Whoever had it is over the side, and that is a crime.
 func got_in(player: Node) -> void:
+	set_physics_process(true)
 	if pilot:
 		pilot.abandon()
 		GameState.report_crime("carjack", global_position, player)
@@ -185,6 +197,8 @@ func _step(delta: float) -> void:
 	if wrecked or sunk or left_behind:
 		_tow_wreck(delta)
 	if _dozes(delta):
+		if not (wrecked or sunk or left_behind):
+			_nap()
 		return
 	_take_on_water(delta)
 	if sunk:
@@ -199,6 +213,13 @@ func _step(delta: float) -> void:
 	_go(delta)
 	_float(hands.x, delta)
 	_update_engine_sound(fittings.top_speed)
+
+
+## Lying far off it is not even asked: a harbour full of boats costs a city nothing.
+func _nap() -> void:
+	_sounded = 0.0
+	set_physics_process(false)
+	get_tree().create_timer(NAP, false, true).timeout.connect(set_physics_process.bind(true))
 
 
 ## Far off with nobody aboard it does no work.
@@ -352,7 +373,7 @@ func _keep_off_the_ground(delta: float) -> void:
 			if rig:
 				rig.shake(clampf(fast / 25.0, 0.05, 0.6))
 	aground = true
-	var left := move_toward(fast, 0.0, SCRAPES * delta) / fast if water > SHALLOW * 0.5 else 0.0
+	var left := move_toward(fast, 0.0, SCRAPES * delta) / fast if water > maxf(SHALLOW * 0.5, draws() * 0.6) else 0.0
 	speed *= left
 	slip *= left
 

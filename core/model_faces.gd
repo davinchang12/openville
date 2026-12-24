@@ -59,9 +59,13 @@ static func bare(part: Dictionary, far: bool) -> Array:
 	return _triangles(MeshBatcher.unit_arrays(type), unit_scale(type, size), finish_of(part))
 
 
-## What is painted on a part. (Only skins can be painted on.)
+## What is painted on a part. (Only skins can be painted on.) An open hull is hollowed out
+## once it is painted: what is on its sides is not on the inside of them.
 static func marks_of(part: Dictionary) -> Array:
-	return part.get("marks", []) if part.get("type", "box") == "loft" else []
+	if part.get("type", "box") != "loft":
+		return []
+	var marks: Array = part.get("marks", [])
+	return marks + [{"hollows": part}] if part.has("well") else marks
 
 
 ## Faces of `bare` where the part puts them; none of them if they are too small for the
@@ -242,11 +246,101 @@ static func _lift(ring: PackedVector3Array, height: float) -> PackedVector3Array
 	return out
 
 
+# --- Open hulls -------------------------------------------------------------------------
+
+## A boat is open on top. Its "well" goes from one z to another, `wall` in from the skin and
+## down to `floor`: the deck over it is cut away, and sides, a floor and a rim round it are put
+## in. From afar it is only painted on.
+static func _hollowed(faces: Array, part: Dictionary, far: bool) -> Array:
+	var sections: Array = part["sections"]
+	var well: Dictionary = part["well"]
+	var corner := float(part.get("corner", 0.4))
+	var wall := float(well["wall"])
+	var bottom := float(well["floor"])
+	var cuts := [float(well["from"])]
+	for s: Array in sections:
+		if float(s[0]) > cuts[0] + 0.05 and float(s[0]) < float(well["to"]) - 0.05:
+			cuts.append(float(s[0]))
+	cuts.append(float(well["to"]))
+	# Round it once: along the right side toward the stern, and back along the left.
+	var above := PackedVector3Array()
+	var below := PackedVector3Array()
+	for side: float in [1.0, -1.0]:
+		for z: float in cuts:
+			var s := _section_at(sections, z)
+			var half := float(s[2]) - wall
+			above.append(Vector3(side * half, _deck_at(s, half, corner), z))
+			below.append(Vector3(side * maxf(0.05, _half_at(s, bottom, corner) - wall), bottom, z))
+		cuts.reverse()
+	var shape := PackedVector2Array()
+	for p in above:
+		shape.append(Vector2(p.x, p.z))
+	if _area(shape) < 0.0:
+		shape.reverse()
+	var finish := finish_of(well)
+	if far:
+		return _paint_shape(faces, shape, SEEN_FROM["top"], [], finish)
+	var gone := ["dark", "dark", "gone"]
+	var out := _paint_shape(faces, shape, SEEN_FROM["top"], [], gone).filter(func(face: Array) -> bool: return face[2] != gone)
+	var inside: Array[PackedVector3Array] = [_facing(below, Vector3.UP)]
+	var round_it: Array[PackedVector3Array] = []
+	var middle := Vector3(0.0, 0.0, (cuts[0] + cuts[-1]) * 0.5)
+	var rim: Array = well.get("rim", [])
+	var count := above.size()
+	for i in count:
+		var next := (i + 1) % count
+		var across := (above[next] - above[i]).cross(Vector3.UP)
+		var inward := across if across.dot(middle - above[i]) > 0.0 else -across
+		inside.append(_facing(PackedVector3Array([above[i], above[next], below[next], below[i]]), inward))
+		if rim.is_empty():
+			continue
+		var a := _rim_at(above, i, float(rim[0]), float(rim[1]))
+		var b := _rim_at(above, next, float(rim[0]), float(rim[1]))
+		round_it.append(_facing(PackedVector3Array([a[0], b[0], b[1], a[1]]), inward))
+		round_it.append(_facing(PackedVector3Array([a[1], b[1], b[2], a[2]]), Vector3.UP))
+		round_it.append(_facing(PackedVector3Array([a[2], b[2], b[3], a[3]]), -inward))
+	_append(out, inside, finish)
+	if not rim.is_empty():
+		_append(out, round_it, finish_of({"color": rim[2], "material": rim[3]}))
+	return out
+
+
+## The rim's outline at a corner of the well: up its inside, over, and down outside.
+static func _rim_at(edge: PackedVector3Array, i: int, wide: float, high: float) -> PackedVector3Array:
+	var before := (edge[i] - edge[posmod(i - 1, edge.size())]).cross(Vector3.UP).normalized()
+	var after := (edge[(i + 1) % edge.size()] - edge[i]).cross(Vector3.UP).normalized()
+	var out_by := (before + after) * wide / (1.0 + before.dot(after))
+	if out_by.dot(edge[i] * Vector3(1, 0, 0)) < 0.0:
+		out_by = -out_by
+	return PackedVector3Array([edge[i], edge[i] + Vector3(0, high, 0), edge[i] + out_by + Vector3(0, high, 0), edge[i] + out_by - Vector3(0, 0.06, 0)])
+
+
+static func _facing(face: PackedVector3Array, way: Vector3) -> PackedVector3Array:
+	var out := face.duplicate()
+	if Shapes.outward(out).dot(way) < 0.0:
+		out.reverse()
+	return out
+
+
+## How high a section's skin stands `half` out from its middle, and how far out it is at a height.
+static func _deck_at(s: Array, half: float, corner: float) -> float:
+	var across := pow(clampf(half / maxf(float(s[2]), 0.01), 0.0, 1.0), 1.0 / corner)
+	return lerpf(s[3], s[4], 0.5 + 0.5 * pow(sqrt(1.0 - across * across), corner))
+
+
+static func _half_at(s: Array, height: float, corner: float) -> float:
+	var up := clampf(inverse_lerp(s[3], s[4], height) * 2.0 - 1.0, -1.0, 1.0)
+	var tilt := pow(absf(up), 1.0 / corner)
+	return lerpf(s[1], s[2], up * 0.5 + 0.5) * pow(sqrt(1.0 - tilt * tilt), corner)
+
+
 # --- Marks ------------------------------------------------------------------------------
 
 ## Paints a mark (a window, a lamp, a door's edge) on the faces that look its way: they
 ## are cut along its outline, and what is inside takes its finish.
 static func paint(faces: Array, mark: Dictionary, far: bool) -> Array:
+	if mark.has("hollows"):
+		return _hollowed(faces, mark["hollows"], far)
 	var seen: Array = SEEN_FROM[String(mark.get("from", "side"))]
 	var shape := _outline(mark.get("shape", []))
 	if far and not mark.has("role") and _narrowest(shape) < FAR_MARK:

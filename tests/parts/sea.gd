@@ -84,12 +84,14 @@ func run(t: Node) -> void:
 	await _on_the_swell(main)
 	await _how_they_go(main)
 	await _into_each_other(main)
+	await _onto_the_sand(main)
 	await _going_down(main)
 	await _what_lives_there(main)
 	t.quickly(false)
 	t.small_bayport(false)
 	main = await t.world()
 	t.quickly()
+	await _inland(main)
 	await _where_they_lie(main)
 	await _fuel_at_the_dock(main)
 	await _under_in_a_submarine(main)
@@ -283,6 +285,40 @@ func _into_each_other(main: Node) -> void:
 	other.free()
 
 
+## Flat out at the beach, and off it again.
+func _onto_the_sand(main: Node) -> void:
+	var deep := _off_the_pier(main, 0.0)
+	var in_way: Vector3 = main.pier.get_meta("start") - main.pier.get_meta("end")
+	in_way.y = 0.0
+	in_way = in_way.normalized()
+	var aside := Vector3(-in_way.z, 0.0, in_way.x) * 30.0
+	for id: String in ["base.speedboat", "base.jet_ski"]:
+		_watch(main, deep + aside)
+		var boat := _launch(main, id, deep + aside, atan2(-in_way.x, -in_way.z))
+		boat.pilot = null
+		main.player.enter_vehicle(boat)
+		GameState.health = 100.0
+		Input.action_press("move_forward")
+		var fastest := 0.0
+		var steps := 0
+		while not boat.aground and steps < 2400:
+			await _steps(1)
+			steps += 1
+			fastest = maxf(fastest, boat.speed)
+		await _steps(120)
+		Input.action_release("move_forward")
+		var left: float = main.water.over_ground(boat.global_position.x, boat.global_position.z)
+		_t.check(fastest > 12.0 and absf(boat.speed) < 1.0 and left > 0.2 and left < 2.5 and not boat.sunk, "a %s driven at the beach at %.0f m/s runs aground (in %.1f m of water, %.0f left of it)" % [id.get_slice(".", 1), fastest, left, boat.health])
+		_t.check(main.player.vehicle == boat and GameState.health > 60.0, "which jolts whoever has the helm and no more (%.0f)" % GameState.health)
+		Input.action_press("move_back")
+		var before := boat.global_position
+		await _steps(300)
+		Input.action_release("move_back")
+		_t.check(boat.global_position.distance_to(before) > 3.0 and not boat.aground, "and backs off it (%.1f m)" % boat.global_position.distance_to(before))
+		main.player.exit_vehicle()
+		boat.free()
+
+
 func _going_down(main: Node) -> void:
 	var at := _off_the_pier(main, 5.0)
 	_watch(main, at + Vector3(0, 0, 25))
@@ -374,6 +410,35 @@ func _moored(main: Node) -> Array[Node3D]:
 		if String(one.get("key")).begins_with("mooring:"):
 			out.append(one)
 	return out
+
+
+## In the streets, well away from the water, nothing of all this is at work.
+func _inland(main: Node) -> void:
+	_go_to(main, Vector3(2.5, 0.3, 22.0))
+	main.systems["sea_traffic"].process_mode = Node.PROCESS_MODE_INHERIT
+	await _steps(240)
+	var boats := _moored(main)
+	var at_work := 0
+	for step in 60:
+		await _steps(1)
+		at_work += boats.filter(func(boat: Node3D) -> bool: return boat.is_physics_processing()).size()
+	_t.check(at_work <= boats.size() * 6, "with you in town the boats in the harbour are asleep (%.1f of %d looked up in a step)" % [at_work / 60.0, boats.size()])
+	_t.check(main.systems["sea_traffic"].boats.is_empty(), "and none go about")
+	var said: Array[String] = []
+	var sum := 0.0
+	for name: String in ["sea_floor", "sea_traffic", "sea_life", "sea_sites", "salvage", "wakes"]:
+		var system: Node = main.systems[name]
+		var from := Time.get_ticks_usec()
+		for i in 200:
+			if system.has_method("_process"):
+				system._process(1.0 / 60.0)
+			if system.has_method("_physics_process"):
+				system._physics_process(1.0 / 60.0)
+		var took := (Time.get_ticks_usec() - from) / 200.0
+		sum += took
+		said.append("%s %.1f" % [name, took])
+	main.systems["sea_traffic"].process_mode = Node.PROCESS_MODE_DISABLED
+	_t.check(sum < 60.0, "the sea takes %.0f us of a frame there (%s)" % [sum, ", ".join(said)])
 
 
 func _where_they_lie(main: Node) -> void:

@@ -26,7 +26,7 @@
 		"box": [[-1.35, -1.35, -2.5], [1.35, 1.05, 3.2]],
 		"seats": [[-0.36, -0.42, -1.0], [0.36, -0.42, -1.0]],
 		"parts": [
-			{"type": "sphere", "size": [1.9, 1.9, 1.9], "color": "glass", "material": "glass", "offset": [0, -0.12, -1.5]},
+			{"type": "loft", "color": "glass", "material": "glass", "corner": 1.0, "points": 20, "sections": [[-2.448, 0.06, 0.06, -0.18, -0.06], [-2.402, 0.297, 0.297, -0.417, 0.177], [-2.288, 0.53, 0.53, -0.65, 0.41], [-2.108, 0.73, 0.73, -0.85, 0.61], [-1.861, 0.879, 0.879, -0.999, 0.759], [-1.595, 0.945, 0.945, -1.065, 0.825], [-1.31, 0.931, 0.931, -1.051, 0.811], [-1.025, 0.823, 0.823, -0.943, 0.703]]},
 			{"type": "loft", "color": "yellow", "material": "carpaint", "corner": 1.0, "points": 20,
 				"sections": [[-0.98, 0.86, 0.86, -1.0, 0.76], [-0.95, 1.0, 1.0, -1.14, 0.9], [-0.7, 1.03, 1.03, -1.17, 0.93], [-0.62, 0.98, 0.98, -1.12, 0.88], [0.6, 0.96, 0.96, -1.1, 0.86], [1.4, 0.82, 0.82, -0.96, 0.72], [2.2, 0.54, 0.54, -0.68, 0.42], [2.8, 0.26, 0.26, -0.4, 0.14], [2.95, 0.1, 0.1, -0.24, -0.02]],
 				"marks": [
@@ -34,10 +34,8 @@
 					{"from": "side", "shape": [[-1, -0.98], [1, -0.98], [1.2, -0.72], [-1, -0.72]], "color": "dark", "material": "plastic"},
 					{"from": "side", "shape": [[0.3, 0.18], [0.62, 0.18], [0.62, 0.46], [0.3, 0.46]], "color": "glass", "material": "glass"}
 				]},
-			{"type": "loft", "color": "dark", "material": "plastic", "corner": 1.0, "points": 20,
-				"sections": [[-1.02, 0.88, 0.88, -1.02, 0.78], [-0.94, 1.05, 1.05, -1.19, 0.95], [-0.88, 1.05, 1.05, -1.19, 0.95], [-0.84, 0.98, 0.98, -1.12, 0.88]]},
-			{"type": "loft", "color": "yellow", "material": "carpaint", "corner": 0.9, "points": 12, "offset": [1.0, 0, 0], "mirror": true,
-				"sections": [[-2.0, 0.03, 0.03, -1.24, -1.08], [-1.7, 0.17, 0.17, -1.36, -0.98], [1.7, 0.18, 0.18, -1.38, -0.96], [2.1, 0.04, 0.04, -1.26, -1.06]]},
+			{"type": "loft", "color": "dark", "material": "plastic", "corner": 1.0, "points": 20, "sections": [[-1.02, 0.88, 0.88, -1.02, 0.78], [-0.94, 1.05, 1.05, -1.19, 0.95], [-0.88, 1.05, 1.05, -1.19, 0.95], [-0.84, 0.98, 0.98, -1.12, 0.88]]},
+			{"type": "loft", "color": "yellow", "material": "carpaint", "corner": 0.9, "points": 12, "offset": [1.0, 0, 0], "mirror": true, "sections": [[-2.0, 0.03, 0.03, -1.24, -1.08], [-1.7, 0.17, 0.17, -1.36, -0.98], [1.7, 0.18, 0.18, -1.38, -0.96], [2.1, 0.04, 0.04, -1.26, -1.06]]},
 			{"type": "box", "size": [0.6, 0.1, 0.16], "color": "gunmetal", "material": "metal", "offset": [0.78, -0.98, -0.6], "rot": [0, 0, -20], "mirror": true},
 			{"type": "box", "size": [0.6, 0.1, 0.16], "color": "gunmetal", "material": "metal", "offset": [0.78, -0.98, 1.1], "rot": [0, 0, -20], "mirror": true},
 			{"type": "cylinder", "size": [0.92, 0.34, 0.92], "color": "yellow", "material": "plastic", "offset": [0, 0.94, 0.55]},
@@ -48,8 +46,7 @@
 			{"type": "cylinder", "size": [0.13, 0.66, 0.13], "color": "gunmetal", "material": "metal", "offset": [0.98, -0.12, 1.75], "rot": [90, 0, 0], "mirror": true},
 			{"type": "cylinder", "size": [0.5, 0.03, 0.5], "color": "brass", "material": "metal", "offset": [0.98, -0.12, 1.95], "rot": [90, 0, 0], "mirror": true},
 			{"type": "box", "size": [0.36, 0.08, 0.2], "color": "dark", "material": "metal", "offset": [0.8, -0.12, 1.75], "mirror": true},
-			{"type": "loft", "color": "yellow", "material": "carpaint", "corner": 0.6, "points": 8,
-				"sections": [[2.0, 0.02, 0.02, -0.1, 0.75], [2.35, 0.04, 0.03, -0.1, 1.0], [3.05, 0.03, 0.02, -0.1, 0.95], [3.15, 0.01, 0.01, 0, 0.8]]},
+			{"type": "loft", "color": "yellow", "material": "carpaint", "corner": 0.6, "points": 8, "sections": [[2.0, 0.02, 0.02, -0.1, 0.75], [2.35, 0.04, 0.03, -0.1, 1.0], [3.05, 0.03, 0.02, -0.1, 0.95], [3.15, 0.01, 0.01, 0, 0.8]]},
 			{"type": "box", "size": [1.7, 0.05, 0.5], "color": "yellow", "material": "carpaint", "offset": [0, -0.12, 2.75]},
 			{"type": "sphere", "size": [0.24, 0.24, 0.24], "color": "headlight", "material": "light", "offset": [0.95, -0.35, -1.7], "mirror": true},
 			{"type": "cylinder", "size": [0.28, 0.24, 0.28], "color": "dark", "material": "metal", "offset": [0.95, -0.35, -1.55], "rot": [90, 0, 0], "mirror": true},

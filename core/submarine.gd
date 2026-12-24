@@ -220,7 +220,7 @@ func _hang_lamps() -> void:
 			lamp.add_child(light)
 		var beam := MeshInstance3D.new()
 		beam.mesh = Spotter._cone_of_light()
-		beam.material_override = _beam_look()
+		beam.material_override = beam_look()
 		beam.scale = Vector3(3.2, 3.2, 10.0)
 		beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		lamp.add_child(beam)
@@ -229,13 +229,13 @@ func _hang_lamps() -> void:
 		_lamps.append(lamp)
 
 
-static var _beam: StandardMaterial3D
+static var _beam: ShaderMaterial
 
-## The spotter's beam, seen through the haze down there and not lost in it.
-static func _beam_look() -> StandardMaterial3D:
+
+static func beam_look() -> ShaderMaterial:
 	if _beam == null:
-		_beam = Spotter._beam_material.duplicate()
-		_beam.disable_fog = true
+		_beam = ShaderMaterial.new()
+		_beam.shader = preload("res://core/lamp_beam.gdshader")
 	return _beam
 
 

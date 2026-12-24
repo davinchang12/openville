@@ -39,11 +39,12 @@ void vertex() {
 void fragment() {
 	float grain = texture(waves, at * 0.21 + vec2(TIME * 0.03, 0.0)).x + texture(waves, at.yx * 0.067).y - 1.0;  // -0.5 to 0.5
 	float side = abs(across);
-	float churned = smoothstep(0.62, 0.0, side) * exp(-age * 0.32);
-	float crest = smoothstep(0.2, 0.0, abs(side - 0.86)) * exp(-age * 0.42) * 0.8;
-	float foam = (churned + crest) * much + grain * 0.75 - 0.1 - age * 0.02;
-	ALPHA = clamp(smoothstep(0.05, 0.5, foam), 0.0, 1.0) * 0.85 * smoothstep(1.0, 0.94, side) * smoothstep(9.0, 5.0, age);
-	ALBEDO = to_screen(vec3(0.86, 0.92, 0.92));
+	float churned = smoothstep(0.7, 0.0, side) * exp(-age * 0.4);
+	float crest = smoothstep(0.16, 0.0, abs(side - 0.86)) * exp(-age * 0.55) * 0.55;
+	// Torn into lace as it ages: the grain counts for more of what is left.
+	float foam = (churned + crest) * much + grain * (0.9 + age * 0.12) - 0.16 - age * 0.02;
+	ALPHA = clamp(smoothstep(0.0, 0.85, foam), 0.0, 1.0) * 0.8 * smoothstep(1.0, 0.94, side) * smoothstep(9.0, 5.0, age);
+	ALBEDO = to_screen(vec3(0.78, 0.88, 0.9));
 	ROUGHNESS = 0.9;
 	SPECULAR = 0.2;
 	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);

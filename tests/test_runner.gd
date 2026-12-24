@@ -2987,7 +2987,7 @@ func _run() -> void:
 			await get_tree().physics_frame
 			lowest_depth = minf(lowest_depth, gen.sea_level - gen.height(boat.global_position.x, boat.global_position.z))
 		Input.action_release("move_forward")
-		check(lowest_depth > 0.0, "the boat never runs onto land (shallowest %.1f m of water)" % lowest_depth)
+		check(lowest_depth > 0.0, "the boat never runs onto land (shallowest %.1f m of water, you %.0f)" % [lowest_depth, GameState.health])
 		# In water too shallow to float in, with no shore in reach (a boat stops in about a
 		# meter of it): over the side you are put on the bottom, not 1.35 m down in it.
 		var shallow_yaw: float = _main.pier.get_meta("mooring")["yaw"]

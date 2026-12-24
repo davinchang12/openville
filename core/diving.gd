@@ -32,7 +32,7 @@ const MIDDLE := 0.95
 
 const NEAR_THE_TOP := Color(0.13, 0.55, 0.6)
 const DEEP_DOWN := Color(0.03, 0.25, 0.38)
-const THE_ABYSS := Color(0.004, 0.035, 0.075)
+const THE_ABYSS := Color(0.008, 0.06, 0.12)
 const HAZE := 0.06
 ## Nothing further than this comes through the haze (m).
 const SIGHT := 110.0
@@ -218,7 +218,7 @@ func _process(_delta: float) -> void:
 	env.background_color = color
 	env.fog_density = HAZE
 	env.ambient_light_color = env.ambient_light_color.lerp(Color(0.25, 0.62, 0.7), 0.6)
-	env.ambient_light_energy *= lerpf(1.5, 1.1, clampf(deep / 14.0, 0.0, 1.0)) * lerpf(1.0, 0.18, dark)
+	env.ambient_light_energy *= lerpf(1.5, 1.1, clampf(deep / 14.0, 0.0, 1.0)) * lerpf(1.0, 0.34, dark)
 	_world.day_night.sun.light_energy *= lerpf(0.6, 0.3, clampf(deep / 14.0, 0.0, 1.0)) * (1.0 - dark)
 	_look.global_position = Vector3(camera.global_position.x, _world.water.level, camera.global_position.z)
 	_specks.global_position = camera.global_position
@@ -245,6 +245,18 @@ func _see_with(camera: Camera3D) -> void:
 	if camera:
 		_seer_far = camera.far
 		camera.far = SIGHT
+
+
+## What there will be to draw down there (core/shader_warmth.gd).
+func looks() -> Array[Material]:
+	if _look == null:
+		_make_look()
+		for one: Node3D in [_look, _specks, _haze]:
+			one.visible = under
+	var out: Array[Material] = [_haze.material_override, _specks.material_override, Submarine.bubble().material, Submarine.beam_look()]
+	if _shafts:
+		out.append(_shafts.material_override)
+	return out
 
 
 ## In or out of it. What the sky and the weather set every frame (core/weather.gd) comes back

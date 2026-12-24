@@ -131,6 +131,7 @@ core/
   swell.gd         how high the sea stands at a place and a moment: the same sum for the hulls here and for the surface in swell.gdshaderinc
   boat.gd          a hull on the swell: lifted and tipped, planing, sliding in a turn, aground, holed and sinking; the engine and the dash are vehicle.gd's
   submarine.gd     what a boat needs to go under: tanks, air, lamps, what the hull says beyond its depth
+  lamp_beam.gdshader  its lamps' light in dark water, with no edge to it
   wakes.gd         the foam behind whatever moves on the water, one mesh for all of it
   phone.gd         in-game phone (P): home screen, map, and an app per script (phone_work, _messages, _people, _bank, _market, _photos on phone_app.gd); on its side on a small screen
   phone_camera.gd  the phone held up: a viewfinder with a zoom, small pictures kept in user://photos

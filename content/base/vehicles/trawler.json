@@ -28,19 +28,14 @@
 		"box": [[-1.62, -1.0, -5.7], [1.62, 3.6, 5.5]],
 		"parts": [
 			{"type": "loft", "color": "awning_blue", "material": "carpaint", "corner": 0.34, "points": 18,
-				"sections": [[-5.7, 0.03, 0.12, 0.9, 2.15], [-5.4, 0.06, 0.62, 0.2, 2.1], [-4.7, 0.12, 1.05, -0.45, 1.98], [-3.6, 0.3, 1.4, -0.85, 1.78], [-3.2, 0.36, 1.46, -0.9, 1.7], [-3.18, 0.36, 1.46, -0.9, 0.98], [-1.0, 0.56, 1.6, -1.0, 0.9], [1.5, 0.6, 1.6, -1.0, 0.88], [4.0, 0.52, 1.5, -0.85, 0.92], [5.1, 0.4, 1.38, -0.4, 0.98], [5.4, 0.34, 1.3, -0.1, 1.0]],
+				"sections": [[-5.7, 0.03, 0.12, 0.9, 2.15], [-5.4, 0.06, 0.62, 0.2, 2.1], [-4.7, 0.12, 1.05, -0.45, 1.98], [-3.6, 0.3, 1.4, -0.85, 1.78], [-3.0, 0.4, 1.48, -0.92, 1.66], [-2.0, 0.48, 1.57, -0.97, 1.55], [0.5, 0.6, 1.62, -1.0, 1.46], [2.5, 0.58, 1.6, -0.95, 1.46], [4.2, 0.5, 1.5, -0.8, 1.52], [5.1, 0.4, 1.38, -0.4, 1.58], [5.4, 0.34, 1.3, -0.1, 1.6]],
+				"well": {"from": -3.1, "to": 5.26, "floor": 0.9, "wall": 0.09, "color": "cardboard", "material": "wood", "rim": [0.14, 0.06, "white", "plastic"]},
 				"marks": [
 					{"from": "side", "shape": [[-5.8, -1.1], [5.5, -1.1], [5.5, 0.02], [-5.8, 0.16]], "color": "brick", "material": "plastic"},
 					{"from": "side", "shape": [[-5.8, 0.16], [5.5, 0.02], [5.5, 0.09], [-5.8, 0.25]], "color": "white", "material": "plastic"},
 					{"from": "side", "shape": [[-5.75, 1.78], [-3.2, 1.5], [-3.2, 1.62], [-5.75, 1.93]], "color": "white", "material": "plastic"},
-					{"from": "top", "shape": [[-1.42, -3.15], [1.42, 5.3]], "color": "cardboard", "material": "wood", "depth": [0.6, 1.3]},
-					{"from": "top", "shape": [[-1.2, -5.2], [1.2, -5.2], [1.38, -3.25], [-1.38, -3.25]], "color": "cardboard", "material": "wood", "depth": [1.5, 2.3]}
+					{"from": "top", "shape": [[-1.2, -5.65], [1.2, -5.65], [1.38, -3.25], [-1.38, -3.25]], "color": "cardboard", "material": "wood", "depth": [1.5, 2.3]}
 				]},
-			{"type": "loft", "color": "awning_blue", "material": "carpaint", "corner": 0.3, "points": 8, "offset": [1.46, 0, 0], "mirror": true,
-				"sections": [[-3.25, 0.05, 0.05, 0.8, 1.72], [-2.0, 0.05, 0.05, 0.8, 1.5], [2.5, 0.05, 0.05, 0.8, 1.42], [5.3, 0.05, 0.05, 0.85, 1.5]]},
-			{"type": "loft", "color": "white", "material": "plastic", "corner": 0.4, "points": 8, "offset": [1.47, 0, 0], "mirror": true,
-				"sections": [[-3.28, 0.07, 0.07, 1.68, 1.76], [-2.0, 0.075, 0.075, 1.48, 1.55], [2.5, 0.075, 0.075, 1.4, 1.47], [5.36, 0.07, 0.07, 1.48, 1.55]]},
-			{"type": "box", "size": [2.7, 0.55, 0.1], "color": "awning_blue", "material": "carpaint", "offset": [0, 1.22, 5.32]},
 			{"type": "loft", "color": "wall_white", "material": "paint", "corner": 0.12, "points": 16,
 				"sections": [[-2.95, 1.0, 0.94, 0.9, 2.95], [-2.85, 1.06, 1.0, 0.9, 3.02], [-0.75, 1.06, 1.0, 0.9, 3.0], [-0.65, 1.02, 0.96, 0.9, 2.96]],
 				"marks": [
@@ -54,11 +49,10 @@
 					{"from": "back", "shape": [[0.24, 2.05], [0.64, 2.6]], "color": "glass"},
 					{"from": "side", "shape": [[-3, 1.72], [-0.6, 1.78]], "color": "awning_blue", "material": "plastic"}
 				]},
-			{"type": "loft", "color": "awning_blue", "material": "plastic", "corner": 0.2, "points": 12,
-				"sections": [[-3.25, 1.0, 1.0, 3.0, 3.08], [-3.1, 1.16, 1.14, 2.98, 3.12], [-0.55, 1.16, 1.14, 2.98, 3.12], [-0.45, 1.08, 1.08, 3.0, 3.09]]},
+			{"type": "loft", "color": "awning_blue", "material": "plastic", "corner": 0.2, "points": 12, "sections": [[-3.25, 1.0, 1.0, 3.0, 3.08], [-3.1, 1.16, 1.14, 2.98, 3.12], [-0.55, 1.16, 1.14, 2.98, 3.12], [-0.45, 1.08, 1.08, 3.0, 3.09]]},
 			{"type": "rounded", "size": [0.62, 0.62, 0.14], "radius": 0.06, "color": "orange", "material": "plastic", "offset": [1.08, 1.45, -1.0], "rot": [0, 90, 0], "mirror": true},
 			{"type": "cylinder", "size": [0.24, 1.0, 0.24], "color": "dark", "material": "metal", "offset": [-0.72, 3.5, -0.95]},
-			{"type": "box", "size": [0.09, 2.0, 0.12], "color": "gunmetal", "material": "metal", "offset": [1.25, 1.9, 4.7], "mirror": true},
+			{"type": "box", "size": [0.09, 1.5, 0.12], "color": "gunmetal", "material": "metal", "offset": [1.27, 2.16, 4.7], "mirror": true},
 			{"type": "box", "size": [2.6, 0.12, 0.14], "color": "gunmetal", "material": "metal", "offset": [0, 2.9, 4.7]},
 			{"type": "cylinder", "size": [0.16, 2.1, 0.16], "color": "gunmetal", "material": "metal", "offset": [0, 1.45, 3.3], "rot": [0, 0, 90]},
 			{"type": "cylinder", "size": [0.72, 1.5, 0.72], "color": "sign_green", "material": "cloth", "offset": [0, 1.45, 3.3], "rot": [0, 0, 90]},
@@ -68,19 +62,8 @@
 			{"type": "rounded", "size": [0.8, 0.4, 0.56], "radius": 0.04, "color": "tank_blue", "material": "plastic", "offset": [-0.76, 1.54, 1.5], "rot": [0, 8, 0]},
 			{"type": "rounded", "size": [1.0, 0.3, 1.0], "radius": 0.04, "color": "cardboard", "material": "wood", "offset": [0.5, 1.0, 1.4]},
 			{"type": "cylinder", "size": [0.62, 0.2, 0.62], "color": "tape", "material": "cloth", "offset": [0.72, 1.0, 0.2]},
-			{"type": "sphere", "size": [0.42, 0.42, 0.42], "color": "orange", "material": "plastic", "offset": [1.62, 0.95, 1.2], "mirror": true}
+			{"type": "sphere", "size": [0.42, 0.42, 0.42], "color": "orange", "material": "plastic", "offset": [1.56, 0.95, 1.2], "mirror": true}
 		]
 	},
-	"rigging": {
-		"mast": {
-			"parts": [
-				{"type": "cylinder", "size": [0.15, 4.4, 0.15], "color": "wood", "material": "wood", "offset": [0, 3.4, 0.1]},
-				{"type": "cylinder", "size": [0.1, 4.1, 0.1], "color": "wood", "material": "wood", "offset": [0, 3.3, 1.75], "rot": [56, 0, 0]},
-				{"type": "sphere", "size": [0.16, 0.16, 0.16], "color": "headlight", "material": "light", "offset": [0, 5.62, 0.1]},
-				{"type": "cylinder", "size": [0.02, 6.414, 0.02], "color": "dark", "material": "metal", "offset": [0.0, 3.85, -2.65], "rot": [121.0, 180.0, 0]},
-				{"type": "cylinder", "size": [0.02, 3.479, 0.02], "color": "dark", "material": "metal", "offset": [0.0, 4.95, 1.75], "rot": [108.4, 0.0, 0]},
-				{"type": "cylinder", "size": [0.02, 4.284, 0.02], "color": "dark", "material": "metal", "offset": [0.725, 3.5, 0.35], "rot": [159.0, 71.0, 0], "mirror": true}
-			]
-		}
-	}
+	"rigging": {"mast": {"parts": [{"type": "cylinder", "size": [0.15, 4.4, 0.15], "color": "wood", "material": "wood", "offset": [0, 3.4, 0.1]}, {"type": "cylinder", "size": [0.1, 4.1, 0.1], "color": "wood", "material": "wood", "offset": [0, 3.3, 1.75], "rot": [56, 0, 0]}, {"type": "sphere", "size": [0.16, 0.16, 0.16], "color": "headlight", "material": "light", "offset": [0, 5.62, 0.1]}, {"type": "cylinder", "size": [0.02, 6.414, 0.02], "color": "dark", "material": "metal", "offset": [0.0, 3.85, -2.65], "rot": [121.0, 180.0, 0]}, {"type": "cylinder", "size": [0.02, 3.479, 0.02], "color": "dark", "material": "metal", "offset": [0.0, 4.95, 1.75], "rot": [108.4, 0.0, 0]}, {"type": "cylinder", "size": [0.02, 4.284, 0.02], "color": "dark", "material": "metal", "offset": [0.725, 3.5, 0.35], "rot": [159.0, 71.0, 0], "mirror": true}]}}
 }

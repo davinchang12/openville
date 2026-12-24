@@ -2,13 +2,15 @@ extends Node3D
 ## What went down off this coast: the region's "world.sea_sites", each {"site", "at": [x, z],
 ## "yaw"}, laid on the sea floor and leaning with it. What a site is (its model, what of it is
 ## solid, what there is to bring up) is a definition in content/base/sites. Each is built the
-## first time you are in the water near it, one at a time; seen from ashore there is nothing.
+## first time you are in the water near it, one at a time and its shapes a little in every
+## frame before that; seen from ashore there is nothing.
 ##
 ## What lies about to be taken goes into your net (core/salvage.gd) and does not come back.
 
 const NEAR := 130.0
 const DRAWN := 80.0  # m: past that it is lost in the haze
 const LOOK := 0.5
+const WORK := 1500  # us of a frame
 ## How far a site leans with the ground under it.
 const LEANS := 0.85
 
@@ -35,6 +37,7 @@ var relics: Array[Relic] = []
 var _world: Node
 var _places: Array = []
 var _built := {}  # place number -> Node3D
+var _coming := -1  # the one being got ready
 var _look_in := 0.0
 
 
@@ -55,6 +58,11 @@ func spot(i: int) -> Vector3:
 
 
 func _process(delta: float) -> void:
+	if _coming >= 0:
+		if _ready_for(_coming):
+			build(_coming)
+			_coming = -1
+		return
 	_look_in -= delta
 	if _look_in > 0.0 or _built.size() == _places.size():
 		return
@@ -64,8 +72,15 @@ func _process(delta: float) -> void:
 		return
 	for i in _places.size():
 		if not _built.has(i) and spot(i).distance_to(player.global_position) < NEAR:
-			build(i)
+			_coming = i
 			return
+
+
+func _ready_for(i: int) -> bool:
+	var until := Time.get_ticks_usec() + WORK
+	var def: Dictionary = Content.kinds("sites").get(_places[i]["site"], {})
+	var models: Array = [def.get("model", {})] + def.get("relics", []).map(func(relic: Array) -> Dictionary: return Content.items[relic[0]]["model"])
+	return models.all(func(model: Dictionary) -> bool: return Content.make_ready(model, until))
 
 
 ## Lays one of them down now.

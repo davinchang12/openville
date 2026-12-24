@@ -63,6 +63,7 @@ func _look_round() -> void:
 		if free:
 			free.boat = boat
 			free.trail.clear()
+			free.strip.visible = true
 			free.look.set_shader_parameter(&"beam", boat._half.y)
 	var yours: Node3D = _world.player.vehicle
 	if yours != _heard:
@@ -92,6 +93,13 @@ func _spare(eye: Vector3, boat: Node3D) -> Wake:
 			far = its
 			furthest = wake
 	return furthest
+
+
+## What there will be to draw (core/shader_warmth.gd).
+func looks() -> Array[Material]:
+	var foam := ShaderMaterial.new()
+	foam.shader = preload("res://core/wake.gdshader")
+	return [foam, _drops_look()]
 
 
 func _make() -> Wake:
@@ -150,7 +158,7 @@ func _draw(wake: Wake) -> void:
 		wake.strip.visible = false
 		return
 	var last := trail[mini(1, trail.size() - 1)]
-	if _time - last.z > LASTS and trail[0].w < 0.02:
+	if _time - last.z > LASTS and (trail[0].w < 0.02 or not is_instance_valid(wake.boat)):
 		trail.clear()
 		wake.boat = null
 		wake.trail = trail
@@ -222,6 +230,15 @@ func _drops(amount: int, lifetime: float, size: float) -> CPUParticles3D:
 	out.color = Color(0.93, 0.97, 1.0, 0.6)
 	var puff := QuadMesh.new()
 	puff.size = Vector2.ONE * size
+	puff.material = _drops_look()
+	out.mesh = puff
+	out.emitting = false
+	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(out)
+	return out
+
+
+static func _drops_look() -> StandardMaterial3D:
 	var look := StandardMaterial3D.new()
 	look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	look.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
@@ -229,9 +246,4 @@ func _drops(amount: int, lifetime: float, size: float) -> CPUParticles3D:
 	look.albedo_texture = VehicleDamage._puff_texture()
 	look.roughness = 1.0
 	look.disable_receive_shadows = true
-	puff.material = look
-	out.mesh = puff
-	out.emitting = false
-	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(out)
-	return out
+	return look

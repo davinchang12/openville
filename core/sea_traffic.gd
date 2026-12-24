@@ -2,7 +2,8 @@ extends Node3D
 ## Boats that go about by themselves off the coast, by the hour: trawlers out before it is
 ## light and home by evening, sails and fast boats when the sun is up, somebody fishing from
 ## a dinghy, hardly anyone at night. Only ever a few, and only round you while you can see
-## them: they come up where the water is out of sight or far off, and are gone behind you.
+## them: they come up where the water is out of sight or far off, and are gone behind you. In
+## the streets and out in the country there are none, and nothing is asked for.
 ##
 ## A boat taken from its skipper is yours to keep like any other (main.gd `adopt_vehicle`).
 
@@ -28,11 +29,17 @@ const FAR := 230.0
 const GONE := 290.0
 const TRIES := 5
 const DEEP := 3.0
+## By the sea is where there is water that deep this near (m), looked for each time you have
+## come this much further.
+const BY_THE_SEA := 110.0
+const MOVED := 12.0
 
 var boats: Array[Node3D] = []
 var _world: Node
 var _dice := RandomNumberGenerator.new()
 var _look_in := 1.0
+var _asked_at := Vector3.INF
+var _by_the_sea := false
 
 
 func setup(world: Node) -> void:
@@ -52,12 +59,30 @@ func _process(delta: float) -> void:
 		return
 	_look_in = LOOK
 	var eye: Vector3 = _world.player.global_position
+	if not by_the_sea(eye):
+		if not boats.is_empty():
+			_let_go(eye, true)
+		return
 	_let_go(eye)
 	if boats.size() < wanted():
 		_send_one(eye)
 
 
-func _let_go(eye: Vector3) -> void:
+func by_the_sea(eye: Vector3) -> bool:
+	if _asked_at.distance_squared_to(eye) > MOVED * MOVED:
+		_asked_at = eye
+		_by_the_sea = false
+		for i in 9:
+			var out := Vector2.from_angle(TAU * i / 8.0) * (BY_THE_SEA if i > 0 else 0.0)
+			if _world.water.over_ground(eye.x + out.x, eye.z + out.y) > DEEP:
+				_by_the_sea = true
+				break
+	return _by_the_sea
+
+
+## Those far behind; `all`: every one nobody sees go.
+func _let_go(eye: Vector3, all := false) -> void:
+	var camera := get_viewport().get_camera_3d()
 	for i in range(boats.size() - 1, -1, -1):
 		var boat := boats[i]
 		if not is_instance_valid(boat):
@@ -67,7 +92,7 @@ func _let_go(eye: Vector3) -> void:
 			boats.remove_at(i)
 			_world.adopt_vehicle(boat)
 			continue
-		if boat.global_position.distance_to(eye) > GONE:
+		if boat.global_position.distance_to(eye) > GONE or (all and not (camera and camera.is_position_in_frustum(boat.global_position + Vector3.UP))):
 			boat.queue_free()
 			boats.remove_at(i)
 

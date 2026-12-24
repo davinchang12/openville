@@ -5,6 +5,7 @@ extends Node
 ## - The shape of every kind of vehicle there is here (core/recipe.gd): a little in every
 ##   frame until all are done, more of it while a menu is open. What is needed before its
 ##   turn is finished on the spot, as ever.
+## - What grows and swims in the sea (core/sea_life.gd): one shape a frame, under a menu.
 ## - Every sound: read, and in a browser handed to the page, which plays them.
 ## - Its look (core/shader_warmth.gd), where the graphics card is given its programs one by
 ##   one as they are first drawn with (the Compatibility renderer): only while a menu is
@@ -66,6 +67,8 @@ func _process(_delta: float) -> void:
 		_models.pop_front()
 		if Time.get_ticks_usec() >= until:
 			break
+	if in_menu:
+		_world.systems["sea_life"].make_next()
 	if not _sounds.is_empty():
 		_have(_sounds.pop_front())
 	if _models.is_empty() and _sounds.is_empty() and not _cold:

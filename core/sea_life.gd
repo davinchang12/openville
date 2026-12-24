@@ -13,6 +13,8 @@ const Fish := preload("res://core/sea_floor.gd")
 const CELL := 24.0
 const SEEN := 58.0
 const DROPPED := 84.0
+## What is thin is lost in the haze before the rest (m).
+const FINE_TO := 44.0
 ## Places tried for a plant in a frame.
 const WORK := 10
 ## After so long out of the water it is all let go again (s).
@@ -20,15 +22,23 @@ const FORGETS := 20.0
 ## Steeper than this nothing takes hold (m of rise in a metre).
 const STEEP := 1.1
 
+const SHAPES := ["branching", "boulder", "fan", "plate", "tubes", "grass", "kelp", "fish", "turtle", "ray", "whale_shark"]
+
 enum { SAND, REEF, KELP, MEADOW, ABYSS }
 ## How many places are tried in a square of each kind.
-const TRIED := {SAND: 10, REEF: 120, KELP: 40, MEADOW: 150, ABYSS: 12}
+const TRIED := {SAND: 10, REEF: 200, KELP: 44, MEADOW: 210, ABYSS: 12}
+## A reef stands on rocks: so many in a square, so wide (m); the most of what grows there
+## grows on one or at its foot.
+const ROCKS := 6
+const ROCK := Vector2(3.0, 6.5)
+const ON_ROCKS := 0.8
+const STONE := Color("6c6a58")
 ## What grows there: [mesh, share of the tries, smallest, largest].
 const GROWS := {
 	SAND: [["grass", 0.5, 0.6, 1.0], ["tubes", 0.2, 0.7, 1.2], ["boulder", 0.3, 0.5, 1.0]],
-	REEF: [["branching", 0.3, 0.6, 1.6], ["boulder", 0.24, 0.6, 2.2], ["fan", 0.16, 0.8, 1.7], ["plate", 0.14, 0.7, 1.7], ["tubes", 0.16, 0.7, 1.5]],
+	REEF: [["branching", 0.32, 0.7, 1.9], ["boulder", 0.16, 0.5, 1.5], ["fan", 0.18, 0.9, 2.1], ["plate", 0.12, 0.7, 1.9], ["tubes", 0.22, 0.8, 1.8]],
 	KELP: [["kelp", 0.72, 1.0, 1.7], ["grass", 0.16, 0.7, 1.2], ["boulder", 0.12, 0.6, 1.4]],
-	MEADOW: [["grass", 0.96, 0.7, 1.5], ["tubes", 0.04, 0.6, 1.0]],
+	MEADOW: [["grass", 0.97, 0.9, 1.9], ["tubes", 0.03, 0.6, 1.0]],
 	ABYSS: [["tubes", 0.6, 0.9, 2.2], ["boulder", 0.4, 0.8, 2.4]],
 }
 const CORAL := [Color("e2725b"), Color("e8a13a"), Color("c94f7c"), Color("8d6bb8"), Color("d8c36a"), Color("5fae8e"), Color("e58fa6"), Color("4f8fc0")]
@@ -63,6 +73,7 @@ class Garden:
 	var dice := RandomNumberGenerator.new()
 	var left := 0
 	var plants := {}  # mesh name -> Array of [Transform3D, Color]
+	var rocks: Array[Vector4] = []  # where from the middle (x, z), how wide and how high
 
 
 ## A shoal, or one of the big ones: something that swims about by itself.
@@ -119,6 +130,8 @@ func _process(delta: float) -> void:
 		return
 	_dry_for = 0.0
 	visible = true
+	if make_next():
+		return
 	var at: Vector3 = _world.player.global_position
 	_plant_round(at)
 	_swim_about(at, delta)
@@ -209,6 +222,19 @@ func _plant(garden: Garden) -> void:
 	var size := dice.randf()
 	var turn := dice.randf() * TAU
 	var tint := dice.randi()
+	var on_rock := 0.0
+	if garden.kind == REEF:
+		if garden.rocks.size() < ROCKS:
+			_lay_rock(garden, off * 0.9, size, turn)
+			return
+		if tint % 1000 < ON_ROCKS * 1000.0:
+			# (Out from the rock's middle, thicker toward its foot.)
+			var rock := garden.rocks[tint / 1000 % ROCKS]
+			var far := sqrt(size * share) * 0.62
+			off = Vector2(rock.x, rock.y) + Vector2.from_angle(turn) * far * rock.z
+			on_rock = _up_a_rock(far) * rock.w
+			share = dice.randf()
+			size = dice.randf()
 	var x := garden.root.position.x + off.x
 	var z := garden.root.position.z + off.y
 	var ground: float = _gen.height(x, z)
@@ -238,7 +264,23 @@ func _plant(garden: Garden) -> void:
 	color = color.darkened(0.22 * dice.randf())
 	if not garden.plants.has(name_of):
 		garden.plants[name_of] = []
-	garden.plants[name_of].append([Transform3D(Basis(Vector3.UP, turn) * Basis.from_scale(Vector3(wide, tall, wide)), Vector3(off.x, ground - garden.root.position.y - 0.08, off.y)), color])
+	garden.plants[name_of].append([Transform3D(Basis(Vector3.UP, turn) * Basis.from_scale(Vector3(wide, tall, wide)), Vector3(off.x, ground - garden.root.position.y - 0.08 + on_rock, off.y)), color])
+
+
+func _lay_rock(garden: Garden, off: Vector2, size: float, turn: float) -> void:
+	var wide := lerpf(ROCK.x, ROCK.y, size * size)
+	var ground: float = _gen.height(garden.root.position.x + off.x, garden.root.position.z + off.y)
+	var tall := minf(wide * 0.85, (_gen.sea_level - ground) * 0.8)  # (never out of the water)
+	garden.rocks.append(Vector4(off.x, off.y, wide, tall))
+	if not garden.plants.has("boulder"):
+		garden.plants["boulder"] = []
+	garden.plants["boulder"].append([Transform3D(Basis(Vector3.UP, turn) * Basis.from_scale(Vector3(wide, tall, wide)), Vector3(off.x, ground - garden.root.position.y - 0.1, off.y)), STONE.darkened(0.3 * garden.dice.randf())])
+
+
+## How high the biggest lump of a rock (core/sea_plants.gd `boulder`) stands this far from its
+## middle, both as shares of the rock's own size.
+static func _up_a_rock(far: float) -> float:
+	return 0.12 + 0.24 * sqrt(1.0 - pow(far / 0.35, 2.0)) if far < 0.35 else 0.0
 
 
 func _draw(garden: Garden) -> void:
@@ -256,8 +298,29 @@ func _draw(garden: Garden) -> void:
 		bed.multimesh = many
 		bed.material_override = Plants.look()
 		bed.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if name_of in ["grass", "tubes"]:
+			bed.visibility_range_end = FINE_TO
 		garden.root.add_child(bed)
 	garden.plants.clear()
+
+
+## Makes the next shape there is none of yet, one at a time so that no picture waits for them
+## all (core/made_ready.gd). False: they are all there.
+func make_next() -> bool:
+	for name_of: String in SHAPES:
+		if not _meshes.has(name_of):
+			_mesh(name_of)
+			return true
+	return false
+
+
+## What there will be to draw (core/shader_warmth.gd).
+func looks() -> Array[Material]:
+	var shoal := ShaderMaterial.new()
+	shoal.shader = preload("res://core/shoal.gdshader")
+	var swimmer := ShaderMaterial.new()
+	swimmer.shader = preload("res://core/swimmer.gdshader")
+	return [Plants.look(), shoal, swimmer]
 
 
 func _mesh(name_of: String) -> ArrayMesh:
@@ -271,6 +334,10 @@ func _mesh(name_of: String) -> ArrayMesh:
 			"tubes": made = Plants.tubes()
 			"grass": made = Plants.grass()
 			"kelp": made = Plants.kelp()
+			"fish": made = Fish.fish_mesh()
+			"turtle": made = _turtle()
+			"ray": made = _ray()
+			"whale_shark": made = _whale_shark()
 		_meshes[name_of] = made
 	return _meshes[name_of]
 
@@ -369,13 +436,11 @@ func _swim(one: Swimmer, at: Vector3, delta: float) -> void:
 
 
 func _shoal(one: Swimmer) -> MultiMeshInstance3D:
-	if not _meshes.has("fish"):
-		_meshes["fish"] = Fish.fish_mesh()
 	var room: Vector3 = one.what["room"]
 	var many := MultiMesh.new()
 	many.transform_format = MultiMesh.TRANSFORM_3D
 	many.use_custom_data = true
-	many.mesh = _meshes["fish"]
+	many.mesh = _mesh("fish")
 	many.instance_count = int(one.what["count"])
 	for i in many.instance_count:
 		many.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE), Vector3.ZERO))
@@ -397,8 +462,6 @@ func _shoal(one: Swimmer) -> MultiMeshInstance3D:
 
 func _big_one(one: Swimmer) -> MeshInstance3D:
 	var name_of: String = one.what["name"]
-	if not _meshes.has(name_of):
-		_meshes[name_of] = {"turtle": _turtle, "ray": _ray, "whale_shark": _whale_shark}[name_of].call()
 	one.look = ShaderMaterial.new()
 	one.look.shader = preload("res://core/swimmer.gdshader")
 	var looks: Dictionary = {
@@ -410,7 +473,7 @@ func _big_one(one: Swimmer) -> MeshInstance3D:
 		one.look.set_shader_parameter(key, looks[key])
 	one.look.set_shader_parameter(&"longest", float(one.what["long"]) * 0.5)
 	var out := MeshInstance3D.new()
-	out.mesh = _meshes[name_of]
+	out.mesh = _mesh(name_of)
 	out.material_override = one.look
 	out.extra_cull_margin = 1.5
 	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

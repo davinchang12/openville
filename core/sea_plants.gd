@@ -56,8 +56,8 @@ static func boulder() -> ArrayMesh:
 		var ball := SphereMesh.new()
 		ball.radius = 0.5
 		ball.height = 1.0
-		ball.radial_segments = 14
-		ball.rings = 7
+		ball.radial_segments = 12
+		ball.rings = 5
 		tool.append_from(ball, 0, Transform3D(Basis.from_scale(lump[1]), lump[0]))
 	return tool.commit()
 
@@ -113,7 +113,7 @@ static func grass() -> ArrayMesh:
 		var angle := i * 2.4
 		var foot := Vector3(cos(angle), 0.0, sin(angle)) * 0.05 * i
 		var lean := Vector3(cos(angle), 0.0, sin(angle)) * (0.1 + 0.03 * i)
-		_blade(tool, foot, lean, 0.42 + 0.3 * fposmod(i * 0.618, 1.0), 0.022, angle, 3, 0.0, 1.0)
+		_blade(tool, foot, lean, 0.42 + 0.3 * fposmod(i * 0.618, 1.0), 0.034, angle, 3, 0.0, 1.0)
 	return tool.commit()
 
 

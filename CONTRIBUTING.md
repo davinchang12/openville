@@ -85,6 +85,7 @@ A car is a skin over cross-sections, with its windows and lamps painted on. Copy
 | `points` | how many points go round it (16; 8 to 12 for something small) |
 | `arches` | wheel arches, `[z, y, radius]`: an opening in the lower edge round that point, dark inside |
 | `open` | `true` leaves out the underside, for a skin whose bottom nobody sees |
+| `well` | an open boat: hollows the hull out `from` one z `to` another, down to `floor` (y) and `wall` (m) in from its skin, with a `color` and `material` inside and a `"rim": [wide, high, color, material]` round it. The sections go up to the gunwale all along |
 | `marks` | up to 20 flat shapes (40 on a vehicle) painted on the skin, each cut into it, so they cost no draw call and never flicker |
 
 A **mark** has a `color`, a `material`, and:

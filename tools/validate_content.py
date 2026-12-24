@@ -121,6 +121,8 @@ def check_loft(path: Path, part: dict, where: str, palette: set, max_size: float
         err(path, f"{where}.points must be an even number from 8 to 24")
     if not isinstance(part.get("open", False), bool):
         err(path, f"{where}.open must be true or false")
+    if "well" in part:
+        check_well(path, part["well"], sections, f"{where}.well", palette)
     if not is_points(part.get("arches", []), 3) or any(a[2] <= 0 for a in part.get("arches", [])):
         err(path, f"{where}.arches must be a list of [z, y, radius]")
     marks = part.get("marks", [])
@@ -130,6 +132,22 @@ def check_loft(path: Path, part: dict, where: str, palette: set, max_size: float
         return
     for k, mark in enumerate(marks):
         check_mark(path, mark, f"{where}.marks[{k}]", palette)
+
+
+def check_well(path: Path, well: dict, sections: list, where: str, palette: set) -> None:
+    """An open hull: how far it is hollowed out (core/model_faces.gd)."""
+    if not isinstance(well, dict) or not all(is_number(well.get(key)) for key in ("from", "to", "floor", "wall")):
+        err(path, f"{where} needs numbers for from, to, floor and wall")
+        return
+    if not sections[0][0] < well["from"] < well["to"] < sections[-1][0]:
+        err(path, f"{where} must go from front to back inside the sections")
+    if not 0 < well["wall"] < min(s[2] for s in sections if well["from"] <= s[0] <= well["to"]):
+        err(path, f"{where}.wall must be above 0 and thinner than the hull is wide")
+    rim = well.get("rim", [0.1, 0.1, well.get("color"), "wood"])
+    if not (isinstance(rim, list) and len(rim) == 4 and is_number(rim[0]) and is_number(rim[1]) and rim[2] in palette and rim[3] in MATERIALS):
+        err(path, f"{where}.rim must be [wide, high, color, material]")
+    if well.get("color") not in palette or well.get("material") not in MATERIALS:
+        err(path, f"{where} needs a color from content/palette.json and a material")
 
 
 def check_mark(path: Path, mark: dict, where: str, palette: set) -> None:
