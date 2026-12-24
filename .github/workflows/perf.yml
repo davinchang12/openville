@@ -60,11 +60,14 @@ jobs:
           pip install -q --only-binary :all: --require-hashes -r tests/web_requirements.txt
           playwright install --with-deps chromium > /dev/null
           lscpu | grep "Model name"
+      - name: As a laptop, nothing drawn
+        run: python tests/web_pace.py build/pace pace --unseen | tee -a "$GITHUB_STEP_SUMMARY"
       - name: As a laptop
-        run: python tests/web_pace.py build/pace pace | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: As a phone
         if: always()
-        run: python tests/web_pace.py build/pace pace --slow=4 --quality=phone --size=422x195 | tee -a "$GITHUB_STEP_SUMMARY"
+        run: python tests/web_pace.py build/pace pace | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: As a phone, nothing drawn
+        if: always()
+        run: python tests/web_pace.py build/pace pace --unseen --slow=4 --quality=phone --size=422x195 | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -13,8 +13,8 @@ extends Node
 
 ## name -> seconds of the game's own time
 const ROUTE := {"arriving": 6.0, "standing": 12.0, "walking": 15.0, "driving": 35.0, "leaving_town": 30.0, "chase": 30.0}
-## A step is given up on when it has taken this many times as long as it should.
-const PATIENCE := 6.0
+## A stretch ends early when it has taken this many times as long as it should.
+const PATIENCE := 2.0
 const CAR := "base.sedan"
 const FAST := 25.0
 const YARDSTICK := 100000
@@ -83,6 +83,10 @@ func _run() -> void:
 	get_tree().root.add_child(_main)
 	if not OS.has_feature("web"):
 		Engine.max_fps = 30  # (as core/main.gd has it in a browser)
+	# (Without a graphics card the drawing takes so long that the game never gets to its own
+	# pace. So the page can ask for none, to see how long all the rest takes.)
+	if OS.has_feature("web") and JavaScriptBridge.eval("window.unseen === true", true):
+		RenderingServer.render_loop_enabled = false
 	print("PACE_READY %d" % (Time.get_ticks_msec() - from))
 	_player = _main.player
 	for stretch: String in ROUTE:

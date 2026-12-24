@@ -26,9 +26,9 @@ def main() -> int:
             adding = False
         elif adding:
             numbers = TOTALS.search(line)
-            if numbers:
+            if numbers and max(float(numbers[1]), float(numbers[2])) < 1e4:  # (what ran on another thread gets a time from nowhere)
                 found[name] = (float(numbers[1]), float(numbers[2]), int(numbers[3]))
-            elif re.match(r"\d+:", line):
+            elif not numbers and re.match(r"\d+:", line):
                 name = line.split(":", 1)[1].replace("res://core/", "")
         elif "ERROR" in line or line.startswith("PACE_"):
             print(line)
