@@ -46,6 +46,9 @@ const STANDS_LEAST := 7.0
 const SERVES_BY := 3.0
 const CATCHES_UP := 0.1
 const JUMP := 1.0
+## They are seen to this often (s): their driver drives them (core/traffic_car.gd), and that
+## is every step. In every picture only the one you are on, and one whose doors move.
+const EVERY := 0.1
 const CRUISES := 10.0
 ## Waiting for it is within this of the stop's sign (m).
 const AT_STOP := 7.5
@@ -70,6 +73,8 @@ var _lost: Dictionary = {}
 var _side := 1.0
 var _look := 0.0
 var _last := 0.0
+var _since := 0.0
+var _moves := false  # does one of them have to be seen to in the next picture?
 var _dice := RandomNumberGenerator.new()
 
 
@@ -187,9 +192,15 @@ func stop_near(at: Vector3) -> int:
 	return -1
 
 
-# --- Every picture ------------------------------------------------------------------------
+# --- As time goes by ----------------------------------------------------------------------
 
 func _process(delta: float) -> void:
+	_since += delta
+	if _since < EVERY and not _moves:
+		return
+	delta = _since
+	_since = 0.0
+	_moves = false
 	var time := now()
 	var jumped := absf(time - _last) > JUMP
 	_last = time
@@ -339,6 +350,7 @@ func _run(unit: int, delta: float, jumped: bool, here: Vector3) -> void:
 		_stand(unit, bus, line, delta)
 	else:
 		_drive(unit, bus, line, delta)
+	_moves = _moves or is_yours or bus.doors_move()
 
 
 ## On the way: how late it is, and over to the kerb where the stop is near.

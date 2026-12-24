@@ -67,9 +67,11 @@ const FIRST_RADIUS := 80.0
 ## And when you are put down this far from where you were (m).
 const ELSEWHERE := 90.0
 const ELSEWHERE_BUDGET := 120000
-## Seconds between two looks at what is near, and metres.
+## Seconds between two looks at what is near, and metres. (None while all that is wanted is
+## there and you have not gone STOOD metres since: it would find the same.)
 const LOOK := 0.25
 const MOVED := 6.0
+const STOOD := 2.0
 
 var lots: CityLots
 var plan: CityPlan
@@ -108,6 +110,7 @@ var _nearest_missing := INF
 var _far_left: Array[Array] = []
 var _far_making: CityFar
 var _look_in := 0.0
+var _all_there := false
 var _looked_from := Vector3.INF
 var _eye := Vector3.INF
 var _feet := Vector3.INF
@@ -174,7 +177,7 @@ func fit(p_reach: float, p_solid: float, detail: float, p_shadows: bool) -> void
 	solid = p_solid
 	fine = MeshBatcher.FINE_RANGE * detail
 	shadows = p_shadows
-	_look_in = 0.0
+	_looked_from = Vector3.INF
 
 
 ## Is there still something missing right in front of you, or to bump into close by?
@@ -266,13 +269,16 @@ func _process(delta: float) -> void:
 		if not unhurried and not gently:
 			_hurry(ELSEWHERE_BUDGET)
 	_look_in -= delta
-	if _look_in <= 0.0 or eye.distance_to(_looked_from) > MOVED or feet.distance_to(_feet) > MOVED:
+	var moved := maxf(eye.distance_to(_looked_from), feet.distance_to(_feet))
+	if moved > MOVED or (_look_in <= 0.0 and (moved > STOOD or not _all_there)):
 		_look(eye, feet, -camera.global_basis.z if camera else Vector3.ZERO)
 	var allowed := _allowance(delta)
 	_credit = minf(_credit + allowed, allowed)
+	_all_there = false
 	while _credit > 0.0:
 		var from := Time.get_ticks_usec()
 		if not _work():
+			_all_there = true
 			break
 		_credit -= Time.get_ticks_usec() - from
 

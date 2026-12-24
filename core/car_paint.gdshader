@@ -12,7 +12,7 @@ global uniform float city_night;
 global uniform float city_wet;
 #include "res://core/after_dark.gdshaderinc"
 
-uniform sampler2D finishes : filter_nearest, repeat_disable;  // r: clear coat (1), glass (0.5) or a lamp (0.25), g: roughness, b: metallic
+uniform sampler2D finishes : filter_nearest, repeat_disable;  // r: clear coat (1), glass with a light on behind it (0.62), glass (0.5), a lamp (0.25) or a cabin with its lights on (0.07), g: roughness, b: metallic
 uniform sampler2D glows : filter_nearest, repeat_disable;  // what a lamp shines with, sRGB
 
 varying vec3 world;
@@ -39,6 +39,9 @@ void fragment() {
 		// Dark, as a cabin is from outside, and the sky on it.
 		color = color * 0.16;
 		shine += mirrored(way, 0.0) * (0.16 + 0.84 * edge);
+		if (finish.r > 0.56) {
+			shine += vec3(0.5, 0.42, 0.28) * city_night;
+		}
 	} else if (lamp) {
 		// Upright flutes in a clear lens.
 		float flute = (place.x + place.z) / 0.06;
@@ -48,6 +51,9 @@ void fragment() {
 	} else {
 		// Dust off the road, up to the sills.
 		color *= mix(vec3(0.8, 0.77, 0.72), vec3(1.0), smoothstep(0.12, 0.62, place.y));
+		if (finish.r > 0.03 && finish.r < 0.12) {
+			shine += color * vec3(0.72, 0.65, 0.52) * city_night;
+		}
 	}
 #ifdef HIGH
 	CLEARCOAT = coat ? 1.0 : 0.0;
