@@ -19,6 +19,7 @@ core/rail_shapes.gd
 core/rail_station.gd
 core/rail_track.gd
 core/railway.gd
+core/recipe.gd
 core/road_network.gd
 core/saving.gd
 core/systems.gd
