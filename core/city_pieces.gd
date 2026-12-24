@@ -108,7 +108,7 @@ static func _towel(kit: RefCounted, at: Transform3D, own: RandomNumberGenerator)
 ## either side of z.
 static func _wave(long: float, z: float, wide: float, swing: float) -> Array:
 	var turns := maxf(1.0, roundf(long / 9.0))
-	var steps := int(turns) * 10
+	var steps := int(turns) * 16
 	var v := PackedVector3Array()
 	for k in steps:
 		var ends: Array[Vector3] = []

@@ -83,12 +83,17 @@ void vertex() { at = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy; }
 void fragment() { COLOR.a *= cut(at); }
 """
 
+## What stands on the land is drawn by squares this wide (m): a window on a street shows one
+## to four of them, not the houses of the whole island.
+const SQUARE := 400.0
+
 static var _shaders: Dictionary = {}
 
 var _land: Node2D
 var _drawn: Node2D
 var _picture: Texture2D
-var _mesh: ArrayMesh
+## The window on the canvas it is cut to: what lies in no part of it is not drawn.
+var _window := Rect2(-1e5, -1e5, 2e5, 2e5)
 var _rect := Rect2()
 
 
@@ -112,9 +117,6 @@ func _init() -> void:
 	add_child(_land)
 	_drawn = Node2D.new()
 	_drawn.material = material_of(DRAWN)
-	_drawn.draw.connect(func() -> void:
-		if _mesh:
-			_drawn.draw_mesh(_mesh, null))
 	add_child(_drawn)
 
 
@@ -125,9 +127,15 @@ func lay_land(picture: Texture2D, rect: Rect2) -> void:
 	_land.queue_redraw()
 
 
-func lay_drawn(mesh: ArrayMesh) -> void:
-	_mesh = mesh
-	_drawn.queue_redraw()
+## What `drawing` made: each piece a draw of its own, in that order.
+func lay_drawn(pieces: Array[ArrayMesh]) -> void:
+	for piece in pieces:
+		var item := Node2D.new()
+		item.use_parent_material = true
+		item.draw.connect(func() -> void: item.draw_mesh(piece, null))
+		var box := piece.get_aabb()
+		item.set_meta("rect", Rect2(box.position.x, box.position.y, box.size.x, box.size.y).grow(8.0))
+		_drawn.add_child(item)
 
 
 ## Puts the world's point `middle` (x, z) at `spot` of the canvas item it is in, `zoom` px
@@ -135,12 +143,21 @@ func lay_drawn(mesh: ArrayMesh) -> void:
 func aim(middle: Vector2, spot: Vector2, zoom: float, yaw := 0.0) -> void:
 	transform = Transform2D(yaw, Vector2.ONE * zoom, 0.0, spot - (middle * zoom).rotated(yaw))
 	_drawn.material.set_shader_parameter("zoom", zoom)
+	_show_in_window()
 
 
 ## Cuts the sheet to a window (on the canvas).
 func cut_to(window: Rect2, corner: float) -> void:
 	for item: Node2D in [_land, _drawn]:
 		cut(item.material, window, corner)
+	_window = window
+	_show_in_window()
+
+
+func _show_in_window() -> void:
+	var onto := get_global_transform()
+	for item: Node2D in _drawn.get_children():
+		item.visible = _window.intersects(onto * (item.get_meta("rect") as Rect2))
 
 
 static func cut(material_: ShaderMaterial, window: Rect2, corner: float) -> void:
@@ -189,11 +206,13 @@ static func land_picture(gen: RefCounted, resolution: int) -> Image:
 	return image
 
 
-## Everything drawn on the land, as one mesh.
+## Everything drawn on the land: the roads and the asphalt of the city, then what stands on
+## them, a mesh for each SQUARE there is something in.
 ## roads: [{line}] between towns. blocks, parks: Rect2 in the city, whose streets are
 ## what is left of `city`; or `lots` (core/city_lots.gd) of a city too big for that. houses: [{corners}] out of town. pier: its two ends, or none.
-static func drawing(roads: Array[Dictionary], city: Rect2, blocks: Array[Rect2], parks: Array, houses: Array[Dictionary], pier: PackedVector2Array, lots: RefCounted = null) -> ArrayMesh:
-	var pen := Pen.new()
+static func drawing(roads: Array[Dictionary], city: Rect2, blocks: Array[Rect2], parks: Array, houses: Array[Dictionary], pier: PackedVector2Array, lots: RefCounted = null) -> Array[ArrayMesh]:
+	var ground := Pen.new()
+	var pen := ground
 	if pier.size() > 1:
 		pen.stroke(pier, Stroke.PIER_EDGE, EDGE)
 		pen.stroke(pier, Stroke.PIER, PIER)
@@ -206,13 +225,15 @@ static func drawing(roads: Array[Dictionary], city: Rect2, blocks: Array[Rect2],
 		pen.box(city, 6.0, ROAD)
 	for one in roads:
 		pen.stroke(one["line"], Stroke.ROAD, ROAD)
+	var squares := {}
 	if lots:
 		for b: Dictionary in lots.by_number:
-			_block_of(pen, b)
+			_block_of(_pen_at(squares, b["quad"][0]), b)
 		parks = []
 	for block in blocks:
-		_block(pen, block)
+		_block(_pen_at(squares, block.position), block)
 	for park: Rect2 in parks:
+		pen = _pen_at(squares, park.position)
 		pen.box(park.grow(1.0), 4.0, PARK)
 		var middle := park.get_center()
 		pen.box(Rect2(middle.x - 1.0, park.position.y, 2.0, park.size.y), 0.9, PATH)
@@ -220,8 +241,20 @@ static func drawing(roads: Array[Dictionary], city: Rect2, blocks: Array[Rect2],
 		pen.disc(middle, 5.0, PATH)
 	for house in houses:
 		var c: Array = house["corners"]
-		pen.fill(PackedVector2Array([c[0], c[1], c[3], c[2]]), BUILDING)
-	return pen.mesh()
+		_pen_at(squares, c[0]).fill(PackedVector2Array([c[0], c[1], c[3], c[2]]), BUILDING)
+	var pieces: Array[ArrayMesh] = []
+	for one: Pen in [ground] + squares.values():
+		var piece := one.mesh()
+		if piece.get_surface_count() > 0:
+			pieces.append(piece)
+	return pieces
+
+
+static func _pen_at(squares: Dictionary, at: Vector2) -> Pen:
+	var square := Vector2i((at / SQUARE).floor())
+	if not squares.has(square):
+		squares[square] = Pen.new()
+	return squares[square]
 
 
 ## The asphalt of a city whose streets bend.

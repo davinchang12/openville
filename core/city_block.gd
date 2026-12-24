@@ -11,7 +11,6 @@ const MeshBatcher := preload("res://core/mesh_batcher.gd")
 const StreetKit := preload("res://core/street_kit.gd")
 const Buildings := preload("res://core/city_buildings.gd")
 const Pieces := preload("res://core/city_pieces.gd")
-const SunShade := preload("res://core/sun_shade.gd")
 
 const GROUND := CityPlan.CURB_HEIGHT
 const CURB_RADIUS := 2.0
@@ -334,6 +333,4 @@ func _mesh(called: String, layer: int) -> void:
 		var hides := _kit.build_occluder()
 		if hides:
 			root.add_child(hides)
-	if layer == MeshBatcher.SHADE:
-		root.add_child(SunShade.thrown(part.mesh))
 	root.add_child(part)

@@ -45,8 +45,8 @@ void vertex() {
 }
 
 void fragment() {
-	float g = texture(grain, world_pos.xz * 0.21 + world_pos.y * 0.17).r;
-	vec3 color = COLOR.rgb * mix(0.7, 1.2, g);
+	float g = texture(grain, world_pos.xz * 0.5 + world_pos.y * vec2(0.43, 0.31)).r;
+	vec3 color = COLOR.rgb * mix(0.62, 1.3, g);
 	ALBEDO = to_screen(color);
 	ROUGHNESS = 0.85;
 	SPECULAR = 0.2;
@@ -221,7 +221,7 @@ func _sprays(lobes: Array, middle: Vector3, count: int, leaf: Array) -> void:
 		var turn := k * 2.39996 + 0.5 * sin(k * 7.3)
 		var way := Vector3(cos(turn) * sqrt(1.0 - up * up), up, sin(turn) * sqrt(1.0 - up * up))
 		var foot := middle + way * _reach(lobes, way).x * 0.95
-		var long := 0.4 + 0.14 * sin(k * 3.1)
+		var long := 0.27 + 0.1 * sin(k * 3.1)
 		var out := (way + Vector3(0.3 * sin(k * 5.7), 0.25, 0.3 * cos(k * 4.3))).normalized()
 		var side := out.cross(Vector3.UP).normalized().rotated(out, k * 1.9) * long * 0.4
 		var tone := clampf(0.45 + up * 0.35 + 0.25 * sin(k * 9.1), 0.0, 1.0)

@@ -4380,8 +4380,9 @@ func _run() -> void:
 		Input.action_release("move_forward")
 		await frames(10)
 		var hm_in: Vector3 = hx.affine_inverse() * player.global_position
-		# (As far as the car the motel night left in the garage, above.)
-		check(hm_in.z > 0.6 and hm_in.z < StreetKitScript.HOME_GARAGE_DEPTH, "and you walk in off the street, into the garage (%.1f m in)" % hm_in.z)
+		# (As far as the car the motel night left in the garage, above: one of the longest kind
+		# stops you 0.4 m in.)
+		check(hm_in.z > 0.25 and hm_in.z < StreetKitScript.HOME_GARAGE_DEPTH, "and you walk in off the street, into the garage (%.1f m in)" % hm_in.z)
 		player.global_position = at_home.call(-12.0, -1.5)
 		await frames(120)
 		check(home.shut() and not home._shape.disabled, "walk off and it comes down behind you")

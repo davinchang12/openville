@@ -60,7 +60,7 @@ void fragment() {
 	vec3 marks = texture(grain, at * 0.061).rgb;
 	float wide = marks.g - 0.5;
 	float blur = fwidth(at.x) + fwidth(at.y) + 0.004;
-	vec3 color = to_light(tint.rgb) * COLOR.rgb * (1.0 + (fine * 0.5 + wide * 0.42) * mix(0.35, 1.0, wear));
+	vec3 color = to_light(tint.rgb) * COLOR.rgb * (1.0 + (fine * 0.5 + wide * 0.15) * mix(0.35, 1.0, wear));
 
 	vec2 use = vec2(0.0);
 	if (ribbon) {

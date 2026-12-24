@@ -44,7 +44,7 @@ void fragment() {
 
 	// Grass: dry and lush patches, and close by the tufts of it.
 	vec3 grass = color * mix(vec3(0.72, 0.84, 0.7), vec3(1.4, 1.14, 0.72), smoothstep(-0.22, 0.24, wide));
-	grass *= 1.0 + fine * (0.55 + 0.45 * close);
+	grass *= 1.0 + fine * (0.2 + 0.7 * close);
 	// Sand: ripples the wind made, which bend with the wide marks, and prints of feet.
 	float ripple = sin((at.x * 0.8 + at.y * 1.7) * 5.2 + wide * 26.0) * 0.5 + 0.5;
 	vec3 dune = color * (1.0 + wide * 0.2 + fine * 0.16 + (ripple - 0.5) * 0.09 * close);
@@ -61,9 +61,9 @@ void fragment() {
 	}
 	dune *= 1.0 - prints * 0.22;
 	// Rock and earth: cracks and layers.
-	vec3 rock = color * (1.0 + wide * 0.5 + fine * 0.4) * (1.0 - smoothstep(0.8, 1.0, marks.b) * 0.3);
+	vec3 rock = color * (1.0 + wide * 0.4 + fine * (0.08 + 0.32 * close)) * (1.0 - smoothstep(0.8, 1.0, marks.b) * 0.3);
 	if (steep) {
-		rock *= 0.92 + 0.12 * sin(world.y * 1.3 + wide * 9.0);
+		rock *= 0.94 + 0.08 * sin(world.y * 0.8 + wide * 9.0);
 	}
 	color = mix(mix(rock, dune, sand), grass, green);
 	// Wet where the waves come up, a darker band above the water.

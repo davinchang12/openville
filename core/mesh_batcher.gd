@@ -13,8 +13,7 @@ extends RefCounted
 ##   MAIN   seen up to the range given to build_with_far()
 ##   FINE   small things, only drawn close by (FINE_RANGE)
 ##   FAR    what stands in for MAIN from further away
-##   SHADE  the big masses, drawn only into the shadow map (nothing else casts a shadow), or
-##          laid flat on the ground where there is none (core/sun_shade.gd)
+##   SHADE  the big masses, drawn only into the shadow map (nothing else casts a shadow)
 
 const MAIN := 0
 const FINE := 1

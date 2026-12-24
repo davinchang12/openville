@@ -11,11 +11,8 @@ extends Node3D
 ## An instance's color says how it looks: red and green how much of it is fully dark across
 ## and along (the rest is the soft edge), blue how far off it is seen (in units of FAR), and
 ## alpha how dark it is.
-##
-## The shade they throw in the sun is core/sun_shade.gd's.
 
 const CityBuilder := preload("res://core/city_builder.gd")
-const SunShade := preload("res://core/sun_shade.gd")
 
 const SHADES := &"ground_shade"
 const FAR := 400.0
@@ -25,7 +22,7 @@ const NEAR := 70.0
 const MOST := 96
 const MOVING: Array[StringName] = [&"player", &"npc", &"vehicle", &"on_wheels", &"world_item", &"prop"]
 ## What stands: seen up to here (m).
-const STANDS_FAR := 120.0
+const STANDS_FAR := 70.0
 ## Seconds between two looks at what is near.
 const LOOK := 0.4
 ## The camera has jumped this far (m): look again at once.
@@ -61,11 +58,15 @@ static var _shown := false
 static var _square: QuadMesh
 
 var _world: Node
-var _sun_shade: SunShade
 var _moving: MultiMeshInstance3D
 var _close: Dictionary = {}  # Node3D -> how the ground rises there, along x and z (m per m)
 ## Blocks of the city whose houses have no shade yet.
 var _unshaded: Array[Vector2i] = []
+## What stands on those that have: block -> its patches, and the box they lie in. The ones
+## near you are one draw, laid anew when others come near.
+var _standing := {}
+var _in_reach: Array = []
+var _blocks: MultiMeshInstance3D
 var _look_in := 0.0
 var _looked_from := Vector3.INF
 
@@ -128,26 +129,49 @@ func setup(world: Node) -> void:
 	_moving.multimesh.visible_instance_count = 0
 	_moving.custom_aabb = AABB(Vector3.ONE * -1e5, Vector3.ONE * 2e5)
 	add_child(_moving)
-	_sun_shade = SunShade.new()
-	add_child(_sun_shade)
 	var comes_and_goes: bool = world.city != null and world.city.has_signal("block_solid")
 	for body: StaticBody3D in world.find_children("*", "StaticBody3D", true, false):
 		if world.terrain and world.terrain.is_ancestor_of(body) or comes_and_goes and world.city.is_ancestor_of(body):
 			continue
-		_stands(body, self)
+		var patches := _feet(body)
+		if patches.size() >= 16 * 4:  # (a door or a cart by itself is not worth a draw)
+			var shade := batch(patches)
+			shade.visibility_range_end = STANDS_FAR + shade.get_aabb().size.length() * 0.5
+			add_child(shade)
 	if comes_and_goes:
-		# What stands on a block of the city has its shade once it is there, a block a frame,
-		# and the shade goes when it goes.
+		# What stands on a block of the city has its shade once it is there, a block a frame.
+		_blocks = batch(PackedFloat32Array())
+		add_child(_blocks)
 		world.city.block_solid.connect(func(block: Vector2i) -> void: _unshaded.append(block))
 		_unshaded = world.city.plan.blocks.filter(func(block: Vector2i) -> bool: return world.city.solids_of(block) != null)
 
 
-func _stands(body: StaticBody3D, under: Node3D) -> void:
-	var patches := _feet(body)
-	if patches.size() >= 16 * 4:  # (a door or a cart by itself is not worth a draw)
-		var shade := batch(patches)
-		shade.visibility_range_end = STANDS_FAR + shade.get_aabb().size.length() * 0.5
-		under.add_child(shade)
+func _shade_block(block: Vector2i) -> void:
+	var solids: StaticBody3D = _world.city.solids_of(block)
+	if solids == null or _standing.has(block):
+		return
+	var patches := _feet(solids)
+	if patches.is_empty():
+		return
+	var box := Rect2(patches[3], patches[11], 0.0, 0.0)
+	for i in range(0, patches.size(), 16):
+		box = box.expand(Vector2(patches[i + 3], patches[i + 11]))
+	_standing[block] = {"patches": patches, "box": box}
+
+
+## Puts the shade of the blocks in reach in the one draw they have.
+func _lay_blocks(eye: Vector3) -> void:
+	var near := _standing.keys().filter(func(block: Vector2i) -> bool:
+		return (_standing[block]["box"] as Rect2).grow(STANDS_FAR).has_point(Vector2(eye.x, eye.z)))
+	if near == _in_reach:
+		return
+	_in_reach = near
+	var buffer := PackedFloat32Array()
+	for block: Vector2i in near:
+		buffer.append_array(_standing[block]["patches"])
+	_blocks.multimesh.instance_count = buffer.size() / 16
+	if not buffer.is_empty():
+		_blocks.multimesh.buffer = buffer
 
 
 ## A patch under every solid box of a body that stands on the ground: not the ground
@@ -171,7 +195,7 @@ func _feet(body: StaticBody3D) -> PackedFloat32Array:
 		var thin := minf(box.size.x, box.size.z) < 0.5
 		var soft := 0.5 if post else (0.3 if thin else clampf(box.size.y * 0.5, 0.4, 1.8))
 		out.append_array(patch(Vector3(at.origin.x, maxf(ground, foot) + above, at.origin.z),
-				at.basis.x * box.size.x * 0.5, at.basis.z * box.size.z * 0.5, soft, 0.4 if post else (0.3 if thin else 0.42), STANDS_FAR))
+				at.basis.x * box.size.x * 0.5, at.basis.z * box.size.z * 0.5, soft, 0.45 if post else (0.3 if thin else 0.5), STANDS_FAR))
 	return out
 
 
@@ -201,9 +225,7 @@ func _process(delta: float) -> void:
 	if _world == null:
 		return
 	if not _unshaded.is_empty():
-		var solids: StaticBody3D = _world.city.solids_of(_unshaded.pop_back())
-		if solids:
-			_stands(solids, solids.get_parent())
+		_shade_block(_unshaded.pop_back())
 	if not _shown:
 		return
 	var camera := get_viewport().get_camera_3d()
@@ -213,6 +235,8 @@ func _process(delta: float) -> void:
 	if _look_in <= 0.0 or camera.global_position.distance_to(_looked_from) > JUMP:
 		_look_in = LOOK
 		_looked_from = camera.global_position
+		if _blocks:
+			_lay_blocks(_looked_from)
 		_close.clear()
 		for group in MOVING:
 			for thing in get_tree().get_nodes_in_group(group):
@@ -232,8 +256,6 @@ func lay() -> void:
 	many.visible_instance_count = buffer.size() / 16
 	buffer.resize(MOST * 16)
 	many.buffer = buffer
-	if SunShade.shown():
-		_sun_shade.lay(_close, _world.day_night.sun.global_basis.z)
 
 
 func _under(thing: Node3D, rise: Vector2) -> PackedFloat32Array:
@@ -242,7 +264,7 @@ func _under(thing: Node3D, rise: Vector2) -> PackedFloat32Array:
 	var along := thing.global_basis.z.normalized()
 	across.y = across.x * rise.x + across.z * rise.y
 	along.y = along.x * rise.x + along.z * rise.y
-	var dark := 0.5
+	var dark := 0.55
 	# In the air it stays on the ground below, fainter the higher.
 	if thing.get("on_ground") == false or (thing.is_in_group("player") and not thing.is_on_floor()):
 		var down := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.3, at + Vector3.DOWN * 6.0, 1)

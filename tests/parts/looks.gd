@@ -1,12 +1,10 @@
 extends RefCounted
-## What the pictures are made of: one material for a street, the shade where there is no
-## shadow map, land drawn by regions, a cut of its own for each service.
+## What the pictures are made of: one material for a street, land drawn by
+## regions, a cut of its own for each service.
 
 const Humanoid := preload("res://core/humanoid.gd")
 const MeshBatcher := preload("res://core/mesh_batcher.gd")
-const SunShade := preload("res://core/sun_shade.gd")
 const Touch := preload("res://core/touch_controls.gd")
-const Quality := preload("res://core/quality.gd")
 
 var _t: Node
 
@@ -17,7 +15,6 @@ func run(t: Node) -> void:
 	_services()
 	_buttons()
 	var world: Node = await t.world()
-	await _shade_by_step(world)
 	_land(world)
 	_night(world)
 
@@ -59,18 +56,6 @@ func _buttons() -> void:
 		faces.append([Rect2(faces.size() * 80.0, 0, 64, 64), faces.is_empty(), icon == "use", icon])
 	var mesh: ArrayMesh = Touch._faces_of(faces, 1.0)
 	_t.check(mesh.get_surface_count() == 1 and mesh.get_aabb().size.x > 280.0, "all the buttons under your thumbs are one draw")
-
-
-func _shade_by_step(world: Node) -> void:
-	var with: Array[String] = []
-	for k in Quality.STEPS.size():
-		world.quality.hold(k)
-		await _t.frames(2)
-		var there: Array = _t.get_tree().get_nodes_in_group(SunShade.SHADES).filter(func(s: Node3D) -> bool: return s.visible)
-		if not there.is_empty():
-			with.append(Quality.STEPS[k]["name"])
-		_t.check(there.is_empty() or not world.day_night.sun.shadow_enabled, "%s: no second shade where there are shadows" % Quality.STEPS[k]["name"])
-	_t.check(not with.has("least") and not with.has("phone"), "the plainest steps do without the shade laid flat (%s have it)" % [with])
 
 
 ## Far land is there once: by its region, or by itself where a near tile took a neighbour's place.

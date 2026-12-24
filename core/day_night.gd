@@ -21,7 +21,6 @@ var sky: Node3D
 var environment: Environment
 
 var _last_hour := -1
-var _slant := Vector4.ZERO
 var _mirrored := [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
 var _adds_on_screen := RenderingServer.get_current_rendering_method() == "gl_compatibility"  # (see settle_sun)
 var _ambience_day: AudioStreamPlayer
@@ -165,7 +164,6 @@ func apply() -> void:
 ## Compatibility renderer does not add its light to the rest but how bright the two look, and
 ## a wall that has both comes out white. So it gets what makes a wall look as it should.
 func settle_sun() -> void:
-	_lay_shade()
 	_show_in_mirrors()
 	if not _adds_on_screen or not sun.shadow_enabled or sun.light_energy <= 0.0:
 		return
@@ -174,18 +172,6 @@ func settle_sun() -> void:
 	var lit := sun.light_energy * 0.35
 	var both := Color(shade + lit, shade, 0.0).linear_to_srgb()
 	sun.light_energy *= Color(both.r - both.g, 0.0, 0.0).srgb_to_linear().r / lit
-
-
-## How the shade of things lies on the ground where no shadow map draws it (core/sun_shade.gd):
-## metres along for each metre up, no longer than twice that however low the sun, and how
-## strong. The moon throws next to none.
-func _lay_shade() -> void:
-	var to_sun := sun.basis.z
-	var along := (Vector2(to_sun.x, to_sun.z) / -maxf(to_sun.y, 0.05)).limit_length(2.2)
-	var slant := Vector4(along.x, 0.0, along.y, smoothstep(0.12, 1.1, sun.light_energy))
-	if not slant.is_equal_approx(_slant):
-		_slant = slant
-		RenderingServer.global_shader_parameter_set("sun_slant", slant)
 
 
 ## What a car or a window mirrors (core/mirrored.gdshaderinc): the sky as it is now.

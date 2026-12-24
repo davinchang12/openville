@@ -47,7 +47,7 @@ var world: Node
 var map_texture: Texture2D
 var map_rect := Rect2()
 ## Everything drawn on the land (MapSheet.drawing), for each sheet laid out.
-var drawing: ArrayMesh
+var drawing: Array[ArrayMesh]
 ## Roads outside the city: [{line: PackedVector2Array}].
 var _roads: Array[Dictionary] = []
 ## Town and village buildings: [{center: Vector2, radius, corners}].

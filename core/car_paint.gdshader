@@ -39,12 +39,11 @@ void fragment() {
 		color = color * 0.16;
 		shine += mirrored(way, 0.0) * (0.16 + 0.84 * edge);
 	} else if (lamp) {
-		// Small bright cups in a darker bowl, behind a clear lens.
-		vec2 cup = vec2(place.x + place.z * 0.5, place.y) / 0.075;
-		float blur = max(fwidth(cup.x), fwidth(cup.y));
-		float bowl = mix(1.0 - smoothstep(0.22, 0.5, length(fract(cup) - 0.5)), 0.55, clamp(blur * 2.0 - 0.3, 0.0, 1.0));
-		color *= 0.35 + 0.75 * bowl;
-		shine = shine * (0.5 + 0.9 * bowl) + mirrored(way, 0.0) * (0.07 + 0.8 * edge);
+		// Upright flutes in a clear lens.
+		float flute = (place.x + place.z) / 0.06;
+		float bowl = mix(abs(fract(flute) - 0.5) * 2.0, 0.5, clamp(fwidth(flute) * 2.0 - 0.3, 0.0, 1.0));
+		color *= 0.75 + 0.3 * bowl;
+		shine = shine * (0.75 + 0.4 * bowl) + mirrored(way, 0.0) * (0.07 + 0.8 * edge);
 	} else {
 		// Dust off the road, up to the sills.
 		color *= mix(vec3(0.8, 0.77, 0.72), vec3(1.0), smoothstep(0.12, 0.62, place.y));
