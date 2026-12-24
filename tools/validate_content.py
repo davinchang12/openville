@@ -15,7 +15,7 @@ from validate_story import Story, check_strings
 
 ROOT = Path(__file__).resolve().parent.parent / "content"
 
-KNOWN_TAGS = {"pickable", "edible", "vendor", "deliverable", "dropoff", "wearable", "sleep", "wardrobe", "cash", "board"}
+KNOWN_TAGS = {"pickable", "edible", "vendor", "deliverable", "dropoff", "wearable", "sleep", "wardrobe", "cash", "board", "relic"}
 PART_TYPES = {"box", "rounded", "loft", "wheel", "cylinder", "cone", "sphere", "capsule", "prism"}
 MATERIALS = {"paint", "lacquer", "concrete", "asphalt", "glass", "window", "light", "metal", "plastic", "wood", "foliage", "cloth", "skin", "rubber", "dark", "sign", "carpaint"}
 # What a part of a vehicle can be made of: the finishes in core/car_paint.gd, and lamps.
@@ -56,7 +56,7 @@ def check_vec3(path: Path, value, label: str) -> bool:
 
 
 def check_model(path: Path, model, palette: set, max_size: float) -> None:
-    vehicle = max_size == MAX_VEHICLE_SIZE
+    vehicle = max_size >= MAX_VEHICLE_SIZE
     if not isinstance(model, dict) or not isinstance(model.get("parts"), list) or not model["parts"]:
         err(path, "model.parts must be a non-empty list")
         return
@@ -122,6 +122,8 @@ def check_loft(path: Path, part: dict, where: str, palette: set, max_size: float
         err(path, f"{where}.points must be an even number from 8 to 24")
     if not isinstance(part.get("open", False), bool):
         err(path, f"{where}.open must be true or false")
+    if "well" in part:
+        check_well(path, part["well"], sections, f"{where}.well", palette)
     if not is_points(part.get("arches", []), 3) or any(a[2] <= 0 for a in part.get("arches", [])):
         err(path, f"{where}.arches must be a list of [z, y, radius]")
     marks = part.get("marks", [])
@@ -131,6 +133,22 @@ def check_loft(path: Path, part: dict, where: str, palette: set, max_size: float
         return
     for k, mark in enumerate(marks):
         check_mark(path, mark, f"{where}.marks[{k}]", palette)
+
+
+def check_well(path: Path, well: dict, sections: list, where: str, palette: set) -> None:
+    """An open hull: how far it is hollowed out (core/model_faces.gd)."""
+    if not isinstance(well, dict) or not all(is_number(well.get(key)) for key in ("from", "to", "floor", "wall")):
+        err(path, f"{where} needs numbers for from, to, floor and wall")
+        return
+    if not sections[0][0] < well["from"] < well["to"] < sections[-1][0]:
+        err(path, f"{where} must go from front to back inside the sections")
+    if not 0 < well["wall"] < min(s[2] for s in sections if well["from"] <= s[0] <= well["to"]):
+        err(path, f"{where}.wall must be above 0 and thinner than the hull is wide")
+    rim = well.get("rim", [0.1, 0.1, well.get("color"), "wood"])
+    if not (isinstance(rim, list) and len(rim) == 4 and is_number(rim[0]) and is_number(rim[1]) and rim[2] in palette and rim[3] in MATERIALS):
+        err(path, f"{where}.rim must be [wide, high, color, material]")
+    if well.get("color") not in palette or well.get("material") not in MATERIALS:
+        err(path, f"{where} needs a color from content/palette.json and a material")
 
 
 def check_mark(path: Path, mark: dict, where: str, palette: set) -> None:
@@ -281,7 +299,11 @@ def is_numbers(value, count: int) -> bool:
 
 
 def check_aircraft(path: Path, d: dict) -> None:
-    """A vehicle with "air": true flies on its rotors, which the game turns."""
+    """A vehicle with "air": true flies on its rotors, which the game turns, or, with a
+    "plane" block, on its wings (core/plane.gd)."""
+    if "plane" in d:
+        check_plane(path, d)
+        return
     for key in ("rotor", "tail_rotor"):
         if key not in d and not d.get("air"):
             continue
@@ -290,6 +312,87 @@ def check_aircraft(path: Path, d: dict) -> None:
             err(path, f"{key} is for a vehicle with \"air\": true")
         elif not isinstance(rotor, dict) or not is_numbers(rotor.get("at"), 3) or not is_number(rotor.get("radius")) or rotor["radius"] <= 0:
             err(path, f"{key} must be {{\"at\": [x, y, z], \"radius\": m}}")
+
+
+def check_plane(path: Path, d: dict) -> None:
+    plane = d["plane"]
+    if not d.get("air") or not isinstance(plane, dict):
+        err(path, "plane must be an object, on a vehicle with \"air\": true")
+        return
+    for key, low, high in (("stall", 8, 60), ("thrust", 2, 25), ("glide", 3, 40), ("roll", 0.3, 5)):
+        if not is_number(plane.get(key)) or not low <= plane[key] <= high:
+            err(path, f"plane.{key} must be a number from {low} to {high}")
+    if is_number(plane.get("stall")) and d.get("max_speed", 0) < plane["stall"] * 1.8:
+        err(path, "plane.stall is too near max_speed: it would hardly fly")
+    if not isinstance(plane.get("propellers"), list) or not plane["propellers"]:
+        err(path, "plane.propellers must list at least one")
+    else:
+        for k, one in enumerate(plane["propellers"]):
+            if not isinstance(one, dict) or not is_numbers(one.get("at"), 3) or not is_number(one.get("radius")) or not 0.3 <= one["radius"] <= 3:
+                err(path, f"plane.propellers[{k}] must be {{\"at\": [x, y, z], \"radius\": m}}")
+            elif one["at"][1] - one["radius"] < 0.1:
+                err(path, f"plane.propellers[{k}] would strike the ground")
+    wing = plane.get("wing")
+    if not isinstance(wing, dict) or not is_numbers(wing.get("at"), 3) or not is_numbers(wing.get("size"), 3):
+        err(path, "plane.wing must be {\"at\": [x, y, z], \"size\": [span, thick, deep]}")
+    if not isinstance(plane.get("floats", False), bool):
+        err(path, "plane.floats must be true or false")
+
+
+# What each field of a boat's "hull" may be, and which it cannot do without.
+HULL = {
+    "draft": (0.1, 4.0),           # m of water it needs under it
+    "planes_from": (0.0, 20.0),    # m/s (0: never)
+    "trim": (0.0, 0.3),            # rad its bow lifts
+    "answers": (0.05, 4.0),        # s it takes to swing
+    "holds": (0.5, 20.0),          # m/s2 sideways, at most, in a turn
+    "grip": (0.3, 6.0),            # 1/s: how soon the keel stops a slide
+    "glides": (0.3, 30.0),         # s its way lasts with the engine cut
+    "leans": (-0.1, 0.1),          # rad for each m/s2, into the turn (or out of it)
+    "rolls": (0.5, 8.0),           # s from side to side and back
+    "pitches": (0.5, 8.0),
+    "freeboard": (0.1, 3.0),       # m it settles before it is gone
+}
+HULL_ALSO = {"motors": (0.5, 8.0)}  # m/s under its engine, for one that sails
+SUBMARINE = {"depth": (5, 200), "crush": (6, 300), "air": (30, 3600)}
+
+
+def check_boat(path: Path, d: dict, palette: set) -> None:
+    """A vehicle with "water": true has a hull (core/boat.gd), and may go under."""
+    if not d.get("water"):
+        for key in ("hull", "submarine", "rigging"):
+            if key in d:
+                err(path, f"{key} is for a vehicle with \"water\": true")
+        return
+    hull = d.get("hull")
+    if not isinstance(hull, dict):
+        err(path, "a boat needs a \"hull\" (see CONTRIBUTING.md)")
+        return
+    check_block(path, {k: v for k, v in hull.items() if k not in ("jet", "astride")}, {**HULL, **HULL_ALSO}, "hull")
+    for key in HULL:
+        if key not in hull:
+            err(path, f"hull.{key} is missing")
+    for key in ("jet", "astride"):
+        if not isinstance(hull.get(key, False), bool):
+            err(path, f"hull.{key} must be true or false")
+    if "mass" not in d:
+        err(path, "a boat needs its mass: boats push each other by it")
+    if "handling" in d:
+        err(path, "handling is for wheels: a boat has a hull")
+    rigging = d.get("rigging", {})
+    if ("motors" in hull) != ("sails" in rigging) or ("sails" in rigging) != ("furled" in rigging):
+        err(path, "a boat that sails has hull.motors, rigging.sails and rigging.furled")
+    for name, model in rigging.items():
+        if name not in ("mast", "sails", "furled"):
+            err(path, f"rigging.{name} is not one of its parts (mast, sails, furled)")
+        check_model(path, model, palette, MAX_VEHICLE_SIZE)
+    sub = d.get("submarine")
+    if sub is not None:
+        check_block(path, {k: v for k, v in sub.items() if k not in ("hatch", "lamps")}, SUBMARINE, "submarine")
+        if not all(key in sub for key in SUBMARINE) or sub["crush"] <= sub["depth"]:
+            err(path, "submarine needs depth, a deeper crush, and air")
+        if not is_numbers(sub.get("hatch"), 3) or not is_points(sub.get("lamps"), 3):
+            err(path, "submarine needs a hatch [x, y, z] and lamps [[x, y, z], ...]")
 
 
 def check_police_vehicle(path: Path, d: dict) -> None:
@@ -302,14 +405,63 @@ def check_police_vehicle(path: Path, d: dict) -> None:
 
 
 # What stands on a zone's yard, and what being in there is (core/zones.gd, core/crimes.gd).
-ZONE_LOOKS = {"base", "customs"}
+ZONE_LOOKS = {"base", "customs", "apron"}
 ZONE_CRIMES = {"trespass", "trespass_base"}
+
+
+LESSON_CRAFT_STARTS = {"runway", "air", "stand"}
+LESSON_STEPS = {"climb", "rings", "touch_down", "bridge", "set_down", "target", "home"}
+LESSON_SCORES = {"run", "off", "time"}
+
+
+def check_airfield(path: Path, world: dict, vehicles: dict) -> None:
+    """An airfield (core/airfield.gd) and the lessons of its school (core/flight_school.gd)."""
+    field = world.get("airfield")
+    if field is None:
+        return
+    if field.get("yard") not in world.get("yards", {}):
+        err(path, f"world.airfield.yard '{field.get('yard')}' is not in world.yards")
+    if not isinstance(field.get("name"), dict) or not field["name"].get("en"):
+        err(path, "world.airfield.name needs at least English ('en')")
+    for k, plane in enumerate(field.get("planes", [])):
+        if plane.get("vehicle") not in vehicles or not vehicles[plane["vehicle"]][1].get("air") or not is_numbers(plane.get("at"), 2):
+            err(path, f"world.airfield.planes[{k}] must have a vehicle that flies and \"at\": [x, z]")
+    if "goes_over" in field and "plane" not in vehicles.get(field["goes_over"], (None, {}))[1]:
+        err(path, "world.airfield.goes_over must be a plane")
+    seen = set()
+    for k, lesson in enumerate(field.get("lessons", [])):
+        where = f"world.airfield.lessons[{k}]"
+        if not lesson.get("id") or lesson["id"] in seen:
+            err(path, f"{where}.id is missing or used twice")
+        seen.add(lesson.get("id"))
+        for key in ("name", "brief"):
+            if not isinstance(lesson.get(key), dict) or not lesson[key].get("en"):
+                err(path, f"{where}.{key} needs at least English ('en')")
+        if "vehicle" in lesson and (lesson["vehicle"] not in vehicles or not vehicles[lesson["vehicle"]][1].get("air")):
+            err(path, f"{where}.vehicle is not a vehicle that flies")
+        if lesson.get("starts") not in LESSON_CRAFT_STARTS:
+            err(path, f"{where}.starts must be one of {sorted(LESSON_CRAFT_STARTS)}")
+        if not isinstance(lesson.get("steps"), list) or not lesson["steps"]:
+            err(path, f"{where}.steps must be a list")
+        else:
+            for n, step in enumerate(lesson["steps"]):
+                if not isinstance(step, dict) or step.get("do") not in LESSON_STEPS:
+                    err(path, f"{where}.steps[{n}].do must be one of {sorted(LESSON_STEPS)}")
+        if lesson.get("score") not in LESSON_SCORES:
+            err(path, f"{where}.score must be one of {sorted(LESSON_SCORES)}")
+        medals = lesson.get("medals")
+        if not is_numbers(medals, 3) or not medals[0] < medals[1] < medals[2]:
+            err(path, f"{where}.medals must be [gold, silver, bronze], less is better")
 
 
 def check_yards(path: Path, world: dict, vehicles: dict, palette: set) -> None:
     """The level yards a region asks for, and what is put on them."""
     yards = world.get("yards", {})
     for yard_id, yard in yards.items():
+        if isinstance(yard, dict) and "at" in yard:
+            if not is_numbers(yard.get("size"), 2) or not is_numbers(yard["at"], 2) or not is_numbers(yard.get("faces"), 2) or not any(yard["faces"]) or not is_number(yard.get("height")):
+                err(path, f"world.yards.{yard_id} must be {{\"size\": [along its front, away from it], \"at\": [x, z], \"faces\": [x, z], \"height\": m}}")
+            continue
         if not isinstance(yard, dict) or not is_numbers(yard.get("size"), 2) or not is_numbers(yard.get("from"), 2) or not yard["from"][0] < yard["from"][1]:
             err(path, f"world.yards.{yard_id} must be {{\"size\": [along the road, away from it], \"from\": [nearest, furthest]}} in metres")
     for kind in ("zones", "helipads", "paint_shops"):
@@ -319,6 +471,7 @@ def check_yards(path: Path, world: dict, vehicles: dict, palette: set) -> None:
     for i, pad in enumerate(world.get("helipads", [])):
         if pad.get("vehicle") not in vehicles or not vehicles[pad["vehicle"]][1].get("air"):
             err(path, f"world.helipads[{i}].vehicle must be a vehicle with \"air\": true")
+    check_airfield(path, world, vehicles)
     for i, zone in enumerate(world.get("zones", [])):
         where = f"world.zones[{i}]"
         if zone.get("look") not in ZONE_LOOKS:
@@ -334,6 +487,47 @@ def check_yards(path: Path, world: dict, vehicles: dict, palette: set) -> None:
                 err(path, f"{where}.vehicles[{k}].at must be [x, z]")
             if parked.get("paint", "white") not in palette:
                 err(path, f"{where}.vehicles[{k}].paint '{parked['paint']}' is not in content/palette.json")
+
+
+def check_harbour(path: Path, world: dict, vehicles: dict) -> None:
+    """Where boats lie, and what went down off the coast (core/harbour.gd, core/sea_sites.gd)."""
+    harbour = world.get("harbour", {})
+    berths = [(f"berths[{i}]", berth) for i, berth in enumerate(harbour.get("berths", []))]
+    if "lab" in harbour:
+        berths.append(("lab", harbour["lab"]))
+    for where, berth in berths:
+        where = f"world.harbour.{where}"
+        if berth.get("vehicle") not in vehicles or not vehicles[berth["vehicle"]][1].get("water"):
+            err(path, f"{where}.vehicle must be a vehicle with \"water\": true")
+        if "pier" not in berth and not is_numbers(berth.get("block"), 2):
+            err(path, f"{where} needs a block [x, z], or \"pier\": metres back from its end")
+        if "pier" not in berth and "pontoon" not in berth and not is_number(berth.get("along")):
+            err(path, f"{where} needs a pontoon (at a marina) or along, 0 to 1 (at a quay)")
+    if "fuel" in harbour and not (is_numbers(harbour["fuel"].get("block"), 2) and isinstance(harbour["fuel"].get("pontoon"), int)):
+        err(path, "world.harbour.fuel needs a marina's block [x, z] and a pontoon")
+    if "dive_shop" in harbour and not is_number(harbour["dive_shop"].get("pier")):
+        err(path, "world.harbour.dive_shop needs \"pier\": metres out from the shore")
+    sites = {f"base.{p.stem}" for p in (ROOT / "base" / "sites").glob("*.json")} | {f"{path.parent.name}.{p.stem}" for p in (path.parent / "sites").glob("*.json")}
+    for i, place in enumerate(world.get("sea_sites", [])):
+        if place.get("site") not in sites:
+            err(path, f"world.sea_sites[{i}].site '{place.get('site')}' is not in content/base/sites")
+        if not is_numbers(place.get("at"), 2):
+            err(path, f"world.sea_sites[{i}].at must be [x, z]")
+
+
+def check_site(path: Path, d: dict, items: dict, palette: set) -> None:
+    """Something on the sea floor worth going down for."""
+    if d.get("id") != f"{'base' if path.parent.parent.name == 'base' else path.parent.parent.name}.{path.stem}":
+        err(path, "a site's id is its folder's prefix and its file's name")
+    check_model(path, d.get("model"), palette, MAX_VEHICLE_SIZE * 2)
+    for i, box in enumerate(d.get("solid", [])):
+        if not isinstance(box, list) or len(box) < 2 or not is_numbers(box[0], 3) or not is_numbers(box[1], 3):
+            err(path, f"solid[{i}] must be [[x, y, z], [width, height, length], turn in degrees]")
+    for i, relic in enumerate(d.get("relics", [])):
+        if not isinstance(relic, list) or len(relic) != 4 or not is_numbers(relic[1:], 3):
+            err(path, f"relics[{i}] must be [item, x, y, z]")
+        elif relic[0] not in items or "relic" not in items[relic[0]][1].get("tags", []):
+            err(path, f"relics[{i}] '{relic[0]}' is not an item with the tag 'relic'")
 
 
 def check_handling(path: Path, d: dict) -> None:
@@ -406,6 +600,8 @@ def check_plan(path: Path, city: dict, palette: set, vehicles: dict) -> None:
             for color in district.get("dress", {}).get(key, []):
                 if color not in palette:
                     err(path, f"{where}.dress.{key}: '{color}' is not in content/palette.json")
+        if not is_number(district.get("prices", 1)) or not 0.5 <= district.get("prices", 1) <= 3:
+            err(path, f"{where}.prices must be how dear its rooms are, 0.5 to 3")
         for vid in district.get("vehicles", []):
             if vid not in vehicles:
                 err(path, f"{where}.vehicles uses unknown vehicle '{vid}'")
@@ -430,8 +626,8 @@ def check_plan(path: Path, city: dict, palette: set, vehicles: dict) -> None:
 
 # Weapons (core/weapon.gd): the classes, how each is carried, and what a gun's and a thrown
 # weapon's numbers may be: (lowest, highest).
-WEAPON_CLASSES = {"melee": {"melee"}, "pistol": {"sidearm"}, "smg": {"long"}, "shotgun": {"long"}, "rifle": {"long"}, "sniper": {"long"}, "thrown": {"thrown"}}
-AMMO = {"light", "heavy", "shell", "rifle"}                         # core/gunplay.gd AMMO
+WEAPON_CLASSES = {"melee": {"melee"}, "pistol": {"sidearm"}, "smg": {"long"}, "shotgun": {"long"}, "rifle": {"long"}, "sniper": {"long"}, "launcher": {"long"}, "thrown": {"thrown"}}
+AMMO = {"light", "heavy", "shell", "rifle", "canister"}  # core/gunplay.gd MOST_ROUNDS
 WEAPON = {"damage": (1, 400), "reach": (0.5, 800), "rate": (0.2, 20)}  # rate: a second
 GUN = {
     "pellets": (1, 16), "far_share": (0, 1), "bloom": (0, 10), "bloom_most": (0, 10),
@@ -467,8 +663,8 @@ def check_weapon(path: Path, d: dict) -> None:
         err(path, f"one part of a weapon must be 'carpaint' and the rest one of {sorted(CARPAINT_FINISHES)}: that draws it in one go")
     if kind == "thrown":
         check_numbers(path, d, THROWN)
-        if "fuse" not in d and "burns" not in d:
-            err(path, "a thrown weapon needs a fuse (s until it goes off) or burns (s the ground burns where it lands)")
+        if not {"fuse", "burns", "sticks", "pours"} & set(d):
+            err(path, "a thrown weapon needs a fuse (s until it goes off), burns (s the ground burns where it lands), sticks (it is set off) or pours (it is petrol)")
     elif kind != "melee":
         check_numbers(path, d, GUN)
         if d.get("ammo") not in AMMO:
@@ -483,10 +679,45 @@ def check_weapon(path: Path, d: dict) -> None:
         if is_points([d.get("range")], 2) and not d["range"][0] < d["range"][1] <= d.get("reach", 0):
             err(path, "range is [whole damage up to, far_share of it from] in m, and no further than reach")
         check_vec3(path, d.get("muzzle"), "muzzle")
+        lobs = d.get("lobs", {})
+        if (kind == "launcher") != ("lobs" in d) or (lobs and not (is_number(lobs.get("speed")) and is_number(lobs.get("blast")))):
+            err(path, "a launcher, and nothing else, has lobs: {\"speed\" (m/s), \"blast\" (m)}")
+        for slot, at in d.get("mounts", {}).items():
+            if slot not in MOUNTS:
+                err(path, f"mounts has unknown '{slot}' (known: {sorted(MOUNTS)})")
+            check_vec3(path, at, f"mounts.{slot}")
         if d.get("hold") == "two":
             check_vec3(path, d.get("left_hand"), "left_hand")
         if not (ROOT / str(d.get("sound"))).is_file():
             err(path, f"sound '{d.get('sound')}' not found under content/")
+
+
+# What can be fitted to a weapon (core/attachments.gd): where, and which of its numbers may
+# be multiplied and which set.
+MOUNTS = {"muzzle", "sight", "magazine", "under"}
+TIMES = {"loudness", "damage", "pitch", "spread", "range", "recoil", "bloom", "magazine", "reload"}
+SETS = {"zoom": (5, 60), "volume": (-40, 6), "length": (0, 0.4), "lamp": (4, 40)}
+
+
+def check_attachment(path: Path, d: dict) -> None:
+    if d.get("slot") not in MOUNTS:
+        err(path, f"slot must be one of {sorted(MOUNTS)}")
+    if not d.get("classes") or not set(d["classes"]) <= set(WEAPON_CLASSES):
+        err(path, f"classes must list some of {sorted(WEAPON_CLASSES)}")
+    if not isinstance(d.get("price"), int) or d["price"] <= 0:
+        err(path, "price must be whole credits")
+    if not d.get("times") and not d.get("sets"):
+        err(path, "an attachment changes something: times or sets")
+    for key, by in d.get("times", {}).items():
+        if key not in TIMES or not all(is_number(v) and 0 < v <= 3 for v in (by if isinstance(by, list) else [by])):
+            err(path, f"times.{key}: one of {sorted(TIMES)}, by a number above 0 and up to 3")
+    for key, value in d.get("sets", {}).items():
+        if key == "flash":
+            fine = isinstance(value, bool)
+        else:
+            fine = key in SETS and is_number(value) and SETS[key][0] <= value <= SETS[key][1]
+        if not fine:
+            err(path, f"sets.{key}: true or false for flash, or one of {SETS}")
 
 
 def check_home(path: Path, home, city: dict, items: dict) -> None:
@@ -569,6 +800,85 @@ def check_houses(path: Path, houses, city: dict, items: dict) -> None:
             err(path, f"city.houses.stash '{stash}' needs the 'cash' tag")
 
 
+# Rooms one walks into (core/room.gd) and clothes (core/clothes.gd).
+ROOM_SPOTS = {"sit", "look", "play", "run", "press", "bag", "dance"}
+SELLS_DO = {"pass", "song", "teach", "night", "rent"}
+PARTS = {"top": "cut", "jacket": None, "bottom": "legs", "shoes": None, "hat": "shape", "glasses": "shape"}
+SHAPES = {"cut": {"tee", "shirt"}, "legs": {"trousers", "shorts", "skirt", "long_skirt"},
+          "hat": {"ball_cap", "beanie", "bucket", "brim"}, "glasses": {"round", "square", "sport"}}
+PRINTS = {"stripes", "dots", "checks", "sunset", "leaves"}
+
+
+def check_clothes(path: Path, d: dict, palette: set) -> None:
+    part = d.get("part")
+    if part not in PARTS:
+        err(path, f"part must be one of {sorted(PARTS)}")
+        return
+    if not isinstance(d.get("price"), int) or d["price"] <= 0:
+        err(path, "price must be a whole number above 0")
+    colors = d.get("colors")
+    if not isinstance(colors, list) or not colors:
+        err(path, "colors must be a list of palette colors")
+        colors = []
+    for color in colors + [d[k] for k in ("print_color",) if k in d]:
+        if color not in palette:
+            err(path, f"color '{color}' is not in content/palette.json")
+    key = PARTS[part]
+    if key and d.get(key) not in SHAPES.get(key, SHAPES.get(part)):
+        err(path, f"{key} must be one of {sorted(SHAPES.get(key, SHAPES.get(part)))}")
+    if "print" in d and d["print"] not in PRINTS:
+        err(path, f"print must be one of {sorted(PRINTS)}")
+
+
+def check_room(path: Path, d: dict, palette: set, clothes: dict) -> None:
+    kinds = set(re.findall(r"^static func ([a-z]\w*)\(", (Path(__file__).resolve().parent.parent / "core" / "furniture.gd").read_text(), re.M))
+
+    def colors_of(where: str, block: dict) -> None:
+        for key, value in block.items():
+            if key in ("color", "top", "bottom", "glow", "seats", "dado", "foot", "light", "frame", "body", "seat", "pillow", "card", "name_color") and isinstance(value, str):
+                if not (re.fullmatch(r"#[0-9a-fA-F]{6}", value) or value in palette):
+                    err(path, f"{where}.{key} '{value}' is neither \"#rrggbb\" nor in content/palette.json")
+
+    for key in ("walls", "floor"):
+        colors_of(key, d.get(key, {}))
+    if not is_numbers(d.get("hours"), 2):
+        err(path, "hours must be [from, to]")
+    lamps = 0
+    for i, piece in enumerate(d.get("pieces", [])):
+        where = f"pieces[{i}]"
+        if piece.get("put") not in kinds:
+            err(path, f"{where}.put '{piece.get('put')}' is not a piece of core/furniture.gd")
+        if "by" in piece:
+            if piece["by"] not in ("left", "right", "back", "front") or not is_number(piece.get("at")):
+                err(path, f"{where} needs \"by\": left, right, back or front, and \"at\": how far along it")
+        elif not is_numbers(piece.get("at"), 2):
+            err(path, f"{where}.at must be [x, z]")
+        colors_of(where, piece)
+        lamps += piece.get("put") in ("pendant", "panel", "spotlight", "floor_lamp", "party_lamp", "nightstand", "couch", "kitchen", "fridge", "lift", "pool_table", "screen") or (piece.get("put") == "neon" and "bright" in piece)
+    if lamps == 0:
+        err(path, "a room needs a lamp")
+    for i, who in enumerate(d.get("staff", [])):
+        for point in [who.get("at")] + who.get("way", []):
+            if not is_numbers(point, 2) and not (isinstance(point, list) and len(point) == 3 and point[0] in ("left", "right")):
+                err(path, f"staff[{i}] has a place that is not [x, z]")
+        for key in ("shirt", "pants", "cap"):
+            if key in who.get("look", {}) and who["look"][key] not in palette:
+                err(path, f"staff[{i}].look.{key} is not in content/palette.json")
+    for i, lot in enumerate(d.get("guests", [])):
+        if lot.get("spot") not in ROOM_SPOTS:
+            err(path, f"guests[{i}].spot must be one of {sorted(ROOM_SPOTS)}")
+    for i, thing in enumerate(d.get("sells", [])):
+        if not isinstance(thing.get("name"), dict) or not thing["name"].get("en") or not isinstance(thing.get("price"), int):
+            err(path, f"sells[{i}] needs a name and a price")
+        if "does" in thing and thing["does"] not in SELLS_DO:
+            err(path, f"sells[{i}].does must be one of {sorted(SELLS_DO)}")
+        if not any(k in thing for k in ("does", "energy", "health")):
+            err(path, f"sells[{i}] does nothing: energy, health or does")
+    for one in d.get("clothes", []):
+        if one not in clothes:
+            err(path, f"clothes has unknown '{one}'")
+
+
 def main() -> int:
     palette_raw = load(ROOT / "palette.json") or {}
     palette = {k for k in palette_raw if not k.startswith("_")}
@@ -600,9 +910,16 @@ def main() -> int:
         collect(region_dir / "items", region_dir.name, items, MAX_ITEM_SIZE)
         collect(region_dir / "vehicles", region_dir.name, vehicles, MAX_VEHICLE_SIZE)
         collect(region_dir / "weapons", region_dir.name, weapons, MAX_WEAPON_SIZE)
+    attachments: dict[str, tuple[Path, dict]] = {}
+    collect(ROOT / "base" / "attachments", "base", attachments, MAX_WEAPON_SIZE)
+    for path, d in attachments.values():
+        check_attachment(path, d)
 
     for path, d in weapons.values():
         check_weapon(path, d)
+
+    for site in sorted(ROOT.glob("*/sites/*.json")) + sorted(ROOT.glob("regions/*/sites/*.json")):
+        check_site(site, load(site) or {}, items, palette)
 
     # Item behaviour checks.
     for item_id, (path, d) in items.items():
@@ -622,6 +939,8 @@ def main() -> int:
                     err(path, f"vendor sells unknown item '{product}'")
                 elif not isinstance(items[product][1].get("economy", {}).get("price"), (int, float)):
                     err(path, f"'{product}' is sold here but has no economy.price")
+        if "relic" in tags and not isinstance(d.get("economy", {}).get("price"), int):
+            err(path, "relics need economy.price (what the dive shop gives for one)")
         if "deliverable" in tags and not isinstance(d.get("deliverable", {}).get("reward"), (int, float)):
             err(path, "deliverable items need deliverable.reward")
         if "cash" in tags and not isinstance(d.get("cash", {}).get("amount"), int):
@@ -631,8 +950,8 @@ def main() -> int:
         for key in ("max_speed", "acceleration", "braking", "steering"):
             if not isinstance(d.get(key), (int, float)) or d[key] <= 0:
                 err(path, f"{key} must be a positive number")
-        if d.get("max_speed", 0) > 60:
-            err(path, "max_speed above 60 m/s is not allowed")
+        if d.get("max_speed", 0) > (100 if "plane" in d else 60):
+            err(path, "max_speed above 60 m/s (100 for a plane) is not allowed")
         if "price" in d and (not isinstance(d["price"], int) or d["price"] <= 0):
             err(path, "price must be a whole number above 0 (what a dealer asks for it)")
         if "seat" in d:
@@ -644,6 +963,7 @@ def main() -> int:
         check_handling(path, d)
         check_drive(path, d)
         check_aircraft(path, d)
+        check_boat(path, d, palette)
         check_police_vehicle(path, d)
         check_vehicle_model(path, d, palette)
         security = d.get("security", {})
@@ -658,6 +978,19 @@ def main() -> int:
         for key in ("engine_sound", "horn_sound"):
             if key in d and not (ROOT / d[key]).is_file():
                 err(path, f"{key} '{d[key]}' not found under content/")
+
+    clothes: dict[str, tuple[Path, dict]] = {}
+    rooms: dict[str, tuple[Path, dict]] = {}
+    for folder, target in (("clothes", clothes), ("rooms", rooms)):
+        for path in sorted((ROOT / "base" / folder).glob("*.json")):
+            d = load(path)
+            if isinstance(d, dict):
+                check_common(path, d, "base")
+                target[d.get("id")] = (path, d)
+    for path, d in clothes.values():
+        check_clothes(path, d, palette)
+    for path, d in rooms.values():
+        check_room(path, d, palette, clothes)
 
     # Region checks.
     for region_dir in region_dirs:
@@ -699,6 +1032,9 @@ def main() -> int:
         for name, shop in region.get("city", {}).get("shops", {}).items():
             if shop.get("counter", "") and shop["counter"] not in items:
                 err(path, f"city.shops.{name}.counter uses unknown item '{shop['counter']}'")
+        for name, room in region.get("city", {}).get("rooms", {}).items():
+            if room not in rooms:
+                err(path, f"city.rooms.{name} is an unknown room '{room}'")
         home = region.get("city", {}).get("home")
         if home is not None:
             check_home(path, home, region.get("city", {}), items)
@@ -716,6 +1052,7 @@ def main() -> int:
             if not 200 <= world.get("island_radius", 0) <= world.get("size", 0) * 0.5:
                 err(path, "world.island_radius must be between 200 m and half the world size")
             check_yards(path, world, vehicles, palette)
+            check_harbour(path, world, vehicles)
         for key in ("car", "van", "heavy", "helicopter", "boat"):
             if key in region.get("police", {}) and region["police"][key] not in vehicles:
                 err(path, f"police.{key} is not a vehicle")
@@ -766,7 +1103,7 @@ def main() -> int:
         for e in errors:
             print("  -", e)
         return 1
-    print(f"Content OK: {len(items)} items, {len(vehicles)} vehicles, {len(weapons)} weapons, {len(region_dirs)} region(s), {len(palette)} colors, "
+    print(f"Content OK: {len(items)} items, {len(vehicles)} vehicles, {len(weapons)} weapons, {len(region_dirs)} region(s), {len(palette)} colors, {len(rooms)} rooms, {len(clothes)} clothes, "
           + ", ".join(f"{count} {kind}" for kind, count in (list(people.items()) + list(story.counts.items()))) + ".")
     return 0
 

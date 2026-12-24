@@ -50,7 +50,7 @@ static func ray(world: Node3D, from: Vector3, to: Vector3, except: Array = []) -
 	var solid := world.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, SOLID))
 	if not solid.is_empty():
 		far = from.distance_to(solid["position"])
-		found = {"at": solid["position"], "far": far, "normal": solid["normal"], "who": null, "part": &"", "surface": _surface(world, solid)}
+		found = {"at": solid["position"], "far": far, "normal": solid["normal"], "who": null, "part": &"", "surface": surface_of(world, solid)}
 	var sea: Node3D = world.get("water")
 	if sea and aim.y < 0.0 and from.y > sea.level:
 		var down: float = (from.y - sea.level) / -aim.y
@@ -84,18 +84,34 @@ static func ray(world: Node3D, from: Vector3, to: Vector3, except: Array = []) -
 				if not hit.is_empty():
 					far = hit["far"]
 					found = hit
+				var rider: Variant = car.get("rider")
+				if is_instance_valid(rider):
+					hit = _on_bones(rider._pelvis, car, from, aim, far)
+					if not hit.is_empty():
+						far = hit["far"]
+						found = hit.merged({"rider": true})
 	return found
 
 
 ## Is there nothing solid between two places: no wall, no car, nothing on the pavement?
-static func clear(world: Node3D, from: Vector3, to: Vector3) -> bool:
-	return world.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, SOLID | 4)).is_empty()
+## (`except`: but for these.)
+static func clear(world: Node3D, from: Vector3, to: Vector3, except: Array = []) -> bool:
+	var past: Array[RID] = []
+	for one: Variant in except:
+		if one is CollisionObject3D:
+			past.append(one.get_rid())
+	return world.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, SOLID | 4, past)).is_empty()
 
 
 ## Someone's middle, as they stand, crouch or lie: what others aim at.
 static func chest(someone: Node3D) -> Vector3:
 	if someone.has_method("middle"):
 		return someone.middle()  # (an animal)
+	if someone.has_method("driver_spot"):
+		return someone.driver_spot()  # (whoever sits in it)
+	var sits_in: Node3D = someone.get("vehicle")
+	if sits_in and someone.is_in_group("player") and not sits_in.def.get("rider_visible", false):
+		return sits_in.driver_spot()
 	var bones := _bones(someone)
 	if bones == null:
 		return someone.global_position + Vector3.UP * 0.9
@@ -116,8 +132,10 @@ static func person(someone: Node3D, from: Vector3, aim: Vector3, far: float) -> 
 	if (from + aim * along).distance_squared_to(middle) > PERSON_REACH * PERSON_REACH:
 		return {}
 	var bones := _bones(someone)
-	if bones == null:
-		return {}
+	return _on_bones(bones, someone, from, aim, far) if bones else {}
+
+
+static func _on_bones(bones: Skeleton3D, someone: Node3D, from: Vector3, aim: Vector3, far: float) -> Dictionary:
 	var into := bones.global_transform.affine_inverse()
 	var start := into * from
 	var way := into.basis * aim
@@ -302,7 +320,7 @@ static func _part_at(shape: Dictionary, p: Vector3) -> StringName:
 
 
 ## What the ground or a wall is made of, as far as anyone can tell from outside.
-static func _surface(world: Node3D, solid: Dictionary) -> StringName:
+static func surface_of(world: Node3D, solid: Dictionary) -> StringName:
 	if solid["collider"] is RigidBody3D:
 		return &"metal"
 	var at: Vector3 = solid["position"]

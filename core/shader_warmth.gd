@@ -15,11 +15,14 @@ const GroundFire := preload("res://core/ground_fire.gd")
 const Helicopter := preload("res://core/helicopter.gd")
 const Spotter := preload("res://core/spotter.gd")
 const AnimalBody := preload("res://core/animal_body.gd")
+const Canopy := preload("res://core/canopy.gd")
 
 ## How far in front of the camera (m), how far apart the four ways, and how big a thing is.
 const AHEAD := 12.0
 const APART := 1.5
 const SIZE := 0.002
+## So many are shown in one picture: a weak device gives the title few pictures.
+const AT_A_TIME := 2
 enum { UNLIT, BY_BEAM, BY_LAMP, BY_BOTH }
 
 ## What of a plain material decides which shader the engine writes for it.
@@ -36,7 +39,7 @@ const WHAT_COUNTS_OF_WORDS := ["font", "shaded", "double_sided", "no_depth_test"
 static var _kept: Array[Material] = []
 
 var _todo: Array[Array] = []  # [material or what counts of words, whether many at once, way]
-var _shown: GeometryInstance3D
+var _shown: Array[GeometryInstance3D] = []
 var _speck := QuadMesh.new()
 var _specks := MultiMesh.new()
 
@@ -66,37 +69,40 @@ func setup(world: Node) -> void:
 		add_child(lamp)
 
 
-## Shows the next one, for one picture. False when there is none left.
+## Shows the next ones, for one picture. False when there is none left.
 func next() -> bool:
-	if _shown:
-		_shown.queue_free()
-		_shown = null
+	for one in _shown:
+		one.queue_free()
+	_shown.clear()
 	if _todo.is_empty():
 		return false
 	var camera := get_viewport().get_camera_3d()
 	if camera:
 		global_transform = camera.global_transform.translated_local(Vector3(0, 0, -AHEAD))
-		_show(_todo.pop_front())
+		for k in mini(AT_A_TIME, _todo.size()):
+			_show(_todo.pop_front())
 	return true
 
 
 func _show(what: Array) -> void:
+	var one: GeometryInstance3D
 	if what[0] is Array:
-		_shown = Label3D.new()
+		one = Label3D.new()
 		for i in WHAT_COUNTS_OF_WORDS.size():
-			_shown.set(WHAT_COUNTS_OF_WORDS[i], what[0][i])
-		_shown.text = "o"
-		_shown.pixel_size = SIZE / _shown.font_size
+			one.set(WHAT_COUNTS_OF_WORDS[i], what[0][i])
+		one.text = "o"
+		one.pixel_size = SIZE / one.font_size
 	elif what[1]:
-		_shown = MultiMeshInstance3D.new()
-		_shown.multimesh = _specks
+		one = MultiMeshInstance3D.new()
+		one.multimesh = _specks
 	else:
-		_shown = MeshInstance3D.new()
-		_shown.mesh = _speck
+		one = MeshInstance3D.new()
+		one.mesh = _speck
 	if what[0] is Material:
-		_shown.material_override = what[0]
-	_shown.position = _place(what[2])
-	add_child(_shown)
+		one.material_override = what[0]
+	one.position = _place(what[2])
+	add_child(one)
+	_shown.append(one)
 
 
 ## What is drawn on the screen itself with a shader of its own (the map, the way on it), all
@@ -150,25 +156,42 @@ static func _looks(world: Node) -> Array[Array]:
 	for material in _kept:
 		for many in [false, true]:
 			found[[_look(material), many]] = [material, many]
+	for material in _of_a_city():
+		found[[_look(material), false]] = [material, false]
 	var out: Array[Array] = []
 	out.assign(found.values())
 	return out
 
 
+## What the blocks of a city are drawn with (core/city_block.gd, core/city_far.gd): hardly
+## any of them stands yet when the title opens.
+static func _of_a_city() -> Array[Material]:
+	var out: Array[Material] = [Materials.face_material(), Materials.face_material(true), Materials.signal_material(), Materials.street_material()]
+	for kind: String in Materials.SURFACES.keys() + Materials.GLOWING + ["lacquer", "metal", "asphalt"]:
+		out.append(Materials.kind_material(kind))
+	return out
+
+
 ## What nothing in the world looks like until something happens: a skid, spilt fuel, a car
-## that smokes, burns and burns out, a helicopter and its beam, an animal.
+## that smokes, burns and burns out, a helicopter and its beam, a parachute, an animal,
+## all there is under water.
 static func _later(world: Node) -> Array[Material]:
 	var tree := world.get_tree()
 	var trail := FuelTrail.of(tree)
 	var damage := VehicleDamage.new()
 	var fire := GroundFire.new()
+	var canopy := Canopy.new()
 	Spotter._cone_of_light()
 	var out: Array[Material] = [SkidMarks.of(tree).multimesh.mesh.material, trail._puddles.multimesh.mesh.material, trail._fire.multimesh.mesh.material,
 		VehicleDamage._charred(), damage._particles(Color.WHITE, 1, 1.0, 1.0, 1.0).mesh.material,
-		fire._cloud(1, 1.0, Vector2.ONE, 1.0, true).mesh.material, Helicopter._blur(), Spotter._beam_material,
+		fire._cloud(1, 1.0, Vector2.ONE, 1.0, true).mesh.material, Helicopter._blur(), Spotter._beam_material, canopy.material_override,
 		AnimalBody.material(Content.kinds("animals")["base.dog"], 0)]
 	damage.free()
 	fire.free()
+	canopy.free()
+	# (And what is seen only at sea and under it.)
+	for name: String in ["diving", "sea_life", "wakes"]:
+		out.append_array(world.systems[name].looks())
 	return out
 
 

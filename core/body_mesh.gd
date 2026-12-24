@@ -27,7 +27,7 @@ const SHOULDER := Vector3(0.180, 1.405, 0.002)
 const ELBOW := Vector3(0.200, 1.135, 0.0)
 
 ## The parts of the body the shader tells apart.
-enum { SKIN, FACE, TOP, BOTTOM, HAIR, SHOE, SOLE, CLOTH, DARK }
+enum { SKIN, FACE, TOP, BOTTOM, HAIR, SHOE, SOLE, CLOTH, DARK, FRAME }
 
 ## Points further than these from the eye are not needed: how long an edge may go missing
 ## (m) before the engine draws the second and the third set of triangles instead of the
@@ -279,6 +279,29 @@ const CAP_CROWN := [
 const CAP_PEAK := [
 	[1.690, 0, -0.070, 0.0720, 0.0880, 0.02, 2.0, 2, 0.34],
 	[1.697, 0, -0.070, 0.0740, 0.0920, 0.02, 2.0, 0, 0.34]]
+## A strip of hair standing up from the forehead to the neck, over a crop.
+const CREST := [
+	[1.700, 0, 0.012, 0.0200, 0.1040, 0.112, 2.0, 2, -0.30, 0.8],
+	[1.760, 0, 0.012, 0.0190, 0.1040, 0.116, 2.0, 0, -0.14],
+	[1.812, 0, 0.014, 0.0130, 0.0920, 0.104, 2.0, 2, -0.06]]
+## Hats: tubes of [rows, points round, the part of the body, options].
+const HATS := {
+	"beanie": [
+		[[[1.688, 0, 0.005, 0.0850, 0.1050, 0.107, 2.0, 2, -0.16, 0.85], [1.722, 0, 0.005, 0.0890, 0.1090, 0.112, 2.0, 0, -0.12], [1.762, 0, 0.007, 0.0800, 0.0960, 0.102, 2.0, 2], [1.796, 0, 0.009, 0.0520, 0.0620, 0.068, 2.0, 0], [1.812, 0, 0.010, 0.0220, 0.0260, 0.030, 2.0, 1]], 16, CLOTH, {"high": "round", "smooth": true}],
+		[[[1.684, 0, 0.005, 0.0890, 0.1090, 0.111, 2.0, 2, -0.16, 0.8], [1.704, 0, 0.005, 0.0930, 0.1130, 0.115, 2.0, 0, -0.16], [1.722, 0, 0.005, 0.0890, 0.1090, 0.112, 2.0, 2, -0.12, 0.9]], 16, CLOTH, {"low": "hollow", "smooth": true}]],
+	"ball_cap": [
+		[[[1.692, 0, 0.004, 0.0850, 0.1050, 0.106, 2.0, 2, -0.10, 0.9], [1.732, 0, 0.004, 0.0880, 0.1080, 0.109, 2.0, 0, -0.08], [1.768, 0, 0.005, 0.0730, 0.0900, 0.090, 2.0, 2], [1.790, 0, 0.006, 0.0400, 0.0490, 0.050, 2.0, 0]], 16, CLOTH, {"high": "round", "smooth": true}],
+		[[[1.692, 0, -0.072, 0.0700, 0.1000, 0.03, 2.0, 2, 0.24, 0.6], [1.699, 0, -0.072, 0.0730, 0.1050, 0.03, 2.0, 0, 0.24]], 12, CLOTH, {"low": "round", "high": "round"}]],
+	"bucket": [
+		[[[1.700, 0, 0.004, 0.0880, 0.1080, 0.109, 2.0, 2, -0.04, 0.85], [1.750, 0, 0.004, 0.0840, 0.1030, 0.104, 2.0, 0], [1.786, 0, 0.004, 0.0760, 0.0930, 0.094, 2.0, 2], [1.794, 0, 0.004, 0.0640, 0.0800, 0.080, 2.0, 0]], 16, CLOTH, {"high": "round", "smooth": true}],
+		[[[1.664, 0, 0.004, 0.1300, 0.1520, 0.152, 2.0, 2, -0.04, 0.95], [1.670, 0, 0.004, 0.1310, 0.1530, 0.153, 2.0, 0, -0.04], [1.706, 0, 0.004, 0.0890, 0.1090, 0.110, 2.0, 2, -0.04, 0.8]], 16, CLOTH, {"low": "hollow", "smooth": true}]],
+	"brim": [
+		[[[1.700, 0, 0.004, 0.0890, 0.1090, 0.110, 2.0, 2, -0.04, 0.9], [1.756, 0, 0.004, 0.0850, 0.1050, 0.105, 2.0, 0], [1.802, 0, 0.004, 0.0720, 0.0960, 0.090, 2.0, 2], [1.812, 0, 0.004, 0.0560, 0.0780, 0.072, 2.0, 0]], 16, CLOTH, {"high": "round", "smooth": true}],
+		[[[1.694, 0, 0.004, 0.1480, 0.1680, 0.164, 2.0, 2, -0.06, 0.95], [1.700, 0, 0.004, 0.1500, 0.1700, 0.166, 2.0, 0, -0.06], [1.710, 0, 0.004, 0.0890, 0.1090, 0.110, 2.0, 2, -0.04, 0.75]], 16, CLOTH, {"low": "hollow", "smooth": true}],
+		[[[1.706, 0, 0.004, 0.0900, 0.1105, 0.111, 2.0, 1, -0.04], [1.728, 0, 0.004, 0.0885, 0.1090, 0.109, 2.0, 2, -0.04]], 16, DARK, {"smooth": true}]],
+}
+## Glasses: half the width and height of a lens, and how square its corners are (1: round).
+const LENSES := {"round": [0.0215, 0.0200, 1.0], "square": [0.0235, 0.0165, 0.5], "sport": [0.0600, 0.0170, 0.7]}
 const BELT := [
 	[1.008, 0, 0.001, 0.164, 0.115, 0.114, 0.28, 2],
 	[1.050, 0, 0.000, 0.162, 0.114, 0.109, 0.45, 1]]
@@ -328,12 +351,14 @@ static func joints(woman: bool) -> PackedVector3Array:
 ## The mesh of someone dressed like this, built the first time anyone is.
 ## legs: trousers, shorts, skirt, long_skirt. sleeves: short, long. `tucked`: the top goes
 ## into the waistband, under a belt with what an officer carries on it. head: a kind of
-## HAIR_CAPS, one of HAIR_FALLS, "hijab", or "cap" (peaked, and short hair under it).
-static func of(woman: bool, legs: String, sleeves: String, tucked: bool, head: String) -> ArrayMesh:
-	var key := "%s %s %s %s %s" % [woman, legs, sleeves, tucked, head]
+## HAIR_CAPS, one of HAIR_FALLS, "crest", "shaved", "hijab", or "cap" (peaked, and short hair
+## under it). more: "hat" (one of HATS), "glasses" (one of LENSES), "dark" (sunglasses),
+## "bare" (nothing on the chest: the top is painted as skin, and ends at the waistband).
+static func of(woman: bool, legs: String, sleeves: String, tucked: bool, head: String, more := {}) -> ArrayMesh:
+	var key := "%s %s %s %s %s %s" % [woman, legs, sleeves, tucked, head, more]
 	if not _meshes.has(key):
 		var built := new()
-		built._dress(woman, legs, sleeves, tucked, head)
+		built._dress(woman, legs, sleeves, tucked, head, more)
 		_meshes[key] = built._mesh()
 	return _meshes[key]
 
@@ -362,7 +387,7 @@ static func skin(woman: bool, weight: float, bones: int) -> Skin:
 	return _skins[key]
 
 
-func _dress(woman: bool, legs: String, sleeves: String, tucked: bool, head: String) -> void:
+func _dress(woman: bool, legs: String, sleeves: String, tucked: bool, head: String, more: Dictionary) -> void:
 	var in_skirt := legs == "skirt" or legs == "long_skirt"
 	if in_skirt:
 		_tube(SKIRT if legs == "skirt" else LONG_SKIRT, 16, BOTTOM, [], {"low": "hollow", "skirt": true, "smooth": true, "power": 0.9})
@@ -393,7 +418,7 @@ func _dress(woman: bool, legs: String, sleeves: String, tucked: bool, head: Stri
 			_tube(HAND + WRIST, 8, SKIN, ARM[i], arm.merged({"low": "round"}))
 		_tube(THUMB, 6, SKIN, ARM[i], arm.merged({"low": "round", "sets": 1}))
 	var top: Array = TORSO[woman].duplicate(true)
-	if tucked or in_skirt:
+	if tucked or in_skirt or more.has("bare"):
 		top.pop_front()
 		top[0] = PELVIS[woman][4].duplicate()
 		top[0][0] = 1.03
@@ -403,10 +428,12 @@ func _dress(woman: bool, legs: String, sleeves: String, tucked: bool, head: Stri
 	if tucked:
 		_tube(BELT, 16, DARK, TRUNK, {"smooth": true, "power": 0.86})
 		_tube(HOLSTER, 6, DARK, TRUNK, {"low": "round", "sets": 1})
-	_head(woman, head)
+	_head(woman, head, String(more.get("hat", "")))
+	if more.has("glasses"):
+		_glasses(LENSES[more["glasses"]], more.get("dark", false))
 
 
-func _head(woman: bool, head: String) -> void:
+func _head(woman: bool, head: String, hat: String) -> void:
 	var rows := HEAD_ROWS.duplicate(true)
 	for row: Array in rows.slice(0, 3):
 		for depth in [3, 4, 5]:
@@ -425,9 +452,84 @@ func _head(woman: bool, head: String) -> void:
 		_tube(CAP_CROWN, 16, CLOTH, TRUNK, {"high": "round", "smooth": true})
 		_tube(CAP_PEAK, 12, DARK, TRUNK, {"low": "round", "high": "round"})
 		return
-	_tube(HAIR_CAPS.get(head, HAIR_CAPS["gathered"]), 16, HAIR, TRUNK, {"high": "round", "smooth": true, "bumps": 0.006 if head == "curls" else 0.0})
-	if HAIR_FALLS.has(head):
+	if hat != "":
+		# (Of the hair only what comes out from under it.)
+		if head != "shaved":
+			_tube(HAIR_CAPS["crop"].slice(0, 2), 16, HAIR, TRUNK, {"smooth": true})
+		for part: Array in HATS[hat]:
+			_tube(part[0], part[1], part[2], TRUNK, part[3])
+	elif head == "crest":
+		_tube(HAIR_CAPS["crop"], 16, HAIR, TRUNK, {"high": "round", "smooth": true})
+		_tube(CREST, 12, HAIR, TRUNK, {"high": "round"})
+	elif head != "shaved":
+		_tube(HAIR_CAPS.get(head, HAIR_CAPS["gathered"]), 16, HAIR, TRUNK, {"high": "round", "smooth": true, "bumps": 0.006 if head == "curls" else 0.0})
+	if HAIR_FALLS.has(head) and (hat == "" or head != "bun"):
 		_tube(HAIR_FALLS[head], 12 if head in ["bob", "long"] else 8, HAIR, TRUNK, {"low": "round", "high": "round"})
+
+
+## Rims, a bridge and the temples, before the eyes; the lenses only where they are dark.
+func _glasses(lens: Array, dark: bool) -> void:
+	var key := hash(["glasses", lens, dark])
+	if not _tubes.has(key):
+		var made := new()
+		var one: bool = lens[0] > 0.05  # (a single one, right across)
+		for side: float in ([0.0] if one else [-1.0, 1.0]):
+			var rim := PackedVector3Array()
+			for k in 16:
+				var turn := TAU * k / 16.0
+				var x: float = signf(cos(turn)) * pow(absf(cos(turn)), lens[2]) * lens[0] + side * 0.031
+				var y: float = signf(sin(turn)) * pow(absf(sin(turn)), lens[2]) * lens[1] + 1.6440
+				rim.append(Vector3(x, y, _before_the_eyes(x)))
+			made._wire(rim, 0.0034, FRAME, true)
+			if dark:
+				made._pane(rim, DARK)
+			if side != 0.0:
+				var out := side * (0.031 + float(lens[0]))
+				made._wire(PackedVector3Array([Vector3(out, 1.650, _before_the_eyes(out)), Vector3(side * 0.0770, 1.650, -0.030), Vector3(side * 0.0790, 1.648, 0.012)]), 0.0034, FRAME, false)
+			else:
+				for way: float in [-1.0, 1.0]:
+					made._wire(PackedVector3Array([Vector3(way * 0.060, 1.648, _before_the_eyes(0.060)), Vector3(way * 0.0775, 1.648, -0.030), Vector3(way * 0.0790, 1.648, 0.012)]), 0.0044, FRAME, false)
+		if not one:
+			made._wire(PackedVector3Array([Vector3(-0.031 + lens[0], 1.6490, -0.1005), Vector3(0.0, 1.6520, -0.1035), Vector3(0.031 - lens[0], 1.6490, -0.1005)]), 0.0032, FRAME, false)
+		_tubes[key] = made
+	_join(_tubes[key])
+
+
+static func _before_the_eyes(x: float) -> float:
+	return -0.1020 + 4.6 * x * x
+
+
+## A wire through some places, square and small.
+func _wire(points: PackedVector3Array, thick: float, part: int, closed: bool) -> void:
+	var count := points.size()
+	var half := thick * 0.5
+	for i in (count if closed else count - 1):
+		var a := points[i]
+		var b := points[(i + 1) % count]
+		var along := (b - a).normalized()
+		var up := along.cross(Vector3.BACK if absf(along.z) < 0.7 else Vector3.UP).normalized() * half
+		var aside := along.cross(up).normalized() * half
+		var round_it: Array[Vector3] = [up, aside, -up, -aside]
+		for k in 4:
+			var out := (round_it[k] + round_it[(k + 1) % 4]).normalized()
+			_quad([a + round_it[k], b + round_it[k], b + round_it[(k + 1) % 4], a + round_it[(k + 1) % 4]], out, part)
+
+
+## A flat pane inside a rim, to be seen from in front.
+func _pane(rim: PackedVector3Array, part: int) -> void:
+	for i in range(1, rim.size() - 1, 2):
+		_quad([rim[0], rim[i], rim[i + 1], rim[mini(i + 2, rim.size() - 1)]], Vector3.FORWARD, part)
+
+
+## Four corners that go with the head, facing `out` whichever way round they are given.
+func _quad(corners: Array[Vector3], out: Vector3, part: int) -> void:
+	var first := _points.size()
+	for p in corners:
+		_point(p, part, 1.0, TRUNK, 2.0, false)
+		_normals.append(out)
+	var right := (corners[2] - corners[0]).cross(corners[1] - corners[0]).dot(out) >= 0.0
+	for set_of in 2:
+		_faces[set_of].append_array([first, first + 1, first + 2, first, first + 2, first + 3] if right else [first, first + 2, first + 1, first, first + 3, first + 2])
 
 
 ## A skin over rows of `around` points, from the lowest up. `chain`: the bones the rows'

@@ -1,0 +1,9 @@
+{
+  "id": "base.bomber",
+  "name": {"en": "Bomber jacket", "id": "Jaket bomber"},
+  "license": "CC0-1.0",
+  "author": "Openville",
+  "part": "jacket",
+  "price": 68,
+  "colors": ["olive", "dark", "brick"]
+}

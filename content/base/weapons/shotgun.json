@@ -23,6 +23,7 @@
 	"sound": "sounds/shot_shell.wav",
 	"pitch": 1.0,
 	"muzzle": [0, 0.071, -0.63],
+	"mounts": {"sight": [0, 0.089, -0.03], "under": [0, 0.014, -0.46]},
 	"left_hand": [0, 0.03, -0.33],
 	"economy": {"price": 1100},
 	"license": "CC-BY-4.0",

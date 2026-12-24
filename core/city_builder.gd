@@ -246,6 +246,7 @@ static func _streamed(cfg: Dictionary, avoid: Array[Vector3]) -> Node3D:
 	root.set_meta("parks", lots.parks)
 	root.set_meta("landmarks", lots.landmarks)
 	root.set_meta("halls", lots.halls)
+	root.set_meta("rooms", lots.rooms)
 	root.set_meta("houses", lots.houses)
 	root.set_meta("home", lots.home)
 	return root

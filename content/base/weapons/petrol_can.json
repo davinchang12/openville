@@ -1,0 +1,28 @@
+{
+	"id": "base.petrol_can",
+	"name": {"en": "Petrol can", "id": "Jeriken bensin"},
+	"class": "thrown",
+	"carry": "thrown",
+	"hold": "throw",
+	"damage": 14,
+	"parts": {"head": 1, "torso": 1, "limb": 1},
+	"reach": 3,
+	"rate": 5,
+	"throw": 3,
+	"pours": true,
+	"blast": 2,
+	"most": 40,
+	"comes": 20,
+	"economy": {"price": 45},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors",
+	"model": {"parts": [
+		{"type": "rounded", "size": [0.13, 0.3, 0.24], "radius": 0.035, "offset": [0, -0.17, 0], "color": "red", "material": "carpaint"},
+		{"type": "rounded", "size": [0.136, 0.02, 0.18], "radius": 0.008, "offset": [0, -0.11, 0], "color": "red", "material": "plastic"},
+		{"type": "rounded", "size": [0.136, 0.02, 0.18], "radius": 0.008, "offset": [0, -0.22, 0], "color": "red", "material": "plastic"},
+		{"type": "rounded", "size": [0.022, 0.022, 0.13], "radius": 0.009, "offset": [0, 0, 0.01], "color": "dark", "material": "plastic"},
+		{"type": "rounded", "size": [0.02, 0.05, 0.02], "radius": 0.007, "offset": [0, -0.018, 0.066], "color": "dark", "material": "plastic"},
+		{"type": "rounded", "size": [0.02, 0.05, 0.02], "radius": 0.007, "offset": [0, -0.018, -0.046], "color": "dark", "material": "plastic"},
+		{"type": "cylinder", "size": [0.036, 0.09, 0.036], "offset": [0, 0.01, -0.115], "rot": [-38, 0, 0], "color": "dark", "material": "plastic"}
+	]}
+}

@@ -113,6 +113,7 @@ Each has `do`, and a `task`: the line that says what to do now.
 | `bring` | it is there | `to`, and `item`, `who` or `car` |
 | `follow` | they are where they were going | `who` or `car`, `to`, `near` (noticed), `far` (lost), `pace` |
 | `lose_police` | nobody is after you | `crime`: the alarm that starts it |
+| `shake_off` | whoever came after you by car has lost you, or drives no more | `cars` (how many), `vehicle`, `gang` (whose: a file of `gangs/`) |
 | `reach_before` | you are there in time | `to`, and `seconds`, `pace` (m/s you would have to average) or `rival` |
 | `protect` | the foes are beaten or the time is up | `who`, `foes`, `seconds` |
 | `knock_out` | they are down or have run | `who` (a list), `ready` (they come at you) |
@@ -166,7 +167,8 @@ All in `content/regions/<region>/`. Copy the nearest file.
 
 - **`people/`**: `name`, `look`, `about`; for whoever gives work, `letter` (their sign on
   the map), `at`, `hours` and `hello` (what they say when rung up); for a crew, `skills`
-  (`{"box": 4}`, 1 to 5) and `cut` (their share of the loot).
+  (`{"box": 4}`, 1 to 5) and `cut` (their share of the loot); for a friend who comes along
+  when asked on the phone, `along` (`{"weapon": "base.pistol"}`).
 - **`businesses/`**: `shop` (the name over its door), `price`, `weekly`, `about`. Buying
   one makes `own_<file name>` so: a mission with `"if": "own_arcade"` is work for its
   owner. Bayport's pay for themselves in about eight weeks; a week is not quite three

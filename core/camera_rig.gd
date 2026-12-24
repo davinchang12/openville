@@ -17,6 +17,8 @@ const STYLES := {
 	&"follow": {"back": 5.0, "up": 1.5, "right": 0.0, "fov": 70.0, "hold": 14.0, "driving": {"back": 7.5, "up": 1.8}},
 	&"aim": {"back": 1.6, "up": 1.55, "right": 0.5, "fov": 55.0, "hold": 30.0, "driving": {"back": 4.5, "up": 1.8}},
 	&"first": {"back": 0.0, "up": 1.64, "right": 0.0, "fov": 78.0, "hold": 60.0, "driving": {}},
+	&"mirror": {"back": 1.95, "up": 1.12, "right": 0.0, "fov": 58.0, "hold": 14.0, "driving": {}},
+	&"close": {"back": 1.05, "up": 1.56, "right": 0.0, "fov": 40.0, "hold": 14.0, "driving": {}},
 	&"cinematic": {"back": 6.0, "up": 1.2, "right": 0.0, "fov": 45.0, "hold": 14.0, "driving": {}},
 }
 ## What the `view` key goes through on foot and at the wheel: a style, and for "follow" how
@@ -57,6 +59,9 @@ var pitch := -0.35
 ## The camera stays above this height (the world sets it just over the sea's surface, so
 ## looking up at a swimmer doesn't put the camera under water).
 var min_height := -INF
+
+## A light head (core/indoors.gd): aside, up (m) and over (radians).
+var sway := Vector3.ZERO
 
 var _spring: SpringArm3D
 var _camera: Camera3D
@@ -124,7 +129,8 @@ func shows() -> StringName:
 
 ## Seen through their own eyes?
 func in_first() -> bool:
-	return shows() == &"first" or (style == &"aim" and VIEWS[_driving()][views[_driving()]][0] == &"first")
+	# (At the wheel whoever aims leans out: that is seen from outside.)
+	return shows() == &"first" or (style == &"aim" and not _driving() and VIEWS[_driving()][views[_driving()]][0] == &"first")
 
 
 func next_view() -> void:
@@ -149,8 +155,9 @@ func _process(delta: float) -> void:
 	if _camera:
 		_shake = maxf(0.0, _shake - delta * 2.0)
 		var shaken := _shake * (0.08 if in_first() else 0.25)  # (inside a head it is a nod)
-		_camera.h_offset = randf_range(-1.0, 1.0) * shaken
-		_camera.v_offset = randf_range(-1.0, 1.0) * shaken
+		_camera.h_offset = randf_range(-1.0, 1.0) * shaken + sway.x
+		_camera.v_offset = randf_range(-1.0, 1.0) * shaken + sway.y
+		_camera.rotation.z = sway.z
 	_mouse_idle += delta
 	var driving := _driving()
 	var shown := shows()
@@ -166,7 +173,7 @@ func _process(delta: float) -> void:
 		yaw += wrapf(target.global_rotation.y - _faced, -PI, PI)
 	_faced = target.global_rotation.y
 	# While driving, swing back behind the vehicle when the mouse is left alone.
-	if driving and _mouse_idle > 1.0:
+	if driving and _mouse_idle > 1.0 and style != &"aim":
 		yaw = lerp_angle(yaw, target.global_rotation.y, 3.0 * delta)
 	var turned := yaw
 	var tipped := pitch
@@ -174,7 +181,11 @@ func _process(delta: float) -> void:
 	if shown == &"follow":
 		if driving:
 			back = float(target.def.get("camera", back))  # (bigger than a car: further off)
+		elif target.get("seen_from"):
+			back = target.seen_from
 		back *= VIEWS[driving][views[driving]][1] if style == &"follow" else 1.0
+	elif shown == &"aim" and driving:
+		back = maxf(back, float(target.def.get("camera", back)) * 0.7)
 	var fov: float = aim_fov if shown == &"aim" else how["fov"]
 	var soon := minf(1.0, 10.0 * delta)
 	# Over the shoulder and back again: cuts, both of them.
@@ -199,7 +210,7 @@ func _process(delta: float) -> void:
 	_up = lerpf(_up, up, minf(1.0, 14.0 * delta)) if _up > 0.0 else up
 	var focus_point := target.global_position + Vector3.UP * _up
 	if first and driving:
-		focus_point = target.global_transform * Cockpit.eyes(target, get_parent()._driving_side())
+		focus_point = (target.deck() if target.has_method("deck") else target.global_transform) * Cockpit.eyes(target, get_parent()._driving_side())
 	elif first:
 		focus_point += Vector3.FORWARD.rotated(Vector3.UP, turned) * EYES
 	_right = lerpf(_right, how["right"], soon)
@@ -214,6 +225,10 @@ func _process(delta: float) -> void:
 	_spring.rotation.x = tipped if first else minf(tipped, lowest)
 	_spring.spring_length = lerpf(_spring.spring_length, back, 1.0 if first else soon if shown != &"follow" else minf(1.0, 4.0 * delta))
 	_camera.fov = lerpf(_camera.fov, fov, soon)
+	# High up nothing is close, and what lies flat on the ground far below (a runway on the
+	# grass) is told from it only by a depth that does not begin at the camera's nose.
+	var aloft: bool = target.high_up() if target.has_method("high_up") else true if target.get("seen_from") else false
+	_camera.near = 0.5 if aloft and not first else 0.05
 
 
 ## In someone's head: the head itself is in the way, and gone while the camera is there.

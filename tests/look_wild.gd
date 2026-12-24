@@ -1,5 +1,5 @@
 extends RefCounted
-## The pictures of animals (tests/look.gd, part 4): every kind close by in a studio, and some
+## The pictures of animals (tests/look.gd, part 7): every kind close by in a studio, and some
 ## of them where they live: a herd at sunset, gulls taking off, a dog on a lead, an
 ## alligator by the water, prints in the sand, the ranger's hut.
 

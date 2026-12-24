@@ -65,6 +65,10 @@ var _avoid: Array[Vector3] = []
 var _styles := {}
 var _names := {}  # what kind of name -> how many of them are taken
 var _walk_in := {}
+## Rooms one can walk into that a file furnishes (core/rooms.gd): {id, name, room, facade,
+## width, depth, block}.
+var rooms: Array[Dictionary] = []
+var _rooms := {}  # name over the door -> the room's file
 var _placed := {}
 var _dice := RandomNumberGenerator.new()
 var _district_middles := {}
@@ -77,6 +81,7 @@ func _init(p_cfg: Dictionary, avoid: Array[Vector3] = []) -> void:
 	for shop: String in cfg.get("shops", {}):
 		if cfg["shops"][shop].get("walk_in", false):
 			_walk_in[shop] = true
+	_rooms = cfg.get("rooms", {})
 	var places: Dictionary = cfg.get("places", {})
 	for key: String in places:
 		var at := key.split(",")
@@ -111,6 +116,9 @@ func _one_of_each() -> void:
 			if again > 0:
 				shop["name"] = String(others[name][again % others[name].size()])
 				lot["name"] = shop["name"]
+	for room in rooms:
+		room["name"] = room["lot"]["name"]
+		room.erase("lot")
 
 
 ## Is a place inside a building (or in the garden of a villa, among containers: anywhere that
@@ -120,7 +128,7 @@ func inside_building(at: Vector3) -> bool:
 	if not blocks.has(block):
 		return false
 	for lot: Dictionary in blocks[block]["lots"]:
-		if lot.get("walk_in", false):
+		if lot.get("walk_in", false) or lot.has("room"):
 			continue
 		var local: Vector3 = (lot["at"] as Transform3D).affine_inverse() * at
 		var front := -float(lot["d"]) * 0.5 if lot["kind"] in ["spire", "wheel"] else 0.0
@@ -381,6 +389,11 @@ func _stand(b: Dictionary, kind: String, name: String, at: Transform3D, w: float
 		elif kind == "bay":
 			b["doors"].append(at * Vector3(Buildings.bay_middle(lot).x, 0, 0))
 	shops.append({"name": name, "pos": _before(at, 1.6), "lot": lot})
+	if kind in ["shop", "club"] and _rooms.has(name) and not _walk_in.has(name):
+		lot["room"] = String(_rooms[name])
+		b["doors"].append(at.origin)
+		rooms.append({"id": "%s@%d,%d,%d" % [name, b["at"].x, b["at"].y, b["lots"].size()], "name": name, "room": lot["room"], "facade": at * Transform3D(Basis(), Vector3(0, 0, Buildings.CLUB_FRONT if kind == "club" else 0.0)),
+			"width": w, "depth": DEPTH - (Buildings.CLUB_FRONT if kind == "club" else 0.0), "block": b["at"], "lot": lot})
 	if kind == "shop" and _walk_in.has(name):
 		lot["walk_in"] = true
 		b["doors"].append(at.origin)

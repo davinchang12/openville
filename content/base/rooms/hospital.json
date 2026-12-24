@@ -1,0 +1,36 @@
+{
+  "id": "base.hospital",
+  "name": {"en": "Hospital reception", "id": "Resepsionis rumah sakit"},
+  "license": "CC0-1.0",
+  "author": "Openville",
+  "hours": [0, 24],
+  "aisle": -0.4,
+  "walls": {"color": "#eaf1ee", "dado": "#8fc0bd"},
+  "floor": {"color": "#d6dedb", "look": "tiles"},
+  "ambient": "#a0a49e",
+  "pieces": [
+    {"put": "panel", "at": [0, 2.4], "bright": 1.1, "light": "#f8faf5"},
+    {"put": "panel", "at": [0, 5.4], "bright": 1.1, "light": "#f8faf5"},
+    {"put": "panel", "at": [0, 8.8], "bright": 1.1, "light": "#f8faf5"},
+    {"put": "reception", "at": [0.8, 5.6], "wide": 2.8, "color": "#8fc0bd", "look": "plain", "top": "#f4f2ec", "name": "CARE", "name_color": "#ffffff", "till": 0.3},
+    {"put": "bench", "at": 2.9, "by": "left", "wide": 2.2, "color": "#6fa8a5"},
+    {"put": "bench", "at": 2.9, "by": "right", "wide": 2.0, "color": "#6fa8a5"},
+    {"put": "ward_bed", "at": -1.3, "by": "back"},
+    {"put": "ward_bed", "at": 1.5, "by": "back", "own": 1},
+    {"put": "curtain", "at": 9.6, "by": "left", "wide": 1.6, "color": "#a9d2cc"},
+    {"put": "shelf", "at": 7.4, "by": "right", "of": "boxes", "color": "#f1efe8", "wide": 1.4, "tall": 1.7},
+    {"put": "poster", "at": 5.0, "by": "left", "of": [0.45, 0.3, 0.35]},
+    {"put": "plant", "at": 2.0, "by": "front", "out": 0.3},
+    {"put": "plant", "at": -2.0, "by": "front", "out": 0.3}
+  ],
+  "staff": [
+    {"at": [0.8, 6.4], "turn": 0, "way": [[-0.9, 6.4], [-0.9, 4.8]], "look": {"shirt": "teal_dark", "pants": "teal_dark"}},
+    {"at": [0.2, 9.6], "turn": 60, "way": [[-0.2, 8.0], [-0.9, 6.4], [-0.9, 4.8]], "pose": "serve", "look": {"shirt": "wall_white", "pants": "navy"}}
+  ],
+  "guests": [
+    {"spot": "sit", "count": 3, "pose": ["sit", "sit", "sit"], "prop": ["", "book", ""]}
+  ],
+  "sells": [
+    {"name": {"en": "See a doctor", "id": "Periksa dokter"}, "price": 40, "health": 100}
+  ]
+}

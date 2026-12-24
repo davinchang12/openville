@@ -9,6 +9,7 @@ const Lanes := preload("res://core/lanes.gd")
 const Ways := preload("res://core/ways.gd")
 const WorldGen := preload("res://core/world_gen.gd")
 const Population := preload("res://core/population.gd")
+const ShaderWarmth := preload("res://core/shader_warmth.gd")
 
 ## How fast you cross it, driving (m/s).
 const FAST := 30.0
@@ -36,6 +37,7 @@ func run(t: Node) -> void:
 	_check_places(t)
 	_check_streets(t)
 	await _check_buildings(t)
+	_check_looks(t)
 	_check_layers(t)
 	await _check_people(t)
 	await _check_names(t)
@@ -235,6 +237,47 @@ func _check_buildings(t: Node) -> void:
 	t.check(_city.is_built(Vector2i(0, 0)) and _city.is_built(Vector2i(1, 1)) and not _city.is_built(Vector2i(-11, -10)), "the blocks round you stand there, the far ones do not")
 
 
+## Everything there is to see and to bump into around a place, as CityStream.settle() has it
+## made: how long each piece of the work took (us), by what it was.
+func _pieces(at: Vector3) -> Dictionary:
+	var out := {}
+	var met := {}
+	for time in 2:
+		_city._look(at, at)
+		while true:
+			var what := "a block begun or let go"
+			if _city._making_solid:
+				what = "what is solid on %s" % _city._making_solid.block["at"]
+			elif not _city._props.is_empty():
+				what = "a prop"
+			elif _city._solid_wanted.is_empty() and _city._going.is_empty() and _city._making:
+				what = "step %d of %s" % [_city._making._next, _city._making.block["at"]]
+			var from := Time.get_ticks_usec()
+			if not _city._work():
+				break
+			met[what] = int(met.get(what, 0)) + 1
+			out["%s, %d" % [what, met[what]]] = Time.get_ticks_usec() - from
+	return out
+
+
+## The graphics card is told of what blocks are drawn with before they stand.
+func _check_looks(t: Node) -> void:
+	var known := {}
+	for material: Material in ShaderWarmth._of_a_city():
+		known[ShaderWarmth._look(material)] = true
+	var unknown := {}
+	var surfaces := 0
+	for one: MeshInstance3D in _city.find_children("*", "MeshInstance3D", true, false):
+		if one.get_parent() is RigidBody3D or not one.mesh:
+			continue
+		for i in one.mesh.get_surface_count():
+			var material: Material = one.mesh.surface_get_material(i)
+			surfaces += 1
+			if material and not known.has(ShaderWarmth._look(material)):
+				unknown[str(ShaderWarmth._look(material))] = one.name
+	t.check(surfaces > 50 and unknown.is_empty(), "what a city's blocks are drawn with is known before they stand (%d surfaces; not: %s)" % [surfaces, unknown])
+
+
 ## What stands there bit by bit is what a block is all at once: no layer is made that is not
 ## asked for, and one that comes later goes with those that are there.
 func _check_layers(t: Node) -> void:
@@ -256,12 +299,20 @@ func _check_layers(t: Node) -> void:
 	# A phone: less of it, and never long at it.
 	_city.fit(75.0, 95.0, 0.6, false)
 	_city.settle(Vector3(middle.x + 900.0, 0.2, middle.y))
-	_city.longest_step = 0
-	var before: int = Time.get_ticks_usec()
-	_city.settle(Vector3(middle.x, 0.2, middle.y))
-	var took := Time.get_ticks_usec() - before
-	print("COST a street on a phone's step: %d blocks in %.0f ms, longest piece %.1f ms" % [_city.built_count(), took / 1000.0, _city.longest_step / 1000.0])
-	t.check(_city.longest_step < 8000, "on a phone's step no piece of building is a long one (%.1f ms)" % (_city.longest_step / 1000.0))
+	_city.unhurried = true  # (what is solid round you too is a piece at a time then)
+	var pieces := _pieces(Vector3(middle.x, 0.2, middle.y))
+	_city.settle(Vector3(middle.x + 900.0, 0.2, middle.y))
+	var again := _pieces(Vector3(middle.x, 0.2, middle.y))
+	# (Twice, and the shorter time of each: a machine that is held up is so at another one.)
+	var all := 0
+	var longest := ""
+	for piece: String in pieces:
+		pieces[piece] = mini(pieces[piece], again.get(piece, pieces[piece]))
+		all += pieces[piece]
+		if longest == "" or pieces[piece] > pieces[longest]:
+			longest = piece
+	print("COST a street on a phone's step: %d blocks in %.0f ms, %d pieces, longest %.1f ms: %s" % [_city.built_count(), all / 1000.0, pieces.size(), pieces[longest] / 1000.0, longest])
+	t.check(pieces.size() > 100 and pieces.keys() == again.keys() and pieces[longest] < 8000, "on a phone's step no piece of building is a long one (%.1f ms: %s)" % [pieces[longest] / 1000.0, longest])
 	_city.unhurried = false
 	for n in 40:
 		_city._allowance(1.0 / 60.0)

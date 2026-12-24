@@ -1,0 +1,10 @@
+{
+  "id": "base.beanie",
+  "name": {"en": "Beanie", "id": "Kupluk"},
+  "license": "CC0-1.0",
+  "author": "Openville",
+  "part": "hat",
+  "price": 12,
+  "colors": ["mustard", "dark", "teal_dark"],
+  "shape": "beanie"
+}

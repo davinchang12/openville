@@ -9,7 +9,7 @@ from pathlib import Path
 
 CORE = Path(__file__).resolve().parent.parent / "core"
 
-HAPPENINGS = {"down", "fire", "siren", "fight", "show", "crash", "beast"}
+HAPPENINGS = {"down", "fire", "siren", "fight", "show", "crash", "gun_out", "beast"}
 TEMPERS = {"bold", "timid", "nosy", "kind"}
 WEATHER_AND_HOURS = {"id", "hours", "weight", "dry", "districts"}
 
@@ -198,7 +198,7 @@ def check_event(path: Path, d: dict, known: dict, err) -> None:
 
 
 def check_gang(path: Path, d: dict, known: dict, err) -> None:
-    check_known(path, d, {"id", "name", "shirts", "pants", "districts", "blocks", "rivals", "armed"}, "", err)
+    check_known(path, d, {"id", "name", "shirts", "pants", "districts", "blocks", "rivals", "armed", "car"}, "", err)
     if not (isinstance(d.get("name"), dict) and d["name"].get("en")):
         err(path, "name must include at least an English ('en') entry")
     for color in d.get("shirts") or [None]:
@@ -206,6 +206,8 @@ def check_gang(path: Path, d: dict, known: dict, err) -> None:
             err(path, f"shirts: '{color}' is not in content/palette.json")
     if d.get("pants", "dark") not in known["palette"]:
         err(path, "pants is not in content/palette.json")
+    if d.get("car", "base.sedan") not in known["vehicles"]:
+        err(path, f"car: unknown vehicle '{d.get('car')}'")
     if not (d.get("districts") or d.get("blocks")):
         err(path, "a gang needs turf: districts or blocks")
     if not (is_number(d.get("armed", 0)) and 0 <= d.get("armed", 0) <= 1):

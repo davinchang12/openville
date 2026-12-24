@@ -41,6 +41,10 @@ var _plan: RefCounted
 const BEACH := 34.0
 const QUAY_DEPTH := 6.0
 const SHORE_ENDS := 150.0
+## Where the shelf ends the floor falls away: from this height, by this much, over this much more of the slope (m).
+const SHELF := -16.0
+const DROP := 22.0
+const DROP_OVER := 5.0
 ## A quay stands over the water: the ground is that deep this far in under it already.
 const UNDER_QUAY := 9.0
 
@@ -162,6 +166,8 @@ func height(x: float, z: float) -> float:
 		h = lerpf(0.0, h, smoothstep(0.0, city_blend, dc))
 	if shore != Vector2.ZERO:
 		h = _by_the_sea(shore, dc, h)
+	# Off the shelf: the sea floor breaks off, and goes on far below.
+	h -= DROP * smoothstep(SHELF, SHELF - DROP_OVER, h)
 	if roads:
 		h = roads.shape(x, z, h)
 	return h

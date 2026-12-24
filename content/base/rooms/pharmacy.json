@@ -1,0 +1,37 @@
+{
+  "id": "base.pharmacy",
+  "name": {"en": "Pharmacy", "id": "Apotek"},
+  "license": "CC0-1.0",
+  "author": "Openville",
+  "hours": [8, 22],
+  "deep": 9.4,
+  "aisle": 0.0,
+  "walls": {"color": "#eff3ee", "dado": "#7fb8a4"},
+  "floor": {"color": "#dfe5de", "look": "tiles"},
+  "ambient": "#a2a39a",
+  "pieces": [
+    {"put": "panel", "at": [0, 2.2], "bright": 1.1, "light": "#fbfaf2"},
+    {"put": "panel", "at": [0, 4.8], "bright": 1.1, "light": "#fbfaf2"},
+    {"put": "panel", "at": [0, 7.6], "bright": 1.1, "light": "#fbfaf2"},
+    {"put": "shelf", "at": 3.2, "by": "left", "of": "boxes", "wide": 2.6, "color": "#f1efe8"},
+    {"put": "shelf", "at": 3.2, "by": "right", "of": "jars", "wide": 2.6, "color": "#f1efe8"},
+    {"put": "gondola", "at": [0.35, 3.4], "long": 1.7, "of": "bottles", "tall": 1.35},
+    {"put": "counter", "at": [0, 6.9], "wide": 3.2, "color": "#7fb8a4", "top": "#f1efe8", "till": 0.5},
+    {"put": "shelf", "at": -0.9, "by": "back", "of": "boxes", "wide": 1.8, "color": "#f1efe8", "tall": 2.3},
+    {"put": "shelf", "at": 1.1, "by": "back", "of": "jars", "wide": 1.8, "color": "#f1efe8", "tall": 2.3},
+    {"put": "bench", "at": 5.6, "by": "left", "wide": 1.4, "color": "#7fb8a4"},
+    {"put": "plant", "at": -2.0, "by": "front", "out": 0.3}
+  ],
+  "staff": [
+    {"at": [0.2, 7.7], "turn": 0, "way": [[-2.05, 7.7], [-2.05, 6.1]], "look": {"shirt": "wall_white", "pants": "navy"}}
+  ],
+  "guests": [
+    {"spot": "look", "count": 2}
+  ],
+  "sells": [
+    {"name": {"en": "Plasters and gauze", "id": "Plester dan kasa"}, "price": 12, "health": 35},
+    {"name": {"en": "A first-aid box", "id": "Kotak P3K"}, "price": 30, "health": 100},
+    {"name": {"en": "Vitamin drink", "id": "Minuman vitamin"}, "price": 5, "energy": 26, "prop": "glass"},
+    {"name": {"en": "Hangover salts", "id": "Garam pengar"}, "price": 6, "energy": 4, "prop": "glass", "sobers": 0.8}
+  ]
+}

@@ -1,0 +1,18 @@
+{
+	"id": "base.dot_sight",
+	"name": {"en": "dot sight", "id": "bidikan titik"},
+	"slot": "sight",
+	"classes": ["pistol", "smg", "shotgun", "rifle", "launcher"],
+	"price": 160,
+	"sets": {"zoom": 44},
+	"times": {"spread": [0.65, 0.92]},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors",
+	"model": {"parts": [
+		{"type": "rounded", "size": [0.03, 0.008, 0.046], "radius": 0.003, "offset": [0, 0.004, 0], "color": "dark", "material": "metal"},
+		{"type": "rounded", "size": [0.004, 0.03, 0.022], "radius": 0.0018, "offset": [0.0145, 0.021, -0.008], "color": "dark", "material": "metal", "mirror": true},
+		{"type": "rounded", "size": [0.033, 0.004, 0.022], "radius": 0.0018, "offset": [0, 0.037, -0.008], "color": "dark", "material": "metal"},
+		{"type": "rounded", "size": [0.026, 0.026, 0.003], "radius": 0.0012, "offset": [0, 0.022, -0.008], "color": "glass", "material": "glass"},
+		{"type": "sphere", "size": [0.0035, 0.0035, 0.0035], "offset": [0, 0.022, -0.006], "color": "red", "material": "plastic"}
+	]}
+}

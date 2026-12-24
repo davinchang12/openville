@@ -123,7 +123,7 @@ func _process(delta: float) -> void:
 		_result_left -= delta
 		if _result_left <= 0.0:
 			_close()
-	var run: Node = missions.run
+	var run: Node = missions.run if missions.run else missions.guest
 	var task: String = run.task if run else ""
 	if task != _task_was:
 		_task_was = task

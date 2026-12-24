@@ -1,0 +1,14 @@
+{
+	"id": "base.long_magazine",
+	"name": {"en": "longer magazine", "id": "magasin panjang"},
+	"slot": "magazine",
+	"classes": ["pistol", "smg", "rifle"],
+	"price": 240,
+	"times": {"magazine": 1.5, "reload": 1.12},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors",
+	"model": {"parts": [
+		{"type": "rounded", "size": [0.021, 0.07, 0.04], "radius": 0.006, "offset": [0, -0.028, 0.004], "color": "dark", "material": "metal", "rot": [14, 0, 0]},
+		{"type": "rounded", "size": [0.026, 0.01, 0.046], "radius": 0.004, "offset": [0, -0.062, 0.013], "color": "gunmetal", "material": "plastic", "rot": [14, 0, 0]}
+	]}
+}

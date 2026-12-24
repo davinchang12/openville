@@ -1,0 +1,49 @@
+{
+  "id": "base.coffee",
+  "name": {"en": "Coffee house", "id": "Kedai kopi"},
+  "license": "CC0-1.0",
+  "author": "Openville",
+  "hours": [6, 21],
+  "deep": 10.8,
+  "aisle": -0.3,
+  "walls": {"color": "#e9dcc6", "dado": "#7a5a40", "dado_look": "wood"},
+  "floor": {"color": "#a8794f", "look": "planks"},
+  "ambient": "#948570",
+  "pieces": [
+    {"put": "pendant", "at": [1.3, 3.2], "bright": 1.1},
+    {"put": "pendant", "at": [1.3, 5.2], "bright": 1.1},
+    {"put": "pendant", "at": [-1.7, 2.6], "bright": 1.0, "color": "#c9a24a"},
+    {"put": "pendant", "at": [-1.7, 5.4], "bright": 1.0, "color": "#c9a24a"},
+    {"put": "floor_lamp", "at": [-2.2, 9.9], "bright": 1.1},
+    {"put": "counter", "at": [1.15, 4.2], "turn": 90, "wide": 3.6, "glass": true, "color": "#7a5a40", "top": "#efe6d4", "till": 1.3},
+    {"put": "espresso", "at": [1.15, 3.4], "turn": -90},
+    {"put": "shelf", "at": 3.4, "by": "right", "of": "jars", "wide": 1.6, "color": "#7a5a40", "tall": 2.1},
+    {"put": "menu_board", "at": 5.4, "by": "right", "wide": 1.8},
+    {"put": "shelf", "at": 5.3, "by": "right", "of": "mixed", "tall": 0.95, "wide": 1.7},
+    {"put": "table", "at": [-1.75, 2.7], "chairs": 2, "chairs_from": 0, "seats": "#6c9a4e"},
+    {"put": "table", "at": [-1.75, 5.2], "chairs": 2, "chairs_from": 0, "own": 1, "seats": "#6c9a4e"},
+    {"put": "sofa", "at": -0.9, "by": "back", "seats": 3, "color": "#6f7f68", "pillow": "#d6a24a"},
+    {"put": "low_table", "at": [-0.9, 8.9], "wide": 1.1},
+    {"put": "armchair", "at": 8.6, "by": "right", "color": "#b0785a"},
+    {"put": "rug", "at": [-0.6, 8.9], "wide": 2.6, "long": 1.8, "color": "#8c5a3a"},
+    {"put": "shelf", "at": 7.6, "by": "left", "of": "books", "wide": 1.6},
+    {"put": "plant", "at": 1.9, "by": "back", "out": 0.4, "tall": 1.8},
+    {"put": "plant", "at": -2.1, "by": "front", "out": 0.3, "tall": 1.2},
+    {"put": "poster", "at": 4.0, "by": "left", "of": [0.1, 0.7, 0.6]}
+  ],
+  "staff": [
+    {"at": [1.75, 4.6], "turn": 90, "way": [[1.75, 6.9], [-0.2, 6.9]], "pose": "serve", "look": {"shirt": "olive", "pants": "denim"}}
+  ],
+  "guests": [
+    {"spot": "sit", "count": 5, "pose": ["sit", "sip", "sit"], "prop": ["book", "cup", "cup"]}
+  ],
+  "sells": [
+    {"name": {"en": "Flat white", "id": "Kopi susu"}, "price": 4, "energy": 16, "prop": "cup"},
+    {"name": {"en": "Iced coffee", "id": "Es kopi"}, "price": 4, "energy": 18, "prop": "glass"},
+    {"name": {"en": "Leaf tea", "id": "Teh daun"}, "price": 3, "energy": 10, "prop": "cup"},
+    {"name": {"en": "Almond croissant", "id": "Kroisan almon"}, "price": 4, "energy": 18, "prop": "plate"},
+    {"name": {"en": "Lemon cake", "id": "Kue lemon"}, "price": 5, "energy": 20, "prop": "plate"}
+  ],
+  "music": "gold_1",
+  "loud": -26
+}

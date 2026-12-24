@@ -1,0 +1,108 @@
+{
+ "id": "base.amphora",
+ "name": {
+  "en": "Amphora",
+  "id": "Amfora"
+ },
+ "tags": [
+  "relic"
+ ],
+ "economy": {
+  "price": 760
+ },
+ "model": {
+  "parts": [
+   {
+    "type": "loft",
+    "color": "wall_terracotta",
+    "material": "concrete",
+    "corner": 1.0,
+    "points": 16,
+    "offset": [
+     0,
+     0.14,
+     -0.3
+    ],
+    "rot": [
+     -8,
+     0,
+     0
+    ],
+    "sections": [
+     [
+      0,
+      0.03,
+      0.03,
+      -0.03,
+      0.03
+     ],
+     [
+      0.1,
+      0.1,
+      0.1,
+      -0.1,
+      0.1
+     ],
+     [
+      0.3,
+      0.17,
+      0.17,
+      -0.17,
+      0.17
+     ],
+     [
+      0.42,
+      0.15,
+      0.15,
+      -0.15,
+      0.15
+     ],
+     [
+      0.52,
+      0.06,
+      0.06,
+      -0.06,
+      0.06
+     ],
+     [
+      0.62,
+      0.055,
+      0.055,
+      -0.055,
+      0.055
+     ],
+     [
+      0.65,
+      0.08,
+      0.08,
+      -0.08,
+      0.08
+     ]
+    ]
+   },
+   {
+    "type": "cylinder",
+    "size": [
+     0.025,
+     0.166,
+     0.025
+    ],
+    "color": "wall_terracotta",
+    "material": "concrete",
+    "offset": [
+     0.105,
+     0.2,
+     0.19
+    ],
+    "rot": [
+     90.0,
+     147.3,
+     0
+    ],
+    "mirror": true
+   }
+  ]
+ },
+ "license": "CC-BY-4.0",
+ "author": "openville-contributors"
+}
