@@ -67,6 +67,8 @@ def measure(build: str, out: pathlib.Path, name: str, slow: float, quality: str,
 
     def heard(message) -> None:
         text = message.text
+        if done.is_set():
+            return  # (it takes itself apart, not without complaints)
         if text.startswith("PACE {"):
             stretches.append(json.loads(text[5:]))
         else:
@@ -75,31 +77,35 @@ def measure(build: str, out: pathlib.Path, name: str, slow: float, quality: str,
                 done.set()
 
     with sync_playwright() as play:
-        browser = play.chromium.launch(args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
+        browser = play.chromium.launch(args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--autoplay-policy=no-user-gesture-required"])
         page = browser.new_page(viewport={"width": size[0], "height": size[1]}, has_touch=quality == "phone", is_mobile=quality == "phone")
         page.set_default_timeout(300_000)
         page.on("console", heard)
-        page.on("pageerror", lambda error: said.append(f"PAGE ERROR {error}"))
+        page.on("pageerror", lambda error: done.is_set() or said.append(f"PAGE ERROR {error}"))
         page.add_init_script(WATCH + (HOLLOW if hollow else ""))
+        tools = page.context.new_cdp_session(page)
+        tools.send("Performance.enable")
         if slow > 1:
-            page.context.new_cdp_session(page).send("Emulation.setCPUThrottlingRate", {"rate": slow})
+            tools.send("Emulation.setCPUThrottlingRate", {"rate": slow})
         page.goto(f"http://127.0.0.1:{server.server_port}/?quality={quality}", wait_until="commit")
-        waited = 0
+        waited, busy = 0, []  # (how long the page's thread has worked so far, sound and all)
         while not done.is_set() and waited < 600:
             page.wait_for_timeout(1000)
             waited += 1
+            spent = {one["name"]: one["value"] for one in tools.send("Performance.getMetrics")["metrics"]}
+            busy.append([page.evaluate("performance.now()"), spent["TaskDuration"] * 1000])
             if waited % 60 == 0 and not hollow:
                 page.screenshot(path=str(out / f"{name}_{waited}s.png"), timeout=60_000)
         turns, marks = page.evaluate("[turns, marks]")
         browser.close()
     server.shutdown()
     errors = [line for line in said if "SCRIPT ERROR" in line or "PAGE ERROR" in line or "Parse Error" in line]
-    return {"stretches": stretches, "turns": turns, "marks": marks, "errors": errors, "said": said, "done": done.is_set()}
+    return {"stretches": stretches, "turns": turns, "marks": marks, "busy": busy, "errors": errors, "said": said, "done": done.is_set()}
 
 
 def report(got: dict) -> list:
-    lines = ["| stretch | frames | steps a frame | work: median | 95 % | worst | " + " | ".join(PARTS) + " | between frames: median | 95 % | over 50 ms | yardstick |",
-             "|---|" + "---|" * (12 + len(PARTS) - 2)]
+    lines = ["| stretch | frames | steps a frame | work: median | 95 % | worst | " + " | ".join(PARTS) + " | between frames: median | 95 % | over 50 ms | thread busy | yardstick |",
+             "|---|" + "---|" * (13 + len(PARTS) - 2)]
     for one in got["stretches"]:
         frames = one["frames"]
         if not frames:
@@ -107,10 +113,12 @@ def report(got: dict) -> list:
         begin, end = one["page"]
         turns = [took for at, took in got["turns"] if begin <= at <= end and took > 0.5]
         parts = [statistics.median(frame[2 + k] for frame in frames) / 1000 for k in range(len(PARTS))]
+        within = [one for one in got["busy"] if begin <= one[0] <= end]
+        busy = 100 * (within[-1][1] - within[0][1]) / (within[-1][0] - within[0][0]) if len(within) > 1 else 0
         between = [frame[0] / 1000 for frame in frames]
         lines.append(f"| {one['stretch']} | {len(frames)} | {statistics.mean(f[1] for f in frames):.1f} | {share(turns, 0.5):.1f} | {share(turns, 0.95):.1f} | {max(turns, default=0):.0f} | "
                      + " | ".join(f"{part:.1f}" for part in parts)
-                     + f" | {share(between, 0.5):.0f} | {share(between, 0.95):.0f} | {sum(t > 50 for t in turns)} | {one['yardstick']:.1f} |")
+                     + f" | {share(between, 0.5):.0f} | {share(between, 0.95):.0f} | {sum(t > 50 for t in turns)} | {busy:.0f} % | {one['yardstick']:.1f} |")
     lines.append("")
     for index, one in enumerate(got["stretches"]):
         lines.append(f"- {one['stretch']}: " + ", ".join(f"{key} {one[key]}" for key in ["metres", "rescues", "stars", "people", "cars", "nodes", "draw_calls"]))
