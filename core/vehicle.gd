@@ -652,6 +652,11 @@ func _controls() -> Vector3:
 
 
 func _step(delta: float) -> void:
+	if _at_rest() and not (crewed or wear.leaking or wrecked or sunk or left_behind):
+		# (Parked, which most are: nothing below would change.)
+		_crash_cool -= delta
+		last_impact = 0.0
+		return
 	if _rescue_if_fallen():
 		return
 	var max_speed: float = fittings.top_speed

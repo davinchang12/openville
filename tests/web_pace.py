@@ -2,7 +2,7 @@
 """How smoothly the browser build runs: plays the route of tests/pace.gd in Chromium and
 says, for each stretch, how long the frames took and what in them took it.
 
-    python tests/web_pace.py build/pace out [--hollow] [--slow=4] [--quality=browser] [--size=480x270] [--screen=90] [--profile] [--share=0.5] [--check [--than=build/main]]
+    python tests/web_pace.py build/pace out [--hollow] [--slow=4] [--quality=browser] [--size=480x270] [--screen=90] [--profile] [--each] [--share=0.5] [--check [--than=build/main]]
 
 The build is one with tests/pace.tscn as its main scene (.github/workflows/perf.yml).
 
@@ -14,7 +14,7 @@ player's device, faster or slower; how long its graphics card takes nobody can t
 Without it the pictures are real and the times are not. --slow slows the page's thread down,
 as Chrome's own tools do for a phone. --screen has it think the screen shows that many
 pictures a second (Chrome's own here shows 60). --profile has Chrome say which functions the time
-goes to, which itself takes time. --share plays only that much of each stretch. --check fails
+goes to, which itself takes time. --each times every script of the game. --share plays only that much of each stretch. --check fails
 when the game takes more than LIMITS; with --than, only if it is also clearly slower than that
 other build, played after it. Every time is in milliseconds.
 """
@@ -178,7 +178,7 @@ def share(values: list, part: float) -> float:
     return sorted(values)[min(int(len(values) * part), len(values) - 1)] if values else 0.0
 
 
-def measure(build: str, out: pathlib.Path, name: str, slow: float, quality: str, size: tuple, hollow: bool, profiled: bool, screen: float, part: float) -> dict:
+def measure(build: str, out: pathlib.Path, name: str, slow: float, quality: str, size: tuple, hollow: bool, profiled: bool, screen: float, part: float, each: bool) -> dict:
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Isolated, directory=build))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     said, stretches = [], []
@@ -201,7 +201,7 @@ def measure(build: str, out: pathlib.Path, name: str, slow: float, quality: str,
         page.set_default_timeout(300_000)
         page.on("console", heard)
         page.on("pageerror", lambda error: done.is_set() or said.append(f"PAGE ERROR {error}"))
-        page.add_init_script(f"window.share = {part:g};" + (SCREEN if screen else "") + WATCH.replace("SCREEN", f"{screen:g}") + (HOLLOW if hollow else ""))
+        page.add_init_script(f"window.share = {part:g}; window.each = {int(each)};" + (SCREEN if screen else "") + WATCH.replace("SCREEN", f"{screen:g}") + (HOLLOW if hollow else ""))
         tools = page.context.new_cdp_session(page)
         tools.send("Performance.enable")
         if slow > 1:
@@ -235,8 +235,8 @@ def turns_of(got: dict, stretch: dict) -> list:
 
 
 def report(got: dict) -> list:
-    lines = ["| stretch | frames | steps a frame | work: median | 95 % | worst | " + " | ".join(PARTS) + " | between frames: median | 95 % | over 50 ms | thread busy | yardstick |",
-             "|---|" + "---|" * (13 + len(PARTS) - 2)]
+    lines = ["| stretch | frames | steps a frame | work: median | 95 % | worst | " + " | ".join(PARTS) + " | between frames: median | 95 % | over 50 ms | thread busy | yardstick | metres | s still | cars taken |",
+             "|---|" + "---|" * (16 + len(PARTS) - 2)]
     for one in got["stretches"]:
         frames = one["frames"]
         if not frames:
@@ -249,14 +249,14 @@ def report(got: dict) -> list:
         between = [frame[0] / 1000 for frame in frames]
         lines.append(f"| {one['stretch']} | {len(frames)} | {statistics.mean(f[1] for f in frames):.1f} | {share(turns, 0.5):.1f} | {share(turns, 0.95):.1f} | {max(turns, default=0):.0f} | "
                      + " | ".join(f"{part:.1f}" for part in parts)
-                     + f" | {share(between, 0.5):.0f} | {share(between, 0.95):.0f} | {sum(t > 50 for t in turns)} | {busy:.0f} % | {one['yardstick']:.1f} |")
+                     + f" | {share(between, 0.5):.0f} | {share(between, 0.95):.0f} | {sum(t > 50 for t in turns)} | {busy:.0f} % | {one['yardstick']:.1f} | {one['metres']} | {one['still']} | {one['taken']} |")
     lines.append("")
     lines.append(f"- sounds begun, or come round again: {got['sounds']['begun']}, {got['sounds']['silent']} of them with nothing in them")
     if got["programs"] and got["marks"]:
         early = [program["took"] for program in got["programs"] if program["at"] < got["marks"][0]["at"]]
         lines.append(f"- before the first stretch (loading, the title): {len(early)} shaders made, {sum(early):.0f} ms")
     for index, one in enumerate(got["stretches"]):
-        lines.append(f"- {one['stretch']}: " + ", ".join(f"{key} {one[key]}" for key in ["metres", "rescues", "stars", "people", "cars", "nodes", "draw_calls"]))
+        lines.append(f"- {one['stretch']}: " + ", ".join(f"{key} {one[key]}" for key in ["rescues", "stars", "people", "cars", "nodes", "draw_calls"]))
         frames = max(len(one["frames"]), 1)
         first, then = got["marks"][index * 2:index * 2 + 2]
         was, now = first["calls"], then["calls"]
@@ -313,12 +313,12 @@ def main() -> int:
     out.mkdir(parents=True, exist_ok=True)
     slow, quality, hollow = float(options.get("slow", 1)), options.get("quality", "browser"), "hollow" in options
     screen = float(options.get("screen", 0))
-    name = f"{quality}_{slow:g}" + ("_hollow" if hollow else "") + ("_profiled" if "profile" in options else "") + (f"_on_{screen:g}" if screen else "")
-    play = functools.partial(measure, out=out, name=name, slow=slow, quality=quality, size=tuple(int(n) for n in options.get("size", "480x270").split("x")), hollow=hollow, profiled="profile" in options, screen=screen, part=float(options.get("share", 1)))
+    name = f"{quality}_{slow:g}" + ("_hollow" if hollow else "") + ("_profiled" if "profile" in options else "") + ("_each" if "each" in options else "") + (f"_on_{screen:g}" if screen else "")
+    play = functools.partial(measure, out=out, name=name, slow=slow, quality=quality, size=tuple(int(n) for n in options.get("size", "480x270").split("x")), hollow=hollow, profiled="profile" in options, screen=screen, part=float(options.get("share", 1)), each="each" in options)
     got = play(sys.argv[1])
     (out / f"{name}.json").write_text(json.dumps(got))
     table = [f"### {quality}" + (f", {slow:g} times slowed down" if slow > 1 else "") + (", hollow" if hollow else "") + (f", on a screen of {screen:g} a second" if screen else ""), ""] + report(got)
-    table += got["functions"]
+    table += got["functions"] + [line for line in got["said"] if line.startswith("EACH ")]
     (out / f"{name}.md").write_text("\n".join(table) + "\n")
     print("\n".join(table))
     if got["errors"] or not got["done"]:

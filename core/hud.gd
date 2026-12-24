@@ -43,6 +43,7 @@ var _speed: Label
 ## Wanted stars, top-right under the money; they blink while no officer can see you.
 var _stars: Control
 var _blink := 0.0
+var _stars_now := Vector2.ZERO  # how many, and how bright
 var _health_time := 0.0
 var _fuel_time := 0.0
 var _subtitle: RichTextLabel
@@ -264,7 +265,11 @@ func _process(delta: float) -> void:
 		_fuel.modulate.a = 0.0
 
 	_blink += delta
-	_stars.queue_redraw()
+	var wanted := _wanted()
+	var stars := Vector2(wanted.stars, _star_light(wanted)) if wanted else Vector2.ZERO
+	if stars != _stars_now:
+		_stars_now = stars
+		_stars.queue_redraw()
 
 	_health_time -= delta
 	_health.value = GameState.health
@@ -371,11 +376,16 @@ func _wanted() -> Node:
 	return get_tree().get_first_node_in_group("wanted")
 
 
+## How bright the stars are: they pulse while nobody sees you, in steps nobody can tell.
+func _star_light(wanted: Node) -> float:
+	return 1.0 if wanted.seen else 0.35 + 0.65 * snappedf(absf(sin(_blink * 4.0)), 0.1)
+
+
 func _draw_stars() -> void:
 	var wanted := _wanted()
 	if wanted == null or wanted.stars == 0:
 		return
-	var lit_alpha := 1.0 if wanted.seen else 0.35 + 0.65 * absf(sin(_blink * 4.0))
+	var lit_alpha := _star_light(wanted)
 	for i in 5:
 		var center := Vector2(STAR_STEP * (i + 0.5), STAR_STEP * 0.5)
 		var points := PackedVector2Array()

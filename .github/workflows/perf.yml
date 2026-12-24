@@ -21,7 +21,7 @@ concurrency:
 env:
   GODOT_VERSION: 4.7.2-stable
   TEMPLATES_DIR: 4.7.2.stable
-  BASE: ${{ github.base_ref || 'main' }}
+  BASE: perf/city
 
 jobs:
   browser:
@@ -83,25 +83,16 @@ jobs:
           ~/godot-cache/godot --headless --path ../main --export-release "Web" "$PWD/build/main/index.html" > /dev/null
           test -f build/main/index.pck
           EOF
-      - name: As a laptop
-        run: |
-          set -o pipefail
-          play() { python tests/web_pace.py build/pace "$1" --hollow --check "${@:2}" | tee -a "$GITHUB_STEP_SUMMARY"; }
-          play pace || { bash main.sh || true; play pace/again --than=build/main; }
+      # (While this branch is being worked on: as a phone, and the city without it on the same machine.)
       - name: As a phone
-        if: always()
-        env:
-          SHARE: ${{ github.event_name == 'push' && '1' || '0.5' }}
         run: |
-          set -o pipefail
-          play() { python tests/web_pace.py build/pace "$1" --hollow --slow=4 --quality=phone --size=422x195 --share=$SHARE --check "${@:2}" | tee -a "$GITHUB_STEP_SUMMARY"; }
-          play pace || { bash main.sh || true; play pace/again --than=build/main; }
-      - name: As a laptop, and which functions take the time
-        if: always() && github.event_name == 'push'
-        run: python tests/web_pace.py build/pace pace --hollow --profile | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: As a laptop, on a faster screen
-        if: always() && github.event_name == 'push'
-        run: python tests/web_pace.py build/pace pace --hollow --screen=90 | tee -a "$GITHUB_STEP_SUMMARY"
+          python tests/web_pace.py build/pace pace --hollow --slow=4 --quality=phone --size=422x195 | tee -a "$GITHUB_STEP_SUMMARY"
+          bash main.sh
+          python tests/web_pace.py build/main pace/main --hollow --slow=4 --quality=phone --size=422x195 | tee -a "$GITHUB_STEP_SUMMARY"
+          python tests/web_pace.py build/pace pace/again --hollow --slow=4 --quality=phone --size=422x195 | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Which scripts take the time
+        run: |
+          python tests/web_pace.py build/pace pace --hollow --slow=4 --quality=phone --size=422x195 --each | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -128,7 +119,7 @@ jobs:
             res://tests/pace.tscn -- --quality=browser 2>&1 | python3 tests/pace_profile.py | tee pace/functions.txt
       - name: Its own checks
         if: always()
-        run: ./godot --headless --path . res://tests/parts.tscn -- --part=ready,quality,vehicles,cars,front,ground,shade
+        run: ./godot --headless --path . res://tests/parts.tscn -- --part=ready,quality,vehicles,cars,front,ground,shade,route
       - uses: actions/upload-artifact@v4
         if: always()
         with:
