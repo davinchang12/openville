@@ -1,0 +1,10 @@
+{
+  "id": "base.shorts",
+  "name": {"en": "Shorts", "id": "Celana pendek"},
+  "license": "CC0-1.0",
+  "author": "Openville",
+  "part": "bottom",
+  "price": 18,
+  "colors": ["denim", "wall_sand", "red"],
+  "legs": "shorts"
+}

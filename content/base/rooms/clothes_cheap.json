@@ -1,0 +1,38 @@
+{
+  "id": "base.clothes_cheap",
+  "name": {"en": "Clothes, cheap", "id": "Toko baju murah"},
+  "license": "CC0-1.0",
+  "author": "Openville",
+  "hours": [9, 20],
+  "deep": 10.4,
+  "aisle": -0.2,
+  "walls": {"color": "#efe6d4", "look": "plain"},
+  "floor": {"color": "#c79a68", "look": "planks"},
+  "ambient": "#988c7a",
+  "pieces": [
+    {"put": "panel", "at": [0, 2.2], "bright": 1.1, "reach": 4.6},
+    {"put": "panel", "at": [0, 5.2], "bright": 1.1, "reach": 4.6},
+    {"put": "panel", "at": [0, 8.2], "bright": 1.1, "reach": 4.6},
+    {"put": "rack", "at": 3.0, "by": "left", "out": 0.36, "long": 1.7},
+    {"put": "rack", "at": 5.1, "by": "left", "out": 0.36, "long": 1.7},
+    {"put": "rack", "at": 3.0, "by": "right", "out": 0.36, "long": 1.7},
+    {"put": "shelf", "at": 5.4, "by": "right", "of": "folded", "wide": 2.0},
+    {"put": "shelf", "at": 7.4, "by": "left", "of": "shoes", "wide": 1.8, "tall": 1.7},
+    {"put": "display", "at": [0.55, 4.0], "turn": 90, "wide": 1.4, "of": "folded"},
+    {"put": "mannequin", "at": [-1.75, 1.15], "turn": 180, "top": "#d6a24a", "bottom": "#35506e"},
+    {"put": "mannequin", "at": [1.75, 1.15], "turn": 180, "top": "#b0503c", "bottom": "#2c2f36", "own": 2},
+    {"put": "counter", "at": [1.35, 8.4], "wide": 1.9, "color": "#7a9a8c", "top": "#efe6d4", "till": 0.3},
+    {"put": "mirror", "at": -1.5, "by": "back", "of": "clothes", "wide": 1.0, "tall": 1.9, "up": 1.1, "before": 1.9},
+    {"put": "poster", "at": 9.0, "by": "left", "up": 1.7},
+    {"put": "words", "at": 1.3, "by": "back", "say": "NEW IN", "color": "#c8503c", "tall": 0.3, "wide": 1.6},
+    {"put": "rug", "at": [-1.5, 8.6], "wide": 1.4, "long": 1.6, "color": "#7d8f6a"}
+  ],
+  "staff": [
+    {"at": [1.35, 9.2], "turn": 0, "way": [[-0.1, 9.2]], "pose": "serve", "look": {"shirt": "mustard", "pants": "denim"}}
+  ],
+  "guests": [
+    {"spot": "look", "count": 3}
+  ],
+  "clothes": ["base.tee", "base.striped_tee", "base.dotted_tee", "base.jeans", "base.shorts", "base.trainers", "base.beanie", "base.ball_cap"],
+  "prices": 0.8
+}

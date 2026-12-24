@@ -33,6 +33,8 @@ const PUSH_IN_WATER := 12.0
 const JUMP_GRACE := 0.1
 const GRAVITY := 20.0
 const INTERACT_RANGE := 2.6
+## The middle of the longest boat is no further than this from whoever stands beside it (m).
+const ALONGSIDE := 9.0
 const RUN_ENERGY_PER_SECOND := 4.0
 ## Water over the feet at which you stop walking and float (chest height).
 const SWIM_DEPTH := 1.25
@@ -51,6 +53,7 @@ const DROWN_PER_SECOND := 8.0
 const WADE_SLOWEST := 0.45
 const Humanoid := preload("res://core/humanoid.gd")
 const Injury := preload("res://core/injury.gd")
+const Boat := preload("res://core/boat.gd")
 const HEIGHT := 1.8
 const LOW_HEIGHT := 1.2
 ## Crouching at this speed or more (m/s) is a slide: off at SLIDE_SPEED or as fast as you were
@@ -68,6 +71,8 @@ const ROLL_TAKES := 30.0
 signal did(skill: StringName, amount: float)
 ## Something done well: how much of the slow seconds it earns (1: all of them).
 signal done_well(amount: float)
+## Someone hurt you, from there.
+signal hurt_by(from: Vector3)
 
 ## Systems that may move the player in a step of their own (climbing, diving, cover): each is
 ## asked in turn, `move_player(player, delta) -> bool`, and one that says true has done it.
@@ -78,6 +83,10 @@ var camera_rig: Node3D
 var gunplay: Node
 var aiming := false
 var vehicle: Node3D = null
+## Fists against more than one (core/brawl.gd), and whom of them you are squared up to: you
+## face them however you step.
+var brawl: Node
+var rival: Node3D
 var focus: Node3D = null
 ## At a car's door, getting in: {"car", "left"} (the car, and the seconds still to go),
 ## or empty. See `get_in`.
@@ -110,6 +119,9 @@ var diving := false:
 ## Seconds of a slide or of a roll still to come.
 var sliding := 0.0
 var rolling := 0.0
+## How far a light head carries you to a side just now (-1 to 1, core/indoors.gd): your step,
+## and your hands on a wheel.
+var sway := 0.0
 ## What practice makes of you (core/skills.gd): what running takes, beside what it takes a
 ## beginner, and the same for what a blow of yours does and how wide your shots go.
 var run_cost := 1.0
@@ -119,6 +131,8 @@ var spread := 1.0
 var _descent := 0.0
 ## How fast the last landing was (m/s), whether it hurt or not.
 var last_landing := 0.0
+## From how far (m) the camera follows, where it is not as on foot (0: as on foot).
+var seen_from := 0.0
 
 var _model: Node3D
 var _collider: CollisionShape3D
@@ -211,7 +225,7 @@ func _physics_process(delta: float) -> void:
 	if rolling > 0.0 or sliding > 0.0:
 		_tuck(direction, delta)
 		return
-	var facing_view: bool = aiming or (camera_rig != null and camera_rig.in_first())
+	var facing_view: bool = aiming or is_instance_valid(rival) or (camera_rig != null and camera_rig.in_first())
 	var running := moving and Input.is_action_pressed("run") and GameState.energy > 0.0 and GameState.carrying == "" and not aiming
 	if crouching and running and not swimming:
 		stand_up()
@@ -254,7 +268,11 @@ func _physics_process(delta: float) -> void:
 		return  # (came down in this step)
 
 	if facing_view:
-		_model.rotation.y = lerp_angle(_model.rotation.y, yaw, minf(1.0, 24.0 * delta))
+		var faces := yaw
+		if is_instance_valid(rival) and not aiming:
+			var to := rival.global_position - global_position
+			faces = atan2(-to.x, -to.z)
+		_model.rotation.y = lerp_angle(_model.rotation.y, faces, minf(1.0, 24.0 * delta))
 	var ahead := atan2(-direction.x, -direction.z) if moving else facing()
 	_model.heading = wrapf(ahead - facing(), -PI, PI) if facing_view else 0.0
 	var before := facing()
@@ -266,6 +284,7 @@ func _physics_process(delta: float) -> void:
 		_sprang = false
 	if swimming:
 		_model.swim(ground_speed, delta, FLOAT_DEPTH)
+		_model.position.y = _sea.swell(global_position.x, global_position.z).y  # (what is seen of you rides the swell)
 	else:
 		_weigh((Vector2(asked.x, asked.z) - was) / delta, 0.0 if facing_view else wrapf(ahead - before, -PI, PI), ground_speed, delta)
 		if not _leap():
@@ -277,7 +296,7 @@ func _physics_process(delta: float) -> void:
 ## Where the keys or the stick want to go, as the camera sees it: flat, up to 1 long.
 func wish() -> Vector3:
 	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
-	return Vector3(input.x, 0, input.y).rotated(Vector3.UP, camera_rig.yaw if camera_rig else 0.0)
+	return Vector3(input.x, 0, input.y).rotated(Vector3.UP, (camera_rig.yaw if camera_rig else 0.0) + sway * 0.55)
 
 
 ## Asked for a jump just now, and nobody has jumped or climbed for it yet (`jumped`).
@@ -371,7 +390,7 @@ func _leap() -> bool:
 
 ## How much lower the head is than standing (m), for the camera.
 func stoops() -> float:
-	return 0.95 if rolling > 0.0 else 0.85 if sliding > 0.0 else 0.45 if crouching and _mover == null else 0.0
+	return 0.95 if rolling > 0.0 else 0.85 if sliding > 0.0 else 0.45 if crouching and _mover == null else 0.4 if busy and _model.pose in ["sit", "sip"] else 0.0
 
 
 # --- Low ----------------------------------------------------------------------------------
@@ -538,6 +557,7 @@ func _set_swimming(now: bool) -> void:
 	if now == swimming:
 		return
 	swimming = now
+	_model.position.y = 0.0
 	if swimming:
 		_end_tuck()
 		crouching = false
@@ -573,6 +593,8 @@ func update_focus() -> void:
 			continue  # on another floor (or fallen out of the world)
 		offset.y = 0.0
 		var distance := offset.length()
+		if distance > INTERACT_RANGE and distance < ALONGSIDE and node is Boat:
+			distance = node.off_the_rail(global_position)  # (long and wide: any part of it will do)
 		if distance < best_distance and node.can_interact(self):
 			best = node
 			best_distance = distance
@@ -637,7 +659,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventJoypadMotion and phone and phone.visible:
 		return  # (the triggers zoom the phone's map)
 	if event.is_action_pressed("interact"):
-		if vehicle:
+		if vehicle and vehicle.has_method("high_up") and vehicle.high_up():
+			jump_out()
+		elif vehicle:
 			exit_vehicle()
 		elif focus:
 			focus.interact(self)
@@ -698,13 +722,13 @@ func punch() -> Node3D:
 	if tool.get("class", "") != "melee":
 		tool = {}
 	_punch_cool = 1.0 / float(tool["rate"]) if not tool.is_empty() else PUNCH_COOLDOWN
-	_model.punch()
+	_model.punch(["jab", "cross", "hook"][_combo % 3] if tool.is_empty() and _combo_left > 0.0 else "jab")
 	if not tool.is_empty():
 		Audio.play_at("sounds/swing.wav", global_position + Vector3.UP * 1.2, -8.0, randf_range(0.92, 1.08))
 	var reach := float(tool.get("reach", PUNCH_REACH))
 	var forward := Vector3(0, 0, -1).rotated(Vector3.UP, facing())
-	var target: Node3D = null
-	var best := reach
+	var target: Node3D = brawl.struck_at(reach) if brawl else null
+	var best := reach if target == null else 0.0
 	for npc in Nearby.around(&"npc", global_position, reach):
 		var to: Vector3 = npc.global_position - global_position
 		to.y = 0.0
@@ -713,7 +737,11 @@ func punch() -> Node3D:
 			best = distance
 			target = npc
 	if target:
-		target.take_hit(float(tool.get("damage", PUNCH_DAMAGE)) * _weight_of_blow(target) * strength, self)
+		var harm := float(tool.get("damage", PUNCH_DAMAGE)) * _weight_of_blow(target) * strength
+		if brawl and brawl.ends(target, harm):
+			brawl.finish(target, not tool.is_empty())
+		else:
+			target.take_hit(harm, self)
 		did.emit(&"strength", 1.5)
 		if not target.is_in_group("fair_game"):
 			GameState.report_crime("assault_cop" if target.is_in_group("police") else "assault", global_position, self)
@@ -781,20 +809,23 @@ const SHOT_MOST := 35.0
 
 
 ## A blow from someone. Nothing, if you are just getting out of its way: then it is yours.
-func take_hit(damage: float, _from: Node3D) -> void:
+func take_hit(damage: float, from: Node3D) -> void:
 	if thrown:
 		return
 	if _dodging > 0.0:
 		_counter_left = COUNTER_SECONDS
 		return
 	_hurt(damage)
+	if is_instance_valid(from) and from.is_inside_tree():
+		hurt_by.emit(from.global_position)
 
 
 ## A bullet that found you (core/shots.gd), at the wheel through the glass too.
-func struck_by_shot(_part: StringName, damage: float, _from: Node3D, point: Vector3) -> void:
+func struck_by_shot(_part: StringName, damage: float, from: Node3D, point: Vector3) -> void:
 	var harm := minf(damage * SHOT_SHARE, SHOT_MOST)
 	Audio.play_at("sounds/thud.wav", point, -12.0, randf_range(1.2, 1.4))
 	_hurt(harm)
+	hurt_by.emit(from.global_position if is_instance_valid(from) and from.is_inside_tree() else point)
 
 
 ## Armour takes it first, and what gets through is yours.
@@ -902,6 +933,7 @@ func _tumble(delta: float) -> void:
 ## Out of whatever else the body was busy with: a slide, a roll, a ladder, a dive.
 func _let_go() -> void:
 	_end_tuck()
+	busy = false  # (into a craft out of a fall, no step on foot comes to say so)
 	for mover in movers:
 		if mover.has_method("let_go"):
 			mover.let_go()
@@ -970,6 +1002,7 @@ func enter_vehicle(v: Node3D) -> void:
 	vehicle = v
 	v.driver = self
 	swimming = false
+	_model.position.y = 0.0
 	visible = bool(v.def.get("rider_visible", false)) or not v._model.seats.is_empty()
 	_model.set_pose(v.sitting())
 	_collider.disabled = true
@@ -982,7 +1015,8 @@ func exit_vehicle() -> void:
 	if vehicle == null:
 		return
 	var v := vehicle
-	var step_off: Vector3 = v.global_position + v.global_transform.basis.x * 1.6 + Vector3.UP * 0.2
+	var clear: float = maxf(1.6, v.hull.end.x + 0.45) if v.get("water") else 1.6  # (some hulls are wide)
+	var step_off: Vector3 = v.global_position + v.global_transform.basis.x * clear + Vector3.UP * 0.2
 	if v.get("water"):
 		# Off a boat onto a pier or the shore where one is in reach, otherwise over the
 		# side into the water.
@@ -1007,6 +1041,19 @@ func exit_vehicle() -> void:
 	_collider.disabled = false
 	if camera_rig:
 		camera_rig.target = self
+	if v.has_method("let_out"):
+		v.let_out(self)
+
+
+## Out of a craft in the air: from beside and under it, going as it goes, and through it
+## until clear of it.
+func jump_out() -> void:
+	var craft := vehicle
+	exit_vehicle()
+	global_position += Vector3.DOWN * 1.4
+	velocity = craft.velocity
+	_thrown_off = craft
+	add_collision_exception_with(craft)
 
 
 ## Solid again to the vehicle you were thrown off, once you are up and none of you is

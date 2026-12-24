@@ -350,7 +350,7 @@ func save() -> Dictionary:
 	if stars == 0:
 		return {}
 	return {"stars": stars, "heat": snappedf(heat, 0.01), "seen_at": [snappedf(last_seen.x, 0.1), snappedf(last_seen.y, 0.1), snappedf(last_seen.z, 0.1)],
-			"looks": {"shirt": description.shirt, "ride": description.ride, "paint": description.paint, "going": description.going}}
+			"looks": {"shirt": description.shirt, "hat": description.hat, "ride": description.ride, "paint": description.paint, "going": description.going}}
 
 
 ## As it was: they start looking from where they saw you last, afresh.
@@ -365,6 +365,7 @@ func restore(data: Dictionary) -> void:
 		description.ride = looks["ride"]
 		description.paint = looks.get("paint", "")
 	description.shirt = looks.get("shirt", "")
+	description.hat = String(looks.get("hat", ""))
 	description.going = looks.get("going", "")
 	heat = float(data.get("heat", 0.0))
 	stars = clampi(int(data.get("stars", 0)), 0, 5)

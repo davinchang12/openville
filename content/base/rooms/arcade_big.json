@@ -1,0 +1,43 @@
+{
+  "id": "base.arcade_big",
+  "name": {"en": "Arcade hall", "id": "Arena gim besar"},
+  "license": "CC0-1.0",
+  "author": "Openville",
+  "hours": [10, 24],
+  "aisle": 0.0,
+  "walls": {"color": "#33305a", "dado": "#241f42"},
+  "floor": {"color": "#3c3560", "look": "carpet"},
+  "ceiling": "#3e3860",
+  "ambient": "#7f74a0",
+  "pieces": [
+    {"put": "neon", "at": 5.6, "by": "left", "color": "#38d6d0", "wide": 8.5, "up": 2.6, "bright": 1.2, "reach": 6.0},
+    {"put": "neon", "at": 5.6, "by": "right", "color": "#ff4fa0", "wide": 8.5, "up": 2.6, "bright": 1.2, "reach": 6.0},
+    {"put": "neon", "at": 0, "by": "back", "color": "#7a5cff", "wide": 8.0, "up": 2.6, "bright": 1.0, "reach": 5.0},
+    {"put": "pendant", "at": [0, 2.2], "bright": 1.2, "color": "#ffd34a", "reach": 4.6},
+    {"put": "pendant", "at": [0, 6.4], "bright": 1.2, "color": "#ffd34a", "reach": 4.6},
+    {"put": "arcade", "at": 2.0, "by": "left", "times": 9, "step": [0, 0.86]},
+    {"put": "arcade", "at": 2.0, "by": "right", "times": 9, "step": [0, 0.86], "own": 20},
+    {"put": "arcade", "at": [-2.6, 4.6], "times": 5, "step": [0.72, 0], "own": 40},
+    {"put": "arcade", "at": [-2.6, 4.62], "times": 5, "step": [0.72, 0], "own": 50, "turn": 180},
+    {"put": "pool_table", "at": [2.6, 5.2]},
+    {"put": "counter", "at": [0, 9.4], "wide": 3.0, "color": "#7a5cff", "top": "#e6dccb", "glass": true},
+    {"put": "shelf", "at": 0, "by": "back", "of": "boxes", "wide": 3.0, "color": "#241f42"},
+    {"put": "words", "at": 0, "by": "back", "say": "PLAY ON", "color": "#ffd34a", "glow": 2.2, "tall": 0.5, "wide": 3.0, "up": 2.35},
+    {"put": "table", "at": [-3.2, 7.6], "chairs": 3, "color": "#e6dccb"},
+    {"put": "plant", "at": -4.6, "by": "front", "out": 0.4}
+  ],
+  "staff": [
+    {"at": [0, 10.3], "turn": 0, "way": [[-2.0, 10.3], [-2.0, 8.6], [0.6, 8.6]], "look": {"shirt": "mustard", "pants": "denim"}}
+  ],
+  "guests": [
+    {"spot": "play", "count": 9, "pose": "play"},
+    {"spot": "sit", "count": 2, "pose": ["sit", "sip"], "prop": ["", "glass"]}
+  ],
+  "sells": [
+    {"name": {"en": "Cola", "id": "Kola"}, "price": 3, "energy": 8, "prop": "glass"},
+    {"name": {"en": "Crisps", "id": "Keripik"}, "price": 2, "energy": 9, "prop": "plate"}
+  ],
+  "coin": 1,
+  "music": "tide_2",
+  "loud": -20
+}

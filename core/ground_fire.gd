@@ -4,17 +4,26 @@ extends Node3D
 ## goes out for a new one.
 
 const VehicleDamage := preload("res://core/vehicle_damage.gd")
+const HitVolumes := preload("res://core/hit_volumes.gd")
 
 const RADIUS := 2.4
 const EVERY := 0.5
 const HARM := 9.0
-const MOST := 4
+const MOST := 6
+## On grass it goes on to the ground beside it after so long (s), so many times over, and
+## burns there for this share of the time.
+const SPREADS_AFTER := 3.0
+const SPREADS := 2
+const SPREADS_FOR := 0.6
 
 static var _burning: Array[Node3D] = []
 
 var world: Node3D
 var by: Node3D
 var left := 0.0
+## How many times it may still go on to the ground beside it.
+var spreads := 0
+var _spreads_in := SPREADS_AFTER
 var _next := 0.0
 var _flames: CPUParticles3D
 var _smoke: CPUParticles3D
@@ -37,6 +46,7 @@ static func light(p_world: Node3D, where: Vector3, seconds: float, p_by: Node3D)
 	fire.left = seconds
 	p_world.add_child(fire)
 	fire.global_position = under["position"] if not under.is_empty() else where
+	fire.spreads = SPREADS if not under.is_empty() and HitVolumes.surface_of(p_world, under) == &"earth" else 0
 	_burning.append(fire)
 	return fire
 
@@ -145,6 +155,7 @@ func _physics_process(delta: float) -> void:
 	if _next > 0.0:
 		return
 	_next = EVERY
+	_go_on()
 	var shots: Node3D = world.get_node("Shots")
 	var who: Node3D = by if is_instance_valid(by) else self
 	for one: Node3D in Nearby.around(&"npc", global_position, RADIUS):
@@ -156,6 +167,21 @@ func _physics_process(delta: float) -> void:
 		for car: Node3D in Nearby.around(group, global_position, RADIUS + 1.5):
 			if _in_it(car, 1.5) and car.has_method("take_damage"):
 				car.take_damage(HARM)
+
+
+## Petrol near it catches, and grass goes on burning beside it: once each time, outwards.
+func _go_on() -> void:
+	var spilt := get_tree().get_first_node_in_group("fuel_trail")
+	if spilt:
+		spilt.light(global_position, RADIUS + 0.4)
+	_spreads_in -= EVERY
+	if spreads <= 0 or _spreads_in > 0.0 or left < 2.0 or _burning.size() >= MOST:
+		return
+	var way := Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU)
+	var next := light(world, global_position + way * RADIUS * 1.5 + Vector3.UP * 0.6, left * SPREADS_FOR, by if is_instance_valid(by) else null)
+	if next:
+		next.spreads = mini(next.spreads, spreads - 1)
+	spreads = 0
 
 
 func _in_it(one: Node3D, more: float) -> bool:

@@ -450,6 +450,12 @@ func _all_of_it() -> void:
 		_main.systems["missions"].done[mission["id"]] = "gold"
 	for shop: Dictionary in _main.systems["businesses"].all():
 		_main.systems["businesses"].owned[shop["id"]] = {"since": 0, "paid": 0, "made": 0}
+	for lesson: Dictionary in _main.systems["flight_school"].lessons:
+		_main.systems["flight_school"].medals[lesson["id"]] = "gold"
+	var sea: Node = _main.systems["sea_sites"]
+	for i in sea._places.size():
+		for n in Content.kinds("sites")[sea._places[i]["site"]].get("relics", []).size():
+			sea.taken["%d:%d" % [i, n]] = true
 	var short: Array = sum.lines().filter(func(line: Dictionary) -> bool: return float(line["done"]) < float(line["of"])).map(func(line: Dictionary) -> String: return sum.title(line))
 	_t.check(sum.percent() == 100, "with everything done it is a hundred (%d%%; short of it: %s)" % [sum.percent(), ", ".join(short)])
 	var money := GameState.money

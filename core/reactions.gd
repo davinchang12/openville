@@ -21,7 +21,7 @@ const Crimes := preload("res://core/crimes.gd")
 const Description := preload("res://core/description.gd")
 
 const EVERY := 0.125
-const DOES := ["flee", "film", "watch", "shout", "help", "hands_up", "join", "ignore"]
+const DOES := ["flee", "film", "watch", "shout", "help", "hands_up", "back_off", "join", "ignore"]
 ## Seconds of filming that make something the police can use; and until it reaches them.
 const FOOTAGE := 3.0
 ## How near you have to be to hear someone (m), how long before a line is said again, and
@@ -45,6 +45,11 @@ const AT_ONCE := 3
 const GUNPOINT := 9.0
 const STILL_FOR := 1.6
 const POINTED := 2.2
+## A weapon in your hand and not up: who has seen it thinks no more of it for this long (s).
+const USED_TO_IT := 60.0
+## Backing off: how far (m), and how fast (m/s).
+const BACKS_OFF := 5.0
+const BACKS_AT := 2.6
 
 var world: Node
 var rng := RandomNumberGenerator.new()
@@ -61,6 +66,7 @@ var _grudges: Dictionary = {}
 var _was_at := Vector3.INF
 var _sirens: Dictionary = {}  # a car's instance id -> when people last looked round for it
 var _this_crime := {}
+var _saw_gun := {}  # instance id of whoever saw it in your hand -> until when it is no news
 ## Whoever a passer-by last knelt down to.
 var _helped := 0
 
@@ -163,6 +169,11 @@ func _does(person: Node3D, one: Dictionary, kind: String, where: Vector3, by: No
 		"hands_up":
 			if not person.do({"pose": "hands_up", "face": at, "seconds": seconds, "then": func(who: Node3D) -> void: who.flee(where)}):
 				return false
+		"back_off":
+			var from := (person.global_position - where) * Vector3(1, 0, 1)
+			var away := person.global_position + from.normalized() * BACKS_OFF
+			if not person.do({"way": [away] if _open(person.global_position, away) and not is_nan(person._footing(away)) else [], "face": at, "seconds": seconds, "pace": BACKS_AT}):
+				return false
 		"help":
 			if not (by is Node3D) or not _helps(person, by):
 				return false
@@ -210,6 +221,31 @@ func _going_for_you() -> int:
 
 func _open(from: Vector3, to: Vector3) -> bool:
 	return world.wanted._clear_line(from, to)
+
+
+# --- A weapon in your hand ------------------------------------------------------------------
+
+## You carry one openly, without holding it on anyone. Who looks your way and is near sees
+## it, once; some mind, and some of those tell the police.
+func gun_in_hand() -> void:
+	var what := _about("gun_out")
+	if what.is_empty():
+		return
+	var you: Node3D = world.player
+	if _saw_gun.size() > 80:
+		_saw_gun = _saw_gun.duplicate()
+		for id: int in _saw_gun.keys():
+			if _saw_gun[id] < _now:
+				_saw_gun.erase(id)
+	for person: Node3D in Nearby.around(&"npc", you.global_position, float(what["within"])):
+		var id := person.get_instance_id()
+		if float(_saw_gun.get(id, 0.0)) > _now or person.role != &"pedestrian" or not person.visible or person.needed or person.state != "walk":
+			continue
+		var to := (you.global_position - person.global_position) * Vector3(1, 0, 1)
+		if (-person.global_basis.z).dot(to.normalized()) < 0.2 or not _open(person.global_position, you.global_position):
+			continue
+		_saw_gun[id] = _now + USED_TO_IT
+		answer(person, "gun_out", you.global_position, you)
 
 
 # --- At gunpoint ---------------------------------------------------------------------------
@@ -395,7 +431,7 @@ func say(person: Node3D, line: String, always := false) -> bool:
 	var chosen: String = fresh[rng.randi() % fresh.size()]
 	_said[chosen] = _now
 	_quiet_until = _now + HUSH
-	GameState.say(Content.t("bystander" if person.role != &"gang" else "gang_member"), Content.t(chosen))
+	GameState.say(person.name_text if person.get("name_text") else Content.t("gang_member" if person.role == &"gang" else "police_officer" if person.is_in_group("police") else "bystander"), Content.t(chosen))
 	return true
 
 

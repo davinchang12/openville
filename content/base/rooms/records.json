@@ -1,0 +1,44 @@
+{
+  "id": "base.records",
+  "name": {"en": "Record shop", "id": "Toko piringan hitam"},
+  "license": "CC0-1.0",
+  "author": "Openville",
+  "hours": [11, 21],
+  "deep": 10.4,
+  "aisle": 0.0,
+  "walls": {"color": "#c96f4a", "look": "plain", "dado": "#4a3324", "dado_look": "wood"},
+  "floor": {"color": "#8f6a4a", "look": "planks"},
+  "ambient": "#8c7862",
+  "pieces": [
+    {"put": "pendant", "at": [0, 2.4], "bright": 1.2, "color": "#3f7f8c", "reach": 4.2},
+    {"put": "pendant", "at": [0, 5.0], "bright": 1.2, "color": "#3f7f8c", "reach": 4.2},
+    {"put": "pendant", "at": [0, 7.8], "bright": 1.2, "color": "#3f7f8c", "reach": 4.2},
+    {"put": "bins", "at": 3.0, "by": "left", "out": 0.36, "wide": 2.0},
+    {"put": "bins", "at": 5.3, "by": "left", "out": 0.36, "wide": 2.0, "own": 1},
+    {"put": "bins", "at": 3.0, "by": "right", "out": 0.36, "wide": 2.0, "own": 2},
+    {"put": "bins", "at": [0.0, 4.6], "turn": 90, "wide": 1.6, "own": 3},
+    {"put": "shelf", "at": 6.0, "by": "right", "of": "records", "wide": 2.3, "color": "#4a3324"},
+    {"put": "poster", "at": 3.0, "by": "left", "up": 1.85, "wide": 0.7, "tall": 0.7},
+    {"put": "poster", "at": 4.0, "by": "left", "up": 1.85, "wide": 0.7, "tall": 0.7, "own": 1},
+    {"put": "poster", "at": 5.0, "by": "left", "up": 1.85, "wide": 0.7, "tall": 0.7, "own": 2},
+    {"put": "poster", "at": 2.6, "by": "right", "up": 1.85, "wide": 0.7, "tall": 0.7, "own": 3},
+    {"put": "counter", "at": [1.2, 8.4], "wide": 2.0, "color": "#4a3324", "till": 0.4},
+    {"put": "speaker", "at": -2.1, "by": "back", "high": 2},
+    {"put": "armchair", "at": 7.6, "by": "left", "color": "#3f7f8c"},
+    {"put": "rug", "at": [0, 7.0], "wide": 2.2, "long": 1.4, "color": "#8c4a3a"}
+  ],
+  "staff": [
+    {"at": [1.2, 9.2], "turn": 0, "way": [[-0.2, 9.2]], "look": {"shirt": "sign_red", "pants": "denim"}}
+  ],
+  "guests": [
+    {"spot": "look", "count": 3}
+  ],
+  "sells": [
+    {"name": {"en": "Tidewater, side one", "id": "Tidewater, sisi satu"}, "price": 14, "does": "song", "song": "tide_1"},
+    {"name": {"en": "Lamplight Hours", "id": "Jam-Jam Lampu"}, "price": 14, "does": "song", "song": "lamp_1"},
+    {"name": {"en": "Rust and Rope", "id": "Karat dan Tali"}, "price": 16, "does": "song", "song": "rust_2"},
+    {"name": {"en": "Golden Mile", "id": "Mil Emas"}, "price": 16, "does": "song", "song": "gold_2"}
+  ],
+  "music": "lamp_2",
+  "loud": -14
+}

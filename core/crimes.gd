@@ -27,6 +27,8 @@ const TABLE := {
 	# someone who does not get up from it.
 	"brandish": {"heat": 0.6, "reported": 15.0, "heard": 0.0, "words": "brandish"},
 	"gunfire": {"heat": 1.0, "reported": 30.0, "heard": 60.0, "words": "gunfire"},
+	# (With something on the muzzle: only from close by.)
+	"muffled": {"heat": 1.0, "reported": 10.0, "heard": 10.0, "words": "gunfire"},
 	"shooting": {"heat": 2.0, "reported": 30.0, "heard": 0.0, "words": "shooting"},
 	"shooting_cop": {"heat": 4.0, "reported": 30.0, "heard": 0.0, "words": "shooting"},
 	"killing": {"heat": 3.0, "reported": 30.0, "heard": 0.0, "words": "killing"},

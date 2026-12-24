@@ -1,0 +1,11 @@
+{
+  "id": "base.shades",
+  "name": {"en": "Sunglasses", "id": "Kacamata hitam"},
+  "license": "CC0-1.0",
+  "author": "Openville",
+  "part": "glasses",
+  "price": 30,
+  "colors": ["dark", "brick"],
+  "shape": "square",
+  "dark": true
+}

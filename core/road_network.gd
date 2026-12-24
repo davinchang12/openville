@@ -669,6 +669,9 @@ func _pick_yards(wanted: Dictionary) -> void:
 	_yards_from = _pad_data.size()
 	for id: String in wanted:
 		var size := Vector2(wanted[id]["size"][0], wanted[id]["size"][1])
+		if wanted[id].has("at"):
+			_lay_yard(id, wanted[id], size)
+			continue
 		var reach := Vector2(wanted[id]["from"][0], wanted[id]["from"][1])
 		var yard := {}
 		for climb: float in YARD_FRONT:
@@ -680,6 +683,17 @@ func _pick_yards(wanted: Dictionary) -> void:
 		yards[id] = yard
 		var f: Vector3 = yard["forward"]
 		_pad_data.append_array([yard["center"].x, yard["center"].z, f.x, f.z, size.x * 0.5, size.y * 0.5, yard["center"].y, YARD_BLEND])
+
+
+## A yard the region says the place of (a runway is longer than any level land there is): the
+## land is cut and filled for it, out into the sea too. "at": its middle, "height", and
+## "faces": which way its front looks.
+func _lay_yard(id: String, how: Dictionary, size: Vector2) -> void:
+	var out := Vector3(how["faces"][0], 0.0, how["faces"][1]).normalized()
+	var center := Vector3(how["at"][0], how["height"], how["at"][1])
+	var forward := Vector3.UP.cross(out)
+	yards[id] = {"center": center, "forward": forward, "side": -out, "size": size}
+	_pad_data.append_array([center.x, center.z, forward.x, forward.z, size.x * 0.5, size.y * 0.5, center.y, YARD_BLEND])
 
 
 ## The first place beside a road, that far from the city, where the land is dry and nearly

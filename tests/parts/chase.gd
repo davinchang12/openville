@@ -358,7 +358,10 @@ func _boxed_in() -> void:
 	var touched := 0
 	var held := {}
 	var boxed := 0
+	var hurt := 0.0
 	for step in 60 * 14:
+		hurt += GameState.MAX_HEALTH - GameState.health
+		GameState.health = GameState.MAX_HEALTH
 		along += 12.0 / 60.0
 		_go(lanes.point_at(lane, along + 8.0), 12.0)
 		wanted.spotted()
@@ -373,6 +376,7 @@ func _boxed_in() -> void:
 		held.merge(round)
 		boxed = maxi(boxed, round.size())
 	t.check(boxed >= 3 and touched == 0, "four patrol cars come up round you: %d places at once (%s), and none of them drives into you (%d steps touching)" % [boxed, held.keys(), touched])
+	t.check(player.vehicle == car and hurt < 150.0, "and what they fire at you out of the window you live through for a while (%.0f health in 14 s)" % hurt)
 	# Then you are gone.
 	car.global_position += Vector3(0, 0, 400)
 	wanted.seen = false
@@ -644,12 +648,22 @@ func _get_away(stars: int, how: String, most: float, flee: Callable) -> void:
 	var highest := stars
 	var seconds := 0.0
 	var busted := [false]
-	var on_notice := func(text: String) -> void: busted[0] = busted[0] or text.begins_with(Content.t("busted", [""]).left(6)) or text.begins_with(Content.t("wasted", [""]).left(6))
+	var said := [""]
+	var on_notice := func(text: String) -> void:
+		said[0] = text
+		busted[0] = busted[0] or text.begins_with(Content.t("busted", [""]).left(6)) or text.begins_with(Content.t("wasted", [""]).left(6))
 	GameState.notice.connect(on_notice)
+	var hurt := 0.0
+	var worn := 100.0
+	var last := GameState.health
 	while seconds < most and wanted.stars > 0 and not busted[0]:
 		flee.call(seconds)
 		await t.frames(1)
 		seconds += 1.0 / 60.0
+		hurt += maxf(0.0, last - GameState.health)
+		last = GameState.health
+		if is_instance_valid(car):
+			worn = minf(worn, car.health)
 		highest = maxi(highest, wanted.stars)
 		came["officers"] = maxi(came["officers"], wanted.on_foot())
 		for kind: String in ["cars", "vans"]:
@@ -657,7 +671,7 @@ func _get_away(stars: int, how: String, most: float, flee: Callable) -> void:
 		came["helicopters"] = maxi(came["helicopters"], response.helicopters.size())
 		came["roadblocks"] = maxi(came["roadblocks"], response.roadblocks.size())
 	GameState.notice.disconnect(on_notice)
-	t.check(wanted.stars == 0 and not busted[0] and highest == stars, "%d star%s, %s: lost after %.0f s (%d left, arrested or worse: %s, health %.0f; what came: %s)" % [stars, "" if stars == 1 else "s", how, seconds, wanted.stars, busted[0], GameState.health, came])
+	t.check(wanted.stars == 0 and not busted[0] and highest == stars, "%d star%s, %s: lost after %.0f s (%d left, arrested or worse: %s, %.0f health lost, the car down to %.0f; what came: %s; last said: %s)" % [stars, "" if stars == 1 else "s", how, seconds, wanted.stars, busted[0], hurt, worn, came, said[0]])
 
 
 ## Round the corner and away, faster than an officer runs, and never towards one: at each

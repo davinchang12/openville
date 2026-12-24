@@ -133,6 +133,19 @@ static func _draw(pen: Pen, sign_name: StringName) -> void:
 		&"rival":
 			pen.disc(Vector2.ZERO, 5.4, Color("10202b"))
 			pen.disc(Vector2.ZERO, 4.0, Color("ff7a4d"))
+		&"airfield":
+			_tile(pen, Color("3f6f8f"))
+			pen.shape([Vector2(0, -6.4), Vector2(1.0, -5.0), Vector2(1.0, 4.6), Vector2(-1.0, 4.6), Vector2(-1.0, -5.0)] as Array[Vector2], white)
+			pen.shape([Vector2(-6.4, 0.9), Vector2(0, -2.6), Vector2(6.4, 0.9), Vector2(6.4, 2.2), Vector2(0, 0.6), Vector2(-6.4, 2.2)] as Array[Vector2], white)
+			pen.line([Vector2(-2.6, 5.2), Vector2(2.6, 5.2)], 1.5, white)
+		&"sea":
+			# An anchor.
+			_tile(pen, Color("2f7fb8"))
+			pen.line([Vector2(0, -3.4), Vector2(0, 5.0)], 1.9, white)
+			pen.line([Vector2(-2.8, -1.4), Vector2(2.8, -1.4)], 1.7, white)
+			pen.line([Vector2(-5.2, 1.2), Vector2(-4.0, 3.9), Vector2(0, 5.4), Vector2(4.0, 3.9), Vector2(5.2, 1.2)], 1.9, white)
+			pen.disc(Vector2(0, -4.6), 1.9, white)
+			pen.disc(Vector2(0, -4.6), 0.8, Color("2f7fb8"))
 		&"parcel":
 			_disc(pen, Color("b98652"))
 			_parcel(pen, white, Color("b98652"))

@@ -1,0 +1,37 @@
+{
+  "id": "base.police_lobby",
+  "name": {"en": "Police station", "id": "Kantor polisi"},
+  "license": "CC0-1.0",
+  "author": "Openville",
+  "hours": [0, 24],
+  "aisle": -0.6,
+  "walls": {"color": "#c9d2d6", "dado": "#35506e", "dado_look": "plain"},
+  "floor": {"color": "#b8b8b0", "look": "tiles"},
+  "ambient": "#8f949a",
+  "pieces": [
+    {"put": "panel", "at": [0, 2.4], "bright": 1.1, "light": "#f4f6f2"},
+    {"put": "panel", "at": [0, 5.4], "bright": 1.1, "light": "#f4f6f2"},
+    {"put": "panel", "at": [0, 8.8], "bright": 1.1, "light": "#f4f6f2"},
+    {"put": "reception", "at": [0.8, 6.2], "wide": 2.8, "color": "#35506e", "top": "#d8d6cf", "name": "FRONT DESK", "name_color": "#efe8da", "till": 0.3},
+    {"put": "bench", "at": 3.0, "by": "left", "wide": 2.2, "color": "#35506e"},
+    {"put": "bench", "at": 3.0, "by": "right", "wide": 2.0, "color": "#35506e"},
+    {"put": "cell", "at": [1.2, 9.2], "wide": 2.6},
+    {"put": "bed", "at": [1.6, 11.7], "wide": 0.8, "color": "#7a8a92", "frame": "#5a6068"},
+    {"put": "desk", "at": [-1.5, 8.8], "turn": 0, "wide": 1.4},
+    {"put": "lockers", "at": 10.8, "by": "left", "count": 3},
+    {"put": "poster", "at": 4.8, "by": "left", "of": [0.6, 0.2, 0.9]},
+    {"put": "poster", "at": 5.6, "by": "left", "of": [0.05, 0.2, 0.9], "own": 1},
+    {"put": "plant", "at": -2.1, "by": "front", "out": 0.3},
+    {"put": "words", "at": 5.4, "by": "right", "say": "BAYPORT POLICE", "color": "#35506e", "tall": 0.2, "wide": 2.0}
+  ],
+  "staff": [
+    {"at": [0.8, 7.1], "turn": 0, "way": [[-1.0, 7.1], [-1.0, 5.4]], "look": {"shirt": "navy", "pants": "dark", "cap": "navy"}},
+    {"at": [-1.45, 9.45], "turn": 0, "way": [[-0.3, 9.6], [-0.3, 8.0], [-1.0, 7.4], [-1.0, 5.4]], "pose": "sit", "look": {"shirt": "navy", "pants": "dark", "cap": "navy"}}
+  ],
+  "guests": [
+    {"spot": "sit", "count": 2, "pose": "sit"}
+  ],
+  "sells": [
+    {"name": {"en": "Coffee from the waiting room", "id": "Kopi ruang tunggu"}, "price": 2, "energy": 12, "prop": "cup"}
+  ]
+}

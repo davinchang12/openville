@@ -23,6 +23,8 @@
 	"sound": "sounds/shot_heavy.wav",
 	"pitch": 1.15,
 	"muzzle": [0, 0.071, -0.215],
+	"one_handed": true,
+	"mounts": {"sight": [0, 0.09, -0.02]},
 	"economy": {"price": 900},
 	"license": "CC-BY-4.0",
 	"author": "openville-contributors",

@@ -26,6 +26,8 @@ func setup(world: Node) -> void:
 
 ## Where a driver's eyes are in that vehicle (its own space).
 static func eyes(car: Node3D, side: float) -> Vector3:
+	if car.def.has("eyes"):
+		return Content.vec3(car.def["eyes"])
 	var seat := Content.vec3(car.def.get("seat", [0, 0, 0]))
 	if car.def.get("rider_visible", false):
 		return seat + Vector3(0.0, 1.5, -0.16)
