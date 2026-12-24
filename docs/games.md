@@ -35,7 +35,7 @@ Add `"offset": [right, up, out]` or `"turn"` (degrees) to any of them.
 | `lends` | what you are given if you come without one |
 | `laps`, `legs` | each leg says what it is done `by` (`car`, `motorbike`, `bicycle`, `boat`, `foot`, `swim`), which `way` it finds its line (`streets`, `country`, `water`, `straight`) and the places it goes `through`. A triathlon is three legs |
 | `rivals` | one to five. `nerve` (0.5 to 1) is how close to the limit they drive and how seldom they get a bend wrong. Far ahead of you at the wheel they ease off a little (`EASES` in `core/race_hand.gd`) |
-| `police` | true: a patrol that sees it minds, and some of the traffic is still out. Without it the course is closed: no traffic comes onto the streets while it lasts |
+| `police` | true: a patrol that sees it minds, and some of the traffic is still out; what strays onto the course is waved through the lights and taken off it out of sight. Without it the course is closed: no traffic comes onto the streets while it lasts |
 
 The gates are set along the line by the game. Where the first and the last place are the
 same, it is a circuit.
