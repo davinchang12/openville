@@ -133,8 +133,9 @@ func _a_robot_races() -> void:
 	var place := await _best_of(3, 1, "bayport.port_run", "base.coupe", 1.0)
 	_t.check(place == 1, "a race through the streets can be won (place %d)" % place)
 	_t.check(_won("bayport.port_run") and float(_races.records["bayport.port_run"]["best"]) > 40.0, "and the time is kept")
-	# Dawdling, last.
-	place = await _race("bayport.port_run", "base.hatchback", 0.6)
+	# Dawdling, last. (Once more where it did not get home at all: who is run into, or shot
+	# at, on the way has not lost by being slow.)
+	place = await _best_of(3, 5, "bayport.port_run", "base.hatchback", 0.6)
 	_t.check(place > 3, "and lost by whoever dawdles (place %d)" % place)
 	place = await _race("bayport.pier_regatta", "", 1.0)
 	_t.check(place >= 1 and place <= 3, "a boat gets round the buoys (place %d)" % place)
