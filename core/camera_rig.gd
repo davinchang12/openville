@@ -48,8 +48,8 @@ func look(delta: Vector2) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		yaw -= event.relative.x * MOUSE_SENSITIVITY
-		pitch = clampf(pitch - event.relative.y * MOUSE_SENSITIVITY, -1.2, 0.35)
+		yaw -= event.screen_relative.x * MOUSE_SENSITIVITY
+		pitch = clampf(pitch - event.screen_relative.y * MOUSE_SENSITIVITY, -1.2, 0.35)
 		_mouse_idle = 0.0
 	elif event is InputEventMouseButton and event.pressed:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED

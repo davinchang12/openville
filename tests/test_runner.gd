@@ -2630,6 +2630,8 @@ func _run() -> void:
 	wanted._set_stars(2)
 	wanted.spotted()
 	wanted.last_seen = player.global_position
+	for car in patrols:
+		car._deploy_cool = 0.0  # (left from the checks on patrol cars before)
 	var deployed: Node3D = null
 	var chase_time := 0
 	var chase_from := Engine.get_physics_frames()

@@ -118,7 +118,14 @@
 		"fuel_done": "All filled up. That's {0}.",
 		"slept": "You slept until {0}.",
 		"cars_taken_back_one": "While you slept, a car you took went back to its owner.",
-		"cars_taken_back_many": "While you slept, {0} cars you took went back to their owners."
+		"cars_taken_back_many": "While you slept, {0} cars you took went back to their owners.",
+		"route_arrived": "You have arrived",
+		"map_waypoint": "Waypoint",
+		"map_fare": "Your passenger's stop",
+		"map_mark_hint": "Where to?",
+		"map_mark_hint_more": "Tap the map to mark a place",
+		"phone_wallet": "Wallet",
+		"job_show": "Show on map"
 	},
 	"id": {
 		"vendor_offer": "{0}, Bang? {1} aja.",
@@ -238,6 +245,13 @@
 		"fuel_done": "Sudah penuh ya. Totalnya {0}.",
 		"slept": "Kamu tidur sampai {0}.",
 		"cars_taken_back_one": "Selama kamu tidur, satu mobil yang kamu ambil sudah kembali ke pemiliknya.",
-		"cars_taken_back_many": "Selama kamu tidur, {0} mobil yang kamu ambil sudah kembali ke pemiliknya."
+		"cars_taken_back_many": "Selama kamu tidur, {0} mobil yang kamu ambil sudah kembali ke pemiliknya.",
+		"route_arrived": "Kamu sudah sampai",
+		"map_waypoint": "Titik tujuan",
+		"map_fare": "Tujuan penumpangmu",
+		"map_mark_hint": "Mau ke mana?",
+		"map_mark_hint_more": "Ketuk peta untuk menandai tempat",
+		"phone_wallet": "Dompet",
+		"job_show": "Lihat di peta"
 	}
 }

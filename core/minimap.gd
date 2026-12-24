@@ -1,80 +1,108 @@
 extends Control
-## GTA-style minimap: rotates with the camera, shows city blocks, the player's arrow,
-## street vendors, the player's home, parcels to pick up, and the drop-off point while
-## you carry a parcel (pinned to the edge when it is off the map). While you are wanted,
-## the officers with their view cones, and out of their sight the search circle round
-## where you were last seen.
+## The minimap: a round window on the map (core/map_sheet.gd) that turns with the camera,
+## the way to where you are going, and on the rim which way is north and the goals that
+## are off it. While you are wanted, the officers with their view cones, and out of their
+## sight the search circle round where you were last seen.
+##
+## It also keeps what the phone's map shows too: the drawn map, the picture of the land
+## (`survey`), and the signs on it (`signs`).
+## It is drawn again only when you, the camera or something on it has moved.
 
-const RoadNetwork := preload("res://core/road_network.gd")
-const MAP_SIZE := Vector2(260, 170)
-const PIXELS_PER_METER := 1.0
+const Sheet := preload("res://core/map_sheet.gd")
+const Icons := preload("res://core/map_icons.gd")
+const Style := preload("res://core/ui_style.gd")
 
-const COLOR_ROAD := Color(0.16, 0.17, 0.19, 0.88)
-const COLOR_BLOCK := Color(0.36, 0.37, 0.35, 0.95)
-const COLOR_VENDOR := Color("f39c4a")
-const COLOR_PARCEL := Color("c49a6c")
-const COLOR_DROPOFF := Color("f2d14c")
-const COLOR_PARK := Color(0.29, 0.45, 0.25, 0.95)
-const COLOR_HOUSE := Color(0.5, 0.48, 0.44, 0.95)
-const COLOR_HOME := Color("5cc46e")
-const COLOR_HOME_ROOF := Color("2a6b36")
-## While wanted: what each officer sees, and the search round where you were last seen.
-const COLOR_CONE := Color(0.85, 0.3, 0.25, 0.3)
-const COLOR_SEARCH := Color(0.95, 0.75, 0.25, 0.9)
-const COLOR_SEARCH_FILL := Color(0.95, 0.75, 0.25, 0.14)
-const CONE_STEPS := 8
-## The sharper island picture (built off the main thread after boot): 6 m per pixel.
+## The land's pictures: at once, and the sharper one built off the main thread after boot
+## (6 m to the pixel).
+const FIRST_MAP := 288
 const FINE_MAP := 1024
+## Pixels to the metre at the window's full size: on foot, and at speed, when the map
+## draws back to show what is coming.
+const CLOSE := 1.0
+const FAR := 0.62
+const FAR_SPEED := 26.0
+## The window's width those are for.
+const FULL := 200.0
+## Where you are in the window, down from its top: more of what is ahead than behind.
+const YOU := 0.6
+const RIM := 3.0
+## How far apart two signs stand (px at size 1).
+const SIGN_ROOM := 19.0
+## How often the signs are looked for (s).
+const LOOK_EVERY := 0.5
+
+## While wanted: what each officer sees, and the search round where you were last seen.
+const COLOR_CONE := Color(0.95, 0.42, 0.36, 0.34)
+const COLOR_SEARCH := Color(1.0, 0.8, 0.36, 0.9)
+const COLOR_SEARCH_FILL := Color(1.0, 0.8, 0.36, 0.16)
+const CONE_STEPS := 8
+
+## The land has another picture (the sharper one is ready).
+signal redrawn
 
 var world: Node
-var _blocks: Array[PackedVector3Array] = []
-## Picture of the whole island (when the region has a generated world).
 var map_texture: Texture2D
 var map_rect := Rect2()
-## The whole city, ring blocks included: its streets are drawn dark like the roads.
-var _city := Rect2()
-## Roads outside the city: [{points: PackedVector3Array, bounds: Rect2}].
+## Everything drawn on the land (MapSheet.drawing), for each sheet laid out.
+var drawing: ArrayMesh
+## Roads outside the city: [{line: PackedVector2Array}].
 var _roads: Array[Dictionary] = []
-## Town and village buildings: {center: Vector2, radius}.
+## Town and village buildings: [{center: Vector2, radius, corners}].
 var _houses: Array[Dictionary] = []
 var _fine_task := -1
 var _fine_image: Image
 
+var _sheet: Node2D
+var _under: Control  # cut to the window: the way, cones, the search
+var _over: Control  # over the rim: signs, north, you
+var _zoom := CLOSE
+var _signs: Array[Dictionary] = []
+var _look := 0.0
+var _shown := 0
+
 
 func setup(p_world: Node, cfg: Dictionary) -> void:
 	world = p_world
-	custom_minimum_size = MAP_SIZE
-	var blocks_x := int(cfg.get("blocks_x", 3))
-	var blocks_z := int(cfg.get("blocks_z", 3))
+	var blocks: Array[Rect2] = []
 	var block := float(cfg.get("block_size", 40.0))
 	var road := float(cfg.get("road_width", 12.0))
 	var cell := block + road
-	for ix in range(-1, blocks_x + 1):
-		for iz in range(-1, blocks_z + 1):
-			var x0 := ix * cell + road * 0.5
-			var z0 := iz * cell + road * 0.5
-			_blocks.append(PackedVector3Array([Vector3(x0, 0, z0), Vector3(x0 + block, 0, z0), Vector3(x0 + block, 0, z0 + block), Vector3(x0, 0, z0 + block)]))
-	_city = Rect2(-cell + road * 0.5, -cell + road * 0.5, (blocks_x + 2) * cell - road, (blocks_z + 2) * cell - road)
+	var across := int(cfg.get("blocks_x", 3))
+	var down := int(cfg.get("blocks_z", 3))
+	for ix in range(-1, across + 1):
+		for iz in range(-1, down + 1):
+			blocks.append(Rect2(ix * cell + road * 0.5, iz * cell + road * 0.5, block, block))
+	var city := Rect2(road * 0.5 - cell, road * 0.5 - cell, (across + 2) * cell - road, (down + 2) * cell - road)
 	var gen = world.get("world_gen")
 	if gen and gen.roads:
 		for edge in gen.roads.edges:
-			var points: PackedVector3Array = edge["points"]
-			var bounds := Rect2(points[0].x, points[0].z, 0, 0)
-			for p in points:
-				bounds = bounds.expand(Vector2(p.x, p.z))
-			_roads.append({"points": points, "bounds": bounds.grow(RoadNetwork.HALF_WIDTH)})
+			_roads.append({"line": _flat_line(edge["points"])})
 	var places: Node = world.get("settlements")
 	if places:
-		for b in places.get_meta("buildings", []):
-			_houses.append({"center": b["center"], "radius": float(b["radius"])})
+		_houses.assign(places.get_meta("buildings", []))
+	var parks: Array = world.city_parks if world.get("city_parks") != null else []
+	var pier: Node3D = world.get("pier")
+	drawing = Sheet.drawing(_roads, city, blocks, parks, _houses, _flat_line(PackedVector3Array([pier.get_meta("start"), pier.get_meta("end")])) if pier else PackedVector2Array())
+	map_rect = city.grow(40.0)
 
 
-## Builds the sharper island picture on a worker thread and swaps it in when done. Skipped
-## where threads aren't available (the web build), which keeps the boot-time picture.
-func refine_map(gen: RefCounted) -> void:
+## Pictures the land: a first picture now, and a sharper one from a worker thread, swapped
+## in when done. (Where threads aren't available, the web build, the first one stays.)
+func survey(gen: RefCounted) -> void:
+	map_rect = gen.map_rect()
+	map_texture = ImageTexture.create_from_image(Sheet.land_picture(gen, FIRST_MAP))
 	if OS.has_feature("web") or OS.get_processor_count() < 2:
 		return
-	_fine_task = WorkerThreadPool.add_task(func() -> void: _fine_image = gen.map_image(FINE_MAP), false, "fine minimap")
+	_fine_task = WorkerThreadPool.add_task(func() -> void: _fine_image = Sheet.land_picture(gen, FINE_MAP), false, "fine minimap")
+
+
+## Another sheet of the same map (for the phone).
+func new_sheet() -> Node2D:
+	var sheet := Sheet.new()
+	sheet.lay_drawn(drawing)
+	sheet.lay_land(map_texture, map_rect)
+	redrawn.connect(func() -> void: sheet.lay_land(map_texture, map_rect))
+	return sheet
 
 
 func _exit_tree() -> void:
@@ -83,58 +111,155 @@ func _exit_tree() -> void:
 		_fine_task = -1
 
 
-## The home blip (here and on the phone's map): a green house with a dark roof, upright
-## whichever way the map is turned.
-static func draw_home(canvas: CanvasItem, at: Vector2) -> void:
-	canvas.draw_colored_polygon(PackedVector2Array([at + Vector2(-6.5, -0.5), at + Vector2(0, -7.5), at + Vector2(6.5, -0.5), at + Vector2(5.5, 5.5), at + Vector2(-5.5, 5.5)]), Color(0, 0, 0, 0.6))
-	canvas.draw_rect(Rect2(at + Vector2(-4, -1), Vector2(8, 5.5)), COLOR_HOME)
-	canvas.draw_colored_polygon(PackedVector2Array([at + Vector2(-5, -0.5), at + Vector2(0, -6), at + Vector2(5, -0.5)]), COLOR_HOME_ROOF)
-
-
-func block_corners() -> Array[PackedVector3Array]:
-	return _blocks
-
-
 func _ready() -> void:
-	custom_minimum_size = MAP_SIZE
-	size = MAP_SIZE
-	clip_contents = true
-	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR  # the island picture: smooth, not blocky
+	if size.x < 1.0:
+		size = Vector2(FULL, FULL)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_sheet = new_sheet()
+	add_child(_sheet)
+	_under = _layer(_draw_under)
+	_under.material = Sheet.material_of(Sheet.CUT_ONLY)
+	_over = _layer(_draw_over)
+	item_rect_changed.connect(_fit)
+	_fit()
 
 
-func _process(_delta: float) -> void:
+func _layer(drawn: Callable) -> Control:
+	var layer := Control.new()
+	layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.draw.connect(drawn)
+	add_child(layer)
+	return layer
+
+
+func _fit() -> void:
+	var window := Rect2(get_global_rect().position, size).grow(-RIM)
+	_sheet.cut_to(window, window.size.x * 0.5)
+	Sheet.cut(_under.material, window, window.size.x * 0.5)
+	_shown = 0
+	queue_redraw()
+
+
+func _process(delta: float) -> void:
 	if _fine_task >= 0 and WorkerThreadPool.is_task_completed(_fine_task):
 		WorkerThreadPool.wait_for_task_completion(_fine_task)
 		_fine_task = -1
 		map_texture = ImageTexture.create_from_image(_fine_image)
 		_fine_image = null
-	queue_redraw()
+		redrawn.emit()
+	if world == null or world.player == null or not is_visible_in_tree():
+		return
+	_look -= delta
+	if _look <= 0.0:
+		_look = LOOK_EVERY
+		_signs = signs()
+	var car: Node3D = world.player.vehicle
+	var full := size.x / FULL
+	_zoom = lerpf(_zoom, lerpf(CLOSE, FAR, clampf(absf(car.speed) / FAR_SPEED, 0.0, 1.0)) if car else CLOSE, minf(delta * 1.5, 1.0))
+	var origin := _origin()
+	var yaw: float = world.camera_rig.yaw
+	var search := _search()
+	var night: float = Materials.night
+	var now := hash([origin.snapped(Vector3.ONE * 0.1), snappedf(yaw, 0.004), snappedf(_heading(), 0.02), snappedf(_zoom, 0.004), snappedf(night, 0.05), full, _signs, world.route.ahead.size(), world.route.goal, search != null])
+	if now == _shown and search == null:
+		return
+	_shown = now
+	_sheet.aim(Vector2(origin.x, origin.z), _center(), scale_now(), yaw)
+	_sheet.light(lerpf(1.0, 0.72, night))
+	_under.queue_redraw()
+	_over.queue_redraw()
+
+
+## Who is after you (core/wanted.gd), or null while nobody is.
+func _search() -> Node:
+	var wanted := get_tree().get_first_node_in_group("wanted")
+	return wanted if wanted and wanted.stars > 0 else null
+
+
+func _origin() -> Vector3:
+	var player: Node3D = world.player
+	return player.vehicle.global_position if player.vehicle else player.global_position
+
+
+func _heading() -> float:
+	var player: Node3D = world.player
+	return player.vehicle.rotation.y if player.vehicle else player.facing()
 
 
 func _center() -> Vector2:
-	return Vector2(MAP_SIZE.x * 0.5, MAP_SIZE.y * 0.62)
+	return Vector2(size.x * 0.5, size.y * YOU)
+
+
+## Pixels to the metre. (A smaller window shows less ground, too, not only smaller.)
+func scale_now() -> float:
+	return _zoom * lerpf(1.0, size.x / FULL, 0.6)
 
 
 ## World position -> map pixel. The map turns with the camera so "up" is where you look.
 func to_map(p: Vector3, origin: Vector3, yaw: float) -> Vector2:
-	return _center() + (Vector2(p.x - origin.x, p.z - origin.z) * PIXELS_PER_METER).rotated(yaw)
+	return _center() + (Vector2(p.x - origin.x, p.z - origin.z) * scale_now()).rotated(yaw)
 
 
-func _corners(r: Rect2, origin: Vector3, yaw: float) -> PackedVector2Array:
-	return PackedVector2Array([
-		to_map(Vector3(r.position.x, 0, r.position.y), origin, yaw), to_map(Vector3(r.end.x, 0, r.position.y), origin, yaw),
-		to_map(Vector3(r.end.x, 0, r.end.y), origin, yaw), to_map(Vector3(r.position.x, 0, r.end.y), origin, yaw)])
+func _in_window(point: Vector2, margin := 0.0) -> bool:
+	return point.distance_to(size * 0.5) < size.x * 0.5 - RIM - margin
 
 
-func _clamp_to_edge(point: Vector2, margin: float) -> Vector2:
-	var c := _center()
-	var d := point - c
-	if Rect2(Vector2(margin, margin), MAP_SIZE - Vector2(margin, margin) * 2).has_point(point):
-		return point
-	var sx := INF if is_zero_approx(d.x) else ((MAP_SIZE.x - margin - c.x) if d.x > 0 else (margin - c.x)) / d.x
-	var sy := INF if is_zero_approx(d.y) else ((MAP_SIZE.y - margin - c.y) if d.y > 0 else (margin - c.y)) / d.y
-	return c + d * minf(sx, sy)
+## Where on the rim something outside the window is pinned: on the way to it from you.
+func _on_rim(point: Vector2, margin: float) -> Vector2:
+	var from := _center() - size * 0.5
+	var way := (point - _center()).normalized()
+	var radius := size.x * 0.5 - margin
+	var along := from.dot(way)
+	return _center() + way * (sqrt(maxf(along * along - from.length_squared() + radius * radius, 0.0)) - along)
+
+
+## The signs of what is on the map now, what matters most first: [{sign, at: Vector3,
+## pin}]. One with a `pin` is a goal: it stands on its point, and off the minimap it is
+## shown on the rim as `pin`.
+func signs() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var shops: Array[Dictionary] = []
+	var hands_full := GameState.carrying != ""
+	var parcel: Node3D = world.jobs.parcel_node() if world.get("jobs") else null
+	for item in get_tree().get_nodes_in_group("world_item"):
+		if item.is_queued_for_deletion():
+			continue
+		if item.has_tag("vendor"):
+			shops.append({"sign": &"shop", "at": item.global_position, "pin": &""})
+		elif item.has_tag("deliverable") and not hands_full:
+			(out if item == parcel else shops).append({"sign": &"goal" if item == parcel else &"parcel", "at": item.global_position, "pin": &"goal_far" if item == parcel else &""})
+		elif item.has_tag("dropoff") and GameState.carrying_tag("deliverable") and bool(item.get_meta("job", false)) == GameState.carrying_job:
+			out.append({"sign": &"goal", "at": item.global_position, "pin": &"goal_far"})
+	for target in get_tree().get_nodes_in_group("objective"):  # (a taxi caller, a fare's stop)
+		out.append({"sign": &"person" if target.is_in_group("npc") else &"goal", "at": target.global_position, "pin": &"goal_far"})
+	if world.route.waypoint != Vector3.INF:
+		out.append({"sign": &"mark", "at": world.route.waypoint, "pin": &"mark_far"})
+	if world.get("home"):
+		out.append({"sign": &"home", "at": world.home.global_position, "pin": &""})
+	for place: Dictionary in world.landmarks:
+		out.append({"sign": &"hospital" if place["role"] == "hospital" else &"police", "at": place["pos"], "pin": &""})
+	for station in get_tree().get_nodes_in_group("gas_station"):
+		out.append({"sign": &"fuel", "at": station.global_position, "pin": &""})
+	out.append_array(shops)
+	return out
+
+
+## Draws signs, [{sign, at: Vector2, pin}] in the canvas's pixels, what matters most first.
+## One that would lie on another that matters more is left out, but never a goal.
+static func draw_signs(canvas: CanvasItem, list: Array[Dictionary], sign_size: float) -> void:
+	var kept: Array[Dictionary] = []
+	for one in list:
+		if one["pin"] != &"" or not kept.any(func(other: Dictionary) -> bool: return other["pin"] == &"" and other["at"].distance_to(one["at"]) < SIGN_ROOM * sign_size):
+			kept.append(one)
+	kept.reverse()
+	for one in kept:
+		Icons.draw(canvas, one["sign"], one["at"], sign_size)
+
+
+## Looks again at once: something has just been taken on, marked or done.
+func look_again() -> void:
+	_look = 0.0
 
 
 ## An officer's view cone as a fan on the map: their place, then the arc at its reach.
@@ -148,137 +273,114 @@ func _cone_points(cop: Node3D, view: Vector2, origin: Vector3, yaw: float) -> Pa
 	return points
 
 
+## The way on a map: a bright line on a dark one, dashed where it is as the crow flies.
+## to_px: world metres (x, z) to the canvas.
+static func draw_way(canvas: CanvasItem, route: Node, to_px: Transform2D, width: float) -> void:
+	if route.ahead.is_empty():
+		return
+	var color := Style.MARK if route.kind == route.Kind.WAYPOINT else Style.WORK
+	var line := to_px * _flat_line(route.ahead)
+	var goal := to_px * Vector2(route.goal.x, route.goal.z)
+	var last := line[line.size() - 1]
+	if route.direct:
+		canvas.draw_dashed_line(line[0], goal, color, width, width * 2.4, true, true)
+		return
+	# (Points closer than a pixel or two would make a jagged ribbon.)
+	var kept := PackedVector2Array([line[0]])
+	for point in line:
+		if point.distance_squared_to(kept[kept.size() - 1]) > 2.0:
+			kept.append(point)
+	if kept.size() > 1:
+		canvas.draw_polyline(kept, Color("10202b"), width + 3.0, true)
+		canvas.draw_polyline(kept, color, width, true)
+	if last.distance_to(goal) > width * 3.0:
+		canvas.draw_dashed_line(last, goal, color, width * 0.6, width * 1.6, true, true)
+
+
+static func _flat_line(points: PackedVector3Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	out.resize(points.size())
+	for k in points.size():
+		out[k] = Vector2(points[k].x, points[k].z)
+	return out
+
+
+## The world's metres (x, z) to this control's pixels.
+func _to_px(origin: Vector3, yaw: float) -> Transform2D:
+	var zoom := scale_now()
+	return Transform2D(yaw, Vector2.ONE * zoom, 0.0, _center() - (Vector2(origin.x, origin.z) * zoom).rotated(yaw))
+
+
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, MAP_SIZE), COLOR_ROAD)
+	# What it stands on: a soft shadow, and the sea where there is no map.
+	var ground := Style.panel(Color("193a4b"), size.x * 0.5)
+	ground.corner_detail = 24
+	ground.shadow_color = Color(0, 0, 0, 0.35)
+	ground.shadow_size = 9
+	ground.shadow_offset = Vector2(0, 2)
+	draw_style_box(ground, Rect2(Vector2.ONE * RIM, size - Vector2.ONE * RIM * 2.0))
+
+
+func _draw_under() -> void:
 	if world == null or world.player == null:
 		return
-	var player: Node3D = world.player
-	var subject: Node3D = player.vehicle if player.vehicle else player
-	var origin := subject.global_position
+	var origin := _origin()
 	var yaw: float = world.camera_rig.yaw
+	draw_way(_under, world.route, _to_px(origin, yaw), 5.0 * size.x / FULL)
+	var search := _search()
+	if search == null:
+		return
+	# Out of their sight: the circle they are searching, round where you were last seen.
+	# Every officer near enough, with what they can see.
+	if not search.seen:
+		var middle := to_map(search.last_seen, origin, yaw)
+		var radius: float = search.search_radius() * scale_now()
+		_under.draw_circle(middle, radius, COLOR_SEARCH_FILL)
+		_under.draw_arc(middle, radius, 0.0, TAU, 48, COLOR_SEARCH, 1.6, true)
+	for cop in get_tree().get_nodes_in_group("police"):
+		var sight: Vector2 = search.cone(cop)
+		if search._can_tell(cop) and _in_window(to_map(cop.global_position, origin, yaw), -sight.y * scale_now()):
+			_under.draw_colored_polygon(_cone_points(cop, sight, origin, yaw), COLOR_CONE)
 
-	if map_texture:
-		# Draw the island picture in world space, turned and scaled like the rest of the map.
-		draw_set_transform(_center(), yaw, Vector2.ONE * PIXELS_PER_METER)
-		draw_texture_rect(map_texture, Rect2(map_rect.position - Vector2(origin.x, origin.z), map_rect.size), false)
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	# What the map window covers, in world metres (generous: the map turns).
-	var reach := MAP_SIZE.length() / PIXELS_PER_METER
-	var view := Rect2(origin.x - reach, origin.z - reach, reach * 2.0, reach * 2.0)
-	var road_width := RoadNetwork.HALF_WIDTH * 2.0 * PIXELS_PER_METER
-	for road in _roads:
-		if not view.intersects(road["bounds"]):
-			continue
-		var line := PackedVector2Array()
-		for p in road["points"]:
-			line.append(to_map(p, origin, yaw))
-		draw_polyline(line, COLOR_ROAD, road_width)
-	for house in _houses:
-		var c: Vector2 = house["center"]
-		if view.has_point(c):
-			var r: float = house["radius"] * 0.75 * PIXELS_PER_METER
-			draw_rect(Rect2(to_map(Vector3(c.x, 0, c.y), origin, yaw) - Vector2(r, r), Vector2(r, r) * 2.0), COLOR_HOUSE)
-	if view.intersects(_city):
-		draw_colored_polygon(_corners(_city, origin, yaw), COLOR_ROAD)
-		for corners in _blocks:
-			var points := PackedVector2Array()
-			for c in corners:
-				points.append(to_map(c, origin, yaw))
-			draw_colored_polygon(points, COLOR_BLOCK)
-		var parks: Array = world.get("city_parks") if world.get("city_parks") != null else []
-		for park in parks:
-			draw_colored_polygon(_corners(park, origin, yaw), COLOR_PARK)
 
-	var carrying_parcel := GameState.carrying_tag("deliverable")
-	var jobs: Node = world.get("jobs")
-	var job_active: bool = jobs != null and not jobs.active.is_empty()
-	for item in get_tree().get_nodes_in_group("world_item"):
-		if item.is_queued_for_deletion():
-			continue
-		var p := to_map(item.global_position, origin, yaw)
-		if item.has_tag("vendor"):
-			if Rect2(Vector2.ZERO, MAP_SIZE).has_point(p):
-				draw_circle(p, 4.0, COLOR_VENDOR)
-		elif item.has_tag("deliverable") and not carrying_parcel and GameState.carrying == "":
-			var job_parcel: bool = job_active and item == jobs.parcel_node()
-			if job_parcel:
-				var edge_p := _clamp_to_edge(p, 8.0)
-				draw_rect(Rect2(edge_p - Vector2(5, 5), Vector2(10, 10)), Color(0, 0, 0, 0.6))
-				draw_rect(Rect2(edge_p - Vector2(4, 4), Vector2(8, 8)), COLOR_PARCEL)
-			elif Rect2(Vector2.ZERO, MAP_SIZE).has_point(p):
-				draw_rect(Rect2(p - Vector2(3, 3), Vector2(6, 6)), COLOR_PARCEL)
-		elif item.has_tag("dropoff") and carrying_parcel and bool(item.get_meta("job", false)) == GameState.carrying_job:
-			var edge := _clamp_to_edge(p, 8.0)
-			draw_circle(edge, 6.5, Color(0, 0, 0, 0.6))
-			draw_circle(edge, 5.0, COLOR_DROPOFF)
+func _draw_over() -> void:
+	if world == null or world.player == null:
+		return
+	var origin := _origin()
+	var yaw: float = world.camera_rig.yaw
+	var full := size.x / FULL
+	var half := size.x * 0.5
+	_over.draw_arc(size * 0.5, half - RIM * 0.5, 0.0, TAU, 72, Color("0f171c"), RIM + 1.0, true)
+	_over.draw_arc(size * 0.5, half - RIM - 0.5, 0.0, TAU, 72, Color(1, 1, 1, 0.22), 1.0, true)
 
-	for station in get_tree().get_nodes_in_group("gas_station"):
-		var g := to_map(station.global_position, origin, yaw)
-		if Rect2(Vector2.ZERO, MAP_SIZE).has_point(g):
-			draw_rect(Rect2(g - Vector2(4, 4), Vector2(8, 8)), Color(0, 0, 0, 0.6))
-			draw_rect(Rect2(g - Vector2(3, 3), Vector2(6, 6)), Color("e04a3a"))
+	# North, on the rim.
+	var north := _on_rim(_center() + Vector2(0, -900).rotated(yaw), RIM)
+	_over.draw_circle(north, 9.0, Color("0f171c"), true, -1.0, true)
+	var font := Style.font(true)
+	_over.draw_string(font, north + Vector2(-10, 4.6), "N", HORIZONTAL_ALIGNMENT_CENTER, 20, 12, Style.TEXT)
 
-	# Police station (blue) and hospital (white with a red cross).
-	if world.get("landmarks"):
-		for l in world.landmarks:
-			var m := to_map(l["pos"], origin, yaw)
-			if not Rect2(Vector2.ZERO, MAP_SIZE).has_point(m):
-				continue
-			draw_rect(Rect2(m - Vector2(5, 5), Vector2(10, 10)), Color(0, 0, 0, 0.6))
-			if l["role"] == "hospital":
-				draw_rect(Rect2(m - Vector2(4, 4), Vector2(8, 8)), Color.WHITE)
-				draw_rect(Rect2(m - Vector2(1, 3), Vector2(2, 6)), Color("d94a4a"))
-				draw_rect(Rect2(m - Vector2(3, 1), Vector2(6, 2)), Color("d94a4a"))
-			else:
-				draw_rect(Rect2(m - Vector2(4, 4), Vector2(8, 8)), Color("3a6ee0"))
-	# Home: a little green house, at its shutter.
-	var home: Node3D = world.get("home")
-	if home:
-		var h := to_map(home.global_position, origin, yaw)
-		if Rect2(Vector2.ZERO, MAP_SIZE).has_point(h):
-			draw_home(self, h)
-	# While you're wanted: out of their sight, the circle they are searching round where
-	# you were last seen; and every officer near enough with what they can see, a cone.
-	var wanted_node := get_tree().get_first_node_in_group("wanted")
-	if wanted_node and wanted_node.stars > 0:
-		if not wanted_node.seen:
-			var at := to_map(wanted_node.last_seen, origin, yaw)
-			var r: float = wanted_node.search_radius() * PIXELS_PER_METER
-			if Rect2(Vector2.ZERO, MAP_SIZE).grow(r).has_point(at):
-				draw_circle(at, r, COLOR_SEARCH_FILL)
-				draw_arc(at, r, 0.0, TAU, 40, COLOR_SEARCH, 1.5)
-			var mark := _clamp_to_edge(at, 8.0)
-			draw_colored_polygon(PackedVector2Array([mark + Vector2(0, -6), mark + Vector2(6, 0), mark + Vector2(0, 6), mark + Vector2(-6, 0)]), Color(0, 0, 0, 0.6))
-			draw_colored_polygon(PackedVector2Array([mark + Vector2(0, -4.5), mark + Vector2(4.5, 0), mark + Vector2(0, 4.5), mark + Vector2(-4.5, 0)]), COLOR_SEARCH)
+	var search := _search()
+	if search:
 		var flash := fmod(Time.get_ticks_msec() / 250.0, 2.0) < 1.0
 		for cop in get_tree().get_nodes_in_group("police"):
-			var c := to_map(cop.global_position, origin, yaw)
-			var sight: Vector2 = wanted_node.cone(cop)
-			if not Rect2(Vector2.ZERO, MAP_SIZE).grow(sight.y * PIXELS_PER_METER).has_point(c):
-				continue
-			if wanted_node._can_tell(cop):
-				draw_colored_polygon(_cone_points(cop, sight, origin, yaw), COLOR_CONE)
-			if Rect2(Vector2.ZERO, MAP_SIZE).has_point(c):
-				draw_circle(c, 4.0, Color(0, 0, 0, 0.6))
-				draw_circle(c, 3.0, Color("3a6ee0") if flash else Color("e04a3a"))
+			var at := to_map(cop.global_position, origin, yaw)
+			if _in_window(at, 4.0):
+				_over.draw_circle(at, 5.4, Color("0f171c"), true, -1.0, true)
+				_over.draw_circle(at, 4.0, Color("4a86ff") if flash else Color("ff5a4e"), true, -1.0, true)
+		if not search.seen:
+			var last := to_map(search.last_seen, origin, yaw)
+			if not _in_window(last, 6.0):
+				last = _on_rim(last, RIM)
+			_over.draw_colored_polygon(PackedVector2Array([last + Vector2(0, -8), last + Vector2(8, 0), last + Vector2(0, 8), last + Vector2(-8, 0)]), Color("0f171c"))
+			_over.draw_colored_polygon(PackedVector2Array([last + Vector2(0, -5.5), last + Vector2(5.5, 0), last + Vector2(0, 5.5), last + Vector2(-5.5, 0)]), COLOR_SEARCH)
 
-	# Objectives (a taxi caller, a fare's destination), pinned to the edge when far.
-	for target in get_tree().get_nodes_in_group("objective"):
-		var edge := _clamp_to_edge(to_map(target.global_position, origin, yaw), 8.0)
-		draw_circle(edge, 6.5, Color(0, 0, 0, 0.6))
-		draw_circle(edge, 5.0, COLOR_DROPOFF)
+	var inside: Array[Dictionary] = []
+	for one in _signs:
+		var at := to_map(one["at"], origin, yaw)
+		if _in_window(at, 9.0):
+			inside.append({"sign": one["sign"], "at": at, "pin": one["pin"]})
+		elif one["pin"] != &"":
+			Icons.draw(_over, one["pin"], _on_rim(at, RIM + 1.0), 1.0)
+	draw_signs(_over, inside, 0.82 * lerpf(1.0, full, 0.4))
 
-	# North marker on the edge.
-	var north := _clamp_to_edge(_center() + Vector2(0, -400).rotated(yaw), 10.0)
-	draw_circle(north, 8.0, Color(0, 0, 0, 0.55))
-	draw_string(ThemeDB.fallback_font, north + Vector2(-4.5, 4.5), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
-
-	# The player's arrow.
-	var facing: float = subject.rotation.y if player.vehicle else player.facing()
-	var forward := Vector2(-sin(facing), -cos(facing)).rotated(yaw)
-	var right := Vector2(-forward.y, forward.x)
-	var c := _center()
-	var arrow := PackedVector2Array([c + forward * 9.0, c - forward * 6.0 + right * 6.0, c - forward * 3.0, c - forward * 6.0 - right * 6.0])
-	draw_colored_polygon(arrow, Color.WHITE)
-	draw_polyline(PackedVector2Array([arrow[0], arrow[1], arrow[2], arrow[3], arrow[0]]), Color(0, 0, 0, 0.6), 1.5)
-	draw_rect(Rect2(Vector2.ZERO, MAP_SIZE), Color(0, 0, 0, 0.6), false, 2.0)
+	Icons.draw(_over, &"me", _center(), lerpf(1.0, full, 0.5), yaw - _heading())

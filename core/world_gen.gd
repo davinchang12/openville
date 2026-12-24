@@ -185,35 +185,6 @@ func vegetation(x: float, z: float, h: float, slope: float) -> String:
 	return ""
 
 
-## A small top-down picture of the whole world, for the minimap and the phone map.
-## World-space rectangle covered by map_image().
+## The whole world from above (x, z): what its map shows.
 func map_rect() -> Rect2:
 	return Rect2(origin - Vector2.ONE * size * 0.5, Vector2.ONE * size)
-
-
-func map_image(resolution: int) -> Image:
-	var image := Image.create(resolution, resolution, false, Image.FORMAT_RGB8)
-	var step := size / resolution
-	var water := Color("2a6f8f")
-	for iy in resolution:
-		for ix in resolution:
-			var x := origin.x - size * 0.5 + (ix + 0.5) * step
-			var z := origin.y - size * 0.5 + (iy + 0.5) * step
-			var h := height(x, z)
-			var c: Color
-			if h < sea_level:
-				c = water.darkened(clampf((sea_level - h) / 40.0, 0.0, 0.5))
-			else:
-				var slope := absf(height(x + step, z) - h) / step
-				c = ground_color(x, z, h, slope)
-				c = c.lightened(clampf(h / 600.0, 0.0, 0.3))
-			image.set_pixel(ix, iy, c)
-	if roads:
-		var to_pixel := func(x: float, z: float) -> Vector2:
-			return Vector2((x - origin.x + size * 0.5) / step, (z - origin.y + size * 0.5) / step)
-		for edge in roads.edges:
-			for p in edge["points"]:
-				var q: Vector2 = to_pixel.call(p.x, p.z)
-				if q.x >= 0 and q.y >= 0 and q.x < resolution and q.y < resolution:
-					image.set_pixel(int(q.x), int(q.y), Color("3c3c3a"))
-	return image
