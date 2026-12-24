@@ -278,8 +278,9 @@ def figures(got: dict, limits: dict) -> tuple:
     """What a stretch takes (by its name and what of it, in yardsticks), the hitches, and the
     shaders made while playing."""
     times, hitches, shaders = {}, [], []
+    # (One for all of it: timed for so short a while, a single one is a tenth off either way.)
+    yard = statistics.median(one["yardstick"] for one in got["stretches"])
     for index, one in enumerate(got["stretches"]):
-        yard = one["yardstick"]
         turns = turns_of(got, one)
         if not one["frames"]:
             continue
