@@ -314,7 +314,7 @@ func _check_old_save(t: Node) -> void:
 	_main.load_game()
 	await t.frames(5)
 	t.check(Vector2(_main.player.global_position.x - here.x, _main.player.global_position.z - here.z).length() < 0.5, "a save of today has you where you were")
-	GameState.delete_save() if GameState.has_method("delete_save") else DirAccess.remove_absolute(GameState.save_path)
+	DirAccess.remove_absolute(GameState.save_path)
 
 
 func _check_towns(t: Node) -> void:
