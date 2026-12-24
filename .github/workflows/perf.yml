@@ -21,7 +21,7 @@ concurrency:
 env:
   GODOT_VERSION: 4.7.2-stable
   TEMPLATES_DIR: 4.7.2.stable
-  BASE: wave/five
+  BASE: 2499c86e9357159b39e0cf6ff7defa6022262292
 
 jobs:
   browser:
