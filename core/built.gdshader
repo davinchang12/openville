@@ -28,7 +28,7 @@ uniform float lit[6];
 
 const float PLASTIC = 1.0;
 const float LACQUER = 2.0;
-const float LIGHT = 3.0;
+const float SHINING = 3.0;
 const float WINDOW = 4.0;
 const float SIGNAL = 5.0;
 const float FACE = 6.0;
@@ -105,7 +105,7 @@ void fragment() {
 		rough = 0.24;
 		metal = 0.2;
 		gloss = 0.65;
-	} else if (made == LIGHT) {
+	} else if (made == SHINING) {
 		shine = lamp * (0.3 + city_night * 3.0);
 		rough = 0.5;
 		takes_light = 0.0;

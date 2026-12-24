@@ -13,6 +13,7 @@ const Buildings := preload("res://core/city_buildings.gd")
 ## Blocks each way in one mesh.
 const SQUARE := 4
 const PLAIN := 0
+const ROOF := 7
 
 static var _shapes := {}
 
@@ -111,11 +112,12 @@ func _mass(at: Transform3D, m: Dictionary, own: int, number: int) -> void:
 	for side: Array in [["front", size.x], ["side", size.z]]:
 		var wide := maxf(1.0, roundf(float(side[1]) / float(m["bay"])))
 		_shape(_unit(side[0]), stand, color, code, Transform2D(Vector2(wide, 0), Vector2(0, up), Vector2.ZERO))
-	var roof_code := code if look == 6 else MeshBatcher.face_code(PLAIN, 0, number)
-	if float(m["hip"]) > 0.0:
+	var hip := float(m["hip"]) > 0.0
+	var roof_code := code if look == 6 else MeshBatcher.face_code(PLAIN if hip else ROOF, own, number)
+	if hip:
 		_shape(Buildings.hip_roof(size, m["hip"], 0.4, m.get("ridge", false)), foot * Transform3D(Basis(), Vector3(0, size.y, 0)), m["roof"], roof_code)
 	else:
-		_shape(_unit("top"), stand, m["roof"], code if look == 6 else MeshBatcher.face_code(ROOF, own, number), Transform2D(Vector2(size.z * 0.5, 0), Vector2(0, size.x * 0.5), Vector2.ZERO))
+		_shape(_unit("top"), stand, m["roof"], roof_code, Transform2D(Vector2(size.z * 0.5, 0), Vector2(0, size.x * 0.5), Vector2.ZERO))
 
 
 func _shape(shape: Array, at: Transform3D, color: Color, code: float, windows := Transform2D()) -> void:
