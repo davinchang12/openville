@@ -10,8 +10,9 @@ extends Node2D
 
 const ROAD := Color("b3bbb9")
 const EDGE := Color("2f3b40")
-const BLOCK := Color("56636a")
+const BLOCK := Color("98a3a3")
 const BUILDING := Color("6d7a80")
+const YARD := Color("6a8069")
 const PARK := Color("4f7a57")
 const PATH := Color("6d9170")
 const PIER := Color("b59a72")
@@ -196,15 +197,7 @@ static func drawing(roads: Array[Dictionary], city: Rect2, blocks: Array[Rect2],
 	for one in roads:
 		pen.stroke(one["line"], Stroke.ROAD, ROAD)
 	for block in blocks:
-		pen.box(block, 5.0, BLOCK)
-		# Houses stand all round a block, in rows, their yards behind them.
-		var lots := block.grow(-3.0)
-		var half := (lots.size.x - 1.4) * 0.5
-		for x: float in [lots.position.x, lots.end.x - half]:
-			pen.box(Rect2(x, lots.position.y, half, 10.6), 1.4, BUILDING)
-			pen.box(Rect2(x, lots.end.y - 10.6, half, 10.6), 1.4, BUILDING)
-		for x: float in [lots.position.x, lots.end.x - 10.6]:
-			pen.box(Rect2(x, lots.position.y + 12.0, 10.6, lots.size.y - 24.0), 1.4, BUILDING)
+		_block(pen, block)
 	for park: Rect2 in parks:
 		pen.box(park.grow(1.0), 4.0, PARK)
 		var middle := park.get_center()
@@ -215,6 +208,40 @@ static func drawing(roads: Array[Dictionary], city: Rect2, blocks: Array[Rect2],
 		var c: Array = house["corners"]
 		pen.fill(PackedVector2Array([c[0], c[1], c[3], c[2]]), BUILDING)
 	return pen.mesh()
+
+
+## A block of the city: houses along its four streets, some wider and deeper than others,
+## and the green yards behind them, here and there open to the street. (Its own dice, so
+## a block looks the same every time and the city's are left alone.)
+static func _block(pen: Pen, block: Rect2) -> void:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = hash(Vector2i(block.position))
+	pen.box(block, 5.0, BLOCK)
+	var lots := block.grow(-2.6)
+	pen.box(lots, 2.0, YARD)
+	var deep := lots.size.x * 0.36
+	var turned := dice.randf() < 0.5
+	for side in 4:
+		# (Two rows from corner to corner, across or down, then the other two between them.)
+		var beside := side > 1
+		var from := deep + 0.5 if beside else 0.0
+		var end := lots.size.x - from
+		var open := beside and dice.randf() < 0.4
+		while from < end - 1.0:
+			var wide := dice.randf_range(0.18, 0.34) * lots.size.x
+			if end - from - wide < 0.18 * lots.size.x:
+				wide = end - from
+			var depth := deep * dice.randf_range(0.6, 1.0)
+			var tone := BUILDING.lightened(dice.randf_range(0.0, 0.14))
+			if not open:
+				var back := 0.0 if side % 2 == 0 else lots.size.x - depth
+				var house := Rect2(from, back, wide - 0.5, depth)
+				if beside != turned:
+					house = Rect2(back, from, depth, wide - 0.5)
+				house.position += lots.position
+				pen.fill(PackedVector2Array([house.position, Vector2(house.end.x, house.position.y), house.end, Vector2(house.position.x, house.end.y)]), tone)
+			open = false
+			from += wide
 
 
 ## Puts shapes in the mesh. A vertex is where it is in the world; its UV is which way the

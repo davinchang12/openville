@@ -241,11 +241,16 @@ func _draw_over() -> void:
 	for one in shown:
 		if one["pin"] != &"":
 			standing.append(one["at"])
-	if world.world_gen and world.world_gen.roads:
-		for town: Dictionary in world.world_gen.roads.settlements:
-			_draw_name(String(town["name"]), town["center"], 14 if town["kind"] == "town" else 12, standing)
+	# The city's name first, then the towns', then the villages': one that would run into a
+	# name already there is left out, its dot stays.
+	var written: Array[Rect2] = []
 	if _zoom < TOWN_DOTS:
-		_draw_name(Content.display_name(world.region), CityBuilder.footprint(world.city_cfg).get_center(), 15, standing)
+		_draw_name(Content.display_name(world.region), CityBuilder.footprint(world.city_cfg).get_center(), 15, standing, written)
+	if world.world_gen and world.world_gen.roads:
+		for font_size: int in [14, 12]:
+			for town: Dictionary in world.world_gen.roads.settlements:
+				if (town["kind"] == "town") == (font_size == 14):
+					_draw_name(String(town["name"]), town["center"], font_size, standing, written)
 	Minimap.draw_signs(_over, shown, 0.95)
 	var player: Node3D = world.player
 	Icons.draw(_over, &"me", you, 1.0, -(player.vehicle.rotation.y if player.vehicle else player.facing()))
@@ -253,7 +258,7 @@ func _draw_over() -> void:
 		Icons.draw(_over, &"cross_hair", _clear().get_center())
 
 
-func _draw_name(text: String, place: Vector2, font_size: int, standing: Array[Vector2]) -> void:
+func _draw_name(text: String, place: Vector2, font_size: int, standing: Array[Vector2], written: Array[Rect2]) -> void:
 	var at := to_map(place)
 	if text == "" or not Rect2(Vector2.ZERO, size).grow(60.0).has_point(at):
 		return
@@ -262,7 +267,17 @@ func _draw_name(text: String, place: Vector2, font_size: int, standing: Array[Ve
 	if _zoom < TOWN_DOTS:
 		Icons.draw(_over, &"town", at)
 	var under := standing.any(func(on: Vector2) -> bool: return on.distance_to(at) < 26.0)
-	var from := at + Vector2(-width * 0.5, 14.0 + font_size if under else -10.0)
-	from.x = clampf(from.x, 8.0, maxf(size.x - width - 8.0, 8.0))
+	var from := Vector2.ZERO
+	var free := false
+	for below: bool in [under, not under]:  # (the other side of its dot, if this one is taken)
+		from = at + Vector2(-width * 0.5, 14.0 + font_size if below else -10.0)
+		from.x = clampf(from.x, 8.0, maxf(size.x - width - 8.0, 8.0))
+		var lies := Rect2(from.x, from.y - font_size, width, font_size * 1.2)
+		if not written.any(func(other: Rect2) -> bool: return other.intersects(lies)):
+			written.append(lies)
+			free = true
+			break
+	if not free:
+		return
 	_over.draw_string_outline(font, from, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 5, Color(0.05, 0.09, 0.11, 0.75))
 	_over.draw_string(font, from, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Style.TEXT)

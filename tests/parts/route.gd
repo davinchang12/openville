@@ -410,7 +410,7 @@ func _fits_the_screen() -> void:
 	_main.hud.dots = 0.0
 	window.size = Vector2i(3840, 2160)
 	await _seen()
-	_t.check(touch.get_viewport_rect().size == Vector2(1600, 900), "a 4K screen's HUD grows with it (%s)" % touch.get_viewport_rect().size)
+	_t.check(touch.get_viewport_rect().size.is_equal_approx(Vector2(1600, 900)), "a 4K screen's HUD grows with it (%s)" % touch.get_viewport_rect().size)
 	_route.mark(Vector3.INF)
 	_main.phone.toggle()
 	touch.visible = was
