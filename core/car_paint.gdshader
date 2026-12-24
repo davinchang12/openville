@@ -51,7 +51,7 @@ void fragment() {
 	} else {
 		// Dust off the road, up to the sills.
 		color *= mix(vec3(0.8, 0.77, 0.72), vec3(1.0), smoothstep(0.12, 0.62, place.y));
-		if (finish.r > 0.03) {
+		if (finish.r > 0.03 && finish.r < 0.12) {
 			shine += color * vec3(0.72, 0.65, 0.52) * city_night;
 		}
 	}
