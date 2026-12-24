@@ -430,13 +430,35 @@ func _by_bus() -> void:
 	main.wanted.clear()
 
 
+## The two stops of one line between which the bus gains most on whoever walks: [buses, its
+## calls, from, to]. (Round a few corners it gains nothing: it waits at every stop.)
+func _worth_a_bus() -> Array:
+	var best := []
+	var gains := -INF
+	var ways: RefCounted = main.ways_on_foot
+	for calls: Array in buses.calls():
+		var table: Timetable = calls[0]["table"]
+		for a in calls.size():
+			for b in calls.size():
+				if a == b:
+					continue
+				var from: Vector3 = calls[a]["at"]
+				var to: Vector3 = calls[b]["at"]
+				var gain: float = ways.length(from, ways.route(from, to), to) / player.WALK_SPEED - fposmod(table.arrives[b] - table.arrives[a], table.round_time)
+				if gain > gains:
+					gains = gain
+					best = [buses, calls, a, b]
+	print("  between two stops a bus gains up to %.0f s on whoever walks" % gains)
+	return best
+
+
 ## A place marked a long walk off, with a station or a stop near you and near it: the phone
 ## offers the way by train or bus, and the line goes there, and on from where you get off.
 func _the_faster_way() -> void:
 	var route: Node = main.route
 	GameState.money = 100
 	main.wanted.clear()
-	for one: Array in [[railway, railway.calls()[0], 0, 2], [buses, buses.calls()[1], 0, 2]]:
+	for one: Array in [[railway, railway.calls()[0], 0, 2], _worth_a_bus()]:
 		var service: Node = one[0]
 		var from: Dictionary = one[1][one[2]]
 		var to: Dictionary = one[1][one[3]]
@@ -445,18 +467,20 @@ func _the_faster_way() -> void:
 		# (One that has just left is not faster than walking, everywhere: here one comes.)
 		var next: Dictionary = service.next_at(from["stop"])
 		service.on_time(next["unit"])
-		Passenger.pass_time(main.day_night, maxf(service.until(next["unit"], from["stop"]) - 15.0, 0.0))
+		Passenger.pass_time(main.day_night, maxf(service.until(next["unit"], from["stop"]) - 10.0, 0.0))
 		await t.frames(5)
 		route.mark(beside)
 		var ride: Dictionary = route.ride
 		var called: String = service.stop_name(from["stop"])
-		t.check(not ride.is_empty() and float(ride["seconds"]) < float(ride["on_foot"]) - 20.0, "from %s to %s there is something faster than walking (%s; %.0f m on foot, the next in %.0f s, there in %.0f s)" % [called, service.stop_name(to["stop"]), ride, route.metres, service.until(next["unit"], from["stop"]), service.until(next["unit"], to["stop"])])
+		t.check(not ride.is_empty() and float(ride["seconds"]) < float(ride["on_foot"]) - 10.0, "from %s to %s there is something faster than walking (%s; %.0f m on foot, the next in %.0f s, there in %.0f s)" % [called, service.stop_name(to["stop"]), ride, route.metres, service.until(next["unit"], from["stop"]), service.until(next["unit"], to["stop"])])
 		if ride.is_empty():
 			continue
 		var walk: float = route.metres
 		t.check(not route.by_ride and absf(float(ride["on_foot"]) - walk / player.WALK_SPEED) < 1.0, "until you take it the line is the way on foot (%.0f m)" % walk)
 		main.phone._show("map")
 		t.check(main.phone._ride_button.visible, "the phone's map offers it (%s)" % main.phone._ride_button.text)
+		var times := RegEx.create_from_string("\\d+(:\\d+)?").search_all(main.phone._ride_button.text.get_slice(": ", 1))
+		t.check(times.size() == 2 and times[0].get_string() != times[1].get_string(), "and says how much sooner you are there")
 		main.phone._ride_button.pressed.emit()
 		t.check(route.by_ride and Vector2(route.ahead[-1].x - ride["at"].x, route.ahead[-1].z - ride["at"].z).length() < 60.0, "taken, the line goes to where it stops")
 		main.phone._ride_button.pressed.emit()
@@ -464,7 +488,7 @@ func _the_faster_way() -> void:
 		route.take_ride(true)
 		service = ride["service"]
 		# (As if you had got on there: what comes before is in the checks above.)
-		var unit: int = next["unit"]
+		var unit: int = service.next_at(ride["from"])["unit"]
 		for k in 600:
 			if service.body_of(unit):
 				break

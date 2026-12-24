@@ -12,7 +12,7 @@ const NEAREST := 2
 const ROUND_CORNERS := 1.25
 ## Nobody asks for a walk shorter than this, nor to be there so little sooner (s).
 const LEAST_WALK := 90.0
-const SAVES := 20.0
+const SAVES := 10.0
 ## On at a door and settled, off and out of the station (s).
 const ON_AND_OFF := 8.0
 

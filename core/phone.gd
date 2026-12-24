@@ -471,10 +471,13 @@ func _refresh_next() -> void:
 	_place_spot.queue_redraw()
 	var offers: bool = not route.ride.is_empty()
 	if offers:
-		var minutes := func(seconds: float) -> int: return maxi(1, roundi(seconds / 60.0))
-		var on_foot: int = minutes.call(route.ride["on_foot"])
-		_ride_button.text = Content.t("ride_not", [on_foot]) if route.by_ride else Content.t("ride_offer", [
-			Content.t("ride_train" if route.ride["service"] == world.systems["railway"] else "ride_bus"), route.ride["service"].stop_name(route.ride["from"]), minutes.call(route.ride["seconds"]), on_foot])
+		# (Both to the second where in whole minutes they are the same.)
+		var rides := maxi(1, roundi(route.ride["seconds"] / 60.0))
+		var walks := maxi(1, roundi(route.ride["on_foot"] / 60.0))
+		var to_the_second := func(seconds: float) -> String: return "%d:%02d" % [int(seconds) / 60, int(seconds) % 60]
+		var times: Array = [rides, walks] if rides != walks else [to_the_second.call(route.ride["seconds"]), to_the_second.call(route.ride["on_foot"])]
+		_ride_button.text = Content.t("ride_not", [walks]) if route.by_ride else Content.t("ride_offer", [
+			Content.t("ride_train" if route.ride["service"] == world.systems["railway"] else "ride_bus"), route.ride["service"].stop_name(route.ride["from"])] + times)
 	if _ride_button.visible != offers:
 		_ride_button.visible = offers
 		_fit_card()
