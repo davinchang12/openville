@@ -5673,9 +5673,15 @@ func _run() -> void:
 	var dg_city: Dictionary = _main.region["city"]
 	var dg_cell: float = float(dg_city.get("block_size", 40.0)) + float(dg_city.get("road_width", 12.0))
 	var dg_town := Rect2(0, 0, int(dg_city.get("blocks_x", 3)) * dg_cell, int(dg_city.get("blocks_z", 3)) * dg_cell)
+	# (The one furthest from a crossing: in the middle of one there is no kerb on the far side
+	# of the car, and its driver is off down whichever street is nearest without rounding it.)
+	var dg_from_crossing := func(dg_o: Node) -> float:
+		var dg_at: Vector3 = dg_o.global_position
+		return maxf(absf(dg_at.x - roundf(dg_at.x / dg_cell) * dg_cell), absf(dg_at.z - roundf(dg_at.z / dg_cell) * dg_cell))
 	var dg_plain := func() -> Node3D:
 		var dg_in_town := func(dg_o: Node) -> bool: return dg_town.has_point(Vector2(dg_o.global_position.x, dg_o.global_position.z))  # (not on its way out)
-		var dg_c: Node3D = _main.traffic.cars().filter(func(dg_o: Node) -> bool: return not dg_o.police and not dg_o.locked and not dg_o.def.get("rider_visible", false) and dg_in_town.call(dg_o))[0]
+		var dg_any: Array = _main.traffic.cars().filter(func(dg_o: Node) -> bool: return not dg_o.police and not dg_o.locked and not dg_o.def.get("rider_visible", false) and dg_in_town.call(dg_o))
+		var dg_c: Node3D = dg_any.reduce(func(dg_a: Node, dg_b: Node) -> Node: return dg_b if dg_from_crossing.call(dg_b) > dg_from_crossing.call(dg_a) else dg_a)
 		dg_c.driver["fighter"] = false
 		dg_c.driver["locks"] = false
 		return dg_c
