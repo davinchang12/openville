@@ -9,6 +9,7 @@ const CONTENT_ROOT := "res://content"
 var palette: Dictionary = {}    # color name -> Color
 var items: Dictionary = {}      # item id -> definition
 var vehicles: Dictionary = {}   # vehicle id -> definition
+var weapons: Dictionary = {}    # weapon id -> definition
 var regions: Dictionary = {}    # region id -> definition
 var strings: Dictionary = {}    # language -> { key -> text }
 var language := "en"
@@ -24,6 +25,7 @@ func load_all() -> void:
 	palette.clear()
 	items.clear()
 	vehicles.clear()
+	weapons.clear()
 	regions.clear()
 	strings.clear()
 	errors.clear()
@@ -40,6 +42,7 @@ func load_all() -> void:
 
 	_load_definitions(CONTENT_ROOT + "/base/items", "base", items)
 	_load_definitions(CONTENT_ROOT + "/base/vehicles", "base", vehicles)
+	_load_definitions(CONTENT_ROOT + "/base/weapons", "base", weapons)
 
 	var regions_dir := DirAccess.open(CONTENT_ROOT + "/regions")
 	if regions_dir:
@@ -52,6 +55,7 @@ func load_all() -> void:
 				errors.append("Region '%s' has no valid region.json" % region_id)
 			_load_definitions(region_path + "/items", region_id, items)
 			_load_definitions(region_path + "/vehicles", region_id, vehicles)
+			_load_definitions(region_path + "/weapons", region_id, weapons)
 
 	for message in errors:
 		push_warning("[content] " + message)

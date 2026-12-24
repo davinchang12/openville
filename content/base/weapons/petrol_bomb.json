@@ -1,0 +1,23 @@
+{
+	"id": "base.petrol_bomb",
+	"name": {"en": "Petrol bomb", "id": "Bom molotov"},
+	"class": "thrown",
+	"carry": "thrown",
+	"hold": "one",
+	"damage": 26,
+	"parts": {"head": 1, "torso": 1, "limb": 1},
+	"reach": 45,
+	"rate": 1.1,
+	"throw": 15,
+	"blast": 2.6,
+	"burns": 11,
+	"most": 6,
+	"economy": {"price": 60},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors",
+	"model": {"parts": [
+		{"type": "loft", "sections": [[-0.165, 0.0115, 0.0115, -0.0115, 0.0115], [-0.1, 0.0135, 0.0135, -0.0135, 0.0135], [-0.075, 0.026, 0.026, -0.026, 0.026], [-0.05, 0.034, 0.034, -0.034, 0.034], [0.075, 0.0345, 0.0345, -0.0345, 0.0345], [0.084, 0.029, 0.029, -0.029, 0.029]], "corner": 1, "points": 16, "color": "tea", "material": "glass"},
+		{"type": "cylinder", "size": [0.0705, 0.06, 0.0705], "offset": [0, 0, 0.012], "rot": [90, 0, 0], "color": "cup_white", "material": "carpaint"},
+		{"type": "loft", "sections": [[-0.215, 0.005, 0.005, -0.009, 0.014], [-0.195, 0.0135, 0.0135, -0.012, 0.013], [-0.165, 0.0095, 0.0095, -0.0095, 0.0095]], "corner": 0.8, "points": 10, "color": "cup_white", "material": "cloth"}
+	]}
+}

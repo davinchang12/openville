@@ -1,0 +1,19 @@
+{
+	"id": "base.bat",
+	"name": {"en": "Ash bat", "id": "Pemukul kayu"},
+	"class": "melee",
+	"carry": "melee",
+	"hold": "one",
+	"damage": 55,
+	"parts": {"head": 1, "torso": 1, "limb": 1},
+	"reach": 2.1,
+	"rate": 1.6,
+	"economy": {"price": 40},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors",
+	"model": {"parts": [
+		{"type": "loft", "sections": [[-0.68, 0.011, 0.011, -0.011, 0.011], [-0.67, 0.0235, 0.0235, -0.0235, 0.0235], [-0.63, 0.031, 0.031, -0.031, 0.031], [-0.42, 0.0315, 0.0315, -0.0315, 0.0315], [-0.2, 0.022, 0.022, -0.022, 0.022], [-0.05, 0.014, 0.014, -0.014, 0.014], [0.1, 0.0125, 0.0125, -0.0125, 0.0125]], "corner": 1, "points": 14, "color": "bun", "material": "carpaint"},
+		{"type": "cylinder", "size": [0.03, 0.19, 0.03], "offset": [0, 0, 0.005], "rot": [90, 0, 0], "color": "navy", "material": "cloth"},
+		{"type": "loft", "sections": [[0.092, 0.013, 0.013, -0.013, 0.013], [0.1, 0.0225, 0.0225, -0.0225, 0.0225], [0.115, 0.022, 0.022, -0.022, 0.022], [0.122, 0.012, 0.012, -0.012, 0.012]], "corner": 1, "points": 14, "color": "bun", "material": "wood"}
+	]}
+}
