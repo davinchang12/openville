@@ -2444,12 +2444,13 @@ func _run() -> void:
 	wanted.heat = 6.0
 	wanted._set_stars(3)
 	wanted.spotted()
+	wanted.still = wanted.GIVES_UP_AFTER + 0.1
 	var waited := 0
 	while wanted.stars > 0 and waited < 900:
 		await frames(10)
 		waited += 10
 	check(wanted.stars == 0 and GameState.money == 500 - 3 * int(_main.region["police"]["fine_per_star"]), "caught: busted, fined per star ($%d left, %.1f s)" % [GameState.money, waited / 60.0])
-	check(GameState.health < GameState.MAX_HEALTH, "from three stars they get rough first (%.0f health)" % GameState.health)
+	check(GameState.health == GameState.MAX_HEALTH, "you stood still for it: from three stars they fire, but not on someone who gives up (%.0f health)" % GameState.health)
 	check(not station.is_empty() and _flat_distance(player.global_position, station["pos"]) < 1.0, "out the police station's front door")
 	# Wanted, far out of sight: backup comes, then the police give up.
 	player.global_position = Vector3(2.5, 0, 22) + Vector3(0, 0, -400)

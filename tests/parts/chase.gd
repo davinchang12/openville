@@ -208,15 +208,18 @@ func _at_gunpoint() -> void:
 		var first := 0.0
 		while GameState.health == GameState.MAX_HEALTH and seconds < 20.0:
 			wanted.spotted()
+			wanted.still = 0.0  # (you, dodging about on one spot)
 			await t.frames(1)
 			seconds += 1.0 / 60.0
 			if first == 0.0 and cop.gun.weapon.loaded < cop.gun.weapon.magazine():
 				first = seconds
 		t.check(first > 0.3 and GameState.health < GameState.MAX_HEALTH, "at %d stars %s with a %s fires (after %.1f s) and hits you (after %.1f s, for %.0f)" % [wanted.stars, "an officer" if role == &"officer" else "one of the team", cop.gun.weapon.id, first, seconds, GameState.MAX_HEALTH - GameState.health])
 	# Out of their sight there is nobody to shoot at.
+	wanted.set_process(false)
 	wanted.seen = false
 	await t.frames(2)
 	t.check(cop.gun.foe == null and not cop.gun.hands.raised, "nobody sees you, nobody aims")
+	wanted.set_process(true)
 	var id: String = cop.gun.weapon.id
 	cop.take_hit(1000.0, player)
 	await t.frames(2)
@@ -224,6 +227,18 @@ func _at_gunpoint() -> void:
 	t.check(cop.state == "down" and cop.gun == null and lying.size() == 1, "put down, their weapon lies in the street")
 	for one: Node in lying:
 		one.free()
+
+	# Stand still with empty hands, and that is giving up.
+	cop = await _officer_before_you(12.0)
+	_wanted_for(3)
+	wanted.still = Wanted.GIVES_UP_AFTER + 0.1
+	var fired := false
+	var waited := 0.0
+	while wanted.stars > 0 and waited < 15.0:
+		await t.frames(1)
+		waited += 1.0 / 60.0
+		fired = fired or (is_instance_valid(cop) and cop.gun.weapon.loaded < cop.gun.weapon.magazine())
+	t.check(wanted.stars == 0 and not fired and GameState.health == GameState.MAX_HEALTH, "stand still at three stars and nobody fires: they come and arrest you (after %.1f s, health %.0f)" % [waited, GameState.health])
 
 
 # --- What each star sends -------------------------------------------------------------------

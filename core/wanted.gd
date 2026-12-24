@@ -96,6 +96,10 @@ var last_seen := Vector3.ZERO
 var seen := false
 var description := Description.new()
 var unseen_time := 0.0
+## How long you have stood still on foot with nothing raised (s): for GIVES_UP_AFTER, and
+## they take it that you have had enough, hold their fire and come to arrest you.
+var still := 0.0
+const GIVES_UP_AFTER := 2.0
 var _check := 0.0
 var _backup_check := 0.0
 ## Seconds of play since the start: what a report is dated by.
@@ -118,6 +122,10 @@ var _car := 0
 var _missed := {}
 var _radio := ""
 var _radio_in := 0.0
+
+
+func gives_up() -> bool:
+	return still > GIVES_UP_AFTER
 
 
 func setup(p_world: Node) -> void:
@@ -382,8 +390,12 @@ func _process(delta: float) -> void:
 			_watch_for_stolen()
 	if stars == 0:
 		seen = false
+		still = 0.0
 		heat = move_toward(heat, 0.0, COOLS * delta)
 		return
+	var player: Node3D = world.player
+	var stands: bool = player.vehicle == null and player.velocity.length() < 0.5 and not (player.gunplay and player.gunplay.raised)
+	still = still + delta if stands else 0.0
 	if checking:
 		_look_out()
 	if seen:

@@ -381,8 +381,8 @@ noon, and count who you meet.
 - 2.7 ✅ `feat(combat): people who shoot back`: how anyone armed fights, for police,
   gangs and jobs alike (`core/gunman.gd`): they aim, take cover behind what there is,
   go round to your side, press forward and run when hurt.
-- 2.8 ✅ `feat(police): armed response`: arrest at gunpoint at one star, fire at three.
-  An officer knocked off their feet loses the weapon, and has only their fists after.
+- 2.8 ✅ `feat(police): armed response`: arrest at gunpoint at one star, fire at three,
+  but not on someone who stands still with empty hands. An officer knocked off their feet loses the weapon, and has only their fists after.
   (Body armour for you in five weights: ✅.)
 - 2.9 ✅ `feat(combat): cover`: down behind whatever is there, or with your back to a
   wall; along it, up over it or out past its end to aim, blind fire. (The crouch pose

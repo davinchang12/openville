@@ -176,7 +176,7 @@ const CHASE_SPEED := 6.0  # slower than a running player, faster than a walking 
 const GRAB_RANGE := 1.4
 const GRAB_SECONDS := 1.2
 ## Up to two stars they want you to stop, and hold a pistol on you while they take you in;
-## from three they fire. One who has lost it uses their fists.
+## from three they fire, unless you give up (Wanted.gives_up). One who has lost it uses their fists.
 const FIRES_FROM_STARS := 3
 ## How far an officer can tell that the way straight ahead is ground all the way (m),
 ## which is also the furthest point of a way they will say they can walk straight to;
@@ -947,7 +947,7 @@ func _chase(delta: float) -> void:
 	to_player.y = 0.0
 	var close: bool = within_reach and to_player.length() < (2.6 if player.vehicle else GRAB_RANGE)
 	if gun and not close:
-		gun.foe = player if _wanted.stars >= FIRES_FROM_STARS and _wanted.seen else null
+		gun.foe = player if _wanted.stars >= FIRES_FROM_STARS and _wanted.seen and not _wanted.gives_up() else null
 		if gun.fight(delta):
 			_route.clear()
 			return
