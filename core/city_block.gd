@@ -112,7 +112,8 @@ static func put_lot(kit: StreetKit, lot: Dictionary) -> void:
 				"house":
 					kit.other_home(lot["w"], lot["floors"], lot["name"], lot["number"])
 				_:
-					kit.ruko(lot["w"], lot["floors"], lot["name"], corner < 0, corner > 0, lot.get("walk_in", false), "", "room" if lot.has("room") else "hall" if kind == "hall" else "shutter", StreetKit.Shophouse.SHELVES if lot.get("walk_in", false) else StreetKit.Shophouse.SHOWN.get(lot.get("room", ""), StreetKit.Shophouse.PLANTS))
+					var shown: int = StreetKit.Shophouse.SHELVES if lot.get("walk_in", false) else StreetKit.Shophouse.SHOWN.get(lot.get("room", ""), StreetKit.Shophouse.PLANTS)
+					kit.ruko(lot["w"], lot["floors"], lot["name"], corner < 0, corner > 0, lot.get("walk_in", false), "", "room" if lot.has("room") else "hall" if kind == "hall" else "shutter", shown)
 		"tower":
 			kit.rng.seed = int(lot["own"])
 			kit.push(Transform3D(Basis(), Vector3(0, 0, float(lot["d"]) * 0.5)))

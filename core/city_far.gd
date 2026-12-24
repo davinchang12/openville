@@ -193,12 +193,15 @@ static func _unit(what: String) -> Array:
 				n.append_array([Vector3.UP, Vector3.UP, Vector3.UP])
 				uv.append_array([Vector2.ZERO, Vector2.ZERO, Vector2(1, 0) if k % 2 == 0 else Vector2(0, 1)])
 		"lump":
-			for k in 4:
-				var a := Vector3(cos(k * PI * 0.5), 0, sin(k * PI * 0.5)) * 0.5
-				var b := Vector3(cos((k + 1) * PI * 0.5), 0, sin((k + 1) * PI * 0.5)) * 0.5
-				v.append_array([Vector3(0, 0.5, 0), a, b, Vector3(0, -0.5, 0), b, a])
-				n.append_array([Vector3.UP, (a + Vector3(0, 0.3, 0)).normalized(), (b + Vector3(0, 0.3, 0)).normalized(), Vector3.DOWN, b.normalized(), a.normalized()])
-				for m in 6:
+			# (Two rounds of five, one turned against the other, and a top. No underside: this far
+			# off nobody is under it.)
+			var at := func(k: int, low: int) -> Vector3:
+				var turn := (k + low * 0.5) * TAU / 5.0
+				return Vector3(cos(turn) * (0.42 if low else 0.46), -0.30 if low else 0.20, sin(turn) * (0.42 if low else 0.46))
+			for k in 5:
+				for p: Vector3 in [Vector3(0, 0.5, 0), at.call(k, 0), at.call(k + 1, 0), at.call(k, 0), at.call(k, 1), at.call(k + 1, 0), at.call(k + 1, 0), at.call(k, 1), at.call(k + 1, 1)]:
+					v.append(p)
+					n.append((p + Vector3(0, 0.1, 0)).normalized())
 					uv.append(Vector2.ZERO)
 		"stem":
 			for k in 3:
