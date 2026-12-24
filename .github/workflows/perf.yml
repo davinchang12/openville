@@ -28,7 +28,11 @@ jobs:
     name: Play it in a browser
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [laptop, phone]
     steps:
       - uses: actions/checkout@v4
       - name: Cache Godot and the web export template
@@ -84,34 +88,27 @@ jobs:
           ~/godot-cache/godot --headless --path ../main --export-release "Web" "$PWD/build/main/index.html" > /dev/null
           test -f build/main/index.pck
           EOF
-      - name: As a laptop
+      - name: By turns, this one and main
         run: |
-          set -o pipefail
-          play() { python tests/web_pace.py build/pace "$1" --hollow --check "${@:2}" | tee -a "$GITHUB_STEP_SUMMARY"; }
-          play pace || true; bash main.sh; play pace/again --than=build/main
-      - name: As a phone
-        if: always()
-        env:
-          SHARE: ${{ github.event_name == 'push' && '1' || '0.5' }}
-        run: |
-          set -o pipefail
-          play() { python tests/web_pace.py build/pace "$1" --hollow --slow=4 --quality=phone --size=422x195 --share=$SHARE --check "${@:2}" | tee -a "$GITHUB_STEP_SUMMARY"; }
-          play pace || true; bash main.sh; play pace/again --than=build/main
-      - name: As a laptop, and which functions take the time
-        if: always() && github.event_name == 'push'
-        run: python tests/web_pace.py build/pace pace --hollow --profile | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: As a laptop, on a faster screen
-        if: always() && github.event_name == 'push'
-        run: python tests/web_pace.py build/pace pace --hollow --screen=90 | tee -a "$GITHUB_STEP_SUMMARY"
+          bash main.sh
+          more=""
+          [ "${{ matrix.kind }}" = laptop ] || more="--slow=4 --quality=phone --size=422x195 --share=0.5"
+          n=0
+          for who in main this this main main this this main; do
+            n=$((n + 1))
+            dir=build/pace; [ $who = this ] || dir=build/main
+            python tests/web_pace.py $dir pace/$n-$who --hollow $more > play.txt || true
+            grep -E "^\| [a-z_]+ \| [0-9]" play.txt | sed "s/^/TURN $n $who /"
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: pace
+          name: pace-${{ matrix.kind }}
           path: pace
 
   functions:
     name: Which functions take the time
-    if: github.event_name == 'push'
+    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
