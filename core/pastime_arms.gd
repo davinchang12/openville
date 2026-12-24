@@ -114,7 +114,7 @@ func step(delta: float) -> void:
 		var strong: float = 1.0 + 0.45 * world.systems["skills"].share(&"strength")
 		arm += PUSH * strong * (1.0 - 0.45 * off) if off <= 1.0 else MISS
 		if off <= 1.0:
-			Audio.play_ui("sounds/swing.wav", -14.0, 0.7)
+			sound("sounds/swing.wav", Vector3(0, TABLE, 0), -10.0, 0.7)
 			world.player.did.emit(&"strength", 0.25)
 	arm = clampf(arm, -DOWN, DOWN)
 	if absf(arm) >= DOWN:

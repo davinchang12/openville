@@ -145,7 +145,7 @@ func step(delta: float) -> void:
 				_wait = 0.0
 				board.meter = -1.0
 				world.player.body().punch()
-				Audio.play_ui("sounds/swing.wav", -8.0, 0.8)
+				sound("sounds/swing.wav", Vector3(0, 1.8, -0.5), -4.0, 0.8)
 		FLYING:
 			_wait += delta / 0.9
 			_float.visible = true

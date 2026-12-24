@@ -436,7 +436,7 @@ func _done() -> void:
 			return
 		_tee_off()
 		return
-	var you := not home[0]
+	var you: bool = not home[0]
 	if not home[0] and not home[1]:
 		you = balls[0].distance_to(_cup()) >= balls[1].distance_to(_cup())
 	_next(you)

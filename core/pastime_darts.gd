@@ -250,7 +250,7 @@ func _throw(to: Vector2) -> void:
 	_hand.visible = false
 	_marks[_thrown].visible = true
 	body().punch()
-	Audio.play_ui("sounds/swing.wav", -16.0, 1.5)
+	sound("sounds/swing.wav", Vector3(0, HIGH, -0.4), -12.0, 1.5)
 
 
 func _fly(delta: float) -> void:
