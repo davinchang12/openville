@@ -287,6 +287,7 @@
 			"CORNER DELI": {"walk_in": true, "hours": [7, 22], "counter": "bayport.deli_counter"},
 			"PIZZA SLICE": {"walk_in": true, "hours": [11, 23], "counter": "bayport.pizza_counter"},
 			"PHARMACY": {"walk_in": true, "hours": [8, 21], "counter": "bayport.pharmacy_counter"},
+			"KILN YARD ARMS": {"walk_in": true, "role": "gun_store", "hours": [8, 22], "counter": "base.gun_counter"},
 			"THRIFT STORE": {"walk_in": true, "hours": [10, 19], "counter": "bayport.thrift_counter"},
 			"MOTEL": {"walk_in": true, "hours": [0, 24], "counter": "bayport.motel_desk"},
 			"DOCKSIDE MARKET": {"walk_in": true, "hours": [5, 22], "counter": "bayport.market_counter"},

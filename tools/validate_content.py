@@ -24,6 +24,7 @@ MAX_SECTIONS = 16       # in one loft
 MAX_MARKS = 20          # on one loft
 MAX_ITEM_SIZE = 6.0     # meters, any axis
 MAX_VEHICLE_SIZE = 8.0
+MAX_WEAPON_SIZE = 1.5
 
 errors: list[str] = []
 
@@ -294,6 +295,67 @@ def check_plan(path: Path, city: dict, palette: set, vehicles: dict) -> None:
             err(path, f"city.places.{key}.blocks must be one of {sorted(BLOCK_MODES)}")
 
 
+# Weapons (core/weapon.gd): the classes, how each is carried, and what a gun's and a thrown
+# weapon's numbers may be: (lowest, highest).
+WEAPON_CLASSES = {"melee": {"melee"}, "pistol": {"sidearm"}, "smg": {"long"}, "shotgun": {"long"}, "rifle": {"long"}, "sniper": {"long"}, "thrown": {"thrown"}}
+AMMO = {"light", "heavy", "shell", "rifle"}                         # core/gunplay.gd AMMO
+WEAPON = {"damage": (1, 400), "reach": (0.5, 800), "rate": (0.2, 20)}  # rate: a second
+GUN = {
+    "pellets": (1, 16), "far_share": (0, 1), "bloom": (0, 10), "bloom_most": (0, 10),
+    "magazine": (1, 200), "reload": (0.2, 10), "loudness": (10, 300), "pitch": (0.3, 3),
+}
+THROWN = {"throw": (3, 30), "blast": (0.5, 20), "most": (1, 50)}
+
+
+def check_numbers(path: Path, d: dict, fields: dict) -> None:
+    for key, (low, high) in fields.items():
+        if not is_number(d.get(key)) or not low <= d[key] <= high:
+            err(path, f"{key} must be a number from {low} to {high}")
+
+
+def check_weapon(path: Path, d: dict) -> None:
+    kind = d.get("class")
+    if kind not in WEAPON_CLASSES:
+        err(path, f"class must be one of {sorted(WEAPON_CLASSES)}")
+        return
+    if d.get("carry") not in WEAPON_CLASSES[kind]:
+        err(path, f"a {kind} needs carry {sorted(WEAPON_CLASSES[kind])}")
+    if d.get("hold") not in ("one", "two", "throw") or (d.get("hold") == "throw") != (kind == "thrown"):
+        err(path, "hold must be 'one' or 'two' (hands), or 'throw' for what is thrown")
+    check_numbers(path, d, WEAPON)
+    parts = d.get("parts")
+    if not isinstance(parts, dict) or set(parts) != {"head", "torso", "limb"} or not all(is_number(v) and 0 < v <= 10 for v in parts.values()):
+        err(path, "parts must say what a hit counts for: {\"head\", \"torso\", \"limb\"}, each above 0 and up to 10")
+    if not isinstance(d.get("economy", {}).get("price"), int):
+        err(path, "a weapon needs economy.price (whole credits)")
+    model = d.get("model") if isinstance(d.get("model"), dict) else {}
+    finishes = [p.get("material") for p in model.get("parts", []) if isinstance(p, dict)]
+    if "carpaint" not in finishes or not set(finishes) <= CARPAINT_FINISHES:
+        err(path, f"one part of a weapon must be 'carpaint' and the rest one of {sorted(CARPAINT_FINISHES)}: that draws it in one go")
+    if kind == "thrown":
+        check_numbers(path, d, THROWN)
+        if "fuse" not in d and "burns" not in d:
+            err(path, "a thrown weapon needs a fuse (s until it goes off) or burns (s the ground burns where it lands)")
+    elif kind != "melee":
+        check_numbers(path, d, GUN)
+        if d.get("ammo") not in AMMO:
+            err(path, f"ammo must be one of {sorted(AMMO)}")
+        if not isinstance(d.get("auto"), bool):
+            err(path, "auto must be true or false")
+        for key in ("spread", "recoil", "range"):
+            if not is_points([d.get(key)], 2) or min(d[key]) < 0:
+                err(path, f"{key} must be two numbers of 0 or more")
+        if is_points([d.get("spread")], 2) and d["spread"][0] > d["spread"][1]:
+            err(path, "spread is [aimed and still, from the hip or on the run] in degrees: the first is the smaller")
+        if is_points([d.get("range")], 2) and not d["range"][0] < d["range"][1] <= d.get("reach", 0):
+            err(path, "range is [whole damage up to, far_share of it from] in m, and no further than reach")
+        check_vec3(path, d.get("muzzle"), "muzzle")
+        if d.get("hold") == "two":
+            check_vec3(path, d.get("left_hand"), "left_hand")
+        if not (ROOT / str(d.get("sound"))).is_file():
+            err(path, f"sound '{d.get('sound')}' not found under content/")
+
+
 def check_home(path: Path, home, city: dict, items: dict) -> None:
     """The player's home: a shophouse in one block of the grid, its bed and wardrobe."""
     if not isinstance(home, dict):
@@ -380,6 +442,7 @@ def main() -> int:
 
     items: dict[str, tuple[Path, dict]] = {}
     vehicles: dict[str, tuple[Path, dict]] = {}
+    weapons: dict[str, tuple[Path, dict]] = {}
 
     def collect(folder: Path, prefix: str, target: dict, max_size: float) -> None:
         if not folder.is_dir():
@@ -396,10 +459,15 @@ def main() -> int:
 
     collect(ROOT / "base" / "items", "base", items, MAX_ITEM_SIZE)
     collect(ROOT / "base" / "vehicles", "base", vehicles, MAX_VEHICLE_SIZE)
+    collect(ROOT / "base" / "weapons", "base", weapons, MAX_WEAPON_SIZE)
     region_dirs = sorted(p for p in (ROOT / "regions").iterdir() if p.is_dir())
     for region_dir in region_dirs:
         collect(region_dir / "items", region_dir.name, items, MAX_ITEM_SIZE)
         collect(region_dir / "vehicles", region_dir.name, vehicles, MAX_VEHICLE_SIZE)
+        collect(region_dir / "weapons", region_dir.name, weapons, MAX_WEAPON_SIZE)
+
+    for path, d in weapons.values():
+        check_weapon(path, d)
 
     # Item behaviour checks.
     for item_id, (path, d) in items.items():
@@ -553,7 +621,7 @@ def main() -> int:
         for e in errors:
             print("  -", e)
         return 1
-    print(f"Content OK: {len(items)} items, {len(vehicles)} vehicles, {len(region_dirs)} region(s), {len(palette)} colors.")
+    print(f"Content OK: {len(items)} items, {len(vehicles)} vehicles, {len(weapons)} weapons, {len(region_dirs)} region(s), {len(palette)} colors.")
     return 0
 
 

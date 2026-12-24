@@ -1,0 +1,25 @@
+{
+	"id": "base.grenade",
+	"name": {"en": "Thumper grenade", "id": "Granat Thumper"},
+	"class": "thrown",
+	"carry": "thrown",
+	"hold": "throw",
+	"damage": 170,
+	"parts": {"head": 1, "torso": 1, "limb": 1},
+	"reach": 45,
+	"rate": 1.1,
+	"throw": 17,
+	"fuse": 2.6,
+	"blast": 7,
+	"most": 6,
+	"economy": {"price": 120},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors",
+	"model": {"parts": [
+		{"type": "loft", "sections": [[-0.04, 0.013, 0.013, -0.013, 0.013], [-0.034, 0.025, 0.025, -0.025, 0.025], [-0.012, 0.032, 0.032, -0.032, 0.032], [0.012, 0.032, 0.032, -0.032, 0.032], [0.034, 0.026, 0.026, -0.026, 0.026], [0.042, 0.014, 0.014, -0.014, 0.014]], "corner": 1, "points": 16, "color": "olive", "material": "carpaint"},
+		{"type": "cylinder", "size": [0.0655, 0.008, 0.0655], "offset": [0, 0, 0], "rot": [90, 0, 0], "color": "dark", "material": "plastic"},
+		{"type": "cylinder", "size": [0.026, 0.024, 0.026], "offset": [0, 0, -0.05], "rot": [90, 0, 0], "color": "chrome", "material": "metal"},
+		{"type": "rounded", "size": [0.011, 0.005, 0.075], "radius": 0.002, "offset": [0, 0.034, -0.02], "color": "chrome", "material": "metal", "rot": [-10, 0, 0]},
+		{"type": "rounded", "size": [0.011, 0.03, 0.005], "radius": 0.002, "offset": [0, 0.02, -0.057], "color": "chrome", "material": "metal"}
+	]}
+}

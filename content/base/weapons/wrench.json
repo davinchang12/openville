@@ -1,0 +1,22 @@
+{
+	"id": "base.wrench",
+	"name": {"en": "Pipe wrench", "id": "Kunci pipa"},
+	"class": "melee",
+	"carry": "melee",
+	"hold": "one",
+	"damage": 70,
+	"parts": {"head": 1, "torso": 1, "limb": 1},
+	"reach": 1.8,
+	"rate": 1.25,
+	"economy": {"price": 65},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors",
+	"model": {"parts": [
+		{"type": "loft", "sections": [[-0.3, 0.009, 0.009, -0.016, 0.016], [-0.1, 0.0095, 0.0095, -0.015, 0.015], [0.11, 0.0105, 0.0105, -0.019, 0.019], [0.125, 0.007, 0.007, -0.013, 0.013]], "corner": 0.5, "points": 12, "color": "red", "material": "carpaint"},
+		{"type": "loft", "sections": [[-0.43, 0.011, 0.011, 0.006, 0.03], [-0.42, 0.015, 0.015, -0.004, 0.042], [-0.36, 0.0155, 0.0155, -0.022, 0.046], [-0.3, 0.014, 0.014, -0.022, 0.03], [-0.27, 0.009, 0.009, -0.016, 0.018]], "corner": 0.35, "points": 12, "color": "red", "material": "metal"},
+		{"type": "rounded", "size": [0.024, 0.014, 0.052], "radius": 0.004, "offset": [0, -0.012, -0.425], "color": "chrome", "material": "metal"},
+		{"type": "rounded", "size": [0.022, 0.012, 0.045], "radius": 0.004, "offset": [0, 0.005, -0.45], "color": "chrome", "material": "metal"},
+		{"type": "rounded", "size": [0.02, 0.075, 0.022], "radius": 0.006, "offset": [0, -0.006, -0.462], "color": "chrome", "material": "metal"},
+		{"type": "cylinder", "size": [0.034, 0.02, 0.034], "offset": [0, -0.022, -0.33], "rot": [0, 0, 0], "color": "chrome", "material": "metal"}
+	]}
+}

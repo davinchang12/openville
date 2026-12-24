@@ -107,6 +107,7 @@ func _check_places(t: Node) -> void:
 	t.check(where.values().filter(func(d: String) -> bool: return d != "").size() == ROLES.size() and _distinct(where.values()) >= 5, "spread over the districts")
 	var walk_in: Dictionary = _main.city_cfg["shops"]
 	t.check(_main.shop_counters.size() == walk_in.size(), "every shop that says so can be walked into (%d of %d)" % [_main.shop_counters.size(), walk_in.size()])
+	t.check(_main.systems["gun_store"].shop.get("shop", "") == _of(_main.landmarks, "role", "gun_store").get("name", "-"), "the gun store sells where the map has it")
 	t.check(_main.home != null and _main.houses.size() == _main.city_cfg["houses"]["blocks"].size(), "your home and the %d others" % _main.houses.size())
 	t.check(_main.jobs.shops.size() > 300, "%d addresses to be sent to" % _main.jobs.shops.size())
 	var lost := 0
