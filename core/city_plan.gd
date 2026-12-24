@@ -582,7 +582,10 @@ func streets_round(block: Vector2i) -> Array:
 func curbside(p: Vector2, off := 2.8) -> Vector2:
 	var best := p
 	var least := INF
-	for one: Array in streets_round(nearest_block(p)):
+	var beside_it := streets_round(nearest_block(p))
+	if beside_it.is_empty():
+		beside_it = streets()  # (out on the mole there is none: the nearest of all)
+	for one: Array in beside_it:
 		var a := node(one[0])
 		var b := node(one[0] + (Vector2i(0, 1) if one[1] else Vector2i(1, 0)))
 		var on := Geometry2D.get_closest_point_to_segment(p, a, b)
