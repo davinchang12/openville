@@ -1,8 +1,8 @@
 name: Pace
 
 # How smoothly the browser build runs: tests/pace.gd's route, played in Chromium. A pull
-# request may not make it slower than tests/web_pace.py allows (LIMITS), as a laptop or as a
-# phone. A branch perf/... is also played on a faster screen, and told which functions take
+# request may not make it clearly slower, as a laptop or as a phone: what is over the LIMITS of
+# tests/web_pace.py is held against main, on the same machine. A branch perf/... is also played on a faster screen, and told which functions take
 # the time.
 
 on:
@@ -21,6 +21,7 @@ concurrency:
 env:
   GODOT_VERSION: 4.7.2-stable
   TEMPLATES_DIR: 4.7.2.stable
+  BASE: ${{ github.base_ref || 'main' }}
 
 jobs:
   browser:
@@ -65,21 +66,36 @@ jobs:
           pip install -q --only-binary :all: --require-hashes -r tests/web_requirements.txt
           playwright install --with-deps chromium > /dev/null
           lscpu | grep "Model name"
-      # (Each is played twice before it is held against anyone: the machine may have had other
-      # things to do.)
+      # (What is over the limits is played again, and main after it. Machines differ too much
+      # for a limit alone.)
+      - name: How to play main
+        run: |
+          cat > main.sh <<'EOF'
+          set -e
+          [ ! -f build/main/index.pck ] || exit 0
+          git fetch -q --depth=1 origin "$BASE"
+          git worktree add -q --detach ../main FETCH_HEAD
+          cp tests/pace.gd tests/pace.tscn ../main/tests/
+          sed -i 's#^run/main_scene=.*#run/main_scene="res://tests/pace.tscn"#' ../main/project.godot
+          sed -i 's#tests/\*, ##; s#^progressive_web_app/enabled=true#progressive_web_app/enabled=false#' ../main/export_presets.cfg
+          mkdir -p build/main
+          ~/godot-cache/godot --headless --path ../main --import > /dev/null
+          ~/godot-cache/godot --headless --path ../main --export-release "Web" "$PWD/build/main/index.html" > /dev/null
+          test -f build/main/index.pck
+          EOF
       - name: As a laptop
         run: |
           set -o pipefail
-          play() { python tests/web_pace.py build/pace "$1" --hollow --check | tee -a "$GITHUB_STEP_SUMMARY"; }
-          play pace || play pace/again
+          play() { python tests/web_pace.py build/pace "$1" --hollow --check "${@:2}" | tee -a "$GITHUB_STEP_SUMMARY"; }
+          play pace || { bash main.sh && play pace/again --than=build/main; }
       - name: As a phone
         if: always()
         env:
           SHARE: ${{ github.event_name == 'push' && '1' || '0.5' }}
         run: |
           set -o pipefail
-          play() { python tests/web_pace.py build/pace "$1" --hollow --slow=4 --quality=phone --size=422x195 --share=$SHARE --check | tee -a "$GITHUB_STEP_SUMMARY"; }
-          play pace || play pace/again
+          play() { python tests/web_pace.py build/pace "$1" --hollow --slow=4 --quality=phone --size=422x195 --share=$SHARE --check "${@:2}" | tee -a "$GITHUB_STEP_SUMMARY"; }
+          play pace || { bash main.sh && play pace/again --than=build/main; }
       - name: As a laptop, and which functions take the time
         if: always() && github.event_name == 'push'
         run: python tests/web_pace.py build/pace pace --hollow --profile | tee -a "$GITHUB_STEP_SUMMARY"
