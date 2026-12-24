@@ -77,6 +77,45 @@ func put(shape: Array, xform: Transform3D, color: Color, kind: String, layer := 
 	part_count += 1
 
 
+## The code a piece of facade.gdshader's carries: the block it stands on (its number in the
+## city, only for what stands in from afar), the look of its windows, and dice of its own.
+static func face_code(style: int, own: int, block := 0) -> float:
+	return block * 512 + style * 64 + posmod(own, 64)
+
+
+## A wall with its windows drawn on it (core/facade.gdshader): a shape of CityShapes.walls().
+func put_face(shape: Array, xform: Transform3D, color: Color, style: int, own: int, layer := MAIN) -> void:
+	_put_coded(Materials.face_material(), shape, xform, color, face_code(style, own), layer)
+
+
+## A lamp of a traffic light (core/signal.gdshader): which of the six it is.
+func put_signal(shape: Array, xform: Transform3D, color: Color, which: int) -> void:
+	_put_coded(Materials.signal_material(), shape, xform, color, which, MAIN)
+
+
+func _put_coded(material: Material, shape: Array, xform: Transform3D, color: Color, code: float, layer: int) -> void:
+	var surfaces := _layers[layer]
+	if not surfaces.has(material):
+		surfaces[material] = {"v": [], "n": [], "size": PackedFloat32Array(), "c": [], "uv": PackedVector2Array(), "glow": PackedFloat32Array()}
+	var surface: Dictionary = surfaces[material]
+	var count: int = shape[0].size()
+	surface["v"].append(xform * (shape[0] as PackedVector3Array))
+	surface["n"].append(Transform3D(xform.basis.inverse().transposed(), Vector3.ZERO) * (shape[1] as PackedVector3Array))
+	var colors := PackedColorArray()
+	colors.resize(count)
+	colors.fill(color)
+	surface["c"].append(colors)
+	var codes := PackedFloat32Array()
+	codes.resize(count)
+	codes.fill(code)
+	surface["glow"].append_array(codes)
+	if shape.size() > 2:
+		surface["uv"].append_array(shape[2])
+	else:
+		surface["uv"].resize(surface["uv"].size() + count)
+	part_count += 1
+
+
 static func unit_arrays(type: String) -> Array:
 	if not _unit.has(type):
 		var mesh: PrimitiveMesh
@@ -147,6 +186,10 @@ func is_empty() -> bool:
 	return _surfaces.is_empty()
 
 
+func has_layer(layer: int) -> bool:
+	return not _layers[layer].is_empty()
+
+
 ## One mesh holds at most MAX_SURFACES surfaces (a renderer limit); a batch with more
 ## materials than that gets extra child meshes for the rest.
 const MAX_SURFACES := 256
@@ -183,6 +226,8 @@ static func _arrays(surface: Dictionary) -> Array:
 		arrays[Mesh.ARRAY_COLOR] = colors
 	if surface.has("glow"):
 		arrays[Mesh.ARRAY_CUSTOM0] = surface["glow"]
+	if surface.has("uv"):
+		arrays[Mesh.ARRAY_TEX_UV] = surface["uv"]
 	return arrays
 
 

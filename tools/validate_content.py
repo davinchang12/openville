@@ -354,6 +354,79 @@ def check_handling(path: Path, d: dict) -> None:
             err(path, f"handling.{key} must be a number from {low} to {high}")
 
 
+def block_range(city: dict) -> tuple:
+    """The lowest block of a city, and how many there are each way."""
+    plan = city.get("plan")
+    if isinstance(plan, dict):
+        return tuple(plan.get("first", [0, 0])), (len(plan["columns"]["blocks"]), len(plan["rows"]["blocks"]))
+    return (0, 0), (city.get("blocks_x", 3), city.get("blocks_z", 3))
+
+
+# What a block of a city with a plan can be (core/city_lots.gd MODES), and a building of a row.
+BLOCK_MODES = {"rows", "podium", "offices", "villas", "sheds", "yard", "slabs", "park", "plaza", "square", "works", "wheel", "field", "lighthouse"}
+ROW_KINDS = {"shop", "hotel", "office", "club", "workshop", "showroom", "bay"}
+SHORES = {"beach", "quay", "marina", "verge"}
+
+
+def check_plan(path: Path, city: dict, palette: set, vehicles: dict) -> None:
+    """A city laid out by a plan: its sheet of lines, its districts and what stands where."""
+    plan = city["plan"]
+    for name in ("columns", "rows"):
+        blocks, streets = plan.get(name, {}).get("blocks", []), plan.get(name, {}).get("streets", [])
+        if not blocks or len(streets) != len(blocks) + 1:
+            err(path, f"city.plan.{name} needs one more street than it has blocks")
+            return
+    across, down = len(plan["columns"]["blocks"]), len(plan["rows"]["blocks"])
+    grid = plan.get("map", [])
+    legend = plan.get("legend", {})
+    if len(grid) != down or any(len(row) != across for row in grid):
+        err(path, f"city.plan.map must be {down} rows of {across} letters")
+        return
+    districts = city.get("districts", {})
+    for letter in sorted(set("".join(grid))):
+        meaning = legend.get(letter)
+        if not isinstance(meaning, dict) or meaning.get("district") not in districts:
+            err(path, f"city.plan.legend.{letter} must name one of the city's districts")
+        elif "shore" in meaning and meaning["shore"] not in SHORES:
+            err(path, f"city.plan.legend.{letter}.shore must be one of {sorted(SHORES)}")
+    for axis, count in (("x", down + 1), ("z", across + 1)):
+        bend = plan.get("bend", {}).get(axis)
+        if bend is not None and len(bend) != count:
+            err(path, f"city.plan.bend.{axis} must have {count} numbers")
+    for name, district in districts.items():
+        where = f"city.districts.{name}"
+        if not isinstance(district.get("name"), dict) or not district["name"].get("en"):
+            err(path, f"{where}.name must include at least an English ('en') entry")
+        for what in ("people", "cars"):
+            table = district.get(what)
+            if not (isinstance(table, list) and len(table) == 12 and all(is_number(v) and 0 <= v <= 60 for v in table)):
+                err(path, f"{where}.{what} must be twelve numbers from 0 to 60, one for each two hours")
+        for key in ("shirts", "pants"):
+            for color in district.get("dress", {}).get(key, []):
+                if color not in palette:
+                    err(path, f"{where}.dress.{key}: '{color}' is not in content/palette.json")
+        for vid in district.get("vehicles", []):
+            if vid not in vehicles:
+                err(path, f"{where}.vehicles uses unknown vehicle '{vid}'")
+        for mode in district.get("blocks", {}):
+            if mode not in BLOCK_MODES:
+                err(path, f"{where}.blocks has unknown '{mode}' (known: {sorted(BLOCK_MODES)})")
+        for key in ("row", "seafront"):
+            for kind in district.get(key, {}):
+                if kind not in ROW_KINDS:
+                    err(path, f"{where}.{key} has unknown '{kind}' (known: {sorted(ROW_KINDS)})")
+        check_building_looks(path, district.get("buildings", {}))
+    first, size = block_range(city)
+    named = {f"city.places.{key}": [int(v) for v in key.split(",")] for key in city.get("places", {})}
+    named |= {f"city.landmarks {one.get('name')}": one.get("block", [None, None]) for one in city.get("landmarks", [])}
+    for where, block in named.items():
+        if not all(isinstance(v, int) and f <= v < f + n for v, f, n in zip(block, first, size)):
+            err(path, f"{where} is outside the {size[0]} x {size[1]} blocks")
+    for key, place in city.get("places", {}).items():
+        if place.get("blocks") not in BLOCK_MODES:
+            err(path, f"city.places.{key}.blocks must be one of {sorted(BLOCK_MODES)}")
+
+
 # Weapons (core/weapon.gd): the classes, how each is carried, and what a gun's and a thrown
 # weapon's numbers may be: (lowest, highest).
 WEAPON_CLASSES = {"melee": {"melee"}, "pistol": {"sidearm"}, "smg": {"long"}, "shotgun": {"long"}, "rifle": {"long"}, "sniper": {"long"}, "thrown": {"thrown"}}
@@ -421,10 +494,10 @@ def check_home(path: Path, home, city: dict, items: dict) -> None:
         err(path, "city.home must be an object")
         return
     block = home.get("block")
-    size = (city.get("blocks_x", 3), city.get("blocks_z", 3))
+    first, size = block_range(city)
     if not (isinstance(block, list) and len(block) == 2 and all(isinstance(v, int) and not isinstance(v, bool) for v in block)):
         err(path, "city.home.block must be [x, z] whole numbers")
-    elif not all(0 <= v < n for v, n in zip(block, size)):
+    elif not all(f <= v < f + n for v, f, n in zip(block, first, size)):
         err(path, f"city.home.block {block} is outside the {size[0]} x {size[1]} grid of blocks")
     for key, tag in (("bed", "sleep"), ("wardrobe", "wardrobe")):
         item_id = home.get(key)
@@ -471,7 +544,7 @@ def check_houses(path: Path, houses, city: dict, items: dict) -> None:
     if not isinstance(houses, dict):
         err(path, "city.houses must be an object")
         return
-    size = (city.get("blocks_x", 3), city.get("blocks_z", 3))
+    first, size = block_range(city)
     blocks = houses.get("blocks")
     if not isinstance(blocks, list):
         err(path, "city.houses.blocks must be a list of [x, z] blocks")
@@ -479,7 +552,7 @@ def check_houses(path: Path, houses, city: dict, items: dict) -> None:
     for block in blocks:
         if not (isinstance(block, list) and len(block) == 2 and all(isinstance(v, int) and not isinstance(v, bool) for v in block)):
             err(path, f"city.houses.blocks entry {block} must be [x, z] whole numbers")
-        elif not all(0 <= v < n for v, n in zip(block, size)):
+        elif not all(f <= v < f + n for v, f, n in zip(block, first, size)):
             err(path, f"city.houses.blocks entry {block} is outside the {size[0]} x {size[1]} grid of blocks")
     alarm = houses.get("alarm", 0.0)
     if not isinstance(alarm, (int, float)) or isinstance(alarm, bool) or not 0 <= alarm <= 1:
@@ -617,6 +690,14 @@ def main() -> int:
             err(path, "city.buildings.floors must be [min, max] between 1 and 6")
         if not buildings.get("shop_names"):
             err(path, "city.buildings.shop_names needs at least one name")
+        if isinstance(region.get("city", {}).get("plan"), dict):
+            check_plan(path, region["city"], palette, vehicles)
+        for kind, table in region.get("world", {}).get("settlements", {}).get("people", {}).items():
+            if kind not in ("town", "village") or not (isinstance(table, list) and len(table) == 12 and all(is_number(v) and 0 <= v <= 60 for v in table)):
+                err(path, f"world.settlements.people.{kind} must be twelve numbers from 0 to 60, for a 'town' or a 'village'")
+        for name, shop in region.get("city", {}).get("shops", {}).items():
+            if shop.get("counter", "") and shop["counter"] not in items:
+                err(path, f"city.shops.{name}.counter uses unknown item '{shop['counter']}'")
         home = region.get("city", {}).get("home")
         if home is not None:
             check_home(path, home, region.get("city", {}), items)

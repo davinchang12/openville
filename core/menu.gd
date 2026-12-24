@@ -153,9 +153,11 @@ func _leave_out_the_player(out: bool) -> void:
 ## region has no sea there: from higher up, over whatever there is.)
 func _look_at_the_city() -> void:
 	var city: Rect2 = _world.world_gen.city_rect if _world.world_gen else CityBuilder.footprint(_world.city_cfg)
-	var off := maxf(125.0, city.size.y * 0.5)
-	var sway := sin(_drift * 0.04) * city.size.y * 0.22
-	var middle := city.get_center()
+	# (Of a long shore a stretch: farther out its houses would be a line along the water.)
+	var stretch := minf(city.size.y, 320.0)
+	var off := maxf(125.0, stretch * 0.5)
+	var sway := sin(_drift * 0.04) * stretch * 0.22
+	var middle := Vector2(city.end.x - off, float(_world.city_cfg.get("plan", {}).get("title_at", city.get_center().y)))
 	var from := Vector3(city.end.x + off, 0.0, middle.y + sway)
 	var at_sea: bool = _world.water != null and _world.water.over_ground(from.x, from.z) > 0.0
 	from.y = (19.0 if at_sea else 60.0) + sin(_drift * 0.027) * 4.0

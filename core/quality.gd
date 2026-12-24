@@ -249,8 +249,10 @@ func apply() -> void:
 	_environment.ssao_enabled = now["contact"] and Materials.high_quality
 	for thing in get_tree().get_nodes_in_group(RANGED):
 		_set_range(thing)
+	if _comes_and_goes():
+		_world.city.detail = now["detail"]
 	for traffic: Node in [_world.traffic, _world.highway]:
-		if traffic:
+		if traffic and not (_comes_and_goes() and traffic == _world.traffic):
 			_ask_for_cars(traffic)
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval("window.openville && (openville.step = '%s')" % now["name"], true)
@@ -283,8 +285,9 @@ func _process(delta: float) -> void:
 	_count_timer -= delta
 	if _count_timer <= 0.0:
 		_count_timer = 1.0
-		_count_people()
-		_count_cars()
+		if not _comes_and_goes():
+			_count_people()
+			_count_cars()
 
 
 func _notification(what: int) -> void:
@@ -319,6 +322,12 @@ func _set_range(thing: GeometryInstance3D) -> void:
 
 
 # --- How many are out ---------------------------------------------------------------------
+
+## In a city that is there only around you, so are its people and cars: how many this step
+## has room for is asked by core/population.gd.
+func _comes_and_goes() -> bool:
+	return _world.city != null and _world.city.has_method("settle")
+
 
 ## The region's pedestrians that this step has no room for go in while nobody is looking,
 ## and come out again, where they were, when there is.

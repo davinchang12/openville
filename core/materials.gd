@@ -176,6 +176,29 @@ func road_material(color: Color, worn := 1.0) -> Material:
 	return _cache[key]
 
 
+## Walls with their windows drawn on them (core/facade.gdshader). far: for what stands in for
+## the blocks of a city that are far away.
+func face_material(far := false) -> ShaderMaterial:
+	var key := "far faces" if far else "faces"
+	if not _cache.has(key):
+		_cache[key] = _shaded("facade", ["FAR_AWAY"] if far else [], {})
+	return _cache[key]
+
+
+## The lamps of a city's traffic lights (core/signal.gdshader).
+func signal_material() -> ShaderMaterial:
+	if not _cache.has("signals"):
+		_cache["signals"] = _shaded("signal", [], {})
+	return _cache["signals"]
+
+
+## The streets of a city whose streets bend: UV.x is meters from the middle of the street.
+func street_material() -> ShaderMaterial:
+	if not _cache.has("streets"):
+		_cache["streets"] = _road({"tint": Content.color("asphalt"), "ribbon": true, "lane": 2.8})
+	return _cache["streets"]
+
+
 func _road(values: Dictionary) -> ShaderMaterial:
 	var m := _shaded("road", [], values)
 	_textured(m)

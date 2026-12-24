@@ -56,6 +56,8 @@ static var _square: QuadMesh
 var _world: Node
 var _moving: MultiMeshInstance3D
 var _close: Dictionary = {}  # Node3D -> how the ground rises there, along x and z (m per m)
+## Blocks of the city whose houses have no shade yet.
+var _unshaded: Array[Vector2i] = []
 var _look_in := 0.0
 var _looked_from := Vector3.INF
 
@@ -118,14 +120,24 @@ func setup(world: Node) -> void:
 	_moving.multimesh.visible_instance_count = 0
 	_moving.custom_aabb = AABB(Vector3.ONE * -1e5, Vector3.ONE * 2e5)
 	add_child(_moving)
+	var comes_and_goes: bool = world.city != null and world.city.has_signal("block_solid")
 	for body: StaticBody3D in world.find_children("*", "StaticBody3D", true, false):
-		if world.terrain and world.terrain.is_ancestor_of(body):
+		if world.terrain and world.terrain.is_ancestor_of(body) or comes_and_goes and world.city.is_ancestor_of(body):
 			continue
-		var patches := _feet(body)
-		if patches.size() >= 16 * 4:  # (a door or a cart by itself is not worth a draw)
-			var shade := batch(patches)
-			shade.visibility_range_end = STANDS_FAR + shade.get_aabb().size.length() * 0.5
-			add_child(shade)
+		_stands(body, self)
+	if comes_and_goes:
+		# What stands on a block of the city has its shade once it is there, a block a frame,
+		# and the shade goes when it goes.
+		world.city.block_solid.connect(func(block: Vector2i) -> void: _unshaded.append(block))
+		_unshaded = world.city.plan.blocks.filter(func(block: Vector2i) -> bool: return world.city.solids_of(block) != null)
+
+
+func _stands(body: StaticBody3D, under: Node3D) -> void:
+	var patches := _feet(body)
+	if patches.size() >= 16 * 4:  # (a door or a cart by itself is not worth a draw)
+		var shade := batch(patches)
+		shade.visibility_range_end = STANDS_FAR + shade.get_aabb().size.length() * 0.5
+		under.add_child(shade)
 
 
 ## A patch under every solid box of a body that stands on the ground: not the ground
@@ -152,7 +164,7 @@ func _feet(body: StaticBody3D) -> PackedFloat32Array:
 
 
 func _in_town(at: Vector3) -> bool:
-	return _world.world_gen == null or CityBuilder.footprint(_world.city_cfg).has_point(Vector2(at.x, at.z))
+	return _world.world_gen == null or _world.world_gen.in_city(at.x, at.z)
 
 
 func _ground(at: Vector3) -> float:
@@ -174,7 +186,13 @@ func _rise(at: Vector3) -> Vector2:
 # --- What moves ---------------------------------------------------------------------------
 
 func _process(delta: float) -> void:
-	if not _shown or _world == null:
+	if _world == null:
+		return
+	if not _unshaded.is_empty():
+		var solids: StaticBody3D = _world.city.solids_of(_unshaded.pop_back())
+		if solids:
+			_stands(solids, solids.get_parent())
+	if not _shown:
 		return
 	var camera := get_viewport().get_camera_3d()
 	if camera == null:

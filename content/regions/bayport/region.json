@@ -29,18 +29,291 @@
 	],
 	"city": {
 		"seed": 2026,
-		"blocks_x": 3,
-		"blocks_z": 3,
 		"block_size": 40,
 		"road_width": 12,
 		"sidewalk_width": 3,
-		"park_chance": 0.08,
+		"plan": {
+			"first": [-12, -12],
+			"title_at": -90,
+			"columns": {
+				"blocks": [44, 40, 46, 40, 48, 40, 42, 40, 40, 44, 40, 40, 40, 40, 40, 14],
+				"streets": [12, 12, 12, 12, 12, 12, 12, 18, 12, 12, 12, 18, 12, 12, 12, 18, 0]
+			},
+			"rows": {
+				"blocks": [16, 60, 56, 48, 44, 44, 40, 44, 40, 40, 40, 40, 40, 40, 40, 40, 40, 44, 40, 44, 40, 44, 40, 40, 44, 16],
+				"streets": [0, 12, 12, 12, 12, 12, 12, 12, 18, 12, 12, 12, 12, 12, 12, 12, 12, 18, 12, 12, 12, 12, 12, 12, 12, 12, 0]
+			},
+			"bend": {
+				"x": [
+					-50, -50, -44.9, -39.8, -34.0, -26.0, -16.9, -10.0, -5.3, -1.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -4.2, -14.1, -26.0, -40.1, -58.1, -78.0,
+					-100.3, -125.1, -150.0, -150
+				],
+				"z": [34, 27.8, 21.4, 15.3, 10.0, 4.8, -0.4, -4.4, -6.0, -5.1, -3.0, -0.9, 0.0, 0.0, 0.0, 0.0, 0],
+				"lean": 0.55
+			},
+			"map": [
+				"vvvvwwwwqqqqqqqq", "RRRRKKKKPPPPPPPq", "RRRRKKKKPPPPPPPq", "RRRRKKKKPPPPPPPq", "RRRKKKKKPPPPPPPq", "RRRRKKDDDDDDDBBb", "RRRRRDDDDDDDDBBb",
+				"RRRRRDDDDDDDDBBb", "RRRRRDDDDDDDDBBb", "RRRRRRDDDDDDDBBb", "RRRRRRDDDDDDDBBb", "RRRRRRRNDDDNBBBb", "RRRRRRRNNNNNBBBb", "RRRRRRRNNNNNBBBb",
+				"RRRRRRRNNNNNBBBb", "RRRRRRRNNNNNBBBb", "RRRRRRRRNNNNBBBb", "RRRRRRRRRNNNBBBb", "RRRRRRRRRMMMMMMm", "RRRRRRRRRMMMMMMm", "RRRRRRRRMMMMMMMm",
+				"RRRRRRRRMMMMMMMm", "RRRRRRRRMMMMMMMm", "RRRRRRRRMMMMMMMm", "RRRRRRRRMMMMMMMm", "vvvvvvvvvmmmmmmm"
+			],
+			"legend": {
+				"b": {"district": "heron_beach", "shore": "beach"},
+				"q": {"district": "port_callan", "shore": "quay"},
+				"m": {"district": "halyard_marina", "shore": "marina"},
+				"v": {"district": "banyan_gardens", "shore": "verge"},
+				"w": {"district": "kiln_yard", "shore": "verge"},
+				"B": {"district": "heron_beach"},
+				"D": {"district": "glasswater"},
+				"N": {"district": "lantern_row"},
+				"R": {"district": "banyan_gardens"},
+				"K": {"district": "kiln_yard"},
+				"P": {"district": "port_callan"},
+				"M": {"district": "halyard_marina"}
+			},
+			"merge": [
+				[-5, 3, 2, 2],
+				[-4, -5, 2, 2],
+				[-4, -11, 3, 2],
+				[0, -11, 3, 2],
+				[-8, -10, 2, 1],
+				[-12, -4, 1, 2],
+				[-10, 6, 2, 1],
+				[-9, -2, 1, 2],
+				[-11, 10, 2, 1],
+				[0, 11, 2, 2],
+				[-3, 2, 2, 1],
+				[-7, 8, 2, 1],
+				[-12, 1, 1, 2]
+			],
+			"gates": [{"line": [3, 2], "dir": [1, 0]}, {"line": [-12, 1], "dir": [-1, 0]}, {"line": [-12, -7], "dir": [-1, 0]}, {"line": [-12, 9], "dir": [-1, 0]}]
+		},
+		"districts": {
+			"heron_beach": {
+				"name": {"en": "Heron Beach", "id": "Heron Beach"},
+				"buildings": {
+					"floors": [2, 4],
+					"facades": ["deco", "deco", "deco", "arcade", "modern"],
+					"towers": ["balconies", "stepped"],
+					"wall_colors": ["wall_pink", "wall_cream", "wall_mint", "wall_white", "wall_sky", "wall_salmon", "wall_yellow", "wall_teal"]
+				},
+				"blocks": {"rows": 9, "slabs": 1.2, "square": 0.5},
+				"row": {"shop": 9, "hotel": 2, "club": 0.4},
+				"seafront": {"hotel": 1},
+				"core": {"tower": 0.35, "garden": 0.65},
+				"tall": [14, 24],
+				"dress": {"shirts": ["wall_pink", "white", "wall_sky", "orange", "yellow", "wall_mint", "red", "wall_salmon"], "pants": ["wall_sand", "white", "denim"]},
+				"vehicles": ["base.hatchback", "base.coupe", "bayport.taxi", "base.hatchback", "base.scooter"],
+				"people": [16, 8, 4, 10, 26, 40, 50, 54, 56, 58, 50, 34],
+				"cars": [12, 6, 4, 10, 20, 26, 28, 28, 30, 32, 28, 20]
+			},
+			"glasswater": {
+				"name": {"en": "Glasswater", "id": "Glasswater"},
+				"buildings": {
+					"floors": [3, 4],
+					"facades": ["modern", "loft", "modern", "arcade"],
+					"towers": ["piers", "stepped"],
+					"wall_colors": ["wall_white", "wall_sand", "concrete", "wall_cream", "brick"],
+					"street_trees": ["shade"],
+					"park_trees": ["shade"],
+					"street_furniture": ["bench", "planter", "hydrant", "planter"],
+					"side_walls": ["windows", "bands", "windows"]
+				},
+				"blocks": {"podium": 7, "offices": 4, "rows": 2.5, "square": 0.5},
+				"row": {"shop": 7, "office": 3},
+				"core": {"tower": 1},
+				"tall": [28, 52],
+				"dress": {"shirts": ["white", "navy", "wall_sky", "white", "dark", "wall_grey"], "pants": ["dark", "navy", "dark"]},
+				"vehicles": ["base.hatchback", "bayport.taxi", "base.coupe", "base.hatchback", "bayport.taxi"],
+				"people": [6, 3, 3, 14, 48, 52, 58, 50, 56, 40, 20, 12],
+				"cars": [8, 5, 5, 18, 36, 34, 34, 34, 38, 30, 20, 14]
+			},
+			"lantern_row": {
+				"name": {"en": "Lantern Row", "id": "Lantern Row"},
+				"buildings": {
+					"floors": [2, 4],
+					"facades": ["deco", "arcade", "loft", "arcade"],
+					"towers": ["balconies", "piers"],
+					"wall_colors": ["wall_teal", "brick", "wall_terracotta", "wall_salmon", "navy", "wall_sand"],
+					"shop_names": [
+						"NOODLE BAR", "TATTOO", "ARCADE", "RECORDS", "LATE TACOS", "PAWN SHOP", "KARAOKE BOX", "THE LOW NOTE", "SUSHI", "RAMEN COUNTER",
+						"COMEDY CELLAR", "POOL HALL", "ROOFTOP BAR", "PHOTO BOOTH", "VINYL BAR", "CINEMA TWO", "BARBER SHOP", "ICE CREAM", "JAZZ ROOM"
+					]
+				},
+				"blocks": {"rows": 9, "offices": 0.6, "square": 0.4},
+				"row": {"shop": 8, "club": 3, "hotel": 0.5},
+				"core": {"tower": 0.6, "garden": 0.2},
+				"tall": [12, 24],
+				"dress": {"shirts": ["dark", "red", "mustard", "teal_dark", "orange", "white"], "pants": ["denim", "dark"]},
+				"vehicles": ["bayport.taxi", "base.hatchback", "bayport.taxi", "base.coupe", "base.scooter"],
+				"people": [56, 40, 14, 8, 14, 22, 30, 32, 40, 52, 60, 60],
+				"cars": [30, 22, 8, 8, 16, 20, 22, 24, 28, 32, 34, 34]
+			},
+			"banyan_gardens": {
+				"name": {"en": "Banyan Gardens", "id": "Banyan Gardens"},
+				"buildings": {
+					"floors": [1, 2],
+					"facades": ["loft", "arcade", "modern"],
+					"towers": ["balconies"],
+					"wall_colors": ["wall_white", "wall_cream", "wall_sand", "wall_mint", "wall_sky", "wall_salmon", "wall_yellow"],
+					"street_trees": ["shade", "shade", "palm"],
+					"park_trees": ["shade"],
+					"street_furniture": ["bench", "hydrant", "planter", "hydrant"],
+					"side_walls": ["windows", "creeper"],
+					"shop_names": [
+						"BANYAN GROCER", "BAKERY", "FLOWERS", "BARBER SHOP", "CORNER BOOKS", "TOY SHOP", "DRY CLEANING", "TEA HOUSE", "BIKE SHOP", "VET",
+						"GARDEN CENTRE", "DENTIST", "LAUNDROMAT"
+					]
+				},
+				"blocks": {"villas": 11, "park": 0.7, "rows": 0.9},
+				"row": {"shop": 1},
+				"core": {"garden": 1},
+				"tall": [8, 10],
+				"dress": {"shirts": ["blue", "green", "white", "wall_mint", "wall_sky", "mustard"], "pants": ["denim", "wall_sand"]},
+				"vehicles": ["base.hatchback", "base.hatchback", "base.pickup", "base.scooter"],
+				"people": [3, 2, 2, 12, 24, 20, 18, 20, 28, 26, 16, 8],
+				"cars": [3, 2, 2, 10, 14, 10, 10, 10, 14, 14, 8, 5]
+			},
+			"kiln_yard": {
+				"name": {"en": "Kiln Yard", "id": "Kiln Yard"},
+				"buildings": {
+					"floors": [2, 3],
+					"facades": ["loft", "loft", "arcade"],
+					"towers": ["piers"],
+					"wall_colors": ["brick", "wall_terracotta", "brick", "wall_sand", "concrete"],
+					"street_trees": ["shade"],
+					"park_trees": ["shade"],
+					"street_furniture": ["hydrant", "planter", "bench"],
+					"side_walls": ["mural", "mural", "windows", "creeper"],
+					"shop_names": [
+						"HARDWARE", "TYRES", "PRINT SHOP", "GLASS & FRAMES", "UPHOLSTERY", "CANTEEN", "USED BOOKS", "BREWERY", "CERAMICS", "PLUMBING", "KILN COFFEE",
+						"SECOND HAND", "SIGN PAINTER"
+					]
+				},
+				"blocks": {"rows": 6, "sheds": 4},
+				"row": {"shop": 6, "workshop": 4},
+				"core": {"tower": 0.3},
+				"tall": [10, 18],
+				"dress": {"shirts": ["dark", "denim", "wall_terracotta", "navy", "wall_olive"], "pants": ["denim", "dark"]},
+				"vehicles": ["base.pickup", "base.hatchback", "base.pickup", "base.scooter"],
+				"people": [4, 3, 4, 16, 30, 28, 26, 28, 30, 18, 12, 8],
+				"cars": [4, 3, 5, 14, 20, 20, 20, 20, 20, 12, 8, 6]
+			},
+			"port_callan": {
+				"name": {"en": "Port Callan", "id": "Port Callan"},
+				"buildings": {
+					"floors": [1, 2],
+					"facades": ["loft", "modern"],
+					"towers": ["piers"],
+					"wall_colors": ["concrete", "wall_sand", "wall_sky", "brick"],
+					"street_trees": ["shade"],
+					"park_trees": ["shade"],
+					"street_furniture": ["hydrant", "hydrant", "bench"],
+					"side_walls": ["windows", "bands"],
+					"shop_names": ["ROPE & TACKLE", "SHIP CHANDLER", "CANTEEN", "MARINE SUPPLY", "FREIGHT OFFICE", "WELDING", "NET LOFT", "ANCHOR CAFE"]
+				},
+				"blocks": {"sheds": 9, "yard": 1.5, "rows": 0.8},
+				"row": {"shop": 5, "workshop": 3},
+				"core": {"tower": 0},
+				"tall": [8, 12],
+				"dress": {"shirts": ["orange", "orange", "navy", "yellow", "dark"], "pants": ["dark", "navy", "denim"]},
+				"vehicles": ["base.pickup", "base.pickup", "base.hatchback"],
+				"people": [4, 4, 8, 18, 24, 22, 20, 22, 20, 10, 6, 4],
+				"cars": [4, 4, 8, 16, 18, 18, 18, 18, 16, 8, 6, 4]
+			},
+			"halyard_marina": {
+				"name": {"en": "Halyard Marina", "id": "Halyard Marina"},
+				"buildings": {
+					"floors": [2, 3],
+					"facades": ["modern", "deco", "arcade"],
+					"towers": ["balconies", "balconies", "stepped"],
+					"wall_colors": ["wall_white", "wall_cream", "wall_sky", "wall_sand", "wall_mint"],
+					"shop_names": [
+						"SAILMAKER", "BOAT SHOES", "OYSTER BAR", "HALYARD COFFEE", "DIVE SHOP", "SURF SHOP", "SEAFOOD GRILL", "BAKERY", "SUNGLASSES", "ICE CREAM",
+						"YACHT BROKER", "SWIMWEAR"
+					]
+				},
+				"blocks": {"slabs": 5, "rows": 5, "villas": 1.2, "square": 0.3},
+				"row": {"shop": 7, "hotel": 1.5},
+				"seafront": {"hotel": 2, "shop": 5},
+				"core": {"garden": 0.7, "tower": 0.3},
+				"tall": [16, 26],
+				"dress": {"shirts": ["white", "navy", "wall_sky", "red", "white"], "pants": ["wall_sand", "white", "denim"]},
+				"vehicles": ["base.coupe", "base.hatchback", "base.coupe", "bayport.taxi"],
+				"people": [8, 4, 3, 8, 22, 30, 34, 34, 38, 40, 30, 16],
+				"cars": [8, 4, 3, 8, 18, 20, 20, 20, 24, 24, 16, 12]
+			}
+		},
+		"places": {
+			"0,0": {"blocks": "rows", "row": {"shop": 1}, "shops": {"0,1": "CORNER DELI", "0,2": "PHARMACY", "0,4": "MOTEL", "0,5": "PIZZA SLICE"}},
+			"0,1": {"blocks": "rows", "row": {"shop": 1}, "shops": {"0,0": "24H MARKET", "0,2": "THRIFT STORE"}},
+			"0,2": {"blocks": "rows", "row": {"shop": 1}},
+			"1,0": {"blocks": "rows", "row": {"shop": 1}},
+			"1,1": {"blocks": "rows", "row": {"shop": 1}},
+			"1,2": {"blocks": "rows", "row": {"shop": 1}},
+			"2,0": {"blocks": "rows", "row": {"shop": 1}},
+			"2,1": {"blocks": "rows", "row": {"shop": 1}},
+			"2,2": {"blocks": "rows", "row": {"shop": 1}},
+			"-5,3": {"blocks": "park"},
+			"-4,-5": {"blocks": "plaza"},
+			"-4,-11": {"blocks": "yard"},
+			"0,-11": {"blocks": "yard"},
+			"-8,-10": {"blocks": "works"},
+			"0,11": {"blocks": "wheel"},
+			"-3,2": {"blocks": "square"},
+			"-9,-2": {"blocks": "field"},
+			"-7,8": {"blocks": "field"},
+			"3,13": {"blocks": "lighthouse"},
+			"-2,-9": {"blocks": "rows", "row": {"shop": 1}, "shops": {"0,1": "DOCKSIDE MARKET"}},
+			"1,5": {"blocks": "rows", "row": {"shop": 1}, "shops": {"0,1": "HALYARD DELI"}},
+			"-2,0": {"blocks": "rows", "row": {"shop": 5, "club": 3}, "shops": {"0,1": "LANTERN PIZZA", "0,3": "HOTEL LANTERN"}},
+			"-7,3": {"blocks": "rows", "row": {"shop": 1}, "shops": {"0,1": "BANYAN MARKET", "0,3": "SECOND SPIN"}},
+			"-3,-6": {"blocks": "rows", "row": {"shop": 6, "office": 2}, "shops": {"0,1": "GLASSWATER DELI"}}
+		},
+		"landmarks": [
+			{"name": "POLICE", "role": "police_station", "block": [0, 2]},
+			{"name": "HOSPITAL", "role": "hospital", "block": [2, 0]},
+			{"name": "BAYPORT TRUST", "role": "bank", "block": [-2, -3], "interior": "bayport.bank"},
+			{"name": "KILN YARD ARMS", "role": "gun_store", "block": [-5, -8]},
+			{"name": "FRESH COAT", "role": "paint_shop", "block": [-3, -9], "kind": "bay", "slots": 2},
+			{"name": "BANYAN GARAGE", "role": "garage", "block": [-6, 1], "kind": "bay", "slots": 2},
+			{"name": "HALYARD MOTORS", "role": "dealer", "block": [-2, 6], "kind": "showroom", "slots": 3}
+		],
+		"home": {"block": [0, 0], "bed": "base.bed", "wardrobe": "base.wardrobe"},
+		"houses": {"blocks": [[1, 0], [2, 1], [0, 1], [1, 2], [2, 2]], "alarm": 0.5, "break_in_seconds": 3.0, "stash": "base.cash"},
+		"default_hours": [9, 18],
+		"shops": {
+			"24H MARKET": {"walk_in": true, "hours": [0, 24], "counter": "bayport.market_counter"},
+			"CORNER DELI": {"walk_in": true, "hours": [7, 22], "counter": "bayport.deli_counter"},
+			"PIZZA SLICE": {"walk_in": true, "hours": [11, 23], "counter": "bayport.pizza_counter"},
+			"PHARMACY": {"walk_in": true, "hours": [8, 21], "counter": "bayport.pharmacy_counter"},
+			"KILN YARD ARMS": {"walk_in": true, "role": "gun_store", "hours": [8, 22], "counter": "base.gun_counter"},
+			"THRIFT STORE": {"walk_in": true, "hours": [10, 19], "counter": "bayport.thrift_counter"},
+			"MOTEL": {"walk_in": true, "hours": [0, 24], "counter": "bayport.motel_desk"},
+			"DOCKSIDE MARKET": {"walk_in": true, "hours": [5, 22], "counter": "bayport.market_counter"},
+			"HALYARD DELI": {"walk_in": true, "hours": [8, 22], "counter": "bayport.deli_counter"},
+			"LANTERN PIZZA": {"walk_in": true, "hours": [12, 4], "counter": "bayport.pizza_counter"},
+			"HOTEL LANTERN": {"walk_in": true, "hours": [0, 24], "counter": "bayport.motel_desk"},
+			"BANYAN MARKET": {"walk_in": true, "hours": [6, 23], "counter": "bayport.market_counter"},
+			"SECOND SPIN": {"walk_in": true, "hours": [10, 20], "counter": "bayport.thrift_counter"},
+			"GLASSWATER DELI": {"walk_in": true, "hours": [6, 20], "counter": "bayport.deli_counter"}
+		},
+		"names": {
+			"hotel": [
+				"HOTEL MERIDIAN", "THE CORAL", "SEABREEZE", "HOTEL PALOMA", "THE HERON", "OCEAN TERRACE", "THE FLAMINGO TREE", "SUNDIAL HOTEL", "CASA LUZ",
+				"THE WHITECAP", "HOTEL AURORA", "THE LAGOON"
+			],
+			"club": ["CLUB VOLTA", "CLUB MIRAGE", "THE ORCHID CLUB", "CLUB NEON TIDE", "CLUB SATELLITE", "THE VELVET CLUB", "CLUB 88", "CLUB HAVEN"],
+			"office": ["HALCYON", "NORTHWIND", "TIDEWATER", "ORVANE & CO", "MARLIN HOUSE", "KESTREL", "PALMER WHITLOCK", "SABLE GROUP"],
+			"skyscraper": ["GLASSWATER ONE", "HARBOUR HOUSE", "THE NEEDLE", "SOLSTICE", "MARITIME", "PELICAN TOWER", "CLEARVIEW", "BAY EXCHANGE", "AZIMUTH", "THE PRISM"],
+			"warehouse": ["CALLAN FREIGHT", "DOCK 7", "BLUEFIN COLD STORE", "TRANSBAY", "ANVIL STEEL", "GULL LOGISTICS", "KILN TIMBER", "SALT & STORE"],
+			"workshop": ["MOTOR WORKS", "JOINERY", "FOUNDRY", "TYRE & AXLE", "BODY SHOP", "PRESS WORKS", "POTTERY"],
+			"spire": ["LANTERN SPIRE"],
+			"chimney": ["KILN YARD"]
+		},
 		"buildings": {
 			"style": "shophouse",
-			"floors": [
-				1,
-				4
-			],
+			"floors": [1, 4],
 			"tower_chance": 0.7,
 			"shopfront": "glass",
 			"balcony_laundry": false,
@@ -48,222 +321,25 @@
 			"curb": "plain",
 			"service_drops": 0,
 			"wall_colors": [
-				"wall_pink",
-				"wall_cream",
-				"wall_mint",
-				"wall_white",
-				"wall_sky",
-				"wall_salmon",
-				"wall_yellow",
-				"wall_sand",
-				"wall_teal",
-				"brick",
+				"wall_pink", "wall_cream", "wall_mint", "wall_white", "wall_sky", "wall_salmon", "wall_yellow", "wall_sand", "wall_teal", "brick",
 				"wall_terracotta"
 			],
-			"awning_colors": [
-				"awning_blue",
-				"awning_green",
-				"awning_red",
-				"awning_orange",
-				"navy",
-				"teal_dark",
-				"stripe"
-			],
-			"sign_colors": [
-				[
-					"dark",
-					"yellow"
-				],
-				[
-					"white",
-					"red"
-				],
-				[
-					"navy",
-					"white"
-				],
-				[
-					"sign_red",
-					"white"
-				],
-				[
-					"teal_dark",
-					"white"
-				],
-				[
-					"wall_cream",
-					"dark"
-				]
-			],
+			"awning_colors": ["awning_blue", "awning_green", "awning_red", "awning_orange", "navy", "teal_dark", "stripe"],
+			"sign_colors": [["dark", "yellow"], ["white", "red"], ["navy", "white"], ["sign_red", "white"], ["teal_dark", "white"], ["wall_cream", "dark"]],
 			"shop_names": [
-				"CORNER DELI",
-				"HARBOR ARMS",
-				"LAUNDROMAT",
-				"MOTEL",
-				"PIZZA SLICE",
-				"HARDWARE",
-				"PHARMACY",
-				"BAYPORT COFFEE",
-				"USED BOOKS",
-				"SUNSET DINER",
-				"TACO STAND",
-				"PAWN SHOP",
-				"PHONE REPAIR",
-				"BAKERY",
-				"FLOWERS",
-				"24H MARKET",
-				"NOODLE BAR",
-				"THRIFT STORE",
-				"TATTOO",
-				"BIKE SHOP",
-				"DRY CLEANING",
-				"SUSHI",
-				"RECORDS",
-				"SHOE REPAIR",
-				"ARCADE"
+				"CORNER DELI", "PHARMACY", "LAUNDROMAT", "MOTEL", "PIZZA SLICE", "HARDWARE", "BARBER SHOP", "BAYPORT COFFEE", "USED BOOKS", "SUNSET DINER",
+				"TACO STAND", "PAWN SHOP", "PHONE REPAIR", "BAKERY", "FLOWERS", "24H MARKET", "NOODLE BAR", "THRIFT STORE", "TATTOO", "BIKE SHOP",
+				"DRY CLEANING", "SUSHI", "RECORDS", "SHOE REPAIR", "ARCADE"
 			],
-			"trim_colors": [
-				"wall_white",
-				"wall_white",
-				"wall_cream",
-				"wall_white",
-				"teal_dark",
-				"wall_salmon"
-			],
-			"facades": [
-				"deco",
-				"deco",
-				"arcade",
-				"loft",
-				"modern"
-			],
-			"towers": [
-				"balconies",
-				"balconies",
-				"stepped",
-				"piers"
-			],
-			"side_walls": [
-				"mural",
-				"windows",
-				"mural",
-				"bands",
-				"creeper"
-			],
-			"neon_colors": [
-				"#ff4fa8",
-				"#2fe6e0",
-				"#ffb13d",
-				"#a86bff"
-			],
-			"street_trees": [
-				"palm"
-			],
-			"park_trees": [
-				"shade",
-				"palm"
-			],
-			"street_furniture": [
-				"bench",
-				"planter",
-				"planter",
-				"hydrant",
-				"shelter"
-			],
+			"trim_colors": ["wall_white", "wall_white", "wall_cream", "wall_white", "teal_dark", "wall_salmon"],
+			"facades": ["deco", "deco", "arcade", "loft", "modern"],
+			"towers": ["balconies", "balconies", "stepped", "piers"],
+			"side_walls": ["mural", "windows", "mural", "bands", "creeper"],
+			"neon_colors": ["#ff4fa8", "#2fe6e0", "#ffb13d", "#a86bff"],
+			"street_trees": ["palm"],
+			"park_trees": ["shade", "palm"],
+			"street_furniture": ["bench", "planter", "planter", "hydrant", "shelter"],
 			"power_lines": false
-		},
-		"landmarks": [
-			{
-				"name": "POLICE",
-				"role": "police_station",
-				"block": [
-					0,
-					2
-				]
-			},
-			{
-				"name": "HOSPITAL",
-				"role": "hospital",
-				"block": [
-					2,
-					0
-				]
-			},
-			{
-				"name": "BAYPORT TRUST",
-				"role": "bank",
-				"block": [1, 1],
-				"interior": "bayport.bank"
-			}
-		],
-		"home": {
-			"block": [
-				0,
-				0
-			],
-			"bed": "base.bed",
-			"wardrobe": "base.wardrobe"
-		},
-		"houses": {
-			"blocks": [[1, 0], [2, 1], [0, 1], [1, 2], [2, 2]],
-			"alarm": 0.5,
-			"break_in_seconds": 3.0,
-			"stash": "base.cash"
-		},
-		"default_hours": [
-			9,
-			18
-		],
-		"shops": {
-			"24H MARKET": {
-				"walk_in": true,
-				"hours": [
-					0,
-					24
-				],
-				"counter": "bayport.market_counter"
-			},
-			"CORNER DELI": {
-				"walk_in": true,
-				"hours": [
-					7,
-					22
-				],
-				"counter": "bayport.deli_counter"
-			},
-			"PIZZA SLICE": {
-				"walk_in": true,
-				"hours": [
-					11,
-					23
-				],
-				"counter": "bayport.pizza_counter"
-			},
-			"HARBOR ARMS": {
-				"walk_in": true,
-				"role": "gun_store",
-				"hours": [
-					8,
-					21
-				],
-				"counter": "base.gun_counter"
-			},
-			"THRIFT STORE": {
-				"walk_in": true,
-				"hours": [
-					10,
-					19
-				],
-				"counter": "bayport.thrift_counter"
-			},
-			"MOTEL": {
-				"walk_in": true,
-				"hours": [
-					0,
-					24
-				],
-				"counter": "bayport.motel_desk"
-			}
 		}
 	},
 	"spawns": {
@@ -452,7 +528,11 @@
 			"town_vendors": [
 				"bayport.coffee_kiosk",
 				"bayport.hotdog_cart"
-			]
+			],
+			"people": {
+				"town": [3, 1, 1, 6, 16, 18, 18, 16, 20, 18, 10, 5],
+				"village": [1, 0, 0, 3, 7, 7, 6, 7, 9, 7, 4, 2]
+			}
 		},
 		"traffic": {
 			"count": 6,

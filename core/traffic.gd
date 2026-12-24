@@ -12,6 +12,10 @@ extends Node3D
 ## taken one) and a new car is put down. `staying_cars()` and `leaving_cars()` are the
 ## counts all three rules go by.
 ##
+## In a city that comes and goes around you (core/city_stream.gd) so do its cars: how many
+## there are and which is said by core/population.gd, which puts them on the lanes near you
+## where you cannot see it (`spawn_near`) and takes them off again.
+##
 ## Region settings ("traffic"): count, vehicles (vehicle ids), variants (what
 ## one of a kind may turn out to be), speed [min, max] in m/s.
 ## Every intersection has traffic lights; region "traffic_light_compliance" (0..1) is the
@@ -23,6 +27,7 @@ const CYCLE := [["z", "green", 10.0], ["z", "yellow", 2.0], ["", "red", 1.0], ["
 const TrafficCar := preload("res://core/traffic_car.gd")
 const MeshBatcher := preload("res://core/mesh_batcher.gd")
 const Lanes := preload("res://core/lanes.gd")
+const CityPlan := preload("res://core/city_plan.gd")
 
 const RESPAWN_SECONDS := 8.0
 ## The group this traffic's own cars are in, and the kind of lane it drives.
@@ -35,6 +40,7 @@ var blocks_x := 3
 var blocks_z := 3
 var cell := 52.0
 var road := 12.0
+var plan: CityPlan
 var side := 1.0  # +1 drive on the right, -1 on the left
 var rng := RandomNumberGenerator.new()
 ## Where wheels go (core/lanes.gd): this traffic drives the streets.
@@ -46,6 +52,7 @@ var _respawn_timer := 0.0
 var compliance := 1.0
 var signal_time := 0.0
 var _lamps: Dictionary = {}  # "z_red" -> StandardMaterial3D
+var _lit := PackedFloat32Array()  # which of the lamps of core/signal.gdshader are on
 
 
 func setup(region: Dictionary, p_lanes: RefCounted) -> void:
@@ -59,11 +66,15 @@ func setup(region: Dictionary, p_lanes: RefCounted) -> void:
 	side = -1.0 if String(region.get("driving_side", "right")) == "left" else 1.0
 	rng.seed = int(cfg.get("seed", 1)) + 99
 	compliance = float(region.get("traffic_light_compliance", 1.0))
+	plan = CityPlan.of(cfg)
+	var police: Dictionary = region.get("police", {})
+	_red_light_fine = int(police.get("red_light_fine", 0))
+	if plan.streamed:
+		settings = settings.duplicate()  # (its count goes with the place and the hour)
+		return
 	_build_traffic_lights()
 	for i in int(settings.get("count", 0)):
 		spawn_car(Vector3.INF)
-	var police: Dictionary = region.get("police", {})
-	_red_light_fine = int(police.get("red_light_fine", 0))
 	for i in int(police.get("patrol_cars", 0)):
 		spawn_car(Vector3.INF, String(police.get("car", "base.police_car")))
 
@@ -82,6 +93,8 @@ func _process(delta: float) -> void:
 	signal_time += delta
 	_update_lamps()
 	_check_red_light(delta)
+	if plan.streamed:
+		return
 	# Keep the street busy: replace cars the player has taken. (By the same counts the
 	# gates go by: a car on its way in needs no replacing, nor does the one car that has
 	# left through a gate, whose place is for the next car in.)
@@ -124,6 +137,16 @@ func _lamp(axis: String, color: String) -> StandardMaterial3D:
 
 
 func _update_lamps() -> void:
+	if plan.streamed:
+		var lit := PackedFloat32Array()
+		for axis in ["z", "x"]:
+			var state := signal_for(axis)
+			for color in ["red", "yellow", "green"]:
+				lit.append(1.0 if state == color else 0.0)
+		if lit != _lit:
+			_lit = lit
+			Materials.signal_material().set_shader_parameter("lit", lit)
+		return
 	for axis in ["x", "z"]:
 		var state := signal_for(axis)
 		for color in ["red", "yellow", "green"]:
@@ -260,12 +283,30 @@ func spawn_car(avoid: Vector3, only_id := "") -> Node3D:
 			continue
 		if _occupied(pos):
 			continue
-		vehicle_id = Content.variant(settings, vehicle_id, pos)
-		var car: Node3D = TrafficCar.new()
-		car.setup(self, vehicle_id, Content.vehicles[vehicle_id], lane, 1, pos, _a_speed())
-		car.runs_reds = not car.police and rng.randf() > compliance
-		add_child(car)
-		return car
+		return _put(vehicle_id, lane, pos)
+	return null
+
+
+func _put(vehicle_id: String, lane: int, pos: Vector3) -> Node3D:
+	vehicle_id = Content.variant(settings, vehicle_id, pos)
+	var car: Node3D = TrafficCar.new()
+	car.setup(self, vehicle_id, Content.vehicles[vehicle_id], lane, 1, pos, _a_speed())
+	car.runs_reds = not car.police and rng.randf() > compliance
+	add_child(car)
+	return car
+
+
+## A car somewhere on one of these lanes, where `may` (Vector3 -> bool) says one can come out.
+## Null: there is no such spot just now.
+func spawn_near(vehicle_id: String, there: PackedInt32Array, may: Callable, tries := 6) -> Node3D:
+	if not Content.vehicles.has(vehicle_id):
+		return null
+	for attempt in tries if not there.is_empty() else 0:
+		var lane: int = there[rng.randi() % there.size()]
+		var line: PackedVector3Array = lanes.lines[lane]
+		var pos: Vector3 = line[0].lerp(line[1], rng.randf_range(0.1, 0.8))
+		if may.call(pos) and not _occupied(pos):
+			return _put(vehicle_id, lane, pos)
 	return null
 
 
@@ -328,10 +369,8 @@ func _check_red_light(delta: float) -> void:
 		_in_junction = Vector2i(-1, -1)
 		return
 	var p := car.global_position
-	var n := Vector2i(roundi(p.x / cell), roundi(p.z / cell))
-	var inside := n.x >= 0 and n.y >= 0 and n.x <= blocks_x and n.y <= blocks_z \
-			and absf(p.x - n.x * cell) < road * 0.5 and absf(p.z - n.y * cell) < road * 0.5
-	if not inside:
+	var n := plan.junction_at(Vector2(p.x, p.z))
+	if n == Vector2i.MAX:
 		_in_junction = Vector2i(-1, -1)
 		return
 	if n == _in_junction:

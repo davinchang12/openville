@@ -96,6 +96,64 @@ static func extrude(outline: Array, y0: float, y1: float, top := true, bottom :=
 	return sheet.shape()
 
 
+## The walls of a plan pulled up from y0 to y1, for windows drawn on them: third in the shape
+## is how many windows along its side of the building and floors up each corner is. `bay`: how
+## wide one is, about (each straight side has a whole number of them, a rounded corner of
+## short steps goes on from where the last ended). floors: which the wall begins and ends at.
+static func walls(outline: Array, y0: float, y1: float, bay: float, floors: Vector2) -> Array:
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var points: PackedVector2Array = outline[0]
+	var normals: PackedVector2Array = outline[1]
+	var past := 0.0
+	for i in points.size():
+		var j := (i + 1) % points.size()
+		var a := points[i]
+		var b := points[j]
+		var long := a.distance_to(b)
+		if long < 0.0001:
+			continue
+		var wide := maxf(1.0, roundf(long / bay)) if long > bay * 0.8 else long / bay
+		var na := Vector3(normals[i].x, 0, normals[i].y)
+		var nb := Vector3(normals[j].x, 0, normals[j].y)
+		var low_a := Vector3(a.x, y0, a.y)
+		var low_b := Vector3(b.x, y0, b.y)
+		var high_a := Vector3(a.x, y1, a.y)
+		var high_b := Vector3(b.x, y1, b.y)
+		# (A plan goes round clockwise seen from above, so this way round faces out.)
+		v.append_array([low_a, low_b, high_b, low_a, high_b, high_a])
+		n.append_array([na, nb, nb, na, nb, na])
+		uv.append_array([Vector2(past, floors.x), Vector2(past + wide, floors.x), Vector2(past + wide, floors.y),
+			Vector2(past, floors.x), Vector2(past + wide, floors.y), Vector2(past, floors.y)])
+		past = past + wide if long <= bay * 0.8 else ceilf(past + wide)
+	return [v, n, uv]
+
+
+## A four-sided piece of ground seen from above as a plan, its corners rounded by `radius`.
+static func rounded(corners: PackedVector2Array, radii: Array, steps := 4) -> Array:
+	var points := PackedVector2Array()
+	var normals := PackedVector2Array()
+	for k in 4:
+		var into := (corners[k] - corners[(k + 3) % 4]).normalized()
+		var on := (corners[(k + 1) % 4] - corners[k]).normalized()
+		var out_in := Vector2(into.y, -into.x)
+		var out_on := Vector2(on.y, -on.x)
+		var r := float(radii[k])
+		if r <= 0.0:
+			points.append_array([corners[k], corners[k]])
+			normals.append_array([out_in, out_on])
+			continue
+		var turn := into.angle_to(on)
+		var back := r * tan(absf(turn) * 0.5)
+		var middle := corners[k] - into * back - out_in * r
+		for s in steps + 1:
+			var n := out_in.rotated(turn * s / steps)
+			points.append(middle + n * r)
+			normals.append(n)
+	return [points, normals]
+
+
 ## The strip between a plan and the same plan `inset` further in, at height y (the top of a
 ## kerb), and its outer side down to y0. stripes: colors in turn, one for each step round.
 static func rim(outline: Array, inset: float, y0: float, y1: float, stripes: Array) -> Array:

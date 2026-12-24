@@ -20,12 +20,16 @@ extends RefCounted
 ## street runs out from the nearest corner to meet it, a lane each way. Nothing is crossed
 ## at a gate: the road runs on as the street.
 
+const CityPlan := preload("res://core/city_plan.gd")
+
 const STREET := 0
 ## A road between towns.
 const ROAD := 1
 
-## How far to the side of a street's middle its lanes run, and of a road's (m).
+## How far to the side of a street's middle its lanes run (a little further out on a wide
+## one), and of a road's (m).
 const STREET_OFFSET := 2.8
+const WIDER := 0.1
 const ROAD_OFFSET := 2.25
 ## What turning back costs on the way somewhere, in metres of driving: a car goes round
 ## the block before it turns in the road to save less than this.
@@ -61,25 +65,104 @@ var _back := PackedInt32Array()
 var _side := 1.0
 ## A street's width (m): how deep into a dead end a car swings to come back out.
 var _street_width := 12.0
-## How many corners the city has down each street that runs north to south.
-var _corners_down := 0
+## The junction at each node of the city's plan that has a street.
+var _corners := {}
 ## For each road between towns, its lane from a to b and its lane back.
 var _road_lanes := PackedInt32Array()
-## For a lane someone has asked the way to: how far it is to its start from the end of
-## every lane (m, INF where there is no way). Worked out when first asked for and kept:
-## the lanes do not change.
+## The lanes that arrive at each junction.
+var _arriving: Array[PackedInt32Array] = []
+## For a lane someone has asked the way to: how far it is to its start from the end of the
+## other lanes (a Search), worked out only as far as someone has asked from. The last few.
 var _ways_to := {}
+const WAYS_KEPT := 48
 ## The last point someone asked the way to, and where that way ends (see `_goal`).
 var _asked := Vector3.INF
 var _asked_goal: Array = []
 ## For each lane, the box its line fits in across the ground.
 var _boxes: Array[Rect2] = []
+## Vector2i cell of NEAR metres -> the lanes whose boxes reach into it.
+var _cells := {}
+const NEAR := 64.0
+
+
+## How far every lane's end is from the start of one lane, worked out from that lane
+## outwards: a car two streets off costs two streets of searching, not a city of them.
+class Search:
+	var far := PackedFloat64Array()
+	var _lanes: RefCounted
+	var _costs := PackedFloat64Array()  # a heap, with the lane of each entry beside it
+	var _ids := PackedInt32Array()
+	var _settled := PackedByteArray()
+
+	func _init(lanes: RefCounted, goal: int) -> void:
+		_lanes = lanes
+		far.resize(lanes.from.size())
+		far.fill(INF)
+		_settled.resize(far.size())
+		_spread(goal, 0.0)
+
+	func from_end_of(lane: int) -> float:
+		while not _settled[lane] and not _ids.is_empty():
+			var cost := _costs[0]
+			var next := _pop()
+			if _settled[next]:
+				continue
+			_settled[next] = 1
+			_spread(next, cost + _lanes.lengths[next])
+		return far[lane]
+
+	## Whoever arrives where `lane` begins can take it, and is `cost` from the goal then.
+	func _spread(lane: int, cost: float) -> void:
+		for before: int in _lanes._arriving[_lanes.from[lane]]:
+			var total: float = cost + (TURN_BACK if lane == _lanes._back[before] else 0.0)
+			if total < far[before]:
+				far[before] = total
+				_push(before, total)
+
+	func _push(lane: int, cost: float) -> void:
+		_ids.append(lane)
+		_costs.append(cost)
+		var k := _ids.size() - 1
+		while k > 0:
+			var up := (k - 1) >> 1
+			if _costs[up] <= cost:
+				break
+			_costs[k] = _costs[up]
+			_ids[k] = _ids[up]
+			k = up
+		_costs[k] = cost
+		_ids[k] = lane
+
+	func _pop() -> int:
+		var top := _ids[0]
+		var last := _ids.size() - 1
+		var lane := _ids[last]
+		var cost := _costs[last]
+		_ids.resize(last)
+		_costs.resize(last)
+		if last > 0:
+			var k := 0
+			while true:
+				var below := k * 2 + 1
+				if below >= last:
+					break
+				if below + 1 < last and _costs[below + 1] < _costs[below]:
+					below += 1
+				if _costs[below] >= cost:
+					break
+				_costs[k] = _costs[below]
+				_ids[k] = _ids[below]
+				k = below
+			_costs[k] = cost
+			_ids[k] = lane
+		return top
 
 
 func add_junction(at: Vector3, place: int) -> int:
 	junctions.append(at)
 	places.append(place)
 	_leaving.append(PackedInt32Array())
+	_arriving.append(PackedInt32Array())
 	return junctions.size() - 1
 
 
@@ -100,6 +183,12 @@ func add_lane(a: int, b: int, kind: int, line: PackedVector3Array) -> int:
 	_boxes.append(box)
 	_back.append(-1)
 	_leaving[a].append(id)
+	_arriving[b].append(id)
+	for x in range(floori(box.position.x / NEAR), floori(box.end.x / NEAR) + 1):
+		for z in range(floori(box.position.y / NEAR), floori(box.end.y / NEAR) + 1):
+			if not _cells.has(Vector2i(x, z)):
+				_cells[Vector2i(x, z)] = PackedInt32Array()
+			_cells[Vector2i(x, z)].append(id)
 	_ways_to.clear()
 	_asked = Vector3.INF
 	return id
@@ -130,10 +219,41 @@ func between(a: int, b: int) -> int:
 	return -1
 
 
-## The corner of the city's streets that is `across` blocks east and `down` blocks south
-## of the first.
+## The junction where two of the lines of the city's plan cross (see core/city_plan.gd), or -1
+## where no street does.
 func corner(across: int, down: int) -> int:
-	return across * _corners_down + down
+	return _corners.get(Vector2i(across, down), -1)
+
+
+## The lanes that may be within NEAR metres of a place, in order.
+func _around(p: Vector2) -> Array:
+	var found := {}
+	var cell := Vector2i(floori(p.x / NEAR), floori(p.y / NEAR))
+	for x in range(-1, 2):
+		for z in range(-1, 2):
+			for lane: int in _cells.get(cell + Vector2i(x, z), PackedInt32Array()):
+				found[lane] = true
+	var out := found.keys()
+	out.sort()
+	return out
+
+
+## The streets' lanes that come within so many metres of a place, the ways out of town not
+## among them.
+func streets_near(at: Vector3, metres: float) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	var p := Vector2(at.x, at.z)
+	var reach := ceili(metres / NEAR)
+	var cell := Vector2i(floori(p.x / NEAR), floori(p.y / NEAR))
+	var seen := {}
+	for x in range(-reach, reach + 1):
+		for z in range(-reach, reach + 1):
+			for lane: int in _cells.get(cell + Vector2i(x, z), PackedInt32Array()):
+				if not seen.has(lane):
+					seen[lane] = true
+					if kinds[lane] == STREET and places[from[lane]] == CORNER and not leads_out(lane) and _outside(_boxes[lane], p) < metres:
+						out.append(lane)
+	return out
 
 
 ## The lane along a road between towns (an edge of the RoadNetwork), from its a to its b
@@ -263,11 +383,16 @@ func turn_round(lane: int, from: Vector3) -> PackedVector3Array:
 ## way (one that goes across it counts as `ACROSS` metres further, one against it as twice
 ## that: a car on the wrong side of the road is on the lane beside it).
 func lane_for(at: Vector3, heading: Vector3) -> int:
+	var near := _best_lane(at, heading, _around(Vector2(at.x, at.z)))
+	return near[0] if near[1] < NEAR else _best_lane(at, heading, range(lines.size()))[0]
+
+
+func _best_lane(at: Vector3, heading: Vector3, among: Array) -> Array:
 	var best := -1
 	var least := INF
 	var p := Vector2(at.x, at.z)
 	var ahead := Vector2(heading.x, heading.z).normalized()
-	for lane in lines.size():
+	for lane: int in among:
 		if _outside(_boxes[lane], p) >= least:
 			continue
 		var line := lines[lane]
@@ -279,7 +404,7 @@ func lane_for(at: Vector3, heading: Vector3) -> int:
 				least = cost
 				best = lane
 			a = b
-	return best
+	return [best, least]
 
 
 ## The points to drive through from `at` on `lane` to beside `target`, by the shortest
@@ -338,10 +463,19 @@ static func _outside(box: Rect2, p: Vector2) -> float:
 func _goal(target: Vector3) -> Array:
 	if target.is_equal_approx(_asked):
 		return _asked_goal
+	var p := Vector2(target.x, target.z)
+	var near := _nearest_among(p, _around(p))
+	var best: int = near[0] if near[1] < NEAR * NEAR else _nearest_among(p, range(lines.size()))[0]
+	var other := _back[best] if best >= 0 else -1
+	_asked = target
+	_asked_goal = [best, along(best, target) if best >= 0 else 0.0, other, along(other, target) if other >= 0 else 0.0]
+	return _asked_goal
+
+
+func _nearest_among(p: Vector2, among: Array) -> Array:
 	var best := -1
 	var least := INF
-	var p := Vector2(target.x, target.z)
-	for lane in lines.size():
+	for lane: int in among:
 		# (No nearer than its box: most lanes are ruled out without looking at their points.)
 		var box := _boxes[lane]
 		var outside := Vector2(maxf(maxf(box.position.x - p.x, p.x - box.end.x), 0.0), maxf(maxf(box.position.y - p.y, p.y - box.end.y), 0.0))
@@ -356,10 +490,7 @@ func _goal(target: Vector3) -> Array:
 				least = d
 				best = lane
 			a = b
-	var other := _back[best] if best >= 0 else -1
-	_asked = target
-	_asked_goal = [best, along(best, target) if best >= 0 else 0.0, other, along(other, target) if other >= 0 else 0.0]
-	return _asked_goal
+	return [best, least]
 
 
 ## From `at` on `lane`, driving on, to where the goal is (see `_goal`).
@@ -383,31 +514,17 @@ func _from_start(lane: int, goal: Array) -> float:
 		if goal_lane < 0:
 			continue
 		var beside: float = goal[g + 1]
-		least = minf(least, beside if lane == goal_lane else lengths[lane] + _ends_to(goal_lane)[lane] + beside)
+		least = minf(least, beside if lane == goal_lane else lengths[lane] + _ends_to(goal_lane).from_end_of(lane) + beside)
 	return least
 
 
-## How far from the end of each lane to the start of `goal` (see `_ways_to`).
-func _ends_to(goal: int) -> PackedFloat64Array:
-	if _ways_to.has(goal):
-		return _ways_to[goal]
-	# (Doubles: with singles, past 32 km the last millimetre never settles.)
-	var far := PackedFloat64Array()
-	far.resize(from.size())
-	far.fill(INF)
-	var shorter := true
-	while shorter:
-		shorter = false
-		for lane in from.size():
-			var least := far[lane]
-			for next in _leaving[to[lane]]:
-				var turn_back := TURN_BACK if next == _back[lane] else 0.0
-				least = minf(least, turn_back if next == goal else turn_back + lengths[next] + far[next])
-			if least < far[lane] - 0.001:
-				far[lane] = least
-				shorter = true
-	_ways_to[goal] = far
-	return far
+## How far it is from the end of the lanes to the start of `goal` (see `_ways_to`).
+func _ends_to(goal: int) -> Search:
+	if not _ways_to.has(goal):
+		if _ways_to.size() >= WAYS_KEPT:
+			_ways_to.erase(_ways_to.keys()[0])
+		_ways_to[goal] = Search.new(self, goal)
+	return _ways_to[goal]
 
 
 ## The points that take a car from the end of one lane through the junction onto the
@@ -433,7 +550,8 @@ func turn(lane: int, next: int) -> PackedVector3Array:
 		control = at + d1 * _street_width * 0.4  # U-turn at a dead end
 	else:
 		# Where the two lanes' own lines cross.
-		control = at + _beside_street(d1) + _beside_street(d2)
+		var met: Variant = Geometry2D.line_intersects_line(Vector2(p0.x, p0.z), Vector2(d1.x, d1.z), Vector2(p2.x, p2.z), Vector2(d2.x, d2.z))
+		control = Vector3(met.x, at.y, met.y) if met != null else at
 	var points := PackedVector3Array()
 	for k in range(1, 7):
 		var t := k / 6.0
@@ -442,8 +560,8 @@ func turn(lane: int, next: int) -> PackedVector3Array:
 
 
 ## How far to the side of a street's middle the lane going `dir` runs.
-func _beside_street(dir: Vector3) -> Vector3:
-	return Vector3(-dir.z, 0, dir.x) * STREET_OFFSET * _side
+func _beside_street(dir: Vector3, width := CityPlan.USUAL_WIDTH) -> Vector3:
+	return Vector3(-dir.z, 0, dir.x) * (STREET_OFFSET + (width - CityPlan.USUAL_WIDTH) * WIDER) * _side
 
 
 ## The lanes of a region. cfg: its "city" settings. network: the RoadNetwork, or null for
@@ -459,35 +577,29 @@ static func on_wheels(cfg: Dictionary, network: RefCounted, side: float) -> RefC
 	return lanes
 
 
-## The city's grid: a junction at every intersection, a lane each way along every street
+## The city's streets: a junction at every intersection, a lane each way along every street
 ## between two of them. (A junction's lanes are added east, west, south, north: the order
 ## a car's choice among them is drawn from.)
 func _streets(cfg: Dictionary) -> void:
-	var cell := float(cfg.get("block_size", 40.0)) + _street_width
-	var across := int(cfg.get("blocks_x", 3))
-	var down := int(cfg.get("blocks_z", 3))
-	var margin := _street_width * 0.5 + 1.0
-	_corners_down = down + 1
-	for i in across + 1:
-		for j in down + 1:
-			add_junction(Vector3(i * cell, 0, j * cell), CORNER)
-	for i in across + 1:
-		for j in down + 1:
-			for step: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-				var i2 := i + step.x
-				var j2 := j + step.y
-				if i2 < 0 or j2 < 0 or i2 > across or j2 > down:
-					continue
-				var here := corner(i, j)
-				var there := corner(i2, j2)
-				var pa := junctions[here]
-				var pb := junctions[there]
-				var dir := (pb - pa).normalized()
-				var off := _beside_street(dir)
-				var lane := add_lane(here, there, STREET, PackedVector3Array([pa + dir * margin + off, pb - dir * margin + off]))
-				var opposite := between(there, here)
-				if opposite >= 0:
-					pair(lane, opposite)
+	var plan: CityPlan = CityPlan.of(cfg)
+	for i in range(plan.first.x, plan.first.x + plan.across + 1):
+		for j in range(plan.first.y, plan.first.y + plan.down + 1):
+			if not plan.next_to(Vector2i(i, j)).is_empty():
+				var at := plan.node(Vector2i(i, j))
+				_corners[Vector2i(i, j)] = add_junction(Vector3(at.x, 0, at.y), CORNER)
+	for line: Vector2i in _corners:
+		for other in plan.next_to(line):
+			var here: int = _corners[line]
+			var there: int = _corners[other]
+			var pa := junctions[here]
+			var pb := junctions[there]
+			var dir := (pb - pa).normalized()
+			var off := _beside_street(dir, plan.width(line if line < other else other, line.x == other.x))
+			var lane := add_lane(here, there, STREET, PackedVector3Array([
+				pa + dir * (plan.mouth(line, other) + 1.0) + off, pb - dir * (plan.mouth(other, line) + 1.0) + off]))
+			var opposite := between(there, here)
+			if opposite >= 0:
+				pair(lane, opposite)
 
 
 ## The roads between towns: a junction at every end of a road (a gate of the city, the
@@ -531,8 +643,9 @@ func _gates() -> void:
 		var pg := junctions[gate]
 		var dir := Vector3(pg.x - pa.x, 0, pg.z - pa.z).normalized()
 		var off := _beside_street(dir)
-		var out := add_lane(near, gate, STREET, PackedVector3Array([pa + dir * margin + off, pg + off]))
-		var into := add_lane(gate, near, STREET, PackedVector3Array([pg - off, pa + dir * margin - off]))
+		var start := minf(margin, pa.distance_to(pg) * 0.3)  # (a gate can be right at the corner)
+		var out := add_lane(near, gate, STREET, PackedVector3Array([pa + dir * start + off, pg + off]))
+		var into := add_lane(gate, near, STREET, PackedVector3Array([pg - off, pa + dir * start - off]))
 		pair(out, into)
 
 

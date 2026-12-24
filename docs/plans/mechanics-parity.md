@@ -24,7 +24,7 @@ it is scored row by row in section 3:
 | 3 | Deep: comparable variety, driven by data, and other systems react to it. |
 
 **Parity is every row at 2 or more, and the ten core rows (marked ●) at 3.** Today the
-card reads 105 of 186.
+card reads 109 of 186.
 
 ## 2. What it does not mean
 
@@ -105,13 +105,13 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 
 | # | System | Benchmark | Openville today | Now | To 2 |
 |---|---|---|---|---|---|
-| 32 ● | Scale | about 75 km², a city of districts | 7.5 km² of land; the city is 3×3 blocks, 250 m across with its edge | 1 | M1 |
+| 32 ● | Scale | about 75 km², a city of districts | 7.5 km² of land; a city of 389 blocks in seven districts, 0.9 by 1.4 km, about six minutes to cross on foot, built block by block as you come near; seven towns and villages with people in them (`tests/parts/city.gd`: 1.5, 1.6) | 3 | done |
 | 33 | Map and route | waypoints, a route drawn on the radar | a place marked on the phone's map, a job's or a fare's goal, and the way there drawn on both maps, by the lanes at the wheel and by the ways on foot (1.7) | 2 | done |
 | 34 | Interiors | homes, about 19 shops, bars, cinemas | 6 one-room shops, a motel room, your home, front rooms of homes you break into (R7b) | 1 | M5 |
 | 35 | Time and weather | 48-minute day, 9 weathers that change grip | 24-minute day, dates, 5 weathers, wet roads | 2 | 6.6 for 3 |
 | 36 ● | People on the street | talk, film you, phone the police, fight back, flee | about half of a street is busy with something (20 scenarios as data: bench, stall, bus stop, wall, a talk, jogging, the beach, the pier, dancing at night); they film, shout, watch, help, join in or run by temper and distance (10 reaction files), the police learn from the film, and they know you again for minutes (6.1, 6.2; `tests/parts/street_life.gd`) | 3 | done |
 | 37 | Drivers | lights, lane changes, road rage, give way to sirens | lanes, lights, turn signals; they keep a gap, go round who stands or crawls, make room for a siren, drive for it when shots fall, come after whoever dents their car, and never stand for ever (6.3; `tests/parts/cars.gd`) | 2 | done |
-| 38 | Density by place and hour | 12 two-hour slots per zone | fixed 24 people, 14 cars | 0 | M1 |
+| 38 | Density by place and hour | 12 two-hour slots per zone | twelve two-hour numbers per district, for people and for cars, and for towns; who and what they are by district; they come out where you do not see it (`tests/parts/city.gd`: 1.6) | 2 | done |
 | 39 | Emergency services | ambulance, fire truck | someone rings, an ambulance or a fire truck comes by the lanes, siren on; two get out and treat, carry off or put out (6.4; `tests/parts/street_life.gd`); one of each at a time | 2 | done |
 | 40 | Gangs and turf | about 10 gangs who defend their ground | 3 gangs as data with colours, turf and rivals: they warn twice, then fight together; a standing with each that your acts move and the save keeps; friends stand up for you (6.7; `tests/parts/street_life.gd`) | 2 | done |
 | 41 | Animals | 31 kinds, some attack | none | 0 | M6 |
@@ -152,7 +152,7 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | 61 | Menus and settings | pause, options, rebinding | title over the living city, a pause that stops everything, picture, volume, language and look settings, every key and pad button movable; by keys, pad and finger (`tests/parts/front.gd`, `tests/web_look.py`) | 2 | – |
 | 62 | Radio and music | stations, a way to pick one, news that follows the story | four stations of our own music, on the air whether you listen or not, a dial on one key, hosts who tell what you have been up to; heard from the car beside you, dull under water (4.8, `tests/parts/radio.gd`) | 2 | done |
 
-**Total today: 105 of 186** (62 rows × 3). Zero in 11, one in 6, two in 36, three in 9.
+**Total today: 109 of 186** (62 rows × 3). Zero in 10, one in 5, two in 37, three in 10.
 
 ### The ten core rows at 3
 
@@ -268,7 +268,7 @@ thing that needs it, not as a milestone of its own.
     are behind it. Where the lanes lead no nearer it stops and the officers go on on
     foot. The chase over, it drives home.
 
-  (People walking in the towns come with 1.6, which decides who is where.)
+  (People walk in the towns since 1.6, which decides who is where.)
 - 0.3 `feat(people): one kind of person`: pedestrian, officer, clerk, driver and
   passenger become roles of one actor, so a driver can get out and walk away. In
   three steps, each of which leaves the game whole:
@@ -314,7 +314,10 @@ thing that needs it, not as a milestone of its own.
     of Bayport's five) sets it off, its lamp blinking over the door, and officers within
     50 m hear it. On the sideboard inside there is cash; what you
     take stays gone in the save, and a forced door is mended overnight.
-- R8 `feat(world): street life`: more building variety and street props.
+- R8 ✅ `feat(world): street life`: more building variety and street props. Each district
+  has its own: rounded fronts with neon lines by the beach, glass towers, villas with
+  gardens and pools, sheds, cranes and stacks of containers, moored boats, a wheel; and its
+  own trees and furniture of the street (`core/city_buildings.gd`, `core/city_pieces.gd`).
 
 Loop test: hit a pedestrian, lose the officer who saw it by crossing a river he has
 to go round, pull a driver out of a car.
@@ -346,12 +349,18 @@ to go round, pull a driver out of a car.
   for the same person. They walk, run, stand and change pose as people do: planted
   feet do not slide, and how a body moves is looked up in tables worked out once
   (`core/body_motion.gd`).
-- 1.5 ◆ `feat(city): districts`: the city is built and streamed block by block like
-  terrain tiles, and Bayport grows from 3×3 to 12×12 blocks (720 m across with its
-  edge) in named districts with their own buildings. Grown in steps (decision 5).
-- 1.6 `feat(world): population by place and hour`: how many people and cars, and
-  which, from a table per district and two-hour slot and per quality tier; they appear
-  ahead of you and retire behind.
+- 1.5 ✅ `feat(city): districts`: Bayport is a planned city, `city.plan` in its region:
+  a letter for every block, how wide each street is, a shore road that bends, blocks
+  made one, parks and squares (`core/city_plan.gd`). Every address is known from the
+  start (`core/city_lots.gd`); a block is built when you come near, a few milliseconds
+  of it a frame, and freed behind you (`core/city_stream.gd`), and all beyond stands as
+  one silhouette with lit windows (`core/city_far.gd`). It went from 3×3 to 16×26 in
+  one step. A save from before finds you, and your cars, on the street beside whatever
+  is built there now (`core/old_places.gd`). A district says its name once as you enter.
+- 1.6 ✅ `feat(world): population by place and hour`: how many people and cars, and
+  which kinds, by district and two-hour slot and by what the device has room for. They
+  come out ahead of you where you cannot see it and go again behind you; offices empty at
+  night and the strip fills; towns and villages have people (`core/population.gd`).
 - 1.7 ✅ `feat(map): a waypoint and a route`: mark a place on the phone's map; the route
   is drawn on the minimap from the graphs of 0.2a and 0.2b to 0.2e. Jobs and fares draw
   theirs. The mark is in the save. (Tested in `tests/parts/route.gd`.)
@@ -740,9 +749,8 @@ The work does not wait on these, but each can be overturned before the PR named.
    second you can switch to is the last line of the plan (9.10), and parity needs it.
 4. **Five stars brings the military**, as item 11 says, although the benchmark never
    sends it.
-5. **The city grows in steps** (1.5): 6×6, then 12×12 blocks, each with a perf note;
-   core row 32 needs a further step to about 24×24 (1.3 km). Streets off the grid are
-   a later question.
+5. **The city grew in one step** (1.5), to 16×26 blocks: once it is streamed, how long it
+   is costs next to nothing. Streets bend; none runs across the grid.
 6. **Not planned**: strip clubs, sex work and drug dealing as activities. Bars are
    fine.
 7. **Multiplayer stays out**, as in `roadmap-a-d.md`.
@@ -757,7 +765,7 @@ The work does not wait on these, but each can be overturned before the PR named.
 - The scorecard in section 3 is edited by the PR that moves a row, with the test that
   justifies the new score.
 - A milestone is done when its loop test passes in CI and every row it names reads 2.
-- The total is the one number: 105 of 186 today (32 when this plan was written). Every row at 2 is 124, and the ten
+- The total is the one number: 109 of 186 today (32 when this plan was written). Every row at 2 is 124, and the ten
   core rows at 3 make parity 134 or more.
 
 ## References

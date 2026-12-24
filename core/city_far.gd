@@ -1,0 +1,175 @@
+extends RefCounted
+## The city from afar: for each square of blocks one mesh, every building a box or two with
+## its windows drawn on by core/facade.gdshader, every tree a lump of green. A block that
+## stands there in full just now is folded away in it by the shader (its number is in the
+## vertices): so nothing here is ever made anew, whatever comes and goes around you.
+
+const CityPlan := preload("res://core/city_plan.gd")
+const CityLots := preload("res://core/city_lots.gd")
+const CityBlock := preload("res://core/city_block.gd")
+const MeshBatcher := preload("res://core/mesh_batcher.gd")
+const Buildings := preload("res://core/city_buildings.gd")
+
+## Blocks each way in one mesh.
+const SQUARE := 4
+const PLAIN := 0
+
+static var _shapes := {}
+
+var _lots: CityLots
+var _blocks: Array[Dictionary] = []
+var _next := 0
+var _v := PackedVector3Array()
+var _n := PackedVector3Array()
+var _c := PackedColorArray()
+var _uv := PackedVector2Array()
+var _codes := PackedFloat32Array()
+
+
+func _init(lots: CityLots, blocks: Array[Dictionary]) -> void:
+	_lots = lots
+	_blocks = blocks
+
+
+## The city's blocks in squares, each to be made into one mesh.
+static func squares(lots: CityLots) -> Array[Array]:
+	var by_square := {}
+	for b in lots.by_number:
+		var at: Vector2i = b["at"]
+		var square := Vector2i(floori(float(at.x) / SQUARE), floori(float(at.y) / SQUARE))
+		if not by_square.has(square):
+			by_square[square] = [] as Array[Dictionary]
+		by_square[square].append(b)
+	var out: Array[Array] = []
+	for square: Vector2i in by_square:
+		out.append(by_square[square])
+	return out
+
+
+## One block more. True once they are all in.
+func step() -> bool:
+	if _next < _blocks.size():
+		_add_block(_blocks[_next])
+		_next += 1
+	return _next >= _blocks.size()
+
+
+func mesh() -> MeshInstance3D:
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = _v
+	arrays[Mesh.ARRAY_NORMAL] = _n
+	arrays[Mesh.ARRAY_COLOR] = _c
+	arrays[Mesh.ARRAY_TEX_UV] = _uv
+	arrays[Mesh.ARRAY_CUSTOM0] = _codes
+	var made := ArrayMesh.new()
+	made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, MeshBatcher.GLOW_FORMAT)
+	made.surface_set_material(0, Materials.face_material(true))
+	var out := MeshInstance3D.new()
+	out.name = "Far"
+	out.mesh = made
+	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return out
+
+
+# --- One block --------------------------------------------------------------------------------
+
+func _add_block(b: Dictionary) -> void:
+	var number: int = b["number"]
+	var plain := MeshBatcher.face_code(PLAIN, 0, number)
+	_shape(CityBlock.patch(b["quad"], CityPlan.CURB_HEIGHT), Transform3D.IDENTITY, CityBlock.paving(), plain)
+	var lift := 0.05
+	for ground: Array in b["grounds"]:
+		_shape(CityBlock.patch(ground[0], CityPlan.CURB_HEIGHT + lift), Transform3D.IDENTITY, ground[1], plain)
+		lift += 0.05
+	if b.has("sea"):
+		# (What holds the promenade up, seen from the water.)
+		var piece: Dictionary = b["pieces"][0]
+		var down := 1.6 if b["shore"] == "beach" else 7.6
+		if b["shore"] != "verge":
+			_shape(_unit("front"), (piece["at"] as Transform3D) * Transform3D(Basis.from_scale(Vector3(piece["length"], down, 1.0)), Vector3(float(piece["length"]) * 0.5, -down * 0.5, 0.5)), Color("a59c8c"), plain)
+	for lot: Dictionary in b["lots"]:
+		for m: Dictionary in Buildings.masses(lot):
+			_mass(lot["at"], m, int(lot["own"]), number)
+	var palms: bool = "palm" in _lots.style_of(b["district"]).get("street_trees", []) or b["shore"] == "beach" or b["shore"] == "marina"
+	var crown := Transform3D(Basis.from_scale(Vector3(3.6, 1.7, 3.6)), Vector3(0, 7.3, 0)) if palms else Transform3D(Basis.from_scale(Vector3(4.4, 4.6, 4.4)), Vector3(0, 4.9, 0))
+	for tree: Array in b["trees"]:
+		_shape(_unit("lump"), Transform3D(Basis(), tree[0]) * crown, Color("5d8f3c") if palms else Color("4a7a38"), plain)
+
+
+func _mass(at: Transform3D, m: Dictionary, own: int, number: int) -> void:
+	var size: Vector3 = m["size"]
+	var look: int = m["look"]
+	var color: Color = m["color"]
+	var code := MeshBatcher.face_code(look, own, number)
+	var foot := at * Transform3D(Basis(), m["at"])
+	if m.has("shape"):
+		_shape(m["shape"], foot, color, code)
+		return
+	var stand := foot * Transform3D(Basis.from_scale(size), Vector3(0, size.y * 0.5, 0))
+	var up := maxf(1.0, roundf(size.y / float(m["floor"])))
+	for side: Array in [["front", size.x], ["side", size.z]]:
+		var wide := maxf(1.0, roundf(float(side[1]) / float(m["bay"])))
+		_shape(_unit(side[0]), stand, color, code, Transform2D(Vector2(wide, 0), Vector2(0, up), Vector2.ZERO))
+	var roof_code := code if look == 6 else MeshBatcher.face_code(PLAIN, 0, number)
+	if float(m["hip"]) > 0.0:
+		_shape(Buildings.hip_roof(size, m["hip"], 0.4, m.get("ridge", false)), foot * Transform3D(Basis(), Vector3(0, size.y, 0)), m["roof"], roof_code)
+	else:
+		_shape(_unit("top"), stand, m["roof"], roof_code)
+
+
+func _shape(shape: Array, at: Transform3D, color: Color, code: float, windows := Transform2D()) -> void:
+	var from := _v.size()
+	_v.append_array(at * (shape[0] as PackedVector3Array))
+	_n.append_array(Transform3D(at.basis.inverse().transposed(), Vector3.ZERO) * (shape[1] as PackedVector3Array))
+	if shape.size() > 2 and shape[2] is PackedVector2Array:
+		_uv.append_array(windows * (shape[2] as PackedVector2Array))
+	else:
+		_uv.resize(_v.size())
+	var count := _v.size() - from
+	var colors := PackedColorArray()
+	colors.resize(count)
+	colors.fill(color)
+	_c.append_array(colors)
+	var codes := PackedFloat32Array()
+	codes.resize(count)
+	codes.fill(code)
+	_codes.append_array(codes)
+
+
+## Pieces of a box 1 m each way round its middle, with windows from (0, 0) to (1, 1): the
+## walls facing along z ("front"), those along x ("side"), and what is on "top"; and a
+## "lump" for a tree.
+static func _unit(what: String) -> Array:
+	if _shapes.has(what):
+		return _shapes[what]
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var uv := PackedVector2Array()
+	match what:
+		"front", "side":
+			for out: float in [-1.0, 1.0]:
+				# (Seen from outside: left, then right.)
+				var left := Vector3(-out * 0.5, 0, out * 0.5) if what == "front" else Vector3(out * 0.5, 0, out * 0.5)
+				var right := Vector3(out * 0.5, 0, out * 0.5) if what == "front" else Vector3(out * 0.5, 0, -out * 0.5)
+				var low := Vector3(0, -0.5, 0)
+				var high := Vector3(0, 0.5, 0)
+				v.append_array([left + low, left + high, right + high, left + low, right + high, right + low])
+				uv.append_array([Vector2(0, 0), Vector2(0, 1), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(1, 0)])
+				for k in 6:
+					n.append(Vector3(0, 0, out) if what == "front" else Vector3(out, 0, 0))
+		"top":
+			v.append_array([Vector3(-0.5, 0.5, -0.5), Vector3(0.5, 0.5, -0.5), Vector3(0.5, 0.5, 0.5), Vector3(-0.5, 0.5, -0.5), Vector3(0.5, 0.5, 0.5), Vector3(-0.5, 0.5, 0.5)])
+			for k in 6:
+				n.append(Vector3.UP)
+				uv.append(Vector2.ZERO)
+		"lump":
+			for k in 4:
+				var a := Vector3(cos(k * PI * 0.5), 0, sin(k * PI * 0.5)) * 0.5
+				var b := Vector3(cos((k + 1) * PI * 0.5), 0, sin((k + 1) * PI * 0.5)) * 0.5
+				v.append_array([Vector3(0, 0.5, 0), a, b, Vector3(0, -0.5, 0), b, a])
+				n.append_array([Vector3.UP, (a + Vector3(0, 0.3, 0)).normalized(), (b + Vector3(0, 0.3, 0)).normalized(), Vector3.DOWN, b.normalized(), a.normalized()])
+				for m in 6:
+					uv.append(Vector2.ZERO)
+	_shapes[what] = [v, n, uv]
+	return _shapes[what]
