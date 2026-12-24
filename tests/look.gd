@@ -2073,7 +2073,7 @@ func _screens() -> void:
 				route.mark(Vector3(150, 0.2, -10))
 			_main.hud.flash_status()
 			_main.hud.show_notice(Content.t("saved"))
-			GameState.say(Content.t("taxi_passenger"), Content.t("taxi_destination", ["LIBERTY DINER"]))
+			GameState.say(Content.t("taxi_passenger"), Content.t("taxi_destination", ["SUNSET DINER"]))
 			await _screen("screen_%s_%s" % [on, "day" if hour < 18.0 else "night"])
 		_main.day_night.set_time(16.0)
 		phone.toggle()

@@ -69,8 +69,9 @@ func _empty_the_town() -> void:
 		main.systems[filler].set_process(false)
 	for car in t.get_tree().get_nodes_in_group("on_wheels"):
 		car.free()
-	for person in _people():
+	for person in _people() + main.quality._indoors:  # (on a phone's step some are kept in, and would come out later)
 		person.free()
+	main.quality._indoors.clear()
 	for car in t.get_tree().get_nodes_in_group("vehicle"):
 		car.free()
 
