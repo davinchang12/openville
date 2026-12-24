@@ -9,6 +9,8 @@ const Shapes := preload("res://core/shapes.gd")
 const RoadMesh := preload("res://core/road_mesh.gd")
 
 const FLOOR := Color("8d8a83")
+## The terrain close by is drawn with a point at every so many metres (core/terrain.gd).
+const GRID := 4.0
 const LINE := Color("e6dfc6")
 ## The floor is this much above the levelled ground (m).
 const UP := 0.06
@@ -44,7 +46,7 @@ func _drive(gate: Vector2, gen: RefCounted) -> void:
 			var on := transform * at
 			if gen.roads.road_height(on.x, on.z) == INF:
 				off += 1
-			row.append(Vector3(at.x, gen.height(on.x, on.z) - position.y + RoadMesh.LIFT - 0.015, z))
+			row.append(Vector3(at.x, _as_drawn(gen, on) - position.y + RoadMesh.LIFT - 0.015, z))
 		for k in (ACROSS if not before.is_empty() else 0):
 			points.append_array([before[k], row[k + 1], before[k + 1], before[k], row[k], row[k + 1]])
 		before = row
@@ -54,6 +56,17 @@ func _drive(gate: Vector2, gen: RefCounted) -> void:
 	normals.resize(points.size())
 	normals.fill(Vector3.UP)
 	batch.put([points, normals], Transform3D(), Color("5f5d59"), "concrete")
+
+
+## The ground as it is drawn: straight between its points, so over a dip it is higher than
+## it is said to be, and anything flat laid on it would go under.
+static func _as_drawn(gen: RefCounted, at: Vector3) -> float:
+	var x := floorf(at.x / GRID) * GRID
+	var z := floorf(at.z / GRID) * GRID
+	var u := (at.x - x) / GRID
+	var v := (at.z - z) / GRID
+	var near := lerpf(gen.height(x, z), gen.height(x + GRID, z), u)
+	return maxf(lerpf(near, lerpf(gen.height(x, z + GRID), gen.height(x + GRID, z + GRID), u), v), gen.height(at.x, at.z))
 
 
 ## A box that is drawn and solid.

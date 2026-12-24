@@ -4782,7 +4782,7 @@ func _run() -> void:
 		if sink_deepest > 0.3:
 			break
 	Input.action_release("move_forward")
-	check(sink_dry_frames > 60 and sink_car.depth_lookups > sink_asked, "a car driven above the water line never asks the sea how deep it stands (%d frames down the beach before the first lookup)" % sink_dry_frames)
+	check(sink_dry_frames > 60 and sink_car.depth_lookups > sink_asked, "a car driven above the water line never asks the sea how deep it stands (%d frames down the beach before the first lookup; %.1f m from where it set out, against %s)" % [sink_dry_frames, _flat_distance(sink_car.global_position, sink_beach), range(sink_car.get_slide_collision_count()).map(func(i: int) -> String: return str(sink_car.get_slide_collision(i).get_collider()))])
 	Input.action_press("move_back")
 	for sink_k in 900:
 		await get_tree().physics_frame
