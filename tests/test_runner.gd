@@ -2669,6 +2669,12 @@ func _run() -> void:
 		var walker_from: Vector3 = walker.global_position - junction
 		if absf(walker_from.x) < 9.0 and walker_from.z > -12.0 and walker_from.z < 22.0:
 			walker.global_position += Vector3(0, 0, 40)  # (down the street, behind the car)
+	# Nor any other car standing there, taken or parked: those are not the traffic's.
+	for standing in get_tree().get_nodes_in_group("vehicle"):
+		var standing_from: Vector3 = standing.global_position - junction
+		if standing != ride and absf(standing_from.x) < 9.0 and standing_from.z > -12.0 and standing_from.z < 26.0:
+			standing.global_position += Vector3(0, 0, 60)
+	var ran_into := {}
 	GameState.health = GameState.MAX_HEALTH
 	ride.repair()
 	ride.global_position = junction + Vector3(2.8, 0.6, 16)
@@ -2684,8 +2690,12 @@ func _run() -> void:
 	for i in 90:
 		traffic_node.signal_time = 14.0
 		await get_tree().physics_frame
+		for hit in ride.get_slide_collision_count():
+			var bump: KinematicCollision3D = ride.get_slide_collision(hit)
+			if bump.get_normal().y < 0.5 and bump.get_collider():
+				ran_into["%s at %s" % [bump.get_collider(), (bump.get_position() - junction).snappedf(0.1)]] = true
 	Input.action_release("move_forward")
-	check(GameState.money == 300 - int(_main.region["police"]["red_light_fine"]) and traffic_node.last_ticket == Vector2i(1, 1), "running a red light near a patrol car: a ticket ($%d left; the car ended %s from the junction at %.1f m/s, health %.0f; %d stars; the patrol car %s it)" % [GameState.money, ride.global_position - junction, ride.speed, ride.health, wanted.stars, "could see" if wanted._clear_line(watcher.global_position, ride.global_position) else "could not see"])
+	check(GameState.money == 300 - int(_main.region["police"]["red_light_fine"]) and traffic_node.last_ticket == Vector2i(1, 1), "running a red light near a patrol car: a ticket ($%d left; the car ended %s from the junction at %.1f m/s, health %.0f; %d stars; it ran into %s; the patrol car %s it)" % [GameState.money, ride.global_position - junction, ride.speed, ride.health, wanted.stars, ran_into.keys(), "could see" if wanted._clear_line(watcher.global_position, ride.global_position) else "could not see"])
 	watcher.global_position = Vector3(-2000, 0, -2000)
 	traffic_node._ticket_cool = 0.0
 	ride.global_position = junction + Vector3(2.8, 0.6, 16)
@@ -6113,6 +6123,7 @@ func _run() -> void:
 	# pulled out as anyone is. Moving, there is no going for it.
 	var lk_town_cell: float = float(_main.region["city"].get("block_size", 40.0)) + float(_main.region["city"].get("road_width", 12.0))
 	var lk_town := Rect2(0, 0, int(_main.region["city"].get("blocks_x", 3)) * lk_town_cell, int(_main.region["city"].get("blocks_z", 3)) * lk_town_cell)
+	var lk_taken_car: Node3D = null
 	var lk_taken_at := Vector3.INF
 	var lk_in: Array = _main.traffic.cars().filter(func(lk_c: Node) -> bool: return not lk_c.police and not lk_c.def.get("rider_visible", false) and lk_town.has_point(Vector2(lk_c.global_position.x, lk_c.global_position.z)))
 	check(not lk_in.is_empty(), "there is a car in the town's traffic to go for")
@@ -6141,6 +6152,7 @@ func _run() -> void:
 				and absf(lk_pull / 60.0 - (lk_tc.DOOR_SECONDS + lk_tc.PULL_SECONDS + lk_taken.security.break_in_seconds())) < 0.1,
 				"a driver locked in: moving, no going for it; standing still, you break the window and pull them out (in after %.2f s), the car where it stood (%.2f m on); the car you take has that window broken" % [lk_pull / 60.0, lk_moved])
 		if lk_taken:
+			lk_taken_car = lk_taken
 			lk_taken_at = lk_taken.global_position
 		player.exit_vehicle()
 	# Break the window of another and walk off: it stays broken, the doors no longer
@@ -6199,6 +6211,12 @@ func _run() -> void:
 	var saved_pos := player.global_position
 	var parked_scooter := scooter.global_position
 	var saved_money := GameState.money
+	# (A car left standing in the street is run into by the traffic: it is where it stands
+	# now that the save has to keep.)
+	var lk_pushed := 0.0
+	if lk_taken_car:
+		lk_pushed = _flat_distance(lk_taken_car.global_position, lk_taken_at)
+		lk_taken_at = lk_taken_car.global_position
 	check(_main.save_game(), "game saved")
 	var save_data := GameState.read_save()
 	check(save_data.get("world", {}).get("removed", []).size() == 1, "save records the drunk water bottle")
@@ -6221,7 +6239,7 @@ func _run() -> void:
 	check(lk_key == "" or (lk_loaded != null and lk_loaded.security.window_broken and lk_loaded.security._window.visible),
 			"a car whose window you broke is still so after loading")
 	check(lk_taken_at == Vector3.INF or (lk_taken_back.size() == 1 and lk_taken_back[0].security.window_broken),
-			"and so is one you took from a driver locked in (%d there)" % lk_taken_back.size())
+			"and so is one you took from a driver locked in (%d there; it had been pushed %.1f m before the save)" % [lk_taken_back.size(), lk_pushed])
 	var back_clerk: Node3D = _main._clerks.get("24H MARKET")
 	var clerks_now: int = get_tree().get_nodes_in_group("npc").filter(func(one: Node) -> bool: return one.role == &"clerk").size()
 	check(clerk_ran and not is_instance_valid(gone_clerk) and back_clerk != null and back_clerk.state == "stand" and back_clerk.health == 100.0
