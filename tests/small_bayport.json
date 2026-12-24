@@ -75,7 +75,7 @@
 				"MOTEL",
 				"PIZZA SLICE",
 				"HARDWARE",
-				"BARBER SHOP",
+				"PHARMACY",
 				"BAYPORT COFFEE",
 				"USED BOOKS",
 				"SUNSET DINER",
@@ -161,6 +161,15 @@
 					2,
 					0
 				]
+			},
+			{
+				"name": "BAYPORT TRUST",
+				"role": "bank",
+				"block": [
+					1,
+					1
+				],
+				"interior": "bayport.bank"
 			}
 		],
 		"home": {

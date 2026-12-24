@@ -563,7 +563,7 @@ func width(from: Vector2i, upright: bool) -> float:
 
 
 ## The streets round a block, each as [node, upright].
-func round(block: Vector2i) -> Array:
+func streets_round(block: Vector2i) -> Array:
 	var size := size_of(block)
 	var out := []
 	for x in size.x:
@@ -582,7 +582,7 @@ func round(block: Vector2i) -> Array:
 func curbside(p: Vector2, off := 2.8) -> Vector2:
 	var best := p
 	var least := INF
-	for one: Array in round(nearest_block(p)):
+	for one: Array in streets_round(nearest_block(p)):
 		var a := node(one[0])
 		var b := node(one[0] + (Vector2i(0, 1) if one[1] else Vector2i(1, 0)))
 		var on := Geometry2D.get_closest_point_to_segment(p, a, b)

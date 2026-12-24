@@ -4,6 +4,7 @@ extends RefCounted
 ## them (Person.backup). Dressed from the region's colours unless `look` says otherwise.
 
 const PersonScript := preload("res://core/person.gd")
+const CityPlan := preload("res://core/city_plan.gd")
 
 
 static func make(world: Node, under: Node, dice: RandomNumberGenerator, at: Vector3, role := &"pedestrian", look := {}) -> Node3D:
@@ -12,7 +13,8 @@ static func make(world: Node, under: Node, dice: RandomNumberGenerator, at: Vect
 	var person: Node3D = PersonScript.new()
 	var theirs := {"shirt": String(colors[dice.randi() % colors.size()]), "skin": String(skins[dice.randi() % skins.size()]),
 			"speed": dice.randf_range(1.1, 1.7), "lane": dice.randf_range(1.0, 2.2)}
-	person.setup(role, world.region.get("city", {}), Vector2i.ZERO, 0, 1 if dice.randf() < 0.5 else -1, theirs.merged(look, true))
+	var cfg: Dictionary = world.region.get("city", {})
+	person.setup(role, cfg, CityPlan.of(cfg).nearest_block(Vector2(at.x, at.z)), 0, 1 if dice.randf() < 0.5 else -1, theirs.merged(look, true))
 	person.backup = true
 	under.add_child(person)
 	person.position = at

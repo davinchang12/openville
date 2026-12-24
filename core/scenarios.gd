@@ -37,6 +37,10 @@ const SHARE := 0.55
 const NOT_AGAIN := 25.0
 ## How far someone walks along their pavement for it (m).
 const REACH := 22.0
+const FILED := 32.0
+## What was looked over or asked is forgotten when there is more of it than this: people and
+## streets come and go.
+const KEPT := 300
 const SPOTS_FOR := 30.0
 const PLACES := ["bench", "shelter", "stop", "stall", "wall", "corner", "front", "round", "sand", "shore", "pier"]
 const OUT_OF_TOWN := ["sand", "shore", "pier"]
@@ -45,6 +49,11 @@ const DOG_FOR := 9
 const MOST_DOGS := 4
 const VISITORS := 9
 const VISITORS_LOW := 7
+## The beach is looked over in stretches: so many columns of so many metres each.
+const COLUMNS := 14
+const COLUMN := 9.0
+## Nobody is about on the beach while you are further from it than this (m).
+const BEACH_FROM := Vector2(260.0, 130.0)  # (from the pier; from a shore that is all beach)
 
 var world: Node
 var rng := RandomNumberGenerator.new()
@@ -62,8 +71,12 @@ var _busy := 0
 var _busy_counting := 0
 var _people := 0
 var _shops: Array = []
-var _shore: Array[Dictionary] = []  # {"dry", "wet"}: a place on the sand, and the water's edge there
+## Vector2i place of FILED metres -> which of them are there.
+var _shops_at: Dictionary = {}
+var _shore: Array[Dictionary] = []  # {"dry", "wet", "column"}: a place on the sand, and the water's edge there
 var _columns := 0
+## Which stretch of the coast that is: how many columns along it its middle is from the pier.
+var _coast_at := 0
 var _visitors: Array[Node3D] = []
 var _was_at := Vector3.INF
 var _dogs: Array[Node3D] = []
@@ -77,6 +90,24 @@ func setup(p_world: Node) -> void:
 	for child in world.get_children():
 		if child.has_meta("shops"):
 			_shops = child.get_meta("shops")
+	for i in _shops.size():
+		_shops_at.get_or_add(_filed(_shops[i]["pos"]), []).append(i)
+
+
+static func _filed(at: Vector3) -> Vector2i:
+	return Vector2i(floori(at.x / FILED), floori(at.z / FILED))
+
+
+## The numbers of the shops that may be within so many metres of a place, in order.
+func _shops_near(at: Vector3, metres: float) -> Array[int]:
+	var out: Array[int] = []
+	var from := _filed(at - Vector3(metres, 0.0, metres))
+	var to := _filed(at + Vector3(metres, 0.0, metres))
+	for x in range(from.x, to.x + 1):
+		for z in range(from.y, to.y + 1):
+			out.append_array(_shops_at.get(Vector2i(x, z), []))
+	out.sort()
+	return out
 
 
 func _process(delta: float) -> void:
@@ -107,11 +138,26 @@ func _look_at_the_clock() -> void:
 	if _now - _on_at < 5.0:
 		return
 	_on_at = _now
+	_forget()
 	_on.clear()
 	var kinds := Content.kinds("scenarios")
 	for id: String in kinds:
 		if fits_now(kinds[id]):
 			_on.append(kinds[id])
+
+
+func _forget() -> void:
+	if _again.size() > KEPT:
+		for id: int in _again.keys():
+			if not is_instance_id_valid(id):
+				_again.erase(id)
+	if _blocks.size() > KEPT / 4:
+		for block: Vector2i in _blocks.keys():
+			if _now - _blocks[block]["at"] > SPOTS_FOR:
+				_blocks.erase(block)
+	if _taken.size() > KEPT:
+		for key: String in _taken.keys():
+			_whose(key)
 
 
 func fits_now(what: Dictionary) -> bool:
@@ -269,9 +315,9 @@ func _put(person: Node3D, what: Dictionary, spot: Dictionary, place: int, who: A
 
 
 func _whose(key: String) -> Node3D:
-	var who: Variant = _taken.get(key)
-	if who == null:
+	if not _taken.has(key):
 		return null
+	var who: Variant = _taken[key]
 	if not is_instance_valid(who) or who.job.get("spot") != key:
 		_taken.erase(key)
 		return null
@@ -353,11 +399,10 @@ func _seats(found: Array[Dictionary], thing: Node3D, block: Vector2i, side: int)
 
 ## Between two shops, back to the wall; and before the shops themselves.
 func _by_the_walls(found: Array[Dictionary], block: Vector2i, ring: Array[Vector3], middle: Vector3, across: float) -> void:
-	var last := {}
-	for shop: Dictionary in _shops:
+	for i in _shops_near(middle, across):
+		var shop: Dictionary = _shops[i]
 		var pos: Vector3 = shop["pos"]
-		var was := last
-		last = shop
+		var was: Dictionary = _shops[i - 1] if i > 0 else {}
 		if _flat(pos, middle) > across:
 			continue
 		var side := _side_of(ring, pos, 3.5)
@@ -398,10 +443,12 @@ static func _inward(ring: Array[Vector3], side: int) -> Vector3:
 func _look_after_visitors() -> void:
 	if world.pier == null or world.world_gen == null:
 		return
-	if _columns < 14:
+	var camera := get_viewport().get_camera_3d()
+	if camera and world.city and world.city.has_method("settle"):
+		_follow_the_shore(camera.global_position)
+	if _columns < COLUMNS:
 		_survey_the_shore()
 		return
-	var camera := get_viewport().get_camera_3d()
 	if camera == null:
 		return
 	_visitors = _visitors.filter(func(v: Variant) -> bool: return is_instance_valid(v))
@@ -409,32 +456,61 @@ func _look_after_visitors() -> void:
 	var arrived := _was_at == Vector3.INF or _was_at.distance_to(here) > 40.0
 	_was_at = here
 	var most := VISITORS if Materials.high_quality else VISITORS_LOW
-	if _flat(here, world.pier.get_meta("start")) > 260.0:
+	if _off_the_shore(here) > (BEACH_FROM.x if _coast_at == 0 else BEACH_FROM.y):
 		return
 	for k in (most if arrived else 1):
 		if _visitors.size() < most:
 			_a_visitor(camera, arrived)
 
 
+## The way out to sea at the pier, and along the coast.
+func _seaward() -> Array[Vector3]:
+	var start: Vector3 = world.pier.get_meta("start")
+	var end: Vector3 = world.pier.get_meta("end")
+	var out := (Vector3(end.x, 0, end.z) - Vector3(start.x, 0, start.z)).normalized()
+	return [out, Vector3(-out.z, 0.0, out.x)]
+
+
+func _off_the_shore(here: Vector3) -> float:
+	if _coast_at == 0 or _shore.is_empty():
+		return _flat(here, world.pier.get_meta("start"))
+	return _flat(here, _shore[_shore.size() / 2]["dry"])
+
+
+## A beach that runs the length of the city is looked over where you are.
+func _follow_the_shore(here: Vector3) -> void:
+	var from: Vector3 = here - world.pier.get_meta("start")
+	var column := from.dot(_seaward()[1]) / COLUMN
+	if absf(column - _coast_at) > COLUMNS * 0.4 and from.dot(_seaward()[0]) > -BEACH_FROM.y and world.world_gen.city_gap(here.x, here.z) > -BEACH_FROM.y:
+		_coast_at = roundi(column)
+		_shore.clear()
+		_columns = 0
+
+
 ## One stretch of the coast: from above the beach down to the water. (One a tick: each
 ## asks the land's height some forty times.)
 func _survey_the_shore() -> void:
 	var start: Vector3 = world.pier.get_meta("start")
-	var end: Vector3 = world.pier.get_meta("end")
-	var out := (Vector3(end.x, 0, end.z) - Vector3(start.x, 0, start.z)).normalized()
-	var along := Vector3(-out.z, 0.0, out.x)
-	var column := (_columns - 7) * 9.0 + (4.5 if _columns >= 7 else -4.5)
+	var way := _seaward()
+	var out := way[0]
+	var along := way[1]
+	var column := _coast_at + _columns - COLUMNS / 2 + (0.5 if _columns >= COLUMNS / 2 else -0.5)
 	_columns += 1
 	var sea: float = world.world_gen.sea_level
 	var dry := Vector3.INF
+	var foot := Vector3(start.x, 0, start.z) + along * column * COLUMN - out * 24.0
+	if _coast_at != 0:
+		# (The city's edge bends: from wherever it is here.)
+		for k in 3:
+			foot -= out * world.world_gen.city_gap(foot.x, foot.z)
 	for step in 40:
-		var p := Vector3(start.x, 0, start.z) + along * column + out * (step * 1.5 - 24.0)
+		var p := foot + out * (step * 1.5)
 		p.y = world.world_gen.height(p.x, p.z)
 		if p.y > sea + 0.55 and p.y < sea + 1.5:
 			dry = p
 		elif p.y < sea + 0.2:
 			if dry != Vector3.INF:
-				_shore.append({"dry": dry, "wet": p})
+				_shore.append({"dry": dry, "wet": p, "column": column})
 			return
 
 
@@ -487,18 +563,17 @@ func _out_of_town_spot(place: String) -> Dictionary:
 	if place == "sand":
 		var down: Vector3 = bit["wet"] - bit["dry"]
 		# (On their back, feet to the sea.)
-		return {"key": "sand/%d" % n, "at": bit["dry"], "yaw": atan2(-down.x, -down.z)}
+		return {"key": "sand/%.1f" % bit["column"], "at": bit["dry"], "yaw": atan2(-down.x, -down.z)}
 	# Along the water's edge and back, on whichever side of the pier this is.
 	var way: Array = []
-	var from := 0 if n < _shore.size() / 2 else _shore.size() / 2
-	var to := _shore.size() / 2 if n < _shore.size() / 2 else _shore.size()
-	for k in range(from, to):
-		way.append((_shore[k]["wet"] as Vector3).lerp(_shore[k]["dry"], 0.35))
+	for one in _shore:
+		if (one["column"] < 0.0) == (bit["column"] < 0.0):
+			way.append((one["wet"] as Vector3).lerp(one["dry"], 0.35))
 	if way.size() < 2:
 		return {}
 	for k in range(way.size() - 2, 0, -1):
 		way.append(way[k])
-	return {"key": "shore/%d" % from, "at": way[0], "yaw": 0.0, "way": way}
+	return {"key": "shore/%d/%s" % [_coast_at, bit["column"] < 0.0], "at": way[0], "yaw": 0.0, "way": way}
 
 
 # --- Dogs ------------------------------------------------------------------------------------

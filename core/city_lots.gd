@@ -14,7 +14,7 @@ extends RefCounted
 ## The region's "city" says it with "districts": {id: {name, buildings (over the city's own),
 ## blocks (how often each MODE), row (how often each kind stands in a row of shops),
 ## seafront (the same for a row that looks at the sea), core (what is inside the rows),
-## tall [low, high]}}, "names" ({kind: [names]}) and "places": {"x,z": {blocks, row, shops:
+## tall [low, high]}}, "names" ({kind: [names]}, "others": see _one_of_each) and "places": {"x,z": {blocks, row, shops:
 ## {"side,slot": name}}}.
 
 const CityPlan := preload("res://core/city_plan.gd")
@@ -93,6 +93,24 @@ func _init(p_cfg: Dictionary, avoid: Array[Vector3] = []) -> void:
 	shops = []
 	for one in by_block:
 		shops.append_array(one[1])
+	_one_of_each()
+
+
+## There is one LAUNDROMAT, the one people mean when they say so: the others of a trade have
+## names of their own (the region's "city.names.others": {name: [names]}).
+func _one_of_each() -> void:
+	var others: Dictionary = cfg.get("names", {}).get("others", {})
+	var seen := {}
+	for shop in shops:
+		var name: String = shop["name"]
+		var lot: Dictionary = shop["lot"]
+		shop.erase("lot")
+		if others.has(name):
+			var again: int = seen.get(name, 0)
+			seen[name] = again + 1
+			if again > 0:
+				shop["name"] = String(others[name][again % others[name].size()])
+				lot["name"] = shop["name"]
 
 
 ## Is a place inside a building (or in the garden of a villa, among containers: anywhere that
@@ -362,7 +380,7 @@ func _stand(b: Dictionary, kind: String, name: String, at: Transform3D, w: float
 			b["doors"].append(at.origin)
 		elif kind == "bay":
 			b["doors"].append(at * Vector3(Buildings.bay_middle(lot).x, 0, 0))
-	shops.append({"name": name, "pos": _before(at, 1.6)})
+	shops.append({"name": name, "pos": _before(at, 1.6), "lot": lot})
 	if kind == "shop" and _walk_in.has(name):
 		lot["walk_in"] = true
 		b["doors"].append(at.origin)
@@ -400,11 +418,11 @@ func _podium(b: Dictionary, _place: Dictionary, _landmark: Dictionary) -> void:
 	var lot := _lot(b, "skyscraper", room["at"], minf(room["w"], 52.0), minf(room["d"], 44.0), roundf(tall / 3.8) * 3.8, {"name": name, "look": _dice.randi() % 4,
 		"color": Buildings.TOWER_GLASS[_dice.randi() % Buildings.TOWER_GLASS.size()]})
 	b["grounds"].append([b["inner"], PLAZA, "paint"])
-	_address(name, lot["at"])
+	_address(lot)
 
 
-func _address(name: String, at: Transform3D) -> void:
-	shops.append({"name": name, "pos": _before(at, 4.0)})
+func _address(lot: Dictionary) -> void:
+	shops.append({"name": lot["name"], "pos": _before(lot["at"], 4.0), "lot": lot})
 
 
 ## Two rows of offices back to back with a strip of green between.
@@ -420,7 +438,7 @@ func _offices(b: Dictionary, _place: Dictionary, _landmark: Dictionary) -> void:
 			var name := _named("office")
 			var lot := _lot(b, "office", room["at"] * Transform3D(Basis(), Vector3((n - (count - 1) * 0.5) * w, 0, 0)), w - 3.0, deep, _dice.randi_range(6, 14) * 3.7 + 0.8,
 				{"look": look, "name": name, "color": Buildings.TOWER_GLASS[_dice.randi() % 5] if look == 2 else _color(style_of(b["district"]), "wall_colors", ["wall_white"])})
-			_address(name, lot["at"])
+			_address(lot)
 	for n in 3:
 		b["trees"].append([_flat(_in(b["inner"], 0.2 + n * 0.3, 0.5)), Vector3.ZERO])
 
@@ -459,7 +477,7 @@ func _sheds(b: Dictionary, _place: Dictionary, _landmark: Dictionary) -> void:
 				continue
 			var name := _named("warehouse")
 			var lot := _lot(b, "warehouse", at, w - 2.0, deep, _dice.randf_range(6.5, 9.0), {"name": name, "color": Buildings.STEEL[_dice.randi() % Buildings.STEEL.size()]})
-			_address(name, lot["at"])
+			_address(lot)
 
 
 ## Stacks of containers with lanes between them, wide enough to drive through.
@@ -487,7 +505,7 @@ func _slabs(b: Dictionary, _place: Dictionary, _landmark: Dictionary) -> void:
 		var up := maxf(5.0, roundf(_dice.randf_range(float(tall[0]), float(tall[1])) / 3.3)) * 3.3 + 1.0
 		var name := _named("hotel")
 		var lot := _lot(b, "hotel", room["at"], minf(room["w"], 34.0), deep, up, {"name": name, "color": _color(style_of(b["district"]), "wall_colors", ["wall_white"])})
-		_address(name, lot["at"])
+		_address(lot)
 	b["pieces"].append({"what": "pool", "at": _middle_of(b), "size": Vector2(minf(plan.quad(b["at"])[0].distance_to(plan.quad(b["at"])[1]) * 0.4, 18.0), 5.0)})
 
 
@@ -528,7 +546,7 @@ func _plaza(b: Dictionary, _place: Dictionary, _landmark: Dictionary) -> void:
 	var at := _middle_of(b)
 	var name := _named("spire")
 	_lot(b, "spire", at, 30.0, 30.0, 170.0, {"name": name, "color": Color("9cc3d6")})
-	shops.append({"name": name, "pos": at * Vector3(0, 0, -18.5)})
+	shops.append({"name": name, "pos": at * Vector3(0, 0, -18.5), "lot": {}})
 	b["pieces"].append({"what": "rings", "at": at})
 	for k in 24:
 		var turn := TAU * (k + 0.5) / 24.0
@@ -569,7 +587,7 @@ func _works(b: Dictionary, _place: Dictionary, _landmark: Dictionary) -> void:
 	var w: float = room["w"]
 	var brick := Content.color("brick")
 	var hall := _lot(b, "warehouse", room["at"] * Transform3D(Basis(), Vector3(-w * 0.27, 0, 0)), w * 0.42, minf(20.0, room["d"] - 4.0), 10.5, {"name": "KILN YARD", "color": brick})
-	_address("KILN YARD", hall["at"])
+	_address(hall)
 	_lot(b, "chimney", room["at"] * Transform3D(Basis(), Vector3(w * 0.04, 0, minf(16.0, room["d"] * 0.5))), 5.0, 5.0, 44.0, {"name": _named("chimney"), "color": brick})
 	for n in 3:
 		_lot(b, "tank", room["at"] * Transform3D(Basis(), Vector3(w * (0.18 + n * 0.13), 0, 4.0 + (n % 2) * 8.0)), 9.5, 9.5, 8.0 + n * 1.5, {"color": Color("d9d6cc") if n != 1 else brick.lightened(0.3)})
@@ -581,7 +599,7 @@ func _wheel(b: Dictionary, _place: Dictionary, _landmark: Dictionary) -> void:
 	_open_ground(b["inner"])
 	var at := _middle_of(b)
 	_lot(b, "wheel", at, 42.0, 9.0, 46.0)
-	shops.append({"name": "HALYARD WHEEL", "pos": at * Vector3(0, 0, -9.0)})
+	shops.append({"name": "HALYARD WHEEL", "pos": at * Vector3(0, 0, -9.0), "lot": {}})
 	b["pieces"].append({"what": "lanterns", "quad": b["inner"]})
 	for k in 10:
 		var turn := TAU * (k + 0.5) / 10.0
@@ -647,7 +665,7 @@ func _shore(b: Dictionary, place: Dictionary) -> void:
 			b["grounds"].append([q, DECK.lerp(PLAZA, 0.55), "paint"])
 			if String(place.get("blocks", "")) == "lighthouse":
 				_lot(b, "lighthouse", frame * Transform3D(Basis(), Vector3(length * 0.5, 0, deep * 0.5)), 6.0, 6.0, 30.0)
-				shops.append({"name": "THE LIGHTHOUSE", "pos": frame * Vector3(length * 0.5, 0, deep * 0.5 + 5.0)})
+				shops.append({"name": "THE LIGHTHOUSE", "pos": frame * Vector3(length * 0.5, 0, deep * 0.5 + 5.0), "lot": {}})
 				return
 			for n in roundi(length / 15.0):
 				b["trees"].append([frame * Vector3((n + 0.5) * 15.0, 0, deep - 2.0), land])

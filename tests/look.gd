@@ -909,15 +909,65 @@ func _districts() -> void:
 			["city_above_night", 20.5, Vector3(420, 170, -420), Vector3(-160, 0, 60), 60],
 			["city_roofs", 15.0, node.call(-6, 2, 95.0), node.call(-1, -4, 20.0), 65]]:
 		# (A machine with no graphics card needs half a minute for each on the high tier.)
-		if Materials.high_quality and one[0] in ["city_beach_front", "city_gardens_above", "city_above", "city_roofs"]:
+		if Materials.high_quality and one[0] in ["city_beach_front", "city_gardens", "city_gardens_above", "city_strip_dusk", "city_above", "city_roofs"]:
 			continue
 		_main.day_night.set_time(one[1])
 		_camera.global_position = one[2]
 		await _go(Vector3(one[2].x, 0.0, one[2].z) if one[2].y < 100.0 else node.call(0, 0, 0.0))
 		await _wait(36)  # (who is out looks twice a second whether anyone is there to see them)
 		await _shot(one[0], one[2], one[3], one[4])
-	await _go(Vector3(2.5, 0, 22))
 	_main.day_night.set_time(16.0)
+	await _in_the_city(plan)
+	await _go(Vector3(2.5, 0, 22))
+
+
+## What goes on in it: whoever has work for you, a gang on its corner, the police across an
+## avenue.
+func _in_the_city(plan: RefCounted) -> void:
+	var missions: Node = _main.systems["missions"]
+	var waiting: Array = missions.waiting()
+	if not waiting.is_empty():
+		var there: Transform3D = waiting[0]["at"]
+		await _go(there * Vector3(0.4, 0.1, -1.6))
+		_main.player.set_facing(there.basis.get_euler().y + PI)
+		_main.player.visible = true
+		await _wait(60)
+		await _shot("with_mission_start", there * Vector3(-3.4, 1.9, -5.2), there * Vector3(0.3, 1.3, -0.4), 60)
+		_main.player.visible = false
+	var gangs: Node = _main.systems["gangs"]
+	for block: Vector2i in plan.blocks_near(plan.node(Vector2i(-2, 3)), 160.0):
+		if plan.district(block) != "lantern_row" or plan.shore(block) != "":
+			continue
+		var ring: Array[Vector3] = plan.ring(block, 1.6)
+		var at := ring[0].lerp(ring[1], 0.4)
+		var houses := Vector3(plan.middle(block).x - at.x, 0, plan.middle(block).y - at.z).normalized()
+		_main.day_night.set_time(18.6)
+		await _go(at - houses * 7.0)
+		gangs.set_process(false)  # (or they are told to come at whoever takes the picture)
+		gangs.stand_at("bayport.lanterns", at, houses)
+		await _wait(60)
+		await _shot("with_gang", at - houses * 5.2 + houses.cross(Vector3.UP) * 2.0 + Vector3.UP * 1.8, at + Vector3.UP * 1.1, 55)
+		gangs.set_process(true)
+		break
+	_main.day_night.set_time(16.0)
+	var Block: Script = load("res://core/roadblock.gd")
+	for lane: int in _main.lanes.streets_near(Vector3(-100, 0, -100), 400.0):
+		if _main.lanes.street_width(lane) < 16.0 or _main.lanes.lengths[lane] < 45.0:
+			continue
+		var place: Dictionary = Block._across(_main, lane, _main.lanes.lengths[lane] * 0.5)
+		await _go(place["at"] - place["along"] * 12.0)
+		var block: Node3D = Block.new()
+		_main.systems["response"].add_child(block)
+		var cars: Array[String] = ["base.police_car", "base.police_van", "base.police_car"]
+		_main.wanted.set_process(false)
+		_main.wanted.stars = 3
+		block.setup(_main, place, cars)
+		await _wait(30)
+		await _shot("with_roadblock", block.to_global(Vector3(3.6, 3.0, 24)), block.to_global(Vector3(0, 0.7, 0)), 60)
+		_main.wanted.stars = 0
+		_main.wanted.set_process(true)
+		block.clear_away()
+		break
 
 
 ## The same places under other skies. The city is on the east shore: the sun comes up over

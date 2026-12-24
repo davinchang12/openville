@@ -140,7 +140,7 @@ static func at_the_kerb(world: Node, at: Vector3) -> Transform3D:
 	var along := clampf(world.lanes.along(lane, at), minf(9.0, world.lanes.lengths[lane] * 0.5), maxf(world.lanes.lengths[lane] - 9.0, world.lanes.lengths[lane] * 0.5))
 	var on: Vector3 = world.lanes.point_at(lane, along)
 	var facing := _facing(world.lanes.point_at(lane, along + 1.0) - world.lanes.point_at(lane, along - 1.0))
-	return Transform3D(facing, on + facing.x * KERB * world._driving_side())
+	return Transform3D(facing, on + facing.x * (KERB + world.lanes.further_to_kerb(lane)) * world._driving_side())
 
 
 static func _facing(dir: Vector3) -> Basis:
@@ -150,7 +150,7 @@ static func _facing(dir: Vector3) -> Basis:
 ## The height of what someone stands on there: a street's pavement, a road, the land.
 static func ground(world: Node, at: Vector3) -> float:
 	var gen: RefCounted = world.world_gen
-	if gen and gen.roads and not gen.city_rect.has_point(Vector2(at.x, at.z)):
+	if gen and gen.roads and not gen.in_city(at.x, at.z):
 		var road: float = gen.roads.road_height(at.x, at.z)
 		if road != INF:
 			return road
