@@ -62,9 +62,9 @@ jobs:
           lscpu | grep "Model name"
       - name: As a laptop, hollow
         run: python tests/web_pace.py build/pace pace --hollow | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: As a laptop
+      - name: As a laptop, hollow, and which functions take the time
         if: always()
-        run: python tests/web_pace.py build/pace pace | tee -a "$GITHUB_STEP_SUMMARY"
+        run: python tests/web_pace.py build/pace pace --hollow --profile | tee -a "$GITHUB_STEP_SUMMARY"
       - name: As a phone, hollow
         if: always()
         run: python tests/web_pace.py build/pace pace --hollow --slow=4 --quality=phone --size=422x195 | tee -a "$GITHUB_STEP_SUMMARY"

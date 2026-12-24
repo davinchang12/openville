@@ -5,18 +5,23 @@ extends Node
 ## - The shape of every kind of vehicle there is here (core/recipe.gd): a little in every
 ##   frame until all are done, more of it while a menu is open. What is needed before its
 ##   turn is finished on the spot, as ever.
+## - Every sound: read, and in a browser handed to the page, which plays them.
 ## - Its look (core/shader_warmth.gd), where the graphics card is given its programs one by
 ##   one as they are first drawn with (the Compatibility renderer): only while a menu is
 ##   open, since nothing can be done about how long one takes.
 
 const ShaderWarmth := preload("res://core/shader_warmth.gd")
 
+const SOUNDS := "sounds/"
+## What goes on for as long as its cause does, beside the engines and sirens of vehicles.
+const GO_ON := ["sounds/fire.wav", "sounds/car_alarm.wav"]
 ## What a frame gives to it (µs): in play, and under a menu.
 const IN_PLAY := 1500
 const IN_MENU := 8000
 
 var _world: Node
 var _models: Array[Dictionary] = []
+var _sounds: Array[Array] = []  # [path, whether it goes on]
 var _warmth: Node3D  # null: not begun, or done
 var _cold := RenderingServer.get_current_rendering_method() == "gl_compatibility" and DisplayServer.get_name() != "headless"
 
@@ -26,6 +31,15 @@ func setup(world: Node) -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	for id in _kinds():
 		_models.append(Content.vehicles[id].get("model", {}))
+		for what in ["engine_sound", "siren_sound"]:
+			var path := String(Content.vehicles[id].get(what, ""))
+			if path != "" and not _sounds.has([path, true]):
+				_sounds.append([path, true])
+	for path: String in GO_ON:
+		_sounds.append([path, true])
+	for file in ResourceLoader.list_directory(Audio.SOUND_ROOT + SOUNDS):
+		if file.get_extension() == "wav":
+			_sounds.append([SOUNDS + file, false])
 
 
 ## Every kind of vehicle that can turn up: first those in the traffic, which come by first.
@@ -51,8 +65,16 @@ func _process(_delta: float) -> void:
 		_models.pop_front()
 		if Time.get_ticks_usec() >= until:
 			break
-	if _models.is_empty() and not _cold:
+	if not _sounds.is_empty():
+		_have(_sounds.pop_front())
+	if _models.is_empty() and _sounds.is_empty() and not _cold:
 		set_process(false)
+
+
+func _have(sound: Array) -> void:
+	var stream := Audio.stream(sound[0], sound[1])
+	if stream and OS.has_feature("web") and not AudioServer.is_stream_registered_as_sample(stream):
+		AudioServer.register_stream_as_sample(stream)
 
 
 func _warm_up() -> void:

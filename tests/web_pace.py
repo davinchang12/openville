@@ -2,7 +2,7 @@
 """How smoothly the browser build runs: plays the route of tests/pace.gd in Chromium and
 says, for each stretch, how long the frames took and what in them took it.
 
-    python tests/web_pace.py build/pace out [--hollow] [--slow=4] [--quality=browser] [--size=480x270]
+    python tests/web_pace.py build/pace out [--hollow] [--slow=4] [--quality=browser] [--size=480x270] [--profile]
 
 The build is one with tests/pace.tscn as its main scene (.github/workflows/perf.yml).
 
@@ -12,7 +12,8 @@ the engine does all its own work, the game keeps its pace, and what is left out 
 graphics card does. So those times are what the page's own thread does, and carry over to a
 player's device, faster or slower; how long its graphics card takes nobody can tell from here.
 Without it the pictures are real and the times are not. --slow slows the page's thread down,
-as Chrome's own tools do for a phone. Every time is in milliseconds.
+as Chrome's own tools do for a phone. --profile has Chrome say which functions the time
+goes to, which itself takes time. Every time is in milliseconds.
 """
 import functools
 import http.server
@@ -33,7 +34,7 @@ WATCH = """(() => {
     window.mark = () => { marks.push(Object.assign({ at: performance.now() }, calls)); return performance.now(); };
 })();"""
 # What is asked of the graphics card, counted, and drawing left out.
-HOLLOW = """(() => {
+HOLLOW = r"""(() => {
     const card = WebGL2RenderingContext.prototype;
     for (const [name, drawn] of [['drawArrays', 1], ['drawElements', 1], ['drawArraysInstanced', 1], ['drawElementsInstanced', 1],
             ['bufferData', 0], ['bufferSubData', 0], ['createBuffer', 0], ['linkProgram', 0], ['texImage2D', 0], ['texSubImage2D', 0]]) {
@@ -77,11 +78,44 @@ class Isolated(http.server.SimpleHTTPRequestHandler):
         pass
 
 
+def _functions(profile: dict, begun: float, watched: list) -> list:
+    """What the page's thread was in, by the names Chrome has for it: all the time from the
+    first stretch on, and in the turns that took too long."""
+    nodes = {node["id"]: node for node in profile["nodes"]}
+    above = {child: node["id"] for node in profile["nodes"] for child in node.get("children", [])}
+
+    def called(number: int) -> str:
+        frame = nodes[number]["callFrame"]
+        return frame["functionName"] or f"(line {frame['lineNumber']}:{frame['columnNumber']})"
+
+    turns, marks = watched
+    long = [(at, at + took) for at, took in turns if took > 30 and at > marks[0]["at"]]
+    whole, slow, at, k = {}, {}, begun, 0
+    for number, gap in zip(profile["samples"], profile["timeDeltas"]):
+        at += gap / 1000
+        if at < marks[0]["at"]:
+            continue
+        while k < len(long) and long[k][1] < at:
+            k += 1
+        name = called(number)
+        whole[name] = whole.get(name, 0) + gap / 1000
+        if k < len(long) and long[k][0] <= at:
+            path = [name]  # (out to the first that is the page's own, not the engine's)
+            while number in above and len(path) < 4:
+                number = above[number]
+                path.append(called(number))
+            slow[" < ".join(path)] = slow.get(" < ".join(path), 0) + gap / 1000
+    out = [f"profile: {(marks[-1]['at'] - marks[0]['at']) / 1000:.0f} s in all, {len(long)} long turns of {sum(b - a for a, b in long):.0f} ms together"]
+    for title, table in (("all of it", whole), ("in the long turns", slow)):
+        out.append(f"- {title}: " + "; ".join(f"{name} {took:.0f} ms" for name, took in sorted(table.items(), key=lambda one: -one[1])[:45]))
+    return out
+
+
 def share(values: list, part: float) -> float:
     return sorted(values)[min(int(len(values) * part), len(values) - 1)] if values else 0.0
 
 
-def measure(build: str, out: pathlib.Path, name: str, slow: float, quality: str, size: tuple, hollow: bool) -> dict:
+def measure(build: str, out: pathlib.Path, name: str, slow: float, quality: str, size: tuple, hollow: bool, profiled: bool) -> dict:
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Isolated, directory=build))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     said, stretches = [], []
@@ -110,6 +144,11 @@ def measure(build: str, out: pathlib.Path, name: str, slow: float, quality: str,
         if slow > 1:
             tools.send("Emulation.setCPUThrottlingRate", {"rate": slow})
         page.goto(f"http://127.0.0.1:{server.server_port}/?quality={quality}", wait_until="commit")
+        if profiled:
+            tools.send("Profiler.enable")
+            tools.send("Profiler.setSamplingInterval", {"interval": 500})
+            tools.send("Profiler.start")
+            begun = page.evaluate("performance.now()")
         waited, busy = 0, []  # (how long the page's thread has worked so far, sound and all)
         while not done.is_set() and waited < 600:
             page.wait_for_timeout(1000)
@@ -118,11 +157,12 @@ def measure(build: str, out: pathlib.Path, name: str, slow: float, quality: str,
             busy.append([page.evaluate("performance.now()"), spent["TaskDuration"] * 1000])
             if waited % 60 == 0 and not hollow:
                 page.screenshot(path=str(out / f"{name}_{waited}s.png"), timeout=60_000)
+        functions = _functions(tools.send("Profiler.stop")["profile"], begun, page.evaluate("[turns, marks]")) if profiled else []
         turns, marks, programs = page.evaluate("[turns, marks, window.programs || []]")
         browser.close()
     server.shutdown()
     errors = [line for line in said if "SCRIPT ERROR" in line or "PAGE ERROR" in line or "Parse Error" in line]
-    return {"stretches": stretches, "turns": turns, "marks": marks, "programs": programs, "busy": busy, "errors": errors, "said": said, "done": done.is_set()}
+    return {"stretches": stretches, "turns": turns, "marks": marks, "programs": programs, "functions": functions, "busy": busy, "errors": errors, "said": said, "done": done.is_set()}
 
 
 def report(got: dict) -> list:
@@ -167,10 +207,11 @@ def main() -> int:
     out = pathlib.Path(sys.argv[2])
     out.mkdir(parents=True, exist_ok=True)
     slow, quality, hollow = float(options.get("slow", 1)), options.get("quality", "browser"), "hollow" in options
-    name = f"{quality}_{slow:g}" + ("_hollow" if hollow else "")
-    got = measure(sys.argv[1], out, name, slow, quality, tuple(int(n) for n in options.get("size", "480x270").split("x")), hollow)
+    name = f"{quality}_{slow:g}" + ("_hollow" if hollow else "") + ("_profiled" if "profile" in options else "")
+    got = measure(sys.argv[1], out, name, slow, quality, tuple(int(n) for n in options.get("size", "480x270").split("x")), hollow, "profile" in options)
     (out / f"{name}.json").write_text(json.dumps(got))
     table = [f"### {quality}" + (f", {slow:g} times slowed down" if slow > 1 else "") + (", hollow" if hollow else ""), ""] + report(got)
+    table += got["functions"]
     (out / f"{name}.md").write_text("\n".join(table) + "\n")
     print("\n".join(table))
     if got["errors"] or not got["done"]:
