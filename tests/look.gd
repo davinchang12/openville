@@ -14,12 +14,12 @@ const PLANTS := "res://core/plants.gd"
 ## What there is to draw, one after the other, each of which leaves the world as it found it or
 ## is cleared up after (`_clear_up`): a function here, or a file look_<name>.gd. Beside each,
 ## how long it takes on "low" and on "high" (s, about: STAGE_TOOK in the log), by which they are
-## shared out to so many machines: --share=2/12. Or those you name: --stage=rails,menus.
+## shared out to so many machines: --share=2/7. Or those you name: --stage=rails,menus.
 const STAGES := {
-	"studio": [20, 90], "plain": [10, 1], "island": [15, 60], "chase": [30, 120], "buttons": [25, 100], "faces": [30, 120],
-	"poses": [15, 60], "moves": [40, 200], "vehicles": [25, 120], "places": [40, 175], "screens": [40, 150], "air": [40, 160],
-	"weapons_and_arms": [80, 400], "leads": [50, 150], "games": [45, 190], "races": [30, 70], "sea": [60, 250], "wild": [50, 200], "districts": [70, 150],
-	"rooms": [70, 350], "rails": [70, 190], "steps": [30, 1], "skies": [20, 100], "work": [60, 250], "menus": [35, 120], "street_life": [60, 250], "jakarta": [20, 80],
+	"studio": [25, 56], "plain": [23, 1], "island": [29, 46], "chase": [69, 111], "buttons": [25, 31], "faces": [51, 119],
+	"poses": [12, 32], "moves": [102, 256], "vehicles": [19, 25], "places": [46, 68], "screens": [52, 141], "air": [37, 50],
+	"weapons_and_arms": [166, 363], "leads": [82, 195], "games": [97, 124], "races": [24, 37], "sea": [83, 272], "wild": [48, 53], "districts": [64, 54],
+	"rooms": [67, 153], "rails": [104, 212], "steps": [62, 1], "skies": [28, 66], "work": [82, 153], "menus": [65, 61], "street_life": [133, 221], "jakarta": [25, 19],
 }
 ## Frames that only lead up to a picture are this much smaller, on the high tier.
 const WARMING_UP := 0.25
@@ -45,16 +45,12 @@ func _ready() -> void:
 
 ## (On the high tier the screen is drawn meanwhile, with nothing of the world on it. With
 ## nothing drawn at all, whatever changes on a mesh or a map is kept for the next picture and
-## gone through again in every step: that took a second or two each, and most of the time.
-## As many frames as steps, at least: trees, track and the like come one a frame.)
+## gone through again in every step: that took a second or two each, and most of the time.)
 func _wait(steps: int) -> void:
 	get_viewport().disable_3d = Materials.high_quality
 	RenderingServer.render_loop_enabled = Materials.high_quality
-	var last := Engine.get_process_frames() + steps
 	for i in steps:
 		await get_tree().physics_frame
-	while Engine.get_process_frames() < last:
-		await get_tree().process_frame
 	RenderingServer.render_loop_enabled = false
 	get_viewport().disable_3d = false
 
@@ -87,6 +83,12 @@ func _drawn(shot_name: String, frames := 4) -> void:
 	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [_out, shot_name])
 	_pictures += 1
 	print("TOOK %s %d ms" % [shot_name, Time.get_ticks_msec() - from])
+
+
+## What a picture is of was not to be had: that is no picture less without a word (look.yml).
+func _not_drawn(shot_name: String) -> void:
+	if _only == "" or shot_name.begins_with(_only):
+		print("NOT_DRAWN %s" % shot_name)
 
 
 ## The last of so many frames is the one that counts. Without a graphics card the high tier
@@ -1670,12 +1672,20 @@ func _street_life() -> void:
 	_main.day_night.set_time(12.0)
 	for what: Array in [["base.wait_for_bus", "stop"], ["base.wait_seated_for_bus", "shelter"], ["base.queue", "stall"], ["base.sit_on_bench", "bench"], ["base.talk_in_company", "corner"], ["base.lean_on_wall", "wall"]]:
 		_have_them(scenarios, what[0], what[1])
-	for place: String in ["shelter", "stall", "bench", "wall"]:
-		var one := _at_a(scenarios, place)
-		if one:
-			var at := one.global_position  # (they may have gone home by then)
-			await _wait(30)
-			await _where_they_are("life_" + place, at, 5.5)
+	for what: Array in [["base.wait_seated_for_bus", "shelter"], ["base.queue", "stall"], ["base.sit_on_bench", "bench"], ["base.lean_on_wall", "wall"]]:
+		var one := _at_a(scenarios, what[1])
+		for again in 60:
+			if one:
+				break
+			await _wait(20)  # (there may be nobody yet whose block has one)
+			_have_them(scenarios, what[0], what[1])
+			one = _at_a(scenarios, what[1])
+		if one == null:
+			_not_drawn("life_" + what[1])
+			continue
+		var at := one.global_position  # (they may have gone home by then)
+		await _wait(30)
+		await _where_they_are("life_" + what[1], at, 5.5)
 	# A car on fire, those who film it, and who comes to put it out.
 	var car: Node3D = _main._find_by_key("vehicle:1")
 	await _go(car.global_position + Vector3(20, 0, 0))
