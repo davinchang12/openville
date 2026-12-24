@@ -37,6 +37,8 @@ const GroundShade := preload("res://core/ground_shade.gd")
 const Settings := preload("res://core/settings.gd")
 const Screen := preload("res://core/screen.gd")
 const SETTLED_PATH := "user://quality.cfg"
+## Pictures a second where the device cannot keep up with more.
+const HALF := 30
 ## Nobody is taken off the street this near the camera (m).
 const UNSEEN := 95.0
 
@@ -109,6 +111,10 @@ class Judge:
 			_climbed = false
 		return false
 
+	## On the lowest step, and still slow: only fewer pictures will help.
+	func beaten() -> bool:
+		return step == 0 and _slow >= SLOW_SECONDS
+
 	func _go(to: int, climbed: bool) -> bool:
 		step = to
 		_climbed = climbed
@@ -127,6 +133,10 @@ class Judge:
 var step := TIERS["high"] as int
 ## Held to one step: asked for on the command line, or nothing is drawn (headless).
 var held := false
+
+## Half as many pictures a second as the device could show, evenly apart: for one that
+## cannot keep up even on the lowest step. From there it may climb the steps again.
+var halved := false
 
 var _judge: Judge
 var _world: Node
@@ -186,6 +196,7 @@ func begin(world: Node, sun: DirectionalLight3D, environment: Environment) -> vo
 		var settled := ConfigFile.new()
 		settled.load(SETTLED_PATH)
 		step = starting_step(_device(), int(settled.get_value("quality", "step", -1)))
+		halved = bool(settled.get_value("quality", "halved", false))
 	if not held:
 		_start_judging()
 	var shade := GroundShade.new()
@@ -200,13 +211,18 @@ func begin(world: Node, sun: DirectionalLight3D, environment: Environment) -> vo
 
 
 func _start_judging() -> void:
+	var most := mini(Screen.fastest(), HALF) if halved else Screen.fastest()
+	Screen.pace(most)
 	var screen := DisplayServer.screen_get_refresh_rate()
-	_judge = Judge.new(step, STEPS.size() - 1, maxf(1.0 / Screen.pictures_a_second(), 1.0 / (screen if screen > 0.0 else 60.0)))
+	_judge = Judge.new(step, STEPS.size() - 1, maxf(1.0 / most, 1.0 / (screen if screen > 0.0 else 60.0)))
 
 
 ## The player's own choice (core/settings.gd): a step by name, kept whatever it costs, or
-## "auto", which goes on by itself from the step it is on.
+## "auto", which goes on by itself from the step it is on. Either way it starts again from
+## all the pictures a second there can be.
 func choose(wanted: String) -> void:
+	halved = false
+	Screen.pace(Screen.fastest())
 	if named(wanted) >= 0:
 		hold(named(wanted))
 	else:
@@ -274,18 +290,28 @@ func _process(delta: float) -> void:
 	_new.clear()
 	var now := Time.get_ticks_usec()
 	# (Not by the title, which is quicker to draw than the streets.)
-	if _judge and not held and _last_frame > 0 and not _world.systems["menu"].is_open() and _judge.frame((now - _last_frame) / 1e6):
-		step = _judge.step
-		apply()
-		var settled := ConfigFile.new()
-		settled.set_value("quality", "step", step)
-		settled.save(SETTLED_PATH)
+	if _judge and not held and _last_frame > 0 and not _world.systems["menu"].is_open():
+		if _judge.frame((now - _last_frame) / 1e6):
+			step = _judge.step
+			apply()
+			_remember()
+		elif _judge.beaten() and not halved and Screen.fastest() > HALF:
+			halved = true
+			_start_judging()
+			_remember()
 	_last_frame = now
 	_count_timer -= delta
 	if _count_timer <= 0.0:
 		_count_timer = 1.0
 		_count_people()
 		_count_cars()
+
+
+func _remember() -> void:
+	var settled := ConfigFile.new()
+	settled.set_value("quality", "step", step)
+	settled.set_value("quality", "halved", halved)
+	settled.save(SETTLED_PATH)
 
 
 func _notification(what: int) -> void:
