@@ -117,6 +117,11 @@ func setup(p_world: Node) -> void:
 	add_child(drawn)
 
 
+## What a print is drawn with (core/shader_warmth.gd).
+func look() -> Material:
+	return _many.mesh.surface_get_material(0)
+
+
 func clear() -> void:
 	prints.clear()
 	_to_lay.clear()
