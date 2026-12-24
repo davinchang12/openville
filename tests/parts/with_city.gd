@@ -403,11 +403,13 @@ func _across_an_avenue() -> void:
 		var ids: Array[String] = ["base.police_car", "base.police_van", "base.police_car"]
 		_main.wanted.stars = 3
 		_main.wanted.set_process(false)
+		_who_is_at(place["at"], "before")
 		block.setup(_main, place, ids)
+		_who_is_at(place["at"], "after", block)
 		var stood := block.cars.map(func(car: Node3D) -> Vector3: return car.global_position)
 		for car in block.cars:
 			car.set_physics_process(true)
-		await _t.frames(60)
+		await _watch_them(block)
 		var moved := 0.0
 		var nearest := INF
 		for k in block.cars.size():
@@ -419,6 +421,61 @@ func _across_an_avenue() -> void:
 		block.clear_away()
 		return
 	_t.check(false, "there is an avenue downtown")
+
+
+func _named(thing: Object) -> String:
+	if thing == null:
+		return "nothing"
+	var script: Script = thing.get_script()
+	return "%s (%s, %s) key %s at %s, %s m/s" % [thing.name, thing.get_class(), script.resource_path.get_file() if script else "-", thing.get("key"), thing.global_position, thing.get("speed")]
+
+
+func _who_is_at(at: Vector3, when: String, block: Node3D = null) -> void:
+	print("BLOCK %s, at %s, gap %s" % [when, at, block.gap if block else at])
+	for group: StringName in [&"vehicle", &"on_wheels", &"npc", &"police"]:
+		for one: Node in _t.get_tree().get_nodes_in_group(group):
+			if one is Node3D and Places.flat(one.global_position, at) < 16.0:
+				print("BLOCK   %s %s, turned %.2f, hull %s" % [group, _named(one), one.global_rotation.y, one.get("hull")])
+	var ask := PhysicsShapeQueryParameters3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(26, 1.6, 26)
+	ask.shape = box
+	ask.transform = Transform3D(Basis(), at + Vector3(0, 1.3, 0))
+	for hit in _main.get_world_3d().direct_space_state.intersect_shape(ask, 64):
+		var body: Node3D = hit["collider"]
+		var shape: Variant = null
+		if body is CollisionObject3D:
+			var owner_of: int = body.shape_find_owner(hit["shape"])
+			shape = body.shape_owner_get_transform(owner_of)
+		print("BLOCK   solid %s shape %d %s" % [_named(body), hit["shape"], shape])
+
+
+func _watch_them(block: Node3D) -> void:
+	var Contact := preload("res://core/vehicle_contact.gd")
+	var last: Array = block.cars.map(func(car: Node3D) -> Vector3: return car.global_position)
+	for k in last.size():
+		print("BLOCK car %d %s turned %.3f set down at %s" % [k, block.cars[k].vehicle_id, block.cars[k].global_rotation.y, last[k]])
+	var said := 0
+	var step := 0
+	var until := Engine.get_process_frames() + 60
+	while Engine.get_process_frames() < until:
+		await _t.get_tree().physics_frame
+		step += 1
+		for k in block.cars.size():
+			var car: Node3D = block.cars[k]
+			if car.global_position.distance_to(last[k]) < 0.002 or said > 200:
+				continue
+			said += 1
+			print("BLOCK step %d car %d from %s to %s, speed %s, velocity %s" % [step, k, last[k], car.global_position, car.speed, car.velocity])
+			last[k] = car.global_position
+			for i in car.get_slide_collision_count():
+				var hit: KinematicCollision3D = car.get_slide_collision(i)
+				print("BLOCK     slides on %s, normal %s, deep %.3f" % [_named(hit.get_collider()), hit.get_normal(), hit.get_depth()])
+			for group: StringName in [&"vehicle", &"on_wheels"]:
+				for other: Node3D in _t.get_tree().get_nodes_in_group(group):
+					if other != car and other.global_position.distance_to(car.global_position) < 12.0:
+						var touch: Dictionary = Contact.touch(car.global_transform, car.hull, other.global_transform, other.hull)
+						print("BLOCK     near %s: %s" % [_named(other), touch])
 
 
 ## Their helicopter goes round you between the towers and over them, not into them.

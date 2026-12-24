@@ -1,0 +1,30 @@
+name: Scout
+
+on:
+  push:
+    branches: ["wave/sea-scout"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scout-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  part:
+    name: with_city
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GODOT_VERSION: 4.7.2-stable
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download Godot
+        run: |
+          curl -sSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          unzip -q godot.zip
+          mv "Godot_v${GODOT_VERSION}_linux.x86_64" godot
+      - name: The part
+        timeout-minutes: 15
+        run: ./godot --headless --path . res://tests/parts.tscn -- --part=with_city
