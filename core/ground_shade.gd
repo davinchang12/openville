@@ -133,7 +133,8 @@ func setup(world: Node) -> void:
 func _feet(body: StaticBody3D) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	# (In front of a town's shops there is paving on the ground: above that too.)
-	var above := 0.14 if int(body.get_parent().get_meta("shops", 0)) > 0 else 0.03
+	var shops: Variant = body.get_parent().get_meta("shops", 0)  # (a town's is a number, the city's a list)
+	var above := 0.14 if shops is int and shops > 0 else 0.03
 	for node in body.get_children():
 		if not (node is CollisionShape3D and node.shape is BoxShape3D):
 			continue
