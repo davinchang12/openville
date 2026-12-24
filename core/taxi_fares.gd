@@ -155,13 +155,22 @@ func _hail(taxi: Node3D) -> void:
 			continue
 		if npc.visible and not npc.is_crossing() and d > HAIL_RANGE.x and d < HAIL_RANGE.y:
 			options.append(npc)
-	if options.is_empty():
+	while not options.is_empty() and caller == null:
+		var one: Node3D = options.pop_at(_rng.randi() % options.size())
+		if can_stop_beside(one.global_position):
+			caller = one
+	if caller == null:
 		cooldown = 2.0
 		return
-	caller = options[_rng.randi() % options.size()]
 	caller.set_process(false)  # stops walking and waves from the curb
 	caller.add_to_group("objective")
 	_objective.start(_steps)
+
+
+## Is there a road near enough for them to get in? (Not in the middle of a park or a yard:
+## you would stand at the kerb, and they would wave at you until they gave up.)
+func can_stop_beside(at: Vector3) -> bool:
+	return _flat(_curbside(at), at) < BOARD_DISTANCE - 1.0
 
 
 ## They get in, if there is anywhere to go.
