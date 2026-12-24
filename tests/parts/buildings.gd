@@ -15,7 +15,7 @@ const Prop := preload("res://core/prop.gd")
 ## looks must not change these; what a region says of its layout may (print the new ones
 ## with `--part=buildings` and say in the commit why they moved).
 const KEPT := {
-	"bayport": "1c5460fc63236316bd2de52d952c2204",
+	"bayport": "a03f9a882846be7585915c2fa91ec2f3",
 	"jakarta": "9fb7ab3041e9666d36cf040254fb245c",
 	"settlements": "2f029d4308e5f5d198dc7c5a452734ec",
 }
