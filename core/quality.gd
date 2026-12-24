@@ -39,6 +39,9 @@ const Screen := preload("res://core/screen.gd")
 const SETTLED_PATH := "user://quality.cfg"
 ## Pictures a second where the device cannot keep up with more.
 const HALF := 30
+## The page learns how fast the screen is by watching it, and the window may be moved to
+## another one: how often to ask again (s).
+const PACE_EVERY := 5.0
 ## Nobody is taken off the street this near the camera (m).
 const UNSEEN := 95.0
 
@@ -147,6 +150,7 @@ var _last_frame := 0
 var _new: Array = []  # (some may be gone again by then)
 var _indoors: Array[Node] = []  # people taken off the street
 var _count_timer := 0.0
+var _pace_timer := PACE_EVERY
 
 
 ## What the device looks like it can do. `device`: {strong (not the renderer for phones
@@ -211,10 +215,11 @@ func begin(world: Node, sun: DirectionalLight3D, environment: Environment) -> vo
 
 
 func _start_judging() -> void:
-	var most := mini(Screen.fastest(), HALF) if halved else Screen.fastest()
-	Screen.pace(most)
-	var screen := DisplayServer.screen_get_refresh_rate()
-	_judge = Judge.new(step, STEPS.size() - 1, maxf(1.0 / most, 1.0 / (screen if screen > 0.0 else 60.0)))
+	_judge = Judge.new(step, STEPS.size() - 1, _set_pace())
+
+
+func _set_pace() -> float:
+	return Screen.pace(mini(Screen.fastest(), HALF) if halved else Screen.fastest())
 
 
 ## The player's own choice (core/settings.gd): a step by name, kept whatever it costs, or
@@ -222,7 +227,7 @@ func _start_judging() -> void:
 ## all the pictures a second there can be.
 func choose(wanted: String) -> void:
 	halved = false
-	Screen.pace(Screen.fastest())
+	_set_pace()
 	if named(wanted) >= 0:
 		hold(named(wanted))
 	else:
@@ -300,6 +305,12 @@ func _process(delta: float) -> void:
 			_start_judging()
 			_remember()
 	_last_frame = now
+	_pace_timer -= delta
+	if _pace_timer <= 0.0 and OS.has_feature("web"):
+		_pace_timer = PACE_EVERY
+		var was := Screen.between
+		if absf(_set_pace() / was - 1.0) > 0.05 and _judge:
+			_start_judging()
 	_count_timer -= delta
 	if _count_timer <= 0.0:
 		_count_timer = 1.0
