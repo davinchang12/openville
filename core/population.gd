@@ -44,8 +44,10 @@ const SPARE := 3
 ## How much of what is near is looked up again after so many metres.
 const MOVED := 12.0
 const TRIES := 6
-## And while a street is being filled, when each has to find its place at once.
+## And while a street is being filled, when each has to find its place at once. So many
+## people, and so many cars, may find none before that is taken to mean there is no room.
 const TRIES_AT_FIRST := 40
+const NO_ROOM := 5
 ## So many a picture while a menu has the screen or it is dark: nobody sees them come.
 const UNSEEN := 3
 
@@ -56,6 +58,8 @@ var officers: Array[Node3D] = []
 
 ## The street is not full yet, and nobody is looking.
 var filling := false
+var _found_none := [0, 0]  # people, cars
+var _no_place := false  # for the last one there should have been
 
 var _plan: CityPlan
 var _cfg: Dictionary = {}
@@ -147,22 +151,36 @@ func _fill(at: Vector3) -> void:
 	_looked_at = Vector3.INF
 	_near(at)
 	filling = _plan.streamed and (world.city.unhurried or world.city.gently)
+	_found_none = [0, 0]
 	if not filling:
-		_more(at, 60, 40)
+		_more(at, 60 + NO_ROOM, 40 + NO_ROOM)
 
 
-## So many more people and cars at most. False: there were enough.
+## So many more people and cars at most. False: there are enough, or there is no more room.
 func _more(at: Vector3, someone: int, cars: int) -> bool:
 	var came := false
 	for n in someone:
-		if not _people(at, true):
+		if not _people(at, true) and not _once_more(0):
 			break
 		came = true
 	for n in cars:
-		if not _cars(at, true):
+		if not _cars(at, true) and not _once_more(1):
 			break
 		came = true
 	return came
+
+
+## One that found no place (each looks at random) is not the end of it: a street downtown was
+## left with six cars instead of thirty-six by that.
+func _once_more(what: int) -> bool:
+	if _no_place:
+		_found_none[what] += 1
+	return _no_place and _found_none[what] <= NO_ROOM
+
+
+func _found(one: bool) -> bool:
+	_no_place = _no_place or not one
+	return one
 
 
 func _near(at: Vector3) -> void:
@@ -179,21 +197,22 @@ func _near(at: Vector3) -> void:
 ## One more person where there are too few, and nobody where there are too many. True: one
 ## came out.
 func _people(at: Vector3, first: bool) -> bool:
+	_no_place = false
 	_drop(people, at)
 	_drop(officers, at)
 	var town := _town_at(at)
 	if not town.is_empty():
 		var count := roundi(at_hour(_town_people().get(town["kind"], []), world.day_night.time_of_day) * _room("people"))
 		_too_many(people, count)
-		return people.size() < count and _out_in_town(town, at, first)
+		return people.size() < count and _found(_out_in_town(town, at, first))
 	# (Who waits for a bus is one of them: core/passengers.gd.)
 	var most := wanted("people", at)
 	var own := maxi(0, most - get_tree().get_node_count_in_group(&"passengers"))
 	_too_many(people, own)
-	if people.size() < own and _out_on_a_block(&"pedestrian", at, first):
+	if people.size() < own and _found(_out_on_a_block(&"pedestrian", at, first)):
 		return true
 	var beat := int(world.region.get("police", {}).get("foot_patrol", 0)) if most > 0 else 0
-	return officers.size() < beat and _out_on_a_block(&"officer", at, first)
+	return officers.size() < beat and _found(_out_on_a_block(&"officer", at, first))
 
 
 ## Forgets those that are gone, and sends in those too far behind you.
@@ -327,6 +346,7 @@ func _out_in_town(town: Dictionary, at: Vector3, first: bool) -> bool:
 # --- Cars ------------------------------------------------------------------------------------
 
 func _cars(at: Vector3, first: bool) -> bool:
+	_no_place = false
 	if not _plan.streamed:
 		return false
 	var traffic: Node = world.traffic
@@ -353,12 +373,12 @@ func _cars(at: Vector3, first: bool) -> bool:
 				break
 	var police: Dictionary = world.region.get("police", {})
 	if most > 0 and patrols < int(police.get("patrol_cars", 0)):
-		if _on_the_road(String(police.get("car", "base.police_car")), at, first):
+		if _found(_on_the_road(String(police.get("car", "base.police_car")), at, first)):
 			return true
 	if own.size() >= most:
 		return false
 	var kinds: Array = _district(_plan.district_at(at)).get("vehicles", traffic.settings.get("vehicles", []))
-	return not kinds.is_empty() and _on_the_road(String(kinds[_dice.randi() % kinds.size()]), at, first)
+	return not kinds.is_empty() and _found(_on_the_road(String(kinds[_dice.randi() % kinds.size()]), at, first))
 
 
 func _on_the_road(vehicle: String, at: Vector3, first: bool) -> bool:
