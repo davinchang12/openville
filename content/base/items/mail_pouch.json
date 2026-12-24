@@ -1,0 +1,66 @@
+{
+ "id": "base.mail_pouch",
+ "name": {
+  "en": "Sealed mail pouch",
+  "id": "Kantong pos tersegel"
+ },
+ "tags": [
+  "relic"
+ ],
+ "economy": {
+  "price": 380
+ },
+ "model": {
+  "parts": [
+   {
+    "type": "rounded",
+    "size": [
+     0.4,
+     0.16,
+     0.3
+    ],
+    "radius": 0.06,
+    "color": "trunk",
+    "material": "cloth",
+    "offset": [
+     0,
+     0.09,
+     0
+    ]
+   },
+   {
+    "type": "rounded",
+    "size": [
+     0.41,
+     0.05,
+     0.31
+    ],
+    "radius": 0.02,
+    "color": "walnut",
+    "material": "cloth",
+    "offset": [
+     0,
+     0.15,
+     0.02
+    ]
+   },
+   {
+    "type": "box",
+    "size": [
+     0.06,
+     0.06,
+     0.02
+    ],
+    "color": "brass",
+    "material": "metal",
+    "offset": [
+     0,
+     0.12,
+     -0.15
+    ]
+   }
+  ]
+ },
+ "license": "CC-BY-4.0",
+ "author": "openville-contributors"
+}

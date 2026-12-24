@@ -94,6 +94,14 @@ static func _draw(pen: Pen, sign_name: StringName) -> void:
 			pen.line([Vector2(-3.4, -5), Vector2(-3.4, 5)], 2.2, white)
 			pen.line([Vector2(3.4, -5), Vector2(3.4, 5)], 2.2, white)
 			pen.line([Vector2(-3.4, 0), Vector2(3.4, 0)], 2.2, white)
+		&"sea":
+			# An anchor.
+			_tile(pen, Color("2f7fb8"))
+			pen.line([Vector2(0, -3.4), Vector2(0, 5.0)], 1.9, white)
+			pen.line([Vector2(-2.8, -1.4), Vector2(2.8, -1.4)], 1.7, white)
+			pen.line([Vector2(-5.2, 1.2), Vector2(-4.0, 3.9), Vector2(0, 5.4), Vector2(4.0, 3.9), Vector2(5.2, 1.2)], 1.9, white)
+			pen.disc(Vector2(0, -4.6), 1.9, white)
+			pen.disc(Vector2(0, -4.6), 0.8, Color("2f7fb8"))
 		&"parcel":
 			_disc(pen, Color("b98652"))
 			_parcel(pen, white, Color("b98652"))

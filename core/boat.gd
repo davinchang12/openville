@@ -128,6 +128,12 @@ func can_interact(player: Node) -> bool:
 	return super(player) and (pilot == null or absf(speed) < 3.0)
 
 
+## How far a place is from its side, as a boat is stepped into: a pace further than it looks.
+func off_the_rail(at: Vector3) -> float:
+	var local := to_local(at)
+	return Vector2(maxf(absf(local.x) - _half.y, 0.0), maxf(absf(local.z) - _half.x, 0.0)).length() + 1.0
+
+
 ## Whoever had it is over the side, and that is a crime.
 func got_in(player: Node) -> void:
 	if pilot:

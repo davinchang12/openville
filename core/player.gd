@@ -33,6 +33,8 @@ const PUSH_IN_WATER := 12.0
 const JUMP_GRACE := 0.1
 const GRAVITY := 20.0
 const INTERACT_RANGE := 2.6
+## The middle of the longest boat is no further than this from whoever stands beside it (m).
+const ALONGSIDE := 9.0
 const RUN_ENERGY_PER_SECOND := 4.0
 ## Water over the feet at which you stop walking and float (chest height).
 const SWIM_DEPTH := 1.25
@@ -51,6 +53,7 @@ const DROWN_PER_SECOND := 8.0
 const WADE_SLOWEST := 0.45
 const Humanoid := preload("res://core/humanoid.gd")
 const Injury := preload("res://core/injury.gd")
+const Boat := preload("res://core/boat.gd")
 const HEIGHT := 1.8
 const LOW_HEIGHT := 1.2
 ## Crouching at this speed or more (m/s) is a slide: off at SLIDE_SPEED or as fast as you were
@@ -570,6 +573,8 @@ func update_focus() -> void:
 			continue  # on another floor (or fallen out of the world)
 		offset.y = 0.0
 		var distance := offset.length()
+		if distance > INTERACT_RANGE and distance < ALONGSIDE and node is Boat:
+			distance = node.off_the_rail(global_position)  # (long and wide: any part of it will do)
 		if distance < best_distance and node.can_interact(self):
 			best = node
 			best_distance = distance

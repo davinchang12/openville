@@ -10,6 +10,7 @@ const DEPTH := 8.0
 const DRAWN := 85.0  # m: what is under water is lost in it long before that
 const CRATE_REACH := 1.7
 
+const Plants := preload("res://core/sea_plants.gd")
 const CORALS := 84
 const REEF := 24.0
 const CORAL_COLORS := [Color("e2725b"), Color("e8a13a"), Color("c94f7c"), Color("8d6bb8"), Color("d8c36a"), Color("5fae8e")]
@@ -156,7 +157,7 @@ func _lay_wreck() -> void:
 func _grow_coral(gen: RefCounted) -> void:
 	var dice := RandomNumberGenerator.new()
 	dice.seed = 77
-	var kinds: Array[ArrayMesh] = [_branching(), _boulder(), _fan()]
+	var kinds: Array[ArrayMesh] = [Plants.branching(), Plants.boulder(), Plants.fan()]
 	for kind in kinds.size():
 		var many := MultiMesh.new()
 		many.transform_format = MultiMesh.TRANSFORM_3D
@@ -172,86 +173,17 @@ func _grow_coral(gen: RefCounted) -> void:
 			var turned := Basis(Vector3.UP, dice.randf() * TAU).scaled(Vector3(size, size * dice.randf_range(0.8, 1.2), size))
 			many.set_instance_transform(i, Transform3D(turned, at - spot))
 			many.set_instance_color(i, (CORAL_COLORS[dice.randi() % CORAL_COLORS.size()] as Color).darkened(dice.randf() * 0.25))
-		var paint := StandardMaterial3D.new()
-		paint.vertex_color_use_as_albedo = true
-		paint.vertex_color_is_srgb = true
-		paint.roughness = 0.9
-		paint.cull_mode = BaseMaterial3D.CULL_DISABLED if kind == 2 else BaseMaterial3D.CULL_BACK
 		var reef := MultiMeshInstance3D.new()
 		reef.multimesh = many
-		reef.material_override = paint
+		reef.material_override = Plants.look()
 		reef.position = spot
 		reef.visibility_range_end = DRAWN
 		reef.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(reef)
 
 
-## A bush of round-tipped branches, forked twice.
-func _branching() -> ArrayMesh:
-	var tool := SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var dice := RandomNumberGenerator.new()
-	dice.seed = 5
-	for i in 5:
-		var out := Vector3(cos(TAU * i / 5.0), 1.5, sin(TAU * i / 5.0)).normalized()
-		_branch(tool, dice, Vector3.ZERO, out, 0.34, 0.055, 2)
-	return tool.commit()
-
-
-func _branch(tool: SurfaceTool, dice: RandomNumberGenerator, from: Vector3, way: Vector3, length: float, thick: float, forks: int) -> void:
-	var to := from + way * length
-	_tube(tool, from, to, thick, thick * 0.78)
-	if forks == 0:
-		_tube(tool, to, to + way * thick * 0.8, thick * 0.78, 0.0)
-		return
-	for side: float in [-1.0, 1.0]:
-		var aside := way.cross(Vector3(dice.randf_range(-1, 1), 0.3, dice.randf_range(-1, 1))).normalized() * side
-		_branch(tool, dice, to, (way + aside * 0.62 + Vector3.UP * 0.18).normalized(), length * dice.randf_range(0.6, 0.8), thick * 0.78, forks - 1)
-
-
-static func _tube(tool: SurfaceTool, from: Vector3, to: Vector3, wide: float, narrow: float) -> void:
-	var turned := Basis.looking_at(to - from, Vector3.RIGHT if absf((to - from).normalized().y) > 0.9 else Vector3.UP)
-	for i in 5:
-		var a := turned * Vector3(cos(TAU * i / 5.0), sin(TAU * i / 5.0), 0.0)
-		var b := turned * Vector3(cos(TAU * (i + 1) / 5.0), sin(TAU * (i + 1) / 5.0), 0.0)
-		for corner: Array in [[from + a * wide, a], [to + a * narrow, a], [to + b * narrow, b], [from + a * wide, a], [to + b * narrow, b], [from + b * wide, b]]:
-			tool.set_normal(corner[1])
-			tool.set_color(Color.WHITE)
-			tool.add_vertex(corner[0])
-
-
-## Three lumps grown together.
-func _boulder() -> ArrayMesh:
-	var tool := SurfaceTool.new()
-	for lump: Array in [[Vector3(0, 0.12, 0), Vector3(0.75, 0.55, 0.7)], [Vector3(0.36, 0.05, 0.2), Vector3(0.5, 0.36, 0.5)], [Vector3(-0.22, 0.05, 0.34), Vector3(0.42, 0.3, 0.42)]]:
-		var ball := SphereMesh.new()
-		ball.radius = 0.5
-		ball.height = 1.0
-		ball.radial_segments = 14
-		ball.rings = 7
-		tool.append_from(ball, 0, Transform3D(Basis.from_scale(lump[1]), lump[0]))
-	return tool.commit()
-
-
-## A fan of lace, standing across the current.
-func _fan() -> ArrayMesh:
-	var tool := SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rim: Array[Vector3] = []
-	for i in 15:
-		var angle := lerpf(deg_to_rad(18.0), deg_to_rad(162.0), i / 14.0)
-		var reach := 0.62 + 0.07 * sin(i * 2.6) + (0.05 if i % 2 == 0 else 0.0)
-		rim.append(Vector3(cos(angle) * reach, 0.1 + sin(angle) * reach, 0.07 * sin(angle * 3.0)))
-	for i in 14:
-		for point: Vector3 in [Vector3(0, 0, 0), rim[i + 1], rim[i]]:
-			tool.set_normal(Vector3(0.0, 0.25, 1.0).normalized())
-			tool.set_color(Color.WHITE)
-			tool.add_vertex(point)
-	return tool.commit()
-
-
-## A school that goes round the wreck, moved by their shader.
-func _let_fish_in() -> void:
+## A fish, a hand long, its nose at -Z.
+static func fish_mesh() -> ArrayMesh:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	# Rings from nose to tail (how far along, half as high, half as thick), then fins as thin
@@ -269,10 +201,15 @@ func _let_fish_in() -> void:
 		for point: Vector3 in fin:
 			tool.set_normal(Vector3(1.0, 0.3, 0.0).normalized())
 			tool.add_vertex(point)
+	return tool.commit()
+
+
+## A school that goes round the wreck, moved by their shader.
+func _let_fish_in() -> void:
 	var many := MultiMesh.new()
 	many.transform_format = MultiMesh.TRANSFORM_3D
 	many.use_custom_data = true
-	many.mesh = tool.commit()
+	many.mesh = fish_mesh()
 	many.instance_count = FISH
 	var dice := RandomNumberGenerator.new()
 	dice.seed = 9

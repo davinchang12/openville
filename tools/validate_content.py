@@ -14,7 +14,7 @@ from validate_story import Story, check_strings
 
 ROOT = Path(__file__).resolve().parent.parent / "content"
 
-KNOWN_TAGS = {"pickable", "edible", "vendor", "deliverable", "dropoff", "wearable", "sleep", "wardrobe", "cash", "board"}
+KNOWN_TAGS = {"pickable", "edible", "vendor", "deliverable", "dropoff", "wearable", "sleep", "wardrobe", "cash", "board", "relic"}
 PART_TYPES = {"box", "rounded", "loft", "wheel", "cylinder", "cone", "sphere", "capsule", "prism"}
 MATERIALS = {"paint", "lacquer", "concrete", "asphalt", "glass", "window", "light", "metal", "plastic", "wood", "foliage", "cloth", "skin", "rubber", "dark", "sign", "carpaint"}
 # What a part of a vehicle can be made of: the finishes in core/car_paint.gd, and lamps.
@@ -55,7 +55,7 @@ def check_vec3(path: Path, value, label: str) -> bool:
 
 
 def check_model(path: Path, model, palette: set, max_size: float) -> None:
-    vehicle = max_size == MAX_VEHICLE_SIZE
+    vehicle = max_size >= MAX_VEHICLE_SIZE
     if not isinstance(model, dict) or not isinstance(model.get("parts"), list) or not model["parts"]:
         err(path, "model.parts must be a non-empty list")
         return
@@ -391,6 +391,47 @@ def check_yards(path: Path, world: dict, vehicles: dict, palette: set) -> None:
                 err(path, f"{where}.vehicles[{k}].paint '{parked['paint']}' is not in content/palette.json")
 
 
+def check_harbour(path: Path, world: dict, vehicles: dict) -> None:
+    """Where boats lie, and what went down off the coast (core/harbour.gd, core/sea_sites.gd)."""
+    harbour = world.get("harbour", {})
+    berths = [(f"berths[{i}]", berth) for i, berth in enumerate(harbour.get("berths", []))]
+    if "lab" in harbour:
+        berths.append(("lab", harbour["lab"]))
+    for where, berth in berths:
+        where = f"world.harbour.{where}"
+        if berth.get("vehicle") not in vehicles or not vehicles[berth["vehicle"]][1].get("water"):
+            err(path, f"{where}.vehicle must be a vehicle with \"water\": true")
+        if "pier" not in berth and not is_numbers(berth.get("block"), 2):
+            err(path, f"{where} needs a block [x, z], or \"pier\": metres back from its end")
+        if "pier" not in berth and "pontoon" not in berth and not is_number(berth.get("along")):
+            err(path, f"{where} needs a pontoon (at a marina) or along, 0 to 1 (at a quay)")
+    if "fuel" in harbour and not (is_numbers(harbour["fuel"].get("block"), 2) and isinstance(harbour["fuel"].get("pontoon"), int)):
+        err(path, "world.harbour.fuel needs a marina's block [x, z] and a pontoon")
+    if "dive_shop" in harbour and not is_number(harbour["dive_shop"].get("pier")):
+        err(path, "world.harbour.dive_shop needs \"pier\": metres out from the shore")
+    sites = {f"base.{p.stem}" for p in (ROOT / "base" / "sites").glob("*.json")} | {f"{path.parent.name}.{p.stem}" for p in (path.parent / "sites").glob("*.json")}
+    for i, place in enumerate(world.get("sea_sites", [])):
+        if place.get("site") not in sites:
+            err(path, f"world.sea_sites[{i}].site '{place.get('site')}' is not in content/base/sites")
+        if not is_numbers(place.get("at"), 2):
+            err(path, f"world.sea_sites[{i}].at must be [x, z]")
+
+
+def check_site(path: Path, d: dict, items: dict, palette: set) -> None:
+    """Something on the sea floor worth going down for."""
+    if d.get("id") != f"{'base' if path.parent.parent.name == 'base' else path.parent.parent.name}.{path.stem}":
+        err(path, "a site's id is its folder's prefix and its file's name")
+    check_model(path, d.get("model"), palette, MAX_VEHICLE_SIZE * 2)
+    for i, box in enumerate(d.get("solid", [])):
+        if not isinstance(box, list) or len(box) < 2 or not is_numbers(box[0], 3) or not is_numbers(box[1], 3):
+            err(path, f"solid[{i}] must be [[x, y, z], [width, height, length], turn in degrees]")
+    for i, relic in enumerate(d.get("relics", [])):
+        if not isinstance(relic, list) or len(relic) != 4 or not is_numbers(relic[1:], 3):
+            err(path, f"relics[{i}] must be [item, x, y, z]")
+        elif relic[0] not in items or "relic" not in items[relic[0]][1].get("tags", []):
+            err(path, f"relics[{i}] '{relic[0]}' is not an item with the tag 'relic'")
+
+
 def check_handling(path: Path, d: dict) -> None:
     if "handling" not in d:
         return
@@ -659,6 +700,9 @@ def main() -> int:
     for path, d in weapons.values():
         check_weapon(path, d)
 
+    for site in sorted(ROOT.glob("*/sites/*.json")) + sorted(ROOT.glob("regions/*/sites/*.json")):
+        check_site(site, load(site) or {}, items, palette)
+
     # Item behaviour checks.
     for item_id, (path, d) in items.items():
         tags = d.get("tags", [])
@@ -677,6 +721,8 @@ def main() -> int:
                     err(path, f"vendor sells unknown item '{product}'")
                 elif not isinstance(items[product][1].get("economy", {}).get("price"), (int, float)):
                     err(path, f"'{product}' is sold here but has no economy.price")
+        if "relic" in tags and not isinstance(d.get("economy", {}).get("price"), int):
+            err(path, "relics need economy.price (what the dive shop gives for one)")
         if "deliverable" in tags and not isinstance(d.get("deliverable", {}).get("reward"), (int, float)):
             err(path, "deliverable items need deliverable.reward")
         if "cash" in tags and not isinstance(d.get("cash", {}).get("amount"), int):
@@ -772,6 +818,7 @@ def main() -> int:
             if not 200 <= world.get("island_radius", 0) <= world.get("size", 0) * 0.5:
                 err(path, "world.island_radius must be between 200 m and half the world size")
             check_yards(path, world, vehicles, palette)
+            check_harbour(path, world, vehicles)
         for key in ("car", "van", "heavy", "helicopter", "boat"):
             if key in region.get("police", {}) and region["police"][key] not in vehicles:
                 err(path, f"police.{key} is not a vehicle")

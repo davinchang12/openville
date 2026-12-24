@@ -1,0 +1,130 @@
+{
+ "id": "base.bronze_mask",
+ "name": {
+  "en": "Bronze mask",
+  "id": "Topeng perunggu"
+ },
+ "tags": [
+  "relic"
+ ],
+ "economy": {
+  "price": 2100
+ },
+ "model": {
+  "parts": [
+   {
+    "type": "loft",
+    "color": "teal_dark",
+    "material": "metal",
+    "corner": 1.0,
+    "points": 16,
+    "offset": [
+     0,
+     0.08,
+     0
+    ],
+    "rot": [
+     -90,
+     0,
+     0
+    ],
+    "sections": [
+     [
+      0,
+      0.05,
+      0.05,
+      -0.08,
+      0.06
+     ],
+     [
+      0.02,
+      0.13,
+      0.15,
+      -0.19,
+      0.19
+     ],
+     [
+      0.07,
+      0.1,
+      0.11,
+      -0.14,
+      0.14
+     ],
+     [
+      0.1,
+      0.03,
+      0.03,
+      -0.06,
+      0.06
+     ]
+    ],
+    "marks": [
+     {
+      "from": "top",
+      "shape": [
+       [
+        -0.09,
+        0.0
+       ],
+       [
+        -0.03,
+        0.05
+       ]
+      ],
+      "color": "dark",
+      "material": "dark"
+     }
+    ]
+   },
+   {
+    "type": "cylinder",
+    "size": [
+     0.05,
+     0.02,
+     0.03
+    ],
+    "color": "dark",
+    "material": "dark",
+    "offset": [
+     0.055,
+     0.175,
+     -0.04
+    ],
+    "mirror": true
+   },
+   {
+    "type": "rounded",
+    "size": [
+     0.03,
+     0.05,
+     0.09
+    ],
+    "radius": 0.012,
+    "color": "teal_dark",
+    "material": "metal",
+    "offset": [
+     0,
+     0.18,
+     0.0
+    ]
+   },
+   {
+    "type": "cylinder",
+    "size": [
+     0.08,
+     0.02,
+     0.02
+    ],
+    "color": "dark",
+    "material": "dark",
+    "offset": [
+     0,
+     0.165,
+     0.08
+    ]
+   }
+  ]
+ },
+ "license": "CC-BY-4.0",
+ "author": "openville-contributors"
+}

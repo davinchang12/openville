@@ -22,6 +22,9 @@ const RISES := 0.45
 ## A breath (s) before any practice, and how many times as fast it comes back.
 const BREATH := 15.0
 const BREATHES := 4.0
+## A full air tank (s), and how often whoever breathes from one breathes out.
+const TANK := 240.0
+const BREATH_EVERY := 3.4
 ## There has to be this much water to dive in (m).
 const DEEP_ENOUGH := 2.2
 ## The middle of a swimmer's body is this far over where their feet are said to be.
@@ -35,7 +38,7 @@ const HAZE := 0.06
 const SIGHT := 110.0
 
 var breath := BREATH
-## What an air tank on your back adds to a breath (s): core/salvage.gd fills it.
+## Air in the tank on your back (s): core/salvage.gd fills it. It goes before your breath does.
 var tank := 0.0
 var under := false  # the camera
 var _world: Node
@@ -51,6 +54,8 @@ var _bed: Node3D
 var _sky_share := 0.0
 var _seer: Camera3D
 var _seer_far := 0.0
+var _out: CPUParticles3D
+var _out_in := 1.0
 
 
 func setup(world: Node) -> void:
@@ -63,17 +68,19 @@ func setup(world: Node) -> void:
 
 func full_breath() -> float:
 	var skills: Node = _world.systems.get("skills")
-	return BREATH + tank + (skills.share(&"breath") * skills.BREATH_MOST if skills else 0.0)
+	return BREATH + (skills.share(&"breath") * skills.BREATH_MOST if skills else 0.0)
 
 
 ## 0 to 1.
 func breath_left() -> float:
-	var sub := _aboard()
-	return sub.air if sub else breath / full_breath()
+	var sub := aboard()
+	if sub:
+		return sub.air
+	return tank / TANK if tank > 0.0 and _player.diving else breath / full_breath()
 
 
 ## The submarine you are in, once it is under, or null.
-func _aboard() -> Submarine:
+func aboard() -> Submarine:
 	var sub := _player.vehicle as Submarine
 	return sub if sub and sub.submerged() else null
 
@@ -136,8 +143,12 @@ func _swim(who: CharacterBody3D, deep: float, delta: float) -> void:
 	if who.focus and Input.is_action_just_pressed("interact"):
 		who.focus.interact(who)
 		return
-	breath = maxf(0.0, breath - delta)
-	who.did.emit(&"breath", delta * 0.8)
+	_breathe(who, delta)
+	if tank > 0.0:
+		tank = maxf(0.0, tank - delta * (1.5 if fast else 1.0))
+	else:
+		breath = maxf(0.0, breath - delta)
+		who.did.emit(&"breath", delta * 0.8)
 	if breath == 0.0:
 		GameState.hurt(who.DROWN_PER_SECOND * delta)
 	# Up in the air again, or where one can stand.
@@ -146,19 +157,47 @@ func _swim(who: CharacterBody3D, deep: float, delta: float) -> void:
 		Audio.play_at("sounds/splash.wav", who.global_position + Vector3.UP * MIDDLE, -16.0, 1.5)
 
 
+## Bubbles from the mouth: a handful with every breath out of a tank, few while you hold it.
+func _breathe(who: CharacterBody3D, delta: float) -> void:
+	_out_in -= delta
+	if _out_in > 0.0:
+		return
+	_out_in = BREATH_EVERY * (1.0 if tank > 0.0 else 1.6)
+	if _out == null:
+		_out = CPUParticles3D.new()
+		_out.one_shot = true
+		_out.explosiveness = 0.55
+		_out.lifetime = 2.6
+		_out.direction = Vector3.UP
+		_out.spread = 25.0
+		_out.gravity = Vector3(0.0, 1.5, 0.0)
+		_out.initial_velocity_min = 0.3
+		_out.initial_velocity_max = 0.8
+		_out.scale_amount_min = 0.25
+		_out.scale_amount_max = 0.9
+		_out.mesh = Submarine.bubble()
+		_out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_out)
+	_out.amount = 16 if tank > 0.0 else 5
+	_out.global_position = who.global_position + Vector3.UP * MIDDLE + who.velocity.limit_length(1.0) * 0.55
+	_out.restart()
+	if tank > 0.0:
+		Audio.play_at("sounds/bubbles.wav", _out.global_position, -14.0, randf_range(0.9, 1.15))
+
+
 # --- What it looks like ----------------------------------------------------------------------
 
 func _process(_delta: float) -> void:
 	if _world.water == null:
 		return
-	var aboard := _aboard()
-	_world.camera_rig.min_height = -INF if _player.diving or aboard else _dry_height + maxf(0.0, _swell_at(_player.global_position))
-	if _bed == null and (_player.swimming or aboard):
+	var sub := aboard()
+	_world.camera_rig.min_height = -INF if _player.diving or sub else _dry_height + maxf(0.0, _swell_at(_player.global_position))
+	if _bed == null and (_player.swimming or sub):
 		_bed = SeaBed.new()
 		_bed.setup(_world.world_gen)
 		_bed.visible = false
 		add_child(_bed)
-	if _bed and (under or _player.swimming or aboard):
+	if _bed and (under or _player.swimming or sub):
 		_bed.lay_round(_player.global_position)
 	var camera: Camera3D = get_viewport().get_camera_3d()
 	if camera == null:

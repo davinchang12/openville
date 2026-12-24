@@ -28,7 +28,7 @@ const FULL := 200.0
 const YOU := 0.6
 const RIM := 3.0
 ## The city's landmarks that have a sign, by their role.
-const LANDMARKS := {"police_station": &"police", "hospital": &"hospital", "bank": &"bank", "garage": &"garage", "dealer": &"dealer", "paint_shop": &"paint", "helipad": &"helipad"}
+const LANDMARKS := {"police_station": &"police", "hospital": &"hospital", "bank": &"bank", "garage": &"garage", "dealer": &"dealer", "paint_shop": &"paint", "helipad": &"helipad", "sea_lab": &"sea", "dive_shop": &"sea"}
 ## How far apart two signs stand (px at size 1).
 const SIGN_ROOM := 19.0
 ## How often the signs are looked for (s).
