@@ -76,6 +76,8 @@ func _process(delta: float) -> void:
 	_in_state += delta
 	_doing = &"sit" if _still > SITS_AFTER else &"stand"
 	var off := _flat(global_position, world.player.global_position)
+	# (Pleased with whoever comes by, but for those it does not trust.)
+	body.wags = 0.0 if state == &"alert" else 0.8 if off < 5.0 else 0.25
 	if off < VISIBLE_UP_TO * 1.5:
 		_show(delta, off < 20.0)
 	if owner_of and off < LEAD_SEEN * 1.5:

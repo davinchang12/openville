@@ -27,6 +27,8 @@ var _share := 0.0
 var _changing := 0.0
 var _now: Array[Quaternion] = []
 var _at := Vector3.ZERO
+## The moment of a gait the bones are in (empty: between two).
+var _shown: Array = []
 var _open := true
 var _look := Vector2.ZERO
 var _time := 0.0
@@ -128,19 +130,26 @@ func act(what: StringName, speed: float, delta: float, close := true) -> void:
 	var moment := motion.moment(what, _share)
 	var turns: Array[Quaternion] = moment[1]
 	if _changing > 0.0:
+		_shown = []
 		var part := minf(1.0, delta / _changing)
 		_changing -= delta
 		_at = _at.lerp(moment[0], part)
 		for b in turns.size():
 			_now[b] = _now[b].slerp(turns[b], part)
-	else:
+		_pose()
+	elif not is_same(moment, _shown):  # (Most stand, graze or lie: there is nothing to do.)
+		_shown = moment
 		_at = moment[0]
 		_now = turns
+		_pose()
+	if close and what != &"down":
+		_small_things(delta)
+
+
+func _pose() -> void:
 	set_bone_pose_position(0, _at)
 	for b in _now.size():
 		set_bone_pose_rotation(b, _now[b])
-	if close and what != &"down":
-		_small_things(delta)
 
 
 func _small_things(delta: float) -> void:

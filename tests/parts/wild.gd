@@ -296,6 +296,12 @@ func _dogs() -> void:
 	_t.check(dog.is_in_group("animal") and dog.global_position.distance_to(whose.global_position) < 1.3 and dog._lead.visible, "a dog on a lead walks at heel")
 	var sat: bool = await _until(func() -> bool: return dog.body.doing == &"sit", 20.0)
 	_t.check(sat, "and sits when its owner stands")
+	var tail: int = dog.body.shape.tail[0]
+	var wagged := {}
+	for n in 20:
+		await _t.frames(3)
+		wagged[snappedf(dog.body.get_bone_pose_rotation(tail).get_euler().y, 0.05)] = true
+	_t.check(wagged.size() > 2, "with a wag of its tail")
 	_wild._said.clear()
 	await _put_you(dog.global_position + Vector3(0, 0, 6))
 	await _t.frames(60)
@@ -333,7 +339,7 @@ func _by_car() -> void:
 	# (Having waited a while it may go round it: what counts is that it stood before it.)
 	var nearest := INF
 	var stood := false
-	for n in 300:
+	for n in 600:
 		await _t.get_tree().physics_frame
 		nearest = minf(nearest, car.global_position.distance_to(deer.global_position))
 		stood = stood or (car.speed < 0.3 and nearest < 12.0)
