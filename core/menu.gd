@@ -224,6 +224,7 @@ func _through_the_dark(change: Callable) -> void:
 ## Three pictures, and then until what is right in front of you stands there and the street is
 ## full. (After the title it mostly is.)
 func _until_it_is_there() -> void:
+	_world.systems["population"]._look_in = 0.0
 	for i in 3:
 		await get_tree().process_frame
 	var until := Time.get_ticks_msec() + LONGEST_DARK
@@ -753,7 +754,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	if _world.city and "unhurried" in _world.city:
-		_world.city.unhurried = is_open() or _dark > 0  # (nobody is playing: time to build what comes next)
+		_world.city.unhurried = is_open() or _dark > 0 or _busy  # (nobody is playing: time to build what comes next)
 	if page() == "title" or (not _open.is_empty() and _open[0]["name"] == "title"):
 		_drift += delta
 		_look_at_the_city()

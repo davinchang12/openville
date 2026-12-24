@@ -18,6 +18,7 @@ extends Node
 const CityPlan := preload("res://core/city_plan.gd")
 const PersonScript := preload("res://core/person.gd")
 const Quality := preload("res://core/quality.gd")
+const Screen := preload("res://core/screen.gd")
 
 ## Seconds between two looks: at most one person and one car come out in each.
 const LOOK := 0.1
@@ -46,8 +47,9 @@ const MOVED := 12.0
 const TRIES := 6
 ## And while a street is being filled, when each has to find its place at once.
 const TRIES_AT_FIRST := 40
-## So many a picture while a menu has the screen or it is dark: nobody sees them come.
-const UNSEEN := 3
+## While a menu has the screen or it is dark nobody sees them come: one a picture, and more
+## for as long as this share of its time is not over.
+const WHILE_UNSEEN := 0.2
 
 var world: Node
 ## The people and officers that are out because of this.
@@ -56,6 +58,7 @@ var officers: Array[Node3D] = []
 
 ## The street is not full yet, and nobody is looking.
 var filling := false
+var _a_car_next := false
 
 var _plan: CityPlan
 var _cfg: Dictionary = {}
@@ -123,7 +126,7 @@ func _town_people() -> Dictionary:
 
 func _process(delta: float) -> void:
 	if filling:
-		filling = _more(_at, 1 if world.city.gently else UNSEEN, 1 if world.city.gently else UNSEEN) and (world.city.unhurried or world.city.gently)
+		_fill_on()
 	_look_in -= delta
 	# (Half a look after the people: to make somebody and a car in one picture is felt.)
 	if _cars_due and _look_in <= LOOK * 0.5:
@@ -137,6 +140,8 @@ func _process(delta: float) -> void:
 	if at.distance_to(_at) > JUMP:
 		_fill(at)
 		return
+	if filling:
+		return
 	_going = _going.lerp((at - _at) / passed, 0.2)
 	_at = at
 	_near(at)
@@ -145,7 +150,7 @@ func _process(delta: float) -> void:
 
 
 ## All of them at once, wherever there is room: nobody has seen this street before. (Or, while
-## nobody sees it, a few a picture.)
+## nobody sees it, bit by bit.)
 func _fill(at: Vector3) -> void:
 	_at = at
 	_going = Vector3.ZERO
@@ -153,21 +158,25 @@ func _fill(at: Vector3) -> void:
 	_near(at)
 	filling = _plan.streamed and (world.city.unhurried or world.city.gently)
 	if not filling:
-		_more(at, 60, 40)
+		for n in 60:
+			if not _people(at, true):
+				break
+		for n in 40:
+			if not _cars(at, true):
+				break
 
 
-## So many more people and cars at most. False: there were enough.
-func _more(at: Vector3, someone: int, cars: int) -> bool:
-	var came := false
-	for n in someone:
-		if not _people(at, true):
-			break
-		came = true
-	for n in cars:
-		if not _cars(at, true):
-			break
-		came = true
-	return came
+## The next of them, a person and a car by turns.
+func _fill_on() -> void:
+	var until := Time.get_ticks_usec() + int(Screen.between * 1e6 * WHILE_UNSEEN)
+	while filling:
+		_a_car_next = not _a_car_next
+		var came := _cars(_at, true) if _a_car_next else _people(_at, true)
+		if not came:
+			came = _people(_at, true) if _a_car_next else _cars(_at, true)
+		filling = came and (world.city.unhurried or world.city.gently)
+		if Time.get_ticks_usec() >= until or world.city.gently:
+			return
 
 
 func _near(at: Vector3) -> void:

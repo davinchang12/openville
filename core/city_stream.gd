@@ -32,10 +32,13 @@ signal block_freed(block: Vector2i)
 ## What can be bumped into on a block is there (solids_of): before the block is to be seen.
 signal block_solid(block: Vector2i)
 
-## Solid at once, however long it takes: you may be standing on it next frame.
-const AT_ONCE := 45.0
-## (While nobody plays only what is under your feet: the rest is there before you are let go.)
+## Solid at once, however long it takes: you may be standing on it next frame. (While nobody
+## plays only what is under your feet, and while you are held where you are not even that: the
+## rest is there before you are let go.)
+const AT_ONCE := 14.0
 const UNDERFOOT := 2.0
+## And this near it is seen to whatever else there is to do and however late pictures come.
+const SOON := 45.0
 ## So much further before it goes again.
 const LINGER := 25.0
 ## The small things of a block are made this much before they are to be seen (m, to its
@@ -99,6 +102,7 @@ var _layers := {}  # number -> which of MeshBatcher's layers of it are there (a 
 var _making: CityBlock
 var _making_layers := 0
 var _making_solid: CitySolids
+var _held := false  # you stay where you were put, whatever is there (core/player.gd `away`)
 var _ease := 1.0  # of the time there is for it, how much it takes: less when pictures come late
 var _behind := 1.0  # how many times as long pictures take as they should, on average
 var _credit := 0.0  # µs of work it may do; less than nothing after a long piece
@@ -182,8 +186,14 @@ func fit(p_reach: float, p_solid: float, detail: float, p_shadows: bool) -> void
 
 ## Is there still something missing right in front of you, or to bump into close by?
 func wanting() -> bool:
-	return _nearest_missing < FRONT or _making_solid != null or not _props.is_empty() \
-			or (not _solid_wanted.is_empty() and _off(_solid_wanted[-1], _feet) < AT_ONCE)
+	return _nearest_missing < FRONT or _making_solid != null or _solid_is_due()
+
+
+## Is there something to bump into still missing close by?
+func _solid_is_due() -> bool:
+	if _making_solid:
+		return _off(_making_solid.block["number"], _feet) < SOON
+	return not _props.is_empty() or (not _solid_wanted.is_empty() and _off(_solid_wanted[-1], _feet) < SOON)
 
 
 func _hurry(microseconds: int) -> void:
@@ -268,10 +278,15 @@ func _process(delta: float) -> void:
 		_look(eye, feet)
 		if not unhurried and not gently:
 			_hurry(ELSEWHERE_BUDGET)
+	_held = player != null and player.get("away") == true
 	_look_in -= delta
 	var moved := maxf(eye.distance_to(_looked_from), feet.distance_to(_feet))
 	if moved > MOVED or (_look_in <= 0.0 and (moved > STOOD or not _all_there)):
 		_look(eye, feet, -camera.global_basis.z if camera else Vector3.ZERO)
+	if not unhurried and not gently:
+		var until := Time.get_ticks_usec() + int(Screen.between * 1e6 * SHARE)
+		while _solid_is_due() and Time.get_ticks_usec() < until:
+			_work()
 	var allowed := _allowance(delta)
 	_credit = minf(_credit + allowed, allowed)
 	_all_there = false
@@ -367,7 +382,7 @@ func _look(eye: Vector3, feet: Vector3, ahead := Vector3.ZERO) -> void:
 	var farther := func(a: int, b: int) -> bool: return urgent[a] > urgent[b]
 	_solid_wanted.sort_custom(farther)
 	_wanted.sort_custom(farther)
-	var now := -1.0 if gently else UNDERFOOT if unhurried else AT_ONCE
+	var now := -1.0 if gently or _held else UNDERFOOT if unhurried else AT_ONCE
 	if _making_solid and _off(_making_solid.block["number"], feet) < now:
 		_make_solid()
 	while not _solid_wanted.is_empty() and _off(_solid_wanted[-1], feet) < now:
@@ -417,8 +432,12 @@ func _work() -> bool:
 	return worked
 
 
+## (It is in the world from the first piece on: all of its shapes at once are a stumble.)
 func _begin_solid(number: int) -> void:
 	_making_solid = CitySolids.new(lots, lots.by_number[number], ground_at)
+	var held := Node3D.new()
+	held.add_child(_making_solid.body)
+	add_child(held)
 
 
 ## All of the one that is begun.
@@ -432,12 +451,10 @@ func _make_solid() -> void:
 
 func _finish_solid() -> void:
 	var b := _making_solid.block
-	var held := Node3D.new()
-	held.add_child(_making_solid.body)
+	var held: Node3D = _making_solid.body.get_parent()
 	_making_solid = null
 	for spot: Dictionary in b["props"]:
 		_props.append([held, spot])
-	add_child(held)
 	_solid[b["number"]] = held
 	block_solid.emit(b["at"])
 
