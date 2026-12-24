@@ -11,7 +11,7 @@ extends RefCounted
 ## however many colors it has. What it glows with at night (a window, a lamp, neon) is kept
 ## there too. And each part goes in the layers it is needed in:
 ##   MAIN   seen up to the range given to build_with_far()
-##   FINE   small things, only drawn close by (FINE_RANGE)
+##   FINE   small things, only drawn close by (FINE_RANGE): a thin bar goes there by itself
 ##   FAR    what stands in for MAIN from further away
 ##   SHADE  the big masses, drawn only into the shadow map (nothing else casts a shadow), or
 ##          laid flat on the ground where there is none (core/sun_shade.gd)
@@ -59,12 +59,36 @@ static func _glow_code(glow: Color) -> float:
 ## for what is brighter than a sign.
 func put(shape: Array, xform: Transform3D, color: Color, kind: String, layer := MAIN, glow := Color.BLACK) -> void:
 	kind = STUFF.get(kind, kind)
+	if layer == MAIN and _slight(xform.basis) and _ones.any(func(one: Array) -> bool: return is_same(one, shape)):
+		layer = FINE
 	if layer == SHADE:
 		_part(Materials.shade_material(), shape, xform, color, layer)
 	elif Materials.BUILT.has(kind):
 		_coded(shape, xform, color, MARKED - Materials.BUILT[kind], _glow_code(glow), layer)
 	else:
 		_part(Materials.kind_material(kind), shape, xform, color, layer)
+
+
+## A bar thinner than this (m), or a box no bigger than that any way: from where the small
+## things stop being drawn it is a pixel or two.
+const THIN := 0.13
+const SMALL := 0.6
+
+## The shapes that are 1 m across, so that how big a part is can be told from its transform.
+static var _ones: Array[Array] = []
+
+
+static func one_wide(shape: Array) -> Array:
+	_ones.append(shape)
+	return shape
+
+
+static func _slight(size: Basis) -> bool:
+	var x := size.x.length()
+	var y := size.y.length()
+	var z := size.z.length()
+	var most := maxf(x, maxf(y, z))
+	return most < SMALL or x + y + z - most - minf(x, minf(y, z)) < THIN
 
 
 ## The code a piece of facade.gdshaderinc's carries: the block it stands on (its number in the
@@ -160,7 +184,7 @@ static func unit_arrays(type: String) -> Array:
 		for i in indices.size():
 			ev[i] = verts[indices[i]]
 			en[i] = normals[indices[i]]
-		_unit[type] = [ev, en]
+		_unit[type] = one_wide([ev, en]) if type == "box" else [ev, en]
 	return _unit[type]
 
 

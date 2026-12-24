@@ -114,23 +114,23 @@ static func unit(what: String) -> Array:
 					sheet.triangle(Vector3.ZERO, Vector3(a.x, a.y, 0), Vector3(b.x, b.y, 0), Vector3.FORWARD)
 				return sheet.shape())
 		"drum", "cylinder":
-			return CityShapes.keep(["drum"], func() -> Array: return CityShapes.extrude(CityShapes.circle(1.0, 10), -0.5, 0.5, true, true))
+			return CityShapes.keep(["drum"], func() -> Array: return MeshBatcher.one_wide(CityShapes.extrude(CityShapes.circle(1.0, 10), -0.5, 0.5, true, true)))
 		"pot":  # wider at the top
 			return CityShapes.keep(["pot"], func() -> Array: return _cone(0.36, 0.5))
 		"cone":
 			return CityShapes.keep(["cone"], func() -> Array: return _cone(0.5, 0.0))
 		"rod":
-			return CityShapes.keep(["rod"], func() -> Array: return CityShapes.tube(PackedVector3Array([Vector3(0, -0.5, 0), Vector3(0, 0.5, 0)]), PackedFloat32Array([0.5]), 4))
+			return CityShapes.keep(["rod"], func() -> Array: return MeshBatcher.one_wide(CityShapes.tube(PackedVector3Array([Vector3(0, -0.5, 0), Vector3(0, 0.5, 0)]), PackedFloat32Array([0.5]), 4)))
 		"bush":
 			return CityShapes.keep(["bush"], func() -> Array: return CityShapes.ball(8, 5))
 		"bead":  # a ball no bigger than a fist or a head
-			return CityShapes.keep(["bead"], func() -> Array: return CityShapes.ball(6, 4))
+			return CityShapes.keep(["bead"], func() -> Array: return MeshBatcher.one_wide(CityShapes.ball(6, 4)))
 		"bloom":
-			return CityShapes.keep(["bloom"], func() -> Array: return CityShapes.ball(6, 3))
+			return CityShapes.keep(["bloom"], func() -> Array: return MeshBatcher.one_wide(CityShapes.ball(6, 3)))
 		"jar":
-			return CityShapes.keep(["jar"], func() -> Array: return CityShapes.extrude(CityShapes.circle(1.0, 6), -0.5, 0.5))
+			return CityShapes.keep(["jar"], func() -> Array: return MeshBatcher.one_wide(CityShapes.extrude(CityShapes.circle(1.0, 6), -0.5, 0.5)))
 		"stud", "rail":  # a box against a wall, without the back and the two ends nobody sees
-			return CityShapes.keep([what], func() -> Array: return _seen(MeshBatcher.unit_arrays("box"), Vector3.RIGHT if what == "stud" else Vector3.UP))
+			return CityShapes.keep([what], func() -> Array: return MeshBatcher.one_wide(_seen(MeshBatcher.unit_arrays("box"), Vector3.RIGHT if what == "stud" else Vector3.UP)))
 		_:
 			return CityShapes.keep(["ball"], func() -> Array: return CityShapes.ball())
 
