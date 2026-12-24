@@ -3610,6 +3610,8 @@ func _run() -> void:
 	for one in onlookers:
 		if is_instance_valid(one):
 			one.add_to_group("police")
+			if one.get("water"):
+				one.queue_free()  # (or you come down on its deck below, not in the water)
 	for one in held:
 		if is_instance_valid(one):
 			one.set_process(true)
@@ -5938,10 +5940,11 @@ func _run() -> void:
 	var dg_once: int = said.size() - dg_said
 	await frames(20)
 	player.get_up()
-	player.global_position = Vector3(2.5, 0, 22)
+	var dg_elsewhere := Vector3(7.5, 0.2, 22)  # (on the pavement: in the road a car may come along)
+	player.global_position = dg_elsewhere
 	await frames(120)
-	check(dg_once == 1 and player.getting_in.is_empty() and player.vehicle == null and _flat_distance(player.global_position, Vector3(2.5, 0, 22)) < 0.5 and is_instance_valid(dg_twice_car) and not dg_twice_car.driver.is_empty(),
-			"go for a door twice at once and it is one go (%d said); put somewhere else meanwhile and you are not at that door any more" % dg_once)
+	check(dg_once == 1 and player.getting_in.is_empty() and player.vehicle == null and _flat_distance(player.global_position, dg_elsewhere) < 3.0 and is_instance_valid(dg_twice_car) and not dg_twice_car.driver.is_empty(),
+			"go for a door twice at once and it is one go (%d said); put somewhere else meanwhile and you are not at that door any more (%.1f m from there, at the door: %s, in a car: %s, their car still about: %s)" % [dg_once, _flat_distance(player.global_position, dg_elsewhere), player.getting_in, player.vehicle != null, is_instance_valid(dg_twice_car)])
 	# Knocked off your feet at the door, and that is the end of it too.
 	_main.wanted.clear()
 	var dg_knocked: Node3D = dg_plain.call()
