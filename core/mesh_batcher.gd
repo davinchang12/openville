@@ -36,13 +36,16 @@ const STUFF := {
 }
 
 
-## How Materials.kind_material() wants what a part shines with: its hue, and in the last byte
-## how bright that is, up to twice what a color can say.
-static func _glow_bytes(glow: Color) -> int:
-	var most := maxf(maxf(glow.r, glow.g), glow.b)
-	if most <= 0.0:
-		return 0
-	return Color(glow.r / most, glow.g / most, glow.b / most, minf(most * 0.5, 1.0)).to_abgr32()
+## How Materials.kind_material() wants what a part shines with, in Mesh.ARRAY_CUSTOM0: one
+## float with a byte for each of red, green and blue, 255 for twice what a color can say.
+## (Four bytes would do too, but the Compatibility renderer reads only the first of them.)
+const GLOW_FORMAT := Mesh.ARRAY_CUSTOM_R_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+
+static func _glow_code(glow: Color) -> float:
+	var code := 0
+	for k in 3:
+		code += clampi(roundi(glow[k] * 127.5), 0, 255) << (k * 8)
+	return code
 
 
 ## A shape ([vertices, normals] or [vertices, normals, colors]) of a kind and a color in one
@@ -55,7 +58,7 @@ func put(shape: Array, xform: Transform3D, color: Color, kind: String, layer := 
 	if not surfaces.has(material):
 		surfaces[material] = {"v": [], "n": [], "size": PackedFloat32Array(), "c": []}
 		if kind in Materials.GLOWING:
-			surfaces[material]["glow"] = PackedInt32Array()
+			surfaces[material]["glow"] = PackedFloat32Array()
 	var surface: Dictionary = surfaces[material]
 	surface["v"].append(xform * (shape[0] as PackedVector3Array))
 	surface["n"].append(Transform3D(xform.basis.inverse().transposed(), Vector3.ZERO) * (shape[1] as PackedVector3Array))
@@ -67,9 +70,9 @@ func put(shape: Array, xform: Transform3D, color: Color, kind: String, layer := 
 		colors.fill(color)
 		surface["c"].append(colors)
 	if surface.has("glow"):
-		var glows := PackedInt32Array()
+		var glows := PackedFloat32Array()
 		glows.resize(shape[0].size())
-		glows.fill(_glow_bytes(glow))
+		glows.fill(_glow_code(glow))
 		surface["glow"].append_array(glows)
 	part_count += 1
 
@@ -156,7 +159,8 @@ func build(node_name := "Batch", layer := MAIN) -> MeshInstance3D:
 		if mesh.get_surface_count() == MAX_SURFACES:
 			instance = _attach(instance, mesh, node_name)
 			mesh = ArrayMesh.new()
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _arrays(_layers[layer][material]))
+		var surface: Dictionary = _layers[layer][material]
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _arrays(surface), [], {}, GLOW_FORMAT if surface.has("glow") else 0)
 		mesh.surface_set_material(mesh.get_surface_count() - 1, material)
 	return _attach(instance, mesh, node_name)
 
@@ -178,7 +182,7 @@ static func _arrays(surface: Dictionary) -> Array:
 			colors.append_array(chunk)
 		arrays[Mesh.ARRAY_COLOR] = colors
 	if surface.has("glow"):
-		arrays[Mesh.ARRAY_CUSTOM0] = (surface["glow"] as PackedInt32Array).to_byte_array()
+		arrays[Mesh.ARRAY_CUSTOM0] = surface["glow"]
 	return arrays
 
 

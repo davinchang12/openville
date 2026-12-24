@@ -46,14 +46,14 @@ func _glow(t: Node) -> void:
 		for color in asked:
 			batch.put(MeshBatcher.unit_arrays("box"), Transform3D.IDENTITY, Color.WHITE, kind, MeshBatcher.MAIN, color)
 		var node := batch.build("Glow")
-		var packed: PackedByteArray = node.mesh.surface_get_arrays(0)[Mesh.ARRAY_CUSTOM0]
-		var each := packed.size() / asked.size()
+		var codes: PackedFloat32Array = node.mesh.surface_get_arrays(0)[Mesh.ARRAY_CUSTOM0]
+		var each := codes.size() / asked.size()
 		var wrong := 0
 		for i in asked.size():
 			# (as glow_of() of core/screen_color.gdshaderinc reads it)
-			var bright := packed[i * each + 3] / 255.0 * 2.0
+			var code := int(codes[i * each])
 			for k in 3:
-				if absf(packed[i * each + k] / 255.0 * bright - asked[i][k]) > 0.01:
+				if absf(((code >> (k * 8)) & 255) / 127.5 - asked[i][k]) > 0.01:
 					wrong += 1
 		t.check(node.mesh.get_surface_count() == 1 and wrong == 0, "%s: every part of a mesh shines in its own color (%d wrong)" % [kind, wrong])
 		node.free()

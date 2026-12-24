@@ -437,18 +437,18 @@ static func _road_markings(g: StreetKit, blocks_x: int, blocks_z: int, cell: flo
 			if fposmod(x, cell) > road * 0.5 + 4.0 and fposmod(x, cell) < cell - road * 0.5 - 1.0:
 				g.flat(Vector2(2.4, 0.14), Vector3(x, 0.012, j * cell), "road_line")
 			x += spacing
-	# Zebra crossings next to every intersection.
+	# Zebra crossings next to every intersection, of paint that many have walked on.
 	var stripes := int((road - 1.2) / 1.0)
 	for i in blocks_x + 1:
 		for j in blocks_z:
 			var z := j * cell + road * 0.5 + 2.0
 			for k in stripes:
-				g.flat(Vector2(0.6, 3.0), Vector3(i * cell - road * 0.5 + 1.1 + k, 0.013, z), "white")
+				g.flat(Vector2(0.6, 3.0), Vector3(i * cell - road * 0.5 + 1.1 + k, 0.013, z), "#d4d4cd")
 	for j in blocks_z + 1:
 		for i in blocks_x:
 			var x := i * cell + road * 0.5 + 2.0
 			for k in stripes:
-				g.flat(Vector2(3.0, 0.6), Vector3(x, 0.013, j * cell - road * 0.5 + 1.1 + k), "white")
+				g.flat(Vector2(3.0, 0.6), Vector3(x, 0.013, j * cell - road * 0.5 + 1.1 + k), "#d4d4cd")
 
 
 ## True when a spot is in the way of a car going from the road into the home's garage:

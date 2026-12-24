@@ -19,7 +19,8 @@ vec3 to_screen(vec3 c) {
 #endif
 }
 
-/** What a part shines with (MeshBatcher packs it): its hue, and in a half of how bright. */
-vec3 glow_of(vec4 custom) {
-	return pow(custom.rgb * custom.a * 2.0, vec3(2.2));
+// What a part shines with: CUSTOM0.x as MeshBatcher packs it, a byte each for red, green
+// and blue, 255 for twice what a color can say.
+vec3 glow_of(float code) {
+	return pow(mod(floor(vec3(code, code / 256.0, code / 65536.0)), 256.0) / 127.5, vec3(2.2));
 }

@@ -24,7 +24,7 @@ void vertex() {
 	facing = NORMAL / size;
 	look = place - (CAMERA_POSITION_WORLD - MODEL_MATRIX[3].xyz) * axes;
 #ifdef BY_VERTEX
-	lamp = glow_of(CUSTOM0);
+	lamp = glow_of(CUSTOM0.x);
 #endif
 	COLOR.rgb = mix(COLOR.rgb / 12.92, pow((COLOR.rgb + 0.055) / 1.055, vec3(2.4)), step(0.04045, COLOR.rgb));
 }
@@ -74,7 +74,7 @@ void fragment() {
 #else
 		vec3 bulb = mix(vec3(1.0, 0.62, 0.3), vec3(1.0, 0.87, 0.68), luck.y) * (0.2 + luck.x * 0.8);
 #endif
-		inside = seen * (0.2 * (1.0 - city_night) + 0.004 + bulb * city_night * (curtain ? 0.9 : 1.8));
+		inside = seen * (0.2 * (1.0 - city_night) + 0.004 + bulb * city_night * (curtain ? 1.3 : 2.6));
 	}
 	ALBEDO = to_screen(color * 0.35);
 	METALLIC = 0.35;
