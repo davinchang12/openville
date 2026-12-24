@@ -14,11 +14,11 @@
 		{"by": "car", "way": "streets", "through": [{"node": [-1, -4]}, {"node": [-1, -7]}, {"node": [-5, -7]}, {"node": [-5, -4]}, {"node": [-7, -4]}, {"node": [-7, 0]}, {"node": [-5, 0]}, {"node": [-5, -2]}, {"node": [-1, -2]}]}
 	],
 	"rivals": [
-		{"name": "Dell", "nerve": 0.93, "look": {"shirt": "orange", "pants": "dark", "skin": "skin_medium"}, "vehicle": "base.muscle", "paint": "dark"},
-		{"name": "Ximena", "nerve": 0.96, "look": {"shirt": "teal_dark", "pants": "denim", "skin": "skin_tan"}, "vehicle": "base.coupe"},
-		{"name": "Corbin", "nerve": 0.88, "look": {"shirt": "white", "pants": "navy", "skin": "skin_light"}, "vehicle": "base.sedan"},
-		{"name": "Odile", "nerve": 0.9, "look": {"shirt": "mustard", "pants": "dark", "skin": "skin_dark"}, "vehicle": "base.coupe"},
-		{"name": "Rafe", "nerve": 0.85, "look": {"shirt": "red", "pants": "denim", "skin": "skin_light"}, "vehicle": "base.sedan"}
+		{"name": "Dell", "nerve": 0.9, "look": {"shirt": "orange", "pants": "dark", "skin": "skin_medium"}, "vehicle": "base.muscle", "paint": "dark"},
+		{"name": "Ximena", "nerve": 0.92, "look": {"shirt": "teal_dark", "pants": "denim", "skin": "skin_tan"}, "vehicle": "base.coupe"},
+		{"name": "Corbin", "nerve": 0.84, "look": {"shirt": "white", "pants": "navy", "skin": "skin_light"}, "vehicle": "base.sedan"},
+		{"name": "Odile", "nerve": 0.87, "look": {"shirt": "mustard", "pants": "dark", "skin": "skin_dark"}, "vehicle": "base.coupe"},
+		{"name": "Rafe", "nerve": 0.8, "look": {"shirt": "red", "pants": "denim", "skin": "skin_light"}, "vehicle": "base.sedan"}
 	],
 	"license": "CC-BY-4.0",
 	"author": "openville-contributors"
