@@ -313,12 +313,7 @@ func _in_the_way() -> void:
 	load("res://core/passenger.gd").pass_time(main.day_night, fposmod(moment - 17.0 - railway.now(), railway.table.round_time))
 	await t.frames(10)
 	var body: Node3D = railway.body_of(0)
-	var told := [0]
-	var stood := await _until(func() -> bool:
-		told[0] += 1
-		if told[0] % 60 == 1:
-			print("DEBUG gap %.1f speed %.1f free %.1f rate %.2f late %.1f way %.0f same %s van %.1f" % [s - body.s - 24.0, body.speed, body.get_meta(&"free", INF), railway._rate[0], railway.late[0], body.way, railway.bodies.get(0) == body, van.global_position.distance_to(on)])
-		return body.speed < 0.1, 40.0)
+	var stood := await _until(func() -> bool: return body.speed < 0.1, 40.0)
 	var short: float = s - body.s - 24.0
 	t.check(stood and short > 1.0 and van.global_position.distance_to(on) < 2.5, "a train brakes for a van on the track, and stops short of it (%.0f m)" % short)
 	van.free()

@@ -30,9 +30,10 @@ const LOOK := 0.25
 ## A level crossing shuts this long before a train is there, and opens this long after (s).
 const SHUTS_BEFORE := 17.0
 const OPENS_AFTER := 2.5
-## Braking for something on the track (m/s²), as far ahead as it looks (m), and how near it
-## stops. After so long it goes on at a walk and pushes it off (s, m/s).
+## Braking for something on the track, and pulling away again after it (m/s²), as far ahead
+## as it looks (m), and how near it stops. After so long it goes on at a walk and pushes it off (s, m/s).
 const BRAKES := 2.4
+const PULLS := 1.2
 const LOOKS_AHEAD := 190.0
 const MINDS_EVERY := 0.1
 const STOPS_SHORT := 9.0
@@ -403,7 +404,9 @@ func _mind_the_line(unit: int, body: Node3D, delta: float) -> void:
 			_stood[unit] = 0.0
 		if _stood[unit] > PATIENCE:
 			wanted = minf(1.0, CREEPS / usual)
-		_rate[unit] = move_toward(_rate[unit], wanted, BRAKES * delta / maxf(usual, 2.0))
+		# (By how fast it goes itself: the timetable may be pulling away meanwhile.)
+		var goes := move_toward(body.speed, usual * wanted, (BRAKES if usual * wanted < body.speed else PULLS) * delta)
+		_rate[unit] = goes / usual
 	late[unit] = maxf(0.0, late[unit] + (1.0 - _rate[unit]) * delta)
 
 
