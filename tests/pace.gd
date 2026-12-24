@@ -14,9 +14,12 @@ extends Node
 ## What a player spends on the title before going in (s): the game gets things ready there.
 const ON_TITLE := 8.0
 ## name -> seconds of the game's own time
-const ROUTE := {"arriving": 6.0, "standing": 12.0, "walking": 15.0, "driving": 35.0, "leaving_town": 30.0, "chase": 30.0, "arrested": 12.0, "changing": 16.0}
+const ROUTE := {"arriving": 6.0, "standing": 12.0, "walking": 15.0, "driving": 35.0, "leaving_town": 30.0, "chase": 30.0, "arrested": 24.0, "changing": 16.0}
 ## A stretch ends early when it has taken this many times as long as it should.
 const PATIENCE := 2.0
+## After an arrest it is over this long (s) after the city round you stands, however long that
+## takes, and all of it is played whatever `window.share` says.
+const STOOD_FOR := 4.0
 const CAR := "base.sedan"
 const FAST := 25.0
 const YARDSTICK := 50000
@@ -186,7 +189,7 @@ func _run() -> void:
 	await get_tree().create_timer(ON_TITLE).timeout
 	await menu._play(_main.day_night.set_time.bind(hour))
 	for stretch: String in ROUTE:
-		await _play(stretch, float(ROUTE[stretch]) * _share)
+		await _play(stretch, float(ROUTE[stretch]) * (1.0 if stretch == "arrested" else _share))
 	print("PACE_DONE")
 	get_tree().quit()
 
@@ -236,6 +239,8 @@ func _play(stretch: String, seconds: float) -> void:
 		await get_tree().physics_frame
 		if stretch == "arrested" and stood.is_empty() and i > 6 and _is_built():
 			stood = [Time.get_ticks_msec() - from, _frames.size()]
+		if stood and Time.get_ticks_msec() - from > stood[0] + STOOD_FOR * 1000.0:
+			break
 		if stretch == "changing" and i in [30, steps / 2]:
 			_change_over()
 		var went := minf(was.distance_to(_player.global_position), 3.0)
