@@ -998,7 +998,6 @@ func _drive(delta: float) -> void:
 			return
 		if mind.rage > 0.0 and _square_up(delta):
 			return
-			return
 	if _waypoints.size() < 3:
 		_plan_next()
 		if _waypoints.is_empty():
@@ -1053,7 +1052,7 @@ func _drive(delta: float) -> void:
 		_engine.pitch_scale = float(def.get("engine_pitch", 1.0)) * _gears.note()
 	var dir := to_target.normalized()
 	var was_at := global_transform
-	if mind.backing():
+	if mind.backing() and _stunned <= 0.0:  # (not with someone at their door)
 		step = -BACKS * delta
 	var heading := atan2(-dir.x, -dir.z)
 	var before := _aside
@@ -1178,6 +1177,11 @@ func _react_to_player(delta: float) -> void:
 func honk() -> void:
 	if def.has("horn_sound"):
 		Audio.play_at(String(def["horn_sound"]), global_position, 0.0, randf_range(0.95, 1.05))
+
+
+## Something close in front of it that it would stop for, unless it has run out of patience.
+func _blocked() -> bool:
+	return _impatient <= 0.0 and mind.blocked()
 
 
 ## Where the strip that `_ahead` accepts ends, along the ground: everyone it accepts is

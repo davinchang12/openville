@@ -807,6 +807,20 @@ func take_hit(damage: float, from: Node3D) -> void:
 		flee(from.global_position)
 	elif by_you:
 		go("chase")
+	if by_you and _reacting():
+		_reactions.wronged(self, from)
+
+
+## Shot. `damage` is what this bullet does to them, wherever it went in. Someone it brings
+## down does not get up by themselves.
+func struck_by_shot(_part: StringName, damage: float, from: Node3D, _point: Vector3) -> void:
+	if state == "down":
+		hurt_badly = true  # (knocked out, they would have come round)
+	if state == "down" or state == "thrown":
+		return
+	if health - damage <= 0.0:
+		hurt_badly = true
+	take_hit(damage, from)
 
 
 ## Someone they have a quarrel with (who went for their car): a fighter comes at them,
