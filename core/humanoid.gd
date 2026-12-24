@@ -74,7 +74,7 @@ var headless := false:
 
 ## The height of the hips in a pose that is not standing (m), and how far the body is
 ## tipped over (degrees: 90 on the back, -90 on the face).
-const LOW := {"sit": 0.47, "drive": 0.47, "ride": 0.86, "down": 0.14, "prone": 0.14, "sunbathe": 0.14}
+const LOW := {"sit": 0.47, "sip": 0.47, "drive": 0.47, "ride": 0.86, "down": 0.14, "prone": 0.14, "sunbathe": 0.14}
 const TIPPED := {"down": 90.0, "prone": -90.0, "sunbathe": 90.0}
 ## Seconds from one pose to the next, and up off the ground.
 const CHANGE := 0.22
@@ -86,7 +86,21 @@ const FAR := [28.0, 50.0]
 
 const PUNCH_OUT := 0.08
 const PUNCH_BACK := 0.18
-const PUNCHING := [Vector3(1.55, 0.1, 0.0), Vector3(0.12, 0.0, 0.0)]  # the arm, the forearm
+## The blows there are: how each limb is turned at the end of it, and the chest on top of how
+## it is held.
+const BLOWS := {
+	"jab": {Body.ARM_R: Vector3(1.55, 0.1, 0.0), Body.FORE_R: Vector3(0.12, 0.0, 0.0), Body.SPINE: Vector3(0.0, 0.4, 0.0)},
+	"cross": {Body.ARM_L: Vector3(1.55, -0.1, 0.0), Body.FORE_L: Vector3(0.12, 0.0, 0.0), Body.SPINE: Vector3(-0.08, -0.5, 0.0)},
+	"hook": {Body.ARM_R: Vector3(1.4, 0.5, 0.45), Body.FORE_R: Vector3(1.25, 0.0, 0.0), Body.SPINE: Vector3(-0.1, 0.85, 0.0)},
+	"kick": {Body.THIGH_R: Vector3(1.5, 0.0, 0.08), Body.SHIN_R: Vector3(-0.12, 0.0, 0.0), Body.SPINE: Vector3(0.32, 0.1, 0.0),
+		Body.ARM_L: Vector3(0.6, 0.0, -0.5), Body.ARM_R: Vector3(-0.3, 0.0, 0.5)},
+	"knee": {Body.THIGH_R: Vector3(1.75, 0.0, 0.0), Body.SHIN_R: Vector3(-2.0, 0.0, 0.0), Body.SPINE: Vector3(-0.3, 0.0, 0.0),
+		Body.ARM_L: Vector3(1.3, 0.0, -0.1), Body.ARM_R: Vector3(1.3, 0.0, 0.1), Body.FORE_L: Vector3(0.7, 0.0, 0.0), Body.FORE_R: Vector3(0.7, 0.0, 0.0)},
+	"throw": {Body.ARM_L: Vector3(1.2, 0.9, 0.0), Body.ARM_R: Vector3(1.2, 1.2, 0.0), Body.FORE_L: Vector3(0.4, 0.0, 0.0), Body.FORE_R: Vector3(0.4, 0.0, 0.0),
+		Body.SPINE: Vector3(-0.45, 1.1, 0.0)},
+}
+## A move that ends a fight is slower than a jab: so many times.
+const LAST_BLOWS := {"kick": 2.0, "knee": 1.7, "throw": 2.3}
 ## What a pose has them hold: a broom from hand to hand, its handle along -Z from the
 ## upper one, and a phone held up on its side.
 const BROOM := {"parts": [
@@ -132,6 +146,8 @@ var _skirt := false
 var _lap_from := 1.0
 var _lap_to := 1.0
 var _punch := 0.0
+var _blow := "jab"
+var _slower := 1.0
 var _phone: BoneAttachment3D
 var _broom: Node3D
 var _camera_phone: BoneAttachment3D
@@ -145,6 +161,9 @@ var _stroke := 0.0
 
 ## What colour everything about them is.
 var _paint: ShaderMaterial
+## How they look by who they are, and what `dress` has put over that.
+var _by_nature := {}
+var _dressed := {}
 
 
 func configure(p_shirt: String, p_pants: String, p_skin: String, p_hijab := false) -> void:
@@ -159,6 +178,55 @@ func set_shirt(color_name: String) -> void:
 	shirt = color_name
 	if _mesh:
 		_paint.set_shader_parameter(&"top_color", Content.color(shirt))
+
+
+## Dressed piece by piece, and with other hair than their own: whoever chooses what they wear
+## (you, core/clothes.gd). Whatever is not named stays as it follows from who they are.
+##   "legs", "sleeves", "head": as Body.of has them, "more": its hat and glasses
+##   "style", "beard", "clipped": see `looks` in core/person.gdshader
+##   "colors": {a uniform's name: Color}, "pattern": a print, "inked": Vector4, "motifs": the
+##   sheet of tattoos
+func dress(how: Dictionary) -> void:
+	_dressed = how
+	if _pelvis:
+		_put_on(_by_nature.merged(how, true))
+
+
+func _put_on(how: Dictionary) -> void:
+	var in_skirt: bool = how["legs"] in ["skirt", "long_skirt"]
+	if in_skirt and _pelvis.get_bone_count() < Body.ALL:
+		for bone in range(Body.BONES, Body.ALL):
+			_add_bone(bone, Body.joints(how["woman"]), 0.0)
+	_skirt = in_skirt
+	for bone in range(Body.BONES, _pelvis.get_bone_count()):
+		_pelvis.set_bone_pose_scale(bone, Vector3(1.0, 1.0, _lap_to))
+	_mesh.mesh = Body.of(how["woman"], how["legs"], how["sleeves"], false, how["head"], how.get("more", {}))
+	_mesh.skin = Body.skin(how["woman"], how["weight"], _pelvis.get_bone_count())
+	if not _paint.has_meta(&"dressed"):
+		var plain := _paint
+		_paint = Materials.dressed_material()
+		_paint.set_meta(&"dressed", true)
+		for color: StringName in [&"skin_color", &"top_color", &"bottom_color", &"hair_color", &"shoe_color", &"cloth_color"]:
+			_paint.set_shader_parameter(color, plain.get_shader_parameter(color))
+		_mesh.material_override = _paint
+	_paint.set_shader_parameter(&"looks", Vector4(how["style"], how["beard"], 1.0 if how["woman"] else 0.25, how["clipped"]))
+	_paint.set_shader_parameter(&"pattern", float(how.get("pattern", 0)))
+	_paint.set_shader_parameter(&"inked", how.get("inked", Vector4.ZERO))
+	_paint.set_shader_parameter(&"motifs", how.get("motifs"))
+	for color: String in how.get("colors", {}):
+		_paint.set_shader_parameter(color, how["colors"][color])
+
+
+func _add_bone(bone: int, joints: PackedVector3Array, weight: float) -> void:
+	var parent: int = Body.PARENTS[bone]
+	_pelvis.add_bone(Body.NAMES[bone])
+	if parent >= 0:
+		_pelvis.set_bone_parent(bone, parent)
+	var at := joints[bone] - (joints[parent] if parent >= 0 else joints[Body.HIPS])
+	if bone == Body.ARM_L or bone == Body.ARM_R:
+		at.x *= 1.0 + 0.06 * weight
+	_pelvis.set_bone_rest(bone, Transform3D(Basis.IDENTITY, at))
+	_pelvis.set_bone_pose_position(bone, at)
 
 
 ## One of `count`, the person's own for each `what`: always the same one.
@@ -214,15 +282,7 @@ func _ready() -> void:
 	var joints := Body.joints(woman)
 	var bones := Body.ALL if _skirt else Body.BONES
 	for bone in bones:
-		var parent: int = Body.PARENTS[bone]
-		_pelvis.add_bone(Body.NAMES[bone])
-		if parent >= 0:
-			_pelvis.set_bone_parent(bone, parent)
-		var at := joints[bone] - (joints[parent] if parent >= 0 else joints[Body.HIPS])
-		if bone == Body.ARM_L or bone == Body.ARM_R:
-			at.x *= 1.0 + 0.06 * weight
-		_pelvis.set_bone_rest(bone, Transform3D(Basis.IDENTITY, at))
-		_pelvis.set_bone_pose_position(bone, at)
+		_add_bone(bone, joints, weight)
 	_pelvis.scale = Vector3.ONE * _size
 	add_child(_pelvis)
 
@@ -246,6 +306,9 @@ func _ready() -> void:
 	var beard: float = 0.0 if woman else [0.0, 0.0, 0.25, 0.85, 0.12, 0.0][_own(12, 6)]
 	var clipped := 0.0 if hijab or head in ["bob", "long"] else 0.45 if woman and not uniform else 1.0
 	_paint.set_shader_parameter(&"looks", Vector4(style, beard, 1.0 if woman else 0.25, clipped))
+	_by_nature = {"woman": woman, "weight": weight, "legs": legs, "sleeves": sleeves, "style": style, "head": head, "beard": beard, "clipped": clipped}
+	if not _dressed.is_empty():
+		dress(_dressed)
 
 	set_process(false)
 	set_pose(pose)
@@ -452,24 +515,54 @@ func _process(delta: float) -> void:
 		_blend = minf(1.0, _blend + delta / _change)
 		_show()
 	if _punch > 0.0:
-		_punch = maxf(0.0, _punch - delta)
+		_punch = maxf(0.0, _punch - delta / _slower)
 		var out := minf(1.0, (PUNCH_OUT + PUNCH_BACK - _punch) / PUNCH_OUT) if _punch > PUNCH_BACK else _punch / PUNCH_BACK
-		_pelvis.set_bone_pose_rotation(Body.ARM_R, _to[Body.ARM_R].slerp(Quaternion.from_euler(PUNCHING[0]), out))
-		_pelvis.set_bone_pose_rotation(Body.FORE_R, _to[Body.FORE_R].slerp(Quaternion.from_euler(PUNCHING[1]), out))
-		_pelvis.set_bone_pose_rotation(Body.SPINE, _to[Body.SPINE] * Quaternion(Vector3.UP, 0.4 * out))
+		var ends: Dictionary = BLOWS[_blow]
+		for bone: int in ends:
+			var turned := Quaternion.from_euler(ends[bone])
+			_pelvis.set_bone_pose_rotation(bone, _to[bone] * Quaternion.IDENTITY.slerp(turned, out) if bone == Body.SPINE else _to[bone].slerp(turned, out))
 	if _blend >= 1.0 and _punch <= 0.0:
 		set_process(false)
 
 
-## A quick jab with the right arm.
-func punch() -> void:
+## A blow: a quick jab with the right arm, or another of BLOWS.
+func punch(blow := "jab") -> void:
 	if _pelvis == null:
 		return
 	if _blend >= 1.0:
 		for bone in Body.BONES:
 			_to[bone] = _pelvis.get_bone_pose_rotation(bone)
 	_punch = PUNCH_OUT + PUNCH_BACK
+	_blow = blow if BLOWS.has(blow) else "jab"
+	_slower = LAST_BLOWS.get(_blow, 1.0)
 	set_process(true)
+
+
+## Sitting, one hand (0 the left, 1 the right) held out to `palm` (in the world) and the
+## shoulders and the head turned after `way`: out of a car's window, over the side of a boat.
+## Each step for as long as it is held there; `rest_arms` takes it back.
+func stretch(arm: int, palm: Vector3, way: Vector3) -> void:
+	if _pelvis == null or not Motion.HELD.has(pose):
+		return
+	var sits := Motion.held(pose)
+	var ahead := _pelvis.global_basis.orthonormalized().inverse() * way
+	var turn := clampf(atan2(-ahead.x, -ahead.z), -1.5, 1.5)
+	_to = sits.duplicate()
+	_to[Body.SPINE] = Quaternion(Vector3.UP, turn * 0.42) * sits[Body.SPINE]
+	_to[Body.HEAD] = Quaternion(Vector3.UP, turn * 0.5) * Quaternion(Vector3.RIGHT, clampf(asin(clampf(ahead.y, -1.0, 1.0)), -0.5, 0.5)) * sits[Body.HEAD]
+	_pelvis.set_bone_pose_rotation(Body.SPINE, _to[Body.SPINE])
+	var chest := _pelvis.global_transform * _pelvis.get_bone_global_pose(Body.SPINE)
+	var own := Vector3(-1.0 if arm == 0 else 1.0, 1.0, 1.0)
+	var at := chest.affine_inverse() * palm + Body.joints(false)[Body.SPINE]
+	Motion.hold_at(_to, arm, at * own, Vector3(0.7, -1.0, 0.3) * own)
+	if _blend >= 1.0:
+		_show()
+
+
+## The arms back to where the pose has them.
+func rest_arms() -> void:
+	if Motion.HELD.has(pose):
+		set_pose(pose)
 
 
 ## speed in m/s. Call every frame.

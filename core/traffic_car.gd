@@ -19,6 +19,8 @@ const VehicleGears := preload("res://core/vehicle_gears.gd")
 const LightBar := preload("res://core/light_bar.gd")
 const Pursuit := preload("res://core/pursuit.gd")
 const Screen := preload("res://core/screen.gd")
+const CarCrew := preload("res://core/car_crew.gd")
+const CarWindow := preload("res://core/car_window.gd")
 
 ## Everyone who drives the lanes by themselves, whichever traffic they belong to: who a
 ## car asks about when it looks ahead. (Each traffic counts its own cars in its own group.)
@@ -78,6 +80,14 @@ var driver := {}
 ## one of these shirts).
 const DRIVER_SHIRTS := ["red", "navy", "white", "green"]
 const DRIVER_SKINS := ["skin", "skin_tan", "skin_dark"]
+## Whoever rides on it in the open (a scooter's driver), and whoever rides along in it.
+var rider: Humanoid
+var crew: CarCrew
+## Sent after you by people who want you, not by the police (core/hunters.gd): who that is,
+## and whether they still know where you are.
+var hunt: RefCounted
+## You have stopped, or are on foot, this near (m): out they get.
+const HUNTERS_OUT := 20.0
 ## Its doors are locked: a driver who locked them when you went for theirs, for good.
 ## Standing still (at a light, in a queue), there is the window.
 var locked := false
@@ -145,6 +155,10 @@ const DEPLOY_EVERY := 20.0
 ## calls for and this many more (two cars' worth: a car that stays by you would
 ## otherwise let two more out every DEPLOY_EVERY seconds for as long as it stood).
 const OFFICERS_OVER := 4
+## How well the one beside the driver shoots (0 to 1).
+const OFFICERS_AIM := 0.2
+## Officers fire out of a car at as many stars as they do on their feet (core/person.gd).
+const FIRES_FROM_STARS := 3
 ## A car that is heading somewhere asks which lane comes next when it is this near the
 ## end of the one it is on (m), not a lane ahead as traffic does: where it is heading
 ## may have moved by then. (Further than a turn is slowed down for.)
@@ -240,7 +254,7 @@ func setup(p_traffic: Node, p_vehicle_id: String, p_def: Dictionary, lane: int, 
 	if driver["role"] == &"officer":
 		driver["look"] = {}  # (in uniform, and the rest as any officer sent for a chase)
 	if def.get("rider_visible", false):
-		var rider := Humanoid.new()
+		rider = Humanoid.new()
 		driver["look"] = {"shirt": DRIVER_SHIRTS[randi() % 4], "pants": "denim", "skin": "skin_tan"}
 		rider.configure(driver["look"]["shirt"], "denim", "skin_tan")
 		rider.pose = "ride"
@@ -254,6 +268,7 @@ func setup(p_traffic: Node, p_vehicle_id: String, p_def: Dictionary, lane: int, 
 		_gears.setup(def)
 	position = pos
 	mind = DriverMind.new(self)
+	crew = CarCrew.new(self)
 	_look_at_driver = fposmod(pos.x + pos.z, 0.5)
 	look_at_direction(lanes.lines[lane][index] - pos)
 	_plan_lane()
@@ -407,9 +422,11 @@ func got_in(player: Node) -> void:
 		player.enter_vehicle(taken)
 
 
-## Nobody at the wheel: no longer traffic, a car standing where it is.
+## Nobody at the wheel: no longer traffic, a car standing where it is. Whoever rode along
+## gets out too.
 func _leave_standing(world: Node) -> Node3D:
 	var spot := global_transform
+	var others := crew.leave()
 	# Leave the world before the replacement appears: for one physics step the two would
 	# overlap, and the drivable car could be pushed down through the road.
 	remove_from_group(ON_WHEELS)
@@ -425,6 +442,8 @@ func _leave_standing(world: Node) -> Node3D:
 		taken.take_damage(_harm)
 	if taken and _glass and _glass.window_broken:
 		taken.security.set_window(true)  # (the window you broke to get at them)
+	for at: int in others:
+		CarCrew.put_out(world, others[at], at, spot, world.player, _rear, _half_wide)
 	return taken
 
 
@@ -497,17 +516,22 @@ func _come_off(by: Node3D) -> Node3D:
 	var turning := _spin
 	var player := get_tree().get_first_node_in_group("player") as Node3D
 	# (Only you are ever to blame, at the wheel or with a gun: nobody goes for a car.)
-	if by == null or (by != player and by.get("driver") != player):
+	if by == null or (by != player and (by.is_in_group(ON_WHEELS) or by.get("driver") != player)):
 		driver["fighter"] = false
+	var others := crew.leave()
 	var car := _leave_standing(world)
 	car.left_behind = true
 	if def.get("rider_visible", false):
 		car.fallen = not car.two_wheels.is_empty()
-		var rider: Node3D = world.put_out(driver, car.global_transform, player)
-		if rider.has_method("struck"):
-			rider.struck(going, null)
+		var thrown: Node3D = world.put_out(driver, car.global_transform, player)
+		if driver.get("down", false):
+			thrown.health = 1.0
+		if thrown.has_method("struck"):
+			thrown.struck(going, null)
+		if driver.get("down", false):
+			thrown.take_hit(1000.0, null)  # (off it at a standstill, and down all the same)
 	else:
-		car.seat_dazed(driver)
+		car.seat_dazed(driver, others)
 	car.thrown_in(going, turning)
 	return car
 
@@ -568,6 +592,69 @@ func _frighten(where: Vector3) -> void:
 		var car := _leave_standing(world)
 		car.left_behind = true
 		world.put_out(who, car.global_transform, player, rear, car.hull.size.x * 0.5)
+
+
+# --- Who sits in it -----------------------------------------------------------------------
+
+## The seats with someone in them who can be hit through the glass.
+func seats_taken() -> Array:
+	return [0] + crew.seats()
+
+
+## Where the one who drives has their chest.
+func driver_spot() -> Vector3:
+	return _model.global_transform * CarWindow.seen_of(self, 0, lanes._side)
+
+
+## Hit where they sit. The driver hurt drives for it; when it was the last they could take,
+## there is nobody at the wheel. True: they are out of it.
+func occupant_hit(at: int, _part: StringName, harm: float, by: Node3D) -> bool:
+	if became:
+		return false
+	if at > 0:
+		return crew.hit(at, harm)
+	driver["health"] = float(driver.get("health", 100.0)) - harm
+	if driver["health"] > 0.0:
+		_frighten(global_position)
+		return false
+	driver["down"] = true
+	_come_off(by)
+	return true
+
+
+## Whom those who ride along fire at now.
+func _crew_foe() -> Node3D:
+	if hunt:
+		return hunt.world.player if hunt.seen and not hunt.over else null
+	return _wanted.world.player if _chasing() and _wanted.seen and _wanted.stars >= FIRES_FROM_STARS else null
+
+
+## After you, for whoever sent it: round you while you drive (core/pursuit.gd), and out of it
+## with everything they have once you have stopped. True: it has done its driving, or is no
+## longer a car of the traffic.
+func _hunt_on(delta: float) -> bool:
+	if hunt.over:
+		if _pursuit:
+			_pursuit.give_up()
+		return false
+	if _pursuit == null:
+		_pursuit = Pursuit.new()
+		_pursuit.car = self
+	if _pursuit.drive(delta, hunt):
+		return true
+	var you: Node3D = hunt.world.player
+	var slow: bool = you.vehicle == null or (absf(you.vehicle.speed) < Pursuit.STOPPED and not you.vehicle.def.get("air", false))
+	if not hunt.seen or not slow or hunt.target().distance_to(global_position) > HUNTERS_OUT:
+		return false
+	speed = move_toward(speed, 0.0, BRAKING * delta)
+	if speed < STANDING:
+		var world: Node = hunt.world
+		var one := driver
+		var at := global_transform
+		var car := _leave_standing(world)
+		car.left_behind = true
+		CarCrew.put_out(world, one, 0, at, you, 0.0, _half_wide)
+	return true
 
 
 ## Angry enough to get out: whoever dented the car is standing right there.
@@ -673,7 +760,7 @@ func _plan_lane() -> void:
 
 
 func _chasing() -> bool:
-	return police and _wanted != null and _wanted.stars > 0
+	return (hunt != null and not hunt.over) or (police and _wanted != null and _wanted.stars > 0)
 
 
 ## Where it is trying to get to: you on a chase, home when a chase has left it out on the
@@ -682,7 +769,7 @@ func _heading_for() -> Vector3:
 	if sent_to != Vector3.INF:
 		return sent_to
 	if _chasing():
-		return Vector3.INF if _searching else _wanted.target()
+		return hunt.target() if hunt else Vector3.INF if _searching else _wanted.target()
 	if mind.rage > 0.0:
 		var you := get_tree().get_first_node_in_group("player") as Node3D
 		return you.global_position if you else Vector3.INF
@@ -786,6 +873,8 @@ func _patrol(delta: float) -> bool:
 	if not chasing:
 		return false
 	_deploy_cool -= delta
+	if _wanted.stars >= FIRES_FROM_STARS and crew.people.is_empty() and _deploy_cool <= 0.0 and _model.seats.size() > 1:
+		crew.seat(1, {"role": &"officer", "look": {}, "gun": "base.pistol", "skill": OFFICERS_AIM})
 	if _parked > 0.0:
 		_parked -= delta
 		speed = move_toward(speed, 0.0, 14.0 * delta)
@@ -810,10 +899,11 @@ func _patrol(delta: float) -> bool:
 		_stopped = true
 		if _wanted.on_foot() < _wanted.RESPONDERS[_wanted.stars] + OFFICERS_OVER:
 			var world := get_tree().get_first_node_in_group("world_root")
-			var crew: Dictionary = def.get("crew", {})
+			var brings: Dictionary = def.get("crew", {})
+			crew.leave()  # (whoever sat beside the driver is one of them)
 			var beside := global_transform.basis.x * (_reach.size.x * 0.5 + 0.25)
-			for k in int(crew.get("count", 2)):
-				world.spawn_cop_at(global_position + beside * (1 if k % 2 == 0 else -1) + global_transform.basis.z * (0.8 - k * 1.6 if k < 2 else 2.4), StringName(crew.get("role", "officer")))
+			for k in int(brings.get("count", 2)):
+				world.spawn_cop_at(global_position + beside * (1 if k % 2 == 0 else -1) + global_transform.basis.z * (0.8 - k * 1.6 if k < 2 else 2.4), StringName(brings.get("role", "officer")))
 		return true
 	return false
 
@@ -844,7 +934,10 @@ func _process(_delta: float) -> void:
 		_go(_owed)
 
 
+## Near you, or with a place round you to keep.
 func _is_close() -> bool:
+	if _pursuit and _pursuit.place >= 0:
+		return true
 	var player := get_tree().get_first_node_in_group("player") as Node3D
 	return player != null and player.global_position.distance_squared_to(global_position) < CLOSE * CLOSE
 
@@ -860,6 +953,8 @@ func _go(delta: float) -> void:
 		_keep_to_the_road()
 	if is_instance_valid(mind.touching) or is_instance_valid(mind.passing):
 		_keep_off(delta)
+	if not crew.people.is_empty():
+		crew.step(delta, _crew_foe())
 	_look_at_driver -= delta
 	if _look_at_driver <= 0.0:
 		_look_at_driver = 0.5
@@ -902,8 +997,10 @@ func _show_driver() -> void:
 	var far := camera.global_position.distance_to(global_position) if camera else INF
 	if far < DRIVER_SEEN and _model.seated() == 0:
 		_model.sit(0, driver["look"], lanes._side)
+		crew.show(true)
 	elif far > DRIVER_GONE and _model.seated() > 0:
 		_model.sit(0, null, lanes._side)
+		crew.show(false)
 
 
 ## On a road between towns: up and down with its surface, nose tilted with the slope.
@@ -919,7 +1016,11 @@ func _keep_to_the_road() -> void:
 
 
 func _drive(delta: float) -> void:
-	if police:
+	if hunt:
+		_look_at_the_way(delta)
+		if _hunt_on(delta):
+			return
+	elif police:
 		_look_at_the_way(delta)
 		if _patrol(delta):
 			return

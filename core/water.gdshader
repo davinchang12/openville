@@ -1,11 +1,12 @@
 shader_type spatial;
 render_mode cull_disabled;
-// The sea: its color goes by how deep it is, from pale over the sand to blue, small waves
-// catch the sun, and foam washes up where it is shallow and the open sea is near. The
-// surface itself stays flat (what floats asks Water.level). Three texture reads a pixel,
-// a fourth in the shallows.
+// The sea: its color goes by how deep it is, from pale over the sand to blue, the swell lifts
+// it (what floats asks Water.swell), small waves catch the sun, foam washes up where it is
+// shallow and the open sea is near, and in a wind the crests break. Three texture reads a
+// pixel, a fourth in the shallows.
 
 #include "res://core/screen_color.gdshaderinc"
+#include "res://core/swell.gdshaderinc"
 
 global uniform float city_wet;
 global uniform float city_night;
@@ -14,14 +15,15 @@ uniform vec3 sand : source_color = vec3(0.62, 0.8, 0.68);
 uniform vec3 shallow : source_color = vec3(0.12, 0.62, 0.64);
 uniform vec3 deep : source_color = vec3(0.02, 0.24, 0.4);
 uniform sampler2D waves : hint_normal, filter_linear_mipmap, repeat_enable;
-uniform sampler2D depths : filter_linear_mipmap, repeat_disable, hint_default_white;  // r: square root of depth / depth_range
-uniform float depth_range = 20.0;
-uniform vec4 depth_area = vec4(0.0);  // its corner (m), and 1 / its size
 
 varying vec3 world;
+varying vec3 lift;  // of the swell: y how high it stands, x and z how it leans
 
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	lift = swell_at(world.xz, deep_at(world.xz), distance(world, CAMERA_POSITION_WORLD));
+	VERTEX.y += lift.y;
+	world.y += lift.y;
 }
 
 void fragment() {
@@ -31,6 +33,7 @@ void fragment() {
 	vec3 b = texture(waves, at.yx * 0.029 - TIME * vec2(0.0042, 0.0068)).xyz;
 	vec2 slope = (a.xy - 0.5) * 0.34 + (b.xy - 0.5) * 0.3;
 	slope *= (1.0 + city_wet * 0.5) * mix(1.0, 0.35, smoothstep(60.0, 1200.0, away));
+	slope += lift.xz;
 	NORMAL = normalize((VIEW_MATRIX * vec4(-slope.x, 1.0, -slope.y, 0.0)).xyz);
 	if (!FRONT_FACING) {
 		// From below: overhead the sky comes through it, further off it mirrors the deep.
@@ -57,6 +60,8 @@ void fragment() {
 			float wave = smoothstep(0.55, 1.0, sin(depth * 8.0 + TIME * 0.7 + b.x * 7.0)) * smoothstep(-0.05, 0.3, lace);
 			foam = max(smoothstep(0.3, -0.02, edge) * 0.8, wave * smoothstep(0.8, 0.25, depth) * 0.45) * open;
 		}
+		// A sea that runs high breaks: white on the crests, torn by the small waves.
+		foam = max(foam, smoothstep(0.32, 0.62, lift.y + (a.x + b.y - 1.0) * 0.5) * smoothstep(1.0, 1.7, sea_now.y) * 0.7);
 		ALBEDO = to_screen(mix(color * 0.8, vec3(0.92, 0.96, 0.95), foam));
 		ROUGHNESS = mix(mix(0.07, 0.2, smoothstep(100.0, 1500.0, away)), 0.8, foam);
 		SPECULAR = 0.5;

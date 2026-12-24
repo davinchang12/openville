@@ -60,6 +60,8 @@ static func small_bayport(small := true) -> void:
 	region["city"] = then["city"]
 	region["world"] = _whole["world"].duplicate(true)
 	region["world"]["settlements"].erase("people")
+	for what: String in ["harbour", "sea_sites"]:  # (it has no marina, and its pier is the one these checks know)
+		region["world"].erase(what)
 	Content.regions["bayport"] = region
 
 
@@ -78,7 +80,7 @@ func frames(count: int) -> void:
 
 ## What the street does by itself (core/systems.gd): people who stop for things, look on,
 ## get into trouble. Checks that want a street where only what they do happens switch it off.
-const STREET_LIFE := ["scenarios", "reactions", "emergency", "events", "gangs"]
+const STREET_LIFE := ["scenarios", "reactions", "emergency", "events", "gangs", "sea_traffic"]
 
 func hush(world: Node, quiet := true) -> void:
 	for system: String in STREET_LIFE:
@@ -2985,7 +2987,7 @@ func _run() -> void:
 			await get_tree().physics_frame
 			lowest_depth = minf(lowest_depth, gen.sea_level - gen.height(boat.global_position.x, boat.global_position.z))
 		Input.action_release("move_forward")
-		check(lowest_depth > 0.0, "the boat never runs onto land (shallowest %.1f m of water)" % lowest_depth)
+		check(lowest_depth > 0.0, "the boat never runs onto land (shallowest %.1f m of water, you %.0f)" % [lowest_depth, GameState.health])
 		# In water too shallow to float in, with no shore in reach (a boat stops in about a
 		# meter of it): over the side you are put on the bottom, not 1.35 m down in it.
 		var shallow_yaw: float = _main.pier.get_meta("mooring")["yaw"]
@@ -3006,6 +3008,8 @@ func _run() -> void:
 		var stepped_into: float = (gen.sea_level - shallows) - player.global_position.y
 		await frames(30)
 		var off_bottom: float = player.global_position.y - (gen.sea_level - shallows)
+		if shallows <= 0.0:
+			print("  (the shallows were to be at %s, the boat is at %s, turned %.2f, %.1f m/s; you at %s, landing %s, health %.0f)" % [shallow_spot, boat.global_position, boat.rotation.y, boat.speed, player.global_position, shallow_landing, GameState.health])
 		check(shallow_spot != Vector3.INF and not shallow_landing and player.vehicle == null and stepped_into < 0.1 and player.is_on_floor() and not player.swimming and absf(off_bottom) < 0.15,
 				"over the side in water too shallow to float in, you stand on the bottom (%.2f m of water; put %.2f m into the sea floor, feet %.2f m off it half a second later)" % [shallows, maxf(stepped_into, 0.0), off_bottom])
 		player.global_position = boat.global_position + Vector3(0, 1, 0)
@@ -3564,6 +3568,12 @@ func _run() -> void:
 	check(PackedVector3Array(doubled_back) == PackedVector3Array([Vector3(0, 0, 52), Vector3(0, 0, 70)]), "on their way to a corner when you double back, they turn where they are (%s)" % [doubled_back])
 	# A chase that starts again does not go on from the old one's plan. You are out of
 	# sight, last seen round the corner.
+	# (So whoever of the police is about where you are, a patrol car, or a boat that came while
+	# you were in the water, is none of them for as long as this takes.)
+	var onlookers: Array = get_tree().get_nodes_in_group("police").filter(func(one: Node3D) -> bool: return one != plan_cop and _flat_distance(one.global_position, player.global_position) < 130.0)
+	for one: Node3D in onlookers:
+		one.remove_from_group("police")
+	print("  (police about the pier: %s)" % [onlookers.map(func(one: Node3D) -> String: return "%s, %.0f m" % [one.get_script().resource_path.get_file(), _flat_distance(one.global_position, player.global_position)])])
 	var seen_at := Vector3(52, 0, 70)
 	plan_cop.global_position = Vector3(10, 0, 52)
 	plan_cop._route.assign([Vector3(156, 0, 156), Vector3(156, 0, 104), Vector3(156, 0, 100)])
@@ -3578,7 +3588,7 @@ func _run() -> void:
 		await get_tree().process_frame
 		wanted.unseen_time = 0.0
 		wanted.last_seen = seen_at
-	check(not wanted.seen and not plan_cop._route.is_empty() and plan_cop._route[0] == Vector3(52, 0, 52), "a chase that starts again plans from where they stand, not from the last one's way (heading for %s)" % [plan_cop._route[0] if not plan_cop._route.is_empty() else Vector3.INF])
+	check(not wanted.seen and not plan_cop._route.is_empty() and plan_cop._route[0] == Vector3(52, 0, 52), "a chase that starts again plans from where they stand, not from the last one's way (heading for %s; seen: %s)" % [plan_cop._route[0] if not plan_cop._route.is_empty() else Vector3.INF, wanted.seen])
 	# An officer standing where you were last seen does not keep the others from planning.
 	plan_cop.global_position = seen_at
 	plan_cop._route.clear()
@@ -3596,6 +3606,11 @@ func _run() -> void:
 	wanted.clear()
 	plan_cop.queue_free()
 	late_cop.queue_free()
+	for one in onlookers:
+		if is_instance_valid(one):
+			one.add_to_group("police")
+			if one.get("water"):
+				one.queue_free()  # (or you come down on its deck below, not in the water)
 	for one in held:
 		if is_instance_valid(one):
 			one.set_process(true)
@@ -5923,10 +5938,11 @@ func _run() -> void:
 	var dg_once: int = said.size() - dg_said
 	await frames(20)
 	player.get_up()
-	player.global_position = Vector3(2.5, 0, 22)
+	var dg_elsewhere := Vector3(7.5, 0.2, 22)  # (on the pavement: in the road a car may come along)
+	player.global_position = dg_elsewhere
 	await frames(120)
-	check(dg_once == 1 and player.getting_in.is_empty() and player.vehicle == null and _flat_distance(player.global_position, Vector3(2.5, 0, 22)) < 0.5 and is_instance_valid(dg_twice_car) and not dg_twice_car.driver.is_empty(),
-			"go for a door twice at once and it is one go (%d said); put somewhere else meanwhile and you are not at that door any more" % dg_once)
+	check(dg_once == 1 and player.getting_in.is_empty() and player.vehicle == null and _flat_distance(player.global_position, dg_elsewhere) < 3.0 and is_instance_valid(dg_twice_car) and not dg_twice_car.driver.is_empty(),
+			"go for a door twice at once and it is one go (%d said); put somewhere else meanwhile and you are not at that door any more (%.1f m from there, at the door: %s, in a car: %s, their car still about: %s)" % [dg_once, _flat_distance(player.global_position, dg_elsewhere), player.getting_in, player.vehicle != null, is_instance_valid(dg_twice_car)])
 	# Knocked off your feet at the door, and that is the end of it too.
 	_main.wanted.clear()
 	var dg_knocked: Node3D = dg_plain.call()

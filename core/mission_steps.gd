@@ -25,6 +25,7 @@ static func make(run: Node, def: Dictionary) -> Objective.Step:
 		"bring": return Bring.new(run, def)
 		"follow": return Follow.new(run, def)
 		"lose_police": return LosePolice.new(run, def)
+		"shake_off": return ShakeOff.new(run, def)
 		"reach_before": return ReachBefore.new(run, def)
 		"protect": return Protect.new(run, def)
 		"knock_out": return KnockOut.new(run, def)
@@ -242,6 +243,22 @@ class LosePolice extends Act:
 
 	func tick(_delta: float) -> bool:
 		return not run.wanted_now()
+
+
+## Whoever comes after you by car (core/hunters.gd): get away from them, or see to it that
+## they drive no more. "cars": how many; "vehicle", "gang": what in, and whose.
+class ShakeOff extends Act:
+	var hunt: RefCounted
+
+	func start() -> void:
+		hunt = run.world.get_node("Hunters").send(def.get("gang", ""), int(def.get("cars", 1)), def.get("vehicle", ""))
+
+	func tick(_delta: float) -> bool:
+		return hunt == null or hunt.over
+
+	func finish() -> void:
+		if hunt and not hunt.over:
+			run.world.get_node("Hunters").call_off(hunt)
 
 
 ## Be there before the clock runs out ("seconds", or "pace": as fast as you would have to

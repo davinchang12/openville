@@ -1,0 +1,109 @@
+{
+ "id": "base.brass_lamp",
+ "name": {
+  "en": "Brass lamp",
+  "id": "Lampu kuningan"
+ },
+ "tags": [
+  "relic"
+ ],
+ "economy": {
+  "price": 420
+ },
+ "model": {
+  "parts": [
+   {
+    "type": "loft",
+    "color": "brass",
+    "material": "metal",
+    "corner": 1.0,
+    "points": 14,
+    "rot": [
+     -90,
+     0,
+     0
+    ],
+    "sections": [
+     [
+      0,
+      0.09,
+      0.09,
+      -0.09,
+      0.09
+     ],
+     [
+      0.05,
+      0.1,
+      0.1,
+      -0.1,
+      0.1
+     ],
+     [
+      0.06,
+      0.06,
+      0.06,
+      -0.06,
+      0.06
+     ]
+    ]
+   },
+   {
+    "type": "cylinder",
+    "size": [
+     0.12,
+     0.16,
+     0.12
+    ],
+    "color": "tea",
+    "material": "glass",
+    "offset": [
+     0,
+     0.14,
+     0
+    ]
+   },
+   {
+    "type": "loft",
+    "color": "brass",
+    "material": "metal",
+    "corner": 1.0,
+    "points": 14,
+    "offset": [
+     0,
+     0.22,
+     0
+    ],
+    "rot": [
+     -90,
+     0,
+     0
+    ],
+    "sections": [
+     [
+      0,
+      0.08,
+      0.08,
+      -0.08,
+      0.08
+     ],
+     [
+      0.05,
+      0.05,
+      0.05,
+      -0.05,
+      0.05
+     ],
+     [
+      0.09,
+      0.02,
+      0.02,
+      -0.02,
+      0.02
+     ]
+    ]
+   }
+  ]
+ },
+ "license": "CC-BY-4.0",
+ "author": "openville-contributors"
+}

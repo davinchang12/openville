@@ -277,7 +277,7 @@ func _is_so(what: String) -> bool:
 		"reach":
 			return focus != null
 		"choice":
-			return focus != null and focus.has_method("cycle") and focus.has_method("has_tag") and focus.has_tag("vendor")
+			return focus != null and focus.has_method("cycle") and focus.has_method("has_tag") and (focus.has_tag("vendor") or focus.has_tag("wardrobe"))
 		"carrying":
 			return GameState.carrying != ""
 		"dry":

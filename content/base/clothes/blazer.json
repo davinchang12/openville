@@ -1,0 +1,9 @@
+{
+  "id": "base.blazer",
+  "name": {"en": "Blazer", "id": "Blazer"},
+  "license": "CC0-1.0",
+  "author": "Openville",
+  "part": "jacket",
+  "price": 120,
+  "colors": ["navy", "dark", "wall_grey"]
+}

@@ -64,6 +64,9 @@ func _settle(at: Vector3) -> void:
 	var city := _main.get_node_or_null("City")
 	if city and city.has_method("settle"):
 		city.settle(at)
+	var rooms: Node = _main.systems.get("rooms")  # (none on a base from before there were any)
+	if rooms:
+		rooms.settle(at)
 
 
 func _print_cost(shot_name: String) -> void:
@@ -92,7 +95,7 @@ func _run() -> void:
 	_camera.far = 6000.0
 	_main.add_child(_camera)
 	await _wait(200)
-	# (CI draws the five parts on five machines.)
+	# (CI draws the six parts on six machines.)
 	var args := OS.get_cmdline_user_args()
 	var part := 0
 	for arg in args:
@@ -111,9 +114,15 @@ func _run() -> void:
 		await _places()
 		await _screens()
 	if part in [0, 4]:
+		await _air()
 		await _weapons()
+		await _arms()
+	if part in [0, 7]:
+		await _sea()
 	if part in [0, 5]:
 		await _districts()
+	if part in [0, 6] and ResourceLoader.exists("res://core/rooms.gd"):
+		await load("res://tests/look_rooms.gd").new().run(self)
 	if part in [0, 3]:
 		await _steps()
 		await _skies()
@@ -122,6 +131,70 @@ func _run() -> void:
 		await _street_life()
 		await _jakarta()
 	get_tree().quit()
+
+
+## The airfield, its planes in the air and on the ground, and someone under a parachute.
+func _air() -> void:
+	var field: Node3D = _main.systems["airfield"]
+	var yard: Node3D = field.yard
+	var on := func(x: float, y: float, z: float) -> Vector3: return yard.to_global(Vector3(x, y, z))
+	_main.terrain.build_near_now(on.call(0, 0, 0))
+	await _wait(60)
+	_main.day_night.set_time(9.5)
+	await _shot("air_field", on.call(-300, 95, -190), on.call(20, 0, 0), 55.0)
+	await _shot("air_club", on.call(-71, 1.8, 31), on.call(-63, 1.9, 44), 65.0)
+	await _shot("air_hangars", on.call(80, 2.6, 6), on.call(98, 3.6, 42), 68.0)
+	await _shot("air_bridge", on.call(60, 16, -190), on.call(180, 16, -262), 62.0)
+	await _shot("air_jetty", on.call(-88, 4.5, -80), on.call(-112, 0.5, -88), 58.0)
+	_main.day_night.set_time(21.5)
+	await _wait(20)
+	await _shot("air_night", on.call(-250, 14, -40), on.call(-60, 0, -20), 60.0)
+	_main.day_night.set_time(10.5)
+	await _wait(20)
+	var stand := 0
+	for id: String in ["base.wagtail", "base.dabchick", "base.nightjar"]:
+		var craft: Node3D = _main.spawn_vehicle(id, on.call(-120 + stand * 26, 0.2, -40), yard.rotation.y - PI * 0.5, "taken:look%d" % stand)
+		await _wait(30)
+		var at: Vector3 = craft.global_position
+		await _shot("air_" + id.trim_prefix("base."), at + yard.global_basis * Vector3(8.5, 3.4, 7.5), at + Vector3.UP * 1.3, 52.0)
+		craft.pilot = self
+		craft.global_position = on.call(-140, 60, -230)
+		craft._launch(45.0, 0.8)
+		await _wait(50)
+		at = craft.global_position + craft.velocity * 0.12
+		await _shot("air_%s_up" % id.trim_prefix("base."), at + yard.global_basis * Vector3(-13.0, 3.5, 9.0), at + Vector3.UP * 0.6, 55.0)
+		craft.queue_free()
+		stand += 1
+	var player: CharacterBody3D = _main.player
+	var chute: Node = _main.systems["parachute"]
+	var was := player.global_position
+	player.global_position = on.call(-190, 240, -60)
+	player.velocity = Vector3(0, -30, -8)
+	chute.packed = true
+	await _wait(40)
+	player.set_physics_process(false)  # (it hangs still for its picture)
+	var way: Basis = Basis(Vector3.UP, player.facing())
+	await _shot("air_fall", player.global_position + way * Vector3(2.0, 1.9, -2.6), player.global_position + Vector3(0, 0.7, 0), 50.0)
+	player.set_physics_process(true)
+	chute.open()
+	await _wait(200)
+	player.set_physics_process(false)
+	way = Basis(Vector3.UP, player.facing())
+	_camera.near = 0.5  # (as the game's own has it up here)
+	await _shot("air_canopy", player.global_position + way * Vector3(3.5, -1.5, -5.5), player.global_position + Vector3(0, 3.6, 0), 68.0)
+	await _shot("air_canopy_behind", player.global_position + way * Vector3(1.0, 4.2, 12.0), player.global_position + Vector3(0, 2.2, 0), 62.0)
+	_camera.near = 0.05
+	player.set_physics_process(true)
+	player.get_up()
+	player.velocity = Vector3.ZERO
+	player.global_position = was
+	_main.day_night.set_time(16.0)
+	await _wait(20)
+
+
+## (At the controls of what `_air` photographs.)
+func hands(_craft: Node3D) -> Vector3:
+	return Vector3(0.45, 0.0, 0.0)
 
 
 func _studio() -> void:
@@ -497,6 +570,182 @@ func _under_water() -> void:
 	await _wait(30)
 
 
+## A hand on a boat's helm, for its picture.
+class Helm:
+	var asked := Vector3.ZERO
+
+	func hands(_boat: Node3D) -> Vector3:
+		return asked
+
+	func abandon() -> void:
+		pass
+
+
+## Every kind of boat under way and where it lies, the submarine up and down, and what there
+## is on the sea floor.
+func _sea() -> void:
+	if not ResourceLoader.exists("res://core/harbour.gd") or not _main.city.has_method("settle"):
+		return
+	_main.day_night.set_time(15.0)
+	await _under_way()
+	await _in_harbour()
+	await _on_a_jet_ski()
+	await _in_the_submarine()
+	await _on_the_floor()
+	_main.player.get_up()
+	await _go(Vector3(2.5, 0, 22))
+	_main.day_night.set_time(16.0)
+
+
+func _under_way() -> void:
+	var off := {"base.skiff": [Vector3(-5, 2.2, -5), 5.0, 0.2], "base.speedboat": [Vector3(-7.5, 2.4, -7), 7.0, 0.35], "base.trawler": [Vector3(-13, 4.5, -13), 6.0, 0.0],
+			"base.yacht": [Vector3(-15, 4.0, -13), 7.0, 0.0], "base.jet_ski": [Vector3(-4.2, 1.7, -4.0), 6.0, 0.6]}
+	var at := Vector3(380, -1, 20)
+	await _go(at)
+	for id: String in off:
+		var boat: Node3D = _main.systems["sea_traffic"].send(id, at, 0.4)
+		boat.pilot.body.free()
+		boat.pilot = Helm.new()
+		boat.pilot.asked = Vector3(1, 0, 0)
+		var rider := Humanoid.new()
+		rider.configure("red", "wall_sand", "skin_tan")
+		rider.pose = boat.sitting()
+		boat.add_child(rider)
+		for step in int(float(off[id][1]) * 60.0):
+			_camera.global_position = boat.global_position + Vector3(0, 8, 14)
+			await _wait(1)
+			rider.global_transform = boat.saddle()
+			if step == int(float(off[id][1]) * 60.0) - 50:
+				boat.pilot.asked = Vector3(1, off[id][2], 0)
+		boat.process_mode = Node.PROCESS_MODE_DISABLED
+		var eye: Vector3 = boat.global_transform * (off[id][0] as Vector3)
+		await _shot("sea_" + id.get_slice(".", 1), eye, boat.global_position + Vector3(0, 0.9 if id != "base.yacht" else 2.6, 0), 55)
+		if id == "base.speedboat":
+			await _shot("sea_wake", boat.global_transform * Vector3(6, 9, 24), boat.global_position, 60)
+		boat.free()
+		for child in _main.systems["sea_traffic"].get_children():
+			child.free()
+
+
+func _in_harbour() -> void:
+	var boats := {}
+	for one: Node3D in _main.dynamic_root.get_children():
+		if String(one.get("key")).begins_with("mooring:"):
+			boats[one.key] = one
+	for view: Array in [["harbour_marina", "mooring:1", Vector3(-9, 5.5, 15), 65], ["harbour_quay", "mooring:6", Vector3(15, 6, -14), 65], ["harbour_lab", "mooring:lab", Vector3(13, 5.5, -13), 65], ["harbour_float", "mooring:8", Vector3(-8, 4.2, 9), 60]]:
+		var boat: Node3D = boats[view[1]]
+		await _go(boat.global_position)
+		await _wait(60)
+		await _shot(view[0], boat.global_transform * (view[2] as Vector3), boat.global_position + Vector3(0, 1.0, 0), view[3])
+	var dock: Vector3 = _main.gas_stations.docks[0]
+	await _go(dock)
+	await _shot("harbour_fuel", dock + Vector3(8, 3.2, 7), dock + Vector3(-1, 1.4, 0), 60)
+	var shop: Node3D = _main.systems["salvage"].counter
+	await _go(shop.global_position)
+	_main.player.global_position.x -= 14.0
+	await _wait(40)
+	await _shot("harbour_dive_shop", shop.to_global(Vector3(-4.6, 1.3, 6.5)), shop.to_global(Vector3(0, 0.6, -1)), 62)
+
+
+## You on one, in a bend, as you see it.
+func _on_a_jet_ski() -> void:
+	var player: Node3D = _main.player
+	var at := Vector3(340, -1, 40)
+	await _go(at)
+	var ski: Node3D = _main.spawn_vehicle("base.jet_ski", at, -0.6, "look:ski")
+	player.visible = true
+	player.enter_vehicle(ski)
+	_main.camera_rig.snap_to_target()
+	Input.action_press("move_forward")
+	await _wait(240)
+	Input.action_press("move_left")
+	await _wait(55)
+	await _screen("jet_ski_riding")
+	var fixed: Vector3 = ski.global_transform * Vector3(-3.4, 1.1, -3.4)
+	ski.process_mode = Node.PROCESS_MODE_DISABLED
+	await _shot("jet_ski_leaning", fixed, ski.global_position + Vector3(0, 0.8, 0), 50)
+	ski.process_mode = Node.PROCESS_MODE_INHERIT
+	Input.action_release("move_left")
+	Input.action_release("move_forward")
+	player.exit_vehicle()
+	ski.free()
+
+
+func _in_the_submarine() -> void:
+	var player: Node3D = _main.player
+	var at := Vector3(330, -1, 118)
+	await _go(at)
+	var sub: Node3D = _main.spawn_vehicle("base.submarine", at, -1.2, "look:sub")
+	player.enter_vehicle(sub)
+	await _wait(60)
+	await _shot("submarine_up", sub.global_transform * Vector3(-5.5, 2.4, -5), sub.global_position + Vector3(0, 0.5, 0), 55)
+	Input.action_press("sink")
+	for i in 1500:
+		await _wait(1)
+		if sub.under > 13.0:
+			break
+	Input.action_release("sink")
+	Input.action_press("move_forward")
+	await _wait(150)
+	Input.action_release("move_forward")
+	_main.camera_rig.snap_to_target()
+	await _wait(30)
+	await _screen("submarine_below")
+	await _shot("submarine_lights", sub.global_transform * Vector3(-5.0, 1.6, -5.6), sub.global_transform * Vector3(0, 0, -1.6), 62)
+	var before: int = _main.camera_rig.view if _main.camera_rig.get("view") != null else -1
+	print("SUBMARINE under %.1f m, view %d" % [sub.under, before])
+	player.exit_vehicle()
+	sub.free()
+	player.get_up()
+
+
+## What grows, by kind of floor, the edge of the shelf, and each thing that went down.
+func _on_the_floor() -> void:
+	var player: CharacterBody3D = _main.player
+	var life: Node3D = _main.systems["sea_life"]
+	var gen: RefCounted = _main.world_gen
+	_main.day_night.set_time(13.0)
+	var seen := {}
+	for z in range(-300, 300, 12):
+		for x in range(246, 330, 12):
+			var kind: int = life.kind_at(x, z)
+			var deep: float = gen.sea_level - gen.height(x, z)
+			if deep > 4.0 and kind in [life.REEF, life.KELP, life.MEADOW] and not seen.has(kind) and life.kind_at(x + 12, z) == kind and life.kind_at(x, z + 12) == kind:
+				seen[kind] = Vector3(x, gen.height(x, z), z)
+	var names := {life.REEF: "floor_reef", life.KELP: "floor_kelp", life.MEADOW: "floor_meadow"}
+	for kind: int in seen:
+		await _down_to(player, seen[kind])
+		await _shot(names[kind], seen[kind] + Vector3(-5, 2.6, 6), seen[kind] + Vector3(3, 1.0, -3), 72)
+	if seen.has(life.REEF):
+		await _down_to(player, seen[life.REEF])
+		player.visible = true
+		await _screen("floor_as_you_see_it")
+	var edge := Vector3(306, -14, 140)
+	await _down_to(player, edge)
+	await _shot("floor_drop", Vector3(302, -11, 150), Vector3(326, -24, 132), 75)
+	var sites: Node3D = _main.systems["sea_sites"]
+	var eyes := [Vector3(-12, 7, -14), Vector3(-9, 4.0, 10), Vector3(-9, 4.5, -9), Vector3(-4, 2.6, -5)]
+	for i in 4:
+		sites.build(i)
+		var spot: Vector3 = sites.spot(i)
+		await _down_to(player, spot + Vector3(6, 2, 6))
+		await _shot("floor_" + String(sites._places[i]["site"]).get_slice(".", 1), spot + eyes[i], spot + Vector3(0, 1.6, 0), 70)
+
+
+func _down_to(player: CharacterBody3D, at: Vector3) -> void:
+	_main.terrain.build_near_now(at)
+	player.visible = false
+	player.global_position = at + Vector3(0, 1.2, 0)
+	_main.systems["diving"].start(player)
+	_main.camera_rig.snap_to_target()
+	for i in 420:
+		await _wait(1)
+		player.global_position = at + Vector3(0, 1.2, 0)
+		_main.systems["diving"]._left = player.global_position
+		_main.systems["diving"].breath = 12.0
+		GameState.health = 100.0
+
+
 ## On foot and at the wheel, and the four sides the camera at the wheel cuts between.
 func _own_eyes() -> void:
 	var player: Node3D = _main.player
@@ -535,6 +784,218 @@ func _own_eyes() -> void:
 		player.exit_vehicle()
 		car.queue_free()
 		await _wait(5)
+
+
+## Weapons from a seat: out of a car's window, on two wheels, in a helicopter's door, by
+## whoever rides with you and by those who come after you; what is fitted to them, how they
+## are loaded, the bench, and a fight at night.
+func _arms() -> void:
+	if not ResourceLoader.exists("res://core/drive_by.gd"):
+		return  # (a base from before anyone fired from a seat)
+	var InHand: GDScript = load("res://core/weapon_in_hand.gd")
+	var here := Vector3(2.5, 0.1, 40)
+	var player: Node3D = _main.player
+	var gunplay: Node = _main.systems["gunplay"]
+	var rig: Node3D = _main.camera_rig
+	_main.day_night.set_time(16.0)
+	# Each with all that fits it, and the same without.
+	var place := STUDIO + Vector3(-120, 0, 0)
+	var shown: Array[Node3D] = []
+	var fits := {"base.pistol": ["base.suppressor", "base.dot_sight", "base.lamp", "base.long_magazine"], "base.smg": ["base.suppressor", "base.dot_sight", "base.grip", "base.long_magazine"],
+			"base.rifle": ["base.suppressor", "base.scope", "base.grip", "base.long_magazine"], "base.launcher": ["base.dot_sight"]}
+	var row := 0
+	for id: String in fits:
+		for column in 2:
+			var on: Array[String] = []
+			if column == 1:
+				on.assign(fits[id])
+			var model: Node3D = InHand.model_of(id, on)
+			_main.add_child(model)
+			model.global_position = place + Vector3(0.55 - column * 1.0, 1.9 - row * 0.32, 0)
+			model.rotation.y = -PI * 0.5
+			shown.append(model)
+		row += 1
+	await _shot("arms_fitted", place + Vector3(0, 1.45, -1.9), place + Vector3(0, 1.4, 0), 45)
+	for model in shown:
+		model.free()
+	# Loaded: a pistol, a rifle, a shotgun, a third and two thirds of the way.
+	var bodies: Array[Node3D] = []
+	for i in 6:
+		var body := Humanoid.new()
+		body.configure(["red", "blue", "mustard"][i % 3], "denim", "skin_tan")
+		_main.add_child(body)
+		body.global_position = place + Vector3((i % 6 - 2.5) * 1.15, 0, 0)
+		body.rotation.y = PI * 0.12
+		bodies.append(body)
+		var hand: RefCounted = InHand.new(body)
+		hand.hold(["base.pistol", "base.rifle", "base.shotgun"][i % 3])
+		hand.reload(true)
+		body.settle()
+		for step in (30 if i < 3 else 52):
+			body.animate(0.0, 1.0 / 60.0)
+			hand.follow(1.0 / 60.0)
+	await _shot("arms_loading", place + Vector3(0, 1.35, -4.2), place + Vector3(0, 1.1, 0), 60)
+	for body in bodies:
+		body.free()
+
+	# At the wheel, seen from the pavement and as you see it.
+	player.visible = true
+	_main.terrain.build_near_now(here)
+	gunplay.device = &"mouse"
+	gunplay.strip()
+	gunplay.take("base.pistol")
+	gunplay.take("base.smg", -1, ["base.suppressor", "base.dot_sight"])
+	gunplay.add_rounds("light", 90)
+	gunplay.draw(0)
+	var foe: Node3D = load("res://core/person.gd").new()
+	foe.setup(&"pedestrian", _main.region.get("city", {}), Vector2i.ZERO, 0, 1, {"shirt": "red", "pants": "dark"})
+	_main.npc_root.add_child(foe)
+	foe.set_process(false)
+	foe.global_position = here + Vector3(-7, 0, -5)
+	foe.rotation.y = -2.2
+	var car: Node3D = _main.spawn_vehicle("base.hatchback", here + Vector3(0, 0.2, 0), 0.0, "look:arms")
+	player.enter_vehicle(car)
+	await _aim_from_seat(foe.global_position + Vector3.UP * 1.2)
+	await _shot("arms_window", here + Vector3(-3.4, 1.0, -3.2), here + Vector3(-0.4, 1.0, 0.0), 52)
+	_main.hud.visible = true
+	await _screen("arms_window_yours")
+	_main.hud.visible = false
+
+	# Someone beside you, and a car full of them behind.
+	var friend: Node3D = load("res://core/cast_member.gd").new()
+	friend.cast_as("bayport.teo", Content.people["bayport.teo"])
+	friend.weapon = "base.pistol"
+	_main.npc_root.add_child(friend)
+	friend.place(Transform3D(Basis.IDENTITY, here + Vector3(2, 0, 0)))
+	friend.follow(player)
+	friend.ride(car)
+	gunplay.hold_aim(false)
+	foe.global_position = here + Vector3(9, 0, 1)
+	foe.state = "fight"
+	foe.health = 1000.0
+	foe.add_to_group("fair_game")
+	await _wait(150)
+	await _shot("arms_friend", here + Vector3(4.2, 1.3, -2.6), here + Vector3(0.6, 1.0, 0.0), 55)
+	friend.free()
+	foe.remove_from_group("fair_game")
+	foe.state = "walk"
+	var theirs: Node3D = load("res://core/traffic_car.gd").new()
+	var lane: int = _main.traffic.lanes.nearest_lane(here)
+	theirs.setup(_main.traffic, "base.pickup", Content.vehicles["base.pickup"], lane, _main.traffic.lanes.next_point(lane, here), here, 0.0)
+	_main.traffic.add_child(theirs)
+	theirs.set_physics_process(false)
+	theirs.global_position = here + Vector3(-3.6, 0, 9)
+	theirs.rotation = Vector3.ZERO
+	theirs.crew.seat(1, {"role": &"gang", "look": {"shirt": "teal_dark", "pants": "navy", "skin": "skin_dark"}, "gun": "base.pistol", "skill": 0.0})
+	theirs.crew.show(true)
+	for i in 90:
+		GameState.health = 100.0
+		theirs.crew.step(1.0 / 60.0, player)
+		await get_tree().physics_frame
+	await _shot("arms_hunters", here + Vector3(-0.6, 1.5, 4.0), here + Vector3(-3.0, 1.1, 9.0), 55)
+	_main.traffic.retire(theirs)
+	player.exit_vehicle()
+	car.free()
+
+	var bike: Node3D = _main.spawn_vehicle("base.motorbike", here + Vector3(0, 0.2, 0), 0.0, "look:arms")
+	player.enter_vehicle(bike)
+	foe.global_position = here + Vector3(7, 0, -5)
+	await _aim_from_seat(foe.global_position + Vector3.UP * 1.2)
+	await _shot("arms_bike", here + Vector3(2.9, 1.2, -3.0), here + Vector3(0.0, 0.95, 0.0), 52)
+	player.exit_vehicle()
+	bike.free()
+	var craft: Node3D = _main.spawn_vehicle("base.helicopter", here + Vector3(0, 16, 0), 0.0, "look:arms")
+	player.enter_vehicle(craft)
+	gunplay.draw(1)
+	foe.global_position = here + Vector3(16, 0, -2)
+	await _aim_from_seat(foe.global_position + Vector3.UP * 1.2)
+	var up := craft.global_position
+	await _shot("arms_door", up + Vector3(5.0, 1.6, -3.4), up + Vector3(0.4, 0.7, 0.0), 52)
+	player.exit_vehicle()
+	craft.free()
+
+	# At night against two of them, held at the moment of the shot.
+	_main.day_night.set_time(22.0)
+	player.global_position = here
+	player.velocity = Vector3.ZERO
+	player.set_facing(0.0)
+	foe.global_position = here + Vector3(-2.4, 0, -11)
+	var other: Node3D = load("res://core/person.gd").new()
+	other.setup(&"pedestrian", _main.region.get("city", {}), Vector2i.ZERO, 0, 2, {"shirt": "teal_dark", "pants": "navy"})
+	_main.npc_root.add_child(other)
+	other.set_process(false)
+	other.global_position = here + Vector3(1.6, 0, -13)
+	var guns: Array[RefCounted] = []
+	for one: Node3D in [foe, other]:
+		var gun: RefCounted = load("res://core/gunman.gd").new(one, "base.smg", 0.2)
+		gun.dice.seed = 6
+		gun.runs = false
+		gun.foe = player
+		guns.append(gun)
+	gunplay.draw(0)
+	gunplay.hold_aim(true)
+	for i in 100:
+		GameState.health = 100.0
+		var way: Vector3 = (foe.global_position + Vector3.UP * 1.2 - rig._camera.global_position).normalized()
+		rig.yaw = atan2(-way.x, -way.z)
+		rig.pitch = asin(way.y)
+		if i > 20:
+			for gun in guns:
+				gun.fight(1.0 / 60.0)
+		await get_tree().physics_frame
+	gunplay.pull(true)
+	await _wait(2)
+	gunplay.pull(false)
+	_hold_the_flash()
+	_main.hud.visible = true
+	var eye: Transform3D = rig._camera.global_transform
+	await _shot("arms_night", eye.origin, eye.origin - eye.basis.z, rig._camera.fov)
+	_main.hud.visible = false
+	_hold_the_flash()
+	await _shot("arms_night_aside", here + Vector3(6.0, 1.8, -3.0), here + Vector3(-0.5, 1.0, -7.0), 62)
+	gunplay.hold_aim(false)
+	for one: Node3D in [foe, other]:
+		one.free()
+
+	# The bench at the end of the counter.
+	var store: Node = _main.systems["gun_store"]
+	if not store.shop.is_empty():
+		_main.day_night.set_time(12.0)
+		_main.update_shops()
+		gunplay.strip()
+		gunplay.take("base.rifle", -1, ["base.scope"])
+		gunplay.draw(0)
+		var bench: Node3D = store.bench
+		_main.terrain.build_near_now(bench.global_position)
+		player.global_position = bench.global_transform * Vector3(0.0, -0.9, 1.0)
+		await _wait(40)
+		bench.at = bench.options("base.rifle").find("base.suppressor")
+		await _wait(20)
+		player.visible = false
+		await _shot("arms_bench", bench.global_transform * Vector3(0.35, 0.75, 1.0), bench.global_transform * Vector3(0.0, 0.05, 0.0), 58)
+		player.visible = true
+	gunplay.strip()
+
+
+## At the wheel, your weapon up and on `at`.
+func _aim_from_seat(at: Vector3) -> void:
+	var rig: Node3D = _main.camera_rig
+	_main.systems["gunplay"].hold_aim(true)
+	for i in 60:
+		var way: Vector3 = (at - rig._camera.global_position).normalized()
+		rig.yaw = atan2(-way.x, -way.z)
+		rig.pitch = asin(way.y)
+		await get_tree().physics_frame
+
+
+func _hold_the_flash() -> void:
+	var shots: Node3D = _main.systems["shots"]
+	for i in shots._flash_left.size():
+		shots._flash_left[i] = 5.0 if shots._flash_left[i] > 0.0 else 0.0
+	for i in shots._tracer_left.size():
+		shots._tracer_left[i] = 5.0 if shots._tracer_left[i] > 0.0 else 0.0
+
+
 ## Weapons: each by itself, one of each class in hand from the side, worn, aimed in the
 ## street as you see it, someone armed behind a car, the store, and what fire looks like.
 func _weapons() -> void:
@@ -645,6 +1106,8 @@ func _weapons() -> void:
 	await _wait(90)
 	await _shot("guns_fire", Vector3(3.6, 1.8, 38), Vector3(1.0, 0.9, 30), 55)
 	_main.day_night.set_time(16.0)
+	# (Or the police come for the shot, and take the guns before they are all drawn.)
+	_main.wanted.clear()
 
 	# You, down behind a parked car, and up to aim over it.
 	var cover: Node = _main.systems["cover"]
@@ -909,7 +1372,8 @@ func _street_life() -> void:
 		var one := _at_a(scenarios, place)
 		if one:
 			await _wait(30)
-			await _where_they_are("life_" + place, one.global_position, 5.5)
+			if is_instance_valid(one):  # (they may have had enough of it)
+				await _where_they_are("life_" + place, one.global_position, 5.5)
 	# A car on fire, those who film it, and who comes to put it out.
 	var car: Node3D = _main._find_by_key("vehicle:1")
 	await _go(car.global_position + Vector3(20, 0, 0))

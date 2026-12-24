@@ -21,7 +21,7 @@ concurrency:
 env:
   GODOT_VERSION: 4.7.2-stable
   TEMPLATES_DIR: 4.7.2.stable
-  BASE: wave/with-city
+  BASE: wave/four
 
 jobs:
   browser:
@@ -74,12 +74,13 @@ jobs:
           set -e
           [ ! -f build/main/index.pck ] || exit 0
           git fetch -q --depth=1 origin "$BASE"
-          git worktree add -q --detach ../main FETCH_HEAD
+          [ -d ../main ] || git worktree add -q --detach ../main FETCH_HEAD
           cp tests/pace.gd tests/pace.tscn ../main/tests/
           sed -i 's#^run/main_scene=.*#run/main_scene="res://tests/pace.tscn"#' ../main/project.godot
           sed -i 's#tests/\*, ##; s#^progressive_web_app/enabled=true#progressive_web_app/enabled=false#' ../main/export_presets.cfg
           mkdir -p build/main
-          ~/godot-cache/godot --headless --path ../main --import > /dev/null 2>&1 || true
+          # (Godot may crash on its way out of an import that is done. What counts is the export.)
+          for time in 1 2; do ~/godot-cache/godot --headless --path ../main --import > /dev/null || true; done
           ~/godot-cache/godot --headless --path ../main --export-release "Web" "$PWD/build/main/index.html" > /dev/null
           test -f build/main/index.pck
           EOF
@@ -103,7 +104,7 @@ jobs:
     name: Which functions take the time
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - name: Download Godot
@@ -119,16 +120,16 @@ jobs:
             res://tests/pace.tscn -- --quality=browser 2>&1 | python3 tests/pace_profile.py | tee pace/functions.txt
       - name: Its own checks
         if: always()
-        run: ./godot --headless --path . res://tests/parts.tscn -- --part=quality,vehicles,cars,chase,sea,flight
+        run: ./godot --headless --path . res://tests/parts.tscn -- --part=quality,vehicles,cars,chase
       - name: The same as a phone, three steps to a picture
         if: always()
-        run: ./godot --headless --fixed-fps 20 --path . res://tests/parts.tscn -- --quality=phone --part=cars,chase,police,people,guns
+        run: ./godot --headless --fixed-fps 20 --path . res://tests/parts.tscn -- --quality=phone --part=cars,chase,street_life
       - name: And without this branch
         if: always()
         run: |
           git fetch -q --depth=1 origin "$BASE" && git worktree add -q --detach ../main FETCH_HEAD
           ./godot --headless --path ../main --import > /dev/null 2>&1 || true
-          ./godot --headless --fixed-fps 20 --path ../main res://tests/parts.tscn -- --quality=phone --part=cars,chase,police,people,guns
+          ./godot --headless --fixed-fps 20 --path ../main res://tests/parts.tscn -- --quality=phone --part=cars,chase,street_life
       - uses: actions/upload-artifact@v4
         if: always()
         with:

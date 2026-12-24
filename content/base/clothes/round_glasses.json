@@ -1,0 +1,10 @@
+{
+  "id": "base.round_glasses",
+  "name": {"en": "Round glasses", "id": "Kacamata bulat"},
+  "license": "CC0-1.0",
+  "author": "Openville",
+  "part": "glasses",
+  "price": 38,
+  "colors": ["dark", "mustard"],
+  "shape": "round"
+}

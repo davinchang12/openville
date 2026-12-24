@@ -1,0 +1,28 @@
+{
+	"id": "base.sticky_bomb",
+	"name": {"en": "Limpet charge", "id": "Bom tempel Limpet"},
+	"class": "thrown",
+	"carry": "thrown",
+	"hold": "throw",
+	"one_handed": true,
+	"damage": 210,
+	"parts": {"head": 1, "torso": 1, "limb": 1},
+	"reach": 45,
+	"rate": 1.4,
+	"throw": 13,
+	"sticks": true,
+	"blast": 6.5,
+	"most": 5,
+	"economy": {"price": 180},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors",
+	"model": {"parts": [
+		{"type": "rounded", "size": [0.085, 0.045, 0.12], "radius": 0.014, "offset": [0, 0, 0], "color": "mustard", "material": "carpaint"},
+		{"type": "rounded", "size": [0.09, 0.02, 0.126], "radius": 0.008, "offset": [0, -0.018, 0], "color": "dark", "material": "plastic"},
+		{"type": "rounded", "size": [0.05, 0.018, 0.05], "radius": 0.006, "offset": [0, 0.027, -0.02], "color": "dark", "material": "plastic"},
+		{"type": "rounded", "size": [0.03, 0.006, 0.018], "radius": 0.0025, "offset": [0, 0.037, -0.02], "color": "red", "material": "plastic"},
+		{"type": "cylinder", "size": [0.006, 0.05, 0.006], "offset": [0.022, 0.045, 0.03], "color": "chrome", "material": "metal"},
+		{"type": "rounded", "size": [0.006, 0.006, 0.08], "radius": 0.0025, "offset": [-0.028, 0.026, 0.01], "color": "yellow", "material": "plastic"},
+		{"type": "rounded", "size": [0.006, 0.006, 0.08], "radius": 0.0025, "offset": [-0.018, 0.026, 0.01], "color": "red", "material": "plastic"}
+	]}
+}

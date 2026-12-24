@@ -1,0 +1,166 @@
+{
+ "id": "base.divers_helmet",
+ "name": {
+  "en": "Diver's helmet",
+  "id": "Helm penyelam kuno"
+ },
+ "tags": [
+  "relic"
+ ],
+ "economy": {
+  "price": 2600
+ },
+ "model": {
+  "parts": [
+   {
+    "type": "sphere",
+    "size": [
+     0.36,
+     0.38,
+     0.36
+    ],
+    "color": "brass",
+    "material": "metal",
+    "offset": [
+     0,
+     0.3,
+     0
+    ]
+   },
+   {
+    "type": "loft",
+    "color": "brass",
+    "material": "metal",
+    "corner": 1.0,
+    "points": 16,
+    "rot": [
+     -90,
+     0,
+     0
+    ],
+    "sections": [
+     [
+      0,
+      0.26,
+      0.26,
+      -0.2,
+      0.2
+     ],
+     [
+      0.04,
+      0.26,
+      0.26,
+      -0.2,
+      0.2
+     ],
+     [
+      0.12,
+      0.16,
+      0.16,
+      -0.16,
+      0.16
+     ]
+    ]
+   },
+   {
+    "type": "cylinder",
+    "size": [
+     0.18,
+     0.05,
+     0.18
+    ],
+    "color": "brass",
+    "material": "metal",
+    "offset": [
+     0,
+     0.31,
+     -0.175
+    ],
+    "rot": [
+     90,
+     0,
+     0
+    ]
+   },
+   {
+    "type": "cylinder",
+    "size": [
+     0.13,
+     0.06,
+     0.13
+    ],
+    "color": "dark",
+    "material": "glass",
+    "offset": [
+     0,
+     0.31,
+     -0.178
+    ],
+    "rot": [
+     90,
+     0,
+     0
+    ]
+   },
+   {
+    "type": "cylinder",
+    "size": [
+     0.13,
+     0.05,
+     0.13
+    ],
+    "color": "brass",
+    "material": "metal",
+    "offset": [
+     0.165,
+     0.32,
+     -0.03
+    ],
+    "rot": [
+     0,
+     0,
+     90
+    ],
+    "mirror": true
+   },
+   {
+    "type": "cylinder",
+    "size": [
+     0.09,
+     0.06,
+     0.09
+    ],
+    "color": "dark",
+    "material": "glass",
+    "offset": [
+     0.168,
+     0.32,
+     -0.03
+    ],
+    "rot": [
+     0,
+     0,
+     90
+    ],
+    "mirror": true
+   },
+   {
+    "type": "cylinder",
+    "size": [
+     0.08,
+     0.06,
+     0.08
+    ],
+    "color": "brass",
+    "material": "metal",
+    "offset": [
+     0,
+     0.5,
+     0.04
+    ]
+   }
+  ]
+ },
+ "license": "CC-BY-4.0",
+ "author": "openville-contributors"
+}

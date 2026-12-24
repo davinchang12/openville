@@ -1,5 +1,5 @@
-extends "res://core/vehicle.gd"
-## The police at sea: a boat like any other (core/vehicle.gd), with officers at the wheel
+extends "res://core/boat.gd"
+## The police at sea: a boat like any other (core/boat.gd), with officers at the wheel
 ## who come for you while you are wanted and on the water. It lies alongside once it has
 ## you, and whoever has stopped there is arrested. It keeps to water as deep as any boat
 ## needs: over a sandbank, up a creek or at the beach, it can only wait.

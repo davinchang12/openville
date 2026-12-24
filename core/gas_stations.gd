@@ -8,11 +8,15 @@ const MeshBatcher := preload("res://core/mesh_batcher.gd")
 
 const PAD := Vector2(16.0, 12.0)   # forecourt, along the road and across it (fits the pad)
 const PUMP_REACH := 3.5
+## From the middle of a boat to where it takes fuel: it is longer than a car.
+const DOCK_REACH := 9.0
 const LITRES_PER_SECOND := 10.0
 
 var price := 1.5   # per litre (region "fuel_price")
 ## World positions of the pumps.
 var pumps: Array[Vector3] = []
+## And of those for boats.
+var docks: Array[Vector3] = []
 var refuelling := false
 ## Damage repair at the pumps, per point of health (region "repair_price").
 var repair_price := 1.0
@@ -86,10 +90,20 @@ func _build(site: Dictionary, body: StaticBody3D, batch: MeshBatcher, labels: No
 		label.visibility_range_end = 250.0
 		labels.add_child(label)
 		label.global_transform = xf * Transform3D(Basis(Vector3.UP, PI * 0.5 * face), Vector3(-PAD.y * 0.5 + 0.5 + face * 0.11, 5.4, PAD.x * 0.5 - 0.5))
+	_mark(site["center"])
+
+
+## A pump at the water, where a harbour has one (core/harbour.gd).
+func add_dock(at: Vector3) -> void:
+	docks.append(at)
+	_mark(at)
+
+
+func _mark(at: Vector3) -> void:
 	var marker := Marker3D.new()
 	marker.add_to_group("gas_station")
 	add_child(marker)
-	marker.global_position = site["center"]
+	marker.global_position = at
 
 
 func _process(delta: float) -> void:
@@ -102,9 +116,9 @@ func _process(delta: float) -> void:
 	var near := false
 	# Any land vehicle: one without a tank (fuel_capacity 0) has nothing to fill, but its
 	# dents still get fixed.
-	if v and not v.water and absf(v.speed) < 0.5:
-		for p in pumps:
-			if Vector2(p.x - v.global_position.x, p.z - v.global_position.z).length() < PUMP_REACH:
+	if v and absf(v.speed) < 0.5:
+		for p in docks if v.water else pumps:
+			if Vector2(p.x - v.global_position.x, p.z - v.global_position.z).length() < (DOCK_REACH if v.water else PUMP_REACH):
 				near = true
 				break
 	if near and v.fuel < v.fuel_capacity - 0.05:

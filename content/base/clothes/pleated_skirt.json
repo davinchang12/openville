@@ -1,0 +1,10 @@
+{
+  "id": "base.pleated_skirt",
+  "name": {"en": "Pleated skirt", "id": "Rok lipit"},
+  "license": "CC0-1.0",
+  "author": "Openville",
+  "part": "bottom",
+  "price": 48,
+  "colors": ["dark", "wall_grey"],
+  "legs": "skirt"
+}

@@ -13,6 +13,7 @@
 		"en": "If it's about money, sit down. If it's not, be quick.",
 		"id": "Kalau soal uang, duduk dulu. Kalau bukan, cepat aja."
 	},
+	"along": {"weapon": "base.revolver"},
 	"license": "CC-BY-4.0",
 	"author": "openville-contributors"
 }

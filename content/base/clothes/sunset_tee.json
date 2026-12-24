@@ -1,0 +1,12 @@
+{
+  "id": "base.sunset_tee",
+  "name": {"en": "Sunset T-shirt", "id": "Kaos senja"},
+  "license": "CC0-1.0",
+  "author": "Openville",
+  "part": "top",
+  "price": 22,
+  "colors": ["white", "dark", "teal_dark"],
+  "cut": "tee",
+  "print": "sunset",
+  "print_color": "orange"
+}

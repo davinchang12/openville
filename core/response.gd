@@ -36,6 +36,9 @@ const TOO_FAR := 420.0
 ## How fast you have to be going to be headed off (m/s), and how far ahead of you (m).
 const HEADED_OFF_FROM := 7.0
 const BLOCK_AT := Vector2(100, 230)
+## Nobody is driving this near to where cars are put across the road (m): who comes later
+## sees them in time.
+const ROOM_TO_STOP := 20.0
 ## The patrols of the country: how often they are looked at (s), and how near a town's
 ## middle you are for it to have its officer (m).
 const PATROLS_EVERY := 2.0
@@ -120,6 +123,15 @@ func send_car(kind: String) -> Node3D:
 
 
 func _car_near(id: String, near: Vector3, from: Vector2, kind: String, only := -1) -> Node3D:
+	var car := put_car(id, near, from, only)
+	if car:
+		cars.append([car, kind])
+	return car
+
+
+## Any car, on a lane between `from.x` and `from.y` metres from `near` and out of sight; on a
+## kind of lane (core/lanes.gd) if `only` says so. Null: nowhere just now.
+func put_car(id: String, near: Vector3, from: Vector2, only := -1) -> Node3D:
 	var lanes: RefCounted = world.lanes
 	for attempt in 40:
 		# (Anywhere in that ring, and from there to the lane that is nearest.)
@@ -136,14 +148,13 @@ func _car_near(id: String, near: Vector3, from: Vector2, kind: String, only := -
 		car.sent = true
 		car.setup(traffic, id, Content.vehicles[id], lane, lanes.next_point(lane, at), at, _rng.randf_range(9.0, 13.0))
 		traffic.add_child(car)
-		cars.append([car, kind])
 		return car
 	return null
 
 
-func _taken(at: Vector3) -> bool:
-	for car: Node3D in Nearby.around(TrafficCar.ON_WHEELS, at, 10.0):
-		if car.global_position.distance_to(at) < 10.0:
+func _taken(at: Vector3, metres := 10.0) -> bool:
+	for car: Node3D in Nearby.around(TrafficCar.ON_WHEELS, at, metres):
+		if car.global_position.distance_to(at) < metres:
 			return true
 	return false
 
@@ -181,7 +192,7 @@ func block_the_road() -> Node3D:
 	while metres < BLOCK_AT.y:
 		var place := Roadblock.ahead_of(world, car.global_position, going, metres)
 		metres += 18.0
-		if place.is_empty() or Around.in_view(world, place["at"] + Vector3.UP, 170.0) or _taken(place["at"]):
+		if place.is_empty() or Around.in_view(world, place["at"] + Vector3.UP, 170.0) or _taken(place["at"], ROOM_TO_STOP):
 			continue
 		var ids: Array[String] = [_vehicle_for("cars"), _vehicle_for("vans" if wanted.stars >= 4 else "cars"), _vehicle_for("cars")]
 		var block := Roadblock.new()

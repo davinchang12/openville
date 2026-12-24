@@ -23,6 +23,7 @@
 	"sound": "sounds/shot_rifle.wav",
 	"pitch": 1.0,
 	"muzzle": [0, 0.07, -0.56],
+	"mounts": {"muzzle": [0, 0.07, -0.56], "sight": [0, 0.102, -0.02], "magazine": [0, -0.142, -0.128], "under": [0, 0.036, -0.3]},
 	"left_hand": [0, 0.03, -0.29],
 	"economy": {"price": 2400},
 	"license": "CC-BY-4.0",
@@ -39,8 +40,8 @@
 		{"type": "loft", "sections": [[0.17, 0.0125, 0.0125, 0.04, 0.085], [0.21, 0.0165, 0.015, -0.005, 0.09], [0.32, 0.0175, 0.016, -0.04, 0.091], [0.335, 0.015, 0.014, -0.034, 0.087]], "corner": 0.5, "points": 14, "color": "olive", "material": "plastic"},
 		{"type": "rounded", "size": [0.007, 0.005, 0.055], "radius": 0.0024, "offset": [0, -0.002, -0.035], "color": "gunmetal", "material": "metal"},
 		{"type": "rounded", "size": [0.014, 0.008, 0.2], "radius": 0.003, "offset": [0, 0.0985, -0.02], "color": "dark", "material": "metal"},
-		{"type": "rounded", "size": [0.026, 0.03, 0.045], "radius": 0.009, "offset": [0, 0.119, -0.02], "color": "dark", "material": "plastic"},
-		{"type": "rounded", "size": [0.016, 0.018, 0.047], "radius": 0.006, "offset": [0, 0.121, -0.02], "color": "glass", "material": "glass"},
+		{"type": "rounded", "size": [0.026, 0.03, 0.045], "radius": 0.009, "offset": [0, 0.119, -0.02], "mount": "sight", "color": "dark", "material": "plastic"},
+		{"type": "rounded", "size": [0.016, 0.018, 0.047], "radius": 0.006, "offset": [0, 0.121, -0.02], "mount": "sight", "color": "glass", "material": "glass"},
 		{"type": "rounded", "size": [0.005, 0.03, 0.006], "radius": 0.002, "offset": [0, 0.106, -0.375], "color": "dark", "material": "metal"}
 	]}
 }

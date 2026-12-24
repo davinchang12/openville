@@ -23,6 +23,8 @@
 	"sound": "sounds/shot_light.wav",
 	"pitch": 1.25,
 	"muzzle": [0, 0.062, -0.285],
+	"one_handed": true,
+	"mounts": {"muzzle": [0, 0.062, -0.285], "sight": [0, 0.088, -0.05], "magazine": [0, -0.18, -0.076], "under": [0, 0.004, -0.15]},
 	"left_hand": [0, 0.03, -0.175],
 	"economy": {"price": 1200},
 	"license": "CC-BY-4.0",

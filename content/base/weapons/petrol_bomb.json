@@ -4,6 +4,7 @@
 	"class": "thrown",
 	"carry": "thrown",
 	"hold": "throw",
+	"one_handed": true,
 	"damage": 26,
 	"parts": {"head": 1, "torso": 1, "limb": 1},
 	"reach": 45,

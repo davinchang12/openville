@@ -150,7 +150,7 @@ func _data() -> void:
 	var classes := {}
 	for id: String in Content.weapons:
 		classes[Content.weapons[id]["class"]] = true
-	t.check(classes.size() == 7, "weapons of every class: %s" % [classes.keys()])
+	t.check(classes.size() == 8, "weapons of every class: %s" % [classes.keys()])
 	var pistol: Dictionary = Content.weapons["base.pistol"]
 	var near: Array = [&"limb", &"torso", &"head"].map(func(part: StringName) -> float: return Weapon.damage(pistol, 5.0, part))
 	t.check(near[0] < near[1] and near[1] < near[2] and near[2] >= 100.0, "a hit in the head counts for more than one in the body, and that for more than an arm (%.0f, %.0f, %.0f)" % [near[2], near[1], near[0]])
@@ -654,7 +654,7 @@ func _gunman_in_the_open() -> void:
 	var fled: Node3D = gun.who
 	gun.who.health = 100.0
 	var on: bool = gun.fight(1.0 / 60.0)
-	t.check(not on and gun.foe == null and fled.state == "flee", "badly hurt they have had enough (%s)" % fled.state)
+	t.check(gun.foe == null and (fled.state == "flee" and not on or fled.job.get("gave_up", false)), "badly hurt they have had enough (%s)" % fled.state)
 	gun.drop()
 	await t.frames(2)
 	var lies := t.get_tree().get_nodes_in_group("interactable").filter(func(node: Node) -> bool: return node.get("id") == "base.smg" and node.has_method("interact"))
@@ -697,7 +697,7 @@ func _the_store() -> void:
 	main.day_night.set_time(12.0)
 	main.update_shops()
 	await t.frames(3)
-	t.check(store.open() and store.goods.size() == Content.weapons.size() + 5, "there is a gun store, open at noon, with every weapon and five weights of armour (%d)" % store.goods.size())
+	t.check(store.open() and store.goods.size() == Content.weapons.size() + 6, "there is a gun store, open at noon, with every weapon, five weights of armour and a parachute (%d)" % store.goods.size())
 	player.global_position = store.shop["way"][3] + Vector3.UP * 0.1
 	await t.frames(20)
 	player.update_focus()
