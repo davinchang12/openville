@@ -1,6 +1,7 @@
 extends RefCounted
 ## The city from afar: for each square of blocks one mesh, every building a box or two with
-## its windows drawn on by core/facade.gdshader, every tree a lump of green. A block that
+## its windows drawn on by core/facade.gdshader, every tree a stem and
+## a lump of green or a palm's few fronds. A block that
 ## stands there in full just now is folded away in it by the shader (its number is in the
 ## vertices): so nothing here is ever made anew, whatever comes and goes around you.
 
@@ -93,9 +94,12 @@ func _add_block(b: Dictionary) -> void:
 		for m: Dictionary in Buildings.masses(lot):
 			_mass(lot["at"], m, int(lot["own"]), number)
 	var palms: bool = "palm" in _lots.style_of(b["district"]).get("street_trees", []) or b["shore"] == "beach" or b["shore"] == "marina"
-	var crown := Transform3D(Basis.from_scale(Vector3(3.6, 1.7, 3.6)), Vector3(0, 7.3, 0)) if palms else Transform3D(Basis.from_scale(Vector3(4.4, 4.6, 4.4)), Vector3(0, 4.9, 0))
+	var crown := Transform3D(Basis.from_scale(Vector3(4.6, 2.4, 4.6)), Vector3(0, 7.3, 0)) if palms else Transform3D(Basis.from_scale(Vector3(4.4, 4.6, 4.4)), Vector3(0, 4.9, 0))
+	var stem := Transform3D(Basis.from_scale(Vector3(0.3, 7.4, 0.3) if palms else Vector3(0.36, 3.6, 0.36)), Vector3.ZERO)
 	for tree: Array in b["trees"]:
-		_shape(_unit("lump"), Transform3D(Basis(), tree[0]) * crown, Color("5d8f3c") if palms else Color("4a7a38"), plain)
+		var at := Transform3D(Basis(), tree[0])
+		_shape(_unit("stem"), at * stem, Color("a08d72") if palms else Color("7a5c42"), plain)
+		_shape(_unit("fronds" if palms else "lump"), at * crown, Color("5d8f3c") if palms else Color("4a7a38"), plain)
 
 
 func _mass(at: Transform3D, m: Dictionary, own: int, number: int) -> void:
@@ -140,8 +144,8 @@ func _shape(shape: Array, at: Transform3D, color: Color, code: float, windows :=
 
 
 ## Pieces of a box 1 m each way round its middle, with windows from (0, 0) to (1, 1): the
-## walls facing along z ("front"), those along x ("side"), and what is on "top"; and a
-## "lump" for a tree.
+## walls facing along z ("front"), those along x ("side"), and what is on "top"; and for
+## a tree its "stem" (from the ground up) and a "lump" or "fronds".
 static func _unit(what: String) -> Array:
 	if _shapes.has(what):
 		return _shapes[what]
@@ -175,6 +179,24 @@ static func _unit(what: String) -> Array:
 				v.append_array([Vector3(0, 0.5, 0), a, b, Vector3(0, -0.5, 0), b, a])
 				n.append_array([Vector3.UP, (a + Vector3(0, 0.3, 0)).normalized(), (b + Vector3(0, 0.3, 0)).normalized(), Vector3.DOWN, b.normalized(), a.normalized()])
 				for m in 6:
+					uv.append(Vector2.ZERO)
+		"stem":
+			for k in 3:
+				var a := Vector3(cos(k * TAU / 3.0), 0, sin(k * TAU / 3.0)) * 0.5
+				var b := Vector3(cos((k + 1) * TAU / 3.0), 0, sin((k + 1) * TAU / 3.0)) * 0.5
+				v.append_array([a, b, a + Vector3.UP, a + Vector3.UP, b, b + Vector3.UP])
+				for m in 6:
+					n.append((a + b).normalized())
+					uv.append(Vector2.ZERO)
+		"fronds":
+			# (Each a blade that rises and hangs, seen from both sides.)
+			for k in 7:
+				var out := Vector3(cos(k * TAU / 7.0), 0, sin(k * TAU / 7.0))
+				var side := Vector3(-out.z, 0, out.x) * 0.13
+				var blade := [Vector3.ZERO, out * 0.3 + side + Vector3(0, 0.16, 0), out * 0.5 - Vector3(0, 0.34, 0), out * 0.3 - side + Vector3(0, 0.16, 0)]
+				for corner: int in [0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2]:
+					v.append(blade[corner])
+					n.append((Vector3.UP + out * 0.4).normalized())
 					uv.append(Vector2.ZERO)
 	_shapes[what] = [v, n, uv]
 	return _shapes[what]
