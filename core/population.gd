@@ -202,6 +202,11 @@ func _out_on_a_block(role: StringName, at: Vector3, first: bool) -> bool:
 	var busiest := 1.0
 	for attempt in TRIES_AT_FIRST if first else TRIES:
 		var block: Vector2i = _blocks[_dice.randi() % _blocks.size()]
+		if _going.length() < DRIVING * 0.5:
+			# (On foot, the nearer of two: the street you are in is the one to be full.)
+			var other: Vector2i = _blocks[_dice.randi() % _blocks.size()]
+			if _plan.distance(other, Vector2(at.x, at.z)) < _plan.distance(block, Vector2(at.x, at.z)):
+				block = other
 		var district := _district(_plan.district(block))
 		var here := at_hour(district.get("people", []), hour)
 		busiest = maxf(busiest, here)
