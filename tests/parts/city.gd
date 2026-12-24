@@ -386,6 +386,44 @@ func _check_people(t: Node) -> void:
 	var population: Node = _main.systems["population"]
 	t.check(is_equal_approx(Population.at_hour([0, 10], 6.0), 0.0) and is_equal_approx(Population.at_hour([0, 10], 12.0), 5.0) and is_equal_approx(Population.at_hour([0, 10], 0.0), 5.0), "between two numbers of a table is between them")
 	var middle: Dictionary = _city.lots.district_middles()
+	# However the dice fall, a street is full once you are put down in it: one car that finds no
+	# place is not the last.
+	var downtown := _plan.pavement(middle["glasswater"])
+	_main.day_night.set_time(13.0)
+	_put(Vector3(downtown.x, 0.2, downtown.y))
+	var full: Array[Vector2i] = []
+	for throw in 40:
+		for one in population.people:
+			if is_instance_valid(one):
+				one.queue_free()
+		for car: Node3D in _main.traffic.cars():
+			_main.traffic.retire(car)
+		await t.frames(2)
+		population._dice.seed = throw
+		_main.traffic.rng.seed = throw
+		population._fill(_main.player.global_position)
+		full.append(Vector2i(population.people.size() + t.get_tree().get_node_count_in_group(&"passengers"), _main.traffic.cars().size()))
+	var should := Vector2i(population.wanted("people", _main.player.global_position), population.wanted("cars", _main.player.global_position))
+	t.check(full.all(func(many: Vector2i) -> bool: return many.x >= should.x and many.y >= should.y), "downtown at noon is as full as it should be every time (%s, of %s)" % [full, should])
+	# A car comes half a look after the people. Were you put down somewhere else in between, none
+	# comes where you were: it might stand right before whoever is still there.
+	for car: Node3D in _main.traffic.cars():
+		_main.traffic.retire(car)
+	await t.frames(2)
+	var here: Vector3 = _main.player.global_position
+	var late: Array[int] = []
+	for off: float in [Population.JUMP + 40.0, 0.0]:
+		_main.player.global_position = here + Vector3(off, 0, 0)
+		var before: int = _main.traffic.cars().size()
+		for throw in 40:
+			_main.traffic.rng.seed = throw
+			population._at = here
+			population._cars_due = true
+			population._look_in = Population.LOOK * 0.5
+			population._process(0.0)
+		late.append(_main.traffic.cars().size() - before)
+	_put(here)
+	t.check(late[0] == 0 and late[1] > 0, "put down elsewhere between a look and its car, none comes to where you were (%d in 40 goes; where you still are, %d)" % late)
 	var out := {}
 	for district: String in ["glasswater", "lantern_row", "banyan_gardens"]:
 		var on := _plan.pavement(middle[district])

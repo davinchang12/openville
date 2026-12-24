@@ -85,6 +85,7 @@ var _gun: RefCounted
 var _gunner: CarGunner
 var _looks_in := 0.0
 var _lands_in := 0.0
+var _hit_by: Node3D
 
 
 ## def: their file in people/. look: what a mission has them wear instead.
@@ -202,15 +203,16 @@ func _drop_gun() -> void:
 		_gun.drop()
 
 
-## With you and armed: whoever of the other side is up and fighting is fired at.
+## With you and armed: whoever of the other side is up and fighting is fired at, and before
+## that whoever goes for them (a passer-by who was hit by a shot that went past, say).
 func _covers_you(delta: float) -> bool:
 	if weapon == "" or not is_instance_valid(_leader) or _flat(_leader.global_position, global_position) > COVERS:
 		return false
 	_looks_in -= delta
 	if _looks_in <= 0.0:
 		_looks_in = LOOKS
-		var nearest: Node3D = null
-		for one: Node3D in get_tree().get_nodes_in_group("fair_game"):
+		var nearest: Node3D = _hit_by if is_instance_valid(_hit_by) and _hit_by.state == "fight" and _hit_by.get("_foe") == self else null
+		for one: Node3D in get_tree().get_nodes_in_group("fair_game") if nearest == null else []:
 			if one.get("order") == "fight" and one.state == "stand" and _flat(one.global_position, global_position) < COVERS \
 					and (nearest == null or _flat(one.global_position, global_position) < _flat(nearest.global_position, global_position)):
 				nearest = one
@@ -261,6 +263,8 @@ func take_hit(damage: float, from: Node3D) -> void:
 		run_from(from.global_position if from else global_position)
 	elif foe and from:
 		fight(from)
+	elif from and from.is_in_group("npc"):
+		_hit_by = from
 
 
 func _go_down() -> void:

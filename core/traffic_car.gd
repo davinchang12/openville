@@ -64,6 +64,10 @@ var _blocked_by_player := 0.0
 var _complain_cooldown := 0.0
 var _stunned := 0.0
 var _engine: AudioStreamPlayer3D
+## Of its definition, what it asks for in every step.
+var _flat_out := 20.0
+var _pitch := 1.0
+var _on_two := false
 var lights: Node3D
 var paint := ""  # (by where it set out from, as its driver is)
 
@@ -201,8 +205,8 @@ const DRIVER_GONE := 60.0
 var _look_at_driver := 0.0
 ## Times the player was close enough that it had to work out whether it ran into them.
 var people_examined := 0
-## Seconds it has not driven yet, whether it lets them add up until the next picture, and
-## the step of the game that the last one showed.
+## Seconds it has not driven yet, whether it lets them add up until the next picture (and is
+## not woken for the steps between), and the step of the game that the last one showed.
 var _owed := 0.0
 var _waits := false
 var _shown_at := 0
@@ -238,6 +242,9 @@ func setup(p_traffic: Node, p_vehicle_id: String, p_def: Dictionary, lane: int, 
 	add_child(model)
 	_model = model
 	mass = float(def.get("mass", mass))
+	_flat_out = float(def.get("max_speed", _flat_out))
+	_pitch = float(def.get("engine_pitch", _pitch))
+	_on_two = def.has("two_wheels")
 	lights = VehicleLights.new()
 	lights.setup(model)
 	model.add_child(lights)
@@ -940,15 +947,19 @@ func _behind_one_that_stopped() -> bool:
 ## a car was in between. One that is not CLOSE to you then drives once a picture, as far as
 ## the steps go together.
 func _physics_process(delta: float) -> void:
-	_owed += delta
-	if not _waits:
-		_go_on(_owed)
+	_go_on(_owed + delta)
 
 
 func _process(_delta: float) -> void:
 	var step := Engine.get_physics_frames()
-	_waits = Screen.sparing and step > _shown_at + 1 and not _is_close()
+	if _waits:
+		# (They are counted while the game is paused too: no picture has more than so many.)
+		_owed += mini(step - _shown_at, Engine.max_physics_steps_per_frame) * get_physics_process_delta_time()
 	_shown_at = step
+	var waits := Screen.sparing and not _is_close()
+	if waits != _waits:
+		_waits = waits
+		set_physics_process(not waits)
 	if _owed > 0.0 and not (_waits and _owed < _patience()):
 		_go_on(_owed)
 
@@ -1117,8 +1128,11 @@ func _along(delta: float) -> void:
 	if stop_at != INF:
 		step = minf(step, maxf(0.0, stop_at - 0.9))
 	if _engine:
-		_gears.step(speed / float(def.get("max_speed", 20.0)), 0.7 if target_speed >= speed else 0.0, delta)
-		_engine.pitch_scale = float(def.get("engine_pitch", 1.0)) * _gears.note()
+		_gears.step(speed / _flat_out, 0.7 if target_speed >= speed else 0.0, delta)
+		# (A browser is told of every change, and it takes a hundredth to hear one.)
+		var note: float = _pitch * _gears.note()
+		if absf(note - _engine.pitch_scale) > 0.005:
+			_engine.pitch_scale = note
 	var dir := to_target.normalized()
 	var was_at := global_transform
 	if mind.backing() and _stunned <= 0.0:  # (not with someone at their door)
@@ -1130,18 +1144,22 @@ func _along(delta: float) -> void:
 		# (The nose points where it is really going: out, and back in.)
 		if speed > 0.5:
 			heading -= clampf((_aside - before) / (speed * delta), -0.7, 0.7)
+	# (To put a car where it is already costs as much as to move it: all that is on it is told.)
 	if _aside == 0.0 and before == 0.0:
 		_way = heading
-		global_position += dir * step
+		if step != 0.0:
+			global_position += dir * step
 	else:
 		if step != 0.0:  # (standing, it stays where it is: turning this takes it sideways)
 			_way = lerp_angle(_way, atan2(-dir.x, -dir.z), minf(1.0, 8.0 * delta))
 		var out := Basis(Vector3.UP, _way).x * _aside
-		global_position += dir * step - _out + out
-		_out = out
+		if step != 0.0 or out != _out:
+			global_position += dir * step - _out + out
+			_out = out
 	var turned := rotation.y
-	rotation.y = lerp_angle(rotation.y, heading, minf(1.0, 8.0 * delta))
-	if def.has("two_wheels"):
+	if absf(angle_difference(turned, heading)) > 0.0002:
+		rotation.y = lerp_angle(turned, heading, minf(1.0, 8.0 * delta))
+	if _on_two:
 		_model.rotation.z = clampf(atan2(speed * wrapf(rotation.y - turned, -PI, PI) / delta, 9.8), -0.7, 0.7)
 	if not _waits:
 		_run_into(was_at, delta)
