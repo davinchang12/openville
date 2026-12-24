@@ -55,6 +55,8 @@ Once GitHub Pages is on for this repository (Settings > Pages > Source: GitHub A
 | Crouch (running: slide; swimming: dive; from behind: take someone down with F) | C |
 | Vault, climb, pull up from a ledge | Space at it |
 | Whistle, crouched | Q |
+| Aim · fire · reload · next weapon | right mouse button · left mouse button or F · R · X or the wheel |
+| Behind cover and away from it | Z |
 | Slow time for a few seconds | T |
 | Camera: nearer, further, first person, cinematic at the wheel · look behind | V · B |
 | Radio, at the wheel | R |
