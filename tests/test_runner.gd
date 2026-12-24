@@ -5285,6 +5285,7 @@ func _run() -> void:
 	# The two halves together, on a real street: the car's side (who is in its way, the
 	# crime) and the body's side (the flight, the landing, getting up) were built apart.
 	_empty_the_lane()
+	var seam_others := _nobody_around(Vector3(0, 0, 30), 60.0)
 	_main.wanted.clear()
 	GameState.health = GameState.MAX_HEALTH
 	var seam_car: Node3D = _main.spawn_vehicle("base.hatchback", Vector3(-3, 0.3, 44), 0.0, "test:seam")
@@ -5292,7 +5293,7 @@ func _run() -> void:
 	var seam_onlooker := _stander(Vector3(2, 0.15, 30))
 	await frames(2)
 	var seam_run: Dictionary = await _run_at(player, seam_car, Vector3(-3, 0, 44), Vector3(0, 0, -1), 12.0, seam_walker, true)
-	check(seam_run["struck"] and seam_walker.state == "thrown" and not seam_onlooker.reports.is_empty(), "run down in the street in front of someone: off their feet, and seen (%s, %d to report, hit at %.1f m/s)" % [seam_walker.state, seam_onlooker.reports.size(), seam_run["blow"]])
+	check(seam_run["struck"] and seam_walker.state == "thrown" and not seam_onlooker.reports.is_empty(), "run down in the street in front of someone: off their feet, and seen (%s, %d to report, %d stars, hit at %.1f m/s)" % [seam_walker.state, seam_onlooker.reports.size(), _main.wanted.stars, seam_run["blow"]])
 	var seam_wait := 0
 	var seam_highest := 0.0
 	while seam_walker._airborne and seam_wait < 240:
@@ -5313,6 +5314,7 @@ func _run() -> void:
 	seam_walker.queue_free()
 	seam_onlooker.queue_free()
 	_main.wanted.clear()
+	_back_again(seam_others)
 
 	# You, on foot, and a car rolling down the street with nobody in it. (The street filled
 	# up again during that phone call: a car standing there would stop your tumble.)
@@ -7004,6 +7006,27 @@ func _empty_the_lane() -> int:
 			car.queue_free()
 			gone += 1
 	return gone
+
+
+## Nobody but those a check puts there: whoever else is around neither sees nor tells. (An
+## officer on their beat sees a crime at once, and has you arrested before anyone phones;
+## of passers-by only the nearest two phone.) Who it was, for _back_again().
+func _nobody_around(at: Vector3, reach: float) -> Array:
+	var out := []
+	for group in [&"npc", &"police"]:
+		for someone: Node3D in get_tree().get_nodes_in_group(group):
+			if someone.global_position.distance_to(at) < reach:
+				someone.remove_from_group(group)
+				out.append([someone, group])
+	Nearby._forget()
+	return out
+
+
+func _back_again(them: Array) -> void:
+	for one: Array in them:
+		if is_instance_valid(one[0]):
+			one[0].add_to_group(one[1])
+	Nearby._forget()
 
 
 func _stander(at: Vector3) -> Node3D:

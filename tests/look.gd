@@ -94,9 +94,9 @@ func _run() -> void:
 		await _studio()
 		await _plain()
 		await _island()
+		await _buttons()
 	if part in [0, 2]:
 		await _places()
-		await _buttons()
 		await _screens()
 	if part in [0, 3]:
 		await _steps()
