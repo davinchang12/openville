@@ -1,0 +1,441 @@
+extends Node
+## People with work for you, and the work: which missions (content/regions/<region>/missions/,
+## docs/missions.md) are there to be done now, who stands where with one at which hours, who
+## calls or writes when something is up, the one that is under way (core/mission_run.gd),
+## and which are done and how well.
+##
+## A mission that fails can be tried again from its last checkpoint; after three times it
+## can be let go, and the story goes on as if it had been done, without its money or its
+## medal. One that is done can be played again from the phone.
+
+const Run := preload("res://core/mission_run.gd")
+const Card := preload("res://core/mission_card.gd")
+const CastMember := preload("res://core/cast_member.gd")
+const Places := preload("res://core/places.gd")
+
+## Something about what there is to do has changed.
+signal changed
+## Somebody wrote or rang.
+signal message(from: String, text: String)
+## Something in the story came true (businesses, the market and the contacts listen).
+signal fact_changed(name: String)
+
+const SKIP_AFTER := 3
+const MEDALS := ["bronze", "silver", "gold"]
+## Someone waits where they said while you are this near (m), and is not there otherwise.
+const SEEN_FROM := 130.0
+const LOOK_EVERY := 0.5
+## From something having come up to the call about it (s).
+const CALLS_AFTER := 14.0
+const MESSAGES_KEPT := 40
+## Played again, a mission pays this share of what it did.
+const AGAIN := 0.1
+## What someone good at something makes of the time it takes: skill 1 to 5.
+const SKILL := [1.4, 1.4, 1.15, 0.95, 0.75, 0.6]
+
+var world: Node
+var card: Control
+## The mission under way, or null.
+var run: Node
+## Whether it is one already done, played again.
+var again := false
+## mission id -> "" (let go), "bronze", "silver", "gold"
+var done := {}
+var facts := {}
+## How often the one under way has failed.
+var failures := 0
+## [{from (a person's id), text ({en, id}), day, hour, read, mission}], the newest last.
+var messages: Array[Dictionary] = []
+
+var _told := {}  # mission id -> true: they have rung about it
+var _tell_in := {}
+var _givers := {}  # person id -> CastMember
+var _look := 0.0
+var _picture := {}  # the last picture taken: {from: Transform3D, fov, aspect}
+
+
+func setup(p_world: Node) -> void:
+	world = p_world
+	card = Card.new()
+	card.setup(self)
+	world.hud._root.add_child(card)
+
+
+# --- What is there to be done -----------------------------------------------------------
+
+func all() -> Array:
+	var mine := Content.missions.values().filter(func(def: Dictionary) -> bool: return String(def["id"]).begins_with(GameState.region_id + "."))
+	mine.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.get("order", 99)) < int(b.get("order", 99)))
+	return mine
+
+
+## Is it open to you: what comes before it done, and what it asks for so?
+func open(def: Dictionary) -> bool:
+	return not done.has(def["id"]) and def.get("after", []).all(func(id: String) -> bool: return done.has(id)) and holds(def.get("if", []))
+
+
+func offered() -> Array:
+	return all().filter(open)
+
+
+## What an "if" says: "name", "!name", "name=value", or all of a list of them.
+func holds(what: Variant, fact := Callable()) -> bool:
+	if what is Array:
+		return what.all(func(one: String) -> bool: return holds(one, fact))
+	var name_ := String(what)
+	var no := name_.begins_with("!")
+	name_ = name_.trim_prefix("!")
+	var wanted := name_.get_slice("=", 1) if "=" in name_ else ""
+	name_ = name_.get_slice("=", 0)
+	var is_now: Variant = fact.call(name_) if fact.is_valid() else facts.get(name_, false)
+	if wanted != "":
+		return (str(is_now) == wanted) != no
+	return (is_now is String and is_now != "" or not is_now is String and bool(is_now)) != no
+
+
+func come_true(name_: String, value: Variant = true) -> void:
+	if facts.get(name_) == value:
+		return
+	facts[name_] = value
+	fact_changed.emit(name_)
+	changed.emit()
+
+
+## How much time something takes someone (a person's id, "" for nobody in particular).
+func by_skill(who: String) -> float:
+	var skills: Dictionary = Content.people.get(who, {}).get("skills", {})
+	return SKILL[clampi(int(skills.values().max() if not skills.is_empty() else 2), 0, 5)]
+
+
+## Is it one of someone's hours? (No hours: always.)
+func in_hours(hours: Array) -> bool:
+	return hours.is_empty() or world.shop_open(hours, world.day_night.time_of_day)
+
+
+func hours_of(def: Dictionary) -> Array:
+	return def.get("hours", Content.people.get(def.get("giver", ""), {}).get("hours", []))
+
+
+# --- Those who give it ------------------------------------------------------------------
+
+## Who stands somewhere with work for you now: [{"who", "at": Transform3D, "def"}].
+func waiting() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if run:
+		return out
+	for def: Dictionary in offered():
+		var who: String = def.get("giver", "")
+		if def.get("starts", "giver") != "giver" or out.any(func(one: Dictionary) -> bool: return one["who"] == who):
+			continue
+		if in_hours(hours_of(def)):
+			var at := Places.find(world, def.get("at", Content.people[who]["at"]))
+			if Places.known(at):
+				out.append({"who": who, "at": at, "def": def})
+	return out
+
+
+## Signs for the maps: where the mission goes next, or a letter where someone waits.
+func signs() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if run and run.goal() != Vector3.INF:
+		out.append({"sign": &"goal", "at": run.goal(), "pin": &"goal_far"})
+	for one in waiting():
+		var letter := StringName("giver_" + String(Content.people[one["who"]].get("letter", "?")))
+		out.append({"sign": letter, "at": one["at"].origin, "pin": letter})
+	return out
+
+
+func _place_givers() -> void:
+	var you: Vector3 = world.player.global_position
+	var here := {}
+	for one in waiting():
+		if Places.flat(one["at"].origin, you) < SEEN_FROM:
+			here[one["who"]] = one
+	for who: String in _givers.keys():
+		var gone: bool = not is_instance_valid(_givers[who]) or _givers[who].down()
+		if not here.has(who) or gone:
+			# (Knocked down by you, they are not there for a while either: `waiting` still
+			# has them, and in a minute they are back on their feet somewhere out of sight.)
+			if not gone or not is_instance_valid(_givers[who]) or Places.flat(_givers[who].global_position, you) > 60.0:
+				if is_instance_valid(_givers[who]):
+					_givers[who].queue_free()
+				_givers.erase(who)
+	for who: String in here:
+		if _givers.has(who):
+			continue
+		var them: Node3D = CastMember.new()
+		them.cast_as(who, Content.people[who])
+		them.idle_pose = Content.people[who].get("pose", "stand")
+		world.npc_root.add_child(them)
+		them.place(here[who]["at"])
+		them.ready_to_talk = true
+		them.spoken_to.connect(func() -> void: _ask_for_it(who))
+		_givers[who] = them
+
+
+func _ask_for_it(who: String) -> void:
+	for one in waiting():
+		if one["who"] == who:
+			start(one["def"]["id"])
+			return
+
+
+func _send_givers_off() -> void:
+	for who: String in _givers:
+		if is_instance_valid(_givers[who]):
+			_givers[who].queue_free()
+	_givers.clear()
+
+
+# --- One at a time ----------------------------------------------------------------------
+
+func start(id: String, replay := false) -> bool:
+	if run or not Content.missions.has(id):
+		return false
+	_send_givers_off()
+	again = replay
+	failures = 0
+	_new_run(Content.missions[id])
+	run.begin()
+	changed.emit()
+	return true
+
+
+func _new_run(def: Dictionary) -> void:
+	run = Run.new()
+	run.setup(self, def)
+	add_child(run)
+	run.ended.connect(_over)
+
+
+func _over(why: String) -> void:
+	# (Not from inside its own step.)
+	if why == "":
+		_done.call_deferred()
+	else:
+		_failed.call_deferred(why)
+
+
+func _done() -> void:
+	if run == null:
+		return
+	var def: Dictionary = run.def
+	var medal := medal_for(def, run.tally)
+	var pay := roundi(float(def.get("pay", 0)) * (AGAIN if again else 1.0))
+	var cut := 0
+	if run.haul > 0:
+		cut = split(run)
+		pay += roundi((run.haul - cut) * (AGAIN if again else 1.0))
+	if not again:
+		for name_: String in run.facts:
+			come_true(name_, run.facts[name_])
+		for name_: String in def.get("sets", {}):
+			come_true(name_, def["sets"][name_])
+	if not done.has(def["id"]) or MEDALS.find(medal) > MEDALS.find(done[def["id"]]):
+		done[def["id"]] = medal
+	if pay > 0:
+		GameState.earn(pay)
+	var line := GameState.format_money(pay) if pay > 0 else ""
+	if cut > 0:
+		line = Content.t("haul_split", [GameState.format_money(run.haul), GameState.format_money(cut), line])
+	for extra: Dictionary in def.get("extras", []):
+		line += ("\n" if line != "" else "") + ("+  " if met(extra, run.tally) else "–  ") + extra_words(extra)
+	_end_run()
+	card.done(Content.words(def["title"]), line, medal)
+
+
+## What went to the others of what was taken: each of the crew has their cut of all of it.
+func split(of: Node) -> int:
+	var share := 0.0
+	for role: String in of.def.get("crew", []):
+		share += float(Content.people.get(String(of.fact(role)), {}).get("cut", 0.0))
+	return roundi(of.haul * share)
+
+
+func _failed(why: String) -> void:
+	if run == null:
+		return
+	failures += 1
+	var options := [{"text": _both("mission_retry")}, {"text": _both("mission_leave")}]
+	if failures >= SKIP_AFTER and not again:
+		options.append({"text": _both("mission_skip"), "detail": _both("mission_skip_more")})
+	card.ask(Content.t("fail_" + why, [run.with_whom]), options, func(k: int) -> void:
+		match k:
+			0: run.go_back()
+			1: leave()
+			2: skip())
+
+
+## A word of the game's own as a definition says one.
+func _both(key: String) -> Dictionary:
+	return {"en": Content.t(key)}
+
+
+## Give it up: it is there to be begun again.
+func leave() -> void:
+	if run == null:
+		return
+	world.wanted.clear()
+	_end_run()
+
+
+## Let it go: the story goes on as if it had been done.
+func skip() -> void:
+	if run == null:
+		return
+	var def: Dictionary = run.def
+	done[def["id"]] = done.get(def["id"], "")
+	for told: Dictionary in [run.facts, def.get("skipped", {}), def.get("sets", {})]:
+		for name_: String in told:
+			come_true(name_, told[name_])
+	leave()
+
+
+func _end_run() -> void:
+	run.put_away()
+	run.queue_free()
+	run = null
+	world.route.follow(0.0)
+	changed.emit()
+
+
+# --- How well ---------------------------------------------------------------------------
+
+## Was an extra goal met? {"kind": "under", "seconds": N}, "unhurt", "whole_car", "unseen".
+static func met(extra: Dictionary, tally: Dictionary) -> bool:
+	match String(extra["kind"]):
+		"under": return float(tally["seconds"]) <= float(extra["seconds"])
+		"unhurt": return float(tally["hurt"]) < 1.0
+		"whole_car": return float(tally["bumps"]) < 5.0
+		"unseen": return not tally["wanted"]
+	return false
+
+
+func extra_words(extra: Dictionary) -> String:
+	var seconds := int(extra.get("seconds", 0))
+	return Content.t("extra_" + String(extra["kind"]), ["%d:%02d" % [seconds / 60, seconds % 60]])
+
+
+static func medal_for(def: Dictionary, tally: Dictionary) -> String:
+	var extras: Array = def.get("extras", [])
+	var good := extras.filter(func(extra: Dictionary) -> bool: return met(extra, tally)).size()
+	if not extras.is_empty() and good == extras.size():
+		return "gold"
+	return "silver" if good * 2 >= extras.size() and good > 0 else "bronze"
+
+
+# --- Calls and messages -----------------------------------------------------------------
+
+func tell(from: String, text: Dictionary, about := "") -> void:
+	messages.append({"from": from, "text": text, "day": world.day_night.day, "hour": snappedf(world.day_night.time_of_day, 0.01), "read": false, "mission": about})
+	if messages.size() > MESSAGES_KEPT:
+		messages.pop_front()
+	var who := Content.display_name(Content.people.get(from, {}))
+	Audio.play_ui("sounds/message.wav", -8.0)
+	GameState.notify(Content.t("message_from", [who]))
+	message.emit(from, Content.words(text))
+	changed.emit()
+
+
+func unread() -> int:
+	return messages.filter(func(one: Dictionary) -> bool: return not one["read"]).size()
+
+
+func _ring_round(delta: float) -> void:
+	for def: Dictionary in offered():
+		var id: String = def["id"]
+		if _told.has(id) or not def.has("call"):
+			continue
+		_tell_in[id] = float(_tell_in.get(id, CALLS_AFTER)) - delta
+		if _tell_in[id] <= 0.0 and run == null:
+			_told[id] = true
+			_tell_in.erase(id)
+			tell(def["giver"], def["call"], id)
+			return
+
+
+# --- Pictures ---------------------------------------------------------------------------
+
+## The phone's camera has taken one (core/phone_camera.gd).
+func picture_taken(from: Transform3D, fov: float, aspect: float) -> void:
+	_picture = {"from": from, "fov": fov, "aspect": aspect}
+
+
+## Is that in the last picture: in the frame, near enough, and nothing in between? A picture
+## is looked at once.
+func take_picture_of(at: Vector3, near: float) -> bool:
+	if _picture.is_empty():
+		return false
+	var taken := _picture
+	_picture = {}
+	if in_picture(world, taken, at, near):
+		return true
+	GameState.notify(Content.t("photo_wrong"))
+	return false
+
+
+static func in_picture(p_world: Node, taken: Dictionary, at: Vector3, near: float) -> bool:
+	if at == Vector3.INF:
+		return false
+	var from: Transform3D = taken["from"]
+	var seen := from.affine_inverse() * at
+	var up := tan(deg_to_rad(float(taken["fov"]) * 0.5)) * -seen.z
+	if seen.z >= -0.3 or -seen.z > near or absf(seen.y) > up * 0.95 or absf(seen.x) > up * float(taken["aspect"]) * 0.95:
+		return false
+	var ray := PhysicsRayQueryParameters3D.create(from.origin, at, 1)
+	var hit: Dictionary = p_world.get_world_3d().direct_space_state.intersect_ray(ray)
+	return hit.is_empty() or hit["position"].distance_to(at) < 1.6
+
+
+# --- Every so often ---------------------------------------------------------------------
+
+func _process(delta: float) -> void:
+	_look -= delta
+	if _look > 0.0:
+		return
+	_look = LOOK_EVERY
+	_place_givers()
+	_ring_round(LOOK_EVERY)
+
+
+# --- Kept -------------------------------------------------------------------------------
+
+func save() -> Dictionary:
+	var kept := {}
+	if not done.is_empty():
+		kept["done"] = done.duplicate()
+	if not facts.is_empty():
+		kept["facts"] = facts.duplicate()
+	if not messages.is_empty():
+		kept["messages"] = messages.duplicate(true)
+	if not _told.is_empty():
+		kept["told"] = _told.keys()
+	if run and not again:
+		kept["run"] = {"id": run.def["id"], "kept": run.kept, "failures": failures}
+	return kept
+
+
+func restore(data: Dictionary) -> void:
+	if card.asking():
+		card.put_away(run)
+	if run:
+		run.put_away()
+		run.queue_free()
+		run = null
+	_send_givers_off()
+	again = false
+	done = (data.get("done", {}) as Dictionary).duplicate()
+	facts = (data.get("facts", {}) as Dictionary).duplicate()
+	messages.assign(data.get("messages", []))
+	_told.clear()
+	for id: String in data.get("told", []):
+		_told[id] = true
+	_tell_in.clear()
+	var was: Dictionary = data.get("run", {})
+	failures = int(was.get("failures", 0))
+	if not was.is_empty() and Content.missions.has(was["id"]):
+		_new_run(Content.missions[was["id"]])
+		run.go_back(was["kept"])
+	for name_: String in facts:
+		fact_changed.emit(name_)
+	changed.emit()

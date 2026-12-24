@@ -1,0 +1,92 @@
+{
+	"id": "bayport.house_call",
+	"title": {"en": "House Call", "id": "Kunjungan Rumah"},
+	"giver": "bayport.teo",
+	"hours": [],
+	"arc": "main",
+	"order": 6,
+	"after": ["bayport.loose_paper"],
+	"pay": 450,
+	"call": {
+		"en": "There are three men admiring my door. None of them has a bike.",
+		"id": "Ada tiga orang lagi ngagumin pintuku. Nggak ada satu pun yang bawa sepeda."
+	},
+	"cast": {
+		"teo": {"who": "bayport.teo", "at": {"shop": "BIKE SHOP", "offset": [-1.0, 0, 0.3], "turn": 15}, "health": 170},
+		"one": {
+			"who": "bayport.guard",
+			"at": {"shop": "BIKE SHOP", "offset": [7.0, 0, 0.5], "turn": 90},
+			"side": "foe",
+			"health": 70
+		},
+		"two": {
+			"who": "bayport.guard_two",
+			"at": {"shop": "BIKE SHOP", "offset": [8.2, 0, -0.2], "turn": 90},
+			"side": "foe",
+			"health": 70
+		},
+		"three": {
+			"who": "bayport.guard_three",
+			"at": {"shop": "BIKE SHOP", "offset": [-8.0, 0, 0.4], "turn": -90},
+			"side": "foe",
+			"health": 100,
+			"gives_up_at": 35
+		}
+	},
+	"cars": {"truck": {"vehicle": "base.pickup", "at": {"shop": "BIKE SHOP", "offset": [-5, 0, 0], "road": true}}},
+	"steps": [
+		{
+			"do": "protect",
+			"who": "teo",
+			"foes": ["one", "two", "three"],
+			"checkpoint": true,
+			"task": {"en": "Keep them off Teo.", "id": "Jauhkan mereka dari Teo."},
+			"say": [
+				{"three": {"en": "Fire inspection.", "id": "Inspeksi kebakaran."}},
+				{"teo": {"en": "There's no fire.", "id": "Nggak ada api."}},
+				{"three": {"en": "Early days.", "id": "Baru juga mulai."}}
+			]
+		},
+		{
+			"do": "bring",
+			"who": "teo",
+			"to": {"landmark": "hospital"},
+			"within": 9,
+			"checkpoint": true,
+			"task": {"en": "Get Teo to the hospital.", "id": "Bawa Teo ke rumah sakit."},
+			"say": [
+				{"teo": {"en": "I'm fine. Why are there two of you?", "id": "Aku nggak apa-apa. Kok kamu ada dua?"}},
+				{"you": {"en": "Get in the truck.", "id": "Naik ke pikap."}},
+				{
+					"teo": {
+						"en": "I know one of them. He used to guard the station car park. The police one.",
+						"id": "Aku kenal satu orang tadi. Dulu dia jaga parkiran kantor. Kantor polisi."
+					}
+				}
+			]
+		},
+		{
+			"do": "talk",
+			"who": "teo",
+			"task": {"en": "See Teo to the door.", "id": "Antar Teo sampai pintu."},
+			"lines": [
+				{
+					"teo": {
+						"en": "You're good at this. That isn't a compliment.",
+						"id": "Kamu jago beginian. Itu bukan pujian."
+					}
+				},
+				{"you": {"en": "Sleep. I'll sit in the truck.", "id": "Tidur sana. Biar aku jaga di pikap."}},
+				{
+					"teo": {
+						"en": "Follow the sergeant instead. A man who sells a street has to deliver it to someone.",
+						"id": "Mending ikutin sersannya. Orang yang jual satu jalan pasti nyerahin ke seseorang."
+					}
+				}
+			]
+		}
+	],
+	"extras": [{"kind": "under", "seconds": 260}, {"kind": "unhurt"}, {"kind": "whole_car"}],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

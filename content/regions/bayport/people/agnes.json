@@ -1,0 +1,15 @@
+{
+	"id": "bayport.agnes",
+	"name": {"en": "Agnes Mott"},
+	"letter": "A",
+	"at": {"shop": "BAKERY", "offset": [-1.0, 0, 0.4], "turn": 15},
+	"hours": [8, 19],
+	"look": {"shirt": "teal_dark", "pants": "dark", "skin": "skin"},
+	"about": {
+		"en": "Thirty-one years a driving examiner. Failed the mayor twice.",
+		"id": "Tiga puluh satu tahun jadi penguji SIM. Dua kali nggak lulusin wali kota."
+	},
+	"hello": {"en": "Mirrors, dear. Then speak.", "id": "Lihat spion dulu, Nak. Baru ngomong."},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

@@ -1,0 +1,72 @@
+{
+	"id": "bayport.night_shift",
+	"title": {"en": "Night Shift", "id": "Sif Malam"},
+	"giver": "bayport.ruben",
+	"arc": "ruben",
+	"order": 41,
+	"after": ["bayport.first_of_the_month"],
+	"pay": 220,
+	"call": {
+		"en": "Pharmacy, night desk. I have a patient in Ashby and a courier who has gone home to his mother.",
+		"id": "Apotek, meja malam. Saya punya pasien di Ashby, dan kurir yang pulang ke rumah ibunya."
+	},
+	"cast": {"ruben": {"who": "bayport.ruben", "at": {"shop": "PHARMACY", "offset": [1.3, 0, 0.4], "turn": -20}}},
+	"cars": {"car": {"vehicle": "base.hatchback", "at": {"shop": "PHARMACY", "road": true}, "paint": "white"}},
+	"steps": [
+		{
+			"do": "talk",
+			"checkpoint": true,
+			"lines": [
+				{
+					"ruben": {
+						"en": "Insulin. It likes the cold, she likes breathing. You have until the ice gives up.",
+						"id": "Insulin. Obatnya butuh dingin, pasiennya butuh napas. Waktumu sampai esnya menyerah."
+					}
+				},
+				{"you": {"en": "How long is that?", "id": "Berapa lama itu?"}},
+				{"ruben": {"en": "Drive as if it's less.", "id": "Nyetir seolah-olah lebih sebentar."}}
+			]
+		},
+		{
+			"do": "take",
+			"thing": "box",
+			"item": "bayport.cool_box",
+			"at": {"shop": "PHARMACY", "offset": [0.2, 0, 0.6]},
+			"task": {"en": "Take the cool box.", "id": "Ambil kotak pendinginnya."}
+		},
+		{"do": "get_in", "car": "car", "task": {"en": "Take the pharmacy's car.", "id": "Pakai mobil apotek."}},
+		{
+			"do": "reach_before",
+			"pace": 12,
+			"to": {"town": "Ashby", "road": true},
+			"within": 14,
+			"checkpoint": true,
+			"task": {"en": "Get to Ashby before the ice melts.", "id": "Sampai di Ashby sebelum esnya cair."}
+		},
+		{
+			"do": "bring",
+			"item": "bayport.cool_box",
+			"to": {"town": "Ashby"},
+			"within": 2.5,
+			"by": "foot",
+			"task": {"en": "Take the box to the door.", "id": "Antar kotaknya ke pintu."}
+		},
+		{
+			"do": "talk",
+			"who": "ruben",
+			"by_phone": true,
+			"lines": [
+				{"you": {"en": "She says the box is a nice blue.", "id": "Katanya kotaknya biru bagus."}},
+				{
+					"ruben": {
+						"en": "Then she's fine. Go home. Or don't, it's quiet and I have biscuits.",
+						"id": "Berarti dia baik-baik saja. Pulang sana. Atau nggak usah, di sini sepi dan ada biskuit."
+					}
+				}
+			]
+		}
+	],
+	"extras": [{"kind": "under", "seconds": 420}, {"kind": "whole_car"}, {"kind": "unseen"}],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

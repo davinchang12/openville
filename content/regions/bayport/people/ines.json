@@ -1,0 +1,15 @@
+{
+	"id": "bayport.ines",
+	"name": {"en": "Ines Valcourt"},
+	"letter": "V",
+	"at": {"shop": "BAYPORT COFFEE", "offset": [1.0, 0, 0.4], "turn": -10},
+	"hours": [8, 18],
+	"look": {"shirt": "white", "pants": "dark", "skin": "skin_light"},
+	"about": {
+		"en": "Buys blocks for Halden Harbour Group. Says please.",
+		"id": "Beli blok buat Halden Harbour Group. Selalu bilang tolong."
+	},
+	"hello": {"en": "I have four minutes. They're all yours.", "id": "Saya punya empat menit. Semuanya buat kamu."},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

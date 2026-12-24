@@ -1,0 +1,84 @@
+{
+	"id": "bayport.second_opinion",
+	"title": {"en": "Second Opinion", "id": "Pendapat Kedua"},
+	"giver": "bayport.cosmo",
+	"arc": "cosmo",
+	"order": 22,
+	"after": ["bayport.critics_table"],
+	"pay": 180,
+	"call": {
+		"en": "Percy Lunt of the Courier praises everything. Nobody likes everything. I want to see who feeds him.",
+		"id": "Percy Lunt dari koran sebelah memuji semuanya. Nggak ada orang yang suka semuanya. Saya mau tahu siapa yang nyuapin dia."
+	},
+	"cast": {
+		"cosmo": {"who": "bayport.cosmo", "at": {"shop": "SUNSET DINER", "offset": [1.2, 0, 0.4], "turn": 10}},
+		"rival": {"who": "bayport.rival", "at": {"shop": "SUSHI", "offset": [7, 0, 0.6], "turn": 90}},
+		"chef": {
+			"who": "bayport.machine_man",
+			"at": {"shop": "PIZZA SLICE", "offset": [-0.9, 0, 0.4], "turn": -90},
+			"pose": "talk",
+			"later": true
+		}
+	},
+	"steps": [
+		{
+			"do": "talk",
+			"checkpoint": true,
+			"lines": [
+				{
+					"cosmo": {
+						"en": "He leaves the sushi place about now. On foot, for his health. Follow him, and bring me a picture of the generosity.",
+						"id": "Sebentar lagi dia keluar dari restoran sushi. Jalan kaki, biar sehat. Ikuti, dan bawakan saya foto kedermawanannya."
+					}
+				},
+				{"you": {"en": "You're jealous.", "id": "Bapak iri."}},
+				{"cosmo": {"en": "I'm a critic. It's the same muscle.", "id": "Saya kritikus. Ototnya sama."}}
+			]
+		},
+		{
+			"do": "go",
+			"to": {"shop": "SUSHI"},
+			"within": 24,
+			"passing": true,
+			"task": {"en": "Go to the sushi place.", "id": "Pergi ke restoran sushi."}
+		},
+		{
+			"do": "follow",
+			"who": "rival",
+			"to": {"shop": "PIZZA SLICE", "offset": [0.4, 0, 0.5]},
+			"near": 4,
+			"far": 42,
+			"checkpoint": true,
+			"task": {
+				"en": "Follow Percy Lunt on foot. Let him walk ahead.",
+				"id": "Ikuti Percy Lunt jalan kaki. Biarkan dia di depan."
+			}
+		},
+		{
+			"do": "photograph",
+			"who": "rival",
+			"near": 30,
+			"enter": ["chef"],
+			"checkpoint": true,
+			"task": {"en": "Photograph the envelope changing hands.", "id": "Foto amplopnya waktu pindah tangan."}
+		},
+		{
+			"do": "talk",
+			"who": "cosmo",
+			"task": {"en": "Show Cosmo the picture.", "id": "Tunjukkan fotonya ke Cosmo."},
+			"lines": [
+				{
+					"cosmo": {
+						"en": "Four stars. For fifty dollars and a calzone.",
+						"id": "Empat bintang. Demi lima puluh dolar dan satu calzone."
+					}
+				},
+				{"you": {"en": "What do you charge?", "id": "Kalau Bapak pasang tarif berapa?"}},
+				{"cosmo": {"en": "Nothing. That's why they're frightened.", "id": "Gratis. Makanya mereka takut."}}
+			]
+		}
+	],
+	"extras": [{"kind": "under", "seconds": 300}, {"kind": "unseen"}],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

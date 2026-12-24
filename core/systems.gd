@@ -11,6 +11,7 @@ extends RefCounted
 ## touch screen adds it to `touch.buttons`.
 
 const ALL := {
+	"missions": "res://core/missions.gd",
 }
 
 

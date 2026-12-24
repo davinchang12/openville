@@ -1,0 +1,103 @@
+{
+	"id": "bayport.mirrors",
+	"title": {"en": "Mirrors", "id": "Lihat Spion"},
+	"giver": "bayport.agnes",
+	"arc": "agnes",
+	"order": 31,
+	"after": ["bayport.first_of_the_month"],
+	"pay": 120,
+	"call": {
+		"en": "Agnes Mott. I have seen you park. We shall begin with parking.",
+		"id": "Agnes Mott. Saya sudah lihat cara kamu parkir. Kita mulai dari parkir."
+	},
+	"cast": {"agnes": {"who": "bayport.agnes", "at": {"shop": "BAKERY", "offset": [-1.0, 0, 0.4], "turn": 15}}},
+	"cars": {"car": {"vehicle": "base.hatchback", "at": {"shop": "BAKERY", "road": true}, "paint": "white"}},
+	"steps": [
+		{
+			"do": "talk",
+			"checkpoint": true,
+			"lines": [
+				{
+					"agnes": {
+						"en": "I am seventy-four and I would like to be driven once, properly, before I die.",
+						"id": "Umur saya tujuh puluh empat, dan saya mau sekali saja diantar dengan benar sebelum meninggal."
+					}
+				},
+				{"you": {"en": "Are you ill?", "id": "Ibu sakit?"}},
+				{
+					"agnes": {
+						"en": "No. I'm realistic. Hands at ten and two.",
+						"id": "Tidak. Saya realistis. Tangan di jam sepuluh dan dua."
+					}
+				}
+			]
+		},
+		{
+			"do": "get_in",
+			"car": "car",
+			"with": ["agnes"],
+			"task": {"en": "Get in, adjust the mirrors, say nothing.", "id": "Naik, atur spion, jangan banyak omong."}
+		},
+		{
+			"do": "go",
+			"to": {"shop": "PHARMACY", "road": true},
+			"within": 8,
+			"with": ["agnes"],
+			"checkpoint": true,
+			"fails": {"police": true, "wrecked": ["car"]},
+			"task": {"en": "First stop: the pharmacy. Gently.", "id": "Pemberhentian pertama: apotek. Pelan-pelan."}
+		},
+		{
+			"do": "go",
+			"to": {"shop": "FLOWERS", "road": true},
+			"within": 8,
+			"with": ["agnes"],
+			"fails": {"police": true, "wrecked": ["car"]},
+			"task": {"en": "Now the flower shop.", "id": "Sekarang ke toko bunga."},
+			"say": [
+				{
+					"agnes": {
+						"en": "The red ones mean stop. I mention it because of the last one.",
+						"id": "Yang merah artinya berhenti. Saya bilang begini gara-gara yang tadi."
+					}
+				}
+			]
+		},
+		{
+			"do": "go",
+			"to": {"shop": "BAKERY", "road": true},
+			"within": 8,
+			"with": ["agnes"],
+			"fails": {"police": true, "wrecked": ["car"]},
+			"task": {"en": "And back to the bakery.", "id": "Lalu balik ke toko roti."},
+			"say": [
+				{
+					"agnes": {
+						"en": "My husband failed four times. I married him for his persistence.",
+						"id": "Suami saya empat kali nggak lulus. Saya nikahi karena gigihnya."
+					}
+				}
+			]
+		},
+		{
+			"do": "talk",
+			"who": "agnes",
+			"task": {"en": "Hear the verdict.", "id": "Dengarkan hasilnya."},
+			"lines": [
+				{
+					"agnes": {"en": "Eleven faults. The mayor had twenty.", "id": "Sebelas kesalahan. Wali kota dua puluh."}
+				},
+				{"you": {"en": "Did I pass?", "id": "Saya lulus?"}},
+				{
+					"agnes": {
+						"en": "Nobody passes, dear. Some are let go.",
+						"id": "Nggak ada yang lulus, Nak. Ada yang dilepas saja."
+					}
+				}
+			]
+		}
+	],
+	"extras": [{"kind": "under", "seconds": 300}, {"kind": "whole_car"}, {"kind": "unseen"}],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

@@ -1,0 +1,66 @@
+{
+	"id": "bayport.way_out",
+	"title": {"en": "Way Out", "id": "Jalan Keluar"},
+	"giver": "bayport.teo",
+	"arc": "main",
+	"order": 11,
+	"after": ["bayport.the_board"],
+	"pay": 100,
+	"call": {
+		"en": "Getting in is Mara's department. Getting out is mine. Bring me something quick.",
+		"id": "Urusan masuk itu bagian Mara. Urusan keluar bagianku. Bawain aku yang kencang."
+	},
+	"cast": {"teo": {"who": "bayport.teo", "at": {"shop": "BIKE SHOP", "offset": [-1.0, 0, 0.3], "turn": 15}}},
+	"steps": [
+		{
+			"do": "talk",
+			"checkpoint": true,
+			"lines": [
+				{
+					"teo": {
+						"en": "A coupe. One that nobody loves yet. We leave it two streets from the bank with the key on the wheel.",
+						"id": "Coupe. Yang belum ada yang sayang. Kita tinggal dua jalan dari bank, kuncinya di atas ban."
+					}
+				},
+				{"you": {"en": "And if somebody steals it?", "id": "Kalau ada yang nyolong?"}},
+				{"teo": {"en": "Then there's no justice.", "id": "Berarti nggak ada keadilan."}}
+			]
+		},
+		{
+			"do": "get_vehicle",
+			"kinds": ["base.coupe"],
+			"as": "coupe",
+			"task": {"en": "Find a coupe.", "id": "Cari coupe."}
+		},
+		{"do": "lose_police", "task": {"en": "Lose the police.", "id": "Lepas dari polisi."}},
+		{
+			"do": "bring",
+			"car": "coupe",
+			"to": {"shop": "RECORDS", "road": true},
+			"within": 10,
+			"checkpoint": true,
+			"fails": {"police": true},
+			"task": {"en": "Leave the coupe outside the record shop.", "id": "Tinggal coupe-nya di depan toko kaset."}
+		},
+		{
+			"do": "go",
+			"to": {"landmark": "bank"},
+			"within": 7,
+			"by": "foot",
+			"task": {"en": "Walk to the bank. Count your steps.", "id": "Jalan kaki ke bank. Hitung langkahmu."}
+		},
+		{
+			"do": "talk",
+			"who": "teo",
+			"by_phone": true,
+			"lines": [
+				{"you": {"en": "A hundred and something.", "id": "Seratus sekian."}},
+				{"teo": {"en": "Steps?", "id": "Langkah?"}},
+				{"you": {"en": "Heartbeats.", "id": "Detak jantung."}}
+			]
+		}
+	],
+	"extras": [{"kind": "under", "seconds": 480}, {"kind": "whole_car"}, {"kind": "unseen"}],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

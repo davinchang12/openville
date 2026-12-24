@@ -4,6 +4,23 @@ extends RefCounted
 ## A sign is about 20 px across and stands on its middle; a pin stands on its point.
 
 const Style := preload("res://core/ui_style.gd")
+## Someone with work for you: the letters of their names, as strokes in a box from -1 to 1.
+const LETTERS := {
+	"A": [[[-0.8, 1], [0, -1], [0.8, 1]], [[-0.48, 0.3], [0.48, 0.3]]],
+	"B": [[[-0.65, -1], [-0.65, 1], [0.2, 1], [0.65, 0.55], [0.2, 0], [-0.65, 0]], [[-0.65, -1], [0.15, -1], [0.55, -0.55], [0.2, 0]]],
+	"C": [[[0.7, -0.6], [0.2, -1], [-0.4, -0.85], [-0.75, 0], [-0.4, 0.85], [0.2, 1], [0.7, 0.6]]],
+	"D": [[[-0.65, -1], [-0.65, 1], [0.1, 1], [0.7, 0.45], [0.7, -0.45], [0.1, -1], [-0.65, -1]]],
+	"G": [[[0.7, -0.6], [0.2, -1], [-0.4, -0.85], [-0.75, 0], [-0.4, 0.85], [0.2, 1], [0.7, 0.6], [0.7, 0.1], [0.15, 0.1]]],
+	"I": [[[0, -1], [0, 1]]],
+	"K": [[[-0.6, -1], [-0.6, 1]], [[0.65, -1], [-0.55, 0.15]], [[-0.2, -0.15], [0.7, 1]]],
+	"M": [[[-0.8, 1], [-0.8, -1], [0, 0.3], [0.8, -1], [0.8, 1]]],
+	"P": [[[-0.55, 1], [-0.55, -1], [0.2, -1], [0.65, -0.5], [0.2, 0.1], [-0.55, 0.1]]],
+	"R": [[[-0.6, 1], [-0.6, -1], [0.2, -1], [0.6, -0.5], [0.2, 0.05], [-0.6, 0.05]], [[0.05, 0.05], [0.7, 1]]],
+	"S": [[[0.62, -0.65], [0.1, -1], [-0.55, -0.7], [-0.4, -0.15], [0.4, 0.15], [0.6, 0.65], [0, 1], [-0.65, 0.65]]],
+	"T": [[[-0.75, -1], [0.75, -1]], [[0, -1], [0, 1]]],
+	"V": [[[-0.75, -1], [0, 1], [0.75, -1]]],
+	"BOARD": [[[-0.8, -0.8], [0.8, -0.8], [0.8, 0.8], [-0.8, 0.8], [-0.8, -0.8]], [[-0.35, -0.3], [0.35, -0.3]], [[-0.35, 0.25], [0.1, 0.25]]],
+}
 ## How far a shape's edge fades out (px at size 1).
 const SOFT := 0.8
 
@@ -24,6 +41,11 @@ static func mesh(sign_name: StringName) -> ArrayMesh:
 
 static func _draw(pen: Pen, sign_name: StringName) -> void:
 	var white := Color("fbfaf5")
+	if String(sign_name).begins_with("giver_"):
+		_disc(pen, Color("7a5bd0"))
+		for stroke: Array in LETTERS.get(String(sign_name).trim_prefix("giver_"), LETTERS["BOARD"]):
+			pen.line(stroke.map(func(p: Array) -> Vector2: return Vector2(p[0], p[1]) * 4.0), 1.9, white)
+		return
 	match sign_name:
 		&"shop":
 			_disc(pen, Color("ee8f3c"))

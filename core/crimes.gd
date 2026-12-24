@@ -20,6 +20,8 @@ const TABLE := {
 	"break_in": {"heat": 1.0, "reported": 20.0, "heard": 0.0, "words": "break_in"},
 	"car_alarm": {"heat": 1.0, "reported": 20.0, "heard": 50.0, "words": "break_in"},
 	"house_alarm": {"heat": 1.0, "reported": 20.0, "heard": 50.0, "words": "break_in"},
+	"robbery": {"heat": 3.0, "reported": 20.0, "heard": 0.0, "words": "robbery"},
+	"bank_robbery": {"heat": 10.0, "reported": 20.0, "heard": 60.0, "words": "bank"},
 	"damage": {"heat": 0.6, "reported": 20.0, "heard": 0.0, "words": "damage"},
 	"speeding": {"heat": 0.6, "reported": 0.0, "heard": 0.0, "words": "driving"},
 	"stolen_car": {"heat": 1.0, "reported": 0.0, "heard": 0.0, "words": "stolen_car"},

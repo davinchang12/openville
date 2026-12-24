@@ -1,0 +1,66 @@
+{
+	"id": "bayport.deadline",
+	"title": {"en": "Deadline", "id": "Tenggat"},
+	"giver": "bayport.cosmo",
+	"arc": "cosmo",
+	"order": 23,
+	"after": ["bayport.second_opinion"],
+	"pay": 260,
+	"call": {
+		"en": "The paper prints at midnight, whenever that is. I have written something true and I need it to arrive.",
+		"id": "Korannya naik cetak tengah malam, entah kapan itu. Saya menulis sesuatu yang benar, dan itu harus sampai."
+	},
+	"cast": {"cosmo": {"who": "bayport.cosmo", "at": {"shop": "SUNSET DINER", "offset": [1.2, 0, 0.4], "turn": 10}}},
+	"cars": {"bike": {"vehicle": "base.scooter", "at": {"shop": "SUNSET DINER", "road": true}, "paint": "red"}},
+	"steps": [
+		{
+			"do": "talk",
+			"checkpoint": true,
+			"lines": [
+				{
+					"cosmo": {
+						"en": "Five hundred words on the taco stand. I have given it three stars. I've never given three stars. My hand shook.",
+						"id": "Lima ratus kata soal kedai taco. Saya kasih tiga bintang. Saya belum pernah kasih tiga bintang. Tangan saya gemetar."
+					}
+				},
+				{
+					"cosmo": {
+						"en": "The typesetter is at the record shop. Don't ask. Run.",
+						"id": "Tukang setnya ada di toko kaset. Jangan tanya. Lari."
+					}
+				}
+			]
+		},
+		{
+			"do": "reach_before",
+			"pace": 8.5,
+			"to": {"shop": "RECORDS"},
+			"within": 7,
+			"checkpoint": true,
+			"task": {
+				"en": "Get the review to the record shop before it prints.",
+				"id": "Antar ulasannya ke toko kaset sebelum naik cetak."
+			}
+		},
+		{
+			"do": "talk",
+			"who": "cosmo",
+			"by_phone": true,
+			"lines": [
+				{
+					"you": {"en": "He says he can move the horoscopes.", "id": "Katanya ramalan bintangnya bisa digeser."}
+				},
+				{
+					"cosmo": {
+						"en": "Good. Nobody will miss their future. Go and eat a taco. Tell him it was nobody.",
+						"id": "Bagus. Nggak ada yang bakal kangen masa depannya. Sana makan taco. Bilang dari bukan siapa-siapa."
+					}
+				}
+			]
+		}
+	],
+	"sets": {"taco_review": true},
+	"extras": [{"kind": "unhurt"}, {"kind": "unseen"}],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

@@ -1,0 +1,155 @@
+extends RefCounted
+## Where something is, by what it is called and never by its coordinates: a shop, a
+## landmark, a town, the pier, home, a room, someone. So a mission (docs/missions.md)
+## still knows its way when the city has grown.
+##
+##   {"shop": "LAUNDROMAT"}      the pavement in front of it ("nth": 1 for the next of that name)
+##   {"counter": "PHARMACY"}     inside a walk-in shop, where you stand to buy
+##   {"landmark": "hospital"}    in front of it
+##   {"town": "Ashby"}           at a door there ("nth" for another one)
+##   {"pier": "start"|"end"}
+##   {"home": "front"|"garage"|"room"}
+##   {"hall": "bank", "spot": "vault"}   a place in a room (core/interior.gd)
+##   {"who": "teo"}, {"car": "van"}      wherever they are now (in a mission)
+##   {"at": [x, z]}              as it says, for tests
+##
+## and with any of them "offset": [right, up, out] in metres, as you see it standing with
+## your back to it ("out": towards the street), "turn": degrees, and "road": true for the
+## nearest side of a road, facing the way its cars go.
+##
+## What comes back stands on the ground there and faces out (-Z), or away from the thing.
+
+const NOWHERE := Transform3D(Basis.IDENTITY, Vector3.INF)
+## How far to the side of its lane a car stands at the kerb (m).
+const KERB := 2.1
+
+
+static func known(where: Transform3D) -> bool:
+	return where.origin != Vector3.INF
+
+
+## run: the mission whose cast and cars "who" and "car" are of (core/mission_run.gd).
+static func find(world: Node, where: Dictionary, run: Node = null) -> Transform3D:
+	var spot := _named(world, where, run)
+	if not known(spot):
+		return NOWHERE
+	var level := where.has("counter") or where.has("hall") or where.has("pier") or where.has("home") or where.has("who") or where.has("car")
+	if where.has("offset"):
+		var aside: Array = where["offset"]
+		spot.origin += spot.basis * Vector3(float(aside[0]), float(aside[1]), -float(aside[2]))
+	if where.has("turn"):
+		spot.basis = spot.basis * Basis(Vector3.UP, deg_to_rad(float(where["turn"])))
+	if where.get("road", false):
+		return at_the_kerb(world, spot.origin)
+	if not level:
+		spot.origin.y = ground(world, spot.origin) + (float(where["offset"][1]) if where.has("offset") else 0.0)
+	return spot
+
+
+static func _named(world: Node, where: Dictionary, run: Node) -> Transform3D:
+	if where.has("shop"):
+		return _outward(world, _shop(world, String(where["shop"]), int(where.get("nth", 0))))
+	if where.has("counter"):
+		for c: Dictionary in world.shop_counters:
+			if c["shop"] == where["counter"]:
+				var facing := Basis(Vector3.UP, float(c["yaw"]))
+				var till: Vector3 = c["counter"]
+				return Transform3D(facing, Vector3(till.x, ground(world, till), till.z) - facing.z * 1.4)
+	if where.has("landmark"):
+		var place: Dictionary = world.landmark(String(where["landmark"]))
+		if not place.is_empty():
+			return Transform3D(Basis(Vector3.UP, float(place["yaw"])), place["pos"])
+	if where.has("town"):
+		return _outward(world, _town(world, String(where["town"]), int(where.get("nth", 0))))
+	if where.has("pier") and world.pier:
+		var start: Vector3 = world.pier.get_meta("start")
+		var end: Vector3 = world.pier.get_meta("end")
+		var along := (end - start).normalized()
+		var from := end - along * 4.0 if where["pier"] == "end" else start
+		return Transform3D(_facing(along), from)
+	if where.has("home") and world.home:
+		var facade: Transform3D = world.home.global_transform
+		var room: Rect2 = world.home.layout["garage"]
+		match String(where["home"]):
+			"garage":
+				return facade.translated_local(Vector3(0, 0, room.get_center().y))
+			"room":
+				return facade.translated_local(Vector3(0, 0, room.end.y + 2.6))
+		return facade.translated_local(Vector3(0, 0, -1.6))
+	if where.has("hall"):
+		return hall_spot(world, String(where["hall"]), String(where.get("spot", "door")))
+	if where.has("who") and run:
+		var person: Node3D = run.person(String(where["who"]))
+		return person.global_transform if person else NOWHERE
+	if where.has("car") and run:
+		var car: Node3D = run.car(String(where["car"]))
+		return Transform3D(Basis(Vector3.UP, car.global_rotation.y), car.global_position) if car else NOWHERE
+	if where.has("at"):
+		return _outward(world, Vector3(float(where["at"][0]), 0.0, float(where["at"][1])))
+	return NOWHERE
+
+
+## The pavement in front of a shop: the one you can walk into where there is one.
+static func _shop(world: Node, called: String, nth: int) -> Vector3:
+	var found: Array[Vector3] = []
+	for shop: Dictionary in world.jobs.shops:
+		if shop["name"] == called:
+			found.append(shop["pos"])
+	for c: Dictionary in world.shop_counters:
+		if c["shop"] == called:
+			var door: Vector3 = (c["door"] as Transform3D).origin
+			found.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(door) < b.distance_squared_to(door))
+	return Vector3.INF if found.is_empty() else found[nth % found.size()]
+
+
+static func _town(world: Node, called: String, nth: int) -> Vector3:
+	var doors: Array = world.jobs.destinations.filter(func(d: Dictionary) -> bool: return d["place"] == called)
+	return Vector3.INF if doors.is_empty() else doors[nth % doors.size()]["pos"]
+
+
+## A place in a room of the city that is furnished from a file ("" for no such place).
+static func hall_spot(world: Node, role: String, spot: String) -> Transform3D:
+	for hall: Node3D in world.get_tree().get_nodes_in_group("interior"):
+		if hall.role == role:
+			return hall.spot(spot)
+	return NOWHERE
+
+
+## Facing the road that passes nearest.
+static func _outward(world: Node, at: Vector3) -> Transform3D:
+	if at == Vector3.INF:
+		return NOWHERE
+	var lane: int = world.lanes.nearest_lane(at)
+	var road: Vector3 = world.lanes.point_at(lane, world.lanes.along(lane, at)) if lane >= 0 else at + Vector3.FORWARD
+	var out := Vector3(road.x - at.x, 0.0, road.z - at.z)
+	return Transform3D(_facing(out), at)
+
+
+## The side of the road nearest a place, facing the way its cars go.
+static func at_the_kerb(world: Node, at: Vector3) -> Transform3D:
+	var lane: int = world.lanes.nearest_lane(at)
+	if lane < 0:
+		return NOWHERE
+	# (Not on a crossing, nor half round a corner: a car's length from either end.)
+	var along := clampf(world.lanes.along(lane, at), minf(9.0, world.lanes.lengths[lane] * 0.5), maxf(world.lanes.lengths[lane] - 9.0, world.lanes.lengths[lane] * 0.5))
+	var on: Vector3 = world.lanes.point_at(lane, along)
+	var facing := _facing(world.lanes.point_at(lane, along + 1.0) - world.lanes.point_at(lane, along - 1.0))
+	return Transform3D(facing, on + facing.x * KERB * world._driving_side())
+
+
+static func _facing(dir: Vector3) -> Basis:
+	return Basis(Vector3.UP, atan2(-dir.x, -dir.z)) if Vector2(dir.x, dir.z).length() > 0.01 else Basis.IDENTITY
+
+
+## The height of what someone stands on there: a street's pavement, a road, the land.
+static func ground(world: Node, at: Vector3) -> float:
+	var gen: RefCounted = world.world_gen
+	if gen and gen.roads and not gen.city_rect.has_point(Vector2(at.x, at.z)):
+		var road: float = gen.roads.road_height(at.x, at.z)
+		if road != INF:
+			return road
+	return world.surface_at(at.x, at.z).y
+
+
+static func flat(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()

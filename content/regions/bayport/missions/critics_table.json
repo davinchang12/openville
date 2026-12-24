@@ -1,0 +1,87 @@
+{
+	"id": "bayport.critics_table",
+	"title": {"en": "The Critic's Table", "id": "Meja Kritikus"},
+	"giver": "bayport.cosmo",
+	"arc": "cosmo",
+	"order": 21,
+	"after": ["bayport.first_of_the_month"],
+	"pay": 120,
+	"call": {
+		"en": "I am Cosmo Vane. I require a driver, an appetite and discretion. You may provide the first.",
+		"id": "Saya Cosmo Vane. Saya butuh sopir, nafsu makan, dan orang yang bisa jaga mulut. Kamu cukup jadi sopirnya."
+	},
+	"cast": {"cosmo": {"who": "bayport.cosmo", "at": {"shop": "SUNSET DINER", "offset": [1.2, 0, 0.4], "turn": 10}}},
+	"cars": {"car": {"vehicle": "base.hatchback", "at": {"shop": "SUNSET DINER", "road": true}, "paint": "green"}},
+	"steps": [
+		{
+			"do": "talk",
+			"checkpoint": true,
+			"lines": [
+				{
+					"cosmo": {
+						"en": "Two tables tonight. I eat, I say nothing, I am driven away. It's a form of violence.",
+						"id": "Malam ini dua meja. Saya makan, diam saja, lalu pergi. Itu semacam kekerasan."
+					}
+				},
+				{"you": {"en": "And they never know?", "id": "Mereka nggak pernah tahu?"}},
+				{"cosmo": {"en": "They know on Sunday.", "id": "Mereka tahunya hari Minggu."}}
+			]
+		},
+		{
+			"do": "get_in",
+			"car": "car",
+			"with": ["cosmo"],
+			"task": {"en": "Get in. Cosmo sits in the back.", "id": "Naik. Cosmo duduk di belakang."}
+		},
+		{
+			"do": "bring",
+			"who": "cosmo",
+			"to": {"shop": "TACO STAND", "road": true},
+			"within": 10,
+			"checkpoint": true,
+			"task": {"en": "Take Cosmo to the taco stand.", "id": "Antar Cosmo ke kedai taco."}
+		},
+		{
+			"do": "wait",
+			"seconds": 6,
+			"task": {"en": "Wait. He chews thoroughly.", "id": "Tunggu. Ngunyahnya teliti."},
+			"say": [
+				{
+					"cosmo": {
+						"en": "Honest. Alarmingly honest. One star for the salsa, one for the fear in his eyes.",
+						"id": "Jujur. Jujurnya bikin takut. Satu bintang buat sambalnya, satu buat takut di matanya."
+					}
+				}
+			]
+		},
+		{
+			"do": "bring",
+			"who": "cosmo",
+			"to": {"shop": "NOODLE BAR", "road": true},
+			"within": 10,
+			"checkpoint": true,
+			"task": {
+				"en": "Now the noodle bar. He's sensitive to potholes.",
+				"id": "Sekarang ke kedai mi. Dia peka sama lubang jalan."
+			}
+		},
+		{
+			"do": "talk",
+			"who": "cosmo",
+			"task": {"en": "See him to the door.", "id": "Antar dia ke pintu."},
+			"lines": [
+				{
+					"cosmo": {
+						"en": "You drive like a man who eats standing up.",
+						"id": "Cara nyetirmu kayak orang yang makan sambil berdiri."
+					}
+				},
+				{"you": {"en": "I do.", "id": "Memang."}},
+				{"cosmo": {"en": "It shows in the corners.", "id": "Kelihatan di tikungan."}}
+			]
+		}
+	],
+	"extras": [{"kind": "under", "seconds": 260}, {"kind": "whole_car"}],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

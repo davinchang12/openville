@@ -1,0 +1,42 @@
+{
+	"id": "bayport.spin_cycle",
+	"title": {"en": "Spin Cycle", "id": "Putaran Terakhir"},
+	"giver": "bayport.mara",
+	"starts": "phone",
+	"arc": "business",
+	"order": 52,
+	"if": "own_laundromat",
+	"repeat_days": 5,
+	"pay": 130,
+	"call": {
+		"en": "Number four has flooded again. The only man who can fix it is in Fernwood, and he doesn't drive. He's afraid of mirrors.",
+		"id": "Nomor empat banjir lagi. Yang bisa benerin cuma satu orang di Fernwood, dan dia nggak nyetir. Takut spion."
+	},
+	"cast": {"man": {"who": "bayport.machine_man", "at": {"town": "Fernwood"}}},
+	"steps": [
+		{
+			"do": "go",
+			"to": {"town": "Fernwood", "road": true},
+			"within": 14,
+			"by": "wheels",
+			"checkpoint": true,
+			"task": {"en": "Fetch the repairman from Fernwood.", "id": "Jemput tukang servis di Fernwood."}
+		},
+		{
+			"do": "bring",
+			"who": "man",
+			"to": {"shop": "LAUNDROMAT", "road": true},
+			"within": 10,
+			"checkpoint": true,
+			"task": {"en": "Bring him to your laundromat.", "id": "Antar dia ke laundry-mu."},
+			"say": [
+				{"man": {"en": "Is it number four?", "id": "Nomor empat, ya?"}},
+				{"you": {"en": "It's number four.", "id": "Nomor empat."}},
+				{"man": {"en": "It's always number four. She's lonely.", "id": "Selalu nomor empat. Dia kesepian."}}
+			]
+		}
+	],
+	"extras": [{"kind": "under", "seconds": 360}, {"kind": "whole_car"}],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

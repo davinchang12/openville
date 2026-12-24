@@ -236,6 +236,9 @@ func signs() -> Array[Dictionary]:
 			out.append({"sign": &"goal", "at": item.global_position, "pin": &"goal_far"})
 	for target in get_tree().get_nodes_in_group("objective"):  # (a taxi caller, a fare's stop)
 		out.append({"sign": &"person" if target.is_in_group("npc") else &"goal", "at": target.global_position, "pin": &"goal_far"})
+	for name_: String in ["missions", "businesses"]:  # (who has work for you, and what is yours)
+		if world.systems.has(name_):
+			out.append_array(world.systems[name_].signs())
 	if world.route.waypoint != Vector3.INF:
 		out.append({"sign": &"mark", "at": world.route.waypoint, "pin": &"mark_far"})
 	if world.get("home"):

@@ -1,0 +1,75 @@
+{
+	"id": "bayport.emergency_stop",
+	"title": {"en": "Emergency Stop", "id": "Rem Mendadak"},
+	"giver": "bayport.agnes",
+	"arc": "agnes",
+	"order": 32,
+	"after": ["bayport.mirrors"],
+	"pay": 240,
+	"call": {
+		"en": "There is one thing I never let anyone do in a test. I'd like to do it on Saturday.",
+		"id": "Ada satu hal yang nggak pernah saya izinkan waktu ujian. Saya mau melakukannya hari Sabtu."
+	},
+	"cast": {"agnes": {"who": "bayport.agnes", "at": {"shop": "BAKERY", "offset": [-1.0, 0, 0.4], "turn": 15}}},
+	"cars": {"car": {"vehicle": "base.coupe", "at": {"shop": "BAKERY", "road": true}, "paint": "red"}},
+	"steps": [
+		{
+			"do": "talk",
+			"checkpoint": true,
+			"lines": [
+				{
+					"agnes": {
+						"en": "My sister lives in Redcliff. She says I have never been quick in my life. The kettle goes on at four.",
+						"id": "Kakak saya di Redcliff. Katanya seumur hidup saya nggak pernah cepat. Jam empat ketelnya naik."
+					}
+				},
+				{"you": {"en": "It's nearly four.", "id": "Sekarang hampir jam empat."}},
+				{"agnes": {"en": "Yes, dear. That's rather the point.", "id": "Iya, Nak. Justru itu intinya."}}
+			]
+		},
+		{
+			"do": "get_in",
+			"car": "car",
+			"with": ["agnes"],
+			"task": {"en": "Get into the red coupe.", "id": "Naik coupe merah itu."}
+		},
+		{
+			"do": "reach_before",
+			"pace": 15,
+			"to": {"town": "Redcliff", "road": true},
+			"within": 14,
+			"with": ["agnes"],
+			"checkpoint": true,
+			"task": {"en": "Redcliff, before the kettle boils.", "id": "Ke Redcliff, sebelum airnya mendidih."},
+			"say": [
+				{"agnes": {"en": "Oh, that was a red one. Never mind.", "id": "Oh, tadi itu merah. Ya sudahlah."}},
+				{
+					"agnes": {
+						"en": "Is it always this loud? It's marvellous.",
+						"id": "Memang selalu seberisik ini? Luar biasa."
+					}
+				}
+			]
+		},
+		{
+			"do": "talk",
+			"who": "agnes",
+			"task": {"en": "Help her out. Slowly.", "id": "Bantu dia turun. Pelan-pelan."},
+			"lines": [
+				{
+					"agnes": {
+						"en": "I counted thirty-one faults and I shall be reporting none of them.",
+						"id": "Saya hitung ada tiga puluh satu kesalahan, dan nggak satu pun saya laporkan."
+					}
+				},
+				{"you": {"en": "So I passed?", "id": "Jadi saya lulus?"}},
+				{
+					"agnes": {"en": "Mirrors, dear. She's at the window.", "id": "Lihat spion, Nak. Dia ada di jendela."}
+				}
+			]
+		}
+	],
+	"extras": [{"kind": "unhurt"}, {"kind": "whole_car"}],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

@@ -1,0 +1,251 @@
+{
+	"id": "bayport.box_212",
+	"title": {"en": "Box 212", "id": "Kotak 212"},
+	"giver": "bayport.mara",
+	"starts": "board",
+	"arc": "main",
+	"order": 12,
+	"after": ["bayport.way_out"],
+	"after_any": ["bayport.overalls", "bayport.something_heavy"],
+	"crew": ["box", "wheels"],
+	"pay": 0,
+	"call": {
+		"en": "It's all on the wall. Come and look at it once more, then never again.",
+		"id": "Semuanya sudah di dinding. Lihat sekali lagi, terus jangan pernah lagi."
+	},
+	"cast": {
+		"box": {"who": "=box", "at": {"landmark": "bank", "offset": [0.8, 0, 1.0]}, "later": true, "health": 160},
+		"wheels": {"who": "=wheels", "at": {"landmark": "bank", "offset": [-6, 0, 0.6]}, "later": true, "pose": "lean"},
+		"guard": {
+			"who": "bayport.guard",
+			"at": {"hall": "bank", "spot": "guard"},
+			"side": "foe",
+			"health": 90,
+			"gives_up_at": 25,
+			"later": true
+		}
+	},
+	"cars": {
+		"fast": {"vehicle": "base.coupe", "at": {"landmark": "bank", "road": true}, "paint": "dark", "later": true},
+		"plain": {
+			"vehicle": "base.hatchback",
+			"at": {"landmark": "bank", "offset": [26, 0, 0], "road": true},
+			"paint": "brick",
+			"later": true
+		}
+	},
+	"scenes": {
+		"away": {
+			"at": {"home": "front"},
+			"shots": [
+				{
+					"from": [3.2, 1.7, 5.0],
+					"look": [0, 1.2, 0.2],
+					"to": [2.2, 1.6, 4.6],
+					"seconds": 4,
+					"fov": 42,
+					"marks": {
+						"you": {"at": [-0.4, 0, 0.6], "turn": -90},
+						"box": {"at": [0.8, 0, 0.4], "turn": 80, "pose": "talk"}
+					},
+					"lines": [
+						{
+							"box": {
+								"en": "That's my cut, and that's your box. I never met you.",
+								"id": "Ini bagianku, dan itu kotakmu. Kita nggak pernah ketemu."
+							}
+						},
+						{
+							"you": {"en": "Forty families. It weighs nothing.", "id": "Empat puluh keluarga. Enteng sekali."}
+						},
+						{"box": {"en": "It's always the small ones.", "id": "Yang kecil memang selalu begitu."}}
+					]
+				}
+			]
+		}
+	},
+	"steps": [
+		{
+			"do": "talk",
+			"checkpoint": true,
+			"lines": [
+				{
+					"mara": {
+						"en": "In, box, out. Leave when it gets loud, not when it gets rich.",
+						"id": "Masuk, kotaknya, keluar. Pergi kalau sudah ramai, bukan kalau sudah kaya."
+					}
+				}
+			]
+		},
+		{
+			"do": "go",
+			"to": {"landmark": "bank"},
+			"within": 6,
+			"time": 5.5,
+			"if": "approach=quiet",
+			"checkpoint": true,
+			"enter": ["box", "wheels"],
+			"task": {"en": "Go to the bank before it opens.", "id": "Pergi ke bank sebelum buka."}
+		},
+		{
+			"do": "go",
+			"to": {"landmark": "bank"},
+			"within": 6,
+			"time": 12,
+			"if": "approach=loud",
+			"checkpoint": true,
+			"enter": ["box", "wheels"],
+			"task": {"en": "Go to the bank. Front door.", "id": "Pergi ke bank. Pintu depan."}
+		},
+		{
+			"do": "go",
+			"to": {"hall": "bank", "spot": "counter"},
+			"within": 3,
+			"by": "foot",
+			"with": ["box"],
+			"unlock": "bank",
+			"if": "approach=quiet",
+			"task": {"en": "Go in with the cleaners' key.", "id": "Masuk pakai kunci petugas kebersihan."},
+			"say": [{"you": {"en": "Morning. Floors.", "id": "Pagi. Mau ngepel."}}]
+		},
+		{
+			"do": "knock_out",
+			"who": ["guard"],
+			"enter": ["guard"],
+			"ready": true,
+			"if": "approach=loud",
+			"unlock": "bank",
+			"alarm": "bank_robbery",
+			"checkpoint": true,
+			"task": {"en": "Put the guard down.", "id": "Jatuhkan penjaganya."},
+			"say": [
+				{
+					"you": {
+						"en": "Everybody on the floor. It's a nice floor.",
+						"id": "Semuanya tiarap. Lantainya bagus kok."
+					}
+				}
+			]
+		},
+		{
+			"do": "wait",
+			"seconds": 34,
+			"skill": "box",
+			"at": {"hall": "bank", "spot": "vault_door"},
+			"within": 5,
+			"with": ["box"],
+			"checkpoint": true,
+			"if": "approach=quiet",
+			"task": {"en": "Stay by the vault while it's opened.", "id": "Tunggu di dekat brankas sampai kebuka."},
+			"say": [
+				{
+					"box": {
+						"en": "Don't talk to me. Don't talk to it, either.",
+						"id": "Jangan ajak aku ngobrol. Jangan ajak brankasnya juga."
+					}
+				}
+			]
+		},
+		{
+			"do": "wait",
+			"seconds": 20,
+			"skill": "box",
+			"at": {"hall": "bank", "spot": "vault_door"},
+			"within": 5,
+			"with": ["box"],
+			"if": "approach=loud",
+			"task": {"en": "Hold on while the drill goes through.", "id": "Tahan sampai bornya tembus."},
+			"say": [{"box": {"en": "Louder than I like.", "id": "Lebih berisik dari yang kusuka."}}]
+		},
+		{
+			"do": "take",
+			"thing": "box",
+			"model": {
+				"parts": [
+					{
+						"type": "rounded",
+						"size": [0.3, 0.14, 0.44],
+						"radius": 0.012,
+						"offset": [0, 0.93, 0],
+						"color": "metal",
+						"material": "metal"
+					},
+					{
+						"type": "box",
+						"size": [0.08, 0.03, 0.012],
+						"offset": [0, 0.94, -0.226],
+						"color": "mustard",
+						"material": "metal"
+					},
+					{
+						"type": "box",
+						"size": [0.5, 0.86, 0.5],
+						"offset": [0, 0.43, 0],
+						"color": "wall_grey",
+						"material": "metal"
+					}
+				]
+			},
+			"at": {"hall": "bank", "spot": "box"},
+			"open": "vault",
+			"checkpoint": true,
+			"task": {"en": "Take box 212.", "id": "Ambil kotak 212."}
+		},
+		{
+			"do": "loot",
+			"at": {"hall": "bank", "spot": "cash"},
+			"each": 3000,
+			"seconds": 4,
+			"bags": 8,
+			"within": 2.4,
+			"with": ["box"],
+			"task": {
+				"en": "Fill the bags for as long as you dare. Walk out when you've had enough.",
+				"id": "Isi tasnya selama kamu berani. Keluar kalau sudah cukup."
+			}
+		},
+		{
+			"do": "lose_police",
+			"crime": "robbery",
+			"checkpoint": true,
+			"enter": ["fast"],
+			"if": "wheels=bayport.bex",
+			"with": ["box"],
+			"task": {
+				"en": "Get out. The car's at the door. Lose the police.",
+				"id": "Keluar. Mobilnya di depan pintu. Lepas dari polisi."
+			},
+			"say": [{"box": {"en": "That's the bell.", "id": "Itu alarmnya."}}]
+		},
+		{
+			"do": "lose_police",
+			"crime": "robbery",
+			"checkpoint": true,
+			"enter": ["plain"],
+			"if": "wheels=bayport.teo",
+			"with": ["box"],
+			"task": {
+				"en": "Get out. Teo's car is round the corner. Lose the police.",
+				"id": "Keluar. Mobil Teo ada di tikungan. Lepas dari polisi."
+			},
+			"say": [
+				{"box": {"en": "That's the bell. Where's the car?", "id": "Itu alarmnya. Mobilnya mana?"}},
+				{"you": {"en": "Round the corner. He's shy.", "id": "Di tikungan. Dia pemalu."}}
+			]
+		},
+		{
+			"do": "go",
+			"to": {"home": "front", "road": true},
+			"within": 12,
+			"with": ["box"],
+			"checkpoint": true,
+			"fails": {"police": true},
+			"task": {"en": "Go home.", "id": "Pulang."}
+		},
+		{"do": "scene", "scene": "away"}
+	],
+	"sets": {"has_papers": true},
+	"extras": [{"kind": "under", "seconds": 480}, {"kind": "unhurt"}, {"kind": "whole_car"}],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}
