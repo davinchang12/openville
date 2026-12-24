@@ -11,6 +11,8 @@ extends Node
 ##       res://tests/pace.tscn -- --quality=browser | python3 tests/pace_profile.py
 ## Shares carry over from there to a browser. Times do not.
 
+## What a player spends on the title before going in (s): the game gets things ready there.
+const ON_TITLE := 8.0
 ## name -> seconds of the game's own time
 const ROUTE := {"arriving": 6.0, "standing": 12.0, "walking": 15.0, "driving": 35.0, "leaving_town": 30.0, "chase": 30.0}
 ## A stretch ends early when it has taken this many times as long as it should.
@@ -85,6 +87,11 @@ func _run() -> void:
 		await get_tree().process_frame
 	print("PACE_READY %d" % (Time.get_ticks_msec() - from))
 	_player = _main.player
+	var menu: CanvasLayer = _main.systems["menu"]
+	var hour: float = _main.day_night.time_of_day
+	menu.open_title()
+	await get_tree().create_timer(ON_TITLE).timeout
+	await menu._play(_main.day_night.set_time.bind(hour))
 	for stretch: String in ROUTE:
 		await _play(stretch, float(ROUTE[stretch]))
 	print("PACE_DONE")

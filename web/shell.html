@@ -109,9 +109,14 @@ $GODOT_HEAD_INCLUDE
 	window.openville = {
 		started: 0,
 		step: '',
-		// Pictures a second at most: ever, and for now (core/screen.gd).
+		// Pictures a second at most, and how far apart they are for now (ms; core/screen.gd).
 		fastest: touch ? 30 : 60,
-		rate: touch ? 30 : 60,
+		apart: touch ? 1000 / 30 : 1000 / 60,
+		// How many a second the screen shows, as seen while the page had nothing else to do.
+		refresh() {
+			const all = turns.slice().sort((a, b) => a - b);
+			return all.length < 10 ? 60 : 1000 / all[all.length >> 1];
+		},
 		menu: { page: null, x: 0, y: 0 },
 		ready() {
 			this.started = performance.now();
@@ -126,14 +131,22 @@ $GODOT_HEAD_INCLUDE
 	};
 
 	// --- The pace. The engine makes a picture whenever the screen can show one; here it is let
-	// at every one, or every second, third... of them, whichever comes nearest to the rate, so
+	// at every one, or every second, third... of them, as the game asks (core/screen.gd), so
 	// that they are evenly apart. (Left to hold a rate by itself, the engine keeps the page
 	// busy until the next one is due: no sound and no touches meanwhile.) Whoever else asks
 	// for a turn gets the same ones: `at` is one and the same for all who are called in it.
 	const ask = window.requestAnimationFrame.bind(window);
-	let last = 0;
+	const turns = [];  // how far apart the screen's own are (ms)
+	let last = 0, before = 0;
+	ask(function count(at) {
+		turns.push(at - before);
+		before = at;
+		if (turns.length < 60 && !window.openville.started) {
+			ask(count);
+		}
+	});
 	window.requestAnimationFrame = (draw) => ask(function turn(at) {
-		if (at !== last && at - last < 1000 / window.openville.rate - 4) {
+		if (at !== last && at - last < window.openville.apart - 4) {
 			ask(turn);
 			return;
 		}

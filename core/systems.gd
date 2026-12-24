@@ -28,6 +28,7 @@ const ALL := {
 	"saving": "res://core/saving.gd",
 	"pad_look": "res://core/pad_look.gd",
 	"menu": "res://core/menu.gd",
+	"made_ready": "res://core/made_ready.gd",
 	"climbing": "res://core/climbing.gd",
 	"cockpit": "res://core/cockpit.gd",
 	"stealth": "res://core/stealth.gd",

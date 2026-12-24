@@ -4,6 +4,10 @@ extends RefCounted
 ## (web/shell.html), elsewhere the system does.
 
 
+## A turn of the screen this much too early (s) will do.
+const EARLY := 0.004
+
+
 ## Pixels to a dp, the size a finger goes by whatever the screen (160 to an inch).
 static func pixels_per_dp() -> float:
 	if OS.has_feature("web"):
@@ -43,15 +47,27 @@ static func fastest() -> int:
 	return 30 if OS.has_feature("mobile") else 60
 
 
-## No more pictures a second than this from here on. In a browser the page sees to it
-## (web/shell.html), never the engine: there it waits for the next picture by keeping the
-## page busy until it is due, and sound, touches and the browser itself wait with it.
-static func pace(most: int) -> void:
+## About this many pictures a second from here on; returns how far apart they will really
+## come (s). In a browser the page sees to it (web/shell.html), never the engine: there it
+## waits for the next picture by keeping the page busy until it is due, and sound, touches
+## and the browser itself wait with it.
+static func pace(most: int) -> float:
 	if OS.has_feature("web"):
 		Engine.max_fps = 0
-		JavaScriptBridge.eval("window.openville && (openville.rate = %d)" % most, true)
-	else:
-		Engine.max_fps = most
+		var between := apart(most, float(JavaScriptBridge.eval("window.openville ? openville.refresh() : 60", true)))
+		JavaScriptBridge.eval("window.openville && (openville.apart = %f)" % (between * 1000.0), true)
+		return between
+	Engine.max_fps = most
+	var screen := DisplayServer.screen_get_refresh_rate()
+	return maxf(1.0 / most, 1.0 / (screen if screen > 0.0 else 60.0))
+
+
+## A page can only make a picture at every turn of the screen, or at every second, third...
+## of them: the fewest turns that are not (but for a few ms) more pictures than asked for,
+## as seconds. On a screen of 90 a second, 60 comes to 45.
+static func apart(most: int, screen: float) -> float:
+	var turns := maxi(1, ceili((1.0 / most - EARLY) * screen - 0.01))
+	return turns / screen
 
 
 ## Tells the page that the game can be seen, so that it takes its curtain away.

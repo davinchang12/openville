@@ -41,6 +41,28 @@ HOLLOW = """(() => {
         calls[kind] = 0;
         card[name] = drawn ? function () { calls.draws++; } : function (...all) { calls[name]++; return call.apply(this, all); };
     }
+    // Every shader program made: when, how long the page waited for it, and for what it is.
+    window.programs = [];
+    const source = card.shaderSource, attach = card.attachShader, ask = card.getProgramParameter;
+    const waits = ['compileShader', 'getShaderParameter', 'linkProgram'];
+    let spent = 0;
+    card.shaderSource = function (shader, text) { shader.text = text; return source.call(this, shader, text); };
+    card.attachShader = function (program, shader) { program.text = (program.text || '') + shader.text; return attach.call(this, program, shader); };
+    for (const name of waits) {
+        const call = card[name];
+        card[name] = function (...all) { const from = performance.now(); const got = call.apply(this, all); spent += performance.now() - from; return got; };
+    }
+    card.getProgramParameter = function (program, what) {
+        const from = performance.now(), got = ask.call(this, program, what);
+        if (program.text) {
+            const head = program.text.slice(0, program.text.indexOf('#extension') > 0 ? program.text.indexOf('#extension') : 1500);
+            programs.push({ at: from, took: spent + performance.now() - from, defines: [...new Set([...head.matchAll(/^#define (\w+)/gm)].map((one) => one[1]))],
+                uniforms: [...new Set([...program.text.matchAll(/\bm_\w+/g)].map((one) => one[0]))].slice(0, 6) });
+            spent = 0;
+            program.text = '';
+        }
+        return got;
+    };
 })();"""
 
 
@@ -96,11 +118,11 @@ def measure(build: str, out: pathlib.Path, name: str, slow: float, quality: str,
             busy.append([page.evaluate("performance.now()"), spent["TaskDuration"] * 1000])
             if waited % 60 == 0 and not hollow:
                 page.screenshot(path=str(out / f"{name}_{waited}s.png"), timeout=60_000)
-        turns, marks = page.evaluate("[turns, marks]")
+        turns, marks, programs = page.evaluate("[turns, marks, window.programs || []]")
         browser.close()
     server.shutdown()
     errors = [line for line in said if "SCRIPT ERROR" in line or "PAGE ERROR" in line or "Parse Error" in line]
-    return {"stretches": stretches, "turns": turns, "marks": marks, "busy": busy, "errors": errors, "said": said, "done": done.is_set()}
+    return {"stretches": stretches, "turns": turns, "marks": marks, "programs": programs, "busy": busy, "errors": errors, "said": said, "done": done.is_set()}
 
 
 def report(got: dict) -> list:
@@ -120,12 +142,18 @@ def report(got: dict) -> list:
                      + " | ".join(f"{part:.1f}" for part in parts)
                      + f" | {share(between, 0.5):.0f} | {share(between, 0.95):.0f} | {sum(t > 50 for t in turns)} | {busy:.0f} % | {one['yardstick']:.1f} |")
     lines.append("")
+    if got["programs"] and got["marks"]:
+        early = [program["took"] for program in got["programs"] if program["at"] < got["marks"][0]["at"]]
+        lines.append(f"- before the first stretch (loading, the title): {len(early)} shaders made, {sum(early):.0f} ms")
     for index, one in enumerate(got["stretches"]):
         lines.append(f"- {one['stretch']}: " + ", ".join(f"{key} {one[key]}" for key in ["metres", "rescues", "stars", "people", "cars", "nodes", "draw_calls"]))
         frames = max(len(one["frames"]), 1)
         first, then = got["marks"][index * 2:index * 2 + 2]
         lines.append("  - asked of the graphics card, a frame: " + ", ".join(f"{key} {(then[key] - first[key]) / frames:.1f}" for key in then if key not in ("at", "linkProgram"))
                      + f"; shaders made in all: {then.get('linkProgram', 0) - first.get('linkProgram', 0)}")
+        made = [program for program in got["programs"] if first["at"] <= program["at"] <= then["at"]]
+        for program in sorted(made, key=lambda program: -program["took"])[:12]:
+            lines.append(f"  - shader, {program['took']:.0f} ms: {' '.join(program['uniforms'])} ({' '.join(d for d in program['defines'] if not d.endswith('_USED'))})")
         worst = sorted(one["hitches"], key=lambda h: -sum(one["frames"][h[0]][2:7]))[:6]
         for number, added in worst:
             frame = one["frames"][number]

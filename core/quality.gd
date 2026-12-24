@@ -212,9 +212,7 @@ func begin(world: Node, sun: DirectionalLight3D, environment: Environment) -> vo
 
 func _start_judging() -> void:
 	var most := mini(Screen.fastest(), HALF) if halved else Screen.fastest()
-	Screen.pace(most)
-	var screen := DisplayServer.screen_get_refresh_rate()
-	_judge = Judge.new(step, STEPS.size() - 1, maxf(1.0 / most, 1.0 / (screen if screen > 0.0 else 60.0)))
+	_judge = Judge.new(step, STEPS.size() - 1, Screen.pace(most))
 
 
 ## The player's own choice (core/settings.gd): a step by name, kept whatever it costs, or
