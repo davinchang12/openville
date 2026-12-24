@@ -1,12 +1,13 @@
 extends Node3D
 ## A city too big to stand there all at once. What it is (every address, every lamp) is known
-## from the start (core/city_lots.gd); what you see of it comes and goes around you, a few
-## milliseconds of work a frame:
+## from the start (core/city_lots.gd); what you see of it comes and goes around you, a share
+## of each frame's time and less when frames come late (_allowance):
 ## - the ground and the streets, all of them, always: next to nothing to draw or to stand on;
-## - each block in full up to `built_to` metres off (core/city_block.gd), nearest first, freed
-##   behind you, and what can be bumped into on it within SOLID metres;
-## - every block beyond as a silhouette with lit windows (core/city_far.gd), made once, and
-##   where the device asks for it those that the houses before them hide (core/city_sight.gd).
+## - each block in full within `reach` metres (core/city_block.gd), nearest first, freed
+##   behind you: its small things only once they can be seen, its shadows only where there
+##   are any; and what can be bumped into on it (core/city_solids.gd) within `solid` metres;
+## - every block beyond as a silhouette with lit windows (core/city_far.gd), made once. A
+##   block that is not ready yet is still that: late, it is plain, never missing.
 ##
 ## Where you are looking from is the camera; where you are is the player. Whoever puts either
 ## somewhere else at once can ask for it to be ready there: settle().
@@ -15,8 +16,10 @@ const CityPlan := preload("res://core/city_plan.gd")
 const CityLots := preload("res://core/city_lots.gd")
 const CityBlock := preload("res://core/city_block.gd")
 const CityFar := preload("res://core/city_far.gd")
-const CitySight := preload("res://core/city_sight.gd")
 const Buildings := preload("res://core/city_buildings.gd")
+const CitySolids := preload("res://core/city_solids.gd")
+const MeshBatcher := preload("res://core/mesh_batcher.gd")
+const Screen := preload("res://core/screen.gd")
 const PropScript := preload("res://core/prop.gd")
 
 ## By night a shop's windows light the pavement before them: most warm, a few in a color.
@@ -27,16 +30,31 @@ signal block_freed(block: Vector2i)
 ## What can be bumped into on a block is there (solids_of): before the block is to be seen.
 signal block_solid(block: Vector2i)
 
-## To the near side of a block (m).
-const SOLID := 130.0
 ## Solid at once, however long it takes: you may be standing on it next frame.
 const AT_ONCE := 45.0
 ## So much further before it goes again.
 const LINGER := 25.0
-## Microseconds of a frame for building, and while what is right in front of you is missing.
-const BUDGET := 2600
-const HURRY := 9000
-const FRONT := 60.0
+## The small things of a block are made this much before they are to be seen (m, to its
+## middle), and wait for the walls of the blocks this much further off.
+const FINE_AHEAD := 20.0
+const FINE_LATER := 45.0
+## What is behind you counts as this much further off than it is, and does not hurry anyone.
+const BEHIND := 40.0
+## Of the time between two pictures, what goes to building: in play, while what is right in
+## front of you (FRONT, m) is missing, and under a menu, when there is nothing to disturb.
+const SHARE := 0.16
+const HURRY := 0.3
+const IN_MENU := 0.5
+const FRONT := 45.0
+## Where pictures come late it is less, down to this much of it.
+const LEAST := 0.2
+## Late: this many times as long since the last one as there should be.
+const LATE := 1.25
+## A surface of a block's mesh has about this many vertices at most on a phone, and where
+## there are no shadows: to hand a big one over takes too long there.
+const PHONE := 85.0  # (a reach of less is one's)
+const PHONE_PIECE := 9000
+const PIECE := 24000
 ## For the first picture.
 const FIRST_BUDGET := 260000
 const FIRST_RADIUS := 80.0
@@ -51,31 +69,30 @@ var lots: CityLots
 var plan: CityPlan
 ## How high the land outside the city is: func(x, z) -> float.
 var ground_at := Callable()
-## Up to here a block is built (m, to its near side): what this device has room for
-## (core/quality.gd sets it).
-var built_to := 185.0:
-	set(value):
-		built_to = value
-		_look_in = 0.0
-## Whether what the houses round you hide is left out (core/quality.gd sets it). It takes the
-## shadows of those blocks along.
-var only_seen := false:
-	set(value):
-		if value == only_seen:
-			return
-		only_seen = value
-		_sight.forget()
-		_show_seen()
+## What this device has room for (fit()): how far off (m) the near side of a block may be to
+## stand there in full, and to be solid; how far its small things are drawn (m); and shadows.
+var reach := 185.0
+var solid := 130.0
+var fine := MeshBatcher.FINE_RANGE
+var shadows := true
+## A menu is open: core/menu.gd says so.
+var unhurried := false
 ## The longest any one step of the work has taken (µs), for the tests.
 var longest_step := 0
 
 var _middles := PackedVector2Array()  # by block number
-var _reach := PackedFloat32Array()
+var _halves := PackedFloat32Array()  # how far its corners are from there
 var _solid := {}  # number -> Node3D with its body and its props
 var _built := {}  # number -> Node3D
+var _layers := {}  # number -> which of MeshBatcher's layers of it are there (a bit for each)
 var _making: CityBlock
+var _making_layers := 0
+var _making_solid: CitySolids
+var _ease := 1.0  # of the time there is for it, how much it takes: less when pictures come late
+var _credit := 0.0  # µs of work it may do; less than nothing after a long piece
 var _solid_wanted: Array[int] = []
 var _wanted: Array[int] = []
+var _props: Array[Array] = []  # [the Node3D of a block's solids, what is still to be put there]
 var _going: Array[int] = []
 var _nearest_missing := INF
 var _far_left: Array[Array] = []
@@ -84,7 +101,6 @@ var _look_in := 0.0
 var _looked_from := Vector3.INF
 var _eye := Vector3.INF
 var _feet := Vector3.INF
-var _sight: CitySight
 var _flags: Image
 var _near: ImageTexture
 
@@ -95,16 +111,15 @@ func setup(p_lots: CityLots) -> void:
 	plan = lots.plan
 	for b in lots.by_number:
 		var middle := plan.middle(b["at"])
-		var reach := 0.0
+		var half := 0.0
 		for corner: Vector2 in b["quad"]:
-			reach = maxf(reach, middle.distance_to(corner))
+			half = maxf(half, middle.distance_to(corner))
 		_middles.append(middle)
-		_reach.append(reach)
+		_halves.append(half)
 		for lamp: Array in b["lamps"]:
 			Materials.add_lamp(lamp[0] + lamp[1] * 1.6)
 		for lot: Dictionary in b["lots"]:
 			_light_the_street(lot)
-	_sight = CitySight.new(lots)
 	_flags = Image.create(32, (lots.by_number.size() + 31) / 32, false, Image.FORMAT_R8)
 	_near = ImageTexture.create_from_image(_flags)
 	Materials.far_material().set_shader_parameter("near_blocks", _near)
@@ -138,6 +153,20 @@ func begin(at: Vector3) -> void:
 	_hurry(FIRST_BUDGET)
 
 
+## What there is room for, by core/quality.gd.
+func fit(p_reach: float, p_solid: float, detail: float, p_shadows: bool) -> void:
+	reach = p_reach
+	solid = p_solid
+	fine = MeshBatcher.FINE_RANGE * detail
+	shadows = p_shadows
+	_look_in = 0.0
+
+
+## Is there still something missing right in front of you?
+func wanting() -> bool:
+	return _nearest_missing < FRONT
+
+
 func _hurry(microseconds: int) -> void:
 	var until := Time.get_ticks_usec() + microseconds
 	while Time.get_ticks_usec() < until and (not _solid_wanted.is_empty() or _nearest_missing < FIRST_RADIUS):
@@ -147,9 +176,10 @@ func _hurry(microseconds: int) -> void:
 
 ## Everything there is to see and to bump into around a place, now, however long it takes.
 func settle(at: Vector3) -> void:
-	_look(at, at)
-	while _work():
-		pass
+	for again in 2:  # (what was being made may be wanted with more to it than it was begun with)
+		_look(at, at)
+		while _work():
+			pass
 
 
 ## Is a block standing there in full?
@@ -210,23 +240,37 @@ func _process(delta: float) -> void:
 		_hurry(ELSEWHERE_BUDGET)
 	_look_in -= delta
 	if _look_in <= 0.0 or eye.distance_to(_looked_from) > MOVED or feet.distance_to(_feet) > MOVED:
-		_look(eye, feet)
-	if only_seen and _sight.look(eye, _off):
-		_show_seen()
-	var until := Time.get_ticks_usec() + (HURRY if _nearest_missing < FRONT else BUDGET)
-	while _work() and Time.get_ticks_usec() < until:
-		pass
+		_look(eye, feet, -camera.global_basis.z if camera else Vector3.ZERO)
+	var allowed := _allowance(delta)
+	_credit = minf(_credit + allowed, allowed)
+	while _credit > 0.0:
+		var from := Time.get_ticks_usec()
+		if not _work():
+			break
+		_credit -= Time.get_ticks_usec() - from
+
+
+## How long to build in this frame (µs). A piece of work that takes longer is paid back in
+## the next ones. When pictures come late there is less of it at once, and more again only
+## slowly: a device that cannot keep up sees plain houses for longer, not a stumble.
+func _allowance(delta: float) -> float:
+	if delta > Screen.between * LATE and not unhurried:
+		_ease = maxf(_ease * 0.7, LEAST)
+	else:
+		_ease = minf(_ease + 0.02, 1.0)
+	var share := IN_MENU if unhurried else (HURRY if wanting() else SHARE)
+	return Screen.between * 1e6 * share * _ease
 
 
 # --- What is wanted ----------------------------------------------------------------------------
 
 ## How far a place is from the near side of a block, about.
 func _off(number: int, at: Vector3) -> float:
-	var flat := maxf(0.0, _middles[number].distance_to(Vector2(at.x, at.z)) - _reach[number])
+	var flat := maxf(0.0, _middles[number].distance_to(Vector2(at.x, at.z)) - _halves[number])
 	return Vector2(flat, maxf(0.0, at.y - 20.0)).length()
 
 
-func _look(eye: Vector3, feet: Vector3) -> void:
+func _look(eye: Vector3, feet: Vector3, ahead := Vector3.ZERO) -> void:
 	_look_in = LOOK
 	_looked_from = eye
 	_eye = eye
@@ -235,38 +279,66 @@ func _look(eye: Vector3, feet: Vector3) -> void:
 	_wanted.clear()
 	_going.clear()
 	_nearest_missing = INF
-	var far := built_to
-	var offs := {}
+	# (Looked at from afar, as under the title: what is round you is where you will be next,
+	# and the houses in the picture are farther off than those of a street ever matter.)
+	var away := eye.distance_to(feet) > ELSEWHERE
+	var way := Vector2(ahead.x, ahead.z)
+	var eye_flat := Vector2(eye.x, eye.z)
+	var feet_flat := Vector2(feet.x, feet.z)
+	var most := maxf(reach, solid) + LINGER
+	var urgent := {}
 	for number in _middles.size():
-		var off := _off(number, eye)
+		var here := _middles[number]
+		if minf(here.distance_to(eye_flat), here.distance_to(feet_flat)) - _halves[number] > most and not _solid.has(number) and not _built.has(number):
+			continue  # (nearly all of them)
+		var from_eye := _off(number, eye)
 		var from_feet := _off(number, feet)
-		var solid := minf(off, from_feet)
-		offs[number] = off
+		var near := minf(from_eye, from_feet)
 		if _solid.has(number):
-			if solid > SOLID + LINGER and not _built.has(number):
+			if near > solid + LINGER and not _built.has(number):
 				_going.append(number)
-		elif solid < SOLID:
-			offs[number] = solid
+		elif near < solid and (_making_solid == null or _making_solid.block["number"] != number):
+			urgent[number] = near
 			_solid_wanted.append(number)
-		if _built.has(number):
-			if off > far + LINGER:
+		var off := near if away else from_eye
+		if off > reach + LINGER:
+			if _built.has(number):
 				_going.append(number)
-		elif off < far and (_making == null or _making.block["number"] != number):
-			_wanted.append(number)
+			continue
+		if off > reach or _making and _making.block["number"] == number:
+			continue
+		var middle := Vector3(here.x, 0, here.y)
+		var missing := _wanted_layers(minf(eye.distance_to(middle), feet.distance_to(middle) if away else INF)) & ~int(_layers.get(number, 0))
+		if missing == 0:
+			continue
+		var behind := way.dot(here - eye_flat) < 0.0 and off > 15.0
+		urgent[number] = off + (BEHIND if behind else 0.0) + (0.0 if missing & 1 << MeshBatcher.MAIN else FINE_LATER)
+		_wanted.append(number)
+		if missing & 1 << MeshBatcher.MAIN and not behind:
 			_nearest_missing = minf(_nearest_missing, off)
 	if _making:
 		var off := _off(_making.block["number"], eye)
-		if off > far + LINGER:
-			_making.root.free()
+		if away:
+			off = minf(off, _off(_making.block["number"], feet))
+		if off > reach + LINGER:
+			_making.drop()
 			_making = null
-		else:
+		elif _making_layers & 1 << MeshBatcher.MAIN:
 			_nearest_missing = minf(_nearest_missing, off)
 	# (The nearest last: they are taken from the end.)
-	var farther := func(a: int, b: int) -> bool: return offs[a] > offs[b]
+	var farther := func(a: int, b: int) -> bool: return urgent[a] > urgent[b]
 	_solid_wanted.sort_custom(farther)
 	_wanted.sort_custom(farther)
+	if _making_solid and _off(_making_solid.block["number"], feet) < AT_ONCE:
+		_make_solid()
 	while not _solid_wanted.is_empty() and _off(_solid_wanted[-1], feet) < AT_ONCE:
-		_make_solid(_solid_wanted.pop_back())
+		_begin_solid(_solid_wanted.pop_back())
+		_make_solid()
+
+
+## Which layers of a block there is any use for, its middle this far off.
+func _wanted_layers(middle_off: float) -> int:
+	return 1 << MeshBatcher.MAIN | (1 << MeshBatcher.SHADE if shadows else 0) | (1 << MeshBatcher.FINE if middle_off < fine + FINE_AHEAD else 0)
 
 
 # --- One step of work ----------------------------------------------------------------------------
@@ -275,49 +347,91 @@ func _look(eye: Vector3, feet: Vector3) -> void:
 func _work() -> bool:
 	var began := Time.get_ticks_usec()
 	var worked := true
-	if not _solid_wanted.is_empty():
-		_make_solid(_solid_wanted.pop_back())
-	elif _making or not _wanted.is_empty():
-		if _making == null:
-			_making = CityBlock.new(lots, lots.by_number[_wanted.pop_back()], ground_at)
-		elif _making.step():
-			_finish()
+	var far_first := _nearest_missing > FIRST_RADIUS  # (a skyline before the small things)
+	if _making_solid:
+		if _making_solid.step():
+			_finish_solid()
+	elif not _props.is_empty():
+		_put_prop()
+	elif not _solid_wanted.is_empty():
+		_begin_solid(_solid_wanted.pop_back())
 	elif not _going.is_empty():
 		_let_go(_going.pop_back())
-	elif _far_making or not _far_left.is_empty():
+	elif far_first and (_far_making or not _far_left.is_empty()):
 		if _far_making == null:
 			_far_making = CityFar.new(lots, _far_left.pop_back())
 		elif _far_making.step():
 			add_child(_far_making.mesh())
 			_far_making = null
+	elif _making:
+		if _making.step():
+			_finish()
+	elif not _wanted.is_empty():
+		var number: int = _wanted.pop_back()
+		var middle := Vector3(_middles[number].x, 0, _middles[number].y)
+		_making_layers = _wanted_layers(minf(_eye.distance_to(middle), _feet.distance_to(middle))) & ~int(_layers.get(number, 0))
+		if _making_layers != 0:
+			_making = CityBlock.new(lots, lots.by_number[number], ground_at, _making_layers, PHONE_PIECE if reach < PHONE else (0 if shadows else PIECE))
 	else:
 		worked = false
 	longest_step = maxi(longest_step, Time.get_ticks_usec() - began)
 	return worked
 
 
-func _make_solid(number: int) -> void:
-	var b := lots.by_number[number]
+func _begin_solid(number: int) -> void:
+	_making_solid = CitySolids.new(lots, lots.by_number[number], ground_at)
+
+
+## All of the one that is begun.
+func _make_solid() -> void:
+	while not _making_solid.step():
+		pass
+	_finish_solid()
+	while not _props.is_empty():
+		_put_prop()
+
+
+func _finish_solid() -> void:
+	var b := _making_solid.block
 	var held := Node3D.new()
-	held.add_child(CityBlock.solids(lots, b, ground_at))
+	held.add_child(_making_solid.body)
+	_making_solid = null
 	for spot: Dictionary in b["props"]:
-		var prop: RigidBody3D = PropScript.new()
-		prop.setup(String(spot["kind"]), spot["pos"], deg_to_rad(float(spot["yaw"])))
-		held.add_child(prop)
+		_props.append([held, spot])
 	add_child(held)
-	_solid[number] = held
+	_solid[b["number"]] = held
 	block_solid.emit(b["at"])
 
 
+func _put_prop() -> void:
+	var next: Array = _props.pop_back()
+	if not is_instance_valid(next[0]) or next[0].is_queued_for_deletion():
+		return
+	var spot: Dictionary = next[1]
+	var prop: RigidBody3D = PropScript.new()
+	prop.setup(String(spot["kind"]), spot["pos"], deg_to_rad(float(spot["yaw"])))
+	next[0].add_child(prop)
+
+
+## A block for the first time, or one more of its layers.
 func _finish() -> void:
 	var number: int = _making.block["number"]
-	add_child(_making.root)
-	_built[number] = _making.root
+	var root := _making.root
 	_making = null
-	_nearest_missing = _off(_wanted[-1], _eye) if not _wanted.is_empty() else INF
-	_built[number].visible = _is_seen(number)
-	_flag(number, _built[number].visible)
-	_near.update(_flags)
+	_layers[number] = int(_layers.get(number, 0)) | _making_layers
+	if _built.has(number):
+		for part in root.get_children():
+			root.remove_child(part)
+			_built[number].add_child(part)
+		root.free()
+		return
+	add_child(root)
+	_built[number] = root
+	_nearest_missing = INF
+	for left in _wanted:
+		if not _built.has(left):
+			_nearest_missing = minf(_nearest_missing, _off(left, _eye))
+	_flag(number, true)
 	block_built.emit(lots.by_number[number]["at"])
 
 
@@ -326,29 +440,16 @@ func _let_go(number: int) -> void:
 		block_freed.emit(lots.by_number[number]["at"])
 		_built[number].queue_free()
 		_built.erase(number)
+		_layers.erase(number)
 		_flag(number, false)
-		_near.update(_flags)
 	elif _solid.has(number):
 		_solid[number].queue_free()
 		_solid.erase(number)
 
 
-func _is_seen(number: int) -> bool:
-	return not only_seen or not _sight.hides(number, _off(number, _eye))
-
-
-## Each built block in full if it can be seen, or else what stands in for it.
-func _show_seen() -> void:
-	for number: int in _built:
-		var seen := _is_seen(number)
-		if _built[number].visible != seen:
-			_built[number].visible = seen
-			_flag(number, seen)
-	_near.update(_flags)
-
-
 func _flag(number: int, near: bool) -> void:
 	_flags.set_pixel(number % 32, number / 32, Color.RED if near else Color.BLACK)
+	_near.update(_flags)
 
 
 # --- What is always there --------------------------------------------------------------------------
