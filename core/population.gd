@@ -40,6 +40,8 @@ const SPARE := 3
 ## How much of what is near is looked up again after so many metres.
 const MOVED := 12.0
 const TRIES := 6
+## And while a street is being filled, when each has to find its place at once.
+const TRIES_AT_FIRST := 40
 
 var world: Node
 ## The people and officers that are out because of this.
@@ -198,7 +200,7 @@ func _out_on_a_block(role: StringName, at: Vector3, first: bool) -> bool:
 		return false
 	var hour: float = world.day_night.time_of_day
 	var busiest := 1.0
-	for attempt in TRIES:
+	for attempt in TRIES_AT_FIRST if first else TRIES:
 		var block: Vector2i = _blocks[_dice.randi() % _blocks.size()]
 		var district := _district(_plan.district(block))
 		var here := at_hour(district.get("people", []), hour)
@@ -251,7 +253,7 @@ func _town_at(at: Vector3) -> Dictionary:
 ## Somebody walking up and down in front of a town's houses.
 func _out_in_town(town: Dictionary, at: Vector3, first: bool) -> bool:
 	var theirs := _rounds.filter(func(r: Dictionary) -> bool: return r["town"] == town["name"])
-	for attempt in TRIES if not theirs.is_empty() else 0:
+	for attempt in (TRIES_AT_FIRST if first else TRIES) if not theirs.is_empty() else 0:
 		var points: Array[Vector3] = theirs[_dice.randi() % theirs.size()]["points"]
 		var pos := points[0].lerp(points[1], _dice.randf())
 		if not _may_come_out(pos, at, PEOPLE, first):
@@ -300,7 +302,7 @@ func _cars(at: Vector3, first: bool) -> bool:
 
 
 func _on_the_road(vehicle: String, at: Vector3, first: bool) -> bool:
-	return world.traffic.spawn_near(vehicle, _lanes, func(pos: Vector3) -> bool: return _may_come_out(pos, at, CARS, first)) != null
+	return world.traffic.spawn_near(vehicle, _lanes, func(pos: Vector3) -> bool: return _may_come_out(pos, at, CARS, first), TRIES_AT_FIRST if first else TRIES) != null
 
 
 # --- Where nobody sees it -------------------------------------------------------------------

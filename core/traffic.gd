@@ -297,10 +297,10 @@ func _put(vehicle_id: String, lane: int, pos: Vector3) -> Node3D:
 
 ## A car somewhere on one of these lanes, where `may` (Vector3 -> bool) says one can come out.
 ## Null: there is no such spot just now.
-func spawn_near(vehicle_id: String, there: PackedInt32Array, may: Callable) -> Node3D:
+func spawn_near(vehicle_id: String, there: PackedInt32Array, may: Callable, tries := 6) -> Node3D:
 	if not Content.vehicles.has(vehicle_id):
 		return null
-	for attempt in 6 if not there.is_empty() else 0:
+	for attempt in tries if not there.is_empty() else 0:
 		var lane: int = there[rng.randi() % there.size()]
 		var line: PackedVector3Array = lanes.lines[lane]
 		var pos: Vector3 = line[0].lerp(line[1], rng.randf_range(0.1, 0.8))

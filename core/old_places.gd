@@ -1,6 +1,7 @@
 extends Node
 ## A game kept before the city was as it is now: whatever stood where there is a house today
-## is put on the street beside it, once, when that game is loaded. The city's shape has a
+## is put on the street beside it, once, when that game is loaded, and whatever is under the
+## land outside (a village may be somewhere else now) on top of it. The city's shape has a
 ## number (SHAPE); a save says which it was kept in.
 
 const CityPlan := preload("res://core/city_plan.gd")
@@ -28,6 +29,7 @@ func restore(data: Dictionary) -> void:
 	if _misplaced(player.global_position):
 		var on := plan.pavement(Vector2(player.global_position.x, player.global_position.z))
 		player.global_position = Vector3(on.x, CityPlan.CURB_HEIGHT + 0.05, on.y)
+	_out_of_the_ground(player)
 	for thing: Node3D in _world.dynamic_root.get_children():
 		var key := String(thing.get("key"))
 		if thing.is_in_group("vehicle"):
@@ -36,6 +38,14 @@ func restore(data: Dictionary) -> void:
 		elif key.begins_with("dyn:") and _misplaced(thing.global_position):
 			var on := plan.pavement(Vector2(thing.global_position.x, thing.global_position.z))
 			thing.global_position = Vector3(on.x, CityPlan.CURB_HEIGHT, on.y)
+		if key.begins_with("dyn:") or (thing.is_in_group("vehicle") and not thing.water and not thing.sunk):
+			_out_of_the_ground(thing)
+
+
+func _out_of_the_ground(thing: Node3D) -> void:
+	var at := thing.global_position
+	if not _world.world_gen.in_city(at.x, at.z):
+		thing.global_position.y = maxf(at.y, _world.world_gen.height(at.x, at.z) + 0.05)
 
 
 ## In the city, and in a house that is not yours, in the ground or in the air.
