@@ -109,11 +109,11 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | 33 | Map and route | waypoints, a route drawn on the radar | a place marked on the phone's map, a job's or a fare's goal, and the way there drawn on both maps, by the lanes at the wheel and by the ways on foot (1.7) | 2 | done |
 | 34 | Interiors | homes, about 19 shops, bars, cinemas | 6 one-room shops, a motel room, your home, front rooms of homes you break into (R7b) | 1 | M5 |
 | 35 | Time and weather | 48-minute day, 9 weathers that change grip | 24-minute day, dates, 5 weathers, wet roads | 2 | 6.6 for 3 |
-| 36 ● | People on the street | talk, film you, phone the police, fight back, flee | 24 walkers who cross on red, flee, and one in four fights back | 1 | M6 |
+| 36 ● | People on the street | talk, film you, phone the police, fight back, flee | about half of a street is busy with something (20 scenarios as data: bench, stall, bus stop, wall, a talk, jogging, the beach, the pier, dancing at night); they film, shout, watch, help, join in or run by temper and distance (10 reaction files), the police learn from the film, and they know you again for minutes (6.1, 6.2; `tests/parts/street_life.gd`) | 3 | done |
 | 37 | Drivers | lights, lane changes, road rage, give way to sirens | lanes, lights, turn signals, honking; no lane changes | 1 | M6 |
 | 38 | Density by place and hour | 12 two-hour slots per zone | fixed 24 people, 14 cars | 0 | M1 |
-| 39 | Emergency services | ambulance, fire truck | none | 0 | M6 |
-| 40 | Gangs and turf | about 10 gangs who defend their ground | none | 0 | M6 |
+| 39 | Emergency services | ambulance, fire truck | someone rings, an ambulance or a fire truck comes by the lanes, siren on; two get out and treat, carry off or put out (6.4; `tests/parts/street_life.gd`); one of each at a time | 2 | done |
+| 40 | Gangs and turf | about 10 gangs who defend their ground | 3 gangs as data with colours, turf and rivals: they warn twice, then fight together; a standing with each that your acts move and the save keeps; friends stand up for you (6.7; `tests/parts/street_life.gd`) | 2 | done |
 | 41 | Animals | 31 kinds, some attack | none | 0 | M6 |
 | 42 | Under the sea | a sea floor worth exploring | sea floor exists, nothing on it | 0 | M7 |
 
@@ -124,7 +124,7 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | 43 ● | Missions | checkpoints, retry, replay, medals | delivery jobs and taxi fares | 1 | M5 |
 | 44 ● | Heists | board, approach, crew cuts of 4 to 15%, setup errands | none | 0 | M5 |
 | 45 | Side stories | givers on the map with their own arcs | none | 0 | M5 |
-| 46 | Random events | 57 events of about 32 kinds | none | 0 | M6 |
+| 46 | Random events | 57 events of about 32 kinds | 13 kinds as data, one at a time with a cooldown, a dot on the map and a small reward: catch, stop, stay by, bring, race (6.5; `tests/parts/street_life.gd`) | 2 | done |
 | 47 | More than one protagonist | three, switched at will | one | 0 | M9 |
 | 48 | Completion | collectibles, stunt jumps, a 100% list | none | 0 | M9 |
 | 49 | Races | street, off-road, sea, air | none | 0 | M9 |
@@ -485,20 +485,24 @@ resumed from its checkpoint.
 
 ### M6 · A city that answers back
 
-- 6.1 `feat(people): something to do`: scenarios as data (sit, queue, talk, smoke,
-  sweep) by district and hour.
-- 6.2 `feat(people): they noticed`: reactions as data (film it, phone it in, shout,
-  fight as a group, run from sirens).
+- 6.1 ✅ `feat(people): something to do`: scenarios as data (`content/**/scenarios`,
+  `core/scenarios.gd`): sit, queue, talk, lean, phone, sweep, jog, wait for a bus, dance,
+  sunbathe, fish, by place, hour, weather and district. People leave their round for one
+  and go back to it; whoever nobody can see is at it already. Some have a dog.
+- 6.2 ✅ `feat(people): they noticed`: reactions as data (`content/**/reactions`,
+  `core/reactions.gd`): who does what on seeing what, by temper and distance. Three
+  seconds of film and the police know what you look like. A bump is answered, a second
+  argued about, a third fought over. No line is said again for minutes.
 - 6.3 `feat(traffic): drivers`: lane changes, overtaking, giving way to sirens, road
   rage, a driver who flees.
-- 6.4 `feat(world): emergency services`: an ambulance for the hurt, a fire truck for
-  fires.
-- 6.5 `feat(world): random events` (item 12): twelve kinds to start, as objectives
-  with a blue or red dot.
+- 6.4 ✅ `feat(world): emergency services` (`core/emergency.gd`): an ambulance for the
+  hurt, a fire truck for fires, sent for by phone, by the lanes, with a crew who get out.
+- 6.5 ✅ `feat(world): random events` (item 12; `content/**/events`,
+  `core/random_events.gd`): thirteen kinds to start, with a blue or red dot.
 - 6.6 `feat(world): events calendar` (item 13): festivals and markets on dates, in
   their season and weather.
-- 6.7 `feat(world): factions`: gangs with turf who stand up for their own; a standing
-  with each.
+- 6.7 ✅ `feat(world): factions` (`content/**/gangs`, `core/gangs.gd`): gangs with turf
+  who warn you off and stand up for their own; a standing with each, in the save.
 - 6.8 `feat(world): wildlife`: animals in the hills, some that run and some that
   don't.
 - 6.9 `feat(life): hunting`.
