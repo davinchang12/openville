@@ -80,8 +80,10 @@ func _models(t: Node) -> void:
 		t.check(not model.has_method("sit") or middles.all(func(at: Vector3) -> bool: return at == middles[0]), "%s changes for its simpler self all at once, not wheels first" % id)
 		var close := _drawn(model, 5.0)
 		var afar := _drawn(model, 100.0)
-		# (One more go for a second kind of wheel: a wider one behind, a bus's in pairs.)
-		t.check(close.x <= 3 + model._turning.size() and close.x <= 5 and close.y <= 4400 and afar.x <= 2 and afar.y <= 1000,
+		# (One more go for a second kind of wheel: a wider one behind, a bus's in pairs. And a bus
+		# is ridden in: it has ten seats for two.)
+		var most := 6800 if id == "base.bus" else 4400
+		t.check(close.x <= 3 + model._turning.size() and close.x <= 5 and close.y <= most and afar.x <= 2 and afar.y <= 1000,
 				"%s is drawn in %d goes, %d triangles; from 100 m in %d, %d triangles (%.0f ms to make the first, %.1f one more, %.1f in another color)" % [id, close.x, close.y, afar.x, afar.y, first, again, other])
 		if SIZES.has(id):
 			var box: AABB = model.get_meta("aabb")

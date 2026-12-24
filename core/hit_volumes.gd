@@ -242,7 +242,7 @@ static func shape_of(def: Dictionary) -> Dictionary:
 					var wide := maxf(s[1], s[2])
 					var ring := AABB(place + Vector3(-wide, s[3], s[0]), Vector3(wide * 2.0, s[4] - s[3], 0.001))
 					box = ring if box.size == Vector3.ZERO else box.merge(ring)
-			elif not part.has("rot"):
+			elif type != "seat" and not part.has("rot"):  # (a seat is soft: who sits on it is hit)
 				var size := Content.vec3(part.get("size", [1, 1, 1]))
 				var solid := AABB(place - size * 0.5, size)
 				out["solids"].append(solid)

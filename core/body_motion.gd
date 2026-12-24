@@ -19,15 +19,23 @@ const KEPT := 128
 const STANDING_SECONDS := 9.0
 ## Ways to stay in one place: arms hanging, hands held in front, behind the back, on a
 ## belt; the back against a wall 0.22 m behind, arms crossed, one sole up on it; crouched;
-## on one knee, at work on something low in front; dancing. Where the hands are in some:
-## [the left, the right] and where the elbows point, for a right arm.
-enum { LOOSE, FRONT, BEHIND, BELT, LEANING, CROUCHED, KNEELING, DANCING }
+## on one knee, at work on something low in front; dancing. And on one leg, the other foot
+## ahead and turned out: arms hanging, crossed, a hand on the hip, both in the pockets. Where
+## the hands are in some: [the left, the right] (null: that arm hangs) and where the elbows
+## point, for a right arm.
+enum { LOOSE, FRONT, BEHIND, BELT, LEANING, CROUCHED, KNEELING, DANCING, EASY_LEFT, EASY_RIGHT, CROSSED, ON_HIP, POCKETS }
 const HANDS := {
 	FRONT: [Vector3(0.012, 0.915, -0.165), Vector3(0.020, 0.940, -0.190), Vector3(1.0, 0.0, 0.5)],
 	BEHIND: [Vector3(0.018, 0.960, 0.195), Vector3(0.012, 0.935, 0.215), Vector3(1.0, 0.0, 0.3)],
 	BELT: [Vector3(0.118, 1.000, -0.155), Vector3(0.118, 1.000, -0.155), Vector3(0.8, 0.0, 1.0)],
 	LEANING: [Vector3(-0.075, 1.150, -0.215), Vector3(-0.095, 1.195, -0.185), Vector3(1.0, -0.8, 0.2)],
+	CROSSED: [Vector3(-0.075, 1.150, -0.215), Vector3(-0.095, 1.195, -0.185), Vector3(1.0, -0.8, 0.2)],
+	ON_HIP: [null, Vector3(0.212, 1.005, -0.030), Vector3(1.0, 0.0, 0.25)],
+	POCKETS: [Vector3(0.152, 0.940, -0.045), Vector3(0.152, 0.940, -0.045), Vector3(1.0, 0.0, 0.9)],
 }
+## The leg that carries most of the weight all the time (-1: the left), in the ways to stand
+## that have one. In the others it goes from one to the other.
+const CARRIES := {EASY_LEFT: -1.0, EASY_RIGHT: 1.0, CROSSED: 1.0, ON_HIP: 1.0, POCKETS: -1.0}
 ## Crouched, the hips are no higher than this (m).
 const CROUCH_HIPS := 0.62
 ## How far down the forearm the palm is (m from the elbow).
@@ -256,20 +264,29 @@ static func _go_at(at: float, g: Dictionary) -> Array:
 
 ## Standing: both feet stay where they are, the weight goes from one leg to the other and
 ## back (the hip over the free leg drops and its knee gives), and the chest rises and falls.
+## On one of CARRIES it stays, and is only eased a little.
 static func _stand_at(at: float, way: int) -> Array:
 	var over := clampf(1.5 * sin(TAU * at), -1.0, 1.0)
 	over = over * (1.5 - 0.5 * over * over)
+	var carries: float = CARRIES.get(way, 0.0)
+	if carries != 0.0:
+		over = carries * (1.25 + 0.15 * sin(TAU * at))
 	var breath := sin(2.0 * TAU * at)
 	var hips := Quaternion.from_euler(Vector3(0.0, deg_to_rad(4.0) * over, deg_to_rad(4.2) * over))
-	var middle := Vector3(0.036 * over, Body.HIP_HEIGHT - 0.003 - 0.006 * absf(over), 0.0)
+	var middle := Vector3(0.036 * over, Body.HIP_HEIGHT - 0.003 - 0.006 * absf(over) - 0.004 * absf(carries), 0.0)
 	var out := _rest()
 	out[Body.HIPS] = hips
 	out[Body.SPINE] = Quaternion.from_euler(Vector3(deg_to_rad(-1.0 + 0.9 * breath), deg_to_rad(-3.0) * over, deg_to_rad(-6.2) * over))
 	out[Body.HEAD] = Quaternion.from_euler(Vector3(deg_to_rad(0.6 - 0.8 * breath), deg_to_rad(6.0) * sin(TAU * at + 0.8), deg_to_rad(2.0) * over))
 	for i in 2:
 		var side := -1.0 if i == 0 else 1.0
-		_reach(out, i, middle, hips, Vector3(side * 0.112, Body.ANKLE, side * 0.008), 0.0, deg_to_rad(7.0 + 5.0 * i))
-		if HANDS.has(way):
+		if carries == 0.0:
+			_reach(out, i, middle, hips, Vector3(side * 0.112, Body.ANKLE, side * 0.008), 0.0, deg_to_rad(7.0 + 5.0 * i))
+		elif side == carries:
+			_reach(out, i, middle, hips, Vector3(side * 0.088, Body.ANKLE, 0.018), 0.0, deg_to_rad(6.0))
+		else:
+			_reach(out, i, middle, hips, Vector3(side * 0.138, Body.ANKLE, -0.100), 0.0, deg_to_rad(25.0))
+		if HANDS.has(way) and HANDS[way][i] != null:
 			hold_at(out, i, HANDS[way][i], HANDS[way][2])
 			continue
 		# (The arm on the side that drops hangs a little further out and more bent.)

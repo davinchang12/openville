@@ -14,6 +14,8 @@ var length := 0.0
 ## Where along x the corner begins, and how round it is. INF: the face is flat.
 var from := INF
 var radius := 0.0
+## How high the house behind it is: what is no higher has nobody behind it (box()).
+var high := INF
 
 
 func _init(p_kit: RefCounted, p_frame: Transform3D, p_length: float, p_from := INF, p_radius := 0.0) -> void:
@@ -76,7 +78,7 @@ func box(x0: float, x1: float, y0: float, y1: float, z0: float, z1: float, color
 		return
 	if x1 <= from or x0 >= from + arc():
 		var middle := at((x0 + x1) * 0.5, (y0 + y1) * 0.5, (z0 + z1) * 0.5)
-		kit.put(kit.unit("box"), middle * Transform3D(Basis.from_scale(Vector3(x1 - x0, y1 - y0, z1 - z0).abs()), Vector3.ZERO), color, kind, layer, glow)
+		kit.put(kit.unit("flush" if y1 <= high else "box"), middle * Transform3D(Basis.from_scale(Vector3(x1 - x0, y1 - y0, z1 - z0).abs()), Vector3.ZERO), color, kind, layer, glow)
 		return
 	var near := maxf(z0, z1)
 	var out := minf(z0, z1)

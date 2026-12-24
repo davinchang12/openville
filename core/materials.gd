@@ -134,6 +134,22 @@ func built_material() -> ShaderMaterial:
 	return _cache["built"]
 
 
+## The same as what a block of the city is made of, as it comes or goes (core/change_over.gd):
+## "there" says how much of it. Null for what does so at once.
+func dissolving(look: Material) -> ShaderMaterial:
+	var made: ShaderMaterial
+	if look == _cache.get("built"):
+		made = _shaded("built", ["DISSOLVES"], {})
+	elif look == _cache.get("foliage"):
+		made = _shaded("surface", ["LEAVES", "BY_VERTEX", "DISSOLVES"], {})
+	else:
+		return null
+	for uniform: Dictionary in look.shader.get_shader_uniform_list():
+		made.set_shader_parameter(uniform["name"], look.get_shader_parameter(uniform["name"]))
+	made.set_shader_parameter("there", 1.0)
+	return made
+
+
 ## The same for a yard far out of town, lit at night by lamps of its own: [where, what color,
 ## how far] of each. `stands`: how high the ground is there (m).
 func built_lit_by(lamps: Array[Array], stands: float) -> ShaderMaterial:

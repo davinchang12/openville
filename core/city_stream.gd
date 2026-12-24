@@ -21,6 +21,7 @@ const CitySolids := preload("res://core/city_solids.gd")
 const MeshBatcher := preload("res://core/mesh_batcher.gd")
 const Screen := preload("res://core/screen.gd")
 const PropScript := preload("res://core/prop.gd")
+const ChangeOver := preload("res://core/change_over.gd")
 
 ## By night a shop's windows light the pavement before them: most warm, a few in a color.
 const SHOPLIGHT: Array[Color] = [Color(1.0, 0.76, 0.48, 0.85), Color(1.0, 0.7, 0.4, 0.8), Color(1.0, 0.84, 0.62, 0.8), Color(1.0, 0.4, 0.62, 0.75), Color(0.35, 0.85, 0.85, 0.7)]
@@ -116,6 +117,9 @@ var _eye := Vector3.INF
 var _feet := Vector3.INF
 var _flags: Image
 var _near: ImageTexture
+var _shown := {}  # number -> true: it is there in full, not what stands in for it
+var _parting := {}  # number -> true: to be freed as soon as it is out of sight
+var _sudden := false  # whoever asks is not looking yet: blocks come and go at once
 
 
 func setup(p_lots: CityLots) -> void:
@@ -188,17 +192,21 @@ func wanting() -> bool:
 
 func _hurry(microseconds: int) -> void:
 	var until := Time.get_ticks_usec() + microseconds
+	_sudden = true
 	while Time.get_ticks_usec() < until and (not _solid_wanted.is_empty() or _nearest_missing < FIRST_RADIUS):
 		if not _work():
 			break
+	_sudden = false
 
 
 ## Everything there is to see and to bump into around a place, now, however long it takes.
 func settle(at: Vector3) -> void:
+	_sudden = true
 	for again in 2:  # (what was being made may be wanted with more to it than it was begun with)
 		_look(at, at)
 		while _work():
 			pass
+	_sudden = false
 
 
 ## Is a block standing there in full?
@@ -476,11 +484,13 @@ func _finish() -> void:
 
 func _let_go(number: int) -> void:
 	if _built.has(number):
+		if _built[number].visible:
+			_parting[number] = true
+			return
 		block_freed.emit(lots.by_number[number]["at"])
 		_built[number].queue_free()
 		_built.erase(number)
 		_layers.erase(number)
-		_flag(number, false)
 	elif _solid.has(number):
 		_solid[number].queue_free()
 		_solid.erase(number)
@@ -490,14 +500,35 @@ func _let_go(number: int) -> void:
 ## from high over another part of town, it need not be drawn yet.
 func _show(number: int) -> void:
 	var near := _off(number, _eye) <= reach + LINGER
-	_built[number].visible = near
-	_flag(number, near)
-
-
-func _flag(number: int, near: bool) -> void:
-	if (_flags.get_pixel(number % 32, number / 32).r > 0.5) == near:
+	if near != _shown.has(number):
+		_flag(number, 0.5)
+		if near:
+			_shown[number] = true
+			_parting.erase(number)
+			_built[number].visible = true
+			ChangeOver.begin(_built[number], true, _flag.bind(number, 1.0))
+		else:
+			_shown.erase(number)
+			ChangeOver.begin(_built[number], false, _hide.bind(number))
+		if _sudden:
+			ChangeOver.finish(_built[number])
 		return
-	_flags.set_pixel(number % 32, number / 32, Color.RED if near else Color.BLACK)
+	if _sudden:
+		ChangeOver.finish(_built[number])
+	if not near and not ChangeOver.is_on(_built[number]):
+		_built[number].visible = false
+
+
+func _hide(number: int) -> void:
+	_built[number].visible = false
+	_flag(number, 0.0)
+	if _parting.erase(number):
+		_going.append(number)
+
+
+## What stands in for a block: 0 it is there, 1 it is not, 0.5 it waits behind the block.
+func _flag(number: int, away: float) -> void:
+	_flags.set_pixel(number % 32, number / 32, Color(away, 0, 0))
 	_near.update(_flags)
 
 

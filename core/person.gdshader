@@ -343,7 +343,7 @@ void fragment() {
 				// The shoulders and sleeves in another shade, with a pale line where they meet.
 				float seam = p.y - 1.27 - 0.25 * front.x;
 				color = mix(color, color * 0.42 + vec3(0.03, 0.04, 0.07), inside(-seam, pixel));
-				color = mix(color, vec3(0.86, 0.84, 0.8), inside(abs(seam) - 0.010, pixel) * torso);
+				color = mix(color, vec3(0.86, 0.84, 0.8), inside(abs(seam) - 0.010, pixel));
 				color *= 1.0 - 0.18 * torso * smoothstep(1.4735, 1.4765, p.y) - 0.25 * inside(abs(p.y - 0.920) - 0.0012, pixel);
 			} else
 #endif
