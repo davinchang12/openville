@@ -110,6 +110,12 @@ func pick_own(own: RandomNumberGenerator, key: String, fallback: Array) -> Varia
 	return options[own.randi() % options.size()]
 
 
+## Half the outline of what somebody without a head wears in a shop window, from the foot up.
+const OUTFIT := {
+	"shirt": [Vector2(0.38, -0.5), Vector2(0.35, -0.2), Vector2(0.44, 0.12), Vector2(0.50, 0.30), Vector2(0.42, 0.40), Vector2(0.18, 0.45), Vector2(0.15, 0.5)],
+	"skirt": [Vector2(0.50, -0.5), Vector2(0.48, -0.1), Vector2(0.42, 0.25), Vector2(0.32, 0.5)],
+}
+
 ## The shapes things are put together from, 1 m each way (a "pane" and a "disc" face -Z).
 static func unit(what: String) -> Array:
 	match what:
@@ -136,6 +142,11 @@ static func unit(what: String) -> Array:
 			return CityShapes.keep(["pot"], func() -> Array: return _cone(0.36, 0.5))
 		"cone":
 			return CityShapes.keep(["cone"], func() -> Array: return _cone(0.5, 0.0))
+		"shirt", "skirt":  # on somebody's shape in a shop window
+			return CityShapes.keep([what], func() -> Array:
+				var line: Array = OUTFIT[what]
+				var up := PackedVector3Array(line.map(func(p: Vector2) -> Vector3: return Vector3(0, p.y, 0)))
+				return CityShapes.tube(up, PackedFloat32Array(line.map(func(p: Vector2) -> float: return p.x)), 8, true))
 		"rod":
 			return CityShapes.keep(["rod"], func() -> Array: return MeshBatcher.one_wide(CityShapes.tube(PackedVector3Array([Vector3(0, -0.5, 0), Vector3(0, 0.5, 0)]), PackedFloat32Array([0.5]), 4)))
 		"bush":
@@ -306,6 +317,7 @@ func _pick(key: String, fallback: Array) -> Variant:
 ## front: a home's ground floor: "shutter" (yours: a garage and a room, see home()) or
 ## "door" (someone else's: a front door and a room, see other_home()); or a landmark's or
 ## a shop's: "hall" and "room" (empty, to be furnished: core/interior.gd, core/room.gd).
+## shown: what is in the windows beside the door of one you can walk into (Shophouse.SHOWN).
 const SHOP_ROOM_DEPTH := 6.0
 const SHOP_ROOM_HEIGHT := 3.0
 const SHOP_COUNTER_Z := 4.3
@@ -313,7 +325,7 @@ const SHOP_DOOR_WIDTH := 1.6
 const TILL := Vector3(0.3, 0.25, 0.4)
 
 
-func ruko(width: float, floors: int, shop_name: String, left_exposed := false, right_exposed := false, interior := false, home_plate := "", front := "shutter") -> void:
+func ruko(width: float, floors: int, shop_name: String, left_exposed := false, right_exposed := false, interior := false, home_plate := "", front := "shutter", shown := Shophouse.PLANTS) -> void:
 	var depth := Shophouse.DEPTH
 	var h := floors * Shophouse.FLOOR + 0.5
 	if not with_looks and not interior and home_plate.is_empty() and front not in ["hall", "room"]:
@@ -326,6 +338,7 @@ func ruko(width: float, floors: int, shop_name: String, left_exposed := false, r
 	var corner := -1 if left_exposed else (1 if right_exposed else 0)
 	var house := Shophouse.new()
 	if with_looks:
+		house.shown = shown
 		house.build(self, width, floors, shop_name, corner, interior or front in ["hall", "room"], home_plate, dice)
 	if not home_plate.is_empty() and front == "door":
 		_house_rooms(width, depth, h, wall)

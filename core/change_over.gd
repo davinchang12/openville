@@ -11,7 +11,7 @@ const ON := &"change_over"
 ## `then`: called when it is over.
 static func begin(block: Node3D, comes: bool, then: Callable) -> void:
 	if is_on(block):
-		(block.get_meta(ON) as Tween).kill()
+		(block.get_meta(ON)[0] as Tween).kill()
 	var looks := {}  # what it is made of -> the same, coming or going
 	for part in _parts(block):
 		for i in part.mesh.get_surface_count():
@@ -24,23 +24,25 @@ static func begin(block: Node3D, comes: bool, then: Callable) -> void:
 	for look: ShaderMaterial in looks.values():
 		if look:
 			tween.tween_property(look, "shader_parameter/there", 1.0 if comes else 0.0, SECONDS).from(0.0 if comes else 1.0)
-	tween.chain().tween_callback(func() -> void:
-		block.remove_meta(ON)
-		for part in _parts(block):
-			for i in part.get_surface_override_material_count():
-				part.set_surface_override_material(i, null)
-		then.call())
-	block.set_meta(ON, tween)
+	block.set_meta(ON, [tween, then])
+	tween.chain().tween_callback(finish.bind(block))
 
 
 static func is_on(block: Node3D) -> bool:
 	return block.has_meta(ON)
 
 
-## All the rest of it now.
+## Over: at the end of its time, or now if it is not to wait for that.
 static func finish(block: Node3D) -> void:
-	if is_on(block):
-		(block.get_meta(ON) as Tween).custom_step(SECONDS * 2.0)
+	if not is_on(block):
+		return
+	var change: Array = block.get_meta(ON)
+	block.remove_meta(ON)
+	(change[0] as Tween).kill()
+	for part in _parts(block):
+		for i in part.get_surface_override_material_count():
+			part.set_surface_override_material(i, null)
+	(change[1] as Callable).call()
 
 
 static func _parts(block: Node3D) -> Array[MeshInstance3D]:

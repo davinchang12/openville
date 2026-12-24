@@ -110,7 +110,14 @@ static func _ends(def: Dictionary, front: float, back: float) -> Array:
 		if part.get("type", "") != "loft":
 			continue
 		if part.has("offset"):
-			out.append(part)
+			var near := part.duplicate()
+			if part.get("mirror", false) and float(part["sections"][-1][0]) < 0.1:  # (a mirror, seen from an arm's length: rounder, and with its glass)
+				near["points"] = 24
+				var last: Array = part["sections"][-1]
+				var pane := last.map(func(edge: float) -> float: return edge * 0.86)
+				out.append({"type": "loft", "points": 24, "corner": part.get("corner", 0.4), "offset": part["offset"], "mirror": part.get("mirror", false), "color": "glass", "material": "metal",
+						"sections": [[last[0]] + pane.slice(1), [float(last[0]) + 0.004] + pane.slice(1)]})
+			out.append(near)
 			continue
 		for ahead: bool in [true, false]:
 			var cut := front if ahead else back
@@ -169,8 +176,8 @@ func _fit(car: Node3D) -> void:
 		{"type": "rounded", "size": [top_half * 2.0, 0.05, back - front + 0.1], "radius": 0.02, "offset": [0, roof - 0.035, (front + back) * 0.5], "color": "wall_grey", "material": "cloth"},
 	]
 	for x: float in [-half + 0.14, -0.185, 0.185, half - 0.14]:
-		parts.append({"type": "cylinder", "size": [0.088, 0.02, 0.088], "offset": [x, sill - 0.2, dash_end - 0.02], "rot": [90, 0, 0], "color": "silver", "material": "metal"})
-		parts.append({"type": "cylinder", "size": [0.072, 0.022, 0.072], "offset": [x, sill - 0.2, dash_end - 0.018], "rot": [90, 0, 0], "color": "dark", "material": "plastic"})
+		parts.append(_round(0.044, 0.02, [x, sill - 0.2, dash_end - 0.02], "silver", "metal"))
+		parts.append(_round(0.036, 0.022, [x, sill - 0.2, dash_end - 0.018], "dark", "plastic"))
 		for y: float in [-0.017, 0.0, 0.017]:
 			parts.append({"type": "box", "size": [0.062, 0.005, 0.006], "offset": [x, sill - 0.2 + y, dash_end - 0.007], "color": "wall_grey", "material": "plastic"})
 	for x: float in [-0.07, 0.0, 0.07]:
@@ -208,12 +215,18 @@ func _fit(car: Node3D) -> void:
 	_build_wheel()
 
 
+## A disc that faces the driver, rounder than a "cylinder": it is seen from an arm's length.
+static func _round(radius: float, thick: float, at: Array, color: String, stuff: String) -> Dictionary:
+	var edge := [radius, radius, -radius, radius]
+	return {"type": "loft", "points": 32, "corner": 1.0, "offset": at, "color": color, "material": stuff, "sections": [[thick * -0.5] + edge, [thick * 0.5] + edge]}
+
+
 ## Round, seen from the driver's side: dark, with marks that light up, and a needle that
 ## turns about its middle.
 func _dial(at: Vector3, radius: float) -> Node3D:
 	var parts := [
-		{"type": "cylinder", "size": [radius * 2.16, 0.004, radius * 2.16], "rot": [90, 0, 0], "color": "silver", "material": "metal"},
-		{"type": "cylinder", "size": [radius * 2.0, 0.007, radius * 2.0], "rot": [90, 0, 0], "color": "dark", "material": "plastic"},
+		_round(radius * 1.08, 0.004, [0, 0, 0], "silver", "metal"),
+		_round(radius, 0.007, [0, 0, 0], "dark", "plastic"),
 	]
 	for k in 9:
 		var turn := deg_to_rad(lerpf(130.0, -130.0, k / 8.0))

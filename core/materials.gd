@@ -146,6 +146,7 @@ func dissolving(look: Material) -> ShaderMaterial:
 		return null
 	for uniform: Dictionary in look.shader.get_shader_uniform_list():
 		made.set_shader_parameter(uniform["name"], look.get_shader_parameter(uniform["name"]))
+	made.set_shader_parameter("there", 1.0)
 	return made
 
 

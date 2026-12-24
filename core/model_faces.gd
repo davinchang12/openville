@@ -20,6 +20,7 @@ const FAR_PART := 0.18
 const FAR_PART_MOST := 0.75
 const FAR_MARK := 0.12
 const TYRE_POINTS := 20
+const TYRE_POINTS_FAR := 14
 const OPEN_POINTS := 18
 const ARCH_STEPS := 8
 ## Where a mark is seen from: [the axis it is projected along, the side it is put on
@@ -506,7 +507,7 @@ static func wheel(part: Dictionary, both: bool, far := false) -> Array:
 	var size: Vector3 = Content.vec3(part.get("size", [0.2, 0.6, 0.6]))
 	var wide := size.x * 0.5
 	var tall := size.y * 0.5
-	var count := FAR_POINTS if far else TYRE_POINTS
+	var count := TYRE_POINTS_FAR if far else TYRE_POINTS
 	var spokes := int(part.get("spokes", 5))
 	var rubber := ["rubber", "rubber", ""]
 	var metal := ["silver", "metal", ""] if not part.has("color") else [String(part["color"]), String(part.get("material", "metal")), ""]
