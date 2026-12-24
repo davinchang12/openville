@@ -123,7 +123,7 @@ func _sit_down(p_service: Node, p_unit: int, p_seat: Vector2i) -> void:
 
 
 func _pose() -> String:
-	return "drive" if seat.y >= 0 else "stand"
+	return "aboard" if seat.y >= 0 else "stand"
 
 
 ## Nobody is on their feet meanwhile: this is all that moves the player.

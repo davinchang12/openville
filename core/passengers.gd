@@ -206,6 +206,27 @@ func clear() -> void:
 
 ## Drawn on their seats while the camera is this near (m).
 const SEEN := 45.0
+## They take their seats so much before that, and are gone so much after it (m).
+const SEATED_BEFORE := 10.0
+const GONE_AFTER := 25.0
+
+## Keeps `count` people on the seats of a bus or a train while somebody could see them, and
+## none otherwise: each is a body with all its bones. On the way there they come one at a
+## time; `at_once` where one looks already. yours: you are aboard, on the seat `kept`.
+func seat(body: Node3D, count: int, dice: RandomNumberGenerator, yours: bool, kept: Vector2i, at_once: bool) -> void:
+	var off := 0.0
+	if not yours:
+		var camera := get_viewport().get_camera_3d()
+		off = camera.global_position.distance_to(body.global_position) - body.REACHES if camera else INF
+	var wanted := count
+	if off > SEEN + (GONE_AFTER if body.seated > 0 else SEATED_BEFORE):
+		wanted = 0
+	elif not at_once and off > SEEN - SEATED_BEFORE:
+		wanted = mini(count, body.seated + 1)
+	if at_once or wanted != body.seated:
+		body.fill(wanted, look, dice, kept)
+		body.seated = wanted
+
 
 ## Seats people, or takes out those who are there, until so many are aboard. models: what
 ## has the seats, one for each car (core/model.gd); firsts: the first seat of each that is
@@ -228,6 +249,6 @@ static func fill(models: Array, firsts: Array, count: int, looks: Callable, dice
 	while there.size() < count and not free.is_empty():
 		var at: Vector2i = free.pop_at(dice.randi() % free.size())
 		there.append(at)
-		models[at.x].sit(at.y, looks.call(dice), 1.0)
+		models[at.x].sit(at.y, looks.call(dice), 1.0, "aboard")
 		for part in models[at.x].who_sits(at.y).find_children("*", "GeometryInstance3D", true, false):
 			part.visibility_range_end = SEEN
