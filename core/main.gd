@@ -274,9 +274,9 @@ func _setup_environment() -> void:
 	sun.name = "Sun"
 	sun.shadow_enabled = high or not (OS.has_feature("mobile") or OS.has_feature("web"))
 	sun.directional_shadow_max_distance = 100.0 if high else 50.0
-	if not high:
-		# Everything that throws a shadow is drawn once for each split: two do for 50 m.
-		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	# Everything that throws a shadow is drawn again for each split it reaches: two do.
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_split_1 = 0.2
 	sun.shadow_blur = 1.4
 	add_child(sun)
 
