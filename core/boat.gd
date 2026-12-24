@@ -246,7 +246,8 @@ func _step(delta: float) -> void:
 func _nap() -> void:
 	_sounded = 0.0
 	set_physics_process(false)
-	get_tree().create_timer(NAP, false, true).timeout.connect(set_physics_process.bind(true))
+	# (Not all of a harbour at the same moment.)
+	get_tree().create_timer(NAP * randf_range(0.7, 1.3), false, true).timeout.connect(set_physics_process.bind(true))
 
 
 ## Far off with nobody aboard it does no work.

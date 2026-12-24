@@ -126,6 +126,7 @@ var _near: ImageTexture
 
 func setup(p_lots: CityLots) -> void:
 	name = "City"
+	process_priority = 1  # (after whoever makes a whole thing: core/screen.gd)
 	lots = p_lots
 	plan = lots.plan
 	for b in lots.by_number:
@@ -291,13 +292,17 @@ func _process(delta: float) -> void:
 			_work()
 	var allowed := _allowance(delta)
 	_credit = minf(_credit + allowed, allowed)
+	if not unhurried:
+		_credit -= Screen.spent()  # (somebody or something else was made in this picture)
 	_all_there = false
+	var began := Time.get_ticks_usec()
 	while _credit > 0.0:
 		var from := Time.get_ticks_usec()
 		if not _work():
 			_all_there = true
 			break
 		_credit -= Time.get_ticks_usec() - from
+	Screen.spend(Time.get_ticks_usec() - began)
 
 
 ## How long to build in this frame (µs). A piece of work that takes longer is paid back in

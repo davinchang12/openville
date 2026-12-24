@@ -46,6 +46,7 @@ var _coming: Array[int] = []  # those to be begun, one a picture, the nearest la
 var _people: Node3D
 var _look_in := 0.0
 var _step_in := 0.0
+var _waited := 0  # pictures, for one with time left in it
 var _next_one := 0.0
 var _you_were := Vector3.ZERO
 ## The camera that sees no further than the walls round it, and how far it saw before.
@@ -66,6 +67,7 @@ func setup(world: Node) -> void:
 	world.day_night.hour_changed.connect(func(_hour: int) -> void:
 		for room: Node3D in _rooms.values():
 			room.keep_hours())
+	process_priority = 2  # (after the city: core/screen.gd)
 	set_process(not places.is_empty())
 
 
@@ -195,6 +197,11 @@ func _work(eye: Vector3, delta: float) -> void:
 			next = room
 	if next == null:
 		return
+	if nearest >= AT_THE_DOOR and not Screen.has_room(_waited):
+		_waited += 1
+		return
+	_waited = 0
+	var began := Time.get_ticks_usec()
 	var spend := BUDGET
 	if nearest < (FAR + GOING_IN if next.ready_now else AT_THE_DOOR):
 		spend = HURRY
@@ -209,6 +216,7 @@ func _work(eye: Vector3, delta: float) -> void:
 		var from := Time.get_ticks_usec()
 		next.step()
 		longest_step = maxi(longest_step, Time.get_ticks_usec() - from)
+	Screen.spend(Time.get_ticks_usec() - began)
 
 
 ## The next one into the nearest of the rooms that are looked into.

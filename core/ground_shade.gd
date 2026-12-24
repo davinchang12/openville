@@ -74,6 +74,7 @@ var _stood := PackedByteArray()
 var _turn := 0
 ## Blocks of the city whose houses have no shade yet.
 var _unshaded: Array[Vector2i] = []
+var _waited := 0  # pictures, for one with time left in it
 ## What stands on those that have: block -> its patches, and the box they lie in. The ones
 ## near you are one draw, laid anew when others come near.
 var _standing := {}
@@ -141,6 +142,7 @@ func setup(world: Node) -> void:
 	_moving.multimesh.visible_instance_count = 0
 	_moving.custom_aabb = AABB(Vector3.ONE * -1e5, Vector3.ONE * 2e5)
 	add_child(_moving)
+	process_priority = 3  # (after the city and its rooms: core/screen.gd)
 	var comes_and_goes: bool = world.city != null and world.city.has_signal("block_solid")
 	for body: StaticBody3D in world.find_children("*", "StaticBody3D", true, false):
 		if world.terrain and world.terrain.is_ancestor_of(body) or comes_and_goes and world.city.is_ancestor_of(body):
@@ -293,7 +295,11 @@ func _process(delta: float) -> void:
 	if _world == null:
 		return
 	if not _unshaded.is_empty():
-		_shade_block(_unshaded.pop_back())
+		if Screen.has_room(_waited):
+			_shade_block(_unshaded.pop_back())
+			_waited = 0
+		else:
+			_waited += 1
 	if not _shown:
 		return
 	var camera := get_viewport().get_camera_3d()

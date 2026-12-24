@@ -15,6 +15,7 @@ const Spotter := preload("res://core/spotter.gd")
 const PatrolBoat := preload("res://core/patrol_boat.gd")
 const TrafficCar := preload("res://core/traffic_car.gd")
 const Lanes := preload("res://core/lanes.gd")
+const Screen := preload("res://core/screen.gd")
 
 ## cars: patrol cars on top of the city's own. vans, heavy: with a tactical team in each.
 ## roadblocks: whether they put them up. helicopters: how many.
@@ -58,6 +59,7 @@ var town_officer: Node3D
 var _rng := RandomNumberGenerator.new()
 var _in := {}  # kind -> s until one may be sent
 var _patrol_in := 0.0
+var _called := false  # for backup
 var _was_stars := 0
 
 
@@ -66,7 +68,7 @@ func setup(p_world: Node) -> void:
 	wanted = world.wanted
 	region_police = world.region.get("police", {})
 	_rng.seed = 911
-	wanted.backup_called.connect(_send)
+	wanted.backup_called.connect(func() -> void: _called = true)
 	wanted.stars_changed.connect(_on_stars)
 	set_process(not region_police.is_empty())
 
@@ -82,6 +84,9 @@ func _on_stars(stars: int) -> void:
 func _process(delta: float) -> void:
 	for kind: String in _in:
 		_in[kind] -= delta
+	if _called and Screen.my_turn():
+		_called = false
+		_send()
 	_patrol_in -= delta
 	if _patrol_in <= 0.0:
 		_patrol_in = PATROLS_EVERY
@@ -105,6 +110,7 @@ func _send() -> void:
 		var out := cars.filter(func(sent: Array) -> bool: return is_instance_valid(sent[0]) and sent[1] == kind).size()
 		if _due(kind, out):
 			send_car(kind)
+			return  # (one vehicle at a time: the next when they call again)
 	helicopters = helicopters.filter(func(one: Node3D) -> bool: return is_instance_valid(one))
 	if _due("helicopters", helicopters.size()):
 		send_helicopter()

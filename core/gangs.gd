@@ -14,6 +14,7 @@ extends Node3D
 ## they greet you, and whoever goes for you near them has them to deal with too.
 
 const Strangers := preload("res://core/strangers.gd")
+const Screen := preload("res://core/screen.gd")
 
 const EVERY := 0.25
 const FRIENDS_FROM := 40.0
@@ -142,7 +143,8 @@ func _process(delta: float) -> void:
 	_try_in -= EVERY
 	if _try_in <= 0.0:
 		_try_in = TRY_EVERY
-		_stand_somewhere()
+		if Screen.my_turn():
+			_stand_somewhere()
 	for corner: Post in corners.duplicate():
 		_keep(corner)
 

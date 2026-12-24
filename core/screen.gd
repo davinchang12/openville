@@ -16,7 +16,22 @@ static var between := 1.0 / 60.0
 static var sparing := false
 
 
+# --- One picture's time, shared out -------------------------------------------------------
+#
+# What is made as you go is made by many (the streets, the people on them, rooms, the railway).
+# Each of them does little in a picture; all of them in the same one are a stumble. So who makes
+# a whole thing asks for the turn, and who builds bit by bit says how long that took and looks
+# what is left (they go by their process_priority: the city, rooms, shade on the ground).
+
+## What building may take of a picture before the next one waits for another; what a whole thing
+## counts for; and how many pictures anyone waits at most.
+const FULL := 0.15
+const TURN := 0.12
+const WAITS := 3
+
 static var _made_in := -1
+static var _spent := 0.0
+static var _spent_in := -1
 
 
 ## Whoever makes something that takes long (a person, a car, a room, a piece of a station) asks
@@ -27,7 +42,23 @@ static func my_turn() -> bool:
 	if now == _made_in:
 		return false
 	_made_in = now
+	spend(between * 1e6 * TURN)
 	return true
+
+
+## So long (µs) went into building in this picture.
+static func spend(time: float) -> void:
+	_spent = spent() + time
+	_spent_in = Engine.get_process_frames()
+
+
+static func spent() -> float:
+	return _spent if _spent_in == Engine.get_process_frames() else 0.0
+
+
+## Is there room for more building in this picture? `waited`: how many went by without.
+static func has_room(waited: int) -> bool:
+	return waited >= WAITS or spent() < between * 1e6 * FULL
 
 
 ## Pixels to a dp, the size a finger goes by whatever the screen (160 to an inch).

@@ -22,6 +22,7 @@ var by_itself := false
 
 var _world: Node
 var _left := EVERY
+var _to_write := {}  # what is kept in the next picture
 
 
 func setup(world: Node) -> void:
@@ -45,7 +46,12 @@ func _process(delta: float) -> void:
 	if _left <= 0.0:
 		_left = AGAIN
 		if trouble() == "":
-			keep()
+			_left = EVERY
+			_to_write = _world.build_save_data()
+	elif not _to_write.is_empty():
+		# (In the picture after: both in one is felt.)
+		SaveFile.write(SaveFile.path(SaveFile.AUTO), _to_write)
+		_to_write = {}
 
 
 ## The game gone out of sight (another tab, another app) may never come back.
@@ -79,6 +85,7 @@ func trouble() -> String:
 ## The game keeps itself, beside the player's own slots.
 func keep() -> bool:
 	_left = EVERY
+	_to_write = {}
 	return SaveFile.write(SaveFile.path(SaveFile.AUTO), _world.build_save_data())
 
 
@@ -99,6 +106,7 @@ func load_from(from: int) -> bool:
 	var data: Dictionary = SaveFile.read(SaveFile.path(from))["data"]
 	if data.is_empty():
 		return false
+	_to_write = {}
 	_belongs_to(slot_of(from, data))
 	_world.apply(data)
 	_left = EVERY
@@ -106,6 +114,7 @@ func load_from(from: int) -> bool:
 
 
 func start_new(to: int) -> void:
+	_to_write = {}
 	_leave_nothing_behind()
 	SaveFile.remove(SaveFile.path(to))
 	_belongs_to(to)
