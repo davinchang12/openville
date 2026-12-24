@@ -11,6 +11,7 @@ from pathlib import Path
 
 import validate_games
 import validate_animals
+import validate_transit
 import validate_people
 from validate_story import Story, check_strings
 
@@ -1054,6 +1055,7 @@ def main() -> int:
                 err(path, "world.island_radius must be between 200 m and half the world size")
             check_yards(path, world, vehicles, palette)
             check_harbour(path, world, vehicles)
+            validate_transit.check_region(path, region, err)
         for key in ("car", "van", "heavy", "helicopter", "boat"):
             if key in region.get("police", {}) and region["police"][key] not in vehicles:
                 err(path, f"police.{key} is not a vehicle")
@@ -1099,6 +1101,7 @@ def main() -> int:
     people = validate_people.check(ROOT, load, err, vehicles, palette)
     games = validate_games.check(ROOT, load, err, vehicles, palette, weapons, check_model)
     people["animals"] = validate_animals.check(ROOT, load, err)
+    people["train cars"] = validate_transit.check_trains(ROOT, load, err, check_model, palette)
 
     if errors:
         print(f"Found {len(errors)} problem(s):")
