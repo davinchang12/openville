@@ -75,7 +75,7 @@ static func marks_of(part: Dictionary) -> Array:
 ## Faces of `bare` where the part puts them; none of them if they are too small for the
 ## stand-in of a model `far_length` long.
 static func place(part: Dictionary, faces: Array, far_length := 0.0) -> Array:
-	if far_length > 0.0 and finish_of(part)[1] != "light" and box_round(faces).size.length() < minf(FAR_PART * far_length, FAR_PART_MOST):
+	if faces.is_empty() or far_length > 0.0 and finish_of(part)[1] != "light" and box_round(faces).size.length() < minf(FAR_PART * far_length, FAR_PART_MOST):
 		return []
 	var at := placement(part)
 	var out := []
@@ -98,11 +98,8 @@ static func box_round(faces: Array) -> AABB:
 
 ## From afar anything that is not a skin is a box.
 static func _plain(part: Dictionary, size: Vector3) -> Array:
-	if part.get("type", "") == "seat":  # (of a seat, its back)
-		var back := []
-		for face in _triangles(MeshBatcher.unit_arrays("box"), Vector3(size.x, size.y, Shapes.SEAT_THICK), finish_of(part)):
-			back.append([Transform3D(Basis(), Vector3(0, 0, (size.z - Shapes.SEAT_THICK) * 0.5)) * (face[0] as PackedVector3Array), face[1], face[2]])
-		return back
+	if part.get("type", "") == "seat":  # (behind windows that are only painted on)
+		return []
 	return _triangles(MeshBatcher.unit_arrays("box"), size, finish_of(part))
 
 
