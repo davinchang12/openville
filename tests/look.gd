@@ -94,6 +94,7 @@ func _run() -> void:
 		await _studio()
 		await _plain()
 		await _island()
+		await _chase()
 		await _buttons()
 	if part in [0, 2]:
 		await _poses()
@@ -310,6 +311,116 @@ func _island() -> void:
 	var here := road[road.size() / 2]
 	await _go(here)
 	await _shot("road", here + Vector3(0, 2.4, 0), road[road.size() / 2 + 3] + Vector3(0, 2.0, 0), 70)
+
+
+## What the police send, and the places a chase leads to.
+func _chase() -> void:
+	var systems: Variant = _main.get("systems")
+	if _main.world_gen == null or not systems is Dictionary or not systems.has("response"):
+		return
+	_main.day_night.set_time(16.0)
+	var row := STUDIO + Vector3(0, 0, 60)
+	var floor_mesh := MeshInstance3D.new()
+	var slab := BoxMesh.new()
+	slab.size = Vector3(60, 0.2, 40)
+	floor_mesh.mesh = slab
+	floor_mesh.material_override = Content.material("sidewalk", "concrete")
+	_main.add_child(floor_mesh)
+	floor_mesh.global_position = row - Vector3(0, 0.1, 0)
+	var ids := ["base.patrol_boat", "base.police_armoured", "base.police_van", "base.helicopter"]
+	for i in ids.size():
+		var model := Content.build_model(Content.vehicles[ids[i]]["model"])
+		_main.add_child(model)
+		model.global_position = row + Vector3([-9.0, -4.4, -0.4, 5.6][i], 0, 0)
+		model.rotation.y = deg_to_rad(28)
+	await _shot("chase_vehicles_front", row + Vector3(-1.5, 3.4, -12), row + Vector3(-1.0, 1.0, 0), 55)
+	await _shot("chase_vehicles_back", row + Vector3(1.5, 3.4, 13), row + Vector3(-1.0, 1.0, 0), 55)
+
+	var world: Node = _main
+	var wanted: Node = world.wanted
+	var response: Node = systems["response"]
+	response.set_process(false)
+	wanted.set_process(false)
+	var lanes: RefCounted = world.lanes
+	var road := 0
+	for lane in lanes.lengths.size():
+		if lanes.lengths[lane] > lanes.lengths[road]:
+			road = lane
+	var from: Vector3 = lanes.point_at(road, 300.0)
+	var way: Vector3 = (lanes.point_at(road, 304.0) - from).normalized()
+	var Block: Script = load("res://core/roadblock.gd")
+	var spot: Dictionary = Block.ahead_of(world, from, way, 120.0)
+	if not spot.is_empty():
+		await _go(spot["at"])
+		var block: Node3D = Block.new()
+		response.add_child(block)
+		var cars: Array[String] = ["base.police_car", "base.police_van", "base.police_car"]
+		block.setup(world, spot, cars)
+		await _wait(30)
+		await _shot("chase_roadblock", block.to_global(Vector3(1.4, 2.0, 21)), block.to_global(Vector3(0, 0.7, 0)), 55)
+		await _shot("chase_roadblock_close", block.to_global(Vector3(-4, 1.7, 15)), block.to_global(Vector3(1.0, 0.4, 6)), 60)
+		block.free()
+	# The van at the side of the road, its team before it.
+	from.y = world.highway.ground(from.x, from.z)
+	await _go(from)
+	var van: Node3D = world.spawn_vehicle("base.police_van", from + Vector3.UP * 0.1, atan2(-way.x, -way.z), "look:van")
+	await _wait(20)
+	var here := Transform3D(Basis.looking_at(Vector3(way.x, 0, way.z), Vector3.UP), from)
+	for i in 4:
+		var cop: Node3D = world.spawn_cop_at(here * Vector3(2.0 + i * 0.3, 0, -3.4 + i * 1.5), &"tactical")
+		cop.set_process(false)
+		cop.rotation.y = van.rotation.y - 0.9
+	await _shot("chase_team", here * Vector3(6.2, 1.9, -6.0), here * Vector3(1.2, 1.1, -0.4), 55)
+	await _shot("chase_team_close", here * Vector3(4.4, 1.6, -4.2), here * Vector3(2.2, 1.35, -2.6), 40)
+	# A helicopter over it, by day; then over a street at night, its light on somebody.
+	await _shot_helicopter("chase_helicopter", from, 16.0, Vector3(9, 9, 9), Vector3(-5, 7.4, -9))
+	await _go(Vector3(2.5, 0.2, 40))
+	await _shot_helicopter("chase_helicopter_night", Vector3(2.5, 0.2, 40), 22.0, Vector3(16, 30, -8), Vector3(0.5, 1.7, 62))
+
+	for place: Array in [["paint_shop", Vector3(10, 3.2, 24), Vector3(1.5, 1.8, -2)], ["helipad", Vector3(-16, 5, 24), Vector3(0, 1.4, -2)],
+			["customs", Vector3(-34, 4.0, 42), Vector3(-6, 2.5, 4)], ["base", Vector3(-48, 5.0, 62), Vector3(2, 4, 0)]]:
+		var yard: Dictionary = world.world_gen.roads.yards.get(place[0], {})
+		if yard.is_empty():
+			print("NO YARD ", place[0])
+			continue
+		var out: Vector3 = -yard["side"]
+		var frame := Transform3D(Basis(Vector3.UP.cross(out), Vector3.UP, out), yard["center"])
+		_main.day_night.set_time(16.0)
+		await _go(frame * Vector3(0, 0.3, yard["size"].y * 0.5 + 6.0))
+		await _wait(40)
+		await _shot("yard_" + String(place[0]), frame * (place[1] as Vector3), frame * (place[2] as Vector3), 60)
+		if place[0] == "base":
+			await _shot("yard_base_gate", frame * Vector3(-34, 2.0, 54), frame * Vector3(-26, 1.8, 36), 60)
+			await _shot("yard_base_above", frame * Vector3(-50, 45, 85), frame * Vector3(0, 0, 0), 60)
+			_main.day_night.set_time(21.5)
+			await _shot("yard_base_night", frame * Vector3(-48, 5.0, 62), frame * Vector3(2, 4, 0), 60)
+	wanted.set_process(true)
+
+
+func _shot_helicopter(shot_name: String, over: Vector3, hour: float, off: Vector3, eye: Vector3) -> void:
+	_main.day_night.set_time(hour)
+	var wanted: Node = _main.wanted
+	var one: Node3D = load("res://core/helicopter.gd").new()
+	one.paint = "navy"
+	one.setup("base.helicopter", Content.vehicles["base.helicopter"], "taken:look")
+	_main.add_child(one)
+	one.global_position = over + off
+	one.rotation.y = 0.7
+	one.velocity = -one.global_basis.z * 8.0
+	wanted.stars = 3
+	wanted.last_seen = over
+	wanted.seen = true
+	load("res://core/spotter.gd").new().setup(one, wanted)
+	one.pilot.looking = over
+	one.lean = Vector2(0.14, 0.12)
+	one._lean_model()
+	one._show_rotors(0.01)
+	one.set_physics_process(false)
+	await _wait(5)
+	await _shot(shot_name, over + eye, over + off * (Vector3(0.6, 0.6, 0.6) if hour > 18.0 else Vector3.ONE) + Vector3.UP * 1.2, 60)
+	wanted.stars = 0
+	wanted.seen = false
+	one.free()
 
 
 ## The same streets with nothing casting a shadow, on both sides: what is left of the
