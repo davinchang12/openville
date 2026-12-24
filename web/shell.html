@@ -128,11 +128,12 @@ $GODOT_HEAD_INCLUDE
 	// --- The pace. The engine makes a picture whenever the screen can show one; here it is let
 	// at every one, or every second, third... of them, whichever comes nearest to the rate, so
 	// that they are evenly apart. (Left to hold a rate by itself, the engine keeps the page
-	// busy until the next one is due: no sound and no touches meanwhile.)
+	// busy until the next one is due: no sound and no touches meanwhile.) Whoever else asks
+	// for a turn gets the same ones: `at` is one and the same for all who are called in it.
 	const ask = window.requestAnimationFrame.bind(window);
 	let last = 0;
 	window.requestAnimationFrame = (draw) => ask(function turn(at) {
-		if (at - last < 1000 / window.openville.rate - 4) {
+		if (at !== last && at - last < 1000 / window.openville.rate - 4) {
 			ask(turn);
 			return;
 		}
