@@ -556,6 +556,9 @@ def main() -> int:
         for kind, table in region.get("world", {}).get("settlements", {}).get("people", {}).items():
             if kind not in ("town", "village") or not (isinstance(table, list) and len(table) == 12 and all(is_number(v) and 0 <= v <= 60 for v in table)):
                 err(path, f"world.settlements.people.{kind} must be twelve numbers from 0 to 60, for a 'town' or a 'village'")
+        for name, shop in region.get("city", {}).get("shops", {}).items():
+            if shop.get("counter", "") and shop["counter"] not in items:
+                err(path, f"city.shops.{name}.counter uses unknown item '{shop['counter']}'")
         home = region.get("city", {}).get("home")
         if home is not None:
             check_home(path, home, region.get("city", {}), items)
