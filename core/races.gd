@@ -6,12 +6,13 @@ extends Node
 ## you are on the grid with the others, in what you came in if it is the right kind of thing
 ## and in what they lend you if not. Then it is the lights, the gates one after the other
 ## (core/race_gate.gd), the laps, and your place. The others drive or run it themselves
-## (core/racer.gd, core/race_runner.gd). The police mind a race through their streets.
+## (core/racer.gd, core/race_boat.gd, core/race_runner.gd). The police mind a race through their streets.
 ##
 ## What is kept: your best time and your best place on each course, and how often you won.
 
 const Course := preload("res://core/race_course.gd")
 const Racer := preload("res://core/racer.gd")
+const RaceBoat := preload("res://core/race_boat.gd")
 const Runner := preload("res://core/race_runner.gd")
 const Gate := preload("res://core/race_gate.gd")
 const Board := preload("res://core/score_board.gd")
@@ -398,13 +399,13 @@ func _bring(rival: Dictionary, k: int, slot: Vector2) -> void:
 		add_child(one)
 		one.enter(world, course, rival, dice, slot.x, slot.y)
 	else:
-		one = Racer.new()
-		one.paint = String(rival.get("paint", ""))
 		var id := String(rival.get("vehicle", def.get("lends", "")))
+		one = RaceBoat.new() if Content.vehicles[id].get("water", false) else Racer.new()
+		one.paint = String(rival.get("paint", ""))
 		one.setup(id, Content.vehicles[id], "race:%d" % k)
 		add_child(one)
 		one.global_transform = course.place(slot.x, slot.y)
-		one.enter(course, rival, dice, slot.x, slot.y)
+		one.hand.take(one, course, rival, dice, slot.x, slot.y)
 	rivals.append(one)
 
 
@@ -460,8 +461,8 @@ func _race(delta: float) -> void:
 	if state != RACING:
 		return
 	for one in rivals:
-		if one is Racer:
-			one.lead = one.along - along
+		if "hand" in one:
+			one.hand.lead = one.along - along
 		if one.time < 0.0 and one.along >= course.total() - 2.0:
 			one.time = time
 			_home += 1

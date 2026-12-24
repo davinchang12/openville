@@ -4,7 +4,7 @@ extends RefCounted
 ## boat and on foot wins some and loses some, by the same controls a player has; and what
 ## came of it is there again after a load.
 
-const Racer := preload("res://core/racer.gd")
+const Hand := preload("res://core/race_hand.gd")
 const Races := preload("res://core/races.gd")
 const Places := preload("res://core/places.gd")
 
@@ -243,7 +243,7 @@ func _race(id: String, vehicle: String, nerve: float) -> int:
 		if steps % 30 == 0:
 			trace.append("%d m %s %.1f m/s, %.1f aside%s" % [_races.along, (you.global_position * 10.0).round() / 10.0, you.velocity.length(), course.off(you.global_position, _races.along), "" if player.vehicle else ", " + player.body().pose + (" busy" if player.busy else "")])
 		for one: Node3D in _races.rivals:
-			if one is CharacterBody3D and not one._unseen():
+			if one is CharacterBody3D and not one.hand.unseen():
 				apart = maxf(apart, absf(course.off(one.global_position, one.along)))
 		await _t.frames(1)
 	_t.quickly(false)
@@ -299,10 +299,9 @@ func _drive(course: RefCounted, paces: Dictionary, nerve: float) -> void:
 				return
 	if car:
 		if not paces.has(by):
-			var grip := float(car.def.get("handling", {}).get("grip_front", 3.0))
-			paces[by] = course.paces(grip * 9.8 * Racer.HOLDS * nerve, float(car.def["steering"]) * Racer.TURNS, car.fittings.braking * 0.7 * nerve, minf(car.fittings.top_speed * nerve, 28.0) if by == "car" else car.fittings.top_speed * nerve)
+			paces[by] = Hand.paces_of(car, course, nerve, minf(nerve, 28.0 / car.fittings.top_speed) if by == "car" else nerve)
 		var past := _way_past(car, course)
-		var hands: Vector3 = Racer.hands(car, course, _races.along, past.x, minf(past.y, course.pace_at(paces[by], _races.along + absf(car.speed) * 0.12)))
+		var hands: Vector3 = Hand.hands(car, course, _races.along, past.x, minf(past.y, course.pace_at(paces[by], _races.along + absf(car.speed) * 0.12)))
 		# (Up against something: back, the wheel the other way, and on.)
 		_stands = _stands + 1 if absf(car.speed) < 1.0 and _backs <= 0 else 0
 		_backs = 80 if _stands > 50 else _backs - 1
@@ -326,7 +325,7 @@ func _drive(course: RefCounted, paces: Dictionary, nerve: float) -> void:
 ## and behind whoever is in front where there is none.
 func _way_past(car: Node3D, course: RefCounted) -> Vector2:
 	var way: Vector3 = course.ahead(_races.along)
-	var room: Vector2 = Racer.room_for(course, _races.along, car.speed) * 0.85  # (none too close to a kerb)
+	var room: Vector2 = Hand.room_for(course, _races.along, car.speed) * 0.85  # (none too close to a kerb)
 	var pace := absf(car.speed)
 	var reach := 14.0 + pace * 5.0
 	var streets: bool = course.leg_at(_races.along)["way"] == "streets"

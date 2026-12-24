@@ -1332,7 +1332,7 @@ func _race_pictures(drawn: Callable) -> void:
 			_main.camera_rig._camera.make_current()
 			await _as_it_is("game_race_grid", 110)
 		if drawn.call(one[0]):
-			await _under_way(one[0], one[3])
+			await _race_under_way(one[0], one[3])
 		races._clear()
 		_main.wanted.clear()
 		if player.vehicle:
@@ -1341,7 +1341,7 @@ func _race_pictures(drawn: Callable) -> void:
 
 
 ## A race so many steps on, with your foot down.
-func _under_way(shot_name: String, steps: int) -> void:
+func _race_under_way(shot_name: String, steps: int) -> void:
 	_main.camera_rig._camera.make_current()
 	Input.action_press("move_forward")
 	await _as_it_is(shot_name, steps)

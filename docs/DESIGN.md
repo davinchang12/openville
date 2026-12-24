@@ -150,7 +150,7 @@ core/
   businesses.gd    shops you can buy, and what they pay a week
   races.gd         races (docs/games.md): who waits where and when, the grid, the countdown, places, prizes and records; score_board.gd shows them
   race_course.gd   the line a race is run along, laid from its places by street, over land or over water, and its gates (race_gate.gd)
-  racer.gd         a rival at the wheel, on two wheels or in a boat; race_runner.gd: one on foot or swimming
+  race_hand.gd     a rival who drives: racer.gd: on wheels; race_boat.gd: afloat; race_runner.gd: one on foot or swimming
   shooting_range.gd  the range out of town: a course for each class of weapon, medals, cheaper rounds
   pastimes.gd      who plays what where, and for how much; pastime.gd is one game, with its rules in pastime_darts, _hoops, _arms, _fishing and _golf
   finds.gd         what lies about to be picked up or photographed, with a glint and a sound near by; stunt_jumps.gd: the ramps, and the camera that films you
