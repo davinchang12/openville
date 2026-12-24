@@ -471,7 +471,7 @@ func _float(throttle: float, delta: float) -> void:
 		# The wind leans it over, away from where it blows from.
 		want.z -= 0.2 * global_transform.basis.x.dot(wind()) * clampf(Swell.strength, 0.5, 1.6)
 	var swings := Vector3(5.0, TAU / float(_shape["pitches"]), TAU / float(_shape["rolls"]))
-	var damped := Vector3(0.6, 0.45, 0.22)
+	var damped := Vector3(0.6, 0.7, 0.22)
 	_going += (swings * swings * (want - riding) - 2.0 * damped * swings * _going) * delta
 	riding += _going * delta
 	_slap()

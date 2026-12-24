@@ -3008,6 +3008,8 @@ func _run() -> void:
 		var stepped_into: float = (gen.sea_level - shallows) - player.global_position.y
 		await frames(30)
 		var off_bottom: float = player.global_position.y - (gen.sea_level - shallows)
+		if shallows <= 0.0:
+			print("  (the shallows were to be at %s, the boat is at %s, turned %.2f, %.1f m/s; you at %s, landing %s, health %.0f)" % [shallow_spot, boat.global_position, boat.rotation.y, boat.speed, player.global_position, shallow_landing, GameState.health])
 		check(shallow_spot != Vector3.INF and not shallow_landing and player.vehicle == null and stepped_into < 0.1 and player.is_on_floor() and not player.swimming and absf(off_bottom) < 0.15,
 				"over the side in water too shallow to float in, you stand on the bottom (%.2f m of water; put %.2f m into the sea floor, feet %.2f m off it half a second later)" % [shallows, maxf(stepped_into, 0.0), off_bottom])
 		player.global_position = boat.global_position + Vector3(0, 1, 0)
