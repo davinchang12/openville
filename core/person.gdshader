@@ -47,7 +47,11 @@ void fragment() {
 	vec3 color = skin_color.rgb;
 	float rough = 0.62;
 
-	if (part == FACE) {
+	if (part == SKIN && front.x > 0.14 && p.y < 0.790) {
+		// Between the fingers.
+		float across = p.z + 0.024 - (p.y - 0.748) * 0.2;
+		color *= 1.0 - 0.35 * inside(abs(fract(across / 0.0165 + 0.5) - 0.5) * 0.0165 - 0.0009, pixel) * step(abs(across), 0.025);
+	} else if (part == FACE) {
 		// Sideburns and the back of the neck, where the hair is too short to stand out.
 		float edge = min(p.z + 0.030 - 0.55 * max(0.0, p.y - 1.672) - 0.35 * max(0.0, 1.650 - p.y), 0.55 * (p.y - 1.618 + 0.66 * max(0.0, p.z)));
 		color = mix(color, hair_color.rgb * 1.15, looks.w * 0.88 * smoothstep(-0.004, 0.010, edge));
@@ -88,7 +92,7 @@ void fragment() {
 					color = mix(color, vec3(0.82, 0.80, 0.76), inside(abs(fract(p.y / 0.052) - 0.5) * 0.052 - 0.009, pixel) * step(p.y, 1.44));
 				}
 				color *= 1.0 - 0.18 * torso * smoothstep(1.4735, 1.4765, p.y);
-				color *= 1.0 - 0.25 * inside(abs(p.y - 0.920) - 0.0012, pixel) - 0.25 * (1.0 - torso) * inside(abs(p.y - 1.243) - 0.0012, pixel);
+				color *= 1.0 - 0.25 * inside(abs(p.y - 0.920) - 0.0012, pixel) - 0.25 * step(0.170, front.x) * inside(abs(p.y - 1.243) - 0.0012, pixel);
 			} else if (style == 2.0) {
 				// Open in front, over a pale T-shirt.
 				float edge = front.x - (0.030 + 0.022 * smoothstep(0.95, 1.40, p.y));

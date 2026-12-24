@@ -13,12 +13,18 @@ extends RefCounted
 ## The bones, in this order; 0 of a pair is the left (-X). They lie along the body's own
 ## axes: a limb hangs down, and turning it by a positive angle about X swings it forward.
 enum { HIPS, SPINE, HEAD, THIGH_L, THIGH_R, SHIN_L, SHIN_R, FOOT_L, FOOT_R, ARM_L, ARM_R, FORE_L, FORE_R, BONES }
-const NAMES := ["hips", "spine", "head", "thigh_l", "thigh_r", "shin_l", "shin_r", "foot_l", "foot_r", "arm_l", "arm_r", "forearm_l", "forearm_r"]
-const PARENTS := [-1, HIPS, SPINE, HIPS, HIPS, THIGH_L, THIGH_R, SHIN_L, SHIN_R, SPINE, SPINE, ARM_L, ARM_R]
+## Four more, for whoever is in a skirt: they go with the thighs and the shins, and pressed
+## flat they lay the cloth over a lap.
+enum { LAP_L = BONES, LAP_R, DRAPE_L, DRAPE_R, ALL }
+const NAMES := ["hips", "spine", "head", "thigh_l", "thigh_r", "shin_l", "shin_r", "foot_l", "foot_r", "arm_l", "arm_r", "forearm_l", "forearm_r", "lap_l", "lap_r", "drape_l", "drape_r"]
+const PARENTS := [-1, HIPS, SPINE, HIPS, HIPS, THIGH_L, THIGH_R, SHIN_L, SHIN_R, SPINE, SPINE, ARM_L, ARM_R, THIGH_L, THIGH_R, SHIN_L, SHIN_R]
 const HIP_HEIGHT := 0.92
 const THIGH := 0.43
 const SHIN := 0.415
 const ANKLE := 0.075
+## The shoulder and the elbow of a man's right arm.
+const SHOULDER := Vector3(0.180, 1.405, 0.002)
+const ELBOW := Vector3(0.200, 1.135, 0.0)
 
 ## The parts of the body the shader tells apart.
 enum { SKIN, FACE, TOP, BOTTOM, HAIR, SHOE, SOLE, CLOTH, DARK }
@@ -30,7 +36,8 @@ const COARSER := [0.024, 0.07]
 
 ## Rows of a tube: [y, x, z, half width, depth to the front, depth to the back, place on
 ## the chain of bones (1.5: half the second, half the third), the last of the three sets
-## of triangles that keeps the row, tilt (m up for a meter back), shade].
+## of triangles that keeps the row, tilt (m up for a meter back), shade, lean (m up for a
+## meter outwards)].
 const PELVIS := {
 	false: [
 		[0.846, 0, 0.004, 0.090, 0.062, 0.078, 0.0, 0],
@@ -45,29 +52,30 @@ const PELVIS := {
 		[1.004, 0, 0.002, 0.156, 0.101, 0.109, 0.25, 0],
 		[1.046, 0, 0.000, 0.140, 0.098, 0.097, 0.45, 2]],
 }
-## From the hem up; tucked in, the lowest row is the waist's.
+## From the hem up; tucked in, the lowest row is the waist's. The sleeves grow out of its
+## sides, between the rows ARMHOLE names.
 const TORSO := {
 	false: [
-		[0.902, 0, 0.002, 0.177, 0.122, 0.138, 0.10, 2],
-		[1.000, 0, 0.002, 0.165, 0.117, 0.119, 0.30, 0],
-		[1.095, 0, 0.000, 0.154, 0.112, 0.103, 0.70, 1],
-		[1.205, 0, 0.000, 0.168, 0.122, 0.112, 1.0, 0],
-		[1.305, 0, 0.000, 0.184, 0.128, 0.122, 1.0, 2],
-		[1.375, 0, 0.000, 0.184, 0.117, 0.124, 1.0, 0],
-		[1.424, 0, 0.002, 0.175, 0.094, 0.112, 1.0, 1],
-		[1.453, 0, 0.004, 0.142, 0.077, 0.094, 1.0, 0],
-		[1.474, 0, 0.008, 0.096, 0.063, 0.076, 1.0, 2],
+		[0.902, 0, 0.002, 0.175, 0.122, 0.138, 0.10, 2],
+		[1.000, 0, 0.002, 0.162, 0.117, 0.119, 0.30, 0],
+		[1.095, 0, 0.000, 0.152, 0.112, 0.103, 0.70, 1],
+		[1.205, 0, 0.000, 0.159, 0.121, 0.111, 1.0, 0],
+		[1.318, 0, 0.000, 0.167, 0.128, 0.122, 1.0, 2],
+		[1.385, 0, 0.000, 0.168, 0.115, 0.123, 1.0, 1],
+		[1.443, 0, 0.002, 0.158, 0.084, 0.104, 1.0, 2],
+		[1.463, 0, 0.004, 0.120, 0.070, 0.088, 1.0, 0],
+		[1.478, 0, 0.008, 0.089, 0.060, 0.072, 1.0, 2],
 		[1.492, 0, 0.012, 0.064, 0.054, 0.061, 1.2, 0, -0.12]],
 	true: [
-		[0.902, 0, 0.002, 0.185, 0.119, 0.146, 0.10, 2],
-		[1.000, 0, 0.002, 0.167, 0.112, 0.121, 0.30, 0],
-		[1.095, 0, 0.000, 0.136, 0.098, 0.094, 0.70, 1],
-		[1.195, 0, 0.000, 0.145, 0.111, 0.100, 1.0, 0],
-		[1.278, 0, 0.000, 0.158, 0.137, 0.109, 1.0, 2],
-		[1.360, 0, 0.000, 0.163, 0.114, 0.114, 1.0, 0],
-		[1.420, 0, 0.002, 0.156, 0.085, 0.102, 1.0, 1],
-		[1.450, 0, 0.004, 0.125, 0.070, 0.086, 1.0, 0],
-		[1.472, 0, 0.008, 0.086, 0.058, 0.070, 1.0, 2],
+		[0.902, 0, 0.002, 0.183, 0.119, 0.146, 0.10, 2],
+		[1.000, 0, 0.002, 0.165, 0.112, 0.121, 0.30, 0],
+		[1.095, 0, 0.000, 0.134, 0.098, 0.094, 0.70, 1],
+		[1.195, 0, 0.000, 0.139, 0.111, 0.100, 1.0, 0],
+		[1.318, 0, 0.000, 0.148, 0.132, 0.111, 1.0, 2],
+		[1.385, 0, 0.000, 0.149, 0.106, 0.113, 1.0, 1],
+		[1.440, 0, 0.002, 0.139, 0.077, 0.094, 1.0, 2],
+		[1.460, 0, 0.004, 0.106, 0.064, 0.080, 1.0, 0],
+		[1.476, 0, 0.008, 0.080, 0.055, 0.066, 1.0, 2],
 		[1.490, 0, 0.012, 0.058, 0.050, 0.057, 1.2, 0, -0.12]],
 }
 const TROUSERS := [
@@ -99,6 +107,10 @@ const BARE_LEG := [
 	[0.490, 0.093, 0.000, 0.048, 0.056, 0.049, 1.5, 2],
 	[0.540, 0.093, 0.000, 0.052, 0.056, 0.053, 1.2, 0],
 	[0.640, 0.093, 0.000, 0.061, 0.066, 0.064, 1.0, 1]]
+## What a skirt hides of a leg, slim so that it stays hidden at a run.
+const LEG_IN_SKIRT := [
+	[0.540, 0.095, 0.006, 0.044, 0.046, 0.050, 1.2, 0],
+	[0.640, 0.098, 0.008, 0.042, 0.042, 0.050, 1.0, 1]]
 const SKIRT := [
 	[0.520, 0, 0.004, 0.204, 0.146, 0.150, 1.0, 2],
 	[0.660, 0, 0.004, 0.199, 0.138, 0.148, 1.0, 1],
@@ -123,41 +135,41 @@ const SHOE_ROWS := [
 	[0.050, 0.098, -0.054, 0.045, 0.122, 0.126, 3.0, 0],
 	[0.080, 0.097, -0.024, 0.041, 0.086, 0.094, 3.0, 1],
 	[0.112, 0.096, 0.004, 0.037, 0.050, 0.052, 2.8, 2]]
+## Up to where it joins the shirt (rows tilted outwards, by the last number).
+const ARMHOLE := [1.300, 1.450]
 const SHORT_SLEEVE := [
-	[1.222, 0.197, 0.000, 0.055, 0.058, 0.060, 1.0, 2],
-	[1.290, 0.195, 0.000, 0.052, 0.056, 0.058, 1.0, 0],
-	[1.355, 0.192, 0.000, 0.052, 0.056, 0.060, 0.97, 1],
-	[1.403, 0.183, 0.002, 0.050, 0.055, 0.062, 0.8, 2],
-	[1.432, 0.165, 0.004, 0.039, 0.046, 0.055, 0.55, 0],
-	[1.443, 0.141, 0.006, 0.024, 0.030, 0.038, 0.3, 1]]
+	[1.222, 0.202, 0.000, 0.054, 0.060, 0.062, 1.0, 2],
+	[1.3065, 0.1995, 0.000, 0.0475, 0.058, 0.061, 0.97, 0, 0.0, 1.0, 0.60],
+	[1.3400, 0.1965, 0.000, 0.0365, 0.059, 0.062, 0.75, 2, 0.0, 1.0, 1.30],
+	[1.3650, 0.1840, 0.001, 0.0160, 0.057, 0.061, 0.35, 0, 0.0, 1.0, 3.60]]
 const LONG_SLEEVE := [
-	[0.893, 0.198, -0.004, 0.030, 0.035, 0.033, 2.0, 2],
-	[1.055, 0.198, -0.002, 0.042, 0.046, 0.042, 1.97, 1],
-	[1.105, 0.198, 0.000, 0.042, 0.046, 0.044, 1.8, 0],
-	[1.135, 0.198, 0.000, 0.042, 0.044, 0.047, 1.5, 2],
-	[1.170, 0.198, 0.000, 0.044, 0.046, 0.048, 1.2, 0],
-	[1.355, 0.192, 0.000, 0.052, 0.056, 0.060, 0.97, 1],
-	[1.403, 0.183, 0.002, 0.050, 0.055, 0.062, 0.8, 2],
-	[1.432, 0.165, 0.004, 0.039, 0.046, 0.055, 0.55, 0],
-	[1.443, 0.141, 0.006, 0.024, 0.030, 0.038, 0.3, 1]]
+	[0.893, 0.200, -0.004, 0.033, 0.040, 0.038, 2.0, 2],
+	[1.050, 0.200, -0.002, 0.046, 0.051, 0.046, 1.97, 1],
+	[1.105, 0.200, 0.000, 0.045, 0.049, 0.047, 1.8, 0],
+	[1.135, 0.200, 0.000, 0.044, 0.047, 0.050, 1.5, 2],
+	[1.170, 0.200, 0.000, 0.047, 0.049, 0.051, 1.2, 0],
+	[1.245, 0.200, 0.000, 0.051, 0.056, 0.058, 1.0, 1],
+	[1.3065, 0.1995, 0.000, 0.0475, 0.058, 0.061, 0.97, 0, 0.0, 1.0, 0.60],
+	[1.3400, 0.1965, 0.000, 0.0365, 0.059, 0.062, 0.75, 2, 0.0, 1.0, 1.30],
+	[1.3650, 0.1840, 0.001, 0.0160, 0.057, 0.061, 0.35, 0, 0.0, 1.0, 3.60]]
 const BARE_ARM := [
-	[0.885, 0.198, -0.004, 0.022, 0.029, 0.027, 2.0, 2],
-	[0.950, 0.198, -0.003, 0.029, 0.034, 0.031, 2.0, 0],
-	[1.045, 0.198, -0.002, 0.038, 0.043, 0.037, 1.97, 1],
-	[1.105, 0.198, 0.000, 0.037, 0.041, 0.038, 1.8, 0],
-	[1.135, 0.198, 0.000, 0.036, 0.038, 0.041, 1.5, 2],
-	[1.170, 0.198, 0.000, 0.038, 0.040, 0.041, 1.2, 0],
-	[1.270, 0.196, 0.000, 0.042, 0.046, 0.046, 1.0, 1]]
+	[0.885, 0.200, -0.004, 0.025, 0.031, 0.029, 2.0, 2],
+	[0.950, 0.200, -0.003, 0.033, 0.039, 0.035, 2.0, 0],
+	[1.045, 0.200, -0.002, 0.043, 0.048, 0.042, 1.97, 1],
+	[1.105, 0.200, 0.000, 0.041, 0.045, 0.041, 1.8, 0],
+	[1.135, 0.200, 0.000, 0.039, 0.041, 0.043, 1.5, 2],
+	[1.170, 0.200, 0.000, 0.041, 0.043, 0.044, 1.2, 0],
+	[1.270, 0.200, 0.000, 0.045, 0.049, 0.049, 1.0, 1]]
 const HAND := [
-	[0.728, 0.180, -0.028, 0.012, 0.016, 0.015, 2.0, 1],
-	[0.758, 0.187, -0.021, 0.019, 0.026, 0.024, 2.0, 0],
-	[0.796, 0.195, -0.012, 0.021, 0.033, 0.029, 2.0, 2],
-	[0.838, 0.198, -0.007, 0.021, 0.033, 0.029, 2.0, 0]]
-const WRIST := [[0.892, 0.198, -0.004, 0.021, 0.027, 0.025, 2.0, 1]]
+	[0.712, 0.183, -0.030, 0.012, 0.019, 0.018, 2.0, 1],
+	[0.748, 0.189, -0.024, 0.017, 0.032, 0.030, 2.0, 0],
+	[0.796, 0.196, -0.014, 0.0195, 0.041, 0.036, 2.0, 2],
+	[0.840, 0.199, -0.008, 0.0205, 0.040, 0.035, 2.0, 0]]
+const WRIST := [[0.892, 0.200, -0.004, 0.024, 0.030, 0.028, 2.0, 1]]
 const THUMB := [
-	[0.782, 0.184, -0.050, 0.008, 0.009, 0.009, 2.0, 0],
-	[0.815, 0.188, -0.046, 0.010, 0.011, 0.012, 2.0, 0],
-	[0.858, 0.195, -0.026, 0.012, 0.014, 0.014, 2.0, 0]]
+	[0.772, 0.184, -0.068, 0.009, 0.011, 0.010, 2.0, 0],
+	[0.812, 0.189, -0.058, 0.012, 0.014, 0.014, 2.0, 0],
+	[0.856, 0.198, -0.030, 0.015, 0.020, 0.020, 2.0, 0]]
 const HEAD_ROWS := [
 	[1.430, 0, 0.012, 0.062, 0.050, 0.060, 1.0, 2, 0.0, 0.7],
 	[1.475, 0, 0.012, 0.056, 0.047, 0.056, 1.4, 0, 0.1, 0.8],
@@ -295,9 +307,9 @@ var _faces: Array[PackedInt32Array] = [PackedInt32Array(), PackedInt32Array(), P
 
 ## Where the joints are (m, feet at 0) for a man's or a woman's frame.
 static func joints(woman: bool) -> PackedVector3Array:
-	var shoulder := 0.166 if woman else 0.185
+	var shoulder := 0.161 if woman else SHOULDER.x
 	var out := PackedVector3Array()
-	out.resize(BONES)
+	out.resize(ALL)
 	out[HIPS] = Vector3(0, HIP_HEIGHT, 0)
 	out[SPINE] = Vector3(0, 1.06, 0.01)
 	out[HEAD] = Vector3(0, 1.5, 0.012)
@@ -306,8 +318,10 @@ static func joints(woman: bool) -> PackedVector3Array:
 		out[THIGH_L + i] = Vector3(side * 0.092, HIP_HEIGHT, 0)
 		out[SHIN_L + i] = Vector3(side * 0.093, HIP_HEIGHT - THIGH, 0)
 		out[FOOT_L + i] = Vector3(side * 0.096, ANKLE, 0)
-		out[ARM_L + i] = Vector3(side * shoulder, 1.425, 0.002)
-		out[FORE_L + i] = Vector3(side * (shoulder + 0.013), 1.135, 0)
+		out[ARM_L + i] = Vector3(side * shoulder, SHOULDER.y, SHOULDER.z)
+		out[FORE_L + i] = Vector3(side * (shoulder + ELBOW.x - SHOULDER.x), ELBOW.y, 0)
+		out[LAP_L + i] = out[THIGH_L + i]
+		out[DRAPE_L + i] = out[SHIN_L + i]
 	return out
 
 
@@ -325,21 +339,21 @@ static func of(woman: bool, legs: String, sleeves: String, tucked: bool, head: S
 
 
 ## The bend of the body for someone of this frame and weight (-1 slight, 1 heavy): the same
-## mesh made narrower or wider about its bones.
-static func skin(woman: bool, weight: float) -> Skin:
+## mesh made narrower or wider about its bones. `bones`: ALL for a skirt, BONES otherwise.
+static func skin(woman: bool, weight: float, bones: int) -> Skin:
 	var step := roundi(clampf(weight, -1.0, 1.0) * 4.0)
-	var key := step + (100 if woman else 0)
+	var key := step + (100 if woman else 0) + bones * 1000
 	if not _skins.has(key):
 		var w := step / 4.0
 		var wide := {HIPS: Vector2(0.07, 0.13), SPINE: Vector2(0.08, 0.20), HEAD: Vector2(0.02, 0.03), THIGH_L: Vector2(0.10, 0.11),
-				SHIN_L: Vector2(0.06, 0.07), ARM_L: Vector2(0.13, 0.13), FORE_L: Vector2(0.09, 0.09), FOOT_L: Vector2.ZERO}
+				SHIN_L: Vector2(0.06, 0.07), ARM_L: Vector2(0.13, 0.13), FORE_L: Vector2(0.09, 0.09), FOOT_L: Vector2.ZERO, LAP_L: Vector2(0.10, 0.11), DRAPE_L: Vector2(0.10, 0.11)}
 		var at := joints(woman)
 		var limb := 0.93 if woman else 1.0
 		var made := Skin.new()
-		for bone in BONES:
+		for bone in bones:
 			var more: Vector2 = wide.get(bone, wide.get(bone - 1, Vector2.ZERO))
 			var size := Vector3(1.0 + more.x * w, 1.0, 1.0 + more.y * w)
-			if bone >= ARM_L:
+			if bone >= ARM_L and bone < BONES:
 				size *= Vector3(limb, 1.0, limb)
 			elif bone == HEAD:
 				size *= 1.05
@@ -359,17 +373,23 @@ func _dress(woman: bool, legs: String, sleeves: String, tucked: bool, head: Stri
 		if legs == "trousers":
 			_tube(TROUSERS + (LEG_TUCKED if tucked else LEG_UNDER), 12, BOTTOM, LEG[i], limb.merged({"low": "hollow"}))
 		else:
-			_tube(BARE_LEG.slice(0, 4) if legs == "long_skirt" else BARE_LEG, 12, SKIN, LEG[i], limb)
+			# (No more of a leg than is seen, and a little way in under the hem.)
+			var bare := BARE_LEG.duplicate()
+			if legs == "long_skirt":
+				bare = bare.slice(0, 4)
+			elif legs == "skirt":
+				bare = bare.slice(0, 6) + LEG_IN_SKIRT
+			elif legs == "shorts":
+				bare.remove_at(6)
+			_tube(bare, 12, SKIN, LEG[i], limb)
 			if legs == "shorts":
 				_tube(SHORTS + LEG_UNDER, 12, BOTTOM, LEG[i], limb.merged({"low": "hollow"}))
 		_tube(SOLE_ROWS, 12, SOLE, LEG[i], limb.merged({"low": "flat", "power": 0.8}))
 		_tube(SHOE_ROWS, 12, SHOE, LEG[i], limb.merged({"high": "round", "power": 0.85}))
 		var arm := limb.merged({"in": 0.019 if woman else 0.0})
 		if sleeves == "short":
-			_tube(SHORT_SLEEVE, 8, TOP, ARM[i], arm.merged({"low": "hollow", "high": "round"}))
 			_tube(HAND + BARE_ARM, 8, SKIN, ARM[i], arm.merged({"low": "round"}))
 		else:
-			_tube(LONG_SLEEVE, 8, TOP, ARM[i], arm.merged({"low": "hollow", "high": "round"}))
 			_tube(HAND + WRIST, 8, SKIN, ARM[i], arm.merged({"low": "round"}))
 		_tube(THUMB, 6, SKIN, ARM[i], arm.merged({"low": "round", "sets": 1}))
 	var top: Array = TORSO[woman].duplicate(true)
@@ -379,7 +399,7 @@ func _dress(woman: bool, legs: String, sleeves: String, tucked: bool, head: Stri
 		top[0][0] = 1.03
 		for depth in [3, 4, 5]:
 			top[0][depth] += 0.010 if in_skirt else 0.005
-	_tube(top, 16, TOP, TRUNK, {"low": "hollow", "high": "hollow", "smooth": true, "power": 0.86})
+	_shirt(top, SHORT_SLEEVE if sleeves == "short" else LONG_SLEEVE, 0.019 if woman else 0.0)
 	if tucked:
 		_tube(BELT, 16, DARK, TRUNK, {"smooth": true, "power": 0.86})
 		_tube(HOLSTER, 6, DARK, TRUNK, {"low": "round", "sets": 1})
@@ -415,7 +435,8 @@ func _head(woman: bool, head: String) -> void:
 ## middle), "power" (under 1: squarer), "low" and "high" (how an end is closed: "round",
 ## "flat", or "hollow", an opening with its edge turned in), "sets" (in how many of the
 ## three sets of triangles it is), "smooth" (eight points round even in the third), "bumps"
-## (m the points stand out unevenly), "skirt" (hung from the hips and both legs).
+## (m the points stand out unevenly), "skirt" (hung from the hips and both legs),
+## "armholes" (leaves room for the sleeves), "onto" (the points its upper end goes on to).
 func _tube(rows: Array, around: int, part: int, chain: Array, options: Dictionary) -> void:
 	var key := hash([rows, around, part, chain, options])
 	if not _tubes.has(key):
@@ -423,7 +444,33 @@ func _tube(rows: Array, around: int, part: int, chain: Array, options: Dictionar
 		made._draw(rows, around, part, chain, options)
 		made._smooth()
 		_tubes[key] = made
-	var tube: RefCounted = _tubes[key]
+	_join(_tubes[key])
+
+
+## A shirt: the sleeves share the points round the armholes with the rest, so the shoulder
+## is one slope from the neck to the arm, however the arm is held.
+func _shirt(rows: Array, sleeve: Array, nearer: float) -> void:
+	var key := hash([rows, sleeve, nearer])
+	if not _tubes.has(key):
+		var made := new()
+		made._draw(rows, 16, TOP, TRUNK, {"low": "hollow", "high": "hollow", "smooth": true, "power": 0.86, "armholes": true})
+		var low := 0
+		while rows[low][0] < ARMHOLE[0]:
+			low += 1
+		var row := low * 16
+		for i in 2:
+			# From the front round by +X, as the points of a sleeve go.
+			var rim: Array = [[13, 13, 12, 11, 11, 11, 12, 13], [1, 0, 0, 0, 1, 2, 2, 2]] if i == 0 else [[3, 3, 4, 5, 5, 5, 4, 3], [1, 2, 2, 2, 1, 0, 0, 0]]
+			var onto := PackedInt32Array()
+			for n in 8:
+				onto.append(row + rim[1][n] * 16 + rim[0][n])
+			made._draw(sleeve, 8, TOP, ARM[i], {"side": -1.0 if i == 0 else 1.0, "in": nearer, "low": "hollow", "onto": onto})
+		made._smooth()
+		_tubes[key] = made
+	_join(_tubes[key])
+
+
+func _join(tube: RefCounted) -> void:
 	var first := _points.size()
 	_points.append_array(tube._points)
 	_normals.append_array(tube._normals)
@@ -444,8 +491,12 @@ func _draw(rows: Array, around: int, part: int, chain: Array, options: Dictionar
 	var sets: int = options.get("sets", 3)
 	var smooth: bool = options.get("smooth", false)
 	var bumps: float = options.get("bumps", 0.0)
+	var armholes: bool = options.get("armholes", false)
+	var onto: PackedInt32Array = options.get("onto", PackedInt32Array())
+	var first := _points.size()
 	for row: Array in rows:
 		var tilt: float = row[8] if row.size() > 8 else 0.0
+		var lean: float = row[10] * side if row.size() > 10 else 0.0
 		var x := 0.0 if row[1] == 0 else (float(row[1]) - nearer) * side
 		for i in around:
 			var turn := TAU * i / around
@@ -457,26 +508,34 @@ func _draw(rows: Array, around: int, part: int, chain: Array, options: Dictionar
 			var bump := bumps * sin(i * 2.4 + _points.size() * 1.7)
 			s *= 1.0 + bump / row[3]
 			var back: float = -c * (row[4] if c > 0.0 else row[5]) - signf(c) * bump
-			_point(Vector3(x + row[3] * s, row[0] + tilt * back, row[2] + back), part, _shade(row), chain, row[6], skirt)
+			_point(Vector3(x + row[3] * s, row[0] + tilt * back + lean * row[3] * s, row[2] + back), part, _shade(row), chain, row[6], skirt)
 	var last := rows.size() - 1
 	for coarse in sets:
 		var kept := PackedInt32Array()
 		for r in rows.size():
 			if r == 0 or r == last or int(rows[r][7]) >= coarse:
-				kept.append(r * around)
+				kept.append(first + r * around)
 		var step := _step(coarse, around, smooth)
 		for k in kept.size() - 1:
 			var up := kept[k + 1] - kept[k]
+			# (A sleeve just goes into the shirt in the sets for far off.)
+			var open: bool = armholes and coarse == 0 and rows[k][0] > ARMHOLE[0] and rows[k + 1][0] < ARMHOLE[1]
 			for i in range(0, around, step):
+				if open and i % 8 in [3, 4]:
+					continue
 				var a := kept[k] + i
 				var b := kept[k] + (i + step) % around
 				_faces[coarse].append_array([a, b, a + up, b, b + up, a + up])
+		for i in range(0, onto.size(), step):
+			var a := kept[-1] + i
+			var b := kept[-1] + (i + step) % around
+			_faces[coarse].append_array([a, b, onto[i], b, onto[(i + step) % around], onto[i]])
 	for top: bool in [false, true]:
 		var kind: String = options.get("high" if top else "low", "")
 		if kind == "":
 			continue
 		var row: Array = rows[last] if top else rows[0]
-		var rim := last * around if top else 0
+		var rim := first + (last * around if top else 0)
 		var middle := Vector3.ZERO
 		for i in around:
 			middle += _points[rim + i] / around
@@ -523,7 +582,7 @@ func _point(p: Vector3, part: int, shade: float, chain: Array, along: float, ski
 		var right := smoothstep(-0.09, 0.09, p.x)
 		var upper := along if along <= 1.0 else 2.0 - along
 		var other := 1.0 - upper
-		_bones.append_array([THIGH_L, THIGH_R, HIPS if along <= 1.0 else SHIN_L, HIPS if along <= 1.0 else SHIN_R])
+		_bones.append_array([LAP_L, LAP_R, HIPS if along <= 1.0 else DRAPE_L, HIPS if along <= 1.0 else DRAPE_R])
 		_weights.append_array([upper * (1.0 - right), upper * right, other * (1.0 - right), other * right])
 		return
 	var low := mini(int(along), chain.size() - 2)
@@ -545,7 +604,8 @@ func _smooth() -> void:
 		_normals[b] += out
 		_normals[c] += out
 	for i in _normals.size():
-		_normals[i] = _normals[i].normalized()
+		# (In the middle of an armhole there are none: that point is for far off only.)
+		_normals[i] = _normals[i].normalized() if _normals[i] != Vector3.ZERO else Vector3(signf(_points[i].x), 0, 0)
 
 
 func _mesh() -> ArrayMesh:

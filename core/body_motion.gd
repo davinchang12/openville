@@ -16,7 +16,17 @@ const SPEEDS := [0.7, 1.4, 2.0, 2.8, 4.0, 6.0, 8.5]
 const WORKED := 32
 const KEPT := 128
 ## Standing, a cycle is this long (s): two breaths, and the weight from one leg to the other.
-const STANDING_SECONDS := 7.0
+const STANDING_SECONDS := 9.0
+## Ways to stand: arms hanging, hands held in front, behind the back, on a belt. Where the
+## hands are then: [the left, the right] and where the elbows point, for a right arm.
+enum { LOOSE, FRONT, BEHIND, BELT }
+const HANDS := {
+	FRONT: [Vector3(0.012, 0.915, -0.165), Vector3(0.020, 0.940, -0.190), Vector3(1.0, 0.0, 0.5)],
+	BEHIND: [Vector3(0.018, 0.960, 0.195), Vector3(0.012, 0.935, 0.215), Vector3(1.0, 0.0, 0.3)],
+	BELT: [Vector3(0.118, 1.000, -0.155), Vector3(0.118, 1.000, -0.155), Vector3(0.8, 0.0, 1.0)],
+}
+## How far down the forearm the palm is (m from the elbow).
+const PALM := 0.34
 
 const LEG := Body.THIGH + Body.SHIN
 const HEEL := -0.06  # m from the ankle, along the foot
@@ -33,15 +43,16 @@ class Gait:
 
 
 static var _gaits: Array[Gait] = []
-static var _standing: Gait
+static var _standing: Dictionary = {}
 static var _steady: Dictionary = {}
 static var _poses: Dictionary = {}
 
 
-static func standing() -> Gait:
-	if _standing == null:
-		_standing = _worked_out(_stand_at)
-	return _standing
+## The weight from one leg to the other and back, in one of the ways to stand.
+static func standing(way := LOOSE) -> Gait:
+	if not _standing.has(way):
+		_standing[way] = _worked_out(_stand_at.bind(way))
+	return _standing[way]
 
 
 ## One for each of SPEEDS.
@@ -164,30 +175,56 @@ static func _go_at(at: float, g: Dictionary) -> Array:
 		var foot := _foot(fposmod(at + 0.5 * i, 1.0), g)
 		_reach(out, i, middle, hips, Vector3(side * lerpf(0.082, 0.06, run), foot.y, -foot.x), foot.z, deg_to_rad(6.0))
 		var ahead: float = turn * side  # 1: this arm is ahead, the other side's leg being
-		var swing := deg_to_rad(lerpf(1.0 + 18.0 * share * ahead, -14.0 + (20.0 + 3.0 * g["speed"]) * ahead, run))
-		out[Body.ARM_L + i] = Quaternion.from_euler(Vector3(swing + g["lean"], side * deg_to_rad(27.0) * run, side * deg_to_rad(lerpf(5.0, 10.0, run))))
-		out[Body.FORE_L + i] = Quaternion(Vector3.RIGHT, deg_to_rad(lerpf(11.0 + 6.0 * share * (ahead + 1.0), 98.0 + 14.0 * ahead, run)))
+		var swing := deg_to_rad(lerpf(-3.0 + 18.0 * share * ahead, -13.0 + (24.0 + 1.5 * g["speed"]) * ahead, run))
+		out[Body.ARM_L + i] = Quaternion.from_euler(Vector3(swing + g["lean"], 0.0, side * deg_to_rad(lerpf(5.0, 9.0, run))))
+		out[Body.FORE_L + i] = Quaternion(Vector3.RIGHT, deg_to_rad(lerpf(12.0 + 4.0 * share * (ahead + 1.0), 90.0 + 5.0 * ahead, run)))
 	return [out, middle - Vector3(0, Body.HIP_HEIGHT, 0)]
 
 
 ## Standing: both feet stay where they are, the weight goes from one leg to the other and
-## back, and the chest rises and falls. It begins with the weight on both.
-static func _stand_at(at: float) -> Array:
+## back (the hip over the free leg drops and its knee gives), and the chest rises and falls.
+static func _stand_at(at: float, way: int) -> Array:
 	var over := clampf(1.5 * sin(TAU * at), -1.0, 1.0)
 	over = over * (1.5 - 0.5 * over * over)
 	var breath := sin(2.0 * TAU * at)
-	var hips := Quaternion.from_euler(Vector3(0.0, deg_to_rad(2.5) * over, deg_to_rad(2.6) * over))
-	var middle := Vector3(0.024 * over, Body.HIP_HEIGHT - 0.003, 0.0)
+	var hips := Quaternion.from_euler(Vector3(0.0, deg_to_rad(4.0) * over, deg_to_rad(4.2) * over))
+	var middle := Vector3(0.036 * over, Body.HIP_HEIGHT - 0.003 - 0.006 * absf(over), 0.0)
 	var out := _rest()
 	out[Body.HIPS] = hips
-	out[Body.SPINE] = Quaternion.from_euler(Vector3(deg_to_rad(-1.0 + 0.9 * breath), deg_to_rad(-2.0) * over, deg_to_rad(-3.6) * over))
-	out[Body.HEAD] = Quaternion.from_euler(Vector3(deg_to_rad(0.6 - 0.8 * breath), deg_to_rad(5.0) * sin(TAU * at + 0.8), deg_to_rad(1.0) * over))
+	out[Body.SPINE] = Quaternion.from_euler(Vector3(deg_to_rad(-1.0 + 0.9 * breath), deg_to_rad(-3.0) * over, deg_to_rad(-6.2) * over))
+	out[Body.HEAD] = Quaternion.from_euler(Vector3(deg_to_rad(0.6 - 0.8 * breath), deg_to_rad(6.0) * sin(TAU * at + 0.8), deg_to_rad(2.0) * over))
 	for i in 2:
 		var side := -1.0 if i == 0 else 1.0
-		_reach(out, i, middle, hips, Vector3(side * 0.112, Body.ANKLE, 0.0), 0.0, deg_to_rad(9.0))
-		out[Body.ARM_L + i] = Quaternion.from_euler(Vector3(deg_to_rad(-1.0), side * deg_to_rad(8.0), side * deg_to_rad(5.0 + 0.7 * breath)))
-		out[Body.FORE_L + i] = Quaternion(Vector3.RIGHT, deg_to_rad(15.0 + 1.5 * breath))
+		_reach(out, i, middle, hips, Vector3(side * 0.112, Body.ANKLE, side * 0.008), 0.0, deg_to_rad(7.0 + 5.0 * i))
+		if HANDS.has(way):
+			_hold_at(out, i, HANDS[way][i], HANDS[way][2])
+			continue
+		# (The arm on the side that drops hangs a little further out and more bent.)
+		var free := 0.5 - 0.5 * side * over
+		out[Body.ARM_L + i] = Quaternion.from_euler(Vector3(deg_to_rad(-5.0 + 4.0 * free), side * deg_to_rad(12.0), side * deg_to_rad(5.0 + 3.0 * free + 0.7 * breath)))
+		out[Body.FORE_L + i] = Quaternion(Vector3.RIGHT, deg_to_rad(14.0 + 8.0 * free + 1.5 * breath))
 	return [out, middle - Vector3(0, Body.HIP_HEIGHT, 0)]
+
+
+## Bends arm `i` so that its palm is at `palm` on the resting body (x towards its own side)
+## and its elbow points to `elbow`.
+static func _hold_at(out: Array[Quaternion], i: int, palm: Vector3, elbow: Vector3) -> void:
+	var own := Vector3(-1.0 if i == 0 else 1.0, 1.0, 1.0)
+	var upper := Body.SHOULDER.y - Body.ELBOW.y
+	var way := (palm - Body.SHOULDER) * own
+	var far := minf(way.length(), upper + PALM - 0.001)
+	var bend := PI - acos((upper * upper + PALM * PALM - far * far) / (2.0 * upper * PALM))
+	# The same three directions on the arm hanging down and on the arm as it should be:
+	# to the palm, to the elbow, and across both.
+	var hanging := Vector3(0.0, -upper - PALM * cos(bend), -PALM * sin(bend)).normalized()
+	var aim := way.normalized()
+	out[Body.ARM_L + i] = Quaternion(_facing(aim, elbow * own) * _facing(hanging, Vector3.BACK).transposed())
+	out[Body.FORE_L + i] = Quaternion(Vector3.RIGHT, bend)
+
+
+static func _facing(aim: Vector3, aside: Vector3) -> Basis:
+	var out := (aside - aim * aim.dot(aside)).normalized()
+	return Basis(aim, out, aim.cross(out))
 
 
 ## Bends leg `i` so that its ankle is at `ankle`, the toes `pitch` up and `aside` outward.
@@ -239,10 +276,12 @@ const HELD := {
 }
 
 
-## How the bones are turned in a held pose, or standing still.
+## How flat a skirt lies over the thighs, sitting (1: as it hangs).
+const LAP := {"sit": 0.58, "ride": 0.64}
+
+
+## How the bones are turned in one of the HELD poses.
 static func held(pose: String) -> Array[Quaternion]:
-	if not HELD.has(pose):
-		return standing().turns.slice(0, Body.BONES)
 	if not _poses.has(pose):
 		var how: Dictionary = HELD[pose]
 		var out := _rest()

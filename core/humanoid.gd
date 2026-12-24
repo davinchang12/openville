@@ -63,6 +63,8 @@ var _pace := 0.0
 ## The gait of whoever keeps to a speed, and that speed.
 var _gait: Motion.Gait
 var _gait_for := 0.0
+## How they stand.
+var _stand: Motion.Gait
 ## Frames let go by between two moves, and the time in them.
 var _every := 1
 var _frame := 0
@@ -77,6 +79,10 @@ var _hips_from := Vector3.ZERO
 var _hips_to := Vector3.ZERO
 var _lie_from := Vector2.ZERO  # tip (radians) and height of the skeleton
 var _lie_to := Vector2.ZERO
+## How flat the lap of a skirt is, out of what and into what.
+var _skirt := false
+var _lap_from := 1.0
+var _lap_to := 1.0
 var _punch := 0.0
 ## How far the body has tipped from treading water (0, upright) to a crawl (1, lying
 ## along the surface).
@@ -139,9 +145,14 @@ func _ready() -> void:
 	if not uniform and not hijab:
 		head = (["bob", "long", "tail", "bun", "long"] if woman else ["short", "crop", "swept", "curls", "short"])[_own(9, 5)]
 
+	_skirt = legs == "skirt" or legs == "long_skirt"
+	_stand = Motion.standing(([Motion.BELT, Motion.BELT, Motion.BEHIND, Motion.LOOSE] if uniform
+			else [Motion.LOOSE, Motion.LOOSE, Motion.FRONT, Motion.LOOSE, Motion.BEHIND, Motion.LOOSE])[_own(13, 4 if uniform else 6)])
+
 	_pelvis = Skeleton3D.new()
 	var joints := Body.joints(woman)
-	for bone in Body.BONES:
+	var bones := Body.ALL if _skirt else Body.BONES
+	for bone in bones:
 		var parent: int = Body.PARENTS[bone]
 		_pelvis.add_bone(Body.NAMES[bone])
 		if parent >= 0:
@@ -156,7 +167,7 @@ func _ready() -> void:
 
 	_mesh = MeshInstance3D.new()
 	_mesh.mesh = Body.of(woman, legs, sleeves, uniform, head)
-	_mesh.skin = Body.skin(woman, weight)
+	_mesh.skin = Body.skin(woman, weight, bones)
 	if _paint == null:
 		_paint = ShaderMaterial.new()
 		_paint.shader = preload("res://core/person.gdshader")
@@ -189,8 +200,15 @@ func set_pose(p_pose: String) -> void:
 		_from.append(_pelvis.get_bone_pose_rotation(bone))
 	_hips_from = _pelvis.get_bone_pose_position(Body.HIPS)
 	_lie_from = Vector2(_pelvis.rotation.x, _pelvis.position.y)
-	_to = Motion.held(pose).duplicate()
-	_hips_to = Vector3.ZERO if LOW.has(pose) else Motion.standing().hips[0]
+	_lap_from = _lap_to
+	_lap_to = Motion.LAP.get(pose, 1.0)
+	if Motion.HELD.has(pose):
+		_to = Motion.held(pose).duplicate()
+		_hips_to = Vector3.ZERO
+	else:
+		var at := int(_idle * Motion.KEPT)
+		_to = _stand.turns.slice(at * Body.BONES, (at + 1) * Body.BONES)
+		_hips_to = _stand.hips[at]
 	_lie_to = Vector2(deg_to_rad(TIPPED.get(pose, 0.0)), LOW.get(pose, Body.HIP_HEIGHT * _size))
 	_hold()
 	_punch = 0.0
@@ -229,6 +247,8 @@ func _show() -> void:
 		_pelvis.set_bone_pose_position(Body.HIPS, _hips_to)
 		_pelvis.rotation.x = _lie_to.x
 		_pelvis.position.y = _lie_to.y
+		_lay_lap(_lap_to)
+		_lap_from = _lap_to
 		return
 	var share := smoothstep(0.0, 1.0, _blend)
 	for bone in Body.BONES:
@@ -236,6 +256,13 @@ func _show() -> void:
 	_pelvis.set_bone_pose_position(Body.HIPS, _hips_from.lerp(_hips_to, share))
 	_pelvis.rotation.x = lerpf(_lie_from.x, _lie_to.x, share)
 	_pelvis.position.y = lerpf(_lie_from.y, _lie_to.y, share)
+	_lay_lap(lerpf(_lap_from, _lap_to, share))
+
+
+func _lay_lap(flat: float) -> void:
+	if _skirt and _lap_from != _lap_to:
+		for bone in range(Body.LAP_L, Body.ALL):
+			_pelvis.set_bone_pose_scale(bone, Vector3(1.0, 1.0, flat))
 
 
 ## Only while a pose changes or a punch is thrown.
@@ -307,7 +334,7 @@ func animate(speed: float, delta: float) -> void:
 		at = step
 	else:
 		# Between two: standing and the slowest walk, or two speeds.
-		one = Motion.standing()
+		one = _stand
 		two = one
 		_idle = fmod(_idle + delta / Motion.STANDING_SECONDS, 1.0)
 		at = int(_idle * Motion.KEPT)
@@ -334,12 +361,15 @@ func animate(speed: float, delta: float) -> void:
 	var from := at * Body.BONES
 	var to := step * Body.BONES
 	if free and share == 0.0:
+		var still := one.turns
 		for bone in Body.BONES:
-			_pelvis.set_bone_pose_rotation(bone, one.turns[from + bone])
+			_pelvis.set_bone_pose_rotation(bone, still[from + bone])
 		_pelvis.set_bone_pose_position(Body.HIPS, _hips_to)
 		return
+	var slower := one.turns
+	var faster := two.turns
 	for bone in Body.BONES:
-		_to[bone] = one.turns[from + bone].slerp(two.turns[to + bone], share)
+		_to[bone] = slower[from + bone].slerp(faster[to + bone], share)
 	_hold()
 	_show()
 
@@ -381,6 +411,7 @@ func swim(speed: float, delta: float, float_depth := 1.35) -> void:
 	# Lying down, head forward: the back is awash and the face clear of the water.
 	_lie(deg_to_rad(-72.0) * _stroke, lerpf(Body.HIP_HEIGHT * _size, float_depth - 0.05, _stroke))
 	_hips_to = Vector3.ZERO
+	_to[Body.HIPS] = Quaternion.IDENTITY
 	var roll := 0.3 * _stroke * sin(turn)
 	_to[Body.SPINE] = Quaternion.from_euler(Vector3(0.1 * _stroke, roll, 0.0))
 	_to[Body.HEAD] = Quaternion.from_euler(Vector3(0.7 * _stroke, -roll, 0.0))

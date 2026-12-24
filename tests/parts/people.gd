@@ -13,6 +13,7 @@ func run(t: Node) -> void:
 	_one_draw()
 	_looks()
 	_walks()
+	_arms()
 	await _poses()
 
 
@@ -131,6 +132,35 @@ func _walks() -> void:
 	_t.check(minf(walk["low"], minf(run["low"], sprint["low"])) > -0.04, "no foot goes into the ground (%.3f m)" % minf(walk["low"], minf(run["low"], sprint["low"])))
 
 
+## Where the palm of a hand is, seen from the person.
+func _palm(body: Node3D, which: int) -> Vector3:
+	return body._pelvis.transform * body._pelvis.get_bone_global_pose(Body.FORE_L + which) * Vector3(0, -0.34, 0)
+
+
+func _arms() -> void:
+	var body := _made()
+	for i in 90:
+		body.animate(6.0, STEP)
+	var nearest := 1.0
+	var low := 9.0
+	var high := 0.0
+	for i in 60:
+		body.animate(6.0, STEP)
+		for which in 2:
+			var palm: Vector3 = _palm(body, which) / body._size
+			nearest = minf(nearest, palm.x * (-1.0 if which == 0 else 1.0))
+			low = minf(low, palm.y)
+			high = maxf(high, palm.y)
+	_t.check(nearest > 0.08 and low > 0.80 and low < 1.02 and high > 1.12 and high < 1.40, "running, the hands swing from the hip to the chest, each on its own side (%.2f to %.2f m up, %.2f m from the middle at the least)" % [low, high, nearest])
+	body.free()
+	var ways := {}
+	for shirt in ["red", "blue", "white", "mustard", "navy", "teal_dark", "green", "yellow"]:
+		var someone := _made(shirt, "denim", "skin_tan")
+		ways[someone._stand] = true
+		someone.free()
+	_t.check(ways.size() >= 3, "eight people standing hold their hands in %d ways" % ways.size())
+
+
 func _poses() -> void:
 	var body := _made("red", "dark", "skin_tan")
 	_t.check(absf(body.foot(0).origin.z - body.foot(1).origin.z) < 0.03 and absf(body.foot(0).origin.y - Body.ANKLE) < 0.03, "standing, both feet are on the ground side by side")
@@ -157,6 +187,20 @@ func _poses() -> void:
 		last = body.foot(0)
 	_t.check(jump < 0.15 and absf(body._pelvis.position.y - 0.47) < 0.001, "from walking to sitting the legs move, not jump (%.2f m in a frame at the most)" % jump)
 	_t.check(not body.is_processing(), "sitting still costs nothing")
+	var skirts := 0
+	var flat := true
+	for shirt in ["red", "blue", "white", "mustard", "navy", "teal_dark", "green", "yellow"]:
+		var someone := _made(shirt, "denim", "skin_tan", true)
+		if someone._skirt:
+			skirts += 1
+			someone.set_pose("sit")
+			someone.settle()
+			flat = flat and someone._pelvis.get_bone_pose_scale(Body.LAP_L).z < 0.8
+			someone.set_pose("stand")
+			someone.settle()
+			flat = flat and is_equal_approx(someone._pelvis.get_bone_pose_scale(Body.LAP_L).z, 1.0)
+		someone.free()
+	_t.check(skirts > 0 and flat, "a skirt lies over the lap of whoever sits, and hangs again when they stand (%d in a skirt)" % skirts)
 	body.punch()
 	_t.check(body.is_processing(), "a punch is thrown from any pose")
 	for i in 40:
