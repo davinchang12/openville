@@ -569,10 +569,12 @@ class Last extends Node:
 		began = Time.get_ticks_usec()
 
 	func _physics_process(_delta: float) -> void:
-		steps += Time.get_ticks_usec() - began
+		if began > 0:
+			steps += Time.get_ticks_usec() - began
 
 	func _process(_delta: float) -> void:
-		turns.append(steps + Time.get_ticks_usec() - began)
+		if began > 0:  # (it may have come in the middle of a frame)
+			turns.append(steps + Time.get_ticks_usec() - began)
 		steps = 0
 
 
@@ -586,7 +588,7 @@ func _frames_of_play() -> Dictionary:
 	_main.quality.hold(2)
 	var high: bool = Materials.high_quality
 	Materials.high_quality = false  # (from here on only for how many come out)
-	var plan := CityPlan.of(_main.city_cfg)
+	var plan: CityPlan = CityPlan.of(_main.city_cfg)
 	var middle: Vector2 = _main.city.lots.district_middles()["glasswater"] if plan.streamed else Vector2(80, 80)
 	var block := plan.nearest_block(middle)
 	var ring := plan.ring(block, 1.5)

@@ -583,9 +583,11 @@ func curbside(p: Vector2, off := 2.8) -> Vector2:
 	var best := p
 	var least := INF
 	for one: Array in streets_round(nearest_block(p)):
+		var to: Vector2i = one[0] + (Vector2i(0, 1) if one[1] else Vector2i(1, 0))
 		var a := node(one[0])
-		var b := node(one[0] + (Vector2i(0, 1) if one[1] else Vector2i(1, 0)))
-		var on := Geometry2D.get_closest_point_to_segment(p, a, b)
+		var b := node(to)
+		# (Between the corners at its ends: beside the middle of a bend there is a pavement.)
+		var on := Geometry2D.get_closest_point_to_segment(p, a.move_toward(b, mouth(one[0], to)), b.move_toward(a, mouth(to, one[0])))
 		var gap := on.distance_squared_to(p)
 		if gap < least:
 			least = gap
@@ -631,8 +633,10 @@ func junction_at(p: Vector2) -> Vector2i:
 		for z in size.y + 1:
 			var line := beside + Vector2i(x, z)
 			var off := p - node(line)
+			if off.length_squared() > 400.0:
+				continue
 			var ways := next_to(line)
-			if ways.size() < 2 or off.length_squared() > 400.0:
+			if ways.size() < 2:
 				continue
 			var on := true
 			for way in ways:

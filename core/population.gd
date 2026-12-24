@@ -206,6 +206,7 @@ func _out_on_a_block(role: StringName, at: Vector3, first: bool) -> bool:
 		return false
 	var hour: float = world.day_night.time_of_day
 	var busiest := 1.0
+	var in_view := first and _dice.randf() > HIDDEN
 	for attempt in TRIES_AT_FIRST if first else TRIES:
 		var block: Vector2i = _blocks[_dice.randi() % _blocks.size()]
 		if _going.length() < DRIVING * 0.5:
@@ -223,9 +224,10 @@ func _out_on_a_block(role: StringName, at: Vector3, first: bool) -> bool:
 		var corner := _dice.randi() % 4
 		var way := 1 if _dice.randf() < 0.5 else -1
 		var pos := ring[corner].lerp(ring[posmod(corner + way, 4)], _dice.randf())
-		if not first and attempt % 2 == 0:
-			# (Down the street you look along, too far off yet to be made out.)
-			var there := _down_the_street(at)
+		if attempt % 2 == 0 and (in_view or not first):
+			# (Down the street you look along, too far off yet to be made out; at first
+			# anywhere up and down the one you are in.)
+			var there := _up_or_down(at) if first else _down_the_street(at)
 			block = _plan.nearest_block(Vector2(there.x, there.z))
 			ring = _plan.ring(block, lane)
 			corner = _nearest_side(ring, there)
@@ -235,10 +237,10 @@ func _out_on_a_block(role: StringName, at: Vector3, first: bool) -> bool:
 				way = -1
 			pos = Geometry3D.get_closest_point_to_segment(there, ring[corner], ring[posmod(corner + way, 4)])
 			var off := _flat(pos, at)
-			if off > PEOPLE["far"] or off < PEOPLE["near"] or not _unseen(pos, PEOPLE) or not _in_sight(pos, at):
+			if off > PEOPLE["far"] or off < (AT_FIRST if first else PEOPLE["near"]) or not (first or _unseen(pos, PEOPLE)) or not _in_sight(pos, at):
 				continue
 			district = _district(_plan.district(block))
-		elif not _may_come_out(pos, at, PEOPLE, first) or (first and _dice.randf() > HIDDEN and not _in_sight(pos, at)):
+		elif not _may_come_out(pos, at, PEOPLE, first) or in_view and not _in_sight(pos, at):
 			continue
 		var look := _look_of(role, district, lane)
 		var one: Node3D = PersonScript.new()
@@ -344,6 +346,14 @@ func _down_the_street(at: Vector3) -> Vector3:
 	var ahead := -camera.global_basis.z if camera else Vector3.FORWARD
 	ahead.y = 0.0
 	return at + ahead.normalized().rotated(Vector3.UP, _dice.randf_range(-0.12, 0.12)) * _dice.randf_range(PEOPLE["seen"], PEOPLE["far"])
+
+
+## Somewhere along the street you are in, either way.
+func _up_or_down(at: Vector3) -> Vector3:
+	var ring := _plan.ring(_plan.nearest_block(Vector2(at.x, at.z)), 0.0)
+	var side := _nearest_side(ring, at)
+	var way := (ring[(side + 1) % 4] - ring[side]).normalized() * (1.0 if _dice.randf() < 0.5 else -1.0)
+	return at + way * _dice.randf_range(AT_FIRST, _to(PEOPLE, "far"))
 
 
 ## Which side of a block (from this corner of its ring to the next) a place is nearest to.
