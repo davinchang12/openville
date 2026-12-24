@@ -128,6 +128,7 @@ core/
   ladder.gd        a ladder: `Ladder.build(bottom, top, out)`
   stealth.gd       how far you are heard, how well seen when crouched, the whistle, the takedown from behind
   diving.gd        under water: breath, swimming where you look, how it looks and sounds down there
+  sea_bed.gd       the sea floor round a diver, which the ground's own tiles leave out
   sea_floor.gd     the wreck off the pier with its crates, coral and fish
   skills.gd        what you get better at by doing it, and the seconds that go slowly
   radio.gd         the stations, the dial and the hosts; songs from content/radio, fetched when first tuned to on the web

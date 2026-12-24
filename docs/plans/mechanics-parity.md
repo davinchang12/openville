@@ -59,11 +59,11 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | 3 | Falls and being hit | fall damage, ragdoll, hit by cars | falls hurt by landing speed; cars throw people and you; a rider is thrown off; thrown by rule, no ragdoll (R5) | 2 | done |
 | 4 | Cover | snap, peek, blind fire | none | 0 | M2 |
 | 5 | Stealth | steps heard as far as pace, ground and rain let them; an officer notices you crouched from nearer and later, in the dark later still; a whistle to draw someone; from behind, an arm round the neck and no witness (7.2, `tests/parts/stealth.gd`) | 2 | done |
-| 6 | Swimming and diving | dive, about 15 s of breath plus skill, scuba | dive where you look on 15 s of breath, up to 40 with practice; under the surface near, blue, dull to the ear; a wreck with crates, coral and fish off the pier (7.3, `tests/parts/sea.gd`); no scuba | 2 | done |
+| 6 | Swimming and diving | dive, about 15 s of breath plus skill, scuba | dive where you look on 15 s of breath, up to 45 with practice; under the surface near, blue, dull to the ear; a wreck with crates, coral and fish off the pier (7.3, `tests/parts/sea.gd`); no scuba | 2 | done |
 | 7 | Parachute | steer, brake, land | none | 0 | M8 |
 | 8 | Cameras | third person at several distances, first person, cinematic, aim | three distances, first person on foot and at the wheel (a dashboard with dials, your hands on the wheel), a cinematic one at the wheel that cuts between four sides, look behind, aim; one key goes through them (4.9, `tests/parts/camera.gd`) | 2 | done |
-| 9 | Skills | seven that grow by doing: stamina, strength, driving, shooting, breath, stealth, flying; quick at first, slower the better you are, saved, each changing what it is about (9.1, `tests/parts/skills.gd`) | 2 | done |
-| 10 | A special ability | time slowed to about a third for up to 8 s, on foot or at the wheel, earned by near misses, vaults, takedowns and hits (9.2, `tests/parts/skills.gd`) | 2 | done |
+| 9 | Skills | seven that grow by doing: stamina, strength, driving, shooting, breath, stealth, flying; quick at first, slower the better you are, saved; what a run costs, how hard a blow is, the grip a driver finds, how long a breath and the slow seconds last, how far steps carry (nothing flies yet) (9.1, `tests/parts/skills.gd`) | 2 | done |
+| 10 | A special ability | time slowed to about a third for up to 8 s, on foot or at the wheel, earned by climbs, takedowns, what a dive brings up and driving fast without a scratch (9.2, `tests/parts/skills.gd`) | 2 | done |
 
 ### Combat
 
