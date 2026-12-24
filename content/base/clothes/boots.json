@@ -1,0 +1,9 @@
+{
+  "id": "base.boots",
+  "name": {"en": "Boots", "id": "Sepatu bot"},
+  "license": "CC0-1.0",
+  "author": "Openville",
+  "part": "shoes",
+  "price": 70,
+  "colors": ["dark", "brick"]
+}

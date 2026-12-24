@@ -24,7 +24,7 @@ it is scored row by row in section 3:
 | 3 | Deep: comparable variety, driven by data, and other systems react to it. |
 
 **Parity is every row at 2 or more, and the ten core rows (marked ●) at 3.** Today the
-card reads 109 of 186.
+card reads 125 of 186.
 
 ## 2. What it does not mean
 
@@ -59,8 +59,8 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | 3 | Falls and being hit | fall damage, ragdoll, hit by cars | falls hurt by landing speed; cars throw people and you; a rider is thrown off; thrown by rule, no ragdoll (R5) | 2 | done |
 | 4 | Cover | snap, peek, blind fire | one key puts you behind whatever there is, low or high; along it to its end, up or out to aim, blind fire over it, no going round corners (tested in `tests/parts/guns.gd`: "you get down behind a low wall", "only the weapon comes up over it") | 2 | done |
 | 5 | Stealth | stealth mode, takedowns, noise | steps heard as far as pace, ground and rain let them; an officer notices you crouched from nearer and later, in the dark later still; a whistle to draw someone; from behind, an arm round the neck and no witness (7.2, `tests/parts/stealth.gd`) | 2 | done |
-| 6 | Swimming and diving | dive, about 15 s of breath plus skill, scuba | dive where you look on 15 s of breath, up to 45 with practice; under the surface near, blue, dull to the ear; a wreck with crates, coral and fish off the pier (7.3, `tests/parts/sea.gd`); no scuba | 2 | done |
-| 7 | Parachute | steer, brake, land | none | 0 | M8 |
+| 6 | Swimming and diving | dive, about 15 s of breath plus skill, scuba | dive where you look on 15 s of breath, up to 45 with practice; under the surface near, blue, dull to the ear; a wreck with crates, coral and fish off the pier (7.3, `tests/parts/sea.gd`); a tank from the dive shop on the pier gives four minutes and a lamp (7.4: "with it you stay down") | 2 | done |
+| 7 | Parachute | steer, brake, land | you leave a plane in the air going as it goes, fall spread out or head first, steer, open it, glide, turn by the toggles, brake, stall when braked too long, flare to land on your feet or be hurt, cut it away, come down in water; from under a seat, a rack or the gun store (8.3; `tests/parts/air.gd`: "a flare takes more than half off the way down", "braked too long it folds and drops") | 2 | done |
 | 8 | Cameras | third person at several distances, first person, cinematic, aim | three distances, first person on foot and at the wheel (a dashboard with dials, your hands on the wheel), a cinematic one at the wheel that cuts between four sides, look behind, aim; one key goes through them (4.9, `tests/parts/camera.gd`) | 2 | done |
 | 9 | Skills | eight that grow by doing (175 m run = +1% stamina) | seven that grow by doing: stamina, strength, driving, shooting, breath, stealth, flying; quick at first, slower the better you are, saved; what a run costs, how hard a blow is, the grip a driver finds, how wide your shots go, how long a breath and the slow seconds last, how far steps carry (nothing flies yet) (9.1, `tests/parts/skills.gd`) | 2 | done |
 | 10 | A special ability | one per protagonist: slowed time on foot or at the wheel, a rage | time slowed to about a third for up to 8 s, on foot or at the wheel, earned by climbs, takedowns, what a dive brings up and driving fast without a scratch (9.2, `tests/parts/skills.gd`) | 2 | done |
@@ -69,13 +69,13 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 
 | # | System | Benchmark | Openville today | Now | To 2 |
 |---|---|---|---|---|---|
-| 11 | Melee | punch, kick, dodge, counter, weapons | a combo, dodge and counter, double from behind, a bat and a wrench; people flee or fight back; no locking on to one of several (tested in `tests/parts/guns.gd`: "the third blow in a row", "out of the way of a blow") | 2 | done |
-| 12 ● | Firearms and aiming | free aim to full lock-on, eight weapon classes | seven classes as data; aim over the shoulder or fire from the hip, by hand on a mouse, helped on a pad and by touch, never through a wall; damage by part and distance, spread, kick (tested in `tests/parts/guns.gd`: "a shot finds the head", "nor anyone behind a wall") | 2 | done |
-| 13 | Weapon handling | ammo, attachments, a store, everything carried at once | magazines, reloads and four kinds of round; two sidearms and two long guns worn in sight, the rest in a trunk or the locker at home, all in the save; a gun store; no attachments (tested in `tests/parts/guns.gd`: "and no more", "a save keeps what you carry") | 2 | done |
-| 14 | Armed opponents | shoot back, use cover, chase by car | the way armed people fight is there (`core/gunman.gd`: error that grows with distance, speed and hurt, bursts, cover, flanking, giving up), tested in `tests/parts/guns.gd`; officers hold a pistol on you to arrest you and fire from three stars, tactical teams with submachine guns from four (2.8; `tests/parts/chase.gd`); some of each gang, a robber in the street, those in your way in three missions, the guard of the cash van and one clerk in five have theirs too (`street_life.gd`, `missions.gd`, `money.gd`); nobody shoots from a car | 2 | M2 |
-| 15 | Shooting from vehicles | one-handed guns, thrown explosives | none | 0 | M4 |
-| 16 | Explosives and fire | grenades, sticky bombs, fuel trails that burn | grenades with a fuse, petrol bombs that leave the ground burning, cars that burn and explode; no trails, nothing that sticks (tested in `tests/parts/guns.gd`: "a grenade goes off", "leaves the ground burning") | 2 | done |
-| 17 | Allies | crew who follow, ride along and shoot | people with a part to play (`core/cast_member.gd`): they walk where you walked, get in and out of your car with you, wait where they are told, and those with a gun fire at whoever comes for you; a mission is off if you lose one or let them go down. They do not shoot from a car (`tests/parts/missions.gd`: "is shot at by whoever is with you") | 2 | done |
+| 11 | Melee | punch, kick, dodge, counter, weapons | a combo of different blows, dodge and counter, double from behind, a bat and a wrench; hold the aim with empty hands and you square up to one of several, look at another and turn to them, and the blow that ends it is a kick, a throw, a knee or a swing by where everyone stands; people flee or fight back. The blows are not data (tested in `tests/parts/guns.gd`: "the third blow in a row", "out of the way of a blow"; `tests/parts/arms.gd`: "against two you square up") | 2 | done |
+| 12 ● | Firearms and aiming | free aim to full lock-on, eight weapon classes | eight classes as data, a launcher the newest, and what is fitted to them changes their numbers by data too; aim over the shoulder or fire from the hip, by hand on a mouse, helped on a pad and by touch, never through a wall; damage by part and distance, spread, kick, holes, shells; up, over and round cover, and on to the next. Others react: a shot is heard as far as the weapon says, through a suppressor by a few; people mind a gun in your hand, witnesses phone, police and gangs answer (tested in `tests/parts/guns.gd`: "weapons of every class", "a shot finds the head", "nor anyone behind a wall"; `tests/parts/arms.gd`: "mind a shot", "carried openly", "from one cover to the next") | 3 | done |
+| 13 | Weapon handling | ammo, attachments, a store, everything carried at once | magazines, reloads you see in the hands, five kinds of round; two sidearms and two long guns worn in sight, the rest in a trunk or the locker at home, all in the save; a gun store, and at its bench a sight, a scope, a longer magazine, a suppressor, a light and a grip, from data, seen on the weapon and paid for once; laid down and picked up as it was, yours or theirs (tested in `tests/parts/guns.gd`: "and no more", "a save keeps what you carry"; `tests/parts/arms.gd`: "a scope steadies the aim", "on the weapon in your hand", "held long enough, the drop key") | 3 | done |
+| 14 | Armed opponents | shoot back, use cover, chase by car | `core/gunman.gd`: error that grows with distance, speed and hurt, first shots that miss, bursts, cover, one who goes round while another keeps you down, a grenade when you stay behind something, running from yours, giving up with their hands up. Officers fire from three stars, also from the seat beside the driver; a gang you hurt comes after you by car, fires out of it and gets out when you stop (`core/hunters.gd`; which car, and how many are armed, is in the gang's file; a mission can send one: `shake_off`). Tested in `tests/parts/guns.gd`, `tests/parts/chase.gd`, `tests/parts/arms.gd` ("leans out and fires", "it finds you", "the other fires at where you hide", "others run") | 3 | done |
+| 15 | Shooting from vehicles | one-handed guns, thrown explosives | whatever one hand can hold (a pistol, a revolver, a submachine gun, a grenade, a petrol bomb, a sticky bomb) out of the window beside you, through the others, all round on two wheels and in a boat, out of the door of a helicopter; steering goes on, the aim is less steady the faster you go, and the camera, the pad and the thumb get more help. Who sits in a car is hit through its glass. Not from the seat beside the driver: you always drive (`tests/parts/arms.gd`: "never through its roof", "your hand is out of the window", "one hand steers", "on two wheels") | 2 | done |
+| 16 | Explosives and fire | grenades, sticky bombs, fuel trails that burn | grenades with a fuse, petrol bombs that leave the ground burning, a launcher, charges that stick to a wall or a car until you set them off, a can of petrol that leaves a trail, lit by a shot, a blast or a fire; fire goes on over grass, lights spilt petrol and leaking cars, and burns out; a live grenade is marked, and others run from it; all from data (tested in `tests/parts/guns.gd`: "a grenade goes off", "leaves the ground burning"; `tests/parts/arms.gd`: "one kind stays where it lands", "the fire runs to the other") | 3 | done |
+| 17 | Allies | crew who follow, ride along and shoot | people with a part to play (`core/cast_member.gd`): they walk where you walked, get in and out of your car with you, wait where they are told, and those with a gun fire at whoever comes for you; a mission is off if you lose one or let them go down. Two of those you know come along when you ring them up, for as long as you like, until a job begins or they are hurt (`core/company.gd`). In your car they fire out of their own window at whoever comes after you (`tests/parts/missions.gd`: "is shot at by whoever is with you"; `tests/parts/arms.gd`: "whoever rides with you", "rung up, a friend comes") | 2 | done |
 
 ### Police
 
@@ -95,8 +95,8 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | 24 | Damage | body flexes, parts fall off, tyres burst, tanks leak | all four (4.5): dents where the blow landed, bumpers, bonnet and doors that come off, tyres that burst and pull to their side, a tank that leaks a trail fire runs along; glass and lamps break; kept in a save (`tests/parts/cars.gd`) | 2 | done |
 | 25 | Getting in | carjack, locked cars, broken windows, alarms, drivers who fight | walk up and take it: at the door, the driver pulled out (R6a), who may lock up, hit back, or (an officer) come after you; parked cars locked, a window to break, alarms that officers hear (R6b) | 2 | M0 |
 | 26 | Land vehicles | 20 classes: cars, bikes, bicycles, trucks, buses | sixteen on wheels in thirteen classes as data (4.2, 4.3): hatchback, sedan, SUV, coupe, muscle, supercar, pickup, van, truck, bus, scooter, motorbike, bicycle, and a taxi, a minibus and a police car | 2 | done |
-| 27 | Boats and submarines | several classes, a submarine | one motorboat | 1 | M7 |
-| 28 | Aircraft | helicopters and planes with flight controls | a helicopter with a flight model (lift, tilt, drag, inertia, ground effect) from a pad or out of the base, on keyboard, pad and touch; it lands, crashes and sinks (8.1; `tests/parts/flight.gd`). No planes | 1 | 8.2 |
+| 27 | Boats and submarines | several classes, a submarine | six classes as data (dinghy, motorboat, speedboat, trawler, sailing yacht, jet ski) on a swell that is seen and felt: they heave, pitch and roll by their size, plane, slide in a turn, go aground, take on water and founder; they lie at the marina, the quay and the pier, and others go about by the hour; a submarine at the research barge, with tanks, air, lamps and a depth it should not go beyond (7.4, `tests/parts/sea.gd`: "every hull heaves, pitches and rolls", "the heavier, the longer to come about", "holed, it takes on water", "deeper than it is good for, it leaks") | 2 | done |
+| 28 | Aircraft | helicopters and planes with flight controls | a helicopter with a flight model (lift, tilt, drag, inertia, ground effect) from a pad or out of the base, on keyboard, pad and touch; it lands, crashes and sinks (8.1; `tests/parts/flight.gd`); a trainer, a seaplane and a twin that their wings hold up: they stall, glide, bank, are thrown about in a storm and lose an engine to a shot; an airfield to fly them from (8.2; `tests/parts/air.gd`: "each takes off well within the runway", "it stalls and drops", "off the water and under the bridge") | 2 | done |
 | 29 | Being a passenger | taxis, trains you can ride | a taxi you wave down, sit in the back of and pay, to the place on your map, or skip the way (4.4; `tests/parts/cars.gd`). No bus or train to ride | 1 | M4 |
 | 30 | In the car | radio wheel, horn, lights, roofs | horn, brake and turn lights, headlight, speedometer, a radio with a dial on one key (4.8), a dashboard to look at (4.9); no roofs | 2 | done |
 | 31 | Workshop, garage, impound | upgrades, respray, stored cars | repair at a pump; a workshop that mends and fits parts from a table (4.6), and a dealer who sells cars that stay yours (4.7), where a region has the landmarks `garage` and `dealer`; a paint shop that gives it another colour and other plates while nobody looks, and a pound by the police station that holds the car you were arrested in, for a fee (3.8, 3.9; `tests/parts/chase.gd`, `places.gd`) | 2 | done |
@@ -107,7 +107,7 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 |---|---|---|---|---|---|
 | 32 ● | Scale | about 75 km², a city of districts | 7.5 km² of land; a city of 389 blocks in seven districts, 0.9 by 1.4 km, about six minutes to cross on foot, built block by block as you come near; seven towns and villages with people in them (`tests/parts/city.gd`: 1.5, 1.6) | 3 | done |
 | 33 | Map and route | waypoints, a route drawn on the radar | a place marked on the phone's map, a job's or a fare's goal, and the way there drawn on both maps, by the lanes at the wheel and by the ways on foot (1.7) | 2 | done |
-| 34 | Interiors | homes, about 19 shops, bars, cinemas | 6 one-room shops, a motel room, your home, front rooms of homes you break into (R7b) | 1 | M5 |
+| 34 | Interiors | homes, about 19 shops, bars, cinemas | 28 kinds of rooms as files behind some 560 doors in every district, straight from the street: shops, bars, clubs, cinemas, arcades, a gym, a hotel, a ward, a flat to rent, an office with a lift to its roof; with hours, people who work and sit there, a till to rob, and guests who mind a gun; besides them the bank, your home and homes you break into. One sits, orders, trains, dances, plays, watches a film, sleeps (`tests/parts/indoors.gd`: "one can walk up to everything there is to use in all 28 kinds", "at the sight of a gun", "and at the counter it is a robbery") | 3 | done |
 | 35 | Time and weather | 48-minute day, 9 weathers that change grip | 24-minute day, dates, 5 weathers, wet roads | 2 | 6.6 for 3 |
 | 36 ● | People on the street | talk, film you, phone the police, fight back, flee | about half of a street is busy with something (20 scenarios as data: bench, stall, bus stop, wall, a talk, jogging, the beach, the pier, dancing at night); they film, shout, watch, help, join in or run by temper and distance (10 reaction files), the police learn from the film, and they know you again for minutes (6.1, 6.2; `tests/parts/street_life.gd`) | 3 | done |
 | 37 | Drivers | lights, lane changes, road rage, give way to sirens | lanes, lights, turn signals; they keep a gap, go round who stands or crawls, make room for a siren, drive for it when shots fall, come after whoever dents their car, and never stand for ever (6.3; `tests/parts/cars.gd`) | 2 | done |
@@ -115,7 +115,7 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | 39 | Emergency services | ambulance, fire truck | someone rings, an ambulance or a fire truck comes by the lanes, siren on; two get out and treat, carry off or put out (6.4; `tests/parts/street_life.gd`); one of each at a time | 2 | done |
 | 40 | Gangs and turf | about 10 gangs who defend their ground | 3 gangs as data with colours, turf and rivals: they warn twice, then fight together; a standing with each that your acts move and the save keeps; friends stand up for you (6.7; `tests/parts/street_life.gd`) | 2 | done |
 | 41 | Animals | 31 kinds, some attack | none | 0 | M6 |
-| 42 | Under the sea | a sea floor worth exploring | sea floor exists, nothing on it | 0 | M7 |
+| 42 | Under the sea | a sea floor worth exploring | reefs, kelp, sea grass and bare sand by depth and ground, down to a drop-off and 48 m; shoals that part before you, turtles, rays and a whale shark that keep away; two wrecked ships, two sunken flying boats, statues and a diving bell, with 15 things to bring up that the dive shop buys; all of it there only near a diver (7.3, 7.4; `tests/parts/sea.gd`: "in the water things grow all round", "whoever swims into a shoal scares it", "where they pay for it") | 2 | done |
 
 ### Things to do
 
@@ -129,7 +129,7 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | 48 | Completion | collectibles, stunt jumps, a 100% list | none | 0 | M9 |
 | 49 | Races | street, off-road, sea, air | none | 0 | M9 |
 | 50 | Pastimes | golf, tennis, darts, triathlon, cinema | none | 0 | M9 |
-| 51 | Schools and ranges | flight school, shooting range | none | 0 | M9 |
+| 51 | Schools and ranges | flight school, shooting range | a flying school with seven lessons and medals measured in metres and seconds (8.4; `tests/parts/air.gd`: "can be flown to a medal"). The range is 9.3 | 1 | M9 |
 | 52 | Hunting | by photo and trophy | none | 0 | M6 |
 
 ### Money
@@ -140,8 +140,8 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | 54 | Robbery | stores, armoured vans | throw a punch or point a gun at a counter and the till empties over six seconds; the clerk gives it up, rings, or has a revolver under there; empty for two days, and that shirt is not served for three; a van on its rounds with an armed guard, once a day (`tests/parts/money.gd`) | 2 | done |
 | 55 | Property | 23 properties with weekly income | seven shops for sale by a board on the pavement, each paid back in about eight weeks; two have work of their own (`tests/parts/money.gd`) | 2 | done |
 | 56 | Markets | two stock exchanges moved by events | one, of six local companies, seeded by the hour and moved by crimes, weather, fares, property and what the story makes true (`tests/parts/money.gd`) | 2 | done |
-| 57 | Shops | weapons, cars, clothes, hair, tattoos | food, three shirts, fuel | 1 | M5 |
-| 58 | Home | save, sleep, wardrobe, garage | a home of your own (R7a): its bed sleeps and saves, its wardrobe has every shirt you bought, a car in its garage is kept while cars left in the street go back to their owners; a motel room | 2 | done |
+| 57 | Shops | weapons, cars, clothes, hair, tattoos | weapons, cars, food, fuel, books that teach, songs; 27 pieces of clothing by part in their colours and prints, tried on before a mirror, at the prices of the district; ten cuts, ten hair colours, four beards; twelve tattoos in four places; the police describe the jacket and hat you wear; saved (`tests/parts/indoors.gd`: "what you do not pay for comes off again", "a drawing stays in your arm", "is what they would tell the police") | 2 | done |
+| 58 | Home | save, sleep, wardrobe, garage | a home of your own (R7a): its bed sleeps and saves, its wardrobe has all the clothes you bought, seen on yourself, a car in its garage is kept while cars left in the street go back to their owners; a motel room | 2 | done |
 
 ### Around the game
 
@@ -152,14 +152,14 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | 61 | Menus and settings | pause, options, rebinding | title over the living city, a pause that stops everything, picture, volume, language and look settings, every key and pad button movable; by keys, pad and finger (`tests/parts/front.gd`, `tests/web_look.py`) | 2 | – |
 | 62 | Radio and music | stations, a way to pick one, news that follows the story | four stations of our own music, on the air whether you listen or not, a dial on one key, hosts who tell what you have been up to; heard from the car beside you, dull under water (4.8, `tests/parts/radio.gd`) | 2 | done |
 
-**Total today: 109 of 186** (62 rows × 3). Zero in 10, one in 5, two in 37, three in 10.
+**Total today: 125 of 186** (62 rows × 3). Zero in 6, one in 2, two in 39, three in 15.
 
 ### The ten core rows at 3
 
 | # | Row | What 3 means | Lines |
 |---|---|---|---|
 | 1 | Moving | climb, vault, ladder, crouch, swim and dive chain without a stop | 7.1 to 7.3 |
-| 12 | Firearms and aiming | six classes as data, free and assisted aim, cover | 2.2, 2.5, 2.9 |
+| 12 | Firearms and aiming | eight classes and what is fitted to them as data, free and assisted aim, cover, and a street that reacts to all of it | 2.2, 2.5, 2.6, 2.9, 2.13 |
 | 18 | How a crime is noticed | sight, cones and phoned-in reports, from a table of crimes | 3.1 to 3.3 |
 | 19 | What each star sends | every star adds a kind of unit, not just a number | 3.4 to 3.7 |
 | 20 | Search and escape | a shown search you beat by hiding, swapping or respraying | 3.1, 3.2, 3.8 |
@@ -387,6 +387,8 @@ noon, and count who you meet.
 - 2.6 ✅ `feat(people): under fire`: a gun held on someone puts their hands up, the others
   run and phone it in, and someone shot goes down and stays down (decision 2). Some of a
   gang and whoever holds up a passer-by are armed, and fight with `core/gunman.gd`.
+  Carried openly it is minded before it is up: they back off, run, film or phone
+  (`content/base/reactions/gun_out.json`).
 - 2.7 ✅ `feat(combat): people who shoot back`: how anyone armed fights, for police,
   gangs and jobs alike (`core/gunman.gd`): they aim, take cover behind what there is,
   go round to your side, press forward and run when hurt.
@@ -396,12 +398,20 @@ noon, and count who you meet.
 - 2.9 ✅ `feat(combat): cover`: down behind whatever is there, or with your back to a
   wall; along it, up over it or out past its end to aim, blind fire. (The crouch pose
   came with the poses.)
-- 2.10 `feat(combat): shooting from the saddle`: one-handed guns from a scooter,
-  where the rider is in the open. From a car it waits for 4.4.
-- 2.11 `feat(vehicles): bullets and cars`: tyres burst (open since R2), a holed tank
-  leaks and the trail burns, glass breaks.
+- 2.10 ✅ `feat(combat): shooting from the saddle`: one-handed guns and what is thrown,
+  from two wheels, a boat, a helicopter's door and out of a car's windows
+  (`core/car_window.gd`: where a seat can point at all, the same for you, officers, gangs
+  and friends; `core/drive_by.gd`: you; `core/car_gunner.gd`: everyone else).
+- 2.11 ✅ `feat(vehicles): bullets and cars`: tyres burst, a holed tank leaks and the
+  trail burns, glass breaks, and whoever sits behind it is hit.
 - 2.12 ✅ `feat(combat): fists grown up`: a combo, dodge, counter, a blow from behind,
-  and something to swing.
+  and something to swing; squaring up to one of several, and a last blow of its own
+  (`core/brawl.gd`).
+- 2.13 ✅ `feat(combat): fitted weapons`: attachments as data
+  (`content/base/attachments/`), fitted at the gun store's bench (`core/gun_bench.gd`), an
+  eighth class that lobs, charges that stick, petrol to pour.
+- 2.14 ✅ `feat(combat): who comes after you by car`: a gang you hurt, or a mission
+  (`core/hunters.gd`, `core/car_crew.gd`), with the driving of a patrol car on a chase.
 
 Loop test: buy a pistol, be shot at from cover, shoot out a tyre.
 
@@ -456,7 +466,7 @@ phase. This milestone takes rows 18 to 20 to 3.
 - 3.9 ✅ `feat(world): places you may not be`: `world.yards` levels a place beside a
   road, `world.zones` fences it (`core/zones.gd`): a base (three stars, a tactical team,
   a helicopter to get out with) and a customs yard (two stars). The guard warns you at
-  the gate, you have 7 s inside, then it counts. An airport apron joins with 8.2.
+  the gate, you have 7 s inside, then it counts. An airport apron joined with 8.2.
 - 3.10 ✅ `feat(police): what a bust costs`: the car you were in is towed to the kerb by
   the station and is yours again for $150 (`core/impound.gd`); weapons, rounds and
   armour are taken.
@@ -494,7 +504,8 @@ Loop test: three stars downtown, a roadblock run, a car swap in an alley, clear.
   seat; ride a taxi (hail one, or a taxi app; pay on arrival; skip the ride) and a
   bus; shoot from a car's window.
   - 4.4a ✅: drivers and you are drawn in the seat; a taxi to wave down, ride in, pay or
-    skip (`core/taxi_ride.gd`). Left: a bus to ride, shooting from the window.
+    skip (`core/taxi_ride.gd`). Shooting from the window came with 2.10. Left: a bus to
+    ride.
 - 4.5 ✅ `feat(vehicles): damage you can see`: dents pushed into the car's own mesh where
   it was hit, bumpers, bonnet and doors that come off, burst tyres driven on the rim, a
   holed tank with a trail that burns, broken glass and lamps (`core/vehicle_body.gd`,
@@ -529,7 +540,9 @@ it, park it at home.
 - 5.4 ✅ `feat(missions): staged scenes`: `core/scene_player.gd`: shots, marks, poses,
   walks and lines in the frame of one place, skipped with a press.
 - 5.5 ✅ `feat(buildings): interiors as data`: `core/interior.gd` furnishes a hall the
-  city leaves behind a facade; the bank is the first, with a vault.
+  city leaves behind a facade; the bank is the first, with a vault. Later 28 more kinds,
+  entered straight from the street (`core/rooms.gd`, `core/room.gd`), and what one does
+  in them (`core/indoors.gd`).
 - 5.6 ✅ `feat(people): allies`: people on your side who follow, ride along, wait and
   shoot (`core/cast_member.gd`, with `core/gunman.gd`).
 - 5.7 ◆ ✅ `feat(crime): heists` (item 10): BOX 212, from the board in the garage to the
@@ -582,7 +595,10 @@ who gets out to argue.
 - 7.2 ✅ `feat(people): stealth`: noise, sight, a takedown from behind.
 - 7.3 ✅ `feat(world): under the surface`: diving, breath, and things on the sea floor
   worth going down for.
-- 7.4 `feat(vehicles): more boats`: classes, a jet ski, a submarine.
+- 7.4 ✅ `feat(sea): boats that behave`: a swell the water is drawn with and every hull rides;
+  six classes and a submarine as data (`"hull"`, `core/boat.gd`), at the marina, the quay and
+  the pier (`world.harbour`), and some that go about by the hour; reefs, shoals and wrecks
+  (`world.sea_sites`), a net to bring things up in and a dive shop that buys them.
 - 7.5 `feat(world): a railway`: track laid by the road network's rules, stations in
   the city and the towns.
 - 7.6 `feat(world): trains you can ride`.
@@ -596,10 +612,17 @@ Loop test: climb onto a roof, drop to a ledge unseen, dive off a pier to a wreck
   ground, and a rotor that takes 2.6 s to wind up. You fly it from a pad out of town with
   the stick and two more actions (up, down), and can land it, hit a wall or lose it in
   the sea; the spotter of 3.5 flies by the same three controls.
-- 8.2 ◆ `feat(vehicles): planes`: an airfield, landing gear, turbulence; its apron
-  becomes a restricted zone.
-- 8.3 `feat(people): parachute`.
-- 8.4 `feat(missions): flight school`.
+- 8.2 ✅ `feat(vehicles): planes`: `core/plane.gd`. Lift by speed and the angle the wings
+  meet the air at, so a take-off run, a stall, a glide and a turn that costs speed all
+  follow; hands off, it flies on level. Three classes as data ("plane" in a vehicle), one
+  on floats, one with two engines. `core/airfield.gd`: a runway on land levelled out into
+  the bay, a clubhouse, a jetty, an unfinished bridge to fly under, a plane that goes over
+  by itself; the apron next door with its hangars is a restricted zone (3.9).
+- 8.3 ✅ `feat(people): parachute`: `core/parachute.gd`, `core/canopy.gd`. A flare is the
+  speed it had turned into lift, not a button.
+- 8.4 ✅ `feat(missions): flight school`: `core/flight_school.gd`, `core/lesson_steps.gd`.
+  Lessons are data, their steps those of an objective; one number each says the medal. A
+  craft broken in one costs the lesson and nothing else.
 
 Loop test: take off, fly under a bridge, jump, land by parachute on the pier.
 
@@ -632,7 +655,8 @@ the rules are. Cover (2.9) and climbing (7.1) read far better with it.
 - A1 `feat(models): .glb support with polygon budgets` (item 14).
 - A2 ◆ `feat(people): character models and animations` (item 15).
 - A3 `feat(people): bodies that fall`: physical limbs in place of R5's simple throw.
-- A4 `feat(economy): looks`: clothes by part, hair.
+- A4 ✅ `feat(economy): looks`: clothes by part, hair, beards, tattoos (`core/clothes.gd`,
+  chosen before a mirror: `core/dressing.gd`).
 
 ### Track C · Community (items 16 to 18)
 
@@ -765,7 +789,7 @@ The work does not wait on these, but each can be overturned before the PR named.
 - The scorecard in section 3 is edited by the PR that moves a row, with the test that
   justifies the new score.
 - A milestone is done when its loop test passes in CI and every row it names reads 2.
-- The total is the one number: 109 of 186 today (32 when this plan was written). Every row at 2 is 124, and the ten
+- The total is the one number: 125 of 186 today (32 when this plan was written). Every row at 2 is 124, and the ten
   core rows at 3 make parity 134 or more.
 
 ## References

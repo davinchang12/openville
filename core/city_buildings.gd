@@ -428,9 +428,35 @@ static func _skyscraper(kit: RefCounted, lot: Dictionary, own: RandomNumberGener
 
 ## Music behind a dark front: its name in a frame of neon, a marquee of bulbs over the door,
 ## slits of colored light.
+## Where the front of a club stands, behind the line of the row (m).
+const CLUB_FRONT := 0.4
+
+
+## The ground floor of a building of this kind that one can walk into (core/room.gd): walls
+## round an empty room, a front with a way in, and the floors above. What is solid too.
+static func ground_floor(kit: RefCounted, lot: Dictionary) -> void:
+	var size: Vector3 = masses(lot)[0]["size"]
+	var room_h: float = kit.SHOP_ROOM_HEIGHT
+	var wall := (lot["color"] as Color).lightened(0.15)
+	kit.push(_on(Vector3(0, 0, CLUB_FRONT)))
+	kit._hall_room(size.x, size.z, size.y, wall, false)
+	var beside: float = (size.x - kit.SHOP_DOOR_WIDTH) * 0.5
+	for side: float in [-1.0, 1.0]:
+		kit.add("box", Vector3(beside, room_h, 0.2), Vector3(side * (size.x - beside) * 0.5, room_h * 0.5, 0.1), wall)
+	kit.add("box", Vector3(kit.SHOP_DOOR_WIDTH, room_h - 2.65, 0.2), Vector3(0, (room_h + 2.65) * 0.5, 0.1), wall)
+	var above := Vector3(size.x, size.y - room_h, size.z)
+	kit.occluder(above, Vector3(0, room_h + above.y * 0.5, size.z * 0.5), 0.6)
+	kit.put(kit.unit("box"), kit.sized(above * Vector3(0.98, 1.0, 0.98), Vector3(0, room_h + above.y * 0.5, size.z * 0.5)), Color.WHITE, "paint", kit.SHADE)
+	kit.pop()
+
+
 static func _club(kit: RefCounted, lot: Dictionary, own: RandomNumberGenerator) -> void:
 	var body: Dictionary = masses(lot)[0]
 	var size: Vector3 = body["size"]
+	if lot.has("room"):
+		body = body.duplicate()
+		body["at"] = body["at"] + Vector3(0, kit.SHOP_ROOM_HEIGHT, 0)
+		body["size"] = size - Vector3(0, kit.SHOP_ROOM_HEIGHT, 0)
 	var neon: Color = NEON[int(lot["own"]) % NEON.size()]
 	var other: Color = NEON[(NEON.find(neon) + 1 + own.randi() % 3) % NEON.size()]
 	_walls(kit, body, [1.4, 1.4, 0.0, 0.0], 0, (lot["color"] as Color).lightened(0.15))
@@ -463,9 +489,14 @@ static func _club(kit: RefCounted, lot: Dictionary, own: RandomNumberGenerator) 
 	kit.put(CityShapes.extrude(CityShapes.plan(6.4, 2.4, [0.9, 0.9, 0.0, 0.0]), 0.0, 0.4, true, true), _on(Vector3(0, 3.1, -0.9)), Color("23202c"))
 	for k in 13:
 		kit.put(kit.unit("bead"), Transform3D(Basis.from_scale(Vector3.ONE * 0.14), Vector3(lerpf(-2.9, 2.9, k / 12.0), 3.05, -1.95)), Color("ffe2a8"), "light", FINE, Color("ffd08a"))
-	_box(kit, Vector3(3.2, 2.7, 0.12), Vector3(0, 1.35, 0.12), other.darkened(0.5), "light", MAIN, other * 0.5)
-	for x: float in [-1.65, 0.0, 1.65]:
-		_box(kit, Vector3(0.14, 2.8, 0.16), Vector3(x, 1.4, 0.06), IRON, "plastic")
+	if lot.has("room"):
+		for x: float in [-0.88, 0.88]:
+			_box(kit, Vector3(0.14, 2.8, 0.5), Vector3(x, 1.4, 0.2), IRON, "plastic")
+			tube.call(Vector3(x * 1.12, 0.1, -0.02), Vector3(x * 1.12, 2.8, -0.02), other)
+	else:
+		_box(kit, Vector3(3.2, 2.7, 0.12), Vector3(0, 1.35, 0.12), other.darkened(0.5), "light", MAIN, other * 0.5)
+		for x: float in [-1.65, 0.0, 1.65]:
+			_box(kit, Vector3(0.14, 2.8, 0.16), Vector3(x, 1.4, 0.06), IRON, "plastic")
 	for side: float in [-1.0, 1.0]:  # posters, and the rope for the queue
 		_box(kit, Vector3(1.3, 1.9, 0.06), Vector3(side * (size.x * 0.5 - 2.4), 1.6, 0.14), NEON[own.randi() % NEON.size()].darkened(0.2), "light", FINE, Color("6a6070"))
 		for z: float in [-0.7, -2.1]:

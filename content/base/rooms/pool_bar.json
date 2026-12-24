@@ -1,0 +1,41 @@
+{
+  "id": "base.pool_bar",
+  "name": {"en": "Pool hall", "id": "Bar biliar"},
+  "license": "CC0-1.0",
+  "author": "Openville",
+  "hours": [14, 3],
+  "deep": 11.4,
+  "aisle": -1.9,
+  "walls": {"color": "#3f6259", "dado": "#573c2c", "dado_look": "panels"},
+  "floor": {"color": "#7e5a40", "look": "planks"},
+  "ceiling": "#5c5a52",
+  "ambient": "#8a8370",
+  "pieces": [
+    {"put": "pool_table", "at": [-0.3, 3.6]},
+    {"put": "pool_table", "at": [-0.3, 7.0], "own": 1},
+    {"put": "pendant", "at": [1.2, 9.6], "bright": 1.1, "color": "#c9a24a"},
+    {"put": "pendant", "at": [-1.2, 9.6], "bright": 0.9, "color": "#c9a24a"},
+    {"put": "bar", "at": [0.9, 9.3], "wide": 2.9, "stools": 3, "glow": "#ffb060"},
+    {"put": "bar_back", "at": 0.9, "by": "back", "wide": 2.9},
+    {"put": "bench", "at": 3.4, "by": "right", "wide": 2.4, "color": "#3a281e"},
+    {"put": "bench", "at": 6.4, "by": "right", "wide": 2.0, "color": "#3a281e"},
+    {"put": "poster", "at": 3.2, "by": "left"},
+    {"put": "poster", "at": 5.4, "by": "left", "own": 2},
+    {"put": "words", "at": 5.0, "by": "right", "say": "RACK 'EM", "color": "#38d6d0", "glow": 2.0, "tall": 0.34}
+  ],
+  "staff": [
+    {"at": [0.9, 10.2], "turn": 0, "way": [[-1.4, 10.2]], "pose": "serve", "look": {"shirt": "olive", "pants": "dark"}}
+  ],
+  "guests": [
+    {"spot": "look", "count": 2},
+    {"spot": "sit", "count": 4, "pose": ["sit", "sip"], "prop": ["", "glass"]}
+  ],
+  "sells": [
+    {"name": {"en": "Harbour lager", "id": "Bir pelabuhan"}, "price": 6, "energy": 2, "prop": "glass", "head": 0.16},
+    {"name": {"en": "Dark ale", "id": "Bir hitam"}, "price": 7, "energy": 3, "prop": "glass", "head": 0.2},
+    {"name": {"en": "Cola", "id": "Kola"}, "price": 3, "energy": 8, "prop": "glass"},
+    {"name": {"en": "Fries", "id": "Kentang goreng"}, "price": 5, "energy": 18, "prop": "plate"}
+  ],
+  "music": "rust_2",
+  "loud": -20
+}

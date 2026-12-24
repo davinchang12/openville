@@ -8,6 +8,7 @@ extends RefCounted
 const Places := preload("res://core/places.gd")
 const CityPlan := preload("res://core/city_plan.gd")
 const Roadblock := preload("res://core/roadblock.gd")
+const Response := preload("res://core/response.gd")
 const Lanes := preload("res://core/lanes.gd")
 
 ## No medal asks for more than this on average, by the way there (m/s): the first in the
@@ -398,6 +399,8 @@ func _across_an_avenue() -> void:
 			continue
 		var place: Dictionary = Roadblock._across(_main, lane, lanes.lengths[lane] * 0.5)
 		await _at(place["at"] - place["along"] * 55.0 + place["along"].cross(Vector3.UP) * 11.0)
+		if _main.systems["response"]._taken(place["at"], Response.ROOM_TO_STOP):
+			continue  # (as the police do: somebody is just driving there)
 		var block := Roadblock.new()
 		_main.systems["response"].add_child(block)
 		var ids: Array[String] = ["base.police_car", "base.police_van", "base.police_car"]
@@ -469,7 +472,7 @@ func _out_of_town() -> void:
 		var half: float = yard["size"].length() * 0.5
 		if gen.city_gap(middle.x, middle.z) < half or absf(gen.height(middle.x, middle.z) - middle.y) > 0.6 or middle.y < gen.sea_level:
 			wrong.append(id)
-	_t.check(gen.roads.yards.size() == 4 and wrong.is_empty(), "the helipad, the respray, the customs yard and the base are out of town on level land (%d, wrong: %s)" % [gen.roads.yards.size(), wrong])
+	_t.check(gen.roads.yards.size() == 6 and wrong.is_empty(), "the helipad, the respray, the customs yard, the base, the airfield and its apron are out of town on level land (%d, wrong: %s)" % [gen.roads.yards.size(), wrong])
 
 
 # --- Shops with a part -------------------------------------------------------------------------------

@@ -1,10 +1,11 @@
 extends "res://core/phone_app.gd"
 ## The people you know: everyone who has been in touch, or whom you have worked for. Ring
-## one up and they say what is on their mind.
+## one up and they say what is on their mind; some come along if you ask (core/company.gd).
 
 
 func listen() -> void:
 	system("missions").changed.connect(refresh)
+	system("company").changed.connect(refresh)
 
 
 ## Whose number you have: their ids.
@@ -22,12 +23,15 @@ func known() -> Array:
 
 
 func fill() -> void:
+	var company := system("company")
 	var numbers := known()
 	if numbers.is_empty():
 		words(Content.t("people_none"), Style.MUTED)
 	for id: String in numbers:
 		var def: Dictionary = Content.people[id]
 		row(StringName("giver_" + String(def.get("letter", ""))), Content.display_name(def), Content.words(def.get("about", {})), "", Style.MONEY, call_up.bind(id))
+		if company.would(id):
+			row(&"", Content.t("company_send" if company.who == id else "company_ask", [Content.display_name(def)]), "", "", Style.MONEY, company.ask.bind(id))
 
 
 ## It rings, and they answer: with what they have for you, if they have something.

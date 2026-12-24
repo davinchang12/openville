@@ -79,5 +79,5 @@ func _in_the_world(t: Node) -> void:
 	var shown := 0
 	while warmth.next() and shown < 5000:
 		shown += 1
-	t.check(looks > 30 and shown == looks, "everything the world is drawn with is shown to the graphics card in each kind of light (%d)" % looks)
+	t.check(looks > 30 and shown == ceili(looks / float(ShaderWarmth.AT_A_TIME)), "everything the world is drawn with is shown to the graphics card in each kind of light (%d)" % looks)
 	warmth.free()

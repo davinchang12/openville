@@ -70,3 +70,7 @@ sun_way={
 "type": "vec3",
 "value": Vector3(0, 1, 0)
 }
+sea_now={
+"type": "vec2",
+"value": Vector2(0, 0)
+}

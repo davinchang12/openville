@@ -1,0 +1,40 @@
+{
+  "id": "base.hotel_lobby",
+  "name": {"en": "Hotel lobby", "id": "Lobi hotel"},
+  "license": "CC0-1.0",
+  "author": "Openville",
+  "hours": [0, 24],
+  "aisle": 0.0,
+  "walls": {"color": "#eadfcb", "dado": "#7a5a40", "dado_look": "panels"},
+  "floor": {"color": "#dcd2c0", "look": "stone"},
+  "ceiling": "#f6f0e4",
+  "ambient": "#94887a",
+  "pieces": [
+    {"put": "pendant", "at": [0, 2.8], "bright": 1.2, "color": "#c9a24a", "reach": 4.6},
+    {"put": "pendant", "at": [0, 6.0], "bright": 1.2, "color": "#c9a24a", "reach": 4.6},
+    {"put": "spotlight", "at": [0, 9.2], "bright": 1.4, "reach": 4.0},
+    {"put": "floor_lamp", "at": [-2.2, 5.4], "bright": 0.9},
+    {"put": "reception", "at": [0.7, 9.0], "wide": 2.8, "name": "PELICAN", "till": 0.3},
+    {"put": "poster", "at": 0.7, "by": "back", "wide": 1.6, "tall": 0.9, "up": 1.9, "of": [0.55, 0.3, 0.05]},
+    {"put": "sofa", "at": 3.6, "by": "left", "seats": 3, "color": "#3f6f7a", "pillow": "#d6a24a"},
+    {"put": "armchair", "at": 2.8, "by": "right", "color": "#a5603f"},
+    {"put": "armchair", "at": 4.4, "by": "right", "color": "#a5603f"},
+    {"put": "low_table", "at": [-0.95, 3.6], "turn": 90, "wide": 1.0},
+    {"put": "rug", "at": [-0.6, 3.7], "wide": 2.8, "long": 2.8, "color": "#6b3a3a"},
+    {"put": "lift", "at": 7.0, "by": "right"},
+    {"put": "plant", "at": -2.0, "by": "front", "out": 0.35, "tall": 1.9},
+    {"put": "plant", "at": 2.0, "by": "front", "out": 0.35, "tall": 1.9},
+    {"put": "plant", "at": 7.6, "by": "left", "out": 0.4, "tall": 1.6},
+    {"put": "nightstand", "at": 9.0, "by": "left"}
+  ],
+  "staff": [
+    {"at": [0.7, 9.9], "turn": 0, "way": [[-1.4, 9.9], [-1.4, 8.0]], "look": {"shirt": "navy", "pants": "dark"}}
+  ],
+  "guests": [
+    {"spot": "sit", "count": 3, "pose": ["sit", "sip", "sit"], "prop": ["book", "cup", ""]}
+  ],
+  "sells": [
+    {"name": {"en": "A room till morning", "id": "Kamar sampai pagi"}, "price": 60, "does": "night"},
+    {"name": {"en": "Coffee in the lobby", "id": "Kopi di lobi"}, "price": 4, "energy": 14, "prop": "cup"}
+  ]
+}

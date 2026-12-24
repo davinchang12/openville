@@ -1,0 +1,54 @@
+{
+  "id": "base.club",
+  "name": {"en": "Nightclub", "id": "Kelab malam"},
+  "license": "CC0-1.0",
+  "author": "Openville",
+  "hours": [20, 5],
+  "aisle": 0.0,
+  "on_people": 1.4,
+  "walls": {"color": "#4a3d60", "look": "plain", "dado": "#352c48", "dado_look": "panels"},
+  "floor": {"color": "#5c5468", "look": "stone"},
+  "ceiling": "#3e3450",
+  "ambient": "#8f7fb0",
+  "pieces": [
+    {"put": "party_lamp", "at": [-1.6, 4.8], "beat": 0},
+    {"put": "party_lamp", "at": [1.6, 4.8], "beat": 1},
+    {"put": "party_lamp", "at": [-1.6, 7.6], "beat": 2},
+    {"put": "party_lamp", "at": [1.6, 7.6], "beat": 3},
+    {"put": "dance_floor", "at": [-0.6, 6.2], "wide": 5.25, "long": 4.5, "room_for": 9},
+    {"put": "mirror_ball", "at": [-0.6, 6.2]},
+    {"put": "decks", "at": [-0.6, 10.0]},
+    {"put": "speaker", "at": -3.0, "by": "back", "high": 3},
+    {"put": "speaker", "at": 1.8, "by": "back", "high": 3},
+    {"put": "bar", "at": [3.6, 5.6], "turn": 90, "wide": 5.0, "stools": 5, "glow": "#38d6d0", "seats": "#7a3f63", "till": 0.4},
+    {"put": "bar_back", "at": 5.6, "by": "right", "wide": 4.8, "glow": "#7a5cff"},
+    {"put": "sofa", "at": 4.2, "by": "left", "seats": 3, "color": "#7a2f5a"},
+    {"put": "sofa", "at": 7.4, "by": "left", "seats": 3, "color": "#7a2f5a"},
+    {"put": "low_table", "at": [-3.7, 4.2], "turn": 90, "wide": 0.9, "color": "#26272b"},
+    {"put": "low_table", "at": [-3.7, 7.4], "turn": 90, "wide": 0.9, "color": "#26272b"},
+    {"put": "neon", "at": -0.6, "by": "back", "color": "#ff4fa0", "wide": 4.0, "up": 2.6},
+    {"put": "neon", "at": 5.8, "by": "left", "color": "#7a5cff", "wide": 6.4, "up": 2.7},
+    {"put": "neon", "at": 1.7, "by": "right", "color": "#38d6d0", "wide": 2.0, "up": 2.6},
+    {"put": "mirror", "at": 1.6, "by": "left", "wide": 1.2, "tall": 1.9, "up": 1.2},
+    {"put": "rope", "at": [-1.7, 1.5], "wide": 1.2},
+    {"put": "poster", "at": 1.6, "by": "right", "glow": 0.6},
+    {"put": "words", "at": 3.6, "by": "back", "say": "LOUDER", "color": "#ffd34a", "glow": 2.0, "tall": 0.3, "wide": 1.8}
+  ],
+  "staff": [
+    {"at": [4.25, 5.4], "turn": 90, "way": [[4.25, 8.7], [2.6, 8.7], [2.6, 2.4]], "pose": "serve", "look": {"shirt": "dark", "pants": "dark"}},
+    {"at": [-0.6, 10.6], "turn": 0, "way": [[-2.2, 10.6], [-2.6, 8.9], [2.6, 8.9], [2.6, 2.4]], "pose": "serve", "look": {"shirt": "sign_red", "pants": "dark"}},
+    {"at": [1.7, 1.0], "turn": -90, "way": [], "look": {"shirt": "dark", "pants": "dark"}}
+  ],
+  "guests": [
+    {"spot": "dance", "count": 7, "pose": "dance"},
+    {"spot": "sit", "count": 4, "pose": ["sit", "sip"], "prop": ["", "glass"]}
+  ],
+  "sells": [
+    {"name": {"en": "Neon sour", "id": "Neon asam"}, "price": 12, "energy": 2, "prop": "glass", "head": 0.3},
+    {"name": {"en": "Tide breaker", "id": "Pemecah ombak"}, "price": 14, "energy": 2, "prop": "glass", "head": 0.42},
+    {"name": {"en": "Lager", "id": "Bir"}, "price": 8, "energy": 2, "prop": "glass", "head": 0.16},
+    {"name": {"en": "Iced water", "id": "Air es"}, "price": 2, "energy": 6, "prop": "glass", "sobers": 0.12}
+  ],
+  "music": "tide_1",
+  "loud": -9
+}

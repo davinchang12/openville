@@ -611,14 +611,11 @@ func streets_round(block: Vector2i) -> Array:
 func curbside(p: Vector2, off := 2.8) -> Vector2:
 	var best := p
 	var least := INF
-	var beside_it := streets_round(nearest_block(p))
-	var back := 0.0
-	if beside_it.is_empty():
-		# (Out on the mole there is none: the nearest of all, a car's length before its end,
-		# where the mole begins.)
-		beside_it = streets()
-		back = 8.0
-	for one: Array in beside_it:
+	var near := streets_round(nearest_block(p))
+	if near.is_empty():  # (the tip of a promenade, out past the last street)
+		for block in blocks_near(p, 60.0):
+			near.append_array(streets_round(block))
+	for one: Array in near:
 		var to: Vector2i = one[0] + (Vector2i(0, 1) if one[1] else Vector2i(1, 0))
 		var a := node(one[0])
 		var b := node(to)

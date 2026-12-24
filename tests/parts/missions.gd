@@ -358,6 +358,9 @@ func _satisfy(run: Node, step: RefCounted, picks: Array) -> void:
 			await _follow(run, step)
 		"lose_police":
 			_main.wanted.clear()
+		"shake_off":
+			if step.hunt:
+				_main.get_node("Hunters").call_off(step.hunt)
 		"protect", "knock_out":
 			if def["do"] == "knock_out":
 				await _stand(step.goal() + Vector3(1.5, 0, 0))

@@ -220,6 +220,19 @@ func land_material(sea: float) -> ShaderMaterial:
 	return _cache["land"]
 
 
+## What a room you walk into is made of, and its light (core/room.gdshader): one for each
+## room, for the lamps are its own.
+func room_material() -> ShaderMaterial:
+	return _shaded("room", [], {})
+
+
+## A body dressed piece by piece, with prints and tattoos (core/humanoid.gd `dress`).
+func dressed_material() -> ShaderMaterial:
+	var made := _shaded("person", ["DRESSED"], {})
+	light_by_lamps(made)
+	return made
+
+
 ## The streets of a city whose streets bend: UV.x is meters from the middle of the street.
 func street_material() -> ShaderMaterial:
 	if not _cache.has("streets"):

@@ -28,6 +28,9 @@ const HULLS := [Color("f6f3ea"), Color("24365c"), Color("f6f3ea"), Color("8f2f2a
 
 ## How high the land is under the city's level where nobody has said (m).
 const SEA := -1.0
+## How far a pontoon goes out, and how far its planks are over the water (m).
+const PONTOON := 26.0
+const PLANKS := 0.62
 const QUAY_FOOT := -7.5
 
 
@@ -383,6 +386,16 @@ static func _sea_wall(kit: RefCounted, long: float) -> void:
 	kit.solid(Vector3(long, -QUAY_FOOT, 0.6), Vector3(long * 0.5, QUAY_FOOT * 0.5, 0.3))
 
 
+## Where along a marina's front its pontoons go out (m). What lies at their ends is not
+## scenery (core/harbour.gd).
+static func pontoons(long: float) -> Array[float]:
+	var out: Array[float] = []
+	var count := maxi(1, int(long / 22.0))
+	for k in count:
+		out.append((k + 0.5) * long / count)
+	return out
+
+
 ## A marina: a quay with pontoons out from it, a boat or a yacht on either side of each.
 static func _marina(kit: RefCounted, piece: Dictionary) -> void:
 	var long: float = piece["length"]
@@ -391,10 +404,9 @@ static func _marina(kit: RefCounted, piece: Dictionary) -> void:
 	kit.push(piece["at"])
 	_sea_wall(kit, long)
 	var water := SEA - CityPlan.CURB_HEIGHT
-	var deck := water + 0.62
-	for k in maxi(1, int(long / 22.0)):
-		var x := (k + 0.5) * long / maxi(1, int(long / 22.0))
-		var out := 26.0
+	var deck := water + PLANKS
+	for x in pontoons(long):
+		var out := PONTOON
 		_box(kit, Vector3(2.2, 0.24, out), Vector3(x, deck - 0.12, -out * 0.5), PLANK, "wood")
 		_box(kit, Vector3(2.0, 0.5, out - 0.4), Vector3(x, deck - 0.45, -out * 0.5), Color("5e5a52"))
 		kit.solid(Vector3(2.2, 0.8, out), Vector3(x, deck - 0.4, -out * 0.5))

@@ -60,6 +60,8 @@ static func small_bayport(small := true) -> void:
 	region["city"] = then["city"]
 	region["world"] = _whole["world"].duplicate(true)
 	region["world"]["settlements"].erase("people")
+	for what: String in ["harbour", "sea_sites"]:  # (it has no marina, and its pier is the one these checks know)
+		region["world"].erase(what)
 	Content.regions["bayport"] = region
 
 
@@ -78,7 +80,7 @@ func frames(count: int) -> void:
 
 ## What the street does by itself (core/systems.gd): people who stop for things, look on,
 ## get into trouble. Checks that want a street where only what they do happens switch it off.
-const STREET_LIFE := ["scenarios", "reactions", "emergency", "events", "gangs"]
+const STREET_LIFE := ["scenarios", "reactions", "emergency", "events", "gangs", "sea_traffic"]
 
 func hush(world: Node, quiet := true) -> void:
 	for system: String in STREET_LIFE:
@@ -2985,7 +2987,7 @@ func _run() -> void:
 			await get_tree().physics_frame
 			lowest_depth = minf(lowest_depth, gen.sea_level - gen.height(boat.global_position.x, boat.global_position.z))
 		Input.action_release("move_forward")
-		check(lowest_depth > 0.0, "the boat never runs onto land (shallowest %.1f m of water)" % lowest_depth)
+		check(lowest_depth > 0.0, "the boat never runs onto land (shallowest %.1f m of water, you %.0f)" % [lowest_depth, GameState.health])
 		# In water too shallow to float in, with no shore in reach (a boat stops in about a
 		# meter of it): over the side you are put on the bottom, not 1.35 m down in it.
 		var shallow_yaw: float = _main.pier.get_meta("mooring")["yaw"]
@@ -3006,6 +3008,8 @@ func _run() -> void:
 		var stepped_into: float = (gen.sea_level - shallows) - player.global_position.y
 		await frames(30)
 		var off_bottom: float = player.global_position.y - (gen.sea_level - shallows)
+		if shallows <= 0.0:
+			print("  (the shallows were to be at %s, the boat is at %s, turned %.2f, %.1f m/s; you at %s, landing %s, health %.0f)" % [shallow_spot, boat.global_position, boat.rotation.y, boat.speed, player.global_position, shallow_landing, GameState.health])
 		check(shallow_spot != Vector3.INF and not shallow_landing and player.vehicle == null and stepped_into < 0.1 and player.is_on_floor() and not player.swimming and absf(off_bottom) < 0.15,
 				"over the side in water too shallow to float in, you stand on the bottom (%.2f m of water; put %.2f m into the sea floor, feet %.2f m off it half a second later)" % [shallows, maxf(stepped_into, 0.0), off_bottom])
 		player.global_position = boat.global_position + Vector3(0, 1, 0)
@@ -5616,31 +5620,13 @@ func _run() -> void:
 	# stopped. With something in the way the scooter got 2.4 m (once, on CI): cleared.
 	# (The one car the save section looks for later is put behind the scooter, not freed:
 	# freed, "save records the car taken from traffic" failed whenever it stood here.)
-	var drive_forward: Vector3 = -scooter.global_transform.basis.z
-	for other in get_tree().get_nodes_in_group("traffic") + get_tree().get_nodes_in_group("vehicle"):
-		var drive_to: Vector3 = other.global_position - scooter.global_position
-		var drive_along := drive_to.dot(drive_forward)
-		if other == scooter or drive_along < -4.0 or drive_along > 45.0 or (drive_to - drive_forward * drive_along).length() > 7.0:
-			continue
-		if other.is_in_group("traffic"):
-			other.remove_from_group("traffic")
-			other.queue_free()
-		elif String(other.key) == taken_key:
-			other.global_position -= drive_forward * (drive_along + 12.0)
-		elif String(other.key).begins_with("taken:"):
-			other.queue_free()
+	_clear_ahead(scooter, taken_key)
 	await frames(2)
 	Input.action_press("move_forward")
 	await frames(120)
 	Input.action_release("move_forward")
 	var travelled := scooter.global_position.distance_to(scooter_start)
-	var drive_nearest := ""
-	var drive_gap := 12.0
-	for other in get_tree().get_nodes_in_group("traffic") + get_tree().get_nodes_in_group("vehicle") + get_tree().get_nodes_in_group("npc"):
-		if other != scooter and not other.is_queued_for_deletion() and other.global_position.distance_to(scooter.global_position) < drive_gap:
-			drive_gap = other.global_position.distance_to(scooter.global_position)
-			drive_nearest = "; nearest to it %s at %.1f m" % [other.name, drive_gap]
-	check(travelled > 8.0, "scooter drove forward (%.1f m; %.1f m/s, %.0f health%s)" % [travelled, scooter.speed, scooter.health, drive_nearest])
+	check(travelled > 8.0, "scooter drove forward (%.1f m; %.1f m/s, %.0f health%s)" % [travelled, scooter.speed, scooter.health, _nearest_to(scooter)])
 	player.exit_vehicle()
 	check(player.vehicle == null and player.visible, "player got off")
 
@@ -5692,6 +5678,11 @@ func _run() -> void:
 	scooter.global_position = Vector3(3.0, 0.05, 28.5)
 	scooter.rotation.y = deg_to_rad(-90)
 	scooter.speed = 0.0
+	# (Once in some forty runs it came no further than the kerb: what drives by on the lanes it
+	# crosses is taken off them, and nobody stands where it goes up.)
+	_clear_ahead(scooter, taken_key, 35.0)
+	var curb_people := _nobody_around(scooter.global_position, 12.0)
+	await frames(2)
 	player.enter_vehicle(scooter)
 	Input.action_press("move_forward")
 	await frames(40)
@@ -5699,7 +5690,8 @@ func _run() -> void:
 	await frames(30)
 	# It stops astride the curb: front wheel on the sidewalk, rear wheel still on the road.
 	check(scooter.global_position.x > 6.3 and scooter.global_position.y > 0.05 and _wheel_gap(scooter) < 0.02,
-			"scooter rides up the curb (%.2f, %.2f; wheels %.3f m off the ground)" % [scooter.global_position.x, scooter.global_position.y, _wheel_gap(scooter)])
+			"scooter rides up the curb (%.2f, %.2f; wheels %.3f m off the ground; %.1f m/s, %.0f health%s)" % [scooter.global_position.x, scooter.global_position.y, _wheel_gap(scooter), scooter.speed, scooter.health, _nearest_to(scooter)])
+	_back_again(curb_people)
 	check(player.visible, "scooter rider is visible")
 	player.exit_vehicle()
 	_main.day_night.paused = true
@@ -7158,6 +7150,35 @@ func _phoned_in(who: Node3D) -> float:
 			return i / 60.0
 		await get_tree().physics_frame
 	return INF
+
+
+## Nothing on wheels in the 45 m before a vehicle and so far to each side; `kept` (a key) is
+## put behind it.
+func _clear_ahead(who: Node3D, kept: String, aside := 7.0) -> void:
+	var forward := -who.global_basis.z
+	for other in get_tree().get_nodes_in_group("traffic") + get_tree().get_nodes_in_group("vehicle"):
+		var to: Vector3 = other.global_position - who.global_position
+		var along := to.dot(forward)
+		if other == who or along < -4.0 or along > 45.0 or (to - forward * along).length() > aside:
+			continue
+		if other.is_in_group("traffic"):
+			other.remove_from_group("traffic")
+			other.queue_free()
+		elif String(other.key) == kept:
+			other.global_position -= forward * (along + 12.0)
+		elif String(other.key).begins_with("taken:"):
+			other.queue_free()
+
+
+## What is nearest to a vehicle within 12 m, for a failure to say.
+func _nearest_to(who: Node3D) -> String:
+	var out := ""
+	var gap := 12.0
+	for other in get_tree().get_nodes_in_group("traffic") + get_tree().get_nodes_in_group("vehicle") + get_tree().get_nodes_in_group("npc"):
+		if other != who and not other.is_queued_for_deletion() and other.global_position.distance_to(who.global_position) < gap:
+			gap = other.global_position.distance_to(who.global_position)
+			out = "; nearest to it %s at %.1f m" % [other.name, gap]
+	return out
 
 
 ## Takes the traffic off the stretch of street where people are run down: how many cars.

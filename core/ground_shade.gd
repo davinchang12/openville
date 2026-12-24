@@ -27,6 +27,7 @@ const STANDS_FAR := 70.0
 const LOOK := 0.4
 ## The camera has jumped this far (m): look again at once.
 const JUMP := 8.0
+const HIDDEN := Transform3D(Basis.IDENTITY, Vector3(0, -1e6, 0))
 
 const SHADER := """
 shader_type spatial;
@@ -59,8 +60,12 @@ static var _square: QuadMesh
 
 var _world: Node
 var _moving: MultiMeshInstance3D
-var _close: Dictionary = {}  # Node3D -> how the ground rises there, along x and z (m per m)
-var _laid: Dictionary = {}  # Node3D -> [where it was and how the ground rose there, its patch]
+# What is near, and of each: how the ground rises there, along x and z (m per m), where it was
+# when its patch was laid (HIDDEN: it has none), and that patch, as the buffer has it.
+var _close: Array = []
+var _rises := PackedVector2Array()
+var _at: Array[Transform3D] = []
+var _buffer := PackedFloat32Array()
 ## Blocks of the city whose houses have no shade yet.
 var _unshaded: Array[Vector2i] = []
 ## What stands on those that have: block -> its patches, and the box they lie in. The ones
@@ -182,6 +187,7 @@ func _feet(body: StaticBody3D) -> PackedFloat32Array:
 	# (In front of a town's shops there is paving on the ground: above that too.)
 	var shops: Variant = body.get_parent().get_meta("shops", 0)  # (a town's is a number, the city's a list)
 	var above := 0.14 if shops is int and shops > 0 else 0.03
+	var rooms: Array = body.get_meta(&"rooms", [])
 	for node in body.get_children():
 		if not (node is CollisionShape3D and node.shape is BoxShape3D):
 			continue
@@ -192,12 +198,67 @@ func _feet(body: StaticBody3D) -> PackedFloat32Array:
 		if absf(foot - ground) > 0.6 or foot + box.size.y < ground + 0.7 or maxf(box.size.x, box.size.z) > 60.0:
 			continue
 		var post := maxf(box.size.x, box.size.z) < 0.6
-		# (A thin wall is one of a room's: hardly any, or the room is dark all round.)
-		var thin := minf(box.size.x, box.size.z) < 0.5
-		var soft := 0.5 if post else (0.3 if thin else clampf(box.size.y * 0.5, 0.4, 1.8))
-		out.append_array(patch(Vector3(at.origin.x, maxf(ground, foot) + above, at.origin.z),
-				at.basis.x * box.size.x * 0.5, at.basis.z * box.size.z * 0.5, soft, 0.45 if post else (0.3 if thin else 0.5), STANDS_FAR))
+		var soft := 0.5 if post else clampf(box.size.y * 0.5, 0.4, 1.8)
+		var dark := 0.45 if post else 0.5
+		var half := Vector2(box.size.x, box.size.z) * 0.5
+		var middle := Vector2.ZERO
+		if not rooms.is_empty():
+			var clear := _clear_of(rooms, at, half, soft)
+			if clear.is_empty():
+				continue
+			middle = clear["middle"]
+			half = clear["half"]
+			soft = clear["soft"]
+			dark *= clear["dark"]
+		out.append_array(patch(Vector3(at.origin.x, maxf(ground, foot) + above, at.origin.z) + at.basis.x * middle.x + at.basis.z * middle.y,
+				at.basis.x * half.x, at.basis.z * half.y, soft, dark, STANDS_FAR))
 	return out
+
+
+## A room one can walk into is lit from inside, and the shade the walls round it throw is the
+## street's: it ends at the room. Without this the soft edges of four walls, the shelves and
+## the house next door lie on top of each other over its floor, and that is black. The patch
+## under a box (its half size, and how soft) with each side that would reach into a room drawn
+## back; what stands in a room has a small one of its own, a wall between rooms none ({}).
+func _clear_of(rooms: Array, at: Transform3D, half: Vector2, soft: float) -> Dictionary:
+	var low := -half - Vector2.ONE * soft
+	var high := half + Vector2.ONE * soft
+	var back := at.affine_inverse()
+	for room: Array in rooms:
+		var frame: Transform3D = back * (room[0] as Transform3D)
+		var size: Vector2 = room[1]
+		var from := Vector2(INF, INF)
+		var to := -from
+		for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			var p := frame * Vector3(corner.x * size.x, 0, corner.y * size.y)
+			from = from.min(Vector2(p.x, p.z))
+			to = to.max(Vector2(p.x, p.z))
+		if from.x >= high.x or to.x <= low.x or from.y >= high.y or to.y <= low.y:
+			continue
+		# How far the box itself goes into the room, from each side: past the smallest is where
+		# the shade has to stop.
+		var into := [half.x - from.x, to.x + half.x, half.y - from.y, to.y + half.y]
+		var least := 0
+		for k in 4:
+			if into[k] < into[least]:
+				least = k
+		if into[least] > 0.35:
+			var inside := maxf(half.x, half.y) < 2.6
+			return {"middle": Vector2.ZERO, "half": half, "soft": 0.3, "dark": 0.45} if inside else {}
+		# (What is left of the shade of a thin wall lies close to its foot.)
+		var axis := least / 2
+		var reach := 0.9 if half[axis] < 0.3 else 1e6
+		if least % 2 == 0:
+			high[axis] = minf(high[axis], from[axis] + 0.05)
+			low[axis] = maxf(low[axis], high[axis] - reach)
+		else:
+			low[axis] = maxf(low[axis], to[axis] - 0.05)
+			high[axis] = minf(high[axis], low[axis] + reach)
+	var whole := high - low
+	if whole.x < 0.25 or whole.y < 0.25:
+		return {}
+	soft = minf(soft, minf(whole.x, whole.y) * 0.48)
+	return {"middle": (low + high) * 0.5, "half": whole * 0.5 - Vector2.ONE * soft, "soft": soft, "dark": 1.0 if soft > 0.6 else 0.75}
 
 
 func _in_town(at: Vector3) -> bool:
@@ -238,30 +299,70 @@ func _process(delta: float) -> void:
 		_looked_from = camera.global_position
 		if _blocks:
 			_lay_blocks(_looked_from)
-		_close.clear()
-		for group in MOVING:
-			for thing in get_tree().get_nodes_in_group(group):
-				if thing is Node3D and _close.size() < MOST and not _close.has(thing) and camera.global_position.distance_to(thing.global_position) < NEAR * 1.2:
-					_close[thing] = _rise(thing.global_position)
+		_look()
 	lay()
+
+
+## What is near now. Whatever was near already and stands where it stood keeps its patch.
+func _look() -> void:
+	var before := {}
+	for i in _close.size():
+		if is_instance_valid(_close[i]):
+			before[_close[i]] = i
+	var close := []
+	var rises := PackedVector2Array()
+	var places: Array[Transform3D] = []
+	var buffer := PackedFloat32Array()
+	var none := PackedFloat32Array()
+	none.resize(16)
+	none.fill(0.0)
+	var seen := {}
+	for group in MOVING:
+		for thing: Node in get_tree().get_nodes_in_group(group):
+			if close.size() == MOST:
+				break
+			if not thing is Node3D or seen.has(thing) or _looked_from.distance_to(thing.global_position) > NEAR * 1.2:
+				continue
+			seen[thing] = true
+			# (Not under a boat, nor under whoever is at a wheel: their vehicle has its own.)
+			if thing.get("water") or thing.get("vehicle"):
+				continue
+			close.append(thing)
+			var i: int = before.get(thing, -1)
+			if i >= 0 and _at[i].origin.distance_squared_to(thing.global_position) < 0.01:
+				rises.append(_rises[i])
+				places.append(_at[i])
+				buffer.append_array(_buffer.slice(i * 16, i * 16 + 16))
+			else:
+				rises.append(_rise(thing.global_position))
+				places.append(HIDDEN)
+				buffer.append_array(none)
+	_close = close
+	_rises = rises
+	_at = places
+	_buffer = buffer
+	_buffer.resize(MOST * 16)
+	_moving.multimesh.buffer = _buffer
+	_moving.multimesh.visible_instance_count = _close.size()
 
 
 ## The patches under what is near, where it is now. (Most of it stands still.)
 func lay() -> void:
-	var buffer := PackedFloat32Array()
-	if _laid.size() > MOST * 2:
-		_laid.clear()
-	for thing: Variant in _close:
-		# (Not under a boat, nor under whoever is at a wheel: their vehicle has its own.)
-		if is_instance_valid(thing) and thing.is_inside_tree() and thing.is_visible_in_tree() and not thing.get("water") and not thing.get("vehicle"):
-			var here := [thing.global_transform, _close[thing]]
-			if not _laid.has(thing) or _laid[thing][0] != here:
-				_laid[thing] = [here, _under(thing, _close[thing])]
-			buffer.append_array(_laid[thing][1])
-	var many := _moving.multimesh
-	many.visible_instance_count = buffer.size() / 16
-	buffer.resize(MOST * 16)
-	many.buffer = buffer
+	var moved := false
+	for i in _close.size():
+		var thing: Variant = _close[i]
+		var here := HIDDEN
+		if is_instance_valid(thing) and thing.is_visible_in_tree():
+			here = thing.global_transform
+		if here == _at[i]:
+			continue
+		_at[i] = here
+		moved = true
+		var under := PackedFloat32Array() if here == HIDDEN else _under(thing, _rises[i])
+		for k in 16:
+			_buffer[i * 16 + k] = 0.0 if under.is_empty() else under[k]
+	if moved:
+		_moving.multimesh.buffer = _buffer
 
 
 func _under(thing: Node3D, rise: Vector2) -> PackedFloat32Array:
@@ -270,7 +371,7 @@ func _under(thing: Node3D, rise: Vector2) -> PackedFloat32Array:
 	var along := thing.global_basis.z.normalized()
 	across.y = across.x * rise.x + across.z * rise.y
 	along.y = along.x * rise.x + along.z * rise.y
-	var dark := 0.55
+	var dark := 0.36 if thing.has_meta(&"room") else 0.55  # (indoors the light comes from all over)
 	# In the air it stays on the ground below, fainter the higher.
 	if thing.get("on_ground") == false or (thing.is_in_group("player") and not thing.is_on_floor()):
 		var down := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.3, at + Vector3.DOWN * 6.0, 1)

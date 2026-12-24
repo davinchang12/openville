@@ -74,12 +74,13 @@ jobs:
           set -e
           [ ! -f build/main/index.pck ] || exit 0
           git fetch -q --depth=1 origin "$BASE"
-          git worktree add -q --detach ../main FETCH_HEAD
+          [ -d ../main ] || git worktree add -q --detach ../main FETCH_HEAD
           cp tests/pace.gd tests/pace.tscn ../main/tests/
           sed -i 's#^run/main_scene=.*#run/main_scene="res://tests/pace.tscn"#' ../main/project.godot
           sed -i 's#tests/\*, ##; s#^progressive_web_app/enabled=true#progressive_web_app/enabled=false#' ../main/export_presets.cfg
           mkdir -p build/main
-          ~/godot-cache/godot --headless --path ../main --import > /dev/null
+          # (Godot may crash on its way out of an import that is done. What counts is the export.)
+          for time in 1 2; do ~/godot-cache/godot --headless --path ../main --import > /dev/null || true; done
           ~/godot-cache/godot --headless --path ../main --export-release "Web" "$PWD/build/main/index.html" > /dev/null
           test -f build/main/index.pck
           EOF

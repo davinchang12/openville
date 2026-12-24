@@ -1,0 +1,70 @@
+{
+ "id": "base.flight_recorder",
+ "name": {
+  "en": "Flight recorder",
+  "id": "Perekam penerbangan"
+ },
+ "tags": [
+  "relic"
+ ],
+ "economy": {
+  "price": 1300
+ },
+ "model": {
+  "parts": [
+   {
+    "type": "rounded",
+    "size": [
+     0.42,
+     0.18,
+     0.2
+    ],
+    "radius": 0.03,
+    "color": "tank_orange",
+    "material": "metal",
+    "offset": [
+     0,
+     0.1,
+     0
+    ]
+   },
+   {
+    "type": "cylinder",
+    "size": [
+     0.16,
+     0.14,
+     0.16
+    ],
+    "color": "tank_orange",
+    "material": "metal",
+    "offset": [
+     0.24,
+     0.1,
+     0
+    ],
+    "rot": [
+     0,
+     0,
+     90
+    ]
+   },
+   {
+    "type": "box",
+    "size": [
+     0.2,
+     0.05,
+     0.005
+    ],
+    "color": "white",
+    "material": "plastic",
+    "offset": [
+     -0.05,
+     0.12,
+     -0.102
+    ]
+   }
+  ]
+ },
+ "license": "CC-BY-4.0",
+ "author": "openville-contributors"
+}

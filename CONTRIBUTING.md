@@ -63,7 +63,7 @@ There are no inventory screens or on-screen button prompts. Whatever the player 
 | `deliverable` | Pays a reward when carried to a drop-off | `deliverable.reward` (dollars) |
 | `dropoff` | Takes deliverables automatically when the player walks up carrying one | — |
 | `sleep` | A bed: E sleeps until that hour of the morning, which saves the game (sold by a vendor and also `pickable`, it is a room for the night: buying it is the sleep) | `effects.sleep_until` (hour) |
-| `wardrobe` | Puts on the next shirt the player owns (the blue they start in and every one they have worn). With only one shirt it does not glow | — |
+| `wardrobe` | Puts on the next shirt the player owns (the blue they start in and every one they have worn). With more in it than shirts, Q goes through all of it on yourself, piece by piece. With only one shirt it does not glow | — |
 | `cash` | Money, pocketed on the spot (what is worth taking in someone else's home) | `cash.amount` (whole dollars) |
 
 Want a new behaviour (sit, push, repair, cook...)? Open an issue first. New tags need a small code change in `core/`.
@@ -85,6 +85,7 @@ A car is a skin over cross-sections, with its windows and lamps painted on. Copy
 | `points` | how many points go round it (16; 8 to 12 for something small) |
 | `arches` | wheel arches, `[z, y, radius]`: an opening in the lower edge round that point, dark inside |
 | `open` | `true` leaves out the underside, for a skin whose bottom nobody sees |
+| `well` | an open boat: hollows the hull out `from` one z `to` another, down to `floor` (y) and `wall` (m) in from its skin, with a `color` and `material` inside and a `"rim": [wide, high, color, material]` round it. The sections go up to the gunwale all along |
 | `marks` | up to 20 flat shapes (40 on a vehicle) painted on the skin, each cut into it, so they cost no draw call and never flicker |
 
 A **mark** has a `color`, a `material`, and:
@@ -145,6 +146,26 @@ The wheels also say how much water a vehicle takes: it wades, slower the deeper,
 
 A vehicle with `"air": true` flies: it has no wheels and no `handling`, and the game turns its rotors, `"rotor": {"at": [x, y, z], "radius": m}` and a `"tail_rotor"` like it. `"camera"` (m) is how far behind it the camera stays. A police vehicle (`"police": true`) has a `"light_bar": [height, z]`, and `"crew": {"role": "tactical", "count": 4}` says who gets out of it if that is not two officers.
 
+An aeroplane is `"air": true` with a `plane` block in place of a rotor: `stall` (m/s, the slowest it flies level), `thrust` (m/s² standing, all engines together), `glide` (metres on for each one down, engine off), `roll` (rad/s), `propellers` (`[{"at": [x, y, z], "radius": m, "blades": n}]`, an engine behind each), `wing` (`{"at", "size"}`, what a wall meets), `floats` (`true`: it comes down on water too) and `gear` (a model of the wheels that go up). `max_speed` and `glide` give its drag, so those are what it does, not limits it is held to.
+
+An airfield is `world.airfield` (what may be there: the head of `core/airfield.gd`) on a yard with a place of its own (`"at"`, `"height"`, `"faces"`: the land is levelled for it). Its `lessons` are the flying school's: what is flown, from where, the `steps` (`core/lesson_steps.gd`) and the number that says the medal (`core/flight_school.gd`).
+
+A vehicle with `"water": true` is a boat: no wheels, no `handling`, but a `mass` and a `"hull"` (`core/boat.gd` rides the swell on it, `y = 0` is its water line):
+
+| Field | What it does |
+|---|---|
+| `draft` | metres of water it needs under it |
+| `planes_from` | m/s from which it climbs out of the water and skims (0: never) |
+| `trim`, `leans` | how far its bow lifts (radians), and how far it leans into a turn (radians for each m/s² of it; below 0: out of it) |
+| `answers`, `holds`, `grip` | seconds until it swings as it was asked to, the most it can turn against (m/s²), and how soon its keel stops a slide (1/s) |
+| `glides` | seconds its way lasts once the engine is cut |
+| `rolls`, `pitches` | seconds it takes to swing from side to side, and from end to end |
+| `freeboard` | metres it settles before the sea comes over the side |
+| `jet`, `astride` | steered only by what it pushes out behind; ridden like a motorbike |
+| `motors` | m/s under its little engine, for one that sails: then `"rigging"` has models for its `sails` and for them `furled` (and a `mast`) |
+
+`"pose"` is how whoever has the helm holds themselves (`"ride"`, `"helm"`, or `"drive"` with `model.seats`), and `"eyes": [x, y, z]` where they see from. With `"submarine": {"depth": m, "crush": m, "air": seconds, "hatch": [x, y, z], "lamps": [[x, y, z], ...]}` it also goes under.
+
 ## Write a mission
 
 A mission is a JSON file too, and so are the people in it, the shops one can buy and the rooms one can walk into. [docs/missions.md](docs/missions.md) has every field, with examples.
@@ -155,15 +176,33 @@ One JSON file in `content/base/weapons/` or `content/regions/<region>/weapons/`;
 
 | Field | What it is |
 |---|---|
-| `class`, `carry`, `hold` | `melee`, `pistol`, `smg`, `shotgun`, `rifle`, `sniper` or `thrown`; `sidearm`, `long`, `melee` or `thrown` (where it is worn); held with `one` hand or `two`, or `throw` |
+| `class`, `carry`, `hold` | `melee`, `pistol`, `smg`, `shotgun`, `rifle`, `sniper`, `launcher` or `thrown`; `sidearm`, `long`, `melee` or `thrown` (where it is worn); held with `one` hand or `two`, or `throw` |
 | `damage`, `parts` | health one hit takes, and what that is multiplied by for `head`, `torso` and `limb` |
 | `range`, `far_share`, `reach` | whole damage up to the first distance (m), `far_share` of it from the second; `reach` is as far as it goes (for melee, how near you have to be) |
 | `spread`, `bloom`, `bloom_most`, `recoil` | degrees a shot may stray: aimed and still, and from the hip; what each shot of a burst adds, and at most; the kick up and to the side |
-| `rate`, `auto`, `magazine`, `reload`, `ammo`, `pellets` | shots a second; does it go on while the trigger is held; rounds; seconds; `light`, `heavy`, `shell` or `rifle`; how many leave at once |
+| `rate`, `auto`, `magazine`, `reload`, `ammo`, `pellets` | shots a second; does it go on while the trigger is held; rounds; seconds; `light`, `heavy`, `shell`, `rifle` or `canister`; how many leave at once |
 | `muzzle`, `left_hand`, `zoom` | where shots leave the model, where the other hand holds it, degrees of view through a scope |
-| `throw`, `blast`, `most`, `fuse` or `burns` | (thrown) speed (m/s), radius (m), how many you can carry, seconds until it goes off, or seconds the ground burns |
+| `loudness`, `flash` | how far off a shot is heard (m; under 30 it is no gunfire to the street); `false` for no flash at the muzzle |
+| `one_handed` | `true`: it can be fired or thrown from a seat |
+| `throw`, `blast`, `most`, `comes`, `fuse` or `burns` | (thrown) speed (m/s), radius (m), how many you can carry, how many one purchase is, seconds until it goes off, or seconds the ground burns |
+| `sticks`, `pours`, `lobs` | `true`: it stays where it lands until it is set off; `true`: it leaves a trail that burns; (launcher) `{"speed": m/s, "blast": m}` of its round |
+| `mounts` | where things can be fitted, `{"sight": [x, y, z], "muzzle": ..., "magazine": ..., "under": ...}`; a part of the model with `"mount": "sight"` makes room for one |
 
 The model faces -Z with the palm at the origin, no longer than 1.5 m, and one of its parts has the material `carpaint`, so that the whole of it is one draw.
+
+What can be fitted is a file in `content/base/attachments/`: its `slot`, the `classes` it goes on, a `price`, a small `model` with its origin at the mount, and what it does to the weapon's numbers: `times` multiplies them, `sets` gives them. The bench in the gun store offers it for every weapon that has the place.
+
+## Add a room
+
+A shop, bar or lobby one walks into straight from the street is a file in `content/<pack>/rooms/`. The top of `core/room.gd` explains every field, `core/furniture.gd` has the pieces (each `static func` there is something you can `"put"`), and `content/base/rooms/coffee.json` is a short one to start from. Then say over which door it is: `city.rooms` in the region's file, `{"NAME ON THE SIGN": "base.coffee"}`.
+
+A room needs a lamp, a way through it to everything there is to use (`tests/parts/indoors.gd` walks it) and at most 60,000 triangles. What it `sells` is a list of `{"name", "price"}` with what it does: `energy`, `health`, `head` (how much of a drink it is, 0 to 1), a `prop` to hold, or `"does"`: `pass`, `song`, `teach`, `night`, `rent`.
+
+## Add clothes
+
+A piece of clothing is a file in `content/<pack>/clothes/`: its `part` (`top`, `jacket`, `bottom`, `shoes`, `hat`, `glasses`), `price`, the `colors` of `content/palette.json` it comes in, and by part a `cut` (`tee`, `shirt`), `sleeves`, a `print` (`stripes`, `dots`, `checks`, `sunset`, `leaves`), `legs` or `shape`. Shops name what they have in `"clothes"`. Every colour needs a `color_<name>` line in `content/ui/strings.json`.
+
+Tattoos are drawn by `tools/make_motifs.py`, which writes `content/base/motifs.json`.
 
 ## Add or improve sounds
 
@@ -211,6 +250,10 @@ A bigger city has a `city.plan` in place of `blocks_x` and `blocks_z`. It is bui
 - `places`: what one block is, whatever its district says: `{"-5,3": {"blocks": "park"}}`, and `shops` to put a name on a place in a row (`"side,slot"`).
 - `names`: for a kind of building, the names it takes in turn. `names.others` gives the second, third and later shop of a name other names, so that a mission's `{"shop": "LAUNDROMAT"}` is one place: a new name in `shop_names` that the story uses needs a line there.
 - `landmarks`: `name`, `role` and `block`. Some have a `kind` (`bay`: doors a car fits through; `showroom`).
+
+`world.harbour` says where the boats one may take lie: `berths`, each with a `vehicle` and either a marina's `block` with a `pontoon` (and `side`, 1 or -1), a quay's `block` with `along` (0 to 1), or `pier` (meters back from its end). `fuel` is a pontoon with a pump, `lab` the berth of the submarine, `dive_shop` where on the pier it stands.
+
+`world.sea_sites` is what lies on the sea floor: a `site`, `at` (`[x, z]`) and a `yaw` in degrees. A site is a file in `content/base/sites/` (or the region's own `sites/`): a `model` like a vehicle's, `sinks` (meters of it in the sand), `solid` (boxes `[middle, size, turn]` one cannot swim through) and `relics` (`[item, x, y, z]`). A relic is an item with the tag `relic`: its `economy.price` is what the dive shop pays.
 
 In towns, `world.settlements.people` says the same as a district's `people`, for a `town` and a `village`.
 

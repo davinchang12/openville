@@ -1,0 +1,45 @@
+{
+  "id": "base.bar",
+  "name": {"en": "Bar", "id": "Bar"},
+  "license": "CC0-1.0",
+  "author": "Openville",
+  "hours": [16, 3],
+  "deep": 11.2,
+  "aisle": -0.5,
+  "walls": {"color": "#7a5644", "look": "brick", "dado": "#573c2c", "dado_look": "panels"},
+  "floor": {"color": "#8a6242", "look": "planks"},
+  "ceiling": "#6e5a4a",
+  "ambient": "#8e7a66",
+  "pieces": [
+    {"put": "pendant", "at": [0.75, 3.4], "bright": 1.0, "color": "#c9a24a"},
+    {"put": "pendant", "at": [0.75, 5.6], "bright": 1.0, "color": "#c9a24a"},
+    {"put": "pendant", "at": [-1.6, 3.0], "bright": 0.9, "color": "#8c2430"},
+    {"put": "pendant", "at": [-1.6, 6.0], "bright": 0.9, "color": "#8c2430"},
+    {"put": "pendant", "at": [0, 9.4], "bright": 1.0},
+    {"put": "bar", "at": [1.15, 4.6], "turn": 90, "wide": 4.4, "stools": 4, "glow": "#ffb060", "till": 0.2},
+    {"put": "bar_back", "at": 4.6, "by": "right", "wide": 4.2},
+    {"put": "table", "at": 3.0, "by": "left", "out": 0.85, "chairs": 2, "candle": true, "chairs_from": 0},
+    {"put": "table", "at": 5.9, "by": "left", "out": 0.85, "chairs": 2, "candle": true, "chairs_from": 0, "own": 1},
+    {"put": "booth", "at": -1.2, "by": "back", "out": 0.7},
+    {"put": "sofa", "at": 8.3, "by": "left", "seats": 2, "color": "#6b2f2a"},
+    {"put": "poster", "at": 4.4, "by": "left", "of": [0.08, 0.3, 0.05]},
+    {"put": "poster", "at": 7.2, "by": "left", "of": [0.7, 0.6, 0.4]},
+    {"put": "words", "at": 1.2, "by": "back", "say": "LOW TIDE", "color": "#ffb060", "glow": 2.0, "tall": 0.32, "wide": 2.0},
+    {"put": "plant", "at": -2.0, "by": "front", "out": 0.3}
+  ],
+  "staff": [
+    {"at": [1.75, 4.8], "turn": 90, "way": [[1.75, 7.4], [-0.4, 7.4]], "pose": "serve", "look": {"shirt": "dark", "pants": "dark"}}
+  ],
+  "guests": [
+    {"spot": "sit", "count": 6, "pose": ["sit", "sip", "sit"], "prop": ["", "glass", ""]}
+  ],
+  "sells": [
+    {"name": {"en": "Harbour lager", "id": "Bir pelabuhan"}, "price": 6, "energy": 2, "prop": "glass", "head": 0.16},
+    {"name": {"en": "Dark ale", "id": "Bir hitam"}, "price": 7, "energy": 3, "prop": "glass", "head": 0.2},
+    {"name": {"en": "Lime and rum", "id": "Rum jeruk"}, "price": 9, "energy": 2, "prop": "glass", "head": 0.32},
+    {"name": {"en": "Ginger fizz (no alcohol)", "id": "Soda jahe"}, "price": 4, "energy": 6, "prop": "glass"},
+    {"name": {"en": "Salted nuts", "id": "Kacang asin"}, "price": 3, "energy": 8, "prop": "plate"}
+  ],
+  "music": "gold_1",
+  "loud": -20
+}

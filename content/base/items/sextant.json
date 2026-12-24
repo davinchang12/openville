@@ -1,0 +1,87 @@
+{
+ "id": "base.sextant",
+ "name": {
+  "en": "Brass sextant",
+  "id": "Sekstan kuningan"
+ },
+ "tags": [
+  "relic"
+ ],
+ "economy": {
+  "price": 1150
+ },
+ "model": {
+  "parts": [
+   {
+    "type": "loft",
+    "color": "brass",
+    "material": "metal",
+    "corner": 0.7,
+    "points": 14,
+    "offset": [
+     0,
+     0.16,
+     0
+    ],
+    "sections": [
+     [
+      -0.02,
+      0.16,
+      0.05,
+      -0.14,
+      0.12
+     ],
+     [
+      0.0,
+      0.16,
+      0.05,
+      -0.14,
+      0.12
+     ]
+    ]
+   },
+   {
+    "type": "cylinder",
+    "size": [
+     0.05,
+     0.2,
+     0.05
+    ],
+    "color": "dark",
+    "material": "metal",
+    "offset": [
+     0.02,
+     0.18,
+     0.05
+    ],
+    "rot": [
+     0,
+     0,
+     90
+    ]
+   },
+   {
+    "type": "cylinder",
+    "size": [
+     0.018,
+     0.244,
+     0.018
+    ],
+    "color": "brass",
+    "material": "metal",
+    "offset": [
+     0.04,
+     0.145,
+     -0.03
+    ],
+    "rot": [
+     160.8,
+     90.0,
+     0
+    ]
+   }
+  ]
+ },
+ "license": "CC-BY-4.0",
+ "author": "openville-contributors"
+}

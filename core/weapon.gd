@@ -3,8 +3,12 @@ extends RefCounted
 ## can fire again and how far its shots stray just now. What kind of weapon it is, is data
 ## (content/base/weapons/*.json): this knows no weapon by name.
 
+const Attachments := preload("res://core/attachments.gd")
+
 ## The magazine's place in a save, and what a weapon is called there.
 var id := ""
+## What is fitted to it (content/base/attachments): `def` is with all of it on.
+var fitted: Array[String] = []
 var def: Dictionary = {}
 var loaded := 0
 ## Seconds left of a reload (0: not reloading).
@@ -20,17 +24,27 @@ const SETTLES := 7.0
 const SETTLES_AFTER := 0.16
 
 
-func _init(p_id: String, p_loaded := -1) -> void:
+func _init(p_id: String, p_loaded := -1, p_fitted: Array = []) -> void:
 	id = p_id
-	def = Content.weapons.get(id, {})
+	fitted = Attachments.fitting(p_fitted, id)
+	def = Attachments.on(id, fitted)
 	loaded = magazine() if p_loaded < 0 else mini(p_loaded, magazine())
+
+
+## With these on it from now on. What no longer goes in the magazine is given back.
+func fit(p_fitted: Array) -> int:
+	fitted = Attachments.fitting(p_fitted, id)
+	def = Attachments.on(id, fitted)
+	var over := maxi(0, loaded - magazine()) if is_gun() else 0
+	loaded -= over
+	return over
 
 
 func magazine() -> int:
 	return int(def.get("magazine", 0))
 
 
-## "melee", "pistol", "smg", "shotgun", "rifle", "sniper" or "thrown".
+## "melee", "pistol", "smg", "shotgun", "rifle", "sniper", "launcher" or "thrown".
 func kind() -> String:
 	return String(def.get("class", ""))
 

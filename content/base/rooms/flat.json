@@ -1,0 +1,39 @@
+{
+  "id": "base.flat",
+  "name": {"en": "A flat to let", "id": "Kontrakan"},
+  "license": "CC0-1.0",
+  "author": "Openville",
+  "hours": [9, 18],
+  "deep": 11.4,
+  "aisle": 0.0,
+  "rents": true,
+  "walls": {"color": "#e6d6bd"},
+  "floor": {"color": "#a67c52", "look": "planks"},
+  "ambient": "#908270",
+  "pieces": [
+    {"put": "pendant", "at": [0, 2.9], "bright": 1.1, "color": "#c9a24a"},
+    {"put": "pendant", "at": [0, 6.2], "bright": 1.1},
+    {"put": "nightstand", "at": -2.05, "by": "back"},
+    {"put": "floor_lamp", "at": [2.1, 4.4], "bright": 0.8},
+    {"put": "sofa", "at": 2.9, "by": "left", "seats": 2, "color": "#7d8f6a", "pillow": "#d6a24a"},
+    {"put": "low_table", "at": [-0.95, 2.9], "turn": 90, "wide": 0.8},
+    {"put": "rug", "at": [-0.8, 2.9], "wide": 2.2, "long": 2.0, "color": "#8c5a3a"},
+    {"put": "shelf", "at": 3.0, "by": "right", "of": "books", "wide": 1.6, "tall": 1.6},
+    {"put": "kitchen", "at": 6.6, "by": "right", "wide": 2.6},
+    {"put": "table", "at": [-1.5, 5.9], "chairs": 2, "chairs_from": 0},
+    {"put": "wall", "at": [-1.75, 8.1], "wide": 1.7, "color": "#e6d6bd"},
+    {"put": "bed", "at": -0.9, "by": "back", "wide": 1.5, "sleeps": true},
+    {"put": "wardrobe", "at": 9.4, "by": "right", "yours": true},
+    {"put": "mirror", "at": 9.2, "by": "left", "wide": 0.7, "tall": 1.6},
+    {"put": "poster", "at": 4.4, "by": "left", "wide": 0.9, "tall": 0.65},
+    {"put": "plant", "at": -2.0, "by": "front", "out": 0.35, "tall": 1.3},
+    {"put": "plant", "at": 0.4, "by": "back", "out": 0.35, "tall": 1.1}
+  ],
+  "staff": [
+    {"at": [1.2, 1.5], "turn": 150, "way": [], "look": {"shirt": "wall_pink", "pants": "dark"}}
+  ],
+  "guests": [],
+  "sells": [
+    {"name": {"en": "A week in this flat", "id": "Seminggu di sini"}, "price": 350, "does": "rent"}
+  ]
+}

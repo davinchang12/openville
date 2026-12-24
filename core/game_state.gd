@@ -31,6 +31,10 @@ var carrying := ""
 var carrying_job := false
 ## Shirt colour the player bought (a palette name), "" for the default.
 var outfit := ""
+## The colour of a jacket worn over it, "" for none (core/clothes.gd).
+var over := ""
+## The colour of the hat on your head, "" for none.
+var hat := ""
 ## Every shirt the player owns (palette names): the blue they start in and each one they
 ## have worn since. The wardrobe at home goes through them.
 var wardrobe: Array[String] = ["blue"]
@@ -57,6 +61,8 @@ func reset_for_region() -> void:
 	carrying = ""
 	carrying_job = false
 	outfit = ""
+	over = ""
+	hat = ""
 	wardrobe = ["blue"]
 	changed.emit()
 
@@ -67,6 +73,11 @@ func say(speaker: String, text: String) -> void:
 
 func notify(text: String) -> void:
 	notice.emit(text)
+
+
+## What anyone sees you in: the colour of whatever is outermost.
+func seen_in() -> String:
+	return over if over != "" else (outfit if outfit != "" else "blue")
 
 
 # --- Money ------------------------------------------------------------------------------
@@ -144,7 +155,8 @@ func carrying_tag(tag: String) -> bool:
 
 ## Damage to the player; reaching zero ends with being wasted.
 func hurt(amount: float) -> void:
-	if health <= 0.0:
+	var you := get_tree().get_first_node_in_group("player")
+	if health <= 0.0 or (you and you.get("away")):
 		return
 	health = maxf(0.0, health - amount)
 	health_changed.emit(-amount)

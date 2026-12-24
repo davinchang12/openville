@@ -134,7 +134,7 @@ func _paint_shop() -> void:
 
 func _warned_off() -> void:
 	var system: Node = main.systems["zones"]
-	t.check(system.zones.size() == 2, "there are two places you may not be (%d)" % system.zones.size())
+	t.check(system.zones.size() == 3, "there are three places you may not be (%d)" % system.zones.size())
 	for zone: Dictionary in system.zones:
 		await _clear()
 		var yard: Node3D = zone["yard"]
@@ -170,6 +170,8 @@ func _fenced(zone: Dictionary) -> String:
 	var half: Vector2 = yard.half
 	var space: PhysicsDirectSpaceState3D = main.get_world_3d().direct_space_state
 	var gate: float = yard.to_local(zone["gate"]).x
+	# (An apron's back is open to the field, for its planes.)
+	var taxi: float = load("res://core/zones.gd").TAXI_WIDE if zone["cfg"]["look"] == "apron" else 0.0
 	var holes: Array[String] = []
 	for side in 4:
 		var long := half.x if side % 2 == 0 else half.y
@@ -178,6 +180,8 @@ func _fenced(zone: Dictionary) -> String:
 		for k in 41:
 			var along := lerpf(-long + 1.0, long - 1.0, k / 40.0)
 			if side == 0 and absf(along - gate) < 4.2:
+				continue
+			if side == 2 and absf(-along - (half.x - taxi - 1.0)) < taxi + 0.1:
 				continue
 			var from: Vector3 = yard.to_global(way * Vector3(along, 0, deep + 0.8) + Vector3.UP * 1.3)
 			var to: Vector3 = yard.to_global(way * Vector3(along, 0, deep - 2.0) + Vector3.UP * 1.3)
@@ -227,7 +231,18 @@ func _busted() -> void:
 	wanted.spotted()
 	wanted._set_stars(2)
 	main.busted()
-	await t.frames(30)
+	await t.frames(1)
+	var health := GameState.health
+	var put := player.global_position
+	player.struck(Vector3(9, 0, 0), null)
+	player.take_hit(30.0, null)
+	Input.action_press("move_forward")
+	await t.frames(1)
+	t.check(player.away and GameState.health == health and not player.thrown and player.global_position == put and put.distance_to(station) < 3.0,
+			"while it is dark nobody can hurt you, nor do you move (%.0f of %.0f health, %.2f m)" % [GameState.health, health, player.global_position.distance_to(put)])
+	Input.action_release("move_forward")
+	await t.frames(28)
+	t.check(not player.away, "and then you are yourself again")
 	t.check(player.vehicle == null and wanted.stars == 0 and GameState.money == 800 and impound.held() == [car] and car.global_position.distance_to(station) < 40.0 and car.global_position.distance_to(Vector3(-3, 0.3, 40)) > 5.0,
 			"arrested in a car, it is towed to the kerb by the station (%.0f m from its door)" % car.global_position.distance_to(station))
 	t.check(gunplay.carried.is_empty() and gunplay.rounds.is_empty() and GameState.armour == 0.0 and gunplay.busted(null) == "", "they keep your weapons, your rounds and your armour, and say so only if you had any")

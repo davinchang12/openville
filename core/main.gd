@@ -13,6 +13,9 @@ const InputSetup := preload("res://core/input_setup.gd")
 const PlayerScript := preload("res://core/player.gd")
 const VehicleScript := preload("res://core/vehicle.gd")
 const HelicopterScript := preload("res://core/helicopter.gd")
+const PlaneScript := preload("res://core/plane.gd")
+const BoatScript := preload("res://core/boat.gd")
+const SubmarineScript := preload("res://core/submarine.gd")
 const WorldItemScript := preload("res://core/world_item.gd")
 const PersonScript := preload("res://core/person.gd")
 const WantedScript := preload("res://core/wanted.gd")
@@ -519,6 +522,7 @@ func _wake_up() -> void:
 	GameState.heal(GameState.MAX_HEALTH)
 	wanted.clear()
 	_place_player_at("hospital")
+	systems["menu"].wake_up_elsewhere()
 	day_night.set_time(fmod(day_night.time_of_day + 2.0, 24.0))
 	GameState.notify(Content.t("wasted", [GameState.format_money(fee)]))
 	GameState.taken_out.emit("wasted")
@@ -539,6 +543,7 @@ func _on_busted() -> void:
 	GameState.try_spend(fine)
 	wanted.clear()
 	_place_player_at("police_station")
+	systems["menu"].wake_up_elsewhere()
 	day_night.set_time(fmod(day_night.time_of_day + 1.0, 24.0))
 	GameState.notify(" ".join([Content.t("busted", [GameState.format_money(fine)])] + Systems.busted(systems, car)))
 	GameState.taken_out.emit("busted")
@@ -688,7 +693,8 @@ func spawn_vehicle(vehicle_id: String, pos: Vector3, rot_y: float, key: String, 
 	if def.is_empty():
 		push_warning("Unknown vehicle '%s'" % vehicle_id)
 		return null
-	var node: CharacterBody3D = HelicopterScript.new() if def.get("air", false) else VehicleScript.new()
+	var node: CharacterBody3D = (PlaneScript if def.has("plane") else HelicopterScript if def.get("air", false) else SubmarineScript if def.has("submarine")
+			else BoatScript if def.get("water", false) else VehicleScript).new()
 	node.paint = paint
 	node.setup(vehicle_id, def, key)
 	node.position = pos
