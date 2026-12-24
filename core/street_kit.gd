@@ -828,7 +828,7 @@ func power_pole(pos: Vector3) -> void:
 		add("box", Vector3(1.2, 0.1, 0.1), pos + Vector3(0, 7.1, 0), "#6b6f75", "metal", Vector3.ZERO, FINE)
 		return
 	put(CityShapes.keep(["column"], func() -> Array:
-		return CityShapes.tube(PackedVector3Array([Vector3.ZERO, Vector3(0, 0.5, 0), Vector3(0, 0.7, 0), Vector3(0, 6.25, 0)]), PackedFloat32Array([0.13, 0.115, 0.07, 0.05]), 6)),
+		return CityShapes.tube(PackedVector3Array([Vector3.ZERO, Vector3(0, 0.5, 0), Vector3(0, 0.7, 0), Vector3(0, 6.25, 0)]), PackedFloat32Array([0.13, 0.115, 0.07, 0.05]), 10)),
 		Transform3D(Basis(), pos), COLUMN, "plastic")
 	add("box", Vector3(0.25, 6.4, 0.25), pos + Vector3(0, 3.2, 0), "white", "paint", Vector3.ZERO, SHADE)
 
@@ -893,7 +893,7 @@ func tree(pos: Vector3, lean := Vector3.ZERO) -> void:
 ## What a tree looks like, where the building being made stands.
 func grow(lean := Vector3.ZERO) -> void:
 	var own := own_dice("tree")
-	put(CityShapes.keep(["tree ring"], func() -> Array: return CityShapes.extrude(CityShapes.circle(1.25, 10), 0.0, 0.14)), Transform3D.IDENTITY, Color("6d5a45"))
+	put(CityShapes.keep(["tree ring"], func() -> Array: return CityShapes.extrude(CityShapes.circle(1.25, 16), 0.0, 0.14)), Transform3D.IDENTITY, Color("6d5a45"))
 	var kinds := "street_trees" if lean != Vector3.ZERO or not style.has("park_trees") else "park_trees"
 	if String(pick_own(own, kinds, ["shade"])) == "palm":
 		_palm(own, lean)
@@ -970,7 +970,7 @@ static func _scooter(body: Color) -> Array:
 	var black := Color("1c1c1f")
 	var parts := []
 	for z: float in [-0.62, 0.62]:
-		parts.append([unit("drum"), sized(Vector3(0.46, 0.11, 0.46), Vector3(0, 0.23, z), Vector3(0, 0, 90)), black])
+		parts.append([CityShapes.keep(["tyre"], func() -> Array: return CityShapes.extrude(CityShapes.circle(0.46, 18), -0.055, 0.055, true, true)), sized(Vector3.ONE, Vector3(0, 0.23, z), Vector3(0, 0, 90)), black])
 		parts.append([unit("drum"), sized(Vector3(0.22, 0.13, 0.22), Vector3(0, 0.23, z), Vector3(0, 0, 90)), Color("a9adb2")])
 	# Fender, down tube and shield in one curve, then the floor.
 	var curve := PackedVector2Array([Vector2(-0.16, 0.3), Vector2(-0.38, 0.32), Vector2(-0.5, 0.62), Vector2(-0.52, 0.98), Vector2(-0.44, 1.0), Vector2(-0.42, 0.66), Vector2(-0.32, 0.4), Vector2(-0.16, 0.37)])

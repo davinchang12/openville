@@ -188,6 +188,7 @@ var _gait: Motion.Gait
 var _gait_for := 0.0
 ## How they stand.
 var _stand: Motion.Gait
+var _way := Motion.LOOSE
 ## Frames let go by between two moves, and the time in them.
 var _every := 1
 var _frame := 0
@@ -390,8 +391,13 @@ func _ready() -> void:
 		head = (["bob", "long", "tail", "bun", "long"] if woman else ["short", "crop", "swept", "curls", "short"])[_own(9, 5)]
 
 	_skirt = legs == "skirt" or legs == "long_skirt"
-	_stand = Motion.standing(([Motion.BELT, Motion.BELT, Motion.BEHIND, Motion.LOOSE] if uniform
-			else [Motion.LOOSE, Motion.LOOSE, Motion.FRONT, Motion.LOOSE, Motion.BEHIND, Motion.LOOSE])[_own(13, 4 if uniform else 6)])
+	var ways: Array[int] = [Motion.LOOSE, Motion.EASY_RIGHT, Motion.FRONT, Motion.EASY_LEFT, Motion.BEHIND, Motion.CROSSED, Motion.ON_HIP, Motion.POCKETS]
+	if uniform:
+		ways = [Motion.BELT, Motion.BELT, Motion.BEHIND, Motion.EASY_RIGHT]
+	elif not _dressed.is_empty():
+		ways = [Motion.EASY_LEFT, Motion.EASY_RIGHT]  # (you: the hands stay free for whatever comes next)
+	_way = ways[_own(13, ways.size())]
+	_choose_stand()
 
 	_pelvis = Skeleton3D.new()
 	var joints := Body.joints(woman)
@@ -530,7 +536,14 @@ func _turn_head(delta: float) -> void:
 ## nothing is).
 func grip(hand: int, closed: float) -> void:
 	holding[hand] = closed
+	_choose_stand()
 	close_hands()
+
+
+## Their own way to stand, unless its hands are where they cannot be with something in them.
+func _choose_stand() -> void:
+	var busy: bool = holding[0] > 0.0 or holding[1] > 0.0
+	_stand = Motion.standing(Motion.EASY_LEFT if busy and Motion.HANDS.has(_way) else _way)
 
 
 ## The hands as the pose has them, or round what is in them.
