@@ -19,7 +19,8 @@ const ROUTE := {"arriving": 6.0, "standing": 12.0, "walking": 15.0, "driving": 3
 const PATIENCE := 2.0
 const CAR := "base.sedan"
 const FAST := 25.0
-const YARDSTICK := 100000
+const YARDSTICK := 50000
+const YARD_THINGS := 20000
 
 var _main: Node
 var _player: Node3D
@@ -33,6 +34,8 @@ var _targets: Array[Vector3] = []
 var _target := 0
 var _wait := 0  # steps until it may look for the way again
 var _measuring := false
+var _yard: Array[Dictionary] = []
+var _share := 1.0  # of each stretch that is played
 
 # The frame that is being timed (µs), and those of the stretch so far.
 var _began := 0
@@ -80,6 +83,8 @@ func _ready() -> void:
 
 func _run() -> void:
 	seed(20261224)
+	if OS.has_feature("web"):
+		_share = float(JavaScriptBridge.eval("window.share || 1", true))
 	var from := Time.get_ticks_msec()
 	_main = load("res://scenes/main.tscn").instantiate()
 	get_tree().root.add_child(_main)
@@ -93,7 +98,7 @@ func _run() -> void:
 	await get_tree().create_timer(ON_TITLE).timeout
 	await menu._play(_main.day_night.set_time.bind(hour))
 	for stretch: String in ROUTE:
-		await _play(stretch, float(ROUTE[stretch]))
+		await _play(stretch, float(ROUTE[stretch]) * _share)
 	print("PACE_DONE")
 	get_tree().quit()
 
@@ -145,12 +150,18 @@ func _play(stretch: String, seconds: float) -> void:
 		"frames": _frames, "hitches": _hitches}))
 
 
-## A fixed piece of script (ms), so that two machines, or one on two days, can be compared.
+## A fixed piece of script (ms), so that two machines, or one on two days, can be compared:
+## sums, and things looked up here and there in more memory than a processor keeps at hand.
 func _yardstick() -> float:
+	if _yard.is_empty():
+		for i in YARD_THINGS:
+			_yard.append({"at": Vector3(i, 0, 0)})
 	var from := Time.get_ticks_usec()
 	var x := 0.0
 	for i in YARDSTICK:
 		x += sqrt(float(i))
+	for i in YARD_THINGS:
+		x += (_yard[(i * 7919) % YARD_THINGS]["at"] as Vector3).x
 	return (Time.get_ticks_usec() - from) / 1000.0
 
 

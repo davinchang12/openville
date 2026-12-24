@@ -214,6 +214,9 @@ func shape(x: float, z: float, h: float) -> float:
 	h = _graded(x, z, h)
 	# (A yard is level up to its edge, whatever slope the road beside it has.)
 	for i in range(_yards_from, _pad_data.size(), 8):
+		var reach := _pad_data[i + 4] + _pad_data[i + 5] + YARD_EDGE * 2.0
+		if absf(x - _pad_data[i]) > reach or absf(z - _pad_data[i + 1]) > reach:
+			continue  # (most of them: quicker to see here than in there)
 		var out := _off_pad(i, x, z)
 		if out < YARD_EDGE:
 			return lerpf(_pad_data[i + 6], h, smoothstep(0.0, YARD_EDGE, out))
@@ -239,6 +242,9 @@ func _graded(x: float, z: float, h: float) -> float:
 			h = lerpf(_towns[i + 3], h, smoothstep(0.0, TOWN_BLEND, d))
 			break
 	for i in range(0, _pad_data.size(), 8):
+		var reach := _pad_data[i + 4] + _pad_data[i + 5] + _pad_data[i + 7] * 2.0
+		if absf(x - _pad_data[i]) > reach or absf(z - _pad_data[i + 1]) > reach:
+			continue
 		var out := _off_pad(i, x, z)
 		if out < _pad_data[i + 7]:
 			h = lerpf(_pad_data[i + 6], h, smoothstep(0.0, _pad_data[i + 7], out))

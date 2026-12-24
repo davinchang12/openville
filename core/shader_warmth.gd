@@ -28,7 +28,13 @@ const WHAT_COUNTS := ["transparency", "blend_mode", "cull_mode", "depth_draw_mod
 	"uv1_world_triplanar", "texture_filter", "texture_repeat", "disable_receive_shadows", "billboard_mode",
 	"billboard_keep_scale", "grow", "distance_fade_mode", "proximity_fade_enabled"]
 
-var _todo: Array[Array] = []  # [material, whether many at once, way]
+## And of words in the world, whose materials are the engine's own.
+const WHAT_COUNTS_OF_WORDS := ["font", "shaded", "double_sided", "no_depth_test", "fixed_size", "billboard", "alpha_cut", "texture_filter"]
+
+## Of what comes later, for good: a program goes when the last material that needs it does.
+static var _kept: Array[Material] = []
+
+var _todo: Array[Array] = []  # [material or what counts of words, whether many at once, way]
 var _shown: GeometryInstance3D
 var _speck := QuadMesh.new()
 var _specks := MultiMesh.new()
@@ -46,6 +52,7 @@ func setup(world: Node) -> void:
 	for way in [UNLIT, BY_BEAM, BY_LAMP, BY_BOTH]:
 		for look: Array in looks:
 			_todo.append(look + [way])
+	_show_flat(world)
 	for way in [BY_BEAM, BY_BOTH]:
 		var beam := SpotLight3D.new()
 		beam.spot_range = APART * 0.3
@@ -73,15 +80,39 @@ func next() -> bool:
 
 
 func _show(what: Array) -> void:
-	if what[1]:
+	if what[0] is Array:
+		_shown = Label3D.new()
+		for i in WHAT_COUNTS_OF_WORDS.size():
+			_shown.set(WHAT_COUNTS_OF_WORDS[i], what[0][i])
+		_shown.text = "o"
+		_shown.pixel_size = SIZE / _shown.font_size
+	elif what[1]:
 		_shown = MultiMeshInstance3D.new()
 		_shown.multimesh = _specks
 	else:
 		_shown = MeshInstance3D.new()
 		_shown.mesh = _speck
-	_shown.material_override = what[0]
+	if what[0] is Material:
+		_shown.material_override = what[0]
 	_shown.position = _place(what[2])
 	add_child(_shown)
+
+
+## What is drawn on the screen itself with a shader of its own (the map, the way on it), all
+## at once: a corner of it and a shape, too faint to see.
+func _show_flat(world: Node) -> void:
+	var found := {}
+	for one: CanvasItem in world.find_children("*", "CanvasItem", true, false):
+		if one.material is ShaderMaterial:
+			found[one.material.shader] = one.material
+	for material: ShaderMaterial in found.values():
+		var spot := Node2D.new()
+		spot.material = material
+		spot.modulate.a = 0.02
+		spot.draw.connect(func() -> void:
+			spot.draw_rect(Rect2(0, 0, 1, 1), Color.WHITE)
+			spot.draw_colored_polygon(PackedVector2Array([Vector2.ZERO, Vector2(1, 0), Vector2(0, 1)]), Color.WHITE))
+		add_child(spot)
 
 
 ## In a row across the picture, out of each other's light.
@@ -89,10 +120,15 @@ static func _place(way: int) -> Vector3:
 	return Vector3((way - 1.5) * APART, 0, 0)
 
 
-## Every look something in the world has, once: [a material that has it, many at once].
+## Every look something in the world has, once: [a material that has it (for words, what
+## counts of them), many at once].
 static func _looks(world: Node) -> Array[Array]:
 	var found := {}
 	for one: GeometryInstance3D in world.find_children("*", "GeometryInstance3D", true, false):
+		if one is Label3D:
+			var words := WHAT_COUNTS_OF_WORDS.map(func(what: String) -> Variant: return one.get(what))
+			found[words] = [words, false]
+			continue
 		var used: Array[Material] = [one.material_override, one.material_overlay]
 		var mesh: Mesh = null
 		if one is MeshInstance3D:
@@ -109,7 +145,8 @@ static func _looks(world: Node) -> Array[Array]:
 		for material in used:
 			if material:
 				found[[_look(material), not one is MeshInstance3D]] = [material, not one is MeshInstance3D]
-	for material in _later(world):
+	_kept = _later(world)
+	for material in _kept:
 		for many in [false, true]:
 			found[[_look(material), many]] = [material, many]
 	var out: Array[Array] = []
