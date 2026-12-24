@@ -54,6 +54,8 @@ Everything the player reads needs `en` and `id`.
 | `skipped` | what is so if the player lets it go. Needed when a step has a choice |
 | `repeat_days` | it comes round again after so many days |
 | `extras` | goals for a medal: all of them gold, half silver, fewer bronze |
+| `lead` | whose story it is, of those one can play (an id in `leads/`). Without it: the first one's |
+| `both` | `true`: the other one has a part in the `cast`, and you may change over in the middle of it. No scenes in one of these |
 | `crew` | facts that name people who take their `cut` of the loot |
 | `cast`, `cars`, `scenes` | see below |
 
@@ -143,6 +145,9 @@ player may let it go: the story then goes on, without its money or a medal.
 Put a checkpoint after anything that takes more than a minute, and before anything that
 is likely to go wrong.
 
+Whoever is in the `cast` and can be played themselves (`"who": "bayport.jun"`) looks as the
+player dressed them, and carries what they own.
+
 ## Scenes
 
 ```json
@@ -169,6 +174,13 @@ All in `content/regions/<region>/`. Copy the nearest file.
   the map), `at`, `hours` and `hello` (what they say when rung up); for a crew, `skills`
   (`{"box": 4}`, 1 to 5) and `cut` (their share of the loot); for a friend who comes along
   when asked on the phone, `along` (`{"weapon": "base.pistol"}`).
+- **`leads/`**: those one can play, beside a file of the same name in `people/`. `order`
+  (1 is who the game begins with), `ability` (`slow` or `steel`), `build` (`woman`, `size`,
+  `weight`), `wears`, `hair`, `money`, `weapons`, `rounds`, `skills`, `flat` (the sign of a
+  house whose room is theirs), `home` and `car`. `day` is their timetable: each line is so
+  `from` an hour until the next one, `at` a place, with a `pose`, what it `does` in words for
+  the phone, and what the person `says` when met there. `"inside": true` is behind a door;
+  `"to"` makes it a drive from `at` to there. Places are lists: the first that there is.
 - **`businesses/`**: `shop` (the name over its door), `price`, `weekly`, `about`. Buying
   one makes `own_<file name>` so: a mission with `"if": "own_arcade"` is work for its
   owner. Bayport's pay for themselves in about eight weeks; a week is not quite three

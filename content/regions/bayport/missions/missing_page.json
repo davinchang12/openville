@@ -1,0 +1,74 @@
+{
+	"id": "bayport.missing_page",
+	"title": {"en": "The Missing Page", "id": "Halaman yang Hilang"},
+	"lead": "bayport.dita",
+	"giver": "bayport.pell",
+	"hours": [],
+	"arc": "dita",
+	"order": 62,
+	"after": ["bayport.short_pay"],
+	"pay": 180,
+	"call": {
+		"en": "Dita. I tore a page out of another man's book once. I'd like it back before I die. Not today. Bring the truck.",
+		"id": "Dita. Kakek pernah nyobek satu halaman dari buku orang. Kakek mau ambil lagi sebelum mati. Bukan hari ini. Bawa pikapmu."
+	},
+	"cast": {"pell": {"who": "bayport.pell", "at": {"pier": "start", "offset": [1.3, 0, 3.0], "turn": 150}}},
+	"steps": [
+		{
+			"do": "talk",
+			"checkpoint": true,
+			"lines": [
+				{"pell": {"en": "Tern Street kept a ledger. One page has my name on it, and what I was paid.", "id": "Tern Street punya buku besar. Satu halaman ada nama Kakek, dan berapa Kakek dibayar."}},
+				{"you": {"en": "Paid for what?", "id": "Dibayar buat apa?"}},
+				{"pell": {"en": "For saying the ground moved. It's in Ashby, on a dead friend's barrel. Halden is buying up his house on Monday.", "id": "Buat bilang tanahnya bergerak. Halamannya di Ashby, di atas tong punya almarhum teman Kakek. Senin rumahnya dibeli Halden."}},
+				{"you": {"en": "You could have said this when I was ten.", "id": "Harusnya Kakek bilang waktu aku umur sepuluh."}},
+				{"pell": {"en": "You bit people when you were ten.", "id": "Waktu umur sepuluh kamu suka gigit orang."}}
+			]
+		},
+		{
+			"do": "go",
+			"to": {"town": "Ashby", "road": true},
+			"within": 14,
+			"by": "wheels",
+			"checkpoint": true,
+			"task": {"en": "Drive to Ashby.", "id": "Nyetir ke Ashby."}
+		},
+		{
+			"do": "take",
+			"thing": "page",
+			"model": {
+				"parts": [
+					{"type": "rounded", "size": [0.2, 0.012, 0.28], "radius": 0.005, "offset": [0, 0.87, 0], "color": "wall_sand", "material": "cloth"},
+					{"type": "cylinder", "size": [0.4, 0.86, 0.4], "offset": [0, 0.43, 0], "color": "wood", "material": "wood"}
+				]
+			},
+			"at": {"town": "Ashby", "offset": [0.9, 0, 0.2]},
+			"checkpoint": true,
+			"task": {"en": "Take the page from the barrel by the door.", "id": "Ambil halamannya dari tong di samping pintu."}
+		},
+		{
+			"do": "shake_off",
+			"cars": 1,
+			"checkpoint": true,
+			"say": [
+				{"you": {"en": "Forty names. His is the first.", "id": "Empat puluh nama. Nama Kakek yang pertama."}},
+				{"you": {"en": "And a car with its lights off. Subtle.", "id": "Terus ada mobil lampunya mati. Halus banget."}}
+			],
+			"task": {"en": "Shake off Halden's car, or stop it.", "id": "Lepas dari mobil Halden, atau hentikan."}
+		},
+		{
+			"do": "talk",
+			"who": "pell",
+			"checkpoint": true,
+			"task": {"en": "Bring the page to your grandfather.", "id": "Bawa halamannya ke kakekmu."},
+			"lines": [
+				{"pell": {"en": "You read it.", "id": "Kamu sudah baca."}},
+				{"you": {"en": "It's got pictures of numbers. Yes, I read it.", "id": "Isinya angka semua. Iya, sudah kubaca."}},
+				{"pell": {"en": "The lad with the house has the rest of that book. Tell him, or don't. I've told you. That's the hard one.", "id": "Anak yang punya rumah itu pegang sisa bukunya. Kasih tahu dia, atau nggak usah. Kakek sudah cerita ke kamu. Itu yang paling susah."}}
+			]
+		}
+	],
+	"extras": [{"kind": "under", "seconds": 600}, {"kind": "whole_car"}, {"kind": "unseen"}],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}
