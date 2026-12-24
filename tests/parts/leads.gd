@@ -467,7 +467,7 @@ func _what_each_can_do() -> void:
 	var plain := await _hurt_by_a_blow()
 	await _until(6.0, func() -> bool: return player.busy == false and player.is_on_floor())
 	player.get_up()
-	var strength := player.strength
+	var strength: float = player.strength
 	skills.focus = 1.0
 	skills.slow(true)
 	await _until(2.0, func() -> bool: return player.braced >= 1.0)
