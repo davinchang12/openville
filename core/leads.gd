@@ -763,7 +763,7 @@ func why_not(id: String) -> String:
 	var missions := _system("missions")
 	if missions.run and not (missions.run.def.get("both", false) and missions.run.partner(id)):
 		return "mission"
-	if world.wanted.stars > 0 or not world.get_node("Hunters").hunts.is_empty():
+	if world.wanted.stars > 0 or not _system("hunters").hunts.is_empty():
 		return "chase"
 	if not _beside(id) and _fighting():
 		return "fight"
@@ -1039,8 +1039,9 @@ func begin(kept: Dictionary) -> void:
 	changed.emit()
 
 
+## (By its name in the tree only while they are being started: another node may have it.)
 func _system(name_: String) -> Node:
-	return world.get_node(name_.to_pascal_case())
+	return world.systems[name_] if world.systems.has(name_) else world.get_node(name_.to_pascal_case())
 
 
 func _you() -> Vector3:
