@@ -960,7 +960,7 @@ func _process(_delta: float) -> void:
 	if waits != _waits:
 		_waits = waits
 		set_physics_process(not waits)
-	if _waits and _owed > 0.0 and _owed >= _patience():
+	if _owed > 0.0 and not (_waits and _owed < _patience()):
 		_go_on(_owed)
 
 
