@@ -887,7 +887,7 @@ def check_room(path: Path, d: dict, palette: set, clothes: dict) -> None:
 
     for key in ("walls", "floor"):
         colors_of(key, d.get(key, {}))
-    if not is_numbers(d.get("hours"), 2):
+    if "hours" in d and not is_numbers(d["hours"], 2):
         err(path, "hours must be [from, to]")
     lamps = 0
     for i, piece in enumerate(d.get("pieces", [])):
@@ -900,7 +900,7 @@ def check_room(path: Path, d: dict, palette: set, clothes: dict) -> None:
         elif not is_numbers(piece.get("at"), 2):
             err(path, f"{where}.at must be [x, z]")
         colors_of(where, piece)
-        lamps += piece.get("put") in ("pendant", "panel", "spotlight", "floor_lamp", "party_lamp", "nightstand", "couch", "kitchen", "fridge", "lift", "pool_table", "screen") or (piece.get("put") == "neon" and "bright" in piece)
+        lamps += piece.get("put") in ("pendant", "panel", "spotlight", "floor_lamp", "party_lamp", "paper_lamp", "oven", "nightstand", "couch", "kitchen", "fridge", "lift", "pool_table", "screen") or (piece.get("put") == "neon" and "bright" in piece)
     if lamps == 0:
         err(path, "a room needs a lamp")
     for i, who in enumerate(d.get("staff", [])):
@@ -1082,9 +1082,18 @@ def main() -> int:
         for name, shop in region.get("city", {}).get("shops", {}).items():
             if shop.get("counter", "") and shop["counter"] not in items:
                 err(path, f"city.shops.{name}.counter uses unknown item '{shop['counter']}'")
+            if shop.get("walk_in") and shop.get("room") not in rooms:
+                err(path, f"city.shops.{name} can be walked into and needs a room of content/base/rooms")
+            elif shop.get("walk_in"):
+                # (What one buys, whoever serves and the hours are the shop's own: core/main.gd.)
+                own = [key for key in ("hours", "staff", "guests", "sells", "clothes", "deep") if key in rooms[shop["room"]][1]]
+                if own:
+                    err(path, f"city.shops.{name}: the room of a shop with a counter has no {', '.join(own)}")
         for name, room in region.get("city", {}).get("rooms", {}).items():
             if room not in rooms:
                 err(path, f"city.rooms.{name} is an unknown room '{room}'")
+            elif "hours" not in rooms[room][1]:
+                err(path, f"city.rooms.{name}: '{room}' needs hours")
         home = region.get("city", {}).get("home")
         if home is not None:
             check_home(path, home, region.get("city", {}), items)

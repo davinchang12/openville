@@ -1,0 +1,29 @@
+{
+  "id": "base.shop_market",
+  "name": {"en": "Corner market", "id": "Minimarket"},
+  "license": "CC0-1.0",
+  "author": "Openville",
+  "aisle": 0.0,
+  "walls": {"color": "#f3ecd9", "dado": "#3f8f86"},
+  "floor": {"color": "#dcd8cc", "look": "tiles"},
+  "ambient": "#a09a8c",
+  "pieces": [
+    {"put": "panel", "at": [-1.0, 1.9], "bright": 0.95, "reach": 4.4, "light": "#fdf8ec", "wide": 0.3, "long": 1.5},
+    {"put": "panel", "at": [1.0, 1.9], "bright": 0.95, "reach": 4.4, "light": "#fdf8ec", "wide": 0.3, "long": 1.5},
+    {"put": "panel", "at": [0, 4.7], "bright": 1.05, "reach": 4.2, "light": "#fdf8ec", "wide": 1.6, "long": 0.3},
+    {"put": "shelf", "at": 1.55, "by": "left", "of": "groceries", "wide": 1.45, "times": 2, "step": [0, 1.5], "color": "#d8d6cf", "tall": 1.9, "deep": 0.36},
+    {"put": "magazines", "at": 4.45, "by": "left", "wide": 0.95},
+    {"put": "gondola", "at": [-0.98, 2.35], "long": 1.7, "of": "snacks", "tall": 1.3},
+    {"put": "produce", "at": 1.5, "by": "right", "wide": 1.2},
+    {"put": "shelf", "at": 2.95, "by": "right", "of": "snacks", "wide": 1.35, "color": "#d8d6cf", "tall": 1.9, "deep": 0.36, "own": 5},
+    {"put": "counter", "at": [0, 4.65], "wide": 3.0, "color": "#3f8f86", "top": "#efebe2", "till": -1.34, "top_look": "plain"},
+    {"put": "on_sale", "at": [-0.3, 4.55], "of": "sweets"},
+    {"put": "sweet_jars", "at": [0.72, 4.62], "up": 1.027},
+    {"put": "scales", "at": [1.22, 4.66], "up": 1.027},
+    {"put": "fridge", "at": -1.95, "by": "back", "wide": 1.05},
+    {"put": "shelf", "at": 0.45, "by": "back", "of": "drinks", "wide": 2.7, "tall": 0.97, "deep": 0.22, "up": 1.15, "color": "#d8d6cf"},
+    {"put": "baskets", "at": 1.75, "by": "front", "out": 0.32},
+    {"put": "mat", "at": [0, 0.75], "wide": 1.5, "long": 0.8, "color": "#3a4a48"},
+    {"put": "poster", "at": 4.5, "by": "right", "up": 1.75, "wide": 0.7, "tall": 0.95}
+  ]
+}

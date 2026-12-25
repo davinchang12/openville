@@ -199,6 +199,8 @@ What can be fitted is a file in `content/base/attachments/`: its `slot`, the `cl
 
 A shop, bar or lobby one walks into straight from the street is a file in `content/<pack>/rooms/`. The top of `core/room.gd` explains every field, `core/furniture.gd` has the pieces (each `static func` there is something you can `"put"`), and `content/base/rooms/coffee.json` is a short one to start from. Then say over which door it is: `city.rooms` in the region's file, `{"NAME ON THE SIGN": "base.coffee"}`.
 
+A shop with a counter in `city.shops` (`"walk_in": true`) names its room there instead: `"room": "base.shop_market"`. Such a room is only what one sees: hours, clerk and what is for sale are the shop's. Put a `counter` of 3 m at `[0, 4.65]`, and leave free the way behind it, round its right end and down the middle to the door.
+
 A room needs a lamp, a way through it to everything there is to use (`tests/parts/indoors.gd` walks it) and at most 60,000 triangles. What it `sells` is a list of `{"name", "price"}` with what it does: `energy`, `health`, `head` (how much of a drink it is, 0 to 1), a `prop` to hold, or `"does"`: `pass`, `song`, `teach`, `night`, `rent`.
 
 ## Add clothes
