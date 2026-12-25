@@ -14,6 +14,7 @@ const Missions := preload("res://core/missions.gd")
 const MeshBatcher := preload("res://core/mesh_batcher.gd")
 const Shapes := preload("res://core/shapes.gd")
 const Reward := preload("res://core/reward.gd")
+const Screen := preload("res://core/screen.gd")
 
 signal changed
 signal found_one(set_id: String, which: int)
@@ -129,6 +130,9 @@ func _process(delta: float) -> void:
 			if metres > GONE:
 				_take_away(k)
 		elif metres < THERE and not has(spot["set"], spot["nth"]):
+			if not Screen.my_turn():
+				_look = 0.0
+				continue
 			_near[k] = _put(k, spot)
 		if _near.has(k) and metres < nearest and not has(spot["set"], spot["nth"]):
 			nearest = metres

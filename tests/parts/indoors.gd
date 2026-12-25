@@ -273,6 +273,11 @@ func _what_is_near() -> void:
 			var from := Time.get_ticks_usec()
 			_rooms._look(at, _player.camera_rig._camera)
 			took.append(Time.get_ticks_usec() - from)
+		# (They are begun one a picture.)
+		for k in 120:
+			if _rooms._coming.is_empty():
+				break
+			await _t.frames(1)
 		for one: Dictionary in _rooms.places:
 			if at.distance_to(one["facade"].origin) < _rooms.NEAR:
 				there += 1

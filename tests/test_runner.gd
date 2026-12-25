@@ -1736,8 +1736,15 @@ func _run() -> void:
 	var ahead_of: Vector3 = braker._waypoints[mini(2, braker._waypoints.size() - 1)]
 	player.global_position = ahead_of + Vector3(0, 0.5, 0)
 	player.velocity = Vector3.ZERO
-	await frames(240)
-	check(is_instance_valid(braker) and braker.speed < 1.0, "a highway car stops for the player in its lane (%.1f m/s)" % (braker.speed if is_instance_valid(braker) else -1.0))
+	# (Which car is the first, how far off and how fast is not the same in every go: it has the
+	# time it needs, but may not touch you.)
+	var from_there := "from %.0f m at %.1f m/s" % [braker.global_position.distance_to(ahead_of), braker.speed]
+	var it_took := 0
+	while is_instance_valid(braker) and braker.speed >= 0.5 and it_took < 600:
+		await frames(1)
+		it_took += 1
+	var short_of := braker.to_local(player.global_position) if is_instance_valid(braker) else Vector3.ZERO
+	check(it_took < 600 and -short_of.z > 3.0 and absf(short_of.x) < 1.5, "a highway car stops for the player in its lane (%s, %.1f s, %.1f m short of them)" % [from_there, it_took / 60.0, -short_of.z])
 	var hw_victim: Node3D = highway.cars()[0]
 	player.global_position = hw_victim.global_position + Vector3(1.5, 0, 0)
 	await _take(hw_victim)

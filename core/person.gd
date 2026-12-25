@@ -1385,7 +1385,9 @@ func _chase(delta: float) -> void:
 	_route_timer -= delta
 	_route_age += delta
 	if (_route.is_empty() or _route_timer <= 0.0 or (_route_age > STRAIGHT_FOR and _flat(goal, _route_goal) > GOAL_MOVED)) and _may_plan():
+		var began := Time.get_ticks_usec()
 		_route = _plan_route(goal)
+		Screen.spend(Time.get_ticks_usec() - began)
 		_route_goal = goal
 		_route_age = 0.0
 		_route_timer = WAY_FOR if _asked_the_ways else STRAIGHT_FOR

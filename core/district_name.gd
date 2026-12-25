@@ -32,6 +32,8 @@ func setup(world: Node) -> void:
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_label.modulate.a = 0.0
 	world.hud._root.add_child(_label)
+	_fit()
+	get_viewport().size_changed.connect(_fit)
 	world.hud.add_passing(_label, 3, false, true)
 
 
@@ -69,5 +71,9 @@ func _say(what: String) -> void:
 	_told[what] = _clock
 	_label.text = what
 	_shown_for = 0.0
-	_label.add_theme_font_size_override("font_size", 24 if _world.hud.is_small() else 34)
 	_label.reset_size()
+
+
+## (Not as it is said: its letters are made ready in the size it has, core/letters_ready.gd.)
+func _fit() -> void:
+	_label.add_theme_font_size_override("font_size", 24 if _world.hud.is_small() else 34)

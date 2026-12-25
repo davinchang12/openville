@@ -435,6 +435,14 @@ class Pen:
 		for grown in Geometry2D.offset_polygon(PackedVector2Array(ring), by, Geometry2D.JOIN_ROUND):
 			shape(Array(grown), color)
 
+	## What another pen drew, as it is, this far on.
+	func add(other: Pen, by: Vector2) -> void:
+		var first := points.size()
+		points.append_array(Transform3D(Basis(), Vector3(by.x, by.y, 0.0)) * other.points)
+		colors.append_array(other.colors)
+		for index in other.indices:
+			indices.append(first + index)
+
 	func mesh() -> ArrayMesh:
 		var arrays := []
 		arrays.resize(Mesh.ARRAY_MAX)

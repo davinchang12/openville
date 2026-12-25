@@ -2,20 +2,29 @@ extends Node
 ## Gets things ready before they are needed: what takes longer to make than a picture has is
 ## seen as a stumble when it is made at the moment it first comes into sight.
 ##
-## - The shape of every kind of vehicle there is here (core/recipe.gd): a little in every
+## - The shape of what people take in hand or on their back and what is hidden about the
+##   place, and of every kind of vehicle there is here (core/recipe.gd): a little in every
 ##   frame until all are done, more of it while a menu is open. What is needed before its
 ##   turn is finished on the spot, as ever.
 ## - The skin of every kind of animal (core/animal_mesh.gd): likewise, those of the street
 ##   first. None comes out before there is one.
+## - The bodies of the people of the street, in all they wear there: one a frame, under a menu.
+## - How they walk, run and creep (core/body_motion.gd): likewise, one pace a frame.
 ## - What grows and swims in the sea (core/sea_life.gd): one shape a frame, under a menu.
 ## - Every sound: read, and in a browser handed to the page, which plays them.
 ## - Its look (core/shader_warmth.gd), where the graphics card is given its programs one by
 ##   one as they are first drawn with (the Compatibility renderer): only while a menu is
 ##   open, since nothing can be done about how long one takes.
+## - The letters of what is said over the game (core/letters_ready.gd), a few a picture.
 
 const ShaderWarmth := preload("res://core/shader_warmth.gd")
+const LettersReady := preload("res://core/letters_ready.gd")
+const Attachments := preload("res://core/attachments.gd")
+const Parachute := preload("res://core/parachute.gd")
+const Salvage := preload("res://core/salvage.gd")
 const Screen := preload("res://core/screen.gd")
 const AnimalBody := preload("res://core/animal_body.gd")
+const Humanoid := preload("res://core/humanoid.gd")
 
 const SOUNDS := "sounds/"
 ## What goes on for as long as its cause does, beside the engines and sirens of vehicles.
@@ -27,6 +36,8 @@ const ANIMALS_IN_PLAY := 0.03
 
 var _world: Node
 var _models: Array[Dictionary] = []
+var _outfits := Humanoid.outfits()
+var _paces := Humanoid.Motion.SPEEDS.size() * 2  # upright and crouched: so many are left
 var _sounds: Array[Array] = []  # [path, whether it goes on]
 var _warmth: Node3D  # null: not begun, or done
 var _cold := RenderingServer.get_current_rendering_method() == "gl_compatibility" and DisplayServer.get_name() != "headless"
@@ -35,6 +46,17 @@ var _cold := RenderingServer.get_current_rendering_method() == "gl_compatibility
 func setup(world: Node) -> void:
 	_world = world
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	var letters := LettersReady.new()
+	add_child(letters)
+	letters.setup.call_deferred(world)  # (when all who say something stand)
+	for id: String in Content.weapons:
+		_models.append(Attachments.on(id, []).get("model", {}))
+	_models.append_array([Parachute.PACK, Salvage.TANK, Humanoid.BROOM])
+	for find: Dictionary in Content.kinds("finds").values():
+		if find.has("model"):
+			_models.append(find["model"])
+	for item: Dictionary in Content.items.values():
+		_models.append(item.get("model", {}))
 	for id in _kinds():
 		_models.append(Content.vehicles[id].get("model", {}))
 		for what in ["engine_sound", "siren_sound"]:
@@ -81,6 +103,11 @@ func _process(_delta: float) -> void:
 	var skins := AnimalBody.Shape.make_next(maxf(left, 0.0))
 	if in_menu:
 		_world.systems["sea_life"].make_next()
+		if _paces > 0:
+			_paces -= 1
+			Humanoid.Motion.gait(_paces / 2, _paces % 2 == 0)
+		elif not _outfits.is_empty():
+			Humanoid.Body.of.callv(_outfits.pop_back())
 	if not _sounds.is_empty():
 		_have(_sounds.pop_front())
 	if _models.is_empty() and _sounds.is_empty() and skins and not _cold:

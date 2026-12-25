@@ -223,6 +223,13 @@ func _bar(color: Color, most: float) -> ProgressBar:
 	return bar
 
 
+## Only where it is another one: a control told its type lays all it says anew, and this is
+## done with every line that is spoken.
+static func _set_type(one: Control, what: StringName, type: int) -> void:
+	if not one.has_theme_font_size_override(what) or one.get_theme_font_size(what) != type:
+		one.add_theme_font_size_override(what, type)
+
+
 ## Lays everything out for the screen as it is: a laptop's with the minimap at the foot, a
 ## touch screen's with it at the top, where no thumb rests, and smaller on a phone.
 func _place() -> void:
@@ -254,7 +261,7 @@ func _place() -> void:
 	# wide enough for what is said to begin beside it.)
 	if touched and small and (narrow or screen.x > 700.0):
 		_speed.position = Vector2(margin, map.end.y + BARS_HIGH)
-	_speed.add_theme_font_size_override("font_size", 26 if small else 32)
+	_set_type(_speed, "font_size", 26 if small else 32)
 	if _phone:
 		_phone.size = _phone.size_on(screen)
 		_phone.position = Vector2(screen.x - _phone.size.x - (12.0 if small else margin), (screen.y - _phone.size.y) * (0.5 if small else 1.0) - (0.0 if small else margin * 0.7))
@@ -273,8 +280,8 @@ func _place() -> void:
 	line = minf(line, room.size.x - margin)
 	var from := clampf((screen.x - line) * 0.5, room.position.x, room.end.x - line) - screen.x * 0.5
 	var type := 17 if small else 21
-	_subtitle.add_theme_font_size_override("normal_font_size", type)
-	_subtitle.add_theme_font_size_override("bold_font_size", type)
+	_set_type(_subtitle, "normal_font_size", type)
+	_set_type(_subtitle, "bold_font_size", type)
 	_subtitle.offset_left = from
 	_subtitle.offset_right = from + line
 	_subtitle.offset_bottom = minf(-26.0 if small else -64.0, room.end.y - screen.y - (22.0 if narrow else 12.0))
@@ -333,7 +340,7 @@ func _fit_money(room: float) -> void:
 	for one: Array in [[_money, 22 if is_small() else 28], [_delta, 17 if is_small() else 20]]:
 		var label: Label = one[0]
 		var wide := label.get_theme_font("font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, one[1]).x
-		label.add_theme_font_size_override("font_size", mini(one[1], int(one[1] * room / wide)) if wide > room else one[1])
+		_set_type(label, "font_size", mini(one[1], int(one[1] * room / wide)) if wide > room else one[1])
 
 
 # --- What comes and goes ------------------------------------------------------------------

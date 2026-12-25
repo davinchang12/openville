@@ -18,6 +18,7 @@ extends Node
 const CityPlan := preload("res://core/city_plan.gd")
 const PersonScript := preload("res://core/person.gd")
 const Quality := preload("res://core/quality.gd")
+const Screen := preload("res://core/screen.gd")
 
 ## Seconds between two looks: at most one person and one car come out in each.
 const LOOK := 0.1
@@ -48,8 +49,9 @@ const TRIES := 6
 ## people, and so many cars, may find none before that is taken to mean there is no room.
 const TRIES_AT_FIRST := 40
 const NO_ROOM := 5
-## So many a picture while a menu has the screen or it is dark: nobody sees them come.
-const UNSEEN := 3
+## While a menu has the screen or it is dark nobody sees them come: one a picture, and more
+## for as long as this share of its time is not over.
+const WHILE_UNSEEN := 0.2
 
 var world: Node
 ## The people and officers that are out because of this.
@@ -58,6 +60,7 @@ var officers: Array[Node3D] = []
 
 ## The street is not full yet, and nobody is looking.
 var filling := false
+var _a_car_next := false
 var _found_none := [0, 0]  # people, cars
 var _no_place := false  # for the last one there should have been
 
@@ -127,7 +130,7 @@ func _town_people() -> Dictionary:
 
 func _process(delta: float) -> void:
 	if filling:
-		filling = _more(_at, 1 if world.city.gently else UNSEEN, 1 if world.city.gently else UNSEEN) and (world.city.unhurried or world.city.gently)
+		_fill_on()
 	_look_in -= delta
 	# (Half a look after the people: to make somebody and a car in one picture is felt.)
 	if _cars_due and _look_in <= LOOK * 0.5:
@@ -143,6 +146,8 @@ func _process(delta: float) -> void:
 	if at.distance_to(_at) > JUMP:
 		_fill(at)
 		return
+	if filling:
+		return
 	_going = _going.lerp((at - _at) / passed, 0.2)
 	_at = at
 	_near(at)
@@ -151,7 +156,7 @@ func _process(delta: float) -> void:
 
 
 ## All of them at once, wherever there is room: nobody has seen this street before. (Or, while
-## nobody sees it, a few a picture.)
+## nobody sees it, bit by bit.)
 func _fill(at: Vector3) -> void:
 	_at = at
 	_going = Vector3.ZERO
@@ -160,21 +165,29 @@ func _fill(at: Vector3) -> void:
 	filling = _plan.streamed and (world.city.unhurried or world.city.gently)
 	_found_none = [0, 0]
 	if not filling:
-		_more(at, 60 + NO_ROOM, 40 + NO_ROOM)
+		for n in 60 + NO_ROOM:
+			if not _one(0):
+				break
+		for n in 40 + NO_ROOM:
+			if not _one(1):
+				break
 
 
-## So many more people and cars at most. False: there are enough, or there is no more room.
-func _more(at: Vector3, someone: int, cars: int) -> bool:
-	var came := false
-	for n in someone:
-		if not _people(at, true) and not _once_more(0):
-			break
-		came = true
-	for n in cars:
-		if not _cars(at, true) and not _once_more(1):
-			break
-		came = true
-	return came
+## The next of them, a person and a car by turns.
+func _fill_on() -> void:
+	var until := Time.get_ticks_usec() + int(Screen.between * 1e6 * WHILE_UNSEEN)
+	while filling:
+		_a_car_next = not _a_car_next
+		var came := _one(int(_a_car_next)) or _one(int(not _a_car_next))
+		filling = came and (world.city.unhurried or world.city.gently)
+		if Time.get_ticks_usec() >= until or world.city.gently:
+			return
+
+
+## One more to fill the street with, a person (0) or a car (1). False: there are enough, or
+## there is no more room.
+func _one(what: int) -> bool:
+	return (_people(_at, true) if what == 0 else _cars(_at, true)) or _once_more(what)
 
 
 ## One that found no place (each looks at random) is not the end of it: a street downtown was
@@ -216,10 +229,10 @@ func _people(at: Vector3, first: bool) -> bool:
 	var most := wanted("people", at)
 	var own := maxi(0, most - get_tree().get_node_count_in_group(&"passengers"))
 	_too_many(people, own)
-	if people.size() < own and _found(_out_on_a_block(&"pedestrian", at, first)):
+	if people.size() < own and (first or Screen.my_turn()) and _found(_out_on_a_block(&"pedestrian", at, first)):
 		return true
 	var beat := int(world.region.get("police", {}).get("foot_patrol", 0)) if most > 0 else 0
-	return officers.size() < beat and _found(_out_on_a_block(&"officer", at, first))
+	return officers.size() < beat and (first or Screen.my_turn()) and _found(_out_on_a_block(&"officer", at, first))
 
 
 ## Forgets those that are gone, and sends in those too far behind you.
@@ -389,6 +402,8 @@ func _cars(at: Vector3, first: bool) -> bool:
 
 
 func _on_the_road(vehicle: String, at: Vector3, first: bool) -> bool:
+	if not first and not Screen.my_turn():
+		return false
 	return world.traffic.spawn_near(vehicle, _lanes, func(pos: Vector3) -> bool: return _may_come_out(pos, at, CARS, first) and (not first or _dice.randf() < HIDDEN or _in_sight(pos, at)), TRIES_AT_FIRST if first else TRIES) != null
 
 

@@ -10,6 +10,7 @@ extends Node
 const OUT := &"passengers"
 const PersonScript := preload("res://core/person.gd")
 const Population := preload("res://core/population.gd")
+const Screen := preload("res://core/screen.gd")
 
 ## How near you have to be for anyone to be out (m), and from where they are let go again.
 const OUT_FROM := 105.0
@@ -30,6 +31,7 @@ var world: Node
 ## Twelve numbers, one for each two hours: how many wait at a stop with a "share" of 1.
 var hours: Array = []
 var _stops: Dictionary = {}  # key -> {at, spots, way, share, who: {spot -> person}, here}
+var _to_fill: Array[Dictionary] = []  # those of them where everybody should stand already
 var _walking: Array[Node3D] = []  # got out, on their way off
 ## Those who get out in a hurry: [what of, its doors, how many are in there still, the next in (s)].
 var _hurrying: Array[Array] = []
@@ -75,6 +77,8 @@ func waiting(key: Variant) -> int:
 func _process(delta: float) -> void:
 	if not _hurrying.is_empty():
 		_hurry(delta)
+	if not _to_fill.is_empty() and Screen.my_turn():
+		_one_stands_there()
 	_look -= delta
 	if _look > 0.0 or _stops.is_empty():
 		return
@@ -110,30 +114,50 @@ func _keep(stop: Dictionary, far: float, you: Vector3) -> void:
 		elif who[spot].state != "busy":  # (scared off, or hurt: not waiting any more)
 			_walking.append(who[spot])
 			who.erase(spot)
-	var room := 1.0 if Materials.high_quality else Population.SMALL_DEVICE
-	var wanted := mini(roundi(Population.at_hour(hours, world.day_night.time_of_day) * float(stop["share"]) * room), stop["spots"].size())
 	var at_once: bool = not stop["here"] and (far > UNSEEN or stop["skipped"])
 	stop["here"] = true
 	stop["skipped"] = false
-	while who.size() < wanted and _now - float(stop["called"]) > QUIET_AFTER:
-		var free := range(stop["spots"].size()).filter(func(spot: int) -> bool: return not who.has(spot))
-		var spot: int = free[_dice.randi() % mini(free.size(), 4)]
-		var there: Transform3D = stop["spots"][spot]
-		var from := there.origin
-		var way: Array[Vector3] = []
-		if not at_once:
-			# (Up the way they would leave by, from as much of it as is out of your sight.)
-			way.assign(stop["way"])
-			if way.is_empty() or way[-1].distance_to(you) < UNSEEN:
-				return
-			way.reverse()
-			from = way.pop_front()
+	if at_once:
+		_to_fill.append(stop)
+	if not _to_fill.is_empty() or not _wants_more(stop):
+		return
+	# (Up the way they would leave by, from as much of it as is out of your sight.)
+	var way: Array[Vector3] = []
+	way.assign(stop["way"])
+	if way.is_empty() or way[-1].distance_to(you) < UNSEEN:
+		return
+	way.reverse()
+	_one_comes(stop, way)
+
+
+func _wants_more(stop: Dictionary) -> bool:
+	var room := 1.0 if Materials.high_quality else Population.SMALL_DEVICE
+	var wanted := mini(roundi(Population.at_hour(hours, world.day_night.time_of_day) * float(stop["share"]) * room), stop["spots"].size())
+	return stop["who"].size() < wanted and _now - float(stop["called"]) > QUIET_AFTER
+
+
+## The next of those who have long been waiting, one a picture.
+func _one_stands_there() -> void:
+	var stop: Dictionary = _to_fill[-1]
+	if stop["here"] and _wants_more(stop):
+		_one_comes(stop, [])
+	else:
+		_to_fill.pop_back()
+
+
+## Someone takes a place at a stop: up the way, or there already where there is none.
+func _one_comes(stop: Dictionary, way: Array[Vector3]) -> void:
+	var who: Dictionary = stop["who"]
+	var free := range(stop["spots"].size()).filter(func(spot: int) -> bool: return not who.has(spot))
+	var spot: int = free[_dice.randi() % mini(free.size(), 4)]
+	var there: Transform3D = stop["spots"][spot]
+	var from := there.origin
+	if not way.is_empty():
+		from = way.pop_front()
 		way.append(there.origin)
-		var one := _someone(from)
-		who[spot] = one
-		one.do({"way": [] if at_once else way, "pose": [POSES[_dice.randi() % POSES.size()], "stand"], "face": there.origin - there.basis.z * 4.0, "seconds": 1e6})
-		if not at_once:
-			return
+	var one := _someone(from)
+	who[spot] = one
+	one.do({"way": way, "pose": [POSES[_dice.randi() % POSES.size()], "stand"], "face": there.origin - there.basis.z * 4.0, "seconds": 1e6})
 
 
 func _someone(at: Vector3) -> Node3D:
@@ -204,7 +228,7 @@ func all_out(of: Node3D, doors: Array[Vector3], many: int) -> void:
 func _hurry(delta: float) -> void:
 	for one: Array in _hurrying:
 		one[3] -= delta
-		if one[3] > 0.0 or not is_instance_valid(one[0]):
+		if one[3] > 0.0 or not is_instance_valid(one[0]) or not Screen.my_turn():
 			continue
 		one[3] = HURRY
 		one[2] -= 1

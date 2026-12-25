@@ -14,13 +14,14 @@ player's device, faster or slower; how long its graphics card takes nobody can t
 Without it the pictures are real and the times are not. --slow slows the page's thread down,
 as Chrome's own tools do for a phone. --screen has it think the screen shows that many
 pictures a second (Chrome's own here shows 60). --profile has Chrome say which functions the time
-goes to, which itself takes time. --each times every script of the game. --share plays only that much of each stretch. --check fails
+goes to, which itself takes time. --each times every script of the game, and says who it was in the longest pictures. --share plays only that much of each stretch. --check fails
 when the game takes more than LIMITS; with --than, only if it is also clearly slower than that
 other build, played after it. Every time is in milliseconds.
 """
 import functools
 import http.server
 import json
+import math
 import pathlib
 import statistics
 import sys
@@ -40,15 +41,22 @@ FEW = 30  # frames: a median of fewer says nothing
 # Put down somewhere else, the city is built round you first: with so much time a picture, so a
 # picture takes four times as long until it stands. How long that is goes by the machine, and
 # a median over both says no more than which of them was longer. So they are held against
-# main one by one, and how long it took. (Not as a phone: there it never stood in
-# the time there is, on main either.)
+# main one by one, and how long it took. (Not as a phone: there it seldom stands in the time
+# there is, on main either, so all of it is one.)
 STANDS = "until the city stands"
-BUILDING, STANDING = ", the city being built", ", the city standing"
+BUILDING, STANDING, LIT = ", the city being built", ", the city standing", ", in the light"
+# Until the light comes back nobody sees how late a picture is, and as much as can be is built
+# then: that is not held against a build, but how long it stays dark is, in ms. The game's own
+# clock ends it at the latest (LONGEST_DARK in core/menu.gd), not how fast the machine is.
+# (December 2026: a laptop 490 to 970, a phone 2800 to 4300.)
+DARK = "until the light comes back"
+LONGER = 300  # ms, than on main
 LIMITS = {
     "browser": {
         "steps, physics and scripts": 0.55,  # yardsticks, the median of a stretch
         "work": 0.95,  # the same, with all that drawing takes
         STANDS: 400,  # yardsticks, once
+        DARK: 1500,  # ms, once
         "hitch": 50,  # ms; and so many yardsticks:
         "hitch in yardsticks": 4.5,
         "hitches": 4,  # in the whole route
@@ -57,6 +65,7 @@ LIMITS = {
     "phone": {
         "steps, physics and scripts": 0.65,
         "work": 1.0,
+        DARK: 4700,
         "hitch": 120,
         "hitch in yardsticks": 3.0,
         "hitches": 6,
@@ -265,6 +274,8 @@ def report(got: dict) -> list:
         early = [program["took"] for program in got["programs"] if program["at"] < got["marks"][0]["at"]]
         lines.append(f"- before the first stretch (loading, the title): {len(early)} shaders made, {sum(early):.0f} ms")
     for index, one in enumerate(got["stretches"]):
+        if one.get("light"):
+            lines.append(f"- {one['stretch']}: it was dark for {one['light'][0] / 1000:.1f} s, {one['light'][1]} frames")
         if one.get("stood"):
             lines.append(f"- {one['stretch']}: the city stood after {one['stood'][0] / 1000:.1f} s, {one['stood'][1]} frames")
         lines.append(f"- {one['stretch']}: " + ", ".join(f"{key} {one[key]}" for key in ["rescues", "stars", "people", "cars", "nodes", "draw_calls"]))
@@ -278,27 +289,33 @@ def report(got: dict) -> list:
         for program in sorted(made, key=lambda program: -program["took"])[:12]:
             lines.append(f"  - shader, {program['took']:.0f} ms: {' '.join(program['uniforms'])} ({' '.join(d for d in program['defines'] if not d.endswith('_USED'))})")
         worst = sorted(one["hitches"], key=lambda h: -sum(one["frames"][h[0]][2:7]))[:6]
-        for number, added in worst:
+        for number, added, took, rest in worst:
             frame = one["frames"][number]
             lines.append(f"  - frame {number}: {frame[1]} steps; " + ", ".join(f"{PARTS[k]} {frame[2 + k] / 1000:.0f}" for k in range(len(PARTS)))
-                         + f"; {frame[7]} nodes came in " + str(dict(sorted(added.items(), key=lambda kv: -kv[1])[:6])))
+                         + f"; {frame[7]} nodes came in " + str(dict(sorted(added.items(), key=lambda kv: -kv[1])[:6]))
+                         + (f"; {dict(sorted(took.items(), key=lambda kv: -kv[1])[:8])} ms" if took else "") + f"; the rest: {rest}")
     return lines
 
 
-def spells(stretch: dict, turns: list) -> list:
+def spells(stretch: dict, turns: list, limits: dict) -> list:
     """What of a stretch is judged by itself: (its name, its frames, how long its turns took)."""
-    name, frames = stretch["stretch"], stretch["frames"]
-    if not stretch.get("stood"):
-        return [(name + (BUILDING if name == "arrested" else ""), frames, [took for _, took in turns])]
-    took_ms, count = stretch["stood"]
-    then = stretch["page"][0] + took_ms
-    both = [(name + BUILDING, frames[:count], [took for at, took in turns if at < then]),
-            (name + STANDING, frames[count:], [took for at, took in turns if at >= then])]
+    name, frames, begin = stretch["stretch"], stretch["frames"], stretch["page"][0]
+    if name != "arrested":
+        return [(name, frames, [took for _, took in turns])]
+    if not stretch["light"]:
+        return []  # (dark to the end: that is too long by itself)
+    lit_ms, lit = stretch["light"]
+    turns = [(at, took) for at, took in turns if at >= begin + lit_ms]
+    if STANDS not in limits:
+        return [(name + LIT, frames[lit:], [took for _, took in turns])] if frames[lit:] and turns else []
+    stood_ms, stood = stretch["stood"] or [math.inf, len(frames)]
+    both = [(name + BUILDING, frames[lit:stood], [took for at, took in turns if at < begin + stood_ms]),
+            (name + STANDING, frames[max(lit, stood):], [took for at, took in turns if at >= begin + stood_ms])]
     return [one for one in both if len(one[1]) >= FEW and one[2]]
 
 
 def figures(got: dict, limits: dict) -> tuple:
-    """What a stretch takes (by its name and what of it, in yardsticks), the hitches, and the
+    """What a stretch takes (by its name and what of it, in yardsticks, DARK in ms), the hitches, and the
     shaders made while playing."""
     times, hitches, shaders = {}, [], []
     # (One for all of it: timed for so short a while, a single one is a tenth off either way.)
@@ -307,12 +324,14 @@ def figures(got: dict, limits: dict) -> tuple:
         turns = turns_of(got, one)
         if not one["frames"]:
             continue
-        for name, frames, work in spells(one, turns):
+        for name, frames, work in spells(one, turns, limits):
             times[name, "steps, physics and scripts"] = statistics.median(sum(frame[2:5]) / 1000 for frame in frames) / yard
             times[name, "work"] = share(work, 0.5) / yard
-        if STANDS in limits and "stood" in one and one["stretch"] == "arrested":
+        if one["stretch"] == "arrested":
             begin, end = one["page"]
-            times[one["stretch"], STANDS] = (one["stood"][0] if one["stood"] else end - begin) / yard
+            times[one["stretch"], DARK] = one["light"][0] if one["light"] else end - begin
+            if STANDS in limits:
+                times[one["stretch"], STANDS] = (one["stood"][0] if one["stood"] else end - begin) / yard
         hitches += [f"{took:.0f} ms, {(at - one['page'][0]) / 1000:.0f} s into {one['stretch']}" for at, took in turns if took > max(limits["hitch"], limits["hitch in yardsticks"] * yard)]
         first, then = got["marks"][index * 2:index * 2 + 2]
         shaders += [f"{' '.join(program['uniforms'][:3])} ({one['stretch']})" for program in got["programs"] if first["at"] <= program["at"] <= then["at"]]
@@ -329,7 +348,10 @@ def too_slow(got: dict, limits: dict, than: dict = None) -> list:
         other = others.get((stretch, what), 0.0)
         if than and not other and stretch.endswith((BUILDING, STANDING)):
             continue  # (one of the two had no such spell, and how long it took is held against main as well)
-        if took > limits[what] and took > other * SLOWER:
+        if what == DARK:
+            if took > limits[what] and (not than or took > other + LONGER):
+                out.append(f"{stretch}: {what} {took:.0f} ms (from {limits[what]} on it is looked into)" + (f"; on main {other:.0f}, on this machine" if than else ""))
+        elif took > limits[what] and took > other * SLOWER:
             out.append(f"{stretch}: {what} {took:.2f} yardsticks{'' if what == STANDS else ' a frame'} (from {limits[what]} on it is looked into)" + (f"; on main {other:.2f}, on this machine" if other else ""))
     for what, ours, theirs in (("hitches", hitches, other_hitches), ("shaders", shaders, other_shaders)):
         if len(ours) > limits[what] and (not than or len(ours) > len(theirs) + MORE):

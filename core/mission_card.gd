@@ -104,7 +104,7 @@ func _place() -> void:
 	_panel.position = Vector2((size.x - wide) * 0.5, maxf(12.0, high))
 	var hud: Node = missions.world.hud
 	var type := 15 if hud.is_small() else 17
-	_task_text.add_theme_font_size_override("font_size", type)
+	hud._set_type(_task_text, "font_size", type)
 	var line: float = hud.passing_width(minf(size.x * 0.46, 520.0) if size.x > size.y else size.x) - 36.0  # (its own edges)
 	_task_text.text = hud.in_lines(_task_was, _task_text.get_theme_font("font"), type, line)
 	_task.reset_size()
