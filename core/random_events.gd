@@ -176,10 +176,14 @@ func _may_begin() -> bool:
 			and get_tree().get_nodes_in_group("objective").is_empty() and world.systems.get("scenarios") != null
 
 
+func _shut_for_a_storm() -> bool:
+	return world.weather != null and world.weather.shuts()
+
+
 ## Someone who knows you from last time (core/aftermath.gd), or something new. Not in a storm
 ## that shuts the city: nobody stands about in that, and there is no till to rob.
 func _pick() -> void:
-	if not _may_begin() or (world.weather != null and world.weather.shuts()):
+	if not _may_begin() or _shut_for_a_storm():
 		return
 	var again: Dictionary = world.systems["aftermath"].somebody_you_know()
 	if not again.is_empty() and begin(again, {}, false):
@@ -213,7 +217,7 @@ func _on_dented(car: Node3D) -> void:
 ## Off a ramp: somebody saw that.
 func _on_flown(id: String, _metres: float, good: bool) -> void:
 	flew = "flew" if good else "fell"
-	if not good or not can_process() or not _may_begin() or _now - _over_at < CATCH_BREATH:
+	if not good or not can_process() or not _may_begin() or _shut_for_a_storm() or _now - _over_at < CATCH_BREATH:
 		return
 	for what: Dictionary in Content.kinds("events").values():
 		if what["place"] == "ramp" and _now - _last.get(what["id"], -INF) > SAME_AGAIN * 0.25:

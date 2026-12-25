@@ -671,8 +671,8 @@ func _over_the_days() -> void:
 	_t.check(seen.size() >= 6, "of %d kinds" % seen.size())
 	_main.day_night.time_of_day = 12.0
 	_fresh()
-	_t.check(_in_a_storm_and_after(), "in a storm that shuts the city nothing begins, and when it is over it does again")
 	_events.process_mode = Node.PROCESS_MODE_INHERIT
+	_t.check(_in_a_storm_and_after(), "in a storm that shuts the city nothing begins, nor for a jump off a ramp, and when it is over it does again")
 	_fresh()
 
 
@@ -688,6 +688,9 @@ func _in_a_storm_and_after() -> bool:
 			_events._next_in = 0.0
 			if _events.now_on.is_empty() and _events._to_make.is_empty():
 				_events._process(0.25)
+		if sky == "tropical_storm":
+			var jumps: Node = _main.systems["stunt_jumps"]
+			jumps.flown.emit(jumps._ramps.keys()[0], 20.0, true)
 		began[sky] = not _events.now_on.is_empty() or not _events._to_make.is_empty()
 	return not began["tropical_storm"] and began["clear"]
 
