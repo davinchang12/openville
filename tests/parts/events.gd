@@ -75,6 +75,7 @@ var _rng := RandomNumberGenerator.new()
 var _said: Array[String] = []
 var _yours: Node3D
 var _cars := 0
+var _passers_by: Array[Node3D] = []
 
 
 func run(t: Node) -> void:
@@ -119,7 +120,7 @@ func _world() -> void:
 	for car in _main.traffic.cars():
 		_main.traffic.retire(car)
 	_main.traffic._respawn_timer = INF
-	for system: String in ["events", "reactions"]:
+	for system: String in ["events", "aftermath", "reactions"]:
 		_main.systems[system].process_mode = Node.PROCESS_MODE_INHERIT
 	_t.quickly()
 
@@ -150,6 +151,11 @@ func _fresh() -> void:
 	_events._next_in = INF
 	_after.restore({})
 	_main.systems["reactions"]._grudges.clear()
+	_main.systems["reactions"]._films.clear()
+	for one: Node3D in _passers_by:
+		if is_instance_valid(one):
+			one.queue_free()
+	_passers_by.clear()
 	_main.systems["missions"].messages.clear()
 	_main.wanted.clear()
 	GameState.put_down()
@@ -197,7 +203,7 @@ func _play(what: Dictionary, kind: String, how: String, steps: Array) -> String:
 	_fresh()
 	await _t.frames(3)
 	if not await _begin(what):
-		return "it does not begin"
+		return "it does not begin (%d stars, %s)" % [_main.wanted.stars, _events.stage]
 	var end: Dictionary = what["ends"][how]
 	var hat := false
 	for step: Array in steps:
@@ -335,7 +341,7 @@ func _do(step: Array) -> void:
 			if _main.get_tree().get_nodes_in_group("police").is_empty():
 				_main.spawn_cop_at(who.global_position + Vector3(0, 0, 5))
 		"take":
-			if _player.vehicle == null:
+			if is_instance_valid(_events.cars[0]) and not _events.cars[0].is_queued_for_deletion():
 				_stand(_events.cars[0].door().origin)
 				_events.cars[0].got_in(_player)
 		"pull_up":
@@ -347,7 +353,8 @@ func _do(step: Array) -> void:
 		"race":
 			_yours.global_position = _events.goal + Vector3.UP * 0.1
 		"lose":
-			_events.cars[1].global_position = _events.goal
+			if is_instance_valid(_events.cars[1]):
+				_events.cars[1].global_position = _events.goal
 		"pick":
 			_stand(_events._things[0]["node"].global_position)
 			_events._things[0]["node"].interact(_player)
@@ -379,7 +386,7 @@ func _people_come_by() -> void:
 	var who: Node3D = _events.one_of("busker")
 	_stand(who.global_position + Vector3(0, 0, 3.0))
 	if Nearby.around(&"npc", who.global_position, 16.0).size() < 9:
-		Strangers.make(_main, _main.npc_root, _rng, who.global_position + Vector3(0, 0, 7.0 + _rng.randf() * 4.0), &"pedestrian", {}).fighter = false
+		_passers_by.append(Strangers.make(_main, _main.npc_root, _rng, who.global_position + Vector3(0, 0, 7.0 + _rng.randf() * 4.0), &"pedestrian", {}))
 
 
 static func _flat(a: Vector3, b: Vector3) -> float:
@@ -470,7 +477,7 @@ func _over_the_days() -> void:
 		seen[one[1]] = seen.get(one[1], 0) + 1
 	print("EVENTS in four days of the game: %d, one on for %.0f%% of the time, the least from one to the next %.0f s: %s" % [began.size(), on * 100.0 / seconds, least, seen])
 	_t.check(began.size() >= 12 and began.size() <= 60, "things happen now and then: %d in four days of the game" % began.size())
-	_t.check(on < seconds * 0.5, "and for most of the time nothing does (%.0f%%)" % (on * 100.0 / seconds))
+	_t.check(on < seconds * 0.4, "and for most of the time nothing does (%.0f%%)" % (on * 100.0 / seconds))
 	_t.check(twice == 0 and too_soon == 0, "never the same one twice running, nor again within a day (%d, %d)" % [twice, too_soon])
 	_t.check(wrong.is_empty(), "each at its hours (%s)" % [wrong])
 	_t.check(seen.size() >= 6, "of %d kinds" % seen.size())
@@ -552,7 +559,7 @@ func _the_police() -> void:
 	_fresh()
 	_after.owed = 1
 	for told: bool in [false, true]:
-		_main.wanted.learn({"kind": "damage", "where": _player.global_position, "known": false, "who": GameState.who})
+		_main.wanted.alarmed("damage", _player.global_position)
 		_t.check((_main.wanted.heat > 0.0) == told, "%s" % ["and only once" if told else "you did the police a good turn: something small is let go"])
 	_main.wanted.clear()
 

@@ -52,15 +52,15 @@ const WANTS := ["", "run", "run_out", "flee", "fight", "rob", "attack", "give_up
 ## Seconds before the first, and from one to the next: after one you noticed, and after one you
 ## did not. No kind comes again within SAME_AGAIN (a day of the game), nor twice running.
 const FIRST_AFTER := 45.0
-const BETWEEN := Vector2(150.0, 320.0)
-const UNNOTICED := Vector2(35.0, 70.0)
+const BETWEEN := Vector2(200.0, 400.0)
+const UNNOTICED := Vector2(60.0, 120.0)
 const SAME_AGAIN := 1440.0
 ## What comes of a knock you dealt does not wait for its turn, only this long (s).
 const CATCH_BREATH := 25.0
 ## Forgotten once you are this far away (m).
 const FORGOTTEN := 135.0
 ## Nor does it wait for you longer than this (s).
-const WAITS := 150.0
+const WAITS := 90.0
 ## It begins when you are this near (m); you can notice it from NOTICE in the open, and from
 ## HEARD anyway.
 const BEGINS := 24.0
@@ -506,7 +506,7 @@ func _go_on() -> void:
 	var about: String = now_on["stages"].get(stage, {}).get("about", now_on.get("about", ""))
 	var at := where_is(about)
 	var gap := _flat(at, world.wanted.player_position())
-	if not noticed and (gap < HEARD or (gap < NOTICE and world.wanted._clear_line(world.wanted.player_position(), at))):
+	if not noticed and (gap < HEARD or (gap < NOTICE and _in_sight(at))):
 		noticed = true
 		_put_mark()
 	if _mark:
@@ -544,6 +544,11 @@ func _go_on() -> void:
 		if so:
 			_on_to(rule["to"])
 			return
+
+
+## Can you see it from where you are? (Over the roof of a car, where one is in it: that you see.)
+func _in_sight(at: Vector3) -> bool:
+	return world.wanted._clear_line(world.wanted.player_position(), at + Vector3.UP * (1.2 if not cars.is_empty() else 0.0))
 
 
 ## The next stage, or how it ends.

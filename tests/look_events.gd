@@ -12,8 +12,6 @@ const PEOPLE := [Vector3(-4.6, 1.7, 3.4), Vector3(0.0, 0.95, -0.7), 58.0]
 const CARS := [Vector3(-7.5, 2.4, 6.5), Vector3(-1.4, 0.7, -1.6), 56.0]
 ## Two drivers, between their cars and the houses.
 const DRIVERS := [Vector3(0.4, 2.0, 6.2), Vector3(-1.3, 0.8, -1.2), 58.0]
-## A race needs room ahead of it before the corner (m down that street).
-const RACE_FROM := 18.0
 
 var _look: Node
 var _main: Node
@@ -62,8 +60,13 @@ func _in_the_street() -> void:
 		await _look._go(STREET + Vector3(0, 0, 30.0))
 		_clear_the_way()
 		await _look._wait(4)
-		_at = STREET + Vector3(0, 0, RACE_FROM if kind == "street_race" else 0.0)
-		if not _events.begin(Content.kinds("events")["base." + kind], {"at": _at, "yaw": PI * 0.5}):
+		var begun := false
+		for back in 8:  # (a race needs room ahead of it before the corner)
+			_at = STREET + Vector3(0, 0, back * 5.0)
+			begun = begun or _events.begin(Content.kinds("events")["base." + kind], {"at": _at, "yaw": PI * 0.5})
+			if begun:
+				break
+		if not begun:
 			_look._not_drawn("event_" + kind, "no room for it")
 			continue
 		await _seen("event_" + kind, one[1], _at, 50)
