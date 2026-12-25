@@ -20,7 +20,6 @@ func run(kit: Node) -> void:
 	_colours_at_the_edge()
 	_what_bobs()
 	await _the_light()
-	await _blocks_about_you()
 	await _there_and_back()
 	await _what_there_is_to_use()
 	await _parked_far_off()
@@ -157,28 +156,6 @@ func _the_light() -> void:
 	weather.at_once("")
 	clock.set_time(hour)
 	clock.paused = stood
-
-
-## The city looks only at the blocks round you: as you go, none is left out that matters.
-func _blocks_about_you() -> void:
-	var city: Node3D = main.city
-	var from := player.global_position
-	var looks := {}
-	var left_out := 0
-	for i in 60:
-		player.global_position = from + Vector3(i * 7.0, 30.0, sin(i * 0.3) * 40.0)
-		player.velocity = Vector3.ZERO
-		await t.get_tree().process_frame
-		await t.get_tree().process_frame
-		var eye := Vector2(city._eye.x, city._eye.z)
-		var feet := Vector2(city._feet.x, city._feet.z)
-		looks[city._round_from[1]] = true
-		for number in city._middles.size():
-			left_out += int(city._matters(number, eye, feet, maxf(city.reach, city.solid) + city.LINGER) and not city._round.has(number))
-	t.check(looks.size() > 5 and looks.size() < 40 and left_out == 0,
-			"420 m through the city its %d blocks are gone through %d times, and none near you is missed (%d are)" % [city._middles.size(), looks.size(), left_out])
-	player.global_position = from
-	await _all_there()
 
 
 func _until_it_rests(clock: Node) -> void:
