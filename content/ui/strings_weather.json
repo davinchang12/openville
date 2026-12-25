@@ -6,6 +6,7 @@
   "weather_windy": "Windy",
   "weather_drizzle": "Drizzle",
   "weather_downpour": "Downpour",
+  "weather_tropical_storm": "Tropical storm",
   "phone_weather": "Weather",
   "forecast_next": "The next hours",
   "forecast_days": "The next days",
@@ -15,6 +16,11 @@
   "host_weather_windy": "Hold on to your hat. If you do not own a hat, one will be along shortly.",
   "host_weather_drizzle": "A little drizzle. Not enough to stay in, just enough to complain.",
   "host_weather_downpour": "It is coming down in buckets. Give it an hour, it always runs out of buckets.",
+  "forecast_great": "Warning: a tropical storm from {0}, {1}. Shops will shut and low streets will flood. Keep off the beach and the water.",
+  "forecast_great_now": "Warning: tropical storm. Shops are shut and low streets are flooded. Stay in if you can.",
+  "host_weather_tropical_storm": "This is the storm we told you about. If you can hear me, you have power. Stay in, stay dry, stay with us.",
+  "host_weather_tropical_storm_2": "The palms are lying down and the streets are standing up. Nobody needs milk that badly. Stay home.",
+  "host_great": "A tropical storm is on its way. It gets here on {0}. Tie down whatever you want to see again.",
   "host_tomorrow": "And tomorrow? The harbor office says: {0}. They have the good window."
  },
  "id": {
@@ -23,6 +29,7 @@
   "weather_windy": "Berangin",
   "weather_drizzle": "Gerimis",
   "weather_downpour": "Hujan deras",
+  "weather_tropical_storm": "Badai tropis",
   "phone_weather": "Cuaca",
   "forecast_next": "Beberapa jam lagi",
   "forecast_days": "Beberapa hari ke depan",
@@ -32,6 +39,11 @@
   "host_weather_windy": "Pegang topimu. Kalau tidak punya topi, sebentar lagi ada yang lewat.",
   "host_weather_drizzle": "Gerimis sedikit. Tidak cukup untuk di rumah saja, cukup untuk mengeluh.",
   "host_weather_downpour": "Hujannya seperti ditumpahkan. Tunggu satu jam, embernya pasti habis.",
+  "forecast_great": "Peringatan: badai tropis mulai {0}, pukul {1}. Toko akan tutup dan jalan rendah akan banjir. Jauhi pantai dan laut.",
+  "forecast_great_now": "Peringatan: badai tropis. Toko tutup dan jalan rendah banjir. Tetaplah di dalam kalau bisa.",
+  "host_weather_tropical_storm": "Ini badai yang sudah kami ceritakan. Kalau kamu mendengar suara ini, listrikmu masih nyala. Tetap di dalam, tetap kering, tetap bersama kami.",
+  "host_weather_tropical_storm_2": "Pohon palem sedang tiduran, jalannya yang naik. Tidak ada yang sebegitu butuhnya beli susu. Di rumah saja.",
+  "host_great": "Badai tropis sedang menuju ke sini. Tibanya hari {0}. Ikat semua yang masih ingin kamu lihat lagi.",
   "host_tomorrow": "Besok bagaimana? Kata kantor pelabuhan: {0}. Jendela mereka paling bagus."
  }
 }

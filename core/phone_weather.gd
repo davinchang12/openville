@@ -7,6 +7,8 @@ const Wind := preload("res://core/wind.gd")
 
 const SLOTS := 8
 const DAYS := 4
+## A great storm is told of so long before (h).
+const WARNS := 96.0
 
 var _of := ""
 
@@ -26,6 +28,10 @@ func fill() -> void:
 	var sky: Node = world.weather
 	words(sky.label(), Style.TEXT, 30)
 	words(Hunting.wind_words(Wind.now), Style.MUTED, 14)
+	var great: Dictionary = sky.great_storm(sky.hours(), WARNS)
+	if not great.is_empty():
+		var day: int = world.day_night.date_on(floori(great["from"] / 24.0))["weekday"]
+		words(Content.t("forecast_great", [Content.t("weekday_%d" % day), "%02d:00" % posmod(int(great["from"]), 24)]) if sky.hours() < great["from"] else Content.t("forecast_great_now"), Style.WORK, 14)
 	note(Content.t("forecast_next"))
 	for one: Dictionary in sky.forecast(SLOTS).slice(1):
 		row(StringName("sky_" + String(one["kind"])), "%02d:00" % posmod(int(one["hour"]), 24), Content.t("weather_" + String(one["kind"])), _blows(one["wind"]), Style.MUTED)

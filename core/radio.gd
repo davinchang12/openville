@@ -265,13 +265,21 @@ func next_line() -> String:
 		return _one_of(_news.pop_front())
 	var hour: float = _world.day_night.time_of_day
 	var about := ["host_weather_" + _world.weather.state, "host_night" if hour < 5.5 or hour > 21.0 else "host_morning" if hour < 11.0 else "host_day", "host_city"]
-	if _dice.randi() % 4 == 0:
+	if _dice.randi() % (2 if _great().has("from") else 4) == 0:
 		return _forecast()
 	return _one_of(about[_dice.randi() % about.size()])
 
 
+## A great storm that is on or will be within three days.
+func _great() -> Dictionary:
+	return _world.weather.great_storm(_world.weather.hours(), 72.0)
+
+
 ## What tomorrow will be like: it will.
 func _forecast() -> String:
+	var great := _great()
+	if great.has("from") and _world.weather.hours() < great["from"]:
+		return Content.t("host_great", [Content.t("weekday_%d" % _world.day_night.date_on(floori(great["from"] / 24.0))["weekday"])])
 	var kind: String = _world.weather.day_in_a_word(_world.day_night.day + 1)
 	return Content.t("host_tomorrow", [Content.t("weather_" + kind).to_lower()])
 

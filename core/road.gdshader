@@ -148,6 +148,12 @@ void fragment() {
 	float wet = wet_at(clamp(wide * 1.6 + 0.5 + use.x * 0.25, 0.0, 1.0));
 	float shore = mix(0.4, 0.07, smoothstep(0.1, 0.9, city_wet));
 	float puddle = smoothstep(shore, shore + mix(0.17, 0.32, air_now.x), -wide + low + use.x * 0.04) * smoothstep(0.02, 0.15, city_wet);
+	if (city_flood > 0.01) {
+		// (From the gutters in. It is brown, and hides what is painted under it.)
+		float flood = smoothstep(0.0, 0.35, flooded_at(world) * 1.35 - 0.35 + low * 2.0 - wide * 0.5);
+		puddle = max(puddle, flood);
+		color = mix(color, vec3(0.05, 0.047, 0.036), flood * 0.8);
+	}
 	ROUGHNESS = mix(mix(0.92, 0.42, wet), 0.04, puddle);
 	SPECULAR = mix(mix(0.35, 0.6, wet), 1.0, puddle);
 	color *= 1.0 - max(wet * 0.35, puddle * 0.35) - puddle * 0.2;

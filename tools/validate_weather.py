@@ -2,7 +2,7 @@
 Called by validate_content.py."""
 from __future__ import annotations
 
-SHARES = {"cloud", "rain", "fog", "heat", "lightning"}
+SHARES = {"cloud", "rain", "fog", "heat", "lightning", "flood"}
 NEEDS = {"cloud", "rain", "fog", "wind"}
 SEASONS = {"spring", "summer", "autumn", "winter"}
 SLOT = 3  # hours
@@ -33,12 +33,30 @@ def check_kinds(root, load, err) -> set:
     return set(kinds)
 
 
+def check_great(path, great: dict, kinds: set, err) -> None:
+    fields = {"kind", "months", "every", "chance", "lasts", "not_before", "before", "after"}
+    if set(great) - fields or {"kind", "months", "every", "chance", "lasts"} - set(great):
+        err(path, f"climate.great has {sorted(fields)}")
+        return
+    if {great["kind"], *great.get("before", []), *great.get("after", [])} - kinds:
+        err(path, "climate.great: kind, before and after are of content/weather.json")
+    if not (1 <= great["months"][0] <= great["months"][1] <= 12) or not 0 < great["chance"] <= 1:
+        err(path, "climate.great: months [first, last] and a chance from 0 to 1")
+    lasts = great["lasts"]
+    # (One and what goes with it is over before the next can begin, and a forecast sees it whole.)
+    if great["every"] < 14 or not SLOT <= lasts[0] <= lasts[1] <= 48:
+        err(path, "climate.great: every at least 14 days, and it lasts [least, most] hours from 3 to 48")
+
+
 def check_climate(path, region: dict, kinds: set, err) -> None:
     climate = region.get("climate")
     if climate is None:
         return
     for season, likely in climate.items():
         if season == "_about":
+            continue
+        if season == "great":
+            check_great(path, likely, kinds, err)
             continue
         if season != "always" and season not in SEASONS:
             err(path, f"climate.{season} is no season (always, {', '.join(sorted(SEASONS))})")

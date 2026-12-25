@@ -19,6 +19,9 @@ func run(look: Node) -> void:
 	await _streets()
 	if _main.systems.has("scenarios"):
 		await _people()
+	if _main.world_gen and _new():
+		_look._sky_now("tropical_storm", 1.0)
+		await _flooded()
 	if _main.world_gen:
 		await _by_the_sea()
 		await _marsh()
@@ -45,7 +48,9 @@ func _streets() -> void:
 			["fog", "fog", 0.0, 7.5, false],
 			["drying", "clear", 0.45, 15.0, true],
 			["storm_night", "storm", 1.0, 21.0, true],
-			["wet_night", "clear", 0.8, 21.0, false]]:
+			["wet_night", "clear", 0.8, 21.0, false],
+			["tropical", "tropical_storm", 1.0, 15.0, true],
+			["tropical_night", "tropical_storm", 1.0, 21.0, false]]:
 		if (Materials.high_quality and not one[4]) or not (_new() or BEFORE.has(one[1])):
 			continue
 		_main.day_night.set_time(one[3])
@@ -77,6 +82,22 @@ func _people() -> void:
 			await _look._shot("weather_umbrella" + when, one.global_position + one.global_basis * Vector3(1.6, 1.7, -3.4), one.global_position + Vector3.UP * 1.25, 50)
 
 
+## The same view with the water up: a street that lies low.
+func _flooded() -> void:
+	var low := Vector3.INF
+	for x in range(-6, 7):
+		for z in range(-6, 7):
+			var at := Vector3(x * 52.0, 0.0, z * 52.0 + 26.0)
+			if _main.weather.flooded_at(at) > 0.95 and at.length() < low.length() and _main.world_gen.in_city(at.x, at.z):
+				low = at
+	if low == Vector3.INF:
+		_look._not_drawn("weather_flood", "no street lies low")
+		return
+	await _look._go(low)
+	await _look._wait(60)
+	await _look._shot("weather_flood", low + Vector3(-1.5, 1.9, 0), low + Vector3(2.0, 1.0, -20), 70)
+
+
 func _by_the_sea() -> void:
 	var shore: Vector3 = _look._shore()
 	var eye := shore + Vector3(0, 3.0, 0)
@@ -89,6 +110,9 @@ func _by_the_sea() -> void:
 		_sky._front = 0.5
 		_sky._front_cloud = 0.95
 		await _look._shot("weather_front", eye, eye + Vector3(60, 14, 28), 75)
+	if _new():
+		_look._sky_now("tropical_storm", 1.0)
+		await _look._shot("weather_tropical_beach", eye, shore + Vector3(-40, 3, 60), 65)
 	_look._sky_now("storm", 1.0)
 	await _look._shot("weather_storm_sea", eye, eye + Vector3(60, -1, 60), 65)
 	await _look._shot("weather_storm_beach", eye, shore + Vector3(-40, 3, 60), 65)

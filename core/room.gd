@@ -373,7 +373,7 @@ func is_open() -> bool:
 func keep_hours() -> void:
 	if _door == null:
 		return
-	var in_hours: bool = _world.shop_open(def.get("hours", [0, 24]), _world.day_night.time_of_day) or not _staffed()
+	var in_hours: bool = _world.open_now(def.get("hours", [0, 24])) or not _staffed()
 	# (Nobody is shut in: the door stays open for you, whoever has gone home.)
 	_let(in_hours or holds(_world.player.global_position))
 	if in_hours == _open:

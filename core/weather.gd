@@ -38,10 +38,19 @@ const MIST_THICK := 0.8
 const MIST_LOW := 0.25
 const MIST_HIGH := 2.0
 const LOOK_AROUND := 0.5
+## A great storm (`great` in the climate) floods the low streets in its first hours, and the
+## water runs off in so many after it. What it broke off the trees lies there until the next day.
+const FLOODS_IN := 5.0
+const RUNS_OFF_IN := 12.0
+const CLEARED_IN := Vector2(18.0, 28.0)
+## The city shuts so long before one, with whatever has hours (h).
+const SHUTS_BEFORE := 3.0
 ## A region that says nothing of its climate has this one.
 const ANY_CLIMATE := {"always": {"clear": 5, "cloudy": 3, "rain": 2, "storm": 0.6, "fog": 1}}
 
 static var _table: Dictionary = {}
+## How far the low streets are under water, 0..1.
+static var flood := 0.0
 
 var day_night: Node
 var climate: Dictionary = ANY_CLIMATE
@@ -69,7 +78,10 @@ var _air: MeshInstance3D
 var _told := Vector4.ZERO
 var _flash := 0.0
 var _thunder_in := INF
+var _debris := 0.0
+var _flood_told := -1.0
 var _drawn := {}  # which three hours -> its kind
+var _greats := {}  # which stretch of days -> its great storm, or {}
 var _rng := RandomNumberGenerator.new()
 var _sky_rng := RandomNumberGenerator.new()  # lightning; _rng is reseeded by scheduled()
 
@@ -113,6 +125,8 @@ func settle() -> void:
 		wet = 1.0 - fposmod(hours(), SLOT_HOURS) / SLOT_HOURS
 	else:
 		wet = 0.0
+	flood = _flooding()
+	_debris = _broken_off()
 	Swell.strength = Swell.raised_by(_breeze)
 	_blow(0.0)
 
@@ -149,6 +163,9 @@ func kind_at(hour: float) -> String:
 
 
 func _draw_for(slot: int) -> String:
+	var great := _great_makes(slot * SLOT_HOURS)
+	if great != "":
+		return great
 	var day := floori(slot * SLOT_HOURS / 24.0)
 	var likely := chances(day_night.season_on(day), (slot + 0.5) * SLOT_HOURS - day * 24.0)
 	var total := 0.0
@@ -178,6 +195,88 @@ func chances(season: String, hour: float) -> Dictionary:
 		else:
 			out[kind] = float(one)
 	return out
+
+
+# A great storm comes a few times a year, in the months it can: in each stretch of `every` days
+# there may be one, and the seed says whether, and when. It has its time before it and after.
+
+## Of a stretch of days: {"from", "until"} (as `hours` counts), or {}.
+func _great_in(stretch: int) -> Dictionary:
+	if _greats.has(stretch):
+		return _greats[stretch]
+	var how: Dictionary = climate.get("great", {})
+	var out := {}
+	var dice := RandomNumberGenerator.new()
+	dice.seed = hash([world_seed, "great", stretch])
+	if not how.is_empty() and dice.randf() < float(how["chance"]):
+		var every := int(how["every"])
+		var day := stretch * every + dice.randi_range(3, every - 4)
+		var month: int = day_night.date_on(day)["month"]
+		if day >= int(how.get("not_before", 0)) and month >= int(how["months"][0]) and month <= int(how["months"][1]):
+			var from := day * 24.0 + dice.randi_range(0, 7) * SLOT_HOURS
+			out = {"from": from, "until": from + snappedf(dice.randf_range(how["lasts"][0], how["lasts"][1]), SLOT_HOURS)}
+	_greats[stretch] = out
+	return out
+
+
+## The great storm that is on, or begins within so many hours of one ({}: none).
+func great_storm(hour: float, within: float) -> Dictionary:
+	if not climate.has("great"):
+		return {}
+	var every := int(climate["great"]["every"]) * 24.0
+	for stretch in range(floori(hour / every), floori((hour + within) / every) + 1):
+		var one := _great_in(stretch)
+		if not one.is_empty() and hour < one["until"] and hour + within >= one["from"]:
+			return one
+	return {}
+
+
+## The kind that a great storm makes of the three hours from there on ("": none is near).
+func _great_makes(hour: float) -> String:
+	if not climate.has("great"):
+		return ""
+	var before: Array = climate["great"].get("before", [])
+	var after: Array = climate["great"].get("after", [])
+	var one := great_storm(hour - after.size() * SLOT_HOURS, (before.size() + after.size()) * SLOT_HOURS)
+	if one.is_empty():
+		return ""
+	if hour < one["from"]:
+		return before[before.size() - roundi((one["from"] - hour) / SLOT_HOURS)]
+	if hour < one["until"]:
+		return climate["great"]["kind"]
+	return after[roundi((hour - one["until"]) / SLOT_HOURS)]
+
+
+## Is the city shut for it?
+func shuts() -> bool:
+	if forced != "":
+		return what_of(forced, "flood") > 0.0
+	return not great_storm(hours(), SHUTS_BEFORE).is_empty()
+
+
+## How far the low streets are under water by now, and how much lies about.
+func _flooding() -> float:
+	if forced != "":
+		return what_of(forced, "flood")
+	var one := great_storm(hours() - RUNS_OFF_IN, RUNS_OFF_IN)
+	if one.is_empty():
+		return 0.0
+	return clampf((hours() - one["from"]) / FLOODS_IN, 0.0, 1.0) * clampf(1.0 - (hours() - one["until"]) / RUNS_OFF_IN, 0.0, 1.0)
+
+
+func _broken_off() -> float:
+	if forced != "":
+		return what_of(forced, "flood")
+	var one := great_storm(hours() - CLEARED_IN.y, CLEARED_IN.y)
+	return 0.0 if one.is_empty() else clampf((hours() - one["from"]) / FLOODS_IN, 0.0, 1.0) * smoothstep(CLEARED_IN.y, CLEARED_IN.x, hours() - one["until"])
+
+
+## How deep the water stands in a street there, 0 to 1. (wet.gdshaderinc draws the same.)
+static func flooded_at(at: Vector3) -> float:
+	if flood < 0.01:
+		return 0.0
+	var low := 0.5 + 0.5 * sin(at.x * 0.021 + 1.3 * sin(at.z * 0.013)) * cos(at.z * 0.019)
+	return flood * smoothstep(0.52, 0.72, low) * smoothstep(2.0, 0.6, at.y)
 
 
 ## What is coming: for each three hours from now on, so many of them, {"hour" it begins (as
@@ -229,6 +328,8 @@ func _process(delta: float) -> void:
 		wet = minf(1.0, wet + delta * _rain / SOAKED_IN)
 	else:
 		wet = maxf(0.0, wet - delta * (0.0025 + 0.003 * _sunny() + 0.002 * Wind.hard()))
+	flood = move_toward(flood, _flooding(), delta * 0.03)
+	_debris = move_toward(_debris, _broken_off(), delta * 0.03)
 	_blow(delta)
 	_apply(delta)
 
@@ -324,6 +425,10 @@ func _apply(delta: float) -> void:
 	if not air.is_equal_approx(_told):
 		_told = air
 		RenderingServer.global_shader_parameter_set("air_now", air)
+	if absf(flood - _flood_told) > 0.003 or (flood == 0.0) != (_flood_told == 0.0):
+		_flood_told = flood
+		RenderingServer.global_shader_parameter_set("city_flood", flood)
+	_air.branches = _debris
 	_air.show_now(delta, 0.0 if under_water else _rain, 0.0 if under_water or _rain > 0.02 else smoothstep(0.15, 0.6, wet) * clampf(_sunny() * 1.5, 0.0, 1.0))
 	_lightning(delta, sun, sky, env)
 	day_night.settle_sun()
@@ -354,9 +459,18 @@ func raining() -> bool:
 	return _rain >= RAINS
 
 
-## How many of those who would be out on a dry day still are.
+## How many of those who would be out on a dry day still are, on foot and at the wheel.
 func who_goes_out() -> float:
-	return 1.0 - 0.5 * smoothstep(RAINS, 1.0, _rain)
+	return 0.12 if shuts() else 1.0 - 0.5 * smoothstep(RAINS, 1.0, _rain)
+
+
+func who_drives() -> float:
+	return 0.35 if shuts() else 1.0
+
+
+## So hard that a stall in the street packs up.
+func pours() -> bool:
+	return _rain > 0.85
 
 
 ## A day to fly a small plane for the fun of it.

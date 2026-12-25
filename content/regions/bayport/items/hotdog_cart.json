@@ -201,6 +201,7 @@
 	],
 	"solid": true,
 	"vendor": {
+		"outdoors": true,
 		"sells": [
 			"bayport.hot_dog",
 			"bayport.soda"

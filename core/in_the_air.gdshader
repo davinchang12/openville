@@ -14,6 +14,7 @@ uniform vec3 box = vec3(24.0, 16.0, 24.0);
 uniform vec4 much = vec4(0.0);  // rain; and of splashes, leaves and steam how many there may be
 uniform vec3 fallen;  // how far the rain has come (m, within the box)
 uniform vec3 rush = vec3(0.0, -10.0, 0.0);  // how it goes past the eye (m/s)
+uniform float branches = 0.0;
 uniform float ground = 0.0;  // how high it is (m)
 uniform float dry = 0.0;  // no rain nearer than this (m)
 
@@ -78,6 +79,20 @@ void vertex() {
 			thin = smoothstep(12.0, 9.0, distance(at, eye));
 			lamps_reach = 1.0;
 		}
+	} else if (kind > 3.5) {
+		// Fronds off the palms, flat on the ground: each stays where it lies.
+		vec3 size = vec3(56.0, 1.0, 56.0);
+		vec3 place = VERTEX / box * size;
+		at = near_you(place, eye, size);
+		at.y = ground + 0.05;
+		vec2 luck = dice(floor((at.xz - place.xz) / size.xz + 0.5) + own * 57.0);
+		if (luck.x < branches * 0.75) {
+			float turn = luck.y * 6.283;
+			vec2 along = vec2(cos(turn), sin(turn)) * (0.7 + luck.x);
+			corner = vec3(along.x, 0.0, along.y) * (UV.y * 2.0 - 1.0) * 0.95 + vec3(-along.y, 0.0, along.x) * UV.x * 0.42;
+			thin = smoothstep(27.0, 20.0, distance(at, eye));
+			lamps_reach = 1.0;
+		}
 	} else {
 		float beat = TIME * 0.11 + own * 5.0;
 		at = near_you(VERTEX + vec3(dice(vec2(floor(beat), own * 17.0)) * box.x, 0.0).xzy, eye, box);
@@ -113,6 +128,12 @@ void fragment() {
 		color = (paper ? vec3(0.7, 0.68, 0.62) : leaf * 1.6) * (color + 0.02);
 		vec2 p = vec2(UV.x, UV.y * 2.0 - 1.0);
 		there *= paper ? 1.0 : smoothstep(1.0, 0.85, abs(p.x) * 1.6 + p.y * p.y);
+	} else if (kind > 3.5) {
+		// (A stem, and leaves aslant from it on both sides.)
+		float off = abs(UV.x);
+		float leaves = smoothstep(0.25, 0.4, abs(fract(UV.y * 13.0 - off * 2.5) - 0.5)) * step(off, sin(3.1416 * pow(UV.y, 0.7)));
+		color = mix(vec3(0.1, 0.17, 0.045), vec3(0.2, 0.15, 0.06), fract(own * 7.3)) * 1.5 * (color + 0.02);
+		there *= max(leaves, step(off, 0.06));
 	} else {
 		vec2 p = vec2(UV.x, UV.y * 2.0 - 1.0);
 		color = color * 0.9 + 0.05;

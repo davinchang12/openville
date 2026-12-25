@@ -118,7 +118,7 @@ func wanted(what: String, at: Vector3) -> int:
 
 func _room(what: String) -> float:
 	return float(Quality.STEPS[world.quality.step][what]) * (1.0 if Materials.high_quality else SMALL_DEVICE) \
-			* (world.weather.who_goes_out() if what == "people" and world.weather else 1.0)
+			* (1.0 if world.weather == null else world.weather.who_goes_out() if what == "people" else world.weather.who_drives())
 
 
 func _district(id: String) -> Dictionary:

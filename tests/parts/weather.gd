@@ -21,6 +21,7 @@ func run(t: Node) -> void:
 	_clock.paused = true
 	_the_same_again()
 	_by_the_season()
+	await _the_great_storm()
 	await _what_the_phone_says()
 	t.quickly()
 	await _it_comes()
@@ -95,6 +96,36 @@ func _by_the_season() -> void:
 	var winter: Dictionary = _sky.chances("winter", 14.0)
 	_t.check(summer.has("hot") and summer.has("downpour") and not winter.has("hot") and not winter.has("downpour"), "it is hot on a summer's afternoon, with sudden rain, and not in winter")
 	_t.check(_sky.chances("winter", 6.0).get("fog", 0.0) > 0.0 and not winter.has("fog"), "fog is a thing of the early morning")
+
+
+func _the_great_storm() -> void:
+	var great: Array[Dictionary] = []
+	for stretch in 13:
+		var one: Dictionary = _sky._great_in(stretch)
+		if not one.is_empty():
+			great.append(one)
+	_t.check(great.size() >= 2 and great.size() <= 6, "a tropical storm comes a few times a year (%d in the first)" % great.size())
+	if great.is_empty():
+		return
+	var from: float = great[0]["from"]
+	var until: float = great[0]["until"]
+	_t.check(from >= 6 * 24.0 and _clock.date_on(floori(from / 24.0))["month"] in range(6, 12), "in its season, and not in your first days")
+	_t.check(_at(from - 60.0) != "tropical_storm" and _sky.great_storm(_sky.hours(), 72.0).get("from") == from and not _sky.shuts(), "it is told of days ahead, and the city goes about its day")
+	var shop := [9, 21]
+	_t.check(_at(from + 1.0) == "tropical_storm" and _sky.shuts() and not _main.open_now(shop) and _main.open_now([0, 24]), "when it is there the shops are shut, and what never shuts is open")
+	_t.check(Wind.hard() > 1.0 and _sky.who_goes_out() < 0.2, "it blows harder than any other storm (%.1f), and hardly anybody is out" % Wind.hard())
+	var low := Vector3.ZERO
+	_at(minf(from + 6.0, until - 1.0))
+	for k in 60:
+		if Weather.flooded_at(Vector3(k * 7.0, 0.0, 26.0)) > Weather.flooded_at(low):
+			low = Vector3(k * 7.0, 0.0, 26.0)
+	_t.check(Weather.flooded_at(low) > 0.9 and _sky._debris > 0.9, "low streets are under water, and branches lie about (%s)" % low)
+	_at(until + 14.0)
+	_t.check(Weather.flood == 0.0 and _sky._debris > 0.5 and not _sky.shuts(), "half a day later the water has gone, and the branches are still there")
+	_at(until + 40.0)
+	_t.check(_sky._debris == 0.0, "the day after they are cleared away")
+	_at(9.0)
+	await _t.frames(1)
 
 
 func _what_the_phone_says() -> void:

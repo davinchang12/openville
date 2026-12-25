@@ -9,9 +9,9 @@ extends MeshInstance3D
 
 const Wind := preload("res://core/wind.gd")
 
-enum { DROP, SPLASH, LEAF, STEAM }
+enum { DROP, SPLASH, LEAF, STEAM, BRANCH }
 ## So many of each there are, on the phone's renderer and on the other.
-const MANY := {DROP: [1500, 3000], SPLASH: [240, 420], LEAF: [34, 60], STEAM: [12, 20]}
+const MANY := {DROP: [1500, 3000], SPLASH: [240, 420], LEAF: [34, 60], STEAM: [12, 20], BRANCH: [14, 24]}
 ## The box (m). (Along the ground a part of Wind.ROUND: the leaves go as far as the air does.)
 const BOX := Vector3(24.0, 16.0, 24.0)
 ## How fast a drop falls, and how fast a storm carries it along (m/s).
@@ -27,6 +27,8 @@ const DRY_IN_A_ROOM := 9.0
 ## A camera that went faster than this has been put somewhere else (m/s).
 const JUMP := 90.0
 
+## How much of what a great storm breaks off the palms lies about, 0 to 1.
+var branches := 0.0
 var _look := ShaderMaterial.new()
 var _fallen := Vector3.ZERO
 var _was_at := Vector3.ZERO
@@ -66,7 +68,7 @@ func _heard(path: String) -> AudioStreamPlayer:
 
 
 ## Four corners each. VERTEX: its place in the box; UV: which corner; UV2: how much of it there
-## has to be before this one is there (0 to 1), and which of the four it is.
+## has to be before this one is there (0 to 1), and which of them it is.
 static func _made(tier: int) -> ArrayMesh:
 	var places := PackedVector3Array()
 	var corners := PackedVector2Array()
@@ -100,7 +102,7 @@ func show_now(delta: float, rain: float, steam: float) -> void:
 	var hard := Wind.hard()
 	var leaves := clampf((hard - LEAVES_FROM) * 2.0, 0.0, 1.0) * (1.0 - rain * 0.6)
 	var camera := get_viewport().get_camera_3d()
-	var about := camera != null and (rain > 0.0 or steam > 0.0 or leaves > 0.0)
+	var about := camera != null and (rain > 0.0 or steam > 0.0 or leaves > 0.0 or branches > 0.0)
 	_sound(rain, hard, delta)
 	if visible != about:
 		visible = about
@@ -116,12 +118,13 @@ func show_now(delta: float, rain: float, steam: float) -> void:
 	if _look_up <= 0.0:
 		_look_up = LOOK_UP
 		_dry = _how_dry(eye)
-	var ground := _ground(eye)
+	var ground := _ground(eye) if _dry < DRY_IN_A_ROOM else Vector2.ZERO
 	_look.set_shader_parameter("much", Vector4(rain, ground.x, leaves * ground.x, steam * ground.x))
 	_look.set_shader_parameter("fallen", _fallen)
 	_look.set_shader_parameter("rush", falls - _moves)
 	_look.set_shader_parameter("ground", ground.y)
 	_look.set_shader_parameter("dry", _dry)
+	_look.set_shader_parameter("branches", branches * ground.x)
 
 
 ## Is there ground round you that is flat enough to say so (1 or 0), and how high it is (m).
