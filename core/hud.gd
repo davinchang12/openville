@@ -194,15 +194,15 @@ func _bar(color: Color, most: float) -> ProgressBar:
 	return bar
 
 
-## Lays everything out for the screen as it is: a laptop's with the minimap at the foot, a
-## touch screen's with it at the top, where no thumb rests, and smaller on a phone.
-## (Only where it is another one: a control told its type lays all it says anew, and this is
-## done with every line that is spoken.)
+## Only where it is another one: a control told its type lays all it says anew, and this is
+## done with every line that is spoken.
 static func _set_type(one: Control, what: StringName, type: int) -> void:
 	if not one.has_theme_font_size_override(what) or one.get_theme_font_size(what) != type:
 		one.add_theme_font_size_override(what, type)
 
 
+## Lays everything out for the screen as it is: a laptop's with the minimap at the foot, a
+## touch screen's with it at the top, where no thumb rests, and smaller on a phone.
 func _place() -> void:
 	var screen := _root.size
 	var small := screen.y < SMALL

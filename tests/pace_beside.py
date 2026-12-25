@@ -9,6 +9,7 @@ Every figure is the median of the goes, with the least and the most of them behi
 builds whose ranges meet are not told apart by it.
 """
 import json
+import math
 import pathlib
 import statistics
 import sys
@@ -32,7 +33,7 @@ def read(folder: str) -> dict:
     out = {one["stretch"]: [took for at, took in web_pace.turns_of(got, one) if at >= one["page"][0] + PUT_DOWN.get(one["stretch"], 0.0)] for one in got["stretches"]}
     for one in got["stretches"]:
         if one["stretch"] == "arrested":  # (nobody sees what is late while it is dark)
-            light = one["page"][0] + one["light"]
+            light = one["page"][0] + (one["light"] or [math.inf])[0]
             out["arrested, in the dark"] = [took for at, took in web_pace.turns_of(got, one) if at < light]
             out["arrested, in the light"] = [took for at, took in web_pace.turns_of(got, one) if at >= light]
     return {name: took for name, took in out.items() if took} | {"": {one["stretch"]: one for one in got["stretches"]}}
@@ -42,7 +43,7 @@ def there(goes: list, stretch: str) -> str:
     """How soon it was light and the city stood, and how much of it did at the end, in each go."""
     each = []
     for one in (go[""][stretch] for go in goes if stretch in go[""]):
-        light = f"light after {one['light'] / 1000:.1f} s, " if one["light"] else ""
+        light = f"light after {one['light'][0] / 1000:.1f} s, " if one["light"] else ""
         stood = f"stood after {one['stood'][0] / 1000:.1f} s, " if one["stood"] else ""
         each.append(f"{light}{stood}{one['blocks'][0]} blocks of {sum(one['blocks'])}")
     return "; ".join(each)

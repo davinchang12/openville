@@ -259,16 +259,16 @@ func _play(stretch: String, seconds: float) -> void:
 	var from := Time.get_ticks_msec()
 	var way := 0.0
 	var still := 0  # steps
-	var light := 0  # after how many ms the picture came back, where it went dark
 	var stood := []  # after how many ms the city round you was there, and after how many frames
+	var light := []  # the same of the picture coming back, where it went dark
 	var was := _player.global_position
 	var steps := int(seconds * 60.0)
 	for i in steps:
 		await get_tree().physics_frame
 		if stretch == "arrested" and stood.is_empty() and i > 6 and _is_built():
 			stood = [Time.get_ticks_msec() - from, _frames.size()]
-		if stretch == "arrested" and light == 0 and i > 6 and int(_main.systems["menu"].get("_dark")) == 0:
-			light = Time.get_ticks_msec() - from
+		if stretch == "arrested" and light.is_empty() and i > 6 and int(_main.systems["menu"].get("_dark")) == 0:
+			light = [Time.get_ticks_msec() - from, _frames.size()]
 		if stood and Time.get_ticks_msec() - from > stood[0] + STOOD_FOR * 1000.0:
 			break
 		if stretch == "changing" and i in [30, steps / 2]:
