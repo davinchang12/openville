@@ -88,6 +88,20 @@ func _box(place: Transform3D, size: Vector3, at: Vector3, color: Color, kind := 
 	kit.put(kit.unit("box"), place * Transform3D(Basis.from_scale(size), at), color, kind, layer, glow)
 
 
+## A box against a wall, without the back nobody sees.
+func _on(place: Transform3D, size: Vector3, at: Vector3, color: Color, kind := "paint", layer := MAIN) -> void:
+	kit.put(kit.unit("flush"), place * Transform3D(Basis.from_scale(size), at), color, kind, layer)
+
+
+## A flat piece in front of a wall.
+func _pane(place: Transform3D, size: Vector2, at: Vector3, color: Color, kind := "paint", layer := FINE, glow := Color.BLACK) -> void:
+	kit.put(kit.unit("pane"), place * Transform3D(Basis.from_scale(Vector3(size.x, size.y, 1.0)), at), color, kind, layer, glow)
+
+
+func _blossom(place: Transform3D, size: Vector3, at: Vector3, color: Color) -> void:
+	kit.put(CityShapes.keep(["blossom"], func() -> Array: return CityShapes.ball(5, 2)), place * kit.sized(size, at), color, "paint", FINE)
+
+
 ## Something big: seen from afar and throwing a shadow, too.
 func _big(shape: Array, place: Transform3D) -> void:
 	for layer: int in [MAIN, FAR, SHADE]:
@@ -255,31 +269,30 @@ func _veranda(door: float) -> void:
 
 
 func _door(x: float) -> void:
-	_box(Transform3D.IDENTITY, Vector3(1.28, 2.26, 0.08), Vector3(x, FOOT + 1.13, -0.03), WHITE)
-	_box(Transform3D.IDENTITY, Vector3(1.0, 2.1, 0.08), Vector3(x, FOOT + 1.05, -0.07), paint)
-	_box(Transform3D.IDENTITY, Vector3(0.66, 0.6, 0.03), Vector3(x, FOOT + 1.6, -0.115), GLASS, "window", FINE, LIT * 0.7)
+	_on(Transform3D.IDENTITY, Vector3(1.28, 2.26, 0.08), Vector3(x, FOOT + 1.13, -0.03), WHITE)
+	_on(Transform3D.IDENTITY, Vector3(1.0, 2.1, 0.08), Vector3(x, FOOT + 1.05, -0.07), paint)
+	_pane(Transform3D.IDENTITY, Vector2(0.66, 0.6), Vector3(x, FOOT + 1.6, -0.125), GLASS, "window", FINE, LIT * 0.7)
 	for y: float in [0.35, 0.85]:
-		_box(Transform3D.IDENTITY, Vector3(0.66, 0.38, 0.03), Vector3(x, FOOT + y, -0.115), paint.lightened(0.12), "paint", FINE)
+		_pane(Transform3D.IDENTITY, Vector2(0.66, 0.38), Vector3(x, FOOT + y, -0.125), paint.lightened(0.12))
 	kit.put(kit.unit("bead"), kit.sized(Vector3.ONE * 0.09, Vector3(x + 0.41, FOOT + 1.02, -0.14)), Color("c9a24a"), "plastic", FINE)
 
 
 func _window(place: Transform3D, size: Vector2, lit: bool, flowers: bool) -> void:
-	_box(place, Vector3(size.x + 0.22, size.y + 0.22, 0.08), Vector3(0, 0, -0.02), WHITE)
-	_box(place, Vector3(size.x, size.y, 0.04), Vector3(0, 0, -0.06), GLASS, "window", MAIN, LIT if lit else Color.BLACK)
-	_box(place, Vector3(0.05, size.y, 0.03), Vector3(0, 0, -0.095), WHITE, "paint", FINE)
-	_box(place, Vector3(size.x, 0.06, 0.03), Vector3(0, size.y * 0.06, -0.095), WHITE, "paint", FINE)
-	_box(place, Vector3(size.x + 0.36, 0.09, 0.2), Vector3(0, -size.y * 0.5 - 0.12, -0.08), WHITE)
+	_on(place, Vector3(size.x + 0.22, size.y + 0.22, 0.08), Vector3(0, 0, -0.02), WHITE)
+	_pane(place, size, Vector3(0, 0, -0.07), GLASS, "window", MAIN, LIT if lit else Color.BLACK)
+	_pane(place, Vector2(0.05, size.y), Vector3(0, 0, -0.085), WHITE)
+	_pane(place, Vector2(size.x, 0.06), Vector3(0, size.y * 0.06, -0.085), WHITE)
+	_on(place, Vector3(size.x + 0.36, 0.09, 0.2), Vector3(0, -size.y * 0.5 - 0.12, -0.08), WHITE)
 	for side: float in [-1.0, 1.0]:
-		_box(place, Vector3(0.36, size.y + 0.16, 0.05), Vector3(side * (size.x * 0.5 + 0.31), 0, -0.05), paint)
+		_on(place, Vector3(0.36, size.y + 0.16, 0.05), Vector3(side * (size.x * 0.5 + 0.31), 0, -0.05), paint)
 		for k in 5:
-			_box(place, Vector3(0.28, 0.05, 0.02), Vector3(side * (size.x * 0.5 + 0.31), (k - 2) * size.y * 0.19, -0.082), paint.lightened(0.14), "paint", FINE)
+			_pane(place, Vector2(0.28, 0.06), Vector3(side * (size.x * 0.5 + 0.31), (k - 2) * size.y * 0.19, -0.085), paint.lightened(0.14))
 	if not flowers:
 		return
 	_box(place, Vector3(size.x + 0.1, 0.2, 0.24), Vector3(0, -size.y * 0.5 - 0.27, -0.16), paint)
 	var bloom: Color = BLOOMS[own.randi() % BLOOMS.size()]
 	for k in 7:
-		var at := Vector3((k - 3) * size.x * 0.155, -size.y * 0.5 - 0.12 + 0.05 * (k % 2), -0.18)
-		kit.put(kit.unit("bloom"), place * kit.sized(Vector3(0.24, 0.2, 0.2), at), Color("4c8a3d") if k % 2 == 0 else bloom, "paint", FINE)
+		_blossom(place, Vector3(0.26, 0.22, 0.22), Vector3((k - 3) * size.x * 0.155, -size.y * 0.5 - 0.12 + 0.05 * (k % 2), -0.18), Color("4c8a3d") if k % 2 == 0 else bloom)
 
 
 # --- Round it ------------------------------------------------------------------------------
@@ -299,12 +312,12 @@ func _garden(door: float, bushes: float) -> void:
 	var bloom: Color = BLOOMS[own.randi() % BLOOMS.size()]
 	var x := -width * 0.5 + 0.4
 	while x < width * 0.5 - 0.2:
-		if absf(x - door) > 1.45:
+		if absf(x - door) > 1.6:
 			var tall := own.randf_range(0.45, 0.75)
-			kit.put(kit.unit("bush"), kit.sized(Vector3(0.95, tall, 0.7), Vector3(x, tall * 0.4, bushes)), Color("4c8a3d").lerp(Color("6da545"), own.randf()), "foliage")
+			kit.put(kit.unit("bush"), kit.sized(Vector3(1.3, tall, 0.75), Vector3(x, tall * 0.4, bushes)), Color("4c8a3d").lerp(Color("6da545"), own.randf()), "foliage")
 			for k in 3:
-				kit.put(kit.unit("bloom"), kit.sized(Vector3.ONE * 0.13, Vector3(x + (k - 1) * 0.26, tall * (0.72 + 0.12 * (k % 2)), bushes - 0.23 + 0.12 * (k % 2))), bloom, "paint", FINE)
-		x += own.randf_range(0.75, 1.0)
+				_blossom(Transform3D.IDENTITY, Vector3.ONE * 0.13, Vector3(x + (k - 1) * 0.36, tall * (0.7 + 0.12 * (k % 2)), bushes - 0.25 + 0.12 * (k % 2)), bloom)
+		x += own.randf_range(1.05, 1.35)
 	var box := Vector3(door + 0.95, 0, -4.75)
 	_box(Transform3D.IDENTITY, Vector3(0.09, 1.0, 0.09), box + Vector3(0, 0.5, 0), WHITE)
 	_box(Transform3D.IDENTITY, Vector3(0.22, 0.22, 0.42), box + Vector3(0, 1.1, 0), paint)
