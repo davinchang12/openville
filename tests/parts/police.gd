@@ -40,6 +40,7 @@ func run(p_t: Node) -> void:
 	await _another_colour()
 	await _told_what_was_seen()
 	await _missed_car()
+	await _home_to_the_pavement()
 	GameState.subtitle.disconnect(_on_said)
 	GameState.crime.disconnect(_on_crime)
 	Input.action_release("move_forward")
@@ -458,3 +459,24 @@ func _missed_car() -> void:
 	t.check(before == 0 and after < 6.0 and wanted.stars == 1 and _radioed("radio_stolen_car"), "in someone's car an officer beside you knows nothing until it is reported stolen, and then does (%d stars, then %d after %.1f s; %s)" % [before, wanted.stars, after, said])
 	player.exit_vehicle()
 	wanted.clear()
+
+
+## The chase is over and you are far off, with an officer of the beat in the middle of a
+## crossroads. Far off people are asleep, hidden and still, but not there: drivers would wait
+## for somebody nobody can see.
+func _home_to_the_pavement() -> void:
+	await _afresh()
+	player.global_position = Vector3(-30, 0.1, -30)
+	main.camera_rig.snap_to_target()
+	await t.frames(3)
+	var cop := _officer_at(Vector3(51, 0, 53), Vector3.FORWARD)
+	cop.backup = false
+	cop.set_process(true)
+	var off: float = t.get_viewport().get_camera_3d().global_position.distance_to(cop.global_position)
+	var slept_in: Array[Vector3] = []
+	var asleep := func() -> bool: return not cop.visible
+	var after := await _until(20.0, asleep)
+	if after < INF and cop.global_position.y < 0.1:
+		slept_in.append(cop.global_position)
+	t.check(off > 95.0 and after < 20.0 and slept_in.is_empty(), "%.0f m from you an officer walks home off the crossroads before they pause and hide (after %.1f s; in the street: %s)" % [off, after, slept_in])
+	cop.free()

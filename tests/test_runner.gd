@@ -4155,7 +4155,7 @@ func _run() -> void:
 	while test_car.global_position.distance_to(stop_line) <= 4.0 and held_for < 300:
 		await frames(10)
 		held_for += 10
-	check(test_car.global_position.distance_to(stop_line) > 4.0, "it drives on when the light turns green (%.1f m past the line, %.1f s later than most; in its way: %s)" % [test_car.global_position.distance_to(stop_line), held_for / 60.0, held_by])
+	check(test_car.global_position.distance_to(stop_line) > 4.0, "it drives on when the light turns green (%.1f m past the line, %.1f s later than most; in its way: %s)" % [test_car.global_position.distance_to(stop_line), held_for / 60.0, "%s, %s, at %.1v" % [held_by.get("role"), held_by.get("state"), held_by.global_position] if is_instance_valid(held_by) else "nobody"])
 	said.clear()
 	await frames(5)
 	var fwd: Vector3 = -test_car.global_transform.basis.z
