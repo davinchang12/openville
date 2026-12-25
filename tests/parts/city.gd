@@ -347,6 +347,12 @@ func _check_layers(t: Node) -> void:
 		_city._allowance(0.07)
 	var late: float = _city._allowance(0.07)
 	t.check(late < on_time * 0.3 and late > 0.0, "when pictures come late less is built between them, but never nothing (%.1f ms, %.1f on time)" % [late / 1000.0, on_time / 1000.0])
+	_city.unhurried = true
+	_city._held = true
+	var dark: float = _city._allowance(0.07)
+	_city.unhurried = false
+	_city._held = false
+	t.check(dark > on_time and _city._allowance(0.07) <= late, "in the dark after you are put down it takes all the time there is, and in the light no more than before (%.1f ms)" % (dark / 1000.0))
 	_main.quality.apply()
 	_city.settle(_main.player.global_position)
 
