@@ -256,6 +256,8 @@ func solids_of(block: Vector2i) -> StaticBody3D:
 func roof_near(at: Vector3, metres: float) -> float:
 	var high := 0.0
 	for block in plan.blocks_near(Vector2(at.x, at.z), metres):
+		if _highest(block) <= high:
+			continue
 		for lot: Dictionary in lots.blocks[block]["lots"]:
 			if float(lot["tall"]) <= high:
 				continue
@@ -264,6 +266,15 @@ func roof_near(at: Vector3, metres: float) -> float:
 			if Vector2(middle.x - at.x, middle.z - at.z).length() < metres + half.length():
 				high = float(lot["tall"])
 	return high
+
+
+var _tallest := {}  # block -> how high its highest building is
+
+
+func _highest(block: Vector2i) -> float:
+	if not _tallest.has(block):
+		_tallest[block] = lots.blocks[block]["lots"].reduce(func(most: float, lot: Dictionary) -> float: return maxf(most, float(lot["tall"])), 0.0)
+	return _tallest[block]
 
 
 ## A place in the middle of a street, moved along it to where none of the palms down the

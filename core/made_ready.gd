@@ -28,7 +28,8 @@ const Humanoid := preload("res://core/humanoid.gd")
 
 const SOUNDS := "sounds/"
 ## What goes on for as long as its cause does, beside the engines and sirens of vehicles.
-const GO_ON := ["sounds/fire.wav", "sounds/rush.wav", "sounds/stall_horn.wav", "sounds/car_alarm.wav"]
+const GO_ON := ["sounds/fire.wav", "sounds/rush.wav", "sounds/stall_horn.wav", "sounds/car_alarm.wav",
+		"sounds/hull_rush.wav", "sounds/ballast.wav", "sounds/engine_electric.wav"]
 ## The share of a picture's time that goes to it: in play, and under a menu.
 const IN_PLAY := 0.09
 const IN_MENU := 0.5

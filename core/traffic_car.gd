@@ -549,6 +549,8 @@ func _come_off(by: Node3D) -> Node3D:
 		if driver.get("down", false):
 			thrown.take_hit(1000.0, null)  # (off it at a standstill, and down all the same)
 	else:
+		if not driver.get("down", false):
+			_model.hand_over(0, car._model)
 		car.seat_dazed(driver, others)
 	car.thrown_in(going, turning)
 	return car
@@ -826,14 +828,17 @@ func _look_at_the_way(delta: float) -> void:
 	_rethink -= delta
 	if _rethink > 0.0:
 		return
+	var where := _heading_for()
+	var other: int = lanes.back(_under)
+	# (A long way is found over several pictures, and it drives on as it was until then.)
+	if where != Vector3.INF and not (lanes.seek(_under, where) and lanes.seek(other, where)):
+		return
 	_rethink = RETHINK_EVERY
 	_there = false
 	_turn_due = false
-	var where := _heading_for()
 	if where == Vector3.INF:
 		return
 	var on: float = lanes.metres_to(_under, global_position, where)
-	var other: int = lanes.back(_under)
 	var back: float = lanes.metres_to(other, global_position, where) if other >= 0 else INF
 	_there = minf(on, back) < ARRIVED
 	_turn_due = not _there and back + Lanes.TURN_BACK < on

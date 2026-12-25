@@ -142,6 +142,18 @@ func sit(seat: int, look: Variant, side: float, pose := "drive") -> void:
 	_people[seat] = person
 
 
+## Whoever sits there goes over into the same seat of `to`, another of the same kind: the
+## same person, and nobody new to be made.
+func hand_over(seat: int, to: Node3D) -> void:
+	var person: Humanoid = _people.get(seat)
+	if person == null or to.who_sits(seat):
+		return
+	_people.erase(seat)
+	remove_child(person)
+	to.add_child(person)
+	to._people[seat] = person
+
+
 func seated() -> int:
 	return _people.size()
 

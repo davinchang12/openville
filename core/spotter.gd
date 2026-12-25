@@ -49,6 +49,12 @@ var _climb_over := 0.0
 var _roof := 0.0
 ## As fast as it may go towards a tower it is not over yet (m/s).
 var _held_back := INF
+## The places it still has to look at ([where, metres on]), and what it found so far.
+const PLACES := 3
+var _places: Array[Array] = []
+var _places_from := Vector3.ZERO
+var _roof_found := 0.0
+var _held_found := INF
 var _feel := 0.0
 var _light: SpotLight3D
 var _beam: MeshInstance3D
@@ -170,7 +176,8 @@ func _height_here(way: Vector3) -> float:
 		var ahead := Vector3(helicopter.velocity.x, 0.0, helicopter.velocity.z) * 3.0 + Vector3.DOWN * 8.0
 		var ray := PhysicsRayQueryParameters3D.create(from, from + ahead, 1)
 		_climb_over = 30.0 if not get_world_3d().direct_space_state.intersect_ray(ray).is_empty() else move_toward(_climb_over, 0.0, 2.0)
-		_mind_the_towers(from, way)
+		_look_for_towers(from, way)
+	_mind_the_towers()
 	var ground: float = wanted.world.surface_at(helicopter.global_position.x, helicopter.global_position.z).y
 	return maxf(maxf(ground, wanted.last_seen.y) + HEIGHT + _climb_over, _roof)
 
@@ -178,19 +185,33 @@ func _height_here(way: Vector3) -> float:
 ## The highest tower it comes near on its `way`, and how slowly to come to it. It may be
 ## pointing elsewhere still, and goes that way first: that counts as well. (Those of a big
 ## city are solid only near you: a ray does not find them all.)
-func _mind_the_towers(from: Vector3, way: Vector3) -> void:
-	_roof = 0.0
-	_held_back = INF
+func _look_for_towers(from: Vector3, way: Vector3) -> void:
+	_places.clear()
+	_places_from = from
+	_roof_found = 0.0
+	_held_found = INF
 	var goes := Vector3(helicopter.velocity.x, 0.0, helicopter.velocity.z)
 	for along: Vector3 in [Vector3(way.x, 0.0, way.z), goes * 4.0]:
 		var far := minf(along.length(), LOOKS_AHEAD)
 		var metres := 0.0
 		while metres <= far:
-			var over := roof_over(wanted.world, from + along.normalized() * metres)
-			_roof = maxf(_roof, over)
-			if over > from.y + 3.0:
-				_held_back = minf(_held_back, maxf(0.0, metres - STEP) * CLIMBS / (over - from.y))
+			_places.append([from + along.normalized() * metres, metres])
 			metres += STEP
+
+
+## A few of those places in each step, and once it has them all it goes by them.
+func _mind_the_towers() -> void:
+	if _places.is_empty():
+		return
+	for k in mini(PLACES, _places.size()):
+		var place: Array = _places.pop_back()
+		var over := roof_over(wanted.world, place[0])
+		_roof_found = maxf(_roof_found, over)
+		if over > _places_from.y + 3.0:
+			_held_found = minf(_held_found, maxf(0.0, float(place[1]) - STEP) * CLIMBS / (over - _places_from.y))
+	if _places.is_empty():
+		_roof = _roof_found
+		_held_back = _held_found
 
 
 ## How high to be so as to clear the towers near a place.
