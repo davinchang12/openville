@@ -1,0 +1,76 @@
+{
+ "id": "base.adrift",
+ "hours": [
+  8,
+  20
+ ],
+ "weight": 3,
+ "place": "water",
+ "mark": "help",
+ "about": "car",
+ "shouts": 80,
+ "cars": [
+  {
+   "id": "base.skiff"
+  }
+ ],
+ "cast": [
+  {
+   "as": "skipper",
+   "name": "event_skipper",
+   "of": "skipper"
+  }
+ ],
+ "stages": {
+  "drifting": {
+   "say": "start",
+   "by": "skipper",
+   "within": 260,
+   "next": [
+    {
+     "if": "taken",
+     "to": "stolen"
+    },
+    {
+     "if": "alongside",
+     "for": 5,
+     "to": "refuelled"
+    },
+    {
+     "if": "time",
+     "seconds": 180,
+     "to": "coastguard"
+    }
+   ]
+  }
+ },
+ "ends": {
+  "refuelled": {
+   "say": "refuelled",
+   "by": "skipper",
+   "good": true,
+   "fuel": 8,
+   "money": 30,
+   "after": [
+    {
+     "do": "word",
+     "who": "skipper",
+     "line": "event_adrift_word",
+     "days": [
+      1,
+      3
+     ],
+     "money": 45
+    }
+   ]
+  },
+  "stolen": {
+   "say": "stolen",
+   "by": "skipper"
+  },
+  "coastguard": {
+   "say": "coastguard",
+   "by": "skipper"
+  }
+ }
+}

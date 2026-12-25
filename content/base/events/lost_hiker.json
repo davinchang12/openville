@@ -1,0 +1,159 @@
+{
+ "id": "base.lost_hiker",
+ "hours": [
+  14,
+  24
+ ],
+ "weight": 3,
+ "place": "wild",
+ "about": "hiker",
+ "shouts": 60,
+ "alone": "rangers",
+ "cast": [
+  {
+   "as": "hiker",
+   "name": "event_hiker",
+   "at": [
+    0,
+    0
+   ],
+   "pose": "cheer",
+   "faces": "you",
+   "look": {
+    "shirt": "orange"
+   }
+  }
+ ],
+ "stages": {
+  "lost": {
+   "say": "start",
+   "by": "hiker",
+   "next": [
+    {
+     "if": "hurt",
+     "who": "hiker",
+     "to": "worse"
+    },
+    {
+     "if": "beside",
+     "who": "hiker",
+     "near": 3.4,
+     "to": "with_you"
+    },
+    {
+     "if": "time",
+     "seconds": 200,
+     "to": "rangers"
+    }
+   ]
+  },
+  "with_you": {
+   "goal": "road",
+   "asks": "event_to_the_road",
+   "by": "hiker",
+   "within": 300,
+   "cast": {
+    "hiker": {
+     "wants": "follow"
+    }
+   },
+   "next": [
+    {
+     "if": "hurt",
+     "who": "hiker",
+     "to": "worse"
+    },
+    {
+     "if": "arrived",
+     "who": "hiker",
+     "to": "there"
+    },
+    {
+     "if": "got_away",
+     "who": "hiker",
+     "metres": 60,
+     "to": "left_there"
+    },
+    {
+     "if": "time",
+     "seconds": 400,
+     "to": "left_there"
+    }
+   ]
+  }
+ },
+ "ends": {
+  "there": {
+   "say": "there",
+   "by": "hiker",
+   "good": true,
+   "rest": 15,
+   "cast": {
+    "hiker": {
+     "wants": "",
+     "pose": "phone",
+     "faces": "",
+     "seconds": 20
+    }
+   },
+   "after": [
+    {
+     "do": "word",
+     "who": "hiker",
+     "line": "event_lost_hiker_word",
+     "days": [
+      1,
+      3
+     ],
+     "money": 60
+    }
+   ]
+  },
+  "left_there": {
+   "say": "left",
+   "by": "hiker",
+   "cast": {
+    "hiker": {
+     "wants": "",
+     "pose": "cheer",
+     "seconds": 20
+    }
+   },
+   "after": [
+    {
+     "do": "word",
+     "who": "event_ranger",
+     "line": "event_lost_hiker_left_word",
+     "days": [
+      0.5,
+      1
+     ]
+    }
+   ]
+  },
+  "rangers": {
+   "after": [
+    {
+     "do": "word",
+     "who": "event_ranger",
+     "line": "event_lost_hiker_rangers_word",
+     "days": [
+      0.5,
+      1
+     ]
+    }
+   ]
+  },
+  "worse": {
+   "after": [
+    {
+     "do": "knows",
+     "who": "hiker",
+     "line": "event_lost_hiker_scared",
+     "days": 4,
+     "glad": false
+    }
+   ]
+  }
+ }
+}
