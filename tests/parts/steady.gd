@@ -18,6 +18,7 @@ func run(kit: Node) -> void:
 	_a_piece_of_the_land()
 	await _there_and_back()
 	await _what_there_is_to_use()
+	await _standing_still()
 	await _parked_far_off()
 
 
@@ -111,6 +112,41 @@ func _what_there_is_to_use() -> void:
 			found += int(player.focus != null)
 			other += int(player.focus != glows)
 	t.check(found > 40 and other == 0, "walking up to what can be used, the same thing glows as if all were asked (%d of %d steps by something, %d otherwise)" % [found, asked, other])
+	Screen.sparing = false
+
+
+## Three steps of the game to a picture, and you on a crate, going nowhere: you stay where you
+## are, jump as high as with a picture to every step, and fall when the crate is gone.
+func _standing_still() -> void:
+	var crate := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	shape.shape.size = Vector3(2.0, 2.0, 2.0)
+	crate.add_child(shape)
+	main.add_child(crate)
+	crate.global_position = Vector3(26, 1.2, 26)
+	var highest := []
+	var drifted := 0.0
+	for spares: bool in [false, true]:
+		Screen.sparing = spares
+		Engine.max_fps = 20 if spares else 0
+		player.global_position = crate.global_position + Vector3.UP * 1.05
+		player.velocity = Vector3.ZERO
+		await t.frames(60)
+		var from := player.global_position
+		await t.frames(60)
+		drifted = maxf(drifted, player.global_position.distance_to(from))
+		highest.append(0.0)
+		Input.action_press("jump")
+		for i in 60:
+			await t.get_tree().physics_frame
+			highest[-1] = maxf(highest[-1], player.global_position.y - from.y)
+		Input.action_release("jump")
+	t.check(drifted < 0.001 and highest[0] > 0.5 and absf(highest[1] - highest[0]) < 0.02, "standing you stay where you are, and jump as high as ever (%.4f m, %s)" % [drifted, highest])
+	crate.free()
+	await t.frames(60)
+	t.check(player.is_on_floor() and player.global_position.y < 0.5, "and what you stood on gone, you fall (%.2f m)" % player.global_position.y)
+	Engine.max_fps = 0
 	Screen.sparing = false
 
 
