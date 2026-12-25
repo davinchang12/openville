@@ -58,21 +58,24 @@ void fragment() {
 		// What is coming has a ragged edge, and is darkest right behind it.
 		float under = 0.0;
 		float shelf = 0.0;
+		float bank = 0.0;  // (clear sky over you, cloud over there: down to the horizon it is dark)
 		if (front > 0.0) {
 			float past = dot(d.xz, front_from) + (thick - 0.5) * 0.5 - 1.3 + 2.6 * front;
 			under = smoothstep(-0.12, 0.16, past);
 			shelf = under * smoothstep(1.1, 0.1, past) * (1.0 - front * front) * front_cover;
+			bank = under * front_cover * (1.0 - cover);
 		}
 		float over = mix(cover, front_cover, under);
 		float edge = mix(0.56, 0.07, over);
-		hidden = smoothstep(edge, edge + mix(0.2, 0.34, over), thick) * smoothstep(0.015, mix(0.14, 0.05, under), d.y);
+		hidden = smoothstep(edge, edge + mix(0.2, 0.34, over), thick) * smoothstep(0.015, mix(mix(0.14, 0.05, under), 0.02, bank), d.y);
+		hidden = max(hidden, shelf * smoothstep(0.015, 0.02, d.y));
 		// Thin parts let the light through, thick ones are dark underneath.
 		float lit = 1.0 - smoothstep(edge + 0.1, edge + 0.46, thick) * mix(0.65, 1.0, over);
 		cloud = mix(to_light(cloud_dark), to_light(cloud_lit), lit);
 		// (Not yet over you, it is as dark as the sky will be under it.)
-		cloud = mix(cloud, vec3(dot(cloud, vec3(0.3, 0.5, 0.2))) * vec3(0.4, 0.45, 0.5), under * front_cover * (1.0 - cover)) * (1.0 - shelf * 0.5);
+		cloud = mix(cloud, vec3(dot(cloud, vec3(0.3, 0.5, 0.2))) * vec3(0.34, 0.4, 0.47), bank) * (1.0 - shelf * 0.55);
 		cloud += round_sun * pow(near_sun, 10.0) * (1.0 - hidden) * 0.8;
-		cloud = mix(low_sky, cloud, smoothstep(0.0, mix(0.3, 0.08, under * front_cover), d.y));
+		cloud = mix(low_sky, cloud, smoothstep(0.0, mix(mix(0.3, 0.08, under * front_cover), 0.016, bank), d.y));
 	}
 	if (stars > 0.01) {
 		vec3 cell = floor(d * 110.0);

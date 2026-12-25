@@ -120,7 +120,7 @@ static func mesh_of(what: String) -> Mesh:
 			"umbrella", "umbrella_red", "umbrella_teal", "umbrella_yellow":
 				# (Seen from the waist, upright over the head, for the pose "umbrella".)
 				var hand := Vector3(0.12, 0.205, -0.29)
-				var top := Vector3(0.05, 1.16, -0.08)
+				var top := Vector3(0.05, 0.99, -0.08)
 				var up := (top - hand).normalized()
 				put.call(CityShapes.tube(PackedVector3Array([hand - up * 0.07, hand + up * 0.05]), PackedFloat32Array([0.016]), 5, true), Transform3D.IDENTITY, "3a2619")
 				put.call(CityShapes.tube(PackedVector3Array([hand + up * 0.05, top + up * 0.05]), PackedFloat32Array([0.008]), 4, true), Transform3D.IDENTITY, "9aa0a6")

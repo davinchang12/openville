@@ -93,6 +93,7 @@ func _flooded() -> void:
 	if low == Vector3.INF:
 		_look._not_drawn("weather_flood", "no street lies low")
 		return
+	_main.day_night.set_time(15.0)
 	await _look._go(low)
 	await _look._wait(60)
 	await _look._shot("weather_flood", low + Vector3(-1.5, 1.9, 0), low + Vector3(2.0, 1.0, -20), 70)
@@ -107,7 +108,7 @@ func _by_the_sea() -> void:
 	if _new():
 		# (Half a minute later it is there: this is on its way.)
 		_sky.forced = "storm"
-		_sky._front = 0.5
+		_sky._front = 0.27
 		_sky._front_cloud = 0.95
 		await _look._shot("weather_front", eye, eye + Vector3(60, 14, 28), 75)
 	if _new():
@@ -115,6 +116,7 @@ func _by_the_sea() -> void:
 		await _look._shot("weather_tropical_beach", eye, shore + Vector3(-40, 3, 60), 65)
 	_look._sky_now("storm", 1.0)
 	await _look._shot("weather_storm_sea", eye, eye + Vector3(60, -1, 60), 65)
+	await _look._wait(900)  # (time enough to leave)
 	await _look._shot("weather_storm_beach", eye, shore + Vector3(-40, 3, 60), 65)
 
 

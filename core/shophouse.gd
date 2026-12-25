@@ -510,18 +510,17 @@ func _shop_front(sells: String) -> void:
 			"door": _door(hole)
 			"open": _open_front(hole, sells)
 			"shut": _shutter(hole, hole["y0"])
-	# Shutters over all of it, only there in a great storm. (A shop you can go into sees to its own door.)
-	if not interior:
-		var low := INF
-		var high := 0.0
-		var over := top
-		for hole: Dictionary in holes:
-			if hole["what"] != "shut" and hole["x0"] < ground.from + ground.arc() + half * 2.0:
-				low = minf(low, hole["x0"])
-				high = maxf(high, hole["x1"])
-				over = maxf(over, hole["y1"])
-		if high > low:
-			ground.pane(low - 0.06, high + 0.06, 0.02, over + 0.05, -FRONT_SKIN - 0.05, Color("a9adad"), "shutter")
+	# Shutters over all of it, only there in a great storm.
+	var low := INF
+	var high := 0.0
+	var over := top
+	for hole: Dictionary in holes:
+		if hole["what"] != "shut" and hole["x0"] < ground.from + ground.arc() + half * 2.0:
+			low = minf(low, hole["x0"])
+			high = maxf(high, hole["x1"])
+			over = maxf(over, hole["y1"])
+	if high > low:
+		ground.pane(low - 0.06, high + 0.06, 0.02, over + 0.05, -FRONT_SKIN - 0.05, Color("a9adad"), "shutter")
 	if not _windows.is_empty() and kit.takes(FINE):
 		kit.in_turn(_fill_windows.bind(sells))
 
