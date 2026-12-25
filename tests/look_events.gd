@@ -67,9 +67,7 @@ func _in_the_street() -> void:
 			if begun:
 				break
 		if not begun:
-			var lane: int = _main.lanes.nearest_lane(STREET)
-			var near: Array = _main.get_tree().get_nodes_in_group("vehicle").filter(func(car: Node3D) -> bool: return car.global_position.distance_to(STREET) < 45.0).map(func(car: Node3D) -> String: return "%s %s" % [car.get("key"), car.global_position.round()])
-			_look._not_drawn("event_" + kind, "no room for it: %.0f m along %.0f, by %s, %d on the road" % [_main.lanes.along(lane, STREET), _main.lanes.lengths[lane], near, _main.traffic.cars().size()])
+			_look._not_drawn("event_" + kind, "no room for it")
 			continue
 		await _seen("event_" + kind, one[1], _at, 50)
 		await _come_by()
@@ -260,6 +258,9 @@ func _clear_the_way() -> void:
 	for car: Node3D in _main.traffic.cars():
 		if car.global_position.distance_to(STREET) < 45.0:
 			_main.traffic.retire(car)
+	for car: Node3D in _main.dynamic_root.get_children():
+		if car.is_in_group("vehicle") and car.global_position.distance_to(STREET) < 30.0:
+			car.position.z += 300.0  # (one of yours is parked across the street)
 	for cop: Node3D in _main.get_tree().get_nodes_in_group("police"):
 		if cop.get("role") == &"officer" and cop.global_position.distance_to(STREET) < 60.0:
 			cop.queue_free()  # (they would settle it by being there)

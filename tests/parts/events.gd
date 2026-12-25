@@ -85,8 +85,10 @@ func run(t: Node) -> void:
 	GameState.notice.connect(_read)
 	await _world()
 	var kinds := Content.kinds("events")
+	_send_them_off(true)
 	for id: String in kinds:
 		await _every_end(kinds[id])
+	_send_them_off(false)
 	await _no_sign_of_it_first()
 	await _over_the_days()
 	await _somebody_you_know()
@@ -123,6 +125,14 @@ func _world() -> void:
 	for system: String in ["events", "aftermath", "reactions"]:
 		_main.systems[system].process_mode = Node.PROCESS_MODE_INHERIT
 	_t.quickly()
+
+
+## Nobody in the street who only happens to come by, or everybody again.
+func _send_them_off(off: bool) -> void:
+	for one: Node3D in _main.npc_root.get_children():
+		if one.role == &"pedestrian":
+			one.process_mode = Node.PROCESS_MODE_DISABLED if off else Node.PROCESS_MODE_INHERIT
+			one.position.z += -900.0 if off else 900.0
 
 
 ## As if nothing had been.
@@ -270,6 +280,8 @@ func _begin(what: Dictionary) -> bool:
 		"till":
 			var counter: Dictionary = _main.shop_counters[0]
 			_stand((counter["door"] as Transform3D).origin + (counter["door"] as Transform3D).basis.z * -40.0)
+			# (Who saw something happen there may still be out.)
+			await _until(func() -> bool: return _events.places.may_be_robbed(counter), 60.0)
 			if not _events.places.may_be_robbed(counter) or not _events.begin(what, _events.places.at_the_till(counter)):
 				return false
 			_stand((counter["door"] as Transform3D).origin)
@@ -419,7 +431,7 @@ func _no_sign_of_it_first() -> void:
 			if await _until(func() -> bool: return not _signs().is_empty(), 1.0):
 				break
 		if _signs().size() != 1:
-			none.append(id)
+			none.append("%s: %s, %.0f m, %s" % [id, _events.noticed, _flat(_events.where_is(what.get("about", "")), _player.global_position), _in_the_way(_events.where_is(what.get("about", "")))])
 	_t.check(early.is_empty(), "nothing on the map of what you could not have noticed (%s)" % [early])
 	_t.check(none.is_empty(), "and a dot on it once you could have (none for %s)" % [none])
 	_fresh()
@@ -428,6 +440,13 @@ func _no_sign_of_it_first() -> void:
 	await _t.frames(60)
 	_t.check(_events.now_on.is_empty(), "nothing of the kind while the police are after you")
 	_main.wanted.stars = 0
+
+
+func _in_the_way(at: Vector3) -> String:
+	var query := PhysicsRayQueryParameters3D.create(_player.global_position + Vector3.UP * 1.5, at + Vector3.UP * 2.7, 1)
+	query.exclude = [_player.get_rid()]
+	var hit: Dictionary = _main.get_world_3d().direct_space_state.intersect_ray(query)
+	return "" if hit.is_empty() else "%s at %s" % [hit["collider"].get_path(), hit["position"]]
 
 
 ## Four days of the game in the streets, played by the clock alone: you walk about and look at
