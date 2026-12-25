@@ -56,8 +56,9 @@ var _row := 0
 ## `skirt`: how far its edge hangs down, so nothing shows between it and a coarser
 ## neighbour. `solid`: with the faces you stand on, and the plants.
 func _init(gen: RefCounted, p_key: Vector2i, size: float, cells: int, strides: Array, skirt: float, solid: bool) -> void:
-	_gen = gen
 	key = p_key
+	# (Every point that is asked about: one more all round for the normals, plants look 2 m on.)
+	_gen = gen.around(Rect2(Vector2(key) * size, Vector2.ONE * size).grow(size / cells + 2.0))
 	_size = size
 	_cells = cells
 	_step = size / cells
@@ -71,6 +72,11 @@ func _init(gen: RefCounted, p_key: Vector2i, size: float, cells: int, strides: A
 	_seen.fill(0)
 	for stride in strides:
 		indices.append(PackedInt32Array())
+
+
+## Would it be the same worked out again? (What is kept clear of plants is known late.)
+func is_as_it_would_be(gen: RefCounted) -> bool:
+	return is_same(_gen.bare, gen.bare)
 
 
 ## Works until it is done (true) or, given one, until this time (Time.get_ticks_usec()).

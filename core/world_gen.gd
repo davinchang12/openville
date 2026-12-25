@@ -55,7 +55,9 @@ const PAVED := Color("6b6b66")
 
 
 ## gates: where the city's roads reach its edge (see CityBuilder.gates()).
-func _init(settings: Dictionary, p_city_rect: Rect2, gates: Array = [], city_plan: RefCounted = null) -> void:
+func _init(settings := {}, p_city_rect := Rect2(), gates: Array = [], city_plan: RefCounted = null) -> void:
+	if settings.is_empty():
+		return  # (around() fills it in)
 	var seed_value := int(settings.get("seed", 1))
 	sea_level = float(settings.get("sea_level", -1.0))
 	size = float(settings.get("size", 6144.0))
@@ -93,6 +95,27 @@ func _init(settings: Dictionary, p_city_rect: Rect2, gates: Array = [], city_pla
 		rails = line
 
 
+## The same world for whoever asks about many points of one piece of it (a tile of the
+## ground): it says the same of each of them, and leaves out the islands, towns and yards
+## that reach none.
+func around(piece: Rect2) -> RefCounted:
+	var out: RefCounted = copy_of(self)
+	# (land(): the noise brings an island's shore out by no more than this.)
+	out._islands = _islands.filter(func(isl: Vector3) -> bool: return RoadNetwork.reaches(piece, Vector2(isl.x, isl.y), isl.z * 1.31))
+	if roads:
+		out.roads = roads.around(piece)
+	return out
+
+
+## Another of the same script with the same in each of its variables.
+static func copy_of(one: RefCounted) -> RefCounted:
+	var out: RefCounted = one.get_script().new()
+	for variable: Dictionary in one.get_script().get_script_property_list():
+		if variable["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			out.set(variable["name"], one.get(variable["name"]))
+	return out
+
+
 static func _setup(noise: FastNoiseLite, seed_value: int, frequency: float, octaves: int) -> void:
 	noise.seed = seed_value
 	noise.frequency = frequency
@@ -112,7 +135,8 @@ func land(x: float, z: float) -> float:
 
 
 func swamp(x: float, z: float, h: float, land_amount: float) -> float:
-	return smoothstep(0.38, 0.6, _swamp.get_noise_2d(x, z)) * (1.0 - smoothstep(4.0, 14.0, h)) * land_amount
+	var low := 1.0 - smoothstep(4.0, 14.0, h)
+	return smoothstep(0.38, 0.6, _swamp.get_noise_2d(x, z)) * low * land_amount if low > 0.0 else 0.0
 
 
 ## How far a place is from the city (m); in it, less than 0.
@@ -166,8 +190,9 @@ func height(x: float, z: float) -> float:
 	h += _hills.get_noise_2d(x, z) * 18.0 * l
 	# Mountain ranges inland: sharp ridges where the mountain mask is high.
 	var m := clampf((_mountain_mask.get_noise_2d(x, z) + 0.05) * 2.2, 0.0, 1.0) * smoothstep(0.45, 0.85, l)
-	var ridge := 1.0 - absf(_ridge.get_noise_2d(x, z))
-	h += (pow(ridge, 3.0) * mountain_height + 35.0) * m
+	if m > 0.0:
+		var ridge := 1.0 - absf(_ridge.get_noise_2d(x, z))
+		h += (pow(ridge, 3.0) * mountain_height + 35.0) * m
 	# Rivers: narrow channels carved below sea level in the lowlands, so they fill with water.
 	if l > 0.45:
 		var r := absf(_river.get_noise_2d(x, z))
