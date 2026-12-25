@@ -217,27 +217,24 @@ static func wall(x0: float, x1: float, y0: float, y1: float, openings: Array, de
 	var face := Sheet.new()
 	var sides := Sheet.new()
 	var out: Array[Vector3] = [Vector3.FORWARD, Vector3.FORWARD, Vector3.FORWARD, Vector3.FORWARD]
-	var ups: Array[Vector3] = [Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP]
-	var upward := openings.duplicate()
-	upward.sort_custom(func(p: Dictionary, q: Dictionary) -> bool: return p["y0"] < q["y0"])
 	for k in xs.size() - 1:
 		var a := xs[k]
 		var b := xs[k + 1]
 		if b - a < 0.001:
 			continue
 		var middle := (a + b) * 0.5
+		var here := openings.filter(func(hole: Dictionary) -> bool: return hole["x0"] < middle and hole["x1"] > middle)
+		here.sort_custom(func(p: Dictionary, q: Dictionary) -> bool: return p["y0"] < q["y0"])
 		var from_a := y0
 		var from_b := y0
-		for hole: Dictionary in upward:
-			if hole["x0"] >= middle or hole["x1"] <= middle:
-				continue
+		for hole: Dictionary in here:
 			var low: float = hole["y0"]
 			if low - from_a > 0.001 or low - from_b > 0.001:
 				face.quad([Vector3(a, from_a, 0), Vector3(b, from_b, 0), Vector3(b, low, 0), Vector3(a, low, 0)], out)
 			from_a = _arch(hole, a)
 			from_b = _arch(hole, b)
 			var up := Vector3(from_a - from_b, b - a, 0).normalized()
-			sides.quad([Vector3(a, low, 0), Vector3(b, low, 0), Vector3(b, low, depth), Vector3(a, low, depth)], ups)
+			sides.quad([Vector3(a, low, 0), Vector3(b, low, 0), Vector3(b, low, depth), Vector3(a, low, depth)], [Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP])
 			sides.quad([Vector3(a, from_a, 0), Vector3(b, from_b, 0), Vector3(b, from_b, depth), Vector3(a, from_a, depth)], [-up, -up, -up, -up])
 		if y1 - from_a > 0.001 or y1 - from_b > 0.001:
 			face.quad([Vector3(a, from_a, 0), Vector3(b, from_b, 0), Vector3(b, y1, 0), Vector3(a, y1, 0)], out)
@@ -267,24 +264,19 @@ static func sweep(profile: PackedVector2Array, xs: PackedFloat32Array, smooth :=
 	for i in profile.size() - 1:
 		var d := profile[i + 1] - profile[i]
 		facing.append(Vector2(-d.y, d.x).normalized())
-	var normals: Array[Array] = []
-	for i in facing.size():
-		var low := facing[i]
-		var high := facing[i]
-		if smooth:
-			low = (facing[maxi(i - 1, 0)] + facing[i]).normalized()
-			high = (facing[mini(i + 1, facing.size() - 1)] + facing[i]).normalized()
-		var nl := Vector3(0, low.y, low.x)
-		var nh := Vector3(0, high.y, high.x)
-		normals.append([nl, nl, nh, nh] as Array[Vector3])
 	for k in xs.size() - 1:
 		var color: Color = stripes[k % stripes.size()] if not stripes.is_empty() else Color.TRANSPARENT
-		var a := xs[k]
-		var b := xs[k + 1]
 		for i in facing.size():
+			var low := facing[i]
+			var high := facing[i]
+			if smooth:
+				low = (facing[maxi(i - 1, 0)] + facing[i]).normalized()
+				high = (facing[mini(i + 1, facing.size() - 1)] + facing[i]).normalized()
 			var p := profile[i]
 			var q := profile[i + 1]
-			sheet.quad([Vector3(a, p.y, p.x), Vector3(b, p.y, p.x), Vector3(b, q.y, q.x), Vector3(a, q.y, q.x)], normals[i], color)
+			var nl := Vector3(0, low.y, low.x)
+			var nh := Vector3(0, high.y, high.x)
+			sheet.quad([Vector3(xs[k], p.y, p.x), Vector3(xs[k + 1], p.y, p.x), Vector3(xs[k + 1], q.y, q.x), Vector3(xs[k], q.y, q.x)], [nl, nl, nh, nh], color)
 	var closed := profile[0].is_equal_approx(profile[-1])
 	var cap := Geometry2D.triangulate_polygon(profile.slice(0, -1) if closed else profile)
 	for end: Array in [[xs[0], Vector3.LEFT, 0], [xs[-1], Vector3.RIGHT, xs.size() - 2]]:

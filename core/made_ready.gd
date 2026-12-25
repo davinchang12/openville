@@ -73,7 +73,7 @@ func setup(world: Node) -> void:
 			_models.append(car["model"])
 	if world.city and world.city.get("lots"):
 		for shop: Dictionary in world.city.lots.shops:
-			if shop["lot"].get("kind", "") in ["shop", "hall"] and shop["name"] != "" and not _names.has(shop["name"]):
+			if shop["name"] != "" and not _names.has(shop["name"]):
 				_names.push_front(shop["name"])
 	var animals := Content.kinds("animals").values()
 	var of_the_street := animals.filter(func(def: Dictionary) -> bool: return def["lives"].any(func(life: Dictionary) -> bool: return life["where"] == "street"))
