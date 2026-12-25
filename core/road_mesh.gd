@@ -12,14 +12,15 @@ const LIFT := 0.08
 const EDGE_LINE := 0.15
 const CENTER_LINE := 0.14
 const DASH := 4.0
-## A piece of the ribbon turns no more than this, or its edge line shows a corner.
-const TURN := deg_to_rad(4.0)
-const PIECES := 32
+## A piece of the ribbon turns about this much and no more, or its edge line shows a corner.
+const TURN := deg_to_rad(6.0)
+## The road is measured in steps of half that, at most so many between two points.
+const STEPS := 32
 ## Roads that meet head on or turned by no more than this (its cosine) go on as one another:
 ## turned further, the inner edge of the curve would run back over itself.
 const ONWARD := 0.72
-## How finely a stretch is cut up where another road's asphalt may stop its paint.
-const FINE_PIECES := 16
+## In how many steps a stretch is measured where another road's asphalt may stop its paint.
+const FINE_STEPS := 16
 const CELL := 32.0
 ## For so many stretches a road and the one it goes on as are one curve, not two in each other's way.
 const JOINED := 3
@@ -38,6 +39,15 @@ func setup(network: RefCounted) -> void:
 	var index := 0
 	var arms := _arms(network)
 	var stretches := _stretches(network)
+	# The rounded corners, each drawn with the end of one of its roads: [road, "a" or "b"] ->
+	# [asphalt, paint].
+	var corners := {}
+	for node: int in arms:
+		if node < network.nodes.size() - network.settlements.size():
+			continue  # (a gate: the city's street goes on from there)
+		var corner := _corner(arms[node], half, line)
+		if not corner[0].is_empty():
+			corners[[arms[node][0]["edge"], arms[node][0]["end"]]] = corner
 	for number: int in network.edges.size():
 		var edge: Dictionary = network.edges[number]
 		var points: PackedVector3Array = edge["points"]
@@ -59,59 +69,58 @@ func setup(network: RefCounted) -> void:
 					return not (one["edge"] == before[1] and k < JOINED) and not (one["edge"] == after[1] and k > points.size() - 2 - JOINED))
 				var here := (points[k + 1] - points[k]).normalized()
 				var middles := others.filter(func(one: Dictionary) -> bool: return one["edge"] < number or absf(here.dot(one["way"])) < 0.9)
-				var pieces := maxi(_pieces(way, headings, k), 1 if others.is_empty() else FINE_PIECES)
+				# Measured in small steps, drawn in as few pieces as its bend and its paint allow.
+				var steps := maxi(_steps(way, headings, k), 1 if others.is_empty() else FINE_STEPS)
+				var at := PackedVector3Array()
+				var side := PackedVector3Array()
+				for n in steps + 1:
+					at.append(_on(way, headings, k, float(n) / steps))
+					side.append(_side(way, headings, k, float(n) / steps))
+				_band(surfaces[asphalt], at, side, 0.0, half, LIFT, [], 0.0)
+				for s in [-1.0, 1.0]:
+					_band(surfaces[white], at, side, s * line, EDGE_LINE * 0.5, LIFT + 0.01, others, line - SHARED)
 				# Dashes: the first DASH meters of every segment.
 				var dash := minf(1.0, DASH / maxf(points[k].distance_to(points[k + 1]), 0.01))
-				for n in pieces:
-					var t0 := float(n) / pieces
-					var t1 := float(n + 1) / pieces
-					var a := _on(way, headings, k, t0)
-					var b := _on(way, headings, k, t1)
-					var side_a := _side(way, headings, k, t0)
-					var side_b := _side(way, headings, k, t1)
-					_strip(surfaces[asphalt], a, b, side_a, side_b, -half, half, LIFT)
-					for s in [-1.0, 1.0]:
-						var o: float = s * line
-						if _on_another(others, (a + b) * 0.5 + (side_a + side_b) * 0.5 * o, line - SHARED):
-							continue
-						_strip(surfaces[white], a, b, side_a, side_b, o - EDGE_LINE * 0.5, o + EDGE_LINE * 0.5, LIFT + 0.01)
-					if t0 < dash - 0.01 and not _on_another(middles, (a + b) * 0.5, line - SHARED):
-						t1 = minf(t1, dash)
-						_strip(surfaces[yellow], a, _on(way, headings, k, t1), side_a, _side(way, headings, k, t1), -CENTER_LINE * 0.5, CENTER_LINE * 0.5, LIFT + 0.01)
-			_add(surfaces, asphalt, half, look, index)
+				var last := maxi(ceili((dash - 0.01) * steps), 1)
+				at.resize(last + 1)
+				side.resize(last + 1)
+				at[last] = _on(way, headings, k, minf(float(last) / steps, dash))
+				side[last] = _side(way, headings, k, minf(float(last) / steps, dash))
+				_band(surfaces[yellow], at, side, 0.0, CENTER_LINE * 0.5, LIFT + 0.01, middles, line - SHARED)
+			var round_it := PackedVector3Array()
+			for tip: String in ["a", "b"]:
+				if corners.has([number, tip]) and (start == 0 if tip == "a" else end == points.size() - 1):
+					round_it.append_array(corners[[number, tip]][0])
+					surfaces[white].append_array(corners[[number, tip]][1])
+			_add(surfaces, asphalt, round_it, half, look, index)
 			index += 1
 			start = end
-	for node: int in arms:
-		if node < network.nodes.size() - network.settlements.size():
-			continue  # (a gate: the city's street goes on from there)
-		var corner := {asphalt: PackedVector3Array(), white: PackedVector3Array()}
-		_corner(corner[asphalt], corner[white], arms[node], half, line)
-		if not corner[asphalt].is_empty():
-			_add(corner, asphalt, INF, look, index)
-			index += 1
 
 
 ## A piece of road as a node of its own. half: how far the asphalt's edges are from the
-## road's middle (INF: no road's in particular, and no tyres have worn it).
-func _add(surfaces: Dictionary, asphalt: Color, half: float, look: Material, index: int) -> void:
+## road's middle. corner: asphalt that is no road's in particular, and that no tyres have worn.
+func _add(surfaces: Dictionary, asphalt: Color, corner: PackedVector3Array, half: float, look: Material, index: int) -> void:
 	var verts := PackedVector3Array()
 	var across := PackedVector2Array()
 	var colors := PackedColorArray()
+	var parts := [[surfaces[asphalt], asphalt, Vector2.ZERO], [corner, asphalt, Vector2(100.0, 0.0)]]
 	for color: Color in surfaces:
-		var theirs: PackedVector3Array = surfaces[color]
+		if color != asphalt:
+			parts.append([surfaces[color], color, Vector2(0.0, -1.0)])
+	for part: Array in parts:
+		var theirs: PackedVector3Array = part[0]
 		verts.append_array(theirs)
 		var same := PackedColorArray()
 		same.resize(theirs.size())
-		same.fill(color)
+		same.fill(part[1])
 		colors.append_array(same)
-		for v in theirs.size():
-			if color != asphalt:
-				across.append(Vector2(0.0, -1.0))
-			elif is_inf(half):
-				across.append(Vector2(100.0, 0.0))
-			else:
-				# (_strip's six corners: left, left, right, right, left, right)
-				across.append(Vector2(-half if v % 6 in [0, 1, 4] else half, 0.0))
+		var flat := PackedVector2Array()
+		flat.resize(theirs.size())
+		flat.fill(part[2])
+		across.append_array(flat)
+	for v in (surfaces[asphalt] as PackedVector3Array).size():
+		# (_strip's six corners: left, left, right, right, left, right)
+		across[v].x = -half if v % 6 in [0, 1, 4] else half
 	var normals := PackedVector3Array()
 	normals.resize(verts.size())
 	normals.fill(Vector3.UP)
@@ -220,10 +229,12 @@ static func _on_another(others: Array, p: Vector3, reach: float) -> bool:
 
 ## The outside of the corner where roads meet at an angle: round, with the edge line going on
 ## round it from the one road to the other. (Where two of them go on as one, their curve is
-## the outside.)
-static func _corner(ground: PackedVector3Array, paint: PackedVector3Array, here: Array, half: float, line: float) -> void:
+## the outside.) [asphalt, paint]
+static func _corner(here: Array, half: float, line: float) -> Array:
+	var ground := PackedVector3Array()
+	var paint := PackedVector3Array()
 	if here.size() < 2 or here.any(func(arm: Dictionary) -> bool: return arm["on"] >= 0):
-		return
+		return [ground, paint]
 	var middle: Vector3 = here[0]["at"]
 	var steps := 60
 	var up := Vector3(0, LIFT - 0.02, 0)
@@ -238,6 +249,7 @@ static func _corner(ground: PackedVector3Array, paint: PackedVector3Array, here:
 		var far := line + EDGE_LINE * 0.5
 		paint.append_array([middle + a * far + over, middle + b * far + over, middle + a * near + over,
 			middle + a * near + over, middle + b * far + over, middle + b * near + over])
+	return [ground, paint]
 
 
 # --- The curve --------------------------------------------------------------------------------
@@ -273,12 +285,42 @@ static func _side(way: PackedVector3Array, headings: PackedVector3Array, k: int,
 	return Vector3(-forward.z, 0, forward.x)
 
 
-## How many pieces the road is drawn in from point k to the next, by how far it turns there:
-## as much at both ends in an even bend, and where it leaves one end straight it first swings
-## the other way, so the larger of the two counts double.
-static func _pieces(way: PackedVector3Array, headings: PackedVector3Array, k: int) -> int:
+## In how many steps the road is measured from point k to the next, by how far it turns
+## there: as much at both ends in an even bend, and where it leaves one end straight it first
+## swings the other way, so the larger of the two counts double.
+static func _steps(way: PackedVector3Array, headings: PackedVector3Array, k: int) -> int:
 	var straight := (way[k + 2] - way[k + 1]) * Vector3(1, 0, 1)
-	return clampi(ceili(2.0 * maxf(headings[k + 1].angle_to(straight), headings[k + 2].angle_to(straight)) / TURN), 1, PIECES)
+	return clampi(ceili(4.0 * maxf(headings[k + 1].angle_to(straight), headings[k + 2].angle_to(straight)) / TURN), 1, STEPS)
+
+
+## A band along the steps `at` (`side` is the way across at each), `middle` off the road's
+## middle and `reach` to either side of that, but not within `clear` of the
+## middle of `others`: in even pieces that turn about TURN each at most.
+static func _band(out: PackedVector3Array, at: PackedVector3Array, side: PackedVector3Array, middle: float, reach: float, lift: float, others: Array, clear: float) -> void:
+	var steps := at.size() - 1
+	var turns := PackedFloat32Array()
+	var all := 0.0
+	for n in steps:
+		turns.append(side[n].angle_to(side[n + 1]) if steps > 1 else 0.0)
+		all += turns[n]
+	var each := all / maxf(ceilf(all / TURN - 0.01), 1.0) + 0.001
+	var from := -1
+	var turned := 0.0
+	for n in steps:
+		if not others.is_empty() and _on_another(others, (at[n] + at[n + 1]) * 0.5 + (side[n] + side[n + 1]) * 0.5 * middle, clear):
+			if from >= 0:
+				_strip(out, at[from], at[n], side[from], side[n], middle - reach, middle + reach, lift)
+			from = -1
+			continue
+		if from >= 0 and turned + turns[n] * 0.5 > each:
+			_strip(out, at[from], at[n], side[from], side[n], middle - reach, middle + reach, lift)
+			from = -1
+		if from < 0:
+			from = n
+			turned = 0.0
+		turned += turns[n]
+	if from >= 0:
+		_strip(out, at[from], at[steps], side[from], side[steps], middle - reach, middle + reach, lift)
 
 
 ## A flat band from offset `left` to `right` across the road, between points a and b.

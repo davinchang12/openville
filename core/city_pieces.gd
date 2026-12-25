@@ -24,6 +24,7 @@ const IRON := Color("2f3136")
 const WHITE := Color("f6f3ea")
 const WARM := Color("ffd9a0")
 const STRIPES := [Color("e8574f"), Color("2ea3a0"), Color("f0b429"), Color("3f7fc4"), Color("ef7fa8")]
+const FRUIT := [Color("e2813a"), Color("c4473c"), Color("7fa648"), Color("e5c53f"), Color("8b5d7c")]
 const HULLS := [Color("f6f3ea"), Color("24365c"), Color("f6f3ea"), Color("8f2f2a"), Color("2f6d6a")]
 
 ## How high the land is under the city's level where nobody has said (m).
@@ -242,6 +243,7 @@ static func _stall(kit: RefCounted, at: Transform3D, own: int) -> void:
 	kit.push(at)
 	kit.solid(Vector3(3.2, 1.0, 1.6), Vector3(0, 0.5, 0))
 	kit.put(CityShapes.keep(["stall", own % STRIPES.size()], func() -> Array: return _stall_shape(kit, own % STRIPES.size())), Transform3D.IDENTITY, Color.WHITE)
+	kit.put(CityShapes.keep(["stall's fruit", own % STRIPES.size()], func() -> Array: return _stall_fruit(kit, own % STRIPES.size())), Transform3D.IDENTITY, Color.WHITE, "paint", FINE)
 	kit.put(CityShapes.keep(["stall's awning", own % STRIPES.size()], func() -> Array: return _awning(STRIPES[own % STRIPES.size()])), Transform3D.IDENTITY, Color.WHITE)
 	kit.put(kit.unit("box"), kit.sized(Vector3(3.4, 0.3, 2.4), Vector3(0, 2.5, 0)), Color.WHITE, "paint", SHADE)
 	kit.put(kit.unit("box"), kit.sized(Vector3(3.0, 1.0, 1.4), Vector3(0, 0.5, 0)), Color.WHITE, "paint", SHADE)
@@ -265,10 +267,18 @@ static func _stall_shape(kit: RefCounted, which: int) -> Array:
 	add.call("box", Vector3(3.2, 0.06, 1.6), Vector3(0, 0.98, 0), PLANK, Vector3(-9, 0, 0))
 	for k in 5:
 		var x := (k - 2) * 0.62
-		var fruit: Color = [Color("e2813a"), Color("c4473c"), Color("7fa648"), Color("e5c53f"), Color("8b5d7c")][(k + which) % 5]
 		add.call("box", Vector3(0.56, 0.16, 1.2), Vector3(x, 1.08, -0.05), PLANK.lightened(0.2), Vector3(-9, 0, 0))
+		# (What is in it, seen from too far off for one fruit and the next.)
+		add.call("slab", Vector3(0.48, 1.0, 1.0), Vector3(x, 1.168, -0.05), FRUIT[(k + which) % FRUIT.size()].darkened(0.12), Vector3(-9, 0, 0))
+	return kit.joined(parts)
+
+
+static func _stall_fruit(kit: RefCounted, which: int) -> Array:
+	var parts := []
+	for k in 5:
 		for n in 8:
-			add.call("bloom", Vector3(0.25, 0.2, 0.25), Vector3(x + (n % 2 - 0.5) * 0.25, 1.1 + 0.043 * (n / 2), -0.5 + 0.29 * (n / 2)), fruit.lightened(0.07 * (n % 3)))
+			var at := Vector3((k - 2) * 0.62 + (n % 2 - 0.5) * 0.25, 1.1 + 0.043 * (n / 2), -0.5 + 0.29 * (n / 2))
+			parts.append([kit.unit("bloom"), kit.sized(Vector3(0.25, 0.2, 0.25), at), FRUIT[(k + which) % FRUIT.size()].lightened(0.07 * (n % 3))])
 	return kit.joined(parts)
 
 

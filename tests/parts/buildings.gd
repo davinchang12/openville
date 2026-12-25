@@ -253,10 +253,12 @@ func _check_whose_goods(t: Node) -> void:
 func _check_roads(t: Node, main: Node) -> void:
 	var white := Content.color("road_line")
 	var lines := []  # of the paint along the edges, each piece: [from, to], along its middle
+	var triangles := 0
 	for road: MeshInstance3D in main.get_node("Roads").get_children():
 		var arrays := road.mesh.surface_get_arrays(0)
 		var v: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		var c: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+		triangles += v.size() / 3
 		var painted := PackedVector3Array()  # (six points to a piece)
 		for k in v.size():
 			if absf(c[k].r - white.r) + absf(c[k].g - white.g) + absf(c[k].b - white.b) < 0.02:
@@ -284,12 +286,16 @@ func _check_roads(t: Node, main: Node) -> void:
 	t.check(met > 500 and sharpest < 9.0, "no road's edge line has a corner in it (%d places, %.1f degrees at most, at %s)" % [met, sharpest, where])
 	# (Every stretch of road by where it is, in cells no stretch is longer than.)
 	var stretches := {}
+	var count := 0
 	for edge: Dictionary in main.world_gen.roads.edges:
 		var points: PackedVector3Array = edge["points"]
+		count += points.size() - 1
 		for k in points.size() - 1:
 			var a := Vector2(points[k].x, points[k].z)
 			var b := Vector2(points[k + 1].x, points[k + 1].z)
 			stretches.get_or_add(Vector2i(((a + b) * 0.5 / 16.0).floor()), []).append([a, b])
+	# (Straight, the asphalt, its two edge lines and a dash are 8 triangles a stretch.)
+	t.check(triangles < count * 16, "and the roads are drawn in no more pieces than their bends take (%.1f triangles a stretch of 8 m)" % (float(triangles) / count))
 	var over := 0
 	for line: Array in lines:
 		var at := Vector2(line[0].x + line[1].x, line[0].z + line[1].z) * 0.5
