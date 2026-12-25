@@ -72,7 +72,7 @@ func left_by(events: Node, after: Array) -> void:
 			"police":
 				owed = mini(owed + int(one.get("by", 1)), OWED_AT_MOST)
 			"gang":
-				var gang: String = world.systems["gangs"].turf_at(events.where)
+				var gang: String = events.gang_there()
 				if gang != "":
 					world.systems["gangs"].moved(gang, float(one["by"]))
 

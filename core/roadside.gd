@@ -41,8 +41,9 @@ const LEAST_RAIL := 3  # points in a row
 const LEAST_FIELD := 5
 const FIELD_OFF := 12.0
 ## Races that go round a village over its fields cross the roads into it, as near to it as the
-## nearest of their places or as far out as the furthest: there it is kept free, and so much more (m).
-const RACE_ROOM := 22.0
+## nearest of their places or as far out as the furthest: there it is kept free, and so much
+## nearer and further out (m), for they go round what is steep.
+const RACE_ROOM := Vector2(22.0, 70.0)
 ## And about a bus stop, with its sign and its shelter.
 const STOP_ROOM := 12.0
 const POST_EVERY := 3
@@ -51,6 +52,7 @@ const POLE_HIGH := 8.2
 const SAG := 0.7
 const SECTION := 4.0  # of a fence (m)
 const IN_THE_GROUND := 0.1  # so much of a post
+const FOLD := 0.3  # where the land dips or rises more under a length of fence there is none
 ## A knocked post or fence lies there so long (s).
 const LIES := 25.0
 
@@ -125,7 +127,7 @@ func _keep_free_for(through: Array) -> void:
 	for town: Dictionary in _gen.roads.settlements:
 		var outs: Array = through.filter(func(where: Dictionary) -> bool: return where.get("round", "") == town["name"]).map(func(where: Dictionary) -> float: return float(where["out"]))
 		if not outs.is_empty():
-			_raced.append(Vector4(town["center"].x, town["center"].y, float(town["radius"]) + float(outs.min()) - RACE_ROOM, float(town["radius"]) + float(outs.max()) + RACE_ROOM))
+			_raced.append(Vector4(town["center"].x, town["center"].y, float(town["radius"]) + float(outs.min()) - RACE_ROOM.x, float(town["radius"]) + float(outs.max()) + RACE_ROOM.y))
 
 
 ## The point of a road where the board for whoever leaves the town at its beginning (way 1) or
@@ -502,10 +504,11 @@ func _sections(into: Array[Transform3D], from: Vector3, to: Vector3) -> void:
 		var b := from.lerp(to, float(n + 1) / count)
 		a.y = _gen.height(a.x, a.z)
 		b.y = _gen.height(b.x, b.z)
-		if not is_free((a + b) * 0.5) or not is_free(a) or not is_free(b):
+		var middle := (a + b) * 0.5
+		if not is_free(middle) or not is_free(a) or not is_free(b) or absf(_gen.height(middle.x, middle.z) - middle.y) > FOLD:
 			continue
 		var along := (b - a) / SECTION
-		into.append(Transform3D(Basis(along, Vector3.UP, along.cross(Vector3.UP).normalized()), (a + b) * 0.5 + Vector3.DOWN * IN_THE_GROUND))
+		into.append(Transform3D(Basis(along, Vector3.UP, along.cross(Vector3.UP).normalized()), middle + Vector3.DOWN * IN_THE_GROUND))
 
 
 ## Where the road goes, and how far that is: on the right of whoever sets out on it.

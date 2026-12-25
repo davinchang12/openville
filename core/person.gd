@@ -233,6 +233,8 @@ var _swing := 0.0
 ## Down for more than a while: shot, or run into at speed. They lie there until an
 ## ambulance has seen to them, or until nobody has been looking for LEFT_LYING seconds.
 var hurt_badly := false
+## The last blow was yours (by hand, a weapon, or at the wheel).
+var hurt_by_you := false
 const LEFT_LYING := 20.0
 var _unwatched := 0.0
 
@@ -832,6 +834,7 @@ func take_hit(damage: float, from: Node3D) -> void:
 	if state == "down" or state == "thrown":
 		return  # (nothing more lands on someone in the air or on the ground)
 	health -= damage
+	hurt_by_you = from != null and from.is_in_group("player")
 	if gun:
 		gun.felt(damage)
 	set_process(true)  # (hailing a taxi they stand still, with this switched off)
@@ -878,7 +881,7 @@ func confront(who: Node3D) -> void:
 
 ## Run into by something moving at `velocity` relative to them (see core/injury.gd).
 ## A touch gets them out of the way; a blow that hurts takes them off their feet.
-func struck(velocity: Vector3, _by: Node) -> void:
+func struck(velocity: Vector3, by: Node) -> void:
 	if state == "down" or state == "thrown":
 		return  # (nothing more lands on someone in the air or on the ground)
 	var flat := Vector3(velocity.x, 0.0, velocity.z)
@@ -889,6 +892,7 @@ func struck(velocity: Vector3, _by: Node) -> void:
 		_nudged()
 		return
 	health -= blow
+	hurt_by_you = by != null and by.is_in_group("player")
 	hurt_badly = hurt_badly or health <= 0.0
 	set_process(true)  # (hailing a taxi they stand still, with this switched off)
 	Audio.play_at("sounds/thud.wav", global_position + Vector3.UP, clampf(-10.0 + blow / 8.0, -10.0, 4.0), randf_range(0.9, 1.1))

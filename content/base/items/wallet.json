@@ -1,0 +1,76 @@
+{
+	"id": "base.wallet",
+	"name": {
+		"en": "Wallet",
+		"id": "Dompet"
+	},
+	"description": {
+		"en": "Not yours.",
+		"id": "Bukan punyamu."
+	},
+	"model": {
+		"parts": [
+			{
+				"type": "box",
+				"size": [
+					0.15,
+					0.03,
+					0.11
+				],
+				"color": "walnut",
+				"offset": [
+					0,
+					0.02,
+					0
+				],
+				"material": "paint"
+			},
+			{
+				"type": "box",
+				"size": [
+					0.13,
+					0.008,
+					0.1
+				],
+				"color": "green",
+				"offset": [
+					0.012,
+					0.038,
+					0.004
+				],
+				"material": "paint",
+				"rot": [
+					0,
+					6,
+					0
+				]
+			},
+			{
+				"type": "box",
+				"size": [
+					0.15,
+					0.012,
+					0.11
+				],
+				"color": "dark",
+				"offset": [
+					-0.03,
+					0.046,
+					0.03
+				],
+				"material": "paint",
+				"rot": [
+					0,
+					24,
+					0
+				]
+			}
+		]
+	},
+	"tags": [
+		"pickable",
+		"somebodys"
+	],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

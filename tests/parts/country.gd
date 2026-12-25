@@ -296,7 +296,8 @@ func _by_the_road() -> void:
 		for at in hard:
 			for point in line:
 				if Vector2(at.x - point.x, at.z - point.z).length() < 4.0:
-					blocked.append(at)
+					if not blocked.has(at):
+						blocked.append(at)
 					break
 	t.check(not courses.is_empty() and blocked.is_empty(), "no race over the country runs into it (%d races) %s" % [courses.size(), blocked])
 	await _hit(side, bend, loose_at)
