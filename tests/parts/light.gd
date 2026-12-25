@@ -65,7 +65,7 @@ func _glow(t: Node) -> void:
 ## Texture reads a pixel on phones: what a surface may cost (triplanar mapping took three
 ## for each map, six with relief). At night one of them is the street lamps' light, one
 ## of the sea's is for each point of its net, and only you are ever DRESSED piece by piece. The road has three,
-## and on a wet night what a city street mirrors (one line here, read at three places).
+## and on a wet night what a city street mirrors (one line here, read at five places).
 func _reads(t: Node) -> void:
 	for budget in [["built", 3], ["surface", 3], ["road", 4], ["terrain", 2], ["window", 0], ["car_paint", 3], ["person", 1], ["water", 5], ["sky", 3]]:
 		var code := ""

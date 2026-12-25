@@ -3,7 +3,7 @@ shader_type spatial;
 // with a darker line of oil between, what has happened to it over the years (patches, tar,
 // cracks, manholes: a picture made at the start, core/street_sheet.gd), and puddles in the
 // rain that have the sky in them, and at night the lamps and signs beside the road.
-// Two texture reads a pixel, a third at night for the lamps, three more on a wet night for what
+// Two texture reads a pixel, a third at night for the lamps, five more on a wet night for what
 // the street mirrors, and on HIGH one for relief.
 //
 // STREET: a city's own (core/street_mesh.gd says of each piece what it is), with all that is
@@ -330,13 +330,19 @@ void fragment() {
 #ifdef STREET
 	if (city_night > 0.02 && city_wet > 0.05) {
 		// What shines beside the street stands on its head in it, drawn out long toward you: where
-		// the eye's ray goes from here it passes over the map of that, low, higher and high up.
+		// the eye's ray goes from here it passes over the map of that, at five heights.
 		// (What is rough about the asphalt scatters it.)
 		float run = max(length(toward.xz), 0.001);
 		vec2 way = toward.xz / run;
 		float each = run / max(-toward.y, 0.03);  // (how far it goes for a meter up)
 		vec2 from = at + vec2(-way.y, way.x) * (fine * 1.6 + lap.x * 6.0) * (1.0 - 0.7 * puddle) + (rings + lap) * 3.0;
-		vec3 seen = shines_at(from + way * min(each * 1.4, 26.0)) + shines_at(from + way * min(each * 3.4, 40.0)) + shines_at(from + way * min(each * 6.6, 52.0));
+		// (Near enough to each other that what they find runs together into one long streak.)
+		each *= 1.0 + fine * 0.5;
+		vec3 seen = vec3(0.0);
+		for (float high = 1.0; high < 5.5; high += 1.0) {
+			seen += shines_at(from + way * min(each * high * (0.7 + high * 0.14), 16.0 + high * 7.0));
+		}
+		seen *= 0.62;
 		float flat_on = 1.0 - clamp(-toward.y, 0.0, 1.0);
 		shine += seen * city_night * mix(wet * 0.42, 0.85, puddle) * (0.1 + 0.9 * flat_on * flat_on * flat_on) * (1.0 - 0.4 * flood);
 	}
