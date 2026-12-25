@@ -164,9 +164,10 @@ func _may_begin() -> bool:
 			and get_tree().get_nodes_in_group("objective").is_empty() and world.systems.get("scenarios") != null
 
 
-## Someone who knows you from last time (core/aftermath.gd), or something new.
+## Someone who knows you from last time (core/aftermath.gd), or something new. Not in a storm
+## that shuts the city: nobody stands about in that, and there is no till to rob.
 func _pick() -> void:
-	if not _may_begin():
+	if not _may_begin() or (world.weather != null and world.weather.shuts()):
 		return
 	var again: Dictionary = world.systems["aftermath"].somebody_you_know()
 	if not again.is_empty() and begin(again, {}, false):

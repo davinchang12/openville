@@ -119,7 +119,6 @@ func _world() -> void:
 	_after = _main.systems["aftermath"]
 	_main.day_night.set_time(12.0)
 	_main.day_night.paused = true
-	_main.weather.forced = "clear"
 	for car in _main.traffic.cars():
 		_main.traffic.retire(car)
 	_main.traffic._respawn_timer = INF
@@ -519,9 +518,27 @@ func _over_the_days() -> void:
 	_t.check(twice == 0 and too_soon == 0, "never the same one twice running, nor again within a day (%d, %d)" % [twice, too_soon])
 	_t.check(wrong.is_empty(), "each at its hours (%s)" % [wrong])
 	_t.check(seen.size() >= 6, "of %d kinds" % seen.size())
-	_events.process_mode = Node.PROCESS_MODE_INHERIT
 	_main.day_night.time_of_day = 12.0
 	_fresh()
+	_t.check(_in_a_storm_and_after(), "in a storm that shuts the city nothing begins, and when it is over it does again")
+	_events.process_mode = Node.PROCESS_MODE_INHERIT
+	_fresh()
+
+
+## (Nobody has the time to go home meanwhile: it is the weather alone that keeps them.)
+func _in_a_storm_and_after() -> bool:
+	var began := {}
+	_events._last.clear()
+	_stand(PAVEMENT + Vector3(0, 0, 45.0))
+	for sky: String in ["tropical_storm", "clear"]:
+		_main.weather.at_once(sky)
+		for n in 40:
+			_events._tick = 0.0
+			_events._next_in = 0.0
+			if _events.now_on.is_empty() and _events._to_make.is_empty():
+				_events._process(0.25)
+		began[sky] = not _events.now_on.is_empty() or not _events._to_make.is_empty()
+	return not began["tropical_storm"] and began["clear"]
 
 
 # --- Afterwards ------------------------------------------------------------------------------
