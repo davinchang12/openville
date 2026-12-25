@@ -249,8 +249,7 @@ func _check_whose_goods(t: Node) -> void:
 # --- Roads ----------------------------------------------------------------------------------
 
 ## The line along a road's edge has no corners in it, not where two roads go on as one
-## another either; where they meet at an angle none runs over the other's asphalt. (Where a
-## third road joins them the lines do turn, into it.)
+## another either; where they meet at an angle none runs over the other's asphalt.
 func _check_roads(t: Node, main: Node) -> void:
 	var white := Content.color("road_line")
 	var lines := []  # of the paint along the edges, each piece: [from, to], along its middle
@@ -264,9 +263,6 @@ func _check_roads(t: Node, main: Node) -> void:
 				painted.append(v[k])
 		for k in range(0, painted.size(), 6):
 			lines.append([(painted[k] + painted[k + 2]) * 0.5, (painted[k + 1] + painted[k + 5]) * 0.5])
-	var roads: RefCounted = main.world_gen.roads
-	var forks := range(roads.nodes.size()).filter(func(node: int) -> bool:
-		return roads.edges.reduce(func(sum: int, edge: Dictionary) -> int: return sum + int(edge["a"] == node) + int(edge["b"] == node), 0) > 2)
 	var ends := {}  # what ends where, by the metre: [where, which way its line goes from there]
 	var sharpest := 0.0
 	var where := Vector3.ZERO
@@ -274,44 +270,39 @@ func _check_roads(t: Node, main: Node) -> void:
 	for line: Array in lines:
 		for end in 2:
 			var here: Vector3 = line[end]
-			if forks.any(func(node: int) -> bool: return roads.nodes[node].distance_to(Vector2(here.x, here.z)) < 15.0):
-				continue
 			var way: Vector3 = line[1 - end] - here
 			for x in [-1, 0, 1]:
 				for z in [-1, 0, 1]:
 					for other: Array in ends.get(Vector2i(floori(here.x) + x, floori(here.z) + z), []):
-						if here.distance_to(other[0]) < 0.1:
+						if here.distance_to(other[0]) < 0.01:
 							var turn := _turn(way, -other[1])
-							if turn < 40.0:  # (more: the inner corner of two roads)
-								met += 1
-								if turn > sharpest:
-									sharpest = turn
-									where = here
+							met += 1
+							if turn > sharpest:
+								sharpest = turn
+								where = here
 			ends.get_or_add(Vector2i(floori(here.x), floori(here.z)), []).append([here, way])
 	t.check(met > 500 and sharpest < 9.0, "no road's edge line has a corner in it (%d places, %.1f degrees at most, at %s)" % [met, sharpest, where])
+	# (Every stretch of road by where it is, in cells no stretch is longer than.)
+	var stretches := {}
+	for edge: Dictionary in main.world_gen.roads.edges:
+		var points: PackedVector3Array = edge["points"]
+		for k in points.size() - 1:
+			var a := Vector2(points[k].x, points[k].z)
+			var b := Vector2(points[k + 1].x, points[k + 1].z)
+			stretches.get_or_add(Vector2i(((a + b) * 0.5 / 16.0).floor()), []).append([a, b])
 	var over := 0
-	var near := 0
-	for node in roads.nodes.size():
-		var arms := []
-		for edge: Dictionary in roads.edges:
-			var points: PackedVector3Array = edge["points"]
-			if edge["a"] == node:
-				arms.append([points[0], points[1], points[2]])
-			if edge["b"] == node:
-				arms.append([points[-1], points[-2], points[-3]])
-		if arms.size() < 2:
-			continue
-		for line: Array in lines:
-			var at: Vector3 = (line[0] + line[1]) * 0.5
-			if at.distance_to(arms[0][0]) > 12.0:
-				continue
-			near += 1
-			for arm: Array in arms:
-				for k in 2:
-					var on := Geometry3D.get_closest_point_to_segment(at, arm[k], arm[k + 1])
-					if Vector2(on.x - at.x, on.z - at.z).length() < roads.HALF_WIDTH - 1.3:
-						over += 1
-	t.check(near > 50 and over == 0, "and none runs over another road where they meet (%d of %d do)" % [over, near])
+	for line: Array in lines:
+		var at := Vector2(line[0].x + line[1].x, line[0].z + line[1].z) * 0.5
+		var cell := Vector2i((at / 16.0).floor())
+		var nearest := INF
+		for x in [-1, 0, 1]:
+			for z in [-1, 0, 1]:
+				for one: Array in stretches.get(cell + Vector2i(x, z), []):
+					nearest = minf(nearest, at.distance_to(Geometry2D.get_closest_point_to_segment(at, one[0], one[1])))
+		if nearest < main.world_gen.roads.HALF_WIDTH - 1.3:
+			over += 1
+			where = line[0]
+	t.check(over == 0, "and none runs over a road's asphalt, where roads meet, share their way or part (%d of %d do, at %s)" % [over, lines.size(), where])
 
 
 ## How far apart two ways are, seen from above (degrees).

@@ -18,12 +18,13 @@ const PIECES := 6
 ## Roads that meet head on or turned by no more than this (its cosine) go on as one another:
 ## turned further, the inner edge of the curve would run back over itself.
 const ONWARD := 0.72
-## How far each piece of a road's end is cut up where another road's asphalt may stop its paint.
-const END_PIECES := 16
-## How many pieces of a road from its end on may lie on another that meets it there.
-const NEAR := 8
+## How finely a stretch is cut up where another road's asphalt may stop its paint.
+const FINE_PIECES := 16
+const CELL := 32.0
+## For so many stretches a road and the one it goes on as are one curve, not two in each other's way.
+const JOINED := 3
 ## Paint keeps off another road's asphalt but for this much at its edge (m): two roads that
-## leave a village as one have the same edge lines, until they part.
+## share their way have the same edge lines, until they part.
 const SHARED := 0.25
 
 
@@ -36,32 +37,29 @@ func setup(network: RefCounted) -> void:
 	var line := half - 0.35
 	var index := 0
 	var arms := _arms(network)
-	for edge in network.edges:
+	var stretches := _stretches(network)
+	for number: int in network.edges.size():
+		var edge: Dictionary = network.edges[number]
 		var points: PackedVector3Array = edge["points"]
-		var first: Dictionary = arms[edge["a"]].filter(func(arm: Dictionary) -> bool: return is_same(arm["edge"], edge) and arm["end"] == "a")[0]
-		var last: Dictionary = arms[edge["b"]].filter(func(arm: Dictionary) -> bool: return is_same(arm["edge"], edge) and arm["end"] == "b")[0]
 		# (With the point before its first and the one after its last in front and behind.)
-		var way := PackedVector3Array([_beyond(arms[edge["a"]], first)])
+		var before := _beyond(arms[edge["a"]], number, "a")
+		var after := _beyond(arms[edge["b"]], number, "b")
+		var way := PackedVector3Array([before[0]])
 		way.append_array(points)
-		way.append(_beyond(arms[edge["b"]], last))
+		way.append(after[0])
 		var headings := _headings(way)
-		# The roads whose asphalt this one's paint keeps off, at either end.
-		var before := _crossed(arms[edge["a"]], first)
-		var after := _crossed(arms[edge["b"]], last)
-		var first_before := _crossed(arms[edge["a"]], first, true)
-		var first_after := _crossed(arms[edge["b"]], last, true)
 		var start := 0
 		while start < points.size() - 1:
 			var end := mini(start + CHUNK_POINTS, points.size() - 1)
 			var surfaces := {asphalt: PackedVector3Array(), white: PackedVector3Array(), yellow: PackedVector3Array()}
 			for k in range(start, end):
-				var others := (before if k < NEAR else []) + (after if k >= points.size() - 1 - NEAR else [])
-				var middles := (first_before if k < NEAR else []) + (first_after if k >= points.size() - 1 - NEAR else [])
-				var pieces := END_PIECES
-				if not _on_another(others, points[k], half * 3.0) and not _on_another(others, points[k + 1], half * 3.0):
-					pieces = _pieces(headings, k)
-					others = []
-					middles = []
+				# The roads whose asphalt this one's paint keeps off. (Of two that share their way
+				# the first built has the line down the middle.)
+				var others := _beside(stretches, points[k], points[k + 1], number, half * 2.0).filter(func(one: Dictionary) -> bool:
+					return not (one["edge"] == before[1] and k < JOINED) and not (one["edge"] == after[1] and k > points.size() - 2 - JOINED))
+				var here := (points[k + 1] - points[k]).normalized()
+				var middles := others.filter(func(one: Dictionary) -> bool: return one["edge"] < number or absf(here.dot(one["way"])) < 0.9)
+				var pieces := _pieces(headings, k) if others.is_empty() else FINE_PIECES
 				# Dashes: the first DASH meters of every segment.
 				var dash := minf(1.0, DASH / maxf(points[k].distance_to(points[k + 1]), 0.01))
 				for n in pieces:
@@ -77,7 +75,7 @@ func setup(network: RefCounted) -> void:
 						if _on_another(others, (a + b) * 0.5 + (side_a + side_b) * 0.5 * o, line - SHARED):
 							continue
 						_strip(surfaces[white], a, b, side_a, side_b, o - EDGE_LINE * 0.5, o + EDGE_LINE * 0.5, LIFT + 0.01)
-					if t0 < dash - 0.01 and not _on_another(middles, (a + b) * 0.5, line):
+					if t0 < dash - 0.01 and not _on_another(middles, (a + b) * 0.5, line - SHARED):
 						t1 = minf(t1, dash)
 						_strip(surfaces[yellow], a, _on(way, headings, k, t1), side_a, _side(way, headings, k, t1), -CENTER_LINE * 0.5, CENTER_LINE * 0.5, LIFT + 0.01)
 			_add(surfaces, asphalt, half, look, index)
@@ -134,69 +132,87 @@ func _add(surfaces: Dictionary, asphalt: Color, half: float, look: Material, ind
 
 # --- Where roads meet -------------------------------------------------------------------------
 
-## node -> the ends of road there: {edge, end ("a" or "b"), points: the first few from there
-## on, out: which way it leaves, on: the one it goes on as (null: none)}.
+## node -> the ends of road there: {edge: its road's number, end ("a" or "b"), at, next: its
+## first two points from there, out: which way it leaves, on: which of these it goes on as
+## (-1: none)}.
 static func _arms(network: RefCounted) -> Dictionary:
 	var at := {}
-	for edge: Dictionary in network.edges:
+	for number: int in network.edges.size():
+		var edge: Dictionary = network.edges[number]
 		var points: PackedVector3Array = edge["points"]
-		for end: String in ["a", "b"]:
-			var own := points.slice(0, NEAR + 1) if end == "a" else points.slice(maxi(points.size() - NEAR - 1, 0))
-			if end == "b":
-				own.reverse()
-			var out := (own[1] - own[0]) * Vector3(1, 0, 1)
-			if not at.has(edge[end]):
-				at[edge[end]] = []
-			at[edge[end]].append({"edge": edge, "end": end, "points": own, "out": out.normalized(), "on": null})
+		for one: Array in [["a", points[0], points[1]], ["b", points[-1], points[-2]]]:
+			var node: int = edge[one[0]]
+			if not at.has(node):
+				at[node] = []
+			var out: Vector3 = (one[2] - one[1]) * Vector3(1, 0, 1)
+			at[node].append({"edge": number, "end": one[0], "at": one[1], "next": one[2], "out": out.normalized(), "on": -1})
 	for node: int in at:
 		var here: Array = at[node]
 		var pairs := []
 		for i in here.size():
 			for j in i:
 				var straight: float = -(here[i]["out"] as Vector3).dot(here[j]["out"])
-				if straight > ONWARD and (here[i]["points"][0] as Vector3).distance_to(here[j]["points"][0]) < 0.5:
+				if straight > ONWARD and (here[i]["at"] as Vector3).distance_to(here[j]["at"]) < 0.5:
 					pairs.append([straight, i, j])
 		pairs.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
 		for pair: Array in pairs:
-			if here[pair[1]]["on"] == null and here[pair[2]]["on"] == null:
+			if here[pair[1]]["on"] < 0 and here[pair[2]]["on"] < 0:
 				here[pair[1]]["on"] = pair[2]
 				here[pair[2]]["on"] = pair[1]
 	return at
 
 
-## Where the road comes from before this end of it: along the one it goes on as, so that the
-## two are one curve, or else straight.
-static func _beyond(here: Array, arm: Dictionary) -> Vector3:
-	return here[arm["on"]]["points"][1] if arm["on"] != null else arm["points"][0] * 2.0 - arm["points"][1]
+## Where a road comes from before one of its ends: along the one it goes on as, so that the
+## two are one curve, or else straight; and that one's number (-1: none).
+static func _beyond(here: Array, number: int, end: String) -> Array:
+	for arm: Dictionary in here:
+		if arm["edge"] == number and arm["end"] == end:
+			if arm["on"] >= 0:
+				return [here[arm["on"]]["next"], here[arm["on"]]["edge"]]
+			return [arm["at"] * 2.0 - arm["next"], -1]
+	return []
 
 
-## The roads that meet this one there without being its way on. middles: only those that
-## have the right to a line down their middle before it, which of two that leave together is
-## the one built first.
-static func _crossed(here: Array, arm: Dictionary, middles := false) -> Array:
-	var out := []
-	var own := here.find_custom(func(one: Dictionary) -> bool: return is_same(one, arm))
-	for k in here.size():
-		if middles and k > own and (here[k]["out"] as Vector3).dot(arm["out"]) > 0.9:
-			continue
-		if not is_same(here[k], arm) and arm["on"] != k and (here[k]["points"][0] as Vector3).distance_to(arm["points"][0]) < 0.5:
-			out.append(here[k])
+## Every stretch of road by where it is: cell -> [{a, b, way: its direction, edge: its road's
+## number, k: which of its stretches, last: whether it is the road's last}].
+static func _stretches(network: RefCounted) -> Dictionary:
+	var out := {}
+	for number: int in network.edges.size():
+		var points: PackedVector3Array = network.edges[number]["points"]
+		for k in points.size() - 1:
+			var a := points[k] * Vector3(1, 0, 1)
+			var b := points[k + 1] * Vector3(1, 0, 1)
+			var cell := Vector2i(floori((a.x + b.x) * 0.5 / CELL), floori((a.z + b.z) * 0.5 / CELL))
+			if not out.has(cell):
+				out[cell] = []
+			out[cell].append({"a": a, "b": b, "way": (b - a).normalized(), "edge": number, "k": k, "last": k == points.size() - 2})
 	return out
 
 
-## Whether a point is less than `reach` from the middle of one of these roads, between where
-## it begins and where its first few points end.
-static func _on_another(arms: Array, p: Vector3, reach: float) -> bool:
-	for arm: Dictionary in arms:
-		var points: PackedVector3Array = arm["points"]
-		for k in points.size() - 1:
-			var along := (points[k + 1] - points[k]) * Vector3(1, 0, 1)
-			var from := (p - points[k]) * Vector3(1, 0, 1)
-			var t := from.dot(along) / maxf(along.length_squared(), 0.01)
-			if (t < 0.0 and k == 0) or (t > 1.0 and k == points.size() - 2):
-				continue
-			if from.distance_to(along * clampf(t, 0.0, 1.0)) < reach:
-				return true
+## The stretches of other roads whose asphalt may lie under the one from a to b.
+static func _beside(all: Dictionary, a: Vector3, b: Vector3, number: int, reach: float) -> Array:
+	var out := []
+	var middle := (a + b) * Vector3(0.5, 0, 0.5)
+	var cell := Vector2i(floori(middle.x / CELL), floori(middle.z / CELL))
+	for x in range(-1, 2):
+		for z in range(-1, 2):
+			for one: Dictionary in all.get(cell + Vector2i(x, z), []):
+				if one["edge"] != number and Geometry3D.get_closest_point_to_segment(middle, one["a"], one["b"]).distance_to(middle) < reach + a.distance_to(b) * 0.5:
+					out.append(one)
+	return out
+
+
+## Whether a point is less than `reach` from the middle of one of these stretches (and not
+## out past the end of its road).
+static func _on_another(others: Array, p: Vector3, reach: float) -> bool:
+	for one: Dictionary in others:
+		var along: Vector3 = one["b"] - one["a"]
+		var from: Vector3 = p * Vector3(1, 0, 1) - one["a"]
+		var t := from.dot(along) / maxf(along.length_squared(), 0.01)
+		if (t < 0.0 and one["k"] == 0) or (t > 1.0 and one["last"]):
+			continue
+		if from.distance_to(along * clampf(t, 0.0, 1.0)) < reach:
+			return true
 	return false
 
 
@@ -204,16 +220,16 @@ static func _on_another(arms: Array, p: Vector3, reach: float) -> bool:
 ## round it from the one road to the other. (Where two of them go on as one, their curve is
 ## the outside.)
 static func _corner(ground: PackedVector3Array, paint: PackedVector3Array, here: Array, half: float, line: float) -> void:
-	if here.size() < 2 or here.any(func(arm: Dictionary) -> bool: return arm["on"] != null):
+	if here.size() < 2 or here.any(func(arm: Dictionary) -> bool: return arm["on"] >= 0):
 		return
-	var middle: Vector3 = here[0]["points"][0]
+	var middle: Vector3 = here[0]["at"]
 	var steps := 60
 	var up := Vector3(0, LIFT - 0.02, 0)
 	var over := Vector3(0, LIFT + 0.01, 0)
 	for k in steps:
 		var a := Vector3(cos(TAU * k / steps), 0, sin(TAU * k / steps))
 		var b := Vector3(cos(TAU * (k + 1) / steps), 0, sin(TAU * (k + 1) / steps))
-		if _on_another(here, middle + (a + b) * 0.5 * line, half):
+		if here.any(func(arm: Dictionary) -> bool: return (a + b).dot(arm["out"]) > 0.0):
 			continue
 		ground.append_array([middle + up, middle + a * half + up, middle + b * half + up])
 		var near := line - EDGE_LINE * 0.5
