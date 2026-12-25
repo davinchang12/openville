@@ -210,7 +210,8 @@ static func humps(m: Dictionary) -> Array[PackedVector3Array]:
 		for k in range(0, points.size(), 12):
 			out.append(points.slice(k, k + 12))
 	else:
-		out.append(made[0][0])
+		# (One slope alone is as flat as a sheet: with the walls under it there is something of it.)
+		out.append(made[0][0] + made[2][0])
 	return out
 
 

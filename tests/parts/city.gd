@@ -43,6 +43,7 @@ func run(t: Node) -> void:
 	await _check_buildings(t)
 	_check_looks(t)
 	_check_ways_in(t)
+	await _check_roofs(t)
 	_check_layers(t)
 	await _check_change(t)
 	await _check_people(t)
@@ -339,6 +340,43 @@ func _in_the_way(lot: Dictionary, foot: Vector3, size: Vector3) -> bool:
 		if m["solid"] and AABB(m["at"] - Vector3(there.x * 0.5, 0, there.z * 0.5), there).grow(-0.01).intersects(room):
 			return true
 	return false
+
+
+## Whoever comes down on a roof stands on what he sees: one lot of each kind of roof, from above.
+func _check_roofs(t: Node) -> void:
+	var one_of := {}
+	for b: Dictionary in _city.lots.by_number:
+		for lot: Dictionary in b["lots"]:
+			if lot["kind"] in ["shop", "hall", "tower"] or lot.has("room"):
+				continue
+			for m: Dictionary in Buildings.masses(lot):
+				if m["solid"] and m.has("lid") and float(m["lid"]["rise"]) >= 1.2 and not one_of.has(m["lid"]["kind"]):
+					one_of[m["lid"]["kind"]] = [lot, m]
+	var space: PhysicsDirectSpaceState3D = _main.get_world_3d().direct_space_state
+	var off: Array[String] = []
+	var tried := 0
+	for kind: String in one_of:
+		var lot: Dictionary = one_of[kind][0]
+		var m: Dictionary = one_of[kind][1]
+		var on: Transform3D = (lot["at"] as Transform3D) * Transform3D(Basis(), m["at"] + Vector3(0, m["size"].y, 0))
+		_put(lot["at"] * Vector3(0, 0.1, -2.5))
+		_city.settle(lot["at"] * Vector3(0, 0, -2.5))
+		await t.frames(2)
+		var slopes: PackedVector3Array = Buildings.lid_of(m, true)[0][0]
+		for share: Vector2 in [Vector2(-0.3, -0.2), Vector2(0.3, 0.2), Vector2(-0.1, 0.3), Vector2(0.15, -0.3)]:
+			var over := Vector3(m["size"].x * share.x, 60.0, m["size"].z * share.y)
+			var seen := -INF
+			for k in range(0, slopes.size(), 3):
+				var there: Variant = Geometry3D.ray_intersects_triangle(over, Vector3.DOWN, slopes[k], slopes[k + 1], slopes[k + 2])
+				if there != null:
+					seen = maxf(seen, (there as Vector3).y)
+			# (From just over it: something else may stand higher up.)
+			var from := Vector3(over.x, seen + 0.6, over.z)
+			var met := space.intersect_ray(PhysicsRayQueryParameters3D.create(on * from, on * (from + Vector3.DOWN * 1.2), 1))
+			tried += 1
+			if met.is_empty() or absf((on.affine_inverse() * (met["position"] as Vector3)).y - seen) > 0.45:
+				off.append("%s at %s" % [kind, share])
+	t.check(one_of.size() >= 5 and off.is_empty(), "one stands on a roof where one sees it (%s, %d places; not: %s)" % [one_of.keys(), tried, off])
 
 
 func _check_layers(t: Node) -> void:
