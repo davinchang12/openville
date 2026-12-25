@@ -469,14 +469,14 @@ func _home_to_the_pavement() -> void:
 	player.global_position = Vector3(-30, 0.1, -30)
 	main.camera_rig.snap_to_target()
 	await t.frames(3)
-	var cop := _officer_at(Vector3(51, 0, 53), Vector3.FORWARD)
+	var from := Vector3(51, 0, 53)
+	var cop := _officer_at(from, Vector3.FORWARD)
 	cop.backup = false
 	cop.set_process(true)
 	var off: float = t.get_viewport().get_camera_3d().global_position.distance_to(cop.global_position)
-	var slept_in: Array[Vector3] = []
-	var asleep := func() -> bool: return not cop.visible
-	var after := await _until(20.0, asleep)
-	if after < INF and cop.global_position.y < 0.1:
-		slept_in.append(cop.global_position)
-	t.check(off > 95.0 and after < 20.0 and slept_in.is_empty(), "%.0f m from you an officer walks home off the crossroads before they pause and hide (after %.1f s; in the street: %s)" % [off, after, slept_in])
+	var after := await _until(5.0, func() -> bool: return not cop.visible)
+	await t.frames(2)
+	var at: Vector3 = cop.global_position
+	t.check(off > 95.0 and after < 5.0 and at.y > 0.1 and at.distance_to(from) < 12.0,
+			"%.0f m from you an officer on the way home over a crossroads is asleep on the pavement beside it, not in the road (after %.1f s, at %.1v)" % [off, after, at])
 	cop.free()
