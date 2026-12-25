@@ -578,8 +578,7 @@ func _update_engine_sound(max_speed: float) -> void:
 	if runs != _engine.playing:
 		_engine.playing = runs
 	_note = lerpf(_note, maxf(absf(_throttle) * 0.75, absf(speed) / max_speed), 0.05)
-	_engine.pitch_scale = float(def.get("engine_pitch", 1.0)) * (0.7 + 0.8 * _note)
-	_engine.volume_db = -9.0 + 7.0 * _note
+	Audio.tune(_engine, float(def.get("engine_pitch", 1.0)) * (0.7 + 0.8 * _note), -9.0 + 7.0 * _note)
 
 
 ## Water along the hull: lapping at rest, rushing at speed.
@@ -593,8 +592,7 @@ func _hear() -> void:
 	if not _rush.playing:
 		_rush.play(randf())
 	var fast := clampf(absf(speed) / 14.0, 0.0, 1.0)
-	_rush.pitch_scale = 0.6 + 0.6 * fast
-	_rush.volume_db = lerpf(-24.0, -5.0, sqrt(fast))
+	Audio.tune(_rush, 0.6 + 0.6 * fast, lerpf(-24.0, -5.0, sqrt(fast)))
 
 
 func _quiet() -> void:
