@@ -45,6 +45,9 @@ var _index := 0
 var _waypoints: Array[Vector3] = []
 var _turning: Array[bool] = []
 var _lane_of: Array[int] = []
+## The bends among them: x, z, and how wide each is (its radius, m). Found again with new points.
+var _bends := PackedVector3Array()
+var _bends_known := false
 ## The lane under its wheels: the lane of the point it is driving to.
 var _under := -1
 var _on_road := false
@@ -157,6 +160,14 @@ const SEARCH_CRUISE := 8.0
 ## brakes (m/s²).
 const TURN_SPEED := 4.5
 const CHASE_TURN_SPEED := 6.0
+## How hard a bend of an open road may push whoever is in the car aside, in a car, in a lorry
+## (heavier than so many kg) and in a chase, and how early they slow down for it (m/s²).
+const BEND_PUSH := 4.0
+const LORRY_PUSH := 3.0
+const LORRY := 5000.0
+const CHASE_PUSH := 8.0
+const EASES_OFF := 3.0
+const WIDE := 100.0  # a bend wider than this is none (m)
 const BRAKING := 10.0
 ## How many of a lane's points are planned at a time.
 const AHEAD := 6
@@ -761,6 +772,7 @@ func _push(point: Vector3, turning: bool, lane: int) -> void:
 	_waypoints.append(point)
 	_turning.append(turning)
 	_lane_of.append(lane)
+	_bends_known = false
 
 
 ## The lane under its wheels is another one. Through a gate of the city that is another
@@ -871,6 +883,32 @@ func _look_at_the_way(delta: float) -> void:
 
 func _turn_speed() -> float:
 	return CHASE_TURN_SPEED if _chasing() or hurry else TURN_SPEED
+
+
+## As fast as the bends ahead let it go here, on an open road.
+func _bend_speed() -> float:
+	if not _bends_known:
+		_find_bends()
+	var push := CHASE_PUSH if hurry or _chasing() else LORRY_PUSH if mass > LORRY else BEND_PUSH
+	var least := INF
+	for bend in _bends:
+		var off := Vector2(bend.x - global_position.x, bend.y - global_position.z).length()
+		least = minf(least, push * bend.z + 2.0 * EASES_OFF * off)
+	return sqrt(least)
+
+
+func _find_bends() -> void:
+	_bends_known = true
+	_bends.clear()
+	var before := Vector2(global_position.x - _out.x, global_position.z - _out.z)
+	for k in _waypoints.size() - 1:
+		var at := Vector2(_waypoints[k].x, _waypoints[k].z)
+		var next := Vector2(_waypoints[k + 1].x, _waypoints[k + 1].z)
+		var turn := absf((at - before).angle_to(next - at))
+		var along := maxf(at.distance_to(before), next.distance_to(at))
+		if along < turn * WIDE:
+			_bends.append(Vector3(at.x, at.y, along / turn))
+		before = at
 
 
 ## In a turn: does the rest of it lead past `other` where that stands, with `room` between?
@@ -1221,6 +1259,7 @@ func _along(delta: float) -> void:
 		_waypoints.pop_front()
 		_turning.pop_front()
 		_lane_of.pop_front()
+		_bends_known = false
 		_along(delta)
 		return
 
@@ -1229,6 +1268,8 @@ func _along(delta: float) -> void:
 		target_speed = SEARCH_CRUISE if _searching else CHASE_CRUISE
 	if _turning[0] or (_turning.size() > 1 and _turning[1] and to_target.length() < 10.0):
 		target_speed = minf(target_speed, _turn_speed())
+	if _on_road:
+		target_speed = minf(target_speed, _bend_speed())
 	var stop_at := INF
 	var red: bool = mind.fright <= 0.0 and _red_light_ahead(to_target.length())
 	if red:
