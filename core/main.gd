@@ -581,6 +581,7 @@ func _add_clerk(c: Dictionary) -> Node3D:
 	var clerk: Node3D = PersonScript.new()
 	clerk.setup(&"clerk", region.get("city", {}), c["block"], 0, 1, {"skin": ["skin", "skin_tan", "skin_dark"][hash(c["shop"]) % 3]})
 	clerk_root.add_child(clerk)
+	clerk.set_meta(&"room", c["shop"])
 	clerk.post(c["way"], c["yaw"])
 	return clerk
 
@@ -617,13 +618,7 @@ func spawn_region_state() -> void:
 			continue
 		var till := spawn_item(c["item"], c["counter"], "shop:%s" % c["shop"], c["yaw"])
 		till.set_meta("hours", c["hours"])
-		# A ceiling light inside; it goes out with the till when the shop closes.
-		var lamp := OmniLight3D.new()
-		lamp.omni_range = 6.0
-		lamp.light_energy = 1.4
-		lamp.light_color = Color("fff1d6")
-		till.add_child(lamp)
-		lamp.global_position = (c["clerk"] as Vector3).lerp((c["door"] as Transform3D).origin, 0.5) + Vector3(0, 2.4, 0)
+		till.set_meta(&"room", c["shop"])
 	update_shops()
 	if home:
 		# The bed and the wardrobe, where the home's layout puts them.

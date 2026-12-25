@@ -17,6 +17,9 @@ extends Node3D
 ##   "rents"    it is a flat: yours for as long as you have paid
 ##   "music"    a song of content/radio, "loud" (dB)
 ##
+## The room of a shop with a counter (the region's "city.shops") is only what one sees in there: its hours,
+## its door, whoever serves and the till are the shop's own (core/main.gd).
+##
 ## x runs to the right with your back to the room, z from the street inwards, as in the
 ## building's own space (its facade on z = 0).
 ##
@@ -101,7 +104,8 @@ var _time := 0.0
 var _half := 0.0
 
 
-## place: one of the city's "rooms" (core/city_lots.gd): {id, name, room, facade, width, depth, block}.
+## place: one of the city's "rooms" (core/city_lots.gd): {id, name, room, facade, width, depth, block}, and
+## "counter" if it is a shop's.
 func setup(world: Node, place: Dictionary, people: Node3D) -> void:
 	_world = world
 	_people = people
@@ -137,8 +141,9 @@ func setup(world: Node, place: Dictionary, people: Node3D) -> void:
 	_steps.append(_ceiling)
 	_steps.append(_hand_over.bind(_mesh, SHELL))
 	_steps.append(_light)
-	_steps.append(_doorway)
-	_steps.append(_open_up)
+	if not place.has("counter"):
+		_steps.append(_doorway)
+		_steps.append(_open_up)
 	_ready_after = _steps.size()
 	_furnish(_near_mesh, NEAR)
 

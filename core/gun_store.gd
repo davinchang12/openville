@@ -110,14 +110,13 @@ static func _place(id: String) -> int:
 	return ORDER.find(def["class"]) * 100000 + int(def["economy"]["price"])
 
 
-## One of each on a dark board behind the clerk: long guns above, then what is swung, the small things at the bottom.
+## One of each on the board behind the clerk (the room's "pegboard"): long guns above, then what is swung, the small things at the bottom.
 func _fill_the_wall() -> void:
 	var facade := Transform3D(Basis(Vector3.UP, shop["yaw"]), Vector3.ZERO)
-	facade.origin = (shop["counter"] as Vector3) - facade.basis * Vector3(-0.3, 1.0, StreetKit.SHOP_COUNTER_Z + 0.25)
+	facade.origin = (shop["counter"] as Vector3) - facade.basis * StreetKit.SHOP_COUNTER
 	var wall := Node3D.new()
 	world.add_child(wall)
 	wall.global_transform = facade * Transform3D(Basis(), Vector3(0, 0, StreetKit.SHOP_ROOM_DEPTH))
-	wall.add_child(_seen_near(Content.build_model({"parts": [{"type": "rounded", "size": [3.3, 1.5, 0.05], "radius": 0.02, "offset": [0, 2.05, -0.03], "color": "dark", "material": "wood"}]})))
 	var hung := {"long": 0, "melee": 0, "small": 0}
 	for id in goods:
 		if not Content.weapons.has(id):

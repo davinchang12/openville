@@ -66,7 +66,7 @@ var _styles := {}
 var _names := {}  # what kind of name -> how many of them are taken
 var _walk_in := {}
 ## Rooms one can walk into that a file furnishes (core/rooms.gd): {id, name, room, facade,
-## width, depth, block}.
+## width, depth, block}, and "counter" for a shop's (see shop_room).
 var rooms: Array[Dictionary] = []
 var _rooms := {}  # name over the door -> the room's file
 var _placed := {}
@@ -399,6 +399,7 @@ func _stand(b: Dictionary, kind: String, name: String, at: Transform3D, w: float
 		lot["walk_in"] = true
 		b["doors"].append(at.origin)
 		_counter(name, at, w, b["at"])
+		rooms.append(shop_room(cfg, name, at, w, b["at"]).merged({"lot": lot}))
 
 
 static func _block_of(entry: Array) -> Vector2i:
@@ -417,8 +418,14 @@ func _counter(shop: String, at: Transform3D, w: float, block: Vector2i) -> void:
 	var spec: Dictionary = cfg["shops"][shop]
 	var way: Array = StreetKit.shop_way(w).map(func(point: Vector3) -> Vector3: return at * point)
 	counters.append({"shop": shop, "item": String(spec.get("counter", "")), "hours": spec.get("hours", cfg.get("default_hours", [9, 18])),
-		"counter": at * Vector3(-0.3, 1.0, StreetKit.SHOP_COUNTER_Z + 0.25), "clerk": way[0], "way": way, "block": block,
+		"counter": at * StreetKit.SHOP_COUNTER, "clerk": way[0], "way": way, "block": block,
 		"door": at * Transform3D(Basis(), Vector3(0, 1.4, -0.03)), "yaw": at.basis.get_euler().y})
+
+
+## The room of a shop with a counter: what one sees in there. Its hours, its door, its clerk and
+## its till are core/main.gd's, under the same name in the city's "counters".
+static func shop_room(city: Dictionary, shop: String, at: Transform3D, w: float, block: Vector2i) -> Dictionary:
+	return {"id": shop, "name": shop, "room": String(city["shops"][shop].get("room", "")), "facade": at, "width": w, "depth": StreetKit.SHOP_WALLS_DEPTH, "block": block, "counter": true}
 
 
 # --- Bigger things than rows --------------------------------------------------------------------

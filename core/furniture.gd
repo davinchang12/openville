@@ -13,6 +13,7 @@ extends RefCounted
 const RoomMesh := preload("res://core/room_mesh.gd")
 const Shapes := preload("res://core/shapes.gd")
 const CityShapes := preload("res://core/city_shapes.gd")
+const Wares := preload("res://core/wares.gd")
 
 const GOODS := [Color("c8503c"), Color("e0a83c"), Color("3f7f8c"), Color("6c9a4e"), Color("e6dccb"), Color("7b5a8c"), Color("d9774a"), Color("35506e"), Color("a9c7c0"), Color("b03a52")]
 const CLOTHES := [Color("35506e"), Color("e6dccb"), Color("b0503c"), Color("2c2f36"), Color("7d8f6a"), Color("d6a24a"), Color("9a6b8a"), Color("5f8ea0"), Color("c9b79c")]
@@ -184,7 +185,8 @@ static func low_table(m: RoomMesh, p: Dictionary) -> void:
 # --- Where one serves ----------------------------------------------------------------------------
 
 ## A counter: you stand before it (-z), whoever serves behind it. "wide", "panel", "top",
-## "till" (where along it; false: none), "glass" (a lit case of what is sold in the front).
+## "till" (where along it; false: none), "glass" (a lit case of what is sold in the front, "of":
+## cakes, or cheese).
 static func counter(m: RoomMesh, p: Dictionary) -> void:
 	var wide := float(p.get("wide", 2.2))
 	var body := _color(p, "color", WOOD)
@@ -197,7 +199,11 @@ static func counter(m: RoomMesh, p: Dictionary) -> void:
 		var dice := _dice(m, p)
 		for row in 2:
 			for k in int((wide - 0.4) / 0.17):
-				_treat(m, Vector3(-wide * 0.5 + 0.3 + k * 0.17, 0.42 + row * 0.25, -0.31), dice)
+				var at := Vector3(-wide * 0.5 + 0.3 + k * 0.17, 0.42 + row * 0.25, -0.31)
+				if p.get("of", "") == "cheese":
+					_cheese(m, at, dice)
+				else:
+					_treat(m, at, dice)
 			m.hard(Vector3(wide - 0.3, 0.014, 0.05), Vector3(0, 0.395 + row * 0.25, -0.305), CHROME, RoomMesh.METAL)
 	if not (p.get("till", 0.5) is bool):
 		_till(m, Vector3(float(p.get("till", 0.5)), 1.025, 0.04))
@@ -218,6 +224,18 @@ static func _treat(m: RoomMesh, at: Vector3, dice: RandomNumberGenerator) -> voi
 	else:
 		m.drum(Vector3(0.12, 0.07, 0.12), at + Vector3(0, 0.035, 0), color, RoomMesh.PLAIN, 0.0, 8)
 		m.ball(Vector3(0.03, 0.03, 0.03), at + Vector3(0, 0.085, 0), GOODS[0])
+
+
+## A cheese, a piece of one, a ham.
+static func _cheese(m: RoomMesh, at: Vector3, dice: RandomNumberGenerator) -> void:
+	var color: Color = [Color("eec85a"), Color("f0dfae"), Color("d98a35")][dice.randi() % 3]
+	match dice.randi() % 3:
+		0:
+			m.drum(Vector3(0.14, 0.08, 0.14), at + Vector3(0, 0.04, 0), color, RoomMesh.PLAIN, 0.0, 10)
+		1:
+			m.put(RoomMesh.StreetKit.unit("prism"), Transform3D(Basis.from_scale(Vector3(0.14, 0.1, 0.1)), at + Vector3(0, 0.05, 0)), color)
+		_:
+			m.ball(Vector3(0.15, 0.1, 0.12), at + Vector3(0, 0.045, 0), Color("d9857a"))
 
 
 ## A bar: a rounded wooden counter with a rail for the feet. "stools": how many before it.
@@ -284,18 +302,22 @@ static func reception(m: RoomMesh, p: Dictionary) -> void:
 
 # --- Shelves and what is on them ------------------------------------------------------------------
 
-## Against a wall. "of": books, jars, boxes, folded, shoes, records, mixed.
+## Against a wall. "of": books, jars, boxes, folded, shoes, records, mixed, or one of
+## core/wares.gd's KINDS. "up": it hangs on the wall, so high.
 static func shelf(m: RoomMesh, p: Dictionary) -> void:
 	var wide := float(p.get("wide", 1.8))
 	var tall := float(p.get("tall", 2.0))
 	var deep := float(p.get("deep", 0.34))
 	var wood := _color(p, "color", WOOD)
+	m.push(Transform3D(Basis(), Vector3(0, float(p.get("up", 0.0)), 0)))
 	m.box(Vector3(wide, tall, 0.03), Vector3(0, tall * 0.5, -0.02), wood.darkened(0.25), RoomMesh.WOOD)
 	for side: float in [-1.0, 1.0]:
 		m.box(Vector3(0.035, tall, deep), Vector3(side * wide * 0.5, tall * 0.5, -deep * 0.5), wood, RoomMesh.WOOD)
-	m.solid(Vector3(wide, tall, deep), Vector3(0, tall * 0.5, -deep * 0.5))
 	_boards(m, p, wide, tall, deep, wood)
-	m.spot("look", Vector3(0, 0, -deep - 0.5), 180.0)
+	m.pop()
+	if not p.has("up"):
+		m.solid(Vector3(wide, tall, deep), Vector3(0, tall * 0.5, -deep * 0.5))
+		m.spot("look", Vector3(0, 0, -deep - 0.5), 180.0)
 
 
 static func _boards(m: RoomMesh, p: Dictionary, wide: float, tall: float, deep: float, wood: Color) -> void:
@@ -314,6 +336,9 @@ static func _boards(m: RoomMesh, p: Dictionary, wide: float, tall: float, deep: 
 
 ## A row of goods standing on `at`, along x.
 static func _goods(m: RoomMesh, of: String, wide: float, at: Vector3, high: float, dice: RandomNumberGenerator) -> void:
+	if Wares.has(of):
+		Wares.row(m, of, wide, at, high, dice)
+		return
 	var x := -wide * 0.5
 	while x < wide * 0.5 - 0.05:
 		var color: Color = GOODS[dice.randi() % GOODS.size()]
@@ -1023,6 +1048,221 @@ static func menu_board(m: RoomMesh, p: Dictionary) -> void:
 			m.hard(Vector3(0.05, 0.018, 0.004), Vector3(wide * 0.5 - 0.12 - column * 0.6 - 0.44, 2.42 - row * 0.11, -0.05), Color("e8c060"), RoomMesh.PLAIN, Vector3.ZERO, 0.4)
 
 
+# --- What a shop has besides ------------------------------------------------------------------------
+
+## A board with holes to hang things on, against a wall. "wide", "tall", "up" (its middle).
+static func pegboard(m: RoomMesh, p: Dictionary) -> void:
+	var size := Vector2(float(p.get("wide", 3.3)), float(p.get("tall", 1.5)))
+	var up := float(p.get("up", 2.05))
+	var color := _color(p, "color", Color("33363a"))
+	m.box(Vector3(size.x, size.y, 0.02), Vector3(0, up, -0.01), color)
+	for side: float in [-1.0, 1.0]:
+		m.hard(Vector3(size.x + 0.08, 0.04, 0.045), Vector3(0, up + side * size.y * 0.5, -0.022), WOOD, RoomMesh.WOOD)
+		m.hard(Vector3(0.04, size.y + 0.04, 0.045), Vector3(side * (size.x * 0.5 + 0.02), up, -0.022), WOOD, RoomMesh.WOOD)
+	if m.plain:
+		return
+	const APART := 0.14
+	for row in int(size.y / APART):
+		for k in int(size.x / APART):
+			m.picture(Vector2(0.014, 0.014), Vector3((k + 0.5) * APART - size.x * 0.5, up - size.y * 0.5 + (row + 0.5) * APART, -0.022), color.darkened(0.6), RoomMesh.PLAIN)
+
+
+## A sheet of paper with rings to aim at, pinned to a wall. "up": its middle; "hit": somebody has.
+static func target(m: RoomMesh, p: Dictionary) -> void:
+	var wide := float(p.get("wide", 0.45))
+	var middle := Vector3(0, float(p.get("up", 2.35)), -0.008)
+	m.hard(Vector3(wide, wide * 1.16, 0.01), middle, WHITE)
+	var disc: Array = RoomMesh.StreetKit.unit("disc")
+	for k in 5:
+		var across := wide * (0.86 - 0.19 * k)
+		m.put(disc, Transform3D(Basis.from_scale(Vector3(across, across, 1.0)), middle - Vector3(0, 0, 0.007 + k * 0.001)), [BLACK, WHITE, BLACK, WHITE, Color("c23a2a")][k])
+	if p.get("hit", false) and not m.plain:
+		var dice := _dice(m, p)
+		for k in 6:
+			m.put(disc, Transform3D(Basis.from_scale(Vector3(0.018, 0.018, 1.0)), middle + Vector3(dice.randf_range(-0.3, 0.3) * wide, dice.randf_range(-0.3, 0.3) * wide, -0.013)), Color("7a7468"))
+
+
+## A safe as tall as you, its back to a wall.
+static func safe(m: RoomMesh, p: Dictionary) -> void:
+	var color := _color(p, "color", Color("35483f"))
+	m.cushion(Vector3(0.78, 1.55, 0.56), Vector3(0, 0.8, -0.29), color, RoomMesh.METAL)
+	m.box(Vector3(0.64, 1.38, 0.03), Vector3(0, 0.81, -0.575), color.lightened(0.1), RoomMesh.METAL)
+	m.turned([[0.0, 0.05], [0.02, 0.05]], Vector3(0.16, 1.12, -0.6), BLACK, RoomMesh.METAL)
+	for k in 3:
+		var out := Vector3(cos(k * PI / 3.0), sin(k * PI / 3.0), 0) * 0.13
+		m.rod(Vector3(-0.08, 0.88, -0.62) - out, Vector3(-0.08, 0.88, -0.62) + out, 0.02, CHROME)
+	m.ball(Vector3(0.06, 0.06, 0.05), Vector3(-0.08, 0.88, -0.625), CHROME, RoomMesh.METAL)
+	m.solid(Vector3(0.78, 1.58, 0.6), Vector3(0, 0.79, -0.3))
+
+
+## An oven of brick with a round roof and a fire in it, its back to a wall.
+static func oven(m: RoomMesh, p: Dictionary) -> void:
+	var wide := float(p.get("wide", 1.1))
+	var color := _color(p, "color", Color("a8583e"))
+	m.box(Vector3(wide, 0.96, 0.8), Vector3(0, 0.48, -0.42), color, RoomMesh.BRICK)
+	m.box(Vector3(wide + 0.06, 0.05, 0.86), Vector3(0, 0.98, -0.43), _color(p, "top", Color("d8cdb8")), RoomMesh.STONE)
+	m.ball(Vector3(wide, 1.2, 0.82), Vector3(0, 0.98, -0.42), _color(p, "body", Color("e4d3b4")))
+	# Its mouth, an arch of bricks round the fire.
+	var arch := CityShapes.keep(["oven mouth"], func() -> Array: return CityShapes.tube(PackedVector3Array(range(9).map(func(k: int) -> Vector3:
+		return Vector3(cos(PI * k / 8.0) * 0.27, sin(PI * k / 8.0) * 0.27, 0))), PackedFloat32Array([0.05]), 6))
+	m.put(arch, Transform3D(Basis(), Vector3(0, 1.03, -0.8)), color, RoomMesh.BRICK)
+	m.put(RoomMesh.StreetKit.unit("disc"), Transform3D(Basis.from_scale(Vector3(0.5, 0.5, 1.0)), Vector3(0, 1.06, -0.835)), Color("2a1510"), RoomMesh.PLAIN, 0.2)
+	for k in 3:
+		m.ball(Vector3(0.13, 0.16 - 0.04 * absf(k - 1.0), 0.04), Vector3((k - 1) * 0.1, 1.07, -0.84), [Color("ff9a3a"), Color("ffd06a"), Color("ff7a2a")][k], RoomMesh.PLAIN, 1.8)
+	m.drum(Vector3(0.2, 1.4, 0.2), Vector3(0, 2.22, -0.3), Color("3a3c40"), RoomMesh.METAL)
+	# Wood for it, under the stone.
+	m.picture(Vector2(wide - 0.4, 0.46), Vector3(0, 0.42, -0.823), Color("2a1a14"), RoomMesh.PLAIN)
+	if not m.plain:
+		for k in 7:
+			var at := Vector3((k % 4 - 1.5 + 0.5 * (k / 4)) * 0.15, 0.27 + (k / 4) * 0.13, -0.826)
+			m.put(RoomMesh.StreetKit.unit("disc"), Transform3D(Basis.from_scale(Vector3(0.145, 0.145, 1.0)), at), Color("6b4a30"))
+			m.put(RoomMesh.StreetKit.unit("disc"), Transform3D(Basis.from_scale(Vector3(0.115, 0.115, 1.0)), at - Vector3(0, 0, 0.002)), Color("d2a878"))
+	m.lamp(Vector3(0, 1.1, -1.15), 2.2, Color("ff9a4a"), 0.8)
+	m.solid(Vector3(wide, 1.6, 0.84), Vector3(0, 0.8, -0.42))
+
+
+## Pizzas on their stands: put them on a counter with "up".
+static func pizzas(m: RoomMesh, p: Dictionary) -> void:
+	for k in 2:
+		var at := Vector3((k - 0.5) * 0.44, float(p.get("up", 1.03)), 0)
+		var high := 0.12 + 0.1 * k
+		m.turned([[0.0, 0.09], [0.012, 0.08], [0.024, 0.016], [high, 0.016], [high + 0.008, 0.18], [high + 0.016, 0.18]], at, CHROME, RoomMesh.METAL, 0.0, 14)
+		m.drum(Vector3(0.35, 0.022, 0.35), at + Vector3(0, high + 0.026, 0), Color("c98a45"), RoomMesh.PLAIN, 0.0, 16)
+		m.drum(Vector3(0.31, 0.012, 0.31), at + Vector3(0, high + 0.036, 0), [Color("e8b64a"), Color("d9562f")][k], RoomMesh.PLAIN, 0.0, 16)
+		if m.plain:
+			continue
+		for n in 8:
+			var out := Vector3(cos(n * 2.4), 0, sin(n * 2.4)) * (0.03 + 0.012 * n)
+			m.drum(Vector3(0.05, 0.008, 0.05), at + out + Vector3(0, high + 0.045, 0), [Color("a8322a"), Color("f4ead0")][k], RoomMesh.PLAIN, 0.0, 7)
+
+
+## Hams and sausages on a rail along x. "wide", "up": how high the rail is.
+static func hams(m: RoomMesh, p: Dictionary) -> void:
+	var wide := float(p.get("wide", 2.2))
+	var up := float(p.get("up", 2.6))
+	m.rod(Vector3(-wide * 0.5, up, 0), Vector3(wide * 0.5, up, 0), 0.025, CHROME)
+	for side: float in [-1.0, 1.0]:
+		m.rod(Vector3(side * wide * 0.5, up, 0), Vector3(side * wide * 0.5, 2.93, 0), 0.02, CHROME)
+	var count := int(wide / 0.2)
+	for k in count:
+		var at := Vector3((k + 0.5) * wide / count - wide * 0.5, up - 0.06, 0)
+		m.rod(at, at + Vector3(0, 0.06, 0), 0.008, Color("e0d2b0"), RoomMesh.CLOTH)
+		match k % 4:
+			0: m.turned([[-0.42, 0.03], [-0.38, 0.085], [-0.26, 0.105], [-0.12, 0.06], [-0.02, 0.022], [0.0, 0.01]], at, Color("b5624a"), RoomMesh.PLAIN, 0.0, 9)
+			2: m.turned([[-0.3, 0.02], [-0.27, 0.06], [-0.18, 0.075], [-0.06, 0.05], [0.0, 0.01]], at, Color("e6cf8a"), RoomMesh.PLAIN, 0.0, 9)
+			_: m.turned([[-0.44, 0.012], [-0.41, 0.034], [-0.05, 0.034], [0.0, 0.008]], at, Color("7c2f2a") if k % 4 == 1 else Color("9c4a32"), RoomMesh.PLAIN, 0.0, 8)
+
+
+## The keys of the rooms, on a board against a wall; a few are out. "wide", "up".
+static func keys(m: RoomMesh, p: Dictionary) -> void:
+	var across := int(p.get("across", 6))
+	var up := float(p.get("up", 1.75))
+	var tag := _color(p, "color", Color("b03a35"))
+	m.box(Vector3(across * 0.15 + 0.14, 0.78, 0.03), Vector3(0, up, -0.015), DARK_WOOD, RoomMesh.WOOD)
+	m.box(Vector3(across * 0.15 + 0.2, 0.05, 0.07), Vector3(0, up + 0.41, -0.035), WOOD, RoomMesh.WOOD)
+	var dice := _dice(m, p)
+	for row in 3:
+		for k in across:
+			var at := Vector3((k - (across - 1) * 0.5) * 0.15, up + 0.27 - row * 0.24, -0.036)
+			m.picture(Vector2(0.05, 0.03), at, Color("d9b04a"), RoomMesh.PLAIN)
+			if dice.randf() < 0.3:
+				continue
+			m.picture(Vector2(0.018, 0.07), at + Vector3(0, -0.05, -0.006), CHROME, RoomMesh.METAL)
+			m.picture(Vector2(0.05, 0.075), at + Vector3(0, -0.115, -0.01), tag, RoomMesh.PLAIN)
+
+
+## What lies on a desk where one is taken in: the book, a pen, the bell. On a counter with "up".
+static func desk_things(m: RoomMesh, p: Dictionary) -> void:
+	var y := float(p.get("up", 1.03))
+	for side: float in [-1.0, 1.0]:
+		m.hard(Vector3(0.2, 0.022, 0.29), Vector3(side * 0.1, y + 0.014, 0), WHITE, RoomMesh.PLAIN, Vector3(0, 0, side * -3.0))
+		for k in 6 if not m.plain else 0:
+			m.hard(Vector3(0.15, 0.002, 0.006), Vector3(side * 0.1, y + 0.027, -0.1 + k * 0.04), Color("7f8ca0"), RoomMesh.PLAIN, Vector3(0, 0, side * -3.0))
+	m.rod(Vector3(0.24, y + 0.012, -0.08), Vector3(0.28, y + 0.012, 0.07), 0.012, Color("35506e"), RoomMesh.PLAIN)
+	m.turned([[y, 0.055], [y + 0.014, 0.05], [y + 0.02, 0.046], [y + 0.045, 0.032], [y + 0.056, 0.008], [y + 0.07, 0.008]], Vector3(-0.36, 0, -0.06), Color("d9b04a"), RoomMesh.METAL)
+
+
+## Glass jars of sweets: on a counter with "up".
+static func sweet_jars(m: RoomMesh, p: Dictionary) -> void:
+	var y := float(p.get("up", 1.03))
+	for k in 3:
+		var at := Vector3((k - 1) * 0.16, y, 0.03 * (k % 2))
+		var color: Color = [Color("d9455a"), Color("e8b43a"), Color("5fae6a")][k]
+		m.turned([[0.0, 0.058], [0.015, 0.066], [0.15, 0.066], [0.185, 0.045]], at, color.lerp(WHITE, 0.45), RoomMesh.GLASS, 0.0, 12)
+		m.turned([[0.185, 0.052], [0.21, 0.052], [0.215, 0.012], [0.235, 0.014]], at, CHROME, RoomMesh.METAL, 0.0, 10)
+		for n in 9 if not m.plain else 0:
+			var turn := PI + n * 0.72 - 1.4
+			m.put(RoomMesh.StreetKit.unit("bloom"), Transform3D(Basis.from_scale(Vector3.ONE * 0.036), at + Vector3(sin(turn) * 0.056, 0.03 + (n * 5 % 9) * 0.013, cos(turn) * 0.056)), color)
+
+
+## Scales with a pan: on a counter with "up".
+static func scales(m: RoomMesh, p: Dictionary) -> void:
+	var y := float(p.get("up", 1.03))
+	m.box(Vector3(0.28, 0.1, 0.26), Vector3(0, y + 0.05, 0), _color(p, "color", WHITE), RoomMesh.METAL)
+	m.turned([[0.1, 0.03], [0.125, 0.035], [0.13, 0.13], [0.155, 0.15]], Vector3(0, y, 0), CHROME, RoomMesh.METAL, 0.0, 14)
+	m.picture(Vector2(0.13, 0.05), Vector3(0, y + 0.055, -0.132), Color("8fd0c8"), RoomMesh.PLAIN, 0.6)
+
+
+## A chest of ice cream, open at the top, against a wall.
+static func freezer(m: RoomMesh, p: Dictionary) -> void:
+	var wide := float(p.get("wide", 1.3))
+	var color := _color(p, "color", Color("f2f4f2"))
+	m.cushion(Vector3(wide, 0.76, 0.66), Vector3(0, 0.42, -0.35), color, RoomMesh.PLAIN)
+	m.hard(Vector3(wide - 0.12, 0.02, 0.5), Vector3(0, 0.81, -0.35), Color("cfe6ee"), RoomMesh.PLAIN, Vector3.ZERO, 0.25)
+	var dice := _dice(m, p)
+	for k in int((wide - 0.2) / 0.15):
+		for row in 3:
+			var color_of: Color = [Color("f3b6c8"), Color("8a5a3c"), Color("a8dcc0"), Color("f2c14e"), Color("5f9ed0")][dice.randi() % 5]
+			m.hard(Vector3(0.125, 0.045, 0.13), Vector3(-wide * 0.5 + 0.175 + k * 0.15, 0.835, -0.53 + row * 0.165), color_of, RoomMesh.PLAIN, Vector3(0, dice.randf_range(-7, 7), 0))
+	for side: float in [-1.0, 1.0]:
+		m.box(Vector3(wide, 0.09, 0.06), Vector3(0, 0.85, -0.35 + side * 0.3), CHROME, RoomMesh.METAL)
+		m.box(Vector3(0.06, 0.09, 0.62), Vector3(side * (wide * 0.5 - 0.03), 0.85, -0.35), CHROME, RoomMesh.METAL)
+	# On its front a wave of colour and a cone.
+	m.picture(Vector2(wide - 0.2, 0.2), Vector3(0, 0.3, -0.683), Color("5fb0c4"), RoomMesh.PLAIN)
+	m.put(RoomMesh.StreetKit.unit("cone"), Transform3D(Basis(Vector3.BACK, PI) * Basis.from_scale(Vector3(0.13, 0.24, 0.03)), Vector3(wide * 0.26, 0.4, -0.69)), Color("d9a35c"))
+	m.ball(Vector3(0.17, 0.16, 0.05), Vector3(wide * 0.26, 0.56, -0.69), Color("f3b6c8"))
+	m.solid(Vector3(wide, 0.9, 0.68), Vector3(0, 0.45, -0.35))
+	m.spot("look", Vector3(0, 0, -1.2), 180.0)
+
+
+## Baskets to fill, one in another.
+static func baskets(m: RoomMesh, p: Dictionary) -> void:
+	var color := _color(p, "color", Color("c23a35"))
+	for k in 5:
+		m.hard(Vector3(0.44, 0.028, 0.31), Vector3(0, 0.08 + k * 0.055, 0), color.darkened(0.12 * (k % 2)))
+	for side: float in [-1.0, 1.0]:
+		m.hard(Vector3(0.42, 0.2, 0.012), Vector3(0, 0.38, side * 0.145), color, RoomMesh.PLAIN, Vector3(side * 6.0, 0, 0))
+		m.hard(Vector3(0.012, 0.2, 0.29), Vector3(side * 0.21, 0.38, 0), color, RoomMesh.PLAIN, Vector3(0, 0, side * -6.0))
+	m.pipe([Vector3(-0.21, 0.47, 0), Vector3(-0.15, 0.6, 0.04), Vector3(0.15, 0.6, 0.04), Vector3(0.21, 0.47, 0)], 0.02, BLACK, RoomMesh.PLAIN)
+	m.solid(Vector3(0.46, 0.5, 0.33), Vector3(0, 0.25, 0))
+
+
+## Papers and magazines on a sloping rack against a wall. "wide".
+static func magazines(m: RoomMesh, p: Dictionary) -> void:
+	var wide := float(p.get("wide", 0.9))
+	var wood := _color(p, "color", WOOD)
+	for side: float in [-1.0, 1.0]:
+		m.box(Vector3(0.03, 1.4, 0.3), Vector3(side * wide * 0.5, 0.7, -0.15), wood, RoomMesh.WOOD)
+	m.box(Vector3(wide, 1.4, 0.025), Vector3(0, 0.7, -0.02), wood.darkened(0.2), RoomMesh.WOOD)
+	var dice := _dice(m, p)
+	var across := int((wide - 0.06) / 0.23)
+	for tier in 3:
+		var y := 0.24 + tier * 0.4
+		m.box(Vector3(wide, 0.05, 0.12), Vector3(0, y, -0.23 + tier * 0.05), wood, RoomMesh.WOOD)
+		for k in across:
+			m.picture(Vector2(0.2, 0.28), Vector3((k - (across - 1) * 0.5) * 0.23, y + 0.165, -0.23 + tier * 0.05), Color(dice.randf(), dice.randf(), dice.randf()), RoomMesh.POSTER, 0.0, Vector3(-14, 0, 0))
+	m.solid(Vector3(wide, 1.4, 0.32), Vector3(0, 0.7, -0.16))
+
+
+## A cross of green light on a wall, as over every pharmacy. "up", "wide".
+static func cross(m: RoomMesh, p: Dictionary) -> void:
+	var wide := float(p.get("wide", 0.4))
+	var at := Vector3(0, float(p.get("up", 2.5)), -0.05)
+	var color := _color(p, "color", Color("3fc07a"))
+	m.box(Vector3(wide, wide * 0.34, 0.05), at, color, RoomMesh.PLAIN, Vector3.ZERO, 1.3)
+	m.box(Vector3(wide * 0.34, wide, 0.05), at, color, RoomMesh.PLAIN, Vector3.ZERO, 1.3)
+
+
 # --- Lamps -----------------------------------------------------------------------------------------------------
 
 ## A shade on a wire. "down": how far from the ceiling.
@@ -1074,3 +1314,16 @@ static func party_lamp(m: RoomMesh, p: Dictionary) -> void:
 	m.turned([[2.6, 0.1], [2.75, 0.12], [2.93, 0.05]], Vector3.ZERO, BLACK, RoomMesh.METAL)
 	m.drum(Vector3(0.18, 0.01, 0.18), Vector3(0, 2.597, 0), Color("ffd0f0"), RoomMesh.PLAIN, 2.0)
 	m.lamp(Vector3(0, 2.4, 0), float(p.get("reach", 4.4)), Color.WHITE, float(p.get("bright", 1.8)), 2 + int(p.get("beat", 0)))
+
+
+## A lantern of paper on a wire. "down": how far from the ceiling, "wide".
+static func paper_lamp(m: RoomMesh, p: Dictionary) -> void:
+	var y := 2.92 - float(p.get("down", 0.5))
+	var wide := float(p.get("wide", 0.42))
+	var color := _color(p, "light", Color("ffb46a"))
+	m.rod(Vector3(0, y, 0), Vector3(0, 2.93, 0), 0.012, BLACK)
+	m.turned([[-0.42, 0.24], [-0.36, 0.36], [-0.2, 0.47], [0.0, 0.5], [0.2, 0.47], [0.36, 0.36], [0.42, 0.24]].map(func(one: Array) -> Array: return [one[0] * wide, one[1] * wide]), Vector3(0, y, 0), color, RoomMesh.CLOTH, 0.95, 14)
+	for side: float in [-1.0, 1.0]:
+		m.drum(Vector3(wide * 0.5, 0.03, wide * 0.5), Vector3(0, y + side * wide * 0.43, 0), DARK_WOOD, RoomMesh.WOOD)
+	if not p.get("dim", false):
+		m.lamp(Vector3(0, y - 0.1, 0), float(p.get("reach", 4.0)), color, float(p.get("bright", 1.0)))
