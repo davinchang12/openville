@@ -24,6 +24,7 @@ const CAR := "base.sedan"
 const FAST := 25.0
 const YARDSTICK := 50000
 const YARD_THINGS := 20000
+const GOING := &"Going"
 
 var _main: Node
 var _player: Node3D
@@ -158,23 +159,17 @@ class Last extends Node:
 		if pace._measuring:
 			pace._put_off_until = 0
 			_said.call_deferred()
-			var going := Going.new()
-			going.pace = pace
+			# (The last to be freed in this frame. One with a script would have core/nearby.gd
+			# throw away what it keeps, in every picture: that is not what the game does.)
+			var going := Node.new()
+			going.name = GOING
+			going.tree_exited.connect(func() -> void: pace._freed_until = Time.get_ticks_usec())
 			add_child(going)
 			going.queue_free()
 
 	## (All that was put off to the end of the frame before this has been called.)
 	func _said() -> void:
 		pace._put_off_until = Time.get_ticks_usec()
-
-
-## The last to be freed in a frame.
-class Going extends Node:
-	var pace: Node
-
-	func _notification(what: int) -> void:
-		if what == NOTIFICATION_PREDELETE and pace:
-			pace._freed_until = Time.get_ticks_usec()
 
 
 func _ready() -> void:
@@ -436,7 +431,7 @@ func _process(_delta: float) -> void:
 
 
 func _on_added(node: Node) -> void:
-	if node is Going:
+	if node.name == GOING:
 		return
 	_added += 1
 	if _measuring:
