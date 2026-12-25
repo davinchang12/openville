@@ -839,31 +839,26 @@ func _what_it_costs() -> void:
 		if _events.now_on.is_empty():
 			_t.check(false, "%s: still on while it is timed" % id)
 		shares.sort()
-		said[id.get_slice(".", 1)] = snappedf(shares[3] * PHONE_YARD, 0.001)
+		said[id.get_slice(".", 1)] = "%.3f (%.3f-%.3f)" % [shares[3] * PHONE_YARD, shares[0] * PHONE_YARD, shares[-1] * PHONE_YARD]
 		most = maxf(most, shares[3] * PHONE_YARD)
 	pace.free()
-	print("EVENTS the dearest picture of each, in ms on a phone: %s" % said)
+	print("EVENTS the dearest picture of each, in ms on a phone, the median of seven (and from, to): %s" % said)
 	_t.check(most < MAY_TAKE, "and one that is on no more than %.1f ms of any picture on a phone (%.3f)" % [MAY_TAKE, most])
 
 
-## What the dearest of the pictures takes over which it is looked at once (us).
+## What the dearest picture takes of those between one look and the next (us): each by its place in
+## that, over a hundred looks, so that one that is dear every time is not lost among the cheap ones.
 func _dearest_picture() -> float:
 	var sums := PackedFloat32Array()
-	sums.resize(20)
+	sums.resize(int(_events.EVERY * 60.0))
 	for n in 100:
-		_events._piece = -1
 		_events._tick = 0.0
 		_events.in_stage = -1000.0
 		for k in sums.size():
 			var from := Time.get_ticks_usec()
 			_events._process(1.0 / 60.0)
 			sums[k] += Time.get_ticks_usec() - from
-			if _events._piece < 0:
-				break
-	var out := 0.0
-	for sum in sums:
-		out = maxf(out, sum / 100.0)
-	return out
+	return Array(sums).max() / 100.0
 
 
 static func _took(what: Callable) -> float:
