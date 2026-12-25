@@ -385,7 +385,8 @@ static func _office(kit: RefCounted, lot: Dictionary, own: RandomNumberGenerator
 	_box(kit, Vector3(2.2, 1.4, 1.8), Vector3(size.x * 0.3, size.y + 1.2, size.z * 0.4), Color("bfc3c4"), "plastic")
 
 
-## Glass from the roof of the shops at its foot to the crown.
+## Glass from the roof of the shops at its foot to the crown. (The tallest take longer than
+## a frame has: bit by bit, like the houses. The dice are thrown before, in their order.)
 static func _skyscraper(kit: RefCounted, lot: Dictionary, own: RandomNumberGenerator) -> void:
 	var all := masses(lot)
 	var look := int(lot["look"])
@@ -395,16 +396,13 @@ static func _skyscraper(kit: RefCounted, lot: Dictionary, own: RandomNumberGener
 	var low := base.duplicate()
 	low["size"] = Vector3(foot.x, foot.y - 5.0, foot.z)
 	low["at"] = (base["at"] as Vector3) + Vector3(0, 5.0, 0)
-	_walls(kit, low, [2.4, 2.4, 2.4, 2.4], own.randi() % 64, trim)
+	kit.in_turn(_walls.bind(kit, low, [2.4, 2.4, 2.4, 2.4], own.randi() % 64, trim))
 	# All round at street level: glass between columns, and people's names for the place.
 	for side in 4:
 		var along := foot.x if side % 2 == 0 else foot.z
 		var out := foot.z * 0.5 if side % 2 == 0 else foot.x * 0.5
 		kit.push(_on(base["at"]) * Transform3D(Basis(Vector3.UP, -side * PI * 0.5), Vector3.ZERO) * _on(Vector3(0, 0, -out)))
-		_lobby(kit, along - 2.6, 5.0, 1.2, 5.0, trim, Shophouse.LIT[side % Shophouse.LIT.size()])
-		if side % 2 == 0:
-			_box(kit, Vector3(7.0, 0.3, 3.4), Vector3(0, 3.9, -0.2), trim)
-			_name(kit, lot["name"], Vector3(0, 6.2, -0.12), along * 0.5, 110, WHITE, Color("d9ecff"))
+		kit.in_turn(_skyscraper_side.bind(kit, lot, side, along, trim))
 		kit.pop()
 	_box(kit, Vector3(foot.x - 2.6, 5.0, foot.z - 2.6), (base["at"] as Vector3) + Vector3(0, 2.5, 0), trim.darkened(0.25))
 	for i in range(1, all.size()):
@@ -412,8 +410,8 @@ static func _skyscraper(kit: RefCounted, lot: Dictionary, own: RandomNumberGener
 		var size: Vector3 = shaft["size"]
 		var round_by := minf(size.x, size.z) * 0.5
 		var radii := [round_by * 0.8, 0.8, round_by * 0.8, 0.8] if look == 0 else ([1.2, 1.2, 1.2, 1.2] if look != 3 else [round_by * 0.55, round_by * 0.55, round_by * 0.55, round_by * 0.55])
-		_walls(kit, shaft, radii, own.randi() % 64, trim, 1.2)
-		_ledges(kit, shaft, radii, 3.8 * (5.0 if look != 3 else 1.0), 0.12, 0.3, trim)
+		kit.in_turn(_walls.bind(kit, shaft, radii, own.randi() % 64, trim, 1.2))
+		kit.in_turn(_ledges.bind(kit, shaft, radii, 3.8 * (5.0 if look != 3 else 1.0), 0.12, 0.3, trim))
 		var top: Vector3 = (shaft["at"] as Vector3) + Vector3(0, size.y, 0)
 		if i == all.size() - 1 or look >= 2:
 			# The crown: a screen round the machines, lit from below at night.
@@ -424,6 +422,14 @@ static func _skyscraper(kit: RefCounted, lot: Dictionary, own: RandomNumberGener
 	var peak: Vector3 = (last["at"] as Vector3) + Vector3(0, last["size"].y + 4.6, 0) if look != 1 else (all[-1]["at"] as Vector3) + Vector3(0, all[-1]["size"].y + 4.6, 0)
 	kit.segment(peak, peak + Vector3(0, 9, 0), 0.35, WHITE, "plastic")
 	kit.put(kit.unit("ball"), Transform3D(Basis.from_scale(Vector3.ONE * 0.9), peak + Vector3(0, 9, 0)), Color("ff4a3a"), "light", MAIN, Color("ff2a1a"))
+
+
+## One side of its shops, at street level.
+static func _skyscraper_side(kit: RefCounted, lot: Dictionary, side: int, along: float, trim: Color) -> void:
+	_lobby(kit, along - 2.6, 5.0, 1.2, 5.0, trim, Shophouse.LIT[side % Shophouse.LIT.size()])
+	if side % 2 == 0:
+		_box(kit, Vector3(7.0, 0.3, 3.4), Vector3(0, 3.9, -0.2), trim)
+		_name(kit, lot["name"], Vector3(0, 6.2, -0.12), along * 0.5, 110, WHITE, Color("d9ecff"))
 
 
 ## Music behind a dark front: its name in a frame of neon, a marquee of bulbs over the door,
@@ -642,7 +648,7 @@ static func _warehouse(kit: RefCounted, lot: Dictionary, own: RandomNumberGenera
 	var body: Dictionary = masses(lot)[0]
 	var size: Vector3 = body["size"]
 	var trim: Color = (lot["color"] as Color).darkened(0.35)
-	_walls(kit, body, [0.0, 0.0, 0.0, 0.0], own.randi() % 64, trim, 0.0)
+	kit.in_turn(_walls.bind(kit, body, [0.0, 0.0, 0.0, 0.0], own.randi() % 64, trim, 0.0))
 	# An arched roof, end to end, and the walls under it at either end.
 	var arc := PackedVector2Array()
 	var rise: float = body["hip"]
@@ -666,14 +672,19 @@ static func _warehouse(kit: RefCounted, lot: Dictionary, own: RandomNumberGenera
 	var doors := maxi(1, int(size.x / 7.0))
 	for k in doors:
 		var x := lerpf(-size.x * 0.5, size.x * 0.5, (k + 0.5) / doors)
-		_box(kit, Vector3(4.2, 4.0, 0.14), Vector3(x, 2.0, -0.05), Color("d3cfc2") if own.randf() < 0.6 else trim)
-		for rib in 6:
-			_box(kit, Vector3(4.2, 0.06, 0.05), Vector3(x, 0.5 + rib * 0.62, -0.14), trim, "paint", FINE)
-		for side: float in [-1.0, 1.0]:
-			_box(kit, Vector3(0.22, 1.0, 0.4), Vector3(x + side * 2.35, 0.5, -0.25), Color("e8b923"))
-		_name(kit, "%d" % (own.randi() % 80 + 1), Vector3(x, 4.8, -0.1), 2.0, 110, WHITE, Color("4a4a44"))
-		kit.put(kit.unit("bead"), Transform3D(Basis.from_scale(Vector3(0.5, 0.24, 0.4)), Vector3(x, 5.5, -0.3)), Color("ffe2a8"), "light", MAIN, Color("ffd9a0"))
+		var leaf := Color("d3cfc2") if own.randf() < 0.6 else trim
+		kit.in_turn(_warehouse_door.bind(kit, x, leaf, trim, "%d" % (own.randi() % 80 + 1)))
 	_name(kit, lot["name"], Vector3(0, minf(size.y - 0.7, 6.8), -0.1), size.x * 0.8, 170, WHITE.lerp(lot["color"], 0.1), Color("3a3a36"))
+
+
+static func _warehouse_door(kit: RefCounted, x: float, leaf: Color, trim: Color, number: String) -> void:
+	_box(kit, Vector3(4.2, 4.0, 0.14), Vector3(x, 2.0, -0.05), leaf)
+	for rib in 6:
+		_box(kit, Vector3(4.2, 0.06, 0.05), Vector3(x, 0.5 + rib * 0.62, -0.14), trim, "paint", FINE)
+	for side: float in [-1.0, 1.0]:
+		_box(kit, Vector3(0.22, 1.0, 0.4), Vector3(x + side * 2.35, 0.5, -0.25), Color("e8b923"))
+	_name(kit, number, Vector3(x, 4.8, -0.1), 2.0, 110, WHITE, Color("4a4a44"))
+	kit.put(kit.unit("bead"), Transform3D(Basis.from_scale(Vector3(0.5, 0.24, 0.4)), Vector3(x, 5.5, -0.3)), Color("ffe2a8"), "light", MAIN, Color("ffd9a0"))
 
 
 ## A brick workshop under a roof of saw teeth, with north light in each.
@@ -825,9 +836,9 @@ static func _spire(kit: RefCounted, lot: Dictionary) -> void:
 		var size: Vector3 = m["size"]
 		var r := size.x * (0.2 if i == 0 else 0.34)
 		var radii := [r, r, r, r]
-		_walls(kit, m, radii, 11 + i, WHITE, 1.0)
+		kit.in_turn(_walls.bind(kit, m, radii, 11 + i, WHITE, 1.0))
 		if i > 0:
-			_ledges(kit, m, radii, 19.0, 0.16, 0.35, WHITE)
+			kit.in_turn(_ledges.bind(kit, m, radii, 19.0, 0.16, 0.35, WHITE))
 			for side in 4:  # ribs up its rounded corners, lit at night
 				var a := (side + 0.5) * PI * 0.5
 				var p: Vector3 = (m["at"] as Vector3) + Vector3(cos(a), 0, sin(a)) * (sqrt(2.0) * (size.x * 0.5 - r) + r)

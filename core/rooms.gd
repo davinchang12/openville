@@ -19,6 +19,8 @@ const AT_THE_DOOR := 11.0
 ## being built: put down somewhere else, there is only so much of a picture for both.
 const OUT_OF_SIGHT := 27.0
 const STEP_BY_STEP := 0.05
+## Microseconds in which such a step may be joined by the next: many are much shorter.
+const A_LITTLE := 400
 const LOOK := 0.2
 ## Those in a room come one by one, so long apart (s), and go when you are this much further
 ## (m) than where they came. Nobody comes for somebody who goes by faster than this (m/s).
@@ -194,7 +196,7 @@ func _work(eye: Vector3, delta: float) -> void:
 		if _step_in > 0.0:
 			return
 		_step_in = STEP_BY_STEP
-		spend = 0
+		spend = A_LITTLE
 	var until := Time.get_ticks_usec() + spend
 	var there: bool = next.ready_now
 	while not next.finished and next.ready_now == there and Time.get_ticks_usec() <= until:

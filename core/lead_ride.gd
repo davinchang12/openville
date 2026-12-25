@@ -81,6 +81,7 @@ func begin() -> bool:
 	friend.stand()
 	friend.visible = false
 	friend.process_mode = Node.PROCESS_MODE_DISABLED
+	friend.remove_from_group("npc")  # (at the wheel, and not where they stood: they would wait for themselves to step out of the road)
 	car = what
 	_at = car.global_transform
 	var speed: float = maxf(0.0, car.speed)
@@ -199,6 +200,7 @@ func stop(at_wheel: bool) -> void:
 	if is_instance_valid(friend):
 		friend.process_mode = Node.PROCESS_MODE_INHERIT
 		friend.visible = true
+		friend.add_to_group("npc")
 		friend.place(Transform3D(_at.basis, _at.origin - _at.basis.x * float(world._driving_side()) * (yours.hull.size.x * 0.5 + 0.9)))
 		friend.follow(player)
 		if at_wheel and player.vehicle:

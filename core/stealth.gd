@@ -10,6 +10,7 @@ extends Node
 ##     hear(where: Vector3)     a sound from there that is worth a look
 
 const PierBuilder := preload("res://core/pier_builder.gd")
+const Screen := preload("res://core/screen.gd")
 
 ## How far steps carry on a hard street (m): standing, crouched, walking, running, and
 ## sliding or rolling.
@@ -45,6 +46,7 @@ var noise := 0.0
 
 var _world: Node
 var _player: CharacterBody3D
+var _heard_in := -1  # the picture `noise` was last worked out in
 var _listen := 0.0
 var _told := {}  # who has been asked to listen, and when
 var _now := 0.0
@@ -70,7 +72,9 @@ func _may_whistle() -> bool:
 
 func _physics_process(delta: float) -> void:
 	_now += delta
-	noise = carries()
+	if not Screen.sparing or Engine.get_process_frames() != _heard_in:
+		_heard_in = Engine.get_process_frames()
+		noise = carries()  # (once a picture will do, however many steps it takes)
 	_listen -= delta
 	if _listen <= 0.0:
 		_listen = EVERY
