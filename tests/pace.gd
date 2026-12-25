@@ -59,6 +59,10 @@ var _freed_until := 0
 var _went := 0
 var _frames: Array[Array] = []
 var _hitches: Array[Array] = []
+var _ticks := 60  # steps of the game in a second
+var _drawn := []  # of the picture that is over: _what_is_seen
+var _other: Node3D
+var _look_to := NAN
 
 
 ## Calls every script's _process or _physics_process itself, before the engine would, and adds
@@ -228,6 +232,7 @@ func _play(stretch: String, seconds: float) -> void:
 			_targets.append(place.global_position)
 	_target = 0
 	_line.clear()
+	_look_to = NAN
 	_next = 0
 	_past = 0
 	_into = 0.0
@@ -245,10 +250,12 @@ func _play(stretch: String, seconds: float) -> void:
 	if profiled:
 		EngineDebugger.profiler_enable("scripts", true)
 	var page_from := _page_clock()
+	var clock := Time.get_ticks_usec()
 	_frames.clear()
 	_hitches.clear()
 	_began = 0
 	_measuring = true
+	_ticks = Engine.physics_ticks_per_second
 	for one in _each:
 		one.took.clear()
 	var from := Time.get_ticks_msec()
@@ -257,7 +264,7 @@ func _play(stretch: String, seconds: float) -> void:
 	var stood := []  # after how many ms the city round you was there, and after how many frames
 	var light := []  # the same of the picture coming back, where it went dark
 	var was := _player.global_position
-	var steps := int(seconds * 60.0)
+	var steps := int(seconds * _ticks)
 	for i in steps:
 		await get_tree().physics_frame
 		if stretch == "arrested" and stood.is_empty() and i > 6 and _is_built():
@@ -266,7 +273,7 @@ func _play(stretch: String, seconds: float) -> void:
 			light = [Time.get_ticks_msec() - from, _frames.size()]
 		if stood and Time.get_ticks_msec() - from > stood[0] + STOOD_FOR * 1000.0:
 			break
-		if stretch == "changing" and i in [30, steps / 2]:
+		if stretch == "changing" and i in [_ticks / 2, steps / 2]:
 			_change_over()
 		var went := minf(was.distance_to(_player.global_position), 3.0)
 		way += went
@@ -280,8 +287,8 @@ func _play(stretch: String, seconds: float) -> void:
 	for action in ["move_forward", "move_back", "move_left", "move_right", "run"]:
 		Input.action_release(action)
 	print("PACE " + JSON.stringify({
-		"stretch": stretch, "page": [page_from, _page_clock()], "yardstick": (yard + _yardstick()) / 2.0,
-		"stood": stood, "light": light, "blocks": _blocks(), "metres": roundi(way if _on_foot or _targets.is_empty() else _came), "still": roundi(still / 60.0), "rescues": _rescues, "taken": _cars, "stars": _main.wanted.stars, "people": get_tree().get_node_count_in_group(&"npc"),
+		"stretch": stretch, "ticks": _ticks, "clock": clock, "page": [page_from, _page_clock()], "yardstick": (yard + _yardstick()) / 2.0,
+		"stood": stood, "light": light, "blocks": _blocks(), "metres": roundi(way if _on_foot or _targets.is_empty() else _came), "still": roundi(float(still) / _ticks), "rescues": _rescues, "taken": _cars, "stars": _main.wanted.stars, "people": get_tree().get_node_count_in_group(&"npc"),
 		"cars": get_tree().get_node_count_in_group(&"traffic") + get_tree().get_node_count_in_group(&"highway_traffic"), "nodes": get_tree().get_node_count(),
 		"draw_calls": RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
 		"frames": _frames, "hitches": _hitches}))
@@ -390,7 +397,35 @@ func _on_draw() -> void:
 
 
 func _on_drawn() -> void:
-	_took[4] = Time.get_ticks_usec() - _draw_from
+	var now := Time.get_ticks_usec()
+	_took[4] = now - _draw_from
+	if _measuring:
+		_drawn = _what_is_seen(now)
+
+
+## When this picture was begun and done (us), and where in it are (m): the camera, you or what you
+## drive, and a car of the traffic that is seen (one behind the camera is moved only every so
+## often). By these tests/web_pace.py tells how evenly things move.
+func _what_is_seen(now: int) -> Array:
+	var you: Node3D = _player.vehicle if _player.vehicle else _player
+	var camera: Camera3D = _main.camera_rig._camera
+	if not is_instance_valid(_other) or not _other.is_inside_tree() or not camera.is_position_in_frustum(_other.global_position) or Engine.get_process_frames() % 60 == 0:
+		_other = null
+		var near := 60.0
+		for car: Node3D in get_tree().get_nodes_in_group(&"on_wheels"):
+			var off := car.global_position.distance_to(you.global_position)
+			if off < near and absf(car.get("speed")) > 3.0 and camera.is_position_in_frustum(car.global_position):
+				near = off
+				_other = car
+	var out := [_began, now]
+	for one: Node3D in [camera, you, _other]:
+		var at := one.global_position if one else Vector3.ZERO
+		out.append_array([snappedf(at.x, 0.0001), snappedf(at.y, 0.0001), snappedf(at.z, 0.0001)])
+	return out + [_number(you), _number(_other)]
+
+
+static func _number(one: Node3D) -> int:
+	return one.get_instance_id() % 1000003 if one else 0
 
 
 
@@ -400,7 +435,7 @@ func _new_frame(now: int) -> void:
 		var work := 0
 		for part in _took:
 			work += part
-		_frames.append([now - _began, _last_steps] + Array(_took) + [_added])
+		_frames.append([now - _began, _last_steps * 60.0 / _ticks] + Array(_took) + [_added] + _drawn)
 		if work > 30000:
 			_hitches.append([_frames.size() - 1, _who_was_added, _who_took(), _rest])
 	for one in _each:
@@ -425,9 +460,12 @@ func _who_took() -> Dictionary:
 var _last_steps := 0
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	_last_steps = _steps
 	_steps = 0
+	if _measuring and not is_nan(_look_to):
+		# (A hand turns the camera from picture to picture, not in the game's steps.)
+		_main.camera_rig.yaw = lerp_angle(_main.camera_rig.yaw, _look_to, 1.0 - pow(0.9, delta * 60.0))
 
 
 func _on_added(node: Node) -> void:
@@ -479,9 +517,9 @@ func _walk() -> void:
 			_target += 1
 			_line = _main.ways_on_foot.route(at, _targets[_target % _targets.size()])
 			_next = 0
-			_wait = 30
+			_wait = _ticks / 2
 		return
-	_main.camera_rig.yaw = lerp_angle(_main.camera_rig.yaw, _yaw(at, _line[_next]), 0.1)
+	_look_to = _yaw(at, _line[_next])
 	Input.action_press("move_forward")
 
 
@@ -529,8 +567,8 @@ func _clock() -> float:
 			break
 		bend = maxf(bend, absf(angle_difference(going, _yaw(_line[k], _line[k + 1]))))
 	var pace := lerpf(CRUISE, CORNER, clampf(bend / 1.2, 0.0, 1.0))
-	_into += pace / 60.0
-	_came += pace / 60.0
+	_into += pace / _ticks
+	_came += pace / _ticks
 	while _past + 2 < _line.size() and _into >= _flat(_line[_past], _line[_past + 1]):
 		_into -= _flat(_line[_past], _line[_past + 1])
 		_past += 1
