@@ -33,6 +33,8 @@ const BESIDE := 0.25
 ## Room for someone on foot, either side of the middle of the car, and round them (m).
 const FOR_PEOPLE := 1.9
 const BODY := 0.3
+## A road that leaves the line ahead by this much bends (m): from there on they look along it.
+const BENDS := 0.8
 ## Waiting behind a car with somebody at its wheel before going round it (s), a crawling one
 ## (under this share of the speed wanted), and one of the traffic's that has stopped.
 const WAITS := 4.0
@@ -131,6 +133,10 @@ var _at := Vector3.ZERO
 var _fx := 0.0
 var _fz := -1.0
 var _far := 0.0
+# The road from where it leaves that line, how far on that is (m), and whether `who` is there.
+var _bend := PackedVector2Array()
+var _bend_from := 0.0
+var _in_the_bend := false
 
 
 func _init(car: Node3D) -> void:
@@ -174,6 +180,7 @@ func look() -> void:
 	for animal: Node3D in there[3]:
 		if animal.on_road():
 			_mind(animal, gap_to_person(animal))
+	_look_round_the_bend(player)
 
 
 func _mind(other: Node3D, free: float) -> void:
@@ -235,6 +242,77 @@ func gap_to_person(person: Node3D, over := 0.0, far := _far) -> float:
 	if absf(across) >= FOR_PEOPLE:
 		return INF
 	return along - _car._front - BODY
+
+
+## On a road between towns, which is driven at speed, whoever is in the lane further on is seen
+## where the road bends as well. (In the streets a corner is taken at a crawl.)
+func _look_round_the_bend(player: Node3D) -> void:
+	_in_the_bend = false
+	_face_the_bend()
+	if _bend.is_empty():
+		return
+	var low := _bend[0]
+	var high := _bend[0]
+	for point in _bend:
+		low = low.min(point)
+		high = high.max(point)
+	var there: Array = []
+	for group: StringName in [ON_WHEELS, &"vehicle", &"npc", &"animal"]:
+		there.append_array(Nearby.along(group, Vector3(low.x, 0.0, low.y), Vector3(high.x, 0.0, high.y), FOR_PEOPLE))
+	if player and player.vehicle == null and player != _car.carries:
+		there.append(player)
+	for other: Node3D in there:
+		if other == _car or other == who or other == passing or other == shoulders or other == _beside or (other.is_in_group("animal") and not other.on_road()):
+			continue
+		var seen := round_the_bend(other)
+		if seen.x < gap:
+			gap = seen.x
+			pace = seen.y
+			who = other
+			_in_the_bend = true
+
+
+func _face_the_bend() -> void:
+	_bend.clear()
+	if not _car._on_road:
+		return
+	var from := Vector2(_at.x, _at.z)
+	var passed := 0.0
+	for point: Vector3 in _car._waypoints:
+		var to := Vector2(point.x + _car._out.x, point.z + _car._out.z)
+		if _bend.is_empty() and absf((to.x - _at.x) * -_fz + (to.y - _at.z) * _fx) > BENDS:
+			_bend.append(from)
+			_bend_from = passed
+		if not _bend.is_empty():
+			_bend.append(to)
+		passed += from.distance_to(to)
+		if passed > _far + _car._front:
+			return
+		from = to
+
+
+## The free road to them along the bend (INF: not in the way there, or coming towards us in
+## the other lane), and how fast they go our way.
+func round_the_bend(other: Node3D) -> Vector2:
+	if absf(other.global_position.y - _at.y) > 3.5:
+		return Vector2(INF, 0.0)
+	var on_foot := not other.has_method("moving")
+	var long: float = BODY if on_foot else other.hull.size.z * 0.5
+	var wide: float = FOR_PEOPLE if on_foot else other.hull.size.x * 0.5 + _car._half_wide + BESIDE
+	var at := Vector2(other.global_position.x, other.global_position.z)
+	var passed := _bend_from
+	for k in range(1, _bend.size()):
+		var nearest := Geometry2D.get_closest_point_to_segment(at, _bend[k - 1], _bend[k])
+		if nearest.distance_to(at) < wide:
+			var along := passed + _bend[k - 1].distance_to(nearest)
+			var free: float = along - long - _car._front
+			if along < 0.5 or free >= _far:
+				return Vector2(INF, 0.0)
+			var going: Vector3 = Vector3.ZERO if on_foot else other.moving()
+			var theirs := Vector2(going.x, going.z).dot(_bend[k - 1].direction_to(_bend[k]))
+			return Vector2(free if theirs > -0.5 else INF, theirs)
+		passed += _bend[k - 1].distance_to(_bend[k])
+	return Vector2(INF, 0.0)
 
 
 ## Something close in front: less road than it takes to stop with room to spare.
@@ -472,8 +550,8 @@ func _go_round(out: float, wish: float, delta: float) -> float:
 
 ## Is it time to go round whoever is ahead?
 func _fed_up(wish: float, delta: float) -> bool:
-	if _backing or at_red or _car._turning.is_empty() or wish < 1.0 or _mate_ahead():
-		return false
+	if _backing or at_red or _in_the_bend or _car._turning.is_empty() or wish < 1.0 or _mate_ahead():
+		return false  # (nor in a bend: one sees nobody coming there)
 	if _car._turning[0] and waited < WAITS_TRAFFIC:
 		return false  # (in a junction whoever is ahead is mostly gone in a moment)
 	if rage > 0.0 and _is_you(who):
