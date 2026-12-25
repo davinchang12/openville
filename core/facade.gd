@@ -32,8 +32,9 @@ func arc() -> float:
 
 ## A place on the face, looking out of it.
 func at(x: float, y: float, z: float) -> Transform3D:
-	var turn := CityShapes.bent(x, from, radius) if x > from else Transform3D(Basis(), Vector3(x, 0, 0))
-	return frame * turn * Transform3D(Basis(), Vector3(0, y, z))
+	if x > from:
+		return (frame * CityShapes.bent(x, from, radius)).translated_local(Vector3(0, y, z))
+	return frame.translated_local(Vector3(x, 0, 0)).translated_local(Vector3(0, y, z))
 
 
 ## The wall with openings in it (see CityShapes.wall): its surface at z, the sides of the
@@ -78,7 +79,7 @@ func box(x0: float, x1: float, y0: float, y1: float, z0: float, z1: float, color
 		return
 	if x1 <= from or x0 >= from + arc():
 		var middle := at((x0 + x1) * 0.5, (y0 + y1) * 0.5, (z0 + z1) * 0.5)
-		kit.put(kit.unit("flush" if y1 <= high else "box"), middle * Transform3D(Basis.from_scale(Vector3(x1 - x0, y1 - y0, z1 - z0).abs()), Vector3.ZERO), color, kind, layer, glow)
+		kit.put(kit.unit("flush" if y1 <= high else "box"), middle.scaled_local(Vector3(x1 - x0, y1 - y0, z1 - z0).abs()), color, kind, layer, glow)
 		return
 	var near := maxf(z0, z1)
 	var out := minf(z0, z1)
@@ -94,7 +95,7 @@ func bar(what: String, x0: float, x1: float, y0: float, y1: float, z0: float, z1
 		box(x0, x1, y0, y1, z0, z1, color, "plastic", MeshBatcher.FINE)
 		return
 	var middle := at((x0 + x1) * 0.5, (y0 + y1) * 0.5, (z0 + z1) * 0.5)
-	kit.put(kit.unit(what), middle * Transform3D(Basis.from_scale(Vector3(x1 - x0, y1 - y0, z1 - z0).abs()), Vector3.ZERO), color, "plastic", MeshBatcher.FINE)
+	kit.put(kit.unit(what), middle.scaled_local(Vector3(x1 - x0, y1 - y0, z1 - z0).abs()), color, "plastic", MeshBatcher.FINE)
 
 
 ## A flat piece facing out, with no thickness: a window's glass, a painted stripe.
@@ -103,7 +104,7 @@ func pane(x0: float, x1: float, y0: float, y1: float, z: float, color: Color, ki
 		return
 	if x1 <= from or x0 >= from + arc():
 		var middle := at((x0 + x1) * 0.5, (y0 + y1) * 0.5, z)
-		kit.put(kit.unit("pane"), middle * Transform3D(Basis.from_scale(Vector3(x1 - x0, y1 - y0, 1.0)), Vector3.ZERO), color, kind, layer, glow)
+		kit.put(kit.unit("pane"), middle.scaled_local(Vector3(x1 - x0, y1 - y0, 1.0)), color, kind, layer, glow)
 		return
 	var shape := CityShapes.keep(["pane", x0, x1, y0, y1, z, from, radius], func() -> Array:
 		var made: Array = CityShapes.wall(x0, x1, y0, y1, [], 0.0, _cuts(x0, x1))[0]
