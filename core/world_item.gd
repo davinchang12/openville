@@ -59,13 +59,16 @@ func setup(p_item_id: String, p_def: Dictionary, p_key: String) -> void:
 		shape.position = bounds.get_center()
 		body.add_child(shape)
 		add_child(body)
-	set_process(def.get("animate", "") == "bob")
 	if has_tag("dropoff") or has_tag("vendor"):
 		var timer := Timer.new()
 		timer.wait_time = LOOK_EVERY
 		timer.autostart = true
 		timer.timeout.connect(_look_who_comes)
 		add_child(timer)
+
+
+func _ready() -> void:
+	set_process(def.get("animate", "") == "bob")
 
 
 func _process(delta: float) -> void:

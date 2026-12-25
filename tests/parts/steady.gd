@@ -16,6 +16,7 @@ func run(kit: Node) -> void:
 	main = await t.world()
 	player = main.player
 	_a_piece_of_the_land()
+	_what_bobs()
 	await _there_and_back()
 	await _what_there_is_to_use()
 	await _standing_still()
@@ -54,6 +55,13 @@ func _a_piece_of_the_land() -> void:
 					or near.vegetation(at.x, at.y, high, 0.1) != gen.vegetation(at.x, at.y, high, 0.1):
 				wrong += 1
 	t.check(asked > 3000 and wrong == 0, "a piece of the land by itself is what it is in the whole (%d points in %d places, %d wrong)" % [asked, places.size(), wrong])
+
+
+func _what_bobs() -> void:
+	var items := t.get_tree().get_nodes_in_group("world_item")
+	var still := items.filter(func(one: Node3D) -> bool: return not one.is_processing())
+	t.check(still.size() > 10 and items.all(func(one: Node3D) -> bool: return one.is_processing() == (one.def.get("animate", "") == "bob")),
+			"only what bobs is called in every picture (%d of %d things)" % [items.size() - still.size(), items.size()])
 
 
 ## Over the edge of a tile and back: the ground you left is there again, and not worked out anew,
