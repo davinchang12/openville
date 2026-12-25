@@ -226,6 +226,7 @@ func _check_buildings(t: Node) -> void:
 	for counter: Dictionary in _main.shop_counters:
 		_put((counter["way"][-1] as Vector3) + Vector3.UP * 0.1)
 		_city.settle(counter["way"][-1])
+		_main.systems["rooms"].settle(counter["way"][-1])
 		await t.frames(2)
 		var way: Array = counter["way"]
 		if not _main.shop_open(counter["hours"], 13.0):

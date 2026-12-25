@@ -52,6 +52,9 @@ const Settings := preload("res://core/settings.gd")
 
 const DEFAULT_REGION := "bayport"
 const RESPAWN_SECONDS := 45.0
+## What lies on a shop's counter to be bought is drawn no further off than this (m): from the
+## street it is a dot (and beside it stands nothing: core/room.gd as seen from there).
+const TILL_SEEN := 11.0
 
 var region: Dictionary = {}
 var player: CharacterBody3D
@@ -580,6 +583,7 @@ func _add_clerk(c: Dictionary) -> Node3D:
 	var clerk: Node3D = PersonScript.new()
 	clerk.setup(&"clerk", region.get("city", {}), c["block"], 0, 1, {"skin": ["skin", "skin_tan", "skin_dark"][hash(c["shop"]) % 3]})
 	clerk_root.add_child(clerk)
+	clerk.set_meta(&"room", c["shop"])
 	clerk.post(c["way"], c["yaw"])
 	return clerk
 
@@ -621,13 +625,8 @@ func spawn_region_state() -> void:
 			continue
 		var till := spawn_item(c["item"], c["counter"], "shop:%s" % c["shop"], c["yaw"])
 		till.set_meta("hours", c["hours"])
-		# A ceiling light inside; it goes out with the till when the shop closes.
-		var lamp := OmniLight3D.new()
-		lamp.omni_range = 6.0
-		lamp.light_energy = 1.4
-		lamp.light_color = Color("fff1d6")
-		till.add_child(lamp)
-		lamp.global_position = (c["clerk"] as Vector3).lerp((c["door"] as Transform3D).origin, 0.5) + Vector3(0, 2.4, 0)
+		till.set_meta(&"room", c["shop"])
+		till._model.seen_within(TILL_SEEN)
 	update_shops()
 	if home:
 		# The bed and the wardrobe, where the home's layout puts them.

@@ -6,21 +6,7 @@
 	},
 	"model": {
 		"parts": [
-			{
-				"type": "box",
-				"size": [
-					0.35,
-					0.06,
-					0.3
-				],
-				"color": "dark",
-				"offset": [
-					0,
-					0.03,
-					0
-				],
-				"material": "plastic"
-			}
+			{"type": "cylinder", "size": [0.31, 0.014, 0.31], "offset": [0, 0.007, 0], "color": "cup_white", "material": "plastic"}
 		]
 	},
 	"tags": [
