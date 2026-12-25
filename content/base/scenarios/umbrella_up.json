@@ -1,0 +1,22 @@
+{
+ "id": "base.umbrella_up",
+ "place": "round",
+ "hours": [
+  0,
+  24
+ ],
+ "weight": 6,
+ "pose": "umbrella",
+ "prop": [
+  "umbrella",
+  "umbrella_red",
+  "umbrella_teal",
+  "umbrella_yellow"
+ ],
+ "pace": 1.6,
+ "seconds": [
+  60,
+  180
+ ],
+ "wet": true
+}

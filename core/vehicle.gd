@@ -17,6 +17,7 @@ const Crimes := preload("res://core/crimes.gd")
 const CarCrew := preload("res://core/car_crew.gd")
 const CarWindow := preload("res://core/car_window.gd")
 const Screen := preload("res://core/screen.gd")
+const Weather := preload("res://core/weather.gd")
 
 ## Crashes: an impact (speed into whatever was hit) above this does damage.
 ## How long it takes to open a door and get in (a scooter or a boat has none).
@@ -709,6 +710,7 @@ func _step(delta: float) -> void:
 	var wade := 0.0 if sunk or _resting else _wade()
 	if wade > 0.0:
 		max_speed *= lerpf(1.0, WADE_CRAWL, wade)
+	max_speed *= 1.0 - 0.5 * Weather.flooded_at(global_position)
 	if wear.leaking:
 		_leak(delta)
 	if not wear.tyres.is_empty():

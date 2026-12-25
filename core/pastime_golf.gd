@@ -9,6 +9,8 @@ extends "res://core/pastime.gd"
 
 const Yard := preload("res://core/yard.gd")
 const Plants := preload("res://core/plants.gd")
+const Wind := preload("res://core/wind.gd")
+const WindCloth := preload("res://core/wind_cloth.gd")
 
 ## tee, cup, how long the fairway is wide, and the sand: [x, z, how large].
 const HOLES := [
@@ -91,13 +93,7 @@ func build() -> void:
 		_lay(batch, _round(CUP, 0.0, 0.0), Vector3(cup.x, 0.03, cup.y), 0.0, Color("141a10"))
 		var foot := Vector3(cup.x, _level, cup.y)
 		bar(batch, foot, foot + Vector3(0, 2.3, 0), 0.03, Color("f4f2ea"), "plastic")
-		var flag: Array[PackedVector3Array] = []
-		for k in 6:
-			var u := k / 5.0
-			flag.append(PackedVector3Array([Vector3(0.012, lerpf(1.86, 2.06, u), 0), Vector3(0, lerpf(2.28, 2.1, u), 0), Vector3(-0.012, lerpf(1.86, 2.06, u), 0)]))
-			for i in 3:
-				flag[k][i] += Vector3(sin(u * 5.0) * 0.05, 0, u * 0.62)
-		batch.put(Shapes.loft(flag), Transform3D(Basis.IDENTITY, foot), Color("e8462f"), "cloth")
+		batch.put_cloth(WindCloth.flag(0.62, 0.42), foot + Vector3(0, 2.06, 0), Color("e8462f"))
 	show_batch(batch, 520.0)
 	_plant(half)
 	for k in 2:
@@ -218,7 +214,7 @@ func _tee_off() -> void:
 		balls[k] = Vector3(tee.x, _level + 0.03, tee.y + (k * 2 - 1) * 0.35)
 		_balls[k].position = balls[k]
 		_balls[k].visible = true
-	wind = Vector2.from_angle(dice.randf() * TAU) * dice.randf_range(0.0, 3.0)
+	wind = Vector2(Wind.now.x, Wind.now.z).limit_length(0.9) * 5.0  # (nobody could play in more)
 	board.say(Content.t("golf_hole", [hole + 1, roundi(tee.distance_to(HOLES[hole]["cup"]))]))
 	_next(hole % 2 == 0)
 

@@ -269,6 +269,8 @@ In towns, `world.settlements.people` says the same as a district's `people`, for
 
 `city.houses` (optional) gives the city homes that are not the player's: `blocks` (`[[x, z], ...]`: in each, the first shophouse that is not on a corner, a landmark, a walk-in shop or the player's home), `alarm` (the share of them with a burglar alarm, 0 to 1: which ones is chosen by where they are, not by the dice), `break_in_seconds` (how long forcing the front door takes) and `stash` (an item id with the `cash` tag, standing on the sideboard inside). The ground floor is a front door and a window with a room behind. Forcing the door is a crime for anyone who sees it; when it gives, the alarm, if the house has one, is heard by officers within 50 m. What is taken stays gone in the save; a forced door is mended overnight. Without it the city has none.
 
+`climate` (optional) says what weather comes: under `always`, for each kind of `content/weather.json`, how often it comes against the others, a number or `[number, from hour, to hour]`; `spring`, `summer`, `autumn` and `winter` change what they name of it (0 leaves a kind out). `great` is a storm that comes a few times a year: its `kind`, the `months` it can come in, `chance` that there is one in each `every` days, how many hours it `lasts`, and the kinds that go `before` and `after` it, three hours each. While it is on, whatever has hours is shut, low streets flood and few go out. Which it is on a date follows from the climate and `world.seed`, so every game has the same. A new kind of weather is a line in `content/weather.json` with its name, `weather_<kind>`, in `content/ui`.
+
 Regions are best made by people who know the place. Please avoid stereotypes and keep things respectful.
 
 ## Add a language

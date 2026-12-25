@@ -1,0 +1,20 @@
+{
+ "id": "base.wait_under_awning",
+ "place": "front",
+ "hours": [
+  0,
+  24
+ ],
+ "weight": 5,
+ "people": [
+  1,
+  2
+ ],
+ "pose": "stand",
+ "pace": 3.3,
+ "seconds": [
+  30,
+  90
+ ],
+ "wet": true
+}

@@ -14,6 +14,7 @@ signal opened
 signal landed(at: Vector3, sink: float, along: float)
 
 const Canopy := preload("res://core/canopy.gd")
+const Wind := preload("res://core/wind.gd")
 const Injury := preload("res://core/injury.gd")
 const Body := preload("res://core/body_mesh.gd")
 
@@ -262,7 +263,7 @@ func _hang(who: CharacterBody3D, delta: float) -> void:
 	if _filled < 1.0:
 		sink += who.GRAVITY * maxf(0.0, 0.25 - _filled) * delta
 	var ahead := Vector3.FORWARD.rotated(Vector3.UP, _heading)
-	who.velocity = ahead * along + Vector3.DOWN * sink
+	who.velocity = ahead * along + Vector3.DOWN * sink + Wind.carries() * _filled
 	var before := who.velocity
 	who.move_and_slide()
 	who.set_facing(_heading)

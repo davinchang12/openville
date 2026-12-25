@@ -148,8 +148,8 @@ Any step can also have:
 - `enter`, `leave`: who and what comes into the world, or goes.
 - `orders`: `{"linus": "follow"}`, `"stand"`, `"fight"`, `"run"`, or a place to go to.
 - `with`: who has to be with you. They follow. Lost or knocked down, it is over.
-- `time`: the hour it is now. `weather`: `clear`, `cloudy`, `rain`, `storm` or `fog`, from
-  here to the end of the mission.
+- `time`: the hour it is now. `weather`: a kind of `content/weather.json`
+  (`clear`, `rain`, `storm`, `fog`, ...), from here to the end of the mission.
 - `limit`: seconds for this step.
 - `let_in`: yards you are expected in from here on, `["apron"]`: the barrier is up and nobody
   asks (`zones` of the region).

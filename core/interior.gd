@@ -201,7 +201,7 @@ func _process(delta: float) -> void:
 ## Open in its hours, with someone at the counter; shut outside them.
 func keep_hours() -> void:
 	var hours: Array = def.get("hours", [0, 24])
-	var in_hours: bool = _world.shop_open(hours, _world.day_night.time_of_day)
+	var in_hours: bool = _world.open_now(hours)
 	if _doors.has("front") and not _doors["front"]["held"]:
 		_let("front", in_hours)
 	if in_hours and _clerk == null and not _way.is_empty():

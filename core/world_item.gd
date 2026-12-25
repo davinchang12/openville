@@ -3,6 +3,7 @@ extends Node3D
 ##   pickable    -> picked up into the player's hands (one thing at a time)
 ##   edible      -> eaten or drunk on the spot ("effects": {"energy": N})
 ##   vendor      -> sells the items in "vendor": {"sells": [...]}; the seller talks to you
+##                  ("outdoors": true: not while it pours)
 ##   deliverable -> pays "deliverable": {"reward": N} when carried to a dropoff
 ##   dropoff     -> takes deliverables automatically when you walk up to it
 ##   wearable    -> (sold by a vendor) put on: "effects": {"outfit": {"shirt": colour}}
@@ -94,8 +95,12 @@ func _look_who_comes() -> void:
 
 
 ## Is whoever serves here at their place? (Nobody is kept at a street stall or a
-## machine: those always serve.)
+## machine: those always serve. But one out in the street packs up while it pours.)
 func _tended() -> bool:
+	if def.get("vendor", {}).get("outdoors", false):
+		var weather := get_tree().get_first_node_in_group("weather")
+		if weather and weather.pours():
+			return false
 	return not barred and (not kept or (is_instance_valid(keeper) and keeper.state == "stand"))
 
 

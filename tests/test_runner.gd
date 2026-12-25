@@ -156,15 +156,14 @@ func _run() -> void:
 	check(same and states.size() >= 3, "each date and hour has its own weather, the same every time (%s in a week)" % ", ".join(states.keys()))
 	clock.day = 1
 	clock.set_time(saved_hour)
-	sky.forced = "rain"
-	await frames(240)
-	check(sky.state == "rain" and sky._rain_fx.emitting, "rain falls when it rains")
+	sky.at_once("rain")
+	await frames(2)
+	check(sky.state == "rain" and sky.raining() and sky._air.visible, "rain falls when it rains")
 	sky.wet = 1.0
 	await frames(2)
 	var wet_car := _first_vehicle("base.hatchback")
 	check(absf(wet_car._road_grip() - 0.65) < 0.01 and Materials.wet > 0.95, "soaked roads turn glossy and cost tyres a third of their grip")
-	sky.forced = ""
-	sky.wet = 0.0
+	sky.at_once("", 0.0)
 	Materials.set_wet(0.0)
 	await frames(2)
 

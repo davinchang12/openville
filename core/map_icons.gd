@@ -4,6 +4,7 @@ extends RefCounted
 ## A sign is about 20 px across and stands on its middle; a pin stands on its point.
 
 const Style := preload("res://core/ui_style.gd")
+const Weather := preload("res://core/weather.gd")
 ## Someone with work for you: the letters of their names, as strokes in a box from -1 to 1.
 const LETTERS := {
 	"A": [[[-0.8, 1], [0, -1], [0.8, 1]], [[-0.48, 0.3], [0.48, 0.3]]],
@@ -47,7 +48,12 @@ static func _draw(pen: Pen, sign_name: StringName) -> void:
 		for stroke: Array in LETTERS.get(String(sign_name).trim_prefix("giver_"), LETTERS["BOARD"]):
 			pen.line(stroke.map(func(p: Array) -> Vector2: return Vector2(p[0], p[1]) * 4.0), 1.9, white)
 		return
+	if String(sign_name).begins_with("sky_"):
+		_sky(pen, String(sign_name).trim_prefix("sky_"), 0.62)
+		return
 	match sign_name:
+		&"app_weather":
+			_sky(pen, "cloudy", 1.12)
 		&"shop":
 			_disc(pen, Color("ee8f3c"))
 			_bag(pen, white, Color("ee8f3c"))
@@ -288,6 +294,42 @@ static func _draw(pen: Pen, sign_name: StringName) -> void:
 				var out := Vector2.RIGHT.rotated(TAU * k / 4.0)
 				pen.line([out * 6.0, out * 14.0], 2.0, white)
 			pen.disc(Vector2.ZERO, 1.8, Style.MARK)
+
+
+## A kind of weather (core/weather.gd), by what there is of each thing in it.
+static func _sky(pen: Pen, kind: String, size: float) -> void:
+	var cloud := Weather.what_of(kind, "cloud")
+	var rain := Weather.what_of(kind, "rain")
+	var white := Color("f4f6f8")
+	var by := func(x: float, y: float) -> Vector2: return Vector2(x, y) * size
+	if cloud < 0.7:
+		var at: Vector2 = by.call(0, 0) if cloud < 0.2 else by.call(-6, -7)
+		var sun := Color("ffb52e") if Weather.what_of(kind, "heat") > 0.5 else Color("ffd15c")
+		pen.disc(at, 8.4 * size, sun)
+		for k in 8:
+			var out := Vector2.RIGHT.rotated(TAU * k / 8.0) * size
+			pen.line([at + out * 11.6, at + out * (17.0 if sun.g < 0.75 else 15.0)], 2.6 * size, sun)
+	if Weather.what_of(kind, "fog") > 0.8:
+		for k in 3:
+			pen.line([by.call(-15 + k * 3, 3 + k * 6), by.call(13 + k * 2, 3 + k * 6)], 3.2 * size, white.darkened(0.1 * k))
+		return
+	if cloud >= 0.2:
+		var grey := white.darkened(cloud * cloud * 0.42)
+		var up := -5.0 if rain > 0.0 else 1.0
+		pen.disc(by.call(-8, up + 4), 7.0 * size, grey)
+		pen.disc(by.call(1, up - 1), 9.6 * size, grey)
+		pen.disc(by.call(10, up + 4), 7.0 * size, grey)
+		pen.box(Rect2(by.call(-14, up + 2), by.call(30, 9)), 4.4 * size, grey)
+	if rain > 0.0:
+		var drops := 2 if rain < 0.5 else 3 if rain < 0.9 else 4
+		for k in drops:
+			var x := (k - (drops - 1) * 0.5) * 7.0
+			pen.line([by.call(x + 1.6, 10), by.call(x - 1.6, 17)], 2.6 * size, Color("7cc4f5"))
+	if Weather.what_of(kind, "lightning") > 0.0:
+		pen.shape([by.call(3, 2), by.call(-5, 12), by.call(0, 12), by.call(-3, 21), by.call(7, 9), by.call(2, 9)], Color("ffd15c"))
+	elif rain == 0.0 and Weather.what_of(kind, "wind") > 0.7:
+		for k in 2:
+			pen.line([by.call(-14 + k * 6, 15 + k * 5), by.call(12 + k * 3, 15 + k * 5)], 2.6 * size, Color("bfe3f7"))
 
 
 ## What the round signs and the square ones stand on: a white edge and a soft shadow.

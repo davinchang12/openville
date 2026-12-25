@@ -43,7 +43,8 @@ func _run() -> void:
 	get_tree().quit(0 if _failures == 0 else 1)
 
 
-## A world of this part's own, new each time it is asked for.
+## A world of this part's own, new each time it is asked for, under a clear sky (who wants
+## another says so: what a date has is no part of any other check).
 ## `alive`: with what the street does by itself (see `hush`).
 func world(alive := false) -> Node:
 	await _leave_world()
@@ -51,6 +52,7 @@ func world(alive := false) -> Node:
 	_main = load("res://scenes/main.tscn").instantiate()
 	get_tree().root.add_child(_main)
 	hush(_main, not alive)
+	_main.weather.at_once("clear")
 	await frames(5)
 	return _main
 

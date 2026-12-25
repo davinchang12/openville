@@ -24,6 +24,7 @@ signal slapped(hard: float)
 signal foundered
 
 const Swell := preload("res://core/swell.gd")
+const Wind := preload("res://core/wind.gd")
 
 ## No boat goes where there is less water than this (m), whatever it draws.
 const SHALLOW := 0.6
@@ -308,7 +309,7 @@ func _fastest(throttle: float) -> float:
 	if not _shape.has("motors"):
 		return fittings.top_speed
 	var makes_way := throttle > 0.0 or (throttle == 0.0 and speed > 1.5)
-	var off := absf(angle_difference(rotation.y, atan2(-wind().x, -wind().z) + PI))
+	var off := absf(angle_difference(rotation.y, atan2(-Wind.now.x, -Wind.now.z) + PI))
 	var share := smoothstep(0.55, 1.35, off) * (1.0 - 0.3 * smoothstep(1.9, PI, off))
 	var sailed: float = fittings.top_speed * share * clampf(0.55 + Swell.strength * 0.4, 0.0, 1.25)
 	var motors := float(_shape["motors"])
@@ -322,12 +323,6 @@ func _set_sails() -> void:
 	if _rigging.has("sails"):
 		_rigging["sails"].visible = under_sail
 		_rigging["furled"].visible = not under_sail
-
-
-## Where the wind blows to: the way the longest waves run.
-static func wind() -> Vector3:
-	var wave: Vector4 = Swell.table()[0]
-	return Vector3(wave.x, 0.0, wave.y).normalized()
 
 
 func _steer(hands: Vector3, delta: float) -> void:
@@ -527,7 +522,7 @@ func _float(throttle: float, delta: float) -> void:
 	want.z += float(_shape["leans"]) * yaw_rate * speed + 0.16 * filled * _lists + (0.06 * _lists if aground else 0.0)
 	if under_sail:
 		# The wind leans it over, away from where it blows from.
-		want.z -= 0.2 * global_transform.basis.x.dot(wind()) * clampf(Swell.strength, 0.5, 1.6)
+		want.z -= 0.2 * global_transform.basis.x.dot(Wind.now.normalized()) * clampf(Swell.strength, 0.5, 1.6)
 	var swings := Vector3(5.0, TAU / float(_shape["pitches"]), TAU / float(_shape["rolls"]))
 	var damped := Vector3(0.6, 0.7, 0.22)
 	_going += (swings * swings * (want - riding) - 2.0 * damped * swings * _going) * delta
