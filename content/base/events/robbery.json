@@ -59,14 +59,14 @@
    "by": "victim",
    "next": [
     {
-     "if": "down",
-     "who": "victim",
-     "to": "shot"
-    },
-    {
      "if": "hurt",
      "who": "victim",
      "to": "worse"
+    },
+    {
+     "if": "down",
+     "who": "victim",
+     "to": "shot"
     },
     {
      "if": "stopped",

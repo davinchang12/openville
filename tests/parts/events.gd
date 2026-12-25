@@ -104,6 +104,8 @@ func run(t: Node) -> void:
 	_send_them_off(true)
 	for id: String in kinds:
 		await _every_end(kinds[id])
+	await _whose_doing()
+	await _no_more_shots()
 	_send_them_off(false)
 	await _no_sign_of_it_first()
 	await _each_in_its_place()
@@ -177,6 +179,9 @@ func _fresh() -> void:
 	for cop: Node in _main.get_tree().get_nodes_in_group("police"):
 		cop.queue_free()
 	_events.restore({})
+	for one: Node in _events.get_children():
+		if one.is_in_group("npc"):
+			one.queue_free()  # (of the story before, on their way: one of them may still have a gun)
 	for boat: Variant in _main.systems["sea_traffic"].boats:
 		if is_instance_valid(boat):
 			boat.queue_free()
@@ -745,6 +750,55 @@ func _in_a_storm_and_after() -> bool:
 			jumps.flown.emit(jumps._ramps.keys()[0], 20.0, true)
 		began[sky] = not _events.now_on.is_empty() or not _events._to_make.is_empty()
 	return not began["tropical_storm"] and began["clear"]
+
+
+# --- Whose doing it is -------------------------------------------------------------------------
+
+## Whoever a story asks after is run down: by you, and you are blamed for it; by somebody else, and
+## it is over without a word against you.
+func _whose_doing() -> void:
+	var blamed: Array[String] = []
+	var spared: Array[String] = []
+	var wrong: Array[String] = []
+	var kinds := Content.kinds("events")
+	for id: String in kinds:
+		for yours: bool in [true, false]:
+			_fresh()
+			await _t.frames(3)
+			if not await _begin(kinds[id]):
+				wrong.append("%s does not begin" % id)
+				continue
+			var asked: Array = kinds[id]["stages"][_events.stage].get("next", []).filter(func(rule: Dictionary) -> bool: return rule["if"] is String and rule["if"] == "hurt")
+			if asked.is_empty():
+				break
+			var who: Node3D = _events.one_of(asked[0]["who"]) if asked[0].has("who") else _events.of_the("decent")[0]
+			var one_more: Node3D = Strangers.make(_main, _main.npc_root, _rng, PAVEMENT + Vector3(0, 0, 40), &"pedestrian", {})
+			_passers_by.append(one_more)
+			who.struck(Vector3(0.0, 0.0, 6.0), _player if yours else one_more)
+			await _until(func() -> bool: return _events.now_on.is_empty(), 4.0)
+			var held: bool = not _after.known.is_empty() or not _after.shops.is_empty()
+			if yours and _events.ended == asked[0]["to"]:
+				blamed.append(id)
+			elif not yours and _events.now_on.is_empty() and _events.ended != asked[0]["to"] and not held:
+				spared.append(id)
+			else:
+				wrong.append("%s, %s: '%s' %s" % [id, "by you" if yours else "by another", _events.ended, _after.shops])
+	_t.check(wrong.is_empty() and blamed.size() >= 12 and blamed == spared, "whoever is run down, you are blamed when it was you and not when it was not (%d stories) %s" % [blamed.size(), wrong])
+
+
+## The one with the gun is after you when a robbery is over: he runs, and does not shoot on.
+func _no_more_shots() -> void:
+	_fresh()
+	var begun := await _begin(Content.kinds("events")["base.robbery"])
+	var robber: Node3D = _events.one_of("robber") if begun else null
+	if robber == null:
+		_t.check(false, "a robbery, for one who shoots")
+		return
+	robber.confront(_player)
+	var fought: bool = robber.state == "fight"
+	_events._end("worse")
+	_t.check(fought and robber.state == "flee", "whoever was shooting at you stops when it is over (%s)" % robber.state)
+	_fresh()
 
 
 # --- Afterwards ------------------------------------------------------------------------------

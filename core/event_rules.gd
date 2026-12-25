@@ -11,7 +11,8 @@ extends RefCounted
 ##   left       you are more than "metres" from where it is
 ##   stopped    everyone "foul" in it is down, or runs, or has had enough
 ##   down       "who" (or anyone in it) lies there
-##   hurt       you did something to "who" (or to anyone in it who is not "foul")
+##   hurt       you did something to "who" (or to anyone in it who is not "foul"); did somebody
+##              else, it is over, and nobody holds it against you
 ##   scared     "who" runs
 ##   bold       "who" is one to hit back
 ##   taken      you drive one of the cars in it
@@ -141,10 +142,20 @@ func _out_of_it(one: Node3D) -> bool:
 	return one.state in ["down", "thrown", "flee"] or (one.health <= HAD_ENOUGH and _harmed(one))
 
 
-## By you: they hold it against you. (Or they lie there, whoever did it.)
+## A rule about somebody "hurt", and they lie there, by a blow that was not yours: a stray
+## bullet, a car, a quarrel of theirs. (Unless one of `all` is about whoever is down.)
+func hurt_by_another(rule: Dictionary, all: Array) -> bool:
+	if not (rule["if"] is String and rule["if"] == "hurt") or all.any(func(other: Dictionary) -> bool:
+			return other["if"] is String and other["if"] == "down" and other.get("who", rule.get("who", "")) == rule.get("who", "")):
+		return false
+	return _those(rule, "decent").any(func(one: Node3D) -> bool:
+		return one.state in ["down", "thrown"] and not _harmed(one))
+
+
+## By you: they hold it against you, or lie there because of you.
 func _harmed(one: Node3D) -> bool:
 	var reactions: Node = world.systems.get("reactions")
-	return one.state in ["down", "thrown"] or (reactions != null and reactions.holds_against_you(one) >= 2)
+	return (one.state in ["down", "thrown"] and one.hurt_by_you) or (reactions != null and reactions.holds_against_you(one) >= 2)
 
 
 ## Is your weapon up, and on this one?

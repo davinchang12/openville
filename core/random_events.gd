@@ -675,6 +675,9 @@ func _ask(all: Array, i: int) -> bool:
 	if so:
 		_on_to(rule["to"])
 		return false
+	if rules.hurt_by_another(rule, all):
+		_end("passed")
+		return false
 	return i + 1 < all.size()
 
 
@@ -890,7 +893,10 @@ func _clear(told: Array = []) -> void:
 			_gets_in(who, _car_of(name_of))
 			_roles[name_of].erase("drives")
 		elif who.state == "fight" and not name_of in told:
-			who._state_time = 0.0
+			if who.gun:
+				who.flee(world.wanted.player_position())  # (a fight with weapons has no clock: they would shoot on)
+			else:
+				who._state_time = 0.0
 		elif who.state == "busy" and who._body.pose != "hands_up" and not name_of in told:
 			who._state_time = rng.randf_range(1.0, 5.0)
 			if who.job.has("after"):
