@@ -653,20 +653,18 @@ func _neon() -> Color:
 
 
 func _sign(shop_name: String) -> void:
-	var words: Array = CityShapes.letters(shop_name, 66)
 	var span := _front_span(ground)
-	_name_board(words, (span.x + span.y) * 0.5, span.y - span.x)
+	_name_board(shop_name, (span.x + span.y) * 0.5, span.y - span.x)
 	if corner != 0:
 		var side := _side_span(ground)
-		_name_board(words, side.x + (side.y - side.x) * (0.6 if corner < 0 else 0.4), side.y - side.x)
+		_name_board(shop_name, side.x + (side.y - side.x) * (0.6 if corner < 0 else 0.4), side.y - side.x)
 	if fin != 0:
 		_fin(shop_name)
 
 
-func _name_board(words: Array, x: float, room: float) -> void:
-	var wide := 0.0
-	for p: Vector3 in words[0]:
-		wide = maxf(wide, absf(p.x) * 2.0)
+func _name_board(shop_name: String, x: float, room: float) -> void:
+	var words: Array = CityShapes.letters(shop_name, CityShapes.OVER_A_SHOP)
+	var wide := CityShapes.letters_wide(shop_name, CityShapes.OVER_A_SHOP)
 	var scale := minf(1.0, (room - 0.7) / wide)
 	var board: Color = kit.color_of(dice["sign"][0])
 	var ink: Color = kit.color_of(dice["sign"][1])
@@ -724,9 +722,7 @@ func _fin(shop_name: String) -> void:
 		for side: float in [-0.1, 0.1]:
 			kit.put(edge, place * Transform3D(stood, Vector3(side, 0, 0)), neon.lerp(Color.WHITE, 0.4), "light", MAIN, neon)
 	var words: Array = CityShapes.letters(shop_name, 72)
-	var long := 0.0
-	for p: Vector3 in words[0]:
-		long = maxf(long, absf(p.x) * 2.0)
+	var long := CityShapes.letters_wide(shop_name, 72)
 	var scale := minf(1.5, (y1 - y0 - 0.9) / long)
 	for side: float in [-1.0, 1.0]:
 		# Read from either side, the name climbs.

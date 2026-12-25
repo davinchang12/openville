@@ -279,7 +279,8 @@ func _roadblocks() -> void:
 		var block := Roadblock.new()
 		response.add_child(block)
 		var ids: Array[String] = ["base.police_car", "base.police_car", "base.police_car"]
-		block.setup(main, spot, ids)
+		# (On a street as it is in play: a thing at a time, over the next pictures.)
+		block.setup(main, spot, ids, &"officer", place[0] == "a road")
 		response.roadblocks.append(block)
 		var off: float = _flat(from, spot["at"])
 		var straight: float = (spot["at"] - from).normalized().dot(way)

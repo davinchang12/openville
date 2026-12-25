@@ -118,8 +118,19 @@ const OUTFIT := {
 	"skirt": [Vector2(0.50, -0.5), Vector2(0.46, 0.0), Vector2(0.34, 0.5)],
 }
 
+static var _units := {}
+
+
 ## The shapes things are put together from, 1 m each way (a "pane" and a "disc" face -Z).
 static func unit(what: String) -> Array:
+	var known: Variant = _units.get(what)  # (every part of every house asks)
+	if known == null:
+		known = _unit(what)
+		_units[what] = known
+	return known
+
+
+static func _unit(what: String) -> Array:
 	match what:
 		"box", "prism":
 			return MeshBatcher.unit_arrays(what)

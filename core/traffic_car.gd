@@ -536,10 +536,11 @@ func _come_off(by: Node3D) -> Node3D:
 	# (Only you are ever to blame, at the wheel or with a gun: nobody goes for a car.)
 	if by == null or (by != player and (by.is_in_group(ON_WHEELS) or by.get("driver") != player)):
 		driver["fighter"] = false
-	var others := crew.leave()
+	var stay: bool = not def.get("rider_visible", false)
+	var others := crew.leave(stay)
 	var car := _leave_standing(world)
 	car.left_behind = true
-	if def.get("rider_visible", false):
+	if not stay:
 		car.fallen = not car.two_wheels.is_empty()
 		var thrown: Node3D = world.put_out(driver, car.global_transform, player)
 		if driver.get("down", false):
@@ -549,6 +550,8 @@ func _come_off(by: Node3D) -> Node3D:
 		if driver.get("down", false):
 			thrown.take_hit(1000.0, null)  # (off it at a standstill, and down all the same)
 	else:
+		for at: int in ([] if driver.get("down", false) else [0]) + others.keys():
+			_model.hand_over(at, car._model)
 		car.seat_dazed(driver, others)
 	car.thrown_in(going, turning)
 	return car
@@ -826,14 +829,17 @@ func _look_at_the_way(delta: float) -> void:
 	_rethink -= delta
 	if _rethink > 0.0:
 		return
+	var where := _heading_for()
+	var other: int = lanes.back(_under)
+	# (A long way is found over several pictures, and it drives on as it was until then.)
+	if where != Vector3.INF and not (lanes.seek(_under, where) and lanes.seek(other, where)):
+		return
 	_rethink = RETHINK_EVERY
 	_there = false
 	_turn_due = false
-	var where := _heading_for()
 	if where == Vector3.INF:
 		return
 	var on: float = lanes.metres_to(_under, global_position, where)
-	var other: int = lanes.back(_under)
 	var back: float = lanes.metres_to(other, global_position, where) if other >= 0 else INF
 	_there = minf(on, back) < ARRIVED
 	_turn_due = not _there and back + Lanes.TURN_BACK < on

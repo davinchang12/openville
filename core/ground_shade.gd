@@ -26,6 +26,8 @@ const MOVING: Array[StringName] = [&"player", &"npc", &"animal", &"vehicle", &"o
 const STANDS_FAR := 70.0
 ## Seconds between two looks at what is near.
 const LOOK := 0.4
+## So many of a block's boxes in one picture.
+const SOME := 24
 ## The camera has jumped this far (m): look again at once.
 const JUMP := 8.0
 const HIDDEN := Transform3D(Basis.IDENTITY, Vector3(0, -1e6, 0))
@@ -74,6 +76,7 @@ var _stood := PackedByteArray()
 var _turn := 0
 ## Blocks of the city whose houses have no shade yet.
 var _unshaded: Array[Vector2i] = []
+var _shading := {}  # the one that is being seen to: its block, body, the next of its boxes, the patches so far
 var _waited := 0  # pictures, for one with time left in it
 ## What stands on those that have: block -> its patches, and the box they lie in. The ones
 ## near you are one draw, laid anew when others come near.
@@ -160,11 +163,29 @@ func setup(world: Node) -> void:
 		_unshaded = world.city.plan.blocks.filter(func(block: Vector2i) -> bool: return world.city.solids_of(block) != null)
 
 
-func _shade_block(block: Vector2i) -> void:
-	var solids: StaticBody3D = _world.city.solids_of(block)
-	if solids == null or _standing.has(block):
+## The next few of a block's boxes, or all of them; its shade is there with the last.
+func _shade_next(count := SOME) -> void:
+	if _shading.is_empty():
+		var next: Vector2i = _unshaded.back()
+		var body: StaticBody3D = _world.city.solids_of(next)
+		if body == null or _standing.has(next):
+			_unshaded.pop_back()
+			return
+		_shading = {"block": next, "body": body, "from": 0, "patches": PackedFloat32Array()}
+	var block: Vector2i = _shading["block"]
+	var solids: Variant = _shading["body"]
+	if not is_instance_valid(solids):  # (gone again meanwhile)
+		_unshaded.erase(block)
+		_shading = {}
 		return
-	var patches := _feet(solids)
+	var patches: PackedFloat32Array = _shading["patches"]
+	patches.append_array(_feet(solids, _shading["from"], count))
+	_shading["patches"] = patches
+	_shading["from"] += count
+	if _shading["from"] < solids.get_child_count():
+		return
+	_unshaded.erase(block)
+	_shading = {}
 	if patches.is_empty():
 		return
 	var box := Rect2(patches[3], patches[11], 0.0, 0.0)
@@ -189,14 +210,14 @@ func _lay_blocks(eye: Vector3) -> void:
 
 
 ## A patch under every solid box of a body that stands on the ground: not the ground
-## itself, not what hangs over it, nor a thing you would step over.
-func _feet(body: StaticBody3D) -> PackedFloat32Array:
+## itself, not what hangs over it, nor a thing you would step over. (Of so many of its boxes.)
+func _feet(body: StaticBody3D, from := 0, count := 1 << 20) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	# (In front of a town's shops there is paving on the ground: above that too.)
 	var shops: Variant = body.get_parent().get_meta("shops", 0)  # (a town's is a number, the city's a list)
 	var above := 0.14 if shops is int and shops > 0 else 0.03
 	var rooms: Array = body.get_meta(&"rooms", [])
-	for node in body.get_children():
+	for node in body.get_children().slice(from, from + count):
 		if not (node is CollisionShape3D and node.shape is BoxShape3D):
 			continue
 		var box: BoxShape3D = node.shape
@@ -296,7 +317,9 @@ func _process(delta: float) -> void:
 		return
 	if not _unshaded.is_empty():
 		if Screen.has_room(_waited):
-			_shade_block(_unshaded.pop_back())
+			var began := Time.get_ticks_usec()
+			_shade_next()
+			Screen.spend(Time.get_ticks_usec() - began)
 			_waited = 0
 		else:
 			_waited += 1

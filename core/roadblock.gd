@@ -14,6 +14,7 @@ const MeshBatcher := preload("res://core/mesh_batcher.gd")
 const Lanes := preload("res://core/lanes.gd")
 const Around := preload("res://core/around.gd")
 const RoadMesh := preload("res://core/road_mesh.gd")
+const Screen := preload("res://core/screen.gd")
 
 ## Who a driver has to stop for (core/traffic_car.gd): the cars that stand here.
 const GROUP := &"roadblock"
@@ -36,6 +37,7 @@ var spikes: Node3D
 var gap := Vector3.ZERO
 var age := 0.0
 var _look := 0.0
+var _to_come: Array[Callable] = []  # what is still to be put up, one thing in a picture
 
 
 ## The place on the road `metres` ahead of someone at `at` who is going along `heading`:
@@ -94,7 +96,7 @@ static func _across(world: Node, lane: int, metres: float) -> Dictionary:
 
 
 ## Stood up at a place from `ahead_of`: as many of `vehicles` as the road is wide for.
-func setup(p_world: Node, place: Dictionary, vehicles: Array[String], officer_role := &"officer") -> void:
+func setup(p_world: Node, place: Dictionary, vehicles: Array[String], officer_role := &"officer", at_once := true) -> void:
 	name = "Roadblock"
 	world = p_world
 	var along: Vector3 = place["along"]
@@ -105,31 +107,43 @@ func setup(p_world: Node, place: Dictionary, vehicles: Array[String], officer_ro
 	gap = to_global(Vector3(side * (half - GAP * 0.5), 0.0, 0.0))
 	var room := half * 2.0 - GAP
 	var x := -side * half
+	var count := 0
 	for id in vehicles:
 		var def: Dictionary = Content.vehicles[id]
 		var box: Array = def["model"]["box"]
 		var long: float = float(box[1][2]) - float(box[0][2])
-		if room < long * 0.8 and not cars.is_empty():
+		if room < long * 0.8 and count > 0:
 			break
 		# (Across the road, one of them a little askew: they were pulled up in a hurry.)
-		var askew := deg_to_rad(8.0 if cars.is_empty() else -13.0)
-		_add_car(id, def, Vector3(x + side * (long * 0.5 + 0.1), 0.0, 0.0 if cars.is_empty() else 0.9), PI * 0.5 * side + askew)
+		var askew := deg_to_rad(8.0 if count == 0 else -13.0)
+		_to_come.append(_add_car.bind(id, def, Vector3(x + side * (long * 0.5 + 0.1), 0.0, 0.0 if count == 0 else 0.9), PI * 0.5 * side + askew))
+		count += 1
 		x += side * (long + 0.2)
 		room -= long + 0.2
-	if cars.size() == 1:
+	if count == 1:
 		# On a road one car is all there is room for: the one it came with stands behind.
-		_add_car(vehicles[-1], Content.vehicles[vehicles[-1]], Vector3(-side * (half - 1.1), 0.0, -7.6), deg_to_rad(6.0) * side)
+		_to_come.append(_add_car.bind(vehicles[-1], Content.vehicles[vehicles[-1]], Vector3(-side * (half - 1.1), 0.0, -7.6), deg_to_rad(6.0) * side))
+	_to_come.append(_add_spikes.bind(side, half))
+	_to_come.append(_add_cones.bind(side, half))
+	for k in 2:
+		_to_come.append(_add_officer.bind(Vector3(-side * (half - 2.0 - k * 3.4), 0.0, -2.1), along, officer_role))
+	while at_once and not _to_come.is_empty():
+		_to_come.pop_front().call()
+
+
+func _add_spikes(side: float, half: float) -> void:
 	spikes = SpikeStrip.new()
 	spikes.setup(half * 2.0 - GAP)
 	spikes.position = Vector3(-side * GAP * 0.5, 0.0, SPIKES_BEFORE)
 	add_child(spikes)
 	_lay_on_the_road(spikes)
-	_add_cones(side, half)
-	for k in 2:
-		var cop: Node3D = world.spawn_cop_at(to_global(Vector3(-side * (half - 2.0 - k * 3.4), 0.0, -2.1)), officer_role)
-		cop.look_at(cop.global_position - along, Vector3.UP)
-		cop.set_process(false)
-		officers.append(cop)
+
+
+func _add_officer(at: Vector3, along: Vector3, role: StringName) -> void:
+	var cop: Node3D = world.spawn_cop_at(to_global(at), role)
+	cop.look_at(cop.global_position - along, Vector3.UP)
+	cop.set_process(false)
+	officers.append(cop)
 
 
 func _add_car(id: String, def: Dictionary, at: Vector3, yaw: float) -> void:
@@ -178,6 +192,8 @@ func _add_cones(side: float, half: float) -> void:
 
 func _process(delta: float) -> void:
 	age += delta
+	if not _to_come.is_empty() and Screen.my_turn():
+		_to_come.pop_front().call()
 	_look -= delta
 	if _look > 0.0:
 		return

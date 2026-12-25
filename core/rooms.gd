@@ -147,6 +147,7 @@ func _look(eye: Vector3, camera: Camera3D) -> void:
 		if minf(eye.distance_to(door), you.distance_to(door)) > FAR and not _rooms[n].holds(you):
 			_rooms[n].leave()
 			_rooms.erase(n)
+			break  # (one at a time: to take one apart takes long)
 	var in_passing := you.distance_to(_you_were) > GOING_BY * LOOK
 	_you_were = you
 	for room: Node3D in _rooms.values():

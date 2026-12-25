@@ -435,6 +435,17 @@ class Pen:
 		for grown in Geometry2D.offset_polygon(PackedVector2Array(ring), by, Geometry2D.JOIN_ROUND):
 			shape(Array(grown), color)
 
+	## The same drawing with every triangle's corners its own: a pen with nothing but such in
+	## it can take in more of them whole (add), for there are no indices to count on.
+	func loose() -> Pen:
+		var out := Pen.new()
+		out.points.resize(indices.size())
+		out.colors.resize(indices.size())
+		for k in indices.size():
+			out.points[k] = points[indices[k]]
+			out.colors[k] = colors[indices[k]]
+		return out
+
 	## What another pen drew, as it is, this far on.
 	func add(other: Pen, by: Vector2) -> void:
 		var first := points.size()
@@ -448,7 +459,8 @@ class Pen:
 		arrays.resize(Mesh.ARRAY_MAX)
 		arrays[Mesh.ARRAY_VERTEX] = points
 		arrays[Mesh.ARRAY_COLOR] = colors
-		arrays[Mesh.ARRAY_INDEX] = indices
+		if not indices.is_empty():
+			arrays[Mesh.ARRAY_INDEX] = indices
 		var made := ArrayMesh.new()
 		made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		return made

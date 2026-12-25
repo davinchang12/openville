@@ -24,7 +24,7 @@ const FINE_RANGE := 75.0
 
 static var _unit: Dictionary = {}
 
-var _surfaces: Dictionary = {}  # Material -> {"v": its vertices, "n": their normals...}, of MAIN
+var _surfaces: Dictionary = {}  # Material -> Surface (of add_shape(): {"v": the vertices of each part...}), of MAIN
 var _layers: Array[Dictionary] = [_surfaces, {}, {}, {}]
 var part_count := 0
 ## Whether bars and bits that are slight go to FINE by themselves, whatever they are put in.
@@ -37,6 +37,7 @@ var layers := 1 << MAIN | 1 << FINE | 1 << FAR | 1 << SHADE
 var most := 0
 
 var _full: Array[Array] = [[], [], [], []]  # by layer: [material, surface] of those
+var _built_now: Array[Surface] = [null, null, null, null]  # by layer: the one of Materials.BUILT
 
 
 ## Kinds that look alike in a street are one kind there, and one surface.
@@ -57,27 +58,99 @@ const MARKED := -1000.0
 
 
 static func _glow_code(glow: Color) -> float:
+	if glow == Color.BLACK:
+		return 0.0  # (nearly all there is)
 	var code := 0
 	for k in 3:
 		code += clampi(roundi(glow[k] * 127.5), 0, 255) << (k * 8)
 	return code
 
 
+## The points of one material in one layer. Parts of a color come in runs (the frames of all the
+## windows of a house), so what a point has besides its place is written down for a whole run,
+## when the next one begins or somebody asks: a street is thousands of parts.
+class Surface:
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var c := PackedColorArray()
+	## Of what is one material (Materials.BUILT) only: the mark or the window, and the code.
+	var coded := false
+	var uv := PackedVector2Array()
+	var glow := PackedFloat32Array()
+
+	var _color := Color.WHITE
+	var _mark := 0.0
+	var _code := 0.0
+
+	func add(shape: Array, xform: Transform3D, color: Color, mark := 0.0, code := 0.0) -> void:
+		if color != _color or mark != _mark or code != _code:
+			fill()
+			_color = color
+			_mark = mark
+			_code = code
+		if shape.size() > 2:
+			fill()
+			if shape[2] is PackedColorArray:
+				c.append_array(shape[2])
+			elif shape[2] is PackedVector2Array:
+				uv.append_array(shape[2])
+		v.append_array(xform * (shape[0] as PackedVector3Array))
+		n.append_array(Transform3D(xform.basis.inverse().transposed(), Vector3.ZERO) * (shape[1] as PackedVector3Array))
+
+	## The run so far, written down. (Whichever a part brought itself is that much ahead.)
+	func fill() -> void:
+		var points := v.size()
+		if c.size() < points:
+			var colors := PackedColorArray()
+			colors.resize(points - c.size())
+			colors.fill(_color)
+			c.append_array(colors)
+		if not coded:
+			return
+		if uv.size() < points:
+			var marks := PackedVector2Array()
+			marks.resize(points - uv.size())
+			marks.fill(Vector2(_mark, 0.0))
+			uv.append_array(marks)
+		if glow.size() < points:
+			var codes := PackedFloat32Array()
+			codes.resize(points - glow.size())
+			codes.fill(_code)
+			glow.append_array(codes)
+
+
+## What a kind is marked with in the one material of Materials.BUILT; above zero: it has a
+## material of its own.
+static var _marks := {}
+
+
+static func _mark_of(kind: String) -> float:
+	var stuff: String = STUFF.get(kind, kind)
+	_marks[kind] = MARKED - Materials.BUILT[stuff] if Materials.BUILT.has(stuff) else 1.0
+	return _marks[kind]
+
+
 ## A shape ([vertices, normals] or [vertices, normals, colors]) of a kind and a color in one
 ## of the layers. glow: what it shines with at night, for a "window" or a "light"; above 1
 ## for what is brighter than a sign.
 func put(shape: Array, xform: Transform3D, color: Color, kind: String, layer := MAIN, glow := Color.BLACK) -> void:
-	kind = STUFF.get(kind, kind)
-	if sorts and layer == MAIN and _slight(xform.basis) and _ones.any(func(one: Array) -> bool: return is_same(one, shape)):
-		layer = FINE
-	if not takes(layer):
+	if sorts and layer == MAIN:
+		if layers & (1 << MAIN | 1 << FINE) == 0:
+			return
+		if _is_one_wide(shape) and _slight(xform.basis):
+			layer = FINE
+	if layers & 1 << layer == 0:
 		return
+	part_count += 1
 	if layer == SHADE:
-		_part(Materials.shade_material(), shape, xform, color, layer)
-	elif Materials.BUILT.has(kind):
-		_coded(shape, xform, color, MARKED - Materials.BUILT[kind], _glow_code(glow), layer)
+		_surface(Materials.shade_material(), layer, shape[0].size()).add(shape, xform, color)
+		return
+	var known: Variant = _marks.get(kind)
+	var mark: float = known if known != null else _mark_of(kind)
+	if mark < 0.0:
+		_coded(layer, shape[0].size()).add(shape, xform, color, mark, _glow_code(glow))
 	else:
-		_part(Materials.kind_material(kind), shape, xform, color, layer)
+		_surface(Materials.kind_material(STUFF.get(kind, kind)), layer, shape[0].size()).add(shape, xform, color)
 
 
 ## A bar thinner than this (m), or a box no bigger than that any way: from where the small
@@ -94,6 +167,13 @@ static func one_wide(shape: Array) -> Array:
 	return shape
 
 
+static func _is_one_wide(shape: Array) -> bool:
+	for one in _ones:
+		if is_same(one, shape):
+			return true
+	return false
+
+
 static func _slight(size: Basis) -> bool:
 	var x := size.x.length()
 	var y := size.y.length()
@@ -108,15 +188,28 @@ func takes(layer: int) -> bool:
 	return layers & 1 << layer != 0
 
 
-## The surface of that material that so many vertices more go into; empty when it is new.
-func _surface(material: Material, layer: int, more: int) -> Dictionary:
+## The surface of that material that so many vertices more go into.
+func _surface(material: Material, layer: int, more: int) -> Surface:
 	var surfaces := _layers[layer]
-	if most > 0 and surfaces.has(material) and surfaces[material]["v"].size() + more > most:
-		_full[layer].append([material, surfaces[material]])
+	var surface: Surface = surfaces.get(material)
+	if surface != null and most > 0 and surface.v.size() + more > most:
+		_full[layer].append([material, surface])
 		surfaces.erase(material)
-	if not surfaces.has(material):
-		surfaces[material] = {}
-	return surfaces[material]
+		surface = null
+	if surface == null:
+		surface = Surface.new()
+		surfaces[material] = surface
+	return surface
+
+
+## The same for what is one material (Materials.BUILT), which is nearly everything.
+func _coded(layer: int, more: int) -> Surface:
+	var surface := _built_now[layer]
+	if surface == null or most > 0 and surface.v.size() + more > most:
+		surface = _surface(Materials.built_material(), layer, more)
+		surface.coded = true
+		_built_now[layer] = surface
+	return surface
 
 
 ## The code a piece of facade.gdshaderinc's carries: the block it stands on (its number in the
@@ -128,50 +221,13 @@ static func face_code(style: int, own: int, block := 0) -> float:
 ## A wall with its windows drawn on it (core/facade.gdshaderinc): a shape of CityShapes.walls().
 func put_face(shape: Array, xform: Transform3D, color: Color, style: int, own: int, layer := MAIN) -> void:
 	if takes(layer):
-		_coded(shape, xform, color, 0.0, face_code(style, own), layer)
+		_coded(layer, shape[0].size()).add(shape, xform, color, 0.0, face_code(style, own))
 
 
 ## A lamp of a traffic light: which of the six it is.
 func put_signal(shape: Array, xform: Transform3D, color: Color, which: int) -> void:
 	if takes(MAIN):
-		_coded(shape, xform, color, MARKED - Materials.SIGNAL, which, MAIN)
-
-
-func _part(material: Material, shape: Array, xform: Transform3D, color: Color, layer: int) -> Dictionary:
-	var surface := _surface(material, layer, shape[0].size())
-	if surface.is_empty():
-		surface.merge({"v": PackedVector3Array(), "n": PackedVector3Array(), "size": PackedFloat32Array(), "c": PackedColorArray()})
-	surface["v"].append_array(xform * (shape[0] as PackedVector3Array))
-	surface["n"].append_array(Transform3D(xform.basis.inverse().transposed(), Vector3.ZERO) * (shape[1] as PackedVector3Array))
-	if shape.size() > 2 and shape[2] is PackedColorArray:
-		surface["c"].append_array(shape[2])
-	else:
-		var colors := PackedColorArray()
-		colors.resize(shape[0].size())
-		colors.fill(color)
-		surface["c"].append_array(colors)
-	part_count += 1
-	return surface
-
-
-## A part of what is one material (Materials.BUILT): its mark and its code, or for a face the
-## windows of its own in place of the mark.
-func _coded(shape: Array, xform: Transform3D, color: Color, mark: float, code: float, layer: int) -> void:
-	var surface := _part(Materials.built_material(), shape, xform, color, layer)
-	if not surface.has("glow"):
-		surface.merge({"uv": PackedVector2Array(), "glow": PackedFloat32Array()})
-	var count: int = shape[0].size()
-	if shape.size() > 2 and shape[2] is PackedVector2Array:
-		surface["uv"].append_array(shape[2])
-	else:
-		var marks := PackedVector2Array()
-		marks.resize(count)
-		marks.fill(Vector2(mark, 0.0))
-		surface["uv"].append_array(marks)
-	var codes := PackedFloat32Array()
-	codes.resize(count)
-	codes.fill(code)
-	surface["glow"].append_array(codes)
+		_coded(MAIN, shape[0].size()).add(shape, xform, color, MARKED - Materials.SIGNAL, which)
 
 
 static func unit_arrays(type: String) -> Array:
@@ -270,31 +326,33 @@ func pieces(layer: int) -> Array:
 
 
 static func add_piece(mesh: ArrayMesh, piece: Array) -> void:
-	var surface: Dictionary = piece[1]
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _arrays(surface), [], {}, GLOW_FORMAT if surface.has("glow") else 0)
+	var coded: bool = piece[1] is Surface and piece[1].coded
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _arrays(piece[1]), [], {}, GLOW_FORMAT if coded else 0)
 	mesh.surface_set_material(mesh.get_surface_count() - 1, piece[0])
 
 
-static func _arrays(surface: Dictionary) -> Array:
+static func _arrays(of: Variant) -> Array:
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
-	if surface["v"] is PackedVector3Array:
-		arrays[Mesh.ARRAY_VERTEX] = surface["v"]
-		arrays[Mesh.ARRAY_NORMAL] = surface["n"]
-	else:  # (of add_shape(): in the parts they came in, for build_far())
-		var verts := PackedVector3Array()
-		var normals := PackedVector3Array()
-		for chunk in surface["v"]:
-			verts.append_array(chunk)
-		for chunk in surface["n"]:
-			normals.append_array(chunk)
-		arrays[Mesh.ARRAY_VERTEX] = verts
-		arrays[Mesh.ARRAY_NORMAL] = normals
-	if surface.has("c"):
-		arrays[Mesh.ARRAY_COLOR] = surface["c"]
-	if surface.has("glow"):
-		arrays[Mesh.ARRAY_CUSTOM0] = surface["glow"]
-		arrays[Mesh.ARRAY_TEX_UV] = surface["uv"]
+	if of is Surface:
+		var surface: Surface = of
+		surface.fill()
+		arrays[Mesh.ARRAY_VERTEX] = surface.v
+		arrays[Mesh.ARRAY_NORMAL] = surface.n
+		arrays[Mesh.ARRAY_COLOR] = surface.c
+		if surface.coded:
+			arrays[Mesh.ARRAY_CUSTOM0] = surface.glow
+			arrays[Mesh.ARRAY_TEX_UV] = surface.uv
+		return arrays
+	# Of add_shape(): in the parts they came in, for build_far().
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	for chunk in of["v"]:
+		verts.append_array(chunk)
+	for chunk in of["n"]:
+		normals.append_array(chunk)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
 	return arrays
 
 
@@ -322,6 +380,8 @@ func build_far(node_name := "BatchFar") -> MeshInstance3D:
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
 	for material in _surfaces:
+		if _surfaces[material] is Surface:
+			continue  # (of put(): what is to be seen from afar was put in FAR)
 		var color: Color = Materials.color_of(material)
 		var start := verts.size()
 		var sizes: PackedFloat32Array = _surfaces[material]["size"]

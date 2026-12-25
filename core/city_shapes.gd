@@ -12,9 +12,11 @@ static var _kept: Dictionary = {}
 
 ## The shape called `key` (anything that says all there is to say about it), made once.
 static func keep(key: Array, make: Callable) -> Array:
-	if not _kept.has(key):
-		_kept[key] = make.call()
-	return _kept[key]
+	var kept: Variant = _kept.get(key)
+	if kept == null:
+		kept = make.call()
+		_kept[key] = kept
+	return kept
 
 
 ## Collects triangles. Quads may be given in either direction: their normals say which
@@ -25,14 +27,14 @@ class Sheet:
 	var c := PackedColorArray()
 
 	func quad(p: Array[Vector3], facing: Array[Vector3], color := Color.TRANSPARENT) -> void:
-		var order := [0, 1, 2, 0, 2, 3]
 		if (p[2] - p[0]).cross(p[1] - p[3]).dot(facing[0] + facing[1] + facing[2] + facing[3]) < 0.0:
-			order = [0, 2, 1, 0, 3, 2]
-		for i: int in order:
-			v.append(p[i])
-			n.append(facing[i])
-			if color.a > 0.0:
-				c.append(color)
+			v.append_array([p[0], p[2], p[1], p[0], p[3], p[2]])
+			n.append_array([facing[0], facing[2], facing[1], facing[0], facing[3], facing[2]])
+		else:
+			v.append_array([p[0], p[1], p[2], p[0], p[2], p[3]])
+			n.append_array([facing[0], facing[1], facing[2], facing[0], facing[2], facing[3]])
+		if color.a > 0.0:
+			c.append_array([color, color, color, color, color, color])
 
 	func triangle(a: Vector3, b: Vector3, d: Vector3, facing: Vector3, color := Color.TRANSPARENT) -> void:
 		var flip := (d - a).cross(b - a).dot(facing) < 0.0
@@ -293,12 +295,17 @@ static func sweep(profile: PackedVector2Array, xs: PackedFloat32Array, smooth :=
 static func bend(shape: Array, from: float, radius: float) -> Array:
 	var v: PackedVector3Array = shape[0].duplicate()
 	var n: PackedVector3Array = shape[1].duplicate()
+	var turns := {}  # (a face is divided at a few places along x: each is worked out once)
 	for i in v.size():
-		if v[i].x <= from:
+		var p := v[i]
+		if p.x <= from:
 			continue
-		var turn := bent(v[i].x, from, radius)
-		var z := v[i].z
-		v[i] = turn.origin + Vector3(0, v[i].y, 0) + turn.basis.z * z
+		var known: Variant = turns.get(p.x)
+		if known == null:
+			known = bent(p.x, from, radius)
+			turns[p.x] = known
+		var turn: Transform3D = known
+		v[i] = turn.origin + Vector3(0, p.y, 0) + turn.basis.z * p.z
 		n[i] = turn.basis * n[i]
 	var out := shape.duplicate()
 	out[0] = v
@@ -551,21 +558,50 @@ static func fronds(seed_value: int, dark: Color, light: Color, count := 13, leaf
 
 # --- Writing -------------------------------------------------------------------------------
 
+## The size of a shop's name over its door.
+const OVER_A_SHOP := 66
+
+## What writes in each size. It keeps the shape of every letter it has written, and that is
+## most of the work: the next name has the same ones in it.
+static var _pens := {}
+
+
 ## Words as flat shapes, facing -Z as a face of a building does, middled on the origin.
 static func letters(text: String, font_size: int) -> Array:
 	return keep(["letters", text, font_size], func() -> Array:
-		var mesh := TextMesh.new()
-		mesh.text = text
-		mesh.font_size = font_size
-		mesh.pixel_size = 0.0055
-		mesh.depth = 0.0
-		mesh.curve_step = 8.0
-		var arrays := mesh.get_mesh_arrays()
-		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var pen: TextMesh = _pens.get(font_size)
+		if pen == null:
+			pen = TextMesh.new()
+			pen.font_size = font_size
+			pen.pixel_size = 0.0055
+			pen.depth = 0.0
+			pen.curve_step = 8.0
+			_pens[font_size] = pen
+		pen.text = text
+		var arrays := pen.get_mesh_arrays()
+		var points: PackedVector3Array = Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO) * (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+		var order: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 		var v := PackedVector3Array()
+		v.resize(order.size())
+		for k in order.size():
+			v[k] = points[order[k]]
 		var n := PackedVector3Array()
-		var turned := Basis(Vector3.UP, PI)
-		for i in arrays[Mesh.ARRAY_INDEX]:
-			v.append(turned * points[i])
-			n.append(Vector3.FORWARD)
+		n.resize(order.size())
+		n.fill(Vector3.FORWARD)
 		return [v, n])
+
+
+static var _wide := {}
+
+
+## How wide such words are (m).
+static func letters_wide(text: String, font_size: int) -> float:
+	var key := [text, font_size]
+	var known: Variant = _wide.get(key)
+	if known == null:
+		var half := 0.0
+		for p: Vector3 in letters(text, font_size)[0]:
+			half = maxf(half, absf(p.x))
+		known = half * 2.0
+		_wide[key] = known
+	return known
