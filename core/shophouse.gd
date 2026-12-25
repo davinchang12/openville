@@ -668,10 +668,15 @@ func _canopy() -> void:
 
 ## The color of this building's neon, or none (see "neon_colors").
 func _neon() -> Color:
-	var colors: Array = kit.style.get("neon_colors", [])
+	return neon_of(kit.style, kit.here().origin)
+
+
+## The same, by where the building stands: the street before it is lit by it.
+static func neon_of(style: Dictionary, at: Vector3) -> Color:
+	var colors: Array = style.get("neon_colors", [])
 	if colors.is_empty():
 		return Color.TRANSPARENT
-	return kit.color_of(colors[absi(hash(Vector3i((kit.here().origin * 10.0).round()))) % colors.size()])
+	return Color(String(colors[absi(hash(Vector3i((at * 10.0).round()))) % colors.size()]))
 
 
 func _sign(shop_name: String) -> void:

@@ -291,9 +291,7 @@ func _fit_screen() -> void:
 
 func _setup_environment() -> void:
 	var high := Materials.high_quality
-	var street := float(city_cfg.get("road_width", 12.0))
-	# (Streets that bend carry the way they run in their own mesh.)
-	Materials.set_streets(_plan().bounds(), 0.0 if _plan().streamed else float(city_cfg.get("block_size", 40.0)) + street, street)
+	Materials.set_streets(_plan().bounds(), _driving_side(), city_cfg.get("streets", {}))
 	var sky := SkyScript.new()
 	var env := Environment.new()
 	# The sky you see is SkyScript's own; the engine's only gives light and mirror images.

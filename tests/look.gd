@@ -1636,7 +1636,7 @@ func _jakarta() -> void:
 	var here: Node = _main.get_node("City")
 	_main.remove_child(here)
 	here.queue_free()
-	Materials.set_streets(Rect2(-46, -46, 248, 248), 52.0, 12.0)
+	Materials.set_streets(Rect2(-46, -46, 248, 248), -1.0, cfg.get("streets", {}))
 	var theirs: Node3D = load("res://core/city_builder.gd").build(cfg)
 	_main.add_child(theirs)
 	if "city" in _main:

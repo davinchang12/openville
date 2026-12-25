@@ -9,6 +9,8 @@ extends Node
 ##   get_material(color, kind)   one color, for a thing with a mesh of its own
 ##   kind_material(kind)         the color of each vertex, for many colors in one draw
 
+const StreetSheet := preload("res://core/street_sheet.gd")
+
 const KINDS := ["paint", "lacquer", "concrete", "asphalt", "glass", "window", "light", "metal", "plastic", "wood", "foliage", "cloth", "skin", "rubber", "dark", "sign", "carpaint"]
 
 ## Kind used when a part doesn't name one, guessed from its palette color name.
@@ -47,8 +49,11 @@ const FLIES := 7
 
 const TEXTURE_SIZE := 256
 ## m of ground a street lamp lights, and with what.
-const LAMP_REACH := 13.0
+const LAMP_REACH := 9.5
 const LAMP_LIGHT := Color(1.0, 0.66, 0.36)
+## A lamp as a wet street mirrors it, and how wide (m).
+const LAMP_SHINES := Color(1.0, 0.78, 0.5)
+const SHINES_WIDE := 2.6
 ## The map of what is lit at night: m to a texel.
 const LIT_TEXEL := 2.0
 ## Yards out of town have lamps of their own. People and vehicles are lit by them, not by the
@@ -71,15 +76,15 @@ var _cache: Dictionary = {}
 var _textures: Dictionary = {}
 var _shaders: Dictionary = {}
 var _lamps: Array[StandardMaterial3D] = []
-## The city's streets: where the city lies, from one street's middle to the next's, width.
+## Where the city lies, and on which side of its streets people drive (1 right, -1 left).
 var _city := Rect2()
-var _pitch := 0.0
-var _street_width := 12.0
+var _drives := 1.0
 ## A map of what the street lamps light. The low tier has no lamps that shine, and on high
 ## only the near ones do.
 var _lit: Array[ShaderMaterial] = []
 var _lamp_spots: Array[Vector2] = []
 var _glows: Array[Array] = []  # [where, what color, how far] of what else lights the ground
+var _shines: Array[Array] = []  # the same of what a wet street mirrors: signs, shop windows
 var _lit_map: Image
 var _lit_drawn := 0
 ## [its lamps, where they light the ground, the map of that and of what is round it, how much of
@@ -192,7 +197,7 @@ func _made(kind: String, color: Color, key: String, by_vertex: bool) -> Material
 		made = _shaded("surface", (["LEAVES"] + defines) if kind == "foliage" else [], SURFACES[kind])
 		_textured(made)
 	elif kind == "asphalt":
-		made = _road({"pitch": _pitch, "half_width": _street_width * 0.5})
+		made = _road({})
 	elif kind == "window":
 		made = _shaded("window", [], {})
 	elif kind == "carpaint":
@@ -281,15 +286,33 @@ func dressed_material() -> ShaderMaterial:
 	return _shaded("person", ["DRESSED"], {})
 
 
-## The streets of a city whose streets bend: UV.x is meters from the middle of the street.
+## The streets of a city (core/street_mesh.gd).
 func street_material() -> ShaderMaterial:
 	if not _cache.has("streets"):
-		_cache["streets"] = _road({"tint": Content.color("asphalt"), "ribbon": true, "lane": 2.8})
+		_cache["streets"] = _road({"tint": Color("6a6864")}, ["STREET"])
+		_dress_streets()
 	return _cache["streets"]
 
 
-func _road(values: Dictionary) -> ShaderMaterial:
-	var m := _shaded("road", [], values)
+## What a city's streets are painted with: its "streets" ({"middle": the color of the line down
+## the middle, "bike_lane": of a lane for bicycles, "waiting": how deep the red box is where
+## riders wait before the cars (m)}).
+var _paints := {}
+
+
+func _dress_streets() -> void:
+	var m: ShaderMaterial = _cache["streets"]
+	m.set_shader_parameter("middle_line", Color(String(_paints.get("middle", "#e0a92a"))))
+	m.set_shader_parameter("bike_lane", Color(String(_paints.get("bike_lane", "#3f8571"))))
+	m.set_shader_parameter("waiting", float(_paints.get("waiting", 0.0)))
+	m.set_shader_parameter("drives", _drives)
+	if _lit_map:
+		m.set_shader_parameter("shines", _textures["shines"])
+
+
+func _road(values: Dictionary, defines: Array = []) -> ShaderMaterial:
+	var m := _shaded("road", defines, values)
+	m.set_shader_parameter("sheet", _asphalt())
 	_textured(m)
 	return m
 
@@ -324,26 +347,26 @@ func _textured(m: ShaderMaterial) -> void:
 
 # --- The streets and their lamps -------------------------------------------------------------
 
-## Tells the asphalt where the city's streets run, before the city is built, and lays out an
-## empty map for its lamps.
-func set_streets(city: Rect2, pitch: float, width: float) -> void:
+## Before a city is built: where it lies, for an empty map of its lamps; on which side its
+## people drive (1 right, -1 left), and what its streets are painted with (see _paints).
+func set_streets(city: Rect2, drives := 1.0, paints := {}) -> void:
 	var across := Vector2i((city.size / LIT_TEXEL).ceil()) + Vector2i.ONE * 4
 	_city = Rect2(city.position - Vector2.ONE * LIT_TEXEL * 2.0, Vector2(across) * LIT_TEXEL)
-	_pitch = pitch
-	_street_width = width
+	_drives = drives
+	_paints = paints
 	_lamp_spots.clear()
 	_glows.clear()
+	_shines.clear()
 	_lit_drawn = 0
 	_yards.clear()
 	_lit_map = Image.create(across.x, across.y, false, Image.FORMAT_RGB8)
 	_textures["lamps"] = ImageTexture.create_from_image(_lit_map)
+	_textures["shines"] = ImageTexture.create_from_image(_lit_map)
 	_light_whoever(_textures["lamps"], _city, false)
 	for m in _lit:
 		light_by_lamps(m)
-	for key: String in _cache:
-		if key.ends_with("asphalt"):
-			_cache[key].set_shader_parameter("pitch", pitch)
-			_cache[key].set_shader_parameter("half_width", width * 0.5)
+	if _cache.has("streets"):
+		_dress_streets()
 
 
 ## A street lamp stands here.
@@ -354,6 +377,11 @@ func add_lamp(at: Vector3) -> void:
 ## A shopfront or a sign lights the ground here at night.
 func add_glow(at: Vector3, color: Color, reach: float) -> void:
 	_glows.append([Vector2(at.x, at.z), color, reach])
+
+
+## A sign or a lit window stands here, that a wet street mirrors at night.
+func add_shine(at: Vector3, color: Color, reach: float) -> void:
+	_shines.append([Vector2(at.x, at.z), color, reach])
 
 
 ## Is there a street lamp that near (m, along the ground)?
@@ -368,12 +396,16 @@ func lamp_near(at: Vector3, reach: float) -> bool:
 ## Draws the map of what is lit at night: the same picture for every surface, so a wall, the
 ## road and whoever stands on it are in the same pool of light.
 func _draw_lamps() -> void:
-	_lit_drawn = _lamp_spots.size() + _glows.size()
+	_lit_drawn = _lamp_spots.size() + _glows.size() + _shines.size()
 	var lamps: Array[Array] = _glows.duplicate()
 	for spot in _lamp_spots:
 		lamps.append([spot, LAMP_LIGHT, LAMP_REACH])
 	_lit_map = _map_of(lamps, _city.position, _lit_map.get_size())
 	(_textures["lamps"] as ImageTexture).update(_lit_map)
+	lamps = _shines.duplicate()
+	for spot in _lamp_spots:
+		lamps.append([spot, LAMP_SHINES, SHINES_WIDE])
+	(_textures["shines"] as ImageTexture).update(_map_of(lamps, _city.position, _lit_map.get_size()))
 
 
 ## `under`: another map with what is lit already, whose texel `at` is the first of this one.
@@ -484,7 +516,7 @@ func set_night(amount: float) -> void:
 	RenderingServer.global_shader_parameter_set("city_night", night)
 	for m in _lamps:
 		_light(m)
-	if night > 0.02 and _lit_map and _lit_drawn != _lamp_spots.size() + _glows.size():
+	if night > 0.02 and _lit_map and _lit_drawn != _lamp_spots.size() + _glows.size() + _shines.size():
 		_draw_lamps()
 
 
@@ -518,6 +550,13 @@ func _grain() -> Texture2D:
 		var image := Image.create_from_data(TEXTURE_SIZE, TEXTURE_SIZE, false, Image.FORMAT_RGB8, mixed)
 		_textures["grain"] = _tiled(image)
 	return _textures["grain"]
+
+
+## What years of wheels, diggers and tar have made of the asphalt (core/street_sheet.gd).
+func _asphalt() -> Texture2D:
+	if not _textures.has("asphalt"):
+		_textures["asphalt"] = _tiled(StreetSheet.new().draw(_noise(8, 0.03, 4)))
+	return _textures["asphalt"]
 
 
 func _fine() -> Image:

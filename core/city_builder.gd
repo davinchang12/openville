@@ -15,6 +15,7 @@ const CityShapes := preload("res://core/city_shapes.gd")
 const CityPlan := preload("res://core/city_plan.gd")
 const CityLots := preload("res://core/city_lots.gd")
 const CityStream := preload("res://core/city_stream.gd")
+const StreetMesh := preload("res://core/street_mesh.gd")
 
 const CURB_HEIGHT := CityPlan.CURB_HEIGHT
 ## How round a sidewalk's corners are. (What you walk on stays square: see ground_height().)
@@ -80,7 +81,7 @@ static func build(cfg: Dictionary, avoid: Array[Vector3] = []) -> Node3D:
 	var center := Vector3((min_xz + max_x) * 0.5, 0, (min_xz + max_z) * 0.5)
 	if standalone:
 		g.add("box", Vector3(size_x + margin * 2, 0.1, size_z + margin * 2), center + Vector3(0, -0.07, 0), "grass", "foliage")
-	g.add("box", Vector3(size_x, 0.1, size_z), center + Vector3(0, -0.05, 0), "asphalt", "asphalt")
+	root.add_child(StreetMesh.of(CityPlan.of(cfg), cfg))
 	g.solid(Vector3(size_x + margin * 2, 1.0, size_z + margin * 2), center + Vector3(0, -0.5, 0))
 	if standalone:
 		var wall_h := 6.0
@@ -96,7 +97,6 @@ static func build(cfg: Dictionary, avoid: Array[Vector3] = []) -> Node3D:
 			var x0 := ix * cell + road * 0.5
 			var z0 := iz * cell + road * 0.5
 			_sidewalk_collision(collision, x0, z0, block)
-	_road_markings(g, blocks_x, blocks_z, cell, road)
 	if standalone:
 		_skyline(g, rng, center, maxf(size_x, size_z))
 	var ground_mesh := ground.build("Ground")
@@ -219,6 +219,7 @@ static func build(cfg: Dictionary, avoid: Array[Vector3] = []) -> Node3D:
 						# their own, so one shop fewer changes nothing else.)
 						if not lived_in:
 							_record_shop(shops, shop_name, pos, row["yaw"])
+							_light_the_street(style, pos, row["yaw"], w)
 						if walk_in:
 							_record_counter(cfg, counters, shop_name, StreetKit.at(pos, row["yaw"]), w, Vector2i(ix, iz))
 							rooms.append(CityLots.shop_room(cfg, shop_name, StreetKit.at(pos, row["yaw"]), w, Vector2i(ix, iz)))
@@ -310,6 +311,12 @@ static func _record_shop(shops: Array[Dictionary], shop_name: String, facade: Ve
 	shops.append({"name": shop_name, "pos": facade + forward * 1.6})
 
 
+## What a shop throws on the street before it at night (see CityStream.light_the_street).
+static func _light_the_street(style: Dictionary, facade: Vector3, yaw: float, width: float) -> void:
+	var own := absi(hash(Vector3i((facade * 10.0).round())))
+	CityStream.light_the_street({"kind": "shop", "at": StreetKit.at(facade, yaw), "w": width, "own": own}, style)
+
+
 ## Edge blocks: a full row of shophouses facing the playable grid, taller buildings behind.
 static func _edge_block(kit: StreetKit, rng: RandomNumberGenerator, ix: int, iz: int, blocks_x: int, blocks_z: int,
 		ix0: float, iz0: float, inner: float, floors: Array, names: Array, name_index: int, shops: Array[Dictionary]) -> int:
@@ -331,6 +338,7 @@ static func _edge_block(kit: StreetKit, rng: RandomNumberGenerator, ix: int, iz:
 			kit.push(StreetKit.at(pos, row["yaw"]))
 			kit.ruko(w, rng.randi_range(int(floors[0]), int(floors[1])), String(names[name_index % names.size()]))
 			_record_shop(shops, String(names[name_index % names.size()]), pos, row["yaw"])
+			_light_the_street(kit.style, pos, row["yaw"], w)
 			name_index += 1
 			kit.pop()
 	# Taller buildings fill the rest of the block (behind the row, or the whole corner block).
@@ -429,36 +437,6 @@ static func _park(kit: StreetKit, middle: Vector3, inner: float) -> void:
 	for k in 7:
 		var out := Vector3(cos(k * TAU / 7.0), 0, sin(k * TAU / 7.0)) * 1.05
 		kit.put(StreetKit.unit("bush"), StreetKit.sized(Vector3(1.1, 0.9, 1.1), middle + out + Vector3(0, 0.55, 0)), [Color("4c8a3d"), Color("e0567a"), Color("5a9a45")][k % 3], "foliage")
-
-
-static func _road_markings(g: StreetKit, blocks_x: int, blocks_z: int, cell: float, road: float) -> void:
-	var length_x := blocks_x * cell
-	var length_z := blocks_z * cell
-	var spacing := 5.0
-	for i in blocks_x + 1:
-		var z := road * 0.5
-		while z < length_z - road * 0.5:
-			if fposmod(z, cell) > road * 0.5 + 4.0 and fposmod(z, cell) < cell - road * 0.5 - 1.0:
-				g.flat(Vector2(0.14, 2.4), Vector3(i * cell, 0.012, z), "road_line")
-			z += spacing
-	for j in blocks_z + 1:
-		var x := road * 0.5
-		while x < length_x - road * 0.5:
-			if fposmod(x, cell) > road * 0.5 + 4.0 and fposmod(x, cell) < cell - road * 0.5 - 1.0:
-				g.flat(Vector2(2.4, 0.14), Vector3(x, 0.012, j * cell), "road_line")
-			x += spacing
-	# Zebra crossings next to every intersection, of paint that many have walked on.
-	var stripes := int((road - 1.2) / 1.0)
-	for i in blocks_x + 1:
-		for j in blocks_z:
-			var z := j * cell + road * 0.5 + 2.0
-			for k in stripes:
-				g.flat(Vector2(0.6, 3.0), Vector3(i * cell - road * 0.5 + 1.1 + k, 0.013, z), "#d4d4cd")
-	for j in blocks_z + 1:
-		for i in blocks_x:
-			var x := i * cell + road * 0.5 + 2.0
-			for k in stripes:
-				g.flat(Vector2(3.0, 0.6), Vector3(x, 0.013, j * cell - road * 0.5 + 1.1 + k), "#d4d4cd")
 
 
 ## True when a spot is in the way of a car going from the road into the home's garage:

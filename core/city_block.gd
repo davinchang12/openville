@@ -15,7 +15,6 @@ const Pieces := preload("res://core/city_pieces.gd")
 
 const GROUND := CityPlan.CURB_HEIGHT
 const CURB_RADIUS := 2.0
-const PAINT := 0.013
 ## The middle of the front of a traffic light, and how far apart its lamps are.
 const SIGNAL_AT := Vector3(0, 3.5, -0.31)
 const SIGNAL_EVERY := 0.31
@@ -55,8 +54,6 @@ func _init(lots: CityLots, p_block: Dictionary, ground_at: Callable, layers: int
 	_steps.append(_kerbside)
 	for piece: Dictionary in block["pieces"]:
 		_steps.append(Pieces.build.bind(_kit, piece))
-	for street: Array in own_streets(_plan, block["at"]):
-		_steps.append(_street.bind(street))
 	_steps.append(_down_the_middle)
 	if _batch.takes(MeshBatcher.MAIN):
 		_steps.append(_hide)
@@ -309,8 +306,9 @@ static func signals(plan: CityPlan, at: Vector2i) -> Dictionary:
 
 # --- The streets beside it --------------------------------------------------------------------
 
-## The streets a block paints: those on its north and west sides, and the ones to its south
-## and east that no other block has on those sides.
+## The streets that are a block's to furnish: those on its north and west sides, and the ones to
+## its south and east that no other block has on those sides. (Their asphalt and what is painted
+## on it: core/street_mesh.gd.)
 static func own_streets(plan: CityPlan, at: Vector2i) -> Array:
 	return plan.streets_round(at).filter(func(one: Array) -> bool:
 		var line: Vector2i = one[0]
@@ -342,29 +340,6 @@ static func palms(strip: Array) -> int:
 	return maxi(1, roundi(strip[0].distance_to(strip[1]) / 11.0))
 
 
-func _street(one: Array) -> void:
-	if not _kit.takes(StreetKit.MAIN):
-		return
-	var line: Vector2i = one[0]
-	var to := line + (Vector2i(0, 1) if one[1] else Vector2i(1, 0))
-	var a := _plan.node(line)
-	var dir := (_plan.node(to) - a).normalized()
-	var wide := _plan.width(line, one[1])
-	var turn := Basis(Vector3.UP, atan2(dir.x, dir.y))  # (z along the street)
-	var begins := _plan.mouth(line, to)
-	var ends := a.distance_to(_plan.node(to)) - _plan.mouth(to, line)
-	if wide < AVENUE:
-		var t := begins + 5.0
-		while t < ends - 1.0:
-			_paint(Vector2(0.14, 2.4), a + dir * t, turn, Content.color("road_line"))
-			t += 5.0
-	# The crossing, of paint that many have walked on.
-	var over: Dictionary = _plan.crossing(line, one[1])
-	var stripes := int(wide - 1.2)
-	for k in stripes:
-		_paint(Vector2(0.6, 3.0), over["at"] + Vector2(-dir.y, dir.x) * (k + 0.5 - stripes * 0.5), turn, Color("d4d4cd"))
-
-
 func _down_the_middle() -> void:
 	for strip: Array in medians(_plan, block["at"]):
 		var from: Vector3 = strip[0]
@@ -376,10 +351,6 @@ func _down_the_middle() -> void:
 		_kit.put(CityShapes.extrude(CityShapes.plan(MEDIAN - 0.4, long - 0.4, [r - 0.2, r - 0.2, r - 0.2, r - 0.2]), 0.0, 0.165), frame, CityLots.GRASS, "foliage")
 		for n in palms(strip):
 			_kit.in_turn(_tree.bind(from + way * (n + 0.5) / palms(strip) + Vector3(0, 0.1, 0), way.normalized() * 0.3))
-
-
-func _paint(size: Vector2, at: Vector2, turn: Basis, color: Color) -> void:
-	_kit.put(StreetKit.unit("slab"), Transform3D(turn, Vector3(at.x, PAINT, at.y)) * Transform3D(Basis.from_scale(Vector3(size.x, 1, size.y)), Vector3.ZERO), color)
 
 
 # --- Into the world -----------------------------------------------------------------------------

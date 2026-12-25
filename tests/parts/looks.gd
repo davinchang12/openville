@@ -5,6 +5,8 @@ extends RefCounted
 const Humanoid := preload("res://core/humanoid.gd")
 const MeshBatcher := preload("res://core/mesh_batcher.gd")
 const Touch := preload("res://core/touch_controls.gd")
+const CityPlan := preload("res://core/city_plan.gd")
+const StreetMesh := preload("res://core/street_mesh.gd")
 
 var _t: Node
 
@@ -16,6 +18,7 @@ func run(t: Node) -> void:
 	_buttons()
 	var world: Node = await t.world()
 	_land(world)
+	_streets(world)
 	_night(world)
 	_sea(world)
 
@@ -76,6 +79,33 @@ func _land(world: Node) -> void:
 	_t.check(regions + land._far_shown.size() < land._far.size() / 4, "in a quarter of the draws or fewer (%d for %d tiles)" % [regions + land._far_shown.size(), land._far.size()])
 
 
+## A city's streets are one mesh, seen from above, in which every street knows where it leads.
+func _streets(world: Node) -> void:
+	for id: String in ["bayport", "jakarta"]:
+		var cfg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/regions/%s/region.json" % id))["city"]
+		var plan: CityPlan = CityPlan.of(cfg)
+		var made := StreetMesh.of(plan, cfg)
+		var arrays := made.mesh.surface_get_arrays(0)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var codes: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+		var over := 0
+		var ends := {}  # where a street begins -> the codes of what begins there
+		for k in range(0, points.size(), 3):
+			over += 1 if (points[k + 1] - points[k]).cross(points[k + 2] - points[k]).y > 0.001 else 0
+			if codes[k].r8 == StreetMesh.STRIP and k % 6 == 0:
+				ends[points[k].snappedf(0.1)] = codes[k].a8
+		_t.check(made.mesh.get_surface_count() == 1 and over == 0 and points.size() / 3 < 6000,
+				"%s: its streets are one draw of %d triangles, all of them face up (%d do not)" % [id, points.size() / 3, over])
+		_t.check(ends.size() >= plan.streets().size(), "%s: every street is there (%d of %d)" % [id, ends.size(), plan.streets().size()])
+		made.free()
+		if id != "jakarta":
+			continue
+		# South down the city's west side: at the first corner on or to the left, never right.
+		var from := plan.node(Vector2i.ZERO) + Vector2(0, plan.mouth(Vector2i.ZERO, Vector2i(0, 1)))
+		var at := Vector3(from.x + plan.width(Vector2i.ZERO, true) * 0.5, 0, from.y).snappedf(0.1)
+		_t.check(int(ends.get(at, 0)) >> 4 == StreetMesh.STOPS | StreetMesh.ONWARD | StreetMesh.LEFT, "an arrow points only where a street goes (%s)" % ends.get(at))
+
+
 ## The sea has a net fine enough for its swell only where there is one to be seen.
 func _sea(world: Node) -> void:
 	var sea: Node3D = world.water
@@ -85,6 +115,27 @@ func _sea(world: Node) -> void:
 	var nets := [sea._swells, sea._flat].map(func(net: ArrayMesh) -> int: return net.surface_get_array_index_len(0) / 3)
 	_t.check(sea._is_open(shore) and sea._is_open(shore + Vector3(-60, 0, 0)) and not sea._is_open(Vector3(-1200, 0, 400)) and nets[1] < 200,
 			"by the shore the sea is a net that swells, up in the mountains a flat sheet (%d and %d triangles)" % nets)
+
+
+## How much of the light along the middle of a street comes and goes, one street with another.
+func _pools(world: Node, map: Image) -> float:
+	var all := 0.0
+	var many := 0
+	var plan: CityPlan = world._plan()
+	for one: Array in plan.streets():
+		var a := plan.node(one[0])
+		var b := plan.node(one[0] + (Vector2i(0, 1) if one[1] else Vector2i(1, 0)))
+		var least := INF
+		var most := 0.0
+		for k in range(4, 17):
+			var texel := Vector2i(((a.lerp(b, k / 20.0) - Materials._city.position) / Materials.LIT_TEXEL).floor())
+			var here := map.get_pixelv(texel).get_luminance()
+			least = minf(least, here)
+			most = maxf(most, here)
+		if most > 0.05:
+			all += 1.0 - least / most
+			many += 1
+	return all / maxi(many, 1)
 
 
 ## The light on whoever stands here at night.
@@ -107,6 +158,8 @@ func _night(world: Node) -> void:
 	for k in 400:
 		dark += 1 if map.get_pixel((k * 97) % map.get_width(), (k * 61) % map.get_height()).get_luminance() < 0.02 else 0
 	_t.check(dark > 20, "and not the whole city (%d of 400 places are dark)" % dark)
+	_t.check(_pools(world, map) > 0.35, "a street has pools of light with dark between them (%.2f of it comes and goes)" % _pools(world, map))
+	_t.check(Materials._shines.size() > 200, "and signs and windows that a wet one mirrors (%d)" % Materials._shines.size())
 	# Out in a yard with lamps of its own, whoever stands under one is lit by it.
 	var before: Camera3D = _t.get_viewport().get_camera_3d()
 	var yard: Array = Materials._yards[0]

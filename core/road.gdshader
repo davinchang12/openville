@@ -1,8 +1,15 @@
 shader_type spatial;
 // Asphalt, the city's streets and the roads outside it: fine grit, lanes worn pale by tyres
-// with a darker line of oil between, bays to park in along the kerb, a gutter, manholes,
-// mended patches, cracks sealed with tar, and puddles in the rain that have the sky in them.
-// Two texture reads a pixel, a third at night for the lamps, and on HIGH one for relief.
+// with a darker line of oil between, what has happened to it over the years (patches, tar,
+// cracks, manholes: a picture made at the start, core/street_sheet.gd), and puddles in the
+// rain that have the sky in them, and at night the lamps and signs beside the road.
+// Two texture reads a pixel, a third at night for the lamps, three more on a wet night for what
+// the street mirrors, and on HIGH one for relief.
+//
+// STREET: a city's own (core/street_mesh.gd says of each piece what it is), with all that is
+// painted on it: lines, crossings, arrows, bays, lanes for bicycles. Worked out from how wide
+// a pixel is across the street and along it, each by itself: a line down a street is thin to
+// the one and endless to the other, and is there as far as one can see.
 //
 // Far terrain is coarse (a vertex every 16 m) and would poke through the road, so a road
 // outside the city rises a little with distance from the camera. Within near_distance the
@@ -19,129 +26,258 @@ uniform vec4 tint : source_color = vec4(1.0);
 #ifdef HIGH
 uniform sampler2D grain : filter_linear_mipmap_anisotropic, repeat_enable;  // r fine, g wide, b cracks
 uniform sampler2D relief : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D sheet : filter_linear_mipmap_anisotropic, repeat_enable;  // r how pale, g how worn paint is, b how high it lies
 #else
 uniform sampler2D grain : filter_linear_mipmap, repeat_enable;
+uniform sampler2D sheet : filter_linear_mipmap, repeat_enable;
 #endif
 uniform float worn = 1.0;  // 0 for the paint on the road (as is a point whose UV.y is -1)
-uniform float pitch = 0.0;  // the city's streets: from one's middle to the next's (m)
-uniform float half_width = 6.0;
 uniform float lane = 2.8;  // from the middle of the road to the middle of a lane
-uniform bool ribbon = false;  // a road of its own: UV.x is meters from its middle, UV.y how far that is to its kerb (0: it has none)
+uniform bool ribbon = false;  // a road of its own: UV.x is meters from its middle
 uniform float near_distance = 260.0;
 uniform float far_distance = 520.0;
 uniform float far_lift = 0.0;
 
+const vec2 SHEET = vec2(1.0 / 12.0, 1.0 / 24.0);  // (core/street_sheet.gd)
+
 varying vec3 world;
+
+#ifdef STREET
+uniform vec4 middle_line : source_color = vec4(0.88, 0.66, 0.16, 1.0);
+uniform vec4 bike_lane : source_color = vec4(0.25, 0.52, 0.44, 1.0);
+uniform float waiting = 0.0;  // how deep the red box is that riders wait in, before the cars (m)
+uniform float drives = 1.0;  // 1 on the right, -1 on the left
+uniform sampler2D shines : filter_linear, repeat_disable, hint_default_black;  // what shines beside the streets, from above, on the same map as the lamps' light
+
+const vec3 WHITE = vec3(0.64, 0.63, 0.58);
+const int STRIP = 1;
+const int MEETING = 2;
+const int BAYS = 1;
+const int BIKES = 2;
+const int STOPS = 1;
+const int ONWARD = 2;
+const int LEFT = 4;
+const int RIGHT = 8;
+const int SLABS = 1;
+const int NET = 2;
+const int MURAL = 3;
+const float BAY = 6.0;  // how long one is, how deep, and how wide a lane for bicycles is
+const float DEEP = 2.0;
+const float RIDE = 1.7;
+
+varying flat ivec4 code;  // what it is, its kerbs, its dice, its ends
+#endif
 
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+#ifdef STREET
+	code = ivec4(COLOR * 255.0 + 0.5);
+	COLOR = vec4(1.0);
+#else
 	VERTEX.y += smoothstep(near_distance, far_distance, distance(world, CAMERA_POSITION_WORLD)) * far_lift;
 	COLOR.rgb = mix(COLOR.rgb / 12.92, pow((COLOR.rgb + 0.055) / 1.055, vec3(2.4)), step(0.04045, COLOR.rgb));
+#endif
 }
 
-vec2 dice(vec2 p) {
-	vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
-	q += dot(q, q.yzx + 33.33);
-	return fract((q.xx + q.yz) * q.zy);
+/** A bump one wide and one high (as exp(-x * x), without asking for it). */
+vec2 bump_at(vec2 x) {
+	vec2 y = max(1.0 - x * x * 0.33, 0.0);
+	return y * y * y;
 }
 
 /** x: how worn by tyres, y: how oily, `across` meters from the road's middle. */
 vec2 traffic(float across, float lane_at) {
 	float off = abs(across) - lane_at;
-	float wheel = (abs(off) - 0.78) / 0.32;
-	float drip = off / 0.34;
-	return vec2(exp(-wheel * wheel), exp(-drip * drip));
+	return bump_at(vec2((abs(off) - 0.78) / 0.34, off / 0.36));
 }
+
+#ifdef STREET
+/** How much of a pixel `wide` meters wide at x a line covers that reaches `reach` to each side. */
+float line_at(float x, float reach, float wide) {
+	return clamp((min(x + wide * 0.5, reach) - max(x - wide * 0.5, -reach)) / wide, 0.0, 1.0);
+}
+
+float between(float x, float from, float to, float wide) {
+	return line_at(x - (from + to) * 0.5, (to - from) * 0.5, wide);
+}
+
+/** The arrow in a lane, `x` to the right of its middle, `y` back from its tip (m). */
+float arrow(float x, float y, int ways, vec2 wide) {
+	float onward = float((ways & ONWARD) != 0);
+	float out_to = line_at(x, 0.08, wide.x) * between(y, mix(2.0, 1.1, onward), 4.4, wide.y);
+	out_to = max(out_to, onward * line_at(x, 0.34 * clamp(y / 1.3, 0.0, 1.0), wide.x) * between(y, 0.0, 1.3, wide.y));
+	float turned = max((ways & RIGHT) != 0 ? x : -1.0, (ways & LEFT) != 0 ? -x : -1.0);
+	out_to = max(out_to, between(turned, 0.0, 0.62, wide.x) * line_at(y - 2.1, 0.13, wide.y));
+	return max(out_to, between(turned, 0.55, 1.1, wide.x) * line_at(y - 2.1, 0.5 * clamp((1.1 - turned) / 0.55, 0.0, 1.0), wide.y));
+}
+
+vec3 shines_at(vec2 place) {
+	return textureLod(shines, (place - lamp_area.xy) * lamp_area.zw, 0.0).rgb;
+}
+#endif
 
 void fragment() {
 	float wear = UV.y < -0.5 ? 0.0 : worn;
 	vec2 at = world.xz;
+	vec2 on_sheet = at;
+#ifdef STREET
+	wear = 1.0;
+	float own = float(code.z) / 255.0;
+	if (code.x == STRIP) {
+		on_sheet = vec2((code.z & 1) == 0 ? UV.x : -UV.x, UV2.x) + vec2(6.0, own * 96.0);
+	}
+#endif
 	float fine = texture(grain, at * 1.4).r - 0.5;
-	vec3 marks = texture(grain, at * 0.061).rgb;
-	float wide = marks.g - 0.5;
+	vec3 past = texture(sheet, on_sheet * SHEET, -0.6).rgb;
+	float wide = past.b - 0.5;
 	float blur = fwidth(at.x) + fwidth(at.y) + 0.004;
-	float slope = max(fwidth(marks.g), 0.0001);
-	vec3 color = to_light(tint.rgb) * COLOR.rgb * (1.0 + (fine * mix(0.5, 0.85, clamp(0.02 / blur, 0.0, 1.0)) + wide * 0.3) * mix(0.35, 1.0, wear));
+	vec3 color = to_light(tint.rgb) * COLOR.rgb * (1.0 + (fine * mix(0.5, 0.85, clamp(0.02 / blur, 0.0, 1.0))) * mix(0.35, 1.0, wear) + (past.r - 0.5) * wear);
 
 	vec2 use = vec2(0.0);
-	if (ribbon) {
-		use = traffic(UV.x, lane + max(UV.y - 6.0, 0.0) * 0.2);  // (a little further out in a wide street: Lanes.WIDER)
-	} else if (pitch > 0.0) {
-		vec2 g = at - pitch * floor(at / pitch + 0.5);
-		vec2 on = step(abs(g), vec2(half_width));
-		use = (traffic(g.x, lane) * on.x + traffic(g.y, lane) * on.y) * (1.0 - on.x * on.y * 0.6);
-	}
-	use *= wear * (0.75 + wide);
-	color *= 1.0 + use.x * 0.2 - use.y * 0.2;
-
-	float lines = 0.0;
 	float low = 0.0;  // how far the street falls here, toward its gutter
-	if (wear > 0.5) {
-		// Where the road was dug up and mended: newer, darker asphalt with a ragged edge, long
-		// ways along the street more often than square.
-		vec2 plot = floor(at / vec2(13.0, 11.0));
-		vec2 luck = dice(plot);
-		if (luck.x > 0.7) {
-			vec2 reach = luck.y > 0.5 ? vec2(0.7 + luck.x, 3.6) : vec2(4.6, 0.6 + luck.x);
-			vec2 in_plot = at - (plot + 0.5) * vec2(13.0, 11.0) - (luck.yx - 0.5) * vec2(3.0, 2.0);
-			vec2 to_edge = reach - abs(in_plot);
-			float inside = min(to_edge.x, to_edge.y) + fine * 0.05;
-			color *= 1.0 - smoothstep(-blur, blur + 0.03, inside) * (0.1 + luck.y * 0.1);
-			lines = (1.0 - smoothstep(0.015, 0.035 + blur, abs(inside))) * clamp(0.05 / blur, 0.0, 1.0) * 0.5;
+#ifdef STREET
+	// (No two streets were laid in one year, or of the same stone.)
+	color *= mix(0.84, 1.16, own) * mix(vec3(0.96, 1.0, 1.05), vec3(1.05, 1.0, 0.92), fract(own * 7.0));
+	vec3 paint = WHITE;
+	float laid = 0.0;  // how much paint there is
+	float takes = 1.0;  // how much of it tyres and years have taken
+	vec2 fuzz = vec2(fwidth(UV.x), fwidth(UV2.x)) + 0.003;
+	if (code.x == STRIP) {
+		float off = abs(UV.x);
+		float to_kerb = UV.y - off;
+		float in_lane = 1.6 + UV.y * 0.2;  // (a little further out in a wide street: Lanes.WIDER)
+		use = traffic(UV.x, in_lane);
+		// The gutter: pale concrete along the kerb, dirt and leaves washed into it.
+		low = max(1.0 - to_kerb * 0.55, 0.0);
+		low *= low * 0.17;
+		float gutter = clamp((0.38 - to_kerb) / fuzz.x + 0.5, 0.0, 1.0);
+		color = mix(color, vec3(0.23, 0.21, 0.185) * (1.0 + fine * 0.5 + wide * 0.5), gutter * 0.8);
+		color *= 1.0 - 0.5 * smoothstep(0.24, 0.0, to_kerb + wide * 0.25) - 0.4 * line_at(to_kerb - 0.38, 0.015, fuzz.x);
+
+		float left_to_go = UV2.y - UV2.x;
+		bool out_bound = UV.x * drives > 0.0;  // on the side that drives to its far end
+		float ahead = out_bound ? left_to_go : UV2.x;
+		int comes_to = out_bound ? code.w >> 4 : code.w & 15;
+		float nearest = min(UV2.x, left_to_go);
+		int ends = left_to_go < UV2.x ? code.w >> 4 : code.w & 15;
+		int kerb = UV.x > 0.0 ? code.y >> 4 : code.y & 15;
+		bool bays = (kerb & BAYS) != 0;
+		bool bikes = (kerb & BIKES) != 0;
+		float edge = UV.y - (bays ? DEEP : 0.0) - (bikes ? RIDE : 0.0) - (kerb == 0 ? 0.55 : 0.0);
+		float open = between(nearest, 5.0, 1000.0, fuzz.y);  // (not across the crossings)
+
+		// Bays to park in: older and paler asphalt, a stain of oil where an engine stood, and
+		// white lines round them.
+		if (bays && to_kerb < DEEP + 0.2) {
+			float many = floor((UV2.y - 16.0) / BAY);
+			float bay = (UV2.x - (UV2.y - many * BAY) * 0.5) / BAY;
+			float inside = step(0.0, bay) * step(bay, many);
+			float aside = abs(fract(bay + 0.5) - 0.5) * BAY;
+			color *= 1.0 + inside * clamp((DEEP - to_kerb) / fuzz.x + 0.5, 0.0, 1.0) * 0.17;
+			vec2 stood = bump_at(vec2((BAY * 0.5 - aside) * 0.6, (to_kerb - 1.05) * 1.2));
+			color *= 1.0 - inside * 0.5 * stood.x * stood.y * step(0.4, fract(own * 13.0 + floor(bay) * 0.618));
+			float round_it = max(line_at(aside, 0.06, fuzz.y) * step(0.4, to_kerb), line_at(to_kerb - DEEP, 0.06, fuzz.x));
+			laid = round_it * step(-0.02, bay) * step(bay, many + 0.02) * step(to_kerb, DEEP + 0.08);
+			takes = 1.25;
 		}
-		// Manholes, one here and there in a lane.
-		vec2 cell = floor(at / 19.0);
-		vec2 lid = at - (cell + 0.3 + dice(cell + 7.0) * 0.4) * 19.0;
-		float out_from = length(lid);
-		if (out_from < 0.5 && pitch + UV.y > 0.0) {
-			float iron = 1.0 - smoothstep(0.36 - blur, 0.36 + blur, out_from);
-			float studs = step(0.5, fract(lid.x * 9.0)) * step(0.5, fract(lid.y * 9.0)) * clamp(1.0 - blur * 12.0, 0.0, 1.0);
-			color = mix(color, vec3(0.045, 0.043, 0.042) * (1.0 + studs * 0.7), iron * 0.8);
-			lines = max(lines, (1.0 - smoothstep(0.02, 0.04 + blur, abs(out_from - 0.38))) * 0.8);
+		// A lane for bicycles, its color bleached by the sun, with arrowheads down it.
+		if (bikes) {
+			float in_ride = off - edge;
+			float strip = between(in_ride, 0.0, RIDE, fuzz.x) * open;
+			color = mix(color, to_light(bike_lane.rgb) * (1.0 + fine * 0.5 + (past.r - 0.5) * 1.3), strip * clamp(1.05 - past.g * 0.55, 0.0, 0.85));
+			float along = fract(ahead / 13.0) * 13.0 - abs(in_ride - RIDE * 0.5) * 0.8;
+			laid = max(laid, step(abs(in_ride - RIDE * 0.5), 0.45) * max(between(along, 2.0, 2.3, fuzz.y), between(along, 2.7, 3.0, fuzz.y)) * open);
+			laid = max(laid, line_at(in_ride - RIDE, 0.05, fuzz.x) * open);
 		}
-		if (UV.y > 0.0 && abs(UV.x) < UV.y + 0.1) {
-			// The gutter: pale concrete along the kerb, dirt and leaves washed into it.
-			float to_kerb = UV.y - abs(UV.x);
-			low = exp(-max(to_kerb, 0.0) * 1.6) * 0.17;
-			float gutter = 1.0 - smoothstep(0.38 - blur, 0.38 + blur, to_kerb);
-			color = mix(color, vec3(0.2, 0.185, 0.165) * (1.0 + fine * 0.5 + wide * 0.5), gutter * 0.75);
-			color *= 1.0 - 0.45 * smoothstep(0.22, 0.0, to_kerb + wide * 0.2);
-			lines = max(lines, (1.0 - smoothstep(0.01, 0.02 + blur, abs(to_kerb - 0.38))) * 0.5);
-			// Bays to park in, on one side or both: older and paler asphalt with a seam along
-			// it, a stain of oil where an engine stood, and worn white lines between them.
-			const float BAY = 6.0;
-			const float DEEP = 2.0;
-			float sides = fract(UV2.y * 7.31);
-			float bays = floor((UV2.y - 20.0) / BAY);
-			float bay = (UV2.x - (UV2.y - bays * BAY) * 0.5) / BAY;
-			if (bays > 1.0 && bay > -0.05 && bay < bays + 0.05 && to_kerb < 2.8 && (sides < 0.4 || (sides < 0.7) == (UV.x > 0.0))) {
-				float aside = abs(fract(bay + 0.5) - 0.5) * BAY;
-				float strip = 1.0 - smoothstep(DEEP - blur, DEEP + blur, to_kerb);
-				color *= 1.0 + strip * 0.16;
-				vec2 stood = vec2(BAY * 0.5 - aside, to_kerb - 1.05) * vec2(0.8, 1.7);
-				color *= 1.0 - 0.42 * exp(-dot(stood, stood) * (2.0 - wide * 4.0)) * step(0.45, dice(vec2(floor(bay), UV2.y)).x);
-				float line = min(max(aside - 0.05, to_kerb - DEEP), max(abs(to_kerb - DEEP) - 0.05, aside - 0.5));
-				float paint = (1.0 - smoothstep(-blur * 0.5, blur * 0.5, line)) * step(0.4, to_kerb) * min(1.0, 0.1 / blur);
-				color = mix(color, vec3(0.56, 0.55, 0.5), paint * clamp(0.78 + fine * 1.2 + wide * 0.8, 0.0, 1.0));
+		laid = max(laid, line_at(off - edge, kerb == 0 ? 0.05 : 0.07, fuzz.x) * open);
+		// Down the middle: two lines where streets are near, dashes between; beside the green
+		// of a wide street one on either side.
+		float middle = UV.y > 7.9 ? line_at(off - 1.08, 0.06, fuzz.x) * open
+				: mix(line_at(UV.x, 0.06, fuzz.x) * line_at(fract(UV2.x / 5.0) * 5.0 - 2.5, 1.3, fuzz.y), line_at(off - 0.13, 0.05, fuzz.x) * open, step(nearest, 17.0));
+		if (middle > laid) {
+			laid = middle;
+			paint = to_light(middle_line.rgb);
+		}
+		if (nearest < 5.0 && (ends & STOPS) != 0) {
+			// The crossing: bars as wide as the gaps between, less two.
+			float bars = mix(line_at(fract(UV.x) - 0.5, 0.31, fuzz.x), 0.62, smoothstep(0.4, 1.0, fuzz.x));
+			laid = max(laid, bars * between(nearest, 0.5, 3.5, fuzz.y) * step(0.6, to_kerb));
+			takes = 0.9;
+		}
+		if ((comes_to & STOPS) != 0 && ahead < 27.0 && off < edge) {
+			laid = max(laid, between(ahead, 4.15, 4.6, fuzz.y) * step(0.28, off));
+			if (waiting > 0.0) {
+				float box = between(ahead, 5.0, 5.0 + waiting, fuzz.y) * step(0.28, off);
+				color = mix(color, vec3(0.3, 0.052, 0.036) * (1.0 + fine * 0.5 + past.r - 0.5), box * clamp(1.15 - past.g * 0.6, 0.0, 0.9));
+				laid = max(laid, line_at(ahead - 5.0 - waiting, 0.07, fuzz.y) * step(0.28, off));
 			}
-			// Where one strip of asphalt was laid against the next, and across the street, now and
-			// then, where one day's work ended.
-			float stretch = UV2.x / 14.0 + sides;
-			float across = abs((fract(stretch) - 0.5) * 14.0 + wide * 0.5);
-			lines = max(lines, (1.0 - smoothstep(0.02, 0.035 + blur, across)) * step(0.5, dice(vec2(floor(stretch), UV2.y)).y) * clamp(0.05 / blur, 0.0, 1.0) * 0.7);
-			lines = max(lines, (1.0 - smoothstep(0.012, 0.024 + blur, abs(abs(UV.x) - 1.25 + wide * 0.14))) * clamp(0.04 / blur, 0.0, 1.0) * 0.6);
+			float back = ahead - 7.5 - waiting;
+			back -= back > 6.0 ? 11.0 : 0.0;
+			if (back > -0.3 && back < 4.7) {
+				laid = max(laid, arrow((off - in_lane) * (out_bound == (UV.x > 0.0) ? 1.0 : -1.0), back, comes_to, fuzz));
+			}
 		}
-		// Here and there long cracks that wander, sealed with a band of tar: where the wide marks
-		// are just this dark (half way between two shades of its 256, or a flat spot is all crack).
-		float some = smoothstep(0.95, 1.45, sin(at.x * 0.13 + 1.7 * sin(at.y * 0.05)) + 0.6 * sin(at.y * 0.11 + 1.0));
-		float level = abs(marks.g - 0.4412) * blur / slope;
-		float sealed = (1.0 - smoothstep(0.015, 0.04 + blur, level)) * some * clamp(0.05 / blur, 0.0, 1.0);
-		color *= 1.0 - sealed * 0.24;
+	} else if (code.x == MEETING) {
+		vec2 in_from = max(UV2 - abs(UV), 0.0);  // from the kerb lines of the two streets
+		vec2 lanes = 1.6 + UV2 * 0.2;
+		fuzz = vec2(fwidth(UV.x), fwidth(UV.y)) + 0.003;
+		// Straight on, and round the corners: rubber where wheels turn.
+		vec2 on = traffic(UV.x, lanes.x) * ((code.w & 12) == 12 ? 1.0 : 0.3) + traffic(UV.y, lanes.y) * ((code.w & 3) == 3 ? 1.0 : 0.3);
+		float corner = length(in_from);
+		vec2 turns = traffic(corner, UV2.x - lanes.x) + traffic(corner, UV2.x + lanes.x);
+		use = min(on, 1.0) * 0.8;
+		color *= 1.0 - min(turns.x, 1.0) * 0.2 - turns.y * 0.06;
+		float edge = min(in_from.x, in_from.y);
+		if (code.y == SLABS) {
+			// Slabs of concrete, each a shade of its own, with tar between them.
+			vec2 slab = UV / 3.1 + 0.5;
+			vec2 each = floor(slab);
+			vec2 joint = abs(fract(slab + 0.5) - 0.5) * 3.1;
+			color *= vec3(1.42, 1.36, 1.22) * (0.92 + 0.16 * fract(each.x * 0.618 + each.y * 0.382 + own));
+			color *= 1.0 - 0.62 * max(line_at(joint.x, 0.03, fuzz.x), line_at(joint.y, 0.03, fuzz.y));
+		} else if (code.y == NET) {
+			// A yellow net: nobody stands here.
+			float across_it = fuzz.x + fuzz.y;
+			vec2 net = abs(fract(vec2(UV.x + UV.y, UV.x - UV.y) / 3.0) - 0.5) * 3.0;
+			vec2 inside = UV2 - 0.7 - abs(UV);
+			laid = max(max(line_at(net.x, 0.1, across_it), line_at(net.y, 0.1, across_it)), max(line_at(inside.x, 0.09, fuzz.x), line_at(inside.y, 0.09, fuzz.y)));
+			laid *= step(-0.1, min(inside.x, inside.y));
+			paint = vec3(0.68, 0.4, 0.05);
+			takes = 0.8;
+		} else if (code.y == MURAL) {
+			// A sun with its rays and a ring of waves round it, painted by the neighbours.
+			float out_from = length(UV);
+			float turn = atan(UV.y, UV.x);
+			float haze = fuzz.x + fuzz.y;
+			float reach = 5.1 + 0.42 * cos(turn * 8.0);
+			float ray = clamp(sin(turn * 8.0) * out_from / (8.0 * haze) + 0.5, 0.0, 1.0);
+			paint = mix(vec3(0.72, 0.2, 0.13), vec3(0.72, 0.6, 0.42), ray);
+			paint = mix(paint, vec3(0.05, 0.33, 0.33), line_at(out_from - 3.5 - 0.3 * sin(turn * 12.0), 0.42, haze));
+			paint = mix(paint, WHITE, line_at(out_from - 1.75, 0.16, haze));
+			paint = mix(paint, vec3(0.75, 0.42, 0.06), line_at(out_from, 1.6, haze));
+			paint = mix(paint, WHITE, line_at(out_from - reach, 0.12, haze));
+			laid = line_at(out_from, reach + 0.1, haze) * 0.86;
+			takes = 1.1;
+		} else {
+			// Dots that show the way round the corner.
+			laid = line_at(corner - UV2.x, 0.06, fuzz.x + fuzz.y) * step(0.5, fract((in_from.x - in_from.y) * 0.55)) * step(1.5, edge) * step(0.35, own);
+		}
+	} else {
+		color *= 0.8;
 	}
-	float crack = smoothstep(0.86, 1.0, marks.b) * smoothstep(-0.02, 0.06, wide);
-	color *= 1.0 - max(crack * 0.7, lines) * 0.45 * wear;
-	// (Paint on a road wears through where the tyres go.)
+#else
+	if (ribbon) {
+		use = traffic(UV.x, lane);
+	}
+#endif
+	use *= wear * (0.35 + past.r * 0.9);
+	color *= 1.0 + use.x * 0.2 - use.y * 0.24;
+#ifdef STREET
+	// (Paint goes where the tyres go, and where the asphalt under it has gone.)
+	color = mix(color, paint * (1.0 + fine * 0.35), laid * clamp(1.3 - takes * (past.g * 0.75 + use.x * 0.4 + max(fine, 0.0) * 0.9), 0.06, 0.96));
+#else
 	color = mix(color, color * 0.62, (1.0 - wear) * smoothstep(0.02, 0.24, fine + wide * 0.4));
+#endif
 
 	// (Tyres dry the lanes they run in first. What stands in the low places goes last, from
 	// its edges in.)
@@ -191,12 +327,26 @@ void fragment() {
 		color *= 1.0 - mirage;
 		shine += mirrored(reflect(toward, vec3(0.0, 1.0, 0.0)), 0.3) * mirage;
 	}
+#ifdef STREET
+	if (city_night > 0.02 && city_wet > 0.05) {
+		// What shines beside the street stands on its head in it, drawn out long toward you: where
+		// the eye's ray goes from here it passes over the map of that, low, higher and high up.
+		// (What is rough about the asphalt scatters it.)
+		float run = max(length(toward.xz), 0.001);
+		vec2 way = toward.xz / run;
+		float each = run / max(-toward.y, 0.03);  // (how far it goes for a meter up)
+		vec2 from = at + vec2(-way.y, way.x) * (fine * 1.6 + lap.x * 6.0) * (1.0 - 0.7 * puddle) + (rings + lap) * 3.0;
+		vec3 seen = shines_at(from + way * min(each * 1.4, 26.0)) + shines_at(from + way * min(each * 3.4, 40.0)) + shines_at(from + way * min(each * 6.6, 52.0));
+		float flat_on = 1.0 - clamp(-toward.y, 0.0, 1.0);
+		shine += seen * city_night * mix(wet * 0.16, 0.5, puddle) * (0.12 + 0.88 * flat_on * flat_on * flat_on) * (1.0 - 0.4 * flood);
+	}
+#endif
 	if (city_night > 0.02) {
 		// (A wet street is dark, and gives back the lamps' own color: the more, the flatter you
 		// look along it.)
 		float glint = 0.4 + 2.0 * pow(1.0 - clamp(-toward.y, 0.0, 1.0), 4.0);
 		vec3 lit = lamps_at(world) * city_night * drawn_lamps;
-		shine += lit * (color * 2.6 * (1.0 - 0.5 * max(wet, puddle)) + max(wet, puddle) * glint * (0.03 + 0.15 * puddle) * (1.0 - 0.5 * flood) * max(1.0 + (lap.x + lap.y) * 5.0, 0.0));
+		shine += lit * (color * 3.4 * (1.0 - 0.5 * max(wet, puddle)) + max(wet, puddle) * glint * (0.03 + 0.15 * puddle) * (1.0 - 0.5 * flood) * max(1.0 + (lap.x + lap.y) * 5.0, 0.0));
 	}
 	ALBEDO = to_screen(color);
 	EMISSION = to_screen(shine);
