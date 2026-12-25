@@ -283,8 +283,7 @@ func setup(p_traffic: Node, p_vehicle_id: String, p_def: Dictionary, lane: int, 
 		rider.position = Content.vec3(def.get("seat", [0, 0, 0]))
 		model.add_child(rider)
 	if def.has("engine_sound"):
-		_engine = Audio.loop_player(String(def["engine_sound"]), -10.0, 35.0)
-		_engine.autoplay = true
+		_engine = Audio.loop_player(String(def["engine_sound"]), -10.0, AUDIBLE)
 		add_child(_engine)
 		_gears = VehicleGears.new()
 		_gears.setup(def)
@@ -1061,10 +1060,32 @@ func _go_on(delta: float) -> void:
 		_keep_off(delta)
 	if not crew.people.is_empty():
 		crew.step(delta, _crew_foe())
+	if _engine:
+		_be_heard(delta)
 	_look_at_driver -= delta
 	if _look_at_driver <= 0.0:
 		_look_at_driver = 0.5
 		_show_driver()
+
+
+## Its engine is heard from AUDIBLE (m), and runs for the ear only a little further than that:
+## one that plays has the engine and the browser work out how loud in every step, though it is
+## not at all.
+const AUDIBLE := 35.0
+var _listen_in := 0.0
+
+
+func _be_heard(delta: float) -> void:
+	_listen_in -= delta
+	if _listen_in > 0.0:
+		return
+	_listen_in = 0.25
+	var ear := get_viewport().get_camera_3d()
+	var near := ear == null or ear.global_position.distance_to(global_position) < AUDIBLE + 12.0
+	if near and not _engine.playing:
+		_engine.play(randf() * 0.5)
+	elif not near and _engine.playing:
+		_engine.stop()
 
 
 ## Knocked aside it slides until the tyres hold again.
@@ -1214,7 +1235,7 @@ func _along(delta: float) -> void:
 	var step := minf(speed * delta, to_target.length())
 	if stop_at != INF:
 		step = minf(step, maxf(0.0, stop_at - 0.9))
-	if _engine:
+	if _engine and _engine.playing:
 		_gears.step(speed / _flat_out, 0.7 if target_speed >= speed else 0.0, delta)
 		# (A browser is told of every change, and it takes a hundredth to hear one.)
 		var note: float = _pitch * _gears.note()

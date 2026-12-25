@@ -38,6 +38,7 @@ func run(p_t: Node) -> void:
 	await _standing_in_the_lane()
 	await _by_the_picture()
 	await _comes_close()
+	await _within_earshot()
 	await _stopped_on_its_way_out()
 	await _road_shut()
 	await _boxed_in()
@@ -471,6 +472,25 @@ func _by_the_picture() -> void:
 			"a car that only drives for the picture gets there as one that takes every step (%s s; %s pictures waited for, in %s it stood still, %.2f m)" % [took, waited, stood, bumped])
 	t.check(stood[2] > 10 and absf(took[2] - took[0]) < took[0] * 0.1,
 			"and so does one behind you, that drives for every second picture or third (%.1f s; it stood still in %d)" % [took[2], stood[2]])
+
+
+## An engine runs for whoever can hear it: on as a car comes, off as it goes, and before it is
+## near enough to be heard at all.
+func _within_earshot() -> void:
+	var before := t.get_viewport().get_camera_3d()
+	var ear := Camera3D.new()
+	t.add_child(ear)
+	ear.make_current()
+	var car := _driver("base.hatchback", 2.0, 9.0)
+	var runs := []
+	for far: float in [200.0, TrafficCar.AUDIBLE - 2.0, 200.0, 5.0]:
+		ear.global_position = car.global_position + Vector3.UP * far
+		await t.frames(30)
+		runs.append(car._engine.playing)
+	t.check(runs == [false, true, false, true], "a car's engine runs while you can hear it, and only then (%s)" % [runs])
+	car.free()
+	before.make_current()
+	ear.free()
 
 
 ## You sit in a car in the lane, and one behind another comes up to you from where they only
