@@ -162,7 +162,9 @@ func _hipped(rise: float) -> void:
 	var corner: Array[Vector3] = [Vector3(-x, y, -z), Vector3(x, y, -z), Vector3(x, y, z), Vector3(-x, y, z)]
 	var ends: Array[Vector3] = [Vector3(0, rise, 0) - ridge, Vector3(0, rise, 0) + ridge]
 	# (Which end of the ridge each corner goes up to.)
-	var tops: Array[Vector3] = [ends[0], ends[1], ends[1], ends[0]] if ridge.x > 0.0 else [ends[0], ends[0], ends[1], ends[1]]
+	var tops: Array[Vector3] = [ends[0], ends[1], ends[1], ends[0]]
+	if ridge.x <= 0.0:
+		tops = [ends[0], ends[0], ends[1], ends[1]]
 	for k in 4:
 		var j := (k + 1) % 4
 		var out := (corner[j] - corner[k]).cross(tops[k] - corner[k]).normalized()

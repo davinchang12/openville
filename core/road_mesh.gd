@@ -2,6 +2,8 @@ extends Node3D
 ## Draws the roads of a RoadNetwork: an asphalt ribbon with edge lines and a dashed center
 ## line, laid just above the graded ground (the ground itself carries the collision).
 ## The network's points are 8 m apart: where they turn, the ribbon is a curve through them.
+## Two roads that meet nearly head on are one curve as well. Where they meet at an angle
+## the paint of each stops at the other, and the corner outside is rounded (_corner).
 ## Each road is cut into chunks of about 256 m, so chunks out of view are culled; a chunk is
 ## one draw, the paint on it told from the asphalt by its color and its UV.y (road.gdshader).
 
@@ -13,6 +15,13 @@ const DASH := 4.0
 ## A piece of the ribbon turns no more than this, or its edge line shows a corner.
 const TURN := deg_to_rad(4.0)
 const PIECES := 6
+## Roads that meet head on or turned by no more than this (its cosine) go on as one another:
+## turned further, the inner edge of the curve would run back over itself.
+const ONWARD := 0.72
+## How far each piece of a road's end is cut up where another road's asphalt may stop its paint.
+const END_PIECES := 16
+## How many pieces of a road from its end on may lie on another that meets it there.
+const NEAR := 5
 
 
 func setup(network: RefCounted) -> void:
@@ -21,19 +30,27 @@ func setup(network: RefCounted) -> void:
 	var white := Content.color("road_line")
 	var yellow := Content.color("yellow")
 	var half: float = network.HALF_WIDTH
+	var line := half - 0.35
 	var index := 0
+	var arms := _arms(network)
 	for edge in network.edges:
 		var points: PackedVector3Array = edge["points"]
+		var first: Dictionary = arms[edge["a"]].filter(func(arm: Dictionary) -> bool: return is_same(arm["edge"], edge) and arm["end"] == "a")[0]
+		var last: Dictionary = arms[edge["b"]].filter(func(arm: Dictionary) -> bool: return is_same(arm["edge"], edge) and arm["end"] == "b")[0]
 		# (With the point before its first and the one after its last in front and behind.)
-		var way := PackedVector3Array([_beyond(network, edge, "a")])
+		var way := PackedVector3Array([_beyond(arms[edge["a"]], first)])
 		way.append_array(points)
-		way.append(_beyond(network, edge, "b"))
+		way.append(_beyond(arms[edge["b"]], last))
+		# The roads whose asphalt this one's paint keeps off, at either end.
+		var before := _crossed(arms[edge["a"]], first)
+		var after := _crossed(arms[edge["b"]], last)
 		var start := 0
 		while start < points.size() - 1:
 			var end := mini(start + CHUNK_POINTS, points.size() - 1)
 			var surfaces := {asphalt: PackedVector3Array(), white: PackedVector3Array(), yellow: PackedVector3Array()}
 			for k in range(start, end):
-				var pieces := _pieces(way, k)
+				var others := (before if k < NEAR else []) + (after if k >= points.size() - 1 - NEAR else [])
+				var pieces := _pieces(way, k) if others.is_empty() else END_PIECES
 				# Dashes: the first DASH meters of every segment.
 				var dash := minf(1.0, DASH / maxf(points[k].distance_to(points[k + 1]), 0.01))
 				for n in pieces:
@@ -45,65 +62,148 @@ func setup(network: RefCounted) -> void:
 					var side_b := _side(way, k, t1)
 					_strip(surfaces[asphalt], a, b, side_a, side_b, -half, half, LIFT)
 					for s in [-1.0, 1.0]:
-						var o: float = s * (half - 0.35)
+						var o: float = s * line
+						if _on_another(others, (a + b) * 0.5 + (side_a + side_b) * 0.5 * o, line):
+							continue
 						_strip(surfaces[white], a, b, side_a, side_b, o - EDGE_LINE * 0.5, o + EDGE_LINE * 0.5, LIFT + 0.01)
-					if t0 < dash - 0.01:
+					if t0 < dash - 0.01 and not _on_another(others, (a + b) * 0.5, line):
 						t1 = minf(t1, dash)
 						_strip(surfaces[yellow], a, _on(way, k, t1), side_a, _side(way, k, t1), -CENTER_LINE * 0.5, CENTER_LINE * 0.5, LIFT + 0.01)
-			var verts := PackedVector3Array()
-			var across := PackedVector2Array()
-			var colors := PackedColorArray()
-			for color: Color in surfaces:
-				var theirs: PackedVector3Array = surfaces[color]
-				verts.append_array(theirs)
-				var same := PackedColorArray()
-				same.resize(theirs.size())
-				same.fill(color)
-				colors.append_array(same)
-				for v in theirs.size():
-					# (_strip's six corners: left, left, right, right, left, right)
-					across.append(Vector2(-half if v % 6 in [0, 1, 4] else half, 0.0) if color == asphalt else Vector2(0.0, -1.0))
-			var normals := PackedVector3Array()
-			normals.resize(verts.size())
-			normals.fill(Vector3.UP)
-			var arrays := []
-			arrays.resize(Mesh.ARRAY_MAX)
-			arrays[Mesh.ARRAY_VERTEX] = verts
-			arrays[Mesh.ARRAY_NORMAL] = normals
-			arrays[Mesh.ARRAY_COLOR] = colors
-			arrays[Mesh.ARRAY_TEX_UV] = across
-			var mesh := ArrayMesh.new()
-			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-			mesh.surface_set_material(0, look)
-			var instance := MeshInstance3D.new()
-			instance.name = "Road_%d" % index
-			instance.mesh = mesh
-			instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			instance.extra_cull_margin = 3.0  # the shader lifts far road pieces
-			add_child(instance)
+			_add(surfaces, asphalt, half, look, index)
 			index += 1
 			start = end
+	for node: int in arms:
+		var corner := {asphalt: PackedVector3Array(), white: PackedVector3Array()}
+		_corner(corner[asphalt], corner[white], arms[node], half, line)
+		if not corner[asphalt].is_empty():
+			_add(corner, asphalt, INF, look, index)
+			index += 1
 
 
-## Where the road comes from before its first point (end "a") or goes to after its last: on
-## along the road that meets it there most nearly head on, so that the two are one curve.
-static func _beyond(network: RefCounted, edge: Dictionary, end: String) -> Vector3:
-	var own: PackedVector3Array = edge["points"]
-	var here := own[0] if end == "a" else own[-1]
-	var on := own[1] if end == "a" else own[-2]
-	var best := here * 2.0 - on
-	var most := 0.5
-	for other: Dictionary in network.edges:
-		var points: PackedVector3Array = other["points"]
-		for pair: Array in [[points[0], points[1], other["a"]], [points[-1], points[-2], other["b"]]]:
-			if is_same(other, edge) or pair[2] != edge[end] or here.distance_to(pair[0]) > 0.5:
-				continue
-			var ahead := (here - on).normalized().dot(((pair[1] as Vector3) - here).normalized())
-			if ahead > most:
-				most = ahead
-				best = pair[1]
-	return best
+## A piece of road as a node of its own. half: how far the asphalt's edges are from the
+## road's middle (INF: no road's in particular, and no tyres have worn it).
+func _add(surfaces: Dictionary, asphalt: Color, half: float, look: Material, index: int) -> void:
+	var verts := PackedVector3Array()
+	var across := PackedVector2Array()
+	var colors := PackedColorArray()
+	for color: Color in surfaces:
+		var theirs: PackedVector3Array = surfaces[color]
+		verts.append_array(theirs)
+		var same := PackedColorArray()
+		same.resize(theirs.size())
+		same.fill(color)
+		colors.append_array(same)
+		for v in theirs.size():
+			if color != asphalt:
+				across.append(Vector2(0.0, -1.0))
+			elif is_inf(half):
+				across.append(Vector2(100.0, 0.0))
+			else:
+				# (_strip's six corners: left, left, right, right, left, right)
+				across.append(Vector2(-half if v % 6 in [0, 1, 4] else half, 0.0))
+	var normals := PackedVector3Array()
+	normals.resize(verts.size())
+	normals.fill(Vector3.UP)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_TEX_UV] = across
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh.surface_set_material(0, look)
+	var instance := MeshInstance3D.new()
+	instance.name = "Road_%d" % index
+	instance.mesh = mesh
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	instance.extra_cull_margin = 3.0  # the shader lifts far road pieces
+	add_child(instance)
 
+
+# --- Where roads meet -------------------------------------------------------------------------
+
+## node -> the ends of road there: {edge, end ("a" or "b"), points: the first few from there
+## on, out: which way it leaves, on: the one it goes on as (null: none)}.
+static func _arms(network: RefCounted) -> Dictionary:
+	var at := {}
+	for edge: Dictionary in network.edges:
+		var points: PackedVector3Array = edge["points"]
+		for end: String in ["a", "b"]:
+			var own := points.slice(0, NEAR + 1) if end == "a" else points.slice(maxi(points.size() - NEAR - 1, 0))
+			if end == "b":
+				own.reverse()
+			var out := (own[1] - own[0]) * Vector3(1, 0, 1)
+			if not at.has(edge[end]):
+				at[edge[end]] = []
+			at[edge[end]].append({"edge": edge, "end": end, "points": own, "out": out.normalized(), "on": null})
+	for node: int in at:
+		var here: Array = at[node]
+		var pairs := []
+		for i in here.size():
+			for j in i:
+				var straight: float = -(here[i]["out"] as Vector3).dot(here[j]["out"])
+				if straight > ONWARD and (here[i]["points"][0] as Vector3).distance_to(here[j]["points"][0]) < 0.5:
+					pairs.append([straight, i, j])
+		pairs.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+		for pair: Array in pairs:
+			if here[pair[1]]["on"] == null and here[pair[2]]["on"] == null:
+				here[pair[1]]["on"] = pair[2]
+				here[pair[2]]["on"] = pair[1]
+	return at
+
+
+## Where the road comes from before this end of it: along the one it goes on as, so that the
+## two are one curve, or else straight.
+static func _beyond(here: Array, arm: Dictionary) -> Vector3:
+	return here[arm["on"]]["points"][1] if arm["on"] != null else arm["points"][0] * 2.0 - arm["points"][1]
+
+
+## The roads that meet this one there without being its way on.
+static func _crossed(here: Array, arm: Dictionary) -> Array:
+	var out := []
+	for k in here.size():
+		if not is_same(here[k], arm) and arm["on"] != k and (here[k]["points"][0] as Vector3).distance_to(arm["points"][0]) < 0.5:
+			out.append(here[k])
+	return out
+
+
+## Whether a point is less than `reach` from the middle of one of these roads, between where
+## it begins and where its first few points end.
+static func _on_another(arms: Array, p: Vector3, reach: float) -> bool:
+	for arm: Dictionary in arms:
+		var points: PackedVector3Array = arm["points"]
+		for k in points.size() - 1:
+			var along := (points[k + 1] - points[k]) * Vector3(1, 0, 1)
+			var from := (p - points[k]) * Vector3(1, 0, 1)
+			var t := from.dot(along) / maxf(along.length_squared(), 0.01)
+			if t >= 0.0 and t <= 1.0 and from.distance_to(along * t) < reach:
+				return true
+	return false
+
+
+## The outside of the corner where roads meet at an angle: round, with the edge line going on
+## round it from the one road to the other.
+static func _corner(ground: PackedVector3Array, paint: PackedVector3Array, here: Array, half: float, line: float) -> void:
+	if not here.any(func(arm: Dictionary) -> bool: return not _crossed(here, arm).is_empty()):
+		return
+	var middle: Vector3 = here[0]["points"][0]
+	var steps := 60
+	var up := Vector3(0, LIFT - 0.02, 0)
+	var over := Vector3(0, LIFT + 0.01, 0)
+	for k in steps:
+		var a := Vector3(cos(TAU * k / steps), 0, sin(TAU * k / steps))
+		var b := Vector3(cos(TAU * (k + 1) / steps), 0, sin(TAU * (k + 1) / steps))
+		if _on_another(here, middle + (a + b) * 0.5 * line, half):
+			continue
+		ground.append_array([middle + up, middle + a * half + up, middle + b * half + up])
+		var near := line - EDGE_LINE * 0.5
+		var far := line + EDGE_LINE * 0.5
+		paint.append_array([middle + a * far + over, middle + b * far + over, middle + a * near + over,
+			middle + a * near + over, middle + b * far + over, middle + b * near + over])
+
+
+# --- The curve --------------------------------------------------------------------------------
 
 ## The road between its points k and k + 1 (which `way` has one further on), t of the way:
 ## curved as seen from above, straight up or down, as the ground under it is.

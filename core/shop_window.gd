@@ -6,8 +6,9 @@ extends RefCounted
 ##
 ## A display is so wide (WIDE), middled on x = 0, and stands on y = 0, the window's sill, up
 ## to 1.65; the back of the window is at z = 0.08 and its glass at z = -0.06, so everything in
-## it is flat. What the street cannot see of it, its back, is left out. Every function
-## without an underscore, but for the first few, is a kind of goods.
+## it is flat: something round is its outline with the normals of a round thing (_flat), and
+## what the street cannot see of anything, its back, is left out. Every function without an
+## underscore, but for the first few, is a kind of goods.
 
 const CityShapes := preload("res://core/city_shapes.gd")
 const Posters := preload("res://core/posters.gd")
@@ -78,6 +79,8 @@ static func row(kit: RefCounted, kind: String, which: int) -> Array:
 func _made(kit: RefCounted, kind: String, which: int, work: Callable) -> Array:
 	_kit = kit
 	_dice.seed = hash([kind, which])
+	for k in 4:  # (seeds this near each other begin alike)
+		_dice.randi()
 	work.call(self)
 	return [_front_of(_kit.joined(_parts)), _front_of(_kit.joined(_lit)) if not _lit.is_empty() else [], _lit[0][2] if not _lit.is_empty() else Color.BLACK]
 
@@ -101,12 +104,86 @@ static func _front_of(shape: Array) -> Array:
 # --- Putting things in it ----------------------------------------------------------------------
 
 func _put(what: String, size: Vector3, at: Vector3, color: Color, rot := Vector3.ZERO) -> void:
-	_parts.append([_kit.unit(what), _kit.sized(size, at, rot), color])
+	_parts.append([_flat(what), _kit.sized(size, at, rot), color])
+
+
+## The kit's round shapes, as they are seen from the street; the others are the kit's own.
+func _flat(what: String) -> Array:
+	match what:
+		"rod":
+			return CityShapes.keep(["shown rod"], func() -> Array: return _outline([Vector2(0.5, -0.5), Vector2(0.5, 0.5)]))
+		"jar", "pot":
+			return CityShapes.keep(["shown", what], func() -> Array:
+				var sheet := CityShapes.Sheet.new()
+				_bands(sheet, [Vector2(0.36 if what == "pot" else 0.5, -0.5), Vector2(0.5, 0.5)], 0.35)
+				var up := Vector3.UP
+				sheet.quad([Vector3(-0.5, 0.5, -0.35), Vector3(0.5, 0.5, -0.35), Vector3(0.32, 0.5, 0.45), Vector3(-0.32, 0.5, 0.45)], [up, up, up, up])
+				return sheet.shape())
+		"cone":
+			return CityShapes.keep(["shown cone"], func() -> Array:
+				var sheet := CityShapes.Sheet.new()
+				for side: float in [-1.0, 1.0]:
+					CityShapes._smooth_triangle(sheet, Vector3(0, -0.5, -0.5), Vector3(side * 0.5, -0.5, 0), Vector3(0, 0.5, 0), Vector3(0, 0.2, -1), Vector3(side * 0.85, 0.2, -0.5), Vector3(side * 0.4, 0.2, -0.9))
+				return sheet.shape())
+		"dab":
+			return CityShapes.keep(["shown dab"], func() -> Array: return _round(6, false))
+		"disc":
+			return CityShapes.keep(["shown disc"], func() -> Array: return _round(10, false, 0.0))
+		"spot":  # a small one
+			return CityShapes.keep(["shown spot"], func() -> Array: return _round(8, false, 0.0))
+		"bloom":
+			return CityShapes.keep(["shown bloom"], func() -> Array: return _round(6, true))
+		"bead":
+			return CityShapes.keep(["shown bead"], func() -> Array: return _round(8, true))
+		"bush":
+			return CityShapes.keep(["shown bush"], func() -> Array: return _round(12, true))
+	return _kit.unit(what)
+
+
+## A ball as one sees it: a corner at the top, lit from its middle to its edge as a ball is.
+## domed: its middle stands out.
+static func _round(corners: int, domed: bool, bent := 0.85) -> Array:
+	var sheet := CityShapes.Sheet.new()
+	var at := []
+	var out := []
+	for k in corners + 1:
+		var way := Vector3(sin(TAU * k / corners), cos(TAU * k / corners), 0)
+		at.append(way * 0.5)
+		out.append(Vector3(way.x * bent, way.y * bent, -sqrt(1.0 - bent * bent)))
+	for k in corners:
+		if domed:
+			CityShapes._smooth_triangle(sheet, Vector3(0, 0, -0.5), at[k], at[k + 1], Vector3.FORWARD, out[k], out[k + 1])
+		elif k > 0 and k < corners - 1:
+			CityShapes._smooth_triangle(sheet, at[0], at[k], at[k + 1], out[0], out[k], out[k + 1])
+	return sheet.shape()
+
+
+## Something turned on a lathe as one sees it, from (how wide to each side, how high) up.
+static func _outline(points: Array) -> Array:
+	var sheet := CityShapes.Sheet.new()
+	_bands(sheet, points, 0.0)
+	return sheet.shape()
+
+
+static func _bands(sheet: CityShapes.Sheet, points: Array, before: float) -> void:
+	var lean := []
+	for k in points.size():
+		var way: Vector2 = points[mini(k + 1, points.size() - 1)] - points[maxi(k - 1, 0)]
+		lean.append(Vector2(way.y, -way.x).normalized())
+	for k in points.size() - 1:
+		var corners: Array[Vector3] = []
+		var out: Array[Vector3] = []
+		for corner: Array in [[-1.0, k], [1.0, k], [1.0, k + 1], [-1.0, k + 1]]:
+			var p: Vector2 = points[corner[1]]
+			var n: Vector2 = lean[corner[1]]
+			corners.append(Vector3(corner[0] * p.x, p.y, -before))
+			out.append(Vector3(corner[0] * n.x * 0.8, n.y, -maxf(n.x * 0.6, 0.15)).normalized())
+		sheet.quad(corners, out)
 
 
 ## Something round and as small as a cherry or the head of a flower.
 func _dab(size: Vector3, at: Vector3, color: Color) -> void:
-	_shape(CityShapes.keep(["dab"], func() -> Array: return CityShapes.ball(5, 2)), at, color, size)
+	_put("dab", size, at - Vector3(0, 0, size.z * 0.3), color)
 
 
 func _shape(shape: Array, at: Vector3, color: Color, size := Vector3.ONE, rot := Vector3.ZERO) -> void:
@@ -114,7 +191,7 @@ func _shape(shape: Array, at: Vector3, color: Color, size := Vector3.ONE, rot :=
 
 
 func _glow(what: String, size: Vector3, at: Vector3, color: Color) -> void:
-	_lit.append([_kit.unit(what), _kit.sized(size, at), color])
+	_lit.append([_flat(what), _kit.sized(size, at), color])
 
 
 func _pick(colors: Array) -> Color:
@@ -123,9 +200,7 @@ func _pick(colors: Array) -> Color:
 
 ## Something round, turned about its middle: (how wide to each side, how high) from the foot up.
 func _turned(called: String, outline: Array, at: Vector3, color: Color, size := 1.0) -> void:
-	_shape(CityShapes.keep(["shown", called], func() -> Array:
-		var up := PackedVector3Array(outline.map(func(p: Vector2) -> Vector3: return Vector3(0, p.y, 0)))
-		return CityShapes.tube(up, PackedFloat32Array(outline.map(func(p: Vector2) -> float: return p.x)), 6)), at, color, Vector3(size, size, size * 0.8))
+	_shape(CityShapes.keep(["shown", called], func() -> Array: return _outline(outline)), at - Vector3(0, 0, 0.03), color, Vector3(size, size, size))
 
 
 func _bottle(at: Vector3, color: Color, tall := 0.3) -> void:
@@ -133,7 +208,7 @@ func _bottle(at: Vector3, color: Color, tall := 0.3) -> void:
 
 
 func _cup(at: Vector3, color: Color, size := 1.0) -> void:
-	_turned("cup", [Vector2(0.032, 0.0), Vector2(0.048, 0.09), Vector2(0.03, 0.08)], at, color, size)
+	_turned("cup", [Vector2(0.032, 0.0), Vector2(0.048, 0.09)], at, color, size)
 
 
 ## A ring that looks at the street: a tyre, a wheel, a life buoy.
@@ -143,17 +218,16 @@ func _ring(outer: float, inner: float, at: Vector3, color: Color, steps := 14) -
 		for k in steps:
 			var a := Vector3(cos(TAU * k / steps), sin(TAU * k / steps), 0)
 			var b := Vector3(cos(TAU * (k + 1) / steps), sin(TAU * (k + 1) / steps), 0)
-			var rim := 0.5 * (1.0 + inner / outer)
-			var front := Vector3(0, 0, -0.5)
-			sheet.quad([a, b, b * rim + front, a * rim + front], [a, b, Vector3.FORWARD, Vector3.FORWARD])
-			sheet.quad([a * rim + front, b * rim + front, b * inner / outer, a * inner / outer], [Vector3.FORWARD, Vector3.FORWARD, -b, -a])
-		return sheet.shape()), at, color, Vector3(outer, outer, 0.07))
+			var front := Vector3.FORWARD
+			sheet.quad([a, b, b * inner / outer, a * inner / outer], [(a + front).normalized(), (b + front).normalized(), (front - b * 0.6).normalized(), (front - a * 0.6).normalized()])
+		return sheet.shape()), at - Vector3(0, 0, 0.02), color, Vector3(outer, outer, outer))
 
 
 ## A bar from one place to another, as thick as said.
 func _rod(from: Vector3, to: Vector3, thick: float, color: Color) -> void:
 	var way := to - from
-	_parts.append([_kit.unit("rod"), Transform3D(Basis(Quaternion(Vector3.UP, way.normalized())) * Basis.from_scale(Vector3(thick, way.length(), thick)), (from + to) * 0.5), color])
+	var side := way.cross(Vector3.BACK).normalized()
+	_parts.append([_flat("rod"), Transform3D(Basis(side * thick, way, side.cross(way).normalized() * thick), (from + to) * 0.5), color])
 
 
 func _card(size: Vector2, at: Vector3, color: Color) -> void:
@@ -187,7 +261,7 @@ func clothes() -> void:
 			_put("rod", Vector3(0.12, 0.5, 0.1), Vector3(side * 0.235, 1.22, 0), worn.darkened(0.08), Vector3(0, 0, side * 9.0))
 	if _dice.randf() < 0.5:
 		_put("bloom", Vector3(0.22, 0.09, 0.17), Vector3(0, 1.5, 0), _pick(BRIGHT))
-	_put("drum", Vector3(0.3, 0.025, 0.13), Vector3(0, 0.015, 0), DARK)
+	_put("jar", Vector3(0.3, 0.025, 0.13), Vector3(0, 0.015, 0), DARK)
 
 
 ## Shirts on their hangers, fresh from the press.
@@ -219,8 +293,8 @@ func glasses(y: float) -> void:
 	_along("glasses", func(x: float) -> float:
 		var frame := _pick([DARK, Color("8b4f33"), BRASS, Color("e8574f"), Color("3f7fc4")])
 		for side: float in [0.0, 1.0]:
-			_put("disc", Vector3(0.105, 0.09, 1), Vector3(x + 0.06 + side * 0.115, y + 0.09, -0.01), frame)
-			_put("disc", Vector3(0.08, 0.066, 1), Vector3(x + 0.06 + side * 0.115, y + 0.09, -0.014), Color("55707f") if frame != BRASS else Color("7fa395"))
+			_put("spot", Vector3(0.105, 0.09, 1), Vector3(x + 0.06 + side * 0.115, y + 0.09, -0.01), frame)
+			_put("spot", Vector3(0.08, 0.066, 1), Vector3(x + 0.06 + side * 0.115, y + 0.09, -0.014), Color("55707f") if frame != BRASS else Color("7fa395"))
 		_card(Vector2(0.03, 0.014), Vector3(x + 0.1175, y + 0.1, -0.01), frame)
 		return 0.29)
 
@@ -253,7 +327,7 @@ func records(y: float) -> void:
 		if _dice.randf() < 0.4:
 			_put("disc", Vector3(0.3, 0.3, 1), at + Vector3(0.05, 0.05, 0.005), Color("18181b"))
 			_put("disc", Vector3(0.1, 0.1, 1), at + Vector3(0.05, 0.05, 0.004), BRIGHT[0])
-		_put("packet", Vector3(0.33, 0.33, 0.02), at, ground)
+		_card(Vector2(0.33, 0.33), at + Vector3(0, 0, -0.008), ground)
 		match _dice.randi() % 3:
 			0:
 				_put("disc", Vector3(0.21, 0.21, 1), at + Vector3(0, 0.01, -0.012), ink)
@@ -279,8 +353,9 @@ func medicine(y: float) -> void:
 		var band := _pick([Color("3c9a68"), Color("3f7fc4"), Color("d8695b"), Color("2ea3a0")])
 		_put("packet", Vector3(size.x, size.y, 0.08), Vector3(x + size.x * 0.5, y + size.y * 0.5, 0), PAPER)
 		_card(Vector2(size.x, size.y * 0.28), Vector3(x + size.x * 0.5, y + size.y * 0.2, -0.042), band)
-		for turn: Vector2 in [Vector2(0.05, 0.016), Vector2(0.016, 0.05)]:
-			_card(turn, Vector3(x + size.x * 0.5, y + size.y * 0.68, -0.042), band)
+		if _dice.randf() < 0.4:
+			for turn: Vector2 in [Vector2(0.06, 0.02), Vector2(0.02, 0.06)]:
+				_card(turn, Vector3(x + size.x * 0.5, y + size.y * 0.66, -0.042), band)
 		return size.x + 0.02)
 
 
@@ -313,7 +388,7 @@ func groceries(y: float) -> void:
 				return 0.12
 		var tall := _dice.randf_range(0.2, 0.3)
 		_put("packet", Vector3(0.17, tall, 0.07), Vector3(x + 0.09, y + tall * 0.5, 0), color)
-		_put("disc", Vector3(0.11, 0.11, 1), Vector3(x + 0.09, y + tall * 0.42, -0.037), color.lightened(0.55))
+		_put("spot", Vector3(0.11, 0.11, 1), Vector3(x + 0.09, y + tall * 0.42, -0.037), color.lightened(0.55))
 		_card(Vector2(0.13, 0.035), Vector3(x + 0.09, y + tall * 0.82, -0.037), PAPER)
 		return 0.195)
 
@@ -370,7 +445,7 @@ func treasure(y: float) -> void:
 		return
 	_put("packet", Vector3(0.38, 0.12, 0.12), Vector3(-0.18, y + 0.06, 0), Color("5b2f45"))
 	for k in 4:
-		_ring(0.032, 0.02, Vector3(-0.31 + k * 0.09, y + 0.15, -0.03), BRASS if k % 2 == 0 else STEEL, 8)
+		_ring(0.032, 0.02, Vector3(-0.31 + k * 0.09, y + 0.15, -0.03), BRASS if k % 2 == 0 else STEEL, 6)
 	_put("packet", Vector3(0.2, 0.13, 0.08), Vector3(-0.2, y + 0.29, 0.02), DARK)
 	_ring(0.05, 0.03, Vector3(-0.2, y + 0.29, -0.03), STEEL, 10)
 	_put("packet", Vector3(0.07, 0.03, 0.06), Vector3(-0.2, y + 0.37, 0.02), STEEL)
@@ -410,7 +485,7 @@ func flowers() -> void:
 			var bloom := _pick([Color("e0567a"), Color("f2b23c"), Color("f4f0e6"), Color("c84fa0"), Color("e8574f"), Color("8f7fd0")])
 			_put("bloom", Vector3(0.24, 0.17, 0.1), Vector3(x, y + 0.27, 0.02), LEAVES[k % 3])
 			for n in 5:
-				_dab(Vector3(0.105, 0.1, 0.07), Vector3(x + cos(n * 1.257) * 0.075, y + 0.35 + sin(n * 1.257) * 0.06, -0.01), bloom.lightened(0.06 * (n % 3)))
+				_dab(Vector3(0.105, 0.1, 0.07), Vector3(x + cos(n * 1.257) * 0.075, y + 0.35 + sin(n * 1.257) * 0.06, -0.01 - 0.002 * n), bloom.lightened(0.06 * (n % 3)))
 
 
 ## A bicycle, seen from the side.
@@ -419,7 +494,7 @@ func bikes() -> void:
 	var hub := 0.35
 	for x: float in [-0.5, 0.5]:
 		_ring(0.33, 0.295, Vector3(x, hub, 0), Color("1c1c1f"), 18)
-		_put("drum", Vector3(0.05, 0.05, 0.05), Vector3(x, hub, 0), STEEL, Vector3(90, 0, 0))
+		_put("spot", Vector3(0.06, 0.06, 1), Vector3(x, hub, -0.02), STEEL)
 		for k in 4:
 			var out := Vector3(cos(k * PI / 4.0), sin(k * PI / 4.0), 0) * 0.3
 			_rod(Vector3(x, hub, 0) - out, Vector3(x, hub, 0) + out, 0.007, STEEL)
@@ -433,16 +508,22 @@ func bikes() -> void:
 	_put("bloom", Vector3(0.26, 0.07, 0.11), seat + Vector3(0.03, 0.03, 0), DARK)
 	_ring(0.09, 0.06, low + Vector3(0, 0, -0.03), STEEL, 10)
 	_rod(low + Vector3(-0.09, -0.12, -0.04), low + Vector3(0.09, 0.12, -0.04), 0.025, DARK)
-	# On the wall over it, a helmet and a tyre.
-	_ring(0.2, 0.17, Vector3(-0.45, 1.36, 0.05), Color("1c1c1f"), 14)
-	_put("bloom", Vector3(0.3, 0.2, 0.12), Vector3(0.25, 1.36, 0.02), _pick(BRIGHT))
+	# On the wall over it, two tyres and a sign.
+	for x: float in [-0.55, -0.35]:
+		_ring(0.2, 0.17, Vector3(x, 1.36, 0.06), Color("1c1c1f"), 14)
+	_card(Vector2(0.62, 0.3), Vector3(0.32, 1.38, 0.06), paint.darkened(0.25))
+	for x: float in [0.18, 0.46]:
+		_ring(0.075, 0.055, Vector3(x, 1.34, 0.06), PAPER, 10)
+	for bar: Array in [[Vector2(0.18, 1.34), Vector2(0.25, 1.43)], [Vector2(0.25, 1.43), Vector2(0.39, 1.43)], [Vector2(0.39, 1.45), Vector2(0.46, 1.34)], [Vector2(0.25, 1.42), Vector2(0.31, 1.34)], [Vector2(0.31, 1.34), Vector2(0.39, 1.43)]]:
+		_rod(Vector3(bar[0].x, bar[0].y, 0.035), Vector3(bar[1].x, bar[1].y, 0.035), 0.016, PAPER)
 
 
 func _guitar(at: Vector3, size: float) -> void:
 	var wood := _pick([Color("b5652f"), Color("8f2f2a"), Color("d9a35c")])
 	for part: Array in [[0.34, 0.2], [0.26, 0.42]]:
-		_put("drum", Vector3(part[0] * size, 0.06, part[0] * size), at + Vector3(0, float(part[1]) * size, 0), wood, Vector3(90, 0, 0))
-	_put("disc", Vector3(0.1, 0.1, 1) * size, at + Vector3(0, 0.33 * size, -0.034), DARK)
+		_put("disc", Vector3(part[0] * size, part[0] * size, 1), at + Vector3(0, float(part[1]) * size, -0.015), wood.darkened(0.45))
+		_put("disc", Vector3((part[0] - 0.03) * size, (part[0] - 0.03) * size, 1), at + Vector3(0, float(part[1]) * size, -0.03), wood)
+	_put("spot", Vector3(0.1 * size, 0.1 * size, 1), at + Vector3(0, 0.33 * size, -0.034), DARK)
 	_put("packet", Vector3(0.05 * size, 0.58 * size, 0.03), at + Vector3(0, 0.78 * size, -0.025), Color("4b3324"))
 	_put("packet", Vector3(0.09 * size, 0.13 * size, 0.03), at + Vector3(0, 1.11 * size, -0.02), wood.darkened(0.3))
 	_put("packet", Vector3(0.13 * size, 0.03 * size, 0.02), at + Vector3(0, 0.15 * size, -0.036), DARK)
@@ -484,8 +565,8 @@ func tools() -> void:
 
 func tyres() -> void:
 	for k in 3:
-		_put("drum", Vector3(0.66, 0.15, 0.14), Vector3(0, 0.085 + k * 0.165, 0), Color("232326"))
-		_put("drum", Vector3(0.67, 0.02, 0.145), Vector3(0, 0.085 + k * 0.165, 0), Color("4a4d52"))
+		_put("jar", Vector3(0.66, 0.15, 0.14), Vector3(0, 0.085 + k * 0.165, 0), Color("232326"))
+		_put("jar", Vector3(0.67, 0.02, 0.145), Vector3(0, 0.085 + k * 0.165, 0), Color("4a4d52"))
 	_ring(0.31, 0.19, Vector3(0, 0.84, 0), Color("232326"), 18)
 	_ring(0.19, 0.14, Vector3(0, 0.84, 0), STEEL, 12)
 	for k in 5:
@@ -514,8 +595,8 @@ func phones() -> void:
 ## A bear, a ball, bricks, a kite over them.
 func toys() -> void:
 	var fur := _pick([Color("a9764a"), Color("d9b98a"), Color("7d8f9a")])
-	_put("bloom", Vector3(0.3, 0.34, 0.14), Vector3(-0.22, 0.19, 0), fur)
-	_put("bloom", Vector3(0.24, 0.22, 0.14), Vector3(-0.22, 0.43, 0), fur)
+	_put("bead", Vector3(0.3, 0.34, 0.14), Vector3(-0.22, 0.19, 0), fur)
+	_put("bead", Vector3(0.24, 0.22, 0.14), Vector3(-0.22, 0.43, 0), fur)
 	_put("bloom", Vector3(0.1, 0.08, 0.05), Vector3(-0.22, 0.4, -0.06), fur.lightened(0.35))
 	for side: float in [-1.0, 1.0]:
 		_put("bloom", Vector3(0.09, 0.09, 0.06), Vector3(-0.22 + side * 0.09, 0.54, 0), fur)
@@ -582,7 +663,6 @@ func _lamp_over() -> void:
 func _stool(x: float) -> void:
 	_rod(Vector3(x, 0.0, -0.02), Vector3(x, 0.36, -0.02), 0.03, STEEL)
 	_put("jar", Vector3(0.24, 0.05, 0.12), Vector3(x, 0.38, -0.01), Color("8f2f2a"))
-	_put("jar", Vector3(0.2, 0.02, 0.1), Vector3(x, 0.01, -0.01), DARK)
 
 
 func bar() -> void:
@@ -633,12 +713,12 @@ func noodles() -> void:
 ## Ice cream: cones in a rack, and a big one over them.
 func sweets() -> void:
 	var tastes := [Color("f3b6c8"), Color("f6ecd2"), Color("8a5a3c"), Color("a8dcc0"), Color("f2c14e")]
-	_put("cone", Vector3(0.26, 0.46, 0.13), Vector3(0, 1.16, 0), Color("d9a35c"), Vector3(180, 0, 0))
+	_put("cone", Vector3(0.26, 0.46, 0.13), Vector3(0, 1.16, 0), Color("d9a35c"), Vector3(0, 0, 180))
 	for k in 3:
 		_put("bloom", Vector3(0.24, 0.22, 0.14), Vector3([-0.08, 0.08, 0.0][k], [1.44, 1.44, 1.56][k], 0), tastes[(k + _dice.randi()) % 5])
 	for k in 4:
 		var x := (k - 1.5) * 0.14
-		_put("cone", Vector3(0.09, 0.17, 0.08), Vector3(x, COUNTER_Y + 0.09, 0), Color("d9a35c"), Vector3(180, 0, 0))
+		_put("cone", Vector3(0.09, 0.17, 0.08), Vector3(x, COUNTER_Y + 0.09, 0), Color("d9a35c"), Vector3(0, 0, 180))
 		_put("bloom", Vector3(0.11, 0.1, 0.09), Vector3(x, COUNTER_Y + 0.2, 0), tastes[(k + _dice.randi()) % 5])
 	_stool(0.0)
 
@@ -680,7 +760,10 @@ func barber() -> void:
 	_put("packet", Vector3(0.13, 0.1, 0.13), Vector3(-0.27, 0.42, 0), STEEL)
 	_glow("jar", Vector3(0.12, 0.72, 0.12), Vector3(-0.27, 0.83, 0), PAPER)
 	for k in 6:
-		_put("packet", Vector3(0.14, 0.05, 0.125), Vector3(-0.27, 0.55 + k * 0.12, -0.002), Color("c4344f") if k % 2 == 0 else Color("2f5a9a"), Vector3(0, 0, 24))
+		var y := 0.52 + k * 0.115
+		var band := CityShapes.Sheet.new()
+		band.quad([Vector3(-0.06, y, 0), Vector3(0.06, y + 0.05, 0), Vector3(0.06, y + 0.09, 0), Vector3(-0.06, y + 0.04, 0)], [Vector3(-0.8, 0, -0.6), Vector3(0.8, 0, -0.6), Vector3(0.8, 0, -0.6), Vector3(-0.8, 0, -0.6)])
+		_shape(band.shape(), Vector3(-0.27, 0, -0.05), Color("c4344f") if k % 2 == 0 else Color("2f5a9a"))
 	_put("bead", Vector3(0.14, 0.12, 0.13), Vector3(-0.27, 1.24, 0), STEEL)
 	_ring(0.23, 0.2, Vector3(0.12, 1.15, 0.03), BRASS, 16)
 	_put("disc", Vector3(0.41, 0.41, 1), Vector3(0.12, 1.15, 0.03), Color("b9ced6"))
@@ -720,7 +803,7 @@ func ropes() -> void:
 		var out := Vector3(cos(k * PI * 0.5 + 0.78), sin(k * PI * 0.5 + 0.78), 0)
 		_put("packet", Vector3(0.11, 0.13, 0.05), Vector3(-0.17, 1.24, -0.015) + out * 0.215, BRIGHT[0], Vector3(0, 0, 45 + k * 90))
 	for k in 5:
-		_put("drum", Vector3(0.42 - 0.02 * (k % 2), 0.075, 0.14), Vector3(-0.2, 0.04 + k * 0.078, 0), Color("cdb27c") if k % 2 == 0 else Color("b4975f"))
+		_put("jar", Vector3(0.42 - 0.02 * (k % 2), 0.075, 0.14), Vector3(-0.2, 0.04 + k * 0.078, 0), Color("cdb27c") if k % 2 == 0 else Color("b4975f"))
 	var at := Vector3(0.24, 0.12, 0)
 	var iron := _pick([DARK, Color("35506b"), BRASS])
 	_rod(at, at + Vector3(0, 0.95, 0), 0.06, iron)
@@ -737,7 +820,7 @@ func boards() -> void:
 	var paint := _pick(BRIGHT)
 	_put("bush", Vector3(0.4, 1.66, 0.09), Vector3(-0.06, 0.83, 0.03), PAPER)
 	_put("bush", Vector3(0.3, 1.3, 0.09), Vector3(-0.06, 0.83, 0.015), paint)
-	_put("bush", Vector3(0.09, 1.52, 0.09), Vector3(-0.06, 0.83, 0.005), PAPER)
+	_card(Vector2(0.035, 1.3), Vector3(-0.06, 0.83, -0.032), PAPER)
 	_put("packet", Vector3(0.17, 0.1, 0.06), Vector3(0.19, 0.28, -0.01), DARK)
 	_card(Vector2(0.13, 0.065), Vector3(0.19, 0.28, -0.042), Color("7fc4d6"))
 	_rod(Vector3(0.28, 0.22, 0), Vector3(0.28, 0.55, 0), 0.03, _pick(BRIGHT))

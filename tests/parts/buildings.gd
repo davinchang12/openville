@@ -9,6 +9,7 @@ const StreetKit := preload("res://core/street_kit.gd")
 const Shophouse := preload("res://core/shophouse.gd")
 const Tower := preload("res://core/tower.gd")
 const Prop := preload("res://core/prop.gd")
+const ShopWindow := preload("res://core/shop_window.gd")
 
 ## What is solid and where, the shops, the ways in, the homes, the parks, the bins and sign
 ## posts of each region's city, and the towns' solid boxes, in one word each. How a building
@@ -32,9 +33,12 @@ func run(t: Node) -> void:
 	_check_faces(t)
 	_check_hiding(t)
 	_check_props(t)
+	_check_goods(t)
+	_check_whose_goods(t)
 	var main: Node = await t.world()
 	var towns := _solids(main.settlements).md5_text()
 	t.check(towns == KEPT["settlements"], "the towns' solid boxes are where they were (%s)" % towns)
+	_check_roads(t, main)
 
 
 func _check_layout(t: Node) -> void:
@@ -111,6 +115,11 @@ func _each_look() -> Dictionary:
 			for shopfront: String in ["glass", "shutter"]:
 				out["%s %d %s" % [look, side, shopfront]] = [{"facades": [look], "shopfront": shopfront, "neon_colors": ["#ff4fa8"]},
 					func(kit: StreetKit) -> void: kit.ruko(5.67, 4, "SHOP", side < 0, side > 0)]
+	for cottage in 6:  # (which of its roofs, and porch or veranda, goes by where it stands)
+		out["cottage %d" % cottage] = [{}, func(kit: StreetKit) -> void:
+			kit.push(Transform3D(Basis(), Vector3(cottage * 3.7, 0, 0)))
+			kit.house(9.0, 8.5 + cottage * 0.2, 1 + cottage % 2)
+			kit.pop()]
 	out["walk-in on a corner"] = [{"facades": ["deco"], "shopfront": "glass"}, func(kit: StreetKit) -> void: kit.ruko(5.67, 3, "SHOP", true, false, true)]
 	for look: String in Tower.LOOKS:
 		out["tower " + look] = [{"towers": [look]}, func(kit: StreetKit) -> void: kit.tower(Vector3(9.5, 28, 11.0))]
@@ -180,6 +189,123 @@ func _check_props(t: Node) -> void:
 		var box: Vector3 = Prop.KINDS[kind]["box"]
 		t.check(absf(seen.position.y) < 0.02 and absf(seen.end.y - box.y) < 0.25 and seen.size.x < box.x + 0.4, "a %s stands on the ground and is as big as it feels (%s for %s)" % [kind, seen.size, box])
 		prop.free()
+
+
+# --- Shop windows ---------------------------------------------------------------------------
+
+## Everything there is to put in a window: it stands between the glass and the back of the
+## window, in the room it says it takes, and is light enough for a street of windows.
+func _check_goods(t: Node) -> void:
+	var kit: StreetKit = _alone({}, func(_kit: StreetKit) -> void: pass)[0]
+	for kind: String in ShopWindow.WIDE:
+		var wide: float = ShopWindow.WIDE[kind]
+		var most := 0
+		var sticks_out := []
+		var looks := {}
+		for which in ShopWindow.VARIANTS:
+			var made := ShopWindow.display(kit, kind, which)
+			var count := 0
+			for part: Array in [made[0], made[1]]:
+				if part.is_empty():
+					continue
+				count += part[0].size() / 3
+				for p: Vector3 in part[0]:
+					if absf(p.x) > wide * 0.5 + 0.09 or p.y < -0.03 or p.y > 1.86 or p.z < -0.16 or p.z > 0.081:
+						sticks_out.append(p)
+			most = maxi(most, count)
+			looks[hash(made[0])] = true
+		t.check(sticks_out.is_empty() and most > 0, "%s stand inside a shop's window (%d points do not: %s)" % [kind, sticks_out.size(), sticks_out.slice(0, 2)])
+		t.check(most <= 220 * maxf(wide, 0.9), "%s are light enough to have in many windows (%d triangles)" % [kind, most])
+		t.check(looks.size() == ShopWindow.VARIANTS, "and no two windows of %s side by side are the same" % kind)
+	kit.collision.free()
+
+
+## Every shop of a city has its own goods in its window, and one with another name for the
+## same trade what the first of them has.
+func _check_whose_goods(t: Node) -> void:
+	for region_id: String in ["bayport", "jakarta"]:
+		var cfg: Dictionary = Content.regions[region_id]["city"]
+		var sells: Dictionary = cfg["buildings"]["sells"]
+		var without := []
+		for style: Dictionary in [cfg["buildings"]] + cfg.get("districts", {}).values().map(func(one: Dictionary) -> Dictionary: return one.get("buildings", {})):
+			without.append_array(style.get("shop_names", []).filter(func(shop: String) -> bool: return not ShopWindow.WIDE.has(sells.get(shop, ""))))
+		t.check(without.is_empty(), "every shop of %s has something of its own in its window (not: %s)" % [region_id, without])
+	var city: Dictionary = Content.regions["bayport"]["city"]
+	var wrong := []
+	var renamed := 0
+	var lots: RefCounted = load("res://core/city_lots.gd").new(city)
+	for at: Vector2i in lots.blocks:
+		for lot: Dictionary in lots.blocks[at]["lots"]:
+			for first: String in city["names"]["others"]:
+				if lot["kind"] == "shop" and lot["name"] in city["names"]["others"][first]:
+					renamed += 1
+					if lot.get("trade", "") != first:
+						wrong.append(lot["name"])
+	t.check(renamed > 20 and wrong.is_empty(), "the second bike shop has bikes too, whatever it is called (%d shops; not: %s)" % [renamed, wrong])
+
+
+# --- Roads ----------------------------------------------------------------------------------
+
+## The line along a road's edge has no corners in it, not where two roads go on as one
+## another either; where they meet at an angle none runs over the other's asphalt.
+func _check_roads(t: Node, main: Node) -> void:
+	var white := Content.color("road_line")
+	var lines := []  # of the paint along the edges, each piece: [from, to], along its middle
+	for road: MeshInstance3D in main.get_node("Roads").get_children():
+		var arrays := road.mesh.surface_get_arrays(0)
+		var v: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var c: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+		for k in range(0, v.size(), 6):
+			if c[k].is_equal_approx(white) or absf(c[k].r - white.r) + absf(c[k].g - white.g) + absf(c[k].b - white.b) < 0.02:
+				lines.append([(v[k] + v[k + 2]) * 0.5, (v[k + 1] + v[k + 5]) * 0.5])
+	var ends := {}  # what ends where, by the metre: [where, which way its line goes from there]
+	var sharpest := 0.0
+	var met := 0
+	for line: Array in lines:
+		for end in 2:
+			var here: Vector3 = line[end]
+			var way: Vector3 = line[1 - end] - here
+			for x in [-1, 0, 1]:
+				for z in [-1, 0, 1]:
+					for other: Array in ends.get(Vector2i(floori(here.x) + x, floori(here.z) + z), []):
+						if here.distance_to(other[0]) < 0.1:
+							var turn := _turn(way, -other[1])
+							if turn < 40.0:  # (more: the inner corner of two roads)
+								met += 1
+								sharpest = maxf(sharpest, turn)
+			ends.get_or_add(Vector2i(floori(here.x), floori(here.z)), []).append([here, way])
+	t.check(met > 500 and sharpest < 9.0, "no road's edge line has a corner in it (%d places, %.1f degrees at most)" % [met, sharpest])
+	var roads: RefCounted = main.world_gen.roads
+	var over := 0
+	var near := 0
+	for node in roads.nodes.size():
+		var arms := []
+		for edge: Dictionary in roads.edges:
+			var points: PackedVector3Array = edge["points"]
+			if edge["a"] == node:
+				arms.append([points[0], points[1], points[2]])
+			if edge["b"] == node:
+				arms.append([points[-1], points[-2], points[-3]])
+		if arms.size() < 2:
+			continue
+		for line: Array in lines:
+			var at: Vector3 = (line[0] + line[1]) * 0.5
+			if at.distance_to(arms[0][0]) > 12.0:
+				continue
+			near += 1
+			for arm: Array in arms:
+				for k in 2:
+					var on := Geometry3D.get_closest_point_to_segment(at, arm[k], arm[k + 1])
+					if Vector2(on.x - at.x, on.z - at.z).length() < roads.HALF_WIDTH - 1.3:
+						over += 1
+	t.check(near > 50 and over == 0, "and none runs over another road where they meet (%d of %d do)" % [over, near])
+
+
+## How far apart two ways are, seen from above (degrees).
+func _turn(a: Vector3, b: Vector3) -> float:
+	if minf(a.length(), b.length()) < 0.02:
+		return 0.0
+	return absf(rad_to_deg(Vector2(a.x, a.z).angle_to(Vector2(b.x, b.z))))
 
 
 # --- What it takes to draw ------------------------------------------------------------------

@@ -451,7 +451,7 @@ static func ground_floor(kit: RefCounted, lot: Dictionary) -> void:
 	kit._hall_room(size.x, size.z, size.y, wall, false)
 	var beside: float = (size.x - kit.SHOP_DOOR_WIDTH) * 0.5
 	for side: float in [-1.0, 1.0]:
-		kit.add("box", Vector3(beside, room_h, 0.2), Vector3(side * (size.x - beside) * 0.5, room_h * 0.5, 0.1), wall)
+		kit.add("box", Vector3(beside, room_h, 0.22), Vector3(side * (size.x - beside) * 0.5, room_h * 0.5, 0.09), wall)  # (before the ends of the room's ceiling and walls)
 		kit.add("box", Vector3(0.02, room_h, size.z), Vector3(side * size.x * 0.5, room_h * 0.5, size.z * 0.5), wall)  # (the room's own walls are lighter)
 	kit.add("box", Vector3(kit.SHOP_DOOR_WIDTH, room_h - 2.65, 0.2), Vector3(0, (room_h + 2.65) * 0.5, 0.1), wall)
 	var above := Vector3(size.x, size.y - room_h, size.z)

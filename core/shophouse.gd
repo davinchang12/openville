@@ -537,7 +537,7 @@ func _fill_window(x0: float, x1: float, y0: float, goods: String, first: int) ->
 	if not kit.takes(FINE):
 		return
 	for level: float in ShopWindow.SHELVES.get(goods, [ShopWindow.COUNTER_Y] if goods in ShopWindow.COUNTERS else []):
-		ground.box(x0, x1, y0 + level - 0.045, y0 + level - 0.005, -0.25, -PANE, Color("a07a56"), "paint", FINE)
+		ground.bar("rail", x0, x1, y0 + level - 0.045, y0 + level - 0.005, -0.25, -PANE, Color("a07a56"))
 	var wide: float = ShopWindow.WIDE[goods]
 	var count := maxi(1, int((x1 - x0 - 0.05) / wide))
 	var size := minf(1.0, (x1 - x0 - 0.05) / wide)
