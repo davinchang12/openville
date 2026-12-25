@@ -59,6 +59,7 @@ func run(p_t: Node) -> void:
 	await _gives_up()
 	await _flushed_out()
 	await _kept_busy()
+	await _round_it()
 	await _brawl()
 	await _hurt_from_there()
 	GameState.crime.disconnect(_on_crime)
@@ -778,6 +779,28 @@ func _kept_busy() -> void:
 	shots.fired.disconnect(said[1])
 	t.check(said[0] >= 2, "while one goes round, the other fires at where you hide (%d shots)" % said[0])
 	player.stand_up()
+
+
+## Something wide between the two of you, and you stay where you are: they do not stand before
+## it for good, but come round to where they see you.
+func _round_it() -> void:
+	await _alone()
+	var one := _armed(HERE + Vector3(0, 0, -9))
+	for i in 20:
+		one.fight(1.0 / 60.0)
+		await t.get_tree().physics_frame
+	_wall(HERE + Vector3(0, 1.2, -5), Vector3(5, 2.4, 0.3))
+	var said := _shots_of(func(by: Node3D) -> bool: return by == one.who)
+	var after := 0.0
+	var hid := false
+	while said[0] == 0 and after < 20.0:
+		GameState.health = 100.0
+		one.fight(1.0 / 60.0)
+		hid = hid or not one._sees
+		await t.get_tree().physics_frame
+		after += 1.0 / 60.0
+	shots.fired.disconnect(said[1])
+	t.check(hid and said[0] > 0, "who cannot see you for what stands between goes round it, and fires (after %.1f s, from %s)" % [after, one.who.global_position - HERE])
 
 
 # --- Fists -------------------------------------------------------------------------------
