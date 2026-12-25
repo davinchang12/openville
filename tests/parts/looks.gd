@@ -6,6 +6,7 @@ const Humanoid := preload("res://core/humanoid.gd")
 const MeshBatcher := preload("res://core/mesh_batcher.gd")
 const Touch := preload("res://core/touch_controls.gd")
 const CityPlan := preload("res://core/city_plan.gd")
+const Lanes := preload("res://core/lanes.gd")
 const StreetMesh := preload("res://core/street_mesh.gd")
 
 var _t: Node
@@ -110,28 +111,44 @@ func _streets(world: Node) -> void:
 ## Cars stand in the bays of a wide street: vehicles near you, stand-ins further off, in nobody's
 ## way, and what you drive off in is yours.
 func _parked(world: Node) -> void:
-	var parked: Node3D = world.systems["parked"]
-	parked.settle(Vector3.ZERO)
-	_t.check(parked._bays.size() > 150, "cars are parked all over the city (%d)" % parked._bays.size())
+	var cfg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://content/regions/bayport/region.json"))["city"]
+	var plan: CityPlan = CityPlan.of(cfg)
+	var lanes: RefCounted = Lanes.on_wheels(cfg, null, 1.0)
+	var bays := StreetMesh.bays(plan, cfg, 1.0)
 	var in_the_way := 0
-	for bay: Dictionary in parked._bays:
-		var at: Vector3 = bay["at"].origin
-		var lane: int = world.lanes.nearest_lane(at)
+	var wrong_way := 0
+	for bay in bays:
+		var lane: int = lanes.nearest_lane(bay.origin)
+		var along: float = lanes.along(lane, bay.origin)
 		# (Half a bus, half a car, and room between them.)
-		if world.lanes.point_at(lane, world.lanes.along(lane, at)).distance_to(at) < 1.25 + 1.0 + 0.5:
-			in_the_way += 1
-	_t.check(in_the_way == 0, "and none stands where a bus drives (%d do)" % in_the_way)
-	var first: Dictionary = parked._bays[parked._bays.size() / 2]
-	parked.settle(first["at"].origin)
+		in_the_way += 1 if lanes.point_at(lane, along).distance_to(bay.origin) < 1.25 + 1.0 + 0.5 else 0
+		wrong_way += 1 if (lanes.point_at(lane, along + 1.0) - lanes.point_at(lane, along - 1.0)).dot(-bay.basis.z) < 0.0 else 0
+	_t.check(bays.size() > 300 and in_the_way == 0 and wrong_way == 0, "there are bays along the wide streets, none where a bus drives (%d, %d in the way, %d face the wrong way)" % [bays.size(), in_the_way, wrong_way])
+	# (The city of the tests has no street that wide: three cars are parked in it.)
+	var parked: Node3D = world.systems["parked"]
+	parked._laid = true
+	parked._bays.clear()
+	for k in 3:
+		parked._bays.append({"at": Transform3D(Basis(), Vector3(56.95, 0, 18.0 + k * 6.0)), "id": "base.hatchback", "paint": "red", "key": "bay:test%d" % k, "gone": false})
+	var many := func() -> int:
+		return parked._drawn.values().reduce(func(sum: int, one: MultiMeshInstance3D) -> int: return sum + one.multimesh.visible_instance_count, 0)
+	parked.settle(Vector3(56.95, 2.0, 124.0))
+	_t.check(parked._real.is_empty() and many.call() == 3 and parked._drawn.size() == 1, "from afar parked cars are one draw (%d in %d)" % [many.call(), parked._drawn.size()])
+	parked.settle(Vector3(56.95, 2.0, 24.0))
 	var cars: Array = parked._real.values()
-	_t.check(cars.size() > 1 and cars.size() <= parked.MOST, "near you they are vehicles (%d)" % cars.size())
-	var here: Array = cars.filter(func(car: Node3D) -> bool: return car.global_position.distance_to(first["at"].origin) < 0.5)
-	_t.check(here.size() == 1 and here[0].parked_by_owner(), "somebody else's")
-	var far := 0
-	for one: MultiMeshInstance3D in parked._drawn.values():
-		far += one.multimesh.visible_instance_count
-	_t.check(far + cars.size() + parked._bays.filter(func(one: Dictionary) -> bool: return one["gone"]).size() >= parked._near.size() and parked._drawn.size() <= 10,
-			"and further off drawn a kind at a time (%d in %d draws)" % [far, parked._drawn.size()])
+	_t.check(cars.size() == 3 and many.call() == 0 and cars.all(func(car: Node3D) -> bool: return car.parked_by_owner()), "and near you vehicles, somebody else's (%d, %d still drawn)" % [cars.size(), many.call()])
+	if cars.is_empty():
+		return
+	var car: Node3D = cars[0]
+	car.driver = world.player
+	parked._given_way()
+	car.driver = null
+	_t.check(String(car.key).begins_with("taken:") and car.get_parent() == world.dynamic_root and parked._real.size() == 2, "the one you drive off in is kept like any you took (%s)" % car.key)
+	car.free()
+	for other: Node3D in parked._real.values():
+		other.free()
+	parked._bays.clear()
+	parked.settle(Vector3.ZERO)
 
 
 ## The sea has a net fine enough for its swell only where there is one to be seen.

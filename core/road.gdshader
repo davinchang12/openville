@@ -344,7 +344,7 @@ void fragment() {
 		}
 		seen *= 0.62;
 		float flat_on = 1.0 - clamp(-toward.y, 0.0, 1.0);
-		shine += seen * city_night * mix(wet * 0.42, 0.85, puddle) * (0.1 + 0.9 * flat_on * flat_on * flat_on) * (1.0 - 0.4 * flood);
+		shine += seen * city_night * mix(wet * 0.55, 0.9, puddle) * (0.1 + 0.9 * flat_on * flat_on * flat_on) * (1.0 - 0.4 * flood);
 	}
 #endif
 	if (city_night > 0.02) {

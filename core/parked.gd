@@ -193,10 +193,11 @@ func _overlap(at: Transform3D, other: Node3D) -> bool:
 ## Yours is kept as any you took is; and where somebody else has come to stand, this one is gone.
 func _given_way() -> void:
 	for number: int in _real.keys():
-		var car: CharacterBody3D = _real[number]
-		if not is_instance_valid(car) or car.is_queued_for_deletion():
+		if not is_instance_valid(_real[number]) or _real[number].is_queued_for_deletion():
 			_forget(number)
-		elif car == world.player.vehicle or car.driver != null:
+			continue
+		var car: CharacterBody3D = _real[number]
+		if car == world.player.vehicle or car.driver != null:
 			_forget(number)
 			world.adopt_vehicle(car)
 		elif _as_new(car):
