@@ -470,7 +470,7 @@ func _by_the_picture() -> void:
 	t.check(waited[0] == 0 and waited[1] > 10 and stood[1] == 0 and absf(took[1] - took[0]) < took[0] * 0.1 and bumped < 0.02,
 			"a car that only drives for the picture gets there as one that takes every step (%s s; %s pictures waited for, in %s it stood still, %.2f m)" % [took, waited, stood, bumped])
 	t.check(stood[2] > 10 and absf(took[2] - took[0]) < took[0] * 0.1,
-			"and so does one behind you, that drives for every second picture (%.1f s; it stood still in %d)" % [took[2], stood[2]])
+			"and so does one behind you, that drives for every second picture or third (%.1f s; it stood still in %d)" % [took[2], stood[2]])
 
 
 ## You sit in a car in the lane, and one behind another comes up to you from where they only

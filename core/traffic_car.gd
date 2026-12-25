@@ -212,10 +212,14 @@ var _waits := false
 var _shown_at := 0
 ## This near you (m) it drives in every step: you may run into it.
 const CLOSE := 22.0
-## One that is not looks only so often (s) whether it can go on, once it stands; and while it
-## is behind the camera it drives at least so much at a time (s): every second picture or so.
+## One that is not looks only so often (s) whether it can go on, once it stands; otherwise it
+## drives at least so much at a time (s), every second picture or so, and less often still
+## behind the camera. In the pictures between, one that is seen rolls on as it was going.
 const LOOKS_UP := 0.15
-const UNSEEN := 0.06
+const TOGETHER := 0.06
+const UNSEEN := 0.1
+var _rolling := Vector3.ZERO  # m/s, over what it drove last
+var _rolled := Vector3.ZERO  # how far it is on from where it drove to
 
 
 ## Call before adding the car to the tree. lane: the lane it starts on. index: the point
@@ -364,6 +368,7 @@ func put_on_lane(lane: int, near: Vector3) -> void:
 	global_position = lanes.point_at(lane, lanes.along(lane, near))
 	_aside = 0.0
 	_out = Vector3.ZERO
+	_rolled = Vector3.ZERO
 	speed = 0.0
 	_waypoints.clear()
 	_turning.clear()
@@ -984,34 +989,48 @@ func _behind_one_that_stopped() -> bool:
 
 
 ## A slow device takes two or three steps of the game for each picture, and nobody sees where
-## a car was in between. One that is not CLOSE to you then drives once a picture, as far as
-## the steps go together.
+## a car was in between. One that is not CLOSE to you then drives several of them at one go
+## (TOGETHER), and one that is stands through a picture's steps at one go.
 func _physics_process(delta: float) -> void:
-	_go_on(_owed + delta)
+	_owed += delta
+	if Screen.sparing and speed == 0.0 and _slide == Vector3.ZERO and _spin == 0.0 and not _chasing():
+		return  # (standing: once a picture will do)
+	_go_on(_owed)
 
 
 func _process(_delta: float) -> void:
 	var step := Engine.get_physics_frames()
+	var since := 0.0
 	if _waits:
 		# (They are counted while the game is paused too: no picture has more than so many.)
-		_owed += mini(step - _shown_at, Engine.max_physics_steps_per_frame) * get_physics_process_delta_time()
+		since = mini(step - _shown_at, Engine.max_physics_steps_per_frame) * get_physics_process_delta_time()
+		_owed += since
 	_shown_at = step
 	var waits := Screen.sparing and not _is_close()
 	if waits != _waits:
 		_waits = waits
 		set_physics_process(not waits)
-	if _owed > 0.0 and not (_waits and _owed < _patience()):
+	if _owed == 0.0:
+		return
+	if not _waits:
 		_go_on(_owed)
+		return
+	var camera := get_viewport().get_camera_3d()
+	var unseen := camera != null and camera.is_position_behind(global_position - camera.global_basis.z * 6.0)
+	if _owed >= _patience(unseen):
+		_go_on(_owed)
+	elif not unseen and _rolling != Vector3.ZERO:
+		_rolled += _rolling * since
+		global_position += _rolling * since
 
 
 ## How long (s) it may be left where it is, being none of the close ones.
-func _patience() -> float:
+func _patience(unseen: bool) -> float:
 	if _slide != Vector3.ZERO or _chasing():
 		return 0.0
 	if speed == 0.0:
 		return LOOKS_UP
-	var camera := get_viewport().get_camera_3d()
-	return UNSEEN if camera and camera.is_position_behind(global_position - camera.global_basis.z * 6.0) else 0.0
+	return UNSEEN if unseen else TOGETHER
 
 
 ## Near you, or with a place round you to keep.
@@ -1024,6 +1043,10 @@ func _is_close() -> bool:
 
 func _go_on(delta: float) -> void:
 	_owed = 0.0
+	if _rolled != Vector3.ZERO:
+		global_position -= _rolled
+		_rolled = Vector3.ZERO
+	var from := global_position
 	if _slide != Vector3.ZERO or _spin != 0.0:
 		_slip_back(delta)
 	_drive(delta)
@@ -1031,6 +1054,7 @@ func _go_on(delta: float) -> void:
 		return  # (it has left the traffic)
 	if _on_road:
 		_keep_to_the_road()
+	_rolling = (global_position - from) / delta if _waits and speed != 0.0 else Vector3.ZERO
 	if is_instance_valid(mind.shoulders):
 		_shoulder(mind.shoulders, delta)
 	elif is_instance_valid(mind.touching) or is_instance_valid(mind.passing):
