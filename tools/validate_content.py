@@ -14,6 +14,7 @@ import validate_animals
 import validate_transit
 import validate_leads
 import validate_people
+import validate_plants
 import validate_weather
 from validate_story import Story, check_strings
 
@@ -476,6 +477,10 @@ def check_yards(path: Path, world: dict, vehicles: dict, palette: set) -> None:
     """The level yards a region asks for, and what is put on them."""
     yards = world.get("yards", {})
     for yard_id, yard in yards.items():
+        if isinstance(yard, dict):
+            for one in yard.get("worn", []):
+                if not is_numbers(one, 5) or not one[4] > 0:
+                    err(path, f"world.yards.{yard_id}.worn must be stretches [x, z, x, z, half the width] in metres from its middle, +z the road")
         if isinstance(yard, dict) and "at" in yard:
             if not is_numbers(yard.get("size"), 2) or not is_numbers(yard["at"], 2) or not is_numbers(yard.get("faces"), 2) or not any(yard["faces"]) or not is_number(yard.get("height")):
                 err(path, f"world.yards.{yard_id} must be {{\"size\": [along its front, away from it], \"at\": [x, z], \"faces\": [x, z], \"height\": m}}")
@@ -952,6 +957,7 @@ def main() -> int:
     collect(ROOT / "base" / "vehicles", "base", vehicles, MAX_VEHICLE_SIZE)
     collect(ROOT / "base" / "weapons", "base", weapons, MAX_WEAPON_SIZE)
     kinds_of_weather = validate_weather.check_kinds(ROOT, load, err)
+    validate_plants.check(ROOT, load, err)
     region_dirs = sorted(p for p in (ROOT / "regions").iterdir() if p.is_dir())
     for region_dir in region_dirs:
         collect(region_dir / "items", region_dir.name, items, MAX_ITEM_SIZE)

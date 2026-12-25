@@ -293,6 +293,8 @@ func apply() -> void:
 	GroundShade.show_all(get_tree(), not _sun.shadow_enabled)
 	_environment.glow_enabled = now["glow"]
 	_environment.ssao_enabled = now["contact"] and Materials.high_quality
+	if _world.terrain:
+		_world.terrain.fit(now["detail"])
 	for thing in get_tree().get_nodes_in_group(RANGED):
 		_set_range(thing)
 	if _comes_and_goes():

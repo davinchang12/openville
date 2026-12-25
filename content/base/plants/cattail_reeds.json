@@ -1,0 +1,19 @@
+{
+	"id": "base.cattail_reeds",
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors",
+	"kind": "cover",
+	"shape": "reeds",
+	"leaf": ["4c6a35", "a5a65c"],
+	"size": [0.7, 1.25],
+	"apart": 1.9,
+	"reach": 52,
+	"share": 0.95,
+	"patchy": 0.6,
+	"clear": 1.5,
+	"wood": [0, 1],
+	"wet": [0.4, 1],
+	"sand": [0, 0.4],
+	"height": [-0.7, 1.0],
+	"slope": [0, 0.5]
+}

@@ -68,6 +68,7 @@ const YARD_INLAND := 35.0
 const YARD_FRONT := [1.0, 2.0, 4.0]
 ## Right along its edge the ground is the yard's within this much (m), road or no road.
 const YARD_EDGE := 3.0
+const YARD_NEAR := 24.0
 ## Where the yards begin in _pad_data.
 var _yards_from := 0
 
@@ -217,6 +218,11 @@ func around(piece: Rect2) -> RefCounted:
 			out._pad_data.append_array(_pad_data.slice(i, i + 8))
 	if _yards_from >= _pad_data.size():
 		out._yards_from = out._pad_data.size()
+	out.yards = {}
+	for id: String in yards:
+		var middle: Vector3 = yards[id]["center"]
+		if reaches(piece, Vector2(middle.x, middle.z), yards[id]["size"].length() * 0.5 + YARD_NEAR):
+			out.yards[id] = yards[id]
 	return out
 
 
@@ -767,7 +773,8 @@ func _fits(center: Vector3, forward: Vector3, side: Vector3, size: Vector2, clim
 	return true
 
 
-## Is this on a yard, or within so many metres of one? (Nothing grows there.)
+## Is this on a yard, or within so many metres of one (no more than YARD_NEAR)? (No tree
+## grows there.)
 func on_yard(x: float, z: float, margin := 0.0) -> bool:
 	for id: String in yards:
 		var yard: Dictionary = yards[id]

@@ -1,0 +1,20 @@
+{
+	"id": "base.sea_oats",
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors",
+	"kind": "cover",
+	"shape": "tuft",
+	"leaf": ["8d8a4c", "d9c98a"],
+	"size": [0.8, 1.7],
+	"apart": 2.8,
+	"reach": 44,
+	"share": 0.6,
+	"patchy": 0.85,
+	"clear": 1.2,
+	"wood": [0, 1],
+	"wet": [0, 0.4],
+	"sand": [0.35, 1],
+	"height": [1.1, 6],
+	"slope": [0, 0.6],
+	"like_ground": 0.0
+}

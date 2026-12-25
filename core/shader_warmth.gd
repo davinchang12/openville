@@ -194,6 +194,10 @@ static func _later(world: Node) -> Array[Material]:
 	canopy.free()
 	# (Rooms are built as you come near them, and each has a material of its own.)
 	out.append(Materials.room_material())
+	# (The country, where the title is in town.)
+	if world.terrain:
+		out.append_array(world.terrain.looks())
+		out.append_array(world.terrain.undergrowth().looks())
 	# (And what is seen only at sea and under it.)
 	for name: String in ["diving", "sea_life", "wakes"]:
 		out.append_array(world.systems[name].looks())

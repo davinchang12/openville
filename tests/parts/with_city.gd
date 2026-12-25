@@ -72,7 +72,7 @@ func _under_the_city() -> void:
 			gaps = maxf(gaps, absf(Ground.area(tile) - Terrain.TILE * Terrain.TILE))
 			for k in range(0, 65 * 65, 3):
 				var at := tile.verts[k]
-				if absf(at.y - gen.height(at.x, at.z)) > 0.001 or tile._floor[(k / 65 + 1) * 67 + k % 65 + 1] and tile.colors[k] != gen.ground_color(at.x, at.z, at.y, 0.0):
+				if absf(at.y - gen.height(at.x, at.z)) > 0.001 or tile._floor[(k / 65 + 1) * 67 + k % 65 + 1] and tile.colors[k] != Color(0.0, 0.0, 0.0, 0.0):
 					wrong += 1
 			for k in tile.indices[0]:
 				var at := tile.verts[k]

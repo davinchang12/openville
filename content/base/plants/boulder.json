@@ -1,0 +1,21 @@
+{
+	"id": "base.boulder",
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors",
+	"kind": "tree",
+	"shape": "boulder",
+	"bark": ["6f695e", "a49c8d"],
+	"leaf": ["6f695e", "a49c8d"],
+	"size": [0.5, 1.5],
+	"needs": 2.5,
+	"shade": 1.5,
+	"trunk": 0.85,
+	"outline": [[1, 0], [1, 0.02], [1.15, 0], [1.2, 0.35], [1.1, 0.6], [0.85, 0.9], [0.45, 1.15], [0, 1.25]],
+	"star": 0.0,
+	"grows": [
+		{"in": "meadow", "share": 0.09, "height": [25, 190], "slope": [0.4, 1.1]},
+		{"in": "wood", "share": 0.05, "height": [25, 190], "slope": [0.35, 1.1]},
+		{"in": "edge", "share": 0.05, "height": [25, 190], "slope": [0.35, 1.1]},
+		{"in": "meadow", "share": 0.02, "height": [90, 190], "slope": [0, 1.1]}
+	]
+}

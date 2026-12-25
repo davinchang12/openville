@@ -219,7 +219,13 @@ func _in_the_country() -> void:
 	_player.global_position = _on_the_ground(at + Vector3(0, 0, 20.0))
 	_events.begin(what, spot)
 	await _look._till(func() -> bool: return _events.stage != "set", 4.0)
-	var from := [_on_the_ground(at + Vector3(-3.5, 0, 5.0)) - at + Vector3.UP * 1.8, Vector3.UP * 0.9, 60.0]
+	var stand := Vector3(-3.5, 0, 5.0)
+	for k in 8:  # (from where no trunk is in the way)
+		var side := Vector3(-3.5, 0, 5.0).rotated(Vector3.UP, k * TAU / 8.0)
+		if not _main.terrain.has_tree(at + side, 2.5) and not _main.terrain.has_tree(at + side * 0.6, 1.5):
+			stand = side
+			break
+	var from := [_on_the_ground(at + stand) - at + Vector3.UP * 1.8, Vector3.UP * 0.9, 60.0]
 	await _seen("event_lost_hiker", from, at, 40)
 	_player.global_position = _on_the_ground(at + Vector3(0, 0, 2.4))
 	_player.visible = true
