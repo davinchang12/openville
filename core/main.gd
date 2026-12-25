@@ -555,7 +555,7 @@ func update_shops() -> void:
 	if day_night == null:
 		return
 	for c in shop_counters:
-		var open := open_now(c["hours"])
+		var open: bool = open_now(c["hours"]) and not (systems.has("aftermath") and systems["aftermath"].closed(c["shop"]))
 		var door: StaticBody3D = _doors.get(c["shop"])
 		if door:
 			door.visible = not open

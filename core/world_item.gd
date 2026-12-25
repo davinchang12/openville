@@ -188,8 +188,15 @@ func _offer() -> void:
 	var product: Dictionary = Content.items.get(_current_product(), {})
 	if product.is_empty():
 		return
-	var price := int(product.get("economy", {}).get("price", 0))
+	var price := _price_of(product)
 	GameState.say(_speaker(), Content.t("vendor_offer", [Content.display_name(product), GameState.format_money(price)]), _server())
+
+
+## What it costs you here: less where they are grateful to you (core/aftermath.gd).
+func _price_of(product: Dictionary) -> int:
+	var world := get_tree().get_first_node_in_group("world_root")
+	var share: float = world.systems["aftermath"].share_of_price(key) if world and world.systems.has("aftermath") else 1.0
+	return ceili(int(product.get("economy", {}).get("price", 0)) * share)
 
 
 func _products() -> Array:
@@ -208,7 +215,7 @@ func _buy(_player: Node) -> void:
 	var product: Dictionary = Content.items.get(product_id, {})
 	if product.is_empty():
 		return
-	var price := int(product.get("economy", {}).get("price", 0))
+	var price := _price_of(product)
 	var edible: bool = "edible" in product.get("tags", [])
 	var wearable: bool = "wearable" in product.get("tags", [])
 	var sleep: bool = "sleep" in product.get("tags", [])

@@ -1,0 +1,144 @@
+{
+ "id": "base.your_fault",
+ "place": "knock",
+ "about": "driver",
+ "cast": [
+  {
+   "as": "driver",
+   "name": "event_driver",
+   "of": "driver",
+   "at": [
+    0,
+    0
+   ],
+   "pose": "point",
+   "faces": "you",
+   "drives": 0
+  }
+ ],
+ "stages": {
+  "out": {
+   "say": "start",
+   "by": "driver",
+   "next": [
+    {
+     "if": "hurt",
+     "who": "driver",
+     "to": "worse"
+    },
+    {
+     "if": "taken",
+     "to": "stolen"
+    },
+    {
+     "if": [
+      "beside",
+      "pays"
+     ],
+     "who": "driver",
+     "near": 3.2,
+     "money": 60,
+     "for": 4,
+     "to": "settled"
+    },
+    {
+     "if": "beside",
+     "who": "driver",
+     "near": 3.2,
+     "for": 5,
+     "to": "broke"
+    },
+    {
+     "if": "left",
+     "metres": 45,
+     "to": "drove_off"
+    },
+    {
+     "if": [
+      "time",
+      "bold"
+     ],
+     "who": "driver",
+     "seconds": 16,
+     "to": "swings"
+    },
+    {
+     "if": "time",
+     "seconds": 25,
+     "to": "noted"
+    }
+   ]
+  }
+ },
+ "ends": {
+  "settled": {
+   "say": "settled",
+   "by": "driver",
+   "money": -60,
+   "after": [
+    {
+     "do": "knows",
+     "who": "driver",
+     "line": "event_your_fault_again",
+     "days": 5
+    }
+   ]
+  },
+  "broke": {
+   "say": "broke",
+   "by": "driver"
+  },
+  "swings": {
+   "say": "swings",
+   "by": "driver",
+   "cast": {
+    "driver": {
+     "wants": "attack"
+    }
+   }
+  },
+  "noted": {
+   "say": "noted",
+   "by": "driver",
+   "after": [
+    {
+     "do": "word",
+     "who": "driver",
+     "line": "event_your_fault_word",
+     "days": [
+      1,
+      2
+     ]
+    }
+   ]
+  },
+  "drove_off": {
+   "say": "drove_off",
+   "by": "driver",
+   "crime": "hit_and_run",
+   "after": [
+    {
+     "do": "knows",
+     "who": "driver",
+     "line": "event_your_fault_you",
+     "days": 5
+    }
+   ]
+  },
+  "stolen": {
+   "say": "stolen",
+   "by": "driver"
+  },
+  "worse": {
+   "after": [
+    {
+     "do": "knows",
+     "who": "driver",
+     "line": "event_your_fault_scared",
+     "days": 5,
+     "glad": false
+    }
+   ]
+  }
+ }
+}

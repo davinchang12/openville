@@ -7,22 +7,132 @@
  "weight": 2,
  "place": "wall",
  "mark": "help",
- "speaker": "event_locked_out",
- "goal": {
-  "do": "stay",
-  "who": "neighbour",
-  "for": 6,
-  "seconds": 120,
-  "reward": 15
- },
+ "about": "neighbour",
  "cast": [
   {
    "as": "neighbour",
+   "name": "event_locked_out",
    "at": [
     0,
     -0.6
    ],
    "pose": "phone"
   }
- ]
+ ],
+ "stages": {
+  "shut_out": {
+   "say": "start",
+   "by": "neighbour",
+   "next": [
+    {
+     "if": "hurt",
+     "who": "neighbour",
+     "to": "worse"
+    },
+    {
+     "if": "beside",
+     "who": "neighbour",
+     "near": 3.2,
+     "to": "fetch"
+    },
+    {
+     "if": "time",
+     "seconds": 120,
+     "to": "sister"
+    }
+   ]
+  },
+  "fetch": {
+   "goal": "somewhere",
+   "asks": "event_fetch_key",
+   "by": "neighbour",
+   "within": 600,
+   "next": [
+    {
+     "if": "hurt",
+     "who": "neighbour",
+     "to": "worse"
+    },
+    {
+     "if": "arrived",
+     "who": "you",
+     "to": "key"
+    },
+    {
+     "if": "time",
+     "seconds": 300,
+     "to": "sister"
+    }
+   ]
+  },
+  "key": {
+   "note": "key",
+   "within": 600,
+   "next": [
+    {
+     "if": "beside",
+     "who": "neighbour",
+     "near": 3,
+     "to": "open"
+    },
+    {
+     "if": "time",
+     "seconds": 300,
+     "to": "kept_waiting"
+    }
+   ]
+  }
+ },
+ "ends": {
+  "open": {
+   "say": "open",
+   "by": "neighbour",
+   "good": true,
+   "money": 20,
+   "after": [
+    {
+     "do": "word",
+     "who": "neighbour",
+     "line": "event_locked_out_word",
+     "days": [
+      1,
+      3
+     ],
+     "money": 35
+    },
+    {
+     "do": "knows",
+     "who": "neighbour",
+     "line": "event_locked_out_again",
+     "days": 7
+    }
+   ]
+  },
+  "kept_waiting": {
+   "note": "kept_waiting",
+   "after": [
+    {
+     "do": "knows",
+     "who": "neighbour",
+     "line": "event_locked_out_you",
+     "days": 4
+    }
+   ]
+  },
+  "sister": {
+   "say": "lost",
+   "by": "neighbour"
+  },
+  "worse": {
+   "after": [
+    {
+     "do": "knows",
+     "who": "neighbour",
+     "line": "event_locked_out_scared",
+     "days": 4,
+     "glad": false
+    }
+   ]
+  }
+ }
 }

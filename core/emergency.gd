@@ -3,6 +3,9 @@ extends Node3D
 ## ambulance or a fire truck sets out from a street you cannot see and comes by the lanes,
 ## siren on (core/traffic_car.gd `sent_to`), and two get out and do what they came for: kneel
 ## by whoever is hurt, bring them round or carry them off on a stretcher; put a fire out.
+## Two officers come to a till that is being emptied by somebody else (core/random_events.gd):
+## whoever did it, down or with their hands up, is led to the car; gone, they look about and
+## drive off again.
 ## A dangerous animal in town brings the rangers' truck: a dart, a stretcher, and off with it.
 ## Then they get in again and drive away. Everyone in it is a person (core/person.gd) of the
 ## "crew" role with something to do; get in their way and it goes as it would.
@@ -20,6 +23,7 @@ const StreetKit := preload("res://core/street_kit.gd")
 const SERVICES := {
 	"ambulance": {"car": "base.ambulance", "look": {"shirt": "wall_white", "pants": "navy", "cap": "blue"}, "carry": "case"},
 	"fire": {"car": "base.fire_truck", "look": {"shirt": "mustard", "pants": "dark", "cap": "red"}, "carry": ""},
+	"police": {"car": "base.police_car", "look": {"shirt": "navy", "pants": "dark", "cap": "navy"}, "carry": ""},
 	"warden": {"car": "base.pickup", "look": {"shirt": "olive", "pants": "dark", "cap": "olive"}, "carry": "tool"},
 }
 const EVERY := 0.25
@@ -43,6 +47,11 @@ const HOSE_FROM := 4.2
 const DART_FROM := 8.0
 const DART_WITHIN := 20.0
 const DARTING := 1.2
+## How near where they were called to somebody has to be for the officers to go up to them (m), and
+## how long they take there (s).
+const ON_THE_SPOT := 30.0
+const ASKING := 3.5
+const LOOKING_ABOUT := 9.0
 const CREW_PACE := 3.2
 const CARRY_PACE := 1.3
 ## Given up when the way there takes longer than this (s).
@@ -52,6 +61,9 @@ const GONE_AT := 75.0
 class Trip:
 	var kind := ""
 	var target: Node3D
+	var place := Vector3.ZERO  # (where it was called to)
+	## Just outside the door, looking away from the house, where that is indoors (else null).
+	var door: Variant
 	var car: Node3D
 	var crew: Array[Node3D] = []
 	## "driving", "walking", "working", "lifting", "loading", "returning", "leaving".
@@ -166,8 +178,8 @@ func _find_a_caller(case: Dictionary) -> void:
 
 # --- On the way ----------------------------------------------------------------------------
 
-## Sends one to `target`. False: no street to set out from just now.
-func send(kind: String, target: Node3D) -> bool:
+## Sends one to `target`, in at `door` if that is indoors. False: no street to set out from just now.
+func send(kind: String, target: Node3D, door: Variant = null) -> bool:
 	var service: Dictionary = SERVICES[kind]
 	var def: Dictionary = Content.vehicles.get(service["car"], {})
 	var start := _where_from(target.global_position)
@@ -178,12 +190,17 @@ func send(kind: String, target: Node3D) -> bool:
 	var lane: int = start["lane"]
 	car.setup(world.traffic, service["car"], def, lane, world.lanes.next_point(lane, start["at"]), start["at"], 10.0)
 	car.driver = {"role": &"crew", "look": service["look"], "fighter": false, "locks": false}
+	if kind == "police":  # (on this call it drives as an ambulance does, not after you)
+		car.police = false
+		car.remove_from_group("police")
 	world.traffic.add_child(car)
 	car.sent_to = target.global_position
 	car.set_hurry(true)
 	var trip := Trip.new()
 	trip.kind = kind
 	trip.target = target
+	trip.place = target.global_position if door == null else (door as Transform3D).origin
+	trip.door = door
 	trip.car = car
 	trips.append(trip)
 	if kind == "ambulance":
@@ -191,7 +208,7 @@ func send(kind: String, target: Node3D) -> bool:
 		target.needed = true
 	elif kind == "warden":
 		target.kept = true
-	else:
+	elif kind == "fire":
 		target._wrecked_for = 0.0
 	return true
 
@@ -234,7 +251,12 @@ func _go_on(trip: Trip) -> void:
 			for who in trip.crew:
 				who.queue_free()
 			trip.crew.clear()
+			if trip.kind == "police" and is_instance_valid(trip.target) and trip.target.has_meta(&"led_away"):
+				trip.target.queue_free()
 			_leave(trip)
+		return
+	if trip.kind == "police":
+		_on_patrol(trip)
 		return
 	if not is_instance_valid(trip.target) or (trip.stage in ["driving", "walking"] and not needs_help(trip.target, trip.kind)):
 		_back_to_the_car(trip)
@@ -275,6 +297,63 @@ func _go_on(trip: Trip) -> void:
 				_back_to_the_car(trip)
 
 
+## The officers' way of it. After you are wanted they have you to see to, and are officers like
+## any other.
+func _on_patrol(trip: Trip) -> void:
+	if world.wanted.stars > 0 and trip.stage != "driving":
+		for who: Variant in trip.crew:
+			if is_instance_valid(who) and not who.state in ["down", "thrown"]:
+				world.spawn_cop_at(who.global_position)
+				who.queue_free()
+		trip.crew.clear()
+		_leave(trip)
+		return
+	if trip.stage != "driving" and trip.crew.any(func(who: Variant) -> bool: return not is_instance_valid(who) or not (who.state == "busy" or who.state == "walk")):
+		_back_to_the_car(trip)
+		return
+	match trip.stage:
+		"driving":
+			var near: bool = trip.car.is_there() or (trip.time > 6.0 and _flat(trip.car.global_position, trip.place) < 22.0)
+			if near and absf(trip.car.speed) < 0.5:
+				trip.car.speed = 0.0
+				trip.car.sent_to = trip.car.global_position
+				_get_out(trip)
+			elif trip.time > TOO_LONG:
+				_back_to_the_car(trip)
+		"walking":
+			if trip.crew.all(func(who: Node3D) -> bool: return who._arrived) or trip.time > 25.0:
+				_next(trip, "working")
+		"working":
+			var whom := _on_the_spot(trip)
+			var gives_up: bool = whom != null and (whom.state == "down" or whom._body.pose == "hands_up")
+			if gives_up and trip.time > ASKING:
+				_lead_away(trip, whom)
+			elif trip.time > LOOKING_ABOUT:
+				_back_to_the_car(trip)
+
+
+## Whoever they came for, where they are still there to be had (null: gone).
+func _on_the_spot(trip: Trip) -> Node3D:
+	return trip.target if is_instance_valid(trip.target) and _flat(trip.target.global_position, trip.place) < ON_THE_SPOT else null
+
+
+func _lead_away(trip: Trip, whom: Node3D) -> void:
+	whom.set_meta(&"led_away", true)
+	whom.remove_from_group("fair_game")
+	if whom.state == "down":
+		if whom.hurt_badly:  # (that is for an ambulance)
+			whom.needed = false
+			_back_to_the_car(trip)
+			return
+		whom.treated()
+		whom._back_to_walking()
+	whom.health = maxf(whom.health, 60.0)
+	_back_to_the_car(trip)
+	whom.needed = true
+	if not trip.crew.is_empty():
+		whom.do({"after": trip.crew[0], "near": 0.9, "pace": 2.2, "seconds": 60.0})
+
+
 func _next(trip: Trip, stage: String) -> void:
 	trip.stage = stage
 	trip.time = 0.0
@@ -289,7 +368,8 @@ func _behind(car: Node3D, side: float) -> Vector3:
 func _get_out(trip: Trip) -> void:
 	_next(trip, "walking")
 	var service: Dictionary = SERVICES[trip.kind]
-	var down: Vector3 = trip.target.global_position
+	var whom := _on_the_spot(trip) if trip.kind == "police" else trip.target
+	var down: Vector3 = whom.global_position if whom else trip.place
 	for i in 2:
 		var side := -1.0 if i == 0 else 1.0
 		var who := Strangers.make(world, self, rng, _behind(trip.car, side), &"crew", service["look"])
@@ -301,13 +381,24 @@ func _get_out(trip: Trip) -> void:
 			spot = trip.target.global_transform * Vector3(0.72 * side, 0.0, 0.35)
 		else:
 			var off := (who.global_position - down) * Vector3(1, 0, 1)
-			spot = down + off.normalized().rotated(Vector3.UP, 0.3 * side) * (HOSE_FROM if trip.kind == "fire" else DART_FROM)
-		who.do({"way": _way_round(trip.car, who.global_position, spot, side), "pace": CREW_PACE, "face": down, "carry": service["carry"] if i == 0 else "",
+			if trip.kind == "police":
+				who.add_to_group("police")  # (what you do before their eyes they have seen)
+				spot = down + off.normalized().rotated(Vector3.UP, 0.7 * side) * 1.4
+			else:
+				spot = down + off.normalized().rotated(Vector3.UP, 0.3 * side) * (HOSE_FROM if trip.kind == "fire" else DART_FROM)
+		var way := _way_round(trip.car, who.global_position, spot, side)
+		if _indoors(trip, down):
+			way = _way_round(trip.car, who.global_position, trip.door.origin, side) + [spot]
+		who.do({"way": way, "pace": CREW_PACE, "face": down, "carry": service["carry"] if i == 0 else "",
 				"prop": "hose" if trip.kind == "fire" else "", "pose": "kneel" if trip.kind == "ambulance" else "stand", "seconds": 600.0})
 	if trip.kind == "ambulance":
 		var reactions: Node = world.systems.get("reactions")
 		if reactions:
 			reactions.say(trip.crew[0], "medic_here", true)
+
+
+func _indoors(trip: Trip, at: Vector3) -> bool:
+	return trip.door != null and ((trip.door as Transform3D).affine_inverse() * at).z > 0.5
 
 
 ## Past the side of the car and not through it, when that is where they have to go.
@@ -432,7 +523,8 @@ func _back_to_the_car(trip: Trip) -> void:
 			who.get_node("Water").queue_free()
 		who._body.carrying = false
 		var side := -1.0 if i == 0 else 1.0
-		if not who.do({"way": [_behind(trip.car, side)], "pace": 2.2, "face": trip.car, "seconds": 600.0}):
+		var out: Array = [trip.door.origin] if _indoors(trip, who.global_position) else []
+		if not who.do({"way": out + [_behind(trip.car, side)], "pace": 2.2, "face": trip.car, "seconds": 600.0}):
 			who.needed = false  # (down, or running: they look after themselves)
 			trip.crew.remove_at(i)
 	if trip.crew.is_empty():

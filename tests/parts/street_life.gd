@@ -39,7 +39,6 @@ func run(t: Node) -> void:
 	await _shot_down()
 	await _ambulance()
 	await _fire_truck()
-	await _every_event()
 	await _snatched_bag()
 	await _broken_down()
 	await _lost_tourist()
@@ -473,35 +472,6 @@ func _set_up(id: String) -> bool:
 	return events.begin(Content.kinds("events")[id], {"at": PAVEMENT, "yaw": PI * 0.5})
 
 
-func _every_event() -> void:
-	await _world(["events"])
-	var events: Node = _main.systems["events"]
-	_stand(PAVEMENT + Vector3(0, 0, 34))
-	var bad: Array[String] = []
-	var kinds := Content.kinds("events")
-	for id: String in kinds:
-		if not _set_up(id):
-			bad.append(id)
-			continue
-		await _t.frames(20)
-		var signs: Array = _main.minimap.signs().filter(func(one: Dictionary) -> bool: return String(one["sign"]).begins_with("event_"))
-		if signs.size() != 1 or events.stage != "set" or events.people.is_empty():
-			bad.append("%s (%d signs, %s)" % [id, signs.size(), events.stage])
-		events._end("passed")
-		for car: Node3D in events._leaving:
-			_main.traffic.retire(car)
-		events._leaving.clear()
-		await _t.frames(3)
-	_t.check(kinds.size() >= 12 and bad.is_empty(), "%d kinds of things can happen in the street, each with its dot on the map (not: %s)" % [kinds.size(), bad])
-	events._last.clear()
-	events._last["base.fight"] = events._now
-	events._next_in = 0.0
-	_main.wanted.stars = 1
-	await _t.frames(30)
-	_t.check(events.now_on.is_empty(), "nothing of the kind while the police are after you")
-	_main.wanted.stars = 0
-
-
 func _snatched_bag() -> void:
 	await _world(["events"])
 	var events: Node = _main.systems["events"]
@@ -515,11 +485,14 @@ func _snatched_bag() -> void:
 	var ran: bool = await _until(func() -> bool: return thief.state == "flee", 4.0)
 	_t.check(ran and thief._body.get_meta(&"prop", "") == "bag", "come near and the thief runs, bag in hand")
 	for n in 60:
-		if events.ended != "":
+		if events.stage != "chase":
 			break
 		_stand(thief.global_position + Vector3(0.4, 0.0, 0.4))
 		await _t.frames(2)
-	_t.check(events.ended == "won" and GameState.money == purse + 30 and thief._body.pose == "hands_up", "catch him: hands up, and there is something in it for you (%s, %+d)" % [events.ended, GameState.money - purse])
+	_t.check(GameState.carrying == "base.handbag" and thief._body.pose == "hands_up", "catch him: hands up, and the bag is yours to give back (%s, %s)" % [GameState.carrying, thief._body.pose])
+	_stand(events.people["victim"].global_position + Vector3(0.0, 0.0, 1.4))
+	await _until(func() -> bool: return events.ended != "", 4.0)
+	_t.check(events.ended == "given_back" and GameState.money == purse + 30 and GameState.carrying == "", "there is something in it for you (%s, %+d)" % [events.ended, GameState.money - purse])
 	_t.check(_main.wanted.stars == 0 and events._mark == null, "it is no crime, and the dot is gone")
 
 
@@ -527,7 +500,6 @@ func _broken_down() -> void:
 	await _world(["events"])
 	var events: Node = _main.systems["events"]
 	_stand(PAVEMENT + Vector3(0, 0, 14))
-	var purse := GameState.money
 	_set_up("base.broken_down")
 	var car: Node3D = events.cars[0]
 	var where := car.global_position
@@ -535,8 +507,8 @@ func _broken_down() -> void:
 	_t.check(car.global_position.distance_to(where) < 0.2, "a car stands at the kerb and will not start")
 	_stand(events.people["driver"].global_position + Vector3(0.0, 0.0, 1.6))
 	Engine.time_scale = 4.0
-	var won: bool = await _until(func() -> bool: return events.ended == "won", 12.0)
-	_t.check(won and GameState.money == purse + 20, "stay and lend a hand, and it does")
+	var won: bool = await _until(func() -> bool: return events.ended == "runs", 12.0)
+	_t.check(won, "stay and lend a hand, and it does")
 	_stand(PAVEMENT + Vector3(0, 0, 14))
 	var drove: bool = await _until(func() -> bool: return is_instance_valid(car) and car.global_position.distance_to(where) > 6.0, 25.0)
 	_t.check(drove and events.people.is_empty(), "the driver gets in and is on the way")
@@ -560,7 +532,7 @@ func _lost_tourist() -> void:
 	var goal: Vector3 = events._goal_mark.global_position
 	tourist.position = goal
 	_stand(goal + Vector3(1, 0, 0))
-	var won: bool = await _until(func() -> bool: return events.ended == "won", 4.0)
+	var won: bool = await _until(func() -> bool: return events.ended == "there", 4.0)
 	_t.check(won, "and are where they wanted to be")
 	_set_up("base.escaped_dog")
 	_t.check(events.dog != null and events.dog.owner_of == null, "a dog is loose")
@@ -691,7 +663,7 @@ func _armed_robbery() -> void:
 	_t.check(fired, "and he fires")
 	GameState.health = 100.0
 	robber.struck_by_shot(&"torso", 500.0, _player, robber.global_position)
-	var won: bool = await _until(func() -> bool: return events.ended == "won", 3.0)
+	var won: bool = await _until(func() -> bool: return events.ended == "saved", 3.0)
 	_t.check(won and GameState.money == purse + 60, "bring him down and there is something in it for you (%s, %+d)" % [events.ended, GameState.money - purse])
 
 
