@@ -204,7 +204,7 @@ func _see_if_you_are_back() -> void:
 
 
 ## Somewhere to stand near by, out of your sight: with no house in between if there is such a
-## place, for they come straight to you.
+## place, for then they come straight to you.
 func _spot(one: Node3D) -> Vector3:
 	var you: Vector3 = world.wanted.player_position()
 	var round_the_corner := Vector3.INF

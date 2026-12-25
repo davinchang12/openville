@@ -1,5 +1,5 @@
 extends RefCounted
-## The pictures of the railway and the buses (tests/look.gd, part 6): a station by day and at
+## The pictures of the railway and the buses (tests/look.gd): a station by day and at
 ## night with its train in, the viaduct, a level crossing that is shut, what you see from a
 ## seat, a bus stop, and the line on the map.
 
@@ -136,12 +136,7 @@ func _inside(unit: int, called: String, window: bool) -> void:
 func _picture(called: String) -> void:
 	if _look._only != "" and not called.begins_with(_look._only):
 		return
-	RenderingServer.render_loop_enabled = true
-	for i in 4:
-		await RenderingServer.frame_post_draw
-	_look._print_cost(called)
-	_look.get_viewport().get_texture().get_image().save_png("%s/%s.png" % [_look._out, called])
-	RenderingServer.render_loop_enabled = false
+	await _look._drawn(called)
 
 
 ## You at the station, with the map in the corner and the one on the phone.
@@ -153,11 +148,26 @@ func _maps() -> void:
 	_main.camera_rig.snap_to_target()
 	await _look._wait(60)
 	await _picture("rails_hud")
+	# (Somewhere the train is faster than walking: the phone says so.)
+	GameState.money = 100
+	_main.wanted.clear()
+	_main.route.mark(_railway.calls()[0][0]["at"])
 	_main.phone.toggle()
 	_main.phone._show("map")
 	await _look._wait(30)
 	await _picture("rails_map")
 	_main.phone.toggle()
+	if not Materials.high_quality:
+		_look.get_tree().root.size = Vector2i(390, 844)
+		_main.touch.visible = true
+		_main.phone.toggle()
+		_main.phone._show("map")
+		await _look._wait(30)
+		await _picture("rails_map_upright")
+		_main.phone.toggle()
+		_main.touch.visible = false
+		_look.get_tree().root.size = Vector2i(1280, 720)
+	_main.route.mark(Vector3.INF)
 	_main.hud.visible = false
 
 
