@@ -414,7 +414,7 @@ func _what_is_seen(now: int) -> Array:
 		var near := 60.0
 		for car: Node3D in get_tree().get_nodes_in_group(&"on_wheels"):
 			var off := car.global_position.distance_to(you.global_position)
-			if off < near and absf(car.get("speed")) > 3.0 and camera.is_position_in_frustum(car.global_position):
+			if car != you and off < near and absf(car.get("speed")) > 3.0 and camera.is_position_in_frustum(car.global_position):
 				near = off
 				_other = car
 	var out := [_began, now]
