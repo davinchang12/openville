@@ -418,8 +418,9 @@ func _draw_over() -> void:
 			Icons.draw(_over, &"last_seen", last)
 
 	var inside: Array[Dictionary] = []
+	var to_px := _to_px(origin, yaw)
 	for one in _signs_here:
-		var at := to_map(one["at"], origin, yaw)
+		var at := to_px * Vector2(one["at"].x, one["at"].z)
 		if _in_window(at, 9.0):
 			inside.append({"sign": one["sign"], "at": at, "pin": one["pin"]})
 		elif one["pin"] != &"":
