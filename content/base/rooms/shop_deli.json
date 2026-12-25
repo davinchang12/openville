@@ -1,0 +1,27 @@
+{
+  "id": "base.shop_deli",
+  "name": {"en": "Deli", "id": "Toko deli"},
+  "license": "CC0-1.0",
+  "author": "Openville",
+  "aisle": 0.0,
+  "walls": {"color": "#f4ead2", "dado": "#e9e2d0", "dado_look": "tiles"},
+  "floor": {"color": "#e8e2d4", "look": "checks"},
+  "ambient": "#a0957f",
+  "pieces": [
+    {"put": "pendant", "at": [0, 1.7], "bright": 1.15, "color": "#7c2f2c", "reach": 4.2},
+    {"put": "pendant", "at": [0, 3.4], "bright": 1.15, "color": "#7c2f2c", "reach": 4.2},
+    {"put": "pendant", "at": [0.85, 4.65], "bright": 1.15, "color": "#7c2f2c", "reach": 3.6},
+    {"put": "shelf", "at": 1.55, "by": "left", "of": "deli", "wide": 1.45, "times": 2, "step": [0, 1.5], "tall": 1.9, "deep": 0.34},
+    {"put": "table", "at": [-1.15, 2.3], "tall": true, "wide": 0.62, "color": "#efebe2", "look": "stone", "card": "#7c2f2c"},
+    {"put": "shelf", "at": 1.5, "by": "right", "of": "bakery", "wide": 1.3, "tall": 1.45, "deep": 0.4, "own": 2},
+    {"put": "fridge", "at": 2.95, "by": "right", "wide": 1.2},
+    {"put": "counter", "at": [0, 4.65], "wide": 3.0, "color": "#7c2f2c", "top": "#efebe2", "till": -1.34, "top_look": "stone", "glass": true, "of": "cheese"},
+    {"put": "scales", "at": [1.2, 4.68], "up": 1.027},
+    {"put": "hams", "at": 0.4, "by": "back", "out": 0.3, "wide": 2.4, "up": 2.66},
+    {"put": "shelf", "at": 0.4, "by": "back", "of": "deli", "wide": 2.5, "tall": 0.97, "deep": 0.22, "up": 1.05, "own": 4},
+    {"put": "shelf", "at": -1.95, "by": "back", "of": "bakery", "wide": 1.0, "tall": 1.9, "deep": 0.36, "own": 6},
+    {"put": "menu_board", "at": 4.6, "by": "left", "wide": 1.5},
+    {"put": "poster", "at": 4.5, "by": "right", "up": 1.75, "wide": 0.7, "tall": 0.95, "own": 1},
+    {"put": "plant", "at": 1.85, "by": "front", "out": 0.3, "tall": 1.3}
+  ]
+}

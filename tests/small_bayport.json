@@ -214,6 +214,7 @@
 		"shops": {
 			"24H MARKET": {
 				"walk_in": true,
+				"room": "base.shop_market",
 				"hours": [
 					0,
 					24
@@ -222,6 +223,7 @@
 			},
 			"CORNER DELI": {
 				"walk_in": true,
+				"room": "base.shop_deli",
 				"hours": [
 					7,
 					22
@@ -230,6 +232,7 @@
 			},
 			"PIZZA SLICE": {
 				"walk_in": true,
+				"room": "base.shop_pizza",
 				"hours": [
 					11,
 					23
@@ -238,6 +241,7 @@
 			},
 			"HARBOR ARMS": {
 				"walk_in": true,
+				"room": "base.shop_guns",
 				"role": "gun_store",
 				"hours": [
 					8,
@@ -247,6 +251,7 @@
 			},
 			"THRIFT STORE": {
 				"walk_in": true,
+				"room": "base.shop_thrift",
 				"hours": [
 					10,
 					19
@@ -255,6 +260,7 @@
 			},
 			"MOTEL": {
 				"walk_in": true,
+				"room": "base.shop_motel",
 				"hours": [
 					0,
 					24

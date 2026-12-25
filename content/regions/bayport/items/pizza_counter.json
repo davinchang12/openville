@@ -6,21 +6,16 @@
 	},
 	"model": {
 		"parts": [
-			{
-				"type": "box",
-				"size": [
-					0.35,
-					0.06,
-					0.3
-				],
-				"color": "dark",
-				"offset": [
-					0,
-					0.03,
-					0
-				],
-				"material": "plastic"
-			}
+			{"type": "cylinder", "size": [0.31, 0.014, 0.31], "offset": [0, 0.007, 0], "color": "cup_white", "material": "plastic"},
+			{"type": "cylinder", "size": [0.23, 0.004, 0.23], "offset": [0, 0.016, 0], "color": "tape", "material": "plastic"},
+			{"type": "prism", "size": [0.17, 0.21, 0.016], "offset": [0, 0.026, 0], "color": "bun", "material": "plastic", "rot": [-90, 0, 0]},
+			{"type": "prism", "size": [0.15, 0.185, 0.008], "offset": [0, 0.037, 0.004], "color": "mustard", "material": "plastic", "rot": [-90, 0, 0]},
+			{"type": "capsule", "size": [0.034, 0.19, 0.034], "offset": [0, 0.034, 0.106], "color": "meatball", "material": "plastic", "rot": [0, 0, 90]},
+			{"type": "cylinder", "size": [0.036, 0.006, 0.036], "offset": [-0.03, 0.043, 0.06], "color": "ketchup", "material": "plastic"},
+			{"type": "cylinder", "size": [0.036, 0.006, 0.036], "offset": [0.032, 0.043, 0.05], "color": "ketchup", "material": "plastic"},
+			{"type": "cylinder", "size": [0.034, 0.006, 0.034], "offset": [0.0, 0.043, 0.0], "color": "ketchup", "material": "plastic"},
+			{"type": "sphere", "size": [0.02, 0.008, 0.014], "offset": [0.0, 0.043, 0.045], "color": "leaf", "material": "plastic"},
+			{"type": "sphere", "size": [0.018, 0.008, 0.013], "offset": [-0.01, 0.043, -0.04], "color": "leaf", "material": "plastic"}
 		]
 	},
 	"tags": [

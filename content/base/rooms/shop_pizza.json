@@ -1,0 +1,26 @@
+{
+  "id": "base.shop_pizza",
+  "name": {"en": "Pizzeria", "id": "Kedai pizza"},
+  "license": "CC0-1.0",
+  "author": "Openville",
+  "aisle": 0.0,
+  "walls": {"color": "#efdcba", "dado": "#a5402f", "dado_look": "tiles"},
+  "floor": {"color": "#c98f6a", "look": "tiles"},
+  "ambient": "#9c856c",
+  "pieces": [
+    {"put": "pendant", "at": [0.7, 2.0], "bright": 1.2, "color": "#3f6b4a", "reach": 4.4},
+    {"put": "pendant", "at": 2.0, "by": "left", "out": 0.65, "bright": 1.0, "color": "#3f6b4a", "reach": 3.0},
+    {"put": "pendant", "at": [0.85, 4.65], "bright": 1.1, "color": "#3f6b4a", "reach": 3.6},
+    {"put": "booth", "at": 2.0, "by": "left", "out": 0.64, "color": "#a5402f"},
+    {"put": "poster", "at": 2.0, "by": "left", "up": 1.85, "wide": 1.1, "tall": 0.75, "of": [0.08, 0.3, 0.05]},
+    {"put": "plant", "at": 3.75, "by": "left", "out": 0.35, "tall": 1.5},
+    {"put": "fridge", "at": 1.55, "by": "right", "wide": 1.1},
+    {"put": "shelf", "at": 2.95, "by": "right", "of": "pantry", "wide": 1.35, "tall": 1.9, "deep": 0.36},
+    {"put": "counter", "at": [0, 4.65], "wide": 3.0, "color": "#a5402f", "top": "#efebe2", "till": -1.34, "top_look": "stone", "glass": true, "of": "cheese"},
+    {"put": "pizzas", "at": [0.8, 4.65], "up": 1.027},
+    {"put": "oven", "at": -1.85, "by": "back", "wide": 1.1},
+    {"put": "shelf", "at": 0.5, "by": "back", "of": "pantry", "wide": 2.3, "tall": 0.56, "deep": 0.22, "up": 1.15, "own": 3},
+    {"put": "menu_board", "at": 0.5, "by": "back", "wide": 1.9},
+    {"put": "mat", "at": [0, 0.75], "wide": 1.5, "long": 0.8, "color": "#3f4a3c"}
+  ]
+}
