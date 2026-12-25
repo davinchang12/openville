@@ -33,7 +33,7 @@ func setup(world: Node) -> void:
 	_label.modulate.a = 0.0
 	world.hud._root.add_child(_label)
 	_fit()
-	get_viewport().size_changed.connect(_fit)
+	get_viewport().size_changed.connect(_fit, CONNECT_DEFERRED)  # (the HUD goes first)
 	world.hud.add_passing(_label, 3, false, true)
 
 

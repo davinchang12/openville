@@ -117,9 +117,15 @@ func _all_at_once(t: Node, world: Node) -> void:
 				hud._subtitle_time = 0.0
 				await _settled(t)
 				there.erase("words")
+				# (Those that come and go may have gone, or moved up.)
+				for passing: Array in [["notice", hud._notice], ["name", district._label], ["clock", card._clock]]:
+					there.erase(passing[0])
+					if hud._shows(passing[1]) and passing[1].self_modulate.a > 0.0:
+						there[passing[0]] = passing[1].get_global_rect()
 				var task: Rect2 = card._task.get_global_rect()
-				if hud.waiting(card._task) or card._task.modulate.a < 1.0 or not clear.encloses(task) or there.values().any(func(other: Rect2) -> bool: return other.intersects(task.grow(-0.5))):
-					over.append("task %s, waiting %s, once nobody speaks" % [task, hud.waiting(card._task)])
+				var under := there.keys().filter(func(other: String) -> bool: return (there[other] as Rect2).intersects(task.grow(-0.5))).map(func(other: String) -> String: return "%s %s" % [other, there[other]])
+				if hud.waiting(card._task) or card._task.modulate.a < 1.0 or not clear.encloses(task) or not under.is_empty():
+					over.append("task %s, waiting %s, once nobody speaks, over %s" % [task, hud.waiting(card._task), under])
 				print("  (the task waits for what is said on a screen of %s)" % one[0])
 		t.check(over.is_empty(), "on a screen of %s with %s kept clear, %s, everything there can be at once has a place of its own %s" % [one[0], one[1], "by finger" if one[2] else "by keys", over])
 	hud.keep_clear(Vector4.ZERO)

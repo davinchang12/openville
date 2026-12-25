@@ -24,6 +24,8 @@ const FROM_SPEED := 11.0
 const STANDS := 0.9
 const LONGEST := 9.0
 const RUN_UP := 45.0
+## To either side of the line over a ramp, where nobody stops to talk (m).
+const FREE := 4.0
 const DEEP := 1.6  # m of the ramp under the ground, where that falls away
 
 var world: Node
@@ -80,6 +82,15 @@ func all() -> Array:
 ## A ramp by its id (null: not in this world).
 func ramp(id: String) -> Node3D:
 	return _ramps.get(id)
+
+
+## On the run-up of a ramp, or where a car comes down behind it?
+func on_the_way(at: Vector3) -> bool:
+	for one: Node3D in _ramps.values():
+		var there: Vector3 = one.global_transform.affine_inverse() * at
+		if absf(there.x) < FREE and absf(there.z) < RUN_UP and absf(there.y) < 6.0:
+			return true
+	return false
 
 
 ## Known on the map once it is done, or while you are not far from it.

@@ -336,6 +336,8 @@ func _jumps() -> void:
 	var came := {}
 	var note := func(id: String, metres: float, good: bool) -> void: came[id] = [metres, good]
 	jumps.flown.connect(note)
+	var stops := _stops_on_the_way(jumps)
+	_t.check(stops[0].is_empty() and stops[1] > 0, "nobody stops to talk on the run-up of a ramp, or where you come down (%d places by the shore's; on the way: %s)" % [stops[1], stops[0]])
 	var good := 0
 	for one: Dictionary in jumps.all():
 		var id := String(one["id"])
@@ -367,7 +369,57 @@ func _jumps() -> void:
 	_t.check(gone and jumps.done.size() == good and jumps.all_paid, "and they are in the save")
 
 
-var _last := ""  # where the car of `_off_it` last had its wheels down
+var _last := ""  # where the car of `_off_it` last had its wheels down, and what happened to it
+
+
+## Nobody on it for as long as the run takes: a free ramp is what is asked for. (Whoever is
+## run over costs the car as much as they do anywhere, and three of them wreck it.)
+func _keep_free(at: Transform3D) -> void:
+	for other: Node3D in Nearby.around(&"on_wheels", at.origin, 60.0):
+		if other.get("traffic") != null:
+			other.traffic.retire(other)
+	for one: Node3D in Nearby.around(&"npc", at.origin, 60.0):
+		if absf((at.affine_inverse() * one.global_position).x) < 6.0 and not one.is_queued_for_deletion():
+			one.queue_free()
+
+
+## How many places to stop and talk, sit or wait round the blocks by the shore's ramps are on
+## the way of one, and how many there are in all.
+func _stops_on_the_way(jumps: Node3D) -> Array:
+	var scenarios: Node = _main.systems["scenarios"]
+	var someone: Node3D
+	for one: Node3D in _t.get_tree().get_nodes_in_group("npc"):
+		if one.get("role") == &"pedestrian" and one._own_round.is_empty() and not one.is_queued_for_deletion():
+			someone = one
+			break
+	if someone == null:
+		return [["nobody about to ask"], 0]
+	var on: Array[String] = []
+	var count := 0
+	var was: Vector2i = someone.block
+	for one: Dictionary in jumps.all():
+		if not one["at"].has("shore"):
+			continue
+		var ramp: Transform3D = jumps.ramp(String(one["id"])).global_transform
+		someone.block = someone.CityPlan.of(someone._cfg).nearest_block(Vector2(ramp.origin.x, ramp.origin.z))
+		for spot: Dictionary in scenarios._look_round(someone):
+			var to: Vector3 = ramp.affine_inverse() * (spot["at"] as Vector3)
+			count += 1
+			if absf(to.x) < 3.0 and absf(to.z) < 40.0:
+				on.append("%s: a %s %.0f m on, %.1f aside" % [one["id"], spot["place"], -to.z, to.x])
+	someone.block = was
+	return [on, count]
+
+
+## Who and what is within 4 m of the line over a ramp.
+func _by_the_line(at: Transform3D, but: Node3D) -> Array[String]:
+	var out: Array[String] = []
+	for group: StringName in [&"on_wheels", &"vehicle", &"npc", &"animal"]:
+		for one: Node3D in Nearby.around(group, at * Vector3(0, 0, -10.0), 45.0):
+			var there: Vector3 = at.affine_inverse() * one.global_position
+			if one != but and absf(there.x) < 4.0:
+				out.append("%s %.0f m on, %.1f aside, %.1f up" % [one.get("vehicle_id") if one.get("vehicle_id") else "%s, %s," % [one.get("role"), one.get("state")], -there.z, there.x, there.y])
+	return out
 
 
 ## A run at a ramp, from 30 m before it and already going so fast (m/s).
@@ -375,9 +427,7 @@ func _off_it(at: Transform3D, speed: float) -> void:
 	var from := at * Vector3(0, 0, 30.0)
 	_put(Vector3(from.x, Places.ground(_main, from), from.z))
 	_main.terrain.build_near_now(at.origin)
-	for other: Node3D in Nearby.around(&"on_wheels", at.origin, 60.0):
-		if other.get("traffic") != null:
-			other.traffic.retire(other)
+	_keep_free(at)
 	await _t.frames(3)
 	var car: Node3D = _main.spawn_taken_vehicle("base.supercar", _main.player.global_position + Vector3.UP * 0.2, at.basis.get_euler().y)
 	await _t.frames(3)
@@ -389,8 +439,25 @@ func _off_it(at: Transform3D, speed: float) -> void:
 	var over := func(_id: String, _metres: float, _good: bool) -> void: ended[0] = true
 	jumps.flown.connect(over)
 	_last = "never got there"
+	var touched: Array[String] = []
+	var way: Array[String] = []
+	var by_it := _by_the_line(at, car)
+	var hurt: Array[String] = []
+	var health: float = car.health
 	for k in 60 * 9:
+		if k % 6 == 0:
+			_keep_free(at)
 		var here: Vector3 = at.affine_inverse() * car.global_position
+		for i in car.get_slide_collision_count():
+			var hit: KinematicCollision3D = car.get_slide_collision(i)
+			if hit.get_normal().y < 0.6 and touched.size() < 6 and hit.get_collider() is Node:
+				var what: Node = hit.get_collider()
+				touched.append("%s %s at %.0f m on" % [what.get_parent().name, what.get("vehicle_id") if what.get("vehicle_id") else what.name, -(at.affine_inverse() * hit.get_position()).z])
+		if here.z < 2.0 and here.z > -40.0 and (k % 4 == 0 or here.z < -6.0 and here.z > -14.0):
+			way.append("%.0f:%.1f%s" % [-here.z, here.y, "" if car.on_ground else "^"])
+		if car.health < health and hurt.size() < 8:
+			hurt.append("%.0f at %.0f m on" % [health - car.health, -here.z])
+		health = car.health
 		if ended[0] == false and car.on_ground:
 			_last = "last on the ground %.0f m on, %.1f aside, %.1f up, at %.0f m/s" % [-here.z, here.x, here.y, car.speed]
 		if here.z > -14.0:
@@ -408,6 +475,7 @@ func _off_it(at: Transform3D, speed: float) -> void:
 	for key: String in ["move_left", "move_right", "move_forward"]:
 		_press(key, false)
 	jumps.flown.disconnect(over)
+	_last += "; touched %s; by the line %s, then %s; its way %s; at the end %.0f health, impact %.0f, wrecked %s, fallen %s, sunk %s, you %s, jump on %s" % [touched, by_it, _by_the_line(at, car), " ".join(way), car.health, car.last_impact, car.wrecked, car.fallen, car.sunk, "in it" if _main.player.vehicle == car else "out of it", jumps._up.get("id", "none")] + "; %d stars; hurt by %s" % [_main.wanted.stars, hurt]
 	_main.player.exit_vehicle()
 	car.queue_free()
 	GameState.heal(100.0)
