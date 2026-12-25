@@ -2,8 +2,8 @@ extends Node
 ## Gets things ready before they are needed: what takes longer to make than a picture has is
 ## seen as a stumble when it is made at the moment it first comes into sight.
 ##
-## - The shape of what people take in hand and what is hidden about the place, and of every
-##   kind of vehicle there is here (core/recipe.gd): a little in every
+## - The shape of what people take in hand or on their back and what is hidden about the
+##   place, and of every kind of vehicle there is here (core/recipe.gd): a little in every
 ##   frame until all are done, more of it while a menu is open. What is needed before its
 ##   turn is finished on the spot, as ever.
 ## - The skin of every kind of animal (core/animal_mesh.gd): likewise, those of the street
@@ -20,6 +20,8 @@ extends Node
 const ShaderWarmth := preload("res://core/shader_warmth.gd")
 const LettersReady := preload("res://core/letters_ready.gd")
 const Attachments := preload("res://core/attachments.gd")
+const Parachute := preload("res://core/parachute.gd")
+const Salvage := preload("res://core/salvage.gd")
 const Screen := preload("res://core/screen.gd")
 const AnimalBody := preload("res://core/animal_body.gd")
 const Humanoid := preload("res://core/humanoid.gd")
@@ -49,10 +51,12 @@ func setup(world: Node) -> void:
 	letters.setup.call_deferred(world)  # (when all who say something stand)
 	for id: String in Content.weapons:
 		_models.append(Attachments.on(id, []).get("model", {}))
-	_models.append(Humanoid.BROOM)
+	_models.append_array([Parachute.PACK, Salvage.TANK, Humanoid.BROOM])
 	for find: Dictionary in Content.kinds("finds").values():
 		if find.has("model"):
 			_models.append(find["model"])
+	for item: Dictionary in Content.items.values():
+		_models.append(item.get("model", {}))
 	for id in _kinds():
 		_models.append(Content.vehicles[id].get("model", {}))
 		for what in ["engine_sound", "siren_sound"]:
