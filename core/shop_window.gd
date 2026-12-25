@@ -51,6 +51,7 @@ var _kit: RefCounted  # (a StreetKit, for its shapes)
 var _parts := []
 var _lit := []
 var _dice := RandomNumberGenerator.new()
+var _next := 0  # which color is picked first: another for each variant (-1: that was it)
 
 
 ## What a shop of this name sells, by the region.
@@ -81,6 +82,7 @@ func _made(kit: RefCounted, kind: String, which: int, work: Callable) -> Array:
 	_dice.seed = hash([kind, which])
 	for k in 4:  # (seeds this near each other begin alike)
 		_dice.randi()
+	_next = hash(kind) % 100 + which
 	work.call(self)
 	return [_front_of(_kit.joined(_parts)), _front_of(_kit.joined(_lit)) if not _lit.is_empty() else [], _lit[0][2] if not _lit.is_empty() else Color.BLACK]
 
@@ -195,7 +197,9 @@ func _glow(what: String, size: Vector3, at: Vector3, color: Color) -> void:
 
 
 func _pick(colors: Array) -> Color:
-	return colors[_dice.randi() % colors.size()]
+	var which := _next if _next >= 0 else _dice.randi()
+	_next = -1
+	return colors[which % colors.size()]
 
 
 ## Something round, turned about its middle: (how wide to each side, how high) from the foot up.
@@ -205,6 +209,7 @@ func _turned(called: String, outline: Array, at: Vector3, color: Color, size := 
 
 func _bottle(at: Vector3, color: Color, tall := 0.3) -> void:
 	_turned("bottle", [Vector2(0.13, 0.0), Vector2(0.135, 0.6), Vector2(0.05, 0.78), Vector2(0.045, 1.0)], at, color, tall)
+	_card(Vector2(tall * 0.035, tall * 0.4), at + Vector3(tall * 0.08, tall * 0.36, -0.034), color.lightened(0.45))
 
 
 func _cup(at: Vector3, color: Color, size := 1.0) -> void:
@@ -239,7 +244,7 @@ func _card(size: Vector2, at: Vector3, color: Color) -> void:
 func _along(kind: String, one: Callable) -> void:
 	var end: float = WIDE[kind] * 0.5 - 0.03
 	var x := -end
-	while x < end - 0.04:
+	while x < end - 0.1:
 		x += one.call(x)
 
 
@@ -519,7 +524,7 @@ func bikes() -> void:
 
 
 func _guitar(at: Vector3, size: float) -> void:
-	var wood := _pick([Color("b5652f"), Color("8f2f2a"), Color("d9a35c")])
+	var wood := _pick([Color("b5652f"), Color("8f2f2a"), Color("d9a35c"), Color("2f5a6e")])
 	for part: Array in [[0.34, 0.2], [0.26, 0.42]]:
 		_put("disc", Vector3(part[0] * size, part[0] * size, 1), at + Vector3(0, float(part[1]) * size, -0.015), wood.darkened(0.45))
 		_put("disc", Vector3((part[0] - 0.03) * size, (part[0] - 0.03) * size, 1), at + Vector3(0, float(part[1]) * size, -0.03), wood)
@@ -572,8 +577,8 @@ func tyres() -> void:
 	for k in 5:
 		var out := Vector3(cos(k * TAU / 5.0 + 0.3), sin(k * TAU / 5.0 + 0.3), 0)
 		_rod(Vector3(0, 0.84, 0) + out * 0.02, Vector3(0, 0.84, 0) + out * 0.17, 0.045, STEEL)
-	_card(Vector2(0.6, 0.2), Vector3(0, 1.4, 0.06), BRIGHT[2])
-	_card(Vector2(0.44, 0.05), Vector3(0, 1.4, 0.055), DARK)
+	_card(Vector2(0.6, 0.2), Vector3(0, 1.4, 0.06), _pick(BRIGHT))
+	_card(Vector2(0.44, 0.05), Vector3(0, 1.4, 0.055), PAPER)
 
 
 func phones() -> void:
@@ -625,7 +630,7 @@ func washers() -> void:
 		_put("disc", Vector3(0.05, 0.05, 1), Vector3(0.24, y + 0.67, -0.056), DARK)
 		_ring(0.25, 0.195, Vector3(0, y + 0.31, -0.045), STEEL, 16)
 		_put("disc", Vector3(0.4, 0.4, 1), Vector3(0, y + 0.31, -0.052), Color("38505c"))
-		if _dice.randf() < 0.7:  # (somebody's washing in it)
+		if level == 0 or _dice.randf() < 0.5:  # (somebody's washing in it)
 			for k in 3:
 				_put("disc", Vector3(0.17, 0.12, 1), Vector3((k - 1) * 0.08, y + 0.22 + 0.03 * (k % 2), -0.056), _pick(COLORS))
 
@@ -695,9 +700,9 @@ func cafe() -> void:
 
 ## Bowls that steam, with their sticks across them, under a paper lantern.
 func noodles() -> void:
-	var red := _pick([Color("d8453a"), Color("e8903a"), Color("f0e2c4")])
+	var red := _pick([Color("d8453a"), Color("e8903a"), Color("f0e2c4"), Color("f2c14e")])
 	_rod(Vector3(0, 1.5, 0), Vector3(0, 1.8, 0), 0.012, DARK)
-	_glow("bloom", Vector3(0.28, 0.32, 0.14), Vector3(0, 1.33, 0), red)
+	_glow("bush", Vector3(0.28, 0.32, 0.14), Vector3(0, 1.33, 0), red)
 	for y: float in [1.18, 1.49]:
 		_put("jar", Vector3(0.12, 0.03, 0.09), Vector3(0, y, 0), DARK)
 	_stool(0.0)
@@ -715,7 +720,7 @@ func sweets() -> void:
 	var tastes := [Color("f3b6c8"), Color("f6ecd2"), Color("8a5a3c"), Color("a8dcc0"), Color("f2c14e")]
 	_put("cone", Vector3(0.26, 0.46, 0.13), Vector3(0, 1.16, 0), Color("d9a35c"), Vector3(0, 0, 180))
 	for k in 3:
-		_put("bloom", Vector3(0.24, 0.22, 0.14), Vector3([-0.08, 0.08, 0.0][k], [1.44, 1.44, 1.56][k], 0), tastes[(k + _dice.randi()) % 5])
+		_put("bush", Vector3(0.24, 0.22, 0.14), Vector3([-0.08, 0.08, 0.0][k], [1.44, 1.44, 1.56][k], 0), tastes[(k + _dice.randi()) % 5])
 	for k in 4:
 		var x := (k - 1.5) * 0.14
 		_put("cone", Vector3(0.09, 0.17, 0.08), Vector3(x, COUNTER_Y + 0.09, 0), Color("d9a35c"), Vector3(0, 0, 180))
@@ -791,7 +796,7 @@ func pictures() -> void:
 
 ## What is on tonight, or this week: core/posters.gd draws it.
 func posters() -> void:
-	Posters.pin(_parts, _dice.randi(), Transform3D(Basis.from_scale(Vector3(1.25, 1.25, 1.0)), Vector3(0, 0.86, 0.05)))
+	Posters.pin(_parts, _next, Transform3D(Basis.from_scale(Vector3(1.25, 1.25, 1.0)), Vector3(0, 0.86, 0.05)))
 
 
 # --- By the harbour ----------------------------------------------------------------------------
@@ -805,7 +810,7 @@ func ropes() -> void:
 	for k in 5:
 		_put("jar", Vector3(0.42 - 0.02 * (k % 2), 0.075, 0.14), Vector3(-0.2, 0.04 + k * 0.078, 0), Color("cdb27c") if k % 2 == 0 else Color("b4975f"))
 	var at := Vector3(0.24, 0.12, 0)
-	var iron := _pick([DARK, Color("35506b"), BRASS])
+	var iron := _pick([DARK, Color("35506b"), BRASS, Color("8f2f2a")])
 	_rod(at, at + Vector3(0, 0.95, 0), 0.06, iron)
 	_rod(at + Vector3(-0.15, 0.74, 0), at + Vector3(0.15, 0.74, 0), 0.05, iron)
 	_ring(0.075, 0.045, at + Vector3(0, 1.0, 0), iron, 10)
@@ -837,7 +842,7 @@ func chairs() -> void:
 	for x: float in [-0.33, 0.33]:
 		_put("jar", Vector3(0.15, 0.36, 0.14), Vector3(x, 0.32, 0), cloth.darkened(0.06))
 		_put("bloom", Vector3(0.17, 0.13, 0.14), Vector3(x, 0.52, 0), cloth)
-	_put("bloom", Vector3(0.24, 0.24, 0.08), Vector3(0.04, 0.5, -0.05), _pick(BRIGHT), Vector3(0, 0, 40))
+	_put("bead", Vector3(0.24, 0.24, 0.08), Vector3(0.04, 0.5, -0.05), _pick(BRIGHT), Vector3(0, 0, 20))
 	# Rolls of cloth on a rail over it.
 	for k in 4:
 		_put("jar", Vector3(0.15, 0.48, 0.11), Vector3((k - 1.5) * 0.2, 1.36, 0.02), _pick(COLORS))

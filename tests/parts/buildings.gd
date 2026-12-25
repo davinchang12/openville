@@ -223,6 +223,7 @@ func _check_goods(t: Node) -> void:
 ## Every shop of a city has its own goods in its window, and one with another name for the
 ## same trade what the first of them has.
 func _check_whose_goods(t: Node) -> void:
+	t.small_bayport(false)  # (the whole city)
 	for region_id: String in ["bayport", "jakarta"]:
 		var cfg: Dictionary = Content.regions[region_id]["city"]
 		var sells: Dictionary = cfg["buildings"]["sells"]
@@ -242,6 +243,7 @@ func _check_whose_goods(t: Node) -> void:
 					if lot.get("trade", "") != first:
 						wrong.append(lot["name"])
 	t.check(renamed > 20 and wrong.is_empty(), "the second bike shop has bikes too, whatever it is called (%d shops; not: %s)" % [renamed, wrong])
+	t.small_bayport()
 
 
 # --- Roads ----------------------------------------------------------------------------------
@@ -255,9 +257,12 @@ func _check_roads(t: Node, main: Node) -> void:
 		var arrays := road.mesh.surface_get_arrays(0)
 		var v: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		var c: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
-		for k in range(0, v.size(), 6):
-			if c[k].is_equal_approx(white) or absf(c[k].r - white.r) + absf(c[k].g - white.g) + absf(c[k].b - white.b) < 0.02:
-				lines.append([(v[k] + v[k + 2]) * 0.5, (v[k + 1] + v[k + 5]) * 0.5])
+		var painted := PackedVector3Array()  # (six points to a piece)
+		for k in v.size():
+			if absf(c[k].r - white.r) + absf(c[k].g - white.g) + absf(c[k].b - white.b) < 0.02:
+				painted.append(v[k])
+		for k in range(0, painted.size(), 6):
+			lines.append([(painted[k] + painted[k + 2]) * 0.5, (painted[k + 1] + painted[k + 5]) * 0.5])
 	var ends := {}  # what ends where, by the metre: [where, which way its line goes from there]
 	var sharpest := 0.0
 	var met := 0

@@ -21,7 +21,10 @@ const ONWARD := 0.72
 ## How far each piece of a road's end is cut up where another road's asphalt may stop its paint.
 const END_PIECES := 16
 ## How many pieces of a road from its end on may lie on another that meets it there.
-const NEAR := 5
+const NEAR := 8
+## Paint keeps off another road's asphalt but for this much at its edge (m): two roads that
+## leave a village as one have the same edge lines, until they part.
+const SHARED := 0.25
 
 
 func setup(network: RefCounted) -> void:
@@ -44,13 +47,20 @@ func setup(network: RefCounted) -> void:
 		# The roads whose asphalt this one's paint keeps off, at either end.
 		var before := _crossed(arms[edge["a"]], first)
 		var after := _crossed(arms[edge["b"]], last)
+		var first_before := _crossed(arms[edge["a"]], first, true)
+		var first_after := _crossed(arms[edge["b"]], last, true)
 		var start := 0
 		while start < points.size() - 1:
 			var end := mini(start + CHUNK_POINTS, points.size() - 1)
 			var surfaces := {asphalt: PackedVector3Array(), white: PackedVector3Array(), yellow: PackedVector3Array()}
 			for k in range(start, end):
 				var others := (before if k < NEAR else []) + (after if k >= points.size() - 1 - NEAR else [])
-				var pieces := _pieces(way, k) if others.is_empty() else END_PIECES
+				var middles := (first_before if k < NEAR else []) + (first_after if k >= points.size() - 1 - NEAR else [])
+				var pieces := END_PIECES
+				if not _on_another(others, points[k], half * 3.0) and not _on_another(others, points[k + 1], half * 3.0):
+					pieces = _pieces(way, k)
+					others = []
+					middles = []
 				# Dashes: the first DASH meters of every segment.
 				var dash := minf(1.0, DASH / maxf(points[k].distance_to(points[k + 1]), 0.01))
 				for n in pieces:
@@ -63,10 +73,10 @@ func setup(network: RefCounted) -> void:
 					_strip(surfaces[asphalt], a, b, side_a, side_b, -half, half, LIFT)
 					for s in [-1.0, 1.0]:
 						var o: float = s * line
-						if _on_another(others, (a + b) * 0.5 + (side_a + side_b) * 0.5 * o, line):
+						if _on_another(others, (a + b) * 0.5 + (side_a + side_b) * 0.5 * o, line - SHARED):
 							continue
 						_strip(surfaces[white], a, b, side_a, side_b, o - EDGE_LINE * 0.5, o + EDGE_LINE * 0.5, LIFT + 0.01)
-					if t0 < dash - 0.01 and not _on_another(others, (a + b) * 0.5, line):
+					if t0 < dash - 0.01 and not _on_another(middles, (a + b) * 0.5, line):
 						t1 = minf(t1, dash)
 						_strip(surfaces[yellow], a, _on(way, k, t1), side_a, _side(way, k, t1), -CENTER_LINE * 0.5, CENTER_LINE * 0.5, LIFT + 0.01)
 			_add(surfaces, asphalt, half, look, index)
@@ -159,10 +169,15 @@ static func _beyond(here: Array, arm: Dictionary) -> Vector3:
 	return here[arm["on"]]["points"][1] if arm["on"] != null else arm["points"][0] * 2.0 - arm["points"][1]
 
 
-## The roads that meet this one there without being its way on.
-static func _crossed(here: Array, arm: Dictionary) -> Array:
+## The roads that meet this one there without being its way on. middles: only those that
+## have the right to a line down their middle before it, which of two that leave together is
+## the one built first.
+static func _crossed(here: Array, arm: Dictionary, middles := false) -> Array:
 	var out := []
+	var own := here.find_custom(func(one: Dictionary) -> bool: return is_same(one, arm))
 	for k in here.size():
+		if middles and k > own and (here[k]["out"] as Vector3).dot(arm["out"]) > 0.9:
+			continue
 		if not is_same(here[k], arm) and arm["on"] != k and (here[k]["points"][0] as Vector3).distance_to(arm["points"][0]) < 0.5:
 			out.append(here[k])
 	return out
@@ -177,7 +192,9 @@ static func _on_another(arms: Array, p: Vector3, reach: float) -> bool:
 			var along := (points[k + 1] - points[k]) * Vector3(1, 0, 1)
 			var from := (p - points[k]) * Vector3(1, 0, 1)
 			var t := from.dot(along) / maxf(along.length_squared(), 0.01)
-			if t >= 0.0 and t <= 1.0 and from.distance_to(along * t) < reach:
+			if (t < 0.0 and k == 0) or (t > 1.0 and k == points.size() - 2):
+				continue
+			if from.distance_to(along * clampf(t, 0.0, 1.0)) < reach:
 				return true
 	return false
 
