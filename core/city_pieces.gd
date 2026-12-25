@@ -24,6 +24,7 @@ const IRON := Color("2f3136")
 const WHITE := Color("f6f3ea")
 const WARM := Color("ffd9a0")
 const STRIPES := [Color("e8574f"), Color("2ea3a0"), Color("f0b429"), Color("3f7fc4"), Color("ef7fa8")]
+const FRUIT := [Color("e2813a"), Color("c4473c"), Color("7fa648"), Color("e5c53f"), Color("8b5d7c")]
 const HULLS := [Color("f6f3ea"), Color("24365c"), Color("f6f3ea"), Color("8f2f2a"), Color("2f6d6a")]
 
 ## How high the land is under the city's level where nobody has said (m).
@@ -110,8 +111,8 @@ static func _towel(kit: RefCounted, at: Transform3D, own: RandomNumberGenerator)
 ## A ribbon of stone that winds along a promenade `long` long, `swing` to either side of z,
 ## from `near` to `far` off the line it follows.
 static func _wave(long: float, z: float, near: float, far: float, swing: float) -> Array:
-	var turns := maxf(1.0, roundf(long / 9.0))
-	var steps := int(turns) * 16
+	var turns := maxf(1.0, roundf(long / 13.0))
+	var steps := int(turns) * 22
 	var v := PackedVector3Array()
 	for k in steps:
 		var ends: Array[Vector3] = []
@@ -237,21 +238,75 @@ static func _string(kit: RefCounted, a: Vector3, b: Vector3, which: int) -> void
 		kit.put(kit.unit("bead"), Transform3D(Basis.from_scale(Vector3(0.34, 0.4, 0.34)), at), color, "light", MAIN, color * 1.1)
 
 
+## A market stall: boxes of fruit sloping to who comes by, under a striped awning.
 static func _stall(kit: RefCounted, at: Transform3D, own: int) -> void:
 	kit.push(at)
-	var color: Color = STRIPES[own % STRIPES.size()]
-	_box(kit, Vector3(3.2, 1.0, 1.6), Vector3(0, 0.5, 0), WHITE)
-	_box(kit, Vector3(3.3, 0.08, 1.8), Vector3(0, 1.03, 0), PLANK, "wood")
-	for x: float in [-1.5, 1.5]:
-		_box(kit, Vector3(0.08, 2.4, 0.08), Vector3(x, 1.2, -0.75), IRON, "plastic")
-		_box(kit, Vector3(0.08, 2.4, 0.08), Vector3(x, 1.2, 0.75), IRON, "plastic")
-	for k in 6:
-		_box(kit, Vector3(0.6, 0.06, 2.5), Vector3((k - 2.5) * 0.6, 2.46, 0), color if k % 2 == 0 else WHITE, "cloth")
-	_box(kit, Vector3(3.0, 0.08, 0.08), Vector3(0, 2.3, -0.9), WARM, "light")
-	for k in 7:
-		kit.put(kit.unit("bead"), Transform3D(Basis.from_scale(Vector3.ONE * 0.26), Vector3((k - 3) * 0.42, 1.18, -0.3 + 0.3 * (k % 3))), STRIPES[(k + own) % STRIPES.size()], "paint", FINE)
 	kit.solid(Vector3(3.2, 1.0, 1.6), Vector3(0, 0.5, 0))
+	kit.put(CityShapes.keep(["stall", own % STRIPES.size()], func() -> Array: return _stall_shape(kit, own % STRIPES.size())), Transform3D.IDENTITY, Color.WHITE)
+	kit.put(CityShapes.keep(["stall's fruit", own % STRIPES.size()], func() -> Array: return _stall_fruit(kit, own % STRIPES.size())), Transform3D.IDENTITY, Color.WHITE, "paint", FINE)
+	kit.put(CityShapes.keep(["stall's awning", own % STRIPES.size()], func() -> Array: return _awning(STRIPES[own % STRIPES.size()])), Transform3D.IDENTITY, Color.WHITE)
+	kit.put(kit.unit("box"), kit.sized(Vector3(3.4, 0.3, 2.4), Vector3(0, 2.5, 0)), Color.WHITE, "paint", SHADE)
+	kit.put(kit.unit("box"), kit.sized(Vector3(3.0, 1.0, 1.4), Vector3(0, 0.5, 0)), Color.WHITE, "paint", SHADE)
+	for x: float in [-0.8, 0.8]:
+		kit.put(kit.unit("bead"), kit.sized(Vector3.ONE * 0.16, Vector3(x, 2.12, -0.5)), WARM, "light", FINE, WARM)
 	kit.pop()
+
+
+static func _stall_shape(kit: RefCounted, which: int) -> Array:
+	var parts := []
+	var add := func(what: String, size: Vector3, place: Vector3, color: Color, rot := Vector3.ZERO) -> void:
+		parts.append([kit.unit(what), kit.sized(size, place, rot), color])
+	for x: float in [-1.5, 1.5]:
+		for z: float in [-0.75, 0.75]:
+			add.call("box", Vector3(0.08, 2.4 if z < 0.0 else 2.75, 0.08), Vector3(x, 1.2 if z < 0.0 else 1.375, z), PLANK.darkened(0.35))
+	# Planks across the front of it, and a table that slopes.
+	for k in 4:
+		add.call("box", Vector3(3.1, 0.17, 0.04), Vector3(0, 0.14 + k * 0.2, -0.72), PLANK.darkened(0.06 * (k % 2)))
+		add.call("box", Vector3(0.04, 0.17, 1.4), Vector3(-1.52, 0.14 + k * 0.2, 0), PLANK.darkened(0.06 * (k % 2)))
+		add.call("box", Vector3(0.04, 0.17, 1.4), Vector3(1.52, 0.14 + k * 0.2, 0), PLANK.darkened(0.06 * (k % 2)))
+	add.call("box", Vector3(3.2, 0.06, 1.6), Vector3(0, 0.98, 0), PLANK, Vector3(-9, 0, 0))
+	for k in 5:
+		var x := (k - 2) * 0.62
+		add.call("box", Vector3(0.56, 0.16, 1.2), Vector3(x, 1.08, -0.05), PLANK.lightened(0.2), Vector3(-9, 0, 0))
+		# (What is in it, seen from too far off for one fruit and the next.)
+		add.call("slab", Vector3(0.48, 1.0, 1.0), Vector3(x, 1.168, -0.05), FRUIT[(k + which) % FRUIT.size()].darkened(0.12), Vector3(-9, 0, 0))
+	return kit.joined(parts)
+
+
+static func _stall_fruit(kit: RefCounted, which: int) -> Array:
+	var parts := []
+	for k in 5:
+		for n in 8:
+			var at := Vector3((k - 2) * 0.62 + (n % 2 - 0.5) * 0.25, 1.1 + 0.043 * (n / 2), -0.5 + 0.29 * (n / 2))
+			parts.append([kit.unit("bloom"), kit.sized(Vector3(0.25, 0.2, 0.25), at), FRUIT[(k + which) % FRUIT.size()].lightened(0.07 * (n % 3))])
+	return kit.joined(parts)
+
+
+## Cloth in stripes, sloping down to the front, its edge cut in rounds.
+static func _awning(color: Color) -> Array:
+	const BANDS := 9
+	var sheet := CityShapes.Sheet.new()
+	var out := Vector3(0, 2.5, -0.38).normalized()
+	for k in BANDS:
+		var tint := color if k % 2 == 0 else WHITE
+		var x0 := lerpf(-1.75, 1.75, float(k) / BANDS)
+		var x1 := lerpf(-1.75, 1.75, float(k + 1) / BANDS)
+		var back0 := Vector3(x0, 2.78, 1.0)
+		var back1 := Vector3(x1, 2.78, 1.0)
+		var front0 := Vector3(x0, 2.4, -1.25)
+		var front1 := Vector3(x1, 2.4, -1.25)
+		sheet.quad([front0, front1, back1, back0], [out, out, out, out], tint)
+		sheet.quad([front0, front1, back1, back0], [-out, -out, -out, -out], tint.darkened(0.3))
+		for face: Vector3 in [Vector3.FORWARD, Vector3.BACK]:
+			var middle := (front0 + front1) * 0.5 - Vector3(0, 0.12, 0)
+			var low0 := front0 - Vector3(0, 0.12, 0)
+			var low1 := front1 - Vector3(0, 0.12, 0)
+			sheet.quad([front0, front1, low1, low0], [face, face, face, face], tint)
+			for n in 4:
+				var from := low0 + Vector3((1.0 - cos(PI * n / 4.0)) * (x1 - x0) * 0.5, -sin(PI * n / 4.0) * 0.12, 0)
+				var to := low0 + Vector3((1.0 - cos(PI * (n + 1) / 4.0)) * (x1 - x0) * 0.5, -sin(PI * (n + 1) / 4.0) * 0.12, 0)
+				sheet.triangle(middle, from, to, face, tint)
+	return sheet.shape()
 
 
 ## Lines, two goals and a fence with a way in at each long side.

@@ -398,7 +398,10 @@ func _fail(run: Node, step: RefCounted, way: String, at: int) -> String:
 					run.person(who).sure = 1.5  # (forgetting it starts at once)
 		"wide":
 			step.hung = true
-			await _stand(step.goal() + Vector3(float(def.get("within", 0.0)) + 40.0, 0, 0))
+			# (On the ground as it is there, not as high as at the goal: beside this one is a hill.)
+			var beside: Vector3 = step.goal() + Vector3(float(def.get("within", 0.0)) + 40.0, 0, 0)
+			beside.y = _main.surface_at(beside.x, beside.z).y
+			await _stand(beside)
 		"beaten" when def["do"] == "race":
 			_main.systems["races"]._lose("late")
 		"beaten":

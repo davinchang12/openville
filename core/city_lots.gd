@@ -116,6 +116,7 @@ func _one_of_each() -> void:
 			if again > 0:
 				shop["name"] = String(others[name][again % others[name].size()])
 				lot["name"] = shop["name"]
+				lot["trade"] = name  # (and still the same goods in its window)
 	for room in rooms:
 		room["name"] = room["lot"]["name"]
 		room.erase("lot")

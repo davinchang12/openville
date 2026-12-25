@@ -18,6 +18,9 @@ extends RefCounted
 const CityShapes := preload("res://core/city_shapes.gd")
 const MeshBatcher := preload("res://core/mesh_batcher.gd")
 const Shophouse := preload("res://core/shophouse.gd")
+const SideWall := preload("res://core/side_wall.gd")
+const Facade := preload("res://core/facade.gd")
+const Posters := preload("res://core/posters.gd")
 const MAIN := 0
 const FINE := 1
 
@@ -443,12 +446,13 @@ const CLUB_FRONT := 0.4
 static func ground_floor(kit: RefCounted, lot: Dictionary) -> void:
 	var size: Vector3 = masses(lot)[0]["size"]
 	var room_h: float = kit.SHOP_ROOM_HEIGHT
-	var wall := (lot["color"] as Color).lightened(0.15)
+	var wall: Color = lot["color"]
 	kit.push(_on(Vector3(0, 0, CLUB_FRONT)))
 	kit._hall_room(size.x, size.z, size.y, wall, false)
 	var beside: float = (size.x - kit.SHOP_DOOR_WIDTH) * 0.5
 	for side: float in [-1.0, 1.0]:
-		kit.add("box", Vector3(beside, room_h, 0.2), Vector3(side * (size.x - beside) * 0.5, room_h * 0.5, 0.1), wall)
+		kit.add("box", Vector3(beside, room_h, 0.22), Vector3(side * (size.x - beside) * 0.5, room_h * 0.5, 0.09), wall)  # (before the ends of the room's ceiling and walls)
+		kit.add("box", Vector3(0.02, room_h, size.z), Vector3(side * size.x * 0.5, room_h * 0.5, size.z * 0.5), wall)  # (the room's own walls are lighter)
 	kit.add("box", Vector3(kit.SHOP_DOOR_WIDTH, room_h - 2.65, 0.2), Vector3(0, (room_h + 2.65) * 0.5, 0.1), wall)
 	var above := Vector3(size.x, size.y - room_h, size.z)
 	kit.occluder(above, Vector3(0, room_h + above.y * 0.5, size.z * 0.5), 0.6)
@@ -476,7 +480,7 @@ static func _club(kit: RefCounted, lot: Dictionary, own: RandomNumberGenerator) 
 			var side := float(lot["corner"]) * (size.x * 0.5 + 0.04)
 			tube.call(Vector3(side, y, 1.5), Vector3(side, y, size.z - 0.5), neon if k != 1 else other)
 	if lot.get("corner", 0) != 0:
-		_mural(kit, float(lot["corner"]) * (size.x * 0.5 + 0.02), size, neon.lerp(Color("ff8a4a"), 0.35), other)
+		_mural(kit, float(lot["corner"]), size, neon.lerp(Color("ff8a4a"), 0.35), other, own)
 	var slits := roundi(size.x / 1.5)
 	for k in slits:
 		var x := lerpf(-size.x * 0.5 + 1.8, size.x * 0.5 - 1.8, (k + 0.5) / slits)
@@ -503,25 +507,26 @@ static func _club(kit: RefCounted, lot: Dictionary, own: RandomNumberGenerator) 
 		_box(kit, Vector3(3.2, 2.7, 0.12), Vector3(0, 1.35, 0.12), other.darkened(0.5), "light", MAIN, other * 0.5)
 		for x: float in [-1.65, 0.0, 1.65]:
 			_box(kit, Vector3(0.14, 2.8, 0.16), Vector3(x, 1.4, 0.06), IRON, "plastic")
-	for side: float in [-1.0, 1.0]:  # posters, and the rope for the queue
-		_box(kit, Vector3(1.3, 1.9, 0.06), Vector3(side * (size.x * 0.5 - 2.4), 1.6, 0.14), NEON[own.randi() % NEON.size()].darkened(0.2), "light", FINE, Color("6a6070"))
+	# What is on, and the rope for the queue.
+	var films := String(lot.get("room", "")).contains("cinema") or String(lot["name"]).contains("PICTURES")
+	var first := own.randi() % Posters.FILMS
+	for side: float in [-1.0, 1.0]:
+		var here := Vector3(side * (size.x * 0.5 - 2.4), 1.65, 0.0)
+		_box(kit, Vector3(1.36, 2.02, 0.1), here + Vector3(0, 0, CLUB_FRONT - 0.05), IRON, "plastic", FINE)
+		_box(kit, Vector3(1.0, 0.06, 0.2), here + Vector3(0, 1.08, CLUB_FRONT - 0.12), Color("ffe2a8"), "light", FINE, Color("ffd08a"))
+		var bill := first + int(side > 0.0) if films else Posters.FILMS + (first + int(side > 0.0)) % (Posters.PRINTS.size() - Posters.FILMS)
+		kit.put(Posters.sheet(kit, bill), _on(here + Vector3(0, 0, CLUB_FRONT - 0.11)) * Transform3D(Basis.from_scale(Vector3(1.9, 1.9, 1.0)), Vector3.ZERO), Color.WHITE, "light", FINE, Color("3a342c"))
 		for z: float in [-0.7, -2.1]:
 			kit.segment(Vector3(side * 2.4, 0, z), Vector3(side * 2.4, 0.95, z), 0.06, Color("c9b27a"), "plastic", FINE)
 		kit.cable(Vector3(side * 2.4, 0.9, -0.7), Vector3(side * 2.4, 0.9, -2.1), 0.2, 0.05)
 
 
-## A sun going down in stripes over two lines of sea, painted on the wall round the corner
-## of a club: it has no windows there, and half a street would look at bare plaster.
-static func _mural(kit: RefCounted, x: float, size: Vector3, sun: Color, sea: Color) -> void:
-	var radius := minf(size.z * 0.3, size.y * 0.32)
-	var middle := Vector3(x, size.y * 0.42, size.z * 0.5)
-	const STRIPES := 7
-	for k in STRIPES:
-		var up := lerpf(-0.35, 0.93, float(k) / (STRIPES - 1)) * radius
-		var tall := radius * lerpf(0.08, 0.2, float(k) / (STRIPES - 1))
-		_box(kit, Vector3(0.05, tall, 2.0 * sqrt(radius * radius - up * up)), middle + Vector3(0, up, 0), sun.lerp(Color("ffd76a"), float(k) / STRIPES))
-	for k in 2:
-		_box(kit, Vector3(0.05, radius * 0.1, radius * (2.9 - k * 0.7)), middle - Vector3(0, radius * (0.55 + 0.2 * k), 0), sea)
+## A sun going down over the sea by night, painted on the wall round the corner of a club: it
+## has no windows there, and half a street would look at bare plaster.
+static func _mural(kit: RefCounted, side: float, size: Vector3, sun: Color, sea: Color, own: RandomNumberGenerator) -> void:
+	var frame := Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(size.x * 0.5, 0, CLUB_FRONT)) if side > 0.0 else Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-size.x * 0.5, 0, CLUB_FRONT + size.z))
+	var night := Color("2b2350")
+	SideWall._sun_and_sea(Facade.new(kit, frame, size.z), 0.3, size.y - 1.5, [night, sun, sea.lerp(night, 0.35), Color("4a2f6b"), sea.lerp(night, 0.65)], own)
 
 
 ## A roof on a box: four slopes up to a ridge, with eaves. ridge: straight ends instead,
