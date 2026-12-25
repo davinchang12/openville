@@ -586,3 +586,19 @@ static func letters(text: String, font_size: int) -> Array:
 		n.resize(order.size())
 		n.fill(Vector3.FORWARD)
 		return [v, n])
+
+
+static var _wide := {}
+
+
+## How wide such words are (m).
+static func letters_wide(text: String, font_size: int) -> float:
+	var key := [text, font_size]
+	var known: Variant = _wide.get(key)
+	if known == null:
+		var half := 0.0
+		for p: Vector3 in letters(text, font_size)[0]:
+			half = maxf(half, absf(p.x))
+		known = half * 2.0
+		_wide[key] = known
+	return known
