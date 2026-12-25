@@ -273,11 +273,12 @@ static func _side(way: PackedVector3Array, headings: PackedVector3Array, k: int,
 	return Vector3(-forward.z, 0, forward.x)
 
 
-## How many pieces the road is drawn in from point k to the next, by how far it turns there,
-## this way and that.
+## How many pieces the road is drawn in from point k to the next, by how far it turns there:
+## as much at both ends in an even bend, and where it leaves one end straight it first swings
+## the other way, so the larger of the two counts double.
 static func _pieces(way: PackedVector3Array, headings: PackedVector3Array, k: int) -> int:
 	var straight := (way[k + 2] - way[k + 1]) * Vector3(1, 0, 1)
-	return clampi(ceili((headings[k + 1].angle_to(straight) + straight.angle_to(headings[k + 2])) / TURN), 1, PIECES)
+	return clampi(ceili(2.0 * maxf(headings[k + 1].angle_to(straight), headings[k + 2].angle_to(straight)) / TURN), 1, PIECES)
 
 
 ## A flat band from offset `left` to `right` across the road, between points a and b.
