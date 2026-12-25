@@ -359,6 +359,7 @@ func _make_a_car(one: Dictionary) -> void:
 		var boat: Node3D = world.systems["sea_traffic"].send(one["boat"], where, _here.basis.get_euler().y)
 		boat.speed = 0.0
 		boat.pilot._still = INF
+		world.systems["sea_traffic"].boats.erase(boat)  # (that would send it home once you are away from the shore)
 		cars.append(boat)
 		return
 	var lanes: RefCounted = world.lanes
@@ -949,7 +950,8 @@ func _let_go_of_the_cars() -> void:
 			continue
 		if _is_a_boat(car):
 			if car.pilot:
-				car.pilot._still = 0.0  # (off home; core/sea_traffic.gd has it from here)
+				car.pilot._still = 0.0  # (off home)
+			_back_to_sea(car)
 			continue
 		car.hurry = false
 		if car == _spot.get("car"):
@@ -959,6 +961,13 @@ func _let_go_of_the_cars() -> void:
 		_leaving.append(car)
 		if not car.driver.get("out", false):
 			car.sent_to = Vector3.INF
+
+
+## core/sea_traffic.gd has it from here, whoever is at its helm.
+func _back_to_sea(boat: Node3D) -> void:
+	var sea: Array[Node3D] = world.systems["sea_traffic"].boats
+	if not sea.has(boat):
+		sea.append(boat)
 
 
 static func _is_a_boat(car: Node3D) -> bool:
@@ -1047,7 +1056,9 @@ func restore(data: Dictionary) -> void:
 		if _is_gone(car):
 			continue
 		if _is_a_boat(car):
-			if car != world.player.vehicle:
+			if car == world.player.vehicle:
+				_back_to_sea(car)
+			else:
 				world.systems["sea_traffic"].boats.erase(car)
 				car.queue_free()
 		elif car == _spot.get("car"):

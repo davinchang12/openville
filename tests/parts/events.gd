@@ -107,6 +107,7 @@ func run(t: Node) -> void:
 	_send_them_off(false)
 	await _no_sign_of_it_first()
 	await _each_in_its_place()
+	await _the_boat_waits()
 	await _whose_street_it_is()
 	await _over_the_days()
 	await _somebody_you_know()
@@ -590,6 +591,57 @@ func _each_in_its_place() -> void:
 		_t.check(is_equal_approx(_yours.fuel, tank - 8.0), "what they got came out of your tank (%.1f, then %.1f)" % [tank, _yours.fuel])
 	_fresh()
 	_main.day_night.time_of_day = 12.0
+
+
+## You go ashore and look the other way, and take a car there: they still lie where they lay, and
+## nobody says you took anything. Once it is over the sea has the boat back.
+func _the_boat_waits() -> void:
+	_fresh()
+	_main.day_night.time_of_day = 16.0
+	var sea: Node = _main.systems["sea_traffic"]
+	var begun := await _begin(Content.kinds("events")["base.adrift"])
+	var ashore := _inland_of(_events.where) if begun else Vector3.INF
+	_t.check(begun and ashore != Vector3.INF, "somebody is adrift, and there is a place inland of them")
+	if begun and ashore != Vector3.INF:
+		var boat: Variant = _events.cars[0]
+		var lay: Vector3 = boat.global_position
+		var camera := Camera3D.new()
+		_main.add_child(camera)
+		camera.make_current()
+		var off := _flat(ashore, lay)
+		_player.exit_vehicle()
+		_yours.queue_free()
+		_main.terrain.build_near_now(ashore)
+		_stand(ashore)
+		camera.global_position = ashore + Vector3.UP * 2.0
+		camera.look_at(camera.global_position + (ashore - lay) * Vector3(1, 0, 1))
+		sea.process_mode = Node.PROCESS_MODE_INHERIT
+		var gone := await _until(func() -> bool: return not is_instance_valid(boat) or boat.is_queued_for_deletion(), 3.0)
+		_yours = _a_car(ashore, 0.0)
+		_player.enter_vehicle(_yours)
+		var over := await _until(func() -> bool: return _events.now_on.is_empty(), 3.0)
+		_t.check(not gone and not over and not _heard("event_adrift_stolen"), "from %.0f m inland, in a car of yours, they are still adrift (gone %s, over %s)" % [off, gone, over])
+		if not over:
+			_events._end("coastguard")
+		_t.check(await _until(func() -> bool: return not is_instance_valid(boat) or boat.is_queued_for_deletion(), 3.0), "and once that is over nobody keeps a boat nobody sees")
+		sea.process_mode = Node.PROCESS_MODE_DISABLED
+		_main.camera_rig._camera.make_current()
+		camera.queue_free()
+	_fresh()
+	_main.day_night.time_of_day = 12.0
+
+
+## Dry land that is not by the sea any more, as near to `at` as there is.
+func _inland_of(at: Vector3) -> Vector3:
+	var gen: Object = _main.world_gen
+	for far in range(110, 250, 10):
+		for n in 32:
+			var way := Vector2.from_angle(TAU * n / 32.0) * far
+			var here := Vector3(at.x + way.x, 0.0, at.z + way.y)
+			here.y = gen.height(here.x, here.z)
+			if here.y > gen.sea_level + 0.5 and not _main.systems["sea_traffic"].by_the_sea(here):
+				return here
+	return Vector3.INF
 
 
 ## What you did about the collectors, whoever's street it is knows, and so does the shop.
