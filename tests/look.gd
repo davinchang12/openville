@@ -19,7 +19,8 @@ const STAGES := {
 	"studio": [25, 56], "plain": [23, 1], "island": [29, 46], "chase": [69, 111], "buttons": [25, 31], "faces": [51, 119],
 	"poses": [12, 32], "moves": [102, 256], "vehicles": [19, 25], "places": [46, 68], "screens": [52, 141], "air": [37, 50],
 	"weapons_and_arms": [166, 363], "leads": [82, 195], "games": [97, 124], "races": [24, 37], "sea": [83, 272], "wild": [48, 53], "districts": [64, 54],
-	"rooms": [67, 153], "shops": [36, 79], "rails": [104, 212], "steps": [62, 1], "skies": [28, 66], "work": [82, 153], "menus": [65, 61], "weather": [60, 170], "street_life": [133, 221], "jakarta": [25, 19], "events": [90, 200],
+	"rooms": [67, 153], "shops": [36, 79], "rails": [104, 212], "steps": [62, 1], "skies": [28, 66], "work": [82, 153], "menus": [65, 61], "weather": [60, 170], "street_life": [133, 221], "events": [90, 200],
+	"jakarta": [25, 19],  # (the last one: it puts another city there, for good)
 }
 ## Frames that only lead up to a picture are this much smaller, on the high tier.
 const WARMING_UP := 0.25

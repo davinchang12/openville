@@ -169,7 +169,7 @@ CAST = {"pose", "prop", "faces", "wants", "to", "seconds"}
 
 
 def check_event(path: Path, d: dict, known: dict, err) -> None:
-    check_known(path, d, WEATHER_AND_HOURS | {"place", "shops", "begins", "mark", "speaker", "about", "alone", "show", "draws", "cars", "things", "cast", "stages", "ends"}, "", err)
+    check_known(path, d, WEATHER_AND_HOURS | {"place", "shops", "turf", "shouts", "begins", "mark", "speaker", "about", "alone", "show", "draws", "cars", "things", "cast", "stages", "ends"}, "", err)
     check_hours(path, d, err)
     if d.get("place") not in known["event_places"]:
         err(path, f"place must be one of {sorted(known['event_places'])}")
@@ -183,6 +183,7 @@ def check_event(path: Path, d: dict, known: dict, err) -> None:
             err(path, f"cars: unknown vehicle '{car.get('id')}'")
         if car.get("dented", "front") not in {"front", "behind"}:
             err(path, "cars: dented must be front or behind")
+    cars = max(len(d.get("cars", [])), d.get("place") == "knock")
     names = [one.get("as") for one in d.get("cast", [])]
     if not names or len(set(names)) != len(names):
         err(path, "cast must have at least one, each with an 'as' of their own")
@@ -192,9 +193,8 @@ def check_event(path: Path, d: dict, known: dict, err) -> None:
         check_role(path, one, names, known, where, err)
         if one.get("as") != "dog" and one.get("name", d.get("speaker")) not in known["lines"]:
             err(path, f"{where}name: there is no line '{one.get('name')}'")
-        if one.get("of", "driver") not in {"driver", "clerk"}:
-            err(path, f"{where}of must be driver or clerk")
-        cars = max(len(d.get("cars", [])), d.get("place") == "knock")
+        if one.get("of", "driver") not in {"driver", "clerk", "gang", "skipper"}:
+            err(path, f"{where}of must be driver, clerk, gang or skipper")
         if "drives" in one and one["drives"] not in range(cars):
             err(path, f"{where}drives must be which of its cars, from 0")
         for part in ("shirt", "pants", "skin", "cap"):
@@ -203,8 +203,8 @@ def check_event(path: Path, d: dict, known: dict, err) -> None:
     for thing in d.get("things", []):
         if thing.get("item") not in known["items"] or thing.get("of") not in names:
             err(path, "things: each needs an item there is and whose it is ('of')")
-    if d.get("about", names[0] if names else "") not in names:
-        err(path, "about must be one of the cast")
+    if d.get("about", names[0] if names else "") not in names + (["car"] if cars else []):
+        err(path, "about must be one of the cast, or 'car' if it has one")
     check_story(path, d, names, known, err)
 
 
@@ -227,9 +227,9 @@ def check_story(path: Path, d: dict, names: list, known: dict, err) -> None:
         where = f"stages.{name}."
         check_known(path, stage, {"say", "by", "cast", "goal", "asks", "race", "gives", "calls", "about", "within", "note", "next"}, where, err)
         check_beat(path, stage, names, known, where, err)
-        if stage.get("goal", "somewhere") not in {"somewhere", "far_corner"}:
-            err(path, f"{where}goal must be somewhere or far_corner")
-        if stage.get("goal") == "somewhere" and stage.get("asks") not in known["lines"]:
+        if stage.get("goal", "somewhere") not in {"somewhere", "far_corner", "road"}:
+            err(path, f"{where}goal must be somewhere, far_corner or road")
+        if stage.get("goal") in {"somewhere", "road"} and stage.get("asks") not in known["lines"]:
             err(path, f"{where}asks: there is no line '{stage.get('asks')}'")
         if stage.get("gives", "base.cash") not in known["items"]:
             err(path, f"{where}gives: unknown item '{stage['gives']}'")
@@ -242,7 +242,7 @@ def check_story(path: Path, d: dict, names: list, known: dict, err) -> None:
             err(path, f"{where}next: no line with 'time', so it could go on for ever")
     for name, end in ends.items():
         where = f"ends.{name}."
-        check_known(path, end, {"say", "by", "cast", "note", "good", "money", "rest", "crime", "after"}, where, err)
+        check_known(path, end, {"say", "by", "cast", "note", "good", "money", "fuel", "rest", "crime", "after"}, where, err)
         check_beat(path, end, names, known, where, err)
         if not (isinstance(end.get("money", 0), int) and -1000 <= end.get("money", 0) <= 1000):
             err(path, f"{where}money must be a whole number up to 1000")

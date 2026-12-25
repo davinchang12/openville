@@ -4,14 +4,22 @@ extends RefCounted
 ##   corner, front, wall   a spot on the pavement as core/scenarios.gd finds them; "front" may
 ##                         ask for "shops" (parts of their names)
 ##   till                  at the counter of a walk-in shop that is open, before whoever serves
-##   knock                 nowhere: it comes of a car you ran into (the streets tell of it)
+##   wild                  out in the country, off the road but not far from one
+##   water                 on the sea, off the shore, where you are by it
+##   knock, ramp           nowhere: it comes of a car you ran into, or a jump you flew
+## "turf": only in a street that is some gang's.
 ## A spot is {"at", "yaw" (looking at the road)}, and for a till "shop", "clerk" and "out" (the
 ## way out of the door).
 
-const PLACES := ["corner", "front", "wall", "till", "knock"]
+const PLACES := ["corner", "front", "wall", "till", "wild", "water", "knock", "ramp"]
 ## Set up this far from you (m); nearer than SEEN and in the open you would see it appear.
 const SET_UP := Vector2(42.0, 100.0)
 const SEEN := 75.0
+const TRIES := 8
+## Off the road by so much, and no further from one (m); level enough to stand about on (m in 3 m).
+const OFF_THE_ROAD := Vector2(30.0, 190.0)
+const LEVEL := 0.9
+const DEEP := 3.5
 
 var world: Node
 var rng: RandomNumberGenerator
@@ -26,9 +34,25 @@ func find(what: Dictionary) -> Dictionary:
 	match String(what["place"]):
 		"till":
 			return _a_till()
-		"knock":
+		"wild":
+			return _in_the_country()
+		"water":
+			return _on_the_water()
+		"knock", "ramp":
 			return {}
 	return _on_the_pavement(what)
+
+
+## Are you anywhere it could be?
+func could(what: Dictionary) -> bool:
+	var here: Vector3 = world.wanted.player_position()
+	var gen: RefCounted = world.world_gen
+	match String(what["place"]):
+		"wild":
+			return gen != null and not gen.in_city(here.x, here.z)
+		"water":
+			return world.water != null and gen != null and world.systems["sea_traffic"].by_the_sea(here)
+	return gen == null or gen.in_city(here.x, here.z)
 
 
 ## Appearing there, would it be out of nothing before your eyes?
@@ -43,6 +67,7 @@ func _on_the_pavement(what: Dictionary) -> Dictionary:
 	var here: Vector3 = world.wanted.player_position()
 	var beside := Nearby.around(&"npc", here, SET_UP.y + 20.0)
 	var shops: Array = what.get("shops", [])
+	var gangs: Node = world.systems["gangs"]
 	for attempt in (0 if beside.is_empty() else 12):
 		var person: Node3D = beside[rng.randi() % beside.size()]
 		if person.role != &"pedestrian" or person._abroad:
@@ -59,9 +84,50 @@ func _on_the_pavement(what: Dictionary) -> Dictionary:
 			continue
 		if in_the_open(spot["at"]):
 			continue
+		var gang: String = gangs.turf_at(spot["at"], spot["block"])
+		if what.get("turf", false) and gang == "":
+			continue
 		var ring: Array[Vector3] = person._ring_points(spot["block"])
 		var over: Vector3 = -scenarios._inward(ring, spot["side"])
-		return {"at": spot["at"], "yaw": atan2(-over.x, -over.z), "shop": spot.get("name", "")}
+		return {"at": spot["at"], "yaw": atan2(-over.x, -over.z), "shop": spot.get("name", ""), "gang": gang}
+	return {}
+
+
+## Somewhere round you, so far off.
+func _off(here: Vector3) -> Vector3:
+	var way := Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(SET_UP.x, SET_UP.y)
+	return here + Vector3(way.x, 0.0, way.y)
+
+
+func _in_the_country() -> Dictionary:
+	var here: Vector3 = world.wanted.player_position()
+	var gen: RefCounted = world.world_gen
+	for attempt in TRIES:
+		var at := _off(here)
+		at.y = gen.height(at.x, at.z)
+		if gen.in_city(at.x, at.z) or at.y < gen.sea_level + 1.5 or in_the_open(at):
+			continue
+		if absf(gen.height(at.x + 3.0, at.z) - at.y) > LEVEL or absf(gen.height(at.x, at.z + 3.0) - at.y) > LEVEL:
+			continue
+		var gap := _flat(to_the_road(at), at)
+		if gap > OFF_THE_ROAD.x and gap < OFF_THE_ROAD.y:
+			return {"at": at, "yaw": rng.randf() * TAU}
+	return {}
+
+
+## The nearest bit of road.
+func to_the_road(at: Vector3) -> Vector3:
+	var lane: int = world.lanes.nearest_lane(at)
+	return world.lanes.point_at(lane, world.lanes.along(lane, at))
+
+
+func _on_the_water() -> Dictionary:
+	var here: Vector3 = world.wanted.player_position()
+	for attempt in TRIES:
+		var at := _off(here)
+		at.y = world.world_gen.sea_level
+		if world.water.over_ground(at.x, at.z) > DEEP and not in_the_open(at):
+			return {"at": at, "yaw": rng.randf() * TAU}
 	return {}
 
 
