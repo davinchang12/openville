@@ -177,9 +177,15 @@ func is_floor(from_x: float, to_x: float, z: float) -> bool:
 	return maxf(city_gap(from_x, z), city_gap(to_x, z)) < -UNDER_QUAY - 2.0 - (to_x - from_x) * 0.25
 
 
+## How far from the city the place was whose height was asked last: whoever asks more about it
+## (a tile, about each of its points) hands it on.
+var gap_was := 0.0
+
+
 func height(x: float, z: float) -> float:
 	# The city sits on flattened ground; the land eases back to nature around it.
 	var dc := city_gap(x, z)
+	gap_was = dc
 	var shore := _shore(x, z, dc)
 	if dc <= 0.0:
 		if shore.y > 0.0 and dc > -UNDER_QUAY:
@@ -249,8 +255,9 @@ func is_forest(x: float, z: float) -> bool:
 
 
 ## Ground color for terrain vertices and the map.
-func ground_color(x: float, z: float, h: float, slope: float) -> Color:
-	var gap := city_gap(x, z)
+func ground_color(x: float, z: float, h: float, slope: float, gap := NAN) -> Color:
+	if is_nan(gap):
+		gap = city_gap(x, z)
 	if gap <= 0.0:
 		return PAVED
 	var to_road := road_distance(x, z)
@@ -280,10 +287,11 @@ func ground_color(x: float, z: float, h: float, slope: float) -> Color:
 
 
 ## What grows here: "" (nothing), "palm", "tree", "mangrove".
-func vegetation(x: float, z: float, h: float, slope: float) -> String:
+func vegetation(x: float, z: float, h: float, slope: float, gap := NAN) -> String:
 	if h < sea_level + 0.2 or slope > 0.7 or h > 160.0:
 		return ""
-	var gap := city_gap(x, z)
+	if is_nan(gap):
+		gap = city_gap(x, z)
 	if gap < 25.0 or (gap < BEACH * 1.6 and _shore(x, z, gap) != Vector2.ZERO):
 		return ""
 	if road_distance(x, z) < RoadNetwork.HALF_WIDTH + RoadNetwork.SHOULDER + 3.0:

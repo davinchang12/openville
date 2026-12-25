@@ -45,6 +45,7 @@ var _heights := PackedFloat32Array()
 ## For each of them: it is on the level floor well inside the city, which has streets of its
 ## own on it. There is next to nothing to work out there, and nothing to see.
 var _floor := PackedByteArray()
+var _gaps := PackedFloat64Array()  # how far from the city, at each of the heights
 var _highest := -INF
 var _seen := PackedByteArray()
 var _rng := RandomNumberGenerator.new()
@@ -66,6 +67,7 @@ func _init(gen: RefCounted, p_key: Vector2i, size: float, cells: int, strides: A
 	_skirt = skirt
 	_solid = solid
 	_heights.resize((cells + 3) * (cells + 3))  # one extra on every side, for the normals
+	_gaps.resize(_heights.size())
 	_floor.resize(_heights.size())
 	_floor.fill(0)
 	_seen.resize(cells * cells)
@@ -128,6 +130,7 @@ func _heights_of(j: int, piece: int) -> void:
 	for i in range(first, beyond):
 		var h: float = _gen.height(key.x * _size + (i - 1) * _step, z)
 		_heights[j * n + i] = h
+		_gaps[j * n + i] = _gen.gap_was
 		_highest = maxf(_highest, h)
 
 
@@ -146,7 +149,7 @@ func _row_of_points(j: int) -> void:
 		var x := key.x * _size + i * _step
 		verts.append(Vector3(x, h, z))
 		normals.append(normal)
-		colors.append(_gen.ground_color(x, z, h, (1.0 - normal.y) * 4.0))
+		colors.append(_gen.ground_color(x, z, h, (1.0 - normal.y) * 4.0, _gaps[at]))
 
 
 ## The four sides again (north, south, west, east), lower.
@@ -253,12 +256,13 @@ func _plants_of(j: int, piece: int) -> void:
 		var x := key.x * _size + (i + _rng.randf()) * PLANT_SPACING
 		var z := key.y * _size + (j + _rng.randf()) * PLANT_SPACING
 		var h: float = _gen.height(x, z)
-		if _gen.vegetation(x, z, h, 0.0) == "":
+		var gap: float = _gen.gap_was
+		if _gen.vegetation(x, z, h, 0.0, gap) == "":
 			continue  # (nor on a slope, and that takes two more heights to know)
 		var rise_x: float = (_gen.height(x + 2.0, z) - h) * 0.5
 		var rise_z: float = (_gen.height(x, z + 2.0) - h) * 0.5
 		var slope := absf(rise_x) + absf(rise_z)
-		var kind: String = _gen.vegetation(x, z, h, slope)
+		var kind: String = _gen.vegetation(x, z, h, slope, gap)
 		if kind == "" or (kind == "palm" and _rng.randf() > 0.25) or (kind == "mangrove" and _rng.randf() > 0.45):
 			continue
 		var turn := Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * _rng.randf_range(0.8, 1.25))
