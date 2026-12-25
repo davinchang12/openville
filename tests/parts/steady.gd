@@ -219,10 +219,12 @@ func _what_there_is_to_use() -> void:
 	var found := 0
 	var asked := 0
 	var other := 0
-	for thing: Node3D in things.slice(0, 24):
+	for thing: Variant in things.slice(0, 24):
 		if not is_instance_valid(thing):
 			continue
 		for step in 12:
+			if not is_instance_valid(thing):
+				break
 			player.global_position = thing.global_position + Vector3(6.0 - step, 0.1, 0.4)
 			player.velocity = Vector3.ZERO
 			await t.get_tree().process_frame
