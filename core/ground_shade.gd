@@ -70,10 +70,8 @@ var _rises := PackedVector2Array()
 var _at: Array[Transform3D] = []
 var _buffer := PackedFloat32Array()
 ## Of each: it stood where it was when it was last looked at. Where the device has little to
-## spare (Screen.sparing) those are looked at in turn, one in IN_TURN of them a picture, and
-## so are those that were this far behind the camera (m).
+## spare (Screen.sparing) those are looked at in turn, one in IN_TURN of them a picture.
 const IN_TURN := 4
-const BEHIND := 8.0
 var _stood := PackedByteArray()
 var _turn := 0
 ## Blocks of the city whose houses have no shade yet.
@@ -337,7 +335,7 @@ func _process(delta: float) -> void:
 		if _blocks:
 			_lay_blocks(_looked_from)
 		_look()
-	lay(camera)
+	lay()
 
 
 ## What is near now. Whatever was near already and stands where it stood keeps its patch.
@@ -386,13 +384,11 @@ func _look() -> void:
 
 
 ## The patches under what is near, where it is now. (Most of it stands still.)
-func lay(camera: Camera3D) -> void:
+func lay() -> void:
 	var moved := false
-	var back := camera.global_basis.z
-	var from := back.dot(camera.global_position) + BEHIND
 	_turn += 1
 	for i in _close.size():
-		if i > 0 and Screen.sparing and (i + _turn) % IN_TURN != 0 and (_stood[i] or (_at[i] != HIDDEN and back.dot(_at[i].origin) > from)):  # (the first is you)
+		if _stood[i] and i > 0 and Screen.sparing and (i + _turn) % IN_TURN != 0:  # (the first is you)
 			continue
 		var thing: Variant = _close[i]
 		var here := HIDDEN

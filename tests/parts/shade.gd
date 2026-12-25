@@ -16,7 +16,7 @@ func run(t: Node) -> void:
 	t.check(_darkness(t, player.global_position + Vector3(1.5, 0, 0)) < 0.05, "and not two steps further on")
 	var began := Time.get_ticks_usec()
 	for i in 50:
-		world.quality.get_node("GroundShade").lay(t.get_viewport().get_camera_3d())
+		world.quality.get_node("GroundShade").lay()
 	print("  laying the patches of %d things: %.0f us" % [world.quality.get_node("GroundShade")._close.size(), (Time.get_ticks_usec() - began) / 50.0])
 
 	player.global_position.y += 2.5
