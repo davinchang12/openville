@@ -52,9 +52,9 @@ vec3 facade_container(vec2 uv, vec2 blur, float own, vec3 color) {
 		color *= 1.0 - 0.45 * facade_pane(vec2(abs(leaf - 0.55), at.y), vec2(-1.0, 1.0), vec2(0.26, 1.1), blur);
 	} else {
 		float rib = fract(at.x / 0.28);
-		float lit = smoothstep(0.06, 0.16, rib) - smoothstep(0.24, 0.34, rib);
-		float dark = smoothstep(0.5, 0.6, rib) - smoothstep(0.74, 0.84, rib);
-		color *= 1.0 + (0.2 * lit - 0.3 * dark + 0.02) * facade_near(blur.x, 0.28);
+		float raised = smoothstep(0.06, 0.16, rib) - smoothstep(0.24, 0.34, rib);
+		float sunk = smoothstep(0.5, 0.6, rib) - smoothstep(0.74, 0.84, rib);
+		color *= 1.0 + (0.2 * raised - 0.3 * sunk + 0.02) * facade_near(blur.x, 0.28);
 	}
 	if (side < 0.5 && luck.x > 0.35) {
 		// Whose it is: a stripe from end to end, or a sign, round or slanting, and two lines by it.

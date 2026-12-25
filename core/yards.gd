@@ -125,10 +125,11 @@ static func _shed(kit: RefCounted, lot: Dictionary) -> void:
 	kit.in_turn(_shed_back.bind(kit, body, made["back"], trim))
 	# Its name on a board, so that it can be read before the windows.
 	var wide := minf(CityShapes.letters_wide(lot["name"], 170), size.x * 0.8)
-	var up := minf(size.y - 0.75, 6.8)
+	var up := 5.45 if brick else minf(size.y - 0.75, 6.8)
+	var out := 0.34 if brick else 0.12  # (before the piers)
 	var pale := own.randf() < 0.5
-	_box(kit, Vector3(wide + 1.2, 1.25, 0.14), Vector3(0, up, -0.12), WHITE.lerp(color, 0.12) if pale else color.darkened(0.55))
-	_name(kit, lot["name"], Vector3(0, up, -0.22), size.x * 0.8, 170, color.darkened(0.6) if pale else WHITE.lerp(color, 0.1), Color.BLACK if pale else Color("3a3a36"))
+	_box(kit, Vector3(wide + 1.2, 1.25, 0.14), Vector3(0, up, -out), WHITE.lerp(color, 0.12) if pale else color.darkened(0.55))
+	_name(kit, lot["name"], Vector3(0, up, -out - 0.1), size.x * 0.8, 170, color.darkened(0.6) if pale else WHITE.lerp(color, 0.1), Color.BLACK if pale else Color("3a3a36"))
 
 
 static func _shed_shell(kit: RefCounted, body: Dictionary, own: int, brick: bool, trim: Color) -> void:
@@ -743,12 +744,14 @@ static func _workshop(kit: RefCounted, lot: Dictionary) -> void:
 	var many: int = body["lid"]["many"]
 	for k in many:
 		kit.put(kit.unit("pane"), Transform3D(Basis.from_scale(Vector3(size.x - 0.6, 1.4, 1)), Vector3(0, size.y + 1.0, k * size.z / many - 0.04)), GLASS, "window", MAIN, Shophouse.LIT[k % 4] if own.randf() < 0.5 else DARK_ROOM)
-	for k in 3:
-		_box(kit, Vector3(0.5, size.y, 0.3), Vector3((k - 1) * (size.x * 0.5 - 0.25), size.y * 0.5, -0.12), color)
 	_box(kit, Vector3(size.x, 0.35, 0.5), Vector3(0, size.y - 0.1, -0.1), trim)
 	# The door, with a smaller one in it for people, a lamp on an arm to either side.
 	var x := own.randf_range(-0.2, 0.2) * size.x
 	var leaf: Color = kit.color_of(kit.pick_own(own, "awning_colors", ["teal_dark"]))
+	for k in 5:
+		var pier := (k - 2) * (size.x * 0.25 - 0.125)
+		if absf(pier - x) > 2.3:
+			_box(kit, Vector3(0.5, size.y, 0.3), Vector3(pier, size.y * 0.5, -0.12), color)
 	kit.put(_made(["workshop door", leaf], func() -> Array:
 		var parts := [_part("flush", Vector3(3.9, 3.35, 0.1), Vector3(0, 1.67, -0.05), IRON)]
 		for k in 2:
