@@ -416,7 +416,7 @@ func take(ladder: Node3D, from_top: bool) -> void:
 
 
 func _on_ladder(who: CharacterBody3D, delta: float) -> void:
-	var ladder: Node3D = doing["ladder"]
+	var ladder: Variant = doing["ladder"]
 	if not is_instance_valid(ladder):
 		who.hand_back(Vector3.ZERO)
 		return let_go()

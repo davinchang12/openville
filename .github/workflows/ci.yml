@@ -26,6 +26,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: python tools/validate_content.py
+      - run: python tools/check_freed.py
       - run: python tools/parity_score.py --check
 
   smoke-test:
