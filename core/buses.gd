@@ -388,6 +388,8 @@ func _drive(unit: int, bus: Node3D, line: BusLine, delta: float) -> void:
 	car.mind.halts_in = INF
 	var stop: Dictionary = line.stops[bus.stop]
 	var at: float = line.starts[bus.leg] + world.lanes.along(line.legs[bus.leg], car.global_position)
+	if not car._turning.is_empty() and car._turning[0]:  # (held up in the junction it is not at the start of its lane yet)
+		at -= car.global_position.distance_to(world.lanes.lines[line.legs[bus.leg]][0])
 	late[unit] = _behind_by(unit, line, line.table.moment_at(at))
 	var left := wrapf(line.table.marks[bus.stop] - at, -line.metres * 0.5, line.metres * 0.5)
 	if bus.leg != stop["leg"] or left > PULLS_IN:

@@ -572,6 +572,10 @@ func _come_and_go() -> void:
 	await _t.frames(30)
 	var room: int = _wild.room()
 	_t.check(not _wild.animals.is_empty(), "there are animals about you out there (%d, room for %d)" % [_wild.animals.size(), room])
+	# (The walk ends too near where it began for any to be left behind for sure: with all there
+	# is room for about you from the start, whether one more may come would be chance.)
+	while _wild.animals.size() > room / 2:
+		_wild.take_in(_wild.animals[-1])
 	var there := {}
 	for one: Node3D in _wild.animals:
 		there[one] = one.global_position
