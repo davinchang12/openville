@@ -407,7 +407,7 @@ func _keep_down(who: Node3D) -> void:
 func _people_come_by() -> void:
 	var who: Node3D = _events.one_of("busker")
 	_stand(who.global_position + Vector3(0, 0, 3.0))
-	if Nearby.around(&"npc", who.global_position, 12.0).filter(func(one: Node3D) -> bool: return one.state == "walk").size() < 4 and _passers_by.size() < 40:
+	if Nearby.around(&"npc", who.global_position, 8.0).filter(func(one: Node3D) -> bool: return one.state == "walk" and _flat(one.global_position, who.global_position) < 8.0).size() < 4 and _passers_by.size() < 40:
 		var one: Node3D = Strangers.make(_main, _main.npc_root, _rng, who.global_position + Vector3(0, 0, 4.5 + _rng.randf() * 3.0), &"pedestrian", {})
 		one.backup = false  # (somebody who lives here: whoever is sent for has no time to stop)
 		_passers_by.append(one)
