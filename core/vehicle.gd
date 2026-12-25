@@ -650,16 +650,21 @@ const DOZES_FROM := 60.0
 const DOZES := 0.25
 
 
-## A city full of parked cars, and until then not one of them is called, nor its lamps (what
-## they are to show by now they show once more).
+## A city full of parked cars, and not one of them is called, nor its lamps: now and then it
+## looks up. (Asleep it stays while it can: each that joins those who are called has the engine
+## put all of them in order again.)
 func _doze() -> void:
 	set_physics_process(false)
-	if lights and not lights.hazards:
-		lights.rest()
-	get_tree().create_timer(DOZES, false, true).timeout.connect(_wake)
+	if lights:
+		lights.nap()
+	get_tree().create_timer(DOZES, false, true).timeout.connect(_look_up)
 
 
-func _wake() -> void:
+func _look_up() -> void:
+	if not is_physics_processing() and _left_alone() and Screen.sparing and _far_off():
+		_crash_cool = 0.0
+		_doze()
+		return
 	set_physics_process(true)
 	if lights:
 		lights.set_process(lights.visible)  # (on a wreck there are none)
