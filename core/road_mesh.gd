@@ -14,7 +14,7 @@ const CENTER_LINE := 0.14
 const DASH := 4.0
 ## A piece of the ribbon turns no more than this, or its edge line shows a corner.
 const TURN := deg_to_rad(4.0)
-const PIECES := 16
+const PIECES := 32
 ## Roads that meet head on or turned by no more than this (its cosine) go on as one another:
 ## turned further, the inner edge of the curve would run back over itself.
 const ONWARD := 0.72
@@ -59,7 +59,7 @@ func setup(network: RefCounted) -> void:
 					return not (one["edge"] == before[1] and k < JOINED) and not (one["edge"] == after[1] and k > points.size() - 2 - JOINED))
 				var here := (points[k + 1] - points[k]).normalized()
 				var middles := others.filter(func(one: Dictionary) -> bool: return one["edge"] < number or absf(here.dot(one["way"])) < 0.9)
-				var pieces := _pieces(way, headings, k) if others.is_empty() else FINE_PIECES
+				var pieces := maxi(_pieces(way, headings, k), 1 if others.is_empty() else FINE_PIECES)
 				# Dashes: the first DASH meters of every segment.
 				var dash := minf(1.0, DASH / maxf(points[k].distance_to(points[k + 1]), 0.01))
 				for n in pieces:
