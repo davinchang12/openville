@@ -608,7 +608,8 @@ resumed from its checkpoint.
   stands or crawls when the other side is free, backs off first where there is no room to
   swing out, makes room for a siren, drives for it (or runs) when shots fall, and comes
   after you for a dent if they are the kind (`core/driver_mind.gd`). A queue that waits
-  for itself lets one go; one nobody sees is taken off the road.
+  for itself lets one go; one nobody sees is taken off the road. An empty car nobody can
+  get round is shouldered over to the side in the end.
 - 6.4 ✅ `feat(world): emergency services` (`core/emergency.gd`): an ambulance for the
   hurt, a fire truck for fires, sent for by phone, by the lanes, with a crew who get out.
 - 6.5 ✅ `feat(world): random events` (item 12; `content/**/events`,

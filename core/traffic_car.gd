@@ -843,6 +843,40 @@ func _turn_speed() -> float:
 	return CHASE_TURN_SPEED if _chasing() or hurry else TURN_SPEED
 
 
+## In a turn: does the rest of it lead past `other` where that stands, with `room` between?
+func turns_past(other: Node3D, room: float) -> bool:
+	if _turning.is_empty() or not _turning[0]:
+		return false
+	var box := hull.grow(room)
+	var at := global_position
+	for k in _waypoints.size():
+		# (Out of the turn, and a car's length down the lane.)
+		var to := _waypoints[k]
+		var way := Vector3(to.x - at.x, 0.0, to.z - at.z)
+		var far := way.length()
+		if far < 0.05:
+			continue
+		way /= far
+		var last := not _turning[k]
+		if last:
+			far = minf(far, _front + _rear)
+		var basis := Basis(Vector3.UP, atan2(-way.x, -way.z))
+		var on := minf(1.0, far)
+		while on <= far:
+			if not VehicleContact.touch(Transform3D(basis, at + way * on), box, other.global_transform, other.hull).is_empty():
+				return false
+			on += 1.0
+		if last:
+			break
+		at = Vector3(to.x, at.y, to.z)
+	return true
+
+
+## Has it a turn in the road before it that it has not driven yet?
+func turning_round() -> bool:
+	return not _turning.is_empty() and _turning[0] and _lane_of[0] == _under and lanes.back(_under) == _lane
+
+
 ## Turns round in the road: what it had planned is dropped for a stretch of its lane to
 ## slow down in (part of the turn: it is driven at a turn's speed), the way round onto
 ## the lane back (lanes.turn_round), and that lane from there. Not where its lane ends
@@ -991,7 +1025,9 @@ func _go_on(delta: float) -> void:
 		return  # (it has left the traffic)
 	if _on_road:
 		_keep_to_the_road()
-	if is_instance_valid(mind.touching) or is_instance_valid(mind.passing):
+	if is_instance_valid(mind.shoulders):
+		_shoulder(mind.shoulders, delta)
+	elif is_instance_valid(mind.touching) or is_instance_valid(mind.passing):
 		_keep_off(delta)
 	if not crew.people.is_empty():
 		crew.step(delta, _crew_foe())
@@ -1027,6 +1063,27 @@ func _keep_off(delta: float) -> void:
 	hit = VehicleContact.meet(self, other, delta)
 	other.knocked(hit["other"], hit["at"], -normal, self)
 	knocked(hit["one"], hit["at"], normal, other)
+
+
+## An empty car that has kept it standing for good: leaned on and moved over, away to the side
+## it is on already (dead ahead: to the kerb), as far as nothing solid is behind it.
+func _shoulder(other: Node3D, delta: float) -> void:
+	var hit := VehicleContact.touch(global_transform, hull, other.global_transform, other.hull)
+	if hit.is_empty():
+		return
+	var over := (other.global_position - global_position).dot(global_basis.x)
+	var side: float = signf(over) if absf(over) > 0.4 else lanes._side
+	var way: Vector3 = (-hit["normal"] + global_basis.x * side * 0.6).normalized()
+	var most: float = VehicleContact.PART_AT * 0.5 * delta
+	other.move_and_collide(way * minf(hit["depth"] * 1.5, most))
+	other._resting = false
+	hit = VehicleContact.touch(global_transform, hull, other.global_transform, other.hull)
+	if not hit.is_empty() and hit["depth"] > 0.1:
+		global_position += hit["normal"] * minf(hit["depth"] - 0.1, most)
+
+
+func clear_of(other: Node3D) -> bool:
+	return VehicleContact.touch(global_transform, hull, other.global_transform, other.hull).is_empty()
 
 
 ## Somebody sits in it, drawn while anyone could see them.
@@ -1081,7 +1138,7 @@ func _along(delta: float) -> void:
 		_plan_next()
 		if _waypoints.is_empty():
 			return  # (taken off the road)
-	if _turn_due and not _turning[0]:
+	if _turn_due and not _turning[0] and mind.shoulders == null:
 		_turn_round()
 	if _lane_of[0] != _under:
 		_now_on(_lane_of[0])
