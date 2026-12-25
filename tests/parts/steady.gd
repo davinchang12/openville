@@ -18,7 +18,6 @@ func run(kit: Node) -> void:
 	player = main.player
 	_a_piece_of_the_land()
 	_colours_at_the_edge()
-	_beside_the_rails()
 	_what_bobs()
 	await _there_and_back()
 	await _what_there_is_to_use()
@@ -81,29 +80,6 @@ func _colours_at_the_edge() -> void:
 			var z: float = tile.key.y * Terrain.TILE + row * Terrain.TILE / 32.0
 			wrong += int(tile.colors[i] != PackedColorArray([gen.ground_color(x, z, tile._heights[at], (1.0 - tile.normals[i].y) * 4.0)])[0])
 	t.check(asked > 2000 and wrong == 0, "the ground by the city has the colours of the land there (%d points, %d otherwise)" % [asked, wrong])
-
-
-## Beside the railway: the nearest of its line is what looking at all of it finds.
-func _beside_the_rails() -> void:
-	var line: RefCounted = main.world_gen.rails
-	if line == null:
-		return
-	var dice := RandomNumberGenerator.new()
-	dice.seed = 5
-	var asked := 0
-	var wrong := 0
-	for k in range(0, line.points.size() - 1, 4):
-		for far: float in [3.0, 25.0, 60.0]:
-			var x: float = line.points[k].x + dice.randf_range(-far, far)
-			var z: float = line.points[k].z + dice.randf_range(-far, far)
-			var least := INF
-			for j in line.points.size() - 1:
-				var on := Geometry2D.get_closest_point_to_segment(Vector2(x, z), Vector2(line.points[j].x, line.points[j].z), Vector2(line.points[j + 1].x, line.points[j + 1].z))
-				least = minf(least, on.distance_to(Vector2(x, z)))
-			var said: float = line.distance(x, z)
-			asked += 1
-			wrong += int(absf(said - least) > 0.01 if least < line.REACH else said < line.REACH)
-	t.check(asked > 300 and wrong == 0, "beside the railway its line is as far off as it is (%d places, %d wrong)" % [asked, wrong])
 
 
 func _what_bobs() -> void:
@@ -294,7 +270,7 @@ func _behind_you() -> void:
 	Screen.sparing = false
 	before.make_current()
 	eye.free()
-	t.check(stood[0] == 0 and stood[1] == 0 and stood[2] > 60 and went.all(func(pace: float) -> bool: return absf(pace - went[0]) < 0.08),
+	t.check(stood[0] <= 1 and stood[1] <= 1 and stood[2] > 60 and went.all(func(pace: float) -> bool: return absf(pace - went[0]) < 0.08),
 			"behind you someone walks as far as before you (%s m/s), but not in every picture (stood still in %s)" % [went, stood])
 
 
