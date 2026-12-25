@@ -200,16 +200,19 @@ func ball(size: Vector3, at: Vector3, color: Color, look := PLAIN, glow := 0.0) 
 		ware(size, at, color, look)
 
 
+## The corners of a picture 1 m each way (looking at it, x runs to the left), and where on it.
+static var PICTURE := PackedVector3Array([Vector3(0.5, -0.5, 0), Vector3(0.5, 0.5, 0), Vector3(-0.5, 0.5, 0), Vector3(0.5, -0.5, 0), Vector3(-0.5, 0.5, 0), Vector3(-0.5, -0.5, 0)])
+static var ACROSS := PackedVector2Array([Vector2(0, 0), Vector2(0, 1), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(1, 0)])
+
+
 ## A picture, flat, looking to -Z: a mirror, a poster, a screen (UV2 goes across it as you
 ## look at it, from the bottom left).
 func picture(size: Vector2, at: Vector3, color: Color, look: int, glow := 0.0, turn := Vector3.ZERO) -> void:
-	var half := size * 0.5
 	var whole := _at[-1] * _placed(at, turn)
-	# (Looking at it, x runs to the left.)
-	for corner: Vector2 in [Vector2(0, 0), Vector2(0, 1), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(1, 0)]:
-		_v.append(whole * Vector3(half.x - size.x * corner.x, size.y * corner.y - half.y, 0.0))
-		_n.append(whole.basis * Vector3.FORWARD)
-		_uv2.append(corner)
+	_v.append_array(whole * Transform3D(Basis.from_scale(Vector3(size.x, size.y, 1.0)), Vector3.ZERO) * PICTURE)
+	var out := whole.basis * Vector3.FORWARD
+	_n.append_array(PackedVector3Array([out, out, out, out, out, out]))
+	_uv2.append_array(ACROSS)
 	_fill(6, color, look, glow)
 
 
@@ -257,7 +260,7 @@ func solid(size: Vector3, at: Vector3) -> void:
 
 func foot(size: Vector2, at: Vector2) -> void:
 	var middle := _at[-1] * Vector3(at.x, 0, at.y)
-	feet.append([Vector2(middle.x, middle.z), size * 0.5, _at[-1].basis.get_euler().y])
+	feet.append([Vector2(middle.x, middle.z), size * 0.5, _at[-1].basis.get_euler().y, pow(size.length() * 0.5 + SOFT_SHADE, 2.0)])
 
 
 ## Somewhere to be: `turn` degrees round from the way the piece looks.
@@ -270,14 +273,19 @@ func lamp(at: Vector3, reach: float, color: Color, bright: float, kind := 0) -> 
 	lamps.append({"at": _at[-1] * at, "reach": reach, "color": color, "bright": bright, "kind": kind})
 
 
+## How far out from what stands there the floor is darker (m).
+const SOFT_SHADE := 0.45
+
 ## How much of the light gets to a place on the floor (1: all of it).
 func open_floor(at: Vector2) -> float:
 	var out := 1.0
 	for one: Array in feet:
+		if at.distance_squared_to(one[0]) > one[3]:
+			continue  # (nearly all of them)
 		var local: Vector2 = (at - (one[0] as Vector2)).rotated(one[2])
 		var off := (local.abs() - (one[1] as Vector2)).max(Vector2.ZERO).length()
-		if off < 0.45:
-			out = minf(out, lerpf(0.62, 1.0, smoothstep(0.0, 0.45, off)))
+		if off < SOFT_SHADE:
+			out = minf(out, lerpf(0.62, 1.0, smoothstep(0.0, SOFT_SHADE, off)))
 	return out
 
 
@@ -291,24 +299,31 @@ func sheet(corner: Vector3, u: Vector3, v: Vector3, every: float, color: Color, 
 	var up := maxi(1, ceili(v.length() / every))
 	var from := up * strip / strips
 	var rows := up * (strip + 1) / strips - from
-	var points := PackedVector3Array()
-	var lights := PackedFloat32Array()
+	var lights := PackedColorArray()
 	for j in range(from, from + rows + 1):
 		for i in across + 1:
-			var p := corner + u * (float(i) / across) + v * (float(j) / up)
-			points.append(p)
-			lights.append(shade.call(p))
-	var facing := u.cross(v).normalized()
-	var paint := color
+			lights.append(Color(color, shade.call(corner + u * (float(i) / across) + v * (float(j) / up))))
+	# (The corners of a row of squares, counted in squares, are those of the next one row on:
+	# all of them are put in their place at once.)
+	var row := PackedVector3Array()
+	for i in across:
+		row.append_array([Vector3(i, 0, 0), Vector3(i, 1, 0), Vector3(i + 1, 1, 0), Vector3(i, 0, 0), Vector3(i + 1, 1, 0), Vector3(i + 1, 0, 0)])
+	var squares := PackedVector3Array()
 	for j in rows:
+		squares.append_array(Transform3D(Basis(), Vector3(0, from + j, 0)) * row)
 		for i in across:
 			var a := j * (across + 1) + i
-			for k: int in [a, a + across + 1, a + across + 2, a, a + across + 2, a + 1]:
-				_v.append(points[k])
-				_n.append(facing)
-				paint.a = lights[k]
-				_c.append(paint)
-				_uv.append(Vector2(look, 0.0))
+			var b := a + across + 1
+			_c.append_array([lights[a], lights[b], lights[b + 1], lights[a], lights[b + 1], lights[a + 1]])
+	_v.append_array(Transform3D(Basis(u / across, v / up, Vector3.ZERO), corner) * squares)
+	var facing := PackedVector3Array()
+	facing.resize(squares.size())
+	facing.fill(u.cross(v).normalized())
+	_n.append_array(facing)
+	var made_of := PackedVector2Array()
+	made_of.resize(squares.size())
+	made_of.fill(Vector2(look, 0.0))
+	_uv.append_array(made_of)
 	_uv2.resize(_v.size())
 
 

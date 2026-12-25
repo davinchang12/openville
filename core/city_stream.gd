@@ -113,6 +113,7 @@ var _solid_wanted: Array[int] = []
 var _wanted: Array[int] = []
 var _props: Array[Array] = []  # [the Node3D of a block's solids, what is still to be put there]
 var _going: Array[int] = []
+var _let_go_in := -1  # the picture the last one went in
 var _nearest_missing := INF
 var _far_left: Array[Array] = []
 var _far_making: CityFar
@@ -425,7 +426,7 @@ func _work() -> bool:
 		_put_prop()
 	elif not _solid_wanted.is_empty():
 		_begin_solid(_solid_wanted.pop_back())
-	elif not _going.is_empty():
+	elif not _going.is_empty() and (_sudden or _let_go_in != Engine.get_process_frames()):
 		_let_go(_going.pop_back())
 	elif far_first and (_far_making or not _far_left.is_empty()):
 		if _far_making == null:
@@ -507,7 +508,10 @@ func _finish() -> void:
 	block_built.emit(lots.by_number[number]["at"])
 
 
+## (One in a picture: it is taken apart at the end of it, when nobody counts any more how
+## long that takes.)
 func _let_go(number: int) -> void:
+	_let_go_in = Engine.get_process_frames()
 	if _built.has(number):
 		if _built[number].visible:
 			_parting[number] = true
