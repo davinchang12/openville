@@ -478,6 +478,14 @@ func _between_the_towers() -> void:
 	for car: Node3D in _main.traffic.cars():
 		if car.police:
 			_main.traffic.retire(car)
+	# (And whoever else of them is on foot: out of a patrol car, or from a roadblock before.)
+	for one: Node in _still_there(_t.get_tree().get_nodes_in_group("police")):
+		if one.is_in_group("npc"):
+			one.queue_free()
+	var taken := []
+	var on_taken := func(how: String) -> void:
+		taken.append("%s, near: %s" % [how, _t.get_tree().get_nodes_in_group("police").filter(func(one: Node3D) -> bool: return Places.flat(one.global_position, you) < 60.0).map(func(one: Node3D) -> String: return "%s %s at %.0v" % [one, one.get("state"), one.global_position])])
+	GameState.taken_out.connect(on_taken)
 	response.set_process(false)
 	wanted.set_process(false)
 	wanted.stars = 3
@@ -496,7 +504,8 @@ func _between_the_towers() -> void:
 	_t.quickly(false)
 	_main.traffic.set_process(true)
 	var whole: bool = is_instance_valid(helicopter) and not helicopter.wrecked and helicopter.health > 95.0
-	_t.check(wanted.stars == 3, "nobody else ends the chase under the helicopter")
+	GameState.taken_out.disconnect(on_taken)
+	_t.check(wanted.stars == 3, "nobody else ends the chase under the helicopter (%s)" % [taken])
 	_t.check(high > 46.0 and whole and nearest < 70.0, "the police helicopter circles you among towers of %.0f m and stays whole (%.0f m near, up to %.0f m high)" % [high, nearest, most])
 	wanted.stars = 0
 	wanted.seen = false
