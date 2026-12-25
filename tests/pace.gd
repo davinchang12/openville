@@ -14,9 +14,12 @@ extends Node
 ## What a player spends on the title before going in (s): the game gets things ready there.
 const ON_TITLE := 8.0
 ## name -> seconds of the game's own time
-const ROUTE := {"arriving": 6.0, "standing": 12.0, "walking": 15.0, "driving": 35.0, "leaving_town": 30.0, "chase": 30.0, "arrested": 6.0, "changing": 16.0}
+const ROUTE := {"arriving": 6.0, "standing": 12.0, "walking": 15.0, "driving": 35.0, "leaving_town": 30.0, "chase": 30.0, "arrested": 12.0, "changing": 16.0}
 ## A stretch ends early when it has taken this many times as long as it should.
 const PATIENCE := 2.0
+## After an arrest it is over this long (s) after the city round you stands. (As a phone it does
+## not come to that: in 24 s two blocks of twelve stood in full.)
+const STOOD_FOR := 4.0
 const CAR := "base.sedan"
 const FAST := 25.0
 const YARDSTICK := 50000
@@ -229,10 +232,15 @@ func _play(stretch: String, seconds: float) -> void:
 	var from := Time.get_ticks_msec()
 	var way := 0.0
 	var still := 0  # steps
+	var stood := []  # after how many ms the city round you was there, and after how many frames
 	var was := _player.global_position
 	var steps := int(seconds * 60.0)
 	for i in steps:
 		await get_tree().physics_frame
+		if stretch == "arrested" and stood.is_empty() and i > 6 and _is_built():
+			stood = [Time.get_ticks_msec() - from, _frames.size()]
+		if stood and Time.get_ticks_msec() - from > stood[0] + STOOD_FOR * 1000.0:
+			break
 		if stretch == "changing" and i in [30, steps / 2]:
 			_change_over()
 		var went := minf(was.distance_to(_player.global_position), 3.0)
@@ -248,13 +256,19 @@ func _play(stretch: String, seconds: float) -> void:
 		Input.action_release(action)
 	print("PACE " + JSON.stringify({
 		"stretch": stretch, "page": [page_from, _page_clock()], "yardstick": (yard + _yardstick()) / 2.0,
-		"metres": roundi(way if _on_foot or _targets.is_empty() else _came), "still": roundi(still / 60.0), "rescues": _rescues, "taken": _cars, "stars": _main.wanted.stars, "people": get_tree().get_node_count_in_group(&"npc"),
+		"stood": stood, "metres": roundi(way if _on_foot or _targets.is_empty() else _came), "still": roundi(still / 60.0), "rescues": _rescues, "taken": _cars, "stars": _main.wanted.stars, "people": get_tree().get_node_count_in_group(&"npc"),
 		"cars": get_tree().get_node_count_in_group(&"traffic") + get_tree().get_node_count_in_group(&"highway_traffic"), "nodes": get_tree().get_node_count(),
 		"draw_calls": RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
 		"frames": _frames, "hitches": _hitches}))
 	print("CENSUS %s %s" % [stretch, JSON.stringify(_census())])
 	for one in _each:
 		one.say(stretch, maxi(_frames.size(), 1))
+
+
+## Is all of the city there that is wanted where you are?
+func _is_built() -> bool:
+	var city: Node3D = _main.city
+	return not city.has_method("wanting") or (city._wanted.is_empty() and city._solid_wanted.is_empty() and city._making == null and city._making_solid == null)
 
 
 ## Over the city to the other one you can be, and back. (On a base from before there were two,

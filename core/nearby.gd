@@ -9,9 +9,9 @@ extends Node
 ##
 ## The groups stay the truth. The grid is a view of one group, drawn up on the first
 ## question about it and thrown away when the next step of the game begins (a physics
-## step, or the frame's own) or anyone at all leaves the scene. So nobody has to tell it
-## when they move, are put somewhere else, or are freed: there is no state here to keep
-## right, and a group nobody asks about costs nothing.
+## step, or the frame's own) or anyone who may be in it leaves the scene. So nobody has to
+## tell it when they move, are put somewhere else, or are freed: there is no state here to
+## keep right, and a group nobody asks about costs nothing.
 ##
 ## What a view can be wrong about, and what is done about it:
 ## - Someone who moved since it was drawn up is filed where they were. Every question
@@ -20,10 +20,12 @@ extends Node
 ## - Someone who joined or left the group since. The view is drawn up again when the
 ##   head count is not what it was. One leaving the group as another joins, in the same
 ##   step and without leaving the scene, goes unseen until the step ends.
-## - Where the device has little to spare (Screen.sparing) a view is kept for all the steps
-##   between two pictures, and questions reach `SLACK_KEPT` further.
+## - Where the device has little to spare (Screen.sparing) the views are kept for as many
+##   pictures as fit into `KEPT` with the steps between them, and questions reach
+##   `SLACK_KEPT` further.
 ## - Someone picked up and put down further than `SLACK` away is found where they were
-##   until the step ends. (A car asking who is ahead misses them for a sixtieth of a second.)
+##   until the step ends. (A car asking who is ahead misses them for a sixtieth of a second;
+##   for as long as `KEPT`, where the views are kept.)
 
 ## Cell width (m). Measured from 8 to 48 with the city's traffic asking who is ahead:
 ## nothing between 16 and 32 differs by more than the noise, so the wide end of that,
@@ -35,9 +37,9 @@ const CELL := 32.0
 ## blast (47 m/s) outruns it in a frame over 21 ms, and nobody asks after those: who is
 ## in the air cannot be hit again, cannot tell, and is not braked for.
 const SLACK := 1.0
-## The same for a view that lasts a picture and the three steps after it, 50 ms each: 4 m
-## is a car doing 40 m/s.
-const SLACK_KEPT := 4.0
+## The same for a view that is kept this long (s): 6 m is a car doing 40 m/s.
+const KEPT := 0.15
+const SLACK_KEPT := 6.0
 
 const Screen := preload("res://core/screen.gd")
 
@@ -47,6 +49,7 @@ var _counts: Dictionary = {}
 ## Questions answered, and views drawn up to answer them (for tests and perf notes).
 var lookups := 0
 var rebuilds := 0
+var _kept_for := 0.0  # how old the oldest view may be by now (s)
 
 
 func _ready() -> void:
@@ -55,7 +58,7 @@ func _ready() -> void:
 	get_tree().physics_frame.connect(func() -> void:
 		if not Screen.sparing:
 			_forget())
-	get_tree().process_frame.connect(_forget)
+	get_tree().process_frame.connect(_on_picture)
 	get_tree().node_removed.connect(_on_node_removed)
 
 
@@ -102,9 +105,28 @@ func _draw_up(group: StringName) -> Dictionary:
 	return cells
 
 
+## (The one that is due now asks before the next one comes, and that may be as long as this
+## one took.)
+func _on_picture() -> void:
+	var took := get_process_delta_time()
+	_kept_for += took
+	if not Screen.sparing or _kept_for + took > KEPT:
+		_forget()
+
+
 func _forget() -> void:
 	_cells.clear()
+	_kept_for = 0.0
 
 
-func _on_node_removed(_node: Node) -> void:
-	_cells.clear()
+## (A sound that has ended leaves the scene too, many times a second: that is no reason. Whoever
+## has a script may have left their group just before, so for them the group is not asked.)
+func _on_node_removed(node: Node) -> void:
+	if _cells.is_empty():
+		return
+	if node.get_script():
+		_cells.clear()
+		return
+	for group: StringName in _cells.keys():
+		if node.is_in_group(group):
+			_cells.erase(group)

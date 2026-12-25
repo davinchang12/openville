@@ -64,6 +64,8 @@ var failures := 0
 ## newest last.
 var messages: Array[Dictionary] = []
 
+var _all: Array = []  # those of the region `_all_in`, in their order
+var _all_in := ""
 var _told := {}  # mission id -> true: they have rung about it
 var _tell_in := {}
 var _givers := {}  # person id -> CastMember
@@ -81,10 +83,15 @@ func setup(p_world: Node) -> void:
 
 # --- What is there to be done -----------------------------------------------------------
 
+## (Asked several times a second, for the maps and for who stands where. What there is changes
+## with the region alone.)
 func all() -> Array:
-	var mine := Content.missions.values().filter(func(def: Dictionary) -> bool: return String(def["id"]).begins_with(GameState.region_id + "."))
-	mine.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.get("order", 99)) < int(b.get("order", 99)))
-	return mine
+	if _all_in != GameState.region_id or _all.size() == 0:
+		_all_in = GameState.region_id
+		_all = Content.missions.values().filter(func(def: Dictionary) -> bool: return String(def["id"]).begins_with(_all_in + "."))
+		_all.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.get("order", 99)) < int(b.get("order", 99)))
+		_all.make_read_only()
+	return _all
 
 
 ## How it stands with them (core/completion.gd): the story, everybody else's, and the medals.

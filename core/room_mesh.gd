@@ -285,20 +285,22 @@ func open_floor(at: Vector2) -> float:
 
 ## A flat piece in small squares, so that light and shade can fall on it softly: from
 ## `corner` along `u` and `v` (what it looks towards is u x v). `shade`: how much light gets
-## to a place on it.
-func sheet(corner: Vector3, u: Vector3, v: Vector3, every: float, color: Color, look: int, shade: Callable) -> void:
+## to a place on it. `strip` of `strips`: only that share of it, along `v`.
+func sheet(corner: Vector3, u: Vector3, v: Vector3, every: float, color: Color, look: int, shade: Callable, strip := 0, strips := 1) -> void:
 	var across := maxi(1, ceili(u.length() / every))
 	var up := maxi(1, ceili(v.length() / every))
+	var from := up * strip / strips
+	var rows := up * (strip + 1) / strips - from
 	var points := PackedVector3Array()
 	var lights := PackedFloat32Array()
-	for j in up + 1:
+	for j in range(from, from + rows + 1):
 		for i in across + 1:
 			var p := corner + u * (float(i) / across) + v * (float(j) / up)
 			points.append(p)
 			lights.append(shade.call(p))
 	var facing := u.cross(v).normalized()
 	var paint := color
-	for j in up:
+	for j in rows:
 		for i in across:
 			var a := j * (across + 1) + i
 			for k: int in [a, a + across + 1, a + across + 2, a, a + across + 2, a + 1]:

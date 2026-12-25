@@ -8,6 +8,7 @@ const RunInjury := preload("res://core/injury.gd")
 const VehicleStrikeScript := preload("res://core/vehicle_strike.gd")
 const StreetKitScript := preload("res://core/street_kit.gd")
 const Settings := preload("res://core/settings.gd")
+const Screen := preload("res://core/screen.gd")
 const VehicleHandlingScript := preload("res://core/vehicle_handling.gd")
 
 var _failures := 0
@@ -1882,7 +1883,20 @@ func _run() -> void:
 	await frames(2)
 	# (Several frames to one physics step cannot be had on demand: a slow machine never
 	# draws that fast. So for the frame's own step, only that it is listened to.)
-	check(get_tree().process_frame.is_connected(Nearby._forget), "and the frame's own step throws the views away too")
+	Nearby.around("near_test", Vector3.ZERO, 1.0)
+	Nearby._on_picture()
+	check(get_tree().process_frame.is_connected(Nearby._on_picture) and Nearby._cells.is_empty(), "and the frame's own step throws the views away too")
+	# Where the device is sparing they last a little: never past KEPT.
+	var near_spares := Screen.sparing
+	Screen.sparing = true
+	Nearby._forget()
+	Nearby.around("near_test", Vector3.ZERO, 1.0)
+	Nearby._on_picture()
+	var near_kept := Nearby._cells.has(&"near_test")
+	Nearby._kept_for = Nearby.KEPT
+	Nearby._on_picture()
+	check(near_kept == (get_process_delta_time() * 2.0 <= Nearby.KEPT) and Nearby._cells.is_empty(), "on a sparing device a view outlives a picture, and not %.2f s (%s)" % [Nearby.KEPT, near_kept])
+	Screen.sparing = near_spares
 	for dot in near_all:
 		dot.free()
 	await frames(1)
@@ -2483,6 +2497,8 @@ func _run() -> void:
 	mark.state = "walk"
 	# (In the open street: beside a building there may be a wall between them. The one who
 	# was punched used to tell at once, and hid it when the officer could not see.)
+	# (And no car comes along there: one that ran you over kept you from hitting anybody.)
+	_empty_the_lane(Rect2(-2.0, 25.0, 9.0, 30.0))
 	beat.global_position = Vector3(2.5, 0, 34)
 	player.global_position = beat.global_position + Vector3(0, 1, 6)
 	_main.camera_rig.snap_to_target()
@@ -2544,6 +2560,7 @@ func _run() -> void:
 		one.remove_from_group("police")
 		one.set_process(false)
 		one.set_physics_process(false)
+		one.global_position += OUT_OF_IT  # (a patrol car that held still in the lane stood between the two)
 	wanted.clear()
 	wanted._backup_check = 100000.0
 	var sr_clock: float = _main.day_night.time_of_day
@@ -2594,8 +2611,9 @@ func _run() -> void:
 	await frames(20)
 	check(wanted.stars == 1 and not wanted.seen, "wanted, 10 m behind an officer who looks the other way: not seen")
 	sr_cop.look_at(sr_cop.global_position + Vector3.BACK, Vector3.UP)
-	await frames(20)
-	check(wanted.seen and _flat_distance(wanted.last_seen, player.global_position) < 0.5, "turned round, they see you, and the police know where you are")
+	# (With no car between the two of them, who stand in its lane.)
+	await _frames_alone(20, Rect2(-2.0, 10.0, 9.0, 60.0))
+	check(wanted.seen and _flat_distance(wanted.last_seen, player.global_position) < 0.5, "turned round, they see you, and the police know where you are (seen %s, %.1f m from it)" % [wanted.seen, _flat_distance(wanted.last_seen, player.global_position)])
 	# Out of sight, the search: to where you were last seen, not to you.
 	sr_cop.look_at(sr_cop.global_position + Vector3.FORWARD, Vector3.UP)
 	player.global_position = Vector3(2.5, 0.2, 150)
@@ -2646,6 +2664,7 @@ func _run() -> void:
 	if is_instance_valid(sr_cop):
 		sr_cop.free()  # (a backup officer: gone by now unless someone could see them)
 	for k in sr_others.size():
+		sr_others[k].global_position -= OUT_OF_IT
 		sr_others[k].add_to_group("police")
 		sr_others[k].set_process(sr_ran[k][0])
 		sr_others[k].set_physics_process(sr_ran[k][1])
@@ -3331,6 +3350,7 @@ func _run() -> void:
 	GameState.money = swim_money
 	GameState.energy = GameState.MAX_ENERGY
 	GameState.health = GameState.MAX_HEALTH
+	_empty_the_lane(Rect2(-2.0, 7.0, 9.0, 30.0))
 	player.global_position = Vector3(2.5, 0, 22)
 	player.velocity = Vector3.ZERO
 	_main.terrain.build_near_now(player.global_position)
@@ -5653,7 +5673,8 @@ func _run() -> void:
 	# is saved. Put back on the road, it must not land with that.
 	faller.repair()
 	faller.global_position = Vector3(fall_spot.x, -60.0, fall_spot.z)
-	await frames(300)
+	# (Onto the road, and not onto a car that comes along it, or in front of one.)
+	await _frames_alone(300, Rect2(fall_spot.x - 5.0, fall_spot.z - 60.0, 10.0, 120.0))
 	check(faller.global_position.y > -5.0 and faller.on_ground and faller.health == 100.0, "one that fell there by itself is put back whole, not landed at the speed of its fall (y=%.1f, %.0f health)" % [faller.global_position.y, faller.health])
 
 	print("== Drive ==")
@@ -7250,14 +7271,28 @@ func _nearest_to(who: Node3D) -> String:
 	return out
 
 
-## Takes the traffic off the stretch of street where people are run down: how many cars.
-func _empty_the_lane() -> int:
+## Where nobody meets them.
+const OUT_OF_IT := Vector3(0, 0, 3000)
+
+
+## So many steps with no traffic on that stretch of street.
+func _frames_alone(count: int, stretch: Rect2) -> void:
+	for i in count:
+		if i % 15 == 0:
+			_empty_the_lane(stretch)
+		await frames(1)
+
+
+## Takes the traffic off a stretch of street (x by z), that where people are run down if
+## none is said: how many cars. (Of patrol cars there are always as many: another comes for one.)
+func _empty_the_lane(stretch := Rect2(-13.0, -20.0, 14.0, 90.0)) -> int:
 	var gone := 0
 	for car in get_tree().get_nodes_in_group("traffic"):
 		var at: Vector3 = car.global_position
-		if at.x > -13.0 and at.x < 1.0 and at.z > -20.0 and at.z < 70.0:
-			car.remove_from_group("traffic")
-			car.queue_free()
+		if stretch.has_point(Vector2(at.x, at.z)):
+			if car.police and not car.sent:
+				_main.traffic.spawn_car(Vector3(stretch.get_center().x, 0, stretch.get_center().y), car.vehicle_id)
+			_main.traffic.retire(car)
 			gone += 1
 	return gone
 
