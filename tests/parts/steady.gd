@@ -200,6 +200,11 @@ func _parked_far_off() -> void:
 	var car: Node3D = main.spawn_vehicle("base.hatchback", at + Vector3(0, 0.05, 0), 0.0, "test:nap")
 	var naps := await _until(func() -> bool: return not car.is_physics_processing() and not car.lights.is_processing(), 400)
 	t.check(naps and car.global_position.distance_to(player.global_position) > car.DOZES_FROM, "parked %.0f m off it is not called, nor its lamps" % car.global_position.distance_to(player.global_position))
+	var called := 0
+	for i in 90:
+		await t.frames(1)
+		called += int(car.is_physics_processing() or car.lights.is_processing())
+	t.check(called == 0, "nor in the second and a half after (%d steps)" % called)
 	var was := car.global_position
 	car.shove(-car.global_basis.z * 3.0, 0.0)
 	await t.frames(60)
