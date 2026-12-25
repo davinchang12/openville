@@ -187,7 +187,8 @@ func _stops() -> void:
 	await _look._wait(1500)
 	_main.day_night.paused = true
 	_main.camera_rig._camera.make_current()
-	await _look._wait(5)
+	# (The blocks round it take over from what stood in for them: core/change_over.gd.)
+	await _look._wait(40)
 	await _picture("bus_ride")
 	var car: Node3D = _buses.body_of(unit).car
 	var you: Vector3 = car.global_transform.affine_inverse() * _main.player.global_position
