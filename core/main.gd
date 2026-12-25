@@ -52,6 +52,9 @@ const Settings := preload("res://core/settings.gd")
 
 const DEFAULT_REGION := "bayport"
 const RESPAWN_SECONDS := 45.0
+## What lies on a shop's counter to be bought is drawn no further off than this (m): from the
+## street it is a dot (and beside it stands nothing: core/room.gd as seen from there).
+const TILL_SEEN := 11.0
 
 var region: Dictionary = {}
 var player: CharacterBody3D
@@ -623,6 +626,7 @@ func spawn_region_state() -> void:
 		var till := spawn_item(c["item"], c["counter"], "shop:%s" % c["shop"], c["yaw"])
 		till.set_meta("hours", c["hours"])
 		till.set_meta(&"room", c["shop"])
+		till._model.seen_within(TILL_SEEN)
 	update_shops()
 	if home:
 		# The bed and the wardrobe, where the home's layout puts them.

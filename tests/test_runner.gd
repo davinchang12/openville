@@ -2141,7 +2141,7 @@ func _run() -> void:
 	var ck_blocked: Array = []
 	var ck_midways: Array = []
 	var ck_space := player.get_world_3d().direct_space_state
-	var ck_from: Vector3 = player.global_position
+	var ck_player_was: Vector3 = player.global_position
 	for shop: String in _main._clerks:
 		var ck_way: Array = _main._clerks[shop]._way
 		player.global_position = ck_way[-2] + Vector3.UP * 0.1
@@ -2157,7 +2157,7 @@ func _run() -> void:
 		var ck_along: Vector3 = (ck_way[1] - ck_way[0]).normalized()
 		var ck_hits: Array = [ck_at + ck_along * 5.0, ck_at - ck_along * 5.0].map(func(to: Vector3) -> Dictionary: return ck_space.intersect_ray(PhysicsRayQueryParameters3D.create(ck_at, to, 1)))
 		ck_midways.append(-1.0 if ck_hits.any(func(hit: Dictionary) -> bool: return hit.is_empty()) else snappedf(absf(ck_at.distance_to(ck_hits[0]["position"]) - ck_at.distance_to(ck_hits[1]["position"])), 0.01))
-	player.global_position = ck_from
+	player.global_position = ck_player_was
 	await frames(2)
 	var ck_out: Vector3 = ck_who._way[-1]
 	var ck_ring: Array = ck_who._ring

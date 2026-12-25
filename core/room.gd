@@ -45,8 +45,9 @@ const FLOOR := 0.016
 const CHUNK := 9000
 ## Lamps core/room.gdshader has room for.
 const LAMPS := 8
-## Its floor, walls and ceiling; what stands in it as seen from the street; and as it is.
-enum { SHELL, AFAR, NEAR }
+## The room as seen from the street, and as it is: each with its floor, walls and ceiling, so that
+## from the street it is one draw.
+enum { AFAR, NEAR }
 const SHIRTS := ["blue", "sign_red", "mustard", "teal_dark", "olive", "wall_white", "navy", "wall_pink", "green"]
 const SKINS := ["skin", "skin_tan", "skin_dark", "skin_light"]
 ## How fast the belt of a treadmill goes (m/s).
@@ -82,7 +83,7 @@ var _inwards := Transform3D()  # from the world to the room, which stays where i
 var _mesh := RoomMesh.new()
 var _near_mesh := RoomMesh.new()
 var _layers: Array[Node3D] = []
-var _triangles := [0, 0, 0]  # in each of them
+var _triangles := [0, 0]  # in each of them
 var _steps: Array[Callable] = []
 var _next := 0
 var _ready_after := 0  # so many steps
@@ -125,34 +126,40 @@ func setup(world: Node, place: Dictionary, people: Node3D) -> void:
 	set_process(false)
 	_body = StaticBody3D.new()
 	add_child(_body)
-	for layer in 3:
+	for layer in 2:
 		var holder := Node3D.new()
 		add_child(holder)
 		_layers.append(holder)
 	_layers[NEAR].visible = false
 	_mesh.plain = true
 	_furnish(_mesh, AFAR)
-	var strips := ceili(depth * _half * 2.0 / STRIP)
-	for strip in strips:
-		_steps.append(_floor.bind(strip, strips))
-	for part in 2:
-		_steps.append(_walls.bind(part))
-	_steps.append(_skirting)
-	_steps.append(_ceiling)
-	_steps.append(_hand_over.bind(_mesh, SHELL))
+	_enclose(_mesh)
+	_steps.append(_hand_over.bind(_mesh, AFAR))
 	_steps.append(_light)
 	if not place.has("counter"):
 		_steps.append(_doorway)
 		_steps.append(_open_up)
 	_ready_after = _steps.size()
+	_enclose(_near_mesh)
 	_furnish(_near_mesh, NEAR)
+	_steps.append(_hand_over.bind(_near_mesh, NEAR))
+
+
+## Its floor, walls and ceiling. (The shade on the floor is of what stands there: after that.)
+func _enclose(mesh: RoomMesh) -> void:
+	var strips := ceili(depth * _half * 2.0 / STRIP)
+	for strip in strips:
+		_steps.append(_floor.bind(mesh, strip, strips))
+	for part in 2:
+		_steps.append(_walls.bind(mesh, part))
+	_steps.append(_skirting.bind(mesh))
+	_steps.append(_ceiling.bind(mesh))
 
 
 func _furnish(mesh: RoomMesh, layer: int) -> void:
 	for piece: Dictionary in def.get("pieces", []):
 		for n in int(piece.get("times", 1)):
 			_steps.append(_put.bind(piece, n, mesh, layer))
-	_steps.append(_hand_over.bind(mesh, layer))
 
 
 ## The next bit of it: first the room as it is from the street, with all there is to use and
@@ -174,7 +181,7 @@ func be_close(on: bool) -> void:
 
 ## What it takes to draw, close to it or from the street.
 func triangles(near := true) -> int:
-	return _triangles[SHELL] + _triangles[NEAR if near else AFAR]
+	return _triangles[NEAR if near else AFAR]
 
 
 # --- What is in it --------------------------------------------------------------------------
@@ -222,18 +229,18 @@ func _edge(off: float) -> float:
 ## on a fast machine, and on a phone a stumble at every shop you came by.
 const STRIP := 12.0
 
-func _floor(strip: int, strips: int) -> void:
+func _floor(mesh: RoomMesh, strip: int, strips: int) -> void:
 	var how: Dictionary = def.get("floor", {})
 	var shade := func(p: Vector3) -> float:
 		return _edge(minf(_half - absf(p.x), depth - p.z)) * _mesh.open_floor(Vector2(p.x, p.z))
-	_mesh.sheet(Vector3(-_half, FLOOR, -0.05), Vector3(0, 0, depth + 0.05), Vector3(_half * 2.0, 0, 0), 0.34,
+	mesh.sheet(Vector3(-_half, FLOOR, -0.05), Vector3(0, 0, depth + 0.05), Vector3(_half * 2.0, 0, 0), 0.34,
 			Furniture._color(how, "color", Color("b08a62")), Furniture._look(how, "look", RoomMesh.PLANKS), shade, strip, strips)
 
 
 const DADO := 1.05
 
 ## `part`: 0 what is below the dado rail, if there is one, 1 what is above.
-func _walls(part: int) -> void:
+func _walls(mesh: RoomMesh, part: int) -> void:
 	var how: Dictionary = def.get("walls", {})
 	var low := DADO if how.has("dado") else 0.0
 	if part == 0 and low == 0.0:
@@ -248,31 +255,31 @@ func _walls(part: int) -> void:
 		var off := minf(p.y, HEIGHT - p.y)
 		off = minf(off, maxf(depth - p.z, _half - absf(p.x)))
 		return _edge(off)
-	_mesh.sheet(Vector3(-_half, from, 0.02), up, Vector3(0, 0, depth - 0.02), 0.55, color, made_of, shade)
-	_mesh.sheet(Vector3(_half, from, 0.02), Vector3(0, 0, depth - 0.02), up, 0.55, color, made_of, shade)
-	_mesh.sheet(Vector3(-_half, from, depth), up, Vector3(_half * 2.0, 0, 0), 0.55, color, made_of, shade)
+	mesh.sheet(Vector3(-_half, from, 0.02), up, Vector3(0, 0, depth - 0.02), 0.55, color, made_of, shade)
+	mesh.sheet(Vector3(_half, from, 0.02), Vector3(0, 0, depth - 0.02), up, 0.55, color, made_of, shade)
+	mesh.sheet(Vector3(-_half, from, depth), up, Vector3(_half * 2.0, 0, 0), 0.55, color, made_of, shade)
 
 
 ## The boards along the foot of the walls, and the rail over the dado.
-func _skirting() -> void:
+func _skirting(mesh: RoomMesh) -> void:
 	var how: Dictionary = def.get("walls", {})
 	var paint := Furniture._color(how, "color", Color("e6dccb"))
 	if how.has("dado"):
 		var low := DADO
 		for side: float in [-1.0, 1.0]:
-			_mesh.hard(Vector3(0.03, 0.05, depth), Vector3(side * (_half - 0.012), low, depth * 0.5), Furniture._color(how, "dado", paint).darkened(0.25), RoomMesh.WOOD)
-		_mesh.hard(Vector3(_half * 2.0, 0.05, 0.03), Vector3(0, low, depth - 0.012), Furniture._color(how, "dado", paint).darkened(0.25), RoomMesh.WOOD)
+			mesh.hard(Vector3(0.03, 0.05, depth), Vector3(side * (_half - 0.012), low, depth * 0.5), Furniture._color(how, "dado", paint).darkened(0.25), RoomMesh.WOOD)
+		mesh.hard(Vector3(_half * 2.0, 0.05, 0.03), Vector3(0, low, depth - 0.012), Furniture._color(how, "dado", paint).darkened(0.25), RoomMesh.WOOD)
 	for side: float in [-1.0, 1.0]:
-		_mesh.hard(Vector3(0.03, 0.11, depth), Vector3(side * (_half - 0.014), 0.06, depth * 0.5), Furniture._color(how, "foot", Color("efe8da")))
-	_mesh.hard(Vector3(_half * 2.0, 0.11, 0.03), Vector3(0, 0.06, depth - 0.014), Furniture._color(how, "foot", Color("efe8da")))
-	if def.has("deep"):
+		mesh.hard(Vector3(0.03, 0.11, depth), Vector3(side * (_half - 0.014), 0.06, depth * 0.5), Furniture._color(how, "foot", Color("efe8da")))
+	mesh.hard(Vector3(_half * 2.0, 0.11, 0.03), Vector3(0, 0.06, depth - 0.014), Furniture._color(how, "foot", Color("efe8da")))
+	if def.has("deep") and mesh == _mesh:
 		_solid(Transform3D(Basis(), Vector3(0, 1.5, depth + 0.06)), Vector3(_half * 2.0, 3.0, 0.12))
 
 
-func _ceiling() -> void:
+func _ceiling(mesh: RoomMesh) -> void:
 	var shade := func(p: Vector3) -> float:
 		return _edge(minf(_half - absf(p.x), depth - p.z))
-	_mesh.sheet(Vector3(-_half, HEIGHT, 0.0), Vector3(_half * 2.0, 0, 0), Vector3(0, 0, depth), 0.75, Furniture._color(def, "ceiling", Color("efe9dc")), RoomMesh.PLAIN, shade)
+	mesh.sheet(Vector3(-_half, HEIGHT, 0.0), Vector3(_half * 2.0, 0, 0), Vector3(0, 0, depth), 0.75, Furniture._color(def, "ceiling", Color("efe9dc")), RoomMesh.PLAIN, shade)
 
 
 ## What has been put in so far, into the world. (What is solid is the same in both.)
