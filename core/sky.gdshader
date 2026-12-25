@@ -15,8 +15,12 @@ uniform vec3 sun_dir = vec3(0.0, 1.0, 0.0);
 uniform vec3 moon_dir = vec3(0.0, 1.0, 0.0);
 uniform float stars = 0.0;
 uniform float cover = 0.0;  // 0 a few clouds, 1 none of the blue left
+uniform float front = 0.0;  // a bank of cloud on its way over: 0 not yet to be seen, 1 all over the sky
+uniform float front_cover = 0.0;
+uniform vec2 front_from = vec2(1.0, 0.0);  // where on the horizon it comes up
 uniform float haze = 0.0;
 uniform float flash = 0.0;
+uniform float bolt = 0.0;  // which way the lightning is (radians)
 uniform float gain = 1.0;  // how much brighter than its colors the sky is
 uniform sampler2D clouds : filter_linear_mipmap, repeat_enable;
 
@@ -51,11 +55,20 @@ void fragment() {
 		vec2 at = d.xz / (d.y + 0.16) * 0.16;
 		vec2 wind = vec2(0.0016, 0.0009) * TIME;
 		float thick = texture(clouds, at + wind).r * 0.7 + texture(clouds, at * 3.3 + wind * 2.2).r * 0.3;
-		float edge = mix(0.56, 0.16, cover);
-		hidden = smoothstep(edge, edge + mix(0.2, 0.34, cover), thick) * smoothstep(0.015, 0.14, d.y);
+		// What is coming has a ragged edge, and is darkest right behind it.
+		float under = 0.0;
+		float shelf = 0.0;
+		if (front > 0.0) {
+			float past = dot(d.xz, front_from) + (thick - 0.5) * 0.5 - 1.3 + 2.6 * front;
+			under = smoothstep(-0.12, 0.16, past);
+			shelf = under * smoothstep(1.1, 0.1, past) * (1.0 - front * front) * front_cover;
+		}
+		float over = mix(cover, front_cover, under);
+		float edge = mix(0.56, 0.16, over);
+		hidden = smoothstep(edge, edge + mix(0.2, 0.34, over), thick) * smoothstep(0.015, 0.14, d.y);
 		// Thin parts let the light through, thick ones are dark underneath.
-		float lit = 1.0 - smoothstep(edge + 0.1, edge + 0.46, thick) * mix(0.65, 1.0, cover);
-		cloud = mix(to_light(cloud_dark), to_light(cloud_lit), lit);
+		float lit = 1.0 - smoothstep(edge + 0.1, edge + 0.46, thick) * mix(0.65, 1.0, over);
+		cloud = mix(to_light(cloud_dark), to_light(cloud_lit), lit) * (1.0 - shelf * 0.6);
 		cloud += round_sun * pow(near_sun, 10.0) * (1.0 - hidden) * 0.8;
 		cloud = mix(low_sky, cloud, smoothstep(0.0, 0.3, d.y));
 	}
@@ -75,6 +88,12 @@ void fragment() {
 	sky += round_sun * smoothstep(0.99982, 0.99990, near_sun) * 9.0 * step(0.0, d.y + 0.01);
 	sky = mix(sky, cloud, hidden * 0.95);
 	sky += vec3(0.75, 0.8, 1.0) * flash * (0.25 + hidden * 0.5);
+	if (flash > 0.15 && d.y > 0.0 && d.y < 0.5) {
+		// The bolt itself: a jagged way down out of the cloud.
+		float turned = atan(d.z, d.x) - bolt;
+		float off = atan(sin(turned), cos(turned)) + (texture(clouds, vec2(d.y * 0.9, bolt)).r - 0.5) * 0.22 + (texture(clouds, vec2(d.y * 5.0, bolt * 2.0)).r - 0.5) * 0.05;
+		sky += vec3(0.85, 0.88, 1.0) * smoothstep(0.004, 0.0005, abs(off)) * flash * 6.0;
+	}
 	// A touch of grain: a smooth sky shows steps on an 8-bit screen.
 	sky *= 1.0 + (fract(sin(dot(FRAGCOORD.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.022;
 	ALBEDO = to_screen(sky * gain);

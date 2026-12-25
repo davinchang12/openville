@@ -12,9 +12,10 @@ shader_type spatial;
 #include "res://core/lamps.gdshaderinc"
 #include "res://core/rooms.gdshaderinc"
 #include "res://core/facade.gdshaderinc"
+#include "res://core/wet.gdshaderinc"
+#include "res://core/wind.gdshaderinc"
 
 global uniform float city_night;
-global uniform float city_wet;
 
 #ifdef HIGH
 uniform sampler2D grain : filter_linear_mipmap_anisotropic, repeat_enable;  // r fine, g wide, b cracks
@@ -37,6 +38,7 @@ const float SHINING = 3.0;
 const float WINDOW = 4.0;
 const float SIGNAL = 5.0;
 const float FACE = 6.0;
+const float FLIES = 7.0;
 
 varying flat float made;
 varying flat float style;
@@ -47,16 +49,35 @@ varying vec3 world;
 varying vec3 look;  // from the eye, in the thing's own axes
 varying vec3 lamp;
 
+// Cloth made fast to a pole at a spot: from there it goes `along` m out and `aside` m to the side,
+// the way the wind has it, and hangs where there is little of that.
+vec3 flown(vec3 at, float along, float aside, inout vec3 normal) {
+	float hard = length(wind_now.xy);
+	vec2 way = wind_now.xy / max(hard, 0.001);
+	float hangs = mix(2.8, 0.1, smoothstep(0.02, 0.4, hard * gust_at(at.xz)));
+	vec3 out_to = normalize(vec3(way.x, -hangs, way.y));
+	vec3 beside = vec3(-way.y, 0.0, way.x);
+	float beat = along * 5.5 + at.y * 1.3 - TIME * 9.0;
+	float loose = min(along, 0.7) * (0.06 + 0.1 * hard);
+	normal = normalize(beside * normal.z + vec3(0.0, normal.y, 0.0) - out_to * normal.z * cos(beat) * loose * 5.5);
+	return out_to * along + beside * (aside + sin(beat) * loose);
+}
+
 void vertex() {
 	vec3 size = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
 	mat3 axes = mat3(MODEL_MATRIX[0].xyz / size.x, MODEL_MATRIX[1].xyz / size.y, MODEL_MATRIX[2].xyz / size.z);
+	made = UV.x < -900.0 ? floor(-999.5 - UV.x) : FACE;
+	if (made == FLIES) {
+		vec3 normal = NORMAL;
+		VERTEX += flown((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, UV.y, CUSTOM0.x, normal) * axes / size;
+		NORMAL = normal * axes;
+	}
 	place = VERTEX * size;
 	facing = NORMAL / size;
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	look = place - (CAMERA_POSITION_WORLD - MODEL_MATRIX[3].xyz) * axes;
 	// The palette's colors, as they are written in the mesh.
 	COLOR.rgb = mix(COLOR.rgb / 12.92, pow((COLOR.rgb + 0.055) / 1.055, vec3(2.4)), step(0.04045, COLOR.rgb));
-	made = UV.x < -900.0 ? floor(-999.5 - UV.x) : FACE;
 	style = 0.0;
 	own = 0.0;
 	lamp = vec3(0.0);
@@ -66,7 +87,7 @@ void vertex() {
 		style = mod(floor(code / 64.0), 8.0);
 	} else if (made == SIGNAL) {
 		lamp = COLOR.rgb * lit[int(CUSTOM0.x + 0.5)];
-	} else {
+	} else if (made != FLIES) {
 		lamp = glow_of(CUSTOM0.x);
 	}
 }
@@ -95,9 +116,10 @@ void fragment() {
 		float wide = texture(grain, at * (flat_face ? vec2(0.06) : vec2(0.13, 0.03))).g - 0.5;
 		color *= 1.0 + fine * 0.12 + wide * 0.2;
 		if (flat_face) {
-			// Paving and roofs shine a little in the rain.
-			color *= 1.0 - city_wet * 0.25;
-			rough = mix(0.88, 0.35, city_wet * step(0.5, n.y));
+			// Paving and roofs shine a little in the rain, and dry in patches.
+			float wet = wet_at(clamp(wide * 1.6 + 0.5, 0.0, 1.0));
+			color *= 1.0 - wet * 0.25;
+			rough = mix(0.88, 0.35, wet * step(0.5, n.y));
 		} else {
 			// Splashed and brushed against near the ground.
 			float low_down = smoothstep(1.7 + wide * 2.4, -0.1, world.y);
@@ -126,6 +148,9 @@ void fragment() {
 		gloss = 0.9;
 		rough = 0.05;
 		takes_light = 0.0;
+	} else if (made == FLIES) {
+		rough = 0.95;
+		gloss = 0.15;
 	} else if (made == SIGNAL) {
 		shine = lamp * 3.0;
 		color *= 0.25;

@@ -10,6 +10,7 @@ const Dog := preload("res://core/dog.gd")
 const HitVolumes := preload("res://core/hit_volumes.gd")
 const Strangers := preload("res://core/strangers.gd")
 const TrafficCar := preload("res://core/traffic_car.gd")
+const Wind := preload("res://core/wind.gd")
 
 const MORNING := 9.0
 ## A bit of pavement by a road none of the region's own cars stand in.
@@ -162,7 +163,7 @@ func _herd(id: String, at: Vector3, count := 1) -> Array:
 
 ## Which way the wind goes, along the ground.
 func _downwind() -> Vector3:
-	return _wild.wind().normalized()
+	return Wind.now.normalized()
 
 
 func _shy() -> void:

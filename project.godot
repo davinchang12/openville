@@ -74,6 +74,14 @@ sea_now={
 "type": "vec2",
 "value": Vector2(0, 0)
 }
+wind_now={
+"type": "vec4",
+"value": Vector4(-0.27, -0.13, 0, 0)
+}
+air_now={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 lamps_here={
 "type": "sampler2D",
 "value": ""

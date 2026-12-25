@@ -8,8 +8,8 @@ render_mode cull_disabled;
 #include "res://core/screen_color.gdshaderinc"
 #include "res://core/mirrored.gdshaderinc"
 #include "res://core/swell.gdshaderinc"
+#include "res://core/wind.gdshaderinc"
 
-global uniform float city_wet;
 global uniform float city_night;
 
 uniform vec3 sand : source_color = vec3(0.62, 0.8, 0.68);
@@ -33,7 +33,7 @@ void fragment() {
 	vec3 a = texture(waves, at * 0.12 + TIME * vec2(0.021, 0.014)).xyz;
 	vec3 b = texture(waves, at.yx * 0.029 - TIME * vec2(0.0042, 0.0068)).xyz;
 	vec2 slope = (a.xy - 0.5) * 0.34 + (b.xy - 0.5) * 0.3;
-	slope *= (1.0 + city_wet * 0.5) * mix(1.0, 0.35, smoothstep(60.0, 1200.0, away));
+	slope *= (0.8 + 0.7 * length(wind_now.xy)) * mix(1.0, 0.35, smoothstep(60.0, 1200.0, away));
 	slope += lift.xz;
 	NORMAL = normalize((VIEW_MATRIX * vec4(-slope.x, 1.0, -slope.y, 0.0)).xyz);
 	if (!FRONT_FACING) {

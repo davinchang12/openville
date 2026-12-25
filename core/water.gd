@@ -6,6 +6,7 @@ extends MeshInstance3D
 ## of a few triangles.
 
 const Swell := preload("res://core/swell.gd")
+const Wind := preload("res://core/wind.gd")
 
 ## The net: this close at the middle (m), out to NEAR, then each ring wider than the last by
 ## GROWS up to where the swell is lost to the eye, and by leaps from there to the horizon.
@@ -26,7 +27,6 @@ var _gen: RefCounted
 var _look := ShaderMaterial.new()
 ## Others who draw on the sea and need its depths and its swell (core/wakes.gd).
 var _alike: Array[ShaderMaterial] = []
-var _weather: Node
 var _swells: ArrayMesh
 var _flat: ArrayMesh
 var _swells_to := 0.0  # (m) where the swell is lost to the eye
@@ -76,10 +76,7 @@ func set_depths(image: Image, area: Rect2) -> void:
 
 func _process(delta: float) -> void:
 	Swell.clock = fposmod(Swell.clock + delta, Swell.ROUND)
-	if _weather == null:
-		_weather = get_tree().get_first_node_in_group("weather")
-	if _weather:
-		Swell.strength = Swell.FAIR + _weather._cloud * Swell.CLOUD + _weather._rain * Swell.RAIN
+	Swell.strength = lerpf(Swell.strength, Swell.raised_by(Wind.hard()), 1.0 - exp(-delta / Swell.SLOW))
 	RenderingServer.global_shader_parameter_set("sea_now", Vector2(Swell.clock, Swell.strength))
 	var eye: Node3D = get_viewport().get_camera_3d()
 	if eye == null:

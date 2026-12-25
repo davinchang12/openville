@@ -94,8 +94,13 @@ func set_time(hour: float) -> void:
 
 ## The calendar date today: {year, month, day, weekday (0 = Sunday)}.
 func date() -> Dictionary:
+	return date_on(day)
+
+
+## The same of a day so many after the first.
+func date_on(which: int) -> Dictionary:
 	var start := Time.get_unix_time_from_datetime_string(start_date + "T12:00:00")
-	return Time.get_datetime_dict_from_unix_time(start + day * 86400)
+	return Time.get_datetime_dict_from_unix_time(start + which * 86400)
 
 
 ## "Mon 1 Jun"
@@ -106,7 +111,11 @@ func date_text() -> String:
 
 ## Northern-hemisphere season name key for today.
 func season() -> String:
-	var m: int = date()["month"]
+	return season_on(day)
+
+
+func season_on(which: int) -> String:
+	var m: int = date_on(which)["month"]
 	return ["winter", "winter", "spring", "spring", "spring", "summer", "summer", "summer", "autumn", "autumn", "autumn", "winter"][m - 1]
 
 

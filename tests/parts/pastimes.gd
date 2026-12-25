@@ -20,7 +20,7 @@ func run(t: Node) -> void:
 	_t = t
 	_t.small_bayport(false)
 	_main = await t.world()
-	_main.weather.forced = "clear"
+	_main.weather.at_once("clear")
 	_main.day_night.time_of_day = 12.0
 	_rig = _main.camera_rig
 	GameState.money = 100000

@@ -265,7 +265,15 @@ func next_line() -> String:
 		return _one_of(_news.pop_front())
 	var hour: float = _world.day_night.time_of_day
 	var about := ["host_weather_" + _world.weather.state, "host_night" if hour < 5.5 or hour > 21.0 else "host_morning" if hour < 11.0 else "host_day", "host_city"]
+	if _dice.randi() % 4 == 0:
+		return _forecast()
 	return _one_of(about[_dice.randi() % about.size()])
+
+
+## What tomorrow will be like: it will.
+func _forecast() -> String:
+	var kind: String = _world.weather.day_in_a_word(_world.day_night.day + 1)
+	return Content.t("host_tomorrow", [Content.t("weather_" + kind).to_lower()])
 
 
 func _one_of(key: String) -> String:

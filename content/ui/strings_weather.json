@@ -1,0 +1,37 @@
+{
+ "_about": "The weather: the names of its kinds (content/weather.json), the forecast on the phone (core/phone_weather.gd) and what the radio says of it. The first five kinds are in strings.json.",
+ "en": {
+  "weather_hot": "Hot",
+  "weather_overcast": "Overcast",
+  "weather_windy": "Windy",
+  "weather_drizzle": "Drizzle",
+  "weather_downpour": "Downpour",
+  "phone_weather": "Weather",
+  "forecast_next": "The next hours",
+  "forecast_days": "The next days",
+  "host_weather_hot": "It is hot. Do not sit on anything metal, and that includes your own car.",
+  "host_weather_hot_2": "Thirty-five in the shade, and somebody has parked a van in the shade.",
+  "host_weather_overcast": "One big cloud today. It goes all the way.",
+  "host_weather_windy": "Hold on to your hat. If you do not own a hat, one will be along shortly.",
+  "host_weather_drizzle": "A little drizzle. Not enough to stay in, just enough to complain.",
+  "host_weather_downpour": "It is coming down in buckets. Give it an hour, it always runs out of buckets.",
+  "host_tomorrow": "And tomorrow? The harbor office says: {0}. They have the good window."
+ },
+ "id": {
+  "weather_hot": "Terik",
+  "weather_overcast": "Mendung",
+  "weather_windy": "Berangin",
+  "weather_drizzle": "Gerimis",
+  "weather_downpour": "Hujan deras",
+  "phone_weather": "Cuaca",
+  "forecast_next": "Beberapa jam lagi",
+  "forecast_days": "Beberapa hari ke depan",
+  "host_weather_hot": "Panas sekali. Jangan duduk di atas besi, termasuk mobilmu sendiri.",
+  "host_weather_hot_2": "Tiga puluh lima derajat di tempat teduh, dan tempat teduhnya sudah dipakai parkir van.",
+  "host_weather_overcast": "Hari ini awannya cuma satu, tapi sampai ke ujung.",
+  "host_weather_windy": "Pegang topimu. Kalau tidak punya topi, sebentar lagi ada yang lewat.",
+  "host_weather_drizzle": "Gerimis sedikit. Tidak cukup untuk di rumah saja, cukup untuk mengeluh.",
+  "host_weather_downpour": "Hujannya seperti ditumpahkan. Tunggu satu jam, embernya pasti habis.",
+  "host_tomorrow": "Besok bagaimana? Kata kantor pelabuhan: {0}. Jendela mereka paling bagus."
+ }
+}

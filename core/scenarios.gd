@@ -167,7 +167,7 @@ func fits_now(what: Dictionary) -> bool:
 
 
 func _raining() -> bool:
-	return world.weather != null and world.weather.state in ["rain", "storm"]
+	return world.weather != null and world.weather.raining()
 
 
 func _district(at: Vector3) -> String:

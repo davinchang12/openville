@@ -12,6 +12,9 @@ render_mode cull_disabled, diffuse_lambert_wrap;  // (a frond of a street's tree
 
 #include "res://core/screen_color.gdshaderinc"
 #include "res://core/lamps.gdshaderinc"
+#ifdef LEAVES
+#include "res://core/wind.gdshaderinc"
+#endif
 
 global uniform float city_night;
 
@@ -48,10 +51,14 @@ void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 #ifdef LEAVES
 	// The whole crown leans with a gust, and every spray of leaves has a flutter of its own.
+	// (Not as far as a palm of core/plants.gd: these stand on trunks that do not bend.)
 	float up = smoothstep(0.6, 7.0, world.y);
+	float hard = length(wind_now.xy);
 	float gust = TIME * 1.1 + world.x * 0.11 + world.z * 0.07;
 	float flutter = TIME * 3.7 + dot(world, vec3(2.3, 1.7, 2.9));
-	VERTEX += vec3(sin(gust) + 0.4 * sin(gust * 2.7), sin(flutter) * 0.45, cos(gust * 0.8) * 0.5 + sin(flutter * 1.3) * 0.3) * 0.085 * up;
+	vec3 push = vec3(wind_now.x, 0.0, wind_now.y) * hard * gust_at(world.xz) * 0.3;
+	push += vec3(sin(gust) + 0.4 * sin(gust * 2.7), sin(flutter) * 0.45, cos(gust * 0.8) * 0.5 + sin(flutter * 1.3) * 0.3) * (0.04 + 0.13 * hard);
+	VERTEX += push * up * mat3(MODEL_MATRIX) / dot(MODEL_MATRIX[0].xyz, MODEL_MATRIX[0].xyz);
 #endif
 	// The palette's colors, as they are written in the mesh.
 	COLOR.rgb = mix(COLOR.rgb / 12.92, pow((COLOR.rgb + 0.055) / 1.055, vec3(2.4)), step(0.04045, COLOR.rgb));

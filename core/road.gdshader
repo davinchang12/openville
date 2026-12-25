@@ -11,9 +11,9 @@ shader_type spatial;
 #include "res://core/screen_color.gdshaderinc"
 #include "res://core/lamps.gdshaderinc"
 #include "res://core/mirrored.gdshaderinc"
+#include "res://core/wet.gdshaderinc"
 
 global uniform float city_night;
-global uniform float city_wet;
 
 uniform vec4 tint : source_color = vec4(1.0);
 #ifdef HIGH
@@ -75,6 +75,7 @@ void fragment() {
 	color *= 1.0 + use.x * 0.2 - use.y * 0.2;
 
 	float lines = 0.0;
+	float low = 0.0;  // how far the street falls here, toward its gutter
 	if (wear > 0.5) {
 		// Where the road was dug up and mended: newer, darker asphalt with a ragged edge, long
 		// ways along the street more often than square.
@@ -101,6 +102,7 @@ void fragment() {
 		if (UV.y > 0.0 && abs(UV.x) < UV.y + 0.1) {
 			// The gutter: pale concrete along the kerb, dirt and leaves washed into it.
 			float to_kerb = UV.y - abs(UV.x);
+			low = exp(-max(to_kerb, 0.0) * 1.6) * 0.17;
 			float gutter = 1.0 - smoothstep(0.38 - blur, 0.38 + blur, to_kerb);
 			color = mix(color, vec3(0.2, 0.185, 0.165) * (1.0 + fine * 0.5 + wide * 0.5), gutter * 0.75);
 			color *= 1.0 - 0.45 * smoothstep(0.22, 0.0, to_kerb + wide * 0.2);
@@ -141,13 +143,23 @@ void fragment() {
 	// (Paint on a road wears through where the tyres go.)
 	color = mix(color, color * 0.62, (1.0 - wear) * smoothstep(0.02, 0.24, fine + wide * 0.4));
 
-	float puddle = smoothstep(0.07, 0.24, -wide + use.x * 0.04) * smoothstep(0.35, 0.9, city_wet);
-	ROUGHNESS = mix(mix(0.92, 0.42, city_wet), 0.04, puddle);
-	SPECULAR = mix(mix(0.35, 0.6, city_wet), 1.0, puddle);
-	color *= 1.0 - city_wet * 0.35 - puddle * 0.2;
+	// (Tyres dry the lanes they run in first. What stands in the low places goes last, from
+	// its edges in.)
+	float wet = wet_at(clamp(wide * 1.6 + 0.5 + use.x * 0.25, 0.0, 1.0));
+	float shore = mix(0.4, 0.07, smoothstep(0.1, 0.9, city_wet));
+	float puddle = smoothstep(shore, shore + 0.17, -wide + low + use.x * 0.04) * smoothstep(0.02, 0.15, city_wet);
+	ROUGHNESS = mix(mix(0.92, 0.42, wet), 0.04, puddle);
+	SPECULAR = mix(mix(0.35, 0.6, wet), 1.0, puddle);
+	color *= 1.0 - max(wet * 0.35, puddle * 0.35) - puddle * 0.2;
 	vec3 shine = vec3(0.0);
+	vec3 toward = normalize(world - CAMERA_POSITION_WORLD);
+	vec2 rings = vec2(0.0);
+	if (puddle > 0.1 && air_now.x > 0.05 && blur < 0.05) {
+		rings = rings_at(at) * puddle;
+	}
 #ifdef HIGH
 	vec2 bump = (texture(relief, at * 1.4).xy - 0.5) * 0.45 * (1.0 - puddle);
+	bump += rings * 0.35;
 	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(bump.x, 0.0, bump.y, 0.0)).xyz);
 	// (There the lamps near you are lights; this is for the rest, down the street, and for
 	// what the shops and signs throw.)
@@ -155,15 +167,21 @@ void fragment() {
 #else
 	float drawn_lamps = 1.0;
 	if (city_wet > 0.05) {
-		vec3 toward = normalize(world - CAMERA_POSITION_WORLD);
 		float edge = pow(1.0 - clamp(-toward.y, 0.0, 1.0), 5.0);
-		shine = mirrored(reflect(toward, vec3(0.0, 1.0, 0.0)), 0.3) * (0.03 + 0.8 * edge) * mix(city_wet * 0.35, mix(0.9, 0.5, clamp(blur * 6.0, 0.0, 1.0)), puddle);
+		shine = mirrored(reflect(toward, normalize(vec3(rings.x * 0.35, 1.0, rings.y * 0.35))), 0.3) * (0.03 + 0.8 * edge) * mix(wet * 0.35, mix(0.9, 0.5, clamp(blur * 6.0, 0.0, 1.0)), puddle);
 	}
 #endif
+	if (air_now.y > 0.02) {
+		// Far down a hot road the air over it throws the sky back, and it trembles.
+		float graze = -toward.y + sin(TIME * 2.3 + at.x * 0.5 + at.y * 0.4) * 0.0025 + wide * 0.006;
+		float mirage = (1.0 - smoothstep(0.012, 0.028, graze)) * air_now.y * 0.8;
+		color *= 1.0 - mirage;
+		shine += mirrored(reflect(toward, vec3(0.0, 1.0, 0.0)), 0.3) * mirage;
+	}
 	if (city_night > 0.02) {
 		// (A wet street gives back the lamps' own color, stretched toward you.)
 		vec3 lit = lamps_at(world) * city_night * drawn_lamps;
-		shine += lit * (color * 2.6 + city_wet * (0.03 + 0.12 * puddle));
+		shine += lit * (color * 2.6 + max(wet, puddle) * (0.03 + 0.12 * puddle));
 	}
 	ALBEDO = to_screen(color);
 	EMISSION = to_screen(shine);

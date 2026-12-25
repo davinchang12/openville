@@ -1,0 +1,13 @@
+{
+	"_about": "The kinds of weather there are (core/weather.gd). cloud, rain, fog, heat and lightning: 0 to 1. wind: 0.3 a breeze, 0.6 fresh, 1 a storm. When each comes is the region's own: its \"climate\" (CONTRIBUTING.md). The name of each is \"weather_<kind>\" in content/ui.",
+	"clear": {"cloud": 0.0, "rain": 0.0, "fog": 0.0, "wind": 0.3},
+	"hot": {"cloud": 0.0, "rain": 0.0, "fog": 0.05, "wind": 0.16, "heat": 1.0},
+	"cloudy": {"cloud": 0.6, "rain": 0.0, "fog": 0.15, "wind": 0.45},
+	"overcast": {"cloud": 0.88, "rain": 0.0, "fog": 0.25, "wind": 0.4},
+	"windy": {"cloud": 0.4, "rain": 0.0, "fog": 0.05, "wind": 0.82},
+	"fog": {"cloud": 0.4, "rain": 0.0, "fog": 1.0, "wind": 0.08},
+	"drizzle": {"cloud": 0.75, "rain": 0.3, "fog": 0.35, "wind": 0.35},
+	"rain": {"cloud": 0.8, "rain": 0.7, "fog": 0.35, "wind": 0.6},
+	"downpour": {"cloud": 0.95, "rain": 1.0, "fog": 0.55, "wind": 0.7},
+	"storm": {"cloud": 1.0, "rain": 1.0, "fog": 0.5, "wind": 0.95, "lightning": 1.0}
+}

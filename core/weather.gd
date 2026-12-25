@@ -1,26 +1,48 @@
 extends Node3D
-## The weather: one current state (clear, cloudy, rain, storm, fog), eased in over half a
-## minute. Each 3-hour slot of each day gets its weather from the region's climate weights
-## and the world seed, so a given date always has the same weather (saves need nothing).
+## The weather: one of the kinds of content/weather.json at a time. Which one is on at a date
+## and hour is drawn, for each three hours, from the region's climate (by season and time of
+## day) and the world seed. So a date always has the same weather, a save holds nothing of it,
+## and a forecast (`forecast`) is only a look at what is drawn already.
 ##
-## It dims the sun and sky, thickens fog, makes it rain around the camera, flashes
-## lightning in storms, and wets the roads (wet: 0..1), which costs vehicles grip.
+## It does not change like a lamp. Cloud comes up from the sea and over the sky (`_front`),
+## the wind freshens under it, the first drops fall, then the rain; afterwards the ground
+## steams and dries in patches. What of it there is just now is in `_cloud`, `_rain`, `_fog`,
+## `_heat` and `wet`, and the wind in core/wind.gd.
+##
 ## Everything that cares reads this node (group "weather"); nothing else owns weather.
 
-const STATES := ["clear", "cloudy", "rain", "storm", "fog"]
-## cloud cover, rain, fog thickness, for each state
-const LOOK := {
-	"clear": [0.0, 0.0, 0.0],
-	"cloudy": [0.6, 0.0, 0.15],
-	"rain": [0.8, 0.7, 0.35],
-	"storm": [1.0, 1.0, 0.5],
-	"fog": [0.4, 0.0, 1.0],
-}
+const Wind := preload("res://core/wind.gd")
+const Swell := preload("res://core/swell.gd")
+const InTheAir := preload("res://core/in_the_air.gd")
+
+const KINDS_FILE := "res://content/weather.json"
 const SLOT_HOURS := 3
-const EASE_SECONDS := 30.0
+## The first sign of what is coming is seen so long before it is there (h).
+const AHEAD := 0.45
+## Seconds a bank of cloud takes to cross the sky.
+const FRONT_SECONDS := 26.0
+## Fog, wind and thinning cloud take about so long to change (s).
+const EASE_SECONDS := 10.0
+## Rain by the second: the first drops, and once it has begun.
+const FIRST_DROPS := 0.18
+const RAIN_COMES := Vector2(0.022, 0.09)
+const RAIN_GOES := 0.06
+## The ground is soaked in so many seconds of the hardest rain.
+const SOAKED_IN := 10.0
+## From so much rain on, one gets wet in it.
+const RAINS := 0.15
+## Mist lies on low ground and water about this hour, on calm mornings (its middle, and how
+## long before and after), up to so far over the sea (m).
+const MIST := Vector2(6.4, 2.4)
+const MIST_HIGH := 0.9
+const MIST_THICK := 0.3
+## A region that says nothing of its climate has this one.
+const ANY_CLIMATE := {"always": {"clear": 5, "cloudy": 3, "rain": 2, "storm": 0.6, "fog": 1}}
+
+static var _table: Dictionary = {}
 
 var day_night: Node
-var climate: Dictionary = {"clear": 5, "cloudy": 3, "rain": 2, "storm": 0.6, "fog": 1}
+var climate: Dictionary = ANY_CLIMATE
 var world_seed := 1
 var state := "clear"
 ## Set by tests or story moments; "" follows the schedule.
@@ -33,9 +55,17 @@ var under_water := false
 var _cloud := 0.0
 var _rain := 0.0
 var _fog := 0.0
+var _heat := 0.0
+var _breeze := 0.3
+## How far over the sky the bank of cloud is that is coming, and how thick it is.
+var _front := 0.0
+var _front_cloud := 0.0
 var _base_fog := 0.0
-var _rain_fx: CPUParticles3D
+var _air: MeshInstance3D
+var _told := Vector4.ZERO
 var _flash := 0.0
+var _thunder_in := INF
+var _drawn := {}  # which three hours -> its kind
 var _rng := RandomNumberGenerator.new()
 var _sky_rng := RandomNumberGenerator.new()  # lightning; _rng is reseeded by scheduled()
 
@@ -43,72 +73,193 @@ var _sky_rng := RandomNumberGenerator.new()  # lightning; _rng is reseeded by sc
 func setup(p_day_night: Node, region: Dictionary) -> void:
 	add_to_group("weather")
 	day_night = p_day_night
-	climate = region.get("climate", climate)
+	climate = region.get("climate", ANY_CLIMATE)
 	world_seed = int(region.get("world", {}).get("seed", 1))
 	_base_fog = day_night.environment.fog_density
-	_rain_fx = CPUParticles3D.new()
-	_rain_fx.amount = 900 if Materials.high_quality else 500
-	_rain_fx.lifetime = 0.9
-	_rain_fx.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	_rain_fx.emission_box_extents = Vector3(22, 1, 22)
-	_rain_fx.direction = Vector3(0.1, -1, 0)
-	_rain_fx.spread = 4.0
-	_rain_fx.gravity = Vector3(0, -30, 0)
-	_rain_fx.initial_velocity_min = 14.0
-	_rain_fx.initial_velocity_max = 18.0
-	var drop := QuadMesh.new()
-	drop.size = Vector2(0.022, 0.5)
-	var drop_mat := StandardMaterial3D.new()
-	drop_mat.albedo_color = Color(0.8, 0.85, 0.95, 0.35)
-	drop_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	drop_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	drop_mat.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
-	drop.material = drop_mat
-	_rain_fx.mesh = drop
-	_rain_fx.emitting = false
-	add_child(_rain_fx)
+	day_night.environment.fog_height = float(region.get("world", {}).get("sea_level", -1.0)) + MIST_HIGH
+	_air = InTheAir.new()
+	add_child(_air)
 	settle()
+
+
+## Every kind of weather there is: name -> what it is like.
+static func kinds() -> Dictionary:
+	if _table.is_empty():
+		_table = JSON.parse_string(FileAccess.get_file_as_string(KINDS_FILE))
+		_table.erase("_about")
+	return _table
+
+
+static func what_of(kind: String, what: String) -> float:
+	return float(kinds()[kind].get(what, 0.0))
 
 
 ## The weather as it is once it has settled in, now (another day, another game).
 func settle() -> void:
 	state = forced if forced != "" else scheduled()
-	var look: Array = LOOK[state]
-	_cloud = look[0]
-	_rain = look[1]
-	_fog = look[2]
+	_cloud = what_of(state, "cloud")
+	_rain = what_of(state, "rain")
+	_fog = what_of(state, "fog")
+	_heat = what_of(state, "heat")
+	_breeze = what_of(state, "wind")
+	_front = 0.0
+	if _rain >= RAINS:
+		wet = 1.0
+	elif forced == "" and what_of(kind_at(hours() - SLOT_HOURS), "rain") >= RAINS:
+		wet = 1.0 - fposmod(hours(), SLOT_HOURS) / SLOT_HOURS
+	else:
+		wet = 0.0
+	Swell.strength = Swell.raised_by(_breeze)
+	_blow(0.0)
+
+
+## Has it be so from now on, all at once: for a story, a picture or a test ("" gives it back
+## to the schedule).
+func at_once(kind: String, how_wet := -1.0) -> void:
+	forced = kind
+	settle()
+	if how_wet >= 0.0:
+		wet = how_wet
+
+
+# --- When it is what -------------------------------------------------------------------------
+
+## Hours since the first day began.
+func hours() -> float:
+	return day_night.day * 24.0 + day_night.time_of_day
 
 
 ## The weather the schedule gives for the current date and time.
 func scheduled() -> String:
-	_rng.seed = hash([world_seed, day_night.day, int(day_night.time_of_day) / SLOT_HOURS])
+	return kind_at(hours())
+
+
+## The weather the schedule gives for an hour, counted from the first day.
+func kind_at(hour: float) -> String:
+	var slot := floori(hour / SLOT_HOURS)
+	if not _drawn.has(slot):
+		if _drawn.size() > 64:
+			_drawn.clear()
+		_drawn[slot] = _draw_for(slot)
+	return _drawn[slot]
+
+
+func _draw_for(slot: int) -> String:
+	var day := floori(slot * SLOT_HOURS / 24.0)
+	var likely := chances(day_night.season_on(day), (slot + 0.5) * SLOT_HOURS - day * 24.0)
 	var total := 0.0
-	for s in STATES:
-		total += float(climate.get(s, 0.0))
+	for kind: String in likely:
+		total += likely[kind]
+	_rng.seed = hash([world_seed, "weather", slot])
 	var pick := _rng.randf() * total
-	for s in STATES:
-		pick -= float(climate.get(s, 0.0))
+	for kind: String in likely:
+		pick -= likely[kind]
 		if pick <= 0.0:
-			return s
+			return kind
 	return "clear"
+
+
+## How often each kind comes at an hour of a day in a season, against the others: what the
+## climate says of it for that season, or else for "always". A number, or a number and from
+## which hour to which.
+func chances(season: String, hour: float) -> Dictionary:
+	var out := {}
+	var likely: Dictionary = (climate.get("always", {}) as Dictionary).merged(climate.get(season, {}), true)
+	for kind: String in likely:
+		var one: Variant = likely[kind]
+		if one is Array:
+			var from := float(one[1])
+			if fposmod(hour - from, 24.0) < fposmod(float(one[2]) - from, 24.0):
+				out[kind] = float(one[0])
+		else:
+			out[kind] = float(one)
+	return out
+
+
+## What is coming: for each three hours from now on, so many of them, {"hour" it begins (as
+## `hours` counts), "kind", "wind"}. Those of now come first.
+func forecast(slots: int) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var first := floori(hours() / SLOT_HOURS)
+	for k in slots:
+		var from := (first + k) * SLOT_HOURS
+		var kind := kind_at(from)
+		out.append({"hour": from, "kind": kind, "wind": Wind.way(from + 1.5) * what_of(kind, "wind")})
+	return out
+
+
+## The one word for a day: the worst of what falls between breakfast and night, or what there
+## is most of.
+func day_in_a_word(day: int) -> String:
+	var count := {}
+	var best := ""
+	for slot in range(2, 7):
+		var kind := kind_at(day * 24.0 + slot * SLOT_HOURS)
+		count[kind] = count.get(kind, 0) + 1 + what_of(kind, "rain") * 10.0 + what_of(kind, "lightning") * 5.0
+		if best == "" or count[kind] > count[best]:
+			best = kind
+	return best
 
 
 func label() -> String:
 	return Content.t("weather_" + state)
 
 
+# --- As it goes ------------------------------------------------------------------------------
+
 func _process(delta: float) -> void:
 	state = forced if forced != "" else scheduled()
-	var look: Array = LOOK[state]
-	var rate := minf(1.0, delta / EASE_SECONDS) * 3.0
-	_cloud = lerpf(_cloud, look[0], rate)
-	_rain = lerpf(_rain, look[1], rate)
-	_fog = lerpf(_fog, look[2], rate)
-	if _rain > 0.05:
-		wet = minf(1.0, wet + delta * _rain * 0.1)
+	var looming := forced if forced != "" else kind_at(hours() + AHEAD)
+	var soon := 1.0 - exp(-delta / EASE_SECONDS)
+	_cloud_over(what_of(looming, "cloud"), delta, soon)
+	_breeze = lerpf(_breeze, what_of(looming, "wind"), soon)
+	_fog = lerpf(_fog, what_of(state, "fog"), soon)
+	_heat = lerpf(_heat, what_of(state, "heat"), soon)
+	# (No rain out of a blue sky: it waits for its cloud.)
+	var falls := what_of(state, "rain") if _cloud > what_of(state, "cloud") - 0.15 else 0.0
+	if falls > _rain:
+		_rain = move_toward(_rain, falls, (RAIN_COMES.x if _rain < FIRST_DROPS else RAIN_COMES.y) * delta)
 	else:
-		wet = maxf(0.0, wet - delta * 0.004)
+		_rain = move_toward(_rain, falls, RAIN_GOES * delta)
+	if _rain > 0.05:
+		wet = minf(1.0, wet + delta * _rain / SOAKED_IN)
+	else:
+		wet = maxf(0.0, wet - delta * (0.0025 + 0.003 * _sunny() + 0.002 * Wind.hard()))
+	_blow(delta)
 	_apply(delta)
+
+
+## More cloud comes over the sky as a bank, and only what is under it is dark; less of it
+## thins out everywhere.
+func _cloud_over(much: float, delta: float, soon: float) -> void:
+	if much > _cloud + (0.02 if _front > 0.0 else 0.12):
+		_front_cloud = much
+		_front = minf(1.0, _front + delta / FRONT_SECONDS)
+		_cloud = move_toward(_cloud, much, delta / FRONT_SECONDS * 2.2 * smoothstep(0.3, 0.8, _front))
+	elif _front >= 1.0:
+		_front = 0.0  # (it is over all of the sky: the sky is like that now)
+		_cloud = much
+	else:
+		_front = move_toward(_front, 0.0, delta / FRONT_SECONDS)
+		_cloud = lerpf(_cloud, much, soon)
+
+
+func _blow(delta: float) -> void:
+	var now := hours()
+	Wind.blow(Wind.way(now) * _breeze * (1.0 + 0.2 * sin(now * 0.77 + 2.0) + 0.1 * sin(now * 1.9)), delta)
+
+
+## How much the sun has to say, 0 to 1.
+func _sunny() -> float:
+	return (1.0 - Materials.night) * (1.0 - _cloud) * (1.0 + _heat)
+
+
+## Mist on the marsh and the rivers, of a calm morning.
+func _mist() -> float:
+	if under_water:
+		return 0.0
+	var off := absf(day_night.time_of_day - MIST.x) / MIST.y
+	return clampf(1.0 - off * off, 0.0, 1.0) * smoothstep(0.6, 0.2, Wind.hard()) * (1.0 - _rain)
 
 
 ## Runs after DayNight has set this frame's sun and sky, and darkens them for the weather.
@@ -116,6 +267,13 @@ func _apply(delta: float) -> void:
 	var sun: DirectionalLight3D = day_night.sun
 	var sky: Node3D = day_night.sky
 	var env: Environment = day_night.environment
+	if _heat > 0.01:
+		# A hard white light, and a sky bleached by it.
+		var glare := _heat * _sunny() * 0.5
+		sun.light_color = sun.light_color.lerp(Color.WHITE, glare)
+		sun.light_energy *= 1.0 + glare * 0.16
+		sky.zenith = sky.zenith.lerp(Color("6fa3d4"), glare * 0.55)
+		sky.horizon = sky.horizon.lerp(Color("e9f0ee"), glare * 0.6)
 	sun.light_energy *= pow(1.0 - _cloud, 1.5)  # (no hard shadows in the rain)
 	env.ambient_light_energy *= 1.0 + _cloud * 0.25
 	# Under cloud the whole sky is the color of the cloud, paler low down.
@@ -128,27 +286,55 @@ func _apply(delta: float) -> void:
 	sky.cloud_lit = sky.cloud_lit.lerp(grey * 1.15, dull)
 	sky.cloud_dark = sky.cloud_dark.lerp(grey * (0.75 - _rain * 0.3), dull)
 	sky.cover = _cloud
+	sky.front = _front
+	sky.front_cover = _front_cloud
 	sky.stars *= 1.0 - _cloud
-	sky.haze = maxf(_fog, _rain * 0.6)
+	sky.haze = maxf(maxf(_fog, _rain * 0.6), _heat * 0.3)
 	env.ambient_light_color = env.ambient_light_color.lerp(grey * 1.1, dull * 0.7)
 	env.fog_light_color = env.fog_light_color.lerp(sky.horizon, maxf(dull, _fog))
 	env.background_color = sky.horizon
 	env.fog_density = _base_fog + _fog * _fog * 0.012
+	var mist := _mist() * MIST_THICK
+	if absf(mist - env.fog_height_density) > 0.002 or (mist == 0.0 and env.fog_height_density != 0.0):
+		env.fog_height_density = mist
 	Materials.set_wet(wet)
-	var camera := get_viewport().get_camera_3d()
-	if camera:
-		_rain_fx.global_position = camera.global_position + Vector3(0, 12, 0)
-	_rain_fx.emitting = _rain > 0.2
-	_rain_fx.visible = _rain > 0.0 and not under_water  # (in dry weather it is not even an empty draw)
-	# Lightning in storms: a sudden flash that fades.
-	if state == "storm" and _sky_rng.randf() < delta * 0.08:
+	var air := Vector4(_rain, _heat * _sunny() * (1.0 - wet), 0.0, 0.0)
+	if not air.is_equal_approx(_told):
+		_told = air
+		RenderingServer.global_shader_parameter_set("air_now", air)
+	_air.show_now(delta, 0.0 if under_water else _rain, 0.0 if under_water or _rain > 0.02 else smoothstep(0.15, 0.6, wet) * clampf(_sunny() * 1.5, 0.0, 1.0))
+	_lightning(delta, sun, sky, env)
+	day_night.settle_sun()
+
+
+## In storms: a sudden flash that fades, and the thunder after it, the later the further off.
+func _lightning(delta: float, sun: DirectionalLight3D, sky: Node3D, env: Environment) -> void:
+	if _sky_rng.randf() < delta * 0.08 * what_of(state, "lightning") * smoothstep(0.5, 0.9, _rain):
 		_flash = 1.0
+		sky.bolt = _sky_rng.randf() * TAU
+		_thunder_in = _sky_rng.randf_range(0.6, 5.0)
 	if _flash > 0.0:
 		sun.light_energy += _flash * 4.0
 		env.ambient_light_energy += _flash * 1.5
 		_flash = maxf(0.0, _flash - delta * 4.0)
 	sky.flash = _flash
-	day_night.settle_sun()
+	_thunder_in -= delta
+	if _thunder_in <= 0.0:
+		_thunder_in = INF
+		if not under_water:
+			_air.thunder(_sky_rng.randf())
+
+
+# --- What it does to those who are out in it -------------------------------------------------
+
+## Does one get wet out there?
+func raining() -> bool:
+	return _rain >= RAINS
+
+
+## A day to fly a small plane for the fun of it.
+func fair() -> bool:
+	return _rain < 0.05 and _fog < 0.5 and Wind.rough() < 0.4
 
 
 ## How far anyone can see right now, as a share of a clear day's: fog takes up to 40 %,
