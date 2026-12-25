@@ -2703,9 +2703,14 @@ func _run() -> void:
 	onlooker.state = "walk"
 	onlooker.global_position = jacked.global_position + jacked.global_transform.basis.z * 8.0
 	player.global_position = jacked.global_position + Vector3(1.5, 0, 0)
+	var jacked_seen := []  # of each crime: how far off they were, was the way clear, what they were at
+	var jacked_note := func(_kind: String, where: Vector3, _by: Node) -> void:
+		jacked_seen.append([onlooker.global_position.distance_to(where), wanted._clear_line(onlooker.global_position, where), onlooker.state])
+	GameState.crime.connect(jacked_note)
 	await _take(jacked)
+	GameState.crime.disconnect(jacked_note)
 	var jacked_told: float = await _phoned_in(onlooker)
-	check(wanted.stars >= 1, "taking a car with people watching is a crime, once one of them has phoned (%d stars after %.1f s; %s %s)" % [wanted.stars, jacked_told, onlooker.role, onlooker.state])
+	check(wanted.stars >= 1, "taking a car with people watching is a crime, once one of them has phoned (%d stars after %.1f s; %s %s; m off, clear, state: %s, at %s)" % [wanted.stars, jacked_told, onlooker.role, onlooker.state, jacked_seen, jacked.global_position])
 	player.exit_vehicle()
 	wanted.clear()
 	# A chase by car alone: the officers on foot sit this one out, and off the road: one who
