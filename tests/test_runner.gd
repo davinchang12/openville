@@ -1745,12 +1745,13 @@ func _run() -> void:
 		await frames(1)
 		it_took += 1
 	var short_of := braker.to_local(player.global_position) if is_instance_valid(braker) else Vector3.ZERO
-	check(it_took < 600 and -short_of.z > 3.0 and absf(short_of.x) < 1.5, "a highway car stops for the player in its lane (%s, %.1f s, %.1f m short of them)" % [from_there, it_took / 60.0, -short_of.z])
+	check(it_took < 600 and not player.thrown and -short_of.z > 3.0 and absf(short_of.x) < 1.5, "a highway car stops for the player in its lane (%s, %s, %.1f s, %.1f m short of them, %s)" % [braker.vehicle_id if is_instance_valid(braker) else "gone", from_there, it_took / 60.0, -short_of.z, _on_what(player)])
 	var hw_victim: Node3D = highway.cars()[0]
 	player.global_position = hw_victim.global_position + Vector3(1.5, 0, 0)
+	var hw_who := "%s, %s at the wheel, locked %s, %.1f m/s" % [hw_victim.vehicle_id, hw_victim.driver["role"], hw_victim.locked, hw_victim.speed]
 	await _take(hw_victim)
 	await frames(2)
-	check(player.vehicle != null and String(player.vehicle.key).begins_with("taken:"), "the player can take a car on the highway")
+	check(player.vehicle != null and String(player.vehicle.key).begins_with("taken:"), "the player can take a car on the highway (%s; %s)" % [hw_who, _on_what(player)])
 	if player.vehicle:
 		player.vehicle.queue_free()
 		player.exit_vehicle()
@@ -1763,6 +1764,7 @@ func _run() -> void:
 		if car.global_position.distance_to(player.global_position) > highway.DESPAWN:
 			hw_far += 1
 	check(hw_far == 0, "cars far behind the player are dropped")
+	await _round_a_bend(highway, lanes)
 
 	print("== Who is near ==")
 	# A group of its own, scattered over cell edges and both signs of both axes.
@@ -7231,7 +7233,59 @@ func _input_frames() -> void:
 		await get_tree().process_frame
 
 
-## Someone standing still at `at`, for a car to meet: a pedestrian the test owns.
+## In the sharpest bend of the country roads somebody stands in the lane, and then a car, where
+## a lorry looking straight ahead would not see them: it stops short of both.
+func _round_a_bend(highway: Node, lanes: RefCounted) -> void:
+	var player: Node3D = _main.player
+	var from_here := player.global_position
+	var at_lane := -1
+	var at_point := 0
+	var most := 0.0
+	for lane: int in lanes.from.size():
+		if lanes.kinds[lane] != preload("res://core/lanes.gd").ROAD:
+			continue
+		var line: PackedVector3Array = lanes.lines[lane]
+		for k in range(1, line.size() - 6):
+			var ahead := (line[k + 1] - line[k]).normalized()
+			var off := line[k + 3] - line[k]
+			var aside := absf(off.x * -ahead.z + off.z * ahead.x)
+			if aside > most:
+				most = aside
+				at_lane = lane
+				at_point = k
+	var points: PackedVector3Array = lanes.lines[at_lane]
+	var stands: Vector3 = points[at_point + 3]
+	var said: Array[String] = []
+	var fine := most > 4.0
+	for what: String in ["you", "a car"]:
+		for car in highway.cars():
+			highway.retire(car)
+		player.global_position = (stands if what == "you" else points[at_point + 6]) + Vector3.UP * 0.5
+		player.velocity = Vector3.ZERO
+		_main.terrain.build_near_now(stands)
+		var before := points[at_point + 4] - stands
+		var parked: Node3D = null if what == "you" else _main.spawn_taken_vehicle("base.sedan", stands, atan2(-before.x, -before.z))
+		var lorry: Node3D = load("res://core/traffic_car.gd").new()
+		lorry.setup(highway, "base.truck", Content.vehicles["base.truck"], at_lane, at_point + 1, points[at_point], 13.7)
+		highway.add_child(lorry)
+		lorry.speed = 13.7
+		var steps := 0
+		while lorry.speed >= 0.3 and steps < 600:
+			await frames(1)
+			steps += 1
+		var short_of: float = lorry.global_position.distance_to(player.global_position if what == "you" else parked.global_position) - lorry._front
+		fine = fine and steps < 600 and short_of > (0.8 if what == "you" else 2.0) and not player.thrown and (parked == null or parked.global_position.distance_to(stands) < 1.0)
+		said.append("%s: %.1f s, its nose %.1f m from them, %s" % [what, steps / 60.0, short_of, _on_what(player)])
+		highway.retire(lorry)
+		if parked:
+			parked.queue_free()
+	player.global_position = from_here
+	player.velocity = Vector3.ZERO
+	_main.terrain.build_near_now(from_here)
+	await frames(5)
+	check(fine, "a lorry stops for somebody in its lane round the bend, %.1f m aside of where it is heading, and for a car standing there (%s)" % [most, "; ".join(said)])
+
+
 ## What a traffic car's `_blocked` would say without core/nearby.gd: through everyone.
 func _blocked_by_scan(car: Node3D) -> bool:
 	if car._impatient > 0.0:
@@ -7241,12 +7295,12 @@ func _blocked_by_scan(car: Node3D) -> bool:
 	var free := INF
 	for other in get_tree().get_nodes_in_group("on_wheels") + get_tree().get_nodes_in_group("vehicle"):
 		if other != car and other != mind.passing and other != mind._beside and other != mind.shoulders:
-			free = minf(free, mind.gap_to(other))
+			free = minf(free, minf(mind.gap_to(other), mind.round_the_bend(other).x))
 	if _main.player.vehicle == null:
-		free = minf(free, mind.gap_to_person(_main.player))
+		free = minf(free, minf(mind.gap_to_person(_main.player), mind.round_the_bend(_main.player).x))
 	for npc in get_tree().get_nodes_in_group("npc"):
 		if car._on_road or npc.global_position.y < 0.1:
-			free = minf(free, mind.gap_to_person(npc))
+			free = minf(free, minf(mind.gap_to_person(npc), mind.round_the_bend(npc).x))
 	return free < 4.0 + car.speed * 0.9
 
 
