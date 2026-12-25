@@ -351,6 +351,30 @@ func _ladder() -> void:
 		down += 1
 	Input.action_release("crouch")
 	_t.check(absf(_here().y) < 0.1 and down < 75 and GameState.health == 100.0, "and slid down in %d steps, unhurt (%.2f)" % [down, _here().y])
-	ladder.queue_free()
+	await _gone_under_your_hands(ladder)
 	block.queue_free()
 	_t.check(_main.pier == null or _t.get_tree().get_nodes_in_group("ladder").size() >= 1, "the pier has one")
+
+
+## What you hold on to can go while you do: it lets go of you.
+func _gone_under_your_hands(ladder: Node3D) -> void:
+	await _stand(Vector3(0, 0.05, -6.4))
+	Input.action_press("move_forward")
+	var steps := 0
+	while _here().y < 2.0 and steps < 300:
+		await _steps(1)
+		steps += 1
+	Input.action_release("move_forward")
+	var up: bool = _player.busy and _here().y >= 2.0
+	ladder.free()
+	await _steps(120)
+	_t.check(up and not _player.busy and absf(_here().y) < 0.1, "a ladder that goes while you are on it lets you down (%s, %.2f m up)" % ["busy" if _player.busy else "free", _here().y])
+	await _stand(Vector3(0, 0.05, 6))
+	var car: Node3D = _main.spawn_vehicle("base.sedan", PLACE + Vector3(3, 0.2, 6), 0.0, "taken:moves")
+	await _steps(5)
+	_player.get_in(car)
+	var at_it: bool = not _player.getting_in.is_empty()
+	car.free()
+	await _steps(10)
+	_t.check(at_it and _player.getting_in.is_empty() and _player.vehicle == null, "and a car that goes as you open its door leaves you standing there")
+	_player.getting_in = {}

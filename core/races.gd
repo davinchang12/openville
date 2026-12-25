@@ -726,7 +726,7 @@ func _sweep() -> void:
 		if _after < -20.0 or one.global_position.distance_to(you) > 70.0:
 			rivals.erase(one)
 			one.queue_free()
-	for car: Node3D in _lent.duplicate():
+	for car: Variant in _lent.duplicate():
 		if not is_instance_valid(car) or not car.is_inside_tree():
 			_lent.erase(car)
 		elif car != world.player.vehicle and not _sat_in(car) and (_after < -20.0 or car.global_position.distance_to(you) > 70.0):

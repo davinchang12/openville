@@ -113,7 +113,7 @@ func _stand_at(shop: String, at: Transform3D) -> void:
 
 
 func _drive_off() -> void:
-	for one: Node in [van, guard]:
+	for one: Variant in [van, guard]:
 		if is_instance_valid(one):
 			one.queue_free()
 	van = null

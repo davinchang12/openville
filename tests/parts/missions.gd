@@ -48,6 +48,7 @@ func run(t: Node) -> void:
 	_t.check(_missions.all().size() >= 20, "there is a story to play (%d missions)" % _missions.all().size())
 	await _order_of_things()
 	await _failing_and_letting_go()
+	await _somebody_gone()
 	await _with_guns_and_without()
 	await _somebody_on_watch()
 	for def: Dictionary in _missions.all():
@@ -154,6 +155,26 @@ func _failing_and_letting_go() -> void:
 	var said: Control = frame.get_child(0)
 	_t.check(said.get_combined_minimum_size().y > 60.0 and frame.size.y >= said.get_combined_minimum_size().y + 16.0 and card._panel.size.y < 400.0, "an answer's frame is as high as its words (%s round %s, card %s)" % [frame.size, said.get_combined_minimum_size(), card._panel.size])
 	card.pick(0)
+
+
+## Somebody of a mission's can be gone before it is over: it is saved all the same, and the rest
+## of what it brought still goes when it does.
+func _somebody_gone() -> void:
+	_missions.start("bayport.house_call")
+	await _moment()
+	var run: Node = _missions.run
+	var saved := [0]
+	run.checkpoint.connect(func() -> void: saved[0] += 1)
+	var rest: Array = [run.person("one"), run.person("two"), run.person("three"), run.car("truck")]
+	var all_there: bool = rest.all(func(one: Variant) -> bool: return is_instance_valid(one))
+	run.person("teo").free()
+	run._keep()
+	_t.check(saved[0] == 1, "with one of its people gone a mission is still kept at a checkpoint")
+	_missions.leave()
+	await _moment()
+	var left: Array = rest.filter(func(one: Variant) -> bool: return is_instance_valid(one))
+	_t.check(all_there and left.is_empty(), "and left, it takes the others and the car with it (%d of %d still there)" % [left.size(), rest.size()])
+	_missions.restore({})
 
 
 # --- Those on your side and those who are not ---------------------------------------------

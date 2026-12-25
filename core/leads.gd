@@ -253,7 +253,7 @@ func _be(id: String, dressed := true) -> void:
 
 ## The parcel and the door of an errand are the errand's: they go with whoever took it.
 func _take_errand_off() -> void:
-	for node: Node3D in [world.jobs.parcel_node(), world.jobs.dropoff_node()]:
+	for node: Variant in [world.jobs.parcel_node(), world.jobs.dropoff_node()]:
 		if is_instance_valid(node) and node.get_parent():
 			node.get_parent().remove_child(node)
 			node.queue_free()
@@ -811,7 +811,7 @@ func _off_the_ground() -> bool:
 func _fighting() -> bool:
 	var them: Array = get_tree().get_nodes_in_group("fair_game")
 	them += Nearby.around(&"npc", _you(), FIGHT_NEAR)
-	for one: Node3D in them:
+	for one: Variant in them:
 		if is_instance_valid(one) and one.is_inside_tree() and Places.flat(one.global_position, _you()) < FIGHT_NEAR \
 				and ((one.get("order") == "fight" and one.get("_target") == world.player) or (one.get("state") == "fight" and one.get("_foe") == world.player)):
 			return true

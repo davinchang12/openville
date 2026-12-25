@@ -191,7 +191,7 @@ func _fresh() -> void:
 	_main.systems["robbery"].past.clear()
 	_main.systems["reactions"]._grudges.clear()
 	_main.systems["reactions"]._films.clear()
-	for one: Node3D in _passers_by:
+	for one: Variant in _passers_by:
 		if is_instance_valid(one):
 			one.queue_free()
 	_passers_by.clear()

@@ -199,7 +199,7 @@ func call_at(key: Variant, doors: Array[Dictionary], room: int, off: int, on_boa
 		one.do({"way": way, "pace": _dice.randf_range(1.3, 1.8), "seconds": 0.1, "then": _gone})
 	var who: Dictionary = stop["who"]
 	for spot: int in who.keys():
-		var one: Node3D = who[spot]
+		var one: Variant = who[spot]
 		if room <= 0 or not is_instance_valid(one) or one.state != "busy":
 			continue
 		var best := doors[0]
