@@ -213,7 +213,7 @@ func _check_goods(t: Node) -> void:
 					if absf(p.x) > wide * 0.5 + 0.09 or p.y < -0.03 or p.y > 1.86 or p.z < -0.16 or p.z > 0.081:
 						sticks_out.append(p)
 			most = maxi(most, count)
-			looks[hash(made[0])] = true
+			looks[hash(made)] = true
 		t.check(sticks_out.is_empty() and most > 0, "%s stand inside a shop's window (%d points do not: %s)" % [kind, sticks_out.size(), sticks_out.slice(0, 2)])
 		t.check(most <= 220 * maxf(wide, 0.9), "%s are light enough to have in many windows (%d triangles)" % [kind, most])
 		t.check(looks.size() == ShopWindow.VARIANTS, "and no two windows of %s side by side are the same" % kind)
@@ -265,6 +265,7 @@ func _check_roads(t: Node, main: Node) -> void:
 			lines.append([(painted[k] + painted[k + 2]) * 0.5, (painted[k + 1] + painted[k + 5]) * 0.5])
 	var ends := {}  # what ends where, by the metre: [where, which way its line goes from there]
 	var sharpest := 0.0
+	var where := Vector3.ZERO
 	var met := 0
 	for line: Array in lines:
 		for end in 2:
@@ -277,9 +278,11 @@ func _check_roads(t: Node, main: Node) -> void:
 							var turn := _turn(way, -other[1])
 							if turn < 40.0:  # (more: the inner corner of two roads)
 								met += 1
-								sharpest = maxf(sharpest, turn)
+								if turn > sharpest:
+									sharpest = turn
+									where = here
 			ends.get_or_add(Vector2i(floori(here.x), floori(here.z)), []).append([here, way])
-	t.check(met > 500 and sharpest < 9.0, "no road's edge line has a corner in it (%d places, %.1f degrees at most)" % [met, sharpest])
+	t.check(met > 500 and sharpest < 9.0, "no road's edge line has a corner in it (%d places, %.1f degrees at most, at %s)" % [met, sharpest, where])
 	var roads: RefCounted = main.world_gen.roads
 	var over := 0
 	var near := 0

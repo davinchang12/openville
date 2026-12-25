@@ -44,6 +44,7 @@ func setup(network: RefCounted) -> void:
 		var way := PackedVector3Array([_beyond(arms[edge["a"]], first)])
 		way.append_array(points)
 		way.append(_beyond(arms[edge["b"]], last))
+		var headings := _headings(way)
 		# The roads whose asphalt this one's paint keeps off, at either end.
 		var before := _crossed(arms[edge["a"]], first)
 		var after := _crossed(arms[edge["b"]], last)
@@ -58,7 +59,7 @@ func setup(network: RefCounted) -> void:
 				var middles := (first_before if k < NEAR else []) + (first_after if k >= points.size() - 1 - NEAR else [])
 				var pieces := END_PIECES
 				if not _on_another(others, points[k], half * 3.0) and not _on_another(others, points[k + 1], half * 3.0):
-					pieces = _pieces(way, k)
+					pieces = _pieces(headings, k)
 					others = []
 					middles = []
 				# Dashes: the first DASH meters of every segment.
@@ -66,10 +67,10 @@ func setup(network: RefCounted) -> void:
 				for n in pieces:
 					var t0 := float(n) / pieces
 					var t1 := float(n + 1) / pieces
-					var a := _on(way, k, t0)
-					var b := _on(way, k, t1)
-					var side_a := _side(way, k, t0)
-					var side_b := _side(way, k, t1)
+					var a := _on(way, headings, k, t0)
+					var b := _on(way, headings, k, t1)
+					var side_a := _side(way, headings, k, t0)
+					var side_b := _side(way, headings, k, t1)
 					_strip(surfaces[asphalt], a, b, side_a, side_b, -half, half, LIFT)
 					for s in [-1.0, 1.0]:
 						var o: float = s * line
@@ -78,7 +79,7 @@ func setup(network: RefCounted) -> void:
 						_strip(surfaces[white], a, b, side_a, side_b, o - EDGE_LINE * 0.5, o + EDGE_LINE * 0.5, LIFT + 0.01)
 					if t0 < dash - 0.01 and not _on_another(middles, (a + b) * 0.5, line):
 						t1 = minf(t1, dash)
-						_strip(surfaces[yellow], a, _on(way, k, t1), side_a, _side(way, k, t1), -CENTER_LINE * 0.5, CENTER_LINE * 0.5, LIFT + 0.01)
+						_strip(surfaces[yellow], a, _on(way, headings, k, t1), side_a, _side(way, headings, k, t1), -CENTER_LINE * 0.5, CENTER_LINE * 0.5, LIFT + 0.01)
 			_add(surfaces, asphalt, half, look, index)
 			index += 1
 			start = end
@@ -222,30 +223,40 @@ static func _corner(ground: PackedVector3Array, paint: PackedVector3Array, here:
 
 # --- The curve --------------------------------------------------------------------------------
 
+## Which way the road goes at each point of `way` but its first and last (flat, 1 long): as
+## the circle through that point and its neighbors, however far off each of them is.
+static func _headings(way: PackedVector3Array) -> PackedVector3Array:
+	var out := PackedVector3Array([Vector3.ZERO])
+	for k in range(1, way.size() - 1):
+		var from := (way[k] - way[k - 1]) * Vector3(1, 0, 1)
+		var to := (way[k + 1] - way[k]) * Vector3(1, 0, 1)
+		out.append((from.normalized() * to.length() + to.normalized() * from.length()).normalized())
+	return out
+
+
 ## The road between its points k and k + 1 (which `way` has one further on), t of the way:
 ## curved as seen from above, straight up or down, as the ground under it is.
-static func _on(way: PackedVector3Array, k: int, t: float) -> Vector3:
-	var at := way[k + 1].cubic_interpolate(way[k + 2], way[k], way[k + 3], t)
-	at.y = lerpf(way[k + 1].y, way[k + 2].y, t)
+static func _on(way: PackedVector3Array, headings: PackedVector3Array, k: int, t: float) -> Vector3:
+	var a := way[k + 1]
+	var b := way[k + 2]
+	var reach := Vector2(b.x - a.x, b.z - a.z).length() / 3.0
+	var at := a.bezier_interpolate(a + headings[k + 1] * reach, b - headings[k + 2] * reach, b, t)
+	at.y = lerpf(a.y, b.y, t)
 	return at
 
 
 ## Unit vector across the road there (pointing to the right of travel).
-static func _side(way: PackedVector3Array, k: int, t: float) -> Vector3:
-	var p := way[k]
-	var q := way[k + 1]
-	var r := way[k + 2]
-	var s := way[k + 3]
-	# (How cubic_interpolate() goes on at t.)
-	var forward := (r - p) + (p * 2.0 - q * 5.0 + r * 4.0 - s) * 2.0 * t + (q * 3.0 - p - r * 3.0 + s) * 3.0 * t * t
-	forward.y = 0.0
-	forward = forward.normalized()
+static func _side(way: PackedVector3Array, headings: PackedVector3Array, k: int, t: float) -> Vector3:
+	var a := way[k + 1] * Vector3(1, 0, 1)
+	var b := way[k + 2] * Vector3(1, 0, 1)
+	var reach := a.distance_to(b) / 3.0
+	var forward := a.bezier_derivative(a + headings[k + 1] * reach, b - headings[k + 2] * reach, b, t).normalized()
 	return Vector3(-forward.z, 0, forward.x)
 
 
 ## How many pieces the road is drawn in from point k to the next.
-static func _pieces(way: PackedVector3Array, k: int) -> int:
-	return clampi(ceili(_side(way, k, 0.0).angle_to(_side(way, k, 1.0)) / TURN), 1, PIECES)
+static func _pieces(headings: PackedVector3Array, k: int) -> int:
+	return clampi(ceili(headings[k + 1].angle_to(headings[k + 2]) / TURN), 1, PIECES)
 
 
 ## A flat band from offset `left` to `right` across the road, between points a and b.

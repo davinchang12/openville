@@ -464,8 +464,9 @@ func plants() -> void:
 	_put("pot", Vector3(0.28, 0.28, 0.13), Vector3(0, 0.14, 0), CLAY if _dice.randf() < 0.6 else _pick([PAPER, Color("4f7ca3")]))
 	match _dice.randi() % 3:
 		0:  # long leaves, bending out
+			tall = minf(tall, 0.66)
 			for k in 7:
-				var lean := (k - 3) * 17.0
+				var lean := (k - 3) * 11.0
 				var up := Vector3(sin(deg_to_rad(lean)), cos(deg_to_rad(lean)), 0)
 				_put("bloom", Vector3(0.09, tall * (1.0 - absf(lean) * 0.005), 0.03), Vector3(0, 0.26, 0.01 * (k % 3)) + up * tall * 0.45, leaf.lightened(0.05 * (k % 3)), Vector3(0, 0, -lean))
 		1:  # a small tree, clipped round
