@@ -11,6 +11,7 @@ const MeshBatcher := preload("res://core/mesh_batcher.gd")
 const CityShapes := preload("res://core/city_shapes.gd")
 const Facade := preload("res://core/facade.gd")
 const Shophouse := preload("res://core/shophouse.gd")
+const ShopWindow := preload("res://core/shop_window.gd")
 const Tower := preload("res://core/tower.gd")
 const SideWall := preload("res://core/side_wall.gd")
 const MAIN := MeshBatcher.MAIN
@@ -322,7 +323,8 @@ func _pick(key: String, fallback: Array) -> Variant:
 ## front: a home's ground floor: "shutter" (yours: a garage and a room, see home()) or
 ## "door" (someone else's: a front door and a room, see other_home()); or a landmark's or
 ## a shop's: "hall" and "room" (empty, to be furnished: core/interior.gd, core/room.gd).
-## shown: what is in the windows of one you can walk into (Shophouse.SHOWN).
+## trade: whose goods are in its windows, where that is not what shops of its name sell
+## (the region's "city.buildings.sells").
 const SHOP_ROOM_DEPTH := 6.0
 const SHOP_ROOM_HEIGHT := 3.0
 const SHOP_COUNTER_Z := 4.3
@@ -330,7 +332,7 @@ const SHOP_DOOR_WIDTH := 1.6
 const TILL := Vector3(0.3, 0.25, 0.4)
 
 
-func ruko(width: float, floors: int, shop_name: String, left_exposed := false, right_exposed := false, interior := false, home_plate := "", front := "shutter", shown := Shophouse.PLANTS) -> void:
+func ruko(width: float, floors: int, shop_name: String, left_exposed := false, right_exposed := false, interior := false, home_plate := "", front := "shutter", trade := "") -> void:
 	var depth := Shophouse.DEPTH
 	var h := floors * Shophouse.FLOOR + 0.5
 	if not with_looks and not interior and home_plate.is_empty() and front not in ["hall", "room"]:
@@ -343,8 +345,7 @@ func ruko(width: float, floors: int, shop_name: String, left_exposed := false, r
 	var corner := -1 if left_exposed else (1 if right_exposed else 0)
 	var house := Shophouse.new()
 	if with_looks:
-		house.shown = shown
-		house.build(self, width, floors, shop_name, corner, interior or front in ["hall", "room"], home_plate, dice)
+		house.build(self, width, floors, shop_name, corner, interior or front in ["hall", "room"], home_plate, ShopWindow.sold_at(style, trade if trade != "" else shop_name), dice)
 	if not home_plate.is_empty() and front == "door":
 		_house_rooms(width, depth, h, wall)
 	elif not home_plate.is_empty():

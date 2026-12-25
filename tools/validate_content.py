@@ -764,6 +764,34 @@ BUILDING_CHOICES = {
 }
 
 
+# What a shop's window can show (core/shop_window.gd WIDE).
+WINDOW_GOODS = {
+    "arcade", "bar", "barber", "bikes", "boards", "books", "bread", "cafe", "chairs", "clothes", "flowers",
+    "glasses", "groceries", "hangers", "ink", "medicine", "music", "noodles", "phones", "pictures", "plants",
+    "posters", "pots", "records", "ropes", "shoes", "sweets", "tools", "toys", "treasure", "tyres", "washers",
+}
+
+
+def check_sells(path: Path, city: dict) -> None:
+    """What the shops have in their windows: goods there are, for shops there are."""
+    sells = city.get("buildings", {}).get("sells", {})
+    if not isinstance(sells, dict):
+        err(path, "city.buildings.sells must be an object: {shop name: goods}")
+        return
+    if not sells:
+        return
+    streets = set(city["buildings"].get("shop_names", []))
+    for district in city.get("districts", {}).values():
+        streets |= set(district.get("buildings", {}).get("shop_names", []))
+    for name in sorted(streets - set(sells)):
+        err(path, f"city.buildings.sells does not say what '{name}' has in its window")
+    for name in sorted(set(sells) - streets - set(city.get("shops", {})) - set(city.get("rooms", {}))):
+        err(path, f"city.buildings.sells has '{name}', which is no shop of this city")
+    for name, goods in sells.items():
+        if goods not in WINDOW_GOODS:
+            err(path, f"city.buildings.sells.{name} is unknown '{goods}' (known: {sorted(WINDOW_GOODS)})")
+
+
 def check_building_looks(path: Path, buildings: dict) -> None:
     for key, known in BUILDING_CHOICES.items():
         if key not in buildings:
@@ -1038,6 +1066,7 @@ def main() -> int:
             err(path, "city.buildings.floors must be [min, max] between 1 and 6")
         if not buildings.get("shop_names"):
             err(path, "city.buildings.shop_names needs at least one name")
+        check_sells(path, region.get("city", {}))
         if isinstance(region.get("city", {}).get("plan"), dict):
             check_plan(path, region["city"], palette, vehicles)
         for kind, table in region.get("world", {}).get("settlements", {}).get("people", {}).items():
