@@ -1245,6 +1245,8 @@ func _process(delta: float) -> void:
 		visible = camera == null or camera.global_position.distance_to(global_position) < SLEEP_DISTANCE or is_crossing() or needed or (state != "walk" and state != "busy")
 		if not visible and (backup or _abroad):
 			_out_of_sight(camera)
+		elif not visible and state == "walk" and position.y < 0.1 and _own_round.is_empty():
+			_off_the_street()
 	if not visible:
 		return
 	if state == "busy":
@@ -1346,6 +1348,14 @@ func _out_of_sight(camera: Camera3D) -> void:
 		return
 	position = _ring[_index]
 	_abroad = false
+
+
+## Nobody sleeps in the road, where the way home from a chase or a fright had them when you
+## were gone: drivers would wait for somebody nobody can see. They do it on the pavement beside.
+func _off_the_street() -> void:
+	_back_to_walking()
+	position = _on_line(position, _ring[wrapi(_index - direction, 0, 4)], _ring[_index])
+	position.y = _ground_y(position)
 
 
 ## Is this person outside the city? (Where its edge is, is asked for once.)

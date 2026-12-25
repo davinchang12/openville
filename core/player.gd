@@ -35,6 +35,9 @@ const GRAVITY := 20.0
 const INTERACT_RANGE := 2.6
 ## The middle of the longest boat is no further than this from whoever stands beside it (m).
 const ALONGSIDE := 9.0
+const USED := &"interactable"
+## Further than anyone comes before it is asked again (m).
+const WITHIN := 18.0
 const RUN_ENERGY_PER_SECOND := 4.0
 ## Water over the feet at which you stop walking and float (chest height).
 const SWIM_DEPTH := 1.25
@@ -90,6 +93,10 @@ var brawl: Node
 var rival: Node3D
 var focus: Node3D = null
 var _focused_in := -1  # the picture it was last looked for in
+var _use_near: Array = []  # what there is to use WITHIN of `_use_from`, of `_use_count` in all
+var _use_from := Vector3.INF
+var _use_count := -1
+var _use_until := 0  # the step it is good to
 ## At a car's door, getting in: {"car", "left"} (the car, and the seconds still to go),
 ## or empty. See `get_in`.
 var getting_in := {}
@@ -591,11 +598,8 @@ func update_focus() -> void:
 	_focused_in = Engine.get_process_frames()
 	var best: Node3D = null
 	var best_distance := INTERACT_RANGE
-	# (Through all of them, not through core/nearby.gd: a view is drawn up for whoever
-	# asks first in a step and pays when several ask. Here one asks, and going through
-	# the 39 things in the city cost 42 µs a frame against 107 through a view.)
-	for node in get_tree().get_nodes_in_group("interactable"):
-		if node.is_queued_for_deletion():
+	for node: Variant in _to_use():
+		if not is_instance_valid(node) or node.is_queued_for_deletion() or not node.is_in_group(USED):
 			continue
 		var offset: Vector3 = node.global_position - global_position
 		if absf(offset.y) > 3.0:
@@ -609,6 +613,24 @@ func update_focus() -> void:
 			best_distance = distance
 	focus = best
 	_set_highlight(best)
+
+
+## What there is to use. Through all of it, not through core/nearby.gd: a view is drawn up for
+## whoever asks first in a step and pays when several ask, and here one asks. Where the device
+## has little to spare, what is WITHIN of you is kept until you have gone some way, there is
+## more or less of it, or a moment has passed.
+func _to_use() -> Array:
+	if not Screen.sparing:
+		return get_tree().get_nodes_in_group(USED)
+	var count := get_tree().get_node_count_in_group(USED)
+	var step := Engine.get_physics_frames()
+	if count != _use_count or step >= _use_until or global_position.distance_squared_to(_use_from) > 9.0:
+		_use_count = count
+		_use_until = step + Engine.physics_ticks_per_second / 5
+		_use_from = global_position
+		_use_near = get_tree().get_nodes_in_group(USED).filter(func(node: Node3D) -> bool:
+			return node.global_position.distance_squared_to(_use_from) < WITHIN * WITHIN)
+	return _use_near
 
 
 func _set_highlight(node: Node3D) -> void:
@@ -1013,8 +1035,7 @@ func enter_vehicle(v: Node3D) -> void:
 	aiming = false
 	vehicle = v
 	v.driver = self
-	if v.get("water"):
-		v.set_physics_process(true)  # (far off a boat naps, and would not answer the helm until it wakes: core/boat.gd)
+	v.set_physics_process(true)  # (what stands far off naps, and would not answer the wheel until it wakes)
 	swimming = false
 	_model.position.y = 0.0
 	visible = bool(v.def.get("rider_visible", false)) or not v._model.seats.is_empty()

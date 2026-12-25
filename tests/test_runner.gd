@@ -2269,8 +2269,7 @@ func _run() -> void:
 			ck_till.interact(player)
 			ck_till.cycle()
 			ck_till._greeted = false
-			ck_till._check_timer = 0.0
-			ck_till._process(0.3)
+			ck_till._look_who_comes()
 			ck_refused = [player.focus == ck_till, ck_till.can_interact(player), GameState.money == ck_money, said.size() == ck_said]
 		ck_furthest = maxf(ck_furthest, _flat_distance(ck_who.position, ck_deli["clerk"]))
 		if ck_who.state == "stand":
@@ -2282,8 +2281,7 @@ func _run() -> void:
 	player.update_focus()
 	var ck_said_back: int = said.size()
 	ck_till._greeted = false
-	ck_till._check_timer = 0.0
-	ck_till._process(0.3)
+	ck_till._look_who_comes()
 	var ck_bought: bool = said.size() == ck_said_back + 1  # (they call out what there is again)
 	GameState.money = ck_purse
 	check(ck_serves == [true, true] and ck_landed == ck_who and ck_away and ck_went == ["flee", "walk", "stand"] and ck_passed == ck_who._way.size() - 1 and ck_refused == [false, false, true, true]
@@ -4164,7 +4162,7 @@ func _run() -> void:
 	while test_car.global_position.distance_to(stop_line) <= 4.0 and held_for < 300:
 		await frames(10)
 		held_for += 10
-	check(test_car.global_position.distance_to(stop_line) > 4.0, "it drives on when the light turns green (%.1f m past the line, %.1f s later than most; in its way: %s)" % [test_car.global_position.distance_to(stop_line), held_for / 60.0, held_by])
+	check(test_car.global_position.distance_to(stop_line) > 4.0, "it drives on when the light turns green (%.1f m past the line, %.1f s later than most; in its way: %s)" % [test_car.global_position.distance_to(stop_line), held_for / 60.0, "%s, %s, at %.1v" % [held_by.get("role"), held_by.get("state"), held_by.global_position] if is_instance_valid(held_by) else "nobody"])
 	said.clear()
 	await frames(5)
 	var fwd: Vector3 = -test_car.global_transform.basis.z

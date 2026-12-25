@@ -10,6 +10,7 @@ extends RefCounted
 ## in the traffic: nobody drives into it, and nobody waits behind it for ever.
 
 const ON_WHEELS := &"on_wheels"
+const IN_THE_WAY: Array[StringName] = [ON_WHEELS, &"vehicle", &"npc", &"animal"]
 ## What bars the way for a while, as a level crossing does that is shut (core/level_crossing.gd):
 ## there one waits as at a red light, however long it takes.
 const BARRED := &"barred"
@@ -159,8 +160,9 @@ func look() -> void:
 		_beside = null
 	var tree := _car.get_tree()
 	var end: Vector3 = _at + Vector3(_fx, 0.0, _fz) * (_far + _car._front)
-	for group: StringName in [ON_WHEELS, &"vehicle"]:
-		for other: Node3D in Nearby.along(group, _at, end, FOR_PEOPLE):
+	var there := Nearby.along_each(IN_THE_WAY, _at, end, FOR_PEOPLE)
+	for k in 2:
+		for other: Node3D in there[k]:
 			if other != _car and other != passing and other != shoulders and other != _beside:
 				_mind(other, gap_to(other))
 	for bar: Node3D in tree.get_nodes_in_group(BARRED):
@@ -170,12 +172,12 @@ func look() -> void:
 	var player := tree.get_first_node_in_group("player") as Node3D
 	if player and player.vehicle == null and player != _car.carries:
 		_mind(player, gap_to_person(player))
-	for person: Node3D in Nearby.along(&"npc", _at, end, FOR_PEOPLE):
+	for person: Node3D in there[2]:
 		# (People on the road: crossing in the streets, where the sidewalk is a step up, and
 		# anyone at all on a road between towns, which has no sidewalk.)
 		if _car._on_road or person.global_position.y < 0.1:
 			_mind(person, gap_to_person(person))
-	for animal: Node3D in Nearby.along(&"animal", _at, end, FOR_PEOPLE):
+	for animal: Node3D in there[3]:
 		if animal.on_road():
 			_mind(animal, gap_to_person(animal))
 	_look_round_the_bend(player)

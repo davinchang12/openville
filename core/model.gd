@@ -200,7 +200,13 @@ func _place_wheels() -> void:
 		_turning[_slots[i].x].set_instance_transform(_slots[i].y, wheel_transform(i))
 
 
-## Most models stand still: only one that has moved looks at its wheels in the next picture.
+## Most models stand still: only one that has moved looks at its wheels in the next picture. (And
+## in the few after it: each that joins those who are called has the engine put all of them in
+## order again, and a car that drives would in every picture.)
+const STANDS := 12
+var _stood := 0  # pictures
+
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_TRANSFORM_CHANGED:
 		set_process(true)
@@ -212,10 +218,11 @@ func _wheels_moved() -> void:
 
 
 func _process(delta: float) -> void:
-	set_process(false)
 	var here := global_transform
 	var step := here.origin - _was.origin
+	_stood += 1
 	if step.length_squared() > 1e-8:
+		_stood = 0
 		var ahead := -here.basis.z.dot(step)
 		var camera := get_viewport().get_camera_3d()
 		if step.length() < TELEPORT and camera and camera.global_position.distance_to(here.origin) < ROLLS_WITHIN:
@@ -227,6 +234,8 @@ func _process(delta: float) -> void:
 		_was = here
 	if _moved:
 		_place_wheels()
+	elif _stood > STANDS:
+		set_process(false)
 
 
 ## The faces that have a role in the model ("head_lamp", "tail_lamp", "driver_window") on

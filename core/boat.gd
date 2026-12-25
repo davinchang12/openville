@@ -70,6 +70,7 @@ var _going := Vector3.ZERO
 var _half := Vector2.ONE  # half its length, half its beam
 var _over := 0.0  # m of water under it
 var _sounded := 0.0
+var _sounded_at := Vector3.INF
 var _awake := true
 var _owed := 0.0  # s it has not gone yet
 var _went_in := -1  # the picture it last went for
@@ -261,7 +262,10 @@ func _dozes(delta: float) -> bool:
 		_sounded = 0.4
 		var camera := get_viewport().get_camera_3d()
 		_awake = camera == null or camera.global_position.distance_to(global_position) < GOES_TO or absf(speed) > 0.5 or (holes > 0.0 and not sunk)
-		_over = _sea.over_ground(global_position.x, global_position.z)
+		# (Where it lies still there is as much water as there was.)
+		if _over == INF or global_position != _sounded_at:
+			_sounded_at = global_position
+			_over = _sea.over_ground(global_position.x, global_position.z)
 		if sunk and not _awake:
 			global_position.y = _bed()  # (nobody watched it go)
 	return not _awake

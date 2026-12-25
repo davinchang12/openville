@@ -64,24 +64,32 @@ func _ready() -> void:
 
 func around(group: StringName, at: Vector3, radius: float) -> Array:
 	var reach := radius + (SLACK_KEPT if Screen.sparing else SLACK)
-	return _within(group, at.x - reach, at.x + reach, at.z - reach, at.z + reach)
+	return _within(group, Vector2i(floori((at.x - reach) / CELL), floori((at.z - reach) / CELL)), Vector2i(floori((at.x + reach) / CELL), floori((at.z + reach) / CELL)))
 
 
 func along(group: StringName, from: Vector3, to: Vector3, width: float) -> Array:
+	return along_each([group], from, to, width)[0]
+
+
+## The same for several groups, an answer for each.
+func along_each(groups: Array[StringName], from: Vector3, to: Vector3, width: float) -> Array[Array]:
 	var reach := width + (SLACK_KEPT if Screen.sparing else SLACK)
-	return _within(group, minf(from.x, to.x) - reach, maxf(from.x, to.x) + reach, minf(from.z, to.z) - reach, maxf(from.z, to.z) + reach)
+	var low := Vector2i(floori((minf(from.x, to.x) - reach) / CELL), floori((minf(from.z, to.z) - reach) / CELL))
+	var high := Vector2i(floori((maxf(from.x, to.x) + reach) / CELL), floori((maxf(from.z, to.z) + reach) / CELL))
+	var out: Array[Array] = []
+	for group in groups:
+		out.append(_within(group, low, high))
+	return out
 
 
-func _within(group: StringName, x_low: float, x_high: float, z_low: float, z_high: float) -> Array:
+func _within(group: StringName, low: Vector2i, high: Vector2i) -> Array:
 	lookups += 1
 	var cells: Variant = _cells.get(group)
 	if cells == null or _counts[group] != get_tree().get_node_count_in_group(group):
 		cells = _draw_up(group)
 	var found: Array = []
-	var z_from := floori(z_low / CELL)
-	var z_to := floori(z_high / CELL) + 1
-	for x in range(floori(x_low / CELL), floori(x_high / CELL) + 1):
-		for z in range(z_from, z_to):
+	for x in range(low.x, high.x + 1):
+		for z in range(low.y, high.y + 1):
 			var cell: Variant = cells.get(Vector2i(x, z))
 			if cell != null:
 				found.append_array(cell)

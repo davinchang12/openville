@@ -21,13 +21,18 @@ const FAR := 400.0
 ## What moves: seen up to here (m), and no more than so many.
 const NEAR := 70.0
 const MOST := 96
+const SOFT := 0.4
 const MOVING: Array[StringName] = [&"player", &"npc", &"animal", &"vehicle", &"on_wheels", &"world_item", &"prop"]
 ## What stands: seen up to here (m).
 const STANDS_FAR := 70.0
 ## Seconds between two looks at what is near.
 const LOOK := 0.4
-## So many of a block's boxes in one picture.
+## So many of a block's boxes in one picture. Put down this far from where you were (m), or with
+## nobody playing, it is as many as go into this much of a picture's time, until the blocks in
+## reach have theirs.
 const SOME := 24
+const ELSEWHERE := 90.0
+const IN_THE_DARK := 0.5
 ## The camera has jumped this far (m): look again at once.
 const JUMP := 8.0
 const HIDDEN := Transform3D(Basis.IDENTITY, Vector3(0, -1e6, 0))
@@ -78,6 +83,8 @@ var _turn := 0
 var _unshaded: Array[Vector2i] = []
 var _shading := {}  # the one that is being seen to: its block, body, the next of its boxes, the patches so far
 var _waited := 0  # pictures, for one with time left in it
+var _eye := Vector3.INF
+var _put_at := Vector3.INF  # you were put down here, and not all in reach had its shade yet
 ## What stands on those that have: block -> its patches, and the box they lie in. The ones
 ## near you are one draw, laid anew when others come near.
 var _standing := {}
@@ -163,13 +170,42 @@ func setup(world: Node) -> void:
 		_unshaded = world.city.plan.blocks.filter(func(block: Vector2i) -> bool: return world.city.solids_of(block) != null)
 
 
-## The next few of a block's boxes, or all of them; its shade is there with the last.
+## Is any block in reach still without?
+func _wanting() -> bool:
+	return _unshaded.any(func(block: Vector2i) -> bool: return _world.city.metres_to(block, _eye) < STANDS_FAR)
+
+
+func _shade_on(eye: Vector3) -> void:
+	if eye.distance_to(_eye) > ELSEWHERE:
+		_put_at = eye
+		_shading = {}
+	_eye = eye
+	var began := Time.get_ticks_usec()
+	if eye.distance_to(_put_at) < JUMP or _world.city.unhurried:
+		while _wanting() and Time.get_ticks_usec() - began < Screen.between * 1e6 * IN_THE_DARK:
+			_shade_next()
+		if not _wanting() and not _world.city.wanting():
+			_put_at = Vector3.INF
+	elif _unshaded.is_empty():
+		return
+	elif Screen.has_room(_waited):
+		_shade_next()
+		_waited = 0
+	else:
+		_waited += 1
+	Screen.spend(Time.get_ticks_usec() - began)
+
+
+## The next few boxes of the nearest block, or all of them; its shade is there with the last.
 func _shade_next(count := SOME) -> void:
 	if _shading.is_empty():
-		var next: Vector2i = _unshaded.back()
+		var next := _unshaded[0]
+		for block in _unshaded:
+			if _world.city.metres_to(block, _eye) < _world.city.metres_to(next, _eye):
+				next = block
 		var body: StaticBody3D = _world.city.solids_of(next)
 		if body == null or _standing.has(next):
-			_unshaded.pop_back()
+			_unshaded.erase(next)
 			return
 		_shading = {"block": next, "body": body, "from": 0, "patches": PackedFloat32Array()}
 	var block: Vector2i = _shading["block"]
@@ -192,6 +228,8 @@ func _shade_next(count := SOME) -> void:
 	for i in range(0, patches.size(), 16):
 		box = box.expand(Vector2(patches[i + 3], patches[i + 11]))
 	_standing[block] = {"patches": patches, "box": box}
+	if _world.city.metres_to(block, _eye) < STANDS_FAR:
+		_lay_blocks(_eye)
 
 
 ## Puts the shade of the blocks in reach in the one draw they have.
@@ -315,18 +353,12 @@ func _rise(at: Vector3) -> Vector2:
 func _process(delta: float) -> void:
 	if _world == null:
 		return
-	if not _unshaded.is_empty():
-		if Screen.has_room(_waited):
-			var began := Time.get_ticks_usec()
-			_shade_next()
-			Screen.spend(Time.get_ticks_usec() - began)
-			_waited = 0
-		else:
-			_waited += 1
-	if not _shown:
-		return
 	var camera := get_viewport().get_camera_3d()
 	if camera == null:
+		return
+	if _blocks:
+		_shade_on(camera.global_position)
+	if not _shown:
 		return
 	_look_in -= delta
 	if _look_in <= 0.0 or camera.global_position.distance_to(_looked_from) > JUMP:
@@ -399,31 +431,59 @@ func lay() -> void:
 			continue
 		_at[i] = here
 		moved = true
-		var under := PackedFloat32Array() if here == HIDDEN else _under(thing, _rises[i])
-		for k in 16:
-			_buffer[i * 16 + k] = 0.0 if under.is_empty() else under[k]
+		_under(i, here)
 	if moved:
 		_moving.multimesh.buffer = _buffer
 
 
-func _under(thing: Node3D, rise: Vector2) -> PackedFloat32Array:
-	var at := thing.global_position
-	var across := thing.global_basis.x.normalized()
-	var along := thing.global_basis.z.normalized()
+## The patch under one of them, where it is now: put into the buffer as patch() has it.
+func _under(i: int, here: Transform3D) -> void:
+	var thing: Node3D = null if here == HIDDEN else _close[i]
+	var at := here.origin
+	var dark := 0.0
+	if thing:
+		dark = 0.36 if thing.has_meta(&"room") else 0.55  # (indoors the light comes from all over)
+		# In the air it stays on the ground below, fainter the higher.
+		if thing.get("on_ground") == false or (i == 0 and thing.is_in_group("player") and not thing.is_on_floor()):
+			var down := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.3, at + Vector3.DOWN * 6.0, 1)
+			var hit := get_world_3d().direct_space_state.intersect_ray(down)
+			if hit.is_empty():
+				thing = null
+			else:
+				dark *= clampf(1.0 - (at.y - hit["position"].y) / 6.0, 0.0, 1.0)
+				at.y = hit["position"].y
+	var to := i * 16
+	if thing == null:
+		for k in 16:
+			_buffer[to + k] = 0.0
+		return
+	var rise := _rises[i]
+	var across := here.basis.x.normalized()
+	var along := here.basis.z.normalized()
 	across.y = across.x * rise.x + across.z * rise.y
 	along.y = along.x * rise.x + along.z * rise.y
-	var dark := 0.36 if thing.has_meta(&"room") else 0.55  # (indoors the light comes from all over)
-	# In the air it stays on the ground below, fainter the higher.
-	if thing.get("on_ground") == false or (thing.is_in_group("player") and not thing.is_on_floor()):
-		var down := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.3, at + Vector3.DOWN * 6.0, 1)
-		var hit := get_world_3d().direct_space_state.intersect_ray(down)
-		if hit.is_empty():
-			return PackedFloat32Array()
-		dark *= clampf(1.0 - (at.y - hit["position"].y) / 6.0, 0.0, 1.0)
-		at.y = hit["position"].y
 	var size := _size(thing)
-	at += across * size.position.x + along * size.position.y + Vector3.UP * 0.02
-	return patch(at, across * size.size.x, along * size.size.y, 0.4, dark, NEAR)
+	at += across * size.position.x + along * size.position.y
+	var wide := across.length() * size.size.x
+	var long := along.length() * size.size.y
+	var x := across * (size.size.x / wide * (wide + SOFT) * 2.0)
+	var z := along * (size.size.y / long * (long + SOFT) * 2.0)
+	_buffer[to] = x.x
+	_buffer[to + 1] = 0.0
+	_buffer[to + 2] = z.x
+	_buffer[to + 3] = at.x
+	_buffer[to + 4] = x.y
+	_buffer[to + 5] = 1.0
+	_buffer[to + 6] = z.y
+	_buffer[to + 7] = at.y + 0.02
+	_buffer[to + 8] = x.z
+	_buffer[to + 9] = 0.0
+	_buffer[to + 10] = z.z
+	_buffer[to + 11] = at.z
+	_buffer[to + 12] = wide / (wide + SOFT)
+	_buffer[to + 13] = long / (long + SOFT)
+	_buffer[to + 14] = NEAR / FAR
+	_buffer[to + 15] = dark
 
 
 ## Half of how wide and long a thing is on the ground, and where its middle is.
