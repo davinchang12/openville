@@ -377,14 +377,32 @@ func _side_by_side() -> void:
 	await t.frames(5)
 	var no: String = leads.why_not(JUN)
 	t.check(leads.switch() and GameState.who == JUN and company.who == DITA, "in the middle of a fight you can be the other of the two (%s; %s, %.1f m, %s)" % [no, main.systems["saving"].trouble(), company.friend.global_position.distance_to(player.global_position), company.friend.state])
-	for k in 60 * 40:  # (a revolver at 7 m: what she misses with is chance)
+	var covers: Node3D = company.friend
+	var aims: RefCounted = null
+	for k in 60 * 40:  # (a revolver at 7 m: what she misses with is chance, so the dice are ours from the first shot)
 		await t.frames(1)
-		if company.friend._gun and k % 60 == 0:
-			company.friend._gun.dice.seed = 5 + k
+		if not is_instance_valid(covers) or covers.down():
+			break
+		if covers._gun and (covers._gun != aims or k % 60 == 0):
+			aims = covers._gun
+			aims.dice.seed = 5 + k
 		if foe.down():
 			break
-	t.check(foe.down(), "and she covers him (%s, %s, gun %s, foe %s with %.0f at %s, she at %s)" % [company.friend.order, company.friend.state, company.friend.weapon, foe.state, foe.health, foe.global_position, company.friend.global_position])
+	t.check(foe.down() and company.friend == covers, "and she covers him, and is still with him (%s; foe %s with %.0f at %s)" % ["%s, %s, health %.0f, gun %s, at %s" % [covers.order, covers.state, covers.health, covers.weapon, covers.global_position] if is_instance_valid(covers) else "gone", foe.state, foe.health, foe.global_position])
 	foe.free()
+	# Whoever goes for her, somebody one of her shots hit, she does not let beat her.
+	if is_instance_valid(covers) and not covers.down():
+		var cross: Node3D = preload("res://core/person.gd").new()
+		cross.setup(&"pedestrian", GameState.region().get("city", {}), Vector2i.ZERO, 0, 1, {})
+		main.npc_root.add_child(cross)
+		cross.global_position = covers.global_position + Vector3(2.5, 0, 0)
+		cross.fighter = true
+		covers.health = 100.0
+		cross.take_hit(1.0, covers)
+		var went_for_her: bool = cross.state == "fight" and cross._foe == covers
+		await _until(30.0, func() -> bool: return cross.state == "down" or covers.down())
+		t.check(went_for_her and cross.state == "down" and not covers.down() and company.friend == covers, "a passer-by who goes for her does not beat her down (%s, they are %s, she has %.0f of 100 left)" % [went_for_her, cross.state, covers.health])
+		cross.queue_free()
 	main.wanted.clear()
 	company.restore({})
 
@@ -441,6 +459,9 @@ func _driven() -> void:
 	await t.frames(5)
 	var from := player.global_position
 	main.route.mark(from - car.global_basis.z * 200.0)
+	# (She may be anywhere near when you ask: here in the road, right before the car.)
+	her.stand()
+	her.place(Transform3D(car.global_basis, Vector3(car.global_position.x, 0.0, car.global_position.z) - car.global_basis.z * 5.0))
 	t.check(ride.begin() and player.vehicle == null and ride.on(), "she takes the wheel")
 	t.quickly()
 	await _until(75.0, func() -> bool: return Places.flat(player.global_position, from) > 60.0)
