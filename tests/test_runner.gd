@@ -2704,6 +2704,7 @@ func _run() -> void:
 	var deployed: Node3D = null
 	var chase_time := 0
 	var chase_from := Engine.get_physics_frames()
+	var came_by := []  # (every ten seconds: where each is, for when none comes)
 	var sirens := {}  # (whose was heard on the way: one that has lost sight of you looks round without)
 	# You are at the corner furthest from both patrol cars, and they come by car alone,
 	# 6 m/s through every junction and with the traffic in their way: from 191 m off that
@@ -2724,8 +2725,10 @@ func _run() -> void:
 				sirens[car] = true
 			if car._deploy_cool > 0.0:
 				deployed = car
+		if chase_time % 600 < 10:
+			came_by.append(patrols.map(func(c: Node3D) -> String: return "%s %.0f m/s%s" % [Vector2i(roundi(c.global_position.x), roundi(c.global_position.z)), c.speed, "" if not is_instance_valid(c.mind.touching) else " at " + str(c.mind.touching.name)]))
 	check(patrols.all(func(c: Node) -> bool: return c.state == "chase") and (deployed == null or sirens.has(deployed)), "on a chase, patrol cars turn their sirens on")
-	check(deployed != null and deployed.global_position.distance_to(player.global_position) < 20.0, "a patrol car runs you down and stops (%.1f m from you, from %.0f m away in %.1f s; stars %d, health %.0f, you at %s)" % [deployed.global_position.distance_to(player.global_position) if deployed else INF, start_gap, chase_time / 60.0, wanted.stars, GameState.health, player.global_position])
+	check(deployed != null and deployed.global_position.distance_to(player.global_position) < 20.0, "a patrol car runs you down and stops (%.1f m from you, from %.0f m away in %.1f s; stars %d, health %.0f, you at %s%s)" % [deployed.global_position.distance_to(player.global_position) if deployed else INF, start_gap, chase_time / 60.0, wanted.stars, GameState.health, player.global_position, "" if deployed else "; on the way: %s" % [came_by]])
 	var out_of_car := get_tree().get_nodes_in_group("police").filter(func(c: Node) -> bool: return c.get("backup") == true and deployed != null and c.global_position.distance_to(deployed.global_position) < 6.0)
 	check(out_of_car.size() >= 2, "and two officers get out (%d)" % out_of_car.size())
 	wanted.clear()
@@ -5768,11 +5771,12 @@ func _run() -> void:
 	var dg_without: Array = dg_cars.filter(func(dg_c: Node) -> bool: return dg_c.driver.is_empty() or dg_c.driver["role"] != (&"officer" if dg_c.police else &"pedestrian"))
 	var dg_dressed: Array = dg_cars.filter(func(dg_c: Node) -> bool: return not dg_c.police and dg_c.driver["look"].has("shirt") and dg_c.driver["look"].has("skin"))
 	# (Who is made here is counted, not everyone: someone put out earlier on may go while
-	# you stand at a door. Nor who gets off a bus round the corner, core/passengers.gd.)
+	# you stand at a door. Nor who gets off a bus round the corner, core/passengers.gd, nor
+	# somebody of the cast who is there because you came near.)
 	var dg_known := {}
 	for one in get_tree().get_nodes_in_group("npc"):
 		dg_known[one] = true
-	var dg_strangers := func() -> Array: return get_tree().get_nodes_in_group("npc").filter(func(one: Node) -> bool: return not dg_known.has(one) and not one.is_in_group("passengers"))
+	var dg_strangers := func() -> Array: return get_tree().get_nodes_in_group("npc").filter(func(one: Node) -> bool: return not dg_known.has(one) and not one.is_in_group("passengers") and one.role != &"cast")
 	var dg_count := func() -> int: return dg_strangers.call().size()
 	var dg_told := func() -> Array: return dg_strangers.call().map(func(one: Node) -> String: return "%s %s, backup %s, %s" % [one.role, one.state, one.backup, one.global_position])
 	var dg_before := 0
@@ -5997,6 +6001,7 @@ func _run() -> void:
 	check(player.getting_in.is_empty() and player.vehicle == null and is_instance_valid(dg_knocked) and not dg_knocked.driver.is_empty(), "knocked off your feet at the door, you are not getting in")
 	player.get_up()
 	# A car wrecked while you are at its door is not one to get into.
+	var dg_state := func() -> String: return "thrown %s, away %s, in a car %s, %.0f health, %d stars, at %s" % [player.thrown, player.away, player.vehicle != null, GameState.health, _main.wanted.stars, player.global_position]
 	var dg_parked: Node3D = _first_vehicle("base.hatchback")
 	player.global_position = dg_parked.global_position + dg_parked.global_transform.basis.x * 1.6
 	dg_parked.interact(player)
@@ -6004,7 +6009,7 @@ func _run() -> void:
 	var dg_was_at_door: bool = not player.getting_in.is_empty()
 	dg_parked.wrecked = true
 	await frames(40)
-	check(dg_was_at_door and player.getting_in.is_empty() and player.vehicle == null, "a car wrecked while you are at its door is not one to get into")
+	check(dg_was_at_door and player.getting_in.is_empty() and player.vehicle == null, "a car wrecked while you are at its door is not one to get into (at the door first: %s, now: %s; %s)" % [dg_was_at_door, player.getting_in, dg_state.call()])
 	dg_parked.wrecked = false
 	GameState.health = GameState.MAX_HEALTH
 	player.global_position = Vector3(2.5, 0, 22)
@@ -6028,7 +6033,7 @@ func _run() -> void:
 		dg_pulled += 1
 	var dg_rider: Array = get_tree().get_nodes_in_group("npc").filter(func(one: Node) -> bool: return one.backup and one.role == &"pedestrian")
 	check(dg_seen != "" and dg_rider.size() == 1 and dg_rider[0]._body.shirt == dg_seen and dg_rider[0]._body.pants == "denim" and dg_rider[0].state == "flee" and absf(dg_pulled / 60.0 - dg_tc.PULL_SECONDS) < 0.1,
-			"take a scooter and its rider is pulled off (%.2f s): the one you saw on it, in a %s shirt" % [dg_pulled / 60.0, dg_seen])
+			"take a scooter and its rider is pulled off (%.2f s): the one you saw on it, in a %s shirt (at the door: %s; %s)" % [dg_pulled / 60.0, dg_seen, player.getting_in, dg_state.call()])
 	player.exit_vehicle()
 	for one in dg_rider:
 		one.free()
