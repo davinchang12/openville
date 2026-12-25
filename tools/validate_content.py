@@ -764,6 +764,9 @@ def check_home(path: Path, home, city: dict, items: dict) -> None:
             err(path, f"city.home.{key} '{item_id}' must not be pickable (it stays where it stands)")
 
 
+# How a region's streets may be ("city.streets"): along their kerbs, and where they meet.
+STREET_KERBS = {"bays", "bays_bikes", "bikes", "bare"}
+STREET_MEETINGS = {"asphalt", "slabs", "net", "mural"}
 # What a region may choose from for its buildings and sidewalks ("city.buildings").
 BUILDING_CHOICES = {
     "facades": {"deco", "arcade", "loft", "modern", "ruko"},          # core/shophouse.gd LOOKS
@@ -819,6 +822,29 @@ def check_building_looks(path: Path, buildings: dict) -> None:
         err(path, "city.buildings.neon_colors must be a list of \"#rrggbb\" colors")
     if not isinstance(buildings.get("power_lines", True), bool):
         err(path, "city.buildings.power_lines must be true or false")
+
+
+def check_street_paint(path: Path, city: dict) -> None:
+    """What a city's streets are painted with (core/street_mesh.gd)."""
+    streets = city.get("streets", {})
+    for key in ("middle", "bike_lane"):
+        if key in streets and not (isinstance(streets[key], str) and re.fullmatch(r"#[0-9a-fA-F]{6}", streets[key])):
+            err(path, f"city.streets.{key} must be a \"#rrggbb\" color")
+    if not is_number(streets.get("waiting", 0)) or not 0 <= streets.get("waiting", 0) <= 6:
+        err(path, "city.streets.waiting must be how deep the box for riders is, 0 to 6 m")
+    for name in streets.get("verges", []):
+        if name not in city.get("districts", {}):
+            err(path, f"city.streets.verges has '{name}', which is no district of this city")
+    shares = {"kerbs": (streets.get("kerbs"), STREET_KERBS), "meetings": (streets.get("meetings"), STREET_MEETINGS)}
+    for name, theirs in streets.get("districts", {}).items():
+        if name not in city.get("districts", {}):
+            err(path, f"city.streets.districts has '{name}', which is no district of this city")
+        shares[f"districts.{name}"] = (theirs, STREET_MEETINGS)
+    for key, (given, known) in shares.items():
+        if given is None:
+            continue
+        if not isinstance(given, dict) or not given or not all(k in known and is_number(v) and v > 0 for k, v in given.items()):
+            err(path, f"city.streets.{key} must say how often each of {sorted(known)} is there, as numbers above 0")
 
 
 def check_houses(path: Path, houses, city: dict, items: dict) -> None:
@@ -1064,6 +1090,7 @@ def main() -> int:
             err(path, "driving_side must be 'left' or 'right'")
         buildings = region.get("city", {}).get("buildings", {})
         check_building_looks(path, buildings)
+        check_street_paint(path, region.get("city", {}))
         colors = list(buildings.get("wall_colors", [])) + list(buildings.get("trim_colors", [])) + region.get("npc_colors", []) + region.get("npc_skins", [])
         colors += [c for c in buildings.get("awning_colors", []) if c != "stripe"]
         for pair in buildings.get("sign_colors", []):

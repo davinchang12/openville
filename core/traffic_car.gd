@@ -1272,8 +1272,8 @@ func _along(delta: float) -> void:
 	var red: bool = mind.fright <= 0.0 and _red_light_ahead(to_target.length())
 	if red:
 		# Roll up to the stop line and wait there.
-		target_speed = minf(target_speed, sqrt(2.0 * 3.0 * maxf(0.0, to_target.length() - 1.0)))
-		stop_at = to_target.length()
+		stop_at = to_target.length() - stops_short() + 1.0
+		target_speed = minf(target_speed, sqrt(2.0 * 3.0 * maxf(0.0, stop_at - 1.0)))
 	target_speed = mind.drive(target_speed, red, delta)
 	if is_queued_for_deletion():
 		return  # (stuck for good, and nobody was looking)
@@ -1381,13 +1381,25 @@ func _upcoming_turn() -> int:
 	return 1 if cross > 0.0 else -1
 
 
+## How far short of its lane's end its middle is, with its nose at the line painted before the
+## crossing (core/road.gdshader).
+const LINE_SHORT := 4.0
+
+
+func stops_short() -> float:
+	return LINE_SHORT + _reach.size.z * 0.5 - VehicleStrike.PERSON_RADIUS
+
+
 ## True while we are on a straight lane approaching an intersection whose light is not ours.
 ## (The lights are at the corners of the streets: none at a gate or in a town.)
-func _red_light_ahead(distance_to_stop_line: float) -> bool:
+func _red_light_ahead(distance_to_end: float) -> bool:
 	if runs_reds or _turning[0] or _turning.size() < 2 or not _turning[1]:
 		return false
 	if lanes.places[lanes.to[_under]] != Lanes.CORNER:
 		return false
+	var distance_to_stop_line := distance_to_end - stops_short()
+	if distance_to_stop_line < -0.6:
+		return false  # Over the line already: on, and out of the way.
 	# The light that counts is the one for the way we are driving now. (_lane is already
 	# the lane after this junction.)
 	var to_line := _waypoints[0] - global_position

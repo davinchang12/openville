@@ -31,10 +31,11 @@ func _kinds(t: Node) -> void:
 	t.check(red == Materials.get_material(Color.RED, "paint") and red != Materials.get_material(Color.BLUE, "paint"), "a color of its own is shared by all who ask for it")
 	t.check(Materials.color_of(red) == Color.RED, "and knows what color it is")
 	var from := Time.get_ticks_usec()
-	for texture in ["grain", "fine", "relief", "waves", "clouds"]:
+	for texture in ["grain", "fine", "relief", "asphalt", "waves", "clouds"]:
 		Materials._textures.erase(texture)
 	Materials._grain()
 	Materials._relief()
+	Materials._asphalt()
 	Materials.waves()
 	Materials.clouds()
 	print("TEXTURES made in %.0f ms" % ((Time.get_ticks_usec() - from) / 1000.0))
@@ -63,9 +64,10 @@ func _glow(t: Node) -> void:
 
 ## Texture reads a pixel on phones: what a surface may cost (triplanar mapping took three
 ## for each map, six with relief). At night one of them is the street lamps' light, one
-## of the sea's is for each point of its net, and only you are ever DRESSED piece by piece.
+## of the sea's is for each point of its net, and only you are ever DRESSED piece by piece. The road has three,
+## and on a wet night what a city street mirrors (one line here, read at five places).
 func _reads(t: Node) -> void:
-	for budget in [["built", 3], ["surface", 3], ["road", 3], ["terrain", 2], ["window", 0], ["car_paint", 3], ["person", 1], ["water", 5], ["sky", 3]]:
+	for budget in [["built", 3], ["surface", 3], ["road", 4], ["terrain", 2], ["window", 0], ["car_paint", 3], ["person", 1], ["water", 5], ["sky", 3]]:
 		var code := ""
 		for line: String in (load("res://core/%s.gdshader" % budget[0]).code as String).split("\n"):
 			code += ((load(line.get_slice("\"", 1)) as ShaderInclude).code if line.begins_with("#include") else line) + "\n"
