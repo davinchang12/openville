@@ -534,7 +534,7 @@ func _comes_close() -> void:
 	t.check(seen.all(func(one: Vector2i) -> bool: return one.x > 3 and one.y > 3) and jumped < 0.05 and least > 1.0,
 			"two cars come up to you from far off: neither jumps where it begins to take every step (%.2f m too far), and they stop %.1f m apart (pictures far and near: %s)" % [jumped, least, seen])
 	player.exit_vehicle()
-	for car: Node3D in cars + [mine]:
+	for car: Variant in cars + [mine]:
 		if is_instance_valid(car):
 			car.free()
 	player.global_position = Vector3(26, 0.3, 26)
@@ -606,7 +606,7 @@ func _boxed_in() -> void:
 	t.check(steps > 1200 and steps < 4800, "boxed in between cars left standing, a driver waits, and then shoulders the one ahead over and drives on (after %.0f s, %s)" % [steps / 60.0, [_along(car), car.speed, car.mind.gap, car.mind.waited, car.mind.backing()] if is_instance_valid(car) else "gone"])
 	t.check(ahead.global_position.distance_to(spot) > 0.5 and ahead.health == 100.0 and ahead._model.body.dents.is_empty() and absf(ahead.global_position.y - spot.y) < 0.4,
 			"which is moved over and none the worse for it (%.1f m, health %.0f, %.2f m up)" % [ahead.global_position.distance_to(spot), ahead.health, ahead.global_position.y - spot.y])
-	for one: Node in [car, ahead, beside, behind]:
+	for one: Variant in [car, ahead, beside, behind]:
 		if is_instance_valid(one):
 			one.free()
 	await t.frames(2)
@@ -750,7 +750,7 @@ func _backing_off() -> void:
 			await t.get_tree().physics_frame
 		went.append(car.global_position.distance_to(from))
 	t.check(went[0] > 0.3 and went[1] < 0.02, "a driver who backs off to go round stops for whoever is at their door (%.2f m, then %.2f m)" % went)
-	for one: Node in [truck, car]:
+	for one: Variant in [truck, car]:
 		if is_instance_valid(one):
 			one.free()
 

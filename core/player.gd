@@ -1016,7 +1016,7 @@ func get_in(car: Node3D) -> void:
 ## A step at the door: standing there, facing the car, until it is done. Walking off, or
 ## the car gone or no longer to be got into, and it is off. True: this step was that.
 func _at_the_door(delta: float, moving: bool) -> bool:
-	var car: Node3D = getting_in["car"]
+	var car: Variant = getting_in["car"]
 	if moving or not is_instance_valid(car) or not car.is_inside_tree() or not car.can_interact(self):
 		getting_in = {}
 		return false

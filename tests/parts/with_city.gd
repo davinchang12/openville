@@ -270,7 +270,7 @@ func _who_is_kept() -> void:
 	var hurt: Node3D = some[1]
 	hurt.take_hit(1000.0, null)
 	var other: Node3D = some[2]
-	var gone: Node3D = some[3]
+	var gone: Variant = some[3]
 	gone.taken_away()
 	await _t.frames(3)
 	_t.check(not is_instance_valid(gone), "whoever is carried off does not turn up at the far end of town")

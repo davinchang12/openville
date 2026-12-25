@@ -199,10 +199,10 @@ func _aim() -> void:
 ## it and what it looks at, is not drawn. (One that is looked at is.)
 func _clear_the_view(from: Vector3, look: Vector3) -> void:
 	for group: StringName in [&"vehicle", &"on_wheels"]:
-		for car: Node3D in Nearby.along(group, from, look, CARS_WITHIN):
+		for car: Variant in Nearby.along(group, from, look, CARS_WITHIN):
 			if not is_instance_valid(car) or not car.visible:
 				continue
-			var into := car.global_transform.affine_inverse()
+			var into: Transform3D = car.global_transform.affine_inverse()
 			var box: AABB = car.hull.grow(ROOM)
 			if not box.has_point(into * look) and (box.has_point(into * from) or box.intersects_segment(into * from, into * look) != null):
 				car.visible = false
