@@ -2,8 +2,9 @@ name: Pace
 
 # How smoothly the browser build runs: tests/pace.gd's route, played in Chromium. A pull
 # request may not make it clearly slower, as a laptop or as a phone: what is over the LIMITS of
-# tests/web_pace.py is held against main, on the same machine. A branch perf/... is also played on a faster screen, and told which functions take
-# the time.
+# tests/web_pace.py is held against main, on the same machine, the two played by turns: two
+# goes and one of main, and up to three of each while something is suspect. A branch perf/...
+# is also played on a faster screen, and told which functions take the time.
 
 on:
   push:
@@ -28,7 +29,7 @@ jobs:
     name: Play it in a browser
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 55  # (24 with one go of main; three more goes are 10, as a laptop and as a phone each)
     steps:
       - uses: actions/checkout@v4
         with:
@@ -68,8 +69,7 @@ jobs:
           pip install -q --only-binary :all: --require-hashes -r tests/web_requirements.txt
           playwright install --with-deps chromium > /dev/null
           lscpu | grep "Model name"
-      # (What is over the limits is played again, and main after it. Machines differ too much
-      # for a limit alone.)
+      # (Machines differ too much for a limit alone.)
       - name: How to play main
         run: |
           cat > main.sh <<'EOF'
@@ -90,7 +90,7 @@ jobs:
         run: |
           set -o pipefail
           play() { python tests/web_pace.py build/pace "$1" --hollow --check "${@:2}" | tee -a "$GITHUB_STEP_SUMMARY"; }
-          play pace || { bash main.sh || true; play pace/again --than=build/main; }
+          play pace || { bash main.sh || true; play pace/again --than=build/main --first=pace; }
       - name: As a phone
         if: always()
         env:
@@ -98,7 +98,7 @@ jobs:
         run: |
           set -o pipefail
           play() { python tests/web_pace.py build/pace "$1" --hollow --slow=4 --quality=phone --size=422x195 --share=$SHARE --check "${@:2}" | tee -a "$GITHUB_STEP_SUMMARY"; }
-          play pace || { bash main.sh || true; play pace/again --than=build/main; }
+          play pace || { bash main.sh || true; play pace/again --than=build/main --first=pace; }
       - name: As a laptop, and which functions take the time
         if: always() && github.event_name == 'push'
         run: python tests/web_pace.py build/pace pace --hollow --profile | tee -a "$GITHUB_STEP_SUMMARY"
