@@ -9,7 +9,7 @@ extends "res://tests/test_runner.gd"
 ## Those that take long (s, on a machine of CI's), so that no share gets all of them. The others
 ## take about OTHERS. Rough will do: with a new one a share is only a little longer.
 const LONG := {"games": 350, "pastimes": 320, "street_life": 230, "air": 215, "sea": 215, "passenger": 170, "with_city": 170, "story": 140,
-		"police": 135, "wild": 130, "camera": 115, "city": 110, "events": 105, "chase": 100, "cars": 90, "guns": 85, "arms": 85, "leads": 80, "missions": 70}
+		"police": 135, "wild": 130, "camera": 115, "weather": 105, "city": 110, "events": 105, "chase": 100, "cars": 90, "guns": 85, "arms": 85, "leads": 80, "missions": 70}
 const OTHERS := 20
 
 func _run() -> void:
@@ -55,7 +55,8 @@ func _share(which: int, of: int) -> PackedStringArray:
 	return mine
 
 
-## A world of this part's own, new each time it is asked for.
+## A world of this part's own, new each time it is asked for, under a clear sky (who wants
+## another says so: what a date has is no part of any other check).
 ## `alive`: with what the street does by itself (see `hush`).
 func world(alive := false) -> Node:
 	await _leave_world()
@@ -63,6 +64,7 @@ func world(alive := false) -> Node:
 	_main = load("res://scenes/main.tscn").instantiate()
 	get_tree().root.add_child(_main)
 	hush(_main, not alive)
+	_main.weather.at_once("clear")
 	await frames(5)
 	return _main
 

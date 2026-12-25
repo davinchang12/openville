@@ -11,7 +11,7 @@ CORE = Path(__file__).resolve().parent.parent / "core"
 
 HAPPENINGS = {"down", "fire", "siren", "fight", "show", "crash", "gun_out", "beast"}
 TEMPERS = {"bold", "timid", "nosy", "kind"}
-WEATHER_AND_HOURS = {"id", "hours", "weight", "dry", "districts"}
+WEATHER_AND_HOURS = {"id", "hours", "weight", "dry", "wet", "districts"}
 
 
 def words_of(script: str, name: str) -> set:
@@ -93,8 +93,11 @@ def check_hours(path: Path, d: dict, err) -> None:
         err(path, "hours must be [from, to], two different hours from 0 to 24")
     if not (is_number(d.get("weight", 1)) and d.get("weight", 1) > 0):
         err(path, "weight must be above 0")
-    if not isinstance(d.get("dry", False), bool):
-        err(path, "dry must be true or false")
+    for key in ("dry", "wet"):
+        if not isinstance(d.get(key, False), bool):
+            err(path, f"{key} must be true or false")
+    if d.get("dry") and d.get("wet"):
+        err(path, "dry and wet at once is never")
 
 
 def check_span(path: Path, value, label: str, err) -> None:
@@ -121,13 +124,14 @@ def check_scenario(path: Path, d: dict, known: dict, err) -> None:
         err(path, f"place must be one of {sorted(known['places'])}")
     check_span(path, d.get("seconds"), "seconds", err)
     check_pose(path, d.get("pose", "stand"), known, "pose", err)
-    if d.get("prop", "") not in known["props"]:
-        err(path, f"prop must be one of {sorted(known['props'])}")
+    props = d.get("prop", "")
+    if props == [] or not set(props if isinstance(props, list) else [props]) <= known["props"]:
+        err(path, f"prop must be one of {sorted(known['props'])}, or a list of them")
     people = d.get("people", [1, 1])
     if not (isinstance(people, list) and len(people) == 2 and all(isinstance(n, int) for n in people) and 1 <= people[0] <= people[1] <= 6):
         err(path, "people must be [least, most], from 1 to 6")
-    if (d.get("place") == "front") != bool(d.get("shops")):
-        err(path, "'shops' (parts of their names) goes with the place 'front', and only with that")
+    if (d.get("place") == "front") != bool(d.get("shops")) and not (d.get("place") == "front" and d.get("wet")):
+        err(path, "'shops' (parts of their names) goes with the place 'front', and only with that (in the rain any will do)")
     if "pace" in d and not (is_number(d["pace"]) and 0.5 <= d["pace"] <= 6):
         err(path, "pace must be from 0.5 to 6 m/s")
 

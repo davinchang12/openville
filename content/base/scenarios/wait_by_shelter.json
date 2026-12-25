@@ -1,0 +1,16 @@
+{
+ "id": "base.wait_by_shelter",
+ "place": "stop",
+ "hours": [
+  0,
+  24
+ ],
+ "weight": 3,
+ "pose": "stand",
+ "pace": 3.3,
+ "seconds": [
+  30,
+  90
+ ],
+ "wet": true
+}

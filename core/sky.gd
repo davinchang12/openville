@@ -8,6 +8,8 @@ extends MeshInstance3D
 ## DayNight sets the values below afresh every frame, Weather then clouds them over, and
 ## this node, later in the frame, shows what they came to.
 
+const Wind := preload("res://core/wind.gd")
+
 ## How far a color channel (0..1) moves before the light is made again.
 const LIGHT_STEP := 0.02
 ## The same for the sun's way across the sky (radians).
@@ -27,7 +29,13 @@ var moon_dir := Vector3.UP
 var stars := 0.0
 var cover := 0.0
 var haze := 0.0
+## A bank of cloud that is coming up from the sea: how far over the sky it is (0 to 1), and
+## how thick.
+var front := 0.0
+var front_cover := 0.0
+## Lightning, and which way it is (radians).
 var flash := 0.0
+var bolt := 0.0
 ## How much brighter than its colors the sky you see is.
 var gain := 1.0
 
@@ -55,6 +63,8 @@ func _init() -> void:
 	_seen.shader = load("res://core/sky.gdshader")
 	_seen.render_priority = Material.RENDER_PRIORITY_MIN  # behind all else that is see-through
 	_seen.set_shader_parameter("clouds", Materials.clouds())
+	var sea := -Wind.way(0.0)
+	_seen.set_shader_parameter("front_from", Vector2(sea.x, sea.z))
 	material_override = _seen
 	_gives.shader = load("res://core/sky_light.gdshader")
 	light.sky_material = _gives
@@ -67,7 +77,7 @@ func _process(_delta: float) -> void:
 
 
 func show_now() -> void:
-	for value in ["zenith", "horizon", "glow", "cloud_lit", "cloud_dark", "sun_dir", "moon_dir", "stars", "cover", "haze", "flash", "gain"]:
+	for value in ["zenith", "horizon", "glow", "cloud_lit", "cloud_dark", "sun_dir", "moon_dir", "stars", "cover", "front", "front_cover", "haze", "flash", "bolt", "gain"]:
 		_seen.set_shader_parameter(value, get(value))
 	var gives: Array[Color] = [zenith, horizon, glow, ground]
 	if not _given.is_empty() and _given_sun.angle_to(sun_dir) < LIGHT_TURN and _near(gives, _given):

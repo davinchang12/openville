@@ -132,7 +132,7 @@ func _furnish() -> void:
 
 ## Is the weather for flying, and is it light?
 func _flying_weather() -> bool:
-	return Materials.night < 0.5 and world.weather.state in ["clear", "cloudy"]
+	return Materials.night < 0.5 and world.weather.fair()
 
 
 func _process(delta: float) -> void:

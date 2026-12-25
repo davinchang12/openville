@@ -16,14 +16,23 @@ const G := 9.81
 const ROUND := 240.0
 ## No swell at all in water this deep (m), and all of it from there on.
 const SHOALS := Vector2(1.0, 9.0)
-## How high the sea goes in each weather, in times of the table.
+## How high the sea goes in times of the table: in a breeze, how much more for the wind over it,
+## and at least and at most. It takes about so long to rise and to lie down again (s).
 const FAIR := 0.8
-const CLOUD := 0.4
-const RAIN := 1.3
+const BREEZE := 0.3
+const BY_WIND := 2.35
+const LEAST := 0.45
+const MOST := 3.2
+const SLOW := 14.0
 
 static var clock := 0.0
 static var strength := FAIR
 static var _table := PackedVector4Array()
+
+
+## How high it goes under a wind as hard as that (core/wind.gd).
+static func raised_by(wind: float) -> float:
+	return clampf(FAIR + (wind - BREEZE) * BY_WIND, LEAST, MOST)
 
 
 ## Each wave as the shader has it: its way times its wave number (x, z), how fast it goes round

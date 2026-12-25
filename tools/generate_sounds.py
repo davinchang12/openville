@@ -624,6 +624,45 @@ def at_sea() -> None:
     save("horn_ship", lowpass(reeds, 900) * np.minimum(1, time / 0.08) * np.minimum(1, (1.5 - time) / 0.25), 0.7)
 
 
+def weather() -> None:
+    """Rain, wind and thunder (core/in_the_air.gd). Dice of their own, too."""
+    dice = np.random.default_rng(3535)
+
+    def hiss(seconds: float) -> np.ndarray:
+        return dice.standard_normal(int(seconds * RATE))
+
+    # Rain in a street: the wash of it, and single drops on whatever stands near.
+    seconds = 6.0
+    wash = bandpass(hiss(seconds), 700, 7000) + 0.7 * bandpass(hiss(seconds), 180, 900)
+    drops = np.zeros(int(seconds * RATE))
+    for _ in range(900):
+        length = dice.uniform(0.004, 0.014)
+        one = t(length)
+        tone = dice.uniform(900, 4200)
+        tap_ = np.sin(2 * np.pi * tone * one) * np.exp(-one / length * 4) * dice.uniform(0.2, 1.0) ** 2
+        at = dice.integers(0, len(drops) - len(tap_))
+        drops[at : at + len(tap_)] += tap_
+    save("rain", loopable(wash / np.max(np.abs(wash)) + 0.55 * drops / np.max(np.abs(drops)), 0.6), 0.45)
+
+    # Wind: air that rises and falls, and a thin whistle in the wires when it does.
+    seconds = 9.0
+    time = t(seconds)
+    slow = 0.6 + 0.25 * np.sin(2 * np.pi * time / 4.5) + 0.15 * np.sin(2 * np.pi * time / 3.0 + 1.0)
+    wires = bandpass(hiss(seconds), 560, 640, 3) * slow**4 * 2.2 + bandpass(hiss(seconds), 830, 900, 3) * slow**6 * 1.6
+    save("wind", loopable(lowpass(hiss(seconds), 420) * slow * 2.4 + bandpass(hiss(seconds), 400, 1400) * slow**2 * 0.5 + 0.5 * wires, 0.8), 0.55)
+
+    # Thunder: near, a crack and what rolls on after it; far off, only the roll.
+    for n, (seconds, crack) in enumerate([(4.2, 1.0), (5.0, 0.0)], 1):
+        time = t(seconds)
+        rolls = np.zeros_like(time)
+        for _ in range(9):
+            begins = dice.uniform(0.0, seconds * 0.55)
+            rolls += np.where(time > begins, np.exp(-(time - begins) * dice.uniform(1.4, 3.2)) * np.minimum(1, (time - begins) / 0.09), 0) * dice.uniform(0.35, 1.0)
+        out = lowpass(hiss(seconds), 130) * 3.0 * rolls + lowpass(hiss(seconds), 60) * 4.0 * rolls
+        out += crack * bandpass(hiss(seconds), 300, 4500) * np.exp(-time * 9) * (0.4 + 0.6 * (np.sin(time * 71) > 0))
+        save(f"thunder_{n}", out * np.minimum(1, (seconds - time) / 0.8) * np.minimum(1, time / (0.004 if crack else 0.3)), 0.9 if crack else 0.7)
+
+
 if __name__ == "__main__":
     save("engine_car", engine(42, 2.0, 0.2), 0.7)
     save("engine_scooter", engine(88, 1.0, 0.6), 0.6)
@@ -673,3 +712,4 @@ if __name__ == "__main__":
     save("swing", swing(), 0.5)
     save_games()
     at_sea()
+    weather()

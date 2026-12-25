@@ -35,6 +35,7 @@ extends "res://core/vehicle.gd"
 signal touched_down(sink: float)
 
 const Helicopter := preload("res://core/helicopter.gd")
+const Wind := preload("res://core/wind.gd")
 
 ## Wings: no lift at this angle (rad), all there is at that one.
 const NO_LIFT := -0.06
@@ -68,8 +69,7 @@ const CEILING := 420.0
 const GEAR_SECONDS := 1.8
 const GEAR_ROOM := 0.6   # m it goes up
 const HULL := 0.65       # m: how round it is to what it touches
-## How rough the air is, by the weather.
-const ROUGH := {"cloudy": 0.12, "fog": 0.05, "rain": 0.5, "storm": 1.0}
+## In a storm (Wind.rough() of 1):
 const GUST := 3.0        # m/s up and down
 const GUST_ROLLS := 0.4  # rad/s
 ## An engine shot at this near its propeller's hub (m) is hit.
@@ -382,8 +382,7 @@ func _drag_at(pace: float, lifts: float) -> float:
 
 ## The air going up and down under it (m/s), and what that rolls it by (rad/s).
 func _gust() -> Vector2:
-	var weather := get_tree().get_first_node_in_group("weather")
-	var rough: float = ROUGH.get(weather.state, 0.0) if weather else 0.0
+	var rough := Wind.rough()
 	if rough == 0.0:
 		return Vector2.ZERO
 	rough *= 1.0 - 0.55 * clampf((skill - 1.0) * 10.0, 0.0, 1.0)  # (a practised hand is ahead of it)
@@ -394,7 +393,7 @@ func _gust() -> Vector2:
 func _fly(asked: Vector3, delta: float) -> void:
 	_air_time += delta
 	var gust := _gust()
-	var air := velocity - Vector3.UP * gust.x
+	var air := velocity - Vector3.UP * gust.x - Wind.carries()
 	var pace := maxf(air.length(), 0.1)
 	var way := air / pace
 	var ahead := -attitude.z

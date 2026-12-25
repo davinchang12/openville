@@ -250,6 +250,7 @@ func _cabin(site: Yard, at: Vector3) -> void:
 	var mast := at + Vector3(-1.9, 2.7, 0.9)
 	site.pole(mast, mast + Vector3(0, 2.6, 0), 0.07, STEEL)
 	site.pole(mast + Vector3(-0.5, 2.1, 0), mast + Vector3(0.5, 2.1, 0), 0.045, STEEL)
+	site.batch.put_cloth(Yard.WindCloth.flag(0.7, 0.36), mast + Vector3(0, 2.38, 0), Color("e8574f"))
 	for x: float in [-0.5, 0.5]:
 		site.rounded(Vector3(0.14, 0.14, 0.14), 0.06, mast + Vector3(x, 2.2, 0), Color("e8574f"), "plastic")
 	site.words("TIDEWATER LAB", at + Vector3(0.4, 2.28, 1.83), 0.32, Color("1f5f5b"))

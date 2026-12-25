@@ -93,7 +93,7 @@ func worth() -> int:
 # --- Trade -----------------------------------------------------------------------------------
 
 func open() -> bool:
-	return _world.shop_open(HOURS, _world.day_night.time_of_day)
+	return _world.open_now(HOURS)
 
 
 ## What there is to be done at the counter just now: "finds", "tank", "air", or nothing.
