@@ -356,7 +356,7 @@ func _do(step: Array) -> void:
 		"police":
 			_main.systems["emergency"].process_mode = Node.PROCESS_MODE_INHERIT
 			_stand(_events.where + _out_of_the_door() * 14.0)
-			_keep_down(who, _events.where)
+			_keep_down(who)
 		"cop":
 			if _main.get_tree().get_nodes_in_group("police").is_empty():
 				_main.spawn_cop_at(who.global_position + Vector3(0, 0, 5))
@@ -395,12 +395,12 @@ func _out_of_the_door() -> Vector3:
 	return ((out[1] - out[0]) * Vector3(1, 0, 1)).normalized()
 
 
-## Knocked off his feet by nobody, and not so badly that it is one for the ambulance.
-func _keep_down(who: Node3D, about: Vector3) -> void:
+## Knocked out by nobody, and not so badly that it is one for the ambulance: he would come round.
+func _keep_down(who: Node3D) -> void:
 	if who and not who.state in ["down", "thrown"] and not who.has_meta(&"led_away"):
-		who.health = 100.0
+		who.health = 1.0
+		who.take_hit(5.0, null)
 		who.hurt_badly = false
-		who.struck((about - who.global_position).normalized() * Vector3(4.5, 0.0, 4.5), null)  # (never further off)
 
 
 ## Somebody walks past, now and then.
@@ -408,7 +408,9 @@ func _people_come_by() -> void:
 	var who: Node3D = _events.one_of("busker")
 	_stand(who.global_position + Vector3(0, 0, 3.0))
 	if Nearby.around(&"npc", who.global_position, 12.0).filter(func(one: Node3D) -> bool: return one.state == "walk").size() < 4 and _passers_by.size() < 40:
-		_passers_by.append(Strangers.make(_main, _main.npc_root, _rng, who.global_position + Vector3(0, 0, 4.5 + _rng.randf() * 3.0), &"pedestrian", {}))
+		var one: Node3D = Strangers.make(_main, _main.npc_root, _rng, who.global_position + Vector3(0, 0, 4.5 + _rng.randf() * 3.0), &"pedestrian", {})
+		one.backup = false  # (somebody who lives here: whoever is sent for has no time to stop)
+		_passers_by.append(one)
 
 
 static func _flat(a: Vector3, b: Vector3) -> float:
