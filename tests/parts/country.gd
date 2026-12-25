@@ -253,6 +253,10 @@ func _by_the_road() -> void:
 	var on_road := 0
 	var on_rail := 0
 	var in_the_way := 0
+	var stops: Array[Vector3] = []
+	for line: RefCounted in world.systems["buses"].lines:
+		for stop: Dictionary in line.stops:
+			stops.append(stop["at"].origin)
 	var off_ground := 0
 	var hard: Array[Vector3] = []
 	var bend: Array[Transform3D] = []
@@ -281,11 +285,11 @@ func _by_the_road() -> void:
 				var at := spot.origin
 				on_road += int(gen.road_distance(at.x, at.z) < RoadNetwork.HALF_WIDTH + 0.6)
 				on_rail += int(gen.rails != null and gen.rails.distance(at.x, at.z) < RailLine.HALF_WIDTH + 1.0)
-				in_the_way += int(gen._is_bare(at.x, at.z) or gen.city_gap(at.x, at.z) < 10.0)
+				in_the_way += int(gen._is_bare(at.x, at.z) or gen.city_gap(at.x, at.z) < 10.0 or stops.any(func(stop: Vector3) -> bool: return Vector2(stop.x - at.x, stop.z - at.z).length() < 6.0))
 				if body is Roadside.Loose:
 					off_ground += int(absf(at.y - gen.height(at.x, at.z)) > 0.5)
 	t.check(count["solid"] > 100 and count["marker"] > 100 and count["rail_fence"] > 100, "along the roads stand rails and poles, posts and fences (%s)" % count)
-	t.check(on_road == 0 and on_rail == 0 and in_the_way == 0, "none of it on a road (%d), by the rails (%d) or before a ramp or a gate (%d)" % [on_road, on_rail, in_the_way])
+	t.check(on_road == 0 and on_rail == 0 and in_the_way == 0, "none of it on a road (%d), by the rails (%d) or before a ramp, a gate or a bus stop (%d)" % [on_road, on_rail, in_the_way])
 	t.check(off_ground == 0, "and it stands on the ground (%d do not)" % off_ground)
 	var blocked := 0
 	for line in courses:

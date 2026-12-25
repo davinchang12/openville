@@ -383,7 +383,7 @@ func _build_world() -> void:
 		roadside = RoadsideScript.new()
 		roadside.name = "Roadside"
 		add_child(roadside)
-		roadside.setup(world_gen, String(region["name"]["en"]))
+		roadside.setup(world_gen, region)
 		gas_stations = GasStationsScript.new()
 		add_child(gas_stations)
 		gas_stations.setup(world_gen.roads, world_gen, region)

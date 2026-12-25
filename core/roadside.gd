@@ -42,6 +42,8 @@ const FIELD_OFF := 12.0
 ## Races that go round a village over its fields cross the roads into it: so much is kept free
 ## about the way from one of their places to the next (m).
 const RACE_ROOM := 22.0
+## And about a bus stop, with its sign and its shelter.
+const STOP_ROOM := 12.0
 const POST_EVERY := 3
 const POLE_EVERY := 5
 const POLE_HIGH := 8.2
@@ -58,6 +60,7 @@ var _gen: RefCounted
 var _city := ""
 var _pieces: Array[Dictionary] = []  # {edge, from, middle}
 var _raced: Array[PackedVector2Array] = []
+var _stops: Array[Vector2] = []
 var _up: Dictionary = {}  # number of a piece -> Node3D
 var _making: Making
 var _look := 0.0
@@ -95,9 +98,12 @@ class Making:
 	var left: Array[Callable] = []  # what is still to be put up
 
 
-func setup(gen: RefCounted, city: String) -> void:
+func setup(gen: RefCounted, region: Dictionary) -> void:
 	_gen = gen
-	_city = city
+	_city = region["name"]["en"]
+	for line: Dictionary in region["world"].get("buses", {}).get("lines", []):
+		for stop: Dictionary in line["stops"]:
+			_stops.append(Vector2(stop["at"][0], stop["at"][1]))
 	var edges: Array = gen.roads.edges
 	for edge in edges.size():
 		var points: PackedVector3Array = edges[edge]["points"]
@@ -251,6 +257,8 @@ func is_free(at: Vector3) -> bool:
 	for pad: Dictionary in roads.pads:
 		if spot.distance_to(Vector2(pad["center"].x, pad["center"].z)) < 22.0:
 			return false
+	if _stops.any(func(stop: Vector2) -> bool: return stop.distance_to(spot) < STOP_ROOM):
+		return false
 	for way in _raced:
 		for k in way.size() - 1:
 			if Geometry2D.get_closest_point_to_segment(spot, way[k], way[k + 1]).distance_to(spot) < RACE_ROOM:
