@@ -32,6 +32,8 @@ func setup(world: Node) -> void:
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_label.modulate.a = 0.0
 	world.hud.add_child(_label)
+	_fit()
+	get_viewport().size_changed.connect(_fit)
 
 
 ## The name of a place: its district's or its town's, or "" in the country.
@@ -68,8 +70,7 @@ func _say(what: String) -> void:
 	_told[what] = _clock
 	_label.text = what
 	_shown_for = 0.0
-	var small: bool = get_viewport().get_visible_rect().size.y < 500.0
-	_label.add_theme_font_size_override("font_size", 24 if small else 34)
+	var small := _is_small()
 	# On a touch screen, whose lower corner is the thumb's, under the minimap and its bars, or
 	# where that is too low beside it, between the notices and the speed. Otherwise in that
 	# corner, over what is said where there is no room beside it.
@@ -86,3 +87,12 @@ func _say(what: String) -> void:
 	_label.offset_right = at.x
 	_label.offset_top = at.y
 	_label.offset_bottom = at.y
+
+
+func _is_small() -> bool:
+	return get_viewport().get_visible_rect().size.y < 500.0
+
+
+## (Not as it is said: its letters are made ready in the size it has, core/letters_ready.gd.)
+func _fit() -> void:
+	_label.add_theme_font_size_override("font_size", 24 if _is_small() else 34)

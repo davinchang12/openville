@@ -123,15 +123,14 @@ static func standing(way := LOOSE) -> Gait:
 	return _standing[way]
 
 
-## One for each of SPEEDS, upright or `low` (crouched: nobody runs like that, so the
-## fastest are a quick step).
-static func gaits(low := false) -> Array[Gait]:
-	if not _gaits.has(low):
-		var made: Array[Gait] = []
-		for speed: float in SPEEDS:
-			made.append(_gait(minf(speed, 2.8) if low else speed, low))
-		_gaits[low] = made
-	return _gaits[low]
+## The one for the `i`th of SPEEDS, upright or `low` (crouched: nobody runs like that, so the
+## fastest are a quick step). Worked out when it is first asked for: all of them at once
+## take a phone longer than a picture (core/made_ready.gd does it under the title).
+static func gait(i: int, low := false) -> Gait:
+	var key := i + (SPEEDS.size() if low else 0)
+	if not _gaits.has(key):
+		_gaits[key] = _gait(minf(SPEEDS[i], 2.8) if low else SPEEDS[i], low)
+	return _gaits[key]
 
 
 ## The one for someone who keeps to a speed, 0.7 m/s or more: made of the two nearest once,
@@ -144,8 +143,8 @@ static func steady(speed: float, low := false) -> Gait:
 		var i := 1
 		while i < SPEEDS.size() - 1 and tenths * 0.1 > SPEEDS[i]:
 			i += 1
-		var slower := gaits(low)[i - 1]
-		var faster := gaits(low)[i]
+		var slower := gait(i - 1, low)
+		var faster := gait(i, low)
 		var share := clampf((tenths * 0.1 - SPEEDS[i - 1]) / (SPEEDS[i] - SPEEDS[i - 1]), 0.0, 1.0)
 		var out := Gait.new()
 		for n in slower.turns.size():

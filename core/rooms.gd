@@ -6,6 +6,7 @@ extends Node
 ## one could tell who they are: from the street a row of them costs nothing.
 
 const Room := preload("res://core/room.gd")
+const Screen := preload("res://core/screen.gd")
 
 ## From the camera to a room's door (m): built within the first, gone beyond the second.
 const NEAR := 42.0
@@ -41,9 +42,11 @@ var longest_step := 0
 var _world: Node
 var _by_cell := {}  # a square of the city, NEAR wide -> the numbers in `places` of the doors in it
 var _rooms := {}  # number in `places` -> Room
+var _coming: Array[int] = []  # those to be begun, one a picture, the nearest last
 var _people: Node3D
 var _look_in := 0.0
 var _step_in := 0.0
+var _waited := 0  # pictures, for one with time left in it
 var _next_one := 0.0
 var _you_were := Vector3.ZERO
 ## The camera that sees no further than the walls round it, and how far it saw before.
@@ -64,6 +67,7 @@ func setup(world: Node) -> void:
 	world.day_night.hour_changed.connect(func(_hour: int) -> void:
 		for room: Node3D in _rooms.values():
 			room.keep_hours())
+	process_priority = 2  # (after the city: core/screen.gd)
 	set_process(not places.is_empty())
 
 
@@ -74,6 +78,8 @@ func _process(delta: float) -> void:
 	if _look_in <= 0.0:
 		_look_in = LOOK
 		_look(eye, camera)
+	if not _coming.is_empty() and Screen.my_turn():
+		_begin(_coming.pop_back())
 	_work(eye, delta)
 	_people_in(delta)
 	_no_further(camera, eye)
@@ -131,9 +137,11 @@ func _doors_near(at: Vector3, within := NEAR) -> Array[int]:
 func _look(eye: Vector3, camera: Camera3D) -> void:
 	var you: Vector3 = _world.player.global_position
 	# (From you as from the camera: that may still be on its way to where you were put.)
+	_coming.clear()
 	for n in _doors_near(eye) + _doors_near(you):
-		if not _rooms.has(n):
-			_begin(n)
+		if not _rooms.has(n) and not _coming.has(n):
+			_coming.append(n)
+	_coming.sort_custom(func(a: int, b: int) -> bool: return you.distance_squared_to(places[a]["facade"].origin) > you.distance_squared_to(places[b]["facade"].origin))
 	for n: int in _rooms.keys():
 		var door: Vector3 = places[n]["facade"].origin
 		if minf(eye.distance_to(door), you.distance_to(door)) > FAR and not _rooms[n].holds(you):
@@ -189,6 +197,11 @@ func _work(eye: Vector3, delta: float) -> void:
 			next = room
 	if next == null:
 		return
+	if nearest >= AT_THE_DOOR and not Screen.has_room(_waited):
+		_waited += 1
+		return
+	_waited = 0
+	var began := Time.get_ticks_usec()
 	var spend := BUDGET
 	if nearest < (FAR + GOING_IN if next.ready_now else AT_THE_DOOR):
 		spend = HURRY
@@ -203,6 +216,7 @@ func _work(eye: Vector3, delta: float) -> void:
 		var from := Time.get_ticks_usec()
 		next.step()
 		longest_step = maxi(longest_step, Time.get_ticks_usec() - from)
+	Screen.spend(Time.get_ticks_usec() - began)
 
 
 ## The next one into the nearest of the rooms that are looked into.

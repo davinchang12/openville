@@ -171,7 +171,7 @@ core/
   film.gd          three short films, drawn as they are watched
   touch_controls.gd  on-screen joystick, look drag and round buttons for touch screens; which ones depends on what you are doing
   touch_icons.gd   the signs on those buttons, as strokes
-  screen.gd        how big a finger is on this screen, and how much of its edge a notch takes
+  screen.gd        how big a finger is on this screen, and how much of its edge a notch takes; how the time of one picture is shared out among whoever builds in it
   audio.gd         autoload: loads WAVs from content/sounds, positional and UI playback
   player.gd        movement, glow focus, carrying, vehicles (getting in takes time at the door: `get_in`)
   weapon.gd        one weapon in anyone's hands: magazine, reload, how far its shots stray, what one does

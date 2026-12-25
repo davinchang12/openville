@@ -124,6 +124,9 @@ const BROOM := {"parts": [
 	{"type": "rounded", "size": [0.29, 0.035, 0.12], "radius": 0.012, "offset": [0, 0, -1.35], "color": "mustard", "material": "plastic"}]}
 const HOLDING := [Vector3(0.21, 0.0, -0.10), Vector3(1.06, 0.0, 0.0)]
 
+## Whether a woman -> how they have their hair, one more often than the rest.
+const HAIR := {false: ["short", "crop", "swept", "curls", "short"], true: ["bob", "long", "tail", "bun", "long"]}
+
 ## How the top of a service's uniform is made (person.gdshader's `looks`), by its color: a
 ## medic's scrubs, with hair and no cap, and a firefighter's coat. Any other is an officer's.
 const MEDIC := 5
@@ -240,6 +243,19 @@ var _paint: ShaderMaterial
 ## How they look by who they are, and what `dress` has put over that.
 var _by_nature := {}
 var _dressed := {}
+
+
+## What people here wear, whoever comes along: [woman, legs, sleeves, uniform, head], as Body.of
+## has them.
+static func outfits() -> Array[Array]:
+	var out: Array[Array] = [[true, "trousers", "long", false, "hijab"], [true, "long_skirt", "long", false, "hijab"]]
+	for woman: bool in HAIR:
+		out.append([woman, "trousers", "short", true, "cap"])
+		for legs: String in ["trousers", "skirt", "shorts"] if woman else ["trousers", "shorts"]:
+			for sleeves: String in ["short", "long"]:
+				for head: String in HAIR[woman].slice(0, 4):
+					out.append([woman, legs, sleeves, false, head])
+	return out
 
 
 func configure(p_shirt: String, p_pants: String, p_skin: String, p_hijab := false) -> void:
@@ -387,7 +403,7 @@ func _ready() -> void:
 			legs = "shorts"
 	var head := "crop" if helmet else "cap" if uniform else "hijab"
 	if not hijab and (not uniform or serves == MEDIC):
-		head = (["bob", "long", "tail", "bun", "long"] if woman else ["short", "crop", "swept", "curls", "short"])[_own(9, 5)]
+		head = HAIR[woman][_own(9, 5)]
 
 	_skirt = legs == "skirt" or legs == "long_skirt"
 	_stand = Motion.standing(([Motion.BELT, Motion.BELT, Motion.BEHIND, Motion.LOOSE] if uniform
@@ -921,17 +937,16 @@ func animate(speed: float, delta: float) -> void:
 		at = int(_idle * Motion.KEPT)
 		step = at
 		if _pace > 0.01:
-			var gaits := Motion.gaits(crouched)
 			var i := 0
 			while i < Motion.SPEEDS.size() - 1 and _pace > Motion.SPEEDS[i]:
 				i += 1
-			two = gaits[i]
+			two = Motion.gait(i, crouched)
 			var cycle := two.cycle
 			if i == 0:
 				share = _pace / Motion.SPEEDS[0]
 				cycle *= share
 			else:
-				one = gaits[i - 1]
+				one = Motion.gait(i - 1, crouched)
 				share = minf(1.0, (_pace - Motion.SPEEDS[i - 1]) / (Motion.SPEEDS[i] - Motion.SPEEDS[i - 1]))
 				cycle = lerpf(one.cycle, cycle, share)
 			_phase = fposmod(_phase + way * _pace * delta / (cycle * _size), 1.0)

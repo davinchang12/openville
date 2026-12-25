@@ -194,6 +194,13 @@ func _bar(color: Color, most: float) -> ProgressBar:
 	return bar
 
 
+## Only where it is another one: a control told its type lays all it says anew, and this is
+## done with every line that is spoken.
+static func _set_type(one: Control, what: StringName, type: int) -> void:
+	if not one.has_theme_font_size_override(what) or one.get_theme_font_size(what) != type:
+		one.add_theme_font_size_override(what, type)
+
+
 ## Lays everything out for the screen as it is: a laptop's with the minimap at the foot, a
 ## touch screen's with it at the top, where no thumb rests, and smaller on a phone.
 func _place() -> void:
@@ -215,10 +222,10 @@ func _place() -> void:
 	_notice.position = Vector2(map.end.x + 14.0 if touched else margin, margin)
 	if touched and screen.x < SMALL:  # (no room beside the map: under it, and the bars)
 		_notice.position = Vector2(margin, map.end.y + 46.0)
-	_money.add_theme_font_size_override("font_size", 22 if small else 28)
-	_delta.add_theme_font_size_override("font_size", 17 if small else 20)
+	_set_type(_money, "font_size", 22 if small else 28)
+	_set_type(_delta, "font_size", 17 if small else 20)
 	_speed.position = Vector2(map.end.x + 16.0, map.end.y - 48.0)
-	_speed.add_theme_font_size_override("font_size", 26 if small else 32)
+	_set_type(_speed, "font_size", 26 if small else 32)
 	if _phone:
 		_phone.size = _phone.size_on(screen)
 		_phone.position = Vector2(screen.x - _phone.size.x - (12.0 if small else margin), (screen.y - _phone.size.y) * (0.5 if small else 1.0) - (0.0 if small else margin * 0.7))
@@ -238,8 +245,8 @@ func _place() -> void:
 	line = minf(line, room.size.x - margin)
 	var from := clampf((screen.x - line) * 0.5, room.position.x, room.end.x - line) - screen.x * 0.5
 	var type := 17 if in_hand else 21
-	_subtitle.add_theme_font_size_override("normal_font_size", type)
-	_subtitle.add_theme_font_size_override("bold_font_size", type)
+	_set_type(_subtitle, "normal_font_size", type)
+	_set_type(_subtitle, "bold_font_size", type)
 	_subtitle.offset_left = from
 	_subtitle.offset_right = from + line
 	_subtitle.offset_bottom = minf(-26.0 if small else -64.0, room.end.y - screen.y - 12.0)

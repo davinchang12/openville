@@ -186,6 +186,11 @@ func _broken() -> void:
 	var whole: int = car.wear.panels().size()
 	car.wear.blow(car.global_transform * Vector3(-0.6, 0.6, -2.3), Vector3.BACK, 12.0)
 	var other := _car("base.sedan", Vector3(20, 0.1, 0))
+	for picture in 30:  # (the metal gives over the next pictures)
+		await t.get_tree().process_frame
+		if car._model.body._waiting.is_empty():
+			break
+	await t.frames(1)
 	t.check(car._model.body.dents.size() == 1 and other._model.body.dents.is_empty(), "a crash dents this car and no other of its kind (%d dents)" % car._model.body.dents.size())
 	t.check(whole == 5 and car.wear.panels().size() == 4 and not car.wear.panels().has(["front_bumper", 0]) and not t.get_tree().get_nodes_in_group("loose_panel").is_empty(), "hard enough and the front bumper comes off and lies on the road (%s left)" % [car.wear.panels()])
 	t.check(car.wear.lamps_out.has(["head_lamp", -1]) and not car.wear.lamps_out.has(["tail_lamp", -1]) and car.wear.glass_broken, "the lamp there is out and the glass broken (%s)" % [car.wear.lamps_out])

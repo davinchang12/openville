@@ -56,6 +56,7 @@ const BUTTONS := [
 ]
 ## As many buttons as a thumb can keep apart, the one that pauses besides.
 const MOST := 8
+const MOST_KEPT := 60
 ## Where a button goes that does not ask for a place, and how far from the corner one may
 ## end up (dp).
 const ANYWHERE := Vector2(-150, -130)
@@ -93,6 +94,7 @@ var _places: Dictionary = {}  # button -> Rect2, of those that are there
 var _placed: Array = []  # what they were arranged for
 var _faces: Array = []  # what `_picture` shows: [Rect2, held, ready, icon] of each
 var _picture: ArrayMesh
+static var _kept := {}  # what a face is -> the Pen it was drawn with
 var _stick_picture: ArrayMesh
 
 
@@ -458,10 +460,22 @@ static func _faces_of(faces: Array, dp: float) -> ArrayMesh:
 		return null
 	var pen := MapIcons.Pen.new()
 	for one: Array in faces:
-		var middle: Vector2 = one[0].get_center()
-		var radius: float = one[0].size.x * (0.47 if one[1] else 0.5)
-		pen.disc(middle + Vector2(0, 1.5) * dp, radius + 1.5 * dp, Color(0, 0, 0, 0.12))
-		pen.face(middle, radius, FACE_HELD if one[1] else FACE_TOP, FACE_HELD if one[1] else DISC)
-		pen.ring(middle, radius - 0.8 * dp, 1.6 * dp, RING_READY if one[2] else RING)
-		Icons.lay(pen, one[3], middle, radius * 0.56, INK_HELD if one[1] else ICON)
+		pen.add(_face_of(one[0].size.x, one[1], one[2], one[3], dp), one[0].get_center())
 	return pen.mesh()
+
+
+## One of them round its middle. Kept: they change places and turn up again all the time, and
+## to cut an icon into triangles takes long.
+static func _face_of(wide: float, held: bool, ready: bool, icon: String, dp: float) -> MapIcons.Pen:
+	var key := [snappedf(wide, 0.01), held, ready, icon, snappedf(dp, 0.001)]
+	if not _kept.has(key):
+		if _kept.size() > MOST_KEPT:  # (the window was drawn to another size, and another)
+			_kept.clear()
+		var pen := MapIcons.Pen.new()
+		var radius := wide * (0.47 if held else 0.5)
+		pen.disc(Vector2(0, 1.5) * dp, radius + 1.5 * dp, Color(0, 0, 0, 0.12))
+		pen.face(Vector2.ZERO, radius, FACE_HELD if held else FACE_TOP, FACE_HELD if held else DISC)
+		pen.ring(Vector2.ZERO, radius - 0.8 * dp, 1.6 * dp, RING_READY if ready else RING)
+		Icons.lay(pen, icon, Vector2.ZERO, radius * 0.56, INK_HELD if held else ICON)
+		_kept[key] = pen
+	return _kept[key]

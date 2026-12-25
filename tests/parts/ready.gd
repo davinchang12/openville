@@ -52,12 +52,15 @@ func _its_own_points(t: Node) -> void:
 	t.check(Recipe.points_of(painted.body._whole)[Mesh.ARRAY_COLOR] != was[Mesh.ARRAY_COLOR], "a car in another color has its own colors (made in %.1f ms)" % (paint / 1000.0))
 	clock = Time.get_ticks_usec()
 	plain.body.hit(Vector3(0, 0.6, -2), Vector3(0, 0, 1), 15.0)
+	var loose := [null]
+	plain.body.tear_off(["hood", 0], func(mesh: ArrayMesh) -> void: loose[0] = mesh)
 	var blow := Time.get_ticks_usec() - clock
-	clock = Time.get_ticks_usec()
-	plain.body.take_off(["hood", 0])
-	var panel := Time.get_ticks_usec() - clock
-	await t.frames(1)
-	t.check(Recipe.points_of(plain.body._whole) == was and plain.body._skin.mesh != plain.body._whole, "and neither that nor a crash changes the shape the others share (a blow took %.1f ms, a panel %.1f)" % [blow / 1000.0, panel / 1000.0])
+	var waited := 0
+	while not plain.body._waiting.is_empty() and waited < 60:
+		await t.frames(1)
+		waited += 1
+	t.check(loose[0] != null and waited >= 3 and waited < 60, "a crash is bent into the metal over the next pictures, and the panel comes off (%d of them)" % waited)
+	t.check(Recipe.points_of(plain.body._whole) == was and plain.body._skin.mesh != plain.body._whole, "and neither that nor a crash changes the shape the others share (at the moment of the crash it took %.2f ms)" % (blow / 1000.0))
 	plain.free()
 	painted.free()
 

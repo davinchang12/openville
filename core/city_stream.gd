@@ -32,10 +32,13 @@ signal block_freed(block: Vector2i)
 ## What can be bumped into on a block is there (solids_of): before the block is to be seen.
 signal block_solid(block: Vector2i)
 
-## Solid at once, however long it takes: you may be standing on it next frame.
-const AT_ONCE := 45.0
-## (While nobody plays only what is under your feet: the rest is there before you are let go.)
+## Solid at once, however long it takes: you may be standing on it next frame. (While nobody
+## plays only what is under your feet, and while you are held where you are not even that: the
+## rest is there before you are let go.)
+const AT_ONCE := 14.0
 const UNDERFOOT := 2.0
+## And this near it is seen to whatever else there is to do and however late pictures come.
+const SOON := 45.0
 ## So much further before it goes again.
 const LINGER := 25.0
 ## The small things of a block are made this much before they are to be seen (m, to its
@@ -50,8 +53,10 @@ const SHARE := 0.16
 const HURRY := 0.3
 const IN_MENU := 0.5
 const FRONT := 45.0
-## Where pictures come late it is less, down to this much of it.
+## Where pictures come late it is less, down to this much of it; but what is missing right in
+## front of you is seen for as long as it is, so that is never put off as far.
 const LEAST := 0.12
+const LEAST_IN_FRONT := 0.25
 ## Late: this many times as long since the last one as there should be; or this many times
 ## as long on average over the last ten or so.
 const LATE := 1.25
@@ -99,6 +104,7 @@ var _layers := {}  # number -> which of MeshBatcher's layers of it are there (a 
 var _making: CityBlock
 var _making_layers := 0
 var _making_solid: CitySolids
+var _held := false  # you stay where you were put, whatever is there (core/player.gd `away`)
 var _ease := 1.0  # of the time there is for it, how much it takes: less when pictures come late
 var _behind := 1.0  # how many times as long pictures take as they should, on average
 var _credit := 0.0  # µs of work it may do; less than nothing after a long piece
@@ -120,6 +126,7 @@ var _near: ImageTexture
 
 func setup(p_lots: CityLots) -> void:
 	name = "City"
+	process_priority = 1  # (after whoever makes a whole thing: core/screen.gd)
 	lots = p_lots
 	plan = lots.plan
 	for b in lots.by_number:
@@ -182,8 +189,14 @@ func fit(p_reach: float, p_solid: float, detail: float, p_shadows: bool) -> void
 
 ## Is there still something missing right in front of you, or to bump into close by?
 func wanting() -> bool:
-	return _nearest_missing < FRONT or _making_solid != null or not _props.is_empty() \
-			or (not _solid_wanted.is_empty() and _off(_solid_wanted[-1], _feet) < AT_ONCE)
+	return _nearest_missing < FRONT or _making_solid != null or _solid_is_due()
+
+
+## Is there something to bump into still missing close by?
+func _solid_is_due() -> bool:
+	if _making_solid:
+		return _off(_making_solid.block["number"], _feet) < SOON
+	return not _props.is_empty() or (not _solid_wanted.is_empty() and _off(_solid_wanted[-1], _feet) < SOON)
 
 
 func _hurry(microseconds: int) -> void:
@@ -268,19 +281,28 @@ func _process(delta: float) -> void:
 		_look(eye, feet)
 		if not unhurried and not gently:
 			_hurry(ELSEWHERE_BUDGET)
+	_held = player != null and player.get("away") == true
 	_look_in -= delta
 	var moved := maxf(eye.distance_to(_looked_from), feet.distance_to(_feet))
 	if moved > MOVED or (_look_in <= 0.0 and (moved > STOOD or not _all_there)):
 		_look(eye, feet, -camera.global_basis.z if camera else Vector3.ZERO)
+	if not unhurried and not gently:
+		var until := Time.get_ticks_usec() + int(Screen.between * 1e6 * SHARE)
+		while _solid_is_due() and Time.get_ticks_usec() < until:
+			_work()
 	var allowed := _allowance(delta)
 	_credit = minf(_credit + allowed, allowed)
+	if not unhurried:
+		_credit -= Screen.spent()  # (somebody or something else was made in this picture)
 	_all_there = false
+	var began := Time.get_ticks_usec()
 	while _credit > 0.0:
 		var from := Time.get_ticks_usec()
 		if not _work():
 			_all_there = true
 			break
 		_credit -= Time.get_ticks_usec() - from
+	Screen.spend(Time.get_ticks_usec() - began)
 
 
 ## How long to build in this frame (µs). A piece of work that takes longer is paid back in
@@ -289,11 +311,12 @@ func _process(delta: float) -> void:
 func _allowance(delta: float) -> float:
 	_behind = lerpf(_behind, minf(delta / Screen.between, 2.0), 0.1)
 	if delta > Screen.between * LATE and not unhurried:
-		_ease = maxf(_ease * 0.7, LEAST)
+		_ease *= 0.7
 	elif _behind > LATE_ON_AVERAGE and not unhurried:
-		_ease = maxf(_ease * 0.95, LEAST)
+		_ease *= 0.95
 	else:
-		_ease = minf(_ease + 0.02, 1.0)
+		_ease += 0.02
+	_ease = clampf(_ease, LEAST_IN_FRONT if _nearest_missing < FRONT else LEAST, 1.0)
 	var share := IN_MENU if unhurried else (HURRY if _nearest_missing < FRONT or gently else SHARE)
 	return Screen.between * 1e6 * share * _ease
 
@@ -367,7 +390,7 @@ func _look(eye: Vector3, feet: Vector3, ahead := Vector3.ZERO) -> void:
 	var farther := func(a: int, b: int) -> bool: return urgent[a] > urgent[b]
 	_solid_wanted.sort_custom(farther)
 	_wanted.sort_custom(farther)
-	var now := -1.0 if gently else UNDERFOOT if unhurried else AT_ONCE
+	var now := -1.0 if gently or _held else UNDERFOOT if unhurried else AT_ONCE
 	if _making_solid and _off(_making_solid.block["number"], feet) < now:
 		_make_solid()
 	while not _solid_wanted.is_empty() and _off(_solid_wanted[-1], feet) < now:
@@ -417,8 +440,12 @@ func _work() -> bool:
 	return worked
 
 
+## (It is in the world from the first piece on: all of its shapes at once are a stumble.)
 func _begin_solid(number: int) -> void:
 	_making_solid = CitySolids.new(lots, lots.by_number[number], ground_at)
+	var held := Node3D.new()
+	held.add_child(_making_solid.body)
+	add_child(held)
 
 
 ## All of the one that is begun.
@@ -432,12 +459,10 @@ func _make_solid() -> void:
 
 func _finish_solid() -> void:
 	var b := _making_solid.block
-	var held := Node3D.new()
-	held.add_child(_making_solid.body)
+	var held: Node3D = _making_solid.body.get_parent()
 	_making_solid = null
 	for spot: Dictionary in b["props"]:
 		_props.append([held, spot])
-	add_child(held)
 	_solid[b["number"]] = held
 	block_solid.emit(b["at"])
 
