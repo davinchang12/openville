@@ -40,10 +40,11 @@ from playwright.sync_api import sync_playwright
 # How long a picture takes swings by itself, on a slow machine most: one that is a little late
 # has three steps of the game to make up instead of two, which makes it later still. So two
 # builds are told apart by what a picture would take with the usual "steps" in it, and by the
-# mean of up to three goes each. (December 2026, four machines with six goes of one phone build
-# and three of one made half as dear again in a chase, in every order they could have come:
-# the build against itself red in none of 2880, where one go against one had 330; the dearer
-# one red in all 2880. One that is a third dearer is missed about one time in three.)
+# mean of up to three goes each. (December 2026: four machines, each with six goes of one
+# phone build and three of one made 1.3 to 1.6 times as dear in a chase, in every order they
+# could have come. The build against itself was red in none of 2880, where one go against one
+# had 330, and the dearer one in all 2880. What is 1.3 times as dear all in all is missed one
+# time in three, by an estimate, mostly with a warning.)
 SLOWER = 1.25  # times main, over all goes: too slow
 SUSPECT = 1.15  # and from here on they are played again
 TURNS = [["main", "this"], ["main"], ["this", "main"]]  # after a first go of this one; on to the next while something is suspect
