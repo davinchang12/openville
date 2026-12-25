@@ -147,6 +147,7 @@ func _parked(world: Node) -> void:
 	car.free()
 	for other: Node3D in parked._real.values():
 		other.free()
+	parked._given_way()  # (it finds them gone)
 	parked._bays.clear()
 	parked.settle(Vector3.ZERO)
 

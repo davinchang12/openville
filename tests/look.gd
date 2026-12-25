@@ -1636,6 +1636,9 @@ func _jakarta() -> void:
 	_main.day_night.set_time(16.0)
 	var cfg: Dictionary = Content.regions["jakarta"]["city"].duplicate()
 	cfg["standalone"] = false
+	if _main.systems.has("parked"):  # (whose bays are the other city's)
+		_main.systems["parked"].queue_free()
+		_main.systems.erase("parked")
 	var here: Node = _main.get_node("City")
 	_main.remove_child(here)
 	here.queue_free()
