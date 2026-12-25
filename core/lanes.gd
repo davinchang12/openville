@@ -545,7 +545,7 @@ func _from_start(lane: int, goal: Array) -> float:
 
 
 ## So many lanes are looked at in one picture to find the way for those who can wait for it.
-const LOOKS := 80
+const LOOKS := 48
 var _looks := LOOKS
 var _looked_in := -1
 
