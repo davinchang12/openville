@@ -627,14 +627,11 @@ func handbraking() -> bool:
 
 
 func _physics_process(delta: float) -> void:
-	if _dozes_for > 0.0:
-		_dozes_for -= delta
-		return
 	if _left_alone():
 		_crash_cool -= delta
 		last_impact = 0.0
 		if Screen.sparing and _far_off():
-			_dozes_for = DOZES
+			_doze()
 		return
 	if handling and (speed != _speed_seen or rotation.y != _yaw_seen):
 		handling.reset(rotation.y != _yaw_seen)
@@ -653,7 +650,22 @@ func _left_alone() -> bool:
 ## the device has little to spare.
 const DOZES_FROM := 60.0
 const DOZES := 0.25
-var _dozes_for := 0.0
+
+
+## A city full of parked cars, and until then not one of them is called, nor its lamps (what
+## they are to show by now they show once more).
+func _doze() -> void:
+	set_physics_process(false)
+	if lights and not lights.hazards:
+		lights.rest()
+	get_tree().create_timer(DOZES, false, true).timeout.connect(_wake)
+
+
+func _wake() -> void:
+	set_physics_process(true)
+	if lights:
+		lights.set_process(true)
+
 
 func _far_off() -> bool:
 	var player := get_tree().get_first_node_in_group("player") as Node3D

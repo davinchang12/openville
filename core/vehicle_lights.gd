@@ -117,6 +117,13 @@ func _process(delta: float) -> void:
 		_update_beam()
 
 
+## Nothing to show for a while but what is on now. (Whoever says so wakes it again.)
+func rest() -> void:
+	if is_processing() and _hold <= 0.0:
+		_process(0.0)
+		set_process(false)
+
+
 ## One spotlight for the player's car after dark (lights are costly: only one car gets it).
 func _update_beam() -> void:
 	var want := beam and Materials.night > 0.35 and not (out.has(["head_lamp", -1]) and out.has(["head_lamp", 1]))
