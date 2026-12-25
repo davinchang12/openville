@@ -891,6 +891,15 @@ static func _tree_pit() -> Array:
 	return [edge[0] + all[0], edge[1] + all[1], edge[2] + all[2]]
 
 
+## Leaves that go with the trunk they are on (surface.gdshader): their colors say so, and how
+## far out they are, `wide` being the furthest (m; 0: it is all one).
+static func sways(shape: Array, wide := 0.0) -> Array:
+	var colors: PackedColorArray = shape[2]
+	for k in colors.size():
+		colors[k].a = 0.6 - (0.5 * minf(shape[0][k].length() / wide, 1.0) if wide > 0.0 else 0.0)
+	return [shape[0], shape[1], colors]
+
+
 func _palm(own: RandomNumberGenerator, lean: Vector3) -> void:
 	var tall := own.randf_range(6.2, 8.6)
 	var way := lean.rotated(Vector3.UP, own.randf_range(-0.7, 0.7)) * own.randf_range(0.7, 1.5)
@@ -898,32 +907,32 @@ func _palm(own: RandomNumberGenerator, lean: Vector3) -> void:
 	for k in 7:
 		var t := k / 6.0
 		trunk.append(way * t * t + Vector3(0, tall * t, 0))
-	put(CityShapes.tube(trunk, PackedFloat32Array([0.24, 0.17, 0.155, 0.145, 0.135, 0.13, 0.15]), 6), Transform3D.IDENTITY, Color("a08d72"))
+	put(CityShapes.tube(trunk, PackedFloat32Array([0.24, 0.17, 0.155, 0.145, 0.135, 0.13, 0.15]), 6), Transform3D.IDENTITY, Color("a08d72"), "trunk")
 	var kind := own.randi() % 3
-	var head := CityShapes.keep(["fronds", kind], func() -> Array: return CityShapes.fronds(kind, LEAF_DARK, Color("86b34e")))
+	var head := CityShapes.keep(["fronds", kind], func() -> Array: return sways(CityShapes.fronds(kind, LEAF_DARK, Color("86b34e")), 2.6))
 	var top := Transform3D(Basis(Vector3.UP, own.randf() * TAU) * Basis.from_scale(Vector3.ONE * own.randf_range(0.85, 1.05)), trunk[-1])
 	put(head, top, LEAF_LIGHT, "foliage")
 	put(CityShapes.keep(["fronds' shade", kind], func() -> Array: return CityShapes.fronds(kind, LEAF_DARK, LEAF_LIGHT, 13, 6)), top, LEAF_LIGHT, "paint", SHADE)
-	put([head[0], head[1]], top, LEAF_DARK.lerp(LEAF_LIGHT, 0.4), "foliage", FAR)
-	put(unit("bush"), Transform3D(Basis.from_scale(Vector3(0.5, 0.4, 0.5)), trunk[-1] - Vector3(0, 0.12, 0)), Color("7d5f35"), "paint", FINE)
+	put([head[0], head[1]], top, Color(LEAF_DARK.lerp(LEAF_LIGHT, 0.4), 0.6), "foliage", FAR)
+	put(unit("bush"), Transform3D(Basis.from_scale(Vector3(0.5, 0.4, 0.5)), trunk[-1] - Vector3(0, 0.12, 0)), Color("7d5f35"), "trunk", FINE)
 
 
 func _shade_tree(own: RandomNumberGenerator) -> void:
 	var tall := own.randf_range(2.7, 3.3)
 	put(CityShapes.keep(["trunk"], func() -> Array:
 		return CityShapes.tube(PackedVector3Array([Vector3.ZERO, Vector3(0.03, 0.4, 0), Vector3(-0.04, 0.75, 0.03), Vector3(0.02, 1.25, 0)]), PackedFloat32Array([0.24, 0.16, 0.13, 0.09]), 6)),
-		Transform3D(Basis.from_scale(Vector3(1, tall, 1)), Vector3.ZERO), Color("7a5c42"))
+		Transform3D(Basis.from_scale(Vector3(1, tall, 1)), Vector3.ZERO), Color("7a5c42"), "trunk")
 	for side: float in [-1.0, 1.0]:
-		segment(Vector3(0, tall * 0.8, 0), Vector3(side * 1.0, tall + 0.9, side * 0.4), 0.13, "#7a5c42", "wood")
+		segment(Vector3(0, tall * 0.8, 0), Vector3(side * 1.0, tall + 0.9, side * 0.4), 0.13, "#7a5c42", "trunk")
 	var kind := own.randi() % 4
-	var crown := CityShapes.keep(["crown", kind], func() -> Array: return CityShapes.crown(kind, LEAF_DARK, LEAF_LIGHT))
+	var crown := CityShapes.keep(["crown", kind], func() -> Array: return sways(CityShapes.crown(kind, LEAF_DARK, LEAF_LIGHT)))
 	var wide := own.randf_range(4.0, 5.0)
 	var top := Transform3D(Basis(Vector3.UP, own.randf() * TAU) * Basis.from_scale(Vector3(wide, wide * 1.15, wide)), Vector3(0, tall + wide * 0.4, 0))
 	put(crown, top, LEAF_LIGHT, "foliage")
-	put(CityShapes.keep(["leaves", kind], func() -> Array: return CityShapes.crown(kind, LEAF_DARK, LEAF_LIGHT, true)), top, LEAF_LIGHT, "foliage", FINE)
+	put(CityShapes.keep(["leaves", kind], func() -> Array: return sways(CityShapes.crown(kind, LEAF_DARK, LEAF_LIGHT, true))), top, LEAF_LIGHT, "foliage", FINE)
 	var plain := top * Transform3D(Basis.from_scale(Vector3(0.95, 0.72, 0.95)), Vector3.ZERO)
 	put(unit("bush"), plain, LEAF_LIGHT, "paint", SHADE)
-	put(unit("bush"), plain, LEAF_DARK.lerp(LEAF_LIGHT, 0.5), "foliage", FAR)
+	put(unit("bush"), plain, Color(LEAF_DARK.lerp(LEAF_LIGHT, 0.5), 0.6), "foliage", FAR)
 
 
 ## Shapes put together as one, each with its own color.

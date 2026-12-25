@@ -12,9 +12,10 @@ extends Node3D
 ## forest, hills, pasture (fields by a village) or field.
 ##
 ## It also answers what an animal asks of the country: how high the ground is as it is drawn,
-## where it is open, where the wind blows, what was just heard.
+## where it is open, how far it is smelled, what was just heard.
 
 const Animal := preload("res://core/animal.gd")
+const Wind := preload("res://core/wind.gd")
 const CityPlan := preload("res://core/city_plan.gd")
 const Quality := preload("res://core/quality.gd")
 const Screen := preload("res://core/screen.gd")
@@ -574,22 +575,13 @@ func away_from_town(at: Vector3) -> bool:
 	return _gen != null and _gen.city_gap(at.x, at.z) > 90.0 and (_gen.roads == null or _gen.roads.settlement_at(Vector2(at.x, at.z)).is_empty())
 
 
-# --- Wind, noise and each other --------------------------------------------------------------
-
-## Which way the wind goes and how hard (0 to 1): the same at the same hour of the same day.
-func wind() -> Vector3:
-	var t: float = world.day_night.day * 24.0 + world.day_night.time_of_day
-	var turn := 2.1 * sin(t * 0.071 + 1.0) + 1.3 * sin(t * 0.19 + 4.0) + 0.5 * sin(t * 0.61)
-	var hard := clampf(0.45 + 0.25 * sin(t * 0.23) + 0.15 * sin(t * 0.77 + 2.0) + world.weather._rain * 0.3, 0.1, 1.0)
-	return Vector3.FORWARD.rotated(Vector3.UP, turn) * hard
-
+# --- Scent, noise and each other --------------------------------------------------------------
 
 ## How far off someone at `who` is smelled by a nose at `nose_at` that reaches `nose` (m).
 func smell_reaches(who: Vector3, nose_at: Vector3, nose: float) -> float:
-	var blows := wind()
 	var to := (nose_at - who) * Vector3(1, 0, 1)
-	var down := blows.normalized().dot(to.normalized())
-	return nose * clampf(down * 1.4 - 0.4, 0.0, 1.0) * (0.45 + 0.55 * blows.length()) * lerpf(1.0, 0.5, clampf(world.weather._rain, 0.0, 1.0))
+	var down := Wind.now.normalized().dot(to.normalized())
+	return nose * clampf(down * 1.4 - 0.4, 0.0, 1.0) * (0.45 + 0.55 * minf(1.0, Wind.hard() * 1.6)) * lerpf(1.0, 0.5, clampf(world.weather._rain, 0.0, 1.0))
 
 
 func _on_crime(crime: String, where: Vector3, _by: Node) -> void:

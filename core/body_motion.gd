@@ -69,6 +69,10 @@ const UPPER := {
 		"palms": [null, Vector3(0.110, 1.480, -0.575)], "elbows": [null, Vector3(1.0, -0.7, 0.0)]},
 	"helm": {"chest": [2, 0], "head": [-2, 0],
 		"palms": [Vector3(0.170, 1.020, -0.400), Vector3(0.170, 1.020, -0.400)], "elbows": [Vector3(0.8, -1.0, 0.2), Vector3(0.8, -1.0, 0.2)]},
+	# (Out in the rain: under an umbrella, or something held over the head: core/hand_props.gd.)
+	"umbrella": {"palms": [null, Vector3(0.120, 1.250, -0.270)], "elbows": [null, Vector3(0.6, -1.0, 0.2)]},
+	"shield": {"chest": [-5, 0], "head": [-6, 0],
+		"palms": [Vector3(0.190, 1.775, -0.060), Vector3(0.190, 1.775, -0.060)], "elbows": [Vector3(1.0, -0.3, -0.3), Vector3(1.0, -0.3, -0.3)]},
 	"talk": {"seconds": 5.2},
 	"sweep": {"seconds": 1.9},
 	"cheer": {"seconds": 2.4},

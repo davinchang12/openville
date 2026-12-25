@@ -94,6 +94,8 @@ class Surface:
 				c.append_array(shape[2])
 			elif shape[2] is PackedVector2Array:
 				uv.append_array(shape[2])
+			if shape.size() > 3:
+				glow.append_array(shape[3])
 		v.append_array(xform * (shape[0] as PackedVector3Array))
 		n.append_array(Transform3D(xform.basis.inverse().transposed(), Vector3.ZERO) * (shape[1] as PackedVector3Array))
 
@@ -228,6 +230,17 @@ func put_face(shape: Array, xform: Transform3D, color: Color, style: int, own: i
 func put_signal(shape: Array, xform: Transform3D, color: Color, which: int) -> void:
 	if takes(MAIN):
 		_coded(MAIN, shape[0].size()).add(shape, xform, color, MARKED - Materials.SIGNAL, which)
+
+
+## Cloth that flies from a pole at `at`: a shape of core/wind_cloth.gd.
+func put_cloth(shape: Array, at: Vector3, color: Color, layer := MAIN) -> void:
+	if not takes(layer):
+		return
+	var marks := PackedVector2Array()
+	for out: float in shape[2]:
+		marks.append(Vector2(MARKED - Materials.FLIES, out))
+	part_count += 1
+	_coded(layer, shape[0].size()).add([shape[0], shape[1], marks, shape[3]], Transform3D(Basis.IDENTITY, at), color)
 
 
 static func unit_arrays(type: String) -> Array:

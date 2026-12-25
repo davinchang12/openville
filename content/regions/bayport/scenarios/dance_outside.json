@@ -20,5 +20,6 @@
   "ARCADE",
   "CLUB",
   "DISCO"
- ]
+ ],
+ "dry": true
 }
