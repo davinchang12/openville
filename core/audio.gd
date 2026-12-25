@@ -44,15 +44,6 @@ func loop_player(path: String, volume_db := 0.0, max_distance := 45.0) -> AudioS
 	return player
 
 
-## How high and how loud a sound is that goes on. (A browser is told of every change, and it
-## takes a hundredth to hear one.)
-func tune(player: AudioStreamPlayer3D, pitch: float, volume_db: float) -> void:
-	if absf(player.pitch_scale - pitch) > 0.005:
-		player.pitch_scale = pitch
-	if absf(player.volume_db - volume_db) > 0.05:
-		player.volume_db = volume_db
-
-
 ## Fire-and-forget positional sound.
 func play_at(path: String, pos: Vector3, volume_db := 0.0, pitch := 1.0) -> void:
 	var s := stream(path)

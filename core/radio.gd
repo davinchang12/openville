@@ -155,11 +155,9 @@ func _process(delta: float) -> void:
 		_play(now["song"], now["at"], in_it)
 	_fetch_next()
 	var loud := LOUD + (TALKED_OVER if _talking > 0.0 else 0.0)
-	if _inside.volume_db != loud:  # (a browser is told each time it is set)
-		_inside.volume_db = move_toward(_inside.volume_db, loud, delta * 24.0)
-	if not in_it:
-		_outside.volume_db = loud + 4.0
-		_outside.global_position = _car.global_position + Vector3.UP
+	_inside.volume_db = move_toward(_inside.volume_db, loud, delta * 24.0)
+	_outside.volume_db = loud + 4.0
+	_outside.global_position = _car.global_position + Vector3.UP
 
 
 func _get_in(car: Node3D) -> void:

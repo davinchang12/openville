@@ -155,7 +155,7 @@ func _go(delta: float, you: Node3D) -> void:
 	next.y = Around.ground(_world, next)
 	car.global_position = next
 	if car._engine:
-		Audio.tune(car._engine, float(car.def.get("engine_pitch", 1.0)) * (0.7 + car.speed / 14.0), car._engine.volume_db)
+		car._engine.pitch_scale = float(car.def.get("engine_pitch", 1.0)) * (0.7 + car.speed / 14.0)
 
 
 ## Side by side and too close, it moves off sideways: it boxes in, it does not ram.
