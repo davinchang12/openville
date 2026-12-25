@@ -93,7 +93,6 @@ var brawl: Node
 var rival: Node3D
 var focus: Node3D = null
 var _focused_in := -1  # the picture it was last looked for in
-var _moved_in := -1  # and the one the body was last moved in
 var _use_near: Array = []  # what there is to use WITHIN of `_use_from`, of `_use_count` in all
 var _use_from := Vector3.INF
 var _use_count := -1
@@ -520,9 +519,6 @@ func _move(delta: float) -> void:
 	# plus what one step of free fall adds.
 	falling = minf(falling, _descent + GRAVITY * delta)
 	var in_air := not is_on_floor()
-	if _stands_still(in_air):
-		_descent = 0.0
-		return
 	var height := global_position.y
 	move_and_slide()
 	_descent = (height - global_position.y) / delta
@@ -541,16 +537,6 @@ func _move(delta: float) -> void:
 			GameState.hurt(harm)
 			if GameState.health <= 0.0 and thrown:
 				_end_tumble()  # (the hospital has you: you don't wake up there still tumbling)
-
-
-## On ground that stays where it is, going nowhere: where the device has little to spare they
-## are put there once a picture, not in each of its steps.
-func _stands_still(in_air: bool) -> bool:
-	var picture := Engine.get_process_frames()
-	if Screen.sparing and picture == _moved_in and not in_air and velocity.is_zero_approx() and get_platform_velocity() == Vector3.ZERO:
-		return true
-	_moved_in = picture
-	return false
 
 
 ## Coming down while going somewhere, and with the hands free for it.
