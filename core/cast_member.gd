@@ -8,6 +8,8 @@ extends "res://core/person.gd"
 ## They have business of their own and mind nobody else's: they do not phone the police.
 
 const Places := preload("res://core/places.gd")
+const Around := preload("res://core/around.gd")
+const WayRound := preload("res://core/way_round.gd")
 const CarGunner := preload("res://core/car_gunner.gd")
 
 ## Down, for good.
@@ -36,6 +38,21 @@ const LOOKS := 0.4
 ## How well they shoot (0 to 1): whoever is in your way, and whoever you brought.
 const FOES_AIM := 0.35
 const FRIENDS_AIM := 0.55
+## With a wall, a tree or a lamp post this near before them (m) they go round it, and they
+## need this much room on both sides of the way they take.
+const ARMS_LENGTH := 0.4
+const SHOULDER := 0.3
+## Further off than this (m) the houses may not be solid: then they keep to the streets.
+const SOLID := 60.0
+## So many places a frame are looked at for a way round, and it does while whoever they want
+## to get to is no further from where they were then than this (m).
+const LOOKS_AT := 5
+const STILL_THERE := 4.0
+## Only if that is no further off than this: beyond, the streets know better (m).
+const NEAR_BY := 40.0
+## Kept from getting on for so long (s), with nobody looking, they are with whoever they
+## follow. (A yard with a wall round it, that you came into over the wall.)
+const STUCK := 4.0
 ## Into a car that stands still this near (m).
 const BOARD := 7.0
 ## In the water their feet hang so far under it (m), as yours do (core/player.gd).
@@ -78,6 +95,8 @@ var goes_along_by: Node
 var _aboard := false
 var _line: Array[Vector3] = []
 var _footsteps: Array[Vector3] = []
+var _held_up := 0.0
+var _round: WayRound
 var _rethink := 0.0
 var _pace := WALK
 var _was_down := false
@@ -379,9 +398,29 @@ func _mind_the_trail(at: Vector3) -> void:
 			_footsteps.pop_front()
 
 
-func _sees(at: Vector3) -> bool:
-	var ray := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 1.1, at + Vector3.UP * 1.1, 1)
-	return get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+## Nothing solid between two places, for somebody with shoulders.
+func _clear(from: Vector3, to: Vector3) -> bool:
+	var aside := Vector3(to.z - from.z, 0.0, from.x - to.x).normalized() * SHOULDER
+	var space := get_world_3d().direct_space_state
+	for side: Vector3 in [aside, -aside]:
+		if not space.intersect_ray(PhysicsRayQueryParameters3D.create(from + side + Vector3.UP * 1.1, to + side + Vector3.UP * 1.1, 1)).is_empty():
+			return false
+	return true
+
+
+## This step, or along the wall it would go into. ZERO: into a corner.
+func _past_walls(step: Vector3) -> Vector3:
+	var space := get_world_3d().direct_space_state
+	var from := global_position + Vector3.UP * 1.1
+	for k in 2:
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + step + step.normalized() * ARMS_LENGTH, 1))
+		if hit.is_empty():
+			return step
+		var wall := ((hit["normal"] as Vector3) * Vector3(1, 0, 1)).normalized()
+		var on := step.slide(wall)
+		# (Straight into it: to the left, then, rather than stand there.)
+		step = on.normalized() * step.length() if on.length() > step.length() * 0.05 else wall.cross(Vector3.UP) * step.length()
+	return Vector3.ZERO
 
 
 func _keep_up(delta: float) -> void:
@@ -401,7 +440,8 @@ func _keep_up(delta: float) -> void:
 		_footsteps.clear()
 	else:
 		_mind_the_trail(at)
-	if gap > KEEP.z and not _near_camera(SLEEP_DISTANCE * 0.5) or gap > KEEP.z * 3.0:
+	var lost := _held_up > STUCK and not Around.in_view(_leader.get_parent(), global_position + Vector3.UP, SLEEP_DISTANCE)
+	if gap > KEEP.z and not _near_camera(SLEEP_DISTANCE * 0.5) or gap > KEEP.z * 3.0 or lost:
 		_come_up_to(_leader)
 		return
 	if gap < (KEEP.x if car == null else BOARD * 0.6):
@@ -414,11 +454,18 @@ func _keep_up(delta: float) -> void:
 	_go(at, RUN if gap > KEEP.y else (JOG if gap > KEEP.x * 1.6 else WALK), delta, KEEP.x * 0.8)
 
 
-## There all at once, a few steps behind, where nobody saw how.
+## There all at once, a few steps behind, where nobody saw how, and on your side of the wall.
 func _come_up_to(who: Node3D) -> void:
-	var back := who.global_position + Vector3(0, 0, 3.0).rotated(Vector3.UP, who.facing() if who.has_method("facing") else who.global_rotation.y)
-	var y := _footing(back)
-	global_position = Vector3(back.x, y, back.z) if not is_nan(y) else who.global_position
+	var facing: float = who.facing() if who.has_method("facing") else who.global_rotation.y
+	var there := who.global_position
+	for turn: float in [0.0, 0.8, -0.8, 1.6, -1.6]:
+		var back := who.global_position + Vector3(0, 0, 3.0).rotated(Vector3.UP, facing + turn)
+		back.y = _footing(back)
+		if not is_nan(back.y) and _clear(who.global_position, back):
+			there = back
+			break
+	global_position = there
+	_held_up = 0.0
 	_line.clear()
 	_footsteps.clear()
 
@@ -460,14 +507,18 @@ func _face_to(at: Vector3, delta: float) -> void:
 		rotation.y = lerp_angle(rotation.y, atan2(-to.x, -to.z), minf(1.0, 8.0 * delta))
 
 
-## A step of the way to a place: straight there where it is near, otherwise by the streets
-## (core/ways.gd). True: there.
+## A step of the way to a place: straight there where that can be walked, otherwise in your
+## footsteps, round what is in between (core/way_round.gd) or by the streets (core/ways.gd),
+## and never into a wall. (But where a part they
+## play has them walk, they walk: in at a door that is only painted, say.) True: there.
 func _go(to: Vector3, pace: float, delta: float, near: float) -> bool:
 	if to == Vector3.INF or _flat(to, global_position) < near:
 		return true
 	if _body.pose != "stand":
 		_body.set_pose("stand")
 	_rethink -= delta
+	if _round and not _round.done and _round.look(LOOKS_AT):
+		_rethink = 0.0
 	if _line.is_empty() or _rethink <= 0.0:
 		_rethink = 1.2
 		_line = _way_to(to)
@@ -478,10 +529,17 @@ func _go(to: Vector3, pace: float, delta: float, near: float) -> bool:
 	if step.length() < 0.05:
 		_line.pop_front()
 		return _line.is_empty()
-	var next := global_position + step.normalized() * minf(pace * delta, step.length())
+	var stride := step.normalized() * minf(pace * delta, step.length())
+	if order != "walk":
+		var kept := _past_walls(stride)
+		var no_way := _round != null and _round.done and _round.line.is_empty()
+		_held_up = _held_up + delta if no_way or kept.dot(stride) < stride.length_squared() * 0.3 else maxf(0.0, _held_up - delta)
+		step = step if kept == stride else kept
+		stride = kept
+	var next := global_position + stride
 	var y := _footing(next)
-	if is_nan(y):
-		_body.animate(0.0, delta)  # (the water's edge)
+	if is_nan(y) or stride == Vector3.ZERO:
+		_body.animate(0.0, delta)  # (the water's edge, a corner)
 		return false
 	global_position = Vector3(next.x, y, next.z)
 	_face_to(global_position + step, delta)
@@ -492,21 +550,38 @@ func _go(to: Vector3, pace: float, delta: float, near: float) -> bool:
 func _way_to(to: Vector3) -> Array[Vector3]:
 	var world: Node = get_tree().get_first_node_in_group("world_root")
 	var line: Array[Vector3] = [to]
-	if order == "follow" and not _footsteps.is_empty() and _flat(to, global_position) < 40.0:
-		if _sees(to):
+	var ways: RefCounted = world.ways_on_foot if world else null
+	var way := PackedVector3Array()
+	var trail: Array[Vector3] = []
+	if order == "walk":
+		if _flat(to, global_position) >= 22.0 and ways:
+			way = ways.route(global_position, to)
+	elif _flat(to, global_position) < SOLID:
+		if _clear(global_position, to):
 			_footsteps.clear()
+			_round = null
 			return line
-		# (From wherever on the trail they are nearest to.)
-		var near := 0
-		for k in _footsteps.size():
-			if _flat(_footsteps[k], global_position) <= _flat(_footsteps[near], global_position):
-				near = k
-		line = _footsteps.slice(near)
-		line.append(to)
-		return line
-	if _flat(to, global_position) < 22.0 or world == null or world.ways_on_foot == null:
-		return line
-	var way: PackedVector3Array = world.ways_on_foot.route(global_position, to)
+		if order == "follow":
+			# (The furthest along the trail they can get to from here.)
+			for k in range(_footsteps.size() - 1, -1, -1):
+				if _clear(global_position, _footsteps[k]):
+					line = _footsteps.slice(k)
+					line.append(to)
+					return line
+			trail = _footsteps
+		var start := trail[0] if not trail.is_empty() else to
+		if _flat(start, global_position) < NEAR_BY:
+			var found := _found_round(start)
+			if not found.is_empty():
+				found.append_array(trail)
+				found.append(to)
+				return found
+			if not _round.done:
+				return line  # (that way meanwhile, along the wall)
+		if ways:
+			way = ways.route(global_position, trail[0] if not trail.is_empty() else to, _clear)
+	elif ways:
+		way = ways.route(global_position, to)
 	if way.is_empty():
 		return line
 	# (Not back to a corner already passed.)
@@ -516,8 +591,21 @@ func _way_to(to: Vector3) -> Array[Vector3]:
 	line.clear()
 	for k in range(from, way.size()):
 		line.append(way[k])
+	line.append_array(trail)
 	line.append(to)
 	return line
+
+
+## What is left of the way round to there. Empty: there is none, or none yet.
+func _found_round(to: Vector3) -> Array[Vector3]:
+	if _round and _flat(_round.to, to) < STILL_THERE:
+		for k in range(_round.line.size() - 1, -1, -1):
+			if _clear(global_position, _round.line[k]):
+				return _round.line.slice(k)
+		if not _round.done or _flat(_round.from, global_position) < STILL_THERE:
+			return []
+	_round = WayRound.new(global_position, to, _clear, _footing)
+	return []
 
 
 func _ride_along(delta: float) -> void:

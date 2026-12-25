@@ -473,6 +473,15 @@ func _free_ahead(body: Node3D) -> float:
 
 # --- What core/transit.gd asks of it ------------------------------------------------------
 
+## Where they call, as core/buses.gd has it: at a station once for each way.
+func calls() -> Array[Array]:
+	var theirs: Array[Dictionary] = []
+	if line:
+		for stop in table.marks.size():
+			theirs.append({"stop": stop, "at": line.on_platform(station_of(stop), side_of(stop), 1.0, 2.6).origin, "table": table, "k": stop})
+	return [theirs]
+
+
 func has_unit(unit: int) -> bool:
 	return line != null and unit >= 0 and unit < table.count
 

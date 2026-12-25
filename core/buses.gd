@@ -36,7 +36,7 @@ const LOOK := 0.25
 ## someone who stands at the stop, it opens its doors where it is after a while (m, s).
 const PULLS_IN := 32.0
 const THERE := 1.6
-const NEARLY := 13.0
+const NEARLY := 21.0
 const GIVES_UP := 3.5
 ## Doors: open this long after it stopped, shut this long before it goes, open at least so
 ## long (s).
@@ -266,6 +266,7 @@ func _bring_out(unit: int, whatever_it_takes: bool) -> void:
 	for door: Node3D in bus.doorways:
 		door.use = func(_player: Node3D) -> void: world.systems["transit"].board(self, unit, door)
 	bodies[unit] = bus
+	bus.tree_exiting.connect(_leaves.bind(unit, bus))
 	bus.leg = there["leg"]
 	_as_the_clock_says(unit, where)
 	_seat_them(unit)
@@ -328,6 +329,23 @@ func _lose(unit: int) -> void:
 	late[unit] = 0.0
 
 
+## Taken or wrecked, another car stands where it was (core/traffic_car.gd: `became`), and
+## whoever sat in it gets out of that.
+func _leaves(unit: int, bus: Node3D) -> void:
+	if bodies.get(unit) == bus:
+		_everybody_out.call_deferred(unit, bus)
+
+
+func _everybody_out(unit: int, bus: Variant) -> void:  # (put away, it is not there any more)
+	if not is_instance_valid(bus) or not is_instance_valid(bus.car.became):
+		return
+	var doors: Array[Vector3] = []
+	for door: Node3D in bus.doorways:
+		doors.append(door.position * Vector3(1, 0, 1) + Vector3(_side * 0.8, 0.0, 0.0))
+	crowd.all_out(bus.car.became, doors, _load[unit])
+	_load[unit] = 0
+
+
 func _put_away(unit: int) -> void:
 	if _runs(unit):
 		bodies[unit].car.traffic.retire(bodies[unit].car)
@@ -367,6 +385,7 @@ func _run(unit: int, delta: float, jumped: bool, here: Vector3) -> void:
 func _drive(unit: int, bus: Node3D, line: BusLine, delta: float) -> void:
 	var car: Node3D = bus.car
 	bus.doors(false, delta)
+	car.mind.halts_in = INF
 	var stop: Dictionary = line.stops[bus.stop]
 	var at: float = line.starts[bus.leg] + world.lanes.along(line.legs[bus.leg], car.global_position)
 	late[unit] = _behind_by(unit, line, line.table.moment_at(at))
@@ -374,6 +393,8 @@ func _drive(unit: int, bus: Node3D, line: BusLine, delta: float) -> void:
 	if bus.leg != stop["leg"] or left > PULLS_IN:
 		return
 	car.mind.called_by = _mark(line, bus.stop)
+	car.mind.halts_in = left  # (or it would stand beside them, its doors to a parked car)
+	car.mind.may_halt_short = NEARLY
 	bus.held = bus.held + delta if car.speed < 0.3 else 0.0
 	if car.speed < 0.3 and (left < THERE or (left < NEARLY and bus.held > GIVES_UP)):
 		car.mind.holds = true
@@ -435,6 +456,19 @@ func _seat_them(unit: int, at_once := true) -> void:
 
 
 # --- What core/transit.gd asks of it ------------------------------------------------------
+
+## Where they call, line by line: {stop, at (where you wait), table and k (its number there)}.
+func calls() -> Array[Array]:
+	var out: Array[Array] = []
+	for line in lines:
+		var first := _first_stop(line)
+		var theirs: Array[Dictionary] = []
+		for k in line.stops.size():
+			var kerb: Transform3D = line.stops[k]["at"]
+			theirs.append({"stop": first + k, "at": kerb.origin - kerb.basis.z * SIGN_AHEAD + kerb.basis.x * _side * 2.2, "table": line.table, "k": k})
+		out.append(theirs)
+	return out
+
 
 func way_off(unit: int, from: Vector3) -> Transform3D:
 	var bus: Node3D = bodies[unit]

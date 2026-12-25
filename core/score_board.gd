@@ -34,7 +34,8 @@ var _word := ""
 var _word_left := 0.0
 var _tint := Style.TEXT
 var _big := false
-var _touch: Control
+var _hud: Node
+var _box := Rect2()
 
 
 static func of(world: Node) -> Control:
@@ -42,7 +43,8 @@ static func of(world: Node) -> Control:
 	if there == null:
 		there = load(Self).new()
 		there.name = "ScoreBoard"
-		there._touch = world.touch
+		there._hud = world.hud
+		world.hud.add_board(there)
 		world.hud._root.add_child(there)
 		# (Under the cards that ask something, and under the phone.)
 		world.hud._root.move_child(there, 0)
@@ -52,6 +54,15 @@ static func of(world: Node) -> Control:
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+## What its lines take of the screen, as they were drawn last. Empty: there are none.
+func box() -> Rect2:
+	return _box if not lines.is_empty() else Rect2()
+
+
+func meter_box() -> Rect2:
+	return Rect2(_hud.low_middle(BAR.x, 0.66) - Vector2(5, 6), BAR + Vector2(10, 12))
 
 
 ## A word in the middle for a moment: `big` for a countdown.
@@ -79,7 +90,7 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	var small := size.y < 560.0
+	var small: bool = _hud.is_small()
 	if _word_left > 0.0:
 		_draw_word(small)
 	if meter >= 0.0:
@@ -94,13 +105,16 @@ func _draw_word(small: bool) -> void:
 	var type := int((104 if _big else 34) * (0.72 if small else 1.0) * (1.0 + 0.35 * fresh))
 	var shown := Color(_tint, clampf(_word_left / 0.35, 0.0, 1.0))
 	var wide := bold.get_string_size(_word, HORIZONTAL_ALIGNMENT_LEFT, -1, type).x
+	if wide > size.x - 24.0:
+		type = int(type * (size.x - 24.0) / wide)
+		wide = size.x - 24.0
 	var at := Vector2((size.x - wide) * 0.5, size.y * (0.36 if _big else 0.3))
 	draw_string_outline(bold, at, _word, HORIZONTAL_ALIGNMENT_LEFT, -1, type, 10, Color(0.04, 0.06, 0.08, 0.55 * shown.a))
 	draw_string(bold, at, _word, HORIZONTAL_ALIGNMENT_LEFT, -1, type, shown)
 
 
 func _draw_meter() -> void:
-	var at := Vector2((size.x - BAR.x) * 0.5, size.y * 0.66)
+	var at: Vector2 = _hud.low_middle(BAR.x, 0.66)
 	draw_style_box(Style.panel(Color(Style.INK, 0.72), 9), Rect2(at - Vector2(5, 5), BAR + Vector2(10, 10)))
 	draw_style_box(Style.panel(Color(Style.MONEY, 0.75), 5), Rect2(at + Vector2(BAR.x * sweet.x, 0), Vector2(BAR.x * (sweet.y - sweet.x), BAR.y)))
 	var x := at.x + BAR.x * clampf(meter, 0.0, 1.0)
@@ -117,10 +131,11 @@ func _draw_lines(small: bool) -> void:
 	var wide := 0.0
 	for line: Array in lines:
 		wide = maxf(wide, bold.get_string_size(String(line[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, type).x + plain.get_string_size(String(line[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, note).x + 14.0)
-	var right := size.x - (14.0 if small else 26.0) - (62.0 if _touch and _touch.visible else 0.0)
-	var top := 116.0 if small else 176.0
-	var box := Rect2(right - wide - 26.0, top, wide + 26.0, row * lines.size() + 14.0)
-	draw_style_box(Style.panel(Color(Style.INK, 0.62), 16), box)
+	var takes := Vector2(wide + 26.0, row * lines.size() + 14.0)
+	_box = Rect2(_hud.board_at(takes), takes)
+	var right := _box.end.x
+	var top := _box.position.y
+	draw_style_box(Style.panel(Color(Style.INK, 0.62), 16), _box)
 	for k in lines.size():
 		var line: Array = lines[k]
 		var y := top + 7.0 + row * (k + 1) - 9.0

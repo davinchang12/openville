@@ -212,11 +212,6 @@ func _at_the_mirror() -> void:
 			indoors.next()
 		await _look._wait(60)
 		_main.camera_rig._camera.make_current()
-		RenderingServer.render_loop_enabled = true
-		for i in 4:
-			await RenderingServer.frame_post_draw
-		_look._print_cost(shot)
-		_look.get_viewport().get_texture().get_image().save_png("%s/%s.png" % [_look._out, shot])
-		RenderingServer.render_loop_enabled = false
+		await _look._drawn(shot)
 		_main.player.get_up()
 	_look._camera.make_current()

@@ -2,6 +2,7 @@ extends RefCounted
 ## Trains and buses, and you aboard them: core/railway.gd, core/buses.gd, core/transit.gd.
 ## In the whole of Bayport, whose railway and lines these are.
 
+const Passenger := preload("res://core/passenger.gd")
 const Timetable := preload("res://core/timetable.gd")
 const TrafficCar := preload("res://core/traffic_car.gd")
 const RailLine := preload("res://core/rail_line.gd")
@@ -39,6 +40,7 @@ func run(p_t: Node) -> void:
 	await _in_the_way()
 	await _round_the_city()
 	await _by_bus()
+	await _the_faster_way()
 	t.quickly(false)
 
 
@@ -374,13 +376,23 @@ func _by_bus() -> void:
 	await t.frames(60)
 	var waits: int = buses.crowd.waiting(stop)
 	t.check(waits > 0, "others wait at the stop (%d)" % waits)
-	var came := await _until(func() -> bool: return buses.bodies.has(unit) and buses.open_at(unit) == stop, 60.0)
+	# (Behind someone who stands at the stop it opens its doors where it is: core/buses.gd.)
+	var before_it := [""]
+	var came := await _until(func() -> bool:
+		if not buses.bodies.has(unit):
+			return false
+		var one: Node3D = buses.body_of(unit).car
+		if one.speed < 0.3 and is_instance_valid(one.mind.who) and one.mind.gap < 4.0:
+			before_it[0] = "%s at %.1f m" % [one.mind.who.vehicle_id if one.mind.who.get("vehicle_id") else one.mind.who.name, one.mind.gap]
+		return buses.open_at(unit) == stop, 60.0)
 	t.check(came, "it drives up through the traffic and opens its doors")
 	if not came:
 		return
 	var bus: Node3D = buses.body_of(unit)
 	var pole: Vector3 = buses._posts[stop].global_position
-	t.check(bus.doorways[0].global_position.distance_to(pole) < 4.0 and bus.car.speed < 0.1, "at the sign (%.1f m from the front door)" % bus.doorways[0].global_position.distance_to(pole))
+	var off: float = bus.doorways[0].global_position.distance_to(pole)
+	var kept_short: bool = bus.held > buses.GIVES_UP and before_it[0] != ""
+	t.check(off < (buses.NEARLY + 3.0 if kept_short else 4.0) and bus.car.speed < 0.1, "at the sign, or behind whoever stands there (%.1f m from the front door; %.1f m out of its lane; held up for %.1f s by %s)" % [off, bus.car._aside, bus.held, before_it[0] if before_it[0] else "nobody"])
 	var got_on := await _until(func() -> bool: return buses.crowd.waiting(stop) < waits, 6.0)
 	t.check(got_on, "those who waited get on (%d waited)" % waits)
 	player.global_position = buses.way_off(unit, bus.doorways[0].global_position).origin
@@ -397,8 +409,18 @@ func _by_bus() -> void:
 	await t.frames(6)
 	t.check(transit.aboard(buses, unit), "saved and loaded on the way, you are still on it")
 	bus = buses.body_of(unit)
+	# (Somebody has left a van at the next one.)
+	var line: RefCounted = buses.lines[0]
+	var leg: int = line.legs[line.stops[stop + 1]["leg"]]
+	var along: float = line.table.marks[stop + 1] - line.starts[line.stops[stop + 1]["leg"]] + 7.0
+	var way: Vector3 = main.lanes.point_at(leg, along + 1.0) - main.lanes.point_at(leg, along)
+	var van: Node3D = main.spawn_vehicle("base.van", main.lanes.point_at(leg, along) + Vector3(0, 0.05, 0), atan2(-way.x, -way.z), "test:at_the_stop")
 	var there := await _until(func() -> bool: return buses.open_at(unit) == stop + 1, 200.0)
 	t.check(there, "it gets to the next stop by itself and opens its doors (%.0f s late)" % buses.late[unit])
+	var beside: float = (bus.car.global_position - van.global_position).dot(van.global_basis.x) * main._driving_side()
+	t.check(absf(bus.car._aside) < 1.6 and beside > -1.0 and bus.doorways[0].global_position.distance_to(buses._posts[stop + 1].global_position) < buses.NEARLY + 3.0,
+			"behind the van that somebody left there, and at the kerb, not beside it (%.1f m from the sign, %.1f m out of its lane)" % [bus.doorways[0].global_position.distance_to(buses._posts[stop + 1].global_position), bus.car._aside])
+	van.free()
 	transit.skip()
 	await t.frames(5)
 	t.check(buses.open_at(unit) == stop + 2, "press on, and it stands at the one after")
@@ -408,6 +430,131 @@ func _by_bus() -> void:
 	t.check(not transit.riding and player.is_on_floor() and player.global_position.distance_to(at) < 8.0, "and you get off there (%.1f m from the stop)" % player.global_position.distance_to(at))
 	transit.board(buses, unit, buses.body_of(unit).doorways[0])
 	await t.frames(20)
+	buses._load[unit] = 5
+	var wreck: Vector3 = buses.body_of(unit).car.global_position
 	buses.body_of(unit).car.take_damage(1.0)
 	await t.frames(10)
 	t.check(not transit.riding and not player._collider.disabled, "a bus that crashes out of the traffic lets you out")
+	await _all_out(5, wreck, "and the five others in it")
+	# Driven off with, by you.
+	var other: int = (unit + 1) % buses._units.size()
+	bus = buses.body_of(other)
+	player.global_position = buses.way_off(other, bus.doorways[0].global_position).origin
+	main.terrain.build_near_now(player.global_position)
+	buses._load[other] = 4
+	wreck = bus.car.global_position
+	bus.car.got_in(player)
+	t.check(player.vehicle != null, "a bus can be taken")
+	await _all_out(4, wreck, "and the four who sat in it")
+	player.exit_vehicle()
+	main.wanted.clear()
+
+
+## The two stops of one line between which the bus gains most on whoever walks: [buses, its
+## calls, from, to]. (Round a few corners it gains nothing: it waits at every stop.)
+func _worth_a_bus() -> Array:
+	var best := []
+	var gains := -INF
+	var ways: RefCounted = main.ways_on_foot
+	for calls: Array in buses.calls():
+		var table: Timetable = calls[0]["table"]
+		for a in calls.size():
+			for b in calls.size():
+				if a == b:
+					continue
+				var from: Vector3 = calls[a]["at"]
+				var to: Vector3 = calls[b]["at"]
+				var gain: float = ways.length(from, ways.route(from, to), to) / player.WALK_SPEED - fposmod(table.arrives[b] - table.arrives[a], table.round_time)
+				if gain > gains:
+					gains = gain
+					best = [buses, calls, a, b]
+	print("  between two stops a bus gains up to %.0f s on whoever walks" % gains)
+	return best
+
+
+## A place marked a long walk off, with a station or a stop near you and near it: the phone
+## offers the way by train or bus, and the line goes there, and on from where you get off.
+func _the_faster_way() -> void:
+	var route: Node = main.route
+	GameState.money = 100
+	main.wanted.clear()
+	for one: Array in [[railway, railway.calls()[0], 0, 2], _worth_a_bus()]:
+		var service: Node = one[0]
+		var from: Dictionary = one[1][one[2]]
+		var to: Dictionary = one[1][one[3]]
+		var beside: Vector3 = to["at"] + Vector3(12, 0, 12)
+		await _go(from["at"] + Vector3.UP * 0.2)
+		# (One that has just left is not faster than walking, everywhere: here one comes.)
+		var next: Dictionary = service.next_at(from["stop"])
+		service.on_time(next["unit"])
+		Passenger.pass_time(main.day_night, maxf(service.until(next["unit"], from["stop"]) - 10.0, 0.0))
+		await t.frames(5)
+		route.mark(beside)
+		var ride: Dictionary = route.ride
+		var called: String = service.stop_name(from["stop"])
+		t.check(not ride.is_empty() and float(ride["seconds"]) < float(ride["on_foot"]) - 10.0, "from %s to %s there is something faster than walking (%s; %.0f m on foot, the next in %.0f s, there in %.0f s)" % [called, service.stop_name(to["stop"]), ride, route.metres, service.until(next["unit"], from["stop"]), service.until(next["unit"], to["stop"])])
+		if ride.is_empty():
+			continue
+		var walk: float = route.metres
+		t.check(not route.by_ride and absf(float(ride["on_foot"]) - walk / player.WALK_SPEED) < 1.0, "until you take it the line is the way on foot (%.0f m)" % walk)
+		main.phone._show("map")
+		t.check(main.phone._ride_button.visible, "the phone's map offers it (%s)" % main.phone._ride_button.text)
+		var times := RegEx.create_from_string("\\d+(:\\d+)?").search_all(main.phone._ride_button.text.get_slice(": ", 1))
+		t.check(times.size() == 2 and times[0].get_string() != times[1].get_string(), "and says how much sooner you are there")
+		main.phone._ride_button.pressed.emit()
+		t.check(route.by_ride and Vector2(route.ahead[-1].x - ride["at"].x, route.ahead[-1].z - ride["at"].z).length() < 60.0, "taken, the line goes to where it stops")
+		main.phone._ride_button.pressed.emit()
+		t.check(not route.by_ride and absf(route.metres - walk) < 1.0, "or you walk after all")
+		route.take_ride(true)
+		service = ride["service"]
+		# (As if you had got on there: what comes before is in the checks above.)
+		var unit: int = service.next_at(ride["from"])["unit"]
+		for k in 600:
+			if service.body_of(unit):
+				break
+			await t.frames(1)
+		transit._sit_down(service, unit, Vector2i(0, -1))
+		await t.frames(15)
+		t.check(route.by_ride and route.ahead[0].distance_to(ride["off"]) < 60.0 and route.metres < walk * 0.5, "aboard, it is the way from where you get off (%.0f m)" % route.metres)
+		said.clear()
+		var told: Array[String] = []
+		var hear := func(text: String) -> void: told.append(text)
+		GameState.notice.connect(hear)
+		for k in 30:
+			if service.open_at(unit) == ride["to"]:
+				break
+			transit.skip()
+			await t.frames(12)
+		await t.frames(20)
+		GameState.notice.disconnect(hear)
+		t.check(told.has(Content.t("ride_off_here", [service.stop_name(ride["to"])])), "at your stop you are told (%s)" % [told.slice(-3)])
+		transit.get_off()
+		await t.frames(20)
+		t.check(not transit.riding and not route.by_ride and route.kind == route.Kind.WAYPOINT and route.metres < walk * 0.5, "and from there you walk on (%.0f m)" % route.metres)
+		route.mark(Vector3.INF)
+	var here: Vector3 = railway.calls()[0][0]["at"]
+	await _go(here + Vector3.UP * 0.2)
+	route.mark(here + Vector3(150, 0, 40))
+	t.check(route.ride.is_empty(), "nothing is offered for a place round the corner")
+	GameState.money = 0
+	route.mark(railway.calls()[0][2]["at"])
+	t.check(route.ride.is_empty(), "nor without the money for it")
+	GameState.money = 100
+	route.mark(Vector3.INF)
+
+
+## So many get out of a bus that was there, and away from it.
+func _all_out(many: int, from: Vector3, who: String) -> void:
+	var seen := {}
+	var out := func() -> int:
+		for one: Node3D in main.get_tree().get_nodes_in_group("passengers"):
+			if one.backup and not seen.has(one):
+				seen[one] = [one.state, one.global_position.distance_to(from)]
+		return seen.size()
+	await _until(func() -> bool: return out.call() >= many, 6.0)
+	await _until(func() -> bool: return false, 3.0)
+	var away := seen.keys().filter(func(one: Variant) -> bool: return is_instance_valid(one) and one.global_position.distance_to(from) > 8.0).size()
+	t.check(out.call() == many and seen.values().all(func(one: Array) -> bool: return one[0] == "flee" and one[1] < 9.0) and away == many, "%s get out at its doors and run (%s; %d of them more than 8 m off 3 s later)" % [who, seen.values(), away])
+	for one: Variant in seen:
+		if is_instance_valid(one):
+			one.free()

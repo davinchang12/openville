@@ -12,6 +12,8 @@ const COLORS: Array[Color] = [Color("6fb7ff"), Color("ff9d5c"), Color("9be27a")]
 
 ## How many letters of each are drawn for the first time in one picture, before it is shown.
 const LETTERS := 3
+## Upright, on a phone: the map and its bars end there (px).
+const UNDER_THE_MAP := 212.0
 
 ## What it keeps to the edges of (core/hud.gd): room for a notch.
 var room: Control
@@ -66,19 +68,19 @@ func _write(id: String, about: String) -> void:
 
 
 ## At the left, a little under the middle: between the maps of a big screen and of a small one,
-## and clear of the thumbs.
+## and clear of the thumbs. Held upright that is where your head is: right under the map.
 func _place() -> void:
 	if room:
 		offset_left = room.offset_left
 		offset_top = room.offset_top
 		offset_right = room.offset_right
 		offset_bottom = room.offset_bottom
-	var small := size.y < 500.0
+	var small := minf(size.x, size.y) < 500.0
 	_name.add_theme_font_size_override("font_size", 27 if small else 40)
 	_about.add_theme_font_size_override("font_size", 14 if small else 17)
 	_about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var wide := minf(size.x - 60.0, 420.0)
-	var top := size.y * (0.46 if size.x > size.y else 0.40)
+	var top := size.y * 0.46 if size.x > size.y else maxf(size.y * 0.26, UNDER_THE_MAP)
 	_name.position = Vector2(44.0, top)
 	_about.position = Vector2(44.0, top + (34.0 if small else 50.0))
 	_about.size = Vector2(wide, 0.0)
@@ -100,6 +102,6 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	var small := size.y < 500.0
+	var small := minf(size.x, size.y) < 500.0
 	var high := (_name.size.y + (_about.size.y if _about.text != "" else 0.0)) * smoothstep(0.0, IN * 1.6, _time)
 	draw_line(Vector2(32.0, _name.position.y + 5.0), Vector2(32.0, _name.position.y + maxf(high - 3.0, 6.0)), _color, 3.0 if small else 4.0, true)

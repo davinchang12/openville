@@ -376,7 +376,8 @@ func _look_round(person: Node3D) -> Array:
 			var at: Vector3 = a.lerp(b, share) + in_from * (1.65 - person._lane)
 			if solid.all(func(thing: Vector3) -> bool: return _flat(thing, at) > 1.9):
 				found.append({"key": "corner/%s/%d/%.2f" % [person.block, side, share], "place": "corner", "at": at, "yaw": share * 9.0, "side": side, "block": person.block})
-	return found
+	var jumps: Node = world.systems.get("stunt_jumps")
+	return found.filter(func(spot: Dictionary) -> bool: return not jumps.on_the_way(spot["at"])) if jumps else found
 
 
 ## Two to a bench, and by a bus shelter two on its seat and two standing. They come and go

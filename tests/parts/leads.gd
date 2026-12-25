@@ -6,6 +6,9 @@ extends RefCounted
 ## the middle of a mission; and that a save has both.
 
 const Places := preload("res://core/places.gd")
+const Around := preload("res://core/around.gd")
+const CastMember := preload("res://core/cast_member.gd")
+const WayRound := preload("res://core/way_round.gd")
 const Races := preload("res://core/races.gd")
 const SaveFile := preload("res://core/save_file.gd")
 const Description := preload("res://core/description.gd")
@@ -41,6 +44,7 @@ func run(p_t: Node) -> void:
 	await _not_now()
 	await _known_of_one()
 	await _side_by_side()
+	await _round_the_houses()
 	await _at_the_wheel()
 	await _driven()
 	await _what_each_can_do()
@@ -405,6 +409,73 @@ func _side_by_side() -> void:
 		cross.queue_free()
 	main.wanted.clear()
 	company.restore({})
+
+
+## With a house between you, whoever follows you and whoever comes for you goes round it: at
+## no step is there a wall between where they were and where they are.
+func _round_the_houses() -> void:
+	await _as(JUN)
+	main.systems["company"].restore({})
+	await _put(HERE)
+	var one: Node3D = CastMember.new()
+	one.cast_as("bayport.guard", Content.people["bayport.guard"])
+	main.npc_root.add_child(one)
+	one.set_process(false)
+	var open: Array[Vector3] = []
+	for x in range(-10, 11):
+		for z in range(-10, 11):
+			var at := HERE + Vector3(x, 0, z) * 4.0
+			at.y = one._footing(at)
+			if not is_nan(at.y) and absf(at.y - HERE.y) < 0.3 and Around.open_sky(main, at) and one._clear(at, at + Vector3(0.6, 0, 0)) and one._clear(at, at + Vector3(0, 0, 0.6)):
+				open.append(at)
+	var ways: Array[Array] = []  # [where they are, where you are]
+	for from in open:
+		if ways.size() >= 6:
+			break
+		if ways.any(func(way: Array) -> bool: return Places.flat(way[0], from) < 9.0):
+			continue
+		for to in open:
+			if absf(Places.flat(from, to) - 15.0) < 5.0 and not Around.open_way(main, from, to) and not Around.open_way(main, to, from) and not ways.any(func(way: Array) -> bool: return way[1] == to):
+				# (Not into a yard with a wall all round it.)
+				var round_it := WayRound.new(from, to, one._clear, one._footing)
+				round_it.look(5000)
+				if not round_it.line.is_empty():
+					ways.append([from, to])
+					break
+	t.check(ways.size() == 6, "places with a house between them (%d, of %d that are open)" % [ways.size(), open.size()])
+	var through: Array[String] = []
+	var late: Array[String] = []
+	for k in ways.size():
+		var way: Array = ways[k]
+		await _put(way[1])
+		GameState.heal(100.0)
+		one.place(Transform3D(Basis.IDENTITY, way[0]))
+		one.foe = k % 2 == 1
+		if one.foe:
+			one.fight(player)
+		else:
+			one.follow(player)
+		one.set_process(true)
+		t.quickly()
+		var was := one.global_position
+		var there := false
+		for step in 60 * 45:
+			await t.frames(1)
+			var now := one.global_position
+			if Places.flat(was, now) < 1.5 and not Around.open_way(main, was, now):
+				through.append("%d at %s" % [k, now])
+			was = now
+			there = Places.flat(now, player.global_position) < 4.5 and Around.open_way(main, now, player.global_position)
+			if there:
+				break
+		t.quickly(false)
+		one.set_process(false)
+		if not there:
+			late.append("%d, a %s: from %s to %s, at %s" % [k, "foe" if one.foe else "friend", way[0], way[1], one.global_position])
+	t.check(through.is_empty(), "whoever follows you or comes for you walks through no wall (%s)" % [through.slice(0, 5)])
+	t.check(late.is_empty(), "and gets to you round the house (%s)" % [late])
+	one.free()
+	GameState.heal(100.0)
 
 
 func _car() -> Node3D:

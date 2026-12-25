@@ -2,7 +2,7 @@ extends Node
 ## Pictures of how the game looks, small and quick enough for a machine with no graphics
 ## card: a studio with every vehicle and a row of people, and a few fixed places in the
 ## world. CI renders them on a branch and on main (.github/workflows/look.yml):
-##   godot --path . res://tests/look.tscn -- --out=/tmp/look [--quality=low] [--only=studio]
+##   godot --path . res://tests/look.tscn -- --out=/tmp/look [--quality=low] [--only=studio] [--stage=studio]
 ## Nothing is drawn while the world settles, only the pictures themselves. For each it
 ## prints what drawing it takes, which does not depend on the machine:
 ##   LOOK <name> draw_calls=<n> primitives=<n>
@@ -11,6 +11,18 @@ extends Node
 const Humanoid := preload("res://core/humanoid.gd")
 const Places := preload("res://core/places.gd")
 const PLANTS := "res://core/plants.gd"
+## What there is to draw, one after the other, each of which leaves the world as it found it or
+## is cleared up after (`_clear_up`): a function here, or a file look_<name>.gd. Beside each,
+## how long it takes on "low" and on "high" (s, about: STAGE_TOOK in the log), by which they are
+## shared out to so many machines: --share=2/7. Or those you name: --stage=rails,menus.
+const STAGES := {
+	"studio": [25, 56], "plain": [23, 1], "island": [29, 46], "chase": [69, 111], "buttons": [25, 31], "faces": [51, 119],
+	"poses": [12, 32], "moves": [102, 256], "vehicles": [19, 25], "places": [46, 68], "screens": [52, 141], "air": [37, 50],
+	"weapons_and_arms": [166, 363], "leads": [82, 195], "games": [97, 124], "races": [24, 37], "sea": [83, 272], "wild": [48, 53], "districts": [64, 54],
+	"rooms": [67, 153], "rails": [104, 212], "steps": [62, 1], "skies": [28, 66], "work": [82, 153], "menus": [65, 61], "street_life": [133, 221], "jakarta": [25, 19],
+}
+## Frames that only lead up to a picture are this much smaller, on the high tier.
+const WARMING_UP := 0.25
 ## High over the city: its light, none of its streets.
 const STUDIO := Vector3(-60, 420, -60)
 
@@ -18,6 +30,7 @@ var _out := "user://look"
 var _only := ""
 var _main: Node
 var _camera: Camera3D
+var _pictures := 0
 
 
 func _ready() -> void:
@@ -30,9 +43,16 @@ func _ready() -> void:
 	_run.call_deferred()
 
 
+## (On the high tier the screen is drawn meanwhile, with nothing of the world on it. With
+## nothing drawn at all, whatever changes on a mesh or a map is kept for the next picture and
+## gone through again in every step: that took a second or two each, and most of the time.)
 func _wait(steps: int) -> void:
+	get_viewport().disable_3d = Materials.high_quality
+	RenderingServer.render_loop_enabled = Materials.high_quality
 	for i in steps:
 		await get_tree().physics_frame
+	RenderingServer.render_loop_enabled = false
+	get_viewport().disable_3d = false
 
 
 func _shot(shot_name: String, from: Vector3, at: Vector3, fov := 60.0) -> void:
@@ -44,19 +64,45 @@ func _shot(shot_name: String, from: Vector3, at: Vector3, fov := 60.0) -> void:
 	_camera.make_current()
 	_settle(from)
 	await _wait(4)
-	RenderingServer.render_loop_enabled = true
-	for i in 4:
-		await RenderingServer.frame_post_draw
-	_print_cost(shot_name)
-	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [_out, shot_name])
+	await _drawn(shot_name)
 	# The same view without the city's own meshes: the difference is what the city costs.
 	var city := _main.get_node_or_null("City") as Node3D
 	if city and shot_name.begins_with("street"):
 		city.visible = false
-		for i in 3:
-			await RenderingServer.frame_post_draw
+		await _draws(3)
 		_print_cost(shot_name + "_without_city")
 		city.visible = true
+
+
+## The picture there is now, and what it takes. frames: what is new needs a few of them (the
+## light from the sky follows the hour, a shader is made).
+func _drawn(shot_name: String, frames := 4) -> void:
+	var from := Time.get_ticks_msec()
+	await _draws(frames)
+	_print_cost(shot_name)
+	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [_out, shot_name])
+	_pictures += 1
+	print("TOOK %s %d ms" % [shot_name, Time.get_ticks_msec() - from])
+
+
+## What a picture is of was not to be had: that is no picture less without a word (look.yml).
+func _not_drawn(shot_name: String) -> void:
+	if _only == "" or shot_name.begins_with(_only):
+		print("NOT_DRAWN %s" % shot_name)
+
+
+## The last of so many frames is the one that counts. Without a graphics card the high tier
+## takes seconds for each, nearly all of them for its pixels: those before are drawn small.
+func _draws(frames: int) -> void:
+	var view := get_viewport()
+	var full := view.scaling_3d_scale
+	RenderingServer.render_loop_enabled = true
+	if Materials.high_quality:
+		view.scaling_3d_scale = full * WARMING_UP
+	for i in frames - 1:
+		await RenderingServer.frame_post_draw
+	view.scaling_3d_scale = full
+	await RenderingServer.frame_post_draw
 	RenderingServer.render_loop_enabled = false
 
 
@@ -68,6 +114,9 @@ func _settle(at: Vector3) -> void:
 	var rooms: Node = _main.systems.get("rooms")  # (none on a base from before there were any)
 	if rooms:
 		rooms.settle(at)
+	var railway: Node = _main.systems.get("railway")
+	if railway and railway.track and railway.track.has_method("settle"):
+		railway.track.settle(at)
 
 
 func _print_cost(shot_name: String) -> void:
@@ -158,51 +207,66 @@ func _run() -> void:
 	_camera.far = 6000.0
 	_main.add_child(_camera)
 	await _wait(200)
-	# (CI draws the eight parts on eight machines.)
-	var args := OS.get_cmdline_user_args()
-	var part := 0
-	for arg in args:
-		if arg.begins_with("--part="):
-			part = int(arg.trim_prefix("--part="))
-	if part in [0, 1]:
-		await _studio()
-		await _plain()
-		await _island()
-		await _chase()
-		await _buttons()
-	if part in [0, 1, 10]:  # (10: nothing but these)
-		await load("res://tests/look_faces.gd").new().run(self)
-	if part in [0, 2]:
-		await _poses()
-		await _moves()
-		await _vehicles()
-		await _places()
-		await _screens()
-	if part in [0, 4]:
-		await _air()
-		await _weapons()
-		await _arms()
-	if part in [0, 4, 9]:  # (9: nothing but these)
-		await load("res://tests/look_leads.gd").new().run(self)
-	if part in [0, 8]:
-		await _games()
-	if part in [0, 7]:
-		await _sea()
-		await load("res://tests/look_wild.gd").new().run(self)
-	if part in [0, 5]:
-		await _districts()
-	if part in [0, 6] and ResourceLoader.exists("res://core/rooms.gd"):
-		await load("res://tests/look_rooms.gd").new().run(self)
-	if part in [0, 6, 9] and _main.systems.has("railway"):
-		await load("res://tests/look_rails.gd").new().run(self)
-	if part in [0, 3]:
-		await _steps()
-		await _skies()
-		await _work()
-		await _menus()
-		await _street_life()
-		await _jakarta()
+	var share := [1, 1]
+	var named := PackedStringArray()
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--share="):
+			share = Array(arg.trim_prefix("--share=").split("/")).map(func(one: String) -> int: return int(one))
+		elif arg.begins_with("--stage="):
+			named = arg.trim_prefix("--stage=").split(",")
+	var stages := _share(share[0], share[1])
+	if not named.is_empty():
+		stages = STAGES.keys().filter(func(one: String) -> bool: return named.has(one))
+	for stage in stages:
+		print("STAGE %s" % stage)
+		from = Time.get_ticks_msec()
+		_clear_up()
+		await _wait(20)
+		if ResourceLoader.exists("res://tests/look_%s.gd" % stage):
+			await load("res://tests/look_%s.gd" % stage).new().run(self)
+		else:
+			await call("_" + stage)
+		print("STAGE_TOOK %s %.0f s" % [stage, (Time.get_ticks_msec() - from) / 1000.0])
+	# (The workflow looks for this line: without it, pictures are missing.)
+	print("DONE %d pictures of %s" % [_pictures, ", ".join(stages)])
 	get_tree().quit()
+
+
+## Which of STAGES are the k-th machine's of so many: the longest first, each to whoever has
+## the least to do. Between them the machines have them all.
+func _share(k: int, of: int) -> Array:
+	var tier := 1 if Materials.high_quality else 0
+	var order := STAGES.keys()
+	order.sort_custom(func(a: String, b: String) -> bool: return STAGES[a][tier] > STAGES[b][tier] or (STAGES[a][tier] == STAGES[b][tier] and a < b))
+	var theirs: Array[Array] = []
+	var busy: Array[int] = []
+	for i in of:
+		theirs.append([])
+		busy.append(0)
+	for stage: String in order:
+		var least := busy.find(busy.min())
+		theirs[least].append(stage)
+		busy[least] += STAGES[stage][tier]
+	return STAGES.keys().filter(func(one: String) -> bool: return theirs[k - 1].has(one))
+
+
+## As the world is before the first of them, whatever the one before has left.
+func _clear_up() -> void:
+	get_tree().root.size = Vector2i(1280, 720)
+	_main.hud.visible = false
+	_main.touch.visible = false
+	_main.player.visible = true
+	_sky_now("clear", 0.0)
+	_main.day_night.paused = true
+	_main.day_night.set_time(16.0)
+	_main.camera_rig.yaw = 0.0
+	_main.camera_rig.pitch = -0.35
+	_camera.make_current()
+
+
+func _weapons_and_arms() -> void:
+	await _weapons()
+	await _arms()
 
 
 ## The airfield, its planes in the air and on the ground, and someone under a parachute.
@@ -1282,10 +1346,8 @@ func _games() -> void:
 	_main.hud.visible = true
 	# (Drawn from here on by whatever camera the game itself has. A software renderer takes
 	# its time over the high tier: there, one of each kind, and none of what looks the same.)
-	var spared: Array[String] = ["game_race_boats", "game_range_aim", "game_darts", "game_arms", "game_golf", "game_find_part", "game_find_bottle", "game_jump"]
+	var spared: Array[String] = ["game_range_aim", "game_darts", "game_arms", "game_golf", "game_find_part", "game_find_bottle", "game_jump"]
 	var drawn := func(shot_name: String) -> bool: return not (high and shot_name in spared)
-	if not high:
-		await _race_pictures(drawn)
 	var range_: Node3D = _main.systems["shooting_range"]
 	if range_._yard:
 		_main.day_night.set_time(15.0)
@@ -1358,9 +1420,13 @@ func _games() -> void:
 		car.speed = 30.0
 		await _as_it_is("game_jump", 60)
 		player.exit_vehicle()
-	if high:
-		await _race_pictures(drawn)  # (last: the longest by far)
+	_main.hud.visible = true
+	player.visible = true
 	player.global_position = Vector3(2.5, 0.1, 40)
+	player.set_facing(0.0)
+	_main.camera_rig.yaw = 0.0
+	_main.camera_rig.pitch = -0.35
+	_main.camera_rig.snap_to_target()
 	_main.camera_rig._camera.make_current()
 	finds.have = {"bayport.radio_parts": range(17), "bayport.bottles": range(12)}
 	races.records = {"bayport.port_run": {"place": 1}, "bayport.pier_regatta": {"place": 2}}
@@ -1384,15 +1450,19 @@ func _games() -> void:
 	_camera.make_current()
 
 
-func _race_pictures(drawn: Callable) -> void:
+## A race at its start, through the streets, across country and on the water.
+func _races() -> void:
+	if not _main.systems.has("completion") or (_only != "" and not _only.begins_with("game")):
+		return
 	var player: CharacterBody3D = _main.player
 	var races: Node = _main.systems["races"]
 	var card: Control = _main.systems["missions"].card
+	GameState.money = 5000
 	_main.hud.visible = true
 	player.visible = true
 	for one: Array in [["game_race", 21.0, "bayport.glasswater_loop", 330], ["game_race_country", 16.5, "bayport.ashby_scramble", 300], ["game_race_boats", 10.0, "bayport.pier_regatta", 330]]:
-		if not drawn.call(one[0]) and one[2] != "bayport.glasswater_loop":
-			continue
+		if Materials.high_quality and one[0] == "game_race_boats":
+			continue  # (as with the others that look the same: `_games`)
 		_main.day_night.set_time(one[1])
 		player.global_position = races.start_of(one[2]).origin
 		_main.terrain.build_near_now(player.global_position)
@@ -1404,13 +1474,13 @@ func _race_pictures(drawn: Callable) -> void:
 		if one[2] == "bayport.glasswater_loop":
 			_main.camera_rig._camera.make_current()
 			await _as_it_is("game_race_grid", 110)
-		if drawn.call(one[0]):
-			await _race_under_way(one[0], one[3])
+		await _race_under_way(one[0], one[3])
 		races._clear()
 		_main.wanted.clear()
 		if player.vehicle:
 			player.exit_vehicle()
 		player.global_position = Vector3(2.5, 0.1, 40)
+	_main.hud.visible = false
 
 
 ## A race so many steps on, with your foot down.
@@ -1425,12 +1495,7 @@ func _race_under_way(shot_name: String, steps: int) -> void:
 func _as_it_is(shot_name: String, steps: int) -> void:
 	_settle(_main.player.global_position)
 	await _wait(steps)
-	RenderingServer.render_loop_enabled = true
-	for i in 5:
-		await RenderingServer.frame_post_draw
-	_print_cost(shot_name)
-	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [_out, shot_name])
-	RenderingServer.render_loop_enabled = false
+	await _drawn(shot_name, 5)
 
 
 func _places() -> void:
@@ -1607,12 +1672,22 @@ func _street_life() -> void:
 	_main.day_night.set_time(12.0)
 	for what: Array in [["base.wait_for_bus", "stop"], ["base.wait_seated_for_bus", "shelter"], ["base.queue", "stall"], ["base.sit_on_bench", "bench"], ["base.talk_in_company", "corner"], ["base.lean_on_wall", "wall"]]:
 		_have_them(scenarios, what[0], what[1])
-	for place: String in ["shelter", "stall", "bench", "wall"]:
-		var one := _at_a(scenarios, place)
-		if one:
-			var at := one.global_position  # (they may have gone home by then)
-			await _wait(30)
-			await _where_they_are("life_" + place, at, 5.5)
+	for what: Array in [["base.wait_seated_for_bus", "shelter"], ["base.queue", "stall"], ["base.sit_on_bench", "bench"], ["base.lean_on_wall", "wall"]]:
+		var one := _at_a(scenarios, what[1])
+		if one == null and what[1] == "shelter":  # (few streets have one: to where one stands, then)
+			await _go(_a_shelter())
+		for again in 60:
+			if one:
+				break
+			await _wait(20)  # (there may be nobody yet whose block has one)
+			_have_them(scenarios, what[0], what[1])
+			one = _at_a(scenarios, what[1])
+		if one == null:
+			_not_drawn("life_" + what[1])
+			continue
+		var at := one.global_position  # (they may have gone home by then)
+		await _wait(30)
+		await _where_they_are("life_" + what[1], at, 5.5)
 	# A car on fire, those who film it, and who comes to put it out.
 	var car: Node3D = _main._find_by_key("vehicle:1")
 	await _go(car.global_position + Vector3(20, 0, 0))
@@ -1797,6 +1872,21 @@ func _at_a(scenarios: Node, place: String) -> Node3D:
 		if one.job.has("spot") and one.job["scenario"]["place"] == place:
 			return one
 	return null
+
+
+## The nearest there is to where you are.
+func _a_shelter() -> Vector3:
+	var here: Vector3 = _main.player.global_position
+	var best := here
+	var near := INF
+	for block: Dictionary in _main.city.lots.blocks.values():
+		for thing: Dictionary in block.get("props", []):
+			var off := here.distance_to(thing["pos"])
+			if thing["kind"] == "shelter" and off < near:
+				near = off
+				best = thing["pos"]
+	print("LOOK a shelter %.0f m off" % near)
+	return best
 
 
 ## From the road, a little along it.
@@ -2008,6 +2098,23 @@ func _buttons() -> void:
 			player.enter_vehicle(car)
 	await _screen_shot("screen_at_the_wheel")
 	player.exit_vehicle()
+	if not Materials.high_quality:
+		# Held upright, with the money, the clock and what comes and goes.
+		get_tree().root.size = Vector2i(390, 844)
+		await _wait(5)
+		player.global_position = Vector3(3, 0, 26)
+		_main.camera_rig.snap_to_target()
+		await _wait(60)
+		var hud: Node = _main.hud
+		var had := GameState.money
+		GameState.money = 12480
+		hud._on_money_changed(450)
+		hud.show_notice("Message from Mara Okonjo")
+		hud.show_subtitle("Mara", "One door, one counter, one vault, and a sergeant's box in the middle of it.")
+		await _screen_shot("screen_upright")
+		GameState.money = had
+		get_tree().root.size = Vector2i(1280, 720)
+		await _wait(5)
 	_camera = fixed
 	_main.hud.visible = false
 
@@ -2257,11 +2364,7 @@ func _phone_apps() -> void:
 
 ## Whatever camera is looking now, with everything over it.
 func _scene_shot(shot_name: String) -> void:
-	RenderingServer.render_loop_enabled = true
-	for i in 8:
-		await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [_out, shot_name])
-	RenderingServer.render_loop_enabled = false
+	await _drawn(shot_name, 8)
 
 
 ## At the wheel with a job's way ahead, which the lanes give.
@@ -2301,11 +2404,8 @@ func _menus() -> void:
 		if of[0] == 1:
 			_main.camera_rig._camera.make_current()
 			await _wait(30)
-			RenderingServer.render_loop_enabled = true
-			for i in 6:
-				await RenderingServer.frame_post_draw
+			await _draws(6)
 			picture = menu._last_picture()
-			RenderingServer.render_loop_enabled = false
 		_main.systems["saving"].save_in(of[0], picture)
 	var screens := {"wide": Vector2i(1280, 720)} if Materials.high_quality else {"phone": Vector2i(844, 390), "upright": Vector2i(390, 844)}
 	for on: String in screens:
@@ -2342,12 +2442,7 @@ func _menus() -> void:
 
 func _menu_shot(shot_name: String) -> void:
 	await _wait(40)
-	RenderingServer.render_loop_enabled = true
-	for i in 6:
-		await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [_out, shot_name])
-	_print_cost(shot_name)
-	RenderingServer.render_loop_enabled = false
+	await _drawn(shot_name, 6)
 
 
 ## A picture through the game's own camera, with everything over it.
@@ -2355,9 +2450,4 @@ func _screen(shot_name: String) -> void:
 	_main.camera_rig._camera.make_current()
 	_settle(_main.player.global_position)
 	await _wait(50)
-	RenderingServer.render_loop_enabled = true
-	for i in 10:  # (the light from the sky takes a few to follow the hour)
-		await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [_out, shot_name])
-	_print_cost(shot_name)
-	RenderingServer.render_loop_enabled = false
+	await _drawn(shot_name, 10)

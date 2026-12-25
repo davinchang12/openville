@@ -87,6 +87,12 @@ func _process(delta: float) -> void:
 	_look = LOOK_EVERY
 
 
+## All that lies beside a place there at once, for a picture of it.
+func settle(at: Vector3) -> void:
+	while _lay_next_length(at, SLEEPERS_SEEN) or _lay_next_piece(at):
+		pass
+
+
 func _lay_next_length(here: Vector3, within: float) -> bool:
 	for k in ceili((line.points.size() - 1) / float(LENGTH)):
 		if not _lengths.has(k) and _far_from(k * LENGTH, LENGTH, here) < within:

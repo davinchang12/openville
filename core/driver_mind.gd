@@ -105,6 +105,10 @@ var rage := 0.0
 ## it is, whatever the lights say.
 var called_by: Node3D
 var holds := false
+## How far on it halts at the kerb (m), and how far short of that it may: it goes round nobody
+## whom it would still be beside there, if it can halt behind them (a bus and its stop).
+var halts_in := INF
+var may_halt_short := 0.0
 var _room_for := 0.0  # seconds it still makes room for a siren
 var _siren_near := false
 var _car: Node3D
@@ -522,6 +526,8 @@ func _start_round(other := who) -> bool:
 	var past := off.x * _fx + off.z * _fz + long
 	var needs: float = past + _car._rear + PASS_CLEAR + pace_of(other) * 5.0
 	if _car.straight_on() < past + 1.0 and waited < WAITS_TRAFFIC:
+		return false
+	if past + _car._rear + STANDS_OFF > halts_in and halts_in - (past - long * 2.0 - _car._front - STANDS_OFF) < may_halt_short:
 		return false
 	if not _free(over, needs, other):
 		return false

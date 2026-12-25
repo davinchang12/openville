@@ -62,7 +62,9 @@ const MOST_KEPT := 60
 const ANYWHERE := Vector2(-150, -130)
 const REACH := Vector2(270, 330)
 ## Room for all of that (dp): on a smaller window everything shrinks to fit.
-const ROOM := Vector2(400, 300)
+const ROOM := Vector2(360, 300)
+## Beside the phone in your hand a button needs this much (dp).
+const BESIDE_PHONE := 60.0
 ## A finger this much outside a button still means it.
 const FORGIVING := 1.12
 
@@ -99,7 +101,9 @@ var _stick_picture: ArrayMesh
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	# (With the offsets: without them it has no size, and its buttons go by the window, notch
+	# and all.)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = DisplayServer.is_touchscreen_available()
 
@@ -305,6 +309,16 @@ func _use_icon() -> String:
 	return "car"
 
 
+## See `_dp`.
+func dp() -> float:
+	return _dp()
+
+
+## Where the buttons are that are there now.
+func places() -> Array:
+	return _arranged().values()
+
+
 ## A dp here, or less where the window has no room for the buttons at their size.
 func _dp() -> float:
 	return fit(get_viewport_rect().size, Screen.dp(get_tree().root) * float(Settings.value("touch_size")))
@@ -337,7 +351,11 @@ func _arranged() -> Dictionary:
 	# (The hud keeps this clear of the notch: its own rectangle, not the window's.)
 	var area := get_global_rect() if size.x > 0.0 else get_viewport_rect()
 	if phone and phone.visible:
-		area.end.x = phone.get_global_rect().position.x
+		var out := phone.get_global_rect()
+		if out.position.x - area.position.x > BESIDE_PHONE * _dp():
+			area.end.x = out.position.x
+		else:  # (upright there is only room under it)
+			area.position.y = out.end.y
 	var there := {}  # action -> button
 	var first := {}  # action -> the first button with it, whose place it is
 	for i in buttons.size():
