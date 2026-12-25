@@ -506,6 +506,20 @@ static func looks() -> Array[ShaderMaterial]:
 	return [Plants.near_material(), Plants.stand_in_material()]
 
 
+## Does a tree stand within so many metres of a place? (Only of tiles that were near: no further
+## off is any of them there.)
+func has_tree(at: Vector3, within: float) -> bool:
+	var spot := Vector2(at.x, at.z)
+	var first := Vector2i(((spot - Vector2.ONE * within) / TILE).floor())
+	var last := Vector2i(((spot + Vector2.ONE * within) / TILE).floor())
+	for i in range(first.x, last.x + 1):
+		for j in range(first.y, last.y + 1):
+			var tile: Tile = _kept.get(Vector2i(i, j))
+			if tile and tile.has_tree(spot, within):
+				return true
+	return false
+
+
 ## What grows low, for whoever checks where.
 func undergrowth() -> Undergrowth:
 	return _undergrowth

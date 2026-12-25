@@ -30,6 +30,7 @@ func run(kit: Node) -> void:
 	_in_nobodys_way()
 	_not_where_you_are_set_down()
 	_where_they_belong()
+	_trees_near()
 	await _by_the_road()
 	await _low_growth()
 
@@ -64,7 +65,7 @@ func _kinds() -> void:
 			var far := Plants.mesh(id, false)
 			t.check(absf(tall - far.get_aabb().end.y) < 1.3 and absf(near.get_aabb().size.x - far.get_aabb().size.x) < 2.8,
 					"and as big from afar (%.1f and %.1f m tall, %.1f and %.1f m wide)" % [tall, far.get_aabb().end.y, near.get_aabb().size.x, far.get_aabb().size.x])
-	t.check(Plants.stand_in().surface_get_array_index_len(0) / 3 <= 60, "all of them from afar are one mesh of %d triangles" % (Plants.stand_in().surface_get_array_index_len(0) / 3))
+	t.check(Plants.stand_in().surface_get_array_index_len(0) / 3 <= 66, "all of them from afar are one mesh of %d triangles" % (Plants.stand_in().surface_get_array_index_len(0) / 3))
 
 
 func _the_same() -> void:
@@ -203,6 +204,22 @@ func _where_they_belong() -> void:
 	for id: String in count:
 		by_chance += pow(float(count[id]) / all, 2.0)
 	t.check(pairs > 500 and alike > pairs * by_chance * 2.0, "they stand with their own kind (the nearest is one of them for %d of %d, by chance it would be for %d)" % [alike, pairs, by_chance * pairs])
+
+
+## Whoever asks whether a tree stands near a place (core/event_places.gd) is told what is there.
+func _trees_near() -> void:
+	var tile: Tile = tiles.values().reduce(func(most: Tile, one: Tile) -> Tile: return one if trees_of(one).size() > trees_of(most).size() else most)
+	var trees := trees_of(tile)
+	var asked := 0
+	var near := 0
+	var wrong := 0
+	for i in range(0, 400):
+		var at := (Vector2(tile.key) + Vector2(fposmod(i * 0.618, 1.0), (i + 0.5) / 400.0)) * Terrain.TILE
+		var there := trees.any(func(tree: Dictionary) -> bool: return at.distance_to(tree["at"]) < 3.5)
+		asked += 1
+		near += int(there)
+		wrong += int(tile.has_tree(at, 3.5) != there)
+	t.check(near > 20 and near < asked and wrong == 0, "where a tree stands within 3.5 m is known (%d of %d places, %d wrong)" % [near, asked, wrong])
 
 
 ## What grows low goes with the eye, and costs the same wherever you go.

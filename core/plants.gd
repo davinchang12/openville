@@ -15,7 +15,7 @@ extends RefCounted
 const PLACES: Array[String] = ["marsh", "shore", "village", "wood", "edge", "meadow"]
 
 ## Rings of a stand-in, corners of each, and how many kinds there is room for.
-const RINGS := 6
+const RINGS := 8  # (two of the trunk, five of the crown, its tip)
 const SIDES := 6
 const MOST_KINDS := 16
 ## A stand-in's color has its kind in it: its alpha is so many of these.
@@ -49,6 +49,8 @@ const BUSH_CROWN := [
 const SAPLING_CROWN := [
 	[Vector3(0, 0, 0), 0.7, 0.8], [Vector3(0.35, 0.5, 0.1), 0.5, 0.6], [Vector3(-0.35, 0.1, -0.3), 0.6, 0.6], [Vector3(0.05, 1.0, 0.0), 0.35, 0.55],
 ]
+## Of moss in one place.
+const STRANDS := 4
 ## A pine's clumps: how high up the trunk, how far out, which way (turns), how wide and high.
 const PINE_CLUMPS := [
 	[6.9, 1.35, 0.05, 1.15, 0.62], [7.6, 1.4, 0.42, 1.2, 0.66], [8.4, 1.2, 0.72, 1.1, 0.64], [9.2, 0.95, 0.18, 1.1, 0.66],
@@ -98,7 +100,7 @@ void fragment() {
 }
 """
 
-## All kinds from afar. VERTEX.x is which corner, VERTEX.y which ring.
+## All kinds from afar. VERTEX.x is which corner, VERTEX.y which ring, VERTEX.z 1 in its middle.
 const STAND_IN := """
 shader_type spatial;
 render_mode diffuse_lambert_wrap;
@@ -107,7 +109,7 @@ render_mode diffuse_lambert_wrap;
 #include "res://core/wind.gdshaderinc"
 #include "res://core/swaps.gdshaderinc"
 
-uniform vec4 outline[96];  // of each kind six rings from the foot up: how wide, how high
+uniform vec4 outline[128];  // of each kind eight rings from the foot up: how wide, how high, in a fold (1)
 uniform vec4 bark[16];     // its color, and how far every second corner is drawn in (a palm is a star)
 uniform vec4 shaded[16];
 uniform vec4 sunny[16];
@@ -127,24 +129,27 @@ void vertex() {
 	float off = distance(root, eye_now.xz);
 	// It comes up out of the ground at the far end, and is gone where the plant itself is.
 	float grown = step(swaps_at(root), off) * (1.0 - smoothstep(reach * 0.84, reach, off));
-	vec4 at = outline[kind * 6 + ring];
-	float turn = corner * 1.0471976;
-	float uneven = ring < 2 ? 1.0 : 0.84 + 0.32 * fract(sin(corner * 12.9898 + float(ring) * 78.233 + root.x * 0.37) * 437.585);
-	uneven *= 1.0 - bark[kind].a * mod(corner, 2.0) * step(1.5, float(ring));
-	VERTEX = vec3(cos(turn) * at.x * uneven, at.y, sin(turn) * at.x * uneven) * grown;
-	NORMAL = normalize(vec3(cos(turn), float(ring) * 0.42 - 0.75, sin(turn)));
-	float high = float(ring - 2) / 3.0;
-	tint = (ring < 2 ? bark[kind].rgb : mix(shaded[kind].rgb, sunny[kind].rgb, clamp(0.12 + high * 0.75, 0.0, 1.0))) * COLOR.rgb;
+	vec4 at = outline[kind * 8 + ring];
+	float leaves = max(step(1.5, float(ring)), VERTEX.z);
+	// (Each ring half a corner on from the one below: no edge runs down all of it.)
+	float turn = (corner + 0.5 * float(ring) * step(bark[kind].a, 0.0)) * 1.0471976;
+	float luck = fract(sin(corner * 12.9898 + float(ring) * 78.233 + root.x * 0.37) * 437.585);
+	float wide = at.x * (1.0 - VERTEX.z) * mix(1.0, (0.84 + 0.32 * luck) * (1.0 - bark[kind].a * mod(corner, 2.0)), leaves);
+	at.y += (fract(luck * 7.0) - 0.5) * 0.3 * at.x * leaves * (1.0 - VERTEX.z);
+	VERTEX = vec3(cos(turn) * wide, at.y, sin(turn) * wide) * grown;
+	float high = clamp(float(ring - 2) / 5.0, 0.0, 1.0);
+	NORMAL = normalize(vec3(cos(turn) * wide, (high * 1.7 - 0.1 * leaves) * max(at.x, 0.1), sin(turn) * wide));
+	tint = mix(bark[kind].rgb, mix(shaded[kind].rgb, sunny[kind].rgb, 0.12 + high * 0.88), leaves) * mix(1.0, 0.72, at.z) * COLOR.rgb;
 	vec3 push = bent(root, at.y);
 	VERTEX += push * mat3(MODEL_MATRIX) / dot(MODEL_MATRIX[0].xyz, MODEL_MATRIX[0].xyz) * grown;
-	leafy = clamp(float(ring) - 1.0, 0.0, 1.0);
+	leafy = leaves;
 	on_it = vec2(abs(corner - 3.0) * at.x + root.x, at.y + root.y);  // (there and back again: no seam)
 }
 
 void fragment() {
 	// (Clumps of leaves, as the crowns nearer by have them.)
 	float clump = smoothstep(0.74, 0.96, texture(grain, on_it * 0.09).r);
-	ALBEDO = to_screen(tint * mix(0.92, mix(0.66, 1.16, clump), leafy));
+	ALBEDO = to_screen(tint * mix(0.92, mix(0.68, 1.22, clump), leafy));
 	ROUGHNESS = 0.9;
 	SPECULAR = 0.15;
 	BACKLIGHT = tint * 0.25;
@@ -283,7 +288,8 @@ static func stand_in_material() -> ShaderMaterial:
 	for def: Dictionary in trees().values():
 		var rings: Array = def.get("outline", [])
 		for k in rings.size():
-			outlines[nth * RINGS + k] = Vector4(rings[k][0], rings[k][1], 0.0, 0.0)
+			var fold: bool = k > 2 and k < RINGS - 1 and rings[k][0] < rings[k - 1][0] and rings[k][0] < rings[k + 1][0]
+			outlines[nth * RINGS + k] = Vector4(rings[k][0], rings[k][1], float(fold), 0.0)
 		var barks := _colors_of(def, "bark")
 		var leaves := _colors_of(def, "leaf")
 		bark[nth] = _four(_shade(barks, 0.5), def.get("star", 0.0))
@@ -306,10 +312,7 @@ static func _four(color: Color, more: float) -> Vector4:
 static func stand_in() -> ArrayMesh:
 	if not _meshes.has("stand_in"):
 		var all = new()
-		for ring in RINGS:
-			for corner in SIDES:
-				all._point(Vector3(corner, ring, 0), Vector3.UP, Color.WHITE, 1.0)
-		all._lace(0, RINGS, SIDES)
+		all._ringed(func(ring: int, corner: int, middle: bool) -> void: all._point(Vector3(corner, ring, float(middle)), Vector3.UP, Color.WHITE, 1.0))
 		var made: ArrayMesh = all._mesh(stand_in_material())
 		made.custom_aabb = AABB(Vector3(-5, 0, -5), Vector3(10, 13, 10))
 		_meshes["stand_in"] = made
@@ -379,8 +382,8 @@ func _oak(def: Dictionary, fine: bool) -> void:
 		var out := Vector3(cos(limb[0] * TAU), 0, sin(limb[0] * TAU))
 		_stem([Vector3(0, 1.9, 0), out * limb[1] * 0.5 + Vector3(0, lerpf(1.9, limb[2], 0.7), 0), out * limb[1] + Vector3(0, limb[2], 0)], [0.27, 0.2, 0.1], 4, _bark, 0.02, 0.15)
 	_crown(OAK_CROWN, Vector3(0, 4.7, 0), 5, _leaf)
-	_sprays(OAK_CROWN, Vector3(0, 4.7, 0), 200 if fine else 140, _leaf)
-	_moss(OAK_CROWN, Vector3(0, 4.7, 0), 46 if fine else 34, _colors_of(def, "moss"), 1.0)
+	_sprays(OAK_CROWN, Vector3(0, 4.7, 0), 170 if fine else 140, _leaf)
+	_moss(OAK_CROWN, Vector3(0, 4.7, 0), 22 if fine else 17, _colors_of(def, "moss"), 1.0)
 
 
 ## A bare mast, stubs of dead branches on it, and tufted clumps on the ends of the live ones.
@@ -408,7 +411,7 @@ func _cypress(def: Dictionary, fine: bool) -> void:
 		_stem([out - Vector3(0, 0.6, 0), out + Vector3(0, 0.45 + 0.25 * sin(k * 1.3), 0)], [0.17, 0.03], 4, _bark, 0.0, 0.0)
 	_crown(CYPRESS_CROWN, Vector3(0, 7.2, 0), 5 if fine else 4, _leaf)
 	_sprays(CYPRESS_CROWN, Vector3(0, 7.2, 0), 170 if fine else 120, _leaf, 1.25)
-	_moss(CYPRESS_CROWN, Vector3(0, 7.2, 0), 26 if fine else 18, _colors_of(def, "moss"), 0.8)
+	_moss(CYPRESS_CROWN, Vector3(0, 7.2, 0), 11 if fine else 8, _colors_of(def, "moss"), 0.8)
 
 
 ## A straight trunk and a round head of folded fans, the old ones hanging brown under it.
@@ -486,11 +489,12 @@ func _boulder() -> void:
 func _low(shape: String) -> void:
 	match shape:
 		"tuft":
-			for k in 10:
+			for k in 5:
 				var turn := k * 2.39996
-				var out := Vector3(cos(turn), 0, sin(turn))
-				var foot := out * 0.26 * sqrt((k + 0.4) / 10.0)
-				_blade(foot, out * (0.1 + 0.2 * sqrt(k / 10.0)) + Vector3(0, 0.36 + 0.12 * sin(k * 2.7), 0), 0.045, 0.5 + 0.5 * sin(k * 4.1))
+				_bent_blade(Vector3(cos(turn), 0, sin(turn)), 0.05 + 0.02 * k, 0.25 + 0.05 * sin(k * 2.7), 0.19 + 0.06 * sin(k * 1.9), 0.5 + 0.5 * sin(k * 4.1))
+			for k in 2:  # (what stands up in its middle)
+				var lean := Vector3(cos(k * 2.6 + 0.8), 0, sin(k * 2.6 + 0.8))
+				_blade(lean * 0.04, lean * 0.05 + Vector3(0, 0.2 + 0.05 * k, 0), 0.032, 0.3)
 		"fan":
 			for k in 6:
 				var turn := k * 2.39996
@@ -538,7 +542,20 @@ func _low(shape: String) -> void:
 					_colors[i].a = 0.0
 
 
-## A blade of grass from its foot to its tip, bent on the way.
+## A blade of grass that goes up from its foot, `off` its tuft's middle, and bends over: two narrow
+## triangles, widest where it bends.
+func _bent_blade(out: Vector3, off: float, high: float, over: float, tone: float) -> void:
+	var side := Vector3(-out.z, 0, out.x) * 0.026
+	var facing := (Vector3.UP * 1.6 + out * 0.5).normalized()
+	var bend := out * (off + over * 0.36) + Vector3(0, high * 0.86, 0)
+	var foot := _point(out * off, facing, _shade(_leaf, 0.0), 0.0)
+	var a := _point(bend - side, facing, _shade(_leaf, 0.3 + 0.4 * tone), 0.5)
+	var b := _point(bend + side, facing, _shade(_leaf, 0.3 + 0.4 * tone), 0.5)
+	var tip := _point(out * (off + over) + Vector3(0, high * (0.86 + 0.16 * tone), 0), facing, _shade(_leaf, 0.35 + 0.65 * tone), 1.0)
+	_indices.append_array([foot, a, b, a, tip, b])
+
+
+## A straight one, from its foot to its tip.
 func _blade(foot: Vector3, up: Vector3, half: float, tone: float) -> void:
 	var side := Vector3(-up.z, 0, up.x).normalized() * half
 	var facing := (Vector3.UP * 1.6 + Vector3(up.x, 0, up.z).normalized() * 0.5).normalized()
@@ -565,21 +582,28 @@ func _arch(out: Vector3, long: float, high: float) -> void:
 	_indices.append_array([a, b, c, b, d, c, c, d, e, d, f, e])
 
 
-## Beards of moss from under a crown, all round.
+## Moss from under a crown, all round: in each place a few thin strands, no two as long, that hang
+## in a bow, dark where they begin.
 func _moss(lobes: Array, middle: Vector3, count: int, moss: Array, long: float) -> void:
 	for k in count:
 		var turn := k * 2.39996
 		var up := -0.18 - 0.3 * fposmod(k * 0.618, 1.0)
 		var way := Vector3(cos(turn) * sqrt(1.0 - up * up), up, sin(turn) * sqrt(1.0 - up * up))
 		var foot := middle + way * _reach(lobes, way).x * (0.72 + 0.24 * fposmod(k * 0.382, 1.0))
-		var hangs := long * (0.75 + 0.7 * fposmod(k * 0.271, 1.0))
-		var side := Vector3(-way.z, 0, way.x).normalized() * (0.13 + 0.05 * sin(k * 2.9))
+		var side := Vector3(-way.z, 0, way.x).normalized()
 		var out := Vector3(way.x, 0.25, way.z).normalized()
-		var a := _point(foot - side, out, _shade(moss, 0.1), 0.25)
-		var b := _point(foot + side, out, _shade(moss, 0.1), 0.25)
-		var c := _point(foot + side * 0.7 - Vector3(0, hangs * 0.6, 0), out, _shade(moss, 0.6), 0.6)
-		var d := _point(foot - side * 0.45 - Vector3(0, hangs, 0), out, _shade(moss, 1.0), 0.95)
-		_indices.append_array([a, b, c, a, c, d])
+		for n in STRANDS:
+			var luck := fposmod((k * STRANDS + n) * 0.618, 1.0)
+			var hangs := long * (0.35 + 1.25 * luck * luck + 0.3 * fposmod(k * 0.271, 1.0))
+			var from := foot + side * (n - 1.5) * 0.085 + out * 0.07 * sin(k * 2.3 + n * 2.1)
+			var half := side.rotated(Vector3.UP, sin(k * 1.7 + n * 2.6)) * (0.026 + 0.022 * fposmod(luck * 5.0, 1.0))
+			var bow := (side * sin(k * 1.3 + n * 1.9) + out * 0.5 * sin(k * 2.9 + n)) * hangs * 0.11
+			var a := _point(from - half * 0.6, out, _shade(moss, 0.0), 0.25)
+			var b := _point(from + half * 0.6, out, _shade(moss, 0.0), 0.25)
+			var c := _point(from - half + bow - Vector3(0, hangs * 0.5, 0), out, _shade(moss, 0.3 + 0.3 * luck), 0.55)
+			var d := _point(from + half + bow - Vector3(0, hangs * 0.56, 0), out, _shade(moss, 0.3 + 0.3 * luck), 0.55)
+			var e := _point(from + bow * 0.2 - Vector3(0, hangs, 0), out, _shade(moss, 0.6 + 0.4 * luck), 0.95)
+			_indices.append_array([a, b, d, a, d, c, c, d, e])
 
 
 # --- From afar -----------------------------------------------------------------------------------
@@ -589,14 +613,34 @@ func _outlined(def: Dictionary) -> void:
 	var barks := _colors_of(def, "bark")
 	var leaves := _colors_of(def, "leaf")
 	var rings: Array = def["outline"]
-	for ring in RINGS:
+	var star: float = def.get("star", 0.0)
+	_ringed(func(ring: int, corner: int, middle: bool) -> void:
+		var in_leaf := ring > 1 or middle
+		var turn := (corner + (0.0 if star > 0.0 else 0.5 * ring)) * TAU / SIDES
+		var wide: float = 0.0 if middle else rings[ring][0] * (1.0 - star * (corner % 2) * int(in_leaf))
+		var high := clampf((ring - 2) / 5.0, 0.0, 1.0)
+		var facing := Vector3(cos(turn) * wide, (high * 1.7 - (0.1 if in_leaf else 0.0)) * maxf(rings[ring][0], 0.1), sin(turn) * wide).normalized()
+		_point(Vector3(cos(turn) * wide, rings[ring][1], sin(turn) * wide), facing, _shade(leaves, 0.12 + high * 0.88) if in_leaf else _shade(barks, 0.5), 0.0))
+
+
+## The net of a stand-in: a trunk of three sides, the crown closed underneath, its rings, its tip.
+## `put` adds the point of a ring's corner, or of its middle.
+func _ringed(put: Callable) -> void:
+	for ring in 2:
+		for corner in range(0, SIDES, 2):
+			put.call(ring, corner, false)
+	_lace(0, 2, SIDES / 2)
+	var under := _verts.size()
+	put.call(1, 0, true)
+	for ring in range(2, RINGS - 1):
 		for corner in SIDES:
-			var turn := corner * TAU / SIDES
-			var wide: float = rings[ring][0] * (1.0 - float(def.get("star", 0.0)) * (corner % 2) * int(ring > 1))
-			var tone := clampf(0.12 + (ring - 2) * 0.25, 0.0, 1.0)
-			_point(Vector3(cos(turn) * wide, rings[ring][1], sin(turn) * wide), Vector3(cos(turn), ring * 0.42 - 0.75, sin(turn)).normalized(),
-					_shade(barks, 0.5) if ring < 2 else _shade(leaves, tone), 0.0)
-	_lace(0, RINGS, SIDES)
+			put.call(ring, corner, false)
+	var tip := _verts.size()
+	put.call(RINGS - 1, 0, true)
+	_lace(under + 1, RINGS - 3, SIDES)
+	for corner in SIDES:
+		var next := (corner + 1) % SIDES
+		_indices.append_array([under, under + 1 + next, under + 1 + corner, tip - SIDES + corner, tip - SIDES + next, tip])
 
 
 ## Triangles between rings of so many corners, facing out.

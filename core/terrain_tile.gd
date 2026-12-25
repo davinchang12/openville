@@ -438,6 +438,20 @@ func _plant(kind: Plants.Grower, turn: Basis, at: Vector3, rise: Vector2) -> voi
 		stand_ins[far].append_array(how)
 
 
+## Does any tree on it stand within so many metres of a place?
+func has_tree(at: Vector2, within: float) -> bool:
+	var low := ((at - Vector2.ONE * within) / _size - Vector2(key)) * PLANT_SQUARES
+	var high := ((at + Vector2.ONE * within) / _size - Vector2(key)) * PLANT_SQUARES
+	for j in range(maxi(floori(low.y), 0), mini(floori(high.y) + 1, PLANT_SQUARES)):
+		for i in range(maxi(floori(low.x), 0), mini(floori(high.x) + 1, PLANT_SQUARES)):
+			for id: String in plants:
+				var square: PackedFloat32Array = plants[id][j * PLANT_SQUARES + i]
+				for k in range(0, square.size(), 16):
+					if at.distance_squared_to(Vector2(square[k + 3], square[k + 11])) < within * within:
+						return true
+	return false
+
+
 static func _buffers(side: int) -> Array[PackedFloat32Array]:
 	var out: Array[PackedFloat32Array] = []
 	for k in side * side:

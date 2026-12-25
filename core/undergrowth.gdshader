@@ -94,6 +94,7 @@ void vertex() {
 
 	float turn = luck.x * 39.0;
 	vec3 local = vec3(VERTEX.x * cos(turn) + VERTEX.z * sin(turn), VERTEX.y, VERTEX.z * cos(turn) - VERTEX.x * sin(turn)) * size;
+	local.xz *= 1.0 + away * like_ground;  // (thin blades would be lost further off: there a tuft is wider)
 	vec3 stands = vec3(at.x, here.r - 0.03, at.y);
 	vec3 place = stands + local;
 	place.y += dot(rise, local.xz);

@@ -9,7 +9,7 @@ TREES = {"oak", "round", "pine", "cypress", "mangrove", "palm", "sabal", "saplin
 COVERS = {"tuft", "fan", "fern", "flowers", "reeds", "stones"}
 MOSSY = {"oak", "cypress"}
 MOST_TREES = 16  # (core/plants.gd MOST_KINDS)
-RINGS = 6
+RINGS = 8  # (core/plants.gd)
 # What grows low is drawn whole in a window about the eye, whether it grows there or not.
 MOST_SQUARES = 3600
 AHEAD = 1.4  # (core/undergrowth.gd)
@@ -73,8 +73,8 @@ def check_tree(path, plant: dict, err) -> None:
         if not number(plant.get(what)) or not 0 <= plant[what] <= most:
             err(path, f"{what} must be a number from 0 to {most} (m)")
     outline = plant.get("outline")
-    if outline is not None and (len(outline) != RINGS or not all(isinstance(ring, list) and len(ring) == 2 and all(map(number, ring)) and ring[0] >= 0 for ring in outline)):
-        err(path, f"outline must be {RINGS} rings from the foot up, [how wide, how high]")
+    if outline is not None and (len(outline) != RINGS or not all(isinstance(ring, list) and len(ring) == 2 and all(map(number, ring)) and ring[0] >= 0 for ring in outline) or outline[-1][0] != 0):
+        err(path, f"outline must be {RINGS} rings from the foot up, [how wide, how high]: two of the trunk, five of the crown, its tip (0 wide)")
     if not 0 <= plant.get("star", 0) < 1:
         err(path, "star must be from 0 to less than 1")
     if not plant.get("grows"):
