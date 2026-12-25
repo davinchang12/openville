@@ -530,7 +530,10 @@ func _show_window(hole: Dictionary, goods: String) -> void:
 		ground.bar("stud", x - 0.03, x + 0.03, y0, y1, -0.28, -0.22, frame)
 	if x1 > ground.from and x0 < ground.from + ground.arc():
 		return
-	var first := own.randi()
+	kit.in_turn(_fill_window.bind(x0, x1, y0, goods, own.randi()))
+
+
+func _fill_window(x0: float, x1: float, y0: float, goods: String, first: int) -> void:
 	if not kit.takes(FINE):
 		return
 	for level: float in ShopWindow.SHELVES.get(goods, [ShopWindow.COUNTER_Y] if goods in ShopWindow.COUNTERS else []):
