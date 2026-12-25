@@ -11,8 +11,7 @@ func run(t: Node) -> void:
 	var main: Node = await t.world()
 	var clock: Node = main.day_night
 	clock.paused = true
-	main.weather.forced = "clear"
-	main.weather._cloud = 0.0
+	main.weather.at_once("clear")
 	await _sun(t, main)
 	await _sky_light(t, main)
 	await _weather(t, main)

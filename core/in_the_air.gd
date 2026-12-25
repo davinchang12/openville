@@ -11,7 +11,7 @@ const Wind := preload("res://core/wind.gd")
 
 enum { DROP, SPLASH, LEAF, STEAM }
 ## So many of each there are, on the phone's renderer and on the other.
-const MANY := {DROP: [900, 1700], SPLASH: [170, 320], LEAF: [34, 60], STEAM: [12, 20]}
+const MANY := {DROP: [1500, 3000], SPLASH: [240, 420], LEAF: [34, 60], STEAM: [12, 20]}
 ## The box (m). (Along the ground a part of Wind.ROUND: the leaves go as far as the air does.)
 const BOX := Vector3(24.0, 16.0, 24.0)
 ## How fast a drop falls, and how fast a storm carries it along (m/s).

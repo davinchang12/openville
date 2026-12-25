@@ -22,6 +22,7 @@ vec3 bent(vec2 root, float high) {
 vec3 blown(vec3 leaf, vec2 root) {
 	float hard = length(wind_now.xy);
 	float beat = TIME * 2.6 + root.x * 0.11 + root.y * 0.07;
-	vec3 out_with_it = vec3(wind_now.x, 0.0, wind_now.y) * gust_at(leaf.xz) * hard * 0.5;
+	vec3 out_with_it = vec3(wind_now.x, 0.0, wind_now.y) * gust_at(leaf.xz) * hard * 0.95;
+	out_with_it.y = -0.3 * length(out_with_it);
 	return out_with_it + vec3(sin(beat) + 0.4 * sin(beat * 2.7 + leaf.y), 0.45 * sin(beat * 1.9 + leaf.x * 1.3), 0.5 * cos(beat * 1.3 + leaf.z)) * (0.05 + 0.17 * hard);
 }

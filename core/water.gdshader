@@ -9,6 +9,7 @@ render_mode cull_disabled;
 #include "res://core/mirrored.gdshaderinc"
 #include "res://core/swell.gdshaderinc"
 #include "res://core/wind.gdshaderinc"
+#include "res://core/wet.gdshaderinc"
 
 global uniform float city_night;
 
@@ -50,6 +51,8 @@ void fragment() {
 		depth *= depth * depth_range;
 		vec3 color = mix(to_light(sand), to_light(shallow), smoothstep(0.0, 1.6, depth));
 		color = mix(color, to_light(deep), smoothstep(1.2, 9.0, depth));
+		// Under cloud it is as grey as what is over it.
+		color = mix(color, vec3(dot(color, vec3(0.3, 0.5, 0.2))) * vec3(0.62, 0.85, 0.86), air_now.z * 0.6);
 		float foam = 0.0;
 		if (depth < 1.1) {
 			// Out on the coast the water round about is deep; in a swamp or a river it is not.

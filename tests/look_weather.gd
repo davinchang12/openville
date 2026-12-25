@@ -91,13 +91,16 @@ func _marsh() -> void:
 	_look._sky_now("clear", 0.0)
 	_main.day_night.set_time(6.6)
 	await _look._go(marsh)
+	_look._camera.global_position = marsh + Vector3(0, 2.6, 0)
+	_look._camera.make_current()
+	await _look._wait(400)
 	await _look._shot("weather_marsh", marsh + Vector3(0, 2.6, 0), marsh + Vector3(40, 1.0, 10), 65)
 
 
 func _forecast() -> void:
 	_look._sky_now("windy", 0.0)
 	_main.day_night.set_time(10.0)
-	await _look._go(Vector3(66, 0, 66))
+	await _look._go(Vector3(2.5, 0.1, 40))
 	_main.hud.visible = true
 	_main.phone.toggle()
 	_main.phone._open_app("weather")

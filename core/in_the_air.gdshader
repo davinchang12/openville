@@ -60,8 +60,7 @@ void vertex() {
 		float since = fract(beat);
 		float away = distance(at, eye);
 		if (own < much.x * much.y && away > dry) {
-			vec3 across = normalize(vec3(at.z - eye.z, 0.0, eye.x - at.x));
-			corner = across * UV.x * (0.03 + 0.07 * since) + vec3(0.0, UV.y * (0.05 + 0.05 * since), 0.0);
+			corner = vec3(UV.x, 0.0, UV.y * 2.0 - 1.0) * (0.03 + 0.1 * since);
 			thin = (1.0 - since) * smoothstep(10.0, 6.0, away);
 			lamps_reach = 1.0;
 		}
@@ -104,10 +103,10 @@ void fragment() {
 		color = color * 1.1 + 0.01;
 		there *= (1.0 - abs(UV.x)) * smoothstep(0.0, 0.3, UV.y) * smoothstep(1.0, 0.7, UV.y) * 0.42;
 	} else if (kind < 1.5) {
-		// (Thrown up to both sides.)
-		float off = abs(abs(UV.x) - UV.y * 0.8);
+		// (A ring going out over the wet ground.)
+		float off = abs(length(vec2(UV.x, UV.y * 2.0 - 1.0)) - 0.75);
 		color = color * 1.2 + 0.01;
-		there *= smoothstep(0.3, 0.0, off) * smoothstep(1.0, 0.5, UV.y) * 0.6;
+		there *= smoothstep(0.24, 0.0, off) * 0.55;
 	} else if (kind < 2.5) {
 		vec3 leaf = mix(vec3(0.16, 0.13, 0.03), vec3(0.09, 0.16, 0.03), step(0.4, fract(own * 13.7)));
 		bool paper = own > 0.8 * much.z;

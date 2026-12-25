@@ -147,7 +147,7 @@ void fragment() {
 	// its edges in.)
 	float wet = wet_at(clamp(wide * 1.6 + 0.5 + use.x * 0.25, 0.0, 1.0));
 	float shore = mix(0.4, 0.07, smoothstep(0.1, 0.9, city_wet));
-	float puddle = smoothstep(shore, shore + 0.17, -wide + low + use.x * 0.04) * smoothstep(0.02, 0.15, city_wet);
+	float puddle = smoothstep(shore, shore + mix(0.17, 0.32, air_now.x), -wide + low + use.x * 0.04) * smoothstep(0.02, 0.15, city_wet);
 	ROUGHNESS = mix(mix(0.92, 0.42, wet), 0.04, puddle);
 	SPECULAR = mix(mix(0.35, 0.6, wet), 1.0, puddle);
 	color *= 1.0 - max(wet * 0.35, puddle * 0.35) - puddle * 0.2;
@@ -168,7 +168,7 @@ void fragment() {
 	float drawn_lamps = 1.0;
 	if (city_wet > 0.05) {
 		float edge = pow(1.0 - clamp(-toward.y, 0.0, 1.0), 5.0);
-		shine = mirrored(reflect(toward, normalize(vec3(rings.x * 0.35, 1.0, rings.y * 0.35))), 0.3) * (0.03 + 0.8 * edge) * mix(wet * 0.35, mix(0.9, 0.5, clamp(blur * 6.0, 0.0, 1.0)), puddle);
+		shine = mirrored(reflect(toward, normalize(vec3(rings.x * 0.35, 1.0, rings.y * 0.35))), 0.3) * (0.03 + 0.8 * edge) * mix(wet * 0.6, mix(0.9, 0.5, clamp(blur * 6.0, 0.0, 1.0)), puddle);
 	}
 #endif
 	if (air_now.y > 0.02) {

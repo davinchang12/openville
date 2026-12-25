@@ -31,11 +31,13 @@ const RAIN_GOES := 0.06
 const SOAKED_IN := 10.0
 ## From so much rain on, one gets wet in it.
 const RAINS := 0.15
-## Mist lies on low ground and water about this hour, on calm mornings (its middle, and how
-## long before and after), up to so far over the sea (m).
+## Mist lies on the marshes about this hour, on calm mornings (its middle, and how long before
+## and after): how thick, against fog, and how much more of it so near the ground (m over the sea).
 const MIST := Vector2(6.4, 2.4)
-const MIST_HIGH := 0.9
-const MIST_THICK := 0.3
+const MIST_THICK := 0.8
+const MIST_LOW := 0.25
+const MIST_HIGH := 2.0
+const LOOK_AROUND := 0.5
 ## A region that says nothing of its climate has this one.
 const ANY_CLIMATE := {"always": {"clear": 5, "cloudy": 3, "rain": 2, "storm": 0.6, "fog": 1}}
 
@@ -61,6 +63,8 @@ var _breeze := 0.3
 var _front := 0.0
 var _front_cloud := 0.0
 var _base_fog := 0.0
+var _marshy := 0.0  # how much of a marsh it is round the camera
+var _look_around := 0.0
 var _air: MeshInstance3D
 var _told := Vector4.ZERO
 var _flash := 0.0
@@ -254,12 +258,27 @@ func _sunny() -> float:
 	return (1.0 - Materials.night) * (1.0 - _cloud) * (1.0 + _heat)
 
 
-## Mist on the marsh and the rivers, of a calm morning.
-func _mist() -> float:
-	if under_water:
-		return 0.0
+## Mist over a marsh, of a calm morning.
+func _mist(delta: float) -> float:
 	var off := absf(day_night.time_of_day - MIST.x) / MIST.y
-	return clampf(1.0 - off * off, 0.0, 1.0) * smoothstep(0.6, 0.2, Wind.hard()) * (1.0 - _rain)
+	if under_water or off >= 1.0:
+		_marshy = 0.0
+		return 0.0
+	_look_around -= delta
+	if _look_around <= 0.0:
+		_look_around = LOOK_AROUND
+		_marshy = lerpf(_marshy, _is_marsh(), 0.3)
+	return (1.0 - off * off) * smoothstep(0.6, 0.35, Wind.hard()) * (1.0 - _rain) * _marshy
+
+
+func _is_marsh() -> float:
+	var world := get_tree().get_first_node_in_group("world_root")
+	var gen: RefCounted = world.world_gen if world else null
+	var camera := get_viewport().get_camera_3d()
+	if gen == null or camera == null:
+		return 0.0
+	var at := camera.global_position
+	return smoothstep(0.1, 0.5, gen.swamp(at.x, at.z, gen.height(at.x, at.z), gen.land(at.x, at.z))) * smoothstep(0.0, 40.0, gen.city_gap(at.x, at.z))
 
 
 ## Runs after DayNight has set this frame's sun and sky, and darkens them for the weather.
@@ -277,28 +296,30 @@ func _apply(delta: float) -> void:
 	sun.light_energy *= pow(1.0 - _cloud, 1.5)  # (no hard shadows in the rain)
 	env.ambient_light_energy *= 1.0 + _cloud * 0.25
 	# Under cloud the whole sky is the color of the cloud, paler low down.
-	var grey := Color(0.6, 0.64, 0.69) * lerpf(1.0, 0.3, Materials.night)
+	var grey := Color(0.6, 0.64, 0.69) * lerpf(1.0, 0.3, Materials.night) * (1.0 - _rain * 0.28)
 	var dull := _cloud * 0.85
 	sky.zenith = sky.zenith.lerp(grey * 0.8, dull)
 	sky.horizon = sky.horizon.lerp(grey * 1.15, dull)
 	sky.glow = sky.glow.lerp(sky.horizon, dull)
 	sky.ground = sky.ground.lerp(grey * 0.6, dull)
-	sky.cloud_lit = sky.cloud_lit.lerp(grey * 1.15, dull)
-	sky.cloud_dark = sky.cloud_dark.lerp(grey * (0.75 - _rain * 0.3), dull)
+	sky.cloud_lit = sky.cloud_lit.lerp(grey * 1.1, _cloud)
+	sky.cloud_dark = sky.cloud_dark.lerp(grey * (0.8 - _rain * 0.2), _cloud)
 	sky.cover = _cloud
 	sky.front = _front
 	sky.front_cover = _front_cloud
 	sky.stars *= 1.0 - _cloud
-	sky.haze = maxf(maxf(_fog, _rain * 0.6), _heat * 0.3)
+	var mist := _mist(delta) * MIST_THICK
+	var fog := maxf(_fog, mist)
+	sky.haze = maxf(maxf(fog, _rain * 0.6), _heat * 0.3)
 	env.ambient_light_color = env.ambient_light_color.lerp(grey * 1.1, dull * 0.7)
-	env.fog_light_color = env.fog_light_color.lerp(sky.horizon, maxf(dull, _fog))
+	env.fog_light_color = env.fog_light_color.lerp(sky.horizon, maxf(dull, fog))
 	env.background_color = sky.horizon
-	env.fog_density = _base_fog + _fog * _fog * 0.012
-	var mist := _mist() * MIST_THICK
+	env.fog_density = _base_fog + fog * fog * 0.012
+	mist *= MIST_LOW
 	if absf(mist - env.fog_height_density) > 0.002 or (mist == 0.0 and env.fog_height_density != 0.0):
 		env.fog_height_density = mist
 	Materials.set_wet(wet)
-	var air := Vector4(_rain, _heat * _sunny() * (1.0 - wet), 0.0, 0.0)
+	var air := Vector4(_rain, _heat * _sunny() * (1.0 - wet), _cloud, 0.0)
 	if not air.is_equal_approx(_told):
 		_told = air
 		RenderingServer.global_shader_parameter_set("air_now", air)

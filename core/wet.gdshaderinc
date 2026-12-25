@@ -1,7 +1,7 @@
 // What the weather leaves on the ground (core/weather.gd).
 
 global uniform float city_wet;  // 0 dry, 1 soaked
-global uniform vec4 air_now;  // x: how hard it rains, y: how hot the ground is (each 0 to 1)
+global uniform vec4 air_now;  // x: how hard it rains, y: how hot the ground is z: how grey the sky is (each 0 to 1)
 
 // How wet it is at a spot: the first drops leave it wet here and there, and it dries in
 // patches. `lot`: which spots are last to be wet and first to be dry (1), and the other way

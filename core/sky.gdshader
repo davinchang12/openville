@@ -64,13 +64,15 @@ void fragment() {
 			shelf = under * smoothstep(1.1, 0.1, past) * (1.0 - front * front) * front_cover;
 		}
 		float over = mix(cover, front_cover, under);
-		float edge = mix(0.56, 0.16, over);
-		hidden = smoothstep(edge, edge + mix(0.2, 0.34, over), thick) * smoothstep(0.015, 0.14, d.y);
+		float edge = mix(0.56, 0.07, over);
+		hidden = smoothstep(edge, edge + mix(0.2, 0.34, over), thick) * smoothstep(0.015, mix(0.14, 0.05, under), d.y);
 		// Thin parts let the light through, thick ones are dark underneath.
 		float lit = 1.0 - smoothstep(edge + 0.1, edge + 0.46, thick) * mix(0.65, 1.0, over);
-		cloud = mix(to_light(cloud_dark), to_light(cloud_lit), lit) * (1.0 - shelf * 0.6);
+		cloud = mix(to_light(cloud_dark), to_light(cloud_lit), lit);
+		// (Not yet over you, it is as dark as the sky will be under it.)
+		cloud = mix(cloud, vec3(dot(cloud, vec3(0.3, 0.5, 0.2))) * vec3(0.4, 0.45, 0.5), under * front_cover * (1.0 - cover)) * (1.0 - shelf * 0.5);
 		cloud += round_sun * pow(near_sun, 10.0) * (1.0 - hidden) * 0.8;
-		cloud = mix(low_sky, cloud, smoothstep(0.0, 0.3, d.y));
+		cloud = mix(low_sky, cloud, smoothstep(0.0, mix(0.3, 0.08, under * front_cover), d.y));
 	}
 	if (stars > 0.01) {
 		vec3 cell = floor(d * 110.0);
@@ -91,7 +93,8 @@ void fragment() {
 	if (flash > 0.15 && d.y > 0.0 && d.y < 0.5) {
 		// The bolt itself: a jagged way down out of the cloud.
 		float turned = atan(d.z, d.x) - bolt;
-		float off = atan(sin(turned), cos(turned)) + (texture(clouds, vec2(d.y * 0.9, bolt)).r - 0.5) * 0.22 + (texture(clouds, vec2(d.y * 5.0, bolt * 2.0)).r - 0.5) * 0.05;
+		float jag = abs(fract(d.y * 9.0 + bolt) - 0.5) * 0.1 + abs(fract(d.y * 23.0 + bolt * 3.0) - 0.5) * 0.04 + 0.05 * sin(d.y * 11.0 + bolt * 7.0);
+		float off = atan(sin(turned), cos(turned)) + jag;
 		sky += vec3(0.85, 0.88, 1.0) * smoothstep(0.004, 0.0005, abs(off)) * flash * 6.0;
 	}
 	// A touch of grain: a smooth sky shows steps on an 8-bit screen.
