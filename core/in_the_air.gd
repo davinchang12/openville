@@ -35,6 +35,7 @@ var _was_at := Vector3.ZERO
 var _moves := Vector3.ZERO
 var _look_up := 0.0
 var _dry := 0.0
+var _loud := {}  # a player -> how loud it is by now (0 to 1)
 var _hears_rain: AudioStreamPlayer
 var _hears_wind: AudioStreamPlayer
 
@@ -158,8 +159,12 @@ func _sound(rain: float, wind: float, delta: float) -> void:
 func _swell(player: AudioStreamPlayer, to: float, delta: float) -> void:
 	if to <= 0.002 and not player.playing:
 		return
-	var loud := move_toward(db_to_linear(player.volume_db), to, delta * 0.8)
-	player.volume_db = linear_to_db(maxf(loud, 0.0001))
+	var loud := move_toward(_loud.get(player, 0.0), to, delta * 0.8)
+	_loud[player] = loud
+	# (In a browser every set is a call out of the engine: only when there is a change to hear.)
+	var db := linear_to_db(maxf(loud, 0.0001))
+	if absf(db - player.volume_db) >= 0.05:
+		player.volume_db = db
 	if loud <= 0.002 and to <= 0.002:
 		player.stop()
 	elif not player.playing:
