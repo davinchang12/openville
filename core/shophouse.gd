@@ -81,6 +81,7 @@ var ground: Facade
 # The windows of the floors above, as they are laid out, and the holes they are in the wall.
 var _bays := []
 var _openings := []
+var _windows := []  # of the shop, with goods to go in: [x0, x1, y0, which of them first]
 
 
 func build(p_kit: RefCounted, p_width: float, p_floors: int, shop_name: String, p_corner: int, p_interior: bool, home_plate: String, sells: String, p_dice: Dictionary) -> void:
@@ -509,6 +510,8 @@ func _shop_front(sells: String) -> void:
 			"door": _door(hole)
 			"open": _open_front(hole, sells)
 			"shut": _shutter(hole, hole["y0"])
+	if not _windows.is_empty() and kit.takes(FINE):
+		kit.in_turn(_fill_windows.bind(sells))
 
 
 ## A lit window with `goods` in it (core/shop_window.gd). (Its back is drawn, there is no
@@ -530,20 +533,29 @@ func _show_window(hole: Dictionary, goods: String) -> void:
 		ground.bar("stud", x - 0.03, x + 0.03, y0, y1, -0.28, -0.22, frame)
 	if x1 > ground.from and x0 < ground.from + ground.arc():
 		return
-	kit.in_turn(_fill_window.bind(x0, x1, y0, goods, own.randi()))
+	_windows.append([x0, x1, y0, own.randi()])
+
+
+## What is in all of them, in one turn: the shapes are there already but for the first of a kind.
+func _fill_windows(goods: String) -> void:
+	for one: Array in _windows:
+		_fill_window(one[0], one[1], one[2], goods, one[3])
 
 
 func _fill_window(x0: float, x1: float, y0: float, goods: String, first: int) -> void:
-	if not kit.takes(FINE):
-		return
-	for level: float in ShopWindow.SHELVES.get(goods, [ShopWindow.COUNTER_Y] if goods in ShopWindow.COUNTERS else []):
-		ground.bar("rail", x0, x1, y0 + level - 0.045, y0 + level - 0.005, -0.25, -PANE, Color("a07a56"))
+	var room := x1 - x0
+	var left := ground.at(x0, y0, 0.0)
+	var rack: Array = ShopWindow.rack(kit, goods)
+	if not rack.is_empty():
+		kit.put(rack, Transform3D(left.basis * Basis.from_scale(Vector3(room, 1.0, 1.0)), left.origin), Color("a07a56"), "plastic", FINE)
 	var wide: float = ShopWindow.WIDE[goods]
-	var count := maxi(1, int((x1 - x0 - 0.05) / wide))
-	var size := minf(1.0, (x1 - x0 - 0.05) / wide)
+	var count := maxi(1, int((room - 0.05) / wide))
+	var size := minf(1.0, (room - 0.05) / wide)
+	var basis := left.basis * Basis.from_scale(Vector3(size, size, 1.0))
+	var from := left * Vector3(0, 0, -0.18)
 	for k in count:
 		var shown: Array = ShopWindow.display(kit, goods, (first + k) % ShopWindow.VARIANTS)
-		var place := ground.at(lerpf(x0, x1, (k + 0.5) / count), y0, -0.18) * Transform3D(Basis.from_scale(Vector3(size, size, 1.0)), Vector3.ZERO)
+		var place := Transform3D(basis, from + left.basis.x * (room * (k + 0.5) / count))
 		kit.put(shown[0], place, Color.WHITE, "paint", FINE)
 		if not shown[1].is_empty():
 			kit.put(shown[1], place, Color.WHITE, "light", FINE, shown[2])

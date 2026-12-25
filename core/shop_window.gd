@@ -35,6 +35,8 @@ const SHELVES := {
 const COUNTERS := ["bar", "cafe", "noodles", "sweets"]
 const COUNTER_Y := 0.66
 const ROW_Y := 0.5
+## How far the back of a window is from the front of the house (m).
+const BACK := 0.1
 
 const WOOD := Color("a98560")
 const DARK := Color("2f3136")
@@ -69,6 +71,16 @@ static func display(kit: RefCounted, kind: String, which: int) -> Array:
 					one.call(kind, y)
 			else:
 				one.call(kind)))
+
+
+## The boards all that stands on, 1 m long from x = 0 ([] where it has none): along the whole
+## of a window, and from its back (z = 0) out.
+static func rack(kit: RefCounted, kind: String) -> Array:
+	return CityShapes.keep(["rack", kind], func() -> Array:
+		var parts := []
+		for level: float in SHELVES.get(kind, [COUNTER_Y] if kind in COUNTERS else []):
+			parts.append([kit.unit("rail"), kit.sized(Vector3(1.0, 0.04, 0.25 - BACK), Vector3(0.5, level - 0.025, -(0.25 + BACK) * 0.5)), Color.WHITE])
+		return kit.joined(parts).slice(0, 2) if not parts.is_empty() else [])
 
 
 ## One shelf of it, ROW_Y high, for an open shop front: only of what stands on SHELVES.
