@@ -102,14 +102,23 @@ class Search:
 		_spread(goal, 0.0)
 
 	func from_end_of(lane: int) -> float:
+		seek(lane, far.size() * 8)
+		return far[lane]
+
+	## Goes on until it is known how far it is from the end of `lane`, for so many lanes at
+	## most. Returns how many of those are left, or -1 when it is not known yet.
+	func seek(lane: int, looks: int) -> int:
 		while not _settled[lane] and not _ids.is_empty():
+			if looks == 0:
+				return -1
+			looks -= 1
 			var cost := _costs[0]
 			var next := _pop()
 			if _settled[next]:
 				continue
 			_settled[next] = 1
 			_spread(next, cost + _lanes.lengths[next])
-		return far[lane]
+		return looks
 
 	## Whoever arrives where `lane` begins can take it, and is `cost` from the goal then.
 	func _spread(lane: int, cost: float) -> void:
@@ -533,6 +542,34 @@ func _from_start(lane: int, goal: Array) -> float:
 		var beside: float = goal[g + 1]
 		least = minf(least, beside if lane == goal_lane else lengths[lane] + _ends_to(goal_lane).from_end_of(lane) + beside)
 	return least
+
+
+## So many lanes are looked at in one picture to find the way for those who can wait for it.
+const LOOKS := 48
+var _looks := LOOKS
+var _looked_in := -1
+
+
+## Whether it is known how far `target` is for who drives on `lane`: if not, the search goes
+## on a bit. Ask again in the next picture. (From the other end of a city it goes over all of
+## its lanes; `metres_to` does that at once.)
+func seek(lane: int, target: Vector3) -> bool:
+	var goal := _goal(target)
+	if lane < 0:
+		return true
+	if _looked_in != Engine.get_process_frames():
+		_looked_in = Engine.get_process_frames()
+		_looks = LOOKS
+	for g in [0, 2]:
+		if goal[g] < 0:
+			continue
+		var search := _ends_to(goal[g])
+		for next in _leaving[to[lane]]:
+			var left := search.seek(next, _looks)
+			_looks = maxi(left, 0)
+			if left < 0:
+				return false
+	return true
 
 
 ## How far it is from the end of the lanes to the start of `goal` (see `_ways_to`).

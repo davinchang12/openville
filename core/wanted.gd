@@ -26,6 +26,7 @@ signal backup_called
 const Crimes := preload("res://core/crimes.gd")
 const Description := preload("res://core/description.gd")
 const Around := preload("res://core/around.gd")
+const Screen := preload("res://core/screen.gd")
 
 ## Heat needed for each star.
 const STAR_HEAT := [1.0, 3.0, 6.0, 10.0, 15.0]
@@ -462,7 +463,7 @@ func _process(delta: float) -> void:
 			_set_stars(0)
 			return
 	_backup_check -= delta
-	if _backup_check <= 0.0:
+	if _backup_check <= 0.0 and Screen.my_turn():
 		_backup_check = 1.0
 		_call_backup()
 

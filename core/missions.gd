@@ -68,6 +68,8 @@ var messages: Array[Dictionary] = []
 
 var _all: Array = []  # those of the region `_all_in`, in their order
 var _all_in := ""
+var _offered: Array = []  # those open to you, as things were at `_offered_as`
+var _offered_as := 0
 var _told := {}  # mission id -> true: they have rung about it
 var _tell_in := {}
 var _givers := {}  # person id -> CastMember
@@ -146,8 +148,14 @@ func lead_of(def: Dictionary) -> String:
 	return def.get("lead", world.systems["leads"].first())
 
 
+## Those open to you. (Asked as often as `all`, and worked out again only when what `open` goes by is not as it was.)
 func offered() -> Array:
-	return all().filter(open)
+	var now := hash([GameState.region_id, GameState.who, world.day_night.day, done, last_done, facts])
+	if now != _offered_as:
+		_offered_as = now
+		_offered = all().filter(open)
+		_offered.make_read_only()
+	return _offered
 
 
 ## What an "if" says: "name", "!name", "name=value", or all of a list of them.
@@ -482,8 +490,10 @@ func _ring_round(delta: float) -> void:
 func _other_side(delta: float) -> void:
 	var other: String = world.systems["leads"].other()
 	for def: Dictionary in all():
+		if not def.get("both", false) or lead_of(def) != other or done.has(def["id"]):
+			continue
 		var id := "for two " + String(def["id"])
-		if not def.get("both", false) or lead_of(def) != other or done.has(def["id"]) or _told.has(id) or not _comes_up(def):
+		if _told.has(id) or not _comes_up(def):
 			continue
 		_tell_in[id] = float(_tell_in.get(id, CALLS_AFTER)) - delta
 		if _tell_in[id] <= 0.0 and run == null:

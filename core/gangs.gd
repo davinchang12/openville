@@ -43,6 +43,7 @@ class Post:
 	var gang := ""
 	var members: Array[Node3D] = []
 	var places: Array[Vector3] = []
+	var to_come: Array[Vector3] = []  # where those stand who are not there yet
 	var middle := Vector3.ZERO
 	## "idle", "warned", "warned_twice", "fight".
 	var mood := "idle"
@@ -135,6 +136,11 @@ func helped_out(at: Vector3) -> void:
 
 
 func _process(delta: float) -> void:
+	for corner in corners:
+		if not corner.to_come.is_empty():
+			if Screen.my_turn():
+				_one_more(corner)
+			return  # (they are a gang once all of them are there)
 	_tick -= delta
 	if _tick > 0.0:
 		return
@@ -171,31 +177,40 @@ func _stand_somewhere() -> void:
 				continue
 			if camera and camera.is_position_in_frustum(spot["at"]) and gap < 75.0 and world.wanted._clear_line(here, spot["at"]):
 				continue
-			stand_at(gang, spot["at"], scenarios._inward(person._ring_points(person.block), spot["side"]))
+			stand_at(gang, spot["at"], scenarios._inward(person._ring_points(person.block), spot["side"]), false)
 			return
 
 
-## A few of a gang on a corner: one with his back to the houses, the others before him.
-func stand_at(gang: String, at: Vector3, to_the_houses: Vector3) -> Post:
-	var what: Dictionary = Content.kinds("gangs")[gang]
+## A few of a gang on a corner: one with his back to the houses, the others before him. All
+## of them at once, or one in a picture (`_one_more`).
+func stand_at(gang: String, at: Vector3, to_the_houses: Vector3, at_once := true) -> Post:
 	var corner := Post.new()
 	corner.gang = gang
 	corner.middle = at
 	var along := Vector3(-to_the_houses.z, 0.0, to_the_houses.x)
-	var places := [to_the_houses * 0.75, along * 0.95 - to_the_houses * 0.15, -along * 0.9 - to_the_houses * 0.25, along * 2.1 + to_the_houses * 0.6]
-	for i in rng.randi_range(3, 4):
-		var shirts: Array = what["shirts"]
-		var one := Strangers.make(world, self, rng, at + places[i], &"gang", {"shirt": String(shirts[i % shirts.size()]), "pants": what.get("pants", "dark"), "hijab": false})
-		one.set_meta(&"gang", gang)
-		if rng.randf() < float(what.get("armed", 0.0)):
-			one.arm("base.pistol")
-		one.fighter = true
-		corner.members.append(one)
-		corner.places.append(at + places[i])
-	for i in corner.members.size():
-		_settle(corner, i)
+	corner.to_come.assign([to_the_houses * 0.75, along * 0.95 - to_the_houses * 0.15, -along * 0.9 - to_the_houses * 0.25, along * 2.1 + to_the_houses * 0.6])
+	corner.to_come.resize(rng.randi_range(3, 4))
 	corners.append(corner)
+	while at_once and not corner.to_come.is_empty():
+		_one_more(corner)
 	return corner
+
+
+func _one_more(corner: Post) -> void:
+	var what: Dictionary = Content.kinds("gangs")[corner.gang]
+	var shirts: Array = what["shirts"]
+	var place: Vector3 = corner.middle + corner.to_come.pop_front()
+	var one := Strangers.make(world, self, rng, place, &"gang", {"shirt": String(shirts[corner.members.size() % shirts.size()]), "pants": what.get("pants", "dark"), "hijab": false})
+	one.set_meta(&"gang", corner.gang)
+	if rng.randf() < float(what.get("armed", 0.0)):
+		one.arm("base.pistol")
+	one.fighter = true
+	corner.members.append(one)
+	corner.places.append(place)
+	if corner.to_come.is_empty():
+		for i in corner.members.size():
+			if is_instance_valid(corner.members[i]):
+				_settle(corner, i)
 
 
 func _settle(corner: Post, i: int) -> void:

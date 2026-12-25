@@ -98,6 +98,7 @@ var _faces: Array = []  # what `_picture` shows: [Rect2, held, ready, icon] of e
 var _picture: ArrayMesh
 static var _kept := {}  # what a face is -> the Pen it was drawn with
 var _stick_picture: ArrayMesh
+var _you: Node
 
 
 func _ready() -> void:
@@ -149,8 +150,9 @@ func _on_phone(pos: Vector2) -> bool:
 func _touch_down(finger: int, pos: Vector2) -> void:
 	if _on_phone(pos):
 		return  # the phone's own buttons handle it
-	for i: int in _arranged():
-		var r := _button_rect(i)
+	var places := _arranged()
+	for i: int in places:
+		var r: Rect2 = places[i]
 		if pos.distance_to(r.get_center()) < r.size.x * 0.5 * FORGIVING:
 			var button := _button(i)
 			_button_fingers[finger] = button["action"]
@@ -249,8 +251,11 @@ static func _send(action: String, pressed: bool) -> void:
 
 # --- Which buttons, and where -------------------------------------------------------------
 
+## (Asked dozens of times in a look at which buttons there are.)
 func _player() -> Node:
-	return get_tree().get_first_node_in_group("player")
+	if not is_instance_valid(_you) or not _you.is_inside_tree():
+		_you = get_tree().get_first_node_in_group("player")
+	return _you
 
 
 ## Driving: the buttons mean their "wheel".
@@ -455,8 +460,9 @@ func _draw() -> void:
 	var dp := _dp()
 	draw_set_transform(-global_position)
 	var faces := []
-	for i: int in _arranged():
-		faces.append([_button_rect(i), _button_fingers.values().has(_button(i)["action"]), _button(i).get("icon", "") == "use", _icon(i)])
+	var places := _arranged()
+	for i: int in places:
+		faces.append([places[i], _button_fingers.values().has(_button(i)["action"]), _button(i).get("icon", "") == "use", _icon(i)])
 	if faces != _faces:
 		_faces = faces
 		_picture = _faces_of(faces, dp)
@@ -495,5 +501,5 @@ static func _face_of(wide: float, held: bool, ready: bool, icon: String, dp: flo
 		pen.face(Vector2.ZERO, radius, FACE_HELD if held else FACE_TOP, FACE_HELD if held else DISC)
 		pen.ring(Vector2.ZERO, radius - 0.8 * dp, 1.6 * dp, RING_READY if ready else RING)
 		Icons.lay(pen, icon, Vector2.ZERO, radius * 0.56, INK_HELD if held else ICON)
-		_kept[key] = pen
+		_kept[key] = pen.loose()
 	return _kept[key]

@@ -785,10 +785,11 @@ func _spawn_cops() -> void:
 		_add_cop(Vector2i(_cop_rng.randi_range(0, int(cfg.get("blocks_x", 3)) - 1), _cop_rng.randi_range(0, int(cfg.get("blocks_z", 3)) - 1)), false)
 
 
-func _add_cop(block: Vector2i, backup: bool, role := &"officer") -> Node3D:
+func _add_cop(block: Vector2i, backup: bool, role := &"officer", corner := -1) -> Node3D:
 	var skins: Array = region.get("npc_skins", ["skin"])
 	var cop: Node3D = PersonScript.new()
-	var corner := _cop_rng.randi_range(0, 3)
+	if corner < 0:
+		corner = _cop_rng.randi_range(0, 3)
 	var way := 1 if _cop_rng.randf() < 0.5 else -1
 	cop.setup(role, region.get("city", {}), block, corner, way, {"skin": String(skins[_cop_rng.randi() % skins.size()])})
 	cop.backup = backup
@@ -839,18 +840,17 @@ func spawn_backup_cop(near: Vector3) -> Node3D:
 	var around: Array = []
 	if plan.streamed:
 		# (Not from the far end of a big city: they would never get there.)
-		around = plan.blocks.filter(func(at: Vector2i) -> bool: return plan.distance(at, Vector2(near.x, near.z)) < cell * 2.5)
+		around = plan.blocks_near(Vector2(near.x, near.z), cell * 2.5)
 		if around.is_empty():
 			around = [plan.nearest_block(Vector2(near.x, near.z))]
 	for attempt in 8:
 		var block := Vector2i(_cop_rng.randi_range(0, int(cfg.get("blocks_x", 3)) - 1), _cop_rng.randi_range(0, int(cfg.get("blocks_z", 3)) - 1)) \
 				if around.is_empty() else around[_cop_rng.randi() % around.size()] as Vector2i
-		var cop: Node3D = _add_cop(block, true)
-		var spot: Vector3 = cop.global_position
+		var corner := _cop_rng.randi_range(0, 3)
+		var spot := plan.ring(block, PersonScript.ROLES[&"officer"]["look"]["lane"])[corner]
 		var hidden := camera == null or not camera.is_position_in_frustum(spot + Vector3.UP) or camera.global_position.distance_to(spot) > 70.0
 		if hidden and spot.distance_to(near) > cell * 0.8:
-			return cop
-		cop.free()
+			return _add_cop(block, true, &"officer", corner)
 	return null
 
 
