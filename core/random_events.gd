@@ -401,8 +401,14 @@ func one_of(name_of: String) -> Node3D:
 
 ## All of them, or those "foul", or those "decent".
 func of_the(kind := "") -> Array:
-	return _roles.keys().filter(func(name_of: String) -> bool:
-		return one_of(name_of) != null and (kind == "" or _roles[name_of].get("foul", false) == (kind == "foul"))).map(one_of)
+	var out := []
+	for name_of: String in _roles:
+		if kind != "" and _roles[name_of].get("foul", false) != (kind == "foul"):
+			continue
+		var who := one_of(name_of)
+		if who:
+			out.append(who)
+	return out
 
 
 func where_is(name_of: String) -> Vector3:
@@ -675,7 +681,7 @@ func _ask(all: Array, i: int) -> bool:
 	if so:
 		_on_to(rule["to"])
 		return false
-	if rules.hurt_by_another(rule, all):
+	if rules.by_another and not rules.is_told(rule, all):
 		_end("passed")
 		return false
 	return i + 1 < all.size()

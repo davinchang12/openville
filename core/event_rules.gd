@@ -39,6 +39,9 @@ const HAD_ENOUGH := 40.0
 
 var events: Node
 var world: Node
+## Whoever the rule asked last wants unhurt lies there by a blow that was not yours: a stray
+## bullet, a car, a quarrel of theirs.
+var by_another := false
 
 
 func _init(p_events: Node) -> void:
@@ -47,6 +50,7 @@ func _init(p_events: Node) -> void:
 
 
 func so(rule: Dictionary) -> bool:
+	by_another = false
 	var asked: Variant = rule["if"]
 	for check: String in (asked if asked is Array else [asked]):
 		if not _is(check, rule):
@@ -78,7 +82,11 @@ func _is(check: String, rule: Dictionary) -> bool:
 		"down":
 			return _those(rule, "").any(func(one: Node3D) -> bool: return one.state in ["down", "thrown"])
 		"hurt":
-			return _those(rule, "decent").any(_harmed)
+			for one: Node3D in _those(rule, "decent"):
+				if _harmed(one):
+					return true
+				by_another = by_another or one.state in ["down", "thrown"]
+			return false
 		"scared":
 			return who != null and who.state == "flee"
 		"bold":
@@ -142,14 +150,10 @@ func _out_of_it(one: Node3D) -> bool:
 	return one.state in ["down", "thrown", "flee"] or (one.health <= HAD_ENOUGH and _harmed(one))
 
 
-## A rule about somebody "hurt", and they lie there, by a blow that was not yours: a stray
-## bullet, a car, a quarrel of theirs. (Unless one of `all` is about whoever is down.)
-func hurt_by_another(rule: Dictionary, all: Array) -> bool:
-	if not (rule["if"] is String and rule["if"] == "hurt") or all.any(func(other: Dictionary) -> bool:
-			return other["if"] is String and other["if"] == "down" and other.get("who", rule.get("who", "")) == rule.get("who", "")):
-		return false
-	return _those(rule, "decent").any(func(one: Node3D) -> bool:
-		return one.state in ["down", "thrown"] and not _harmed(one))
+## Is one of `all` about "who" of this one being down?
+func is_told(rule: Dictionary, all: Array) -> bool:
+	var who: String = rule.get("who", "")
+	return all.any(func(other: Dictionary) -> bool: return other["if"] is String and other["if"] == "down" and other.get("who", who) == who)
 
 
 ## By you: they hold it against you, or lie there because of you.

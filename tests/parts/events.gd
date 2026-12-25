@@ -973,18 +973,24 @@ func _what_it_costs() -> void:
 
 
 ## What the dearest picture takes of those between one look and the next (us): each by its place in
-## that, over a hundred looks, so that one that is dear every time is not lost among the cheap ones.
+## that, the middle one of a hundred looks, so that one that is dear every time is not lost among the
+## cheap ones, and a hiccup of the machine counts for nothing.
 func _dearest_picture() -> float:
-	var sums := PackedFloat32Array()
-	sums.resize(int(_events.EVERY * 60.0))
+	var took: Array[PackedInt32Array] = []
+	for k in int(_events.EVERY * 60.0):
+		took.append(PackedInt32Array())
 	for n in 100:
 		_events._tick = 0.0
 		_events.in_stage = -1000.0
-		for k in sums.size():
+		for k in took.size():
 			var from := Time.get_ticks_usec()
 			_events._process(1.0 / 60.0)
-			sums[k] += Time.get_ticks_usec() - from
-	return Array(sums).max() / 100.0
+			took[k].append(Time.get_ticks_usec() - from)
+	var most := 0.0
+	for each in took:
+		each.sort()
+		most = maxf(most, (each[49] + each[50]) * 0.5)
+	return most
 
 
 static func _took(what: Callable) -> float:
