@@ -20,6 +20,9 @@ const BARS := 0.125
 ## Nobody means to skip a scene in its first moment.
 const SKIP_AFTER := 0.6
 const WALK := 1.7
+## Half of the longest car, and some (m).
+const CARS_WITHIN := 7.0
+const ROOM := 0.3
 
 var over := false
 var run: Node
@@ -35,6 +38,7 @@ var _bars: CanvasLayer
 var _walks := {}  # who -> [Node3D, to]
 var _your_pose := "stand"
 var _your_walk := Vector3.INF
+var _unseen: Array[Node3D] = []  # cars that were in the way, not drawn until it is over
 
 
 func setup(p_run: Node, p_def: Dictionary) -> void:
@@ -187,7 +191,22 @@ func _aim() -> void:
 	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(look, from, 1))
 	if not hit.is_empty() and look.distance_to(hit["position"]) > 1.0:
 		from = hit["position"] + (look - from).normalized() * 0.3
+	_clear_the_view(from, look)
 	_camera.look_at_from_position(from, look)
+
+
+## The camera often stands on the road, and the traffic does not know: a car round it, or between
+## it and what it looks at, is not drawn. (One that is looked at is.)
+func _clear_the_view(from: Vector3, look: Vector3) -> void:
+	for group: StringName in [&"vehicle", &"on_wheels"]:
+		for car: Node3D in Nearby.along(group, from, look, CARS_WITHIN):
+			if not is_instance_valid(car) or not car.visible:
+				continue
+			var into := car.global_transform.affine_inverse()
+			var box: AABB = car.hull.grow(ROOM)
+			if not box.has_point(into * look) and (box.has_point(into * from) or box.intersects_segment(into * from, into * look) != null):
+				car.visible = false
+				_unseen.append(car)
 
 
 func _input(event: InputEvent) -> void:
@@ -214,6 +233,10 @@ func skip() -> void:
 func close() -> void:
 	if _camera == null:
 		return
+	for car: Variant in _unseen:
+		if is_instance_valid(car):
+			car.visible = true
+	_unseen.clear()
 	var world: Node = run.world
 	world.player.movers.erase(self)
 	world.player._model.set_pose("stand")

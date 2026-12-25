@@ -19,6 +19,7 @@ func run(t: Node) -> void:
 			played += 1
 	t.check(played > 5 and here.size() > 20, "%d were played in the first streets and %d here" % [here.size(), played])
 	await _one_plane_to_a_hangar()
+	await _nothing_stands_before_a_scene()
 	_from_the_first_to_the_last()
 	_what_is_said_of_it()
 	await _heard_in_the_street()
@@ -38,6 +39,35 @@ func _one_plane_to_a_hangar() -> void:
 		return plane and one.get("vehicle_id") == "base.nightjar" and one.global_position.distance_to(plane.global_position) < 12.0)
 	_t.check(there.size() == 1 and plane.health > 99.0, "loaded in the middle of that job, one plane stands in the hangar, and whole (%d, %.0f)" % [there.size(), plane.health if plane else -1.0])
 	_missions.leave()
+	_missions.restore({})
+	await _moment()
+
+
+## A car that stops where a scene has its camera is not in the picture, and is there again after.
+func _nothing_stands_before_a_scene() -> void:
+	var quick: bool = _missions.quick
+	_missions.quick = false
+	_missions.start("bayport.first_of_the_month")
+	for k in 180:
+		if _missions.run and _missions.run.playing():
+			break
+		await _t.frames(1)
+	var plays: bool = _missions.run != null and _missions.run.playing()
+	_t.check(plays, "the story begins with a scene")
+	if plays:
+		var eye: Vector3 = _missions.run._scene._camera.global_position
+		var back: Vector3 = _missions.run._scene._camera.global_basis.z
+		var out := Vector3(back.x, 0.0, back.z).normalized()
+		var before: Node3D = _main.spawn_taken_vehicle("base.hatchback", Vector3(eye.x, 0.1, eye.z), 0.0)
+		var behind: Node3D = _main.spawn_taken_vehicle("base.hatchback", Vector3(eye.x, 0.1, eye.z) + out * 9.0, 0.0)
+		await _t.frames(5)
+		_t.check(not before.visible and behind.visible, "a car round its camera is not drawn, one behind it is (%s, %s)" % [before.visible, behind.visible])
+		_missions.run.stop_playing()
+		_t.check(before.visible, "and when the scene is over the car stands there again")
+		before.queue_free()
+		behind.queue_free()
+	_missions.leave()
+	_missions.quick = quick
 	_missions.restore({})
 	await _moment()
 
