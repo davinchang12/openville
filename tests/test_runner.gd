@@ -7284,6 +7284,35 @@ func _round_a_bend(highway: Node, lanes: RefCounted) -> void:
 		highway.retire(lorry)
 		if parked:
 			parked.queue_free()
+	# With the road to itself: it takes the bend as slowly as one does, and drives on.
+	# (You stand well out of its way, outside the bend.)
+	var ahead := (points[at_point + 1] - points[at_point]).normalized()
+	var inwards := Vector3(-ahead.z, 0.0, ahead.x)
+	inwards *= signf(inwards.dot(points[at_point + 3] - points[at_point]))
+	var beside := points[at_point] - inwards * 25.0
+	beside.y = highway.ground(beside.x, beside.z) + 0.5
+	var quickest := {"base.truck": 0.0, "base.sedan": 0.0}
+	var through := 0
+	for id: String in quickest:
+		for car in highway.cars():
+			highway.retire(car)
+		player.global_position = beside
+		player.velocity = Vector3.ZERO
+		var first := maxi(at_point - 5, 0)
+		var one: Node3D = load("res://core/traffic_car.gd").new()
+		one.setup(highway, id, Content.vehicles[id], at_lane, first + 1, points[first], 13.7)
+		highway.add_child(one)
+		one.speed = 13.7
+		for step in 900:
+			await frames(1)
+			if one.global_position.distance_to(points[at_point + 2]) < 5.0:
+				quickest[id] = maxf(quickest[id], one.speed)
+			if one.global_position.distance_to(points[at_point + 5]) < 5.0:
+				through += 1
+				break
+		highway.retire(one)
+	check(through == 2 and quickest["base.truck"] > 3.0 and quickest["base.truck"] < quickest["base.sedan"] and quickest["base.sedan"] < 10.0,
+			"and with nobody there it slows for the bend, a lorry more than a car, and is through it (%s m/s in it, from 13.7; %d of 2 through)" % [quickest, through])
 	player.global_position = from_here
 	player.velocity = Vector3.ZERO
 	_main.terrain.build_near_now(from_here)
