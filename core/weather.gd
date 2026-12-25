@@ -319,7 +319,8 @@ func _apply(delta: float) -> void:
 	if absf(mist - env.fog_height_density) > 0.002 or (mist == 0.0 and env.fog_height_density != 0.0):
 		env.fog_height_density = mist
 	Materials.set_wet(wet)
-	var air := Vector4(_rain, _heat * _sunny() * (1.0 - wet), _cloud, 0.0)
+	Materials.gloom = maxf(smoothstep(0.1, 0.4, _rain), smoothstep(0.5, 0.9, _fog))
+	var air := Vector4(_rain, _heat * _sunny() * (1.0 - wet), _cloud, Materials.gloom)
 	if not air.is_equal_approx(_told):
 		_told = air
 		RenderingServer.global_shader_parameter_set("air_now", air)
@@ -351,6 +352,11 @@ func _lightning(delta: float, sun: DirectionalLight3D, sky: Node3D, env: Environ
 ## Does one get wet out there?
 func raining() -> bool:
 	return _rain >= RAINS
+
+
+## How many of those who would be out on a dry day still are.
+func who_goes_out() -> float:
+	return 1.0 - 0.5 * smoothstep(RAINS, 1.0, _rain)
 
 
 ## A day to fly a small plane for the fun of it.

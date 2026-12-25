@@ -472,6 +472,11 @@ func set_wet(amount: float) -> void:
 	RenderingServer.global_shader_parameter_set("city_wet", wet)
 
 
+## How bad it is to see in, in rain and fog (0 to 1): drivers have their lamps on, and go slower
+## (core/weather.gd sets it).
+var gloom := 0.0
+
+
 ## Windows glow warmly at night; lamps get brighter.
 func set_night(amount: float) -> void:
 	night = clampf(amount, 0.0, 1.0)
@@ -487,8 +492,8 @@ func _light(m: StandardMaterial3D) -> void:
 
 
 ## How strongly a lamp shines now: by day it is only seen to be on.
-func lamp_energy() -> float:
-	var energy := 0.3 + night * 4.0
+func lamp_energy(dark := night) -> float:
+	var energy := 0.3 + dark * 4.0
 	# (The Compatibility renderer takes this too the way a screen shows it, not as light.)
 	return pow(energy, 1.0 / 2.2) if _screen_colors else energy
 

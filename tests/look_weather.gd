@@ -17,6 +17,8 @@ func run(look: Node) -> void:
 	_sky = _main.weather
 	_main.day_night.paused = true
 	await _streets()
+	if _main.systems.has("scenarios"):
+		await _people()
 	if _main.world_gen:
 		await _by_the_sea()
 		await _marsh()
@@ -56,6 +58,23 @@ func _streets() -> void:
 		await _look._shot("weather_mirage", Vector3(-1.5, 1.5, 46), Vector3(-1.5, 1.0, -60), 45)
 	_look._sky_now("clear", 0.6)
 	await _look._shot("weather_puddles", Vector3(2.5, 1.6, 44), Vector3(5.0, 0.0, 34), 60)
+
+
+## Those who are out in it.
+func _people() -> void:
+	_main.systems["events"]._next_in = INF
+	_look._sky_now("rain", 1.0)
+	for hour: float in ([12.0] if Materials.high_quality else [12.0, 21.0]):
+		_main.day_night.set_time(hour)
+		await _look._go(Vector3(66, 0, 66))
+		_look._stand(Vector3(66, 3, 52))
+		await _look._wait(700)
+		var when := "" if hour < 18.0 else "_night"
+		await _look._where_they_are("weather_people" + when, _look._busiest())
+		var up: Array = _main.npc_root.get_children().filter(func(p: Node3D) -> bool: return p.visible and String(p.job.get("scenario", {}).get("id", "")) == "base.umbrella_up")
+		if not up.is_empty():
+			var one: Node3D = up[0]
+			await _look._shot("weather_umbrella" + when, one.global_position + one.global_basis * Vector3(1.6, 1.7, -3.4), one.global_position + Vector3.UP * 1.25, 50)
 
 
 func _by_the_sea() -> void:

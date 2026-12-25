@@ -1,7 +1,7 @@
 extends RefCounted
 ## The weather (core/weather.gd) as you would notice it: a date has its own and the forecast
 ## knows it, a storm is seen coming before it is felt, wet streets cost grip until they have
-## dried, and one wind moves whatever there is to move.
+## dried, one wind moves whatever there is to move, and people go in out of the rain.
 
 const Weather := preload("res://core/weather.gd")
 const Wind := preload("res://core/wind.gd")
@@ -29,6 +29,8 @@ func run(t: Node) -> void:
 	t.quickly(false)
 	await _under_a_roof()
 	_what_it_takes()
+	await _people_mind_it()
+	await _they_leave_the_beach()
 
 
 ## Until `what` is so, or so many seconds of the game have gone by: how long it took, or -1.
@@ -195,6 +197,73 @@ func _under_a_roof() -> void:
 	await _t.frames(3)
 	_t.check(_sky._air._how_dry(Vector3(40, 300, 40)) > 2.0 and _sky._air._how_dry(Vector3(50, 300, 40)) == 0.0, "under a roof no drop falls beside you, next to it they do")
 	roof.queue_free()
+
+
+# --- People ---------------------------------------------------------------------------------
+
+## Those of the street that have the rain in mind: under an umbrella, a paper or a roof.
+func _minding() -> Array:
+	return _walkers().filter(func(p: Node3D) -> bool: return p.job.get("scenario", {}).get("wet", false))
+
+
+func _walkers() -> Array:
+	return _main.npc_root.get_children().filter(func(p: Node3D) -> bool: return p.role == &"pedestrian" and p.state in ["walk", "busy"])
+
+
+func _people_mind_it() -> void:
+	_main = await _t.world(true)
+	_sky = _main.weather
+	_clock = _main.day_night
+	_clock.paused = true
+	_clock.set_time(13.0)
+	_sky.at_once("clear", 0.0)
+	_main.systems["events"].process_mode = Node.PROCESS_MODE_DISABLED
+	var scenarios: Node = _main.systems["scenarios"]
+	await _until(func() -> bool: return not scenarios._starting, 3.0)
+	_t.check(_minding().is_empty(), "nobody has an umbrella up under a blue sky")
+	var car: Node3D = _main.traffic.cars()[0]
+	var fair: float = car.mind.cruise(10.0)
+	# Someone with a shop to stand at on their side of the block.
+	var one: Node3D = null
+	var spot := {}
+	for person: Node3D in _walkers():
+		for place: Dictionary in scenarios.spots(person) if one == null else []:
+			if place["place"] == "front":
+				one = person
+				spot = place
+	_t.check(one != null, "somebody has a shop on their round")
+	_t.quickly()
+	_sky.at_once("rain")
+	await _until(func() -> bool: return _minding().size() * 2 > _walkers().size(), 20.0)
+	_t.check(_minding().size() * 2 > _walkers().size(), "it rains, and most of them do something about it (%d of %d)" % [_minding().size(), _walkers().size()])
+	var dressed := _minding().all(func(p: Node3D) -> bool: return p.job["scenario"]["place"] != "round" or (p._body.pose in ["umbrella", "shield"] and p._body.get_meta(&"prop", "") != ""))
+	_t.check(dressed, "whoever walks on has something over the head")
+	_t.check(car.mind.cruise(10.0) < fair * 0.85 and _sky.who_goes_out() < 0.8, "drivers go slower, and fewer people come out")
+	if one:
+		one.position = spot["at"] + (one._ring[one._index] - spot["at"]).limit_length(3.0)
+		one.job = {}
+		one.state = "walk"
+		one.visible = true
+		var goes: bool = scenarios.begin(Content.kinds("scenarios")["base.wait_under_awning"].merged({"people": [1, 1]}, true), spot, one, false)
+		var there := await _until(func() -> bool: return one._arrived, 10.0)
+		_t.check(goes and there >= 0.0 and one.position.distance_to(spot["at"]) < 0.4, "someone runs for a shop's awning and stands under it")
+	_sky.at_once("clear", 0.0)
+	var over := await _until(func() -> bool: return _minding().is_empty(), 20.0)
+	_t.check(over >= 0.0 and (one == null or one._body.get_meta(&"prop", "") == ""), "it stops, and they come out again with nothing in their hands (%.0f s)" % over)
+
+
+func _they_leave_the_beach() -> void:
+	var scenarios: Node = _main.systems["scenarios"]
+	var start: Vector3 = _main.pier.get_meta("start")
+	_main.player.global_position = start + Vector3.UP * 0.3
+	_main.player.velocity = Vector3.ZERO
+	await _until(func() -> bool: return scenarios._visitors.size() >= 3, 20.0)
+	_t.check(scenarios._visitors.size() >= 3, "there are people on the beach")
+	_sky.at_once("rain")
+	var gone := await _until(func() -> bool: return scenarios._visitors.all(func(v: Variant) -> bool: return not is_instance_valid(v) or v.is_queued_for_deletion() or v.job.has("home")), 10.0)
+	await _until(func() -> bool: return false, 3.0)
+	_t.check(gone >= 0.0 and scenarios._visitors.all(func(v: Variant) -> bool: return not is_instance_valid(v) or v.job.has("home")), "it rains, and all of them leave it")
+	_t.quickly(false)
 
 
 ## What a picture's worth of it takes. (Said, not held against anything: machines differ.)

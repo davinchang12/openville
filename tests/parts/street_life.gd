@@ -135,7 +135,7 @@ func _noon() -> void:
 	var ids := {}
 	for hour: float in [7.0, 13.0, 23.0]:
 		_main.day_night.set_time(hour)
-		_main.weather.state = "clear"
+		_main.weather.at_once("clear")
 		scenarios._on_at = -INF
 		scenarios._look_at_the_clock()
 		ids[hour] = scenarios._on.map(func(what: Dictionary) -> String: return what["id"])
