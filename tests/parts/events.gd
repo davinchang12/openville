@@ -6,6 +6,7 @@ extends RefCounted
 
 const Strangers := preload("res://core/strangers.gd")
 const TrafficCar := preload("res://core/traffic_car.gd")
+const Ground := preload("res://core/places.gd")
 
 ## A bit of pavement by a road, and up that pavement (tests/parts/street_life.gd).
 const PAVEMENT := Vector3(59.65, 0.15, 26.0)
@@ -17,6 +18,9 @@ const PAVEMENT := Vector3(59.65, 0.15, 26.0)
 ##   take, pull_up, race, lose  their car; yours beside theirs; first at the finish; last
 ##   cop WHO                    an officer comes by
 ##   pick                       what lies there
+##   with WHO                   beside them, on the side of the road
+##   alongside                  your boat by theirs
+##   flew, fell                 off the ramp again, and down on your wheels or not
 ##   there WHO                  they are where they wanted to go
 ##   crowd                      people come by
 ##   bold, timid WHO            of this nature
@@ -63,6 +67,17 @@ const PLAY := {
 	"your_fault": {
 		"settled": [["by", "driver"]], "broke": [["purse", 10], ["by", "driver"]], "swings": [["bold", "driver"], ["late"]], "noted": [["timid", "driver"], ["late"]],
 		"drove_off": [["away", 60]], "stolen": [["take"]], "worse": [["hit", "driver"]]},
+	"lost_wallet": {
+		"given_back": [["pick"], ["by", "owner"]], "kept": [["pick"], ["away", 80]], "found_it": [["late"]], "worse": [["hit", "owner"]]},
+	"shakedown": {
+		"paid": [["by", "keeper"]], "short": [["purse", 10], ["by", "keeper"]], "joined": [["with", "two"]],
+		"driven_off": [["down", "one"], ["down", "two"]], "collected": [["late"]], "worse": [["hit", "keeper"]]},
+	"stunt_fan": {
+		"filmed": [["flew"]], "fell": [["fell"]], "gave_up": [["late"]], "worse": [["hit", "fan"]]},
+	"lost_hiker": {
+		"there": [["by", "hiker"], ["there", "hiker"]], "left_there": [["by", "hiker"], ["away", 90]], "rangers": [["late"]], "worse": [["hit", "hiker"]]},
+	"adrift": {
+		"refuelled": [["alongside"]], "stolen": [["take"]], "coastguard": [["late"]]},
 }
 const PURSE := 500
 
@@ -76,6 +91,7 @@ var _said: Array[String] = []
 var _yours: Node3D
 var _cars := 0
 var _passers_by: Array[Node3D] = []
+var _out_there := {}  # "wild", "water" -> a spot of that kind
 
 
 func run(t: Node) -> void:
@@ -88,8 +104,13 @@ func run(t: Node) -> void:
 	_send_them_off(true)
 	for id: String in kinds:
 		await _every_end(kinds[id])
+	await _whose_doing()
+	await _no_more_shots()
 	_send_them_off(false)
 	await _no_sign_of_it_first()
+	await _each_in_its_place()
+	await _the_boat_waits()
+	await _whose_street_it_is()
 	await _over_the_days()
 	await _somebody_you_know()
 	await _word_from_them()
@@ -158,6 +179,13 @@ func _fresh() -> void:
 	for cop: Node in _main.get_tree().get_nodes_in_group("police"):
 		cop.queue_free()
 	_events.restore({})
+	for one: Node in _events.get_children():
+		if one.is_in_group("npc"):
+			one.queue_free()  # (of the story before, on their way: one of them may still have a gun)
+	for boat: Variant in _main.systems["sea_traffic"].boats:
+		if is_instance_valid(boat):
+			boat.queue_free()
+	_main.systems["sea_traffic"].boats.clear()
 	_events._next_in = INF
 	_after.restore({})
 	_main.systems["robbery"].past.clear()
@@ -181,7 +209,22 @@ func _stand(at: Vector3) -> void:
 		_player.exit_vehicle()
 	_player.get_up()
 	_player.velocity = Vector3.ZERO
+	if not _main.world_gen.in_city(at.x, at.z):
+		at.y = Ground.ground(_main, at)
 	_player.global_position = Vector3(at.x, at.y + 0.05, at.z)
+
+
+## You there, in your boat if you are in one.
+func _be(at: Vector3) -> void:
+	if not _afloat():
+		_stand(at)
+		return
+	_yours.speed = 0.0
+	_yours.global_position = Vector3(at.x, _main.water.level, at.z)
+
+
+func _afloat() -> bool:
+	return _yours != null and is_instance_valid(_yours) and _player.vehicle == _yours and _yours.def.get("water", false)
 
 
 ## Until `what` is so, or so many seconds of the game have gone by; `meanwhile` as it goes. True: it
@@ -223,7 +266,7 @@ func _play(what: Dictionary, kind: String, how: String, steps: Array) -> String:
 		if step[0] == "purse":
 			GameState.money = int(step[1])
 			continue
-		hat = hat or step[0] == "pick"
+		hat = hat or (step[0] == "pick" and kind == "busker")
 		var on := [_events.stage]
 		if step[0] in ["bold", "timid", "down"]:
 			_do(step)
@@ -231,12 +274,16 @@ func _play(what: Dictionary, kind: String, how: String, steps: Array) -> String:
 		var moved := await _until(func() -> bool: return _events.now_on.is_empty() or _events.stage != on[0], 60.0 if step[0] != "police" else 145.0, _do.bind(step))
 		if not moved:
 			return "nothing comes of '%s' at '%s'%s" % [" ".join(step), _events.stage, _who_came() if step[0] == "police" else ""]
+		if step[0] == "crowd" and _events.ended != how:
+			return "ends as '%s'; %s" % [_events.ended, _crowd_was]
 	if not await _until(func() -> bool: return _events.now_on.is_empty(), 4.0):
 		return "goes on at '%s'" % _events.stage
 	if _events.ended != how:
 		return "ends as '%s'" % _events.ended
 	return _what_you_have_of_it(kind, end, how, hat)
 
+
+var _crowd_was := ""
 
 func _who_came() -> String:
 	var said := "; still to be rung %s" % [_events._to_call]
@@ -292,15 +339,60 @@ func _begin(what: Dictionary) -> bool:
 			if not _events.places.may_be_robbed(counter) or not _events.begin(what, _events.places.at_the_till(counter)):
 				return false
 			_stand((counter["door"] as Transform3D).origin)
+		"ramp":
+			var jumps: Node = _main.systems["stunt_jumps"]
+			var id: String = jumps._ramps.keys()[0]
+			_stand(jumps.ramp(id).global_transform * Vector3(0, 0, 30))
+			await _t.frames(3)
+			jumps.flown.emit(id, 20.0, true)
+			await _until(func() -> bool: return not _events.now_on.is_empty(), 1.0)
+		"wild", "water":
+			var spot := await _spot_out_there(what)
+			if spot.is_empty():
+				return false
+			if what["place"] == "water":
+				_yours = _main.spawn_vehicle("base.speedboat", spot["at"] + Vector3(0, 0, 20), 0.0, "test:events:boat")
+				_player.enter_vehicle(_yours)
+			_be(spot["at"] + Vector3(0, 0, 20))
+			if not _events.begin(what, spot):
+				return false
 		_:
 			_stand(PAVEMENT + Vector3(0, 0, 34))
-			if not _events.begin(what, {"at": PAVEMENT, "yaw": PI * 0.5}):
+			if not _events.begin(what, {"at": PAVEMENT, "yaw": PI * 0.5, "gang": Content.kinds("gangs").keys()[0]} if what.get("turf", false) else {"at": PAVEMENT, "yaw": PI * 0.5}):
 				return false
 			await _t.frames(20)
 			if _events.stage != "set":
 				return false
 			_stand(PAVEMENT + Vector3(0, 0, 13))
 	return await _until(func() -> bool: return _events.stage != "set", 4.0)
+
+
+## Where the game itself finds one out of town, looked for from one place after the other ({}: nowhere).
+func _spot_out_there(what: Dictionary) -> Dictionary:
+	var place: String = what["place"]
+	if not _out_there.has(place):
+		_out_there[place] = {}
+		var from: Array[Vector3] = []
+		if place == "wild":
+			for edge: Dictionary in _main.world_gen.roads.edges:
+				var points: PackedVector3Array = edge["points"]
+				for n: float in [0.3, 0.5, 0.7]:
+					from.append(points[int(points.size() * n)] + Vector3(30, 0, 30))
+		else:
+			for n in 30:
+				from.append(Vector3(180.0 + (n % 10) * 25.0, 0.0, 20.0 + (n / 10) * 60.0))
+		for here in from:
+			_stand(here)
+			if not _events.places.could(what):
+				continue
+			for n in 10:
+				var spot: Dictionary = _events.places.find(what)
+				if not spot.is_empty():
+					_out_there[place] = spot
+					_main.terrain.build_near_now(spot["at"])
+					await _t.frames(3)
+					return spot
+	return _out_there[place]
 
 
 ## Your car into the back of theirs, no harder than a dent.
@@ -343,10 +435,10 @@ func _do(step: Array) -> void:
 			if who:
 				_stand(who.global_position + Vector3(0.0, 0.0, 0.9))
 		"away":
-			var off: Vector3 = PAVEMENT + Vector3(0, 0, float(step[1])) if _events.shop() == "" else _events.where + Vector3(0, 0, float(step[1]))
+			var off: Vector3 = PAVEMENT + Vector3(0, 0, float(step[1])) if _events.shop() == "" and _events.now_on["place"] != "wild" else _events.where + Vector3(0, 0, float(step[1]))
 			_stand(off)
 		"late":
-			_stand(_events.where + Vector3(0, 0, 13.0))
+			_be(_events.where + Vector3(0, 0, 13.0))
 			_events.in_stage += 1000.0
 		"hit":
 			_stand(_events.where_is(name_of) + Vector3(0.0, 0.0, 1.4))
@@ -360,8 +452,20 @@ func _do(step: Array) -> void:
 		"cop":
 			if _main.get_tree().get_nodes_in_group("police").is_empty():
 				_main.spawn_cop_at(who.global_position + Vector3(0, 0, 5))
+		"with":
+			_stand(who.global_position + Vector3(-1.4, 0.0, 0.0))
+		"alongside":
+			_be(_events.cars[0].global_position + _events.cars[0].global_basis.x * 6.0)
+		"flew", "fell":
+			var jumps: Node = _main.systems["stunt_jumps"]
+			jumps.flown.emit(jumps._ramps.keys()[0], 20.0, step[0] == "flew")
 		"take":
-			if is_instance_valid(_events.cars[0]) and not _events.cars[0].is_queued_for_deletion():
+			if _afloat():
+				_player.exit_vehicle()
+				_events.cars[0].got_in(_player)
+			elif _player.vehicle == _events.cars[0]:
+				return
+			elif is_instance_valid(_events.cars[0]) and not _events.cars[0].is_queued_for_deletion():
 				_stand(_events.cars[0].door().origin)
 				_events.cars[0].got_in(_player)
 		"pull_up":
@@ -406,7 +510,14 @@ func _keep_down(who: Node3D) -> void:
 ## Somebody walks past, now and then.
 func _people_come_by() -> void:
 	var who: Node3D = _events.one_of("busker")
-	_stand(who.global_position + Vector3(0, 0, 3.0))
+	_stand(who.global_position + Vector3(-3.0, 0, 0))
+	var states := {}
+	for one: Variant in _passers_by:
+		var said := "gone"
+		if is_instance_valid(one):
+			said = "%s%s%s" % [one.state, "" if _events.Scenarios.idle(one) else "!", " near" if _flat(one.global_position, who.global_position) < 8.0 else ""]
+		states[said] = states.get(said, 0) + 1
+	_crowd_was = "%d watch, of those who came by %s" % [_events.watchers(who).size(), states]
 	if Nearby.around(&"npc", who.global_position, 8.0).filter(func(one: Node3D) -> bool: return one.state == "walk" and _flat(one.global_position, who.global_position) < 8.0).size() < 4 and _passers_by.size() < 40:
 		var one: Node3D = Strangers.make(_main, _main.npc_root, _rng, who.global_position + Vector3(0, 0, 4.5 + _rng.randf() * 3.0), &"pedestrian", {})
 		one.backup = false  # (somebody who lives here: whoever is sent for has no time to stop)
@@ -427,7 +538,7 @@ func _no_sign_of_it_first() -> void:
 	var kinds := Content.kinds("events")
 	for id: String in kinds:
 		var what: Dictionary = kinds[id]
-		if not what.has("mark") or what["place"] == "till":
+		if not what.has("mark") or what["place"] in ["till", "ramp", "water"]:
 			continue
 		_fresh()
 		_stand(PAVEMENT + Vector3(0, 0, 60))
@@ -453,6 +564,103 @@ func _no_sign_of_it_first() -> void:
 	await _t.frames(60)
 	_t.check(_events.now_on.is_empty(), "nothing of the kind while the police are after you")
 	_main.wanted.stars = 0
+
+
+## Nobody is lost in the middle of the city, nor adrift on its streets.
+func _each_in_its_place() -> void:
+	_fresh()
+	var kinds := Content.kinds("events")
+	var hiker: Dictionary = kinds["base.lost_hiker"]
+	var adrift: Dictionary = kinds["base.adrift"]
+	var could := func(ids: Array) -> Array: return ids.filter(func(id: String) -> bool: return _events.that_fit().any(func(what: Dictionary) -> bool: return what["id"] == id))
+	var some := ["base.lost_hiker", "base.adrift", "base.busker", "base.lost_wallet"]
+	_main.day_night.time_of_day = 16.0
+	_stand(PAVEMENT)
+	await _t.frames(3)
+	_t.check(could.call(some) == ["base.busker", "base.lost_wallet"], "in the street there is what belongs there (%s)" % [could.call(some)])
+	var wild := await _spot_out_there(hiker)
+	_t.check(not wild.is_empty(), "somewhere in the country to be lost in")
+	if not wild.is_empty():
+		_stand(wild["at"])
+		await _t.frames(3)
+		_t.check(could.call(some).has("base.lost_hiker") and not could.call(some).has("base.busker"), "out there somebody who is lost, and nobody who plays for money (%s)" % [could.call(some)])
+		var road: Vector3 = _events.places.to_the_road(wild["at"])
+		_t.check(_flat(road, wild["at"]) > 25.0 and _flat(road, wild["at"]) < 200.0, "with a road %.0f m off" % _flat(road, wild["at"]))
+	var sea := await _spot_out_there(adrift)
+	_t.check(not sea.is_empty(), "somewhere on the water to be adrift on")
+	if not sea.is_empty() and await _begin(adrift):
+		var boat: Node3D = _events.cars[0]
+		_t.check(boat.pilot != null and _flat(boat.global_position, sea["at"]) < 5.0 and _main.water.over_ground(boat.global_position.x, boat.global_position.z) > 2.0, "a boat lies there with somebody in it")
+		var tank: float = _yours.fuel
+		await _until(func() -> bool: return _events.now_on.is_empty(), 12.0, _do.bind(["alongside"]))
+		_t.check(is_equal_approx(_yours.fuel, tank - 8.0), "what they got came out of your tank (%.1f, then %.1f)" % [tank, _yours.fuel])
+	_fresh()
+	_main.day_night.time_of_day = 12.0
+
+
+## You go ashore and look the other way, and take a car there: they still lie where they lay, and
+## nobody says you took anything. Once it is over the sea has the boat back.
+func _the_boat_waits() -> void:
+	_fresh()
+	_main.day_night.time_of_day = 16.0
+	var sea: Node = _main.systems["sea_traffic"]
+	var begun := await _begin(Content.kinds("events")["base.adrift"])
+	var ashore := _inland_of(_events.where) if begun else Vector3.INF
+	_t.check(begun and ashore != Vector3.INF, "somebody is adrift, and there is a place inland of them")
+	if begun and ashore != Vector3.INF:
+		var boat: Variant = _events.cars[0]
+		var lay: Vector3 = boat.global_position
+		var camera := Camera3D.new()
+		_main.add_child(camera)
+		camera.make_current()
+		var off := _flat(ashore, lay)
+		_player.exit_vehicle()
+		_yours.queue_free()
+		_main.terrain.build_near_now(ashore)
+		_stand(ashore)
+		camera.global_position = ashore + Vector3.UP * 2.0
+		camera.look_at(camera.global_position + (ashore - lay) * Vector3(1, 0, 1))
+		sea.process_mode = Node.PROCESS_MODE_INHERIT
+		var gone := await _until(func() -> bool: return not is_instance_valid(boat) or boat.is_queued_for_deletion(), 3.0)
+		_yours = _a_car(ashore, 0.0)
+		_player.enter_vehicle(_yours)
+		var over := await _until(func() -> bool: return _events.now_on.is_empty(), 3.0)
+		_t.check(not gone and not over and not _heard("event_adrift_stolen"), "from %.0f m inland, in a car of yours, they are still adrift (gone %s, over %s)" % [off, gone, over])
+		if not over:
+			_events._end("coastguard")
+		_t.check(await _until(func() -> bool: return not is_instance_valid(boat) or boat.is_queued_for_deletion(), 3.0), "and once that is over nobody keeps a boat nobody sees")
+		sea.process_mode = Node.PROCESS_MODE_DISABLED
+		_main.camera_rig._camera.make_current()
+		camera.queue_free()
+	_fresh()
+	_main.day_night.time_of_day = 12.0
+
+
+## Dry land that is not by the sea any more, as near to `at` as there is.
+func _inland_of(at: Vector3) -> Vector3:
+	var gen: Object = _main.world_gen
+	for far in range(110, 250, 10):
+		for n in 32:
+			var way := Vector2.from_angle(TAU * n / 32.0) * far
+			var here := Vector3(at.x + way.x, 0.0, at.z + way.y)
+			here.y = gen.height(here.x, here.z)
+			if here.y > gen.sea_level + 0.5 and not _main.systems["sea_traffic"].by_the_sea(here):
+				return here
+	return Vector3.INF
+
+
+## What you did about the collectors, whoever's street it is knows, and so does the shop.
+func _whose_street_it_is() -> void:
+	var what: Dictionary = Content.kinds("events")["base.shakedown"]
+	var gangs: Node = _main.systems["gangs"]
+	var gang: String = Content.kinds("gangs").keys()[0]
+	for how: String in ["paid", "driven_off", "joined"]:
+		gangs.standing.clear()
+		var was: float = gangs.of_you(gang)
+		var wrong := await _play(what, "shakedown", how, PLAY["shakedown"][how])
+		var by: float = gangs.of_you(gang) - was
+		_t.check(wrong == "" and (by < 0.0 if how == "driven_off" else by > 0.0), "%s: they think %s of you (%+.0f) %s" % [how, "less" if by < 0.0 else "more", by, wrong])
+	gangs.standing.clear()
 
 
 func _in_the_way(at: Vector3) -> String:
@@ -520,8 +728,8 @@ func _over_the_days() -> void:
 	_t.check(seen.size() >= 6, "of %d kinds" % seen.size())
 	_main.day_night.time_of_day = 12.0
 	_fresh()
-	_t.check(_in_a_storm_and_after(), "in a storm that shuts the city nothing begins, and when it is over it does again")
 	_events.process_mode = Node.PROCESS_MODE_INHERIT
+	_t.check(_in_a_storm_and_after(), "in a storm that shuts the city nothing begins, nor for a jump off a ramp, and when it is over it does again")
 	_fresh()
 
 
@@ -537,8 +745,60 @@ func _in_a_storm_and_after() -> bool:
 			_events._next_in = 0.0
 			if _events.now_on.is_empty() and _events._to_make.is_empty():
 				_events._process(0.25)
+		if sky == "tropical_storm":
+			var jumps: Node = _main.systems["stunt_jumps"]
+			jumps.flown.emit(jumps._ramps.keys()[0], 20.0, true)
 		began[sky] = not _events.now_on.is_empty() or not _events._to_make.is_empty()
 	return not began["tropical_storm"] and began["clear"]
+
+
+# --- Whose doing it is -------------------------------------------------------------------------
+
+## Whoever a story asks after is run down: by you, and you are blamed for it; by somebody else, and
+## it is over without a word against you.
+func _whose_doing() -> void:
+	var blamed: Array[String] = []
+	var spared: Array[String] = []
+	var wrong: Array[String] = []
+	var kinds := Content.kinds("events")
+	for id: String in kinds:
+		for yours: bool in [true, false]:
+			_fresh()
+			await _t.frames(3)
+			if not await _begin(kinds[id]):
+				wrong.append("%s does not begin" % id)
+				continue
+			var asked: Array = kinds[id]["stages"][_events.stage].get("next", []).filter(func(rule: Dictionary) -> bool: return rule["if"] is String and rule["if"] == "hurt")
+			if asked.is_empty():
+				break
+			var who: Node3D = _events.one_of(asked[0]["who"]) if asked[0].has("who") else _events.of_the("decent")[0]
+			var one_more: Node3D = Strangers.make(_main, _main.npc_root, _rng, PAVEMENT + Vector3(0, 0, 40), &"pedestrian", {})
+			_passers_by.append(one_more)
+			who.struck(Vector3(0.0, 0.0, 6.0), _player if yours else one_more)
+			await _until(func() -> bool: return _events.now_on.is_empty(), 4.0)
+			var held: bool = not _after.known.is_empty() or not _after.shops.is_empty()
+			if yours and _events.ended == asked[0]["to"]:
+				blamed.append(id)
+			elif not yours and _events.now_on.is_empty() and _events.ended != asked[0]["to"] and not held:
+				spared.append(id)
+			else:
+				wrong.append("%s, %s: '%s' %s" % [id, "by you" if yours else "by another", _events.ended, _after.shops])
+	_t.check(wrong.is_empty() and blamed.size() >= 12 and blamed == spared, "whoever is run down, you are blamed when it was you and not when it was not (%d stories) %s" % [blamed.size(), wrong])
+
+
+## The one with the gun is after you when a robbery is over: he runs, and does not shoot on.
+func _no_more_shots() -> void:
+	_fresh()
+	var begun := await _begin(Content.kinds("events")["base.robbery"])
+	var robber: Node3D = _events.one_of("robber") if begun else null
+	if robber == null:
+		_t.check(false, "a robbery, for one who shoots")
+		return
+	robber.confront(_player)
+	var fought: bool = robber.state == "fight"
+	_events._end("worse")
+	_t.check(fought and robber.state == "flee", "whoever was shooting at you stops when it is over (%s)" % robber.state)
+	_fresh()
 
 
 # --- Afterwards ------------------------------------------------------------------------------
@@ -713,18 +973,24 @@ func _what_it_costs() -> void:
 
 
 ## What the dearest picture takes of those between one look and the next (us): each by its place in
-## that, over a hundred looks, so that one that is dear every time is not lost among the cheap ones.
+## that, the middle one of a hundred looks, so that one that is dear every time is not lost among the
+## cheap ones, and a hiccup of the machine counts for nothing.
 func _dearest_picture() -> float:
-	var sums := PackedFloat32Array()
-	sums.resize(int(_events.EVERY * 60.0))
+	var took: Array[PackedInt32Array] = []
+	for k in int(_events.EVERY * 60.0):
+		took.append(PackedInt32Array())
 	for n in 100:
 		_events._tick = 0.0
 		_events.in_stage = -1000.0
-		for k in sums.size():
+		for k in took.size():
 			var from := Time.get_ticks_usec()
 			_events._process(1.0 / 60.0)
-			sums[k] += Time.get_ticks_usec() - from
-	return Array(sums).max() / 100.0
+			took[k].append(Time.get_ticks_usec() - from)
+	var most := 0.0
+	for each in took:
+		each.sort()
+		most = maxf(most, (each[49] + each[50]) * 0.5)
+	return most
 
 
 static func _took(what: Callable) -> float:

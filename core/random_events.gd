@@ -12,26 +12,29 @@ extends Node3D
 ##   "speaker"  who says its lines (a line's key), where the "cast" does not say
 ##   "about"    whom it is about: the dot goes with them
 ##   "alone"    how it ends when you go another way (else it is as if it never was)
+##   "shouts"   they call out to you: you notice, and hear them, from this far (m)
+##   "turf"     only in a gang's street (core/gangs.gd)
 ##   "show"     people stop to watch; "draws": one more of those who pass every so many seconds
 ##   "cars"     [{"id" (leave out: any the region's traffic has), "ahead" (m along the road),
 ##              "dented"}], standing at the kerb there
 ##   "things"   [{"item", "at", "of" (whose it is)}] that lie there for the taking
 ##   "cast"     who is in it: {"as", "name" (a line's key: who says it), "of" ("driver": whoever
-##              sat in the car; "clerk": whoever serves there), "at" ([along the pavement, towards
+##              sat in the car; "clerk": whoever serves there; "gang": one of whoever's street it is;
+##              "skipper": at the helm of the boat), "at" ([along the pavement, towards
 ##              the houses] in m), "look", "foul" (they are up to no good: hitting them is no
 ##              crime), "armed", "drives" (which of the cars is theirs), and what they do:
 ##              "pose", "prop", "faces" (another of the cast, "car" or "you"), "to" (walk there,
 ##              as "at"), "wants" (one of WANTS)}
 ##   "stages"   name -> {"say", "by" (one of the cast), "cast" ({who: what they do now}), "goal"
-##              ("somewhere", "far_corner"), "asks" (a line, with the name of that place), "race"
+##              ("somewhere", "far_corner", "road"), "asks" (a line, with the name of that place), "race"
 ##              (the cars are off to it), "gives" (an item into your hands, or at your feet if they
 ##              are full; it leaves them when the story ends), "calls" ({"police": whom they come
 ##              for}), "about", "within" (how far from it you may go; else FORGOTTEN), "note", "next"
 ##              ([{"if"..., "to": a stage or an end}], the first that is so)}. The first of them
 ##              is how it begins.
 ##   "ends"     name -> {"say", "by", "cast", "note" (a line of nobody's: what you find), "good"
-##              (you did right by somebody), "money" (to you, or from you), "rest", "crime" (of
-##              yours), "after" (core/aftermath.gd)}
+##              (you did right by somebody), "money" (to you, or from you), "fuel" (out of your
+##              tank, l), "rest", "crime" (of yours), "after" (core/aftermath.gd)}
 ## What is said is event_<name>_<what>, or any of that with _2, _3... behind it.
 
 const Strangers := preload("res://core/strangers.gd")
@@ -41,6 +44,7 @@ const Dog := preload("res://core/dog.gd")
 const Screen := preload("res://core/screen.gd")
 const Places := preload("res://core/event_places.gd")
 const Rules := preload("res://core/event_rules.gd")
+const Ground := preload("res://core/places.gd")
 const Scenarios := preload("res://core/scenarios.gd")
 
 const EVERY := 0.25
@@ -90,6 +94,8 @@ var cars: Array = []
 var dog: Node3D
 var where := Vector3.ZERO
 var goal := Vector3.INF
+## Off a ramp since this stage began: "flew", "fell" or "".
+var flew := ""
 ## How it ended last ("passed": without a word), for whoever counts.
 var ended := ""
 ## Cars that were in one: gone from the road once nobody can see them.
@@ -127,6 +133,12 @@ func setup(p_world: Node) -> void:
 	places = Places.new(world, rng)
 	rules = Rules.new(self)
 	world.traffic.dented.connect(_on_dented)
+	_listen.call_deferred()
+
+
+## (Once the others are there: core/systems.gd starts them one after the other.)
+func _listen() -> void:
+	world.systems["stunt_jumps"].flown.connect(_on_flown)
 
 
 func _process(delta: float) -> void:
@@ -164,10 +176,14 @@ func _may_begin() -> bool:
 			and get_tree().get_nodes_in_group("objective").is_empty() and world.systems.get("scenarios") != null
 
 
+func _shut_for_a_storm() -> bool:
+	return world.weather != null and world.weather.shuts()
+
+
 ## Someone who knows you from last time (core/aftermath.gd), or something new. Not in a storm
 ## that shuts the city: nobody stands about in that, and there is no till to rob.
 func _pick() -> void:
-	if not _may_begin() or (world.weather != null and world.weather.shuts()):
+	if not _may_begin() or _shut_for_a_storm():
 		return
 	var again: Dictionary = world.systems["aftermath"].somebody_you_know()
 	if not again.is_empty() and begin(again, {}, false):
@@ -183,7 +199,7 @@ func _pick() -> void:
 func that_fit() -> Array:
 	var scenarios: Node = world.systems["scenarios"]
 	return Content.kinds("events").values().filter(func(what: Dictionary) -> bool:
-		return what["place"] != "knock" and what["id"] != _last_one and scenarios.fits_now(what) and _now - _last.get(what["id"], -INF) > SAME_AGAIN)
+		return not what["place"] in ["knock", "ramp"] and what["id"] != _last_one and places.could(what) and scenarios.fits_now(what) and _now - _last.get(what["id"], -INF) > SAME_AGAIN)
 
 
 ## You ran into somebody's car: they get out, if there is a story of that kind.
@@ -198,11 +214,33 @@ func _on_dented(car: Node3D) -> void:
 			return
 
 
+## Off a ramp: somebody saw that.
+func _on_flown(id: String, _metres: float, good: bool) -> void:
+	flew = "flew" if good else "fell"
+	if not good or not can_process() or not _may_begin() or _shut_for_a_storm() or _now - _over_at < CATCH_BREATH:
+		return
+	for what: Dictionary in Content.kinds("events").values():
+		if what["place"] == "ramp" and _now - _last.get(what["id"], -INF) > SAME_AGAIN * 0.25:
+			begin(what, _beside_the_ramp(id), false)
+			return
+
+
+## Clear of the run-up, looking at where you come off it.
+func _beside_the_ramp(id: String) -> Dictionary:
+	var ramp: Transform3D = world.systems["stunt_jumps"].ramp(id).global_transform
+	for side: float in [9.0, -9.0, 12.0, -12.0]:
+		var at := ramp * Vector3(side, 0.0, -2.0)
+		at.y = Ground.ground(world, at)
+		if absf(at.y - ramp.origin.y) < 2.0:
+			return {"at": at, "yaw": atan2(at.x - ramp.origin.x, at.z - ramp.origin.z)}
+	return {}
+
+
 ## Sets one up, somewhere near you that you cannot see (or at `at`): all of it at once, or
 ## one of them in a picture. False: no place for it.
 func begin(what: Dictionary, at := {}, at_once := true) -> bool:
 	var spot: Dictionary = at if not at.is_empty() else places.find(what)
-	if spot.is_empty():
+	if spot.is_empty() or (what["place"] in ["knock", "ramp"] and at.is_empty()):
 		return false
 	where = spot["at"]
 	_here = Transform3D(Basis(Vector3.UP, float(spot["yaw"])), where)
@@ -255,6 +293,11 @@ func _make_one(one: Dictionary) -> void:
 	if one.get("of", "") == "clerk":
 		people[one["as"]] = _spot["clerk"]
 		return
+	if one.get("of", "") == "skipper":
+		return  # (came with the boat)
+	if one.get("of", "") == "gang":
+		people[one["as"]] = _one_of_the_gang(at)
+		return
 	var look: Dictionary = one.get("look", {}).duplicate()
 	if one.get("of", "") == "driver":
 		look.merge(cars[0].driver["look"])
@@ -268,10 +311,31 @@ func _make_one(one: Dictionary) -> void:
 	people[one["as"]] = who
 
 
+func _one_of_the_gang(at: Vector3) -> Node3D:
+	var kinds := Content.kinds("gangs")
+	var gang := gang_there()
+	var theirs: Dictionary = kinds.get(gang, {})
+	var shirts: Array = theirs.get("shirts", ["dark"])
+	var who := Strangers.make(world, self, rng, at, &"gang", {"shirt": String(shirts[rng.randi() % shirts.size()]), "pants": theirs.get("pants", "dark"), "hijab": false})
+	who.set_meta(&"gang", gang)
+	who.fighter = true
+	who.needed = true
+	who.add_to_group("fair_game")
+	return who
+
+
+## Whose street it is ("": nobody's).
+func gang_there() -> String:
+	return _spot.get("gang", world.systems["gangs"].turf_at(where))
+
+
 ## Where cars would stand at the kerb there. False: no room for all of them.
 func _where_cars_stand(what: Dictionary, stands: Array[Dictionary]) -> bool:
 	var lanes: RefCounted = world.lanes
 	for one: Dictionary in what.get("cars", []):
+		if what["place"] == "water":
+			stands.append({"boat": one["id"]})
+			continue
 		var lane: int = lanes.nearest_lane(where)
 		var along: float = lanes.along(lane, where) + float(one.get("ahead", 0.0))
 		if along < 6.0 or along > lanes.lengths[lane] - 10.0:
@@ -291,6 +355,13 @@ func _where_cars_stand(what: Dictionary, stands: Array[Dictionary]) -> bool:
 
 ## One of them, facing the way that side drives.
 func _make_a_car(one: Dictionary) -> void:
+	if one.has("boat"):  # (it lies there, whoever has the helm looking out for somebody)
+		var boat: Node3D = world.systems["sea_traffic"].send(one["boat"], where, _here.basis.get_euler().y)
+		boat.speed = 0.0
+		boat.pilot._still = INF
+		world.systems["sea_traffic"].boats.erase(boat)  # (that would send it home once you are away from the shore)
+		cars.append(boat)
+		return
 	var lanes: RefCounted = world.lanes
 	var lane: int = one["lane"]
 	var at: Vector3 = one["at"]
@@ -330,8 +401,14 @@ func one_of(name_of: String) -> Node3D:
 
 ## All of them, or those "foul", or those "decent".
 func of_the(kind := "") -> Array:
-	return _roles.keys().filter(func(name_of: String) -> bool:
-		return one_of(name_of) != null and (kind == "" or _roles[name_of].get("foul", false) == (kind == "foul"))).map(one_of)
+	var out := []
+	for name_of: String in _roles:
+		if kind != "" and _roles[name_of].get("foul", false) != (kind == "foul"):
+			continue
+		var who := one_of(name_of)
+		if who:
+			out.append(who)
+	return out
 
 
 func where_is(name_of: String) -> Vector3:
@@ -353,7 +430,12 @@ func _car_of(name_of: String) -> Variant:
 
 ## You are at the wheel of one of theirs (and not of the one you drove into it).
 func you_took_a_car() -> bool:
-	return world.player.vehicle != null and world.player.vehicle != _yours and cars.any(_is_gone)
+	return world.player.vehicle != null and world.player.vehicle != _yours and cars.any(_is_taken)
+
+
+## (A boat stays the one it was.)
+func _is_taken(car: Variant) -> bool:
+	return _is_gone(car) or car == world.player.vehicle
 
 
 static func _is_gone(what: Variant) -> bool:
@@ -547,7 +629,8 @@ func _where_it_stands() -> bool:
 	var about: String = now_on["stages"].get(stage, {}).get("about", now_on.get("about", ""))
 	var at := where_is(about)
 	var gap := _flat(at, world.wanted.player_position())
-	if not noticed and (gap < HEARD or (gap < NOTICE and _in_sight(at))):
+	var shouts := float(now_on.get("shouts", 0.0))
+	if not noticed and (gap < maxf(HEARD, shouts) or (gap < NOTICE and _in_sight(at))):
 		noticed = true
 		_put_mark()
 	if _mark:
@@ -557,7 +640,7 @@ func _where_it_stands() -> bool:
 		return false
 	in_stage += _passed
 	if stage == "set":
-		if gap < float(now_on.get("begins", BEGINS)) and world.wanted.stars == 0:
+		if gap < maxf(float(now_on.get("begins", BEGINS)), shouts) and world.wanted.stars == 0:
 			if now_on.get("show", false) and one_of(about):
 				_tell("show", one_of(about))
 			for name_of: String in _roles:
@@ -567,9 +650,9 @@ func _where_it_stands() -> bool:
 		elif in_stage > WAITS:
 			_end("passed")  # (you are about there, but do not come by: something else, then)
 		return false
-	if not cars.any(_is_gone):
+	if not cars.any(_is_taken):
 		_yours = world.player.vehicle
-	if _to_say != "" and gap < SPEAKS:
+	if _to_say != "" and gap < maxf(SPEAKS, shouts):
 		_say(_to_say, now_on["stages"][stage].get("by", ""))
 		_to_say = ""
 	return true
@@ -598,6 +681,9 @@ func _ask(all: Array, i: int) -> bool:
 	if so:
 		_on_to(rule["to"])
 		return false
+	if rules.by_another and not rules.is_told(rule, all):
+		_end("passed")
+		return false
 	return i + 1 < all.size()
 
 
@@ -613,6 +699,7 @@ func _on_to(next: String) -> void:
 		return
 	stage = next
 	in_stage = 0.0
+	flew = ""
 	_held.clear()
 	var what: Dictionary = now_on["stages"][next]
 	_to_say = what.get("say", "")
@@ -655,6 +742,9 @@ func _set_goal(what: Dictionary) -> void:
 	var from := where_is(what.get("about", now_on.get("about", "")))
 	if what["goal"] == "far_corner":
 		goal = _far_corner(from)
+	elif what["goal"] == "road":
+		goal = places.to_the_road(from)
+		GameState.say(Content.t(name_of(what.get("by", ""))), Content.t(what["asks"]), one_of(what.get("by", "")))
 	else:
 		var place := _somewhere_to_go(from)
 		if place.is_empty():
@@ -720,7 +810,7 @@ func name_of(by: String) -> String:
 
 func _say(what: String, by := "") -> void:
 	var who := one_of(by)
-	if _flat(who.global_position if who else where, world.wanted.player_position()) > NOTICE:
+	if _flat(who.global_position if who else where, world.wanted.player_position()) > maxf(NOTICE, float(now_on.get("shouts", 0.0))):
 		return
 	GameState.say(Content.t(name_of(by)), Content.t(_a_line(what)), who if who and who.visible and not who.state in ["down", "thrown"] else null)
 
@@ -756,6 +846,8 @@ func _end(how: String) -> void:
 		Audio.play_ui("sounds/cash.wav", -6.0)
 	elif money < 0:
 		GameState.try_spend(mini(GameState.money, -money))
+	if end.has("fuel") and world.player.vehicle:
+		world.player.vehicle.fuel = maxf(1.0, world.player.vehicle.fuel - float(end["fuel"]))
 	if end.has("rest"):
 		GameState.restore_energy(float(end["rest"]))
 	if end.get("good", false) and world.systems.has("gangs"):
@@ -773,9 +865,10 @@ func _end(how: String) -> void:
 	_clear(last.keys())
 
 
-## What its stages put into your hands.
+## What of it you may have in your hands.
 func _given() -> Array:
-	return now_on.get("stages", {}).values().filter(func(what: Dictionary) -> bool: return what.has("gives")).map(func(what: Dictionary) -> String: return what["gives"])
+	return now_on.get("stages", {}).values().filter(func(what: Dictionary) -> bool: return what.has("gives")).map(func(what: Dictionary) -> String: return what["gives"]) \
+			+ now_on.get("things", []).map(func(thing: Dictionary) -> String: return thing["item"])
 
 
 ## The shop it was in ("": in none).
@@ -806,7 +899,10 @@ func _clear(told: Array = []) -> void:
 			_gets_in(who, _car_of(name_of))
 			_roles[name_of].erase("drives")
 		elif who.state == "fight" and not name_of in told:
-			who._state_time = 0.0
+			if who.gun:
+				who.flee(world.wanted.player_position())  # (a fight with weapons has no clock: they would shoot on)
+			else:
+				who._state_time = 0.0
 		elif who.state == "busy" and who._body.pose != "hands_up" and not name_of in told:
 			who._state_time = rng.randf_range(1.0, 5.0)
 			if who.job.has("after"):
@@ -864,6 +960,11 @@ func _let_go_of_the_cars() -> void:
 		var car: Variant = cars[i]
 		if not is_instance_valid(car) or car.is_queued_for_deletion():
 			continue
+		if _is_a_boat(car):
+			if car.pilot:
+				car.pilot._still = 0.0  # (off home)
+			_back_to_sea(car)
+			continue
 		car.hurry = false
 		if car == _spot.get("car"):
 			if car.driver.get("out", false) and not car.has_meta(&"awaits"):
@@ -872,6 +973,17 @@ func _let_go_of_the_cars() -> void:
 		_leaving.append(car)
 		if not car.driver.get("out", false):
 			car.sent_to = Vector3.INF
+
+
+## core/sea_traffic.gd has it from here, whoever is at its helm.
+func _back_to_sea(boat: Node3D) -> void:
+	var sea: Array[Node3D] = world.systems["sea_traffic"].boats
+	if not sea.has(boat):
+		sea.append(boat)
+
+
+static func _is_a_boat(car: Node3D) -> bool:
+	return car.get("water") == true
 
 
 func _gets_in(who: Node3D, car: Node3D) -> void:
@@ -955,7 +1067,13 @@ func restore(data: Dictionary) -> void:
 	for car: Variant in cars + _leaving:
 		if _is_gone(car):
 			continue
-		if car == _spot.get("car"):
+		if _is_a_boat(car):
+			if car == world.player.vehicle:
+				_back_to_sea(car)
+			else:
+				world.systems["sea_traffic"].boats.erase(car)
+				car.queue_free()
+		elif car == _spot.get("car"):
 			_back_on_the_road(car, false)
 		else:
 			world.traffic.retire(car)

@@ -1,0 +1,116 @@
+{
+ "id": "base.stunt_fan",
+ "place": "ramp",
+ "shouts": 130,
+ "mark": "help",
+ "about": "fan",
+ "cast": [
+  {
+   "as": "fan",
+   "name": "event_fan",
+   "at": [
+    0,
+    0
+   ],
+   "pose": "cheer",
+   "faces": "you"
+  }
+ ],
+ "stages": {
+  "again": {
+   "say": "start",
+   "by": "fan",
+   "within": 420,
+   "cast": {
+    "fan": {
+     "pose": "film"
+    }
+   },
+   "next": [
+    {
+     "if": "hurt",
+     "who": "fan",
+     "to": "worse"
+    },
+    {
+     "if": "flew",
+     "to": "filmed"
+    },
+    {
+     "if": "fell",
+     "to": "fell"
+    },
+    {
+     "if": "time",
+     "seconds": 160,
+     "to": "gave_up"
+    }
+   ]
+  }
+ },
+ "ends": {
+  "filmed": {
+   "note": "filmed",
+   "cast": {
+    "fan": {
+     "pose": "cheer",
+     "seconds": 9
+    }
+   },
+   "after": [
+    {
+     "do": "word",
+     "who": "fan",
+     "line": "event_stunt_fan_word",
+     "days": [
+      1,
+      2
+     ],
+     "money": 90
+    },
+    {
+     "do": "knows",
+     "who": "fan",
+     "line": "event_stunt_fan_met",
+     "days": 7
+    }
+   ]
+  },
+  "fell": {
+   "note": "fell",
+   "cast": {
+    "fan": {
+     "pose": "cheer",
+     "seconds": 9
+    }
+   },
+   "after": [
+    {
+     "do": "word",
+     "who": "fan",
+     "line": "event_stunt_fan_fell_word",
+     "days": [
+      1,
+      2
+     ],
+     "money": 50
+    }
+   ]
+  },
+  "gave_up": {
+   "say": "gave_up",
+   "by": "fan"
+  },
+  "worse": {
+   "after": [
+    {
+     "do": "knows",
+     "who": "fan",
+     "line": "event_stunt_fan_scared",
+     "days": 5,
+     "glad": false
+    }
+   ]
+  }
+ }
+}
