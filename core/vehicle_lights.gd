@@ -108,7 +108,7 @@ func _process(delta: float) -> void:
 			lamp.visible = right and not _is_out(lamp)
 		for lamp in _reverse:
 			lamp.visible = reversing and not _is_out(lamp)
-	var glow: float = BRAKE_GLOW if braking else Materials.lamp_energy()
+	var glow: float = BRAKE_GLOW if braking else Materials.lamp_energy(maxf(Materials.night, Materials.gloom * 0.7))
 	if glow != _glow_now:
 		_glow_now = glow
 		for m in _brake_materials:

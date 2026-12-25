@@ -11,8 +11,7 @@ func run(t: Node) -> void:
 	var main: Node = await t.world()
 	var clock: Node = main.day_night
 	clock.paused = true
-	main.weather.forced = "clear"
-	main.weather._cloud = 0.0
+	main.weather.at_once("clear")
 	await _sun(t, main)
 	await _sky_light(t, main)
 	await _weather(t, main)
@@ -25,7 +24,8 @@ func _kinds(t: Node) -> void:
 	for kind in Materials.KINDS:
 		made[Materials.kind_material(kind)] = true
 		t.check(Materials.kind_material(kind) == Materials.kind_material(kind), "%s: one material for all its colors" % kind)
-	t.check(made.size() == Materials.KINDS.size() - Materials.BUILT.size() + 1 and made.has(Materials.built_material()),
+	var built := Materials.KINDS.filter(func(kind: String) -> bool: return Materials.BUILT.has(kind)).size()
+	t.check(made.size() == Materials.KINDS.size() - built + 1 and made.has(Materials.built_material()),
 			"and each kind has its own, but for what a street is built of: that is all one (%d)" % made.size())
 	var red := Materials.get_material(Color.RED, "paint")
 	t.check(red == Materials.get_material(Color.RED, "paint") and red != Materials.get_material(Color.BLUE, "paint"), "a color of its own is shared by all who ask for it")

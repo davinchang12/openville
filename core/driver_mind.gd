@@ -245,6 +245,7 @@ func blocked() -> bool:
 
 ## How fast they would go with the road to themselves.
 func cruise(usual: float) -> float:
+	usual *= 1.0 - Materials.wet * 0.12 - Materials.gloom * 0.13  # (on a wet road, and where they see less)
 	if fright > 0.0:
 		return usual * 1.7
 	return usual * 1.45 if rage > 0.0 else usual

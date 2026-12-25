@@ -510,6 +510,17 @@ func _shop_front(sells: String) -> void:
 			"door": _door(hole)
 			"open": _open_front(hole, sells)
 			"shut": _shutter(hole, hole["y0"])
+	# Shutters over all of it, only there in a great storm.
+	var low := INF
+	var high := 0.0
+	var over := top
+	for hole: Dictionary in holes:
+		if hole["what"] != "shut" and hole["x0"] < ground.from + ground.arc() + half * 2.0:
+			low = minf(low, hole["x0"])
+			high = maxf(high, hole["x1"])
+			over = maxf(over, hole["y1"])
+	if high > low:
+		ground.pane(low - 0.06, high + 0.06, 0.02, over + 0.05, -FRONT_SKIN - 0.05, Color("a9adad"), "shutter")
 	if not _windows.is_empty() and kit.takes(FINE):
 		kit.in_turn(_fill_windows.bind(sells))
 
@@ -646,7 +657,7 @@ func _canopy() -> void:
 				over.append(curve[k] + Vector2(-0.03 if k > 0 else 0.0, 0.03))
 			under.append_array(over)
 			var stripes := [kit.color_of("red") if dice["awning"] == "stripe" else accent, WHITE] if dice["awning"] == "stripe" or own.randf() < 0.45 else []
-			ground.moulding(under, a + 0.08, b - 0.08, accent, "cloth", MAIN, false, stripes)
+			ground.moulding(under, a + 0.08, b - 0.08, accent, "canvas", MAIN, false, stripes)
 		_:
 			ground.moulding(_course(3.12, 0.18, FRONT_SKIN + 0.2), 0.0, ground.length, trim)
 			return

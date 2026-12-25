@@ -146,7 +146,7 @@ func start_of(id: String) -> Transform3D:
 
 
 func is_on(race: Dictionary) -> bool:
-	return not race.has("hours") or world.shop_open(race["hours"], world.day_night.time_of_day)
+	return not race.has("hours") or world.open_now(race["hours"])
 
 
 ## The line of a course, laid the first time it is asked for. Null: it cannot be.

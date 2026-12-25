@@ -91,6 +91,9 @@ core/
   house.gd         someone else's home: its locked front door, forced the way a car is got into (a crime), and the burglar alarm some have
   mesh_batcher.gd  merges static parts into one mesh per block
   day_night.gd     sun, sky, light colors, window and street light glow
+  weather.gd       what the sky does: a kind of content/weather.json for each three hours, drawn from the region's climate and its seed; how it comes, soaks the ground and goes; the forecast
+  wind.gd          the one wind everything asks; wind.gdshaderinc has the same for palms, cloth and leaves, wind_cloth.gd makes flags and windsocks
+  in_the_air.gd    rain, its splashes, steam and leaves on the wind, one mesh in one draw, and how it sounds; wet.gdshaderinc is where the ground is wet
   humanoid.gd      a person's body: how they look (from their clothes and skin), poses, walking, swimming, carrying, and the stages of a climb, a vault, a roll; what the face shows (`show_mood`, `speak`, `watch`: the head and eyes go to whoever they talk to) and how far the hands are closed (`grip`)
   body_mesh.gd     the skin of a body, one mesh for everyone dressed alike, bent by a skeleton; person.gdshader paints it (eyes, brows, mouth and hairline by each one's own `features`, and blinks and talks without a script); after_dark.gdshaderinc lights people and vehicles by the lamps of the yard they are in and, away from all lamps, by the moon
   body_motion.gd   how a body stands, walks and runs: tables worked out once, from the feet up
@@ -142,7 +145,7 @@ core/
   submarine.gd     what a boat needs to go under: tanks, air, lamps, what the hull says beyond its depth
   lamp_beam.gdshader  its lamps' light in dark water, with no edge to it
   wakes.gd         the foam behind whatever moves on the water, one mesh for all of it
-  phone.gd         in-game phone (P): home screen, map, and an app per script (phone_work, _messages, _people, _bank, _market, _photos on phone_app.gd); on its side on a small screen
+  phone.gd         in-game phone (P): home screen, map, and an app per script (phone_work, _messages, _people, _bank, _market, _photos, _weather on phone_app.gd); on its side on a small screen
   phone_camera.gd  the phone held up: a viewfinder with a zoom, small pictures kept in user://photos
   phone_map.gd     north-up map of the whole region: drag, pinch, wheel or stick; tap to mark a place
   jobs.gd          delivery jobs between shops (and out to towns), paid by distance

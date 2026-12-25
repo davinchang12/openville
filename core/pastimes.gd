@@ -95,7 +95,7 @@ func all() -> Array:
 
 
 func is_on(one: Dictionary) -> bool:
-	return not one.has("hours") or world.shop_open(one["hours"], world.day_night.time_of_day)
+	return not one.has("hours") or world.open_now(one["hours"])
 
 
 ## Where one is played, by its id (null: not in this world).

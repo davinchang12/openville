@@ -7,6 +7,7 @@ extends Node3D
 const MeshBatcher := preload("res://core/mesh_batcher.gd")
 const Shapes := preload("res://core/shapes.gd")
 const RoadMesh := preload("res://core/road_mesh.gd")
+const WindCloth := preload("res://core/wind_cloth.gd")
 
 const FLOOR := Color("8d8a83")
 ## The terrain close by is drawn with a point at every so many metres (core/terrain.gd).
@@ -152,18 +153,11 @@ func light(at: Vector3, color: Color, reach: float) -> void:
 	_lamps.append([Vector2(there.x, there.z), color, reach])
 
 
-## A windsock on its pole: rings of orange and white, a little limp.
+## A windsock on its pole: rings of orange and white.
 func windsock(foot: Vector3, high: float) -> void:
 	pole(foot, foot + Vector3(0, high, 0), 0.1, Color("e9e6dc"))
 	for k in 5:
-		var piece: Array[PackedVector3Array] = []
-		for end in 2:
-			var along := k + end
-			var ring := PackedVector3Array()
-			for i in 12:
-				ring.append(foot + Vector3(0.1 + along * 0.5, high - 0.1 - along * along * 0.035, 0) + Vector3(0, cos(TAU * i / 12.0), sin(TAU * i / 12.0)) * (0.34 - along * 0.035))
-			piece.append(ring)
-		batch.put(Shapes.loft(piece), Transform3D(), Color("e8641e") if k % 2 == 0 else Color("f4f4f0"), "cloth")
+		batch.put_cloth(WindCloth.sock(0.1 + k * 0.5, 0.6 + k * 0.5, Vector2(0.34 - k * 0.035, 0.305 - k * 0.035)), foot + Vector3(0, high - 0.1, 0), Color("e8641e") if k % 2 == 0 else Color("f4f4f0"))
 
 
 ## A ring painted on the floor.

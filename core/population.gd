@@ -117,7 +117,8 @@ func wanted(what: String, at: Vector3) -> int:
 
 
 func _room(what: String) -> float:
-	return float(Quality.STEPS[world.quality.step][what]) * (1.0 if Materials.high_quality else SMALL_DEVICE)
+	return float(Quality.STEPS[world.quality.step][what]) * (1.0 if Materials.high_quality else SMALL_DEVICE) \
+			* (1.0 if world.weather == null else world.weather.who_goes_out() if what == "people" else world.weather.who_drives())
 
 
 func _district(id: String) -> Dictionary:
@@ -317,7 +318,7 @@ func _out_on_a_block(role: StringName, at: Vector3, first: bool) -> bool:
 		world.npc_root.add_child(one)
 		(officers if role == &"officer" else people).append(one)
 		var scenarios: Node = world.systems.get("scenarios")
-		if role == &"pedestrian" and scenarios and _dice.randf() < scenarios.SHARE:
+		if role == &"pedestrian" and scenarios and _dice.randf() < scenarios.share():
 			scenarios.settle(one, first, in_view)  # (something to be doing: sitting, sweeping, talking)
 		return true
 	return false

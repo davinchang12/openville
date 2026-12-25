@@ -554,9 +554,8 @@ func _on_busted() -> void:
 func update_shops() -> void:
 	if day_night == null:
 		return
-	var hour: float = day_night.time_of_day
 	for c in shop_counters:
-		var open: bool = shop_open(c["hours"], hour) and not (systems.has("aftermath") and systems["aftermath"].closed(c["shop"]))
+		var open: bool = open_now(c["hours"]) and not (systems.has("aftermath") and systems["aftermath"].closed(c["shop"]))
 		var door: StaticBody3D = _doors.get(c["shop"])
 		if door:
 			door.visible = not open
@@ -583,6 +582,11 @@ func _add_clerk(c: Dictionary) -> Node3D:
 	clerk_root.add_child(clerk)
 	clerk.post(c["way"], c["yaw"])
 	return clerk
+
+
+## Is what has these hours open now? In a great storm whatever ever shuts is shut.
+func open_now(hours: Array) -> bool:
+	return shop_open(hours, day_night.time_of_day) and (float(hours[1]) - float(hours[0]) >= 24.0 or weather == null or not weather.shuts())
 
 
 static func shop_open(hours: Array, hour: float) -> bool:
