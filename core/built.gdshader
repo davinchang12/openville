@@ -102,7 +102,7 @@ void vertex() {
 	if (made == FACE) {
 		float code = floor(CUSTOM0.x + 0.5);
 		own = mod(code, 64.0);
-		style = mod(floor(code / 64.0), 8.0);
+		style = mod(floor(code / 64.0), 16.0);
 	} else if (made == SIGNAL) {
 		lamp = COLOR.rgb * lit[int(CUSTOM0.x + 0.5)];
 	} else if (made != FLIES) {

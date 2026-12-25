@@ -125,14 +125,42 @@ static func put_lot(kit: StreetKit, lot: Dictionary) -> void:
 				Buildings.ground_floor(kit, lot)
 			for m: Dictionary in Buildings.masses(lot) if not lot.has("room") else []:
 				if m["solid"]:
-					var size: Vector3 = m["size"]
-					size.y = float(m.get("tall", size.y))
-					var at: Vector3 = m["at"] + Vector3(0, size.y * 0.5, 0)
-					kit.solid(size, at)
-					if minf(size.x, size.z) > 4.0:
-						kit.occluder(size, at, 0.6)
-						kit.put(StreetKit.unit("box"), StreetKit.sized(size * Vector3(0.98, 1.0, 0.98), at), Color.WHITE, "paint", StreetKit.SHADE)
+					_put_mass(kit, m)
 	kit.pop()
+
+
+## What of a mass one can bump into, what it hides, and what throws its shadow. (Where its
+## corners are round or cut off it is two boxes, one across the other.)
+static func _put_mass(kit: StreetKit, m: Dictionary) -> void:
+	var size: Vector3 = m["size"]
+	size.y = float(m.get("tall", size.y))
+	var at: Vector3 = m["at"] + Vector3(0, size.y * 0.5, 0)
+	var gone := Buildings.missing(m)
+	kit.solid(size - Vector3(gone * 2.0, 0, 0), at)
+	if gone > 0.0:
+		kit.solid(size - Vector3(0, 0, gone * 2.0), at)
+	if m.has("lid") and kit.with_solids:
+		for hump in Buildings.humps(m):
+			var shape := ConvexPolygonShape3D.new()
+			shape.points = hump
+			var node := CollisionShape3D.new()
+			node.shape = shape
+			node.transform = kit.here() * Transform3D(Basis(), m["at"] + Vector3(0, size.y, 0))
+			kit.collision.add_child(node)
+	if m.get("close", false):
+		return
+	if minf(size.x, size.z) - gone * 2.0 > 4.0:
+		kit.occluder(size - Vector3(gone, 0, gone) * 2.0, at, 0.6)
+	if minf(size.x, size.z) > 2.0 and kit.takes(StreetKit.SHADE):
+		if gone > 0.0:
+			kit.put(CityShapes.extrude(Buildings.outline(m, -0.15, 2), 0.0, size.y), Transform3D(Basis(), m["at"]), Color.WHITE, "paint", StreetKit.SHADE)
+		else:
+			kit.put(StreetKit.unit("box"), StreetKit.sized(size * Vector3(0.98, 1.0, 0.98), at), Color.WHITE, "paint", StreetKit.SHADE)
+		if m.has("lid"):
+			var lid := Buildings.lid_of(m, false)
+			for part: int in [0, 2]:
+				if not lid[part][0].is_empty():
+					kit.put([lid[part][0], lid[part][1]], Transform3D(Basis(), m["at"] + Vector3(0, size.y, 0)), Color.WHITE, "paint", StreetKit.SHADE)
 
 
 # --- The ground -----------------------------------------------------------------------------

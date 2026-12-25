@@ -217,7 +217,7 @@ func _coded(layer: int, more: int) -> Surface:
 ## The code a piece of facade.gdshaderinc's carries: the block it stands on (its number in the
 ## city, only for what stands in from afar), the look of its windows, and dice of its own.
 static func face_code(style: int, own: int, block := 0) -> float:
-	return block * 512 + style * 64 + posmod(own, 64)
+	return block * 1024 + style * 64 + posmod(own, 64)
 
 
 ## A wall with its windows drawn on it (core/facade.gdshaderinc): a shape of CityShapes.walls().
