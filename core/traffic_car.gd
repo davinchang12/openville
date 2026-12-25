@@ -133,8 +133,6 @@ var takes_aboard := Callable()
 var rounds := PackedInt32Array()
 var round_turns: Array[PackedVector3Array] = []
 var round_at := 0
-## You, on one of its seats: not somebody in its way.
-var carries: Node3D
 ## Where it was put on the streets: where it drives back to from out of town.
 var _home := Vector3.ZERO
 ## Seconds until it next looks at the way to where it is heading, and how often it does.
@@ -1344,7 +1342,7 @@ func _along(delta: float) -> void:
 ## Pedestrians it does not hit: they cross on its red, and it waits for them.
 func _run_into(was_at: Transform3D, delta: float) -> void:
 	var player := get_tree().get_first_node_in_group("player") as Node3D
-	if player == null or player.vehicle != null:
+	if player == null or player.in_a_seat():
 		return
 	var at := player.global_position
 	if Vector2(at.x - global_position.x, at.z - global_position.z).length_squared() > _reach_radius * _reach_radius:
@@ -1414,7 +1412,7 @@ const SWINGS_SLOW := 1.0
 func _react_to_player(delta: float) -> void:
 	_complain_cooldown = maxf(0.0, _complain_cooldown - delta)
 	var player := get_tree().get_first_node_in_group("player") as Node3D
-	if player == null or player == carries:
+	if player == null or (player.vehicle == null and player.in_a_seat()):
 		return
 	var forward := -global_transform.basis.z
 	var p: Vector3 = player.vehicle.global_position if player.vehicle else player.global_position

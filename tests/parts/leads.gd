@@ -47,6 +47,7 @@ func run(p_t: Node) -> void:
 	await _round_the_houses()
 	await _at_the_wheel()
 	await _driven()
+	await _up_front_in_a_van()
 	await _what_each_can_do()
 	await _a_job_for_two()
 	await _keys_and_phone()
@@ -478,12 +479,12 @@ func _round_the_houses() -> void:
 	GameState.heal(100.0)
 
 
-func _car() -> Node3D:
+func _car(id := "base.hatchback") -> Node3D:
 	var lane: int = main.lanes.nearest_lane(HERE)
 	var on: Vector3 = main.lanes.point_at(lane, main.lanes.along(lane, HERE))
 	var ahead: Vector3 = main.lanes.point_at(lane, main.lanes.along(lane, HERE) + 4.0)
 	var dir := ahead - on
-	var car: Node3D = main.spawn_vehicle("base.hatchback", on + Vector3.UP * 0.3, atan2(-dir.x, -dir.z), "test:leads")
+	var car: Node3D = main.spawn_vehicle(id, on + Vector3.UP * 0.3, atan2(-dir.x, -dir.z), "test:leads")
 	return car
 
 
@@ -537,11 +538,54 @@ func _driven() -> void:
 	t.quickly()
 	await _until(75.0, func() -> bool: return Places.flat(player.global_position, from) > 60.0)
 	t.quickly(false)
-	t.check(Places.flat(player.global_position, from) > 60.0, "and drives to the place on your map, you beside her (%.0f m on, %s)" % [Places.flat(player.global_position, from), ride.on_road.speed if ride.on_road else -1.0])
+	t.check(Places.flat(player.global_position, from) > 60.0, "and drives to the place on your map, you beside her (%.0f m on, %s)" % [Places.flat(player.global_position, from), _at_her_wheel(ride)])
 	t.check(leads.why_not(DITA) == "" and leads.switch(), "you can be her in the middle of it")
 	t.check(GameState.who == DITA and player.vehicle == car and not ride.on() and car.visible, "and then the wheel is yours, of the car you came in")
 	await _until(3.0, func() -> bool: return not leads.flight.on)
 	player.exit_vehicle()
+	main.route.mark(Vector3.INF)
+	main.systems["company"].restore({})
+	car.queue_free()
+	await t.frames(2)
+
+
+## What she is at, for a check that failed.
+func _at_her_wheel(ride: Node) -> String:
+	if not is_instance_valid(ride.on_road):
+		return "not on the road"
+	var car: Node3D = ride.on_road
+	var mind: RefCounted = car.mind
+	return "at %s, %.1f m/s of %.1f, there %s, for %s, red %s, holds %s, siren %.1f, waited %.1f and %.1f, stunned %.1f, you at %s, thrown %s" % [car.global_position, car.speed, car.cruise,
+			car.there, "%s %s %.1f m ahead" % [mind.who, mind.who.get_groups(), mind.gap] if is_instance_valid(mind.who) else "nobody", mind.at_red, mind.holds, mind._room_for, mind.waited, mind._held_up, car._stunned, player.global_position, player.thrown]
+
+
+## In a van you sit well before its middle: she does not wait for you to get out of the way,
+## and whoever bumps into it does not knock you out of your seat.
+func _up_front_in_a_van() -> void:
+	var her := await _with_her()
+	if her == null:
+		return
+	var ride: Node = main.systems["lead_ride"]
+	var car := _car("base.van")
+	await t.frames(5)
+	player.enter_vehicle(car)
+	await t.frames(5)
+	var from := player.global_position
+	main.route.mark(from - car.global_basis.z * 200.0)
+	var begun: bool = ride.begin()
+	var for_you := [0]
+	t.quickly()
+	await _until(75.0, func() -> bool:
+		if is_instance_valid(ride.on_road) and ride.on_road.mind.who == player:
+			for_you[0] += 1
+		return Places.flat(player.global_position, from) > 30.0)
+	t.quickly(false)
+	t.check(begun and for_you[0] == 0 and Places.flat(player.global_position, from) > 30.0, "in a van you are not in her way (%d steps she waited for you, %.0f m on, %s)" % [for_you[0], Places.flat(player.global_position, from), _at_her_wheel(ride)])
+	var health := GameState.health
+	player.struck(Vector3(9.0, 0, 0), null)
+	await t.frames(3)
+	t.check(ride.on() and not player.thrown and GameState.health == health and Places.flat(player.global_position, ride.on_road.global_position) < 2.0, "and what bumps into it does not throw you out")
+	ride.stop(false)
 	main.route.mark(Vector3.INF)
 	main.systems["company"].restore({})
 	car.queue_free()
