@@ -39,8 +39,9 @@ const PLAIN := {
 const GLOWING := ["window", "light"]
 ## What stands in a street is one material and one draw whatever it is made of: these, as
 ## core/built.gdshader counts them, SIGNAL for the lamps of traffic lights and FLIES for cloth
-## in the wind. (Which of them a point is, is in its UV: see core/mesh_batcher.gd.)
-const BUILT := {"paint": 0, "plastic": 1, "lacquer": 2, "light": 3, "window": 4}
+## in the wind. Tree trunks and awnings give way to it too, and the shutters of the shops are
+## only there in a great storm. (Which of them a point is, is in its UV: see core/mesh_batcher.gd.)
+const BUILT := {"paint": 0, "plastic": 1, "lacquer": 2, "light": 3, "window": 4, "trunk": 8, "canvas": 9, "shutter": 10}
 const SIGNAL := 5
 const FLIES := 7
 

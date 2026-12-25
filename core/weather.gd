@@ -80,6 +80,7 @@ var _flash := 0.0
 var _thunder_in := INF
 var _debris := 0.0
 var _flood_told := -1.0
+var _shut := -0.01
 var _drawn := {}  # which three hours -> its kind
 var _greats := {}  # which stretch of days -> its great storm, or {}
 var _rng := RandomNumberGenerator.new()
@@ -125,6 +126,7 @@ func settle() -> void:
 		wet = 1.0 - fposmod(hours(), SLOT_HOURS) / SLOT_HOURS
 	else:
 		wet = 0.0
+	_shut = 1.01 if shuts() else -0.01  # (told in the next frame)
 	flood = _flooding()
 	_debris = _broken_off()
 	Swell.strength = Swell.raised_by(_breeze)
@@ -425,6 +427,10 @@ func _apply(delta: float) -> void:
 	if not air.is_equal_approx(_told):
 		_told = air
 		RenderingServer.global_shader_parameter_set("air_now", air)
+	var shut := move_toward(_shut, 1.0 if shuts() else 0.0, delta * 0.2)
+	if shut != _shut:
+		_shut = shut
+		RenderingServer.global_shader_parameter_set("city_shut", shut)
 	if absf(flood - _flood_told) > 0.003 or (flood == 0.0) != (_flood_told == 0.0):
 		_flood_told = flood
 		RenderingServer.global_shader_parameter_set("city_flood", flood)

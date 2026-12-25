@@ -18,6 +18,21 @@ vec3 bent(vec2 root, float high) {
 	return vec3(way.x * by, -by * by * 0.5 / max(high, 1.0), way.y * by);
 }
 
+// How far a tree of the street (core/street_kit.gd) gives way at a place on it: its trunk and its
+// crown the same, by how high up they are. (Streets lie at 0.)
+vec3 swayed(vec3 at) {
+	float up = max(at.y - 0.2, 0.0) / 7.5;
+	return vec3(wind_now.x, 0.0, wind_now.y) * length(wind_now.xy) * gust_at(at.xz) * up * up * 0.8;
+}
+
+// The cloth of an awning, whose lip hangs free: it swells, and its edge beats.
+vec3 beaten(vec3 at) {
+	float hard = length(wind_now.xy);
+	float beat = TIME * (3.0 + 6.0 * hard) + (at.x + at.z) * 2.1;
+	float free = smoothstep(2.7, 2.42, at.y);
+	return vec3(wind_now.x, 0.0, wind_now.y) * free * (0.09 + 0.09 * sin(beat)) + vec3(0.0, 0.035 * hard * sin(beat * 0.6) * free, 0.0);
+}
+
 // How far a leaf is blown (m, in the world): it streams out with the wind, and flutters.
 vec3 blown(vec3 leaf, vec2 root) {
 	float hard = length(wind_now.xy);

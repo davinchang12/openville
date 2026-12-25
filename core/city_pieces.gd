@@ -244,7 +244,7 @@ static func _stall(kit: RefCounted, at: Transform3D, own: int) -> void:
 	kit.solid(Vector3(3.2, 1.0, 1.6), Vector3(0, 0.5, 0))
 	kit.put(CityShapes.keep(["stall", own % STRIPES.size()], func() -> Array: return _stall_shape(kit, own % STRIPES.size())), Transform3D.IDENTITY, Color.WHITE)
 	kit.put(CityShapes.keep(["stall's fruit", own % STRIPES.size()], func() -> Array: return _stall_fruit(kit, own % STRIPES.size())), Transform3D.IDENTITY, Color.WHITE, "paint", FINE)
-	kit.put(CityShapes.keep(["stall's awning", own % STRIPES.size()], func() -> Array: return _awning(STRIPES[own % STRIPES.size()])), Transform3D.IDENTITY, Color.WHITE)
+	kit.put(CityShapes.keep(["stall's awning", own % STRIPES.size()], func() -> Array: return _awning(STRIPES[own % STRIPES.size()])), Transform3D.IDENTITY, Color.WHITE, "canvas")
 	kit.put(kit.unit("box"), kit.sized(Vector3(3.4, 0.3, 2.4), Vector3(0, 2.5, 0)), Color.WHITE, "paint", SHADE)
 	kit.put(kit.unit("box"), kit.sized(Vector3(3.0, 1.0, 1.4), Vector3(0, 0.5, 0)), Color.WHITE, "paint", SHADE)
 	for x: float in [-0.8, 0.8]:

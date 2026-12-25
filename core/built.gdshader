@@ -16,6 +16,7 @@ shader_type spatial;
 #include "res://core/wind.gdshaderinc"
 
 global uniform float city_night;
+global uniform float city_shut;  // how far the shops have their storm shutters down (core/weather.gd)
 
 #ifdef HIGH
 uniform sampler2D grain : filter_linear_mipmap_anisotropic, repeat_enable;  // r fine, g wide, b cracks
@@ -39,6 +40,9 @@ const float WINDOW = 4.0;
 const float SIGNAL = 5.0;
 const float FACE = 6.0;
 const float FLIES = 7.0;
+const float TRUNK = 8.0;
+const float CANVAS = 9.0;
+const float SHUTTER = 10.0;
 
 varying flat float made;
 varying flat float style;
@@ -71,6 +75,15 @@ void vertex() {
 		vec3 normal = NORMAL;
 		VERTEX += flown((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz, UV.y, CUSTOM0.x, normal) * axes / size;
 		NORMAL = normal * axes;
+	} else if (made > FLIES) {
+		vec3 at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		if (made == SHUTTER) {
+			at = vec3(0.0, max(mix(3.6, 0.0, city_shut) - at.y, 0.0), 0.0);  // (rolled up: there is nothing of it)
+		} else {
+			at = made == TRUNK ? swayed(at) : beaten(at);
+			made = 0.0;
+		}
+		VERTEX += at * axes / size;
 	}
 	place = VERTEX * size;
 	facing = NORMAL / size;
@@ -148,6 +161,11 @@ void fragment() {
 		gloss = 0.9;
 		rough = 0.05;
 		takes_light = 0.0;
+	} else if (made == SHUTTER) {
+		float rib = abs(fract(place.y * 6.0) - 0.5) * 2.0;
+		color *= 0.68 + 0.4 * smoothstep(0.1, 0.5, rib) * clamp(0.12 / max(fwidth(place.y * 6.0), 0.001), 0.0, 1.0);
+		rough = 0.5;
+		gloss = 0.5;
 	} else if (made == FLIES) {
 		rough = 0.95;
 		gloss = 0.15;
