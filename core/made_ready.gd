@@ -18,6 +18,8 @@ extends Node
 ## - The names over the shops of a big city, as shapes (core/city_shapes.gd): one a frame,
 ##   under a menu, the nearest first. There are a few dozen, and a street is full of them.
 ## - The letters of what is said over the game (core/letters_ready.gd), a few a picture.
+## - The buttons for the thumb, on a touch screen (core/touch_controls.gd): one a picture, in
+##   play when nobody else makes anything in it. In a window of another size once more.
 
 const ShaderWarmth := preload("res://core/shader_warmth.gd")
 const LettersReady := preload("res://core/letters_ready.gd")
@@ -54,6 +56,8 @@ func setup(world: Node) -> void:
 	var letters := LettersReady.new()
 	add_child(letters)
 	letters.setup.call_deferred(world)  # (when all who say something stand)
+	get_viewport().size_changed.connect(set_process.bind(true))
+	world.touch.visibility_changed.connect(set_process.bind(true))
 	for id: String in Content.weapons:
 		_models.append(Attachments.on(id, []).get("model", {}))
 	_models.append_array([Parachute.PACK, Salvage.TANK, Humanoid.BROOM])
@@ -121,7 +125,8 @@ func _process(_delta: float) -> void:
 			Humanoid.Body.of.callv(_outfits.pop_back())
 	if not _sounds.is_empty():
 		_have(_sounds.pop_front())
-	if _models.is_empty() and _sounds.is_empty() and skins and not _cold:
+	var buttons: bool = _world.touch.all_made() or ((in_menu or Screen.my_turn()) and _world.touch.make_next())
+	if _models.is_empty() and _sounds.is_empty() and skins and not _cold and buttons:
 		set_process(false)
 
 

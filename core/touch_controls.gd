@@ -56,7 +56,10 @@ const BUTTONS := [
 ]
 ## As many buttons as a thumb can keep apart, the one that pauses besides.
 const MOST := 8
-const MOST_KEPT := 60
+## So many faces are kept: all there are (make_next), for a screen held either way.
+const MOST_KEPT := 300
+## What the button that uses the thing within reach can say (_use_icon).
+const USES: Array[String] = ["use", "car", "door", "buy", "talk"]
 ## Where a button goes that does not ask for a place, and how far from the corner one may
 ## end up (dp).
 const ANYWHERE := Vector2(-150, -130)
@@ -97,6 +100,8 @@ var _placed: Array = []  # what they were arranged for
 var _faces: Array = []  # what `_picture` shows: [Rect2, held, ready, icon] of each
 var _picture: ArrayMesh
 static var _kept := {}  # what a face is -> the Pen it was drawn with
+var _to_come: Array[Array] = []  # what `_face_of` is asked for ahead of need, the next one last
+var _to_come_for := 0.0  # the dp they are for
 var _stick_picture: ArrayMesh
 var _you: Node
 
@@ -503,3 +508,37 @@ static func _face_of(wide: float, held: bool, ready: bool, icon: String, dp: flo
 		Icons.lay(pen, icon, Vector2.ZERO, radius * 0.56, INK_HELD if held else ICON)
 		_kept[key] = pen.loose()
 	return _kept[key]
+
+
+## Draws the next of the buttons there can be, held and not, before any of them is needed: at
+## the wheel most are there for the first time, all at once, and to cut those takes a phone
+## longer than a picture. True: none is left. (core/made_ready.gd asks, one in a picture.)
+func make_next() -> bool:
+	var dp := _dp()
+	if dp != _to_come_for:
+		_to_come_for = dp
+		_to_come = _all_faces(dp)
+	var before := _kept.size()
+	while not _to_come.is_empty() and _kept.size() == before:
+		_face_of.callv(_to_come.pop_back())
+	return _to_come.is_empty()
+
+
+## Nothing is left for `make_next`: also where nobody uses a finger.
+func all_made() -> bool:
+	return not visible or (_to_come.is_empty() and _to_come_for == _dp())
+
+
+## Those that are not held come first, and of them those at the wheel.
+func _all_faces(dp: float) -> Array[Array]:
+	var out: Array[Array] = []
+	for held: bool in [true, false]:
+		for role in 2:
+			for one: Dictionary in buttons:
+				var button: Dictionary = one if role == 0 else one.get("wheel", {})
+				if button.is_empty():
+					continue
+				var icon: String = button["icon"]
+				for what: String in (USES if icon == "use" else ["run", "swim"] if icon == "run" else [icon]):
+					out.append([rect_of(button, Rect2(), dp).size.x, held, icon == "use", what, dp])
+	return out

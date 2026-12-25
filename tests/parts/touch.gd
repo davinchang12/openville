@@ -27,6 +27,7 @@ func run(t: Node) -> void:
 	await _on_foot(t, world)
 	await _in_the_hand(t, world)
 	await _in_the_sea(t, world)
+	await _drawn_ahead(t, world)
 	await _at_the_wheel(t, world)
 	await _words_beside(t, world)
 	await _all_at_once(t, world)
@@ -313,6 +314,31 @@ func _in_the_sea(t: Node, world: Node) -> void:
 	t.check(player.swimming and touch._icon(_index(touch, "run")) == "swim" and not touch._shown(_index(touch, "jump")) and not touch._shown(_index(touch, "attack")), "in the sea the button that runs is for swimming, and there is none to jump or punch")
 	player.global_position = ashore
 	await t.frames(30)
+
+
+## Cutting a button's sign into triangles takes a phone long, and getting into a car asks for
+## half a dozen at once: every one is there before anybody needs it, also under a finger.
+func _drawn_ahead(t: Node, world: Node) -> void:
+	var touch: Control = world.touch
+	var player: CharacterBody3D = world.player
+	var calls := 1
+	while not touch.make_next() and calls < 500:
+		calls += 1
+	var there: Dictionary = Touch._kept.duplicate()
+	var shown := {}
+	player.enter_vehicle(t._first_vehicle("base.hatchback"))
+	await t._input_frames()
+	await t.frames(Touch.LOOK_EVERY * 2)
+	for i: int in touch._arranged().keys():
+		if touch._button(i)["action"] in ["move_forward", "move_back", "handbrake"]:
+			await _finger(t, 3, touch._button_rect(i).get_center(), true)
+			shown[touch._icon(i)] = touch._faces.size()
+			await _finger(t, 3, touch._button_rect(i).get_center(), false)
+	player.exit_vehicle()
+	await t.frames(10)
+	var late := Touch._kept.keys().filter(func(face: Array) -> bool: return not there.has(face))
+	t.check(calls < 500 and shown.size() == 3 and shown.values().min() >= 5 and late.is_empty(),
+			"the buttons at the wheel were drawn before you got in, pressed ones too (%d drawn ahead; %s; late: %s)" % [there.size(), shown, late])
 
 
 func _at_the_wheel(t: Node, world: Node) -> void:
