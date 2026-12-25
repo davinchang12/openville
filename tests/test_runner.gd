@@ -7291,9 +7291,9 @@ func _round_a_bend(highway: Node, lanes: RefCounted) -> void:
 	inwards *= signf(inwards.dot(points[at_point + 3] - points[at_point]))
 	var beside := points[at_point] - inwards * 25.0
 	beside.y = highway.ground(beside.x, beside.z) + 0.5
-	var quickest := {"base.truck": 0.0, "base.sedan": 0.0}
+	var slowest := {"base.truck": INF, "base.sedan": INF}
 	var through := 0
-	for id: String in quickest:
+	for id: String in slowest:
 		for car in highway.cars():
 			highway.retire(car)
 		player.global_position = beside
@@ -7305,14 +7305,13 @@ func _round_a_bend(highway: Node, lanes: RefCounted) -> void:
 		one.speed = 13.7
 		for step in 900:
 			await frames(1)
-			if one.global_position.distance_to(points[at_point + 2]) < 5.0:
-				quickest[id] = maxf(quickest[id], one.speed)
+			slowest[id] = minf(slowest[id], one.speed)
 			if one.global_position.distance_to(points[at_point + 5]) < 5.0:
 				through += 1
 				break
 		highway.retire(one)
-	check(through == 2 and quickest["base.truck"] > 3.0 and quickest["base.truck"] < quickest["base.sedan"] and quickest["base.sedan"] < 10.0,
-			"and with nobody there it slows for the bend, a lorry more than a car, and is through it (%s m/s in it, from 13.7; %d of 2 through)" % [quickest, through])
+	check(through == 2 and slowest["base.truck"] > 3.0 and slowest["base.truck"] < slowest["base.sedan"] and slowest["base.sedan"] < 9.0,
+			"and with nobody there it slows for the bend, a lorry more than a car, and is through it (down to %s m/s, from 13.7; %d of 2 through)" % [slowest, through])
 	player.global_position = from_here
 	player.velocity = Vector3.ZERO
 	_main.terrain.build_near_now(from_here)
