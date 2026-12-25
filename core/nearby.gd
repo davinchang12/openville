@@ -23,6 +23,7 @@ extends Node
 ## - Where the device has little to spare (Screen.sparing) the views are kept for as many
 ##   pictures as fit into `KEPT` with the steps between them, and questions reach
 ##   `SLACK_KEPT` further.
+## - Someone who is in the group and not there to be met (`leave_out`): nobody finds them.
 ## - Someone picked up and put down further than `SLACK` away is found where they were
 ##   until the step ends. (A car asking who is ahead misses them for a sixtieth of a second;
 ##   for as long as `KEPT`, where the views are kept.)
@@ -49,6 +50,7 @@ var _counts: Dictionary = {}
 ## Questions answered, and views drawn up to answer them (for tests and perf notes).
 var lookups := 0
 var rebuilds := 0
+var _left_out := {}  # who is in a group, and in nobody's way
 var _kept_for := 0.0  # how old the oldest view may be by now (s)
 
 
@@ -82,6 +84,16 @@ func along_each(groups: Array[StringName], from: Vector3, to: Vector3, width: fl
 	return out
 
 
+## A car that is on the road as something else (core/leads.gd `hide_car`) stays a car of the
+## game's, saved with the others, but nobody waits for it, runs into it or hits it.
+func leave_out(who: Node3D, out: bool) -> void:
+	if out:
+		_left_out[who] = true
+	else:
+		_left_out.erase(who)
+	_cells.clear()
+
+
 func _within(group: StringName, low: Vector2i, high: Vector2i) -> Array:
 	lookups += 1
 	var cells: Variant = _cells.get(group)
@@ -101,6 +113,8 @@ func _draw_up(group: StringName) -> Dictionary:
 	var cells: Dictionary = {}
 	var members := get_tree().get_nodes_in_group(group)
 	for node in members:
+		if not _left_out.is_empty() and _left_out.has(node):
+			continue
 		var at: Vector3 = node.global_position
 		var key := Vector2i(floori(at.x / CELL), floori(at.z / CELL))
 		var cell: Variant = cells.get(key)
@@ -130,6 +144,8 @@ func _forget() -> void:
 ## (A sound that has ended leaves the scene too, many times a second: that is no reason. Whoever
 ## has a script may have left their group just before, so for them the group is not asked.)
 func _on_node_removed(node: Node) -> void:
+	if not _left_out.is_empty():
+		_left_out.erase(node)
 	if _cells.is_empty():
 		return
 	if node.get_script():

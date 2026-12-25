@@ -466,7 +466,7 @@ func put_car(car: Node3D, at: Transform3D) -> void:
 		car.handling.reset()
 
 
-## Out of the way, while it is on the road as a car of the traffic: it keeps what is broken on
+## Out of everyone's way, while it is on the road as a car of the traffic: it keeps what is broken on
 ## it and what is in its tank.
 func hide_car(car: Node3D, away: bool) -> void:
 	if away == _hidden.has(car):
@@ -479,6 +479,7 @@ func hide_car(car: Node3D, away: bool) -> void:
 		car.collision_layer = _hidden[car]
 		_hidden.erase(car)
 		car.add_to_group("interactable")
+	Nearby.leave_out(car, away)
 	car.visible = not away
 	car.process_mode = Node.PROCESS_MODE_DISABLED if away else Node.PROCESS_MODE_INHERIT
 
