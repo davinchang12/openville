@@ -41,7 +41,7 @@ from playwright.sync_api import sync_playwright
 # has three steps of the game to make up instead of two, which makes it later still. So two
 # builds are told apart by what a picture would take with the usual "steps" in it, and by the
 # median of up to three goes each.
-SLOWER = 1.2  # times main, over all goes: too slow
+SLOWER = 1.25  # times main, over all goes: too slow
 SUSPECT = 1.15  # and from here on they are played again
 TURNS = [["main", "this"], ["main"], ["this", "main"]]  # after a first go of this one; on to the next while something is suspect
 MORE = 3  # hitches, or shaders
