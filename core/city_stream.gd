@@ -110,7 +110,8 @@ var _ease := 1.0  # of the time there is for it, how much it takes: less when pi
 var _behind := 1.0  # how many times as long pictures take as they should, on average
 var _credit := 0.0  # µs of work it may do; less than nothing after a long piece
 var _solid_wanted: Array[int] = []
-var _wanted: Array[int] = []
+var _wanted: Array[Vector2i] = []  # (number, which layers of it)
+var _bare := {}  # number -> true: its walls came first, and its small things are due as well
 var _props: Array[Array] = []  # [the Node3D of a block's solids, what is still to be put there]
 var _going: Array[int] = []
 var _let_go_in := -1  # the picture the last one went in
@@ -384,16 +385,28 @@ func _look(eye: Vector3, feet: Vector3, ahead := Vector3.ZERO) -> void:
 			if _built.has(number):
 				_going.append(number)
 			continue
-		if off > reach or _making and _making.block["number"] == number:
+		if off > reach:
 			continue
 		var middle := Vector3(here.x, 0, here.y)
 		var missing := _wanted_layers(minf(eye.distance_to(middle), feet.distance_to(middle) if away else INF)) & ~int(_layers.get(number, 0))
+		if _making and _making.block["number"] == number:
+			missing &= ~_making_layers
+		elif missing == 0:
+			_bare.erase(number)
 		if missing == 0:
 			continue
 		var behind := way.dot(here - eye_flat) < 0.0 and off > 15.0
-		urgent[number] = off + (BEHIND if behind else 0.0) + (0.0 if missing & 1 << MeshBatcher.MAIN else FINE_LATER)
-		_wanted.append(number)
-		if missing & 1 << MeshBatcher.MAIN and not behind:
+		var put_off := BEHIND if behind else 0.0
+		var small := missing & 1 << MeshBatcher.FINE if missing & 1 << MeshBatcher.MAIN else missing
+		var walls := missing & ~small
+		if walls:
+			urgent[Vector2i(number, walls)] = off + put_off
+			_wanted.append(Vector2i(number, walls))
+		if small:
+			# (Whoever had neither has all the walls in front of him first, and then these.)
+			urgent[Vector2i(number, small)] = put_off + (FRONT + off * 0.01 if walls or _bare.has(number) else off + FINE_LATER)
+			_wanted.append(Vector2i(number, small))
+		if (walls or _bare.has(number)) and not behind:
 			_nearest_missing = minf(_nearest_missing, off)
 	if _making:
 		var off := _off(_making.block["number"], eye)
@@ -402,12 +415,12 @@ func _look(eye: Vector3, feet: Vector3, ahead := Vector3.ZERO) -> void:
 		if off > reach + LINGER:
 			_making.drop()
 			_making = null
-		elif _making_layers & 1 << MeshBatcher.MAIN:
+		elif _making_layers & 1 << MeshBatcher.MAIN or _bare.has(_making.block["number"]):
 			_nearest_missing = minf(_nearest_missing, off)
 	for number: int in _built:
 		_show(number)
 	# (The nearest last: they are taken from the end.)
-	var farther := func(a: int, b: int) -> bool: return urgent[a] > urgent[b]
+	var farther := func(a: Variant, b: Variant) -> bool: return urgent[a] > urgent[b]
 	_solid_wanted.sort_custom(farther)
 	_wanted.sort_custom(farther)
 	var now := -1.0 if gently or _held else UNDERFOOT if unhurried else AT_ONCE
@@ -449,9 +462,13 @@ func _work() -> bool:
 		if _making.step():
 			_finish()
 	elif not _wanted.is_empty():
-		var number: int = _wanted.pop_back()
+		var next: Vector2i = _wanted.pop_back()
+		var number := next.x
 		var middle := Vector3(_middles[number].x, 0, _middles[number].y)
-		_making_layers = _wanted_layers(minf(_eye.distance_to(middle), _feet.distance_to(middle))) & ~int(_layers.get(number, 0))
+		var layers := _wanted_layers(minf(_eye.distance_to(middle), _feet.distance_to(middle))) & ~int(_layers.get(number, 0))
+		_making_layers = layers & next.y
+		if _making_layers & 1 << MeshBatcher.MAIN and layers & 1 << MeshBatcher.FINE:
+			_bare[number] = true
 		if _making_layers != 0:
 			_making = CityBlock.new(lots, lots.by_number[number], ground_at, _making_layers, PHONE_PIECE if reach < PHONE else (0 if shadows else PIECE))
 	else:
@@ -503,18 +520,22 @@ func _finish() -> void:
 	var root := _making.root
 	_making = null
 	_layers[number] = int(_layers.get(number, 0)) | _making_layers
-	if _built.has(number):
+	if _making_layers & 1 << MeshBatcher.FINE:
+		_bare.erase(number)
+	var before: Node3D = _built.get(number)
+	if before == null:
+		_built[number] = root
+	_nearest_missing = INF
+	for left in _wanted:
+		if not _built.has(left.x) or _bare.has(left.x):
+			_nearest_missing = minf(_nearest_missing, _off(left.x, _eye))
+	if before:
 		for part in root.get_children():
 			root.remove_child(part)
-			_built[number].add_child(part)
+			before.add_child(part)
 		root.free()
 		return
 	add_child(root)
-	_built[number] = root
-	_nearest_missing = INF
-	for left in _wanted:
-		if not _built.has(left):
-			_nearest_missing = minf(_nearest_missing, _off(left, _eye))
 	_show(number)
 	block_built.emit(lots.by_number[number]["at"])
 
@@ -531,6 +552,7 @@ func _let_go(number: int) -> void:
 		_built[number].queue_free()
 		_built.erase(number)
 		_layers.erase(number)
+		_bare.erase(number)
 	elif _solid.has(number):
 		_solid[number].queue_free()
 		_solid.erase(number)
