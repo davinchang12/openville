@@ -7242,7 +7242,7 @@ func _round_a_bend(highway: Node, lanes: RefCounted) -> void:
 	var at_point := 0
 	var most := 0.0
 	for lane: int in lanes.from.size():
-		if lanes.kinds[lane] != LanesScript.ROAD:
+		if lanes.kinds[lane] != preload("res://core/lanes.gd").ROAD:
 			continue
 		var line: PackedVector3Array = lanes.lines[lane]
 		for k in range(1, line.size() - 6):
