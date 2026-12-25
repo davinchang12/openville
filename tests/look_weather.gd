@@ -78,8 +78,18 @@ func _people() -> void:
 		await _look._where_they_are("weather_people" + when, _look._busiest())
 		var up: Array = _main.npc_root.get_children().filter(func(p: Node3D) -> bool: return p.visible and String(p.job.get("scenario", {}).get("id", "")) == "base.umbrella_up")
 		if not up.is_empty():
-			var one: Node3D = up[0]
-			await _look._shot("weather_umbrella" + when, one.global_position + one.global_basis * Vector3(1.6, 1.7, -3.4), one.global_position + Vector3.UP * 1.25, 50)
+			# (From where nothing stands between: a wall is no picture of an umbrella.)
+			var space: PhysicsDirectSpaceState3D = _main.get_world_3d().direct_space_state
+			for one: Node3D in up:
+				var seen := false
+				for off: Vector3 in [Vector3(1.6, 1.7, -3.4), Vector3(-1.6, 1.7, -3.4), Vector3(1.6, 1.7, 3.4), Vector3(-1.6, 1.7, 3.4)]:
+					var eye := one.global_position + one.global_basis * off
+					var there := one.global_position + Vector3.UP * 1.25
+					if not seen and space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, there + (eye - there).normalized() * 0.7)).is_empty() and space.intersect_ray(PhysicsRayQueryParameters3D.create(there + (eye - there).normalized() * 0.7, eye)).is_empty():
+						seen = true
+						await _look._shot("weather_umbrella" + when, eye, there, 50)
+				if seen:
+					break
 
 
 ## The same view with the water up: a street that lies low.

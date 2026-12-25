@@ -85,6 +85,11 @@ void vertex() {
 		}
 		VERTEX += at * axes / size;
 	}
+	if (city_flood > 0.01 && NORMAL.y > 0.9) {
+		// (The paint on a street is under the water, when that is up.)
+		vec3 at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		VERTEX.y -= 0.2 * step(abs(at.y), 0.1) * step(0.4, flooded_at(at));
+	}
 	place = VERTEX * size;
 	facing = NORMAL / size;
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;

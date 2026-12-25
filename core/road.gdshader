@@ -156,9 +156,10 @@ void fragment() {
 		puddle = max(puddle, flood);
 		color = mix(color, vec3(0.04, 0.037, 0.029), flood * 0.97);
 		// (Small waves run over it, and are what tells water from a wet road.)
-		vec2 ran = at * vec2(1.9, 2.6) + wide * 5.0;
+		vec2 ran = at * vec2(3.3, 3.9) + wide * 2.0;
+		ran += 1.1 * sin(ran.yx * 0.37 + TIME * vec2(0.7, 0.9));
 		lap = vec2(sin(ran.x + ran.y * 0.6 - TIME * 2.6) + 0.6 * sin(ran.x * 2.3 - ran.y * 1.7 + TIME * 3.4), cos(ran.y * 1.4 + ran.x * 0.5 + TIME * 2.1) + 0.6 * sin(ran.y * 2.9 + ran.x + TIME * 3.9));
-		lap *= flood * 0.09 * clamp(0.12 / blur, 0.0, 1.0);
+		lap *= flood * 0.05 * clamp(0.12 / blur, 0.0, 1.0);
 	}
 	ROUGHNESS = mix(mix(0.92, 0.42, wet), 0.04, puddle);
 	SPECULAR = mix(mix(0.35, 0.6, wet), 1.0, puddle);
@@ -180,7 +181,7 @@ void fragment() {
 	float drawn_lamps = 1.0;
 	if (city_wet > 0.05) {
 		float edge = pow(1.0 - clamp(-toward.y, 0.0, 1.0), 5.0);
-		shine = mirrored(reflect(toward, normalize(vec3(rings.x * 0.35 + lap.x, 1.0, rings.y * 0.35 + lap.y))), 0.3) * max(0.03 + 0.8 * edge + flood * (0.12 + lap.x + lap.y), 0.0) * mix(wet * 0.6, mix(0.9, 0.5, clamp(blur * 6.0, 0.0, 1.0)), puddle);
+		shine = mirrored(reflect(toward, normalize(vec3(rings.x * 0.35 + lap.x, 1.0, rings.y * 0.35 + lap.y))), 0.3) * max(0.03 + 0.8 * edge + flood * (0.12 + (lap.x + lap.y) * 0.8), 0.0) * mix(wet * 0.6, mix(0.9, 0.5, clamp(blur * 6.0, 0.0, 1.0)), puddle);
 	}
 #endif
 	if (air_now.y > 0.02) {
@@ -193,7 +194,7 @@ void fragment() {
 	if (city_night > 0.02) {
 		// (A wet street gives back the lamps' own color, stretched toward you.)
 		vec3 lit = lamps_at(world) * city_night * drawn_lamps;
-		shine += lit * (color * 2.6 + max(wet, puddle) * (0.03 + 0.12 * puddle) * max(1.0 + (lap.x + lap.y) * 6.0, 0.0));
+		shine += lit * (color * 2.6 + max(wet, puddle) * (0.03 + 0.12 * puddle) * (1.0 - 0.5 * flood) * max(1.0 + (lap.x + lap.y) * 5.0, 0.0));
 	}
 	ALBEDO = to_screen(color);
 	EMISSION = to_screen(shine);
