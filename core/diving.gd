@@ -207,6 +207,7 @@ func _process(_delta: float) -> void:
 	if now != under:
 		under = now
 		_world.weather.under_water = now
+		_world.day_night.hurries = true  # (it is darkened in place below: set anew each picture)
 		_dip()
 	if not under:
 		return

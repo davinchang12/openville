@@ -5,6 +5,7 @@ extends RefCounted
 const Tile := preload("res://core/terrain_tile.gd")
 const Terrain := preload("res://core/terrain.gd")
 const Screen := preload("res://core/screen.gd")
+const Wind := preload("res://core/wind.gd")
 
 var t: Node
 var main: Node
@@ -18,6 +19,7 @@ func run(kit: Node) -> void:
 	_a_piece_of_the_land()
 	_colours_at_the_edge()
 	_what_bobs()
+	await _the_light()
 	await _there_and_back()
 	await _what_there_is_to_use()
 	await _parked_far_off()
@@ -86,6 +88,93 @@ func _what_bobs() -> void:
 			"only what bobs is called in every picture (%d of %d things)" % [items.size() - still.size(), items.size()])
 
 
+## The light of a cloudy day set anew ten times a second is that of every picture, the wind goes
+## on in between, and lightning and the light under water are of every picture still.
+func _the_light() -> void:
+	var clock: Node = main.day_night
+	var weather: Node = main.weather
+	var hour: float = clock.time_of_day
+	var stood: bool = clock.paused
+	clock.paused = true
+	clock.set_time(13.0)
+	weather.at_once("overcast")
+	Screen.sparing = false
+	for i in 5:
+		await t.get_tree().process_frame
+	var asked := _lit()
+	Screen.sparing = true
+	await _until_it_rests(clock)
+	var went := 0.0
+	var made := 0
+	var other := 0
+	var still := 0
+	for i in 120:
+		var gusts := Wind.went
+		await t.get_tree().process_frame
+		went += main.get_process_delta_time()
+		made += int(clock._waited == 0.0)
+		still += int(Wind.went == gusts)
+		var now := _lit()
+		for k in now.size():
+			if absf(now[k] - asked[k]) > 0.004:
+				other += 1
+	t.check(made >= 1 and made * clock.EVERY <= went + 2.0 * clock.EVERY and other == 0 and still == 0,
+			"on a sparing device the light of a cloudy day is set %d times in %.1f s, the same as in every picture (%d values otherwise), and the wind never stands (%d of 120 pictures)" % [made, went, other, still])
+	weather._flash = 1.0
+	for i in 200:
+		await t.get_tree().process_frame
+		if clock.sky.flash > 0.0:
+			break
+	var fades := []
+	while clock.sky.flash > 0.0 and fades.size() < 200:
+		fades.append(clock.sky.flash)
+		await t.get_tree().process_frame
+	var stuck := range(1, fades.size()).filter(func(i: int) -> bool: return fades[i] >= fades[i - 1]).size()
+	t.check(not fades.is_empty() and stuck == 0, "and a flash of lightning fades from picture to picture (%d, %d of them like the one before)" % [fades.size(), stuck])
+	await _until_it_rests(clock)
+	weather.under_water = true
+	clock.hurries = true
+	var waited := 0
+	for i in 20:
+		await t.get_tree().process_frame
+		waited += int(clock._waited > 0.0)
+	weather.under_water = false
+	t.check(waited == 0, "under water, where it is darkened in place, it is set anew in every picture (%d of 20 not)" % waited)
+	weather.at_once("clear")
+	weather.forced = "overcast"
+	for i in 200:
+		await t.get_tree().process_frame
+		if clock.sky.front > 0.0:
+			break
+	var stops := 0
+	for i in 30:
+		var edge: float = clock.sky.front
+		await t.get_tree().process_frame
+		stops += int(clock.sky.front <= edge)
+	t.check(clock.sky.front > 0.0 and stops == 0, "a bank of cloud comes up from picture to picture (%.4f of the sky, %d of 30 pictures without)" % [clock.sky.front, stops])
+	Screen.sparing = false
+	weather.at_once("")
+	clock.set_time(hour)
+	clock.paused = stood
+
+
+func _until_it_rests(clock: Node) -> void:
+	for i in 200:
+		await t.get_tree().process_frame
+		if not clock.hurries:
+			return
+
+
+func _lit() -> Array[float]:
+	var sun: DirectionalLight3D = main.day_night.sun
+	var env: Environment = main.day_night.environment
+	var sky: Node3D = main.day_night.sky
+	var out: Array[float] = [sun.light_energy, env.ambient_light_energy, env.fog_density * 100.0, sky.cover, sky.stars]
+	for color: Color in [sun.light_color, env.ambient_light_color, env.fog_light_color, env.background_color, sky.zenith, sky.horizon, sky.cloud_lit]:
+		out.append_array([color.r, color.g, color.b])
+	return out
+
+
 ## Over the edge of a tile and back: the ground you left is there again, and not worked out anew,
 ## unless something has been cleared of its plants meanwhile.
 func _there_and_back() -> void:
@@ -130,10 +219,12 @@ func _what_there_is_to_use() -> void:
 	var found := 0
 	var asked := 0
 	var other := 0
-	for thing: Node3D in things.slice(0, 24):
+	for thing: Variant in things.slice(0, 24):
 		if not is_instance_valid(thing):
 			continue
 		for step in 12:
+			if not is_instance_valid(thing):
+				break
 			player.global_position = thing.global_position + Vector3(6.0 - step, 0.1, 0.4)
 			player.velocity = Vector3.ZERO
 			await t.get_tree().process_frame
