@@ -25,6 +25,9 @@ const OFF_STREET := 13.0
 ## The pattern of stands goes over from one kind to the next this gently.
 const STANDS_BLEND := 0.08
 
+## How far a ramp reaches from its foot, and to either side (m).
+const RAMP := Vector2(18.0, 4.0)
+
 ## Into how many pieces a row goes where every point of it takes long.
 const PIECES := 4
 
@@ -47,9 +50,10 @@ var stand_ins: Array[PackedFloat32Array] = []
 ## it is, how far off anything that is kept clear (m), how thick the wood is, and how wet it is
 ## (less than 0: how sandy). Empty where nothing grows at all.
 var card := PackedFloat32Array()
-## What of that there is anywhere on it.
+## What of that there is in each square of the tile, so many to a side.
 enum { HAS_GROUND = 1, HAS_WOOD = 2, HAS_MUD = 4, HAS_SAND = 8 }
-var has := 0
+const CARD_SQUARES := 8
+var has := PackedByteArray()
 ## One buffer for each square, of the shade under its plants (ground_shade.gd).
 var shades: Array[PackedFloat32Array] = []
 
@@ -98,6 +102,7 @@ func _init(gen: RefCounted, p_key: Vector2i, size: float, cells: int, strides: A
 	_marshes.resize(_heights.size())
 	if solid:
 		_clear.resize((cells + 1) * (cells + 1))
+		has.resize(CARD_SQUARES * CARD_SQUARES)
 		_growers = Plants.growers()
 	_floor.resize(_heights.size())
 	_floor.fill(0)
@@ -124,8 +129,10 @@ func advance(until := 0) -> bool:
 				_row_of_points(_row)
 				_next_row(_cells + 1)
 			KEEPS:
-				if _row < _gen.keeps.size() + _gen.bare.size() and _solid:
-					_keep_clear(_row)
+				if _row < _gen.keeps.size() and _solid:
+					_keep_clear(_gen.keeps[_row])
+				elif _row < _gen.keeps.size() + _gen.bare.size() and _solid:
+					_keep_clear(_strip(_gen.bare[_row - _gen.keeps.size()], -4.0, RAMP.x, RAMP.y))
 				if _next_row(_gen.keeps.size() + _gen.bare.size() if _solid else 0):
 					_hang_skirt()
 			CELLS:
@@ -134,6 +141,8 @@ func advance(until := 0) -> bool:
 					_row_of_card(_row)
 				if _next_row(_cells):
 					_close_up()
+					for strip: Dictionary in _gen.bare if _solid else []:
+						_keep_clear(_strip(strip, strip["from"], strip["to"], strip["wide"]))
 					if not _solid:
 						_stage = DONE
 			PLANTS:
@@ -197,17 +206,14 @@ func _row_of_points(j: int) -> void:
 			_clear[j * (_cells + 1) + i] = made_of.a * (WorldGen.OFF - WorldGen.ONTO) + WorldGen.ONTO
 
 
-## One more of the places that are kept clear, for the points of the tile it reaches: houses,
-## yards and paths first, then where the way over a ramp is left open.
-func _keep_clear(nth: int) -> void:
-	var houses: int = _gen.keeps.size()
-	var one: WorldGen.Keep
-	if nth < houses:
-		one = _gen.keeps[nth]
-	else:
-		var strip: Dictionary = _gen.bare[nth - houses]
-		var middle: float = (strip["from"] + strip["to"]) * 0.5
-		one = WorldGen.Keep.new(strip["at"] + strip["ahead"] * middle, strip["ahead"], Vector2((strip["to"] - strip["from"]) * 0.5, strip["wide"]), -INF)
+## Of the way over a ramp, from so far to so far along it. (Grass grows there but for under the
+## ramp itself; no tree does.)
+static func _strip(over: Dictionary, from: float, to: float, wide: float) -> WorldGen.Keep:
+	return WorldGen.Keep.new(over["at"] + over["ahead"] * (from + to) * 0.5, over["ahead"], Vector2((to - from) * 0.5, wide), -INF)
+
+
+## One of the places that are kept clear, for the points of the tile it reaches.
+func _keep_clear(one: WorldGen.Keep) -> void:
 	var corner := Vector2(key) * _size
 	var low := ((one.at - corner - Vector2.ONE * one.far) / _step).ceil().max(Vector2.ZERO)
 	var high := ((one.at - corner + Vector2.ONE * one.far) / _step).floor().min(Vector2.ONE * _cells)
@@ -234,7 +240,7 @@ func _row_of_card(j: int) -> void:
 		var made_of := colors[at]
 		card.append_array([verts[at].y, _clear[at], made_of.g, made_of.b - made_of.r])
 		if _clear[at] > 0.0 and verts[at].y > _gen.sea_level - 1.0:
-			has |= HAS_GROUND | (HAS_WOOD if made_of.g > 0.2 else 0) | (HAS_MUD if made_of.b > 0.3 else 0) | (HAS_SAND if made_of.r > 0.25 else 0)
+			has[j * CARD_SQUARES / _cells * CARD_SQUARES + (at - from) * CARD_SQUARES / _cells] |= HAS_GROUND | (HAS_WOOD if made_of.g > 0.2 else 0) | (HAS_MUD if made_of.b > 0.3 else 0) | (HAS_SAND if made_of.r > 0.25 else 0)
 
 
 ## The four sides again (north, south, west, east), lower.

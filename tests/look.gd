@@ -1641,6 +1641,7 @@ func _jakarta() -> void:
 	var cfg: Dictionary = Content.regions["jakarta"]["city"].duplicate()
 	cfg["standalone"] = false
 	var here: Node = _main.get_node("City")
+	_main.find_child("GroundShade", true, false)._unshaded.clear()  # (blocks of the one that goes)
 	_main.remove_child(here)
 	here.queue_free()
 	Materials.set_streets(Rect2(-46, -46, 248, 248), 52.0, 12.0)

@@ -31,7 +31,8 @@ var _tile := 256.0
 var _picture: Image
 var _card: ImageTexture
 var _changed := false
-var _has: Dictionary = {}  # tile -> what of the ground there is on it (Tile.HAS_...)
+var _has: Dictionary = {}  # tile -> what of the ground there is in each square of it (Tile.HAS_...)
+var _furthest := 0.0  # any kind's reach
 var _kinds: Array[Dictionary] = []
 var _look := 0.0
 var _looked_from := Vector3.INF
@@ -90,11 +91,13 @@ func fit(detail: float) -> void:
 	if detail == _detail:
 		return
 	_detail = detail
+	_furthest = 0.0
 	for kind in _kinds:
 		var reach: float = kind["def"]["reach"] * detail
 		var apart: float = kind["def"]["apart"] * (THINNER if detail < THINNER_FROM else 1.0)
 		var across := ceili(reach * 2.0 / AHEAD / apart)
 		kind["reach"] = reach
+		_furthest = maxf(_furthest, reach)
 		kind["look"].set_shader_parameter("reach", reach)
 		kind["look"].set_shader_parameter("apart", apart)
 		kind["look"].set_shader_parameter("across", float(across))
@@ -111,7 +114,7 @@ func fit(detail: float) -> void:
 
 
 ## A tile's ground is there.
-func lay(key: Vector2i, card: PackedFloat32Array, has: int) -> void:
+func lay(key: Vector2i, card: PackedFloat32Array, has: PackedByteArray) -> void:
 	_has[key] = has
 	if card.is_empty():
 		_picture.fill_rect(_part(key), NOTHING)
@@ -147,13 +150,26 @@ func look_from(eye: Vector3, delta: float) -> void:
 		return
 	_look = LOOK
 	_looked_from = eye
+	var nearest := {Tile.HAS_GROUND: INF, Tile.HAS_WOOD: INF, Tile.HAS_MUD: INF, Tile.HAS_SAND: INF}
+	var here := Vector2(eye.x, eye.z)
+	var wide := _tile / Tile.CARD_SQUARES
+	var further := Vector2.ONE * (_furthest + FURTHER_ON * 2.0)
+	var first := Vector2i(((here - further) / wide).floor())
+	var last := Vector2i(((here + further) / wide).floor())
+	for i in range(first.x, last.x + 1):
+		for j in range(first.y, last.y + 1):
+			var key := Vector2i(floori(float(i) / Tile.CARD_SQUARES), floori(float(j) / Tile.CARD_SQUARES))
+			if not _has.has(key):
+				continue
+			var what: int = _has[key][posmod(j, Tile.CARD_SQUARES) * Tile.CARD_SQUARES + posmod(i, Tile.CARD_SQUARES)]
+			if what == 0:
+				continue
+			var off := here.distance_to(here.clamp(Vector2(i, j) * wide, Vector2(i + 1, j + 1) * wide))
+			for one: int in nearest:
+				if what & one:
+					nearest[one] = minf(nearest[one], off)
 	for kind in _kinds:
-		var reach: float = kind["reach"] + FURTHER_ON * 2.0
-		var there := false
-		for key: Vector2i in _has:
-			var near := Vector2(eye.x, eye.z).clamp(Vector2(key) * _tile, Vector2(key + Vector2i.ONE) * _tile)
-			there = there or (_has[key] & kind["needs"] != 0 and near.distance_to(Vector2(eye.x, eye.z)) < reach)
-		kind["many"].visible = there
+		kind["many"].visible = nearest[kind["needs"]] < kind["reach"] + FURTHER_ON * 2.0
 
 
 ## What the card says of a place: how high it is, how far off anything kept clear, how thick

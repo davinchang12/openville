@@ -210,7 +210,7 @@ func _low_growth() -> void:
 	var low: Undergrowth = world.terrain.undergrowth()
 	var wood := Vector2.INF
 	for tile: Tile in tiles.values():
-		if tile.has & Tile.HAS_WOOD and trees_of(tile).size() > 120:
+		if Array(tile.has).any(func(what: int) -> bool: return what & Tile.HAS_WOOD != 0) and trees_of(tile).size() > 120:
 			wood = (Vector2(tile.key) + Vector2.ONE * 0.5) * Terrain.TILE
 			break
 	world.player.global_position = Vector3(wood.x, gen.height(wood.x, wood.y) + 1.0, wood.y)
@@ -299,7 +299,7 @@ func _by_the_road() -> void:
 					if not blocked.has(at):
 						blocked.append(at)
 					break
-	t.check(not courses.is_empty() and blocked.is_empty(), "no race over the country runs into it (%d races) %s" % [courses.size(), blocked])
+	t.check(not courses.is_empty() and blocked.is_empty(), "no race over the country runs into it (%d races) %s, round %s" % [courses.size(), blocked, side._raced])
 	await _hit(side, bend, loose_at)
 
 

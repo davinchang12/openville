@@ -40,10 +40,9 @@ const LEAST_RAIL := 3  # points in a row
 ## A field for a fence is at least so many points long, and its far side so far off the road (m).
 const LEAST_FIELD := 5
 const FIELD_OFF := 12.0
-## Races that go round a village over its fields cross the roads into it, as near to it as the
-## nearest of their places or as far out as the furthest: there it is kept free, and so much
-## nearer and further out (m), for they go round what is steep.
-const RACE_ROOM := Vector2(22.0, 70.0)
+## Races that go round a village over its fields cross the roads into it: those are kept free as
+## far out as the furthest of their places, and so much further (m).
+const RACE_ROOM := 22.0
 ## And about a bus stop, with its sign and its shelter.
 const STOP_ROOM := 12.0
 const POST_EVERY := 3
@@ -63,7 +62,7 @@ const BOARD := Color("1f6b3a")
 var _gen: RefCounted
 var _city := ""
 var _pieces: Array[Dictionary] = []  # {edge, from, middle}
-var _raced: Array[Vector4] = []  # a village's middle, and from how far out to how far
+var _raced: Array[Vector3] = []  # a village's middle, and how far out
 var _boards: Array[Vector2i] = []  # of each road: the points where they stand
 var _stops: Array[Vector2] = []
 var _up: Dictionary = {}  # number of a piece -> Node3D
@@ -127,7 +126,7 @@ func _keep_free_for(through: Array) -> void:
 	for town: Dictionary in _gen.roads.settlements:
 		var outs: Array = through.filter(func(where: Dictionary) -> bool: return where.get("round", "") == town["name"]).map(func(where: Dictionary) -> float: return float(where["out"]))
 		if not outs.is_empty():
-			_raced.append(Vector4(town["center"].x, town["center"].y, float(town["radius"]) + float(outs.min()) - RACE_ROOM.x, float(town["radius"]) + float(outs.max()) + RACE_ROOM.y))
+			_raced.append(Vector3(town["center"].x, town["center"].y, float(town["radius"]) + float(outs.max()) + RACE_ROOM))
 
 
 ## The point of a road where the board for whoever leaves the town at its beginning (way 1) or
@@ -275,10 +274,8 @@ func is_free(at: Vector3) -> bool:
 			return false
 	if _stops.any(func(stop: Vector2) -> bool: return stop.distance_to(spot) < STOP_ROOM):
 		return false
-	for ring in _raced:
-		var out := spot.distance_to(Vector2(ring.x, ring.y))
-		if out > ring.z and out < ring.w:
-			return false
+	if _raced.any(func(village: Vector3) -> bool: return spot.distance_to(Vector2(village.x, village.y)) < village.z):
+		return false
 	if _gen.rails and _gen.rails.squares.has(Vector2i(floori(at.x / 64.0), floori(at.z / 64.0))) and _gen.rails.distance(at.x, at.z) < 11.0:
 		return false
 	return not _gen.keeps.any(func(keep: RefCounted) -> bool: return spot.distance_squared_to(keep.at) < 900.0 and keep.off(spot) < 1.5)
