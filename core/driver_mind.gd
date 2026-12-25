@@ -347,14 +347,8 @@ func _wait(out: float, delta: float) -> void:
 		_car.traffic.retire(_car)
 
 
-## Round and back the way it came, unless it is in a turn already: turning round it has
-## another go from where it is now.
+## Round and back the way it came, unless it is in a turn already.
 func _turn_back() -> void:
-	if _car.turning_round():
-		var lane: int = _car._under
-		_car.rejoin()
-		if _car._under != lane:
-			return
 	if not _car._turning.is_empty() and not _car._turning[0]:
 		_car._turn_due = true
 

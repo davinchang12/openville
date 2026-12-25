@@ -1906,6 +1906,7 @@ func _run() -> void:
 	var near_differ := 0
 	var near_blocked := 0
 	var near_asks := 0
+	var near_left_out := 0
 	# (You stand before one of them, so that it is not left to luck whether anyone is.)
 	var near_stood: Vector3 = player.global_position
 	var near_car: Node3D = _main.traffic.cars()[0]
@@ -1914,13 +1915,15 @@ func _run() -> void:
 		await get_tree().physics_frame
 		var near_cars: Array[Node] = _main.traffic.cars() + highway.cars()
 		for car in near_cars:
+			var near_says: bool = car._blocked()  # (first: it is the look that decides whom to leave out)
 			var near_truth := _blocked_by_scan(car)
 			near_asks += 1
 			near_blocked += 1 if near_truth else 0
-			near_differ += 0 if car._blocked() == near_truth else 1
+			near_differ += 0 if near_says == near_truth else 1
+			near_left_out += 1 if car.mind._beside or car.mind.shoulders else 0
 	player.global_position = near_stood
 	player.velocity = Vector3.ZERO
-	check(near_differ == 0 and near_blocked > 20 and near_asks - near_blocked > 20, "traffic brakes for exactly who it braked for (%d of %d answers differ; someone ahead %d times)" % [near_differ, near_asks, near_blocked])
+	check(near_differ == 0 and near_blocked > 20 and near_asks - near_blocked > 20, "traffic brakes for exactly who it braked for (%d of %d answers differ; someone ahead %d times, someone beside its turn or shouldered over left out %d times)" % [near_differ, near_asks, near_blocked, near_left_out])
 
 	print("== Fuel ==")
 	var stations: Node3D = _main.gas_stations
@@ -7218,7 +7221,7 @@ func _blocked_by_scan(car: Node3D) -> bool:
 	mind._face_ahead()
 	var free := INF
 	for other in get_tree().get_nodes_in_group("on_wheels") + get_tree().get_nodes_in_group("vehicle"):
-		if other != car and other != mind.passing:
+		if other != car and other != mind.passing and other != mind._beside and other != mind.shoulders:
 			free = minf(free, mind.gap_to(other))
 	if _main.player.vehicle == null:
 		free = minf(free, mind.gap_to_person(_main.player))
