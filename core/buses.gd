@@ -35,7 +35,7 @@ const LOOK := 0.25
 ## someone who stands at the stop, it opens its doors where it is after a while (m, s).
 const PULLS_IN := 32.0
 const THERE := 1.6
-const NEARLY := 13.0
+const NEARLY := 21.0
 const GIVES_UP := 3.5
 ## Doors: open this long after it stopped, shut this long before it goes, open at least so
 ## long (s).
@@ -377,6 +377,7 @@ func _run(unit: int, delta: float, jumped: bool, here: Vector3) -> void:
 func _drive(unit: int, bus: Node3D, line: BusLine, delta: float) -> void:
 	var car: Node3D = bus.car
 	bus.doors(false, delta)
+	car.mind.halts_in = INF
 	var stop: Dictionary = line.stops[bus.stop]
 	var at: float = line.starts[bus.leg] + world.lanes.along(line.legs[bus.leg], car.global_position)
 	late[unit] = _behind_by(unit, line, line.table.moment_at(at))
@@ -384,6 +385,8 @@ func _drive(unit: int, bus: Node3D, line: BusLine, delta: float) -> void:
 	if bus.leg != stop["leg"] or left > PULLS_IN:
 		return
 	car.mind.called_by = _mark(line, bus.stop)
+	car.mind.halts_in = left  # (or it would stand beside them, its doors to a parked car)
+	car.mind.may_halt_short = NEARLY
 	bus.held = bus.held + delta if car.speed < 0.3 else 0.0
 	if car.speed < 0.3 and (left < THERE or (left < NEARLY and bus.held > GIVES_UP)):
 		car.mind.holds = true

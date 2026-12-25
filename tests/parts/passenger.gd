@@ -376,13 +376,23 @@ func _by_bus() -> void:
 	await t.frames(60)
 	var waits: int = buses.crowd.waiting(stop)
 	t.check(waits > 0, "others wait at the stop (%d)" % waits)
-	var came := await _until(func() -> bool: return buses.bodies.has(unit) and buses.open_at(unit) == stop, 60.0)
+	# (Behind someone who stands at the stop it opens its doors where it is: core/buses.gd.)
+	var before_it := [""]
+	var came := await _until(func() -> bool:
+		if not buses.bodies.has(unit):
+			return false
+		var one: Node3D = buses.body_of(unit).car
+		if one.speed < 0.3 and is_instance_valid(one.mind.who) and one.mind.gap < 4.0:
+			before_it[0] = "%s at %.1f m" % [one.mind.who.vehicle_id if one.mind.who.get("vehicle_id") else one.mind.who.name, one.mind.gap]
+		return buses.open_at(unit) == stop, 60.0)
 	t.check(came, "it drives up through the traffic and opens its doors")
 	if not came:
 		return
 	var bus: Node3D = buses.body_of(unit)
 	var pole: Vector3 = buses._posts[stop].global_position
-	t.check(bus.doorways[0].global_position.distance_to(pole) < 4.0 and bus.car.speed < 0.1, "at the sign (%.1f m from the front door)" % bus.doorways[0].global_position.distance_to(pole))
+	var off: float = bus.doorways[0].global_position.distance_to(pole)
+	var kept_short: bool = bus.held > buses.GIVES_UP and before_it[0] != ""
+	t.check(off < (buses.NEARLY + 3.0 if kept_short else 4.0) and bus.car.speed < 0.1, "at the sign, or behind whoever stands there (%.1f m from the front door; %.1f m out of its lane; held up for %.1f s by %s)" % [off, bus.car._aside, bus.held, before_it[0] if before_it[0] else "nobody"])
 	var got_on := await _until(func() -> bool: return buses.crowd.waiting(stop) < waits, 6.0)
 	t.check(got_on, "those who waited get on (%d waited)" % waits)
 	player.global_position = buses.way_off(unit, bus.doorways[0].global_position).origin
@@ -399,8 +409,18 @@ func _by_bus() -> void:
 	await t.frames(6)
 	t.check(transit.aboard(buses, unit), "saved and loaded on the way, you are still on it")
 	bus = buses.body_of(unit)
+	# (Somebody has left a van at the next one.)
+	var line: RefCounted = buses.lines[0]
+	var leg: int = line.legs[line.stops[stop + 1]["leg"]]
+	var along: float = line.table.marks[stop + 1] - line.starts[line.stops[stop + 1]["leg"]] + 7.0
+	var way: Vector3 = main.lanes.point_at(leg, along + 1.0) - main.lanes.point_at(leg, along)
+	var van: Node3D = main.spawn_vehicle("base.van", main.lanes.point_at(leg, along) + Vector3(0, 0.05, 0), atan2(-way.x, -way.z), "test:at_the_stop")
 	var there := await _until(func() -> bool: return buses.open_at(unit) == stop + 1, 200.0)
 	t.check(there, "it gets to the next stop by itself and opens its doors (%.0f s late)" % buses.late[unit])
+	var beside: float = (bus.car.global_position - van.global_position).dot(van.global_basis.x) * main._driving_side()
+	t.check(absf(bus.car._aside) < 1.6 and beside > -1.0 and bus.doorways[0].global_position.distance_to(buses._posts[stop + 1].global_position) < buses.NEARLY + 3.0,
+			"behind the van that somebody left there, and at the kerb, not beside it (%.1f m from the sign, %.1f m out of its lane)" % [bus.doorways[0].global_position.distance_to(buses._posts[stop + 1].global_position), bus.car._aside])
+	van.free()
 	transit.skip()
 	await t.frames(5)
 	t.check(buses.open_at(unit) == stop + 2, "press on, and it stands at the one after")
