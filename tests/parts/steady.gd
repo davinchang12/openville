@@ -52,8 +52,7 @@ func _a_piece_of_the_land() -> void:
 			var at := piece.position + Vector2(dice.randf(), dice.randf()) * Terrain.TILE
 			var high: float = gen.height(at.x, at.y)
 			asked += 1
-			if near.height(at.x, at.y) != high or near.ground_color(at.x, at.y, high, 0.1) != gen.ground_color(at.x, at.y, high, 0.1) \
-					or near.vegetation(at.x, at.y, high, 0.1) != gen.vegetation(at.x, at.y, high, 0.1) \
+			if near.height(at.x, at.y) != high or near.vegetation(at.x, at.y, high, 0.1) != gen.vegetation(at.x, at.y, high, 0.1) \
 					or _made_of(near, at) != _made_of(gen, at):
 				wrong += 1
 				such_as = "%s: %s and %s, %s and %s" % [at, near.height(at.x, at.y), high, _made_of(near, at), _made_of(gen, at)]

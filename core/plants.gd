@@ -164,7 +164,6 @@ class Grower extends RefCounted:
 	var size := Vector2.ONE
 	var needs := 3.0      # so far from roads, rails and walls (m)
 	var shade := 2.0
-	var trunk := 0.0
 
 
 ## Every kind of tree there is, by id, in the order that counts them.
@@ -217,7 +216,6 @@ static func _read() -> void:
 			one.size = _pair(def, "size", one.size)
 			one.needs = def["needs"]
 			one.shade = def["shade"]
-			one.trunk = def["trunk"]
 			by_place[PLACES.find(how["in"])].append(one)
 		found[id] = def
 	_trees = found

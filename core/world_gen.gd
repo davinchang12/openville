@@ -50,8 +50,6 @@ const DROP := 22.0
 const DROP_OVER := 5.0
 ## A quay stands over the water: the ground is that deep this far in under it already.
 const UNDER_QUAY := 9.0
-## The ground's color in the city.
-const PAVED := Color("6b6b66")
 
 
 ## gates: where the city's roads reach its edge (see CityBuilder.gates()).
@@ -383,38 +381,6 @@ func stand(x: float, z: float) -> float:
 
 func is_forest(x: float, z: float) -> bool:
 	return _forest.get_noise_2d(x, z) > 0.12
-
-
-## The land's color on the map. (What it looks like where you are: `makeup`, terrain.gdshader.)
-func ground_color(x: float, z: float, h: float, slope: float, gap := NAN) -> Color:
-	if is_nan(gap):
-		gap = city_gap(x, z)
-	if gap <= 0.0:
-		return PAVED
-	var to_road := road_distance(x, z)
-	if to_road < RoadNetwork.HALF_WIDTH:
-		return Color("4a4a48")
-	if to_road < RoadNetwork.HALF_WIDTH + RoadNetwork.SHOULDER + 1.0:
-		return Color("8c8270")  # gravel shoulder
-	if rails and rails.distance(x, z) < RailLine.HALF_WIDTH + 1.5:
-		return Color("8c8270")
-	if h < sea_level - 0.4:
-		return Color("b49e74").darkened(clampf((sea_level - h) / 30.0, 0.0, 0.6))
-	if gap < BEACH * 1.6 and _shore(x, z, gap).x > 0.4:
-		return Color("e4d2a4")
-	var l := land(x, z)
-	if swamp(x, z, h, l) > 0.45:
-		return Color("4b573a")
-	if slope > 0.8 or h > 170.0:
-		return Color("8a8478") if h > 200.0 else Color("766f63")
-	if h < sea_level + 1.8 and l < 0.75:
-		return Color("d8c597")
-	var variation := _detail.get_noise_2d(x * 0.3, z * 0.3) * 0.08
-	if is_forest(x, z) and h < 150.0:
-		return Color("3b6a33").lightened(variation)
-	if h > 70.0:
-		return Color("788a52").lightened(variation)
-	return Color("6c9a4c").lightened(variation)
 
 
 ## What kind of growth there is here, by and large: "" (none), "palm", "tree", "mangrove".

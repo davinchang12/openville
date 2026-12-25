@@ -43,9 +43,6 @@ var plants: Dictionary = {}
 ## The same plants as they are drawn from afar, one buffer for each larger square: the kind is
 ## in the color's alpha (Plants.stand_in).
 var stand_ins: Array[PackedFloat32Array] = []
-## What of them is solid, one list for each of the smaller squares: where its foot is, and how
-## thick it is there.
-var trunks: Array[PackedVector4Array] = []
 ## For what grows low (core/undergrowth.gd), four numbers for each cell's first corner: how high
 ## it is, how far off anything that is kept clear (m), how thick the wood is, and how wet it is
 ## (less than 0: how sandy). Empty where nothing grows at all.
@@ -415,7 +412,6 @@ func _plant(kind: Plants.Grower, turn: Basis, at: Vector3, rise: Vector2) -> voi
 	if shades.is_empty():
 		shades = _buffers(FAR_SQUARES)
 		stand_ins = _buffers(FAR_SQUARES)
-		trunks.resize(PLANT_SQUARES * PLANT_SQUARES)
 	# No two alike: a little taller or wider, yellower or bluer, by where they stand.
 	var one := absf(fposmod(at.x * 0.731 + at.z * 0.379, 1.0))
 	var two := absf(fposmod(at.x * 0.417 - at.z * 0.863, 1.0))
@@ -434,8 +430,6 @@ func _plant(kind: Plants.Grower, turn: Basis, at: Vector3, rise: Vector2) -> voi
 	if kind.from_afar:
 		how[15] = kind.nth * Plants.KIND_STEP
 		stand_ins[far].append_array(how)
-	if kind.trunk > 0.0:
-		trunks[square].append(Vector4(at.x, at.y, at.z, kind.trunk * big))
 
 
 static func _buffers(side: int) -> Array[PackedFloat32Array]:

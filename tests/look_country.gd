@@ -67,10 +67,15 @@ func _best(how_good: Callable, room: float) -> Vector3:
 ## A few steps from there, where no crown hangs before the camera.
 func _out_of_the_trees(at: Vector3) -> Vector3:
 	var tile: RefCounted = _main.terrain._kept[_main.terrain.tile_of(at)]
+	var trees := PackedVector2Array()
+	for kind: String in tile.plants:
+		for square: PackedFloat32Array in tile.plants[kind]:
+			for i in range(0, square.size(), 16):
+				trees.append(Vector2(square[i + 3], square[i + 11]))
 	for ring in 12:
 		for k in 8:
 			var spot := at + Vector3.RIGHT.rotated(Vector3.UP, k * TAU / 8.0) * ring * 2.0
-			if tile.trunks.all(func(square: PackedVector4Array) -> bool: return Array(square).all(func(trunk: Vector4) -> bool: return Vector2(trunk.x - spot.x, trunk.z - spot.z).length() > 6.5)):
+			if Array(trees).all(func(tree: Vector2) -> bool: return tree.distance_to(Vector2(spot.x, spot.z)) > 6.5):
 				return spot
 	return at
 
