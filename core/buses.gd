@@ -360,7 +360,6 @@ func _run(unit: int, delta: float, jumped: bool, here: Vector3) -> void:
 	var car: Node3D = bus.car
 	var transit: Node = world.systems["transit"]
 	var is_yours: bool = transit.aboard(self, unit)
-	car.carries = world.player if is_yours else null
 	if jumped:
 		late[unit] = 0.0
 		_as_the_clock_says(unit, state(unit))
