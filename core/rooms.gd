@@ -23,6 +23,11 @@ const STEP_BY_STEP := 0.05
 ## Microseconds in which such a step may be joined by the next: many are much shorter.
 const A_LITTLE := 400
 const LOOK := 0.2
+## With nothing built or moved since the last look, the next one would find the same: so many of
+## those are left out (what goes by the hour is seen to by the one after).
+const THE_SAME := 4
+## The camera is in none but those it was this near when it was last looked (m, beyond their size).
+const IN_A_LOOK := 8.0
 ## Those in a room come one by one, so long apart (s), and go when you are this much further
 ## (m) than where they came. Nobody comes for somebody who goes by faster than this (m/s).
 const ONE_BY_ONE := 0.06
@@ -48,6 +53,12 @@ var _look_in := 0.0
 var _step_in := 0.0
 var _waited := 0  # pictures, for one with time left in it
 var _next_one := 0.0
+var _all_built := false  # as far as the last look goes
+var _eye_was := Vector3.INF
+var _view_was := Basis.IDENTITY
+var _left_out := 0
+var _about := []  # those the camera may be in before the next look
+var _filling := []  # those that are looked into
 var _you_were := Vector3.ZERO
 ## The camera that sees no further than the walls round it, and how far it saw before.
 var _shut_in: Camera3D
@@ -75,9 +86,10 @@ func _process(delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
 	var eye := camera.global_position if camera else _world.player.global_position as Vector3
 	_look_in -= delta
-	if _look_in <= 0.0:
+	if _look_in <= 0.0 or eye.distance_squared_to(_eye_was) > IN_A_LOOK * IN_A_LOOK:
 		_look_in = LOOK
-		_look(eye, camera)
+		if not _is_as_it_was(eye, camera):
+			_look(eye, camera)
 	if not _coming.is_empty() and Screen.my_turn():
 		_begin(_coming.pop_back())
 	_work(eye, delta)
@@ -85,11 +97,28 @@ func _process(delta: float) -> void:
 	_no_further(camera, eye)
 
 
+func _is_as_it_was(eye: Vector3, camera: Camera3D) -> bool:
+	var view := camera.global_basis * camera.fov if camera else Basis.IDENTITY
+	if _all_built and _coming.is_empty() and _left_out < THE_SAME and eye.distance_squared_to(_eye_was) < 0.0025 \
+			and view.x.distance_squared_to(_view_was.x) + view.z.distance_squared_to(_view_was.z) < 0.25 \
+			and _you_were.distance_squared_to(_world.player.global_position) < 0.0025:
+		_left_out += 1
+		return true
+	_eye_was = eye
+	_view_was = view
+	_left_out = 0
+	return false
+
+
 ## Inside a room, with the street behind you, nothing past its walls is drawn: the city there
 ## is some hundred draws, and not one of them is seen. (The room has walls of its own: the
 ## block it is in, all one mesh, goes as well.)
 func _no_further(camera: Camera3D, eye: Vector3) -> void:
-	var room: Node3D = at(eye) if camera else null
+	var room: Node3D = null
+	for one: Variant in _about:
+		if camera and is_instance_valid(one) and one.holds(eye):
+			room = one
+			break
 	if room and not room.ready_now:
 		room = null
 	if room and not room.street_in(camera):
@@ -150,7 +179,12 @@ func _look(eye: Vector3, camera: Camera3D) -> void:
 			break  # (one at a time: to take one apart takes long)
 	var in_passing := you.distance_to(_you_were) > GOING_BY * LOOK
 	_you_were = you
+	_all_built = false
+	_about.clear()
+	_filling.clear()
 	for room: Node3D in _rooms.values():
+		if eye.distance_to(room.position) < room.width + room.depth + IN_A_LOOK:
+			_about.append(room)
 		var on: bool = room.ready_now and room.seen_from(eye)
 		var in_view: bool = on and (camera == null or room.holds(eye) or room.street_in(camera))
 		room.show_it(on, in_view)
@@ -161,6 +195,8 @@ func _look(eye: Vector3, camera: Camera3D) -> void:
 		elif not room.made_out_from(eye, LEEWAY) and not room.made_out_from(you, LEEWAY):
 			room.looked_into = false
 			room.clear_out()
+		if room.looked_into:
+			_filling.append(room)
 
 
 func _near_or_far(room: Node3D, eye: Vector3, you: Vector3, in_view: bool) -> void:
@@ -182,10 +218,13 @@ func _begin(n: int) -> void:
 	_world.add_child(room)
 	room.setup(_world, places[n], _people)
 	_rooms[n] = room
+	_all_built = false
 
 
 func _work(eye: Vector3, delta: float) -> void:
 	_step_in -= delta
+	if _all_built:
+		return
 	var next: Node3D = null
 	var nearest := INF
 	for room: Node3D in _rooms.values():
@@ -197,6 +236,7 @@ func _work(eye: Vector3, delta: float) -> void:
 			nearest = off
 			next = room
 	if next == null:
+		_all_built = true
 		return
 	if nearest >= AT_THE_DOOR and not Screen.has_room(_waited):
 		_waited += 1
@@ -228,8 +268,8 @@ func _people_in(delta: float) -> void:
 	_next_one = ONE_BY_ONE
 	var you: Vector3 = _world.player.global_position
 	var nearest: Node3D = null
-	for room: Node3D in _rooms.values():
-		if room.looked_into and room.ready_now and room.waits_for_more() \
+	for room: Variant in _filling:
+		if is_instance_valid(room) and room.looked_into and room.ready_now and room.waits_for_more() \
 				and (nearest == null or room.position.distance_squared_to(you) < nearest.position.distance_squared_to(you)):
 			nearest = room
 	if nearest:

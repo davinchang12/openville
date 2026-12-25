@@ -180,6 +180,7 @@ const AFAR := 45.0
 var _afar := false
 var _afar_in := 0.0
 var _sat_out := 0.0  # s
+const UNSEEN := 0.12  # s, out of the picture
 var _body: Node3D
 ## The role's "may", and whether a chase is among what it allows: asked every frame.
 var _may: Dictionary = {}
@@ -1326,16 +1327,22 @@ func _process(delta: float) -> void:
 		_abroad = _out_of_town()
 
 
-## Far off, one picture in two goes by without them (never while they fly).
+## Far off, one picture in two goes by without them (never while they fly). Out of the picture
+## they go about their round a few times a second.
 func _sits_out(delta: float) -> bool:
 	_afar_in -= delta
 	if _afar_in <= 0.0:
 		_afar_in = 0.3
 		var camera := get_viewport().get_camera_3d()
 		_afar = camera != null and camera.global_position.distance_squared_to(global_position) > AFAR * AFAR
-	if not _afar or _sat_out > 0.0 or state == "thrown":
+	var most := 0.0
+	if (state == "walk" or state == "busy") and Screen.misses(self):
+		most = UNSEEN
+	elif _afar and state != "thrown":
+		most = delta
+	if _sat_out + delta > most:
 		return false
-	_sat_out = delta
+	_sat_out += delta
 	return true
 
 

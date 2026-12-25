@@ -16,6 +16,45 @@ static var between := 1.0 / 60.0
 static var sparing := false
 
 
+# --- What is in the picture ---------------------------------------------------------------
+
+## Who is this near the camera (m) counts as seen, and so does all that is less than this far
+## (radians) outside the picture: the camera may have turned by the time it is drawn.
+const BESIDE := 4.0
+const ROUND_IT := 0.35
+
+static var _looked_in := -1
+static var _eye := Vector3.ZERO
+static var _ahead := Vector3.ZERO
+static var _inside := -2.0  # cosine
+
+
+## Is this one, standing there, well out of the picture? Only asked where there is little to
+## spare: elsewhere everyone counts as seen (and has a shadow that may reach into it).
+static func misses(who: Node3D) -> bool:
+	if not sparing or not who.is_inside_tree():
+		return false
+	var now := Engine.get_process_frames()
+	if now != _looked_in:
+		_looked_in = now
+		_look_through(who.get_viewport().get_camera_3d())
+	var to := who.global_position - _eye
+	var far := to.length()
+	return far > BESIDE and to.dot(_ahead) < far * _inside
+
+
+static func _look_through(camera: Camera3D) -> void:
+	_inside = -2.0
+	if camera == null:
+		return
+	var view := camera.global_transform
+	var size := camera.get_viewport().get_visible_rect().size
+	var corner := tan(deg_to_rad(camera.fov) * 0.5) * Vector2(size.aspect(), 1.0).length()
+	_eye = view.origin
+	_ahead = -view.basis.z.normalized()
+	_inside = cos(minf(atan(corner) + ROUND_IT, PI))
+
+
 # --- One picture's time, shared out -------------------------------------------------------
 #
 # What is made as you go is made by many (the streets, the people on them, rooms, the railway).

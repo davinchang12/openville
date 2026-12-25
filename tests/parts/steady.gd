@@ -6,6 +6,7 @@ const Tile := preload("res://core/terrain_tile.gd")
 const Terrain := preload("res://core/terrain.gd")
 const Screen := preload("res://core/screen.gd")
 const Wind := preload("res://core/wind.gd")
+const Humanoid := preload("res://core/humanoid.gd")
 
 var t: Node
 var main: Node
@@ -23,6 +24,7 @@ func run(kit: Node) -> void:
 	await _there_and_back()
 	await _what_there_is_to_use()
 	await _parked_far_off()
+	await _out_of_the_picture()
 
 
 ## In towns, by yards, along the shore, under the railway and anywhere: what a tile asks of its
@@ -296,6 +298,71 @@ func _parked_far_off() -> void:
 	t.check(not car.lights.visible and not car.lights.is_processing(), "and a wreck's lamps stay out")
 	Screen.sparing = false
 	car.queue_free()
+
+
+## Out of the picture nobody is posed, and whoever goes somewhere goes a few steps at a time.
+## Looked at, they are in the middle of the step they would be in, and as far as they would be.
+func _out_of_the_picture() -> void:
+	player.global_position = Vector3(26, 0.3, 26)
+	player.velocity = Vector3.ZERO
+	await t.frames(20)
+	var camera: Camera3D = main.camera_rig._camera
+	var ahead := -camera.global_basis.z
+	ahead = Vector3(ahead.x, 0.0, ahead.z).normalized()
+	var spots: Array[Vector3] = [camera.global_position - ahead * 12.0, camera.global_position + ahead * 12.0]
+	var bodies: Array[Node3D] = []
+	for spot in spots:
+		var body: Node3D = Humanoid.new()
+		main.add_child(body)
+		body.global_position = spot
+		bodies.append(body)
+	await t.frames(2)
+	for i in 10:  # (up to their pace)
+		for body in bodies:
+			body.animate(1.4, 1.0 / 30.0)
+	Screen.sparing = true
+	var stood := _bones(bodies[0])
+	var seen := _bones(bodies[1])
+	for i in 45:
+		await t.get_tree().process_frame
+		for body in bodies:
+			body.animate(1.4, 1.0 / 30.0)
+	t.check(_off(_bones(bodies[0]), stood) == 0.0 and _off(_bones(bodies[1]), seen) > 0.1, "behind the camera nobody is posed anew, before it they walk (%.2f and %.2f rad)" % [_off(_bones(bodies[0]), stood), _off(_bones(bodies[1]), seen)])
+	bodies[0].global_position = spots[1] + camera.global_basis.x
+	await t.get_tree().process_frame
+	for body in bodies:
+		body.animate(1.4, 1.0 / 30.0)
+	t.check(_off(_bones(bodies[0]), _bones(bodies[1])) < 0.12, "looked at, they are in the step they would be in (%.3f rad off at the most)" % _off(_bones(bodies[0]), _bones(bodies[1])))
+	for body in bodies:
+		body.free()
+	var someone: Node3D = t._stander(spots[0])
+	var from := someone.global_position
+	var moves := 0
+	someone.do({"way": [from - ahead * 30.0], "pace": 2.0, "seconds": 60.0})
+	someone.set_process(false)  # (called from here, so that time goes by the same everywhere)
+	for i in 60:
+		var was := someone.global_position
+		await t.get_tree().process_frame
+		someone._process(1.0 / 30.0)
+		moves += int(someone.global_position != was)
+	var short := 4.0 - someone.global_position.distance_to(from)
+	t.check(moves > 10 and moves < 30 and absf(short) < 2.0 * someone.UNSEEN + 0.05, "and whoever goes somewhere there is as far as they would be (%.2f m short after 2 s, moved in %d of 60 pictures)" % [short, moves])
+	Screen.sparing = false
+	someone.queue_free()
+
+
+static func _bones(body: Node3D) -> Array[Quaternion]:
+	var out: Array[Quaternion] = []
+	for bone in Humanoid.Body.BONES:
+		out.append(body._pelvis.get_bone_pose_rotation(bone))
+	return out
+
+
+static func _off(some: Array[Quaternion], other: Array[Quaternion]) -> float:
+	var most := 0.0
+	for i in some.size():
+		most = maxf(most, some[i].angle_to(other[i]) if some[i] != other[i] else 0.0)
+	return most
 
 
 func _until(so: Callable, most: int) -> bool:
