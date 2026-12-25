@@ -559,10 +559,11 @@ func _process(delta: float) -> void:
 			_speed.reset_size()
 	if car and car.fuel_capacity > 0.0:
 		var ratio: float = car.fuel / car.fuel_capacity
-		_fuel.value = ratio * 100.0
 		var stations := get_tree().get_first_node_in_group("gas_stations")
 		var filling: bool = stations != null and stations.refuelling
 		_fuel.modulate.a = 1.0 if ratio < 0.25 or filling else clampf(_fuel_time, 0.0, 1.0)
+		if _fuel.modulate.a > 0.0:  # (each time it is told how much, it is drawn anew)
+			_fuel.value = ratio * 100.0
 	else:
 		_fuel.modulate.a = 0.0
 
