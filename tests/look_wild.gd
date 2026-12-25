@@ -109,10 +109,16 @@ func _country() -> void:
 	var sand := _somewhere(&"beach", 6.0)
 	await _look._go(sand + Vector3(30, 0, 0))
 	hunting.signs.clear()
-	_wild.bring("base.boar", sand, 1)
-	await _look._wait(30)  # (its trail is laid a few prints a frame)
 	var prints: Array = hunting.signs.prints
-	if not prints.is_empty():
+	for again in 8:  # (one that came over rock has left none)
+		_wild.bring("base.boar", sand, 1)
+		await _look._wait(30)  # (its trail is laid a few prints a frame)
+		if not prints.is_empty():
+			break
+		_clear()
+	if prints.is_empty():
+		_look._not_drawn("wild_prints")
+	else:
 		var near: Dictionary = prints[prints.size() / 2]
 		await _look._shot("wild_prints", _over(near["at"] - near["way"] * 2.0, 1.3), near["at"] + near["way"] * 0.8, 55)
 	_clear()

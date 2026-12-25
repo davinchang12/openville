@@ -1013,6 +1013,8 @@ func enter_vehicle(v: Node3D) -> void:
 	aiming = false
 	vehicle = v
 	v.driver = self
+	if v.get("water"):
+		v.set_physics_process(true)  # (far off a boat naps, and would not answer the helm until it wakes: core/boat.gd)
 	swimming = false
 	_model.position.y = 0.0
 	visible = bool(v.def.get("rider_visible", false)) or not v._model.seats.is_empty()

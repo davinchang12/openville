@@ -34,12 +34,23 @@ const HOME := [
 ]
 const STANDING := Vector2(324, 640)
 const LYING := Vector2(520, 366)
+## Held upright a screen is no wider than the phone and this on both sides of it: then this much
+## under it is left for the button that puts it away, if it stays as high as the second (px).
+const UNDER := 60.0
+const LEAST := 584.0
+## The bar at its foot, for a thumb.
+const BAR := Vector2(170, 34)
 ## The case round the glass, and the corners of the two.
 const CASE := 11.0
 const APP := 58.0
 const CORNER := 42.0
 const STATUS_HEIGHT := 34.0
 const EDGE := 14.0
+## A round button on it.
+const ROUND := 48.0
+## The button for the train or bus on the map's card: how high, and how far under the rest.
+const RIDE_HIGH := 44
+const RIDE_GAP := 8
 
 var world: Node
 var jobs: Node
@@ -65,6 +76,8 @@ var _place_spot: Control
 var _place_title: Label
 var _place_line: Label
 var _clear_button: Button
+## The train or the bus there, where that is faster than walking (core/route.gd).
+var _ride_button: Button
 var _dock: GridContainer
 var _was_captured := false
 var _by_pad := false
@@ -105,6 +118,7 @@ func _ready() -> void:
 	_status.add_child(_clock)
 	var bezel := _layer(_body)
 	bezel.draw.connect(_draw_bezel.bind(bezel))
+	_add_bar()
 	resized.connect(_fit)
 	if world.get("route"):
 		world.route.changed.connect(_refresh_next)
@@ -120,11 +134,31 @@ func _layer(parent: Control) -> Control:
 	return layer
 
 
+## The bar at the foot goes back to the home screen, and from there puts the phone away.
+func _add_bar() -> void:
+	var bar := Button.new()
+	bar.flat = true
+	bar.focus_mode = Control.FOCUS_NONE
+	bar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	bar.offset_left = -BAR.x * 0.5
+	bar.offset_right = BAR.x * 0.5
+	bar.offset_top = -BAR.y
+	bar.pressed.connect(func() -> void:
+		if _open == "home":
+			toggle()
+		else:
+			_show("home"))
+	_body.add_child(bar)
+
+
 ## How big the phone is on a screen, and which way up.
 static func size_on(screen: Vector2) -> Vector2:
 	var margin := 24.0
-	if screen.y >= STANDING.y * 0.86 + margin:
-		return Vector2(STANDING.x, minf(STANDING.y, screen.y - margin))
+	if screen.y >= STANDING.y * 0.86 + margin or screen.y > screen.x:
+		var high := screen.y - margin
+		if screen.x < STANDING.x + 2.0 * UNDER and high - UNDER >= LEAST:
+			high -= UNDER
+		return Vector2(minf(STANDING.x, screen.x - 12.0), minf(STANDING.y, high))
 	return Vector2(minf(LYING.x, screen.x * 0.62), minf(LYING.y, screen.y - margin))
 
 
@@ -140,7 +174,7 @@ func _fit() -> void:
 	# (Lying down there is room for three rows, close together beside the clock.)
 	_dock.add_theme_constant_override("h_separation", 4 if _lying else 10)
 	_next_title.custom_minimum_size.x = 134 if _lying else 170
-	map.covered = Vector4(0, STATUS_HEIGHT, 0, 86)
+	_fit_card()
 	_place_card.anchor_right = 0.62 if _lying else 1.0
 	_place_card.offset_right = 0.0 if _lying else -EDGE + 4.0
 
@@ -346,7 +380,7 @@ func _build_map(screen: Control) -> void:
 	screen.add_child(back)
 	var tools := _column(screen, 8)
 	tools.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	tools.offset_left = -EDGE - 42
+	tools.offset_left = -EDGE - ROUND
 	tools.offset_top = STATUS_HEIGHT + 4
 	tools.add_child(_round_button(&"plus", func() -> void: map.closer(1.7)))
 	tools.add_child(_round_button(&"minus", func() -> void: map.closer(1.0 / 1.7)))
@@ -362,10 +396,12 @@ func _build_map(screen: Control) -> void:
 	_place_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_place_card.add_theme_stylebox_override("panel", Style.panel(Color(Style.INK, 0.92), 20, 10))
 	screen.add_child(_place_card)
+	var rows := _column(_place_card, RIDE_GAP)
+	rows.alignment = BoxContainer.ALIGNMENT_END
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_place_card.add_child(row)
+	rows.add_child(row)
 	_place_spot = Control.new()
 	_place_spot.custom_minimum_size = Vector2(26, 0)
 	_place_spot.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -383,18 +419,38 @@ func _build_map(screen: Control) -> void:
 	words.add_child(_place_line)
 	_clear_button = _round_button(&"close", func() -> void: world.route.mark(Vector3.INF))
 	row.add_child(_clear_button)
+	_ride_button = Button.new()
+	_ride_button.custom_minimum_size.y = RIDE_HIGH
+	_ride_button.focus_mode = Control.FOCUS_NONE
+	_ride_button.clip_text = true
+	_ride_button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_ride_button.add_theme_font_size_override("font_size", 13)
+	Style.faces(_ride_button, Color(Style.WORK, 0.24), 14)
+	_ride_button.visible = false
+	_ride_button.pressed.connect(func() -> void: world.route.take_ride(not world.route.by_ride))
+	rows.add_child(_ride_button)
+	map.other_way = func() -> void:
+		if _ride_button.visible:
+			_ride_button.pressed.emit()
 
 
 ## A round button with a sign on it, big enough for a thumb.
 func _round_button(sign_name: StringName, action: Callable) -> Button:
 	var button := Button.new()
-	button.custom_minimum_size = Vector2(42, 42)
-	button.size = Vector2(42, 42)
+	button.custom_minimum_size = Vector2(ROUND, ROUND)
+	button.size = button.custom_minimum_size
 	button.focus_mode = Control.FOCUS_NONE
-	Style.faces(button, Color(Style.INK, 0.86), 21)
+	Style.faces(button, Color(Style.INK, 0.86), ROUND * 0.5)
 	button.draw.connect(func() -> void: Icons.draw(button, sign_name, button.size * 0.5, 1.05))
 	button.pressed.connect(action)
 	return button
+
+
+## The card is as high as what is on it, and the map's middle is the middle of the rest.
+func _fit_card() -> void:
+	var more := RIDE_HIGH + RIDE_GAP if _ride_button.visible else 0
+	_place_card.offset_top = -82 - more
+	map.covered = Vector4(0, STATUS_HEIGHT, 0, 86 + more)
 
 
 ## What the home screen and the map say of where you are going.
@@ -413,6 +469,18 @@ func _refresh_next() -> void:
 	_place_line.text = far
 	_clear_button.visible = route.waypoint != Vector3.INF
 	_place_spot.queue_redraw()
+	var offers: bool = not route.ride.is_empty()
+	if offers:
+		# (Both to the second where in whole minutes they are the same.)
+		var rides := maxi(1, roundi(route.ride["seconds"] / 60.0))
+		var walks := maxi(1, roundi(route.ride["on_foot"] / 60.0))
+		var to_the_second := func(seconds: float) -> String: return "%d:%02d" % [int(seconds) / 60, int(seconds) % 60]
+		var times: Array = [rides, walks] if rides != walks else [to_the_second.call(route.ride["seconds"]), to_the_second.call(route.ride["on_foot"])]
+		_ride_button.text = Content.t("ride_not", [walks]) if route.by_ride else Content.t("ride_offer", [
+			Content.t("ride_train" if route.ride["service"] == world.systems["railway"] else "ride_bus"), route.ride["service"].stop_name(route.ride["from"])] + times)
+	if _ride_button.visible != offers:
+		_ride_button.visible = offers
+		_fit_card()
 
 
 func _name_of_goal() -> String:

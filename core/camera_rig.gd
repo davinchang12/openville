@@ -44,6 +44,17 @@ const SHOT_SECONDS := 7.0
 ## head would be all there is to see. So far aside (m).
 const TIGHT := 1.3
 const PAST_SHOULDER := 0.5
+## Closer than that puts you out of the picture, which on a screen held upright is soon: then,
+## and at NO_ROOM (m) at the latest, it goes up over you instead, until there is so much more
+## room again. So steep, so high above where it turns (radians, m), looking so far down to the
+## ground before your feet, and a little more or less as you look down or up; in so many
+## seconds.
+const NO_ROOM := 0.9
+const ROOM_AGAIN := 1.28
+const OVERHEAD := -1.5
+const OVER_YOU := 2.4
+const DOWN_AT := -1.15
+const GOES_UP := 0.35
 
 var target: Node3D
 var far_distance := 350.0:
@@ -78,6 +89,8 @@ var _up := 0.0
 var _behind := false
 var _length := 5.0  # how far back it wants to be: vehicles and walls make it less
 var _room := CameraRoom.new()
+var _no_room := false
+var _over := 0.0  # 0: behind you, 1: up over you
 var _cut := true  # it is somewhere else from one picture to the next
 
 
@@ -91,6 +104,7 @@ func _ready() -> void:
 	_camera = Camera3D.new()
 	_camera.fov = 70.0
 	_camera.far = far_distance
+	_camera.set_cull_mask_value(CameraRoom.INSIDE_OF, false)
 	_spring.add_child(_camera)
 	_camera.make_current()
 
@@ -223,7 +237,7 @@ func _process(delta: float) -> void:
 		focus_point = (target.deck() if target.has_method("deck") else target.global_transform) * Cockpit.eyes(target, get_parent()._driving_side())
 	elif first:
 		focus_point += Vector3.FORWARD.rotated(Vector3.UP, turned) * EYES
-	_right = lerpf(_right, maxf(how["right"], PAST_SHOULDER * (1.0 - minf(_room.room / TIGHT, 1.0))), soon)
+	_right = lerpf(_right, maxf(how["right"], PAST_SHOULDER * (1.0 - minf(_room.room / TIGHT, 1.0)) * (1.0 - _over)), soon)
 	if _right > 0.01:
 		focus_point = _beside(focus_point, global_basis.x * _right)
 	if first:
@@ -233,7 +247,7 @@ func _process(delta: float) -> void:
 	_behind = behind
 	# Looking up swings the camera down behind the target: only as far as min_height.
 	var lowest := asin(clampf((global_position.y - min_height) / maxf(_spring.spring_length, 0.1), -1.0, 1.0))
-	_spring.rotation.x = tipped if first else minf(tipped, lowest)
+	var tilt := tipped if first else minf(tipped, lowest)
 	_length = lerpf(_length, back, 1.0 if first else soon if shown != &"follow" else minf(1.0, 4.0 * delta))
 	_camera.fov = lerpf(_camera.fov, fov, soon)
 	# High up nothing is close, and what lies flat on the ground far below (a runway on the
@@ -242,9 +256,18 @@ func _process(delta: float) -> void:
 	if first or aloft:
 		_room.forget()
 	else:
-		_room.update(target, global_position, global_position - global_basis.x * _right, _spring.global_basis.z, _length, delta, _cut)
+		_room.update(target, global_position, global_position - global_basis.x * _right, global_basis * Vector3(0.0, -sin(tilt), cos(tilt)), _length, delta, _cut)
+		_room.see_past(_camera)
+	var seen := get_viewport().get_visible_rect().size
+	var nearest := minf(NO_ROOM, PAST_SHOULDER * seen.y / (seen.x * tan(deg_to_rad(_camera.fov * 0.5))))
+	_no_room = shown == &"follow" and not driving and not aloft and _room.room < nearest * (ROOM_AGAIN if _no_room else 1.0)
+	_over = move_toward(_over, float(_no_room), INF if _cut or first else delta / GOES_UP)
 	_cut = false
-	_spring.spring_length = minf(_length, _room.room)
+	# (Up first and then away: there is something behind you.)
+	var up_there := smoothstep(0.0, 0.6, _over)
+	_spring.rotation.x = lerpf(tilt, OVERHEAD, up_there)
+	_camera.rotation.x = up_there * (clampf(DOWN_AT + (tilt + 0.35) * 0.3, -1.4, -1.05) - OVERHEAD)
+	_spring.spring_length = lerpf(minf(_length, _room.room), OVER_YOU, smoothstep(0.5, 1.0, _over))
 	_camera.near = 0.5 if aloft and not first else 0.05
 
 

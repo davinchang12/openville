@@ -5371,14 +5371,17 @@ func _run() -> void:
 	ro_traffic.speed = 9.0
 	ro_traffic._stunned = 0.0
 	ro_traffic._impatient = 0.0
-	ro_traffic.mind.waited = 0.0
+	# (Whichever car it is: it may just have been going round somebody, 2.9 m out of its lane.)
+	ro_traffic.mind = ro_traffic.mind.get_script().new(ro_traffic)
+	ro_traffic._aside = 0.0
+	ro_traffic._out = Vector3.ZERO
 	player.global_position = ro_base + ro_side * 20.0 + Vector3(0, 0.1, 22)
 	player.velocity = Vector3.ZERO
 	var ro_closest := 99.0
 	for i in 300:  # (it brakes, then creeps up to 6 m from you, which takes a few seconds)
 		await get_tree().physics_frame
 		ro_closest = minf(ro_closest, ro_traffic.global_position.distance_to(player.global_position))
-	check(ro_traffic.speed < 0.5 and ro_closest > 3.5 and GameState.health == GameState.MAX_HEALTH, "traffic that sees you 18 m ahead stops short of you (%.1f m away, %.1f m/s), and you are unhurt (%.0f)" % [ro_closest, ro_traffic.speed, GameState.health])
+	check(ro_traffic.speed < 0.5 and ro_closest > 3.5 and GameState.health == GameState.MAX_HEALTH, "traffic that sees you 18 m ahead stops short of you (%.1f m away, %.1f m/s, %.1f m out of its lane, for %s), and you are unhurt (%.0f)" % [ro_closest, ro_traffic.speed, ro_traffic._aside, "you" if ro_traffic.mind.who == player else str(ro_traffic.mind.who), GameState.health])
 	# It has lost patience (or you stepped out too close): 9 m/s, 2.8 m from its nose.
 	ro_traffic._impatient = 3.0
 	ro_traffic.speed = 9.0

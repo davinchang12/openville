@@ -45,6 +45,7 @@ func run(t: Node) -> void:
 	await _check_names(t)
 	_check_offers(t)
 	await _check_crossing(t, before)
+	await _check_a_stall(t)
 	await _check_old_save(t)
 	await _check_towns(t)
 
@@ -549,6 +550,33 @@ func _check_crossing(t: Node, before: float) -> void:
 	# Kept in memory: what a street in the middle has loaded.
 	var loaded := Performance.get_monitor(Performance.MEMORY_STATIC)
 	print("COST memory: %.0f MB for the world, %d blocks loaded" % [(loaded - before) / 1048576.0, _city.built_count()])
+	_main.player.set_physics_process(true)
+
+
+## The device stops for a second while a block is being finished (a page making its scripts
+## faster does that once, soon after it opens): that is not the city's to pay back.
+func _check_a_stall(t: Node) -> void:
+	_main.player.set_physics_process(false)
+	var box := _plan.bounds()
+	_put(Vector3(_plan.node(Vector2i(-3, 0)).x, 0.3, box.position.y + 40.0))
+	for k in 5:  # (what is made at once, being put there, is owed by nobody)
+		await t.get_tree().process_frame
+	var stalled := [0]
+	var stall := func(_block: Vector2i) -> void:
+		OS.delay_msec(1000)
+		stalled[0] += 1
+	_city.block_built.connect(stall, CONNECT_ONE_SHOT)
+	for k in 600:
+		if stalled[0] > 0:
+			break
+		await t.get_tree().process_frame
+	var left: int = _city._wanted.size()
+	var owed: float = -_city._credit
+	var pictures := 0
+	while _city._credit <= 0.0 and pictures < 900:  # (pictures, not steps: of those there are many at once after it)
+		await t.get_tree().process_frame
+		pictures += 1
+	t.check(stalled[0] == 1 and left > 0 and owed < 150000.0 and pictures < 900, "when the device stands still for a second in the middle of it, the city does not owe that second (but %.0f ms, and is built on %d pictures later, %d blocks to go)" % [owed / 1000.0, pictures, left])
 	_main.player.set_physics_process(true)
 
 

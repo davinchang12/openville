@@ -27,6 +27,8 @@ var world: Node
 ## What of the map something lies over, from its edges in (left, top, right, bottom):
 ## what is looked at is put in the middle of the rest.
 var covered := Vector4.ZERO
+## The other way there, if there is one (core/phone.gd), for a key or a pad.
+var other_way := func() -> void: pass
 
 var _sheet: Node2D
 var _over: Control
@@ -187,6 +189,9 @@ func _input(event: InputEvent) -> void:
 	if is_visible_in_tree() and event.is_action_pressed("map_mark"):
 		_by_stick = true
 		mark_at(_clear().get_center())
+		get_viewport().set_input_as_handled()
+	elif is_visible_in_tree() and event.is_action_pressed("cycle"):
+		other_way.call()
 		get_viewport().set_input_as_handled()
 
 

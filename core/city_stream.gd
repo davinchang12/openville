@@ -58,6 +58,10 @@ const FRONT := 45.0
 ## front of you is seen for as long as it is, so that is never put off as far.
 const LEAST := 0.12
 const LEAST_IN_FRONT := 0.25
+## A piece of work is paid back in the pictures after it, but never more than this (µs): no
+## piece takes so long. What does is the device standing still for a moment, and that second
+## is not the city's: it would stay unbuilt for hundreds of pictures.
+const MOST_OWED := 120000
 ## Late: this many times as long since the last one as there should be; or this many times
 ## as long on average over the last ten or so.
 const LATE := 1.25
@@ -322,7 +326,7 @@ func _process(delta: float) -> void:
 		if not _work():
 			_all_there = true
 			break
-		_credit -= Time.get_ticks_usec() - from
+		_credit -= mini(Time.get_ticks_usec() - from, MOST_OWED)
 	Screen.spend(Time.get_ticks_usec() - began)
 
 
