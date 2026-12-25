@@ -161,8 +161,36 @@ $GODOT_HEAD_INCLUDE
 			return;
 		}
 		last = at;
-		draw(at);
+		if (!apiece) {
+			make(draw, at);
+			return;
+		}
+		ask(count);  // (so that what is drawn is taken over as soon as it is done)
+		due.push([draw, at]);
+		own.port2.postMessage(0);
 	});
+
+	// A picture is seen at the first turn of the screen after it is done. Where there are two
+	// turns or more to one, those that take 15 ms were seen at the first and those that take 18
+	// at the second: begun evenly, and yet the street went by in jerks. But what is drawn
+	// outside a turn is seen no sooner than the turn after next. So as soon as some take about a
+	// turn, all are made in a task of their own right after theirs: the quick ones wait for the
+	// others, one turn (less than 17 ms) and no more. Where all are quick, or there is a picture
+	// at every turn, they are made within the turn as ever.
+	const own = new MessageChannel(), due = [], took = [];
+	let apiece = false;
+	own.port1.onmessage = () => make(...due.shift());
+	function make(draw, at) {
+		const from = performance.now();
+		draw(at);
+		took.push(performance.now() - from);
+		if (took.length < 60) {
+			return;
+		}
+		const turn = 1000 / window.openville.refresh();
+		const long = took.splice(0).filter((one) => one > turn * (apiece ? 0.6 : 0.8)).length;
+		apiece = window.openville.apart > turn * 1.5 && long > (apiece ? 0 : 1);
+	}
 
 	// --- What the engine asks of the browser in every picture that makes it wait.
 	// Whether drawing is cut to a part of the canvas (once a picture, to put it back after):
