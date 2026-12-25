@@ -138,7 +138,7 @@ func _burn_people(alight: PackedInt32Array) -> void:
 	var middle := spots[alight[0]]
 	var player := get_tree().get_first_node_in_group("player") as Node3D
 	var burnt := false
-	for person: Node3D in Nearby.around(&"npc", middle, 40.0) + ([player] if player and player.vehicle == null else []):
+	for person: Node3D in Nearby.around(&"npc", middle, 40.0) + ([player] if player and not player.in_a_seat() else []):
 		for i in alight:
 			if person.visible and person.global_position.distance_to(spots[i]) < HURTS_WITHIN:
 				_at_fire.global_position = spots[i]

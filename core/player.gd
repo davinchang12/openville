@@ -886,7 +886,7 @@ var _thrown_off: PhysicsBody3D
 ## Run into by something moving at `velocity` relative to you (see core/injury.gd).
 ## Too slow to hurt, it is a push and you keep your feet.
 func struck(velocity: Vector3, _by: Node) -> void:
-	if thrown or vehicle or away:
+	if thrown or in_a_seat() or away:
 		return  # (nothing more lands on someone in the air or on the ground; in a
 		        # vehicle it is the vehicle that is hit)
 	var harm := Injury.hit(Vector3(velocity.x, 0.0, velocity.z).length())
@@ -990,6 +990,12 @@ func get_up() -> void:
 
 
 # --- Vehicles ---------------------------------------------------------------------------
+
+## In something that drives, flies or floats, at its wheel or as a passenger (core/passenger.gd):
+## in nobody's way, and nothing runs into you but into what you sit in.
+func in_a_seat() -> bool:
+	return _collider.disabled
+
 
 ## Going for a vehicle: at its door, getting in takes as long as the vehicle says
 ## (opening the door; pulling out whoever is in the seat). Whoever is in it may have
