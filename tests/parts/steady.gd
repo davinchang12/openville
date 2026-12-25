@@ -5,6 +5,7 @@ extends RefCounted
 const Tile := preload("res://core/terrain_tile.gd")
 const Terrain := preload("res://core/terrain.gd")
 const Screen := preload("res://core/screen.gd")
+const PersonScript := preload("res://core/person.gd")
 
 var t: Node
 var main: Node
@@ -16,11 +17,14 @@ func run(kit: Node) -> void:
 	main = await t.world()
 	player = main.player
 	_a_piece_of_the_land()
+	_colours_at_the_edge()
+	_beside_the_rails()
 	_what_bobs()
 	await _there_and_back()
 	await _what_there_is_to_use()
 	await _standing_still()
 	await _parked_far_off()
+	await _behind_you()
 
 
 ## In towns, by yards, along the shore, under the railway and anywhere: what a tile asks of its
@@ -55,6 +59,51 @@ func _a_piece_of_the_land() -> void:
 					or near.vegetation(at.x, at.y, high, 0.1) != gen.vegetation(at.x, at.y, high, 0.1):
 				wrong += 1
 	t.check(asked > 3000 and wrong == 0, "a piece of the land by itself is what it is in the whole (%d points in %d places, %d wrong)" % [asked, places.size(), wrong])
+
+
+## A tile hands on how far each of its points is from the city: its colours are those the land
+## has, along the city's edge and in the country.
+func _colours_at_the_edge() -> void:
+	var gen: RefCounted = main.world_gen
+	var city: Rect2 = gen.city_rect
+	var asked := 0
+	var wrong := 0
+	for place: Vector2 in [city.position, city.end, Vector2(city.position.x, city.end.y), Vector2(city.end.x, city.position.y), city.get_center() + Vector2(0.0, city.size.y), city.end + Vector2(700.0, 0.0)]:
+		var tile := Tile.new(gen, Vector2i((place / Terrain.TILE).floor()), Terrain.TILE, 32, [1], 2.0, true)
+		tile.advance()
+		for i in mini(tile.colors.size(), 33 * 33):
+			var row := i / 33
+			var at := (row + 1) * 35 + i % 33 + 1
+			if tile._floor[at]:
+				continue
+			asked += 1
+			var x: float = tile.key.x * Terrain.TILE + (i % 33) * Terrain.TILE / 32.0
+			var z: float = tile.key.y * Terrain.TILE + row * Terrain.TILE / 32.0
+			wrong += int(tile.colors[i] != PackedColorArray([gen.ground_color(x, z, tile._heights[at], (1.0 - tile.normals[i].y) * 4.0)])[0])
+	t.check(asked > 2000 and wrong == 0, "the ground by the city has the colours of the land there (%d points, %d otherwise)" % [asked, wrong])
+
+
+## Beside the railway: the nearest of its line is what looking at all of it finds.
+func _beside_the_rails() -> void:
+	var line: RefCounted = main.world_gen.rails
+	if line == null:
+		return
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 5
+	var asked := 0
+	var wrong := 0
+	for k in range(0, line.points.size() - 1, 4):
+		for far: float in [3.0, 25.0, 60.0]:
+			var x: float = line.points[k].x + dice.randf_range(-far, far)
+			var z: float = line.points[k].z + dice.randf_range(-far, far)
+			var least := INF
+			for j in line.points.size() - 1:
+				var on := Geometry2D.get_closest_point_to_segment(Vector2(x, z), Vector2(line.points[j].x, line.points[j].z), Vector2(line.points[j + 1].x, line.points[j + 1].z))
+				least = minf(least, on.distance_to(Vector2(x, z)))
+			var said: float = line.distance(x, z)
+			asked += 1
+			wrong += int(absf(said - least) > 0.01 if least < line.REACH else said < line.REACH)
+	t.check(asked > 300 and wrong == 0, "beside the railway its line is as far off as it is (%d places, %d wrong)" % [asked, wrong])
 
 
 func _what_bobs() -> void:
@@ -199,6 +248,54 @@ func _parked_far_off() -> void:
 	t.check(not car.lights.visible and not car.lights.is_processing(), "and a wreck's lamps stay out")
 	Screen.sparing = false
 	car.queue_free()
+
+
+## Someone behind the camera walks on, only not in every picture: as far as they would before
+## your eyes; and turned to, they are there in every one.
+func _behind_you() -> void:
+	var before := t.get_viewport().get_camera_3d()
+	var eye := Camera3D.new()
+	t.add_child(eye)
+	eye.make_current()
+	var went := []
+	var stood := []
+	for how: String in ["every picture", "before you", "behind you"]:
+		Screen.sparing = how != "every picture"
+		var one: Node3D = PersonScript.new()
+		one.setup(&"pedestrian", GameState.region().get("city", {}), Vector2i.ZERO, 0, 1, {})
+		main.npc_root.add_child(one)
+		var way: Vector3 = (one._ring[1] - one._ring[0]).normalized()
+		one.position = one._ring[0] + way
+		one._index = 1
+		var stands: Vector3 = one.position + way * (24.0 if how == "behind you" else -20.0) + Vector3.UP * 3.0
+		eye.look_at_from_position(stands, stands + way * 10.0)
+		await t.frames(3)
+		var from := one.position
+		var was := from
+		var still := 0
+		var passed := 0.0
+		while passed < 3.0:
+			await t.get_tree().process_frame
+			passed += t.get_process_delta_time()
+			still += int(one.position == was)
+			was = one.position
+		went.append(one.position.distance_to(from) / passed)
+		stood.append(still)
+		if how == "behind you":
+			eye.look_at_from_position(stands, one.position)
+			await t.frames(2)
+			var moved := 0
+			for i in 10:
+				was = one.position
+				await t.frames(1)
+				moved += int(one.position != was)
+			t.check(moved == 10, "turned to, they walk in every picture (%d of 10)" % moved)
+		one.free()
+	Screen.sparing = false
+	before.make_current()
+	eye.free()
+	t.check(stood[0] == 0 and stood[1] == 0 and stood[2] > 60 and went.all(func(pace: float) -> bool: return absf(pace - went[0]) < 0.08),
+			"behind you someone walks as far as before you (%s m/s), but not in every picture (stood still in %s)" % [went, stood])
 
 
 func _until(so: Callable, most: int) -> bool:
