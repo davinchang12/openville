@@ -1627,7 +1627,9 @@ func _run() -> void:
 	for pl_asked_about: Vector3 in [pl_late_at.call(14.0), pl_late_at.call(4.0), pl_over + pl_west * 10.0, pl_over - pl_west * 10.0]:
 		pl_wanted.last_seen = pl_asked_about
 		pl_late._rethink = 0.0
-		pl_late._look_at_the_way(0.0)
+		while pl_late._rethink <= 0.0:  # (it is looked for over several pictures)
+			lanes._looked_in = -1
+			pl_late._look_at_the_way(0.0)
 		pl_looks.append([pl_late._there, pl_late._turn_due])
 		pl_both_ways.append([roundf(lanes.metres_to(ln_from_west, pl_late.global_position, pl_asked_about)), roundf(lanes.metres_to(lanes.back(ln_from_west), pl_late.global_position, pl_asked_about))])
 	pl_wanted.clear()
