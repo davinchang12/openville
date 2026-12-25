@@ -86,9 +86,9 @@ func _drawn(shot_name: String, frames := 4) -> void:
 
 
 ## What a picture is of was not to be had: that is no picture less without a word (look.yml).
-func _not_drawn(shot_name: String) -> void:
+func _not_drawn(shot_name: String, why := "") -> void:
 	if _only == "" or shot_name.begins_with(_only):
-		print("NOT_DRAWN %s" % shot_name)
+		print(("NOT_DRAWN %s %s" % [shot_name, why]).strip_edges())
 
 
 ## The last of so many frames is the one that counts. Without a graphics card the high tier
@@ -1674,16 +1674,20 @@ func _street_life() -> void:
 		_have_them(scenarios, what[0], what[1])
 	for what: Array in [["base.wait_seated_for_bus", "shelter"], ["base.queue", "stall"], ["base.sit_on_bench", "bench"], ["base.lean_on_wall", "wall"]]:
 		var one := _at_a(scenarios, what[1])
-		if one == null and what[1] == "shelter":  # (few streets have one: to where one stands, then)
-			await _go(_a_shelter())
+		if one == null:  # (nobody was by one, or they have gone since: to where the nearest is, then)
+			var there := _nearest(scenarios, what[1])
+			await _go(there)
+			_settle(there)
+			scenarios._blocks.clear()  # (looked over before all of it was there)
 		for again in 60:
 			if one:
 				break
-			await _wait(20)  # (there may be nobody yet whose block has one)
+			await _wait(20)  # (what stands on a block may not be there yet)
 			_have_them(scenarios, what[0], what[1])
 			one = _at_a(scenarios, what[1])
 		if one == null:
-			_not_drawn("life_" + what[1])
+			var people: Array = _main.npc_root.get_children().filter(func(who: Node3D) -> bool: return who.role == &"pedestrian")
+			_not_drawn("life_" + what[1], "%d people about, %d of them asked for something else" % [people.size(), people.filter(func(who: Node3D) -> bool: return who.has_meta(&"asked")).size()])
 			continue
 		var at := one.global_position  # (they may have gone home by then)
 		await _wait(30)
@@ -1853,18 +1857,39 @@ func _busiest() -> Vector3:
 	return best
 
 
+## Somebody has it done: whoever is on a block that has a place for it, or else somebody who
+## is put on the nearest one. (Who is about is chance, and where they walk; what a picture is
+## of is not.)
 func _have_them(scenarios: Node, id: String, place: String) -> void:
-	for one: Node3D in _main.npc_root.get_children():
-		if one.role != &"pedestrian" or one.has_meta(&"asked"):
-			continue
-		for spot: Dictionary in scenarios.spots(one):
-			if spot["place"] == place and scenarios._whose(spot["key"]) == null:
-				one._back_to_walking()
-				one.visible = true
-				if scenarios.begin(Content.kinds("scenarios")[id], spot, one, true):
-					for other: Node3D in one.company + [one]:
-						other.set_meta(&"asked", true)  # (somebody else for the next)
-					return
+	var free: Array = _main.npc_root.get_children().filter(func(one: Node3D) -> bool: return one.role == &"pedestrian" and not one.has_meta(&"asked"))
+	for one: Node3D in free:
+		if _has_it_done(scenarios, id, place, one):
+			return
+	free = free.filter(func(one: Node3D) -> bool: return one.state in ["walk", "busy"])
+	var plan: RefCounted = load("res://core/city_plan.gd").of(_main.city_cfg)
+	var here := Vector2(_main.player.global_position.x, _main.player.global_position.z)
+	var near: Array = plan.blocks_near(here, 100.0)
+	near.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return plan.distance(a, here) < plan.distance(b, here))
+	for block: Vector2i in near:
+		for one: Node3D in free:
+			var was: Vector2i = one.block
+			one.block = block
+			if _has_it_done(scenarios, id, place, one):
+				print("LOOK nobody was by a %s: somebody is put there, %.0f m off" % [place, plan.distance(block, here)])
+				return
+			one.block = was
+
+
+func _has_it_done(scenarios: Node, id: String, place: String, one: Node3D) -> bool:
+	for spot: Dictionary in scenarios.spots(one):
+		if spot["place"] == place and scenarios._whose(spot["key"]) == null:
+			one._back_to_walking()
+			one.visible = true
+			if scenarios.begin(Content.kinds("scenarios")[id], spot, one, true):
+				for other: Node3D in one.company + [one]:
+					other.set_meta(&"asked", true)  # (somebody else for the next)
+				return true
+	return false
 
 
 func _at_a(scenarios: Node, place: String) -> Node3D:
@@ -1874,18 +1899,27 @@ func _at_a(scenarios: Node, place: String) -> Node3D:
 	return null
 
 
-## The nearest there is to where you are.
-func _a_shelter() -> Vector3:
+## The nearest shelter, stall or bench on a pavement; a wall there is where this began.
+func _nearest(scenarios: Node, place: String) -> Vector3:
 	var here: Vector3 = _main.player.global_position
-	var best := here
-	var near := INF
+	var plan: RefCounted = load("res://core/city_plan.gd").of(_main.city_cfg)
+	var all: Array[Vector3] = []
 	for block: Dictionary in _main.city.lots.blocks.values():
 		for thing: Dictionary in block.get("props", []):
-			var off := here.distance_to(thing["pos"])
-			if thing["kind"] == "shelter" and off < near:
-				near = off
-				best = thing["pos"]
-	print("LOOK a shelter %.0f m off" % near)
+			if thing["kind"] == place:
+				all.append(thing["pos"])
+	for item: Node3D in get_tree().get_nodes_in_group("world_item") if place == "stall" else []:
+		var at := item.global_position
+		var block: Vector2i = plan.block_at(Vector2(at.x, at.z))
+		if item.has_tag("vendor") and not String(item.key).begins_with("shop:") and block != Vector2i.MAX and scenarios._side_of(plan.ring(block, 1.5), at, 3.0) >= 0:
+			all.append(at)
+	var best := Vector3(66, 0, 66)
+	var near := INF
+	for at in all:
+		if here.distance_to(at) < near:
+			near = here.distance_to(at)
+			best = at
+	print("LOOK a %s %.0f m off" % [place, here.distance_to(best)])
 	return best
 
 
