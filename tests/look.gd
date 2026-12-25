@@ -111,6 +111,9 @@ func _settle(at: Vector3) -> void:
 	var city := _main.get_node_or_null("City")
 	if city and city.has_method("settle"):
 		city.settle(at)
+	var roadside: Node = _main.get("roadside")
+	if roadside:
+		roadside.settle(at)
 	var rooms: Node = _main.systems.get("rooms")  # (none on a base from before there were any)
 	if rooms:
 		rooms.settle(at)

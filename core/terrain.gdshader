@@ -51,11 +51,11 @@ void fragment() {
 	float bare = max(1.0 - smoothstep(0.755, 0.835, n.y + fray * 0.07), smoothstep(160.0, 185.0, over + wide * 50.0));
 
 	// Grass, and close by the tufts of it.
-	vec3 color = grass_at(wide, over, 0.5 + (marks.r - 0.5) * 1.2) * (1.0 + fine * (0.2 + 0.7 * close));
+	vec3 color = grass_at(wide, over, 0.5 + (marks.r - 0.5) * 1.2 + fine * 0.7 * close) * (1.0 + fine * (0.2 + 0.6 * close));
 	// Under the trees leaves and needles, and moss between them. From afar that is their crowns.
-	vec3 floor_of_wood = mix(LITTER, NEEDLES, smoothstep(-0.12, 0.2, fine + (marks.r - 0.5) * 0.7)) * (1.0 + fine * 0.9 * close);
-	floor_of_wood = mix(floor_of_wood, LUSH * 0.75, smoothstep(0.0, 0.2, wide) * 0.65);
-	floor_of_wood = mix(floor_of_wood, CANOPY * (1.0 + (marks.r - 0.5) * 1.5), smoothstep(110.0, 330.0, away));
+	vec3 floor_of_wood = mix(LITTER, NEEDLES, smoothstep(-0.2, 0.3, fine * 0.6 + (marks.r - 0.5) * 0.9)) * (1.0 + fine * 0.6 * close);
+	floor_of_wood = mix(floor_of_wood, LUSH * 0.75, smoothstep(-0.06, 0.16, wide + fine * 0.2 * close) * 0.7);
+	floor_of_wood = mix(floor_of_wood, CANOPY * (1.0 + (marks.r - 0.5) * 1.5), smoothstep(60.0, 260.0, away) * 0.9);
 	color = mix(color, floor_of_wood, litter);
 	// Mud, green where it has been out of the water for a while.
 	vec3 mire = mix(MUD, SLIME, smoothstep(0.2, 0.8, over + (marks.r - 0.5) * 1.6)) * (1.0 + fine * 0.5 * close + wide * 0.5);
@@ -83,7 +83,7 @@ void fragment() {
 	if (bare > 0.0) {
 		vec3 rock = mix(ROCK, HIGH_ROCK, smoothstep(120.0, 210.0, over)) * (1.0 + wide * 0.45 + fine * (0.08 + 0.36 * close)) * (1.0 - smoothstep(0.8, 1.0, marks.b) * 0.35);
 		if (steep) {
-			rock *= 0.92 + 0.11 * sin(world.y * 0.8 + wide * 9.0);
+			rock *= 0.95 + 0.07 * sin(world.y * 0.8 + wide * 22.0);
 		}
 		color = mix(color, rock, bare);
 	}

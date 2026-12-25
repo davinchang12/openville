@@ -68,9 +68,11 @@ render_mode cull_disabled, diffuse_lambert_wrap;
 
 uniform sampler2D grain : filter_linear_mipmap, repeat_enable;
 varying vec3 world_pos;
+varying vec3 side;
 
 void vertex() {
 	vec2 root = MODEL_MATRIX[3].xz;
+	side = abs(mat3(MODEL_MATRIX) * NORMAL);
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec3 push = bent(root, max(world_pos.y - MODEL_MATRIX[3].y, 0.0)) + blown(world_pos, root) * COLOR.a * COLOR.a;
 	VERTEX += push * mat3(MODEL_MATRIX) / dot(MODEL_MATRIX[0].xyz, MODEL_MATRIX[0].xyz);
@@ -81,9 +83,11 @@ void vertex() {
 }
 
 void fragment() {
-	float g = texture(grain, world_pos.xz * 0.5 + world_pos.y * vec2(0.43, 0.31)).r;
+	// (Laid on from whichever side it mostly faces: from any other it would be drawn out in lines.)
+	vec2 at = side.y > max(side.x, side.z) ? world_pos.xz : side.x > side.z ? world_pos.zy : world_pos.xy;
+	float g = texture(grain, at * 0.5).r;
 	// (And in clumps, a hand or two across: a crown is not one smooth thing.)
-	float clump = texture(grain, world_pos.zx * 0.083 + world_pos.y * vec2(0.071, 0.057)).r;
+	float clump = texture(grain, at.yx * 0.09).r;
 	vec3 color = COLOR.rgb * mix(0.62, 1.3, g) * mix(0.66, 1.26, smoothstep(0.76, 0.96, clump));
 	ALBEDO = to_screen(color);
 	ROUGHNESS = 0.85;
@@ -482,10 +486,10 @@ func _low(shape: String) -> void:
 				var foot := out * 0.26 * sqrt((k + 0.4) / 10.0)
 				_blade(foot, out * (0.1 + 0.2 * sqrt(k / 10.0)) + Vector3(0, 0.36 + 0.12 * sin(k * 2.7), 0), 0.045, 0.5 + 0.5 * sin(k * 4.1))
 		"fan":
-			for k in 7:
+			for k in 6:
 				var turn := k * 2.39996
 				var way := Vector3(cos(turn), 0.75 + 0.3 * sin(k * 1.9), sin(turn)).normalized()
-				_fan(Vector3(way.x, 0, way.z) * 0.12, way, 0.42 + 0.12 * sin(k * 2.3), 0.5, 5, _leaf, 0.35 + 0.2 * sin(k * 3.7))
+				_fan(Vector3(way.x, 0, way.z) * 0.12, way, 0.42 + 0.12 * sin(k * 2.3), 0.54, 4, _leaf, 0.35 + 0.2 * sin(k * 3.7))
 		"fern":
 			for k in 8:
 				var turn := k * TAU / 8.0 + 0.3 * sin(k * 2.2)

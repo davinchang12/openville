@@ -22,7 +22,9 @@ const AHEAD := 1.4
 ## With less to spare than this (Quality's "detail") they stand further apart as well.
 const THINNER_FROM := 0.7
 const THINNER := 1.2
+## Which kinds there may be about is looked up this often (s), or so much further on (m).
 const LOOK := 0.2
+const FURTHER_ON := 6.0
 
 var _cells := 64
 var _tile := 256.0
@@ -32,6 +34,7 @@ var _changed := false
 var _has: Dictionary = {}  # tile -> what of the ground there is on it (Tile.HAS_...)
 var _kinds: Array[Dictionary] = []
 var _look := 0.0
+var _looked_from := Vector3.INF
 var _detail := 0.0
 
 
@@ -140,11 +143,12 @@ func look_from(eye: Vector3, delta: float) -> void:
 		_card.update(_picture)
 		_look = 0.0
 	_look -= delta
-	if _look > 0.0:
+	if _look > 0.0 and eye.distance_to(_looked_from) < FURTHER_ON:
 		return
 	_look = LOOK
+	_looked_from = eye
 	for kind in _kinds:
-		var reach: float = kind["reach"] + 12.0  # (m, as far as the eye goes until the next look)
+		var reach: float = kind["reach"] + FURTHER_ON * 2.0
 		var there := false
 		for key: Vector2i in _has:
 			var near := Vector2(eye.x, eye.z).clamp(Vector2(key) * _tile, Vector2(key + Vector2i.ONE) * _tile)

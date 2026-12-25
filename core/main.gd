@@ -34,6 +34,7 @@ const PhoneScript := preload("res://core/phone.gd")
 const RouteScript := preload("res://core/route.gd")
 const WorldGen := preload("res://core/world_gen.gd")
 const TerrainScript := preload("res://core/terrain.gd")
+const RoadsideScript := preload("res://core/roadside.gd")
 const RoadMeshScript := preload("res://core/road_mesh.gd")
 const SettlementBuilder := preload("res://core/settlement_builder.gd")
 const HighwayTrafficScript := preload("res://core/highway_traffic.gd")
@@ -92,6 +93,7 @@ var lanes: RefCounted
 var terrain: Node3D
 ## Towns and villages outside the city (null without a world).
 var settlements: Node3D
+var roadside: Node3D
 ## Cars on the roads between towns (null without a world).
 var highway: Node3D
 ## Bridges where roads cross water (null if none).
@@ -378,6 +380,10 @@ func _build_world() -> void:
 			if world_cfg["yards"][id].has("worn"):
 				worn_ways[id] = world_cfg["yards"][id]["worn"]
 		world_gen.settle(settlements.get_meta("buildings"), worn_ways)
+		roadside = RoadsideScript.new()
+		roadside.name = "Roadside"
+		add_child(roadside)
+		roadside.setup(world_gen, String(region["name"]["en"]))
 		gas_stations = GasStationsScript.new()
 		add_child(gas_stations)
 		gas_stations.setup(world_gen.roads, world_gen, region)

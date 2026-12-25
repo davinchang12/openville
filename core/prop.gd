@@ -18,6 +18,8 @@ const KINDS := {
 	"planter": {"mass": 90.0, "box": Vector3(1.5, 0.8, 0.6)},
 	"bench": {"mass": 40.0, "box": Vector3(1.7, 0.8, 0.55)},
 	"shelter": {"mass": 140.0, "box": Vector3(3.0, 2.4, 0.25)},
+	"marker": {"mass": 6.0, "box": Vector3(0.14, 1.0, 0.14)},  # (these two by country roads: roadside.gd)
+	"rail_fence": {"mass": 45.0, "box": Vector3(4.0, 1.15, 0.14)},
 }
 const VISIBLE_UP_TO := 90.0
 
@@ -89,6 +91,15 @@ static func mesh_of(what: String) -> Mesh:
 				for x: float in [-0.62, 0.62]:
 					var hoop := PackedVector3Array([Vector3(x, 0, -0.24), Vector3(x, 0.3, -0.22), Vector3(x, 0.37, -0.1), Vector3(x, 0.37, 0.12), Vector3(x, 0.3, 0.22), Vector3(x, 0, 0.26)])
 					put.call(CityShapes.tube(hoop, PackedFloat32Array([0.03]), 4), Transform3D.IDENTITY, "3a3d42")
+			"marker":
+				put.call(StreetKit.unit("box"), StreetKit.sized(Vector3(0.12, 1.2, 0.05), Vector3(0, 0.4, 0)), "f1f0ea")
+				put.call(StreetKit.unit("box"), StreetKit.sized(Vector3(0.124, 0.2, 0.054), Vector3(0, 0.82, 0)), "26282a")
+				for side: float in [-1.0, 1.0]:
+					put.call(StreetKit.unit("box"), StreetKit.sized(Vector3(0.07, 0.13, 0.01), Vector3(0, 0.82, side * 0.029)), "ffd27a", "light")
+			"rail_fence":
+				put.call(StreetKit.unit("box"), StreetKit.sized(Vector3(0.13, 1.6, 0.13), Vector3(-1.95, 0.4, 0)), "7d6a54", "wood")
+				for k in 3:
+					put.call(StreetKit.unit("box"), StreetKit.sized(Vector3(4.0, 0.12, 0.045), Vector3(0, 0.34 + k * 0.35, 0.08), Vector3(0, 0, [0.8, -0.6, 0.5][k])), ["8c7861", "836f58", "938069"][k], "wood")
 			"shelter":
 				var roof := PackedVector2Array([Vector2(0.2, 2.28), Vector2(-0.4, 2.4), Vector2(-1.0, 2.36), Vector2(-1.12, 2.4), Vector2(-1.0, 2.44), Vector2(-0.4, 2.48), Vector2(0.2, 2.36), Vector2(0.2, 2.28)])
 				put.call(CityShapes.sweep(roof, PackedFloat32Array([-1.6, 1.6])), Transform3D.IDENTITY, "2ea3a0")

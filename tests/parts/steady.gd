@@ -44,6 +44,7 @@ func _a_piece_of_the_land() -> void:
 		places.append(Vector2(dice.randf_range(-0.5, 0.5), dice.randf_range(-0.5, 0.5)) * gen.size)
 	var asked := 0
 	var wrong := 0
+	var such_as := ""
 	for place in places:
 		var piece := Rect2((place / Terrain.TILE).floor() * Terrain.TILE, Vector2.ONE * Terrain.TILE)
 		var near: RefCounted = gen.around(piece)
@@ -55,7 +56,8 @@ func _a_piece_of_the_land() -> void:
 					or near.vegetation(at.x, at.y, high, 0.1) != gen.vegetation(at.x, at.y, high, 0.1) \
 					or _made_of(near, at) != _made_of(gen, at):
 				wrong += 1
-	t.check(asked > 3000 and wrong == 0, "a piece of the land by itself is what it is in the whole (%d points in %d places, %d wrong)" % [asked, places.size(), wrong])
+				such_as = "%s: %s and %s, %s and %s" % [at, near.height(at.x, at.y), high, _made_of(near, at), _made_of(gen, at)]
+	t.check(asked > 3000 and wrong == 0, "a piece of the land by itself is what it is in the whole (%d points in %d places, %d wrong) %s" % [asked, places.size(), wrong, such_as])
 
 
 ## What the ground is made of at a point, asked of the land itself.
@@ -72,6 +74,7 @@ func _colours_at_the_edge() -> void:
 	var city: Rect2 = gen.city_rect
 	var asked := 0
 	var wrong := 0
+	var such_as := ""
 	for place: Vector2 in [city.position, city.end, Vector2(city.position.x, city.end.y), Vector2(city.end.x, city.position.y), city.get_center() + Vector2(0.0, city.size.y), city.end + Vector2(700.0, 0.0)]:
 		var tile := Tile.new(gen, Vector2i((place / Terrain.TILE).floor()), Terrain.TILE, 32, [1], 2.0, true)
 		tile.advance()
@@ -85,8 +88,10 @@ func _colours_at_the_edge() -> void:
 			var z: float = tile.key.y * Terrain.TILE + row * Terrain.TILE / 32.0
 			var land := _made_of(gen, Vector2(x, z))
 			var here := tile.colors[i]
-			wrong += int(absf(here.r - land.r) + absf(here.g - land.g) + absf(here.b - land.b) > 0.001 or here.a > land.a + 0.001)
-	t.check(asked > 2000 and wrong == 0, "the ground by the city is made of what the land is there (%d points, %d otherwise)" % [asked, wrong])
+			if absf(here.r - land.r) + absf(here.g - land.g) + absf(here.b - land.b) > 0.001 or here.a > land.a + 0.001:
+				wrong += 1
+				such_as = "%s: %s and %s" % [Vector2(x, z), here, land]
+	t.check(asked > 2000 and wrong == 0, "the ground by the city is made of what the land is there (%d points, %d otherwise) %s" % [asked, wrong, such_as])
 
 
 func _what_bobs() -> void:

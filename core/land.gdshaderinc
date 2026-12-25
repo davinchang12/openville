@@ -3,11 +3,11 @@
 
 uniform sampler2D grain : filter_linear_mipmap, repeat_enable;  // r fine, g wide, b cracks
 
-const vec3 DRY = vec3(0.3916, 0.3763, 0.1070);
-const vec3 LUSH = vec3(0.0908, 0.2423, 0.0423);
-const vec3 HILL = vec3(0.2582, 0.3005, 0.0931);
-const vec3 LITTER = vec3(0.1946, 0.1144, 0.0452);
-const vec3 NEEDLES = vec3(0.3231, 0.1946, 0.0723);
+const vec3 DRY = vec3(0.3467, 0.3515, 0.0976);
+const vec3 LUSH = vec3(0.0976, 0.2122, 0.0482);
+const vec3 HILL = vec3(0.2384, 0.2789, 0.0782);
+const vec3 LITTER = vec3(0.1221, 0.0823, 0.0423);
+const vec3 NEEDLES = vec3(0.2159, 0.1413, 0.0685);
 const vec3 CANOPY = vec3(0.0545, 0.1413, 0.0284);
 const vec3 MUD = vec3(0.0742, 0.0578, 0.0331);
 const vec3 SLIME = vec3(0.1144, 0.1441, 0.0395);
@@ -25,6 +25,6 @@ float wide_at(vec2 at) {
 // Grass, dry in patches and lush in others, yellower up on the hills. `tuft`: 0 to 1, from
 // one to the next.
 vec3 grass_at(float wide, float over, float tuft) {
-	float dry = smoothstep(-0.14, 0.32, wide + smoothstep(35.0, 120.0, over) * 0.12 + (tuft - 0.5) * 0.3);
+	float dry = smoothstep(-0.12, 0.36, wide + smoothstep(35.0, 120.0, over) * 0.12 + (tuft - 0.5) * 0.4) * 0.8;
 	return mix(mix(LUSH, DRY, dry), HILL, smoothstep(50.0, 130.0, over) * 0.55);
 }

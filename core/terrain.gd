@@ -480,6 +480,7 @@ func _set_how_far(many: MultiMeshInstance3D) -> void:
 	var in_full: bool = many.get_meta(IN_FULL)
 	var end := _swap * 1.12 + TILE / Tile.PLANT_SQUARES * 0.75 if in_full else _reach + TILE / Tile.FAR_SQUARES * 0.75
 	many.visibility_range_end = end
+	end = many.visibility_range_end  # (as it is kept there, to the last digit: quality.gd compares them)
 	many.set_meta(Quality.SWAPS_AT, end)
 	if many.has_meta(Quality.RANGED):
 		many.set_meta(Quality.RANGED, [0.0, 0.0, end, 0.0])

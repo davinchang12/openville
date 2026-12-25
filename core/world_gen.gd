@@ -341,16 +341,22 @@ func makeup(x: float, z: float, over: float, gap: float, l: float, marsh: float)
 ## How thick the wood stands: 0 open country, 0.5 its edge, 1 deep in it. There are clearings.
 func wood(x: float, z: float, over: float) -> float:
 	var grown := smoothstep(0.02, 0.22, _forest.get_noise_2d(x, z)) * (1.0 - smoothstep(145.0, 172.0, over))
-	return grown * smoothstep(-0.46, -0.16, _detail.get_noise_2d(x * 0.42 + 311.0, z * 0.42)) if grown > 0.0 else 0.0
+	if grown == 0.0:
+		return 0.0
+	if roads:  # (nor in a village)
+		for i in range(0, roads._towns.size(), 4):
+			grown *= smoothstep(0.0, 40.0, Vector2(x - roads._towns[i], z - roads._towns[i + 1]).length() - roads._towns[i + 2])
+	return grown * smoothstep(-0.46, -0.16, _detail.get_noise_2d(x * 0.42 + 311.0, z * 0.42))
 
 
-## How far a point is off a road's edge, the railway's and the city's (m; on them less than 0).
+## How far a point is off a road's edge, the railway's and the city's (m; on a road and in the city less than 0).
 func off_paving(x: float, z: float, gap: float) -> float:
 	var off := minf(gap, road_distance(x, z) - RoadNetwork.HALF_WIDTH)
 	if rails and rails.squares.has(Vector2i(floori(x / RailLine.BUCKET), floori(z / RailLine.BUCKET))):
 		var to_rail: float = rails.distance(x, z)
 		if to_rail < RailLine.REACH:
-			off = minf(off, to_rail - (RailLine.AT_STATION if _by_a_platform(x, z) else RailLine.HALF_WIDTH + 0.5))
+			# (Its bed is gravel, never paved.)
+			off = minf(off, maxf(to_rail - (RailLine.AT_STATION if _by_a_platform(x, z) else RailLine.HALF_WIDTH + 0.5), 0.0))
 	return off
 
 

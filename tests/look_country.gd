@@ -22,20 +22,23 @@ func run(look: Node) -> void:
 		return
 	_main.day_night.set_time(15.0)
 	look._sky_now("clear", 0.0)
-	var wood := _best(func(at: Vector2, over: float) -> float: return _gen.wood(at.x, at.y, over) if over > 6.0 and over < 60.0 else 0.0, 45.0)
+	var wood := _best(func(at: Vector2, over: float) -> float: return _gen.wood(at.x, at.y, over) if over > 3.0 and over < 60.0 else 0.0, 45.0)
 	await look._go(wood)
+	wood = _out_of_the_trees(wood)
 	await look._shot("country_wood", _over(wood, 1.7), _over(wood + Vector3(20, 0, 12), 1.5), 70)
 	await look._shot("country_ground", _over(wood + Vector3(3, 0, 3), 1.6), _over(wood + Vector3(8, 0, 6), 0.0), 65)
 	var marsh := _best(func(at: Vector2, over: float) -> float: return _gen.marsh_was if over < 1.0 else 0.0, 45.0)
 	await look._go(marsh)
+	marsh = _out_of_the_trees(marsh)
 	await look._shot("country_marsh", _over(marsh, 2.0).max(Vector3(-INF, _gen.sea_level + 1.4, -INF)), _over(marsh + Vector3(30, 0, 18), 1.5), 65)
 	var hill := _on_the_road(func(here: Vector3) -> float: return here.y if here.y - _gen.sea_level < 160.0 else 0.0)
 	await look._go(hill[0])
 	await look._shot("country_hill_road", hill[0] + Vector3(0, 2.4, 0), hill[1] + Vector3(0, 1.6, 0), 70)
 	await look._shot("country_hill_road_from_above", hill[0] + (hill[0] - hill[1]).normalized() * 25.0 + Vector3(0, 32, 0), hill[1], 60)
-	var shore: Vector3 = Places.find(_main, {"coast": 144, "inland": 16}).origin
+	var shore: Vector3 = Places.find(_main, {"coast": 144, "inland": 9}).origin
 	await look._go(shore)
-	await look._shot("country_shore", _over(shore, 2.0), _over(shore + Vector3(24, 0, -12), 1.0), 70)
+	var along: Vector3 = Places.find(_main, {"coast": 141, "inland": 5}).origin - shore
+	await look._shot("country_shore", _over(shore, 2.0), _over(shore + along.normalized() * 25.0, 1.0), 70)
 	await _down_the_road()
 
 
@@ -48,14 +51,28 @@ func _best(how_good: Callable, room: float) -> Vector3:
 		for k in 32:
 			var at := Vector2.from_angle(k * TAU / 32.0) * ring * 40.0
 			var least := INF
+			var high := Vector2(INF, -INF)
 			for way: Vector2 in [Vector2.ZERO, Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
 				var there := at + way * room
 				if least > most:
-					least = minf(least, how_good.call(there, _gen.height(there.x, there.y) - _gen.sea_level))
+					var over: float = _gen.height(there.x, there.y) - _gen.sea_level
+					high = Vector2(minf(high.x, over), maxf(high.y, over))
+					least = minf(least, how_good.call(there, over)) - (0.0 if high.y - high.x < 12.0 else 1.0)
 			if least > most:
 				most = least
 				best = at
 	return Vector3(best.x, _gen.height(best.x, best.y), best.y)
+
+
+## A few steps from there, where no crown hangs before the camera.
+func _out_of_the_trees(at: Vector3) -> Vector3:
+	var tile: RefCounted = _main.terrain._kept[_main.terrain.tile_of(at)]
+	for ring in 12:
+		for k in 8:
+			var spot := at + Vector3.RIGHT.rotated(Vector3.UP, k * TAU / 8.0) * ring * 2.0
+			if tile.trunks.all(func(square: PackedVector4Array) -> bool: return Array(square).all(func(trunk: Vector4) -> bool: return Vector2(trunk.x - spot.x, trunk.z - spot.z).length() > 6.5)):
+				return spot
+	return at
 
 
 ## Of all the roads the place that is best, and one 30 m on.

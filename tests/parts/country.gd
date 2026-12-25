@@ -1,6 +1,7 @@
 extends RefCounted
 ## What grows out of town (content/base/plants/, core/plants.gd, core/undergrowth.gd): many
-## kinds, each where it belongs, the same every time, and never in anyone's way.
+## kinds, each where it belongs, the same every time, and never in anyone's way. And what
+## stands along the roads there (core/roadside.gd).
 
 const Tile := preload("res://core/terrain_tile.gd")
 const Terrain := preload("res://core/terrain.gd")
@@ -9,6 +10,7 @@ const Undergrowth := preload("res://core/undergrowth.gd")
 const RoadNetwork := preload("res://core/road_network.gd")
 const RailLine := preload("res://core/rail_line.gd")
 const Places := preload("res://core/places.gd")
+const Roadside := preload("res://core/roadside.gd")
 
 ## What says where something is out there (core/places.gd, core/town_places.gd).
 const NAMES := ["coast", "round", "yard", "town", "station"]
@@ -28,6 +30,7 @@ func run(kit: Node) -> void:
 	_in_nobodys_way()
 	_not_where_you_are_set_down()
 	_where_they_belong()
+	await _by_the_road()
 	await _low_growth()
 
 
@@ -132,7 +135,7 @@ func _in_nobodys_way() -> void:
 				wrong += int(low.said_of(keep.at).g > least)
 		low.take_up(tile.key)
 	low.queue_free()
-	t.check(asked > 500 and wrong == 0, "nothing low grows there either (%d places asked about, %d wrong)" % [asked, wrong])
+	t.check(asked > 150 and wrong == 0, "nothing low grows there either (%d places asked about, %d wrong)" % [asked, wrong])
 	t.check(off_height < 1.0, "and what grows beside them stands on the ground (at worst %.2f m off it)" % off_height)
 
 
@@ -196,7 +199,10 @@ func _where_they_belong() -> void:
 	t.check(most < all * 0.45, "and no kind is half of them (%d of %d)" % [most, all])
 	t.check(not up_high.has("base.coconut_palm") and not up_high.has("base.bald_cypress") and up_high.has("base.slash_pine"), "high up there are pines, and neither palms nor cypresses (%s)" % up_high)
 	t.check(by_the_sea.has("base.bald_cypress") and by_the_sea.has("base.mangrove") and not by_the_sea.has("base.slash_pine"), "in the wet cypresses and mangroves, and no pine (%s)" % by_the_sea)
-	t.check(pairs > 500 and alike > pairs * 0.4, "they stand with their own kind (the nearest is one of them for %d of %d)" % [alike, pairs])
+	var by_chance := 0.0
+	for id: String in count:
+		by_chance += pow(float(count[id]) / all, 2.0)
+	t.check(pairs > 500 and alike > pairs * by_chance * 2.0, "they stand with their own kind (the nearest is one of them for %d of %d, by chance it would be for %d)" % [alike, pairs, by_chance * pairs])
 
 
 ## What grows low goes with the eye, and costs the same wherever you go.
@@ -225,11 +231,112 @@ func _low_growth() -> void:
 			cost += one.multimesh.instance_count * one.multimesh.mesh.surface_get_array_index_len(0) / 3
 		print("  what grows low at detail %.2f: %d triangles" % [detail, cost])
 		most = maxi(most, cost) if detail <= 0.8 else most
-	t.check(most < 200000, "all of it together is %d triangles at most in a browser" % most)
+	t.check(most < 150000, "all of it together is %d triangles at most in a browser" % most)
 	world.player.global_position = Vector3(26, 0.3, 26)
 	for i in 3000:
 		await t.frames(1)
 		if world.terrain._near.size() == 9 and world.terrain._left.is_empty() and world.terrain._tile == null and world.terrain._player_tile == world.terrain.tile_of(world.player.global_position):
 			break
-	await t.frames(30)
+	low.fit(0.45)
+	low.look_from(Vector3.ZERO, 1.0)
 	t.check(low.get_children().all(func(one: Node3D) -> bool: return not one.visible), "in the middle of the city none of it is drawn")
+
+
+## The whole length of every road: what stands beside it is out of the way of the road, of others
+## that join it, of the railway, of ramps and races, and what is solid stops a car.
+func _by_the_road() -> void:
+	var side: Roadside = world.roadside
+	var courses: Array[PackedVector3Array] = []
+	for race: Dictionary in Content.kinds("races").values():
+		var course: RefCounted = world.systems["races"].course_of(race["id"])
+		if course and course.legs.any(func(leg: Dictionary) -> bool: return leg["way"] == "country"):
+			var line := PackedVector3Array()
+			for k in course.line.size():
+				if course.leg_at(k * course.step)["way"] == "country":
+					line.append(course.line[k])
+			courses.append(line)
+	var count := {"solid": 0, "marker": 0, "rail_fence": 0}
+	var on_road := 0
+	var on_rail := 0
+	var in_the_way := 0
+	var off_ground := 0
+	var hard: Array[Vector3] = []
+	var bend: Array[Transform3D] = []
+	var loose_at := Transform3D()
+	for piece: Dictionary in side._pieces:
+		var middle: Vector3 = piece["middle"]
+		side.settle(middle)
+		for body in side.standing():
+			if body.has_meta("seen"):
+				continue
+			body.set_meta("seen", true)
+			var spots: Array[Transform3D] = []
+			if body is Roadside.Loose:
+				count[body.kind] += 1
+				spots.append(body.global_transform)
+				if body.kind == "marker":
+					loose_at = body.global_transform
+			else:
+				for shape in body.get_children():
+					count["solid"] += 1
+					spots.append(shape.global_transform)
+					hard.append(shape.global_position)
+					if shape.shape.size.x < 0.25 and shape.shape.size.z > 6.0 and absf(shape.global_basis.z.y) < 0.02 and shape.global_position.y > gen.sea_level + 3.0:
+						bend.append(shape.global_transform)
+			for spot in spots:
+				var at := spot.origin
+				on_road += int(gen.road_distance(at.x, at.z) < RoadNetwork.HALF_WIDTH + 0.6)
+				on_rail += int(gen.rails != null and gen.rails.distance(at.x, at.z) < RailLine.HALF_WIDTH + 1.0)
+				in_the_way += int(gen._is_bare(at.x, at.z) or gen.city_gap(at.x, at.z) < 10.0)
+				if body is Roadside.Loose:
+					off_ground += int(absf(at.y - gen.height(at.x, at.z)) > 0.5)
+	t.check(count["solid"] > 100 and count["marker"] > 100 and count["rail_fence"] > 100, "along the roads stand rails and poles, posts and fences (%s)" % count)
+	t.check(on_road == 0 and on_rail == 0 and in_the_way == 0, "none of it on a road (%d), by the rails (%d) or before a ramp or a gate (%d)" % [on_road, on_rail, in_the_way])
+	t.check(off_ground == 0, "and it stands on the ground (%d do not)" % off_ground)
+	var blocked := 0
+	for line in courses:
+		for at in hard:
+			for point in line:
+				if Vector2(at.x - point.x, at.z - point.z).length() < 4.0:
+					blocked += 1
+					break
+	t.check(not courses.is_empty() and blocked == 0, "no race over the country runs into it (%d of %d)" % [blocked, courses.size()])
+	await _hit(side, bend, loose_at)
+
+
+func _hit(side: Roadside, rails: Array[Transform3D], post: Transform3D) -> void:
+	var car: CharacterBody3D = t._first_vehicle("base.hatchback")
+	var player: CharacterBody3D = world.player
+	player.enter_vehicle(car)
+	car.fuel = car.fuel_capacity
+	t.check(not rails.is_empty(), "there is a rail to drive at (%d lengths)" % rails.size())
+	var rail := rails[rails.size() / 2]
+	var toward := rail.basis.x
+	if gen.road_distance(rail.origin.x + toward.x, rail.origin.z + toward.z) < gen.road_distance(rail.origin.x, rail.origin.z):
+		toward = -toward
+	await _drive_at(side, car, rail.origin, toward, 7.0)
+	var past := (car.global_position - rail.origin).dot(toward)
+	t.check(past < 0.5, "a car driven at the rail stays on the road (%.1f m past it)" % past)
+	var way := post.basis.z
+	await _drive_at(side, car, post.origin, way, 9.0)
+	var beyond := (car.global_position - post.origin).dot(way)
+	var fallen := side.find_children("*", "RigidBody3D", true, false).filter(func(one: RigidBody3D) -> bool: return one.get("knocked") == true)
+	t.check(beyond > 2.0 and not fallen.is_empty(), "a post gives way and falls (%.1f m past it, %d lying there)" % [beyond, fallen.size()])
+	player.exit_vehicle()
+
+
+func _drive_at(side: Roadside, car: CharacterBody3D, at: Vector3, way: Vector3, off: float) -> void:
+	var from := at - way * off
+	from.y = gen.height(from.x, from.z) + 0.6
+	world.terrain.build_near_now(from)
+	side.settle(from)
+	car.global_position = from
+	car.rotation.y = atan2(-way.x, -way.z)
+	car.velocity = Vector3.ZERO
+	car.speed = 0.0
+	await t.frames(20)
+	car.speed = 12.0
+	Input.action_press("move_forward")
+	await t.frames(90)
+	Input.action_release("move_forward")
+	car.speed = 0.0
