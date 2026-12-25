@@ -59,6 +59,8 @@ const SAME_AGAIN := 1440.0
 const CATCH_BREATH := 25.0
 ## Forgotten once you are this far away (m).
 const FORGOTTEN := 135.0
+## Whoever stops to look on stands no further from it than this (m).
+const WATCHING := 9.0
 ## Nor does it wait for you longer than this (s).
 const WAITS := 90.0
 ## It begins when you are this near (m); you can notice it from NOTICE in the open, and from
@@ -100,6 +102,7 @@ var _left_lying: Array = []
 var _strays: Array[Dictionary] = []
 var _held: Dictionary = {}  # which of a stage's lines -> for how long it has been so (s)
 var _to_say := ""
+var _to_call := {}  # who is still to be rung: a kind of core/emergency.gd -> whom they come for
 var _crowd_in := 0.0
 var _yours: Node3D  # what you drive that is none of theirs
 var _mark: Node3D
@@ -349,7 +352,7 @@ func something_is_gone() -> bool:
 
 ## Whoever has stopped to look at them.
 func watchers(who: Node3D) -> Array:
-	return Nearby.around(&"npc", who.global_position, 9.0).filter(func(one: Node3D) -> bool: return one.state == "busy" and one != who and one.job.get("face") is Node3D and one.job["face"] == who and not one in people.values())
+	return Nearby.around(&"npc", who.global_position, WATCHING).filter(func(one: Node3D) -> bool: return one.state == "busy" and one != who and one.job.get("face") is Node3D and one.job["face"] == who and not one in people.values())
 
 
 ## Is that shop's till being emptied already? (core/robbery.gd)
@@ -494,8 +497,8 @@ func _draw_one_more() -> void:
 	if _crowd_in > 0.0 or who == null or reactions == null:
 		return
 	_crowd_in = float(now_on["draws"])
-	for one: Node3D in Nearby.around(&"npc", who.global_position, 16.0):
-		if Scenarios.idle(one) and one.visible and not one in people.values():
+	for one: Node3D in Nearby.around(&"npc", who.global_position, WATCHING):
+		if _flat(one.global_position, who.global_position) < WATCHING - 1.0 and Scenarios.idle(one) and one.visible and not one in people.values():
 			reactions._does(one, {"do": "watch", "pose": "cheer" if rng.randf() < 0.3 else "stand", "seconds": [35.0, 60.0]}, "show", who.global_position, who)
 			return
 
@@ -532,6 +535,8 @@ func _go_on() -> void:
 		_say(_to_say, now_on["stages"][stage].get("by", ""))
 		_to_say = ""
 	_act()
+	if not _to_call.is_empty():
+		_call()
 	if now_on.has("draws"):
 		_draw_one_more()
 	var next: Array = now_on["stages"][stage]["next"]
@@ -566,8 +571,7 @@ func _on_to(next: String) -> void:
 		_does(name_of)
 	if what.has("gives") and not GameState.carry(what["gives"]):
 		_drop_before_you(what["gives"])
-	if what.has("calls"):
-		_call(what["calls"])
+	_to_call = what.get("calls", {}).duplicate()
 	if what.has("note"):
 		_note(what["note"])
 	if _goal_mark:
@@ -583,12 +587,16 @@ func _drop_before_you(item: String) -> void:
 	_things.append({"node": world.spawn_item(item, world.player.global_position - world.player.global_basis.z * 0.8, "event:given", 0.0), "of": ""})
 
 
-func _call(calls: Dictionary) -> void:
+## (Again, for as long as there is no street for them to set out from, or they are out elsewhere.)
+func _call() -> void:
 	var emergency: Node = world.systems.get("emergency")
-	for kind: String in calls:
-		var whom := one_of(calls[kind])
-		if emergency and whom and not emergency.trips.any(func(trip: RefCounted) -> bool: return trip.kind == kind):
-			emergency.send(kind, whom, Transform3D(_here.basis, _spot["out"][-1]) if _spot.has("out") else null)
+	for kind: String in _to_call.keys():
+		var whom := one_of(_to_call[kind])
+		if emergency == null or whom == null:
+			_to_call.erase(kind)
+		elif not emergency.trips.any(func(trip: RefCounted) -> bool: return trip.kind == kind) \
+				and emergency.send(kind, whom, Transform3D(_here.basis, _spot["out"][-1]) if _spot.has("out") else null):
+			_to_call.erase(kind)
 
 
 ## Where it goes from here: a place everybody knows, or the far end of a race.
@@ -775,6 +783,7 @@ func _clear(told: Array = []) -> void:
 	_spot = {}
 	stage = ""
 	_to_say = ""
+	_to_call.clear()
 
 
 ## Whose it is takes it along, when they are by it still; else it lies there until nobody looks.

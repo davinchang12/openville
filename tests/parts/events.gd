@@ -230,12 +230,19 @@ func _play(what: Dictionary, kind: String, how: String, steps: Array) -> String:
 			continue
 		var moved := await _until(func() -> bool: return _events.now_on.is_empty() or _events.stage != on[0], 60.0 if step[0] != "police" else 145.0, _do.bind(step))
 		if not moved:
-			return "nothing comes of '%s' at '%s'" % [" ".join(step), _events.stage]
+			return "nothing comes of '%s' at '%s'%s" % [" ".join(step), _events.stage, _who_came() if step[0] == "police" else ""]
 	if not await _until(func() -> bool: return _events.now_on.is_empty(), 4.0):
 		return "goes on at '%s'" % _events.stage
 	if _events.ended != how:
 		return "ends as '%s'" % _events.ended
 	return _what_you_have_of_it(kind, end, how, hat)
+
+
+func _who_came() -> String:
+	var said := "; still to be rung %s" % [_events._to_call]
+	for trip: RefCounted in _main.systems["emergency"].trips:
+		said += "; %s %s for %.0f s, %.0f m off" % [trip.kind, trip.stage, trip.time, _flat(trip.car.global_position, trip.place)]
+	return said
 
 
 ## What it says it leaves you with, and what you see of that.
@@ -349,7 +356,7 @@ func _do(step: Array) -> void:
 		"police":
 			_main.systems["emergency"].process_mode = Node.PROCESS_MODE_INHERIT
 			_stand(_events.where + _out_of_the_door() * 14.0)
-			_keep_down(who)
+			_keep_down(who, _events.where)
 		"cop":
 			if _main.get_tree().get_nodes_in_group("police").is_empty():
 				_main.spawn_cop_at(who.global_position + Vector3(0, 0, 5))
@@ -389,11 +396,11 @@ func _out_of_the_door() -> Vector3:
 
 
 ## Knocked off his feet by nobody, and not so badly that it is one for the ambulance.
-func _keep_down(who: Node3D) -> void:
+func _keep_down(who: Node3D, about: Vector3) -> void:
 	if who and not who.state in ["down", "thrown"] and not who.has_meta(&"led_away"):
 		who.health = 100.0
 		who.hurt_badly = false
-		who.struck(Vector3(0, 0, 4.5), null)
+		who.struck((about - who.global_position).normalized() * Vector3(4.5, 0.0, 4.5), null)  # (never further off)
 
 
 ## Somebody walks past, now and then.
@@ -401,7 +408,7 @@ func _people_come_by() -> void:
 	var who: Node3D = _events.one_of("busker")
 	_stand(who.global_position + Vector3(0, 0, 3.0))
 	if Nearby.around(&"npc", who.global_position, 12.0).filter(func(one: Node3D) -> bool: return one.state == "walk").size() < 4 and _passers_by.size() < 40:
-		_passers_by.append(Strangers.make(_main, _main.npc_root, _rng, who.global_position + Vector3(0, 0, 7.0 + _rng.randf() * 4.0), &"pedestrian", {}))
+		_passers_by.append(Strangers.make(_main, _main.npc_root, _rng, who.global_position + Vector3(0, 0, 4.5 + _rng.randf() * 3.0), &"pedestrian", {}))
 
 
 static func _flat(a: Vector3, b: Vector3) -> float:
@@ -422,8 +429,11 @@ func _no_sign_of_it_first() -> void:
 			continue
 		_fresh()
 		_stand(PAVEMENT + Vector3(0, 0, 60))
+		await _t.frames(3)  # (what stood there is gone only then)
 		# (Beside the lamp post there and not behind it.)
-		_events.begin(what, {"at": PAVEMENT + Vector3(0, 0, 2.5), "yaw": PI * 0.5})
+		if not _events.begin(what, {"at": PAVEMENT + Vector3(0, 0, 2.5), "yaw": PI * 0.5}):
+			none.append(id + ": no room")
+			continue
 		await _t.frames(40)
 		if not _signs().is_empty():
 			early.append(id)
