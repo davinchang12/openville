@@ -393,7 +393,7 @@ func _side_by_side() -> void:
 			aims.dice.seed = 5 + k
 		if foe.down():
 			break
-	t.check(foe.down() and company.friend == covers, "and she covers him, and is still with him (%s; foe %s with %.0f at %s)" % ["%s, %s, health %.0f, gun %s, at %s" % [covers.order, covers.state, covers.health, covers.weapon, covers.global_position] if is_instance_valid(covers) else "gone", foe.state, foe.health, foe.global_position])
+	t.check(foe.down() and company.friend == covers, "and she covers him, and is still with him (%s; foe %s with %.0f at %s)" % ["%s, %s, health %.0f, gun %s, at %s, %s" % [covers.order, covers.state, covers.health, covers.weapon, covers.global_position, _with_her_gun(covers, foe)] if is_instance_valid(covers) else "gone", foe.state, foe.health, foe.global_position])
 	foe.free()
 	# Whoever goes for her, somebody one of her shots hit, she does not let beat her.
 	if is_instance_valid(covers) and not covers.down():
@@ -551,6 +551,17 @@ func _driven() -> void:
 	main.systems["company"].restore({})
 	car.queue_free()
 	await t.frames(2)
+
+
+## What keeps her from firing, for a check that failed.
+func _with_her_gun(her: Node3D, foe: Node3D) -> String:
+	var gun: RefCounted = her._gun
+	if gun == null or gun.foe == null:
+		return "after nobody"
+	var from: Vector3 = gun.hands.muzzle()
+	var to: Vector3 = preload("res://core/hit_volumes.gd").chest(foe)
+	return "after %s, %s, sees %s, unseen %.1f, pause %.1f, loaded %d, up %s, spot %s, peek %s, nobody between %s" % ["him" if gun.foe == foe else gun.foe.get_groups(), gun.doing, gun._sees, gun._unseen,
+			gun._pause, gun.weapon.loaded, gun._up, gun._spot, gun._peek, gun.nobody_between(from, to, [her, foe])]
 
 
 ## What she is at, for a check that failed.
