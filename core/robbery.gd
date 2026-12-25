@@ -113,6 +113,8 @@ func begin() -> bool:
 	if c.is_empty():
 		return false
 	var shop: String = c["shop"]
+	if world.systems["events"].holds_till(shop):
+		return false  # (somebody is at it already: what you throw is at them)
 	var clerk := _clerk_of(shop)
 	if world.systems.has("businesses") and world.systems["businesses"].owns_shop(shop):
 		GameState.say(Content.t("clerk"), Content.t("rob_yours"), clerk)
@@ -174,13 +176,18 @@ func _over() -> void:
 	now = {}
 	if is_instance_valid(was["clerk"]) and _gun == null:
 		_as_before(was["clerk"])
-	past[was["shop"]] = {"day": world.day_night.day, "shirt": GameState.seen_in()}
+	remember(was["shop"])
 	if int(was["given"]) > 0:
 		robbed.emit(was["shop"], int(was["given"]))
 	if not was["told"]:
 		GameState.report_crime("robbery", world.player.global_position, world.player)
 	if is_instance_valid(was["clerk"]) and was["clerk"].state == "stand" and _gun == null:
 		was["clerk"].flee(world.player.global_position)
+
+
+## Its till was emptied by you, in what you wear now.
+func remember(shop: String) -> void:
+	past[shop] = {"day": world.day_night.day, "shirt": GameState.seen_in()}
 	_bar_the_shirt()
 
 

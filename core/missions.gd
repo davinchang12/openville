@@ -455,11 +455,17 @@ func tell(from: String, text: Dictionary, about := "") -> void:
 	messages.append({"from": from, "to": GameState.who, "text": text, "day": world.day_night.day, "hour": snappedf(world.day_night.time_of_day, 0.01), "read": false, "mission": about})
 	if messages.size() > MESSAGES_KEPT:
 		messages.pop_front()
-	var who := Content.display_name(Content.people.get(from, {}))
+	var who := called(from)
 	Audio.play_ui("sounds/message.wav", -8.0)
 	GameState.notify(Content.t("message_from", [who]))
 	message.emit(from, Content.words(text))
 	changed.emit()
+
+
+## Who a message is from: somebody of content/**/people, or anybody else by what they are (the
+## key of a line).
+static func called(from: String) -> String:
+	return Content.display_name(Content.people[from]) if Content.people.has(from) else Content.t(from)
 
 
 ## What was written to whoever you are now.

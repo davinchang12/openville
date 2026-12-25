@@ -1,0 +1,253 @@
+{
+ "id": "base.closing_time",
+ "hours": [
+  21,
+  4
+ ],
+ "weight": 3,
+ "place": "front",
+ "shops": [
+  "CLUB"
+ ],
+ "mark": "trouble",
+ "about": "one",
+ "cast": [
+  {
+   "as": "doorman",
+   "name": "event_doorman",
+   "at": [
+    -2.6,
+    0.6
+   ],
+   "pose": "stand",
+   "faces": "one",
+   "look": {
+    "shirt": "dark",
+    "pants": "dark"
+   }
+  },
+  {
+   "as": "one",
+   "name": "event_guest",
+   "at": [
+    -0.7,
+    0
+   ],
+   "pose": "talk",
+   "faces": "two",
+   "foul": true
+  },
+  {
+   "as": "two",
+   "name": "event_guest",
+   "at": [
+    0.7,
+    0
+   ],
+   "pose": "point",
+   "faces": "one",
+   "foul": true
+  }
+ ],
+ "stages": {
+  "words": {
+   "say": "start",
+   "by": "one",
+   "next": [
+    {
+     "if": "hurt",
+     "who": "doorman",
+     "to": "worse"
+    },
+    {
+     "if": "stopped",
+     "to": "blows"
+    },
+    {
+     "if": "beside",
+     "who": "one",
+     "near": 3,
+     "for": 5,
+     "to": "talked_down"
+    },
+    {
+     "if": "time",
+     "seconds": 18,
+     "to": "blows"
+    }
+   ]
+  },
+  "blows": {
+   "say": "blows",
+   "by": "doorman",
+   "calls": {
+    "police": "one"
+   },
+   "cast": {
+    "one": {
+     "wants": "fight"
+    },
+    "two": {
+     "wants": "fight"
+    },
+    "doorman": {
+     "pose": "phone"
+    }
+   },
+   "next": [
+    {
+     "if": "hurt",
+     "who": "doorman",
+     "to": "worse"
+    },
+    {
+     "if": "between",
+     "who": "one",
+     "for": 1.5,
+     "to": "parted"
+    },
+    {
+     "if": "police",
+     "who": "one",
+     "near": 16,
+     "to": "scattered"
+    },
+    {
+     "if": "stopped",
+     "to": "knocked_out"
+    },
+    {
+     "if": "down",
+     "to": "one_down"
+    },
+    {
+     "if": "time",
+     "seconds": 60,
+     "to": "tired"
+    }
+   ]
+  }
+ },
+ "ends": {
+  "talked_down": {
+   "say": "talked_down",
+   "by": "one",
+   "good": true,
+   "cast": {
+    "one": {
+     "wants": "go"
+    },
+    "two": {
+     "wants": "go"
+    }
+   },
+   "after": [
+    {
+     "do": "knows",
+     "who": "doorman",
+     "line": "event_closing_time_again",
+     "days": 7
+    }
+   ]
+  },
+  "parted": {
+   "say": "parted",
+   "by": "two",
+   "good": true,
+   "cast": {
+    "one": {
+     "wants": "go"
+    },
+    "two": {
+     "wants": "go"
+    },
+    "doorman": {
+     "pose": "stand"
+    }
+   },
+   "after": [
+    {
+     "do": "knows",
+     "who": "doorman",
+     "line": "event_closing_time_again",
+     "days": 7
+    },
+    {
+     "do": "police",
+     "by": 1
+    }
+   ]
+  },
+  "scattered": {
+   "say": "scattered",
+   "by": "doorman",
+   "cast": {
+    "one": {
+     "wants": "give_up",
+     "seconds": 25
+    },
+    "two": {
+     "wants": "flee"
+    }
+   }
+  },
+  "knocked_out": {
+   "say": "knocked_out",
+   "by": "doorman",
+   "after": [
+    {
+     "do": "knows",
+     "who": "two",
+     "line": "event_closing_time_scared",
+     "days": 5,
+     "glad": false
+    }
+   ]
+  },
+  "one_down": {
+   "say": "one_down",
+   "by": "doorman",
+   "cast": {
+    "one": {
+     "wants": "flee"
+    },
+    "two": {
+     "wants": "flee"
+    }
+   }
+  },
+  "tired": {
+   "say": "tired",
+   "by": "doorman",
+   "cast": {
+    "one": {
+     "wants": "go"
+    },
+    "two": {
+     "wants": "go"
+    }
+   }
+  },
+  "worse": {
+   "cast": {
+    "doorman": {
+     "wants": "attack"
+    },
+    "one": {
+     "wants": "flee"
+    },
+    "two": {
+     "wants": "flee"
+    }
+   },
+   "after": [
+    {
+     "do": "knows",
+     "who": "doorman",
+     "line": "event_closing_time_out",
+     "days": 7
+    }
+   ]
+  }
+ }
+}

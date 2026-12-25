@@ -155,7 +155,7 @@ func _notice(kind: String, where: Vector3, victim: Node3D = null, saw: RefCounte
 		callers.push_front(victim)
 	if officer_sees(where) or (victim and victim.is_in_group("police") and _can_tell(victim)):
 		learn(incident)
-		if kind != "hit_and_run":
+		if kind != "hit_and_run" and heat > 0.0:  # (else they let it go)
 			spotted()
 		return
 	if heard(where, Crimes.TABLE[kind]["heard"]):
@@ -181,6 +181,9 @@ func learn(incident: Dictionary, saw := true) -> void:
 		return
 	incident["known"] = true
 	var crime: Dictionary = Crimes.TABLE[incident["kind"]]
+	if stars == 0 and world.systems["aftermath"].looks_away(crime["heat"]):
+		_say_on_radio(Content.t("radio_let_go"))
+		return
 	heat += crime["heat"]
 	if news:
 		last_seen = incident["where"]

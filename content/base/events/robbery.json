@@ -7,15 +7,11 @@
  "weight": 2,
  "place": "wall",
  "mark": "trouble",
- "speaker": "event_victim",
- "goal": {
-  "do": "stop",
-  "seconds": 45,
-  "reward": 60
- },
+ "about": "victim",
  "cast": [
   {
    "as": "victim",
+   "name": "event_victim",
    "at": [
     0,
     -0.2
@@ -25,6 +21,7 @@
   },
   {
    "as": "robber",
+   "name": "event_robber",
    "at": [
     0.2,
     -1.7
@@ -41,6 +38,7 @@
   },
   {
    "as": "lookout",
+   "name": "event_robber",
    "at": [
     1.7,
     -1.9
@@ -54,5 +52,124 @@
     "pants": "dark"
    }
   }
- ]
+ ],
+ "stages": {
+  "held_up": {
+   "say": "start",
+   "by": "victim",
+   "next": [
+    {
+     "if": "down",
+     "who": "victim",
+     "to": "shot"
+    },
+    {
+     "if": "hurt",
+     "who": "victim",
+     "to": "worse"
+    },
+    {
+     "if": "stopped",
+     "to": "saved"
+    },
+    {
+     "if": "police",
+     "who": "robber",
+     "near": 20,
+     "to": "officers"
+    },
+    {
+     "if": "time",
+     "seconds": 45,
+     "to": "robbed"
+    }
+   ]
+  }
+ },
+ "ends": {
+  "saved": {
+   "say": "saved",
+   "by": "victim",
+   "good": true,
+   "money": 60,
+   "cast": {
+    "victim": {
+     "wants": "",
+     "faces": "you",
+     "pose": "talk",
+     "seconds": 6
+    }
+   },
+   "after": [
+    {
+     "do": "word",
+     "who": "victim",
+     "line": "event_robbery_word",
+     "days": [
+      1,
+      3
+     ],
+     "money": 40
+    },
+    {
+     "do": "police",
+     "by": 1
+    }
+   ]
+  },
+  "officers": {
+   "say": "officers",
+   "by": "lookout",
+   "cast": {
+    "robber": {
+     "wants": "flee"
+    },
+    "lookout": {
+     "wants": "flee"
+    },
+    "victim": {
+     "pose": "stand",
+     "seconds": 5
+    }
+   }
+  },
+  "robbed": {
+   "say": "lost",
+   "by": "victim",
+   "cast": {
+    "robber": {
+     "wants": "flee",
+     "prop": "bag"
+    },
+    "lookout": {
+     "wants": "flee"
+    },
+    "victim": {
+     "pose": "phone",
+     "seconds": 15
+    }
+   }
+  },
+  "shot": {
+   "cast": {
+    "robber": {
+     "wants": "flee"
+    },
+    "lookout": {
+     "wants": "flee"
+    }
+   }
+  },
+  "worse": {
+   "after": [
+    {
+     "do": "knows",
+     "who": "victim",
+     "line": "event_robbery_you",
+     "days": 5,
+     "glad": false
+    }
+   ]
+  }
+ }
 }

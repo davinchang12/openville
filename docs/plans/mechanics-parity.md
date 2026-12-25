@@ -24,7 +24,7 @@ it is scored row by row in section 3:
 | 3 | Deep: comparable variety, driven by data, and other systems react to it. |
 
 **Parity is every row at 2 or more, and the ten core rows (marked ●) at 3.** Today the
-card reads 140 of 186.
+card reads 141 of 186.
 
 ## 2. What it does not mean
 
@@ -112,7 +112,7 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | 36 ● | People on the street | talk, film you, phone the police, fight back, flee | about half of a street is busy with something (20 scenarios as data: bench, stall, bus stop, wall, a talk, jogging, the beach, the pier, dancing at night); they film, shout, watch, help, join in or run by temper and distance (10 reaction files), the police learn from the film, and they know you again for minutes (6.1, 6.2; `tests/parts/street_life.gd`) | 3 | done |
 | 37 | Drivers | lights, lane changes, road rage, give way to sirens | lanes, lights, turn signals; they keep a gap, go round who stands or crawls, make room for a siren, drive for it when shots fall, come after whoever dents their car, and never stand for ever (6.3; `tests/parts/cars.gd`) | 2 | done |
 | 38 | Density by place and hour | 12 two-hour slots per zone | twelve two-hour numbers per district, for people and for cars, and for towns; who and what they are by district; they come out where you do not see it (`tests/parts/city.gd`: 1.6) | 2 | done |
-| 39 | Emergency services | ambulance, fire truck | someone rings, an ambulance or a fire truck comes by the lanes, siren on; two get out and treat, carry off or put out (6.4; `tests/parts/street_life.gd`); one of each at a time | 2 | done |
+| 39 | Emergency services | ambulance, fire truck | someone rings, an ambulance or a fire truck comes by the lanes, siren on; two get out and treat, carry off or put out (6.4; `tests/parts/street_life.gd`); one of each at a time; two officers to a till somebody else is emptying (`tests/parts/events.gd`) | 2 | done |
 | 40 | Gangs and turf | about 10 gangs who defend their ground | 3 gangs as data with colours, turf and rivals: they warn twice, then fight together; a standing with each that your acts move and the save keeps; friends stand up for you (6.7; `tests/parts/street_life.gd`) | 2 | done |
 | 41 | Animals | 31 kinds, some attack | 20 kinds as data (`content/**/animals`), each a body of its own with the gaits that fit its legs: they live by place, hour and weather, in herds, feed and rest, run from sight, noise and scent, fly up before you, warn and then attack (boar, alligator, cougar, snake), hunt each other; a dog on a lead at its owner's heel, dogs that bark at who creeps about; drivers brake for them, people run from a dangerous one and rangers fetch it (6.8; `tests/parts/wild.gd`: "come within 14 m and all four run", "stand next to it and it goes for you"). None can be kept, fed or ridden | 2 | done |
 | 42 | Under the sea | a sea floor worth exploring | reefs, kelp, sea grass and bare sand by depth and ground, down to a drop-off and 48 m; shoals that part before you, turtles, rays and a whale shark that keep away; two wrecked ships, two sunken flying boats, statues and a diving bell, with 15 things to bring up that the dive shop buys; all of it there only near a diver (7.3, 7.4; `tests/parts/sea.gd`: "in the water things grow all round", "whoever swims into a shoal scares it", "where they pay for it") | 2 | done |
@@ -124,7 +124,7 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | 43 ● | Missions | checkpoints, retry, replay, medals | a mission is a file (`docs/missions.md`): 20 kinds of step, trains, buses, boats, planes, parachutes and races among them, checkpoints that are also what a save keeps, retry, let go after three failures, staged scenes, medals, replay. Bayport has 38: a story of 13 with two endings, a second one of 7 that the two people you play have between them, and Dita's own of 7. A scripted player finishes and fails every one of them in CI (`tests/parts/missions.gd`, `story.gd`) | 3 | done |
 | 44 ● | Heists | board, approach, crew cuts of 4 to 15%, setup errands | two, planned at a board at home, each with two ways in, a crew chosen by skill against cut, errands of their own, eight bags for as long as you dare, the split; failed, they go on from the last checkpoint. The bank: quiet or loud, a box man and a driver. A plane's hold on the apron of the airfield: through the gate with the night shift's soup, the other one drawing the police off, home by bus and train; or by parachute past the watchmen, off in the plane and out of it over the bay, where the other one fishes you out (`tests/parts/missions.gd`, `story.gd`, both ways of both) | 3 | done |
 | 45 | Side stories | givers on the map with their own arcs | three with their own people and two or three missions each, and the story of Dita's father's ship, seven missions, by the giver's letter on the map, at their hours; they write when something is up (`tests/parts/missions.gd`, `phone.gd`) | 2 | done |
-| 46 | Random events | 57 events of about 32 kinds | 13 kinds as data, one at a time with a cooldown, a dot on the map and a small reward: catch, stop, stay by, bring, race (6.5; `tests/parts/street_life.gd`) | 2 | done |
+| 46 | Random events | 57 events of about 32 kinds | 14 kinds as data (`content/**/events`), each a story of stages with four to eight ends by what you do or leave undone: helped, left alone, made worse, taken advantage of; a till robbed by somebody else, a quarrel outside a club, a driver whose car you dented among them. By place, hour and weather, never the same twice running, and a dot only once you could have noticed. What is left of each: people who know you again, a shop that is grateful, shut or will not serve you, a gang and a police that think better or worse of you, word on the phone days later (`tests/parts/events.gd` plays every end) | 3 | done |
 | 47 | More than one protagonist | three, switched at will | two, Jun and Dita Pell, each with a look, a home, a car, money, clothes, weapons, skills, stars and a special ability of their own. One key, a pad's button held, a button on glass or the phone takes you over the city to wherever the day of the other one has them; not in a chase, a fight, a race or a job of one, and you are told why. The one you left goes on by the hour and is met in the street; asked, they come along, cover you, wait with the car or drive, and you can change places in the middle of it. Dita has seven missions of her own and the two of them a story together. Five missions are for both, four of them with each at their own end: one drives while the other is on the bus, one races while the other has his hand in a coat, one draws the police off or waits with the boat, one steers by the lamps the other holds up. A save has both, an old one the second at her beginning (9.10, `tests/parts/leads.gd`, `story.gd`). Not three | 2 | done |
 | 48 | Completion | collectibles, stunt jumps, a 100% list | fifty radio parts, twenty painted cabinets to photograph, twelve bottles with notes, twelve ramps with a camera beside them; a list on the phone and in the pause menu that every system adds its own line to, and something worth having at 25, 50, 75 and 100 % (9.6, `tests/parts/pastimes.gd`: "with everything done it is a hundred") | 2 | done |
 | 49 | Races | street, off-road, sea, air | eleven from files: streets by car and motorbike, open country, bicycles, boats, on foot, a triathlon; up to five rivals who drive the course themselves, with nerve, mistakes and slipstream; gates, laps, prizes, records, hours, a patrol that minds; none in the air (9.3, `tests/parts/games.gd`) | 2 | done |
@@ -152,7 +152,7 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 | 61 | Menus and settings | pause, options, rebinding | title over the living city, a pause that stops everything, picture, volume, language and look settings, every key and pad button movable; by keys, pad and finger (`tests/parts/front.gd`, `tests/web_look.py`) | 2 | – |
 | 62 | Radio and music | stations, a way to pick one, news that follows the story | four stations of our own music, on the air whether you listen or not, a dial on one key, hosts who tell what you have been up to; heard from the car beside you, dull under water (4.8, `tests/parts/radio.gd`) | 2 | done |
 
-**Total today: 140 of 186** (62 rows × 3). Zero in 0, one in 0, two in 46, three in 16.
+**Total today: 141 of 186** (62 rows × 3). Zero in 0, one in 0, two in 45, three in 17.
 
 ### The ten core rows at 3
 
@@ -613,7 +613,8 @@ resumed from its checkpoint.
 - 6.4 ✅ `feat(world): emergency services` (`core/emergency.gd`): an ambulance for the
   hurt, a fire truck for fires, sent for by phone, by the lanes, with a crew who get out.
 - 6.5 ✅ `feat(world): random events` (item 12; `content/**/events`,
-  `core/random_events.gd`): thirteen kinds to start, with a blue or red dot.
+  `core/random_events.gd`): thirteen kinds to start, with a blue or red dot. Since then
+  stories with several ends and something left of each (`core/aftermath.gd`).
 - 6.6 `feat(world): events calendar` (item 13): festivals and markets on dates, in
   their season and weather.
 - 6.7 ✅ `feat(world): factions` (`content/**/gangs`, `core/gangs.gd`): gangs with turf
@@ -840,7 +841,7 @@ The work does not wait on these, but each can be overturned before the PR named.
 - The scorecard in section 3 is edited by the PR that moves a row, with the test that
   justifies the new score.
 - A milestone is done when its loop test passes in CI and every row it names reads 2.
-- The total is the one number: 140 of 186 today (32 when this plan was written). Every row at 2 is 124, and the ten
+- The total is the one number: 141 of 186 today (32 when this plan was written). Every row at 2 is 124, and the ten
   core rows at 3 make parity 134 or more.
 
 ## References

@@ -392,6 +392,9 @@ func door() -> Transform3D:
 func door_tried(player: Node) -> bool:
 	var world := get_tree().get_first_node_in_group("world_root")
 	_break_in = 0.0
+	if driver.get("out", false):
+		GameState.report_crime("car_theft", global_position, player)
+		return true
 	if locked:
 		# Locked in, and standing still: the window, then they are pulled out as anyone.
 		GameState.report_crime("carjack_cop" if police else "carjack", global_position, player)
@@ -434,7 +437,8 @@ func entry_seconds() -> float:
 ## they could tell anyone what happened: what they saw was reported already.)
 func got_in(player: Node) -> void:
 	var world := get_tree().get_first_node_in_group("world_root")
-	world.put_out(driver, global_transform, player, _rear, _half_wide)
+	if not driver.get("out", false):
+		world.put_out(driver, global_transform, player, _rear, _half_wide)
 	var taken := _leave_standing(world)
 	if taken:
 		player.enter_vehicle(taken)
@@ -511,6 +515,19 @@ func knocked(hard: float, where: Vector3, way: Vector3, by: Node3D) -> void:
 		else:
 			_stunned = maxf(_stunned, 2.5)
 			speed = 0.0
+			if traffic.has_signal(&"dented"):
+				traffic.emit_signal(&"dented", self)
+
+
+## Whoever drives it gets out (somebody else makes a person of them: core/random_events.gd), or
+## is back at the wheel. Meanwhile its seat is empty: anyone may get in.
+func let_out(out := true) -> void:
+	driver["out"] = out
+	locked = locked and not out
+	if rider:
+		rider.visible = not out
+	elif out and not _model.seats.is_empty():
+		_model.sit(0, null, lanes._side)
 
 
 func _hits_back() -> bool:
@@ -540,6 +557,9 @@ func _come_off(by: Node3D) -> Node3D:
 	var others := crew.leave(stay)
 	var car := _leave_standing(world)
 	car.left_behind = true
+	if driver.get("out", false):
+		car.thrown_in(going, turning)
+		return car
 	if not stay:
 		car.fallen = not car.two_wheels.is_empty()
 		var thrown: Node3D = world.put_out(driver, car.global_transform, player)
@@ -1094,7 +1114,7 @@ func clear_of(other: Node3D) -> bool:
 
 ## Somebody sits in it, drawn while anyone could see them.
 func _show_driver() -> void:
-	if _model.seats.is_empty():
+	if _model.seats.is_empty() or driver.get("out", false):
 		return
 	var camera := get_viewport().get_camera_3d()
 	var far := camera.global_position.distance_to(global_position) if camera else INF
