@@ -399,6 +399,7 @@ func _does(name_of: String) -> void:
 	match String(role.get("wants", "")):
 		"fight":
 			var foe := one_of(role.get("faces", ""))
+			who.fighter = true  # (whoever is not runs from the first blow)
 			if foe and who.go("fight"):
 				who._foe = foe
 				who._state_time = 60.0
@@ -750,13 +751,13 @@ func _clear(told: Array = []) -> void:
 			who._state_time = minf(who._state_time, 6.0)
 	_let_go_of_the_cars()
 	var owner := one_of("owner")
+	_pick_up_again()
 	people.clear()
 	_roles.clear()
 	cars.clear()
 	if dog:
 		_strays.append({"dog": dog, "owner": owner})
 		dog = null
-	_left_lying.append_array(_things)
 	_put_away()
 	_things.clear()
 	for mark: Node3D in [_mark, _goal_mark]:
@@ -769,6 +770,18 @@ func _clear(told: Array = []) -> void:
 	_spot = {}
 	stage = ""
 	_to_say = ""
+
+
+## Whose it is takes it along, when they are by it still; else it lies there until nobody looks.
+func _pick_up_again() -> void:
+	for thing in _things:
+		if _is_gone(thing["node"]):
+			continue
+		var whose := one_of(thing["of"])
+		if whose and not whose.state in ["down", "thrown"] and _flat(whose.global_position, thing["node"].global_position) < 2.5:
+			world.remove_item(thing["node"])
+		else:
+			_left_lying.append(thing)
 
 
 ## What of somebody's you put down anywhere is gone too, once you are.
@@ -877,12 +890,16 @@ func restore(data: Dictionary) -> void:
 	if not now_on.is_empty():
 		_clear()
 	_leaving.clear()
+	for thing: Dictionary in _left_lying:
+		if not _is_gone(thing["node"]):
+			world.remove_item(thing["node"])
 	_left_lying.clear()
 	for one in _strays:
 		if is_instance_valid(one["dog"]):
 			one["dog"].queue_free()
 	_strays.clear()
 	ended = ""
+	_over_at = -INF
 	if GameState.carrying_tag("somebodys"):
 		GameState.put_down()
 	_put_away()

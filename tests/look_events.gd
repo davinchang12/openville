@@ -10,11 +10,16 @@ const STREET := Vector3(59.65, 0.15, 26.0)
 ## pavement, and cars at its kerb.
 const PEOPLE := [Vector3(-4.6, 1.7, 3.4), Vector3(0.0, 0.95, -0.7), 58.0]
 const CARS := [Vector3(-7.5, 2.4, 6.5), Vector3(-1.4, 0.7, -1.6), 56.0]
+## Two drivers, between their cars and the houses.
+const DRIVERS := [Vector3(0.4, 2.0, 6.2), Vector3(-1.3, 0.8, -1.2), 58.0]
+## A race needs room ahead of it before the corner (m down that street).
+const RACE_FROM := 18.0
 
 var _look: Node
 var _main: Node
 var _player: CharacterBody3D
 var _events: Node
+var _at := STREET
 
 
 func run(look: Node) -> void:
@@ -45,7 +50,7 @@ func _in_the_street() -> void:
 		"lost_tourist": [12.0, PEOPLE, _come_with_me, 2.0, []],
 		"car_thief": [22.0, CARS, _beside.bind("thief", 4.0), 0.9, []],
 		"busker": [15.0, PEOPLE, _a_crowd, 4.0, [Vector3(-7.4, 2.6, 4.6), Vector3(-0.4, 0.8, 0.0), 58.0]],
-		"crash_argument": [12.0, CARS, _to_blows, 1.6, []],
+		"crash_argument": [12.0, DRIVERS, _to_blows, 2.2, []],
 		"locked_out": [19.0, PEOPLE, _the_key, 0.5, []],
 		"escaped_dog": [12.0, [Vector3(-5.2, 1.7, 1.6), Vector3(0.0, 0.7, -2.4), 62.0], _the_dog, 1.5, PEOPLE],
 		"robbery": [22.5, PEOPLE, _save_them, 1.6, []],
@@ -56,14 +61,15 @@ func _in_the_street() -> void:
 		_main.day_night.set_time(one[0])
 		await _look._go(STREET + Vector3(0, 0, 30.0))
 		_clear_the_way()
-		if not _events.begin(Content.kinds("events")["base." + kind], {"at": STREET, "yaw": PI * 0.5}):
+		_at = STREET + Vector3(0, 0, RACE_FROM if kind == "street_race" else 0.0)
+		if not _events.begin(Content.kinds("events")["base." + kind], {"at": _at, "yaw": PI * 0.5}):
 			_look._not_drawn("event_" + kind, "no room for it")
 			continue
-		await _seen("event_" + kind, one[1], STREET, 50)
+		await _seen("event_" + kind, one[1], _at, 50)
 		await _come_by()
 		await (one[2] as Callable).call()
 		await _look._wait(int(one[3] * 60.0))
-		await _seen("event_%s_then" % kind, one[4] if not one[4].is_empty() else one[1], STREET, 1)
+		await _seen("event_%s_then" % kind, one[4] if not one[4].is_empty() else one[1], _at, 1)
 	# A dent of yours.
 	_over()
 	_main.day_night.set_time(12.0)
@@ -152,7 +158,7 @@ func _at_a_till() -> void:
 # --- What you do about it --------------------------------------------------------------------
 
 func _come_by() -> void:
-	_player.global_position = STREET + Vector3(0, 0.1, 13.0)
+	_player.global_position = _at + Vector3(0, 0.1, 13.0)
 	await _look._till(func() -> bool: return _events.stage != "set", 3.0)
 	await _look._wait(20)
 
@@ -247,6 +253,10 @@ func _clear_the_way() -> void:
 	for car: Node3D in _main.traffic.cars():
 		if car.global_position.distance_to(STREET) < 45.0:
 			_main.traffic.retire(car)
+	for one: Node3D in _main.npc_root.get_children():
+		if one.role == &"pedestrian" and one.state == "busy" and one.global_position.distance_to(STREET) < 14.0:
+			one._back_to_walking()
+			one.position.z -= 30.0
 
 
 func _over() -> void:

@@ -31,7 +31,7 @@ const CAUGHT := 1.25
 const BESIDE := 2.6
 const ARRIVED := 7.0
 const FINISH := 11.0
-## Someone who has taken this much has had enough.
+## Someone who has taken this much, from you, has had enough.
 const HAD_ENOUGH := 40.0
 
 var events: Node
@@ -125,8 +125,8 @@ func _caught(name_of: String, who: Node3D, gap: float, on_foot: bool) -> bool:
 			or who.state == "flee" and (gap < CAUGHT or held_up(who, 9.0))
 
 
-static func _out_of_it(one: Node3D) -> bool:
-	return one.state in ["down", "thrown", "flee"] or one.health <= HAD_ENOUGH
+func _out_of_it(one: Node3D) -> bool:
+	return one.state in ["down", "thrown", "flee"] or (one.health <= HAD_ENOUGH and _harmed(one))
 
 
 ## By you: they hold it against you. (Or they lie there, whoever did it.)

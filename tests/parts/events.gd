@@ -317,7 +317,7 @@ func _do(step: Array) -> void:
 			if who:
 				_stand(who.global_position + Vector3(0.0, 0.0, 0.9))
 		"away":
-			var off := PAVEMENT + Vector3(0, 0, float(step[1])) if _events.shop() == "" else _events.where + Vector3(0, 0, float(step[1]))
+			var off: Vector3 = PAVEMENT + Vector3(0, 0, float(step[1])) if _events.shop() == "" else _events.where + Vector3(0, 0, float(step[1]))
 			_stand(off)
 		"late":
 			_stand(_events.where + Vector3(0, 0, 13.0))
