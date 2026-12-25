@@ -70,6 +70,10 @@ func _there_and_back() -> void:
 	var land: Node = main.terrain
 	var from := player.global_position
 	var here: Vector2i = land.tile_of(from)
+	# (Once for nothing: what is cleared of plants was said after the first tiles were there.)
+	for x: float in [Terrain.TILE, 0.0]:
+		await _all_there()
+		player.global_position = from + Vector3(x, 40.0 if x > 0.0 else 0.0, 0.0)
 	await _all_there()
 	var kept: Array = land._near.keys().map(func(key: Vector2i) -> Tile: return land._kept[key])
 	player.global_position += Vector3(Terrain.TILE, 40.0, 0.0)
@@ -162,11 +166,11 @@ func _standing_still() -> void:
 ## sounds its alarm, stays dark once it is a wreck, and answers whoever sits down in it at once.
 func _parked_far_off() -> void:
 	player.global_position = Vector3(26, 0.3, 26)
-	var line: PackedVector3Array = main.traffic.lanes.lines[0]
-	var at := line[0]
-	for point in line:
-		if point.distance_to(player.global_position) > at.distance_to(player.global_position):
-			at = point
+	var at := player.global_position
+	for line: PackedVector3Array in main.traffic.lanes.lines:
+		for point in line:
+			if point.distance_to(player.global_position) > at.distance_to(player.global_position) and main.world_gen.in_city(point.x, point.z):
+				at = point
 	Screen.sparing = true
 	var car: Node3D = main.spawn_vehicle("base.hatchback", at + Vector3(0, 0.05, 0), 0.0, "test:nap")
 	var naps := await _until(func() -> bool: return not car.is_physics_processing() and not car.lights.is_processing(), 400)
