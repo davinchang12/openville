@@ -358,18 +358,13 @@ func _check_roofs(t: Node) -> void:
 	for kind: String in one_of:
 		var lot: Dictionary = one_of[kind][0]
 		var m: Dictionary = one_of[kind][1]
-		var on: Transform3D = (lot["at"] as Transform3D) * Transform3D(Basis(), m["at"] + Vector3(0, m["size"].y, 0))
-		_put(lot["at"] * Vector3(0, 0.1, -2.5))
-		_city.settle(lot["at"] * Vector3(0, 0, -2.5))
+		var on: Transform3D = lot["at"]
+		_put(on * Vector3(0, 0.1, -2.5))
+		_city.settle(on * Vector3(0, 0, -2.5))
 		await t.frames(2)
-		var slopes: PackedVector3Array = Buildings.lid_of(m, true)[0][0]
 		for share: Vector2 in [Vector2(-0.3, -0.2), Vector2(0.3, 0.2), Vector2(-0.1, 0.3), Vector2(0.15, -0.3)]:
-			var over := Vector3(m["size"].x * share.x, 60.0, m["size"].z * share.y)
-			var seen := -INF
-			for k in range(0, slopes.size(), 3):
-				var there: Variant = Geometry3D.ray_intersects_triangle(over, Vector3.DOWN, slopes[k], slopes[k + 1], slopes[k + 2])
-				if there != null:
-					seen = maxf(seen, (there as Vector3).y)
+			var over: Vector3 = m["at"] + Vector3(m["size"].x * share.x, 0, m["size"].z * share.y)
+			var seen := _roof_over(lot, over)
 			# (From just over it: something else may stand higher up.)
 			var from := Vector3(over.x, seen + 0.6, over.z)
 			var met := space.intersect_ray(PhysicsRayQueryParameters3D.create(on * from, on * (from + Vector3.DOWN * 1.2), 1))
@@ -377,6 +372,23 @@ func _check_roofs(t: Node) -> void:
 			if met.is_empty() or absf((on.affine_inverse() * (met["position"] as Vector3)).y - seen) > 0.45:
 				off.append("%s at %s" % [kind, share])
 	t.check(one_of.size() >= 5 and off.is_empty(), "one stands on a roof where one sees it (%s, %d places; not: %s)" % [one_of.keys(), tried, off])
+
+
+## How high the highest of a lot's roofs is drawn over a place on it (both in the lot's own
+## space): the roof of a gable at the front runs on under that of the house.
+func _roof_over(lot: Dictionary, place: Vector3) -> float:
+	var high := -INF
+	for m: Dictionary in Buildings.masses(lot):
+		if not m["solid"] or not m.has("lid"):
+			continue
+		var foot: Vector3 = m["at"] + Vector3(0, m["size"].y, 0)
+		var from := Vector3(place.x, 500.0, place.z) - foot
+		var slopes: PackedVector3Array = Buildings.lid_of(m, true)[0][0]
+		for k in range(0, slopes.size(), 3):
+			var there: Variant = Geometry3D.ray_intersects_triangle(from, Vector3.DOWN, slopes[k], slopes[k + 1], slopes[k + 2])
+			if there != null:
+				high = maxf(high, (there as Vector3).y + foot.y)
+	return high
 
 
 func _check_layers(t: Node) -> void:
