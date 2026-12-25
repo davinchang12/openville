@@ -654,7 +654,12 @@ func _people() -> int:
 
 # --- What it costs ---------------------------------------------------------------------------
 
-## Beside each other, in one run: how fast the machine is does not come into it.
+## Beside each other, in one run, and by the piece of script the browser is timed with
+## (tests/pace.gd): how fast the machine is does not come into it. The limit is 0.2 ms a picture on
+## the phone of tests/web_pace.py, which takes some PHONE_YARD ms for that piece.
+const PHONE_YARD := 47.0
+const MAY_TAKE := 0.2
+
 func _what_it_costs() -> void:
 	_fresh()
 	await _t.frames(5)
@@ -664,22 +669,45 @@ func _what_it_costs() -> void:
 		walker._check_timer = 1.0
 		walker._process(1.0 / 600.0))
 	var idle := _took(func() -> void: _events._process(1.0 / 60.0))
+	_t.check(idle < step * 0.25, "nothing on costs next to nothing (%.2f us, somebody walking %.1f)" % [idle, step])
+	var pace: Node = preload("res://tests/pace.gd").new()
+	pace._yardstick()  # (makes what it runs over)
+	var said := {}
 	var most := 0.0
-	var which := ""
 	var kinds := Content.kinds("events")
 	for id: String in kinds:
 		_fresh()
 		await _t.frames(3)
 		if not await _begin(kinds[id]):
+			_t.check(false, "%s: begun, to see what it costs" % id)
 			continue
-		_events.in_stage = -INF
-		var it := _took(func() -> void: _events._process(1.0 / 60.0))
-		if it > most:
-			most = it
-			which = id
-	print("EVENTS a frame of somebody walking %.1f us, of nothing on %.2f us, of the dearest (%s) %.1f us" % [step, idle, which, most])
-	_t.check(idle < step * 0.25, "nothing on costs next to nothing")
-	_t.check(most < step * 4.0, "and one that is on about as much as a few people walking")
+		# (Each beside a yardstick of its own: a machine others are at swings to double and back.)
+		var shares: Array[float] = []
+		for n in 7:
+			shares.append(_dearest_picture() / (pace._yardstick() * 1000.0))
+		if _events.now_on.is_empty():
+			_t.check(false, "%s: still on while it is timed" % id)
+		shares.sort()
+		said[id.get_slice(".", 1)] = "%.3f (%.3f-%.3f)" % [shares[3] * PHONE_YARD, shares[0] * PHONE_YARD, shares[-1] * PHONE_YARD]
+		most = maxf(most, shares[3] * PHONE_YARD)
+	pace.free()
+	print("EVENTS the dearest picture of each, in ms on a phone, the median of seven (and from, to): %s" % said)
+	_t.check(most < MAY_TAKE, "and one that is on no more than %.1f ms of any picture on a phone (%.3f)" % [MAY_TAKE, most])
+
+
+## What the dearest picture takes of those between one look and the next (us): each by its place in
+## that, over a hundred looks, so that one that is dear every time is not lost among the cheap ones.
+func _dearest_picture() -> float:
+	var sums := PackedFloat32Array()
+	sums.resize(int(_events.EVERY * 60.0))
+	for n in 100:
+		_events._tick = 0.0
+		_events.in_stage = -1000.0
+		for k in sums.size():
+			var from := Time.get_ticks_usec()
+			_events._process(1.0 / 60.0)
+			sums[k] += Time.get_ticks_usec() - from
+	return Array(sums).max() / 100.0
 
 
 static func _took(what: Callable) -> float:

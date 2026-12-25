@@ -52,22 +52,22 @@ func so(rule: Dictionary) -> bool:
 
 
 func _is(check: String, rule: Dictionary) -> bool:
+	# (What needs nobody first: each is asked four times a second, core/random_events.gd.)
+	if check == "time":
+		return events.in_stage >= float(rule["seconds"])
 	var you: Node3D = world.player
 	var on_foot: bool = you.vehicle == null
 	var name_of: String = rule.get("who", "")
 	var who: Node3D = events.one_of(name_of)
-	var gap := _flat(events.where_is(name_of), world.wanted.player_position())
 	match check:
-		"time":
-			return events.in_stage >= float(rule["seconds"])
 		"beside":
-			return on_foot and gap < float(rule.get("near", BESIDE)) and (who == null or who.state in ["busy", "stand", "walk"])
+			return on_foot and _gap(name_of) < float(rule.get("near", BESIDE)) and (who == null or who.state in ["busy", "stand", "walk"])
 		"between":
-			return on_foot and gap < float(rule.get("near", 1.8)) and who != null and who.state == "fight"
+			return on_foot and _gap(name_of) < float(rule.get("near", 1.8)) and who != null and who.state == "fight"
 		"caught":
-			return _caught(name_of, who, gap, on_foot)
+			return _caught(name_of, who, _gap(name_of), on_foot)
 		"got_away":
-			return who == null and name_of != "dog" or gap > float(rule["metres"])
+			return who == null and name_of != "dog" or _gap(name_of) > float(rule["metres"])
 		"left":
 			return _flat(events.where, world.wanted.player_position()) > float(rule["metres"])
 		"stopped":
@@ -106,6 +106,11 @@ func _is(check: String, rule: Dictionary) -> bool:
 		"pays":
 			return GameState.money >= int(rule["money"])
 	return false
+
+
+## How far you are from them (m).
+func _gap(name_of: String) -> float:
+	return _flat(events.where_is(name_of), world.wanted.player_position())
 
 
 ## Whoever a line is about: "who", or all in it, or all in it who are not up to something.

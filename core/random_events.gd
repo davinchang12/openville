@@ -61,6 +61,8 @@ const CATCH_BREATH := 25.0
 const FORGOTTEN := 135.0
 ## Whoever stops to look on stands no further from it than this (m).
 const WATCHING := 9.0
+## Nobody could come: rung again after so long (s).
+const RINGS_AGAIN := 2.0
 ## Nor does it wait for you longer than this (s).
 const WAITS := 90.0
 ## It begins when you are this near (m); you can notice it from NOTICE in the open, and from
@@ -112,6 +114,10 @@ var _last := {}  # an event's id -> when it was on
 var _last_one := ""
 var _over_at := -INF
 var _tick := 0.0
+var _since := 0.0  # since it was last looked at (s), and how long that was the last time
+var _passed := 0.0
+var _piece := -1  # which part of the look comes next (-1: none, it is done)
+var _call_in := 0.0
 var _now := 0.0
 
 
@@ -124,23 +130,30 @@ func setup(p_world: Node) -> void:
 
 
 func _process(delta: float) -> void:
+	_since += delta
 	if not _to_make.is_empty():
 		if Screen.my_turn():
 			_next_one()
 		return
 	_tick -= delta
+	if _piece >= 0:
+		_look_on(delta)
+		return
 	if _tick > 0.0:
 		return
 	_tick = EVERY
-	_now += EVERY
+	_passed = _since
+	_since = 0.0
+	_now += _passed
 	_see_them_off()
 	if now_on.is_empty():
-		_next_in -= EVERY
+		_next_in -= _passed
 		if _next_in <= 0.0:
 			_next_in = 6.0
 			_pick()
 		return
-	_go_on()
+	_piece = 0
+	_look_on(delta)
 
 
 # --- When, and which -------------------------------------------------------------------------
@@ -447,9 +460,12 @@ func _act() -> void:
 			"rob":
 				# (You come too near, or lay hands on one of them: it is you they deal with.)
 				# (Or hold a weapon on them: whoever has none thinks better of it.)
-				if who.state == "busy" and rules.held_up(who, 20.0) and who.gun == null:
+				if who.state != "busy":
+					continue
+				var held: bool = world.player.aiming and rules.held_up(who, 20.0)
+				if held and who.gun == null:
 					who.flee(you)
-				elif who.state == "busy" and (rules.held_up(who, 20.0) or (_flat(who.global_position, you) < 5.0 and world.player.vehicle == null)):
+				elif held or (world.player.vehicle == null and _flat(who.global_position, you) < 5.0):
 					who.confront(world.player)
 	if dog == null:
 		return
@@ -491,7 +507,7 @@ func _tell(what: String, by: Node3D) -> void:
 
 ## A crowd draws a crowd: one more of those who walk past stops to look.
 func _draw_one_more() -> void:
-	_crowd_in -= EVERY
+	_crowd_in -= _passed
 	var who := one_of(now_on.get("about", ""))
 	var reactions: Node = world.systems.get("reactions")
 	if _crowd_in > 0.0 or who == null or reactions == null:
@@ -505,7 +521,28 @@ func _draw_one_more() -> void:
 
 # --- Going on --------------------------------------------------------------------------------
 
-func _go_on() -> void:
+## How it stands is looked at four times a second, and not all of it in one picture: where it
+## is, then what they do, then one of its rules after the other. (More of them in each picture
+## where the pictures come so slowly that it would not be done by the next time.)
+func _look_on(delta: float) -> void:
+	var rules_now: Array = now_on["stages"].get(stage, {}).get("next", [])
+	for n in maxi(1, int((2 + rules_now.size()) * delta / EVERY + 0.01)):
+		var more := true
+		match _piece:
+			0:
+				more = _where_it_stands()
+			1:
+				_what_they_do()
+			_:
+				more = _ask(rules_now, _piece - 2)
+		if not more or now_on.is_empty():
+			_piece = -1
+			return
+		_piece += 1
+
+
+## False: that was all for now.
+func _where_it_stands() -> bool:
 	var about: String = now_on["stages"].get(stage, {}).get("about", now_on.get("about", ""))
 	var at := where_is(about)
 	var gap := _flat(at, world.wanted.player_position())
@@ -516,8 +553,8 @@ func _go_on() -> void:
 		_mark.global_position = at
 	if gap > float(now_on["stages"].get(stage, {}).get("within", FORGOTTEN)):
 		_end(now_on.get("alone", "passed") if stage != "set" else "passed")
-		return
-	in_stage += EVERY
+		return false
+	in_stage += _passed
 	if stage == "set":
 		if gap < float(now_on.get("begins", BEGINS)) and world.wanted.stars == 0:
 			if now_on.get("show", false) and one_of(about):
@@ -528,27 +565,39 @@ func _go_on() -> void:
 			_on_to(now_on["stages"].keys()[0])
 		elif in_stage > WAITS:
 			_end("passed")  # (you are about there, but do not come by: something else, then)
-		return
+		return false
 	if not cars.any(_is_gone):
 		_yours = world.player.vehicle
 	if _to_say != "" and gap < SPEAKS:
 		_say(_to_say, now_on["stages"][stage].get("by", ""))
 		_to_say = ""
+	return true
+
+
+func _what_they_do() -> void:
 	_act()
 	if not _to_call.is_empty():
-		_call()
+		_call_in -= _passed
+		if _call_in <= 0.0:
+			_call_in = RINGS_AGAIN
+			_call()
 	if now_on.has("draws"):
 		_draw_one_more()
-	var next: Array = now_on["stages"][stage]["next"]
-	for i in next.size():
-		var rule: Dictionary = next[i]
-		var so := rules.so(rule)
-		if rule.has("for"):
-			_held[i] = _held.get(i, 0.0) + EVERY if so else maxf(0.0, _held.get(i, 0.0) - EVERY)
-			so = _held[i] >= float(rule["for"])
-		if so:
-			_on_to(rule["to"])
-			return
+
+
+## One of the rules that lead on from here. False: it does, or it was the last.
+func _ask(all: Array, i: int) -> bool:
+	if i >= all.size():
+		return false
+	var rule: Dictionary = all[i]
+	var so := rules.so(rule)
+	if rule.has("for"):
+		_held[i] = _held.get(i, 0.0) + _passed if so else maxf(0.0, _held.get(i, 0.0) - _passed)
+		so = _held[i] >= float(rule["for"])
+	if so:
+		_on_to(rule["to"])
+		return false
+	return i + 1 < all.size()
 
 
 ## Can you see it from where you are? (Over the roof of a car, where one is in it: that you see.)
@@ -572,6 +621,7 @@ func _on_to(next: String) -> void:
 	if what.has("gives") and not GameState.carry(what["gives"]):
 		_drop_before_you(what["gives"])
 	_to_call = what.get("calls", {}).duplicate()
+	_call_in = 0.0
 	if what.has("note"):
 		_note(what["note"])
 	if _goal_mark:
@@ -784,6 +834,7 @@ func _clear(told: Array = []) -> void:
 	stage = ""
 	_to_say = ""
 	_to_call.clear()
+	_piece = -1
 
 
 ## Whose it is takes it along, when they are by it still; else it lies there until nobody looks.
