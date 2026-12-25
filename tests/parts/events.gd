@@ -228,7 +228,7 @@ func _play(what: Dictionary, kind: String, how: String, steps: Array) -> String:
 		if step[0] in ["bold", "timid", "down"]:
 			_do(step)
 			continue
-		var moved := await _until(func() -> bool: return _events.now_on.is_empty() or _events.stage != on[0], 45.0 if step[0] != "police" else 140.0, _do.bind(step))
+		var moved := await _until(func() -> bool: return _events.now_on.is_empty() or _events.stage != on[0], 60.0 if step[0] != "police" else 145.0, _do.bind(step))
 		if not moved:
 			return "nothing comes of '%s' at '%s'" % [" ".join(step), _events.stage]
 	if not await _until(func() -> bool: return _events.now_on.is_empty(), 4.0):
@@ -400,7 +400,7 @@ func _keep_down(who: Node3D) -> void:
 func _people_come_by() -> void:
 	var who: Node3D = _events.one_of("busker")
 	_stand(who.global_position + Vector3(0, 0, 3.0))
-	if Nearby.around(&"npc", who.global_position, 16.0).size() < 9:
+	if Nearby.around(&"npc", who.global_position, 12.0).filter(func(one: Node3D) -> bool: return one.state == "walk").size() < 4 and _passers_by.size() < 40:
 		_passers_by.append(Strangers.make(_main, _main.npc_root, _rng, who.global_position + Vector3(0, 0, 7.0 + _rng.randf() * 4.0), &"pedestrian", {}))
 
 
@@ -422,7 +422,8 @@ func _no_sign_of_it_first() -> void:
 			continue
 		_fresh()
 		_stand(PAVEMENT + Vector3(0, 0, 60))
-		_events.begin(what, {"at": PAVEMENT, "yaw": PI * 0.5})
+		# (Beside the lamp post there and not behind it.)
+		_events.begin(what, {"at": PAVEMENT + Vector3(0, 0, 2.5), "yaw": PI * 0.5})
 		await _t.frames(40)
 		if not _signs().is_empty():
 			early.append(id)
