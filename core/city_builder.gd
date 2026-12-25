@@ -112,6 +112,8 @@ static func build(cfg: Dictionary, avoid: Array[Vector3] = []) -> Node3D:
 	# Walk-in shops: {shop, item, hours, counter, clerk, way, block, door: Transform3D}.
 	var counters: Array[Dictionary] = []
 	root.set_meta("counters", counters)
+	var rooms: Array[Dictionary] = []
+	root.set_meta("rooms", rooms)
 	# Knockable street props: {kind, pos, yaw}.
 	var props: Array[Dictionary] = []
 	root.set_meta("props", props)
@@ -219,6 +221,7 @@ static func build(cfg: Dictionary, avoid: Array[Vector3] = []) -> Node3D:
 							_record_shop(shops, shop_name, pos, row["yaw"])
 						if walk_in:
 							_record_counter(cfg, counters, shop_name, StreetKit.at(pos, row["yaw"]), w, Vector2i(ix, iz))
+							rooms.append(CityLots.shop_room(cfg, shop_name, StreetKit.at(pos, row["yaw"]), w, Vector2i(ix, iz)))
 						name_index += 1
 						kit.pop()
 				var core := inner - depth * 2.0
@@ -293,7 +296,7 @@ static func _record_counter(cfg: Dictionary, counters: Array[Dictionary], shop_n
 		"shop": shop_name,
 		"item": String(spec.get("counter", "")),
 		"hours": spec.get("hours", cfg.get("default_hours", [9, 18])),
-		"counter": facade * Vector3(-0.3, 1.0, StreetKit.SHOP_COUNTER_Z + 0.25),
+		"counter": facade * StreetKit.SHOP_COUNTER,
 		"clerk": way[0],
 		"way": way,
 		"block": block,

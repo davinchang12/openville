@@ -11,7 +11,8 @@ const CityPlan := preload("res://core/city_plan.gd")
 const ShaderWarmth := preload("res://core/shader_warmth.gd")
 
 const KINDS := ["clothes_cheap", "clothes_smart", "barber", "tattoo", "bar", "club", "cinema", "arcade", "diner", "coffee", "gym", "supermarket", "pharmacy",
-	"records", "books", "hotel_lobby", "police_lobby", "hospital", "office_lobby", "flat"]
+	"records", "books", "hotel_lobby", "police_lobby", "hospital", "office_lobby", "flat",
+	"shop_market", "shop_market_dock", "shop_deli", "shop_pizza", "shop_pharmacy", "shop_guns", "shop_thrift", "shop_records", "shop_motel", "shop_hotel"]
 ## Metres between two places one could stand in, for finding a way through a room.
 const STEP := 0.25
 const TRIANGLES := 60000
@@ -38,6 +39,7 @@ func run(t: Node) -> void:
 	GameState.money = 5000
 	_places()
 	await _ways_in()
+	await _behind_the_counter()
 	await _shut()
 	await _while_you_look()
 	await _what_is_near()
@@ -52,19 +54,25 @@ func run(t: Node) -> void:
 	_kept()
 
 
-func _open_hour(def: Dictionary) -> float:
-	var hours: Array = def["hours"]
+func _open_hour(place: Dictionary) -> float:
+	var hours: Array = Content.kinds("rooms")[place["room"]].get("hours", [])
+	for counter: Dictionary in _main.shop_counters if place.has("counter") else []:
+		if counter["shop"] == place["id"]:
+			hours = counter["hours"]
 	return 12.0 if _main.shop_open(hours, 12.0) else fmod(float(hours[0]) + 1.0, 24.0)
 
 
 ## Before the door of a room of that kind, in its hours, and the room there: or null.
 func _to(kind: String) -> Node3D:
-	_player.get_up()
 	var place: Dictionary = _rooms.place("base." + kind)
-	if place.is_empty():
-		return null
+	return null if place.is_empty() else await _before(place)
+
+
+func _before(place: Dictionary) -> Node3D:
+	_player.get_up()
 	var facade: Transform3D = place["facade"]
-	_main.day_night.set_time(_open_hour(Content.kinds("rooms")["base." + kind]))
+	_main.day_night.set_time(_open_hour(place))
+	_main.update_shops()
 	_player.global_position = facade * Vector3(0, 0.1, -1.6)
 	_player.velocity = Vector3.ZERO
 	_main.city.settle(facade.origin)
@@ -163,7 +171,7 @@ func _ways_in() -> void:
 		kinds[String(one["room"]).get_slice(".", 1)] = true
 	for kind: String in kinds:
 		var room: Node3D = await _to(kind)
-		if not room.is_open():
+		if not _player.fits(room.transform * Vector3(0, 0.05, 0)):
 			barred.append(kind + " is shut")
 			continue
 		var ways := _reached(room)
@@ -190,6 +198,33 @@ func _ways_in() -> void:
 	_t.check(empty.is_empty(), "somebody works in each (not in %s)" % [empty])
 	_t.check(seen_through.is_empty(), "each is drawn only from where one sees in at its door (%s)" % [seen_through])
 	print("COST the longest step of building a room: %d us" % _rooms.longest_step)
+
+
+## The shops with a counter: someone serves there who can get out from behind it, and you can get to it.
+func _behind_the_counter() -> void:
+	var bare: Array[String] = []
+	var barred: Array[String] = []
+	for counter: Dictionary in _main.shop_counters:
+		var place: Dictionary = _rooms.place(counter["shop"])
+		if place.is_empty():
+			bare.append(counter["shop"])
+			continue
+		var room: Node3D = await _before(place)
+		var clerk: Node3D = _main._clerks.get(counter["shop"])
+		if clerk == null or clerk.global_position.distance_to(counter["clerk"]) > 0.5:
+			barred.append("%s: nobody serves" % counter["shop"])
+		var way: Array = counter["way"]
+		for k in way.size() - 1:
+			for n in 9:
+				var at: Vector3 = (way[k] as Vector3).lerp(way[k + 1], n / 8.0)
+				if not _player.fits(at + Vector3.UP * 0.05):
+					var where: Vector3 = room.transform.affine_inverse() * at
+					barred.append("%s: whoever serves, at (%.2f, %.2f)" % [counter["shop"], where.x, where.z])
+		var till: Vector3 = room.transform.affine_inverse() * (counter["counter"] as Vector3)
+		if _flat(_nearest(till, _reached(room)), till) > 1.2:
+			barred.append("%s: its counter" % counter["shop"])
+	_t.check(bare.is_empty(), "each of the %d shops with a counter is furnished (not %s)" % [_main.shop_counters.size(), bare])
+	_t.check(barred.is_empty(), "in each one can get to the counter, and out from behind it (%s)" % [barred])
 
 
 func _shut() -> void:

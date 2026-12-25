@@ -16,7 +16,7 @@ const ShopWindow := preload("res://core/shop_window.gd")
 ## looks must not change these; what a region says of its layout may (print the new ones
 ## with `--part=buildings` and say in the commit why they moved).
 const KEPT := {
-	"bayport": "a03f9a882846be7585915c2fa91ec2f3",
+	"bayport": "fe9898bed687e05fa2f2c34b20294391",
 	"jakarta": "9fb7ab3041e9666d36cf040254fb245c",
 	"settlements": "2f029d4308e5f5d198dc7c5a452734ec",
 }

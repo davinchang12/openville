@@ -34,7 +34,7 @@ const CLOSE := 6.0
 const COMING := 13.0
 const GOING_IN := 2.5
 
-## Every place there is: {id, name, room, facade, width, depth, block}.
+## Every place there is: {id, name, room, facade, width, depth, block}, and "counter" if it is a shop's.
 var places: Array = []
 ## The longest any one step of the work has taken (µs), for the tests.
 var longest_step := 0

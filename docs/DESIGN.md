@@ -174,6 +174,7 @@ core/
   interior.gd      a room of the city furnished from a file (the bank)
   rooms.gd         the rooms off the street: built a little each frame as you come near, drawn only from where one sees in; room.gd is one of them, from its file, with who works and sits there
   furniture.gd     what can stand in a room, piece by piece; room_mesh.gd gathers it into a few meshes, room.gdshader has the room's own light in it (no shadow map, no lightmap)
+  wares.gd         what stands on a shop's shelves, by what the shop sells
   indoors.gd       what you do in a room: sit and order, train, dance, play, watch, rent, take the lift; and what a drink does. rhythm.gd is anything done in time
   dressing.gd      before a mirror: clothes, hair, ink, one after the other on yourself, paid for or taken off again
   clothes.gd       what you wear and own piece by piece, your hair and beard, the ink in your skin
