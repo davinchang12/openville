@@ -53,6 +53,7 @@ var crossings: Array[Dictionary] = []
 var _gen: RefCounted
 var _s := PackedFloat32Array()  # metres along, at each point
 var _wide := PackedByteArray()  # 1 where there are platforms
+var _longest := 0.0  # from one point to the next, seen from above
 var _flat_start := PackedInt32Array()
 var _flat_ids := PackedInt32Array()
 ## The squares of the map (BUCKET m each way) the line has anything to say about: ask this
@@ -244,6 +245,7 @@ func _file() -> void:
 	var filed: Array[PackedInt32Array] = []
 	filed.resize(_across.x * _across.y)
 	for k in points.size() - 1:
+		_longest = maxf(_longest, Vector2(points[k + 1].x - points[k].x, points[k + 1].z - points[k].z).length())
 		var near := Rect2(points[k].x, points[k].z, 0, 0).expand(Vector2(points[k + 1].x, points[k + 1].z)).grow(REACH)
 		var from := Vector2i((near.position / BUCKET).floor()) - _corner
 		var to := Vector2i((near.end / BUCKET).floor()) - _corner
@@ -268,11 +270,13 @@ func _bucket(x: float, z: float) -> Vector2i:
 
 
 ## The nearest of the line, `on_ground` leaving out its bridges: x, the segment (-1: none
-## near), y, how far along it (0 to 1), z, how far off (m).
+## near), y, how far along it (0 to 1), z, how far off (m; further than REACH it is only that).
 func _nearest_to(x: float, z: float, on_ground: bool) -> Vector3:
 	var span := _bucket(x, z)
 	var found := Vector3(-1.0, 0.0, INF)
-	for i in range(span.x, span.y):
+	var i := span.x - 1
+	while i + 1 < span.y:
+		i += 1
 		var k := _flat_ids[i]
 		if on_ground and deck[k] and deck[k + 1]:
 			continue
@@ -286,6 +290,11 @@ func _nearest_to(x: float, z: float, on_ground: bool) -> Vector3:
 		var d2 := ex * ex + ez * ez
 		if d2 < found.z:
 			found = Vector3(k, t, d2)
+		# (So much too far off: nor are the next few near enough, for each of them begins where
+		# the last one ends.)
+		var over := int((sqrt(d2) - minf(sqrt(found.z), REACH)) / _longest - 0.01)
+		if over > 0 and i + over < span.y and _flat_ids[i + over] == k + over:
+			i += over
 	found.z = sqrt(found.z)
 	return found
 
@@ -320,7 +329,7 @@ func shape(x: float, z: float, h: float) -> float:
 	return lerpf(h, y, share)
 
 
-## How far a place is from the middle of the line (m, INF: nowhere near).
+## How far a place is from the middle of the line (m; more than REACH: nowhere near).
 func distance(x: float, z: float) -> float:
 	return _nearest_to(x, z, false).z
 
