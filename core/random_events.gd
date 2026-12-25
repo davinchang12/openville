@@ -857,9 +857,15 @@ func _see_them_off() -> void:
 		var thing: Variant = _left_lying[i]["node"]
 		if not is_instance_valid(thing):
 			_left_lying.remove_at(i)
-		elif camera == null or camera.global_position.distance_to(thing.global_position) > HEARD:
+		elif camera == null or _out_of_sight(thing.global_position, camera):
 			world.remove_item(thing)
 			_left_lying.remove_at(i)
+
+
+## Far off, or behind you and not at your feet.
+static func _out_of_sight(at: Vector3, camera: Camera3D) -> bool:
+	var gap := camera.global_position.distance_to(at)
+	return gap > NOTICE or (gap > HEARD and not camera.is_position_in_frustum(at))
 
 
 ## Home by itself, sooner or later. True: it is on its lead again, or nobody sees it any more.
