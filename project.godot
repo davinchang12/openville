@@ -13,6 +13,10 @@ boot_splash/bg_color=Color(0.055, 0.09, 0.15, 1)
 boot_splash/show_image=false
 config/icon="res://web/icon.svg"
 
+[audio]
+
+driver/output_latency.web=85
+
 [autoload]
 
 Materials="*res://core/materials.gd"
