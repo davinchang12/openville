@@ -416,6 +416,9 @@ func _ready() -> void:
 	_choose_stand()
 
 	_pelvis = Skeleton3D.new()
+	# (Its bones are put here. Left to itself it goes through all of them again in every picture,
+	# whether one has moved or not, for modifiers nobody has.)
+	_pelvis.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
 	var joints := Body.joints(woman)
 	var bones := Body.ALL if _skirt else Body.BARE
 	for bone in bones:
