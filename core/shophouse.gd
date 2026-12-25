@@ -506,7 +506,7 @@ func _shop_front(sells: String) -> void:
 		from = hole["x1"]
 	for hole: Dictionary in holes:
 		match hole["what"]:
-			"show": _show_window(hole, sells)
+			"show": _show_window(hole)
 			"door": _door(hole)
 			"open": _open_front(hole, sells)
 			"shut": _shutter(hole, hole["y0"])
@@ -514,9 +514,8 @@ func _shop_front(sells: String) -> void:
 		kit.in_turn(_fill_windows.bind(sells))
 
 
-## A lit window with `goods` in it (core/shop_window.gd). (Its back is drawn, there is no
-## room behind.)
-func _show_window(hole: Dictionary, goods: String) -> void:
+## A lit window, to be filled (_fill_windows). (Its back is drawn, there is no room behind.)
+func _show_window(hole: Dictionary) -> void:
 	var x0: float = hole["x0"]
 	var x1: float = hole["x1"]
 	var y0: float = hole["y0"]
@@ -536,7 +535,7 @@ func _show_window(hole: Dictionary, goods: String) -> void:
 	_windows.append([x0, x1, y0, own.randi()])
 
 
-## What is in all of them, in one turn: the shapes are there already but for the first of a kind.
+## The goods in all of them (core/shop_window.gd), in one turn.
 func _fill_windows(goods: String) -> void:
 	for one: Array in _windows:
 		_fill_window(one[0], one[1], one[2], goods, one[3])
