@@ -40,7 +40,7 @@ func run(look: Node) -> void:
 	await look._go(shore)
 	var along: Vector3 = Places.find(_main, {"coast": 141, "inland": 5}).origin - shore
 	await look._shot("country_shore", _over(shore, 2.0), _over(shore + along.normalized() * 25.0, 1.0), 70)
-	# A sharp bend as you come up to it, with room for a rail outside it; and a field with a fence.
+	# A sharp bend as you come up to it, with room for a rail outside it.
 	var bend := _on_the_road(func(points: PackedVector3Array, k: int) -> float:
 		var to := points[k + 5] - points[k + 3]
 		var from := points[k + 3] - points[k + 1]
@@ -49,15 +49,6 @@ func run(look: Node) -> void:
 		return absf(turn) if _main.roadside.is_free(points[k + 3] + out) else 0.0)
 	await look._go(bend[0])
 	await look._shot("country_bend", bend[0] + Vector3(0, 2.2, 0), bend[1] + Vector3(0, 1.0, 0), 70)
-	for piece: Dictionary in _main.roadside._pieces:
-		_main.roadside.settle(piece["middle"])
-		var fences: Array = _main.roadside.standing().filter(func(one: Node) -> bool: return one.get("kind") == "rail_fence")
-		if not fences.is_empty():
-			var fence: Vector3 = fences[fences.size() / 2].global_position
-			var road: Vector3 = piece["middle"]
-			await look._go(road)
-			await look._shot("country_fence", road + (road - fence).normalized() * 3.0 + Vector3(0, 2.2, 0), fence + Vector3(0, 0.5, 0), 70)
-			break
 	await _down_the_road()
 
 

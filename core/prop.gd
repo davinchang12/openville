@@ -92,14 +92,14 @@ static func mesh_of(what: String) -> Mesh:
 					var hoop := PackedVector3Array([Vector3(x, 0, -0.24), Vector3(x, 0.3, -0.22), Vector3(x, 0.37, -0.1), Vector3(x, 0.37, 0.12), Vector3(x, 0.3, 0.22), Vector3(x, 0, 0.26)])
 					put.call(CityShapes.tube(hoop, PackedFloat32Array([0.03]), 4), Transform3D.IDENTITY, "3a3d42")
 			"marker":
-				put.call(StreetKit.unit("box"), StreetKit.sized(Vector3(0.12, 1.2, 0.05), Vector3(0, 0.4, 0)), "f1f0ea")
-				put.call(StreetKit.unit("box"), StreetKit.sized(Vector3(0.124, 0.2, 0.054), Vector3(0, 0.82, 0)), "26282a")
+				put.call(StreetKit.unit("box"), StreetKit.sized(Vector3(0.12, 1.1, 0.05), Vector3(0, 0.55, 0)), "f1f0ea")
+				put.call(StreetKit.unit("box"), StreetKit.sized(Vector3(0.124, 0.2, 0.054), Vector3(0, 0.92, 0)), "26282a")
 				for side: float in [-1.0, 1.0]:
-					put.call(StreetKit.unit("box"), StreetKit.sized(Vector3(0.07, 0.13, 0.01), Vector3(0, 0.82, side * 0.029)), "ffd27a", "light")
+					put.call(StreetKit.unit("box"), StreetKit.sized(Vector3(0.07, 0.13, 0.01), Vector3(0, 0.92, side * 0.029)), "ffd27a", "light")
 			"rail_fence":
-				put.call(StreetKit.unit("box"), StreetKit.sized(Vector3(0.13, 1.6, 0.13), Vector3(-1.95, 0.4, 0)), "7d6a54", "wood")
+				put.call(StreetKit.unit("box"), StreetKit.sized(Vector3(0.13, 1.3, 0.13), Vector3(-1.95, 0.65, 0)), "7d6a54", "wood")
 				for k in 3:
-					put.call(StreetKit.unit("box"), StreetKit.sized(Vector3(4.0, 0.12, 0.045), Vector3(0, 0.34 + k * 0.35, 0.08), Vector3(0, 0, [0.8, -0.6, 0.5][k])), ["8c7861", "836f58", "938069"][k], "wood")
+					put.call(StreetKit.unit("box"), StreetKit.sized(Vector3(4.0, 0.12, 0.045), Vector3(0, 0.44 + k * 0.35, 0.08), Vector3(0, 0, [0.8, -0.6, 0.5][k])), ["8c7861", "836f58", "938069"][k], "wood")
 			"shelter":
 				var roof := PackedVector2Array([Vector2(0.2, 2.28), Vector2(-0.4, 2.4), Vector2(-1.0, 2.36), Vector2(-1.12, 2.4), Vector2(-1.0, 2.44), Vector2(-0.4, 2.48), Vector2(0.2, 2.36), Vector2(0.2, 2.28)])
 				put.call(CityShapes.sweep(roof, PackedFloat32Array([-1.6, 1.6])), Transform3D.IDENTITY, "2ea3a0")

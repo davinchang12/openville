@@ -107,7 +107,8 @@ void vertex() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(facing * 0.6 + up, 0.0)).xyz);
 
 	// Its foot is as the ground is, its tips its own.
-	vec3 ground = grass_at(wide_at(at), over, 0.5);
+	float wide = textureLod(grain, at * 0.037, 3.0).g - 0.5;  // (as terrain.gdshader has it)
+	vec3 ground = grass_at(wide, over, 0.5);
 	vec3 own = COLOR.rgb * (0.82 + 0.36 * luck.y);
 	float up_it = clamp(COLOR.a, 0.0, 1.0);
 	tint = mix(own, ground * mix(0.62, 1.55, up_it) * (0.86 + 0.28 * luck.y), like_ground);

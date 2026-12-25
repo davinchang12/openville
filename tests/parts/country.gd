@@ -291,14 +291,14 @@ func _by_the_road() -> void:
 	t.check(count["solid"] > 100 and count["marker"] > 100 and count["rail_fence"] > 100, "along the roads stand rails and poles, posts and fences (%s)" % count)
 	t.check(on_road == 0 and on_rail == 0 and in_the_way == 0, "none of it on a road (%d), by the rails (%d) or before a ramp, a gate or a bus stop (%d)" % [on_road, on_rail, in_the_way])
 	t.check(off_ground == 0, "and it stands on the ground (%d do not)" % off_ground)
-	var blocked := 0
+	var blocked: Array[Vector3] = []
 	for line in courses:
 		for at in hard:
 			for point in line:
 				if Vector2(at.x - point.x, at.z - point.z).length() < 4.0:
-					blocked += 1
+					blocked.append(at)
 					break
-	t.check(not courses.is_empty() and blocked == 0, "no race over the country runs into it (%d of %d)" % [blocked, courses.size()])
+	t.check(not courses.is_empty() and blocked.is_empty(), "no race over the country runs into it (%d races) %s" % [courses.size(), blocked])
 	await _hit(side, bend, loose_at)
 
 

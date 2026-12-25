@@ -49,7 +49,9 @@ void vertex() {
 	// (Drawn where it is, but a hand nearer, so uneven ground does not cut through it. Not in
 	// the city: there the ground is level, and it would lie on the floors of the shops.)
 	float level = step(abs((MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).y - 0.18), 0.006) * (1.0 - smoothstep(20.0, 60.0, off));
-	seen.xyz *= 1.0 - min(0.08 / max(off, 0.1), 0.2) * (1.0 - level);
+	// (What is wide and soft, as under a tree, lies over more of the ground's folds.)
+	float nearer = 0.08 + 0.035 * length(MODEL_MATRIX[0].xyz) * (1.0 - COLOR.r);
+	seen.xyz *= 1.0 - min(nearer / max(off, 0.1), 0.2) * (1.0 - level);
 	POSITION = PROJECTION_MATRIX * seen;
 }
 

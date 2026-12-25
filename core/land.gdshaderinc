@@ -17,11 +17,6 @@ const vec3 PAVED = vec3(0.1470, 0.1470, 0.1329);
 const vec3 ROCK = vec3(0.2051, 0.1812, 0.1441);
 const vec3 HIGH_ROCK = vec3(0.2831, 0.2582, 0.2122);
 
-// The wide marks of the land (once round in 27 m), -0.5 to 0.5.
-float wide_at(vec2 at) {
-	return textureLod(grain, at * 0.037, 3.0).g - 0.5;
-}
-
 // Grass, dry in patches and lush in others, yellower up on the hills. `tuft`: 0 to 1, from
 // one to the next.
 vec3 grass_at(float wide, float over, float tuft) {

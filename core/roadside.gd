@@ -29,6 +29,7 @@ const POST_OFF := 1.0
 const POLE_OFF := 3.4
 const FENCE_OFF := 6.0
 const BOARD_OFF := 2.4
+const BOARD_WITHIN := 25  # points further out, if there is no room sooner
 ## A rail stands outside a bend that turns so much in 32 m, and gets arrows where it turns more;
 ## and where the land is so far down (m) this far from the road's edge.
 const BEND := 0.42
@@ -39,8 +40,8 @@ const LEAST_RAIL := 3  # points in a row
 ## A field for a fence is at least so many points long, and its far side so far off the road (m).
 const LEAST_FIELD := 5
 const FIELD_OFF := 12.0
-## Races that go round a village over its fields cross the roads into it: so much is kept free
-## about the way from one of their places to the next (m).
+## Races that go round a village over its fields cross the roads into it, as near to it as the
+## nearest of their places or as far out as the furthest: there it is kept free, and so much more (m).
 const RACE_ROOM := 22.0
 ## And about a bus stop, with its sign and its shelter.
 const STOP_ROOM := 12.0
@@ -49,6 +50,7 @@ const POLE_EVERY := 5
 const POLE_HIGH := 8.2
 const SAG := 0.7
 const SECTION := 4.0  # of a fence (m)
+const IN_THE_GROUND := 0.1  # so much of a post
 ## A knocked post or fence lies there so long (s).
 const LIES := 25.0
 
@@ -59,7 +61,8 @@ const BOARD := Color("1f6b3a")
 var _gen: RefCounted
 var _city := ""
 var _pieces: Array[Dictionary] = []  # {edge, from, middle}
-var _raced: Array[PackedVector2Array] = []
+var _raced: Array[Vector4] = []  # a village's middle, and from how far out to how far
+var _boards: Array[Vector2i] = []  # of each road: the points where they stand
 var _stops: Array[Vector2] = []
 var _up: Dictionary = {}  # number of a piece -> Node3D
 var _making: Making
@@ -112,20 +115,31 @@ func setup(gen: RefCounted, region: Dictionary) -> void:
 	for race: Dictionary in Content.kinds("races").values():
 		for leg: Dictionary in race["legs"]:
 			if leg["way"] == "country":
-				_raced.append(_round_the_village(leg["through"]))
+				_keep_free_for(leg["through"])
+	for edge in edges.size():
+		_boards.append(Vector2i(_board_at(edge, 1), _board_at(edge, -1)))
 
 
-## The places of a race that are named by a village they lie round ("round", core/town_places.gd),
-## and the first of them again.
-func _round_the_village(through: Array) -> PackedVector2Array:
-	var out := PackedVector2Array()
-	for where: Dictionary in through:
-		for town: Dictionary in _gen.roads.settlements:
-			if town["name"] == where.get("round", ""):
-				out.append(town["center"] + Vector2.RIGHT.rotated(deg_to_rad(where["angle"])) * (float(town["radius"]) + float(where["out"])))
-	if not out.is_empty():
-		out.append(out[0])
-	return out
+## A race whose places are named by the village they lie round ("round", core/town_places.gd).
+func _keep_free_for(through: Array) -> void:
+	for town: Dictionary in _gen.roads.settlements:
+		var outs: Array = through.filter(func(where: Dictionary) -> bool: return where.get("round", "") == town["name"]).map(func(where: Dictionary) -> float: return float(where["out"]))
+		if not outs.is_empty():
+			_raced.append(Vector4(town["center"].x, town["center"].y, float(town["radius"]) + float(outs.min()) - RACE_ROOM, float(town["radius"]) + float(outs.max()) + RACE_ROOM))
+
+
+## The point of a road where the board for whoever leaves the town at its beginning (way 1) or
+## its end (-1) stands: a little out of town, where there is room. -1: nowhere.
+func _board_at(edge: int, way: int) -> int:
+	var road: Dictionary = _gen.roads.edges[edge]
+	var points: PackedVector3Array = road["points"]
+	var town := _town_at(road["a"] if way > 0 else road["b"])
+	var off := int((float(town.get("radius", 55.0)) + 45.0) / RoadNetwork.STEP)
+	for on in range(off, mini(off + BOARD_WITHIN, points.size() / 2)):
+		var k := on if way > 0 else points.size() - 1 - on
+		if not road["deck"][k] and is_free(_beside(points, k, way, BOARD_OFF)):
+			return k
+	return -1
 
 
 func _process(delta: float) -> void:
@@ -259,10 +273,10 @@ func is_free(at: Vector3) -> bool:
 			return false
 	if _stops.any(func(stop: Vector2) -> bool: return stop.distance_to(spot) < STOP_ROOM):
 		return false
-	for way in _raced:
-		for k in way.size() - 1:
-			if Geometry2D.get_closest_point_to_segment(spot, way[k], way[k + 1]).distance_to(spot) < RACE_ROOM:
-				return false
+	for ring in _raced:
+		var out := spot.distance_to(Vector2(ring.x, ring.y))
+		if out > ring.z and out < ring.w:
+			return false
 	if _gen.rails and _gen.rails.squares.has(Vector2i(floori(at.x / 64.0), floori(at.z / 64.0))) and _gen.rails.distance(at.x, at.z) < 11.0:
 		return false
 	return not _gen.keeps.any(func(keep: RefCounted) -> bool: return spot.distance_squared_to(keep.at) < 900.0 and keep.off(spot) < 1.5)
@@ -280,12 +294,10 @@ func _firm(root: Node3D, points: PackedVector3Array, edge: int, from: int, last:
 	for side: float in [-1.0, 1.0]:
 		_rails(batch, body, points, from, side)
 	_poles(batch, body, points, edge, from, last)
-	var out_of: int = _out_of_town(_gen.roads.edges[edge]["a"])
-	var out_of_the_other: int = points.size() - 1 - _out_of_town(_gen.roads.edges[edge]["b"])
-	if out_of >= from and out_of < from + last:
-		_board(root, batch, body, points, out_of, 1.0, edge)
-	if out_of_the_other >= from and out_of_the_other < from + last:
-		_board(root, batch, body, points, out_of_the_other, -1.0, edge)
+	for way: int in [1, -1]:
+		var k := _boards[edge].x if way > 0 else _boards[edge].y
+		if k >= from and k < from + last:
+			_board(root, batch, body, points, k, way, edge)
 	if not batch.is_empty():
 		_drawn(root, batch, MeshBatcher.MAIN, SEEN)
 	if batch.has_layer(MeshBatcher.FINE):
@@ -382,7 +394,9 @@ func _posts(root: Node3D, points: PackedVector3Array, from: int, last: int) -> v
 			continue
 		for side: float in [-1.0, 1.0]:
 			if _making.clear[side][i] and not _making.railed[side][i] and not (i > 0 and _making.railed[side][i - 1]) and not (i < last and _making.railed[side][i + 1]):
-				spots.append(Transform3D(Basis.looking_at(_way(points, from + i), Vector3.UP), _beside(points, from + i, side, POST_OFF)))
+				var foot := _beside(points, from + i, side, POST_OFF)
+				foot.y = _gen.height(foot.x, foot.z) - IN_THE_GROUND
+				spots.append(Transform3D(Basis.looking_at(_way(points, from + i), Vector3.UP), foot))
 	_loose(root, "marker", spots)
 
 
@@ -491,14 +505,14 @@ func _sections(into: Array[Transform3D], from: Vector3, to: Vector3) -> void:
 		if not is_free((a + b) * 0.5) or not is_free(a) or not is_free(b):
 			continue
 		var along := (b - a) / SECTION
-		into.append(Transform3D(Basis(along, Vector3.UP, along.cross(Vector3.UP).normalized()), (a + b) * 0.5))
+		into.append(Transform3D(Basis(along, Vector3.UP, along.cross(Vector3.UP).normalized()), (a + b) * 0.5 + Vector3.DOWN * IN_THE_GROUND))
 
 
 ## Where the road goes, and how far that is: on the right of whoever sets out on it.
 func _board(root: Node3D, batch: MeshBatcher, body: StaticBody3D, points: PackedVector3Array, k: int, way: float, edge: int) -> void:
 	var foot := _beside(points, k, way, BOARD_OFF)
 	var road: Dictionary = _gen.roads.edges[edge]
-	if not is_free(foot) or road["deck"][k]:
+	if not is_free(foot):
 		return
 	var goes_to := _name_of(road["b"] if way > 0.0 else road["a"])
 	if goes_to == "":
@@ -536,11 +550,6 @@ func _town_at(node: int) -> Dictionary:
 
 func _name_of(node: int) -> String:
 	return String(_town_at(node).get("name", _city))
-
-
-## So many points of a road from there its board stands.
-func _out_of_town(node: int) -> int:
-	return int((float(_town_at(node).get("radius", 55.0)) + 45.0) / RoadNetwork.STEP)
 
 
 ## Every solid stretch and every loose thing that stands now (for whoever checks them).
