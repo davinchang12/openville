@@ -30,6 +30,7 @@ const ALL := {
 	"railway": "res://core/railway.gd",
 	"buses": "res://core/buses.gd",
 	"transit": "res://core/transit.gd",
+	"parked": "res://core/parked.gd",
 	"population": "res://core/population.gd",
 	"district_name": "res://core/district_name.gd",
 	"old_places": "res://core/old_places.gd",

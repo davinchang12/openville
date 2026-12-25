@@ -3,11 +3,14 @@ extends RefCounted
 ## around you (core/city_stream.gd), its people and cars with it (core/population.gd).
 ## (The other parts and the long run play in the three blocks it once was.)
 
+const Buildings := preload("res://core/city_buildings.gd")
 const CityPlan := preload("res://core/city_plan.gd")
 const CityLots := preload("res://core/city_lots.gd")
 const Lanes := preload("res://core/lanes.gd")
 const Ways := preload("res://core/ways.gd")
+const Villas := preload("res://core/villas.gd")
 const WorldGen := preload("res://core/world_gen.gd")
+const Yards := preload("res://core/yards.gd")
 const Population := preload("res://core/population.gd")
 const ChangeOver := preload("res://core/change_over.gd")
 const ShaderWarmth := preload("res://core/shader_warmth.gd")
@@ -39,6 +42,8 @@ func run(t: Node) -> void:
 	_check_streets(t)
 	await _check_buildings(t)
 	_check_looks(t)
+	_check_ways_in(t)
+	await _check_roofs(t)
 	_check_layers(t)
 	await _check_change(t)
 	await _check_people(t)
@@ -294,6 +299,98 @@ func _check_looks(t: Node) -> void:
 
 ## What stands there bit by bit is what a block is all at once: no layer is made that is not
 ## asked for, and one that comes later goes with those that are there.
+## Gardens, sheds and yards are full of things: none of them is in the way.
+func _check_ways_in(t: Node) -> void:
+	var houses := 0
+	var shut: Array[String] = []
+	var kinds := {}
+	var lanes := 0
+	for b: Dictionary in _city.lots.by_number:
+		for lot: Dictionary in b["lots"]:
+			if lot["kind"] == "villa":
+				houses += 1
+				var made := Villas.house(lot)
+				kinds[made["kind"]] = kinds.get(made["kind"], 0) + 1
+				var front: float = made["front"]
+				if _in_the_way(lot, Vector3(made["door"], 0, front * 0.5), Vector3(0.7, 1.8, front - 0.2)):
+					shut.append("the door of a %s at %s" % [made["kind"], lot["at"].origin])
+			elif lot["kind"] == "warehouse":
+				var shed := Yards.shed(lot)
+				for k in (shed["doors"] as Array).size():
+					var up: float = Yards.DOCK.x if shed["docked"] else 0.0
+					if k != shed["office"] and _in_the_way(lot, Vector3(shed["doors"][k], up + 0.1, -0.6), Vector3(3.8, 2.4, 1.0)):
+						shut.append("a door of a shed at %s" % [lot["at"].origin])
+			elif lot["kind"] == "containers":
+				var d: float = lot["d"]
+				var z := 7.35  # (between the second row and the third; core/yards.gd)
+				while z + 1.5 < d:
+					lanes += 1
+					if _in_the_way(lot, Vector3(0, 0.1, z), Vector3(lot["w"], 2.0, 2.4)):
+						shut.append("a lane at %s" % [(lot["at"] as Transform3D) * Vector3(0, 0, z)])
+					z += 9.1
+	t.check(houses > 100 and lanes > 5 and shut.is_empty(), "one can walk to the door of every house (%d), into every shed, and drive between the containers (%d lanes): not %s" % [houses, lanes, shut.slice(0, 6)])
+	t.check(kinds.size() == Villas.KINDS.size() and kinds.values().min() * 25 > houses, "the houses are of six kinds, none of them rare (%s)" % [kinds])
+
+
+## Does anything solid of a lot reach into this box (in the lot's own space, from `foot` up)?
+func _in_the_way(lot: Dictionary, foot: Vector3, size: Vector3) -> bool:
+	var room := AABB(foot - Vector3(size.x * 0.5, 0, size.z * 0.5), size)
+	for m: Dictionary in Buildings.masses(lot):
+		var there: Vector3 = m["size"]
+		if m["solid"] and AABB(m["at"] - Vector3(there.x * 0.5, 0, there.z * 0.5), there).grow(-0.01).intersects(room):
+			return true
+	return false
+
+
+## Whoever comes down on a roof stands on what he sees: one lot of each kind of roof, from above.
+func _check_roofs(t: Node) -> void:
+	var one_of := {}
+	for b: Dictionary in _city.lots.by_number:
+		for lot: Dictionary in b["lots"]:
+			if lot["kind"] in ["shop", "hall", "tower"] or lot.has("room"):
+				continue
+			for m: Dictionary in Buildings.masses(lot):
+				if m["solid"] and m.has("lid") and float(m["lid"]["rise"]) >= 1.2 and not one_of.has(m["lid"]["kind"]):
+					one_of[m["lid"]["kind"]] = [lot, m]
+	var space: PhysicsDirectSpaceState3D = _main.get_world_3d().direct_space_state
+	var off: Array[String] = []
+	var tried := 0
+	for kind: String in one_of:
+		var lot: Dictionary = one_of[kind][0]
+		var m: Dictionary = one_of[kind][1]
+		var on: Transform3D = lot["at"]
+		_put(on * Vector3(0, 0.1, -2.5))
+		_city.settle(on * Vector3(0, 0, -2.5))
+		await t.frames(2)
+		for share: Vector2 in [Vector2(-0.3, -0.2), Vector2(0.3, 0.2), Vector2(-0.1, 0.3), Vector2(0.15, -0.3)]:
+			var over: Vector3 = m["at"] + Vector3(m["size"].x * share.x, 0, m["size"].z * share.y)
+			var seen := _roof_over(lot, over)
+			# (From just over it: something else may stand higher up.)
+			var from := Vector3(over.x, seen + 0.6, over.z)
+			var met := space.intersect_ray(PhysicsRayQueryParameters3D.create(on * from, on * (from + Vector3.DOWN * 1.2), 1))
+			tried += 1
+			if met.is_empty() or absf((on.affine_inverse() * (met["position"] as Vector3)).y - seen) > 0.45:
+				off.append("%s at %s" % [kind, share])
+	t.check(one_of.size() >= 5 and off.is_empty(), "one stands on a roof where one sees it (%s, %d places; not: %s)" % [one_of.keys(), tried, off])
+
+
+## How high the highest of a lot's roofs is drawn over a place on it (both in the lot's own
+## space): the roof of a gable at the front runs on under that of the house.
+func _roof_over(lot: Dictionary, place: Vector3) -> float:
+	var high := -INF
+	for m: Dictionary in Buildings.masses(lot):
+		if not m["solid"] or not m.has("lid"):
+			continue
+		var foot: Vector3 = m["at"] + Vector3(0, m["size"].y, 0)
+		var from := Vector3(place.x, 500.0, place.z) - foot
+		var slopes: PackedVector3Array = Buildings.lid_of(m, true)[0][0]
+		for k in range(0, slopes.size(), 3):
+			var there: Variant = Geometry3D.ray_intersects_triangle(from, Vector3.DOWN, slopes[k], slopes[k + 1], slopes[k + 2])
+			if there != null:
+				high = maxf(high, (there as Vector3).y + foot.y)
+	return high
+
+
 func _check_layers(t: Node) -> void:
 	var at := Vector2i(0, 0)
 	var middle := _plan.middle(at)

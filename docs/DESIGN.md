@@ -76,10 +76,13 @@ core/
   ways.gd          where one kind of mover can go, as points and links; the one on foot is built from the streets, roads, bridges and pier
   main.gd          boots a region, environment, spawns everything, builds/applies save deltas
   city_plan.gd     where a city's streets and blocks lie: a grid, or a plan with bent lines, streets of different widths, merged blocks and shores; everyone who asks about a street asks this
+  street_mesh.gd   a city's streets as one mesh and one draw, each piece told what it is; road.gdshader paints the lanes, arrows, bays and crossings of region "city.streets" on it
+  street_sheet.gd  what years have done to the asphalt (patches, tar, cracks, manholes), drawn once at the start as a picture that repeats
+  parked.gd        the cars in the bays of the wide streets: vehicles near you, their stand-ins further off
   city_builder.gd  a city from region "city" settings: a grid built whole, or a plan handed to city_stream.gd
   city_lots.gd     what stands on every block of a planned city, every address and landmark, worked out at the start and not built yet
   city_stream.gd   a planned city coming and going around you: blocks in full near by, a few milliseconds of work a frame, silhouettes beyond
-  city_block.gd    one block built in steps, and what is solid on it; city_buildings.gd and city_pieces.gd are its buildings and what is no building; city_far.gd its silhouette, change_over.gd how one gives way to the other
+  city_block.gd    one block built in steps, and what is solid on it; city_buildings.gd and city_pieces.gd are its buildings and what is no building (villas.gd houses in gardens, yards.gd sheds and containers, office_towers.gd offices and towers, all made of city_parts.gd); city_far.gd its silhouette, change_over.gd how one gives way to the other
   population.gd    how many people and cars are around you, and which, by district, hour and quality step
   district_name.gd the name of the district or town you come into, said once
   old_places.gd    a save from before the city had its shape of today: what would stand in a wall is put on the street

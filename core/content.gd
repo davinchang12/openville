@@ -222,15 +222,20 @@ func vehicle_detail() -> float:
 ## which callers use to create a collision shape. paint: the palette color the bodywork
 ## has instead of its own.
 func build_model(model: Dictionary, paint := "") -> Node3D:
+	var root := Model.new()
+	root.setup(recipe(model, paint))
+	return root
+
+
+## What a model comes to (core/recipe.gd), worked out now if nobody has asked for it before.
+func recipe(model: Dictionary, paint := "") -> Dictionary:
 	var key := [model, paint]
 	if not _recipes.has(key):
 		if paint == "":
 			make_ready(model)
 		else:
 			_recipes[key] = _painted(model, paint)
-	var root := Model.new()
-	root.setup(_recipes[key])
-	return root
+	return _recipes[key]
 
 
 ## Works out what a model takes to be built, for whoever will ask for it: until it is done
