@@ -3,11 +3,14 @@ extends RefCounted
 ## around you (core/city_stream.gd), its people and cars with it (core/population.gd).
 ## (The other parts and the long run play in the three blocks it once was.)
 
+const Buildings := preload("res://core/city_buildings.gd")
 const CityPlan := preload("res://core/city_plan.gd")
 const CityLots := preload("res://core/city_lots.gd")
 const Lanes := preload("res://core/lanes.gd")
 const Ways := preload("res://core/ways.gd")
+const Villas := preload("res://core/villas.gd")
 const WorldGen := preload("res://core/world_gen.gd")
+const Yards := preload("res://core/yards.gd")
 const Population := preload("res://core/population.gd")
 const ChangeOver := preload("res://core/change_over.gd")
 const ShaderWarmth := preload("res://core/shader_warmth.gd")
@@ -39,6 +42,7 @@ func run(t: Node) -> void:
 	_check_streets(t)
 	await _check_buildings(t)
 	_check_looks(t)
+	_check_ways_in(t)
 	_check_layers(t)
 	await _check_change(t)
 	await _check_people(t)
@@ -294,6 +298,49 @@ func _check_looks(t: Node) -> void:
 
 ## What stands there bit by bit is what a block is all at once: no layer is made that is not
 ## asked for, and one that comes later goes with those that are there.
+## Gardens, sheds and yards are full of things: none of them is in the way.
+func _check_ways_in(t: Node) -> void:
+	var houses := 0
+	var shut: Array[String] = []
+	var kinds := {}
+	var lanes := 0
+	for b: Dictionary in _city.lots.by_number:
+		for lot: Dictionary in b["lots"]:
+			if lot["kind"] == "villa":
+				houses += 1
+				var made := Villas.house(lot)
+				kinds[made["kind"]] = kinds.get(made["kind"], 0) + 1
+				var front: float = made["front"]
+				if _in_the_way(lot, Vector3(made["door"], 0, front * 0.5), Vector3(0.7, 1.8, front - 0.2)):
+					shut.append("the door of a %s at %s" % [made["kind"], lot["at"].origin])
+			elif lot["kind"] == "warehouse":
+				var shed := Yards.shed(lot)
+				for k in (shed["doors"] as Array).size():
+					var up: float = Yards.DOCK.x if shed["docked"] else 0.0
+					if k != shed["office"] and _in_the_way(lot, Vector3(shed["doors"][k], up + 0.1, -0.6), Vector3(3.8, 2.4, 1.0)):
+						shut.append("a door of a shed at %s" % [lot["at"].origin])
+			elif lot["kind"] == "containers":
+				var d: float = lot["d"]
+				var z := 7.35  # (between the second row and the third; core/yards.gd)
+				while z + 1.5 < d:
+					lanes += 1
+					if _in_the_way(lot, Vector3(0, 0.1, z), Vector3(lot["w"], 2.0, 2.4)):
+						shut.append("a lane at %s" % [(lot["at"] as Transform3D) * Vector3(0, 0, z)])
+					z += 9.1
+	t.check(houses > 100 and lanes > 5 and shut.is_empty(), "one can walk to the door of every house (%d), into every shed, and drive between the containers (%d lanes): not %s" % [houses, lanes, shut.slice(0, 6)])
+	t.check(kinds.size() == Villas.KINDS.size() and kinds.values().min() * 25 > houses, "the houses are of six kinds, none of them rare (%s)" % [kinds])
+
+
+## Does anything solid of a lot reach into this box (in the lot's own space, from `foot` up)?
+func _in_the_way(lot: Dictionary, foot: Vector3, size: Vector3) -> bool:
+	var room := AABB(foot - Vector3(size.x * 0.5, 0, size.z * 0.5), size)
+	for m: Dictionary in Buildings.masses(lot):
+		var there: Vector3 = m["size"]
+		if m["solid"] and AABB(m["at"] - Vector3(there.x * 0.5, 0, there.z * 0.5), there).grow(-0.01).intersects(room):
+			return true
+	return false
+
+
 func _check_layers(t: Node) -> void:
 	var at := Vector2i(0, 0)
 	var middle := _plan.middle(at)
