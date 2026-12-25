@@ -6,7 +6,7 @@
 	"shape": "tuft",
 	"leaf": ["4d6f30", "b3b56a"],
 	"size": [0.55, 1.2],
-	"apart": 0.82,
+	"apart": 1.1,
 	"reach": 30,
 	"share": 1.0,
 	"patchy": 0.3,

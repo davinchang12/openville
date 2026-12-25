@@ -489,12 +489,10 @@ func _boulder() -> void:
 func _low(shape: String) -> void:
 	match shape:
 		"tuft":
-			for k in 5:
-				var turn := k * 2.39996
-				_bent_blade(Vector3(cos(turn), 0, sin(turn)), 0.05 + 0.02 * k, 0.25 + 0.05 * sin(k * 2.7), 0.19 + 0.06 * sin(k * 1.9), 0.5 + 0.5 * sin(k * 4.1))
-			for k in 2:  # (what stands up in its middle)
-				var lean := Vector3(cos(k * 2.6 + 0.8), 0, sin(k * 2.6 + 0.8))
-				_blade(lean * 0.04, lean * 0.05 + Vector3(0, 0.2 + 0.05 * k, 0), 0.032, 0.3)
+			for k in 11:  # (short ones that lie over outside, long ones that stand inside)
+				var turn := k * 2.39996 + 0.4 * sin(k * 5.3)
+				var out := sqrt((k + 0.5) / 11.0)
+				_bent_blade(Vector3(cos(turn), 0, sin(turn)), 0.15 * out, 0.35 - 0.13 * out + 0.05 * sin(k * 2.7), 0.07 + 0.17 * out + 0.04 * sin(k * 1.9), 0.5 + 0.5 * sin(k * 4.1))
 		"fan":
 			for k in 6:
 				var turn := k * 2.39996
@@ -545,13 +543,13 @@ func _low(shape: String) -> void:
 ## A blade of grass that goes up from its foot, `off` its tuft's middle, and bends over: two narrow
 ## triangles, widest where it bends.
 func _bent_blade(out: Vector3, off: float, high: float, over: float, tone: float) -> void:
-	var side := Vector3(-out.z, 0, out.x) * 0.026
+	var side := Vector3(-out.z, 0, out.x) * 0.021
 	var facing := (Vector3.UP * 1.6 + out * 0.5).normalized()
-	var bend := out * (off + over * 0.36) + Vector3(0, high * 0.86, 0)
+	var bend := out * (off + over * 0.32) + Vector3(0, high * 0.62, 0)
 	var foot := _point(out * off, facing, _shade(_leaf, 0.0), 0.0)
 	var a := _point(bend - side, facing, _shade(_leaf, 0.3 + 0.4 * tone), 0.5)
 	var b := _point(bend + side, facing, _shade(_leaf, 0.3 + 0.4 * tone), 0.5)
-	var tip := _point(out * (off + over) + Vector3(0, high * (0.86 + 0.16 * tone), 0), facing, _shade(_leaf, 0.35 + 0.65 * tone), 1.0)
+	var tip := _point(out * (off + over) + Vector3(0, high * (0.84 + 0.16 * tone), 0), facing, _shade(_leaf, 0.35 + 0.65 * tone), 1.0)
 	_indices.append_array([foot, a, b, a, tip, b])
 
 
