@@ -170,7 +170,7 @@ func look() -> void:
 		if free > -0.6:  # (past it already: on, and off the track)
 			_mind(bar, free)
 	var player := tree.get_first_node_in_group("player") as Node3D
-	if player and player.vehicle == null and player != _car.carries:
+	if player and not player.in_a_seat():
 		_mind(player, gap_to_person(player))
 	for person: Node3D in there[2]:
 		# (People on the road: crossing in the streets, where the sidewalk is a step up, and
@@ -259,7 +259,7 @@ func _look_round_the_bend(player: Node3D) -> void:
 	var there: Array = []
 	for group: StringName in [ON_WHEELS, &"vehicle", &"npc", &"animal"]:
 		there.append_array(Nearby.along(group, Vector3(low.x, 0.0, low.y), Vector3(high.x, 0.0, high.y), FOR_PEOPLE))
-	if player and player.vehicle == null and player != _car.carries:
+	if player and not player.in_a_seat():
 		there.append(player)
 	for other: Node3D in there:
 		if other == _car or other == who or other == passing or other == shoulders or other == _beside or (other.is_in_group("animal") and not other.on_road()):
@@ -637,7 +637,7 @@ func _free(over: float, needs: float, but: Node3D) -> bool:
 			if free < needs + maxf(0.0, -theirs) * 3.0:
 				return false
 	var player := _car.get_tree().get_first_node_in_group("player") as Node3D
-	if player and player.vehicle == null and player != but and gap_to_person(player, over, needs) < INF:
+	if player and not player.in_a_seat() and player != but and gap_to_person(player, over, needs) < INF:
 		return false
 	for person: Node3D in Nearby.along(&"npc", _at, end, 4.0):
 		if person.global_position.y < 0.1 and gap_to_person(person, over, needs) < INF:

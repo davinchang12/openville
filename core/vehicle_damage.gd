@@ -217,7 +217,7 @@ func explode() -> void:
 			GameState.hurt(GameState.MAX_HEALTH)
 		else:
 			var d := player.global_position.distance_to(where)
-			if d < BLAST_RADIUS and player.vehicle:
+			if d < BLAST_RADIUS and player.in_a_seat():
 				GameState.hurt(80.0 * (1.0 - d / BLAST_RADIUS))  # in another car: shaken, not thrown
 			elif d < BLAST_RADIUS:
 				_blast(player, 80.0 * (1.0 - d / BLAST_RADIUS), where)
