@@ -23,6 +23,7 @@ var respawn := false
 var spawn_data: Dictionary = {}
 
 const DROPOFF_RADIUS := 2.0
+const LOOK_EVERY := 0.2
 
 var _product_index := 0
 var _time := 0.0
@@ -37,7 +38,6 @@ var keeper: Node3D:
 		kept = true
 ## You are not served here any more (core/robbery.gd).
 var barred := false
-var _check_timer := 0.0
 
 
 func setup(p_item_id: String, p_def: Dictionary, p_key: String) -> void:
@@ -59,18 +59,22 @@ func setup(p_item_id: String, p_def: Dictionary, p_key: String) -> void:
 		shape.position = bounds.get_center()
 		body.add_child(shape)
 		add_child(body)
-	set_process(def.get("animate", "") == "bob" or has_tag("dropoff") or has_tag("vendor"))
+	set_process(def.get("animate", "") == "bob")
+	if has_tag("dropoff") or has_tag("vendor"):
+		var timer := Timer.new()
+		timer.wait_time = LOOK_EVERY
+		timer.autostart = true
+		timer.timeout.connect(_look_who_comes)
+		add_child(timer)
 
 
 func _process(delta: float) -> void:
-	if def.get("animate", "") == "bob":
-		_time += delta
-		_model.position.y = sin(_time * 2.0) * 0.12
-		_model.rotation.y += delta
-	_check_timer -= delta
-	if _check_timer > 0.0:
-		return
-	_check_timer = 0.2
+	_time += delta
+	_model.position.y = sin(_time * 2.0) * 0.12
+	_model.rotation.y += delta
+
+
+func _look_who_comes() -> void:
 	var player := get_tree().get_first_node_in_group("player") as Node3D
 	if player == null or player.get("vehicle") != null or not is_visible_in_tree():
 		return
