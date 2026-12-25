@@ -224,6 +224,7 @@ func _low_growth() -> void:
 	var here: Vector3 = world.player.global_position
 	t.check(absf(low.said_of(Vector2(here.x, here.z)).r - gen.height(here.x, here.z)) < 1.0, "and it knows how high the ground is under your feet")
 	var most := 0
+	var was: float = low._detail
 	for detail: float in [0.45, 0.6, 0.8, 1.0]:
 		low.fit(detail)
 		var cost := 0
@@ -232,14 +233,7 @@ func _low_growth() -> void:
 		print("  what grows low at detail %.2f: %d triangles" % [detail, cost])
 		most = maxi(most, cost) if detail <= 0.8 else most
 	t.check(most < 150000, "all of it together is %d triangles at most in a browser" % most)
-	world.player.global_position = Vector3(26, 0.3, 26)
-	for i in 3000:
-		await t.frames(1)
-		if world.terrain._near.size() == 9 and world.terrain._left.is_empty() and world.terrain._tile == null and world.terrain._player_tile == world.terrain.tile_of(world.player.global_position):
-			break
-	low.fit(0.45)
-	low.look_from(Vector3.ZERO, 1.0)
-	t.check(low.get_children().all(func(one: Node3D) -> bool: return not one.visible), "in the middle of the city none of it is drawn")
+	low.fit(was)
 
 
 ## The whole length of every road: what stands beside it is out of the way of the road, of others

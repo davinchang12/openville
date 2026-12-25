@@ -109,7 +109,9 @@ func survey(gen: RefCounted) -> void:
 	world.water.set_depths(land.get_meta("depths"), map_rect)
 	if OS.has_feature("web") or OS.get_processor_count() < 2:
 		return
-	_fine_task = WorkerThreadPool.add_task(func() -> void: _fine_image = Sheet.land_picture(gen, FINE_MAP), false, "fine minimap")
+	# (The land notes down what it finds of each place it is asked about: a thread asks one of its own.)
+	var own: RefCounted = gen.copy_of(gen)
+	_fine_task = WorkerThreadPool.add_task(func() -> void: _fine_image = Sheet.land_picture(own, FINE_MAP), false, "fine minimap")
 
 
 ## Another sheet of the same map (for the phone).

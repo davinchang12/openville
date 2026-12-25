@@ -25,6 +25,6 @@ float wide_at(vec2 at) {
 // Grass, dry in patches and lush in others, yellower up on the hills. `tuft`: 0 to 1, from
 // one to the next.
 vec3 grass_at(float wide, float over, float tuft) {
-	float dry = smoothstep(-0.12, 0.36, wide + smoothstep(35.0, 120.0, over) * 0.12 + (tuft - 0.5) * 0.4) * 0.8;
+	float dry = smoothstep(-0.12, 0.36, wide + smoothstep(35.0, 120.0, over) * 0.12 + (tuft - 0.5) * 0.4) * 0.68;
 	return mix(mix(LUSH, DRY, dry), HILL, smoothstep(50.0, 130.0, over) * 0.55);
 }

@@ -113,7 +113,11 @@ uniform vec4 shaded[16];
 uniform vec4 sunny[16];
 uniform float reach = 400.0;  // nothing is seen of them beyond this (m)
 
+uniform sampler2D grain : filter_linear_mipmap, repeat_enable;
+
 varying vec3 tint;
+varying vec2 on_it;
+varying float leafy;
 
 void vertex() {
 	int kind = int(COLOR.a * 32.0 + 0.5);
@@ -133,10 +137,14 @@ void vertex() {
 	tint = (ring < 2 ? bark[kind].rgb : mix(shaded[kind].rgb, sunny[kind].rgb, clamp(0.12 + high * 0.75, 0.0, 1.0))) * COLOR.rgb;
 	vec3 push = bent(root, at.y);
 	VERTEX += push * mat3(MODEL_MATRIX) / dot(MODEL_MATRIX[0].xyz, MODEL_MATRIX[0].xyz) * grown;
+	leafy = clamp(float(ring) - 1.0, 0.0, 1.0);
+	on_it = vec2(abs(corner - 3.0) * at.x + root.x, at.y + root.y);  // (there and back again: no seam)
 }
 
 void fragment() {
-	ALBEDO = to_screen(tint * 0.92);
+	// (Clumps of leaves, as the crowns nearer by have them.)
+	float clump = smoothstep(0.74, 0.96, texture(grain, on_it * 0.09).r);
+	ALBEDO = to_screen(tint * mix(0.92, mix(0.66, 1.16, clump), leafy));
 	ROUGHNESS = 0.9;
 	SPECULAR = 0.15;
 	BACKLIGHT = tint * 0.25;
@@ -370,7 +378,7 @@ func _oak(def: Dictionary, fine: bool) -> void:
 	for limb: Array in [[0.1, 3.0, 3.4], [0.38, 2.7, 3.7], [0.66, 3.1, 3.3], [0.88, 2.2, 4.1]]:
 		var out := Vector3(cos(limb[0] * TAU), 0, sin(limb[0] * TAU))
 		_stem([Vector3(0, 1.9, 0), out * limb[1] * 0.5 + Vector3(0, lerpf(1.9, limb[2], 0.7), 0), out * limb[1] + Vector3(0, limb[2], 0)], [0.27, 0.2, 0.1], 4, _bark, 0.02, 0.15)
-	_crown(OAK_CROWN, Vector3(0, 4.7, 0), 5 if fine else 4, _leaf)
+	_crown(OAK_CROWN, Vector3(0, 4.7, 0), 5, _leaf)
 	_sprays(OAK_CROWN, Vector3(0, 4.7, 0), 200 if fine else 140, _leaf)
 	_moss(OAK_CROWN, Vector3(0, 4.7, 0), 46 if fine else 34, _colors_of(def, "moss"), 1.0)
 
@@ -521,7 +529,7 @@ func _low(shape: String) -> void:
 				var foot := Vector3(0.12 - 0.26 * k, -0.3, 0.08 * k)
 				var top := foot + Vector3(0.05, 1.9 + 0.2 * k, 0.04)
 				_three(foot - Vector3(0.012, 0, 0), foot + Vector3(0.012, 0, 0), top, Vector3.UP, _leaf, 0.5, 0.0, 0.8)
-				_stem([top - Vector3(0, 0.36, 0), top - Vector3(0, 0.3, 0), top - Vector3(0, 0.08, 0), top], [0.005, 0.032, 0.032, 0.004], 3, [Color("5a3a22"), Color("7a5330")], 0.6, 0.8)
+				_stem([top - Vector3(0, 0.27, 0), top - Vector3(0, 0.08, 0), top], [0.021, 0.021, 0.002], 3, [Color("49301e"), Color("654529")], 0.6, 0.8)
 		"stones":
 			for one: Array in [[Vector3(0, 0.05, 0), 0.2, 0.15], [Vector3(0.36, 0.03, 0.14), 0.12, 0.1]]:
 				var first := _verts.size()

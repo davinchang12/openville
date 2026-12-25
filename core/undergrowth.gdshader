@@ -88,6 +88,8 @@ void vertex() {
 	well *= share * mix(1.0, smoothstep(0.35, 0.75, bed), patchy);
 	float away = distance(at, eye_now.xz) / reach;
 	float grown = smoothstep(0.0, 0.3, well - luck.z) * (1.0 - smoothstep(0.62, 1.0, away + (luck.w - 0.5) * 0.3));
+	// (None of it right before the eye, where a blade is as big as a tree.)
+	grown *= smoothstep(1.0, 2.2, distance(vec3(at.x, clamp(eye_now.y, here.r, here.r + 1.2), at.y), eye_now.xyz));
 	float size = mix(sizes.x, sizes.y, fract(luck.w * 7.31)) * grown;
 
 	float turn = luck.x * 39.0;

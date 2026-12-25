@@ -59,6 +59,8 @@ void fragment() {
 	color = mix(color, floor_of_wood, litter);
 	// Mud, green where it has been out of the water for a while.
 	vec3 mire = mix(MUD, SLIME, smoothstep(0.2, 0.8, over + (marks.r - 0.5) * 1.6)) * (1.0 + fine * 0.5 * close + wide * 0.5);
+	// (And sedge on what of it stands clear of the water.)
+	mire = mix(mire, color * 0.72, smoothstep(0.35, 0.95, over + wide * 1.1 + (marks.r - 0.5) * 0.8) * 0.8);
 	color = mix(color, mire, mud);
 	// Sand: ripples the wind made, which bend with the wide marks, and prints of feet.
 	if (sand > 0.0) {

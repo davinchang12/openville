@@ -36,6 +36,12 @@ const SHARP := 0.62
 const DROP := 3.2
 const DROP_AT := 13.0
 const LEAST_RAIL := 3  # points in a row
+## A field for a fence is at least so many points long, and its far side so far off the road (m).
+const LEAST_FIELD := 5
+const FIELD_OFF := 12.0
+## Races that go round a village over its fields cross the roads into it: so much is kept free
+## about the way from one of their places to the next (m).
+const RACE_ROOM := 22.0
 const POST_EVERY := 3
 const POLE_EVERY := 5
 const POLE_HIGH := 8.2
@@ -51,6 +57,7 @@ const BOARD := Color("1f6b3a")
 var _gen: RefCounted
 var _city := ""
 var _pieces: Array[Dictionary] = []  # {edge, from, middle}
+var _raced: Array[PackedVector2Array] = []
 var _up: Dictionary = {}  # number of a piece -> Node3D
 var _making: Making
 var _look := 0.0
@@ -72,9 +79,7 @@ class Loose extends StaticBody3D:
 		fallen.setup(kind, position, rotation.y)
 		get_parent().add_child(fallen)
 		fallen.knock(velocity, at)
-		get_tree().create_timer(LIES).timeout.connect(func() -> void:
-			if is_instance_valid(fallen):
-				fallen.queue_free())
+		get_tree().create_timer(LIES).timeout.connect(fallen.queue_free)
 		queue_free()
 
 
@@ -85,7 +90,7 @@ class Making:
 	var clear := {-1.0: PackedByteArray(), 1.0: PackedByteArray()}  # nothing in the way of what stands there
 	var railed := {-1.0: PackedByteArray(), 1.0: PackedByteArray()}
 	var bends := PackedFloat32Array()
-	var open := true  # fields on both sides
+	var field := PackedByteArray()  # on the side without the power line: open and level
 	var root: Node3D
 	var left: Array[Callable] = []  # what is still to be put up
 
@@ -98,6 +103,23 @@ func setup(gen: RefCounted, city: String) -> void:
 		var points: PackedVector3Array = edges[edge]["points"]
 		for from in range(0, points.size() - 1, POINTS):
 			_pieces.append({"edge": edge, "from": from, "middle": points[mini(from + POINTS / 2, points.size() - 1)]})
+	for race: Dictionary in Content.kinds("races").values():
+		for leg: Dictionary in race["legs"]:
+			if leg["way"] == "country":
+				_raced.append(_round_the_village(leg["through"]))
+
+
+## The places of a race that are named by a village they lie round ("round", core/town_places.gd),
+## and the first of them again.
+func _round_the_village(through: Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for where: Dictionary in through:
+		for town: Dictionary in _gen.roads.settlements:
+			if town["name"] == where.get("round", ""):
+				out.append(town["center"] + Vector2.RIGHT.rotated(deg_to_rad(where["angle"])) * (float(town["radius"]) + float(where["out"])))
+	if not out.is_empty():
+		out.append(out[0])
+	return out
 
 
 func _process(delta: float) -> void:
@@ -172,7 +194,7 @@ func _get_on() -> void:
 		_making.root = Node3D.new()
 		add_child(_making.root)
 		_making.left = [_firm.bind(_making.root, points, piece["edge"], piece["from"], _last()), _posts.bind(_making.root, points, piece["from"], _last())]
-		if _making.open and _last() == POINTS and hash(Vector2i(piece["edge"], piece["from"])) % 2 == 0:
+		if hash(Vector2i(piece["edge"], piece["from"])) % 3 != 0:
 			_making.left.append(_fence.bind(_making.root, points, piece["from"], -_line_side(piece["edge"])))
 	(_making.left.pop_front() as Callable).call()
 	if _making.left.is_empty():
@@ -208,11 +230,11 @@ func _survey(points: PackedVector3Array, k: int, edge: int) -> void:
 		_making.clear[side].append(int(free))
 		var far := here + right * side * (RoadNetwork.HALF_WIDTH + DROP_AT)
 		_making.railed[side].append(int(free and (bend * side < -BEND or _gen.height(far.x, far.z) < here.y - DROP)))
-		if _making.open:
-			var field := here + right * side * (RoadNetwork.HALF_WIDTH + FENCE_OFF + 6.0)
+		if side != _line_side(edge):
+			var field := here + right * side * (RoadNetwork.HALF_WIDTH + FIELD_OFF)
 			var high: float = _gen.height(field.x, field.z)
 			var made_of: Color = _gen.makeup(field.x, field.z, high - _gen.sea_level, _gen.gap_was, _gen.land_was, _gen.marsh_was)
-			_making.open = free and absf(high - here.y) < 1.6 and high > _gen.sea_level + 2.0 and made_of.r < 0.1 and made_of.g < 0.45 and made_of.b < 0.1
+			_making.field.append(int(free and absf(high - here.y) < 2.2 and high > _gen.sea_level + 1.6 and made_of.r < 0.1 and made_of.g < 0.5 and made_of.b < 0.2))
 
 
 ## Is there nothing by this place, a little off a road's edge, that it would be in the way of?
@@ -229,6 +251,10 @@ func is_free(at: Vector3) -> bool:
 	for pad: Dictionary in roads.pads:
 		if spot.distance_to(Vector2(pad["center"].x, pad["center"].z)) < 22.0:
 			return false
+	for way in _raced:
+		for k in way.size() - 1:
+			if Geometry2D.get_closest_point_to_segment(spot, way[k], way[k + 1]).distance_to(spot) < RACE_ROOM:
+				return false
 	if _gen.rails and _gen.rails.squares.has(Vector2i(floori(at.x / 64.0), floori(at.z / 64.0))) and _gen.rails.distance(at.x, at.z) < 11.0:
 		return false
 	return not _gen.keeps.any(func(keep: RefCounted) -> bool: return spot.distance_squared_to(keep.at) < 900.0 and keep.off(spot) < 1.5)
@@ -426,18 +452,24 @@ func _poles(batch: MeshBatcher, body: StaticBody3D, points: PackedVector3Array, 
 			batch.put(CityShapes.tube(wire, PackedFloat32Array([0.022])), Transform3D.IDENTITY, Color("26282a"), "paint", MeshBatcher.FINE)
 
 
-## Along a field, its two ends going off into it, a gap wide enough for a car in the middle.
+## Along each field, its two ends going off into it, a gap wide enough for a car in the middle.
 func _fence(root: Node3D, points: PackedVector3Array, from: int, side: float) -> void:
-	var line: Array[Vector3] = []
-	for i in range(1, POINTS):
-		line.append(_beside(points, from + i, side, FENCE_OFF))
 	var spots: Array[Transform3D] = []
-	for i in line.size() - 1:
-		if i == line.size() / 2:
+	var field: PackedByteArray = _making.field
+	var i := 0
+	while i < field.size():
+		var first := i
+		while i < field.size() and field[i]:
+			i += 1
+		if i - first < LEAST_FIELD:
+			i += 1
 			continue
-		_sections(spots, line[i], line[i + 1])
-	for end: Array in [[line[0], 1], [line[-1], POINTS - 1]]:
-		_sections(spots, end[0], end[0] + _right(points, from + end[1]) * side * SECTION * 4.0)
+		for k in range(first, i - 1):
+			if k != (first + i) / 2:
+				_sections(spots, _beside(points, from + k, side, FENCE_OFF), _beside(points, from + k + 1, side, FENCE_OFF))
+		for end: int in [first, i - 1]:
+			var corner := _beside(points, from + end, side, FENCE_OFF)
+			_sections(spots, corner, corner + _right(points, from + end) * side * SECTION * 2.0)
 	_loose(root, "rail_fence", spots)
 
 
