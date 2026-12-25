@@ -827,6 +827,9 @@ def check_street_paint(path: Path, city: dict) -> None:
             err(path, f"city.streets.{key} must be a \"#rrggbb\" color")
     if not is_number(streets.get("waiting", 0)) or not 0 <= streets.get("waiting", 0) <= 6:
         err(path, "city.streets.waiting must be how deep the box for riders is, 0 to 6 m")
+    for name in streets.get("verges", []):
+        if name not in city.get("districts", {}):
+            err(path, f"city.streets.verges has '{name}', which is no district of this city")
     shares = {"kerbs": (streets.get("kerbs"), STREET_KERBS), "meetings": (streets.get("meetings"), STREET_MEETINGS)}
     for name, theirs in streets.get("districts", {}).items():
         if name not in city.get("districts", {}):

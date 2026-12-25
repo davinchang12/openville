@@ -32,6 +32,7 @@ var _kit: StreetKit
 var _batch := _sorting()
 var _steps: Array[Callable] = []
 var _next := 0
+var _verges := false
 var _turns := []  # (what one of the steps has left to be done bit by bit: StreetKit.turns)
 
 
@@ -39,6 +40,7 @@ var _turns := []  # (what one of the steps has left to be done bit by bit: Stree
 func _init(lots: CityLots, p_block: Dictionary, ground_at: Callable, layers: int, most := 0) -> void:
 	block = p_block
 	_plan = lots.plan
+	_verges = (lots.cfg.get("streets", {}).get("verges", []) as Array).has(block["district"])
 	_batch.layers = layers
 	_batch.most = most
 	root.name = "Block_%d_%d" % [block["at"].x, block["at"].y]
@@ -176,8 +178,44 @@ func _floor() -> void:
 	for ground: Array in block["grounds"]:
 		_kit.put(patch(ground[0], GROUND + lift), Transform3D.IDENTITY, ground[1], ground[2])
 		lift += 0.008
+	if block["shore"] == "" and _verges:
+		_verge()
 	if block["shore"] == "" and _kit.takes(StreetKit.FINE):
 		_kit.put(_joints(), Transform3D.IDENTITY, paving().darkened(0.22), "paint", StreetKit.FINE)
+
+
+## Grass along the kerb, in beds with a way through between them, before every door and drive
+## as well ("verges" of the region's "city.streets": the districts that have it).
+func _verge() -> void:
+	const BED := 7.0
+	const THROUGH := 1.5
+	var open: Array[Vector3] = []  # (where, and to how far on either side as its y)
+	for door: Vector3 in block["doors"]:
+		open.append(Vector3(door.x, 1.8, door.z))
+	for lot: Dictionary in block["lots"]:
+		if lot["kind"] == "villa":
+			var wing: Dictionary = Buildings.masses(lot)[1]
+			var drive: Vector3 = lot["at"] * Vector3((wing["at"] as Vector3).x, 0, 0)
+			open.append(Vector3(drive.x, minf((wing["size"] as Vector3).x - 0.9, 4.6) * 0.5 + 0.4, drive.z))
+	var q: PackedVector2Array = block["quad"]
+	for k in 4:
+		var long := q[k].distance_to(q[(k + 1) % 4])
+		var way := (q[(k + 1) % 4] - q[k]) / long
+		var into := Vector2(-way.y, way.x)
+		var gaps: Array[Vector2] = [Vector2(long - 4.0, INF)]
+		for one in open:
+			var off := Vector2(one.x, one.z) - q[k]
+			if absf(off.dot(into)) < _plan.walk + 1.0:
+				gaps.append(Vector2(off.dot(way) - one.y, off.dot(way) + one.y))
+		gaps.sort_custom(func(one: Vector2, other: Vector2) -> bool: return one.x < other.x)
+		var from := 4.0
+		for gap in gaps:
+			var beds := maxi(1, ceili((gap.x - from) / (BED + THROUGH)))
+			var each := (gap.x - from - THROUGH * (beds - 1)) / beds
+			for n in beds if each > 1.2 else 0:
+				var a := q[k] + way * (from + n * (each + THROUGH)) + into * 0.24
+				_kit.put(patch(PackedVector2Array([a, a + way * each, a + way * each + into, a + into]), GROUND + 0.014), Transform3D.IDENTITY, CityLots.GRASS, "foliage")
+			from = maxf(from, gap.y)
 
 
 ## The joints between the slabs of the pavement.
