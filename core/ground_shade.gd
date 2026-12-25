@@ -50,7 +50,7 @@ void vertex() {
 	// the city: there the ground is level, and it would lie on the floors of the shops.)
 	float level = step(abs((MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).y - 0.18), 0.006) * (1.0 - smoothstep(20.0, 60.0, off));
 	// (What is wide and soft, as under a tree, lies over more of the ground's folds.)
-	float nearer = 0.08 + 0.05 * length(MODEL_MATRIX[0].xyz) * (1.0 - COLOR.r);
+	float nearer = 0.08 + 0.035 * length(MODEL_MATRIX[0].xyz) * (1.0 - COLOR.r);
 	seen.xyz *= 1.0 - min(nearer / max(off, 0.1), 0.2) * (1.0 - level);
 	POSITION = PROJECTION_MATRIX * seen;
 }
@@ -58,10 +58,10 @@ void vertex() {
 void fragment() {
 	vec2 out_from = max(abs(UV * 2.0 - 1.0) - COLOR.rg, 0.0) / max(1.0 - COLOR.rg, 0.001);
 	float edge = 1.0 - min(length(out_from), 1.0);
-	// (None where a trunk stands: it would lie over the trunk's foot, with an edge.)
+	// (It runs up to a trunk's foot and fades out under it: whole, it would lie over the bark, with an edge.)
 	float twos = floor(COLOR.a * 0.5);
 	float hollow = twos * 0.01;
-	float round_it = hollow > 0.0 ? smoothstep(hollow, hollow + 0.08, length(UV * 2.0 - 1.0)) : 1.0;
+	float round_it = hollow > 0.0 ? smoothstep(hollow * 0.66, hollow, length(UV * 2.0 - 1.0)) : 1.0;
 	float dark = (COLOR.a - twos * 2.0) * round_it * edge * edge * (3.0 - 2.0 * edge) * (1.0 - smoothstep(0.6, 1.0, off / (COLOR.b * 400.0)));
 	// (Shade under the sky is blue, not black.)
 	ALBEDO = vec3(0.03, 0.05, 0.1);
