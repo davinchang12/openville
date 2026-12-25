@@ -249,7 +249,8 @@ func _check_whose_goods(t: Node) -> void:
 # --- Roads ----------------------------------------------------------------------------------
 
 ## The line along a road's edge has no corners in it, not where two roads go on as one
-## another either; where they meet at an angle none runs over the other's asphalt.
+## another either; where they meet at an angle none runs over the other's asphalt. (Where a
+## third road joins them the lines do turn, into it.)
 func _check_roads(t: Node, main: Node) -> void:
 	var white := Content.color("road_line")
 	var lines := []  # of the paint along the edges, each piece: [from, to], along its middle
@@ -263,6 +264,9 @@ func _check_roads(t: Node, main: Node) -> void:
 				painted.append(v[k])
 		for k in range(0, painted.size(), 6):
 			lines.append([(painted[k] + painted[k + 2]) * 0.5, (painted[k + 1] + painted[k + 5]) * 0.5])
+	var roads: RefCounted = main.world_gen.roads
+	var forks := range(roads.nodes.size()).filter(func(node: int) -> bool:
+		return roads.edges.reduce(func(sum: int, edge: Dictionary) -> int: return sum + int(edge["a"] == node) + int(edge["b"] == node), 0) > 2)
 	var ends := {}  # what ends where, by the metre: [where, which way its line goes from there]
 	var sharpest := 0.0
 	var where := Vector3.ZERO
@@ -270,6 +274,8 @@ func _check_roads(t: Node, main: Node) -> void:
 	for line: Array in lines:
 		for end in 2:
 			var here: Vector3 = line[end]
+			if forks.any(func(node: int) -> bool: return roads.nodes[node].distance_to(Vector2(here.x, here.z)) < 15.0):
+				continue
 			var way: Vector3 = line[1 - end] - here
 			for x in [-1, 0, 1]:
 				for z in [-1, 0, 1]:
@@ -283,7 +289,6 @@ func _check_roads(t: Node, main: Node) -> void:
 									where = here
 			ends.get_or_add(Vector2i(floori(here.x), floori(here.z)), []).append([here, way])
 	t.check(met > 500 and sharpest < 9.0, "no road's edge line has a corner in it (%d places, %.1f degrees at most, at %s)" % [met, sharpest, where])
-	var roads: RefCounted = main.world_gen.roads
 	var over := 0
 	var near := 0
 	for node in roads.nodes.size():
