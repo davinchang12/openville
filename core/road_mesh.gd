@@ -14,7 +14,7 @@ const CENTER_LINE := 0.14
 const DASH := 4.0
 ## A piece of the ribbon turns no more than this, or its edge line shows a corner.
 const TURN := deg_to_rad(4.0)
-const PIECES := 6
+const PIECES := 16
 ## Roads that meet head on or turned by no more than this (its cosine) go on as one another:
 ## turned further, the inner edge of the curve would run back over itself.
 const ONWARD := 0.72
