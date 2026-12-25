@@ -141,16 +141,18 @@ func _process(delta: float) -> void:
 	if _look_in > 0.0:
 		return
 	var passed := LOOK - _look_in
-	_look_in = LOOK
 	var at: Vector3 = world.player.global_position
 	if at.distance_to(_at) > JUMP:
+		_look_in = LOOK
 		_fill(at)
 		return
+	if not filling and _near(at):
+		return  # (enough for one picture: who comes out there is the next one's)
+	_look_in = LOOK
 	if filling:
 		return
 	_going = _going.lerp((at - _at) / passed, 0.2)
 	_at = at
-	_near(at)
 	_people(at, false)
 	_cars_due = true
 
@@ -203,13 +205,14 @@ func _found(one: bool) -> bool:
 	return one
 
 
-func _near(at: Vector3) -> void:
+func _near(at: Vector3) -> bool:
 	if at.distance_to(_looked_at) < MOVED:
-		return
+		return false
 	_looked_at = at
 	if _plan.streamed:
 		_blocks = _plan.blocks_near(Vector2(at.x, at.z), PEOPLE["far"])
 		_lanes = world.lanes.streets_near(at, CARS["far"])
+	return _plan.streamed
 
 
 # --- People ----------------------------------------------------------------------------------

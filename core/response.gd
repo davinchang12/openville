@@ -203,7 +203,7 @@ func block_the_road() -> Node3D:
 		var ids: Array[String] = [_vehicle_for("cars"), _vehicle_for("vans" if wanted.stars >= 4 else "cars"), _vehicle_for("cars")]
 		var block := Roadblock.new()
 		add_child(block)
-		block.setup(world, place, ids)
+		block.setup(world, place, ids, &"officer", false)
 		roadblocks.append(block)
 		return block
 	return null

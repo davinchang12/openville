@@ -952,6 +952,8 @@ func seat_dazed(who: Dictionary, others := {}) -> void:
 	var side: float = get_tree().get_first_node_in_group("world_root")._driving_side()
 	for at: int in [0] + others.keys():
 		var one: Dictionary = who if at == 0 else others[at]
+		if _model.who_sits(at):
+			continue  # (as they sat in it before it came off the road)
 		_model.sit(at, one["look"], side)
 		if one.get("down", false):
 			_model.slump(at)

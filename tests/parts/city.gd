@@ -158,6 +158,16 @@ func _check_streets(t: Node) -> void:
 			wayless.append(landmark["name"])
 	t.check(wayless.is_empty(), "there is a way to drive to every landmark (%s without; %d ways in %.1f ms)" % [wayless, ways, (Time.get_ticks_usec() - began) / 1000.0])
 	var search: RefCounted = lanes._ends_to(from)
+	# Who can wait has the way looked for a few lanes at a time.
+	var bit_by_bit: RefCounted = lanes.Search.new(lanes, from)
+	var goes := 0
+	var apart := 0
+	for lane in lanes.from.size():
+		while bit_by_bit.seek(lane, 5) < 0:
+			goes += 1
+		if bit_by_bit.far[lane] != search.from_end_of(lane):
+			apart += 1
+	t.check(goes > 20 and apart == 0, "looked for a few lanes at a time a way is as long as looked for at once (%d goes, %d lanes apart)" % [goes, apart])
 	var cut_off := 0
 	var off_street := 0
 	var streets := 0
@@ -316,6 +326,19 @@ func _check_layers(t: Node) -> void:
 			longest = piece
 	print("COST a street on a phone's step: %d blocks in %.0f ms, %d pieces, longest %.1f ms: %s" % [_city.built_count(), all / 1000.0, pieces.size(), pieces[longest] / 1000.0, longest])
 	t.check(pieces.size() > 100 and pieces.keys() == again.keys() and pieces[longest] < 8000, "on a phone's step no piece of building is a long one (%.1f ms: %s)" % [pieces[longest] / 1000.0, longest])
+	# Put down there with nothing round you: all the houses in front first, then their small things.
+	_city.settle(Vector3(middle.x + 900.0, 0.2, middle.y))
+	var here := Vector3(middle.x, 0.2, middle.y)
+	var houses := range(_city._middles.size()).filter(func(number: int) -> bool: return _city._off(number, here) < _city.FRONT)
+	var dressed := func() -> int: return houses.filter(func(number: int) -> bool: return _city._built.has(number) and _city._built[number].has_node("Fine")).size()
+	_city._look(here, here)
+	while dressed.call() == 0 and _city._work():
+		pass
+	var without := houses.filter(func(number: int) -> bool: return not _city._built.has(number))
+	var waits: bool = _city.wanting()
+	while _city._work():
+		pass
+	t.check(houses.size() > 3 and without.is_empty() and waits and dressed.call() > 1 and not _city.wanting(), "the houses in front of you all stand before the small things on them, and it is not all there until those are (%d blocks, %d not yet, %d with small things in the end)" % [houses.size(), without.size(), dressed.call()])
 	_city.unhurried = false
 	for n in 40:
 		_city._allowance(1.0 / 60.0)
@@ -324,6 +347,12 @@ func _check_layers(t: Node) -> void:
 		_city._allowance(0.07)
 	var late: float = _city._allowance(0.07)
 	t.check(late < on_time * 0.3 and late > 0.0, "when pictures come late less is built between them, but never nothing (%.1f ms, %.1f on time)" % [late / 1000.0, on_time / 1000.0])
+	_city.unhurried = true
+	_city._held = true
+	var dark: float = _city._allowance(0.07)
+	_city.unhurried = false
+	_city._held = false
+	t.check(dark > on_time and _city._allowance(0.07) <= late, "in the dark after you are put down it takes all the time there is, and in the light no more than before (%.1f ms)" % (dark / 1000.0))
 	_main.quality.apply()
 	_city.settle(_main.player.global_position)
 
