@@ -197,6 +197,23 @@ static func _lid(kind: String, x: float, z: float, rise: float, eaves: float, ma
 	return [roof.shape(), trim.shape(), ends.shape()]
 
 
+## What is solid of a roof one could stand on, or fly into: the corners of each hump of it.
+static func humps(m: Dictionary) -> Array[PackedVector3Array]:
+	var out: Array[PackedVector3Array] = []
+	if float(m["lid"]["rise"]) < 1.2:
+		return out  # (a step: the walls under it will do)
+	var made := lid_of(m, false)
+	var kind: String = m["lid"]["kind"]
+	if kind == "gables" or kind.begins_with("saw"):
+		# (Of these each hump has twelve points to itself: _gable() and _saw() lay them down in turn.)
+		var points: PackedVector3Array = made[0 if kind == "gables" else 2][0]
+		for k in range(0, points.size(), 12):
+			out.append(points.slice(k, k + 12))
+	else:
+		out.append(made[0][0])
+	return out
+
+
 static func _hip(roof: Slopes, trim: Slopes, x: float, z: float, rise: float, eaves: float, near: bool) -> void:
 	var hx := x * 0.5 + eaves
 	var hz := z * 0.5 + eaves

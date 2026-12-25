@@ -139,6 +139,14 @@ static func _put_mass(kit: StreetKit, m: Dictionary) -> void:
 	kit.solid(size - Vector3(gone * 2.0, 0, 0), at)
 	if gone > 0.0:
 		kit.solid(size - Vector3(0, 0, gone * 2.0), at)
+	if m.has("lid") and kit.with_solids:
+		for hump in Buildings.humps(m):
+			var shape := ConvexPolygonShape3D.new()
+			shape.points = hump
+			var node := CollisionShape3D.new()
+			node.shape = shape
+			node.transform = kit.here() * Transform3D(Basis(), m["at"] + Vector3(0, size.y, 0))
+			kit.collision.add_child(node)
 	if m.get("close", false):
 		return
 	if minf(size.x, size.z) - gone * 2.0 > 4.0:
