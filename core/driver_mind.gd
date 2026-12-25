@@ -54,6 +54,16 @@ const PASS_WIDEST := 6.2
 ## Too close behind someone to swing out, or to turn round: back to this from them (m).
 const BACKS_TO := 4.5
 const BACKS_TO_TURN := 6.5
+## Turning, one looks along the turn: how long after stopping for someone standing off to the
+## side of it (s), and how much is left between the sides (m).
+const SEES_ROUND := 1.5
+const TURNS_BY := 0.2
+## An empty car that has held this one up for so long within so many metres, whatever it
+## tried, is shouldered out of the way, this fast (s, m, m/s) and for so long at most (s).
+const SHOULDERS_AFTER := 30.0
+const HELD_UP_WITHIN := 12.0
+const SHOULDERS_AT := 1.5
+const SHOULDERS_FOR := 25.0
 ## Stuck: honks every so often, turns round, and is gone when nobody is looking (s).
 const HONKS_EVERY := 5.0
 const TURNS_AFTER := 20.0
@@ -62,6 +72,8 @@ const UNSEEN := 60.0
 ## A siren this close behind is made room for: over to the kerb by this much (m).
 const HEARS_SIREN := 40.0
 const MAKES_ROOM := 1.35
+## ...but not this near a junction, or in it: there one drives on, and stands in nobody's way.
+const CLEARS_JUNCTION := 14.0
 ## Shots this near scare a driver, for this long; one this near in front of them may leave
 ## the car and run (m, s, m).
 const HEARS_SHOTS := 35.0
@@ -82,6 +94,8 @@ var touching: Node3D
 var aside := 0.0
 ## Whom it is going round.
 var passing: Node3D
+## The empty car it is shouldering out of its way.
+var shoulders: Node3D
 ## Seconds it has been standing behind someone, away from a red light.
 var waited := 0.0
 var at_red := false
@@ -101,6 +115,10 @@ var _passed_for := 0.0
 var _tries_in := 0.0  # seconds until they look again for a way past
 var _crawled := 0.0  # seconds behind someone much slower
 var _backing := false
+var _beside: Node3D  # standing in front of it, but not on the turn it is making
+var _held_up := 0.0  # seconds it could not get away from an empty car
+var _held_at := Vector3.INF
+var _shouldered_for := 0.0
 var _own := 0  # (a number of its own: not everyone loses patience in the same step)
 
 # The line it looks along, as the last look had it.
@@ -127,11 +145,13 @@ func look() -> void:
 	pace = 0.0
 	who = null
 	touching = null
+	if not is_instance_valid(_beside) or pace_of(_beside) > 0.5 or _car._turning.is_empty() or not _car._turning[0]:
+		_beside = null
 	var tree := _car.get_tree()
 	var end: Vector3 = _at + Vector3(_fx, 0.0, _fz) * (_far + _car._front)
 	for group: StringName in [ON_WHEELS, &"vehicle"]:
 		for other: Node3D in Nearby.along(group, _at, end, FOR_PEOPLE):
-			if other != _car and other != passing:
+			if other != _car and other != passing and other != shoulders and other != _beside:
 				_mind(other, gap_to(other))
 	for bar: Node3D in tree.get_nodes_in_group(BARRED):
 		var free := gap_to(bar)
@@ -246,7 +266,7 @@ func drive(wish: float, red: bool, delta: float) -> float:
 		out = minf(out, _behind(gap, pace))
 	elif who and not who.has_method("moving"):
 		out = minf(out, EASES_THROUGH)
-	out = _go_round(out, wish, delta)
+	out = _shoulder_aside(_go_round(out, wish, delta), delta)
 	if holds:
 		return 0.0
 	if is_instance_valid(called_by):
@@ -291,8 +311,12 @@ func _wait(out: float, delta: float) -> void:
 	if first and first.is_in_group(BARRED):
 		waited = 0.0
 		return
+	var before := waited
 	waited += delta * (3.0 if _car._chasing() or _car.hurry else 1.0)
 	_honk_in -= delta
+	if floorf(waited / SEES_ROUND) > floorf(before / SEES_ROUND) and who.has_method("moving") and _car.turns_past(who, TURNS_BY):
+		_beside = who
+		return
 	if waited > WAITS_ON_FOOT and not who.has_method("moving") and not (rage > 0.0 and _is_you(who)):
 		_car._impatient = 2.0
 		waited = WAITS_TRAFFIC
@@ -327,6 +351,48 @@ func _wait(out: float, delta: float) -> void:
 func _turn_back() -> void:
 	if not _car._turning.is_empty() and not _car._turning[0]:
 		_car._turn_due = true
+
+
+## Counts how long an empty car has held it up, waiting, backing off and trying again, and
+## in the end drives on against it at a walk (TrafficCar._shoulder moves it over).
+func _shoulder_aside(out: float, delta: float) -> float:
+	if shoulders == null:
+		if _held_at.distance_to(_car.global_position) > HELD_UP_WITHIN:
+			_held_at = _car.global_position
+			_held_up = 0.0
+		elif who and _left_empty(who) and _car.speed < 1.0 and not at_red and _car._stunned <= 0.0 and not holds:
+			_held_up += delta * (3.0 if _car._chasing() or _car.hurry else 1.0)
+		if _held_up < SHOULDERS_AFTER or who == null or not _left_empty(who):
+			return out
+		if _car.turning_round():
+			_car.rejoin()  # (on ahead, then)
+			look()
+			if who == null or not _left_empty(who):
+				_held_up = 0.0
+				return 0.0
+		shoulders = who
+		_shouldered_for = 0.0
+		passing = null
+		aside = 0.0
+		_backing = false
+		look()
+		return out
+	_shouldered_for += delta
+	var done := _shouldered_for > SHOULDERS_FOR or not is_instance_valid(shoulders) or not shoulders.is_inside_tree() or not _left_empty(shoulders)
+	if not done and _shouldered_for > 1.0:
+		_face_ahead()
+		done = gap_to(shoulders) == INF and _car.clear_of(shoulders)
+	if done:
+		shoulders = null
+		_held_up = 0.0
+		waited = 0.0
+		return out
+	return minf(out, SHOULDERS_AT * clampf(_car.mass / shoulders.mass, 0.4, 1.0))
+
+
+## A car, a van, a bus with nobody in it.
+static func _left_empty(other: Node3D) -> bool:
+	return other.is_in_group("vehicle") and other.driver == null and not other.water and not other.def.get("air", false) and other.dazed.is_empty()
 
 
 ## Two patrol cars after the same one: the second stays behind the first where that stopped.
@@ -364,7 +430,7 @@ func _go_round(out: float, wish: float, delta: float) -> float:
 		if _room_for <= 0.0 and called_by == null:
 			aside = 0.0
 		_tries_in -= delta
-		if who and _car._impatient <= 0.0 and _tries_in <= 0.0 and _fed_up(wish, delta):
+		if who and shoulders == null and _car._impatient <= 0.0 and _tries_in <= 0.0 and _fed_up(wish, delta):
 			if _start_round():
 				_passed_for = 0.0
 			else:
@@ -539,6 +605,8 @@ func _make_room(whose: Node3D) -> void:
 	# From behind, our way: over to the kerb, and stop as it goes by. Coming the other way
 	# or across: slow down, no more.
 	if along < 2.0 and -whose.global_basis.z.dot(forward) > 0.5 and going.dot(forward) > 1.0 and absf(off.dot(_car.global_basis.x)) < 5.0:
+		if _car.straight_on() < CLEARS_JUNCTION:
+			return
 		_room_for = 1.2
 		_siren_near = far < 16.0
 		if not _car._turning.is_empty() and not _car._turning[0]:

@@ -40,6 +40,7 @@ func run(p_t: Node) -> void:
 	await _comes_close()
 	await _stopped_on_its_way_out()
 	await _road_shut()
+	await _boxed_in()
 	await _junction()
 	await _queue()
 	await _on_foot_in_the_lane()
@@ -566,7 +567,33 @@ func _road_shut() -> void:
 	await t.frames(2)
 
 
-## A car left in the middle of a junction: whichever way they go on, they get past it.
+## Boxed in between cars left standing, no way round and none back: in the end the driver
+## leans on the one ahead and is through, and it is moved aside, not wrecked.
+func _boxed_in() -> void:
+	var ahead := _parked("base.hatchback", 24.0)
+	var beside := _parked("base.van", 24.0, "test:beside")
+	beside.global_position -= beside.global_basis.x * 6.0 * main._driving_side()
+	beside.rotation.y += PI * 0.5
+	var behind := _parked("base.van", 10.5, "test:behind")
+	await t.frames(20)
+	var spot := ahead.global_position
+	var car := _driver("base.hatchback", 17.5)
+	var steps := 0
+	while is_instance_valid(car) and steps < 4800 and _along(car) < 36.0:
+		await t.get_tree().physics_frame
+		steps += 1
+	await t.frames(120)
+	t.check(steps > 1200 and steps < 4800, "boxed in between cars left standing, a driver waits, and then shoulders the one ahead over and drives on (after %.0f s, %s)" % [steps / 60.0, [_along(car), car.speed, car.mind.gap, car.mind.waited, car.mind.backing()] if is_instance_valid(car) else "gone"])
+	t.check(ahead.global_position.distance_to(spot) > 0.5 and ahead.health == 100.0 and ahead._model.body.dents.is_empty() and absf(ahead.global_position.y - spot.y) < 0.4,
+			"which is moved over and none the worse for it (%.1f m, health %.0f, %.2f m up)" % [ahead.global_position.distance_to(spot), ahead.health, ahead.global_position.y - spot.y])
+	for one: Node in [car, ahead, beside, behind]:
+		if is_instance_valid(one):
+			one.free()
+	await t.frames(2)
+
+
+## A car left in the middle of a junction: whichever way they go on, they get past it, and
+## to the right, where it is ahead of them but not on their turn, it does not hold them up.
 func _junction() -> void:
 	var lanes: RefCounted = main.traffic.lanes
 	var line: PackedVector3Array = lanes.lines[_lane()]
@@ -584,6 +611,8 @@ func _junction() -> void:
 			await t.get_tree().physics_frame
 			steps += 1
 		t.check(is_instance_valid(car) and steps < 3600 and left.global_position.distance_to(spot) < 0.02, "a car left in the middle of a junction is got past, going %s (after %.0f s)" % [["straight on", "right", "left"][k], steps / 60.0])
+		if k == (1 if main._driving_side() > 0.0 else 2):
+			t.check(steps < 1200, "and does not hold up whoever turns off before it (%.0f s)" % (steps / 60.0))
 		if is_instance_valid(car):
 			car.free()
 		await t.frames(2)
@@ -666,6 +695,23 @@ func _siren() -> void:
 	await t.frames(150)
 	t.check(most > 0.7 and slowest < 3.5, "a driver makes room for a siren behind: %.1f m over to the kerb, down to %.1f m/s" % [most, slowest])
 	t.check(is_instance_valid(car) and car.speed > 3.0 and absf(car._aside) < 0.1, "and drives on in its lane when it has gone")
+	car.free()
+	# Coming up to a junction and through it: on, and out of the siren's way there.
+	var line: PackedVector3Array = main.traffic.lanes.lines[_lane()]
+	var here: float = line[0].distance_to(line[-1])
+	car = _driver("base.sedan", here - 10.0, 7.0)
+	police = _parked("base.police_car", here - 20.0)
+	await t.frames(5)
+	police.siren.switch(true)
+	slowest = 99.0
+	for i in 150:
+		police.speed = 4.0
+		police._speed_seen = 4.0
+		await t.get_tree().physics_frame
+		if car._turning[0]:
+			slowest = minf(slowest, car.speed)
+	police.free()
+	t.check(slowest < 99.0 and slowest > 3.0, "in a junction nobody stands still for a siren behind them (%.1f m/s at the least)" % slowest)
 	car.free()
 
 
