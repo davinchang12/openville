@@ -1,7 +1,9 @@
 extends Node
 ## Day/night cycle: moves the sun and the moon, blends sky and light colors through dawn,
 ## day, golden hour, dusk and night, and tells Materials when windows should glow. The sky
-## itself is core/sky.gd's; this script says each frame what it is like.
+## itself is core/sky.gd's; this script says what it is like.
+
+const Screen := preload("res://core/screen.gd")
 
 signal day_changed(day: int)
 signal hour_changed(hour: int)
@@ -19,6 +21,14 @@ var paused := false
 var sun: DirectionalLight3D
 var sky: Node3D
 var environment: Environment
+
+## Set anew just now: Weather then clouds it over and the sky shows it, once each. Where the
+## device has little to spare that is only every so often (EVERY), and nobody can tell: the sun
+## goes round by a fifth of a degree a second. Weather says when it has to be every picture.
+var fresh := false
+var hurries := false
+const EVERY := 0.1  # s
+var _waited := INF
 
 var _last_hour := -1
 var _mirrored := [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
@@ -77,14 +87,20 @@ func _process(delta: float) -> void:
 		# The clock stands still, the light does not go stale: Weather darkens this frame's
 		# sun and sky in place, so they must be set afresh every frame or its changes pile up
 		# (a cloudy sky grew brighter each frame until the whole picture was white).
-		apply()
+		_in_turn(delta)
 		return
 	var next := time_of_day + delta * 24.0 / (day_length_minutes * 60.0)
 	if next >= 24.0:
 		day += 1
 		day_changed.emit(day)
 	time_of_day = fposmod(next, 24.0)
-	apply()
+	_in_turn(delta)
+
+
+func _in_turn(delta: float) -> void:
+	_waited += delta
+	if hurries or not Screen.sparing or _waited >= EVERY:
+		apply()
 
 
 func set_time(hour: float) -> void:
@@ -127,6 +143,9 @@ func clock_text() -> String:
 func apply() -> void:
 	if sun == null:
 		return
+	fresh = true
+	sky.changed = true
+	_waited = 0.0
 	var k := _sample(time_of_day)
 	sky.zenith = k[0]
 	sky.horizon = k[1]
