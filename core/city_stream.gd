@@ -50,9 +50,11 @@ const FINE_LATER := 45.0
 const BEHIND := 40.0
 ## Of the time between two pictures, what goes to building: in play, while what is right in
 ## front of you (FRONT, m) is missing, and under a menu, when there is nothing to disturb.
+## And put down somewhere in the dark: no picture is seen until it stands there.
 const SHARE := 0.16
 const HURRY := 0.3
 const IN_MENU := 0.5
+const IN_THE_DARK := 1.0
 const FRONT := 45.0
 ## Where pictures come late it is less, down to this much of it; but what is missing right in
 ## front of you is seen for as long as it is, so that is never put off as far.
@@ -334,6 +336,8 @@ func _process(delta: float) -> void:
 ## the next ones. When pictures come late there is less of it at once, and more again only
 ## slowly: a device that cannot keep up sees plain houses for longer, not a stumble.
 func _allowance(delta: float) -> float:
+	if unhurried and _held and not gently:
+		return Screen.between * 1e6 * IN_THE_DARK
 	_behind = lerpf(_behind, minf(delta / Screen.between, 2.0), 0.1)
 	if delta > Screen.between * LATE and not unhurried:
 		_ease *= 0.7
@@ -401,13 +405,15 @@ func _look(eye: Vector3, feet: Vector3, ahead := Vector3.ZERO) -> void:
 			continue
 		var behind := way.dot(here - eye_flat) < 0.0 and off > 15.0
 		var put_off := BEHIND if behind else 0.0
-		var small := missing & 1 << MeshBatcher.FINE if missing & 1 << MeshBatcher.MAIN else missing
+		# (On a phone the walls by themselves: both in one go is less work, but there you would
+		# wait for it.)
+		var small := missing if not missing & 1 << MeshBatcher.MAIN else missing & 1 << MeshBatcher.FINE if reach < PHONE else 0
 		var walls := missing & ~small
 		if walls:
 			urgent[Vector2i(number, walls)] = off + put_off
 			_wanted.append(Vector2i(number, walls))
 		if small:
-			# (Whoever had neither has all the walls in front of him first, and then these.)
+			# (Where neither was there, all the walls in front of you come first, and then these.)
 			urgent[Vector2i(number, small)] = put_off + (FRONT + off * 0.01 if walls or _bare.has(number) else off + FINE_LATER)
 			_wanted.append(Vector2i(number, small))
 		if (walls or _bare.has(number)) and not behind:
@@ -471,7 +477,7 @@ func _work() -> bool:
 		var middle := Vector3(_middles[number].x, 0, _middles[number].y)
 		var layers := _wanted_layers(minf(_eye.distance_to(middle), _feet.distance_to(middle))) & ~int(_layers.get(number, 0))
 		_making_layers = layers & next.y
-		if _making_layers & 1 << MeshBatcher.MAIN and layers & 1 << MeshBatcher.FINE:
+		if _making_layers & 1 << MeshBatcher.MAIN and layers & ~_making_layers & 1 << MeshBatcher.FINE:
 			_bare[number] = true
 		if _making_layers != 0:
 			_making = CityBlock.new(lots, lots.by_number[number], ground_at, _making_layers, PHONE_PIECE if reach < PHONE else (0 if shadows else PIECE))
