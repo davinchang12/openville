@@ -1054,7 +1054,7 @@ func _go_on(delta: float) -> void:
 		return  # (it has left the traffic)
 	if _on_road:
 		_keep_to_the_road()
-	_rolling = (global_position - from) / delta if _waits and speed != 0.0 else Vector3.ZERO
+	_rolling = (global_position - from) / delta if speed != 0.0 else Vector3.ZERO
 	if is_instance_valid(mind.shoulders):
 		_shoulder(mind.shoulders, delta)
 	elif is_instance_valid(mind.touching) or is_instance_valid(mind.passing):
