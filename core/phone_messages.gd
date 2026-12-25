@@ -28,7 +28,7 @@ func _message(missions: Node, one: Dictionary) -> void:
 	var head := HBoxContainer.new()
 	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(head)
-	var who := Style.label(Content.display_name(Content.people.get(one["from"], {})), 15, Style.TEXT, true)
+	var who := Style.label(missions.called(one["from"]), 15, Style.TEXT, true)
 	who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	who.clip_text = true
 	who.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS

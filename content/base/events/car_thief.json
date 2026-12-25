@@ -7,20 +7,16 @@
  "weight": 2.5,
  "place": "corner",
  "mark": "trouble",
- "speaker": "bystander",
+ "about": "thief",
  "cars": [
   {
    "ahead": 0
   }
  ],
- "goal": {
-  "do": "stop",
-  "seconds": 35,
-  "reward": 30
- },
  "cast": [
   {
    "as": "thief",
+   "name": "event_thief",
    "at": [
     0,
     -1.1
@@ -29,10 +25,140 @@
    "faces": "car",
    "prop": "tool",
    "foul": true,
-   "drives": true,
+   "drives": 0,
    "look": {
     "shirt": "dark"
    }
   }
- ]
+ ],
+ "speaker": "bystander",
+ "stages": {
+  "at_it": {
+   "say": "start",
+   "next": [
+    {
+     "if": "taken",
+     "to": "yours"
+    },
+    {
+     "if": "down",
+     "who": "thief",
+     "to": "caught"
+    },
+    {
+     "if": "scared",
+     "who": "thief",
+     "to": "runs"
+    },
+    {
+     "if": "beside",
+     "who": "thief",
+     "near": 5,
+     "to": "runs"
+    },
+    {
+     "if": "time",
+     "seconds": 35,
+     "to": "gone"
+    }
+   ]
+  },
+  "runs": {
+   "say": "seen",
+   "by": "thief",
+   "cast": {
+    "thief": {
+     "wants": "run",
+     "prop": "tool"
+    }
+   },
+   "next": [
+    {
+     "if": "taken",
+     "to": "yours"
+    },
+    {
+     "if": "caught",
+     "who": "thief",
+     "to": "caught"
+    },
+    {
+     "if": "got_away",
+     "who": "thief",
+     "metres": 40,
+     "to": "chased_off"
+    },
+    {
+     "if": "time",
+     "seconds": 40,
+     "to": "chased_off"
+    }
+   ]
+  }
+ },
+ "ends": {
+  "caught": {
+   "say": "caught",
+   "by": "thief",
+   "good": true,
+   "cast": {
+    "thief": {
+     "wants": "give_up",
+     "seconds": 12
+    }
+   },
+   "after": [
+    {
+     "do": "word",
+     "who": "event_car_owner",
+     "line": "event_car_thief_word",
+     "days": [
+      1,
+      2
+     ],
+     "money": 70
+    },
+    {
+     "do": "police",
+     "by": 1
+    }
+   ]
+  },
+  "chased_off": {
+   "say": "chased_off",
+   "good": true,
+   "after": [
+    {
+     "do": "word",
+     "who": "event_car_owner",
+     "line": "event_car_thief_word",
+     "days": [
+      1,
+      2
+     ],
+     "money": 25
+    }
+   ]
+  },
+  "yours": {
+   "say": "yours",
+   "by": "thief",
+   "after": [
+    {
+     "do": "knows",
+     "who": "thief",
+     "line": "event_car_thief_again",
+     "days": 5
+    }
+   ]
+  },
+  "gone": {
+   "say": "lost",
+   "cast": {
+    "thief": {
+     "wants": "drive"
+    }
+   }
+  }
+ }
 }

@@ -17,6 +17,8 @@ const TABLE := {
 	"run_over": {"heat": 1.0, "reported": 20.0, "heard": 0.0, "words": "run_over"},
 	"run_over_cop": {"heat": 3.0, "reported": 20.0, "heard": 0.0, "words": "run_over"},
 	"hit_and_run": {"heat": 1.0, "reported": 20.0, "heard": 0.0, "words": "hit_and_run"},
+	# What was somebody's in the street, and is yours now (core/random_events.gd).
+	"theft": {"heat": 1.0, "reported": 20.0, "heard": 0.0, "words": "theft"},
 	"break_in": {"heat": 1.0, "reported": 20.0, "heard": 0.0, "words": "break_in"},
 	"car_alarm": {"heat": 1.0, "reported": 20.0, "heard": 50.0, "words": "break_in"},
 	"house_alarm": {"heat": 1.0, "reported": 20.0, "heard": 50.0, "words": "break_in"},

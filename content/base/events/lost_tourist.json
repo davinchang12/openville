@@ -7,16 +7,11 @@
  "weight": 2.5,
  "place": "corner",
  "mark": "help",
- "speaker": "event_tourist",
- "goal": {
-  "do": "bring",
-  "who": "tourist",
-  "seconds": 240,
-  "reward": 35
- },
+ "about": "tourist",
  "cast": [
   {
    "as": "tourist",
+   "name": "event_tourist",
    "at": [
     0,
     0
@@ -26,5 +21,123 @@
     "shirt": "mustard"
    }
   }
- ]
+ ],
+ "stages": {
+  "lost": {
+   "say": "start",
+   "by": "tourist",
+   "next": [
+    {
+     "if": "hurt",
+     "who": "tourist",
+     "to": "worse"
+    },
+    {
+     "if": "beside",
+     "who": "tourist",
+     "near": 3.2,
+     "to": "with_you"
+    },
+    {
+     "if": "time",
+     "seconds": 100,
+     "to": "asked_others"
+    }
+   ]
+  },
+  "with_you": {
+   "goal": "somewhere",
+   "asks": "event_take_me",
+   "by": "tourist",
+   "cast": {
+    "tourist": {
+     "wants": "follow"
+    }
+   },
+   "next": [
+    {
+     "if": "hurt",
+     "who": "tourist",
+     "to": "worse"
+    },
+    {
+     "if": "arrived",
+     "who": "tourist",
+     "to": "there"
+    },
+    {
+     "if": "got_away",
+     "who": "tourist",
+     "metres": 45,
+     "to": "left_standing"
+    },
+    {
+     "if": "time",
+     "seconds": 300,
+     "to": "left_standing"
+    }
+   ]
+  }
+ },
+ "ends": {
+  "there": {
+   "say": "there",
+   "by": "tourist",
+   "good": true,
+   "money": 35,
+   "cast": {
+    "tourist": {
+     "wants": "",
+     "pose": "film",
+     "faces": "",
+     "seconds": 10
+    }
+   },
+   "after": [
+    {
+     "do": "word",
+     "who": "tourist",
+     "line": "event_lost_tourist_word",
+     "days": [
+      1,
+      4
+     ]
+    }
+   ]
+  },
+  "left_standing": {
+   "say": "left",
+   "by": "tourist",
+   "cast": {
+    "tourist": {
+     "wants": "",
+     "pose": "stand",
+     "seconds": 4
+    }
+   },
+   "after": [
+    {
+     "do": "knows",
+     "who": "tourist",
+     "line": "event_lost_tourist_you",
+     "days": 3
+    }
+   ]
+  },
+  "asked_others": {
+   "say": "lost",
+   "by": "tourist"
+  },
+  "worse": {
+   "after": [
+    {
+     "do": "knows",
+     "who": "tourist",
+     "line": "event_lost_tourist_scared",
+     "days": 4,
+     "glad": false
+    }
+   ]
+  }
+ }
 }
