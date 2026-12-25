@@ -19,7 +19,7 @@ from validate_story import Story, check_strings
 ROOT = Path(__file__).resolve().parent.parent / "content"
 
 KNOWN_TAGS = {"pickable", "edible", "vendor", "deliverable", "dropoff", "wearable", "sleep", "wardrobe", "cash", "board", "relic"}
-PART_TYPES = {"box", "rounded", "loft", "wheel", "cylinder", "cone", "sphere", "capsule", "prism", "seat"}
+PART_TYPES = {"box", "rounded", "loft", "wheel", "cylinder", "cone", "sphere", "capsule", "prism", "seat", "ring"}
 MATERIALS = {"paint", "lacquer", "concrete", "asphalt", "glass", "window", "light", "metal", "plastic", "wood", "foliage", "cloth", "skin", "rubber", "dark", "sign", "carpaint", "cabin"}
 # What a part of a vehicle can be made of: the finishes in core/car_paint.gd, and lamps.
 CARPAINT_FINISHES = {"carpaint", "plastic", "metal", "glass", "rubber", "dark", "cloth", "wood", "paint", "light", "cabin"}
@@ -78,6 +78,11 @@ def check_model(path: Path, model, palette: set, max_size: float) -> None:
                 err(path, f"{where}.size values must be between 0 and {max_size} m")
             elif part.get("type") == "rounded" and not (is_number(part.get("radius", 0.05)) and 0 < part.get("radius", 0.05) <= min(part["size"]) / 2):
                 err(path, f"{where}.radius must be above 0 and at most half the smallest size")
+            elif part.get("type") == "ring":
+                if part["size"][0] != part["size"][1]:
+                    err(path, f"{where}.size must be [diameter, diameter, depth]")
+                if not (is_number(part.get("hole")) and 0 < part["hole"] < part["size"][0]):
+                    err(path, f"{where}.hole must be above 0 and less than the ring's diameter")
             elif part.get("type") == "seat":
                 if part.get("places", 1) not in (1, 2):
                     err(path, f"{where}.places must be 1 or 2")

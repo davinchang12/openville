@@ -36,7 +36,7 @@ Thanks for helping build the city! Most contributions are **content**: plain JSO
 |---|---|
 | `id` | `<base or region>.<snake_case_name>`, unique |
 | `name` | Display name per language. `en` is required, others optional |
-| `model.parts` | Up to 16 parts (a vehicle 30): `box`, `rounded` (a box with its edges rounded, `radius` in meters), `cylinder`, `cone`, `sphere`, `capsule`, `prism`, `seat` (looks along -Z: `places` 1 or 2, `shell` the color of its back), and `loft` and `wheel` (see [Draw a car](#draw-a-car)) |
+| `model.parts` | Up to 16 parts (a vehicle 30): `box`, `rounded` (a box with its edges rounded, `radius` in meters), `cylinder`, `cone`, `sphere`, `capsule`, `prism`, `seat` (looks along -Z: `places` 1 or 2, `shell` the color of its back), `ring` (looks along -Z: `size` `[diameter, diameter, depth]`, `hole` how wide the opening is), and `loft` and `wheel` (see [Draw a car](#draw-a-car)) |
 | part `size` | Meters `[x, y, z]`. Cylinders/spheres/capsules use `x` as diameter, `y` as height |
 | part `offset` | Center of the part. The item's origin is on the ground, so a 1 m tall box sits at `y = 0.5` |
 | part `rot` | Rotation in degrees `[x, y, z]` |
