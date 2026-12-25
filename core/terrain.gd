@@ -13,6 +13,7 @@ extends Node3D
 ##   shapes, whatever their kind in one draw for a quarter of a tile (plants.gd). Which of
 ##   the two a tree is, it knows by itself (swaps.gdshaderinc). What grows low is about you
 ##   only (undergrowth.gd).
+## - What of the trees stops whoever runs into them is up about you only (trunks.gd).
 ## - However slow that is, there is ground to stand on: where a near tile is still missing
 ##   under whoever the terrain follows, or just ahead of them, a small patch of its
 ##   collision is laid at once.
@@ -23,6 +24,7 @@ const Quality := preload("res://core/quality.gd")
 const GroundShade := preload("res://core/ground_shade.gd")
 const Screen := preload("res://core/screen.gd")
 const Undergrowth := preload("res://core/undergrowth.gd")
+const Trunks := preload("res://core/trunks.gd")
 
 const TILE := 256.0
 const FAR_CELLS := 16
@@ -46,6 +48,10 @@ const PLANTS_NEAR_LEAST := 36.0
 const PLANTS_FAR := 430.0
 ## Meta of what draws trees: true for those in full.
 const IN_FULL := &"in_full"
+## And of those which kind it draws, and which square of the tile.
+const DRAWS := &"draws"
+## A sapling that is run down lies there in so long (s).
+const FALLS := 0.4
 
 ## Where there are no threads: how long a frame may work on a tile, and when pictures come
 ## late as it is.
@@ -92,10 +98,13 @@ var _waited := 0  # so many pictures there was no room for the next plants
 var _swap := PLANTS_NEAR
 var _reach := PLANTS_FAR
 var _undergrowth: Undergrowth
+var _falling: Array[Array] = []  # [who draws it, which of them, how it stood, how it lies, how long (s)]
 
 
 func setup(p_gen: RefCounted) -> void:
 	gen = p_gen
+	add_to_group("terrain")
+	Trunks.clear()
 	tiles_per_side = int(ceil(gen.size / TILE))
 	var world_min: Vector2 = gen.origin - Vector2.ONE * gen.size * 0.5
 	_first_tile = Vector2i(floori(world_min.x / TILE), floori(world_min.y / TILE))
@@ -199,6 +208,8 @@ func _physics_process(_delta: float) -> void:
 	if subject == null:
 		return
 	var here := subject.global_position
+	Trunks.stand_about(self, here, subject.get("velocity") as Vector3)
+	_lay_over()
 	for key in _missing_ground(here):
 		_lay_patch(key)
 	var ahead := _missing_ground(here + (subject.get("velocity") as Vector3) * LEAD)
@@ -256,6 +267,7 @@ func _exit_tree() -> void:
 		_task_id = -1
 	if _ground:
 		_ground.free()
+	Trunks.clear()
 
 
 func _finish_tile() -> void:
@@ -294,9 +306,10 @@ func _install(tile: Tile) -> void:
 func _plant(tile: Tile, kind: String) -> void:
 	if not _near.has(tile.key):
 		return
-	for square: PackedFloat32Array in tile.plants[kind]:
+	for k in tile.plants[kind].size():
+		var square: PackedFloat32Array = tile.plants[kind][k]
 		if not square.is_empty():
-			_draw_plants(tile.key, square, Plants.mesh(kind, true), Plants.near_material(), true)
+			_draw_plants(tile.key, square, Plants.mesh(kind, true), Plants.near_material(), true).set_meta(DRAWS, [kind, k])
 
 
 func _plant_from_afar(tile: Tile) -> void:
@@ -323,6 +336,7 @@ func _update_wanted(pos: Vector3) -> void:
 		if not _is_wanted(key):
 			_near[key].queue_free()
 			_near.erase(key)
+			Trunks.take_up(key)
 			_undergrowth.take_up(key)
 			_show_far_round(key)
 	for key: Vector2i in _patches.keys():
@@ -353,6 +367,7 @@ func _install_near(tile: Tile) -> void:
 			node.add_child(shade)
 	add_child(node)
 	_near[tile.key] = node
+	Trunks.lay(tile)
 	_undergrowth.lay(tile.key, tile.card, tile.has)
 	_show_far_round(tile.key)
 	for key: Vector2i in _patches.keys():
@@ -518,6 +533,80 @@ func has_tree(at: Vector3, within: float) -> bool:
 			if tile and tile.has_tree(spot, within):
 				return true
 	return false
+
+
+## A sapling or a bush goes down under whoever drives over it, the way they go, and stays down.
+## `i`: where it is in what Trunks.cells() gave.
+func run_down(tile: Tile, cell: Vector2i, i: int, way: Vector3) -> void:
+	var of: PackedFloat32Array = tile.standing[cell]
+	var kind: Plants.Grower = tile.kind_of(int(of[i + 6]))
+	var stood := Transform3D(Basis(Vector3.UP, of[i + 5]).scaled(Vector3(of[i + 3], of[i + 3] * of[i + 4], of[i + 3])), Vector3(of[i], of[i + 2], of[i + 1]))
+	var over := Vector3.UP.cross(Vector3(way.x, 0.0, way.z)).normalized()
+	# (A bush is as wide as it is high: it is pressed flat more than laid over.)
+	var flat := Vector3(1.0, 0.4, 1.0) if kind.under.x > 1.2 else Vector3.ONE
+	var lies := Transform3D(Basis(over, 0.5 if kind.under.x > 1.2 else 1.36) * stood.basis.scaled(flat), stood.origin)
+	var nth := int(of[i + 8])
+	var square := int(of[i + 7])
+	tile.laid_over(cell, i, lies)
+	var many := _draws(tile, kind.id, square)
+	if many:
+		_falling.append([many, nth, stood, lies, 0.0])
+
+
+## What draws the plants of a kind in one square of a tile, or null.
+func _draws(tile: Tile, id: String, square: int) -> MultiMeshInstance3D:
+	for many: Node in _near[tile.key].get_children() if _near.has(tile.key) else []:
+		if many.has_meta(DRAWS) and many.get_meta(DRAWS)[0] == id and many.get_meta(DRAWS)[1] == square:
+			return many
+	return null
+
+
+## A bush the camera would stand in: so much of it (0 to 1) is not drawn.
+func draw_in(tile: Tile, cell: Vector2i, i: int, much: float) -> void:
+	var of: PackedFloat32Array = tile.standing[cell]
+	if of[i + 3] <= 0.0:
+		return  # (run down meanwhile)
+	var many := _draws(tile, tile.kind_of(int(of[i + 6])).id, int(of[i + 7]))
+	if many:
+		var size := Vector3(of[i + 3], of[i + 3] * of[i + 4], of[i + 3]) * maxf(1.0 - much, 0.02)
+		many.multimesh.set_instance_transform(int(of[i + 8]), Transform3D(Basis(Vector3.UP, of[i + 5]).scaled(size), Vector3(of[i], of[i + 2], of[i + 1])))
+
+
+func _lay_over() -> void:
+	if _falling.is_empty():
+		return
+	for one: Array in _falling.duplicate():
+		one[4] += get_physics_process_delta_time()
+		var share := clampf(one[4] / FALLS, 0.0, 1.0)
+		var many: Variant = one[0]
+		if is_instance_valid(many):
+			var stood: Transform3D = one[2]
+			var lies: Transform3D = one[3]
+			var basis_now := Basis(stood.basis.x.lerp(lies.basis.x, share), stood.basis.y.lerp(lies.basis.y, share), stood.basis.z.lerp(lies.basis.z, share))
+			(many as MultiMeshInstance3D).multimesh.set_instance_transform(one[1], Transform3D(basis_now, stood.origin))
+		if share >= 1.0:
+			_falling.erase(one)
+
+
+## No tree grows on these strips from now on (WorldGen.cut): a race goes there. The tiles they
+## cross are worked out anew the next time they are wanted.
+func cut(strips: Array) -> void:
+	while _tile or not _left.is_empty():
+		if _task_id != -1:
+			WorkerThreadPool.wait_for_task_completion(_task_id)
+			_task_id = -1
+			_finish_tile()
+		_work(0)
+	gen.cut.append_array(strips)
+	for key: Vector2i in _near.keys():
+		var tile: Tile = _kept.get(key)
+		if tile == null or not tile.is_as_it_would_be(gen):
+			_near[key].queue_free()
+			_near.erase(key)
+			Trunks.take_up(key)
+			_undergrowth.take_up(key)
+			_show_far_round(key)
+	_player_tile = Vector2i(999999, 999999)
 
 
 ## What grows low, for whoever checks where.

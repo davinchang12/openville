@@ -102,8 +102,13 @@ func around(piece: Rect2) -> RefCounted:
 	out._islands = _islands.filter(func(isl: Vector3) -> bool: return RoadNetwork.reaches(piece, Vector2(isl.x, isl.y), isl.z * 1.31))
 	if roads:
 		out.roads = roads.around(piece)
+	out.cut = cut_in(piece)
 	out.keeps = keeps.filter(func(one: Keep) -> bool: return RoadNetwork.reaches(piece, one.at, one.far))
 	return out
+
+
+func cut_in(piece: Rect2) -> Array[Keep]:
+	return cut.filter(func(one: Keep) -> bool: return RoadNetwork.reaches(piece, one.at, one.far))
 
 
 ## Another of the same script with the same in each of its variables.
@@ -288,6 +293,9 @@ class Keep extends RefCounted:
 
 ## Every such place: houses, yards, filling stations, trodden paths. Put in whole, like `bare`.
 var keeps: Array[Keep] = []
+## And strips where only trees do not grow: the way of a race over the country, once it is
+## known (core/terrain.gd, cut).
+var cut: Array[Keep] = []
 
 
 ## Told once the towns stand. `buildings`: core/settlement_builder.gd's, each with its corners

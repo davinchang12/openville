@@ -689,7 +689,7 @@ func _ask(all: Array, i: int) -> bool:
 
 ## Can you see it from where you are? (Over the roof of a car, where one is in it: that you see.)
 func _in_sight(at: Vector3) -> bool:
-	return world.wanted._clear_line(world.wanted.player_position(), at + Vector3.UP * (1.2 if not cars.is_empty() else 0.0))
+	return world.wanted._clear_line(world.wanted.player_position(), at + Vector3.UP * (1.2 if not cars.is_empty() else 0.0), false)
 
 
 ## The next stage, or how it ends.

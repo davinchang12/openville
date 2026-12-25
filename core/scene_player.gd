@@ -14,6 +14,7 @@ extends Node3D
 ## have them. You cannot move while it lasts and nothing can happen to you.
 
 const Places := preload("res://core/places.gd")
+const Trunks := preload("res://core/trunks.gd")
 
 ## How high each black bar is, as a share of the screen.
 const BARS := 0.125
@@ -188,7 +189,7 @@ func _aim() -> void:
 	var share := smoothstep(0.0, 1.0, clampf(_time / maxf(_whole, 0.1), 0.0, 1.0))
 	var from := _at(shot["from"]).lerp(_at(shot.get("to", shot["from"])), share)
 	var look := _at(shot["look"]).lerp(_at(shot.get("look_to", shot["look"])), share)
-	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(look, from, 1))
+	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(look, from, 1 | Trunks.LAYER))
 	if not hit.is_empty() and look.distance_to(hit["position"]) > 1.0:
 		from = hit["position"] + (look - from).normalized() * 0.3
 	_clear_the_view(from, look)

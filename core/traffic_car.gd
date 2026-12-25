@@ -19,6 +19,7 @@ const VehicleGears := preload("res://core/vehicle_gears.gd")
 const LightBar := preload("res://core/light_bar.gd")
 const Pursuit := preload("res://core/pursuit.gd")
 const Screen := preload("res://core/screen.gd")
+const Trunks := preload("res://core/trunks.gd")
 const CarCrew := preload("res://core/car_crew.gd")
 const CarWindow := preload("res://core/car_window.gd")
 
@@ -60,6 +61,7 @@ var mind: RefCounted
 ## over at the kerb for a siren.
 var _aside := 0.0
 var _out := Vector3.ZERO
+var _astray := false  # on its way back to the lanes from beside the road
 var _way := 0.0  # which way its lane runs under it, eased round corners
 var _model: Node3D
 var _gears: RefCounted
@@ -839,6 +841,7 @@ func _heading_for() -> Vector3:
 
 ## Off its lanes (it has been driving after you): onto the nearest that goes its way.
 func rejoin() -> void:
+	_astray = true
 	_waypoints.clear()
 	_turning.clear()
 	_lane_of.clear()
@@ -1258,6 +1261,7 @@ func _along(delta: float) -> void:
 		_turning.pop_front()
 		_lane_of.pop_front()
 		_bends_known = false
+		_astray = false
 		_along(delta)
 		return
 
@@ -1314,7 +1318,13 @@ func _along(delta: float) -> void:
 	# (To put a car where it is already costs as much as to move it: all that is on it is told.)
 	if _aside == 0.0 and before == 0.0:
 		_way = heading
-		if step != 0.0:
+		if step != 0.0 and _astray:
+			# (Back to the road from where it was after you: round the trunks there.)
+			var bent := Trunks.past(global_position, dir * step, Pursuit.HALF, to_target.length(), get_instance_id())
+			global_position += bent
+			if bent != Vector3.ZERO:
+				heading = atan2(-bent.x, -bent.z)
+		elif step != 0.0:
 			global_position += dir * step
 	else:
 		if step != 0.0:  # (standing, it stays where it is: turning this takes it sideways)

@@ -92,6 +92,23 @@ static func meet(one: Node3D, other: Node3D, delta: float) -> Dictionary:
 	return hit
 
 
+## The same for one that runs into something thin that does not move, a trunk, at `at`: hit with its
+## middle it stops, with a corner it is turned round it and goes on. `normal` is away from it,
+## `going` how it moved before. Returns how hard that was, as the speed of a crash into a wall (m/s).
+static func post(one: Node3D, at: Vector3, normal: Vector3, going: Vector3, turns_most: float) -> float:
+	var arm := at - one.global_position
+	var turning: float = one.spinning()
+	var closing := -(going + Vector3(turning * arm.z, 0.0, -turning * arm.x)).dot(normal)
+	if closing <= 0.0:
+		return 0.0
+	var lever := arm.cross(normal).y
+	var turns := inertia(one)
+	var change: float = (1.0 + BOUNCE) * closing / (1.0 + one.mass * lever * lever / turns)
+	var about: float = change * one.mass * lever / turns
+	one.shove(normal * change, clampf(about, -turns_most, turns_most))
+	return change / (1.0 + BOUNCE)
+
+
 ## How hard it is to turn (kg m²): that of a box this big, this heavy.
 static func inertia(who: Node3D) -> float:
 	var size: Vector3 = who.hull.size

@@ -34,6 +34,7 @@ const PhoneScript := preload("res://core/phone.gd")
 const RouteScript := preload("res://core/route.gd")
 const WorldGen := preload("res://core/world_gen.gd")
 const TerrainScript := preload("res://core/terrain.gd")
+const Trunks := preload("res://core/trunks.gd")
 const RoadsideScript := preload("res://core/roadside.gd")
 const RoadMeshScript := preload("res://core/road_mesh.gd")
 const SettlementBuilder := preload("res://core/settlement_builder.gd")
@@ -822,7 +823,7 @@ func _add_cop(block: Vector2i, backup: bool, role := &"officer", corner := -1) -
 ## `half_wide`: how far its side is from its middle.
 func put_out(driver: Dictionary, spot: Transform3D, from: Node3D, rear := 0.0, half_wide := 0.9) -> Node3D:
 	var out := maxf(0.9, half_wide) + 0.5
-	var door: Vector3 = spot.origin - spot.basis.x * out * _driving_side()
+	var door: Vector3 = Trunks.beside(spot.origin - spot.basis.x * out * _driving_side())
 	if driver["role"] == &"officer":
 		return spawn_cop_at(door)  # (as anyone sent for a chase: out of `_cop_rng`)
 	var someone: Node3D = PersonScript.new()
@@ -870,6 +871,7 @@ func spawn_backup_cop(near: Vector3) -> Node3D:
 ## home when the chase is over.
 func spawn_cop_at(pos: Vector3, role := &"officer") -> Node3D:
 	var cop: Node3D = _add_cop(_plan().nearest_block(Vector2(pos.x, pos.z)), true, role)
+	pos = Trunks.beside(pos)
 	# (On the ground there: out of town a road can be metres above the city's streets.)
 	var ground: float = cop._footing(pos)
 	cop.global_position = Vector3(pos.x, pos.y if is_nan(ground) else ground, pos.z)

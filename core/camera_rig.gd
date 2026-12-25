@@ -10,6 +10,7 @@ extends Node3D
 const Cockpit := preload("res://core/cockpit.gd")
 const Settings := preload("res://core/settings.gd")
 const CameraRoom := preload("res://core/camera_room.gd")
+const CameraWood := preload("res://core/camera_wood.gd")
 const MOUSE_SENSITIVITY := 0.0035
 ## Where each style looks from: how far back, how far up and to the right of the target's
 ## feet the point is that it turns about (m), how wide it sees (degrees), and how closely it
@@ -89,6 +90,7 @@ var _up := 0.0
 var _behind := false
 var _length := 5.0  # how far back it wants to be: vehicles and walls make it less
 var _room := CameraRoom.new()
+var _wood := CameraWood.new()
 var _no_room := false
 var _over := 0.0  # 0: behind you, 1: up over you
 var _cut := true  # it is somewhere else from one picture to the next
@@ -253,10 +255,22 @@ func _process(delta: float) -> void:
 	# High up nothing is close, and what lies flat on the ground far below (a runway on the
 	# grass) is told from it only by a depth that does not begin at the camera's nose.
 	var aloft: bool = target.high_up() if target.has_method("high_up") else true if target.get("seen_from") else false
+	var terrain: Node = get_tree().get_first_node_in_group("terrain")
+	var long := _length
+	if first or aloft or terrain == null:
+		_wood.forget(terrain)
+	else:
+		var clear := _wood.under(long, tilt)
+		var held := _spring.get_hit_length() if _spring.get_hit_length() < _spring.spring_length - 0.05 else clear.x
+		_wood.update(terrain, global_position, global_position + global_basis * Vector3(0.0, -sin(clear.y), cos(clear.y)) * minf(held, clear.x), long, delta, _cut)
+		clear = _wood.under(long, tilt)
+		_camera.h_offset += _wood.aside.dot(Vector2(global_basis.x.x, global_basis.x.z))
+		long = clear.x + _wood.aside.dot(Vector2(global_basis.z.x, global_basis.z.z))
+		tilt = clear.y
 	if first or aloft:
 		_room.forget()
 	else:
-		_room.update(target, global_position, global_position - global_basis.x * _right, global_basis * Vector3(0.0, -sin(tilt), cos(tilt)), _length, delta, _cut)
+		_room.update(target, global_position, global_position - global_basis.x * _right, global_basis * Vector3(0.0, -sin(tilt), cos(tilt)), long, delta, _cut)
 		_room.see_past(_camera)
 	var seen := get_viewport().get_visible_rect().size
 	var nearest := minf(NO_ROOM, PAST_SHOULDER * seen.y / (seen.x * tan(deg_to_rad(_camera.fov * 0.5))))
@@ -267,7 +281,7 @@ func _process(delta: float) -> void:
 	var up_there := smoothstep(0.0, 0.6, _over)
 	_spring.rotation.x = lerpf(tilt, OVERHEAD, up_there)
 	_camera.rotation.x = up_there * (clampf(DOWN_AT + (tilt + 0.35) * 0.3, -1.4, -1.05) - OVERHEAD)
-	_spring.spring_length = lerpf(minf(_length, _room.room), OVER_YOU, smoothstep(0.5, 1.0, _over))
+	_spring.spring_length = lerpf(minf(long, _room.room), OVER_YOU, smoothstep(0.5, 1.0, _over))
 	_camera.near = 0.5 if aloft and not first else 0.05
 
 
