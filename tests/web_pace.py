@@ -40,7 +40,10 @@ from playwright.sync_api import sync_playwright
 # How long a picture takes swings by itself, on a slow machine most: one that is a little late
 # has three steps of the game to make up instead of two, which makes it later still. So two
 # builds are told apart by what a picture would take with the usual "steps" in it, and by the
-# median of up to three goes each.
+# mean of up to three goes each. (December 2026, four machines with six goes of one phone build
+# and three of one made half as dear again in a chase, in every order they could have come:
+# the build against itself red in none of 2880, where one go against one had 330; the dearer
+# one red in all 2880. One that is a third dearer is missed about one time in three.)
 SLOWER = 1.25  # times main, over all goes: too slow
 SUSPECT = 1.15  # and from here on they are played again
 TURNS = [["main", "this"], ["main"], ["this", "main"]]  # after a first go of this one; on to the next while something is suspect
@@ -84,7 +87,7 @@ LIMITS = {
 }
 DEARER, PERHAPS, ONCE, FINE = "too slow", "cannot be told from chance", "in one go only", "as on main"
 COMPARED = ["#### Held against main, by turns on this machine: {order}", "",
-            "Whether what is over a limit is this build's doing is told by the medians of these goes: over {slower} times main is too slow. "
+            "Whether what is over a limit is this build's doing is told by the mean of these goes: over {slower} times main is too slow. "
             "Over {again} times, both are played again, up to three goes each. (Evened out: as if every picture had the usual number of steps of the game in it.)", "",
             "| what is over a limit | this, as it came | this, evened out | main, evened out | times main | |", "|---|---|---|---|---|---|"]
 PARTS = ["steps", "physics", "scripts", "rest", "draw"]
@@ -380,9 +383,9 @@ def held_against(ours: list, theirs: list, limits: dict) -> list:
     def judge(name: str, what: str, took: list, here: list, there: list, dearer, form: str) -> None:
         if max(took) <= limits[what]:
             return
-        middle, other = statistics.median(here), statistics.median(there)
+        middle, other = statistics.mean(here), statistics.mean(there)
         once = ONCE if dearer(max(here), max(there), SLOWER) else FINE
-        if statistics.median(took) <= limits[what]:
+        if statistics.mean(took) <= limits[what]:
             verdict = once
         elif dearer(middle, other, SLOWER):
             verdict = DEARER
