@@ -1,202 +1,279 @@
 extends Node3D
 ## Things that happen in the street by themselves, one at a time: a bag is snatched, a car
-## will not start, two come to blows. Each is a small story told by data
-## (content/**/events/*.json) that you may step into or walk past; it goes on, or comes to
-## nothing, without you.
+## will not start, a till is emptied by somebody who is not you. Each is a small story told by
+## data (content/**/events/*.json): the stages it goes through, what takes it from one to the
+## next (core/event_rules.gd), and the ways it can end, with what is left of each afterwards
+## (core/aftermath.gd). It goes on, or comes to nothing, without you.
 ##
 ##   "hours", "weight", "dry", "districts"   as a scenario's (core/scenarios.gd)
-##   "place"    where: corner, front, wall (the spots of core/scenarios.gd)
-##   "mark"     "help" or "trouble": the dot on the map
-##   "cars"     [{"id" (leave out: any the region's traffic has), "ahead" (m along the road)}],
-##              standing at the kerb there
-##   "cast"     who is in it: {"as", "name" (a line's key: who says it), "at" ([along the
-##              pavement, towards the houses] in m), "pose", "prop", "faces" (another of the
-##              cast, or "car"), "look", "wants" (what they do, below), "foul" (they are up
-##              to no good: hitting them is no crime), "drives" (gets into the car in the end),
-##              "armed"}
-##   "show"     people stop to watch
-##   "wants"    "run": off with it when you come near; "fight": another of the cast;
-##              "rob": another of the cast, and you if you step in
-##   "goal"     {"do", "who", "seconds", "reward"}, "do" one of
-##                catch   get hold of `who` (someone, or the "dog"), or knock them down
-##                stop    everyone foul in it is down or has run, or gave in with you there
-##                stay    be beside `who` for "for" seconds
-##                bring   have `who` come along with you to a place you are told
-##                race    be the first where the cars are going, in a car of your own
-## What is said is event_<name>_start, _won and _lost.
+##   "place", "shops"   where (core/event_places.gd)
+##   "begins"   how near you are when it does (m; else BEGINS)
+##   "mark"     "help" or "trouble": the dot on the map, once you could have noticed (or none)
+##   "speaker"  who says its lines (a line's key), where the "cast" does not say
+##   "about"    whom it is about: the dot goes with them
+##   "alone"    how it ends when you go another way (else it is as if it never was)
+##   "show"     people stop to watch; "draws": one more of those who pass every so many seconds
+##   "cars"     [{"id" (leave out: any the region's traffic has), "ahead" (m along the road),
+##              "dented"}], standing at the kerb there
+##   "things"   [{"item", "at", "of" (whose it is)}] that lie there for the taking
+##   "cast"     who is in it: {"as", "name" (a line's key: who says it), "of" ("driver": whoever
+##              sat in the car; "clerk": whoever serves there), "at" ([along the pavement, towards
+##              the houses] in m), "look", "foul" (they are up to no good: hitting them is no
+##              crime), "armed", "drives" (which of the cars is theirs), and what they do:
+##              "pose", "prop", "faces" (another of the cast, "car" or "you"), "to" (walk there,
+##              as "at"), "wants" (one of WANTS)}
+##   "stages"   name -> {"say", "by" (one of the cast), "cast" ({who: what they do now}), "goal"
+##              ("somewhere", "far_corner"), "asks" (a line, with the name of that place), "race"
+##              (the cars are off to it), "gives" (an item into your hands, or at your feet if they
+##              are full; it leaves them when the story ends), "calls" ({"police": whom they come
+##              for}), "about", "within" (how far from it you may go; else FORGOTTEN), "note", "next"
+##              ([{"if"..., "to": a stage or an end}], the first that is so)}. The first of them
+##              is how it begins.
+##   "ends"     name -> {"say", "by", "cast", "note" (a line of nobody's: what you find), "good"
+##              (you did right by somebody), "money" (to you, or from you), "rest", "crime" (of
+##              yours), "after" (core/aftermath.gd)}
+## What is said is event_<name>_<what>, or any of that with _2, _3... behind it.
 
 const Strangers := preload("res://core/strangers.gd")
 const TrafficCar := preload("res://core/traffic_car.gd")
 const HandProps := preload("res://core/hand_props.gd")
 const Dog := preload("res://core/dog.gd")
+const Screen := preload("res://core/screen.gd")
+const Places := preload("res://core/event_places.gd")
+const Rules := preload("res://core/event_rules.gd")
+const Scenarios := preload("res://core/scenarios.gd")
 
 const EVERY := 0.25
-const GOALS := ["catch", "stop", "stay", "bring", "race"]
-const WANTS := ["", "run", "fight", "rob"]
-## Seconds before the first, from one to the next, and before the same one again.
+## What someone in it does besides standing there: "run" (off once you come near), "run_out"
+## (of the shop, and on), "flee" (at once), "fight" (whom they face), "rob" (whom they face, and
+## you if you step in), "attack" (you), "give_up", "follow" (you), "drive" (off in their car), "go"
+## (about their business).
+const WANTS := ["", "run", "run_out", "flee", "fight", "rob", "attack", "give_up", "follow", "drive", "go"]
+## Seconds before the first, and from one to the next: after one you noticed, and after one you
+## did not. No kind comes again within SAME_AGAIN (a day of the game), nor twice running.
 const FIRST_AFTER := 45.0
-const BETWEEN := Vector2(70.0, 140.0)
-const SAME_AGAIN := 600.0
-## Set up this far from you (m), out of sight; forgotten once you are this far away.
-const SET_UP := Vector2(42.0, 100.0)
+const BETWEEN := Vector2(200.0, 400.0)
+const UNNOTICED := Vector2(60.0, 120.0)
+const SAME_AGAIN := 1440.0
+## What comes of a knock you dealt does not wait for its turn, only this long (s).
+const CATCH_BREATH := 25.0
+## Forgotten once you are this far away (m).
 const FORGOTTEN := 135.0
-## It begins when you are this near (m).
+## Whoever stops to look on stands no further from it than this (m).
+const WATCHING := 9.0
+## Nobody could come: rung again after so long (s).
+const RINGS_AGAIN := 2.0
+## Nor does it wait for you longer than this (s).
+const WAITS := 90.0
+## It begins when you are this near (m); you can notice it from NOTICE in the open, and from
+## HEARD anyway.
 const BEGINS := 24.0
-const CAUGHT := 1.25
-const BESIDE := 2.6
+const NOTICE := 40.0
+const HEARD := 14.0
+const SPEAKS := 15.0
 const RUNS_FROM := 26.0
-const GOT_AWAY := 70.0
 const KERB := 2.0
+const STANDS := 9999.0
 
 var world: Node
 var rng := RandomNumberGenerator.new()
+var places: Places
+var rules: Rules
 ## What is going on (its definition), or {}.
 var now_on: Dictionary = {}
-## "set" (nobody has come yet), "going".
+## "": nothing; "set": nobody has come yet; or which of its stages it is at.
 var stage := ""
+var in_stage := 0.0
+var noticed := false
 var people: Dictionary = {}  # what they are in it -> the person
-var cars: Array[Node3D] = []
-## Cars that were in one: gone from the road once nobody can see them.
-var _leaving: Array[Node3D] = []
+var cars: Array = []
 var dog: Node3D
 var where := Vector3.ZERO
-var left := 0.0
-## How it ended last: "won", "lost", "passed" (for whoever counts: tests, core/gangs.gd).
+var goal := Vector3.INF
+## How it ended last ("passed": without a word), for whoever counts.
 var ended := ""
+## Cars that were in one: gone from the road once nobody can see them.
+var _leaving: Array[Node3D] = []
+var _roles: Dictionary = {}  # what they are in it -> what they do just now
+var _spot: Dictionary = {}
+var _here := Transform3D.IDENTITY
+var _to_make: Array[Callable] = []
+var _things: Array = []  # {"node", "of"}
+var _left_lying: Array = []
+## Dogs that have not found their owner again yet.
+var _strays: Array[Dictionary] = []
+var _held: Dictionary = {}  # which of a stage's lines -> for how long it has been so (s)
+var _to_say := ""
+var _to_call := {}  # who is still to be rung: a kind of core/emergency.gd -> whom they come for
+var _crowd_in := 0.0
+var _yours: Node3D  # what you drive that is none of theirs
 var _mark: Node3D
 var _goal_mark: Marker3D
 var _next_in := FIRST_AFTER
 var _last := {}  # an event's id -> when it was on
+var _last_one := ""
+var _over_at := -INF
 var _tick := 0.0
+var _since := 0.0  # since it was last looked at (s), and how long that was the last time
+var _passed := 0.0
+var _piece := -1  # which part of the look comes next (-1: none, it is done)
+var _call_in := 0.0
 var _now := 0.0
-var _beside := 0.0
-var _said_start := false
 
 
 func setup(p_world: Node) -> void:
 	world = p_world
 	rng.seed = hash("events")
+	places = Places.new(world, rng)
+	rules = Rules.new(self)
+	world.traffic.dented.connect(_on_dented)
 
 
 func _process(delta: float) -> void:
+	_since += delta
+	if not _to_make.is_empty():
+		if Screen.my_turn():
+			_next_one()
+		return
 	_tick -= delta
+	if _piece >= 0:
+		_look_on(delta)
+		return
 	if _tick > 0.0:
 		return
 	_tick = EVERY
-	_now += EVERY
+	_passed = _since
+	_since = 0.0
+	_now += _passed
 	_see_them_off()
 	if now_on.is_empty():
-		_next_in -= EVERY
+		_next_in -= _passed
 		if _next_in <= 0.0:
 			_next_in = 6.0
 			_pick()
 		return
-	_go_on()
+	_piece = 0
+	_look_on(delta)
 
+
+# --- When, and which -------------------------------------------------------------------------
 
 ## Not while the police are after you, nor in the middle of something else.
+func _may_begin() -> bool:
+	return now_on.is_empty() and world.wanted.stars == 0 and not world.player.thrown and not world.player.swimming \
+			and get_tree().get_nodes_in_group("objective").is_empty() and world.systems.get("scenarios") != null
+
+
+## Someone who knows you from last time (core/aftermath.gd), or something new. Not in a storm
+## that shuts the city: nobody stands about in that, and there is no till to rob.
 func _pick() -> void:
-	if world.wanted.stars > 0 or world.player.thrown or world.player.swimming or not get_tree().get_nodes_in_group("objective").is_empty():
+	if not _may_begin() or (world.weather != null and world.weather.shuts()):
 		return
-	var scenarios: Node = world.systems.get("scenarios")
-	if scenarios == null:
+	var again: Dictionary = world.systems["aftermath"].somebody_you_know()
+	if not again.is_empty() and begin(again, {}, false):
 		return
-	var could: Array[Dictionary] = []
-	var weights := PackedFloat32Array()
-	for id: String in Content.kinds("events"):
-		var what: Dictionary = Content.kinds("events")[id]
-		if scenarios.fits_now(what) and _now - _last.get(id, -INF) > SAME_AGAIN:
-			could.append(what)
-			weights.append(float(what.get("weight", 1.0)))
+	var could := that_fit()
 	if could.is_empty():
 		return
-	begin(could[rng.rand_weighted(weights)])
+	var weights := PackedFloat32Array(could.map(func(what: Dictionary) -> float: return float(what.get("weight", 1.0))))
+	begin(could[rng.rand_weighted(weights)], {}, false)
 
 
-## Sets one up, somewhere near you that you cannot see (or at `at`). False: no place for it.
-func begin(what: Dictionary, at: Dictionary = {}) -> bool:
-	var spot := at if not at.is_empty() else _find_a_spot(what)
+## What could happen at this hour, in this weather, and has not lately.
+func that_fit() -> Array:
+	var scenarios: Node = world.systems["scenarios"]
+	return Content.kinds("events").values().filter(func(what: Dictionary) -> bool:
+		return what["place"] != "knock" and what["id"] != _last_one and scenarios.fits_now(what) and _now - _last.get(what["id"], -INF) > SAME_AGAIN)
+
+
+## You ran into somebody's car: they get out, if there is a story of that kind.
+func _on_dented(car: Node3D) -> void:
+	if not _may_begin() or _now - _over_at < CATCH_BREATH or car.on_call or car.police or car.hunt or not car.rounds.is_empty() or car.def.get("rider_visible", false):
+		return
+	for what: Dictionary in Content.kinds("events").values():
+		if what["place"] == "knock" and _now - _last.get(what["id"], -INF) > SAME_AGAIN * 0.25:
+			var door: Transform3D = car.door()
+			var to: Vector3 = world.player.global_position - door.origin
+			begin(what, {"at": door.origin, "yaw": atan2(-to.x, -to.z), "car": car})
+			return
+
+
+## Sets one up, somewhere near you that you cannot see (or at `at`): all of it at once, or
+## one of them in a picture. False: no place for it.
+func begin(what: Dictionary, at := {}, at_once := true) -> bool:
+	var spot: Dictionary = at if not at.is_empty() else places.find(what)
 	if spot.is_empty():
 		return false
-	now_on = what
-	_last[what["id"]] = _now
-	stage = "set"
-	ended = ""
-	_said_start = false
-	_beside = 0.0
-	left = float(what["goal"].get("seconds", 90.0))
 	where = spot["at"]
-	var here := Transform3D(Basis(Vector3.UP, float(spot["yaw"])), where)
-	if not _park_the_cars(what, here):
-		_clear()
+	_here = Transform3D(Basis(Vector3.UP, float(spot["yaw"])), where)
+	var stands: Array[Dictionary] = []
+	if spot.has("car"):
+		cars = [spot["car"]]
+		_hold(spot["car"])
+	elif not _where_cars_stand(what, stands):
 		return false
+	now_on = what
+	_spot = spot
+	_last[what["id"]] = _now
+	_last_one = what["id"]
+	stage = "set"
+	in_stage = 0.0
+	ended = ""
+	noticed = false
+	goal = Vector3.INF
+	for one in stands:
+		_to_make.append(_make_a_car.bind(one))
 	for one: Dictionary in what["cast"]:
-		var place: Array = one.get("at", [0.0, 0.0])
-		var spot_of := here * Vector3(float(place[0]), 0.0, float(place[1]))
-		if one["as"] == "dog":
-			dog = Dog.new()
-			dog.setup(rng.randi() % 4)
-			add_child(dog)
-			dog.global_position = spot_of
-			continue
-		var look: Dictionary = one.get("look", {}).duplicate()
-		var who := Strangers.make(world, self, rng, spot_of, &"pedestrian", look)
-		who.needed = true
-		who.fighter = one.get("wants", "") in ["fight", "rob"]
-		if one.get("foul", false):
-			who.add_to_group("fair_game")
-		if one.get("armed", false):
-			who.arm("base.pistol")
-		people[one["as"]] = who
-	for one: Dictionary in what["cast"]:
-		if people.has(one["as"]):
-			_stand(one, here)
-	_mark = Node3D.new()
-	_mark.add_to_group("event_mark")
-	_mark.set_meta(&"mark", what["mark"])
-	add_child(_mark)
-	_mark.global_position = where
+		_roles[one["as"]] = one.duplicate()
+		_to_make.append(_make_one.bind(one))
+	for one: Dictionary in what.get("things", []):
+		_to_make.append(_put_a_thing.bind(one))
+	while at_once and not _to_make.is_empty():
+		_next_one()
 	return true
 
 
-func _find_a_spot(what: Dictionary) -> Dictionary:
-	var scenarios: Node = world.systems["scenarios"]
-	var here: Vector3 = world.wanted.player_position()
-	var camera := get_viewport().get_camera_3d()
-	var beside := Nearby.around(&"npc", here, SET_UP.y + 20.0)
-	for attempt in (0 if beside.is_empty() else 12):
-		var person: Node3D = beside[rng.randi() % beside.size()]
-		if person.role != &"pedestrian" or person._abroad:
-			continue
-		var fits := func(spot: Dictionary) -> bool:
-			var gap := _flat(spot["at"], here)
-			return spot["place"] == what["place"] and gap > SET_UP.x and gap < SET_UP.y
-		var fit: Array = scenarios.spots(person).filter(fits)
-		if fit.is_empty():
-			continue
-		var spot: Dictionary = fit[rng.randi() % fit.size()]
-		if what.has("districts") and world.has_method("district_at") and not world.district_at(spot["at"]) in what["districts"]:
-			continue
-		if camera and camera.is_position_in_frustum(spot["at"]) and _flat(spot["at"], here) < 75.0 and world.wanted._clear_line(here, spot["at"]):
-			continue
-		return _facing_the_road(spot, person)
-	return {}
+func _next_one() -> void:
+	(_to_make.pop_front() as Callable).call()
+	if not _to_make.is_empty():
+		return
+	for name_of: String in _roles:
+		if _roles[name_of].has("drives") and is_instance_valid(_car_of(name_of)):
+			_car_of(name_of).let_out()
+		_stands(name_of)
 
 
-## The same spot, looking out at its road.
-func _facing_the_road(spot: Dictionary, person: Node3D) -> Dictionary:
-	var ring: Array[Vector3] = person._ring_points(spot["block"])
-	var over: Vector3 = -world.systems["scenarios"]._inward(ring, spot["side"])
-	return {"at": spot["at"], "yaw": atan2(-over.x, -over.z)}
+func _make_one(one: Dictionary) -> void:
+	var place: Array = one.get("at", [0.0, 0.0])
+	var at := _here * Vector3(float(place[0]), 0.0, float(place[1]))
+	if one["as"] == "dog":
+		dog = Dog.new()
+		dog.setup(rng.randi() % 4)
+		add_child(dog)
+		dog.global_position = at
+		return
+	if one.get("of", "") == "clerk":
+		people[one["as"]] = _spot["clerk"]
+		return
+	var look: Dictionary = one.get("look", {}).duplicate()
+	if one.get("of", "") == "driver":
+		look.merge(cars[0].driver["look"])
+	var who := Strangers.make(world, self, rng, at, &"pedestrian", look)
+	who.needed = true
+	who.fighter = cars[0].driver["fighter"] if one.get("of", "") == "driver" else one.get("wants", "") in ["fight", "rob"]
+	if one.get("foul", false):
+		who.add_to_group("fair_game")
+	if one.get("armed", false):
+		who.arm("base.pistol")
+	people[one["as"]] = who
 
 
-## Cars standing at the kerb there, facing the way that side drives.
-func _park_the_cars(what: Dictionary, here: Transform3D) -> bool:
+## Where cars would stand at the kerb there. False: no room for all of them.
+func _where_cars_stand(what: Dictionary, stands: Array[Dictionary]) -> bool:
 	var lanes: RefCounted = world.lanes
-	var spots: Array[Dictionary] = []  # (all of them looked at before the first one stands there)
 	for one: Dictionary in what.get("cars", []):
-		var lane: int = lanes.nearest_lane(here.origin)
-		var along: float = lanes.along(lane, here.origin) + float(one.get("ahead", 0.0))
+		var lane: int = lanes.nearest_lane(where)
+		var along: float = lanes.along(lane, where) + float(one.get("ahead", 0.0))
 		if along < 6.0 or along > lanes.lengths[lane] - 10.0:
 			return false
 		var at: Vector3 = lanes.point_at(lane, along)
@@ -208,124 +285,196 @@ func _park_the_cars(what: Dictionary, here: Transform3D) -> bool:
 			id = Content.variant(world.region["traffic"], String(ids[rng.randi() % ids.size()]), at)
 		if not Content.vehicles.has(id):
 			return false
-		spots.append({"lane": lane, "at": at, "id": id})
-	for one in spots:
-		var lane: int = one["lane"]
-		var at: Vector3 = one["at"]
-		var id: String = one["id"]
-		var car: Node3D = TrafficCar.new()
-		car.on_call = true
-		car.setup(world.traffic, id, Content.vehicles[id], lane, lanes.next_point(lane, at), at, 10.0)
-		world.traffic.add_child(car)
-		var to_kerb := (here.origin - at) * Vector3(1, 0, 1)
-		car.global_position += to_kerb.normalized() * minf(KERB + lanes.further_to_kerb(lane), to_kerb.length())
-		car.speed = 0.0
-		car.sent_to = car.global_position
-		car._there = true
-		cars.append(car)
+		stands.append({"lane": lane, "at": at, "id": id, "dented": String(one.get("dented", ""))})
 	return true
 
 
-func _stand(one: Dictionary, here: Transform3D) -> void:
-	var who: Node3D = people[one["as"]]
-	var face: Variant = here.basis.get_euler().y
-	var at: String = one.get("faces", "")
-	if at == "car" and not cars.is_empty():
-		face = cars[0]
-	elif people.has(at):
-		face = people[at]
-	who.do({"pose": one.get("pose", "stand"), "prop": one.get("prop", ""), "face": face, "seconds": 9999.0})
-	if who.gun:
+## One of them, facing the way that side drives.
+func _make_a_car(one: Dictionary) -> void:
+	var lanes: RefCounted = world.lanes
+	var lane: int = one["lane"]
+	var at: Vector3 = one["at"]
+	var car: Node3D = TrafficCar.new()
+	car.on_call = true
+	car.setup(world.traffic, one["id"], Content.vehicles[one["id"]], lane, lanes.next_point(lane, at), at, 10.0)
+	world.traffic.add_child(car)
+	var to_kerb := (_here.origin - at) * Vector3(1, 0, 1)
+	car.global_position += to_kerb.normalized() * minf(KERB + lanes.further_to_kerb(lane), to_kerb.length())
+	_hold(car)
+	if one["dented"] != "":
+		var end: float = car.hull.end.z if one["dented"] == "behind" else car.hull.position.z
+		car._broken().blow(car.global_transform * Vector3(0.2, 0.55, end), car.global_basis.z * -signf(end), 3.4)
+	cars.append(car)
+
+
+func _hold(car: Node3D) -> void:
+	car.on_call = true
+	car.speed = 0.0
+	car.sent_to = car.global_position
+	car._there = true
+
+
+func _put_a_thing(one: Dictionary) -> void:
+	var place: Array = one["at"]
+	var node: Node3D = world.spawn_item(one["item"], _here * Vector3(float(place[0]), 0.0, float(place[1])), "event:%d" % _things.size(), _here.basis.get_euler().y)
+	_things.append({"node": node, "of": one.get("of", "")})
+
+
+# --- Who and what is in it, for its rules ----------------------------------------------------
+
+## Whoever that is in it (null: nobody, or gone by now).
+func one_of(name_of: String) -> Node3D:
+	var who: Variant = people.get(name_of)
+	return who if is_instance_valid(who) and not who.is_queued_for_deletion() else null
+
+
+## All of them, or those "foul", or those "decent".
+func of_the(kind := "") -> Array:
+	return _roles.keys().filter(func(name_of: String) -> bool:
+		return one_of(name_of) != null and (kind == "" or _roles[name_of].get("foul", false) == (kind == "foul"))).map(one_of)
+
+
+func where_is(name_of: String) -> Vector3:
+	if name_of == "you":
+		return world.wanted.player_position()
+	if name_of == "dog" and dog:
+		return dog.global_position
+	if name_of == "car" and not cars.is_empty() and is_instance_valid(cars[0]):
+		return cars[0].global_position
+	var who := one_of(name_of)
+	return who.global_position if who else where
+
+
+## Whose car it is ("drives": which of them).
+func _car_of(name_of: String) -> Variant:
+	var which := int(_roles[name_of]["drives"])
+	return cars[which] if which < cars.size() else null
+
+
+## You are at the wheel of one of theirs (and not of the one you drove into it).
+func you_took_a_car() -> bool:
+	return world.player.vehicle != null and world.player.vehicle != _yours and cars.any(_is_gone)
+
+
+static func _is_gone(what: Variant) -> bool:
+	return not is_instance_valid(what) or what.is_queued_for_deletion()
+
+
+func something_is_gone() -> bool:
+	return _things.any(func(thing: Dictionary) -> bool: return _is_gone(thing["node"]))
+
+
+## Whoever has stopped to look at them.
+func watchers(who: Node3D) -> Array:
+	return Nearby.around(&"npc", who.global_position, WATCHING).filter(func(one: Node3D) -> bool: return one.state == "busy" and one != who and one.job.get("face") is Node3D and one.job["face"] == who and not one in people.values())
+
+
+## Is that shop's till being emptied already? (core/robbery.gd)
+func holds_till(shop: String) -> bool:
+	return now_on.get("place", "") == "till" and _spot["shop"] == shop
+
+
+# --- What they do ----------------------------------------------------------------------------
+
+## There, in their pose, for as long as it takes.
+func _stands(name_of: String) -> void:
+	var who := one_of(name_of)
+	if who == null or who.state in ["down", "thrown"]:
+		return
+	var role: Dictionary = _roles[name_of]
+	if role.get("of", "") == "clerk":
+		if who.state == "stand":  # (theirs is a place of their own: only how they stand there is ours)
+			who._body.set_pose(who.pose_of(role.get("pose", "stand")))
+			who._body.settle()
+		return
+	var to: Array = role.get("to", [])
+	who.do({"pose": role.get("pose", "stand"), "prop": role.get("prop", ""), "face": _faced(role), "pace": 2.2,
+			"way": [_here * Vector3(float(to[0]), 0.0, float(to[1]))] if not to.is_empty() else [], "seconds": float(role.get("seconds", STANDS))})
+	if who.gun and String(role.get("pose", "")).begins_with("aim"):
 		who.gun.take_out()
 
 
-# --- Going on ------------------------------------------------------------------------------
+func _faced(role: Dictionary) -> Variant:
+	var at: String = role.get("faces", "")
+	if at == "you":
+		return world.player
+	if at == "car" and not cars.is_empty() and is_instance_valid(cars[0]):
+		return cars[0]
+	var whom := one_of(at)
+	return whom if whom else _here.basis.get_euler().y
 
-func _go_on() -> void:
-	var gap := _flat(_subject(), world.wanted.player_position())
-	_mark.global_position = _subject()
-	if gap > FORGOTTEN:
-		_end("passed")
+
+## On with what they want now.
+func _does(name_of: String) -> void:
+	var who := one_of(name_of)
+	if who == null or who.state in ["down", "thrown"]:
 		return
-	if world.wanted.stars > 0 and stage == "set":
+	var role: Dictionary = _roles[name_of]
+	if role.get("of", "") == "clerk":
+		_stands(name_of)
 		return
-	if stage == "set":
-		if gap < BEGINS:
-			stage = "going"
-			_begin_going()
-		return
-	left -= EVERY
-	if not _said_start and gap < 15.0:
-		_said_start = true
-		_say("start")
-	_act()
-	match now_on["goal"]["do"]:
-		"catch":
-			_catch()
-		"stop":
-			_stop()
-		"stay":
-			_stay()
-		"bring":
-			_bring()
-		"race":
-			_race()
-	if not now_on.is_empty() and left <= 0.0:
-		_end("lost")
-
-
-## Where it is happening: at whoever it is about.
-func _subject() -> Vector3:
-	var name_of: String = now_on["goal"].get("who", "")
-	if name_of == "dog" and dog:
-		return dog.global_position
-	var who: Variant = people.get(name_of)
-	return who.global_position if is_instance_valid(who) else where
-
-
-func _begin_going() -> void:
-	var reactions: Node = world.systems.get("reactions")
-	if now_on.get("show", false) and reactions:
-		reactions.happened("show", where, people[now_on["goal"]["who"]])
-	for one: Dictionary in now_on["cast"]:
-		var who: Variant = people.get(one["as"])
-		if not is_instance_valid(who):
-			continue
-		if one.get("wants", "") == "fight":
-			var other: Variant = people.get(one.get("faces", ""))
-			if is_instance_valid(other) and who.go("fight"):
-				who._foe = other
+	match String(role.get("wants", "")):
+		"fight":
+			var foe := one_of(role.get("faces", ""))
+			who.fighter = true  # (whoever is not runs from the first blow)
+			if foe and who.go("fight"):
+				who._foe = foe
 				who._state_time = 60.0
-			if reactions:
-				reactions.happened("fight", where, who)
+				_tell("fight", who)
+		"attack":
+			who.fighter = true
+			who.add_to_group("fair_game")
+			who.confront(world.player)
+		"flee", "run_out":
+			who.flee(where if _flat(where, who.global_position) > 0.5 else world.wanted.player_position())
+			if role["wants"] == "run_out" and _spot.has("out"):
+				who.round_first(_spot["out"])
+			HandProps.give(who._body, role.get("prop", ""))
+		"give_up":
+			who.do({"pose": "hands_up", "face": world.player, "seconds": float(role.get("seconds", STANDS))})
+		"follow":
+			who.do({"after": world.player, "near": 2.0, "pace": 6.5, "seconds": STANDS})
+		"drive":
+			var car: Variant = _car_of(name_of)
+			if is_instance_valid(car):
+				_gets_in(who, car)
+				role.erase("drives")  # (they are off: no more of them in this)
+		"go":
+			who.needed = false
+			who._back_to_walking()
+		_:
+			_stands(name_of)
 
 
-## What the cast do of themselves while it lasts.
+## What they do of themselves while it lasts.
 func _act() -> void:
 	var you: Vector3 = world.wanted.player_position()
-	for one: Dictionary in now_on["cast"]:
-		var who: Variant = people.get(one["as"])
-		if not is_instance_valid(who):
+	for name_of: String in _roles:
+		var who := one_of(name_of)
+		if who == null:
 			continue
-		match one.get("wants", ""):
-			"run":
+		match String(_roles[name_of].get("wants", "")):
+			"run", "run_out":
 				if who.state == "busy" or who.state == "walk" or (who.state == "flee" and who._state_time < who.FLEE_SECONDS - 1.5 and _flat(who.global_position, you) < RUNS_FROM):
 					who.flee(you if _flat(who.global_position, you) < RUNS_FROM else where)
-					HandProps.give(who._body, one.get("prop", ""))
+					HandProps.give(who._body, _roles[name_of].get("prop", ""))
 			"rob":
 				# (You come too near, or lay hands on one of them: it is you they deal with.)
 				# (Or hold a weapon on them: whoever has none thinks better of it.)
-				if who.state == "busy" and _held_up(who, 20.0) and who.gun == null:
+				if who.state != "busy":
+					continue
+				var held: bool = world.player.aiming and rules.held_up(who, 20.0)
+				if held and who.gun == null:
 					who.flee(you)
-				elif who.state == "busy" and (_held_up(who, 20.0) or (_flat(who.global_position, you) < 5.0 and world.player.vehicle == null)):
+				elif held or (world.player.vehicle == null and _flat(who.global_position, you) < 5.0):
 					who.confront(world.player)
-	if dog and now_on["goal"].get("who") == "dog":
+	if dog == null:
+		return
+	if _roles["dog"].get("wants", "") == "follow":
+		dog.goal = you if _flat(dog.global_position, you) > 2.2 else dog.global_position
+		dog.pace = 5.2
+	else:
 		_dog_runs(you)
-
-
-func _held_up(who: Node3D, within: float) -> bool:
-	var reactions: Node = world.systems.get("reactions")
-	return reactions != null and reactions.at_gunpoint(who, within)
 
 
 ## It lets you come quite near, and is off again.
@@ -336,7 +485,9 @@ func _dog_runs(you: Vector3) -> void:
 		dog.goal = Vector3.INF
 		return
 	# Along the pavement it is on, away from you: to a corner of the block it is by.
-	var owner_there: Node3D = people["owner"]
+	var owner_there := one_of("owner")
+	if owner_there == null:
+		return
 	var ring: Array[Vector3] = owner_there._ring_points(owner_there.block)
 	var best: Vector3 = ring[0]
 	var most := -INF
@@ -349,130 +500,192 @@ func _dog_runs(you: Vector3) -> void:
 	dog.pace = 5.2
 
 
-func _catch() -> void:
-	var name_of: String = now_on["goal"]["who"]
-	var you: Node3D = world.player
-	if name_of == "dog":
-		if you.vehicle == null and _flat(dog.global_position, you.global_position) < CAUGHT + 0.3:
-			dog.goal = Vector3.INF
-			dog.owner_of = people["owner"]
-			_end("won")
+func _tell(what: String, by: Node3D) -> void:
+	var reactions: Node = world.systems.get("reactions")
+	if reactions:
+		reactions.happened(what, by.global_position, by)
+
+
+## A crowd draws a crowd: one more of those who walk past stops to look.
+func _draw_one_more() -> void:
+	_crowd_in -= _passed
+	var who := one_of(now_on.get("about", ""))
+	var reactions: Node = world.systems.get("reactions")
+	if _crowd_in > 0.0 or who == null or reactions == null:
 		return
-	var who: Variant = people.get(name_of)
-	if not is_instance_valid(who):
-		_end("lost")
+	_crowd_in = float(now_on["draws"])
+	for one: Node3D in Nearby.around(&"npc", who.global_position, WATCHING):
+		if _flat(one.global_position, who.global_position) < WATCHING - 1.0 and Scenarios.idle(one) and one.visible and not one in people.values():
+			reactions._does(one, {"do": "watch", "pose": "cheer" if rng.randf() < 0.3 else "stand", "seconds": [35.0, 60.0]}, "show", who.global_position, who)
+			return
+
+
+# --- Going on --------------------------------------------------------------------------------
+
+## How it stands is looked at four times a second, and not all of it in one picture: where it
+## is, then what they do, then one of its rules after the other. (More of them in each picture
+## where the pictures come so slowly that it would not be done by the next time.)
+func _look_on(delta: float) -> void:
+	var rules_now: Array = now_on["stages"].get(stage, {}).get("next", [])
+	for n in maxi(1, int((2 + rules_now.size()) * delta / EVERY + 0.01)):
+		var more := true
+		match _piece:
+			0:
+				more = _where_it_stands()
+			1:
+				_what_they_do()
+			_:
+				more = _ask(rules_now, _piece - 2)
+		if not more or now_on.is_empty():
+			_piece = -1
+			return
+		_piece += 1
+
+
+## False: that was all for now.
+func _where_it_stands() -> bool:
+	var about: String = now_on["stages"].get(stage, {}).get("about", now_on.get("about", ""))
+	var at := where_is(about)
+	var gap := _flat(at, world.wanted.player_position())
+	if not noticed and (gap < HEARD or (gap < NOTICE and _in_sight(at))):
+		noticed = true
+		_put_mark()
+	if _mark:
+		_mark.global_position = at
+	if gap > float(now_on["stages"].get(stage, {}).get("within", FORGOTTEN)):
+		_end(now_on.get("alone", "passed") if stage != "set" else "passed")
+		return false
+	in_stage += _passed
+	if stage == "set":
+		if gap < float(now_on.get("begins", BEGINS)) and world.wanted.stars == 0:
+			if now_on.get("show", false) and one_of(about):
+				_tell("show", one_of(about))
+			for name_of: String in _roles:
+				if _roles[name_of].get("wants", "") != "":
+					_does(name_of)
+			_on_to(now_on["stages"].keys()[0])
+		elif in_stage > WAITS:
+			_end("passed")  # (you are about there, but do not come by: something else, then)
+		return false
+	if not cars.any(_is_gone):
+		_yours = world.player.vehicle
+	if _to_say != "" and gap < SPEAKS:
+		_say(_to_say, now_on["stages"][stage].get("by", ""))
+		_to_say = ""
+	return true
+
+
+func _what_they_do() -> void:
+	_act()
+	if not _to_call.is_empty():
+		_call_in -= _passed
+		if _call_in <= 0.0:
+			_call_in = RINGS_AGAIN
+			_call()
+	if now_on.has("draws"):
+		_draw_one_more()
+
+
+## One of the rules that lead on from here. False: it does, or it was the last.
+func _ask(all: Array, i: int) -> bool:
+	if i >= all.size():
+		return false
+	var rule: Dictionary = all[i]
+	var so := rules.so(rule)
+	if rule.has("for"):
+		_held[i] = _held.get(i, 0.0) + _passed if so else maxf(0.0, _held.get(i, 0.0) - _passed)
+		so = _held[i] >= float(rule["for"])
+	if so:
+		_on_to(rule["to"])
+		return false
+	return i + 1 < all.size()
+
+
+## Can you see it from where you are? (Over the roof of a car, where one is in it: that you see.)
+func _in_sight(at: Vector3) -> bool:
+	return world.wanted._clear_line(world.wanted.player_position(), at + Vector3.UP * (1.2 if not cars.is_empty() else 0.0))
+
+
+## The next stage, or how it ends.
+func _on_to(next: String) -> void:
+	if not now_on["stages"].has(next):
+		_end(next)
 		return
-	var held: bool = you.vehicle == null and (_flat(who.global_position, you.global_position) < CAUGHT or _held_up(who, 9.0)) and stage == "going" and who.state == "flee"
-	if held or who.state == "down" or who.state == "thrown" or (who.state == "fight" and who.health < 80.0):
-		if held:
-			who.do({"pose": "hands_up", "face": you, "seconds": 5.0})
-		_end("won")
-	elif _flat(who.global_position, you.global_position) > GOT_AWAY:
-		_end("lost")
+	stage = next
+	in_stage = 0.0
+	_held.clear()
+	var what: Dictionary = now_on["stages"][next]
+	_to_say = what.get("say", "")
+	for name_of: String in what.get("cast", {}):
+		_roles[name_of].merge(what["cast"][name_of], true)
+		_does(name_of)
+	if what.has("gives") and not GameState.carry(what["gives"]):
+		_drop_before_you(what["gives"])
+	_to_call = what.get("calls", {}).duplicate()
+	_call_in = 0.0
+	if what.has("note"):
+		_note(what["note"])
+	if _goal_mark:
+		_goal_mark.queue_free()
+		_goal_mark = null
+		goal = Vector3.INF
+	if what.has("goal"):
+		_set_goal(what)
 
 
-## Every one of them up to no good is down or on the run; or two at each other's throats
-## have you between them for a moment.
-func _stop() -> void:
-	var foul := 0
-	var still := 0
-	var beside := false
-	for one: Dictionary in now_on["cast"]:
-		if not one.get("foul", false):
-			continue
-		foul += 1
-		var who: Variant = people.get(one["as"])
-		if is_instance_valid(who) and not who.state in ["down", "thrown", "flee"] and who.health > 40.0:
-			still += 1
-			beside = beside or (one.get("wants", "") == "fight" and _flat(who.global_position, world.player.global_position) < 1.8 and world.player.vehicle == null)
-	_beside = _beside + EVERY if beside else 0.0
-	# (Fought out without you: one of them lies there, or both have had enough.)
-	if _beside == 0.0 and still < foul and now_on["cast"].all(func(one: Dictionary) -> bool: return not one.get("foul", false) or one.get("wants", "") == "fight"):
-		_end("lost")
-	elif still == 0 or _beside > 1.5:
-		_end("won" if _flat(where, world.wanted.player_position()) < 30.0 else "passed")
+## Your hands are full: it lies there.
+func _drop_before_you(item: String) -> void:
+	_things.append({"node": world.spawn_item(item, world.player.global_position - world.player.global_basis.z * 0.8, "event:given", 0.0), "of": ""})
 
 
-func _stay() -> void:
-	var who: Variant = people.get(now_on["goal"].get("who", ""))
-	if not is_instance_valid(who) or who.state in ["down", "thrown", "flee"]:
-		_end("lost")
-		return
-	var here: bool = world.player.vehicle == null and _flat(who.global_position, world.player.global_position) < float(now_on["goal"].get("near", BESIDE))
-	_beside = _beside + EVERY if here else maxf(0.0, _beside - EVERY)
-	if _beside >= float(now_on["goal"].get("for", 4.0)):
-		_end("won")
+## (Again, for as long as there is no street for them to set out from, or they are out elsewhere.)
+func _call() -> void:
+	var emergency: Node = world.systems.get("emergency")
+	for kind: String in _to_call.keys():
+		var whom := one_of(_to_call[kind])
+		if emergency == null or whom == null:
+			_to_call.erase(kind)
+		elif not emergency.trips.any(func(trip: RefCounted) -> bool: return trip.kind == kind) \
+				and emergency.send(kind, whom, Transform3D(_here.basis, _spot["out"][-1]) if _spot.has("out") else null):
+			_to_call.erase(kind)
 
 
-## They come along once you have been beside them; it is over where they wanted to go.
-func _bring() -> void:
-	var who: Variant = people.get(now_on["goal"]["who"])
-	if not is_instance_valid(who) or who.state in ["down", "thrown", "flee"]:
-		_end("lost")
-		return
-	var you: Node3D = world.player
-	if _goal_mark == null:
-		if you.vehicle == null and _flat(who.global_position, you.global_position) < BESIDE:
-			var place := _somewhere_to_go(who.global_position)
-			if place.is_empty():
-				_end("passed")
-				return
-			_put_goal(place["pos"])
-			who.do({"after": you, "near": 2.0, "pace": 6.5, "seconds": left})
-			GameState.say(Content.t("event_tourist"), Content.t("event_take_me", [place["name"]]))
-		return
-	if _flat(who.global_position, you.global_position) > 55.0:
-		_end("lost")
-	elif _flat(who.global_position, _goal_mark.global_position) < 7.0:
-		_end("won")
-
-
-func _somewhere_to_go(from: Vector3) -> Dictionary:
-	var places: Array = world.landmarks.map(func(l: Dictionary) -> Dictionary: return {"name": String(l["name"]).capitalize(), "pos": l["pos"]})
-	for shop: Dictionary in world.shop_counters:
-		places.append({"name": String(shop["shop"]).capitalize(), "pos": (shop["door"] as Transform3D).origin})
-	var fits := func(p: Dictionary) -> bool: return _flat(p["pos"], from) > 55.0 and _flat(p["pos"], from) < 260.0
-	places = places.filter(fits)
-	if places.is_empty():  # (nothing everyone knows round here: some shop, then)
-		for shop: Dictionary in world.jobs.shops:
-			if shop["name"] != "" and fits.call(shop):
-				places.append({"name": String(shop["name"]).capitalize(), "pos": shop["pos"]})
-	return places[rng.randi() % places.size()] if not places.is_empty() else {}
-
-
-func _put_goal(at: Vector3) -> void:
+## Where it goes from here: a place everybody knows, or the far end of a race.
+func _set_goal(what: Dictionary) -> void:
+	var from := where_is(what.get("about", now_on.get("about", "")))
+	if what["goal"] == "far_corner":
+		goal = _far_corner(from)
+	else:
+		var place := _somewhere_to_go(from)
+		if place.is_empty():
+			_end("passed")
+			return
+		goal = place["pos"]
+		GameState.say(Content.t(name_of(what.get("by", ""))), Content.t(what["asks"], [place["name"]]), one_of(what.get("by", "")))
 	_goal_mark = Marker3D.new()
 	_goal_mark.add_to_group("objective")
 	add_child(_goal_mark)
-	_goal_mark.global_position = at
+	_goal_mark.global_position = goal
+	if what.get("race", false):
+		for car: Variant in cars:
+			if is_instance_valid(car):
+				car.sent_to = goal
+				car.hurry = true
+				car.runs_reds = true
+				car.honk()
 
 
-## Beside them in a car of your own you are in it. Then: the first to the other end.
-func _race() -> void:
-	var you: Node3D = world.player
-	cars = cars.filter(func(c: Variant) -> bool: return is_instance_valid(c))
-	if cars.is_empty():
-		_end("passed")
-		return
-	if _goal_mark == null:
-		var ready_to_go: bool = you.vehicle != null and not you.vehicle.def.get("water", false) and absf(you.vehicle.speed) < 2.0 and _flat(you.vehicle.global_position, cars[0].global_position) < 12.0
-		_beside = _beside + EVERY if ready_to_go else 0.0
-		if _beside < 2.0:
-			return
-		var finish := _far_corner(cars[0].global_position)
-		_put_goal(finish)
-		left = 75.0
-		for car in cars:
-			car.sent_to = finish
-			car.hurry = true
-			car.runs_reds = true
-			car.honk()
-		GameState.say(Content.t("event_racer"), Content.t("event_go"))
-		return
-	if _flat(world.wanted.player_position(), _goal_mark.global_position) < 11.0:
-		_end("won" if you.vehicle != null else "lost")
-	elif cars.any(func(c: Node3D) -> bool: return _flat(c.global_position, _goal_mark.global_position) < 11.0):
-		_end("lost")
+func _somewhere_to_go(from: Vector3) -> Dictionary:
+	var known: Array = world.landmarks.map(func(l: Dictionary) -> Dictionary: return {"name": String(l["name"]).capitalize(), "pos": l["pos"]})
+	for shop: Dictionary in world.shop_counters:
+		known.append({"name": String(shop["shop"]).capitalize(), "pos": (shop["door"] as Transform3D).origin})
+	var fits := func(p: Dictionary) -> bool: return _flat(p["pos"], from) > 55.0 and _flat(p["pos"], from) < 260.0
+	known = known.filter(fits)
+	if known.is_empty():  # (nothing everyone knows round here: some shop, then)
+		for shop: Dictionary in world.jobs.shops:
+			if shop["name"] != "" and fits.call(shop):
+				known.append({"name": String(shop["name"]).capitalize(), "pos": shop["pos"]})
+	return known[rng.randi() % known.size()] if not known.is_empty() else {}
 
 
 ## The junction furthest from here within a few streets.
@@ -489,83 +702,194 @@ func _far_corner(from: Vector3) -> Vector3:
 	return best
 
 
-# --- How it ends ---------------------------------------------------------------------------
-
-func _say(which: String) -> void:
-	var key := "event_%s_%s" % [String(now_on["id"]).split(".")[1], which]
-	if not Content.strings["en"].has(key) or _flat(_subject(), world.wanted.player_position()) > 40.0:
+func _put_mark() -> void:
+	if not now_on.has("mark"):
 		return
-	GameState.say(Content.t(now_on.get("speaker", "bystander")), Content.t(key))
+	_mark = Node3D.new()
+	_mark.add_to_group("event_mark")
+	_mark.set_meta(&"mark", now_on["mark"])
+	add_child(_mark)
 
+
+# --- What is said ----------------------------------------------------------------------------
+
+## A line's key: what they are called.
+func name_of(by: String) -> String:
+	return by if by.begins_with("event_") else _roles.get(by, {}).get("name", now_on.get("speaker", "bystander"))
+
+
+func _say(what: String, by := "") -> void:
+	var who := one_of(by)
+	if _flat(who.global_position if who else where, world.wanted.player_position()) > NOTICE:
+		return
+	GameState.say(Content.t(name_of(by)), Content.t(_a_line(what)), who if who and who.visible and not who.state in ["down", "thrown"] else null)
+
+
+## What nobody says, but you find or have.
+func _note(what: String) -> void:
+	GameState.notify(Content.t(_a_line(what)))
+
+
+## One of the ways to say it.
+func _a_line(what: String) -> String:
+	var key := what if what.begins_with("event_") else "event_%s_%s" % [String(now_on["id"]).split(".")[1], what]
+	var ways: Array[String] = [key]
+	while Content.strings["en"].has("%s_%d" % [key, ways.size() + 1]):
+		ways.append("%s_%d" % [key, ways.size() + 1])
+	return ways[rng.randi() % ways.size()]
+
+
+# --- How it ends -----------------------------------------------------------------------------
 
 func _end(how: String) -> void:
-	if how != "passed":
-		_say(how)
-	if how == "won":
-		var reward := int(now_on["goal"].get("reward", 0))
-		if reward > 0:
-			GameState.earn(reward)
-			Audio.play_ui("sounds/cash.wav", -6.0)
-		if now_on["goal"].has("rest"):
-			GameState.restore_energy(float(now_on["goal"]["rest"]))
-		var gangs: Node = world.systems.get("gangs")
-		if gangs:
-			gangs.helped_out(where)
+	var end: Dictionary = now_on["ends"].get(how, {})
 	ended = how
-	_next_in = rng.randf_range(BETWEEN.x, BETWEEN.y)
-	_clear()
+	if end.has("say"):
+		_say(end["say"], end.get("by", ""))
+	if end.has("note"):
+		_note(end["note"])
+	if GameState.carrying in _given():
+		GameState.put_down()
+	var money := int(end.get("money", 0))
+	if money > 0:
+		GameState.earn(money)
+		Audio.play_ui("sounds/cash.wav", -6.0)
+	elif money < 0:
+		GameState.try_spend(mini(GameState.money, -money))
+	if end.has("rest"):
+		GameState.restore_energy(float(end["rest"]))
+	if end.get("good", false) and world.systems.has("gangs"):
+		world.systems["gangs"].helped_out(where)
+	world.systems["aftermath"].left_by(self, end.get("after", []))
+	if end.has("crime"):
+		GameState.report_crime(end["crime"], where, world.player)
+	_over_at = _now
+	var wait := BETWEEN if noticed else UNNOTICED
+	_next_in = rng.randf_range(wait.x, wait.y)
+	var last: Dictionary = end.get("cast", {})
+	for name_of: String in last:
+		_roles[name_of].merge(last[name_of], true)
+		_does(name_of)
+	_clear(last.keys())
 
 
-## Whoever was in it goes about their business, and is gone once nobody sees them.
-func _clear() -> void:
-	var drivers: Array = now_on["cast"].filter(func(one: Dictionary) -> bool: return one.get("drives", false)).map(func(one: Dictionary) -> String: return one["as"])
-	var waits := false
-	for name_of: String in people:
-		var who: Variant = people[name_of]
-		if not is_instance_valid(who):
+## What its stages put into your hands.
+func _given() -> Array:
+	return now_on.get("stages", {}).values().filter(func(what: Dictionary) -> bool: return what.has("gives")).map(func(what: Dictionary) -> String: return what["gives"])
+
+
+## The shop it was in ("": in none).
+func shop() -> String:
+	return _spot.get("shop", "")
+
+
+## How somebody in it looks, to know them by.
+static func look_of(who: Node3D) -> Dictionary:
+	return {"shirt": who._body.shirt, "pants": who._body.pants, "skin": who._body.skin, "hijab": who._body.hijab, "speed": snappedf(who.speed, 0.01), "lane": snappedf(who._lane, 0.01)}
+
+
+## Whoever was in it goes about their business, and is gone once nobody sees them. `told`: those
+## the end itself has something for.
+func _clear(told: Array = []) -> void:
+	for name_of: String in _roles:
+		var who := one_of(name_of)
+		if who == null:
+			continue
+		if _roles[name_of].get("of", "") == "clerk":
+			if who.state == "stand":
+				who._body.set_pose(who._post_pose)
 			continue
 		who.needed = false
 		if who.state != "fight" or who._foe != world.player:
 			who.remove_from_group("fair_game")  # (still going for you: hitting back is no crime)
-		if name_of in drivers and who.state == "busy" and not cars.is_empty() and is_instance_valid(cars[0]):
-			_gets_in(who, cars[0])
-			waits = true
-			continue
-		if who.state == "fight":
+		if _roles[name_of].has("drives") and who.state == "busy" and is_instance_valid(_car_of(name_of)):
+			_gets_in(who, _car_of(name_of))
+			_roles[name_of].erase("drives")
+		elif who.state == "fight" and not name_of in told:
 			who._state_time = 0.0
-		elif who.state == "busy" and who._body.pose != "hands_up":
+		elif who.state == "busy" and who._body.pose != "hands_up" and not name_of in told:
 			who._state_time = rng.randf_range(1.0, 5.0)
 			if who.job.has("after"):
 				who._back_to_walking()
+		elif who.state == "busy":
+			who._state_time = minf(who._state_time, 6.0)
+	_let_go_of_the_cars()
+	var owner := one_of("owner")
+	_pick_up_again()
 	people.clear()
-	for car: Variant in cars:
-		if is_instance_valid(car):
-			_leaving.append(car)
-			car.hurry = false
-			# (Without its driver it stands there: whoever it belonged to has seen the last of it.)
-			if drivers.is_empty() or (waits and car != cars[0]):
-				car.sent_to = Vector3.INF
+	_roles.clear()
 	cars.clear()
 	if dog:
-		if dog.owner_of == null:
-			dog.queue_free()
+		_strays.append({"dog": dog, "owner": owner})
 		dog = null
-	if _mark:
-		_mark.queue_free()
-		_mark = null
-	if _goal_mark:
-		_goal_mark.queue_free()
-		_goal_mark = null
+	_put_away()
+	_things.clear()
+	for mark: Node3D in [_mark, _goal_mark]:
+		if mark:
+			mark.queue_free()
+	_mark = null
+	_goal_mark = null
+	goal = Vector3.INF
 	now_on = {}
+	_spot = {}
 	stage = ""
+	_to_say = ""
+	_to_call.clear()
+	_piece = -1
+
+
+## Whose it is takes it along, when they are by it still; else it lies there until nobody looks.
+func _pick_up_again() -> void:
+	for thing in _things:
+		if _is_gone(thing["node"]):
+			continue
+		var whose := one_of(thing["of"])
+		if whose and not whose.state in ["down", "thrown"] and _flat(whose.global_position, thing["node"].global_position) < 2.5:
+			world.remove_item(thing["node"])
+		else:
+			_left_lying.append(thing)
+
+
+## What of somebody's you put down anywhere is gone too, once you are.
+func _put_away() -> void:
+	for thing: Node3D in world.dynamic_root.get_children():
+		if thing.is_in_group("world_item") and thing.has_tag("somebodys") and not _left_lying.any(func(one: Dictionary) -> bool: return is_same(one["node"], thing)):
+			_left_lying.append({"node": thing, "of": ""})
+
+
+## Those nobody in it has to get into first drive off; one whose driver is not coming back
+## stands there.
+func _let_go_of_the_cars() -> void:
+	for i in cars.size():
+		var car: Variant = cars[i]
+		if not is_instance_valid(car) or car.is_queued_for_deletion():
+			continue
+		car.hurry = false
+		if car == _spot.get("car"):
+			if car.driver.get("out", false) and not car.has_meta(&"awaits"):
+				car._leave_standing(world).left_behind = true
+			continue
+		_leaving.append(car)
+		if not car.driver.get("out", false):
+			car.sent_to = Vector3.INF
 
 
 func _gets_in(who: Node3D, car: Node3D) -> void:
+	car.set_meta(&"awaits", true)
+	var ours: bool = car != _spot.get("car")
 	var drive_off := func(driver: Node3D) -> void:
 		driver.queue_free()
 		if is_instance_valid(car):
-			car.sent_to = Vector3.INF
+			car.remove_meta(&"awaits")
+			_back_on_the_road(car, ours)
 	who.do({"way": [car.door().origin], "pace": 2.4, "face": car, "seconds": 0.7, "then": drive_off})
+
+
+## Somebody at its wheel again. `ours`: it is no part of the traffic's numbers.
+func _back_on_the_road(car: Node3D, ours: bool) -> void:
+	car.let_out(false)
+	car.on_call = ours
+	car.sent_to = Vector3.INF
 
 
 func _see_them_off() -> void:
@@ -577,6 +901,85 @@ func _see_them_off() -> void:
 		elif camera == null or camera.global_position.distance_to(car.global_position) > FORGOTTEN:
 			world.traffic.retire(car)
 			_leaving.remove_at(i)
+	for i in range(_strays.size() - 1, -1, -1):
+		if _finds_its_owner(_strays[i]["dog"], _strays[i]["owner"], camera):
+			_strays.remove_at(i)
+	# (What lay there goes with whose it is.)
+	for i in range(_left_lying.size() - 1, -1, -1):
+		var thing: Variant = _left_lying[i]["node"]
+		if not is_instance_valid(thing):
+			_left_lying.remove_at(i)
+		elif camera == null or _out_of_sight(thing.global_position, camera):
+			world.remove_item(thing)
+			_left_lying.remove_at(i)
+
+
+## Far off, or behind you and not at your feet.
+static func _out_of_sight(at: Vector3, camera: Camera3D) -> bool:
+	var gap := camera.global_position.distance_to(at)
+	return gap > NOTICE or (gap > HEARD and not camera.is_position_in_frustum(at))
+
+
+## Home by itself, sooner or later. True: it is on its lead again, or nobody sees it any more.
+func _finds_its_owner(stray: Variant, owner: Variant, camera: Camera3D) -> bool:
+	if not is_instance_valid(stray):
+		return true
+	if is_instance_valid(owner) and _flat(stray.global_position, owner.global_position) < 10.0:
+		stray.owner_of = owner
+		return true
+	if camera == null or not is_instance_valid(owner) and not camera.is_position_in_frustum(stray.global_position) or camera.global_position.distance_to(stray.global_position) > NOTICE:
+		stray.queue_free()
+		return true
+	if is_instance_valid(owner):
+		stray.goal = owner.global_position
+	return false
+
+
+# --- Kept ------------------------------------------------------------------------------------
+
+## What was on lately, so that it is not on again. (A game saved in the middle of one is loaded
+## after it: whoever was in it has gone their way.)
+func save() -> Dictionary:
+	var lately := {}
+	for id: String in _last:
+		if _now - _last[id] < SAME_AGAIN:
+			lately[id] = snappedf(_now - _last[id], 1.0)
+	return {"last": _last_one, "lately": lately, "next_in": snappedf(_next_in, 1.0)} if _last_one != "" else {}
+
+
+func restore(data: Dictionary) -> void:
+	_to_make.clear()
+	for who: Variant in people.values():
+		if is_instance_valid(who) and who.get_parent() == self:
+			who.queue_free()
+	for car: Variant in cars + _leaving:
+		if _is_gone(car):
+			continue
+		if car == _spot.get("car"):
+			_back_on_the_road(car, false)
+		else:
+			world.traffic.retire(car)
+	if not now_on.is_empty():
+		_clear()
+	_leaving.clear()
+	for thing: Dictionary in _left_lying:
+		if not _is_gone(thing["node"]):
+			world.remove_item(thing["node"])
+	_left_lying.clear()
+	for one in _strays:
+		if is_instance_valid(one["dog"]):
+			one["dog"].queue_free()
+	_strays.clear()
+	ended = ""
+	_over_at = -INF
+	if GameState.carrying_tag("somebodys"):
+		GameState.put_down()
+	_put_away()
+	_last.clear()
+	for id: String in data.get("lately", {}):
+		_last[id] = _now - float(data["lately"][id])
+	_last_one = String(data.get("last", ""))
+	_next_in = float(data.get("next_in", FIRST_AFTER)) if now_on.is_empty() else FIRST_AFTER
 
 
 static func _flat(a: Vector3, b: Vector3) -> float:

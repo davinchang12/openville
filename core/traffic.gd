@@ -21,6 +21,10 @@ extends Node3D
 ## Every intersection has traffic lights; region "traffic_light_compliance" (0..1) is the
 ## share of drivers who actually stop on red.
 
+## You ran into this car, not so hard that it stops being one of the traffic
+## (core/random_events.gd).
+signal dented(car: Node3D)
+
 ## Signal cycle in seconds: roads along Z go first, then roads along X.
 const CYCLE := [["z", "green", 10.0], ["z", "yellow", 2.0], ["", "red", 1.0], ["x", "green", 10.0], ["x", "yellow", 2.0], ["", "red", 1.0]]
 

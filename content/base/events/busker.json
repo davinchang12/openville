@@ -7,20 +7,13 @@
  "weight": 2.5,
  "dry": true,
  "place": "corner",
- "mark": "help",
- "speaker": "event_busker",
+ "about": "busker",
  "show": true,
- "goal": {
-  "do": "stay",
-  "who": "busker",
-  "for": 8,
-  "near": 5,
-  "seconds": 150,
-  "rest": 25
- },
+ "draws": 6,
  "cast": [
   {
    "as": "busker",
+   "name": "event_busker",
    "at": [
     0,
     0.8
@@ -28,5 +21,152 @@
    "pose": "stand",
    "prop": "guitar"
   }
- ]
+ ],
+ "things": [
+  {
+   "item": "base.tip_hat",
+   "at": [
+    0,
+    -0.35
+   ],
+   "of": "busker"
+  }
+ ],
+ "stages": {
+  "playing": {
+   "say": "start",
+   "by": "busker",
+   "next": [
+    {
+     "if": "emptied",
+     "to": "robbed"
+    },
+    {
+     "if": "hurt",
+     "who": "busker",
+     "to": "worse"
+    },
+    {
+     "if": "beside",
+     "who": "busker",
+     "near": 5.5,
+     "for": 8,
+     "to": "for_you"
+    },
+    {
+     "if": "time",
+     "seconds": 150,
+     "to": "quiet"
+    }
+   ]
+  },
+  "for_you": {
+   "say": "for_you",
+   "by": "busker",
+   "next": [
+    {
+     "if": "emptied",
+     "to": "robbed"
+    },
+    {
+     "if": "hurt",
+     "who": "busker",
+     "to": "worse"
+    },
+    {
+     "if": "crowd",
+     "who": "busker",
+     "least": 5,
+     "to": "grand"
+    },
+    {
+     "if": "got_away",
+     "who": "busker",
+     "metres": 14,
+     "to": "listened"
+    },
+    {
+     "if": "time",
+     "seconds": 50,
+     "to": "listened"
+    }
+   ]
+  }
+ },
+ "ends": {
+  "grand": {
+   "say": "grand",
+   "by": "busker",
+   "good": true,
+   "rest": 40,
+   "after": [
+    {
+     "do": "word",
+     "who": "busker",
+     "line": "event_busker_word",
+     "days": [
+      1,
+      4
+     ],
+     "money": 45
+    },
+    {
+     "do": "knows",
+     "who": "busker",
+     "line": "event_busker_again",
+     "days": 6
+    }
+   ]
+  },
+  "listened": {
+   "say": "thanks",
+   "by": "busker",
+   "rest": 20,
+   "after": [
+    {
+     "do": "knows",
+     "who": "busker",
+     "line": "event_busker_again",
+     "days": 6
+    }
+   ]
+  },
+  "robbed": {
+   "say": "robbed",
+   "by": "busker",
+   "crime": "theft",
+   "cast": {
+    "busker": {
+     "pose": "point",
+     "faces": "you",
+     "prop": "",
+     "seconds": 7
+    }
+   },
+   "after": [
+    {
+     "do": "knows",
+     "who": "busker",
+     "line": "event_busker_you",
+     "days": 6,
+     "glad": false
+    }
+   ]
+  },
+  "quiet": {
+   "say": "lost",
+   "by": "busker"
+  },
+  "worse": {
+   "after": [
+    {
+     "do": "knows",
+     "who": "busker",
+     "line": "event_busker_you",
+     "days": 6,
+     "glad": false
+    }
+   ]
+  }
+ }
 }

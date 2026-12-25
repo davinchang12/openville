@@ -4,28 +4,23 @@
   19,
   4
  ],
- "weight": 3,
+ "weight": 2.5,
  "place": "corner",
  "mark": "help",
- "speaker": "event_racer",
  "cars": [
   {
-   "ahead": 0,
-   "id": "base.coupe"
+   "id": "base.coupe",
+   "ahead": 0
   },
   {
-   "ahead": 8,
-   "id": "base.coupe"
+   "id": "base.muscle",
+   "ahead": 8
   }
  ],
- "goal": {
-  "do": "race",
-  "seconds": 120,
-  "reward": 120
- },
  "cast": [
   {
    "as": "starter",
+   "name": "event_racer",
    "at": [
     1.5,
     0
@@ -35,6 +30,7 @@
   },
   {
    "as": "friend",
+   "name": "event_racer",
    "at": [
     3.0,
     0.6
@@ -44,6 +40,7 @@
   },
   {
    "as": "other",
+   "name": "event_racer",
    "at": [
     -1.2,
     0.5
@@ -51,5 +48,157 @@
    "pose": "cheer",
    "faces": "car"
   }
- ]
+ ],
+ "stages": {
+  "waiting": {
+   "say": "start",
+   "by": "starter",
+   "next": [
+    {
+     "if": "hurt",
+     "to": "worse"
+    },
+    {
+     "if": "taken",
+     "to": "stolen"
+    },
+    {
+     "if": "police",
+     "who": "starter",
+     "near": 22,
+     "to": "scattered"
+    },
+    {
+     "if": [
+      "ready",
+      "pays"
+     ],
+     "money": 50,
+     "for": 1.5,
+     "to": "off"
+    },
+    {
+     "if": "ready",
+     "for": 2.5,
+     "to": "broke"
+    },
+    {
+     "if": "time",
+     "seconds": 120,
+     "to": "nobody"
+    }
+   ]
+  },
+  "off": {
+   "say": "go",
+   "by": "starter",
+   "goal": "far_corner",
+   "race": true,
+   "within": 600,
+   "next": [
+    {
+     "if": "taken",
+     "to": "stolen"
+    },
+    {
+     "if": "first",
+     "to": "won"
+    },
+    {
+     "if": "beaten",
+     "to": "lost"
+    },
+    {
+     "if": "time",
+     "seconds": 120,
+     "to": "lost"
+    }
+   ]
+  }
+ },
+ "ends": {
+  "won": {
+   "note": "won",
+   "money": 150,
+   "after": [
+    {
+     "do": "knows",
+     "who": "starter",
+     "line": "event_street_race_again",
+     "days": 7
+    },
+    {
+     "do": "gang",
+     "by": 3
+    }
+   ]
+  },
+  "lost": {
+   "note": "lost",
+   "money": -50,
+   "after": [
+    {
+     "do": "knows",
+     "who": "starter",
+     "line": "event_street_race_rematch",
+     "days": 7
+    }
+   ]
+  },
+  "broke": {
+   "say": "broke",
+   "by": "starter"
+  },
+  "scattered": {
+   "say": "scattered",
+   "by": "starter",
+   "cast": {
+    "starter": {
+     "wants": "flee"
+    },
+    "friend": {
+     "wants": "flee"
+    },
+    "other": {
+     "wants": "flee"
+    }
+   }
+  },
+  "stolen": {
+   "say": "stolen",
+   "by": "starter",
+   "cast": {
+    "starter": {
+     "pose": "point"
+    }
+   },
+   "after": [
+    {
+     "do": "knows",
+     "who": "starter",
+     "line": "event_street_race_you",
+     "days": 7,
+     "glad": false
+    },
+    {
+     "do": "gang",
+     "by": -8
+    }
+   ]
+  },
+  "nobody": {
+   "say": "nobody",
+   "by": "starter"
+  },
+  "worse": {
+   "cast": {
+    "friend": {
+     "wants": "flee"
+    },
+    "other": {
+     "wants": "flee"
+    }
+   }
+  }
+ }
 }

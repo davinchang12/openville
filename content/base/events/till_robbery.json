@@ -1,0 +1,234 @@
+{
+ "id": "base.till_robbery",
+ "hours": [
+  8,
+  24
+ ],
+ "weight": 2.5,
+ "place": "till",
+ "mark": "trouble",
+ "about": "robber",
+ "begins": 20,
+ "cast": [
+  {
+   "as": "clerk",
+   "name": "event_shopkeeper",
+   "of": "clerk",
+   "pose": "hands_up"
+  },
+  {
+   "as": "robber",
+   "name": "event_robber",
+   "at": [
+    0,
+    -0.1
+   ],
+   "pose": "aim_one",
+   "faces": "clerk",
+   "wants": "rob",
+   "foul": true,
+   "armed": true,
+   "look": {
+    "shirt": "dark",
+    "pants": "dark"
+   }
+  }
+ ],
+ "stages": {
+  "till": {
+   "say": "start",
+   "by": "robber",
+   "next": [
+    {
+     "if": "hurt",
+     "who": "clerk",
+     "to": "worse"
+    },
+    {
+     "if": "stopped",
+     "to": "saved"
+    },
+    {
+     "if": "time",
+     "seconds": 14,
+     "to": "out"
+    }
+   ]
+  },
+  "out": {
+   "say": "rings",
+   "by": "clerk",
+   "calls": {
+    "police": "robber"
+   },
+   "cast": {
+    "clerk": {
+     "pose": "phone"
+    },
+    "robber": {
+     "wants": "run_out",
+     "prop": "loot",
+     "pose": "stand"
+    }
+   },
+   "next": [
+    {
+     "if": "led_away",
+     "who": "robber",
+     "to": "officers"
+    },
+    {
+     "if": "caught",
+     "who": "robber",
+     "to": "bag"
+    },
+    {
+     "if": "got_away",
+     "who": "robber",
+     "metres": 85,
+     "to": "robbed"
+    },
+    {
+     "if": "time",
+     "seconds": 150,
+     "to": "robbed"
+    }
+   ]
+  },
+  "bag": {
+   "note": "got_it",
+   "gives": "base.till_bag",
+   "about": "clerk",
+   "cast": {
+    "clerk": {
+     "pose": "stand"
+    },
+    "robber": {
+     "wants": "give_up",
+     "prop": "",
+     "seconds": 30
+    }
+   },
+   "within": 200,
+   "next": [
+    {
+     "if": [
+      "carrying",
+      "beside"
+     ],
+     "item": "base.till_bag",
+     "who": "clerk",
+     "near": 3.6,
+     "to": "given_back"
+    },
+    {
+     "if": [
+      "carrying",
+      "got_away"
+     ],
+     "item": "base.till_bag",
+     "who": "clerk",
+     "metres": 80,
+     "to": "kept"
+    },
+    {
+     "if": [
+      "carrying",
+      "time"
+     ],
+     "item": "base.till_bag",
+     "seconds": 120,
+     "to": "kept"
+    },
+    {
+     "if": "time",
+     "seconds": 120,
+     "to": "robbed"
+    }
+   ]
+  }
+ },
+ "ends": {
+  "saved": {
+   "say": "saved",
+   "by": "clerk",
+   "good": true,
+   "money": 40,
+   "after": [
+    {
+     "do": "shop",
+     "how": "grateful",
+     "days": 5
+    },
+    {
+     "do": "police",
+     "by": 1
+    }
+   ]
+  },
+  "given_back": {
+   "say": "given_back",
+   "by": "clerk",
+   "good": true,
+   "money": 60,
+   "after": [
+    {
+     "do": "shop",
+     "how": "grateful",
+     "days": 5
+    },
+    {
+     "do": "police",
+     "by": 1
+    }
+   ]
+  },
+  "kept": {
+   "note": "kept",
+   "money": 260,
+   "crime": "theft",
+   "after": [
+    {
+     "do": "shop",
+     "how": "barred",
+     "days": 3
+    }
+   ]
+  },
+  "officers": {
+   "note": "officers",
+   "after": [
+    {
+     "do": "shop",
+     "how": "closed",
+     "days": 0.3
+    }
+   ]
+  },
+  "robbed": {
+   "note": "robbed",
+   "after": [
+    {
+     "do": "shop",
+     "how": "closed",
+     "days": 1
+    }
+   ]
+  },
+  "worse": {
+   "cast": {
+    "robber": {
+     "wants": "run_out",
+     "prop": "loot"
+    }
+   },
+   "after": [
+    {
+     "do": "shop",
+     "how": "barred",
+     "days": 3
+    }
+   ]
+  }
+ }
+}

@@ -7,21 +7,17 @@
  "weight": 2.5,
  "place": "corner",
  "mark": "help",
- "speaker": "event_dog_owner",
- "goal": {
-  "do": "catch",
-  "who": "dog",
-  "seconds": 90,
-  "reward": 25
- },
+ "about": "dog",
  "cast": [
   {
    "as": "owner",
+   "name": "event_dog_owner",
    "at": [
     0,
     0
    ],
-   "pose": "point"
+   "pose": "point",
+   "faces": "dog"
   },
   {
    "as": "dog",
@@ -30,5 +26,126 @@
     0
    ]
   }
- ]
+ ],
+ "stages": {
+  "loose": {
+   "say": "start",
+   "by": "owner",
+   "next": [
+    {
+     "if": "hurt",
+     "who": "owner",
+     "to": "worse"
+    },
+    {
+     "if": "caught",
+     "who": "dog",
+     "to": "at_heel"
+    },
+    {
+     "if": "got_away",
+     "who": "dog",
+     "metres": 80,
+     "to": "goes_home"
+    },
+    {
+     "if": "time",
+     "seconds": 100,
+     "to": "goes_home"
+    }
+   ]
+  },
+  "at_heel": {
+   "note": "got_him",
+   "about": "owner",
+   "cast": {
+    "dog": {
+     "wants": "follow"
+    }
+   },
+   "next": [
+    {
+     "if": "hurt",
+     "who": "owner",
+     "to": "worse"
+    },
+    {
+     "if": "beside",
+     "who": "owner",
+     "near": 3,
+     "to": "home"
+    },
+    {
+     "if": "got_away",
+     "who": "owner",
+     "metres": 70,
+     "to": "walked_off"
+    },
+    {
+     "if": "time",
+     "seconds": 150,
+     "to": "walked_off"
+    }
+   ]
+  }
+ },
+ "ends": {
+  "home": {
+   "say": "home",
+   "by": "owner",
+   "good": true,
+   "money": 25,
+   "cast": {
+    "owner": {
+     "wants": "",
+     "faces": "you",
+     "pose": "talk",
+     "seconds": 6
+    }
+   },
+   "after": [
+    {
+     "do": "knows",
+     "who": "owner",
+     "line": "event_escaped_dog_again",
+     "days": 7
+    },
+    {
+     "do": "word",
+     "who": "owner",
+     "line": "event_escaped_dog_word",
+     "days": [
+      1,
+      3
+     ]
+    }
+   ]
+  },
+  "walked_off": {
+   "note": "walked_off",
+   "after": [
+    {
+     "do": "knows",
+     "who": "owner",
+     "line": "event_escaped_dog_you",
+     "days": 5
+    }
+   ]
+  },
+  "goes_home": {
+   "say": "lost",
+   "by": "owner"
+  },
+  "worse": {
+   "after": [
+    {
+     "do": "knows",
+     "who": "owner",
+     "line": "event_escaped_dog_scared",
+     "days": 5,
+     "glad": false
+    }
+   ]
+  }
+ }
 }
