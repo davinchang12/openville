@@ -461,6 +461,8 @@ func _go_on() -> void:
 		_main.wanted._set_stars(_stars)
 	if _targets.is_empty():
 		return
+	if _stars == 0 and _main.wanted.stars > 0:
+		_main.wanted.clear()  # (whether the drive hits somebody is luck, and with the police after you it is another drive)
 	if _on_foot:
 		_walk()
 	else:
