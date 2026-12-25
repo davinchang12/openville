@@ -121,7 +121,7 @@ func _all_there() -> void:
 	player.velocity = Vector3.ZERO
 	await t.frames(2)
 	for i in 3000:
-		if main.terrain._near.size() == 9 and main.terrain._queue.is_empty() and main.terrain._left.is_empty() and main.terrain._tile == null:
+		if main.terrain._player_tile == main.terrain.tile_of(player.global_position) and main.terrain._near.size() == 9 and main.terrain._queue.is_empty() and main.terrain._left.is_empty() and main.terrain._tile == null:
 			return
 		await t.frames(1)
 
