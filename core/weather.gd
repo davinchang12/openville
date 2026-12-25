@@ -71,6 +71,7 @@ var _breeze := 0.3
 ## How far over the sky the bank of cloud is that is coming, and how thick it is.
 var _front := 0.0
 var _front_cloud := 0.0
+var _front_goes := 0.0  # so much of the sky a second
 var _base_fog := 0.0
 var _marshy := 0.0  # how much of a marsh it is round the camera
 var _look_around := 0.0
@@ -315,7 +316,8 @@ func label() -> String:
 # --- As it goes ------------------------------------------------------------------------------
 
 ## The weather goes on with each new light (DayNight.fresh), for all the time since the last.
-## Only the gusts and what falls are seen to move from picture to picture.
+## Only the gusts, what falls and the edge of a bank of cloud are seen to move from picture to
+## picture.
 func _process(delta: float) -> void:
 	_since += delta
 	if day_night.fresh:
@@ -324,6 +326,8 @@ func _process(delta: float) -> void:
 		_since = 0.0
 	else:
 		_blow(delta)
+		if _front > 0.0:  # (its edge is seen to move)
+			day_night.sky.put_front(clampf(_front + _front_goes * _since, 0.0, 1.0))
 	_air.show_now(delta, 0.0 if under_water else _rain, 0.0 if under_water or _rain > 0.02 else smoothstep(0.15, 0.6, wet) * clampf(_sunny() * 1.5, 0.0, 1.0))
 
 
@@ -354,8 +358,10 @@ func _go_on(delta: float, picture: float) -> void:
 ## More cloud comes over the sky as a bank, and only what is under it is dark; less of it
 ## thins out everywhere.
 func _cloud_over(much: float, delta: float, soon: float) -> void:
+	_front_goes = -1.0 / FRONT_SECONDS
 	if much > _cloud + (0.02 if _front > 0.0 else 0.12):
 		_front_cloud = much
+		_front_goes = 1.0 / FRONT_SECONDS
 		_front = minf(1.0, _front + delta / FRONT_SECONDS)
 		_cloud = move_toward(_cloud, much, delta / FRONT_SECONDS * 2.2 * smoothstep(0.3, 0.8, _front))
 	elif _front >= 1.0:
@@ -452,9 +458,8 @@ func _apply(delta: float) -> void:
 	_air.branches = _debris
 	var flashed := _flash > 0.0
 	_lightning(delta, sun, sky, env)
-	# (Lightning, a bank of cloud coming up and what core/diving.gd does to the light under
-	# water are of every picture.)
-	day_night.hurries = flashed or _flash > 0.0 or _front > 0.0 or under_water
+	# (Lightning, and what core/diving.gd does to the light under water, are of every picture.)
+	day_night.hurries = flashed or _flash > 0.0 or under_water
 	sky.changed = true
 	day_night.settle_sun()
 

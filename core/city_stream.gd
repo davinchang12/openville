@@ -84,6 +84,9 @@ const ELSEWHERE_BUDGET := 120000
 const LOOK := 0.25
 const MOVED := 6.0
 const STOOD := 2.0
+## Which blocks can matter at all is asked anew after so many metres, and only those are looked
+## at in between: there are many hundred.
+const ROUND := 30.0
 
 var lots: CityLots
 var plan: CityPlan
@@ -105,6 +108,8 @@ var longest_step := 0
 
 var _middles := PackedVector2Array()  # by block number
 var _halves := PackedFloat32Array()  # how far its corners are from there
+var _round := PackedInt32Array()  # the blocks round you (ROUND)
+var _round_from := [Vector2.INF, Vector2.INF, 0.0]  # the eye and the feet it was asked for, and how far off
 var _solid := {}  # number -> Node3D with its body and its props
 var _built := {}  # number -> Node3D
 var _layers := {}  # number -> which of MeshBatcher's layers of it are there (a bit for each)
@@ -380,10 +385,16 @@ func _look(eye: Vector3, feet: Vector3, ahead := Vector3.ZERO) -> void:
 	var feet_flat := Vector2(feet.x, feet.z)
 	var most := maxf(reach, solid) + LINGER
 	var urgent := {}
-	for number in _middles.size():
+	if eye_flat.distance_to(_round_from[0]) > ROUND or feet_flat.distance_to(_round_from[1]) > ROUND or most != _round_from[2]:
+		_round_from = [eye_flat, feet_flat, most]
+		_round.clear()
+		for number in _middles.size():
+			if _matters(number, eye_flat, feet_flat, most + ROUND):
+				_round.append(number)
+	for number in _round:
+		if not _matters(number, eye_flat, feet_flat, most):
+			continue
 		var here := _middles[number]
-		if minf(here.distance_to(eye_flat), here.distance_to(feet_flat)) - _halves[number] > most and not _solid.has(number) and not _built.has(number):
-			continue  # (nearly all of them)
 		var from_eye := _off(number, eye)
 		var from_feet := _off(number, feet)
 		var near := minf(from_eye, from_feet)
@@ -444,6 +455,11 @@ func _look(eye: Vector3, feet: Vector3, ahead := Vector3.ZERO) -> void:
 	while not _solid_wanted.is_empty() and _off(_solid_wanted[-1], feet) < now:
 		_begin_solid(_solid_wanted.pop_back())
 		_make_solid()
+
+
+func _matters(number: int, eye: Vector2, feet: Vector2, within: float) -> bool:
+	var here := _middles[number]
+	return minf(here.distance_to(eye), here.distance_to(feet)) - _halves[number] <= within or _solid.has(number) or _built.has(number)
 
 
 ## Which layers of a block there is any use for, its middle this far off.

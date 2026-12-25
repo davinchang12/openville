@@ -49,6 +49,7 @@ var _step_in := 0.0
 var _waited := 0  # pictures, for one with time left in it
 var _next_one := 0.0
 var _you_were := Vector3.ZERO
+var _in_passing := false  # you go by too fast to look into one
 ## The camera that sees no further than the walls round it, and how far it saw before.
 var _shut_in: Camera3D
 var _saw := 0.0
@@ -148,7 +149,7 @@ func _look(eye: Vector3, camera: Camera3D) -> void:
 			_rooms[n].leave()
 			_rooms.erase(n)
 			break  # (one at a time: to take one apart takes long)
-	var in_passing := you.distance_to(_you_were) > GOING_BY * LOOK
+	_in_passing = you.distance_to(_you_were) > GOING_BY * LOOK
 	_you_were = you
 	for room: Node3D in _rooms.values():
 		var on: bool = room.ready_now and room.seen_from(eye)
@@ -157,7 +158,7 @@ func _look(eye: Vector3, camera: Camera3D) -> void:
 		_near_or_far(room, eye, you, in_view)
 		room.hum(on)
 		if room.made_out_from(eye) or room.made_out_from(you):
-			room.looked_into = room.looked_into or not in_passing
+			room.looked_into = room.looked_into or not _in_passing
 		elif not room.made_out_from(eye, LEEWAY) and not room.made_out_from(you, LEEWAY):
 			room.looked_into = false
 			room.clear_out()
@@ -198,14 +199,16 @@ func _work(eye: Vector3, delta: float) -> void:
 			next = room
 	if next == null:
 		return
-	if nearest >= AT_THE_DOOR and not Screen.has_room(_waited):
+	# (Where there is little time to spare nobody stops the traffic for a shop you drive past.)
+	var hurry := not (Screen.sparing and _in_passing)
+	if (nearest >= AT_THE_DOOR or not hurry) and not Screen.has_room(_waited):
 		_waited += 1
 		return
 	_waited = 0
 	var began := Time.get_ticks_usec()
 	var spend := BUDGET
 	if nearest < (FAR + GOING_IN if next.ready_now else AT_THE_DOOR):
-		spend = HURRY
+		spend = HURRY if hurry else BUDGET
 	elif (nearest > OUT_OF_SIGHT and not next.ready_now) or (_world.city.has_method("wanting") and _world.city.wanting()):
 		if _step_in > 0.0:
 			return

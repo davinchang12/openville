@@ -80,6 +80,12 @@ func _process(_delta: float) -> void:
 		show_now()
 
 
+## Only where the bank of cloud is by now.
+func put_front(to: float) -> void:
+	front = to
+	_seen.set_shader_parameter("front", to)
+
+
 func show_now() -> void:
 	for value in ["zenith", "horizon", "glow", "cloud_lit", "cloud_dark", "sun_dir", "moon_dir", "stars", "cover", "front", "front_cover", "haze", "flash", "bolt", "gain"]:
 		_seen.set_shader_parameter(value, get(value))

@@ -19,7 +19,6 @@ when the game takes more than LIMITS; with --than, only if it is also dearer tha
 build, the two played by turns (TURNS), --first being the folder with the first go of this one.
 Every time is in milliseconds.
 """
-import bisect
 import functools
 import http.server
 import json
@@ -93,16 +92,11 @@ COMPARED = ["#### Held against main, by turns on this machine: {order}", "",
             "Over {again} times, both are played again, up to three goes each. (Evened out: as if every picture had the usual number of steps of the game in it.)", "",
             "| what is over a limit | this, as it came | this, evened out | main, evened out | times main | |", "|---|---|---|---|---|---|"]
 PARTS = ["steps", "physics", "scripts", "rest", "draw"]
-# Every picture the game made: when, how long it kept the thread, and whether that was in a task of its
-# own and not within a turn of the screen (web/shell.html, which asks for the turns: `screens`).
+# Every turn of the page's own loop: when, and how long it kept the thread.
 WATCH = """(() => {
     const ask = window.screenOf ? screenOf(SCREEN) : window.requestAnimationFrame.bind(window);
-    window.turns = []; window.screens = []; window.marks = []; window.calls = {};
-    let within = false;
-    let turn = (then) => ask((at) => { within = true; then(at); within = false; if (screens[screens.length - 1] !== at) screens.push(at); });
-    const timed = (then) => (at) => { const from = performance.now(), own = !within; then(at); turns.push([from, performance.now() - from, own]); };
-    let theirs = null;
-    Object.defineProperty(window, 'requestAnimationFrame', { get: () => theirs || turn, set: (by) => { theirs = (then) => by(timed(then)); } });
+    window.turns = []; window.marks = []; window.calls = {};
+    window.requestAnimationFrame = (then) => ask((at) => { const from = performance.now(); then(at); turns.push([from, performance.now() - from]); });
     window.mark = () => {
         marks.push({ at: performance.now(), calls: Object.assign({}, calls), pace: [openville.refresh(), openville.apart, openville.step] });
         return performance.now();
@@ -195,7 +189,7 @@ def _functions(profile: dict, begun: float, watched: list) -> list:
         return frame["functionName"] or f"(line {frame['lineNumber']}:{frame['columnNumber']})"
 
     turns, marks = watched
-    long = [(at, at + took) for at, took, *_ in turns if took > 30 and at > marks[0]["at"]]
+    long = [(at, at + took) for at, took in turns if took > 30 and at > marks[0]["at"]]
     whole, slow, at, k = {}, {}, begun, 0
     for number, gap in zip(profile["samples"], profile["timeDeltas"]):
         at += gap / 1000
@@ -264,61 +258,46 @@ def measure(build: str, out: pathlib.Path, name: str, slow: float, quality: str,
             if waited % 60 == 0 and not hollow:
                 page.screenshot(path=str(out / f"{name}_{waited}s.png"), timeout=60_000)
         functions = _functions(tools.send("Profiler.stop")["profile"], begun, page.evaluate("[turns, marks]")) if profiled else []
-        turns, screens, marks, programs, sounds = page.evaluate("[turns, screens, marks, window.programs || [], sounds]")
+        turns, marks, programs, sounds = page.evaluate("[turns, marks, window.programs || [], sounds]")
         browser.close()
     server.shutdown()
     errors = [line for line in said if "SCRIPT ERROR" in line or "PAGE ERROR" in line or "Parse Error" in line]
-    return {"stretches": stretches, "turns": turns, "screens": screens, "marks": marks, "programs": programs, "sounds": sounds, "functions": functions, "busy": busy, "errors": errors, "said": said, "done": done.is_set()}
+    return {"stretches": stretches, "turns": turns, "marks": marks, "programs": programs, "sounds": sounds, "functions": functions, "busy": busy, "errors": errors, "said": said, "done": done.is_set()}
 
 
 def turns_of(got: dict, stretch: dict) -> list:
     """The page's turns within a stretch. (The one it ends in also has the yardstick in it.)"""
     begin, end = stretch["page"]
-    return [(at, took) for at, took, *_ in got["turns"] if begin <= at and at + took <= end and took > 0.5]
+    return [(at, took) for at, took in got["turns"] if begin <= at and at + took <= end and took > 0.5]
 
 
 # How evenly things move. What is drawn at one place in one picture and at another in the next has
 # gone some way in the time between the two: that is a speed, and the same thing's speed over the
 # WINDOW of pictures round it is what the eye follows. A picture judders when the one is off the
-# other by more than OFF: it stands still, or jumps. Two clocks: the game's own (when each picture
-# was begun), and the screen's: its first turn after the picture was done, or after the next one
-# if it was made in a task of its own. (So says Chrome's own trace of when it swaps, December 2026.)
+# other by more than OFF: it stands still, or jumps. (By when the pictures were begun. When each
+# is seen the page cannot know: only the browser's own trace says, and it is not what one would
+# work out from when the picture was done.)
 OFF, WINDOW, MOVES, PUT = 0.25, 5, 1.0, 5.0  # share, pictures, m/s, m (further in one picture: put there)
-SEEN = {"camera": (10, None), "you": (13, 19), "a car": (16, 20)}  # where in a frame its place is, and who it is
+SEEN = {"camera": (9, None), "you": (12, 18), "a car": (15, 19)}  # where in a frame its place is, and who it is
 
 
-def evenness(got: dict, stretch: dict) -> dict:
-    """What is seen and by which clock -> (share of pictures that judder, how far off they are in the mean (rms), pictures)."""
-    frames = [frame for frame in stretch["frames"] if len(frame) > 20]
-    if len(frames) < FEW:
-        return {}
-    began = [frame[8] / 1000 for frame in frames]
-    to_page = stretch["page"][0] - stretch["clock"] / 1000
-    turn = 1000 / stretch.get("screen", 60)
-    screens, shown = got["screens"], []
-    starts = [one[0] for one in got["turns"]]
-    for frame in frames:
-        begun = frame[8] / 1000 + to_page
-        at, took, alone = got["turns"][bisect.bisect(starts, begun + 0.5) - 1]
-        last = screens[bisect.bisect(screens, begun) - 1]
-        shown.append(last + max(math.ceil((at + took - last) / turn), 2 if alone else 1) * turn)
+def evenness(stretch: dict) -> dict:
+    """What is seen -> (share of pictures that judder, how far off they are in the mean (rms), pictures)."""
+    frames = [frame for frame in stretch["frames"] if len(frame) > 19]
     out, half = {}, WINDOW // 2
     for name, (at, who) in SEEN.items():
-        places = [frame[at:at + 3] for frame in frames]
-        for clock, times in (("begun", began), ("shown", shown)):
-            off = []
-            for k in range(half + 1, len(frames) - half):
-                first, last = k - half - 1, k + half
-                if who is not None and len({frame[who] for frame in frames[first:last + 1]}) > 1 or not any(places[k]):
-                    continue
-                gone = [math.dist(places[n - 1], places[n]) for n in range(first + 1, last + 1)]
-                if max(gone) > PUT or times[k] <= times[k - 1]:
-                    continue
-                usual = sum(gone) / (times[last] - times[first])
-                if usual * 1000 > MOVES:
-                    off.append(math.dist(places[k - 1], places[k]) / (times[k] - times[k - 1]) / usual - 1)
-            if len(off) >= FEW:
-                out[f"{name}, {clock}"] = (sum(abs(one) > OFF for one in off) / len(off), math.sqrt(statistics.mean(one * one for one in off)), len(off))
+        off = []
+        for k in range(half + 1, len(frames) - half):
+            about = frames[k - half - 1:k + half + 1]
+            if who is not None and len({frame[who] for frame in about}) > 1 or not any(frames[k][at:at + 3]):
+                continue
+            gone = [math.dist(one[at:at + 3], next_[at:at + 3]) for one, next_ in zip(about, about[1:])]
+            took = [(next_[8] - one[8]) / 1e6 for one, next_ in zip(about, about[1:])]
+            usual = sum(gone) / sum(took)
+            if max(gone) <= PUT and usual > MOVES:
+                off.append(gone[half] / took[half] / usual - 1)
+        if len(off) >= FEW:
+            out[name] = (sum(abs(one) > OFF for one in off) / len(off), math.sqrt(statistics.mean(one * one for one in off)), len(off))
     return out
 
 
@@ -338,11 +317,9 @@ def report(got: dict) -> list:
         lines.append(f"| {one['stretch']} | {len(frames)} | {statistics.mean(f[1] for f in frames):.1f} | {share(turns, 0.5):.1f} | {share(turns, 0.95):.1f} | {max(turns, default=0):.0f} | "
                      + " | ".join(f"{part:.1f}" for part in parts)
                      + f" | {share(between, 0.5):.0f} | {share(between, 0.95):.0f} | {sum(t > 50 for t in turns)} | {busy:.0f} % | {one['yardstick']:.1f} | {one['metres']} | {one['still']} | {one['taken']} |")
-    lines += ["", f"Pictures that judder (off their speed by more than {OFF:.0%}; in brackets the mean, rms), by when they were begun / shown:", ""]
+    lines += ["", f"Pictures that judder (off their speed by more than {OFF:.0%}; in brackets the mean, rms):", ""]
     for one in got["stretches"]:
-        even = evenness(got, one)
-        said = [f"{name} " + " / ".join(f"{even[key][0]:.1%} ({even[key][1]:.2f})" for key in (f"{name}, begun", f"{name}, shown") if key in even) for name in SEEN if f"{name}, begun" in even]
-        lines.append(f"- {one['stretch']}: " + ("; ".join(said) or "nothing moves"))
+        lines.append(f"- {one['stretch']}: " + ("; ".join(f"{name} {share_:.1%} ({rms:.2f})" for name, (share_, rms, _) in evenness(one).items()) or "nothing moves"))
     lines.append("")
     lines.append(f"- sounds begun, or come round again: {got['sounds']['begun']}, {got['sounds']['silent']} of them with nothing in them")
     if got["programs"] and got["marks"]:

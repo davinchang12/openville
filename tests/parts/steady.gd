@@ -20,6 +20,7 @@ func run(kit: Node) -> void:
 	_colours_at_the_edge()
 	_what_bobs()
 	await _the_light()
+	await _blocks_about_you()
 	await _there_and_back()
 	await _what_there_is_to_use()
 	await _parked_far_off()
@@ -140,10 +141,44 @@ func _the_light() -> void:
 		waited += int(clock._waited > 0.0)
 	weather.under_water = false
 	t.check(waited == 0, "under water, where it is darkened in place, it is set anew in every picture (%d of 20 not)" % waited)
+	weather.at_once("clear")
+	weather.forced = "overcast"
+	for i in 200:
+		await t.get_tree().process_frame
+		if clock.sky.front > 0.0:
+			break
+	var stops := 0
+	for i in 30:
+		var edge: float = clock.sky.front
+		await t.get_tree().process_frame
+		stops += int(clock.sky.front <= edge)
+	t.check(clock.sky.front > 0.0 and stops == 0, "a bank of cloud comes up from picture to picture (%.4f of the sky, %d of 30 pictures without)" % [clock.sky.front, stops])
 	Screen.sparing = false
 	weather.at_once("")
 	clock.set_time(hour)
 	clock.paused = stood
+
+
+## The city looks only at the blocks round you: as you go, none is left out that matters.
+func _blocks_about_you() -> void:
+	var city: Node3D = main.city
+	var from := player.global_position
+	var looks := {}
+	var left_out := 0
+	for i in 60:
+		player.global_position = from + Vector3(i * 7.0, 30.0, sin(i * 0.3) * 40.0)
+		player.velocity = Vector3.ZERO
+		await t.get_tree().process_frame
+		await t.get_tree().process_frame
+		var eye := Vector2(city._eye.x, city._eye.z)
+		var feet := Vector2(city._feet.x, city._feet.z)
+		looks[city._round_from[1]] = true
+		for number in city._middles.size():
+			left_out += int(city._matters(number, eye, feet, maxf(city.reach, city.solid) + city.LINGER) and not city._round.has(number))
+	t.check(looks.size() > 5 and looks.size() < 40 and left_out == 0,
+			"420 m through the city its %d blocks are gone through %d times, and none near you is missed (%d are)" % [city._middles.size(), looks.size(), left_out])
+	player.global_position = from
+	await _all_there()
 
 
 func _until_it_rests(clock: Node) -> void:

@@ -82,6 +82,13 @@ func _ambience(path: String) -> AudioStreamPlayer:
 	return player
 
 
+## (In a browser every set is a call out of the engine: only when there is a change to hear.)
+static func _sounds(player: AudioStreamPlayer, loud: float) -> void:
+	var db := linear_to_db(maxf(0.001, loud))
+	if absf(db - player.volume_db) >= 0.05:
+		player.volume_db = db
+
+
 func _process(delta: float) -> void:
 	if paused:
 		# The clock stands still, the light does not go stale: Weather darkens this frame's
@@ -176,8 +183,8 @@ func apply() -> void:
 	Materials.set_night(clampf(night, 0.0, 1.0))
 	if _ambience_day:
 		var n := clampf(night, 0.0, 1.0)
-		_ambience_day.volume_db = linear_to_db(maxf(0.001, (1.0 - n) * 0.55))
-		_ambience_night.volume_db = linear_to_db(maxf(0.001, n * 0.6 + 0.05))
+		_sounds(_ambience_day, (1.0 - n) * 0.55)
+		_sounds(_ambience_night, n * 0.6 + 0.05)
 	if is_inside_tree():
 		for light in get_tree().get_nodes_in_group("street_light"):
 			light.light_energy = clampf(night, 0.0, 1.0) * 4.0
