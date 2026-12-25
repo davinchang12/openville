@@ -312,7 +312,7 @@ void fragment() {
 	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(bump.x, 0.0, bump.y, 0.0)).xyz);
 	// (There the lamps near you are lights; this is for the rest, down the street, and for
 	// what the shops and signs throw.)
-	float drawn_lamps = mix(0.4, 1.0, smoothstep(90.0, 150.0, distance(world, CAMERA_POSITION_WORLD)));
+	float drawn_lamps = mix(0.65, 1.0, smoothstep(90.0, 150.0, distance(world, CAMERA_POSITION_WORLD)));
 #else
 	float drawn_lamps = 1.0;
 	if (city_wet > 0.05) {
