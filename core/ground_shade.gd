@@ -21,6 +21,7 @@ const FAR := 400.0
 ## What moves: seen up to here (m), and no more than so many.
 const NEAR := 70.0
 const MOST := 96
+const SOFT := 0.4
 const MOVING: Array[StringName] = [&"player", &"npc", &"animal", &"vehicle", &"on_wheels", &"world_item", &"prop"]
 ## What stands: seen up to here (m).
 const STANDS_FAR := 70.0
@@ -430,31 +431,59 @@ func lay() -> void:
 			continue
 		_at[i] = here
 		moved = true
-		var under := PackedFloat32Array() if here == HIDDEN else _under(thing, _rises[i])
-		for k in 16:
-			_buffer[i * 16 + k] = 0.0 if under.is_empty() else under[k]
+		_under(i, here)
 	if moved:
 		_moving.multimesh.buffer = _buffer
 
 
-func _under(thing: Node3D, rise: Vector2) -> PackedFloat32Array:
-	var at := thing.global_position
-	var across := thing.global_basis.x.normalized()
-	var along := thing.global_basis.z.normalized()
+## The patch under one of them, where it is now: put into the buffer as patch() has it.
+func _under(i: int, here: Transform3D) -> void:
+	var thing: Node3D = null if here == HIDDEN else _close[i]
+	var at := here.origin
+	var dark := 0.0
+	if thing:
+		dark = 0.36 if thing.has_meta(&"room") else 0.55  # (indoors the light comes from all over)
+		# In the air it stays on the ground below, fainter the higher.
+		if thing.get("on_ground") == false or (i == 0 and thing.is_in_group("player") and not thing.is_on_floor()):
+			var down := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.3, at + Vector3.DOWN * 6.0, 1)
+			var hit := get_world_3d().direct_space_state.intersect_ray(down)
+			if hit.is_empty():
+				thing = null
+			else:
+				dark *= clampf(1.0 - (at.y - hit["position"].y) / 6.0, 0.0, 1.0)
+				at.y = hit["position"].y
+	var to := i * 16
+	if thing == null:
+		for k in 16:
+			_buffer[to + k] = 0.0
+		return
+	var rise := _rises[i]
+	var across := here.basis.x.normalized()
+	var along := here.basis.z.normalized()
 	across.y = across.x * rise.x + across.z * rise.y
 	along.y = along.x * rise.x + along.z * rise.y
-	var dark := 0.36 if thing.has_meta(&"room") else 0.55  # (indoors the light comes from all over)
-	# In the air it stays on the ground below, fainter the higher.
-	if thing.get("on_ground") == false or (thing.is_in_group("player") and not thing.is_on_floor()):
-		var down := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.3, at + Vector3.DOWN * 6.0, 1)
-		var hit := get_world_3d().direct_space_state.intersect_ray(down)
-		if hit.is_empty():
-			return PackedFloat32Array()
-		dark *= clampf(1.0 - (at.y - hit["position"].y) / 6.0, 0.0, 1.0)
-		at.y = hit["position"].y
 	var size := _size(thing)
-	at += across * size.position.x + along * size.position.y + Vector3.UP * 0.02
-	return patch(at, across * size.size.x, along * size.size.y, 0.4, dark, NEAR)
+	at += across * size.position.x + along * size.position.y
+	var wide := across.length() * size.size.x
+	var long := along.length() * size.size.y
+	var x := across * (size.size.x / wide * (wide + SOFT) * 2.0)
+	var z := along * (size.size.y / long * (long + SOFT) * 2.0)
+	_buffer[to] = x.x
+	_buffer[to + 1] = 0.0
+	_buffer[to + 2] = z.x
+	_buffer[to + 3] = at.x
+	_buffer[to + 4] = x.y
+	_buffer[to + 5] = 1.0
+	_buffer[to + 6] = z.y
+	_buffer[to + 7] = at.y + 0.02
+	_buffer[to + 8] = x.z
+	_buffer[to + 9] = 0.0
+	_buffer[to + 10] = z.z
+	_buffer[to + 11] = at.z
+	_buffer[to + 12] = wide / (wide + SOFT)
+	_buffer[to + 13] = long / (long + SOFT)
+	_buffer[to + 14] = NEAR / FAR
+	_buffer[to + 15] = dark
 
 
 ## Half of how wide and long a thing is on the ground, and where its middle is.
