@@ -330,11 +330,14 @@ func settle(buildings: Array, worn_ways := {}) -> void:
 ## (red), wood (green, 0.5 where it begins) and mud (blue), and how far off a road, a track or
 ## the city's floor it is (alpha, from ONTO to OFF). `over`: how high over the sea.
 func makeup(x: float, z: float, over: float, gap: float, l: float, marsh: float) -> Color:
+	if gap < ONTO:
+		return Color(0.0, 0.0, 0.0, 0.0)  # (the city's floor)
 	var sand := (1.0 - smoothstep(1.2, 2.6, over)) * (1.0 - smoothstep(0.7, 0.82, l))
 	if gap < BEACH * 1.8:
 		sand = maxf(sand, smoothstep(0.2, 0.5, _shore(x, z, gap).x) * (1.0 - smoothstep(BEACH * 1.3, BEACH * 1.8, gap)))
-	# (The banks of a river are as wet as a marsh.)
-	var mud := maxf(marsh, (1.0 - smoothstep(0.35, 1.3, over)) * smoothstep(0.7, 0.82, l)) * (1.0 - sand)
+	# (The banks of a river are as wet as a marsh; round the city the ground is only levelled.)
+	var bank := (1.0 - smoothstep(0.35, 1.3, over)) * smoothstep(0.7, 0.82, l) * smoothstep(0.0, city_blend, gap)
+	var mud := maxf(marsh, bank) * (1.0 - sand)
 	return Color(sand, wood(x, z, over) * (1.0 - sand), mud, paved_as(off_paving(x, z, gap)))
 
 
