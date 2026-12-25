@@ -221,10 +221,14 @@ func _process(delta: float) -> void:
 			if looking and bodies.size() < BODIES and _off(unit, here) < SEEN_FROM:
 				_bring_out(unit, jumped)
 	if looking:
-		_look_round(here)
+		_look_round(_eye())
 
 
+## Where you are. (Aboard one: where that has gone, for core/transit.gd takes you along only after it.)
 func _eye() -> Vector3:
+	var transit: Node = world.systems.get("transit")
+	if transit and transit.riding and transit.service == self and bodies.has(transit.unit):
+		return seat_at(transit.unit, transit.seat).origin
 	return world.player.vehicle.global_position if world.player.vehicle else world.player.global_position
 
 
@@ -233,8 +237,7 @@ func _off(unit: int, here: Vector3) -> float:
 
 
 func _look_round(here: Vector3) -> void:
-	if _building == null:
-		_stations_near(here)
+	_stations_near(here)
 	for crossing in crossings:
 		if crossing.global_position.distance_to(here) < CROSSING_FROM:
 			crossing.close(_train_near(crossing.s))
@@ -261,27 +264,36 @@ func _train_near(s: float) -> bool:
 	return false
 
 
-## The next bit of the station you come near, or all of it where it is late.
+## The next bit of the station you come near, or all of it where it is late: whatever else
+## was being put up waits for that.
 func _stations_near(here: Vector3, whatever_it_takes := false) -> void:
+	for number in line.stations.size():
+		var off: float = line.stations[number]["at"].distance_to(here)
+		if stations.has(number) or off > (STATION_FROM if whatever_it_takes else STATION_NOW):
+			continue
+		var station := _building if _building and _building.number == number else _begin_station(number)
+		while not station.step():
+			pass
+		_open_station(station)
 	if _building == null:
 		for number in line.stations.size():
 			if not stations.has(number) and line.stations[number]["at"].distance_to(here) < STATION_FROM:
-				_building = RailStation.new()
-				add_child(_building)
-				_building.setup(line, number, world.world_gen)
+				_building = _begin_station(number)
 				break
-	while _building:
-		var far: bool = not whatever_it_takes and line.stations[_building.number]["at"].distance_to(here) > STATION_NOW
-		if far and not Screen.my_turn():
-			return
-		if _building.step():
-			_open_station(_building)
-			_building = null
-		elif far:
-			return
+	if _building and Screen.my_turn() and _building.step():
+		_open_station(_building)
+
+
+func _begin_station(number: int) -> Node3D:
+	var station := RailStation.new()
+	add_child(station)
+	station.setup(line, number, world.world_gen)
+	return station
 
 
 func _open_station(station: Node3D) -> void:
+	if station == _building:
+		_building = null
 	var number: int = station.number
 	stations[number] = station
 	var share := 1.0 if line.stations[number]["town"] == "" else 0.55
@@ -568,3 +580,4 @@ func restore(_data: Dictionary) -> void:
 		_put_away(unit)
 	crowd.clear()
 	_last = now()
+	_stations_near(world.player.global_position)  # (you may stand on its platform)

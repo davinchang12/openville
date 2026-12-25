@@ -22,10 +22,7 @@ func run(p_t: Node) -> void:
 	t = p_t
 	t.small_bayport(false)
 	main = await t.world()
-	player = main.player
-	railway = main.systems["railway"]
-	buses = main.systems["buses"]
-	transit = main.systems["transit"]
+	_meet()
 	GameState.subtitle.connect(func(_who: String, text: String) -> void: said.append(text))
 	main.day_night.set_time(9.0)
 	_line()
@@ -42,6 +39,14 @@ func run(p_t: Node) -> void:
 	await _by_bus()
 	await _the_faster_way()
 	t.quickly(false)
+	await _saved_on_a_platform()
+
+
+func _meet() -> void:
+	player = main.player
+	railway = main.systems["railway"]
+	buses = main.systems["buses"]
+	transit = main.systems["transit"]
 
 
 func _until(done: Callable, seconds: float) -> bool:
@@ -240,11 +245,44 @@ func _saved() -> void:
 	main.apply(JSON.parse_string(JSON.stringify(data)))
 	await t.frames(6)
 	t.check(transit.aboard(railway, 0) and transit.seat == seat and not transit.paid and player.global_position.distance_to(at) < 25.0, "loaded again, you sit where you sat, on the same stretch of the line (%.0f m on)" % player.global_position.distance_to(at))
+	var next: int = railway.next_stop(0)
+	var there: int = railway.station_of(next)
+	var was_up: bool = railway.stations.has(there)
 	transit.skip()
 	await t.frames(3)
+	var opened: int = railway.open_at(0)
 	transit.get_off()
-	await t.frames(20)
-	t.check(not transit.riding and player.is_on_floor(), "and get off as you would have")
+	var low := await _lowest(20, _track_at(there))
+	t.check(not was_up and opened == next and not transit.riding and player.is_on_floor() and low > RailLine.PLATFORM_HIGH - 0.05,
+		"and get off as you would have, on a platform nobody had been near (%s; %.2f m over the track at the lowest; doors open at %d of %d, riding %s, on a floor %s, its station up %s)" % [railway.stop_name(next), low, opened, next, transit.riding, player.is_on_floor(), railway.stations.has(there)])
+
+
+## Saved on your feet on a platform, and loaded in a city whose railway nobody has seen yet.
+func _saved_on_a_platform() -> void:
+	var stop := REDCLIFF + 2
+	await _go(_on_the_platform(stop).origin + Vector3.UP * 0.3)
+	await t.frames(30)
+	var data: Dictionary = JSON.parse_string(JSON.stringify(main.build_save_data()))
+	main = await t.world()
+	_meet()
+	await t.frames(30)
+	var was_up: bool = railway.stations.has(railway.station_of(stop))
+	main.apply(data)
+	var low := await _lowest(20, _track_at(railway.station_of(stop)))
+	t.check(not was_up and player.is_on_floor() and low > RailLine.PLATFORM_HIGH - 0.05, "saved on a platform, you stand on it when that is loaded (%.2f m over the track at the lowest, on a floor %s)" % [low, player.is_on_floor()])
+
+
+func _track_at(station: int) -> float:
+	return railway.line.stations[station]["at"].y
+
+
+## How low over a height your feet get in so many steps.
+func _lowest(steps: int, over: float) -> float:
+	var low := INF
+	for k in steps:
+		await t.frames(1)
+		low = minf(low, player.global_position.y - over)
+	return low
 
 
 func _no_ticket() -> void:
