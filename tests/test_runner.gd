@@ -6037,15 +6037,23 @@ func _run() -> void:
 	# A car wrecked while you are at its door is not one to get into.
 	var dg_state := func() -> String: return "thrown %s, away %s, in a car %s, %.0f health, %d stars, at %s" % [player.thrown, player.away, player.vehicle != null, GameState.health, _main.wanted.stars, player.global_position]
 	var dg_parked: Node3D = _first_vehicle("base.hatchback")
-	player.global_position = dg_parked.global_position + dg_parked.global_transform.basis.x * 1.6
-	dg_parked.interact(player)
-	await frames(10)
-	var dg_was_at_door: bool = not player.getting_in.is_empty()
-	dg_parked.wrecked = true
-	await frames(40)
-	check(dg_was_at_door and player.getting_in.is_empty() and player.vehicle == null, "a car wrecked while you are at its door is not one to get into (at the door first: %s, now: %s; %s)" % [dg_was_at_door, player.getting_in, dg_state.call()])
+	var dg_was_at_door := false
+	for go in 3:  # (once more if somebody ran you over meanwhile: that ends it too)
+		dg_parked.wrecked = false
+		GameState.health = GameState.MAX_HEALTH
+		player.get_up()
+		player.global_position = dg_parked.global_position + dg_parked.global_transform.basis.x * 1.6
+		dg_parked.interact(player)
+		await frames(10)
+		dg_was_at_door = not player.getting_in.is_empty()
+		dg_parked.wrecked = true
+		await frames(40)
+		if not player.thrown:
+			break
+	check(dg_was_at_door and not player.thrown and player.getting_in.is_empty() and player.vehicle == null, "a car wrecked while you are at its door is not one to get into (at the door first: %s, now: %s; %s)" % [dg_was_at_door, player.getting_in, dg_state.call()])
 	dg_parked.wrecked = false
 	GameState.health = GameState.MAX_HEALTH
+	player.get_up()  # (lying in the road you go for no scooter)
 	player.global_position = Vector3(2.5, 0, 22)
 	_main.wanted.clear()
 	_main.wanted.clear()
