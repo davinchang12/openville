@@ -428,7 +428,7 @@ func _plant(kind: Plants.Grower, turn: Basis, at: Vector3, rise: Vector2) -> voi
 	var big := turn.x.length()
 	var wide := kind.shade * big
 	shades[far].append_array(GroundShade.patch(at + Vector3.UP * 0.17, Vector3(1, rise.x, 0) * wide * 0.15,
-			Vector3(0, rise.y, 1) * wide * 0.15, wide * 0.85, 0.5, SHADES_FAR))
+			Vector3(0, rise.y, 1) * wide * 0.15, wide * 0.85, 0.5, SHADES_FAR, minf(kind.trunk * 1.4 / kind.shade, 0.55)))
 	var how := PackedFloat32Array([
 		b.x.x, b.y.x, b.z.x, at.x, b.x.y, b.y.y, b.z.y, at.y, b.x.z, b.y.z, b.z.z, at.z,
 		shade * lerpf(0.88, 1.2, one), shade, shade * 0.95, 1.0])
