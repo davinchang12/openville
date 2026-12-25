@@ -295,7 +295,7 @@ func _check_roads(t: Node, main: Node) -> void:
 			var b := Vector2(points[k + 1].x, points[k + 1].z)
 			stretches.get_or_add(Vector2i(((a + b) * 0.5 / 16.0).floor()), []).append([a, b])
 	# (Straight, the asphalt, its two edge lines and a dash are 8 triangles a stretch.)
-	t.check(triangles < count * 16, "and the roads are drawn in no more pieces than their bends take (%.1f triangles a stretch of 8 m)" % (float(triangles) / count))
+	t.check(triangles < count * 10, "and the roads are drawn in no more pieces than their bends take (%.1f triangles a stretch of 8 m)" % (float(triangles) / count))
 	var over := 0
 	for line: Array in lines:
 		var at := Vector2(line[0].x + line[1].x, line[0].z + line[1].z) * 0.5
