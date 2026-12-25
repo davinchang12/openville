@@ -15,6 +15,8 @@ extends Node
 ## - Its look (core/shader_warmth.gd), where the graphics card is given its programs one by
 ##   one as they are first drawn with (the Compatibility renderer): only while a menu is
 ##   open, since nothing can be done about how long one takes.
+## - The names over the shops of a big city, as shapes (core/city_shapes.gd): one a frame,
+##   under a menu, the nearest first. There are a few dozen, and a street is full of them.
 ## - The letters of what is said over the game (core/letters_ready.gd), a few a picture.
 
 const ShaderWarmth := preload("res://core/shader_warmth.gd")
@@ -25,6 +27,7 @@ const Salvage := preload("res://core/salvage.gd")
 const Screen := preload("res://core/screen.gd")
 const AnimalBody := preload("res://core/animal_body.gd")
 const Humanoid := preload("res://core/humanoid.gd")
+const CityShapes := preload("res://core/city_shapes.gd")
 
 const SOUNDS := "sounds/"
 ## What goes on for as long as its cause does, beside the engines and sirens of vehicles.
@@ -39,6 +42,7 @@ var _world: Node
 var _models: Array[Dictionary] = []
 var _outfits := Humanoid.outfits()
 var _paces := Humanoid.Motion.SPEEDS.size() * 2  # upright and crouched: so many are left
+var _names: Array[String] = []  # over shops, those needed first at the end
 var _sounds: Array[Array] = []  # [path, whether it goes on]
 var _warmth: Node3D  # null: not begun, or done
 var _cold := RenderingServer.get_current_rendering_method() == "gl_compatibility" and DisplayServer.get_name() != "headless"
@@ -67,6 +71,10 @@ func setup(world: Node) -> void:
 	if world.region.get("world", {}).has("railway"):
 		for car: Dictionary in Content.kinds("trains").values():
 			_models.append(car["model"])
+	if world.city and world.city.get("lots"):
+		for shop: Dictionary in world.city.lots.shops:
+			if shop["lot"].get("kind", "") in ["shop", "hall"] and shop["name"] != "" and not _names.has(shop["name"]):
+				_names.push_front(shop["name"])
 	var animals := Content.kinds("animals").values()
 	var of_the_street := animals.filter(func(def: Dictionary) -> bool: return def["lives"].any(func(life: Dictionary) -> bool: return life["where"] == "street"))
 	AnimalBody.order(of_the_street + animals)
@@ -104,6 +112,8 @@ func _process(_delta: float) -> void:
 	var skins := AnimalBody.Shape.make_next(maxf(left, 0.0))
 	if in_menu:
 		_world.systems["sea_life"].make_next()
+		if not _names.is_empty():
+			CityShapes.letters_wide(_names.pop_back(), CityShapes.OVER_A_SHOP)
 		if _paces > 0:
 			_paces -= 1
 			Humanoid.Motion.gait(_paces / 2, _paces % 2 == 0)

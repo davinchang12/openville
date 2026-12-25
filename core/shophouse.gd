@@ -684,8 +684,8 @@ func _sign(shop_name: String) -> void:
 
 
 func _name_board(shop_name: String, x: float, room: float) -> void:
-	var words: Array = CityShapes.letters(shop_name, 66)
-	var wide := CityShapes.letters_wide(shop_name, 66)
+	var words: Array = CityShapes.letters(shop_name, CityShapes.OVER_A_SHOP)
+	var wide := CityShapes.letters_wide(shop_name, CityShapes.OVER_A_SHOP)
 	var scale := minf(1.0, (room - 0.7) / wide)
 	var board: Color = kit.color_of(dice["sign"][0])
 	var ink: Color = kit.color_of(dice["sign"][1])
