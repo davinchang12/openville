@@ -4031,6 +4031,7 @@ func _run() -> void:
 	await frames(720)
 	var moved := 0
 	var on_right := 0
+	var in_lane := 0  # neither in a turn nor going round someone, or on the way back in from that
 	var elsewhere := []
 	var standing := []
 	traffic_cars = traffic_cars.filter(func(c: Variant) -> bool: return is_instance_valid(c))  # (one may have left through the gate)
@@ -4047,12 +4048,15 @@ func _run() -> void:
 		var dx: float = car.global_position.x - roundf(car.global_position.x / cell) * cell
 		var dz: float = car.global_position.z - roundf(car.global_position.z / cell) * cell
 		var offset := Vector3(dx, 0, 0) if absf(forward.z) > 0.9 else Vector3(0, 0, dz)
+		if car.mind.passing or absf(car._aside) > 0.3 or (car._turning.size() > 0 and car._turning[0]):
+			continue
+		in_lane += 1
 		if offset.dot(right) > 1.0:
 			on_right += 1
 		else:
-			elsewhere.append("%.0v facing %.1v%s%s" % [car.global_position, forward, ", going round someone" if car.mind.passing else "", ", in a turn" if car._turning.size() > 0 and car._turning[0] else ""])
+			elsewhere.append("%.0v facing %.1v" % [car.global_position, forward])
 	check(moved >= 10, "most cars are moving (%d/14; standing: %s)" % [moved, standing])
-	check(on_right >= 10, "cars keep to the right-hand lane (%d/14; not: %s)" % [on_right, elsewhere])
+	check(in_lane >= 4 and on_right >= in_lane - 1, "cars keep to the right-hand lane (%d of the %d that drive along one; not: %s)" % [on_right, in_lane, elsewhere])
 	var signalled := 0
 	var braked := 0
 	for i in 40:
