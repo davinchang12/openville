@@ -664,7 +664,7 @@ func _doze() -> void:
 func _wake() -> void:
 	set_physics_process(true)
 	if lights:
-		lights.set_process(true)
+		lights.set_process(lights.visible)  # (on a wreck there are none)
 
 
 func _far_off() -> bool:
