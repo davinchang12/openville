@@ -40,6 +40,8 @@ func run(p_t: Node) -> void:
 	await _comes_close()
 	await _stopped_on_its_way_out()
 	await _road_shut()
+	await _boxed_in()
+	await _turning_behind_one()
 	await _junction()
 	await _queue()
 	await _on_foot_in_the_lane()
@@ -558,6 +560,51 @@ func _road_shut() -> void:
 	await t.frames(180)
 	t.check(_along(car) > from + 3.0, "backing away from a car that drives off, it stops that and drives on (%.1f m)" % (_along(car) - from))
 	car.free()
+	await t.frames(2)
+
+
+## Boxed in between cars left standing, no way round and none back: in the end the driver
+## leans on the one ahead and is through, and it is moved aside, not wrecked.
+func _boxed_in() -> void:
+	var ahead := _parked("base.hatchback", 24.0)
+	var beside := _parked("base.van", 24.0, "test:beside")
+	beside.global_position -= beside.global_basis.x * 6.0 * main._driving_side()
+	beside.rotation.y += PI * 0.5
+	var behind := _parked("base.van", 10.5, "test:behind")
+	await t.frames(20)
+	var spot := ahead.global_position
+	var car := _driver("base.hatchback", 17.5)
+	var steps := 0
+	while is_instance_valid(car) and steps < 4800 and _along(car) < 36.0:
+		await t.get_tree().physics_frame
+		steps += 1
+	await t.frames(120)
+	t.check(steps > 1200 and steps < 4800, "boxed in between cars left standing, a driver waits, and then shoulders the one ahead over and drives on (after %.0f s, %s)" % [steps / 60.0, [_along(car), car.speed, car.mind.gap, car.mind._held_up, car.mind.shoulders != null] if is_instance_valid(car) else "gone"])
+	t.check(ahead.global_position.distance_to(spot) > 0.5 and ahead.health == 100.0 and ahead._model.body.dents.is_empty() and absf(ahead.global_position.y - spot.y) < 0.4,
+			"which is moved over and none the worse for it (%.1f m, health %.0f, %.2f m up)" % [ahead.global_position.distance_to(spot), ahead.health, ahead.global_position.y - spot.y])
+	for one: Node in [car, ahead, beside, behind]:
+		if is_instance_valid(one):
+			one.free()
+	await t.frames(2)
+
+
+## Close behind a car left standing, and wanted back the way it came: a driver turns round
+## there, and does not stand with the turn before it for good.
+func _turning_behind_one() -> void:
+	var lanes: RefCounted = main.traffic.lanes
+	var ahead := _parked("bayport.taxi", 24.0)
+	await t.frames(20)
+	var spot := ahead.global_position
+	var car := _driver("base.police_car", 17.0)
+	car.sent_to = lanes.lines[_lane()][0] - (lanes.lines[_lane()][1] - lanes.lines[_lane()][0]).normalized() * 45.0
+	var steps := 0
+	while is_instance_valid(car) and steps < 3600 and (car._under == _lane() or car._turning[0]):
+		await t.get_tree().physics_frame
+		steps += 1
+	t.check(steps < 1500 and ahead.global_position.distance_to(spot) < 0.02, "sent back the way it came, a car close behind one left standing turns round there (after %.0f s, %s)" % [steps / 60.0, [_along(car), car.speed, car.mind.gap, car.mind.waited, car.mind.backing(), car._turning.slice(0, 3)] if is_instance_valid(car) else "gone"])
+	for one: Node in [car, ahead]:
+		if is_instance_valid(one):
+			one.free()
 	await t.frames(2)
 
 

@@ -881,6 +881,8 @@ func _meet(delta: float) -> void:
 				continue
 			if group == &"vehicle" and (other.water or (not other._resting and other.get_instance_id() < get_instance_id())):
 				continue
+			if group == &"on_wheels" and other.mind.shoulders == self:
+				continue  # (that one moves this one over: TrafficCar._shoulder)
 			var before := velocity
 			var hit := VehicleContact.meet(self, other, delta)
 			if hit.is_empty() or float(hit["closing"]) <= 0.5:
