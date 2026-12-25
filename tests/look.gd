@@ -1674,6 +1674,8 @@ func _street_life() -> void:
 		_have_them(scenarios, what[0], what[1])
 	for what: Array in [["base.wait_seated_for_bus", "shelter"], ["base.queue", "stall"], ["base.sit_on_bench", "bench"], ["base.lean_on_wall", "wall"]]:
 		var one := _at_a(scenarios, what[1])
+		if one == null and what[1] == "shelter":  # (few streets have one: to where one stands, then)
+			await _go(_a_shelter())
 		for again in 60:
 			if one:
 				break
@@ -1870,6 +1872,21 @@ func _at_a(scenarios: Node, place: String) -> Node3D:
 		if one.job.has("spot") and one.job["scenario"]["place"] == place:
 			return one
 	return null
+
+
+## The nearest there is to where you are.
+func _a_shelter() -> Vector3:
+	var here: Vector3 = _main.player.global_position
+	var best := here
+	var near := INF
+	for block: Dictionary in _main.city.lots.blocks.values():
+		for thing: Dictionary in block.get("props", []):
+			var off := here.distance_to(thing["pos"])
+			if thing["kind"] == "shelter" and off < near:
+				near = off
+				best = thing["pos"]
+	print("LOOK a shelter %.0f m off" % near)
+	return best
 
 
 ## From the road, a little along it.
@@ -2081,6 +2098,23 @@ func _buttons() -> void:
 			player.enter_vehicle(car)
 	await _screen_shot("screen_at_the_wheel")
 	player.exit_vehicle()
+	if not Materials.high_quality:
+		# Held upright, with the money, the clock and what comes and goes.
+		get_tree().root.size = Vector2i(390, 844)
+		await _wait(5)
+		player.global_position = Vector3(3, 0, 26)
+		_main.camera_rig.snap_to_target()
+		await _wait(60)
+		var hud: Node = _main.hud
+		var had := GameState.money
+		GameState.money = 12480
+		hud._on_money_changed(450)
+		hud.show_notice("Message from Mara Okonjo")
+		hud.show_subtitle("Mara", "One door, one counter, one vault, and a sergeant's box in the middle of it.")
+		await _screen_shot("screen_upright")
+		GameState.money = had
+		get_tree().root.size = Vector2i(1280, 720)
+		await _wait(5)
 	_camera = fixed
 	_main.hud.visible = false
 

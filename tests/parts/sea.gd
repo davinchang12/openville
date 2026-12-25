@@ -479,6 +479,17 @@ func _inland(main: Node) -> void:
 		said.append("%s %.1f" % [name, took])
 	main.systems["sea_traffic"].process_mode = Node.PROCESS_MODE_DISABLED
 	_t.check(sum < 60.0, "the sea takes %.0f us of a frame there (%s)" % [sum, ", ".join(said)])
+	# Put at the helm from there (a mission does, and a save), you do not wait for it to wake.
+	var boat := _boat_of(main, "base.speedboat")
+	for step in 120:
+		if not boat.is_physics_processing():
+			break
+		await _steps(1)
+	var slept: bool = not boat.is_physics_processing()
+	main.player.enter_vehicle(boat)
+	_t.check(slept and boat.is_physics_processing(), "one that sleeps is awake as soon as you have the helm (%s, %s)" % ["asleep" if slept else "awake", "then awake" if boat.is_physics_processing() else "still asleep"])
+	main.player.exit_vehicle()
+	_go_to(main, Vector3(2.5, 0.3, 22.0))
 
 
 func _where_they_lie(main: Node) -> void:
