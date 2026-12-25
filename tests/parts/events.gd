@@ -113,6 +113,7 @@ func run(t: Node) -> void:
 	await _word_from_them()
 	await _the_shop()
 	await _the_police()
+	await _what_is_left_lying()
 	await _in_the_middle()
 	await _what_it_costs()
 	GameState.subtitle.disconnect(_hear)
@@ -750,6 +751,25 @@ func _the_police() -> void:
 		_main.wanted.alarmed("damage", _player.global_position)
 		_t.check((_main.wanted.heat > 0.0) == told, "%s" % ["and only once" if told else "you did the police a good turn: something small is let go"])
 	_main.wanted.clear()
+
+
+## Somebody's bag, put down and the story over: it is not gone before your eyes.
+func _what_is_left_lying() -> void:
+	var camera := Camera3D.new()
+	_main.add_child(camera)
+	camera.make_current()
+	for one: Array in [[25.0, true, true], [25.0, false, false], [45.0, true, false]]:  # [how far off, looked at, stays]
+		_fresh()
+		var begun := await _begin(Content.kinds("events")["base.snatched_bag"])
+		var bag: Node3D = _main.spawn_item("base.handbag", PAVEMENT + Vector3(0, 0, 1), "test:events:bag", 0.0)
+		camera.global_position = bag.global_position + Vector3(0, 2.0, one[0])
+		camera.look_at(bag.global_position if one[1] else camera.global_position + Vector3(0, 0, 10.0))
+		_events._end("gone")
+		var gone := await _until(func() -> bool: return not is_instance_valid(bag) or bag.is_queued_for_deletion(), 3.0)
+		_t.check(begun and gone != one[2], "what lies there %s, %s from %.0f m" % ["stays" if one[2] else "is gone", "looked at" if one[1] else "with your back to it", one[0]])
+	_main.camera_rig._camera.make_current()
+	camera.queue_free()
+	_fresh()
 
 
 # --- Kept ------------------------------------------------------------------------------------
