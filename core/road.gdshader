@@ -338,7 +338,7 @@ void fragment() {
 		vec2 from = at + vec2(-way.y, way.x) * (fine * 1.6 + lap.x * 6.0) * (1.0 - 0.7 * puddle) + (rings + lap) * 3.0;
 		vec3 seen = shines_at(from + way * min(each * 1.4, 26.0)) + shines_at(from + way * min(each * 3.4, 40.0)) + shines_at(from + way * min(each * 6.6, 52.0));
 		float flat_on = 1.0 - clamp(-toward.y, 0.0, 1.0);
-		shine += seen * city_night * mix(wet * 0.16, 0.5, puddle) * (0.12 + 0.88 * flat_on * flat_on * flat_on) * (1.0 - 0.4 * flood);
+		shine += seen * city_night * mix(wet * 0.42, 0.85, puddle) * (0.1 + 0.9 * flat_on * flat_on * flat_on) * (1.0 - 0.4 * flood);
 	}
 #endif
 	if (city_night > 0.02) {
@@ -346,7 +346,12 @@ void fragment() {
 		// look along it.)
 		float glint = 0.4 + 2.0 * pow(1.0 - clamp(-toward.y, 0.0, 1.0), 4.0);
 		vec3 lit = lamps_at(world) * city_night * drawn_lamps;
-		shine += lit * (color * 3.4 * (1.0 - 0.5 * max(wet, puddle)) + max(wet, puddle) * glint * (0.03 + 0.15 * puddle) * (1.0 - 0.5 * flood) * max(1.0 + (lap.x + lap.y) * 5.0, 0.0));
+#ifdef STREET
+		// (Under a lamp it is bright and between two of them dark: a film sees more of that than
+		// the map has.)
+		lit *= 0.3 + 1.1 * max(lit.r, max(lit.g, lit.b));
+#endif
+		shine += lit * (color * 3.4 * (1.0 - 0.72 * max(wet, puddle)) + max(wet, puddle) * glint * (0.03 + 0.15 * puddle) * (1.0 - 0.5 * flood) * max(1.0 + (lap.x + lap.y) * 5.0, 0.0));
 	}
 	ALBEDO = to_screen(color);
 	EMISSION = to_screen(shine);

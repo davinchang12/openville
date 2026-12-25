@@ -115,6 +115,9 @@ func _settle(at: Vector3) -> void:
 	var rooms: Node = _main.systems.get("rooms")  # (none on a base from before there were any)
 	if rooms:
 		rooms.settle(at)
+	var parked: Node = _main.systems.get("parked")
+	if parked:
+		parked.settle(at)
 	var railway: Node = _main.systems.get("railway")
 	if railway and railway.track and railway.track.has_method("settle"):
 		railway.track.settle(at)

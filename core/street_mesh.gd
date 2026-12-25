@@ -38,6 +38,11 @@ const WAYS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), 
 
 ## From this width on (m) a street has room for bays and a lane for bicycles on both sides.
 const WIDE := 16.0
+## A bay is this long, begins this far (both ends together) from the corners, and a car stands
+## in it with its middle this far from the kerb (m). (core/road.gdshader paints them.)
+const BAY := 6.0
+const BAYS_KEEP_OFF := 16.0
+const TO_KERB := 1.05
 ## How much is cut off the corner of a pavement (m).
 const CUT := 2.8
 ## What a city's "streets" says, where it does not: how often each kind of kerb and meeting.
@@ -113,6 +118,29 @@ func _street(from: Vector2i, upright: bool, corners: Dictionary) -> void:
 		if not corners.has(end[0]):
 			corners[end[0]] = PackedVector2Array()
 		corners[end[0]].append_array([end[1] - side, end[1] + side])
+
+
+## The bays of the wide streets, where a parked car is in nobody's way: where the middle of one
+## stands and which way it faces. (In a narrow one there is no room for a bus beside it.)
+static func bays(plan: CityPlan, cfg: Dictionary, drives: float) -> Array[Transform3D]:
+	var out: Array[Transform3D] = []
+	var dice := RandomNumberGenerator.new()
+	for one: Array in plan.streets():
+		var from: Vector2i = one[0]
+		var wide := plan.width(from, one[1])
+		if wide < WIDE or (kerbs_of(cfg.get("streets", {}), wide, dice) & BAYS) == 0:
+			continue
+		var to := from + (Vector2i(0, 1) if one[1] else Vector2i(1, 0))
+		var a := plan.node(from)
+		var dir := (plan.node(to) - a).normalized()
+		var long := a.distance_to(plan.node(to)) - plan.mouth(from, to) - plan.mouth(to, from)
+		var many := floori((long - BAYS_KEEP_OFF) / BAY)
+		for side: float in [1.0, -1.0]:
+			var way := dir * side * drives
+			for k in many:
+				var at := a + dir * (plan.mouth(from, to) + (long - many * BAY) * 0.5 + (k + 0.5) * BAY) + Vector2(-dir.y, dir.x) * side * (wide * 0.5 - TO_KERB)
+				out.append(Transform3D(Basis(Vector3.UP, atan2(-way.x, -way.y)), Vector3(at.x, 0, at.y)))
+	return out
 
 
 ## What is along the two kerbs of a street this wide.

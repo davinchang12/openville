@@ -21,6 +21,7 @@ func run(t: Node) -> void:
 	_streets(world)
 	_night(world)
 	_sea(world)
+	_parked(world)
 
 
 ## Plaster, metal, lacquer, a lamp and a window of any color: one surface, and each point
@@ -104,6 +105,33 @@ func _streets(world: Node) -> void:
 		var from := plan.node(Vector2i.ZERO) + Vector2(0, plan.mouth(Vector2i.ZERO, Vector2i(0, 1)))
 		var at := Vector3(from.x + plan.width(Vector2i.ZERO, true) * 0.5, 0, from.y).snappedf(0.1)
 		_t.check(int(ends.get(at, 0)) >> 4 == StreetMesh.STOPS | StreetMesh.ONWARD | StreetMesh.LEFT, "an arrow points only where a street goes (%s)" % ends.get(at))
+
+
+## Cars stand in the bays of a wide street: vehicles near you, stand-ins further off, in nobody's
+## way, and what you drive off in is yours.
+func _parked(world: Node) -> void:
+	var parked: Node3D = world.systems["parked"]
+	parked.settle(Vector3.ZERO)
+	_t.check(parked._bays.size() > 150, "cars are parked all over the city (%d)" % parked._bays.size())
+	var in_the_way := 0
+	for bay: Dictionary in parked._bays:
+		var at: Vector3 = bay["at"].origin
+		var lane: int = world.lanes.nearest_lane(at)
+		# (Half a bus, half a car, and room between them.)
+		if world.lanes.point_at(lane, world.lanes.along(lane, at)).distance_to(at) < 1.25 + 1.0 + 0.5:
+			in_the_way += 1
+	_t.check(in_the_way == 0, "and none stands where a bus drives (%d do)" % in_the_way)
+	var first: Dictionary = parked._bays[parked._bays.size() / 2]
+	parked.settle(first["at"].origin)
+	var cars: Array = parked._real.values()
+	_t.check(cars.size() > 1 and cars.size() <= parked.MOST, "near you they are vehicles (%d)" % cars.size())
+	var here: Array = cars.filter(func(car: Node3D) -> bool: return car.global_position.distance_to(first["at"].origin) < 0.5)
+	_t.check(here.size() == 1 and here[0].parked_by_owner(), "somebody else's")
+	var far := 0
+	for one: MultiMeshInstance3D in parked._drawn.values():
+		far += one.multimesh.visible_instance_count
+	_t.check(far + cars.size() + parked._bays.filter(func(one: Dictionary) -> bool: return one["gone"]).size() >= parked._near.size() and parked._drawn.size() <= 10,
+			"and further off drawn a kind at a time (%d in %d draws)" % [far, parked._drawn.size()])
 
 
 ## The sea has a net fine enough for its swell only where there is one to be seen.

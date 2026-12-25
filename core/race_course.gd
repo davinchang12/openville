@@ -40,6 +40,8 @@ const IN_BENDS := Vector2(-1.0, 0.3)
 const OUT_OF_BENDS := 12.0
 ## From the middle of a car to its side, and a hand's breadth (m).
 const HALF_CAR := 1.2
+## Where cars are parked along the kerb the middle of one that drives keeps this far off it (m).
+const PARKED := 3.3
 const WIDTHS := {"country": Vector2(-7.0, 7.0), "water": Vector2(-13.0, 13.0), "straight": Vector2(-2.4, 2.4)}
 
 var line := PackedVector3Array()
@@ -294,6 +296,8 @@ static func _street(lanes: RefCounted, lane: int) -> Vector2:
 		var wide: float = lanes.street_width(lane)
 		var middle: float = Lanes.STREET_OFFSET + (wide - CityPlan.USUAL_WIDTH) * Lanes.WIDER
 		out.y = ROADSIDE.y + lanes.further_to_kerb(lane)
+		if wide >= CityBlock.AVENUE - 0.1:
+			out.y = minf(out.y, wide * 0.5 - middle - PARKED)  # (cars stand in the bays there)
 		out.x = HALF_CAR + CityBlock.MEDIAN * 0.5 - middle if wide >= CityBlock.AVENUE - 0.1 else ROADSIDE.x - lanes.further_to_kerb(lane)
 	return out if lanes._side > 0.0 else Vector2(-out.y, -out.x)
 

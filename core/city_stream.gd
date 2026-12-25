@@ -29,7 +29,7 @@ const StreetMesh := preload("res://core/street_mesh.gd")
 const SHOPLIGHT: Array[Color] = [Color(1.0, 0.76, 0.48, 0.85), Color(1.0, 0.7, 0.4, 0.8), Color(1.0, 0.84, 0.62, 0.8), Color(1.0, 0.4, 0.62, 0.75), Color(0.35, 0.85, 0.85, 0.7)]
 
 ## Where streets meet there is a little light of all the lamps round it.
-const CROSSING_LIGHT := Color(1.0, 0.74, 0.46, 0.3)
+const CROSSING_LIGHT := Color(1.0, 0.74, 0.46, 0.14)
 
 signal block_built(block: Vector2i)
 signal block_freed(block: Vector2i)
@@ -185,7 +185,7 @@ static func light_the_street(lot: Dictionary, style: Dictionary) -> void:
 			if neon.a > 0.0:
 				Materials.add_shine(at * Vector3(-wide * 0.25, 0, -1.2), neon, 2.8)
 				if int(lot["own"]) % 5 < 3:
-					Materials.add_glow(at * Vector3(0, 0, -6.0), Color(neon, 0.5), 7.0)
+					Materials.add_glow(at * Vector3(0, 0, -6.0), Color(neon, 0.8), 7.5)
 		"hotel", "club":
 			var neon: Color = Buildings.NEON[int(lot["own"]) % Buildings.NEON.size()]
 			for k: float in [-0.3, 0.3]:
