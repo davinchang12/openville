@@ -58,12 +58,13 @@ func hit(at: int, harm: float) -> bool:
 
 
 ## Out of it, for whoever takes them over (they stay in their seats of a car that has left
-## the traffic at speed, until it stands).
-func leave() -> Dictionary:
+## the traffic at speed, until it stands: `stay`, and whoever is drawn there is still).
+func leave(stay := false) -> Dictionary:
 	var were := people
 	for at: int in gunners:
 		gunners[at].rest()
-		car._model.sit(at, null, car.lanes._side)
+		if not stay:
+			car._model.sit(at, null, car.lanes._side)
 	people = {}
 	gunners = {}
 	return were

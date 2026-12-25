@@ -536,10 +536,11 @@ func _come_off(by: Node3D) -> Node3D:
 	# (Only you are ever to blame, at the wheel or with a gun: nobody goes for a car.)
 	if by == null or (by != player and (by.is_in_group(ON_WHEELS) or by.get("driver") != player)):
 		driver["fighter"] = false
-	var others := crew.leave()
+	var stay: bool = not def.get("rider_visible", false)
+	var others := crew.leave(stay)
 	var car := _leave_standing(world)
 	car.left_behind = true
-	if def.get("rider_visible", false):
+	if not stay:
 		car.fallen = not car.two_wheels.is_empty()
 		var thrown: Node3D = world.put_out(driver, car.global_transform, player)
 		if driver.get("down", false):
@@ -549,8 +550,8 @@ func _come_off(by: Node3D) -> Node3D:
 		if driver.get("down", false):
 			thrown.take_hit(1000.0, null)  # (off it at a standstill, and down all the same)
 	else:
-		if not driver.get("down", false):
-			_model.hand_over(0, car._model)
+		for at: int in ([] if driver.get("down", false) else [0]) + others.keys():
+			_model.hand_over(at, car._model)
 		car.seat_dazed(driver, others)
 	car.thrown_in(going, turning)
 	return car
