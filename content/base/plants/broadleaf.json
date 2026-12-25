@@ -1,0 +1,21 @@
+{
+	"id": "base.broadleaf",
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors",
+	"kind": "tree",
+	"shape": "round",
+	"bark": ["6a5643", "9b8468"],
+	"leaf": ["3a662d", "86a944"],
+	"size": [0.8, 1.25],
+	"needs": 4.0,
+	"shade": 3.3,
+	"trunk": 0.28,
+	"outline": [[0.3, 0], [0.2, 2.9], [2.4, 3.6], [3.0, 5.0], [2.0, 6.9], [0, 7.6]],
+	"star": 0.0,
+	"grows": [
+		{"in": "wood", "share": 0.55, "stand": [-0.12, 0.2], "height": [1, 130]},
+		{"in": "edge", "share": 0.1, "height": [1, 130]},
+		{"in": "meadow", "share": 0.006, "height": [1, 120]},
+		{"in": "village", "share": 0.06}
+	]
+}

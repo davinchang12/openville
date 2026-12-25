@@ -1,10 +1,9 @@
 extends RefCounted
 ## core/terrain.gd: ground under your feet however slowly its tiles are worked out, the
-## same ground whichever way they are, and plants where they have always stood.
+## same ground whichever way they are. (What grows on it: country.gd.)
 
 const Tile := preload("res://core/terrain_tile.gd")
 const Terrain := preload("res://core/terrain.gd")
-const Plants := preload("res://core/plants.gd")
 
 
 func run(t: Node) -> void:
@@ -12,8 +11,6 @@ func run(t: Node) -> void:
 	await _on_foot(t, world)
 	await _at_the_wheel(t, world)
 	_a_tile(t, world.world_gen)
-	_the_same_plants(t, world.world_gen)
-	_shapes(t)
 
 
 ## With no tile coming at all (the streaming is stopped), put down on a hill out of town.
@@ -121,58 +118,3 @@ static func area(tile: Tile) -> float:
 		var b := tile.faces[i + 2] - tile.faces[i]
 		out += absf(a.x * b.z - a.z * b.x) * 0.5
 	return out
-
-
-## The dice as they were thrown before the plants were drawn in squares.
-func _the_same_plants(t: Node, gen: RefCounted) -> void:
-	var compared := 0
-	var same := true
-	for key: Vector2i in [Vector2i(-2, 0), Vector2i(-3, 1), Vector2i(1, -2)]:
-		var tile := Tile.new(gen, key, Terrain.TILE, 64, [1], 2.0, true)
-		tile.advance()
-		var stand := {}
-		for kind: String in tile.plants:
-			for square: PackedFloat32Array in tile.plants[kind]:
-				for i in range(0, square.size(), 16):
-					stand[Vector2i(roundi(square[i + 3] * 100.0), roundi(square[i + 11] * 100.0))] = kind
-		var before := {}
-		var rng := RandomNumberGenerator.new()
-		rng.seed = hash(key)
-		for j in 28:
-			for i in 28:
-				var x := key.x * 256.0 + (i + rng.randf()) * 9.0
-				var z := key.y * 256.0 + (j + rng.randf()) * 9.0
-				var h: float = gen.height(x, z)
-				var slope := absf(gen.height(x + 2.0, z) - h) * 0.5 + absf(gen.height(x, z + 2.0) - h) * 0.5
-				var kind: String = gen.vegetation(x, z, h, slope)
-				if kind == "" or (kind == "palm" and rng.randf() > 0.25) or (kind == "mangrove" and rng.randf() > 0.45):
-					continue
-				rng.randf()
-				rng.randf()
-				before[Vector2i(roundi(x * 100.0), roundi(z * 100.0))] = kind
-		compared += before.size()
-		same = same and stand.size() == before.size()
-		for spot: Vector2i in before:
-			same = same and (stand.get(spot, "") == before[spot] or _beside(stand, spot) == before[spot])
-	t.check(compared > 100 and same, "every tree and palm stands where it always has (%d of them)" % compared)
-
-
-## (A buffer holds single precision: a centimetre either way.)
-func _beside(stand: Dictionary, spot: Vector2i) -> String:
-	for dx in range(-1, 2):
-		for dz in range(-1, 2):
-			if stand.has(spot + Vector2i(dx, dz)):
-				return stand[spot + Vector2i(dx, dz)]
-	return ""
-
-
-func _shapes(t: Node) -> void:
-	for kind: String in Plants.KINDS:
-		var near := Plants.mesh(kind, true)
-		var far := Plants.mesh(kind, false)
-		var near_cost := near.surface_get_array_index_len(0) / 3
-		var far_cost := far.surface_get_array_index_len(0) / 3
-		t.check(near.get_surface_count() == 1 and near_cost <= 1100 and far_cost <= 100, "a %s is one draw: %d triangles close by, %d from afar" % [kind, near_cost, far_cost])
-		var a := near.get_aabb()
-		var b := far.get_aabb()
-		t.check(absf(a.end.y - b.end.y) < 1.2 and absf(a.size.x - b.size.x) < 2.0 and a.end.y > 3.5 and a.position.y > -0.3, "and as big from afar as from close by (%.1f and %.1f m tall)" % [a.end.y, b.end.y])

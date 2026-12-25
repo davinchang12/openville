@@ -1,0 +1,20 @@
+{
+	"id": "base.meadow_grass",
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors",
+	"kind": "cover",
+	"shape": "tuft",
+	"leaf": ["4d6f30", "b3b56a"],
+	"size": [0.6, 1.35],
+	"apart": 1.05,
+	"reach": 42,
+	"share": 0.95,
+	"patchy": 0.35,
+	"clear": 0.7,
+	"wood": [0, 0.8],
+	"wet": [0, 0.55],
+	"sand": [0, 0.4],
+	"height": [0.5, 170],
+	"slope": [0, 0.75],
+	"like_ground": 0.75
+}

@@ -1,0 +1,23 @@
+{
+	"id": "base.live_oak",
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors",
+	"kind": "tree",
+	"shape": "oak",
+	"bark": ["5a4c40", "8d7c68"],
+	"leaf": ["2f5327", "7d9a45"],
+	"moss": ["7f8d78", "b9c2a6"],
+	"size": [0.85, 1.25],
+	"needs": 5.0,
+	"shade": 4.4,
+	"trunk": 0.5,
+	"outline": [[0.5, 0], [0.38, 2.1], [4.3, 3.0], [5.0, 4.6], [3.2, 6.6], [0, 7.4]],
+	"star": 0.0,
+	"grows": [
+		{"in": "wood", "share": 0.62, "stand": [-1, -0.08], "height": [1, 70]},
+		{"in": "edge", "share": 0.16, "height": [1, 70]},
+		{"in": "meadow", "share": 0.12, "stand": [0.4, 1], "height": [1, 60], "slope": [0, 0.35]},
+		{"in": "meadow", "share": 0.008, "height": [1, 60], "slope": [0, 0.35]},
+		{"in": "village", "share": 0.05}
+	]
+}

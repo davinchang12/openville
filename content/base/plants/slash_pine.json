@@ -1,0 +1,22 @@
+{
+	"id": "base.slash_pine",
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors",
+	"kind": "tree",
+	"shape": "pine",
+	"bark": ["5e4436", "9a7358"],
+	"leaf": ["28502f", "6c9446"],
+	"size": [0.8, 1.2],
+	"needs": 3.5,
+	"shade": 2.6,
+	"trunk": 0.26,
+	"outline": [[0.3, 0], [0.2, 6.2], [2.1, 6.8], [2.3, 8.6], [1.4, 11.0], [0, 12.4]],
+	"star": 0.0,
+	"grows": [
+		{"in": "wood", "share": 0.7, "stand": [0.16, 1], "height": [1, 70]},
+		{"in": "wood", "share": 0.55, "height": [70, 165], "slope": [0, 0.75]},
+		{"in": "edge", "share": 0.14, "stand": [0.0, 1], "height": [2, 165], "slope": [0, 0.75]},
+		{"in": "meadow", "share": 0.09, "stand": [-1, -0.42], "height": [3, 165]},
+		{"in": "meadow", "share": 0.02, "height": [60, 170], "slope": [0, 0.75]}
+	]
+}

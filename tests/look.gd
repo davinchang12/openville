@@ -10,7 +10,7 @@ extends Node
 
 const Humanoid := preload("res://core/humanoid.gd")
 const Places := preload("res://core/places.gd")
-const PLANTS := "res://core/plants.gd"
+const Plants := preload("res://core/plants.gd")
 ## What there is to draw, one after the other, each of which leaves the world as it found it or
 ## is cleared up after (`_clear_up`): a function here, or a file look_<name>.gd. Beside each,
 ## how long it takes on "low" and on "high" (s, about: STAGE_TOOK in the log), by which they are
@@ -18,7 +18,7 @@ const PLANTS := "res://core/plants.gd"
 const STAGES := {
 	"studio": [25, 56], "plain": [23, 1], "island": [29, 46], "chase": [69, 111], "buttons": [25, 31], "faces": [51, 119],
 	"poses": [12, 32], "moves": [102, 256], "vehicles": [19, 25], "places": [46, 68], "screens": [52, 141], "air": [37, 50],
-	"weapons_and_arms": [166, 363], "leads": [82, 195], "games": [97, 124], "races": [24, 37], "sea": [83, 272], "wild": [48, 53], "districts": [64, 54],
+	"weapons_and_arms": [166, 363], "leads": [82, 195], "games": [97, 124], "races": [24, 37], "sea": [83, 272], "wild": [48, 53], "country": [50, 70], "districts": [64, 54],
 	"rooms": [67, 153], "shops": [36, 79], "rails": [104, 212], "steps": [62, 1], "skies": [28, 66], "work": [82, 153], "menus": [65, 61], "weather": [60, 170], "street_life": [133, 221], "jakarta": [25, 19], "events": [90, 200],
 }
 ## Frames that only lead up to a picture are this much smaller, on the high tier.
@@ -392,17 +392,21 @@ func _studio() -> void:
 
 	# What grows on the island, close by and (behind) as it is from afar.
 	var bed := STUDIO + Vector3(0, 0, -30)
-	var kinds := ["palm", "tree", "mangrove"]
+	var kinds: Array = Plants.trees().keys().filter(func(id: String) -> bool: return Plants.trees()[id].has("outline"))
 	for i in kinds.size():
 		for row in 2:
 			var plant := MeshInstance3D.new()
-			if ResourceLoader.exists(PLANTS):
-				plant.mesh = load(PLANTS).mesh(kinds[i], row == 0)
-			else:
-				plant.mesh = _main.terrain._tree_mesh(kinds[i])
+			plant.mesh = Plants.mesh(kinds[i], row == 0)
 			_main.add_child(plant)
-			plant.global_position = bed + Vector3((i - 1) * 8.5, 0, row * -9.0)
-	await _shot("studio_plants", bed + Vector3(2, 3.2, 15), bed + Vector3(0, 3.6, 0), 60)
+			plant.global_position = bed + Vector3((i % 6 - 2.5) * 8.5, 0, (i / 6 * 2 + row) * -10.0)
+	var low: Array = Plants.covers()
+	for i in low.size():
+		var plant := MeshInstance3D.new()
+		plant.mesh = Plants.mesh(low[i]["id"], true)
+		_main.add_child(plant)
+		plant.global_position = bed + Vector3((i - (low.size() - 1) * 0.5) * 1.6, 0, 14)
+	await _shot("studio_plants", bed + Vector3(2, 5.2, 24), bed + Vector3(0, 4.2, 0), 70)
+	await _shot("studio_plants_low", bed + Vector3(0, 1.6, 19.5), bed + Vector3(0, 0.5, 14), 60)
 	await _shot("studio_plants_above", bed + Vector3(-8, 11, 9), bed + Vector3(-1, 3.5, 0), 60)
 	floor_mesh.visible = false  # (from over the city it is in the sky)
 

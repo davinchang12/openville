@@ -149,7 +149,7 @@ func _plant(half: Vector2) -> void:
 	for near: bool in [true, false]:
 		var many := MultiMesh.new()
 		many.transform_format = MultiMesh.TRANSFORM_3D
-		many.mesh = Plants.mesh("tree", near)
+		many.mesh = Plants.mesh("base.broadleaf", near)
 		many.instance_count = spots.size()
 		for k in spots.size():
 			many.set_instance_transform(k, spots[k])

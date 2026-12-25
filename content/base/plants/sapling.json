@@ -1,0 +1,20 @@
+{
+	"id": "base.sapling",
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors",
+	"kind": "tree",
+	"shape": "sapling",
+	"bark": ["6f5b47", "9b8468"],
+	"leaf": ["477a34", "9aba52"],
+	"size": [0.7, 1.35],
+	"needs": 2.5,
+	"shade": 1.2,
+	"trunk": 0,
+	"outline": [[0.09, 0], [0.06, 1.0], [0.9, 1.5], [1.1, 2.3], [0.7, 3.2], [0, 3.6]],
+	"star": 0.0,
+	"grows": [
+		{"in": "wood", "share": 0.12, "height": [1, 140]},
+		{"in": "edge", "share": 0.16, "height": [1, 140]},
+		{"in": "meadow", "share": 0.004, "height": [1, 100]}
+	]
+}

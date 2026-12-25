@@ -1,0 +1,19 @@
+{
+	"id": "base.bald_cypress",
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors",
+	"kind": "tree",
+	"shape": "cypress",
+	"bark": ["6b5a4b", "a08c78"],
+	"leaf": ["3d6334", "8aa552"],
+	"moss": ["7f8d78", "b4bfa2"],
+	"size": [0.8, 1.2],
+	"needs": 3.5,
+	"shade": 2.6,
+	"trunk": 0.5,
+	"outline": [[1.0, 0], [0.32, 1.5], [2.3, 3.6], [2.1, 6.4], [1.2, 9.4], [0, 12.0]],
+	"star": 0.0,
+	"grows": [
+		{"in": "marsh", "share": 0.52, "stand": [-1, 0.04], "height": [-0.9, 4], "slope": [0, 0.4]}
+	]
+}

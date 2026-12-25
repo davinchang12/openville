@@ -1,0 +1,18 @@
+{
+	"id": "base.mangrove",
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors",
+	"kind": "tree",
+	"shape": "mangrove",
+	"bark": ["6a5643", "9b8468"],
+	"leaf": ["35603a", "6f9a4a"],
+	"size": [0.75, 1.2],
+	"needs": 3.5,
+	"shade": 3.2,
+	"trunk": 0.3,
+	"outline": [[1.5, 0], [0.22, 1.9], [2.5, 2.7], [3.0, 3.6], [1.9, 4.6], [0, 5.0]],
+	"star": 0.0,
+	"grows": [
+		{"in": "marsh", "share": 0.42, "stand": [0.0, 1], "height": [-0.7, 4], "slope": [0, 0.4]}
+	]
+}

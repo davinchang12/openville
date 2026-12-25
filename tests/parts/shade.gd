@@ -59,7 +59,7 @@ func run(t: Node) -> void:
 	for many: MultiMeshInstance3D in world.terrain.find_children("*", "MultiMeshInstance3D", true, false):
 		if many.is_in_group(GroundShade.SHADES):
 			shaded += many.multimesh.instance_count if many.visible else 0
-		elif many.visibility_range_begin == 0.0:
+		elif many.get_meta(&"in_full", false):
 			plants += many.multimesh.instance_count
 	t.check(plants > 100 and shaded == plants, "and under every tree and palm (%d of %d)" % [shaded, plants])
 

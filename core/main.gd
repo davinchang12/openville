@@ -373,6 +373,11 @@ func _build_world() -> void:
 		settlements = SettlementBuilder.build(world_gen.roads, city_cfg.get("buildings", {}),
 			world_cfg.get("settlements", {}).get("town_vendors", []), int(world_cfg.get("seed", 1)))
 		add_child(settlements)
+		var worn_ways := {}
+		for id: String in world_cfg.get("yards", {}):
+			if world_cfg["yards"][id].has("worn"):
+				worn_ways[id] = world_cfg["yards"][id]["worn"]
+		world_gen.settle(settlements.get_meta("buildings"), worn_ways)
 		gas_stations = GasStationsScript.new()
 		add_child(gas_stations)
 		gas_stations.setup(world_gen.roads, world_gen, region)

@@ -1,13 +1,15 @@
 shader_type spatial;
-// The land: sand with ripples and footprints, grass that is never one green, bare earth and
-// rock. What it is made of at a place is in the color core/world_gen.gd gives the mesh
-// (sand is pale and yellow, grass green, rock neither). Two texture reads a pixel; a steep
-// face takes its grain from the side.
+// The land: sand with ripples and footprints, grass that is never one green, what lies under
+// the trees of a wood, mud, trodden ground and rock. What there is of each at a place is in
+// the mesh's color (core/world_gen.gd `makeup`): red sand, green wood, blue mud, and in alpha
+// how far off the nearest paving it is. Between two points of the mesh those only go over
+// from one to the other; where grass ends and gravel begins is made out here, frayed by the
+// grain. Two texture reads a pixel; a steep face takes its grain from the side.
 
 #include "res://core/screen_color.gdshaderinc"
 #include "res://core/wet.gdshaderinc"
+#include "res://core/land.gdshaderinc"
 
-uniform sampler2D grain : filter_linear_mipmap, repeat_enable;  // r fine, g wide, b cracks
 #ifdef HIGH
 uniform sampler2D relief : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 #endif
@@ -19,7 +21,6 @@ varying vec3 facing;
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	facing = NORMAL;
-	COLOR.rgb = mix(COLOR.rgb / 12.92, pow((COLOR.rgb + 0.055) / 1.055, vec3(2.4)), step(0.04045, COLOR.rgb));
 }
 
 vec2 dice(vec2 p) {
@@ -36,46 +37,72 @@ void fragment() {
 	float fine = texture(grain, at * 0.9).r - 0.5;
 	vec3 marks = texture(grain, at * 0.037).rgb;
 	float wide = marks.g - 0.5;
-	vec3 color = COLOR.rgb;
-	float green = clamp((color.g - max(color.r, color.b)) * 14.0, 0.0, 1.0);
-	float sand = clamp((color.r - color.b) * 3.4 - 0.55, 0.0, 1.0) * smoothstep(0.22, 0.4, color.g) * (1.0 - green);
 	float close = 1.0 - smoothstep(25.0, 70.0, away);
+	float over = world.y - sea;
 
-	// Grass: dry and lush patches, and close by the tufts of it.
-	vec3 grass = color * mix(vec3(0.76, 0.86, 0.76), vec3(1.24, 1.06, 0.9), smoothstep(-0.26, 0.28, wide));
-	grass *= 1.0 + fine * (0.2 + 0.7 * close);
+	// How much there is of each, its edge frayed a hand here and a step there.
+	float fray = (marks.r - 0.5) * 1.3 + fine * 0.45 * close;
+	float sand = smoothstep(0.32, 0.62, COLOR.r + fray * 0.4);
+	float litter = smoothstep(0.4, 0.72, COLOR.g + fray * 0.55);
+	float mud = smoothstep(0.3, 0.56, COLOR.b + fray * 0.4);
+	float off = COLOR.a * 16.0 - 2.0;
+	float trodden = (1.0 - smoothstep(1.5, 2.5, off + fray * 2.6)) * (1.0 - sand);
+	float paved = 1.0 - smoothstep(-0.45, -0.05, off);
+	float bare = max(1.0 - smoothstep(0.755, 0.835, n.y + fray * 0.07), smoothstep(160.0, 185.0, over + wide * 50.0));
+
+	// Grass, and close by the tufts of it.
+	vec3 color = grass_at(wide, over, 0.5 + (marks.r - 0.5) * 1.2) * (1.0 + fine * (0.2 + 0.7 * close));
+	// Under the trees leaves and needles, and moss between them. From afar that is their crowns.
+	vec3 floor_of_wood = mix(LITTER, NEEDLES, smoothstep(-0.12, 0.2, fine + (marks.r - 0.5) * 0.7)) * (1.0 + fine * 0.9 * close);
+	floor_of_wood = mix(floor_of_wood, LUSH * 0.75, smoothstep(0.0, 0.2, wide) * 0.65);
+	floor_of_wood = mix(floor_of_wood, CANOPY * (1.0 + (marks.r - 0.5) * 1.5), smoothstep(110.0, 330.0, away));
+	color = mix(color, floor_of_wood, litter);
+	// Mud, green where it has been out of the water for a while.
+	vec3 mire = mix(MUD, SLIME, smoothstep(0.2, 0.8, over + (marks.r - 0.5) * 1.6)) * (1.0 + fine * 0.5 * close + wide * 0.5);
+	color = mix(color, mire, mud);
 	// Sand: ripples the wind made, which bend with the wide marks, and prints of feet.
-	float ripple = sin((at.x * 0.8 + at.y * 1.7) * 5.2 + wide * 26.0) * 0.5 + 0.5;
-	vec3 dune = color * (1.0 + wide * 0.2 + fine * 0.16 + (ripple - 0.5) * 0.09 * close);
-	float prints = 0.0;
-	if (sand > 0.5 && close > 0.01) {
-		vec2 cell = floor(at / 0.62);
-		vec2 luck = dice(cell);
-		vec2 off = at - (cell + 0.5 + (luck - 0.5) * 0.5) * 0.62;
-		float turn = dice(floor(at / 7.0)).x * 6.28;
-		off = vec2(off.x * cos(turn) + off.y * sin(turn), off.y * cos(turn) - off.x * sin(turn));
-		float foot = length(off / vec2(0.06, 0.13));
-		// (Only where people have gone: in lanes.)
-		prints = (1.0 - smoothstep(0.6, 1.1, foot)) * step(0.45, luck.x) * smoothstep(0.02, 0.14, wide) * close;
+	if (sand > 0.0) {
+		float ripple = sin((at.x * 0.8 + at.y * 1.7) * 5.2 + wide * 26.0) * 0.5 + 0.5;
+		vec3 dune = SAND * (1.0 + wide * 0.2 + fine * 0.16 + (ripple - 0.5) * 0.09 * close);
+		if (sand > 0.5 && close > 0.01) {
+			vec2 cell = floor(at / 0.62);
+			vec2 luck = dice(cell);
+			vec2 from = at - (cell + 0.5 + (luck - 0.5) * 0.5) * 0.62;
+			float turn = dice(floor(at / 7.0)).x * 6.28;
+			from = vec2(from.x * cos(turn) + from.y * sin(turn), from.y * cos(turn) - from.x * sin(turn));
+			float foot = length(from / vec2(0.06, 0.13));
+			// (Only where people have gone: in lanes.)
+			dune *= 1.0 - (1.0 - smoothstep(0.6, 1.1, foot)) * step(0.45, luck.x) * smoothstep(0.02, 0.14, wide) * close * 0.22;
+		}
+		color = mix(color, dune, sand);
 	}
-	dune *= 1.0 - prints * 0.22;
-	// Rock and earth: cracks and layers.
-	vec3 rock = color * (1.0 + wide * 0.4 + fine * (0.08 + 0.32 * close)) * (1.0 - smoothstep(0.8, 1.0, marks.b) * 0.3);
-	if (steep) {
-		rock *= 0.94 + 0.08 * sin(world.y * 0.8 + wide * 9.0);
+	// Along the roads and round what is built: gravel, ground into the earth.
+	vec3 gravel = GRAVEL * (1.0 + wide * 0.35 + fine * (0.25 + 0.75 * close));
+	color = mix(color, gravel, trodden);
+	// Rock: cracks and layers.
+	if (bare > 0.0) {
+		vec3 rock = mix(ROCK, HIGH_ROCK, smoothstep(120.0, 210.0, over)) * (1.0 + wide * 0.45 + fine * (0.08 + 0.36 * close)) * (1.0 - smoothstep(0.8, 1.0, marks.b) * 0.35);
+		if (steep) {
+			rock *= 0.92 + 0.11 * sin(world.y * 0.8 + wide * 9.0);
+		}
+		color = mix(color, rock, bare);
 	}
-	color = mix(mix(rock, dune, sand), grass, green);
-	// Wet where the waves come up, a darker band above the water.
-	float damp = 1.0 - smoothstep(0.12, 0.62, world.y - sea + wide * 0.35);
-	color *= mix(1.0, 0.6, damp * max(sand, 0.5)) * (1.0 - city_wet * 0.25);
-	// Rain stands where the ground is level and holds it: on earth sooner than on grass, not on sand.
+	color = mix(color, PAVED * (1.0 + fine * 0.2 + wide * 0.15), paved);
+	// Down under the water it gets darker, and it is wet where the waves come up.
+	color *= 1.0 - clamp(-over / 30.0, 0.0, 0.6);
+	float damp = 1.0 - smoothstep(0.12, 0.62, over + wide * 0.35);
+	color *= mix(1.0, 0.62, damp * max(sand, 0.5)) * (1.0 - city_wet * 0.25);
+	// Rain stands where the ground is level and holds it: on earth sooner than on grass, not on
+	// sand. In a marsh there is always some.
+	float green = (1.0 - trodden) * (1.0 - mud) * (1.0 - bare);
 	float pool = smoothstep(0.13, 0.2, -wide - green * 0.05) * smoothstep(0.985, 0.998, n.y) * (1.0 - sand) * smoothstep(0.3, 0.8, city_wet);
+	pool = max(pool, mud * smoothstep(0.42, 0.24, over + (marks.r - 0.5) * 0.9));
 	color *= 1.0 - pool * 0.5;
 	ALBEDO = to_screen(color);
-	ROUGHNESS = mix(mix(0.95, 0.38, max(damp * sand, city_wet * 0.4)), 0.06, pool);
-	SPECULAR = mix(0.25, 0.5, max(damp, pool));
+	ROUGHNESS = mix(mix(0.95, 0.38, max(damp * max(sand, mud), city_wet * 0.4)), 0.06, pool);
+	SPECULAR = mix(0.25, 0.5, max(damp * sand, pool));
 #ifdef HIGH
-	vec2 bump = (texture(relief, at * 0.9).xy - 0.5) * 0.5;
+	vec2 bump = (texture(relief, at * 0.9).xy - 0.5) * 0.5 * (1.0 - pool);
 	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(bump.x, 0.0, bump.y, 0.0)).xyz);
 #endif
 }

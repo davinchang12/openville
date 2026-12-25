@@ -104,6 +104,7 @@ func around(piece: Rect2) -> RefCounted:
 	out._islands = _islands.filter(func(isl: Vector3) -> bool: return RoadNetwork.reaches(piece, Vector2(isl.x, isl.y), isl.z * 1.31))
 	if roads:
 		out.roads = roads.around(piece)
+	out.keeps = keeps.filter(func(one: Keep) -> bool: return RoadNetwork.reaches(piece, one.at, one.far))
 	return out
 
 
@@ -180,12 +181,17 @@ func is_floor(from_x: float, to_x: float, z: float) -> bool:
 ## How far from the city the place was whose height was asked last: whoever asks more about it
 ## (a tile, about each of its points) hands it on.
 var gap_was := 0.0
+## And how much of it is land, and marsh, before anything was built there.
+var land_was := 1.0
+var marsh_was := 0.0
 
 
 func height(x: float, z: float) -> float:
 	# The city sits on flattened ground; the land eases back to nature around it.
 	var dc := city_gap(x, z)
 	gap_was = dc
+	land_was = 1.0
+	marsh_was = 0.0
 	var shore := _shore(x, z, dc)
 	if dc <= 0.0:
 		if shore.y > 0.0 and dc > -UNDER_QUAY:
@@ -207,6 +213,8 @@ func height(x: float, z: float) -> float:
 		h = lerpf(h, sea_level - 1.8, channel * lowland)
 	# Swamps: flat land right at the water line, patchy water.
 	var s := swamp(x, z, h, l)
+	land_was = l
+	marsh_was = s
 	h = lerpf(h, sea_level + _detail.get_noise_2d(x, z) * 0.9, s)
 	h += _detail.get_noise_2d(x * 1.7, z * 1.7) * 0.6 * l
 	if dc < city_blend:
@@ -250,11 +258,125 @@ func _is_bare(x: float, z: float) -> bool:
 	return false
 
 
+# --- What the ground is made of -----------------------------------------------------------
+
+## How far off the nearest paving the last of `makeup` can say (m), and how far onto it.
+const OFF := 14.0
+const ONTO := -2.0
+
+
+## A place that is kept clear: nothing grows on it, whatever is all round. The ground is worn
+## `worn` metres out from its edge (-INF: it is not worn).
+class Keep extends RefCounted:
+	var at := Vector2.ZERO
+	var way := Vector2.RIGHT  # along its length
+	var half := Vector2.ONE   # of its length and its width (m)
+	var worn := -INF
+	var far := 0.0            # nobody further from its middle than this need ask
+
+	func _init(p_at: Vector2, p_way: Vector2, p_half: Vector2, p_worn: float) -> void:
+		at = p_at
+		way = p_way
+		half = p_half
+		worn = p_worn
+		far = half.length() + 6.0
+
+	## How far outside its edge a point is (m; less than 0 on it).
+	func off(p: Vector2) -> float:
+		var to := p - at
+		var out := Vector2(absf(to.dot(way)), absf(to.cross(way))) - half
+		return out.max(Vector2.ZERO).length() + minf(maxf(out.x, out.y), 0.0)
+
+
+## Every such place: houses, yards, filling stations, trodden paths. Put in whole, like `bare`.
+var keeps: Array[Keep] = []
+
+
+## Told once the towns stand. `buildings`: core/settlement_builder.gd's, each with its corners
+## (front left, front right, back left, back right). `worn_ways`: yard id -> stretches of
+## trodden ground on it, [x, z, x, z, half its width] as the yard counts them (+z the road).
+func settle(buildings: Array, worn_ways := {}) -> void:
+	var all: Array[Keep] = []
+	for house: Dictionary in buildings:
+		var corners: Array = house["corners"]
+		var front: Vector2 = (corners[0] + corners[1]) * 0.5
+		var back: Vector2 = (corners[2] + corners[3]) * 0.5
+		var deep := front.distance_to(back)
+		var out := (front - back) / maxf(deep, 0.01)
+		# (With a step's room before its door.)
+		var wide: float = (corners[0] as Vector2).distance_to(corners[1])
+		all.append(Keep.new((front + back) * 0.5 + out * 1.1, out, Vector2(deep * 0.5 + 1.1, wide * 0.5 + 0.3), 0.6))
+	if roads:
+		for pad: Dictionary in roads.pads:
+			all.append(Keep.new(Vector2(pad["center"].x, pad["center"].z), Vector2(pad["forward"].x, pad["forward"].z), RoadNetwork.PAD_SIZE * 0.5 + Vector2.ONE, 0.0))
+		for id: String in roads.yards:
+			var yard: Dictionary = roads.yards[id]
+			var middle := Vector2(yard["center"].x, yard["center"].z)
+			var side := Vector2(yard["side"].x, yard["side"].z)
+			if not worn_ways.has(id):
+				all.append(Keep.new(middle, Vector2(yard["forward"].x, yard["forward"].z), yard["size"] * 0.5, 0.0))
+				continue
+			# (As core/yard.gd stands on it: its +z is the road's side, its +x is UP x that.)
+			var across := Vector3.UP.cross(-(yard["side"] as Vector3))
+			for one: Array in worn_ways[id]:
+				var from: Vector2 = middle + Vector2(across.x, across.z) * float(one[0]) - side * float(one[1])
+				var to: Vector2 = middle + Vector2(across.x, across.z) * float(one[2]) - side * float(one[3])
+				var long := from.distance_to(to)
+				all.append(Keep.new((from + to) * 0.5, (to - from) / long if long > 0.01 else side, Vector2(long * 0.5 + float(one[4]), one[4]), 0.4))
+	keeps = all
+
+
+## What the ground is made of at a point whose height was just asked: how much of it is sand
+## (red), wood (green, 0.5 where it begins) and mud (blue), and how far off a road, a track or
+## the city's floor it is (alpha, from ONTO to OFF). `over`: how high over the sea.
+func makeup(x: float, z: float, over: float, gap: float, l: float, marsh: float) -> Color:
+	var sand := (1.0 - smoothstep(1.2, 2.6, over)) * (1.0 - smoothstep(0.7, 0.82, l))
+	if gap < BEACH * 1.8:
+		sand = maxf(sand, smoothstep(0.2, 0.5, _shore(x, z, gap).x) * (1.0 - smoothstep(BEACH * 1.3, BEACH * 1.8, gap)))
+	# (The banks of a river are as wet as a marsh.)
+	var mud := maxf(marsh, (1.0 - smoothstep(0.35, 1.3, over)) * smoothstep(0.7, 0.82, l)) * (1.0 - sand)
+	return Color(sand, wood(x, z, over) * (1.0 - sand), mud, paved_as(off_paving(x, z, gap)))
+
+
+## How thick the wood stands: 0 open country, 0.5 its edge, 1 deep in it. There are clearings.
+func wood(x: float, z: float, over: float) -> float:
+	var grown := smoothstep(0.02, 0.22, _forest.get_noise_2d(x, z)) * (1.0 - smoothstep(145.0, 172.0, over))
+	return grown * smoothstep(-0.46, -0.16, _detail.get_noise_2d(x * 0.42 + 311.0, z * 0.42)) if grown > 0.0 else 0.0
+
+
+## How far a point is off a road's edge, the railway's and the city's (m; on them less than 0).
+func off_paving(x: float, z: float, gap: float) -> float:
+	var off := minf(gap, road_distance(x, z) - RoadNetwork.HALF_WIDTH)
+	if rails and rails.squares.has(Vector2i(floori(x / RailLine.BUCKET), floori(z / RailLine.BUCKET))):
+		var to_rail: float = rails.distance(x, z)
+		if to_rail < RailLine.REACH:
+			off = minf(off, to_rail - (RailLine.AT_STATION if _by_a_platform(x, z) else RailLine.HALF_WIDTH + 0.5))
+	return off
+
+
+static func paved_as(off: float) -> float:
+	return clampf((off - ONTO) / (OFF - ONTO), 0.0, 1.0)
+
+
+func _by_a_platform(x: float, z: float) -> bool:
+	const ENDS := RailLine.PLATFORM_HALF + RailLine.RAMP + 6.0
+	for station: Dictionary in rails.stations:
+		if absf(station["at"].x - x) < ENDS and absf(station["at"].z - z) < ENDS:
+			return true
+	return false
+
+
+## Which stand a place is in (about -0.7 to 0.7): kinds of trees keep to their own, a hundred
+## metres across or so.
+func stand(x: float, z: float) -> float:
+	return _detail.get_noise_2d(x * 0.5 - 207.0, z * 0.5)
+
+
 func is_forest(x: float, z: float) -> bool:
 	return _forest.get_noise_2d(x, z) > 0.12
 
 
-## Ground color for terrain vertices and the map.
+## The land's color on the map. (What it looks like where you are: `makeup`, terrain.gdshader.)
 func ground_color(x: float, z: float, h: float, slope: float, gap := NAN) -> Color:
 	if is_nan(gap):
 		gap = city_gap(x, z)
@@ -286,7 +408,8 @@ func ground_color(x: float, z: float, h: float, slope: float, gap := NAN) -> Col
 	return Color("6c9a4c").lightened(variation)
 
 
-## What grows here: "" (nothing), "palm", "tree", "mangrove".
+## What kind of growth there is here, by and large: "" (none), "palm", "tree", "mangrove".
+## (Which plant stands where, core/terrain_tile.gd works out from content/base/plants.)
 func vegetation(x: float, z: float, h: float, slope: float, gap := NAN) -> String:
 	if h < sea_level + 0.2 or slope > 0.7 or h > 160.0:
 		return ""

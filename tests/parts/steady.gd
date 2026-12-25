@@ -52,13 +52,21 @@ func _a_piece_of_the_land() -> void:
 			var high: float = gen.height(at.x, at.y)
 			asked += 1
 			if near.height(at.x, at.y) != high or near.ground_color(at.x, at.y, high, 0.1) != gen.ground_color(at.x, at.y, high, 0.1) \
-					or near.vegetation(at.x, at.y, high, 0.1) != gen.vegetation(at.x, at.y, high, 0.1):
+					or near.vegetation(at.x, at.y, high, 0.1) != gen.vegetation(at.x, at.y, high, 0.1) \
+					or _made_of(near, at) != _made_of(gen, at):
 				wrong += 1
 	t.check(asked > 3000 and wrong == 0, "a piece of the land by itself is what it is in the whole (%d points in %d places, %d wrong)" % [asked, places.size(), wrong])
 
 
-## A tile hands on how far each of its points is from the city: its colours are those the land
-## has, along the city's edge and in the country.
+## What the ground is made of at a point, asked of the land itself.
+static func _made_of(gen: RefCounted, at: Vector2) -> Color:
+	var high: float = gen.height(at.x, at.y)
+	return gen.makeup(at.x, at.y, high - gen.sea_level, gen.gap_was, gen.land_was, gen.marsh_was)
+
+
+## A tile hands on how far each of its points is from the city: what it is made of is what the
+## land is made of, along the city's edge and in the country. (Round houses and in yards it is
+## worn besides: no further off paving than the land says.)
 func _colours_at_the_edge() -> void:
 	var gen: RefCounted = main.world_gen
 	var city: Rect2 = gen.city_rect
@@ -75,8 +83,10 @@ func _colours_at_the_edge() -> void:
 			asked += 1
 			var x: float = tile.key.x * Terrain.TILE + (i % 33) * Terrain.TILE / 32.0
 			var z: float = tile.key.y * Terrain.TILE + row * Terrain.TILE / 32.0
-			wrong += int(tile.colors[i] != PackedColorArray([gen.ground_color(x, z, tile._heights[at], (1.0 - tile.normals[i].y) * 4.0)])[0])
-	t.check(asked > 2000 and wrong == 0, "the ground by the city has the colours of the land there (%d points, %d otherwise)" % [asked, wrong])
+			var land := _made_of(gen, Vector2(x, z))
+			var here := tile.colors[i]
+			wrong += int(absf(here.r - land.r) + absf(here.g - land.g) + absf(here.b - land.b) > 0.001 or here.a > land.a + 0.001)
+	t.check(asked > 2000 and wrong == 0, "the ground by the city is made of what the land is there (%d points, %d otherwise)" % [asked, wrong])
 
 
 func _what_bobs() -> void:
