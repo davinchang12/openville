@@ -9,10 +9,10 @@
 		"en": "Night pharmacist. Has seen the city without its make-up.",
 		"id": "Apoteker malam. Sudah lihat kota ini tanpa dandan."
 	},
-	"hello": {
-		"en": "If it still hurts in the morning, it's not my shift.",
-		"id": "Kalau pagi masih sakit, itu bukan sif saya."
-	},
+	"hello": [
+		{"if": "constance_safe", "en": "A tug skipper bought every hot-water bottle I had. For his knees, he says. All nine of them.", "id": "Ada nakhoda kapal tunda memborong semua botol air panas saya. Katanya buat lututnya. Sembilan botol."},
+		{"en": "If it still hurts in the morning, it's not my shift.", "id": "Kalau pagi masih sakit, itu bukan sif saya."}
+	],
 	"license": "CC-BY-4.0",
 	"author": "openville-contributors"
 }

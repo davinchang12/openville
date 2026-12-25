@@ -97,6 +97,8 @@ var _waved := []  # cars that go through the red for it
 var _place := 0
 var _after := 0.0
 var _went_wrong := ""
+## A mission has you run this one (core/mission_steps.gd): it says what comes of it.
+var _hosted := false
 
 
 func setup(p_world: Node) -> void:
@@ -289,18 +291,20 @@ static func kind_of(vehicle: Node3D) -> String:
 
 # --- Onto the grid --------------------------------------------------------------------------
 
-## False: you cannot pay, or the course cannot be laid here.
-func begin(id: String) -> bool:
+## False: you cannot pay, or the course cannot be laid here. `hosted`: for a mission, which
+## has paid.
+func begin(id: String, hosted := false) -> bool:
 	var race: Dictionary = Content.kinds("races")[id]
 	var line := course_of(id)
 	if line == null:
 		return false
-	if not GameState.try_spend(int(race.get("fee", 0))):
+	if not hosted and not GameState.try_spend(int(race.get("fee", 0))):
 		GameState.notify(Content.t("game_no_money"))
 		return false
 	world.systems["missions"].card.blink()
 	var own := _yours_will_do(race)
 	_clear()
+	_hosted = hosted
 	def = race
 	course = line
 	time = 0.0
@@ -322,6 +326,13 @@ func begin(id: String) -> bool:
 	_stand_gates()
 	changed.emit()
 	return true
+
+
+## The mission that had it run is over, or goes back.
+func call_off() -> void:
+	if state == COUNTING or state == RACING:
+		_clear()
+		changed.emit()
 
 
 func _on_foot() -> bool:
@@ -684,6 +695,9 @@ func _result() -> void:
 	var id := String(def["id"])
 	var card: Control = world.systems["missions"].card
 	_asked = id  # (nobody asks again until you have been out of the ring)
+	if _hosted:
+		changed.emit()
+		return
 	var title := Content.words(def["name"])
 	var line := ""
 	if _place > 0:
@@ -715,9 +729,15 @@ func _sweep() -> void:
 	for car: Node3D in _lent.duplicate():
 		if not is_instance_valid(car) or not car.is_inside_tree():
 			_lent.erase(car)
-		elif car != world.player.vehicle and (_after < -20.0 or car.global_position.distance_to(you) > 70.0):
+		elif car != world.player.vehicle and not _sat_in(car) and (_after < -20.0 or car.global_position.distance_to(you) > 70.0):
 			_lent.erase(car)
 			car.queue_free()
+
+
+## Does somebody sit in it whom you were when you raced it? (A race in the middle of a job for
+## two: you are the other one now.)
+func _sat_in(car: Node3D) -> bool:
+	return get_tree().get_nodes_in_group("npc").any(func(one: Node) -> bool: return one.get("vehicle") == car)
 
 
 func _clear() -> void:

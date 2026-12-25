@@ -1,0 +1,11 @@
+{
+	"id": "bayport.tansy",
+	"name": {"en": "Tansy Quill"},
+	"look": {"shirt": "white", "pants": "denim", "skin": "skin_tan"},
+	"about": {
+		"en": "Feeds the night shift at Heron Point, whether they like it or not.",
+		"id": "Kasih makan sif malam di Tanjung Bangau, mereka suka atau nggak."
+	},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

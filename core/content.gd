@@ -167,6 +167,15 @@ func write(on: Node, key: String) -> void:
 
 
 ## Translates a UI string key. "{0}", "{1}" ... are replaced by args.
+## A line of the game's own as a definition would say it: in every language it has.
+func said(key: String) -> Dictionary:
+	var out := {}
+	for one: String in languages():
+		if strings[one].has(key):
+			out[one] = strings[one][key]
+	return out
+
+
 func t(key: String, args: Array = []) -> String:
 	var table: Dictionary = strings.get(language, {})
 	var text := String(table.get(key, strings.get("en", {}).get(key, key)))

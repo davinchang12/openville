@@ -9,7 +9,12 @@
 		"en": "Fixes anything with wheels. Has opinions about yours.",
 		"id": "Bisa benerin apa pun yang ada rodanya. Punya komentar soal punyamu."
 	},
-	"hello": {"en": "It's running, isn't it? Then it's fixed.", "id": "Jalan, kan? Ya berarti beres."},
+	"hello": [
+		{"if": ["grey_ledgers", "opener=bayport.teo"], "en": "I opened an aeroplane with a hairpin. Ask me anything. Ask me about the hairpin.", "id": "Aku buka pesawat pakai jepit rambut. Tanya apa saja. Tanya soal jepitnya."},
+		{"if": "grey_ledgers", "en": "I hear Billie got twelve per cent. For a lock. It didn't even have wheels.", "id": "Kudengar Billie dapat dua belas persen. Cuma buat gembok. Rodanya aja nggak ada."},
+		{"if": "wheels=bayport.teo", "en": "I parked round the corner. It was a good corner. I'll not hear a word against it.", "id": "Aku parkir di tikungan. Tikungannya bagus. Jangan ada yang protes."},
+		{"en": "It's running, isn't it? Then it's fixed.", "id": "Jalan, kan? Ya berarti beres."}
+	],
 	"skills": {"wheels": 2},
 	"cut": 0.08,
 	"along": {"weapon": "base.pistol"},

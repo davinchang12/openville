@@ -9,7 +9,11 @@
 		"en": "Reviews restaurants for a paper nobody admits to reading.",
 		"id": "Nulis ulasan restoran di koran yang nggak ada yang ngaku baca."
 	},
-	"hello": {"en": "I'm between meals. It's a dark place.", "id": "Saya lagi di antara dua jam makan. Masa yang kelam."},
+	"hello": [
+		{"if": ["grey_ledgers", "way_in=gate"], "en": "I'm told a soup went missing at Heron Point, and that the soup was better for it. I've never been so jealous of a van.", "id": "Katanya ada sup hilang di Tanjung Bangau, dan supnya jadi lebih enak. Baru kali ini saya iri sama mobil."},
+		{"if": "tide_over", "en": "I gave breakfast at the Sunset five stars. One was for the company. Don't print that.", "id": "Sarapan di Sunset saya kasih lima bintang. Satu buat teman makannya. Jangan dimuat."},
+		{"en": "I'm between meals. It's a dark place.", "id": "Saya lagi di antara dua jam makan. Masa yang kelam."}
+	],
 	"license": "CC-BY-4.0",
 	"author": "openville-contributors"
 }

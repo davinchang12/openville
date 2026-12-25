@@ -6,62 +6,15 @@
 	},
 	"model": {
 		"parts": [
-			{
-				"type": "box",
-				"size": [
-					1.6,
-					0.08,
-					0.45
-				],
-				"color": "wood",
-				"offset": [
-					0,
-					0.45,
-					0
-				]
-			},
-			{
-				"type": "box",
-				"size": [
-					0.08,
-					0.45,
-					0.4
-				],
-				"color": "metal",
-				"offset": [
-					-0.7,
-					0.225,
-					0
-				]
-			},
-			{
-				"type": "box",
-				"size": [
-					0.08,
-					0.45,
-					0.4
-				],
-				"color": "metal",
-				"offset": [
-					0.7,
-					0.225,
-					0
-				]
-			},
-			{
-				"type": "box",
-				"size": [
-					1.6,
-					0.4,
-					0.06
-				],
-				"color": "wood",
-				"offset": [
-					0,
-					0.75,
-					0.2
-				]
-			}
+			{"type": "rounded", "size": [1.6, 0.05, 0.135], "radius": 0.022, "color": "wood", "material": "wood", "offset": [0, 0.465, -0.155]},
+			{"type": "rounded", "size": [1.6, 0.05, 0.135], "radius": 0.022, "color": "wood", "material": "wood", "offset": [0, 0.465, 0]},
+			{"type": "rounded", "size": [1.6, 0.05, 0.135], "radius": 0.022, "color": "wood", "material": "wood", "offset": [0, 0.465, 0.155]},
+			{"type": "rounded", "size": [1.6, 0.13, 0.035], "radius": 0.016, "color": "wood", "material": "wood", "offset": [0, 0.67, 0.195], "rot": [8, 0, 0]},
+			{"type": "rounded", "size": [1.6, 0.13, 0.035], "radius": 0.016, "color": "wood", "material": "wood", "offset": [0, 0.84, 0.219], "rot": [8, 0, 0]},
+			{"type": "rounded", "size": [0.06, 0.44, 0.38], "radius": 0.028, "color": "metal", "material": "metal", "offset": [-0.66, 0.22, 0]},
+			{"type": "rounded", "size": [0.05, 0.5, 0.03], "radius": 0.014, "color": "metal", "material": "metal", "offset": [-0.66, 0.68, 0.225], "rot": [8, 0, 0]},
+			{"type": "rounded", "size": [0.06, 0.44, 0.38], "radius": 0.028, "color": "metal", "material": "metal", "offset": [0.66, 0.22, 0]},
+			{"type": "rounded", "size": [0.05, 0.5, 0.03], "radius": 0.014, "color": "metal", "material": "metal", "offset": [0.66, 0.68, 0.225], "rot": [8, 0, 0]}
 		]
 	},
 	"tags": [],

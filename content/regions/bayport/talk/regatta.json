@@ -1,0 +1,10 @@
+{
+	"id": "bayport.regatta",
+	"if": "has_roster",
+	"lines": [
+		{"en": "Thrale's speech at the regatta was two hours. A gull fell asleep.", "id": "Pidato Thrale di regata dua jam. Ada camar sampai ketiduran."},
+		{"en": "Some deckhand took the regatta cup and asked if it held fish hooks.", "id": "Ada awak kapal yang dapat piala regata, terus nanya muat berapa kail."}
+	],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

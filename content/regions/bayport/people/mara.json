@@ -9,10 +9,12 @@
 		"en": "Keeps the books for half of Tern Street, and remembers the other half.",
 		"id": "Pegang pembukuan setengah Tern Street, dan ingat setengahnya lagi."
 	},
-	"hello": {
-		"en": "If it's about money, sit down. If it's not, be quick.",
-		"id": "Kalau soal uang, duduk dulu. Kalau bukan, cepat aja."
-	},
+	"hello": [
+		{"if": "ending=sold", "en": "You sold it. I heard at breakfast. What do you want, change?", "id": "Kamu jual. Aku dengar waktu sarapan. Mau apa, kembalian?"},
+		{"if": ["ending=published", "tide=whole"], "en": "Two hearings in one season. The court clerk sends me a card now.", "id": "Dua sidang dalam satu musim. Panitera sekarang kirimin aku kartu ucapan."},
+		{"if": "ending=published", "en": "Forty families, and they still spell my name wrong. Go on.", "id": "Empat puluh keluarga, dan namaku masih salah tulis. Ya, kenapa?"},
+		{"en": "If it's about money, sit down. If it's not, be quick.", "id": "Kalau soal uang, duduk dulu. Kalau bukan, cepat aja."}
+	],
 	"along": {"weapon": "base.revolver"},
 	"license": "CC-BY-4.0",
 	"author": "openville-contributors"

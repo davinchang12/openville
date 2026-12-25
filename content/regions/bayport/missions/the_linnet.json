@@ -1,0 +1,99 @@
+{
+	"id": "bayport.the_linnet",
+	"title": {"en": "The Linnet", "id": "Linnet"},
+	"giver": "bayport.kask",
+	"lead": "bayport.dita",
+	"arc": "dita",
+	"order": 65,
+	"after": ["bayport.dead_slow"],
+	"pay": 220,
+	"call": {
+		"en": "Professor Kask, Tidewater Lab. First, Mr Oster telephoned. Second, I have a spare air tank. Third, come before I think about it.",
+		"id": "Profesor Kask, Lab Tidewater. Pertama, Pak Oster menelepon. Kedua, saya punya tabung udara cadangan. Ketiga, datanglah sebelum saya pikir-pikir lagi."
+	},
+	"cast": {"kask": {"who": "bayport.kask", "at": {"moored": "base.submarine", "offset": [1.6, 0, 0.4], "turn": 180}}},
+	"cars": {
+		"skiff": {"vehicle": "base.skiff", "at": {"moored": "base.submarine", "offset": [11, 0, 4.4], "turn": 90, "afloat": true}, "paint": "teal_dark"}
+	},
+	"steps": [
+		{
+			"do": "talk",
+			"checkpoint": true,
+			"weather": "clear",
+			"gives": ["tank"],
+			"lines": [
+				{"kask": {"en": "First: this tank holds four minutes of the university's air. Second: the university thinks this tank is lost.", "id": "Pertama: tabung ini isinya udara universitas untuk empat menit. Kedua: universitas mengira tabung ini hilang."}},
+				{"you": {"en": "And third?", "id": "Yang ketiga?"}},
+				{"kask": {"en": "Third, a ship has valves in her floor to let the sea in. Who would want such a thing? Nobody. Look at the valves.", "id": "Ketiga, di lantai kapal ada katup untuk memasukkan air laut. Siapa yang mau begitu? Tidak ada. Lihat katupnya."}},
+				{"you": {"en": "I know what a sea-cock is.", "id": "Aku tahu apa itu katup laut."}},
+				{"kask": {"en": "Then you are ahead of my students. Take the skiff.", "id": "Berarti Anda lebih maju dari mahasiswa saya. Pakai sampannya."}}
+			]
+		},
+		{
+			"do": "get_in",
+			"car": "skiff",
+			"task": {"en": "Take the lab's skiff, beside the barge.", "id": "Naik sampan motor lab, di samping tongkang."}
+		},
+		{
+			"do": "go",
+			"to": {"site": "base.coaster", "offset": [-6, 0, -2], "afloat": true},
+			"within": 16,
+			"by": "boat",
+			"checkpoint": true,
+			"task": {"en": "Take it out over the wreck, and stop.", "id": "Bawa ke atas bangkai kapal, lalu berhenti."},
+			"say": [{"you": {"en": "He used to wave from the bridge wing. I waved back with both arms, so he'd know which one was me.", "id": "Dulu dia melambai dari anjungan. Aku balas pakai dua tangan, biar dia tahu yang mana aku."}}]
+		},
+		{
+			"do": "take",
+			"thing": "valve",
+			"at": {"site": "base.coaster", "offset": [-4.4, 0.1, -2.0]},
+			"checkpoint": true,
+			"model": {
+				"parts": [
+					{"type": "cylinder", "size": [0.44, 0.05, 0.44], "offset": [0, 0.12, 0], "color": "brass", "material": "metal"},
+					{"type": "cylinder", "size": [0.09, 0.3, 0.09], "offset": [0, 0.15, 0], "color": "gunmetal", "material": "metal"},
+					{"type": "box", "size": [0.62, 0.03, 0.03], "offset": [0.1, 0.17, 0.05], "rot": [0, 24, 8], "color": "silver", "material": "metal"},
+					{"type": "box", "size": [0.5, 0.03, 0.03], "offset": [-0.04, 0.19, -0.06], "rot": [0, -52, -6], "color": "silver", "material": "metal"}
+				]
+			},
+			"task": {"en": "Dive. Find the valve wheel beside the hull.", "id": "Menyelam. Cari roda katup di samping lambungnya."}
+		},
+		{
+			"do": "take",
+			"thing": "tin",
+			"at": {"site": "base.coaster", "offset": [5.0, 0.02, 0.6], "turn": 25},
+			"checkpoint": true,
+			"model": {
+				"parts": [
+					{"type": "rounded", "size": [0.42, 0.16, 0.3], "radius": 0.02, "offset": [0, 0.1, 0], "color": "sign_red", "material": "metal"},
+					{"type": "rounded", "size": [0.44, 0.04, 0.32], "radius": 0.01, "offset": [0, 0.19, 0], "color": "metal", "material": "metal"}
+				]
+			},
+			"task": {"en": "Now the red tin. It was on the shelf over his bunk.", "id": "Sekarang kaleng merahnya. Dulu ada di rak atas ranjangnya."},
+			"say": [{"you": {"en": "Wired. Somebody wired it open.", "id": "Dikawat. Ada yang ngawat biar kebuka terus."}}]
+		},
+		{
+			"do": "go",
+			"to": {"pier": "end", "offset": [-3.7, 0, 6.0], "afloat": true},
+			"within": 16,
+			"by": "boat",
+			"checkpoint": true,
+			"task": {"en": "Up again. Take the boat in to the pier.", "id": "Naik lagi. Bawa perahunya ke dermaga."}
+		},
+		{
+			"do": "talk",
+			"who": "kask",
+			"by_phone": true,
+			"lines": [
+				{"you": {"en": "One of the three was shut. The other two were wired open, with good wire.", "id": "Dari tiga katup, satu tertutup. Dua lagi dikawat biar terbuka, kawatnya bagus."}},
+				{"kask": {"en": "First, that is not an error. Second, somebody was shutting them when she went down.", "id": "Pertama, itu bukan kesalahan. Kedua, ada orang yang sedang menutupnya waktu kapal itu tenggelam."}},
+				{"you": {"en": "I know who.", "id": "Aku tahu siapa."}},
+				{"kask": {"en": "Third... no. I have no third. I am sorry, Miss Pell. Keep the tank.", "id": "Ketiga... tidak. Tidak ada yang ketiga. Saya turut berduka, Nona Pell. Tabungnya simpan saja."}}
+			]
+		}
+	],
+	"sets": {"linnet_seen": true},
+	"extras": [{"kind": "under", "seconds": 420}, {"kind": "unhurt"}],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

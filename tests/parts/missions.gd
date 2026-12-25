@@ -4,9 +4,14 @@ extends RefCounted
 ## is made to go wrong, and at every checkpoint the game is saved and loaded. The player is
 ## put where they have to be rather than walked there: what is asked here is whether the
 ## steps can be done in the world as it is, not how long the way is.
+##
+## Here in the first three blocks. Those that need what these have not got (a station, a wreck,
+## an airfield) are played in the whole of Bayport by tests/parts/story.gd, with the same hands.
 
 const Places := preload("res://core/places.gd")
 const CastMember := preload("res://core/cast_member.gd")
+const Steps := preload("res://core/mission_steps.gd")
+const Watchman := preload("res://core/watchman.gd")
 
 ## What a mission asks to be so before it can be played, and what is chosen in it: played
 ## once for each.
@@ -19,6 +24,17 @@ const WAYS := {
 	"bayport.high_water": [[{}, [0]], [{}, [1]]],
 	"bayport.high_score": [[{"own_arcade": true}, []]],
 	"bayport.spin_cycle": [[{"own_laundromat": true}, []]],
+	"bayport.second_signature": [[{}, [0]], [{}, [1]]],
+	"bayport.weather_permitting": [[{}, [0, 0]], [{}, [1, 1]]],
+	"bayport.soup_of_the_day": [[{"way_in": "gate"}, []]],
+	"bayport.ground_school": [[{"way_in": "sky"}, []]],
+	"bayport.excess_baggage": [
+		[{"way_in": "gate", "opener": "bayport.billie"}, []],
+		[{"way_in": "sky", "opener": "bayport.teo"}, []]],
+	"bayport.constance": [[{"pell": "forgiven"}, [0]], [{"pell": "unforgiven"}, [1]]],
+	"bayport.lights_on_the_water": [
+		[{"pell": "forgiven", "tide": "whole", "ending": "published"}, []],
+		[{"pell": "unforgiven", "tide": "trimmed", "ending": "sold"}, []]],
 }
 
 var _t: Node
@@ -33,10 +49,36 @@ func run(t: Node) -> void:
 	await _order_of_things()
 	await _failing_and_letting_go()
 	await _with_guns_and_without()
+	await _somebody_on_watch()
 	for def: Dictionary in _missions.all():
-		for way: Array in WAYS.get(def["id"], [[{}, []]]):
-			await _play(def, way[0], way[1])
+		if at_home_here(def):
+			await _play_every_way(def)
 	await _medals_and_again()
+
+
+## Is there everything here that it names? (Races and rides are for the whole city.)
+func at_home_here(def: Dictionary) -> bool:
+	var said: Array[Dictionary] = []
+	_places_in(def, said)
+	return said.all(func(where: Dictionary) -> bool: return Places.known(Places.find(_main, where))) \
+			and not def["steps"].any(func(step: Dictionary) -> bool: return step["do"] in ["race", "ride"])
+
+
+func _places_in(what: Variant, out: Array[Dictionary]) -> void:
+	if what is Array:
+		for one: Variant in what:
+			_places_in(one, out)
+	elif what is Dictionary:
+		for key: String in what:
+			if key in ["at", "to", "from", "of", "watch"] and what[key] is Dictionary and not what[key].has("who") and not what[key].has("car"):
+				out.append(what[key])
+			elif key != "model" and key != "scenes":
+				_places_in(what[key], out)
+
+
+func _play_every_way(def: Dictionary) -> void:
+	for way: Array in WAYS.get(def["id"], [[{}, []]]):
+		await _play(def, way[0], way[1])
 
 
 ## A clear day in a street where nobody is in the way of what is asked.
@@ -186,6 +228,38 @@ func _with_guns_and_without() -> void:
 	await _stand(here)
 
 
+## Whoever minds a place has to be sure of you first, sees what is before them and not what is
+## behind, and minds a noise.
+func _somebody_on_watch() -> void:
+	var here := Vector3(2.5, 0.1, 40)
+	await _stand(here)
+	_main.day_night.set_time(12.0)
+	_main.wanted.clear()
+	var one: Node3D = Watchman.new()
+	one.cast_as("bayport.night_watch", Content.people["bayport.night_watch"])
+	_main.npc_root.add_child(one)
+	one.place(Transform3D(Basis(Vector3.UP, PI), here + Vector3(0, 0, 9)))  # (with their back to you)
+	one.keep_watch(Places.NOWHERE)
+	await _t.frames(150)
+	_t.check(one.sure == 0.0, "behind the back of whoever minds a place you are not seen (sure %.2f)" % one.sure)
+	one.hear(_main.player.global_position)
+	var most := 0.0
+	var soon := -1
+	for k in 60 * 4:
+		await _t.frames(1)
+		most = maxf(most, one.sure)
+		if most >= 1.0:
+			soon = k
+			break
+	_t.check(soon > 12, "a noise turns them round, and in their sight it takes them a moment to be sure of you (%d steps, %.2f)" % [soon, most])
+	_t.check(_main.wanted.stars == 0, "and what comes of it is for the mission to say, not the police")
+	_main.player.global_position = here + Vector3(0, 0, 220)
+	await _t.frames(60 * 6)
+	_t.check(one.sure == 0.0, "out of their sight they forget it (%.2f)" % one.sure)
+	one.free()
+	await _stand(here)
+
+
 # --- One mission, from its first step to its last ----------------------------------------
 
 func _play(def: Dictionary, facts: Dictionary, choices: Array) -> void:
@@ -245,6 +319,8 @@ func _save_and_load(at: int) -> String:
 	var before := [run._cast.size(), run._cars.size(), run._taken.size(), run._opened.size(), run.facts.size()]
 	var where: Vector3 = run.you()
 	var kept: Dictionary = JSON.parse_string(JSON.stringify(_missions.save()))
+	if _main.player.vehicle:
+		_main.player.exit_vehicle()  # (as main.gd `apply` does: what you sat in is not left behind)
 	_missions.restore(kept)
 	run = _missions.run
 	if run == null:
@@ -272,8 +348,17 @@ func _way_to_fail(def: Dictionary, tried: Dictionary, at: int) -> String:
 		ways.append("police")
 	if def.has("seconds") and def["do"] == "reach_before" or def.has("pace") and def["do"] == "reach_before" and not def.has("rival"):
 		ways.append("late")
-	if def.has("rival"):
+	if def.has("rival") or def["do"] == "race":
 		ways.append("beaten")
+	if def.has("limit"):
+		ways.append("late")
+	for way: String in ["calm", "seen"]:
+		if fails.get(way, false):
+			ways.append(way)
+	if def.get("by", "") == "chute":
+		ways.append("wide")
+	if def["do"] == "change":
+		ways.append("down")
 	if def["do"] == "follow":
 		ways.append_array(["lost", "noticed"])
 	if def["do"] == "bring" and def.has("item") and GameState.carrying == def["item"]:
@@ -289,6 +374,8 @@ func _fail(run: Node, step: RefCounted, way: String, at: int) -> String:
 	var def: Dictionary = step.def
 	_why = ""
 	match way:
+		"down" when def["do"] == "change":
+			run.person(run.partner(step.whom())).take_hit(1000.0, _main.player)
 		"down":
 			for who: String in def.get("fails", {}).get("down", []) + def.get("with", []) + ([def["who"]] if def.get("who") is String else []):
 				if run.person(who):
@@ -303,6 +390,17 @@ func _fail(run: Node, step: RefCounted, way: String, at: int) -> String:
 			_main.wanted.alarmed("stolen_car", run.you())
 		"late":
 			run.time_left = 0.01
+		"calm":
+			_main.wanted.clear()
+		"seen":
+			for who: String in run._cast:
+				if run.person(who) is Watchman:
+					run.person(who).sure = 1.5  # (forgetting it starts at once)
+		"wide":
+			step.hung = true
+			await _stand(step.goal() + Vector3(float(def.get("within", 0.0)) + 40.0, 0, 0))
+		"beaten" when def["do"] == "race":
+			_main.systems["races"]._lose("late")
 		"beaten":
 			step._rival.global_position = step.goal()
 		"lost", "noticed":
@@ -321,12 +419,13 @@ func _fail(run: Node, step: RefCounted, way: String, at: int) -> String:
 	if _why != way or not _missions.card.asking():
 		return "step %d did not fail with '%s' but with '%s'" % [run.objective.at, way, _why]
 	_missions.failures = 0  # (as often as you like, here)
+	_why = ""
 	_missions.card.pick(0)
 	await _moment()
 	# (On from there already, where the checkpoint is at something said.)
 	var back: int = _missions.run.objective.at
 	if back < int(_missions.run.kept["step"]) or back > at:
-		return "after failing with '%s' it is not back at its checkpoint" % way
+		return "after failing with '%s' at step %d it is not back at its checkpoint %d but at %d (%s)" % [way, at, int(_missions.run.kept["step"]), back, _why]
 	return ""
 
 
@@ -337,7 +436,21 @@ func _satisfy(run: Node, step: RefCounted, picks: Array) -> void:
 	GameState.heal(100.0)
 	match String(def["do"]):
 		"go", "reach_before":
+			if def.get("by", "") == "chute":
+				step.hung = true
 			await _be_at(run, step.goal(), def)
+		"change":
+			var said_no: String = _main.systems["leads"].why_not(step.whom())
+			_t.check(said_no == "", "  %s can be changed over to there (%s)" % [step.whom(), said_no])
+			await change_over(step.whom())
+		"ride":
+			await _ride(run, step)
+		"race":
+			var races: Node = _main.systems["races"]
+			_t.check(races.state != races.IDLE and _main.player.vehicle != null, "  you are on the grid of it")
+			races.state = races.RACING
+			races._place = int(def["place"])
+			races._finish()
 		"get_in":
 			await _get_in(run.car(def["car"]))
 		"get_vehicle":
@@ -359,6 +472,11 @@ func _satisfy(run: Node, step: RefCounted, picks: Array) -> void:
 		"lose_police":
 			_main.wanted.clear()
 		"shake_off":
+			for k in 60 * 8:
+				if step.hunt:
+					break
+				await _t.frames(1)
+			_t.check(step.hunt != null, "  somebody comes after you")
 			if step.hunt:
 				_main.get_node("Hunters").call_off(step.hunt)
 		"protect", "knock_out":
@@ -384,6 +502,51 @@ func _satisfy(run: Node, step: RefCounted, picks: Array) -> void:
 			_take_picture_of(step.subject(), float(def.get("near", 45.0)))
 		"choose":
 			_missions.card.pick(picks.pop_front() if not picks.is_empty() else 0)
+
+
+## Over to the other one, without the way there.
+func change_over(id: String) -> void:
+	var leads: Node = _main.systems["leads"]
+	if not leads.switch(id):
+		return
+	leads.flight.do_the_rest()
+	leads.flight.stop()
+	if leads.flight.landed.is_valid():
+		leads.flight.landed.call()
+	await _moment()
+
+
+## In at its doors, stop after stop until the one it is to, and out.
+func _ride(run: Node, step: RefCounted) -> void:
+	var transit: Node = _main.systems["transit"]
+	var service: Node = step._service()
+	var to: String = step.def["to"]
+	var unit := 0
+	if step.def["on"] == "bus":
+		while unit < 40 and not _calls_at(service, unit, to):
+			unit += 1
+	_main.wanted.clear()
+	transit._sit_down(service, unit, Vector2i.ZERO)
+	transit.paid = true
+	await _t.frames(3)
+	for who: String in step.def.get("with", []):
+		_t.check(run.person(who).global_position.distance_to(_main.player.global_position) < 9.0, "  %s is on it with you (%.1f m)" % [who, run.person(who).global_position.distance_to(_main.player.global_position)])
+	for k in 24:
+		transit.skip()
+		await _t.frames(5)
+		var stop: int = service.open_at(unit)
+		if stop >= 0 and (Places.english_of(service, stop) if step.def["on"] == "bus" else String(service.line.stations[service.station_of(stop)]["name"])) == to:
+			break
+	transit.get_off()
+	await _t.frames(3)
+
+
+## Is that bus one of the line that calls there?
+func _calls_at(buses: Node, unit: int, to: String) -> bool:
+	if not buses.has_unit(unit):
+		return false
+	var line: RefCounted = buses._units[unit][0]
+	return line.stops.any(func(stop: Dictionary) -> bool: return (stop["name"]["en"] if stop["name"] is Dictionary else stop["name"]) == to)
 
 
 ## A picture from somewhere that sees it.
@@ -427,9 +590,10 @@ func _get_in(car: Node3D) -> void:
 
 ## There, on foot or at the wheel as the step has it, with whoever is to be with you.
 func _be_at(run: Node, to: Vector3, def: Dictionary, others := []) -> void:
-	if def.get("by", "") == "wheels" and _main.player.vehicle == null:
-		await _get_in(_main.spawn_vehicle("base.hatchback", _main.player.global_position + Vector3(3, 0.3, 0), 0.0, "taken:test"))
-	if def.get("by", "") == "foot" and _main.player.vehicle:
+	const IN := {"wheels": "base.hatchback", "boat": "base.boat", "plane": "base.wagtail"}
+	if IN.has(def.get("by", "")) and not Steps.Act._by(def["by"], _main.player.vehicle):
+		await _get_in(_main.spawn_vehicle(IN[def["by"]], _main.player.global_position + Vector3(3, 0.3, 0), 0.0, "taken:test"))
+	if def.get("by", "") in ["foot", "chute"] and _main.player.vehicle:
 		_main.player.exit_vehicle()
 	if _main.player.vehicle:
 		_put_car(_main.player.vehicle, to)

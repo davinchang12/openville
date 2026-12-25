@@ -37,6 +37,10 @@ varying vec3 place;  // on the thing itself (m), so nothing slides over what mov
 varying vec3 facing;
 varying vec3 world;
 
+#ifdef DISSOLVES
+uniform float there = 1.0;  // how much of it is to be seen: a block comes, or goes (core/change_over.gd)
+#endif
+
 void vertex() {
 	vec3 size = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
 	place = VERTEX * size;
@@ -60,6 +64,11 @@ float dice(vec2 p) {
 }
 
 void fragment() {
+#ifdef DISSOLVES
+	if (fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))) >= there) {
+		discard;
+	}
+#endif
 	vec3 side = abs(normalize(facing));
 	bool flat_face = side.y > max(side.x, side.z);
 	bool by_x = side.x > side.z;

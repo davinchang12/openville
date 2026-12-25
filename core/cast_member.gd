@@ -55,6 +55,8 @@ const NEAR_BY := 40.0
 const STUCK := 4.0
 ## Into a car that stands still this near (m).
 const BOARD := 7.0
+## In the water their feet hang so far under it (m), as yours do (core/player.gd).
+const FLOATS := 1.35
 
 var person_id := ""
 var name_text := ""
@@ -86,7 +88,11 @@ var _goal := Vector3.INF
 var _leader: Node3D
 var _target: Node3D
 var _seat: Node3D
-var _place := 1
+var _place := 1  # (0 is the driver's)
+## What you ride in by a timetable (core/transit.gd), for someone who gets on with you; null
+## for anyone else.
+var goes_along_by: Node
+var _aboard := false
 var _line: Array[Vector3] = []
 var _footsteps: Array[Vector3] = []
 var _held_up := 0.0
@@ -161,15 +167,24 @@ func follow(who: Node3D) -> void:
 
 ## Into a car, and along with it until told otherwise (someone who follows you gets in and
 ## out as you do).
-func ride(car: Node3D) -> void:
+func ride(car: Node3D, at_the_wheel := false) -> void:
 	_put_gun_away()
+	if idle_pose == "swim":
+		idle_pose = "stand"
 	_seat = car
-	if order != "follow":
+	if order != "follow" or at_the_wheel:
 		order = "ride"
-	var others := get_tree().get_nodes_in_group("npc").filter(func(one: Node) -> bool: return one != self and one.get("_seat") == car)
-	_place = others.size() + 1  # (0 is the driver's)
+	var taken := get_tree().get_nodes_in_group("npc").filter(func(one: Node) -> bool: return one != self and one.get("_seat") == car).map(func(one: Node) -> int: return one._place)
+	_place = 0 if at_the_wheel else 1
+	while taken.has(_place):
+		_place += 1
 	visible = bool(car.def.get("rider_visible", false)) or _place < car._model.seats.size()
 	_body.set_pose("stand" if not visible else "ride" if car._model.seats.is_empty() else "drive")
+
+
+## The car they sit at the wheel of (one half of a job waiting for the other), or null.
+func driving() -> Node3D:
+	return _seat if riding() and _place == 0 else null
 
 
 func fight(whom: Node3D) -> void:
@@ -325,6 +340,8 @@ func _process(delta: float) -> void:
 	if riding():
 		_ride_along(delta)
 		return
+	if goes_along_by and order == "follow" and _gets_on(delta):
+		return
 	_punch_cool -= delta
 	match order:
 		"walk", "run":
@@ -338,7 +355,32 @@ func _process(delta: float) -> void:
 		"fight":
 			_go_for(delta)
 		_:
-			_body.animate(0.0, delta)
+			_tread(delta)
+
+
+## Standing about: on the ground, or upright in the water.
+func _tread(delta: float) -> void:
+	if _body.pose == "swim":
+		_body.swim(0.0, delta, FLOATS)
+	else:
+		_body.animate(0.0, delta)
+
+
+## On the train or the bus you are on: on their feet by the door, for as long as you ride.
+func _gets_on(delta: float) -> bool:
+	if goes_along_by.riding != _aboard:
+		_aboard = goes_along_by.riding
+		process_priority = 1 if _aboard else 0  # (after what carries them has moved)
+		_line.clear()
+		_footsteps.clear()
+		if not _aboard:
+			_come_up_to(_leader)
+	if not _aboard:
+		return false
+	var by: Vector2i = goes_along_by.seat
+	global_transform = goes_along_by.service.seat_at(goes_along_by.unit, Vector2i(by.x, -1 if by.y != -1 else -2)).orthonormalized()
+	_body.animate(0.0, delta)
+	return true
 
 
 func _rest() -> void:
@@ -390,6 +432,9 @@ func _keep_up(delta: float) -> void:
 	var gap := _flat(at, global_position)
 	if car and gap < BOARD and absf(car.speed) < 2.0 and not car.wrecked:
 		ride(car)
+		return
+	if _body.pose == "swim":
+		_tread(delta)  # (they wait to be fished out)
 		return
 	if car:
 		_footsteps.clear()
@@ -568,11 +613,13 @@ func _ride_along(delta: float) -> void:
 	if leader_left or not _seat.is_inside_tree():
 		_leave_seat()
 		return
+	if _place == 0 and _seat.driver == get_tree().get_first_node_in_group("player"):
+		ride(_seat)  # (that seat is yours: they move over)
 	if _place < _seat._model.seats.size():
 		global_transform = _seat._model.global_transform * _seat._model.seat_at(_place, get_tree().get_first_node_in_group("world_root")._driving_side())
 	else:
 		var seat := Content.vec3(_seat.def.get("seat", [0, 0, 0]))
-		global_position = _seat.global_transform * (seat + Vector3(0, 0, 0.55))
+		global_position = _seat.global_transform * (seat + Vector3(0, 0, 0.55 * _place))
 		rotation.y = _seat.global_rotation.y
 	if visible and CarGunner.suits(weapon):
 		_fire_along(delta)

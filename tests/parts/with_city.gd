@@ -114,10 +114,10 @@ func _said(what: Variant, out: Array[Dictionary]) -> void:
 		for one: Variant in what:
 			_said(one, out)
 	elif what is Dictionary:
-		if ["shop", "counter", "landmark", "town", "pier", "home", "hall"].any(func(key: String) -> bool: return what.get(key) is String):
+		if ["shop", "counter", "landmark", "town", "pier", "home", "hall", "station", "stop", "site", "moored", "yard"].any(func(key: String) -> bool: return what.get(key) is String):
 			out.append(what)
 		for key: String in what:
-			if key != "model":
+			if not key in ["model", "leave", "enter"]:
 				_said(what[key], out)
 
 
@@ -127,6 +127,7 @@ func _names_of_the_story() -> void:
 		for id: String in files:
 			if id.begins_with("bayport."):
 				_said(files[id], said)
+	said = said.filter(func(where: Dictionary) -> bool: return not where.has("do"))
 	var unknown := {}
 	var often := {}
 	for where in said:
@@ -158,7 +159,11 @@ func _where_they_stand() -> void:
 				continue
 			looked += 1
 			var at := Places.find(_main, where).origin
-			var level := where.has("home") or where.has("hall") or where.has("counter") or where.has("pier")
+			var level: bool = ["home", "hall", "counter", "pier", "station", "site", "moored"].any(func(key: String) -> bool: return where.has(key))
+			if where.get("afloat", false):
+				if not where.has("moored") and _main.water.over_ground(at.x, at.z) < 1.0:  # (along a quay the map has the town's own ground)
+					wrong.append("%s's %s has %.1f m of water under it" % [def["id"], name, _main.water.over_ground(at.x, at.z)])
+				continue
 			var on_street := _plan.block_at(Vector2(at.x, at.z)) == Vector2i.MAX
 			if not level and _city.lots.inside_building(at):
 				wrong.append("%s's %s is in a house" % [def["id"], name])
@@ -178,17 +183,19 @@ func _ways() -> Dictionary:
 		var parts: Dictionary = def.get("cast", {}).merged(def.get("cars", {}))
 		var stops: Array[Vector3] = []
 		var giver: Dictionary = Content.people.get(def.get("giver", ""), {})
-		if giver.has("at"):
+		if giver.has("at") and Places.known(Places.find(_main, def.get("at", giver["at"]))):
 			stops.append(Places.find(_main, def.get("at", giver["at"])).origin)
 		for step: Dictionary in def["steps"]:
 			var who: Variant = step.get("who", step.get("car", ""))
 			if who is Array:
 				who = who[0]
 			var theirs: Dictionary = parts.get(who, {}).get("at", {}) if not step.get("by_phone", false) else {}
-			var where: Dictionary = step.get("to", step.get("at", theirs))
+			var where: Dictionary = step["to"] if step.get("to") is Dictionary else step.get("at", theirs)
 			if where.is_empty() or where.has("who") or where.has("car"):
 				continue
-			stops.append(Places.find(_main, where).origin)
+			var at := Places.find(_main, where)
+			if Places.known(at):  # (the first streets have no station and no wreck)
+				stops.append(at.origin)
 		var metres := 0.0
 		for k in range(1, stops.size()):
 			metres += _by_road(stops[k - 1], stops[k])

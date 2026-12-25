@@ -153,6 +153,7 @@ func _process(delta: float) -> void:
 	_bar.value = maxf(share, 0.0)
 	if _bar.visible:
 		_bar.position = missions.world.hud.low_middle(_bar.size.x, 0.62)
+	_bar.modulate = Color(1.0, 0.45, 0.4) if missions.run and missions.run.worried() else Color.WHITE
 
 
 ## Says again what there is to do (Tab, like the money and the time).

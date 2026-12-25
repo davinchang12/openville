@@ -1,0 +1,10 @@
+{
+	"id": "bayport.whole",
+	"if": "tide=whole",
+	"lines": [
+		{"en": "Read it in the paper: lost, by order. Nineteen years to change three words.", "id": "Baca di koran: karam, atas perintah. Sembilan belas tahun buat ganti tiga kata."},
+		{"en": "Halden's paying for every boat it ever sank. They've had to look some of them up.", "id": "Halden harus bayar semua kapal yang pernah ditenggelamkan. Beberapa sampai harus dicari dulu datanya."}
+	],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

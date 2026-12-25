@@ -110,6 +110,12 @@ func pick_own(own: RandomNumberGenerator, key: String, fallback: Array) -> Varia
 	return options[own.randi() % options.size()]
 
 
+## Half the outline of what somebody without a head wears in a shop window, from the foot up.
+const OUTFIT := {
+	"shirt": [Vector2(0.38, -0.5), Vector2(0.35, -0.2), Vector2(0.50, 0.26), Vector2(0.42, 0.39), Vector2(0.17, 0.5)],
+	"skirt": [Vector2(0.50, -0.5), Vector2(0.46, 0.0), Vector2(0.34, 0.5)],
+}
+
 ## The shapes things are put together from, 1 m each way (a "pane" and a "disc" face -Z).
 static func unit(what: String) -> Array:
 	match what:
@@ -136,6 +142,11 @@ static func unit(what: String) -> Array:
 			return CityShapes.keep(["pot"], func() -> Array: return _cone(0.36, 0.5))
 		"cone":
 			return CityShapes.keep(["cone"], func() -> Array: return _cone(0.5, 0.0))
+		"shirt", "skirt":  # on somebody's shape in a shop window
+			return CityShapes.keep([what], func() -> Array:
+				var line: Array = OUTFIT[what]
+				var up := PackedVector3Array(line.map(func(p: Vector2) -> Vector3: return Vector3(0, p.y, 0)))
+				return CityShapes.tube(up, PackedFloat32Array(line.map(func(p: Vector2) -> float: return p.x)), 6))
 		"rod":
 			return CityShapes.keep(["rod"], func() -> Array: return MeshBatcher.one_wide(CityShapes.tube(PackedVector3Array([Vector3(0, -0.5, 0), Vector3(0, 0.5, 0)]), PackedFloat32Array([0.5]), 4)))
 		"bush":
@@ -147,17 +158,22 @@ static func unit(what: String) -> Array:
 		"jar":
 			return CityShapes.keep(["jar"], func() -> Array: return MeshBatcher.one_wide(CityShapes.extrude(CityShapes.circle(1.0, 6), -0.5, 0.5)))
 		"stud", "rail":  # a box against a wall, without the back and the two ends nobody sees
-			return CityShapes.keep([what], func() -> Array: return MeshBatcher.one_wide(_seen(MeshBatcher.unit_arrays("box"), Vector3.RIGHT if what == "stud" else Vector3.UP)))
+			return CityShapes.keep([what], func() -> Array: return MeshBatcher.one_wide(_seen([Vector3.LEFT, Vector3.RIGHT] if what == "stud" else [Vector3.UP, Vector3.DOWN])))
+		"flush":  # a box against a wall
+			return CityShapes.keep(["flush"], func() -> Array: return MeshBatcher.one_wide(_seen([Vector3.LEFT, Vector3.RIGHT, Vector3.UP, Vector3.DOWN])))
+		"packet":  # a box on a shelf against a wall
+			return CityShapes.keep(["packet"], func() -> Array: return MeshBatcher.one_wide(_seen([Vector3.LEFT, Vector3.RIGHT, Vector3.UP])))
 		_:
 			return CityShapes.keep(["ball"], func() -> Array: return CityShapes.ball())
 
 
-## The sides of a box that face the street (-Z) or along `also`, either way.
-static func _seen(box: Array, also: Vector3) -> Array:
+## The side of a box that faces the street (-Z), and those that face any of these ways.
+static func _seen(also: Array) -> Array:
+	var box := MeshBatcher.unit_arrays("box")
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
 	for i in box[1].size():
-		if box[1][i].z < -0.5 or absf(box[1][i].dot(also)) > 0.5:
+		if box[1][i].z < -0.5 or also.any(func(way: Vector3) -> bool: return way.dot(box[1][i]) > 0.5):
 			v.append(box[0][i])
 			n.append(box[1][i])
 	return [v, n]
@@ -306,6 +322,7 @@ func _pick(key: String, fallback: Array) -> Variant:
 ## front: a home's ground floor: "shutter" (yours: a garage and a room, see home()) or
 ## "door" (someone else's: a front door and a room, see other_home()); or a landmark's or
 ## a shop's: "hall" and "room" (empty, to be furnished: core/interior.gd, core/room.gd).
+## shown: what is in the windows of one you can walk into (Shophouse.SHOWN).
 const SHOP_ROOM_DEPTH := 6.0
 const SHOP_ROOM_HEIGHT := 3.0
 const SHOP_COUNTER_Z := 4.3
@@ -313,7 +330,7 @@ const SHOP_DOOR_WIDTH := 1.6
 const TILL := Vector3(0.3, 0.25, 0.4)
 
 
-func ruko(width: float, floors: int, shop_name: String, left_exposed := false, right_exposed := false, interior := false, home_plate := "", front := "shutter") -> void:
+func ruko(width: float, floors: int, shop_name: String, left_exposed := false, right_exposed := false, interior := false, home_plate := "", front := "shutter", shown := Shophouse.PLANTS) -> void:
 	var depth := Shophouse.DEPTH
 	var h := floors * Shophouse.FLOOR + 0.5
 	if not with_looks and not interior and home_plate.is_empty() and front not in ["hall", "room"]:
@@ -326,6 +343,7 @@ func ruko(width: float, floors: int, shop_name: String, left_exposed := false, r
 	var corner := -1 if left_exposed else (1 if right_exposed else 0)
 	var house := Shophouse.new()
 	if with_looks:
+		house.shown = shown
 		house.build(self, width, floors, shop_name, corner, interior or front in ["hall", "room"], home_plate, dice)
 	if not home_plate.is_empty() and front == "door":
 		_house_rooms(width, depth, h, wall)
@@ -539,7 +557,15 @@ func _shop_room(width: float, depth: float, h: float, wall: Color, goods: Array)
 				continue
 			for k in 7:
 				var one: Array = goods[(0 if side < 0.0 else 21) + level * 7 + k]
-				add("box", Vector3(0.22, one[0], 0.3), Vector3(sx - side * 0.05, board_y + 0.02 + one[0] * 0.5, 0.9 + k * 0.43), one[1], "plastic", Vector3.ZERO, FINE)
+				var at := Vector3(sx - side * 0.05, board_y + 0.02, 0.9 + k * 0.43)
+				# (By turns a big packet, two tins, three thin packets.)
+				var several := (k + level) % 3 + 1
+				for n in several:
+					var tall: float = one[0] * (1.0 - 0.12 * n)
+					var size := Vector3(0.22, tall, 0.34 / several - 0.02)
+					if several == 2:
+						size.x = size.z
+					put(unit("jar" if several == 2 else "box"), sized(size, at + Vector3(0, tall * 0.5, (n - (several - 1) * 0.5) * 0.34 / several)), color_of(one[1]), "plastic", FINE)
 	# Counter across the back with a till, and a lamp over the aisle.
 	add("box", Vector3(counter_width(width), 1.0, 0.7), Vector3(0, 0.5, SHOP_COUNTER_Z + 0.35), "#5a4634", "wood", Vector3.ZERO, FINE)
 	solid(Vector3(counter_width(width), 1.0, 0.7), Vector3(0, 0.5, SHOP_COUNTER_Z + 0.35))
@@ -828,7 +854,7 @@ func power_pole(pos: Vector3) -> void:
 		add("box", Vector3(1.2, 0.1, 0.1), pos + Vector3(0, 7.1, 0), "#6b6f75", "metal", Vector3.ZERO, FINE)
 		return
 	put(CityShapes.keep(["column"], func() -> Array:
-		return CityShapes.tube(PackedVector3Array([Vector3.ZERO, Vector3(0, 0.5, 0), Vector3(0, 0.7, 0), Vector3(0, 6.25, 0)]), PackedFloat32Array([0.13, 0.115, 0.07, 0.05]), 6)),
+		return CityShapes.tube(PackedVector3Array([Vector3.ZERO, Vector3(0, 0.5, 0), Vector3(0, 0.7, 0), Vector3(0, 6.25, 0)]), PackedFloat32Array([0.13, 0.115, 0.07, 0.05]), 10)),
 		Transform3D(Basis(), pos), COLUMN, "plastic")
 	add("box", Vector3(0.25, 6.4, 0.25), pos + Vector3(0, 3.2, 0), "white", "paint", Vector3.ZERO, SHADE)
 
@@ -893,7 +919,7 @@ func tree(pos: Vector3, lean := Vector3.ZERO) -> void:
 ## What a tree looks like, where the building being made stands.
 func grow(lean := Vector3.ZERO) -> void:
 	var own := own_dice("tree")
-	put(CityShapes.keep(["tree ring"], func() -> Array: return CityShapes.extrude(CityShapes.circle(1.25, 10), 0.0, 0.14)), Transform3D.IDENTITY, Color("6d5a45"))
+	put(CityShapes.keep(["tree ring"], func() -> Array: return CityShapes.extrude(CityShapes.circle(1.25, 16), 0.0, 0.14)), Transform3D.IDENTITY, Color("6d5a45"))
 	var kinds := "street_trees" if lean != Vector3.ZERO or not style.has("park_trees") else "park_trees"
 	if String(pick_own(own, kinds, ["shade"])) == "palm":
 		_palm(own, lean)
@@ -970,7 +996,7 @@ static func _scooter(body: Color) -> Array:
 	var black := Color("1c1c1f")
 	var parts := []
 	for z: float in [-0.62, 0.62]:
-		parts.append([unit("drum"), sized(Vector3(0.46, 0.11, 0.46), Vector3(0, 0.23, z), Vector3(0, 0, 90)), black])
+		parts.append([CityShapes.keep(["tyre"], func() -> Array: return CityShapes.extrude(CityShapes.circle(0.46, 18), -0.055, 0.055, true, true)), sized(Vector3.ONE, Vector3(0, 0.23, z), Vector3(0, 0, 90)), black])
 		parts.append([unit("drum"), sized(Vector3(0.22, 0.13, 0.22), Vector3(0, 0.23, z), Vector3(0, 0, 90)), Color("a9adb2")])
 	# Fender, down tube and shield in one curve, then the floor.
 	var curve := PackedVector2Array([Vector2(-0.16, 0.3), Vector2(-0.38, 0.32), Vector2(-0.5, 0.62), Vector2(-0.52, 0.98), Vector2(-0.44, 1.0), Vector2(-0.42, 0.66), Vector2(-0.32, 0.4), Vector2(-0.16, 0.37)])

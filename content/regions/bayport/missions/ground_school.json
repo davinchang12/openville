@@ -1,0 +1,73 @@
+{
+	"id": "bayport.ground_school",
+	"title": {"en": "Ground School", "id": "Kelas Darat"},
+	"giver": "bayport.billie",
+	"arc": "tide",
+	"order": 72,
+	"after": ["bayport.weather_permitting"],
+	"if": "way_in=sky",
+	"pay": 120,
+	"call": {
+		"en": "Stroud, Heron Point. Item one, you want to fall on something the size of a tennis court. Item two, you never have. Item three, come out here.",
+		"id": "Stroud, Tanjung Bangau. Butir satu, kamu mau jatuh di tempat seluas lapangan tenis. Butir dua, kamu belum pernah. Butir tiga, ke sini."
+	},
+	"cast": {"billie": {"who": "bayport.billie", "at": {"yard": "airfield", "offset": [41.5, 0, 12], "turn": 180}}},
+	"cars": {
+		"plane": {"vehicle": "base.wagtail", "at": {"yard": "airfield", "offset": [206, 0, -40], "turn": 90}, "paint": "sign_blue", "pilot": true}
+	},
+	"steps": [
+		{
+			"do": "talk",
+			"checkpoint": true,
+			"weather": "clear",
+			"lines": [
+				{"billie": {"en": "Ground school. Lesson one: the ground. It's there, it's hard, it's not going to move. Questions?", "id": "Kelas darat. Pelajaran satu: daratan. Ada di sana, keras, dan nggak bakal minggir. Ada pertanyaan?"}},
+				{"you": {"en": "Is there a lesson two?", "id": "Ada pelajaran dua?"}},
+				{"billie": {"en": "Lesson two is the same with the engine off. You fly out, I take it over on the radio set when you leave. I'd like this one back.", "id": "Pelajaran dua sama, cuma mesinnya mati. Kamu terbang keluar, begitu kamu loncat, aku yang ambil alih lewat radio. Yang ini aku mau balik."}},
+				{"you": {"en": "What happened to the others?", "id": "Yang lain kenapa?"}},
+				{"billie": {"en": "They're around.", "id": "Ada, kok. Di mana, gitu."}}
+			]
+		},
+		{
+			"do": "get_in",
+			"car": "plane",
+			"checkpoint": true,
+			"task": {"en": "Get in the blue Wagtail, at the end of the runway.", "id": "Naik Wagtail biru, di ujung landasan."}
+		},
+		{
+			"do": "go",
+			"to": {"town": "Redcliff"},
+			"within": 260,
+			"by": "plane",
+			"passing": true,
+			"checkpoint": true,
+			"fails": {"wrecked": ["plane"]},
+			"task": {"en": "Take off, and climb out over Redcliff. High: three hundred metres.", "id": "Lepas landas, lalu naik sampai atas Redcliff. Yang tinggi: tiga ratus meter."},
+			"say": [
+				{"billie": {"en": "Checklist for falling. Door, open. You, out. Count, two. Handle, pull. That's all of it. People make it sound difficult.", "id": "Daftar periksa buat jatuh. Pintu, buka. Kamu, keluar. Hitung, dua. Tali, tarik. Itu saja. Orang suka bikin kedengaran susah."}}
+			]
+		},
+		{
+			"do": "go",
+			"to": {"yard": "airfield", "offset": [190, 0, 24]},
+			"within": 14,
+			"by": "chute",
+			"task": {"en": "Turn back, jump, and come down on the ring in the grass.", "id": "Balik arah, loncat, dan mendarat di lingkaran di rumput."},
+			"say": [{"billie": {"en": "Wind's from wherever you don't want it. Aim short. It's a habit.", "id": "Angin selalu datang dari arah yang nggak kamu mau. Bidik agak pendek. Anginnya memang begitu."}}]
+		},
+		{
+			"do": "talk",
+			"who": "billie",
+			"task": {"en": "Hear what Billie makes of it.", "id": "Dengar kata Billie."},
+			"lines": [
+				{"billie": {"en": "Legs, two. Arms, two. Aeroplane, on its way down by itself like a good girl. That's a pass.", "id": "Kaki, dua. Tangan, dua. Pesawat, lagi turun sendiri, anak pintar. Lulus."}},
+				{"you": {"en": "And at night?", "id": "Kalau malam?"}},
+				{"billie": {"en": "At night it's exactly the same. You just don't see it coming, which most people prefer.", "id": "Kalau malam persis sama. Bedanya kamu nggak lihat tanahnya datang, dan kebanyakan orang lebih suka begitu."}}
+			]
+		}
+	],
+	"sets": {"has_jumped": true},
+	"extras": [{"kind": "under", "seconds": 420}, {"kind": "unhurt"}],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

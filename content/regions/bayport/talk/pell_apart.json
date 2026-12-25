@@ -1,0 +1,9 @@
+{
+	"id": "bayport.pell_apart",
+	"if": "pell=unforgiven",
+	"lines": [
+		{"en": "Old Pell still brings two cups to the pier. Drinks the one.", "id": "Pak Pell masih bawa dua gelas ke dermaga. Yang diminum satu."}
+	],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

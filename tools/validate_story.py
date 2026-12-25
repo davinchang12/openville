@@ -10,7 +10,7 @@ LETTERS = set("ABCDGIJKMPRSTV")
 LANDMARKS = {"police_station", "hospital", "bank", "gun_store", "paint_shop", "garage", "dealer"}
 
 # What a step may say, whatever it is.
-ANY = {"do", "if", "checkpoint", "task", "say", "enter", "leave", "orders", "with", "time", "open", "alarm", "fails"}
+ANY = {"do", "if", "checkpoint", "task", "say", "enter", "leave", "orders", "with", "time", "open", "alarm", "fails", "weather", "let_in", "gives", "limit"}
 # kind -> (what it needs, what it may have besides)
 STEPS = {
     "go": ({"to"}, {"within", "by", "passing"}),
@@ -24,13 +24,20 @@ STEPS = {
     "reach_before": ({"to"}, {"seconds", "pace", "rival", "within", "by", "passing"}),
     "protect": ({"who"}, {"foes", "seconds"}),
     "knock_out": ({"who"}, {"ready"}),
-    "wait": (set(), {"seconds", "skill", "at", "until", "within"}),
+    "wait": (set(), {"seconds", "skill", "at", "until", "within", "by"}),
     "talk": (set(), {"who", "lines", "by_phone"}),
     "photograph": (set(), {"who", "car", "of", "from", "near"}),
     "choose": ({"question", "options"}, set()),
     "scene": ({"scene"}, set()),
-    "loot": ({"at", "each", "seconds", "bags"}, {"within"}),
+    "loot": ({"at", "each", "seconds", "bags"}, {"within", "by"}),
+    "change": ({"to"}, set()),
+    "ride": ({"on", "to"}, {"from"}),
+    "race": ({"race", "place"}, set()),
 }
+WEATHER = {"clear", "cloudy", "rain", "storm", "fog"}
+BY = {"any", "foot", "wheels", "boat", "plane", "chute"}
+FAILS = {"down", "wrecked", "police", "calm", "seen"}
+LENT = {"tank"}
 # One of these, too.
 ONE_OF = {
     "bring": ("item", "who", "car"),
@@ -43,7 +50,10 @@ ONE_OF = {
 EXTRAS = {"under", "unhurt", "whole_car", "unseen"}
 MARK_KEYS = {"at", "turn", "pose", "walk"}
 SHOT_KEYS = {"from", "look", "to", "look_to", "seconds", "fov", "lines", "marks"}
-PLACE_KEYS = {"shop", "counter", "landmark", "town", "pier", "home", "hall", "who", "car", "at"}
+# Places by what they are near, and those that core/town_places.gd knows.
+LAND = {"node", "block", "gate", "shore", "kerb", "coast", "round", "yard"}
+PLACE_KEYS = {"shop", "counter", "landmark", "town", "pier", "home", "hall", "who", "car", "at", "station", "stop", "site", "moored"} | LAND
+PLACE_MORE = {"offset", "turn", "road", "nth", "spot", "afloat", "along", "side", "angle", "out", "inland"}
 
 
 class Story:
@@ -76,8 +86,20 @@ class Story:
         self.shops |= {name for place in city.get("places", {}).values() for name in place.get("shops", {}).values()}
         self.walk_in = {name for name, s in city.get("shops", {}).items() if s.get("walk_in")}
         self.roles = {l.get("role") for l in city.get("landmarks", [])}
+        land = region.get("world", {})
+        berths = land.get("harbour", {})
+        self.named = {
+            "station": {s["name"] for s in land.get("railway", {}).get("stations", [])},
+            "stop": {name["en"] if isinstance(name, dict) else name for line in land.get("buses", {}).get("lines", []) for name in (s["name"] for s in line["stops"])},
+            "site": {s["site"] for s in land.get("sea_sites", [])},
+            "moored": {b["vehicle"] for b in berths.get("berths", []) + [berths.get("lab", {})] if "vehicle" in b and "pontoon" not in b and "pier" not in b},
+            "yard": set(land.get("yards", {})),
+        }
+        self.zones = {z["yard"] for z in land.get("zones", [])}
+        self.races = set(self.files(region_dir, "races"))
         self.people = self.files(region_dir, "people")
         self.leads = {f"{region_dir.name}.{path.stem}" for path in (region_dir / "leads").glob("*.json")}
+        self.lead_order = {f"{region_dir.name}.{path.stem}": (self.load(path) or {}).get("order", 99) for path in (region_dir / "leads").glob("*.json")}
         self.interiors = self.files(region_dir, "interiors")
         for path, d in self.people.values():
             self.person(path, d)
@@ -103,12 +125,29 @@ class Story:
             if not d.get("price", 0) > 0 or not 0 < d.get("swing", 0) <= 0.05:
                 self.err(path, "price must be above 0, and swing from 0 to 0.05 (its luck in an hour, as a share)")
 
+        for path, d in self.files(region_dir, "talk").values():
+            self.counts["rumours"] = self.counts.get("rumours", 0) + len(d.get("lines", []))
+            if not d.get("if") or not d.get("lines"):
+                self.err(path, "talk needs an 'if' (what must be so) and its lines")
+            for k, line in enumerate(d.get("lines", [])):
+                self.text(path, line, f"lines[{k}]")
+
     # --- Small things --------------------------------------------------------------------
 
     def text(self, path, said, where: str) -> None:
         """Something the player reads: in every language the game has."""
         if not isinstance(said, dict) or not all(isinstance(said.get(l), str) and said[l].strip() for l in LANGUAGES):
             self.err(path, f"{where} needs text in {' and '.join(LANGUAGES)}")
+
+    def text_now(self, path, said, where: str) -> None:
+        """The same, or a list of them by what is so: the last one is for when nothing else is."""
+        if not isinstance(said, list):
+            self.text(path, said, where)
+            return
+        for k, one in enumerate(said):
+            self.text(path, one, f"{where}[{k}]")
+        if not said or any("if" not in one for one in said[:-1]) or "if" in said[-1]:
+            self.err(path, f"{where}: each but the last has an 'if', and the last has none")
 
     def look(self, path, look: dict, where: str) -> None:
         for key, color in look.items():
@@ -119,8 +158,11 @@ class Story:
         if not isinstance(place, dict) or len(PLACE_KEYS & set(place)) != 1:
             self.err(path, f"{where} must be a place: one of {sorted(PLACE_KEYS)}")
             return
-        for key in set(place) - PLACE_KEYS - {"offset", "turn", "road", "nth", "spot"}:
+        for key in set(place) - PLACE_KEYS - PLACE_MORE:
             self.err(path, f"{where} has an unknown '{key}'")
+        for key, known in self.named.items():
+            if key in place and place[key] not in known:
+                self.err(path, f"{where}: there is no {key} '{place[key]}' (one of {sorted(known)})")
         if "shop" in place and place["shop"] not in self.shops:
             self.err(path, f"{where}: there is no shop called '{place['shop']}'")
         if "counter" in place and place["counter"] not in self.walk_in:
@@ -146,9 +188,10 @@ class Story:
         if not d.get("name", {}).get("en"):
             self.err(path, "name must include at least an English ('en') entry")
         self.look(path, d.get("look", {}), "look")
-        for key in ("about", "hello"):
-            if key in d:
-                self.text(path, d[key], key)
+        if "about" in d:
+            self.text(path, d["about"], "about")
+        if "hello" in d:
+            self.text_now(path, d["hello"], "hello")
         if "letter" in d:
             if d["letter"] not in LETTERS:
                 self.err(path, f"letter must be one of {''.join(sorted(LETTERS))} (core/map_icons.gd)")
@@ -191,7 +234,7 @@ class Story:
     def mission(self, path, d: dict, missions: dict) -> None:
         self.text(path, d.get("title"), "title")
         if "call" in d:
-            self.text(path, d["call"], "call")
+            self.text_now(path, d["call"], "call")
         if d.get("giver") not in self.people:
             self.err(path, f"giver '{d.get('giver')}' is not in people/")
         elif d.get("starts", "giver") == "giver" and "at" not in d and "at" not in self.people[d["giver"]][1]:
@@ -214,6 +257,10 @@ class Story:
                 self.err(path, f"cast.{name}.who '{who}' is not in people/")
             self.spot(path, part.get("at"), f"cast.{name}.at", cast, cars)
             self.look(path, part.get("look", {}), f"cast.{name}.look")
+            if "wheel" in part and part["wheel"] not in cars:
+                self.err(path, f"cast.{name}.wheel: there is no car '{part['wheel']}'")
+            if "watch" in part and part["watch"] is not True:
+                self.spot(path, part["watch"], f"cast.{name}.watch", cast, cars)
             if "gun" in part and part["gun"] not in self.guns:
                 self.err(path, f"cast.{name}.gun '{part['gun']}' is not a gun in content/base/weapons")
         for name, part in cars.items():
@@ -242,6 +289,9 @@ class Story:
         if chosen - set(d.get("skipped", {})):
             self.err(path, f"skipped must say what is so when the choices {sorted(chosen)} were never made")
 
+    def first_lead(self) -> str:
+        return min(self.lead_order, key=self.lead_order.get, default="")
+
     def step(self, path, step: dict, where: str, d: dict, cast, cars) -> None:
         kind = step.get("do")
         if kind not in STEPS:
@@ -255,8 +305,31 @@ class Story:
         if kind in ONE_OF and not any(key in step for key in ONE_OF[kind]):
             self.err(path, f"{where} ({kind}) needs one of {', '.join(ONE_OF[kind])}")
         for key in ("to", "at", "of", "from"):
-            if key in step:
+            if key in step and not (key == "to" and kind in ("change", "ride")):
                 self.spot(path, step[key], f"{where}.{key}", cast, cars)
+        if kind == "change" and (not d.get("both") or step.get("to") not in {part.get("who") for part in cast.values()} | {d.get("lead", self.first_lead())}):
+            self.err(path, f"{where} (change) is for a mission for both, to one of the two")
+        if kind == "ride":
+            if step.get("on") not in ("train", "bus"):
+                self.err(path, f"{where}.on must be train or bus")
+            elif step.get("to") not in self.named["station" if step["on"] == "train" else "stop"]:
+                self.err(path, f"{where}.to: no {step['on']} calls at '{step.get('to')}'")
+        if kind == "race" and (step.get("race") not in self.races or not 1 <= step.get("place", 0) <= 5):
+            self.err(path, f"{where}: race is one of races/, and place from 1 to 5")
+        if step.get("by", "any") not in BY:
+            self.err(path, f"{where}.by must be one of {sorted(BY)}")
+        if step.get("weather", "clear") not in WEATHER:
+            self.err(path, f"{where}.weather must be one of {sorted(WEATHER)}")
+        for yard in step.get("let_in", []):
+            if yard not in self.zones:
+                self.err(path, f"{where}.let_in: '{yard}' is not a zone of the region")
+        for what in step.get("gives", []):
+            if what not in LENT:
+                self.err(path, f"{where}.gives: '{what}' is not one of {sorted(LENT)}")
+        if "limit" in step and (kind == "reach_before" or not step["limit"] > 0):
+            self.err(path, f"{where}.limit is seconds, for any step but reach_before (which has its own)")
+        if step.get("fails", {}).get("seen") and not any("watch" in part for part in cast.values()):
+            self.err(path, f"{where}.fails.seen: nobody in the cast minds a place (watch)")
         if "task" in step:
             self.text(path, step["task"], f"{where}.task")
         elif kind not in ("talk", "scene", "choose"):
@@ -278,7 +351,7 @@ class Story:
                 self.spot(path, order, f"{where}.orders.{name}", cast, cars)
             elif order not in ("stand", "follow", "fight", "run"):
                 self.err(path, f"{where}.orders.{name} must be stand, follow, fight, run or a place to walk to")
-        for key in set(step.get("fails", {})) - {"down", "wrecked", "police"}:
+        for key in set(step.get("fails", {})) - FAILS:
             self.err(path, f"{where}.fails has an unknown '{key}'")
         for name in step.get("fails", {}).get("wrecked", []):
             if name not in cars:
@@ -308,10 +381,11 @@ class Story:
 
     def lines(self, path, lines, where: str, cast) -> None:
         for k, line in enumerate(lines):
-            if len(line) != 1:
+            said_by = [key for key in line if key != "if"]
+            if len(said_by) != 1:
                 self.err(path, f"{where}[{k}] must be one speaker and what they say")
                 continue
-            (who, said), = line.items()
+            who, said = said_by[0], line[said_by[0]]
             if who != "you" and who not in cast and f"bayport.{who}" not in self.people:
                 self.err(path, f"{where}[{k}]: nobody is called '{who}'")
             self.text(path, said, f"{where}[{k}]")
