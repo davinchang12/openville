@@ -6,6 +6,14 @@ extends "res://tests/test_runner.gd"
 ##   godot --headless --path . res://tests/parts.tscn [-- --part=shapes,vehicles]
 ## or a share of them, so that CI has several machines at it: --share=2/4.
 
+## The parts that take minutes, dealt out first and one to a machine, so that a new file
+## early in the alphabet cannot land two of them on the same one.
+const LONG: PackedStringArray = [
+	"games", "street_life", "pastimes", "sea", "air", "with_city", "passenger",
+	"leads", "guns", "arms", "police", "wild", "story", "camera",
+]
+
+
 func _run() -> void:
 	var wanted := PackedStringArray()
 	for arg in OS.get_cmdline_user_args():
@@ -13,9 +21,12 @@ func _run() -> void:
 			wanted = arg.trim_prefix("--part=").split(",")
 		elif arg.begins_with("--share="):
 			var share := arg.trim_prefix("--share=").split("/")
-			var all := Array(DirAccess.get_files_at("res://tests/parts")).filter(func(f: String) -> bool: return f.get_extension() == "gd")
+			var all := LONG.duplicate()
+			for file in DirAccess.get_files_at("res://tests/parts"):
+				if file.get_extension() == "gd" and not all.has(file.get_basename()):
+					all.append(file.get_basename())
 			for i in range(int(share[0]) - 1, all.size(), int(share[1])):
-				wanted.append(all[i].get_basename())
+				wanted.append(all[i])
 	var ran := 0
 	for file in DirAccess.get_files_at("res://tests/parts"):
 		var part := file.get_basename()
