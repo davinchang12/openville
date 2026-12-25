@@ -71,12 +71,14 @@ render_mode cull_disabled, diffuse_lambert_wrap;
 uniform sampler2D grain : filter_linear_mipmap, repeat_enable;
 varying vec3 world_pos;
 varying vec3 side;
+varying float above;  // off the ground (m)
 
 void vertex() {
 	vec2 root = MODEL_MATRIX[3].xz;
 	side = abs(mat3(MODEL_MATRIX) * NORMAL);
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	vec3 push = bent(root, max(world_pos.y - MODEL_MATRIX[3].y, 0.0)) + blown(world_pos, root) * COLOR.a * COLOR.a;
+	above = max(world_pos.y - MODEL_MATRIX[3].y, 0.0);
+	vec3 push = bent(root, above) + blown(world_pos, root) * COLOR.a * COLOR.a;
 	VERTEX += push * mat3(MODEL_MATRIX) / dot(MODEL_MATRIX[0].xyz, MODEL_MATRIX[0].xyz);
 	world_pos += push;
 #ifdef SWAPS
@@ -91,6 +93,7 @@ void fragment() {
 	// (And in clumps, a hand or two across: a crown is not one smooth thing.)
 	float clump = texture(grain, at.yx * 0.09).r;
 	vec3 color = COLOR.rgb * mix(0.62, 1.3, g) * mix(0.66, 1.26, smoothstep(0.76, 0.96, clump));
+	color *= mix(0.42, 1.0, smoothstep(0.1, 1.0, above));  // (its foot is in its own shade: no edge where that begins)
 	ALBEDO = to_screen(color);
 	ROUGHNESS = 0.85;
 	SPECULAR = 0.2;
@@ -489,9 +492,9 @@ func _boulder() -> void:
 func _low(shape: String) -> void:
 	match shape:
 		"tuft":
-			for k in 11:  # (short ones that lie over outside, long ones that stand inside)
+			for k in 9:  # (short ones that lie over outside, long ones that stand inside)
 				var turn := k * 2.39996 + 0.4 * sin(k * 5.3)
-				var out := sqrt((k + 0.5) / 11.0)
+				var out := sqrt((k + 0.5) / 9.0)
 				_bent_blade(Vector3(cos(turn), 0, sin(turn)), 0.15 * out, 0.35 - 0.13 * out + 0.05 * sin(k * 2.7), 0.07 + 0.17 * out + 0.04 * sin(k * 1.9), 0.5 + 0.5 * sin(k * 4.1))
 		"fan":
 			for k in 6:
