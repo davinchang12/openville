@@ -18,7 +18,8 @@ extends RefCounted
 ##   emptied    what lay there for the taking ("things") is gone
 ##   carrying   you have the "item" in your hands; "dropped": you have not
 ##   arrived    "who" is where they wanted to go
-##   ready      your car stands beside theirs
+##   ready      your car stands beside theirs; "alongside": your boat lies by theirs
+##   flew, fell   you were off a ramp again, and down on your wheels or not
 ##   first, beaten   you, or one of them, are at the end of the race
 ##   crowd      so many ("least") stand and watch "who"
 ##   police     an officer is beside "who" ("near")
@@ -26,11 +27,12 @@ extends RefCounted
 ##   pays       you have as much money as "money"
 
 const CHECKS := ["time", "beside", "between", "caught", "got_away", "left", "stopped", "down", "hurt", "scared", "bold", "taken",
-		"emptied", "carrying", "dropped", "arrived", "ready", "first", "beaten", "crowd", "police", "led_away", "pays"]
+		"emptied", "carrying", "dropped", "arrived", "ready", "alongside", "flew", "fell", "first", "beaten", "crowd", "police", "led_away", "pays"]
 const CAUGHT := 1.25
 const BESIDE := 2.6
 const ARRIVED := 7.0
 const FINISH := 11.0
+const ALONGSIDE := 11.0
 ## Someone who has taken this much, from you, has had enough.
 const HAD_ENOUGH := 40.0
 
@@ -93,6 +95,11 @@ func _is(check: String, rule: Dictionary) -> bool:
 		"ready":
 			return not on_foot and not you.vehicle.def.get("water", false) and absf(you.vehicle.speed) < 2.0 \
 					and _flat(you.vehicle.global_position, events.where_is("car")) < 12.0
+		"alongside":
+			return not on_foot and you.vehicle.def.get("water", false) and absf(you.vehicle.speed) < 2.5 \
+					and _flat(you.vehicle.global_position, events.where_is("car")) < ALONGSIDE
+		"flew", "fell":
+			return events.flew == check
 		"first":
 			return not on_foot and _flat(world.wanted.player_position(), events.goal) < FINISH
 		"beaten":

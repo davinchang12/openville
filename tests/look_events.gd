@@ -3,6 +3,7 @@ extends RefCounted
 ## as you come upon it, and once you have done something about it, or have not.
 
 const TrafficCar := preload("res://core/traffic_car.gd")
+const Ground := preload("res://core/places.gd")
 
 ## A bit of pavement with the road to its west, and up that pavement (north).
 const STREET := Vector3(59.65, 0.15, 26.0)
@@ -34,6 +35,9 @@ func run(look: Node) -> void:
 	await _in_the_street()
 	await _outside_a_club()
 	await _at_a_till()
+	await _by_a_ramp()
+	await _in_the_country()
+	await _at_sea()
 	_over()
 	_player.visible = false
 
@@ -52,6 +56,8 @@ func _in_the_street() -> void:
 		"locked_out": [19.0, PEOPLE, _the_key, 0.5, []],
 		"escaped_dog": [12.0, [Vector3(-5.2, 1.7, 1.6), Vector3(0.0, 0.7, -2.4), 62.0], _the_dog, 1.5, PEOPLE],
 		"robbery": [22.5, PEOPLE, _save_them, 1.6, []],
+		"lost_wallet": [12.0, [Vector3(-3.4, 1.8, 3.6), Vector3(0.0, 0.5, -3.0), 62.0], _give_back_the_wallet, 0.4, [Vector3(-4.6, 1.7, -4.0), Vector3(0.0, 0.95, -8.4), 58.0]],
+		"shakedown": [15.0, PEOPLE, _pay_them, 0.6, []],
 	}
 	for kind: String in how:
 		var one: Array = how[kind]
@@ -63,7 +69,7 @@ func _in_the_street() -> void:
 		var begun := false
 		for back in 8:  # (a race needs room ahead of it before the corner)
 			_at = STREET + Vector3(0, 0, back * 5.0)
-			begun = begun or _events.begin(Content.kinds("events")["base." + kind], {"at": _at, "yaw": PI * 0.5})
+			begun = begun or _events.begin(Content.kinds("events")["base." + kind], {"at": _at, "yaw": PI * 0.5, "gang": "bayport.dock_nine"})
 			if begun:
 				break
 		if not begun:
@@ -160,6 +166,90 @@ func _at_a_till() -> void:
 	_look._not_drawn("event_till_robbery", "no shop open")
 
 
+## Somebody who saw you go off it, and again when you have.
+func _by_a_ramp() -> void:
+	_over()
+	_main.day_night.set_time(16.0)
+	var jumps: Node3D = _main.systems["stunt_jumps"]
+	var id := "bayport.redcliff_edge"
+	var ramp: Node3D = jumps.ramp(id)
+	if ramp == null:
+		_look._not_drawn("event_stunt_fan", "no ramp")
+		return
+	await _look._go(ramp.global_position)
+	_player.global_position = ramp.global_transform * Vector3(0.0, 1.0, 16.0)
+	_player.visible = false
+	jumps.flown.emit(id, 20.0, true)
+	await _look._till(func() -> bool: return not _events.now_on.is_empty() and _events.stage != "set", 4.0)
+	var fan: Node3D = _events.one_of("fan")
+	if fan == null:
+		_look._not_drawn("event_stunt_fan", "nobody saw it")
+		return
+	var at := fan.global_position
+	var towards := (ramp.global_position - at).normalized()
+	var from := [towards * -3.4 + towards.cross(Vector3.UP) * 2.2 + Vector3.UP * 2.0, towards * 2.0 + Vector3.UP * 0.9, 62.0]
+	await _seen("event_stunt_fan", from, at, 40)
+	jumps.flown.emit(id, 20.0, true)
+	await _look._wait(40)
+	await _seen("event_stunt_fan_then", from, at, 1)
+
+
+## Where the game itself would have somebody lost.
+func _in_the_country() -> void:
+	_over()
+	_main.day_night.set_time(17.0)
+	var what: Dictionary = Content.kinds("events")["base.lost_hiker"]
+	var spot := {}
+	for edge: Dictionary in _main.world_gen.roads.edges.slice(0, 6):
+		var points: PackedVector3Array = edge["points"]
+		await _look._go(points[points.size() / 2])
+		for n in 12:
+			if spot.is_empty():
+				spot = _events.places.find(what)
+		if not spot.is_empty():
+			break
+	if spot.is_empty():
+		_look._not_drawn("event_lost_hiker", "nowhere to be lost")
+		return
+	var at: Vector3 = spot["at"]
+	await _look._go(at + Vector3(0, 0, 20.0))
+	_player.global_position = _on_the_ground(at + Vector3(0, 0, 20.0))
+	_events.begin(what, spot)
+	await _look._till(func() -> bool: return _events.stage != "set", 4.0)
+	var from := [_on_the_ground(at + Vector3(-3.5, 0, 5.0)) - at + Vector3.UP * 1.8, Vector3.UP * 0.9, 60.0]
+	await _seen("event_lost_hiker", from, at, 40)
+	_player.global_position = _on_the_ground(at + Vector3(0, 0, 2.4))
+	_player.visible = true
+	await _look._till(func() -> bool: return _events.stage == "with_you", 4.0)
+	_player.global_position = _on_the_ground(at + Vector3(1.6, 0, 4.0))
+	_player.set_facing(PI)
+	await _look._wait(60)
+	await _seen("event_lost_hiker_then", from, at, 1)
+
+
+func _on_the_ground(at: Vector3) -> Vector3:
+	return Vector3(at.x, Ground.ground(_main, at), at.z)
+
+
+func _at_sea() -> void:
+	_over()
+	_main.day_night.set_time(15.0)
+	var at := Vector3(380.0, _main.water.level, 20.0)
+	await _look._go(at)
+	var yours: Node3D = _main.spawn_vehicle("base.speedboat", at + Vector3(0, 0, 26.0), 0.0, "look:events:boat")
+	_player.enter_vehicle(yours)
+	_events.begin(Content.kinds("events")["base.adrift"], {"at": at, "yaw": 0.7})
+	await _look._till(func() -> bool: return _events.stage != "set", 4.0)
+	if _events.cars.is_empty():
+		_look._not_drawn("event_adrift", "no boat")
+		return
+	var from := [Vector3(-5.5, 2.4, 5.5), Vector3(0, 0.6, 0), 58.0]
+	await _seen("event_adrift", from, _events.cars[0].global_position, 40)
+	yours.global_position = _events.cars[0].global_position + Vector3(4.6, 0.0, 1.0)
+	await _look._till(func() -> bool: return _events.now_on.is_empty(), 7.0)
+	await _seen("event_adrift_then", [Vector3(-6.0, 3.4, 9.0), Vector3(1.8, 0.6, 0), 60.0], at, 1)
+
+
 # --- What you do about it --------------------------------------------------------------------
 
 func _come_by() -> void:
@@ -188,6 +278,20 @@ func _give_back_the_bag() -> void:
 	await _catch("thief")
 	_player.global_position = STREET + Vector3(0, 0.05, 3.6)
 	_player.set_facing(0.0)
+
+
+func _give_back_the_wallet() -> void:
+	var lies: Node3D = _events._things[0]["node"]
+	_player.global_position = lies.global_position + Vector3(0.4, 0.05, 0.4)
+	lies.interact(_player)
+	await _look._till(func() -> bool: return _events.stage == "found", 3.0)
+	_beside("owner")
+
+
+func _pay_them() -> void:
+	GameState.money = maxi(GameState.money, 500)
+	_beside("keeper", 1.4)
+	await _look._till(func() -> bool: return _events.now_on.is_empty(), 7.0)
 
 
 func _come_with_me() -> void:
@@ -265,7 +369,7 @@ func _clear_the_way() -> void:
 		if cop.get("role") == &"officer" and cop.global_position.distance_to(STREET) < 60.0:
 			cop.queue_free()  # (they would settle it by being there)
 	for one: Node3D in _main.npc_root.get_children():
-		if one.role == &"pedestrian" and one.state == "busy" and one.global_position.distance_to(STREET) < 14.0:
+		if one.role == &"pedestrian" and one.global_position.distance_to(STREET) < 14.0:
 			one._back_to_walking()
 			one.position.z -= 30.0
 
@@ -279,6 +383,9 @@ func _over() -> void:
 	_player.visible = false
 	_events.restore({})
 	_events._next_in = INF
+	for one: Node in _events.get_children():
+		if one.is_in_group("npc"):
+			one.queue_free()  # (whoever was in the last one is not in the next picture)
 	_main.systems["aftermath"].restore({})
 	_main.wanted.clear()
 	GameState.health = GameState.MAX_HEALTH
