@@ -2263,8 +2263,7 @@ func _run() -> void:
 			ck_till.interact(player)
 			ck_till.cycle()
 			ck_till._greeted = false
-			ck_till._check_timer = 0.0
-			ck_till._process(0.3)
+			ck_till._look_who_comes()
 			ck_refused = [player.focus == ck_till, ck_till.can_interact(player), GameState.money == ck_money, said.size() == ck_said]
 		ck_furthest = maxf(ck_furthest, _flat_distance(ck_who.position, ck_deli["clerk"]))
 		if ck_who.state == "stand":
@@ -2276,8 +2275,7 @@ func _run() -> void:
 	player.update_focus()
 	var ck_said_back: int = said.size()
 	ck_till._greeted = false
-	ck_till._check_timer = 0.0
-	ck_till._process(0.3)
+	ck_till._look_who_comes()
 	var ck_bought: bool = said.size() == ck_said_back + 1  # (they call out what there is again)
 	GameState.money = ck_purse
 	check(ck_serves == [true, true] and ck_landed == ck_who and ck_away and ck_went == ["flee", "walk", "stand"] and ck_passed == ck_who._way.size() - 1 and ck_refused == [false, false, true, true]

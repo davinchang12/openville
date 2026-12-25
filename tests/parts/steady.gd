@@ -1,0 +1,161 @@
+extends RefCounted
+## What is worked out less often than it is seen, where the device has little to spare
+## (Screen.sparing): the answer is the one that working it out each time gives.
+
+const Tile := preload("res://core/terrain_tile.gd")
+const Terrain := preload("res://core/terrain.gd")
+const Screen := preload("res://core/screen.gd")
+
+var t: Node
+var main: Node
+var player: CharacterBody3D
+
+
+func run(kit: Node) -> void:
+	t = kit
+	main = await t.world()
+	player = main.player
+	_a_piece_of_the_land()
+	await _there_and_back()
+	await _what_there_is_to_use()
+	await _parked_far_off()
+
+
+## In towns, by yards, along the shore, under the railway and anywhere: what a tile asks of its
+## piece of the world is what the whole world says.
+func _a_piece_of_the_land() -> void:
+	var gen: RefCounted = main.world_gen
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 11
+	var places: Array[Vector2] = []
+	for i in range(0, gen.roads._towns.size(), 4):
+		places.append(Vector2(gen.roads._towns[i], gen.roads._towns[i + 1]))
+	for i in range(0, gen.roads._pad_data.size(), 8):
+		places.append(Vector2(gen.roads._pad_data[i], gen.roads._pad_data[i + 1]))
+	for isl: Vector3 in gen._islands:
+		for k in 4:
+			places.append(Vector2(isl.x, isl.y) + Vector2.from_angle(TAU * k / 4.0) * isl.z)
+	if gen.rails:
+		for k in range(0, gen.rails.points.size(), 60):
+			places.append(Vector2(gen.rails.points[k].x, gen.rails.points[k].z))
+	for i in 40:
+		places.append(Vector2(dice.randf_range(-0.5, 0.5), dice.randf_range(-0.5, 0.5)) * gen.size)
+	var asked := 0
+	var wrong := 0
+	for place in places:
+		var piece := Rect2((place / Terrain.TILE).floor() * Terrain.TILE, Vector2.ONE * Terrain.TILE)
+		var near: RefCounted = gen.around(piece)
+		for i in 60:
+			var at := piece.position + Vector2(dice.randf(), dice.randf()) * Terrain.TILE
+			var high: float = gen.height(at.x, at.y)
+			asked += 1
+			if near.height(at.x, at.y) != high or near.ground_color(at.x, at.y, high, 0.1) != gen.ground_color(at.x, at.y, high, 0.1) \
+					or near.vegetation(at.x, at.y, high, 0.1) != gen.vegetation(at.x, at.y, high, 0.1):
+				wrong += 1
+	t.check(asked > 3000 and wrong == 0, "a piece of the land by itself is what it is in the whole (%d points in %d places, %d wrong)" % [asked, places.size(), wrong])
+
+
+## Over the edge of a tile and back: the ground you left is there again, and not worked out anew,
+## unless something has been cleared of its plants meanwhile.
+func _there_and_back() -> void:
+	var land: Node = main.terrain
+	var from := player.global_position
+	var here: Vector2i = land.tile_of(from)
+	await _all_there()
+	var kept: Array = land._near.keys().map(func(key: Vector2i) -> Tile: return land._kept[key])
+	player.global_position += Vector3(Terrain.TILE, 40.0, 0.0)
+	await _all_there()
+	var away: Vector2i = land.tile_of(player.global_position)
+	var gone: Array = kept.filter(func(tile: Tile) -> bool: return not land._near.has(tile.key))
+	player.global_position = from
+	player.velocity = Vector3.ZERO
+	await _all_there()
+	var same := kept.all(func(tile: Tile) -> bool: return land._near.has(tile.key) and is_same(land._kept[tile.key], tile))
+	t.check(away != here and gone.size() >= 3 and same, "a tile further on and back, the %d that had gone are there again as they were" % gone.size())
+	t.check(land._kept.size() <= Terrain.KEEPS, "and no more than %d are kept (%d)" % [Terrain.KEEPS, land._kept.size()])
+	var bare: Array[Dictionary] = main.world_gen.bare
+	main.world_gen.bare = bare.duplicate()
+	t.check(not kept[0].is_as_it_would_be(main.world_gen), "with other places cleared of plants it is worked out again")
+	main.world_gen.bare = bare
+
+
+func _all_there() -> void:
+	player.velocity = Vector3.ZERO
+	await t.frames(2)
+	for i in 3000:
+		if main.terrain._near.size() == 9 and main.terrain._queue.is_empty() and main.terrain._left.is_empty() and main.terrain._tile == null:
+			return
+		await t.frames(1)
+
+
+## Past whatever can be used in the street: what glows is what would if all of it were asked.
+func _what_there_is_to_use() -> void:
+	Screen.sparing = true
+	var things: Array = t.get_tree().get_nodes_in_group("interactable").filter(func(one: Node3D) -> bool: return one.is_visible_in_tree())
+	var found := 0
+	var asked := 0
+	var other := 0
+	for thing: Node3D in things.slice(0, 24):
+		if not is_instance_valid(thing):
+			continue
+		for step in 12:
+			player.global_position = thing.global_position + Vector3(6.0 - step, 0.1, 0.4)
+			player.velocity = Vector3.ZERO
+			await t.get_tree().process_frame
+			player.update_focus()
+			var glows: Node3D = player.focus
+			Screen.sparing = false
+			player.update_focus()
+			Screen.sparing = true
+			asked += 1
+			found += int(player.focus != null)
+			other += int(player.focus != glows)
+	t.check(found > 40 and other == 0, "walking up to what can be used, the same thing glows as if all were asked (%d of %d steps by something, %d otherwise)" % [found, asked, other])
+	Screen.sparing = false
+
+
+## Parked far off it is not called at all, and still it moves when it is pushed, blinks when it
+## sounds its alarm, stays dark once it is a wreck, and answers whoever sits down in it at once.
+func _parked_far_off() -> void:
+	player.global_position = Vector3(26, 0.3, 26)
+	var line: PackedVector3Array = main.traffic.lanes.lines[0]
+	var at := line[0]
+	for point in line:
+		if point.distance_to(player.global_position) > at.distance_to(player.global_position):
+			at = point
+	Screen.sparing = true
+	var car: Node3D = main.spawn_vehicle("base.hatchback", at + Vector3(0, 0.05, 0), 0.0, "test:nap")
+	var naps := await _until(func() -> bool: return not car.is_physics_processing() and not car.lights.is_processing(), 400)
+	t.check(naps and car.global_position.distance_to(player.global_position) > car.DOZES_FROM, "parked %.0f m off it is not called, nor its lamps" % car.global_position.distance_to(player.global_position))
+	var was := car.global_position
+	car.shove(-car.global_basis.z * 3.0, 0.0)
+	await t.frames(60)
+	t.check(car.global_position.distance_to(was) > 0.3, "pushed, it rolls (%.1f m)" % car.global_position.distance_to(was))
+	await _until(func() -> bool: return not car.is_physics_processing(), 400)
+	car.lights.hazards = true
+	await t.frames(30)
+	var on := {}
+	for i in 90:
+		await t.frames(1)
+		on[car.lights._left[0].visible] = true
+	t.check(on.size() == 2, "its lamps blink when they are to")
+	car.lights.hazards = false
+	await _until(func() -> bool: return not car.is_physics_processing(), 400)
+	player.enter_vehicle(car)
+	t.check(car.is_physics_processing(), "whoever sits down in it has it at once")
+	player.exit_vehicle()
+	player.global_position = Vector3(26, 0.3, 26)
+	await _until(func() -> bool: return not car.is_physics_processing(), 600)
+	car.damage.explode()
+	await t.frames(40)
+	t.check(not car.lights.visible and not car.lights.is_processing(), "and a wreck's lamps stay out")
+	Screen.sparing = false
+	car.queue_free()
+
+
+func _until(so: Callable, most: int) -> bool:
+	for i in most:
+		if so.call():
+			return true
+		await t.frames(1)
+	return false
