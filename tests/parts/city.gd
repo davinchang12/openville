@@ -328,16 +328,16 @@ func _check_layers(t: Node) -> void:
 	# Put down there with nothing round you: all the houses in front first, then their small things.
 	_city.settle(Vector3(middle.x + 900.0, 0.2, middle.y))
 	var here := Vector3(middle.x, 0.2, middle.y)
-	_city._look(here, here)
-	while _city.find_children("Fine", "MeshInstance3D", true, false).is_empty() and _city._work():
-		pass
 	var houses := range(_city._middles.size()).filter(func(number: int) -> bool: return _city._off(number, here) < _city.FRONT)
+	var dressed := func() -> int: return houses.filter(func(number: int) -> bool: return _city._built.has(number) and _city._built[number].has_node("Fine")).size()
+	_city._look(here, here)
+	while dressed.call() == 0 and _city._work():
+		pass
 	var without := houses.filter(func(number: int) -> bool: return not _city._built.has(number))
 	var waits: bool = _city.wanting()
 	while _city._work():
 		pass
-	var small: int = _city.find_children("Fine", "MeshInstance3D", true, false).size()
-	t.check(houses.size() > 3 and without.is_empty() and waits and small > 1 and not _city.wanting(), "the houses in front of you all stand before the small things on them, and it is not all there until those are (%d blocks, %d not yet, %d with small things in the end)" % [houses.size(), without.size(), small])
+	t.check(houses.size() > 3 and without.is_empty() and waits and dressed.call() > 1 and not _city.wanting(), "the houses in front of you all stand before the small things on them, and it is not all there until those are (%d blocks, %d not yet, %d with small things in the end)" % [houses.size(), without.size(), dressed.call()])
 	_city.unhurried = false
 	for n in 40:
 		_city._allowance(1.0 / 60.0)
