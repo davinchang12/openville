@@ -142,6 +142,7 @@ var braced := 0.0
 const BRACED_TAKES := 0.3
 ## How fast the body really came down in the last step (m/s), whatever `velocity` says.
 var _descent := 0.0
+var _moved_in := -1  # the picture of the last step
 ## How fast the last landing was (m/s), whether it hurt or not.
 var last_landing := 0.0
 ## From how far (m) the camera follows, where it is not as on foot (0: as on foot).
@@ -509,6 +510,8 @@ func _end_tuck() -> void:
 ## One step of the body, and what the ground does to it: coming down on it from the air
 ## hurts by how fast (nothing when afloat: the water takes it).
 func _move(delta: float) -> void:
+	if _stands():
+		return
 	# The speed halfway through this step: the ground is met somewhere inside it. (At
 	# the end of the step it reads up to a third of a m/s too fast, which made a 3 m
 	# drop land at exactly the 11 m/s that is still free, or a hair over.)
@@ -537,6 +540,15 @@ func _move(delta: float) -> void:
 			GameState.hurt(harm)
 			if GameState.health <= 0.0 and thrown:
 				_end_tumble()  # (the hospital has you: you don't wake up there still tumbling)
+
+
+## Standing still on what stands still, where the device has little to spare: whether anything
+## has come up against you is looked at once a picture, however many steps it takes.
+func _stands() -> bool:
+	var picture := Engine.get_process_frames()
+	var stands := Screen.sparing and picture == _moved_in and velocity == Vector3.ZERO and is_on_floor() and get_platform_velocity() == Vector3.ZERO
+	_moved_in = picture
+	return stands
 
 
 ## Coming down while going somewhere, and with the hands free for it.

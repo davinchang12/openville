@@ -221,6 +221,8 @@ var _waits := false
 var _shown_at := 0
 ## This near you (m) it drives in every step: you may run into it.
 const CLOSE := 22.0
+const MEET := 60.0  # m/s
+const FAR_FOR := 0.3  # s
 ## One that is not looks only so often (s) whether it can go on, once it stands; otherwise it
 ## drives at least so much at a time (s), every second picture or so, and less often still
 ## behind the camera. In the pictures between, one that is seen rolls on as it was going.
@@ -229,6 +231,7 @@ const TOGETHER := 0.06
 const UNSEEN := 0.1
 var _rolling := Vector3.ZERO  # m/s, over what it drove last
 var _rolled := Vector3.ZERO  # how far it is on from where it drove to
+var _far_for := 0.0  # s it cannot be CLOSE before
 
 
 ## Call before adding the car to the tree. lane: the lane it starts on. index: the point
@@ -1053,7 +1056,7 @@ func _physics_process(delta: float) -> void:
 	_go_on(_owed)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	var step := Engine.get_physics_frames()
 	var since := 0.0
 	if _waits:
@@ -1061,7 +1064,7 @@ func _process(_delta: float) -> void:
 		since = mini(step - _shown_at, Engine.max_physics_steps_per_frame) * get_physics_process_delta_time()
 		_owed += since
 	_shown_at = step
-	var waits := Screen.sparing and not _is_close()
+	var waits := Screen.sparing and not _is_close(delta)
 	if waits != _waits:
 		_waits = waits
 		set_physics_process(not waits)
@@ -1070,8 +1073,7 @@ func _process(_delta: float) -> void:
 	if not _waits:
 		_go_on(_owed)
 		return
-	var camera := get_viewport().get_camera_3d()
-	var unseen := camera != null and camera.is_position_behind(global_position - camera.global_basis.z * 6.0)
+	var unseen := Screen.misses(self)
 	if _owed >= _patience(unseen):
 		_go_on(_owed)
 	elif not unseen and _rolling != Vector3.ZERO:
@@ -1088,12 +1090,20 @@ func _patience(unseen: bool) -> float:
 	return UNSEEN if unseen else TOGETHER
 
 
-## Near you, or with a place round you to keep.
-func _is_close() -> bool:
+## Near you, or with a place round you to keep. (Not asked again before the two of you, coming
+## at each other at MEET, could be near.)
+func _is_close(delta: float) -> bool:
 	if _pursuit and _pursuit.place >= 0:
 		return true
+	_far_for -= delta
+	if _far_for > 0.0:
+		return false
 	var player := get_tree().get_first_node_in_group("player") as Node3D
-	return player != null and not player.away and player.global_position.distance_squared_to(global_position) < CLOSE * CLOSE
+	if player == null or player.away:
+		return false
+	var off := player.global_position.distance_to(global_position)
+	_far_for = minf((off - CLOSE) / MEET, FAR_FOR)
+	return off < CLOSE
 
 
 func _go_on(delta: float) -> void:
@@ -1114,6 +1124,10 @@ func _go_on(delta: float) -> void:
 		_shoulder(mind.shoulders, delta)
 	elif is_instance_valid(mind.touching) or is_instance_valid(mind.passing):
 		_keep_off(delta)
+	if Screen.sparing:
+		lights.nap()  # (its lamps are looked at when it has driven, and in every picture only while they blink)
+	elif not lights.is_processing():
+		lights.set_process(lights.visible)
 	if not crew.people.is_empty():
 		crew.step(delta, _crew_foe())
 	if _engine:

@@ -25,6 +25,8 @@ func run(kit: Node) -> void:
 	await _what_there_is_to_use()
 	await _parked_far_off()
 	await _out_of_the_picture()
+	await _shade_and_lamps()
+	await _standing_still()
 
 
 ## In towns, by yards, along the shore, under the railway and anywhere: what a tile asks of its
@@ -349,6 +351,59 @@ func _out_of_the_picture() -> void:
 	t.check(moves > 10 and moves < 30 and absf(short) < 2.0 * someone.UNSEEN + 0.05, "and whoever goes somewhere there is as far as they would be (%.2f m short after 2 s, moved in %d of 60 pictures)" % [short, moves])
 	Screen.sparing = false
 	someone.queue_free()
+
+
+## What moves behind the camera has its patch of shade laid when it comes into the picture, and
+## a car's lamps are looked at in every picture only while they blink.
+func _shade_and_lamps() -> void:
+	var camera: Camera3D = main.camera_rig._camera
+	var ahead := -camera.global_basis.z
+	ahead = Vector3(ahead.x, 0.0, ahead.z).normalized()
+	var shade: Node = main.quality.get_node("GroundShade")
+	var someone: Node3D = t._stander(camera.global_position - ahead * 12.0)
+	Screen.sparing = true
+	var laid := []
+	for off: float in [-12.0, 12.0]:
+		someone.global_position = camera.global_position + ahead * off
+		await t.get_tree().process_frame
+		shade._looked_from = camera.global_position
+		shade._look()
+		shade.lay()
+		var i: int = shade._close.find(someone)
+		laid.append(i >= 0 and shade._at[i].origin.is_equal_approx(someone.global_position))
+	t.check(laid == [false, true], "shade is laid under who is in the picture, not under who is behind the camera (%s)" % [laid])
+	someone.queue_free()
+	var car: Node3D = main.traffic.spawn_car(player.global_position)
+	var rests := car != null and await _until(func() -> bool: return car._waits and not car.lights.is_processing(), 1800)
+	t.check(rests, "the lamps of a car in traffic rest while none of them blinks")
+	if rests:
+		car.lights.hazards = true
+		var on := {}
+		for i in 120:
+			await t.frames(1)
+			on[car.lights._left[0].visible] = true
+		t.check(on.size() == 2, "and blink when they are to")
+		main.traffic.retire(car)
+	Screen.sparing = false
+
+
+## Standing still you are moved once a picture, and fall as soon as there is nothing under you.
+func _standing_still() -> void:
+	player.global_position = Vector3(26, 0.3, 26)
+	player.velocity = Vector3.ZERO
+	Screen.sparing = true
+	await t.frames(60)
+	var stood := player.global_position
+	player._moved_in = -1
+	var again := [player._stands(), player._stands()]
+	player.velocity = Vector3(1.0, 0.0, 0.0)
+	again.append(player._stands())
+	player.velocity = Vector3.ZERO
+	t.check(again == [false, true, false], "standing still, one of a picture's steps will do; pushed, every step counts (%s)" % [again])
+	player.global_position = stood + Vector3.UP
+	await t.frames(90)
+	t.check(absf(player.global_position.y - stood.y) < 0.02, "lifted, you come down again (%.3f m off)" % (player.global_position.y - stood.y))
+	Screen.sparing = false
 
 
 static func _bones(body: Node3D) -> Array[Quaternion]:

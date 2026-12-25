@@ -436,6 +436,8 @@ func lay() -> void:
 		_stood[i] = int(here == _at[i])
 		if _stood[i]:
 			continue
+		if i > 0 and here != HIDDEN and Screen.misses(thing):
+			continue  # (out of the picture: laid when it comes into it)
 		_at[i] = here
 		moved = true
 		_under(i, here)
