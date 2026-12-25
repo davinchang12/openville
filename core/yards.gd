@@ -123,7 +123,12 @@ static func _shed(kit: RefCounted, lot: Dictionary) -> void:
 	for k: int in [1, 3]:
 		kit.in_turn(_shed_side.bind(kit, body, k, trim, own.randi(), brick))
 	kit.in_turn(_shed_back.bind(kit, body, made["back"], trim))
-	_name(kit, lot["name"], Vector3(0, minf(size.y - 0.7, 6.8), -0.16), size.x * 0.8, 170, WHITE.lerp(color, 0.1), Color("3a3a36"))
+	# Its name on a board, so that it can be read before the windows.
+	var wide := minf(CityShapes.letters_wide(lot["name"], 170), size.x * 0.8)
+	var up := minf(size.y - 0.75, 6.8)
+	var pale := own.randf() < 0.5
+	_box(kit, Vector3(wide + 1.2, 1.25, 0.14), Vector3(0, up, -0.12), WHITE.lerp(color, 0.12) if pale else color.darkened(0.55))
+	_name(kit, lot["name"], Vector3(0, up, -0.22), size.x * 0.8, 170, color.darkened(0.6) if pale else WHITE.lerp(color, 0.1), Color.BLACK if pale else Color("3a3a36"))
 
 
 static func _shed_shell(kit: RefCounted, body: Dictionary, own: int, brick: bool, trim: Color) -> void:
@@ -219,7 +224,7 @@ static func _shed_door(kit: RefCounted, x: float, leaf: Color, trim: Color, numb
 	kit.put(_made(["shed canopy", trim], func() -> Array:
 		var parts := [_part("box", Vector3(5.4, 0.12, 1.25), Vector3(0, 0.12, -0.6), trim, Vector3(-9, 0, 0)), _part("box", Vector3(5.4, 0.22, 0.08), Vector3(0, 0.0, -1.22), trim.darkened(0.2))]
 		for s: float in [-2.4, 2.4]:
-			parts.append(_part("box", Vector3(0.06, 0.06, 1.3), Vector3(s, 0.45, -0.55), IRON, Vector3(27, 0, 0)))
+			parts.append(_part("box", Vector3(0.06, 0.06, 1.3), Vector3(s, 0.45, -0.55), IRON, Vector3(-27, 0, 0)))
 		return parts), _on(Vector3(x, 4.3, 0)), Color.WHITE)
 	_name(kit, number, Vector3(x - 1.9, 4.95, -0.1), 1.2, 90, WHITE, Color("4a4a44"))
 	kit.put(kit.unit("bead"), Transform3D(Basis.from_scale(Vector3(0.6, 0.2, 0.35)), Vector3(x, 4.16, -0.7)), LAMP, "light", MAIN, Color("ffd9a0"))
@@ -498,6 +503,12 @@ static func _yard(lot: Dictionary) -> Dictionary:
 			x += APART
 		row += 1
 		z += 2.7 if row % 2 == 1 else 6.4
+	if lot.get("street", false):
+		# Blocks of concrete along the pavement, with ways in between them.
+		for s: float in [-0.3, 0.3]:
+			for k in 3:
+				more.append(_firm(BARRIER, Vector3(w * s + (k - 1) * 2.5, 0, -4.1)))
+		more.append(mass(Vector3(0.36, MAST_TALL, 0.36), Vector3(-w * 0.5 - 1.4, 0, -1.7), Color("9aa0a6")))
 	var crane := INF
 	if w > 24.0 and rows.size() > 1 and seed_here % 3 != 0:
 		# On rubber tyres, a leg on either side of the two rows.
@@ -518,6 +529,9 @@ static func _yard(lot: Dictionary) -> Dictionary:
 	return {"boxes": boxes, "more": more, "things": things, "crane": crane, "rows": rows}
 
 
+const BARRIER := Vector3(2.4, 0.85, 0.5)
+## How tall the lamps over a yard stand.
+const MAST_TALL := 15.0
 ## Where the legs of a gantry stand (z), and how high its beams lie.
 const GANTRY := Vector2(-0.35, 5.7)
 const GANTRY_TALL := 14.6
@@ -562,6 +576,8 @@ static func _containers(kit: RefCounted, lot: Dictionary) -> void:
 	kit.in_turn(_yard_ground.bind(kit, lot, yard))
 	if not (yard["things"] as Array).is_empty():
 		kit.in_turn(_set_down.bind(kit, yard["things"]))
+	if lot.has("street"):
+		kit.in_turn(_apron.bind(kit, float(lot["w"]), float(lot["d"]), bool(lot["street"])))
 	if yard["crane"] != INF:
 		kit.in_turn(_gantry.bind(kit, float(yard["crane"]), crane_paint(int(lot["own"])), yard["more"][-1]))
 
@@ -589,6 +605,42 @@ static func _yard_ground(kit: RefCounted, lot: Dictionary, yard: Dictionary) -> 
 			kit.put(kit.unit("disc"), Transform3D(Basis(Vector3.RIGHT, PI * 0.5) * Basis.from_scale(Vector3(1.6 + k * 0.4, 1.1, 1)), Vector3((k - 1) * w * 0.31, 0.033, middle + 0.4 * (k - 1))), Color("3f3d3b"))
 		# An arrow for whoever comes in at the wrong end.
 		kit.put(_made(["way round"], func() -> Array: return [_part("slab", Vector3(2.2, 1, 0.3), Vector3(-0.5, 0, 0), line), _part("slab", Vector3(1.3, 1, 0.26), Vector3(0.75, 0, 0.36), line, Vector3(0, 42, 0)), _part("slab", Vector3(1.3, 1, 0.26), Vector3(0.75, 0, -0.36), line, Vector3(0, -42, 0))]), _on(Vector3(-w * 0.18, 0.04, middle)), Color.WHITE)
+
+
+## Round the stacks of a port: lanes painted on the ground, and toward the street blocks of
+## concrete and lamps on a mast.
+static func _apron(kit: RefCounted, w: float, d: float, street: bool) -> void:
+	var half := w * 0.5
+	for s: float in [-1.0, 1.0]:
+		kit.flat(Vector2(0.16, d + 3.0), Vector3(s * (half + 1.5), 0.034, d * 0.5), SAFETY)
+		kit.flat(Vector2(w + 3.0, 0.16), Vector3(0, 0.034, d * 0.5 + s * (d * 0.5 + 1.5)), SAFETY)
+	for k in int((d + 8.0) / 4.0):
+		kit.flat(Vector2(0.14, 2.0), Vector3(half + 4.0, 0.03, -3.0 + k * 4.0), WHITE)
+	# Hatched: nothing is to be put down here.
+	kit.put(_made(["hatched"], func() -> Array:
+		var parts := []
+		for k in 7:
+			parts.append(_part("slab", Vector3(0.2, 1, 2.6), Vector3((k - 3) * 0.9, 0, 0), SAFETY, Vector3(0, 35, 0)))
+		for s: float in [-1.05, 1.05]:
+			parts.append(_part("slab", Vector3(6.4, 1, 0.14), Vector3(0, 0, s), SAFETY))
+		return parts), _on(Vector3(half * 0.55, 0.032, -2.9)), Color.WHITE)
+	if not street:
+		return
+	for s: float in [-0.3, 0.3]:
+		kit.put(_made(["barriers"], func() -> Array:
+			var line := PackedVector2Array([Vector2(-0.25, 0), Vector2(-0.22, 0.2), Vector2(-0.1, 0.42), Vector2(-0.08, 0.85), Vector2(0.08, 0.85), Vector2(0.1, 0.42), Vector2(0.22, 0.2), Vector2(0.25, 0)])
+			var parts := []
+			for k in 3:
+				parts.append([CityShapes.sweep(line, PackedFloat32Array([-1.2, 1.2])), _on(Vector3((k - 1) * 2.5, 0, 0)), [Color("d8483b"), WHITE, Color("d8483b")][k]])
+			return parts), _on(Vector3(w * s, 0, -4.1)), Color.WHITE)
+	kit.put(_made(["yard lamps"], func() -> Array:
+		var parts := [_part("jar", Vector3(0.36, MAST_TALL, 0.36), Vector3(0, MAST_TALL * 0.5, 0), Color("9aa0a6")), _part("jar", Vector3(0.9, 0.7, 0.9), Vector3(0, 0.35, 0), SAFETY), _part("jar", Vector3(2.0, 0.12, 2.0), Vector3(0, MAST_TALL - 0.5, 0), IRON)]
+		for k in 4:
+			var turn := TAU * k / 4.0
+			parts.append(_part("box", Vector3(0.9, 0.55, 0.3), Vector3(sin(turn) * 1.0, MAST_TALL, -cos(turn) * 1.0), IRON, Vector3(-25, -90.0 * k, 0)))
+		return parts), _on(Vector3(-half - 1.4, 0, -1.7)), Color.WHITE, "plastic")
+	for k in 4:
+		kit.put(kit.unit("bead"), StreetKit.sized(Vector3(0.7, 0.4, 0.7), Vector3(-half - 1.4 + sin(TAU * k / 4.0) * 1.1, MAST_TALL - 0.18, -1.7 - cos(TAU * k / 4.0) * 1.1)), LAMP, "light", MAIN, Color("fff0d0"))
 
 
 ## The crane that sets them down: its legs on tyres, a cab under the beams, one on the hook.
@@ -710,8 +762,8 @@ static func _workshop(kit: RefCounted, lot: Dictionary) -> void:
 	for s: float in [-1.0, 1.0]:
 		kit.segment(Vector3(x + s * 2.4, 3.3, 0), Vector3(x + s * 2.4, 3.5, -0.7), 0.06, IRON, "plastic", FINE)
 		kit.put(kit.unit("bead"), StreetKit.sized(Vector3(0.36, 0.24, 0.36), Vector3(x + s * 2.4, 3.36, -0.7)), LAMP, "light", MAIN, LAMPLIGHT)
-	_box(kit, Vector3(size.x * 0.7, 1.0, 0.12), Vector3(0, 4.3, -0.12), IRON)
-	_name(kit, lot["name"], Vector3(0, 4.3, -0.22), size.x * 0.62, 90, WHITE, Color("ffe9c4"))
+	_box(kit, Vector3(size.x * 0.7, 1.0, 0.14), Vector3(0, 4.3, -0.26), IRON)
+	_name(kit, lot["name"], Vector3(0, 4.3, -0.36), size.x * 0.62, 90, WHITE, Color("ffe9c4"))
 	# A flue, and what stands before the door.
 	kit.put(_made(["flue"], func() -> Array: return [_part("jar", Vector3(0.55, 4.6, 0.55), Vector3(0, 1.6, 0), Color("8f9596")), _part("cone", Vector3(1.0, 0.4, 1.0), Vector3(0, 4.25, 0), Color("6e7378")), _part("jar", Vector3(0.62, 0.1, 0.62), Vector3(0, 2.4, 0), IRON)]), _on(Vector3(-size.x * 0.3, size.y, size.z * 0.55)), Color.WHITE, "plastic")
 	kit.put(_made(["tyres"], _tyres), _on(Vector3(signf(-x - 0.01) * (size.x * 0.5 - 1.3), 0, -0.55)) * Transform3D(Basis.from_scale(Vector3(0.62, 0.62, 0.62)), Vector3.ZERO), Color.WHITE, "plastic", FINE)

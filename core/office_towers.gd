@@ -71,7 +71,8 @@ static func tower(lot: Dictionary) -> Dictionary:
 				var rise := _floors((high - 9.0) * (1.0 if k == 0 else dice.randf_range(0.7, 0.84)))
 				var one := _shaft(Vector3(tw * (1.0 if k == 0 else 0.8), rise, td * 0.5), Vector3(tw * 0.1 * k, up, z + td * (k - 0.5) * 0.5), color if k == 0 else color.darkened(0.12), GLAZED, up, [])
 				one["lid"] = {"kind": "up_right" if k == 0 else "up_left", "rise": 8.0 if k == 0 else 6.0, "eaves": 0.0}
-				one["roof"] = color.lerp(Color("5d7f92"), 0.5)
+				one["roof"] = color.lerp(Color("2f4a5a"), 0.6)
+				one["ends"] = color.darkened(0.45)
 				one["roof_look"] = SEAMED
 				one["own"] = own + k * 17
 				all.append(one)
@@ -251,7 +252,7 @@ static func _fins(kit: RefCounted, m: Dictionary, every: float, wide: float, out
 		var long := _long(m, side) - rounded * 2.0
 		var count := maxi(1, roundi(long / every))
 		for k in count + 1:
-			_box_on(kit, on, Vector3(wide, size.y + over, out), Vector3((float(k) / count - 0.5) * (long - wide), (size.y + over) * 0.5, -out * 0.5 + 0.04), color)
+			kit.put(kit.unit("stud" if over == 0.0 else "flush"), on * StreetKit.sized(Vector3(wide, size.y + over, out), Vector3((float(k) / count - 0.5) * (long - wide), (size.y + over) * 0.5, -out * 0.5 + 0.04)), color)
 
 
 static func _box_on(kit: RefCounted, on: Transform3D, size: Vector3, at: Vector3, color: Color) -> void:

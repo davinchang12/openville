@@ -56,19 +56,28 @@ vec3 facade_container(vec2 uv, vec2 blur, float own, vec3 color) {
 		float dark = smoothstep(0.5, 0.6, rib) - smoothstep(0.74, 0.84, rib);
 		color *= 1.0 + (0.2 * lit - 0.3 * dark + 0.02) * facade_near(blur.x, 0.28);
 	}
-	if (side < 0.5 && luck.x > 0.45) {
-		// Whose it is, in letters nobody can make out from here.
-		vec2 sign_at = (at - vec2(0.55 + 2.4 * luck.y, 1.5)) / vec2(0.34, 0.6);
-		float letter = facade_dice(vec3(floor(sign_at.x * 3.0), floor(sign_at.y * 4.0), own)).x;
-		float written = facade_pane(sign_at, vec2(0.0), vec2(5.0, 1.0), blur / vec2(0.34, 0.6)) * step(0.16, fract(sign_at.x));
-		color = mix(color, luck.z > 0.4 ? vec3(0.78, 0.76, 0.7) : plain * 0.35, written * mix(0.62, step(0.3, letter), facade_near(blur.x, 0.12)));
+	if (side < 0.5 && luck.x > 0.35) {
+		// Whose it is: a stripe from end to end, or a sign, round or slanting, and two lines by it.
+		vec3 ink = luck.z > 0.35 ? vec3(0.78, 0.76, 0.7) : plain * 0.3;
+		vec2 off = at - vec2(1.5 + 3.0 * luck.y, 1.55);
+		float soft = max(blur.x, blur.y) + 0.01;
+		float drawn;
+		if (luck.x > 0.8) {
+			drawn = facade_pane(at, vec2(-1.0, 0.95), vec2(9.0, 1.4), blur);
+		} else {
+			float away = luck.x > 0.58 ? length(off) - 0.42 : max(abs(off.x + off.y * 0.5) - 0.36, abs(off.y) - 0.42);
+			drawn = (1.0 - smoothstep(0.0, soft, away)) * smoothstep(-0.16 - soft, -0.16, away + 0.3 * step(0.0, off.y));
+			drawn = max(drawn, facade_pane(off, vec2(0.65, 0.04), vec2(2.1, 0.26), blur));
+			drawn = max(drawn, facade_pane(off, vec2(0.65, -0.24), vec2(1.6, -0.1), blur));
+		}
+		color = mix(color, ink * (color / max(plain, vec3(0.02))), drawn * 0.9);
 	}
 	// The frame, its castings at the corners, and what the years have done.
 	float frame = 1.0 - smoothstep(0.09, 0.11 + max(blur.x, blur.y), min(edge.x, edge.y));
 	color = mix(color, plain * 0.72, frame);
 	color *= 1.0 - 0.6 * step(edge.x, 0.18) * step(edge.y, 0.13);
-	vec4 worn = facade_dice(vec3(floor(at * vec2(2.2, 0.9)), own + 5.0));
-	float run = smoothstep(0.86, 1.0, worn.x) * smoothstep(0.5, 0.0, abs(fract(at.x * 2.2) - 0.5)) * luck.w;
+	vec4 worn = facade_dice(vec3(floor(at.x * 3.0), own, 5.0));
+	float run = smoothstep(0.8, 1.0, worn.x) * smoothstep(0.5, 0.1, abs(fract(at.x * 3.0) - 0.5)) * smoothstep(2.5 - 2.2 * worn.z, 2.5, at.y) * luck.w;
 	color = mix(color, vec3(0.16, 0.06, 0.03), clamp(run * 0.8 + 0.5 * smoothstep(0.28, 0.0, at.y + 0.2 * worn.y) * step(side, 2.5), 0.0, 0.7));
 	return color * (0.9 + 0.16 * luck.y);
 }
@@ -149,7 +158,7 @@ float facade_look(vec2 uv, vec2 blur, float style, float own, float night, inout
 		color *= 1.0 - 0.22 * smoothstep(0.6, 1.0, stain.x) * smoothstep(0.1, 0.95, uv.y) * (1.0 - small);
 		color *= 1.0 - 0.3 * smoothstep(0.012 + blur.y, 0.0, abs(uv.y - 0.56));
 		color = mix(color, vec3(0.32, 0.31, 0.29) * (0.92 + 0.12 * step(0.5, fract(uv.y * 24.0))), smoothstep(0.17 + blur.y, 0.17, uv.y));
-		color = mix(color, color * color * 0.9, smoothstep(0.9 - blur.y, 0.9, uv.y));
+		color *= mix(1.0, 0.72, smoothstep(0.92 - blur.y, 0.92, uv.y));
 		// (Only every third bay has a window: a shed is dark.)
 		high.y = mod(cell.x + own, 3.0) < 1.5 ? high.y : -1.0;
 	} else if (style > 3.5) {
@@ -196,7 +205,7 @@ float facade_look(vec2 uv, vec2 blur, float style, float own, float night, inout
 	float covered = smoothstep(1.0 - blind, 1.03 - blind, up) * step(0.01, blind) * (1.0 - small);
 	vec3 sky = pale * (0.85 + 0.3 * luck.w * (1.0 - small)) + vec3(0.05, 0.07, 0.09) * at.y;
 	float sweep = sin(uv.x * 0.31 + uv.y * 0.17 + own) + sin(uv.y * 0.29 - uv.x * 0.13 + own * 1.7);
-	sky += (office ? vec3(0.14, 0.18, 0.22) : vec3(0.05, 0.07, 0.09)) * smoothstep(0.1, 0.9, sweep);
+	sky += (office ? vec3(0.14, 0.18, 0.22) : vec3(0.05, 0.07, 0.09)) * smoothstep(0.1, 0.9, sweep) * (1.0 - 0.55 * small);
 	sky = mix(sky, vec3(0.36, 0.34, 0.3) * (0.7 + 0.3 * luck.z), covered * 0.75);
 	// A sill's shade at the head of a deep window, and the walls between rooms behind a band.
 	sky *= 1.0 - 0.45 * smoothstep(0.86, 1.0, up) * (1.0 - small) * (office ? 0.0 : 1.0);
@@ -205,9 +214,9 @@ float facade_look(vec2 uv, vec2 blur, float style, float own, float night, inout
 	float alight;
 	vec3 bulb;
 	if (office) {
-		float late = step(0.45, storey.x) * step(0.66, home.x);
+		float late = step(0.4, storey.x) * step(0.6, home.x);
 		float cleaned = step(0.93, storey.x);
-		alight = mix(max(late * step(0.12, luck.x), cleaned), lived_in * 0.75, small);
+		alight = mix(max(late * step(0.12, luck.x), cleaned), lived_in, small);
 		bulb = mix(vec3(1.0, 0.76, 0.48), vec3(0.62, 0.82, 1.0), step(0.55, storey.y) * 0.8) * (0.8 + 0.2 * luck.y);
 	} else {
 		// (One of the two may be the bedroom, already dark.)
@@ -220,7 +229,7 @@ float facade_look(vec2 uv, vec2 blur, float style, float own, float night, inout
 	alight = max(alight, stairs * 0.45);
 	bulb = mix(bulb, vec3(0.86, 0.92, 0.8), stairs);
 	// Brightest near the ceiling, where the lamp hangs, and soft through a blind.
-	float strength = office ? 0.24 + 0.2 * home.w : 0.14 + 0.62 * home.w * home.w + 0.12 * luck.z;
+	float strength = office ? 0.3 + 0.22 * home.w : 0.14 + 0.62 * home.w * home.w + 0.12 * luck.z;
 	strength *= mix((0.65 + 0.6 * up) * (1.0 - 0.5 * covered), 1.0, small);
 	shine = bulb * alight * glass * strength * night;
 	return glass;

@@ -511,7 +511,7 @@ func _yard(b: Dictionary, _place: Dictionary, _landmark: Dictionary) -> void:
 	var d: float = room["d"] / down
 	for i in across:
 		for j in down:
-			_lot(b, "containers", room["at"] * Transform3D(Basis(), Vector3((i - (across - 1) * 0.5) * w, 0, j * d)), w - 8.0, d - 8.0, 10.0)
+			_lot(b, "containers", room["at"] * Transform3D(Basis(), Vector3((i - (across - 1) * 0.5) * w, 0, j * d)), w - 8.0, d - 8.0, 10.0, {"street": j == 0})
 	for k in 4:
 		b["lamps"].append([_flat(_in(b["inner"], 0.03 if k % 3 == 0 else 0.97, 0.03 if k < 2 else 0.97)), OUT[(k + 2) % 4]])
 

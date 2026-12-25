@@ -242,7 +242,7 @@ static func _openings(kit: RefCounted, made: Dictionary, trim: Color, accent: Co
 	var taken := kind == "cottage" or kind == "tower"
 	var outer := 3 if side > 0.0 else 1  # (the side away from the garage)
 	if kind != "round":
-		for f in int(size.y / FLOOR):
+		for f in int(size.y / FLOOR + 0.1):
 			var y := f * FLOOR + 1.7
 			var lit := home and own.randf() < (0.8 if f == 0 else 0.45)
 			for k in 2:
@@ -264,7 +264,7 @@ static func _openings(kit: RefCounted, made: Dictionary, trim: Color, accent: Co
 		if m.get("close", false):
 			_window(kit, m, 2, 0.0, 1.6, 1.5, 1.2, "wide", frame, accent, home)
 			continue
-		var floors := int(m["size"].y / FLOOR)
+		var floors := int(m["size"].y / FLOOR + 0.1)  # (a Vector3 has 3.1 as a little less)
 		for f in floors:
 			var y := f * FLOOR + 1.7
 			var lit := home and own.randf() < 0.6
@@ -393,6 +393,22 @@ static func _entrance(kit: RefCounted, made: Dictionary, trim: Color, accent: Co
 					parts.append(_part("box", Vector3(0.08, 0.14, 2.2), Vector3((k - 3.5) * 0.5, 2.75, -1.05), trim))
 				return parts)
 			kit.put(shape, _on(Vector3(door - side * 0.4, 0, front)), Color.WHITE)
+			# Timber between the windows, and upstairs a balcony in front of them.
+			var wood: Color = TIMBER[own.randi() % TIMBER.size()]
+			var from := mx - side * (size.x * 0.5 - 0.35)
+			var to := mx + side * (size.x * 0.5 - 2.9)
+			for f in made["floors"]:
+				_clad(kit, mass(Vector3(absf(to - from), 1.9, 0.06), Vector3((from + to) * 0.5, f * FLOOR + 0.75, front), wood), BOARDS, 7)
+			if made["floors"] == 2:
+				var wide := snappedf(absf(to - from), 0.1)
+				kit.put(_made(["slatted balcony", wide, wood], func() -> Array:
+					var parts := [_part("box", Vector3(wide + 0.3, 0.18, 1.3), Vector3(0, 0, -0.65), WHITE), _part("box", Vector3(wide + 0.3, 0.08, 0.1), Vector3(0, 1.0, -1.25), wood)]
+					for k in int(wide / 0.28) + 1:
+						for turn: float in [0.0, 180.0]:
+							parts.append(_part("pane", Vector3(0.09, 0.95, 1), Vector3(k * 0.28 - wide * 0.5, 0.52, -1.25), wood, Vector3(0, turn, 0)))
+					for s: float in [-0.5, 0.5]:
+						parts.append(_part("box", Vector3(0.05, 0.9, 1.2), Vector3(s * (wide + 0.24), 0.52, -0.65), wood))
+					return parts), _on(Vector3((from + to) * 0.5, FLOOR + 0.05, front)), Color.WHITE)
 			kit.put(_shrub(2), _on(Vector3(door - side * 2.1, 2.7, front - 1.6)) * Transform3D(Basis.from_scale(Vector3(1.6, 0.5, 1.1)), Vector3.ZERO), Color.WHITE, "foliage")
 
 
@@ -565,7 +581,8 @@ static func _fence(kit: RefCounted, what: String, run: Vector2, hedge: Color, ow
 			kit.put(_made(["pickets", panels], func() -> Array:
 				var parts := []
 				for k in panels * 6:
-					parts.append(_part("box", Vector3(0.11, 0.85 + 0.09 * absf(sin(k * PI / 6.0)), 0.03), Vector3(0.15 + k * 0.3, 0.46, 0), WHITE))
+					for turn: float in [0.0, 180.0]:  # (as thick as paper: nobody sees one from the end)
+							parts.append(_part("pane", Vector3(0.12, 0.85 + 0.09 * absf(sin(k * PI / 6.0)), 1), Vector3(0.15 + k * 0.3, 0.46, 0.0), WHITE, Vector3(0, turn, 0)))
 				for y: float in [0.3, 0.72]:
 					parts.append(_part("box", Vector3(panels * 1.8, 0.07, 0.04), Vector3(panels * 0.9, y, 0.04), WHITE))
 				return parts), on, Color.WHITE)

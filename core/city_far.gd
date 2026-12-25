@@ -151,7 +151,7 @@ func _mass(at: Transform3D, m: Dictionary, own: int, number: int, shops: bool) -
 		var on := foot * Transform3D(Basis(), Vector3(0, size.y, 0))
 		_shape(lid[0], on, m["roof"], MeshBatcher.face_code(m.get("roof_look", PLAIN), own, number))
 		if not lid[2][0].is_empty():
-			_shape(lid[2], on, color, MeshBatcher.face_code(PLAIN, own, number))
+			_shape(lid[2], on, m.get("ends", color), MeshBatcher.face_code(PLAIN, own, number))
 
 
 ## What is on top of walls that go round `outline`: UV as on a "top" (see _unit).

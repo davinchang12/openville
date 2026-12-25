@@ -12,6 +12,7 @@ extends RefCounted
 ## and, where it is not a plain box:
 ##   corners, cut    how far each corner is rounded, or cut off (CityShapes.plan, .cut)
 ##   lid, roof_look  {kind, rise, eaves}: the roof that rises on it (see lid_of), its stuff
+##   ends            the color of the walls under that, if it is not the walls'
 ##   first           which of the building's floors its walls begin at
 ##   tall            how high it is solid, where that is not its own height
 ##   shape           what it looks like from afar, where it has a shape of its own
@@ -360,7 +361,7 @@ static func _roofed(kit: RefCounted, m: Dictionary, stuff: int, own: int, trim: 
 		kit.put([made[1][0], made[1][1]], on, trim)
 	if not made[2][0].is_empty():
 		if stuff == PLAIN:
-			kit.put([made[2][0], made[2][1]], on, m["color"])
+			kit.put([made[2][0], made[2][1]], on, m.get("ends", m["color"]))
 		else:
 			kit.put_face(made[2], on, m["color"], stuff, own)
 
@@ -413,9 +414,9 @@ static func _shrub(which: int) -> Array:
 		for k in 3:
 			var at := Vector3(cos(k * 2.2 + which) * 0.34, 0.26 + 0.1 * (k % 2), sin(k * 2.2 + which) * 0.26)
 			parts.append(_part("bloom", Vector3(0.75, 0.62, 0.7) * own.randf_range(0.85, 1.15), at, LEAF.lerp(Color("6da545"), own.randf())))
-		for k in 6:
+		for k in 4:
 			var turn := own.randf() * TAU
-			parts.append(_part("box", Vector3.ONE * own.randf_range(0.1, 0.17), Vector3(cos(turn) * 0.46, own.randf_range(0.3, 0.62), sin(turn) * 0.38), petal.lerp(WHITE, own.randf() * 0.3)))
+			parts.append(_part("box", Vector3.ONE * own.randf_range(0.13, 0.2), Vector3(cos(turn) * 0.46, own.randf_range(0.3, 0.62), sin(turn) * 0.38), petal.lerp(WHITE, own.randf() * 0.3)))
 		return StreetKit.joined(parts))
 
 
