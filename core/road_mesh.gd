@@ -59,7 +59,7 @@ func setup(network: RefCounted) -> void:
 					return not (one["edge"] == before[1] and k < JOINED) and not (one["edge"] == after[1] and k > points.size() - 2 - JOINED))
 				var here := (points[k + 1] - points[k]).normalized()
 				var middles := others.filter(func(one: Dictionary) -> bool: return one["edge"] < number or absf(here.dot(one["way"])) < 0.9)
-				var pieces := _pieces(headings, k) if others.is_empty() else FINE_PIECES
+				var pieces := _pieces(way, headings, k) if others.is_empty() else FINE_PIECES
 				# Dashes: the first DASH meters of every segment.
 				var dash := minf(1.0, DASH / maxf(points[k].distance_to(points[k + 1]), 0.01))
 				for n in pieces:
@@ -82,6 +82,8 @@ func setup(network: RefCounted) -> void:
 			index += 1
 			start = end
 	for node: int in arms:
+		if node < network.nodes.size() - network.settlements.size():
+			continue  # (a gate: the city's street goes on from there)
 		var corner := {asphalt: PackedVector3Array(), white: PackedVector3Array()}
 		_corner(corner[asphalt], corner[white], arms[node], half, line)
 		if not corner[asphalt].is_empty():
@@ -271,9 +273,11 @@ static func _side(way: PackedVector3Array, headings: PackedVector3Array, k: int,
 	return Vector3(-forward.z, 0, forward.x)
 
 
-## How many pieces the road is drawn in from point k to the next.
-static func _pieces(headings: PackedVector3Array, k: int) -> int:
-	return clampi(ceili(headings[k + 1].angle_to(headings[k + 2]) / TURN), 1, PIECES)
+## How many pieces the road is drawn in from point k to the next, by how far it turns there,
+## this way and that.
+static func _pieces(way: PackedVector3Array, headings: PackedVector3Array, k: int) -> int:
+	var straight := (way[k + 2] - way[k + 1]) * Vector3(1, 0, 1)
+	return clampi(ceili((headings[k + 1].angle_to(straight) + straight.angle_to(headings[k + 2])) / TURN), 1, PIECES)
 
 
 ## A flat band from offset `left` to `right` across the road, between points a and b.
