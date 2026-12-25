@@ -135,18 +135,17 @@ func _noon() -> void:
 	var ids := {}
 	for hour: float in [7.0, 13.0, 23.0]:
 		_main.day_night.set_time(hour)
-		_main.weather.state = "clear"
+		_main.weather.at_once("clear")
 		scenarios._on_at = -INF
 		scenarios._look_at_the_clock()
 		ids[hour] = scenarios._on.map(func(what: Dictionary) -> String: return what["id"])
 	_t.check(ids[7.0].has("base.jog") and not ids[23.0].has("base.jog") and ids[23.0].has("bayport.dance_outside") and not ids[13.0].has("bayport.dance_outside") and ids[13.0].has("bayport.sunbathe") and not ids[23.0].has("bayport.sunbathe"),
 			"they jog in the morning, lie in the sun by day and dance at night")
 	_main.day_night.set_time(13.0)
-	_main.weather.state = "rain"
+	_main.weather.at_once("rain")
 	var all := Content.kinds("scenarios")
 	_t.check(not scenarios.fits_now(all["bayport.sunbathe"]) and scenarios.fits_now(all["base.wait_for_bus"]), "in the rain nobody lies on the beach, and the bus is still waited for")
-	_main.weather.forced = "clear"
-	_main.weather.state = "clear"
+	_main.weather.at_once("clear")
 	await _until(func() -> bool: return scenarios._columns >= 14, 8.0)
 	_t.check(scenarios._shore.size() >= 4, "there is a beach by the pier to lie on (%d stretches of it)" % scenarios._shore.size())
 	_stand(_main.pier.get_meta("start"))

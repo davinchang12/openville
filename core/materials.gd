@@ -38,10 +38,12 @@ const PLAIN := {
 ## Kinds that shine at night, each part of a mesh with a color of its own (see kind_material).
 const GLOWING := ["window", "light"]
 ## What stands in a street is one material and one draw whatever it is made of: these, as
-## core/built.gdshader counts them, and SIGNAL for the lamps of traffic lights. (Which of
-## them a point is, is in its UV: see core/mesh_batcher.gd.)
-const BUILT := {"paint": 0, "plastic": 1, "lacquer": 2, "light": 3, "window": 4}
+## core/built.gdshader counts them, SIGNAL for the lamps of traffic lights and FLIES for cloth
+## in the wind. Tree trunks and awnings give way to it too, and the shutters of the shops are
+## only there in a great storm. (Which of them a point is, is in its UV: see core/mesh_batcher.gd.)
+const BUILT := {"paint": 0, "plastic": 1, "lacquer": 2, "light": 3, "window": 4, "trunk": 8, "canvas": 9, "shutter": 10}
 const SIGNAL := 5
+const FLIES := 7
 
 const TEXTURE_SIZE := 256
 ## m of ground a street lamp lights, and with what.
@@ -471,6 +473,11 @@ func set_wet(amount: float) -> void:
 	RenderingServer.global_shader_parameter_set("city_wet", wet)
 
 
+## How bad it is to see in, in rain and fog (0 to 1): drivers have their lamps on, and go slower
+## (core/weather.gd sets it).
+var gloom := 0.0
+
+
 ## Windows glow warmly at night; lamps get brighter.
 func set_night(amount: float) -> void:
 	night = clampf(amount, 0.0, 1.0)
@@ -486,8 +493,8 @@ func _light(m: StandardMaterial3D) -> void:
 
 
 ## How strongly a lamp shines now: by day it is only seen to be on.
-func lamp_energy() -> float:
-	var energy := 0.3 + night * 4.0
+func lamp_energy(dark := night) -> float:
+	var energy := 0.3 + dark * 4.0
 	# (The Compatibility renderer takes this too the way a screen shows it, not as light.)
 	return pow(energy, 1.0 / 2.2) if _screen_colors else energy
 

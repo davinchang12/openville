@@ -19,7 +19,7 @@ const STAGES := {
 	"studio": [25, 56], "plain": [23, 1], "island": [29, 46], "chase": [69, 111], "buttons": [25, 31], "faces": [51, 119],
 	"poses": [12, 32], "moves": [102, 256], "vehicles": [19, 25], "places": [46, 68], "screens": [52, 141], "air": [37, 50],
 	"weapons_and_arms": [166, 363], "leads": [82, 195], "games": [97, 124], "races": [24, 37], "sea": [83, 272], "wild": [48, 53], "districts": [64, 54],
-	"rooms": [67, 153], "rails": [104, 212], "steps": [62, 1], "skies": [28, 66], "work": [82, 153], "menus": [65, 61], "street_life": [133, 221], "jakarta": [25, 19],
+	"rooms": [67, 153], "rails": [104, 212], "steps": [62, 1], "skies": [28, 66], "work": [82, 153], "menus": [65, 61], "weather": [60, 170], "street_life": [133, 221], "jakarta": [25, 19],
 }
 ## Frames that only lead up to a picture are this much smaller, on the high tier.
 const WARMING_UP := 0.25
@@ -1939,12 +1939,7 @@ func _where_they_are(shot_name: String, at: Vector3, from := 8.0) -> void:
 
 ## The weather as it is once it has settled, not half a minute from now.
 func _sky_now(state: String, wet: float) -> void:
-	var look: Array = _main.weather.LOOK[state]
-	_main.weather.forced = state
-	_main.weather._cloud = look[0]
-	_main.weather._rain = look[1]
-	_main.weather._fog = look[2]
-	_main.weather.wet = wet
+	_main.weather.at_once(state, wet)
 
 
 ## Out of town: a wood, the first village and a road between towns, with the ground in

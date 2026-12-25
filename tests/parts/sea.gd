@@ -200,7 +200,7 @@ func _launch(main: Node, id: String, at: Vector3, yaw: float) -> Node3D:
 
 
 func _on_the_swell(main: Node) -> void:
-	main.weather.forced = "clear"
+	main.weather.at_once("clear")
 	var at := _off_the_pier(main, 90.0)
 	_watch(main, at + Vector3(0, 0, 30))
 	await _t.frames(3)
@@ -493,7 +493,7 @@ func _inland(main: Node) -> void:
 
 
 func _where_they_lie(main: Node) -> void:
-	main.weather.forced = "clear"
+	main.weather.at_once("clear")
 	var berths: Array = main.region["world"]["harbour"]["berths"]
 	var boats := _moored(main)
 	_t.check(boats.size() == berths.size() + 1, "there is a boat at every berth, and the submarine (%d)" % boats.size())

@@ -14,6 +14,7 @@ import validate_animals
 import validate_transit
 import validate_leads
 import validate_people
+import validate_weather
 from validate_story import Story, check_strings
 
 ROOT = Path(__file__).resolve().parent.parent / "content"
@@ -950,6 +951,7 @@ def main() -> int:
     check_workshop(workshop, load(workshop))
     collect(ROOT / "base" / "vehicles", "base", vehicles, MAX_VEHICLE_SIZE)
     collect(ROOT / "base" / "weapons", "base", weapons, MAX_WEAPON_SIZE)
+    kinds_of_weather = validate_weather.check_kinds(ROOT, load, err)
     region_dirs = sorted(p for p in (ROOT / "regions").iterdir() if p.is_dir())
     for region_dir in region_dirs:
         collect(region_dir / "items", region_dir.name, items, MAX_ITEM_SIZE)
@@ -1117,6 +1119,7 @@ def main() -> int:
             err(path, "traffic_light_compliance must be between 0 and 1")
         if not 0 <= traffic.get("count", 0) <= 60:
             err(path, "traffic.count must be between 0 and 60")
+        validate_weather.check_climate(path, region, kinds_of_weather, err)
         if not 0 <= region.get("start_time", 12) < 24:
             err(path, "start_time must be an hour between 0 and 24")
         spawns = region.get("spawns", {})

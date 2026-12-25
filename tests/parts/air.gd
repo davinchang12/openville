@@ -21,7 +21,7 @@ func run(p_t: Node) -> void:
 	main = await t.world()
 	player = main.player
 	main.wanted._backup_check = INF
-	main.weather.forced = "clear"
+	main.weather.at_once("clear")
 	field = main.systems["airfield"]
 	chute = main.systems["parachute"]
 	school = main.systems["flight_school"]
@@ -265,7 +265,7 @@ func _glides() -> void:
 
 ## How much a plane is thrown about in a weather, left alone for a while.
 func _thrown_about(weather: String) -> float:
-	main.weather.forced = weather
+	main.weather.at_once(weather)
 	await t.frames(5)
 	var craft := _aloft("base.wagtail", 45.0)
 	var most := 0.0
@@ -279,7 +279,7 @@ func _thrown_about(weather: String) -> float:
 func _rough_air() -> void:
 	var calm: float = await _thrown_about("clear")
 	var storm: float = await _thrown_about("storm")
-	main.weather.forced = "clear"
+	main.weather.at_once("clear")
 	await t.frames(5)
 	t.check(calm < 0.03 and storm > 0.06 and storm < 0.7, "a storm throws it about (%.0f degrees of bank, %.1f in clear air)" % [rad_to_deg(storm), rad_to_deg(calm)])
 

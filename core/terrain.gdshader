@@ -5,8 +5,7 @@ shader_type spatial;
 // face takes its grain from the side.
 
 #include "res://core/screen_color.gdshaderinc"
-
-global uniform float city_wet;
+#include "res://core/wet.gdshaderinc"
 
 uniform sampler2D grain : filter_linear_mipmap, repeat_enable;  // r fine, g wide, b cracks
 #ifdef HIGH
@@ -69,9 +68,12 @@ void fragment() {
 	// Wet where the waves come up, a darker band above the water.
 	float damp = 1.0 - smoothstep(0.12, 0.62, world.y - sea + wide * 0.35);
 	color *= mix(1.0, 0.6, damp * max(sand, 0.5)) * (1.0 - city_wet * 0.25);
+	// Rain stands where the ground is level and holds it: on earth sooner than on grass, not on sand.
+	float pool = smoothstep(0.13, 0.2, -wide - green * 0.05) * smoothstep(0.985, 0.998, n.y) * (1.0 - sand) * smoothstep(0.3, 0.8, city_wet);
+	color *= 1.0 - pool * 0.5;
 	ALBEDO = to_screen(color);
-	ROUGHNESS = mix(0.95, 0.38, max(damp * sand, city_wet * 0.4));
-	SPECULAR = mix(0.25, 0.5, damp);
+	ROUGHNESS = mix(mix(0.95, 0.38, max(damp * sand, city_wet * 0.4)), 0.06, pool);
+	SPECULAR = mix(0.25, 0.5, max(damp, pool));
 #ifdef HIGH
 	vec2 bump = (texture(relief, at * 0.9).xy - 0.5) * 0.5;
 	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(bump.x, 0.0, bump.y, 0.0)).xyz);

@@ -1,6 +1,7 @@
 """Checks what tells a story: people, missions, businesses, companies and interiors
 (docs/missions.md). Called by validate_content.py."""
 
+import json
 import re
 from pathlib import Path
 
@@ -34,7 +35,7 @@ STEPS = {
     "ride": ({"on", "to"}, {"from"}),
     "race": ({"race", "place"}, set()),
 }
-WEATHER = {"clear", "cloudy", "rain", "storm", "fog"}
+WEATHER = set(json.loads((Path(__file__).resolve().parent.parent / "content" / "weather.json").read_text(encoding="utf-8"))) - {"_about"}
 BY = {"any", "foot", "wheels", "boat", "plane", "chute"}
 FAILS = {"down", "wrecked", "police", "calm", "seen"}
 LENT = {"tank"}

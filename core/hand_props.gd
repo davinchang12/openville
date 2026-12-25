@@ -10,14 +10,16 @@ const StreetKit := preload("res://core/street_kit.gd")
 const Shapes := preload("res://core/shapes.gd")
 const Motion := preload("res://core/body_motion.gd")
 
-const KINDS := ["rod", "cup", "bag", "loot", "case", "guitar", "hose", "tool", "towel", "glass", "plate", "book", "popcorn", "bar", "comb"]
+const KINDS := ["rod", "cup", "bag", "loot", "case", "guitar", "hose", "tool", "towel", "glass", "plate", "book", "popcorn", "bar", "comb",
+		"umbrella", "umbrella_red", "umbrella_teal", "umbrella_yellow", "newspaper"]
 ## Held out in front with both hands.
 const BOTH_HANDS := ["rod", "cup", "guitar", "hose", "popcorn"]
 ## Hung on another bone than the right forearm.
-const BONE := {"guitar": "spine", "towel": "hips"}
+const BONE := {"guitar": "spine", "towel": "hips", "umbrella": "spine", "umbrella_red": "spine", "umbrella_teal": "spine", "umbrella_yellow": "spine", "newspaper": "spine"}
+const UMBRELLAS := {"umbrella": "2b2f38", "umbrella_red": "b8322f", "umbrella_teal": "1f7f86", "umbrella_yellow": "e0a92e"}
 ## How far a hand is closed round one, and how far in from the middle of the hand its middle
 ## is, for what is thicker than a handle (m).
-const CLOSES := {"rod": 0.85, "cup": 0.5, "bag": 0.95, "loot": 0.8, "case": 0.95, "guitar": 0.35, "hose": 0.55, "tool": 0.95, "glass": 0.5, "plate": 0.3, "book": 0.3, "popcorn": 0.3, "bar": 0.95, "comb": 0.8}
+const CLOSES := {"rod": 0.85, "cup": 0.5, "bag": 0.95, "loot": 0.8, "case": 0.95, "guitar": 0.35, "hose": 0.55, "tool": 0.95, "glass": 0.5, "plate": 0.3, "book": 0.3, "popcorn": 0.3, "bar": 0.95, "comb": 0.8, "umbrella": 0.95, "umbrella_red": 0.95, "umbrella_teal": 0.95, "umbrella_yellow": 0.95}
 const THICK := {"cup": 0.056, "glass": 0.054, "hose": 0.045, "popcorn": 0.03, "plate": 0.0, "book": 0.0}
 const VISIBLE_UP_TO := 60.0
 const HAND := "Prop"
@@ -115,6 +117,18 @@ static func mesh_of(what: String) -> Mesh:
 				put.call(CityShapes.tube(PackedVector3Array([Vector3(0.62, 0, 0), Vector3(-1.16, 0, 0)]), PackedFloat32Array([0.014]), 6, true), Transform3D.IDENTITY, "c4c9cd")
 				for x: float in [0.46, 0.51, -1.0, -1.05]:
 					put.call(StreetKit.unit("drum"), StreetKit.sized(Vector3(0.36, 0.045, 0.36), Vector3(x, 0, 0), Vector3(0, 0, 90)), "2f3136")
+			"umbrella", "umbrella_red", "umbrella_teal", "umbrella_yellow":
+				# (Seen from the waist, upright over the head, for the pose "umbrella".)
+				var hand := Vector3(0.12, 0.205, -0.29)
+				var top := Vector3(0.05, 0.99, -0.08)
+				var up := (top - hand).normalized()
+				put.call(CityShapes.tube(PackedVector3Array([hand - up * 0.07, hand + up * 0.05]), PackedFloat32Array([0.016]), 5, true), Transform3D.IDENTITY, "3a2619")
+				put.call(CityShapes.tube(PackedVector3Array([hand + up * 0.05, top + up * 0.05]), PackedFloat32Array([0.008]), 4, true), Transform3D.IDENTITY, "9aa0a6")
+				put.call(CityShapes.tube(PackedVector3Array([top - up * 0.19, top - up * 0.12, top - up * 0.04, top]), PackedFloat32Array([0.54, 0.45, 0.25, 0.02]), 8, true), Transform3D.IDENTITY, UMBRELLAS[what])
+			"newspaper":
+				put.call(StreetKit.unit("box"), StreetKit.sized(Vector3(0.44, 0.014, 0.31), Vector3(0, 0.765, -0.05), Vector3(-6, 0, 0)), "dcd8cc")
+				for k in 3:
+					put.call(StreetKit.unit("box"), StreetKit.sized(Vector3(0.36, 0.004, 0.03 if k > 0 else 0.055), Vector3(0, 0.776, 0.04 - k * 0.08), Vector3(-6, 0, 0)), "8d8a84")
 			"comb":
 				put.call(StreetKit.unit("box"), StreetKit.sized(Vector3(0.012, 0.16, 0.03), Vector3(0, -0.08, 0)), "2b2b30")
 			"tool":

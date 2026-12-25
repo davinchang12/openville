@@ -17,6 +17,7 @@ const Signs := preload("res://core/animal_signs.gd")
 const Hut := preload("res://core/ranger_hut.gd")
 const Missions := preload("res://core/missions.gd")
 const Animal := preload("res://core/animal.gd")
+const Wind := preload("res://core/wind.gd")
 
 const LICENCE_PRICE := 120
 const LICENCE_DAYS := 30
@@ -324,9 +325,13 @@ static func compass(way: Vector3) -> String:
 
 ## "Light wind from the west."
 func wind_text() -> String:
-	var wind: Vector3 = wildlife.wind()
+	return wind_words(Wind.now)
+
+
+## The same of any wind (core/wind.gd).
+static func wind_words(wind: Vector3) -> String:
 	var hard := wind.length()
-	return Content.t("wind_light" if hard < 0.4 else "wind_fair" if hard < 0.7 else "wind_strong", [compass(-wind)])
+	return Content.t("wind_light" if hard < 0.4 else "wind_fair" if hard < 0.75 else "wind_strong", [compass(-wind)])
 
 
 ## Going low outside, you see it: seeds that drift where the wind goes.
@@ -339,7 +344,7 @@ func _process(delta: float) -> void:
 	var out: bool = player.crouching and player.vehicle == null and wildlife.habitat(player.global_position.x, player.global_position.z) != &"street"
 	_seeds.emitting = out
 	if out:
-		var wind: Vector3 = wildlife.wind()
+		var wind := Wind.now
 		_seeds.global_position = player.global_position + Vector3.UP * 0.9 - wind.normalized() * 3.0
 		_seeds.direction = wind.normalized()
 		_seeds.initial_velocity_min = 0.6 + wind.length() * 1.6

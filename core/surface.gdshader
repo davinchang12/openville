@@ -12,6 +12,12 @@ render_mode cull_disabled, diffuse_lambert_wrap;  // (a frond of a street's tree
 
 #include "res://core/screen_color.gdshaderinc"
 #include "res://core/lamps.gdshaderinc"
+#ifdef LEAVES
+#include "res://core/wind.gdshaderinc"
+#else
+#include "res://core/mirrored.gdshaderinc"
+#include "res://core/wet.gdshaderinc"
+#endif
 
 global uniform float city_night;
 
@@ -47,11 +53,18 @@ void vertex() {
 	facing = NORMAL / size;
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 #ifdef LEAVES
-	// The whole crown leans with a gust, and every spray of leaves has a flutter of its own.
+	// Every spray of leaves has a flutter of its own. A tree's (StreetKit.sways) go with its trunk
+	// as well, and the tips of a palm's fronds stream out with the wind.
 	float up = smoothstep(0.6, 7.0, world.y);
+	float hard = length(wind_now.xy);
 	float gust = TIME * 1.1 + world.x * 0.11 + world.z * 0.07;
 	float flutter = TIME * 3.7 + dot(world, vec3(2.3, 1.7, 2.9));
-	VERTEX += vec3(sin(gust) + 0.4 * sin(gust * 2.7), sin(flutter) * 0.45, cos(gust * 0.8) * 0.5 + sin(flutter * 1.3) * 0.3) * 0.085 * up;
+	vec3 push = up * vec3(sin(gust) + 0.4 * sin(gust * 2.7), sin(flutter) * 0.45, cos(gust * 0.8) * 0.5 + sin(flutter * 1.3) * 0.3) * (0.04 + 0.13 * hard);
+	if (COLOR.a < 0.75) {
+		float tip = clamp((0.6 - COLOR.a) * 2.0, 0.0, 1.0);
+		push += swayed(world) + vec3(wind_now.x, -0.45 * hard, wind_now.y) * hard * gust_at(world.xz) * tip * tip * 0.9;
+	}
+	VERTEX += push * mat3(MODEL_MATRIX) / dot(MODEL_MATRIX[0].xyz, MODEL_MATRIX[0].xyz);
 #endif
 	// The palette's colors, as they are written in the mesh.
 	COLOR.rgb = mix(COLOR.rgb / 12.92, pow((COLOR.rgb + 0.055) / 1.055, vec3(2.4)), step(0.04045, COLOR.rgb));
@@ -95,9 +108,25 @@ void fragment() {
 		float low_down = smoothstep(1.7 + wide * 2.4, -0.1, world.y);
 		color *= mix(vec3(1.0), vec3(0.66, 0.6, 0.53), low_down * dirt);
 	}
-	ALBEDO = to_screen(color);
 	ROUGHNESS = rough;
 	SPECULAR = 0.3;
+	vec3 shine = vec3(0.0);
+#ifndef LEAVES
+	if (slab > 0.0 && flat_face && city_wet > 0.02) {
+		// Paving is darker in the rain and dries in patches. In its hollows stands the sky.
+		float wet = wet_at(clamp(wide * 1.6 + 0.5, 0.0, 1.0));
+		float puddle = smoothstep(0.0, 0.22, -wide - mix(0.36, 0.1, city_wet)) * step(0.0, facing.y);
+		color *= 1.0 - wet * 0.3 - puddle * 0.2;
+		ROUGHNESS = mix(mix(rough, 0.4, wet), 0.05, puddle);
+		SPECULAR = mix(0.3, 0.9, puddle);
+#ifndef HIGH
+		vec3 toward = normalize(world - CAMERA_POSITION_WORLD);
+		float edge = pow(1.0 - clamp(-toward.y, 0.0, 1.0), 5.0);
+		shine = mirrored(reflect(toward, vec3(0.0, 1.0, 0.0)), 0.3) * (0.03 + 0.8 * edge) * mix(wet * 0.3, 0.8, puddle);
+#endif
+	}
+#endif
+	ALBEDO = to_screen(color);
 #ifdef LEAVES
 	BACKLIGHT = color * see_through;
 #ifdef BY_VERTEX
@@ -121,6 +150,7 @@ void fragment() {
 #endif
 	if (city_night > 0.02) {
 		float height = smoothstep(8.5, 3.0, world.y) * (flat_face ? 1.0 : 0.6);
-		EMISSION = to_screen(color * lamps_at(world) * height * city_night * drawn_lamps * 1.7);
+		shine += color * lamps_at(world) * height * city_night * drawn_lamps * 1.7;
 	}
+	EMISSION = to_screen(shine);
 }

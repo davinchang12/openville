@@ -5,7 +5,8 @@ extends RefCounted
 ## and the same crown can be made of 80 triangles or of 1000.
 ##
 ## A vertex's color is the plant's own color there (linear), and its alpha how far the wind
-## moves it: 0 at the root, 1 at the tip of a leaf.
+## blows it about: 0 at the root, 1 at the tip of a leaf. That is on top of how the whole of it
+## bends, which goes by how high up it is (core/wind.gdshaderinc).
 
 const KINDS := ["palm", "tree", "mangrove"]
 
@@ -32,16 +33,17 @@ shader_type spatial;
 render_mode cull_disabled, diffuse_lambert_wrap;
 
 #include "res://core/screen_color.gdshaderinc"
+#include "res://core/wind.gdshaderinc"
 
 uniform sampler2D grain : filter_linear_mipmap, repeat_enable;
 varying vec3 world_pos;
 
 void vertex() {
-	vec3 root = MODEL_MATRIX[3].xyz;
-	float gust = TIME * 1.1 + root.x * 0.11 + root.z * 0.07;
-	VERTEX.x += (sin(gust) + 0.4 * sin(gust * 2.7 + VERTEX.y)) * 0.13 * COLOR.a;
-	VERTEX.y += sin(gust * 1.9 + VERTEX.x * 1.3) * 0.05 * COLOR.a;
+	vec2 root = MODEL_MATRIX[3].xz;
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec3 push = bent(root, max(world_pos.y - MODEL_MATRIX[3].y, 0.0)) + blown(world_pos, root) * COLOR.a * COLOR.a;
+	VERTEX += push * mat3(MODEL_MATRIX) / dot(MODEL_MATRIX[0].xyz, MODEL_MATRIX[0].xyz);
+	world_pos += push;
 }
 
 void fragment() {

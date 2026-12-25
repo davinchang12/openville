@@ -1,0 +1,17 @@
+{
+ "id": "base.paper_over_head",
+ "place": "round",
+ "hours": [
+  5,
+  22
+ ],
+ "weight": 1.5,
+ "pose": "shield",
+ "prop": "newspaper",
+ "pace": 3.2,
+ "seconds": [
+  15,
+  40
+ ],
+ "wet": true
+}

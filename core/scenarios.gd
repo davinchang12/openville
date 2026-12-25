@@ -16,23 +16,29 @@ extends Node3D
 ##   "weight"    how often, against the others that would do
 ##   "people"    [least, most] who do it together
 ##   "pose"      a pose, or several: the first their body knows
-##   "prop"      what they have in their hands (core/hand_props.gd)
+##   "prop"      what they have in their hands (core/hand_props.gd), or several: one of them
 ##   "seconds"   [least, most]
-##   "pace"      how fast (m/s), for "round" and "shore"
+##   "pace"      how fast (m/s), for "round" and "shore", and to get there
 ##   "into"      looking in at the shop, not out at the street
 ##   "dry"       not in the rain
+##   "wet"       only in the rain
 ##   "districts" only there
 
 const PersonScript := preload("res://core/person.gd")
 const PierBuilder := preload("res://core/pier_builder.gd")
 const Strangers := preload("res://core/strangers.gd")
 const Dog := preload("res://core/dog.gd")
+const HandProps := preload("res://core/hand_props.gd")
 
 const EVERY := 0.25
 ## Everyone is asked once in this long (s).
 const ROUND_IN := 2.0
 ## How many of the people of the street are busy with something, at most.
 const SHARE := 0.55
+## And in the rain, when whoever is out has an umbrella up or stands under something.
+const SHARE_IN_RAIN := 0.9
+## When it begins to rain, or stops, everyone has seen it after so many seconds.
+const SEEN_IT := 5.0
 ## Seconds before someone who has done something does another thing.
 const NOT_AGAIN := 25.0
 ## How far someone walks along their pavement for it (m).
@@ -63,6 +69,7 @@ var _now := 0.0
 ## What can be done at this hour, in this weather, and when that was looked up.
 var _on: Array[Dictionary] = []
 var _on_at := -INF
+var _was_raining := false
 ## Block -> {"at": when it was looked over, "spots": [{key, place, at, yaw, side, way, out, name}]}.
 var _blocks: Dictionary = {}
 var _taken: Dictionary = {}  # a spot's key -> who has it
@@ -135,6 +142,11 @@ func _process(delta: float) -> void:
 
 ## What can be done now. (Looked up now and then: an hour is a minute long.)
 func _look_at_the_clock() -> void:
+	if _raining() != _was_raining:
+		_was_raining = not _was_raining
+		_on_at = -INF
+		for id: int in _again:
+			_again[id] = minf(_again[id], _now + rng.randf_range(0.0, SEEN_IT))
 	if _now - _on_at < 5.0:
 		return
 	_on_at = _now
@@ -161,13 +173,18 @@ func _forget() -> void:
 
 
 func fits_now(what: Dictionary) -> bool:
-	if what.get("dry", false) and _raining():
+	if what.get("wet" if not _raining() else "dry", false):
 		return false
 	return world.shop_open(what.get("hours", [0, 24]), world.day_night.time_of_day)
 
 
 func _raining() -> bool:
-	return world.weather != null and world.weather.state in ["rain", "storm"]
+	return world.weather != null and world.weather.raining()
+
+
+## How many of the people of the street are busy with something now.
+func share() -> float:
+	return SHARE_IN_RAIN if _was_raining else SHARE
 
 
 func _district(at: Vector3) -> String:
@@ -192,8 +209,8 @@ func _ask(person: Node3D) -> void:
 		return
 	var id := person.get_instance_id()
 	if not _again.has(id):
-		_again[id] = _now if _starting and rng.randf() < SHARE else _now + rng.randf_range(5.0, 40.0)
-	if _again[id] > _now or (_busy >= int(_people * SHARE) and not _starting):
+		_again[id] = _now if _starting and rng.randf() < share() else _now + rng.randf_range(5.0, 40.0)
+	if _again[id] > _now or (_busy >= int(_people * share()) and not _starting):
 		return
 	if not settle(person):
 		_again[id] = _now + 6.0
@@ -229,7 +246,7 @@ func settle(person: Node3D, at_once := false, here := false) -> bool:
 	for what in _on:
 		var where: Array = by_place.get(what["place"], [])
 		if what["place"] == "front":
-			where = where.filter(func(spot: Dictionary) -> bool: return what.get("shops", []).any(func(shop: String) -> bool: return String(spot["name"]).contains(shop)))
+			where = where.filter(func(spot: Dictionary) -> bool: return not what.has("shops") or what["shops"].any(func(shop: String) -> bool: return String(spot["name"]).contains(shop)))
 		if where.is_empty() or (what.has("districts") and not district in what["districts"]):
 			continue
 		could.append({"what": what, "where": where})
@@ -275,14 +292,18 @@ func _others(person: Node3D, count: int, unseen: bool) -> Array:
 
 func _put(person: Node3D, what: Dictionary, spot: Dictionary, place: int, who: Array, seconds: float, at_once: bool) -> void:
 	_again[person.get_instance_id()] = _now + seconds + NOT_AGAIN
-	var job := {"scenario": what, "seconds": seconds, "pose": what.get("pose", "stand"), "prop": what.get("prop", "")}
+	var prop: Variant = what.get("prop", "")
+	var job := {"scenario": what, "seconds": seconds, "pose": what.get("pose", "stand"), "prop": prop[rng.randi() % prop.size()] if prop is Array else prop}
 	if what["place"] == "round":
 		var way: Array = []
 		for k in 4:
 			way.append(person._ring[wrapi(person._index + k * person.direction, 0, 4)])
 		job.merge({"way": way, "loop": true, "pace": float(what.get("pace", 3.0)), "carry": job["prop"]})
-		person.do(job)
+		if person.do(job) and what.has("pose"):
+			person._body.set_pose(person.pose_of(what["pose"]))
 		return
+	if what.has("pace"):
+		job["pace"] = float(what["pace"])
 	var at: Vector3 = spot["at"]
 	var yaw: float = spot["yaw"]
 	var ahead := Vector3(-sin(yaw), 0.0, -cos(yaw))
@@ -454,6 +475,7 @@ func _look_after_visitors() -> void:
 	if camera == null:
 		return
 	_visitors = _visitors.filter(func(v: Variant) -> bool: return is_instance_valid(v))
+	_off_the_beach(camera)
 	var here := camera.global_position
 	var arrived := _was_at == Vector3.INF or _was_at.distance_to(here) > 40.0
 	_was_at = here
@@ -535,6 +557,23 @@ func _a_visitor(camera: Camera3D, arrived: bool) -> void:
 	_out_there(person, what, spot)
 
 
+## Whoever has no more to do there, in the rain or late in the day, runs up the beach, and is
+## gone as soon as nobody looks.
+func _off_the_beach(camera: Camera3D) -> void:
+	for person in _visitors:
+		var what: Dictionary = person.job.get("scenario", {})
+		if what.is_empty() or fits_now(what):
+			continue
+		if camera.global_position.distance_to(person.global_position) > 60.0 or not camera.is_position_in_frustum(person.global_position + Vector3.UP):
+			person.queue_free()
+		elif not person.job.has("home"):
+			var up: Vector3 = person.global_position - _seaward()[0] * (18.0 if what["place"] != "pier" else 60.0)
+			var job := {"scenario": what, "home": true, "seconds": 600.0, "pace": 3.4, "way": [up], "pose": "stand"}
+			person._body.set_pose("stand")
+			HandProps.give(person._body, "")
+			person.do(job)
+
+
 func _out_there(person: Node3D, what: Dictionary, spot: Dictionary) -> void:
 	_taken[spot["key"]] = person
 	var job := {"scenario": what, "seconds": rng.randf_range(float(what["seconds"][0]), float(what["seconds"][1])), "pose": what.get("pose", "stand"),
@@ -542,7 +581,9 @@ func _out_there(person: Node3D, what: Dictionary, spot: Dictionary) -> void:
 	if spot.has("way"):
 		job.merge({"way": spot["way"], "loop": true, "pace": float(what.get("pace", 2.8))})
 	# (Done with that, they do it again: nobody walks off over the fields.)
-	job["then"] = func(who: Node3D) -> void: _out_there(who, what, spot)
+	job["then"] = func(who: Node3D) -> void:
+		if fits_now(what):
+			_out_there(who, what, spot)
 	person.do(job)
 
 

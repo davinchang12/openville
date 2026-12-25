@@ -9,7 +9,7 @@ shader_type spatial;
 #include "res://core/mirrored.gdshaderinc"
 
 global uniform float city_night;
-global uniform float city_wet;
+#include "res://core/wet.gdshaderinc"
 #include "res://core/after_dark.gdshaderinc"
 
 uniform sampler2D finishes : filter_nearest, repeat_disable;  // r: clear coat (1), glass with a light on behind it (0.62), glass (0.5), a lamp (0.25) or a cabin with its lights on (0.07), g: roughness, b: metallic
@@ -34,7 +34,7 @@ void fragment() {
 	NORMAL = sound(NORMAL, VIEW);
 	vec3 way = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz;
 	float edge = glance(NORMAL, VIEW);
-	vec3 shine = glow * (0.3 + city_night * 4.0);
+	vec3 shine = glow * (0.3 + max(city_night, air_now.w * 0.7) * 4.0);  // (on in the rain and in fog too)
 	if (glass) {
 		// Dark, as a cabin is from outside, and the sky on it.
 		color = color * 0.16;
