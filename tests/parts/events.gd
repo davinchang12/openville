@@ -335,8 +335,9 @@ func _do(step: Array) -> void:
 			if _main.get_tree().get_nodes_in_group("police").is_empty():
 				_main.spawn_cop_at(who.global_position + Vector3(0, 0, 5))
 		"take":
-			_stand(_events.cars[0].door().origin)
-			_events.cars[0].got_in(_player)
+			if _player.vehicle == null:
+				_stand(_events.cars[0].door().origin)
+				_events.cars[0].got_in(_player)
 		"pull_up":
 			if _yours == null:
 				var theirs: Node3D = _events.cars[0]

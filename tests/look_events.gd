@@ -61,6 +61,7 @@ func _in_the_street() -> void:
 		_main.day_night.set_time(one[0])
 		await _look._go(STREET + Vector3(0, 0, 30.0))
 		_clear_the_way()
+		await _look._wait(4)
 		_at = STREET + Vector3(0, 0, RACE_FROM if kind == "street_race" else 0.0)
 		if not _events.begin(Content.kinds("events")["base." + kind], {"at": _at, "yaw": PI * 0.5}):
 			_look._not_drawn("event_" + kind, "no room for it")
@@ -75,6 +76,7 @@ func _in_the_street() -> void:
 	_main.day_night.set_time(12.0)
 	await _look._go(STREET + Vector3(0, 0, 30.0))
 	_clear_the_way()
+	await _look._wait(4)
 	var lanes: RefCounted = _main.lanes
 	var lane: int = lanes.nearest_lane(STREET)
 	var at: Vector3 = lanes.point_at(lane, lanes.along(lane, STREET))
@@ -253,6 +255,9 @@ func _clear_the_way() -> void:
 	for car: Node3D in _main.traffic.cars():
 		if car.global_position.distance_to(STREET) < 45.0:
 			_main.traffic.retire(car)
+	for cop: Node3D in _main.get_tree().get_nodes_in_group("police"):
+		if cop.get("role") == &"officer" and cop.global_position.distance_to(STREET) < 60.0:
+			cop.queue_free()  # (they would settle it by being there)
 	for one: Node3D in _main.npc_root.get_children():
 		if one.role == &"pedestrian" and one.state == "busy" and one.global_position.distance_to(STREET) < 14.0:
 			one._back_to_walking()
