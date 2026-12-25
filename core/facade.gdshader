@@ -17,10 +17,10 @@ varying vec3 world;
 void vertex() {
 	float code = floor(CUSTOM0.x + 0.5);
 	own = mod(code, 64.0);
-	style = mod(floor(code / 64.0), 8.0);
+	style = mod(floor(code / 64.0), 16.0);
 	COLOR.rgb = mix(COLOR.rgb / 12.92, pow((COLOR.rgb + 0.055) / 1.055, vec3(2.4)), step(0.04045, COLOR.rgb));
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	int block = int(floor(code / 512.0));
+	int block = int(floor(code / 1024.0));
 	float away = texelFetch(near_blocks, ivec2(block % 32, block / 32), 0).r;
 	if (away > 0.75) {
 		VERTEX = vec3(0.0, -50.0, 0.0);
@@ -85,8 +85,9 @@ void fragment() {
 	vec3 shine;
 	float rim = max(UV.x, UV.y);
 	float blur = max(fwidth(world.x), fwidth(world.z));
-	float glass = facade_look(UV, fwidth(UV), style > 6.5 ? 0.0 : style, own, city_night, color, shine);
-	if (style > 6.5) {
+	bool flat_roof = style > 6.5 && style < 7.5;
+	float glass = facade_look(UV, fwidth(UV), flat_roof ? 0.0 : style, own, city_night, color, shine);
+	if (flat_roof) {
 		color = roof(color, rim, world.xz, blur);
 	} else if (UV.x > 999.0) {
 		street_front(UV, max(fwidth(UV), vec2(0.0001)), COLOR.rgb, color, shine, glass);

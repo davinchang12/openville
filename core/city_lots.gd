@@ -458,7 +458,7 @@ func _offices(b: Dictionary, _place: Dictionary, _landmark: Dictionary) -> void:
 			var look := 1 + _dice.randi() % 4
 			var name := _named("office")
 			var lot := _lot(b, "office", room["at"] * Transform3D(Basis(), Vector3((n - (count - 1) * 0.5) * w, 0, 0)), w - 3.0, deep, _dice.randi_range(6, 14) * 3.7 + 0.8,
-				{"look": look, "name": name, "color": Buildings.TOWER_GLASS[_dice.randi() % 5] if look == 2 else _color(style_of(b["district"]), "wall_colors", ["wall_white"])})
+				{"look": look, "name": name, "free": true, "color": Buildings.TOWER_GLASS[_dice.randi() % 5] if look == 2 else _color(style_of(b["district"]), "wall_colors", ["wall_white"])})
 			_address(lot)
 	for n in 3:
 		b["trees"].append([_flat(_in(b["inner"], 0.2 + n * 0.3, 0.5)), Vector3.ZERO])
@@ -607,7 +607,7 @@ func _works(b: Dictionary, _place: Dictionary, _landmark: Dictionary) -> void:
 	var room := _fit(b["inner"], 0, 2.0)
 	var w: float = room["w"]
 	var brick := Content.color("brick")
-	var hall := _lot(b, "warehouse", room["at"] * Transform3D(Basis(), Vector3(-w * 0.27, 0, 0)), w * 0.42, minf(20.0, room["d"] - 4.0), 10.5, {"name": "KILN YARD", "color": brick})
+	var hall := _lot(b, "warehouse", room["at"] * Transform3D(Basis(), Vector3(-w * 0.27, 0, 0)), w * 0.42, minf(20.0, room["d"] - 4.0), 10.5, {"name": "KILN YARD", "color": brick, "brick": true})
 	_address(hall)
 	_lot(b, "chimney", room["at"] * Transform3D(Basis(), Vector3(w * 0.04, 0, minf(16.0, room["d"] * 0.5))), 5.0, 5.0, 44.0, {"name": _named("chimney"), "color": brick})
 	for n in 3:

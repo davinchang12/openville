@@ -67,6 +67,26 @@ static func plan(w: float, d: float, radii: Array, steps := 4) -> Array:
 	return [points, normals]
 
 
+## The same with each corner cut off straight, so far from it along both sides.
+static func cut(w: float, d: float, cuts: Array) -> Array:
+	var points := PackedVector2Array()
+	var normals := PackedVector2Array()
+	var corners := [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]
+	for i in 4:
+		var by := minf(float(cuts[i]), minf(w, d) * 0.45)
+		var corner: Vector2 = corners[i] * Vector2(w, d) * 0.5
+		var into := Vector2.from_angle(PI + i * PI * 0.5)
+		var on := Vector2.from_angle(PI + (i + 1) * PI * 0.5)
+		if by <= 0.0:
+			points.append_array([corner, corner])
+			normals.append_array([into, on])
+			continue
+		var slant := (into + on).normalized()
+		points.append_array([corner - on * by, corner - on * by, corner - into * by, corner - into * by])
+		normals.append_array([into, slant, slant, on])
+	return [points, normals]
+
+
 static func circle(diameter: float, sides: int) -> Array:
 	var points := PackedVector2Array()
 	var normals := PackedVector2Array()
