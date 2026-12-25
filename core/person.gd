@@ -180,7 +180,7 @@ const AFAR := 45.0
 ## Behind the camera, and not right by it (m), they are left where they are for up to so long (s).
 const UNSEEN := 0.1
 const BY_YOU := 14.0
-static var _eye: Camera3D  # the camera of this picture
+static var _eye := Transform3D.IDENTITY  # the camera, in this picture
 static var _eye_in := -1
 var _afar := false
 var _by_you := true
@@ -1331,21 +1331,22 @@ func _process(delta: float) -> void:
 func _sits_out(delta: float) -> bool:
 	if _eye_in != Engine.get_process_frames():
 		_eye_in = Engine.get_process_frames()
-		_eye = get_viewport().get_camera_3d()
-	if _eye == null or state == "thrown":
-		return false
+		var camera := get_viewport().get_camera_3d()
+		_eye = camera.global_transform if camera else Transform3D(Basis(), Vector3.INF)
 	_afar_in -= delta
 	if _afar_in <= 0.0:
 		_afar_in = 0.3
-		var off := _eye.global_position.distance_squared_to(global_position)
-		_afar = off > AFAR * AFAR
-		_by_you = off < BY_YOU * BY_YOU
-	var waits := _afar and _sat_out == 0.0
-	if not waits and not _by_you and _sat_out + delta < UNSEEN and (state == "walk" or state == "busy"):
-		waits = _eye.is_position_behind(global_position - _eye.global_basis.z * 3.0)
-	if waits:
-		_sat_out += delta
-	return waits
+		var off := _eye.origin.distance_squared_to(global_position)
+		_afar = off > AFAR * AFAR and _eye.origin != Vector3.INF
+		_by_you = off < BY_YOU * BY_YOU or _eye.origin == Vector3.INF
+	if _afar and _sat_out == 0.0:
+		if state == "thrown":
+			return false
+	elif _by_you or _sat_out + delta >= UNSEEN or not (state == "walk" or state == "busy") \
+			or _eye.basis.z.dot(global_position - _eye.origin) < 3.0:
+		return false
+	_sat_out += delta
+	return true
 
 
 ## Walking where nobody can see them, someone who is not from here is gone; someone
