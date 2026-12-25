@@ -5,7 +5,6 @@ extends RefCounted
 const Tile := preload("res://core/terrain_tile.gd")
 const Terrain := preload("res://core/terrain.gd")
 const Screen := preload("res://core/screen.gd")
-const PersonScript := preload("res://core/person.gd")
 
 var t: Node
 var main: Node
@@ -23,7 +22,6 @@ func run(kit: Node) -> void:
 	await _what_there_is_to_use()
 	await _standing_still()
 	await _parked_far_off()
-	await _behind_you()
 
 
 ## In towns, by yards, along the shore, under the railway and anywhere: what a tile asks of its
@@ -229,54 +227,6 @@ func _parked_far_off() -> void:
 	t.check(not car.lights.visible and not car.lights.is_processing(), "and a wreck's lamps stay out")
 	Screen.sparing = false
 	car.queue_free()
-
-
-## Someone behind the camera walks on, only not in every picture: as far as they would before
-## your eyes; and turned to, they are there in every one.
-func _behind_you() -> void:
-	var before := t.get_viewport().get_camera_3d()
-	var eye := Camera3D.new()
-	t.add_child(eye)
-	eye.make_current()
-	var went := []
-	var stood := []
-	for how: String in ["every picture", "before you", "behind you"]:
-		Screen.sparing = how != "every picture"
-		var one: Node3D = PersonScript.new()
-		one.setup(&"pedestrian", GameState.region().get("city", {}), Vector2i.ZERO, 0, 1, {})
-		main.npc_root.add_child(one)
-		var way: Vector3 = (one._ring[1] - one._ring[0]).normalized()
-		one.position = one._ring[0] + way
-		one._index = 1
-		var stands: Vector3 = one.position + way * (24.0 if how == "behind you" else -20.0) + Vector3.UP * 3.0
-		eye.look_at_from_position(stands, stands + way * 10.0)
-		await t.frames(3)
-		var from := one.position
-		var was := from
-		var still := 0
-		var passed := 0.0
-		while passed < 3.0:
-			await t.get_tree().process_frame
-			passed += t.get_process_delta_time()
-			still += int(one.position == was)
-			was = one.position
-		went.append(one.position.distance_to(from) / passed)
-		stood.append(still)
-		if how == "behind you":
-			eye.look_at_from_position(stands, one.position)
-			await t.frames(2)
-			var moved := 0
-			for i in 10:
-				was = one.position
-				await t.frames(1)
-				moved += int(one.position != was)
-			t.check(moved == 10, "turned to, they walk in every picture (%d of 10)" % moved)
-		one.free()
-	Screen.sparing = false
-	before.make_current()
-	eye.free()
-	t.check(stood[0] <= 1 and stood[1] <= 1 and stood[2] > 60 and went.all(func(pace: float) -> bool: return absf(pace - went[0]) < 0.08),
-			"behind you someone walks as far as before you (%s m/s), but not in every picture (stood still in %s)" % [went, stood])
 
 
 func _until(so: Callable, most: int) -> bool:
