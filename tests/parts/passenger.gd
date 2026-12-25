@@ -415,6 +415,12 @@ func _by_bus() -> void:
 	var along: float = line.table.marks[stop + 1] - line.starts[line.stops[stop + 1]["leg"]] + 7.0
 	var way: Vector3 = main.lanes.point_at(leg, along + 1.0) - main.lanes.point_at(leg, along)
 	var van: Node3D = main.spawn_vehicle("base.van", main.lanes.point_at(leg, along) + Vector3(0, 0.05, 0), atan2(-way.x, -way.z), "test:at_the_stop")
+	# (And another where that short street begins, which holds it up in the junction.)
+	var mouth: Node3D = main.spawn_vehicle("base.van", main.lanes.point_at(leg, 1.5) + Vector3(0, 0.05, 0), atan2(-way.x, -way.z), "test:in_the_mouth")
+	var held := await _until(func() -> bool: return bus.car._under == leg and bus.car.speed < 0.1, 200.0)
+	var opened := await _until(func() -> bool: return bus.is_open(), buses.GIVES_UP + 1.5)
+	t.check(held and not opened, "held up in the junction before it, it keeps its doors shut (%.1f m from the sign; held up %s)" % [bus.doorways[0].global_position.distance_to(buses._posts[stop + 1].global_position), held])
+	mouth.free()
 	var there := await _until(func() -> bool: return buses.open_at(unit) == stop + 1, 200.0)
 	t.check(there, "it gets to the next stop by itself and opens its doors (%.0f s late)" % buses.late[unit])
 	var beside: float = (bus.car.global_position - van.global_position).dot(van.global_basis.x) * main._driving_side()
