@@ -785,25 +785,25 @@ func _kept_busy() -> void:
 ## it for good, but come round to where they see you.
 func _round_it() -> void:
 	await _alone()
-	var one := _armed(HERE + Vector3(0, 0, -9))
-	for i in 20:
-		one.fight(1.0 / 60.0)
-		await t.get_tree().physics_frame
+	# (It stands there before they come: they never saw you, so no cover or flank they had
+	# already set out for takes them round it by chance.)
 	_wall(HERE + Vector3(0, 1.2, -5), Vector3(5, 2.4, 0.3))
-	for i in 20:  # (until they have noticed)
-		GameState.health = 100.0
-		one.fight(1.0 / 60.0)
-		await t.get_tree().physics_frame
+	await t.frames(3)
+	var one := _armed(HERE + Vector3(0, 0, -9))
 	var said := _shots_of(func(by: Node3D) -> bool: return by == one.who)
 	var after := 0.0
-	var hid: bool = not one._sees
-	while said[0] == 0 and after < 20.0:
+	var gave_up := 0
+	var hid := true
+	while said[0] == 0 and after < 13.0:
 		GameState.health = 100.0
-		one.fight(1.0 / 60.0)
+		if not one.fight(1.0 / 60.0):
+			gave_up += 1
+		if after < 1.0:
+			hid = hid and not one._sees
 		await t.get_tree().physics_frame
 		after += 1.0 / 60.0
 	shots.fired.disconnect(said[1])
-	t.check(hid and said[0] > 0, "who cannot see you for what stands between goes round it, and fires (after %.1f s, from %s)" % [after, one.who.global_position - HERE])
+	t.check(hid and said[0] > 0 and gave_up == 0, "who cannot see you for what stands between goes round it, and fires (hidden at first: %s, after %.1f s, from %s, gave up %d times)" % [hid, after, one.who.global_position - HERE, gave_up])
 
 
 # --- Fists -------------------------------------------------------------------------------
