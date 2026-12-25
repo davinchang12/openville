@@ -192,9 +192,11 @@ void fragment() {
 		shine += mirrored(reflect(toward, vec3(0.0, 1.0, 0.0)), 0.3) * mirage;
 	}
 	if (city_night > 0.02) {
-		// (A wet street gives back the lamps' own color, stretched toward you.)
+		// (A wet street is dark, and gives back the lamps' own color: the more, the flatter you
+		// look along it.)
+		float glint = 0.4 + 2.0 * pow(1.0 - clamp(-toward.y, 0.0, 1.0), 4.0);
 		vec3 lit = lamps_at(world) * city_night * drawn_lamps;
-		shine += lit * (color * 2.6 + max(wet, puddle) * (0.03 + 0.12 * puddle) * (1.0 - 0.5 * flood) * max(1.0 + (lap.x + lap.y) * 5.0, 0.0));
+		shine += lit * (color * 2.6 * (1.0 - 0.5 * max(wet, puddle)) + max(wet, puddle) * glint * (0.03 + 0.15 * puddle) * (1.0 - 0.5 * flood) * max(1.0 + (lap.x + lap.y) * 5.0, 0.0));
 	}
 	ALBEDO = to_screen(color);
 	EMISSION = to_screen(shine);

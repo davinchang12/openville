@@ -85,7 +85,11 @@ func _people() -> void:
 				for off: Vector3 in [Vector3(1.6, 1.7, -3.4), Vector3(-1.6, 1.7, -3.4), Vector3(1.6, 1.7, 3.4), Vector3(-1.6, 1.7, 3.4)]:
 					var eye := one.global_position + one.global_basis * off
 					var there := one.global_position + Vector3.UP * 1.25
-					if not seen and space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, there + (eye - there).normalized() * 0.7)).is_empty() and space.intersect_ray(PhysicsRayQueryParameters3D.create(there + (eye - there).normalized() * 0.7, eye)).is_empty():
+					var near := PhysicsShapeQueryParameters3D.new()
+					near.shape = SphereShape3D.new()
+					near.shape.radius = 0.8
+					near.transform.origin = eye
+					if not seen and space.intersect_shape(near, 1).is_empty() and Nearby.around(&"npc", eye, 1.5).is_empty() and space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, there + (eye - there).normalized() * 0.7)).is_empty() and space.intersect_ray(PhysicsRayQueryParameters3D.create(there + (eye - there).normalized() * 0.7, eye)).is_empty():
 						seen = true
 						await _look._shot("weather_umbrella" + when, eye, there, 50)
 				if seen:

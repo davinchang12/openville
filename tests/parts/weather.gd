@@ -275,10 +275,12 @@ func _people_mind_it() -> void:
 		one.job = {}
 		one.state = "walk"
 		one.visible = true
+		one.needed = true  # (far from you as they are, they would stand still)
 		var goes: bool = scenarios.begin(Content.kinds("scenarios")["base.wait_under_awning"].merged({"people": [1, 1]}, true), spot, one, false)
 		var there := await _until(func() -> bool: return one._arrived, 15.0)
 		# (To within a stride: time runs ten times as fast here.)
 		_t.check(goes and there >= 0.0 and one.position.distance_to(spot["at"]) < 1.0, "someone runs for a shop's awning and stands under it (%.0f s, %.2f m off, %s)" % [there, one.position.distance_to(spot["at"]), one.state])
+		one.needed = false
 	_sky.at_once("clear", 0.0)
 	var over := await _until(func() -> bool: return _minding().is_empty(), 20.0)
 	_t.check(over >= 0.0 and (one == null or one._body.get_meta(&"prop", "") == ""), "it stops, and they come out again with nothing in their hands (%.0f s)" % over)
