@@ -67,7 +67,9 @@ func _in_the_street() -> void:
 			if begun:
 				break
 		if not begun:
-			_look._not_drawn("event_" + kind, "no room for it")
+			var lane: int = _main.lanes.nearest_lane(STREET)
+			var near: Array = _main.get_tree().get_nodes_in_group("vehicle").filter(func(car: Node3D) -> bool: return car.global_position.distance_to(STREET) < 45.0).map(func(car: Node3D) -> String: return "%s %s" % [car.get("key"), car.global_position.round()])
+			_look._not_drawn("event_" + kind, "no room for it: %.0f m along %.0f, by %s, %d on the road" % [_main.lanes.along(lane, STREET), _main.lanes.lengths[lane], near, _main.traffic.cars().size()])
 			continue
 		await _seen("event_" + kind, one[1], _at, 50)
 		await _come_by()

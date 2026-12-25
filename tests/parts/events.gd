@@ -150,6 +150,7 @@ func _fresh() -> void:
 	_events.restore({})
 	_events._next_in = INF
 	_after.restore({})
+	_main.systems["robbery"].past.clear()
 	_main.systems["reactions"]._grudges.clear()
 	_main.systems["reactions"]._films.clear()
 	for one: Node3D in _passers_by:
@@ -356,8 +357,10 @@ func _do(step: Array) -> void:
 			if is_instance_valid(_events.cars[1]):
 				_events.cars[1].global_position = _events.goal
 		"pick":
-			_stand(_events._things[0]["node"].global_position)
-			_events._things[0]["node"].interact(_player)
+			var lies: Variant = _events._things[0]["node"]
+			if is_instance_valid(lies):
+				_stand(lies.global_position)
+				lies.interact(_player)
 		"there":
 			if name_of != "you":
 				who.global_position = _events.goal
@@ -411,8 +414,10 @@ func _no_sign_of_it_first() -> void:
 		await _t.frames(40)
 		if not _signs().is_empty():
 			early.append(id)
-		_stand(PAVEMENT + Vector3(0, 0, 28))
-		await _until(func() -> bool: return not _signs().is_empty(), 2.0)
+		for aside: float in [0.0, 1.3, -0.9]:  # (a lamp post may be in the way)
+			_stand(PAVEMENT + Vector3(aside, 0, 28))
+			if await _until(func() -> bool: return not _signs().is_empty(), 1.0):
+				break
 		if _signs().size() != 1:
 			none.append(id)
 	_t.check(early.is_empty(), "nothing on the map of what you could not have noticed (%s)" % [early])
