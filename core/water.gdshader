@@ -57,6 +57,8 @@ void fragment() {
 		if (depth < 1.1) {
 			// Out on the coast the water round about is deep; in a swamp or a river it is not.
 			float open = smoothstep(0.17, 0.33, textureLod(depths, on_map, 5.0).r);
+			// (There no sand shines through it either: it is brown and green with what rots in it.)
+			color = mix(color, vec3(0.062, 0.085, 0.04), (1.0 - open) * smoothstep(1.1, 0.45, depth) * 0.85);
 			// A soft white edge where it meets the land, frayed and thinner further out, and now
 			// and then the last of a wave rolling in.
 			float lace = a.x + b.y + a.y * 0.6 - 1.3;  // -0.4 to 0.4

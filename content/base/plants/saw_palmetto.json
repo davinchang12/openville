@@ -1,0 +1,19 @@
+{
+	"id": "base.saw_palmetto",
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors",
+	"kind": "cover",
+	"shape": "fan",
+	"leaf": ["31592c", "8ba552"],
+	"size": [0.65, 1.25],
+	"apart": 2.9,
+	"reach": 52,
+	"share": 0.62,
+	"patchy": 0.8,
+	"clear": 1.6,
+	"wood": [0.3, 1],
+	"wet": [0, 0.4],
+	"sand": [0, 0.3],
+	"height": [1, 80],
+	"slope": [0, 0.6]
+}

@@ -1,0 +1,19 @@
+{
+	"id": "base.field_stones",
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors",
+	"kind": "cover",
+	"shape": "stones",
+	"leaf": ["6f695e", "aaa292"],
+	"size": [0.4, 1.3],
+	"apart": 4.4,
+	"reach": 50,
+	"share": 0.3,
+	"patchy": 0.7,
+	"clear": 0.6,
+	"wood": [0, 1],
+	"wet": [0, 1],
+	"sand": [0, 0.8],
+	"height": [0.2, 230],
+	"slope": [0, 1.2]
+}

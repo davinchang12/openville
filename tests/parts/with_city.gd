@@ -72,7 +72,7 @@ func _under_the_city() -> void:
 			gaps = maxf(gaps, absf(Ground.area(tile) - Terrain.TILE * Terrain.TILE))
 			for k in range(0, 65 * 65, 3):
 				var at := tile.verts[k]
-				if absf(at.y - gen.height(at.x, at.z)) > 0.001 or tile._floor[(k / 65 + 1) * 67 + k % 65 + 1] and tile.colors[k] != gen.ground_color(at.x, at.z, at.y, 0.0):
+				if absf(at.y - gen.height(at.x, at.z)) > 0.001 or tile._floor[(k / 65 + 1) * 67 + k % 65 + 1] and tile.colors[k] != Color(0.0, 0.0, 0.0, 0.0):
 					wrong += 1
 			for k in tile.indices[0]:
 				var at := tile.verts[k]
@@ -270,7 +270,7 @@ func _who_is_kept() -> void:
 	var hurt: Node3D = some[1]
 	hurt.take_hit(1000.0, null)
 	var other: Node3D = some[2]
-	var gone: Node3D = some[3]
+	var gone: Variant = some[3]
 	gone.taken_away()
 	await _t.frames(3)
 	_t.check(not is_instance_valid(gone), "whoever is carried off does not turn up at the far end of town")

@@ -26,7 +26,8 @@ var _lamps: Array[Array] = []  # what lights the floor at night: Materials.built
 
 
 ## `gate`: where along its front the way in is, and how wide (m). `paved`: a floor all over;
-## without it, it is the levelled land, and whoever furnishes it paves what they need.
+## without it, it is the levelled land, and whoever furnishes it paves what they need, or says
+## where feet and wheels have worn it down ("worn" of the region's yard, core/world_gen.gd `settle`).
 func setup(yard: Dictionary, gate: Vector2, gen: RefCounted, paved := true) -> void:
 	var out: Vector3 = -yard["side"]
 	transform = Transform3D(Basis(Vector3.UP.cross(out), Vector3.UP, out), yard["center"])

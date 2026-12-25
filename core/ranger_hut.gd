@@ -67,7 +67,7 @@ func setup(p_world: Node, p_hunting: Node) -> void:
 		return
 	yard = Yard.new()
 	yard.name = "RangerHut"
-	yard.setup(gen.roads.yards[YARD], Vector2(-7.0, 7.0), gen)
+	yard.setup(gen.roads.yards[YARD], Vector2(-7.0, 7.0), gen, false)
 	add_child(yard)
 	_build()
 	_post = yard.to_global(Vector3(2.2, Yard.UP + 0.12, _front + 1.0))

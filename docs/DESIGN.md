@@ -82,7 +82,7 @@ core/
   city_builder.gd  a city from region "city" settings: a grid built whole, or a plan handed to city_stream.gd
   city_lots.gd     what stands on every block of a planned city, every address and landmark, worked out at the start and not built yet
   city_stream.gd   a planned city coming and going around you: blocks in full near by, a few milliseconds of work a frame, silhouettes beyond
-  city_block.gd    one block built in steps, and what is solid on it; city_buildings.gd and city_pieces.gd are its buildings and what is no building; city_far.gd its silhouette, change_over.gd how one gives way to the other
+  city_block.gd    one block built in steps, and what is solid on it; city_buildings.gd and city_pieces.gd are its buildings and what is no building (villas.gd houses in gardens, yards.gd sheds and containers, office_towers.gd offices and towers, all made of city_parts.gd); city_far.gd its silhouette, change_over.gd how one gives way to the other
   population.gd    how many people and cars are around you, and which, by district, hour and quality step
   district_name.gd the name of the district or town you come into, said once
   old_places.gd    a save from before the city had its shape of today: what would stand in a wall is put on the street
@@ -130,7 +130,7 @@ core/
   map_icons.gd     the signs on the maps and the phone, drawn from shapes in code
   ui_style.gd      the colours, type and panels everything over the game shares
   minimap.gd       round window on the map that turns with the camera, with signs and the way ahead; while you are wanted, the officers' view cones and the search circle round where you were last seen
-  world_gen.gd     deterministic island: height, ground color, vegetation
+  world_gen.gd     deterministic island: height, what the ground is made of at each point (sand, wood, mud, how far off paving), and which places are kept clear of plants
   road_network.gd  towns, villages and the graded roads between them (bridges flagged)
   road_mesh.gd     asphalt ribbons with markings, curved, and the corners where they meet (road.gdshader keeps far roads visible)
   settlement_builder.gd  houses, shop rows, lamps and name signs in towns and villages
@@ -139,7 +139,9 @@ core/
   highway_traffic.gd     cars on the roads between towns, near the player; takes over a car that drives out of the city
   terrain.gd       terrain streaming: coarse tiles everywhere, detailed tiles near the player, and a patch of ground at once where one of those is late
   terrain_tile.gd  one tile of the ground being worked out: whole on a worker thread, or a few rows a frame in the browser
-  plants.gd        the island's trees, palms and mangroves: one mesh and one material each, close by and from afar, moving in the wind
+  plants.gd        what grows on the island, from content/base/plants: a kind of tree is one mesh close by, and from afar all kinds together are one draw
+  undergrowth.gd   grass, ferns, palmettos, flowers, reeds and stones about you: a fixed number of each in a window that goes with the eye, put in their places by the graphics card
+  roadside.gd      beside the roads out of town: rails at bends and drops, reflector posts, a power line, fences along fields, boards that say where a road goes
   quality.gd       how much is drawn: a table of steps from an old phone to a good laptop, the step a device starts on, and going down or up by how long its frames take
   ground_shade.gd  the soft dark patch where things meet the ground, on the steps with no shadow map
   water.gd         the sea (rivers and swamps are carved below sea level and share it)

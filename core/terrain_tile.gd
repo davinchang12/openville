@@ -5,21 +5,33 @@ extends RefCounted
 ## See advance().
 
 const GroundShade := preload("res://core/ground_shade.gd")
+const Plants := preload("res://core/plants.gd")
+const WorldGen := preload("res://core/world_gen.gd")
 
 ## The sea is not see-through: ground this far under its surface is never drawn (m).
 const UNSEEN_DEPTH := 0.5
+## Trees stand about so far apart (m), and there are so many places for one along a side.
 const PLANT_SPACING := 9.0
-## Plants are drawn in squares, this many to a tile's side. Every square in sight is a draw
-## for each kind in it: smaller ones cost more draws than they save triangles.
-const PLANT_SQUARES := 2
-## How far the shade under a plant reaches from its trunk (m), and how far off it is seen.
-const PLANT_SHADES := {"palm": 1.9, "tree": 3.3, "mangrove": 3.2}
+## Plants close by are drawn in squares, this many to a tile's side, and those further off (all
+## kinds in one draw) and their shade in larger ones. Every square in sight is a draw for each
+## kind in it: smaller ones cost more draws than they save triangles.
+const PLANT_SQUARES := 4
+const FAR_SQUARES := 2
+## How far off the shade under a plant is seen (m).
 const SHADES_FAR := 200.0
+## Nearer than this to the city no tree stands, and none in gardens this near a road (m).
+const OFF_CITY := 25.0
+const OFF_STREET := 13.0
+## The pattern of stands goes over from one kind to the next this gently.
+const STANDS_BLEND := 0.08
+
+## How far a ramp reaches from its foot, and to either side (m).
+const RAMP := Vector2(18.0, 4.0)
 
 ## Into how many pieces a row goes where every point of it takes long.
 const PIECES := 4
 
-enum { HEIGHTS, POINTS, CELLS, PLANTS, DONE }
+enum { HEIGHTS, POINTS, KEEPS, CELLS, PLANTS, DONE }
 
 var key: Vector2i
 var verts := PackedVector3Array()
@@ -31,6 +43,17 @@ var faces := PackedVector3Array()
 ## kind -> one buffer for each square of the tile, as MultiMesh.buffer wants it (16 numbers
 ## a plant: where it stands, and its own shade of the plant's color).
 var plants: Dictionary = {}
+## The same plants as they are drawn from afar, one buffer for each larger square: the kind is
+## in the color's alpha (Plants.stand_in).
+var stand_ins: Array[PackedFloat32Array] = []
+## For what grows low (core/undergrowth.gd), four numbers for each cell's first corner: how high
+## it is, how far off anything that is kept clear (m), how thick the wood is, and how wet it is
+## (less than 0: how sandy). Empty where nothing grows at all.
+var card := PackedFloat32Array()
+## What of that there is in each square of the tile, so many to a side.
+enum { HAS_GROUND = 1, HAS_WOOD = 2, HAS_MUD = 4, HAS_SAND = 8 }
+const CARD_SQUARES := 8
+var has := PackedByteArray()
 ## One buffer for each square, of the shade under its plants (ground_shade.gd).
 var shades: Array[PackedFloat32Array] = []
 
@@ -46,9 +69,15 @@ var _heights := PackedFloat32Array()
 ## own on it. There is next to nothing to work out there, and nothing to see.
 var _floor := PackedByteArray()
 var _gaps := PackedFloat64Array()  # how far from the city, at each of the heights
+var _lands := PackedFloat32Array()  # how much of it is land there, and how much marsh
+var _marshes := PackedFloat32Array()
+var _clear := PackedFloat32Array()  # at each point of the tile, how far off what is kept clear
+var _grows := false  # anything at all
+var _growers: Array[Array] = []
 var _highest := -INF
 var _seen := PackedByteArray()
 var _rng := RandomNumberGenerator.new()
+var _settled := 0  # so many places were kept clear in the whole world
 var _stage := HEIGHTS
 var _row := 0
 
@@ -58,6 +87,7 @@ var _row := 0
 ## neighbour. `solid`: with the faces you stand on, and the plants.
 func _init(gen: RefCounted, p_key: Vector2i, size: float, cells: int, strides: Array, skirt: float, solid: bool) -> void:
 	key = p_key
+	_settled = gen.keeps.size()
 	# (Every point that is asked about: one more all round for the normals, plants look 2 m on.)
 	_gen = gen.around(Rect2(Vector2(key) * size, Vector2.ONE * size).grow(size / cells + 2.0))
 	_size = size
@@ -68,6 +98,12 @@ func _init(gen: RefCounted, p_key: Vector2i, size: float, cells: int, strides: A
 	_solid = solid
 	_heights.resize((cells + 3) * (cells + 3))  # one extra on every side, for the normals
 	_gaps.resize(_heights.size())
+	_lands.resize(_heights.size())
+	_marshes.resize(_heights.size())
+	if solid:
+		_clear.resize((cells + 1) * (cells + 1))
+		has.resize(CARD_SQUARES * CARD_SQUARES)
+		_growers = Plants.growers()
 	_floor.resize(_heights.size())
 	_floor.fill(0)
 	_seen.resize(cells * cells)
@@ -78,7 +114,7 @@ func _init(gen: RefCounted, p_key: Vector2i, size: float, cells: int, strides: A
 
 ## Would it be the same worked out again? (What is kept clear of plants is known late.)
 func is_as_it_would_be(gen: RefCounted) -> bool:
-	return is_same(_gen.bare, gen.bare)
+	return is_same(_gen.bare, gen.bare) and _settled == gen.keeps.size()
 
 
 ## Works until it is done (true) or, given one, until this time (Time.get_ticks_usec()).
@@ -91,12 +127,22 @@ func advance(until := 0) -> bool:
 					_stage = DONE  # all of it under the sea
 			POINTS:
 				_row_of_points(_row)
-				if _next_row(_cells + 1):
+				_next_row(_cells + 1)
+			KEEPS:
+				if _row < _gen.keeps.size() and _solid:
+					_keep_clear(_gen.keeps[_row])
+				elif _row < _gen.keeps.size() + _gen.bare.size() and _solid:
+					_keep_clear(_strip(_gen.bare[_row - _gen.keeps.size()], -4.0, RAMP.x, RAMP.y))
+				if _next_row(_gen.keeps.size() + _gen.bare.size() if _solid else 0):
 					_hang_skirt()
 			CELLS:
 				_row_of_cells(_row)
+				if _solid:
+					_row_of_card(_row)
 				if _next_row(_cells):
 					_close_up()
+					for strip: Dictionary in _gen.bare if _solid else []:
+						_keep_clear(_strip(strip, strip["from"], strip["to"], strip["wide"]))
 					if not _solid:
 						_stage = DONE
 			PLANTS:
@@ -127,10 +173,13 @@ func _heights_of(j: int, piece: int) -> void:
 			_floor[j * n + i] = 1
 		_highest = maxf(_highest, _gen.city_height)
 		return
+	_grows = true
 	for i in range(first, beyond):
 		var h: float = _gen.height(key.x * _size + (i - 1) * _step, z)
 		_heights[j * n + i] = h
 		_gaps[j * n + i] = _gen.gap_was
+		_lands[j * n + i] = _gen.land_was
+		_marshes[j * n + i] = _gen.marsh_was
 		_highest = maxf(_highest, h)
 
 
@@ -143,13 +192,55 @@ func _row_of_points(j: int) -> void:
 		if _floor[at]:
 			verts.append(Vector3(key.x * _size + i * _step, h, z))
 			normals.append(Vector3.UP)
-			colors.append(_gen.PAVED)
+			colors.append(Color(0.0, 0.0, 0.0, 0.0))
+			if _solid:
+				_clear[j * (_cells + 1) + i] = -100.0
 			continue
 		var normal := Vector3(_heights[at - 1] - _heights[at + 1], 2.0 * _step, _heights[at - n] - _heights[at + n]).normalized()
 		var x := key.x * _size + i * _step
 		verts.append(Vector3(x, h, z))
 		normals.append(normal)
-		colors.append(_gen.ground_color(x, z, h, (1.0 - normal.y) * 4.0, _gaps[at]))
+		var made_of: Color = _gen.makeup(x, z, h - _gen.sea_level, _gaps[at], _lands[at], _marshes[at])
+		colors.append(made_of)
+		if _solid:
+			_clear[j * (_cells + 1) + i] = made_of.a * (WorldGen.OFF - WorldGen.ONTO) + WorldGen.ONTO
+
+
+## Of the way over a ramp, from so far to so far along it. (Grass grows there but for under the
+## ramp itself; no tree does.)
+static func _strip(over: Dictionary, from: float, to: float, wide: float) -> WorldGen.Keep:
+	return WorldGen.Keep.new(over["at"] + over["ahead"] * (from + to) * 0.5, over["ahead"], Vector2((to - from) * 0.5, wide), -INF)
+
+
+## One of the places that are kept clear, for the points of the tile it reaches.
+func _keep_clear(one: WorldGen.Keep) -> void:
+	var corner := Vector2(key) * _size
+	var low := ((one.at - corner - Vector2.ONE * one.far) / _step).ceil().max(Vector2.ZERO)
+	var high := ((one.at - corner + Vector2.ONE * one.far) / _step).floor().min(Vector2.ONE * _cells)
+	for j in range(int(low.y), int(high.y) + 1):
+		for i in range(int(low.x), int(high.x) + 1):
+			var at := j * (_cells + 1) + i
+			var off := one.off(corner + Vector2(i, j) * _step)
+			if off < _clear[at]:
+				_clear[at] = off
+			if one.worn > -INF:
+				# (Trodden, never paved: what is paved there lies on the ground.)
+				var worn := WorldGen.paved_as(maxf(off + 1.6 - one.worn, 0.0))
+				if worn < colors[at].a:
+					var made_of := colors[at]
+					made_of.a = worn
+					colors[at] = made_of
+
+
+func _row_of_card(j: int) -> void:
+	if not _grows:
+		return
+	var from := j * (_cells + 1)
+	for at in range(from, from + _cells):
+		var made_of := colors[at]
+		card.append_array([verts[at].y, _clear[at], made_of.g, made_of.b - made_of.r])
+		if _clear[at] > 0.0 and verts[at].y > _gen.sea_level - 1.0:
+			has[j * CARD_SQUARES / _cells * CARD_SQUARES + (at - from) * CARD_SQUARES / _cells] |= HAS_GROUND | (HAS_WOOD if made_of.g > 0.2 else 0) | (HAS_MUD if made_of.b > 0.3 else 0) | (HAS_SAND if made_of.r > 0.25 else 0)
 
 
 ## The four sides again (north, south, west, east), lower.
@@ -241,53 +332,134 @@ func _close_up() -> void:
 					indices[k].append_array([a, b, hem, b, hem + stride, hem])
 
 
-## Where plants stand never changes: the dice are the tile's own, thrown in the same order.
+## Where plants stand never changes: each place for one throws its own dice, always the same.
 func _plants_of(j: int, piece: int) -> void:
-	if j == 0 and piece == 0:
-		_rng.seed = hash(key)
 	var n := int(_size / PLANT_SPACING)
+	var apart := _size / n
 	var first := n * piece / PIECES
 	var beyond := n * (piece + 1) / PIECES
-	if _gen.is_floor(key.x * _size + first * PLANT_SPACING, key.x * _size + beyond * PLANT_SPACING, key.y * _size + (j + 0.5) * PLANT_SPACING):
-		for i in (beyond - first) * 2:
-			_rng.randf()  # (the dice thrown for them all the same)
+	if not _grows or _gen.is_floor(key.x * _size + first * apart, key.x * _size + beyond * apart, key.y * _size + (j + 0.5) * apart):
 		return
+	var wide := _cells + 1
 	for i in range(first, beyond):
-		var x := key.x * _size + (i + _rng.randf()) * PLANT_SPACING
-		var z := key.y * _size + (j + _rng.randf()) * PLANT_SPACING
-		var h: float = _gen.height(x, z)
-		var gap: float = _gen.gap_was
-		if _gen.vegetation(x, z, h, 0.0, gap) == "":
-			continue  # (nor on a slope, and that takes two more heights to know)
-		var rise_x: float = (_gen.height(x + 2.0, z) - h) * 0.5
-		var rise_z: float = (_gen.height(x, z + 2.0) - h) * 0.5
-		var slope := absf(rise_x) + absf(rise_z)
-		var kind: String = _gen.vegetation(x, z, h, slope, gap)
-		if kind == "" or (kind == "palm" and _rng.randf() > 0.25) or (kind == "mangrove" and _rng.randf() > 0.45):
+		_rng.seed = hash(Vector4i(key.x, key.y, i, j))
+		var x := (i + _rng.randf()) * apart
+		var z := (j + _rng.randf()) * apart
+		var luck := _rng.randf()
+		var turn := _rng.randf() * TAU
+		var grown := _rng.randf()
+		# The ground there as the tile has it: its cell, and how far across that.
+		var ci := mini(int(x / _step), _cells - 1)
+		var cj := mini(int(z / _step), _cells - 1)
+		var u := x / _step - ci
+		var v := z / _step - cj
+		var at := cj * wide + ci
+		var clear := lerpf(lerpf(_clear[at], _clear[at + 1], u), lerpf(_clear[at + wide], _clear[at + wide + 1], u), v)
+		if clear < 2.0:
 			continue
-		var turn := Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * _rng.randf_range(0.8, 1.25))
-		_plant(kind, turn, Vector3(x, h - 0.2, z), Vector2(rise_x, rise_z))
+		var beside := verts[at + 1].y
+		var below := verts[at + wide].y
+		var rise := Vector2.ZERO
+		var h := 0.0
+		if u + v <= 1.0:
+			rise = Vector2(beside - verts[at].y, below - verts[at].y) / _step
+			h = verts[at].y + (rise.x * u + rise.y * v) * _step
+		else:
+			var across := verts[at + wide + 1].y
+			rise = Vector2(across - below, across - beside) / _step
+			h = across - (rise.x * (1.0 - u) + rise.y * (1.0 - v)) * _step
+		var over: float = h - _gen.sea_level
+		if over < -1.0:
+			continue
+		x += key.x * _size
+		z += key.y * _size
+		var gap := _gaps[(cj + 1) * (_cells + 3) + ci + 1]
+		if gap < OFF_CITY or (gap < WorldGen.BEACH * 1.6 and _gen._shore(x, z, gap) != Vector2.ZERO):
+			continue
+		var made_of := colors[at].lerp(colors[at + 1], u).lerp(colors[at + wide].lerp(colors[at + wide + 1], u), v)
+		var kind := _which(_place(made_of, x, z), luck, _gen.stand(x, z), over, absf(rise.x) + absf(rise.y), clear)
+		if kind:
+			_plant(kind, Basis(Vector3.UP, turn).scaled(Vector3.ONE * lerpf(kind.size.x, kind.size.y, grown)), Vector3(x, h - 0.12, z), rise)
 
 
-func _plant(kind: String, turn: Basis, at: Vector3, rise: Vector2) -> void:
-	if not plants.has(kind):
-		var squares := []
-		for k in PLANT_SQUARES * PLANT_SQUARES:
-			squares.append(PackedFloat32Array())
-		plants[kind] = squares
+## Which of Plants.PLACES it is, or -1: too near a street of a town, or a yard.
+func _place(made_of: Color, x: float, z: float) -> int:
+	if _gen.roads:
+		if _gen.roads.on_yard(x, z, 5.0):
+			return -1
+		for i in range(0, _gen.roads._towns.size(), 4):
+			var reach: float = _gen.roads._towns[i + 2] + 18.0
+			if Vector2(x, z).distance_squared_to(Vector2(_gen.roads._towns[i], _gen.roads._towns[i + 1])) < reach * reach:
+				return 2 if _gen.road_distance(x, z) > OFF_STREET else -1
+	if made_of.b > 0.45:
+		return 0
+	if made_of.r > 0.3:
+		return 1
+	return 3 if made_of.g > 0.5 else 4 if made_of.g > 0.12 else 5
+
+
+## Who has the luck there, or null.
+func _which(place: int, luck: float, stand: float, over: float, slope: float, clear: float) -> Plants.Grower:
+	if place < 0:
+		return null
+	var so_far := 0.0
+	for one: Plants.Grower in _growers[place]:
+		if over < one.height.x or over > one.height.y or slope < one.slope.x or slope > one.slope.y:
+			continue
+		so_far += one.share * smoothstep(one.stand.x - STANDS_BLEND, one.stand.x + STANDS_BLEND, stand) * (1.0 - smoothstep(one.stand.y - STANDS_BLEND, one.stand.y + STANDS_BLEND, stand))
+		if luck < so_far:
+			return one if clear >= one.needs else null
+	return null
+
+
+func _plant(kind: Plants.Grower, turn: Basis, at: Vector3, rise: Vector2) -> void:
+	if not plants.has(kind.id):
+		plants[kind.id] = _buffers(PLANT_SQUARES)
+	if shades.is_empty():
+		shades = _buffers(FAR_SQUARES)
+		stand_ins = _buffers(FAR_SQUARES)
 	# No two alike: a little taller or wider, yellower or bluer, by where they stand.
 	var one := absf(fposmod(at.x * 0.731 + at.z * 0.379, 1.0))
 	var two := absf(fposmod(at.x * 0.417 - at.z * 0.863, 1.0))
 	var b := turn.scaled(Vector3(1.0, lerpf(0.88, 1.18, one), 1.0))
-	var shade := lerpf(0.8, 1.12, two)
-	var across := clampi(int((at.x / _size - key.x) * PLANT_SQUARES), 0, PLANT_SQUARES - 1)
-	var down := clampi(int((at.z / _size - key.y) * PLANT_SQUARES), 0, PLANT_SQUARES - 1)
-	var square := down * PLANT_SQUARES + across
-	if shades.is_empty():
-		shades.resize(PLANT_SQUARES * PLANT_SQUARES)
-	var wide: float = PLANT_SHADES[kind] * turn.x.length()
-	shades[square].append_array(GroundShade.patch(at + Vector3.UP * 0.25, Vector3(1, rise.x, 0) * wide * 0.15,
-			Vector3(0, rise.y, 1) * wide * 0.15, wide * 0.85, 0.5, SHADES_FAR))
-	plants[kind][square].append_array([
+	var shade := lerpf(0.78, 1.14, two)
+	var square := _square(at, PLANT_SQUARES)
+	var far := _square(at, FAR_SQUARES)
+	var big := turn.x.length()
+	var wide := kind.shade * big
+	shades[far].append_array(GroundShade.patch(at + Vector3.UP * 0.17, Vector3(1, rise.x, 0) * wide * 0.15,
+			Vector3(0, rise.y, 1) * wide * 0.15, wide * 0.85, 0.5, SHADES_FAR, minf(kind.trunk * 1.5 / kind.shade, 0.55)))
+	var how := PackedFloat32Array([
 		b.x.x, b.y.x, b.z.x, at.x, b.x.y, b.y.y, b.z.y, at.y, b.x.z, b.y.z, b.z.z, at.z,
-		shade * lerpf(0.9, 1.15, one), shade, shade * 0.95, 1.0])
+		shade * lerpf(0.88, 1.2, one), shade, shade * 0.95, 1.0])
+	plants[kind.id][square].append_array(how)
+	if kind.from_afar:
+		how[15] = kind.nth * Plants.KIND_STEP
+		stand_ins[far].append_array(how)
+
+
+## Does any tree on it stand within so many metres of a place?
+func has_tree(at: Vector2, within: float) -> bool:
+	var low := ((at - Vector2.ONE * within) / _size - Vector2(key)) * PLANT_SQUARES
+	var high := ((at + Vector2.ONE * within) / _size - Vector2(key)) * PLANT_SQUARES
+	for j in range(maxi(floori(low.y), 0), mini(floori(high.y) + 1, PLANT_SQUARES)):
+		for i in range(maxi(floori(low.x), 0), mini(floori(high.x) + 1, PLANT_SQUARES)):
+			for id: String in plants:
+				var square: PackedFloat32Array = plants[id][j * PLANT_SQUARES + i]
+				for k in range(0, square.size(), 16):
+					if at.distance_squared_to(Vector2(square[k + 3], square[k + 11])) < within * within:
+						return true
+	return false
+
+
+static func _buffers(side: int) -> Array[PackedFloat32Array]:
+	var out: Array[PackedFloat32Array] = []
+	for k in side * side:
+		out.append(PackedFloat32Array())
+	return out
+
+
+## Which square of so many to a side a place is in.
+func _square(at: Vector3, side: int) -> int:
+	var across := clampi(int((at.x / _size - key.x) * side), 0, side - 1)
+	return clampi(int((at.z / _size - key.y) * side), 0, side - 1) * side + across

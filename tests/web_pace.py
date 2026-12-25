@@ -271,6 +271,36 @@ def turns_of(got: dict, stretch: dict) -> list:
     return [(at, took) for at, took in got["turns"] if begin <= at and at + took <= end and took > 0.5]
 
 
+# How evenly things move. What is drawn at one place in one picture and at another in the next has
+# gone some way in the time between the two: that is a speed, and the same thing's speed over the
+# WINDOW of pictures round it is what the eye follows. A picture judders when the one is off the
+# other by more than OFF: it stands still, or jumps. (By when the pictures were begun. When each
+# is seen the page cannot know: only the browser's own trace says, and it is not what one would
+# work out from when the picture was done.)
+OFF, WINDOW, MOVES, PUT = 0.25, 5, 1.0, 5.0  # share, pictures, m/s, m (further in one picture: put there)
+SEEN = {"camera": (9, None), "you": (12, 18), "a car": (15, 19)}  # where in a frame its place is, and who it is
+
+
+def evenness(stretch: dict) -> dict:
+    """What is seen -> (share of pictures that judder, how far off they are in the mean (rms), pictures)."""
+    frames = [frame for frame in stretch["frames"] if len(frame) > 19]
+    out, half = {}, WINDOW // 2
+    for name, (at, who) in SEEN.items():
+        off = []
+        for k in range(half + 1, len(frames) - half):
+            about = frames[k - half - 1:k + half + 1]
+            if who is not None and len({frame[who] for frame in about}) > 1 or not any(frames[k][at:at + 3]):
+                continue
+            gone = [math.dist(one[at:at + 3], next_[at:at + 3]) for one, next_ in zip(about, about[1:])]
+            took = [(next_[8] - one[8]) / 1e6 for one, next_ in zip(about, about[1:])]
+            usual = sum(gone) / sum(took)
+            if max(gone) <= PUT and usual > MOVES:
+                off.append(gone[half] / took[half] / usual - 1)
+        if len(off) >= FEW:
+            out[name] = (sum(abs(one) > OFF for one in off) / len(off), math.sqrt(statistics.mean(one * one for one in off)), len(off))
+    return out
+
+
 def report(got: dict) -> list:
     lines = ["| stretch | frames | steps a frame | work: median | 95 % | worst | " + " | ".join(PARTS) + " | between frames: median | 95 % | over 50 ms | thread busy | yardstick | metres | s still | cars taken |",
              "|---|" + "---|" * (16 + len(PARTS) - 2)]
@@ -287,6 +317,9 @@ def report(got: dict) -> list:
         lines.append(f"| {one['stretch']} | {len(frames)} | {statistics.mean(f[1] for f in frames):.1f} | {share(turns, 0.5):.1f} | {share(turns, 0.95):.1f} | {max(turns, default=0):.0f} | "
                      + " | ".join(f"{part:.1f}" for part in parts)
                      + f" | {share(between, 0.5):.0f} | {share(between, 0.95):.0f} | {sum(t > 50 for t in turns)} | {busy:.0f} % | {one['yardstick']:.1f} | {one['metres']} | {one['still']} | {one['taken']} |")
+    lines += ["", f"Pictures that judder (off their speed by more than {OFF:.0%}; in brackets the mean, rms):", ""]
+    for one in got["stretches"]:
+        lines.append(f"- {one['stretch']}: " + ("; ".join(f"{name} {share_:.1%} ({rms:.2f})" for name, (share_, rms, _) in evenness(one).items()) or "nothing moves"))
     lines.append("")
     lines.append(f"- sounds begun, or come round again: {got['sounds']['begun']}, {got['sounds']['silent']} of them with nothing in them")
     if got["programs"] and got["marks"]:

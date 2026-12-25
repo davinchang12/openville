@@ -169,11 +169,11 @@ func _keep() -> void:
 		"cast": {}, "cars": {}, "taken": _taken.keys(), "opened": _opened.duplicate(), "passes": _passes.duplicate(), "sky": _sky,
 	}
 	for name_: String in _cast:
-		var one: Node3D = _cast[name_]
+		var one: Variant = _cast[name_]
 		if is_instance_valid(one):
 			kept["cast"][name_] = {"pos": _vec(one.global_position), "yaw": snappedf(one.rotation.y, 0.01), "down": one.down(), "along": one.order == "follow", "health": one.health, "pose": one.idle_pose, "wheel": _name_of_car(one.driving())}
 	for name_: String in _cars:
-		var one: Node3D = _cars[name_]
+		var one: Variant = _cars[name_]
 		if is_instance_valid(one):
 			kept["cars"][name_] = {"pos": _vec(one.global_position), "yaw": snappedf(one.rotation.y, 0.01), "health": one.health if one.get("health") != null else 100.0, "vehicle": one.vehicle_id, "paint": one.paint}
 	checkpoint.emit()
@@ -204,10 +204,10 @@ func put_away() -> void:
 	stop_asking()
 	hold_phone(false)
 	_lines.clear()
-	for one: Node3D in _cast.values() + _things.values():
+	for one: Variant in _cast.values() + _things.values():
 		if is_instance_valid(one):
 			one.queue_free()
-	for one: Node3D in _cars.values():
+	for one: Variant in _cars.values():
 		if not is_instance_valid(one):
 			continue
 		if one == world.player.vehicle:

@@ -9,6 +9,10 @@ extends Node3D
 ##   around the player, with collision and trees. They are worked out (terrain_tile.gd) on a
 ##   worker thread as the player moves, or a little each frame where there are no threads,
 ##   so crossing the island doesn't stutter.
+## - Trees near you are drawn in full, kind by kind, and all of them further off as simple
+##   shapes, whatever their kind in one draw for a quarter of a tile (plants.gd). Which of
+##   the two a tree is, it knows by itself (swaps.gdshaderinc). What grows low is about you
+##   only (undergrowth.gd).
 ## - However slow that is, there is ground to stand on: where a near tile is still missing
 ##   under whoever the terrain follows, or just ahead of them, a small patch of its
 ##   collision is laid at once.
@@ -18,6 +22,7 @@ const Plants := preload("res://core/plants.gd")
 const Quality := preload("res://core/quality.gd")
 const GroundShade := preload("res://core/ground_shade.gd")
 const Screen := preload("res://core/screen.gd")
+const Undergrowth := preload("res://core/undergrowth.gd")
 
 const TILE := 256.0
 const FAR_CELLS := 16
@@ -33,10 +38,14 @@ const FAR_COARSER := {2: 5.0, 4: 16.0}
 const FAR_SKIRT := 12.0
 const NEAR_SKIRT := 2.0
 
-## Plants are drawn in full up to here (m, from the middle of their square, which is 90 m
-## from its corners), and then as simple shapes as far as they are drawn.
-const PLANTS_NEAR := 120.0
+## Trees are drawn in full about so far (m), and on a device with less to spare a little less
+## far, but never nearer than LEAST: there you would see the simple shape for what it is.
+const PLANTS_NEAR := 70.0
+const PLANTS_NEAR_LEAST := 36.0
+## And so far as simple shapes.
 const PLANTS_FAR := 430.0
+## Meta of what draws trees: true for those in full.
+const IN_FULL := &"in_full"
 
 ## Where there are no threads: how long a frame may work on a tile, and when pictures come
 ## late as it is.
@@ -79,6 +88,10 @@ var _task_id := -1
 var _ground: StaticBody3D  # of the tile that is being put in the world, until it is
 var _slice := SLICE_USEC
 var _last_frame := 0
+var _waited := 0  # so many pictures there was no room for the next plants
+var _swap := PLANTS_NEAR
+var _reach := PLANTS_FAR
+var _undergrowth: Undergrowth
 
 
 func setup(p_gen: RefCounted) -> void:
@@ -87,6 +100,10 @@ func setup(p_gen: RefCounted) -> void:
 	var world_min: Vector2 = gen.origin - Vector2.ONE * gen.size * 0.5
 	_first_tile = Vector2i(floori(world_min.x / TILE), floori(world_min.y / TILE))
 	_material = Materials.land_material(gen.sea_level)
+	_undergrowth = Undergrowth.new()
+	_undergrowth.name = "Undergrowth"
+	add_child(_undergrowth)
+	_undergrowth.setup(gen, TILE, NEAR_CELLS)
 	for ix in tiles_per_side:
 		for iz in tiles_per_side:
 			var t := _first_tile + Vector2i(ix, iz)
@@ -146,11 +163,26 @@ func build_near_now(pos: Vector3) -> void:
 			_finish_tile()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	var subject := _subject()
 	if subject:
 		_update_wanted(subject.global_position)
-		_work(Time.get_ticks_usec() + _next_slice())
+		var until := Time.get_ticks_usec() + _next_slice()
+		# (Trees can wait for a picture nobody else builds much in; the ground cannot.)
+		if _tile or _left.is_empty():
+			_work(until)
+		elif Screen.has_room(_waited):
+			_waited = 0
+			var began := Time.get_ticks_usec()
+			_work(until)
+			Screen.spend(Time.get_ticks_usec() - began)
+		else:
+			_waited += 1
+	var camera := get_viewport().get_camera_3d()
+	if camera:
+		var eye := camera.global_position
+		RenderingServer.global_shader_parameter_set("eye_now", Vector4(eye.x, eye.y, eye.z, camera.global_rotation.y))
+		_undergrowth.look_from(eye, delta)
 
 
 ## Half as long after a picture that came late, and then a little longer with each that did not.
@@ -237,6 +269,7 @@ func _finish_tile() -> void:
 	for from in range(0, _tile.faces.size(), FACES_AT_ONCE):
 		_left.append(_stand_on.bind(_ground, _tile.faces.slice(from, from + FACES_AT_ONCE)))
 	_left.append(_install.bind(_tile))
+	_left.append(_plant_from_afar.bind(_tile))
 	for kind: String in _tile.plants:
 		_left.append(_plant.bind(_tile, kind))
 
@@ -259,8 +292,20 @@ func _install(tile: Tile) -> void:
 
 
 func _plant(tile: Tile, kind: String) -> void:
-	if _near.has(tile.key):
-		_add_plants(_near[tile.key], {kind: tile.plants[kind]})
+	if not _near.has(tile.key):
+		return
+	for square: PackedFloat32Array in tile.plants[kind]:
+		if not square.is_empty():
+			_draw_plants(tile.key, square, Plants.mesh(kind, true), Plants.near_material(), true)
+
+
+func _plant_from_afar(tile: Tile) -> void:
+	if not _near.has(tile.key):
+		return
+	for square in tile.stand_ins:
+		if not square.is_empty():
+			var many := _draw_plants(tile.key, square, Plants.stand_in(), Plants.stand_in_material(), false)
+			many.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _is_wanted(key: Vector2i) -> bool:
@@ -273,10 +318,12 @@ func _update_wanted(pos: Vector3) -> void:
 	if t == _player_tile:
 		return
 	_player_tile = t
+	_undergrowth.stand_on(t)
 	for key: Vector2i in _near.keys():
 		if not _is_wanted(key):
 			_near[key].queue_free()
 			_near.erase(key)
+			_undergrowth.take_up(key)
 			_show_far_round(key)
 	for key: Vector2i in _patches.keys():
 		if not _is_wanted(_tile_of_patch(key)):
@@ -306,6 +353,7 @@ func _install_near(tile: Tile) -> void:
 			node.add_child(shade)
 	add_child(node)
 	_near[tile.key] = node
+	_undergrowth.lay(tile.key, tile.card, tile.has)
 	_show_far_round(tile.key)
 	for key: Vector2i in _patches.keys():
 		if _tile_of_patch(key) == tile.key:
@@ -411,33 +459,67 @@ func _take_up_patch(key: Vector2i) -> void:
 
 # --- Plants -------------------------------------------------------------------------------
 
-func _add_plants(node: Node3D, plants: Dictionary) -> void:
-	for kind: String in plants:
-		for square: PackedFloat32Array in plants[kind]:
-			if square.is_empty():
-				continue
-			var near := _plant_instance(kind, square, true)
-			near.visibility_range_end = PLANTS_NEAR
-			near.visibility_range_end_margin = 5.0
-			near.set_meta(Quality.SWAPS_AT, PLANTS_NEAR)
-			node.add_child(near)
-			var far := _plant_instance(kind, square, false)
-			far.visibility_range_begin = PLANTS_NEAR
-			far.visibility_range_begin_margin = 5.0
-			far.set_meta(Quality.SWAPS_AT, PLANTS_NEAR)
-			far.visibility_range_end = PLANTS_FAR
-			far.visibility_range_end_margin = 10.0
-			far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			node.add_child(far)
+func _draw_plants(key: Vector2i, square: PackedFloat32Array, mesh: Mesh, look: Material, in_full: bool) -> MultiMeshInstance3D:
+	var many := MultiMeshInstance3D.new()
+	many.multimesh = MultiMesh.new()
+	many.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	many.multimesh.use_colors = true
+	many.multimesh.mesh = mesh
+	many.multimesh.instance_count = square.size() / 16
+	many.multimesh.buffer = square
+	many.material_override = look
+	many.set_meta(IN_FULL, in_full)
+	_set_how_far(many)
+	_near[key].add_child(many)
+	return many
 
 
-static func _plant_instance(kind: String, square: PackedFloat32Array, near: bool) -> MultiMeshInstance3D:
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = true
-	mm.mesh = Plants.mesh(kind, near)
-	mm.instance_count = square.size() / 16
-	mm.buffer = square
-	var instance := MultiMeshInstance3D.new()
-	instance.multimesh = mm
-	return instance
+## Beyond this nothing of a square is left to draw: each plant in it is gone for good reason
+## (its stand-in's turn, or too far), from the furthest corner on.
+func _set_how_far(many: MultiMeshInstance3D) -> void:
+	var in_full: bool = many.get_meta(IN_FULL)
+	var end := _swap * 1.12 + TILE / Tile.PLANT_SQUARES * 0.75 if in_full else _reach + TILE / Tile.FAR_SQUARES * 0.75
+	many.visibility_range_end = end
+	end = many.visibility_range_end  # (as it is kept there, to the last digit: quality.gd compares them)
+	many.set_meta(Quality.SWAPS_AT, end)
+	if many.has_meta(Quality.RANGED):
+		many.set_meta(Quality.RANGED, [0.0, 0.0, end, 0.0])
+
+
+## How much there is room for (core/quality.gd, "detail").
+func fit(detail: float) -> void:
+	_swap = maxf(PLANTS_NEAR * detail, PLANTS_NEAR_LEAST)
+	_reach = PLANTS_FAR * detail
+	for look in looks():
+		look.set_shader_parameter("swap_at", _swap)
+	Plants.stand_in_material().set_shader_parameter("reach", _reach)
+	_undergrowth.fit(detail)
+	for tile: Node3D in _near.values():
+		for many in tile.get_children():
+			if many.has_meta(IN_FULL):
+				_set_how_far(many)
+
+
+## What trees are drawn with, near and far (core/shader_warmth.gd: at the title there may be
+## none about).
+static func looks() -> Array[ShaderMaterial]:
+	return [Plants.near_material(), Plants.stand_in_material()]
+
+
+## Does a tree stand within so many metres of a place? (Only of tiles that were near: no further
+## off is any of them there.)
+func has_tree(at: Vector3, within: float) -> bool:
+	var spot := Vector2(at.x, at.z)
+	var first := Vector2i(((spot - Vector2.ONE * within) / TILE).floor())
+	var last := Vector2i(((spot + Vector2.ONE * within) / TILE).floor())
+	for i in range(first.x, last.x + 1):
+		for j in range(first.y, last.y + 1):
+			var tile: Tile = _kept.get(Vector2i(i, j))
+			if tile and tile.has_tree(spot, within):
+				return true
+	return false
+
+
+## What grows low, for whoever checks where.
+func undergrowth() -> Undergrowth:
+	return _undergrowth

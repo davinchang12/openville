@@ -5,8 +5,8 @@ extends MeshInstance3D
 ## to blur anew at every change, so it is only told when the sky really looks different: a
 ## few times a minute by day, about once a second while the sun sets.
 ##
-## DayNight sets the values below afresh every frame, Weather then clouds them over, and
-## this node, later in the frame, shows what they came to.
+## DayNight sets the values below afresh, Weather then clouds them over, and this node, later
+## in the frame, shows what they came to.
 
 const Wind := preload("res://core/wind.gd")
 
@@ -36,6 +36,8 @@ var front_cover := 0.0
 ## Lightning, and which way it is (radians).
 var flash := 0.0
 var bolt := 0.0
+## Something here was set since it was last shown.
+var changed := true
 ## How much brighter than its colors the sky you see is.
 var gain := 1.0
 
@@ -73,7 +75,15 @@ func _init() -> void:
 
 
 func _process(_delta: float) -> void:
-	show_now()
+	if changed:
+		changed = false
+		show_now()
+
+
+## Only where the bank of cloud is by now.
+func put_front(to: float) -> void:
+	front = to
+	_seen.set_shader_parameter("front", to)
 
 
 func show_now() -> void:

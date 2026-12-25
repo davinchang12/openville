@@ -364,7 +364,7 @@ func _threat_near(within: float) -> bool:
 		if going.length() > 2.5 and to.dot(going) > 0.0 and (to - going.normalized() * to.dot(going.normalized())).length() < 3.2 and to.length() / 11.0 < most:
 			most = to.length() / 11.0
 			found = car
-	for hunter: Node3D in wildlife.hunters:
+	for hunter: Variant in wildlife.hunters:
 		if hunter != self and is_instance_valid(hunter) and hunter.alive() and kind in hunter.def["hunts"]:
 			var gap := _flat(hunter.global_position, at) / (26.0 if hunter.state != &"stalk" else 9.0)
 			if gap < most:
@@ -420,7 +420,7 @@ func startle(from: Vector3, tell := true) -> void:
 	_from = from
 	_call(&"alarm", 1.0)
 	if tell:
-		for one: Node3D in herd.get("members", []):
+		for one: Variant in herd.get("members", []):
 			if is_instance_valid(one) and one != self and one.state in [&"about", &"alert"] and _flat(one.global_position, global_position) < 40.0:
 				wildlife.soon(one, from, _dice.randf_range(0.05, 0.45))
 	if flies():

@@ -1,0 +1,19 @@
+{
+	"id": "base.sword_fern",
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors",
+	"kind": "cover",
+	"shape": "fern",
+	"leaf": ["2f5a2a", "7fa648"],
+	"size": [0.6, 1.2],
+	"apart": 2.1,
+	"reach": 38,
+	"share": 0.6,
+	"patchy": 0.65,
+	"clear": 1.2,
+	"wood": [0.45, 1],
+	"wet": [0, 0.8],
+	"sand": [0, 0.2],
+	"height": [0.5, 150],
+	"slope": [0, 0.7]
+}

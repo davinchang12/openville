@@ -112,7 +112,8 @@ func _add_block(b: Dictionary) -> void:
 			_shape(_unit("front"), (piece["at"] as Transform3D) * Transform3D(Basis.from_scale(Vector3(piece["length"], down, 1.0)), Vector3(float(piece["length"]) * 0.5, -down * 0.5, 0.5)), Color("a59c8c"), plain)
 	for lot: Dictionary in b["lots"]:
 		for m: Dictionary in Buildings.masses(lot):
-			_mass(lot["at"], m, int(lot["own"]), number, String(lot["kind"]) in ["shop", "hall"])
+			if not m.get("close", false):
+				_mass(lot["at"], m, int(m.get("own", lot["own"])), number, String(lot["kind"]) in ["shop", "hall"])
 	var palms: bool = "palm" in _lots.style_of(b["district"]).get("street_trees", []) or b["shore"] == "beach" or b["shore"] == "marina"
 	var crown := Transform3D(Basis.from_scale(Vector3(4.6, 2.4, 4.6)), Vector3(0, 7.3, 0)) if palms else Transform3D(Basis.from_scale(Vector3(4.4, 4.6, 4.4)), Vector3(0, 4.9, 0))
 	var stem := Transform3D(Basis.from_scale(Vector3(0.3, 7.4, 0.3) if palms else Vector3(0.36, 3.6, 0.36)), Vector3.ZERO)
@@ -131,17 +132,44 @@ func _mass(at: Transform3D, m: Dictionary, own: int, number: int, shops: bool) -
 	if m.has("shape"):
 		_shape(m["shape"], foot, color, code)
 		return
-	var stand := foot * Transform3D(Basis.from_scale(size), Vector3(0, size.y * 0.5, 0))
-	var up := maxf(1.0, roundf(size.y / float(m["floor"])))
-	for side: Array in [["front", size.x], ["side", size.z]]:
-		var wide := maxf(1.0, roundf(float(side[1]) / float(m["bay"])))
-		_shape(_unit(side[0]), stand, color, code, Transform2D(Vector2(wide, 0), Vector2(0, up), Vector2(SHOPS if shops else 0.0, 0)))
-	var hip := float(m["hip"]) > 0.0
-	var roof_code := code if look == 6 else MeshBatcher.face_code(PLAIN if hip else ROOF, own, number)
-	if hip:
-		_shape(Buildings.hip_roof(size, m["hip"], 0.4, m.get("ridge", false)), foot * Transform3D(Basis(), Vector3(0, size.y, 0)), m["roof"], roof_code)
+	var roof_code := code if look == Buildings.SHINES else MeshBatcher.face_code(ROOF, own, number)
+	if m.has("corners"):
+		_shape(Buildings.walls_of(m, 2), foot, color, code)
+		if not m.has("lid"):
+			_shape(_flat_roof(Buildings.outline(m, 0.0, 2)), foot * Transform3D(Basis(), Vector3(0, size.y, 0)), m["roof"], roof_code)
 	else:
-		_shape(_unit("top"), stand, m["roof"], roof_code, Transform2D(Vector2(size.z * 0.5, 0), Vector2(0, size.x * 0.5), Vector2.ZERO))
+		var stand := foot * Transform3D(Basis.from_scale(size), Vector3(0, size.y * 0.5, 0))
+		var first := float(m.get("first", 0))
+		var up := maxf(1.0, roundf(size.y / float(m["floor"])))
+		for side: Array in [["front", size.x], ["side", size.z]]:
+			var wide := maxf(1.0, roundf(float(side[1]) / float(m["bay"])))
+			_shape(_unit(side[0]), stand, color, code, Transform2D(Vector2(wide, 0), Vector2(0, up), Vector2(SHOPS if shops else 0.0, first)))
+		if not m.has("lid"):
+			_shape(_unit("top"), stand, m["roof"], roof_code, Transform2D(Vector2(size.z * 0.5, 0), Vector2(0, size.x * 0.5), Vector2.ZERO))
+	if m.has("lid"):
+		var lid := Buildings.lid_of(m, false)
+		var on := foot * Transform3D(Basis(), Vector3(0, size.y, 0))
+		_shape(lid[0], on, m["roof"], MeshBatcher.face_code(m.get("roof_look", PLAIN), own, number))
+		if not lid[2][0].is_empty():
+			_shape(lid[2], on, m.get("ends", color), MeshBatcher.face_code(PLAIN, own, number))
+
+
+## What is on top of walls that go round `outline`: UV as on a "top" (see _unit).
+static func _flat_roof(outline: Array) -> Array:
+	var points: PackedVector2Array = outline[0]
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var uv := PackedVector2Array()
+	for i in points.size():
+		var a := points[i]
+		var b := points[(i + 1) % points.size()]
+		if a.distance_squared_to(b) < 0.0001:
+			continue
+		var side := (b - a).normalized()
+		v.append_array([Vector3(a.x, 0, a.y), Vector3(b.x, 0, b.y), Vector3.ZERO])
+		n.append_array([Vector3.UP, Vector3.UP, Vector3.UP])
+		uv.append_array([Vector2.ZERO, Vector2.ZERO, Vector2(absf(a.cross(side)), 0)])
+	return [v, n, uv]
 
 
 func _shape(shape: Array, at: Transform3D, color: Color, code: float, windows := Transform2D(), to := _houses) -> void:

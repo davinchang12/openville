@@ -5,6 +5,7 @@ extends RefCounted
 const Tile := preload("res://core/terrain_tile.gd")
 const Terrain := preload("res://core/terrain.gd")
 const Screen := preload("res://core/screen.gd")
+const Wind := preload("res://core/wind.gd")
 
 var t: Node
 var main: Node
@@ -18,6 +19,7 @@ func run(kit: Node) -> void:
 	_a_piece_of_the_land()
 	_colours_at_the_edge()
 	_what_bobs()
+	await _the_light()
 	await _there_and_back()
 	await _what_there_is_to_use()
 	await _parked_far_off()
@@ -44,6 +46,7 @@ func _a_piece_of_the_land() -> void:
 		places.append(Vector2(dice.randf_range(-0.5, 0.5), dice.randf_range(-0.5, 0.5)) * gen.size)
 	var asked := 0
 	var wrong := 0
+	var such_as := ""
 	for place in places:
 		var piece := Rect2((place / Terrain.TILE).floor() * Terrain.TILE, Vector2.ONE * Terrain.TILE)
 		var near: RefCounted = gen.around(piece)
@@ -51,19 +54,28 @@ func _a_piece_of_the_land() -> void:
 			var at := piece.position + Vector2(dice.randf(), dice.randf()) * Terrain.TILE
 			var high: float = gen.height(at.x, at.y)
 			asked += 1
-			if near.height(at.x, at.y) != high or near.ground_color(at.x, at.y, high, 0.1) != gen.ground_color(at.x, at.y, high, 0.1) \
-					or near.vegetation(at.x, at.y, high, 0.1) != gen.vegetation(at.x, at.y, high, 0.1):
+			if near.height(at.x, at.y) != high or near.vegetation(at.x, at.y, high, 0.1) != gen.vegetation(at.x, at.y, high, 0.1) \
+					or _made_of(near, at) != _made_of(gen, at):
 				wrong += 1
-	t.check(asked > 3000 and wrong == 0, "a piece of the land by itself is what it is in the whole (%d points in %d places, %d wrong)" % [asked, places.size(), wrong])
+				such_as = "%s: %s and %s, %s and %s" % [at, near.height(at.x, at.y), high, _made_of(near, at), _made_of(gen, at)]
+	t.check(asked > 3000 and wrong == 0, "a piece of the land by itself is what it is in the whole (%d points in %d places, %d wrong) %s" % [asked, places.size(), wrong, such_as])
 
 
-## A tile hands on how far each of its points is from the city: its colours are those the land
-## has, along the city's edge and in the country.
+## What the ground is made of at a point, asked of the land itself.
+static func _made_of(gen: RefCounted, at: Vector2) -> Color:
+	var high: float = gen.height(at.x, at.y)
+	return gen.makeup(at.x, at.y, high - gen.sea_level, gen.gap_was, gen.land_was, gen.marsh_was)
+
+
+## A tile hands on how far each of its points is from the city: what it is made of is what the
+## land is made of, along the city's edge and in the country. (Round houses and in yards it is
+## worn besides: no further off paving than the land says.)
 func _colours_at_the_edge() -> void:
 	var gen: RefCounted = main.world_gen
 	var city: Rect2 = gen.city_rect
 	var asked := 0
 	var wrong := 0
+	var such_as := ""
 	for place: Vector2 in [city.position, city.end, Vector2(city.position.x, city.end.y), Vector2(city.end.x, city.position.y), city.get_center() + Vector2(0.0, city.size.y), city.end + Vector2(700.0, 0.0)]:
 		var tile := Tile.new(gen, Vector2i((place / Terrain.TILE).floor()), Terrain.TILE, 32, [1], 2.0, true)
 		tile.advance()
@@ -75,8 +87,12 @@ func _colours_at_the_edge() -> void:
 			asked += 1
 			var x: float = tile.key.x * Terrain.TILE + (i % 33) * Terrain.TILE / 32.0
 			var z: float = tile.key.y * Terrain.TILE + row * Terrain.TILE / 32.0
-			wrong += int(tile.colors[i] != PackedColorArray([gen.ground_color(x, z, tile._heights[at], (1.0 - tile.normals[i].y) * 4.0)])[0])
-	t.check(asked > 2000 and wrong == 0, "the ground by the city has the colours of the land there (%d points, %d otherwise)" % [asked, wrong])
+			var land := _made_of(gen, Vector2(x, z))
+			var here := tile.colors[i]
+			if absf(here.r - land.r) + absf(here.g - land.g) + absf(here.b - land.b) > 0.001 or here.a > land.a + 0.001:
+				wrong += 1
+				such_as = "%s: %s and %s" % [Vector2(x, z), here, land]
+	t.check(asked > 2000 and wrong == 0, "the ground by the city is made of what the land is there (%d points, %d otherwise) %s" % [asked, wrong, such_as])
 
 
 func _what_bobs() -> void:
@@ -84,6 +100,93 @@ func _what_bobs() -> void:
 	var still := items.filter(func(one: Node3D) -> bool: return not one.is_processing())
 	t.check(still.size() > 10 and items.all(func(one: Node3D) -> bool: return one.is_processing() == (one.def.get("animate", "") == "bob")),
 			"only what bobs is called in every picture (%d of %d things)" % [items.size() - still.size(), items.size()])
+
+
+## The light of a cloudy day set anew ten times a second is that of every picture, the wind goes
+## on in between, and lightning and the light under water are of every picture still.
+func _the_light() -> void:
+	var clock: Node = main.day_night
+	var weather: Node = main.weather
+	var hour: float = clock.time_of_day
+	var stood: bool = clock.paused
+	clock.paused = true
+	clock.set_time(13.0)
+	weather.at_once("overcast")
+	Screen.sparing = false
+	for i in 5:
+		await t.get_tree().process_frame
+	var asked := _lit()
+	Screen.sparing = true
+	await _until_it_rests(clock)
+	var went := 0.0
+	var made := 0
+	var other := 0
+	var still := 0
+	for i in 120:
+		var gusts := Wind.went
+		await t.get_tree().process_frame
+		went += main.get_process_delta_time()
+		made += int(clock._waited == 0.0)
+		still += int(Wind.went == gusts)
+		var now := _lit()
+		for k in now.size():
+			if absf(now[k] - asked[k]) > 0.004:
+				other += 1
+	t.check(made >= 1 and made * clock.EVERY <= went + 2.0 * clock.EVERY and other == 0 and still == 0,
+			"on a sparing device the light of a cloudy day is set %d times in %.1f s, the same as in every picture (%d values otherwise), and the wind never stands (%d of 120 pictures)" % [made, went, other, still])
+	weather._flash = 1.0
+	for i in 200:
+		await t.get_tree().process_frame
+		if clock.sky.flash > 0.0:
+			break
+	var fades := []
+	while clock.sky.flash > 0.0 and fades.size() < 200:
+		fades.append(clock.sky.flash)
+		await t.get_tree().process_frame
+	var stuck := range(1, fades.size()).filter(func(i: int) -> bool: return fades[i] >= fades[i - 1]).size()
+	t.check(not fades.is_empty() and stuck == 0, "and a flash of lightning fades from picture to picture (%d, %d of them like the one before)" % [fades.size(), stuck])
+	await _until_it_rests(clock)
+	weather.under_water = true
+	clock.hurries = true
+	var waited := 0
+	for i in 20:
+		await t.get_tree().process_frame
+		waited += int(clock._waited > 0.0)
+	weather.under_water = false
+	t.check(waited == 0, "under water, where it is darkened in place, it is set anew in every picture (%d of 20 not)" % waited)
+	weather.at_once("clear")
+	weather.forced = "overcast"
+	for i in 200:
+		await t.get_tree().process_frame
+		if clock.sky.front > 0.0:
+			break
+	var stops := 0
+	for i in 30:
+		var edge: float = clock.sky.front
+		await t.get_tree().process_frame
+		stops += int(clock.sky.front <= edge)
+	t.check(clock.sky.front > 0.0 and stops == 0, "a bank of cloud comes up from picture to picture (%.4f of the sky, %d of 30 pictures without)" % [clock.sky.front, stops])
+	Screen.sparing = false
+	weather.at_once("")
+	clock.set_time(hour)
+	clock.paused = stood
+
+
+func _until_it_rests(clock: Node) -> void:
+	for i in 200:
+		await t.get_tree().process_frame
+		if not clock.hurries:
+			return
+
+
+func _lit() -> Array[float]:
+	var sun: DirectionalLight3D = main.day_night.sun
+	var env: Environment = main.day_night.environment
+	var sky: Node3D = main.day_night.sky
+	var out: Array[float] = [sun.light_energy, env.ambient_light_energy, env.fog_density * 100.0, sky.cover, sky.stars]
+	for color: Color in [sun.light_color, env.ambient_light_color, env.fog_light_color, env.background_color, sky.zenith, sky.horizon, sky.cloud_lit]:
+		out.append_array([color.r, color.g, color.b])
+	return out
 
 
 ## Over the edge of a tile and back: the ground you left is there again, and not worked out anew,
@@ -130,10 +233,12 @@ func _what_there_is_to_use() -> void:
 	var found := 0
 	var asked := 0
 	var other := 0
-	for thing: Node3D in things.slice(0, 24):
+	for thing: Variant in things.slice(0, 24):
 		if not is_instance_valid(thing):
 			continue
 		for step in 12:
+			if not is_instance_valid(thing):
+				break
 			player.global_position = thing.global_position + Vector3(6.0 - step, 0.1, 0.4)
 			player.velocity = Vector3.ZERO
 			await t.get_tree().process_frame

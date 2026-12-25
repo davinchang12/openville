@@ -259,7 +259,7 @@ func _window(hole: Dictionary, glow: Color) -> void:
 			x0 - 0.18, x1 + 0.18, trim)
 	if look.get("hoods", false):
 		upper.box(x0 - 0.15, x1 + 0.15, y1 + 0.12, y1 + 0.2, -SKIN - 0.45, -SKIN, trim)
-	if look.get("shutters", false) and x1 <= upper.from + 0.01:
+	if look.get("shutters", false) and (x1 <= upper.from + 0.01 or x0 >= upper.from + upper.arc() - 0.01):
 		var shutter := accent.lerp(Color.WHITE, 0.15)
 		for side: float in [-1.0, 1.0]:
 			var x := x0 - 0.24 if side < 0.0 else x1 + 0.24

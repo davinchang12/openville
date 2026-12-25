@@ -19,6 +19,8 @@ const TRIES := 8
 ## Off the road by so much, and no further from one (m); level enough to stand about on (m in 3 m).
 const OFF_THE_ROAD := Vector2(30.0, 190.0)
 const LEVEL := 0.9
+## And no tree this near (m).
+const CLEAR := 3.5
 const DEEP := 3.5
 
 var world: Node
@@ -110,7 +112,7 @@ func _in_the_country() -> Dictionary:
 		if absf(gen.height(at.x + 3.0, at.z) - at.y) > LEVEL or absf(gen.height(at.x, at.z + 3.0) - at.y) > LEVEL:
 			continue
 		var gap := _flat(to_the_road(at), at)
-		if gap > OFF_THE_ROAD.x and gap < OFF_THE_ROAD.y:
+		if gap > OFF_THE_ROAD.x and gap < OFF_THE_ROAD.y and not world.terrain.has_tree(at, CLEAR):
 			return {"at": at, "yaw": rng.randf() * TAU}
 	return {}
 

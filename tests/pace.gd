@@ -59,6 +59,9 @@ var _freed_until := 0
 var _went := 0
 var _frames: Array[Array] = []
 var _hitches: Array[Array] = []
+var _drawn := []  # of the picture that is over: _what_is_seen
+var _other: Node3D
+var _look_to := NAN
 
 
 ## Calls every script's _process or _physics_process itself, before the engine would, and adds
@@ -228,6 +231,7 @@ func _play(stretch: String, seconds: float) -> void:
 			_targets.append(place.global_position)
 	_target = 0
 	_line.clear()
+	_look_to = NAN
 	_next = 0
 	_past = 0
 	_into = 0.0
@@ -391,6 +395,33 @@ func _on_draw() -> void:
 
 func _on_drawn() -> void:
 	_took[4] = Time.get_ticks_usec() - _draw_from
+	if _measuring:
+		_drawn = _what_is_seen()
+
+
+## When this picture was begun (us), and where in it are (m): the camera, you or what you
+## drive, and a car of the traffic that is seen (one behind the camera is moved only every so
+## often). By these tests/web_pace.py tells how evenly things move.
+func _what_is_seen() -> Array:
+	var you: Node3D = _player.vehicle if _player.vehicle else _player
+	var camera: Camera3D = _main.camera_rig._camera
+	if not is_instance_valid(_other) or not _other.is_inside_tree() or not camera.is_position_in_frustum(_other.global_position) or Engine.get_process_frames() % 60 == 0:
+		_other = null
+		var near := 60.0
+		for car: Node3D in get_tree().get_nodes_in_group(&"on_wheels"):
+			var off := car.global_position.distance_to(you.global_position)
+			if car != you and off < near and absf(car.get("speed")) > 3.0 and camera.is_position_in_frustum(car.global_position):
+				near = off
+				_other = car
+	var out := [_began]
+	for one: Node3D in [camera, you, _other]:
+		var at := one.global_position if one else Vector3.ZERO
+		out.append_array([snappedf(at.x, 0.0001), snappedf(at.y, 0.0001), snappedf(at.z, 0.0001)])
+	return out + [_number(you), _number(_other)]
+
+
+static func _number(one: Node3D) -> int:
+	return one.get_instance_id() % 1000003 if one else 0
 
 
 
@@ -400,7 +431,7 @@ func _new_frame(now: int) -> void:
 		var work := 0
 		for part in _took:
 			work += part
-		_frames.append([now - _began, _last_steps] + Array(_took) + [_added])
+		_frames.append([now - _began, _last_steps] + Array(_took) + [_added] + _drawn)
 		if work > 30000:
 			_hitches.append([_frames.size() - 1, _who_was_added, _who_took(), _rest])
 	for one in _each:
@@ -425,9 +456,12 @@ func _who_took() -> Dictionary:
 var _last_steps := 0
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	_last_steps = _steps
 	_steps = 0
+	if _measuring and not is_nan(_look_to):
+		# (A hand turns the camera from picture to picture, not in the game's steps.)
+		_main.camera_rig.yaw = lerp_angle(_main.camera_rig.yaw, _look_to, 1.0 - pow(0.9, delta * 60.0))
 
 
 func _on_added(node: Node) -> void:
@@ -481,7 +515,7 @@ func _walk() -> void:
 			_next = 0
 			_wait = 30
 		return
-	_main.camera_rig.yaw = lerp_angle(_main.camera_rig.yaw, _yaw(at, _line[_next]), 0.1)
+	_look_to = _yaw(at, _line[_next])
 	Input.action_press("move_forward")
 
 

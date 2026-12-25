@@ -49,14 +49,20 @@ void vertex() {
 	// (Drawn where it is, but a hand nearer, so uneven ground does not cut through it. Not in
 	// the city: there the ground is level, and it would lie on the floors of the shops.)
 	float level = step(abs((MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).y - 0.18), 0.006) * (1.0 - smoothstep(20.0, 60.0, off));
-	seen.xyz *= 1.0 - min(0.08 / max(off, 0.1), 0.2) * (1.0 - level);
+	// (What is wide and soft, as under a tree, lies over more of the ground's folds.)
+	float nearer = 0.08 + 0.035 * length(MODEL_MATRIX[0].xyz) * (1.0 - COLOR.r);
+	seen.xyz *= 1.0 - min(nearer / max(off, 0.1), 0.2) * (1.0 - level);
 	POSITION = PROJECTION_MATRIX * seen;
 }
 
 void fragment() {
 	vec2 out_from = max(abs(UV * 2.0 - 1.0) - COLOR.rg, 0.0) / max(1.0 - COLOR.rg, 0.001);
 	float edge = 1.0 - min(length(out_from), 1.0);
-	float dark = COLOR.a * edge * edge * (3.0 - 2.0 * edge) * (1.0 - smoothstep(0.6, 1.0, off / (COLOR.b * 400.0)));
+	// (It runs up to a trunk's foot and fades out under it: whole, it would lie over the bark, with an edge.)
+	float twos = floor(COLOR.a * 0.5);
+	float hollow = twos * 0.01;
+	float round_it = hollow > 0.0 ? smoothstep(hollow * 0.66, hollow, length(UV * 2.0 - 1.0)) : 1.0;
+	float dark = (COLOR.a - twos * 2.0) * round_it * edge * edge * (3.0 - 2.0 * edge) * (1.0 - smoothstep(0.6, 1.0, off / (COLOR.b * 400.0)));
 	// (Shade under the sky is blue, not black.)
 	ALBEDO = vec3(0.03, 0.05, 0.1);
 	ALPHA = dark;
@@ -97,14 +103,15 @@ var _looked_from := Vector3.INF
 # --- One patch, and many in one draw ------------------------------------------------------
 
 ## A patch as a MultiMesh's buffer has it. `across`, `along`: half of the thing's size, as
-## directions on the ground; `soft`: how far the edge goes beyond it (m).
-static func patch(at: Vector3, across: Vector3, along: Vector3, soft: float, dark: float, reach: float) -> PackedFloat32Array:
+## directions on the ground; `soft`: how far the edge goes beyond it (m); `dark`: 1 at most;
+## `hollow`: how much of its middle is left out, of all its width (0 to 1).
+static func patch(at: Vector3, across: Vector3, along: Vector3, soft: float, dark: float, reach: float, hollow := 0.0) -> PackedFloat32Array:
 	var wide := across.length()
 	var long := along.length()
 	var x := across / wide * (wide + soft) * 2.0
 	var z := along / long * (long + soft) * 2.0
 	return PackedFloat32Array([x.x, 0.0, z.x, at.x, x.y, 1.0, z.y, at.y, x.z, 0.0, z.z, at.z,
-		wide / (wide + soft), long / (long + soft), reach / FAR, dark])
+		wide / (wide + soft), long / (long + soft), reach / FAR, dark + 2.0 * roundf(hollow * 100.0)])  # (two in one number: `dark` is 1 at most)
 
 
 static func batch(buffer: PackedFloat32Array) -> MultiMeshInstance3D:
