@@ -17,6 +17,7 @@
     {"put": "produce", "at": 1.5, "by": "right", "wide": 1.2},
     {"put": "shelf", "at": 2.95, "by": "right", "of": "snacks", "wide": 1.35, "color": "#d8d6cf", "tall": 1.9, "deep": 0.36, "own": 5},
     {"put": "counter", "at": [0, 4.65], "wide": 3.0, "color": "#3f8f86", "top": "#efebe2", "till": -1.34, "top_look": "plain"},
+    {"put": "on_sale", "at": [-0.3, 4.55], "of": "sweets"},
     {"put": "sweet_jars", "at": [0.72, 4.62], "up": 1.027},
     {"put": "scales", "at": [1.22, 4.66], "up": 1.027},
     {"put": "fridge", "at": -1.95, "by": "back", "wide": 1.05},

@@ -18,6 +18,7 @@
     {"put": "freezer", "at": 1.55, "by": "right", "wide": 1.3},
     {"put": "shelf", "at": 3.0, "by": "right", "of": "snacks", "wide": 1.3, "color": "#8a5f3c", "tall": 1.9, "deep": 0.36, "own": 5},
     {"put": "counter", "at": [0, 4.65], "wide": 3.0, "color": "#2f5a78", "top": "#d9c9a8", "till": -1.34},
+    {"put": "on_sale", "at": [-0.3, 4.55], "of": "sweets"},
     {"put": "scales", "at": [1.15, 4.66], "up": 1.027},
     {"put": "fridge", "at": -1.95, "by": "back", "wide": 1.05, "own": 2},
     {"put": "shelf", "at": 0.45, "by": "back", "of": "harbour", "wide": 2.7, "tall": 0.97, "deep": 0.22, "up": 1.15, "color": "#8a5f3c", "own": 3},

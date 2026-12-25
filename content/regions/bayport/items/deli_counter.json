@@ -6,14 +6,7 @@
 	},
 	"model": {
 		"parts": [
-			{"type": "rounded", "size": [0.36, 0.02, 0.22], "offset": [0, 0.01, 0], "color": "wood", "material": "plastic", "radius": 0.008},
-			{"type": "capsule", "size": [0.085, 0.28, 0.085], "offset": [0, 0.05, 0], "color": "bun", "material": "plastic", "rot": [0, 0, 90]},
-			{"type": "rounded", "size": [0.25, 0.014, 0.11], "offset": [0, 0.072, 0], "color": "leaf", "material": "plastic", "radius": 0.0056},
-			{"type": "rounded", "size": [0.24, 0.014, 0.1], "offset": [0, 0.084, 0], "color": "ketchup", "material": "plastic", "radius": 0.0056},
-			{"type": "rounded", "size": [0.24, 0.012, 0.108], "offset": [0, 0.095, 0], "color": "yellow", "material": "plastic", "radius": 0.0048},
-			{"type": "capsule", "size": [0.085, 0.28, 0.085], "offset": [0, 0.115, 0], "color": "bun", "material": "plastic", "rot": [0, 0, 90]},
-			{"type": "cylinder", "size": [0.008, 0.09, 0.008], "offset": [0.05, 0.17, 0], "color": "wall_cream", "material": "plastic"},
-			{"type": "sphere", "size": [0.024, 0.024, 0.024], "offset": [0.05, 0.21, 0], "color": "olive", "material": "plastic"}
+			{"type": "rounded", "size": [0.36, 0.02, 0.22], "radius": 0.008, "offset": [0, 0.01, 0], "color": "wood", "material": "plastic"}
 		]
 	},
 	"tags": [

@@ -17,6 +17,7 @@
     {"put": "fridge", "at": 1.55, "by": "right", "wide": 1.1},
     {"put": "shelf", "at": 2.95, "by": "right", "of": "pantry", "wide": 1.35, "tall": 1.9, "deep": 0.36},
     {"put": "counter", "at": [0, 4.65], "wide": 3.0, "color": "#a5402f", "top": "#efebe2", "till": -1.34, "top_look": "stone", "glass": true, "of": "cheese"},
+    {"put": "on_sale", "at": [-0.3, 4.55], "of": "slice"},
     {"put": "pizzas", "at": [0.8, 4.65], "up": 1.027},
     {"put": "oven", "at": -1.85, "by": "back", "wide": 1.1},
     {"put": "shelf", "at": 0.5, "by": "back", "of": "pantry", "wide": 2.3, "tall": 0.56, "deep": 0.22, "up": 1.15, "own": 3},

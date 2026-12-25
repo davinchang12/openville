@@ -21,6 +21,7 @@
     {"put": "poster", "at": 2.15, "by": "right", "up": 1.9, "wide": 0.7, "tall": 0.7, "own": 3},
     {"put": "poster", "at": 4.7, "by": "left", "up": 1.75, "wide": 0.7, "tall": 0.95, "own": 4},
     {"put": "counter", "at": [0, 4.65], "wide": 3.0, "color": "#4a3324", "top": "#8a5f3c", "till": -1.34},
+    {"put": "on_sale", "at": [-0.3, 4.55], "of": "shirts"},
     {"put": "shelf", "at": 0.45, "by": "back", "of": "records", "wide": 2.5, "tall": 1.0, "deep": 0.24, "up": 1.15, "color": "#4a3324"},
     {"put": "speaker", "at": -2.0, "by": "back", "high": 2},
     {"put": "rug", "at": [0, 2.4], "wide": 1.1, "long": 2.2, "color": "#8c4a3a"}

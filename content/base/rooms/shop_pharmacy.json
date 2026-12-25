@@ -17,6 +17,7 @@
     {"put": "bench", "at": 2.95, "by": "right", "wide": 1.2, "color": "#7fb8a4"},
     {"put": "poster", "at": 2.95, "by": "right", "up": 1.75, "wide": 0.9, "tall": 0.65, "of": [0.42, 0.2, 0.3]},
     {"put": "counter", "at": [0, 4.65], "wide": 3.0, "color": "#7fb8a4", "top": "#f1efe8", "till": -1.34, "top_look": "plain"},
+    {"put": "on_sale", "at": [-0.3, 4.55], "of": "medicine"},
     {"put": "scales", "at": [1.15, 4.66], "up": 1.027},
     {"put": "shelf", "at": 0.45, "by": "back", "of": "medicine", "wide": 2.7, "tall": 0.97, "deep": 0.22, "up": 1.05, "color": "#f1efe8", "own": 8},
     {"put": "cross", "at": 0.45, "by": "back", "up": 2.5, "wide": 0.42},

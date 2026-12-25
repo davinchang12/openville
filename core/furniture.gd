@@ -1182,6 +1182,55 @@ static func desk_things(m: RoomMesh, p: Dictionary) -> void:
 	m.rod(Vector3(0.24, y + 0.012, -0.08), Vector3(0.28, y + 0.012, 0.07), 0.012, Color("35506e"), RoomMesh.PLAIN)
 
 
+## What lies ready where one pays, on and beside the thing itself (the shop's "counter" item: a
+## mat, a board, a plate, a bag, a shirt or a bell). "of": which; "up": as high as that lies.
+static func on_sale(m: RoomMesh, p: Dictionary) -> void:
+	if m.plain:
+		return
+	var disc: Array = RoomMesh.StreetKit.unit("disc")
+	m.push(Transform3D(Basis(), Vector3(0, float(p.get("up", 1.024)), 0)))
+	match String(p.get("of", "")):
+		"sweets":
+			m.hard(Vector3(0.085, 0.045, 0.16), Vector3(0.17, 0.035, -0.02), BLACK, RoomMesh.PLAIN, Vector3(-14, 0, 0))
+			m.hard(Vector3(0.062, 0.006, 0.045), Vector3(0.17, 0.069, 0.03), Color("9fdcc8"), RoomMesh.PLAIN, Vector3(-14, 0, 0), 0.4)
+			for k in 4:
+				m.drum(Vector3(0.024, 0.005, 0.024), Vector3(-0.12 + k * 0.03, 0.015, -0.05 + (k % 2) * 0.028), [Color("d9b04a"), CHROME][k % 2], RoomMesh.METAL, 0.0, 10)
+			for k in 3:
+				m.hard(Vector3(0.14, 0.03, 0.04), Vector3([0.0, -0.01, -0.16][k], [0.015, 0.045, 0.015][k], 0.095), [GOODS[0], GOODS[1], GOODS[2]][k], RoomMesh.PLAIN, Vector3(0, [0, 8, -5][k], 0))
+		"sandwich":
+			for k in 2:
+				m.ball(Vector3(0.3, 0.062, 0.095), Vector3(0, 0.047 + k * 0.058, 0), Color("d29a58"))
+			m.hard(Vector3(0.26, 0.012, 0.112), Vector3(0, 0.063, 0), Color("6fa03c"))
+			m.hard(Vector3(0.25, 0.012, 0.1), Vector3(0, 0.075, 0), Color("c8503c"))
+			m.hard(Vector3(0.24, 0.01, 0.108), Vector3(0, 0.086, 0), Color("ecc95a"))
+			m.rod(Vector3(0.05, 0.12, 0), Vector3(0.05, 0.19, 0), 0.006, WOOD, RoomMesh.WOOD)
+			m.ball(Vector3.ONE * 0.024, Vector3(0.05, 0.195, 0), Color("7d8f4a"))
+		"slice":
+			for k in 2:
+				m.put(RoomMesh.StreetKit.unit("prism"), Transform3D(Basis(Vector3.RIGHT, -PI * 0.5) * Basis.from_scale(Vector3(0.18 - k * 0.02, 0.21 - k * 0.02, 0.012)), Vector3(0, 0.02 + k * 0.009, 0.0)), [Color("c98a45"), Color("eec058")][k])
+			m.rod(Vector3(-0.09, 0.032, 0.1), Vector3(0.09, 0.032, 0.1), 0.034, Color("b5763a"), RoomMesh.PLAIN)
+			for at: Vector2 in [Vector2(-0.035, 0.06), Vector2(0.03, 0.045), Vector2(-0.004, 0.0)]:
+				m.drum(Vector3(0.036, 0.006, 0.036), Vector3(at.x, 0.038, at.y), Color("a8322a"), RoomMesh.PLAIN, 0.0, 9)
+		"medicine":
+			m.hard(Vector3(0.07, 0.022, 0.004), Vector3(-0.07, 0.115, -0.032), Color("2f9a5f"))
+			m.hard(Vector3(0.022, 0.07, 0.004), Vector3(-0.07, 0.115, -0.032), Color("2f9a5f"))
+			m.turned([[0.0, 0.026], [0.075, 0.026]], Vector3(0.09, 0, -0.02), Color("d9772a"), RoomMesh.GLASS)
+			m.turned([[0.02, 0.0275], [0.055, 0.0275]], Vector3(0.09, 0, -0.02), WHITE)
+			m.turned([[0.075, 0.029], [0.1, 0.029]], Vector3(0.09, 0, -0.02), WHITE)
+			m.hard(Vector3(0.1, 0.035, 0.05), Vector3(0.09, 0.018, -0.1), Color("8fc4dc"), RoomMesh.PLAIN, Vector3(0, 12, 0))
+		"shirts":
+			for k in 2:
+				m.cushion(Vector3(0.28, 0.042, 0.24), Vector3(0.004 * k, 0.059 + k * 0.038, 0), [Color("5a9a62"), GOODS[0]][k], RoomMesh.CLOTH, Vector3(0, 3 - 5 * k, 0))
+			m.put(disc, Transform3D(Basis(Vector3.RIGHT, PI * 0.5) * Basis.from_scale(Vector3(0.09, 0.075, 1.0)), Vector3(0, 0.1195, -0.06)), GOODS[0].darkened(0.45), RoomMesh.CLOTH)
+			m.hard(Vector3(0.055, 0.003, 0.085), Vector3(0.08, 0.1195, 0.03), Color("d8c9a8"), RoomMesh.PLAIN, Vector3(0, 24, 0))
+		"key":
+			m.hard(Vector3(0.05, 0.012, 0.11), Vector3(0.09, 0.007, -0.03), Color("b03a35"), RoomMesh.PLAIN, Vector3(0, 18, 0))
+			m.drum(Vector3(0.034, 0.005, 0.034), Vector3(0.075, 0.004, 0.045), CHROME, RoomMesh.METAL, 0.0, 10)
+			m.hard(Vector3(0.01, 0.005, 0.07), Vector3(0.1, 0.004, 0.075), CHROME, RoomMesh.METAL, Vector3(0, 40, 0))
+			m.hard(Vector3(0.022, 0.005, 0.012), Vector3(0.125, 0.004, 0.1), CHROME, RoomMesh.METAL, Vector3(0, 40, 0))
+	m.pop()
+
+
 ## Glass jars of sweets: on a counter with "up".
 static func sweet_jars(m: RoomMesh, p: Dictionary) -> void:
 	var y := float(p.get("up", 1.03))

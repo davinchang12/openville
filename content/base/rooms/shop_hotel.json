@@ -21,6 +21,7 @@
     {"put": "plant", "at": 1.1, "by": "right", "out": 0.3, "tall": 1.6},
     {"put": "plant", "at": 3.4, "by": "right", "out": 0.27, "tall": 1.3},
     {"put": "counter", "at": [0, 4.65], "wide": 3.0, "color": "#5a3b28", "top": "#d9cdb8", "till": -1.34, "top_look": "stone"},
+    {"put": "on_sale", "at": [-0.3, 4.55], "of": "key"},
     {"put": "desk_things", "at": [0.75, 4.62], "up": 1.027},
     {"put": "keys", "at": 0.4, "by": "back", "up": 1.85, "across": 8, "color": "#c9a24a"},
     {"put": "curtain", "at": -2.0, "by": "back", "wide": 1.0, "color": "#8c2430"},

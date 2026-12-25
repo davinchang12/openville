@@ -2137,23 +2137,28 @@ func _run() -> void:
 			"behind the till of every open shop stands its clerk, facing the door: one of the people of the town, with a place of their own (%d of them at noon; wrong: %s)" % [ck_count, ck_wrong])
 	# The way from each one's place to the pavement goes round the counter, not through
 	# it, nor through shelves or walls: nothing solid on any stretch of it, either way.
+	# (What stands in a shop is there with you at its door: core/rooms.gd. Seen from there.)
 	var ck_blocked: Array = []
+	var ck_midways: Array = []
 	var ck_space := player.get_world_3d().direct_space_state
+	var ck_from: Vector3 = player.global_position
 	for shop: String in _main._clerks:
 		var ck_way: Array = _main._clerks[shop]._way
+		player.global_position = ck_way[-2] + Vector3.UP * 0.1
+		_main.systems["rooms"].settle(ck_way[-2])
+		await frames(2)
 		for i in ck_way.size() - 1:
 			for ends: Array in [[ck_way[i], ck_way[i + 1]], [ck_way[i + 1], ck_way[i]]]:
 				if not ck_space.intersect_ray(PhysicsRayQueryParameters3D.create(ends[0] + Vector3.UP * 0.5, ends[1] + Vector3.UP * 0.5, 1)).is_empty():
 					ck_blocked.append("%s %d" % [shop, i])
-	# (Round the end of the counter midway between it and the wall: from level with the
-	# counter's end, as far to the one as to the other.)
-	var ck_midways: Array = []
-	for shop: String in _main._clerks:
-		var ck_w: Array = _main._clerks[shop]._way
-		var ck_at: Vector3 = (ck_w[1] + ck_w[2]) * 0.5 + Vector3.UP * 0.5
-		var ck_along: Vector3 = (ck_w[1] - ck_w[0]).normalized()
+		# (Round the end of the counter midway between it and the wall: from level with the
+		# counter's end, as far to the one as to the other.)
+		var ck_at: Vector3 = (ck_way[1] + ck_way[2]) * 0.5 + Vector3.UP * 0.5
+		var ck_along: Vector3 = (ck_way[1] - ck_way[0]).normalized()
 		var ck_hits: Array = [ck_at + ck_along * 5.0, ck_at - ck_along * 5.0].map(func(to: Vector3) -> Dictionary: return ck_space.intersect_ray(PhysicsRayQueryParameters3D.create(ck_at, to, 1)))
 		ck_midways.append(-1.0 if ck_hits.any(func(hit: Dictionary) -> bool: return hit.is_empty()) else snappedf(absf(ck_at.distance_to(ck_hits[0]["position"]) - ck_at.distance_to(ck_hits[1]["position"])), 0.01))
+	player.global_position = ck_from
+	await frames(2)
 	var ck_out: Vector3 = ck_who._way[-1]
 	var ck_ring: Array = ck_who._ring
 	var ck_side: float = _flat_distance(ck_ring[0], ck_ring[1])

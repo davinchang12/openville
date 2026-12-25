@@ -339,7 +339,7 @@ func _pick(key: String, fallback: Array) -> Variant:
 ## (the region's "city.buildings.sells").
 const SHOP_ROOM_DEPTH := 6.0
 const SHOP_ROOM_HEIGHT := 3.0
-## With its back wall.
+## With a back wall as thick as other rooms have (core/room.gd lays its own just before that).
 const SHOP_WALLS_DEPTH := SHOP_ROOM_DEPTH + 0.2
 const SHOP_COUNTER_Z := 4.3
 ## Where things are sold, on top of the counter.
@@ -522,15 +522,16 @@ func _goods_color() -> Color:
 	return Color.from_hsv(float(rng.randi_range(0, 7)) / 8.0, 0.62, 0.88)
 
 
-## The walk-in ground floor: an empty room (core/room.gd furnishes it) with the building's
-## back half solid behind it.
+## The walk-in ground floor: an empty room SHOP_ROOM_DEPTH deep (core/room.gd furnishes it) with
+## the building's upper floors and back half solid around it.
 func _shop_room(width: float, depth: float, h: float, wall: Color) -> void:
-	_hall_room(width, SHOP_WALLS_DEPTH, h, wall, false)
-	var behind := Vector3(width, SHOP_ROOM_HEIGHT, depth - SHOP_WALLS_DEPTH)
-	var middle := (SHOP_WALLS_DEPTH + depth) * 0.5
-	add("box", behind, Vector3(0, behind.y * 0.5, middle), wall)
-	solid(Vector3(width, h, behind.z), Vector3(0, h * 0.5, middle))
-	occluder(behind, Vector3(0, behind.y * 0.5, middle), 0.05)
+	_indoors(width, SHOP_ROOM_DEPTH)
+	_room_walls(width, SHOP_ROOM_DEPTH, depth, h, wall)
+	var behind := Vector3(width, SHOP_ROOM_HEIGHT, depth - SHOP_ROOM_DEPTH)
+	var middle := Vector3(0, behind.y * 0.5, (SHOP_ROOM_DEPTH + depth) * 0.5)
+	add("box", behind, middle, wall)
+	solid(behind, middle)
+	occluder(behind, middle, 0.05)
 
 
 ## An empty ground floor from the street to the back wall, for a landmark whose room is
@@ -538,19 +539,26 @@ func _shop_room(width: float, depth: float, h: float, wall: Color) -> void:
 ## either side of the door, and nothing else. (paved: with a floor; core/room.gd lays its own.)
 func _hall_room(width: float, depth: float, h: float, wall: Color, paved := true) -> void:
 	_indoors(width, depth)
-	var half := width * 0.5
-	var room_h := SHOP_ROOM_HEIGHT
-	var inside := wall.lightened(0.2)
-	solid(Vector3(width, h - room_h, depth), Vector3(0, room_h + (h - room_h) * 0.5, depth * 0.5))
-	for x in [-half + 0.1, half - 0.1]:
-		add("box", Vector3(0.2, room_h, depth), Vector3(x, room_h * 0.5, depth * 0.5), inside)
-		solid(Vector3(0.2, room_h, depth), Vector3(x, room_h * 0.5, depth * 0.5))
-		occluder(Vector3(0.2, room_h, depth), Vector3(x, room_h * 0.5, depth * 0.5), 0.05)
-	add("box", Vector3(width - 0.4, room_h, 0.2), Vector3(0, room_h * 0.5, depth - 0.1), inside)
-	solid(Vector3(width - 0.4, room_h, 0.2), Vector3(0, room_h * 0.5, depth - 0.1))
+	_room_walls(width, depth, depth, h, wall)
+	var back := Vector3(width - 0.4, SHOP_ROOM_HEIGHT, 0.2)
+	add("box", back, Vector3(0, back.y * 0.5, depth - 0.1), wall.lightened(0.2))
+	solid(back, Vector3(0, back.y * 0.5, depth - 0.1))
 	if paved:
 		add("box", Vector3(width - 0.4, 0.04, depth - 0.2), Vector3(0, 0.02, (depth - 0.2) * 0.5), "#cfc8b8", "concrete")
-	add("box", Vector3(width - 0.4, 0.05, depth - 0.2), Vector3(0, room_h - 0.03, (depth - 0.2) * 0.5), "#f2efe8")
+
+
+## What an empty ground floor `room_d` deep has on either side and over it: its walls and
+## ceiling, the glass beside the door, and the upper floors over the whole building.
+func _room_walls(width: float, room_d: float, depth: float, h: float, wall: Color) -> void:
+	var half := width * 0.5
+	var room_h := SHOP_ROOM_HEIGHT
+	solid(Vector3(width, h - room_h, depth), Vector3(0, room_h + (h - room_h) * 0.5, depth * 0.5))
+	for x in [-half + 0.1, half - 0.1]:
+		add("box", Vector3(0.2, room_h, room_d), Vector3(x, room_h * 0.5, room_d * 0.5), wall.lightened(0.2))
+		solid(Vector3(0.2, room_h, room_d), Vector3(x, room_h * 0.5, room_d * 0.5))
+		occluder(Vector3(0.2, room_h, room_d), Vector3(x, room_h * 0.5, room_d * 0.5), 0.05)
+	add("box", Vector3(width - 0.4, 0.05, room_d - 0.2), Vector3(0, room_h - 0.03, (room_d - 0.2) * 0.5), "#f2efe8")
+	# (The door is not here: it opens and shuts with the hours, core/main.gd and core/room.gd.)
 	var pane := (width - SHOP_DOOR_WIDTH) * 0.5 - 0.2
 	for side: float in [-1.0, 1.0]:
 		solid(Vector3(pane, 2.8, 0.2), Vector3(side * (SHOP_DOOR_WIDTH * 0.5 + pane * 0.5), 1.4, -0.03))
