@@ -744,6 +744,9 @@ func _crashed_out() -> void:
 	car.mind.holds = true  # (or it goes round the truck)
 	var truck := _parked("base.truck", 30.0)
 	await t.frames(5)
+	# (Drawn at the wheel, wherever the camera is.)
+	car._model.sit(0, car.driver["look"], 1.0)
+	var at_the_wheel: Node3D = car._model.who_sits(0)
 	var loose: Node3D = null
 	for i in 240:
 		truck.speed = -10.0
@@ -755,6 +758,7 @@ func _crashed_out() -> void:
 		if loose:
 			break
 	t.check(loose != null and not loose.dazed.is_empty() and loose.health < 100.0 and not loose._model.body.dents.is_empty(), "a car a truck runs into is out of the traffic, bent, with its driver dazed in it")
+	t.check(loose != null and is_instance_valid(at_the_wheel) and loose._model.who_sits(0) == at_the_wheel and at_the_wheel.is_visible_in_tree(), "and it is the same person you saw at the wheel before")
 	var waited := 0
 	while loose and not loose.dazed.is_empty() and waited < 600:
 		await t.get_tree().physics_frame

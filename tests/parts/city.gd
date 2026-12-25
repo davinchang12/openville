@@ -157,6 +157,16 @@ func _check_streets(t: Node) -> void:
 			wayless.append(landmark["name"])
 	t.check(wayless.is_empty(), "there is a way to drive to every landmark (%s without; %d ways in %.1f ms)" % [wayless, ways, (Time.get_ticks_usec() - began) / 1000.0])
 	var search: RefCounted = lanes._ends_to(from)
+	# Who can wait has the way looked for a few lanes at a time.
+	var bit_by_bit: RefCounted = lanes.Search.new(lanes, from)
+	var goes := 0
+	var apart := 0
+	for lane in lanes.from.size():
+		while bit_by_bit.seek(lane, 5) < 0:
+			goes += 1
+		if bit_by_bit.far[lane] != search.from_end_of(lane):
+			apart += 1
+	t.check(goes > 20 and apart == 0, "looked for a few lanes at a time a way is as long as looked for at once (%d goes, %d lanes apart)" % [goes, apart])
 	var cut_off := 0
 	var off_street := 0
 	var streets := 0
