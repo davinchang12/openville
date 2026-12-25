@@ -36,7 +36,7 @@ Thanks for helping build the city! Most contributions are **content**: plain JSO
 |---|---|
 | `id` | `<base or region>.<snake_case_name>`, unique |
 | `name` | Display name per language. `en` is required, others optional |
-| `model.parts` | Up to 16 parts (a vehicle 30): `box`, `rounded` (a box with its edges rounded, `radius` in meters), `cylinder`, `cone`, `sphere`, `capsule`, `prism`, `seat` (looks along -Z: `places` 1 or 2, `shell` the color of its back), and `loft` and `wheel` (see [Draw a car](#draw-a-car)) |
+| `model.parts` | Up to 16 parts (a vehicle 30): `box`, `rounded` (a box with its edges rounded, `radius` in meters), `cylinder`, `cone`, `sphere`, `capsule`, `prism`, `seat` (looks along -Z: `places` 1 or 2, `shell` the color of its back), `ring` (looks along -Z: `size` `[diameter, diameter, depth]`, `hole` how wide the opening is), and `loft` and `wheel` (see [Draw a car](#draw-a-car)) |
 | part `size` | Meters `[x, y, z]`. Cylinders/spheres/capsules use `x` as diameter, `y` as height |
 | part `offset` | Center of the part. The item's origin is on the ground, so a 1 m tall box sits at `y = 0.5` |
 | part `rot` | Rotation in degrees `[x, y, z]` |
@@ -240,6 +240,7 @@ The radio's songs are `content/radio/*.mp3`, made by `tools/make_radio.py` (it n
 | `trim_colors` | Palette names for ledges, courses and frames |
 | `wall_colors`, `awning_colors`, `sign_colors` | Palette names (`"stripe"` makes a striped awning) |
 | `shop_names` | Text on the shop signs |
+| `sells` | What each shop has in its window, `{"BIKE SHOP": "bikes"}`: `arcade`, `bar`, `barber`, `bikes`, `boards`, `books`, `bread`, `cafe`, `chairs`, `clothes`, `flowers`, `glasses`, `groceries`, `hangers`, `ink`, `medicine`, `music`, `noodles`, `phones`, `pictures`, `plants`, `posters`, `pots`, `records`, `ropes`, `shoes`, `sweets`, `tools`, `toys`, `treasure`, `tyres`, `washers`. A shop with another name for its trade (`names.others`) has what the first one has; without `sells` they all have plants |
 | `tower_chance` | How often a taller building fills the middle of a block |
 
 `world` (optional) puts the city on a generated island: `seed`, `size` (meters), `island_center` (`[x, z]`, the city is around `[80, 80]`), `island_radius`, `sea_level`, `mountain_height` and `small_islands`. Without it the city is a standalone district with invisible walls.

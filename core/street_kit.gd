@@ -11,7 +11,9 @@ const MeshBatcher := preload("res://core/mesh_batcher.gd")
 const CityShapes := preload("res://core/city_shapes.gd")
 const Facade := preload("res://core/facade.gd")
 const Shophouse := preload("res://core/shophouse.gd")
+const ShopWindow := preload("res://core/shop_window.gd")
 const Tower := preload("res://core/tower.gd")
+const Cottage := preload("res://core/cottage.gd")
 const SideWall := preload("res://core/side_wall.gd")
 const MAIN := MeshBatcher.MAIN
 const FINE := MeshBatcher.FINE
@@ -333,7 +335,8 @@ func _pick(key: String, fallback: Array) -> Variant:
 ## front: a home's ground floor: "shutter" (yours: a garage and a room, see home()) or
 ## "door" (someone else's: a front door and a room, see other_home()); or a landmark's or
 ## a shop's: "hall" and "room" (empty, to be furnished: core/interior.gd, core/room.gd).
-## shown: what is in the windows of one you can walk into (Shophouse.SHOWN).
+## trade: whose goods are in its windows, where that is not what shops of its name sell
+## (the region's "city.buildings.sells").
 const SHOP_ROOM_DEPTH := 6.0
 const SHOP_ROOM_HEIGHT := 3.0
 const SHOP_COUNTER_Z := 4.3
@@ -341,7 +344,7 @@ const SHOP_DOOR_WIDTH := 1.6
 const TILL := Vector3(0.3, 0.25, 0.4)
 
 
-func ruko(width: float, floors: int, shop_name: String, left_exposed := false, right_exposed := false, interior := false, home_plate := "", front := "shutter", shown := Shophouse.PLANTS) -> void:
+func ruko(width: float, floors: int, shop_name: String, left_exposed := false, right_exposed := false, interior := false, home_plate := "", front := "shutter", trade := "") -> void:
 	var depth := Shophouse.DEPTH
 	var h := floors * Shophouse.FLOOR + 0.5
 	if not with_looks and not interior and home_plate.is_empty() and front not in ["hall", "room"]:
@@ -354,8 +357,7 @@ func ruko(width: float, floors: int, shop_name: String, left_exposed := false, r
 	var corner := -1 if left_exposed else (1 if right_exposed else 0)
 	var house := Shophouse.new()
 	if with_looks:
-		house.shown = shown
-		house.build(self, width, floors, shop_name, corner, interior or front in ["hall", "room"], home_plate, dice)
+		house.build(self, width, floors, shop_name, corner, interior or front in ["hall", "room"], home_plate, ShopWindow.sold_at(style, trade if trade != "" else shop_name), dice)
 	if not home_plate.is_empty() and front == "door":
 		_house_rooms(width, depth, h, wall)
 	elif not home_plate.is_empty():
@@ -473,45 +475,24 @@ func tower(size: Vector3) -> void:
 ## A detached house with a pitched roof, facade on z = 0 facing -Z, centered on x = 0.
 ## Region style keys: house_wall_colors, roof_colors.
 func house(width: float, depth: float, floors: int) -> void:
-	var floor_h := 3.0
-	var wall_h := floors * floor_h
-	var wall := color_of(_pick("house_wall_colors", ["wall_white", "wall_cream", "wall_sand"]))
-	var roof := color_of(_pick("roof_colors", ["#8a3b2e", "#4a4f57", "#6b4a3a"]))
-	var trim := wall.darkened(0.25)
-	add("box", Vector3(width + 0.3, 0.4, depth + 0.3), Vector3(0, 0.2, depth * 0.5), "concrete", "concrete")
-	add("box", Vector3(width, wall_h, depth), Vector3(0, 0.4 + wall_h * 0.5, depth * 0.5), wall)
-	occluder(Vector3(width, wall_h, depth), Vector3(0, 0.4 + wall_h * 0.5, depth * 0.5))
-	solid(Vector3(width, wall_h + 0.4, depth), Vector3(0, (wall_h + 0.4) * 0.5, depth * 0.5))
-	# Pitched roof, gable toward the street, with a little overhang and a board along its edge.
-	var roof_h := minf(width, depth) * 0.32
-	add("prism", Vector3(width + 0.9, roof_h, depth + 1.0), Vector3(0, 0.4 + wall_h + roof_h * 0.5, depth * 0.5), roof, "paint")
-	add("box", Vector3(width + 0.7, 0.16, depth + 0.8), Vector3(0, 0.4 + wall_h, depth * 0.5), Color("f0ece0"))
-	add("drum", Vector3(0.7, 0.08, 0.7), Vector3(0, 0.4 + wall_h + roof_h * 0.42, -0.42), trim, "paint", Vector3(90, 0, 0), FINE)
-	# Front door under a porch, windows on every floor.
-	var door_x := width * 0.22 * (1.0 if rng.randf() < 0.5 else -1.0)
-	add("box", Vector3(1.0, 2.1, 0.08), Vector3(door_x, 1.45, -0.04), "#5a3b26", "wood")
-	add("box", Vector3(1.24, 2.24, 0.04), Vector3(door_x, 1.5, -0.03), "#f0ece0", "paint", Vector3.ZERO, FINE)
-	add("box", Vector3(2.5, 0.14, 1.5), Vector3(door_x, 2.85, -0.75), roof)
-	add("box", Vector3(2.3, 0.36, 1.4), Vector3(door_x, 0.18, -0.7), "concrete", "concrete")
-	for x: float in [-1.1, 1.1]:
-		add("drum", Vector3(0.14, 2.5, 0.14), Vector3(door_x + x, 1.6, -1.35), "#f0ece0")
+	var tall := Cottage.FOOT + floors * Cottage.FLOOR
+	var out := {"wall": color_of(_pick("house_wall_colors", ["wall_white", "wall_cream", "wall_sand"])),
+		"roof": color_of(_pick("roof_colors", ["#8a3b2e", "#4a4f57", "#6b4a3a"])), "front": [], "sides": []}
+	out["door"] = width * 0.22 * (1.0 if rng.randf() < 0.5 else -1.0)
 	for f in floors:
-		var y := 0.4 + f * floor_h + 1.6
+		var y := Cottage.FOOT + f * Cottage.FLOOR + 1.6
 		for x: float in [-width * 0.28, width * 0.28]:
-			if f == 0 and absf(x - door_x) < 1.0:
-				continue
-			add("box", Vector3(1.4, 1.4, 0.06), Vector3(x, y, -0.03), "#f0ece0")
-			add("box", Vector3(1.2, 1.2, 0.06), Vector3(x, y, -0.08), "glass", "window" if rng.randf() < 0.6 else "glass")
-			add("box", Vector3(0.05, 1.2, 0.04), Vector3(x, y, -0.12), "#f0ece0", "paint", Vector3.ZERO, FINE)
-			add("box", Vector3(1.6, 0.1, 0.22), Vector3(x, y - 0.72, -0.1), trim)
-			if f == 0:
-				add("bush", Vector3(1.7, 0.9, 0.8), Vector3(x, 0.4, -0.75), "leaf", "foliage")
+			if f > 0 or absf(x - float(out["door"])) >= 1.0:
+				out["front"].append([x, y, rng.randf() < 0.6])
 		for side: float in [-1.0, 1.0]:
-			add("box", Vector3(0.06, 1.3, 1.3), Vector3(side * (width * 0.5 + 0.03), y, depth * 0.5), "#f0ece0")
-			add("box", Vector3(0.06, 1.1, 1.1), Vector3(side * (width * 0.5 + 0.08), y, depth * 0.5), "glass", "window" if rng.randf() < 0.4 else "glass")
-	# A chimney on some roofs.
-	if rng.randf() < 0.5:
-		add("box", Vector3(0.6, roof_h + 1.0, 0.6), Vector3(width * 0.25, 0.4 + wall_h + roof_h * 0.5 + 0.5, depth * 0.7), "brick")
+			out["sides"].append([side, y, rng.randf() < 0.4])
+	out["chimney"] = rng.randf() < 0.5
+	if dry:
+		return
+	occluder(Vector3(width, tall - Cottage.FOOT, depth), Vector3(0, (tall + Cottage.FOOT) * 0.5, depth * 0.5))
+	solid(Vector3(width, tall, depth), Vector3(0, tall * 0.5, depth * 0.5))
+	if with_looks:
+		Cottage.new().build(self, width, depth, floors, out)
 
 
 ## A free-standing street lamp: pole plus arm reaching toward the road.
@@ -930,12 +911,21 @@ func tree(pos: Vector3, lean := Vector3.ZERO) -> void:
 ## What a tree looks like, where the building being made stands.
 func grow(lean := Vector3.ZERO) -> void:
 	var own := own_dice("tree")
-	put(CityShapes.keep(["tree ring"], func() -> Array: return CityShapes.extrude(CityShapes.circle(1.25, 16), 0.0, 0.14)), Transform3D.IDENTITY, Color("6d5a45"))
+	if lean != Vector3.ZERO:
+		put(CityShapes.keep(["tree pit"], _tree_pit), at(Vector3.ZERO, rad_to_deg(atan2(lean.x, lean.z))), Color.WHITE)
 	var kinds := "street_trees" if lean != Vector3.ZERO or not style.has("park_trees") else "park_trees"
 	if String(pick_own(own, kinds, ["shade"])) == "palm":
 		_palm(own, lean)
 	else:
 		_shade_tree(own)
+
+
+## A square of earth in the pavement with an edge of stone round it.
+static func _tree_pit() -> Array:
+	var edge := CityShapes.rim(CityShapes.plan(1.3, 1.3, [0.22, 0.22, 0.22, 0.22], 2), 0.13, 0.0, 0.07, [Color("d8d0c0")])
+	var earth := CityShapes.extrude(CityShapes.plan(1.1, 1.1, [0.12, 0.12, 0.12, 0.12], 1), 0.0, 0.055)
+	var all := joined([[earth, Transform3D.IDENTITY, Color("6d5a45")]])
+	return [edge[0] + all[0], edge[1] + all[1], edge[2] + all[2]]
 
 
 func _palm(own: RandomNumberGenerator, lean: Vector3) -> void:

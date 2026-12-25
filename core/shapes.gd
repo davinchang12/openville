@@ -144,6 +144,34 @@ static func crease(faces: Array[PackedVector3Array], degrees: float) -> Array[Pa
 	return out
 
 
+## A hoop round the z axis, size.x across and size.z deep, with a `hole` in it: its edge to
+## the front and the back taken off a little.
+static func hoop(size: Vector3, hole: float, steps := 40) -> Array:
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var out := size.x * 0.5
+	var deep := size.z * 0.5
+	var cut := minf(0.02, minf(out - hole * 0.5, deep) * 0.3)
+	# Once round the band: (how far from the middle, z), and which way each piece of it looks.
+	var band := [Vector2(hole * 0.5, deep), Vector2(hole * 0.5, -deep), Vector2(out - cut, -deep), Vector2(out, cut - deep), Vector2(out, deep - cut), Vector2(out - cut, deep), Vector2(hole * 0.5, deep)]
+	for k in steps:
+		var a := Vector2.from_angle(TAU * k / steps)
+		var b := Vector2.from_angle(TAU * (k + 1) / steps)
+		for i in band.size() - 1:
+			var p: Vector2 = band[i]
+			var q: Vector2 = band[i + 1]
+			var way := Vector2(q.y - p.y, p.x - q.x).normalized()  # (out of the band)
+			var na := Vector3(a.x * way.x, a.y * way.x, way.y)
+			var nb := Vector3(b.x * way.x, b.y * way.x, way.y)
+			var pa := Vector3(a.x * p.x, a.y * p.x, p.y)
+			var pb := Vector3(b.x * p.x, b.y * p.x, p.y)
+			var qa := Vector3(a.x * q.x, a.y * q.x, q.y)
+			var qb := Vector3(b.x * q.x, b.y * q.x, q.y)
+			v.append_array([pa, qa, qb, pa, qb, pb])
+			n.append_array([na, na, nb, na, nb, nb])
+	return [v, n]
+
+
 ## A box of this size centered on the origin with its edges rounded `radius` deep: 108
 ## triangles, for what you see from close by (a plain box is 12).
 static func rounded_box(size: Vector3, radius: float) -> Array:

@@ -84,6 +84,9 @@ core/
   district_name.gd the name of the district or town you come into, said once
   old_places.gd    a save from before the city had its shape of today: what would stand in a wall is put on the street
   street_kit.gd    shophouses, towers, power poles, lamps, trees, parked scooters
+  shop_window.gd   what stands in a shop's window: what the shop of that name sells ("city.buildings.sells")
+  posters.gd       the prints at clubs, cinemas and bus shelters
+  cottage.gd       what a house in a village looks like: its roof, porch or veranda, shutters, garden
   home.gd          the player's home: the garage's rolling shutter (up while they are near, down once nothing is under it) and its lights
   house.gd         someone else's home: its locked front door, forced the way a car is got into (a crime), and the burglar alarm some have
   mesh_batcher.gd  merges static parts into one mesh per block
@@ -126,7 +129,7 @@ core/
   minimap.gd       round window on the map that turns with the camera, with signs and the way ahead; while you are wanted, the officers' view cones and the search circle round where you were last seen
   world_gen.gd     deterministic island: height, ground color, vegetation
   road_network.gd  towns, villages and the graded roads between them (bridges flagged)
-  road_mesh.gd     asphalt ribbons with markings (road.gdshader keeps far roads visible)
+  road_mesh.gd     asphalt ribbons with markings, curved, and the corners where they meet (road.gdshader keeps far roads visible)
   settlement_builder.gd  houses, shop rows, lamps and name signs in towns and villages
   bridge_builder.gd      bridge decks, railings and piers
   pier_builder.gd        a pier from the shore out to deep water

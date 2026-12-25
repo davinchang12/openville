@@ -8,6 +8,7 @@ extends RigidBody3D
 const MeshBatcher := preload("res://core/mesh_batcher.gd")
 const CityShapes := preload("res://core/city_shapes.gd")
 const StreetKit := preload("res://core/street_kit.gd")
+const Posters := preload("res://core/posters.gd")
 
 ## "box": how big it is for bumping into, standing on the ground.
 const KINDS := {
@@ -59,10 +60,20 @@ static func mesh_of(what: String) -> Mesh:
 			batch.put(shape, at, Color(color), stuff)
 		match what:
 			"sign":
-				put.call(StreetKit.unit("rod"), StreetKit.sized(Vector3(0.07, 2.4, 0.07), Vector3(0, 1.2, 0)), "c9ccd1")
-				var plate := CityShapes.extrude(CityShapes.plan(0.62, 0.62, [0.12, 0.12, 0.12, 0.12], 3), -0.02, 0.02, true, true)
-				put.call(plate, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, 2.12, 0)), "1f5fa8")
-				put.call(CityShapes.letters("P", 72), StreetKit.sized(Vector3.ONE, Vector3(0, 2.12, -0.035)), "f4f4f0")
+				# A plate either side of its post, and what way to go under it.
+				put.call(CityShapes.tube(PackedVector3Array([Vector3.ZERO, Vector3(0, 2.46, 0)]), PackedFloat32Array([0.035]), 8, true), Transform3D.IDENTITY, "aeb3b8")
+				put.call(_turned([Vector2(0.09, 0.0), Vector2(0.09, 0.03), Vector2(0.045, 0.1)]), Transform3D.IDENTITY, "8a8f94")
+				for side: float in [0.0, PI]:
+					var turned := Transform3D(Basis(Vector3.UP, side), Vector3.ZERO)
+					var plate := func(wide: float, tall: float, round_by: float, at: Vector3, color: String) -> void:
+						put.call(CityShapes.extrude(CityShapes.plan(wide, tall, [round_by, round_by, round_by, round_by], 4), -0.006, 0.006, true, true), turned * Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), at), color)
+					plate.call(0.62, 0.62, 0.1, Vector3(0, 2.12, -0.042), "f4f4f0")
+					plate.call(0.56, 0.56, 0.08, Vector3(0, 2.12, -0.05), "1f5fa8")
+					put.call(CityShapes.letters("P", 80), turned * StreetKit.sized(Vector3.ONE, Vector3(0, 2.12, -0.066)), "f4f4f0")
+					plate.call(0.5, 0.2, 0.05, Vector3(0, 1.66, -0.042), "f4f4f0")
+					put.call(StreetKit.unit("pane"), turned * StreetKit.sized(Vector3(0.24, 0.035, 1.0), Vector3(0, 1.66, -0.055)), "1f5fa8")
+					for end: float in [-1.0, 1.0]:
+						put.call(StreetKit.unit("prism"), turned * StreetKit.sized(Vector3(0.12, 0.08, 0.004), Vector3(end * 0.15, 1.66, -0.055), Vector3(0, 0, -90 * end)), "1f5fa8")
 			"hydrant":
 				put.call(_turned([Vector2(0.17, 0.0), Vector2(0.17, 0.06), Vector2(0.115, 0.08), Vector2(0.105, 0.5), Vector2(0.15, 0.53), Vector2(0.15, 0.58), Vector2(0.11, 0.68), Vector2(0.05, 0.75), Vector2(0.05, 0.8), Vector2(0.0, 0.81)]), Transform3D.IDENTITY, "e8b923")
 				put.call(StreetKit.unit("drum"), StreetKit.sized(Vector3(0.12, 0.36, 0.12), Vector3(0, 0.42, 0), Vector3(0, 0, 90)), "c8382f")
@@ -85,14 +96,24 @@ static func mesh_of(what: String) -> Mesh:
 					put.call(CityShapes.tube(PackedVector3Array([Vector3(x, 0, 0.1), Vector3(x, 2.0, 0.1), Vector3(x, 2.3, -0.05), Vector3(x, 2.38, -0.4)]), PackedFloat32Array([0.04]), 4), Transform3D.IDENTITY, "dfe3e2")
 				put.call(StreetKit.unit("box"), StreetKit.sized(Vector3(2.8, 1.5, 0.03), Vector3(0, 1.2, 0.12)), "8fb7c0", "glass")
 				put.call(StreetKit.unit("box"), StreetKit.sized(Vector3(2.2, 0.07, 0.4), Vector3(-0.2, 0.46, -0.14)), "b07a4b", "paint")
-				put.call(StreetKit.unit("box"), StreetKit.sized(Vector3(0.08, 1.7, 0.9), Vector3(1.42, 1.15, -0.35)), "f4f0e6", "paint")
+				# A film to see on either side of its end.
+				put.call(CityShapes.extrude(CityShapes.plan(0.12, 1.06, [0.05, 0.05, 0.05, 0.05], 3), 0.24, 1.98, true, true), StreetKit.sized(Vector3.ONE, Vector3(1.42, 0, -0.35)), "3a3f45")
+				for z: float in [-0.75, 0.05]:
+					put.call(StreetKit.unit("drum"), StreetKit.sized(Vector3(0.07, 0.26, 0.07), Vector3(1.42, 0.13, z)), "3a3f45")
 				for side: float in [-1.0, 1.0]:
-					put.call(StreetKit.unit("box"), StreetKit.sized(Vector3(0.012, 1.5, 0.76), Vector3(1.42 + side * 0.045, 1.15, -0.35)), "2ea3a0", "paint")
-					put.call(StreetKit.unit("disc"), StreetKit.sized(Vector3(0.5, 0.5, 1.0), Vector3(1.42 + side * 0.06, 1.3, -0.35), Vector3(0, -90 * side, 0)), "ffb13d", "paint")
+					put.call(Posters.sheet(StreetKit, 1 if side < 0.0 else 2), StreetKit.sized(Vector3(1.42, 1.56, 1.0), Vector3(1.42 + side * 0.066, 1.12, -0.35), Vector3(0, -90 * side, 0)), "ffffff", "paint")
 			_:
-				put.call(_turned([Vector2(0.21, 0.0), Vector2(0.27, 0.1), Vector2(0.275, 0.72), Vector2(0.3, 0.74), Vector2(0.3, 0.8), Vector2(0.22, 0.9), Vector2(0.1, 0.95), Vector2(0.0, 0.96)]), Transform3D.IDENTITY, "2e8b57")
-				put.call(StreetKit.unit("drum"), StreetKit.sized(Vector3(0.565, 0.1, 0.565), Vector3(0, 0.52, 0)), "f0ece0")
-				put.call(StreetKit.unit("box"), StreetKit.sized(Vector3(0.3, 0.1, 0.06), Vector3(0, 0.77, -0.285)), "1c1c1f")
+				# A ribbed drum, a dark gap to drop things in, and a lid on three legs over it.
+				put.call(_turned([Vector2(0.2, 0.0), Vector2(0.23, 0.04), Vector2(0.255, 0.64), Vector2(0.28, 0.65), Vector2(0.28, 0.69), Vector2(0.22, 0.7)]), Transform3D.IDENTITY, "2a6b4a")
+				for k in 10:
+					var way := Vector3(cos(TAU * k / 10.0), 0, sin(TAU * k / 10.0))
+					put.call(CityShapes.tube(PackedVector3Array([way * 0.235 + Vector3(0, 0.05, 0), way * 0.26 + Vector3(0, 0.64, 0)]), PackedFloat32Array([0.018]), 3), Transform3D.IDENTITY, "3a8a60")
+				put.call(_turned([Vector2(0.18, 0.68), Vector2(0.18, 0.84)]), Transform3D.IDENTITY, "15171a")
+				for k in 3:
+					var way := Vector3(cos(TAU * k / 3.0 + 0.5), 0, sin(TAU * k / 3.0 + 0.5)) * 0.235
+					put.call(CityShapes.tube(PackedVector3Array([way + Vector3(0, 0.68, 0), way + Vector3(0, 0.84, 0)]), PackedFloat32Array([0.016]), 4), Transform3D.IDENTITY, "2a6b4a")
+				put.call(_turned([Vector2(0.17, 0.82), Vector2(0.285, 0.82), Vector2(0.29, 0.85), Vector2(0.23, 0.92), Vector2(0.12, 0.955), Vector2(0.0, 0.96)]), Transform3D.IDENTITY, "2a6b4a")
+				put.call(_turned([Vector2(0.253, 0.4), Vector2(0.274, 0.4), Vector2(0.279, 0.5), Vector2(0.255, 0.5)]), Transform3D.IDENTITY, "e6dfcc")
 		_meshes[what] = batch.build().mesh
 	return _meshes[what]
 

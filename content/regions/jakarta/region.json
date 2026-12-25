@@ -89,6 +89,22 @@
 					"yellow"
 				]
 			],
+			"sells": {
+				"TOKO MAJU JAYA": "groceries", "SEMBAKO MURAH": "groceries", "GROSIR PLASTIK": "groceries",
+				"APOTEK SEHAT": "medicine",
+				"BENGKEL MOTOR": "tyres",
+				"LAUNDRY KILAT": "hangers",
+				"FOTOKOPI 24 JAM": "pictures", "PERCETAKAN": "pictures",
+				"TOKO EMAS MULIA": "treasure",
+				"KONTER PULSA": "phones", "SERVIS HP": "phones",
+				"TOKO BANGUNAN": "tools", "BENGKEL LAS": "tools",
+				"SALON CANTIK": "barber",
+				"BAKMI AYAM": "noodles", "SOTO BETAWI": "noodles",
+				"TOKO KUE": "bread", "MARTABAK BANGKA": "bread",
+				"WARUNG BU SRI": "cafe", "RUMAH MAKAN PADANG": "cafe", "WARTEG BAHARI": "cafe", "KEDAI KOPI": "cafe",
+				"ES CENDOL": "sweets",
+				"TOKO SEPATU": "shoes"
+			},
 			"shop_names": [
 				"TOKO MAJU JAYA",
 				"WARUNG BU SRI",
