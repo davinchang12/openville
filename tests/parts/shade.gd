@@ -66,6 +66,35 @@ func run(t: Node) -> void:
 	world.quality.hold(4)
 	await t.frames(5)
 	t.check(t.get_tree().get_nodes_in_group(GroundShade.SHADES).all(func(s: Node3D) -> bool: return not s.visible), "with real shadows there are none of these")
+	await _put_down(t)
+
+
+## Put down in another street of the whole city: the walls round you have their shade as soon as
+## they stand there, wherever else there are walls without.
+func _put_down(t: Node) -> void:
+	t.small_bayport(false)
+	var world: Node = await t.world()
+	world.quality.hold(1)
+	var city: Node3D = world.city
+	var shade: Node = world.quality.get_node("GroundShade")
+	var middles: Dictionary = city.lots.district_middles()
+	var latest := 0
+	var walls := 0
+	for district: String in middles:
+		var on: Vector2 = city.plan.pavement(middles[district])
+		world.player.global_position = Vector3(on.x, 0.2, on.y)
+		world.player.velocity = Vector3.ZERO
+		world.camera_rig.snap_to_target()
+		var late := 0
+		for i in 400:
+			await t.get_tree().process_frame
+			var near: Array = city.plan.blocks.filter(func(block: Vector2i) -> bool: return city.solids_of(block) != null and city.metres_to(block, shade._eye) < 40.0)
+			late = late + 1 if near.any(func(block: Vector2i) -> bool: return shade._unshaded.has(block)) else 0
+			latest = maxi(latest, late)
+			if late == 0 and not city.wanting():
+				walls += near.size()
+				break
+	t.check(middles.size() > 3 and walls > middles.size() and latest < 6, "put down in another street, the walls round you have their shade at once (%d blocks in %d places, %d pictures late at most)" % [walls, middles.size(), latest])
 
 
 ## Every patch that reaches over or under a place: {at, dark (there)}.

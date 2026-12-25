@@ -199,6 +199,32 @@ func _too_close(p: Vector2, spec: Dictionary, share := 1.0) -> bool:
 const TOWN_BLEND := 60.0
 
 
+## The same network for whoever asks about the ground of one piece of the land (see
+## WorldGen.around): only the towns and the level places that reach into it.
+func around(piece: Rect2) -> RefCounted:
+	var out: RefCounted = _gen.copy_of(self)
+	out._towns = PackedFloat32Array()
+	for i in range(0, _towns.size(), 4):
+		if reaches(piece, Vector2(_towns[i], _towns[i + 1]), _towns[i + 2] + TOWN_BLEND):
+			out._towns.append_array(_towns.slice(i, i + 4))
+	out._pad_data = PackedFloat32Array()
+	out._yards_from = 0
+	for i in range(0, _pad_data.size(), 8):
+		if i == _yards_from:
+			out._yards_from = out._pad_data.size()
+		var reach := _pad_data[i + 4] + _pad_data[i + 5] + maxf(_pad_data[i + 7], YARD_EDGE) * 2.0
+		if reaches(piece, Vector2(_pad_data[i], _pad_data[i + 1]), reach * sqrt(2.0)):
+			out._pad_data.append_array(_pad_data.slice(i, i + 8))
+	if _yards_from >= _pad_data.size():
+		out._yards_from = out._pad_data.size()
+	return out
+
+
+## Is any of a piece of the land within so far of a place?
+static func reaches(piece: Rect2, place: Vector2, far: float) -> bool:
+	return place.distance_squared_to(place.clamp(piece.position, piece.end)) <= far * far
+
+
 ## Height and blend of the settlement flattening at a point, or {} outside all of them.
 func settlement_at(p: Vector2) -> Dictionary:
 	for i in range(0, _towns.size(), 4):

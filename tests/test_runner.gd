@@ -2269,8 +2269,7 @@ func _run() -> void:
 			ck_till.interact(player)
 			ck_till.cycle()
 			ck_till._greeted = false
-			ck_till._check_timer = 0.0
-			ck_till._process(0.3)
+			ck_till._look_who_comes()
 			ck_refused = [player.focus == ck_till, ck_till.can_interact(player), GameState.money == ck_money, said.size() == ck_said]
 		ck_furthest = maxf(ck_furthest, _flat_distance(ck_who.position, ck_deli["clerk"]))
 		if ck_who.state == "stand":
@@ -2282,8 +2281,7 @@ func _run() -> void:
 	player.update_focus()
 	var ck_said_back: int = said.size()
 	ck_till._greeted = false
-	ck_till._check_timer = 0.0
-	ck_till._process(0.3)
+	ck_till._look_who_comes()
 	var ck_bought: bool = said.size() == ck_said_back + 1  # (they call out what there is again)
 	GameState.money = ck_purse
 	check(ck_serves == [true, true] and ck_landed == ck_who and ck_away and ck_went == ["flee", "walk", "stand"] and ck_passed == ck_who._way.size() - 1 and ck_refused == [false, false, true, true]
@@ -4164,7 +4162,7 @@ func _run() -> void:
 	while test_car.global_position.distance_to(stop_line) <= 4.0 and held_for < 300:
 		await frames(10)
 		held_for += 10
-	check(test_car.global_position.distance_to(stop_line) > 4.0, "it drives on when the light turns green (%.1f m past the line, %.1f s later than most; in its way: %s)" % [test_car.global_position.distance_to(stop_line), held_for / 60.0, held_by])
+	check(test_car.global_position.distance_to(stop_line) > 4.0, "it drives on when the light turns green (%.1f m past the line, %.1f s later than most; in its way: %s)" % [test_car.global_position.distance_to(stop_line), held_for / 60.0, "%s, %s, at %.1v" % [held_by.get("role"), held_by.get("state"), held_by.global_position] if is_instance_valid(held_by) else "nobody"])
 	said.clear()
 	await frames(5)
 	var fwd: Vector3 = -test_car.global_transform.basis.z
@@ -7284,6 +7282,34 @@ func _round_a_bend(highway: Node, lanes: RefCounted) -> void:
 		highway.retire(lorry)
 		if parked:
 			parked.queue_free()
+	# With the road to itself: it takes the bend as slowly as one does, and drives on.
+	# (You stand well out of its way, outside the bend.)
+	var ahead := (points[at_point + 1] - points[at_point]).normalized()
+	var inwards := Vector3(-ahead.z, 0.0, ahead.x)
+	inwards *= signf(inwards.dot(points[at_point + 3] - points[at_point]))
+	var beside := points[at_point] - inwards * 25.0
+	beside.y = highway.ground(beside.x, beside.z) + 0.5
+	var slowest := {"base.truck": INF, "base.sedan": INF}
+	var through := 0
+	for id: String in slowest:
+		for car in highway.cars():
+			highway.retire(car)
+		player.global_position = beside
+		player.velocity = Vector3.ZERO
+		var first := maxi(at_point - 5, 0)
+		var one: Node3D = load("res://core/traffic_car.gd").new()
+		one.setup(highway, id, Content.vehicles[id], at_lane, first + 1, points[first], 13.7)
+		highway.add_child(one)
+		one.speed = 13.7
+		for step in 900:
+			await frames(1)
+			slowest[id] = minf(slowest[id], one.speed)
+			if one.global_position.distance_to(points[at_point + 5]) < 5.0:
+				through += 1
+				break
+		highway.retire(one)
+	check(through == 2 and slowest["base.truck"] > 3.0 and slowest["base.truck"] < slowest["base.sedan"] and slowest["base.sedan"] < 9.0,
+			"and with nobody there it slows for the bend, a lorry more than a car, and is through it (down to %s m/s, from 13.7; %d of 2 through)" % [slowest, through])
 	player.global_position = from_here
 	player.velocity = Vector3.ZERO
 	_main.terrain.build_near_now(from_here)

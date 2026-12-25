@@ -42,6 +42,10 @@ const PLANTS_FAR := 430.0
 ## late as it is.
 const SLICE_USEC := 4000
 const SLICE_LEAST := 1000
+## So many tiles that were worked out are kept, the nine that are there among them: whoever
+## crosses a tile's edge and comes back (all over the city that is every few streets) finds
+## the ground they left. (Some 0.6 MB each.)
+const KEEPS := 15
 ## The faces you stand on are handed over this many points at a time (eight rows of cells).
 const FACES_AT_ONCE := 8 * NEAR_CELLS * 6
 
@@ -70,6 +74,7 @@ var _queue: Array[Vector2i] = []
 var _left: Array[Callable] = []  # what is left to do of putting a tile in the world
 var _player_tile := Vector2i(999999, 999999)
 var _tile: Tile  # the one being worked out
+var _kept: Dictionary = {}  # Vector2i -> Tile, worked out before, the latest last
 var _task_id := -1
 var _ground: StaticBody3D  # of the tile that is being put in the world, until it is
 var _slice := SLICE_USEC
@@ -196,7 +201,12 @@ func _work(until: int) -> void:
 	if _tile == null:
 		if _queue.is_empty():
 			return
-		_tile = Tile.new(gen, _queue.pop_front(), TILE, NEAR_CELLS, [1], NEAR_SKIRT, true)
+		var key: Vector2i = _queue.pop_front()
+		if _kept.has(key) and _kept[key].is_as_it_would_be(gen):
+			_tile = _kept[key]
+			_finish_tile()
+			return
+		_tile = Tile.new(gen, key, TILE, NEAR_CELLS, [1], NEAR_SKIRT, true)
 		if threaded:
 			# High priority: the ground under the player can't wait behind background work (low
 			# priority tasks share ~30% of the pool's threads, which is one on a two-core machine).
@@ -217,6 +227,10 @@ func _exit_tree() -> void:
 
 
 func _finish_tile() -> void:
+	_kept.erase(_tile.key)
+	_kept[_tile.key] = _tile
+	if _kept.size() > KEEPS:
+		_kept.erase(_kept.keys()[0])
 	# Putting it in the world takes longer than a picture has, so that goes a piece a frame
 	# too: the faces you stand on first, then the ground you see, then what grows on it.
 	_ground = StaticBody3D.new()

@@ -87,7 +87,7 @@ def main() -> int:
                 waiting.set_viewport_size({"width": 390, "height": 844})
             waiting.route("**/*.wasm", lambda route: None)
             waiting.goto(url, wait_until="commit")
-            waiting.wait_for_function("document.getElementById('much').textContent !== ''")
+            waiting.wait_for_function("document.getElementById('much')?.textContent")
             waiting.wait_for_timeout(600)
             waiting.screenshot(path=str(out / f"{name}.png"))
             waiting.close()

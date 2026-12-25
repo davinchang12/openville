@@ -472,6 +472,12 @@ func _between_the_towers() -> void:
 	population.process_mode = Node.PROCESS_MODE_DISABLED
 	for one: Node in _still_there(population.officers):
 		one.queue_free()
+	# (Nor a patrol car: its officers shoot you down where you stand, and with nobody to look for
+	# any more the helicopter goes home, now and then before it was over you.)
+	_main.traffic.set_process(false)
+	for car: Node3D in _main.traffic.cars():
+		if car.police:
+			_main.traffic.retire(car)
 	response.set_process(false)
 	wanted.set_process(false)
 	wanted.stars = 3
@@ -488,7 +494,9 @@ func _between_the_towers() -> void:
 		nearest = minf(nearest, Places.flat(helicopter.global_position, you))
 		most = maxf(most, helicopter.global_position.y)
 	_t.quickly(false)
+	_main.traffic.set_process(true)
 	var whole: bool = is_instance_valid(helicopter) and not helicopter.wrecked and helicopter.health > 95.0
+	_t.check(wanted.stars == 3, "nobody else ends the chase under the helicopter")
 	_t.check(high > 46.0 and whole and nearest < 70.0, "the police helicopter circles you among towers of %.0f m and stays whole (%.0f m near, up to %.0f m high)" % [high, nearest, most])
 	wanted.stars = 0
 	wanted.seen = false
