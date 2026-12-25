@@ -7,16 +7,11 @@
  "weight": 3,
  "place": "corner",
  "mark": "trouble",
- "speaker": "event_victim",
- "goal": {
-  "do": "catch",
-  "who": "thief",
-  "seconds": 60,
-  "reward": 30
- },
+ "about": "thief",
  "cast": [
   {
    "as": "victim",
+   "name": "event_victim",
    "at": [
     0,
     0
@@ -26,6 +21,7 @@
   },
   {
    "as": "thief",
+   "name": "event_thief",
    "at": [
     3.2,
     0.2
@@ -37,5 +33,132 @@
     "speed": 1.45
    }
   }
- ]
+ ],
+ "stages": {
+  "chase": {
+   "say": "start",
+   "by": "victim",
+   "next": [
+    {
+     "if": "hurt",
+     "who": "victim",
+     "to": "worse"
+    },
+    {
+     "if": "caught",
+     "who": "thief",
+     "to": "bag"
+    },
+    {
+     "if": "got_away",
+     "who": "thief",
+     "metres": 70,
+     "to": "gone"
+    },
+    {
+     "if": "time",
+     "seconds": 75,
+     "to": "gone"
+    }
+   ]
+  },
+  "bag": {
+   "say": "caught",
+   "by": "thief",
+   "gives": "base.handbag",
+   "note": "got_it",
+   "about": "victim",
+   "cast": {
+    "thief": {
+     "wants": "give_up",
+     "prop": "",
+     "seconds": 6
+    }
+   },
+   "next": [
+    {
+     "if": "hurt",
+     "who": "victim",
+     "to": "worse"
+    },
+    {
+     "if": [
+      "carrying",
+      "beside"
+     ],
+     "item": "base.handbag",
+     "who": "victim",
+     "near": 3,
+     "to": "given_back"
+    },
+    {
+     "if": [
+      "carrying",
+      "got_away"
+     ],
+     "item": "base.handbag",
+     "who": "victim",
+     "metres": 60,
+     "to": "kept"
+    },
+    {
+     "if": [
+      "carrying",
+      "time"
+     ],
+     "item": "base.handbag",
+     "seconds": 120,
+     "to": "kept"
+    },
+    {
+     "if": "time",
+     "seconds": 120,
+     "to": "gone"
+    }
+   ]
+  }
+ },
+ "ends": {
+  "given_back": {
+   "say": "thanks",
+   "by": "victim",
+   "good": true,
+   "money": 30,
+   "cast": {
+    "victim": {
+     "wants": "",
+     "faces": "you",
+     "pose": "talk",
+     "seconds": 6
+    }
+   },
+   "after": [
+    {
+     "do": "knows",
+     "who": "victim",
+     "line": "event_snatched_bag_again",
+     "days": 6
+    }
+   ]
+  },
+  "kept": {
+   "note": "kept",
+   "money": 90,
+   "crime": "theft",
+   "after": [
+    {
+     "do": "knows",
+     "who": "victim",
+     "line": "event_snatched_bag_you",
+     "days": 6,
+     "glad": false
+    }
+   ]
+  },
+  "gone": {
+   "say": "lost",
+   "by": "victim"
+  },
+  "worse": {}
+ }
 }

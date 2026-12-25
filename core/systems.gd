@@ -23,6 +23,7 @@ const ALL := {
 	"reactions": "res://core/reactions.gd",
 	"emergency": "res://core/emergency.gd",
 	"events": "res://core/random_events.gd",
+	"aftermath": "res://core/aftermath.gd",
 	"gangs": "res://core/gangs.gd",
 	"car_trade": "res://core/car_trade.gd",
 	"taxi_ride": "res://core/taxi_ride.gd",

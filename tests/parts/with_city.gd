@@ -355,7 +355,7 @@ func _in_every_district() -> void:
 		var could := 0
 		for id: String in Content.kinds("events"):
 			for attempt in 6:
-				if not events._find_a_spot(Content.kinds("events")[id]).is_empty():
+				if not events.places.find(Content.kinds("events")[id]).is_empty():
 					could += 1
 					break
 		set_up[district] = could

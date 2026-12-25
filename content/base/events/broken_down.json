@@ -7,29 +7,128 @@
  "weight": 3,
  "place": "corner",
  "mark": "help",
- "speaker": "event_driver",
+ "about": "driver",
  "cars": [
   {
    "ahead": 0
   }
  ],
- "goal": {
-  "do": "stay",
-  "who": "driver",
-  "for": 5,
-  "seconds": 120,
-  "reward": 20
- },
  "cast": [
   {
    "as": "driver",
+   "name": "event_driver",
    "at": [
     0,
     -1.0
    ],
    "pose": "phone",
    "faces": "car",
-   "drives": true
+   "drives": 0
   }
- ]
+ ],
+ "stages": {
+  "stuck": {
+   "say": "start",
+   "by": "driver",
+   "next": [
+    {
+     "if": "hurt",
+     "who": "driver",
+     "to": "worse"
+    },
+    {
+     "if": "taken",
+     "to": "stolen"
+    },
+    {
+     "if": "ready",
+     "for": 3,
+     "to": "jumped"
+    },
+    {
+     "if": "beside",
+     "who": "driver",
+     "for": 6,
+     "to": "runs"
+    },
+    {
+     "if": "time",
+     "seconds": 120,
+     "to": "towed"
+    }
+   ]
+  }
+ },
+ "ends": {
+  "runs": {
+   "say": "runs",
+   "by": "driver",
+   "good": true,
+   "after": [
+    {
+     "do": "word",
+     "who": "driver",
+     "line": "event_broken_down_word",
+     "days": [
+      1,
+      3
+     ],
+     "money": 60
+    }
+   ]
+  },
+  "jumped": {
+   "say": "jumped",
+   "by": "driver",
+   "good": true,
+   "money": 25,
+   "after": [
+    {
+     "do": "word",
+     "who": "driver",
+     "line": "event_broken_down_word",
+     "days": [
+      1,
+      3
+     ],
+     "money": 60
+    }
+   ]
+  },
+  "stolen": {
+   "say": "stolen",
+   "by": "driver",
+   "cast": {
+    "driver": {
+     "pose": "point",
+     "faces": "car",
+     "seconds": 8
+    }
+   },
+   "after": [
+    {
+     "do": "knows",
+     "who": "driver",
+     "line": "event_broken_down_you",
+     "days": 6,
+     "glad": false
+    }
+   ]
+  },
+  "towed": {
+   "say": "lost",
+   "by": "driver"
+  },
+  "worse": {
+   "after": [
+    {
+     "do": "knows",
+     "who": "driver",
+     "line": "event_broken_down_you",
+     "days": 4,
+     "glad": false
+    }
+   ]
+  }
+ }
 }

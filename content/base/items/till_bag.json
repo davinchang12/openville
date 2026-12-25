@@ -1,0 +1,91 @@
+{
+	"id": "base.till_bag",
+	"name": {
+		"en": "Bag of takings",
+		"id": "Tas uang kasir"
+	},
+	"description": {
+		"en": "A day's takings, in a hurry.",
+		"id": "Uang kasir seharian, dimasukkan buru-buru."
+	},
+	"model": {
+		"parts": [
+			{
+				"type": "box",
+				"size": [
+					0.34,
+					0.24,
+					0.24
+				],
+				"color": "cardboard",
+				"offset": [
+					0,
+					0.12,
+					0
+				],
+				"material": "paint"
+			},
+			{
+				"type": "box",
+				"size": [
+					0.2,
+					0.1,
+					0.14
+				],
+				"color": "cardboard",
+				"offset": [
+					0.01,
+					0.28,
+					0
+				],
+				"material": "paint"
+			},
+			{
+				"type": "box",
+				"size": [
+					0.1,
+					0.02,
+					0.05
+				],
+				"color": "green",
+				"offset": [
+					0.05,
+					0.345,
+					0.01
+				],
+				"material": "paint",
+				"rot": [
+					0,
+					20,
+					8
+				]
+			},
+			{
+				"type": "box",
+				"size": [
+					0.1,
+					0.02,
+					0.05
+				],
+				"color": "green",
+				"offset": [
+					-0.04,
+					0.34,
+					-0.02
+				],
+				"material": "paint",
+				"rot": [
+					0,
+					-15,
+					-10
+				]
+			}
+		]
+	},
+	"tags": [
+		"pickable",
+		"somebodys"
+	],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

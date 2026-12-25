@@ -7,16 +7,11 @@
  "weight": 2,
  "place": "front",
  "mark": "trouble",
- "speaker": "event_shopkeeper",
- "goal": {
-  "do": "catch",
-  "who": "thief",
-  "seconds": 60,
-  "reward": 25
- },
+ "about": "thief",
  "cast": [
   {
    "as": "keeper",
+   "name": "event_shopkeeper",
    "at": [
     0,
     0.4
@@ -29,6 +24,7 @@
   },
   {
    "as": "thief",
+   "name": "event_thief",
    "at": [
     3.0,
     0
@@ -40,5 +36,148 @@
     "speed": 1.5
    }
   }
- ]
+ ],
+ "stages": {
+  "chase": {
+   "say": "start",
+   "by": "keeper",
+   "next": [
+    {
+     "if": "hurt",
+     "who": "keeper",
+     "to": "worse"
+    },
+    {
+     "if": "down",
+     "who": "thief",
+     "to": "rough"
+    },
+    {
+     "if": "caught",
+     "who": "thief",
+     "to": "held"
+    },
+    {
+     "if": "got_away",
+     "who": "thief",
+     "metres": 60,
+     "to": "gone"
+    },
+    {
+     "if": "time",
+     "seconds": 60,
+     "to": "gone"
+    }
+   ]
+  },
+  "held": {
+   "say": "please",
+   "by": "thief",
+   "note": "choose",
+   "cast": {
+    "thief": {
+     "wants": "give_up",
+     "seconds": 60
+    }
+   },
+   "next": [
+    {
+     "if": "hurt",
+     "who": "keeper",
+     "to": "worse"
+    },
+    {
+     "if": "down",
+     "who": "thief",
+     "to": "rough"
+    },
+    {
+     "if": "beside",
+     "who": "thief",
+     "near": 3.5,
+     "for": 5,
+     "to": "handed_over"
+    },
+    {
+     "if": "got_away",
+     "who": "thief",
+     "metres": 9,
+     "to": "let_go"
+    },
+    {
+     "if": "time",
+     "seconds": 40,
+     "to": "let_go"
+    }
+   ]
+  }
+ },
+ "ends": {
+  "handed_over": {
+   "say": "thanks",
+   "by": "keeper",
+   "good": true,
+   "money": 25,
+   "cast": {
+    "thief": {
+     "wants": "give_up",
+     "prop": "",
+     "seconds": 20
+    }
+   },
+   "after": [
+    {
+     "do": "shop",
+     "how": "grateful",
+     "days": 4
+    }
+   ]
+  },
+  "let_go": {
+   "say": "let_go",
+   "by": "thief",
+   "cast": {
+    "thief": {
+     "wants": "flee"
+    }
+   },
+   "after": [
+    {
+     "do": "word",
+     "who": "thief",
+     "line": "event_shoplifter_word",
+     "days": [
+      1,
+      3
+     ],
+     "money": 55
+    }
+   ]
+  },
+  "rough": {
+   "say": "rough",
+   "by": "keeper",
+   "after": [
+    {
+     "do": "knows",
+     "who": "keeper",
+     "line": "event_shoplifter_again",
+     "days": 5
+    }
+   ]
+  },
+  "gone": {
+   "say": "lost",
+   "by": "keeper"
+  },
+  "worse": {
+   "after": [
+    {
+     "do": "shop",
+     "how": "barred",
+     "days": 3
+    }
+   ]
+  }
+ }
 }

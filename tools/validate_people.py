@@ -35,7 +35,10 @@ def is_number(value) -> bool:
 def check(root: Path, load, err, vehicles: dict, palette: set) -> dict:
     known = {
         "poses": poses(), "props": words_of("hand_props.gd", "KINDS") | {""}, "places": words_of("scenarios.gd", "PLACES"),
-        "does": words_of("reactions.gd", "DOES"), "goals": words_of("random_events.gd", "GOALS"), "wants": words_of("random_events.gd", "WANTS"),
+        "does": words_of("reactions.gd", "DOES"), "wants": words_of("random_events.gd", "WANTS"),
+        "event_places": words_of("event_places.gd", "PLACES"), "checks": words_of("event_rules.gd", "CHECKS"),
+        "after": words_of("aftermath.gd", "DOES"), "hows": words_of("aftermath.gd", "HOWS"), "sends": words_of("emergency.gd", "SERVICES"),
+        "items": {f"{path.parent.parent.name}.{path.stem}" for path in root.glob("**/items/*.json")},
         "crimes": words_of("crimes.gd", "TABLE") | HAPPENINGS,
         "lines": check_lines(root, load, err), "vehicles": vehicles, "palette": palette,
     }
@@ -158,47 +161,153 @@ def check_reaction(path: Path, d: dict, known: dict, err) -> None:
         check_pose(path, answer.get("pose", "stand"), known, where + "pose", err)
 
 
+# What each rule of core/event_rules.gd cannot do without.
+RULE_NEEDS = {"time": {"seconds"}, "beside": {"who"}, "between": {"who"}, "caught": {"who"}, "got_away": {"who", "metres"}, "left": {"metres"}, "scared": {"who"},
+              "bold": {"who"}, "carrying": {"item"}, "dropped": {"item"}, "arrived": {"who"}, "crowd": {"who", "least"}, "police": {"who", "near"},
+              "led_away": {"who"}, "pays": {"money"}}
+CAST = {"pose", "prop", "faces", "wants", "to", "seconds"}
+
+
 def check_event(path: Path, d: dict, known: dict, err) -> None:
-    check_known(path, d, WEATHER_AND_HOURS | {"place", "mark", "speaker", "cars", "cast", "goal", "show"}, "", err)
+    check_known(path, d, WEATHER_AND_HOURS | {"place", "shops", "begins", "mark", "speaker", "about", "alone", "show", "draws", "cars", "things", "cast", "stages", "ends"}, "", err)
     check_hours(path, d, err)
-    if d.get("place") not in {"corner", "front", "wall"}:
-        err(path, "place must be corner, front or wall")
-    if d.get("mark") not in {"help", "trouble"}:
+    if d.get("place") not in known["event_places"]:
+        err(path, f"place must be one of {sorted(known['event_places'])}")
+    if d.get("mark", "help") not in {"help", "trouble"}:
         err(path, "mark must be help or trouble")
-    if d.get("speaker") not in known["lines"]:
+    if d.get("speaker", "bystander") not in known["lines"]:
         err(path, f"speaker: there is no line '{d.get('speaker')}'")
-    for which in ("start", "won", "lost"):
-        if f"event_{path.stem}_{which}" not in known["lines"]:
-            err(path, f"there is no line 'event_{path.stem}_{which}' in content/ui")
     for car in d.get("cars", []):
+        check_known(path, car, {"id", "ahead", "dented"}, "cars: ", err)
         if car.get("id", "base.hatchback") not in known["vehicles"]:
             err(path, f"cars: unknown vehicle '{car.get('id')}'")
+        if car.get("dented", "front") not in {"front", "behind"}:
+            err(path, "cars: dented must be front or behind")
     names = [one.get("as") for one in d.get("cast", [])]
     if not names or len(set(names)) != len(names):
         err(path, "cast must have at least one, each with an 'as' of their own")
     for i, one in enumerate(d.get("cast", [])):
         where = f"cast[{i}]."
-        check_known(path, one, {"as", "at", "pose", "prop", "faces", "look", "wants", "foul", "drives", "armed"}, where, err)
-        check_pose(path, one.get("pose", "stand"), known, where + "pose", err)
-        if one.get("prop", "") not in known["props"]:
-            err(path, f"{where}prop must be one of {sorted(known['props'])}")
-        if one.get("wants", "") not in known["wants"]:
-            err(path, f"{where}wants must be one of {sorted(known['wants'])}")
-        if "faces" in one and one["faces"] not in names + ["car"]:
-            err(path, f"{where}faces: nobody in it is '{one['faces']}'")
+        check_known(path, one, CAST | {"as", "name", "of", "at", "look", "foul", "drives", "armed"}, where, err)
+        check_role(path, one, names, known, where, err)
+        if one.get("as") != "dog" and one.get("name", d.get("speaker")) not in known["lines"]:
+            err(path, f"{where}name: there is no line '{one.get('name')}'")
+        if one.get("of", "driver") not in {"driver", "clerk"}:
+            err(path, f"{where}of must be driver or clerk")
+        cars = max(len(d.get("cars", [])), d.get("place") == "knock")
+        if "drives" in one and one["drives"] not in range(cars):
+            err(path, f"{where}drives must be which of its cars, from 0")
         for part in ("shirt", "pants", "skin", "cap"):
             if one.get("look", {}).get(part, "red") not in known["palette"]:
                 err(path, f"{where}look.{part} is not in content/palette.json")
-    goal = d.get("goal", {})
-    check_known(path, goal, {"do", "who", "seconds", "reward", "for", "near", "rest"}, "goal.", err)
-    if goal.get("do") not in known["goals"]:
-        err(path, f"goal.do must be one of {sorted(known['goals'])}")
-    if goal.get("do") in {"catch", "stay", "bring"} and goal.get("who") not in names:
-        err(path, "goal.who must be one of the cast")
-    if not (is_number(goal.get("seconds")) and 10 <= goal["seconds"] <= 600):
-        err(path, "goal.seconds must be from 10 to 600")
-    if not (isinstance(goal.get("reward", 0), int) and 0 <= goal.get("reward", 0) <= 1000):
-        err(path, "goal.reward must be a whole number up to 1000")
+    for thing in d.get("things", []):
+        if thing.get("item") not in known["items"] or thing.get("of") not in names:
+            err(path, "things: each needs an item there is and whose it is ('of')")
+    if d.get("about", names[0] if names else "") not in names:
+        err(path, "about must be one of the cast")
+    check_story(path, d, names, known, err)
+
+
+def check_role(path: Path, one: dict, names: list, known: dict, where: str, err) -> None:
+    check_pose(path, one.get("pose", "stand"), known, where + "pose", err)
+    if one.get("prop", "") not in known["props"]:
+        err(path, f"{where}prop must be one of {sorted(known['props'])}")
+    if one.get("wants", "") not in known["wants"]:
+        err(path, f"{where}wants must be one of {sorted(known['wants'])}")
+    if one.get("faces", "") not in names + ["", "car", "you"]:
+        err(path, f"{where}faces: nobody in it is '{one['faces']}'")
+
+
+def check_story(path: Path, d: dict, names: list, known: dict, err) -> None:
+    """Every stage and every end can be reached, and every stage left."""
+    stages, ends = d.get("stages") or {}, d.get("ends") or {}
+    if not stages or len(ends) < 3 or set(stages) & set(ends):
+        return err(path, "needs stages, and at least three ends, none called the same")
+    for name, stage in stages.items():
+        where = f"stages.{name}."
+        check_known(path, stage, {"say", "by", "cast", "goal", "asks", "race", "gives", "calls", "about", "within", "note", "next"}, where, err)
+        check_beat(path, stage, names, known, where, err)
+        if stage.get("goal", "somewhere") not in {"somewhere", "far_corner"}:
+            err(path, f"{where}goal must be somewhere or far_corner")
+        if stage.get("goal") == "somewhere" and stage.get("asks") not in known["lines"]:
+            err(path, f"{where}asks: there is no line '{stage.get('asks')}'")
+        if stage.get("gives", "base.cash") not in known["items"]:
+            err(path, f"{where}gives: unknown item '{stage['gives']}'")
+        for kind, whom in stage.get("calls", {}).items():
+            if kind not in known["sends"] or whom not in names:
+                err(path, f"{where}calls must be one of {sorted(known['sends'])}, for one of the cast")
+        for i, rule in enumerate(stage.get("next", [])):
+            check_rule(path, rule, names, set(stages) | set(ends), known, f"{where}next[{i}].", err)
+        if not any(rule.get("if") == "time" or "time" in rule.get("if", []) and "carrying" not in rule["if"] for rule in stage.get("next", [])):
+            err(path, f"{where}next: no line with 'time', so it could go on for ever")
+    for name, end in ends.items():
+        where = f"ends.{name}."
+        check_known(path, end, {"say", "by", "cast", "note", "good", "money", "rest", "crime", "after"}, where, err)
+        check_beat(path, end, names, known, where, err)
+        if not (isinstance(end.get("money", 0), int) and -1000 <= end.get("money", 0) <= 1000):
+            err(path, f"{where}money must be a whole number up to 1000")
+        if end.get("crime", "assault") not in known["crimes"]:
+            err(path, f"{where}crime: '{end['crime']}' is not in core/crimes.gd")
+        for i, one in enumerate(end.get("after", [])):
+            check_after(path, one, names, known, f"{where}after[{i}].", err)
+    reached, look = set(), [next(iter(stages))]
+    while look:
+        name = look.pop()
+        if name not in reached:
+            reached.add(name)
+            look += [rule.get("to") for rule in stages.get(name, {}).get("next", [])]
+    for name in sorted((set(stages) | set(ends)) - reached - {d.get("alone")}):
+        err(path, f"nothing leads to '{name}'")
+
+
+def check_beat(path: Path, beat: dict, names: list, known: dict, where: str, err) -> None:
+    """What a stage and an end have in common: what is said, and what everybody does then."""
+    for said in ("say", "note"):
+        if said in beat and f"event_{path.stem}_{beat[said]}" not in known["lines"]:
+            err(path, f"there is no line 'event_{path.stem}_{beat[said]}' in content/ui")
+    if beat.get("by", names[0]) not in names:
+        err(path, f"{where}by must be one of the cast")
+    for name, role in beat.get("cast", {}).items():
+        check_known(path, role, CAST, f"{where}cast.{name}.", err)
+        check_role(path, role, names, known, f"{where}cast.{name}.", err)
+        if name not in names:
+            err(path, f"{where}cast: nobody in it is '{name}'")
+
+
+def check_rule(path: Path, rule: dict, names: list, there: set, known: dict, where: str, err) -> None:
+    check_known(path, rule, {"if", "who", "near", "metres", "seconds", "for", "item", "least", "money", "to"}, where, err)
+    checks = rule.get("if") if isinstance(rule.get("if"), list) else [rule.get("if")]
+    for check in checks:
+        if check not in known["checks"]:
+            err(path, f"{where}if must be one of {sorted(known['checks'])}")
+        lacks = RULE_NEEDS.get(check, set()) - set(rule)
+        if lacks:
+            err(path, f"{where}'{check}' needs {sorted(lacks)}")
+    if rule.get("who", "you") not in names + ["you"]:
+        err(path, f"{where}who: nobody in it is '{rule['who']}'")
+    if rule.get("item", "base.cash") not in known["items"]:
+        err(path, f"{where}item: unknown item '{rule['item']}'")
+    if rule.get("to") not in there:
+        err(path, f"{where}to: there is no stage or end '{rule.get('to')}'")
+
+
+def check_after(path: Path, one: dict, names: list, known: dict, where: str, err) -> None:
+    check_known(path, one, {"do", "who", "line", "days", "glad", "money", "how", "by"}, where, err)
+    do = one.get("do")
+    if do not in known["after"]:
+        err(path, f"{where}do must be one of {sorted(known['after'])}")
+    if do in {"knows", "word"} and one.get("line") not in known["lines"]:
+        err(path, f"{where}line: there is no line '{one.get('line')}'")
+    if do == "knows" and one.get("who") not in names or do == "word" and one.get("who") not in set(names) | known["lines"]:
+        err(path, f"{where}who: nobody in it is '{one.get('who')}'")
+    if do == "word":
+        check_span(path, one.get("days"), where + "days", err)
+    elif do in {"knows", "shop"} and not (is_number(one.get("days")) and 0 < one["days"] <= 14):
+        err(path, f"{where}days must be up to 14")
+    if do == "shop" and one.get("how") not in known["hows"]:
+        err(path, f"{where}how must be one of {sorted(known['hows'])}")
+    if do == "gang" and not is_number(one.get("by")):
+        err(path, f"{where}by must be a number")
 
 
 def check_gang(path: Path, d: dict, known: dict, err) -> None:
