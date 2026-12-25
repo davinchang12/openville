@@ -30,6 +30,8 @@ func run(look: Node) -> void:
 	_events = _main.systems["events"]
 	_events._next_in = INF
 	_main.systems["gangs"]._try_in = INF
+	# (Late in the day the other lead's own car is put back on this street, in the lane the race is to start in.)
+	_main.systems["leads"].process_mode = Node.PROCESS_MODE_DISABLED
 	_look._sky_now("clear", 0.0)
 	_main.day_night.paused = true
 	await _in_the_street()
@@ -39,6 +41,7 @@ func run(look: Node) -> void:
 	await _in_the_country()
 	await _at_sea()
 	_over()
+	_main.systems["leads"].process_mode = Node.PROCESS_MODE_INHERIT
 	_player.visible = false
 
 
@@ -73,7 +76,7 @@ func _in_the_street() -> void:
 			if begun:
 				break
 		if not begun:
-			_look._not_drawn("event_" + kind, "no room for it")
+			_look._not_drawn("event_" + kind, "no room for it: " + _in_the_way(kind))
 			continue
 		await _seen("event_" + kind, one[1], _at, 50)
 		await _come_by()
@@ -372,6 +375,25 @@ func _clear_the_way() -> void:
 		if one.role == &"pedestrian" and one.global_position.distance_to(STREET) < 14.0:
 			one._back_to_walking()
 			one.position.z -= 30.0
+
+
+## What stands where its cars were to, for whoever reads that a picture is missing.
+func _in_the_way(kind: String) -> String:
+	var lanes: RefCounted = _main.lanes
+	var said: Array[String] = []
+	for back in 8:
+		var at := STREET + Vector3(0, 0, back * 5.0)
+		var lane: int = lanes.nearest_lane(at)
+		for one: Dictionary in Content.kinds("events")["base." + kind].get("cars", []):
+			var along: float = lanes.along(lane, at) + float(one.get("ahead", 0.0))
+			if along < 6.0 or along > lanes.lengths[lane] - 10.0:
+				said.append("%.0f: the corner" % at.z)
+				continue
+			var there: Vector3 = lanes.point_at(lane, along)
+			for car: Node3D in _main.traffic.cars() + _main.get_tree().get_nodes_in_group("vehicle"):
+				if car.global_position.distance_to(there) < 10.0:
+					said.append("%.0f: %s %s at %s" % [at.z, car.get("key"), car.def["id"], car.global_position.snappedf(0.1)])
+	return ", ".join(said)
 
 
 func _over() -> void:
