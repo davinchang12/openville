@@ -35,6 +35,9 @@ static func make(run: Node, def: Dictionary) -> Objective.Step:
 		"choose": return Choose.new(run, def)
 		"scene": return Scene.new(run, def)
 		"loot": return Loot.new(run, def)
+		"change": return Change.new(run, def)
+		"ride": return Ride.new(run, def)
+		"race": return Race.new(run, def)
 	push_error("No kind of step called '%s'" % def["do"])
 	return null
 
@@ -63,6 +66,8 @@ class Act extends Objective.Step:
 		return run.trouble(def, delta)
 
 	func end() -> void:
+		if def.has("limit"):
+			run.time_left = -1.0
 		finish()
 
 	func finish() -> void:
@@ -82,8 +87,7 @@ class Act extends Objective.Step:
 	## way; stopped, if you came by car; with everyone who was to come?
 	func here(at: Vector3) -> bool:
 		var car: Node3D = run.your_car()
-		var by: String = def.get("by", "any")
-		if at == Vector3.INF or (by == "foot" and car) or (by == "wheels" and car == null):
+		if at == Vector3.INF or not _by(def.get("by", "any"), car):
 			return false
 		var near: float = maxf(float(def.get("within", 0.0)), AT_THE_WHEEL if car else ON_FOOT)
 		if Places.flat(run.you(), at) > near or (car and absf(car.speed) > STOPPED and not def.get("passing", false)):
@@ -97,13 +101,38 @@ class Act extends Objective.Step:
 				return false
 		return true
 
+	static func _by(how: String, car: Node3D) -> bool:
+		match how:
+			"foot", "chute": return car == null
+			"wheels": return car != null and not car.get("water") and not car.def.get("air", false)
+			"boat": return car != null and bool(car.get("water"))
+			"plane": return car != null and car.def.get("air", false)
+		return true
 
-## Get to a place.
+
+## Get to a place. "by": "chute" is under a parachute, and coming down anywhere else is the
+## end of it.
 class Go extends Act:
+	## You have been seen hanging under one since the step began.
+	var hung := false
+
 	func goal() -> Vector3:
 		return spot("to")
 
+	func _up_there() -> bool:
+		var chute: StringName = run.world.systems["parachute"].state
+		hung = hung or chute == &"canopy"
+		return chute != &""
+
+	func failed(delta: float) -> String:
+		if def.get("by", "") == "chute" and not _up_there() and hung and not here(goal()) \
+				and (run.world.player.is_on_floor() or run.world.player.swimming):
+			return "wide"
+		return super(delta)
+
 	func tick(_delta: float) -> bool:
+		if def.get("by", "") == "chute" and (_up_there() or not hung):
+			return false
 		return here(goal())
 
 
@@ -248,13 +277,24 @@ class LosePolice extends Act:
 ## Whoever comes after you by car (core/hunters.gd): get away from them, or see to it that
 ## they drive no more. "cars": how many; "vehicle", "gang": what in, and whose.
 class ShakeOff extends Act:
+	## With no road near for them to come by, or all of them in sight, it is tried again this
+	## often (s), as you drive on, and after so long they have not found you.
+	const TRIES_EVERY := 1.0
+	const GIVES_UP := 40.0
 	var hunt: RefCounted
+	var _tried := 0.0
 
 	func start() -> void:
 		hunt = run.world.get_node("Hunters").send(def.get("gang", ""), int(def.get("cars", 1)), def.get("vehicle", ""))
 
-	func tick(_delta: float) -> bool:
-		return hunt == null or hunt.over
+	func tick(delta: float) -> bool:
+		if hunt:
+			return hunt.over
+		var before := floori(_tried / TRIES_EVERY)
+		_tried += delta
+		if floori(_tried / TRIES_EVERY) > before:
+			start()
+		return _tried > GIVES_UP
 
 	func finish() -> void:
 		if hunt and not hunt.over:
@@ -469,3 +509,85 @@ class Loot extends Act:
 			bags += 1
 			run.bagged(int(def["each"]))
 		return bags >= int(def["bags"])
+
+
+## Be the other one ("to": an id in leads/), who is at their own end of the job: the player
+## changes over (core/leads.gd), and what comes next is theirs to do.
+class Change extends Act:
+	func whom() -> String:
+		return def["to"]
+
+	func start() -> void:
+		run.show_the_key(whom())
+
+	func failed(delta: float) -> String:
+		if GameState.who != whom() and not run.world.systems["leads"].flight.on and run.partner(whom()) == "":
+			run.with_whom = Content.display_name(Content.people[whom()])
+			return "down"
+		return super(delta)
+
+	func tick(_delta: float) -> bool:
+		return GameState.who == whom() and not run.world.systems["leads"].flight.on
+
+
+## Ride there on what runs to a timetable ("on": "train" or "bus"): from any stop it calls at
+## to the one called "to". Whoever is "with" you gets on too.
+class Ride extends Act:
+	const SERVICE := {"train": "railway", "bus": "buses"}
+	## Off, and as near to where it stops as this (m).
+	const NEAR := {"train": 48.0, "bus": 24.0}
+	## You have been aboard since the step began.
+	var aboard := false
+
+	func _service() -> Node:
+		return run.world.systems[SERVICE[def["on"]]]
+
+	## Where they stop with that name.
+	func there() -> Vector3:
+		if _spot == Vector3.INF:
+			_spot = run.place({"station" if def["on"] == "train" else "stop": def["to"]}).origin
+		return _spot
+
+	func goal() -> Vector3:
+		if _riding():
+			return there()
+		return run.place(def["from"]).origin if def.has("from") else run.stop_nearest(def["on"], def["to"])
+
+	func _riding() -> bool:
+		var transit: Node = run.world.systems["transit"]
+		return transit.riding and transit.service == _service()
+
+	func tick(_delta: float) -> bool:
+		if _riding():
+			aboard = true
+			return false
+		return aboard and Places.flat(run.you(), there()) < NEAR[def["on"]]
+
+
+## Run a race (races/) and come in at least so high ("place"). You are on its grid at once,
+## in what they lend, and nobody asks for the fee.
+class Race extends Act:
+	var place := -1
+
+	func _races() -> Node:
+		return run.world.systems["races"]
+
+	func start() -> void:
+		_races().ended.connect(_on_ended)
+		if not _races().begin(def["race"], true):
+			place = 0
+
+	func _on_ended(_id: String, p_place: int) -> void:
+		place = p_place
+
+	func failed(delta: float) -> String:
+		return "beaten" if place == 0 or place > int(def["place"]) else super(delta)
+
+	func tick(_delta: float) -> bool:
+		return place > 0
+
+	func finish() -> void:
+		if _races().ended.is_connected(_on_ended):
+			_races().ended.disconnect(_on_ended)
+		if place < 0:
+			_races().call_off()

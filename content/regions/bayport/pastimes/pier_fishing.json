@@ -7,7 +7,7 @@
 	"how": {"en": "Pull when it goes under. When it runs, let it.", "id": "Tarik saat pelampungnya tenggelam. Kalau lari, biarkan."},
 	"at": {
 		"pier": "end",
-		"offset": [-1.2, 0, 3.4]
+		"offset": [-0.65, 0, 3.4]
 	},
 	"waits": [1.7, 0.4],
 	"stakes": [20, 100, 300],

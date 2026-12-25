@@ -169,6 +169,9 @@ static func _of_a_city() -> Array[Material]:
 	var out: Array[Material] = [Materials.built_material(), Materials.far_material(), Materials.street_material(), Materials.shade_material()]
 	for kind: String in Materials.SURFACES.keys() + Materials.GLOWING + ["lacquer", "metal", "asphalt"]:
 		out.append(Materials.kind_material(kind))
+	for look: Material in [Materials.built_material(), Materials.kind_material("foliage")]:
+		_kept.append(Materials.dissolving(look))
+		out.append(_kept[-1])
 	return out
 
 

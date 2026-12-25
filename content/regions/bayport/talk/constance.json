@@ -1,0 +1,10 @@
+{
+	"id": "bayport.constance",
+	"if": "constance_safe",
+	"lines": [
+		{"en": "That tug came in through the storm on two headlamps. My dad cried. He says it was the onions.", "id": "Kapal tunda itu masuk pas badai cuma pakai dua lampu mobil. Bapakku nangis. Katanya gara-gara bawang."},
+		{"en": "Bram Oster owns his own boat now. He keeps ringing people to say so.", "id": "Bram Oster sekarang punya kapal sendiri. Semua orang dia teleponin buat cerita itu."}
+	],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

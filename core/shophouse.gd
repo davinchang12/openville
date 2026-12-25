@@ -56,6 +56,14 @@ const LIT := [Color("cca56e"), Color("c2965a"), Color("b37f45"), Color("d0b283")
 const DARK_ROOM := Color("0a0a12")
 const FRUIT := [Color("e2813a"), Color("d8b23c"), Color("7fa648"), Color("c4473c"), Color("b9c46a")]
 const GOODS := [Color("d8695b"), Color("e9b45f"), Color("f1e3c6"), Color("6fa8a0"), Color("4f7ca3"), Color("8b5d7c"), Color("a9b97a"), Color("c98f6b")]
+## What stands in a shop's windows, and what in those of a shop with a room of its own (its
+## file in content/base/rooms). Whatever is not named has plants.
+enum { WORN, SHELVES, PLANTS, LAMPS }
+const SHOWN := {
+	"base.clothes_beach": WORN, "base.clothes_cheap": WORN, "base.clothes_second": WORN, "base.clothes_smart": WORN, "base.gym": WORN,
+	"base.pharmacy": SHELVES, "base.supermarket": SHELVES, "base.books": SHELVES, "base.records": SHELVES, "base.shoes": SHELVES, "base.eyewear": SHELVES,
+	"base.coffee": LAMPS, "base.bar": LAMPS, "base.pool_bar": LAMPS, "base.diner": LAMPS, "base.canteen": LAMPS,
+}
 
 var kit: RefCounted
 var dice: Dictionary
@@ -75,6 +83,7 @@ var corner := 0
 var fin := 0
 var is_home := false
 var interior := false
+var shown := PLANTS  # in the windows of one you can walk into
 var upper: Facade
 var ground: Facade
 # The windows of the floors above, as they are laid out, and the holes they are in the wall.
@@ -103,6 +112,7 @@ func build(p_kit: RefCounted, p_width: float, p_floors: int, shop_name: String, 
 	var round_up: float = look["corner"] if corner != 0 else 0.0
 	upper = _face(round_up)
 	ground = _face(minf(round_up, 0.7))
+	upper.high = h
 	if look.get("bands", false) and floors >= 3 and not is_home and own.randf() < 0.6:
 		fin = -1 if own.randf() < 0.5 else 1
 	kit.in_turn(_mass.bind(round_up, minf(round_up, 0.7)))
@@ -460,9 +470,9 @@ func _shop_front() -> void:
 		var x := _front(ground, half)
 		var gap: float = kit.SHOP_DOOR_WIDTH * 0.5
 		var pane: float = half - gap - 0.2
-		holes.append({"x0": x - gap - pane, "x1": x - gap - 0.06, "y0": 0.42, "y1": 2.65, "rise": 0.0, "what": "pane"})
+		holes.append({"x0": x - gap - pane, "x1": x - gap - 0.06, "y0": 0.42, "y1": 2.65, "rise": 0.0, "what": "show"})
 		holes.append({"x0": x - gap, "x1": x + gap, "y0": 0.0, "y1": 2.65, "rise": 0.0, "what": ""})
-		holes.append({"x0": x + gap + 0.06, "x1": x + gap + pane, "y0": 0.42, "y1": 2.65, "rise": 0.0, "what": "pane"})
+		holes.append({"x0": x + gap + 0.06, "x1": x + gap + pane, "y0": 0.42, "y1": 2.65, "rise": 0.0, "what": "show"})
 		holes = holes.filter(func(hole: Dictionary) -> bool: return hole["x0"] >= span.x and hole["x1"] <= span.y)
 	elif not glass_front:
 		holes.append({"x0": span.x + 0.35, "x1": span.y - 0.35, "y0": 0.02, "y1": 2.92, "rise": 0.0, "what": "open"})
@@ -503,15 +513,14 @@ func _shop_front() -> void:
 		from = hole["x1"]
 	for hole: Dictionary in holes:
 		match hole["what"]:
-			"show": _show_window(hole)
+			"show": _show_window(hole, shown if interior else own.randi_range(WORN, LAMPS))
 			"door": _door(hole)
-			"pane": ground.pane(hole["x0"], hole["x1"], hole["y0"], hole["y1"], -PANE, GLASS, "window", MAIN, LIT[0])
 			"open": _open_front(hole)
 			"shut": _shutter(hole, hole["y0"])
 
 
-## A lit window with something in it. (Its back is drawn, there is no room behind.)
-func _show_window(hole: Dictionary) -> void:
+## A lit window with goods in it (WORN...). (Its back is drawn, there is no room behind.)
+func _show_window(hole: Dictionary, goods: int) -> void:
 	var x0: float = hole["x0"]
 	var x1: float = hole["x1"]
 	var y0: float = hole["y0"]
@@ -521,40 +530,39 @@ func _show_window(hole: Dictionary) -> void:
 	var back: Color = choose([Color("8fb3bd"), Color("d9c6a5"), Color("7e93a8"), Color("c9a08c"), Color("9db8a4")])
 	ground.pane(x0, x1, y0, y1, -PANE, back, "light", MAIN, back.lerp(Color("ffce88"), 0.6) * (0.36 if lit else 0.06))
 	ground.pane(x0, x1, y1 - 0.5, y1, -PANE - 0.04, back.darkened(0.45))
-	ground.box(x0, x1, y1 - 0.56, y1 - 0.5, -0.28, -0.22, frame, "plastic", FINE)
+	ground.bar("rail", x0, x1, y1 - 0.56, y1 - 0.5, -0.28, -0.22, frame)
 	var parts := maxi(1, roundi((x1 - x0) / 1.4))
 	for k in parts + 1:
 		var x := lerpf(x0 + 0.03, x1 - 0.03, float(k) / parts)
-		ground.box(x - 0.03, x + 0.03, y0, y1, -0.28, -0.22, frame, "plastic", FINE)
+		ground.bar("stud", x - 0.03, x + 0.03, y0, y1, -0.28, -0.22, frame)
 	if x1 > ground.from and x0 < ground.from + ground.arc():
 		return
-	var goods := own.randi_range(0, 3)
-	var count := maxi(2, int((x1 - x0) / (0.62 if goods != 1 else 0.36)))
+	var count := maxi(2, int((x1 - x0) / (0.62 if goods != SHELVES else 0.36)))
 	var put := func(what: String, size: Vector3, x: float, y: float, color: Color, kind := "paint", glow := Color.BLACK) -> void:
 		kit.put(kit.unit(what), ground.at(x, y0 + y, -0.18) * Transform3D(Basis.from_scale(size), Vector3.ZERO), color, kind, FINE, glow)
-	if goods == 1:
+	if goods == SHELVES:
 		for level in 3:
 			ground.box(x0, x1, y0 + 0.06 + level * 0.52, y0 + 0.1 + level * 0.52, -0.22, -PANE, Color("b99570"), "paint", FINE)
-	elif goods == 3:
+	elif goods == LAMPS:
 		ground.box(x0, x1, y0 + 0.62, y0 + 0.68, -0.27, -PANE, Color("8a6248"), "paint", FINE)
 	for k in count:
 		var x := lerpf(x0, x1, (k + 0.5) / count)
 		match goods:
-			0:  # someone to wear it
+			WORN:  # and someone to wear it
 				var worn: Color = choose(GOODS)
-				put.call("bead", Vector3(0.15, 0.2, 0.13), x, 1.56, Color("e6ddd0"))
-				put.call("pot", Vector3(0.38, 0.5, 0.13), x, 1.2, worn)
-				put.call("cone", Vector3(0.44, 0.62, 0.14), x, 0.78, worn.darkened(0.12))
+				put.call("bead", Vector3(0.14, 0.21, 0.14), x, 1.61, Color("e6ddd0"))
+				put.call("shirt", Vector3(0.42, 0.6, 0.16), x, 1.21, worn)
+				put.call("skirt", Vector3(0.42, 0.5, 0.17), x, 0.7, worn.darkened(0.3) if k % 2 else worn.darkened(0.08))
 				put.call("rod", Vector3(0.04, 0.5, 0.04), x, 0.25, Color("5a5d62"))
-			1:  # shelves
+			SHELVES:
 				for level in 3:
 					var tall := own.randf_range(0.14, 0.32)
-					put.call("box" if own.randf() < 0.6 else "jar", Vector3(own.randf_range(0.14, 0.26), tall, 0.1), x, 0.1 + level * 0.52 + tall * 0.5, choose(GOODS))
-			2:  # things that grow
+					put.call("packet" if own.randf() < 0.6 else "jar", Vector3(own.randf_range(0.14, 0.26), tall, 0.1), x, 0.1 + level * 0.52 + tall * 0.5, choose(GOODS))
+			PLANTS:
 				var tall := own.randf_range(0.45, 0.95)
 				put.call("pot", Vector3(0.28, 0.3, 0.13), x, 0.15, Color("a5603f"))
 				put.call("bead", Vector3(0.44, tall, 0.16), x, 0.26 + tall * 0.5, Color("4c8a3d") if k % 2 == 0 else Color("6da545"))
-			_:  # lamps over a bar
+			LAMPS:  # over a bar
 				put.call("rod", Vector3(0.015, 0.45, 0.015), x, 1.62, Color("2f3136"))
 				put.call("cone", Vector3(0.3, 0.16, 0.14), x, 1.36, choose(GOODS))
 				put.call("bead", Vector3(0.12, 0.1, 0.1), x, 1.27, Color("ffe2a8"), "light", Color("ffd08a"))

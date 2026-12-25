@@ -5,7 +5,7 @@
 	"price": 84,
 	"swing": 0.012,
 	"about": {"en": "Buys waterfronts. Yours, for instance.", "id": "Beli tepi laut. Punyamu, misalnya."},
-	"moved_by": {"ending=published": -0.62, "ending=sold": 0.45, "has_papers": -0.08},
+	"moved_by": {"ending=published": -0.62, "ending=sold": 0.45, "has_papers": -0.08, "tide=whole": -0.55, "tide=trimmed": -0.16},
 	"license": "CC-BY-4.0",
 	"author": "openville-contributors"
 }

@@ -12,8 +12,6 @@ from validate_people import CORE, check_known, check_pose, is_number, poses
 FIELDS = {"id", "order", "ability", "build", "wears", "hair", "money", "weapons", "rounds", "skills", "flat", "home", "car", "day", "license", "author"}
 PARTS = {"top", "jacket", "bottom", "shoes", "hat", "glasses"}
 ENTRY = {"from", "at", "to", "pose", "inside", "does", "says"}
-# Places that only core/town_places.gd knows, beside those of a mission.
-LAND = {"node", "block", "gate", "shore", "kerb", "coast", "round", "yard"}
 
 
 def names_in(script: str, name: str) -> set:
@@ -90,11 +88,7 @@ def _places(path: Path, places, where: str, err, story) -> None:
         err(path, f"{where} must be a list of places")
         return
     for k, place in enumerate(places):
-        if isinstance(place, dict) and LAND & set(place):
-            for key in set(place) - LAND - {"offset", "turn", "along", "side", "inland", "angle", "out"}:
-                err(path, f"{where}[{k}] has an unknown '{key}'")
-        else:
-            story.spot(path, place, f"{where}[{k}]")
+        story.spot(path, place, f"{where}[{k}]")
 
 
 def _day(path: Path, d: dict, known: dict, err, story) -> None:

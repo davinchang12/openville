@@ -1,0 +1,10 @@
+{
+	"id": "bayport.gideon",
+	"if": "gideon_safe",
+	"lines": [
+		{"en": "There's a man at the bakery who tells you when your bread will be ready. He's never wrong.", "id": "Ada bapak di toko roti yang kasih tahu kapan rotimu matang. Nggak pernah salah."},
+		{"en": "Agnes Mott has a lodger. He irons the newspaper.", "id": "Agnes Mott punya penghuni kos. Korannya disetrika."}
+	],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

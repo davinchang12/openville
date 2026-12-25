@@ -9,7 +9,13 @@
 		"en": "Buys blocks for Halden Harbour Group. Says please.",
 		"id": "Beli blok buat Halden Harbour Group. Selalu bilang tolong."
 	},
-	"hello": {"en": "I have four minutes. They're all yours.", "id": "Saya punya empat menit. Semuanya buat kamu."},
+	"hello": [
+		{"if": "tide=whole", "en": "Halden is selling the marina to pay for the sea. I have an entire morning. It's awful.", "id": "Halden jual marinanya buat bayar utang ke laut. Pagi saya kosong. Nggak enak sekali."},
+		{"if": "tide=trimmed", "en": "We've never heard of Mr Thrale. I've been asked to say that to everyone, so: we've never heard of him.", "id": "Kami nggak kenal Pak Thrale. Saya disuruh bilang begitu ke semua orang, jadi: kami nggak kenal dia."},
+		{"if": "ending=sold", "en": "My favourite counterparty. Four minutes, and I'll pay for the coffee.", "id": "Rekan bisnis favorit saya. Empat menit, kopinya saya yang bayar."},
+		{"if": "ending=published", "en": "I have all day, as it happens. They've moved my desk nearer the lift.", "id": "Kebetulan saya kosong seharian. Meja saya dipindah ke dekat lift."},
+		{"en": "I have four minutes. They're all yours.", "id": "Saya punya empat menit. Semuanya buat kamu."}
+	],
 	"license": "CC-BY-4.0",
 	"author": "openville-contributors"
 }

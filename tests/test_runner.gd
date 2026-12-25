@@ -87,7 +87,7 @@ func frames(count: int) -> void:
 ## What the street does by itself (core/systems.gd): people who stop for things, look on,
 ## get into trouble, and the other one you can be going about their day. Checks that want a street where only what they do happens switch it off,
 ## and the animals (core/wildlife.gd) with it.
-const STREET_LIFE := ["scenarios", "reactions", "emergency", "events", "gangs", "sea_traffic", "leads"]
+const STREET_LIFE := ["scenarios", "reactions", "emergency", "events", "gangs", "sea_traffic", "leads", "street_talk"]
 
 func hush(world: Node, quiet := true) -> void:
 	for system: String in STREET_LIFE + ["wildlife"]:
@@ -6044,15 +6044,23 @@ func _run() -> void:
 	# A car wrecked while you are at its door is not one to get into.
 	var dg_state := func() -> String: return "thrown %s, away %s, in a car %s, %.0f health, %d stars, at %s" % [player.thrown, player.away, player.vehicle != null, GameState.health, _main.wanted.stars, player.global_position]
 	var dg_parked: Node3D = _first_vehicle("base.hatchback")
-	player.global_position = dg_parked.global_position + dg_parked.global_transform.basis.x * 1.6
-	dg_parked.interact(player)
-	await frames(10)
-	var dg_was_at_door: bool = not player.getting_in.is_empty()
-	dg_parked.wrecked = true
-	await frames(40)
-	check(dg_was_at_door and player.getting_in.is_empty() and player.vehicle == null, "a car wrecked while you are at its door is not one to get into (at the door first: %s, now: %s; %s)" % [dg_was_at_door, player.getting_in, dg_state.call()])
+	var dg_was_at_door := false
+	for go in 3:  # (once more if somebody ran you over meanwhile: that ends it too)
+		dg_parked.wrecked = false
+		GameState.health = GameState.MAX_HEALTH
+		player.get_up()
+		player.global_position = dg_parked.global_position + dg_parked.global_transform.basis.x * 1.6
+		dg_parked.interact(player)
+		await frames(10)
+		dg_was_at_door = not player.getting_in.is_empty()
+		dg_parked.wrecked = true
+		await frames(40)
+		if not player.thrown:
+			break
+	check(dg_was_at_door and not player.thrown and player.getting_in.is_empty() and player.vehicle == null, "a car wrecked while you are at its door is not one to get into (at the door first: %s, now: %s; %s)" % [dg_was_at_door, player.getting_in, dg_state.call()])
 	dg_parked.wrecked = false
 	GameState.health = GameState.MAX_HEALTH
+	player.get_up()  # (lying in the road you go for no scooter)
 	player.global_position = Vector3(2.5, 0, 22)
 	_main.wanted.clear()
 	_main.wanted.clear()

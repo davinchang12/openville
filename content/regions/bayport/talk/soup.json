@@ -1,0 +1,11 @@
+{
+	"id": "bayport.soup",
+	"if": ["grey_ledgers", "way_in=gate"],
+	"lines": [
+		{"en": "They lost a hold full of money at Heron Point, and nobody saw a thing. They were all looking at the soup.", "id": "Uang sebagasi hilang di Tanjung Bangau, dan nggak ada yang lihat. Semua lagi lihatin supnya."},
+		{"en": "Somebody led the police round Marlow Springs three times. The third time they waved.", "id": "Ada yang ngajak polisi keliling Marlow Springs tiga kali. Yang ketiga malah melambai."},
+		{"en": "A fellow on my bus had eight bags of bread. At midnight. He didn't offer.", "id": "Di busku ada orang bawa delapan tas roti. Tengah malam. Nggak nawarin, lagi."}
+	],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

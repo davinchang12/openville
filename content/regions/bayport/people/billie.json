@@ -1,0 +1,20 @@
+{
+	"id": "bayport.billie",
+	"name": {"en": "Billie Stroud"},
+	"letter": "S",
+	"at": {"yard": "airfield", "offset": [41.5, 0, 12], "turn": 180},
+	"hours": [6, 23],
+	"look": {"shirt": "olive", "pants": "denim", "skin": "skin_medium"},
+	"skills": {"box": 3},
+	"cut": 0.12,
+	"about": {
+		"en": "Flies out of Heron Point. Has never lost a passenger. Has mislaid two aeroplanes.",
+		"id": "Pilot di Tanjung Bangau. Belum pernah kehilangan penumpang. Pernah kelupaan dua pesawat."
+	},
+	"hello": [
+		{"if": ["grey_ledgers", "way_in=sky"], "en": "Stroud. Fuel, checked. Weather, checked. My blue Wagtail, not checked, because you jumped out of it.", "id": "Stroud. Bahan bakar, sudah. Cuaca, sudah. Wagtail biruku, belum, soalnya kamu loncat dari situ."},
+		{"en": "Stroud. Engine, checked. Phone, checked. You, unchecked. Go ahead.", "id": "Stroud. Mesin, sudah dicek. Telepon, sudah. Kamu, belum. Silakan."}
+	],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

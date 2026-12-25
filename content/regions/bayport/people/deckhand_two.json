@@ -1,0 +1,7 @@
+{
+	"id": "bayport.deckhand_two",
+	"name": {"en": "Thrale's other man", "id": "Anak buah Thrale yang satunya"},
+	"look": {"shirt": "wall_grey", "pants": "dark", "skin": "skin_dark"},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

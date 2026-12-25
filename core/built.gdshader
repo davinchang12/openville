@@ -25,6 +25,9 @@ uniform sampler2D grain : filter_linear_mipmap, repeat_enable;
 // Which of the traffic lights are on: 0 to 2 red, yellow and green along z, 3 to 5 along x
 // (core/traffic.gd).
 uniform float lit[6];
+#ifdef DISSOLVES
+uniform float there = 1.0;  // how much of it is to be seen: a block comes, or goes (core/change_over.gd)
+#endif
 uniform float stands = 0.0;  // how high the ground is that the lamps light (m)
 uniform float lamps_near = 0.4;  // on HIGH: of the map's light close by, where lamps are lights
 
@@ -69,6 +72,11 @@ void vertex() {
 }
 
 void fragment() {
+#ifdef DISSOLVES
+	if (fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))) >= there) {
+		discard;
+	}
+#endif
 	vec3 color = COLOR.rgb;
 	vec3 shine = vec3(0.0);
 	vec3 n = normalize(facing);

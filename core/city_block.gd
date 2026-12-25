@@ -16,6 +16,9 @@ const Pieces := preload("res://core/city_pieces.gd")
 const GROUND := CityPlan.CURB_HEIGHT
 const CURB_RADIUS := 2.0
 const PAINT := 0.013
+## The middle of the front of a traffic light, and how far apart its lamps are.
+const SIGNAL_AT := Vector3(0, 3.5, -0.31)
+const SIGNAL_EVERY := 0.31
 const LAMPS := [Color("ff3b2f"), Color("ffc21a"), Color("2ee86a")]
 ## A strip of green down the middle of a street this wide.
 const AVENUE := 16.0
@@ -109,7 +112,8 @@ static func put_lot(kit: StreetKit, lot: Dictionary) -> void:
 				"house":
 					kit.other_home(lot["w"], lot["floors"], lot["name"], lot["number"])
 				_:
-					kit.ruko(lot["w"], lot["floors"], lot["name"], corner < 0, corner > 0, lot.get("walk_in", false), "", "room" if lot.has("room") else "hall" if kind == "hall" else "shutter")
+					var shown: int = StreetKit.Shophouse.SHELVES if lot.get("walk_in", false) else StreetKit.Shophouse.SHOWN.get(lot.get("room", ""), StreetKit.Shophouse.PLANTS)
+					kit.ruko(lot["w"], lot["floors"], lot["name"], corner < 0, corner > 0, lot.get("walk_in", false), "", "room" if lot.has("room") else "hall" if kind == "hall" else "shutter", shown)
 		"tower":
 			kit.rng.seed = int(lot["own"])
 			kit.push(Transform3D(Basis(), Vector3(0, 0, float(lot["d"]) * 0.5)))
@@ -240,11 +244,53 @@ func _signals() -> void:
 	var lights := signals(_plan, block["at"])
 	for k: int in lights:
 		_kit.push(lights[k])
-		_kit.put(StreetKit.unit("rod"), StreetKit.sized(Vector3(0.14, 3.2, 0.14), Vector3(0, 1.6, 0)), Color("3a3d42"), "metal")
-		_kit.put(StreetKit.unit("box"), StreetKit.sized(Vector3(0.36, 1.0, 0.3), Vector3(0, 3.5, 0)), Color("1c1d20"), "plastic")
+		_kit.put(CityShapes.keep(["signal pole"], _signal_pole), Transform3D.IDENTITY, Color("4a4f55"), "metal")
+		_kit.put(CityShapes.keep(["signal head"], _signal_head), Transform3D.IDENTITY, Color("24272b"), "plastic")
 		for lamp in 3:
-			_batch.put_signal(StreetKit.unit("ball"), _kit.here() * StreetKit.sized(Vector3(0.22, 0.22, 0.1), Vector3(0, 3.82 - lamp * 0.31, -0.16)), LAMPS[lamp], lamp + (3 if k % 2 == 1 else 0))
+			_batch.put_signal(CityShapes.keep(["signal lens"], _signal_lens), _kit.here() * Transform3D(Basis(), Vector3(0, SIGNAL_AT.y + (1 - lamp) * SIGNAL_EVERY, SIGNAL_AT.z)), LAMPS[lamp], lamp + (3 if k % 2 == 1 else 0))
 		_kit.pop()
+
+
+## A foot, a round pole that gets thinner, a cap on it, and two arms to what hangs in front.
+static func _signal_pole() -> Array:
+	var up := CityShapes.tube(PackedVector3Array([Vector3.ZERO, Vector3(0, 0.34, 0), Vector3(0, 0.44, 0), Vector3(0, 4.12, 0), Vector3(0, 4.18, 0)]), PackedFloat32Array([0.11, 0.105, 0.062, 0.048, 0.012]), 8)
+	var parts := [[up, Transform3D.IDENTITY, Color.WHITE]]
+	for y: float in [SIGNAL_AT.y - 0.34, SIGNAL_AT.y + 0.34]:
+		parts.append([StreetKit.unit("rod"), StreetKit.sized(Vector3(0.05, 0.12, 0.05), Vector3(0, y, -0.08), Vector3(90, 0, 0)), Color.WHITE])
+	return StreetKit.joined(parts).slice(0, 2)
+
+
+## Round at the corners, with a hood over each of its lamps.
+static func _signal_head() -> Array:
+	var case := CityShapes.extrude(CityShapes.plan(0.36, 1.04, [0.15, 0.15, 0.15, 0.15], 3), -SIGNAL_AT.z - 0.19, -SIGNAL_AT.z - 0.01, true, true)
+	var parts := [[case, Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3(0, SIGNAL_AT.y, 0)), Color.WHITE]]
+	const STEPS := 7
+	for lamp in 3:
+		var hood := CityShapes.Sheet.new()
+		var middle := Vector3(0, SIGNAL_AT.y + (lamp - 1) * SIGNAL_EVERY, SIGNAL_AT.z + 0.01)
+		for k in STEPS:
+			var p: Array[Vector3] = []
+			var out: Array[Vector3] = []
+			for step: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]:
+				# (From below one side over the top to the other, longest at the top.)
+				var turn := lerpf(-0.45, PI + 0.45, (k + step.x) / STEPS)
+				var n := Vector3(cos(turn), sin(turn), 0)
+				p.append(middle + n * 0.132 + Vector3.FORWARD * step.y * lerpf(0.07, 0.19, clampf(sin(turn), 0.0, 1.0)))
+				out.append(n)
+			hood.quad(p, out)
+			hood.quad(p, [-out[0], -out[1], -out[2], -out[3]] as Array[Vector3])
+		parts.append([hood.shape(), Transform3D.IDENTITY, Color.WHITE])
+	return StreetKit.joined(parts).slice(0, 2)
+
+
+static func _signal_lens() -> Array:
+	var sheet := CityShapes.Sheet.new()
+	const AROUND := 12
+	for k in AROUND:
+		var a := Vector3(cos(TAU * k / AROUND), sin(TAU * k / AROUND), 0)
+		var b := Vector3(cos(TAU * (k + 1) / AROUND), sin(TAU * (k + 1) / AROUND), 0)
+		sheet.triangle(a * 0.115, b * 0.115, Vector3(0, 0, -0.03), Vector3.FORWARD)
+	return sheet.shape()
 
 
 ## Where a block's traffic lights stand, one at each corner that cars drive up to on their

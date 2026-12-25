@@ -134,7 +134,7 @@ func _process(delta: float) -> void:
 	var car: Node3D = _player.vehicle
 	if car and car != _car:
 		_get_in(car)
-	if _car and (not is_instance_valid(_car) or _car.wrecked or _car.sunk or _car.global_position.distance_to(_player.global_position) > LEFT):
+	if _car and (not is_instance_valid(_car) or not _car.is_inside_tree() or _car.wrecked or _car.sunk or _car.global_position.distance_to(_player.global_position) > LEFT):
 		_car = null
 	if _car == null or station == OFF or not _has_one(_car):
 		if _inside.playing or _outside.playing:

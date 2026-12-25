@@ -1,0 +1,10 @@
+{
+	"id": "bayport.linnet",
+	"if": "linnet_seen",
+	"lines": [
+		{"en": "There were lights over the old wreck. My cousin says ghosts. My cousin sells boat trips.", "id": "Ada lampu di atas bangkai kapal itu. Kata sepupuku hantu. Sepupuku jualan tur kapal."},
+		{"en": "The professor's lost another air tank. That's four.", "id": "Profesor itu kehilangan tabung udara lagi. Sudah empat."}
+	],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

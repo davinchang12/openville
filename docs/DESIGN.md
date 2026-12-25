@@ -79,7 +79,7 @@ core/
   city_builder.gd  a city from region "city" settings: a grid built whole, or a plan handed to city_stream.gd
   city_lots.gd     what stands on every block of a planned city, every address and landmark, worked out at the start and not built yet
   city_stream.gd   a planned city coming and going around you: blocks in full near by, a few milliseconds of work a frame, silhouettes beyond
-  city_block.gd    one block built in steps, and what is solid on it; city_buildings.gd and city_pieces.gd are its buildings and what is no building; city_far.gd its silhouette
+  city_block.gd    one block built in steps, and what is solid on it; city_buildings.gd and city_pieces.gd are its buildings and what is no building; city_far.gd its silhouette, change_over.gd how one gives way to the other
   population.gd    how many people and cars are around you, and which, by district, hour and quality step
   district_name.gd the name of the district or town you come into, said once
   old_places.gd    a save from before the city had its shape of today: what would stand in a wall is put on the street
@@ -149,6 +149,8 @@ core/
   mission_card.gd  what a mission has on the screen: the task, the clock, a choice, the medal
   company.gd       a friend who comes along because you rang them up
   cast_member.gd   someone with a part: they follow, ride along, wait, walk somewhere or fight, by hand or with a gun
+  watchman.gd      one of them who minds a place: a beat, what they see, how sure they are of you; mission_pilot.gd: who flies a plane on once you have jumped
+  street_talk.gd   what people you pass have to say about what you did (content/regions/<region>/talk)
   scene_player.gd  a staged scene from data: shots, marks, poses, lines
   places.gd        where something is by what it is called, for missions
   robbery.gd       holding up a till; cash_van.gd: the van on its rounds

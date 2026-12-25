@@ -20,6 +20,7 @@ const FAR_PART := 0.18
 const FAR_PART_MOST := 0.75
 const FAR_MARK := 0.12
 const TYRE_POINTS := 20
+const TYRE_POINTS_FAR := 14
 const OPEN_POINTS := 18
 const ARCH_STEPS := 8
 ## Where a mark is seen from: [the axis it is projected along, the side it is put on
@@ -54,6 +55,9 @@ static func bare(part: Dictionary, far: bool) -> Array:
 		return loft(part, loft_points(part, far), far)
 	if far:
 		return _plain(part, size)
+	if type == "seat":
+		var made := Shapes.seat(size, int(part.get("places", 1)))
+		return _triangles(made[0], Vector3.ONE, finish_of(part)) + _triangles(made[1], Vector3.ONE, finish_of({"color": part.get("shell", part.get("color")), "material": "plastic"}))
 	if type == "rounded":
 		return _triangles(Shapes.rounded_box(size, float(part.get("radius", 0.05))), Vector3.ONE, finish_of(part))
 	return _triangles(MeshBatcher.unit_arrays(type), unit_scale(type, size), finish_of(part))
@@ -71,7 +75,7 @@ static func marks_of(part: Dictionary) -> Array:
 ## Faces of `bare` where the part puts them; none of them if they are too small for the
 ## stand-in of a model `far_length` long.
 static func place(part: Dictionary, faces: Array, far_length := 0.0) -> Array:
-	if far_length > 0.0 and finish_of(part)[1] != "light" and box_round(faces).size.length() < minf(FAR_PART * far_length, FAR_PART_MOST):
+	if faces.is_empty() or far_length > 0.0 and finish_of(part)[1] != "light" and box_round(faces).size.length() < minf(FAR_PART * far_length, FAR_PART_MOST):
 		return []
 	var at := placement(part)
 	var out := []
@@ -94,6 +98,8 @@ static func box_round(faces: Array) -> AABB:
 
 ## From afar anything that is not a skin is a box.
 static func _plain(part: Dictionary, size: Vector3) -> Array:
+	if part.get("type", "") == "seat":  # (behind windows that are only painted on)
+		return []
 	return _triangles(MeshBatcher.unit_arrays("box"), size, finish_of(part))
 
 
@@ -498,7 +504,7 @@ static func wheel(part: Dictionary, both: bool, far := false) -> Array:
 	var size: Vector3 = Content.vec3(part.get("size", [0.2, 0.6, 0.6]))
 	var wide := size.x * 0.5
 	var tall := size.y * 0.5
-	var count := FAR_POINTS if far else TYRE_POINTS
+	var count := TYRE_POINTS_FAR if far else TYRE_POINTS
 	var spokes := int(part.get("spokes", 5))
 	var rubber := ["rubber", "rubber", ""]
 	var metal := ["silver", "metal", ""] if not part.has("color") else [String(part["color"]), String(part.get("material", "metal")), ""]
@@ -507,7 +513,9 @@ static func wheel(part: Dictionary, both: bool, far := false) -> Array:
 	if part.get("open", false):
 		return _open_wheel(wide, tall, spokes, rubber, metal, far)
 	if far:
-		_turned(out, inner + [Vector2(wide, tall), Vector2(wide, tall * 0.62)], count, rubber)
+		# (Of the tread only the lower half: the rest is in the body.)
+		_turned(out, inner + [Vector2(wide, tall)], count, rubber, 0 if both else count / 2)
+		_turned(out, [Vector2(wide, tall), Vector2(wide, tall * 0.62)], count, rubber)
 		var disc := PackedVector3Array()
 		for i in count:
 			disc.append(Vector3(wide, tall * 0.62 * sin(TAU * i / count), tall * 0.62 * cos(TAU * i / count)))
@@ -558,11 +566,12 @@ static func _open_wheel(wide: float, tall: float, spokes: int, rubber: Array, me
 	return out
 
 
-## A line of [along the axle, away from it] points, turned round the axle.
-static func _turned(out: Array, line: Array, count: int, finish: Array) -> void:
+## A line of [along the axle, away from it] points, turned round the axle. (from: the first of
+## `count` steps there is, up from the front.)
+static func _turned(out: Array, line: Array, count: int, finish: Array, from := 0) -> void:
 	var faces: Array[PackedVector3Array] = []
 	for k in line.size() - 1:
-		for i in count:
+		for i in range(from, count):
 			var face := PackedVector3Array()
 			for corner in [[k, i], [k, i + 1], [k + 1, i + 1], [k + 1, i]]:
 				var at: Vector2 = line[corner[0]]

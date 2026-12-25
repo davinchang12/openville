@@ -1,0 +1,18 @@
+{
+	"id": "bayport.ivy",
+	"name": {"en": "Ivy Lanning"},
+	"letter": "I",
+	"at": {"shop": "USED BOOKS", "offset": [1.2, 0, 0.5], "turn": 15},
+	"hours": [9, 18],
+	"look": {"shirt": "wall_grey", "pants": "navy", "skin": "skin_dark"},
+	"about": {
+		"en": "Loss adjuster, Lanyard Mutual. Has seen every kind of accident, and most of them were on purpose.",
+		"id": "Penaksir kerugian di Lanyard Mutual. Sudah lihat segala macam kecelakaan, dan kebanyakan disengaja."
+	},
+	"hello": [
+		{"if": "tide_over", "en": "Lanning. If something of yours is on fire, put it out first and then ring me.", "id": "Lanning. Kalau ada barangmu yang terbakar, padamkan dulu, baru telepon saya."},
+		{"en": "Lanning. You robbed a bank. I insured it. Shall we leave it there?", "id": "Lanning. Kamu merampok bank. Saya yang mengasuransikan. Cukup sampai situ saja, ya?"}
+	],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

@@ -1,0 +1,127 @@
+{
+	"id": "bayport.lights_on_the_water",
+	"title": {"en": "Lights on the Water", "id": "Lampu di Atas Air"},
+	"giver": "bayport.gideon",
+	"arc": "tide",
+	"order": 76,
+	"after": ["bayport.constance"],
+	"pay": 0,
+	"call": {
+		"en": "Gideon Frome. The sun rises tomorrow at 05:52. Miss Pell will be at the end of the pier. She says she does not need company. I have noted that she said it twice.",
+		"id": "Gideon Frome. Besok matahari terbit pukul 05.52. Nona Pell akan ada di ujung dermaga. Katanya dia tidak perlu ditemani. Saya catat, dia bilang begitu dua kali."
+	},
+	"cast": {
+		"gideon": {"who": "bayport.gideon", "at": {"shop": "BAKERY", "offset": [2.2, 0, 0.5], "turn": -10}},
+		"dita": {"who": "bayport.dita", "at": {"pier": "end", "offset": [0.3, 0, 2.2]}, "later": true},
+		"bram": {"who": "bayport.bram", "at": {"pier": "end", "offset": [1.4, 0, 0.4], "turn": 20}, "later": true},
+		"steward": {"who": "bayport.gideon", "at": {"pier": "end", "offset": [-1.3, 0, 0.2], "turn": -15}, "later": true},
+		"ivy": {"who": "bayport.ivy", "at": {"pier": "end", "offset": [-1.2, 0, -2.6], "turn": -10}, "later": true},
+		"pell": {"who": "bayport.pell", "at": {"pier": "end", "offset": [-0.6, 0, 2.0]}, "later": true},
+		"pell_apart": {"who": "bayport.pell", "at": {"pier": "start", "offset": [1.3, 0, 3.0], "turn": 0}, "later": true}
+	},
+	"scenes": {
+		"dawn": {
+			"at": {"pier": "end"},
+			"shots": [
+				{
+					"from": [3.4, 1.9, -7.5],
+					"look": [0.1, 1.4, 2.0],
+					"to": [2.4, 1.8, -5.2],
+					"seconds": 5,
+					"fov": 38,
+					"marks": {
+						"you": {"at": [1.0, 0, 2.1], "turn": 0},
+						"dita": {"at": [0.3, 0, 2.4], "turn": 0}
+					},
+					"lines": [
+						{"steward": {"en": "05:52. On time.", "id": "05.52. Tepat waktu."}},
+						{"dita": {"en": "I told you all not to come.", "id": "Aku sudah bilang nggak usah datang."}},
+						{"you": {"en": "Twice.", "id": "Dua kali."}}
+					]
+				},
+				{
+					"from": [-2.6, 1.7, 3.9],
+					"look": [0.4, 1.5, 2.0],
+					"to": [-2.0, 1.6, 3.7],
+					"seconds": 5,
+					"fov": 36,
+					"marks": {"bram": {"pose": "stand"}},
+					"lines": [
+						{"if": "pell=forgiven", "pell": {"en": "He used to wave with one arm. You always answered with two.", "id": "Dulu dia melambai pakai satu tangan. Kamu selalu balas pakai dua."}},
+						{"if": "pell=forgiven", "dita": {"en": "Now you tell me he could see me.", "id": "Baru sekarang Kakek bilang dia bisa lihat aku."}},
+						{"if": "pell=unforgiven", "you": {"en": "He's back there. By the first post. He won't come nearer unless you say.", "id": "Dia di belakang sana. Dekat tiang pertama. Dia nggak bakal mendekat kalau kamu nggak bilang."}},
+						{"if": "pell=unforgiven", "dita": {"en": "I know where he sits. ...Tomorrow. Maybe.", "id": "Aku tahu dia duduknya di mana. ...Besok. Mungkin."}},
+						{"if": "tide=whole", "ivy": {"en": "The hearing took nine minutes. Mate's error is struck out. It now says: lost, by order.", "id": "Sidangnya sembilan menit. Kesalahan mualim dicoret. Sekarang tertulis: karam, atas perintah."}},
+						{"if": "tide=trimmed", "ivy": {"en": "The hearing took nine minutes. Halden has never heard of Mr Thrale. But mate's error is struck out.", "id": "Sidangnya sembilan menit. Halden mengaku nggak kenal Pak Thrale. Tapi kesalahan mualim sudah dicoret."}}
+					]
+				},
+				{
+					"from": [0.6, 2.5, -4.6],
+					"look": [0.3, 1.5, 6.0],
+					"to": [0.6, 2.9, -6.2],
+					"seconds": 6,
+					"fov": 46,
+					"lines": [
+						{"dita": {"en": "He shut the first one, you know.", "id": "Yang pertama itu dia yang tutup, lho."}},
+						{"you": {"en": "You shut the last.", "id": "Yang terakhir kamu."}},
+						{"if": "ending=published", "dita": {"en": "Between us we've got a street and a boat. What do people do now?", "id": "Berdua kita punya satu jalan dan satu kapal. Sekarang orang biasanya ngapain?"}},
+						{"if": "ending=sold", "dita": {"en": "You sold a street and I kept a boat. We're about even. What do people do now?", "id": "Kamu jual satu jalan, aku jaga satu kapal. Impas. Sekarang orang biasanya ngapain?"}},
+						{"you": {"en": "Breakfast, I think.", "id": "Sarapan, kayaknya."}},
+						{"steward": {"en": "The diner opens at seven. That is sixty-six minutes. I shall wait. I am rather good at it.", "id": "Diner buka jam tujuh. Enam puluh enam menit lagi. Saya tunggu. Saya cukup ahli menunggu."}}
+					]
+				}
+			]
+		}
+	},
+	"steps": [
+		{
+			"do": "talk",
+			"checkpoint": true,
+			"lines": [
+				{"gideon": {"en": "This was the Linnet's stern lamp. I took it off her with my hat. I have kept it filled.", "id": "Ini lampu buritan Linnet. Saya ambil dari kapal itu, bareng topi saya. Minyaknya selalu saya isi."}},
+				{"you": {"en": "For nineteen years?", "id": "Sembilan belas tahun?"}},
+				{"gideon": {"en": "It seemed rude to let it go out. I have left it at the pier. My hands are not what they were, and it ought to be carried by someone who would drop it.", "id": "Rasanya nggak sopan kalau dibiarkan padam. Sudah saya taruh di dermaga. Tangan saya nggak seperti dulu, dan yang bawa harusnya orang yang bisa menjatuhkannya."}},
+				{"you": {"en": "I won't drop it.", "id": "Nggak bakal kujatuhin."}},
+				{"gideon": {"en": "No. But you will think about it all the way. That is the point.", "id": "Memang. Tapi sepanjang jalan kamu bakal kepikiran. Itu gunanya."}}
+			]
+		},
+		{
+			"do": "take",
+			"thing": "lamp",
+			"item": "base.brass_lamp",
+			"at": {"pier": "start", "offset": [-0.9, 0, 1.0]},
+			"time": 5.6,
+			"weather": "clear",
+			"enter": ["dita", "bram", "steward", "ivy", "pell"],
+			"if": "pell=forgiven",
+			"checkpoint": true,
+			"task": {"en": "Pick up the Linnet's lamp, at the head of the pier.", "id": "Ambil lampu Linnet, di pangkal dermaga."}
+		},
+		{
+			"do": "take",
+			"thing": "lamp",
+			"item": "base.brass_lamp",
+			"at": {"pier": "start", "offset": [-0.9, 0, 1.0]},
+			"time": 5.6,
+			"weather": "clear",
+			"enter": ["dita", "bram", "steward", "ivy", "pell_apart"],
+			"if": "pell=unforgiven",
+			"checkpoint": true,
+			"task": {"en": "Pick up the Linnet's lamp, at the head of the pier.", "id": "Ambil lampu Linnet, di pangkal dermaga."},
+			"say": [{"pell_apart": {"en": "Go on past, lad. I'm only looking at the water.", "id": "Lewat saja, Nak. Saya cuma lihat air."}}]
+		},
+		{
+			"do": "bring",
+			"item": "base.brass_lamp",
+			"to": {"pier": "end", "offset": [0.9, 0, 1.4]},
+			"within": 3,
+			"by": "foot",
+			"leave": ["gideon"],
+			"task": {"en": "Carry it out to Dita. Don't drop it.", "id": "Bawa ke Dita. Jangan sampai jatuh."}
+		},
+		{"do": "scene", "scene": "dawn", "checkpoint": true}
+	],
+	"sets": {"tide_over": true},
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

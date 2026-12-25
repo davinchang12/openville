@@ -1,0 +1,128 @@
+{
+	"id": "bayport.regatta",
+	"title": {"en": "Regatta", "id": "Regata"},
+	"giver": "bayport.ines",
+	"both": true,
+	"arc": "tide",
+	"order": 73,
+	"after": ["bayport.weather_permitting"],
+	"pay": 200,
+	"call": [
+		{"if": "ending=sold", "en": "We did good business, you and I, so I'll say this once. I buy people out. I don't drown them. Come and have a coffee about Corwin Thrale.", "id": "Bisnis kita dulu lancar, jadi saya bilang sekali saja. Saya beli orang. Saya nggak nenggelamin orang. Mari ngopi, soal Corwin Thrale."},
+		{"en": "You cost me a waterfront, so I'll be brief. I buy people out. I don't drown them. Come and have a coffee about Corwin Thrale.", "id": "Gara-gara kamu saya kehilangan satu tepi laut, jadi singkat saja. Saya beli orang. Saya nggak nenggelamin orang. Mari ngopi, soal Corwin Thrale."}
+	],
+	"cast": {
+		"ines": {"who": "bayport.ines", "at": {"shop": "BAYPORT COFFEE", "offset": [1.0, 0, 0.4], "turn": -10}},
+		"dita": {"who": "bayport.dita", "at": {"pier": "start", "offset": [0.9, 0, 8.0], "turn": 160}, "later": true},
+		"thrale": {"who": "bayport.thrale", "at": {"pier": "start", "offset": [0, 0, -5.0], "turn": 180}, "watch": true, "pose": "talk", "later": true},
+		"one": {"who": "bayport.deckhand", "at": {"pier": "start", "offset": [6.0, 0, -10.0], "turn": 180}, "watch": {"pier": "start", "offset": [-6.0, 0, -10.0], "turn": 180}, "later": true},
+		"two": {"who": "bayport.deckhand_two", "at": {"pier": "start", "offset": [-5.0, 0, -2.0], "turn": 180}, "watch": {"pier": "start", "offset": [5.0, 0, -2.0], "turn": 180}, "later": true}
+	},
+	"steps": [
+		{
+			"do": "talk",
+			"checkpoint": true,
+			"lines": [
+				{"ines": {"en": "He gives the cup at the regatta. He speaks for as long as anybody claps. And he takes his coat off to do it, because of the gravy.", "id": "Dia yang menyerahkan piala di regata. Pidatonya selama masih ada yang tepuk tangan. Dan jasnya dilepas dulu, takut kena kuah."}},
+				{"you": {"en": "What's in the coat?", "id": "Di jasnya ada apa?"}},
+				{"ines": {"en": "The night roster for Heron Point. Who walks where, and which night the Nightjar goes. He can't remember it. He can't remember anyone.", "id": "Daftar jaga malam Tanjung Bangau. Siapa keliling di mana, dan malam apa Nightjar-nya berangkat. Dia nggak bisa ingat. Dia nggak ingat siapa pun."}},
+				{"you": {"en": "Why tell me?", "id": "Kenapa kasih tahu saya?"}},
+				{"ines": {"en": "Because I've read the Linnet's crew list, and there was a boy of sixteen on it. I still have three minutes, if you want the coffee.", "id": "Karena saya sudah baca daftar awak Linnet, dan ada anak umur enam belas di situ. Saya masih punya tiga menit, kalau mau kopinya."}}
+			]
+		},
+		{
+			"do": "go",
+			"to": {"pier": "start", "offset": [0, 0, 7.0]},
+			"within": 5,
+			"time": 14,
+			"weather": "clear",
+			"enter": ["dita"],
+			"checkpoint": true,
+			"task": {"en": "Meet Dita on the pier.", "id": "Temui Dita di dermaga."}
+		},
+		{
+			"do": "talk",
+			"who": "dita",
+			"checkpoint": true,
+			"task": {"en": "Talk to Dita.", "id": "Bicara sama Dita."},
+			"lines": [
+				{"dita": {"en": "He only makes the speech if there's somebody on the steps to give a cup to.", "id": "Dia baru pidato kalau ada yang bisa dikasih piala."}},
+				{"you": {"en": "So you have to win.", "id": "Jadi kamu harus menang."}},
+				{"dita": {"en": "Third will do. Third's when he feels generous. You stay here and look like a tourist.", "id": "Juara tiga cukup. Kalau juara tiga, dia lagi murah hati. Kamu di sini, pura-pura jadi turis."}},
+				{"you": {"en": "I'll point at things.", "id": "Aku tunjuk-tunjuk aja."}}
+			]
+		},
+		{
+			"do": "change",
+			"to": "bayport.dita",
+			"checkpoint": true,
+			"task": {"en": "Change over to Dita. She's racing.", "id": "Ganti jadi Dita. Dia yang balapan."}
+		},
+		{
+			"do": "race",
+			"race": "bayport.pier_regatta",
+			"place": 3,
+			"checkpoint": true,
+			"task": {"en": "Come in third or better in the Pier Regatta.", "id": "Masuk tiga besar di Regata Dermaga."}
+		},
+		{
+			"do": "change",
+			"to": "bayport.jun",
+			"enter": ["thrale", "one", "two"],
+			"checkpoint": true,
+			"task": {"en": "That's a cup. Change over to Jun before the speech is over.", "id": "Dapat piala. Ganti jadi Jun sebelum pidatonya selesai."},
+			"say": [{"thrale": {"en": "Shipmates! I shan't keep you long. I said that last year, and I was asked to stop.", "id": "Kawan-kawan! Saya nggak akan lama. Tahun lalu saya bilang begitu juga, dan saya disuruh berhenti."}}]
+		},
+		{
+			"do": "take",
+			"thing": "roster",
+			"at": {"pier": "start", "offset": [1.1, 0, 0.8], "turn": 160},
+			"limit": 110,
+			"checkpoint": true,
+			"fails": {"seen": true},
+			"model": {
+				"parts": [
+					{"type": "rounded", "size": [0.44, 0.045, 0.42], "radius": 0.02, "offset": [0, 0.46, 0], "color": "white", "material": "wood"},
+					{"type": "cylinder", "size": [0.045, 0.45, 0.045], "offset": [0.18, 0.225, 0.17], "rot": [4, 0, 0], "mirror": true, "color": "white", "material": "wood"},
+					{"type": "cylinder", "size": [0.045, 0.94, 0.045], "offset": [0.19, 0.47, -0.2], "rot": [-4, 0, 0], "mirror": true, "color": "white", "material": "wood"},
+					{"type": "cylinder", "size": [0.03, 0.36, 0.03], "offset": [0, 0.2, -0.18], "rot": [0, 0, 90], "color": "white", "material": "wood"},
+					{"type": "rounded", "size": [0.42, 0.1, 0.03], "radius": 0.012, "offset": [0, 0.88, -0.235], "color": "white", "material": "wood"},
+					{"type": "rounded", "size": [0.43, 0.56, 0.12], "radius": 0.055, "offset": [0, 0.66, -0.235], "rot": [-4, 0, 0], "color": "navy", "material": "cloth"},
+					{"type": "rounded", "size": [0.5, 0.13, 0.15], "radius": 0.062, "offset": [0, 0.92, -0.245], "color": "navy", "material": "cloth"},
+					{"type": "rounded", "size": [0.2, 0.07, 0.15], "radius": 0.03, "offset": [0, 0.99, -0.24], "color": "dark", "material": "cloth"},
+					{"type": "rounded", "size": [0.105, 0.5, 0.115], "radius": 0.05, "offset": [0.27, 0.68, -0.235], "rot": [-6, 0, 7], "mirror": true, "color": "navy", "material": "cloth"},
+					{"type": "cylinder", "size": [0.11, 0.03, 0.12], "offset": [0.3, 0.45, -0.215], "mirror": true, "color": "brass", "material": "metal"},
+					{"type": "rounded", "size": [0.13, 0.17, 0.012], "radius": 0.005, "offset": [0.09, 0.82, -0.168], "rot": [-4, 0, 9], "color": "cup_white", "material": "cloth"}
+				]
+			},
+			"task": {"en": "Get the roster out of his coat while he talks. Wait until his man has walked past.", "id": "Ambil daftar jaga dari jasnya selama dia bicara. Tunggu sampai anak buahnya lewat."},
+			"say": [
+				{"thrale": {"en": "What is a boat? A boat is a hole in the water that you pour a premium into. That's a joke, shipmates.", "id": "Apa itu kapal? Kapal itu lubang di air tempat kita menuang premi. Itu lelucon, kawan-kawan."}},
+				{"thrale": {"en": "I lost a ship once. Dear old Linnet. A tragedy. We had a very good lunch in her memory.", "id": "Saya pernah kehilangan kapal. Linnet tersayang. Tragedi. Kami makan siang enak sekali buat mengenangnya."}}
+			]
+		},
+		{
+			"do": "go",
+			"to": {"pier": "end", "offset": [0, 0, 1.0]},
+			"within": 4,
+			"by": "foot",
+			"fails": {"seen": true},
+			"task": {"en": "Back out along the pier to Dita.", "id": "Balik menyusuri dermaga, ke Dita."}
+		},
+		{
+			"do": "talk",
+			"who": "dita",
+			"by_phone": true,
+			"lines": [
+				{"you": {"en": "Got it. Two men, one walks, one sits. He's drawn a sandwich next to eleven o'clock.", "id": "Dapat. Dua orang, satu keliling, satu duduk. Di sebelah jam sebelas ada gambar roti lapis."}},
+				{"dita": {"en": "He had lunch in her memory.", "id": "Dia makan siang buat mengenang kapal itu."}},
+				{"you": {"en": "I heard.", "id": "Aku dengar."}},
+				{"dita": {"en": "I've got his cup. I'm going to keep fish hooks in it.", "id": "Pialanya kupegang. Mau kupakai buat tempat kail."}}
+			]
+		}
+	],
+	"sets": {"has_roster": true},
+	"extras": [{"kind": "under", "seconds": 780}, {"kind": "unhurt"}, {"kind": "unseen"}],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

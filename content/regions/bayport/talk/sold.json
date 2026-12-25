@@ -1,0 +1,11 @@
+{
+	"id": "bayport.sold",
+	"if": "ending=sold",
+	"lines": [
+		{"en": "There's going to be a marina. For boats that don't go anywhere.", "id": "Katanya mau ada marina. Buat kapal yang nggak ke mana-mana."},
+		{"en": "Somebody had proof about Tern Street. And then somebody had a new car.", "id": "Tadinya ada yang punya bukti soal Tern Street. Terus tahu-tahu ada yang punya mobil baru."},
+		{"en": "Mara at the laundromat's put her prices up for one customer. Just the one.", "id": "Mara di laundromat naikin harga buat satu pelanggan. Cuma satu itu."}
+	],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

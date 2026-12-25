@@ -1,0 +1,215 @@
+{
+	"id": "bayport.constance",
+	"title": {"en": "Constance", "id": "Constance"},
+	"giver": "bayport.bram",
+	"starts": "phone",
+	"lead": "bayport.dita",
+	"both": true,
+	"arc": "tide",
+	"order": 75,
+	"after": ["bayport.excess_baggage"],
+	"pay": 4000,
+	"call": {
+		"en": "Dita. It's blowing up, and I've been ordered out to the Linnet's mark to wait for a tow that isn't coming. The engine room door's been chained. I'm a bit damp.",
+		"id": "Dita. Anginnya makin kencang, dan aku disuruh ke titik Linnet, nunggu tarikan yang nggak bakal datang. Pintu kamar mesin dirantai. Aku agak basah."
+	},
+	"cast": {
+		"jun": {"who": "bayport.jun", "at": {"pier": "start", "offset": [-2.4, 0, -4.0], "turn": 180}, "later": true},
+		"pell": {"who": "bayport.pell", "at": {"pier": "start", "offset": [0.6, 0, 1.0]}, "health": 260, "later": true},
+		"one": {"who": "bayport.deckhand", "at": {"pier": "start", "offset": [3.0, 0, -5.5]}, "side": "foe", "health": 90, "gives_up_at": 25, "later": true},
+		"two": {"who": "bayport.deckhand_two", "at": {"pier": "start", "offset": [-0.6, 0, -7.0]}, "side": "foe", "health": 90, "gives_up_at": 25, "later": true},
+		"thrale": {"who": "bayport.thrale", "at": {"pier": "end", "offset": [0.9, 0, -6.0], "turn": -20}, "later": true},
+		"ivy": {"who": "bayport.ivy", "at": {"pier": "end", "offset": [-0.9, 0, -6.6], "turn": 20}, "later": true}
+	},
+	"cars": {
+		"launch": {"vehicle": "base.speedboat", "at": {"pier": "end", "offset": [-3.8, 0, 4.0], "afloat": true}, "paint": "navy"},
+		"tug": {"vehicle": "base.trawler", "at": {"site": "base.coaster", "offset": [0, 0, -30], "turn": 150, "afloat": true}, "paint": "awning_red"},
+		"truck": {"vehicle": "base.pickup", "at": {"pier": "start", "road": true}, "paint": "teal_dark"}
+	},
+	"steps": [
+		{
+			"do": "talk",
+			"who": "bram",
+			"by_phone": true,
+			"time": 21,
+			"weather": "storm",
+			"checkpoint": true,
+			"lines": [
+				{"bram": {"en": "Thrale's cooked it nicely. Bad night, old tug, old skipper. She's even on the chart as a wreck already. It's the same spot.", "id": "Masakan Thrale rapi. Malam badai, kapal tua, nakhoda tua. Di peta malah sudah ditandai bangkai kapal. Tempatnya sama."}},
+				{"you": {"en": "How much water?", "id": "Airnya seberapa?"}},
+				{"bram": {"en": "Sea-cock's open, and there's a chain on it from the outside. Up to my knees. I've short legs, mind.", "id": "Katup lautnya kebuka, dirantai dari luar. Sudah selutut. Tapi kakiku memang pendek."}},
+				{"you": {"en": "Stay on deck. I'm not having this twice.", "id": "Tetap di geladak. Aku nggak mau ini terjadi dua kali."}}
+			]
+		},
+		{
+			"do": "get_in",
+			"car": "launch",
+			"checkpoint": true,
+			"task": {"en": "There's a launch at the end of the pier. Get in it.", "id": "Ada perahu cepat di ujung dermaga. Naik."}
+		},
+		{
+			"do": "go",
+			"to": {"site": "base.coaster", "offset": [7, 0, -24], "afloat": true},
+			"within": 22,
+			"by": "boat",
+			"passing": true,
+			"limit": 150,
+			"checkpoint": true,
+			"fails": {"wrecked": ["launch", "tug"]},
+			"task": {"en": "Out to the Constance, over the Linnet. Quickly.", "id": "Ke Constance, di atas Linnet. Cepat."},
+			"say": [
+				{"thrale": {"en": "Harbour control to nobody in particular. There's no one out there, shipmates. Go home. Have some soup.", "id": "Kontrol pelabuhan ke siapa saja. Di luar nggak ada siapa-siapa, kawan-kawan. Pulang saja. Makan sup."}},
+				{"you": {"en": "He's telling everyone not to come.", "id": "Dia nyuruh semua orang jangan datang."}}
+			]
+		},
+		{
+			"do": "take",
+			"thing": "chain",
+			"at": {"car": "tug", "offset": [0.2, -1.22, -0.5]},
+			"limit": 100,
+			"checkpoint": true,
+			"model": {
+				"parts": [
+					{"type": "cylinder", "size": [0.5, 0.06, 0.5], "offset": [0, 0.2, 0], "color": "gunmetal", "material": "metal"},
+					{"type": "cylinder", "size": [0.26, 0.12, 0.26], "offset": [0, 0.12, 0], "color": "brass", "material": "metal"},
+					{"type": "cylinder", "size": [0.36, 0.05, 0.36], "offset": [0, 0.09, 0], "color": "silver", "material": "metal"},
+					{"type": "rounded", "size": [0.085, 0.15, 0.03], "radius": 0.014, "offset": [0.140, 0.02, 0], "rot": [0, 20, 7], "color": "silver", "material": "metal"},
+					{"type": "rounded", "size": [0.085, 0.15, 0.03], "radius": 0.014, "offset": [0.153, -0.09, 0], "rot": [0, 110, 7], "color": "silver", "material": "metal"},
+					{"type": "rounded", "size": [0.085, 0.15, 0.03], "radius": 0.014, "offset": [0.166, -0.20, 0], "rot": [0, 20, 7], "color": "silver", "material": "metal"},
+					{"type": "rounded", "size": [0.085, 0.15, 0.03], "radius": 0.014, "offset": [0.179, -0.31, 0], "rot": [0, 110, 7], "color": "silver", "material": "metal"},
+					{"type": "rounded", "size": [0.085, 0.15, 0.03], "radius": 0.014, "offset": [0.192, -0.42, 0], "rot": [0, 20, 7], "color": "silver", "material": "metal"},
+					{"type": "rounded", "size": [0.085, 0.15, 0.03], "radius": 0.014, "offset": [0.205, -0.53, 0], "rot": [0, 110, 7], "color": "silver", "material": "metal"},
+					{"type": "rounded", "size": [0.17, 0.2, 0.08], "radius": 0.025, "offset": [0.215, -0.68, 0], "color": "brass", "material": "metal"}
+				]
+			},
+			"task": {"en": "Dive under the Constance and cut the chain off her sea-cock.", "id": "Menyelam ke bawah Constance dan potong rantai di katupnya."},
+			"say": [{"bram": {"en": "Waist now. I'm wearing it as a skirt.", "id": "Sudah sepinggang. Kayak pakai rok."}}]
+		},
+		{
+			"do": "change",
+			"to": "bayport.jun",
+			"enter": ["jun", "one", "two"],
+			"if": "pell=unforgiven",
+			"checkpoint": true,
+			"task": {"en": "She's shut. But the harbour lights are off. Change over to Jun, at the pier.", "id": "Katupnya ketutup. Tapi lampu pelabuhan mati. Ganti jadi Jun, di dermaga."},
+			"say": [{"bram": {"en": "That's got it! Now where's the land? Some swine's turned the pier off.", "id": "Beres! Sekarang daratannya mana? Ada orang kurang ajar yang matiin lampu dermaga."}}]
+		},
+		{
+			"do": "change",
+			"to": "bayport.jun",
+			"enter": ["jun", "pell", "one", "two"],
+			"if": "pell=forgiven",
+			"checkpoint": true,
+			"task": {"en": "She's shut. But the harbour lights are off. Change over to Jun, at the pier.", "id": "Katupnya ketutup. Tapi lampu pelabuhan mati. Ganti jadi Jun, di dermaga."},
+			"say": [{"bram": {"en": "That's got it! Now where's the land? Some swine's turned the pier off.", "id": "Beres! Sekarang daratannya mana? Ada orang kurang ajar yang matiin lampu dermaga."}}]
+		},
+		{
+			"do": "knock_out",
+			"who": ["one", "two"],
+			"ready": true,
+			"if": "pell=unforgiven",
+			"checkpoint": true,
+			"task": {"en": "Thrale left two men with the switch. Move them.", "id": "Thrale ninggalin dua orang buat jaga saklarnya. Singkirkan."},
+			"say": [{"one": {"en": "Pier's closed. Storm.", "id": "Dermaga tutup. Badai."}}, {"jun": {"en": "I noticed. It's the lights I came about.", "id": "Kelihatan, kok. Aku ke sini soal lampunya."}}]
+		},
+		{
+			"do": "talk",
+			"if": "pell=forgiven",
+			"lines": [
+				{"one": {"en": "Go home, old man. Pier's closed.", "id": "Pulang, Kek. Dermaga tutup."}},
+				{"pell": {"en": "I brought your father in through worse than this, Colm Reddy. He was sick on my shoes. Do you want me to tell him where you were tonight?", "id": "Bapakmu dulu saya pandu masuk waktu cuacanya lebih buruk dari ini, Colm Reddy. Dia muntah di sepatu saya. Mau saya ceritakan ke dia kamu di mana malam ini?"}},
+				{"one": {"en": "...No, Mr Pell.", "id": "...Jangan, Pak Pell."}},
+				{"pell": {"en": "Then stand over there and hold your hat. Jun, they've cut the lamps. Use yours.", "id": "Kalau begitu berdiri di sana dan pegang topimu. Jun, kabel lampunya diputus. Pakai lampumu."}}
+			]
+		},
+		{
+			"do": "get_in",
+			"car": "truck",
+			"orders": {"one": {"pier": "start", "offset": [9.0, 0, -9.0]}, "two": {"pier": "start", "offset": [7.6, 0, -10.0]}},
+			"checkpoint": true,
+			"task": {"en": "Dita's truck has four good lamps. Get in it.", "id": "Pikap Dita punya empat lampu yang bagus. Naik."}
+		},
+		{
+			"do": "go",
+			"to": {"pier": "start", "offset": [0, 0, -9]},
+			"within": 9,
+			"by": "wheels",
+			"task": {"en": "Put it at the head of the pier, with the lamps on the water.", "id": "Taruh di pangkal dermaga, lampunya ke arah laut."},
+			"say": [{"jun": {"en": "Dita. If you can see a pair of lights, that's the pier. If they're moving, I've forgotten the handbrake.", "id": "Dita. Kalau kelihatan dua lampu, itu dermaganya. Kalau lampunya jalan, berarti aku lupa rem tangan."}}]
+		},
+		{
+			"do": "change",
+			"to": "bayport.dita",
+			"checkpoint": true,
+			"task": {"en": "Change over to Dita.", "id": "Ganti jadi Dita."}
+		},
+		{
+			"do": "get_in",
+			"car": "tug",
+			"checkpoint": true,
+			"task": {"en": "Climb aboard the Constance and take the wheel.", "id": "Naik ke Constance dan pegang kemudinya."}
+		},
+		{
+			"do": "bring",
+			"car": "tug",
+			"to": {"pier": "end", "offset": [7.5, 0, 9.0], "afloat": true},
+			"within": 17,
+			"limit": 200,
+			"enter": ["thrale", "ivy"],
+			"checkpoint": true,
+			"fails": {"wrecked": ["tug"]},
+			"task": {"en": "Bring her in to the pier. Steer on the two lights.", "id": "Bawa dia ke dermaga. Ikuti dua lampu itu."},
+			"say": [
+				{"bram": {"en": "She steers like a wardrobe tonight. Give her time, then give her more.", "id": "Malam ini kemudinya kayak lemari. Kasih dia waktu, terus kasih lagi."}},
+				{"you": {"en": "Two lights. I've got them.", "id": "Dua lampu. Kelihatan."}},
+				{"if": "pell=forgiven", "pell": {"en": "Dita. Keep the left one over the right until you smell chips. That's how I brought your father in.", "id": "Dita. Jaga lampu kiri di atas yang kanan sampai kecium bau gorengan. Dulu begitu Kakek pandu ayahmu masuk."}},
+				{"if": "pell=unforgiven", "bram": {"en": "Your grandfather used to talk me in on nights like this. I'll try to remember what he said.", "id": "Malam begini dulu kakekmu yang mandu aku masuk. Kucoba ingat-ingat dia bilang apa."}}
+			]
+		},
+		{
+			"do": "talk",
+			"who": "thrale",
+			"checkpoint": true,
+			"task": {"en": "He's on the pier. Go and say it to his face.", "id": "Dia ada di dermaga. Bilang langsung ke mukanya."},
+			"lines": [
+				{"thrale": {"en": "Shipmate! She's afloat! What a... what a relief. I'd already written the letter.", "id": "Kawan! Kapalnya selamat! Sungguh... sungguh lega. Suratnya padahal sudah saya tulis."}},
+				{"you": {"en": "You wrote my mother one. It had two mistakes in it.", "id": "Ibuku juga kamu tulisi surat. Ada dua yang salah."}},
+				{"thrale": {"en": "The spelling?", "id": "Ejaannya?"}},
+				{"you": {"en": "\"Mate's\" and \"error\".", "id": "\"Kesalahan\" dan \"mualim\"."}},
+				{"ivy": {"en": "Mr Thrale. Lanyard Mutual. I have a book of yours, and there's a line in it with tonight's weather. Put the sandwich down.", "id": "Pak Thrale. Lanyard Mutual. Saya pegang buku Bapak, dan ada satu baris yang isinya cuaca malam ini. Roti lapisnya taruh dulu."}}
+			]
+		},
+		{
+			"do": "choose",
+			"checkpoint": true,
+			"question": {"en": "Ivy needs page one for the hearing. It has two signatures: Thrale's, and your grandfather's.", "id": "Ivy butuh halaman satu buat sidang. Ada dua tanda tangan: Thrale, dan kakekmu."},
+			"options": [
+				{
+					"text": {"en": "Give her all of it", "id": "Serahkan semuanya"},
+					"detail": {"en": "The whole truth, with Pell in it. Halden pays for everything it sank.", "id": "Semuanya, termasuk nama Pell. Halden bayar semua yang pernah ditenggelamkan."},
+					"set": {"tide": "whole"}
+				},
+				{
+					"text": {"en": "Fold the corner down", "id": "Lipat pojoknya"},
+					"detail": {"en": "Thrale goes down alone. Halden calls him one bad man, and your grandfather keeps his pier.", "id": "Thrale jatuh sendirian. Kata Halden, cuma dia yang jahat, dan kakekmu tetap punya dermaganya."},
+					"set": {"tide": "trimmed"}
+				}
+			]
+		},
+		{
+			"do": "talk",
+			"lines": [
+				{"if": "tide=whole", "you": {"en": "Both names. He'd say the same. He's just slow at it.", "id": "Dua-duanya. Kakek juga bakal bilang begitu. Cuma dia lambat."}},
+				{"if": "tide=whole", "ivy": {"en": "Seems in order. I've waited a long time to write that and mean it.", "id": "Tampaknya beres. Sudah lama saya mau menulis itu dan sungguh-sungguh."}},
+				{"if": "tide=trimmed", "you": {"en": "Page got wet. You can only read the one.", "id": "Halamannya basah. Yang kebaca cuma satu."}},
+				{"if": "tide=trimmed", "ivy": {"en": "So I see. The sea is very selective.", "id": "Begitu rupanya. Laut memang pilih-pilih."}},
+				{"bram": {"en": "Somebody abandoned a tug tonight, and somebody else brought her in. There's a law about that. It's called salvage, and it's a third.", "id": "Malam ini ada yang ninggalin kapal tunda, dan ada orang lain yang bawa masuk. Ada hukumnya. Namanya hak penyelamat, dan bagiannya sepertiga."}}
+			]
+		}
+	],
+	"skipped": {"tide": "whole"},
+	"sets": {"constance_safe": true},
+	"extras": [{"kind": "under", "seconds": 720}, {"kind": "unhurt"}, {"kind": "unseen"}],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

@@ -27,6 +27,8 @@ var state := "clear"
 var forced := ""
 ## How wet the roads are, 0..1: rises in rain, dries slowly after.
 var wet := 0.0
+## The camera is under water (core/diving.gd): no rain falls there.
+var under_water := false
 
 var _cloud := 0.0
 var _rain := 0.0
@@ -137,7 +139,7 @@ func _apply(delta: float) -> void:
 	if camera:
 		_rain_fx.global_position = camera.global_position + Vector3(0, 12, 0)
 	_rain_fx.emitting = _rain > 0.2
-	_rain_fx.visible = _rain > 0.0  # (in dry weather it is not even an empty draw)
+	_rain_fx.visible = _rain > 0.0 and not under_water  # (in dry weather it is not even an empty draw)
 	# Lightning in storms: a sudden flash that fades.
 	if state == "storm" and _sky_rng.randf() < delta * 0.08:
 		_flash = 1.0

@@ -9,7 +9,14 @@
 		"en": "Forty years a harbour pilot. Still reads the water before he answers.",
 		"id": "Empat puluh tahun jadi pandu pelabuhan. Masih baca air dulu sebelum jawab."
 	},
-	"hello": {"en": "Tide's turning. It always is.", "id": "Air mau balik. Memang selalu begitu."},
+	"hello": [
+		{"if": "tide=whole", "en": "They read my name out at the hearing. Nobody shouted. I'd rather they had.", "id": "Nama saya dibacakan di sidang. Nggak ada yang teriak. Lebih enak kalau ada."},
+		{"if": ["tide=trimmed", "pell=forgiven"], "en": "She folded the corner down. I've unfolded it. I'm seeing the lady from Lanyard on Monday.", "id": "Dia lipat pojoknya. Sudah saya buka lagi. Senin saya ketemu ibu dari Lanyard itu."},
+		{"if": "tide=trimmed", "en": "They say the page got wet. I've been a pilot forty years. I know what water does, and that isn't it.", "id": "Katanya halamannya basah. Empat puluh tahun saya jadi pandu. Saya tahu kerjaan air, dan itu bukan."},
+		{"if": "pell=forgiven", "en": "She sat down. Said I was in her light. Best evening I've had in nineteen years.", "id": "Dia duduk. Katanya saya nutupin cahaya. Malam terbaik saya selama sembilan belas tahun."},
+		{"if": "pell=unforgiven", "en": "I'm where I always sit. Tell her that, if she asks. She won't ask.", "id": "Saya di tempat biasa. Bilang ke dia, kalau dia tanya. Dia nggak bakal tanya."},
+		{"en": "Tide's turning. It always is.", "id": "Air mau balik. Memang selalu begitu."}
+	],
 	"license": "CC-BY-4.0",
 	"author": "openville-contributors"
 }
