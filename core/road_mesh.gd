@@ -201,9 +201,10 @@ static func _on_another(arms: Array, p: Vector3, reach: float) -> bool:
 
 
 ## The outside of the corner where roads meet at an angle: round, with the edge line going on
-## round it from the one road to the other.
+## round it from the one road to the other. (Where two of them go on as one, their curve is
+## the outside.)
 static func _corner(ground: PackedVector3Array, paint: PackedVector3Array, here: Array, half: float, line: float) -> void:
-	if not here.any(func(arm: Dictionary) -> bool: return not _crossed(here, arm).is_empty()):
+	if here.size() < 2 or here.any(func(arm: Dictionary) -> bool: return arm["on"] != null):
 		return
 	var middle: Vector3 = here[0]["points"][0]
 	var steps := 60
