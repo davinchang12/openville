@@ -230,6 +230,11 @@ func settle(at: Vector3) -> void:
 	_sudden = false
 
 
+## How far a block is from a place (m).
+func metres_to(block: Vector2i, at: Vector3) -> float:
+	return _off(lots.blocks[block]["number"], at)
+
+
 ## Is a block standing there in full?
 func is_built(block: Vector2i) -> bool:
 	return lots.blocks.has(block) and _built.has(lots.blocks[block]["number"])

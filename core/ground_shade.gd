@@ -26,8 +26,12 @@ const MOVING: Array[StringName] = [&"player", &"npc", &"animal", &"vehicle", &"o
 const STANDS_FAR := 70.0
 ## Seconds between two looks at what is near.
 const LOOK := 0.4
-## So many of a block's boxes in one picture.
+## So many of a block's boxes in one picture. Put down this far from where you were (m), or with
+## nobody playing, it is as many as go into this much of a picture's time, until the blocks in
+## reach have theirs.
 const SOME := 24
+const ELSEWHERE := 90.0
+const IN_THE_DARK := 0.5
 ## The camera has jumped this far (m): look again at once.
 const JUMP := 8.0
 const HIDDEN := Transform3D(Basis.IDENTITY, Vector3(0, -1e6, 0))
@@ -78,6 +82,8 @@ var _turn := 0
 var _unshaded: Array[Vector2i] = []
 var _shading := {}  # the one that is being seen to: its block, body, the next of its boxes, the patches so far
 var _waited := 0  # pictures, for one with time left in it
+var _eye := Vector3.INF
+var _put_at := Vector3.INF  # you were put down here, and not all in reach had its shade yet
 ## What stands on those that have: block -> its patches, and the box they lie in. The ones
 ## near you are one draw, laid anew when others come near.
 var _standing := {}
@@ -163,13 +169,42 @@ func setup(world: Node) -> void:
 		_unshaded = world.city.plan.blocks.filter(func(block: Vector2i) -> bool: return world.city.solids_of(block) != null)
 
 
-## The next few of a block's boxes, or all of them; its shade is there with the last.
+## Is any block in reach still without?
+func _wanting() -> bool:
+	return _unshaded.any(func(block: Vector2i) -> bool: return _world.city.metres_to(block, _eye) < STANDS_FAR)
+
+
+func _shade_on(eye: Vector3) -> void:
+	if eye.distance_to(_eye) > ELSEWHERE:
+		_put_at = eye
+		_shading = {}
+	_eye = eye
+	var began := Time.get_ticks_usec()
+	if eye.distance_to(_put_at) < JUMP or _world.city.unhurried:
+		while _wanting() and Time.get_ticks_usec() - began < Screen.between * 1e6 * IN_THE_DARK:
+			_shade_next()
+		if not _wanting() and not _world.city.wanting():
+			_put_at = Vector3.INF
+	elif _unshaded.is_empty():
+		return
+	elif Screen.has_room(_waited):
+		_shade_next()
+		_waited = 0
+	else:
+		_waited += 1
+	Screen.spend(Time.get_ticks_usec() - began)
+
+
+## The next few boxes of the nearest block, or all of them; its shade is there with the last.
 func _shade_next(count := SOME) -> void:
 	if _shading.is_empty():
-		var next: Vector2i = _unshaded.back()
+		var next := _unshaded[0]
+		for block in _unshaded:
+			if _world.city.metres_to(block, _eye) < _world.city.metres_to(next, _eye):
+				next = block
 		var body: StaticBody3D = _world.city.solids_of(next)
 		if body == null or _standing.has(next):
-			_unshaded.pop_back()
+			_unshaded.erase(next)
 			return
 		_shading = {"block": next, "body": body, "from": 0, "patches": PackedFloat32Array()}
 	var block: Vector2i = _shading["block"]
@@ -192,6 +227,8 @@ func _shade_next(count := SOME) -> void:
 	for i in range(0, patches.size(), 16):
 		box = box.expand(Vector2(patches[i + 3], patches[i + 11]))
 	_standing[block] = {"patches": patches, "box": box}
+	if _world.city.metres_to(block, _eye) < STANDS_FAR:
+		_lay_blocks(_eye)
 
 
 ## Puts the shade of the blocks in reach in the one draw they have.
@@ -315,18 +352,12 @@ func _rise(at: Vector3) -> Vector2:
 func _process(delta: float) -> void:
 	if _world == null:
 		return
-	if not _unshaded.is_empty():
-		if Screen.has_room(_waited):
-			var began := Time.get_ticks_usec()
-			_shade_next()
-			Screen.spend(Time.get_ticks_usec() - began)
-			_waited = 0
-		else:
-			_waited += 1
-	if not _shown:
-		return
 	var camera := get_viewport().get_camera_3d()
 	if camera == null:
+		return
+	if _blocks:
+		_shade_on(camera.global_position)
+	if not _shown:
 		return
 	_look_in -= delta
 	if _look_in <= 0.0 or camera.global_position.distance_to(_looked_from) > JUMP:
