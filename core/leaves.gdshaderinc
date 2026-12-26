@@ -19,7 +19,7 @@ vec3 drawn_out(vec2 uv, float half_wide, float luck, vec3 middle, vec3 out_to, v
 	float turn = (luck - 0.5) * 1.3;
 	corner = vec2(corner.x * cos(turn) - corner.y * sin(turn), corner.x * sin(turn) + corner.y * cos(turn));
 	// (On the far side of the crown it is behind the core; right before the eye it would be a wall.)
-	return (right * corner.x + up * corner.y) * half_wide * step(dot(out_to, way), 0.6) * smoothstep(0.3, 1.4, off);
+	return (right * corner.x + up * corner.y) * half_wide * (1.0 - smoothstep(0.2, 0.42, dot(out_to, way))) * smoothstep(0.3, 1.4, off);
 }
 
 // Where a leaf ends. Further off a picture's edges run together, and a tree would be thinner there.

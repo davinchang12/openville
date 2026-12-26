@@ -26,7 +26,7 @@ const RINGED := Vector2(0.77, 0.9)
 const PLAIN := Vector2(0.5, 0.9375)
 const STEP := 1.0 / 16.0
 ## A picture's leaves reach out to about this much of half its side.
-const FILLS := 0.76
+const FILLS := 0.9
 ## Points of the ground's sheet to a side.
 const GROUND := 256
 const NOTHING := Color(0.5, 0.5, 0.5, 0.0)
@@ -101,7 +101,7 @@ static func sheet() -> Texture2D:
 		var dice := RandomNumberGenerator.new()
 		dice.seed = 4127
 		var needle := Stamp.new(26.0, 3.4, 0.0, 0.15)
-		var cells: Array[Image] = [_spray(dice, Stamp.new(28.0, 13.5, 0.12, 0.22), 46, 46.0), _spray(dice, Stamp.new(17.0, 8.5, 0.12, 0.2), 118, 52.0),
+		var cells: Array[Image] = [_spray(dice, Stamp.new(33.6, 16.2, 0.12, 0.22), 46, 55.0), _spray(dice, Stamp.new(20.4, 10.2, 0.12, 0.2), 118, 62.0),
 			_tufts(dice, needle), _fronds(dice, needle)]
 		for which: int in [BROAD, SMALL, NEEDLES, FEATHERS]:
 			cells.append(_lobe(dice, cells[which]) if which != NEEDLES else _twigs(dice))
@@ -200,9 +200,9 @@ static func _lobe(dice: RandomNumberGenerator, spray: Image) -> Image:
 	for k in MANY:
 		var share := (k + 0.5) / MANY
 		var turn := k * 2.39996 + dice.randf_range(-0.2, 0.2)
-		var at := Vector2.from_angle(turn) * 30.0 * sqrt(1.0 - share * 0.96)
+		var at := Vector2.from_angle(turn) * 36.0 * sqrt(1.0 - share * 0.96)
 		var one: Image = turned[posmod(roundi(turn / (PI * 0.5)) + 1, 4)].duplicate()
-		one.adjust_bcs(clampf(0.88 - at.y / 30.0 * 0.32 + dice.randf_range(-0.27, 0.27), 0.4, 1.4), 1.0, 1.0)
+		one.adjust_bcs(clampf(0.88 - at.y / 36.0 * 0.32 + dice.randf_range(-0.27, 0.27), 0.4, 1.4), 1.0, 1.0)
 		_lay(out, one, CELL * 0.5 + at.x, CELL * 0.5 + at.y)
 	return out
 

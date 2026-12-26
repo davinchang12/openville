@@ -645,7 +645,7 @@ static func _hedge_shape(steps: int) -> Array:
 	out[3].resize(sheet.v.size())
 	for k in steps * 3:
 		var side := -1.0 if k % 2 == 0 else 1.0
-		Leaves.put(out, Vector3((k + 0.5) / (steps * 3), 0.86 + 0.05 * sin(k * 2.7), side * 0.2), Vector3(0.0, 0.8, side * 0.6), Color.WHITE, Leaves.SMALL, 0.3 + 0.06 * sin(k * 4.1))
+		Leaves.put(out, Vector3((k + 0.5) / (steps * 3), 0.86 + 0.05 * sin(k * 2.7), side * 0.2), Vector3(0.0, 0.8, side * 0.6), Color.WHITE, Leaves.SMALL, 0.25 + 0.05 * sin(k * 4.1))
 	return [out[0], out[1], null, out[3]]
 
 

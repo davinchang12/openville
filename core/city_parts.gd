@@ -442,7 +442,7 @@ static func _shrub(which: int) -> Array:
 		for k in sprays.size():
 			var light := LEAF.lerp(Color("6da545"), clampf(float(sprays[k][2]) + own.randf_range(-0.2, 0.2), 0.0, 1.0))
 			var blooms: bool = k % 4 == 1 and sprays[k][0].y > 0.2
-			Leaves.put(out, sprays[k][0], sprays[k][1], petal.lerp(WHITE, own.randf() * 0.3) if blooms else light, Leaves.SMALL, 0.13 if blooms else 0.25)
+			Leaves.put(out, sprays[k][0], sprays[k][1], petal.lerp(WHITE, own.randf() * 0.3) if blooms else light, Leaves.SMALL, 0.11 if blooms else 0.21)
 		return out)
 
 

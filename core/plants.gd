@@ -65,12 +65,12 @@ const PINE_CLUMPS := [
 ## leaves, about how many sprays, how far each reaches (m), and how many sides the core has
 ## (20 times the square of that).
 const CROWNS := {
-	"oak": {"lobes": OAK_CROWN, "middle": Vector3(0, 4.7, 0), "leaves": Leaves.SMALL, "sprays": 136, "half": 0.7, "core": 3},
-	"round": {"lobes": ROUND_CROWN, "middle": Vector3(0, 5.2, 0), "leaves": Leaves.BROAD, "sprays": 100, "half": 0.62, "core": 3},
-	"mangrove": {"lobes": MANGROVE_CROWN, "middle": Vector3(0.1, 3.4, 0), "leaves": Leaves.BROAD, "sprays": 84, "half": 0.54, "core": 2},
+	"oak": {"lobes": OAK_CROWN, "middle": Vector3(0, 4.7, 0), "leaves": Leaves.SMALL, "sprays": 136, "half": 0.58, "core": 3},
+	"round": {"lobes": ROUND_CROWN, "middle": Vector3(0, 5.2, 0), "leaves": Leaves.BROAD, "sprays": 100, "half": 0.52, "core": 3},
+	"mangrove": {"lobes": MANGROVE_CROWN, "middle": Vector3(0.1, 3.4, 0), "leaves": Leaves.BROAD, "sprays": 84, "half": 0.45, "core": 2},
 	"cypress": {"lobes": CYPRESS_CROWN, "middle": Vector3(0, 7.2, 0), "leaves": Leaves.FEATHERS, "sprays": 124, "half": 0.64, "core": 3},
-	"bush": {"lobes": BUSH_CROWN, "middle": Vector3(0, 1.0, 0), "leaves": Leaves.SMALL, "sprays": 46, "half": 0.44, "core": 2},
-	"sapling": {"lobes": SAPLING_CROWN, "middle": Vector3(0, 2.2, 0), "leaves": Leaves.BROAD, "sprays": 18, "half": 0.42, "core": 1},
+	"bush": {"lobes": BUSH_CROWN, "middle": Vector3(0, 1.0, 0), "leaves": Leaves.SMALL, "sprays": 46, "half": 0.37, "core": 2},
+	"sapling": {"lobes": SAPLING_CROWN, "middle": Vector3(0, 2.2, 0), "leaves": Leaves.BROAD, "sprays": 18, "half": 0.35, "core": 1},
 }
 ## A core is so much smaller than the crown, and so dark.
 const CORE := 0.62
@@ -413,7 +413,7 @@ static func _lobes_of(def: Dictionary) -> Array[Array]:
 		"pine":
 			for clump: Array in PINE_CLUMPS:
 				var turn: float = clump[2] * TAU
-				out.append([Vector3(cos(turn) * clump[1] + 0.05, clump[0], sin(turn) * clump[1]), clump[3] * 1.62, clump[4] * 1.75, Leaves.AFAR + Leaves.SMALL, clampf((clump[0] - 6.5) / 7.5, 0.05, 0.65), 0.0])
+				out.append([Vector3(cos(turn) * clump[1] + 0.05, clump[0], sin(turn) * clump[1]), clump[3] * 1.35, clump[4] * 1.46, Leaves.AFAR + Leaves.SMALL, _pine_light(clump), 0.0])
 		"palm":
 			for k in 10:
 				var way := Vector3(cos(k * TAU / 10.0), 0, sin(k * TAU / 10.0))
@@ -423,9 +423,9 @@ static func _lobes_of(def: Dictionary) -> Array[Array]:
 			for k in 9:
 				var up := 0.8 - 1.2 * (k + 0.5) / 9.0
 				var way := Vector3(cos(k * 2.4) * sqrt(1.0 - up * up), up, sin(k * 2.4) * sqrt(1.0 - up * up))
-				out.append([Vector3(0.05, 5.5, 0) + way * 1.3, 0.75, 1.15, Leaves.FEATHERS, 0.4 + 0.3 * up, 1.0])
+				out.append([Vector3(0.05, 5.5, 0) + way * 1.3, 0.68, 1.25, Leaves.FEATHERS, 0.4 + 0.3 * up, 1.0])
 		"snag":
-			out.append([Vector3(0.05, 4.9, 0), 2.1, 2.7, Leaves.TWIGS, 0.4, 0.0])
+			out.append([Vector3(0.05, 4.8, 0), 1.9, 2.6, Leaves.TWIGS, 0.4, 0.0])
 		_:
 			if CROWNS.has(shape):
 				var crown: Dictionary = CROWNS[shape]
@@ -435,7 +435,7 @@ static func _lobes_of(def: Dictionary) -> Array[Array]:
 					low = minf(low, lobe[0].y)
 					high = maxf(high, lobe[0].y)
 				for lobe: Array in crown["lobes"]:
-					var more: float = crown["half"] * 0.6
+					var more: float = crown["half"] * 0.7
 					out.append([crown["middle"] + lobe[0], (lobe[1] * 0.9 + more) / Leaves.FILLS, (lobe[2] * 0.9 + more) / Leaves.FILLS, Leaves.AFAR + int(crown["leaves"]), 0.25 + 0.45 * (lobe[0].y - low) / maxf(high - low, 0.1), 0.0])
 	return out
 
@@ -540,7 +540,13 @@ func _pine(fine: bool) -> void:
 		if clump[1] > 0.5:
 			_stem([Vector3(0.08, clump[0] - 0.55, 0), middle], [0.07, 0.04], 3, _bark, 0.1, 0.25)
 		var lobes := [[Vector3.ZERO, clump[3], clump[4]], [Vector3(clump[3] * 0.45, 0.12, 0.2), clump[3] * 0.66, clump[4] * 0.9], [Vector3(-clump[3] * 0.4, -0.08, -0.3), clump[3] * 0.7, clump[4] * 0.8]]
-		_covered(lobes, middle, 1, Leaves.NEEDLES, 13 if fine else 10, 0.62)
+		var light := _pine_light(clump)
+		_covered(lobes, middle, 1, Leaves.NEEDLES, 13 if fine else 10, 0.62, light - 0.16, light + 0.24)
+
+
+## How light a clump of a pine is (0 to 1): from near as from afar.
+static func _pine_light(clump: Array) -> float:
+	return clampf((clump[0] - 6.5) / 7.5, 0.05, 0.65)
 
 
 ## A trunk that spreads into the water like a skirt, its knees round it, feathery shelves to a
@@ -594,12 +600,14 @@ func _fan(from: Vector3, way: Vector3, stalk: float, wide: float, rays: int, lea
 ## Grey and bare, broken off at the top.
 func _snag() -> void:
 	_stem([Vector3(0, -0.8, 0), Vector3(0.05, 0.4, 0), Vector3(0.2, 3.0, 0.1), Vector3(-0.05, 5.4, 0.05), Vector3(0.2, 7.2, -0.1)], [0.42, 0.26, 0.19, 0.12, 0.02], 6, _bark, 0.0, 0.1)
-	for limb: Array in [[2.6, 0.1, 1.5, 1.1], [3.5, 0.45, 1.9, 1.3], [4.4, 0.75, 1.3, 1.2], [5.2, 0.25, 1.0, 0.9], [5.9, 0.6, 0.7, 0.8]]:
+	for limb: Array in [[2.6, 0.1, 1.5, 1.1], [3.1, 0.6, 1.6, 1.5], [3.6, 0.38, 1.8, 1.4], [4.2, 0.85, 1.4, 1.3], [4.7, 0.16, 1.2, 1.4], [5.2, 0.55, 1.0, 1.2], [5.9, 0.95, 0.7, 0.9]]:
 		var foot := Vector3(0.1, limb[0], 0.05)
 		var out: Vector3 = Vector3(cos(limb[1] * TAU), 0, sin(limb[1] * TAU)) * limb[2]
 		var elbow: Vector3 = foot + out * 0.55 + Vector3(0, limb[3] * 0.35, 0)
 		_stem([foot, elbow, foot + out + Vector3(0, limb[3], 0)], [0.08, 0.05, 0.012], 4, _bark, 0.0, 0.12)
-		_stem([elbow, elbow + out.rotated(Vector3.UP, 0.8) * 0.45 + Vector3(0, 0.1, 0)], [0.04, 0.01], 3, _bark, 0.02, 0.1)
+		for fork: float in [-0.9, 0.8]:
+			var from := elbow.lerp(foot + out + Vector3(0, limb[3], 0), 0.1 if fork < 0.0 else 0.45)
+			_stem([from, from + out.rotated(Vector3.UP, fork) * 0.42 + Vector3(0, 0.55, 0)], [0.04, 0.01], 3, _bark, 0.02, 0.1)
 
 
 ## Fallen long ago: the trunk, what is left of its roots, green along its back.
@@ -868,8 +876,9 @@ func _canopy(shape: String, fine: bool) -> void:
 	_covered(how["lobes"], how["middle"], how["core"], how["leaves"], roundi(float(how["sprays"]) * (1.25 if fine else 1.0)), how["half"])
 
 
-## `sides`: of the core, as _crown() has it; `leaves`: which picture; `half`: how far a spray reaches (m).
-func _covered(lobes: Array, middle: Vector3, sides: int, leaves: int, many: int, half: float) -> void:
+## `sides`: of the core, as _crown() has it; `leaves`: which picture; `half`: how far a spray reaches (m);
+## `shaded` to `sunny`: how light its leaves are, from below to the top.
+func _covered(lobes: Array, middle: Vector3, sides: int, leaves: int, many: int, half: float, shaded := 0.08, sunny := 0.88) -> void:
 	var first := _verts.size()
 	_crown(lobes, Vector3.ZERO, sides, [_leaf[0], _leaf[0]])
 	for i in range(first, _verts.size()):
@@ -889,7 +898,7 @@ func _covered(lobes: Array, middle: Vector3, sides: int, leaves: int, many: int,
 		var at: Vector3 = made[k][0]
 		# (Lightest at the top of the tree, and on top of each lobe.)
 		var up := 0.45 * (at.y - low) / (high - low) + 0.55 * float(made[k][2])
-		var tone := clampf(0.08 + 0.8 * up + 0.14 * sin(k * 4.7), 0.0, 1.0)
+		var tone := clampf(lerpf(shaded, sunny, up) + 0.14 * sin(k * 4.7), 0.0, 1.0)
 		_spray(at + middle, made[k][1], _shade(_leaf, tone) * (0.58 + 0.42 * up), 0.45 + 0.3 * float(made[k][2]), leaves, half * float(made[k][3]) * (1.0 + 0.24 * sin(k * 3.1)))
 
 

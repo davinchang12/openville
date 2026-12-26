@@ -477,7 +477,7 @@ static func crown(seed_value: int, dark: Color, light: Color, wide: float, far :
 	for k in sprays.size():
 		var at: Vector3 = sprays[k][0]
 		var up := clampf(0.2 + at.y * 0.9 + 0.5 * float(sprays[k][2]), 0.0, 1.0)
-		Leaves.put(out, at, sprays[k][1], dark.lerp(light, clampf(up + 0.12 * sin(k * 4.7), 0.0, 1.0)).darkened(0.3 * (1.0 - up)), Leaves.BROAD, wide * 0.135 * (1.0 + 0.22 * sin(k * 3.1)))
+		Leaves.put(out, at, sprays[k][1], dark.lerp(light, clampf(up + 0.12 * sin(k * 4.7), 0.0, 1.0)).darkened(0.3 * (1.0 - up)), Leaves.BROAD, wide * 0.112 * (1.0 + 0.22 * sin(k * 3.1)))
 	return out
 
 
@@ -494,7 +494,7 @@ static func bush() -> Array:
 	for k in 18:
 		var up := 0.95 - 1.3 * (k + 0.5) / 18.0
 		var way := Vector3(cos(k * 2.4) * sqrt(1.0 - up * up), up, sin(k * 2.4) * sqrt(1.0 - up * up))
-		Leaves.put(out, way * 0.4, way, Color.WHITE, Leaves.SMALL, 0.22 + 0.05 * sin(k * 2.9))
+		Leaves.put(out, way * 0.4, way, Color.WHITE, Leaves.SMALL, 0.185 + 0.04 * sin(k * 2.9))
 	return [out[0], out[1], null, out[3]]
 
 ## Leaves climbing a wall behind them (at z = 0), one wide and one high from the ground up:
