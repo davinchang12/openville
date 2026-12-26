@@ -5,6 +5,7 @@ extends Node
 ## is drawn only from where one could see in at the door, and those in it are there only while
 ## one could tell who they are: from the street a row of them costs nothing.
 
+const Plants := preload("res://core/plants.gd")
 const Room := preload("res://core/room.gd")
 const Screen := preload("res://core/screen.gd")
 
@@ -133,6 +134,7 @@ func _no_further(camera: Camera3D, eye: Vector3) -> void:
 			_shut_in = camera
 			_saw = camera.far
 			camera.far = enough
+			camera.set_cull_mask_value(Plants.LAYER, false)
 		if _world.city.has_method("built_near"):  # (each time: one may only now have been built)
 			for block: Node3D in _world.city.built_near(eye, enough + 40.0):  # (how far off a block is, is only about right)
 				if block.visible:
@@ -145,6 +147,7 @@ func _no_further(camera: Camera3D, eye: Vector3) -> void:
 func _as_far_as_before() -> void:
 	if is_instance_valid(_shut_in):
 		_shut_in.far = _saw
+		_shut_in.set_cull_mask_value(Plants.LAYER, true)
 	_shut_in = null
 	for block: Variant in _hidden:
 		if is_instance_valid(block):

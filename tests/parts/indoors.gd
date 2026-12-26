@@ -5,6 +5,7 @@ extends RefCounted
 ## core/dressing.gd.)
 
 const Room := preload("res://core/room.gd")
+const Plants := preload("res://core/plants.gd")
 const Clothes := preload("res://core/clothes.gd")
 const Description := preload("res://core/description.gd")
 const CityPlan := preload("res://core/city_plan.gd")
@@ -240,10 +241,10 @@ func _shut() -> void:
 		_player.camera_rig.snap_to_target()
 		for k in 6:
 			await _t.get_tree().process_frame
-		seen.append([_player.camera_rig._camera.far, _main.city.root_of(room.block).visible])
+		seen.append([_player.camera_rig._camera.far, _main.city.root_of(room.block).visible, _player.camera_rig._camera.get_cull_mask_value(Plants.LAYER)])
 	_player.camera_rig.style = &"follow"
-	_t.check(seen[0][0] < 30.0 and not seen[0][1], "with the street behind you only the room is drawn (%s)" % [seen[0]])
-	_t.check(seen[1][0] > 300.0 and seen[1][1], "with the door before you the street is there (%s)" % [seen[1]])
+	_t.check(seen[0][0] < 30.0 and not seen[0][1] and not seen[0][2], "with the street behind you only the room is drawn (%s)" % [seen[0]])
+	_t.check(seen[1][0] > 300.0 and seen[1][1] and seen[1][2], "with the door before you the street is there (%s)" % [seen[1]])
 	_player.global_position = room.transform * Vector3(0, 0.1, -1.6)
 	await _t.frames(3)
 	_main.day_night.set_time(3.0)
