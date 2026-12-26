@@ -27,30 +27,14 @@ jobs:
     runs-on: ubuntu-latest
     env:
       GODOT_VERSION: 4.7.2-stable
-      TEMPLATES_DIR: 4.7.2.stable
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Cache Godot and the web export template
-        uses: actions/cache@v4
+      - name: Godot, and the engine of the browser version
+        uses: ./.github/actions/web-engine
         with:
-          path: ~/godot-cache
-          key: godot-${{ env.GODOT_VERSION }}-web
-      - name: Download Godot and the web export template
-        run: |
-          mkdir -p ~/godot-cache && cd ~/godot-cache
-          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}"
-          if [ ! -f godot ]; then
-            curl -sSL -o godot.zip "${base}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
-            unzip -q godot.zip && mv "Godot_v${GODOT_VERSION}_linux.x86_64" godot && rm godot.zip
-          fi
-          if [ ! -f web_nothreads_release.zip ]; then
-            curl -sSL -o templates.tpz "${base}/Godot_v${GODOT_VERSION}_export_templates.tpz"
-            unzip -q -j templates.tpz templates/web_nothreads_release.zip templates/version.txt && rm templates.tpz
-          fi
-          mkdir -p ~/.local/share/godot/export_templates/${TEMPLATES_DIR}
-          cp web_nothreads_release.zip version.txt ~/.local/share/godot/export_templates/${TEMPLATES_DIR}/
+          godot: ${{ env.GODOT_VERSION }}
       - name: Export
         run: |
           mkdir -p build/web
