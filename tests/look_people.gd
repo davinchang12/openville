@@ -34,6 +34,10 @@ func run(look: Node) -> void:
 	_main.add_child(floor_mesh)
 	floor_mesh.global_position = _middle - Vector3(0, 0.1, 0)
 	_main.day_night.set_time(10.0)
+	# (Who has the fine body is said here.)
+	var up_close: Node = _main.systems.get("up_close")
+	if up_close:
+		up_close.set_process(false)
 	await _rows()
 	await _named()
 	await _walking()
@@ -42,6 +46,8 @@ func run(look: Node) -> void:
 	floor_mesh.queue_free()
 	await _on_the_pavement()
 	await _on_the_sand()
+	if up_close:
+		up_close.set_process(true)
 	_main.day_night.set_time(16.0)
 
 
