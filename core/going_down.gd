@@ -45,6 +45,12 @@ const TRIES_HIGH: Array[float] = [1.0, 0.65, 0.4]
 ## What is solid keeps this far from it (m), and it goes no faster than that back out again (m/s).
 const MARGIN := 0.3
 const COMES_BACK := 3.0
+## Less than this (m), as with a car that has just stopped behind you: it goes up and looks over it,
+## by these (radians), as high as this at the most, so fast up and so fast down again (radians/s).
+const SEES := 3.2
+const OVER_IT: Array[float] = [0.3, 0.6, 0.9]
+const HIGHEST := 1.32
+const UP_AND_DOWN := Vector2(2.6, 0.5)
 const VEHICLES := 4  # (their collision layer: one that comes to a stop there is in the way too)
 ## The body in the air, along the ground and in the water.
 const GRAVITY := 20.0
@@ -83,6 +89,7 @@ var _off := Vector2.ZERO
 var _fov := 70.0
 var _focus := Vector3.ZERO
 var _far := 0.0
+var _lift := 0.0
 var _lowest := -INF
 var _muffle: AudioEffectLowPassFilter
 var _hidden: Array[Control] = []
@@ -291,6 +298,7 @@ func _take_the_camera() -> void:
 	_off.x = maxf(off.length(), NEAREST)
 	_fov = was.fov
 	_far = _off.x
+	_lift = 0.0
 	# (Whoever looked at the water from over it does not go under it for this.)
 	_lowest = rig.min_height if was.global_position.y >= rig.min_height else -INF
 	_camera.make_current()
@@ -354,13 +362,37 @@ func _aim(share: float, real: float) -> void:
 	_focus = _focus.lerp(_middle(), 1.0 - exp(-12.0 * real))
 	if _lowest > -INF:
 		_focus.y = maxf(_focus.y, _lowest - 0.25)
-	var way := _way(lerp_angle(_yaw.x, _yaw.y, share), lerpf(_high.x, _high.y, share))
-	var room := _room(_focus, way, lerpf(_off.x, _off.y, share))
+	var yaw := lerp_angle(_yaw.x, _yaw.y, share)
+	var high := lerpf(_high.x, _high.y, share)
+	var wants := lerpf(_off.x, _off.y, share)
+	var lifts := _lift_over(yaw, high, wants)
+	_lift = move_toward(_lift, lifts, (UP_AND_DOWN.x if lifts > _lift else UP_AND_DOWN.y) * real)
+	var way := _way(yaw, _raised(high, _lift))
+	var room := _room(_focus, way, wants)
 	_far = minf(room, _far + COMES_BACK * real)
 	var from := _focus + way * _far
 	from.y = maxf(from.y, _lowest)
 	_camera.look_at_from_position(from, _focus)
 	_camera.fov = lerpf(_fov, FOV, share)
+
+
+static func _raised(high: float, by: float) -> float:
+	return maxf(high, minf(high + by, HIGHEST))
+
+
+## How much higher it has to go to see enough of you: nothing, if there is room as it is.
+func _lift_over(yaw: float, high: float, wants: float) -> float:
+	var enough := minf(SEES, wants)
+	var most := _room(_focus, _way(yaw, high), wants)
+	var best := 0.0
+	for by in OVER_IT:
+		if most >= enough:
+			break
+		var room := _room(_focus, _way(yaw, _raised(high, by)), wants)
+		if room > most + 0.4:
+			most = room
+			best = by
+	return best
 
 
 # --- On the screen -------------------------------------------------------------------------------

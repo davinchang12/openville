@@ -45,6 +45,7 @@ func run(t: Node) -> void:
 	await _loaded_in_the_middle()
 	await _taken_on_foot()
 	await _taken_out_of_a_car()
+	await _a_van_stops_behind()
 	await _taken_at_sea()
 	await _left_in_the_middle()
 	_moment.at_once = true
@@ -442,6 +443,39 @@ func _taken_out_of_a_car() -> void:
 	await _until(4.0, func() -> bool: return not _moment.on)
 	_t.check(_at("police_station") and _main.systems["impound"].held() == [car] and _what_is_left().is_empty(), "the car is towed as ever %s" % [_what_is_left()])
 	_main.systems["impound"].restore({})
+
+
+## A van stops at your back while they have you: the camera looks over it, not into your shirt.
+func _a_van_stops_behind() -> void:
+	await _afresh()
+	var cop: Node3D = _main.spawn_cop_at(_street + Vector3(0.4, 0, -2.0))
+	_wanted_for(1)
+	_main.busted(cop)
+	await _on_to(1.5)
+	var here := _player.global_position
+	var to_eye := ((_moment._camera.global_position - here) * Vector3(1, 0, 1)).normalized()
+	var van := StaticBody3D.new()
+	van.collision_layer = 4
+	van.collision_mask = 0
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(2.2, 2.0, 4.0)
+	shape.shape = box
+	van.add_child(shape)
+	_main.add_child(van)
+	_built.append(van)
+	var least := INF
+	var side := Basis(Vector3.UP, atan2(to_eye.x, to_eye.z))
+	while _moment.on and _moment.time < 5.2:
+		var stops := 3.6 + 4.0 * clampf(2.3 - _moment.time, 0.0, 0.8)
+		van.global_transform = Transform3D(side, _player.global_position + to_eye * stops + Vector3.UP * 1.0)
+		await _t.get_tree().physics_frame
+		if _moment.on:
+			least = minf(least, _moment._camera.global_position.distance_to(_player.body()._pelvis.global_position))
+	_t.check(least > 1.8, "a van that stops at your back does not push the camera into you (%.1f m off at the least)" % least)
+	_moment.skip()
+	await _until(4.0, func() -> bool: return not _moment.on)
+	_t.check(_at("police_station") and _what_is_left().is_empty(), "and it ends as ever %s" % [_what_is_left()])
 
 
 func _taken_at_sea() -> void:

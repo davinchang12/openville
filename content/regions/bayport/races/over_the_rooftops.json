@@ -32,7 +32,7 @@
 	"rivals": [
 		{"name": "Isandro", "nerve": 0.93, "paint": "teal_dark", "look": {"shirt": "teal_dark", "pants": "dark", "skin": "skin_tan"}},
 		{"name": "Nell", "nerve": 0.86, "paint": "awning_red", "look": {"shirt": "brick", "pants": "denim", "skin": "skin_light"}},
-		{"name": "Bram", "nerve": 0.78, "paint": "mustard", "look": {"shirt": "mustard", "pants": "dark", "skin": "skin_dark"}}
+		{"name": "Perrin", "nerve": 0.78, "paint": "mustard", "look": {"shirt": "mustard", "pants": "dark", "skin": "skin_dark"}}
 	],
 	"license": "CC-BY-4.0",
 	"author": "openville-contributors"

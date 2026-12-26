@@ -26,8 +26,8 @@
 	],
 	"rivals": [
 		{"name": "Hesper", "nerve": 0.94, "paint": "awning_red", "look": {"shirt": "brick", "pants": "dark", "skin": "skin_medium"}},
-		{"name": "Quill", "nerve": 0.88, "paint": "sign_blue", "look": {"shirt": "navy", "pants": "denim", "skin": "skin_light"}},
-		{"name": "Bram", "nerve": 0.82, "paint": "taxi_yellow", "look": {"shirt": "mustard", "pants": "dark", "skin": "skin_dark"}},
+		{"name": "Corin", "nerve": 0.88, "paint": "sign_blue", "look": {"shirt": "navy", "pants": "denim", "skin": "skin_light"}},
+		{"name": "Perrin", "nerve": 0.82, "paint": "taxi_yellow", "look": {"shirt": "mustard", "pants": "dark", "skin": "skin_dark"}},
 		{"name": "Tamsin", "nerve": 0.74, "paint": "sign_blue", "look": {"shirt": "wall_mint", "pants": "denim", "skin": "skin_tan"}}
 	],
 	"license": "CC-BY-4.0",
