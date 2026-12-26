@@ -23,7 +23,8 @@ uniform vec4 cloth_color : source_color = vec4(0.3, 0.2, 0.4, 1.0);
 // x: how the top is made (0 T-shirt, 1 shirt, 2 open jacket, 3 uniform, 4 stripes, 5 a
 // medic's scrubs, 6 a firefighter's coat, 7 a shirt with big leaves on it, 8 two colors, 9 a
 // vest, 10 a hoodie, 11 a polo shirt, 12 a vest that is seen from afar, 13 nothing, 14 knitted, 16 with
-// something printed on it, 17 checks, 18 a denim jacket; core/body_mesh.gd TOPS),
+// something printed on it, 17 checks, 18 a denim jacket, 19 batik, 20 a shirt with a band for a collar,
+// 21 a riding jacket, 22 a suit with a tie, 23 dungarees; core/body_mesh.gd TOPS),
 // y: beard, z: how full the lips are drawn, w: hair clipped short at the sides and neck.
 uniform vec4 looks = vec4(0.0);
 // Whose face it is, each from -1 to 1: x how broad the jaw is, y how big the nose, z how big
@@ -169,8 +170,8 @@ float uneven(float x) {
 // the ear, round over it and down to the nape, and no two hairs of it end side by side.
 float over_hairline(vec3 p) {
 	float ahead = -p.z / max(length(p.xz), 0.001);
-	float edge = 1.7235 + (0.010 + 0.030 * hair.y) * exp(-pow((ahead - 0.80) / 0.075, 2.0)) + 0.016 * hair.y;
-	edge = mix(edge, 1.640, smoothstep(0.56, 0.30, ahead));
+	float edge = 1.7185 - 0.013 * smoothstep(0.95, 0.60, ahead) + (0.012 * step(looks.z, 0.5) + 0.030 * hair.y) * exp(-pow((ahead - 0.80) / 0.080, 2.0)) + 0.016 * hair.y;
+	edge = mix(edge, 1.640, smoothstep(0.60, 0.32, ahead));
 	edge = mix(edge, 1.676, smoothstep(0.17, 0.03, ahead));
 	edge = mix(edge, 1.602, smoothstep(-0.14, -0.46, ahead));
 	edge = mix(edge, 1.562, smoothstep(-0.46, -0.95, ahead));
@@ -183,8 +184,7 @@ float over_hairline(vec3 p) {
 	return over;
 }
 
-// `look`: what the sheet has there.
-vec3 with_face(vec3 color, vec3 p, float pixel, vec4 look) {
+vec3 with_face(vec3 color, vec3 p, float pixel) {
 	vec2 front = vec2(abs(p.x), p.y);
 	vec3 skin = skin_color.rgb;
 	float woman = step(0.5, looks.z);
@@ -207,7 +207,7 @@ vec3 with_face(vec3 color, vec3 p, float pixel, vec4 look) {
 	float upper = p.y - line - 0.0056 * full * sqrt(thick) * (1.0 - 0.28 * exp(-pow(u / 0.18, 2.0)));
 	float lower = line - parted - 0.0072 * full * sqrt(thick) - p.y;
 	float lips = inside(max(upper, lower), pixel) * step(u, 1.0);
-	vec3 lip = skin * mix(vec3(0.80, 0.56, 0.53), vec3(0.88, 0.52, 0.51), woman);
+	vec3 lip = skin * mix(vec3(0.82, 0.64, 0.61), vec3(0.87, 0.58, 0.57), woman);
 	color = mix(color, lip * (p.y > line ? 0.84 : 1.0 + 0.16 * exp(-pow((p.y - line + parted + 0.0040) / 0.0016, 2.0))), lips * (0.6 + 0.4 * looks.z));
 	float gap = inside(max(p.y - line, line - parted - p.y), pixel) * step(u, 1.0) * step(0.02, open);
 	color = mix(color, to_screen(p.y > line - 0.0030 ? vec3(0.42, 0.37, 0.31) : vec3(0.022, 0.006, 0.005)), gap);
@@ -231,14 +231,14 @@ vec3 with_face(vec3 color, vec3 p, float pixel, vec4 look) {
 	float y = e.y - 0.0009 * across;
 	float arch = max(0.0, 1.0 - across * across);
 	float under = -0.0044 * arch;
-	float lid = mix(0.0068 * (1.0 + 0.30 * mood.z) * pow(arch, 0.7), under, shut);
+	float lid = mix(0.0061 * (1.0 + 0.36 * mood.z) * pow(arch, 0.7), under, shut);
 	float fine = pixel / size;
 	float seen = inside(max(y - lid, under - y), fine) * step(abs(across), 1.0) * (1.0 - step(0.97, shut));
 	if (seen > 0.0) {
 		vec2 iris = vec2(e.x + alive.z * 0.0046 * sign(p.x), e.y - 0.0009 - 0.0022 * alive.w);
 		float from = length(iris);
 		vec3 own = mix(vec3(0.045, 0.022, 0.012), vec3(0.135, 0.070, 0.030), clamp(0.5 + 0.5 * features.y, 0.0, 1.0));
-		vec3 ball = mix(vec3(0.56, 0.52, 0.48), own * mix(1.3, 0.35, smoothstep(0.0040, 0.0062, from)), inside(from - 0.0062, fine));
+		vec3 ball = mix(vec3(0.47, 0.43, 0.39), own * mix(1.3, 0.35, smoothstep(0.0040, 0.0062, from)), inside(from - 0.0062, fine));
 		ball = mix(ball, vec3(0.006), inside(from - 0.0027, fine));
 		ball *= mix(0.55, 1.0, smoothstep(0.0, 0.0034, lid - y));
 		ball = mix(ball, vec3(0.95), inside(length(vec2(iris.x * sign(p.x) + 0.0021, iris.y - 0.0021)) - 0.0014, fine));
@@ -257,6 +257,27 @@ vec3 with_face(vec3 color, vec3 p, float pixel, vec4 look) {
 	float hairs = 0.0016 * (uneven((front.x * 1.6 + front.y) * 900.0) - 0.5) * clamp(1.6 - pixel / 0.0009, 0.0, 1.0);
 	float brow = inside(abs(p.y - over + hairs) - heavy - 0.15 * pixel, max(pixel, 0.0016)) * smoothstep(1.06, 0.88, abs(b));
 	return mix(color, min(hair_color.rgb, skin * 0.75) * 0.85, 0.88 * brow);
+}
+
+// Wax-dyed cloth: `at` is round the body and up it (m). Four petals about a middle, or ribbons that
+// run aslant with waves between them, by the colour it was dyed.
+vec3 batik(vec3 ground, vec3 drawn, vec2 at, float pixel) {
+	float slant = (at.x + at.y) * 0.7071;
+	float along = (at.x - at.y) * 0.7071;
+	if (fract(dot(ground, vec3(31.7, 17.3, 53.1))) < 0.5) {
+		vec2 cell = vec2(slant, along) / 0.056;
+		vec2 off = abs(fract(cell) - 0.5);
+		off = off.x > off.y ? off.xy : off.yx;
+		float petal = length(vec2(off.x - 0.27, off.y * 2.1)) - 0.19;
+		vec3 color = mix(ground, drawn, inside(petal * 0.056, pixel));
+		color = mix(color, ground, 0.8 * inside(length(vec2(off.x - 0.27, off.y * 3.4)) * 0.056 - 0.0050, pixel));
+		return mix(color, drawn, inside(length(off) * 0.056 - 0.0032, pixel));
+	}
+	float band = fract(slant / 0.062) - 0.5;
+	float wave = abs(fract(along / 0.034 + 0.42 * sin(band * 5.6)) - 0.5) * 0.034 - 0.0095 * (1.0 - 3.2 * band * band);
+	vec3 color = mix(ground, drawn, inside(max(wave, abs(band) * 0.062 - 0.0215), pixel));
+	color = mix(color, ground * 0.6, inside(abs(abs(band) * 0.062 - 0.0265) - 0.0012, pixel));
+	return mix(color, mix(ground, drawn, 0.45), inside(length(vec2(band * 0.062, (fract(along / 0.017) - 0.5) * 0.017)) - 0.0022, pixel));
 }
 
 #ifdef DRESSED
@@ -334,6 +355,8 @@ void fragment() {
 	vec3 up = vec3(0.0, 1.0, 0.0);
 	float depth = 1.0;
 	bool strand = false;
+	// How much of a place on the scalp has hair on it: over the hairline all of it.
+	float grown = scalp ? max(smoothstep(-0.0062, 0.0030, over_hairline(p)), smoothstep(1.750, 1.765, p.y) * step(hair.y, 0.95)) : 1.0;
 	if (part == FACE) {
 		picture = OF_FACE;
 		grain = 0.0008;
@@ -388,7 +411,7 @@ void fragment() {
 			}
 			up = vec3(0.0);
 		}
-		depth = hair.z;
+		depth = hair.z * grown;
 	}
 	vec4 look = vec4(0.5);
 	if (picture >= 0.0) {
@@ -429,6 +452,11 @@ void fragment() {
 		// Between the fingers, for when they are too far off to be drawn one by one.
 		float finger = (p.z + 0.018) / mix(1.0, 0.86, clamp((0.802 - p.y) / 0.085, 0.0, 1.0)) + 0.016;
 		color *= 1.0 - 0.35 * inside(abs(fract(finger / 0.0187 + 0.5) - 0.5) * 0.0187 - 0.0010, pixel) * step(abs(finger - 0.0187), 0.022);
+	} else if (part == SKIN && p.y < 1.20) {
+		// Redder over the joints: the knuckles and the ones after them, elbows, knees.
+		float joint = front.x > 0.14 ? max(exp(-pow((p.y - 0.800) / 0.0075, 2.0)), 0.8 * exp(-pow((p.y - 0.760) / 0.0060, 2.0))) * step(p.y, 0.83) + 0.7 * exp(-pow((p.y - 1.135) / 0.022, 2.0)) * smoothstep(0.0, 0.03, p.z)
+				: 0.8 * exp(-pow((p.y - 0.492) / 0.030, 2.0)) * smoothstep(0.0, 0.04, -p.z);
+		color *= mix(vec3(1.0), vec3(1.0, 0.83, 0.78), joint);
 	} else if (part == SKIN && p.y > 1.55) {
 		// The hollow of an ear, and the rim round it.
 		vec2 ear = vec2(p.z - 0.012, p.y - 1.636);
@@ -436,15 +464,15 @@ void fragment() {
 	} else if (part == FACE) {
 		// Warm where the blood is near, pale over the bone, and a little oily down the middle.
 		float red = (look.a - 0.502) * 2.0;
-		color *= lit * mix(vec3(1.0), red > 0.0 ? vec3(1.10, 0.74, 0.69) : vec3(0.93, 1.05, 1.04), abs(red));
+		color *= lit * mix(vec3(1.0), red > 0.0 ? vec3(1.05, 0.83, 0.79) : vec3(0.95, 1.03, 1.03), abs(red));
 		rough = mix(0.60, 0.44, smoothstep(0.032, 0.010, front.x) * smoothstep(1.53, 1.56, p.y));
 		if (ahead && p.y > 1.5) {
-			color = with_face(color, p, pixel, look);
+			color = with_face(color, p, pixel);
 		}
 		// Hair too short to stand out: before the ears, down the neck, and the last of the skin that
 		// it thins out over.
-		float grown = smoothstep(-0.0010, 0.0110, over_hairline(p));
-		color = mix(color, hair_color.rgb * 1.10, 0.92 * grown * max(hairline * smoothstep(-0.02, -0.05, p.z), looks.w));
+		float stubbly = smoothstep(-0.0062, 0.0060, over_hairline(p));
+		color = mix(color, hair_color.rgb * 1.10, 0.92 * stubbly * max(hairline * smoothstep(-0.02, -0.05, p.z), looks.w));
 	} else if (part == TOP || part == BOTTOM) {
 		rough = stuff > 3.5 ? 0.46 : 0.92;
 		color = part == TOP ? top_color.rgb : bottom_color.rgb;
@@ -476,6 +504,12 @@ void fragment() {
 				}
 			}
 #endif
+			if (style == 22.0) {
+				// A white collar and a tie, for both of the bodies.
+				float tie = front.x - mix(0.0110, 0.0250, smoothstep(1.440, 1.10, p.y)) - 0.0045 * smoothstep(1.436, 1.446, p.y);
+				under = mix(under * (1.0 - 0.25 * inside(abs(front.x - 0.030 - 1.1 * max(0.0, 1.462 - p.y)) - 0.0011, pixel) * step(1.425, p.y)),
+						other_color.rgb * (1.0 - 0.30 * inside(abs(p.y - 1.437) - 0.0010, pixel)) * (0.88 + 0.24 * step(0.5, fract((p.x + p.y) / 0.022))), ahead ? inside(tie, pixel) : 0.0);
+			}
 			if (beneath) {
 				color = under * (1.0 - 0.18 * smoothstep(1.4735, 1.4765, p.y));
 			} else if (style == 5.0) {
@@ -542,6 +576,31 @@ void fragment() {
 							: which < 2.5 ? max(abs(q.x) * 0.9 + q.y - 0.036, -q.y - 0.036 + 0.018 * step(0.021, abs(q.x)))
 							: block(q, vec2(0.0), vec2(0.056, 0.030)) * (1.0 - 2.0 * step(length(q) - 0.018, 0.0));
 					color = mix(color, other_color.rgb, inside(drawn, pixel));
+				} else if (style == 19.0) {
+					color = batik(color, other_color.rgb * lit, vec2(sleeve ? atan(p.x - sign(p.x) * 0.2, p.z) * 0.055 : atan(p.x, p.z) * 0.15, p.y), pixel);
+				} else if (style == 20.0 && ahead) {
+					// Needlework down the front, on both sides of the buttons.
+					float beside = abs(front.x - 0.034);
+					float stitched = min(abs(beside - 0.0095) - 0.0010, abs(beside + abs(fract(p.y / 0.022) - 0.5) * 0.012 - 0.006) - 0.0009);
+					color = mix(color, other_color.rgb, 0.75 * inside(stitched, pixel) * step(1.10, p.y) * torso);
+				} else if (style == 21.0) {
+					// For the road: the shoulders in another colour, a band that shines back, a zip.
+					float yoke = p.y - 1.318 - 0.22 * front.x;
+					color = mix(color, other_color.rgb * lit, inside(-yoke, pixel) * mix(step(1.12, p.y), 1.0, torso));
+					color = mix(color, vec3(0.80, 0.82, 0.82), inside(abs(yoke + 0.012) - 0.0060, pixel) * torso);
+					color *= 1.0 - (ahead ? 0.5 * inside(front.x - 0.0022, pixel) * torso : 0.0);
+					color *= 1.0 - (ahead ? 0.3 * inside(abs(front.x - 0.105 + 0.35 * (p.y - 1.05)) - 0.0012, pixel) * step(abs(p.y - 1.05), 0.055) * torso : 0.0);
+				} else if (style == 23.0) {
+					// Dungarees over a shirt: a bib, two straps that cross behind, brass buttons.
+					vec3 bib = bottom_color.rgb * lit;
+					float edge = ahead ? max(front.x - 0.108 - 0.9 * max(0.0, 1.13 - p.y), p.y - 1.325) : p.y - 1.10 - 0.25 * max(0.0, 0.10 - front.x);
+					float strap = max(abs(front.x - (ahead ? 0.082 : 0.082 * clamp((p.y - 1.13) / 0.33, 0.0, 1.0))) - 0.0165, (ahead ? 1.300 : 1.10) - p.y);
+					float over = min(edge, strap);
+					color = mix(color, bib * (1.0 - 0.35 * inside(abs(over + 0.004) - 0.0008, pixel)), inside(over, pixel) * torso);
+					if (ahead) {
+						color *= 1.0 - 0.32 * torso * inside(abs(block(p.xy, vec2(0.0, 1.245), vec2(0.052, 0.042))) - 0.0010, pixel);
+						color = mix(color, vec3(0.72, 0.56, 0.26), torso * inside(length(front - vec2(0.082, 1.308)) - 0.0068, pixel));
+					}
 				} else if (style == 17.0) {
 					vec2 weave_at = vec2(torso < 0.5 ? atan(p.x - sign(p.x) * 0.2, p.z) * 0.055 : atan(p.x, p.z) * 0.15, p.y);
 					vec2 band = abs(fract(weave_at / 0.066) - 0.5) * 0.066;
@@ -550,7 +609,9 @@ void fragment() {
 					color = mix(color, vec3(0.86, 0.82, 0.74), 0.35 * (inside(abs(band.x - 0.027) - 0.0012, pixel) + inside(abs(band.y - 0.027) - 0.0012, pixel)));
 				}
 				// How it is put together.
-				if (cut.w > 0.5) {
+				if (style == 21.0 || style == 23.0) {
+					// (Nothing more: they are drawn above.)
+				} else if (cut.w > 0.5) {
 					// Open in front, over a T-shirt.
 					float edge = front.x - (0.030 + 0.022 * smoothstep(0.95, 1.40, p.y));
 					float seen = ahead && !near ? inside(edge, pixel) : 0.0;
@@ -581,13 +642,13 @@ void fragment() {
 						color *= 1.0 - 0.32 * inside(abs(pocket) - 0.0013, pixel);
 						color = mix(color, vec3(0.86, 0.84, 0.80), inside(block(front, vec2(0.026 + 0.05 * (1.44 - p.y), 1.395), vec2(0.0018, 0.050)), pixel));
 					}
-				} else if (style == 1.0 || style == 3.0 || style == 7.0 || style == 11.0 || style == 17.0) {
+				} else if (style == 1.0 || style == 3.0 || style == 7.0 || style == 11.0 || style == 17.0 || style == 19.0 || style == 20.0) {
 					// A collar, open at the neck, and buttons down the front.
 					float collar = p.y - (ahead ? 1.428 + 0.85 * abs(front.x - 0.036) : 1.466);
 					float low = style == 7.0 ? 1.385 : 1.418;
 					if (ahead) {
 						float neck = front.x - max(0.0, (p.y - low) * (style == 7.0 ? 0.55 : 0.36));
-						color = mix(color, style == 3.0 ? vec3(0.02) : bare * 0.9, inside(neck, pixel) * step(low, p.y));
+						color = mix(color, style == 3.0 ? vec3(0.02) : bare * 0.82, inside(neck, pixel) * step(low, p.y) * step(style, 19.5));
 						float buttoned = style == 11.0 ? step(1.330, p.y) : 1.0;
 						color *= 1.0 - 0.28 * inside(abs(front.x - 0.014) - 0.0010, pixel) * step(p.y, 1.42) * buttoned;
 						vec2 button = vec2(p.x, (fract(p.y / 0.082) - 0.5) * 0.082);
@@ -596,7 +657,7 @@ void fragment() {
 							color *= 1.0 - 0.28 * inside(abs(block(style == 3.0 ? front : p.xy, vec2(0.078, 1.292), vec2(0.036, 0.038))) - 0.0010, pixel);
 						}
 					}
-					if (!near) {
+					if (!near && style < 19.5) {
 						color *= 1.0 - 0.38 * torso * inside(abs(collar) - 0.0018, pixel) + 0.07 * torso * step(0.0, collar);
 					}
 					if (style == 3.0) {
@@ -628,11 +689,13 @@ void fragment() {
 		color += (hair_color.rgb * 0.75 + 0.010) * exp(-shines * shines / 0.00026) * (hair.x > 1.5 ? 0.35 : 1.0);
 		rough = hair.x > 1.5 ? 0.72 : 0.50;
 		if (scalp) {
-			color = mix(skin_color.rgb * 0.94, color, max(smoothstep(-0.0015, 0.0085, over_hairline(p) - 0.0030 * tone), smoothstep(1.750, 1.765, p.y) * step(hair.y, 0.95)));
+			grown = clamp(grown + 2.0 * tone * grown * (1.0 - grown), 0.0, 1.0);
+			color = mix(skin_color.rgb, color, grown);
+			rough = mix(0.58, rough, grown);
 		}
 	} else if (part == SHOE) {
 		color = shoe_color.rgb;
-		if (p.z < -0.02 && p.z > -0.125) {
+		if (p.y < 0.2 && p.z < -0.02 && p.z > -0.125) {
 			float laced = abs(front.x - 0.098);
 			color = mix(color, vec3(0.75), 0.8 * inside(abs(fract(-p.z / 0.018) - 0.5) * 0.018 - 0.0028, pixel) * step(laced, 0.018) * step(0.05, p.y));
 		}
@@ -671,7 +734,7 @@ void fragment() {
 	color *= mix(0.35, 1.0, shade);
 	ALBEDO = color;
 	// Skin lets a little of the light through, red.
-	BACKLIGHT = part == SKIN || part == FACE ? skin_color.rgb * vec3(0.34, 0.09, 0.06) : vec3(0.0);
+	BACKLIGHT = skin_color.rgb * vec3(0.34, 0.09, 0.06) * (part == SKIN || part == FACE ? 1.0 : scalp ? 1.0 - grown : 0.0);
 	if (city_night > 0.02) {
 		// (Where no lamp is a light, those who walk under one are lit by the map of them, most
 		// from above.)

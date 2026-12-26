@@ -4,6 +4,8 @@ extends SceneTree
 ## Run with: godot --headless --path . -s res://tests/bench_people.gd
 
 const GOES := 7
+## (Always the same ones, so that two goes compare whatever has been thought up since.)
+const TOPS := ["tee", "fitted", "boxy", "striped", "raglan", "printed", "long_tee", "tank", "polo", "shirt", "long_shirt", "rolled", "smart", "plaid", "palm", "blouse", "sweater", "hoodie", "jacket", "denim_jacket", "blazer", "open_shirt", "work_vest", "dress", "sun_dress", "tunic", "uniform", "uniform_long", "scrubs", "coat", "bare"]
 
 
 func _initialize() -> void:
@@ -14,7 +16,7 @@ func _initialize() -> void:
 	for woman: bool in [false, true]:
 		for head: String in hair.STYLES:
 			var how := {"woman": woman, "legs": ["trousers", "slim", "wide", "shorts", "skirt", "long_skirt", "cargo"][k % 7], "head": head, "face": k % 5,
-				"top": body.TOPS.keys()[k % body.TOPS.size()], "beard": 0.95 if k % 5 == 0 and not woman else 0.0, "hat": ["", "", "", "beanie", "ball_cap"][k % 5]}
+				"top": TOPS[k % TOPS.size()], "beard": 0.95 if k % 5 == 0 and not woman else 0.0, "hat": ["", "", "", "beanie", "ball_cap"][k % 5]}
 			all.append(how)
 			k += 1
 	var least := {}

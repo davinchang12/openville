@@ -17,6 +17,7 @@ extends RefCounted
 ##   "long", "wide", "thick" (m), "drop" (how soon they fall), "lift" (how far off the head)
 ##   "close" how far aside they get at most (m): what is tied stays together
 ##   "keeps" how much of the way what stands off further than that lies down again (0.85)
+##   "tuft"  or no locks but round tufts of curls, so wide (m, from the middle)
 ##   "out"   how much they stand up from it, "curl" (m aside, round and round), "every" (how far
 ##           round in a step), "wild" (how unlike each other), "steps", "loose" (seen from
 ##           beneath as well), "low" (they come out under a hat)
@@ -32,8 +33,10 @@ const HALF_BACK := 0.098
 const TOP := 1.772
 
 ## The skin of the head where hair grows: [y, half width, how far the front is, how far the back].
-const HEAD := [[1.540, 0.0560, 0.0700, 0.0870], [1.558, 0.0615, 0.0800, 0.0920], [1.595, 0.0676, 0.0850, 0.0990], [1.624, 0.0718, 0.0860, 0.1020], [1.661, 0.0746, 0.0930, 0.1040],
-	[1.688, 0.0758, 0.0935, 0.1050], [1.727, 0.0722, 0.0865, 0.1010], [1.751, 0.0600, 0.0700, 0.0860], [1.767, 0.0365, 0.0420, 0.0570], [1.773, 0.0170, 0.0200, 0.0280]]
+const HEAD := [[1.543, 0.0525, 0.0700, 0.0630], [1.564, 0.0565, 0.0800, 0.0683], [1.584, 0.0643, 0.0850, 0.0735], [1.602, 0.0686, 0.0850, 0.0820], [1.624, 0.0718, 0.0860, 0.0905],
+	[1.644, 0.0732, 0.0905, 0.0955], [1.661, 0.0746, 0.0930, 0.0990], [1.688, 0.0758, 0.0935, 0.1005], [1.727, 0.0708, 0.0865, 0.0915], [1.751, 0.0570, 0.0675, 0.0710], [1.767, 0.0340, 0.0400, 0.0420], [1.773, 0.0160, 0.0190, 0.0210]]
+## The shoulders, in what is worn on them: [y, half width, how far the back is, how far the chest].
+const SHOULDERS := [[1.300, 0.185, 0.142, 0.142], [1.385, 0.184, 0.143, 0.128], [1.452, 0.158, 0.118, 0.095], [1.4725, 0.120, 0.098, 0.076], [1.4895, 0.090, 0.082, 0.064], [1.5035, 0.071, 0.072, 0.060], [1.560, 0.060, 0.072, 0.060]]
 
 ## What covers the skull from the hairline up, on which it has no edge: how thick it gets in front, on
 ## the crown, at the sides and behind (m), over how much of a rise (m, "rises"), how uneven it is
@@ -46,7 +49,7 @@ const CAPS := {
 	"slick": {"thick": [0.0075, 0.0105, 0.0050, 0.0080], "rough": 0.0008},
 	"curls": {"thick": [0.022, 0.028, 0.018, 0.021], "rough": 0.0070},
 	"afro": {"thick": [0.043, 0.054, 0.044, 0.043], "rough": 0.0060, "rises": 0.050},
-	"gathered": {"thick": [0.0055, 0.0085, 0.0045, 0.0070], "rough": 0.0006},
+	"gathered": {"thick": [0.0075, 0.0120, 0.0050, 0.0085], "rough": 0.0006},
 	"parted": {"thick": [0.0100, 0.0125, 0.0110, 0.0130], "rough": 0.0014, "part": 0.018},
 	"full": {"thick": [0.016, 0.023, 0.017, 0.021], "rough": 0.0050, "part": -0.020},
 }
@@ -114,10 +117,10 @@ const STYLES := {
 	"slick": {"cap": "slick", "far": ["slick", ""], "lies": 1, "combs": [
 		{"rows": [[0.0, 0, 360, 26], [0.24, 0, 360, 22], [0.50, 0, 360, 16], [0.78, 0, 360, 9]], "go": Vector3(0.0, 0.05, 1.0), "long": 0.088, "wide": 0.031, "thick": 0.004, "lift": 0.006, "wild": 0.06, "steps": 4, "low": true}]},
 	"curls": {"cap": "curls", "far": ["curls", ""], "lies": 2, "combs": [
-		{"rows": [[0.02, 58, 302, 16]], "go": Vector3(0.0, -1.0, 0.3), "long": 0.040, "wide": 0.020, "thick": 0.009, "lift": 0.006, "curl": 0.006, "every": 1.9, "wild": 0.6, "steps": 5, "low": true},
-		{"rows": [[0.08, -56, 56, 10], [0.26, 0, 360, 21], [0.48, 0, 360, 18], [0.70, 0, 360, 13], [0.90, 0, 360, 8]], "go": Vector3(0.3, 0.1, -0.5), "long": 0.062, "wide": 0.024, "thick": 0.013, "lift": 0.024, "out": 0.45, "keeps": 0.8, "curl": 0.009, "every": 1.5, "wild": 1.0, "steps": 6, "loose": true}]},
+		{"rows": [[0.0, 48, 312, 18], [0.02, -50, 50, 9]], "tuft": 0.0125, "thick": 0.013, "base": 0.002, "wild": 0.5, "low": true},
+		{"rows": [[0.14, 0, 360, 20], [0.32, 0, 360, 19], [0.50, 0, 360, 16], [0.68, 0, 360, 12], [0.86, 0, 360, 7], [1.0, 0, 360, 1]], "tuft": 0.0175, "thick": 0.019, "base": 0.009, "wild": 0.5}]},
 	"afro": {"cap": "afro", "far": ["afro", ""], "lies": 2, "combs": [
-		{"rows": [[0.0, 40, 320, 18], [0.16, 0, 360, 24], [0.34, 0, 360, 24], [0.54, 0, 360, 19], [0.74, 0, 360, 13], [0.92, 0, 360, 8]], "go": Vector3(0.0, 0.2, 0.0), "long": 0.034, "wide": 0.024, "thick": 0.014, "base": 0.034, "lift": 0.046, "keeps": 0.5, "out": 1.2, "curl": 0.007, "every": 2.0, "wild": 1.2, "steps": 3, "loose": true}]},
+		{"rows": [[0.02, 44, 316, 16], [0.14, 0, 360, 22], [0.31, 0, 360, 21], [0.49, 0, 360, 17], [0.67, 0, 360, 13], [0.85, 0, 360, 8], [1.0, 0, 360, 1]], "tuft": 0.0205, "thick": 0.018, "base": 0.025, "wild": 0.35}]},
 	"dreads": {"cap": "crop", "far": ["full", "bob"], "lies": 0, "combs": [
 		{"rows": [[0.05, 55, 305, 15], [0.24, 0, 360, 17], [0.48, 0, 360, 14], [0.72, 0, 360, 10], [0.92, 0, 360, 6]], "go": Vector3(1.0, 0.1, 0.35), "long": 0.185, "wide": 0.0135, "thick": 0.011, "drop": 0.80, "lift": 0.014, "out": 0.1, "wild": 0.25, "steps": 6, "loose": true, "low": true, "blunt": true}]},
 	"crest": {"cap": "crop", "far": ["crop", "crest"], "lies": 0, "combs": [
@@ -146,7 +149,7 @@ const STYLES := {
 		{"rows": [[0.05, 62, 298, 14], [0.26, 34, 326, 14], [0.50, 0, 360, 13], [0.72, 0, 360, 9], [0.92, 0, 360, 5]], "go": Vector3(1.0, -0.05, 0.55), "long": 0.40, "wide": 0.0135, "thick": 0.010, "drop": 0.60, "lift": 0.010, "wild": 0.12, "steps": 7, "loose": true, "low": true, "blunt": true}]},
 	"tail": {"cap": "gathered", "far": ["gathered", "tail"], "lies": 1, "combs": [DRAWN,
 		{"rows": [[0, 0, 360, 11]], "from": Vector3(0.0, 1.712, 0.106), "round": 0.012, "go": Vector3(0.0, 0.25, 1.0), "long": 0.29, "wide": 0.026, "thick": 0.011, "drop": 0.42, "close": 0.045, "wild": 0.14, "steps": 7, "loose": true, "low": true},
-		{"rows": [[0.10, 46, 58, 2], [0.10, 302, 314, 2]], "go": Vector3(0.0, -1.0, -0.1), "long": 0.135, "wide": 0.011, "thick": 0.006, "lift": 0.014, "drop": 0.3, "wild": 0.2, "steps": 5, "loose": true, "low": true}]},
+		{"rows": [[0.06, 58, 66, 2], [0.06, 294, 302, 2]], "go": Vector3(0.0, -1.0, 0.1), "long": 0.105, "wide": 0.010, "thick": 0.004, "lift": 0.005, "drop": 0.4, "wild": 0.12, "steps": 5, "loose": true, "low": true}]},
 	"bun": {"cap": "gathered", "far": ["gathered", "bun"], "lies": 1, "combs": [DRAWN]},
 	"plait": {"cap": "gathered", "far": ["gathered", "braid"], "lies": 1, "combs": [
 		{"rows": [[0.0, 0, 360, 30], [0.34, 0, 360, 18]], "to": Vector3(0.0, 1.622, 0.104), "long": 0.22, "wide": 0.030, "thick": 0.0045, "base": -0.005, "lift": 0.006, "steps": 6, "low": true}]},
@@ -157,13 +160,13 @@ const STYLES := {
 static func _edge(round_it: float) -> float:
 	var c := cos(round_it)
 	var down := 1.660 + (0.056 * c if c > 0.0 else 0.058 * c) + 0.006 * maxf(0.0, sin(2.0 * absf(wrapf(round_it, -PI, PI))))
-	return lerpf(down, 1.7235 + 0.009 * exp(-pow((c - 0.80) / 0.075, 2.0)), smoothstep(0.45, 0.70, c))
+	return lerpf(down, 1.7185 - 0.010 * smoothstep(0.95, 0.60, c) + 0.008 * exp(-pow((c - 0.80) / 0.075, 2.0)), smoothstep(0.45, 0.70, c))
 
 
 ## How far down the hairline is there (core/person.gdshader draws it: `over_hairline`).
 static func _hairline(c: float) -> float:
-	var edge := 1.7235
-	edge = lerpf(edge, 1.640, smoothstep(0.56, 0.30, c))
+	var edge := 1.7185 - 0.013 * smoothstep(0.95, 0.60, c)
+	edge = lerpf(edge, 1.640, smoothstep(0.60, 0.32, c))
 	edge = lerpf(edge, 1.676, smoothstep(0.17, 0.03, c))
 	edge = lerpf(edge, 1.602, smoothstep(-0.14, -0.46, c))
 	return lerpf(edge, 1.562, smoothstep(-0.46, -0.95, c))
@@ -188,7 +191,7 @@ static func _scalp(round_it: float, y: float, off: float) -> Vector3:
 	var wide := lerpf(low[1], high[1], share)
 	var deep := lerpf(low[2], high[2], share) if c > 0.0 else lerpf(low[3], high[3], share)
 	var p := Vector3(sin(round_it) * wide, y, -c * deep)
-	return p + _outward(p) * off
+	return p + _outward(p) * off if off != 0.0 else p
 
 
 ## The cap over the skull: `around` points in each of `rows` ([how far up, the sets that keep it]),
@@ -207,8 +210,10 @@ static func _cap(out: RefCounted, kind: String, around: int, rows: Array, hat: b
 	for i in around:
 		var round_it := TAU * i / around
 		var c := cos(round_it)
-		var edge := _hairline(c) - 0.007
+		var edge := _hairline(c) - 0.009
 		var from_side := c * c
+		# (Up from the nape it gets thick little by little.)
+		var rising := lerpf(rises, maxf(rises, 0.080), smoothstep(-0.25, -0.75, c))
 		var here := lerpf(thick[2], thick[0] if c > 0.0 else thick[3], from_side)
 		for r in rows.size():
 			var up := float(rows[r][0])
@@ -221,9 +226,11 @@ static func _cap(out: RefCounted, kind: String, around: int, rows: Array, hat: b
 				var from_part := (p.x - part) * -signf(part)
 				off *= 1.0 + 0.24 * clampf(from_part / 0.05, -1.0, 1.0) * smoothstep(1.70, 1.75, y)
 				off -= 0.55 * off * exp(-pow(from_part / 0.010, 2.0)) * smoothstep(1.715, 1.745, y)
-			off *= smoothstep(-0.002, rises, y - edge)
+			off *= smoothstep(-0.002, rising, y - edge)
 			off *= much
-			out.points[first + r * around + i] = p + _outward(p) * (minf(off, 0.004) if hat else off)
+			if r > 0:
+				p += _outward(p) * (minf(off, 0.004) if hat else off)
+			out.points[first + r * around + i] = p
 	if not hat:
 		# (The point the crown is closed with.)
 		var hub: int = out._hubs[1]
@@ -231,6 +238,12 @@ static func _cap(out: RefCounted, kind: String, around: int, rows: Array, hat: b
 		for i in around:
 			middle += out.points[first + (rows.size() - 1) * around + i] / around
 		out.points[hub] = middle + Vector3(0, 0.0035, 0)
+	out.smooth()
+	# (Where it begins it takes the light as the skin does that it lies on.)
+	for r in 2:
+		for i in around:
+			var n: int = first + r * around + i
+			out.normals[n] = out.normals[n].lerp(_outward(out.points[n]), 1.0 - 0.6 * r).normalized()
 
 
 static func _outward(p: Vector3) -> Vector3:
@@ -238,11 +251,19 @@ static func _outward(p: Vector3) -> Vector3:
 	return Vector3(off.x / (HALF.x * HALF.x), maxf(off.y, 0.0) / (HALF.y * HALF.y), off.z / (HALF.z * HALF.z)).normalized()
 
 
+## How far the skull is to the front or the back there: behind it goes in towards the nape.
+static func _deep(off: Vector3) -> float:
+	if off.z < 0.0:
+		return HALF.z
+	var down := minf(0.0, off.y / HALF.y)
+	return HALF_BACK * (1.0 - 0.11 * minf(down * down, 1.6))
+
+
 ## Off the head by `lift`, and off the shoulders.
 static func _clear_of(p: Vector3, lift: float) -> Vector3:
 	var off := p - SKULL
 	var x := off.x / (HALF.x + lift)
-	var z := off.z / ((HALF.z if off.z < 0.0 else HALF_BACK) + lift)
+	var z := off.z / (_deep(off) + lift)
 	var across := sqrt(x * x + z * z)
 	if off.y >= 0.0:
 		var far := pow(pow(across, 2.5) + pow(off.y / (HALF.y + lift), 2.5), 0.4)
@@ -255,15 +276,16 @@ static func _clear_of(p: Vector3, lift: float) -> Vector3:
 	if p.y < 1.56:
 		# (The neck, then the slope of the shoulders, the back and the chest.)
 		var behind := 1.0 if p.z > 0.0 else -1.0
-		var wide := p.x / 0.20
-		var high := (p.y - 1.22) / 0.265
-		var thick := 0.0
-		if high < 1.0 and absf(wide) < 1.0:
-			thick = (0.156 if behind > 0.0 else 0.140) * sqrt(maxf(0.0, 1.0 - wide * wide * 0.7 - maxf(0.0, high) * high))
-		if absf(p.x) < 0.065:
-			thick = maxf(thick, 0.072)
-		if p.z * behind < thick + 0.006:
-			return Vector3(p.x, p.y, (thick + 0.006) * behind)
+		var k := 1
+		while k < SHOULDERS.size() - 1 and float(SHOULDERS[k][0]) < p.y:
+			k += 1
+		var share := clampf((p.y - float(SHOULDERS[k - 1][0])) / (float(SHOULDERS[k][0]) - float(SHOULDERS[k - 1][0])), 0.0, 1.0)
+		var wide := p.x / lerpf(SHOULDERS[k - 1][1], SHOULDERS[k][1], share)
+		if absf(wide) < 1.0:
+			var deep := 2 if behind > 0.0 else 3
+			var thick := lerpf(SHOULDERS[k - 1][deep], SHOULDERS[k][deep], share) * pow(1.0 - pow(absf(wide), 2.3), 0.43) + 0.004
+			if p.z * behind < thick:
+				return Vector3(p.x, p.y, thick * behind)
 	return p
 
 
@@ -271,7 +293,7 @@ static func _clear_of(p: Vector3, lift: float) -> Vector3:
 static func _down_to(p: Vector3, lift: float, much: float) -> Vector3:
 	var off := p - SKULL
 	var x := off.x / (HALF.x + lift)
-	var z := off.z / ((HALF.z if off.z < 0.0 else HALF_BACK) + lift)
+	var z := off.z / (_deep(off) + lift)
 	var across := sqrt(x * x + z * z)
 	if off.y >= 0.0:
 		var far := pow(pow(across, 2.5) + pow(off.y / (HALF.y + lift), 2.5), 0.4)
@@ -285,6 +307,9 @@ static func _down_to(p: Vector3, lift: float, much: float) -> Vector3:
 
 
 static func _grown(out: RefCounted, comb: Dictionary, dice: RandomNumberGenerator, part_of_body: float) -> void:
+	if comb.has("tuft"):
+		_tufts(out, comb, dice, part_of_body)
+		return
 	var from: Variant = comb.get("from")
 	for row: Array in comb["rows"]:
 		for i in int(row[3]):
@@ -298,6 +323,55 @@ static func _grown(out: RefCounted, comb: Dictionary, dice: RandomNumberGenerato
 			var y := lerpf(low, TOP, sin(float(row[0]) * PI * 0.5))
 			var root := _scalp(round_it, y, comb.get("base", 0.0))
 			_lock(out, comb, root, dice, part_of_body)
+
+
+## Curls from a step away: round tufts side by side, whose hairs are the shader's. A tuft is a ring of
+## six, a narrower one over it and a top, and each is put down by the engine in one go.
+static func _tufts(out: RefCounted, comb: Dictionary, dice: RandomNumberGenerator, part_of_body: float) -> void:
+	if _tuft.is_empty():
+		var ways := PackedVector3Array()
+		for k in 13:
+			var turn := TAU * (k % 6 + (0.5 if k > 5 else 0.0)) / 6.0
+			var wide: float = 1.0 if k < 6 else 0.74 if k < 12 else 0.0
+			_tuft.append(Vector3(sin(turn) * wide, -0.25 if k < 6 else 0.52 if k < 12 else 0.92, -cos(turn) * wide))
+			ways.append(Vector3(sin(turn) * wide, 0.35 if k < 6 else 0.85 if k < 12 else 1.0, -cos(turn) * wide).normalized())
+		_tuft_ways = ways
+		for k in 6:
+			var n := (k + 1) % 6
+			_tuft_faces.append_array([Vector3(k, n, 6 + k), Vector3(n, 6 + n, 6 + k), Vector3(6 + k, 6 + n, 12)])
+	var marks := PackedVector2Array()
+	for k in 13:
+		marks.append(Vector2(part_of_body + 0.05 + 0.9 * (0.58 if k < 6 else 0.90 if k < 12 else 1.0), 1.0))
+	var held := Loft.hold(TRUNK, 2.0)
+	var bones := PackedInt32Array()
+	var weights := PackedFloat32Array()
+	for k in 13:
+		bones.append_array(held[0])
+		weights.append_array(held[1])
+	var wild: float = comb["wild"]
+	for row: Array in comb["rows"]:
+		var whole: bool = float(row[2]) - float(row[1]) >= 359.0
+		for i in int(row[3]):
+			var share := (i + 0.5 + dice.randf_range(-0.3, 0.3) * wild) / float(row[3])
+			var round_it := deg_to_rad(lerpf(row[1], row[2], share) + (float(row[0]) * 97.0 if whole else 0.0))
+			var p := _scalp(round_it, lerpf(_edge(round_it), TOP, sin(float(row[0]) * PI * 0.5)), 0.0)
+			var up := _outward(p)
+			p += up * (float(comb["base"]) + 0.006 * wild * dice.randf_range(-1.0, 1.0))
+			var wide: float = float(comb["tuft"]) * (1.0 + 0.4 * wild * dice.randf_range(-1.0, 1.0))
+			var aside := up.cross(Vector3.UP if absf(up.y) < 0.9 else Vector3.RIGHT).normalized().rotated(up, dice.randf_range(0.0, TAU))
+			var lie := Basis(aside, up, aside.cross(up))
+			var first: int = out.points.size()
+			out.points.append_array(Transform3D(Basis(aside * wide * 1.15, up * float(comb["thick"]), lie.z * wide), p) * _tuft)
+			out.normals.append_array(Transform3D(lie, Vector3.ZERO) * _tuft_ways)
+			out.marks.append_array(marks)
+			out.bones.append_array(bones)
+			out.weights.append_array(weights)
+			out.sets[0].append_array(Loft.on_by(_tuft_faces, first))
+
+
+static var _tuft := PackedVector3Array()
+static var _tuft_ways := PackedVector3Array()
+static var _tuft_faces := PackedVector3Array()
 
 
 static func _bundle(out: RefCounted, comb: Dictionary, from: Vector3, round_it: float, dice: RandomNumberGenerator, part_of_body: float) -> void:
@@ -417,37 +491,61 @@ static func _plait(out: RefCounted, from: Vector3, long: float, wide: float, par
 	out.tube(rows, 8, part_of_body, TRUNK, {"low": "round", "sets": 1})
 
 
-## How many pieces a head of hair is made in, close by: each is a step for whoever makes it
-## bit by bit.
-static func pieces(style: String) -> int:
-	return 1 + (STYLES[style]["combs"] as Array).size()
-
-
-## One of them. `hat`: only what comes out from under it.
-static func piece(style: String, which: int, hat: bool, part_of_body: float, part_of_scalp: float) -> RefCounted:
+## The pieces a head of hair is made of, each a step for whoever makes it bit by bit: caps
+## (["_cap", ...]: `cap`), which many cuts have in common, and what is a cut's own (["_locks", ...]:
+## `piece`, ["_fall", ...]: `fall`). `hat`: only what comes out from under it.
+static func pieces(style: String, hat: bool, near: bool) -> Array:
 	var how: Dictionary = STYLES[style]
-	var out := Loft.new()
-	out.note = 1.0
-	if which == 0:
+	var out: Array = []
+	if near:
 		if how["cap"] != "":
 			# (It is seen where hair is short or drawn tight, and little of it beneath the rest.)
 			var seen: bool = style in ["crop", "slick", "tail", "bun", "plait", "knot", "crest", "dreads", "braids"]
-			var rows: Array = UP.duplicate()
-			if seen:
-				for k in range(UP.size() - 1, 0, -1):
-					rows.insert(k, [(float(UP[k][0]) + float(UP[k - 1][0])) * 0.5, 0])
-			_cap(out, how["cap"], 32 if (how["combs"] as Array).is_empty() else 24, rows.slice(0, 5 if seen else 3) if hat else rows, hat, 1.0 if seen else 0.62, part_of_scalp, {"sets": 1})
+			out.append(["_cap", how["cap"], 32 if (how["combs"] as Array).is_empty() else 24, seen, hat])
+		if style in ["bun", "plait"] or (style == "knot" and not hat):
+			out.append(["_locks", style, 0, hat])
+		for k in (how["combs"] as Array).size():
+			if not hat or how["combs"][k].get("low", false):
+				out.append(["_locks", style, k + 1, hat])
+		return out
+	var far: Array = how["far"]
+	if far[0] != "":
+		out.append(["_cap", far[0], 16, true, hat])
+	if far[1] != "" and not (hat and far[1] in ["bun", "knot", "crest"]):
+		out.append(["_fall", far[1]])
+	return out
+
+
+## What covers the skull: with 16 points round it for the body from afar, with more for the other.
+static func cap(kind: String, around: int, seen: bool, hat: bool, part_of_scalp: float) -> RefCounted:
+	var out := Loft.new()
+	if around == 16:
+		var few: Array = UP.filter(func(row: Array) -> bool: return row[1] > 0 or row[0] == 1.0)
+		_cap(out, kind, around, few.slice(0, 2) if hat else few, hat, 1.0, part_of_scalp, {"least": 8})
+		return out
+	out.note = 1.0
+	var rows: Array = UP.duplicate()
+	if seen:
+		for k in [4, 2, 1]:
+			rows.insert(k, [(float(UP[k][0]) + float(UP[k - 1][0])) * 0.5, 0])
+	_cap(out, kind, around, rows.slice(0, 5 if seen else 3) if hat else rows, hat, 1.0 if seen else 0.62, part_of_scalp, {"sets": 1})
+	return out
+
+
+## What is tied behind (0), or one of the combs of a cut.
+static func piece(style: String, which: int, hat: bool, part_of_body: float) -> RefCounted:
+	var out := Loft.new()
+	out.note = 1.0
+	if which == 0:
 		if style == "bun":
 			out.tube(Loft.finer(FALLS["bun"]), 14, part_of_body, TRUNK, {"low": "round", "high": "round", "sets": 1})
 		elif style == "plait":
 			_plait(out, Vector3(0.0, 1.625, 0.106), 0.40, 0.024, part_of_body)
-		elif style == "knot" and not hat:
+		else:
 			out.tube(FALLS["knot"], 12, part_of_body, TRUNK, {"low": "round", "high": "round", "sets": 1})
 		out.smooth()
 		return out
-	var comb: Dictionary = how["combs"][which - 1]
-	if hat and not comb.get("low", false):
-		return out
+	var comb: Dictionary = STYLES[style]["combs"][which - 1]
 	if hat and comb.has("rows"):
 		comb = comb.merged({"rows": (comb["rows"] as Array).filter(func(row: Array) -> bool: return row[0] < 0.35)}, true)
 	var dice := RandomNumberGenerator.new()
@@ -456,17 +554,13 @@ static func piece(style: String, which: int, hat: bool, part_of_body: float, par
 	return out
 
 
-## All of it, as it is seen from afar.
-static func afar(style: String, hat: bool, part_of_body: float, part_of_scalp: float) -> RefCounted:
-	var far: Array = STYLES[style]["far"]
+## What hangs or is tied behind, from afar.
+static func fall(kind: String, part_of_body: float) -> RefCounted:
 	var out := Loft.new()
-	if far[0] != "":
-		var rows: Array = UP.filter(func(row: Array) -> bool: return row[1] > 0 or row[0] == 1.0)
-		_cap(out, far[0], 16, rows.slice(0, 2) if hat else rows, hat, 1.0, part_of_scalp, {"least": 8})
-	if far[1] != "" and not (hat and far[1] in ["bun", "knot", "crest"]):
-		var first: int = out.tube(FALLS[far[1]], 10 if far[1] in ["bob", "long"] else 6, part_of_body, TRUNK, {"low": "round", "high": "round"})
-		if far[1] in ["bob", "long"]:
-			_let_fall(out, first)
+	var hangs := kind in ["bob", "long"]
+	var first: int = out.tube(FALLS[kind], 10 if hangs else 6, part_of_body, TRUNK, {"low": "round", "high": "round"})
+	if hangs:
+		_let_fall(out, first)
 	out.smooth()
 	return out
 

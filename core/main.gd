@@ -794,7 +794,7 @@ func _spawn_npcs() -> void:
 		var shirt := String(colors[rng.randi() % colors.size()])
 		var way := 1 if rng.randf() < 0.5 else -1
 		var skin := String(skins[rng.randi() % skins.size()])
-		npc.setup(&"pedestrian", cfg, at, corner, way, {"lane": lane, "speed": pace, "shirt": shirt, "skin": skin, "hijab": rng.randf() < 0.25})
+		npc.setup(&"pedestrian", cfg, at, corner, way, {"lane": lane, "speed": pace, "shirt": shirt, "skin": skin, "hijab": rng.randf() < 0.25, "wardrobe": region.get("npc_wardrobe", "street")})
 		npc_root.add_child(npc)
 
 

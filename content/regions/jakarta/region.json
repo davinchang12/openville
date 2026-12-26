@@ -312,6 +312,7 @@
 		"skin_medium",
 		"skin_dark"
 	],
+	"npc_wardrobe": "jakarta",
 	"start_time": 16.5,
 	"description": {
 		"en": "A Jakarta-inspired district: shophouses, street food carts and angkot minibuses.",

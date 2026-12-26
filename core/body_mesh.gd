@@ -103,13 +103,13 @@ const EASED_AT := [0.902, 1.095, 1.318, 1.385, 1.452]
 ## What is worn on top. "style": how it is painted (`looks` in core/person.gdshader), "sleeves"
 ## (one of SLEEVES), "ease": how far it stands off the body at the hem, the waist and the chest
 ## (m), "hem": how high it ends, "collar", "tucked" (into the waistband), "open" (down the
-## front, over a T-shirt).
+## front, over a T-shirt), "as": it has the shape of that one, and only the paint is another.
 const TOPS := {
 	"tee": {"style": 0, "sleeves": "short", "ease": [0.016, 0.022, 0.009], "hem": 0.892, "collar": "crew"},
 	"fitted": {"style": 0, "sleeves": "cap", "ease": [0.008, 0.005, 0.002], "hem": 0.915, "collar": "crew"},
 	"boxy": {"style": 0, "sleeves": "wide", "ease": [0.026, 0.040, 0.018], "hem": 0.880, "collar": "crew"},
 	"striped": {"style": 4, "sleeves": "short", "ease": [0.014, 0.018, 0.008], "hem": 0.895, "collar": "crew"},
-	"raglan": {"style": 8, "sleeves": "short", "ease": [0.016, 0.022, 0.009], "hem": 0.892, "collar": "crew"},
+	"raglan": {"style": 8, "sleeves": "short", "ease": [0.016, 0.022, 0.009], "hem": 0.892, "collar": "crew", "as": "tee"},
 	"printed": {"style": 16, "sleeves": "short", "ease": [0.020, 0.028, 0.012], "hem": 0.888, "collar": "crew"},
 	"long_tee": {"style": 14, "sleeves": "long", "ease": [0.012, 0.016, 0.007], "hem": 0.895, "collar": "crew"},
 	"tank": {"style": 9, "sleeves": "none", "ease": [0.012, 0.014, 0.002], "hem": 0.900, "collar": ""},
@@ -118,14 +118,21 @@ const TOPS := {
 	"long_shirt": {"style": 1, "sleeves": "long", "ease": [0.014, 0.018, 0.009], "hem": 0.880, "collar": "shirt"},
 	"rolled": {"style": 1, "sleeves": "rolled", "ease": [0.018, 0.024, 0.010], "hem": 0.880, "collar": "shirt"},
 	"smart": {"style": 1, "sleeves": "long", "ease": [0.006, 0.014, 0.008], "hem": 0.0, "collar": "shirt", "tucked": true},
+	"batik": {"style": 19, "sleeves": "short", "ease": [0.018, 0.024, 0.010], "hem": 0.880, "collar": "shirt", "as": "shirt"},
+	"batik_long": {"style": 19, "sleeves": "long", "ease": [0.014, 0.018, 0.009], "hem": 0.880, "collar": "shirt", "as": "long_shirt"},
+	"batik_blouse": {"style": 19, "sleeves": "long", "ease": [0.010, 0.020, 0.006], "hem": 0.0, "collar": "shirt", "tucked": true, "as": "blouse"},
+	"koko": {"style": 20, "sleeves": "long", "ease": [0.018, 0.022, 0.010], "hem": 0.850, "collar": "band"},
+	"dungarees": {"style": 23, "sleeves": "long", "ease": [0.006, 0.014, 0.008], "hem": 0.0, "collar": "shirt", "tucked": true, "as": "smart"},
 	"plaid": {"style": 17, "sleeves": "rolled", "ease": [0.020, 0.028, 0.012], "hem": 0.876, "collar": "shirt"},
 	"palm": {"style": 7, "sleeves": "wide", "ease": [0.028, 0.040, 0.016], "hem": 0.880, "collar": "camp"},
 	"blouse": {"style": 1, "sleeves": "long", "ease": [0.010, 0.020, 0.006], "hem": 0.0, "collar": "shirt", "tucked": true},
 	"sweater": {"style": 14, "sleeves": "thick", "ease": [0.014, 0.030, 0.020], "hem": 0.900, "collar": "roll", "gathered": true},
+	"ride_jacket": {"style": 21, "sleeves": "thick", "ease": [0.014, 0.030, 0.020], "hem": 0.900, "collar": "roll", "gathered": true, "as": "sweater"},
 	"hoodie": {"style": 10, "sleeves": "thick", "ease": [0.018, 0.038, 0.024], "hem": 0.895, "collar": "hood", "gathered": true},
 	"jacket": {"style": 2, "sleeves": "thick", "ease": [0.014, 0.032, 0.022], "hem": 0.930, "collar": "crew_open", "open": true, "gathered": true},
 	"denim_jacket": {"style": 18, "sleeves": "thick", "ease": [0.012, 0.028, 0.020], "hem": 0.935, "collar": "shirt_open", "open": true},
 	"blazer": {"style": 2, "sleeves": "long", "ease": [0.024, 0.022, 0.018], "hem": 0.845, "collar": "lapel", "open": true},
+	"suit": {"style": 22, "sleeves": "long", "ease": [0.024, 0.022, 0.018], "hem": 0.845, "collar": "lapel", "open": true, "as": "blazer"},
 	"open_shirt": {"style": 17, "sleeves": "rolled", "ease": [0.030, 0.036, 0.016], "hem": 0.872, "collar": "shirt_open", "open": true},
 	"work_vest": {"style": 12, "sleeves": "short", "ease": [0.020, 0.030, 0.016], "hem": 0.890, "collar": "crew"},
 	"dress": {"style": 0, "sleeves": "cap", "ease": [0.004, 0.004, 0.002], "hem": 0.0, "collar": "", "tucked": true},
@@ -324,7 +331,7 @@ static func hangs(legs: String) -> bool:
 
 
 ## What tops and legs are made of (core/person.gdshader `cloth`); what is not here is smooth.
-const STUFF := {"denim_jacket": 1, "blazer": 1, "coat": 1, "sweater": 2, "polo": 2, "shirt": 3, "long_shirt": 3, "rolled": 3, "smart": 3, "plaid": 3, "palm": 3, "blouse": 3, "open_shirt": 3, "uniform": 3, "uniform_long": 3, "jacket": 4,
+const STUFF := {"denim_jacket": 1, "blazer": 1, "suit": 1, "batik": 3, "batik_long": 3, "batik_blouse": 3, "koko": 3, "dungarees": 1, "coat": 1, "sweater": 2, "polo": 2, "shirt": 3, "long_shirt": 3, "rolled": 3, "smart": 3, "plaid": 3, "palm": 3, "blouse": 3, "open_shirt": 3, "uniform": 3, "uniform_long": 3, "jacket": 4,
 	"trousers": 1, "slim": 1, "wide": 1, "cargo": 1, "shorts": 1, "skirt": 3, "long_skirt": 3}
 
 
@@ -348,6 +355,7 @@ static func folds(top: String) -> float:
 ##   "glasses" one of its LENSES, "dark": sunglasses
 ##   "belt"   an officer's, with what is carried on it
 ##   "sandals"
+##   "bag"    one of BAGS
 ##   "beard" (over 0.85 it stands out), "face" (which of its CASTS): only seen close by
 static func of(how: Dictionary) -> ArrayMesh:
 	var key := _key(how, false)
@@ -362,10 +370,14 @@ static func of(how: Dictionary) -> ArrayMesh:
 	return _meshes[key]
 
 
+static func _shape(top: String) -> String:
+	return TOPS[top].get("as", top)
+
+
 static func _key(how: Dictionary, near: bool) -> String:
 	var out := "near" if near else "far"
-	for part: String in ["woman", "legs", "top", "head", "hat", "sandals"]:
-		out += " %s" % how.get(part, "")
+	for part: String in ["woman", "legs", "top", "head", "hat", "sandals", "bag"]:
+		out += " %s" % (how.get(part, "") if part != "top" else _shape(how["top"]))
 	if how.get("glasses", "") != "":
 		out += " %s %s" % [how["glasses"], how.get("dark", false)]
 	if how.get("belt", false):
@@ -379,7 +391,7 @@ static func _key(how: Dictionary, near: bool) -> String:
 static func _list(how: Dictionary, near: bool) -> Array:
 	var woman: bool = how["woman"]
 	var legs: String = how["legs"]
-	var top: String = how["top"]
+	var top := _shape(how["top"])
 	var head: String = how["head"]
 	var hat := String(how.get("hat", ""))
 	var tucked: bool = TOPS[top].get("tucked", false) or hangs(legs)
@@ -393,6 +405,8 @@ static func _list(how: Dictionary, near: bool) -> Array:
 		["_face", woman, int(how.get("face", 0)) % (Head.CASTS[woman] as Array).size() if near else 0, head in ["shaved", "thin"] and hat == "", hat != "" or head == "hijab", near]]
 	if belt:
 		out.append(["_belt", near])
+	if how.get("bag", "") != "":
+		out.append(["_bag", woman, top, String(how["bag"]), near])
 	if near and TOPS[top]["collar"] != "" and head != "hijab":
 		out.append(["_collar", woman, top])
 	if head == "hijab":
@@ -401,11 +415,7 @@ static func _list(how: Dictionary, near: bool) -> Array:
 		if near or not head in ["bob", "long", "waves", "bangs", "ringlets", "braids"]:
 			out.append(["_ears", near])
 		if head != "shaved":
-			if near:
-				for k in Hair.pieces(head):
-					out.append(["_locks", head, k, hat != ""])
-			else:
-				out.append(["_hair", head, hat != ""])
+			out.append_array(Hair.pieces(head, hat != "", near))
 	if hat != "":
 		out.append(["_hat", hat, near])
 	if near and float(how.get("beard", 0.0)) > 0.85:
@@ -444,6 +454,8 @@ static func _make(one: Array) -> RefCounted:
 			return Head.face(one[1], one[2], one[3], one[4], one[5], FACE)
 		"_belt":
 			return _belt(one[1])
+		"_bag":
+			return _bag(one[1], one[2], one[3], one[4])
 		"_collar":
 			return _collar(one[1], one[2])
 		"_scarf":
@@ -451,9 +463,11 @@ static func _make(one: Array) -> RefCounted:
 		"_ears":
 			return Head.ears(one[1], SKIN)
 		"_locks":
-			return Hair.piece(one[1], one[2], one[3], HAIR, SCALP)
-		"_hair":
-			return Hair.afar(one[1], one[2], HAIR, SCALP)
+			return Hair.piece(one[1], one[2], one[3], HAIR)
+		"_cap":
+			return Hair.cap(one[1], one[2], one[3], one[4], SCALP)
+		"_fall":
+			return Hair.fall(one[1], HAIR)
 		"_hat":
 			return Head.hat(one[1], one[2], CLOTH, DARK)
 		"_beard":
@@ -617,7 +631,6 @@ static func _legs(woman: bool, legs: String, tucked: bool, near: bool) -> Loft:
 					row[k] *= 0.955
 		var first := out.points.size()
 		out.tube(Loft.finer(hips) if fine else hips, 24 if fine else 16 if near else 12, BOTTOM, TRUNK, {"low": "round", "least": 6, "power": SQUARE})
-		out.swell(first, Vector3(0.075, 0.905, 0.105), Vector3(0.060, 0.070, 0.060), Vector3(0, 0, 0.010 if woman else 0.006))
 	for i in 2:
 		var limb := {"side": -1.0 if i == 0 else 1.0}
 		if LEG_CUTS.has(legs):
@@ -627,6 +640,8 @@ static func _legs(woman: bool, legs: String, tucked: bool, near: bool) -> Loft:
 				rows.append([given[0], given[1], given[2], given[3] + more, given[4] + more, given[5] + more, given[6], given[7]])
 			if not near:
 				rows = Loft.fewer(rows)
+				if legs in ["slim", "leggings"]:
+					rows[0][0] = 0.096  # (over the shoe, and not into it)
 			else:
 				# (A thigh is a plain shape: nothing between its rows.)
 				rows = Loft.finer(rows).filter(func(row: Array) -> bool: return row[0] < 0.55 or int(row[7]) > 0 or is_equal_approx(row[0], 0.830))
@@ -644,6 +659,9 @@ static func _legs(woman: bool, legs: String, tucked: bool, near: bool) -> Loft:
 						rows.append(row)
 					rows = rows.filter(func(row: Array) -> bool: return not (row[0] > 0.10 and row[0] < 0.17 and row[7] == 0 and absf(float(row[8])) < 0.05))
 					rows.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+				if legs in ["slim", "leggings"]:
+					rows = rows.filter(func(row: Array) -> bool: return row[0] == 0.052 or row[0] > 0.12)
+					rows[0][0] = 0.096
 			var up: Array = LEG_TUCKED if tucked and legs != "tunic" else LEG_UNDER
 			var first := out.points.size()
 			out.tube(rows + up, 13 if near else 8, BOTTOM, LEG[i], limb.merged({"low": "hollow"}))
@@ -660,7 +678,16 @@ static func _legs(woman: bool, legs: String, tucked: bool, near: bool) -> Loft:
 			if legs == "shorts":
 				var cloth: Array = SHORTS + LEG_UNDER
 				out.tube(Loft.finer(cloth) if near else cloth, 16 if near else 10, BOTTOM, LEG[i], limb.merged({"low": "hollow"}))
+	if not skirt:
+		out.swell(0, Vector3(0.075, 0.905, 0.105), Vector3(0.060, 0.070, 0.060), Vector3(0, 0, 0.010 if woman else 0.006))
 	out.smooth()
+	if fine:
+		# (One seat, and not two legs put into something: there the light goes over them as over one.)
+		for i in out.points.size():
+			var p := out.points[i]
+			var share := 0.8 * smoothstep(0.80, 0.90, p.y) * smoothstep(1.03, 0.97, p.y)
+			if share > 0.0 and int(out.marks[i].x) == BOTTOM:
+				out.normals[i] = out.normals[i].lerp(Vector3(p.x / 0.0290, 0.0, p.z / 0.0135).normalized(), share).normalized()
 	return out
 
 
@@ -885,6 +912,13 @@ static func _top(woman: bool, top: String, tucked: bool, near: bool) -> Loft:
 			var n := (k + 1) % many
 			out.face(last + k, last + n, rim[k])
 			out.face(last + n, rim[n], rim[k])
+	if near and how["collar"] in ["shirt", "camp"]:
+		# (Open at the neck, it goes in to the throat there, and there is no pit between the two.)
+		for n in range(first, first + rows.size() * around):
+			var p := out.points[n]
+			if p.y > 1.445 and p.z < 0.0 and absf(p.x) < 0.036:
+				p.z = maxf(p.z, lerpf(-0.030, -0.076, smoothstep(1.476, 1.446, p.y)))
+				out.points[n] = p
 	if open:
 		_opened(out, first, rows.size(), around, how["collar"] == "lapel")
 	if near and not tucked and not how.get("gathered", false):
@@ -954,6 +988,72 @@ static func _belt(near: bool) -> Loft:
 	return out
 
 
+# --- Bags -----------------------------------------------------------------------------------------
+
+## What is carried on the back: a tube, and the way its straps go over the right shoulder ("both":
+## and the left): [x, y, which side: 1 in front, 0 over the shoulder, -1 behind].
+const BAGS := {
+	"pack": {"rows": [
+			[1.060, 0, 0.128, 0.105, 0.030, 0.060, 1.0, 2],
+			[1.120, 0, 0.128, 0.128, 0.030, 0.092, 1.0, 0],
+			[1.260, 0, 0.126, 0.130, 0.030, 0.098, 1.0, 1],
+			[1.370, 0, 0.120, 0.118, 0.030, 0.080, 1.0, 0],
+			[1.420, 0, 0.114, 0.085, 0.025, 0.045, 1.0, 2]],
+		"both": true, "wide": 0.021, "slant": 0.0, "way": [[0.150, 1.130, 1], [0.122, 1.260, 1], [0.101, 1.385, 1], [0.098, 1.440, 1], [0.098, 1.483, 0], [0.092, 1.435, -1], [0.085, 1.385, -1]]},
+	"sling": {"rows": [
+			[1.135, 0.020, 0.124, 0.098, 0.015, 0.030, 1.0, 2, 0.0, 1.0, 0.25],
+			[1.200, 0.020, 0.124, 0.106, 0.015, 0.042, 1.0, 0, 0.0, 1.0, 0.25],
+			[1.275, 0.020, 0.122, 0.094, 0.015, 0.032, 1.0, 2, 0.0, 1.0, 0.25]],
+		"both": false, "wide": 0.015, "slant": 0.6, "way": [[-0.142, 1.080, 1], [-0.060, 1.190, 1], [0.025, 1.305, 1], [0.090, 1.410, 1], [0.105, 1.480, 0], [0.095, 1.400, -1], [0.045, 1.290, -1], [-0.075, 1.160, -1], [-0.142, 1.080, -1]]},
+}
+
+
+## A place on a top, `x` from the middle and `y` up, in front or behind, `off` it (m).
+static func _on_top(rows: Array, x: float, y: float, ahead: bool, off: float) -> Vector3:
+	var at := 0
+	while at < rows.size() - 2 and float(rows[at + 1][0]) < y:
+		at += 1
+	var share := clampf((y - float(rows[at][0])) / (float(rows[at + 1][0]) - float(rows[at][0])), 0.0, 1.0)
+	var deep := 4 if ahead else 5
+	var s := pow(clampf(absf(x) / lerpf(rows[at][3], rows[at + 1][3], share), 0.0, 0.98), 1.0 / SQUARE)
+	var out := lerpf(rows[at][deep], rows[at + 1][deep], share) * pow(sqrt(1.0 - s * s), SQUARE) + off
+	return Vector3(x, y, lerpf(rows[at][2], rows[at + 1][2], share) - (out if ahead else -out))
+
+
+static func _bag(woman: bool, top: String, which: String, near: bool) -> Loft:
+	var out := _begun(near)
+	var bag: Dictionary = BAGS[which]
+	var rows: Array = bag["rows"]
+	out.tube(Loft.finer(rows) if near else rows, 16 if near else 8, SHOE, TRUNK, {"low": "round", "high": "round", "power": 0.62, "least": 6})
+	if near:
+		# (A pocket on it.)
+		var front: Array = rows[0]
+		var z: float = float(front[2]) + float(rows[1][5]) - 0.004
+		out.tube([[float(front[0]) + 0.030, front[1], z, float(front[3]) * 0.72, 0.01, 0.012, 1.0, 0], [float(front[0]) + 0.055, front[1], z, float(front[3]) * 0.78, 0.01, 0.024, 1.0, 0], [float(front[0]) + 0.125, front[1], z, float(front[3]) * 0.74, 0.01, 0.016, 1.0, 0]],
+				12, SHOE, TRUNK, {"low": "round", "high": "round", "power": 0.6, "sets": 1})
+	var on := _worn(woman, top, TOPS[top].get("tucked", false))
+	var way: Array = bag["way"]
+	if not near:
+		way = way.filter(func(p: Array) -> bool: return way.find(p) % 2 == 0)
+	var across := Vector2(1.0, float(bag["slant"]) * -1.0).normalized() * float(bag["wide"])
+	var held := Loft.hold(TRUNK, 1.0)
+	for side: float in ([1.0, -1.0] if bag["both"] else [1.0]):
+		var lines: Array[PackedVector3Array] = []
+		for p: Array in way:
+			var line := PackedVector3Array()
+			for edge: float in [-1.0, 1.0]:
+				var x: float = float(p[0]) * side + across.x * edge
+				var y: float = float(p[1]) + across.y * edge
+				line.append(Vector3(x, float(p[1]) - 0.10 * absf(edge * across.x), 0.004) if p[2] == 0 else _on_top(on, x, y, p[2] == 1, 0.007 if near else 0.011))
+			lines.append(line)
+		var first := out.sets[0].size()
+		out.sheet(lines, SHOE, 0.95, held)
+		if not near:
+			out.sets[1].append_array(out.sets[0].slice(first))
+	out.smooth()
+	return out
+
+
 # --- Collars ---------------------------------------------------------------------------------------
 
 ## A place round the neck of something worn: `round_it` from the front by +X, so many times as
@@ -972,10 +1072,10 @@ static func _collar(woman: bool, top: String) -> Loft:
 	var held := Loft.hold(TRUNK, 1.12)
 	var kind: String = TOPS[top]["collar"]
 	match kind:
-		"crew", "crew_open", "roll", "hood":
+		"crew", "crew_open", "roll", "hood", "band":
 			var open := 0.30 if kind == "crew_open" else 0.0
-			var high: float = {"crew": 0.010, "crew_open": 0.030, "roll": 0.040, "hood": 0.012}[kind]
-			var fat := 0.0035 if kind == "crew" else 0.007
+			var high: float = {"crew": 0.010, "crew_open": 0.030, "roll": 0.040, "hood": 0.012, "band": 0.024}[kind]
+			var fat := 0.0035 if kind in ["crew", "band"] else 0.007
 			var lines: Array[PackedVector3Array] = []
 			for k in [0, 1, 3, 4, 5]:
 				var line := PackedVector3Array()

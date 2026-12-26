@@ -93,13 +93,15 @@ class Field:
         taper = np.sqrt(taper) if ends > 0 else 1.0
         return np.exp(-(best / (wide * (0.45 + 0.55 * taper))) ** sharp) * taper
 
-    def packed(self, hollows=0.0, reach=0.006, level=True):
+    def packed(self, hollows=0.0, reach=0.006, mirrored=False, darkest=0.45):
         px, py = self.size[0] / W, self.size[1] / H
         h = self.h
         if self.wrap[0]:
             gx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) / (2 * px)
         else:
             gx = np.gradient(h, px, axis=1)
+            if mirrored:
+                gx[:, 0] = 0.0  # (the other half of the face goes on from there)
         if self.wrap[1]:
             gy = -(np.roll(h, -1, 0) - np.roll(h, 1, 0)) / (2 * py)
         else:
@@ -108,7 +110,7 @@ class Field:
         if hollows:
             # What lies lower than all about it is darker, what stands out a little lighter.
             low = h - blurred(h, reach / px, reach / py, *self.wrap)
-            light = light * (1.0 + np.clip(low * hollows, -0.45, 0.16))
+            light = light * (1.0 + np.clip(low * hollows, -darkest, 0.16))
         out = np.stack([0.5 + 0.5 * gx / STEEP, 0.5 + 0.5 * gy / STEEP, light * 0.5, self.extra], -1)
         return (np.clip(out, 0, 1) * 255 + 0.5).astype(np.uint8)
 
@@ -189,7 +191,7 @@ def face():
     red = 0.44 * f.blob(0.047, 1.6080, 0.0210, 0.0170) + 0.50 * f.blob(0.004, 1.6050, 0.0130, 0.0100) + 0.16 * f.blob(0.0, 1.5480, 0.016, 0.010)
     red += 0.24 * f.blob(0.031, 1.6370, 0.018, 0.006) + 0.20 * f.blob(0.0165, 1.6470, 0.008, 0.008) + 0.10 * f.blob(0.06, 1.46, 0.05, 0.03) - 0.16 * f.blob(0.02, 1.70, 0.05, 0.022)
     f.extra = 0.5 + 0.5 * (red + 0.10 * noise(rng, 7, 7))
-    return f, f.packed(hollows=60, reach=0.004)
+    return f, f.packed(hollows=60, reach=0.004, mirrored=True)
 
 
 # --- Cloth ----------------------------------------------------------------------------------------
@@ -278,11 +280,11 @@ def trunk():
     waist = np.exp(-((Y - 1.080) / 0.062) ** 2)
     hangs = step_up(Y, 1.26, 0.92)
     patchy = 0.65 + 0.55 * noise(np.random.default_rng(5), 22, 40)
-    deep = (1.0 + 3.0 * hangs + 3.6 * held + 2.6 * waist) * patchy * step_up(Y, 1.500, 1.440)
+    deep = (1.0 + 3.0 * hangs + 3.6 * held + 1.5 * waist) * patchy * step_up(Y, 1.500, 1.440)
     f.h = creased(np.maximum(drawn_along(f, pulls[0], 11, 0.064, 0.22), drawn_along(f, pulls[1], 12, 0.068, 0.22) - 0.4)) * deep * 1.75 * mm
-    f.h += creased(drawn_along(f, pulls[1], 13, 0.034, 0.12)) * (0.35 + 1.4 * waist + 1.1 * held) * patchy * 1.1 * mm
-    f.h = blurred(f.h, 0.7, 2.0, True)
-    return f, f.packed(hollows=60, reach=0.018)
+    f.h += creased(drawn_along(f, pulls[1], 13, 0.034, 0.12)) * (0.35 + 0.8 * waist + 1.1 * held) * patchy * 1.1 * mm
+    f.h = blurred(f.h, 1.3, 2.4, True)
+    return f, f.packed(hollows=50, reach=0.018, darkest=0.26)
 
 
 def sleeve():
@@ -306,7 +308,7 @@ def sleeve():
     f.h = creased(np.maximum(drawn_along(f, turns[0], 21, 0.040, 0.14), drawn_along(f, turns[1], 22, 0.042, 0.14))) * deep * 1.45 * mm
     f.h += creased(drawn_along(f, turns[0], 23, 0.021, 0.08)) * (0.3 + 1.0 * bend * inside + 0.8 * wrist) * patchy * 0.9 * mm
     f.h = blurred(f.h, 1.6, 1.4, True)
-    return f, f.packed(hollows=70, reach=0.012)
+    return f, f.packed(hollows=58, reach=0.012, darkest=0.28)
 
 
 def leg():
@@ -333,7 +335,7 @@ def leg():
     f.h = creased(np.maximum(drawn_along(f, turns[0], 31, 0.054, 0.20), drawn_along(f, turns[1], 32, 0.056, 0.20))) * deep * 1.6 * mm
     f.h += creased(drawn_along(f, turns[1], 33, 0.027, 0.10)) * (0.3 + 1.0 * knee * behind + 1.0 * shoe + 0.6 * fork) * patchy * 1.0 * mm
     f.h = blurred(f.h, 1.4, 1.2, True)
-    return f, f.packed(hollows=62, reach=0.015)
+    return f, f.packed(hollows=52, reach=0.015, darkest=0.28)
 
 
 def drape():

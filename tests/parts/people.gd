@@ -15,6 +15,8 @@ func run(t: Node) -> void:
 	_one_draw()
 	_looks()
 	_outlines()
+	_hairlines()
+	_dressed()
 	_stances()
 	_walks()
 	_crowd()
@@ -130,6 +132,82 @@ func _outlines() -> void:
 				sharpest = turn
 				whose = head
 	_t.check(sharpest > 5.0 and sharpest < 35.0, "a head of hair is round from the front (its outline turns by %.0f degrees at the most, %s)" % [sharpest, whose])
+
+
+## Hair begins on the skin and not in an edge over it, whatever the cut, from near and from afar;
+## and on everybody the shader has the picture to paint it with.
+func _hairlines() -> void:
+	var worst := 0.0
+	var whose := []
+	var rims := 0
+	var seen := {}
+	var skins := {false: Body.Head.face(false, 0, false, false, false, Body.FACE), true: Body.Head.face(false, 0, false, false, true, Body.FACE)}
+	for style: String in Body.Hair.STYLES:
+		for near: bool in [false, true]:
+			var parts: Array = Body.Hair.pieces(style, false, near)
+			if parts.is_empty() or parts[0][0] != "_cap" or seen.has(str(parts[0])):
+				continue
+			seen[str(parts[0])] = true
+			var hair: RefCounted = Body._make(parts[0])
+			for i in hair.points.size():
+				var p: Vector3 = hair.points[i]
+				var c := -p.z / maxf(0.001, Vector2(p.x, p.z).length())
+				if int(hair.marks[i].x) != Body.SCALP or p.y > Body.Hair._hairline(c) - 0.004:
+					continue
+				rims += 1
+				var in_there := Vector3(0, p.y, 0.005)
+				var off := -INF  # (how far out of the skin of the head under it)
+				for face: Vector3 in skins[near].sets[0]:
+					var met: Variant = Geometry3D.ray_intersects_triangle(in_there, (p - in_there).normalized(), skins[near].points[int(face.x)], skins[near].points[int(face.y)], skins[near].points[int(face.z)])
+					if met != null:
+						off = maxf(off, p.distance_to(in_there) - in_there.distance_to(met))
+				if absf(off) > worst:
+					worst = absf(off)
+					whose = parts[0]
+	_t.check(rims > 200 and worst < 0.0045, "hair begins on the skin: at the hairline no cut is off it by more than %.1f mm (%s, %d places)" % [worst * 1000.0, whose, rims])
+	var one := _made()
+	var paint: ShaderMaterial = _meshes(one)[0].material_override
+	var sheet: Texture2DArray = paint.get_shader_parameter(&"sheet")
+	_t.check(sheet != null and sheet.get_layers() == 8 and sheet.get_width() == 256 and sheet.has_mipmaps(), "skin, hair and cloth have a relief of their own to show")
+	one.free()
+
+
+## What people wear differs by where they are, and none of it hangs in the air.
+func _dressed() -> void:
+	_t.check(Body.of({"woman": false, "legs": "trousers", "top": "tee", "head": "short"}) == Body.of({"woman": false, "legs": "trousers", "top": "raglan", "head": "short"}), "tops of one cut are one mesh, however they are printed")
+	var off := 0.0
+	var straps := 0
+	for woman: bool in [false, true]:
+		for top: String in ["tee", "jacket", "smart"]:
+			var trunk: RefCounted = Body._top(woman, top, Body.TOPS[top].get("tucked", false), false)
+			for bag: String in Body.BAGS:
+				var carried: RefCounted = Body._bag(woman, top, bag, true)
+				for p: Vector3 in carried.points:
+					if p.z > 0.0 or p.y > 1.46:
+						continue
+					straps += 1
+					var in_there := Vector3(0, p.y, 0)
+					var nearest := INF
+					for face: Vector3 in trunk.sets[0]:
+						var met: Variant = Geometry3D.ray_intersects_triangle(p + (p - in_there), (in_there - p).normalized(), trunk.points[int(face.x)], trunk.points[int(face.y)], trunk.points[int(face.z)])
+						if met != null:
+							nearest = minf(nearest, p.distance_to(met))
+					off = maxf(off, nearest)
+	_t.check(straps > 50 and off < 0.030, "the strap of a bag lies on what is worn (%.0f mm from it at the most, %d places)" % [off * 1000.0, straps])
+	var worn := {}
+	for where: String in ["street", "work", "office", "jakarta"]:
+		worn[where] = {}
+		for who in range(1, 80):
+			var one: Node3D = Humanoid.new()
+			one.configure("red", "denim", "skin")
+			one.take_look({"who": who, "wardrobe": where})
+			var how: Dictionary = Humanoid.Wardrobe.of(one)
+			for what: String in [how["top"], how["hat"], how["bag"]]:
+				worn[where][what] = int(worn[where].get(what, 0)) + 1
+			one.free()
+	_t.check(worn["jakarta"].has("batik") and worn["jakarta"].has("koko") and worn["jakarta"].has("peci") and not worn["street"].has("batik")
+			and worn["work"].has("dungarees") and worn["work"].has("hard_hat") and worn["office"].has("suit") and not worn["work"].has("suit"), "by what they wear one sees where they are at home")
+	_t.check(worn["street"].has("pack") and int(worn["street"].get("pack", 0)) < 30, "and some in a street carry a bag on their back (%d of 79)" % worn["street"].get("pack", 0))
 
 
 ## Who stands about does so each in a way of their own, on their feet.

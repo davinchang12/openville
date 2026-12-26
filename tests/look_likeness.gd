@@ -28,6 +28,17 @@ const MORE := [
 	["teal_dark", "denim", "skin_medium", false, {"woman": true, "weight": 0.3, "broad": 0.2, "age": 0.2, "head": "waves", "top": "hoodie", "legs": "leggings", "hat": "", "glasses": "", "face": 0, "hair_color": "#3a2619"}],
 	["navy", "dark", "skin_tan", false, {"woman": false, "weight": 0.2, "broad": 0.6, "age": 0.4, "head": "crop", "top": "jacket", "under": "white", "legs": "slim", "beard": 0.25, "hat": "ball_cap", "cloth": "red", "glasses": "", "face": 2, "hair_color": "#1a1410"}],
 ]
+## Those of the third: what people wear in Jakarta, in an office and at work, and what is on their backs.
+const WEAR := [
+	["blue", "dark", "skin_tan", false, {"woman": false, "weight": 0.3, "broad": 0.2, "age": 0.5, "head": "short", "top": "batik", "legs": "trousers", "beard": 0.0, "hat": "", "glasses": "square", "face": 0, "hair_color": "#1a1410"}],
+	["wall_pink", "dark", "skin_medium", true, {"woman": true, "weight": 0.2, "broad": 0.0, "age": 0.4, "top": "batik_long", "legs": "wide", "glasses": "", "face": 2, "bag": "sling"}],
+	["white", "dark", "skin_tan", false, {"woman": false, "weight": 0.0, "broad": 0.0, "age": 0.6, "head": "crop", "top": "koko", "legs": "trousers", "beard": 0.25, "hat": "peci", "glasses": "", "face": 5, "hair_color": "#1a1410"}],
+	["green", "denim", "skin_medium", false, {"woman": false, "weight": -0.2, "broad": 0.4, "age": 0.3, "head": "textured", "top": "ride_jacket", "legs": "slim", "beard": 0.12, "hat": "", "glasses": "", "face": 1, "hair_color": "#15110f", "bag": "pack"}],
+	["white", "dark", "skin_dark", false, {"woman": false, "weight": 0.1, "broad": 0.6, "age": 0.4, "head": "crop", "top": "suit", "legs": "trousers", "beard": 0.6, "hat": "", "glasses": "", "face": 4, "hair_color": "#15110f"}],
+	["wall_sky", "denim", "skin_light", false, {"woman": false, "weight": 0.6, "broad": 0.5, "age": 0.5, "head": "short", "top": "dungarees", "legs": "trousers", "beard": 0.95, "hat": "hard_hat", "glasses": "", "face": 3, "hair_color": "#6b3a1f"}],
+	["wall_salmon", "denim", "skin_tan", false, {"woman": true, "weight": -0.3, "broad": 0.0, "age": 0.2, "head": "tail", "top": "tee", "legs": "slim", "hat": "", "glasses": "round", "face": 1, "hair_color": "#241a14", "bag": "pack"}],
+	["orange", "navy", "skin_medium", false, {"woman": true, "weight": 0.3, "broad": 0.1, "age": 0.5, "head": "bun", "top": "batik_blouse", "legs": "long_skirt", "hat": "", "glasses": "", "face": 3, "hair_color": "#1a1410"}],
+]
 
 var _look: Node
 var _main: Node
@@ -57,6 +68,8 @@ func run(look: Node) -> void:
 	await _heads("like_more", MORE)
 	await _rows("like_rows", PEOPLE)
 	await _rows("like_dress", MORE)
+	if "batik" in Humanoid.Body.TOPS:
+		await _rows("like_wear", WEAR)
 	await _away()
 	look.get_tree().root.size = size
 	await _talk()
@@ -184,7 +197,7 @@ func _pavement() -> void:
 			body.animate([1.4, 1.2, 0.0, 1.3][i % 4] if walks else 0.0, 1.0 / 60.0)
 		made.append(body)
 	await _look._wait(30)
-	var from := at + Vector3(-2.2, 1.75, -12.0)
+	var from := at + Vector3(-1.7, 1.75, -10.3)
 	for hour: float in [14.0, 20.5]:
 		_main.day_night.set_time(hour)
 		_look._camera.fov = 50
