@@ -917,7 +917,7 @@ func take_hit(damage: float, from: Node3D) -> void:
 
 func _flinch(damage: float, from: Node3D) -> void:
 	if damage >= REELS_FROM and is_instance_valid(from) and from.is_inside_tree():
-		_take_blow(global_position - from.global_position, clampf(damage / 45.0, 0.35, 1.0), 0.45 if _by_shot else 1.0)
+		_take_blow(global_position - from.global_position, clampf(damage / 34.0, 0.45, 1.0), 0.45 if _by_shot else 1.0)
 
 
 ## Hit without falling: the shoulders give, and where it is hard enough and they stand on their own

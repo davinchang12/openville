@@ -151,7 +151,7 @@ const FAR := [28.0, 50.0]
 ## far the back gives and a shoulder goes with it, the head after, and an arm out (radians).
 const JOLTED := 0.55
 const LANDS := 0.12
-const GIVES := {"bend": 0.42, "turn": 0.6, "nod": 0.45, "arm": 0.55}
+const GIVES := {"bend": 0.5, "turn": 0.8, "nod": 0.6, "arm": 0.65}
 const JOLTS := [Body.SPINE, Body.HEAD, Body.ARM_L, Body.ARM_R]
 ## Come down hard, the knees give: how far they bend (radians), and the back with them.
 const BUCKLES := {"knees": 0.95, "back": 0.5}
