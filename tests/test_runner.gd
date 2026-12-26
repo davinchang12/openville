@@ -807,7 +807,7 @@ func _run() -> void:
 	ln_far_car._waypoints.pop_front()
 	ln_far_car._turning.pop_front()
 	ln_far_car._lane_of.pop_front()
-	var ln_far_light: Variant = ln_far_car._red_light_ahead(1.0)
+	var ln_far_light: Variant = ln_far_car._red_light_ahead(8.0)
 	# And one whose road runs into the city, with you nowhere near: it is taken off the road.
 	var ln_gate_car: Node3D = load("res://core/traffic_car.gd").new()
 	var ln_gate_line: PackedVector3Array = lanes.lines[ln_to_gate]
@@ -1028,7 +1028,7 @@ func _run() -> void:
 					_flat_distance(gt_comer.global_position, gt_road_line[gt_road_line.size() - 1]) < 1.0, traffic_lanes.staying_cars() == gt_before + 1]
 			gt_comer.runs_reds = false  # (one driver in twenty would not stop: this one does)
 		if not gt_came_in.is_empty() and gt_comer.speed < 0.01:
-			gt_waited = _flat_distance(gt_comer.global_position, lanes.lines[gt_in][1])
+			gt_waited = _flat_distance(gt_comer.global_position, lanes.lines[gt_in][1]) - gt_comer.stops_short()
 			break
 	var gt_waits_on: bool = gt_comer._under == gt_in
 	traffic_lanes.signal_time = gt_green
@@ -1043,7 +1043,7 @@ func _run() -> void:
 	traffic_lanes.retire(gt_comer)
 	check(gt_on_the_road and gt_counted == gt_before + 1 and gt_came_in == [true, true, true, true, true, true, true, true, true],
 			"a car that drives in at the gate is the streets' car from the gate on: theirs to count (and counted from when it plans its way in), at a speed of theirs, level on the street (%s; counted %d for %d)" % [gt_came_in, gt_counted, gt_before + 1])
-	check(gt_waits_on and gt_waited > 0.5 and gt_waited < 3.0 and gt_drove_on, "it stops for the red light at the first corner, and drives on into the streets on green (stopped %.1f m short of the lane's end)" % gt_waited)
+	check(gt_waits_on and absf(gt_waited) < 1.0 and gt_drove_on, "it stops for the red light at the first corner, and drives on into the streets on green (stopped %.1f m short of the line)" % gt_waited)
 	check(gt_streets_say, "where it goes from the street in is the streets' to say, though it is asked while the car is still on the road: the roads throw no dice for it")
 	check(gt_replaced == 0, "and a car on its way in is counted before it arrives: the streets put down no new car in its place (%d)" % gt_replaced)
 	# Out: from the street out onto the road, with the light at the corner behind it red.
@@ -2703,9 +2703,14 @@ func _run() -> void:
 	onlooker.state = "walk"
 	onlooker.global_position = jacked.global_position + jacked.global_transform.basis.z * 8.0
 	player.global_position = jacked.global_position + Vector3(1.5, 0, 0)
+	var jacked_seen := []  # of each crime: where, how far off they were, was the way clear, what they were at
+	var jacked_note := func(_kind: String, where: Vector3, _by: Node) -> void:
+		jacked_seen.append([where, onlooker.global_position.distance_to(where), wanted._clear_line(onlooker.global_position, where), onlooker.state])
+	GameState.crime.connect(jacked_note)
 	await _take(jacked)
+	GameState.crime.disconnect(jacked_note)
 	var jacked_told: float = await _phoned_in(onlooker)
-	check(wanted.stars >= 1, "taking a car with people watching is a crime, once one of them has phoned (%d stars after %.1f s; %s %s)" % [wanted.stars, jacked_told, onlooker.role, onlooker.state])
+	check(wanted.stars >= 1, "taking a car with people watching is a crime, once one of them has phoned (%d stars after %.1f s; %s %s; where, m off, clear, state: %s)" % [wanted.stars, jacked_told, onlooker.role, onlooker.state, jacked_seen])
 	player.exit_vehicle()
 	wanted.clear()
 	# A chase by car alone: the officers on foot sit this one out, and off the road: one who
@@ -4133,12 +4138,12 @@ func _run() -> void:
 		var other_lane: PackedVector3Array = lanes.lines[other_id]
 		other.setup(traffic, "base.hatchback", Content.vehicles["base.hatchback"], other_id, 1, other_lane[0], 9.0)
 		other.runs_reds = false
-		other.set_meta("stop_line", other_lane[1])
+		other.set_meta("stop_line", other_lane[1].move_toward(other_lane[0], other.stops_short()))
 		traffic.add_child(other)
 		others.append(other)
 	player.global_position = Vector3(-20, 0, -20)
 	await frames(480)
-	var stop_line: Vector3 = lane[1]
+	var stop_line: Vector3 = lane[1].move_toward(lane[0], test_car.stops_short())
 	# (Someone still on the crossing keeps it a little further back. The lights are held, so
 	# it comes up to the line once they are over, and no further.)
 	test_car.set_meta("stop_line", stop_line)

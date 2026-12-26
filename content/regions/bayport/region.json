@@ -32,6 +32,20 @@
 		"block_size": 40,
 		"road_width": 12,
 		"sidewalk_width": 3,
+		"streets": {
+			"middle": "#e0a92a",
+			"bike_lane": "#3f8571",
+			"kerbs": {"bays": 4, "bays_bikes": 3, "bikes": 2, "bare": 1},
+			"meetings": {"asphalt": 6, "slabs": 3, "net": 1},
+			"verges": ["banyan_gardens"],
+			"districts": {
+				"heron_beach": {"asphalt": 3, "slabs": 3, "mural": 4},
+				"lantern_row": {"asphalt": 3, "slabs": 2, "net": 1, "mural": 4},
+				"glasswater": {"asphalt": 4, "slabs": 3, "net": 3},
+				"port_callan": {"asphalt": 4, "slabs": 5},
+				"kiln_yard": {"asphalt": 5, "slabs": 5}
+			}
+		},
 		"plan": {
 			"first": [-12, -12],
 			"title_at": -90,

@@ -118,6 +118,9 @@ func _settle(at: Vector3) -> void:
 	var rooms: Node = _main.systems.get("rooms")  # (none on a base from before there were any)
 	if rooms:
 		rooms.settle(at)
+	var parked: Node = _main.systems.get("parked")
+	if parked:
+		parked.settle(at)
 	var railway: Node = _main.systems.get("railway")
 	if railway and railway.track and railway.track.has_method("settle"):
 		railway.track.settle(at)
@@ -1640,11 +1643,14 @@ func _jakarta() -> void:
 	_main.day_night.set_time(16.0)
 	var cfg: Dictionary = Content.regions["jakarta"]["city"].duplicate()
 	cfg["standalone"] = false
+	if _main.systems.has("parked"):  # (whose bays are the other city's)
+		_main.systems["parked"].queue_free()
+		_main.systems.erase("parked")
 	var here: Node = _main.get_node("City")
 	_main.find_child("GroundShade", true, false).process_mode = Node.PROCESS_MODE_DISABLED  # (it knows the blocks of the one that goes)
 	_main.remove_child(here)
 	here.queue_free()
-	Materials.set_streets(Rect2(-46, -46, 248, 248), 52.0, 12.0)
+	Materials.set_streets(Rect2(-46, -46, 248, 248), -1.0, cfg.get("streets", {}))
 	var theirs: Node3D = load("res://core/city_builder.gd").build(cfg)
 	_main.add_child(theirs)
 	if "city" in _main:

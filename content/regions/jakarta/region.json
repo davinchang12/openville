@@ -34,6 +34,13 @@
 		"block_size": 40,
 		"road_width": 12,
 		"sidewalk_width": 3,
+		"streets": {
+			"middle": "#cfccc0",
+			"bike_lane": "#3f7a4e",
+			"waiting": 3.5,
+			"kerbs": {"bays": 4, "bays_bikes": 1, "bare": 4},
+			"meetings": {"asphalt": 4, "slabs": 2, "net": 4}
+		},
 		"park_chance": 0.08,
 		"buildings": {
 			"style": "ruko",

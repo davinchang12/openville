@@ -62,6 +62,8 @@ const RUN := 4.6
 const RINGS := [1.6, 3.2, 5.0, 7.5, 10.0]
 const DIRECTIONS := 14
 const PLACES_A_FRAME := 3
+## No place to be found from which to see where you were: they look again after this long (s).
+const LOOK_AGAIN := 2.0
 const NEAREST_FIGHT := 5.0
 ## What is this near before them (m) is something to get behind, and then they stand this
 ## near to it.
@@ -141,6 +143,10 @@ var _think := 0.0
 var _wants_cover := false
 var _search := -1
 var _best := {}
+var _view := Vector3.INF  # where they go to see round what is in the way
+var _tried := 0  # so many places looked at for that
+var _look_again := 0.0
+var _no_way := false  # they have looked at all of them, and there was none
 var _barrel := Vector3.ZERO
 var _at_you := -(1 << 30)  # the physics frame of their last shot at you
 var _covering := 0.0  # seconds they keep firing at where you are, for a mate who moves
@@ -218,6 +224,7 @@ func fight(delta: float) -> bool:
 	_turn -= delta
 	_think -= delta
 	_covering -= delta
+	_look_again -= delta
 	if _shies(delta):
 		hands.follow(delta)
 		return true
@@ -340,8 +347,10 @@ func _in_the_open(delta: float) -> bool:
 			_unseen = LOST_AFTER
 			return false
 		_raise(last_seen + Vector3.UP * 1.2, delta)
-		return _step(last_seen, WALK * 1.3, delta)
+		return (_view == Vector3.INF and _step(last_seen, WALK * 1.3, delta)) or _go_round(delta)
 	doing = &"open"
+	_view = Vector3.INF
+	_no_way = false
 	_raise(HitVolumes.chest(foe), delta)
 	if _think <= 0.0:
 		_think = dice.randf_range(1.2, 2.6)
@@ -360,6 +369,38 @@ func _in_the_open(delta: float) -> bool:
 		who._body.animate(0.0, delta)
 	_shoot()
 	return true
+
+
+## Something is between them and where they last saw you: to the nearest place they can walk to
+## and see that from. False: there is none, and whoever called has them until they look again.
+func _go_round(delta: float) -> bool:
+	if _view != Vector3.INF:
+		if _flat(_view).length() < 0.2:
+			_view = Vector3.INF
+		elif not _step(_view, WALK * 1.4, delta):
+			_view = Vector3.INF
+			_look_again = LOOK_AGAIN
+			_no_way = true
+		return true
+	if _look_again > 0.0:
+		return false
+	for n in PLACES_A_FRAME:
+		if _tried >= RINGS.size() * DIRECTIONS:
+			_tried = 0
+			_look_again = LOOK_AGAIN
+			_no_way = true
+			return false
+		var at := _on_a_ring(_tried)
+		_tried += 1
+		var y: float = who._footing(at)
+		if is_nan(y) or absf(y - who.global_position.y) > 1.2:
+			continue
+		at.y = y
+		if _open(at + Vector3.UP * EYES, last_seen + Vector3.UP * 1.2) and _walkable(who.global_position, at):
+			_view = at
+			_tried = 0
+			return true
+	return not _no_way
 
 
 ## Down behind it, and up (or a step out) for a burst, by turns. Not worth it any more when
@@ -579,6 +620,10 @@ func _drop_plan() -> void:
 	doing = &"open"
 	_spot = Vector3.INF
 	_peek = Vector3.INF
+	_view = Vector3.INF
+	_tried = 0
+	_look_again = 0.0
+	_no_way = false
 	_search = -1
 	_up = false
 	if who:
@@ -591,10 +636,10 @@ func _look_for_cover() -> void:
 	for n in PLACES_A_FRAME:
 		if _search >= RINGS.size() * DIRECTIONS:
 			break
-		var ring := int(_search / float(DIRECTIONS))
-		var turn := TAU * float(_search % DIRECTIONS) / DIRECTIONS + ring * 0.4
+		var at := _on_a_ring(_search)
+		var far: float = RINGS[_search / DIRECTIONS]
 		_search += 1
-		_consider(who.global_position + Vector3(cos(turn), 0.0, sin(turn)) * float(RINGS[ring]), float(RINGS[ring]))
+		_consider(at, far)
 	var done: bool = _search >= RINGS.size() * DIRECTIONS
 	if not _best.is_empty() and (done or _search % DIRECTIONS == 0):
 		_spot = _best["at"]
@@ -603,6 +648,13 @@ func _look_for_cover() -> void:
 		_search = -1
 	elif done:
 		_search = -1
+
+
+## The places round them, from the nearest ring out.
+func _on_a_ring(nth: int) -> Vector3:
+	var ring := nth / DIRECTIONS
+	var turn := TAU * float(nth % DIRECTIONS) / DIRECTIONS + ring * 0.4
+	return who.global_position + Vector3(cos(turn), 0.0, sin(turn)) * float(RINGS[ring])
 
 
 func _consider(at: Vector3, far: float) -> void:

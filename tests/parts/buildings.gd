@@ -330,7 +330,6 @@ func _print_kinds(region_id: String, cfg: Dictionary) -> void:
 		"cables of one span": func(kit: StreetKit) -> void: kit.pole_cables(Vector3.ZERO, Vector3(17, 0, 0), Vector3(0, 0, 1)),
 		"parked scooter": func(kit: StreetKit) -> void: kit.parked_scooter(Vector3.ZERO, 0.0),
 		"kerb of one block": func(kit: StreetKit) -> void: CityBuilder._painted_curb(kit, 0, 0, 40, false),
-		"road markings": func(kit: StreetKit) -> void: CityBuilder._road_markings(kit, 3, 3, 52.0, 12.0),
 	}
 	for what: String in make:
 		var made := _alone(cfg.get("buildings", {}), make[what])
