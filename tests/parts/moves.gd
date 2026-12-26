@@ -64,7 +64,7 @@ func _stand(at: Vector3) -> void:
 
 func _tap(action: String) -> void:
 	Input.action_press(action)
-	await _steps(2)
+	await _steps(4)
 	Input.action_release(action)
 
 
@@ -93,7 +93,7 @@ func _weight() -> void:
 		most = maxf(most, _flat() - before)
 		before = _flat()
 	_t.check(moved > 0 and moved <= 2, "a key down and the body moves within two steps of 1/60 s (%d)" % moved)
-	_t.check(walking <= 9 and most < 1.0, "it is walking after %d steps, and gathers its speed (%.2f m/s in the quickest step)" % [walking, most])
+	_t.check(walking <= 5 and most < 2.0, "it is walking after %d steps, and gathers its speed (%.2f m/s in the quickest step)" % [walking, most])
 	Input.action_press("run")
 	await _steps(50)
 	_t.check(absf(_flat() - _player.RUN_SPEED) < 0.1, "running it is at 8 m/s (%.2f)" % _flat())
@@ -151,7 +151,7 @@ func _slide() -> void:
 		await _steps(1)
 		longest += 1
 	_t.check(_here().z < bar.global_position.z - PLACE.z - 0.5, "it goes under a bar 1.3 m up (%.1f m past it)" % (bar.global_position.z - PLACE.z - _here().z))
-	_t.check(longest > 25 and longest < 70, "and lasts %d steps" % longest)
+	_t.check(longest > 12 and longest < 35, "and lasts %d steps" % longest)
 	await _steps(30)
 	_t.check(_flat() > 7.0 and not _player.crouching, "then the run goes on (%.1f m/s)" % _flat())
 	bar.queue_free()

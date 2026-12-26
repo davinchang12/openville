@@ -249,6 +249,7 @@ func _saved() -> void:
 	var there: int = railway.station_of(next)
 	var was_up: bool = railway.stations.has(there)
 	transit.skip()
+	await t.get_tree().process_frame
 	await t.frames(3)
 	var opened: int = railway.open_at(0)
 	transit.get_off()

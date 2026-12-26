@@ -303,7 +303,7 @@ func _by_the_picture(main: Node) -> void:
 		boat.free()
 	Screen.sparing = false
 	Engine.max_fps = 0
-	_t.check(absf(went[1] - went[0]) < went[0] * 0.04 and moved[0] > 290 and moved[1] < 200,
+	_t.check(absf(went[1] - went[0]) < went[0] * 0.04 and moved[0] > 145 and moved[1] < 100,
 			"far off, a boat goes once a picture and as far as one that takes every step (%.1f and %.1f m in five seconds, moved in %d and %d steps)" % [went[0], went[1], moved[0], moved[1]])
 
 
@@ -365,7 +365,7 @@ func _going_down(main: Node) -> void:
 	var boat := _launch(main, "base.speedboat", at, 0.0)
 	boat.pilot.asked = Vector3(1, 0, 0)
 	boat.holes = 0.03
-	await _steps(600)
+	await _steps(300)
 	var slow: float = boat.speed
 	_t.check(boat.filled > 0.1 and not boat.sunk, "holed, it takes on water (%.0f%% after 10 s)" % (boat.filled * 100.0))
 	var kept: Dictionary = JSON.parse_string(JSON.stringify(boat.state_to_dict()))

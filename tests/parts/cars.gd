@@ -424,7 +424,7 @@ class Picture extends Node:
 ## is somewhere new in every picture.
 func _by_the_picture() -> void:
 	player.global_position = PAD + Vector3(0, 0.3, 0)
-	Engine.max_fps = 30 * FASTER / 3
+	Engine.max_fps = 60 * FASTER / 3
 	var picture := Picture.new()
 	t.add_child(picture)
 	var took := []
@@ -501,7 +501,7 @@ func _comes_close() -> void:
 	await t.frames(40)
 	player.enter_vehicle(mine)
 	Screen.sparing = true
-	Engine.max_fps = 30 * FASTER / 3
+	Engine.max_fps = 60 * FASTER / 3
 	var picture := Picture.new()
 	t.add_child(picture)
 	var cars: Array[Node3D] = [_driver("base.hatchback", 10.0, 13.0), _driver("base.hatchback", 1.0, 13.0)]

@@ -249,7 +249,7 @@ func _what_is_sent() -> void:
 	for stars in range(1, 6):
 		await _afresh(main.lanes.point_at(lane, 300.0), _yaw(_heading(lane, 300.0)))
 		_wanted_for(stars)
-		for second in (70) / 2:
+		for second in 70:
 			response._process(1.0)
 			wanted.spotted()
 			response._send()
@@ -360,7 +360,7 @@ func _boxed_in() -> void:
 	var held := {}
 	var boxed := 0
 	var hurt := 0.0
-	for step in (30 * 14) / 2:
+	for step in 30 * 14:
 		hurt += GameState.MAX_HEALTH - GameState.health
 		GameState.health = GameState.MAX_HEALTH
 		along += 12.0 / 30.0
@@ -406,7 +406,7 @@ func _keeps_off_people() -> void:
 	var health: float = people[0].health
 	var along := 200.0
 	var nearest := INF
-	for step in (30 * 12) / 2:
+	for step in 30 * 12:
 		along += 10.0 / 30.0
 		_go(lanes.point_at(lane, along + 8.0), 10.0)
 		wanted.spotted()
@@ -511,7 +511,7 @@ func _flies_after_you() -> void:
 	var lowest := INF
 	var most := 0.0
 	var on_you := 0
-	for step in (30 * 40) / 2:
+	for step in 30 * 40:
 		wanted.unseen_time = 0.0
 		await t.frames(1)
 		var off := _flat(one.global_position, car.global_position)
@@ -527,7 +527,7 @@ func _flies_after_you() -> void:
 	t.check(on_you > 15 * 8, "at night its searchlight is on you (for %.0f s)" % (on_you / 30.0))
 	one.pilot.on_station = 0.0
 	var left := false
-	for step in (30 * 40) / 2:
+	for step in 30 * 40:
 		await t.frames(1)
 		left = one.pilot.gone()
 		if left:
@@ -545,7 +545,7 @@ func _tactical_team() -> void:
 	_wanted_for(4)
 	_patrol_at(lane, 270.0, "base.police_van", "vans")
 	var team: Array = []
-	for step in (30 * 8) / 2:
+	for step in 30 * 8:
 		wanted.spotted()
 		wanted.seen = true
 		await t.frames(1)
@@ -606,7 +606,7 @@ func _by_sea() -> void:
 	var police: Node3D = response.boat
 	var from := _flat(police.global_position, out) if police else 0.0
 	var nearest := INF
-	for step in (30 * 45) / 2:
+	for step in 30 * 45:
 		if wanted.stars == 0 or police == null:
 			break
 		wanted.unseen_time = 0.0
