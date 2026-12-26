@@ -557,6 +557,7 @@ func _check_people(t: Node) -> void:
 			population._at = here
 			population._cars_due = true
 			population._look_in = Population.LOOK * 0.5
+			Screen._made_in = -1 - Screen.WAITS  # (nobody has had a turn for long, so this is one however late the picture is)
 			population._process(0.0)
 		late.append(_main.traffic.cars().size() - before)
 	_put(here)
