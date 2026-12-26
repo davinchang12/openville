@@ -83,6 +83,7 @@ static var _begun_in := -1
 static var _is_late := false
 static var _built := 0  # µs: when the last of those who build was done with this picture
 static var _after := 4000.0  # µs: how long all that comes after that takes, mostly the drawing
+static var _others := 0.0  # µs: how long a picture takes without what is made in it, on average
 
 static var _made_in := -1
 static var _spent := 0.0
@@ -115,6 +116,7 @@ static func _on_begun() -> void:
 static func _on_drawn() -> void:
 	if _built > _begun:
 		_after = lerpf(_after, Time.get_ticks_usec() - _built, 0.1)
+	_others = lerpf(_others, Time.get_ticks_usec() - _begun - spent(), 0.1)
 
 
 ## So much of this picture (µs) nobody needs, as far as one can tell; less than nothing once it is late.
@@ -137,11 +139,13 @@ static func share(most: float, least: float, waited: int) -> float:
 ## Whoever makes something that takes long (a person, a car, a room, a piece of a station) asks
 ## first: there is one such thing in a picture, whoever's it is. Asked again in the same
 ## picture it says no: ask again in the next one, not in your next look round (another who
-## looks as often as you would be there first each time). Nor is there one in a picture that is
-## late as it is, unless there was none for a while.
+## looks as often as you would be there first each time). Where pictures are too long for one, or
+## this one is late as it is, there is one only after a while without.
 static func my_turn() -> bool:
 	var now := Engine.get_process_frames()
-	if now == _made_in or (_is_late and by_the_clock and now - _made_in <= WAITS):
+	if now == _made_in:
+		return false
+	if by_the_clock and now - _made_in <= WAITS and (_is_late or _others > between * 1e6 * (FILLED - TURN)):
 		return false
 	_made_in = now
 	spend(between * 1e6 * TURN)
