@@ -123,6 +123,10 @@ const TIPPED := {"down": 90.0, "prone": -90.0, "sunbathe": 90.0}
 ## gets up off the ground in one of those (`rise`): from the back or from the front.
 const FELLED := ["thrown", "down", "prone"]
 const RISING := ["rise_back", "rise_front"]
+## No faster than this do they push themselves up where a knee is under them (m/s); and the limbs are
+## where they are wanted before the trunk is, by so many times.
+const LIFTS := 2.4
+const LIMBS_FIRST := 1.5
 ## Seconds from one pose to the next, and up off the ground.
 const CHANGE := 0.22
 const GET_UP := 0.5
@@ -320,6 +324,7 @@ var _jolt_is: Array[Quaternion] = []
 var _rises_in := 0.0
 var _risen := 1.0
 var _rises_from := 0.0  # m: as low as the lowest of them lay
+var _lifted := 0.0  # m
 ## Which way they faced and how fast they went a moment ago, and the push of a start or a stop.
 var _faced := NAN
 var _went := 0.0
@@ -921,8 +926,9 @@ func _show() -> void:
 		_place_broom()
 		return
 	var share := smoothstep(0.0, 1.0, _blend)
+	var limbs := smoothstep(0.0, 1.0, minf(1.0, _blend * LIMBS_FIRST)) if _loose else share
 	for bone in Body.BONES:
-		_pelvis.set_bone_pose_rotation(bone, _from[bone].slerp(_to[bone], share))
+		_pelvis.set_bone_pose_rotation(bone, _from[bone].slerp(_to[bone], limbs))
 	_pelvis.set_bone_pose_position(Body.HIPS, _hips_from.lerp(_hips_to, share))
 	if _loose:
 		_pelvis.transform = _loose_from.interpolate_with(_as_posed(), share)
@@ -1359,6 +1365,7 @@ func rise(seconds: float) -> void:
 	_loose = true
 	set_pose(RISING[0] if on_back else RISING[1])
 	_change = seconds * 0.6
+	_lifted = 0.0
 	_rises_in = seconds
 	_risen = 0.0
 	_rises_from = minf(_lowest(), 0.0)
@@ -1373,7 +1380,8 @@ func _rise_on(delta: float) -> void:
 	_blend = minf(1.0, _blend + delta / _change)
 	_show()
 	# (Between how they lay and how one sits up a hand or a knee would go through the ground.)
-	_pelvis.position.y += maxf(0.0, lerpf(_rises_from, 0.0, _risen) - _lowest())
+	_lifted = move_toward(_lifted, maxf(0.0, lerpf(_rises_from, 0.0, _risen) - _lowest()), LIFTS * delta)
+	_pelvis.position.y += _lifted
 
 
 ## How high the lowest of the hands, knees and feet is over the ground they stand on (m), less how
