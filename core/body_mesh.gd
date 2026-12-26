@@ -108,7 +108,7 @@ const TOPS := {
 	"tee": {"style": 0, "sleeves": "short", "ease": [0.016, 0.022, 0.009], "hem": 0.892, "collar": "crew"},
 	"fitted": {"style": 0, "sleeves": "cap", "ease": [0.008, 0.005, 0.002], "hem": 0.915, "collar": "crew"},
 	"boxy": {"style": 0, "sleeves": "wide", "ease": [0.026, 0.040, 0.018], "hem": 0.880, "collar": "crew"},
-	"striped": {"style": 4, "sleeves": "short", "ease": [0.014, 0.018, 0.008], "hem": 0.895, "collar": "crew"},
+	"striped": {"style": 4, "sleeves": "short", "ease": [0.016, 0.022, 0.009], "hem": 0.892, "collar": "crew", "as": "tee"},
 	"raglan": {"style": 8, "sleeves": "short", "ease": [0.016, 0.022, 0.009], "hem": 0.892, "collar": "crew", "as": "tee"},
 	"printed": {"style": 16, "sleeves": "short", "ease": [0.020, 0.028, 0.012], "hem": 0.888, "collar": "crew"},
 	"long_tee": {"style": 14, "sleeves": "long", "ease": [0.012, 0.016, 0.007], "hem": 0.895, "collar": "crew"},
@@ -121,7 +121,7 @@ const TOPS := {
 	"batik": {"style": 19, "sleeves": "short", "ease": [0.018, 0.024, 0.010], "hem": 0.880, "collar": "shirt", "as": "shirt"},
 	"batik_long": {"style": 19, "sleeves": "long", "ease": [0.014, 0.018, 0.009], "hem": 0.880, "collar": "shirt", "as": "long_shirt"},
 	"batik_blouse": {"style": 19, "sleeves": "long", "ease": [0.010, 0.020, 0.006], "hem": 0.0, "collar": "shirt", "tucked": true, "as": "blouse"},
-	"koko": {"style": 20, "sleeves": "long", "ease": [0.018, 0.022, 0.010], "hem": 0.850, "collar": "band"},
+	"koko": {"style": 20, "sleeves": "long", "ease": [0.012, 0.016, 0.007], "hem": 0.895, "collar": "band", "as": "long_tee"},
 	"dungarees": {"style": 23, "sleeves": "long", "ease": [0.006, 0.014, 0.008], "hem": 0.0, "collar": "shirt", "tucked": true, "as": "smart"},
 	"plaid": {"style": 17, "sleeves": "rolled", "ease": [0.020, 0.028, 0.012], "hem": 0.876, "collar": "shirt"},
 	"palm": {"style": 7, "sleeves": "wide", "ease": [0.028, 0.040, 0.016], "hem": 0.880, "collar": "camp"},
@@ -139,7 +139,7 @@ const TOPS := {
 	"sun_dress": {"style": 9, "sleeves": "none", "ease": [0.004, 0.004, 0.002], "hem": 0.0, "collar": "", "tucked": true},
 	"tunic": {"style": 0, "sleeves": "long", "ease": [0.012, 0.020, 0.010], "hem": 0.0, "collar": "", "tucked": true},
 	"uniform": {"style": 3, "sleeves": "short", "ease": [0.006, 0.012, 0.010], "hem": 0.0, "collar": "shirt", "tucked": true},
-	"uniform_long": {"style": 3, "sleeves": "long", "ease": [0.006, 0.012, 0.010], "hem": 0.0, "collar": "shirt", "tucked": true},
+	"uniform_long": {"style": 3, "sleeves": "long", "ease": [0.006, 0.014, 0.008], "hem": 0.0, "collar": "shirt", "tucked": true, "as": "smart"},
 	"scrubs": {"style": 5, "sleeves": "wide", "ease": [0.018, 0.026, 0.012], "hem": 0.895, "collar": ""},
 	"coat": {"style": 6, "sleeves": "thick", "ease": [0.034, 0.044, 0.028], "hem": 0.860, "collar": "roll"},
 	"bare": {"style": 13, "sleeves": "none", "ease": [0.0, 0.0, 0.0], "hem": 0.0, "collar": "", "tucked": true},
@@ -407,8 +407,9 @@ static func _list(how: Dictionary, near: bool) -> Array:
 		out.append(["_belt", near])
 	if how.get("bag", "") != "":
 		out.append(["_bag", woman, top, String(how["bag"]), near])
-	if near and TOPS[top]["collar"] != "" and head != "hijab":
-		out.append(["_collar", woman, top])
+	var collar: String = TOPS[how["top"]]["collar"]
+	if near and collar != "" and head != "hijab":
+		out.append(["_collar", woman, top, collar])
 	if head == "hijab":
 		out.append(["_scarf", near])
 	else:
@@ -457,7 +458,7 @@ static func _make(one: Array) -> RefCounted:
 		"_bag":
 			return _bag(one[1], one[2], one[3], one[4])
 		"_collar":
-			return _collar(one[1], one[2])
+			return _collar(one[1], one[2], one[3])
 		"_scarf":
 			return Head.scarf(one[1], CLOTH)
 		"_ears":
@@ -617,6 +618,7 @@ static func _legs(woman: bool, legs: String, tucked: bool, near: bool) -> Loft:
 	var skirt := legs == "skirt" or legs == "long_skirt"
 	# (No finer than it is seen to be: under a shirt there is nothing of it to be seen.)
 	var fine := near and tucked and legs != "tunic"
+	var seat: Array[Vector2i] = []  # (from which point to which it has something of it)
 	if hangs(legs):
 		var rows: Array = SKIRTS[legs]
 		out.tube(Loft.finer(rows) if near else rows, 32 if near else 16, TOP if legs == "tunic" else BOTTOM, [], {"low": "hollow" if near else "", "lap": LAP, "least": 8, "power": 0.92})
@@ -631,6 +633,7 @@ static func _legs(woman: bool, legs: String, tucked: bool, near: bool) -> Loft:
 					row[k] *= 0.955
 		var first := out.points.size()
 		out.tube(Loft.finer(hips) if fine else hips, 24 if fine else 16 if near else 12, BOTTOM, TRUNK, {"low": "round", "least": 6, "power": SQUARE})
+		seat.append(Vector2i(first, out.points.size()))
 	for i in 2:
 		var limb := {"side": -1.0 if i == 0 else 1.0}
 		if LEG_CUTS.has(legs):
@@ -665,6 +668,7 @@ static func _legs(woman: bool, legs: String, tucked: bool, near: bool) -> Loft:
 			var up: Array = LEG_TUCKED if tucked and legs != "tunic" else LEG_UNDER
 			var first := out.points.size()
 			out.tube(rows + up, 13 if near else 8, BOTTOM, LEG[i], limb.merged({"low": "hollow"}))
+			seat.append(Vector2i(first + 13 * (rows.size() - 3), first + 13 * (rows.size() + up.size())))
 			if legs == "cargo":
 				out.swell(first, Vector3(0.178, 0.660, 0.004), Vector3(0.030, 0.075, 0.060), Vector3(0.016, 0, 0))
 		else:
@@ -683,12 +687,10 @@ static func _legs(woman: bool, legs: String, tucked: bool, near: bool) -> Loft:
 	out.smooth()
 	if near and not skirt and legs != "tunic":
 		# (One seat, and not two legs put into something: there the light goes over them as over one.)
-		for i in out.points.size():
-			var p := out.points[i]
-			if p.y < 0.80:
-				continue
-			var share := 0.8 * smoothstep(0.80, 0.90, p.y) * smoothstep(1.03, 0.97, p.y)
-			if share > 0.0 and int(out.marks[i].x) == BOTTOM:
+		for some in seat:
+			for i in range(some.x, some.y):
+				var p := out.points[i]
+				var share := 0.8 * smoothstep(0.80, 0.90, p.y) * smoothstep(1.03, 0.97, p.y)
 				out.normals[i] = out.normals[i].lerp(Vector3(p.x / 0.0290, 0.0, p.z / 0.0135).normalized(), share).normalized()
 	return out
 
@@ -918,8 +920,8 @@ static func _top(woman: bool, top: String, tucked: bool, near: bool) -> Loft:
 		# (Open at the neck, it goes in to the throat there, and there is no pit between the two.)
 		for n in range(first, first + rows.size() * around):
 			var p := out.points[n]
-			if p.y > 1.445 and p.z < 0.0 and absf(p.x) < 0.036:
-				p.z = maxf(p.z, lerpf(-0.030, -0.076, smoothstep(1.476, 1.446, p.y)))
+			if p.y > 1.445 and p.z < 0.0 and absf(p.x) < 0.058:
+				p.z = lerpf(p.z, maxf(p.z, lerpf(-0.028, -0.076, smoothstep(1.472, 1.446, p.y))), smoothstep(0.058, 0.042, absf(p.x)))
 				out.points[n] = p
 	if open:
 		_opened(out, first, rows.size(), around, how["collar"] == "lapel")
@@ -1084,13 +1086,12 @@ static func _at_neck(row: Array, round_it: float, wide: float, up: float) -> Vec
 	return Vector3(sin(round_it) * float(row[3]) * wide, float(row[0]) + float(row[8]) * back + up, float(row[2]) + back)
 
 
-static func _collar(woman: bool, top: String) -> Loft:
+static func _collar(woman: bool, top: String, kind: String) -> Loft:
 	var out := _begun(true)
 	var rows := _worn(woman, top, TOPS[top].get("tucked", false))
 	var neck: Array = rows[-1]
 	var chest: Array = rows[-3]
 	var held := Loft.hold(TRUNK, 1.12)
-	var kind: String = TOPS[top]["collar"]
 	match kind:
 		"crew", "crew_open", "roll", "hood", "band":
 			var open := 0.30 if kind == "crew_open" else 0.0

@@ -174,7 +174,7 @@ float over_hairline(vec3 p) {
 	edge = mix(edge, 1.640, smoothstep(0.60, 0.32, ahead));
 	edge = mix(edge, 1.676, smoothstep(0.17, 0.03, ahead));
 	edge = mix(edge, 1.602, smoothstep(-0.14, -0.46, ahead));
-	edge = mix(edge, 1.562, smoothstep(-0.46, -0.95, ahead));
+	edge = mix(edge, 1.572, smoothstep(-0.46, -0.95, ahead));
 	float round_it = atan(p.x, -p.z);
 	float over = p.y - edge - 0.0050 * (uneven(round_it * 21.0) - 0.5) - 0.0060 * (uneven(round_it * 97.0) - 0.5);
 	if (hair.y > 0.95) {
@@ -464,7 +464,7 @@ void fragment() {
 	} else if (part == FACE) {
 		// Warm where the blood is near, pale over the bone, and a little oily down the middle.
 		float red = (look.a - 0.502) * 2.0;
-		color *= lit * mix(vec3(1.0), red > 0.0 ? vec3(1.05, 0.83, 0.79) : vec3(0.95, 1.03, 1.03), abs(red));
+		color *= lit * mix(vec3(1.0), red > 0.0 ? vec3(1.04, 0.87, 0.83) : vec3(0.95, 1.03, 1.03), abs(red));
 		rough = mix(0.60, 0.44, smoothstep(0.032, 0.010, front.x) * smoothstep(1.53, 1.56, p.y));
 		// Freckles, on some whose skin is fair.
 		float fair = near ? smoothstep(0.56, 0.70, to_light(skin_color.rgb).r) * step(0.62, fract(dot(features, vec4(5.7, 9.1, 3.3, 0.0)) + 0.31)) : 0.0;
