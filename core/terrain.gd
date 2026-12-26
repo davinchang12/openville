@@ -50,6 +50,7 @@ const PLANTS_FAR := 430.0
 const IN_FULL := &"in_full"
 ## And of those which kind it draws, and which square of the tile.
 const DRAWS := &"draws"
+const FROM_AFAR := ""  # (of every kind)
 ## A sapling that is run down lies there in so long (s).
 const FALLS := 0.4
 
@@ -307,10 +308,11 @@ func _plant(tile: Tile, kind: String) -> void:
 func _plant_from_afar(tile: Tile) -> void:
 	if not _near.has(tile.key):
 		return
-	for square in tile.stand_ins:
-		if not square.is_empty():
-			var many := _draw_plants(tile.key, square, Plants.stand_in(), Plants.stand_in_material(), false)
+	for k in tile.stand_ins.size():
+		if not tile.stand_ins[k].is_empty():
+			var many := _draw_plants(tile.key, tile.stand_ins[k], Plants.stand_in(), Plants.stand_in_material(), false)
 			many.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			many.set_meta(DRAWS, [FROM_AFAR, k])
 
 
 func _is_wanted(key: Vector2i) -> bool:
@@ -539,7 +541,10 @@ func run_down(tile: Tile, cell: Vector2i, i: int, way: Vector3) -> void:
 	var lies := Transform3D(Basis(over, 0.5 if kind.under.x > 1.2 else 1.36) * stood.basis.scaled(flat), stood.origin)
 	var nth := int(of[i + 8])
 	var square := int(of[i + 7])
-	tile.laid_over(cell, i, lies)
+	var stands_in := tile.laid_over(cell, i, lies)
+	var from_afar := _draws(tile, FROM_AFAR, stands_in.x)
+	if from_afar:
+		from_afar.multimesh.set_instance_transform(stands_in.y, lies)
 	var many := _draws(tile, kind.id, square)
 	if many:
 		_falling.append([many, nth, stood, lies, 0.0])

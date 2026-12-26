@@ -7,6 +7,8 @@ extends "res://core/city_parts.gd"
 ## and what is seen from afar, build() hangs the rest on them. The main house and the wing
 ## beside it stand where they stand whatever kind it is.
 
+const Leaves := preload("res://core/leaves.gd")
+
 ## walls: what they are made of. roof: a hip, a gable or a slope, or none; pitch: how steep;
 ## panes: a kind of window (_frame). fence: which of FENCES, one of these.
 const KINDS := {
@@ -521,7 +523,7 @@ static func _garden(kit: RefCounted, made: Dictionary, w: float, d: float, dice:
 		var which := own.randi() % 4
 		var tall := own.randf_range(1.5, 2.1)
 		kit.segment(at, at + Vector3(0, tall + 0.4, 0), 0.16, Color("7a5c42"), "trunk")
-		var crown := CityShapes.keep(["crown", which], func() -> Array: return StreetKit.sways(CityShapes.crown(which, StreetKit.LEAF_DARK, StreetKit.LEAF_LIGHT)))
+		var crown := StreetKit.crown(which, 2.4)
 		kit.put(crown, _on(at + Vector3(0, tall + 0.7, 0)) * Transform3D(Basis(Vector3.UP, own.randf() * TAU) * Basis.from_scale(Vector3(2.3, 2.5, 2.3)), Vector3.ZERO), StreetKit.LEAF_LIGHT, "foliage")
 	_behind(kit, made, d, own)
 
@@ -620,7 +622,7 @@ static func _hedge(kit: RefCounted, a: Vector3, b: Vector3, tall: float, color: 
 	kit.put(shape, Transform3D(Basis(way * long, Vector3(0, tall, 0), way.cross(Vector3.UP)), a), color, "foliage")
 
 
-## 1 m long along x and 1 m tall.
+## 1 m long along x and 1 m tall, with twigs that stand out along its top.
 static func _hedge_shape(steps: int) -> Array:
 	var line: Array[Vector2] = [Vector2(-0.33, 0.0), Vector2(-0.37, 0.62), Vector2(-0.17, 0.97), Vector2(0.17, 0.97), Vector2(0.37, 0.62), Vector2(0.33, 0.0)]
 	var sheet := CityShapes.Sheet.new()
@@ -641,7 +643,12 @@ static func _hedge_shape(steps: int) -> Array:
 	for end: int in [0, steps]:
 		for i in range(1, line.size() - 1):
 			sheet.triangle(rounds[end][0], rounds[end][i], rounds[end][i + 1], Vector3.LEFT if end == 0 else Vector3.RIGHT)
-	return sheet.shape()
+	var out := [sheet.v, sheet.n, PackedColorArray(), PackedVector2Array()]
+	out[3].resize(sheet.v.size())
+	for k in steps * 3:
+		var side := -1.0 if k % 2 == 0 else 1.0
+		Leaves.put(out, Vector3((k + 0.5) / (steps * 3), 0.86 + 0.05 * sin(k * 2.7), side * 0.2), Vector3(0.0, 0.8, side * 0.6), Color.WHITE, Leaves.SMALL, 0.3 + 0.06 * sin(k * 4.1))
+	return [out[0], out[1], null, out[3]]
 
 
 # --- What people have in it ---------------------------------------------------------------------

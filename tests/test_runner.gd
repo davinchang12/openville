@@ -6339,10 +6339,10 @@ func _run() -> void:
 			lk_w.set_physics_process(false)
 		var lk_knocked := false
 		var lk_glowed: bool = lk_car.can_interact(player)
-		var lk_glass_before: int = _main.get_children().filter(func(lk_n: Node) -> bool: return lk_n.get_child_count() == 14 and lk_n.get_script() == null).size()
+		var lk_glass_before: int = get_tree().get_nodes_in_group("broken_glass").size()
 		lk_car.interact(player)
 		var lk_at_once: Array = [lk_car.security.window_broken, lk_car.security.locked, absf(lk_car.security.alarm_left - lk_car.security.ALARM_SECONDS) < 0.01, lk_car.lights.hazards,
-				_main.wanted.stars >= 1, _main.get_children().filter(func(lk_n: Node) -> bool: return lk_n.get_child_count() == 14 and lk_n.get_script() == null).size() == lk_glass_before + 1,
+				_main.wanted.stars >= 1, get_tree().get_nodes_in_group("broken_glass").size() == lk_glass_before + 1,
 				not player.getting_in.is_empty()]
 		var lk_both := 0
 		var lk_none := 0

@@ -10,14 +10,15 @@ extends RefCounted
 
 const WIDE := 12.0
 const LONG := 24.0
+const Leaves := preload("res://core/leaves.gd")
 const SIZE := Vector2i(512, 1024)
 const PER_METRE := 512.0 / 12.0
 ## Where the lids lie (m): in the middle of a lane, one on either side.
 const LIDS: Array[Vector2] = [Vector2(3.1, 6.2), Vector2(9.0, 18.6)]
 const LID := 0.38
 
-const TAR := Color(0.03, 0.95, 0.44)
-const CRACK := Color(0.2, 0.8, 0.42)
+const TAR := Color(0.14, 0.95, 0.44)
+const CRACK := Color(0.16, 0.8, 0.42)
 
 var _sheet: Image
 var _pen: Image
@@ -27,7 +28,13 @@ var _dice := RandomNumberGenerator.new()
 ## `marks`: wide soft marks that repeat, of any size, one channel.
 func draw(marks: Image) -> Image:
 	_dice.seed = 1187
-	_sheet = marks
+	# (How high it lies is wide and soft, and only water shows it. How pale it is runs along the street,
+	# as wheels and rain do, and no more than one sees of that.)
+	var pale: Image = marks.duplicate()
+	pale.resize(marks.get_width(), marks.get_height() / 10, Image.INTERPOLATE_BILINEAR)
+	pale.resize(marks.get_width(), marks.get_height(), Image.INTERPOLATE_BILINEAR)
+	pale.adjust_bcs(1.0, 0.42, 1.0)
+	_sheet = Leaves.three(pale, marks, marks)
 	_sheet.convert(Image.FORMAT_RGBA8)
 	_sheet.resize(SIZE.x, SIZE.y, Image.INTERPOLATE_CUBIC)
 	_pen = Image.create(SIZE.x, SIZE.y, false, Image.FORMAT_RGBA8)
@@ -109,31 +116,36 @@ func _seams() -> void:
 	_lay(Vector2(0, 21.7), Vector2(WIDE, 0.035), Color(CRACK, 0.8))
 
 
-## Long ones that wander, sealed with a band of tar, and nets of fine ones where nobody came.
+## Long ones that wander, sealed with a band of tar that has worn thin in places, and nets of fine
+## ones where nobody came: each begins and ends in nothing.
 func _cracks() -> void:
-	for k in 15:
+	for k in 12:
 		var heading := (0.0 if k % 3 == 0 else PI * 0.5) + _dice.randf_range(-0.5, 0.5)
-		_wander(_anywhere(), heading, _dice.randf_range(1.5, 7.0), _dice.randi_range(2, 3), TAR, 0.12)
+		_wander(_anywhere(), heading, _dice.randf_range(1.5, 6.0), 3, TAR, 0.16, 0.55)
 	for k in 6:
 		var middle := _anywhere()
 		for n in 16:
-			_wander(middle + Vector2(_dice.randfn(0.0, 0.55), _dice.randfn(0.0, 0.9)), _dice.randf() * TAU, _dice.randf_range(0.3, 1.1), 1, CRACK, 0.35)
+			_wander(middle + Vector2(_dice.randfn(0.0, 0.55), _dice.randfn(0.0, 0.9)), _dice.randf() * TAU, _dice.randf_range(0.3, 1.1), 1, CRACK, 0.4, 0.7)
 	# Gum, grit and drops.
 	for k in 260:
-		_dot(_anywhere(), 1 + int(k % 7 == 0), Color(0.12 if k % 3 else 0.88, 0.6, 0.5))
+		_dot(_anywhere(), 1 + int(k % 7 == 0), Color(0.2 if k % 3 else 0.8, 0.6, 0.5, 0.7))
 
 
-## bends: how far it turns at each step (rad, about).
-func _wander(at: Vector2, heading: float, long: float, wide: int, color: Color, bends: float) -> void:
-	const STEP := 0.03
-	for k in int(long / STEP):
+## bends: how far it turns at each step (rad, about); strong: how much of it there is at its middle.
+func _wander(at: Vector2, heading: float, long: float, wide: int, color: Color, bends: float, strong: float) -> void:
+	const STEP := 0.035
+	var steps := int(long / STEP)
+	var thin := 1.0
+	for k in steps:
 		heading += _dice.randfn(0.0, bends)
 		at += Vector2.from_angle(heading) * STEP
-		_dot(at, wide, color)
+		thin = clampf(thin + _dice.randfn(0.0, 0.16), 0.25, 1.0)
+		_dot(at, maxi(roundi(wide * thin), 1), Color(color, strong * thin * sqrt(sin(PI * (k + 0.5) / steps))))
 
 
 func _dot(at: Vector2, wide: int, color: Color) -> void:
-	_sheet.fill_rect(Rect2i(Vector2i(at.posmodv(Vector2(WIDE, LONG)) * PER_METRE), Vector2i(wide, wide)), color)
+	_pen.fill_rect(Rect2i(0, 0, wide, wide), color)
+	_sheet.blend_rect(_pen, Rect2i(0, 0, wide, wide), Vector2i(at.posmodv(Vector2(WIDE, LONG)) * PER_METRE))
 
 
 ## Iron with studs on it, in a collar of concrete.

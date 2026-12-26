@@ -3,8 +3,9 @@ shader_type spatial;
 // the trees of a wood, mud, trodden ground and rock. What there is of each at a place is in
 // the mesh's color (core/world_gen.gd `makeup`): red sand, green wood, blue mud, and in alpha
 // how far off the nearest paving it is. Between two points of the mesh those only go over
-// from one to the other; where grass ends and gravel begins is made out here, frayed by the
-// grain. Two texture reads a pixel; a steep face takes its grain from the side.
+// from one to the other; where grass ends and gravel begins is made out here, blade by blade and
+// leaf by leaf (core/leaves.gd `ground`): of what there is less of, the pieces that lie highest
+// are left. Two texture reads a pixel; a steep face takes its grain from the side.
 
 #include "res://core/screen_color.gdshaderinc"
 #include "res://core/wet.gdshaderinc"
@@ -13,6 +14,7 @@ shader_type spatial;
 #ifdef HIGH
 uniform sampler2D relief : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 #endif
+uniform sampler2D strewn : filter_linear_mipmap, repeat_enable;  // r blades of grass, g fallen leaves, b grit
 uniform float sea = 0.0;  // how high the sea stands (m)
 
 varying vec3 world;
@@ -29,39 +31,59 @@ vec2 dice(vec2 p) {
 	return fract((q.xx + q.yz) * q.zy);
 }
 
+// How much is seen of something with pieces so high (0 to 1), where a share of it lies. `soft`: from
+// nearby a piece is there or not; from afar they run together.
+float laid(float share, float high, float soft) {
+	return smoothstep(0.0, 1.0, (share * (1.0 + soft) - (1.0 - high)) / soft);
+}
+
 void fragment() {
 	vec3 n = normalize(facing);
 	bool steep = n.y < 0.55;
 	vec2 at = steep ? vec2(world.x + world.z, world.y) : world.xz;
 	float away = distance(world, CAMERA_POSITION_WORLD);
-	float fine = texture(grain, at * 0.9).r - 0.5;
+	vec3 made = texture(strewn, at * 0.45).rgb;
 	vec3 marks = texture(grain, at * 0.037).rgb;
 	float wide = marks.g - 0.5;
+	float spread = marks.r - 0.5;
+	float fine = made.b - 0.42;
 	float close = 1.0 - smoothstep(25.0, 70.0, away);
 	float over = world.y - sea;
 
-	// How much there is of each, its edge frayed a hand here and a step there.
-	float fray = (marks.r - 0.5) * 1.3 + fine * 0.45 * close;
-	float sand = smoothstep(0.32, 0.62, COLOR.r + fray * 0.4);
-	float litter = smoothstep(0.4, 0.72, COLOR.g + fray * 0.55);
-	float mud = smoothstep(0.3, 0.56, COLOR.b + fray * 0.4);
+	// How much there is of each, before its pieces are laid.
+	float soft = mix(1.0, 0.3, close);
+	float turf = smoothstep(0.78, 0.22, COLOR.r + spread * 0.7 + wide * 0.35);
+	float sand = 1.0 - laid(turf, made.r * 1.2, soft);
+	float litter = smoothstep(0.2, 0.85, COLOR.g + spread * 0.5);
+	float mud = smoothstep(0.18, 0.7, COLOR.b + spread * 0.4 + (made.b - made.r) * 0.35 * close);
 	float off = COLOR.a * 16.0 - 2.0;
-	float trodden = (1.0 - smoothstep(1.5, 2.5, off + fray * 2.6)) * (1.0 - sand);
+	float trodden = laid(1.0 - smoothstep(0.9, 3.1, off + spread * 2.8), made.b * 1.25, soft) * (1.0 - sand);
 	float paved = 1.0 - smoothstep(-0.45, -0.05, off);
-	float bare = max(1.0 - smoothstep(0.755, 0.835, n.y + fray * 0.07), smoothstep(160.0, 185.0, over + wide * 50.0));
+	float bare = max(1.0 - smoothstep(0.755, 0.835, n.y + spread * 0.09 + fine * 0.05 * close), smoothstep(160.0, 185.0, over + wide * 50.0));
 
-	// Grass, and close by the tufts of it.
-	vec3 color = grass_at(wide, over, 0.5 + (marks.r - 0.5) * 1.2 + fine * 0.7 * close) * (1.0 + fine * (0.2 + 0.6 * close));
-	// Under the trees leaves and needles, and moss between them. From afar that is their crowns.
-	vec3 floor_of_wood = mix(LITTER, NEEDLES, smoothstep(-0.2, 0.3, fine * 0.6 + (marks.r - 0.5) * 0.9)) * (1.0 + fine * 0.6 * close);
-	floor_of_wood = mix(floor_of_wood, LUSH * 0.75, smoothstep(-0.06, 0.16, wide + fine * 0.2 * close) * 0.7);
-	floor_of_wood = mix(floor_of_wood, CANOPY * (1.0 + (marks.r - 0.5) * 1.5), smoothstep(60.0, 260.0, away) * 0.9);
-	color = mix(color, floor_of_wood, litter);
-	// Mud, green where it has been out of the water for a while.
-	vec3 mire = mix(MUD, SLIME, smoothstep(0.2, 0.8, over + (marks.r - 0.5) * 1.6)) * (1.0 + fine * 0.5 * close + wide * 0.5);
-	// (And sedge on what of it stands clear of the water.)
-	mire = mix(mire, color * 0.72, smoothstep(0.35, 0.95, over + wide * 1.1 + (marks.r - 0.5) * 0.8) * 0.8);
-	color = mix(color, mire, mud);
+	// Grass, blade by blade; yellower where it runs out into the sand.
+	float blades = 0.52 + made.r * 1.05;
+	vec3 color = mix(grass_at(wide, over, 0.5 + spread * 0.9), DRY, smoothstep(0.9, 0.3, turf) * 0.6) * blades;
+	// Under the trees: earth and moss, and leaves on it, here a drift of them and there a few. From afar
+	// that is the trees' crowns.
+	if (litter > 0.0) {
+		float many = clamp(0.62 + wide * 1.5 + spread * 0.9, 0.0, 1.0);
+		vec3 earth = mix(EARTH, MOSS, smoothstep(-0.2, 0.25, wide + spread * 0.5)) * (0.6 + 0.85 * made.b);
+		float tone = mix(0.4, sin(made.g * 19.0) * 0.5 + 0.5, close * 0.8);
+		vec3 fallen = mix(LITTER * 1.15, NEEDLES * 1.1, tone) * (0.75 + 0.4 * made.g);
+		vec3 floor_of_wood = mix(color, earth, smoothstep(0.1, 0.75, many + fine * 0.5) * 0.85);
+		floor_of_wood = mix(floor_of_wood, fallen, laid(many * 0.95, made.g, mix(0.95, 0.12, close)) * 0.9);
+		floor_of_wood = mix(floor_of_wood, CANOPY * (1.0 + spread * 1.5), smoothstep(60.0, 260.0, away) * 0.9);
+		color = mix(color, floor_of_wood, litter);
+	}
+	// Mud, and sedge that grows the thicker the more of it stands clear of the water.
+	if (mud > 0.0) {
+		float stands = over + wide * 1.6 + spread * 0.8;
+		vec3 mire = mix(MUD * 1.25, SILT, smoothstep(-0.1, 0.8, stands)) * (0.65 + 0.8 * made.b);
+		vec3 sedge = mix(SLIME, DRY * 0.75, smoothstep(0.3, 1.4, stands)) * (0.5 + 1.1 * made.r);
+		mire = mix(mire, sedge, laid(smoothstep(-0.15, 0.95, stands), made.r * 1.15, soft));
+		color = mix(color, mire, mud);
+	}
 	// Sand: ripples the wind made, which bend with the wide marks, and prints of feet.
 	if (sand > 0.0) {
 		float ripple = sin((at.x * 0.8 + at.y * 1.7) * 5.2 + wide * 26.0) * 0.5 + 0.5;
@@ -79,11 +101,11 @@ void fragment() {
 		color = mix(color, dune, sand);
 	}
 	// Along the roads and round what is built: gravel, ground into the earth.
-	vec3 gravel = GRAVEL * (1.0 + wide * 0.35 + fine * (0.25 + 0.75 * close));
+	vec3 gravel = GRAVEL * (1.0 + wide * 0.35 + fine * 1.1);
 	color = mix(color, gravel, trodden);
 	// Rock: cracks and layers.
 	if (bare > 0.0) {
-		vec3 rock = mix(ROCK, HIGH_ROCK, smoothstep(120.0, 210.0, over)) * (1.0 + wide * 0.45 + fine * (0.08 + 0.36 * close)) * (1.0 - smoothstep(0.8, 1.0, marks.b) * 0.35);
+		vec3 rock = mix(ROCK, HIGH_ROCK, smoothstep(120.0, 210.0, over)) * (1.0 + wide * 0.45 + fine * 0.5) * (1.0 - smoothstep(0.8, 1.0, marks.b) * 0.35);
 		if (steep) {
 			rock *= 0.95 + 0.07 * sin(world.y * 0.8 + wide * 22.0);
 		}
@@ -98,8 +120,8 @@ void fragment() {
 	// sand. In a marsh there is always some.
 	float green = (1.0 - trodden) * (1.0 - mud) * (1.0 - bare);
 	float pool = smoothstep(0.13, 0.2, -wide - green * 0.05) * smoothstep(0.985, 0.998, n.y) * (1.0 - sand) * smoothstep(0.3, 0.8, city_wet);
-	pool = max(pool, mud * smoothstep(0.42, 0.24, over + (marks.r - 0.5) * 0.9));
-	color *= 1.0 - pool * 0.5;
+	pool = max(pool, mud * smoothstep(0.5, 0.12, over + spread * 0.9 + (made.r - 0.4) * 0.3 * close));
+	color = mix(color, color * 0.5 + POOL, pool);
 	ALBEDO = to_screen(color);
 	ROUGHNESS = mix(mix(0.95, 0.38, max(damp * max(sand, mud), city_wet * 0.4)), 0.06, pool);
 	SPECULAR = mix(0.25, 0.5, max(damp * sand, pool));

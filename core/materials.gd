@@ -10,6 +10,7 @@ extends Node
 ##   kind_material(kind)         the color of each vertex, for many colors in one draw
 
 const StreetSheet := preload("res://core/street_sheet.gd")
+const Leaves := preload("res://core/leaves.gd")
 
 const KINDS := ["paint", "lacquer", "concrete", "asphalt", "glass", "window", "light", "metal", "plastic", "wood", "foliage", "cloth", "skin", "rubber", "dark", "sign", "carpaint"]
 
@@ -196,6 +197,9 @@ func _made(kind: String, color: Color, key: String, by_vertex: bool) -> Material
 	if SURFACES.has(kind):
 		made = _shaded("surface", (["LEAVES"] + defines) if kind == "foliage" else [], SURFACES[kind])
 		_textured(made)
+		if kind == "foliage":
+			made.set_shader_parameter("leaves", Leaves.sheet())
+			made.set_shader_parameter("strewn", Leaves.ground())
 	elif kind == "asphalt":
 		made = _road({})
 	elif kind == "window":
@@ -269,6 +273,7 @@ func land_material(sea: float) -> ShaderMaterial:
 	if not _cache.has("land"):
 		_cache["land"] = _shaded("terrain", [], {})
 		_cache["land"].set_shader_parameter("grain", _grain())
+		_cache["land"].set_shader_parameter("strewn", Leaves.ground())
 		if high_quality:
 			_cache["land"].set_shader_parameter("relief", _relief())
 	_cache["land"].set_shader_parameter("sea", sea)
@@ -536,18 +541,7 @@ func lamp_energy(dark := night) -> float:
 ## The grain every surface shares. Red: fine grain. Green: wide soft marks. Blue: cracks.
 func _grain() -> Texture2D:
 	if not _textures.has("grain"):
-		var fine := _fine().get_data()
-		var wide := _noise(8, 0.022, 4).get_data()
-		var cracks := _noise(9, 0.02, 3, FastNoiseLite.FRACTAL_RIDGED).get_data()
-		var mixed := PackedByteArray()
-		mixed.resize(fine.size() * 3)
-		var k := 0
-		for i in fine.size():
-			mixed[k] = fine[i]
-			mixed[k + 1] = wide[i]
-			mixed[k + 2] = cracks[i]
-			k += 3
-		var image := Image.create_from_data(TEXTURE_SIZE, TEXTURE_SIZE, false, Image.FORMAT_RGB8, mixed)
+		var image := Leaves.three(_fine(), _noise(8, 0.022, 4), _noise(9, 0.02, 3, FastNoiseLite.FRACTAL_RIDGED))
 		_textures["grain"] = _tiled(image)
 	return _textures["grain"]
 

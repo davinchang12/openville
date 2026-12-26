@@ -59,12 +59,12 @@ func _kinds() -> void:
 	for id: String in Plants.trees():
 		var near := Plants.mesh(id, true)
 		var cost := near.surface_get_array_index_len(0) / 3
-		var tall := near.get_aabb().end.y
+		var tall := near.custom_aabb.end.y
 		t.check(near.get_surface_count() == 1 and cost <= 1300, "%s is one draw of %d triangles" % [id, cost])
 		if Plants.trees()[id].has("outline"):
 			var far := Plants.mesh(id, false)
-			t.check(absf(tall - far.get_aabb().end.y) < 1.3 and absf(near.get_aabb().size.x - far.get_aabb().size.x) < 2.8,
-					"and as big from afar (%.1f and %.1f m tall, %.1f and %.1f m wide)" % [tall, far.get_aabb().end.y, near.get_aabb().size.x, far.get_aabb().size.x])
+			t.check(absf(tall - far.custom_aabb.end.y) < 1.3 and absf(near.custom_aabb.size.x - far.custom_aabb.size.x) < 2.8,
+					"and as big from afar (%.1f and %.1f m tall, %.1f and %.1f m wide)" % [tall, far.custom_aabb.end.y, near.custom_aabb.size.x, far.custom_aabb.size.x])
 	t.check(Plants.stand_in().surface_get_array_index_len(0) / 3 <= 66, "all of them from afar are one mesh of %d triangles" % (Plants.stand_in().surface_get_array_index_len(0) / 3))
 
 

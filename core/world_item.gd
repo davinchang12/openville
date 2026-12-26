@@ -23,7 +23,10 @@ var key := ""
 var respawn := false
 var spawn_data: Dictionary = {}
 
+const MissionMarker := preload("res://core/mission_marker.gd")
 const DROPOFF_RADIUS := 2.0
+## It is marked as a place of a mission is, in the green of the delivery app.
+const DROPOFF_TINT := Color("38c172")
 const LOOK_EVERY := 0.2
 
 var _product_index := 0
@@ -50,6 +53,12 @@ func setup(p_item_id: String, p_def: Dictionary, p_key: String) -> void:
 		add_to_group("interactable")
 	_model = Content.build_model(def.get("model", {}))
 	add_child(_model)
+	if has_tag("dropoff"):
+		var ring := MissionMarker.new()
+		ring.name = "Ring"
+		ring.tint(DROPOFF_TINT)
+		ring.scale = Vector3(1.0, 0.6, 1.0)
+		add_child(ring)
 	if def.get("solid", false):
 		var bounds: AABB = _model.get_meta("aabb")
 		var body := StaticBody3D.new()
