@@ -44,7 +44,7 @@ var _by_the_sea := false
 
 func setup(world: Node) -> void:
 	_world = world
-	_dice.randomize()
+	_dice.seed = randi()
 	set_process(world.water != null)
 
 

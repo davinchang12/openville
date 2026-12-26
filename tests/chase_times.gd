@@ -16,6 +16,7 @@ extends SceneTree
 ## 3 by the road just outside a gate, 4 by the road 40 points up it, 5 60 m off that
 ## road, 6 by another road. (3 to 6 need a region with country around it.)
 
+const Screen := preload("res://core/screen.gd")
 const BEFORE := 1200
 const WATCHED := 5400
 const NAMES := ["beside a street", "at a corner of the city", "in the middle of a block", "by the road outside the gate", "by the road, 40 points up", "60 m off the road", "by another road"]
@@ -39,6 +40,7 @@ func _run() -> void:
 		quit(1)
 		return
 	seed(20261207)
+	Screen.by_the_clock = false
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	var player: Node3D = main.player

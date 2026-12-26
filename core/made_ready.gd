@@ -10,6 +10,8 @@ extends Node
 ##   first. None comes out before there is one.
 ## - What the bodies of the people of the street are put together from: under a menu.
 ## - How they walk, run and creep (core/body_motion.gd): likewise, one pace a frame.
+## - What grows in the country and the parks (core/plants.gd): one kind a frame, under a menu or
+##   when nobody else makes anything.
 ## - What grows and swims in the sea (core/sea_life.gd): one shape a frame, under a menu.
 ## - Every sound: read, and in a browser handed to the page, which plays them.
 ## - Its look (core/shader_warmth.gd), where the graphics card is given its programs one by
@@ -30,6 +32,7 @@ const Screen := preload("res://core/screen.gd")
 const AnimalBody := preload("res://core/animal_body.gd")
 const Humanoid := preload("res://core/humanoid.gd")
 const CityShapes := preload("res://core/city_shapes.gd")
+const Plants := preload("res://core/plants.gd")
 
 const SOUNDS := "sounds/"
 ## What goes on for as long as its cause does, beside the engines and sirens of vehicles.
@@ -42,6 +45,7 @@ const ANIMALS_IN_PLAY := 0.03
 
 var _world: Node
 var _models: Array[Dictionary] = []
+var _plants: Array[Plants.Grower] = []
 var _bodies := false  # all there
 var _paces: Array[Array] = []  # [which of SPEEDS, crouched, the manner]: those that are left
 var _names: Array[String] = []  # over shops, those needed first at the end
@@ -85,6 +89,7 @@ func setup(world: Node) -> void:
 		for shop: Dictionary in world.city.lots.shops:
 			if shop["name"] != "" and not _names.has(shop["name"]):
 				_names.push_front(shop["name"])
+	_plants = Plants.kinds().duplicate()
 	var animals := Content.kinds("animals").values()
 	var of_the_street := animals.filter(func(def: Dictionary) -> bool: return def["lives"].any(func(life: Dictionary) -> bool: return life["where"] == "street"))
 	AnimalBody.order(of_the_street + animals)
@@ -130,8 +135,10 @@ func _process(_delta: float) -> void:
 			_bodies = Humanoid.Body.make_next(until)
 	if not _sounds.is_empty():
 		_have(_sounds.pop_front())
+	if not _plants.is_empty() and (in_menu or Screen.my_turn()):
+		Plants.mesh(_plants.pop_back().id, true)
 	var buttons: bool = _world.touch.all_made() or ((in_menu or Screen.my_turn()) and _world.touch.make_next())
-	if _models.is_empty() and _sounds.is_empty() and skins and not _cold and buttons:
+	if _models.is_empty() and _sounds.is_empty() and _plants.is_empty() and skins and not _cold and buttons:
 		set_process(false)
 
 

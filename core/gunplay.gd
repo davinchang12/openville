@@ -112,7 +112,7 @@ func setup(p_world: Node) -> void:
 	player.gunplay = self
 	hands = WeaponInHand.new(player._model)
 	seat = DriveBy.new(self)
-	dice.randomize()
+	dice.seed = randi()
 	reticle = Reticle.new()
 	reticle.gunplay = self
 	world.hud._root.add_child(reticle)

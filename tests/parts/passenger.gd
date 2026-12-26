@@ -403,6 +403,8 @@ func _by_bus() -> void:
 	var stop := 2
 	var kerb: Transform3D = buses.lines[0].stops[stop]["at"]
 	await _go(main.on_ground(kerb.origin + kerb.basis.x * 2.4 - kerb.basis.z * 3.0))
+	# (Put down out of nowhere: the signs near you go up one at each look round, this one last.)
+	await _until(func() -> bool: return transit.may_wait(), 5.0)
 	await t.frames(60)
 	t.check(buses.stop_near(player.global_position) == stop and transit.may_wait(), "at a bus stop you may wait for the bus")
 	var next: Dictionary = buses.next_at(stop)
@@ -412,6 +414,8 @@ func _by_bus() -> void:
 	main.day_night.set_time(8.0)  # (when people go to work)
 	_due(buses, unit, stop, 14.0)
 	await t.frames(60)
+	# (They take their places one a picture.)
+	await _until(func() -> bool: return buses.crowd.waiting(stop) > 0 and buses.crowd._to_fill.is_empty(), 5.0)
 	var waits: int = buses.crowd.waiting(stop)
 	t.check(waits > 0, "others wait at the stop (%d)" % waits)
 	# (Behind someone who stands at the stop it opens its doors where it is: core/buses.gd.)
@@ -423,7 +427,9 @@ func _by_bus() -> void:
 		if one.speed < 0.3 and is_instance_valid(one.mind.who) and one.mind.gap < 4.0:
 			before_it[0] = "%s at %.1f m" % [one.mind.who.vehicle_id if one.mind.who.get("vehicle_id") else one.mind.who.name, one.mind.gap]
 		return buses.open_at(unit) == stop, 60.0)
-	t.check(came, "it drives up through the traffic and opens its doors")
+	var coming: Node3D = buses.bodies.get(unit)
+	t.check(came, "it drives up through the traffic and opens its doors (%s)" % [[transit.riding, buses.late[unit]] if coming == null or came else
+			"%.0f s late, %.0f m off, %.1f m/s, behind %s at %.1f m, red %s, held %.1f s, for stop %d" % [buses.late[unit], coming.car.global_position.distance_to(kerb.origin), coming.car.speed, coming.car.mind.who, coming.car.mind.gap, coming.car.mind.at_red, coming.held, coming.stop]])
 	if not came:
 		return
 	var bus: Node3D = buses.body_of(unit)
@@ -453,21 +459,49 @@ func _by_bus() -> void:
 	var along: float = line.table.marks[stop + 1] - line.starts[line.stops[stop + 1]["leg"]] + 7.0
 	var way: Vector3 = main.lanes.point_at(leg, along + 1.0) - main.lanes.point_at(leg, along)
 	var van: Node3D = main.spawn_vehicle("base.van", main.lanes.point_at(leg, along) + Vector3(0, 0.05, 0), atan2(-way.x, -way.z), "test:at_the_stop")
-	# (And another where that short street begins, which holds it up in the junction.)
-	var mouth: Node3D = main.spawn_vehicle("base.van", main.lanes.point_at(leg, 1.5) + Vector3(0, 0.05, 0), atan2(-way.x, -way.z), "test:in_the_mouth")
-	var held := await _until(func() -> bool: return bus.car._under == leg and bus.car.speed < 0.1, 200.0)
+	# (And two abreast where that short street begins, which hold it up in the junction. Past one
+	# alone it swung out in one go of five, never stopped, and stood at its stop with the doors
+	# open, as it should. Not before it is nearly there: whoever waits behind an empty van for half
+	# a minute shoves it along.)
+	var mouth_at: Vector3 = main.lanes.point_at(leg, 1.5) + Vector3(0, 0.05, 0)
+	await _until(func() -> bool: return bus.car.global_position.distance_to(mouth_at) < 60.0, 200.0)
+	for other: Node3D in main.traffic.cars():
+		if other != bus.car and other.global_position.distance_to(mouth_at) < 14.0:
+			main.traffic.retire(other)
+	await t.frames(2)
+	var mouth: Node3D = main.spawn_vehicle("base.van", mouth_at, atan2(-way.x, -way.z), "test:in_the_mouth")
+	var abreast: Node3D = main.spawn_vehicle("base.van", mouth.global_position - mouth.global_basis.x * main._driving_side() * 3.0, atan2(-way.x, -way.z), "test:beside_it")
+	var held := await _until(func() -> bool:
+		# (Whoever has got in between is stuck there first, and the bus behind them, outside.)
+		var ahead: Variant = bus.car.mind.who
+		if is_instance_valid(ahead) and ahead.is_in_group("traffic") and ahead.global_position.distance_to(mouth_at) < 30.0:
+			main.traffic.retire(ahead)
+		return bus.car._under == leg and bus.car.speed < 0.1 and ahead in [mouth, abreast], 200.0)
 	var opened := await _until(func() -> bool: return bus.is_open(), buses.GIVES_UP + 1.5)
 	t.check(held and not opened, "held up in the junction before it, it keeps its doors shut (%.1f m from the sign; held up %s)" % [bus.doorways[0].global_position.distance_to(buses._posts[stop + 1].global_position), held])
 	mouth.free()
+	abreast.free()
 	var there := await _until(func() -> bool: return buses.open_at(unit) == stop + 1, 200.0)
 	t.check(there, "it gets to the next stop by itself and opens its doors (%.0f s late)" % buses.late[unit])
 	var beside: float = (bus.car.global_position - van.global_position).dot(van.global_basis.x) * main._driving_side()
 	t.check(absf(bus.car._aside) < 1.6 and beside > -1.0 and bus.doorways[0].global_position.distance_to(buses._posts[stop + 1].global_position) < buses.NEARLY + 3.0,
 			"behind the van that somebody left there, and at the kerb, not beside it (%.1f m from the sign, %.1f m out of its lane)" % [bus.doorways[0].global_position.distance_to(buses._posts[stop + 1].global_position), bus.car._aside])
 	van.free()
+	# (So late that on time it would be about to leave the one after: that is no reason to come
+	# to it with the doors shut, as it did in one go of twenty-five.)
+	var so_late: float = line.table.leaves[stop + 2] - line.table.leaves[stop + 1] - 1.0
+	for i in 400:
+		if buses.late[unit] >= so_late:
+			break
+		Passenger.pass_time(main.day_night, 0.4)
+		await main.get_tree().process_frame
+	var how_late: float = buses.late[unit]
 	transit.skip()
-	await t.frames(5)
-	t.check(buses.open_at(unit) == stop + 2, "press on, and it stands at the one after")
+	# (The clock moves it, once a picture; five steps can all go by in one on a busy machine.)
+	for i in 5:
+		await main.get_tree().process_frame
+	await t.frames(1)
+	t.check(buses.open_at(unit) == stop + 2, "press on, and it stands at the one after (%.0f s late, and on time it would leave there with %.0f)" % [how_late, so_late + 1.0])
 	transit.get_off()
 	await t.frames(30)
 	var at: Vector3 = buses.lines[0].stops[stop + 2]["at"].origin

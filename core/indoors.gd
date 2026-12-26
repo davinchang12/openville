@@ -68,6 +68,7 @@ var now := {}
 ## The place within reach: {"kind", "at" (in the world), "spot", "room"}, or {}.
 var spot := {}
 var head := 0.0
+var _swayed := 0.0  # how long it has made the view sway (s), by the game's time, not the wall's
 ## Room -> the day its rent runs out; the skills read up on; the best at the cabinets.
 var rented := {}
 var read: Array[String] = []
@@ -647,9 +648,9 @@ func _reel(delta: float) -> void:
 		return
 	head = maxf(0.0, head - delta / CLEARS)
 	var much := smoothstep(SOBER, 1.1, head)
-	var clock := Time.get_ticks_msec() * 0.001
-	_player.sway = much * (sin(clock * 0.9) * 0.7 + sin(clock * 2.3 + 1.0) * 0.3)
-	_player.camera_rig.sway = Vector3(0.16 * sin(clock * 0.7), 0.09 * sin(clock * 1.1 + 2.0), 0.085 * sin(clock * 0.55)) * much
+	_swayed += delta
+	_player.sway = much * (sin(_swayed * 0.9) * 0.7 + sin(_swayed * 2.3 + 1.0) * 0.3)
+	_player.camera_rig.sway = Vector3(0.16 * sin(_swayed * 0.7), 0.09 * sin(_swayed * 1.1 + 2.0), 0.085 * sin(_swayed * 0.55)) * much
 
 
 # --- The film -------------------------------------------------------------------------------------------------------

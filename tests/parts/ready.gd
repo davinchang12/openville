@@ -3,6 +3,7 @@ extends RefCounted
 ## (core/recipe.gd), and what the graphics card needs to draw what is in the world
 ## (core/shader_warmth.gd).
 
+const Plants := preload("res://core/plants.gd")
 const Recipe := preload("res://core/recipe.gd")
 const ShaderWarmth := preload("res://core/shader_warmth.gd")
 
@@ -69,11 +70,13 @@ func _in_the_world(t: Node) -> void:
 	var main: Node = await t.world()
 	var ready: Node = main.systems["made_ready"]
 	var frames := 0
-	while not ready._models.is_empty() and frames < 3000:
+	while not (ready._models.is_empty() and ready._plants.is_empty()) and frames < 3000:
 		await t.frames(1)
 		frames += 1
 	var missing: Array = ready._kinds().filter(func(id: String) -> bool: return not Content._recipes.has([Content.vehicles[id]["model"], "", Content._side()]))
 	t.check(missing.is_empty() and ready._kinds().size() > 10, "a while into the game every kind of vehicle here is ready before it comes by (%d kinds, %d frames; not: %s)" % [ready._kinds().size(), frames, missing])
+	var ungrown := Plants.kinds().filter(func(kind: Plants.Grower) -> bool: return not Plants._meshes.has(kind.id))
+	t.check(ungrown.is_empty() and Plants.kinds().size() > 5, "and every kind of tree has grown before you come to where it stands (%d kinds, %d not)" % [Plants.kinds().size(), ungrown.size()])
 
 	var warmth := ShaderWarmth.new()
 	main.add_child(warmth)

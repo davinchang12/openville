@@ -10,6 +10,14 @@ const Humanoid := preload("res://core/humanoid.gd")
 const LOOKS := [0.0, 0.4, -0.4, 0.9, -0.9, 1.6, -1.6, 2.4]
 const AHEAD := [16.0, 34.0, 60.0]
 const EVERY := 0.4
+## Another boat this near (m) is steered clear of, if within so long (s) the two would come
+## nearer to each other than their own lengths and this much water between them (m).
+const MEETS := 90.0
+const SOON := 5.0
+const BETWEEN := 5.0
+## About to run into one ahead, or onto the shore, sooner than this (s), before it has turned
+## away, it goes astern.
+const BACKS := 2.0
 const FRIGHT := 25.0
 const LEG := 170.0  # m to the next place they make for
 ## Lying still over the fish, and between two such places (s).
@@ -28,6 +36,9 @@ var _look_in := 0.0
 var _way := 0.0
 var _clear := 1.0
 var _still := 0.0
+var _astern := false
+var _room_behind := true
+var _wide := PhysicsShapeQueryParameters3D.new()  # what it asks whether something stands in the water
 var _health := 100.0
 
 
@@ -37,6 +48,11 @@ func _init(p_world: Node, boat: Node3D, own: int) -> void:
 	_dice.seed = own
 	_health = boat.health
 	_way = boat.rotation.y
+	var ball := SphereShape3D.new()
+	ball.radius = boat._half.y + 0.5
+	_wide.shape = ball
+	_wide.collision_mask = boat.collision_mask
+	_wide.exclude = [boat.get_rid()]
 	body = Humanoid.new()
 	var shirts := ["white", "wall_sky", "red", "mustard", "navy", "teal_dark"]
 	var skins := ["skin_light", "skin_tan", "skin_medium", "skin_dark"]
@@ -63,6 +79,8 @@ func hands(boat: Node3D) -> Vector3:
 		_look_ahead(boat)
 	var wrong := wrapf(_way - boat.rotation.y, -PI, PI)
 	var throttle := (1.0 if scared > 0.0 else pace) * clampf(1.15 - absf(wrong) * 0.6, 0.3, 1.0) * _clear
+	if _astern and (_room_behind or boat.speed > 1.0):
+		throttle = -1.0  # (and backs until its bow has come round: creeping on it would touch)
 	return Vector3(throttle, clampf(wrong * 1.8, -1.0, 1.0), 0.0)
 
 
@@ -75,6 +93,14 @@ func _look_ahead(boat: Node3D) -> void:
 	var want := atan2(here.x - goal.x, here.z - goal.z)
 	var best := -INF
 	var needs: float = boat.draws() + 1.0
+	var others := Nearby.around(&"boat", here, MEETS).filter(func(other: Node3D) -> bool: return other != boat and not other.sunk)
+	var bow := -boat.global_basis.z
+	var stops := maxf(boat.speed * BACKS, boat._half.x + 4.0)
+	_astern = _depth(here + bow * stops) < needs or _depth(here + bow * stops * 0.5) < needs \
+			or _open_water(boat, bow) < stops or others.any(func(other: Node3D) -> bool: return bow.dot(other.global_position - here) > 0.0 and _meets(boat, other, bow) < BACKS)
+	if _astern:
+		_room_behind = _depth(here - bow * stops) >= needs and _open_water(boat, -bow) >= stops
+	var tight := INF  # how near anything stands that it could turn into
 	for off: float in LOOKS:
 		var way := want + off
 		var out := Vector3(-sin(way), 0.0, -cos(way))
@@ -84,14 +110,45 @@ func _look_ahead(boat: Node3D) -> void:
 			if _depth(here + out * far) < needs:
 				worth -= 90.0 / far
 				open = minf(open, far / AHEAD[-1])
-		for other: Node3D in Nearby.around(&"boat", here + out * 24.0, 16.0):
-			if other != boat and not other.sunk and other.global_position.distance_to(here + out * 24.0) < 16.0:
-				worth -= 2.0
+		var stands := _open_water(boat, out)
+		if stands < AHEAD[-1]:
+			worth -= 90.0 / maxf(stands, AHEAD[0])
+			open = minf(open, stands / AHEAD[-1])
+			if absf(wrapf(way - boat.rotation.y, -PI, PI)) < 1.3:
+				tight = minf(tight, stands)
+		for other: Node3D in others:
+			var soon := _meets(boat, other, out)
+			if soon < SOON:
+				worth -= 4.0 - 2.5 * soon / SOON
 				open = minf(open, 0.5)
 		if worth > best:
 			best = worth
 			_way = way
 			_clear = clampf(open, 0.35, 1.0)
+	# (Slow between piers and moles, whichever way it goes.)
+	_clear = minf(_clear, clampf(tight / AHEAD[-1], 0.35, 1.0))
+
+
+## In how long (s) it would be too near to another boat, going that way as fast as it goes now
+## while the other goes on as it does. INF: it stays clear of it, or they are parting.
+func _meets(boat: Node3D, other: Node3D, out: Vector3) -> float:
+	var off := other.global_position - boat.global_position
+	var closing: Vector3 = other.moving() - out * maxf(boat.speed, 4.0)
+	off.y = 0.0
+	if off.dot(closing) >= 0.0:
+		return INF
+	var soon := -off.dot(closing) / closing.length_squared()
+	var room: float = boat._half.x + other._half.x + BETWEEN
+	return soon if (off + closing * minf(soon, SOON)).length() < room else INF
+
+
+## How far it is that way (m) to something that stands in the water: a mole, a pile, a beacon.
+## INF: nothing as far as it looks (nor counts what it lies against already).
+func _open_water(boat: Node3D, out: Vector3) -> float:
+	_wide.transform = Transform3D(Basis.IDENTITY, boat.global_position + Vector3.UP * 0.6)
+	_wide.motion = out * AHEAD[-1]
+	var goes: PackedFloat32Array = boat.get_world_3d().direct_space_state.cast_motion(_wide)
+	return goes[0] * AHEAD[-1] if goes[0] > 0.0 and goes[0] < 1.0 else INF
 
 
 func _depth(at: Vector3) -> float:

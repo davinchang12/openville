@@ -15,6 +15,7 @@ extends SceneTree
 ## traffic lights run on the real clock and no two runs agree. For a region with no
 ## country around it (add --region=jakarta after the --) the player stays in the city.
 
+const Screen := preload("res://core/screen.gd")
 const STEPS := 18500
 
 
@@ -38,6 +39,7 @@ func _run() -> void:
 		quit(1)
 		return
 	seed(20261207)
+	Screen.by_the_clock = false
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	var player: Node3D = main.player

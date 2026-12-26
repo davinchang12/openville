@@ -338,7 +338,7 @@ func _census() -> Dictionary:
 				out[kind].erase(what)
 	var city: Node3D = _main.city
 	if city.has_method("wanting"):
-		out["city"] = {"built": city.built_count(), "left": city._wanted.size(), "solid left": city._solid_wanted.size(), "far left": city._far_left.size(), "ease": city._ease, "longest": city.longest_step}
+		out["city"] = {"built": city.built_count(), "left": city._wanted.size(), "solid left": city._solid_wanted.size(), "far left": city._far_left.size(), "longest": city.longest_step}
 		city.longest_step = 0
 	return out
 

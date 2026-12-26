@@ -1,7 +1,7 @@
 extends Node3D
 ## A city too big to stand there all at once. What it is (every address, every lamp) is known
 ## from the start (core/city_lots.gd); what you see of it comes and goes around you, a share
-## of each frame's time and less when frames come late (_allowance):
+## of each picture's time where there is that much left of it (_allowance):
 ## - the ground and the streets, all of them, always: next to nothing to draw or to stand on;
 ## - each block in full within `reach` metres (core/city_block.gd), nearest first, freed
 ##   behind you: its small things only once they can be seen, its shadows only where there
@@ -51,6 +51,9 @@ const FINE_AHEAD := 20.0
 const FINE_LATER := 45.0
 ## What is behind you counts as this much further off than it is, and does not hurry anyone.
 const BEHIND := 40.0
+## A block takes about so long to build on a phone (s). So what you will have gone by before that is
+## behind you already, and what you will be near by then is near.
+const TAKES := 1.0
 ## Of the time between two pictures, what goes to building: in play, while what is right in
 ## front of you (FRONT, m) is missing, and under a menu, when there is nothing to disturb.
 ## And put down somewhere in the dark: no picture is seen until it stands there.
@@ -59,18 +62,13 @@ const HURRY := 0.3
 const IN_MENU := 0.5
 const IN_THE_DARK := 1.0
 const FRONT := 45.0
-## Where pictures come late it is less, down to this much of it; but what is missing right in
-## front of you is seen for as long as it is, so that is never put off as far.
-const LEAST := 0.12
-const LEAST_IN_FRONT := 0.25
-## A piece of work is paid back in the pictures after it, but never more than this (µs): no
-## piece takes so long. What does is the device standing still for a moment, and that second
-## is not the city's: it would stay unbuilt for hundreds of pictures.
-const MOST_OWED := 120000
-## Late: this many times as long since the last one as there should be; or this many times
-## as long on average over the last ten or so.
-const LATE := 1.25
-const LATE_ON_AVERAGE := 1.05
+## Where there is less than that left of a picture it is less, but never less than this much on
+## average; and what is missing right in front of you is seen for as long as it is.
+const LEAST := 0.02
+const LEAST_IN_FRONT := 0.04
+## A step that goes on for longer is paid back in the pictures after it, but never more than this
+## (µs): what does is the device standing still for a moment.
+const MOST_OWED := 10000.0
 ## A surface of a block's mesh has about this many vertices at most on a phone, and where
 ## there are no shadows: to hand a big one over takes too long there.
 const PHONE := 85.0  # (a reach of less is one's)
@@ -115,16 +113,20 @@ var _making: CityBlock
 var _making_layers := 0
 var _making_solid: CitySolids
 var _held := false  # you stay where you were put, whatever is there (core/player.gd `away`)
-var _ease := 1.0  # of the time there is for it, how much it takes: less when pictures come late
-var _behind := 1.0  # how many times as long pictures take as they should, on average
-var _credit := 0.0  # µs of work it may do; less than nothing after a long piece
+var _went := Vector3.ZERO  # how you go along the ground, about (m/s)
+var _last_at := Vector3.INF
+var _owed := 0.0  # µs: the last step went on so much longer than there was time for
+var _waited := 0  # so many pictures there was no time left for it
 var _solid_wanted: Array[int] = []
 var _wanted: Array[Vector2i] = []  # (number, which layers of it)
+var _small := {}  # number -> the CityBlock its walls were made with, which knows its small things
 var _bare := {}  # number -> true: its walls came first, and its small things are due as well
 var _props: Array[Array] = []  # [the Node3D of a block's solids, what is still to be put there]
 var _going: Array[int] = []
+var _apart: Array[Node3D] = []  # what was solid, being taken apart
 var _let_go_in := -1  # the picture the last one went in
 var _nearest_missing := INF
+var _in_front := {}  # number -> how far off, of those that are missing and not behind you
 var _far_left: Array[Array] = []
 var _far_making: CityFar
 var _look_in := 0.0
@@ -238,6 +240,7 @@ func _hurry(microseconds: int) -> void:
 ## Everything there is to see and to bump into around a place, now, however long it takes.
 func settle(at: Vector3) -> void:
 	_sudden = true
+	_went = Vector3.ZERO
 	for again in 2:  # (what was being made may be wanted with more to it than it was begun with)
 		_look(at, at)
 		while _work():
@@ -322,6 +325,9 @@ func _process(delta: float) -> void:
 	var player := get_tree().get_first_node_in_group("player") as Node3D
 	var feet: Vector3 = player.get_global_position() if player else (camera.get_global_position() if camera else Vector3.ZERO)
 	var eye := camera.get_global_position() if camera else feet
+	var went := feet - _last_at
+	_went = _went.lerp(went * Vector3(1, 0, 1) / delta, minf(delta * 5.0, 1.0)) if delta > 0.0 and went.length() < FRONT else Vector3.ZERO
+	_last_at = feet
 	# (Put down somewhere else: what is in front of you there before the next picture, unless
 	# the screen is dark until it is there.)
 	if feet.distance_to(_feet) > ELSEWHERE and _feet != Vector3.INF:
@@ -337,40 +343,38 @@ func _process(delta: float) -> void:
 		var until := Time.get_ticks_usec() + int(Screen.between * 1e6 * SHARE)
 		while _solid_is_due() and Time.get_ticks_usec() < until:
 			_work()
-	var allowed := _allowance(delta)
-	_credit = minf(_credit + allowed, allowed)
-	if not unhurried:
-		_credit -= Screen.spent()  # (somebody or something else was made in this picture)
-	_all_there = false
+	var allowed := _allowance()
+	_waited = 0 if allowed > 0.0 else _waited + 1
+	var owed := minf(_owed, allowed)
+	_owed -= owed
+	allowed -= owed
 	var began := Time.get_ticks_usec()
-	while _credit > 0.0:
-		var from := Time.get_ticks_usec()
-		if not _work():
-			_all_there = true
-			break
-		_credit -= mini(Time.get_ticks_usec() - from, MOST_OWED)
-	Screen.spend(Time.get_ticks_usec() - began)
+	while Time.get_ticks_usec() - began < allowed:
+		_all_there = not _work()
+		if _all_there or _let_go_in == Engine.get_process_frames():
+			break  # (what is freed is so at the end of the picture, and that takes long as well)
+	var took := Time.get_ticks_usec() - began
+	_owed += clampf(took - allowed, 0.0, MOST_OWED)
+	Screen.spend(took)
 
 
-## How long to build in this frame (µs). A piece of work that takes longer is paid back in
-## the next ones. When pictures come late there is less of it at once, and more again only
-## slowly: a device that cannot keep up sees plain houses for longer, not a stumble.
-func _allowance(delta: float) -> float:
-	if unhurried and _held and not gently:
-		return Screen.between * 1e6 * IN_THE_DARK
-	_behind = lerpf(_behind, minf(delta / Screen.between, 2.0), 0.1)
-	if delta > Screen.between * LATE and not unhurried:
-		_ease *= 0.7
-	elif _behind > LATE_ON_AVERAGE and not unhurried:
-		_ease *= 0.95
-	else:
-		_ease += 0.02
-	_ease = clampf(_ease, LEAST_IN_FRONT if _nearest_missing < FRONT else LEAST, 1.0)
-	var share := IN_MENU if unhurried else (HURRY if _nearest_missing < FRONT or gently else SHARE)
-	return Screen.between * 1e6 * share * _ease
+## How long to build in this picture (µs). Where a picture is long as it is there is nothing, for
+## some time: a device that cannot keep up sees plain houses for longer, not a stumble.
+func _allowance() -> float:
+	if unhurried:
+		return Screen.between * 1e6 * (IN_THE_DARK if _held and not gently else IN_MENU)
+	if _nearest_missing < FRONT or gently:
+		return Screen.share(HURRY, LEAST_IN_FRONT, _waited, Screen.FILLED_IN_FRONT)
+	return Screen.share(SHARE, LEAST, _waited)
 
 
 # --- What is wanted ----------------------------------------------------------------------------
+
+## So many shapes of what goes are taken away in one step, and so many blocks of them may wait for
+## what is missing in front of you.
+const SHAPES := 30
+const FEW := 4
+
 
 ## How far a place is from the near side of a block, about.
 func _off(number: int, at: Vector3) -> float:
@@ -387,6 +391,7 @@ func _look(eye: Vector3, feet: Vector3, ahead := Vector3.ZERO) -> void:
 	_wanted.clear()
 	_going.clear()
 	_nearest_missing = INF
+	_in_front.clear()
 	# (Looked at from afar, as under the title: what is round you is where you will be next,
 	# and the houses in the picture are farther off than those of a street ever matter.)
 	var away := eye.distance_to(feet) > ELSEWHERE
@@ -394,6 +399,8 @@ func _look(eye: Vector3, feet: Vector3, ahead := Vector3.ZERO) -> void:
 	var eye_flat := Vector2(eye.x, eye.z)
 	var feet_flat := Vector2(feet.x, feet.z)
 	var most := maxf(reach, solid) + LINGER
+	var soon := _went * TAKES
+	var soon_flat := eye_flat + Vector2(soon.x, soon.z)
 	var urgent := {}
 	for number in _middles.size():
 		var here := _middles[number]
@@ -423,21 +430,23 @@ func _look(eye: Vector3, feet: Vector3, ahead := Vector3.ZERO) -> void:
 			_bare.erase(number)
 		if missing == 0:
 			continue
-		var behind := way.dot(here - eye_flat) < 0.0 and off > 15.0
+		var behind := way.dot(here - soon_flat) < 0.0 and off > 15.0 - soon.length()
 		var put_off := BEHIND if behind else 0.0
+		var then := off if behind else minf(off, _off(number, eye + soon))
 		# (On a phone the walls by themselves: both in one go is less work, but there you would
 		# wait for it.)
 		var small := missing if not missing & 1 << MeshBatcher.MAIN else missing & 1 << MeshBatcher.FINE if reach < PHONE else 0
 		var walls := missing & ~small
 		if walls:
-			urgent[Vector2i(number, walls)] = off + put_off
+			urgent[Vector2i(number, walls)] = then + put_off
 			_wanted.append(Vector2i(number, walls))
 		if small:
 			# (Where neither was there, all the walls in front of you come first, and then these.)
-			urgent[Vector2i(number, small)] = put_off + (FRONT + off * 0.01 if walls or _bare.has(number) else off + FINE_LATER)
+			urgent[Vector2i(number, small)] = put_off + (FRONT + then * 0.01 if walls or _bare.has(number) else then + FINE_LATER)
 			_wanted.append(Vector2i(number, small))
 		if (walls or _bare.has(number)) and not behind:
 			_nearest_missing = minf(_nearest_missing, off)
+			_in_front[number] = off
 	if _making:
 		var off := _off(_making.block["number"], eye)
 		if away:
@@ -480,6 +489,8 @@ func _work() -> bool:
 		_put_prop()
 	elif not _solid_wanted.is_empty():
 		_begin_solid(_solid_wanted.pop_back())
+	elif not _apart.is_empty() and (_nearest_missing >= FRONT or _apart.size() > FEW):
+		_take_apart()
 	elif not _going.is_empty() and (_sudden or _let_go_in != Engine.get_process_frames()):
 		_let_go(_going.pop_back())
 	elif far_first and (_far_making or not _far_left.is_empty()):
@@ -499,8 +510,14 @@ func _work() -> bool:
 		_making_layers = layers & next.y
 		if _making_layers & 1 << MeshBatcher.MAIN and layers & ~_making_layers & 1 << MeshBatcher.FINE:
 			_bare[number] = true
-		if _making_layers != 0:
+		if _making_layers == 1 << MeshBatcher.FINE and _small.has(number):
+			_making = _small[number]
+			_small.erase(number)
+			_making.make_small()
+		elif _making_layers != 0:
 			_making = CityBlock.new(lots, lots.by_number[number], ground_at, _making_layers, PHONE_PIECE if reach < PHONE else (0 if shadows else PIECE))
+	elif not _apart.is_empty():
+		_take_apart()
 	else:
 		worked = false
 	longest_step = maxi(longest_step, Time.get_ticks_usec() - began)
@@ -548,6 +565,9 @@ func _put_prop() -> void:
 func _finish() -> void:
 	var number: int = _making.block["number"]
 	var root := _making.root
+	if _making_layers & (1 << MeshBatcher.MAIN | 1 << MeshBatcher.FINE) == 1 << MeshBatcher.MAIN:
+		_making.put_away()
+		_small[number] = _making
 	_making = null
 	_layers[number] = int(_layers.get(number, 0)) | _making_layers
 	if _making_layers & 1 << MeshBatcher.FINE:
@@ -558,7 +578,7 @@ func _finish() -> void:
 	_nearest_missing = INF
 	for left in _wanted:
 		if not _built.has(left.x) or _bare.has(left.x):
-			_nearest_missing = minf(_nearest_missing, _off(left.x, _eye))
+			_nearest_missing = minf(_nearest_missing, _in_front.get(left.x, INF))
 	if before:
 		for part in root.get_children():
 			root.remove_child(part)
@@ -573,19 +593,31 @@ func _finish() -> void:
 ## (One in a picture: it is taken apart at the end of it, when nobody counts any more how
 ## long that takes.)
 func _let_go(number: int) -> void:
-	_let_go_in = Engine.get_process_frames()
 	if _built.has(number):
 		if _built[number].visible:
 			_parting[number] = true
 			return
+		_let_go_in = Engine.get_process_frames()
 		block_freed.emit(lots.by_number[number]["at"])
 		_built[number].queue_free()
 		_built.erase(number)
 		_layers.erase(number)
+		_small.erase(number)
 		_bare.erase(number)
 	elif _solid.has(number):
-		_solid[number].queue_free()
+		_apart.append(_solid[number])
 		_solid.erase(number)
+
+
+## Some hundred shapes in one body: all of them at once are a stumble.
+func _take_apart() -> void:
+	var held: Node3D = _apart[-1]
+	var body := held.get_child(0)
+	for n in mini(SHAPES, body.get_child_count()):
+		body.get_child(-1).free()
+	if body.get_child_count() == 0:
+		_apart.pop_back()
+		held.queue_free()
 
 
 ## In full, or what stands in for it: built round you under the title, while the picture is

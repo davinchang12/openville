@@ -204,7 +204,7 @@ func that_fit() -> Array:
 
 ## You ran into somebody's car: they get out, if there is a story of that kind.
 func _on_dented(car: Node3D) -> void:
-	if not _may_begin() or _now - _over_at < CATCH_BREATH or car.on_call or car.police or car.hunt or not car.rounds.is_empty() or car.def.get("rider_visible", false):
+	if not can_process() or not _may_begin() or _now - _over_at < CATCH_BREATH or car.on_call or car.police or car.hunt or not car.rounds.is_empty() or car.def.get("rider_visible", false):
 		return
 	for what: Dictionary in Content.kinds("events").values():
 		if what["place"] == "knock" and _now - _last.get(what["id"], -INF) > SAME_AGAIN * 0.25:

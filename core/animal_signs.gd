@@ -97,7 +97,7 @@ var _read: Dictionary = {}  # a kind of animal -> when a print of it was read
 func setup(p_world: Node) -> void:
 	world = p_world
 	wildlife = world.get_node("Wildlife")
-	_dice.randomize()
+	_dice.seed = randi()
 	var square := PlaneMesh.new()
 	square.size = Vector2.ONE
 	var look := ShaderMaterial.new()

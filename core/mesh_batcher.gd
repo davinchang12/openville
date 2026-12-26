@@ -35,7 +35,12 @@ var layers := 1 << MAIN | 1 << FINE | 1 << FAR | 1 << SHADE
 ## About how many vertices a surface may have before the next one is begun; 0 for no end to
 ## it. Handing one over is a single piece of work, the longer the bigger it is.
 var most := 0
+## Whether parts are only noted down by put(), for whoever has them put together a few at a time
+## (put_noted()): some hundred of a house at once are too long for a picture.
+var notes := false
 
+var _noted: Array[Array] = [[], [], [], []]  # by layer
+var _next_noted := PackedInt32Array([0, 0, 0, 0])
 var _full: Array[Array] = [[], [], [], []]  # by layer: [material, surface] of those
 var _built_now: Array[Surface] = [null, null, null, null]  # by layer: the one of Materials.BUILT
 
@@ -143,6 +148,37 @@ func put(shape: Array, xform: Transform3D, color: Color, kind: String, layer := 
 			layer = FINE
 	if layers & 1 << layer == 0:
 		return
+	if notes:
+		_noted[layer].append([shape, xform, color, kind, glow])
+	else:
+		_put(shape, xform, color, kind, layer, glow)
+
+
+## Puts together so many of the parts that were noted down for a layer.
+func put_noted(layer: int, many: int) -> void:
+	var noted := _noted[layer]
+	var until := mini(_next_noted[layer] + many, noted.size())
+	for k in range(_next_noted[layer], until):
+		var part: Array = noted[k]
+		_put(part[0], part[1], part[2], part[3], layer, part[4])
+	_next_noted[layer] = until
+	if until == noted.size():
+		noted.clear()
+		_next_noted[layer] = 0
+
+
+func has_noted(layer: int) -> bool:
+	return not _noted[layer].is_empty()
+
+
+## What was put together for a layer is a mesh somewhere, and not needed here any more.
+func forget(layer: int) -> void:
+	_layers[layer].clear()
+	_full[layer].clear()
+	_built_now[layer] = null
+
+
+func _put(shape: Array, xform: Transform3D, color: Color, kind: String, layer: int, glow: Color) -> void:
 	part_count += 1
 	if layer == SHADE:
 		_surface(Materials.shade_material(), layer, shape[0].size()).add(shape, xform, color)

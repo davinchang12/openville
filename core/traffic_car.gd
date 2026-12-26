@@ -1348,7 +1348,8 @@ func _along(delta: float) -> void:
 			global_position += dir * step - _out + out
 			_out = out
 	var turned := get_rotation().y
-	if absf(angle_difference(turned, heading)) > 0.0002:
+	# (Its wheels turn it, not the spot it stands on: stopped halfway through a turn it stays so.)
+	if step != 0.0 and absf(angle_difference(turned, heading)) > 0.0002:
 		rotation.y = lerp_angle(turned, heading, minf(1.0, 8.0 * delta))
 	if _on_two:
 		_model.rotation.z = clampf(atan2(speed * wrapf(get_rotation().y - turned, -PI, PI) / delta, 9.8), -0.7, 0.7)
