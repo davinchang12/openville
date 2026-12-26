@@ -48,8 +48,8 @@ func run(look: Node) -> void:
 	await _shot_dead()
 	await _punched("punch", 25.0)
 	await _punched("knocked_out", 200.0)
-	await _up("rise_back", PI * 0.5)
-	await _up("rise_front", -PI * 0.5)
+	await _up("rise_back", PI * 0.5, true)
+	await _up("rise_front", -PI * 0.5, false)
 	await _off_a_bike()
 	_clear()
 	_floor([[-6.0, 0.75, EDGE], [0.75, 12.0, 0.0]])
@@ -123,10 +123,10 @@ func _ground(p: Vector3) -> float:
 
 # --- Who falls ------------------------------------------------------------------------------------
 
-func _someone(faces: float) -> Node3D:
+func _someone(faces: float, who := 7) -> Node3D:
 	await _look._wait(3)
 	var one := Someone.new()
-	one.setup(&"pedestrian", _look._main.region.get("city", {}), Vector2i.ZERO, 0, 1, {"shirt": "red", "pants": "denim", "skin": "skin_tan", "who": 7})
+	one.setup(&"pedestrian", _look._main.region.get("city", {}), Vector2i.ZERO, 0, 1, {"shirt": "red", "pants": "denim", "skin": "skin_tan", "who": who})
 	one.ground = _ground
 	one.fighter = false
 	one.needed = true
@@ -168,16 +168,22 @@ func _from(x: float) -> Node3D:
 	return who
 
 
-func _up(shot_name: String, faces: float) -> void:
-	var one: Node3D = await _someone(faces)
-	one.struck(Vector3(6.5, 0, 0), null)
-	await _look._wait(60)
-	for i in 300:
-		if one._state_time < 1.12 and not one._airborne:
-			break
-		await _look._wait(1)
-	await _strip(shot_name, one, MOMENTS["rise"], func() -> void: pass)
-	one.free()
+## Off the back or off the front: whoever comes to lie that way.
+func _up(shot_name: String, faces: float, on_back: bool) -> void:
+	for who in range(1, 12):
+		var one: Node3D = await _someone(faces, who)
+		one.struck(Vector3(6.5, 0, 0), null)
+		await _look._wait(60)
+		for i in 300:
+			if one._state_time < 1.12 and not one._airborne:
+				break
+			await _look._wait(1)
+		var backwards: float = one._body._pelvis.global_basis.z.normalized().y
+		if (backwards < -0.6 if on_back else backwards > 0.6) or who == 11:
+			await _strip(shot_name, one, MOMENTS["rise"], func() -> void: pass)
+			one.free()
+			return
+		one.free()
 
 
 ## You, off a motorbike that stops dead.

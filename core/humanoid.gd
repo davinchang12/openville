@@ -312,6 +312,7 @@ var _jolt_is: Array[Quaternion] = []
 ## Getting up: in how long (s), and how far they are.
 var _rises_in := 0.0
 var _risen := 1.0
+var _rises_from := 0.0  # m: as low as the lowest of them lay
 ## Which way they faced and how fast they went a moment ago, and the push of a start or a stop.
 var _faced := NAN
 var _went := 0.0
@@ -939,7 +940,7 @@ func _process(delta: float) -> void:
 		return
 	if _risen < 1.0:
 		_rise_on(delta)
-	if _blend < 1.0:
+	elif _blend < 1.0:
 		_blend = minf(1.0, _blend + delta / _change)
 		_show()
 	if _behind != 0.0 and not on_their_feet():
@@ -1350,19 +1351,33 @@ func rise(seconds: float) -> void:
 		_turn_under(atan2(-faces.x, -faces.z))
 	_loose = true
 	set_pose(RISING[0] if on_back else RISING[1])
-	_change = minf(0.45, seconds * 0.4)
+	_change = seconds * 0.6
 	_rises_in = seconds
 	_risen = 0.0
+	_rises_from = minf(_lowest(), 0.0)
 
 
 func _rise_on(delta: float) -> void:
 	_risen = minf(1.0, _risen + delta / _rises_in)
 	if not pose in RISING:
-		_risen = 1.0
+		_risen = 1.0  # (on into something else, from the next picture)
 		return
 	_stage_at(_risen)
-	if _blend >= 1.0:
-		_show()
+	_blend = minf(1.0, _blend + delta / _change)
+	_show()
+	# (Between how they lay and how one sits up a hand or a knee would go through the ground.)
+	_pelvis.position.y += maxf(0.0, lerpf(_rises_from, 0.0, _risen) - _lowest())
+
+
+## How high the lowest of the hands, knees and feet is over the ground they stand on (m), less how
+## thick it is.
+func _lowest() -> float:
+	var least := INF
+	for i in 2:
+		least = minf(least, (_pelvis.transform * _pelvis.get_bone_global_pose(Body.SHIN_L + i).origin).y - 0.05)
+		least = minf(least, (_pelvis.transform * _pelvis.get_bone_global_pose(Body.FOOT_L + i).origin).y - Body.ANKLE + 0.02)
+		least = minf(least, (_pelvis.transform * (_pelvis.get_bone_global_pose(Body.FORE_L + i) * Vector3(0.0, -0.34, 0.0))).y - 0.02)
+	return least
 
 
 ## Hit, and on their feet: the back gives the way of the blow, `way`, the shoulder on that side goes

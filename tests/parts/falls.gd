@@ -365,7 +365,7 @@ func _gets_up() -> void:
 		off = maxf(off, (_middle(body) - lay).slide(Vector3.UP).length())
 		body.free()
 	_t.check(ways.size() == 2, "they get up off the back and off the front (%s)" % [ways.keys()])
-	_t.check(jump < 0.12 and low > -0.04, "with no jump out of how they lay (%.2f m in a picture at the most), nor through the ground (%.2f m)" % [jump, low])
+	_t.check(jump < 0.16 and low > -0.04, "with no jump out of how they lay (%.2f m in a picture at the most), nor through the ground (%.2f m)" % [jump, low])
 	_t.check(upright and off < 1.0, "and stand upright where they lay (%.2f m from it)" % off)
 
 

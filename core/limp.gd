@@ -62,15 +62,21 @@ const ARCHES := -0.33
 ## "legs": how much faster than the middle what is as low as the feet goes, and what is high as
 ## much slower (a bumper takes the legs away; who comes off a motorbike goes over the handlebars;
 ## a fist finds the head). "turns", "rolls": how fast somebody turns to one side with it (rad/s).
-## "tone": how long before the joints have nothing in them any more (s). "folds": the knees give
-## (m/s). "pull": how much of the pull there is.
+## "tone": how long before the joints have nothing in them any more (s). "folds": the knees give;
+## "flings": the arms fly out; "kicks": one leg goes ahead of the other (m/s). "pull": how much of
+## the pull there is.
 const HOW := {
-	&"struck": {"legs": 0.45, "turns": 1.7, "rolls": 1.4, "tone": 0.5, "folds": 0.0, "pull": 1.0},
-	&"off": {"legs": -0.30, "turns": 1.6, "rolls": 2.0, "tone": 0.6, "folds": 0.0, "pull": 1.0},
-	&"blow": {"legs": -0.9, "turns": 1.3, "rolls": 0.5, "tone": 0.35, "folds": 1.0, "pull": 0.12},
-	&"shot": {"legs": -0.8, "turns": 0.9, "rolls": 0.4, "tone": 0.22, "folds": 1.3, "pull": 0.12},
+	&"struck": {"legs": 0.45, "turns": 1.7, "rolls": 1.4, "tone": 0.2, "folds": 0.0, "flings": 2.4, "kicks": 4.0, "pull": 1.0},
+	&"off": {"legs": -0.30, "turns": 1.6, "rolls": 2.0, "tone": 0.35, "folds": 0.0, "flings": 1.2, "kicks": 2.4, "pull": 1.0},
+	&"blow": {"legs": -0.9, "turns": 1.3, "rolls": 0.5, "tone": 0.3, "folds": 1.0, "flings": 1.4, "kicks": 0.0, "pull": 0.12},
+	&"shot": {"legs": -0.8, "turns": 0.9, "rolls": 0.4, "tone": 0.18, "folds": 1.3, "flings": 0.9, "kicks": 0.0, "pull": 0.12},
 }
-const SPINS := 6.5  # rad/s, at the most
+## Head over heels no faster than this (rad/s), and no further than this until they are down (radians).
+const SPINS := 6.5
+const SPINS_OVER := 1.7
+## Knees that stand up fall over to one side (m/s², over this high, m): nobody balances them.
+const FLOPS := 4.0
+const FLOPS_OVER := 0.22
 
 const STEP := 1.0 / 60.0
 ## Steps in one picture at the most. (Slower than that, it falls slower.)
@@ -146,6 +152,7 @@ var _drawn_up := PackedFloat32Array()
 var _pressed := PackedFloat32Array()
 var _quiet := 0.0
 var _tone := 1.0
+var _flops := 1.0
 ## What is under each point, and the wall by it, as a plane; and where it last was clear.
 var _up := PackedVector3Array()
 var _level := PackedFloat32Array()
@@ -268,11 +275,15 @@ func _send(going: Vector3, own: float) -> void:
 	var fast := _sent.length()
 	var legs: float = _how["legs"]
 	if fast > 0.1:
-		legs = signf(legs) * minf(absf(legs), SPINS * half / fast)
+		legs = signf(legs) * minf(absf(legs), minf(SPINS, SPINS_OVER / maxf(0.1, 2.0 * going.y / GRAVITY)) * half / fast)
 	var hips := _frame(_p[HIP_L], _p[HIP_R], _p[WAIST])
+	var chest := _frame(_p[SHOULDER_L], _p[SHOULDER_R], _p[SHOULDER_L] + _p[SHOULDER_R] - _p[WAIST])
 	var to_side := own * 2.0 - 1.0
 	var spin := Vector3.UP * to_side * float(_how["turns"]) + _sent.normalized() * (0.3 + absf(to_side)) * signf(to_side) * float(_how["rolls"])
+	_flops = signf(to_side) if to_side != 0.0 else 1.0
 	var folds: float = _how["folds"]
+	var flings: float = _how["flings"]
+	var kicks: float = _how["kicks"]
 	for i in POINTS:
 		var way := _sent * (1.0 + legs * clampf((middle.y - _p[i].y) / half, -1.0, 1.0)) + spin.cross(_p[i] - middle)
 		way.y += going.y
@@ -281,6 +292,14 @@ func _send(going: Vector3, own: float) -> void:
 				way -= hips.z * folds * (0.9 + 0.7 * own if i == KNEE_L else 1.6 - 0.7 * own)
 			elif i == HIP_L or i == HIP_R:
 				way += hips.z * folds * 0.35
+		if i >= KNEE_L:
+			var left := i % 2 == 0
+			var out := -1.0 if left else 1.0
+			var theirs := own if left else 1.0 - own
+			if i >= ELBOW_L:
+				way += (chest.x * out * 0.8 - chest.z * 0.6) * flings * (0.6 + 0.8 * theirs) * (1.0 if i >= HAND_L else 0.6)
+			else:
+				way += chest.x * out * kicks * 0.25 - chest.z * kicks * (own * 1.3 - 0.3 if left else 1.0 - own * 1.3) * (1.0 if i <= KNEE_R else -0.6)
 		_q.append(_p[i] - way * STEP)
 
 
@@ -336,9 +355,13 @@ func _step(going: Vector3) -> void:
 		down_for += STEP
 	var keeps := 0.998 if down_for < SLOWED_AFTER else maxf(0.8, 0.998 - (down_for - SLOWED_AFTER) * 0.13)
 	var had := 0.0
+	var side := (p[HIP_R] - p[HIP_L]).normalized() * (_flops * FLOPS * STEP * STEP)
+	side.y = 0.0
 	for i in POINTS:
 		var at := p[i]
 		var v := (at - q[i]) * keeps + falls
+		if down_for >= 0.0 and (i == KNEE_L or i == KNEE_R) and at.dot(_up[i]) - _level[i] > FLOPS_OVER:
+			v += side
 		if at.y < _water:
 			v = v * 0.93 + Vector3(0.0, GRAVITY * STEP * STEP * 1.3 * minf((_water - at.y) / 0.15, 1.0), 0.0)
 		q[i] = at
@@ -414,6 +437,8 @@ func _give_slowly(p: PackedVector3Array, q: PackedVector3Array) -> void:
 
 
 func _keep_room(p: PackedVector3Array, eased: float) -> void:
+	# (On their front the legs lie straight.)
+	var prone := (p[HIP_R] - p[HIP_L]).cross(p[WAIST] - p[HIP_L]).y > 0.3 * 0.184 * 0.14 * _size * _size
 	for k in _least.size():
 		var one: Array = ROOM[k]
 		var a: int = one[0]
@@ -425,7 +450,7 @@ func _keep_room(p: PackedVector3Array, eased: float) -> void:
 		var limb := k - 7
 		var is_limb := limb >= 0 and limb < 4
 		if is_limb:
-			most = lerpf(most, _drawn_up[limb], eased)
+			most = lerpf(most, _drawn_up[limb], eased if limb > 1 or not prone else 0.0)
 		if far >= least * least and far <= most * most:
 			continue
 		far = sqrt(far)
@@ -471,7 +496,7 @@ func _bend_as_joints_do(p: PackedVector3Array) -> void:
 			p[KNEE_L + i] += off * 0.7
 			p[HIP_L] -= off * 0.15
 			p[HIP_R] -= off * 0.15
-		_hinge(p, HIP_L + i, KNEE_L + i, ANKLE_L + i, hips, -1.0, 0.5)
+		_hinge(p, HIP_L + i, KNEE_L + i, ANKLE_L + i, hips, -1.0, 0.38)
 		var arm := _long[10 + i]
 		way = (p[ELBOW_L + i] - p[SHOULDER_L + i]) / arm
 		off = Vector3.ZERO
@@ -656,7 +681,7 @@ func bend(bones: Skeleton3D) -> void:
 	var nod := Quaternion(Vector3.UP, (from_chest * (p[HEAD] - p[WAIST] - chest * _neck)).normalized())
 	bones.set_bone_pose_rotation(Body.HEAD, Quaternion.IDENTITY.slerp(nod, minf(1.0, 0.95 / maxf(nod.get_angle(), 0.01))))
 	for i in 2:
-		var thigh := _limb_turn(i, from_hips, p[HIP_L + i], p[KNEE_L + i], p[ANKLE_L + i], -1.0, 0.8)
+		var thigh := _limb_turn(i, from_hips, p[HIP_L + i], p[KNEE_L + i], p[ANKLE_L + i], -1.0, 1.2)
 		var shin := Quaternion(Vector3.RIGHT, -_folded(thigh, i, from_hips, p[KNEE_L + i], p[ANKLE_L + i], -1.0, 2.4))
 		bones.set_bone_pose_rotation(Body.THIGH_L + i, thigh)
 		bones.set_bone_pose_rotation(Body.SHIN_L + i, shin)
