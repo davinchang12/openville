@@ -392,6 +392,7 @@ func setup(p_role: StringName, cfg: Dictionary, p_block: Vector2i, start_index: 
 
 func _ready() -> void:
 	_wanted = get_tree().get_first_node_in_group("wanted")
+	_body.comes_round = true
 
 
 ## A place of their own on their block: they stand at the first point of `way` facing

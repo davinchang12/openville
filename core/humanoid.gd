@@ -64,8 +64,13 @@ var twist := 0.0
 ## Leans and turns of itself with how it goes, seen close by. (Not you: your weight is
 ## core/player.gd's.)
 var weighs := true
-## How fast the legs take up a new speed (m/s each second).
+## How fast the legs take up a new speed (m/s each second). (Out of one they come with a last
+## step or two, SETTLES.)
 var pick_up := PICK_UP
+## Whoever has this body (core/person.gd) looks another way from one step to the next: the body
+## comes round to it after, stepping, and not all at once. It is then its owner's child, and
+## nobody else turns it.
+var comes_round := false
 ## Arms held forward, holding something in front of the chest.
 var carrying := false:
 	set(value):
@@ -109,6 +114,13 @@ const TIPPED := {"down": 90.0, "prone": -90.0, "sunbathe": 90.0}
 const CHANGE := 0.22
 const GET_UP := 0.5
 const PICK_UP := 16.0
+const SETTLES := 26.0
+## Coming round (rad/s): at the most, and the last little of it. On the spot the feet step
+## meanwhile as if going this fast (m/s).
+const ROUND := Vector2(6.5, 1.2)
+const ON_THE_SPOT := 0.5
+## Not moved for so many pictures (at the wheel, asleep), it does not know which way that was.
+const UP_TO_DATE := 12
 ## Further from the eye than the first of these a body moves every second frame, than the
 ## second every third.
 const FAR := [28.0, 50.0]
@@ -254,6 +266,12 @@ var _how := {}
 ## Whether they are drawn as somebody close by, and what is still being made of that.
 var _close := false
 var _nearer: Body.Near
+## How far the body has yet to come round (radians), and which way its owner looked last.
+var _behind := 0.0
+var _owner_faced := NAN
+var _kept_up := false
+## The speed they were last given.
+var _asked := 0.0
 ## Which way they faced and how fast they went a moment ago, and the push of a start or a stop.
 var _faced := NAN
 var _went := 0.0
@@ -647,6 +665,8 @@ func set_pose(p_pose: String) -> void:
 	pose = p_pose
 	if _pelvis == null:
 		return
+	if comes_round:
+		_come_round(0.0)
 	_from.clear()
 	for bone in Body.BONES:
 		_from.append(_pelvis.get_bone_pose_rotation(bone))
@@ -735,6 +755,8 @@ func _to_grip(out: Array[Quaternion], i: int) -> Vector3:
 ## At once in the pose they were going into.
 func settle() -> void:
 	_blend = 1.0
+	if comes_round:
+		_look_that_way()
 	_show()
 
 
@@ -856,6 +878,8 @@ func _process(delta: float) -> void:
 	if _blend < 1.0:
 		_blend = minf(1.0, _blend + delta / _change)
 		_show()
+	if _behind != 0.0 and not _on_their_feet():
+		_come_round(delta)  # (sitting down, say)
 	if _punch > 0.0:
 		_punch = maxf(0.0, _punch - delta / _slower)
 		var out := minf(1.0, (PUNCH_OUT + PUNCH_BACK - _punch) / PUNCH_OUT) if _punch > PUNCH_BACK else _punch / PUNCH_BACK
@@ -870,7 +894,7 @@ func _process(delta: float) -> void:
 	if _watched or _turned != Vector2.ZERO:
 		_turn_head(delta)
 		_show_face()
-	if _blend >= 1.0 and _punch <= 0.0 and not speaking() and _watched == null and _turned == Vector2.ZERO:
+	if _blend >= 1.0 and _punch <= 0.0 and not speaking() and _watched == null and _turned == Vector2.ZERO and (_behind == 0.0 or _on_their_feet()):
 		set_process(false)
 
 
@@ -921,7 +945,9 @@ func rest_arms() -> void:
 func animate(speed: float, delta: float) -> void:
 	if _pelvis == null or not _on_their_feet():
 		return
-	_moved_in = Engine.get_process_frames()
+	var now := Engine.get_process_frames()
+	_kept_up = now - _moved_in < UP_TO_DATE
+	_moved_in = now
 	_since += delta
 	_frame += 1
 	if _frame % _every != 0 or (Screen.sparing and _may_wait()):
@@ -935,9 +961,18 @@ func animate(speed: float, delta: float) -> void:
 		var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
 		var far := camera.get_global_position().distance_to(get_global_position()) if camera else 0.0
 		_every = 1 if far < FAR[0] else (2 if far < FAR[1] else 3)
+	if comes_round:
+		if _every == 1 and _kept_up:
+			_come_round(delta)
+		else:
+			_look_that_way()
 	if _close and weighs:
 		_carry_weight(speed, delta)
-	_pace = move_toward(_pace, speed, pick_up * delta)
+	var keeps_on := speed == _asked
+	_asked = speed
+	# (Coming round where they stand, they step.)
+	var goes := ON_THE_SPOT if speed == 0.0 and absf(_behind) > 0.3 else speed
+	_pace = move_toward(_pace, goes, (pick_up if goes > _pace else minf(pick_up, SETTLES)) * delta)
 	if (_pace > RUNS) != _runs:
 		_runs = not _runs
 		close_hands()
@@ -959,7 +994,7 @@ func animate(speed: float, delta: float) -> void:
 	var at := 0
 	var step := 0
 	var share := 0.0
-	if _pace == speed and speed >= Motion.SPEEDS[0]:
+	if keeps_on and _pace == speed and speed >= Motion.SPEEDS[0]:
 		var key := speed + (100.0 if crouched else 0.0)
 		if _gait_for != key:
 			_gait = Motion.steady(speed, crouched, _manner)
@@ -1025,6 +1060,29 @@ func animate(speed: float, delta: float) -> void:
 		_to[Body.HEAD] = _to[Body.HEAD] * Quaternion(Vector3.UP, twist * 0.45)
 	_hold()
 	_show()
+
+
+## After whoever has this body, which way they look now. Aiming and falling do not wait.
+func _come_round(delta: float) -> void:
+	var faces: float = get_parent_node_3d().rotation.y
+	var lost := delta == 0.0 and Engine.get_process_frames() - _moved_in >= UP_TO_DATE
+	if lost or is_nan(_owner_faced) or pose.begins_with("aim") or pose in ["thrown", "down", "prone"]:
+		_look_that_way()
+		return
+	if faces != _owner_faced:
+		_behind = wrapf(_behind + _owner_faced - faces, -PI, PI)
+		_owner_faced = faces
+	elif _behind == 0.0:
+		return
+	_behind = move_toward(_behind, 0.0, clampf(absf(_behind) * 12.0, ROUND.y, ROUND.x) * delta)
+	rotation.y = _behind
+
+
+func _look_that_way() -> void:
+	_owner_faced = get_parent_node_3d().rotation.y
+	if _behind != 0.0:
+		_behind = 0.0
+		rotation.y = 0.0
 
 
 ## Whom nothing else moves (at a till, on a bench) breathes all the same while they are seen
