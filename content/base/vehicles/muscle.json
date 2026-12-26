@@ -26,68 +26,94 @@
 		"box": [[-0.945, 0.008, -2.41], [0.945, 1.357, 2.32]],
 		"seats": [[-0.38, 0.42, 0.3], [0.38, 0.42, 0.3]],
 		"parts": [
-			{"type": "loft", "color": "brick", "material": "carpaint", "corner": 0.34, "points": 18, "open": true, "arches": [[-1.46, 0.335, 0.4], [1.36, 0.345, 0.41]],
+			{"type": "loft", "color": "brick", "material": "carpaint", "profile": "hips", "open": true, "arches": [[-1.46, 0.335, 0.378], [1.36, 0.345, 0.39]], "lip": [0.034, 0.016], "well": {"from": -0.6, "to": 1.36, "floor": 0.25, "wall": 0.2246, "color": "dark", "material": "cloth"},
 				"sections": [
-					[-2.4, 0.66, 0.62, 0.34, 0.7], [-2.37, 0.8, 0.77, 0.28, 0.76], [-2.28, 0.87, 0.84, 0.24, 0.81], [-2.0, 0.91, 0.88, 0.21, 0.86],
-					[-1.4, 0.925, 0.89, 0.2, 0.92], [-0.6, 0.92, 0.88, 0.2, 0.945], [0.3, 0.92, 0.88, 0.2, 0.955], [1.0, 0.945, 0.91, 0.2, 0.98],
-					[1.6, 0.945, 0.9, 0.21, 1.0], [2.05, 0.9, 0.86, 0.24, 1.0], [2.24, 0.84, 0.81, 0.28, 0.985], [2.3, 0.75, 0.73, 0.32, 0.95]
+					[-2.4, 0.76, 0.72, 0.33, 0.7], [-2.375, 0.83, 0.8, 0.28, 0.755], [-2.29, 0.88, 0.855, 0.245, 0.81], [-2.1, 0.91, 0.885, 0.215, 0.85], [-1.8, 0.925, 0.9, 0.2, 0.885],
+					[-1.4, 0.93, 0.9, 0.2, 0.92], [-0.7, 0.915, 0.88, 0.2, 0.945], [0.2, 0.915, 0.88, 0.2, 0.955], [0.8, 0.935, 0.9, 0.2, 0.975], [1.36, 0.955, 0.92, 0.2, 1.0],
+					[1.8, 0.94, 0.9, 0.21, 1.01], [2.12, 0.9, 0.865, 0.235, 1.01], [2.25, 0.85, 0.82, 0.27, 0.985], [2.31, 0.79, 0.76, 0.31, 0.94]
 				],
 				"marks": [
-					{"from": "side", "shape": [[-0.62, 0.27], [0.52, 0.95]], "color": "brick", "material": "carpaint", "role": "door"},
+					{"from": "side", "shape": [[-0.62, 0.26], [0.52, 0.955]], "color": "brick", "material": "carpaint", "role": "door"},
 					{"from": "top", "shape": [[-0.8, -2.2], [0.8, -0.75]], "color": "brick", "material": "carpaint", "role": "hood", "depth": [0.75, 9]},
-					{"from": "front", "shape": [[-1.4, 0.15], [1.4, 0.5]], "color": "brick", "material": "carpaint", "role": "front_bumper", "depth": [-9, -2.05]},
-					{"from": "back", "shape": [[-1.4, 0.15], [1.4, 0.5]], "color": "brick", "material": "carpaint", "role": "rear_bumper", "depth": [2.0, 9]},
-					{"from": "front", "shape": [[-0.88, 0.54], [0.88, 0.54], [0.86, 0.77], [-0.86, 0.77]], "color": "dark", "material": "plastic", "depth": [-9, -2.24]},
-					{"from": "front", "shape": [[0.6, 0.58], [0.72, 0.55], [0.83, 0.6], [0.83, 0.71], [0.72, 0.76], [0.6, 0.71]], "color": "headlight", "material": "light", "mirror": true, "role": "head_lamp", "depth": [-9, -2.15]},
-					{"from": "front", "shape": [[-0.5, 0.645], [0.5, 0.66]], "color": "chrome", "material": "metal"},
-					{"from": "front", "shape": [[-0.8, 0.42], [0.8, 0.48]], "color": "chrome", "material": "metal", "depth": [-9, -2.1]},
-					{"from": "front", "shape": [[-0.18, 0.3], [0.18, 0.39]], "color": "white", "material": "plastic"},
-					{"from": "front", "shape": [[-0.8, 0.2], [0.8, 0.27]], "color": "dark", "material": "plastic"},
-					{"from": "back", "shape": [[-0.84, 0.66], [0.84, 0.88]], "color": "dark", "material": "plastic", "depth": [2.18, 9]},
-					{"from": "back", "shape": [[0.24, 0.7], [0.41, 0.7], [0.41, 0.84], [0.24, 0.84]], "color": "ketchup", "material": "light", "mirror": true, "role": "tail_lamp", "depth": [2.1, 9]},
-					{"from": "back", "shape": [[0.45, 0.7], [0.62, 0.7], [0.62, 0.84], [0.45, 0.84]], "color": "ketchup", "material": "light", "mirror": true, "role": "tail_lamp", "depth": [2.1, 9]},
-					{"from": "back", "shape": [[0.66, 0.7], [0.86, 0.7], [0.86, 0.84], [0.66, 0.84]], "color": "ketchup", "material": "light", "mirror": true, "role": "tail_lamp", "depth": [2.1, 9]},
-					{"from": "back", "shape": [[-0.18, 0.5], [0.18, 0.59]], "color": "white", "material": "plastic"},
-					{"from": "back", "shape": [[-0.8, 0.4], [0.8, 0.46]], "color": "chrome", "material": "metal", "depth": [2.05, 9]},
-					{"from": "side", "shape": [[-0.94, 0.2], [1.04, 0.26]], "color": "dark", "material": "plastic"},
-					{"from": "side", "shape": [[-0.63, 0.26], [-0.63, 0.92], [-0.617, 0.92], [-0.617, 0.26]], "color": "dark", "material": "plastic"},
-					{"from": "side", "shape": [[0.52, 0.26], [0.52, 0.94], [0.533, 0.94], [0.533, 0.26]], "color": "dark", "material": "plastic"},
-					{"from": "side", "shape": [[0.34, 0.82], [0.49, 0.85]], "color": "chrome", "material": "metal"},
-					{"from": "top", "shape": [[0.16, -2.3], [0.42, -2.3], [0.42, 2.3], [0.16, 2.3]], "color": "white", "material": "carpaint", "mirror": true, "depth": [0.7, 9]},
-					{"from": "top", "shape": [[-0.72, -0.6], [0.72, 1.85]], "color": "dark", "material": "cloth", "depth": [0.7, 9]}
+					{"from": "front", "shape": [[-1.4, 0.05], [1.4, 0.5]], "color": "brick", "material": "carpaint", "role": "front_bumper", "depth": [-9, -2.05]},
+					{"from": "back", "shape": [[-1.4, 0.05], [1.4, 0.5]], "color": "brick", "material": "carpaint", "role": "rear_bumper", "depth": [2.0, 9]},
+					{"from": "top", "shape": [[0.12, -2.4], [0.36, 2.35]], "color": "white", "material": "carpaint", "mirror": true, "depth": [0.72, 9]},
+					{"from": "front", "shape": [[-0.86, 0.525], [0.86, 0.525], [0.84, 0.7], [-0.84, 0.7]], "color": "dark", "material": "net", "depth": [-9, -2.29], "sunk": 0.035},
+					{"from": "front", "shape": [[0.6278, 0.638], [0.591, 0.6748], [0.539, 0.6748], [0.5022, 0.638], [0.5022, 0.586], [0.539, 0.5492], [0.591, 0.5492], [0.6278, 0.586]], "color": "chrome", "material": "metal", "mirror": true, "depth": [-9, -2.29], "sunk": -0.03},
+					{"from": "front", "shape": [[0.7978, 0.638], [0.761, 0.6748], [0.709, 0.6748], [0.6722, 0.638], [0.6722, 0.586], [0.709, 0.5492], [0.761, 0.5492], [0.7978, 0.586]], "color": "chrome", "material": "metal", "mirror": true, "depth": [-9, -2.29], "sunk": -0.03},
+					{"from": "front", "shape": [[0.6167, 0.6334], [0.5864, 0.6637], [0.5436, 0.6637], [0.5133, 0.6334], [0.5133, 0.5906], [0.5436, 0.5603], [0.5864, 0.5603], [0.6167, 0.5906]], "color": "headlight", "material": "light", "mirror": true, "role": "head_lamp", "depth": [-9, -2.29]},
+					{"from": "front", "shape": [[0.7867, 0.6334], [0.7564, 0.6637], [0.7136, 0.6637], [0.6833, 0.6334], [0.6833, 0.5906], [0.7136, 0.5603], [0.7564, 0.5603], [0.7867, 0.5906]], "color": "white", "material": "light", "mirror": true, "role": "head_lamp", "depth": [-9, -2.29]},
+					{"from": "front", "shape": [[-0.8, 0.42], [0.8, 0.475]], "color": "chrome", "material": "metal", "depth": [-9, -2.29], "sunk": -0.02},
+					{"from": "front", "shape": [[-0.52, 0.275], [0.52, 0.385]], "color": "dark", "material": "net", "sunk": 0.008},
+					{"from": "front", "shape": [[-0.18, 0.288], [0.18, 0.368]], "color": "white", "material": "plate", "sunk": -0.01},
+					{"from": "front", "shape": [[0.6, 0.3], [0.76, 0.31], [0.76, 0.37], [0.62, 0.37]], "color": "dark", "material": "plastic", "mirror": true, "sunk": 0.015},
+					{"from": "back", "shape": [[-0.86, 0.66], [0.86, 0.66], [0.84, 0.885], [-0.84, 0.885]], "color": "dark", "material": "gloss", "depth": [2.12, 9], "sunk": 0.015},
+					{"from": "back", "shape": [[0.27, 0.695], [0.4, 0.695], [0.4, 0.85], [0.27, 0.85]], "color": "ketchup", "material": "light", "mirror": true, "role": "tail_lamp", "depth": [2.12, 9]},
+					{"from": "back", "shape": [[0.445, 0.695], [0.575, 0.695], [0.575, 0.85], [0.445, 0.85]], "color": "ketchup", "material": "light", "mirror": true, "role": "tail_lamp", "depth": [2.12, 9]},
+					{"from": "back", "shape": [[0.62, 0.695], [0.75, 0.695], [0.75, 0.85], [0.62, 0.85]], "color": "ketchup", "material": "light", "mirror": true, "role": "tail_lamp", "depth": [2.12, 9]},
+					{"from": "back", "shape": [[-0.8, 0.42], [0.8, 0.475]], "color": "chrome", "material": "metal", "depth": [2.12, 9], "sunk": -0.02},
+					{"from": "back", "shape": [[-0.7, 0.27], [0.7, 0.39]], "color": "dark", "material": "plastic", "sunk": 0.015},
+					{"from": "back", "shape": [[-0.22, 0.51], [0.22, 0.635]], "color": "dark", "material": "plastic", "sunk": 0.012},
+					{"from": "back", "shape": [[-0.18, 0.525], [0.18, 0.615]], "color": "white", "material": "plate", "sunk": -0.01},
+					{"from": "side", "shape": [[-0.6345, 0.2499], [-0.6255, 0.2501], [-0.6355, 0.9301], [-0.6445, 0.9299]], "color": "dark", "material": "plastic"},
+					{"from": "side", "shape": [[0.5155, 0.2502], [0.5245, 0.2498], [0.5495, 0.9648], [0.5405, 0.9652]], "color": "dark", "material": "plastic"},
+					{"from": "side", "shape": [[-0.63, 0.254], [-0.63, 0.246], [0.52, 0.246], [0.52, 0.254]], "color": "dark", "material": "plastic"},
+					{"from": "side", "shape": [[0.33, 0.8], [0.5, 0.804], [0.5, 0.828], [0.33, 0.824]], "color": "chrome", "material": "metal", "sunk": -0.02},
+					{"from": "side", "shape": [[-1.02, 0.18], [0.9, 0.225]], "color": "dark", "material": "plastic"},
+					{"from": "side", "shape": [[-0.98, 0.55], [-0.76, 0.575], [-0.76, 0.6], [-0.98, 0.585]], "color": "dark", "material": "plastic", "sunk": 0.012},
+					{"from": "side", "shape": [[-0.98, 0.61], [-0.76, 0.632], [-0.76, 0.657], [-0.98, 0.645]], "color": "dark", "material": "plastic", "sunk": 0.012},
+					{"from": "top", "shape": [[0.736, -2.2399], [0.744, -2.2401], [0.784, -0.8001], [0.776, -0.7999]], "color": "dark", "material": "plastic", "mirror": true, "depth": [0.75, 9]},
+					{"from": "top", "shape": [[-0.74, -2.236], [-0.74, -2.244], [0.74, -2.244], [0.74, -2.236]], "color": "dark", "material": "plastic", "depth": [0.75, 9]},
+					{"from": "back", "shape": [[-0.7, 0.9045], [-0.7, 0.8955], [0.7, 0.8955], [0.7, 0.9045]], "color": "dark", "material": "plastic"},
+					{"from": "top", "shape": [[-0.7091, -0.69], [0.7091, -0.69], [0.7171, 0.59], [0.6636, 1.87], [-0.6636, 1.87], [-0.7171, 0.59]], "color": "dark", "material": "cloth", "depth": [0.85, 9]}
 				]},
-			{"type": "loft", "color": "brick", "material": "carpaint", "corner": 0.36, "points": 18, "open": true,
+			{"type": "loft", "color": "brick", "material": "carpaint", "profile": "cabin", "open": true,
 				"sections": [
-					[-0.72, 0.74, 0.72, 0.8, 0.93], [-0.4, 0.8, 0.68, 0.82, 1.13], [-0.08, 0.825, 0.62, 0.82, 1.3], [0.2, 0.83, 0.6, 0.82, 1.35],
-					[0.65, 0.83, 0.59, 0.82, 1.355], [1.05, 0.82, 0.6, 0.82, 1.28], [1.5, 0.78, 0.64, 0.82, 1.12], [1.95, 0.72, 0.68, 0.82, 0.99]
+					[-0.78, 0.74, 0.72, 0.8, 0.93], [-0.46, 0.8, 0.685, 0.82, 1.12], [-0.14, 0.825, 0.635, 0.82, 1.28], [0.12, 0.832, 0.61, 0.82, 1.34], [0.5, 0.835, 0.6, 0.82, 1.357],
+					[0.85, 0.828, 0.6, 0.82, 1.33], [1.15, 0.815, 0.605, 0.82, 1.24], [1.55, 0.78, 0.64, 0.82, 1.11], [2.0, 0.72, 0.68, 0.82, 0.995]
 				],
 				"marks": [
-					{"from": "front", "shape": [[-0.725, 0.95], [0.725, 0.95], [0.605, 1.321], [-0.605, 1.321]], "color": "dark", "material": "plastic"},
-					{"from": "front", "shape": [[-0.69, 0.985], [0.69, 0.985], [0.57, 1.3], [-0.57, 1.3]], "color": "glass"},
-					{"from": "back", "shape": [[-0.58, 1.06], [0.58, 1.06], [0.5, 1.26], [-0.5, 1.26]], "color": "glass"},
-					{"from": "side", "shape": [[-0.44, 0.99], [-0.06, 1.22], [0.2, 1.29], [0.5, 1.3], [0.52, 1.0]], "color": "glass", "role": "driver_window"},
-					{"from": "side", "shape": [[0.62, 1.0], [0.6, 1.295], [0.86, 1.26], [1.02, 1.05]], "color": "glass"},
-					{"from": "top", "shape": [[0.16, -0.05], [0.42, -0.05], [0.42, 1.1], [0.16, 1.1]], "color": "white", "material": "carpaint", "mirror": true, "depth": [1.25, 9]}
+					{"from": "top", "shape": [[0.12, -0.2], [0.36, 1.95]], "color": "white", "material": "carpaint", "mirror": true, "depth": [0.95, 9]},
+					{"from": "front", "shape": [[-0.7, 0.95], [0.7, 0.95], [0.585, 1.312], [-0.585, 1.312]], "color": "dark", "material": "gloss"},
+					{"from": "front", "shape": [[-0.68, 0.968], [0.68, 0.968], [0.565, 1.294], [-0.565, 1.294]], "color": "glass", "seen": "close"},
+					{"from": "back", "shape": [[-0.57, 1.06], [0.57, 1.06], [0.53, 1.28], [-0.53, 1.28]], "color": "dark", "material": "gloss"},
+					{"from": "back", "shape": [[-0.55, 1.075], [0.55, 1.075], [0.51, 1.263], [-0.51, 1.263]], "color": "glass", "seen": "close"},
+					{"from": "side", "shape": [[-0.52, 0.965], [1.0, 0.99], [1.12, 1.03], [0.92, 1.225], [0.72, 1.28], [0.4, 1.297], [0.1, 1.28], [-0.14, 1.21]], "color": "dark", "material": "gloss"},
+					{"from": "side", "shape": [[-0.45, 0.982], [0.5, 0.998], [0.5, 1.28], [0.4, 1.282], [0.11, 1.265], [-0.125, 1.197]], "color": "glass", "role": "driver_window", "seen": "close"},
+					{"from": "side", "shape": [[0.57, 1.0], [0.98, 1.006], [1.05, 1.032], [0.9, 1.21], [0.71, 1.264], [0.57, 1.273]], "color": "glass", "seen": "close"}
 				]},
-			{"type": "wheel", "size": [0.24, 0.67, 0.67], "spokes": 5, "color": "chrome", "offset": [-0.79, 0.335, -1.46], "mirror": true},
-			{"type": "wheel", "size": [0.28, 0.69, 0.69], "spokes": 5, "color": "chrome", "offset": [-0.79, 0.345, 1.36], "mirror": true},
-			{"type": "box", "size": [1.26, 0.36, 3.8], "color": "dark", "offset": [0, 0.42, 0]},
-			{"type": "box", "size": [1.3, 0.16, 0.34], "color": "dark", "material": "plastic", "offset": [0, 0.88, -0.42]},
-			{"type": "box", "size": [0.46, 0.58, 0.12], "color": "dark", "material": "cloth", "offset": [-0.38, 0.71, 0.5696], "rot": [13, 0, 0]},
-			{"type": "box", "size": [0.46, 0.58, 0.12], "color": "dark", "material": "cloth", "offset": [0.38, 0.71, 0.5696], "rot": [13, 0, 0]},
-			{"type": "box", "size": [1.1, 0.42, 0.14], "color": "dark", "material": "cloth", "offset": [0, 0.71, 1.2], "rot": [13, 0, 0]},
-			{"type": "loft", "color": "brick", "material": "carpaint", "corner": 0.6, "points": 8, "offset": [0.94, 1.03, -0.34], "mirror": true,
+			{"type": "wheel", "size": [0.24, 0.67, 0.67], "color": "chrome", "offset": [-0.79, 0.335, -1.46], "mirror": true, "spokes": 5, "style": "star", "rim": 0.66},
+			{"type": "wheel", "size": [0.28, 0.69, 0.69], "color": "chrome", "offset": [-0.79, 0.345, 1.36], "mirror": true, "spokes": 5, "style": "star", "rim": 0.66},
+			{"type": "box", "size": [1.26, 0.07, 4.0], "color": "dark", "offset": [0, 0.235, 0]},
+			{"type": "loft", "color": "brick", "material": "carpaint", "corner": 0.55, "points": 12, "offset": [0.925, 1.03, -0.36], "mirror": true,
 				"sections": [
-					[-0.063, 0.036, 0.036, -0.027, 0.0315], [-0.027, 0.081, 0.0765, -0.0495, 0.054], [0.0315, 0.09, 0.0855, -0.054, 0.0585]
-				]},
-			{"type": "loft", "color": "brick", "material": "carpaint", "corner": 0.5, "points": 10,
-				"sections": [
-					[-1.72, 0.1, 0.09, 0.86, 0.9], [-1.5, 0.2, 0.16, 0.86, 0.985], [-1.1, 0.24, 0.2, 0.86, 1.0], [-0.95, 0.22, 0.18, 0.86, 0.97]
+					[-0.105, 0.025, 0.022, -0.008, 0.02], [-0.085, 0.066, 0.062, -0.04, 0.046], [-0.035, 0.094, 0.088, -0.056, 0.064], [0.03, 0.104, 0.098, -0.062, 0.07],
+					[0.046, 0.098, 0.092, -0.057, 0.065]
 				],
 				"marks": [
-					{"from": "front", "shape": [[-0.16, 0.915], [0.16, 0.97]], "color": "dark", "material": "plastic"}
+					{"from": "back", "shape": [[-0.08, -0.044], [0.08, -0.044], [0.078, 0.052], [-0.078, 0.052]], "color": "chrome", "material": "gloss", "sunk": 0.006}
 				]},
-			{"type": "cylinder", "size": [0.09, 0.14, 0.09], "rot": [90, 0, 0], "color": "chrome", "material": "metal", "offset": [0.6, 0.27, 2.25], "mirror": true}
+			{"type": "loft", "color": "brick", "material": "carpaint", "corner": 0.35, "points": 12,
+				"sections": [
+					[-1.76, 0.2, 0.17, 0.87, 0.925], [-1.72, 0.24, 0.2, 0.87, 0.965], [-1.4, 0.26, 0.21, 0.88, 0.995], [-1.0, 0.25, 0.19, 0.9, 0.985], [-0.86, 0.2, 0.12, 0.9, 0.945]
+				],
+				"marks": [
+					{"from": "front", "shape": [[-0.185, 0.915], [0.185, 0.915], [0.17, 0.953], [-0.17, 0.953]], "color": "dark", "material": "net", "sunk": 0.03}
+				]},
+			{"type": "loft", "color": "brick", "material": "carpaint", "corner": 0.4, "points": 8,
+				"sections": [
+					[2.05, 0.7, 0.7, 0.995, 1.015], [2.2, 0.7, 0.7, 0.985, 1.05], [2.25, 0.69, 0.69, 1.0, 1.045]
+				]},
+			{"type": "seat", "size": [0.5, 0.9, 0.62], "color": "gunmetal", "material": "cloth", "offset": [-0.38, 0.61, 0.34], "shell": "dark"},
+			{"type": "seat", "size": [0.5, 0.9, 0.62], "color": "gunmetal", "material": "cloth", "offset": [0.38, 0.61, 0.34], "shell": "dark"},
+			{"type": "seat", "size": [1.1, 0.86, 0.6], "color": "gunmetal", "material": "cloth", "offset": [0, 0.63, 1.06], "places": 2, "shell": "dark"},
+			{"type": "rounded", "size": [1.36, 0.2, 0.42], "color": "dark", "material": "plastic", "offset": [0, 0.86, -0.44], "radius": 0.06},
+			{"type": "helm", "size": [0.36, 0.36, 0.034], "color": "dark", "material": "plastic", "offset": [-0.38, 0.69, -0.1], "rot": [-24, 0, 0], "driver": true, "seen": "close"},
+			{"type": "rounded", "size": [0.3, 0.09, 0.16], "color": "dark", "material": "plastic", "offset": [-0.38, 0.97, -0.34], "radius": 0.035, "driver": true, "seen": "close"},
+			{"type": "box", "size": [0.52, 0.012, 0.018], "color": "dark", "material": "plastic", "offset": [-0.32, 0.965, -0.72], "rot": [-30, 0, 7], "seen": "close"},
+			{"type": "box", "size": [0.48, 0.012, 0.018], "color": "dark", "material": "plastic", "offset": [0.24, 0.965, -0.72], "rot": [-30, 0, 7], "seen": "close"},
+			{"type": "cylinder", "size": [0.09, 0.16, 0.09], "color": "chrome", "material": "metal", "offset": [0.6, 0.27, 2.25], "rot": [90, 0, 0], "mirror": true},
+			{"type": "cylinder", "size": [0.07, 0.163, 0.07], "color": "dark", "material": "dark", "offset": [0.6, 0.27, 2.25], "rot": [90, 0, 0], "mirror": true, "seen": "close"}
 		]
 	}
 }

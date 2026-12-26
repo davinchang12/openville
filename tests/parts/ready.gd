@@ -24,12 +24,14 @@ func _in_pieces(t: Node) -> void:
 		var count := 0
 		var longest := 0
 		var which := ""
+		var by_kind := {}
 		var done := false
 		while not done:
 			var piece: StringName = pieces._todo[0].get_method()
 			clock = Time.get_ticks_usec()
 			done = pieces.advance(1)
 			var took := Time.get_ticks_usec() - clock
+			by_kind[piece] = by_kind.get(piece, 0) + took
 			if took > longest:
 				longest = took
 				which = piece
@@ -38,7 +40,7 @@ func _in_pieces(t: Node) -> void:
 				and whole.out["bounds"] == pieces.out["bounds"] and whole.out["panels"] == pieces.out["panels"]
 		for i in whole.out["drawn"].size():
 			same = same and Recipe.points_of(whole.out["drawn"][i]["mesh"]) == Recipe.points_of(pieces.out["drawn"][i]["mesh"])
-		t.check(same and count > 20, "%s made in %d pieces is the one made at once (%.1f ms at once, the longest piece %.1f: %s)" % [id, count, at_once, longest / 1000.0, which])
+		t.check(same and count > 20, "%s made in %d pieces is the one made at once (%.1f ms at once, the longest piece %.1f: %s; %s)" % [id, count, at_once, longest / 1000.0, which, by_kind])
 
 
 ## A car painted another color, or driven into a wall, leaves the others of its kind alone.
@@ -72,7 +74,7 @@ func _in_the_world(t: Node) -> void:
 	while not ready._models.is_empty() and frames < 3000:
 		await t.frames(1)
 		frames += 1
-	var missing: Array = ready._kinds().filter(func(id: String) -> bool: return not Content._recipes.has([Content.vehicles[id]["model"], ""]))
+	var missing: Array = ready._kinds().filter(func(id: String) -> bool: return not Content._recipes.has([Content.vehicles[id]["model"], "", Content._side()]))
 	t.check(missing.is_empty() and ready._kinds().size() > 10, "a while into the game every kind of vehicle here is ready before it comes by (%d kinds, %d frames; not: %s)" % [ready._kinds().size(), frames, missing])
 
 	var warmth := ShaderWarmth.new()

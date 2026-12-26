@@ -121,25 +121,35 @@ static func crease(faces: Array[PackedVector3Array], degrees: float) -> Array[Pa
 	var least := cos(deg_to_rad(degrees))
 	var looks := PackedVector3Array()
 	var flat := PackedVector3Array()
-	var meeting := {}  # where -> the faces with a point there
+	var spots := {}  # where -> which of `meeting`
+	var meeting: Array[PackedInt32Array] = []  # the faces with a point at each spot
+	var corners := PackedInt32Array()  # the spot of every point of every face, one after another
 	for f in faces.size():
-		looks.append(outward(faces[f]))
-		flat.append(looks[f].normalized())
+		var look := outward(faces[f])
+		looks.append(look)
+		flat.append(look.normalized())
 		for p in faces[f]:
 			var where := Vector3i((p * 2000.0).round())
-			if not meeting.has(where):
-				meeting[where] = PackedInt32Array()
-			if not meeting[where].has(f):
-				meeting[where].append(f)
+			var spot: int = spots.get(where, -1)
+			if spot < 0:
+				spot = meeting.size()
+				spots[where] = spot
+				meeting.append(PackedInt32Array([f]))
+			elif not meeting[spot].has(f):
+				meeting[spot].append(f)
+			corners.append(spot)
 	var out: Array[PackedVector3Array] = []
+	var corner := 0
 	for f in faces.size():
 		var normals := PackedVector3Array()
-		for p in faces[f]:
+		var way := flat[f]
+		for k in faces[f].size():
 			var sum := Vector3.ZERO
-			for other in meeting[Vector3i((p * 2000.0).round())]:
-				if flat[other].dot(flat[f]) >= least:
+			for other in meeting[corners[corner]]:
+				if flat[other].dot(way) >= least:
 					sum += looks[other]
 			normals.append(sum.normalized())
+			corner += 1
 		out.append(normals)
 	return out
 
@@ -169,6 +179,36 @@ static func hoop(size: Vector3, hole: float, steps := 40) -> Array:
 			var qb := Vector3(b.x * q.x, b.y * q.x, q.y)
 			v.append_array([pa, qa, qb, pa, qb, pb])
 			n.append_array([na, na, nb, na, nb, nb])
+	return [v, n]
+
+
+## A steering wheel that looks along +Z: a rim, a boss and three spokes, in a box of this size.
+static func helm(size: Vector3) -> Array:
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var thick := size.z * 0.5
+	var middle := size.x * 0.5 - thick
+	const ROUND := 18
+	const ACROSS := 5
+	for k in ROUND:
+		for i in ACROSS:
+			var points: Array[Vector3] = []
+			var normals: Array[Vector3] = []
+			for corner: Vector2i in [Vector2i(k, i), Vector2i(k + 1, i), Vector2i(k + 1, i + 1), Vector2i(k, i + 1)]:
+				var out := Vector3(cos(TAU * corner.x / ROUND), sin(TAU * corner.x / ROUND), 0.0)
+				var turn := TAU * corner.y / ACROSS
+				var way := out * cos(turn) + Vector3.BACK * sin(turn)
+				points.append(out * middle + way * thick)
+				normals.append(way)
+			_patch([v, n], points, normals)
+	for angle: float in [0.0, PI, -PI * 0.5]:
+		var along := Vector3(cos(angle), sin(angle), 0.0)
+		var across := Vector3(-along.y, along.x, 0.0) * middle * 0.13
+		_patch([v, n], [across, -across, along * middle - across, along * middle + across], [Vector3.BACK, Vector3.BACK, Vector3.BACK, Vector3.BACK])
+	var boss: Array[Vector3] = []
+	for k in 8:
+		boss.append(Vector3(cos(TAU * k / 8.0) * middle * 0.36, sin(TAU * k / 8.0) * middle * 0.3, thick))
+	_patch([v, n], boss, boss.map(func(_at: Vector3) -> Vector3: return Vector3.BACK))
 	return [v, n]
 
 
