@@ -262,7 +262,7 @@ func _process(delta: float) -> void:
 	else:
 		var clear := _wood.under(long, tilt)
 		var held := _spring.get_hit_length() if _spring.get_hit_length() < _spring.spring_length - 0.05 else clear.x
-		_wood.update(terrain, global_position, global_position + global_basis * Vector3(0.0, -sin(clear.y), cos(clear.y)) * minf(held, clear.x), long, delta, _cut)
+		_wood.update(terrain, global_position, global_position + global_basis * Vector3(0.0, -sin(clear.y), cos(clear.y)) * minf(held, clear.x), -sin(tilt) * long, delta, _cut)
 		clear = _wood.under(long, tilt)
 		_camera.h_offset += _wood.aside.dot(Vector2(global_basis.x.x, global_basis.x.z))
 		long = clear.x + _wood.aside.dot(Vector2(global_basis.z.x, global_basis.z.z))

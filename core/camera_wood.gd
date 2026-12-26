@@ -21,6 +21,7 @@ const SLIDES := 12.0
 const UNDER := 0.3
 const AHEAD := [0.0, 0.25, 0.5]
 const DOWN := 9.0
+const FASTEST := 8.0  # (and down never faster than this, m/s)
 const UP := 1.4
 const WAIT := 0.4
 ## No lower than this from where it turns about you (m), and no nearer than this share.
@@ -58,8 +59,9 @@ func forget(terrain: Node) -> void:
 	_draw_in(terrain, Vector3.INF)
 
 
-## `from`: where the arm begins; `at`: where the camera would be, `long` the arm's length.
-func update(terrain: Node, from: Vector3, at: Vector3, long: float, delta: float, at_once: bool) -> void:
+## `from`: where the arm begins; `at`: where the camera would be; `rises`: how high it wants to be
+## over where the arm begins.
+func update(terrain: Node, from: Vector3, at: Vector3, rises: float, delta: float, at_once: bool) -> void:
 	var here := Vector2(at.x, at.z)
 	if at_once or _was == Vector2.INF or here.distance_to(_was) > 4.0:
 		at_once = true
@@ -76,7 +78,7 @@ func update(terrain: Node, from: Vector3, at: Vector3, long: float, delta: float
 		_look = LOOK
 		_ask(at)
 	_slide(here, delta, at_once)
-	_come_down(from, here, long, delta, at_once)
+	_come_down(from, here, rises, delta, at_once)
 	_draw_in(terrain, at)
 
 
@@ -139,8 +141,8 @@ func _slide(here: Vector2, delta: float, at_once: bool) -> void:
 			aside += (off.normalized() if off.length() > 0.01 else across) * (least - off.length())
 
 
-func _come_down(from: Vector3, here: Vector2, long: float, delta: float, at_once: bool) -> void:
-	var most := long + 1.0
+func _come_down(from: Vector3, here: Vector2, rises: float, delta: float, at_once: bool) -> void:
+	var most := maxf(rises, LOWEST)
 	var least := most
 	for i in range(0, _crowns.size(), 4):
 		var wide := _crowns[i + 2]
@@ -155,7 +157,7 @@ func _come_down(from: Vector3, here: Vector2, long: float, delta: float, at_once
 		lid = least
 	elif least < now:
 		_free = 0.0
-		lid = lerpf(now, least, 1.0 - exp(-DOWN * delta))
+		lid = maxf(lerpf(now, least, 1.0 - exp(-DOWN * delta)), now - FASTEST * delta)
 	else:
 		_free += delta
 		lid = now if _free < WAIT else lerpf(now, least, 1.0 - exp(-UP * delta))

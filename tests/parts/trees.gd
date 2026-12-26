@@ -216,7 +216,10 @@ func _by_car() -> void:
 	t.check(not tree.is_empty(), "a thick one to drive past, too near")
 	if tree.is_empty():
 		return
-	var scraped := await _drive_at(tree, 17.0, car._collider.shape.size.x * 0.5 + tree["thick"] * 0.7)
+	# (It goes by to the right of it: the left side of its box, which need not be as far out as the other.)
+	var left: float = car._collider.shape.size.x * 0.5 - car._box_center.x
+	print("  %s, %.2f m thick; the car %.2f m to its left, %.2f m to its right" % [tree["id"], tree["thick"], left, car._collider.shape.size.x - left])
+	var scraped := await _drive_at(tree, 17.0, left + tree["thick"] * 0.7)
 	print("  with its side: %s" % scraped)
 	t.check(scraped["hit"] > 2.5 and scraped["on"] > 2.0 and scraped["after"] > 6.0, "met with its edge it goes on, thrown aside (%.1f m past it, still %.1f m/s)" % [scraped["on"], scraped["after"]])
 	var slow := await _drive_at(tree, 2.0, 0.0, 5.0, 7.0)
@@ -433,7 +436,8 @@ func _with_the_camera() -> void:
 				if up < plant["top"]:
 					worst["near"] = minf(worst["near"], off - plant["thick"])
 					worst["in"] += int(off < plant["thick"] + 0.05)
-				if _in_its_crown(plant, off, up):
+				# (Where a tree stands so far down a slope that you go through its leaves yourself, so does the camera.)
+				if _in_its_crown(plant, off, up) and you.y - plant["at"].y < plant["kind"].under.y * plant["tall"]:
 					worst["crown"] += 1
 					leaves = "step %d, %s, %.1f m from it, %.1f m up, it is %s, lid %.1f, arm from %.1f" % [i, plant["id"], off, up, Vector2(plant["kind"].under.x * plant["big"], plant["kind"].under.y * plant["tall"]), rig._wood.lid, you.y - plant["at"].y]
 			if last != Vector3.INF:
