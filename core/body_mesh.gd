@@ -443,37 +443,40 @@ static func _make(one: Array) -> RefCounted:
 	return Head.glasses(one[1], one[2], FRAME, DARK)
 
 
-## Somebody seen close by, made a piece at a time.
+## Somebody seen close by, made a piece at a time (`begin`, `go_on`).
 class Near:
 	var mesh: ArrayMesh
-	var _of: String
-	var _left: Array
-	var _whole := Loft.new()
+	var key: String
+	var left: Array
+	var whole := Loft.new()
 
-	func _init(how: Dictionary) -> void:
-		_of = _key(how, true)
-		if _meshes.has(_of):
-			mesh = _meshes[_of]
-			return
-		_left = _list(how, true)
 
-	## The next piece of them. True: that was all, and `mesh` is there.
-	func step() -> bool:
-		if mesh:
-			return true
-		# (What is kept from before takes no time: go on to one that does.)
-		while not _left.is_empty():
-			var one: Array = _left.pop_front()
-			var had := _pieces.has(str(one))
-			_whole.add(_piece(one))
-			if not had and not _left.is_empty():
-				return false
-		mesh = _whole.mesh([])
-		_meshes[_of] = mesh
-		_near.append(_of)
-		while _near.size() > NEAR_KEPT:
-			_meshes.erase(_near.pop_front())
+static func begin(how: Dictionary) -> Near:
+	var out := Near.new()
+	out.key = _key(how, true)
+	out.mesh = _meshes.get(out.key)
+	if out.mesh == null:
+		out.left = _list(how, true)
+	return out
+
+
+## The next piece of them. True: that was all, and `mesh` is there.
+static func go_on(one: Near) -> bool:
+	if one.mesh:
 		return true
+	# (What is kept from before takes no time: go on to one that does.)
+	while not one.left.is_empty():
+		var piece: Array = one.left.pop_front()
+		var had: bool = _pieces.has(str(piece))
+		one.whole.add(_piece(piece))
+		if not had and not one.left.is_empty():
+			return false
+	one.mesh = one.whole.mesh([])
+	_meshes[one.key] = one.mesh
+	_near.append(one.key)
+	while _near.size() > NEAR_KEPT:
+		_meshes.erase(_near.pop_front())
+	return true
 
 
 ## So many bodies are kept for whoever is dressed as one was, and so many pieces of those close
@@ -488,8 +491,8 @@ static var _fine: Array[String] = []
 
 ## All of them there, now: for a picture, a mirror, a test.
 static func near(how: Dictionary) -> ArrayMesh:
-	var one := Near.new(how)
-	while not one.step():
+	var one := begin(how)
+	while not go_on(one):
 		pass
 	return one.mesh
 
@@ -944,7 +947,7 @@ static func _collar(woman: bool, top: String) -> Loft:
 				for i in 33:
 					var turn := lerpf(open, TAU - open, i / 32.0)
 					# Out of the shirt, up, over, and down inside.
-					var wide := 1.0 + [0.02, 0.05, 0.04, -0.01, -0.05, -0.06][k] + fat * [4.0, 9.0, 8.0, 3.0, -2.0, -3.0][k]
+					var wide: float = 1.0 + [0.02, 0.05, 0.04, -0.01, -0.05, -0.06][k] + fat * [4.0, 9.0, 8.0, 3.0, -2.0, -3.0][k]
 					line.append(_at_neck(neck, turn, wide, high * [-0.35, 0.25, 0.80, 1.0, 0.7, -0.4][k]))
 				lines.append(line)
 			out.sheet(lines, TOP, 0.90, held)

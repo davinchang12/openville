@@ -42,6 +42,8 @@ func _one_draw() -> void:
 	var most := 0
 	var least := 1 << 30
 	var far := 0
+	var finest := 0
+	var changed := true
 	var single := true
 	var whole := true
 	for shirt in ["red", "blue", "white", "mustard", "navy", "teal_dark"]:
@@ -62,10 +64,19 @@ func _one_draw() -> void:
 					whole = whole and p.is_finite() and p.y > -0.01 and p.y < 1.9 and absf(p.x) < 0.4 and absf(p.z) < 0.3
 				for n: Vector3 in arrays[Mesh.ARRAY_NORMAL]:
 					whole = whole and n.length() > 0.9
+				body.be_close(true)
+				var closer: Mesh = _meshes(body)[0].mesh
+				single = single and _meshes(body).size() == 1 and closer.get_surface_count() == 1
+				finest = maxi(finest, closer.surface_get_arrays(0)[Mesh.ARRAY_INDEX].size() / 3)
+				for p: Vector3 in closer.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+					whole = whole and p.is_finite() and p.y > -0.01 and p.y < 1.9 and absf(p.x) < 0.4 and absf(p.z) < 0.3
+				body.be_close(false)
+				changed = changed and closer != mesh and _meshes(body)[0].mesh == mesh
 				body.free()
 	_t.check(single, "whoever they are, a person is one mesh with one surface: one draw")
-	_t.check(least > 1200 and most <= 2800, "a person has %d to %d triangles close by" % [least, most])
-	_t.check(far > 100 and far < 520, "and %d at the most far off" % far)
+	_t.check(least > 700 and most <= 1700, "a person across the street has %d to %d triangles" % [least, most])
+	_t.check(changed and finest > most * 2 and finest <= 9000, "and close by up to %d, for as long as they are" % finest)
+	_t.check(far > 100 and far < 450, "and %d at the most far off" % far)
 	_t.check(whole, "every point of a body is within a body's size, with a normal")
 
 

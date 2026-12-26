@@ -43,7 +43,7 @@ const ANIMALS_IN_PLAY := 0.03
 var _world: Node
 var _models: Array[Dictionary] = []
 var _bodies := false  # all there
-var _paces := Humanoid.Motion.SPEEDS.size() * 2  # upright and crouched: so many are left
+var _paces: Array[Array] = []  # [which of SPEEDS, crouched, the manner]: those that are left
 var _names: Array[String] = []  # over shops, those needed first at the end
 var _sounds: Array[Array] = []  # [path, whether it goes on]
 var _warmth: Node3D  # null: not begun, or done
@@ -58,6 +58,12 @@ func setup(world: Node) -> void:
 	letters.setup.call_deferred(world)  # (when all who say something stand)
 	get_viewport().size_changed.connect(set_process.bind(true))
 	world.touch.visibility_changed.connect(set_process.bind(true))
+	for i in Humanoid.Motion.SPEEDS.size():
+		for low: bool in [false, true]:
+			_paces.push_front([i, low, 0])
+		for manner in Humanoid.Motion.MANNERS.size():
+			if manner > 0 and i < Humanoid.Motion.ALIKE:
+				_paces.push_front([i, false, manner])
 	for id: String in Content.weapons:
 		_models.append(Attachments.on(id, []).get("model", {}))
 	_models.append_array([Parachute.PACK, Salvage.TANK, Humanoid.BROOM])
@@ -118,9 +124,8 @@ func _process(_delta: float) -> void:
 		_world.systems["sea_life"].make_next()
 		if not _names.is_empty():
 			CityShapes.letters_wide(_names.pop_back(), CityShapes.OVER_A_SHOP)
-		if _paces > 0:
-			_paces -= 1
-			Humanoid.Motion.gait(_paces / 2, _paces % 2 == 0)
+		if not _paces.is_empty():
+			Humanoid.Motion.gait.callv(_paces.pop_back())
 		elif not _bodies:
 			_bodies = Humanoid.Body.make_next(until)
 	if not _sounds.is_empty():

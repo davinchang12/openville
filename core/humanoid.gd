@@ -188,6 +188,8 @@ var _pace := 0.0
 ## The gait of whoever keeps to a speed, and that speed.
 var _gait: Motion.Gait
 var _gait_for := 0.0
+## How they walk (one of Motion.MANNERS).
+var _manner := Motion.ANYHOW
 ## How they stand.
 var _stand: Motion.Gait
 var _way := Motion.LOOSE
@@ -367,8 +369,8 @@ func come_closer() -> bool:
 	if _close or _mesh == null:
 		return true
 	if _nearer == null:
-		_nearer = Body.Near.new(_how)
-	if not _nearer.step():
+		_nearer = Body.begin(_how)
+	if not Body.go_on(_nearer):
 		return false
 	_mesh.mesh = _nearer.mesh
 	_nearer = null
@@ -434,13 +436,17 @@ func _ready() -> void:
 	_phase = _own(5, 97) / 97.0
 	_moment = _own(14, 97) / 97.0
 	_skirt = Body.hangs(_dressed.get("legs", _by_nature["legs"]))
-	var ways: Array[int] = [Motion.LOOSE, Motion.EASY_RIGHT, Motion.FRONT, Motion.EASY_LEFT, Motion.BEHIND, Motion.CROSSED, Motion.ON_HIP, Motion.POCKETS]
+	var ways: Array[int] = [Motion.LOOSE, Motion.EASY_RIGHT, Motion.FRONT, Motion.EASY_LEFT, Motion.ONE_POCKET, Motion.BEHIND, Motion.CROSSED, Motion.EASY_RIGHT, Motion.ON_HIP, Motion.POCKETS, Motion.HOLDS_ARM, Motion.ONE_POCKET]
 	if uniform:
 		ways = [Motion.BELT, Motion.BELT, Motion.BEHIND, Motion.EASY_RIGHT]
+	elif _dressed.is_empty() and Body.hangs(_by_nature["legs"]) or _by_nature["top"] == "bare":
+		ways = [Motion.LOOSE, Motion.EASY_RIGHT, Motion.FRONT, Motion.EASY_LEFT, Motion.HOLDS_ARM, Motion.ON_HIP, Motion.CROSSED]  # (no pockets)
 	elif not _dressed.is_empty():
 		ways = [Motion.EASY_LEFT, Motion.EASY_RIGHT]  # (you: the hands stay free for whatever comes next)
 	_way = ways[_own(13, ways.size())]
 	_choose_stand()
+	if _dressed.is_empty():
+		_manner = Motion.OLD if _by_nature["age"] > 0.72 else Motion.HEAVY if weight > 0.6 else Motion.ANYHOW if uniform else [Motion.ANYHOW, Motion.BRISK, Motion.SWAYING if _by_nature["woman"] else Motion.SLOUCHED, Motion.SLOUCHED if wardrobe in ["night", "beach"] else Motion.BRISK, Motion.ANYHOW][_own(32, 5)]
 
 	_pelvis = Skeleton3D.new()
 	# (Its bones are put here. Left to itself it goes through all of them again in every picture,
@@ -936,7 +942,7 @@ func animate(speed: float, delta: float) -> void:
 	if _pace == speed and speed >= Motion.SPEEDS[0]:
 		var key := speed + (100.0 if crouched else 0.0)
 		if _gait_for != key:
-			_gait = Motion.steady(speed, crouched)
+			_gait = Motion.steady(speed, crouched, _manner)
 			_gait_for = key
 		_phase = fposmod(_phase + way * speed * delta / (_gait.cycle * _size), 1.0)
 		step = int(_phase * Motion.KEPT)
@@ -961,13 +967,13 @@ func animate(speed: float, delta: float) -> void:
 			var i := 0
 			while i < Motion.SPEEDS.size() - 1 and _pace > Motion.SPEEDS[i]:
 				i += 1
-			two = Motion.gait(i, crouched)
+			two = Motion.gait(i, crouched, _manner)
 			var cycle := two.cycle
 			if i == 0:
 				share = _pace / Motion.SPEEDS[0]
 				cycle *= share
 			else:
-				one = Motion.gait(i - 1, crouched)
+				one = Motion.gait(i - 1, crouched, _manner)
 				share = minf(1.0, (_pace - Motion.SPEEDS[i - 1]) / (Motion.SPEEDS[i] - Motion.SPEEDS[i - 1]))
 				cycle = lerpf(one.cycle, cycle, share)
 			_phase = fposmod(_phase + way * _pace * delta / (cycle * _size), 1.0)
