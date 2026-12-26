@@ -525,6 +525,8 @@ func may(next: String) -> bool:
 func go(next: String) -> bool:
 	if not _may[state].has(next):
 		return false
+	if next in ["call", "stand", "down", "thrown"]:
+		_going = 0.0
 	if state == "call" or next == "call":
 		_body.phoning = next == "call"
 	if next == "down" or next == "thrown":
@@ -618,6 +620,7 @@ func _work(delta: float) -> void:
 		HandProps.give(_body, job.get("prop", job.get("carry", "")))
 	elif _watches:
 		_look_there()
+	_going = 0.0
 	_body.animate(0.0, delta)
 	_state_time -= delta
 	if _state_time <= 0.0:
@@ -670,7 +673,9 @@ func _step_to(point: Vector3, pace: float, delta: float, stops := false) -> bool
 	_body.animate(pace, delta)
 	if gap <= maxf(step, 0.03) or (gap < Trunks.LOOKS and Trunks.taken(point, WIDE)):
 		return true  # (or as near as a trunk that stands there lets them)
-	to = Fallen.past(self, get_position(), Trunks.past(get_position(), to / gap * step, WIDE, gap, get_instance_id()), gap)
+	to = Trunks.past(get_position(), to / gap * step, WIDE, gap, get_instance_id())
+	if Fallen.someone:
+		to = Fallen.past(self, get_position(), to, gap)
 	var next := get_position() + to
 	var ground := _footing(next)
 	if is_nan(ground):
@@ -1298,6 +1303,7 @@ func _process(delta: float) -> void:
 			var world := get_tree().get_first_node_in_group("world_root")
 			var traffic: Node = world.traffic if world else null
 			if traffic and traffic.signal_for(_wait_axis) != "red":
+				_going = 0.0
 				_body.animate(0.0, delta)
 				return
 			_wait_axis = ""
@@ -1310,10 +1316,15 @@ func _process(delta: float) -> void:
 	var here := was
 	var to_target := target - was
 	to_target.y = 0.0
-	var pace := _eased(speed * (3.2 if state == "flee" else 1.0), to_target.length() - 0.15 if _wait_axis != "" else INF, delta)
+	var far := to_target.length()
+	var pace := speed * (3.2 if state == "flee" else 1.0)
+	if _going != pace or _wait_axis != "":
+		pace = _eased(pace, far - 0.15 if _wait_axis != "" else INF, delta)
+	else:
+		_went_in = Engine.get_process_frames()
 	_body.animate(pace, delta)
 	var step := pace * delta
-	if to_target.length() <= step:
+	if far <= step:
 		position = Vector3(target.x, was.y, target.z)
 		if is_crossing():
 			if _wait_axis == "":
@@ -1341,9 +1352,9 @@ func _process(delta: float) -> void:
 					plan_crossing(options[randi() % options.size()])
 		here = get_position()
 	else:
-		var far := to_target.length()
 		to_target = to_target / far * step if not _abroad else Trunks.past(was, to_target / far * step, WIDE, far, get_instance_id())
-		to_target = Fallen.past(self, was, to_target, far)
+		if Fallen.someone:
+			to_target = Fallen.past(self, was, to_target, far)
 		here += to_target
 		if to_target != Vector3.ZERO:
 			rotation.y = atan2(-to_target.x, -to_target.z)

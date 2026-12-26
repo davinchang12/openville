@@ -966,7 +966,7 @@ func animate(speed: float, delta: float) -> void:
 		var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
 		var far := camera.get_global_position().distance_to(get_global_position()) if camera else 0.0
 		_every = 1 if far < FAR[0] else (2 if far < FAR[1] else 3)
-	if comes_round:
+	if comes_round and (_behind != 0.0 or get_parent_node_3d().rotation.y != _owner_faced):
 		if _every == 1 and _kept_up:
 			_come_round(delta)
 		else:
@@ -980,7 +980,8 @@ func animate(speed: float, delta: float) -> void:
 	var goes := ON_THE_SPOT if steps else speed
 	if steps and _pace == 0.0:
 		_phase = 0.6 if _behind < 0.0 else 0.1
-	_pace = move_toward(_pace, goes, (pick_up if goes > _pace else minf(pick_up, SETTLES)) * delta)
+	if _pace != goes:
+		_pace = move_toward(_pace, goes, (pick_up if goes > _pace else minf(pick_up, SETTLES)) * delta)
 	if (_pace > RUNS) != _runs:
 		_runs = not _runs
 		close_hands()

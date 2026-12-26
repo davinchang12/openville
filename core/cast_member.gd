@@ -552,7 +552,9 @@ func _go(to: Vector3, pace: float, delta: float, near: float) -> bool:
 		step = step if kept == stride else kept
 		stride = kept
 	var left := _flat(_line[0], global_position)
-	var bent := Fallen.past(self, global_position, Trunks.past(global_position, stride, SHOULDER, left, get_instance_id()), left)
+	var bent := Trunks.past(global_position, stride, SHOULDER, left, get_instance_id())
+	if Fallen.someone:
+		bent = Fallen.past(self, global_position, bent, left)
 	step = step if bent == stride else bent.normalized()
 	stride = bent
 	var next := global_position + stride

@@ -12,6 +12,8 @@ const NEAR := 4.0
 ## A way with a wall in it is as good as one that is so much longer (m).
 const BLOCKED := 20.0
 
+## Is there anybody to go round at all? (Whoever walks asks this first, in every picture.)
+static var someone := false
 static var _down: Dictionary = {}  # instance id -> who
 
 
@@ -20,13 +22,12 @@ static func lies(who: Node3D, yes: bool) -> void:
 		_down[who.get_instance_id()] = who
 	else:
 		_down.erase(who.get_instance_id())
+	someone = not _down.is_empty()
 
 
 ## A step along the ground of `who`, turned to lead round whoever lies in its way. `far`: how far
 ## they are going. (To somebody who lies there, to help: straight to them.)
 static func past(who: Node3D, from: Vector3, step: Vector3, far: float) -> Vector3:
-	if _down.is_empty():
-		return step
 	var way := Vector2(step.x, step.z)
 	var long := way.length()
 	if long < 0.00001:
@@ -37,6 +38,7 @@ static func past(who: Node3D, from: Vector3, step: Vector3, far: float) -> Vecto
 		var one: Variant = _down[id]
 		if not is_instance_valid(one):
 			_down.erase(id)
+			someone = not _down.is_empty()
 			continue
 		var lying: Vector3 = one.get_global_position()
 		if one == who or not one.visible or absf(lying.y - from.y) > 1.0 or at.distance_squared_to(Vector2(lying.x, lying.z)) > NEAR * NEAR:
