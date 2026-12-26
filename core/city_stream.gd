@@ -344,7 +344,7 @@ func _allowance() -> float:
 	if unhurried:
 		return Screen.between * 1e6 * (IN_THE_DARK if _held and not gently else IN_MENU)
 	if _nearest_missing < FRONT or gently:
-		return Screen.share(HURRY, LEAST_IN_FRONT, _waited)
+		return Screen.share(HURRY, LEAST_IN_FRONT, _waited, Screen.FILLED_IN_FRONT)
 	return Screen.share(SHARE, LEAST, _waited)
 
 

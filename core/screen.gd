@@ -72,8 +72,12 @@ static func _look_through(camera: Camera3D) -> void:
 const FULL := 0.15
 const TURN := 0.2
 const WAITS := 3
-## So much of the time between two pictures may be filled: what else comes in it, nobody knows.
-const FILLED := 0.9
+## So much of the time between two pictures may be filled: what else comes in it, nobody knows. For
+## what is missing right in front of you it is a little more.
+const FILLED := 0.8
+const FILLED_IN_FRONT := 0.9
+## No more than so much of it counts as drawing: some devices wait for the screen in there.
+const DRAWN := 0.2
 ## A picture that came after this many times as long as it should: the one before it was late, and
 ## this one has that to make up for already.
 const LATE := 1.25
@@ -81,7 +85,8 @@ const LATE := 1.25
 static var _begun := 0  # µs: when this picture was
 static var _begun_in := -1
 static var _is_late := false
-static var _built := 0  # µs: when the last of those who build was done with this picture
+static var _built := 0  # µs: when the last of those who build was done with this picture, or was told there is nothing left
+static var _drawing := 0  # µs: when that began to be drawn
 static var _after := 4000.0  # µs: how long all that comes after that takes, mostly the drawing
 static var _others := 0.0  # µs: how long a picture takes without what is made in it, on average
 
@@ -97,8 +102,11 @@ static var by_the_clock := true
 
 ## From here on it is known when each picture is begun, and how long it is drawn.
 static func watch(tree: SceneTree) -> void:
+	if tree.physics_frame.is_connected(_on_begun):
+		return
 	tree.physics_frame.connect(_on_begun)
 	tree.process_frame.connect(_on_begun)
+	RenderingServer.frame_pre_draw.connect(_on_drawing)
 	RenderingServer.frame_post_draw.connect(_on_drawn)
 
 
@@ -113,24 +121,30 @@ static func _on_begun() -> void:
 	_begun_in = picture
 
 
+static func _on_drawing() -> void:
+	_drawing = Time.get_ticks_usec()
+
+
 static func _on_drawn() -> void:
+	var done := _drawing + minf(Time.get_ticks_usec() - _drawing, between * 1e6 * DRAWN)
 	if _built > _begun:
-		_after = lerpf(_after, Time.get_ticks_usec() - _built, 0.1)
-	_others = lerpf(_others, Time.get_ticks_usec() - _begun - spent(), 0.1)
+		_after = lerpf(_after, done - _built, 0.1)
+	_others = lerpf(_others, done - _begun - spent(), 0.1)
 
 
 ## So much of this picture (µs) nobody needs, as far as one can tell; less than nothing once it is late.
-static func left() -> float:
+static func left(filled := FILLED) -> float:
 	if not by_the_clock:
-		return between * 1e6 * FILLED
-	return between * 1e6 * FILLED - _after - (Time.get_ticks_usec() - _begun)
+		return between * 1e6 * filled
+	return between * 1e6 * filled - _after - (Time.get_ticks_usec() - _begun)
 
 
 ## How long whoever builds bit by bit may do so in this picture (µs): what is left of it, but no more
 ## than `most` of the time between two. Where not even `least` of it is left that is nothing, but after
 ## WAITS such pictures all they would have had: `waited` is how many went by.
-static func share(most: float, least: float, waited: int) -> float:
-	var free := minf(between * 1e6 * most, left())
+static func share(most: float, least: float, waited: int, filled := FILLED) -> float:
+	_built = Time.get_ticks_usec()
+	var free := minf(between * 1e6 * most, left(filled))
 	if free >= between * 1e6 * least:
 		return free
 	return between * 1e6 * least * (waited + 1) if waited >= WAITS else 0.0

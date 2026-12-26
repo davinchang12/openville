@@ -256,7 +256,7 @@ func _work(eye: Vector3, delta: float) -> void:
 	var began := Time.get_ticks_usec()
 	var spend := BUDGET
 	if nearest < (FAR + GOING_IN if next.ready_now else AT_THE_DOOR):
-		spend = clampi(int(Screen.left()), BUDGET, HURRY)
+		spend = clampi(int(Screen.left(Screen.FILLED_IN_FRONT)), BUDGET, HURRY)
 	elif (nearest > OUT_OF_SIGHT and not next.ready_now) or (_world.city.has_method("wanting") and _world.city.wanting()):
 		if _step_in > 0.0:
 			return
