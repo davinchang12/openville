@@ -430,7 +430,6 @@ void fragment() {
 					float strap = front.x - mix(0.150, 0.094, smoothstep(1.290, 1.420, p.y)) + (looks.z > 0.5 ? 0.012 : 0.0);
 					float scoop = (ahead ? 1.385 : 1.425) + 9.0 * front.x * front.x - p.y;
 					float off = max(inside(-strap, pixel) * step(1.285, p.y), inside(scoop, pixel));
-					off = max(off, step(0.176, front.x));
 					color = mix(color * (1.0 - 0.2 * inside(min(abs(strap), abs(scoop)) - 0.003, pixel)), bare, off);
 				} else if (style == 10.0) {
 					// A hoodie: a pocket for both hands, strings, bands that hold it in.

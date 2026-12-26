@@ -762,6 +762,9 @@ static func _worn(woman: bool, top: String, tucked: bool, under := false) -> Arr
 			more = float(ease[2]) * 0.25
 		for k in [3, 4, 5]:
 			row[k] += more
+	if how["collar"] == "" and not under:
+		# (It ends where the neck begins, and there is no edge to be seen between the two.)
+		rows[-1] = [1.5050 if not woman else 1.5000, 0, 0.004, 0.0570 if not woman else 0.0490, 0.0420 if not woman else 0.0375, 0.0690 if not woman else 0.0620, 1.12, 0, 0.26]
 	if tucked:
 		rows.pop_front()
 		rows[0] = PELVIS[woman][4].duplicate()
@@ -849,7 +852,7 @@ static func _top(woman: bool, top: String, tucked: bool, near: bool) -> Loft:
 		for one in ring:
 			rim.append(first + (low + one.y) * around + posmod(at + one.x, around))
 		var many := 8 * fine
-		var began := out.tube(worn, many, TOP, ARM[i], {"side": -1.0 if i == 0 else 1.0, "in": NARROWER if woman else 0.0, "low": "hollow"})
+		var began := out.tube(worn, many, SKIN if how["sleeves"] == "none" else TOP, ARM[i], {"side": -1.0 if i == 0 else 1.0, "in": NARROWER if woman else 0.0, "low": "hollow"})
 		var last := began + (worn.size() - 1) * many
 		for k in many:
 			var n := (k + 1) % many
