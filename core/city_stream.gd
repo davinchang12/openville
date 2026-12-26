@@ -51,6 +51,9 @@ const FINE_AHEAD := 20.0
 const FINE_LATER := 45.0
 ## What is behind you counts as this much further off than it is, and does not hurry anyone.
 const BEHIND := 40.0
+## A block takes about so long to build on a phone (s). So what you will have gone by before that is
+## behind you already, and what you will be near by then is near.
+const TAKES := 1.0
 ## Of the time between two pictures, what goes to building: in play, while what is right in
 ## front of you (FRONT, m) is missing, and under a menu, when there is nothing to disturb.
 ## And put down somewhere in the dark: no picture is seen until it stands there.
@@ -107,6 +110,8 @@ var _making: CityBlock
 var _making_layers := 0
 var _making_solid: CitySolids
 var _held := false  # you stay where you were put, whatever is there (core/player.gd `away`)
+var _went := Vector3.ZERO  # how you go along the ground, about (m/s)
+var _last_at := Vector3.INF
 var _waited := 0  # so many pictures there was no time left for it
 var _solid_wanted: Array[int] = []
 var _wanted: Array[Vector2i] = []  # (number, which layers of it)
@@ -116,6 +121,7 @@ var _going: Array[int] = []
 var _apart: Array[Node3D] = []  # what was solid, being taken apart
 var _let_go_in := -1  # the picture the last one went in
 var _nearest_missing := INF
+var _in_front := {}  # number -> how far off, of those that are missing and not behind you
 var _far_left: Array[Array] = []
 var _far_making: CityFar
 var _look_in := 0.0
@@ -229,6 +235,7 @@ func _hurry(microseconds: int) -> void:
 ## Everything there is to see and to bump into around a place, now, however long it takes.
 func settle(at: Vector3) -> void:
 	_sudden = true
+	_went = Vector3.ZERO
 	for again in 2:  # (what was being made may be wanted with more to it than it was begun with)
 		_look(at, at)
 		while _work():
@@ -313,6 +320,9 @@ func _process(delta: float) -> void:
 	var player := get_tree().get_first_node_in_group("player") as Node3D
 	var feet: Vector3 = player.get_global_position() if player else (camera.get_global_position() if camera else Vector3.ZERO)
 	var eye := camera.get_global_position() if camera else feet
+	var went := feet - _last_at
+	_went = _went.lerp(went * Vector3(1, 0, 1) / delta, minf(delta * 5.0, 1.0)) if delta > 0.0 and went.length() < FRONT else Vector3.ZERO
+	_last_at = feet
 	# (Put down somewhere else: what is in front of you there before the next picture, unless
 	# the screen is dark until it is there.)
 	if feet.distance_to(_feet) > ELSEWHERE and _feet != Vector3.INF:
@@ -371,6 +381,7 @@ func _look(eye: Vector3, feet: Vector3, ahead := Vector3.ZERO) -> void:
 	_wanted.clear()
 	_going.clear()
 	_nearest_missing = INF
+	_in_front.clear()
 	# (Looked at from afar, as under the title: what is round you is where you will be next,
 	# and the houses in the picture are farther off than those of a street ever matter.)
 	var away := eye.distance_to(feet) > ELSEWHERE
@@ -378,6 +389,8 @@ func _look(eye: Vector3, feet: Vector3, ahead := Vector3.ZERO) -> void:
 	var eye_flat := Vector2(eye.x, eye.z)
 	var feet_flat := Vector2(feet.x, feet.z)
 	var most := maxf(reach, solid) + LINGER
+	var soon := _went * TAKES
+	var soon_flat := eye_flat + Vector2(soon.x, soon.z)
 	var urgent := {}
 	for number in _middles.size():
 		var here := _middles[number]
@@ -407,21 +420,23 @@ func _look(eye: Vector3, feet: Vector3, ahead := Vector3.ZERO) -> void:
 			_bare.erase(number)
 		if missing == 0:
 			continue
-		var behind := way.dot(here - eye_flat) < 0.0 and off > 15.0
+		var behind := way.dot(here - soon_flat) < 0.0 and off > 15.0 - soon.length()
 		var put_off := BEHIND if behind else 0.0
+		var then := off if behind else minf(off, _off(number, eye + soon))
 		# (On a phone the walls by themselves: both in one go is less work, but there you would
 		# wait for it.)
 		var small := missing if not missing & 1 << MeshBatcher.MAIN else missing & 1 << MeshBatcher.FINE if reach < PHONE else 0
 		var walls := missing & ~small
 		if walls:
-			urgent[Vector2i(number, walls)] = off + put_off
+			urgent[Vector2i(number, walls)] = then + put_off
 			_wanted.append(Vector2i(number, walls))
 		if small:
 			# (Where neither was there, all the walls in front of you come first, and then these.)
-			urgent[Vector2i(number, small)] = put_off + (FRONT + off * 0.01 if walls or _bare.has(number) else off + FINE_LATER)
+			urgent[Vector2i(number, small)] = put_off + (FRONT + then * 0.01 if walls or _bare.has(number) else then + FINE_LATER)
 			_wanted.append(Vector2i(number, small))
 		if (walls or _bare.has(number)) and not behind:
 			_nearest_missing = minf(_nearest_missing, off)
+			_in_front[number] = off
 	if _making:
 		var off := _off(_making.block["number"], eye)
 		if away:
@@ -546,7 +561,7 @@ func _finish() -> void:
 	_nearest_missing = INF
 	for left in _wanted:
 		if not _built.has(left.x) or _bare.has(left.x):
-			_nearest_missing = minf(_nearest_missing, _off(left.x, _eye))
+			_nearest_missing = minf(_nearest_missing, _in_front.get(left.x, INF))
 	if before:
 		for part in root.get_children():
 			root.remove_child(part)
