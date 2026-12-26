@@ -564,6 +564,8 @@ func _bounds() -> AABB:
 ## most of their bits are nothing, which takes little room.
 const KEPT_POINT := 1.0 / 2048.0
 const KEPT_NORMAL := 1.0 / 256.0
+## The numbers of a kept shape's points stand in rows of so many, as a picture (_as_picture()).
+const KEPT_ROW := 96
 ## In place of a distance that goes by the quality of the picture (_seen_from_close_by()).
 const CLOSE_BY := -1.0
 
@@ -578,12 +580,28 @@ func to_keep() -> PackedByteArray:
 
 static func _kept(mesh: Mesh) -> Array:
 	var arrays: Array = points_of(mesh).duplicate(true)
+	var numbers: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	arrays[Mesh.ARRAY_INDEX] = null
 	for one: Array in [[Mesh.ARRAY_VERTEX, KEPT_POINT], [Mesh.ARRAY_NORMAL, KEPT_NORMAL]]:
 		var points: PackedVector3Array = arrays[one[0]]
 		for i in points.size():
 			points[i] = points[i].snappedf(one[1])
 		arrays[one[0]] = points
-	return [arrays, further_of(mesh)]
+	return [arrays, _as_picture(numbers + further_of(mesh)), numbers.size(), further_of(mesh).size()]
+
+
+## Numbers that are mostly near the one before them, as a PNG: that keeps how one differs from the
+## next, which takes little room, and is read as fast as a picture. (_from_picture(): the other way.)
+static func _as_picture(numbers: PackedInt32Array) -> PackedByteArray:
+	var rows := ceili(float(numbers.size()) / KEPT_ROW)
+	numbers.resize(rows * KEPT_ROW)
+	return Image.create_from_data(KEPT_ROW, rows, false, Image.FORMAT_RGBA8, numbers.to_byte_array()).save_png_to_buffer()
+
+
+static func _from_picture(kept: PackedByteArray) -> PackedInt32Array:
+	var picture := Image.new()
+	picture.load_png_from_buffer(kept)
+	return picture.get_data().to_int32_array()
 
 
 func _kept_distance(metres: float) -> float:
@@ -621,7 +639,10 @@ func _read_distance(metres: float) -> float:
 
 
 static func _remade(kept: Array) -> ArrayMesh:
-	return made_of(kept[0], kept[1])
+	var numbers := _from_picture(kept[1])
+	var arrays: Array = kept[0]
+	arrays[Mesh.ARRAY_INDEX] = numbers.slice(0, kept[2])
+	return made_of(arrays, numbers.slice(kept[2], kept[2] + kept[3]))
 
 
 func _material_of(names: Array) -> Material:

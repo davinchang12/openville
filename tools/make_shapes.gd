@@ -18,7 +18,12 @@ func _ready() -> void:
 	GameState.region_id = Main.DEFAULT_REGION
 	var side := Content._side()
 	var shapes := {}
-	for model in MadeReady.models(GameState.region()):
+	var models := MadeReady.models(GameState.region())
+	for id in MadeReady.kinds(GameState.region()):
+		_find_in(Content.vehicles[id], models)
+	_find_in(Content.interiors, models)
+	_find_in(Content.kinds("sites"), models)
+	for model in models:
 		var number := KeptShapes.number_of(model, side)
 		if model.is_empty() or shapes.has(number):
 			continue
@@ -28,3 +33,12 @@ func _ready() -> void:
 	KeptShapes.write(to, shapes)
 	print("[shapes] %d models, %d bytes" % [shapes.size(), FileAccess.get_file_as_bytes(to).size()])
 	get_tree().quit()
+
+
+## Every model in a definition, however deep: the wheels a plane draws in, the chairs of a hall.
+func _find_in(what: Variant, models: Array[Dictionary]) -> void:
+	if what is Dictionary and what.get("parts") is Array:
+		models.append(what)
+	elif what is Dictionary or what is Array:
+		for one: Variant in (what.values() if what is Dictionary else what):
+			_find_in(one, models)

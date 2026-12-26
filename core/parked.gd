@@ -58,6 +58,7 @@ var _cells := {}  # Vector2i of CELL metres -> the numbers of the bays in it
 ## The number of a bay that is in sight -> is there a car in it; and those whose car is gone.
 var _in_sight := {}
 var _gone := {}
+var _kinds := {}  # [id, paint] of all the bays
 var _drawn := {}  # [id, paint] -> MultiMesh
 var _real := {}  # the number of a bay -> the vehicle that stands in it
 var _near := PackedInt32Array()
@@ -104,11 +105,13 @@ func add_bay(at: Transform3D, id: String, paint: String, key: String, luck := 0)
 		_cells[cell] = PackedInt32Array()
 	_cells[cell].append(_bays.size())
 	_bays.append({"at": at, "id": id, "paint": paint, "key": key, "luck": luck})
+	_kinds[[id, paint]] = true
 
 
 func forget_bays() -> void:
 	_bays.clear()
 	_cells.clear()
+	_kinds.clear()
 	_in_sight.clear()
 	_gone.clear()
 	_near.clear()
@@ -347,12 +350,23 @@ func _draw() -> void:
 		_drawn[kind].custom_aabb = box
 
 
+## One more of the stand-ins there will be, before anybody comes by (core/made_ready.gd). True: all
+## are there.
+func make_next() -> bool:
+	for kind: Array in _kinds:
+		if not _drawn.has(kind):
+			_drawn[kind] = _stand_in(kind[0], kind[1])
+			return false
+	return true
+
+
 ## (What a vehicle is drawn by from afar: core/recipe.gd.)
 func _stand_in(id: String, paint: String) -> MultiMeshInstance3D:
 	var recipe := Content.recipe(Content.vehicles[id].get("model", {}), paint)
 	var out := MultiMeshInstance3D.new()
 	var many := MultiMesh.new()
 	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.visible_instance_count = 0
 	for drawn: Dictionary in recipe["drawn"]:
 		if drawn["what"] == "" and drawn["from"] > 0.0:
 			many.mesh = drawn["mesh"]

@@ -8,6 +8,7 @@ extends Node
 ##   turn is finished on the spot, as ever.
 ## - The skin of every kind of animal (core/animal_mesh.gd): likewise, those of the street
 ##   first. None comes out before there is one.
+## - The parked cars as they are seen from afar, in all their paints (core/parked.gd): under a menu.
 ## - What the bodies of the people of the street are put together from: under a menu.
 ## - How they walk, run and creep (core/body_motion.gd): likewise, one pace a frame.
 ## - What grows in the country and the parks (core/plants.gd): one kind a frame, under a menu or
@@ -139,6 +140,8 @@ func _process(_delta: float) -> void:
 	var skins := AnimalBody.Shape.make_next(maxf(left, 0.0))
 	if in_menu:
 		_world.systems["sea_life"].make_next()
+		if _models.is_empty():
+			_world.systems["parked"].make_next()
 		if not _names.is_empty():
 			CityShapes.letters_wide(_names.pop_back(), CityShapes.OVER_A_SHOP)
 		if not _paces.is_empty():

@@ -132,6 +132,9 @@ func _parked(world: Node) -> void:
 		parked.add_bay(Transform3D(Basis(), Vector3(56.95, 0, 18.0 + k * 6.0)), "base.hatchback", "red", "bay:test%d" % k)
 	var many := func() -> int:
 		return parked._drawn.values().reduce(func(sum: int, one: MultiMeshInstance3D) -> int: return sum + one.multimesh.visible_instance_count, 0)
+	while not parked.make_next():
+		pass
+	_t.check(parked._drawn.size() == 1 and many.call() == 0, "what parked cars look like from afar is made before there are any to be seen (%d, %d to be seen)" % [parked._drawn.size(), many.call()])
 	parked.settle(Vector3(56.95, 2.0, 104.0))
 	_t.check(parked._real.is_empty() and many.call() == 3 and parked._drawn.size() == 1, "from afar parked cars are one draw (%d in %d)" % [many.call(), parked._drawn.size()])
 	parked.settle(Vector3(56.95, 2.0, 24.0))
