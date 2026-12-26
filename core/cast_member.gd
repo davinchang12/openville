@@ -34,6 +34,7 @@ const HIT := 9.0
 ## Armed and with you, they fire at whoever has come for you from this near (m), and look
 ## round for them so often (s).
 const COVERS := 40.0
+const WITH_YOU := 12.0
 const LOOKS := 0.4
 ## How well they shoot (0 to 1): whoever is in your way, and whoever you brought.
 const FOES_AIM := 0.35
@@ -244,7 +245,20 @@ func _covers_you(delta: float) -> bool:
 			_draw_on(nearest)
 		else:
 			_put_gun_away()
-	return _gun != null and _gun.foe != null and _gun.fight(delta)
+	return _gun != null and _gun.foe != null and (_gun.fight(delta) or _to_a_view(delta))
+
+
+## They know of him and see nothing of him, for a car or a corner: to where they do, but no
+## further from you than WITH_YOU. (There they wait for him, until you have gone on.)
+func _to_a_view(delta: float) -> bool:
+	if _gun.foe == null:
+		return false
+	var off := _flat(_leader.global_position, global_position)
+	if off > WITH_YOU * 1.4 or _flat(_leader.global_position, _gun.foe.global_position) > WITH_YOU * 2.0:
+		return false
+	if off > WITH_YOU or _go(_gun.foe.global_position, JOG, delta, KEEP.x):
+		_tread(delta)
+	return true
 
 
 func run_from(what: Vector3) -> void:
