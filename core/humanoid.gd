@@ -114,6 +114,7 @@ const TIPPED := {"down": 90.0, "prone": -90.0, "sunbathe": 90.0}
 const CHANGE := 0.22
 const GET_UP := 0.5
 const PICK_UP := 16.0
+const RUN_IN := ["shorts", "leggings", "slim"]
 const SETTLES := 26.0
 ## Coming round (rad/s): at the most, and the last little of it. On the spot the feet step
 ## meanwhile as if going this fast (m/s).
@@ -1083,6 +1084,11 @@ func _look_that_way() -> void:
 	if _behind != 0.0:
 		_behind = 0.0
 		rotation.y = 0.0
+
+
+## Are they in anything to go running in? (No skirt, nor a suit.)
+func can_run_in_that() -> bool:
+	return _by_nature.get("legs", "") in RUN_IN and not _by_nature.get("top", "") in ["blazer", "smart"]
 
 
 ## Whom nothing else moves (at a till, on a bench) breathes all the same while they are seen
