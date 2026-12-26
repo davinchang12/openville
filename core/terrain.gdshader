@@ -67,11 +67,11 @@ void fragment() {
 	// Under the trees: earth and moss, and leaves on it, here a drift of them and there a few. From afar
 	// that is the trees' crowns.
 	if (litter > 0.0) {
-		float many = clamp(0.62 + wide * 1.5 + spread * 0.9, 0.0, 1.0);
+		float many = clamp(0.58 + wide * 0.8 + spread * 0.7, 0.0, 1.0);
 		vec3 earth = mix(EARTH, MOSS, smoothstep(-0.2, 0.25, wide + spread * 0.5)) * (0.6 + 0.85 * made.b);
 		float tone = mix(0.4, sin(made.g * 19.0) * 0.5 + 0.5, close * 0.8);
 		vec3 fallen = mix(LITTER * 1.15, NEEDLES * 1.1, tone) * (0.75 + 0.4 * made.g);
-		vec3 floor_of_wood = mix(color, earth, smoothstep(0.1, 0.75, many + fine * 0.5) * 0.85);
+		vec3 floor_of_wood = mix(color, earth, smoothstep(0.1, 0.85, many + fine * 0.5) * 0.7);
 		floor_of_wood = mix(floor_of_wood, fallen, laid(many * 0.95, made.g, mix(0.95, 0.12, close)) * 0.9);
 		floor_of_wood = mix(floor_of_wood, CANOPY * (1.0 + spread * 1.5), smoothstep(60.0, 260.0, away) * 0.9);
 		color = mix(color, floor_of_wood, litter);
@@ -121,7 +121,7 @@ void fragment() {
 	float green = (1.0 - trodden) * (1.0 - mud) * (1.0 - bare);
 	float pool = smoothstep(0.13, 0.2, -wide - green * 0.05) * smoothstep(0.985, 0.998, n.y) * (1.0 - sand) * smoothstep(0.3, 0.8, city_wet);
 	pool = max(pool, mud * smoothstep(0.5, 0.12, over + spread * 0.9 + (made.r - 0.4) * 0.3 * close));
-	color = mix(color, color * 0.5 + POOL, pool);
+	color = mix(color, color * 0.55 + POOL, pool * 0.85);
 	ALBEDO = to_screen(color);
 	ROUGHNESS = mix(mix(0.95, 0.38, max(damp * max(sand, mud), city_wet * 0.4)), 0.06, pool);
 	SPECULAR = mix(0.25, 0.5, max(damp * sand, pool));

@@ -64,16 +64,16 @@ const PINE_CLUMPS := [
 ## leaves, about how many sprays, how far each reaches (m), and how many sides the core has
 ## (20 times the square of that).
 const CROWNS := {
-	"oak": {"lobes": OAK_CROWN, "middle": Vector3(0, 4.7, 0), "leaves": Leaves.SMALL, "sprays": 88, "half": 0.88, "core": 3},
-	"round": {"lobes": ROUND_CROWN, "middle": Vector3(0, 5.2, 0), "leaves": Leaves.BROAD, "sprays": 66, "half": 0.76, "core": 3},
-	"mangrove": {"lobes": MANGROVE_CROWN, "middle": Vector3(0.1, 3.4, 0), "leaves": Leaves.BROAD, "sprays": 56, "half": 0.66, "core": 2},
-	"cypress": {"lobes": CYPRESS_CROWN, "middle": Vector3(0, 7.2, 0), "leaves": Leaves.FEATHERS, "sprays": 84, "half": 0.74, "core": 3},
-	"bush": {"lobes": BUSH_CROWN, "middle": Vector3(0, 1.0, 0), "leaves": Leaves.SMALL, "sprays": 34, "half": 0.52, "core": 2},
+	"oak": {"lobes": OAK_CROWN, "middle": Vector3(0, 4.7, 0), "leaves": Leaves.SMALL, "sprays": 136, "half": 0.7, "core": 3},
+	"round": {"lobes": ROUND_CROWN, "middle": Vector3(0, 5.2, 0), "leaves": Leaves.BROAD, "sprays": 100, "half": 0.62, "core": 3},
+	"mangrove": {"lobes": MANGROVE_CROWN, "middle": Vector3(0.1, 3.4, 0), "leaves": Leaves.BROAD, "sprays": 84, "half": 0.54, "core": 2},
+	"cypress": {"lobes": CYPRESS_CROWN, "middle": Vector3(0, 7.2, 0), "leaves": Leaves.FEATHERS, "sprays": 124, "half": 0.64, "core": 3},
+	"bush": {"lobes": BUSH_CROWN, "middle": Vector3(0, 1.0, 0), "leaves": Leaves.SMALL, "sprays": 46, "half": 0.44, "core": 2},
 	"sapling": {"lobes": SAPLING_CROWN, "middle": Vector3(0, 2.2, 0), "leaves": Leaves.BROAD, "sprays": 18, "half": 0.42, "core": 1},
 }
 ## A core is so much smaller than the crown, and so dark.
 const CORE := 0.62
-const CORE_DARK := 0.42
+const CORE_DARK := 0.6
 ## From afar, by shape: how thick the stem is below and above, how high its flare goes and how high
 ## it is, and how far to the side it ends (m).
 const STEMS := {
@@ -104,12 +104,12 @@ void vertex() {
 	above = max(middle.y - foot.y, 0.0);
 	VERTEX += bent(foot.xz, above) + blown(middle, foot.xz) * COLOR.a * COLOR.a;
 	float steps = floor(UV.y);
+	UV.y -= steps;
 	if (steps > 0.0) {
-		UV.y -= steps;
 		float luck = fract(dot(middle, vec3(0.731, 0.417, 0.379)));
 		VERTEX += drawn_out(UV, steps * 0.0625 * length(MODEL_MATRIX[0].xyz), luck, VERTEX, normalize(NORMAL), CAMERA_POSITION_WORLD);
 	}
-	cut = cut_at(distance(middle, CAMERA_POSITION_WORLD));
+	cut = UV.y < 0.5 ? cut_at(distance(middle, CAMERA_POSITION_WORLD)) : -1.0;  // (there are no holes in bark)
 #ifdef SWAPS
 	VERTEX = mix(foot, VERTEX, step(distance(foot.xz, eye_now.xz), swaps_at(foot.xz)));
 #endif
@@ -177,10 +177,12 @@ void vertex() {
 		// (From above a lobe is as deep as it is wide. A bush that was run down is pressed flat.)
 		wide.y *= length(MODEL_MATRIX[1].xyz) / length(MODEL_MATRIX[0].xyz);
 		vec3 to = right * corner.x * wide.x + up * corner.y * mix(wide.y, max(wide.x, wide.y), abs(way.y));
-		VERTEX = middle + to * length(MODEL_MATRIX[0].xyz) * grown;
+		// (Its leaves are round it, not in its middle: they stand before the stem.)
+		VERTEX = middle + (to - way * wide.x * 0.55) * length(MODEL_MATRIX[0].xyz) * grown;
 		NORMAL = normalize(out_to * 0.6 + to / max(wide.x, 0.1) * 0.7 - way * 0.2 + vec3(0.0, 0.3, 0.0));
 		tint = mix(shaded[kind].rgb, sunny[kind].rgb, clamp(wide.z + corner.y * 0.2 * (1.0 - wide.w), 0.0, 1.0)) * (0.72 + 0.28 * wide.z);
 		UV = vec2(UV.x + lobe.w * 0.25, UV.y - 1.0);
+		cut = cut_at(off);
 	} else {
 		vec4 how = stem[kind];
 		float high = UV2.y < 0.5 ? -0.1 : UV2.y < 1.5 ? how.z : how.w;
@@ -192,9 +194,9 @@ void vertex() {
 		VERTEX = foot + stands * at + bent(foot.xz, max(high, 0.0)) * grown;
 		NORMAL = normalize(mat3(MODEL_MATRIX) * (out_to + vec3(0.0, 0.2, 0.0)));
 		tint = bark[kind].rgb * mix(0.55, 1.0, smoothstep(0.0, 1.2, high));
+		cut = -1.0;
 	}
 	tint *= COLOR.rgb;
-	cut = cut_at(off);
 }
 
 void fragment() {
@@ -868,6 +870,7 @@ func _covered(lobes: Array, middle: Vector3, sides: int, leaves: int, many: int,
 	var first := _verts.size()
 	_crown(lobes, Vector3.ZERO, sides, [_leaf[0], _leaf[0]])
 	for i in range(first, _verts.size()):
+		_uvs[i] = Leaves.within(leaves, _verts[i])
 		_verts[i] = _verts[i] * CORE + middle
 		_colors[i] = Color(_colors[i] * CORE_DARK, 0.3)
 	var low := INF

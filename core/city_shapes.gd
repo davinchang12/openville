@@ -458,21 +458,30 @@ static func crown(seed_value: int, dark: Color, light: Color, wide: float, far :
 		return out
 	var unit := ball(5, 3)
 	for lobe: Array in lobes:
-		for i in unit[0].size():
-			var p: Vector3 = unit[0][i] * Vector3(lobe[1], lobe[2], lobe[1]) * 1.3 + lobe[0] * 0.66
-			out[0].append(p)
-			out[1].append((unit[1][i] + (p + Vector3(0, 0.15, 0)).normalized()).normalized())
-			out[2].append(dark.darkened(0.42))
+		for i in range(0, unit[0].size(), 3):
+			var points := PackedVector3Array()
+			var normals := PackedVector3Array()
+			for k in 3:
+				var p: Vector3 = unit[0][i + k] * Vector3(lobe[1], lobe[2], lobe[1]) * 1.3 + lobe[0] * 0.66
+				points.append(p)
+				normals.append((unit[1][i + k] + (p + Vector3(0, 0.15, 0)).normalized()).normalized())
+			# (What looks into the crown nobody sees.)
+			if (points[2] - points[0]).cross(points[1] - points[0]).dot(normals[0] + normals[1] + normals[2]) <= 0.0:
+				continue
+			out[0].append_array(points)
+			out[1].append_array(normals)
+			for k in 3:
+				out[2].append(dark.darkened(0.42))
 	out[3].resize(out[0].size())
 	var sprays := Leaves.round_about(lobes, SPRAYS)
 	for k in sprays.size():
 		var at: Vector3 = sprays[k][0]
 		var up := clampf(0.2 + at.y * 0.9 + 0.5 * float(sprays[k][2]), 0.0, 1.0)
-		Leaves.put(out, at, sprays[k][1], dark.lerp(light, clampf(up + 0.12 * sin(k * 4.7), 0.0, 1.0)).darkened(0.3 * (1.0 - up)), Leaves.BROAD, wide * 0.155 * (1.0 + 0.22 * sin(k * 3.1)))
+		Leaves.put(out, at, sprays[k][1], dark.lerp(light, clampf(up + 0.12 * sin(k * 4.7), 0.0, 1.0)).darkened(0.3 * (1.0 - up)), Leaves.BROAD, wide * 0.135 * (1.0 + 0.22 * sin(k * 3.1)))
 	return out
 
 
-const SPRAYS := 58
+const SPRAYS := 78
 
 ## Leaves climbing a wall behind them (at z = 0), one wide and one high from the ground up:
 ## a few stems that wander and part, with single leaves over a ragged darker mat. Stretched

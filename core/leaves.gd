@@ -12,18 +12,20 @@ extends RefCounted
 ## reaches in the whole part of UV.y (STEP each; 0: not a spray, but bark or a plain leaf).
 
 ## The sheet of leaves: four pictures side by side, under them two strips of bark that repeat
-## sideways, and last a line of one plain tone. Red is how light it is, green whether there is any.
+## sideways, and last a line of one plain tone, with nothing between them: from afar what lies side by
+## side runs together. Red is how light it is, green whether there is any.
 enum { BROAD, SMALL, NEEDLES, FEATHERS }
 const CELL := 128
 const SHEET := Vector2i(512, 256)
-const FURROWED := Vector2(0.505, 0.745)
-const RINGED := Vector2(0.755, 0.96)
-const PLAIN := Vector2(0.5, 0.985)
+const FURROWED := Vector2(0.58, 0.73)
+const RINGED := Vector2(0.77, 0.9)
+const PLAIN := Vector2(0.5, 0.9375)
 const STEP := 1.0 / 16.0
 ## A picture's leaves reach out to about this much of half its side.
 const FILLS := 0.76
 ## Points of the ground's sheet to a side.
 const GROUND := 256
+const NOTHING := Color(0.5, 0.5, 0.5, 0.0)
 
 static var _sheet: ImageTexture
 static var _ground: ImageTexture
@@ -91,16 +93,17 @@ class Stamp:
 static func sheet() -> Texture2D:
 	if _sheet == null:
 		var all := Image.create_empty(SHEET.x, SHEET.y, false, Image.FORMAT_LA8)
+		all.fill(NOTHING)
 		var dice := RandomNumberGenerator.new()
 		dice.seed = 4127
 		var needle := Stamp.new(26.0, 3.4, 0.0, 0.15)
 		var cells: Array[Image] = [_spray(dice, Stamp.new(28.0, 13.5, 0.12, 0.22), 46, 46.0), _spray(dice, Stamp.new(17.0, 8.5, 0.12, 0.2), 118, 52.0),
 			_tufts(dice, needle), _fronds(dice, needle)]
 		for k in cells.size():
-			all.blit_rect(cells[k], Rect2i(0, 0, CELL, CELL), Vector2i(k * CELL, 0))
-		all.blit_rect(_bark(Vector2i(SHEET.x, 16), 0.06), Rect2i(0, 0, SHEET.x, 64), Vector2i(0, 128))
-		all.blit_rect(_bark(Vector2i(64, 64), 0.09), Rect2i(0, 0, SHEET.x, 56), Vector2i(0, 192))
-		all.fill_rect(Rect2i(0, 248, SHEET.x, 8), Color(0.55, 0.55, 0.55))
+			all.blit_rect(cells[k], Rect2i(3, 3, CELL - 6, CELL - 6), Vector2i(k * CELL + 3, 3))
+		all.blit_rect(_bark(Vector2i(SHEET.x, 16), 0.06), Rect2i(0, 0, SHEET.x, 48), Vector2i(0, 144))
+		all.blit_rect(_bark(Vector2i(64, 64), 0.09), Rect2i(0, 0, SHEET.x, 42), Vector2i(0, 193))
+		all.fill_rect(Rect2i(0, 237, SHEET.x, 6), Color(0.55, 0.55, 0.55))
 		var out := Image.create_from_data(SHEET.x, SHEET.y, false, Image.FORMAT_RG8, all.get_data())
 		out.generate_mipmaps()
 		_sheet = ImageTexture.create_from_image(out)
@@ -109,7 +112,7 @@ static func sheet() -> Texture2D:
 
 static func _blank() -> Image:
 	var out := Image.create_empty(CELL, CELL, false, Image.FORMAT_LA8)
-	out.fill(Color(0.5, 0.5, 0.5, 0.0))
+	out.fill(NOTHING)
 	return out
 
 
@@ -273,7 +276,7 @@ static func round_about(lobes: Array, many: int, out := 0.86) -> Array[Array]:
 		var size := Vector3(lobes[i][1], lobes[i][2], lobes[i][1])
 		var count := maxi(3, roundi(many * 1.45 * size.x * size.y / area))
 		for k in count:
-			var up := 0.96 - 1.5 * (k + 0.5) / count
+			var up := 0.96 - 1.8 * (k + 0.5) / count
 			var turn := k * 2.39996 + i * 1.7
 			var way := Vector3(cos(turn) * sqrt(1.0 - up * up), up, sin(turn) * sqrt(1.0 - up * up))
 			var at := middle + way * size * out * (1.0 + 0.1 * sin(k * 5.1 + i))
@@ -297,6 +300,12 @@ static func corner(which: int, nth: int, half: float) -> Vector2:
 	const IN := 1.0 / 256.0
 	var right := nth == 1 or nth == 2
 	return Vector2((which + (1.0 - IN * 2.0 if right else IN * 2.0)) * 0.25, (0.5 - IN if nth > 1 else IN) + maxf(roundf(half / STEP), 1.0))
+
+
+## The UV of a point of a crown's core, so that leaves are seen on that as well: somewhere in the thick
+## of a picture.
+static func within(which: int, at: Vector3) -> Vector2:
+	return Vector2((which + 0.5 + 0.22 * sin(at.x * 2.1 + at.z * 1.3)) * 0.25, 0.26 + 0.11 * sin(at.y * 2.3 + at.z * 0.9 - at.x * 0.7))
 
 
 ## A spray for a shape of a street (CityShapes): `to` is its [vertices, normals, colors, UVs].

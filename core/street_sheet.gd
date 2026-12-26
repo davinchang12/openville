@@ -33,7 +33,7 @@ func draw(marks: Image) -> Image:
 	var pale: Image = marks.duplicate()
 	pale.resize(marks.get_width(), marks.get_height() / 10, Image.INTERPOLATE_BILINEAR)
 	pale.resize(marks.get_width(), marks.get_height(), Image.INTERPOLATE_BILINEAR)
-	pale.adjust_bcs(1.0, 0.42, 1.0)
+	pale.adjust_bcs(1.0, 0.2, 1.0)
 	_sheet = Leaves.three(pale, marks, marks)
 	_sheet.convert(Image.FORMAT_RGBA8)
 	_sheet.resize(SIZE.x, SIZE.y, Image.INTERPOLATE_CUBIC)
