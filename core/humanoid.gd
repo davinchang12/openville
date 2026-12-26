@@ -40,7 +40,15 @@ var helmet := false
 ## car, the legs out ahead), "ride", "down", "prone", "thrown"), "swim" has a call of its own, and the rest go on in `animate`: "stand", "crouch",
 ## the ones in STILL, and those of Motion.UPPER, in which only the arms have something to
 ## do and the legs stand, walk or run under them (`has_pose` knows them all).
-var pose := "stand"
+var pose := "stand":
+	set(value):
+		pose = value
+		_acts = Motion.UPPER.has(value)
+		_on_foot = not Motion.HELD.has(value) and not Motion.STAGES.has(value) and value != "swim"
+## (What `animate` asks of it in every picture: only the arms are at something, and it is on its
+## feet.)
+var _acts := false
+var _on_foot := true
 ## Crouched, whatever the arms do ("crouch" is this with the arms as they hang).
 var low := false:
 	set(value):
@@ -632,7 +640,7 @@ static func has_pose(p_pose: String) -> bool:
 
 ## Someone whose legs `animate` moves: not lying, sitting or swimming.
 func _on_their_feet() -> bool:
-	return not Motion.HELD.has(pose) and not Motion.STAGES.has(pose) and pose != "swim"
+	return _on_foot
 
 
 ## A moment (0 to 1) of a move in Motion.STAGES, pose "vault", "mantle", "climb"... Call it
@@ -947,7 +955,7 @@ func rest_arms() -> void:
 
 ## speed in m/s. Call every frame.
 func animate(speed: float, delta: float) -> void:
-	if _pelvis == null or not _on_their_feet():
+	if _pelvis == null or not _on_foot:
 		return
 	var moved := _moved_in
 	_moved_in = Engine.get_process_frames()
@@ -985,16 +993,18 @@ func animate(speed: float, delta: float) -> void:
 	if (_pace > RUNS) != _runs:
 		_runs = not _runs
 		close_hands()
-	_lean_over()
-	# Backwards the legs go through their steps the other way round.
-	var back := absf(heading) > PI * 0.5 + 0.1
-	var aside := (heading - signf(heading) * PI if back else heading) if speed > 0.0 else 0.0
-	_aside = move_toward(_aside, aside, delta * 9.0)
-	var way := -1.0 if back else 1.0
-	var acts := Motion.UPPER.has(pose)
-	if acts and Motion.upper(pose).seconds > 0.0:
+	if _leant or lean != Vector2.ZERO:
+		_lean_over()
+	var way := 1.0
+	if heading != 0.0 or _aside != 0.0:
+		# Backwards the legs go through their steps the other way round.
+		var back := absf(heading) > PI * 0.5 + 0.1
+		var aside := (heading - signf(heading) * PI if back else heading) if speed > 0.0 else 0.0
+		_aside = move_toward(_aside, aside, delta * 9.0)
+		way = -1.0 if back else 1.0
+	if _acts and Motion.upper(pose).seconds > 0.0:
 		_moment = fmod(_moment + delta / Motion.upper(pose).seconds, 1.0)
-	var free := _blend >= 1.0 and _punch <= 0.0 and not carrying and not phoning and not acts and _aside == 0.0 and twist == 0.0
+	var free := _blend >= 1.0 and _punch <= 0.0 and not carrying and not phoning and not _acts and _aside == 0.0 and twist == 0.0
 	var crouched := low or pose == "crouch"
 
 	# Keeping to a speed, as nearly everyone does nearly always: one table.
@@ -1149,7 +1159,7 @@ func _carry_weight(speed: float, delta: float) -> void:
 ## by all the same, and the first pose after it is the one there would be. Not with something
 ## in the hands: a gun is fired from where the hand is.
 func _may_wait() -> bool:
-	return _posed_in == Engine.get_process_frames() or (not carrying and not Motion.UPPER.has(pose) and Screen.misses(self))
+	return _posed_in == Engine.get_process_frames() or (not carrying and not _acts and Screen.misses(self))
 
 
 ## Tips the body over about its feet by `lean`. (Not while it is still getting up.)

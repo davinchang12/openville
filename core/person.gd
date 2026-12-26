@@ -673,7 +673,11 @@ const WIDE := 0.3
 func _step_to(point: Vector3, pace: float, delta: float, stops := false) -> bool:
 	var to := Vector3(point.x - get_position().x, 0.0, point.z - get_position().z)
 	var gap := to.length()
-	pace = _eased(pace, gap if stops else INF, delta)
+	var now := Engine.get_process_frames()
+	if _going == pace and now - _went_in <= 10 and not (stops and gap < 2.0):
+		_went_in = now
+	else:
+		pace = _eased(pace, gap if stops else INF, delta)
 	var step := pace * delta
 	_body.animate(pace, delta)
 	if gap <= maxf(step, 0.03) or (gap < Trunks.LOOKS and Trunks.taken(point, WIDE)):
