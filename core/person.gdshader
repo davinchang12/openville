@@ -246,6 +246,8 @@ vec3 with_face(vec3 color, vec3 p, float pixel) {
 		color = mix(color, to_screen(ball), seen);
 	}
 	float lash = inside(abs(y - lid) - mix(0.0008, 0.0013, woman) - 0.10 * fine, fine) * (1.0 - smoothstep(0.98, 1.10, abs(across)));
+	// (Hers go on past the corner, and up.)
+	lash = max(lash, woman * (1.0 - 0.8 * shut) * fold(e, vec2(0.0118, 0.0018), vec2(0.0172, 0.0046), max(0.0011, fine)));
 	color = mix(color, to_screen(vec3(0.010, 0.006, 0.005)), 0.85 * lash);
 	color *= 1.0 - 0.30 * (1.0 - smoothstep(0.0, 0.0014, abs(y - lid - 0.0036 * (1.0 - 0.7 * shut)))) * smoothstep(1.05, 0.7, abs(across));
 	color *= 1.0 - 0.16 * (1.0 - smoothstep(0.0, 0.0012, abs(y - under))) * smoothstep(1.0, 0.8, abs(across));
@@ -254,10 +256,10 @@ vec3 with_face(vec3 color, vec3 p, float pixel) {
 	// from across a street: no thinner than can be seen.)
 	float b = (front.x - 0.0320) / 0.0195;
 	float over = 1.6640 + 0.0026 * (1.0 - b * b) - 0.0010 * b + 0.0042 * mood.y * (0.35 - 0.65 * b) + 0.0018 * max(mood.z, 0.0);
-	float heavy = mix(0.0037, 0.0025, woman) * (1.0 + 0.22 * features.x) * (1.0 - 0.60 * smoothstep(-0.2, 1.0, b)) * smoothstep(-1.25, -0.75, b);
+	float heavy = mix(0.0037, 0.0021, woman) * (1.0 + 0.22 * features.x) * (1.0 - 0.60 * smoothstep(-0.2, 1.0, b)) * smoothstep(-1.25, -0.75, b);
 	float hairs = 0.0016 * (uneven((front.x * 1.6 + front.y) * 900.0) - 0.5) * clamp(1.6 - pixel / 0.0009, 0.0, 1.0);
 	float brow = inside(abs(p.y - over + hairs) - heavy - 0.15 * pixel, max(pixel, 0.0016)) * smoothstep(1.06, 0.88, abs(b));
-	return mix(color, min(hair_color.rgb, skin * 0.75) * 0.85, 0.88 * brow);
+	return mix(color, min(hair_color.rgb, skin * 0.75) * 0.85, mix(0.88, 0.74, woman) * brow);
 }
 
 // Wax-dyed cloth: `at` is round the body and up it (m). Four petals about a middle, or ribbons that
@@ -341,7 +343,7 @@ void fragment() {
 	vec2 front = vec2(abs(p.x), p.y);
 	bool ahead = p.z < 0.0;
 	vec3 color = skin_color.rgb;
-	float rough = 0.58;
+	float rough = 0.64;
 	float woman = step(0.5, looks.z);
 
 	// Where on the sheet it is, how much of a metre a point there is, which way across it goes, and
@@ -363,6 +365,7 @@ void fragment() {
 		grain = 0.0008;
 		at = clamp(vec2((front.x + max(0.0, p.z + 0.055)) / 0.18, (1.80 - p.y) / 0.40), 0.003, 0.997);
 		across = vec3(sign(p.x), 0.0, step(-0.055, p.z));
+		depth = p.y > 1.5 ? 1.0 - 0.35 * woman : 1.0; // (a woman's is less deeply cut)
 	} else if (part == TOP || part == BOTTOM || (part == CLOTH && p.y < 1.60)) {
 		bool limb = sleeve || (part == BOTTOM && figure.w < 0.5);
 		bool hangs = part == CLOTH || (figure.w > 0.5 && p.y < 0.93);
@@ -457,16 +460,16 @@ void fragment() {
 		// Redder over the joints: the knuckles and the ones after them, elbows, knees.
 		float joint = front.x > 0.14 ? max(exp(-pow((p.y - 0.800) / 0.0075, 2.0)), 0.8 * exp(-pow((p.y - 0.760) / 0.0060, 2.0))) * step(p.y, 0.83) + 0.7 * exp(-pow((p.y - 1.135) / 0.022, 2.0)) * smoothstep(0.0, 0.03, p.z)
 				: 0.8 * exp(-pow((p.y - 0.492) / 0.030, 2.0)) * smoothstep(0.0, 0.04, -p.z);
-		color *= mix(vec3(1.0), vec3(1.0, 0.83, 0.78), joint);
+		color *= mix(vec3(1.0), vec3(1.0, 0.91, 0.88), joint);
 	} else if (part == SKIN && p.y > 1.55) {
 		// The hollow of an ear, and the rim round it.
 		vec2 ear = vec2(p.z - 0.012, p.y - 1.636);
-		color *= (1.0 - 0.42 * smoothstep(1.0, 0.45, length(ear / vec2(0.0085, 0.0170))) - 0.22 * (1.0 - smoothstep(0.0, 0.0018, abs(oval(ear, vec2(0.0), vec2(0.0115, 0.0215)))))) * vec3(1.04, 0.87, 0.83);
+		color *= (1.0 - 0.42 * smoothstep(1.0, 0.45, length(ear / vec2(0.0085, 0.0170))) - 0.22 * (1.0 - smoothstep(0.0, 0.0018, abs(oval(ear, vec2(0.0), vec2(0.0115, 0.0215)))))) * vec3(1.02, 0.94, 0.92);
 	} else if (part == FACE) {
 		// Warm where the blood is near, pale over the bone, and a little oily down the middle.
 		float red = (look.a - 0.502) * 2.0;
-		color *= lit * mix(vec3(1.0), red > 0.0 ? vec3(1.04, 0.87, 0.83) : vec3(0.95, 1.03, 1.03), abs(red));
-		rough = mix(0.60, 0.44, smoothstep(0.032, 0.010, front.x) * smoothstep(1.53, 1.56, p.y));
+		color *= lit * mix(vec3(1.0), red > 0.0 ? vec3(1.03, 0.90, 0.87) : vec3(0.98, 1.03, 1.04), abs(red));
+		rough = mix(0.64, 0.54, smoothstep(0.032, 0.010, front.x) * smoothstep(1.53, 1.56, p.y));
 		// Freckles, on some whose skin is fair.
 		float fair = near ? smoothstep(0.56, 0.70, to_light(skin_color.rgb).r) * step(0.62, fract(dot(features, vec4(5.7, 9.1, 3.3, 0.0)) + 0.31)) : 0.0;
 		if (fair > 0.0) {
@@ -656,7 +659,7 @@ void fragment() {
 					float collar = p.y - (ahead ? 1.428 + 0.85 * abs(front.x - 0.036) : 1.466);
 					float low = style == 7.0 ? 1.385 : 1.418;
 					if (ahead) {
-						float neck = front.x - clamp((p.y - low) * (style == 7.0 ? 0.55 : 0.36), 0.0, style == 7.0 ? 0.029 : 0.0235); // (no wider than the collar is open)
+						float neck = front.x - clamp((p.y - low) * (style == 7.0 ? 0.55 : 0.36), 0.0, 0.0285 - 0.004 * woman); // (no wider than the collar is open)
 						color = mix(color, style == 3.0 ? vec3(0.02) : bare * mix(0.86, 0.56, smoothstep(1.440, 1.474, p.y)), inside(neck, pixel) * step(low, p.y) * step(style, 19.5));
 						float buttoned = style == 11.0 ? step(1.330, p.y) : 1.0;
 						color *= 1.0 - 0.28 * inside(abs(front.x - 0.014) - 0.0010, pixel) * step(p.y, 1.42) * buttoned;
@@ -757,8 +760,6 @@ void fragment() {
 		wet_edge = city_soaks * pow(1.0 - abs(dot(NORMAL, VIEW)), 3.0) * over;
 	}
 	ALBEDO = color;
-	// Skin lets a little of the light through, red.
-	BACKLIGHT = skin_color.rgb * vec3(0.34, 0.09, 0.06) * (part == SKIN || part == FACE ? 1.0 : scalp ? 1.0 - grown : 0.0);
 	if (city_night > 0.02) {
 		// (Where no lamp is a light, those who walk under one are lit by the map of them, most
 		// from above.)

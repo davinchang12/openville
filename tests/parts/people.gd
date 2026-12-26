@@ -16,6 +16,7 @@ func run(t: Node) -> void:
 	_looks()
 	_outlines()
 	_hairlines()
+	_tones()
 	_dressed()
 	_stances()
 	_walks()
@@ -170,6 +171,36 @@ func _hairlines() -> void:
 	var sheet: Texture2DArray = paint.get_shader_parameter(&"sheet")
 	_t.check(sheet != null and sheet.get_layers() == 8 and sheet.get_width() == 256 and sheet.has_mipmaps(), "skin, hair and cloth have a relief of their own to show")
 	one.free()
+
+
+## The colour somebody is given is the colour they have: what is drawn on a face to give it cheeks
+## and a brow makes it as a whole neither redder nor darker (core/person.gdshader, tools/make_people_sheet.py).
+## What light does to it on top is measured in a picture: tests/look_likeness.gd `_tones`.
+func _tones() -> void:
+	var code: String = (load("res://core/person.gdshader") as Shader).code
+	var found := RegEx.create_from_string("red > 0\\.0 \\? vec3\\(([^)]+)\\) : vec3\\(([^)]+)\\)").search(code)
+	_t.check(found != null, "the shader says how blood and bone colour a face")
+	if found == null:
+		return
+	var tints: Array[Vector3] = []
+	for k in 2:
+		var said := found.get_string(k + 1).split_floats(",")
+		tints.append(Vector3(said[0], said[1], said[2]))
+	var all := Image.new()
+	all.load_webp_from_buffer(FileAccess.get_file_as_bytes("res://content/base/people.sheet"))
+	# (Half the face, 0 to 0.09 m round from its middle, from the chin to the hair; a cheek; the forehead.)
+	var places := {"face": [Rect2i(0, 113, 128, 220), 0.015], "cheek": [Rect2i(48, 228, 32, 32), 0.09], "forehead": [Rect2i(6, 118, 40, 28), 0.09]}
+	for place: String in places:
+		var where: Rect2i = places[place][0]
+		var sum := Vector3.ZERO
+		for y in range(where.position.y, where.end.y):
+			for x in range(where.position.x, where.end.x):
+				var here := all.get_pixel(x, y)
+				var red := (here.a - 0.502) * 2.0
+				sum += Vector3.ONE.lerp(tints[0] if red > 0.0 else tints[1], absf(red)) * here.b * 2.0
+		sum /= where.get_area()
+		var off := maxf(maxf(absf(sum.x - 1.0), absf(sum.y - 1.0)), absf(sum.z - 1.0))
+		_t.check(off < float(places[place][1]), "skin stays the colour it was given: a %s is off it by %.1f %% %s" % [place, off * 100.0, sum])
 
 
 ## What people wear differs by where they are, and none of it hangs in the air.

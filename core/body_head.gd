@@ -72,12 +72,12 @@ const EAR := [
 ## A headscarf: over the hair, close about the face, under the chin and down over the chest and
 ## shoulders.
 const HIJAB := [
-	[1.318, 0, 0.000, 0.168, 0.152, 0.148, 1.0, 2, 0.32, 0.8],
-	[1.392, 0, 0.000, 0.184, 0.140, 0.144, 1.0, 1, 0.14, 0.9],
-	[1.452, 0, 0.002, 0.156, 0.108, 0.122, 1.15, 1],
-	[1.492, 0, 0.006, 0.106, 0.092, 0.106, 1.5, 0, 0.0, 0.85],
-	[1.522, 0, 0.006, 0.081, 0.098, 0.100, 1.9, 2, 0.14, 0.8],
-	[1.556, 0, 0.008, 0.082, 0.070, 0.107, 2.0, 0, 0.1, 0.8],
+	[1.310, 0, 0.000, 0.226, 0.152, 0.156, 1.0, 2, 0.26, 0.8],
+	[1.385, 0, 0.000, 0.206, 0.140, 0.146, 1.0, 1, 0.12, 0.9],
+	[1.448, 0, 0.002, 0.152, 0.108, 0.121, 1.15, 1],
+	[1.492, 0, 0.006, 0.099, 0.092, 0.098, 1.5, 0, 0.0, 0.85],
+	[1.522, 0, 0.006, 0.075, 0.098, 0.086, 1.9, 2, 0.14, 0.72],
+	[1.556, 0, 0.008, 0.078, 0.070, 0.094, 2.0, 0, 0.1, 0.78],
 	[1.622, 0, 0.010, 0.091, 0.050, 0.116, 2.0, 2],
 	[1.690, 0, 0.008, 0.090, 0.076, 0.116, 2.0, 2, -0.1],
 	[1.716, 0, 0.006, 0.085, 0.104, 0.110, 2.0, 0, -0.08],
@@ -293,6 +293,12 @@ static func scarf(near: bool, part: float) -> RefCounted:
 	var out := Loft.new()
 	out.note = 1.0 if near else 0.0
 	out.tube(Loft.finer(HIJAB) if near else Loft.fewer(HIJAB), 24 if near else ROUND_FAR, part, TRUNK, {"low": "hollow", "high": "round", "least": 8})
+	# (Its edge goes up over the shoulders, and comes down to a corner before and behind.)
+	for i in out.points.size():
+		var at: Vector3 = out.points[i]
+		if at.y < 1.44:
+			at.y += (0.062 * smoothstep(0.08, 0.20, absf(at.x)) - 0.030 * exp(-pow(at.x / 0.07, 2.0))) * smoothstep(1.44, 1.33, at.y)
+			out.points[i] = at
 	if near:
 		# (It falls in folds from the chin, and crosses over on the chest.)
 		for i in out.points.size():
@@ -300,7 +306,7 @@ static func scarf(near: bool, part: float) -> RefCounted:
 			var low := smoothstep(1.53, 1.42, p.y)
 			if low > 0.0:
 				var round_it := atan2(p.x, -p.z)
-				var fold := 0.0050 * sin(round_it * 8.0 + p.y * 16.0) + 0.002 * sin(round_it * 3.0 - p.y * 34.0)
+				var fold := 0.0068 * sin(round_it * 8.0 + p.y * 16.0) + 0.002 * sin(round_it * 3.0 - p.y * 34.0)
 				out.points[i] = p + Vector3(sin(round_it), 0.0, -cos(round_it)) * fold * low
 		out.swell(0, Vector3(0.0, 1.420, -0.110), Vector3(0.050, 0.070, 0.05), Vector3(0, 0, -0.010), false)
 	out.smooth()

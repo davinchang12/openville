@@ -126,11 +126,11 @@ const TOPS := {
 	"plaid": {"style": 17, "sleeves": "rolled", "ease": [0.020, 0.028, 0.012], "hem": 0.876, "collar": "shirt"},
 	"palm": {"style": 7, "sleeves": "wide", "ease": [0.028, 0.040, 0.016], "hem": 0.880, "collar": "camp"},
 	"blouse": {"style": 1, "sleeves": "long", "ease": [0.010, 0.020, 0.006], "hem": 0.0, "collar": "shirt", "tucked": true},
-	"sweater": {"style": 14, "sleeves": "thick", "ease": [0.014, 0.030, 0.020], "hem": 0.900, "collar": "roll", "gathered": true},
-	"ride_jacket": {"style": 21, "sleeves": "thick", "ease": [0.014, 0.030, 0.020], "hem": 0.900, "collar": "roll", "gathered": true, "as": "sweater"},
-	"hoodie": {"style": 10, "sleeves": "thick", "ease": [0.018, 0.038, 0.024], "hem": 0.895, "collar": "hood", "gathered": true},
-	"jacket": {"style": 2, "sleeves": "thick", "ease": [0.014, 0.032, 0.022], "hem": 0.930, "collar": "crew_open", "open": true, "gathered": true},
-	"denim_jacket": {"style": 18, "sleeves": "thick", "ease": [0.012, 0.028, 0.020], "hem": 0.935, "collar": "shirt_open", "open": true},
+	"sweater": {"style": 14, "sleeves": "thick", "ease": [0.012, 0.026, 0.013], "hem": 0.900, "collar": "roll", "gathered": true},
+	"ride_jacket": {"style": 21, "sleeves": "thick", "ease": [0.012, 0.026, 0.013], "hem": 0.900, "collar": "roll", "gathered": true, "as": "sweater"},
+	"hoodie": {"style": 10, "sleeves": "thick", "ease": [0.018, 0.036, 0.018], "hem": 0.895, "collar": "hood", "gathered": true},
+	"jacket": {"style": 2, "sleeves": "thick", "ease": [0.014, 0.030, 0.017], "hem": 0.930, "collar": "crew_open", "open": true, "gathered": true},
+	"denim_jacket": {"style": 18, "sleeves": "thick", "ease": [0.012, 0.026, 0.016], "hem": 0.935, "collar": "shirt_open", "open": true},
 	"blazer": {"style": 2, "sleeves": "long", "ease": [0.024, 0.022, 0.018], "hem": 0.845, "collar": "lapel", "open": true},
 	"suit": {"style": 22, "sleeves": "long", "ease": [0.024, 0.022, 0.018], "hem": 0.845, "collar": "lapel", "open": true, "as": "blazer"},
 	"open_shirt": {"style": 17, "sleeves": "rolled", "ease": [0.030, 0.036, 0.016], "hem": 0.872, "collar": "shirt_open", "open": true},
@@ -249,12 +249,12 @@ const SLEEVES := {
 		[1.245, 0.200, 0.000, 0.0485, 0.056, 0.058, 1.0, 1]],
 	"thick": [
 		[0.890, 0.200, -0.004, 0.0330, 0.0400, 0.0380, 2.0, 2],
-		[0.930, 0.200, -0.004, 0.0460, 0.0530, 0.0500, 2.0, 0],
-		[1.050, 0.200, -0.002, 0.0525, 0.0585, 0.0545, 1.97, 1],
-		[1.105, 0.200, 0.000, 0.0515, 0.0565, 0.0555, 1.8, 0],
-		[1.135, 0.200, 0.000, 0.0490, 0.0540, 0.0580, 1.5, 2],
-		[1.170, 0.200, 0.000, 0.0510, 0.0560, 0.0590, 1.2, 0],
-		[1.245, 0.200, 0.000, 0.0540, 0.0620, 0.0640, 1.0, 1]],
+		[0.930, 0.200, -0.004, 0.0430, 0.0500, 0.0470, 2.0, 0],
+		[1.050, 0.200, -0.002, 0.0480, 0.0535, 0.0490, 1.97, 1],
+		[1.105, 0.200, 0.000, 0.0475, 0.0525, 0.0510, 1.8, 0],
+		[1.135, 0.200, 0.000, 0.0450, 0.0495, 0.0545, 1.5, 2],
+		[1.170, 0.200, 0.000, 0.0470, 0.0515, 0.0550, 1.2, 0],
+		[1.245, 0.200, 0.000, 0.0505, 0.0585, 0.0605, 1.0, 1]],
 }
 ## Whose arm is seen below the sleeve, up to where (rows of BARE_ARM from the wrist).
 const SEEN_ARM := {"short": 7, "cap": 7, "wide": 7, "none": 6, "rolled": 4}
@@ -926,8 +926,10 @@ static func _top(woman: bool, top: String, tucked: bool, near: bool) -> Loft:
 			var p := out.points[n]
 			if p.y > 1.445 and p.z < 0.0 and absf(p.x) < 0.058:
 				# (Behind the skin of the neck, which is round.)
+				# Only as wide as it is open there: beside that the cloth lies before the neck.
 				var throat := minf(0.0, 10.5 * p.x * p.x - 0.028)
-				p.z = lerpf(p.z, maxf(p.z, lerpf(throat, -0.076, smoothstep(1.472, 1.446, p.y))), smoothstep(0.058, 0.046, absf(p.x)))
+				var wide: float = minf((p.y - 1.385) * 0.55 if how["collar"] == "camp" else (p.y - 1.418) * 0.36, 0.0285)
+				p.z = lerpf(p.z, maxf(p.z, lerpf(throat, -0.076, smoothstep(1.472, 1.446, p.y))), smoothstep(wide + 0.009, wide + 0.002, absf(p.x)))
 				out.points[n] = p
 	if open:
 		_opened(out, first, rows.size(), around, how["collar"] == "lapel")
@@ -1130,7 +1132,7 @@ static func _collar(woman: bool, top: String, kind: String) -> Loft:
 ## A collar that stands up at the neck and is folded down over the shoulders, its two points in
 ## front.
 static func _folded(out: Loft, neck: Array, kind: String) -> void:
-	var gap: float = {"shirt": 0.40, "shirt_open": 0.42, "camp": 0.50, "lapel": 0.62}[kind]
+	var gap: float = {"shirt": 0.50, "shirt_open": 0.42, "camp": 0.50, "lapel": 0.62}[kind]
 	var stands := 0.024 if kind != "camp" else 0.014
 	var lines: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array(), PackedVector3Array(), PackedVector3Array(), PackedVector3Array()]
 	var many := 24
@@ -1140,9 +1142,11 @@ static func _folded(out: Loft, neck: Array, kind: String) -> void:
 		var to_front := absf(wrapf(turn, -PI, PI))
 		var tip := smoothstep(1.25, 0.30, to_front) if kind != "lapel" else 0.35 * smoothstep(1.4, 0.7, to_front)
 		var side := signf(wrapf(turn, -PI, PI))
-		lines[0].append(_at_neck(neck, turn, 0.95, -0.006))
-		lines[1].append(_at_neck(neck, turn, 0.93, stands * lerpf(1.0, 0.75, tip)))
-		lines[2].append(_at_neck(neck, turn, 1.03, stands * lerpf(1.10, 0.82, tip)))
+		# (Its ends lie against the neck: nobody looks in behind them.)
+		var close := Vector3(0, 0, 0.011) * smoothstep(1.05, 0.55, to_front)
+		lines[0].append(_at_neck(neck, turn, 0.95, -0.006) + close)
+		lines[1].append(_at_neck(neck, turn, 0.93, stands * lerpf(1.0, 0.75, tip)) + close)
+		lines[2].append(_at_neck(neck, turn, 1.03, stands * lerpf(1.10, 0.82, tip)) + close * 0.6)
 		lines[3].append(_at_neck(neck, turn, 1.24, lerpf(-0.002, -0.006, tip)) + Vector3(side * 0.010, -0.004, -0.004) * tip)
 		lines[4].append(_at_neck(neck, turn, 1.34, lerpf(-0.012, -0.030, tip)) + Vector3(side * 0.024, -0.012, -0.012) * tip)
 	out.sheet(lines, TOP, 0.98, Loft.hold(TRUNK, 1.06), true)

@@ -49,7 +49,7 @@ const CAPS := {
 	"slick": {"thick": [0.0075, 0.0105, 0.0050, 0.0080], "rough": 0.0008},
 	"curls": {"thick": [0.022, 0.028, 0.018, 0.021], "rough": 0.0070},
 	"afro": {"thick": [0.043, 0.054, 0.044, 0.043], "rough": 0.0060, "rises": 0.050},
-	"gathered": {"thick": [0.0075, 0.0120, 0.0050, 0.0085], "rough": 0.0006},
+	"gathered": {"thick": [0.0110, 0.0190, 0.0075, 0.0110], "rough": 0.0008, "rises": 0.034},
 	"parted": {"thick": [0.0100, 0.0125, 0.0110, 0.0130], "rough": 0.0014, "part": 0.018},
 	"full": {"thick": [0.016, 0.023, 0.017, 0.021], "rough": 0.0050, "part": -0.020},
 }
@@ -102,8 +102,8 @@ const FALLS := {
 
 const MANY := 190  # (`_many`: in one step)
 const SIDES := {"rows": [[0.02, 62, 298, 17], [0.24, 58, 302, 17]], "go": Vector3(0.0, -1.0, 0.35), "long": 0.040, "wide": 0.030, "thick": 0.004, "lift": 0.0065, "steps": 2, "low": true}
-const DRAWN := {"rows": [[0.0, 0, 360, 30], [0.34, 0, 360, 18]], "to": Vector3(0.0, 1.712, 0.110), "long": 0.20, "wide": 0.030, "thick": 0.0045, "base": -0.005, "lift": 0.006, "steps": 5, "low": true}
-const DRAWN_UP := {"rows": [[0.0, 0, 360, 28], [0.34, 0, 360, 18]], "to": Vector3(0.0, 1.776, 0.050), "long": 0.19, "wide": 0.030, "thick": 0.0045, "base": -0.005, "lift": 0.006, "steps": 6}
+const DRAWN := {"rows": [[0.0, 0, 360, 30], [0.34, 0, 360, 18]], "to": Vector3(0.0, 1.712, 0.110), "long": 0.20, "wide": 0.030, "thick": 0.0045, "base": -0.005, "lift": 0.011, "steps": 5, "low": true}
+const DRAWN_UP := {"rows": [[0.0, 0, 360, 28], [0.34, 0, 360, 18]], "to": Vector3(0.0, 1.776, 0.050), "long": 0.19, "wide": 0.030, "thick": 0.0045, "base": -0.005, "lift": 0.011, "steps": 6}
 const STYLES := {
 	"short": {"cap": "short", "far": ["short", ""], "lies": 0, "combs": [SIDES,
 		{"rows": [[0.50, 40, 320, 13], [0.72, 0, 360, 12], [0.92, 0, 360, 7]], "go": Vector3(0.9, 0.0, -0.25), "part": -0.035, "long": 0.062, "wide": 0.032, "thick": 0.007, "lift": 0.008, "keeps": 1.0, "wild": 0.25, "steps": 4},
@@ -149,8 +149,8 @@ const STYLES := {
 	"braids": {"cap": "crop", "far": ["gathered", "long"], "lies": 1, "combs": [
 		{"rows": [[0.05, 62, 298, 14], [0.26, 34, 326, 14], [0.50, 0, 360, 13], [0.72, 0, 360, 9], [0.92, 0, 360, 5]], "go": Vector3(1.0, -0.05, 0.55), "long": 0.40, "wide": 0.0135, "thick": 0.010, "drop": 0.60, "lift": 0.010, "wild": 0.12, "steps": 7, "loose": true, "low": true, "blunt": true}]},
 	"tail": {"cap": "gathered", "far": ["gathered", "tail"], "lies": 1, "combs": [DRAWN,
-		{"rows": [[0, 0, 360, 11]], "from": Vector3(0.0, 1.712, 0.106), "round": 0.012, "go": Vector3(0.0, 0.25, 1.0), "long": 0.29, "wide": 0.026, "thick": 0.011, "drop": 0.42, "close": 0.045, "wild": 0.14, "steps": 7, "loose": true, "low": true},
-		{"rows": [[0.06, 58, 66, 2], [0.06, 294, 302, 2]], "go": Vector3(0.0, -1.0, 0.1), "long": 0.105, "wide": 0.010, "thick": 0.004, "lift": 0.005, "drop": 0.4, "wild": 0.12, "steps": 5, "loose": true, "low": true}]},
+		{"rows": [[0, 0, 360, 8], [0.7, 0, 360, 4]], "from": Vector3(0.0, 1.712, 0.110), "round": 0.012, "go": Vector3(0.0, 0.25, 1.0), "long": 0.29, "wide": 0.032, "thick": 0.011, "drop": 0.42, "close": 0.013, "wild": 0.14, "steps": 7, "loose": true, "low": true},
+		{"rows": [[0.07, 52, 62, 2], [0.07, 298, 308, 2]], "go": Vector3(0.0, -1.0, -0.15), "long": 0.135, "wide": 0.0095, "thick": 0.004, "lift": 0.014, "out": 0.12, "drop": 0.3, "wild": 0.18, "steps": 6, "loose": true, "low": true}]},
 	"bun": {"cap": "gathered", "far": ["gathered", "bun"], "lies": 1, "combs": [DRAWN]},
 	"plait": {"cap": "gathered", "far": ["gathered", "braid"], "lies": 1, "combs": [
 		{"rows": [[0.0, 0, 360, 30], [0.34, 0, 360, 18]], "to": Vector3(0.0, 1.622, 0.104), "long": 0.22, "wide": 0.030, "thick": 0.0045, "base": -0.005, "lift": 0.006, "steps": 6, "low": true}]},
@@ -321,7 +321,7 @@ static func _grown(out: RefCounted, comb: Dictionary, dice: RandomNumberGenerato
 			var share := (i + 0.5 + dice.randf_range(-0.22, 0.22)) / float(row[3]) if whole or row[3] > 1 else 0.5
 			var round_it := deg_to_rad(lerpf(row[1], row[2], share) + (float(row[0]) * 97.0 if whole else 0.0))
 			if from != null:
-				_bundle(out, comb, from, round_it, dice, part_of_body)
+				_bundle(out, comb, from, round_it, 1.0 - float(row[0]), dice, part_of_body)
 				continue
 			var low := _edge(round_it)
 			var y := lerpf(low, TOP, sin(float(row[0]) * PI * 0.5))
@@ -378,8 +378,8 @@ static var _tuft_ways := PackedVector3Array()
 static var _tuft_faces := PackedVector3Array()
 
 
-static func _bundle(out: RefCounted, comb: Dictionary, from: Vector3, round_it: float, dice: RandomNumberGenerator, part_of_body: float) -> void:
-	var wide: float = comb["round"]
+static func _bundle(out: RefCounted, comb: Dictionary, from: Vector3, round_it: float, much: float, dice: RandomNumberGenerator, part_of_body: float) -> void:
+	var wide: float = float(comb["round"]) * much
 	var aside := Vector3(sin(round_it), cos(round_it), 0.0) * wide
 	if comb.has("go"):
 		_lock(out, comb, from + aside, dice, part_of_body, aside * 3.0)
@@ -433,7 +433,7 @@ static func _lock(out: RefCounted, comb: Dictionary, root: Vector3, dice: Random
 		else:
 			var on := float(k + 1) / steps
 			var off := lift * sin(PI * minf(on * 0.8 + 0.12, 1.0))
-			if absf(p.x) > 0.045:
+			if absf(p.x) > 0.045 and out_by == 0.0:
 				off *= lerpf(0.4, 1.0, maxf(smoothstep(-0.055, -0.010, p.z), smoothstep(1.685, 1.710, p.y)))  # (at the temples it lies closer)
 			# (And behind the crown, where nothing blows it about.)
 			var behind := smoothstep(0.01, 0.06, p.z) * smoothstep(1.60, 1.66, p.y) if p.z > 0.01 and curl == 0.0 and out_by == 0.0 else 0.0
@@ -540,7 +540,7 @@ static func _many(comb: Dictionary) -> int:
 	var out := 0
 	for row: Array in comb["rows"]:
 		out += int(row[3]) * int(comb.get("steps", 4))
-	return out if (comb["rows"] as Array).size() > 1 else 0
+	return out if (comb["rows"] as Array).size() > 1 and not comb.has("from") else 0
 
 
 ## What covers the skull: with 16 points round it for the body from afar, with more for the other.

@@ -40,6 +40,9 @@ const WEAR := [
 	["orange", "navy", "skin_medium", false, {"woman": true, "weight": 0.3, "broad": 0.1, "age": 0.5, "head": "bun", "top": "batik_blouse", "legs": "long_skirt", "hat": "", "glasses": "", "face": 3, "hair_color": "#1a1410"}],
 ]
 
+## From the fairest to the darkest skin.
+const TONES := [Color("efcdb2"), Color("e0b48f"), Color("c99a76"), Color("a87452"), Color("8d5a3b"), Color("5e3b28")]
+
 var _look: Node
 var _main: Node
 var _middle: Vector3
@@ -64,6 +67,7 @@ func run(look: Node) -> void:
 	var size: Vector2i = look.get_tree().root.size
 	look.get_tree().root.size = WIDE
 	await _leads()
+	await _tones()
 	await _heads("like_faces", PEOPLE)
 	await _heads("like_more", MORE)
 	await _rows("like_rows", PEOPLE)
@@ -120,6 +124,71 @@ func _leads() -> void:
 		await _look._shot("like_%s_whole" % name_, _middle + Vector3(0, 1.3, 5.6), _middle + Vector3(0, 0.90, 0), 20)
 		_clear(made)
 	leads.be(was)
+
+
+## One and the same man in six tones of skin, each under a ball that is painted with that and nothing
+## else: a face is of the colour it was given, by the measure of the picture. (By night there are the
+## lamps and the moon as well, which only people are lit by: that is written down and held to nothing.)
+func _tones() -> void:
+	var made: Array[Node3D] = []
+	var balls: Array[MeshInstance3D] = []
+	for i in TONES.size():
+		var at := _middle + Vector3((i - 2.5) * 0.46, 0, 0)
+		var body := _person(["wall_grey", "denim", "skin_tan", false, {"woman": false, "weight": 0.0, "broad": 0.0, "age": 0.25, "head": "crop", "top": "tee", "legs": "trousers", "beard": 0.0, "hat": "", "glasses": "", "face": 0, "hair_color": "#241a14"}], at, PI, true)
+		body._paint.set_shader_parameter(&"skin_color", TONES[i])
+		made.append(body)
+		var paint := StandardMaterial3D.new()
+		paint.albedo_color = TONES[i]
+		paint.roughness = 0.62
+		paint.metallic_specular = 0.35
+		var ball := MeshInstance3D.new()
+		ball.mesh = SphereMesh.new()
+		(ball.mesh as SphereMesh).radius = 0.085
+		(ball.mesh as SphereMesh).height = 0.17
+		ball.material_override = paint
+		_main.add_child(ball)
+		ball.global_position = at + Vector3(0, 2.02, 0)
+		balls.append(ball)
+	for hour: float in [10.0, 20.5]:
+		_main.day_night.set_time(hour)
+		var name_ := "like_tones_" + ("day" if hour < 18.0 else "night")
+		await _look._shot(name_, _middle + Vector3(0, 1.76, 3.4), _middle + Vector3(0, 1.76, 0), 15)
+		var seen: Image = _look.get_viewport().get_texture().get_image()
+		for i in TONES.size():
+			var pelvis: Skeleton3D = made[i]._pelvis
+			var head := pelvis.global_transform * pelvis.get_bone_global_pose(Humanoid.Body.HEAD)
+			var parts := {"cheeks": Color.BLACK, "forehead": Color.BLACK}
+			for part: String in parts:
+				for x: float in [-1.0, 1.0]:
+					var p := Vector3(0.043 * x, 1.612, -0.070) if part == "cheeks" else Vector3(0.018 * x, 1.692, -0.088)
+					parts[part] += _seen_at(seen, head * (p - Vector3(0, 1.5, 0.012))) * 0.5
+			var plain := Color.BLACK
+			for x: float in [-1.0, 1.0]:
+				for y: float in [-0.2, 0.4]:
+					plain += _seen_at(seen, balls[i].global_position + Vector3(0.5 * x, y, 0.7).normalized() * 0.085) * 0.25
+			var face: Color = (parts["cheeks"] + parts["forehead"]) * 0.5
+			print("TONE %s %s cheeks %s forehead %s ball %s" % [name_, TONES[i].to_html(false), _said(parts["cheeks"]), _said(parts["forehead"]), _said(plain)])
+			var off := maxf(absf(face.r / face.g * plain.g / plain.r - 1.0), absf(face.b / face.g * plain.g / plain.b - 1.0))
+			if hour < 18.0 and off > 0.07:
+				_look._not_drawn(name_, "a face in %s is off the colour it was given by %d %%" % [TONES[i].to_html(false), off * 100.0])
+	_main.day_night.set_time(10.0)
+	for ball in balls:
+		ball.free()
+	_clear(made)
+
+
+## What the picture shows of a place, over a few points (as light, not as numbers on a screen).
+func _seen_at(seen: Image, at: Vector3) -> Color:
+	var middle: Vector2 = _look._camera.unproject_position(at)
+	var out := Color.BLACK
+	for x in range(-3, 4):
+		for y in range(-3, 4):
+			out += seen.get_pixel(clampi(int(middle.x) + x, 0, seen.get_width() - 1), clampi(int(middle.y) + y, 0, seen.get_height() - 1)).srgb_to_linear() / 49.0
+	return out
+
+
+func _said(color: Color) -> String:
+	return "%.4f/%.4f/%.4f" % [color.r, color.g, color.b]
 
 
 func _heads(name_: String, whose: Array) -> void:

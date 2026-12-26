@@ -184,13 +184,18 @@ def face():
         dark = 1 - (1 - dark) * (1 - much * shape)
     under = 1 / (1 + np.exp((Y - (1.5270 + 0.34 * np.maximum(0, X - 0.030))) / 0.0050))
     under *= 1 - 0.45 * np.clip((1.52 - Y) / 0.10, 0, 1)
-    f.light = (1 - dark) * (1 - 0.34 * under)
-    f.light *= 1 + 0.07 * f.blob(0.0, 1.700, 0.040, 0.022) + 0.09 * f.blob(0.0, 1.628, 0.0042, 0.024) + 0.08 * f.blob(0.050, 1.6260, 0.016, 0.010) + 0.06 * f.blob(0.0, 1.5475, 0.012, 0.008)
+    f.light = (1 - 0.85 * dark) * (1 - 0.24 * under)
+    f.light *= 1 + 0.02 * f.blob(0.0, 1.700, 0.040, 0.022) + 0.09 * f.blob(0.0, 1.628, 0.0042, 0.024) + 0.08 * f.blob(0.050, 1.6260, 0.016, 0.010) + 0.06 * f.blob(0.0, 1.5475, 0.012, 0.008)
     f.light *= 1 + 0.035 * noise(rng, 5, 5) + 0.02 * noise(rng, 1.2, 1.2)
     # Blood under the skin: the cheeks, the nose, the rims of the eyes, the chin; less over bone.
     red = 0.44 * f.blob(0.047, 1.6080, 0.0210, 0.0170) + 0.50 * f.blob(0.004, 1.6050, 0.0130, 0.0100) + 0.16 * f.blob(0.0, 1.5480, 0.016, 0.010)
     red += 0.24 * f.blob(0.031, 1.6370, 0.018, 0.006) + 0.20 * f.blob(0.0165, 1.6470, 0.008, 0.008) + 0.10 * f.blob(0.06, 1.46, 0.05, 0.03) - 0.16 * f.blob(0.02, 1.70, 0.05, 0.022)
-    f.extra = 0.5 + 0.5 * (red + 0.10 * noise(rng, 7, 7))
+    red += 0.10 * noise(rng, 7, 7)
+    # Whoever has it keeps the colour they were given: over a face as a whole it is neither redder
+    # nor darker. (tests/parts/people.gd holds that.)
+    whole = (X < 0.090) & (Y > 1.540) & (Y < 1.712)
+    f.extra = 0.5 + 0.5 * (red - red[whole].mean())
+    f.light /= (f.packed(hollows=60, reach=0.004, mirrored=True)[..., 2][whole] / 127.5).mean()
     return f, f.packed(hollows=60, reach=0.004, mirrored=True)
 
 
@@ -262,29 +267,61 @@ def step_up(a, low, high):
 
 
 def trunk():
+    """Cloth is calm but where something pulls at it: from the armpits and the shoulders, over the
+    waist and at a button; from there to the hem it hangs. So these are drawn one by one."""
     f = Field((1.0, 0.66), 0.84, wrap_x=True)
-    X, Y = f.X, f.Y
+    rng = np.random.default_rng(11)
     mm = 0.001
-    pulls = []
-    for lean in (0.34, -0.10):  # (one way round the waist: two that cross make diamonds)
-        flow = Flow(f)
-        flow.add(np.full((H, W), np.pi / 2), 0.5 + 0.9 * step_up(Y, 1.02, 0.90))
-        for side in (0.25, 0.75):
-            flow.from_point(side, 1.400, 0.17, 4.0)  # (the armpit)
-        for x in (0.13, 0.87, 0.37, 0.63):
-            flow.from_point(x, 1.500, 0.12, 1.6)  # (the shoulder)
-        waist = np.exp(-((Y - 1.085) / 0.050) ** 2)
-        flow.add(np.full((H, W), lean), 2.6 * waist)
-        pulls.append(flow.angle())
-    held = sum(np.exp(-(np.hypot(*f.off(side, 1.385)) / 0.135) ** 2) for side in (0.25, 0.75))
-    waist = np.exp(-((Y - 1.080) / 0.062) ** 2)
-    hangs = step_up(Y, 1.26, 0.92)
-    patchy = 0.65 + 0.55 * noise(np.random.default_rng(5), 22, 40)
-    deep = (1.0 + 3.0 * hangs + 3.6 * held + 1.5 * waist) * patchy * step_up(Y, 1.500, 1.440)
-    f.h = creased(np.maximum(drawn_along(f, pulls[0], 11, 0.064, 0.22), drawn_along(f, pulls[1], 12, 0.068, 0.22) - 0.4)) * deep * 1.75 * mm
-    f.h += creased(drawn_along(f, pulls[1], 13, 0.034, 0.12)) * (0.35 + 0.8 * waist + 1.1 * held) * patchy * 1.1 * mm
-    f.h = blurred(f.h, 1.3, 2.4, True)
-    return f, f.packed(hollows=50, reach=0.018, darkest=0.26)
+    X, Y = f.X, f.Y
+
+    def pull(points, wide, high):
+        """A fold: its narrow back, and the hollow that goes along under it."""
+        p = [np.array(q, float) for q in points]
+        along = p[-1] - p[0]
+        down = np.array([along[1], -along[0]]) / max(np.hypot(*along), 1e-9)
+        down = down if down[1] < 0 else -down
+        f.h += high * mm * f.stroke(points, wide, 0.55)
+        f.h -= 0.75 * high * mm * f.stroke([tuple(q + down * wide * 1.5) for q in p], wide * 1.2, 0.55)
+
+    def curved(a, b, sag):
+        a, b = np.array(a, float), np.array(b, float)
+        across = np.array([-(b - a)[1], (b - a)[0]])
+        return [tuple(a + (b - a) * t + across * sag * np.sin(np.pi * t)) for t in np.linspace(0, 1, 7)]
+
+    for side, to in ((0.25, -1), (0.75, 1)):  # (its own side; `to` the front middle, the other way to the back)
+        for way in (1, -1):
+            to_middle = to * way
+            back = 1.25 if way < 0 else 1.0
+            # Out of the armpit: up towards the collarbone, across, and longest down to the waist;
+            # nobody stands so straight that it is the same on both sides.
+            for aside, down, wide, high, sag in ((0.100, 0.022, 0.0080, 1.3, 0.10), (0.135, -0.040, 0.0095, 1.8, 0.09), (0.140, -0.120, 0.0105, 2.1, 0.07), (0.070, -0.215, 0.0100, 1.9, -0.06)):
+                k = rng.uniform(0.70, 1.30, 5)
+                start = (side + to_middle * 0.024 * k[4], 1.372 + 0.045 * (k[3] - 1))
+                pull(curved(start, (side + to_middle * aside * k[0], start[1] + down * k[1] + 0.030 * (k[2] - 1)), sag * k[4] * to_middle), wide * k[3], high * back * rng.uniform(0.45, 1.25))
+            # From the top of the shoulder a long faint one.
+            k = rng.uniform(0.8, 1.2, 3)
+            pull(curved((side + to_middle * 0.105 * k[2], 1.462), (side + to_middle * 0.150 * k[0], 1.300 - 0.10 * (k[1] - 0.8)), 0.06 * to_middle), 0.0130, 0.9 * back * k[1])
+        # The waist: it is pushed together at the side, aslant, and gone before the middle.
+        lean = rng.choice((-1, 1))
+        for y, long, much, high in ((1.150, 0.150, 0.030, 1.5), (1.112, 0.215, 0.040, 2.5), (1.078, 0.190, 0.026, 2.2), (1.046, 0.130, 0.018, 1.5)):
+            k = rng.uniform(0.7, 1.3, 4)
+            x0 = side + 0.045 * (k[0] - 1) * 3 - long * k[1] / 2
+            pull(curved((x0, y - lean * much * k[2] / 2), (x0 + long * k[1], y + lean * much * k[2] / 2), -0.05 * k[3]), 0.0095 * k[0], high * k[3])
+    # At the buttons over the belly it is held, and across the small of the back it sags.
+    for x, y, to_x, to_y, high in ((0.012, 1.120, 0.100, 1.085, 1.2), (0.988, 1.118, 0.905, 1.090, 1.1), (0.988, 1.215, 0.900, 1.240, 0.8), (0.012, 1.215, 0.090, 1.250, 0.8)):
+        pull(curved((x, y), (to_x, to_y), 0.05), 0.0095, high)
+    for y, x0, x1, high in ((1.170, 0.425, 0.545, 1.1), (1.122, 0.440, 0.610, 1.9), (1.080, 0.395, 0.560, 1.6)):
+        pull(curved((x0, y), (x1, y + 0.022 * rng.uniform(-1, 1)), -0.07), 0.0115, high)
+    # Down the back from between the shoulder blades, and from the waist to the hem.
+    pull(curved((0.485, 1.400), (0.478, 1.225), 0.03), 0.0120, 1.0)
+    for x in np.arange(12) / 12.0 + rng.uniform(-0.022, 0.022, 12) + 0.03:
+        k = rng.uniform(0.75, 1.25, 2)
+        pull(curved((x, 1.015 + 0.050 * (k[0] - 1)), (x + 0.030 * rng.uniform(-1, 1), 0.856), 0.05 * rng.uniform(-1, 1)), 0.0125 * k[0], 1.9 * k[1])
+    # (No cloth is quite flat.)
+    f.h += 0.45 * mm * noise(rng, 16, 34) * step_up(Y, 1.48, 1.40)
+    f.h *= step_up(Y, 1.500, 1.450)
+    f.h = blurred(f.h, 1.6, 2.4, True)
+    return f, f.packed(hollows=50, reach=0.018, darkest=0.20)
 
 
 def sleeve():
@@ -304,7 +341,7 @@ def sleeve():
         turns.append(flow.angle())
     inside = 0.60 + 0.40 * np.cos(2 * np.pi * f.X / around)
     patchy = 0.7 + 0.5 * noise(np.random.default_rng(6), 26, 26)
-    deep = (1.2 + 3.6 * bend * inside + 2.8 * wrist) * patchy
+    deep = (0.7 + 3.6 * bend * inside + 2.8 * wrist) * patchy
     f.h = creased(np.maximum(drawn_along(f, turns[0], 21, 0.040, 0.14), drawn_along(f, turns[1], 22, 0.042, 0.14))) * deep * 1.45 * mm
     f.h += creased(drawn_along(f, turns[0], 23, 0.021, 0.08)) * (0.3 + 1.0 * bend * inside + 0.8 * wrist) * patchy * 0.9 * mm
     f.h = blurred(f.h, 1.6, 1.4, True)
@@ -331,7 +368,7 @@ def leg():
         turns.append(flow.angle())
     behind = 0.62 - 0.38 * np.cos(2 * np.pi * X / around)
     patchy = 0.7 + 0.5 * noise(np.random.default_rng(7), 22, 34)
-    deep = (1.3 + 3.8 * knee * behind + 4.6 * shoe + 2.6 * fork) * patchy
+    deep = (0.9 + 3.8 * knee * behind + 4.6 * shoe + 2.6 * fork) * patchy
     f.h = creased(np.maximum(drawn_along(f, turns[0], 31, 0.054, 0.20), drawn_along(f, turns[1], 32, 0.056, 0.20))) * deep * 1.6 * mm
     f.h += creased(drawn_along(f, turns[1], 33, 0.027, 0.10)) * (0.3 + 1.0 * knee * behind + 1.0 * shoe + 0.6 * fork) * patchy * 1.0 * mm
     f.h = blurred(f.h, 1.4, 1.2, True)
