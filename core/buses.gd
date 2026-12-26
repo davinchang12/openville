@@ -392,11 +392,13 @@ func _drive(unit: int, bus: Node3D, line: BusLine, delta: float) -> void:
 		at -= car.global_position.distance_to(world.lanes.lines[line.legs[bus.leg]][0])
 	late[unit] = _behind_by(unit, line, line.table.moment_at(at))
 	var left := wrapf(line.table.marks[bus.stop] - at, -line.metres * 0.5, line.metres * 0.5)
+	# (Known from far off: or it would be beside somebody there, its doors to a parked car.)
+	car.mind.halts_in = left if left > 0.0 else INF
+	car.mind.may_halt_short = NEARLY
 	if bus.leg != stop["leg"] or left > PULLS_IN:
 		return
 	car.mind.called_by = _mark(line, bus.stop)
-	car.mind.halts_in = left  # (or it would stand beside them, its doors to a parked car)
-	car.mind.may_halt_short = NEARLY
+	car.mind.halts_in = left
 	bus.held = bus.held + delta if car.speed < 0.3 else 0.0
 	if car.speed < 0.3 and (left < THERE or (left < NEARLY and bus.held > GIVES_UP)):
 		car.mind.holds = true

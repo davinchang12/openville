@@ -538,6 +538,14 @@ func _go_round(out: float, wish: float, delta: float) -> float:
 		if next and _start_round(next):
 			_passed_for = 0.0
 		return out
+	# (A halt comes up before it can be past somebody who drives on beside it, and back in:
+	# behind them again.)
+	var theirs := pace_of(passing)
+	if halts_in < along + long + _car._rear + PASS_CLEAR and theirs > 0.5:
+		if along - long > _car._front + STANDS_OFF:
+			passing = null
+			aside = 0.0
+		return minf(out, maxf(theirs - 2.0, 0.0))
 	var free := gap_to(passing) if long > BODY else gap_to_person(passing)
 	if free == INF:
 		return minf(out, maxf(pace_of(passing) + 5.0, 5.0))
@@ -610,7 +618,10 @@ func _start_round(other := who) -> bool:
 	var needs: float = past + _car._rear + PASS_CLEAR + pace_of(other) * 5.0
 	if _car.straight_on() < past + 1.0 and waited < WAITS_TRAFFIC:
 		return false
-	if past + _car._rear + STANDS_OFF > halts_in and halts_in - (past - long * 2.0 - _car._front - STANDS_OFF) < may_halt_short:
+	# (Past them is not yet back in at the kerb; and whoever is on the move gets there as well,
+	# or is out of the way by then.)
+	var short: float = halts_in - (past - long * 2.0 - _car._front - STANDS_OFF)
+	if needs > halts_in and (short < may_halt_short or pace_of(other) > 0.5):
 		return false
 	if not _free(over, needs, other):
 		return false
