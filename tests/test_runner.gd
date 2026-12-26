@@ -2711,7 +2711,10 @@ func _run() -> void:
 	var patrols: Array = traffic_node.patrol_cars()
 	check(patrols.size() == int(_main.region["police"]["patrol_cars"]) and patrols.all(func(c: Node) -> bool: return c.is_in_group("police")), "patrol cars drive with the traffic (%d)" % patrols.size())
 	wanted.clear()
-	var jacked: Node3D = traffic_node.cars().filter(func(c: Node) -> bool: return not c.police)[0]
+	# (One that can be seen from 8 m behind it: round a corner nobody would tell.)
+	var jacked_ones: Array = traffic_node.cars().filter(func(c: Node) -> bool: return not c.police)
+	var jacked_seeable: Array = jacked_ones.filter(func(c: Node3D) -> bool: return wanted._clear_line(c.global_position + c.global_transform.basis.z * 8.0, c.global_position))
+	var jacked: Node3D = (jacked_seeable if not jacked_seeable.is_empty() else jacked_ones)[0]
 	# (Someone who would tell: a clerk, a gang's lookout or the crew of an ambulance does not.)
 	var onlooker: Node3D = get_tree().get_nodes_in_group("npc").filter(func(n: Node) -> bool: return not n.is_in_group("police") and n._may.has("call") and n.notices >= 20.0 and not n.posted() and not n.needed)[0]
 	# (On from where they are put, not on over the crossing they may have been in the middle
@@ -2720,6 +2723,11 @@ func _run() -> void:
 	onlooker._back_to_walking()
 	onlooker.state = "walk"
 	player.global_position = jacked.global_position + Vector3(1.5, 0, 0)
+	# (The police sit this out. An officer who saw it would know at once, with no call; and one at
+	# arm's length arrests you at the car's door, the stars are gone, and nobody phones any more.)
+	var jacked_police: Array = get_tree().get_nodes_in_group("police")
+	for one: Node in jacked_police:
+		one.remove_from_group("police")
 	var jacked_seen := []  # of each crime: where, how far off they were, was the way clear, what they were at
 	var jacked_note := func(_kind: String, where: Vector3, _by: Node) -> void:
 		jacked_seen.append([where, onlooker.global_position.distance_to(where), wanted._clear_line(onlooker.global_position, where), onlooker.state])
@@ -2727,6 +2735,9 @@ func _run() -> void:
 	await _take(jacked)
 	GameState.crime.disconnect(jacked_note)
 	var jacked_told: float = await _phoned_in(onlooker)
+	for one: Variant in jacked_police:
+		if is_instance_valid(one):
+			one.add_to_group("police")
 	check(wanted.stars >= 1, "taking a car with people watching is a crime, once one of them has phoned (%d stars after %.1f s; %s %s; where, m off, clear, state: %s)" % [wanted.stars, jacked_told, onlooker.role, onlooker.state, jacked_seen])
 	player.exit_vehicle()
 	wanted.clear()
