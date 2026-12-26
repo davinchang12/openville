@@ -584,8 +584,8 @@ func _come_off(by: Node3D) -> Node3D:
 		var thrown: Node3D = world.put_out(driver, car.global_transform, player)
 		if driver.get("down", false):
 			thrown.health = 1.0
-		if thrown.has_method("struck"):
-			thrown.struck(going, null)
+		if thrown.has_method("off_the_saddle"):
+			thrown.off_the_saddle(def, car.saddle(), going)
 		if driver.get("down", false):
 			thrown.take_hit(1000.0, null)  # (off it at a standstill, and down all the same)
 	else:

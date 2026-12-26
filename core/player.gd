@@ -548,6 +548,8 @@ func _move(delta: float) -> void:
 			_go_low("roll")
 			_fit_collider()
 			Audio.play_at("sounds/thud.wav", get_global_position(), -14.0, 1.3)
+		if falling > GIVES_FROM and rolling <= 0.0 and not thrown:
+			_model.buckle(clampf(falling / GIVES_MOST, 0.0, 1.0))
 		if harm > 0.0:
 			_jolt(harm)
 			GameState.hurt(harm)
@@ -873,6 +875,7 @@ func take_hit(damage: float, from: Node3D) -> void:
 		return
 	_hurt(damage)
 	if is_instance_valid(from) and from.is_inside_tree():
+		_give(global_position - from.global_position, damage)
 		hurt_by.emit(from.global_position)
 
 
@@ -881,7 +884,15 @@ func struck_by_shot(_part: StringName, damage: float, from: Node3D, point: Vecto
 	var harm := minf(damage * SHOT_SHARE, SHOT_MOST)
 	Audio.play_at("sounds/thud.wav", point, -12.0, randf_range(1.2, 1.4))
 	_hurt(harm)
+	_give(global_position - (from.global_position if is_instance_valid(from) and from.is_inside_tree() else point), harm)
 	hurt_by.emit(from.global_position if is_instance_valid(from) and from.is_inside_tree() else point)
+
+
+## Your shoulders give with a blow, and you stand where you stood.
+func _give(way: Vector3, harm: float) -> void:
+	_side_hit = -_side_hit
+	if not in_a_seat() and not thrown and GameState.health > 0.0:
+		_model.jolt(way, clampf(harm / 30.0, 0.35, 1.0) * lerpf(1.0, BRACED_TAKES, braced), _side_hit)
 
 
 ## Armour takes it first, and what gets through is yours.
@@ -894,14 +905,22 @@ func _hurt(harm: float) -> void:
 
 # --- Blows ------------------------------------------------------------------------------
 
+## Coming down faster than this your knees are seen to give, and as far as they do from that on (m/s).
+const GIVES_FROM := 6.9
+const GIVES_MOST := 15.0
 ## Lying where you landed before you are up again.
 const LIE_SECONDS := 1.0
+## You begin to get up so long before that is over (s), and would take so long over it; the last of
+## it you do on the move.
+const RISES := 0.55
+const RISE_SECONDS := 0.9
 ## What the ground takes off a body sliding along it (m/s²).
 const SLIDE_DRAG := 14.0
 ## Still in the air after the throw (you are on the ground at the moment of the blow, so
 ## the floor under you says nothing until you have left it).
 var _flying := false
 var _lying := 0.0
+var _side_hit := 1.0
 var _tipped := 0.0
 var _face_down := false
 ## The vehicle you were thrown off: you pass through it until you are clear of it.
@@ -947,6 +966,7 @@ func throw(p_velocity: Vector3) -> void:
 		_model.set_pose("stand")
 		return
 	_let_go()
+	_model.fall(p_velocity, &"off" if _thrown_off else &"struck", 0.0, true)
 	velocity = p_velocity
 	thrown = true
 	_flying = true
@@ -969,6 +989,7 @@ func _tumble(delta: float) -> void:
 	if _flying:
 		velocity.y -= GRAVITY * delta
 		_tipped = minf(1.0, _tipped + delta * 4.0)
+		_model.lead(velocity)
 		_model.tumble(_tipped, _face_down)
 		_move(delta)
 		if thrown and is_on_floor():
@@ -984,8 +1005,11 @@ func _tumble(delta: float) -> void:
 		if _lying >= LIE_SECONDS and flat.length() < 0.1:
 			_end_tumble()
 			return
+		if maxf(LIE_SECONDS - _lying, flat.length() / SLIDE_DRAG) <= RISES:
+			_model.rise(RISE_SECONDS)
 	else:
 		velocity.y -= GRAVITY * delta  # slid over an edge: on down, as you lie
+	_model.lead(velocity)
 	_move(delta)
 
 

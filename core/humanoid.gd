@@ -14,6 +14,7 @@ const Body := preload("res://core/body_mesh.gd")
 const Motion := preload("res://core/body_motion.gd")
 const Screen := preload("res://core/screen.gd")
 const Wardrobe := preload("res://core/wardrobe.gd")
+const Limp := preload("res://core/limp.gd")
 
 var shirt := "blue"
 var pants := "denim"
@@ -118,6 +119,14 @@ var headless := false:
 ## tipped over (degrees: 90 on the back, -90 on the face).
 const LOW := {"sit": 0.47, "aboard": 0.47, "sip": 0.47, "drive": 0.47, "ride": 0.86, "down": 0.14, "prone": 0.14, "sunbathe": 0.14}
 const TIPPED := {"down": 90.0, "prone": -90.0, "sunbathe": 90.0}
+## Whoever nothing holds up any more is in one of these, whichever way they really lie (`fall`), and
+## gets up off the ground in one of those (`rise`): from the back or from the front.
+const FELLED := ["thrown", "down", "prone"]
+const RISING := ["rise_back", "rise_front"]
+## No faster than this do they push themselves up where a knee is under them (m/s); and the limbs are
+## where they are wanted before the trunk is, by so many times.
+const LIFTS := 2.4
+const LIMBS_FIRST := 1.5
 ## Seconds from one pose to the next, and up off the ground.
 const CHANGE := 0.22
 const GET_UP := 0.5
@@ -137,6 +146,16 @@ const UP_TO_DATE := 12
 ## Further from the eye than the first of these a body moves every second frame, than the
 ## second every third.
 const FAR := [28.0, 50.0]
+
+## A blow that does not fell: how long it is seen (s), of that the part in which it lands, and how
+## far the back gives and a shoulder goes with it, the head after, and an arm out (radians).
+const JOLTED := 0.55
+const LANDS := 0.12
+const GIVES := {"bend": 0.5, "turn": 0.8, "nod": 0.6, "arm": 0.65}
+const JOLTS := [Body.SPINE, Body.HEAD, Body.ARM_L, Body.ARM_R]
+## Come down hard, the knees give: how much shorter the legs are, and how far the back bends (radians).
+const BUCKLES := {"sinks": 0.42, "back": 0.5}
+const BUCKLED := [Body.SPINE, Body.HEAD, Body.THIGH_L, Body.THIGH_R, Body.SHIN_L, Body.SHIN_R, Body.FOOT_L, Body.FOOT_R, Body.ARM_L, Body.ARM_R]
 
 const PUNCH_OUT := 0.08
 const PUNCH_BACK := 0.18
@@ -284,6 +303,29 @@ var _behind := 0.0
 var _owner_faced := NAN
 ## The speed they were last given.
 var _asked := 0.0
+## Falling (null: not), how fast whoever they are goes meanwhile, and how often they have.
+var _limp: Limp
+var _led := Vector3.ZERO
+var _falls := 0
+## The skeleton lies as it fell, not as a pose tips it, and how it did when the next pose began.
+var _loose := false
+var _loose_from := Transform3D.IDENTITY
+var _loose_to: Array[Quaternion] = []
+## Hit without falling, or come down hard: for how long yet (s), which bones it turns, how far each at
+## the most, and how those were before that and after; and whether the hips come down with it.
+var _jolt := 0.0
+var _jolts := []
+var _sinks := false
+var _hips_was := Vector3.ZERO
+var _hips_is := Vector3.ZERO
+var _jolt_to: Array[Quaternion] = []
+var _jolt_was: Array[Quaternion] = []
+var _jolt_is: Array[Quaternion] = []
+## Getting up: in how long (s), and how far they are.
+var _rises_in := 0.0
+var _risen := 1.0
+var _rises_from := 0.0  # m: as low as the lowest of them lay
+var _lifted := 0.0  # m
 ## Which way they faced and how fast they went a moment ago, and the push of a start or a stop.
 var _faced := NAN
 var _went := 0.0
@@ -639,7 +681,7 @@ static func has_pose(p_pose: String) -> bool:
 
 
 ## Someone whose legs `animate` moves: not lying, sitting or swimming.
-func _on_their_feet() -> bool:
+func on_their_feet() -> bool:
 	return _on_foot
 
 
@@ -672,8 +714,14 @@ func _at_rest() -> Motion.Gait:
 
 
 func set_pose(p_pose: String) -> void:
+	if _pelvis and p_pose in FELLED and (_limp or (_loose and pose in FELLED)):
+		pose = p_pose  # (they lie as they fell)
+		_take_in_hand()
+		_show_face()
+		return
+	_limp = null
 	# (Raising the arms or getting low, they walk on: the legs keep their step.)
-	var walks_on := _on_their_feet() and pose != p_pose
+	var walks_on := on_their_feet() and pose != p_pose
 	pose = p_pose
 	if _pelvis == null:
 		return
@@ -683,8 +731,12 @@ func set_pose(p_pose: String) -> void:
 	for bone in Body.BONES:
 		_from.append(_pelvis.get_bone_pose_rotation(bone))
 	_hips_from = _pelvis.get_bone_pose_position(Body.HIPS)
-	_pelvis.rotation = Vector3(_pelvis.rotation.x, 0.0, 0.0)
-	_pelvis.position = Vector3(0.0, _pelvis.position.y, 0.0)
+	if _loose:
+		_loose_from = _pelvis.transform
+		_loose_to = _from.duplicate()
+	else:
+		_pelvis.rotation = Vector3(_pelvis.rotation.x, 0.0, 0.0)
+		_pelvis.position = Vector3(0.0, _pelvis.position.y, 0.0)
 	_leant = false
 	_lie_from = Vector2(_pelvis.rotation.x, _pelvis.position.y)
 	_lap_from = _lap_to
@@ -705,11 +757,12 @@ func set_pose(p_pose: String) -> void:
 	close_hands()
 	_show_face()
 	_punch = 0.0
-	if not walks_on or not _on_their_feet():
+	if not walks_on or not on_their_feet():
 		_pace = 0.0
 	_stroke = 0.0  # upright, treading water, until swim() says otherwise
 	_blend = 0.0
-	_change = GET_UP if absf(_lie_from.x) > 1.0 and _lie_to.x == 0.0 else CHANGE
+	var lay := _loose_from.basis.y.y < 0.5 * _size if _loose else absf(_lie_from.x) > 1.0
+	_change = GET_UP if lay and _lie_to.x == 0.0 else CHANGE
 	if Engine.get_process_frames() == _born:
 		settle()
 	else:
@@ -766,6 +819,8 @@ func _to_grip(out: Array[Quaternion], i: int) -> Vector3:
 
 ## At once in the pose they were going into.
 func settle() -> void:
+	if (_limp or _loose) and pose in FELLED:
+		_lie_as_posed()
 	_blend = 1.0
 	if comes_round:
 		_look_that_way()
@@ -862,6 +917,9 @@ func _show() -> void:
 		for bone in Body.BONES:
 			_pelvis.set_bone_pose_rotation(bone, _to[bone])
 		_pelvis.set_bone_pose_position(Body.HIPS, _hips_to)
+		if _loose:
+			_loose = false
+			_pelvis.transform = _as_posed()
 		if not _leant:
 			_pelvis.rotation.x = _lie_to.x
 			_pelvis.position.y = _lie_to.y
@@ -870,11 +928,24 @@ func _show() -> void:
 		_place_broom()
 		return
 	var share := smoothstep(0.0, 1.0, _blend)
+	var limbs := smoothstep(0.0, 1.0, minf(1.0, _blend * LIMBS_FIRST)) if _loose else share
 	for bone in Body.BONES:
-		_pelvis.set_bone_pose_rotation(bone, _from[bone].slerp(_to[bone], share))
+		var to := _to[bone]
+		if _loose:
+			# (An arm that lay over the head has half a turn to go, to where that changes meanwhile:
+			# all the way round the side it began on, not now one and now the other.)
+			if to.dot(_loose_to[bone]) < 0.0:
+				to = -to
+			_loose_to[bone] = to
+			_pelvis.set_bone_pose_rotation(bone, _from[bone].slerpni(to, limbs))
+		else:
+			_pelvis.set_bone_pose_rotation(bone, _from[bone].slerp(to, limbs))
 	_pelvis.set_bone_pose_position(Body.HIPS, _hips_from.lerp(_hips_to, share))
-	_pelvis.rotation.x = lerpf(_lie_from.x, _lie_to.x, share)
-	_pelvis.position.y = lerpf(_lie_from.y, _lie_to.y, share)
+	if _loose:
+		_pelvis.transform = _loose_from.interpolate_with(_as_posed(), share)
+	else:
+		_pelvis.rotation.x = lerpf(_lie_from.x, _lie_to.x, share)
+		_pelvis.position.y = lerpf(_lie_from.y, _lie_to.y, share)
 	_lay_lap(lerpf(_lap_from, _lap_to, share))
 	_place_broom()
 
@@ -885,12 +956,18 @@ func _lay_lap(flat: float) -> void:
 			_pelvis.set_bone_pose_scale(bone, Vector3(1.0, 1.0, flat))
 
 
-## Only while a pose changes, a punch is thrown, or they speak or look at someone.
+## Only while a pose changes, a punch is thrown, somebody falls or gets up, or they speak or look at
+## someone.
 func _process(delta: float) -> void:
-	if _blend < 1.0:
+	if _limp:
+		_fall_on(delta)
+		return
+	if _risen < 1.0:
+		_rise_on(delta)
+	elif _blend < 1.0:
 		_blend = minf(1.0, _blend + delta / _change)
 		_show()
-	if _behind != 0.0 and not _on_their_feet():
+	if _behind != 0.0 and not on_their_feet():
 		_come_round(delta)  # (sitting down, say)
 	if _punch > 0.0:
 		_punch = maxf(0.0, _punch - delta / _slower)
@@ -899,6 +976,8 @@ func _process(delta: float) -> void:
 		for bone: int in ends:
 			var turned := Quaternion.from_euler(ends[bone])
 			_pelvis.set_bone_pose_rotation(bone, _to[bone] * Quaternion.IDENTITY.slerp(turned, out) if bone == Body.SPINE else _to[bone].slerp(turned, out))
+	if _jolt > 0.0:
+		_jolt_on(delta)
 	if speaking():
 		_speaks_for -= delta
 		if not speaking():
@@ -906,7 +985,7 @@ func _process(delta: float) -> void:
 	if _watched or _turned != Vector2.ZERO:
 		_turn_head(delta)
 		_show_face()
-	if _blend >= 1.0 and _punch <= 0.0 and not speaking() and _watched == null and _turned == Vector2.ZERO and (_behind == 0.0 or _on_their_feet()):
+	if _blend >= 1.0 and _risen >= 1.0 and _jolt <= 0.0 and _punch <= 0.0 and not speaking() and _watched == null and _turned == Vector2.ZERO and (_behind == 0.0 or on_their_feet()):
 		set_process(false)
 
 
@@ -1132,7 +1211,7 @@ func can_run_in_that() -> bool:
 func breathe(delta: float) -> void:
 	if _pelvis == null or not _close or is_processing() or Engine.get_process_frames() - _moved_in < 3:
 		return
-	if _on_their_feet():
+	if on_their_feet():
 		var were := _moved_in
 		animate(0.0, delta)
 		_moved_in = were
@@ -1178,11 +1257,245 @@ func foot(which: int) -> Transform3D:
 	return _pelvis.transform * _pelvis.get_bone_global_pose(Body.FOOT_L + which)
 
 
-## In the air after a blow, pose "thrown": `share` goes from 0 (still upright) to 1 (lying
-## along the ground, as "prone" or "down" will have it when they land). Face down when
-## thrown the way they face, on the back otherwise.
+# --- Off their feet --------------------------------------------------------------------------
+
+## Nothing holds them up from here on: going at `going` (m/s), they fall out of the pose they are in
+## and come to lie on what is there (core/limp.gd). `how`: one of Limp.HOW. `lands_in`: when whoever
+## has this body is down (s; 0: it goes where they go, see `lead`). `yours`: it is you. False: too
+## far off, or too many are falling as it is, and the pose alone has to show it.
+func fall(going: Vector3, how: StringName, lands_in := 0.0, yours := false) -> bool:
+	if _pelvis == null or not is_inside_tree():
+		return false
+	var eye := _eye()
+	if _limp or not Limp.room_for(get_global_position(), eye, yours):
+		return _limp != null
+	_falls += 1
+	_limp = Limp.new()
+	_limp.begin(_pelvis, _size, going, how, fposmod(_own(41, 1000) / 1000.0 + _falls * 0.382, 1.0), eye, yours, lands_in)
+	_loose = true
+	_led = going
+	_blend = 1.0
+	_risen = 1.0
+	_jolt = 0.0
+	_punch = 0.0
+	_watched = null
+	_turned = Vector2.ZERO
+	_leant = false
+	lean = Vector2.ZERO
+	twist = 0.0
+	heading = 0.0
+	_aside = 0.0
+	set_process(true)
+	return true
+
+
+## How fast whoever is falling goes now (m/s).
+func lead(going: Vector3) -> void:
+	_led = going
+
+
+func is_limp() -> bool:
+	return _limp != null
+
+
+func _eye() -> Vector3:
+	var camera := get_viewport().get_camera_3d()
+	return camera.get_global_position() if camera else get_global_position()
+
+
+func _fall_on(delta: float) -> void:
+	if _limp.rests:
+		if _limp.holds():
+			return
+		_limp.wake()  # (what they lay on has driven off)
+	_limp.go_on(delta, get_global_position(), _led, _eye())
+	_limp.bend(_pelvis)
+	if _skirt:
+		var drawn_up := 0.0
+		for i in 2:
+			drawn_up += maxf(0.0, -(_pelvis.get_bone_pose_rotation(Body.THIGH_L + i) * Vector3.DOWN).z) * 0.5
+		_lap_from = 1.0
+		_lap_to = lerpf(1.0, 0.58, minf(1.0, drawn_up))
+		for bone in range(Body.LAP_L, Body.ALL):
+			_pelvis.set_bone_pose_scale(bone, Vector3(1.0, 1.0, _lap_to))
+	if _limp.thud > 1.5:
+		Audio.play_at("sounds/thud.wav", _pelvis.get_global_position(), clampf(-20.0 + _limp.thud * 1.6, -18.0, -8.0), 0.8 + 0.15 * fposmod(_falls * 0.382, 1.0))
+	_limp.thud = 0.0
+	if _limp.gives_way:
+		_lie_as_posed()
+	elif _limp.rests:
+		_lead_after_the_body()
+		if _limp.on_car == null:
+			_limp = null
+
+
+## No more of falling: as the pose has them, in a moment.
+func _lie_as_posed() -> void:
+	var lies := pose
+	_limp = null
+	pose = "stand"
+	set_pose(lies)
+
+
+## Whoever has this body now faces as "down" has it, the head behind them, however the body has come
+## to lie: others go round it and kneel beside it by that.
+func _lead_after_the_body() -> void:
+	var along := _limp.lies_along()
+	if comes_round and along != Vector3.ZERO:
+		_turn_under(atan2(along.x, along.z))
+
+
+## The owner turned, and the body left as it lies.
+func _turn_under(yaw: float) -> void:
+	var lies := _pelvis.global_transform
+	if comes_round:
+		get_parent_node_3d().rotation.y = yaw
+		_look_that_way()
+	else:
+		rotation.y = yaw
+	_pelvis.global_transform = lies
+
+
+func _as_posed() -> Transform3D:
+	return Transform3D(Basis(Vector3.RIGHT, _lie_to.x) * Basis.from_scale(Vector3.ONE * _size), Vector3(0.0, _lie_to.y, 0.0))
+
+
+## Up off the ground in so long (s), from however they lie: off the back by sitting up, off the
+## front on hands and knees, then a foot under them. They end up facing the way that brings them.
+## Whatever pose comes after it goes on from there.
+func rise(seconds: float) -> void:
+	if _pelvis == null or pose in RISING or (Screen.sparing and not _loose):
+		return  # (one that fell in one piece on a weak device gets up in one, once they stand)
+	_limp = null
+	var lies := _pelvis.global_transform.basis.orthonormalized()
+	var on_back := lies.z.y < 0.0
+	var faces := Vector3.UP.cross(lies.x) + (-lies.y if on_back else lies.y)
+	faces.y = 0.0
+	if faces.length() > 0.1:
+		_turn_under(atan2(-faces.x, -faces.z))
+	_loose = true
+	set_pose(RISING[0] if on_back else RISING[1])
+	_change = seconds * 0.6
+	_lifted = 0.0
+	_rises_in = seconds
+	_risen = 0.0
+	_rises_from = minf(_lowest(), 0.0)
+
+
+func _rise_on(delta: float) -> void:
+	_risen = minf(1.0, _risen + delta / _rises_in)
+	if not pose in RISING:
+		_risen = 1.0  # (on into something else, from the next picture)
+		return
+	_stage_at(_risen)
+	_blend = minf(1.0, _blend + delta / _change)
+	_show()
+	# (Between how they lay and how one sits up a hand or a knee would go through the ground.)
+	_lifted = move_toward(_lifted, maxf(0.0, lerpf(_rises_from, 0.0, _risen) - _lowest()), LIFTS * delta)
+	_pelvis.position.y += _lifted
+
+
+## How high the lowest of the hands, knees and feet is over the ground they stand on (m), less how
+## thick it is.
+func _lowest() -> float:
+	var least := INF
+	for i in 2:
+		least = minf(least, (_pelvis.transform * _pelvis.get_bone_global_pose(Body.SHIN_L + i).origin).y - 0.05)
+		least = minf(least, (_pelvis.transform * _pelvis.get_bone_global_pose(Body.FOOT_L + i).origin).y - Body.ANKLE + 0.02)
+		least = minf(least, (_pelvis.transform * (_pelvis.get_bone_global_pose(Body.FORE_L + i) * Vector3(0.0, -0.34, 0.0))).y - 0.02)
+	return least
+
+
+## Hit, and on their feet: the back gives the way of the blow, `way`, the shoulder on that side goes
+## with it (`side`: -1 the left, 1 the right) and the head comes after. `hard`: 0 to 1.
+func jolt(way: Vector3, hard: float, side: float) -> void:
+	if _pelvis == null or _limp or _loose or not is_inside_tree():
+		return
+	var to := global_basis.orthonormalized().inverse() * way
+	to = Vector3(to.x, 0.0, to.z).normalized()
+	if to == Vector3.ZERO:
+		return
+	var bend := Quaternion(Vector3.UP.cross(to), float(GIVES["bend"]) * hard)
+	var turn := Quaternion(Vector3.UP, -signf(side) * to.z * float(GIVES["turn"]) * hard)
+	var arm := float(GIVES["arm"]) * hard
+	_give_way(JOLTS, false, [turn * bend, Quaternion(Vector3.UP.cross(to), float(GIVES["nod"]) * hard),
+		Quaternion.from_euler(Vector3(-to.z * arm, 0.0, -arm * (1.0 if side < 0.0 else 0.4))),
+		Quaternion.from_euler(Vector3(-to.z * arm, 0.0, arm * (1.0 if side > 0.0 else 0.4)))])
+
+
+## Come down on their feet hard (0 to 1): the knees give, and take them up again.
+func buckle(hard: float) -> void:
+	if _pelvis == null or _limp or _loose or not _on_foot:
+		return
+	var back := float(BUCKLES["back"]) * hard
+	var to: Array[Quaternion] = [Quaternion(Vector3.RIGHT, -back), Quaternion(Vector3.RIGHT, back * 0.6)]
+	to.resize(8)
+	for i in 2:
+		# (Both hips come as far down, whichever leg they stood on; and each leg folds the way its own
+		# knee points, or the feet would slide apart.)
+		var hangs := _pelvis.get_bone_pose_rotation(Body.THIGH_L + i)
+		var bent := _pelvis.get_bone_pose_rotation(Body.SHIN_L + i).get_angle()
+		var bends := 2.0 * acos(clampf(cos(bent * 0.5) - float(BUCKLES["sinks"]) * hard, 0.3, 1.0)) - bent
+		to[2 + i] = hangs * Quaternion(Vector3.RIGHT, bends * 0.5) * hangs.inverse()
+		to[4 + i] = Quaternion(Vector3.RIGHT, -bends)
+		to[6 + i] = Quaternion(Vector3.RIGHT, bends * 0.5)
+	to.append(Quaternion.from_euler(Vector3(back, 0.0, -back)))
+	to.append(Quaternion.from_euler(Vector3(back, 0.0, back)))
+	_give_way(BUCKLED, true, to)
+
+
+func _give_way(bones: Array, sinks: bool, to: Array[Quaternion]) -> void:
+	if _jolt > 0.0:
+		_jolt = 0.0001
+		_jolt_on(1.0)  # (the one before is over)
+	_jolt_to = to
+	_jolts = bones
+	_sinks = sinks
+	_jolt_was.clear()
+	for bone: int in _jolts:
+		_jolt_was.append(_pelvis.get_bone_pose_rotation(bone))
+	_jolt_is = _jolt_was.duplicate()
+	_hips_was = _pelvis.get_bone_pose_position(Body.HIPS)
+	_hips_is = _hips_was
+	_jolt = JOLTED
+	set_process(true)
+
+
+## On top of whatever moves them meanwhile (as `_turn_head` does; whoever looks at someone has their
+## head for that).
+func _jolt_on(delta: float) -> void:
+	_jolt = maxf(0.0, _jolt - delta)
+	var gone := 1.0 - _jolt / JOLTED
+	var share := smoothstep(0.0, LANDS, gone) * (1.0 - smoothstep(LANDS, 1.0, gone))
+	for k in _jolts.size():
+		var bone: int = _jolts[k]
+		if bone == Body.HEAD and (_watched or _turned != Vector2.ZERO):
+			continue
+		var now := _pelvis.get_bone_pose_rotation(bone)
+		if not now.is_equal_approx(_jolt_is[k]):
+			_jolt_was[k] = now
+		_jolt_is[k] = Quaternion.IDENTITY.slerp(_jolt_to[k], share) * _jolt_was[k]
+		_pelvis.set_bone_pose_rotation(bone, _jolt_is[k])
+	if _sinks:
+		var hips := _pelvis.get_bone_pose_position(Body.HIPS)
+		if not hips.is_equal_approx(_hips_is):
+			_hips_was = hips
+		_hips_is = _hips_was + Vector3.DOWN * maxf(0.0, minf(_shorter(0), _shorter(1)))
+		_pelvis.set_bone_pose_position(Body.HIPS, _hips_is)
+
+
+## How much nearer a foot is to its hip than it was before the knees gave (m, upwards).
+func _shorter(i: int) -> float:
+	var shin := _pelvis.get_bone_rest(Body.SHIN_L + i).origin
+	var foot := _pelvis.get_bone_rest(Body.FOOT_L + i).origin
+	return (_jolt_is[2 + i] * (shin + _jolt_is[4 + i] * foot) - _jolt_was[2 + i] * (shin + _jolt_was[4 + i] * foot)).y
+
+
+## In the air after a blow, pose "thrown", for whom nothing better is worked out (`fall`): `share`
+## goes from 0 (still upright) to 1 (lying along the ground, as "prone" or "down" will have it when
+## they land). Face down when thrown the way they face, on the back otherwise.
 func tumble(share: float, face_down: bool) -> void:
-	if pose != "thrown" or _pelvis == null:
+	if pose != "thrown" or _pelvis == null or _limp or _loose:
 		return
 	_lie(deg_to_rad(-90.0 if face_down else 90.0) * share, lerpf(Body.HIP_HEIGHT * _size, LOW["down"], share))
 

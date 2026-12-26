@@ -418,6 +418,7 @@ func _bumped(person: Node3D, along: Vector3) -> void:
 		say(person, "react_enough")
 		person.confront(world.player)
 		return
+	person.jostled(along)
 	# A step out of your way, to whichever side of it they are on, and round to face you.
 	var over := Vector3(-along.z, 0.0, along.x).normalized()
 	if over.dot(person.global_position - _was_at) < 0.0:
