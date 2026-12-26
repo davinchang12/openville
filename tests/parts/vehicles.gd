@@ -110,6 +110,11 @@ func _models(t: Node) -> void:
 		var most := 6800 if id == "base.bus" else 4000
 		t.check(close.x <= 3 + model._turning.size() and close.x <= 5 and close.y <= most * 2.5 and further.y <= most and afar.x <= 2 and afar.y <= 1000,
 				"%s is drawn in %d goes, %d triangles close by, %d a little further off; from 100 m in %d, %d triangles (%.0f ms to make the first, %.1f one more, %.1f in another color)" % [id, close.x, close.y, further.y, afar.x, afar.y, first, again, other])
+		for part: Dictionary in def["model"]["parts"]:
+			var own := _in_front(part, false)
+			if own.any(_is_lamp):
+				var left := _in_front(part, true)
+				t.check(left.any(_is_lamp) and (left.any(_is_grille) or not own.any(_is_grille)), "%s has a face from afar as well, its lamps and what is between them" % id)
 		if SIZES.has(id):
 			var box: AABB = model.get_meta("aabb")
 			var size: Array = SIZES[id]
@@ -236,6 +241,19 @@ func _on_the_road(t: Node) -> void:
 func _drawn_frame(t: Node) -> void:
 	await t.get_tree().process_frame
 	await t.get_tree().process_frame
+
+
+## What is painted on the front of a part, or of what stands in for it from afar.
+func _in_front(part: Dictionary, far: bool) -> Array:
+	return ModelFaces.marks_of(part, far).filter(func(mark: Dictionary) -> bool: return mark.get("from", "") == "front")
+
+
+func _is_lamp(mark: Dictionary) -> bool:
+	return mark.get("role", "") == "head_lamp"
+
+
+func _is_grille(mark: Dictionary) -> bool:
+	return mark.get("material", "") in ["bars", "net"]
 
 
 ## What is drawn of a model seen from this far away: (draw calls, triangles). simpler: where it

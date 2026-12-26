@@ -43,7 +43,6 @@ var _heaps: Array[Array] = []  # and those that look that way (none: they are in
 var _heaps_from := 0.0
 var _heap_long := 1.0
 var _bare := {}  # part -> its faces before anything is painted on it, where they are wanted again
-var _simple := {}  # part -> its faces as seen from afar, where they were needed before
 var _further := {}  # part -> what stands in for it from further off
 var _boxes := {}  # part -> the box round it, of those whose faces say it
 var _near := {}  # material -> faces
@@ -89,10 +88,6 @@ func _next(steps: Array[Callable]) -> void:
 func _begin(index: int, far: bool, then: Callable, lining := false, other := {}) -> void:
 	var part: Dictionary = _parts[index] if other.is_empty() else other
 	if part.get("type", "box") == "wheel":
-		then.call(index)
-		return
-	if far and _simple.has(index):
-		_faces = _simple[index]
 		then.call(index)
 		return
 	var steps: Array[Callable] = []
@@ -227,8 +222,6 @@ func _line() -> void:
 
 
 func _add_lining(index: int) -> void:
-	if not _parts[index]["marks"].any(func(mark: Dictionary) -> bool: return mark.has("seen")):
-		_simple[index] = _faces
 	var looks := [_parts[index]["lining"], "cabin", ""] if _parts[index].has("lining") else ["dark", "cloth", ""]
 	for face in ModelFaces.place(_parts[index], _faces, 0.01):
 		if face[2][1] == "glass" or face[2][1] == "light":
