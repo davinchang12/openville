@@ -14,6 +14,11 @@
 //   8 a container   9 boards, one over the other   10 roof tiles   11 a roof of ribbed sheet
 //   12 bricks
 
+#ifndef THE_HOUR
+#define THE_HOUR
+global uniform float city_late;  // 0 through the evening, 1 in the small hours, when nearly everyone sleeps (core/day_night.gd)
+#endif
+
 vec4 facade_dice(vec3 p) {
 	vec4 q = fract(p.xyzx * vec4(0.1031, 0.1030, 0.0973, 0.1099));
 	q += dot(q, q.wzxy + 33.33);
@@ -214,13 +219,14 @@ float facade_look(vec2 uv, vec2 blur, float style, float own, float night, inout
 	float alight;
 	vec3 bulb;
 	if (office) {
-		float late = step(0.4, storey.x) * step(0.6, home.x);
+		float late = step(0.4 + 0.45 * city_late, storey.x) * step(0.6 + 0.2 * city_late, home.x);
 		float cleaned = step(0.93, storey.x);
-		alight = mix(max(late * step(0.12, luck.x), cleaned), lived_in, small);
+		alight = mix(max(late * step(0.12, luck.x), cleaned), lived_in * (1.0 - 0.7 * city_late), small);
 		bulb = mix(vec3(1.0, 0.76, 0.48), vec3(0.62, 0.82, 1.0), step(0.55, storey.y) * 0.8) * (0.8 + 0.2 * luck.y);
 	} else {
-		// (One of the two may be the bedroom, already dark.)
-		alight = mix(step(home.x, lived_in * 1.2) * step(luck.x, 0.8), lived_in, small);
+		// (One of the two may be the bedroom, already dark. Each home goes to bed at its own time.)
+		float up_yet = 1.0 - 0.85 * city_late;
+		alight = mix(step(home.x, lived_in * 1.2 * up_yet) * step(luck.x, 0.8), lived_in * up_yet, small);
 		bulb = mix(vec3(1.0, 0.5, 0.2), vec3(1.0, 0.76, 0.46), home.y);
 		bulb = mix(bulb, vec3(0.2, 0.42, 1.0), step(0.91, home.z) * (1.0 - small));
 	}

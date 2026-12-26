@@ -327,6 +327,11 @@ func _setup_environment() -> void:
 		env.ssao_enabled = true
 		env.ssao_radius = 1.4
 		env.ssao_intensity = 2.0
+		# (Only while the ground is wet: core/weather.gd.)
+		env.ssr_max_steps = 40
+		env.ssr_fade_in = 0.2
+		env.ssr_fade_out = 1.6
+		env.ssr_depth_tolerance = 0.4
 	_environment = env
 	var world_env := WorldEnvironment.new()
 	world_env.environment = env

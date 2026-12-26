@@ -837,7 +837,7 @@ func street_lamp(pos: Vector3, toward: Vector3) -> void:
 	add("ball", Vector3(0.62, 0.2, 0.36) if absf(toward.x) > 0.5 else Vector3(0.36, 0.2, 0.62), arm_end + toward * 0.15 - Vector3(0, 0.02, 0), "#4a4e54", "metal", Vector3.ZERO, FINE)
 	put(unit("box"), sized(Vector3(0.42, 0.05, 0.22) if absf(toward.x) > 0.5 else Vector3(0.22, 0.05, 0.42), arm_end + toward * 0.15 - Vector3(0, 0.12, 0)), color_of("headlight"), "light", MAIN, color_of("headlight") * 1.25)
 	if not lamps_known:
-		Materials.add_lamp((_stack[-1] * Transform3D(Basis(), arm_end)).origin)
+		Materials.add_lamp((_stack[-1] * Transform3D(Basis(), arm_end)).origin, arm_end.y - pos.y)
 	if Materials.high_quality and takes(MAIN):
 		var light := OmniLight3D.new()
 		light.add_to_group("street_light")
