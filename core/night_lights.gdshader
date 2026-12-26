@@ -109,7 +109,8 @@ void vertex() {
 		up *= up.y < 0.0 ? -1.0 : 1.0;
 		vec2 reach = size + soft + vec2(apart, 0.0);
 		at = vec3(UV * reach, 0.0);
-		light *= seen * turned_to * mix(0.12, 0.3, damp);
+		// (One you stand before is no haze but a film over the wall it is in.)
+		light *= seen * turned_to * mix(0.12, 0.3, damp) * (moves ? 1.0 : smoothstep(2.0, 8.0, away));
 		there = step(0.002, seen * turned_to);
 		// (A little toward you, or the wall behind it would cut it.)
 		corner += (toward * min(0.5, away * 0.3) + across * at.x + up * at.y) * there;
@@ -175,16 +176,16 @@ void vertex() {
 		// On the road before it, wider and weaker the further from the lamps; red behind it.
 		// (Less than nothing are your own: those reach further, and follow the ground.)
 		bool yours = !rear && lamps.w < 0.0;
-		float long = rear ? 5.0 : (yours ? 45.0 : 19.0);
+		float long = rear ? 5.0 : (yours ? 36.0 : 19.0);
 		float spread = yours ? 0.4 : 0.2;
 		float here = (UV.y * 0.5 + 0.5) * long;
 		float wide = lamps.x + 0.5 + here * spread;
 		at = vec3(UV.x * wide, here, 0.0);
 		there = step(0.02, seen);
-		nearer = min(here * 0.06, 1.0);
+		nearer = min(here * 0.08, 2.5);
 		corner += (axes[1] * (0.03 + here * (0.003 + (rear ? 0.0 : rise / 20.0)) - lamps.y) + faces * here + axes[0] * at.x) * there;
 		shape = vec4(lamps.x, long, wide, spread);
-		light *= seen * (rear ? 0.03 : (yours ? 0.2 : 0.075)) * (1.0 - 0.45 * city_wet);
+		light *= seen * (rear ? 0.03 : (yours ? 0.17 : 0.075)) * (1.0 - 0.45 * city_wet);
 #endif
 	}
 	// (By day in the rain a car is there for its spray alone.)
