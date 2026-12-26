@@ -202,7 +202,7 @@ static func _lobe(dice: RandomNumberGenerator, spray: Image) -> Image:
 		var turn := k * 2.39996 + dice.randf_range(-0.2, 0.2)
 		var at := Vector2.from_angle(turn) * 33.0 * sqrt(1.0 - share * 0.96)
 		var one: Image = turned[posmod(roundi(turn / (PI * 0.5)) + 1, 4)].duplicate()
-		one.adjust_bcs(clampf(0.92 - at.y / 33.0 * 0.26 + dice.randf_range(-0.09, 0.09), 0.5, 1.3), 1.0, 1.0)
+		one.adjust_bcs(clampf(0.9 - at.y / 33.0 * 0.3 + dice.randf_range(-0.2, 0.2), 0.45, 1.35), 1.0, 1.0)
 		_lay(out, one, CELL * 0.5 + at.x, CELL * 0.5 + at.y)
 	return out
 
@@ -314,23 +314,27 @@ static func three(red: Image, green: Image, blue: Image) -> Image:
 ## lobe (0 to 1), how large they are there (1: as most)] each. `lobes`: [middle, radius across, radius up] each, round (0, 0, 0). Lobe by lobe,
 ## and none inside another: so each is a mass of leaves of its own, light on top and dark below.
 static func round_about(lobes: Array, many: int, out := 0.86) -> Array[Array]:
-	var area := 0.0
 	var across := 0.0
 	for lobe: Array in lobes:
-		area += lobe[1] * lobe[2]
 		across += lobe[1] / lobes.size()
+	# (On a small one they are smaller, and it takes the more of them.)
+	var large: Array[float] = []
+	var area := 0.0
+	for lobe: Array in lobes:
+		large.append(clampf(lobe[1] / across, 0.6, 1.1))
+		area += lobe[1] * lobe[2] / (large[-1] * large[-1])
 	var made: Array[Array] = []
 	for i in lobes.size():
 		var middle: Vector3 = lobes[i][0]
 		var size := Vector3(lobes[i][1], lobes[i][2], lobes[i][1])
-		var count := maxi(3, roundi(many * 1.45 * size.x * size.y / area))
+		var count := maxi(3, roundi(many * 1.45 * size.x * size.y / (large[i] * large[i]) / area))
 		for k in count:
 			var up := 0.96 - 1.8 * (k + 0.5) / count
 			var turn := k * 2.39996 + i * 1.7
 			var way := Vector3(cos(turn) * sqrt(1.0 - up * up), up, sin(turn) * sqrt(1.0 - up * up))
 			var at := middle + way * size * out * (1.0 + 0.1 * sin(k * 5.1 + i))
 			if not _within_another(lobes, i, at):
-				made.append([at, (way + at.normalized()).normalized(), (up + 1.0) * 0.5, clampf(size.x / across, 0.6, 1.1)])
+				made.append([at, (way + at.normalized()).normalized(), (up + 1.0) * 0.5, large[i]])
 	return made
 
 

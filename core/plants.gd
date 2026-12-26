@@ -45,7 +45,7 @@ const MANGROVE_CROWN := [
 const CYPRESS_CROWN := [
 	[Vector3(0, -2.4, 0), 1.5, 1.0], [Vector3(1.2, -2.7, 0.5), 1.1, 0.7], [Vector3(-1.0, -2.3, -0.8), 1.15, 0.75], [Vector3(-0.4, -2.0, 1.2), 1.05, 0.7],
 	[Vector3(0.75, -1.0, -0.6), 0.95, 0.6], [Vector3(-0.8, -0.6, 0.4), 0.9, 0.6], [Vector3(0.35, 0.3, 0.55), 0.75, 0.6], [Vector3(-0.3, 1.0, -0.4), 0.7, 0.65],
-	[Vector3(0.1, 0.4, 0.0), 0.8, 1.2], [Vector3(0, 2.7, 0), 0.42, 1.4],
+	[Vector3(0.1, 0.4, 0.0), 0.8, 1.2], [Vector3(0, 2.5, 0), 0.5, 1.35],
 ]
 const BUSH_CROWN := [
 	[Vector3(0, 0, 0), 1.0, 0.95], [Vector3(0.8, -0.2, 0.2), 0.75, 0.8], [Vector3(-0.6, -0.1, 0.6), 0.8, 0.9], [Vector3(-0.3, -0.25, -0.8), 0.8, 0.75], [Vector3(0.3, 0.5, -0.2), 0.7, 0.75],
@@ -413,17 +413,17 @@ static func _lobes_of(def: Dictionary) -> Array[Array]:
 		"pine":
 			for clump: Array in PINE_CLUMPS:
 				var turn: float = clump[2] * TAU
-				out.append([Vector3(cos(turn) * clump[1] + 0.05, clump[0], sin(turn) * clump[1]), clump[3] * 1.75, clump[4] * 1.75, Leaves.NEEDLES, clampf((clump[0] - 6.0) / 6.5, 0.1, 0.8), 0.0])
+				out.append([Vector3(cos(turn) * clump[1] + 0.05, clump[0], sin(turn) * clump[1]), clump[3] * 1.62, clump[4] * 1.75, Leaves.AFAR + Leaves.SMALL, clampf((clump[0] - 6.0) / 6.5, 0.1, 0.8), 0.0])
 		"palm":
 			for k in 10:
 				var way := Vector3(cos(k * TAU / 10.0), 0, sin(k * TAU / 10.0))
 				var upper := k % 2 == 0
 				out.append([Vector3(1.15, 7.5 if upper else 6.9, 0) + way * 1.75, 1.0, 1.9, Leaves.FEATHERS, 0.75 if upper else 0.4, 1.0])
 		"sabal":
-			for k in 11:
-				var up := 0.85 - 1.3 * (k + 0.5) / 11.0
+			for k in 9:
+				var up := 0.8 - 1.2 * (k + 0.5) / 9.0
 				var way := Vector3(cos(k * 2.4) * sqrt(1.0 - up * up), up, sin(k * 2.4) * sqrt(1.0 - up * up))
-				out.append([Vector3(0.05, 5.5, 0) + way * 1.1, 1.0, 1.15, Leaves.FEATHERS, 0.4 + 0.3 * up, 1.0])
+				out.append([Vector3(0.05, 5.5, 0) + way * 1.3, 0.75, 1.15, Leaves.FEATHERS, 0.4 + 0.3 * up, 1.0])
 		"snag":
 			out.append([Vector3(0.05, 4.9, 0), 2.1, 2.7, Leaves.TWIGS, 0.4, 0.0])
 		_:
