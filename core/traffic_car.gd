@@ -209,6 +209,7 @@ const UP_CLOSE := 3.0
 ## What is broken on it (null while nothing is), and the harm shots have done it so far.
 var wear: RefCounted
 var _harm := 0.0
+var _harm_by: Variant = null  # (whoever meant it: core/vehicle.gd, hurt_by)
 const GIVES_UP := 45.0
 ## Its driver is drawn while the camera is this near (m), and put away further off.
 const DRIVER_SEEN := 45.0
@@ -479,7 +480,7 @@ func _leave_standing(world: Node) -> Node3D:
 	if taken and wear:
 		taken.state_from_dict(wear.to_dict())
 	if taken and _harm > 0.0:
-		taken.take_damage(_harm)
+		taken.take_damage(_harm, _harm_by if is_instance_valid(_harm_by) else null)
 	if taken and _glass and _glass.window_broken:
 		taken.security.set_window(true)  # (the window you broke to get at them)
 	for at: int in others:
@@ -621,6 +622,7 @@ func struck_by_shot(part: StringName, harm: float, from: Node3D, point: Vector3)
 
 func take_hit(harm: float, from: Node3D) -> void:
 	_harm += harm * 0.6 / float(def.get("toughness", 1.0))
+	_harm_by = from
 	if _harm > GIVES_UP:
 		_come_off(from)
 	else:
@@ -628,8 +630,9 @@ func take_hit(harm: float, from: Node3D) -> void:
 
 
 ## An explosion near by.
-func take_damage(amount: float) -> void:
+func take_damage(amount: float, by: Node3D = null) -> void:
 	_harm += amount
+	_harm_by = by
 	_come_off(null)
 
 
@@ -827,6 +830,11 @@ func _plan_lane() -> void:
 
 func _chasing() -> bool:
 	return (hunt != null and not hunt.over) or (police and _wanted != null and _wanted.stars > 0)
+
+
+## Do they get by an empty car in their way sooner than most?
+func _presses_on() -> bool:
+	return _chasing() or hurry
 
 
 ## Where it is trying to get to: you on a chase, home when a chase has left it out on the

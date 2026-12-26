@@ -36,6 +36,10 @@ const KNOWS_YOU := 6.0
 ## Walking into someone: how near is into them (m), and how long they count it (s).
 const BUMP := 0.62
 const BUMPS_COUNT := 25.0
+## You come running (m/s): so far ahead of you (s) whoever walks there and sees you lets you by.
+const RUNS := 5.0
+const LETS_BY := 1.6
+const SEES_YOU := -0.2
 ## Seconds between two looks at the same siren.
 const SIREN_AGAIN := 15.0
 ## No more than so many go for you at once: the others stand round.
@@ -378,6 +382,27 @@ func _look_for_bumps() -> void:
 		var on := Geometry3D.get_closest_point_to_segment(person.global_position, from, _was_at)
 		if _flat(on, person.global_position) < BUMP:
 			_bumped(person, _was_at - from)
+	if went > RUNS * EVERY:
+		_let_you_by((_was_at - from) / EVERY)
+
+
+## Whoever is about to be run into, and sees it coming, takes a step out of the way.
+func _let_you_by(goes: Vector3) -> void:
+	goes.y = 0.0
+	var to := _was_at + goes * LETS_BY
+	for person: Node3D in Nearby.around(&"npc", (_was_at + to) * 0.5, goes.length() * LETS_BY * 0.5 + BUMP):
+		if person.role != &"pedestrian" or person.state != "walk" or person.needed or not person.visible or person.is_crossing() or absf(person.global_position.y - _was_at.y) > 1.0:
+			continue
+		var off := person.global_position - Geometry3D.get_closest_point_to_segment(person.global_position, _was_at, to)
+		off.y = 0.0
+		if off.length() > BUMP or (-person.global_basis.z).dot((_was_at - person.global_position).normalized()) < SEES_YOU:
+			continue
+		var over := Vector3(-goes.z, 0.0, goes.x).normalized()
+		if over.dot(off) < 0.0 or (off.length() < 0.05 and person.get_instance_id() % 2 == 0):
+			over = -over
+		var aside := person.position + over * (BUMP + 0.3 - absf(off.dot(over)))
+		if world.wanted._clear_line(person.global_position, aside, false):
+			person.do({"way": [aside], "pace": 2.6, "face": world.player, "seconds": 1.1})
 
 
 func _bumped(person: Node3D, along: Vector3) -> void:

@@ -47,6 +47,9 @@ const WEARS := {
 	"work": {
 		false: [["work_vest", "tee", "plaid", "rolled", "long_tee", "hoodie", "work_vest", "denim_jacket"], ["cargo", "trousers", "cargo", "trousers"]],
 		true: [["work_vest", "tee", "plaid", "long_tee", "hoodie", "denim_jacket"], ["cargo", "trousers", "slim"]]},
+	"gym": {
+		false: [["tank", "tee", "boxy", "tank", "raglan", "hoodie"], ["shorts", "shorts", "cargo", "shorts"]],
+		true: [["tank", "fitted", "tee", "tank", "long_tee"], ["leggings", "leggings", "shorts", "leggings"]]},
 	"home": {
 		false: [["tee", "polo", "plaid", "sweater", "raglan", "shirt", "hoodie", "striped", "tank"], ["trousers", "shorts", "wide", "cargo"]],
 		true: [["tee", "blouse", "dress", "sweater", "striped", "long_tee", "tank", "sun_dress"], ["slim", "trousers", "leggings", "skirt", "wide"]]},
@@ -55,7 +58,7 @@ const WARM := {false: ["hoodie", "jacket", "denim_jacket", "sweater", "plaid", "
 ## How dark it is in the evening before somebody dresses for it (the hour, from and to).
 const LATE := [20.0, 6.0]
 const HATS := {"street": ["", "", "", "", "ball_cap", "", "beanie"], "beach": ["bucket", "", "brim", "ball_cap", ""], "work": ["ball_cap", "", "beanie", ""], "home": ["", "", "", "ball_cap", ""]}
-const GLASSES := {"street": ["", "", "round", "", "square", "", "", "shades", ""], "office": ["", "square", "", "round", ""], "beach": ["shades", "", "shades", "", ""]}
+const GLASSES := {"street": ["", "", "round", "", "square", "", "", "shades", ""], "office": ["", "square", "", "round", ""], "beach": ["shades", "", "shades", "", ""], "gym": [""]}
 
 ## How the top of a service's uniform is made, by its color: a medic's scrubs, with hair and no
 ## cap, and a firefighter's coat. Any other is an officer's.
@@ -94,14 +97,17 @@ static func of(who: Node3D) -> Dictionary:
 				hat = "cap"
 	else:
 		var sets: Array = WEARS.get(where, WEARS["street"])[woman]
-		var tops: Array = WARM[woman] if who.warmly and where not in ["swim", "work"] else sets[0]
+		var tops: Array = WARM[woman] if who.warmly and where not in ["swim", "work", "gym"] else sets[0]
 		top = tops[who._own(6, tops.size())]
 		legs = sets[1][who._own(8, (sets[1] as Array).size())]
-		if who.warmly and legs in ["shorts", "skirt"]:
+		if who.warmly and where != "gym" and legs in ["shorts", "skirt"]:
 			legs = "slim"
 		if who.hijab:
 			top = "tunic" if who._own(6, 5) < 3 else "long_shirt"
 			legs = "tunic" if top == "tunic" and who._own(8, 2) == 0 else "long_skirt" if who._own(8, 3) < 2 else "wide"
+			if where == "gym":
+				top = "long_shirt"
+				legs = "wide"
 		elif top == "dress" or top == "sun_dress":
 			legs = "skirt" if who._own(8, 3) < 2 else "long_skirt"
 		if age > 0.75 and legs in ["leggings", "shorts"] and where != "swim":
@@ -110,7 +116,7 @@ static func of(who: Node3D) -> Dictionary:
 		var panes: Array = GLASSES.get(where, GLASSES["street"] if where != "swim" else GLASSES["beach"])
 		if not who.hijab:
 			hat = hats[who._own(25, hats.size())]
-			if hat == "" and who.warmly and who._own(26, 5) == 0:
+			if hat == "" and who.warmly and where != "gym" and who._own(26, 5) == 0:
 				hat = "beanie"
 			if hat != "" and head in ["afro", "knot", "crest", "bun"]:
 				hat = ""

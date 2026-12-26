@@ -278,7 +278,7 @@ func wait_here() -> void:
 	if next["wait"] < SHORT_WAIT:
 		GameState.say("", Content.t("ride_coming"))
 		return
-	from.on_time(next["unit"])
+	from.expect(next["unit"])
 	Passenger.pass_time(world.day_night, next["wait"] - SEE_IT_COME)
 
 

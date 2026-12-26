@@ -5,6 +5,7 @@ extends RefCounted
 ## of it all adds up to a hundred and pays.
 
 const Places := preload("res://core/places.gd")
+const Strangers := preload("res://core/strangers.gd")
 const Darts := preload("res://core/pastime_darts.gd")
 const Hoops := preload("res://core/pastime_hoops.gd")
 const Fishing := preload("res://core/pastime_fishing.gd")
@@ -361,12 +362,56 @@ func _jumps() -> void:
 	await _off_it(jumps.ramp(first).global_transform, 17.0)
 	_t.check(came.has(first) and not came[first][1] and float(jumps.done.get(first, 0.0)) == best, "too slowly, it does not count (%s)" % [came.get(first)])
 	jumps.flown.disconnect(note)
+	await _off_the_line(jumps.ramp(first).global_transform)
 	_t.check(jumps.all_paid, "all of them jumped, there is a machine in it")
 	var kept: Dictionary = JSON.parse_string(JSON.stringify(jumps.save()))
 	jumps.restore({})
 	var gone: bool = jumps.done.is_empty()
 	jumps.restore(kept)
 	_t.check(gone and jumps.done.size() == good and jumps.all_paid, "and they are in the save")
+
+
+## You come up at a ramp, and people are crossing before it: off the line in time, and they look.
+func _off_the_line(at: Transform3D) -> void:
+	var from := at * Vector3(0, 0, 42.0)
+	_put(Vector3(from.x, Places.ground(_main, from), from.z))
+	_main.terrain.build_near_now(at.origin)
+	_keep_free(at)
+	await _t.frames(3)
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 3
+	var people: Array[Node3D] = []
+	for k in 3:
+		var there := at * Vector3(1.6 * (k - 1), 0, 4.0 + 3.0 * k)
+		there.y = Places.ground(_main, there)
+		var one := Strangers.make(_main, _main.npc_root, dice, there)
+		one.position = there
+		one.do({"seconds": 600.0})
+		people.append(one)
+	var car: Node3D = _main.spawn_taken_vehicle("base.supercar", _main.player.global_position + Vector3.UP * 0.2, at.basis.get_euler().y)
+	await _t.frames(3)
+	_main.player.enter_vehicle(car)
+	await _t.frames(6)
+	car.speed = 13.0
+	var on_it: Array[String] = []
+	var looked := 0
+	for k in 60 * 6:
+		car.speed = maxf(car.speed, 13.0)
+		await _t.frames(1)
+		var gap := (at.affine_inverse() * car.global_position).z
+		if gap < 13.0:
+			for one in people:
+				var there: Vector3 = at.affine_inverse() * one.global_position
+				if absf(there.x) < 1.6 or not one.state in ["busy", "walk", "flee"]:
+					on_it.append("%s %.1f aside" % [one.state, there.x])
+				looked += int(one.job.get("face") is Node3D and one.job["face"] == car)
+			break
+	_t.check(on_it.is_empty() and looked == 3, "whoever is on the run-up of a ramp is off it as you come, and looks (%d of 3; %s)" % [looked, on_it])
+	for one in people:
+		one.queue_free()
+	_main.player.exit_vehicle()
+	car.queue_free()
+	await _t.frames(3)
 
 
 var _last := ""  # where the car of `_off_it` last had its wheels down, and what happened to it

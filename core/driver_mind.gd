@@ -448,7 +448,7 @@ func _shoulder_aside(out: float, delta: float) -> float:
 			_held_at = _car.global_position
 			_held_up = 0.0
 		elif who and _left_empty(who) and _car.speed < 1.0 and not at_red and _car._stunned <= 0.0 and not holds:
-			_held_up += delta * (3.0 if _car._chasing() or _car.hurry else 1.0)
+			_held_up += delta * (3.0 if _car._presses_on() else 1.0)
 		if _held_up < SHOULDERS_AFTER or who == null or not _left_empty(who):
 			return out
 		if _car.turning_round():

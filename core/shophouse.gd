@@ -442,7 +442,7 @@ func _terrace() -> void:
 	else:
 		var shade: Color = accent
 		put.call("rod", Vector3(0.06, 2.3, 0.06), Vector3(0.4, 1.15, 2.4), WHITE, "plastic", FINE)
-		put.call("cone", Vector3(2.7, 0.55, 2.7), Vector3(0.4, 2.35, 2.4), shade)
+		kit.put(CityShapes.parasol(shade, shade), Transform3D(Basis(), Vector3(0.4, h + 2.07, 2.4)), Color.WHITE, "parasol")
 	put.call("drum", Vector3(0.9, 0.06, 0.9), Vector3(0.4, 0.78, 2.4), WHITE, "plastic", FINE)
 	for x: float in [-half + 0.9, half - 0.9]:
 		put.call("pot", Vector3(0.6, 0.5, 0.6), Vector3(x, 0.35, 1.0), WHITE, "paint", FINE)

@@ -30,6 +30,8 @@ func run(t: Node) -> void:
 	await _noon()
 	await _bench()
 	await _bump()
+	await _lets_you_by()
+	await _heard_a_crash()
 	await _whistled_at()
 	await _friends_of_theirs()
 	await _film()
@@ -204,6 +206,52 @@ func _bump() -> void:
 		await _t.frames(170)
 	_t.check(poses == ["stand", "talk", "fight"], "once they step aside, again and they argue with you, and a third time it is a fight with someone of that temper (%s)" % [poses])
 	_t.check(_main.wanted.stars == 0, "and it is no crime")
+
+
+## You run up the pavement, and somebody comes the other way: they let you by, and nobody is
+## walked into.
+func _lets_you_by() -> void:
+	await _world(["reactions"])
+	var touched: Array[String] = []
+	for k in 8:
+		var one := _someone(PAVEMENT, &"kind")
+		var way: Vector3 = (one._ring[1] - one._ring[0]).normalized()
+		one.direction = 1
+		one._index = 1
+		one.position = one._ring[0] + way * 4.0
+		_said.clear()
+		var least := INF
+		var from: Vector3 = one._ring[0] + way * 20.0 + Vector3(-way.z, 0, way.x) * (0.15 * (k % 4) - 0.2)
+		await _t.frames(k)  # (they look round a few times a second)
+		for step in 60 * 3:
+			_stand(from - way * 7.0 * step / 60.0)
+			await _t.frames(1)
+			least = minf(least, Vector2(one.global_position.x - _player.global_position.x, one.global_position.z - _player.global_position.z).length())
+		if least < 0.6 or not _said.is_empty():
+			touched.append("%.2f m, %s" % [least, _said])
+		one.free()
+	_t.check(touched.is_empty(), "somebody who sees you come running takes a step aside (%s)" % [touched])
+
+
+## You drive into something with a bang: whoever is near and likes to know looks round at it. A
+## touch is nobody's business.
+func _heard_a_crash() -> void:
+	await _world(["reactions"])
+	var car: Node3D = _main.spawn_vehicle("base.sedan", Vector3(54.0, 0.1, 26.0), 0.0, "test:crash")
+	await _t.frames(10)
+	_player.enter_vehicle(car)
+	var one := _someone(PAVEMENT + Vector3(0, 0, -5.0), &"nosy")
+	one.do({"seconds": 600.0})
+	await _t.frames(3)
+	car._crash(3.0, null, Vector3.ZERO)
+	await _t.frames(3)
+	var calm: bool = one.job.get("face") == null
+	car._crash_cool = 0.0
+	car._crash(9.0, null, Vector3.ZERO)
+	await _t.frames(3)
+	_t.check(calm and one.state == "busy" and one.job.get("face") is Node3D and one.job["face"] == car, "a crash has people looking round, a touch does not (%s; %s, %s)" % [calm, one.state, one.job])
+	_player.exit_vehicle()
+	car.queue_free()
 
 
 func _whistled_at() -> void:

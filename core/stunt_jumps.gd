@@ -170,6 +170,8 @@ func _physics_process(delta: float) -> void:
 		for id: String in _ramps:
 			if _ramps[id].global_position.distance_squared_to(car.global_position) < NEAR * NEAR:
 				_near = id
+		if _near != "" and absf(car.speed) > FROM_SPEED * 0.7:
+			_out_of_the_way(_ramps[_near], car)
 	if _near == "" or car.on_ground or absf(car.speed) < FROM_SPEED or car.def.get("air", false):
 		return
 	var one: Dictionary = Content.kinds("jumps")[_near]
@@ -178,6 +180,21 @@ func _physics_process(delta: float) -> void:
 	if absf(here.x) < float(size[0]) * 0.5 + 0.6 and here.z < -float(size[1]) + 1.5 and here.z > -float(size[1]) - 4.0 and here.y > float(size[2]) * 0.6:
 		_up = {"id": _near, "car": car, "from": _ramps[_near].global_transform * Vector3(0, float(size[2]), -float(size[1])), "time": 0.0, "landed": -1.0, "metres": 0.0}
 		_film(one)
+
+
+## You come up at it: whoever is on the line, or about to walk over it, is off it, and looks.
+func _out_of_the_way(ramp_there: Node3D, car: Node3D) -> void:
+	var here: Vector3 = ramp_there.to_local(car.global_position)
+	var goes: Vector3 = ramp_there.global_basis.inverse() * car.velocity
+	if absf(here.x) > FREE or here.z < 0.0 or here.z > RUN_UP + 10.0 or goes.z > -absf(goes.x) * 3.0:
+		return
+	for person: Node3D in Nearby.around(&"npc", ramp_there.global_position, RUN_UP + 10.0):
+		var there: Vector3 = ramp_there.to_local(person.global_position)
+		if absf(there.x) > FREE + 1.5 or absf(there.y) > 6.0 or there.z > here.z or there.z < -RUN_UP or not (person.state == "walk" or person.state == "busy") \
+				or person.needed or person.is_in_group("objective") or not person.visible or person.job.has("clears") or not person.may("busy"):
+			continue
+		there.x = (FREE + 0.8) * (1.0 if there.x >= 0.0 else -1.0)
+		person.do({"way": [ramp_there.to_global(there)], "face": car, "seconds": 2.5, "pace": 4.8, "clears": true})
 
 
 ## The camera beside where it goes, on the side that is open.

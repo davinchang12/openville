@@ -93,7 +93,7 @@ def check_hours(path: Path, d: dict, err) -> None:
         err(path, "hours must be [from, to], two different hours from 0 to 24")
     if not (is_number(d.get("weight", 1)) and d.get("weight", 1) > 0):
         err(path, "weight must be above 0")
-    for key in ("dry", "wet"):
+    for key in ("dry", "wet", "sport"):
         if not isinstance(d.get(key, False), bool):
             err(path, f"{key} must be true or false")
     if d.get("dry") and d.get("wet"):
@@ -142,7 +142,7 @@ def check_pose(path: Path, value, known: dict, where: str, err) -> None:
 
 
 def check_scenario(path: Path, d: dict, known: dict, err) -> None:
-    check_known(path, d, WEATHER_AND_HOURS | {"place", "people", "pose", "prop", "seconds", "pace", "shops", "into"}, "", err)
+    check_known(path, d, WEATHER_AND_HOURS | {"place", "people", "pose", "prop", "seconds", "pace", "shops", "into", "sport"}, "", err)
     check_hours(path, d, err)
     if d.get("place") not in known["places"]:
         err(path, f"place must be one of {sorted(known['places'])}")

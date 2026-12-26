@@ -407,6 +407,16 @@ func _by_bus() -> void:
 	await _until(func() -> bool: return transit.may_wait(), 5.0)
 	await t.frames(60)
 	t.check(buses.stop_near(player.global_position) == stop and transit.may_wait(), "at a bus stop you may wait for the bus")
+	# (One that is late, and further off than you can see.)
+	var tardy: int = buses.next_at(stop)["unit"]
+	_due(buses, tardy, stop, 60.0)
+	await t.frames(3)
+	buses.late[tardy] = 40.0
+	var says: float = buses.next_at(stop)["wait"]
+	transit.wait_here()
+	await t.frames(3)
+	var then: Dictionary = buses.next_at(stop)
+	t.check(says > 80.0 and then["unit"] == tardy and then["wait"] < 9.0, "a bus that is 40 s late is there when you have waited for it, and not gone by (%.0f s to wait, and then %.0f)" % [says, then["wait"]])
 	var next: Dictionary = buses.next_at(stop)
 	transit.wait_here()
 	t.check(next["wait"] < 9.0 or buses.next_at(stop)["wait"] < 9.0, "and wait as long as it takes in one go (%.0f s)" % next["wait"])

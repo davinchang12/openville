@@ -26,6 +26,7 @@ const DOOR_SECONDS := 0.5
 const CRASH_FROM := 2.5
 const CRASH_DAMAGE := 5.0       # health lost per m/s above CRASH_FROM (divided by "toughness")
 const HURT_DRIVER_FROM := 12.0  # m/s: hard enough to hurt whoever drives
+const HEARD_FROM := 7.0  # m/s: so hard that people in the street look round
 ## A trunk met with a corner throws the car round no faster than this (rad/s), and a bush or a
 ## sapling goes down before one that is this fast (m/s).
 const THROWN_ROUND := 2.6
@@ -142,6 +143,9 @@ var health := 100.0:
 		if damage:
 			damage.set_process(true)  # (it sleeps while nothing smokes)
 var wrecked := false
+## Whoever last did it harm on purpose (a shot, a flame, a blast): what it does as it blows up is
+## theirs too. Nobody's, once something else has hurt it that did not find it burning.
+var hurt_by: Variant = null
 var damage: Node3D
 ## Locked or not, the alarm, the window (see core/vehicle_security.gd).
 var security: Node3D
@@ -495,10 +499,12 @@ func can_interact(_player: Node) -> bool:
 	return driver == null and not wrecked and not sunk  # (locked too: there is the window)
 
 
-## Damage from outside (an explosion nearby, another car hitting us).
-func take_damage(amount: float) -> void:
+## Damage from outside (an explosion nearby, another car hitting us). `by`: whoever meant it.
+func take_damage(amount: float, by: Node3D = null) -> void:
 	if wrecked or sunk or amount <= 0.0:
 		return
+	if by != null or health > VehicleDamage.FIRE_BELOW:
+		hurt_by = by
 	health = maxf(0.0, health - amount / fittings.armour)
 	if health <= 0.0:
 		damage.explode()
@@ -511,6 +517,7 @@ func _ready() -> void:
 ## Health as saved: 0 means a wreck (no explosion on load).
 func set_condition(value: float) -> void:
 	health = clampf(value, 0.0, 100.0)
+	hurt_by = null
 	wrecked = health <= 0.0
 	sunk = false
 	damage.reset()
@@ -549,6 +556,7 @@ func _tow_wreck(delta: float) -> void:
 ## Back to new: repaired, or put back at its spawn.
 func repair() -> void:
 	health = 100.0
+	hurt_by = null
 	wrecked = false
 	sunk = false
 	_in_water = false
@@ -930,6 +938,11 @@ func _crash(hardest: float, hit: Object, before: Vector3, where := Vector3.ZERO,
 	if way != Vector3.ZERO:
 		wear.blow(where, way, hardest)
 	Audio.play_at("sounds/crash.wav", global_position, clampf(-12.0 + hardest, -12.0, 6.0), randf_range(0.9, 1.1))
+	if driver and hardest > HEARD_FROM:
+		var world := get_tree().get_first_node_in_group("world_root")
+		var reactions: Node = world.systems.get("reactions") if world else null
+		if reactions and reactions.can_process():
+			reactions.happened("crash", global_position, self)
 	if driver:
 		var rig := get_tree().get_first_node_in_group("camera_rig")
 		if rig:
@@ -1192,8 +1205,8 @@ func struck_by_shot(part: StringName, harm: float, from: Node3D, point: Vector3)
 	take_hit(wears, from)
 
 
-func take_hit(harm: float, _from: Node3D) -> void:
-	take_damage(harm * SHOT_SHARE / float(def.get("toughness", 1.0)))
+func take_hit(harm: float, from: Node3D) -> void:
+	take_damage(harm * SHOT_SHARE / float(def.get("toughness", 1.0)), from)
 
 
 ## What a hit made for a body does to a car.

@@ -14,8 +14,13 @@ const KINDS := ["rod", "cup", "bag", "loot", "case", "guitar", "hose", "tool", "
 		"umbrella", "umbrella_red", "umbrella_teal", "umbrella_yellow", "newspaper"]
 ## Held out in front with both hands.
 const BOTH_HANDS := ["rod", "cup", "guitar", "hose", "popcorn"]
+## Laid out on the ground they are about to lie down on, and taken up when they are on their
+## feet again (s after they begin to get up).
+const LAID := ["towel"]
+const TAKEN_UP := 0.6
+const SPREAD := "Laid"
 ## Hung on another bone than the right forearm.
-const BONE := {"guitar": "spine", "towel": "hips", "umbrella": "spine", "umbrella_red": "spine", "umbrella_teal": "spine", "umbrella_yellow": "spine", "newspaper": "spine"}
+const BONE := {"guitar": "spine", "umbrella": "spine", "umbrella_red": "spine", "umbrella_teal": "spine", "umbrella_yellow": "spine", "newspaper": "spine"}
 const UMBRELLAS := {"umbrella": "2b2f38", "umbrella_red": "b8322f", "umbrella_teal": "1f7f86", "umbrella_yellow": "e0a92e"}
 ## How far a hand is closed round one, and how far in from the middle of the hand its middle
 ## is, for what is thicker than a handle (m).
@@ -36,13 +41,17 @@ static func give(body: Node3D, what: String) -> void:
 	if pelvis == null:
 		return
 	body.set_meta(&"prop", what)
+	if held in LAID:
+		_take_up(body)
 	var hand := pelvis.get_node_or_null(HAND)
 	body.carrying = what in BOTH_HANDS
 	body.grip(1, CLOSES.get(what, 0.0))
 	body.grip(0, CLOSES[what] if what in BOTH_HANDS else 0.0)
-	if what == "":
+	if what == "" or what in LAID:
 		if hand:
 			hand.visible = false
+		if what != "":
+			_lay_out(body, what)
 		return
 	if hand == null:
 		hand = BoneAttachment3D.new()
@@ -57,10 +66,39 @@ static func give(body: Node3D, what: String) -> void:
 	(hand.get_child(0) as MeshInstance3D).mesh = mesh_of(what)
 
 
+## Where they stand, along the way they face: it stays there whatever they do.
+static func _lay_out(body: Node3D, what: String) -> void:
+	var laid: MeshInstance3D = body.get_node_or_null(SPREAD)
+	if laid == null:
+		laid = MeshInstance3D.new()
+		laid.name = SPREAD
+		laid.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		laid.visibility_range_end = VISIBLE_UP_TO
+		laid.top_level = true
+		body.add_child(laid)
+	elif laid.has_meta(&"going"):
+		(laid.get_meta(&"going") as Tween).kill()
+	laid.mesh = mesh_of(what)
+	laid.visible = true
+	# (A body that comes round is not yet as its owner is.)
+	var whose: Node3D = body.get_parent_node_3d() if body.get("comes_round") else body
+	laid.global_transform = whose.global_transform * Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, 0.14, 0.0))
+
+
+static func _take_up(body: Node3D) -> void:
+	var laid: MeshInstance3D = body.get_node_or_null(SPREAD)
+	if laid == null or not laid.is_inside_tree():
+		return
+	var going := laid.create_tween()
+	going.tween_interval(TAKEN_UP)
+	going.tween_callback(laid.hide)
+	laid.set_meta(&"going", going)
+
+
 static func mesh_of(what: String) -> Mesh:
 	if not _meshes.has(what):
 		var batch := MeshBatcher.new()
-		var palm := Vector3.ZERO if BONE.has(what) else Motion.grasp(1, THICK.get(what, Motion.GRASP))
+		var palm := Vector3.ZERO if BONE.has(what) or what in LAID else Motion.grasp(1, THICK.get(what, Motion.GRASP))
 		var put := func(shape: Array, at: Transform3D, color: String) -> void:
 			batch.put(shape, at.translated(palm), Color(color), "paint")
 		match what:
@@ -95,7 +133,7 @@ static func mesh_of(what: String) -> Mesh:
 				put.call(CityShapes.tube(PackedVector3Array([Vector3(0, 0.55, 0.35), Vector3(0, 0.25, 0.10), Vector3(0, 0.0, 0.0), Vector3(0, -0.22, 0.0)]), PackedFloat32Array([0.035, 0.035, 0.035, 0.03]), 7), Transform3D.IDENTITY, "c9a23a")
 				put.call(CityShapes.tube(PackedVector3Array([Vector3(0, -0.2, 0), Vector3(0, -0.34, 0), Vector3(0, -0.42, 0)]), PackedFloat32Array([0.038, 0.026, 0.034]), 8, true), Transform3D.IDENTITY, "c8382f")
 			"towel":
-				# (Under someone on their back, whose back is +Z and whose head is up.)
+				# (As it is under someone on their back, whose back is +Z and whose head is up.)
 				for k in 6:
 					put.call(StreetKit.unit("box"), StreetKit.sized(Vector3(0.86, 0.34, 0.02), Vector3(0, -0.92 + k * 0.34, 0.135)), "f4f4f0" if k % 2 == 0 else "2ea3a0")
 			"glass":

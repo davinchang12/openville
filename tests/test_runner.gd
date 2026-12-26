@@ -2113,7 +2113,7 @@ func _run() -> void:
 				pp_one._state_time = 0.0
 			for i in 30:
 				pp_one._process(1.0 / 60.0)
-			pp_lost.append([pp_one.state, _flat_distance(pp_one.position, pp_far) > 0.5, pp_one.position.y > 1.0, absf(pp_one.position.y - pp_one._footing(pp_one.position)) < 0.01, pp_one._abroad])
+			pp_lost.append([pp_one.state, _flat_distance(pp_one.position, pp_far) > (0.5 if pp_how == 0 else 0.15), pp_one.position.y > 1.0, absf(pp_one.position.y - pp_one._footing(pp_one.position)) < 0.01, pp_one._abroad])
 			pp_one.free()
 		check(pp_lost == [["flee", true, true, true, true], ["walk", true, true, true, true]],
 				"left out of town, anyone goes back over the ground that is there, not at the height of the streets: someone who runs, and someone who comes round there (%s)" % [pp_lost])

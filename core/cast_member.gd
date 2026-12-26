@@ -34,6 +34,7 @@ const HIT := 9.0
 ## Armed and with you, they fire at whoever has come for you from this near (m), and look
 ## round for them so often (s).
 const COVERS := 40.0
+const WITH_YOU := 12.0
 const LOOKS := 0.4
 ## How well they shoot (0 to 1): whoever is in your way, and whoever you brought.
 const FOES_AIM := 0.35
@@ -42,6 +43,9 @@ const FRIENDS_AIM := 0.55
 ## need this much room on both sides of the way they take.
 const ARMS_LENGTH := 0.4
 const SHOULDER := 0.3
+## How high a car is all along it (m), and the layer they are on.
+const BONNET := 0.5
+const CARS := 4
 ## Further off than this (m) the houses may not be solid: then they keep to the streets.
 const SOLID := 60.0
 ## So many places a frame are looked at for a way round, and it does while whoever they want
@@ -97,6 +101,8 @@ var _line: Array[Vector3] = []
 var _footsteps: Array[Vector3] = []
 var _held_up := 0.0
 var _round: WayRound
+## The car they are on their way to, if it is one.
+var _to_car: Node3D
 var _rethink := 0.0
 var _pace := WALK
 var _was_down := false
@@ -239,7 +245,20 @@ func _covers_you(delta: float) -> bool:
 			_draw_on(nearest)
 		else:
 			_put_gun_away()
-	return _gun != null and _gun.foe != null and _gun.fight(delta)
+	return _gun != null and _gun.foe != null and (_gun.fight(delta) or _to_a_view(delta))
+
+
+## They know of him and see nothing of him, for a car or a corner: to where they do, but no
+## further from you than WITH_YOU. (There they wait for him, until you have gone on.)
+func _to_a_view(delta: float) -> bool:
+	if _gun.foe == null:
+		return false
+	var off := _flat(_leader.global_position, global_position)
+	if off > WITH_YOU * 1.4 or _flat(_leader.global_position, _gun.foe.global_position) > WITH_YOU * 2.0:
+		return false
+	if off > WITH_YOU or _go(_gun.foe.global_position, JOG, delta, KEEP.x):
+		_tread(delta)
+	return true
 
 
 func run_from(what: Vector3) -> void:
@@ -401,19 +420,26 @@ func _mind_the_trail(at: Vector3) -> void:
 ## Nothing solid between two places, for somebody with shoulders.
 func _clear(from: Vector3, to: Vector3) -> bool:
 	var aside := Vector3(to.z - from.z, 0.0, from.x - to.x).normalized() * SHOULDER
+	return _meets(from + aside, to + aside).is_empty() and _meets(from - aside, to - aside).is_empty()
+
+
+## The first wall on the way there, or else the first car, which is lower. (But the one they are
+## on their way to is nothing in the way.)
+func _meets(from: Vector3, to: Vector3) -> Dictionary:
 	var space := get_world_3d().direct_space_state
-	for side: Vector3 in [aside, -aside]:
-		if not space.intersect_ray(PhysicsRayQueryParameters3D.create(from + side + Vector3.UP * 1.1, to + side + Vector3.UP * 1.1, 1)).is_empty():
-			return false
-	return true
+	var wall := space.intersect_ray(PhysicsRayQueryParameters3D.create(from + Vector3.UP * 1.1, to + Vector3.UP * 1.1, 1))
+	if not wall.is_empty():
+		return wall
+	var low := PhysicsRayQueryParameters3D.create(from + Vector3.UP * BONNET, to + Vector3.UP * BONNET, CARS)
+	if is_instance_valid(_to_car):
+		low.exclude = [(_to_car as CollisionObject3D).get_rid()]
+	return space.intersect_ray(low)
 
 
 ## This step, or along the wall it would go into. ZERO: into a corner.
 func _past_walls(step: Vector3) -> Vector3:
-	var space := get_world_3d().direct_space_state
-	var from := global_position + Vector3.UP * 1.1
 	for k in 2:
-		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + step + step.normalized() * ARMS_LENGTH, 1))
+		var hit := _meets(global_position, global_position + step + step.normalized() * ARMS_LENGTH)
 		if hit.is_empty():
 			return step
 		var wall := ((hit["normal"] as Vector3) * Vector3(1, 0, 1)).normalized()
@@ -428,6 +454,7 @@ func _keep_up(delta: float) -> void:
 		stand()
 		return
 	var car: Node3D = _leader.get("vehicle")
+	_to_car = car
 	var at: Vector3 = car.global_position if car else _leader.global_position
 	var gap := _flat(at, global_position)
 	if car and gap < BOARD and absf(car.speed) < 2.0 and not car.wrecked:
@@ -476,6 +503,7 @@ func _go_for(delta: float) -> void:
 		stand()
 		return
 	var car: Node3D = _target.get("vehicle")
+	_to_car = car
 	var at: Vector3 = car.global_position if car else _target.global_position
 	if _gun:
 		_gun.foe = _target
@@ -516,6 +544,7 @@ func _go(to: Vector3, pace: float, delta: float, near: float) -> bool:
 		return true
 	if _body.pose != "stand":
 		_body.set_pose("stand")
+	pace = _eased(pace, INF, delta)
 	_rethink -= delta
 	if _round and not _round.done and _round.look(LOOKS_AT):
 		_rethink = 0.0
@@ -536,7 +565,10 @@ func _go(to: Vector3, pace: float, delta: float, near: float) -> bool:
 		_held_up = _held_up + delta if no_way or kept.dot(stride) < stride.length_squared() * 0.3 else maxf(0.0, _held_up - delta)
 		step = step if kept == stride else kept
 		stride = kept
-	var bent := Trunks.past(global_position, stride, SHOULDER, _flat(_line[0], global_position), get_instance_id())
+	var left := _flat(_line[0], global_position)
+	var bent := Trunks.past(global_position, stride, SHOULDER, left, get_instance_id())
+	if Fallen.someone:
+		bent = Fallen.past(self, global_position, bent, left)
 	step = step if bent == stride else bent.normalized()
 	stride = bent
 	var next := global_position + stride

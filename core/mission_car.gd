@@ -117,6 +117,10 @@ func _hits_back() -> bool:
 	return false
 
 
+func _presses_on() -> bool:
+	return true
+
+
 ## In a hurry it takes its corners as a patrol car does.
 func _turn_speed() -> float:
 	return CHASE_TURN_SPEED if pace > 12.0 else TURN_SPEED

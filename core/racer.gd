@@ -27,7 +27,7 @@ func _step(delta: float) -> void:
 	hand.moved(delta)
 
 
-func take_damage(amount: float) -> void:
+func take_damage(amount: float, _by: Node3D = null) -> void:
 	health = hand.dented(health, amount)
 
 

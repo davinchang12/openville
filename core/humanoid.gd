@@ -40,7 +40,15 @@ var helmet := false
 ## car, the legs out ahead), "ride", "down", "prone", "thrown"), "swim" has a call of its own, and the rest go on in `animate`: "stand", "crouch",
 ## the ones in STILL, and those of Motion.UPPER, in which only the arms have something to
 ## do and the legs stand, walk or run under them (`has_pose` knows them all).
-var pose := "stand"
+var pose := "stand":
+	set(value):
+		pose = value
+		_acts = Motion.UPPER.has(value)
+		_on_foot = not Motion.HELD.has(value) and not Motion.STAGES.has(value) and value != "swim"
+## (What `animate` asks of it in every picture: only the arms are at something, and it is on its
+## feet.)
+var _acts := false
+var _on_foot := true
 ## Crouched, whatever the arms do ("crouch" is this with the arms as they hang).
 var low := false:
 	set(value):
@@ -64,8 +72,13 @@ var twist := 0.0
 ## Leans and turns of itself with how it goes, seen close by. (Not you: your weight is
 ## core/player.gd's.)
 var weighs := true
-## How fast the legs take up a new speed (m/s each second).
+## How fast the legs take up a new speed (m/s each second). (Out of one they come with a last
+## step or two, SETTLES.)
 var pick_up := PICK_UP
+## Whoever has this body (core/person.gd) looks another way from one step to the next: the body
+## comes round to it after, stepping, and not all at once. It is then its owner's child, and
+## nobody else turns it.
+var comes_round := false
 ## Arms held forward, holding something in front of the chest.
 var carrying := false:
 	set(value):
@@ -109,6 +122,18 @@ const TIPPED := {"down": 90.0, "prone": -90.0, "sunbathe": 90.0}
 const CHANGE := 0.22
 const GET_UP := 0.5
 const PICK_UP := 16.0
+const STEPPING := [Body.HIPS, Body.THIGH_L, Body.THIGH_R, Body.SHIN_L, Body.SHIN_R, Body.FOOT_L, Body.FOOT_R]
+const RUN_IN := ["shorts", "leggings", "slim"]
+const SETTLES := 26.0
+## Coming round (rad/s): at the most, and the last little of it. On the spot the feet step
+## meanwhile as if going this fast (m/s), in quick short steps (so many times as often).
+const ROUND := Vector2(4.6, 1.2)
+const ON_THE_SPOT := 0.5
+const QUICK_STEPS := 2.2
+## Coming round more than this they step (radians), first with the foot on that side.
+const NEEDS_STEPS := 0.3
+## Not moved for so many pictures (at the wheel, asleep), it does not know which way that was.
+const UP_TO_DATE := 12
 ## Further from the eye than the first of these a body moves every second frame, than the
 ## second every third.
 const FAR := [28.0, 50.0]
@@ -254,6 +279,11 @@ var _how := {}
 ## Whether they are drawn as somebody close by, and what is still being made of that.
 var _close := false
 var _nearer: Body.Near
+## How far the body has yet to come round (radians), and which way its owner looked last.
+var _behind := 0.0
+var _owner_faced := NAN
+## The speed they were last given.
+var _asked := 0.0
 ## Which way they faced and how fast they went a moment ago, and the push of a start or a stop.
 var _faced := NAN
 var _went := 0.0
@@ -458,7 +488,7 @@ func _ready() -> void:
 	_way = ways[_own(13, ways.size())]
 	_choose_stand()
 	if _dressed.is_empty():
-		_manner = Motion.OLD if _by_nature["age"] > 0.72 else Motion.HEAVY if weight > 0.6 else Motion.ANYHOW if uniform else [Motion.ANYHOW, Motion.BRISK, Motion.SWAYING if _by_nature["woman"] else Motion.SLOUCHED, Motion.SLOUCHED if wardrobe in ["night", "beach"] else Motion.BRISK, Motion.ANYHOW][_own(32, 5)]
+		_manner = Motion.OLD if _by_nature["age"] > 0.72 else Motion.HEAVY if weight > 0.6 else Motion.ANYHOW if uniform else [Motion.ANYHOW, Motion.BRISK, Motion.SWAYING if _by_nature["woman"] else Motion.SLOUCHED, Motion.SLOUCHED if wardrobe in ["night", "beach"] else Motion.BRISK, Motion.STROLLING, Motion.TRIM][_own(32, 6)]
 
 	_pelvis = Skeleton3D.new()
 	# (Its bones are put here. Left to itself it goes through all of them again in every picture,
@@ -610,7 +640,7 @@ static func has_pose(p_pose: String) -> bool:
 
 ## Someone whose legs `animate` moves: not lying, sitting or swimming.
 func _on_their_feet() -> bool:
-	return not Motion.HELD.has(pose) and not Motion.STAGES.has(pose) and pose != "swim"
+	return _on_foot
 
 
 ## A moment (0 to 1) of a move in Motion.STAGES, pose "vault", "mantle", "climb"... Call it
@@ -647,6 +677,8 @@ func set_pose(p_pose: String) -> void:
 	pose = p_pose
 	if _pelvis == null:
 		return
+	if comes_round:
+		_come_round(0.0)
 	_from.clear()
 	for bone in Body.BONES:
 		_from.append(_pelvis.get_bone_pose_rotation(bone))
@@ -735,6 +767,8 @@ func _to_grip(out: Array[Quaternion], i: int) -> Vector3:
 ## At once in the pose they were going into.
 func settle() -> void:
 	_blend = 1.0
+	if comes_round:
+		_look_that_way()
 	_show()
 
 
@@ -856,6 +890,8 @@ func _process(delta: float) -> void:
 	if _blend < 1.0:
 		_blend = minf(1.0, _blend + delta / _change)
 		_show()
+	if _behind != 0.0 and not _on_their_feet():
+		_come_round(delta)  # (sitting down, say)
 	if _punch > 0.0:
 		_punch = maxf(0.0, _punch - delta / _slower)
 		var out := minf(1.0, (PUNCH_OUT + PUNCH_BACK - _punch) / PUNCH_OUT) if _punch > PUNCH_BACK else _punch / PUNCH_BACK
@@ -870,7 +906,7 @@ func _process(delta: float) -> void:
 	if _watched or _turned != Vector2.ZERO:
 		_turn_head(delta)
 		_show_face()
-	if _blend >= 1.0 and _punch <= 0.0 and not speaking() and _watched == null and _turned == Vector2.ZERO:
+	if _blend >= 1.0 and _punch <= 0.0 and not speaking() and _watched == null and _turned == Vector2.ZERO and (_behind == 0.0 or _on_their_feet()):
 		set_process(false)
 
 
@@ -919,14 +955,15 @@ func rest_arms() -> void:
 
 ## speed in m/s. Call every frame.
 func animate(speed: float, delta: float) -> void:
-	if _pelvis == null or not _on_their_feet():
+	if _pelvis == null or not _on_foot:
 		return
+	var moved := _moved_in
 	_moved_in = Engine.get_process_frames()
 	_since += delta
 	_frame += 1
 	if _frame % _every != 0 or (Screen.sparing and _may_wait()):
 		return
-	_posed_in = Engine.get_process_frames()
+	_posed_in = _moved_in
 	delta = _since
 	_since = 0.0
 	_look -= delta
@@ -935,22 +972,39 @@ func animate(speed: float, delta: float) -> void:
 		var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
 		var far := camera.get_global_position().distance_to(get_global_position()) if camera else 0.0
 		_every = 1 if far < FAR[0] else (2 if far < FAR[1] else 3)
+	if comes_round and (_behind != 0.0 or get_parent_node_3d().rotation.y != _owner_faced):
+		if _every == 1 and _moved_in - moved < UP_TO_DATE:
+			_come_round(delta)
+		else:
+			_look_that_way()
 	if _close and weighs:
 		_carry_weight(speed, delta)
-	_pace = move_toward(_pace, speed, pick_up * delta)
+	var keeps_on := speed == _asked
+	_asked = speed
+	# (Coming round where they stand, they step.)
+	var goes := speed
+	var steps := _behind != 0.0 and speed == 0.0 and absf(_behind) > NEEDS_STEPS
+	if steps:
+		goes = ON_THE_SPOT
+		if _pace == 0.0:
+			_phase = 0.6 if _behind < 0.0 else 0.1
+	if _pace != goes:
+		_pace = move_toward(_pace, goes, (pick_up if goes > _pace else minf(pick_up, SETTLES)) * delta)
 	if (_pace > RUNS) != _runs:
 		_runs = not _runs
 		close_hands()
-	_lean_over()
-	# Backwards the legs go through their steps the other way round.
-	var back := absf(heading) > PI * 0.5 + 0.1
-	var aside := (heading - signf(heading) * PI if back else heading) if speed > 0.0 else 0.0
-	_aside = move_toward(_aside, aside, delta * 9.0)
-	var way := -1.0 if back else 1.0
-	var acts := Motion.UPPER.has(pose)
-	if acts and Motion.upper(pose).seconds > 0.0:
+	if _leant or lean != Vector2.ZERO:
+		_lean_over()
+	var way := 1.0
+	if heading != 0.0 or _aside != 0.0:
+		# Backwards the legs go through their steps the other way round.
+		var back := absf(heading) > PI * 0.5 + 0.1
+		var aside := (heading - signf(heading) * PI if back else heading) if speed > 0.0 else 0.0
+		_aside = move_toward(_aside, aside, delta * 9.0)
+		way = -1.0 if back else 1.0
+	if _acts and Motion.upper(pose).seconds > 0.0:
 		_moment = fmod(_moment + delta / Motion.upper(pose).seconds, 1.0)
-	var free := _blend >= 1.0 and _punch <= 0.0 and not carrying and not phoning and not acts and _aside == 0.0 and twist == 0.0
+	var free := _blend >= 1.0 and _punch <= 0.0 and not carrying and not phoning and not _acts and _aside == 0.0 and twist == 0.0
 	var crouched := low or pose == "crouch"
 
 	# Keeping to a speed, as nearly everyone does nearly always: one table.
@@ -959,7 +1013,7 @@ func animate(speed: float, delta: float) -> void:
 	var at := 0
 	var step := 0
 	var share := 0.0
-	if _pace == speed and speed >= Motion.SPEEDS[0]:
+	if keeps_on and _pace == speed and speed >= Motion.SPEEDS[0]:
 		var key := speed + (100.0 if crouched else 0.0)
 		if _gait_for != key:
 			_gait = Motion.steady(speed, crouched, _manner)
@@ -972,6 +1026,8 @@ func animate(speed: float, delta: float) -> void:
 			for bone in Body.BONES:
 				_pelvis.set_bone_pose_rotation(bone, turns[row + bone])
 			_pelvis.set_bone_pose_position(Body.HIPS, _gait.hips[step])
+			if _close:
+				_plant(_gait)
 			return
 		one = _gait
 		two = _gait
@@ -996,7 +1052,7 @@ func animate(speed: float, delta: float) -> void:
 				one = Motion.gait(i - 1, crouched, _manner)
 				share = minf(1.0, (_pace - Motion.SPEEDS[i - 1]) / (Motion.SPEEDS[i] - Motion.SPEEDS[i - 1]))
 				cycle = lerpf(one.cycle, cycle, share)
-			_phase = fposmod(_phase + way * _pace * delta / (cycle * _size), 1.0)
+			_phase = fposmod(_phase + way * _pace * delta * (QUICK_STEPS if steps else 1.0) / (cycle * _size), 1.0)
 			step = int(_phase * Motion.KEPT)
 			if i > 0:
 				at = step
@@ -1013,6 +1069,11 @@ func animate(speed: float, delta: float) -> void:
 	var faster := two.turns
 	for bone in Body.BONES:
 		_to[bone] = slower[from + bone].slerp(faster[to + bone], share)
+	if _close and at == step and share > 0.0:
+		var next := (step + 1) % Motion.KEPT * Body.BONES
+		var part := _phase * Motion.KEPT - step
+		for bone: int in STEPPING:
+			_to[bone] = _to[bone].slerp(slower[next + bone].slerp(faster[next + bone], share), part)
 	if _aside != 0.0:
 		# The hips go most of the way round to it, the back brings the shoulders home.
 		var turn := Quaternion(Vector3.UP, _aside * 0.8)
@@ -1025,6 +1086,45 @@ func animate(speed: float, delta: float) -> void:
 		_to[Body.HEAD] = _to[Body.HEAD] * Quaternion(Vector3.UP, twist * 0.45)
 	_hold()
 	_show()
+
+
+## Between two rows of its table a foot on the ground goes back and forth by up to a centimetre or
+## three: up close the legs are as they are just now.
+func _plant(gait: Motion.Gait) -> void:
+	var turns := gait.turns
+	var at := _phase * Motion.KEPT
+	var row := int(at) * Body.BONES
+	var next := (int(at) + 1) % Motion.KEPT * Body.BONES
+	for bone: int in STEPPING:
+		_pelvis.set_bone_pose_rotation(bone, turns[row + bone].slerp(turns[next + bone], at - int(at)))
+
+
+## After whoever has this body, which way they look now. Aiming and falling do not wait.
+func _come_round(delta: float) -> void:
+	var faces: float = get_parent_node_3d().rotation.y
+	var lost := delta == 0.0 and Engine.get_process_frames() - _moved_in >= UP_TO_DATE
+	if lost or is_nan(_owner_faced) or pose.begins_with("aim") or pose in ["thrown", "down", "prone"]:
+		_look_that_way()
+		return
+	if faces != _owner_faced:
+		_behind = wrapf(_behind + _owner_faced - faces, -PI, PI)
+		_owner_faced = faces
+	elif _behind == 0.0:
+		return
+	_behind = move_toward(_behind, 0.0, clampf(absf(_behind) * 12.0, ROUND.y, ROUND.x) * delta)
+	rotation.y = _behind
+
+
+func _look_that_way() -> void:
+	_owner_faced = get_parent_node_3d().rotation.y
+	if _behind != 0.0:
+		_behind = 0.0
+		rotation.y = 0.0
+
+
+## Are they in anything to go running in? (No skirt, nor a suit.)
+func can_run_in_that() -> bool:
+	return _by_nature.get("legs", "") in RUN_IN and not _by_nature.get("top", "") in ["blazer", "smart"]
 
 
 ## Whom nothing else moves (at a till, on a bench) breathes all the same while they are seen
@@ -1059,7 +1159,7 @@ func _carry_weight(speed: float, delta: float) -> void:
 ## by all the same, and the first pose after it is the one there would be. Not with something
 ## in the hands: a gun is fired from where the hand is.
 func _may_wait() -> bool:
-	return _posed_in == Engine.get_process_frames() or (not carrying and not Motion.UPPER.has(pose) and Screen.misses(self))
+	return _posed_in == Engine.get_process_frames() or (not carrying and not _acts and Screen.misses(self))
 
 
 ## Tips the body over about its feet by `lean`. (Not while it is still getting up.)

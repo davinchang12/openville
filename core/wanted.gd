@@ -161,8 +161,11 @@ func _notice(kind: String, where: Vector3, victim: Node3D = null, saw: RefCounte
 		return
 	if heard(where, Crimes.TABLE[kind]["heard"]):
 		learn(incident, false)
-	for who in callers.slice(0, CALLERS):
-		who.witness(incident)
+	var told := 0
+	for who: Node3D in callers:
+		if told < CALLERS and who.phones():
+			who.witness(incident)
+			told += 1
 
 
 ## The police know of this now, and from someone who `saw` it what you looked like. (Two

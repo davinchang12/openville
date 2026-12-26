@@ -47,6 +47,23 @@ class Sheet:
 		return [v, n] if c.is_empty() else [v, n, c]
 
 
+## The cloth of a parasol, 2.7 m across, from its rim on y = 0 up to its top. Of the kind
+## "parasol" it is shut in a great storm: how a point is turned says which way the pole is, and
+## straight up or down that it is at the pole (core/built.gdshader).
+static func parasol(color: Color, other: Color) -> Array:
+	return keep(["parasol", color, other], func() -> Array:
+		var sheet := Sheet.new()
+		for k in 8:
+			var a := Vector3(cos(TAU * k / 8.0) * 1.35, 0, sin(TAU * k / 8.0) * 1.35)
+			var b := Vector3(cos(TAU * (k + 1) / 8.0) * 1.35, 0, sin(TAU * (k + 1) / 8.0) * 1.35)
+			var tint: Color = color if k % 2 == 0 else other
+			sheet.triangle(Vector3(0, 0.55, 0), a, b, Vector3.UP, tint)
+			sheet.triangle(Vector3(0, 0.5, 0), a, b, Vector3.DOWN, tint.darkened(0.35))
+		for k in sheet.v.size():
+			sheet.n[k] = (sheet.n[k] + Vector3(sheet.v[k].x, 0, sheet.v[k].z).normalized() * 0.4).normalized()
+		return sheet.shape())
+
+
 # --- Plans: a building, a slab or a pole seen from above -----------------------------------
 
 ## A rectangle w (x) by d (z) round the origin with each corner rounded by its own radius
