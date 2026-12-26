@@ -5757,7 +5757,10 @@ func _run() -> void:
 	_clear_ahead(scooter, taken_key)
 	await frames(2)
 	Input.action_press("move_forward")
-	await frames(120)
+	# (And kept clear: it got 3.8 m, once, with whoever turned in there meanwhile.)
+	var way_ahead := -scooter.global_basis.z
+	var from_there := Vector2(scooter_start.x - way_ahead.x * 15.0, scooter_start.z - way_ahead.z * 15.0)
+	await _frames_alone(120, Rect2(from_there, Vector2.ZERO).expand(from_there + Vector2(way_ahead.x, way_ahead.z) * 60.0).grow(7.0))
 	Input.action_release("move_forward")
 	var travelled := scooter.global_position.distance_to(scooter_start)
 	check(travelled > 8.0, "scooter drove forward (%.1f m; %.1f m/s, %.0f health%s)" % [travelled, scooter.speed, scooter.health, _nearest_to(scooter)])
