@@ -208,7 +208,7 @@ func _night(world: Node) -> void:
 		dark += 1 if map.get_pixel((k * 97) % map.get_width(), (k * 61) % map.get_height()).get_luminance() < 0.02 else 0
 	_t.check(dark > 20, "and not the whole city (%d of 400 places are dark)" % dark)
 	_t.check(_pools(world, map) > 0.35, "a street has pools of light with dark between them (%.2f of it comes and goes)" % _pools(world, map))
-	_t.check(Materials._shines.size() > 200, "and signs and windows that a wet one mirrors (%d)" % Materials._shines.size())
+	_t.check(Materials.shines.size() > 200, "and signs and windows that a wet one mirrors (%d)" % Materials.shines.size())
 	# Out in a yard with lamps of its own, whoever stands under one is lit by it.
 	var before: Camera3D = _t.get_viewport().get_camera_3d()
 	var yard: Array = Materials._yards[0]

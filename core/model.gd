@@ -25,7 +25,13 @@ var plate := "":
 	set(value):
 		plate = value
 		if _skin:
-			_skin.multimesh.set_instance_custom_data(0, Plates.packed(plate))
+			_skin.multimesh.set_instance_custom_data(0, Plates.packed(plate, dark))
+## Nobody drives it: its lamps are off, whatever the hour.
+var dark := false:
+	set(value):
+		if dark != value:
+			dark = value
+			plate = plate
 var _skin: MultiMeshInstance3D
 var _roles: Dictionary = {}
 var _people: Dictionary = {}  # seat -> who is drawn there
@@ -89,6 +95,8 @@ func setup(recipe: Dictionary) -> void:
 				glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			"skin":
 				body.setup(_skin, recipe["panels"])
+	if Materials.high_quality:
+		_throw_shade(recipe)
 	for kind in recipe["wheels"]:
 		var several := MultiMesh.new()
 		several.transform_format = MultiMesh.TRANSFORM_3D
@@ -118,6 +126,27 @@ func setup(recipe: Dictionary) -> void:
 	set_process(false)
 	if not _finer.is_empty():
 		add_to_group(FINER)
+
+
+## What stands in for it from afar throws its shadow from close by too (shadows are only there on
+## the high tier): in a shadow nobody finds the handles of its doors, and drawn whole it is ten
+## times the triangles for each split of the light.
+func _throw_shade(recipe: Dictionary) -> void:
+	for drawn in recipe["drawn"]:
+		if drawn["what"] != "" or drawn["from"] <= 0.0:
+			continue
+		for instance: GeometryInstance3D in get_children():
+			if instance.visibility_range_begin <= 0.0:
+				instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var shade := MeshInstance3D.new()
+		shade.name = "Shade"
+		shade.mesh = drawn["mesh"]
+		shade.material_override = Materials.shade_within()
+		shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		shade.visibility_range_end = drawn["from"]
+		shade.custom_aabb = recipe["bounds"]
+		add_child(shade)
+		return
 
 
 ## Whether it may be drawn with all there is to it from close by, or as from a little further

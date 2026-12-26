@@ -67,6 +67,14 @@ city_night={
 "type": "float",
 "value": 0.0
 }
+city_soaks={
+"type": "float",
+"value": 0.0
+}
+city_late={
+"type": "float",
+"value": 0.0
+}
 city_flood={
 "type": "float",
 "value": 0.0

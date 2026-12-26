@@ -274,6 +274,7 @@ func setup(p_traffic: Node, p_vehicle_id: String, p_def: Dictionary, lane: int, 
 	_on_two = def.has("two_wheels")
 	lights = VehicleLights.new()
 	lights.setup(model)
+	lights.lit = true
 	model.add_child(lights)
 	var bounds: AABB = model.get_meta("aabb")
 	_reach = VehicleStrike.reach(bounds)

@@ -29,6 +29,8 @@ const JUMP := 90.0
 
 ## How much of what a great storm breaks off the palms lies about, 0 to 1.
 var branches := 0.0
+## Whose lamps light the drops (core/night_lights.gd).
+var night_lights: Node3D
 var _look := ShaderMaterial.new()
 var _fallen := Vector3.ZERO
 var _was_at := Vector3.ZERO
@@ -126,6 +128,9 @@ func show_now(delta: float, rain: float, steam: float) -> void:
 	_look.set_shader_parameter("ground", ground.y)
 	_look.set_shader_parameter("dry", _dry)
 	_look.set_shader_parameter("branches", branches * ground.x)
+	if night_lights and rain > 0.0:
+		_look.set_shader_parameter("beam_at", night_lights.beam_at)
+		_look.set_shader_parameter("beam_to", night_lights.beam_to)
 
 
 ## Is there ground round you that is flat enough to say so (1 or 0), and how high it is (m).
@@ -147,6 +152,11 @@ func _how_dry(eye: Vector3) -> float:
 		return DRY_IN_A_ROOM
 	var up := PhysicsRayQueryParameters3D.create(eye, eye + Vector3.UP * ROOF)
 	return DRY if not get_world_3d().direct_space_state.intersect_ray(up).is_empty() else 0.0
+
+
+## The camera is in a room.
+func in_a_room() -> bool:
+	return _dry >= DRY_IN_A_ROOM
 
 
 func _sound(rain: float, wind: float, delta: float) -> void:

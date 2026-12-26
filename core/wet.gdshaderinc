@@ -18,6 +18,15 @@ float wet_at(float lot) {
 	return smoothstep(lot * 0.62, lot * 0.62 + 0.38, city_wet);
 }
 
+// How much water stands at a spot, 0 to 1. `wide`: the slow ups and downs of the ground there (the
+// grain's wide marks at STANDS_BY to the metre, less a half); low: how much lower it lies than that
+// says, as by a gutter. It goes last, from its edges in.
+const float STANDS_BY = 0.045;
+float stands_at(float wide, float low) {
+	float shore = mix(0.4, 0.07, smoothstep(0.1, 0.9, city_wet));
+	return smoothstep(shore, shore + mix(0.17, 0.32, air_now.x), low - wide) * smoothstep(0.02, 0.15, city_wet);
+}
+
 // The rings of the drops that fall in standing water: how it leans there (x, z).
 vec2 rings_at(vec2 at) {
 	vec2 cell = floor(at * 2.6);

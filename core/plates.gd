@@ -71,9 +71,14 @@ static func _look() -> Dictionary:
 	return USUAL.merged(Content.regions.get(GameState.region_id, {}).get("plates", {}), true)
 
 
+## What is added to the last of the four where nobody is at the wheel, and the lamps are off
+## (core/car_paint.gdshader).
+const DARK := 64.0
+
+
 ## As a MultiMesh's instance has it: exact in half a float each.
-static func packed(plate: String) -> Color:
-	var out := Color(0, 0, 0, 0)
+static func packed(plate: String, dark := false) -> Color:
+	var out := Color(0, 0, 0, DARK if dark else 0.0)
 	for k in mini(plate.length(), MOST):
 		out[k / 2] += maxi(SIGNS.find(plate[k]), 0) * (1 if k % 2 == 0 else SIGNS.length())
 	return out

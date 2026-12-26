@@ -33,6 +33,10 @@ var haze := 0.0
 ## how thick.
 var front := 0.0
 var front_cover := 0.0
+## The light of a city on it by night, which way that is (x, z), and how much it is all round you.
+var town_light := Vector3.ZERO
+var town_way := Vector2.ZERO
+var town_round := 0.0
 ## Lightning, and which way it is (radians).
 var flash := 0.0
 var bolt := 0.0
@@ -87,7 +91,7 @@ func put_front(to: float) -> void:
 
 
 func show_now() -> void:
-	for value in ["zenith", "horizon", "glow", "cloud_lit", "cloud_dark", "sun_dir", "moon_dir", "stars", "cover", "front", "front_cover", "haze", "flash", "bolt", "gain"]:
+	for value in ["zenith", "horizon", "glow", "cloud_lit", "cloud_dark", "sun_dir", "moon_dir", "stars", "cover", "front", "front_cover", "haze", "flash", "bolt", "gain", "town_light", "town_way", "town_round"]:
 		_seen.set_shader_parameter(value, get(value))
 	var gives: Array[Color] = [zenith, horizon, glow, ground]
 	if not _given.is_empty() and _given_sun.angle_to(sun_dir) < LIGHT_TURN and _near(gives, _given):
