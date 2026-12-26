@@ -46,6 +46,7 @@ varying vec3 world;
 uniform vec4 middle_line : source_color = vec4(0.88, 0.66, 0.16, 1.0);
 uniform vec4 bike_lane : source_color = vec4(0.25, 0.52, 0.44, 1.0);
 uniform float waiting = 0.0;  // how deep the red box is that riders wait in, before the cars (m)
+uniform float in_by = 0.0;  // how much nearer to the middle one drives, past parked cars (Lanes.PAST_PARKED)
 uniform float drives = 1.0;  // 1 on the right, -1 on the left
 uniform sampler2D shines : filter_linear, repeat_disable, hint_default_black;  // what shines beside the streets, from above, on the same map as the lamps' light
 
@@ -145,7 +146,7 @@ void fragment() {
 	if (code.x == STRIP) {
 		float off = abs(UV.x);
 		float to_kerb = UV.y - off;
-		float in_lane = 1.6 + UV.y * 0.2;  // (a little further out in a wide street: Lanes.WIDER)
+		float in_lane = 1.6 + UV.y * 0.2 - in_by;  // (a little further out in a wide street: Lanes.WIDER)
 		use = traffic(UV.x, in_lane);
 		// The gutter: pale concrete along the kerb, dirt and leaves washed into it.
 		low = max(1.0 - to_kerb * 0.55, 0.0);
@@ -219,7 +220,7 @@ void fragment() {
 		}
 	} else if (code.x == MEETING) {
 		vec2 in_from = max(UV2 - abs(UV), 0.0);  // from the kerb lines of the two streets
-		vec2 lanes = 1.6 + UV2 * 0.2;
+		vec2 lanes = 1.6 + UV2 * 0.2 - in_by;
 		fuzz = vec2(fwidth(UV.x), fwidth(UV.y)) + 0.003;
 		// Straight on, and round the corners: rubber where wheels turn.
 		vec2 on = traffic(UV.x, lanes.x) * ((code.w & 12) == 12 ? 1.0 : 0.3) + traffic(UV.y, lanes.y) * ((code.w & 3) == 3 ? 1.0 : 0.3);

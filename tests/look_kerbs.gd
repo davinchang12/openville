@@ -74,7 +74,7 @@ func _street(district: String, hour: float) -> void:
 	_main.day_night.set_time(hour)
 	await _look._go(at.call(14.0, 7.4, 0.2))
 	await _look._wait(36)
-	await _look._shot("kerbs_" + district, at.call(6.0, 6.9, 1.85), at.call(26.0, 2.2, 0.7), 70)
+	await _look._shot("kerbs_" + district, at.call(1.0, 1.0, 1.75), at.call(26.0, 0.0, 0.9), 70)
 	if district == "banyan_gardens":
 		_main.day_night.set_time(12.0)
 		await _look._wait(36)

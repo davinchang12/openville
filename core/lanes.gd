@@ -31,6 +31,11 @@ const ROAD := 1
 const STREET_OFFSET := 2.8
 const WIDER := 0.1
 const ROAD_OFFSET := 2.25
+## Where cars are parked in the narrow streets too, everyone drives this much nearer to the
+## middle: a bus gets by them, and another comes the other way. What is parked takes so much
+## of the street from its kerb, and what drives keeps a hand's breadth off it (m).
+const PAST_PARKED := 0.55
+const PARKED_TAKES := 2.1
 ## What turning back costs on the way somewhere, in metres of driving: a car goes round
 ## the block before it turns in the road to save less than this.
 const TURN_BACK := 40.0
@@ -65,6 +70,8 @@ var _back := PackedInt32Array()
 var _side := 1.0
 ## A street's width (m): how deep into a dead end a car swings to come back out.
 var _street_width := 12.0
+## How much nearer to the middle of a street its lanes are (PAST_PARKED, or 0).
+var in_by := 0.0
 ## The junction at each node of the city's plan that has a street.
 var _corners := {}
 ## For each road between towns, its lane from a to b and its lane back.
@@ -227,14 +234,21 @@ func street_width(lane: int) -> float:
 		return CityPlan.USUAL_WIDTH
 	var here := point_at(lane, lengths[lane] * 0.5)
 	var over := point_at(other, along(other, here))
-	var off := Vector2(here.x - over.x, here.z - over.z).length() * 0.5
+	var off := Vector2(here.x - over.x, here.z - over.z).length() * 0.5 + in_by
 	return CityPlan.USUAL_WIDTH + maxf(0.0, (off - STREET_OFFSET) / WIDER)
 
 
 ## How much further it is from the middle of a lane to its kerb than in a street of the usual
 ## width (m).
 func further_to_kerb(lane: int) -> float:
-	return (street_width(lane) - CityPlan.USUAL_WIDTH) * (0.5 - WIDER) if kinds[lane] == STREET else 0.0
+	return (street_width(lane) - CityPlan.USUAL_WIDTH) * (0.5 - WIDER) + in_by if kinds[lane] == STREET else 0.0
+
+
+## How far over to its kerb somebody can go who is so wide (half of it, m), with cars parked there.
+func room_beside(lane: int, half: float) -> float:
+	if in_by == 0.0 or kinds[lane] != STREET:
+		return INF
+	return maxf(0.0, CityPlan.USUAL_WIDTH * 0.5 - STREET_OFFSET + further_to_kerb(lane) - PARKED_TAKES - half)
 
 
 ## The lane from one junction to another, or -1.
@@ -615,7 +629,7 @@ func turn(lane: int, next: int) -> PackedVector3Array:
 
 ## How far to the side of a street's middle the lane going `dir` runs.
 func _beside_street(dir: Vector3, width := CityPlan.USUAL_WIDTH) -> Vector3:
-	return Vector3(-dir.z, 0, dir.x) * (STREET_OFFSET + (width - CityPlan.USUAL_WIDTH) * WIDER) * _side
+	return Vector3(-dir.z, 0, dir.x) * (STREET_OFFSET - in_by + (width - CityPlan.USUAL_WIDTH) * WIDER) * _side
 
 
 ## The lanes of a region. cfg: its "city" settings. network: the RoadNetwork, or null for
@@ -624,6 +638,7 @@ static func on_wheels(cfg: Dictionary, network: RefCounted, side: float) -> RefC
 	var lanes: RefCounted = load("res://core/lanes.gd").new()
 	lanes._side = side
 	lanes._street_width = float(cfg.get("road_width", 12.0))
+	lanes.in_by = PAST_PARKED if cfg.get("streets", {}).has("parked") else 0.0
 	lanes._streets(cfg)
 	if network != null:
 		lanes._roads(network)

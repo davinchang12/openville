@@ -83,10 +83,12 @@ static func packed(plate: String) -> Color:
 static func instance(mesh: Mesh, plate := "") -> MultiMeshInstance3D:
 	var one := MultiMesh.new()
 	one.transform_format = MultiMesh.TRANSFORM_3D
+	one.use_colors = true  # (white: in a browser one with data and no colour is drawn black)
 	one.use_custom_data = true
 	one.mesh = mesh
 	one.instance_count = 1
 	one.set_instance_transform(0, Transform3D())
+	one.set_instance_color(0, Color.WHITE)
 	one.set_instance_custom_data(0, packed(plate))
 	var out := MultiMeshInstance3D.new()
 	out.multimesh = one

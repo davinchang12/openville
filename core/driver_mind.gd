@@ -75,6 +75,8 @@ const UNSEEN := 60.0
 ## A siren this close behind is made room for: over to the kerb by this much (m).
 const HEARS_SIREN := 40.0
 const MAKES_ROOM := 1.35
+## A bus goes all the way over to its stop once it is so near (m): before that cars are parked.
+const PULLS_UP := 11.0
 ## ...but not this near a junction, or in it: there one drives on, and stands in nobody's way.
 const CLEARS_JUNCTION := 14.0
 ## Shots this near scare a driver, for this long; one this near in front of them may leave
@@ -365,6 +367,13 @@ func drive(wish: float, red: bool, delta: float) -> float:
 	return out
 
 
+## How far aside that is: as far as what is parked there leaves room, or all the way (at a
+## bus stop, where nobody parks).
+func over_to_kerb(all_the_way := false) -> float:
+	var over: float = MAKES_ROOM + _car.lanes.in_by if all_the_way else minf(MAKES_ROOM, _car.lanes.room_beside(_car._under, _car._half_wide))
+	return over * _car.lanes._side
+
+
 ## Over to the kerb beside whoever waved, and there it stands.
 func _to_the_kerb() -> float:
 	_face_ahead()
@@ -372,7 +381,7 @@ func _to_the_kerb() -> float:
 	var along := off.x * _fx + off.z * _fz
 	var far := Vector2(off.x, off.z).length()
 	if passing == null and not _car._turning.is_empty() and not _car._turning[0]:
-		aside = MAKES_ROOM * _car.lanes._side
+		aside = over_to_kerb(not _car.rounds.is_empty() and along < PULLS_UP)
 	if along > 0.0:
 		return _behind(along + STANDS_OFF, 0.0)
 	return 0.0 if far < 14.0 else INF
@@ -711,7 +720,7 @@ func _make_room(whose: Node3D) -> void:
 		_siren_near = far < 16.0
 		if not _car._turning.is_empty() and not _car._turning[0]:
 			passing = null
-			aside = MAKES_ROOM * _car.lanes._side
+			aside = over_to_kerb()
 	elif far < 20.0 and going.length() > 2.0 and along > 0.0:
 		_room_for = 0.6
 		_siren_near = false

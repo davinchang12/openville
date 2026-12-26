@@ -650,6 +650,7 @@ def check_plan(path: Path, city: dict, palette: set, vehicles: dict) -> None:
             table = district.get(what)
             if not (isinstance(table, list) and len(table) == 12 and all(is_number(v) and 0 <= v <= 60 for v in table)):
                 err(path, f"{where}.{what} must be twelve numbers from 0 to 60, one for each two hours")
+        check_parked(path, f"{where}.parked", district.get("parked"))
         for key in ("shirts", "pants"):
             for color in district.get("dress", {}).get(key, []):
                 if color not in palette:
@@ -855,6 +856,12 @@ def check_building_looks(path: Path, buildings: dict) -> None:
         err(path, "city.buildings.power_lines must be true or false")
 
 
+def check_parked(path: Path, where: str, table) -> None:
+    """How many of a street's bays are taken, for each two hours (core/parked.gd)."""
+    if table is not None and not (isinstance(table, list) and len(table) == 12 and all(is_number(v) and 0 <= v <= 100 for v in table)):
+        err(path, f"{where} must be twelve numbers from 0 to 100, one for each two hours")
+
+
 def check_street_paint(path: Path, city: dict) -> None:
     """What a city's streets are painted with (core/street_mesh.gd)."""
     streets = city.get("streets", {})
@@ -863,6 +870,7 @@ def check_street_paint(path: Path, city: dict) -> None:
             err(path, f"city.streets.{key} must be a \"#rrggbb\" color")
     if not is_number(streets.get("waiting", 0)) or not 0 <= streets.get("waiting", 0) <= 6:
         err(path, "city.streets.waiting must be how deep the box for riders is, 0 to 6 m")
+    check_parked(path, "city.streets.parked", streets.get("parked"))
     for name in streets.get("verges", []):
         if name not in city.get("districts", {}):
             err(path, f"city.streets.verges has '{name}', which is no district of this city")

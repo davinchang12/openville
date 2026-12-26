@@ -303,7 +303,7 @@ func _as_the_clock_says(unit: int, where: Dictionary) -> void:
 		var k: int = _stops[where["stop"]][1]
 		bus.stop = k
 		bus.stood = _stands(line, k) - float(where["left"])
-		var over: float = bus.car.mind.MAKES_ROOM * _side
+		var over: float = bus.car.mind.over_to_kerb(true)
 		bus.car.mind.aside = over
 		bus.car._aside = over
 		bus.car._out = bus.car.global_basis.x * over

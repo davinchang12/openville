@@ -135,9 +135,10 @@ func _cracks() -> void:
 func _wander(at: Vector2, heading: float, long: float, wide: int, color: Color, bends: float, strong: float) -> void:
 	const STEP := 0.035
 	var steps := int(long / STEP)
+	var first := heading
 	var thin := 1.0
 	for k in steps:
-		heading += _dice.randfn(0.0, bends)
+		heading += _dice.randfn(0.0, bends) - (heading - first) * 0.05  # (it wanders, and does not curl up)
 		at += Vector2.from_angle(heading) * STEP
 		thin = clampf(thin + _dice.randfn(0.0, 0.16), 0.25, 1.0)
 		_dot(at, maxi(roundi(wide * thin), 1), Color(color, strong * thin * sqrt(sin(PI * (k + 0.5) / steps))))

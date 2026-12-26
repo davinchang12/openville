@@ -22,6 +22,8 @@ const StreetKit := preload("res://core/street_kit.gd")
 const Shophouse := preload("res://core/shophouse.gd")
 const Tower := preload("res://core/tower.gd")
 const Buildings := preload("res://core/city_buildings.gd")
+const Villas := preload("res://core/villas.gd")
+const Yards := preload("res://core/yards.gd")
 
 const GROUND := CityPlan.CURB_HEIGHT
 const DEPTH := Shophouse.DEPTH
@@ -136,6 +138,39 @@ func inside_building(at: Vector3) -> bool:
 		if absf(local.x) < float(lot["w"]) * 0.5 + 0.3 and local.z > front - 0.4 and local.z < front + float(lot["d"]) + 0.3:
 			return true
 	return false
+
+
+## Where no car may be left along the kerbs: [where, how far round it (m, to the middle of the
+## car)]. Before the drives of the villas, the doors lorries go in at and garages, and beside
+## the hydrants.
+func kept_clear() -> Array:
+	var out := []
+	for b in by_number:
+		for prop: Dictionary in b["props"]:
+			if prop["kind"] == "hydrant":
+				out.append([prop["pos"], 5.0])
+		for lot: Dictionary in b["lots"]:
+			var at: Transform3D = lot["at"]
+			var out_at := func(x: float) -> Vector3: return at * Vector3(x, 0, -plan.walk)
+			match String(lot["kind"]):
+				"villa":
+					var made := Villas.house(lot)
+					out.append([out_at.call(made["gate"]), made["gate_wide"] * 0.5 + 3.4])
+				"warehouse":
+					var made := Yards.shed(lot)
+					for k: int in made["doors"].size():
+						if k != made["office"]:
+							out.append([out_at.call(made["doors"][k]), 5.4])
+				"workshop":
+					out.append([out_at.call(0.0), 7.5])
+				"containers":
+					if lot.get("street", false):
+						out.append([out_at.call(0.0), 7.5])
+				"bay":
+					out.append([out_at.call(Buildings.bay_middle(lot).x), 6.0])
+			if lot.has("lived_in"):
+				out.append([out_at.call(0.0), 5.4])
+	return out
 
 
 ## The city's "buildings" with what a district has instead.

@@ -11,6 +11,7 @@ extends Node
 
 const StreetSheet := preload("res://core/street_sheet.gd")
 const Leaves := preload("res://core/leaves.gd")
+const Lanes := preload("res://core/lanes.gd")
 
 const KINDS := ["paint", "lacquer", "concrete", "asphalt", "glass", "window", "light", "metal", "plastic", "wood", "foliage", "cloth", "skin", "rubber", "dark", "sign", "carpaint"]
 
@@ -310,6 +311,7 @@ func _dress_streets() -> void:
 	m.set_shader_parameter("middle_line", Color(String(_paints.get("middle", "#e0a92a"))))
 	m.set_shader_parameter("bike_lane", Color(String(_paints.get("bike_lane", "#3f8571"))))
 	m.set_shader_parameter("waiting", float(_paints.get("waiting", 0.0)))
+	m.set_shader_parameter("in_by", Lanes.PAST_PARKED if _paints.has("parked") else 0.0)
 	m.set_shader_parameter("drives", _drives)
 	if _lit_map:
 		m.set_shader_parameter("shines", _textures["shines"])
