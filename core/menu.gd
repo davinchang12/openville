@@ -106,11 +106,6 @@ func is_open() -> bool:
 	return _busy or not _open.is_empty()
 
 
-## Somebody plays: no menu has the screen, and it is not dark.
-func is_played() -> bool:
-	return not is_open() and _dark == 0
-
-
 ## The page you see, "" while you play.
 func page() -> String:
 	return "" if _open.is_empty() else String(_open[-1]["name"])
@@ -759,7 +754,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	if _world.city and "unhurried" in _world.city:
-		_world.city.unhurried = not is_played()  # (time to build what comes next)
+		_world.city.unhurried = is_open() or _dark > 0 or _busy  # (nobody is playing: time to build what comes next)
 	if page() == "title" or (not _open.is_empty() and _open[0]["name"] == "title"):
 		_drift += delta
 		_look_at_the_city()

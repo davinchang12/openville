@@ -5,7 +5,6 @@ extends Node
 ## while the camera is in the driver's head it is out of that camera's sight, and this is
 ## there instead. It is measured from the shell, so it fits whatever car it is.
 
-const Onward := preload("res://core/onward.gd")
 const HANDS := 0.16  # m: the wheel's radius
 const FULL_LOCK := 1.9  # radians the wheel turns to either side
 ## The layer the car's own model is on while it is seen from inside (it still casts its
@@ -90,7 +89,6 @@ func _process(delta: float) -> void:
 			_show_outside(car, false)
 	if car == null:
 		return
-	_inside.position = car.get_global_basis().inverse() * Onward.of(car)
 	var turn := Input.get_axis("move_right", "move_left") * FULL_LOCK
 	_wheel.rotation.z = lerpf(_wheel.rotation.z, turn, minf(1.0, 7.0 * delta))
 	_needles[0].rotation.z = deg_to_rad(lerpf(130.0, -130.0, clampf(absf(car.speed) / 55.0, 0.0, 1.0)))

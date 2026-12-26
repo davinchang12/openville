@@ -14,7 +14,6 @@ extends Node3D
 
 const CityBuilder := preload("res://core/city_builder.gd")
 const Screen := preload("res://core/screen.gd")
-const Onward := preload("res://core/onward.gd")
 
 const SHADES := &"ground_shade"
 const FAR := 400.0
@@ -440,7 +439,6 @@ func lay() -> void:
 			var body: Node3D = thing
 			if body.is_visible_in_tree():
 				here = body.get_global_transform()
-				here.origin += Onward.of(body)
 		_stood[i] = int(here == _at[i])
 		if _stood[i]:
 			continue
