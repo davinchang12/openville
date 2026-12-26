@@ -219,7 +219,7 @@ func skip() -> void:
 		return
 	_send_away()
 	_comes_in = INF
-	service.on_time(unit)
+	# (As late as it is: on time it might be leaving there by now, or be gone from there.)
 	var stop: int = service.next_stop(unit)
 	Passenger.pass_time(world.day_night, service.until(unit, stop))
 	_told = stop

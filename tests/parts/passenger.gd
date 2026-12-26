@@ -466,8 +466,11 @@ func _by_bus() -> void:
 			"behind the van that somebody left there, and at the kerb, not beside it (%.1f m from the sign, %.1f m out of its lane)" % [bus.doorways[0].global_position.distance_to(buses._posts[stop + 1].global_position), bus.car._aside])
 	van.free()
 	transit.skip()
-	await t.frames(5)
-	t.check(buses.open_at(unit) == stop + 2, "press on, and it stands at the one after")
+	# (The clock moves it, once a picture; five steps can all go by in one on a busy machine.)
+	for i in 5:
+		await main.get_tree().process_frame
+	await t.frames(1)
+	t.check(buses.open_at(unit) == stop + 2, "press on, and it stands at the one after (%.0f s late, and on time it would leave there with %.0f)" % [how_late, so_late + 1.0])
 	transit.get_off()
 	await t.frames(30)
 	var at: Vector3 = buses.lines[0].stops[stop + 2]["at"].origin
@@ -487,6 +490,15 @@ func _by_bus() -> void:
 	main.terrain.build_near_now(player.global_position)
 	buses._load[other] = 4
 	wreck = bus.car.global_position
+	# (So late that on time it would be about to leave the one after: that is no reason to come
+	# to it with the doors shut, as it did in one go of twenty-five.)
+	var so_late: float = line.table.leaves[stop + 2] - line.table.leaves[stop + 1] - 1.0
+	for i in 400:
+		if buses.late[unit] >= so_late:
+			break
+		Passenger.pass_time(main.day_night, 0.4)
+		await main.get_tree().process_frame
+	var how_late: float = buses.late[unit]
 	bus.car.got_in(player)
 	t.check(player.vehicle != null, "a bus can be taken")
 	await _all_out(4, wreck, "and the four who sat in it")

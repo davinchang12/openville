@@ -362,7 +362,7 @@ func _run(unit: int, delta: float, jumped: bool, here: Vector3) -> void:
 	var transit: Node = world.systems["transit"]
 	var is_yours: bool = transit.aboard(self, unit)
 	if jumped:
-		late[unit] = 0.0
+		late[unit] = late[unit] if is_yours else 0.0
 		_as_the_clock_says(unit, state(unit))
 		_seat_them(unit)
 		return

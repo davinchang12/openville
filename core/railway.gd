@@ -373,7 +373,7 @@ func _run(unit: int, delta: float, drove: bool, here: Vector3) -> void:
 		_mind_the_line(unit, body, delta)
 	else:
 		_rate[unit] = 1.0
-		late[unit] = 0.0 if delta > 0.0 else late[unit]
+		late[unit] = 0.0 if delta > 0.0 and not is_yours else late[unit]
 	var at := state(unit)
 	body.place(line, at["s"], at["way"], float(at["speed"]) * _rate[unit], drove, delta)
 	body.man_the_cab(body.global_position.distance_to(here) < 60.0)
