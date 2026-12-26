@@ -469,7 +469,7 @@ func _pull(going: Vector3) -> Vector3:
 		# (Where they are to be now, unless something has stopped them: the picture they come down in
 		# is not the same one on every device.)
 		var meant := _began + _sent * minf(time, _lands)
-		if Vector2(to.x - meant.x, to.z - meant.z).length_squared() < 0.16:
+		if Vector2(to.x - meant.x, to.z - meant.z).length_squared() < 0.04:
 			to = meant
 		var over := minf(STOPS_IN, _lands * 2.0)
 		var from := _lands - over * 0.5

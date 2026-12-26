@@ -95,6 +95,7 @@ func _until_still(body: Node3D, fly: Vector3, lands: float, step := STEP, each :
 	while body.is_limp() and gone < 8.0:
 		gone += step
 		var on := minf(gone, lands)
+		body.lead(fly if gone < lands else Vector3.ZERO)
 		body.global_position = from + Vector3(fly.x * on, maxf(0.0, fly.y * on - 10.0 * on * on), fly.z * on)
 		body._process(step)
 		if each.is_valid():
@@ -305,9 +306,10 @@ func _by_a_wall() -> void:
 		var body := _made(k)
 		body.rotation.y = k * 0.8
 		body.global_position = HERE + Vector3(0.45, 0, 0)
-		body.fall(Vector3(5.0 + k, 1.0, 0), &"struck" if k % 2 else &"blow")
+		var fly := Vector3(5.0 + k, 1.0, 0)
+		body.fall(fly, &"struck" if k % 2 else &"blow", 0.1)
 		var most := [-INF, ""]
-		_until_still(body, Vector3.ZERO, 0.0, STEP, func() -> void:
+		_until_still(body, fly * Vector3(0, 1, 0), 0.1, STEP, func() -> void:
 			var now := _joints(body)
 			for i in Limp.POINTS:
 				var x: float = (now[i] as Vector3).x - HERE.x - 1.2
