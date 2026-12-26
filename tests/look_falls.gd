@@ -170,8 +170,8 @@ func _from(x: float) -> Node3D:
 
 ## Off the back or off the front: whoever comes to lie that way.
 func _up(shot_name: String, faces: float, on_back: bool) -> void:
-	for who in range(1, 12):
-		var one: Node3D = await _someone(faces, who)
+	for who in range(1, 16):
+		var one: Node3D = await _someone(faces + (PI if who % 2 == 0 else 0.0), who)
 		one.struck(Vector3(6.5, 0, 0), null)
 		await _look._wait(60)
 		for i in 300:
@@ -179,7 +179,7 @@ func _up(shot_name: String, faces: float, on_back: bool) -> void:
 				break
 			await _look._wait(1)
 		var backwards: float = one._body._pelvis.global_basis.z.normalized().y
-		if (backwards < -0.6 if on_back else backwards > 0.6) or who == 11:
+		if (backwards < -0.4 if on_back else backwards > 0.4) or who == 15:
 			await _strip(shot_name, one, MOMENTS["rise"], func() -> void: pass)
 			one.free()
 			return
