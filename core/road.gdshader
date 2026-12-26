@@ -2,9 +2,10 @@ shader_type spatial;
 // Asphalt, the city's streets and the roads outside it: fine grit, lanes worn pale by tyres
 // with a darker line of oil between, what has happened to it over the years (patches, tar,
 // cracks, manholes: a picture made at the start, core/street_sheet.gd), and puddles in the
-// rain that have the sky in them, and at night the lamps and signs beside the road.
-// Two texture reads a pixel, a third at night for the lamps, five more on a wet night for what
-// the street mirrors, and on HIGH one for relief.
+// rain that have the sky in them. (The lamps and signs that stand on their head in it are drawn
+// over it, by core/night_lights.gdshader: it asks the same hollows where the water stands.)
+// Two texture reads a pixel, a third at night for the lamps, one while it is wet for the hollows,
+// and on HIGH one for relief.
 //
 // STREET: a city's own (core/street_mesh.gd says of each piece what it is), with all that is
 // painted on it: lines, crossings, arrows, bays, lanes for bicycles. Worked out from how wide
@@ -48,7 +49,6 @@ uniform vec4 bike_lane : source_color = vec4(0.25, 0.52, 0.44, 1.0);
 uniform float waiting = 0.0;  // how deep the red box is that riders wait in, before the cars (m)
 uniform float in_by = 0.0;  // how much nearer to the middle one drives, past parked cars (Lanes.PAST_PARKED)
 uniform float drives = 1.0;  // 1 on the right, -1 on the left
-uniform sampler2D shines : filter_linear, repeat_disable, hint_default_black;  // what shines beside the streets, from above, on the same map as the lamps' light
 
 const vec3 WHITE = vec3(0.64, 0.63, 0.58);
 const int STRIP = 1;
@@ -110,10 +110,6 @@ float arrow(float x, float y, int ways, vec2 wide) {
 	float turned = max((ways & RIGHT) != 0 ? x : -1.0, (ways & LEFT) != 0 ? -x : -1.0);
 	out_to = max(out_to, between(turned, 0.0, 0.62, wide.x) * line_at(y - 2.1, 0.13, wide.y));
 	return max(out_to, between(turned, 0.55, 1.1, wide.x) * line_at(y - 2.1, 0.5 * clamp((1.1 - turned) / 0.55, 0.0, 1.0), wide.y));
-}
-
-vec3 shines_at(vec2 place) {
-	return textureLod(shines, (place - lamp_area.xy) * lamp_area.zw, 0.0).rgb;
 }
 #endif
 
@@ -294,9 +290,12 @@ void fragment() {
 	// (Tyres dry the lanes they run in first. What stands in the low places goes last, from
 	// its edges in.)
 	// (Its edge follows the grit: not a cloud, but damp in the pores of the stone.)
-	float wet = wet_at(clamp(wide * 0.35 + 0.5 + use.x * 0.35 - low * 1.5 + fine * 0.7 * clamp(0.03 / blur, 0.0, 1.0), 0.0, 1.0));
-	float shore = mix(0.4, 0.07, smoothstep(0.1, 0.9, city_wet));
-	float puddle = smoothstep(shore, shore + mix(0.17, 0.32, air_now.x), -wide + low + use.x * 0.04) * smoothstep(0.02, 0.15, city_wet);
+	float hollow = 0.0;
+	if (city_wet > 0.01) {
+		hollow = texture(grain, at * STANDS_BY).g - 0.5;
+	}
+	float wet = wet_at(clamp(hollow * 1.1 + 0.5 + use.x * 0.35 - low * 1.5 + fine * 0.7 * clamp(0.03 / blur, 0.0, 1.0), 0.0, 1.0));
+	float puddle = stands_at(hollow, low + use.x * 0.04);
 	float flood = 0.0;
 	vec2 lap = vec2(0.0);
 	if (city_flood > 0.01) {
@@ -312,7 +311,7 @@ void fragment() {
 	}
 	ROUGHNESS = mix(mix(0.92, 0.42, wet), 0.04, puddle);
 	SPECULAR = mix(mix(0.35, 0.6, wet), 1.0, puddle);
-	color *= 1.0 - max(wet * 0.35, puddle * 0.35) - puddle * 0.2;
+	color *= 1.0 - max(wet, puddle) * 0.45 - puddle * 0.15;
 	vec3 shine = vec3(0.0);
 	vec3 toward = normalize(world - CAMERA_POSITION_WORLD);
 	vec2 rings = vec2(0.0);
@@ -330,7 +329,7 @@ void fragment() {
 	float drawn_lamps = 1.0;
 	if (city_wet > 0.05) {
 		float edge = pow(1.0 - clamp(-toward.y, 0.0, 1.0), 5.0);
-		shine = mirrored(reflect(toward, normalize(vec3(rings.x * 0.35 + lap.x, 1.0, rings.y * 0.35 + lap.y))), 0.3) * max(0.03 + 0.8 * edge + flood * (0.12 + (lap.x + lap.y) * 0.8), 0.0) * mix(wet * 0.6, mix(0.9, 0.5, clamp(blur * 6.0, 0.0, 1.0)), puddle);
+		shine = mirrored(reflect(toward, normalize(vec3(rings.x * 0.35 + lap.x, 1.0, rings.y * 0.35 + lap.y))), 0.3) * max(0.03 + 0.8 * edge + flood * (0.12 + (lap.x + lap.y) * 0.8), 0.0) * mix(wet * 0.45, mix(0.9, 0.5, clamp(blur * 6.0, 0.0, 1.0)), puddle);
 	}
 #endif
 	if (air_now.y > 0.02) {
@@ -340,27 +339,9 @@ void fragment() {
 		color *= 1.0 - mirage;
 		shine += mirrored(reflect(toward, vec3(0.0, 1.0, 0.0)), 0.3) * mirage;
 	}
-#ifdef STREET
-	if (city_night > 0.02 && city_wet > 0.05) {
-		// What shines beside the street stands on its head in it, drawn out long toward you: where
-		// the eye's ray goes from here it passes over the map of that, at five heights.
-		// (What is rough about the asphalt scatters it.)
-		float run = max(length(toward.xz), 0.001);
-		vec2 way = toward.xz / run;
-		float each = run / max(-toward.y, 0.03);  // (how far it goes for a meter up)
-		vec2 from = at + vec2(-way.y, way.x) * (fine * 1.6 + lap.x * 6.0) * (1.0 - 0.7 * puddle) + (rings + lap) * 3.0;
-		// (Near enough to each other that what they find runs together into one long streak.)
-		each *= 1.0 + fine * 0.5;
-		vec3 seen = vec3(0.0);
-		for (float high = 1.0; high < 5.5; high += 1.0) {
-			seen += shines_at(from + way * min(each * high * (0.7 + high * 0.14), 16.0 + high * 7.0));
-		}
-		seen *= 0.62;
-		float flat_on = 1.0 - clamp(-toward.y, 0.0, 1.0);
-		shine += seen * city_night * mix(wet * 0.55, 0.9, puddle) * (0.1 + 0.9 * flat_on * flat_on * flat_on) * (1.0 - 0.4 * flood);
-	}
-#endif
 	if (city_night > 0.02) {
+		// (Even the darkest sky lies on it a little: without that a road in the rain is a hole.)
+		shine += min(sky_low * 0.3, vec3(0.005)) * max(wet, puddle) * city_night;
 		// (A wet street is dark, and gives back the lamps' own color: the more, the flatter you
 		// look along it.)
 		float glint = 0.4 + 2.0 * pow(1.0 - clamp(-toward.y, 0.0, 1.0), 4.0);

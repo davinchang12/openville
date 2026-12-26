@@ -46,9 +46,10 @@ const MOON_UNTIL := 5.7
 
 # hour -> [zenith, horizon, the sky round the sun, light color, light energy,
 #          fill (what the sky and the walls around give the shadows), fill energy]
+const NIGHT_CLOUD := Color("2a3354")
 const KEYS := [
-	[0.0, Color("0a1230"), Color("2a3056"), Color("2a3056"), Color("a9bdf0"), 0.24, Color("626e9a"), 1.25],
-	[4.9, Color("0c1536"), Color("26335e"), Color("2c3562"), Color("a9bdf0"), 0.22, Color("626e9a"), 1.25],
+	[0.0, Color("080e24"), Color("202848"), Color("202848"), Color("a9bdf0"), 0.26, Color("626e9a"), 0.95],
+	[4.9, Color("0b1330"), Color("243058"), Color("2a325c"), Color("a9bdf0"), 0.24, Color("626e9a"), 1.0],
 	[5.7, Color("24407c"), Color("c98a92"), Color("f0966e"), Color("ffa878"), 0.0, Color("7b7fa6"), 0.95],
 	[6.6, Color("3a6db4"), Color("f0bda2"), Color("ffcf94"), Color("ffc392"), 1.05, Color("b3b2bf"), 1.0],
 	[8.3, Color("2470c8"), Color("a8d4ec"), Color("fff0d2"), Color("fff0da"), 1.8, Color("cfd3d6"), 1.25],
@@ -57,10 +58,16 @@ const KEYS := [
 	[17.4, Color("3b68a8"), Color("efcda6"), Color("ffc983"), Color("ffd29c"), 1.8, Color("cdbdb0"), 1.15],
 	[18.3, Color("3b4f8e"), Color("f3a184"), Color("ffa258"), Color("ffa566"), 1.2, Color("a893a4"), 1.05],
 	[18.8, Color("2b3a78"), Color("dc7788"), Color("ff8450"), Color("ff8a58"), 0.0, Color("8a7fa6"), 1.0],
-	[19.6, Color("152150"), Color("644c82"), Color("a05a80"), Color("a9bdf0"), 0.16, Color("6c709c"), 1.1],
-	[20.6, Color("0a1230"), Color("2a3056"), Color("2a3056"), Color("a9bdf0"), 0.24, Color("626e9a"), 1.25],
-	[24.0, Color("0a1230"), Color("2a3056"), Color("2a3056"), Color("a9bdf0"), 0.24, Color("626e9a"), 1.25],
+	[19.6, Color("152150"), Color("644c82"), Color("a05a80"), Color("a9bdf0"), 0.16, Color("6c709c"), 1.0],
+	[20.6, Color("080e24"), Color("202848"), Color("202848"), Color("a9bdf0"), 0.26, Color("626e9a"), 0.95],
+	[24.0, Color("080e24"), Color("202848"), Color("202848"), Color("a9bdf0"), 0.26, Color("626e9a"), 0.95],
 ]
+
+
+## How many have gone to bed at an hour: from half past nine on more and more, until those who get
+## up early have their lamps on again.
+static func lateness(hour: float) -> float:
+	return smoothstep(21.5, 26.0, hour + (24.0 if hour < 12.0 else 0.0)) * (1.0 - 0.7 * smoothstep(4.5, 6.2, hour if hour < 12.0 else 0.0))
 
 
 func setup(p_sun: DirectionalLight3D, p_sky: Node3D, p_env: Environment) -> void:
@@ -167,6 +174,10 @@ func apply() -> void:
 	sky.ground = (k[5] as Color).darkened(0.45).lerp(Color("c9ab86"), bright * 0.7)
 	sky.cloud_lit = (k[1] as Color).lerp(k[3], 0.6).lightened(bright * 0.5)
 	sky.cloud_dark = (k[0] as Color).lerp(k[1], 0.6).lerp(k[5], 0.4)
+	# (By night there is only the moon to light them: they are darker than the sky round it.)
+	var dim := 0.8 * smoothstep(19.0, 20.6, time_of_day) + 0.8 * (1.0 - smoothstep(4.2, 5.6, time_of_day))
+	sky.cloud_lit = sky.cloud_lit.lerp(NIGHT_CLOUD, dim)
+	sky.cloud_dark = sky.cloud_dark.lerp(NIGHT_CLOUD.darkened(0.45), dim)
 	environment.fog_light_color = (k[1] as Color).lerp(k[5], 0.35)
 	environment.background_color = k[1]
 
@@ -179,8 +190,10 @@ func apply() -> void:
 	sun.basis = Basis.looking_at(-from)
 
 	var night := 1.0 - smoothstep(5.6, 7.0, time_of_day) + smoothstep(17.8, 19.2, time_of_day)
-	sky.stars = clampf(night * 1.6 - 0.6, 0.0, 1.0)
+	# (The first come out when the glow in the west is nearly gone, and the last go before the sun is up.)
+	sky.stars = 1.0 - smoothstep(4.7, 5.7, time_of_day) + smoothstep(18.8, 20.2, time_of_day)
 	Materials.set_night(clampf(night, 0.0, 1.0))
+	Materials.set_late(lateness(time_of_day))
 	if _ambience_day:
 		var n := clampf(night, 0.0, 1.0)
 		_sounds(_ambience_day, (1.0 - n) * 0.55)

@@ -83,6 +83,14 @@ func _in_the_world(t: Node) -> void:
 	main.add_child(warmth)
 	warmth.setup(main)
 	var looks: int = warmth._todo.size()
+	# (Whoever leaves the title early has at least what a street is drawn with, in every light.)
+	var last_of_a_street := -1
+	var ways := {}
+	for k in looks:
+		if is_same(warmth._todo[k][0], Materials.far_material()):
+			ways[warmth._todo[k][-1]] = true
+			last_of_a_street = k
+	t.check(ways.size() == 4 and last_of_a_street < looks / 3, "the houses afar are among the first of it, by day, by lamps and in a searchlight (%d of %d)" % [last_of_a_street, looks])
 	var shown := 0
 	while warmth.next() and shown < 5000:
 		shown += 1

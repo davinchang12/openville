@@ -8,6 +8,10 @@ const Body := preload("res://core/body_mesh.gd")
 const Shapes := preload("res://core/shapes.gd")
 const Plates := preload("res://core/plates.gd")
 const VehicleScript := preload("res://core/vehicle.gd")
+const CarShade := preload("res://core/car_shade.gd")
+
+## Some of those that stand at the kerb.
+const PARKS := ["base.hatchback", "base.sedan", "base.suv", "base.pickup", "base.van", "bayport.taxi", "jakarta.angkot"]
 
 ## The sizes the handling, the doors and every other check stand on: [the box's lowest and
 ## highest corner, the first wheel, the last].
@@ -111,6 +115,17 @@ func _models(t: Node) -> void:
 		var most := 6800 if id == "base.bus" else 4000
 		t.check(close.x <= 3 + model._turning.size() and close.x <= 5 and close.y <= most * 2.5 and further.y <= most and afar.x <= 2 and afar.y <= 1000,
 				"%s is drawn in %d goes, %d triangles close by, %d a little further off; from 100 m in %d, %d triangles (%.0f ms to make the first, %.1f one more, %.1f in another color)" % [id, close.x, close.y, further.y, afar.x, afar.y, first, again, other])
+		if Materials.high_quality:
+			var thrown := _drawn(model, 5.0, false, true)
+			var there := _drawn(model, 100.0, false, true)
+			t.check(thrown.x == 1 and thrown.y <= 1000 and there.x >= 1, "%s throws a shadow from near and from far, and never one of all its triangles (%s near by, %s at 100 m)" % [id, thrown, there])
+		for drawn: Dictionary in Content.recipe(def["model"], "")["drawn"]:
+			if id in PARKS and drawn["what"] == "" and drawn["from"] > 0.0:
+				var whole: AABB = drawn["mesh"].get_aabb()
+				var hull := CarShade.of(drawn["mesh"])
+				var its := hull.get_aabb()
+				t.check(hull.get_faces().size() / 3 <= 160 and whole.grow(0.01).encloses(its) and its.size.y > whole.size.y * 0.75 and its.size.x > whole.size.x * 0.7 and its.size.z > whole.size.z * 0.9,
+						"%s parked further off throws the shadow of its own hull, of %d triangles (%s of %s)" % [id, hull.get_faces().size() / 3, its.size, whole.size])
 		for part: Dictionary in def["model"]["parts"]:
 			var own := _in_front(part, false)
 			if own.any(_is_lamp):
@@ -285,11 +300,14 @@ func _is_grille(mark: Dictionary) -> bool:
 
 
 ## What is drawn of a model seen from this far away: (draw calls, triangles). simpler: where it
-## is small enough in the picture for the engine to leave out what is only for close by.
-func _drawn(model: Node3D, from: float, simpler := false) -> Vector2i:
+## is small enough in the picture for the engine to leave out what is only for close by. shades: of
+## its shadow.
+func _drawn(model: Node3D, from: float, simpler := false, shades := false) -> Vector2i:
 	var out := Vector2i.ZERO
 	for node in model.get_children():
 		if not node is GeometryInstance3D or from < node.visibility_range_begin or from >= node.visibility_range_end:
+			continue
+		if node.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if not shades else node.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
 			continue
 		var mesh: Mesh = node.multimesh.mesh if node is MultiMeshInstance3D else node.mesh
 		var corners: int = mesh.surface_get_array_index_len(0)

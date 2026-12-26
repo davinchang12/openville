@@ -12,6 +12,7 @@ shader_type spatial;
 #include "res://core/screen_color.gdshaderinc"
 
 global uniform float city_night;
+global uniform float city_soaks;  // how wet those are who are out in the rain (core/weather.gd)
 #include "res://core/after_dark.gdshaderinc"
 
 uniform vec4 skin_color : source_color = vec4(0.6, 0.4, 0.3, 1.0);
@@ -747,6 +748,14 @@ void fragment() {
 		rough = 0.62;
 	}
 	color *= mix(0.35, 1.0, shade);
+	float wet_edge = 0.0;
+	if (city_soaks > 0.02) {
+		// Wet through, most of all the shoulders and the hair: darker, and with a gleam at the edge.
+		float over = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y * 0.5 + 0.5;
+		color *= 1.0 - 0.28 * city_soaks * (0.35 + 0.65 * over);
+		rough = mix(rough, 0.32, city_soaks * 0.8);
+		wet_edge = city_soaks * pow(1.0 - abs(dot(NORMAL, VIEW)), 3.0) * over;
+	}
 	ALBEDO = color;
 	// Skin lets a little of the light through, red.
 	BACKLIGHT = skin_color.rgb * vec3(0.34, 0.09, 0.06) * (part == SKIN || part == FACE ? 1.0 : scalp ? 1.0 - grown : 0.0);
@@ -762,5 +771,8 @@ void fragment() {
 		EMISSION = to_screen((own * lamps * (0.55 + 0.9 * from_above) + moonlit(own, lamps, from_above, NORMAL, VIEW)) * city_night);
 	}
 	ROUGHNESS = rough;
-	SPECULAR = 0.35;
+	SPECULAR = mix(0.35, 0.5, city_soaks);
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	EMISSION += wet_edge * vec3(0.10, 0.12, 0.14);
+#endif
 }

@@ -26,6 +26,17 @@ var hazards := false
 ## The car the player drives: a headlight beam after dark.
 var beam := false
 
+## Somebody is at the wheel: after dark, and where one sees badly, its lamps light the road
+## (core/night_lights.gd draws what they throw).
+var lit := false:
+	set(value):
+		lit = value
+		if _model:
+			_model.dark = not value
+var _model: Node3D
+## How strong a tail lamp is when they brake, against when they do not.
+const BRAKING := 3.2
+
 ## The lamps that are broken: ["head_lamp" or "tail_lamp", side] (core/vehicle_wear.gd).
 var out: Array = []
 var _brake_materials: Array[StandardMaterial3D] = []
@@ -38,10 +49,15 @@ var _hold := 0.0
 var _spot: SpotLight3D
 var _lit_now := -1  # which lamps are lit (a bit each for left, right and reverse), and how many are broken
 var _glow_now := -1.0
+## Its lamps in pairs, those ahead and those behind: how far apart (half), how high and how far along.
+var _pairs := {"head_lamp": Vector3.ZERO, "tail_lamp": Vector3.ZERO}
+var _of_each := {"head_lamp": 0, "tail_lamp": 0}  # how many there are
 
 
 func setup(model: Node3D) -> void:
 	name = "Lights"
+	_model = model
+	_model.dark = not lit
 	var bounds: AABB = model.get_meta("aabb")
 	if model.brake_lamps:
 		var own: StandardMaterial3D = model.brake_lamps.material_override.duplicate()
@@ -52,6 +68,10 @@ func setup(model: Node3D) -> void:
 		var signals := _left if side < 0 else _right
 		for role in ["head_lamp", "tail_lamp"]:
 			var lamp: Mesh = model.cover(role, side)
+			if lamp:
+				var middle := lamp.get_aabb().get_center()
+				_pairs[role] += Vector3(absf(middle.x), middle.y, middle.z)
+				_of_each[role] += 1
 			if lamp and bounds.size.x > 1.0:
 				signals.append(_lit(lamp, SIGNAL_COLOR))
 				signals[-1].set_meta("lamp", [role, side])
@@ -65,6 +85,32 @@ func setup(model: Node3D) -> void:
 				stalk.size = Vector3(0.1, 0.07, 0.07)
 				signals.append(_lit(stalk, SIGNAL_COLOR))
 				signals[-1].position = Vector3(side * 0.2, 0.78, z)
+
+
+## Are its lamps on, if it is dark enough for them?
+func is_lit() -> bool:
+	return lit and is_visible_in_tree()
+
+
+## Its headlamps as core/night_lights.gdshader has them: how far apart (half), how high, how far
+## along, how strong. (Less than nothing: they are your own. The spotlight shows what stands before
+## you, but falls on the road too flat to light it.)
+func ahead() -> Color:
+	return _pack("head_lamp", -1.0 if _spot and _spot.visible else 1.0)
+
+
+func behind() -> Color:
+	return _pack("tail_lamp", BRAKING if braking else 1.0)
+
+
+func _pack(role: String, strong: float) -> Color:
+	var many: int = _of_each[role]
+	if many == 0:
+		return Color(0, 0, 0, 0)
+	var middle: Vector3 = _pairs[role] / many
+	if not out.is_empty():
+		strong *= 1.0 - float(int(out.has([role, -1])) + int(out.has([role, 1]))) / 2.0
+	return Color(middle.x, middle.y, middle.z, strong)
 
 
 func _is_out(lamp: MeshInstance3D) -> bool:
@@ -112,7 +158,7 @@ func _process(delta: float) -> void:
 			lamp.visible = right and not _is_out(lamp)
 		for lamp in _reverse:
 			lamp.visible = reversing and not _is_out(lamp)
-	var glow: float = BRAKE_GLOW if braking else Materials.lamp_energy(maxf(Materials.night, Materials.gloom * 0.7))
+	var glow: float = BRAKE_GLOW if braking else Materials.lamp_energy(maxf(Materials.night, Materials.gloom * 0.7) if lit else 0.0)
 	if glow != _glow_now:
 		_glow_now = glow
 		for m in _brake_materials:
@@ -138,6 +184,8 @@ func _update_beam() -> void:
 		_spot.spot_range = 40.0
 		_spot.spot_angle = 32.0
 		_spot.light_energy = 3.0
+		_spot.light_specular = 0.0  # (what a wet road shows of the lamps is drawn: core/night_lights.gdshader)
+		_spot.spot_angle_attenuation = 1.7
 		_spot.light_color = Color(1.0, 0.95, 0.85)
 		add_child(_spot)
 	if _spot:
