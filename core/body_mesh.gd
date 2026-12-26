@@ -323,6 +323,11 @@ static func hangs(legs: String) -> bool:
 	return SKIRTS.has(legs)
 
 
+## What tops and legs are made of (core/person.gdshader `cloth`); what is not here is smooth.
+const STUFF := {"denim_jacket": 1, "blazer": 1, "coat": 1, "sweater": 2, "polo": 2, "shirt": 3, "long_shirt": 3, "rolled": 3, "smart": 3, "plaid": 3, "palm": 3, "blouse": 3, "open_shirt": 3, "uniform": 3, "uniform_long": 3, "jacket": 4,
+	"trousers": 1, "slim": 1, "wide": 1, "cargo": 1, "shorts": 1, "skirt": 3, "long_skirt": 3}
+
+
 ## How deep a top folds: the more the further it stands off the body, and a thick one less.
 static func folds(top: String) -> float:
 	var how: Dictionary = TOPS[top]

@@ -169,6 +169,13 @@ static func _hairline(c: float) -> float:
 	return lerpf(edge, 1.562, smoothstep(-0.46, -0.95, c))
 
 
+static func _narrows(y: float) -> float:
+	var up := (y - SKULL.y) / HALF.y
+	if up <= 0.0:
+		return 1.0 - 0.10 * minf(up * up, 1.2)
+	return pow(maxf(0.0, 1.0 - pow(minf(up, 1.0), 2.5)), 0.4)
+
+
 ## A place on the head: how far round, how high, and how far off the skin.
 static func _scalp(round_it: float, y: float, off: float) -> Vector3:
 	var k := 1

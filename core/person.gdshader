@@ -404,6 +404,18 @@ void fragment() {
 		NORMAL = normalize(abs(wide) * NORMAL - sign(wide) * (rise.x * a + rise.y * b));
 	}
 	float lit = mix(1.0, look.b * 2.0, min(depth, 1.2));
+	float stuff = part == TOP ? (beneath ? 0.0 : cloth.z) : part == BOTTOM ? cloth.w : 0.0;
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+	// What it is woven of, as far off as that is to be told (a second look into the sheet).
+	float point = max(length(px), length(py));
+	if (near && stuff > 0.5 && point < 0.0011) {
+		float kind = floor(stuff + 0.5) - 1.0;
+		vec2 size = kind < 0.5 ? vec2(0.016, 0.032) : kind < 1.5 ? vec2(0.036, 0.072) : kind < 2.5 ? vec2(0.020, 0.040) : vec2(0.060, 0.120);
+		vec2 q = clamp(fract(vec2(at.x * (picture == OF_SLEEVE ? 0.36 : picture == OF_LEG ? 0.44 : 1.0), -p.y) / size), 0.02, 0.98);
+		vec4 thread = textureLod(sheet, vec3((q + vec2(mod(kind, 2.0), floor(kind * 0.5))) * 0.5, OF_STUFF), min(log2(point * 128.0 / size.x), 3.0));
+		lit *= mix(1.0, thread.b * 2.0, smoothstep(0.0011, 0.0005, point));
+	}
+#endif
 
 #ifdef DRESSED
 	if (part == SKIN && p.y > 0.9 && front.x > 0.175) {
@@ -434,7 +446,7 @@ void fragment() {
 		float grown = smoothstep(-0.0010, 0.0110, over_hairline(p));
 		color = mix(color, hair_color.rgb * 1.10, 0.92 * grown * max(hairline * smoothstep(-0.02, -0.05, p.z), looks.w));
 	} else if (part == TOP || part == BOTTOM) {
-		rough = 0.95;
+		rough = stuff > 3.5 ? 0.46 : 0.92;
 		color = part == TOP ? top_color.rgb : bottom_color.rgb;
 		color *= lit;
 		if (part == BOTTOM) {
