@@ -11,12 +11,16 @@ extends RefCounted
 ## Which corner of which picture a vertex of a spray is, is in its UV, and how far the spray
 ## reaches in the whole part of UV.y (STEP each; 0: not a spray, but bark or a plain leaf).
 
-## The sheet of leaves: four pictures side by side, under them two strips of bark that repeat
+## The sheet of leaves: four pictures side by side, beside them four of what they are together from
+## afar (AFAR and the picture's own number: a whole lobe of a crown, light on top; for needles, which
+## are seen one tuft at a time from anywhere, bare TWIGS instead), under them two strips of bark that repeat
 ## sideways, and last a line of one plain tone, with nothing between them: from afar what lies side by
 ## side runs together. Red is how light it is, green whether there is any.
-enum { BROAD, SMALL, NEEDLES, FEATHERS }
+enum { BROAD, SMALL, NEEDLES, FEATHERS, AFAR, TWIGS = 6 }
 const CELL := 128
-const SHEET := Vector2i(512, 256)
+const CELLS := 8
+const SHEET := Vector2i(CELL * CELLS, 256)
+const BARK := 512  # points until it repeats
 const FURROWED := Vector2(0.58, 0.73)
 const RINGED := Vector2(0.77, 0.9)
 const PLAIN := Vector2(0.5, 0.9375)
@@ -99,10 +103,15 @@ static func sheet() -> Texture2D:
 		var needle := Stamp.new(26.0, 3.4, 0.0, 0.15)
 		var cells: Array[Image] = [_spray(dice, Stamp.new(28.0, 13.5, 0.12, 0.22), 46, 46.0), _spray(dice, Stamp.new(17.0, 8.5, 0.12, 0.2), 118, 52.0),
 			_tufts(dice, needle), _fronds(dice, needle)]
+		for which: int in [BROAD, SMALL, NEEDLES, FEATHERS]:
+			cells.append(_lobe(dice, cells[which]) if which != NEEDLES else _twigs(dice))
 		for k in cells.size():
 			all.blit_rect(cells[k], Rect2i(3, 3, CELL - 6, CELL - 6), Vector2i(k * CELL + 3, 3))
-		all.blit_rect(_bark(Vector2i(SHEET.x, 16), 0.06), Rect2i(0, 0, SHEET.x, 48), Vector2i(0, 144))
-		all.blit_rect(_bark(Vector2i(64, 64), 0.09), Rect2i(0, 0, SHEET.x, 42), Vector2i(0, 193))
+		var furrowed := _bark(Vector2i(BARK, 16), 0.06)
+		var ringed := _bark(Vector2i(64, 64), 0.09)
+		for x in range(0, SHEET.x, BARK):
+			all.blit_rect(furrowed, Rect2i(0, 0, BARK, 48), Vector2i(x, 144))
+			all.blit_rect(ringed, Rect2i(0, 0, BARK, 42), Vector2i(x, 193))
 		all.fill_rect(Rect2i(0, 237, SHEET.x, 6), Color(0.55, 0.55, 0.55))
 		var out := Image.create_from_data(SHEET.x, SHEET.y, false, Image.FORMAT_RG8, all.get_data())
 		out.generate_mipmaps()
@@ -177,6 +186,44 @@ static func _fronds(dice: RandomNumberGenerator, leaflet: Stamp) -> Image:
 	return out
 
 
+## Many sprays as one from afar, each with its tips outward: the lower ones darker, as they are lit.
+static func _lobe(dice: RandomNumberGenerator, spray: Image) -> Image:
+	const MANY := 20
+	var small: Image = spray.duplicate()
+	small.resize(48, 48, Image.INTERPOLATE_BILINEAR)
+	var turned: Array[Image] = [small]
+	for k in 3:
+		var next: Image = turned[k].duplicate()
+		next.rotate_90(CLOCKWISE)
+		turned.append(next)
+	var out := _blank()
+	for k in MANY:
+		var share := (k + 0.5) / MANY
+		var turn := k * 2.39996 + dice.randf_range(-0.2, 0.2)
+		var at := Vector2.from_angle(turn) * 33.0 * sqrt(1.0 - share * 0.96)
+		var one: Image = turned[posmod(roundi(turn / (PI * 0.5)) + 1, 4)].duplicate()
+		one.adjust_bcs(clampf(0.92 - at.y / 33.0 * 0.26 + dice.randf_range(-0.09, 0.09), 0.5, 1.3), 1.0, 1.0)
+		_lay(out, one, CELL * 0.5 + at.x, CELL * 0.5 + at.y)
+	return out
+
+
+## What branches of a dead tree part into, to both sides of its stem.
+static func _twigs(dice: RandomNumberGenerator) -> Image:
+	var twig := Stamp.new(26.0, 4.2, 0.0, 0.1)
+	var out := _blank()
+	for k in 9:
+		var side := -1.0 if k % 2 else 1.0
+		var at := Vector2(CELL * 0.5, 112.0 - k * 10.5)
+		var way := -PI * 0.5 + side * dice.randf_range(0.75, 1.15)
+		for part in 4 - k / 4:
+			var size := 0.95 - 0.17 * part
+			for fork: float in ([0.0] if part == 0 else [0.0, side * -0.75]):
+				_lay(out, twig.of(way + fork, size if fork == 0.0 else size * 0.7, 0.75), at.x + cos(way + fork) * 11.0 * size, at.y + sin(way + fork) * 11.0 * size)
+			at += Vector2.from_angle(way) * 20.0 * size
+			way = lerpf(way, -PI * 0.5, 0.25) + dice.randf_range(-0.2, 0.2)
+	return out
+
+
 ## A strip of it, from a small picture drawn out: up the trunk, or round it.
 static func _bark(from: Vector2i, frequency: float) -> Image:
 	var noise := FastNoiseLite.new()
@@ -184,7 +231,7 @@ static func _bark(from: Vector2i, frequency: float) -> Image:
 	noise.frequency = frequency
 	noise.fractal_octaves = 3
 	var out := noise.get_seamless_image(from.x, from.y)
-	out.resize(SHEET.x, 64, Image.INTERPOLATE_CUBIC)
+	out.resize(BARK, 64, Image.INTERPOLATE_CUBIC)
 	out.convert(Image.FORMAT_LA8)
 	return out
 
@@ -264,12 +311,14 @@ static func three(red: Image, green: Image, blue: Image) -> Image:
 # --- Sprays round a crown -------------------------------------------------------------------------
 
 ## Where the sprays of a crown sit, about `many` of them: [where, which way out, how high up on its
-## lobe (0 to 1)] each. `lobes`: [middle, radius across, radius up] each, round (0, 0, 0). Lobe by lobe,
+## lobe (0 to 1), how large they are there (1: as most)] each. `lobes`: [middle, radius across, radius up] each, round (0, 0, 0). Lobe by lobe,
 ## and none inside another: so each is a mass of leaves of its own, light on top and dark below.
 static func round_about(lobes: Array, many: int, out := 0.86) -> Array[Array]:
 	var area := 0.0
+	var across := 0.0
 	for lobe: Array in lobes:
 		area += lobe[1] * lobe[2]
+		across += lobe[1] / lobes.size()
 	var made: Array[Array] = []
 	for i in lobes.size():
 		var middle: Vector3 = lobes[i][0]
@@ -281,7 +330,7 @@ static func round_about(lobes: Array, many: int, out := 0.86) -> Array[Array]:
 			var way := Vector3(cos(turn) * sqrt(1.0 - up * up), up, sin(turn) * sqrt(1.0 - up * up))
 			var at := middle + way * size * out * (1.0 + 0.1 * sin(k * 5.1 + i))
 			if not _within_another(lobes, i, at):
-				made.append([at, (way + at.normalized()).normalized(), (up + 1.0) * 0.5])
+				made.append([at, (way + at.normalized()).normalized(), (up + 1.0) * 0.5, clampf(size.x / across, 0.6, 1.1)])
 	return made
 
 
@@ -294,18 +343,18 @@ static func _within_another(lobes: Array, but: int, at: Vector3) -> bool:
 	return false
 
 
-## The UV of a spray's corner (0 to 3, going round), of one of the four pictures; `half`: how far it
+## The UV of a spray's corner (0 to 3, going round), of one of the pictures; `half`: how far it
 ## reaches (m).
 static func corner(which: int, nth: int, half: float) -> Vector2:
 	const IN := 1.0 / 256.0
 	var right := nth == 1 or nth == 2
-	return Vector2((which + (1.0 - IN * 2.0 if right else IN * 2.0)) * 0.25, (0.5 - IN if nth > 1 else IN) + maxf(roundf(half / STEP), 1.0))
+	return Vector2((which + (1.0 - IN * 2.0 if right else IN * 2.0)) / CELLS, (0.5 - IN if nth > 1 else IN) + maxf(roundf(half / STEP), 1.0))
 
 
 ## The UV of a point of a crown's core, so that leaves are seen on that as well: somewhere in the thick
 ## of a picture.
 static func within(which: int, at: Vector3) -> Vector2:
-	return Vector2((which + 0.5 + 0.22 * sin(at.x * 2.1 + at.z * 1.3)) * 0.25, 0.26 + 0.11 * sin(at.y * 2.3 + at.z * 0.9 - at.x * 0.7))
+	return Vector2((which + 0.5 + 0.22 * sin(at.x * 2.1 + at.z * 1.3)) / CELLS, 0.26 + 0.11 * sin(at.y * 2.3 + at.z * 0.9 - at.x * 0.7))
 
 
 ## A spray for a shape of a street (CityShapes): `to` is its [vertices, normals, colors, UVs].

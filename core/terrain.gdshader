@@ -52,7 +52,7 @@ void fragment() {
 
 	// How much there is of each, before its pieces are laid.
 	float soft = mix(1.0, 0.3, close);
-	float turf = smoothstep(0.78, 0.22, COLOR.r + spread * 0.7 + wide * 0.35);
+	float turf = smoothstep(0.78, 0.22, COLOR.r + spread * 0.45 + wide * 0.2);
 	float sand = 1.0 - laid(turf, made.r * 1.2, soft);
 	float litter = smoothstep(0.2, 0.85, COLOR.g + spread * 0.5);
 	float mud = smoothstep(0.18, 0.7, COLOR.b + spread * 0.4 + (made.b - made.r) * 0.35 * close);
@@ -120,10 +120,10 @@ void fragment() {
 	// sand. In a marsh there is always some.
 	float green = (1.0 - trodden) * (1.0 - mud) * (1.0 - bare);
 	float pool = smoothstep(0.13, 0.2, -wide - green * 0.05) * smoothstep(0.985, 0.998, n.y) * (1.0 - sand) * smoothstep(0.3, 0.8, city_wet);
-	pool = max(pool, mud * smoothstep(0.5, 0.12, over + spread * 0.9 + (made.r - 0.4) * 0.3 * close));
+	pool = max(pool, mud * smoothstep(0.44, 0.02, over + spread * 0.9 + (made.r - 0.4) * 0.3 * close));
 	color = mix(color, color * 0.55 + POOL, pool * 0.85);
 	ALBEDO = to_screen(color);
-	ROUGHNESS = mix(mix(0.95, 0.38, max(damp * max(sand, mud), city_wet * 0.4)), 0.06, pool);
+	ROUGHNESS = mix(mix(0.95, 0.38, max(damp * max(sand, mud), city_wet * 0.4)), mix(0.06, 0.4, made.b * mud), pool);
 	SPECULAR = mix(0.25, 0.5, max(damp * sand, pool));
 #ifdef HIGH
 	vec2 bump = (texture(relief, at * 0.9).xy - 0.5) * 0.5 * (1.0 - pool);

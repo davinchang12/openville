@@ -2,6 +2,7 @@ extends RefCounted
 ## Light, sky, water and surfaces: core/day_night.gd, sky.gd, materials.gd, water.gd.
 
 const MeshBatcher := preload("res://core/mesh_batcher.gd")
+const Leaves := preload("res://core/leaves.gd")
 
 
 func run(t: Node) -> void:
@@ -38,7 +39,13 @@ func _kinds(t: Node) -> void:
 	Materials._asphalt()
 	Materials.waves()
 	Materials.clouds()
-	print("TEXTURES made in %.0f ms" % ((Time.get_ticks_usec() - from) / 1000.0))
+	var leaves_from := Time.get_ticks_usec()
+	Leaves._sheet = null
+	Leaves._ground = null
+	Leaves.sheet()
+	var ground_from := Time.get_ticks_usec()
+	Leaves.ground()
+	print("TEXTURES made in %.0f ms, of leaves in %.0f ms, of the ground in %.0f ms" % [(leaves_from - from) / 1000.0, (ground_from - leaves_from) / 1000.0, (Time.get_ticks_usec() - ground_from) / 1000.0])
 
 
 ## Neon of any color, a lamp brighter than a sign and a dark window, all in one mesh.

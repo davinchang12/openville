@@ -7,7 +7,7 @@ uniform sampler2D leaves : filter_linear_mipmap, repeat_enable;  // r how light,
 // How far a vertex of a spray goes from the spray's middle (m, in the world). `uv`: as the sheet has it,
 // `half_wide`: how far the spray reaches, `luck`: 0 to 1, its own, `out_to`: which way is out of the crown.
 vec3 drawn_out(vec2 uv, float half_wide, float luck, vec3 middle, vec3 out_to, vec3 eye) {
-	vec2 corner = vec2(fract(uv.x * 4.0) < 0.5 ? -1.0 : 1.0, uv.y < 0.25 ? 1.0 : -1.0);
+	vec2 corner = vec2(fract(uv.x * 8.0) < 0.5 ? -1.0 : 1.0, uv.y < 0.25 ? 1.0 : -1.0);
 	corner.x *= fract(luck * 7.0) < 0.5 ? -1.0 : 1.0;
 	vec3 way = middle - eye;
 	float off = length(way);

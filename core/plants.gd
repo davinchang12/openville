@@ -44,7 +44,8 @@ const MANGROVE_CROWN := [
 ## A steeple of soft shelves.
 const CYPRESS_CROWN := [
 	[Vector3(0, -2.4, 0), 1.5, 1.0], [Vector3(1.2, -2.7, 0.5), 1.1, 0.7], [Vector3(-1.0, -2.3, -0.8), 1.15, 0.75], [Vector3(-0.4, -2.0, 1.2), 1.05, 0.7],
-	[Vector3(0.8, -0.8, -0.6), 1.05, 0.8], [Vector3(-0.8, -0.5, 0.4), 1.05, 0.8], [Vector3(0.1, 0.9, 0.1), 1.05, 1.2], [Vector3(0, 2.6, 0), 0.65, 1.5],
+	[Vector3(0.75, -1.0, -0.6), 0.95, 0.6], [Vector3(-0.8, -0.6, 0.4), 0.9, 0.6], [Vector3(0.35, 0.3, 0.55), 0.75, 0.6], [Vector3(-0.3, 1.0, -0.4), 0.7, 0.65],
+	[Vector3(0.1, 0.4, 0.0), 0.8, 1.2], [Vector3(0, 2.7, 0), 0.42, 1.4],
 ]
 const BUSH_CROWN := [
 	[Vector3(0, 0, 0), 1.0, 0.95], [Vector3(0.8, -0.2, 0.2), 0.75, 0.8], [Vector3(-0.6, -0.1, 0.6), 0.8, 0.9], [Vector3(-0.3, -0.25, -0.8), 0.8, 0.75], [Vector3(0.3, 0.5, -0.2), 0.7, 0.75],
@@ -167,12 +168,12 @@ void vertex() {
 		vec3 out_to = normalize(mat3(MODEL_MATRIX) * vec3(lobe.x, 0.05, lobe.z));
 		vec3 way = normalize(middle - CAMERA_POSITION_WORLD);
 		float luck = fract(UV2.x * 0.618 + foot.x * 0.37 + foot.z * 0.53);
-		vec2 corner = vec2(UV.x < 0.125 ? -1.0 : 1.0, UV.y < 1.25 ? 1.0 : -1.0);
+		vec2 corner = vec2(UV.x < 0.0625 ? -1.0 : 1.0, UV.y < 1.25 ? 1.0 : -1.0);
 		corner.x *= luck < 0.5 ? -1.0 : 1.0;
 		vec3 up = mix(vec3(0.0, 1.0, 0.0), out_to, wide.w);
 		up = normalize(up - way * dot(up, way) + vec3(0.001));
 		vec3 right = cross(way, up);
-		float turn = luck * 6.2832 * (1.0 - wide.w);
+		float turn = (fract(luck * 7.0) - 0.5) * 0.5 * (1.0 - wide.w);
 		corner = vec2(corner.x * cos(turn) - corner.y * sin(turn), corner.x * sin(turn) + corner.y * cos(turn));
 		// (From above a lobe is as deep as it is wide. A bush that was run down is pressed flat.)
 		wide.y *= length(MODEL_MATRIX[1].xyz) / length(MODEL_MATRIX[0].xyz);
@@ -181,7 +182,7 @@ void vertex() {
 		VERTEX = middle + (to - way * wide.x * 0.55) * length(MODEL_MATRIX[0].xyz) * grown;
 		NORMAL = normalize(out_to * 0.6 + to / max(wide.x, 0.1) * 0.7 - way * 0.2 + vec3(0.0, 0.3, 0.0));
 		tint = mix(shaded[kind].rgb, sunny[kind].rgb, clamp(wide.z + corner.y * 0.2 * (1.0 - wide.w), 0.0, 1.0)) * (0.72 + 0.28 * wide.z);
-		UV = vec2(UV.x + lobe.w * 0.25, UV.y - 1.0);
+		UV = vec2(UV.x + lobe.w * 0.125, UV.y - 1.0);
 		cut = cut_at(off);
 	} else {
 		vec4 how = stem[kind];
@@ -422,7 +423,9 @@ static func _lobes_of(def: Dictionary) -> Array[Array]:
 			for k in 11:
 				var up := 0.85 - 1.3 * (k + 0.5) / 11.0
 				var way := Vector3(cos(k * 2.4) * sqrt(1.0 - up * up), up, sin(k * 2.4) * sqrt(1.0 - up * up))
-				out.append([Vector3(0.05, 5.5, 0) + way * 1.15, 0.95, 0.95, Leaves.NEEDLES, 0.45 + 0.4 * up, 1.0])
+				out.append([Vector3(0.05, 5.5, 0) + way * 1.1, 1.0, 1.15, Leaves.FEATHERS, 0.4 + 0.3 * up, 1.0])
+		"snag":
+			out.append([Vector3(0.05, 4.9, 0), 2.1, 2.7, Leaves.TWIGS, 0.4, 0.0])
 		_:
 			if CROWNS.has(shape):
 				var crown: Dictionary = CROWNS[shape]
@@ -433,7 +436,7 @@ static func _lobes_of(def: Dictionary) -> Array[Array]:
 					high = maxf(high, lobe[0].y)
 				for lobe: Array in crown["lobes"]:
 					var more: float = crown["half"] * 0.6
-					out.append([crown["middle"] + lobe[0], (lobe[1] * 0.9 + more) / Leaves.FILLS, (lobe[2] * 0.9 + more) / Leaves.FILLS, crown["leaves"], 0.25 + 0.45 * (lobe[0].y - low) / maxf(high - low, 0.1), 0.0])
+					out.append([crown["middle"] + lobe[0], (lobe[1] * 0.9 + more) / Leaves.FILLS, (lobe[2] * 0.9 + more) / Leaves.FILLS, Leaves.AFAR + int(crown["leaves"]), 0.25 + 0.45 * (lobe[0].y - low) / maxf(high - low, 0.1), 0.0])
 	return out
 
 
@@ -764,7 +767,7 @@ func _from_afar(def: Dictionary) -> void:
 func _of_every_kind() -> ArrayMesh:
 	for ring in 3:
 		for corner in SIDES:
-			_point(Vector3.ZERO, Vector3.UP, Color.WHITE, 1.0, Vector2(0.2 * (corner % 2), lerpf(Leaves.FURROWED.x, Leaves.FURROWED.y, ring % 2)))
+			_point(Vector3.ZERO, Vector3.UP, Color.WHITE, 1.0, Vector2(0.1 * (corner % 2), lerpf(Leaves.FURROWED.x, Leaves.FURROWED.y, ring % 2)))
 			_second.append(Vector2(corner, ring))
 	_lace(0, 3, SIDES)
 	_indices.append_array([SIDES * 2, SIDES * 2 + 2, SIDES * 2 + 1, SIDES * 2, SIDES * 2 + 3, SIDES * 2 + 2])
@@ -833,7 +836,7 @@ func _frond(from: Vector3, out: Vector3, reach: float, rise: float, fall: float,
 func _stem(path: Array, radii: Array, sides: int, bark: Array, sway_low: float, sway_high: float) -> void:
 	var first := _verts.size()
 	# (Its bark goes half way round and back again: no seam. No two stems have the same piece of it.)
-	var piece := clampf(float(radii[0]) * 3.0, 0.08, 0.5)
+	var piece := clampf(float(radii[0]) * 1.5, 0.04, 0.25)
 	var from := fposmod(first * 0.137, 1.0)
 	for r in path.size():
 		var t := float(r) / (path.size() - 1)
@@ -871,7 +874,10 @@ func _covered(lobes: Array, middle: Vector3, sides: int, leaves: int, many: int,
 	_crown(lobes, Vector3.ZERO, sides, [_leaf[0], _leaf[0]])
 	for i in range(first, _verts.size()):
 		_uvs[i] = Leaves.within(leaves, _verts[i])
-		_verts[i] = _verts[i] * CORE + middle
+		_verts[i] *= CORE
+		# (Flat below: from under a tree you see its leaves.)
+		_verts[i].y *= 0.45 if _verts[i].y < 0.0 else 1.0
+		_verts[i] += middle
 		_colors[i] = Color(_colors[i] * CORE_DARK, 0.3)
 	var low := INF
 	var high := -INF
@@ -884,7 +890,7 @@ func _covered(lobes: Array, middle: Vector3, sides: int, leaves: int, many: int,
 		# (Lightest at the top of the tree, and on top of each lobe.)
 		var up := 0.45 * (at.y - low) / (high - low) + 0.55 * float(made[k][2])
 		var tone := clampf(0.08 + 0.8 * up + 0.14 * sin(k * 4.7), 0.0, 1.0)
-		_spray(at + middle, made[k][1], _shade(_leaf, tone) * (0.58 + 0.42 * up), 0.45 + 0.3 * float(made[k][2]), leaves, half * (1.0 + 0.24 * sin(k * 3.1)))
+		_spray(at + middle, made[k][1], _shade(_leaf, tone) * (0.58 + 0.42 * up), 0.45 + 0.3 * float(made[k][2]), leaves, half * float(made[k][3]) * (1.0 + 0.24 * sin(k * 3.1)))
 
 
 ## One spray: four points in one place, which its shader draws apart (leaves.gdshaderinc).

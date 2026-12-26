@@ -454,7 +454,7 @@ static func crown(seed_value: int, dark: Color, light: Color, wide: float, far :
 		for lobe: Array in lobes:
 			var at: Vector3 = lobe[0]
 			var half: float = (sqrt(lobe[1] * lobe[2]) + 0.075) / Leaves.FILLS * wide
-			Leaves.put(out, at, (at + Vector3(0, 0.2, 0)).normalized(), dark.lerp(light, clampf(0.45 + at.y * 1.5, 0.0, 1.0)), Leaves.SMALL, half)
+			Leaves.put(out, at, (at * 0.6 + Vector3(0, 0.4, 0)).normalized(), dark.lerp(light, clampf(0.45 + at.y * 1.5, 0.0, 1.0)), Leaves.AFAR + Leaves.BROAD, half)
 		return out
 	var unit := ball(5, 3)
 	for lobe: Array in lobes:
@@ -466,7 +466,7 @@ static func crown(seed_value: int, dark: Color, light: Color, wide: float, far :
 				points.append(p)
 				normals.append((unit[1][i + k] + (p + Vector3(0, 0.15, 0)).normalized()).normalized())
 			# (What looks into the crown nobody sees.)
-			if (points[2] - points[0]).cross(points[1] - points[0]).dot(normals[0] + normals[1] + normals[2]) <= 0.0:
+			if (points[2] - points[0]).cross(points[1] - points[0]).normalized().dot(normals[0] + normals[1] + normals[2]) <= 0.2:
 				continue
 			out[0].append_array(points)
 			out[1].append_array(normals)
