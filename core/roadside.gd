@@ -70,7 +70,9 @@ const IN_A_WOOD := 2.1
 const DITCH := Vector2(0.45, 2.8)
 const DITCH_AT := 6.0
 const GATE := 4.0  # half the gap it stands in
-const WARNS := 9  # points before a sharp bend
+## A sign says so before a bend that turns this much in 32 m (rad), so many points before it.
+const WINDS := 0.28
+const WARNS := 9
 const STONE_EVERY := 125  # points: a kilometre
 
 const STEEL := Color("a9b0b4")
@@ -569,7 +571,7 @@ func _posts(root: Node3D, points: PackedVector3Array, from: int, last: int) -> v
 		_warnings(root, points, from, last)
 
 
-## On the right of whoever comes up to a sharp bend.
+## On the right of whoever comes up to a bend.
 func _warnings(root: Node3D, points: PackedVector3Array, from: int, last: int) -> void:
 	var spots: Array[Transform3D] = []
 	for i in last:
@@ -579,7 +581,7 @@ func _warnings(root: Node3D, points: PackedVector3Array, from: int, last: int) -
 			if bend < 3 or bend > points.size() - 4 or not _making.clear[side][i] or _making.railed[side][i] or _is_taken(i, side):
 				continue
 			# (The first point of it, for who comes that way: and none on the way to it.)
-			if absf(_bend(points, bend)) > BEND and range(1, WARNS + 1).all(func(n: int) -> bool: return absf(_bend(points, bend - way * n)) <= BEND):
+			if absf(_bend(points, bend)) > WINDS and range(1, WARNS + 1).all(func(n: int) -> bool: return absf(_bend(points, bend - way * n)) <= WINDS):
 				var foot := _beside(points, from + i, side, BOARD_OFF)
 				foot.y = _gen.height(foot.x, foot.z) - IN_THE_GROUND
 				spots.append(Transform3D(Basis.looking_at(_way(points, from + i) * -side, Vector3.UP), foot))
