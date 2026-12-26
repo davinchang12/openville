@@ -9,7 +9,7 @@ const HALF := 0.8
 const ROOM := 0.62
 const LOOKS := 2.6
 const NEAR := 4.0
-## So much further to walk is a way with a wall in it.
+## A way with a wall in it is as good as one that is so much longer (m).
 const BLOCKED := 20.0
 
 static var _down: Dictionary = {}  # instance id -> who
@@ -49,25 +49,46 @@ static func past(who: Node3D, from: Vector3, step: Vector3, far: float) -> Vecto
 		var goal := at + way * minf(far, NEAR + LOOKS)
 		if _gap(at, at + way * minf(far, LOOKS), feet, head) >= ROOM or _gap(goal, goal, feet, head) < ROOM:
 			continue
-		var best := Vector2.INF
-		var least := INF
-		for end: Vector2 in [head, feet]:
-			var out := (end - middle).normalized()
-			for side: float in [-1.0, 1.0]:
-				var corner := end + (out * 0.75 + along.orthogonal() * side) * ROOM
-				var walk := at.distance_to(corner)
-				if walk < 0.2 or _gap(at, corner, feet, head) < minf(ROOM * 0.85, _gap(at, at, feet, head) - 0.02):
-					continue
-				walk += corner.distance_to(goal)
-				if walk < least and walk + BLOCKED > least and _walled(who, from, corner):
-					walk += BLOCKED
-				if walk < least:
-					least = walk
-					best = corner
-		if best != Vector2.INF:
-			var turned := (best - at).normalized() * long
-			return Vector3(turned.x, step.y, turned.y)
+		var turned := _round(who, from, at, goal, middle, along, way) * long
+		return Vector3(turned.x, step.y, turned.y)
 	return step
+
+
+## Which way to go for the shorter way round, or the one with no wall in it: along a line drawn
+## tight round the body, `at` and `goal`.
+static func _round(who: Node3D, from: Vector3, at: Vector2, goal: Vector2, middle: Vector2, along: Vector2, way: Vector2) -> Vector2:
+	var off := at - Geometry2D.get_closest_point_to_segment(at, middle - along * HALF, middle + along * HALF)
+	var gap := off.length()
+	var out := off / gap if gap > 0.001 else along.orthogonal()
+	var by := out.orthogonal() if out.orthogonal().dot(way) >= 0.0 else -out.orthogonal()
+	if gap < ROOM:
+		return (out + by * maxf(0.0, 1.0 - (ROOM - gap) * 4.0)).normalized()
+	var points := PackedVector2Array([at, goal])
+	for end: float in [1.0, -1.0]:
+		for k in 5:
+			points.append(middle + along * end * HALF + (along * end).rotated((k - 2) * PI * 0.25) * ROOM / cos(PI * 0.125))
+	var line := Geometry2D.convex_hull(points)
+	line.remove_at(line.size() - 1)  # (the first again)
+	var here := line.find(at)
+	var there := line.find(goal)
+	if here < 0 or there < 0:
+		return by
+	var best := by
+	var least := INF
+	for turn: int in [1, -1]:
+		var k := here
+		var far := 0.0
+		while k != there:
+			var next := posmod(k + turn, line.size())
+			far += line[k].distance_to(line[next])
+			k = next
+		var first := line[posmod(here + turn, line.size())]
+		if far < least + BLOCKED and _walled(who, from, first):
+			far += BLOCKED
+		if far < least:
+			least = far
+			best = (first - at).normalized()
+	return best
 
 
 static func _gap(a: Vector2, b: Vector2, feet: Vector2, head: Vector2) -> float:

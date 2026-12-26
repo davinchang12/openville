@@ -148,7 +148,8 @@ func _round_a_car() -> void:
 	_main.npc_root.add_child(one)
 	_stand(PAVEMENT + Vector3(0, 0, -7.0))
 	one.place(Transform3D(Basis.IDENTITY, PAVEMENT + Vector3(0, 0, 7.0)))
-	var between := _in_a_car(PAVEMENT)
+	var seen := PhysicsRayQueryParameters3D.create(one.global_position + Vector3.UP * 0.6, _player.global_position + Vector3.UP * 0.6, 4)
+	var between: bool = not _main.get_world_3d().direct_space_state.intersect_ray(seen).is_empty()
 	one.follow(_player)
 	var through := [0]
 	var there := await _until(25.0, func() -> bool:
