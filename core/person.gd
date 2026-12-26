@@ -26,6 +26,7 @@ extends Node3D
 const Humanoid := preload("res://core/humanoid.gd")
 const CityPlan := preload("res://core/city_plan.gd")
 const Trunks := preload("res://core/trunks.gd")
+const Fallen := preload("res://core/fallen.gd")
 const Injury := preload("res://core/injury.gd")
 const Crimes := preload("res://core/crimes.gd")
 const PierBuilder := preload("res://core/pier_builder.gd")
@@ -212,7 +213,11 @@ var _door_along := 0.0
 ## down (knocked out for a while, then gets up), thrown (run into: in the air, then lying
 ## where they land, then up and away, or down), call (on the phone to the police).
 var health := 100.0
-var state := "walk"
+var state := "walk":
+	set(value):
+		if (value == "down" or value == "thrown") != (state == "down" or state == "thrown"):
+			Fallen.lies(self, value == "down" or value == "thrown")
+		state = value
 var fighter := false
 var _state_time := 0.0
 var _foe: Node3D
@@ -664,7 +669,7 @@ func _step_to(point: Vector3, pace: float, delta: float, stops := false) -> bool
 	_body.animate(pace, delta)
 	if gap <= maxf(step, 0.03) or (gap < Trunks.LOOKS and Trunks.taken(point, WIDE)):
 		return true  # (or as near as a trunk that stands there lets them)
-	to = Trunks.past(get_position(), to / gap * step, WIDE, gap, get_instance_id())
+	to = Fallen.past(self, get_position(), Trunks.past(get_position(), to / gap * step, WIDE, gap, get_instance_id()), gap)
 	var next := get_position() + to
 	var ground := _footing(next)
 	if is_nan(ground):
@@ -1335,7 +1340,9 @@ func _process(delta: float) -> void:
 					plan_crossing(options[randi() % options.size()])
 		here = get_position()
 	else:
-		to_target = to_target.normalized() * step if not _abroad else Trunks.past(was, to_target.normalized() * step, WIDE, to_target.length(), get_instance_id())
+		var far := to_target.length()
+		to_target = to_target / far * step if not _abroad else Trunks.past(was, to_target / far * step, WIDE, far, get_instance_id())
+		to_target = Fallen.past(self, was, to_target, far)
 		here += to_target
 		if to_target != Vector3.ZERO:
 			rotation.y = atan2(-to_target.x, -to_target.z)

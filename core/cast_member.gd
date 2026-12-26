@@ -551,7 +551,8 @@ func _go(to: Vector3, pace: float, delta: float, near: float) -> bool:
 		_held_up = _held_up + delta if no_way or kept.dot(stride) < stride.length_squared() * 0.3 else maxf(0.0, _held_up - delta)
 		step = step if kept == stride else kept
 		stride = kept
-	var bent := Trunks.past(global_position, stride, SHOULDER, _flat(_line[0], global_position), get_instance_id())
+	var left := _flat(_line[0], global_position)
+	var bent := Fallen.past(self, global_position, Trunks.past(global_position, stride, SHOULDER, left, get_instance_id()), left)
 	step = step if bent == stride else bent.normalized()
 	stride = bent
 	var next := global_position + stride
