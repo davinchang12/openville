@@ -2,8 +2,9 @@ extends RefCounted
 ## With one step of the game to a picture (core/screen.gd: STEPS_HALVED), a picture that comes
 ## half a step late can only show you where the last step left you: too short a way, and in the
 ## one after it twice as far. So what is seen of you, on foot or at the wheel, and the camera
-## with it, are moved on by as much of a step as has gone by without having been taken. Nobody
-## but the eye goes by that: before the next step all of it is back in its place.
+## with it, are moved on by as much of a step as has gone by without having been taken, and so is
+## what is seen of the traffic (core/traffic_car.gd). Nobody but the eye goes by that: before the
+## next step all of it is back in its place.
 ##
 ## (Only as far as that differs from what it was of late: where pictures come evenly nothing is
 ## moved at all. Not in the air nor on the water, where a vehicle's look has its own way to lean.)
@@ -17,6 +18,9 @@ const FORGETS := 0.08
 ## Who is moved on in this picture, and how far (m, in the world).
 static var who: Node3D
 static var by := Vector3.ZERO
+## How much of the game's time that is (s, less than nothing: back). None while nobody is moved on:
+## carried, you would see the others shake.
+static var ahead := 0.0
 
 var _rig: Node3D
 var _from := Vector3.ZERO  # where they stood before the last step
@@ -35,7 +39,9 @@ func setup(rig: Node3D) -> void:
 
 ## How far on this is drawn from where it stands.
 static func of(body: Node3D) -> Vector3:
-	return by if body == who else Vector3.ZERO
+	if body == who:
+		return by
+	return body.moved_on if ahead != 0.0 and "moved_on" in body else Vector3.ZERO
 
 
 func _on_step() -> void:
@@ -56,6 +62,7 @@ func _on_picture() -> void:
 		_went = Vector3.ZERO
 		_usual = over
 	if who == null:
+		ahead = 0.0
 		return
 	if _stepped:
 		_stepped = false
@@ -64,6 +71,7 @@ func _on_picture() -> void:
 			_went = Vector3.ZERO
 	_usual = lerpf(_usual, over, FORGETS)
 	by = _went * (over - _usual)
+	ahead = (over - _usual) / Screen.STEPS_HALVED
 	# (Who sits in it is put there in the step, not carried by it.)
 	for one: Variant in [who, who.get("driver")]:
 		if not is_instance_valid(one) or not one.get("_model"):

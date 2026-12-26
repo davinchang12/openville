@@ -4,6 +4,7 @@ extends RefCounted
 ## the same run, taken both ways, end in the same place.
 
 const Screen := preload("res://core/screen.gd")
+const TrafficCar := preload("res://core/traffic_car.gd")
 const PAD := Vector3(0, 400, -2600)
 const FASTER := 4
 const KEYS: Array[String] = ["move_forward", "move_back", "move_left", "move_right", "run", "jump", "crouch", "handbrake"]
@@ -28,6 +29,15 @@ class Eye extends Node:
 			way += _went(what, k)
 			time += seen[k][0]
 		return _went(what, i) / seen[i][0] / (way / time) - 1.0
+
+	## The same over all of them but the first third (rms).
+	func usually_off(what: int) -> float:
+		var sum := 0.0
+		var many := 0
+		for i in range(maxi(seen.size() / 3, 3), seen.size() - 2):
+			sum += pow(off(what, i), 2.0)
+			many += 1
+		return sqrt(sum / maxi(many, 1))
 
 	func _went(what: int, k: int) -> float:
 		return Vector2(seen[k][what].x - seen[k - 1][what].x, seen[k][what].z - seen[k - 1][what].z).length()
@@ -55,6 +65,8 @@ func run(p_t: Node) -> void:
 		Engine.physics_ticks_per_second = rate * FASTER
 		ends[rate] = await _all_of_it(rate)
 	await _evenly()
+	for sparing: bool in [false, true]:
+		await _others_evenly(sparing)
 	await _at_the_change()
 	Screen.steps = Screen.STEPS
 	Engine.time_scale = 1.0
@@ -264,18 +276,53 @@ func _evenly() -> void:
 	var pictures := eye.seen.size()
 	var metres: float = eye.seen[0][1].distance_to(eye.seen[-1][1]) if pictures > 0 else 0.0
 	t.check(pictures > 50 and metres > 40.0, "the car is seen in %d pictures, over %.0f m" % [pictures, metres])
-	var off: Array[float] = []
-	for what: int in [1, 2, 3]:
-		var sum := 0.0
-		var many := 0
-		for i in range(pictures / 3, pictures - 2):
-			sum += pow(eye.off(what, i), 2.0)
-			many += 1
-		off.append(sqrt(sum / maxi(many, 1)))
+	var off: Array[float] = [eye.usually_off(1), eye.usually_off(2), eye.usually_off(3)]
 	eye.free()
 	t.check(off[0] > 0.2 and off[1] < 0.1 and off[2] < 0.1, "with three steps to two pictures the car goes %.2f off its speed from one to the next, what is seen of it %.2f and the camera %.2f (rms)" % off)
 	await _leave(car)
 	t.check(main.player._model.position.x == 0.0 and main.player._model.position.z == 0.0, "and out of it you are drawn where you stand")
+
+
+## The same of a car in the traffic, that drives in every step or (sparing) only for the picture.
+func _others_evenly(sparing: bool) -> void:
+	player.global_position = PAD + Vector3(-50, 0.05, 200)  # (on your feet, and far off)
+	await _for(0.5)
+	Screen.sparing = sparing
+	var lanes: RefCounted = main.traffic.lanes
+	var lane: int = lanes.between(lanes.corner(1, 1), lanes.corner(1, 2))
+	var line: PackedVector3Array = lanes.lines[lane]
+	var way := (line[1] - line[0]).normalized()
+	var before := t.get_viewport().get_camera_3d()
+	var watches := Camera3D.new()
+	t.add_child(watches)
+	watches.make_current()
+	watches.look_at_from_position(line[0] - way * 20.0 + Vector3.UP * 12.0, line[0] + way * 10.0)
+	Engine.max_fps = 60
+	Engine.time_scale = 3.0
+	Engine.physics_ticks_per_second = 90
+	var car: Node3D = TrafficCar.new()
+	var at: Vector3 = lanes.point_at(lane, 2.0)
+	car.setup(main.traffic, "base.hatchback", Content.vehicles["base.hatchback"], lane, lanes.next_point(lane, at), at, 9.0)
+	car.runs_reds = true
+	main.traffic.add_child(car)
+	var eye := Eye.new()
+	eye.process_priority = 1000
+	eye.car = car
+	eye.rig = car
+	main.add_child(eye)
+	await _for(4.0)
+	Screen.sparing = false
+	Engine.time_scale = FASTER
+	Engine.physics_ticks_per_second = Screen.steps * FASTER
+	Engine.max_fps = 0
+	var metres: float = eye.seen[0][1].distance_to(eye.seen[-1][1]) if not eye.seen.is_empty() else 0.0
+	var stands := eye.usually_off(1)
+	var seen := eye.usually_off(2)
+	eye.free()
+	car.free()
+	before.make_current()
+	watches.free()
+	t.check(metres > 15.0 and stands > 0.2 and seen < 0.1, "a car of the traffic%s goes %.2f off its speed from one picture to the next, and what is seen of it %.2f (rms, over %.0f m)" % [" that drives only for the picture" if sparing else "", stands, seen, metres])
 
 
 ## From sixty steps to thirty and back at the wheel, thirty pictures a second: nothing seen jumps.
