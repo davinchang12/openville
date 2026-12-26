@@ -6421,7 +6421,7 @@ func _run() -> void:
 			if lk_c != lk_but and _flat_distance(lk_c.global_position, lk_but.global_position) < 60.0:
 				lk_c._stunned = 6.0
 	if not lk_in.is_empty():
-		var lk_locker: Node3D = lk_in[0]
+		var lk_locker: Node3D = dg_plain.call()  # (in its lane: halfway through a turn, or round somebody, it is parted from them where it stands)
 		lk_hold.call(lk_locker)
 		lk_locker.driver["fighter"] = false
 		lk_locker.locked = true
