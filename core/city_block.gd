@@ -22,6 +22,8 @@ const LAMPS := [Color("ff3b2f"), Color("ffc21a"), Color("2ee86a")]
 ## A strip of green down the middle of a street this wide.
 const AVENUE := 16.0
 const MEDIAN := 1.7
+## So many parts of a building are put together in one step.
+const PARTS := 40
 
 var block: Dictionary
 ## What has been made so far: in the world once it is done.
@@ -43,6 +45,7 @@ func _init(lots: CityLots, p_block: Dictionary, ground_at: Callable, layers: int
 	_verges = (lots.cfg.get("streets", {}).get("verges", []) as Array).has(block["district"])
 	_batch.layers = layers
 	_batch.most = most
+	_batch.notes = true
 	root.name = "Block_%d_%d" % [block["at"].x, block["at"].y]
 	_kit = kit_for(lots, block, _batch, null, root, ground_at)
 	_kit.with_solids = false
@@ -81,7 +84,9 @@ static func kit_for(lots: CityLots, b: Dictionary, batch: MeshBatcher, body: Sta
 
 ## The next bit of it. True once there is no more.
 func step() -> bool:
-	if not _turns.is_empty():
+	if _batch.has_noted():
+		_batch.put_noted(PARTS)
+	elif not _turns.is_empty():
 		var turn: Array = _turns.pop_front()
 		_kit.push(turn[0])
 		(turn[1] as Callable).call()
@@ -89,7 +94,7 @@ func step() -> bool:
 	elif _next < _steps.size():
 		_steps[_next].call()
 		_next += 1
-	return _next >= _steps.size() and _turns.is_empty()
+	return _next >= _steps.size() and _turns.is_empty() and not _batch.has_noted()
 
 
 # --- What stands on it ---------------------------------------------------------------------
