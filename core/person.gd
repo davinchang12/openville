@@ -26,6 +26,7 @@ extends Node3D
 const Humanoid := preload("res://core/humanoid.gd")
 const CityPlan := preload("res://core/city_plan.gd")
 const Trunks := preload("res://core/trunks.gd")
+const Fallen := preload("res://core/fallen.gd")
 const Injury := preload("res://core/injury.gd")
 const Crimes := preload("res://core/crimes.gd")
 const PierBuilder := preload("res://core/pier_builder.gd")
@@ -181,6 +182,16 @@ const AFAR := 45.0
 var _afar := false
 var _afar_in := 0.0
 var _sat_out := 0.0  # s
+## How fast they are going just now (m/s), and the picture they last went on in (see `_eased`).
+var _going := 0.0
+var _went_in := -1
+## Which way they went last, facing it (ZERO: they may look another way).
+var _headed := Vector3.ZERO
+## Two thirds of a second to any pace; back to a slower one, and to a stop (m/s²).
+const PULLS := 1.6
+const BOLTS := 10.0  # (whoever is frightened)
+const SLOWS := 8.0
+const BRAKES := 2.2
 const UNSEEN := 0.12  # s, out of the picture
 var _body: Node3D
 ## The role's "may", and whether a chase is among what it allows: asked every frame.
@@ -205,7 +216,11 @@ var _door_along := 0.0
 ## down (knocked out for a while, then gets up), thrown (run into: in the air, then lying
 ## where they land, then up and away, or down), call (on the phone to the police).
 var health := 100.0
-var state := "walk"
+var state := "walk":
+	set(value):
+		if (value == "down" or value == "thrown") != (state == "down" or state == "thrown"):
+			Fallen.lies(self, value == "down" or value == "thrown")
+		state = value
 var fighter := false
 var _state_time := 0.0
 var _foe: Node3D
@@ -385,6 +400,7 @@ func setup(p_role: StringName, cfg: Dictionary, p_block: Vector2i, start_index: 
 	_body.cap = theirs.get("cap", "")
 	_body.beach = theirs.get("beach", false)
 	_body.helmet = kind.get("armoured", false)
+	_body.comes_round = true
 	add_child(_body)
 	if _body.helmet:
 		_body.ready.connect(Armour.wear.bind(_body), CONNECT_ONE_SHOT)
@@ -511,6 +527,11 @@ func may(next: String) -> bool:
 func go(next: String) -> bool:
 	if not _may[state].has(next):
 		return false
+	_headed = Vector3.ZERO
+	if next in ["call", "stand", "down", "thrown"]:
+		_going = 0.0
+	elif state == "walk":
+		_went_in = Engine.get_process_frames()
 	if state == "call" or next == "call":
 		_body.phoning = next == "call"
 	if next == "down" or next == "thrown":
@@ -592,7 +613,7 @@ func _work(delta: float) -> void:
 			if _state_time <= 0.0:
 				_done()
 				return
-		if _step_to(way[0], float(job.get("pace", speed)), delta):
+		if _step_to(way[0], float(job.get("pace", speed)), delta, way.size() == 1 and not job.has("loop")):
 			var reached: Vector3 = way.pop_front()
 			if job.has("loop"):
 				way.append(reached)
@@ -604,6 +625,7 @@ func _work(delta: float) -> void:
 		HandProps.give(_body, job.get("prop", job.get("carry", "")))
 	elif _watches:
 		_look_there()
+	_going = 0.0
 	_body.animate(0.0, delta)
 	_state_time -= delta
 	if _state_time <= 0.0:
@@ -647,15 +669,22 @@ const WIDE := 0.3
 
 
 ## A step towards a point, round the trunks on the way. True: there. Where there is nothing to
-## stand on ahead (deep water) this is as far as they get.
-func _step_to(point: Vector3, pace: float, delta: float) -> bool:
+## stand on ahead (deep water) this is as far as they get. `stops`: they stay there.
+func _step_to(point: Vector3, pace: float, delta: float, stops := false) -> bool:
 	var to := Vector3(point.x - get_position().x, 0.0, point.z - get_position().z)
 	var gap := to.length()
+	var now := Engine.get_process_frames()
+	if _going == pace and now - _went_in <= 10 and not (stops and gap < 2.0):
+		_went_in = now
+	else:
+		pace = _eased(pace, gap if stops else INF, delta)
 	var step := pace * delta
 	_body.animate(pace, delta)
 	if gap <= maxf(step, 0.03) or (gap < Trunks.LOOKS and Trunks.taken(point, WIDE)):
 		return true  # (or as near as a trunk that stands there lets them)
 	to = Trunks.past(get_position(), to / gap * step, WIDE, gap, get_instance_id())
+	if Fallen.someone:
+		to = Fallen.past(self, get_position(), to, gap)
 	var next := get_position() + to
 	var ground := _footing(next)
 	if is_nan(ground):
@@ -1021,9 +1050,14 @@ func _on_crime(kind: String, where: Vector3, by: Node) -> void:
 		flee(where)
 
 
+## Is it for them to phone the police about what they see? (Not an ambulance's crew, nor a gang.)
+func phones() -> bool:
+	return _may.has("call")
+
+
 ## They saw it, and the police don't know yet (see core/wanted.gd).
 func witness(incident: Dictionary) -> void:
-	if _may.has("call"):
+	if phones():
 		reports.append(incident)
 
 
@@ -1278,6 +1312,7 @@ func _process(delta: float) -> void:
 			var world := get_tree().get_first_node_in_group("world_root")
 			var traffic: Node = world.traffic if world else null
 			if traffic and traffic.signal_for(_wait_axis) != "red":
+				_going = 0.0
 				_body.animate(0.0, delta)
 				return
 			_wait_axis = ""
@@ -1288,12 +1323,16 @@ func _process(delta: float) -> void:
 
 	var was := get_position()
 	var here := was
-	var pace := speed * (3.2 if state == "flee" else 1.0)
-	_body.animate(pace, delta)
 	var to_target := target - was
 	to_target.y = 0.0
+	var far := to_target.length()
+	var pace := speed * (3.2 if state == "flee" else 1.0)
+	if _going != pace or _wait_axis != "":
+		_went_in = Engine.get_process_frames()
+		pace = _eased(pace, far - 0.15 if _wait_axis != "" else INF, delta)
+	_body.animate(pace, delta)
 	var step := pace * delta
-	if to_target.length() <= step:
+	if far <= step:
 		position = Vector3(target.x, was.y, target.z)
 		if is_crossing():
 			if _wait_axis == "":
@@ -1321,10 +1360,18 @@ func _process(delta: float) -> void:
 					plan_crossing(options[randi() % options.size()])
 		here = get_position()
 	else:
-		to_target = to_target.normalized() * step if not _abroad else Trunks.past(was, to_target.normalized() * step, WIDE, to_target.length(), get_instance_id())
+		var goes := to_target / far
+		to_target = goes * step
+		if _abroad or Fallen.someone:
+			if _abroad:
+				to_target = Trunks.past(was, to_target, WIDE, far, get_instance_id())
+			if Fallen.someone:
+				to_target = Fallen.past(self, was, to_target, far)
+			goes = to_target / step if step > 0.0 else Vector3.ZERO
 		here += to_target
-		if to_target != Vector3.ZERO:
+		if goes.dot(_headed) < 0.99999 and to_target != Vector3.ZERO:
 			rotation.y = atan2(-to_target.x, -to_target.z)
+			_headed = goes
 	here.y = _ground_y(here)
 	position = here
 	# (Left out of town, by a chase or a fight or a throw or a car, the way home is over
@@ -1338,6 +1385,21 @@ func _process(delta: float) -> void:
 		else:
 			position.y = ground
 		_abroad = _out_of_town()
+
+
+## The pace of this step on the way to `pace`: nobody is at theirs at once, and they slow down
+## towards a place where they stop, `room` (m) from here.
+func _eased(pace: float, room: float, delta: float) -> float:
+	var now := Engine.get_process_frames()
+	if now - _went_in > 10 and delta < 0.1:
+		_going = 0.0  # (they stood)
+	_went_in = now
+	if delta >= 0.1:
+		_going = pace  # (out of the picture, a few steps at a time)
+	_going = move_toward(_going, pace, (maxf(pace * PULLS, BOLTS if state == "flee" else 0.0) if _going < pace else SLOWS) * delta)
+	if room < 2.0:
+		_going = minf(_going, sqrt(2.0 * BRAKES * maxf(room, 0.0)) + 0.25)
+	return _going
 
 
 ## Far off, one picture in two goes by without them (never while they fly). Out of the picture

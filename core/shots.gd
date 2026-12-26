@@ -298,7 +298,7 @@ func _hurt_vehicle(car: Node3D, part: StringName, damage: float, by: Node3D, poi
 	if car.has_method("struck_by_shot"):
 		car.struck_by_shot(part, damage, by, point)
 	elif car.has_method("take_damage"):
-		car.take_damage(damage * float(ON_A_VEHICLE.get(part, 0.25)))
+		car.take_damage(damage * float(ON_A_VEHICLE.get(part, 0.25)), by)
 
 
 static func _is_down(who: Node3D) -> bool:
@@ -352,7 +352,7 @@ func blast(where: Vector3, radius: float, harm: float, by: Node3D, loud := true)
 		for car: Node3D in Nearby.around(group, where, radius + 2.0):
 			var share := _blast_share(where, car.global_position + Vector3.UP * 0.7, radius + 1.5)
 			if share > 0.0 and car.has_method("take_damage"):
-				car.take_damage(harm * share)
+				car.take_damage(harm * share, by)
 	GameState.report_crime("explosion", where, by)
 	if killed:
 		GameState.report_crime("killing", where, by)

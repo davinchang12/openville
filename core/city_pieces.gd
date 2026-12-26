@@ -131,15 +131,7 @@ static func _wave(long: float, z: float, near: float, far: float, swing: float) 
 static func _parasol(kit: RefCounted, at: Transform3D, color: Color) -> void:
 	kit.put(CityShapes.keep(["parasol's shade"], func() -> Array: return CityShapes.extrude(CityShapes.circle(2.7, 8), 0.0, 0.3)), at * _on(Vector3(0, 2.0, 0)), Color.WHITE, "paint", SHADE)
 	kit.put(kit.unit("rod"), at * Transform3D(Basis.from_scale(Vector3(0.06, 2.3, 0.06)), Vector3(0, 1.15, 0)), WHITE, "plastic", FINE)
-	kit.put(CityShapes.keep(["parasol", color], func() -> Array:
-		var sheet := CityShapes.Sheet.new()
-		for k in 8:
-			var a := Vector3(cos(TAU * k / 8.0) * 1.35, 0, sin(TAU * k / 8.0) * 1.35)
-			var b := Vector3(cos(TAU * (k + 1) / 8.0) * 1.35, 0, sin(TAU * (k + 1) / 8.0) * 1.35)
-			var tint: Color = color if k % 2 == 0 else WHITE
-			sheet.triangle(Vector3(0, 0.55, 0), a, b, (a + b).normalized() * 0.4 + Vector3.UP, tint)
-			sheet.triangle(Vector3(0, 0.5, 0), a, b, Vector3.DOWN, tint.darkened(0.35))
-		return sheet.shape()), at * _on(Vector3(0, 2.0, 0)), Color.WHITE)
+	kit.put(CityShapes.parasol(color, WHITE), at * _on(Vector3(0, 2.0, 0)), Color.WHITE, "parasol")
 	# The sand in its shade.
 	kit.put(CityShapes.keep(["sand in the shade"], func() -> Array:
 		var sheet := CityShapes.Sheet.new()

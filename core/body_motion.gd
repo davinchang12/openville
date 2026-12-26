@@ -2,9 +2,10 @@ extends RefCounted
 ## How a body moves: poses, and a walk and a run worked out once and shared by everyone.
 ##
 ## A gait is made from the ground up. A planted foot goes back under the body exactly as
-## fast as the body goes forward, rolling from the heel to the toes; the legs reach for
-## the feet, the hips ride as high as the legs let them, sway over the foot that carries
-## and turn with the stride, and the shoulders and arms go the other way. What comes out
+## fast as the body goes forward, rolling from the heel over the ball to the toes; the hips
+## are as high as the leg that carries holds them with its knee bent as a real one is (all
+## but straight, walking), sway over that foot and turn with the stride, and the shoulders
+## and arms go the other way. What comes out
 ## is a table: for each step of a cycle, how every bone is turned. Setting a person's bones
 ## is then looking them up.
 
@@ -42,19 +43,22 @@ const FOLDED := {CROSSED: [0.55, 0.60], HOLDS_ARM: [0.2, 0.65], LEANING: [0.4, 0
 ## that have one. In the others it goes from one to the other.
 const CARRIES := {EASY_LEFT: -1.0, EASY_RIGHT: 1.0, CROSSED: 1.0, ON_HIP: 1.0, POCKETS: -1.0, ONE_POCKET: 1.0, HOLDS_ARM: -1.0}
 ## How somebody walks, by who they are: as anybody, heavily (wide, from side to side), as the
-## old do (bent, short steps, the arms hardly moving), as if late, with the hips, and with the
-## shoulders hanging. "arms": how far each swings, "late": how far behind the legs they are
+## old do (bent, short steps, the arms hardly moving), as if late, with the hips, with the
+## shoulders hanging, with all the time in the world, and trimly. "arms": how far each swings, "late": how far behind the legs they are
 ## (cycles), "bend" of the elbows, "lean", "head" and "chest" (degrees: on top of the rest),
 ## "roll" and "turn" of the hips, "bob", "wide": the feet apart (m), "toes" (degrees out),
-## "steps": how long one takes, "sway" of the shoulders (degrees).
-enum { ANYHOW, HEAVY, OLD, BRISK, SWAYING, SLOUCHED }
+## "steps": how long one takes, "sway" of the shoulders (degrees), "knees": how much more
+## bent they stay (degrees).
+enum { ANYHOW, HEAVY, OLD, BRISK, SWAYING, SLOUCHED, STROLLING, TRIM }
 const MANNERS := [
 	{"arms": [1.0, 0.84], "late": 0.030, "sway": 1.0},
 	{"arms": [0.75, 0.85], "late": 0.045, "bend": 9.0, "hang": 6.0, "lean": -2.5, "roll": 1.35, "turn": 0.9, "bob": 1.25, "wide": 0.024, "toes": 9.0, "steps": 1.05, "sway": 3.6},
-	{"arms": [0.40, 0.28], "late": 0.02, "bend": 17.0, "hang": 2.0, "lean": 7.0, "head": 9.0, "roll": 0.8, "turn": 0.6, "bob": 0.7, "wide": 0.012, "toes": 6.0, "steps": 0.84, "sway": 2.0},
+	{"arms": [0.40, 0.28], "late": 0.02, "bend": 17.0, "hang": 2.0, "lean": 7.0, "head": 9.0, "roll": 0.8, "turn": 0.6, "bob": 0.7, "wide": 0.012, "toes": 6.0, "steps": 0.84, "sway": 2.0, "knees": 9.0},
 	{"arms": [1.25, 1.15], "late": 0.015, "bend": 17.0, "hang": 1.0, "lean": 3.5, "head": -1.0, "turn": 1.15, "bob": 1.1, "steps": 0.93, "sway": 0.5},
-	{"arms": [0.95, 0.70], "late": 0.050, "bend": 4.0, "hang": 4.0, "lean": -1.5, "head": -2.0, "roll": 1.75, "turn": 1.35, "wide": -0.026, "toes": -1.0, "sway": 1.6},
-	{"arms": [0.55, 0.80], "late": 0.060, "bend": 2.0, "hang": 5.0, "lean": 1.0, "head": 8.0, "chest": -5.0, "roll": 1.1, "bob": 1.3, "wide": 0.010, "toes": 7.0, "steps": 1.08, "sway": 3.0}]
+	{"arms": [0.95, 0.70], "late": 0.050, "bend": 4.0, "hang": 4.0, "lean": -1.5, "head": -2.0, "roll": 1.75, "turn": 1.35, "wide": -0.014, "toes": -1.0, "sway": 1.6},
+	{"arms": [0.55, 0.80], "late": 0.060, "bend": 2.0, "hang": 5.0, "lean": 1.0, "head": 8.0, "chest": -5.0, "roll": 1.1, "bob": 1.3, "wide": 0.010, "toes": 7.0, "steps": 1.08, "sway": 3.0},
+	{"arms": [0.70, 1.05], "late": 0.045, "bend": 3.0, "hang": 2.0, "lean": -2.0, "head": -2.0, "roll": 1.15, "turn": 1.1, "bob": 1.2, "wide": 0.006, "toes": 4.0, "steps": 1.09, "sway": 2.2},
+	{"arms": [0.60, 0.50], "late": 0.020, "bend": 13.0, "hang": 1.0, "lean": 1.5, "head": -1.0, "roll": 0.8, "turn": 0.75, "bob": 0.85, "wide": -0.010, "toes": -1.0, "steps": 0.90, "sway": 0.6}]
 ## From this pace on everybody runs alike (which of SPEEDS).
 const ALIKE := 3
 ## Crouched, the hips are no higher than this (m).
@@ -65,8 +69,11 @@ const PALM := 0.34
 const GRASP := 0.026
 
 const LEG := Body.THIGH + Body.SHIN
-const HEEL := -0.06  # m from the ankle, along the foot
-const TOES := 0.15
+## Along the foot from the ankle (m): the back of the heel, the ball, and the tip of the toes
+## with how far that is over the sole (core/body_mesh.gd, SOLE_ROWS).
+const HEEL := -0.068
+const BALL := 0.14
+const TIP := Vector2(0.18, 0.011)
 
 ## What the arms do while the legs stand, walk or crouch under them: where the palms are
 ## and where the elbows point, [the left, the right], x towards the arm's own side, on a
@@ -195,7 +202,7 @@ static func steady(speed: float, low := false, manner := ANYHOW) -> Gait:
 
 static func _gait(speed: float, low: bool, manner: Dictionary) -> Gait:
 	var g := {"arms": manner["arms"]}
-	for key: String in ["late", "bend", "hang", "head", "chest", "wide", "toes", "sway"]:
+	for key: String in ["late", "bend", "hang", "head", "chest", "wide", "toes", "sway", "knees"]:
 		g[key] = manner.get(key, 0.0)
 	for key: String in ["roll", "turn", "bob"]:
 		g[key] = manner.get(key, 1.0)
@@ -203,47 +210,89 @@ static func _gait(speed: float, low: bool, manner: Dictionary) -> Gait:
 	g["run"] = run
 	g["low"] = 1.0 if low else 0.0
 	# How long a cycle takes, and how much of it each foot is on the ground.
-	var seconds := lerpf(1.036 * pow(1.4 / speed, 0.55), 0.785 - 0.031 * speed, run) * (0.82 if low else 1.0) * float(manner.get("steps", 1.0))
-	g["stance"] = lerpf(0.62, 0.36 - 0.02 * speed, run)
+	var seconds := lerpf(1.036 * sqrt(1.4 / speed), 0.785 - 0.031 * speed, run) * (0.82 if low else 1.0) * float(manner.get("steps", 1.0))
+	g["stance"] = lerpf(0.62, 0.44 - 0.027 * speed, run)
 	g["back"] = speed * seconds * g["stance"]
-	g["strike"] = deg_to_rad(lerpf(minf(20.0, 13.0 * speed), 6.0, run))
-	g["push"] = deg_to_rad(lerpf(minf(62.0, 28.0 + 24.0 * speed), 52.0, run))
-	g["rise"] = lerpf(0.35, 0.45, run)
-	g["lift"] = lerpf(0.035, 0.07 + 0.032 * speed, run)
+	g["strike"] = deg_to_rad(lerpf(minf(22.0, 14.0 * speed), 15.0, run))
+	g["push"] = deg_to_rad(lerpf(minf(68.0, 36.0 + 17.0 * speed), minf(62.0, 22.0 + 10.0 * speed), run))
+	g["lift"] = lerpf(0.022, 0.03 + 0.03 * speed, run)
+	g["peak"] = lerpf(1.33, 2.1, run)
+	g["meet"] = lerpf(0.30, 0.25, run)
 	g["lean"] = deg_to_rad(30.0 if low else lerpf(2.0 + float(manner.get("lean", 0.0)), 5.0 + 1.3 * speed, run))
 	g["share"] = clampf(speed / 1.4, 0.4, 1.0)
 	g["speed"] = speed
-	# Where the foot comes down, so that the ankle goes as far behind the hips as before.
-	g["front"] = (g["back"] - 0.127) * lerpf(0.42, 0.42 - 0.22 * exp((2.8 - speed) / 1.6), run)
-	# As high as the legs reach at every moment a foot is down.
-	var high := CROUCH_HIPS if low else 0.94
-	while high > (0.4 if low else 0.6):
-		var fits := true
-		for n in WORKED:
-			var at := float(n) / WORKED
-			if at < g["stance"]:
-				var foot := _foot(at, g)
-				var hip := high + _bob(at, g)
-				if Vector2(foot.x, foot.y - hip).length() > LEG - 0.002:
-					fits = false
-					break
-		if fits:
-			break
-		high -= 0.004
-	g["high"] = high
+	# Where the foot comes down.
+	g["front"] = (g["back"] - 0.127) * lerpf(0.41, 0.33 + 0.008 * speed, run)
+	# The hips are where the leg that carries wants them, with its knee as a real one is: all but
+	# straight as the heel comes down and again with the body over it, giving a little between
+	# the two; running, well bent under the weight.
+	var middle: float = g["stance"] * 0.5
+	g["middle"] = middle
+	var over := _hips_over(middle, _long(lerpf(6.0 + float(g["knees"]), 43.0, run)), g)
+	var walks := (over - _hips_over(0.0, _long(6.0 + float(g["knees"])), g)) / (1.0 - cos(2.0 * TAU * middle)) * float(g["bob"])
+	g["rises"] = lerpf(walks, 0.0015 * speed - 0.035, run)
+	g["high"] = CROUCH_HIPS if low else over - float(g["rises"])
+	if low:
+		g["rises"] = 0.022 * g["share"]
+	# And never further from a foot than a leg reaches.
+	for n in WORKED * 2:
+		var at := n * 0.5 / WORKED
+		g["high"] = minf(g["high"], _hips_over(at, LEG * 0.9985, g) - _bob(at, g))
 	var out := _worked_out(_go_at.bind(g))
 	out.cycle = speed * seconds
 	return out
 
 
+## From the hip to the ankle, with the knee bent so many degrees.
+static func _long(knee: float) -> float:
+	return sqrt(Body.THIGH * Body.THIGH + Body.SHIN * Body.SHIN + 2.0 * Body.THIGH * Body.SHIN * cos(deg_to_rad(knee)))
+
+
+## How high the hips are with the left leg this long (m), at a moment of the cycle.
+static func _hips_over(at: float, leg: float, g: Dictionary) -> float:
+	var foot := _foot(at, g)
+	var socket := _hips(at, g) * Vector3(-0.092, 0.0, 0.0)
+	var aside := -_apart(g) - _swayed(at, g) - socket.x
+	var ahead := foot.x + socket.z
+	return foot.y - socket.y + sqrt(maxf(0.05, leg * leg - aside * aside - ahead * ahead))
+
+
+## How the hips are turned at a moment of the cycle: with the leg that is ahead, and down on
+## the side that is carried.
+static func _hips(at: float, g: Dictionary) -> Quaternion:
+	var yaw := -deg_to_rad(lerpf(7.0 * g["turn"], 8.0, g["run"])) * float(g["share"]) * cos(TAU * at)
+	return Quaternion.from_euler(Vector3(-g["lean"] * 0.3, yaw, _hips_roll(at, g)))
+
+
+static func _hips_roll(at: float, g: Dictionary) -> float:
+	return -deg_to_rad(lerpf(4.0 * g["roll"], 3.0, g["run"])) * float(g["share"]) * _carries(at, g)
+
+
+## 1: the left foot carries, -1: the right one.
+static func _carries(at: float, g: Dictionary) -> float:
+	return cos(TAU * (at - g["stance"] * 0.5))
+
+
+## How far the hips are over to the right (m): towards the foot that carries.
+static func _swayed(at: float, g: Dictionary) -> float:
+	return -lerpf(0.022, 0.008, g["run"]) * _carries(at, g)
+
+
+## How far each foot is from the middle (m).
+static func _apart(g: Dictionary) -> float:
+	return lerpf(0.068 + g["wide"], 0.06, g["run"]) + 0.034 * g["low"]
+
+
 ## The height of the hips above their mean: walking they are lowest with both feet down,
 ## running while a foot is.
 static func _bob(at: float, g: Dictionary) -> float:
-	return lerpf(0.022 * g["share"] * g["bob"] * cos(2.0 * TAU * (at - 0.31)), -0.032 * cos(2.0 * TAU * (at - g["stance"] * 0.5)), g["run"])
+	return g["rises"] * cos(2.0 * TAU * (at - g["middle"]))
 
 
 ## Where a foot is at a moment of its own cycle, which begins as it comes down: how far the
 ## ankle is ahead of the hips, how high it is, and how far the toes are up (radians).
+## In the air it goes on as it left the ground, comes up behind (the knee folds), and is
+## already going back a little as it comes down.
 static func _foot(at: float, g: Dictionary) -> Vector3:
 	var stance: float = g["stance"]
 	if at < stance:
@@ -251,21 +300,27 @@ static func _foot(at: float, g: Dictionary) -> Vector3:
 	var w := (at - stance) / (1.0 - stance)
 	var from := _planted(1.0, g)
 	var to := _planted(0.0, g)
-	var slope: float = -g["back"] * (1.0 - stance) / stance * 0.45
+	var longer := (1.0 - stance) / stance  # (the air, beside the ground)
+	var leaves := (from - _planted(0.98, g)) / 0.02 * longer * 0.28
+	var meets := Vector3(-float(g["back"]) * longer * float(g["meet"]), -lerpf(0.12, 0.3, g["run"]), 0.0)
 	var w2 := w * w
 	var w3 := w2 * w
-	var ahead := (2.0 * w3 - 3.0 * w2 + 1.0) * from.x + (w3 - 2.0 * w2 + w) * slope + (3.0 * w2 - 2.0 * w3) * to.x + (w3 - w2) * slope
-	var up: float = lerpf(from.y, to.y, smoothstep(0.0, 1.0, w)) + g["lift"] * sin(PI * pow(w, 0.8))
-	return Vector3(ahead, up, lerpf(from.z, to.z, smoothstep(0.05, 0.85, w)))
+	var out := from * (2.0 * w3 - 3.0 * w2 + 1.0) + leaves * (w3 - 2.0 * w2 + w) + to * (3.0 * w2 - 2.0 * w3) + meets * (w3 - w2)
+	var early: float = g["peak"]
+	var top := early / (early + 3.0)
+	out.y += g["lift"] * pow(w / top, early) * pow((1.0 - w) / (1.0 - top), 3.0)
+	return out
 
 
 ## The same with the foot on the ground, `u` of the way from coming down to going up.
 static func _planted(u: float, g: Dictionary) -> Vector3:
 	var flat: float = g["front"] - g["back"] * u
-	var pitch: float = g["strike"] * (1.0 - smoothstep(0.0, 0.2, u)) - g["push"] * pow(smoothstep(g["rise"], 1.0, u), 1.3)
-	# Over the heel while the toes are up, over the toes while the heel is.
-	var pivot := HEEL if pitch > 0.0 else TOES
-	var arm := Vector2(-pivot, Body.ANKLE).rotated(pitch)
+	var pitch: float = g["strike"] * (1.0 - smoothstep(0.0, 0.10, u)) - g["push"] * pow(maxf(0.0, u - 0.31) / 0.69, 2.4)
+	# Over the heel while the toes are up; over the ball, then the tip of the toes, while the
+	# heel is.
+	var on_tip := smoothstep(0.20, 0.36, -pitch)
+	var pivot := HEEL if pitch > 0.0 else lerpf(BALL, TIP.x, on_tip)
+	var arm := Vector2(-pivot, Body.ANKLE - TIP.y * on_tip).rotated(pitch)
 	return Vector3(flat + pivot + arm.x, arm.y, pitch)
 
 
@@ -273,12 +328,12 @@ static func _go_at(at: float, g: Dictionary) -> Array:
 	var run: float = g["run"]
 	var share: float = g["share"]
 	var turn := cos(TAU * at)  # 1: the left foot is ahead
-	var carry := cos(TAU * (at - g["stance"] * 0.5))  # 1: the left foot carries
+	var carry := _carries(at, g)
 	var hips_yaw := -deg_to_rad(lerpf(7.0 * g["turn"], 8.0, run)) * share * turn
-	var hips_roll := -deg_to_rad(lerpf(4.0 * g["roll"], 3.0, run)) * share * carry
+	var hips_roll := _hips_roll(at, g)
 	var chest_yaw := deg_to_rad(lerpf(6.0, 11.0, run)) * share * turn
-	var hips := Quaternion.from_euler(Vector3(-g["lean"] * 0.3, hips_yaw, hips_roll))
-	var middle := Vector3(-lerpf(0.022, 0.008, run) * carry, g["high"] + _bob(at, g), 0.0)
+	var hips := _hips(at, g)
+	var middle := Vector3(_swayed(at, g), g["high"] + _bob(at, g), 0.0)
 	var out := _rest()
 	out[Body.HIPS] = hips
 	out[Body.SPINE] = Quaternion.from_euler(Vector3(-g["lean"] * 0.7 + deg_to_rad(g["chest"]) * (1.0 - run), chest_yaw - hips_yaw, -hips_roll * 1.2 + deg_to_rad(g["sway"]) * (1.0 - run) * share * carry))
@@ -286,7 +341,7 @@ static func _go_at(at: float, g: Dictionary) -> Array:
 	for i in 2:
 		var side := -1.0 if i == 0 else 1.0
 		var foot := _foot(fposmod(at + 0.5 * i, 1.0), g)
-		_reach(out, i, middle, hips, Vector3(side * (lerpf(0.082 + g["wide"], 0.06, run) + 0.02 * g["low"]), foot.y, -foot.x), foot.z, deg_to_rad(6.0 + g["toes"] * (1.0 - run)))
+		_reach(out, i, middle, hips, Vector3(side * _apart(g), foot.y, -foot.x), foot.z, deg_to_rad(6.0 + g["toes"] * (1.0 - run)))
 		# (An arm hangs from the shoulder: it comes a little after the leg, and the forearm after that.)
 		var late: float = g["late"] * (1.0 - run)
 		var after := cos(TAU * (at - late * 2.2)) * side
@@ -411,7 +466,7 @@ static func _dance_at(at: float) -> Array:
 
 ## How high the ankle is with the toes on the ground and the heel up by so many degrees.
 static func _heel_up(degrees: float) -> float:
-	return TOES * sin(deg_to_rad(degrees)) + Body.ANKLE * cos(deg_to_rad(degrees))
+	return BALL * sin(deg_to_rad(degrees)) + Body.ANKLE * cos(deg_to_rad(degrees))
 
 
 ## One of UPPER, worked out the first time anyone does it.
