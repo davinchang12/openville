@@ -26,6 +26,7 @@ const DOOR_SECONDS := 0.5
 const CRASH_FROM := 2.5
 const CRASH_DAMAGE := 5.0       # health lost per m/s above CRASH_FROM (divided by "toughness")
 const HURT_DRIVER_FROM := 12.0  # m/s: hard enough to hurt whoever drives
+const HEARD_FROM := 7.0  # m/s: so hard that people in the street look round
 ## A trunk met with a corner throws the car round no faster than this (rad/s), and a bush or a
 ## sapling goes down before one that is this fast (m/s).
 const THROWN_ROUND := 2.6
@@ -937,6 +938,11 @@ func _crash(hardest: float, hit: Object, before: Vector3, where := Vector3.ZERO,
 	if way != Vector3.ZERO:
 		wear.blow(where, way, hardest)
 	Audio.play_at("sounds/crash.wav", global_position, clampf(-12.0 + hardest, -12.0, 6.0), randf_range(0.9, 1.1))
+	if driver and hardest > HEARD_FROM:
+		var world := get_tree().get_first_node_in_group("world_root")
+		var reactions: Node = world.systems.get("reactions") if world else null
+		if reactions and reactions.can_process():
+			reactions.happened("crash", global_position, self)
 	if driver:
 		var rig := get_tree().get_first_node_in_group("camera_rig")
 		if rig:

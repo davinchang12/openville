@@ -31,6 +31,7 @@ func run(t: Node) -> void:
 	await _bench()
 	await _bump()
 	await _lets_you_by()
+	await _heard_a_crash()
 	await _whistled_at()
 	await _friends_of_theirs()
 	await _film()
@@ -229,6 +230,27 @@ func _lets_you_by() -> void:
 			touched.append("%.2f m, %s" % [least, _said])
 		one.free()
 	_t.check(touched.is_empty(), "somebody who sees you come running takes a step aside (%s)" % [touched])
+
+
+## You drive into something with a bang: whoever is near and likes to know looks round at it. A
+## touch is nobody's business.
+func _heard_a_crash() -> void:
+	await _world(["reactions"])
+	var car: Node3D = _main.spawn_vehicle("base.sedan", Vector3(54.0, 0.1, 26.0), 0.0, "test:crash")
+	await _t.frames(10)
+	_player.enter_vehicle(car)
+	var one := _someone(PAVEMENT + Vector3(0, 0, -5.0), &"nosy")
+	one.do({"seconds": 600.0})
+	await _t.frames(3)
+	car._crash(3.0, null, Vector3.ZERO)
+	await _t.frames(3)
+	var calm: bool = one.job.get("face") == null
+	car._crash_cool = 0.0
+	car._crash(9.0, null, Vector3.ZERO)
+	await _t.frames(3)
+	_t.check(calm and one.state == "busy" and one.job.get("face") is Node3D and one.job["face"] == car, "a crash has people looking round, a touch does not (%s; %s, %s)" % [calm, one.state, one.job])
+	_player.exit_vehicle()
+	car.queue_free()
 
 
 func _whistled_at() -> void:
