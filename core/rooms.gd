@@ -11,6 +11,10 @@ const Screen := preload("res://core/screen.gd")
 ## From the camera to a room's door (m): built within the first, gone beyond the second.
 const NEAR := 42.0
 const FAR := 68.0
+## One cannot look in from behind its front, and from before it no further off than 26 m
+## (core/room.gd: seen_from). So round the back of one by more than this it is not begun: come
+## round to it, you have as far to go as from NEAR.
+const BACK := NEAR - 26.0
 ## Microseconds of a frame for building, and with you at the door of one that is not there yet.
 const BUDGET := 1500
 const HURRY := 7000
@@ -163,12 +167,18 @@ func _doors_near(at: Vector3, within := NEAR) -> Array[int]:
 	return out
 
 
+## So far behind a place's front that it need not be there yet.
+static func round_the_back(of: Dictionary, at: Vector3) -> bool:
+	var front: Transform3D = of["facade"]
+	return (at - front.origin).dot(front.basis.z) > maxf(BACK, float(of["depth"]) + 1.0)
+
+
 func _look(eye: Vector3, camera: Camera3D) -> void:
 	var you: Vector3 = _world.player.global_position
 	# (From you as from the camera: that may still be on its way to where you were put.)
 	_coming.clear()
 	for n in _doors_near(eye) + _doors_near(you):
-		if not _rooms.has(n) and not _coming.has(n):
+		if not _rooms.has(n) and not _coming.has(n) and not (round_the_back(places[n], eye) and round_the_back(places[n], you)):
 			_coming.append(n)
 	_coming.sort_custom(func(a: int, b: int) -> bool: return you.distance_squared_to(places[a]["facade"].origin) > you.distance_squared_to(places[b]["facade"].origin))
 	for n: int in _rooms.keys():
