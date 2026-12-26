@@ -6,6 +6,7 @@ extends RefCounted
 const Plants := preload("res://core/plants.gd")
 const Recipe := preload("res://core/recipe.gd")
 const ShaderWarmth := preload("res://core/shader_warmth.gd")
+const VehicleSecurity := preload("res://core/vehicle_security.gd")
 
 
 func run(t: Node) -> void:
@@ -87,3 +88,4 @@ func _in_the_world(t: Node) -> void:
 		shown += 1
 	t.check(looks > 30 and shown == ceili(looks / float(ShaderWarmth.AT_A_TIME)), "everything the world is drawn with is shown to the graphics card in each kind of light (%d)" % looks)
 	warmth.free()
+	t.check(ShaderWarmth._later(main).has(VehicleSecurity._crumbs().surface_get_material(0)), "and the crumbs of the first car window that breaks")
