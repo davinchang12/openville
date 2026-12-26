@@ -302,7 +302,7 @@ func _take_the_camera() -> void:
 	# (Whoever looked at the water from over it does not go under it for this.)
 	_lowest = rig.min_height if was.global_position.y >= rig.min_height else -INF
 	_camera.make_current()
-	_aim(0.0, 1.0)
+	_aim(0.0, 0.0)
 
 
 ## Where you are now: the body where it lies, not where you stood.

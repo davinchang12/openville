@@ -32,7 +32,9 @@ func run(look: Node) -> void:
 		main.terrain.build_near_now(start.origin)
 		player.global_position = start.origin + start.basis * Vector3(3.0, 0.1, 7.0)
 		await look._wait(40)
-		await look._shot("race_%s_start" % called, start.origin + start.basis * Vector3(6.0, 4.0, 15.0), start.origin + Vector3.UP * 1.0, 60.0)
+		# (Of the pad from the other side: a helicopter stands on it.)
+		var from := Vector3(6.0, 4.0, -15.0 if called == "over_the_rooftops" else 15.0)
+		await look._shot("race_%s_start" % called, start.origin + start.basis * from, start.origin + Vector3.UP * 1.0, 60.0)
 		player.global_position = start.origin
 		await look._wait(6)
 		if card.asking():

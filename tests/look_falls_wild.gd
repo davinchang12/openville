@@ -62,6 +62,7 @@ func run(look: Node) -> void:
 	look._main.add_child(_land)
 	Animal.land = _land
 	_floor([[-12.0, 24.0, 0.0]])
+	await _look._wait(4)  # (before that there is no floor for a ray to find)
 	for one: Array in [["base.deer", 0.35, 1], ["base.cow", -2.6, 2], ["base.dog", 0.6, 3], ["base.horse", 2.4, 4], ["bayport.alligator", 0.9, 5], ["base.boar", -0.6, 6], ["bayport.cougar", 2.0, 7], ["base.rabbit", 0.5, 8], ["bayport.heron", 0.6, 9], ["base.snake", 1.2, 10]]:
 		await _down("shot_" + String(one[0]).get_slice(".", 1), one[0], one[1], one[2], "shot", func(who: Animal) -> void: who.struck_by_shot(&"torso", 9999.0, null, who.global_position))
 	for one: Array in [["base.deer", 0.0, 11], ["base.dog", 1.4, 12], ["base.fox", -0.4, 13]]:
@@ -77,10 +78,12 @@ func run(look: Node) -> void:
 			who.struck_by_shot(&"torso", 9999.0, null, who.global_position), 5.0)
 	_clear()
 	_floor([[-12.0, 0.1, EDGE], [0.1, 12.0, 0.0]])
+	await _look._wait(4)
 	await _down("kerb_deer", "base.deer", 0.9, 19, "shot", func(who: Animal) -> void: who.struck_by_shot(&"torso", 9999.0, null, who.global_position))
 	await _down("kerb_dog", "base.dog", 0.4, 20, "shot", func(who: Animal) -> void: who.struck_by_shot(&"torso", 9999.0, null, who.global_position))
 	_clear()
 	_slope(18.0)
+	await _look._wait(4)
 	await _down("slope_deer", "base.deer", 0.2, 21, "shot", func(who: Animal) -> void: who.struck_by_shot(&"torso", 9999.0, null, who.global_position))
 	await _down("slope_cow", "base.cow", 1.7, 22, "shot", func(who: Animal) -> void: who.struck_by_shot(&"torso", 9999.0, null, who.global_position))
 	_clear()
