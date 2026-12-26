@@ -274,7 +274,6 @@ var _nearer: Body.Near
 ## How far the body has yet to come round (radians), and which way its owner looked last.
 var _behind := 0.0
 var _owner_faced := NAN
-var _kept_up := false
 ## The speed they were last given.
 var _asked := 0.0
 ## Which way they faced and how fast they went a moment ago, and the push of a start or a stop.
@@ -950,14 +949,13 @@ func rest_arms() -> void:
 func animate(speed: float, delta: float) -> void:
 	if _pelvis == null or not _on_their_feet():
 		return
-	var now := Engine.get_process_frames()
-	_kept_up = now - _moved_in < UP_TO_DATE
-	_moved_in = now
+	var moved := _moved_in
+	_moved_in = Engine.get_process_frames()
 	_since += delta
 	_frame += 1
 	if _frame % _every != 0 or (Screen.sparing and _may_wait()):
 		return
-	_posed_in = Engine.get_process_frames()
+	_posed_in = _moved_in
 	delta = _since
 	_since = 0.0
 	_look -= delta
@@ -967,7 +965,7 @@ func animate(speed: float, delta: float) -> void:
 		var far := camera.get_global_position().distance_to(get_global_position()) if camera else 0.0
 		_every = 1 if far < FAR[0] else (2 if far < FAR[1] else 3)
 	if comes_round and (_behind != 0.0 or get_parent_node_3d().rotation.y != _owner_faced):
-		if _every == 1 and _kept_up:
+		if _every == 1 and _moved_in - moved < UP_TO_DATE:
 			_come_round(delta)
 		else:
 			_look_that_way()
@@ -976,10 +974,12 @@ func animate(speed: float, delta: float) -> void:
 	var keeps_on := speed == _asked
 	_asked = speed
 	# (Coming round where they stand, they step.)
-	var steps := speed == 0.0 and absf(_behind) > NEEDS_STEPS
-	var goes := ON_THE_SPOT if steps else speed
-	if steps and _pace == 0.0:
-		_phase = 0.6 if _behind < 0.0 else 0.1
+	var goes := speed
+	var steps := _behind != 0.0 and speed == 0.0 and absf(_behind) > NEEDS_STEPS
+	if steps:
+		goes = ON_THE_SPOT
+		if _pace == 0.0:
+			_phase = 0.6 if _behind < 0.0 else 0.1
 	if _pace != goes:
 		_pace = move_toward(_pace, goes, (pick_up if goes > _pace else minf(pick_up, SETTLES)) * delta)
 	if (_pace > RUNS) != _runs:

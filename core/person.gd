@@ -185,6 +185,8 @@ var _sat_out := 0.0  # s
 ## How fast they are going just now (m/s), and the picture they last went on in (see `_eased`).
 var _going := 0.0
 var _went_in := -1
+## Which way they went last, facing it (ZERO: they may look another way).
+var _headed := Vector3.ZERO
 ## Two thirds of a second to any pace; back to a slower one, and to a stop (m/s²).
 const PULLS := 1.6
 const BOLTS := 10.0  # (whoever is frightened)
@@ -525,8 +527,11 @@ func may(next: String) -> bool:
 func go(next: String) -> bool:
 	if not _may[state].has(next):
 		return false
+	_headed = Vector3.ZERO
 	if next in ["call", "stand", "down", "thrown"]:
 		_going = 0.0
+	elif state == "walk":
+		_went_in = Engine.get_process_frames()
 	if state == "call" or next == "call":
 		_body.phoning = next == "call"
 	if next == "down" or next == "thrown":
@@ -1319,9 +1324,8 @@ func _process(delta: float) -> void:
 	var far := to_target.length()
 	var pace := speed * (3.2 if state == "flee" else 1.0)
 	if _going != pace or _wait_axis != "":
-		pace = _eased(pace, far - 0.15 if _wait_axis != "" else INF, delta)
-	else:
 		_went_in = Engine.get_process_frames()
+		pace = _eased(pace, far - 0.15 if _wait_axis != "" else INF, delta)
 	_body.animate(pace, delta)
 	var step := pace * delta
 	if far <= step:
@@ -1352,12 +1356,18 @@ func _process(delta: float) -> void:
 					plan_crossing(options[randi() % options.size()])
 		here = get_position()
 	else:
-		to_target = to_target / far * step if not _abroad else Trunks.past(was, to_target / far * step, WIDE, far, get_instance_id())
-		if Fallen.someone:
-			to_target = Fallen.past(self, was, to_target, far)
+		var goes := to_target / far
+		to_target = goes * step
+		if _abroad or Fallen.someone:
+			if _abroad:
+				to_target = Trunks.past(was, to_target, WIDE, far, get_instance_id())
+			if Fallen.someone:
+				to_target = Fallen.past(self, was, to_target, far)
+			goes = to_target / step if step > 0.0 else Vector3.ZERO
 		here += to_target
-		if to_target != Vector3.ZERO:
+		if goes.dot(_headed) < 0.99999 and to_target != Vector3.ZERO:
 			rotation.y = atan2(-to_target.x, -to_target.z)
+			_headed = goes
 	here.y = _ground_y(here)
 	position = here
 	# (Left out of town, by a chase or a fight or a throw or a car, the way home is over
