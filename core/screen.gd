@@ -62,27 +62,86 @@ static func _look_through(camera: Camera3D) -> void:
 #
 # What is made as you go is made by many (the streets, the people on them, rooms, the railway).
 # Each of them does little in a picture; all of them in the same one are a stumble. So who makes
-# a whole thing asks for the turn, and who builds bit by bit says how long that took and looks
-# what is left (they go by their process_priority: the city, rooms, shade on the ground).
+# a whole thing asks for the turn, and who builds bit by bit asks for a share of what is left of
+# the picture once everything else in it is done (they go by their process_priority: the city, the
+# ground and rooms, shade), and says how long it took. So a picture that is long as it is has
+# nothing built in it, and one that is short all the more.
 
 ## What building may take of a picture before the next one waits for another; what a whole thing
 ## counts for; and how many pictures anyone waits at most.
 const FULL := 0.15
 const TURN := 0.2
 const WAITS := 3
+## So much of the time between two pictures may be filled: what else comes in it, nobody knows.
+const FILLED := 0.9
+## A picture that came after this many times as long as it should: the one before it was late, and
+## this one has that to make up for already.
+const LATE := 1.25
+
+static var _begun := 0  # µs: when this picture was
+static var _begun_in := -1
+static var _is_late := false
+static var _built := 0  # µs: when the last of those who build was done with this picture
+static var _after := 4000.0  # µs: how long all that comes after that takes, mostly the drawing
 
 static var _made_in := -1
 static var _spent := 0.0
 static var _spent_in := -1
 
 
+## Whether pictures have to be there by the clock. They have not where one that takes a second counts as
+## one that took a sixtieth of it (--fixed-fps): those who run the game like that say so.
+static var by_the_clock := true
+
+
+## From here on it is known when each picture is begun, and how long it is drawn.
+static func watch(tree: SceneTree) -> void:
+	tree.physics_frame.connect(_on_begun)
+	tree.process_frame.connect(_on_begun)
+	RenderingServer.frame_post_draw.connect(_on_drawn)
+
+
+## (By the first of its steps; not every picture has one.)
+static func _on_begun() -> void:
+	var picture := Engine.get_process_frames()
+	if picture == _begun_in:
+		return
+	var now := Time.get_ticks_usec()
+	_is_late = now - _begun > between * 1e6 * LATE
+	_begun = now
+	_begun_in = picture
+
+
+static func _on_drawn() -> void:
+	if _built > _begun:
+		_after = lerpf(_after, Time.get_ticks_usec() - _built, 0.1)
+
+
+## So much of this picture (µs) nobody needs, as far as one can tell; less than nothing once it is late.
+static func left() -> float:
+	if not by_the_clock:
+		return between * 1e6 * FILLED
+	return between * 1e6 * FILLED - _after - (Time.get_ticks_usec() - _begun)
+
+
+## How long whoever builds bit by bit may do so in this picture (µs): what is left of it, but no more
+## than `most` of the time between two. Where not even `least` of it is left that is nothing, but after
+## WAITS such pictures all they would have had: `waited` is how many went by.
+static func share(most: float, least: float, waited: int) -> float:
+	var free := minf(between * 1e6 * most, left())
+	if free >= between * 1e6 * least:
+		return free
+	return between * 1e6 * least * (waited + 1) if waited >= WAITS else 0.0
+
+
 ## Whoever makes something that takes long (a person, a car, a room, a piece of a station) asks
 ## first: there is one such thing in a picture, whoever's it is. Asked again in the same
 ## picture it says no: ask again in the next one, not in your next look round (another who
-## looks as often as you would be there first each time).
+## looks as often as you would be there first each time). Nor is there one in a picture that is
+## late as it is, unless there was none for a while.
 static func my_turn() -> bool:
 	var now := Engine.get_process_frames()
-	if now == _made_in:
+	if now == _made_in or (_is_late and by_the_clock and now - _made_in <= WAITS):
 		return false
 	_made_in = now
 	spend(between * 1e6 * TURN)
@@ -93,6 +152,7 @@ static func my_turn() -> bool:
 static func spend(time: float) -> void:
 	_spent = spent() + time
 	_spent_in = Engine.get_process_frames()
+	_built = Time.get_ticks_usec()
 
 
 static func spent() -> float:
@@ -101,7 +161,7 @@ static func spent() -> float:
 
 ## Is there room for more building in this picture? `waited`: how many went by without.
 static func has_room(waited: int) -> bool:
-	return waited >= WAITS or spent() < between * 1e6 * FULL
+	return waited >= WAITS or (spent() < between * 1e6 * FULL and left() > 0.0)
 
 
 ## Pixels to a dp, the size a finger goes by whatever the screen (160 to an inch).

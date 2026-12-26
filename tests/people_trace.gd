@@ -22,6 +22,7 @@ extends SceneTree
 ## with their lines added (`grep -v "^clerk "` and compare; and look that those
 ## lines say "stand" throughout).
 
+const Screen := preload("res://core/screen.gd")
 const STEPS := 8400
 
 
@@ -45,6 +46,7 @@ func _run() -> void:
 		quit(1)
 		return
 	seed(20261207)
+	Screen.by_the_clock = false
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	var game: Node = root.get_node("GameState")  # (an autoload: not a name a script run with -s can use)

@@ -4,6 +4,7 @@ extends RefCounted
 ## (The other parts and the long run play in the three blocks it once was.)
 
 const Buildings := preload("res://core/city_buildings.gd")
+const Screen := preload("res://core/screen.gd")
 const CityPlan := preload("res://core/city_plan.gd")
 const CityLots := preload("res://core/city_lots.gd")
 const Lanes := preload("res://core/lanes.gd")
@@ -269,6 +270,8 @@ func _pieces(at: Vector3) -> Dictionary:
 				what = "what is solid on %s" % _city._making_solid.block["at"]
 			elif not _city._props.is_empty():
 				what = "a prop"
+			elif not _city._apart.is_empty():
+				what = "taking apart what was solid"
 			elif _city._solid_wanted.is_empty() and _city._going.is_empty() and _city._making:
 				what = "step %d of %s" % [_city._making._next, _city._making.block["at"]]
 			var from := Time.get_ticks_usec()
@@ -438,19 +441,25 @@ func _check_layers(t: Node) -> void:
 		pass
 	t.check(houses.size() > 3 and without.is_empty() and waits and dressed.call() > 1 and not _city.wanting(), "the houses in front of you all stand before the small things on them, and it is not all there until those are (%d blocks, %d not yet, %d with small things in the end)" % [houses.size(), without.size(), dressed.call()])
 	_city.unhurried = false
-	for n in 40:
-		_city._allowance(1.0 / 60.0)
-	var on_time: float = _city._allowance(1.0 / 60.0)
-	for n in 20:
-		_city._allowance(0.07)
-	var late: float = _city._allowance(0.07)
-	t.check(late < on_time * 0.3 and late > 0.0, "when pictures come late less is built between them, but never nothing (%.1f ms, %.1f on time)" % [late / 1000.0, on_time / 1000.0])
+	var clock := Screen.by_the_clock
+	Screen.by_the_clock = true
+	_city._waited = 0
+	Screen._begun = Time.get_ticks_usec()
+	var on_time: float = _city._allowance()
+	Screen._begun -= 70000
+	var late: Array[float] = []
+	for n in Screen.WAITS + 1:
+		_city._waited = n
+		late.append(_city._allowance())
+	t.check(late.slice(0, -1).max() == 0.0 and late[-1] > 0.0 and late[-1] / late.size() < on_time * 0.3, "in a picture that is late as it is nothing is built, but never for long (%s ms, %.1f on time)" % [late.map(func(one: float) -> float: return snappedf(one / 1000.0, 0.1)), on_time / 1000.0])
+	_city._waited = 0
 	_city.unhurried = true
 	_city._held = true
-	var dark: float = _city._allowance(0.07)
+	var dark: float = _city._allowance()
 	_city.unhurried = false
 	_city._held = false
-	t.check(dark > on_time and _city._allowance(0.07) <= late, "in the dark after you are put down it takes all the time there is, and in the light no more than before (%.1f ms)" % (dark / 1000.0))
+	t.check(dark > on_time and _city._allowance() == 0.0, "in the dark after you are put down it takes all the time there is, and in the light no more than before (%.1f ms)" % (dark / 1000.0))
+	Screen.by_the_clock = clock
 	_main.quality.apply()
 	_city.settle(_main.player.global_position)
 
@@ -658,7 +667,7 @@ func _check_crossing(t: Node, before: float) -> void:
 
 
 ## The device stops for a second while a block is being finished (a page making its scripts
-## faster does that once, soon after it opens): that is not the city's to pay back.
+## faster does that once, soon after it opens): the city goes on with the next picture.
 func _check_a_stall(t: Node) -> void:
 	_main.player.set_physics_process(false)
 	var box := _plan.bounds()
@@ -675,12 +684,12 @@ func _check_a_stall(t: Node) -> void:
 			break
 		await t.get_tree().process_frame
 	var left: int = _city._wanted.size()
-	var owed: float = -_city._credit
+	var stands: int = _city.built_count()
 	var pictures := 0
-	while _city._credit <= 0.0 and pictures < 900:  # (pictures, not steps: of those there are many at once after it)
+	while _city.built_count() == stands and pictures < 900:  # (pictures, not steps: of those there are many at once after it)
 		await t.get_tree().process_frame
 		pictures += 1
-	t.check(stalled[0] == 1 and left > 0 and owed < 150000.0 and pictures < 900, "when the device stands still for a second in the middle of it, the city does not owe that second (but %.0f ms, and is built on %d pictures later, %d blocks to go)" % [owed / 1000.0, pictures, left])
+	t.check(stalled[0] == 1 and left > 0 and pictures < 900, "when the device stands still for a second in the middle of it, the city does not owe that second (the next block stands %d pictures later, %d to go)" % [pictures, left])
 	_main.player.set_physics_process(true)
 
 

@@ -103,6 +103,7 @@ func _run() -> void:
 	check(Content.regions.has("jakarta"), "Jakarta region present")
 
 	print("== World ==")
+	Screen.by_the_clock = not OS.get_cmdline_user_args().has("--no-clock")
 	_main = load("res://scenes/main.tscn").instantiate()
 	get_tree().root.add_child(_main)
 	hush(_main)  # (tests/parts/street_life.gd looks at that)

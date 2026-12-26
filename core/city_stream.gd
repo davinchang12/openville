@@ -1,7 +1,7 @@
 extends Node3D
 ## A city too big to stand there all at once. What it is (every address, every lamp) is known
 ## from the start (core/city_lots.gd); what you see of it comes and goes around you, a share
-## of each frame's time and less when frames come late (_allowance):
+## of each picture's time where there is that much left of it (_allowance):
 ## - the ground and the streets, all of them, always: next to nothing to draw or to stand on;
 ## - each block in full within `reach` metres (core/city_block.gd), nearest first, freed
 ##   behind you: its small things only once they can be seen, its shadows only where there
@@ -59,18 +59,10 @@ const HURRY := 0.3
 const IN_MENU := 0.5
 const IN_THE_DARK := 1.0
 const FRONT := 45.0
-## Where pictures come late it is less, down to this much of it; but what is missing right in
-## front of you is seen for as long as it is, so that is never put off as far.
-const LEAST := 0.12
-const LEAST_IN_FRONT := 0.25
-## A piece of work is paid back in the pictures after it, but never more than this (µs): no
-## piece takes so long. What does is the device standing still for a moment, and that second
-## is not the city's: it would stay unbuilt for hundreds of pictures.
-const MOST_OWED := 120000
-## Late: this many times as long since the last one as there should be; or this many times
-## as long on average over the last ten or so.
-const LATE := 1.25
-const LATE_ON_AVERAGE := 1.05
+## Where there is less than that left of a picture it is less, but never less than this much on
+## average; and what is missing right in front of you is seen for as long as it is.
+const LEAST := 0.02
+const LEAST_IN_FRONT := 0.06
 ## A surface of a block's mesh has about this many vertices at most on a phone, and where
 ## there are no shadows: to hand a big one over takes too long there.
 const PHONE := 85.0  # (a reach of less is one's)
@@ -115,14 +107,13 @@ var _making: CityBlock
 var _making_layers := 0
 var _making_solid: CitySolids
 var _held := false  # you stay where you were put, whatever is there (core/player.gd `away`)
-var _ease := 1.0  # of the time there is for it, how much it takes: less when pictures come late
-var _behind := 1.0  # how many times as long pictures take as they should, on average
-var _credit := 0.0  # µs of work it may do; less than nothing after a long piece
+var _waited := 0  # so many pictures there was no time left for it
 var _solid_wanted: Array[int] = []
 var _wanted: Array[Vector2i] = []  # (number, which layers of it)
 var _bare := {}  # number -> true: its walls came first, and its small things are due as well
 var _props: Array[Array] = []  # [the Node3D of a block's solids, what is still to be put there]
 var _going: Array[int] = []
+var _apart: Array[Node3D] = []  # what was solid, being taken apart
 var _let_go_in := -1  # the picture the last one went in
 var _nearest_missing := INF
 var _far_left: Array[Array] = []
@@ -337,40 +328,33 @@ func _process(delta: float) -> void:
 		var until := Time.get_ticks_usec() + int(Screen.between * 1e6 * SHARE)
 		while _solid_is_due() and Time.get_ticks_usec() < until:
 			_work()
-	var allowed := _allowance(delta)
-	_credit = minf(_credit + allowed, allowed)
-	if not unhurried:
-		_credit -= Screen.spent()  # (somebody or something else was made in this picture)
-	_all_there = false
+	var allowed := _allowance()
+	_waited = 0 if allowed > 0.0 else _waited + 1
 	var began := Time.get_ticks_usec()
-	while _credit > 0.0:
-		var from := Time.get_ticks_usec()
-		if not _work():
-			_all_there = true
-			break
-		_credit -= mini(Time.get_ticks_usec() - from, MOST_OWED)
+	while Time.get_ticks_usec() - began < allowed:
+		_all_there = not _work()
+		if _all_there or _let_go_in == Engine.get_process_frames():
+			break  # (what is freed is so at the end of the picture, and that takes long as well)
 	Screen.spend(Time.get_ticks_usec() - began)
 
 
-## How long to build in this frame (µs). A piece of work that takes longer is paid back in
-## the next ones. When pictures come late there is less of it at once, and more again only
-## slowly: a device that cannot keep up sees plain houses for longer, not a stumble.
-func _allowance(delta: float) -> float:
-	if unhurried and _held and not gently:
-		return Screen.between * 1e6 * IN_THE_DARK
-	_behind = lerpf(_behind, minf(delta / Screen.between, 2.0), 0.1)
-	if delta > Screen.between * LATE and not unhurried:
-		_ease *= 0.7
-	elif _behind > LATE_ON_AVERAGE and not unhurried:
-		_ease *= 0.95
-	else:
-		_ease += 0.02
-	_ease = clampf(_ease, LEAST_IN_FRONT if _nearest_missing < FRONT else LEAST, 1.0)
-	var share := IN_MENU if unhurried else (HURRY if _nearest_missing < FRONT or gently else SHARE)
-	return Screen.between * 1e6 * share * _ease
+## How long to build in this picture (µs). Where a picture is long as it is there is nothing, for
+## some time: a device that cannot keep up sees plain houses for longer, not a stumble.
+func _allowance() -> float:
+	if unhurried:
+		return Screen.between * 1e6 * (IN_THE_DARK if _held and not gently else IN_MENU)
+	if _nearest_missing < FRONT or gently:
+		return Screen.share(HURRY, LEAST_IN_FRONT, _waited)
+	return Screen.share(SHARE, LEAST, _waited)
 
 
 # --- What is wanted ----------------------------------------------------------------------------
+
+## So many shapes of what goes are taken away in one step, and so many blocks of them may wait for
+## what is missing in front of you.
+const SHAPES := 30
+const FEW := 4
+
 
 ## How far a place is from the near side of a block, about.
 func _off(number: int, at: Vector3) -> float:
@@ -480,6 +464,8 @@ func _work() -> bool:
 		_put_prop()
 	elif not _solid_wanted.is_empty():
 		_begin_solid(_solid_wanted.pop_back())
+	elif not _apart.is_empty() and (_nearest_missing >= FRONT or _apart.size() > FEW):
+		_take_apart()
 	elif not _going.is_empty() and (_sudden or _let_go_in != Engine.get_process_frames()):
 		_let_go(_going.pop_back())
 	elif far_first and (_far_making or not _far_left.is_empty()):
@@ -501,6 +487,8 @@ func _work() -> bool:
 			_bare[number] = true
 		if _making_layers != 0:
 			_making = CityBlock.new(lots, lots.by_number[number], ground_at, _making_layers, PHONE_PIECE if reach < PHONE else (0 if shadows else PIECE))
+	elif not _apart.is_empty():
+		_take_apart()
 	else:
 		worked = false
 	longest_step = maxi(longest_step, Time.get_ticks_usec() - began)
@@ -573,19 +561,30 @@ func _finish() -> void:
 ## (One in a picture: it is taken apart at the end of it, when nobody counts any more how
 ## long that takes.)
 func _let_go(number: int) -> void:
-	_let_go_in = Engine.get_process_frames()
 	if _built.has(number):
 		if _built[number].visible:
 			_parting[number] = true
 			return
+		_let_go_in = Engine.get_process_frames()
 		block_freed.emit(lots.by_number[number]["at"])
 		_built[number].queue_free()
 		_built.erase(number)
 		_layers.erase(number)
 		_bare.erase(number)
 	elif _solid.has(number):
-		_solid[number].queue_free()
+		_apart.append(_solid[number])
 		_solid.erase(number)
+
+
+## Some hundred shapes in one body: all of them at once are a stumble.
+func _take_apart() -> void:
+	var held: Node3D = _apart[-1]
+	var body := held.get_child(0)
+	for n in mini(SHAPES, body.get_child_count()):
+		body.get_child(-1).free()
+	if body.get_child_count() == 0:
+		_apart.pop_back()
+		held.queue_free()
 
 
 ## In full, or what stands in for it: built round you under the title, while the picture is
