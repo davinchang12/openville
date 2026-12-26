@@ -5,6 +5,7 @@ extends RefCounted
 ## See advance().
 
 const GroundShade := preload("res://core/ground_shade.gd")
+const SunShade := preload("res://core/sun_shade.gd")
 const Plants := preload("res://core/plants.gd")
 const Trunks := preload("res://core/trunks.gd")
 const WorldGen := preload("res://core/world_gen.gd")
@@ -61,6 +62,8 @@ const CARD_SQUARES := 8
 var has := PackedByteArray()
 ## One buffer for each square, of the shade under its plants (ground_shade.gd).
 var shades: Array[PackedFloat32Array] = []
+## The crowns of its trees for the shade the sun throws (core/sun_shade.gd): chunk -> of each.
+var crowns: Dictionary = {}
 
 var _gen: RefCounted
 var _piece: Rect2
@@ -440,6 +443,11 @@ func _plant(kind: Plants.Grower, turned: float, big: float, at: Vector3, rise: V
 	var wide := kind.shade * big
 	shades[far].append_array(GroundShade.patch(at + Vector3.UP * 0.17, Vector3(1, rise.x, 0) * wide * 0.15,
 			Vector3(0, rise.y, 1) * wide * 0.15, wide * 0.85, 0.5, SHADES_FAR, minf(kind.trunk * 1.5 / kind.shade, 0.55)))
+	if SunShade.wanted and kind.under.x * big > 0.7:
+		var chunk := SunShade.chunk_of(at)
+		if not crowns.has(chunk):
+			crowns[chunk] = PackedFloat32Array()
+		crowns[chunk].append_array(SunShade.crown(at, wide, kind.under.y * big * tall, (kind.under.z * 2.0 - kind.under.y) * big * tall))
 	var how := PackedFloat32Array([
 		b.x.x, b.y.x, b.z.x, at.x, b.x.y, b.y.y, b.z.y, at.y, b.x.z, b.y.z, b.z.z, at.z,
 		shade * lerpf(0.88, 1.2, one), shade, shade * 0.95, 1.0])

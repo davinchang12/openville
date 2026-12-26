@@ -6,6 +6,8 @@ shader_type spatial;
 // tools/draw_animals.py paints with the same sums.
 
 #include "res://core/screen_color.gdshaderinc"
+#include "res://core/mirrored.gdshaderinc"
+#include "res://core/sunlight.gdshaderinc"
 
 // (Amounts of light, not what a screen shows.)
 uniform vec3 palette[18];
@@ -25,9 +27,11 @@ uniform float shine = 0.25;
 
 varying vec3 first;
 varying vec3 second;
+varying vec3 world;
 varying vec3 paint;  // how far to the second color, how far up it faced, belly and back or not
 
 void vertex() {
+	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float code = floor(COLOR.r * 255.0 + 0.5);
 	float shaded = step(127.5, code);
 	first = palette[int(code - 128.0 * shaded)];
@@ -74,4 +78,7 @@ void fragment() {
 	ALBEDO = to_screen(color);
 	ROUGHNESS = mix(1.0 - shine * 0.6, 0.12, seen);
 	SPECULAR = mix(shine, 0.6, seen);
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	sunny = vec2(sun_at(world.xz, world.y, world.y - shade_now.y, FRAGCOORD.xy), SPECULAR);
+#endif
 }

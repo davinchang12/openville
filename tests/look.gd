@@ -20,7 +20,7 @@ const STAGES := {
 	"studio": [25, 56], "plain": [23, 1], "island": [29, 46], "chase": [69, 111], "buttons": [25, 31], "faces": [51, 119], "people": [45, 110],
 	"poses": [12, 32], "strides": [15, 40], "falls": [45, 160], "falls_wild": [40, 140], "going_down": [70, 200], "moves": [102, 256], "vehicles": [19, 25], "cars": [75, 80], "places": [46, 68], "screens": [52, 141], "air": [37, 50],
 	"weapons_and_arms": [166, 363], "leads": [82, 195], "games": [97, 124], "races": [24, 37], "races_air": [60, 150], "sea": [83, 272], "wild": [48, 53], "country": [50, 70], "districts": [64, 54],
-	"rooms": [67, 153], "shops": [36, 79], "rails": [104, 212], "steps": [62, 1], "skies": [28, 66], "work": [82, 153], "menus": [65, 61], "weather": [60, 170], "street_life": [133, 221], "events": [90, 200], "kerbs": [40, 60], "rain": [45, 150],
+	"rooms": [67, 153], "shops": [36, 79], "rails": [104, 212], "steps": [62, 1], "skies": [28, 66], "work": [82, 153], "menus": [65, 61], "weather": [60, 170], "street_life": [133, 221], "events": [90, 200], "kerbs": [40, 60], "rain": [45, 150], "sunlight": [110, 200],
 	"jakarta": [25, 19],  # (the last one: it puts another city there, for good)
 }
 ## Frames that only lead up to a picture are this much smaller, on the high tier.
@@ -73,6 +73,9 @@ func _shot(shot_name: String, from: Vector3, at: Vector3, fov := 60.0) -> void:
 	var lamps: Node = _main.weather.get_node_or_null("NightLights") if _main.weather else null
 	if lamps:
 		lamps.settle()
+	var by_day := _main.find_child("SunShade", true, false)
+	if by_day:
+		by_day.settle()
 	await _drawn(shot_name)
 	# The same view without the city's own meshes: the difference is what the city costs.
 	var city := _main.get_node_or_null("City") as Node3D
@@ -1695,6 +1698,10 @@ func _jakarta() -> void:
 		parked.setup(world)
 		_main.add_child(parked)
 		_main.systems["parked"] = parked
+	var by_day := _main.find_child("SunShade", true, false)
+	if by_day:
+		by_day.begin(true)
+		by_day._solids_of_villages()
 	await _shot("street_jakarta", Vector3(1.5, 1.9, 30), Vector3(3.0, 2.6, 0), 70)
 	await _shot("street_jakarta_corner", Vector3(47.5, 2.4, 61), Vector3(66, 4.0, 40), 70)
 	_main.day_night.set_time(12.0)

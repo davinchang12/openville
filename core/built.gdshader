@@ -5,8 +5,8 @@ shader_type spatial;
 // (Materials.BUILT), what it shines with at night in CUSTOM0.
 //
 // Plaster has a fine grain, long faint streaks of weather and dirt that gathers toward the
-// ground, as surface.gdshader's kinds do: two texture reads by day, a third for the lamps'
-// light at night, and on HIGH one more for relief. The rest reads none by day.
+// ground, as surface.gdshader's kinds do: two texture reads, a third for the shade by day or for
+// the lamps' light at night, and on HIGH one more for relief. The rest reads only that.
 
 #include "res://core/screen_color.gdshaderinc"
 #include "res://core/lamps.gdshaderinc"
@@ -14,6 +14,7 @@ shader_type spatial;
 #include "res://core/facade.gdshaderinc"
 #include "res://core/wet.gdshaderinc"
 #include "res://core/mirrored.gdshaderinc"
+#include "res://core/sunlight.gdshaderinc"
 #include "res://core/wind.gdshaderinc"
 
 global uniform float city_night;
@@ -132,6 +133,10 @@ void fragment() {
 	float metal = 0.0;
 	float gloss = 0.3;
 	float takes_light = 1.0;  // of the street lamps
+	float sun = 1.0;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	sun = sun_on(world, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), world.y - stands, FRAGCOORD.xy);
+#endif
 	if (made < 0.5) {
 		vec3 side = abs(n);
 		bool flat_face = side.y > max(side.x, side.z);
@@ -153,7 +158,7 @@ void fragment() {
 			if (wet > 0.01) {
 				vec3 toward = normalize(world - CAMERA_POSITION_WORLD);
 				float flat_on = 1.0 - clamp(-toward.y, 0.0, 1.0);
-				shine = mirrored(reflect(toward, vec3(0.0, 1.0, 0.0)), 0.3) * (0.03 + 0.8 * flat_on * flat_on * flat_on * flat_on * flat_on) * mix(wet * 0.4, 0.85, puddle);
+				shine = mirrored_in(reflect(toward, vec3(0.0, 1.0, 0.0)), 0.3, sun) * (0.03 + 0.8 * flat_on * flat_on * flat_on * flat_on * flat_on) * mix(wet * 0.4, 0.85, puddle);
 			}
 #endif
 		} else {
@@ -219,4 +224,7 @@ void fragment() {
 	METALLIC = metal;
 	SPECULAR = gloss;
 	EMISSION = to_screen(shine);
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	sunny = vec2(sun, gloss);
+#endif
 }

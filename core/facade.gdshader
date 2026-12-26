@@ -6,6 +6,8 @@ shader_type spatial;
 
 #include "res://core/screen_color.gdshaderinc"
 #include "res://core/facade.gdshaderinc"
+#include "res://core/mirrored.gdshaderinc"
+#include "res://core/sunlight.gdshaderinc"
 
 global uniform float city_night;
 uniform sampler2D near_blocks : filter_nearest, repeat_disable, hint_default_black;
@@ -97,4 +99,7 @@ void fragment() {
 	METALLIC = glass * 0.4;
 	SPECULAR = mix(0.35, 0.8, glass);
 	EMISSION = to_screen(shine);
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	sunny = vec2(sun_on(world, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), world.y, FRAGCOORD.xy), SPECULAR);
+#endif
 }

@@ -44,7 +44,12 @@ const SHADER := """
 shader_type spatial;
 render_mode unshaded, depth_draw_never, shadows_disabled, cull_disabled, fog_disabled;
 
+#include "res://core/mirrored.gdshaderinc"
+#define NO_LIGHT
+#include "res://core/sunlight.gdshaderinc"
+
 varying float off;
+varying float left;  // of it: in the shade of a house there is less to darken, and a tree has shade of its own
 
 void vertex() {
 	vec4 seen = VIEW_MATRIX * MODEL_MATRIX * vec4(VERTEX, 1.0);
@@ -56,6 +61,8 @@ void vertex() {
 	float nearer = 0.08 + 0.035 * length(MODEL_MATRIX[0].xyz) * (1.0 - COLOR.r);
 	seen.xyz *= 1.0 - min(nearer / max(off, 0.1), 0.2) * (1.0 - level);
 	POSITION = PROJECTION_MATRIX * seen;
+	vec3 middle = MODEL_MATRIX[3].xyz;
+	left = mix(0.5, 1.0, sun_at(middle.xz, middle.y, 0.0, vec2(0.0))) * (COLOR.a >= 2.0 ? 1.0 - 0.5 * shade_now.x : 1.0);
 }
 
 void fragment() {
@@ -65,7 +72,7 @@ void fragment() {
 	float twos = floor(COLOR.a * 0.5);
 	float hollow = twos * 0.01;
 	float round_it = hollow > 0.0 ? smoothstep(hollow * 0.66, hollow, length(UV * 2.0 - 1.0)) : 1.0;
-	float dark = (COLOR.a - twos * 2.0) * round_it * edge * edge * (3.0 - 2.0 * edge) * (1.0 - smoothstep(0.6, 1.0, off / (COLOR.b * 400.0)));
+	float dark = (COLOR.a - twos * 2.0) * left * round_it * edge * edge * (3.0 - 2.0 * edge) * (1.0 - smoothstep(0.6, 1.0, off / (COLOR.b * 400.0)));
 	// (Shade under the sky is blue, not black.)
 	ALBEDO = vec3(0.03, 0.05, 0.1);
 	ALPHA = dark;

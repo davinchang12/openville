@@ -3,6 +3,7 @@ extends RefCounted
 
 const MeshBatcher := preload("res://core/mesh_batcher.gd")
 const Leaves := preload("res://core/leaves.gd")
+const LIT_BY := ["lamp_light", "lamps_here", "shade_near", "shade_far"]
 
 
 func run(t: Node) -> void:
@@ -75,13 +76,17 @@ func _glow(t: Node) -> void:
 ## and while it is wet the hollows water stands in; what it mirrors of the lamps takes two more where that
 ## is, and nothing elsewhere. Of the four of
 ## what has leaves a pixel takes one, if it is of a spray, or two, and the lamps' light. Of the four of a car a pixel takes three: on its plate the signs, elsewhere what a lamp shines with.
+## The shade by day is read once, from one of its two maps, and not where the lamps are but for a minute as the sun
+## goes down and one as it comes up: of those three (LIT_BY) a pixel takes one. Terrain and a track, which know no lamps, have it on top, and
+## so has the sea, but for each point of its net alone.
 ## Of the three of the night's lights a pixel takes two in an image on a wet street, one in what a wheel throws up, and none in a halo or a pool.
 func _reads(t: Node) -> void:
-	for budget in [["built", 3], ["surface", 3, "LEAVES"], ["surface", 4], ["road", 4], ["terrain", 2], ["track", 2], ["night_lights", 3], ["window", 0], ["car_paint", 4], ["person", 1], ["water", 5], ["sky", 3]]:
+	for budget in [["built", 3], ["surface", 3, "LEAVES"], ["surface", 4], ["road", 4], ["terrain", 3], ["track", 3], ["night_lights", 3], ["window", 0], ["car_paint", 4], ["person", 1], ["water", 6], ["sky", 3]]:
 		var code := ""
 		for line: String in (load("res://core/%s.gdshader" % budget[0]).code as String).split("\n"):
 			code += ((load(line.get_slice("\"", 1)) as ShaderInclude).code if line.begins_with("#include") else line) + "\n"
 		var reads := 0
+		var lit_by := 0
 		var without: Array = ["HIGH", "DRESSED"] + budget.slice(2)
 		var within: Array[bool] = []  # (of each #if one is in, whether this is what it takes)
 		for line in code.split("\n"):
@@ -93,6 +98,8 @@ func _reads(t: Node) -> void:
 				within.pop_back()
 			elif not false in within:
 				reads += line.count("texture(") + line.count("textureLod(")
+				lit_by += int(LIT_BY.any(func(map: String) -> bool: return line.contains("(" + map + ",")))
+		reads -= maxi(lit_by - 1, 0)
 		t.check(reads <= budget[1], "%s reads %d textures a pixel at most on phones" % [budget[0], reads])
 
 

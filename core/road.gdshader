@@ -4,7 +4,7 @@ shader_type spatial;
 // cracks, manholes: a picture made at the start, core/street_sheet.gd), and puddles in the
 // rain that have the sky in them. (The lamps and signs that stand on their head in it are drawn
 // over it, by core/night_lights.gdshader: it asks the same hollows where the water stands.)
-// Two texture reads a pixel, a third at night for the lamps, one while it is wet for the hollows,
+// Two texture reads a pixel, a third for the shade by day or for the lamps at night, one while it is wet for the hollows,
 // and on HIGH one for relief.
 //
 // STREET: a city's own (core/street_mesh.gd says of each piece what it is), with all that is
@@ -19,6 +19,7 @@ shader_type spatial;
 #include "res://core/screen_color.gdshaderinc"
 #include "res://core/lamps.gdshaderinc"
 #include "res://core/mirrored.gdshaderinc"
+#include "res://core/sunlight.gdshaderinc"
 #include "res://core/wet.gdshaderinc"
 
 global uniform float city_night;
@@ -313,6 +314,10 @@ void fragment() {
 	SPECULAR = mix(mix(0.35, 0.6, wet), 1.0, puddle);
 	color *= 1.0 - max(wet, puddle) * 0.45 - puddle * 0.15;
 	vec3 shine = vec3(0.0);
+	float sun = 1.0;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	sun = sun_at(at, world.y, 0.0, FRAGCOORD.xy);
+#endif
 	vec3 toward = normalize(world - CAMERA_POSITION_WORLD);
 	vec2 rings = vec2(0.0);
 	if (puddle > 0.1 && air_now.x > 0.05 && blur < 0.05) {
@@ -329,7 +334,7 @@ void fragment() {
 	float drawn_lamps = 1.0;
 	if (city_wet > 0.05) {
 		float edge = pow(1.0 - clamp(-toward.y, 0.0, 1.0), 5.0);
-		shine = mirrored(reflect(toward, normalize(vec3(rings.x * 0.35 + lap.x, 1.0, rings.y * 0.35 + lap.y))), 0.3) * max(0.03 + 0.8 * edge + flood * (0.12 + (lap.x + lap.y) * 0.8), 0.0) * mix(wet * 0.45, mix(0.9, 0.5, clamp(blur * 6.0, 0.0, 1.0)), puddle);
+		shine = mirrored_in(reflect(toward, normalize(vec3(rings.x * 0.35 + lap.x, 1.0, rings.y * 0.35 + lap.y))), 0.3, sun) * max(0.03 + 0.8 * edge + flood * (0.12 + (lap.x + lap.y) * 0.8), 0.0) * mix(wet * 0.45, mix(0.9, 0.5, clamp(blur * 6.0, 0.0, 1.0)), puddle);
 	}
 #endif
 	if (air_now.y > 0.02) {
@@ -355,4 +360,7 @@ void fragment() {
 	}
 	ALBEDO = to_screen(color);
 	EMISSION = to_screen(shine);
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	sunny = vec2(sun, SPECULAR);
+#endif
 }

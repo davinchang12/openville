@@ -1,0 +1,125 @@
+extends RefCounted
+## core/sun_shade.gd: by day houses, trees and awnings throw shade where the picture has no shadow
+## map, on the side it should be at that hour; under cloud there is little of it; and it is
+## worked out a small piece at a time.
+
+const SunShade := preload("res://core/sun_shade.gd")
+const EYES := 1.6
+
+
+func run(t: Node) -> void:
+	var high := Materials.high_quality
+	Materials.high_quality = false  # (as in a browser)
+	var world: Node = await t.world()
+	Materials.high_quality = high
+	var by_day: Node = world.quality.get_node_or_null("SunShade")
+	t.check(by_day != null, "in a browser the city's shade is kept on maps")
+	if by_day == null:
+		return
+	_streets(t, world)
+	_under_cloud(t, world)
+	await _step_by_step(t, world, by_day)
+	_beside_a_tower(t, world)
+	SunShade.begin(false)
+
+
+func _to_sun(world: Node, hour: float) -> Vector3:
+	world.day_night.set_time(hour)
+	return world.day_night.sun.global_basis.z
+
+
+## By itself on a plain.
+func _beside_a_tower(t: Node, world: Node) -> void:
+	SunShade.begin(true)
+	SunShade.add_box(Transform3D(Basis(), Vector3.ZERO), Vector3(20, 60, 20))
+	for one: Array in [[9.0, -1.0, "in the morning", "west"], [16.0, 1.0, "in the afternoon", "east"]]:
+		var to_sun := _to_sun(world, one[0])
+		var way := Vector2(to_sun.x, to_sun.z).normalized()
+		var behind := SunShade.reaches(-way * 25.0, to_sun)
+		var before := SunShade.reaches(way * 25.0, to_sun)
+		t.check(-way.x * one[1] > 0.5, "%s shade falls to the %s" % [one[2], one[3]])
+		t.check(behind > EYES and before < 0.0, "behind a tower you stand in it, before it in the sun (%.1f, %.1f m)" % [behind, before])
+		t.check(behind < 60.0 and SunShade.reaches(-way * 40.0, to_sun) < behind, "and it reaches less far up the further off (%.1f m)" % SunShade.reaches(-way * 40.0, to_sun))
+		var end := 60.0 / SunShade.steepness(to_sun) + 15.0
+		t.check(SunShade.reaches(-way * (end + 5.0), to_sun) < 0.0, "until it ends (%.0f m)" % end)
+
+
+## Every street of the city, a step out from its houses.
+func _streets(t: Node, world: Node) -> void:
+	var doors: Array[Transform3D] = []
+	for block: Dictionary in world.city.lots.by_number:
+		for lot: Dictionary in block["lots"]:
+			doors.append(lot["at"])
+	doors = doors.slice(0, 120)
+	var dark := {}
+	for hour: float in [9.0, 12.3, 16.0]:
+		var to_sun := _to_sun(world, hour)
+		var wrong := 0
+		dark[hour] = []
+		for door in doors:
+			var out := door * Vector3(0, 0, -2.0)
+			var reaches := SunShade.reaches(Vector2(out.x, out.z), to_sun)
+			dark[hour].append(reaches > EYES)
+			var faces := -door.basis.z.normalized()
+			wrong += int(Vector2(faces.x, faces.z).normalized().dot(Vector2(to_sun.x, to_sun.z).normalized()) < -0.5 and SunShade.steepness(to_sun) < 1.5 and reaches < EYES)
+		var count: int = dark[hour].count(true)
+		print("  at %.1f %d of %d doors in the shade" % [hour, count, doors.size()])
+		t.check(wrong == 0, "at %.0f no door is in the sun whose house stands before it (%d)" % [hour, wrong])
+	var changed := 0
+	for k in doors.size():
+		changed += int(dark[9.0][k] != dark[16.0][k])
+	var noon: int = dark[12.3].count(true)
+	t.check(changed > doors.size() / 5, "the shady side in the morning is another than in the afternoon (%d of %d doors)" % [changed, doors.size()])
+	t.check(noon < dark[9.0].count(true) and noon < dark[16.0].count(true), "at noon there is least of it (%d)" % noon)
+
+
+func _under_cloud(t: Node, world: Node) -> void:
+	var gives := {}
+	for sky: String in ["clear", "storm"]:
+		world.weather.at_once(sky)
+		world.day_night.set_time(12.0)
+		world.weather._process(0.0)
+		gives[sky] = world.day_night.sun.light_energy
+	t.check(gives["storm"] < gives["clear"] * 0.4, "under a storm there is little sun to throw any (%.2f, %.2f)" % [gives["storm"], gives["clear"]])
+	world.weather.at_once("clear")
+
+
+func _step_by_step(t: Node, world: Node, by_day: Node) -> void:
+	world.player.global_position = Vector3(0, 0.2, 26)
+	world.day_night.set_time(10.0)
+	await t.frames(5)
+	var all: int = SunShade.TILES * SunShade.TILES * 2
+	var most := [0]
+	var longest := [0.0]
+	var redrawn := func(seconds: float) -> int:
+		var frames := 0
+		for i in int(seconds * 60.0):
+			var was := {}
+			for map: Object in by_day._maps:
+				was[map] = map.drawn.duplicate()
+			by_day.set_process(false)
+			var began := Time.get_ticks_usec()
+			by_day._process(1.0 / 60.0)
+			longest[0] = maxf(longest[0], (Time.get_ticks_usec() - began) / 1000.0)
+			var now := 0
+			var stale := 0
+			for map: Object in by_day._maps:
+				for tile: Vector2i in map.drawn:
+					now += int(not was[map].has(tile) or was[map][tile] != map.drawn[tile])
+					stale += int(by_day._to_sun.angle_to(map.drawn[tile]) > deg_to_rad(1.0))
+				stale += SunShade.TILES * SunShade.TILES - map.drawn.size()
+			most[0] = maxi(most[0], now)
+			frames += 1
+			if stale == 0:
+				break
+			await t.frames(1)
+		return frames
+	var first: int = await redrawn.call(20.0)
+	t.check(first < 1200, "all %d pieces of the maps are there after %d pictures" % [all, first])
+	world.day_night.set_time(16.0)
+	await t.frames(2)
+	var again: int = await redrawn.call(30.0)
+	t.check(again < 1800, "when time jumps they are drawn anew in %d" % again)
+	t.check(most[0] == 1, "never more than one in a picture (%d)" % most[0])
+	print("  the longest of them took %.2f ms here" % longest[0])
+	by_day.set_process(true)

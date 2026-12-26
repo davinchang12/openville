@@ -7,7 +7,8 @@ render_mode cull_disabled, diffuse_lambert_wrap;  // (a frond of a street's tree
 // Plaster, concrete, wood, leaves: a matt surface with a fine grain, long faint streaks of
 // weather and dirt that gathers toward the ground. Textures lie flat on whichever side of
 // the thing a face looks to, so a map takes one read and not triplanar mapping's three:
-// two reads by day, a third for the lamps' light at night, and on HIGH one more for relief.
+// two reads, a third for the shade by day or for the lamps' light at night, and on HIGH one
+// more for relief.
 // Leaves stir in the wind, the more the higher up they are; the sprays of a crown
 // (core/leaves.gd) are drawn out here, and take one read.
 
@@ -16,10 +17,15 @@ render_mode cull_disabled, diffuse_lambert_wrap;  // (a frond of a street's tree
 #ifdef LEAVES
 #include "res://core/wind.gdshaderinc"
 #include "res://core/leaves.gdshaderinc"
+#ifdef BY_VERTEX
+#define SUN_WRAPS
+#endif
+#define SUN_SHINES_THROUGH
 #else
-#include "res://core/mirrored.gdshaderinc"
 #include "res://core/wet.gdshaderinc"
 #endif
+#include "res://core/mirrored.gdshaderinc"
+#include "res://core/sunlight.gdshaderinc"
 
 global uniform float city_night;
 
@@ -137,6 +143,14 @@ void fragment() {
 	ROUGHNESS = rough;
 	SPECULAR = 0.3;
 	vec3 shine = vec3(0.0);
+	float sun = 1.0;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+#ifdef LEAVES
+	sun = sun_at(world.xz, world.y, world.y, FRAGCOORD.xy);
+#else
+	sun = sun_on(world, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), world.y, FRAGCOORD.xy);
+#endif
+#endif
 #ifndef LEAVES
 	if (slab > 0.0 && flat_face && city_wet > 0.02) {
 		// Paving is darker in the rain and dries in patches. In its hollows stands the sky.
@@ -148,7 +162,7 @@ void fragment() {
 #ifndef HIGH
 		vec3 toward = normalize(world - CAMERA_POSITION_WORLD);
 		float edge = pow(1.0 - clamp(-toward.y, 0.0, 1.0), 5.0);
-		shine = mirrored(reflect(toward, vec3(0.0, 1.0, 0.0)), 0.3) * (0.03 + 0.8 * edge) * mix(wet * 0.3, 0.8, puddle);
+		shine = mirrored_in(reflect(toward, vec3(0.0, 1.0, 0.0)), 0.3, sun) * (0.03 + 0.8 * edge) * mix(wet * 0.3, 0.8, puddle);
 #endif
 	}
 #endif
@@ -183,4 +197,7 @@ void fragment() {
 	shine += color * vec3(0.05, 0.055, 0.075) * city_night;
 #endif
 	EMISSION = to_screen(shine);
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	sunny = vec2(sun, SPECULAR);
+#endif
 }

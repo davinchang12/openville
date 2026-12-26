@@ -10,6 +10,8 @@ const CityLots := preload("res://core/city_lots.gd")
 const CityBlock := preload("res://core/city_block.gd")
 const MeshBatcher := preload("res://core/mesh_batcher.gd")
 const Buildings := preload("res://core/city_buildings.gd")
+const Shophouse := preload("res://core/shophouse.gd")
+const SunShade := preload("res://core/sun_shade.gd")
 
 ## Blocks each way in a square.
 const SQUARE := 4
@@ -113,14 +115,36 @@ func _add_block(b: Dictionary) -> void:
 	for lot: Dictionary in b["lots"]:
 		for m: Dictionary in Buildings.masses(lot):
 			if not m.get("close", false):
+				if SunShade.wanted:
+					SunShade.add_mass(lot["at"], m)
 				_mass(lot["at"], m, int(m.get("own", lot["own"])), number, String(lot["kind"]) in ["shop", "hall"])
+		if SunShade.wanted:
+			_over_the_door(lot, _lots.style_of(b["district"]))
 	var palms: bool = "palm" in _lots.style_of(b["district"]).get("street_trees", []) or b["shore"] == "beach" or b["shore"] == "marina"
 	var crown := Transform3D(Basis.from_scale(Vector3(4.6, 2.4, 4.6)), Vector3(0, 7.3, 0)) if palms else Transform3D(Basis.from_scale(Vector3(4.4, 4.6, 4.4)), Vector3(0, 4.9, 0))
 	var stem := Transform3D(Basis.from_scale(Vector3(0.3, 7.4, 0.3) if palms else Vector3(0.36, 3.6, 0.36)), Vector3.ZERO)
 	for tree: Array in b["trees"]:
+		if SunShade.wanted:
+			SunShade.add_tree(tree[0], palms)
 		var at := Transform3D(Basis(), tree[0])
 		_shape(_unit("stem"), at * stem, Color("a08d72") if palms else Color("7a5c42"), plain, Transform2D(), _trees)
 		_shape(_unit("fronds" if palms else "lump"), at * crown, Color("5d8f3c") if palms else Color("4a7a38"), plain, Transform2D(), _trees)
+
+
+## What hangs over the pavement before a house, for its shade.
+func _over_the_door(lot: Dictionary, style: Dictionary) -> void:
+	var at: Transform3D = lot["at"]
+	var wide: float = lot["w"]
+	match String(lot["kind"]):
+		"shop", "hall":
+			if Shophouse.look_at_place(style, at.origin)["canopy"] in ["slab", "awning"]:
+				SunShade.add_box(at * Transform3D(Basis(), Vector3(0, 2.5, -0.55)), Vector3(wide, 0.7, 1.4), 2.5, 0.92)
+		"hotel":
+			SunShade.add_box(at * Transform3D(Basis(), Vector3(0, 3.66, -1.2)), Vector3(wide - 0.3, 0.34, 3.0), 3.66, 0.92)
+		"club":
+			SunShade.add_box(at * Transform3D(Basis(), Vector3(0, 3.1, -0.9)), Vector3(6.4, 0.4, 2.4), 3.1, 0.92)
+		"showroom":
+			SunShade.add_box(at * Transform3D(Basis(), Vector3(0, float(lot["tall"]) - 1.3, -0.8)), Vector3(wide, 1.3, 1.8), float(lot["tall"]) - 1.3, 0.92)
 
 
 func _mass(at: Transform3D, m: Dictionary, own: int, number: int, shops: bool) -> void:
