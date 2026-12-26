@@ -20,6 +20,7 @@ func _initialize() -> void:
 			all.append(how)
 			k += 1
 	var least := {}
+	var whose := ""
 	for go in GOES:
 		var took := {"far": 0.0, "near": 0.0, "longest near step": 0.0, "kept for everybody": 0.0}
 		_forget(body)
@@ -37,15 +38,19 @@ func _initialize() -> void:
 			var one: RefCounted = body.begin(how)
 			var done := false
 			while not done:
+				var piece: String = str(one.left[0]) if not one.left.is_empty() else "the mesh"
 				from = Time.get_ticks_usec()
 				done = body.go_on(one)
 				var now := float(Time.get_ticks_usec() - from)
 				took["near"] += now / all.size()
+				if now > took["longest near step"]:
+					whose = piece
 				took["longest near step"] = maxf(took["longest near step"], now)
 		for what: String in took:
 			least[what] = minf(least.get(what, INF), took[what])
 	for what: String in least:
 		print("BENCH %s: %.2f ms" % [what, least[what] / 1000.0])
+	print("BENCH the longest was (about) %s" % whose)
 	_forget(body)
 	var sums := {"far": 0, "far second": 0, "far third": 0, "near": 0, "most far": 0, "most near": 0, "points near": 0}
 	for how in all:

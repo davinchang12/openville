@@ -100,12 +100,13 @@ const FALLS := {
 		[1.822, 0, 0.014, 0.0110, 0.0920, 0.106, 2.0, 2, -0.06]],
 }
 
+const MANY := 190  # (`_many`: in one step)
 const SIDES := {"rows": [[0.02, 62, 298, 17], [0.24, 58, 302, 17]], "go": Vector3(0.0, -1.0, 0.35), "long": 0.040, "wide": 0.030, "thick": 0.004, "lift": 0.0065, "steps": 2, "low": true}
 const DRAWN := {"rows": [[0.0, 0, 360, 30], [0.34, 0, 360, 18]], "to": Vector3(0.0, 1.712, 0.110), "long": 0.20, "wide": 0.030, "thick": 0.0045, "base": -0.005, "lift": 0.006, "steps": 5, "low": true}
 const DRAWN_UP := {"rows": [[0.0, 0, 360, 28], [0.34, 0, 360, 18]], "to": Vector3(0.0, 1.776, 0.050), "long": 0.19, "wide": 0.030, "thick": 0.0045, "base": -0.005, "lift": 0.006, "steps": 6}
 const STYLES := {
 	"short": {"cap": "short", "far": ["short", ""], "lies": 0, "combs": [SIDES,
-		{"rows": [[0.50, 40, 320, 13], [0.72, 0, 360, 12], [0.92, 0, 360, 7]], "go": Vector3(0.9, 0.0, -0.25), "part": -0.035, "long": 0.062, "wide": 0.032, "thick": 0.007, "lift": 0.010, "wild": 0.25, "steps": 4},
+		{"rows": [[0.50, 40, 320, 13], [0.72, 0, 360, 12], [0.92, 0, 360, 7]], "go": Vector3(0.9, 0.0, -0.25), "part": -0.035, "long": 0.062, "wide": 0.032, "thick": 0.007, "lift": 0.008, "keeps": 1.0, "wild": 0.25, "steps": 4},
 		{"rows": [[0.03, -56, 56, 15], [0.20, -50, 50, 11], [0.38, -46, 46, 8]], "go": Vector3(0.75, 0.75, 0.15), "part": -0.035, "long": 0.058, "wide": 0.021, "thick": 0.007, "lift": 0.012, "wild": 0.45, "steps": 4}]},
 	"crop": {"cap": "crop", "far": ["crop", ""], "lies": 0, "combs": []},
 	"textured": {"cap": "loose", "far": ["loose", ""], "lies": 0, "combs": [SIDES,
@@ -113,7 +114,7 @@ const STYLES := {
 		{"rows": [[0.14, -58, 58, 13], [0.36, -50, 50, 9]], "go": Vector3(0.25, -0.35, -0.8), "long": 0.052, "wide": 0.023, "thick": 0.008, "lift": 0.014, "drop": 0.22, "wild": 0.5, "steps": 4, "loose": true}]},
 	"swept": {"cap": "swept", "far": ["swept", ""], "lies": 1, "combs": [
 		{"rows": [[0.02, 62, 298, 15], [0.26, 52, 308, 15]], "go": Vector3(0.0, -0.35, 1.0), "long": 0.058, "wide": 0.030, "thick": 0.005, "lift": 0.004, "steps": 4, "low": true},
-		{"rows": [[0.04, -56, 56, 10], [0.28, -50, 50, 9], [0.55, -60, 60, 8], [0.80, -90, 90, 6]], "go": Vector3(0.12, 0.65, 0.8), "long": 0.105, "wide": 0.031, "thick": 0.009, "lift": 0.024, "wild": 0.12, "steps": 6}]},
+		{"rows": [[0.04, -56, 56, 10], [0.28, -50, 50, 9], [0.55, -60, 60, 8], [0.80, -90, 90, 6]], "go": Vector3(0.12, 0.65, 0.8), "long": 0.105, "wide": 0.031, "thick": 0.009, "lift": 0.020, "wild": 0.12, "steps": 6}]},
 	"slick": {"cap": "slick", "far": ["slick", ""], "lies": 1, "combs": [
 		{"rows": [[0.0, 0, 360, 26], [0.24, 0, 360, 22], [0.50, 0, 360, 16], [0.78, 0, 360, 9]], "go": Vector3(0.0, 0.05, 1.0), "long": 0.088, "wide": 0.031, "thick": 0.004, "lift": 0.006, "wild": 0.06, "steps": 4, "low": true}]},
 	"curls": {"cap": "curls", "far": ["curls", ""], "lies": 2, "combs": [
@@ -122,7 +123,7 @@ const STYLES := {
 	"afro": {"cap": "afro", "far": ["afro", ""], "lies": 2, "combs": [
 		{"rows": [[0.02, 44, 316, 16], [0.14, 0, 360, 22], [0.31, 0, 360, 21], [0.49, 0, 360, 17], [0.67, 0, 360, 13], [0.85, 0, 360, 8], [1.0, 0, 360, 1]], "tuft": 0.0205, "thick": 0.018, "base": 0.025, "wild": 0.35}]},
 	"dreads": {"cap": "crop", "far": ["full", "bob"], "lies": 0, "combs": [
-		{"rows": [[0.05, 55, 305, 15], [0.24, 0, 360, 17], [0.48, 0, 360, 14], [0.72, 0, 360, 10], [0.92, 0, 360, 6]], "go": Vector3(1.0, 0.1, 0.35), "long": 0.185, "wide": 0.0135, "thick": 0.011, "drop": 0.80, "lift": 0.014, "out": 0.1, "wild": 0.25, "steps": 6, "loose": true, "low": true, "blunt": true}]},
+		{"rows": [[0.05, 55, 305, 15], [0.24, 0, 360, 17], [0.48, 0, 360, 14], [0.72, 0, 360, 10], [0.92, 0, 360, 6]], "go": Vector3(1.0, 0.1, 0.35), "part": 0.004, "long": 0.185, "wide": 0.0135, "thick": 0.011, "drop": 0.80, "lift": 0.014, "out": 0.1, "wild": 0.25, "steps": 6, "loose": true, "low": true, "blunt": true}]},
 	"crest": {"cap": "crop", "far": ["crop", "crest"], "lies": 0, "combs": [
 		{"rows": [[0.06, -9, 9, 4], [0.36, -10, 10, 4], [0.64, -14, 14, 4], [0.92, -40, 40, 4], [0.90, 160, 200, 4], [0.60, 170, 190, 4], [0.30, 172, 188, 4]], "go": Vector3(0.0, 0.8, 0.45), "long": 0.075, "wide": 0.030, "thick": 0.014, "lift": 0.0, "keeps": 0.0, "out": 1.6, "wild": 0.2, "steps": 4, "loose": true}]},
 	"thin": {"cap": "", "far": ["", ""], "lies": 0, "combs": [
@@ -136,7 +137,7 @@ const STYLES := {
 		{"rows": [[0.36, -60, 60, 10], [0.60, 0, 360, 13], [0.86, 0, 360, 8]], "go": Vector3(-0.9, -0.1, -0.55), "long": 0.088, "wide": 0.030, "thick": 0.008, "drop": 0.12, "lift": 0.012, "wild": 0.22, "steps": 5, "loose": true}]},
 	"long": {"cap": "parted", "far": ["parted", "long"], "lies": 0, "combs": [
 		{"rows": [[0.06, 96, 264, 11], [0.32, 66, 294, 15], [0.62, 28, 332, 15]], "go": Vector3(0.8, -0.3, 0.75), "part": 0.018, "long": 0.42, "wide": 0.040, "thick": 0.008, "drop": 0.64, "lift": 0.013, "wild": 0.10, "steps": 7, "loose": true, "low": true},
-		{"rows": [[0.42, -44, 44, 8], [0.88, 0, 360, 10]], "go": Vector3(1.0, 0.05, 0.75), "part": 0.018, "long": 0.36, "wide": 0.034, "thick": 0.007, "drop": 0.34, "lift": 0.014, "wild": 0.10, "steps": 7, "loose": true}]},
+		{"rows": [[0.42, -44, 44, 8], [0.88, 0, 360, 10]], "go": Vector3(1.0, 0.05, 0.75), "part": 0.018, "long": 0.36, "wide": 0.034, "thick": 0.007, "drop": 0.34, "lift": 0.012, "keeps": 0.97, "wild": 0.10, "steps": 7, "loose": true}]},
 	"bangs": {"cap": "gathered", "far": ["parted", "long"], "lies": 0, "combs": [
 		{"rows": [[0.06, 78, 282, 13], [0.34, 58, 302, 16], [0.70, 0, 360, 16], [0.93, 0, 360, 8]], "go": Vector3(0.9, -0.5, 0.35), "long": 0.36, "wide": 0.040, "thick": 0.008, "drop": 0.48, "lift": 0.012, "wild": 0.08, "steps": 7, "loose": true, "low": true},
 		{"rows": [[0.40, -50, 50, 11]], "go": Vector3(0.06, -0.4, -1.0), "long": 0.078, "wide": 0.026, "thick": 0.006, "drop": 0.30, "lift": 0.011, "wild": 0.08, "steps": 4, "loose": true}]},
@@ -230,6 +231,9 @@ static func _cap(out: RefCounted, kind: String, around: int, rows: Array, hat: b
 			off *= much
 			if r > 0:
 				p += _outward(p) * (minf(off, 0.004) if hat else off)
+			else:
+				# (Beside the nape a neck is not as round as that.)
+				p -= _outward(p) * 0.004 * exp(-pow((c + 0.70) / 0.20, 2.0))
 			out.points[first + r * around + i] = p
 	if not hat:
 		# (The point the crown is closed with.)
@@ -397,6 +401,7 @@ static func _lock(out: RefCounted, comb: Dictionary, root: Vector3, dice: Random
 	var began := dice.randf_range(0.0, TAU)
 	var wide: float = float(comb["wide"]) * dice.randf_range(0.85, 1.15)
 	var thick: float = comb["thick"]
+	var out_by: float = comb.get("out", 0.0)
 	var loose: bool = comb.get("loose", false)
 	var blunt: bool = comb.get("blunt", false)
 	var close: float = comb.get("close", 0.0)
@@ -411,8 +416,10 @@ static func _lock(out: RefCounted, comb: Dictionary, root: Vector3, dice: Random
 		way = comb.get("go", Vector3.DOWN)
 		if comb.has("part"):
 			way.x *= signf(root.x - float(comb["part"]))
+			# (Behind the crown there is no parting: from there it falls.)
+			way = way.lerp(Vector3(0.0, -0.9, 0.3), smoothstep(0.015, 0.060, root.z))
 	way = way.normalized() + spread + Vector3(dice.randf_range(-1, 1), dice.randf_range(-1, 1), dice.randf_range(-1, 1)) * wild * 0.5
-	way = (way - out_of * way.dot(out_of) * 0.9).normalized() + out_of * float(comb.get("out", 0.0))
+	way = (way - out_of * way.dot(out_of) * 0.9).normalized() + out_of * out_by
 	way = way.normalized()
 	var spine := PackedVector3Array([root])
 	var p := root
@@ -425,9 +432,14 @@ static func _lock(out: RefCounted, comb: Dictionary, root: Vector3, dice: Random
 		else:
 			var on := float(k + 1) / steps
 			var off := lift * sin(PI * minf(on * 0.8 + 0.12, 1.0))
+			if absf(p.x) > 0.045:
+				off *= lerpf(0.4, 1.0, maxf(smoothstep(-0.055, -0.010, p.z), smoothstep(1.685, 1.710, p.y)))  # (at the temples it lies closer)
+			# (And behind the crown, where nothing blows it about.)
+			var behind := smoothstep(0.01, 0.06, p.z) * smoothstep(1.60, 1.66, p.y) if curl == 0.0 and out_by == 0.0 else 0.0
+			off *= 1.0 - 0.6 * behind
 			if close > 0.0:
 				p.x = close * tanh(p.x / close)
-			p = _clear_of(_down_to(p, off, comb.get("keeps", 0.85)) if to == null else p, off)
+			p = _clear_of(_down_to(p, off, lerpf(comb.get("keeps", 0.85), 1.0, behind)) if to == null else p, off)
 		way = (p - spine[k]).normalized()
 		if about != null:
 			way = (way + (((about as Vector3) - p).normalized()) * 0.4).normalized()
@@ -503,10 +515,15 @@ static func pieces(style: String, hat: bool, near: bool) -> Array:
 			var seen: bool = style in ["crop", "slick", "tail", "bun", "plait", "knot", "crest", "dreads", "braids"]
 			out.append(["_cap", how["cap"], 32 if (how["combs"] as Array).is_empty() else 24, seen, hat])
 		if style in ["bun", "plait"] or (style == "knot" and not hat):
-			out.append(["_locks", style, 0, hat])
+			out.append(["_locks", style, 0, hat, 0])
 		for k in (how["combs"] as Array).size():
 			if not hat or how["combs"][k].get("low", false):
-				out.append(["_locks", style, k + 1, hat])
+				# (Where there are many, in two goes: no step takes long.)
+				if not hat and _many(how["combs"][k]) > MANY:
+					out.append(["_locks", style, k + 1, hat, 1])
+					out.append(["_locks", style, k + 1, hat, 2])
+				else:
+					out.append(["_locks", style, k + 1, hat, 0])
 		return out
 	var far: Array = how["far"]
 	if far[0] != "":
@@ -514,6 +531,14 @@ static func pieces(style: String, hat: bool, near: bool) -> Array:
 	if far[1] != "" and not (hat and far[1] in ["bun", "knot", "crest"]):
 		out.append(["_fall", far[1]])
 	return out
+
+
+## How many bends the locks of a comb have together.
+static func _many(comb: Dictionary) -> int:
+	var out := 0
+	for row: Array in comb["rows"]:
+		out += int(row[3]) * int(comb.get("steps", 4))
+	return out if (comb["rows"] as Array).size() > 1 else 0
 
 
 ## What covers the skull: with 16 points round it for the body from afar, with more for the other.
@@ -533,7 +558,8 @@ static func cap(kind: String, around: int, seen: bool, hat: bool, part_of_scalp:
 
 
 ## What is tied behind (0), or one of the combs of a cut.
-static func piece(style: String, which: int, hat: bool, part_of_body: float) -> RefCounted:
+## `half`: 1 or 2, of its rows every other one.
+static func piece(style: String, which: int, hat: bool, half: int, part_of_body: float) -> RefCounted:
 	var out := Loft.new()
 	out.note = 1.0
 	if which == 0:
@@ -548,8 +574,11 @@ static func piece(style: String, which: int, hat: bool, part_of_body: float) -> 
 	var comb: Dictionary = STYLES[style]["combs"][which - 1]
 	if hat and comb.has("rows"):
 		comb = comb.merged({"rows": (comb["rows"] as Array).filter(func(row: Array) -> bool: return row[0] < 0.35)}, true)
+	if half > 0:
+		var rows: Array = comb["rows"]
+		comb = comb.merged({"rows": range(half - 1, rows.size(), 2).map(func(k: int) -> Array: return rows[k])}, true)
 	var dice := RandomNumberGenerator.new()
-	dice.seed = hash([style, which])
+	dice.seed = hash([style, which, half])
 	_grown(out, comb, dice, part_of_body)
 	return out
 

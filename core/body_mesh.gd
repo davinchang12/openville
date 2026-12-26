@@ -464,7 +464,7 @@ static func _make(one: Array) -> RefCounted:
 		"_ears":
 			return Head.ears(one[1], SKIN)
 		"_locks":
-			return Hair.piece(one[1], one[2], one[3], HAIR)
+			return Hair.piece(one[1], one[2], one[3], one[4], HAIR)
 		"_cap":
 			return Hair.cap(one[1], one[2], one[3], one[4], SCALP)
 		"_fall":
@@ -813,6 +813,10 @@ static func _worn(woman: bool, top: String, tucked: bool, under := false) -> Arr
 			more = float(ease[2]) * 0.25
 		for k in [3, 4, 5]:
 			row[k] += more
+		if under and float(row[0]) > 1.44:
+			# (Inside the collar of what is open over it: only its front is seen.)
+			row[3] -= 0.005
+			row[5] -= 0.008
 	if how["collar"] == "" and not under:
 		# (It ends where the neck begins, and there is no edge to be seen between the two.)
 		rows[-1] = [1.5050 if not woman else 1.5000, 0, 0.004, 0.0555 if not woman else 0.0475, 0.0385 if not woman else 0.0340, 0.0675 if not woman else 0.0605, 1.12, 0, 0.26]
@@ -921,7 +925,9 @@ static func _top(woman: bool, top: String, tucked: bool, near: bool) -> Loft:
 		for n in range(first, first + rows.size() * around):
 			var p := out.points[n]
 			if p.y > 1.445 and p.z < 0.0 and absf(p.x) < 0.058:
-				p.z = lerpf(p.z, maxf(p.z, lerpf(-0.028, -0.076, smoothstep(1.472, 1.446, p.y))), smoothstep(0.058, 0.042, absf(p.x)))
+				# (Behind the skin of the neck, which is round.)
+				var throat := minf(0.0, 10.5 * p.x * p.x - 0.028)
+				p.z = lerpf(p.z, maxf(p.z, lerpf(throat, -0.076, smoothstep(1.472, 1.446, p.y))), smoothstep(0.058, 0.046, absf(p.x)))
 				out.points[n] = p
 	if open:
 		_opened(out, first, rows.size(), around, how["collar"] == "lapel")
@@ -954,6 +960,10 @@ static func _opened(out: Loft, first: int, rows: int, around: int, buttoned: boo
 			var p := out.points[first + r * around + side]
 			# (Wider apart from the chest down.)
 			p.x *= lerpf(1.55, 1.0, smoothstep(1.02, 1.42, p.y)) if not buttoned else 0.30 + (2.2 * (1.115 - p.y) if p.y < 1.115 else 2.6 * (p.y - 1.115))
+			if buttoned and p.y > 1.445:
+				# (And from the collarbones on it goes apart to the ends of the collar.)
+				p.x *= 1.0 + 14.0 * (p.y - 1.445)
+				p.z += 0.22 * (p.y - 1.445)
 			p.z -= 0.004
 			out.points[first + r * around + side] = p
 			edge.append(p)
@@ -1120,7 +1130,7 @@ static func _collar(woman: bool, top: String, kind: String) -> Loft:
 ## A collar that stands up at the neck and is folded down over the shoulders, its two points in
 ## front.
 static func _folded(out: Loft, neck: Array, kind: String) -> void:
-	var gap: float = {"shirt": 0.16, "shirt_open": 0.42, "camp": 0.50, "lapel": 0.62}[kind]
+	var gap: float = {"shirt": 0.40, "shirt_open": 0.42, "camp": 0.50, "lapel": 0.62}[kind]
 	var stands := 0.024 if kind != "camp" else 0.014
 	var lines: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array(), PackedVector3Array(), PackedVector3Array(), PackedVector3Array()]
 	var many := 24
@@ -1157,7 +1167,7 @@ static func _lapels(out: Loft, rows: Array, long: bool) -> void:
 			var deep := lerpf(front[at][4], front[at + 1][4], share)
 			var z := lerpf(front[at][2], front[at + 1][2], share)
 			# (Narrow where it begins, widest under the notch.)
-			var inner := lerpf(0.034, 0.022, on)
+			var inner := lerpf(0.034, 0.042 if long else 0.022, on)
 			var width := (0.058 if long else 0.040) * smoothstep(0.0, 0.70, on) * (1.0 if on < 0.90 else 0.62) + 0.004
 			var line := PackedVector3Array()
 			for n in 3:

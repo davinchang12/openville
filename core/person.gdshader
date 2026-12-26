@@ -655,7 +655,7 @@ void fragment() {
 					float collar = p.y - (ahead ? 1.428 + 0.85 * abs(front.x - 0.036) : 1.466);
 					float low = style == 7.0 ? 1.385 : 1.418;
 					if (ahead) {
-						float neck = front.x - max(0.0, (p.y - low) * (style == 7.0 ? 0.55 : 0.36));
+						float neck = front.x - clamp((p.y - low) * (style == 7.0 ? 0.55 : 0.36), 0.0, style == 7.0 ? 0.029 : 0.0235); // (no wider than the collar is open)
 						color = mix(color, style == 3.0 ? vec3(0.02) : bare * mix(0.86, 0.56, smoothstep(1.440, 1.474, p.y)), inside(neck, pixel) * step(low, p.y) * step(style, 19.5));
 						float buttoned = style == 11.0 ? step(1.330, p.y) : 1.0;
 						color *= 1.0 - 0.28 * inside(abs(front.x - 0.014) - 0.0010, pixel) * step(p.y, 1.42) * buttoned;
