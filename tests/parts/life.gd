@@ -6,7 +6,6 @@ extends RefCounted
 const Strangers := preload("res://core/strangers.gd")
 const CastMember := preload("res://core/cast_member.gd")
 const Humanoid := preload("res://core/humanoid.gd")
-const HandProps := preload("res://core/hand_props.gd")
 const WeaponPickup := preload("res://core/weapon_pickup.gd")
 
 ## A bit of pavement by a road none of the region's own cars stand in; it goes on up and down (Z).
@@ -193,7 +192,7 @@ func _towel() -> void:
 	one.do({"way": [PAVEMENT + Vector3(0, 0, -0.5)], "pose": "sunbathe", "prop": "towel", "face": 0.7, "seconds": 2.0})
 	await _until(4.0, func() -> bool: return one._body.pose == "sunbathe")
 	await _t.frames(40)
-	var laid: Node3D = one._body.get_node_or_null(HandProps.SPREAD)
+	var laid: Node3D = one._body.get_node_or_null(^"Laid")
 	var flat: bool = laid != null and laid.visible and absf(laid.global_basis.z.normalized().y) > 0.9
 	var lay := laid.global_transform if laid else Transform3D.IDENTITY
 	var moved := 0.0
