@@ -522,10 +522,16 @@ func _take_cars_back() -> int:
 	return count
 
 
-## Health ran out: the player wakes up outside the hospital two hours later, patched up
-## for a fee. The police forget about them.
+## Health ran out: the player goes down where they are (core/going_down.gd), and wakes up outside
+## the hospital two hours later, patched up for a fee. The police forget about them.
 func wasted() -> void:
-	_wake_up.call_deferred()
+	_go_down.call_deferred()
+
+
+func _go_down() -> void:
+	var moment: Node = systems["going_down"]
+	if not moment.on and not moment.go_down(_wake_up):
+		_wake_up()
 
 
 func _wake_up() -> void:
@@ -542,16 +548,26 @@ func _wake_up() -> void:
 	GameState.taken_out.emit("wasted")
 
 
-## Arrested: a fine per star, an hour at the station, out the front door.
-func busted() -> void:
-	_on_busted.call_deferred()
+## Arrested, by `by` where somebody in particular does it: cuffed and led off (core/going_down.gd),
+## then a fine per star, an hour at the station, out the front door.
+func busted(by: Node3D = null) -> void:
+	_taken_by.call_deferred(by)
 
 
-func _on_busted() -> void:
-	if wanted.stars == 0:
+func _taken_by(by: Variant) -> void:
+	var moment: Node = systems["going_down"]
+	if wanted.stars == 0 or moment.on:
 		return
 	var car: Node3D = player.vehicle
-	if car:
+	if not moment.be_taken(by if is_instance_valid(by) else null, car, _on_busted.bind(car)):
+		_on_busted(car)
+
+
+func _on_busted(drove: Variant) -> void:
+	if wanted.stars == 0:
+		return
+	var car: Node3D = drove if is_instance_valid(drove) else null
+	if player.vehicle:
 		player.exit_vehicle()
 	var fine := mini(GameState.money, wanted.stars * int(region.get("police", {}).get("fine_per_star", 100)))
 	GameState.try_spend(fine)

@@ -699,6 +699,8 @@ func _far_off() -> bool:
 ## What whoever drives asks of it: the pedals (-1 to 1), the wheel (+ to the left) and the
 ## handbrake (above 0: pulled).
 func _controls() -> Vector3:
+	if driver and driver.get("away"):
+		return Vector3.ZERO  # (slumped over it: core/going_down.gd)
 	return Vector3(Input.get_axis("move_back", "move_forward"), Input.get_axis("move_right", "move_left"),
 			1.0 if Input.is_action_pressed("handbrake") else 0.0)
 

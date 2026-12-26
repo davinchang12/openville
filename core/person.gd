@@ -1213,7 +1213,7 @@ func _brawl(delta: float) -> bool:
 					_back_to_walking()
 				return false
 			_punch_cool -= delta
-			var gone: bool = not is_instance_valid(_foe) or _foe.get("vehicle") != null or _foe.get("state") == "down"
+			var gone: bool = not is_instance_valid(_foe) or _foe.get("vehicle") != null or _foe.get("state") == "down" or (_foe.is_in_group("player") and GameState.health <= 0.0)
 			if gone or _state_time <= 0.0 or _foe.global_position.distance_to(global_position) > 15.0:
 				_back_to_walking()
 				return false
@@ -1562,6 +1562,12 @@ func _out_of_town() -> bool:
 
 func _chase(delta: float) -> void:
 	var player: Node3D = _wanted.world.player
+	if _wanted.over:
+		# (You are down, or one of them has you, whom core/going_down.gd leads: the others look on.)
+		if _wanted.held_by != self:
+			_face((_wanted.player_position() - global_position) * Vector3(1, 0, 1))
+			_body.animate(0.0, delta)
+		return
 	var to_player: Vector3 = _wanted.player_position() - get_global_position()
 	var within_reach := absf(to_player.y) < 3.0  # (not from under a helicopter)
 	to_player.y = 0.0
@@ -1679,7 +1685,7 @@ func _arrest(delta: float, player: Node3D) -> void:
 			GameState.hurt(8.0)
 	if _grab >= GRAB_SECONDS:
 		_grab = 0.0
-		_wanted.world.busted()
+		_wanted.world.busted(self)
 
 
 ## Straight at them while nothing is in the way and there is ground ahead; otherwise along
