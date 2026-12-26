@@ -8,7 +8,7 @@ extends Node
 ##   turn is finished on the spot, as ever.
 ## - The skin of every kind of animal (core/animal_mesh.gd): likewise, those of the street
 ##   first. None comes out before there is one.
-## - The bodies of the people of the street, in all they wear there: one a frame, under a menu.
+## - What the bodies of the people of the street are put together from: under a menu.
 ## - How they walk, run and creep (core/body_motion.gd): likewise, one pace a frame.
 ## - What grows and swims in the sea (core/sea_life.gd): one shape a frame, under a menu.
 ## - Every sound: read, and in a browser handed to the page, which plays them.
@@ -42,7 +42,7 @@ const ANIMALS_IN_PLAY := 0.03
 
 var _world: Node
 var _models: Array[Dictionary] = []
-var _outfits := Humanoid.outfits()
+var _bodies := false  # all there
 var _paces := Humanoid.Motion.SPEEDS.size() * 2  # upright and crouched: so many are left
 var _names: Array[String] = []  # over shops, those needed first at the end
 var _sounds: Array[Array] = []  # [path, whether it goes on]
@@ -121,8 +121,8 @@ func _process(_delta: float) -> void:
 		if _paces > 0:
 			_paces -= 1
 			Humanoid.Motion.gait(_paces / 2, _paces % 2 == 0)
-		elif not _outfits.is_empty():
-			Humanoid.Body.of.callv(_outfits.pop_back())
+		elif not _bodies:
+			_bodies = Humanoid.Body.make_next(until)
 	if not _sounds.is_empty():
 		_have(_sounds.pop_front())
 	var buttons: bool = _world.touch.all_made() or ((in_menu or Screen.my_turn()) and _world.touch.make_next())

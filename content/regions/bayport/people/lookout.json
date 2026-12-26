@@ -1,7 +1,7 @@
 {
 	"id": "bayport.lookout",
 	"name": {"en": "Man on the corner", "id": "Orang di pojokan"},
-	"look": {"shirt": "brick", "pants": "denim", "skin": "skin_tan"},
+	"look": {"shirt": "brick", "pants": "denim", "skin": "skin_tan", "build": {"top": "hoodie", "hat": "ball_cap", "cloth": "dark", "glasses": ""}},
 	"license": "CC-BY-4.0",
 	"author": "openville-contributors"
 }

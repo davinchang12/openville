@@ -1,7 +1,7 @@
 {
 	"id": "bayport.soup_driver",
 	"name": {"en": "Soup driver", "id": "Sopir sup"},
-	"look": {"shirt": "white", "pants": "navy", "skin": "skin_medium"},
+	"look": {"shirt": "white", "pants": "navy", "skin": "skin_medium", "build": {"top": "polo", "hat": "ball_cap", "cloth": "red", "glasses": ""}},
 	"license": "CC-BY-4.0",
 	"author": "openville-contributors"
 }

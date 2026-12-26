@@ -1,7 +1,7 @@
 {
 	"id": "bayport.guard_two",
 	"name": {"en": "Site Security", "id": "Petugas Proyek"},
-	"look": {"shirt": "dark", "pants": "dark", "skin": "skin"},
+	"look": {"shirt": "dark", "pants": "dark", "skin": "skin", "build": {"top": "work_vest"}},
 	"license": "CC-BY-4.0",
 	"author": "openville-contributors"
 }

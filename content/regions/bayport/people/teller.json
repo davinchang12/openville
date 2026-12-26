@@ -1,7 +1,7 @@
 {
 	"id": "bayport.teller",
 	"name": {"en": "Bank clerk", "id": "Petugas bank"},
-	"look": {"shirt": "wall_sky", "pants": "dark", "skin": "skin_medium"},
+	"look": {"shirt": "wall_sky", "pants": "dark", "skin": "skin_medium", "build": {"top": "smart", "legs": "trousers", "hat": ""}},
 	"license": "CC-BY-4.0",
 	"author": "openville-contributors"
 }

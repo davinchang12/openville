@@ -17,6 +17,7 @@ extends Node
 
 const CityPlan := preload("res://core/city_plan.gd")
 const PersonScript := preload("res://core/person.gd")
+const Wardrobe := preload("res://core/wardrobe.gd")
 const Quality := preload("res://core/quality.gd")
 const Screen := preload("res://core/screen.gd")
 
@@ -335,6 +336,7 @@ func _look_of(role: StringName, district: Dictionary, lane: float) -> Dictionary
 		"hijab": _dice.randf() < float(dress.get("hijab", 0.1))})
 	if dress.has("pants"):
 		look["pants"] = String(dress["pants"][_dice.randi() % dress["pants"].size()])
+	look.merge({"who": hash(look["speed"]) % 99991 + 1, "wardrobe": String(dress.get("style", "street")), "warmly": Wardrobe.cool(world.day_night.time_of_day, world.weather != null and world.weather.raining())})
 	return look
 
 

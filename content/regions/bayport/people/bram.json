@@ -4,7 +4,7 @@
 	"letter": "B",
 	"at": {"pier": "end", "offset": [1.4, 0, 1.5], "turn": 160},
 	"hours": [5, 21],
-	"look": {"shirt": "mustard", "pants": "navy", "skin": "skin_light"},
+	"look": {"shirt": "mustard", "pants": "navy", "skin": "skin_light", "build": {"woman": false, "size": 1.02, "weight": 0.9, "broad": 0.7, "age": 0.8, "head": "short", "hair_color": "#8d8881", "top": "sweater", "legs": "trousers", "beard": 0.95, "glasses": "", "hat": "beanie", "cloth": "navy", "face": 1}},
 	"about": {
 		"en": "Skipper of the Constance. Pays on Fridays, when Halden pays him.",
 		"id": "Nakhoda Constance. Gajian hari Jumat, kalau Halden bayar dia."

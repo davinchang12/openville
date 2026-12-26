@@ -1,7 +1,7 @@
 {
 	"id": "bayport.bex",
 	"name": {"en": "Bex Arundel"},
-	"look": {"shirt": "yellow", "pants": "denim", "skin": "skin_dark"},
+	"look": {"shirt": "yellow", "pants": "denim", "skin": "skin_dark", "build": {"woman": true, "size": 0.96, "weight": -0.2, "broad": 0.2, "age": 0.15, "head": "braids", "hair_color": "#15110f", "top": "denim_jacket", "under": "white", "legs": "slim", "glasses": "", "hat": "", "face": 1}},
 	"skills": {"wheels": 4},
 	"cut": 0.14,
 	"about": {"en": "Drives. Ask the insurance people.", "id": "Nyetir. Tanya aja orang asuransi."},

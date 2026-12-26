@@ -1,7 +1,7 @@
 {
 	"id": "bayport.guard_three",
 	"name": {"en": "Site Foreman", "id": "Mandor Proyek"},
-	"look": {"shirt": "awning_orange", "pants": "dark", "skin": "skin_dark"},
+	"look": {"shirt": "awning_orange", "pants": "dark", "skin": "skin_dark", "build": {"woman": false, "weight": 0.9, "broad": 0.6, "age": 0.6, "top": "work_vest", "legs": "cargo", "hat": "", "beard": 0.7, "glasses": ""}},
 	"license": "CC-BY-4.0",
 	"author": "openville-contributors"
 }

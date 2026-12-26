@@ -381,6 +381,7 @@ func setup(p_role: StringName, cfg: Dictionary, p_block: Vector2i, start_index: 
 	GameState.crime.connect(_on_crime)
 	_body = Humanoid.new()
 	_body.configure(shirt, theirs.get("pants", "denim" if hash(shirt + skin) % 2 == 0 else "dark"), skin, theirs.get("hijab", false))
+	_body.take_look(theirs)
 	_body.cap = theirs.get("cap", "")
 	_body.beach = theirs.get("beach", false)
 	_body.helmet = kind.get("armoured", false)

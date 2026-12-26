@@ -6,6 +6,7 @@
   "hours": [9, 20],
   "deep": 9.8,
   "aisle": 0.0,
+  "wardrobe": "beach",
   "walls": {"color": "#d9ecea", "dado": "#4fa3a0"},
   "floor": {"color": "#dcc9a0", "look": "planks"},
   "ambient": "#a09a8a",

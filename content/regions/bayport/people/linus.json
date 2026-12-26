@@ -1,7 +1,7 @@
 {
 	"id": "bayport.linus",
 	"name": {"en": "Linus Achterberg"},
-	"look": {"shirt": "wall_grey", "pants": "dark", "skin": "skin_light"},
+	"look": {"shirt": "wall_grey", "pants": "dark", "skin": "skin_light", "build": {"woman": false, "size": 0.985, "weight": -0.4, "broad": -0.7, "age": 0.5, "head": "thin", "hair_color": "#3a2619", "top": "smart", "legs": "trousers", "beard": 0.12, "glasses": "round", "hat": "", "face": 2}},
 	"about": {"en": "Halden's accountant. Sleeps badly.", "id": "Akuntan Halden. Susah tidur."},
 	"license": "CC-BY-4.0",
 	"author": "openville-contributors"

@@ -1,7 +1,7 @@
 {
 	"id": "bayport.thief_two",
 	"name": {"en": "His cousin", "id": "Sepupunya"},
-	"look": {"shirt": "red", "pants": "dark", "skin": "skin_medium"},
+	"look": {"shirt": "red", "pants": "dark", "skin": "skin_medium", "build": {"top": "tank", "hat": "ball_cap", "cloth": "dark", "glasses": ""}},
 	"license": "CC-BY-4.0",
 	"author": "openville-contributors"
 }

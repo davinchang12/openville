@@ -1,7 +1,7 @@
 {
 	"id": "bayport.tansy",
 	"name": {"en": "Tansy Quill"},
-	"look": {"shirt": "white", "pants": "denim", "skin": "skin_tan"},
+	"look": {"shirt": "white", "pants": "denim", "skin": "skin_tan", "build": {"woman": true, "size": 0.93, "weight": 0.75, "broad": 0.3, "age": 0.5, "head": "plait", "hair_color": "#8a4a26", "top": "rolled", "legs": "trousers", "glasses": "", "hat": "", "face": 4}},
 	"about": {
 		"en": "Feeds the night shift at Heron Point, whether they like it or not.",
 		"id": "Kasih makan sif malam di Tanjung Bangau, mereka suka atau nggak."

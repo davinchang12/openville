@@ -103,9 +103,9 @@ func _looks() -> void:
 func _outlines() -> void:
 	var sharpest := 0.0
 	var whose := ""
-	for head: String in ["short", "crop", "swept", "gathered"]:  # (curls have bumps)
+	for head: String in ["short", "crop", "swept", "tail"]:  # (curls have bumps)
 		var seen := PackedVector2Array()
-		for p: Vector3 in Body.of(false, "trousers", "short", false, head).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		for p: Vector3 in Body.near({"woman": false, "legs": "trousers", "top": "tee", "head": head}).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
 			if p.y > 1.69:
 				seen.append(Vector2(p.x, p.y))
 		var hull := Geometry2D.convex_hull(seen)  # (closed: the last is the first)

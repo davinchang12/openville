@@ -131,6 +131,7 @@ func sit(seat: int, look: Variant, side: float, pose := "drive") -> void:
 		return
 	var person := Humanoid.new()
 	person.configure(String(look.get("shirt", "navy")), String(look.get("pants", "denim" if look.has("shirt") else "navy")), String(look.get("skin", "skin_tan")), bool(look.get("hijab", false)))
+	person.take_look(look)
 	if not look.has("shirt"):
 		person.cap = "navy"
 	if look.has("dress"):  # (someone with a name: core/leads.gd)

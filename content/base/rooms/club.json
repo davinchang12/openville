@@ -6,6 +6,7 @@
   "hours": [20, 5],
   "aisle": 0.0,
   "on_people": 1.4,
+  "wardrobe": "night",
   "walls": {"color": "#4a3d60", "look": "plain", "dado": "#352c48", "dado_look": "panels"},
   "floor": {"color": "#5c5468", "look": "stone"},
   "ceiling": "#3e3450",
