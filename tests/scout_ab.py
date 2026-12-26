@@ -57,7 +57,7 @@ while time.time() + longest * 1.05 < until:
 base = arms[0][0]
 print("MACHINE", next(line.split(":")[1].strip() for line in open("/proc/cpuinfo") if "model name" in line))
 print(f"machine's yardstick {statistics.mean(v['yard'] for one in rounds for arm in one.values() for v in arm.values()):.1f} ms")
-WHAT = ["work", "p95", "over33", "over50", "gap33", "judder_you", "judder_camera", "judder_car", "rough", "steps", "physics", "scripts", "rest", "draw", "people", "cars", "metres"]
+WHAT = ["work", "n_steps", "p95", "over33", "over50", "gap33", "judder_you", "judder_camera", "judder_car", "draws", "rough", "steps", "physics", "scripts", "rest", "draw", "people", "cars", "metres"]
 AVENUE = ["bare15", "bare30", "bare45", "bare60", "bare75", "soft45", "nearest_bare", "nearest_soft", "stood_p10", "stood_median", "stood_n"]
 for name, _ in arms[1:]:
     print(f"\n### {name} against {base}, {len(rounds)} rounds (difference, standard error, share)")

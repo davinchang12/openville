@@ -24,3 +24,84 @@ jobs:
       - run: ls -l template; unzip -l template/*.zip
       - uses: actions/upload-artifact@v4
         with: {name: template-slim, path: template, retention-days: 7}
+  ab:
+    name: ab ${{ matrix.n }}
+    needs: slim
+    runs-on: ubuntu-latest
+    timeout-minutes: 95
+    strategy:
+      fail-fast: false
+      matrix: {n: [1, 2, 3, 4, 5, 6]}
+    env: {ARMS: "main=5035df31:official:- steps=2beac1d361da8769d844971b4fc9ea67e14ac027:official:- both=2beac1d361da8769d844971b4fc9ea67e14ac027:slim:-"}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false, fetch-depth: 0}
+      - uses: actions/download-artifact@v4
+        with: {path: templates, pattern: "template-*"}
+        continue-on-error: true
+      - name: Godot
+        run: |
+          mkdir -p ~/godot-cache && cd ~/godot-cache
+          base="https://github.com/godotengine/godot/releases/download/4.7.2-stable"
+          curl -sSL -o godot.zip "${base}/Godot_v4.7.2-stable_linux.x86_64.zip"
+          unzip -q godot.zip && mv Godot_v4.7.2-stable_linux.x86_64 godot && rm godot.zip
+          curl -sSL -o templates.tpz "${base}/Godot_v4.7.2-stable_export_templates.tpz"
+          T=~/.local/share/godot/export_templates/4.7.2.stable; mkdir -p $T
+          unzip -q -j templates.tpz templates/web_nothreads_release.zip templates/version.txt -d $T && rm templates.tpz
+          mkdir -p "$GITHUB_WORKSPACE/templates/template-official" && cp $T/web_nothreads_release.zip "$GITHUB_WORKSPACE/templates/template-official/"
+      - name: The builds
+        run: sh tests/scout_build.sh
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: A browser
+        run: |
+          pip install -q --only-binary :all: --require-hashes -r tests/web_requirements.txt
+          playwright install --with-deps chromium > /dev/null
+          lscpu | grep "Model name"
+      - name: Play them by turns
+        run: python tests/scout_ab.py pace 60 $(for arm in $ARMS; do echo "${arm%%=*}=build/${arm%%=*}"; done)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ab-${{ github.job }}-${{ matrix.n }}
+          path: pace/ab.json
+          retention-days: 7
+  open:
+    name: open it
+    needs: slim
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env: {ARMS: "both=2beac1d361da8769d844971b4fc9ea67e14ac027:slim:-"}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false, fetch-depth: 0}
+      - uses: actions/download-artifact@v4
+        with: {path: templates, pattern: "template-*"}
+        continue-on-error: true
+      - name: Godot
+        run: |
+          mkdir -p ~/godot-cache && cd ~/godot-cache
+          base="https://github.com/godotengine/godot/releases/download/4.7.2-stable"
+          curl -sSL -o godot.zip "${base}/Godot_v4.7.2-stable_linux.x86_64.zip"
+          unzip -q godot.zip && mv Godot_v4.7.2-stable_linux.x86_64 godot && rm godot.zip
+          curl -sSL -o templates.tpz "${base}/Godot_v4.7.2-stable_export_templates.tpz"
+          T=~/.local/share/godot/export_templates/4.7.2.stable; mkdir -p $T
+          unzip -q -j templates.tpz templates/web_nothreads_release.zip templates/version.txt -d $T && rm templates.tpz
+          mkdir -p "$GITHUB_WORKSPACE/templates/template-official" && cp $T/web_nothreads_release.zip "$GITHUB_WORKSPACE/templates/template-official/"
+      - name: The game itself
+        run: |
+          git worktree add -q --detach ../game 2beac1d361da8769d844971b4fc9ea67e14ac027
+          cp templates/template-slim/web_nothreads_release.zip ~/.local/share/godot/export_templates/4.7.2.stable/
+          rm ~/.local/share/godot/export_templates/4.7.2.stable/version.txt
+          mkdir -p build/web; (cd ../game && ~/godot-cache/godot --headless --path . --import > /dev/null; ~/godot-cache/godot --headless --path . --export-release Web "$GITHUB_WORKSPACE/build/web/index.html" | tail -5)
+          mkdir -p build/web/radio && cp ../game/content/radio/*.mp3 build/web/radio/
+          python3 tools/weigh_web.py build/web
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: |
+          pip install -q --only-binary :all: --require-hashes -r tests/web_requirements.txt
+          playwright install --with-deps chromium > /dev/null
+          python tests/web_look.py build/web web-pictures
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: web-pictures, path: web-pictures, retention-days: 7}
