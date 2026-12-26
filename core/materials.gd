@@ -541,7 +541,7 @@ func lamp_energy(dark := night) -> float:
 ## The grain every surface shares. Red: fine grain. Green: wide soft marks. Blue: cracks.
 func _grain() -> Texture2D:
 	if not _textures.has("grain"):
-		var image := Leaves.three(_fine(), _soft(8, 0.022, 4), _noise(9, 0.02, 3, FastNoiseLite.FRACTAL_RIDGED))
+		var image := Leaves.three(_fine(), _soft(8, 0.022, 4), _soft(9, 0.02, 3, FastNoiseLite.FRACTAL_RIDGED))
 		_textures["grain"] = _tiled(image)
 	return _textures["grain"]
 
@@ -595,10 +595,10 @@ static func _noise(noise_seed: int, frequency: float, octaves: int, fractal := F
 
 ## The same where nothing in it is fine: a quarter of the points, drawn out. (With a margin of what
 ## comes in at the other side, or there would be a seam.)
-static func _soft(noise_seed: int, frequency: float, octaves: int) -> Image:
+static func _soft(noise_seed: int, frequency: float, octaves: int, fractal := FastNoiseLite.FRACTAL_FBM) -> Image:
 	const MARGIN := 4
 	var half := TEXTURE_SIZE / 2
-	var small := _noise(noise_seed, frequency * 2.0, octaves, FastNoiseLite.FRACTAL_FBM, half)
+	var small := _noise(noise_seed, frequency * 2.0, octaves, fractal, half)
 	var wide := Image.create_empty(half + MARGIN * 2, half + MARGIN * 2, false, small.get_format())
 	for x: int in [-half, 0, half]:
 		for y: int in [-half, 0, half]:
