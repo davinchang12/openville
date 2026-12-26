@@ -53,6 +53,14 @@ const LIES := 90.0
 const SLEEPS := 40.0
 ## People look round for a dog that barks this far off (m).
 const BARK_HEARD := 24.0
+## Shot higher over the ground than this and too far off for its body to fall: then it drops as it is (m).
+const DROPS_FROM := 0.5
+## Knocked over and alive, it is on its way up again so long after it came down (s), and needs so long
+## to have its legs under it.
+const STAYS_DOWN := 0.9
+const GETS_UP := 0.55
+## Dead, it is known to be after so long on the ground (s).
+const GIVEN_UP := 0.3
 ## This heavy (half as wide as it is, m) and up, a car feels it.
 const HEAVY := 0.08
 
@@ -124,6 +132,7 @@ var _circle := 0.0
 var _lands := false
 var _spin := 0.0
 var _down_for := 0.0
+var _rising := 0.0
 
 
 ## One of a kind, not yet anywhere.
@@ -192,12 +201,17 @@ func what_it_does() -> StringName:
 ## `close`: near enough for the small things about it to be seen.
 func step(delta: float, close: bool) -> void:
 	_in_state += delta
+	if _rising > 0.0:
+		_rise_on(delta)
+		return
 	if state == &"down":
 		_down_for += delta
+		if body.limp:
+			_fall_on(delta)
+			return
 		if asleep and not kept and _down_for > SLEEPS:
 			asleep = false  # (left where it lay, it comes round and is off)
-			_set_state(&"about")
-			startle(global_position + Vector3.FORWARD.rotated(Vector3.UP, _heading), false)
+			_get_up()
 			return
 		body.act(&"down", 0.0, delta, false)
 		return
@@ -934,7 +948,7 @@ func caught_by(_hunter: Node3D) -> void:
 # --- Being hurt ------------------------------------------------------------------------------
 
 func can_interact(player: Node) -> bool:
-	return prize != null and prize.can_interact(player)
+	return prize != null and not body.falls() and prize.can_interact(player)
 
 
 func interact(_player: Node) -> void:
@@ -1029,6 +1043,7 @@ func struck(blow: Vector3, by: Node) -> void:
 	on_ground = false
 	_set_state(&"thrown")
 	Audio.play_at("sounds/punch.wav", global_position + Vector3.UP * 0.3, -2.0, 0.8)
+	_fall(velocity, &"struck")
 
 
 ## Where cars go, and not above it: a driver brakes for it (core/driver_mind.gd).
@@ -1053,7 +1068,61 @@ func heavy() -> bool:
 	return body.shape.girth * size > HEAVY
 
 
+## Off its feet, or out of the air, as its body falls (core/limp_animal.gd): from here on it goes where
+## that does. False: nobody sees it that near, and it is one piece.
+func _fall(going: Vector3, how: StringName) -> bool:
+	if body.lies_loose():
+		return true
+	if not body.fall(going, how, _dice.randf(), wildlife):
+		return false
+	_slope = 0.0
+	rotation = Vector3(0.0, _heading, 0.0)
+	_go_after_the_body()
+	return true
+
+
+func _fall_on(delta: float) -> void:
+	var limp := body.limp
+	if limp.rests:
+		if limp.holds():
+			return
+		limp.wake()  # (what it lay on has driven off)
+	body.fall_on(delta)
+	if limp.thud > 1.5 and wide() > 0.03:
+		Audio.play_at("sounds/thud.wav", global_position, clampf(-24.0 + limp.thud * 1.4 + wide() * 24.0, -26.0, -7.0), clampf(1.5 - wide() * 2.6, 0.62, 1.4))
+	limp.thud = 0.0
+	if limp.rests:
+		# (Whoever kneels beside it or lifts it goes by how it lies.)
+		var along := limp.lies_along()
+		if along != Vector3.ZERO:
+			_heading = atan2(-along.x, -along.z)
+	rotation = Vector3(0.0, _heading, 0.0)
+	_go_after_the_body()
+	if limp.gives_way or (limp.rests and limp.on_car == null):
+		body.let_be()
+
+
+## Under the middle of its body: on the ground there, and with it through the air.
+func _go_after_the_body() -> void:
+	var limp := body.limp
+	var at := limp.whereabouts()
+	at.y = maxf(limp.ground_there(), at.y - body.shape.height * size * 0.5)
+	global_position = at
+	_y = at.y
+	on_ground = limp.down_for >= 0.0
+	velocity = limp.speed() if body.falls() else Vector3.ZERO
+	body.lie_so()
+
+
 func _tumble(delta: float) -> void:
+	if body.limp:
+		_fall_on(delta)
+		var down := body.limp.down_for if body.limp else INF
+		if health <= 0.0 and down > GIVEN_UP:
+			_die(_threat if is_instance_valid(_threat) else null)
+		elif health > 0.0 and down > STAYS_DOWN:
+			_get_up()
+		return
 	velocity.y -= GRAVITY * delta
 	if Trunks.taken(position + velocity * delta, wide()):
 		velocity = Vector3(0.0, velocity.y, 0.0)
@@ -1075,20 +1144,53 @@ func _tumble(delta: float) -> void:
 	if health <= 0.0:
 		_die(_threat if is_instance_valid(_threat) else null)
 	elif _in_state > 1.6:
-		_from = global_position + Vector3.FORWARD.rotated(Vector3.UP, _heading)
-		_set_state(&"alert")
-		startle(_from)
+		_be_off()
+
+
+## Its legs under it first, then away. (A bird is up as it is.)
+func _get_up() -> void:
+	body.limp = null
+	_set_state(&"thrown")
+	_land()
+	if flies():
+		_be_off()
+	else:
+		_rising = GETS_UP
+
+
+func _rise_on(delta: float) -> void:
+	_rising -= delta
+	body.act(&"lie" if def["body"].get("rest", {}).has("lie") and _rising > 0.0 else &"stand", 0.0, delta, false)
+	if _rising <= 0.0:
+		_be_off()
+
+
+func _be_off() -> void:
+	_from = global_position + Vector3.FORWARD.rotated(Vector3.UP, _heading)
+	_set_state(&"alert")
+	startle(_from)
 
 
 func _die(by: Node3D) -> void:
+	var flew := state == &"fly"
+	_rising = 0.0
 	speed = 0.0
 	_set_state(&"down")
-	velocity = Vector3.ZERO
-	_y = wildlife.stands_at(self, position.x, position.z)
-	position.y = _y
-	on_ground = true
-	rotation = Vector3(0.0, _heading, 0.0)
 	_down_for = 0.0
+	if not _fall(velocity, &"air" if flew else &"shot"):
+		if flew and position.y > wildlife.stands_at(self, position.x, position.z) + DROPS_FROM:
+			# (It is counted where it comes down: `_tumble`.)
+			health = 0.0
+			_threat = by
+			_spin = _dice.randf_range(-6.0, 6.0)
+			on_ground = false
+			_set_state(&"thrown")
+			return
+		velocity = Vector3.ZERO
+		_y = wildlife.stands_at(self, position.x, position.z)
+		position.y = _y
+		on_ground = true
+		rotation = Vector3(0.0, _heading, 0.0)
 	wildlife.died(self, by)
 
 
@@ -1098,15 +1200,17 @@ func put_to_sleep() -> void:
 		return
 	asleep = true
 	speed = 0.0
-	velocity = Vector3.ZERO
 	_down_for = 0.0
+	_rising = 0.0
 	_set_state(&"down")
-	lie_down()
+	if not _fall(velocity, &"sleep"):
+		velocity = Vector3.ZERO
+		lie_down()
 
 
 ## On the ground where it is, if it is down.
 func lie_down() -> void:
-	if state == &"down":
+	if state == &"down" and not body.falls():
 		position.y = wildlife.stands_at(self, position.x, position.z)
 		_y = position.y
 		on_ground = true

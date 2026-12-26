@@ -775,8 +775,8 @@ func let_time_pass(hour: float) -> void:
 # --- Every frame ------------------------------------------------------------------------
 
 func _process(delta: float) -> void:
-	if not objective.running():
-		return
+	if not objective.running() or world.systems["going_down"].on:
+		return  # (you are down: what became of it is said once you are up)
 	tally["seconds"] += delta
 	tally["wanted"] = tally["wanted"] or wanted_now()
 	_count_bumps()
