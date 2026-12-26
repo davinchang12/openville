@@ -31,6 +31,9 @@ const CELL := 48.0
 ## A vehicle this much before its own model would be seen (m), and at most so many of them.
 const SOONER := 4.0
 const MOST := 14
+## Only this near has one of them all there is to it (m). A street has more of them than anything
+## else on wheels, and nobody looks at the far ones. (On a phone core/up_close.gd sees to that.)
+const CLOSE := 9.0
 ## How many bays of a hundred are taken, where a region does not say.
 const TAKEN := [58]
 const KINDS: Array[String] = ["base.hatchback", "base.sedan", "base.hatchback", "base.suv", "base.sedan", "base.pickup", "base.coupe"]
@@ -58,6 +61,7 @@ var _near := PackedInt32Array()
 var _at := Vector3.INF
 var _look_in := 0.0
 var _laid := false
+var _plain := RenderingServer.get_current_rendering_method() == "gl_compatibility"
 
 
 func setup(p_world: Node) -> void:
@@ -177,6 +181,10 @@ func _look(from: Vector3, at_once: bool) -> void:
 			wanted = i
 	if wanted >= 0 and (at_once or Screen.my_turn()):
 		_stand(wanted, from)
+	if not _plain:
+		for number: int in _real:
+			var car: CharacterBody3D = _real[number]
+			car._model.be_close(car.global_position.distance_to(from) < CLOSE)
 
 
 ## The bays in sight that are taken. (Whether one is, is settled when it comes into sight.)
@@ -290,6 +298,7 @@ func _given_way() -> void:
 		var car: CharacterBody3D = _real[number]
 		if car == world.player.vehicle or car.driver != null:
 			_forget(number)
+			car._model.be_close(true)
 			world.adopt_vehicle(car)
 		elif _as_new(car):
 			for other: Node3D in Nearby.around(&"vehicle", car.global_position, 4.0):
