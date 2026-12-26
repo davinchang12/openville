@@ -452,8 +452,8 @@ func _a_van_stops_behind() -> void:
 	_wanted_for(1)
 	_main.busted(cop)
 	await _on_to(1.5)
-	var here := _player.global_position
-	var to_eye := ((_moment._camera.global_position - here) * Vector3(1, 0, 1)).normalized()
+	var here: Vector3 = _player.global_position
+	var to_eye: Vector3 = ((_moment._camera.global_position - here) * Vector3(1, 0, 1)).normalized()
 	var van := StaticBody3D.new()
 	van.collision_layer = 4
 	van.collision_mask = 0
