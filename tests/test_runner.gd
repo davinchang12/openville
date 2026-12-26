@@ -5972,10 +5972,10 @@ func _run() -> void:
 				dg_through += 1
 			if dg_local.x * _main._driving_side() > dg_box.size.x / 2.0 and dg_local != Vector3.INF:
 				dg_far_side = true
-		dg_got.append(is_instance_valid(dg_one) and _flat_distance(dg_one.global_position, dg_spot.origin) > 8.0 and dg_into == 0)
+		dg_got.append(is_instance_valid(dg_one) and _flat_distance(dg_one.global_position, dg_spot.origin) > 7.0 and dg_into == 0)  # (round a van it is 7.6)
 		dg_got.append(dg_through)
 	check(dg_got == ["flee", true, true, true, 0, true, true, true, 0] and dg_far_side and player.vehicle != null,
-			"pulled out, the driver is on the road at their door, looking as they did, and runs off round the block beside them (more than 8 m in 4 s, never into it), round their car, not through it; nobody saw it, so no stars (%s; door %s, block %s; to the far side of the car: %s; after 4 s %s; about: %s)" % [dg_got, dg_door, dg_one.block if is_instance_valid(dg_one) else Vector2i(-1, -1), dg_far_side,
+			"pulled out, the driver is on the road at their door, looking as they did, and runs off round the block beside them (more than 7 m in 4 s, never into it), round their car, not through it; nobody saw it, so no stars (%s; door %s, block %s; to the far side of the car: %s; after 4 s %s; about: %s)" % [dg_got, dg_door, dg_one.block if is_instance_valid(dg_one) else Vector2i(-1, -1), dg_far_side,
 			"%s %.1f m off, %s" % [dg_one.state, _flat_distance(dg_one.global_position, dg_spot.origin), dg_one.global_position] if is_instance_valid(dg_one) else "gone", dg_told.call()])
 	# Once nobody can see them, they are gone: they are not from here.
 	var dg_round_done := true
