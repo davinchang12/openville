@@ -128,6 +128,11 @@ func _which_it_takes() -> void:
 	t.check(took == [60, 60, 60, 60, 60, 60, 60, 60, 30, 30], "sixty steps a second, and thirty for who cannot keep up where there are no more pictures than that (%s)" % [took])
 
 
+func _seen(pictures: int) -> void:
+	for i in pictures:
+		await t.get_tree().process_frame
+
+
 ## Under a menu the judge hears of no pictures.
 func _only_play_counts() -> void:
 	var was := Screen.between
@@ -135,13 +140,12 @@ func _only_play_counts() -> void:
 	Screen._step_judge = Screen.StepJudge.new()
 	Screen.between = 1.0 / 30.0
 	var menu: CanvasLayer = main.systems["menu"]
-	await t.frames(5)
+	await _seen(60)  # (the first ones after a world is made take long)
 	Screen._step_judge._skip = 0.0
-	await t.frames(30)
+	await _seen(30)
 	var in_play: float = Screen._step_judge._played
 	menu.pause()
-	for i in 30:
-		await t.get_tree().process_frame
+	await _seen(30)
 	var in_menu: float = Screen._step_judge._played - in_play
 	menu.resume()
 	Screen.between = was
@@ -290,20 +294,22 @@ func _at_the_change() -> void:
 	await _for(2.0)
 	var at: Array[int] = []
 	for rate: int in [Screen.STEPS_HALVED, Screen.STEPS]:
+		await t.get_tree().process_frame  # (as in play: once the steps of a picture are done)
 		at.append(eye.seen.size())
 		Screen.steps = rate
-		Engine.physics_ticks_per_second = rate * 2
+		Screen._step_at(rate * 2)
 		await _for(1.0)
 	Engine.time_scale = FASTER
 	Engine.physics_ticks_per_second = Screen.steps * FASTER
 	Engine.max_fps = 0
 	var worst: Array[float] = [0.0, 0.0, 0.0]
 	for change in at:
-		for i in range(change - 3, change + 8):
+		for i in range(change - 3, change + 20):
 			worst[0] = maxf(worst[0], absf(eye.off(2, i)))
 			worst[1] = maxf(worst[1], absf(eye.off(3, i)))
 			worst[2] = maxf(worst[2], absf(eye.seen[i][4] - eye.seen[i - 1][4]))
 	eye.free()
+	t.check(Engine.physics_jitter_fix == 0.5, "and the engine evens out steps again")
 	t.check(worst[0] < 0.25 and worst[1] < 0.25 and worst[2] < 0.5, "from sixty steps to thirty and back the car is seen %.2f off its speed at most, the camera %.2f, and its speed changes by %.2f m/s a picture" % worst)
 	await _leave(car)
 

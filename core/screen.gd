@@ -19,6 +19,11 @@ const STEPS := 60
 const STEPS_HALVED := 30
 static var steps := STEPS
 static var _step_judge := StepJudge.new()
+## The engine evens out how many steps come to a picture by how many came to each of the last so many.
+## Right after a change that is by the old number, and one picture would show half as much time as it
+## should and another twice that: until they are over it does without.
+const EVENED_BY := 12
+static var _uneven := 0  # pictures until then
 
 
 ## Whether this device takes half as many steps, by nothing but how long pictures took while
@@ -57,6 +62,7 @@ class StepJudge:
 	func picture(took: float, should: float, quiet: bool) -> bool:
 		if took > AWAY:
 			broken_off()
+			return false
 		if _skip > 0.0:
 			_skip -= took
 			return false
@@ -202,6 +208,10 @@ static func _on_begun() -> void:
 	_behind = lerpf(_behind, minf(_took / (between * 1e6), 2.0), 0.1)
 	_begun = now
 	_begun_in = picture
+	if _uneven > 0:
+		_uneven -= 1
+		if _uneven == 0:
+			Engine.physics_jitter_fix = ProjectSettings.get_setting("physics/common/physics_jitter_fix")
 
 
 static func _on_drawing() -> void:
@@ -351,11 +361,18 @@ static func played(quiet: bool) -> void:
 ## Half as many steps where there are half as many pictures, and even so too many of them late.
 static func step_by_the_picture() -> void:
 	steps = STEPS_HALVED if between * STEPS >= 1.5 and _step_judge.halved else STEPS
-	Engine.physics_ticks_per_second = steps
+	_step_at(steps)
 	if OS.has_feature("web") or OS.has_feature("mobile"):
 		# With fewer than 20 pictures a second (15 where 30 are the most) the game goes slower. Were
 		# it to catch up, the steps it has to catch up with would themselves cost it more pictures.
 		Engine.max_physics_steps_per_frame = 3 if steps == STEPS else 2
+
+
+static func _step_at(rate: int) -> void:
+	if Engine.physics_ticks_per_second != rate:
+		Engine.physics_ticks_per_second = rate
+		Engine.physics_jitter_fix = 0.0
+		_uneven = EVENED_BY + 1
 
 
 ## A page can only make a picture at every turn of the screen, or at every second, third...
