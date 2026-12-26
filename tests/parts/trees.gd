@@ -387,6 +387,8 @@ func _round(at: Vector3, within: float) -> Array[Dictionary]:
 func _with_the_camera() -> void:
 	var rig: Node3D = main.camera_rig
 	rig.style = &"follow"
+	await _past_the_camera(rig)
+	var needed := 0  # steps the camera would have been in leaves, had it stayed up where it wants to be
 	for how: String in ["walking", "running", "driving"]:
 		var worst := {"in": 0, "crown": 0, "jump": 0.0, "steps": 0, "gone": 0.0, "near": INF}
 		var from := _in_a_wood()
@@ -430,6 +432,8 @@ func _with_the_camera() -> void:
 			var eye: Vector3 = rig._camera.get_camera_transform().origin
 			var you: Vector3 = main.camera_rig.global_position
 			worst["steps"] += 1
+			var wants := _wants(rig)
+			needed += int(_round(wants, 7.0).any(func(plant: Dictionary) -> bool: return _in_its_crown(plant, _flat(wants, plant["at"]), wants.y - plant["at"].y)))
 			for plant in _round(eye, 7.0):
 				var off := _flat(eye, plant["at"])
 				var up: float = eye.y - plant["at"].y
@@ -459,6 +463,46 @@ func _with_the_camera() -> void:
 		t.check(worst["gone"] > 25.0 and worst["in"] == 0, "%s %.0f m through a wood the camera is never in a trunk (%d of %d steps; %.2f m from one at the nearest)" % [how, worst["gone"], worst["in"], worst["steps"], worst["near"]])
 		t.check(worst["crown"] < worst["steps"] * 0.01, "nor among the leaves of a crown (%d steps)" % worst["crown"])
 		t.check(worst["jump"] < 0.3, "and it does not jump (%.2f m in a sixtieth of a second at most)" % worst["jump"])
+	t.check(needed > 20, "(it would have been in leaves for %d steps, had it not come down)" % needed)
+
+
+## Where the camera would be if no tree minded.
+func _wants(rig: Node3D) -> Vector3:
+	return rig.global_position + rig.global_basis * Vector3(0.0, -sin(rig.pitch), cos(rig.pitch)) * rig._length
+
+
+## Away from a trunk at your back: it stands right where the camera comes along behind you.
+func _past_the_camera(rig: Node3D) -> void:
+	for id: String in ["base.live_oak", "base.slash_pine"]:
+		var tree := _one([id], 7.0, 14.0, 1.4)
+		if tree.is_empty():
+			t.check(false, "a %s to walk away from" % id)
+			continue
+		var way: Vector3 = tree["way"]
+		await _stand(tree["at"] + way * (tree["thick"] + 0.6) + way.cross(Vector3.UP) * 0.1)
+		rig.yaw = _yaw(way)
+		rig.pitch = -0.2
+		rig.snap_to_target()
+		await t.frames(20)
+		rig.set_process(false)
+		var would := 0
+		var inside := 0
+		var jump := 0.0
+		var last := Vector3.INF
+		Input.action_press("move_forward")
+		for i in 60 * 4:
+			rig.yaw = _yaw(way)
+			await t.frames(1)
+			rig._process(1.0 / 60.0)
+			var eye: Vector3 = rig._camera.get_camera_transform().origin
+			would += int(_flat(_wants(rig), tree["at"]) < tree["thick"] and _wants(rig).y < tree["at"].y + tree["top"])
+			inside += int(_flat(eye, tree["at"]) < tree["thick"] + 0.05 and eye.y < tree["at"].y + tree["top"])
+			if last != Vector3.INF:
+				jump = maxf(jump, (eye - rig.global_position).distance_to(last))
+			last = eye - rig.global_position
+		Input.action_release("move_forward")
+		rig.set_process(true)
+		t.check(would > 0 and inside == 0 and jump < 0.3, "walk away from a %s and the camera comes round it, not through it (in it for %d steps where %d were to be had, %.2f m in a step at most)" % [id, inside, would, jump])
 
 
 func _along(from: Vector3, way: Vector3) -> int:
