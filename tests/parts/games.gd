@@ -71,6 +71,8 @@ func _courses() -> void:
 			elif leg["way"] == "streets":
 				var room: Vector2 = course.room(k * course.step)
 				wrong += int(room.x > 0.0 or room.y < 0.0 or room.y - room.x < 1.2)
+			elif leg["way"] == "air":
+				wrong += int(p.y < maxf(bed, _main.world_gen.sea_level) + 8.0)
 		var tightest := 0.0
 		for k in range(4, course.line.size() - 4):
 			tightest = maxf(tightest, course.ahead((k - 3) * course.step).angle_to(course.ahead((k + 3) * course.step)))
@@ -78,8 +80,9 @@ func _courses() -> void:
 		var far := Places.flat(start.origin, course.at(0.0))
 		print("        %s: %d m, %d laps, %d gates, start %d m from the line, laid in %d ms" % [id, course.length, course.laps, course.gates.size(), far, took])
 		_t.check(wrong == 0 and steepest < 0.6, "%s keeps to where it can be done (%d points off, steepest %.2f)" % [id, wrong, steepest])
-		_t.check(course.total() > 300.0 and course.total() < 4200.0 and far < 160.0, "%s is a race and begins near its ring" % id)
-	_t.check(ways.size() == 6, "there is one for a car, a motorbike, a bicycle, a boat, and for your own feet and arms (%s)" % ", ".join(ways.keys()))
+		# (In the air they are twice as fast.)
+		_t.check(course.total() > 300.0 and course.total() < (6000.0 if course.legs[0]["way"] == "air" else 4200.0) and far < 160.0, "%s is a race and begins near its ring" % id)
+	_t.check(ways.size() == 8, "there is one for a car, a motorbike, a bicycle, a boat, a plane, a helicopter, and for your own feet and arms (%s)" % ", ".join(ways.keys()))
 
 
 ## Those you race against come home on every course, and the bolder of them mostly first.
@@ -102,11 +105,15 @@ func _everyone_gets_home() -> void:
 			one.set_physics_process(false)
 			one.going = true
 		var clock := 0.0
+		# (What flies does so by its wings the whole way, wherever you are, and those go by the
+		# engine's own steps.)
+		var flown: bool = _races.course.legs[0]["way"] == "air"
+		var step := 1.0 / (60.0 if flown else 30.0)
 		while home.size() < others.size() and clock < 600.0:
-			clock += 1.0 / 30.0
+			clock += step
 			for one: Node3D in others:
-				one._physics_process(1.0 / 30.0)
-				if one.along >= total - 2.0 and not home.has(one):
+				one._physics_process(step)
+				if (one.hand.home() if flown else one.along >= total - 2.0) and not home.has(one):
 					home[one] = clock
 		var times: Array = home.values()
 		_t.check(home.size() == others.size(), "all %d of them finish %s (%s s)" % [others.size(), id, ", ".join(times.map(func(s: float) -> String: return "%d" % s))])

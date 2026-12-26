@@ -1,7 +1,8 @@
 extends RefCounted
 ## The line a race is run along, made out of the places its course goes through
 ## (content/regions/<region>/races/): by the lanes from corner to corner, over open country
-## or open water round whatever cannot be crossed, or straight from one place to the next.
+## or open water round whatever cannot be crossed, straight from one place to the next, or
+## through the air in one long bend from ring to ring.
 ## Everything about it is asked in metres from the start: where the line is, which way it
 ## goes, where its gates stand, and how fast a bend can be taken.
 ##
@@ -43,7 +44,16 @@ const OUT_OF_BENDS := 12.0
 const HALF_CAR := 1.2
 ## Where cars are parked along the kerb the middle of one that drives keeps this far off it (m).
 const PARKED := 3.3
-const WIDTHS := {"country": Vector2(-7.0, 7.0), "water": Vector2(-13.0, 13.0), "straight": Vector2(-2.4, 2.4)}
+const WIDTHS := {"country": Vector2(-7.0, 7.0), "water": Vector2(-13.0, 13.0), "straight": Vector2(-2.4, 2.4), "air": Vector2(-9.0, 9.0)}
+## Through the air the line stays so far off the ground and the water (m), and its points are laid
+## so far apart.
+const OVER := 9.0
+const LAID := 3.0
+## A ring that somebody is so far past (m), or has got so far on without (m along), they missed.
+## What each one costs is served after the last (s).
+const PAST := 20.0
+const WITHOUT := 60.0
+const MISSED := 5.0
 
 var line := PackedVector3Array()
 ## The metres between two points of the line, and along all of it (once round).
@@ -55,11 +65,13 @@ var closed := false
 ## [{by, way, from, to, room}], metres along; room: see WIDTHS. In the streets it goes by the
 ## street: [[up to so many metres, room]].
 var legs: Array[Dictionary] = []
-## Metres along of each gate of one lap; the last is the end of it.
+## Metres along of each gate of one lap; the last is the end of it. In the air there is one at
+## each place the course goes through but the first.
 var gates := PackedFloat32Array()
 ## The lanes it goes by (core/lanes.gd), where it goes by streets: lane -> true.
 var lanes_used := {}
 var _rooms: Array = []
+var _rings := PackedFloat32Array()  # (shares of the way)
 var _on_the_left := false  # they drive there
 
 
@@ -81,13 +93,14 @@ func lay(world: Node, def: Dictionary) -> bool:
 			stops.append(stops[0])
 		var way := String(leg["way"])
 		_rooms = []
+		_rings = PackedFloat32Array()
 		var part := _way(world, way, stops)
 		if part.size() < 2:
 			return false
 		part = _even(part, STEP)
 		if way in ["country", "water"]:
 			part = _no_dead_ends(part)
-		part = _smooth(part, int(SMOOTH[way]))
+		part = _smooth(part, int(SMOOTH.get(way, 0)))
 		if not _rooms.is_empty():
 			# (The corners are cut since: the shares of the way are what stays.)
 			var share := _long(part) / float(_rooms[-1][0])
@@ -101,12 +114,16 @@ func lay(world: Node, def: Dictionary) -> bool:
 		for k in range(1, part.size()):
 			far += part[k - 1].distance_to(part[k])
 		raw.append_array(part)
-		legs.append({"by": String(leg["by"]), "way": way, "from": starts, "to": far, "room": WIDTHS.get(way, _rooms)})
+		legs.append({"by": String(leg["by"]), "way": way, "from": starts, "to": far, "room": WIDTHS.get(way, _rooms), "rings": _rings})
 	line = _even(raw, STEP)
 	step = far / (line.size() - 1)
 	length = far
 	for leg in legs:
 		var long: float = leg["to"] - leg["from"]
+		if leg["way"] == "air":
+			for share: float in leg["rings"]:
+				gates.append(leg["from"] + long * share)
+			continue
 		var count := maxi(roundi(long / float(GATES[leg["by"]])), 2)
 		for k in count:
 			gates.append(leg["from"] + long * (k + 1) / count)
@@ -116,6 +133,11 @@ func lay(world: Node, def: Dictionary) -> bool:
 ## The whole way, laps and all (m).
 func total() -> float:
 	return length * laps
+
+
+## Metres along of the nth gate of the whole race.
+func gate_at(nth: int) -> float:
+	return length * (nth / gates.size()) + gates[nth % gates.size()]
 
 
 func leg_at(metres: float) -> Dictionary:
@@ -200,6 +222,23 @@ func off(spot: Vector3, metres: float) -> float:
 	return (spot.x - here.x) * -way.z + (spot.z - here.z) * way.x
 
 
+## Through a gate in the air on the way from `was` to `now`? How far from the middle of it (m);
+## INF where that is not on this side of it any more, or not yet on the other.
+func crossed(metres: float, was: Vector3, now: Vector3) -> float:
+	var middle := at(metres)
+	var way := ahead(metres)
+	var before := way.dot(was - middle)
+	var after := way.dot(now - middle)
+	if before >= 0.0 or after < 0.0:
+		return INF
+	return was.lerp(now, before / (before - after)).distance_to(middle)
+
+
+## Is somebody at a spot, so far along, past a gate in the air for good?
+func missed(metres: float, spot: Vector3, so_far: float) -> bool:
+	return so_far > metres + WITHOUT or so_far > metres - 2.0 and ahead(metres).dot(spot - at(metres)) > PAST
+
+
 ## How fast each point of the line can be passed by something that holds on by so much
 ## sideways (m/s²), turns no faster than so much (rad/s), brakes so hard and goes no faster
 ## than `top`: slow enough in each bend, and braking for it in time.
@@ -257,7 +296,37 @@ func _way(world: Node, how: String, stops: PackedVector3Array) -> PackedVector3A
 			return _by_lanes(world.lanes, stops)
 		"country", "water":
 			return _across(world.world_gen, stops, how == "water")
+		"air":
+			return _aloft(world.world_gen, stops)
 	return stops
+
+
+## Through every place in one bend after the other, each as wide as it can be, and never lower
+## than so far over what is under it.
+func _aloft(gen: RefCounted, stops: PackedVector3Array) -> PackedVector3Array:
+	var last := stops.size() - 1
+	var ways := PackedVector3Array()
+	for k in stops.size():
+		var from := stops[last - 1] if closed and k == 0 else stops[maxi(k - 1, 0)]
+		var to := stops[1] if closed and k == last else stops[mini(k + 1, last)]
+		ways.append(((stops[k] - from).normalized() + (to - stops[k]).normalized()).normalized())
+	var out := PackedVector3Array([stops[0]])
+	var passes: Array[int] = []
+	for k in last:
+		var far := stops[k].distance_to(stops[k + 1])
+		var count := maxi(ceili(far / LAID), 4)
+		for i in range(1, count + 1):
+			var t := float(i) / count
+			var p := stops[k] * (2.0 * t * t * t - 3.0 * t * t + 1.0) + ways[k] * far * (t * t * t - 2.0 * t * t + t) \
+					+ stops[k + 1] * (3.0 * t * t - 2.0 * t * t * t) + ways[k + 1] * far * (t * t * t - t * t)
+			if gen:
+				p.y = maxf(p.y, maxf(gen.height(p.x, p.z), gen.sea_level) + OVER)
+			out.append(p)
+		passes.append(out.size() - 1)
+	var long := _long(out)
+	for k in passes:
+		_rings.append(_long(out.slice(0, k + 1)) / long)
+	return out
 
 
 ## By the lanes, from corner to corner, never straight back the way it came.

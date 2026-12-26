@@ -815,6 +815,9 @@ func _in_no_ones_way() -> void:
 				continue
 			over_land += 1
 			var room: Vector2 = course.room(k * course.step)
+			if leg["way"] == "air":  # (a wing's width, and those that reach up to it)
+				_look_for_trunks(at, 8.0, tiles, race["id"], blocked, at.y - 5.0)
+				continue
 			_look_for_trunks(at, minf(maxf(room.y, -room.x), 7.0) + 1.0 if leg["way"] == "country" else 2.6, tiles, race["id"], blocked)
 		races += int(over_land > 0)
 		points += over_land
@@ -865,7 +868,7 @@ func _places_in(what: Variant, called: String, places: Array[Dictionary]) -> voi
 			_places_in(what[key], called + "/" + str(key), places)
 
 
-func _look_for_trunks(at: Vector3, room: float, tiles: Dictionary, what: String, blocked: Array[String]) -> void:
+func _look_for_trunks(at: Vector3, room: float, tiles: Dictionary, what: String, blocked: Array[String], reaching := -INF) -> void:
 	var key := Vector2i(floori(at.x / Terrain.TILE), floori(at.z / Terrain.TILE))
 	if not tiles.has(key):
 		var tile := Tile.new(gen, key, Terrain.TILE, Terrain.NEAR_CELLS, [1], Terrain.NEAR_SKIRT, true)
@@ -878,6 +881,6 @@ func _look_for_trunks(at: Vector3, room: float, tiles: Dictionary, what: String,
 		for j in range(-reach, reach + 1):
 			var near: PackedFloat32Array = tiles[key].trunks.get(home + Vector2i(i, j), PackedFloat32Array())
 			for k in range(0, near.size(), Trunks.FLOATS):
-				if spot.distance_to(Geometry2D.get_closest_point_to_segment(spot, Vector2(near[k], near[k + 1]), Vector2(near[k + 2], near[k + 3]))) < room + near[k + 4]:
+				if near[k + 6] > reaching and spot.distance_to(Geometry2D.get_closest_point_to_segment(spot, Vector2(near[k], near[k + 1]), Vector2(near[k + 2], near[k + 3]))) < room + near[k + 4]:
 					blocked.append("%s at %s" % [what, at])
 					return

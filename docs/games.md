@@ -33,12 +33,20 @@ Add `"offset": [right, up, out]` or `"turn"` (degrees) to any of them.
 | `start`, `hours` | where and between which hours the others wait |
 | `fee`, `prize` | what it costs to enter and what the winner gets; second and third get a part |
 | `lends` | what you are given if you come without one |
-| `laps`, `legs` | each leg says what it is done `by` (`car`, `motorbike`, `bicycle`, `boat`, `foot`, `swim`), which `way` it finds its line (`streets`, `country`, `water`, `straight`) and the places it goes `through`. A triathlon is three legs |
+| `laps`, `legs` | each leg says what it is done `by` (`car`, `motorbike`, `bicycle`, `boat`, `foot`, `swim`, `plane`, `helicopter`), which `way` it finds its line (`streets`, `country`, `water`, `straight`, `air`) and the places it goes `through`. A triathlon is three legs |
 | `rivals` | one to five. `nerve` (0.5 to 1) is how close to the limit they drive and how seldom they get a bend wrong. Far ahead of you at the wheel they ease off a little (`EASES` in `core/race_hand.gd`) |
 | `police` | true: a patrol that sees it minds, and some of the traffic is still out; what strays onto the course is waved through the lights and taken off it out of sight. Without it the course is closed: no traffic comes onto the streets while it lasts |
 
 The gates are set along the line by the game. Where the first and the last place are the
 same, it is a circuit.
+
+A race in the air has one leg, `"way": "air"`, and works a little differently. The line is one
+long bend from place to place and there is a ring at each place but the first, so the places are
+the course: `"offset": [right, up, out]` says how high (12 m or more). Leave 100 m and more between
+two of them and bends that a plane can fly (70 m across at least, a helicopter 35), and 280 m to
+the first ring, because everyone is already flying when it begins. Nobody turns back for a ring:
+each one missed is five seconds to wait at the end, for the others too. `tests/parts/air_races.gd`
+fails where a wall, a roof or a bridge stands within 8 m of the line.
 
 ## `range/`
 

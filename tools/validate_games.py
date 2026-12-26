@@ -8,9 +8,11 @@ from pathlib import Path
 
 PLACES = {"shop", "counter", "landmark", "town", "pier", "home", "hall", "at", "node", "block", "gate", "shore", "round", "yard", "kerb", "coast"}
 MORE = {"nth", "spot", "offset", "turn", "road", "along", "angle", "out", "side", "inland"}
-WAYS = {"streets", "country", "water", "straight"}
+WAYS = {"streets", "country", "water", "straight", "air"}
 PASTIMES = {"darts", "hoops", "arms", "fishing", "golf"}
-KINDS = {"car", "motorbike", "bicycle", "boat", "foot", "swim"}
+KINDS = {"car", "motorbike", "bicycle", "boat", "foot", "swim", "plane", "helicopter"}
+ALOFT = {"plane", "helicopter"}
+LOWEST = 12  # m: a ring any lower stands in the ground (core/races.gd FLAGS)
 
 
 def is_number(value) -> bool:
@@ -20,7 +22,7 @@ def is_number(value) -> bool:
 def kind_of(vehicle: dict) -> str:
     """What a vehicle counts as in a race (core/races.gd kind_of)."""
     if vehicle.get("air"):
-        return "air"
+        return "plane" if "plane" in vehicle else "helicopter"
     if vehicle.get("water"):
         return "boat"
     wheels = vehicle.get("two_wheels")
@@ -85,6 +87,15 @@ class Games:
                 self.err(path, f"legs[{i}].through needs at least two places")
             for k, where in enumerate(leg.get("through", [])):
                 self.place(path, where, f"legs[{i}].through[{k}]")
+            if (leg.get("way") == "air") != (leg.get("by") in ALOFT):
+                self.err(path, f"legs[{i}] goes by 'air' if it is flown, and only then")
+            elif leg.get("way") == "air":
+                if len(legs) > 1:
+                    self.err(path, "a race in the air has one leg: nobody lands to change")
+                for k, where in enumerate(leg.get("through", [])):
+                    up = (where.get("offset") or [0, 0, 0])[1] if isinstance(where, dict) else 0
+                    if not is_number(up) or up < LOWEST:
+                        self.err(path, f"legs[{i}].through[{k}] needs an offset at least {LOWEST} m up")
         by = [leg.get("by") for leg in legs]
         lent = d.get("lends")
         if lent is not None and lent not in self.vehicles:

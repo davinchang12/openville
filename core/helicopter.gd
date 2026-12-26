@@ -117,7 +117,7 @@ func _asked() -> Vector3:
 		return Vector3.ZERO
 	if pilot:
 		return pilot.hands(self)
-	if driver:
+	if driver and not driver.get("away"):
 		if door_side != 0:
 			return _held_for_the_door()
 		return Vector3(Input.get_axis("move_right", "move_left"), Input.get_axis("move_back", "move_forward"), Input.get_axis("sink", "rise"))
