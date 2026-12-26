@@ -309,11 +309,14 @@ static func _street(lanes: RefCounted, lane: int) -> Vector2:
 	var out := ROADSIDE
 	if lanes.kinds[lane] == Lanes.STREET:
 		var wide: float = lanes.street_width(lane)
-		var middle: float = Lanes.STREET_OFFSET + (wide - CityPlan.USUAL_WIDTH) * Lanes.WIDER
+		var middle: float = Lanes.STREET_OFFSET - lanes.in_by + (wide - CityPlan.USUAL_WIDTH) * Lanes.WIDER
 		out.y = ROADSIDE.y + lanes.further_to_kerb(lane)
-		if wide >= CityBlock.AVENUE - 0.1:
+		var parked: bool = lanes.in_by > 0.0 or wide >= CityBlock.AVENUE - 0.1
+		if parked:
 			out.y = minf(out.y, wide * 0.5 - middle - PARKED)  # (cars stand in the bays there)
 		out.x = HALF_CAR + CityBlock.MEDIAN * 0.5 - middle if wide >= CityBlock.AVENUE - 0.1 else ROADSIDE.x - lanes.further_to_kerb(lane)
+		if parked:
+			out.x = maxf(out.x, PARKED - wide * 0.5 - middle)
 	return out if lanes._side > 0.0 else Vector2(-out.y, -out.x)
 
 

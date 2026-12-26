@@ -23,6 +23,7 @@ const Onward := preload("res://core/onward.gd")
 const Trunks := preload("res://core/trunks.gd")
 const CarCrew := preload("res://core/car_crew.gd")
 const CarWindow := preload("res://core/car_window.gd")
+const Plates := preload("res://core/plates.gd")
 
 ## Everyone who drives the lanes by themselves, whichever traffic they belong to: who a
 ## car asks about when it looks ahead. (Each traffic counts its own cars in its own group.)
@@ -76,6 +77,12 @@ var _pitch := 1.0
 var _on_two := false
 var lights: Node3D
 var paint := ""  # (by where it set out from, as its driver is)
+## What is on its number plates: it keeps them whoever drives it next.
+var plate := "":
+	set(value):
+		plate = value
+		if _model:
+			_model.plate = value
 
 ## Patrol cars: drive with traffic; while the player is wanted they chase by the shortest
 ## way along the lanes, out of town if that is where it leads (lights flashing, siren on,
@@ -263,6 +270,7 @@ func setup(p_traffic: Node, p_vehicle_id: String, p_def: Dictionary, lane: int, 
 	var model := Content.build_model(def.get("model", {}), paint)
 	add_child(model)
 	_model = model
+	plate = plate if plate != "" else Plates.next()
 	mass = float(def.get("mass", mass))
 	_flat_out = float(def.get("max_speed", _flat_out))
 	_pitch = float(def.get("engine_pitch", _pitch))
@@ -478,7 +486,7 @@ func _leave_standing(world: Node) -> Node3D:
 	remove_from_group("interactable")
 	get_parent().remove_child(self)
 	queue_free()
-	var taken: Node3D = world.spawn_taken_vehicle(vehicle_id, spot.origin, spot.basis.get_euler().y, paint)
+	var taken: Node3D = world.spawn_taken_vehicle(vehicle_id, spot.origin, spot.basis.get_euler().y, paint, plate)
 	became = taken
 	if taken and wear:
 		taken.state_from_dict(wear.to_dict())

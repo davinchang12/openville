@@ -127,12 +127,12 @@ func _parked(world: Node) -> void:
 	# (The city of the tests has no street that wide: three cars are parked in it.)
 	var parked: Node3D = world.systems["parked"]
 	parked._laid = true
-	parked._bays.clear()
+	parked.forget_bays()
 	for k in 3:
-		parked._bays.append({"at": Transform3D(Basis(), Vector3(56.95, 0, 18.0 + k * 6.0)), "id": "base.hatchback", "paint": "red", "key": "bay:test%d" % k, "gone": false})
+		parked.add_bay(Transform3D(Basis(), Vector3(56.95, 0, 18.0 + k * 6.0)), "base.hatchback", "red", "bay:test%d" % k)
 	var many := func() -> int:
 		return parked._drawn.values().reduce(func(sum: int, one: MultiMeshInstance3D) -> int: return sum + one.multimesh.visible_instance_count, 0)
-	parked.settle(Vector3(56.95, 2.0, 124.0))
+	parked.settle(Vector3(56.95, 2.0, 104.0))
 	_t.check(parked._real.is_empty() and many.call() == 3 and parked._drawn.size() == 1, "from afar parked cars are one draw (%d in %d)" % [many.call(), parked._drawn.size()])
 	parked.settle(Vector3(56.95, 2.0, 24.0))
 	var cars: Array = parked._real.values()
@@ -148,7 +148,7 @@ func _parked(world: Node) -> void:
 	for other: Node3D in parked._real.values():
 		other.free()
 	parked._given_way()  # (it finds them gone)
-	parked._bays.clear()
+	parked.forget_bays()
 	parked.settle(Vector3.ZERO)
 
 

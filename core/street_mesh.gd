@@ -43,6 +43,7 @@ const WIDE := 16.0
 const BAY := 6.0
 const BAYS_KEEP_OFF := 16.0
 const TO_KERB := 1.05
+const TO_KERB_NARROW := 0.98
 ## How much is cut off the corner of a pavement (m).
 const CUT := 2.8
 ## What a city's "streets" says, where it does not: how often each kind of kerb and meeting.
@@ -106,8 +107,7 @@ func _street(from: Vector2i, upright: bool, corners: Dictionary) -> void:
 	var b := _plan.node(to)
 	var dir := (b - a).normalized()
 	var half := _plan.width(from, upright) * 0.5
-	_dice.seed = hash([from, upright, "street"])
-	var own := _dice.randi() & 255
+	var own := _dice_of(from, upright, _dice)
 	var kerbs := kerbs_of(_cfg, half * 2.0, _dice)
 	a += dir * _plan.mouth(from, to)
 	b -= dir * _plan.mouth(to, from)
@@ -120,27 +120,43 @@ func _street(from: Vector2i, upright: bool, corners: Dictionary) -> void:
 		corners[end[0]].append_array([end[1] - side, end[1] + side])
 
 
-## The bays of the wide streets, where a parked car is in nobody's way: where the middle of one
-## stands and which way it faces. (In a narrow one there is no room for a bus beside it.)
+## The bays where a parked car is in nobody's way: where the middle of one stands and which way
+## it faces. Those of the wide streets, and those of the narrow ones too where the region says
+## who parks in them ("city.streets.parked"): everyone drives nearer the middle there, or a bus
+## would not get by (Lanes.PAST_PARKED).
 static func bays(plan: CityPlan, cfg: Dictionary, drives: float) -> Array[Transform3D]:
 	var out: Array[Transform3D] = []
 	var dice := RandomNumberGenerator.new()
+	var streets: Dictionary = cfg.get("streets", {})
 	for one: Array in plan.streets():
 		var from: Vector2i = one[0]
 		var wide := plan.width(from, one[1])
-		if wide < WIDE or (kerbs_of(cfg.get("streets", {}), wide, dice) & BAYS) == 0:
+		if wide < WIDE and not streets.has("parked"):
 			continue
+		_dice_of(from, one[1], dice)
+		var kerbs := kerbs_of(streets, wide, dice)
+		if kerbs == 0:
+			continue
+		var to_kerb := TO_KERB if wide >= WIDE else TO_KERB_NARROW
 		var to := from + (Vector2i(0, 1) if one[1] else Vector2i(1, 0))
 		var a := plan.node(from)
 		var dir := (plan.node(to) - a).normalized()
 		var long := a.distance_to(plan.node(to)) - plan.mouth(from, to) - plan.mouth(to, from)
 		var many := floori((long - BAYS_KEEP_OFF) / BAY)
 		for side: float in [1.0, -1.0]:
+			if ((kerbs >> 4 if side > 0.0 else kerbs) & BAYS) == 0:
+				continue
 			var way := dir * side * drives
 			for k in many:
-				var at := a + dir * (plan.mouth(from, to) + (long - many * BAY) * 0.5 + (k + 0.5) * BAY) + Vector2(-dir.y, dir.x) * side * (wide * 0.5 - TO_KERB)
+				var at := a + dir * (plan.mouth(from, to) + (long - many * BAY) * 0.5 + (k + 0.5) * BAY) + Vector2(-dir.y, dir.x) * side * (wide * 0.5 - to_kerb)
 				out.append(Transform3D(Basis(Vector3.UP, atan2(-way.x, -way.y)), Vector3(at.x, 0, at.y)))
 	return out
+
+
+## The dice of one street, for what is painted on it. Returns a number of its own (0 to 255).
+static func _dice_of(from: Vector2i, upright: bool, dice: RandomNumberGenerator) -> int:
+	dice.seed = hash([from, upright, "street"])
+	return dice.randi() & 255
 
 
 ## What is along the two kerbs of a street this wide.

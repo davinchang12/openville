@@ -1,5 +1,6 @@
 // What the land is made of, for the ground (terrain.gdshader) and for what grows out of it
-// (undergrowth.gdshader): the grass of a tuft is that of the meadow it stands in.
+// (undergrowth.gdshader) or was worn into it (track.gdshader): the grass of a tuft is that of the
+// meadow it stands in.
 
 uniform sampler2D grain : filter_linear_mipmap, repeat_enable;  // r fine, g wide, b cracks
 
@@ -20,6 +21,12 @@ const vec3 GRAVEL = vec3(0.3515, 0.2961, 0.2016);
 const vec3 PAVED = vec3(0.1470, 0.1470, 0.1329);
 const vec3 ROCK = vec3(0.2051, 0.1812, 0.1441);
 const vec3 HIGH_ROCK = vec3(0.2831, 0.2582, 0.2122);
+
+// How much is seen of something with pieces so high (0 to 1), where a share of it lies. `soft`: from
+// nearby a piece is there or not; from afar they run together.
+float laid(float share, float high, float soft) {
+	return smoothstep(0.0, 1.0, (share * (1.0 + soft) - (1.0 - high)) / soft);
+}
 
 // Grass, dry in patches and lush in others, yellower up on the hills. `tuft`: 0 to 1, from
 // one to the next.

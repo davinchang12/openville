@@ -5,6 +5,9 @@ extends RefCounted
 ## shader of the roads (core/road.gdshader) reads all of that in one go, where working it out
 ## for each pixel took longer the more there was of it.
 ##
+## A road in the country has a sheet of its own, laid along it with its middle on the road's:
+## nothing runs under it, so there are no lids and no trenches, and few have ever mended it.
+##
 ## Red is how pale the asphalt is there (a half: as it always is), green how far paint on it is
 ## worn off, blue how high it lies (water stands where that is low).
 
@@ -17,7 +20,7 @@ const PER_METRE := 512.0 / 12.0
 const LIDS: Array[Vector2] = [Vector2(3.1, 6.2), Vector2(9.0, 18.6)]
 const LID := 0.38
 
-const TAR := Color(0.14, 0.95, 0.44)
+const TAR := Color(0.07, 0.95, 0.44)
 const CRACK := Color(0.16, 0.8, 0.42)
 
 var _sheet: Image
@@ -26,8 +29,8 @@ var _dice := RandomNumberGenerator.new()
 
 
 ## `marks`: wide soft marks that repeat, of any size, one channel.
-func draw(marks: Image) -> Image:
-	_dice.seed = 1187
+func draw(marks: Image, country := false) -> Image:
+	_dice.seed = 2203 if country else 1187
 	# (How high it lies is wide and soft, and only water shows it. How pale it is runs along the street,
 	# as wheels and rain do, and no more than one sees of that.)
 	var pale: Image = marks.duplicate()
@@ -39,10 +42,14 @@ func draw(marks: Image) -> Image:
 	_sheet.convert(Image.FORMAT_RGBA8)
 	_pen = Image.create(SIZE.x, SIZE.y, false, Image.FORMAT_RGBA8)
 	_stains()
-	_mended()
-	_seams()
-	_cracks()
-	_lids()
+	if country:
+		_resurfaced()
+		_cracks()
+	else:
+		_mended()
+		_seams()
+		_cracks()
+		_lids()
 	_sheet.convert(Image.FORMAT_RGB8)
 	return _sheet
 
@@ -101,6 +108,14 @@ func _mended() -> void:
 		_framed(_anywhere(), size, Color(tone, 0.78, _dice.randf_range(0.4, 0.6), _dice.randf_range(0.7, 0.92)), _dice.randf_range(0.45, 0.95))
 
 
+## Out of town: a lane laid anew for a few metres, an edge that had broken away, and the joint
+## down the middle. (Clear of both ends: there the shader turns the sheet round.)
+func _resurfaced() -> void:
+	_framed(Vector2(6.1, 3.4), Vector2(4.2, 8.6), Color(0.33, 0.7, 0.52, 0.6), 0.5)
+	_framed(Vector2(1.7, 15.2), Vector2(1.5, 6.1), Color(0.68, 0.78, 0.48, 0.5), 0.45)
+	_lay(Vector2(5.98, 0), Vector2(0.04, LONG), Color(CRACK, 0.7))
+
+
 ## A square of it with a line of tar round it.
 func _framed(at: Vector2, size: Vector2, color: Color, line: float) -> void:
 	_lay(at, size, color)
@@ -119,9 +134,9 @@ func _seams() -> void:
 ## Long ones that wander, sealed with a band of tar that has worn thin in places, and nets of fine
 ## ones where nobody came: each begins and ends in nothing.
 func _cracks() -> void:
-	for k in 12:
+	for k in 14:
 		var heading := (0.0 if k % 3 == 0 else PI * 0.5) + _dice.randf_range(-0.5, 0.5)
-		_wander(_anywhere(), heading, _dice.randf_range(1.5, 6.0), 3, TAR, 0.16, 0.55)
+		_wander(_anywhere(), heading, _dice.randf_range(1.8, 6.5), 3, TAR, 0.16, 0.8)
 	for k in 6:
 		var middle := _anywhere()
 		for n in 16:
@@ -135,9 +150,10 @@ func _cracks() -> void:
 func _wander(at: Vector2, heading: float, long: float, wide: int, color: Color, bends: float, strong: float) -> void:
 	const STEP := 0.035
 	var steps := int(long / STEP)
+	var first := heading
 	var thin := 1.0
 	for k in steps:
-		heading += _dice.randfn(0.0, bends)
+		heading += _dice.randfn(0.0, bends) - (heading - first) * 0.05  # (it wanders, and does not curl up)
 		at += Vector2.from_angle(heading) * STEP
 		thin = clampf(thin + _dice.randfn(0.0, 0.16), 0.25, 1.0)
 		_dot(at, maxi(roundi(wide * thin), 1), Color(color, strong * thin * sqrt(sin(PI * (k + 0.5) / steps))))

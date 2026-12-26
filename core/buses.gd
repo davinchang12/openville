@@ -21,6 +21,7 @@ const Places := preload("res://core/places.gd")
 const MeshBatcher := preload("res://core/mesh_batcher.gd")
 const StreetKit := preload("res://core/street_kit.gd")
 const Shapes := preload("res://core/shapes.gd")
+const Plates := preload("res://core/plates.gd")
 
 const PAY_THE_DRIVER := true
 const INSPECTED := false
@@ -263,6 +264,7 @@ func _bring_out(unit: int, whatever_it_takes: bool) -> void:
 	var traffic: Node = world.traffic if world.lanes.kinds[lane] == Lanes.STREET or world.highway == null else world.highway
 	var car := TrafficCar.new()
 	car.setup(traffic, VEHICLE, def, lane, mini(world.lanes.next_point(lane, at), world.lanes.lines[lane].size() - 1), at, CRUISES)
+	car.plate = Plates.of("bus:%d" % unit)  # (the same bus, however often it is put there)
 	car.on_call = true
 	car.driver["fighter"] = false
 	car.driver["locks"] = false
@@ -301,7 +303,7 @@ func _as_the_clock_says(unit: int, where: Dictionary) -> void:
 		var k: int = _stops[where["stop"]][1]
 		bus.stop = k
 		bus.stood = _stands(line, k) - float(where["left"])
-		var over: float = bus.car.mind.MAKES_ROOM * _side
+		var over: float = bus.car.mind.over_to_kerb(true)
 		bus.car.mind.aside = over
 		bus.car._aside = over
 		bus.car._out = bus.car.global_basis.x * over
