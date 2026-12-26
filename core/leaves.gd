@@ -279,6 +279,9 @@ static func _bare(tone: float) -> Image:
 ## What runs out over one edge comes in at the other.
 static func _strew(on: Image, what: Image, at: Vector2) -> void:
 	var half := what.get_width() * 0.5
+	if at.x > half and at.y > half and at.x < GROUND - half and at.y < GROUND - half:
+		_lay(on, what, at.x, at.y)
+		return
 	for x: float in [at.x, at.x - GROUND if at.x > GROUND * 0.5 else at.x + GROUND]:
 		if x < -half or x > GROUND + half:
 			continue
