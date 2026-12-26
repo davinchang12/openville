@@ -93,6 +93,15 @@ const UPPER := {
 		"palms": [Vector3(0.080, 1.570, -0.370), Vector3(0.080, 1.570, -0.370)], "elbows": [Vector3(0.8, -1.0, 0.0), Vector3(0.8, -1.0, 0.0)]},
 	"hands_up": {"chest": [2, 0], "head": [-4, 0],
 		"palms": [Vector3(0.330, 1.690, -0.110), Vector3(0.330, 1.690, -0.110)], "elbows": [Vector3(1.0, -0.6, 0.1), Vector3(1.0, -0.6, 0.1)]},
+	# (Taken, core/going_down.gd: the hands on the roof of the car, then behind the back; and whoever
+	# puts the cuffs on, and leads by the arm.)
+	"against": {"chest": [-14, 0], "head": [-16, 0],
+		"palms": [Vector3(0.290, 1.390, -0.500), Vector3(0.290, 1.390, -0.500)], "elbows": [Vector3(1.0, -0.8, 0.1), Vector3(1.0, -0.8, 0.1)]},
+	"cuffed": {"chest": [-5, 0], "head": [-15, 0],
+		"palms": [Vector3(0.020, 0.965, 0.190), Vector3(0.020, 0.950, 0.215)], "elbows": [Vector3(0.9, -0.2, 0.6), Vector3(0.9, -0.2, 0.6)]},
+	"cuffs": {"chest": [-9, 0], "head": [-16, 0],
+		"palms": [Vector3(0.090, 1.010, -0.400), Vector3(0.090, 1.010, -0.400)], "elbows": [Vector3(0.8, -1.0, 0.3), Vector3(0.8, -1.0, 0.3)]},
+	"holds_arm": {"palms": [Vector3(0.060, 1.190, -0.430), null], "elbows": [Vector3(0.7, -1.0, 0.2), null]},
 	"point": {"chest": [0, 12], "head": [0, 0],
 		"palms": [null, Vector3(0.110, 1.480, -0.575)], "elbows": [null, Vector3(1.0, -0.7, 0.0)]},
 	"helm": {"chest": [2, 0], "head": [-2, 0],
@@ -625,6 +634,11 @@ const HELD := {
 	# (Sitting, a cup or a fork at the mouth.)
 	"sip": {"thigh": [[88, 5]], "shin": [[-88, 0]], "arm": [[17, 6], [58, -14]], "fore": [[44, 0], [118, 0]], "spine": 1, "head": 5},
 	"drive": {"thigh": [[90, 5]], "shin": [[-32, 0]], "arm": [[34, 5]], "fore": [[42, 0]], "spine": 2},
+	# (Nothing holds them up any more but the seat they are in, a car's and an upright one; and sitting
+	# with the hands up.)
+	"slumped": {"thigh": [[90, 9], [88, 4]], "shin": [[-32, 0]], "arm": [[10, 7], [26, 3]], "fore": [[12, 0], [22, 0]], "spine": -15, "head": -36},
+	"slumped_up": {"thigh": [[86, 10], [88, 5]], "shin": [[-86, 0]], "arm": [[8, 9], [24, 5]], "fore": [[10, 0], [26, 0]], "spine": -20, "head": -34},
+	"hands_up_sitting": {"thigh": [[88, 5]], "shin": [[-88, 0]], "arm": [[92, 38]], "fore": [[82, 0]], "spine": 2, "head": 3},
 	"ride": {"thigh": [[75, 12]], "shin": [[-80, 0]], "foot": [[5, 0]], "arm": [[44, 4]], "fore": [[26, 0]], "spine": -12, "head": 8},
 	"down": {"thigh": [[4, 9], [14, 6]], "shin": [[-9, 0], [-34, 0]], "foot": [[-20, 0]], "arm": [[-9, 64], [-7, 38]], "fore": [[6, 0], [12, 0]], "head": 4},
 	"prone": {"thigh": [[1, 9], [5, 7]], "shin": [[-4, 0], [-10, 0]], "foot": [[-58, 0]], "arm": [[165, 34], [150, 52]], "fore": [[28, 0], [48, 0]], "head": 12},
@@ -722,7 +736,7 @@ static func _stage(move: String, i: int) -> Array[Quaternion]:
 
 
 ## How flat a skirt lies over the thighs, sitting (1: as it hangs).
-const LAP := {"sit": 0.58, "aboard": 0.58, "sip": 0.58, "drive": 0.58, "ride": 0.64, "crouch": 0.75, "kneel": 0.65, "slide": 0.7, "roll": 0.55, "climb": 0.75, "vault": 0.6, "rise_back": 0.7, "rise_front": 0.8}
+const LAP := {"slumped": 0.58, "slumped_up": 0.58, "hands_up_sitting": 0.58, "sit": 0.58, "aboard": 0.58, "sip": 0.58, "drive": 0.58, "ride": 0.64, "crouch": 0.75, "kneel": 0.65, "slide": 0.7, "roll": 0.55, "climb": 0.75, "vault": 0.6, "rise_back": 0.7, "rise_front": 0.8}
 
 
 ## How the bones are turned in one of the HELD poses.

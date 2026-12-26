@@ -250,6 +250,8 @@ func _play(stretch: String, seconds: float) -> void:
 	print("PACE_BEGIN %s" % stretch)
 	if stretch == "arrested":
 		_main.wanted._set_stars(1)
+		if _main.systems.has("going_down"):
+			_main.systems["going_down"].at_once = true  # (what is measured is the place you wake up in)
 		_main.busted()
 	if profiled:
 		EngineDebugger.profiler_enable("scripts", true)

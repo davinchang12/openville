@@ -51,6 +51,7 @@ const ALL := {
 	"salvage": "res://core/salvage.gd",
 	"wakes": "res://core/wakes.gd",
 	"skills": "res://core/skills.gd",
+	"going_down": "res://core/going_down.gd",
 	"radio": "res://core/radio.gd",
 	"response": "res://core/response.gd",
 	"airfield": "res://core/airfield.gd",

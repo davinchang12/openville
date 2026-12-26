@@ -194,16 +194,14 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	if away:
+		if vehicle:
+			_keep_the_seat()
 		return
 	_tick_fists(delta)
 	if _thrown_off:
 		_solid_again()
 	if vehicle:
-		# In the vehicle's seat, leaning as it leans.
-		var seat: Transform3D = vehicle.saddle()
-		global_position = seat.origin
-		_model.global_basis = seat.basis
-		focus = null
+		_keep_the_seat()
 		return
 
 	_jump_asked += delta
@@ -309,6 +307,14 @@ func _physics_process(delta: float) -> void:
 			_model.animate(ground_speed, delta)
 	_footsteps(ground_speed if deep < 0.3 else 0.0, delta)
 	update_focus()
+
+
+## In the vehicle's seat, leaning as it leans.
+func _keep_the_seat() -> void:
+	var seat: Transform3D = vehicle.saddle()
+	global_position = seat.origin
+	_model.global_basis = seat.basis
+	focus = null
 
 
 ## Through a bush or a sapling you go more slowly: what share of your pace is left.
@@ -553,8 +559,6 @@ func _move(delta: float) -> void:
 		if harm > 0.0:
 			_jolt(harm)
 			GameState.hurt(harm)
-			if GameState.health <= 0.0 and thrown:
-				_end_tumble()  # (the hospital has you: you don't wake up there still tumbling)
 
 
 ## Standing still on what stands still, where the device has little to spare: whether anything
@@ -961,9 +965,10 @@ func throw(p_velocity: Vector3) -> void:
 		if camera_rig:
 			camera_rig.target = self
 	if GameState.health <= 0.0:
-		# Wasted by the blow: the hospital has you next. On your feet for it, not in the
-		# seat you were thrown from.
+		# Wasted by the blow: from here on it is core/going_down.gd's, out of the seat you were
+		# thrown from and the way you were thrown.
 		_model.set_pose("stand")
+		velocity = p_velocity
 		return
 	_let_go()
 	_model.fall(p_velocity, &"off" if _thrown_off else &"struck", 0.0, true)
