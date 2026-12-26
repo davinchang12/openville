@@ -108,6 +108,9 @@ func _down(shot_name: String, id: String, faces: float, k: int, when: String, bl
 		one.rotation.y = faces
 	for i in 40:
 		one.body.act(&"fly" if up > 0.0 else &"slither" if not one.body.shape.spine.is_empty() else &"stand", 1.0, 1.0 / 60.0, true)
+	# (The one before may still count among those that fall.)
+	if ResourceLoader.exists("res://core/slack.gd"):
+		load("res://core/slack.gd")._all.clear()
 	_watch(one)
 	await _look._wait(3)
 	await _strip(shot_name, one, WHEN[when], blow.bind(one))

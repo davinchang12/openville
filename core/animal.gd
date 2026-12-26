@@ -53,6 +53,8 @@ const LIES := 90.0
 const SLEEPS := 40.0
 ## People look round for a dog that barks this far off (m).
 const BARK_HEARD := 24.0
+## Shot higher over the ground than this and too far off for its body to fall: then it drops as it is (m).
+const DROPS_FROM := 0.5
 ## Knocked over and alive, it is on its way up again so long after it came down (s), and needs so long
 ## to have its legs under it.
 const STAYS_DOWN := 0.9
@@ -1176,6 +1178,14 @@ func _die(by: Node3D) -> void:
 	_set_state(&"down")
 	_down_for = 0.0
 	if not _fall(velocity, &"air" if flew else &"shot"):
+		if flew and position.y > wildlife.stands_at(self, position.x, position.z) + DROPS_FROM:
+			# (It is counted where it comes down: `_tumble`.)
+			health = 0.0
+			_threat = by
+			_spin = _dice.randf_range(-6.0, 6.0)
+			on_ground = false
+			_set_state(&"thrown")
+			return
 		velocity = Vector3.ZERO
 		_y = wildlife.stands_at(self, position.x, position.z)
 		position.y = _y

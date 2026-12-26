@@ -82,6 +82,8 @@ func run(t: Node) -> void:
 	await _out_of_the_air()
 	await _on_a_slope()
 	await _over_a_kerb()
+	await _no_acrobats()
+	await _slackens()
 	await _so_many()
 	await _in_the_water()
 	await _gets_up()
@@ -186,7 +188,9 @@ func _wrong(one: Animal) -> String:
 			var may: Vector2 = leg["limits"][k]
 			if k > 0 and way.slide(Vector3.RIGHT).length() > way.length() * 0.6:
 				var bent := wrapf(angle - above, -PI, PI)
-				if bent < may.x - 0.45 or bent > may.y + 0.45:
+				# (A knee of a front leg folds until the shin is by the upper leg, on whoever lies on it.)
+				var least := minf(may.x - 0.45, -2.75) if k == 1 and leg["front"] else may.x - 0.45
+				if bent < least or bent > may.y + 0.45:
 					return "%s joint %d bent %.2f (%.2f to %.2f)" % ["front" if leg["front"] else "hind", k, bent, may.x, may.y]
 			above = angle
 	return ""
@@ -318,20 +322,68 @@ func _over_a_kerb() -> void:
 	var sunk := INF
 	var both := 0
 	var over := 0.0
+	var which := ""
 	for k in 8:
 		var one := _one(["base.dog", "base.deer", "bayport.cougar", "base.boar"][k % 4], k, HERE + Vector3(0.12, 0, 0))
 		_shoot(one)
 		_until_still(one)
 		var sides := [0, 0]
-		for at in _joints(one):
-			var p := at - HERE
+		var joints := _joints(one)
+		for i in joints.size():
+			var p := joints[i] - HERE
 			sides[0 if p.x < 0.0 else 1] += 1
 			if absf(p.x) > 0.1:
-				sunk = minf(sunk, p.y + (0.0 if p.x < 0.0 else EDGE))
+				var up := p.y + (0.0 if p.x < 0.0 else EDGE)
+				if up < sunk:
+					sunk = up
+					which = "%s, joint %d of %d" % [one.kind, i, joints.size()]
 		over = maxf(over, (one.body.place(0, one.body.shape.at[0]) - HERE).y / (one.body.shape.at[0].y * one.size))
 		both += 1 if sides[0] > 0 and sides[1] > 0 else 0
 		one.free()
-	_t.check(both >= 5 and sunk > -0.09 and over < 0.66, "over a kerb each part of them lies on what is under it (%d of 8 on both sides, %.3f m into it, %.2f of how high they stood)" % [both, maxf(0.0, -sunk), over])
+	_t.check(both >= 5 and sunk > -0.09 and over < 0.66, "over a kerb each part of them lies on what is under it (%d of 8 on both sides, %.3f m into it: %s, %.2f of how high they stood)" % [both, maxf(0.0, -sunk), which, over])
+
+
+## Shot where it stands, it goes over onto a side and stays there: not over its back, legs in the air.
+func _no_acrobats() -> void:
+	await _flat()
+	var over: Array[String] = []
+	var all := 0
+	for id: String in ["base.dog", "base.deer", "bayport.cougar", "base.horse", "base.fox"]:
+		for k in 6:
+			for body: RefCounted in Limp._all:
+				body.gives_way = true
+			var one := _one(id, k)
+			_shoot(one)
+			var most := [1.0]
+			_until_still(one, STEP, func() -> void:
+				most[0] = minf(most[0], (one.body.global_basis.orthonormalized() * one.body.get_bone_global_pose(0).basis.orthonormalized()).y.y))
+			all += 1
+			if most[0] < -0.75:
+				over.append("%s %d %.2f" % [id, k, most[0]])
+			one.free()
+	_t.check(over.size() <= all / 10, "shot where it stands an animal goes onto its side, not over its back (%d of %d do) %s" % [over.size(), all, over])
+
+
+## A snake lets go where it lies: none of it goes into the ground or up from it on the way.
+func _slackens() -> void:
+	await _flat()
+	var one := _one("base.snake", 2)
+	for i in 40:
+		one.body.act(&"slither", 1.0, STEP, true)
+	_shoot(one)
+	var shape := one.body.shape
+	var low := INF
+	var high := -INF
+	var long := INF
+	for i in 80:
+		one.step(STEP, true)
+		for b in shape.spine:
+			var y := one.body.place(b, shape.at[b]).y - HERE.y
+			low = minf(low, y)
+			high = maxf(high, y)
+		long = minf(long, one.body.mouth().distance_to(one.body.place(shape.spine[-1], shape.at[shape.spine[-1]])))
+	_t.check(low > 0.0 and high < shape.girth * one.size * 3.0 and long > shape.length * one.size * 0.35, "a snake goes slack along the ground, all of it (%.3f to %.3f m up, at least %.2f m from end to end)" % [low, high, long])
+	one.free()
 
 
 # --- How many, and for how long --------------------------------------------------------------------
@@ -346,6 +398,8 @@ func _so_many() -> void:
 		herd.append(_one("base.deer", k, HERE + Vector3(k * 2.5 - 8.0, 0, -4)))
 	for one in herd:
 		_shoot(one)
+	for one in herd:
+		one.step(STEP, true)  # (one that has to go for a nearer one does so in its next step)
 	var falling := herd.filter(func(one: Animal) -> bool: return one.body.falls()).size()
 	var people: Array[Node3D] = []
 	for k in Limp.MANY:
@@ -479,6 +533,20 @@ func _far_off() -> void:
 	var close: bool = one.body.falls()
 	one.free()
 	camera.fov = 75.0
+	camera.global_position = stood
+	camera.global_position = HERE + Vector3(0, 3, 90)
+	_land.died_of.clear()
+	var gull := _one("bayport.gull", 1, HERE + Vector3(0, 12, 0))
+	gull.state = &"fly"
+	gull.velocity = Vector3(0, 0, -6)
+	_shoot(gull)
+	for i in 30:
+		gull.step(STEP, true)
+	var falling := gull.position.y - HERE.y
+	for i in 120:
+		gull.step(STEP, true)
+	_t.check(falling > 4.0 and falling < 11.5 and gull.state == &"down" and absf(gull.position.y - HERE.y) < 0.05 and _land.died_of == [gull], "a bird shot far off drops out of the air as well (%.1f m up after half a second, then %s)" % [falling, gull.state])
+	gull.free()
 	camera.global_position = stood
 	_t.check(not plain and close, "far off it goes down in one piece, and through a rifle's glass as it is")
 

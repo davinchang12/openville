@@ -58,7 +58,7 @@ static func of(id: String, body: Dictionary, bones: Bones) -> RefCounted:
 func moment(what: StringName, share: float) -> Array:
 	var rows: Array = _rows.get(what, [])
 	if rows.is_empty():
-		rows.resize(1 if HELD.has(what) else MOMENTS)
+		rows.resize(1 if HELD.has(what) and (what != &"down" or rig.spine.is_empty()) else MOMENTS)
 		_rows[what] = rows
 	var i := int(share * rows.size()) % rows.size()
 	if rows[i] == null:
@@ -98,7 +98,7 @@ func _work_out(what: StringName, share: float) -> Array:
 				if rig.spine.is_empty():
 					_fall()
 				else:
-					_slacken()
+					_slacken(share)
 	var turns: Array[Quaternion] = []
 	for b in rig.names.size():
 		var parent := rig.parents[b]
@@ -362,13 +362,13 @@ func _flap(share: float, still: bool) -> void:
 
 
 ## The wave gone out of it, and further over on its back the further from the head.
-func _slacken() -> void:
+func _slacken(share: float) -> void:
 	_slither(0.35, 0.34)
 	var all: Array[int] = [0]
 	all.append_array(rig.spine)
 	all.append(rig.bone(&"head"))
 	for i in all.size():
-		_turn[all[i]] = _turn[all[i]] * Basis(Vector3.BACK, 0.5 + 2.1 * smoothstep(0.0, 1.0, 1.0 - float(i) / (all.size() - 1)))
+		_turn[all[i]] = _turn[all[i]] * Basis(Vector3.BACK, share * (0.5 + 2.1 * smoothstep(0.0, 1.0, 1.0 - float(i) / (all.size() - 1))))
 
 
 ## A wave that runs back along the body, the head kept steadier than the rest.

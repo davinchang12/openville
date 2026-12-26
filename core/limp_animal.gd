@@ -46,6 +46,10 @@ const ROLLS_LEAST := 0.3  # m
 const ROLLS_ON := Vector2(4.0, 6.0)
 ## It goes to the side it leans to by this much (the up of its right).
 const LEANS := 0.25
+## Once it is as good as on its side, and down, its own weight holds it there: of the roll it came with
+## it keeps so much less with each step.
+const SETTLES := 0.6
+const ROLL_KEPT := 0.5
 ## On its side by this much, it lies as it should; and so long after it came down, however it does (s).
 const ON_ITS_SIDE := 0.75
 const LIES_AFTER := 1.6
@@ -147,6 +151,11 @@ var _land: Node
 var _turned: Array[Quaternion] = []
 var _place := PackedVector3Array()
 var _let := 1.0
+## What is under the end of the tail, as a plane, and how long the tail is (m).
+var _tail_up := Vector3.UP
+var _tail_level := NOWHERE
+var _tail_long := 0.0
+const TAIL_FEELS := 8  # steps
 
 
 # --- What it is made of ----------------------------------------------------------------------------
@@ -339,6 +348,8 @@ func begin(bones: Skeleton3D, plan: Plan, going: Vector3, how: StringName, own: 
 		_keeps.append(0.8)
 	for one in plan.long:
 		_long.append(one * _size)
+	for one in plan.tail:
+		_tail_long += (one[1] as Vector3).length() * _size
 	var middle := _middle(_p)
 	var trunk := plan.frame(_p)
 	_side = 1.0 if own > 0.5 else -1.0
@@ -438,6 +449,8 @@ func _step(_going: Vector3) -> void:
 		q[i] = at
 		p[i] = at + v
 		had += v.length_squared() * _kilos[i]
+	if down_for >= 0.0 and over < SETTLES and not plan.low:
+		_settle(p, q, frame.z, middle)
 	_pressed.fill(0.0)
 	_hold_on(p)
 	_put_right(p, over)
@@ -450,6 +463,26 @@ func _step(_going: Vector3) -> void:
 	_no_snap(p)
 	_come_to_rest(p, plan.low or absf(plan.frame(p).x.y) > ON_ITS_SIDE or down_for > LIES_AFTER)
 	_feel_some()
+	if _tail_long > 0.05 and _look % TAIL_FEELS == 0:
+		_feel_tail(p[RUMP], frame.z)
+
+
+## It does not go on over its back with all four in the air.
+func _settle(p: PackedVector3Array, q: PackedVector3Array, along: Vector3, middle: Vector3) -> void:
+	var goes := Vector3.ZERO
+	for i in _trunk:
+		goes += (p[i] - q[i]) * _kilos[i]
+	goes /= _plan.weight
+	var turns := 0.0
+	var holds := 0.0001
+	for i in p.size():
+		var off := q[i] - middle
+		off -= along * off.dot(along)
+		turns += off.cross(p[i] - q[i] - goes).dot(along) * _kilos[i]
+		holds += off.length_squared() * _kilos[i]
+	turns *= ROLL_KEPT / holds
+	for i in p.size():
+		p[i] -= along.cross(q[i] - middle) * turns
 
 
 ## For a moment there is still something in its legs and its neck, in some longer than in others.
@@ -659,8 +692,8 @@ func bend(stands: Transform3D, turns: Array[Quaternion]) -> Vector3:
 		_hang(leg, trunk, stands)
 	for wing in plan.wings:
 		_drape(wing, p[wing["id"]] - p[wing["root"]])
-	for one in plan.tail:
-		_trail(one, stands)
+	for k in plan.tail.size():
+		_trail(plan.tail[k], k * 2 >= plan.tail.size() - 1, stands)
 	turns.resize(bones)
 	turns[0] = _turned[0]
 	for b in range(1, bones):
@@ -682,11 +715,21 @@ func _put(b: int) -> void:
 	_place[b] = _place[on] + _turned[on] * (_plan.shape.at[b] - _plan.shape.at[on])
 
 
-## How high the ground is there, as the bones have it (`at`), under point `i`.
-func _ground_at(at: Vector3, i: int, stands: Transform3D) -> float:
-	var up := _up[i]
+func _feel_tail(rump: Vector3, back: Vector3) -> void:
+	var at := rump + back * _tail_long
+	_ray.from = Vector3(at.x, rump.y + 0.22, at.z)
+	_ray.to = Vector3(at.x, rump.y - 2.6, at.z)
+	var below := _space.intersect_ray(_ray)
+	_tail_level = NOWHERE
+	if not below.is_empty() and (below["normal"] as Vector3).y > GROUND:
+		_tail_up = below["normal"]
+		_tail_level = _tail_up.dot(below["position"])
+
+
+## How high the ground is there, as the bones have it (`at`), by a plane that was felt.
+func _ground_at(at: Vector3, up: Vector3, level: float, stands: Transform3D) -> float:
 	var here := stands * at
-	return ((_level[i] - up.x * here.x - up.z * here.z) / maxf(up.y, 0.1) - stands.origin.y) / _size
+	return ((level - up.x * here.x - up.z * here.z) / maxf(up.y, 0.1) - stands.origin.y) / _size
 
 
 ## A leg with no points of its own: it hangs as slack ones do, and lies flat on the ground.
@@ -712,7 +755,7 @@ func _hang(leg: Dictionary, trunk: Basis, stands: Transform3D) -> void:
 	var root := _place[bones[0]]
 	for k: int in [3, 1, 2]:
 		var at := _place[bones[k]] if k < 3 else _place[bones[2]] + _turned[bones[2]] * (points[3] - points[2])
-		var ground := _ground_at(at, BELLY, stands) + 0.012
+		var ground := _ground_at(at, _up[BELLY], _level[BELLY], stands) + 0.012
 		if at.y >= ground:
 			continue
 		var way := at - root
@@ -745,14 +788,15 @@ func _drape(wing: Dictionary, to: Vector3) -> void:
 
 
 ## A joint of the tail hangs from the one before it, and lies along the ground.
-func _trail(one: Array, stands: Transform3D) -> void:
+func _trail(one: Array, at_its_end: bool, stands: Transform3D) -> void:
 	var b: int = one[0]
 	_put(b)
 	var above := _turned[_plan.shape.parents[b]]
 	var rest: Vector3 = one[1]
 	var long := maxf(rest.length(), 0.001)
 	var way := (above * rest / long + Vector3.DOWN * 1.3 * _let).normalized()
-	var ground := _ground_at(_place[b], RUMP, stands) + float(one[2])
+	var its_own := at_its_end and _tail_level > NOWHERE
+	var ground := _ground_at(_place[b], _tail_up if its_own else _up[RUMP], _tail_level if its_own else _level[RUMP], stands) + float(one[2])
 	if _place[b].y + way.y * long < ground:
 		var up := clampf((ground - _place[b].y) / long, -1.0, 1.0)
 		var flat := Vector3(way.x, 0.0, way.z)

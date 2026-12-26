@@ -461,6 +461,10 @@ func _by_rifle() -> void:
 	hit = _shoot(deer, from, deer.middle(), 200.0)
 	_t.check(hit.get("who") == deer, "nothing but the deer is in the way, whatever lay there before (%s)" % [hit.get("who", "nothing")])
 	_t.check(deer.state == &"down" and _crimes.is_empty(), "with it, in June, a deer is yours to shoot (%s)" % [_crimes])
+	for i in 400:  # (first it falls)
+		if not deer.body.falls():
+			break
+		deer.step(1.0 / 60.0, true)
 	var yours: bool = deer.is_in_group("interactable") and deer.can_interact(_player)
 	_t.check(yours, "and to put your tag on")
 	if yours:

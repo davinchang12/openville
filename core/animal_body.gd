@@ -147,11 +147,15 @@ func act(what: StringName, speed: float, delta: float, close := true) -> void:
 		return
 	if what != doing:
 		doing = what
-		_changing = RISES if _slack else SLACKENS if what == &"down" and not shape.spine.is_empty() else CHANGE
+		_changing = RISES if _slack else CHANGE
+		if _slackens():
+			_share = 0.0
 		_slack = false
 		_now = _now.duplicate()  # (it was the table's own)
 		_spread_wings(what == &"fly" or what == &"glide")
-	if what == &"fly":
+	if _slackens():
+		_share = minf(_share + delta / SLACKENS, 0.999)
+	elif what == &"fly":
 		_share = fposmod(_share + delta * motion.beats, 1.0)
 	else:
 		_share = fposmod(_share + speed * delta / motion.stride(what), 1.0)
@@ -172,6 +176,11 @@ func act(what: StringName, speed: float, delta: float, close := true) -> void:
 		_pose()
 	if close and what != &"down":
 		_small_things(delta)
+
+
+## Something without legs lets go bit by bit, from the head back, and stays on the ground for it.
+func _slackens() -> bool:
+	return doing == &"down" and not shape.spine.is_empty()
 
 
 # --- Falling ---------------------------------------------------------------------------------
