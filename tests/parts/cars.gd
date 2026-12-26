@@ -26,7 +26,7 @@ func run(p_t: Node) -> void:
 	# (Four of the game's seconds in one of ours, in the same steps of a sixtieth: drivers
 	# take their time, and so would these checks.)
 	Engine.time_scale = FASTER
-	Engine.physics_ticks_per_second = 60 * FASTER
+	Engine.physics_ticks_per_second = 30 * FASTER
 	await _weight()
 	await _overlapping()
 	await _gears()
@@ -52,7 +52,7 @@ func run(p_t: Node) -> void:
 	await _taxi()
 	await _trade()
 	Engine.time_scale = 1.0
-	Engine.physics_ticks_per_second = 60
+	Engine.physics_ticks_per_second = 30
 	await _what_it_takes()
 	GameState.subtitle.disconnect(_on_said)
 	for action in ["move_forward", "move_left", "run"]:
@@ -424,7 +424,7 @@ class Picture extends Node:
 ## is somewhere new in every picture.
 func _by_the_picture() -> void:
 	player.global_position = PAD + Vector3(0, 0.3, 0)
-	Engine.max_fps = 60 * FASTER / 3
+	Engine.max_fps = 30 * FASTER / 3
 	var picture := Picture.new()
 	t.add_child(picture)
 	var took := []
@@ -501,7 +501,7 @@ func _comes_close() -> void:
 	await t.frames(40)
 	player.enter_vehicle(mine)
 	Screen.sparing = true
-	Engine.max_fps = 60 * FASTER / 3
+	Engine.max_fps = 30 * FASTER / 3
 	var picture := Picture.new()
 	t.add_child(picture)
 	var cars: Array[Node3D] = [_driver("base.hatchback", 10.0, 13.0), _driver("base.hatchback", 1.0, 13.0)]

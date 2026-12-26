@@ -1,0 +1,26 @@
+name: Scout thirty steps
+on:
+  push:
+    branches: [scout/lighter-thirty]
+permissions:
+  contents: read
+jobs:
+  parts:
+    name: thirty ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ["air,flight,vehicles", "sea,moves,chase", "cars,police,guns", "arms,passenger,skills,stealth,missions"]
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - run: |
+          curl -sSfL -o godot.zip "https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_linux.x86_64.zip"
+          unzip -q godot.zip && mv Godot_v4.7.2-stable_linux.x86_64 godot
+          GODOT=./godot timeout 300 sh tools/check_scripts.sh
+          ./godot --headless --path . --import > /dev/null 2>&1 || true
+      - run: |
+          timeout 1500 ./godot --headless --path . res://tests/parts.tscn -- --part=${{ matrix.part }} > out.txt 2>&1 || true
+          grep -E "^== |FAIL|SCRIPT ERROR|ALL PARTS" out.txt; grep -c PASS out.txt; grep -q "ALL PARTS PASSED" out.txt

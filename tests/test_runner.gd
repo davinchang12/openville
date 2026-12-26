@@ -85,7 +85,7 @@ func check(condition: bool, label: String) -> void:
 
 
 func frames(count: int) -> void:
-	for i in count:
+	for i in ceili(count / 2.0):
 		await get_tree().physics_frame
 	# (While a question holds the game up: not in the middle of a physics step. Answered there,
 	# the game goes on with a step before the last one's moves have been handed out, and the

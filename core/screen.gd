@@ -13,7 +13,7 @@ static var between := 1.0 / 60.0
 ## How many steps the game takes in a second: a picture shows no more than the last of those
 ## since the one before it, so where there are half as many pictures half as many steps will do.
 ## (tests/parts/steps.gd: what is driven and who walks and jumps end up where they did.)
-const STEPS := 60
+const STEPS := 30
 const STEPS_HALVED := 30
 static var steps := STEPS
 
@@ -270,7 +270,7 @@ static func pace(most: int) -> float:
 
 ## As many steps as go with pictures so far apart.
 static func step_by_the_picture() -> void:
-	steps = STEPS if between * STEPS < 1.5 else STEPS_HALVED
+	steps = STEPS if between * 60 < 1.5 else STEPS_HALVED
 	Engine.physics_ticks_per_second = steps
 	if OS.has_feature("web") or OS.has_feature("mobile"):
 		# With fewer than 20 pictures a second (15 where 30 are the most) the game goes slower. Were

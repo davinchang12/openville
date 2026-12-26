@@ -76,7 +76,7 @@ func world(alive := false) -> Node:
 ## three of them.
 func quickly(on := true) -> void:
 	Engine.time_scale = 10.0 if on else 1.0
-	Engine.physics_ticks_per_second = 600 if on else 60
+	Engine.physics_ticks_per_second = 300 if on else 30
 	Engine.max_physics_steps_per_frame = 3 if on else 8
 
 
