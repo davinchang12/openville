@@ -676,8 +676,9 @@ func _going_about(main: Node) -> void:
 				went[boat] = maxf(went.get(boat, 0.0), boat.global_position.distance_to(eye))
 				shallowest = minf(shallowest, main.water.over_ground(boat.global_position.x, boat.global_position.z) - boat.draws())
 	var afloat := boats.all(func(boat: Node3D) -> bool: return not boat.sunk and not boat.aground and boat.health > 80.0)
-	_t.check(afloat and shallowest > 0.0, "five skippers go about for a minute and none runs aground (%.1f m to spare)" % shallowest)
-	_t.check(boats.any(func(boat: Node3D) -> bool: return boat.global_position.distance_to(eye) > 40.0), "they get somewhere")
+	_t.check(afloat and shallowest > 0.0, "five skippers go about for a minute and none runs aground (%.1f m to spare; %s)" % [shallowest,
+			", ".join(boats.map(func(boat: Node3D) -> String: return "%s %.0f health%s%s" % [boat.def["id"], boat.health, ", sunk" if boat.sunk else "", ", aground" if boat.aground else ""]))])
+	_t.check(went.values().max() > 40.0 and went.values().all(func(far: float) -> bool: return far > 5.0), "they get somewhere (%s m)" % [went.values().map(func(far: float) -> int: return int(far))])
 	# One of them taken.
 	var boat: Node3D = boats[3]
 	boat.speed = 0.0
