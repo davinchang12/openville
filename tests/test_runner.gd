@@ -2710,7 +2710,8 @@ func _run() -> void:
 	var jacked: Node3D = traffic_node.cars().filter(func(c: Node) -> bool: return not c.police)[0]
 	# (Someone who would tell: a clerk, a gang's lookout or the crew of an ambulance does not.)
 	var onlooker: Node3D = get_tree().get_nodes_in_group("npc").filter(func(n: Node) -> bool: return not n.is_in_group("police") and n._may.has("call") and n.notices >= 20.0 and not n.posted() and not n.needed)[0]
-	onlooker.state = "walk"
+	# (On from where they are put, not on over the crossing they may have been in the middle
+	# of: who is over a road gets across it before they phone, and from here that is far.)
 	onlooker.global_position = jacked.global_position + jacked.global_transform.basis.z * 8.0
 	player.global_position = jacked.global_position + Vector3(1.5, 0, 0)
 	var jacked_seen := []  # of each crime: where, how far off they were, was the way clear, what they were at
