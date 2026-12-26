@@ -66,6 +66,16 @@ static func finer(rows: Array) -> Array:
 	return out
 
 
+## Only the rows a body keeps from further off: the ends, and what the second set of triangles
+## has.
+static func fewer(rows: Array) -> Array:
+	var out: Array = []
+	for i in rows.size():
+		if i == 0 or i == rows.size() - 1 or int(rows[i][KEEPS]) > 0:
+			out.append(rows[i])
+	return out
+
+
 ## Points round a circle from the front (-Z) by +X, as three runs: the front to the right, the
 ## back, and the left to the front. power: under 1 is squarer.
 static func _ring(around: int, power: float) -> Array[PackedVector3Array]:

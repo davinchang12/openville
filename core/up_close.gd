@@ -23,6 +23,7 @@ var _world: Node
 var _wait := 0.0
 var _glance := 0.0
 var _coming: Array[Node3D] = []
+var _here: Array[Node3D] = []  # (drawn so now)
 var _dice := RandomNumberGenerator.new()
 var _many := MANY if RenderingServer.get_current_rendering_method() == "gl_compatibility" else MANY_HIGH
 
@@ -43,6 +44,9 @@ func _process(delta: float) -> void:
 	if not _coming.is_empty() and Screen.my_turn():
 		if _coming[0].come_closer():
 			_coming.pop_front()
+	for i in _here.size():
+		if _may_come(_here[i]):
+			_here[i].breathe(delta)
 
 
 ## (Freed since we looked round, perhaps.)
@@ -73,11 +77,14 @@ func _look_round() -> void:
 			near.append([far * (0.85 if one.is_close() else 1.0), one])
 	near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	_coming.clear()
+	_here.clear()
 	for i in near.size():
 		var one: Node3D = near[i][1]
 		if i >= _many:
 			one.be_close(false)
-		elif not one.is_close():
+		elif one.is_close():
+			_here.append(one)
+		else:
 			_coming.append(one)
 	if _glance <= 0.0 and not near.is_empty():
 		_glance = GLANCES * _dice.randf_range(0.6, 1.6)

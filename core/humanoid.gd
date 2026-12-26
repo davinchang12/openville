@@ -201,6 +201,7 @@ var _every := 1
 var _frame := 0
 var _since := 0.0
 var _posed_in := -1  # picture
+var _moved_in := -9  # the last one in which somebody moved them
 var _look := 0.0
 ## Going from one pose to another: how far (1: there), out of what, into what.
 var _blend := 1.0
@@ -632,7 +633,10 @@ func _stage_at(share: float) -> void:
 func _at_rest() -> Motion.Gait:
 	if STILL.has(pose):
 		return Motion.standing(STILL[pose])
-	return Motion.standing(Motion.CROUCHED) if low or pose == "crouch" else _stand
+	if low or pose == "crouch":
+		return Motion.standing(Motion.CROUCHED)
+	# (One arm up, the other neither holds on to it nor stays folded.)
+	return Motion.standing(Motion.EASY_LEFT) if (phoning or Motion.UPPER.has(pose)) and Motion.HANDS.has(_way) else _stand
 
 
 func set_pose(p_pose: String) -> void:
@@ -915,6 +919,7 @@ func rest_arms() -> void:
 func animate(speed: float, delta: float) -> void:
 	if _pelvis == null or not _on_their_feet():
 		return
+	_moved_in = Engine.get_process_frames()
 	_since += delta
 	_frame += 1
 	if _frame % _every != 0 or (Screen.sparing and _may_wait()):
@@ -1018,6 +1023,20 @@ func animate(speed: float, delta: float) -> void:
 		_to[Body.HEAD] = _to[Body.HEAD] * Quaternion(Vector3.UP, twist * 0.45)
 	_hold()
 	_show()
+
+
+## Whom nothing else moves (at a till, on a bench) breathes all the same while they are seen
+## close by, and shifts their weight (core/up_close.gd).
+func breathe(delta: float) -> void:
+	if _pelvis == null or not _close or is_processing() or Engine.get_process_frames() - _moved_in < 3:
+		return
+	if _on_their_feet():
+		var were := _moved_in
+		animate(0.0, delta)
+		_moved_in = were
+	elif pose in ["sit", "aboard", "sip", "sunbathe"]:
+		_idle = fmod(_idle + delta / Motion.STANDING_SECONDS, 1.0)
+		_pelvis.set_bone_pose_rotation(Body.SPINE, _to[Body.SPINE] * Quaternion(Vector3.RIGHT, 0.016 * sin(2.0 * TAU * _idle)))
 
 
 ## Into a turn with the shoulders first, forward into the first step, back on the heels to stop.

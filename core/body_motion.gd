@@ -308,7 +308,7 @@ static func _stand_at(at: float, way: int) -> Array:
 		over = carries * (1.25 + 0.15 * sin(TAU * at))
 	var breath := sin(2.0 * TAU * at)
 	var hips := Quaternion.from_euler(Vector3(deg_to_rad(1.5), deg_to_rad(5.0) * over, deg_to_rad(5.4) * over))
-	var middle := Vector3(0.042 * over, Body.HIP_HEIGHT - 0.004 - 0.007 * absf(over) - 0.004 * absf(carries), 0.0)
+	var middle := Vector3(0.042 * over, Body.HIP_HEIGHT - 0.004 - 0.006 * absf(over) - 0.002 * absf(carries), -0.008 - 0.026 * absf(carries))  # (over the feet, one of which is ahead)
 	var out := _rest()
 	out[Body.HIPS] = hips
 	out[Body.SPINE] = Quaternion.from_euler(Vector3(deg_to_rad(-1.6 + 1.3 * breath), deg_to_rad(-6.0) * over, deg_to_rad(-8.6) * over))

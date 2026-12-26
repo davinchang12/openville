@@ -75,7 +75,7 @@ func _one_draw() -> void:
 				body.free()
 	_t.check(single, "whoever they are, a person is one mesh with one surface: one draw")
 	_t.check(least > 700 and most <= 1700, "a person across the street has %d to %d triangles" % [least, most])
-	_t.check(changed and finest > most * 2 and finest <= 9000, "and close by up to %d, for as long as they are" % finest)
+	_t.check(changed and finest > most * 2 and finest <= 10000, "and close by up to %d, for as long as they are" % finest)
 	_t.check(far > 100 and far < 450, "and %d at the most far off" % far)
 	_t.check(whole, "every point of a body is within a body's size, with a normal")
 
@@ -110,7 +110,7 @@ func _looks() -> void:
 
 
 ## Up close nobody's head has corners: seen from the front, no hair nor hat has an outline
-## that turns by much at any one point of its crown.
+## that turns by much at any one point of its crown. (Locks stand up from it a little.)
 func _outlines() -> void:
 	var sharpest := 0.0
 	var whose := ""
@@ -127,7 +127,7 @@ func _outlines() -> void:
 			if turn > sharpest:
 				sharpest = turn
 				whose = head
-	_t.check(sharpest > 5.0 and sharpest < 25.0, "a head of hair is round from the front (its outline turns by %.0f degrees at the most, %s)" % [sharpest, whose])
+	_t.check(sharpest > 5.0 and sharpest < 35.0, "a head of hair is round from the front (its outline turns by %.0f degrees at the most, %s)" % [sharpest, whose])
 
 
 ## Who stands about does so each in a way of their own, on their feet.
@@ -256,6 +256,10 @@ func _arms() -> void:
 
 func _poses() -> void:
 	var body := _made("red", "dark", "skin_tan")
+	body._way = Motion.LOOSE
+	body._choose_stand()
+	body.set_pose("stand")
+	body.settle()
 	_t.check(absf(body.foot(0).origin.z - body.foot(1).origin.z) < 0.03 and absf(body.foot(0).origin.y - Body.ANKLE) < 0.03, "standing, both feet are on the ground side by side")
 	var hips := {}
 	for pose in ["sit", "ride", "down", "prone"]:

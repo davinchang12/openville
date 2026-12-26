@@ -186,6 +186,9 @@ static func face(woman: bool, which: int, bald: bool, covered: bool, near: bool,
 	var rows := _rows_of(woman, casts[which % casts.size()], bald, covered)
 	if near:
 		rows = _finer(rows)
+	else:
+		# (From a few steps away on there is no telling a neck, a chin or a brow by more.)
+		rows = rows.filter(func(row: Array) -> bool: return not is_equal_approx(row[0], 1.476) and not is_equal_approx(row[0], 1.558) and not is_equal_approx(row[0], 1.624) and not is_equal_approx(row[0], 1.688))
 	var out := Loft.new()
 	out.note = 1.0 if near else 0.0
 	var around := ROUND if near else ROUND_FAR
@@ -274,7 +277,7 @@ static func ears(near: bool, part: float) -> RefCounted:
 	var out := Loft.new()
 	out.note = 1.0 if near else 0.0
 	for side: float in [-1.0, 1.0]:
-		out.tube(Loft.finer(EAR) if near else EAR, 10 if near else 6, part, TRUNK, {"side": side, "low": "round" if near else "", "high": "round", "sets": 1})
+		out.tube(Loft.finer(EAR) if near else [EAR[0], EAR[2], EAR[3]], 8 if near else 5, part, TRUNK, {"side": side, "low": "round" if near else "", "high": "round", "sets": 1})
 	out.smooth()
 	return out
 
@@ -282,7 +285,7 @@ static func ears(near: bool, part: float) -> RefCounted:
 static func scarf(near: bool, part: float) -> RefCounted:
 	var out := Loft.new()
 	out.note = 1.0 if near else 0.0
-	out.tube(Loft.finer(HIJAB) if near else HIJAB, ROUND if near else ROUND_FAR, part, TRUNK, {"low": "hollow", "high": "round", "least": 8})
+	out.tube(Loft.finer(HIJAB) if near else Loft.fewer(HIJAB), ROUND if near else ROUND_FAR, part, TRUNK, {"low": "hollow", "high": "round", "least": 8})
 	if near:
 		# (It falls in folds from the chin, and crosses over on the chest.)
 		for i in out.points.size():
@@ -302,7 +305,7 @@ static func hat(which: String, near: bool, cloth: float, dark: float) -> RefCoun
 	out.note = 1.0 if near else 0.0
 	for part: Array in HATS[which]:
 		var rows: Array = part[0]
-		out.tube(Loft.finer(rows) if near and rows.size() > 3 else rows, ROUND if near else ROUND_FAR, cloth if part[1] == "cloth" else dark, TRUNK, (part[2] as Dictionary).merged({"least": 8}))
+		out.tube(Loft.finer(rows) if near and rows.size() > 3 else rows, ROUND if near else 12, cloth if part[1] == "cloth" else dark, TRUNK, (part[2] as Dictionary).merged({"least": 6}))
 	out.smooth()
 	return out
 
@@ -310,10 +313,13 @@ static func hat(which: String, near: bool, cloth: float, dark: float) -> RefCoun
 # --- Glasses ---------------------------------------------------------------------------------
 
 ## Rims, a bridge and the temples, before the eyes; the lenses only where they are dark.
-static func glasses(which: String, dark: bool, frame: float, pane: float) -> RefCounted:
+static func glasses(which: String, dark: bool, near: bool, frame: float, pane: float) -> RefCounted:
 	var lens: Array = LENSES[which]
 	var out := Loft.new()
 	var one: bool = lens[0] > 0.05  # (a single one, right across)
+	if not near:
+		_glasses_afar(out, lens, one, dark, frame, pane)
+		return out
 	for side: float in ([0.0] if one else [-1.0, 1.0]):
 		var rim := PackedVector3Array()
 		for k in 16:
@@ -334,6 +340,24 @@ static func glasses(which: String, dark: bool, frame: float, pane: float) -> Ref
 	if not one:
 		_wire(out, PackedVector3Array([Vector3(-0.031 + lens[0], 1.6490, -0.1005), Vector3(0.0, 1.6520, -0.1035), Vector3(0.031 - lens[0], 1.6490, -0.1005)]), 0.0032, frame, false)
 	return out
+
+
+## From a few steps away: flat rims, or panes, and a temple at each side.
+static func _glasses_afar(out: RefCounted, lens: Array, one: bool, dark: bool, frame: float, pane: float) -> void:
+	for side: float in ([0.0] if one else [-1.0, 1.0]):
+		var edge := func(k: int, more: float) -> Vector3:
+			var turn := TAU * (k + 0.5) / 8.0
+			var x: float = signf(cos(turn)) * pow(absf(cos(turn)), lens[2]) * (float(lens[0]) + more) + side * 0.031
+			return Vector3(x, signf(sin(turn)) * pow(absf(sin(turn)), lens[2]) * (float(lens[1]) + more) + 1.6440, _before_the_eyes(x))
+		if dark:
+			for pair: Array in [[0, 1, 2, 3], [0, 3, 4, 7], [4, 5, 6, 7]]:
+				_quad(out, pair.map(func(k: int) -> Vector3: return edge.call(k, 0.002)), Vector3.FORWARD, pane)
+		else:
+			for k in 8:
+				_quad(out, [edge.call(k, -0.002), edge.call(k + 1, -0.002), edge.call(k + 1, 0.002), edge.call(k, 0.002)], Vector3.FORWARD, frame)
+	for side: float in [-1.0, 1.0]:
+		var aside := side * (0.031 + float(lens[0]) if not one else 0.060)
+		_quad(out, [Vector3(aside, 1.6515, _before_the_eyes(aside)), Vector3(side * 0.0795, 1.6515, 0.012), Vector3(side * 0.0795, 1.6475, 0.012), Vector3(aside, 1.6475, _before_the_eyes(aside))], Vector3(side, 0, -0.2).normalized(), frame)
 
 
 static func _before_the_eyes(x: float) -> float:

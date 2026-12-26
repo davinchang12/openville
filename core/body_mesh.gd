@@ -395,7 +395,7 @@ static func _list(how: Dictionary, near: bool) -> Array:
 	if near and float(how.get("beard", 0.0)) > 0.85:
 		out.append(["_beard"])
 	if how.get("glasses", "") != "":
-		out.append(["_glasses", String(how["glasses"]), bool(how.get("dark", false))])
+		out.append(["_glasses", String(how["glasses"]), bool(how.get("dark", false)), near])
 	return out
 
 
@@ -440,7 +440,7 @@ static func _make(one: Array) -> RefCounted:
 			return Head.hat(one[1], one[2], CLOTH, DARK)
 		"_beard":
 			return Hair.beard(HAIR)
-	return Head.glasses(one[1], one[2], FRAME, DARK)
+	return Head.glasses(one[1], one[2], one[3], FRAME, DARK)
 
 
 ## Somebody seen close by, made a piece at a time (`begin`, `go_on`).
@@ -583,10 +583,10 @@ static func _along(y: float, at: Array, sizes: Array) -> float:
 static func _legs(woman: bool, legs: String, tucked: bool, near: bool) -> Loft:
 	var out := _begun(near)
 	var skirt := legs == "skirt" or legs == "long_skirt"
-	var round_it := 28 if near else 16
+	var round_it := 24 if near else 12
 	if hangs(legs):
 		var rows: Array = SKIRTS[legs]
-		out.tube(Loft.finer(rows) if near else rows, 32 if near else 16, TOP if legs == "tunic" else BOTTOM, [], {"low": "hollow", "lap": LAP, "least": 8, "power": 0.92})
+		out.tube(Loft.finer(rows) if near else rows, 32 if near else 16, TOP if legs == "tunic" else BOTTOM, [], {"low": "hollow" if near else "", "lap": LAP, "least": 8, "power": 0.92})
 		if near:
 			_flutes(out, rows[0][0], 0.055 if legs == "skirt" else 0.040 if legs == "tunic" else 0.030)
 	if not skirt:
@@ -597,7 +597,7 @@ static func _legs(woman: bool, legs: String, tucked: bool, near: bool) -> Loft:
 				for k in [3, 4, 5]:
 					row[k] *= 0.955
 		var first := out.points.size()
-		out.tube(Loft.finer(hips) if near else hips, round_it, BOTTOM, TRUNK, {"low": "round", "least": 8, "power": SQUARE})
+		out.tube(Loft.finer(hips) if near else hips, round_it, BOTTOM, TRUNK, {"low": "round", "least": 6, "power": SQUARE})
 		out.swell(first, Vector3(0.075, 0.905, 0.105), Vector3(0.060, 0.070, 0.060), Vector3(0, 0, 0.010 if woman else 0.006))
 	for i in 2:
 		var limb := {"side": -1.0 if i == 0 else 1.0}
@@ -606,8 +606,11 @@ static func _legs(woman: bool, legs: String, tucked: bool, near: bool) -> Loft:
 			for given: Array in TROUSERS:
 				var more := _along(given[0], CUT_AT, LEG_CUTS[legs]) if given[0] < 0.70 else float(LEG_CUTS[legs][3]) * clampf((0.90 - float(given[0])) / 0.2, 0.0, 1.0)
 				rows.append([given[0], given[1], given[2], given[3] + more, given[4] + more, given[5] + more, given[6], given[7]])
-			if near:
-				rows = Loft.finer(rows)
+			if not near:
+				rows = Loft.fewer(rows)
+			else:
+				# (A thigh is a plain shape: nothing between its rows.)
+				rows = Loft.finer(rows).filter(func(row: Array) -> bool: return row[0] < 0.55 or int(row[7]) > 0 or is_equal_approx(row[0], 0.830))
 				if legs != "leggings":
 					# (They break over the shoe.)
 					for ring: Array in [[0.080, 0.0045], [0.105, -0.003], [0.132, 0.0035], [0.162, -0.002]]:
@@ -624,7 +627,7 @@ static func _legs(woman: bool, legs: String, tucked: bool, near: bool) -> Loft:
 					rows.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 			var up: Array = LEG_TUCKED if tucked and legs != "tunic" else LEG_UNDER
 			var first := out.points.size()
-			out.tube(rows + up, 16 if near else 12, BOTTOM, LEG[i], limb.merged({"low": "hollow"}))
+			out.tube(rows + up, 14 if near else 8, BOTTOM, LEG[i], limb.merged({"low": "hollow"}))
 			if legs == "cargo":
 				out.swell(first, Vector3(0.178, 0.660, 0.004), Vector3(0.030, 0.075, 0.060), Vector3(0.016, 0, 0))
 		else:
@@ -634,12 +637,10 @@ static func _legs(woman: bool, legs: String, tucked: bool, near: bool) -> Loft:
 				bare = bare.slice(0, 4)
 			elif legs == "skirt":
 				bare = bare.slice(0, 6) + LEG_IN_SKIRT
-			elif legs == "shorts" and not near:
-				bare.remove_at(6)
-			out.tube(Loft.finer(bare) if near else bare, 14 if near else 10, SKIN, LEG[i], limb)
+			out.tube(Loft.finer(bare) if near else Loft.fewer(bare), 14 if near else 8, SKIN, LEG[i], limb)
 			if legs == "shorts":
 				var cloth: Array = SHORTS + LEG_UNDER
-				out.tube(Loft.finer(cloth) if near else cloth, 18 if near else 12, BOTTOM, LEG[i], limb.merged({"low": "hollow"}))
+				out.tube(Loft.finer(cloth) if near else cloth, 16 if near else 10, BOTTOM, LEG[i], limb.merged({"low": "hollow"}))
 	out.smooth()
 	return out
 
@@ -661,12 +662,12 @@ static func _feet(sandals: bool, near: bool) -> Loft:
 	for i in 2:
 		var limb := {"side": -1.0 if i == 0 else 1.0, "power": 0.86}
 		var first := out.points.size()
-		out.tube(SOLE_ROWS if not sandals else SOLE_ROWS.slice(0, 2), 20 if near else 12, SOLE, LEG[i], limb.merged({"low": "flat", "high": "" if not sandals else "flat"}))
+		out.tube((SOLE_ROWS if near else [SOLE_ROWS[0], SOLE_ROWS[2]]) if not sandals else SOLE_ROWS.slice(0, 2), 16 if near else 8, SOLE, LEG[i], limb.merged({"low": "flat" if near else "", "high": "" if not sandals else "flat", "sets": 2}))
 		if sandals:
 			var foot: Array = []
 			for row: Array in SHOE_ROWS:
 				foot.append([row[0] - 0.010, row[1], row[2] - 0.002, row[3] * 0.88, row[4] * 0.92, row[5] * 0.92, row[6], row[7]])
-			out.tube(Loft.finer(foot), 20, SKIN, LEG[i], limb.merged({"high": "round"}))
+			out.tube(Loft.finer(foot), 16, SKIN, LEG[i], limb.merged({"high": "round"}))
 			for strap: Array in [[-0.115, 0.0425, 0.046, 0.022], [-0.060, 0.0425, 0.066, 0.018]]:
 				var over: Array[PackedVector3Array] = []
 				for edge: float in [-0.5, 0.5]:
@@ -677,7 +678,7 @@ static func _feet(sandals: bool, near: bool) -> Loft:
 					over.append(line)
 				out.sheet(over, DARK, 0.9, Loft.hold(LEG[i], 3.0), true)
 		else:
-			out.tube(Loft.finer(SHOE_ROWS) if near else SHOE_ROWS, 20 if near else 12, SHOE, LEG[i], limb.merged({"high": "round"}))
+			out.tube(Loft.finer(SHOE_ROWS) if near else SHOE_ROWS, 16 if near else 8, SHOE, LEG[i], limb.merged({"high": "round"}))
 		# A foot is widest at the ball, narrow at the heel, and its toes come up a little.
 		for n in range(first, out.points.size()):
 			var p := out.points[n]
@@ -697,7 +698,7 @@ static func _arms(woman: bool, sleeves: String, near: bool) -> Loft:
 		return out
 	var rows: Array = BARE_ARM.slice(0, SEEN_ARM[sleeves])
 	for i in 2:
-		out.tube(Loft.finer(rows) if near else rows, 12 if near else 8, SKIN, ARM[i], {"side": -1.0 if i == 0 else 1.0, "in": NARROWER if woman else 0.0})
+		out.tube(Loft.finer(rows) if near else Loft.fewer(rows), 10 if near else 8, SKIN, ARM[i], {"side": -1.0 if i == 0 else 1.0, "in": NARROWER if woman else 0.0})
 	out.smooth()
 	_even_wrists(out)
 	return out
@@ -709,7 +710,7 @@ static func _hands(woman: bool, near: bool) -> Loft:
 	var how := {"in": NARROWER if woman else 0.0}
 	var chain: Array = ARM[1]
 	if near:
-		right.tube(Loft.finer(PALM), 12, SKIN, chain, how.merged({"low": "round", "sets": 1}))
+		right.tube(Loft.finer(PALM), 10, SKIN, chain, how.merged({"low": "round", "sets": 1}))
 		right.swell(0, Vector3(0.1830 - float(how["in"]), 0.852, -0.036), Vector3(0.018, 0.030, 0.018), Vector3(-0.006, 0, -0.003), false)
 		for finger: Array in FINGERS:
 			var z: float = finger[0]
@@ -720,14 +721,14 @@ static func _hands(woman: bool, near: bool) -> Loft:
 			for k: Array in [[1.0, 0.62, 1.0, 4.0], [0.90, 0.90, 0.84, 4.0], [0.62, 0.94, 0.46, 3.9], [0.50, 1.02, 0.30, 3.5], [0.38, 0.96, 0.18, 3.0], [0.0, 1.08, 0.0, 2.4]]:
 				var along: float = k[0]
 				rows.append([lerpf(0.808, tip, along), 0.1960 - bent * float(k[2]), lerpf(z, -0.018 + (z + 0.018) * 0.84, along), thick * float(k[1]) * 0.95, thick * float(k[1]), thick * float(k[1]), k[3], 0])
-			right.tube(rows, 7, SKIN, chain, how.merged({"low": "round", "sets": 1}))
-		right.tube(Loft.finer(THUMB), 7, SKIN, chain, how.merged({"low": "round", "sets": 1}))
+			right.tube(rows, 6, SKIN, chain, how.merged({"low": "round", "sets": 1}))
+		right.tube(Loft.finer(THUMB), 6, SKIN, chain, how.merged({"low": "round", "sets": 1}))
 	else:
 		right.tube([
 			[0.722, 0.1760, -0.0170, 0.0080, 0.0230, 0.0210, 4.0, 1],
-			[0.765, 0.1890, -0.0160, 0.0110, 0.0350, 0.0310, 3.5, 0],
-			PALM[0], PALM[2]], 8, SKIN, chain, how.merged({"low": "round"}))
-		right.tube([THUMB[0], THUMB[2], THUMB[3]], 5, SKIN, chain, how.merged({"low": "round", "sets": 1}))
+			[0.785, 0.1920, -0.0155, 0.0115, 0.0385, 0.0345, 3.0, 0],
+			PALM[2]], 8, SKIN, chain, how.merged({"low": "round"}))
+		right.tube([THUMB[0], THUMB[2], THUMB[3]], 4, SKIN, chain, how.merged({"low": "round", "sets": 1}))
 	right.smooth()
 	_even_wrists(right)
 	var out := Loft.new()
@@ -793,6 +794,8 @@ static func _top(woman: bool, top: String, tucked: bool, near: bool) -> Loft:
 	var how: Dictionary = TOPS[top]
 	var out := _begun(near)
 	var rows := _worn(woman, top, tucked)
+	if not near:
+		rows = Loft.fewer(rows)
 	var low := 0
 	while float(rows[low][0]) < 1.30:
 		low += 1
@@ -808,7 +811,7 @@ static func _top(woman: bool, top: String, tucked: bool, near: bool) -> Loft:
 		var at := around / 4 * (1 if i == 1 else 3)
 		for k in range(-fine, fine):
 			side_open.append(at + k)
-	var first := out.tube(rows, around, TOP, TRUNK, {"low": "hollow", "high": "hollow", "least": 8, "power": SQUARE, "open": [low, low + steps, side_open]})
+	var first := out.tube(rows, around, TOP, TRUNK, {"low": "hollow", "high": "hollow" if near else "", "least": 8, "power": SQUARE, "open": [low, low + steps, side_open]})
 	var snug := clampf(1.0 - float(how["ease"][2]) * 28.0, 0.25, 1.0)
 	if woman:
 		out.swell(first, Vector3(0.064, 1.292, -0.105), Vector3(0.052, 0.050, 0.060), Vector3(0.004, 0.0, -0.026 - 0.004 * snug))
@@ -816,7 +819,7 @@ static func _top(woman: bool, top: String, tucked: bool, near: bool) -> Loft:
 		out.swell(first, Vector3(0.072, 1.325, -0.115), Vector3(0.056, 0.048, 0.050), Vector3(0, 0, -0.009 * snug))
 	out.swell(first, Vector3(0.078, 1.355, 0.120), Vector3(0.050, 0.060, 0.050), Vector3(0, 0, 0.007 * snug))
 	out.swell(first, Vector3(0.0, 1.220, 0.105), Vector3(0.020, 0.140, 0.050), Vector3(0, 0, -0.007 * snug), false)
-	var sleeve: Array = SLEEVES[how["sleeves"]] + INTO_SHIRT
+	var sleeve: Array = SLEEVES[how["sleeves"]] + INTO_SHIRT if near else Loft.fewer(SLEEVES[how["sleeves"]]) + [INTO_SHIRT[0], INTO_SHIRT[1], INTO_SHIRT[3]]
 	var bigger := maxf(0.0, float(how["ease"][2]) - 0.008)
 	var worn: Array = []
 	for given: Array in sleeve:
@@ -918,7 +921,7 @@ static func _loose(out: Loft, first: int, many: int, ease: float) -> void:
 
 static func _belt(near: bool) -> Loft:
 	var out := _begun(near)
-	out.tube(BELT, 28 if near else 16, DARK, TRUNK, {"least": 8, "power": SQUARE, "high": "hollow", "low": "hollow"})
+	out.tube(BELT, 28 if near else 12, DARK, TRUNK, {"least": 6, "power": SQUARE, "high": "hollow", "low": "hollow" if near else ""})
 	out.tube(HOLSTER, 8 if near else 6, DARK, TRUNK, {"low": "round", "sets": 1})
 	if near:
 		for pouch: Array in [[-0.125, -0.085, 0.030], [0.120, -0.090, 0.026], [-0.178, 0.0, 0.024]]:
