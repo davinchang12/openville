@@ -16,11 +16,11 @@ const Plants := preload("res://core/plants.gd")
 ## how long it takes on "low" and on "high" (s, about: STAGE_TOOK in the log), by which they are
 ## shared out to so many machines: --share=2/7. Or those you name: --stage=rails,menus.
 const STAGES := {
-	"studio": [25, 56], "plain": [23, 1], "island": [29, 46], "chase": [69, 111], "buttons": [25, 31], "faces": [51, 119], "people": [45, 110],
-	"poses": [12, 32], "moves": [102, 256], "vehicles": [19, 25], "places": [46, 68], "screens": [52, 141], "air": [37, 50],
-	"weapons_and_arms": [166, 363], "leads": [82, 195], "games": [97, 124], "races": [24, 37], "sea": [83, 272], "wild": [48, 53], "country": [50, 70], "districts": [64, 54],
-	"rooms": [67, 153], "shops": [36, 79], "rails": [104, 212], "steps": [62, 1], "skies": [28, 66], "work": [82, 153], "menus": [65, 61], "weather": [60, 170], "street_life": [133, 221], "events": [90, 200],
-	"jakarta": [25, 19],  # (the last one: it puts another city there, for good)
+	"studio": [22, 79], "plain": [38, 1], "island": [14, 65], "chase": [67, 124], "buttons": [35, 89], "faces": [38, 62], "people": [28, 151],
+	"poses": [3, 8], "moves": [107, 391], "vehicles": [18, 31], "places": [41, 122], "screens": [58, 154], "air": [41, 75],
+	"weapons_and_arms": [112, 475], "leads": [72, 390], "games": [66, 138], "races": [26, 48], "sea": [69, 167], "wild": [37, 71], "country": [35, 48], "districts": [54, 63],
+	"rooms": [74, 144], "shops": [20, 34], "rails": [99, 146], "steps": [65, 1], "skies": [32, 68], "work": [122, 155], "menus": [62, 55], "weather": [80, 166], "street_life": [87, 301], "events": [150, 222],
+	"jakarta": [19, 21],  # (the last one: it puts another city there, for good)
 }
 ## Frames that only lead up to a picture are this much smaller, on the high tier.
 const WARMING_UP := 0.25
