@@ -310,8 +310,9 @@ var _falls := 0
 ## The skeleton lies as it fell, not as a pose tips it, and how it did when the next pose began.
 var _loose := false
 var _loose_from := Transform3D.IDENTITY
+var _loose_to: Array[Quaternion] = []
 ## Hit without falling, or come down hard: for how long yet (s), which bones it turns, how far each at
-## the most, and how those were before that and after; and how far the hips sink (m).
+## the most, and how those were before that and after; and how far the knees bend (radians).
 var _jolt := 0.0
 var _jolts := []
 var _sinks := 0.0
@@ -732,6 +733,7 @@ func set_pose(p_pose: String) -> void:
 	_hips_from = _pelvis.get_bone_pose_position(Body.HIPS)
 	if _loose:
 		_loose_from = _pelvis.transform
+		_loose_to = _from.duplicate()
 	else:
 		_pelvis.rotation = Vector3(_pelvis.rotation.x, 0.0, 0.0)
 		_pelvis.position = Vector3(0.0, _pelvis.position.y, 0.0)
@@ -928,7 +930,16 @@ func _show() -> void:
 	var share := smoothstep(0.0, 1.0, _blend)
 	var limbs := smoothstep(0.0, 1.0, minf(1.0, _blend * LIMBS_FIRST)) if _loose else share
 	for bone in Body.BONES:
-		_pelvis.set_bone_pose_rotation(bone, _from[bone].slerp(_to[bone], limbs))
+		var to := _to[bone]
+		if _loose:
+			# (An arm that lay over the head has half a turn to go, to where that changes meanwhile:
+			# all the way round the side it began on, not now one and now the other.)
+			if to.dot(_loose_to[bone]) < 0.0:
+				to = -to
+			_loose_to[bone] = to
+			_pelvis.set_bone_pose_rotation(bone, _from[bone].slerpni(to, limbs))
+		else:
+			_pelvis.set_bone_pose_rotation(bone, _from[bone].slerp(to, limbs))
 	_pelvis.set_bone_pose_position(Body.HIPS, _hips_from.lerp(_hips_to, share))
 	if _loose:
 		_pelvis.transform = _loose_from.interpolate_with(_as_posed(), share)
@@ -1420,17 +1431,17 @@ func buckle(hard: float) -> void:
 	var thigh := Quaternion(Vector3.RIGHT, knees)
 	var shin := Quaternion(Vector3.RIGHT, -2.0 * knees)
 	var back := float(BUCKLES["back"]) * hard
-	_give_way(BUCKLED, 2.0 * 0.42 * (1.0 - cos(knees)), [Quaternion(Vector3.RIGHT, -back), Quaternion(Vector3.RIGHT, back * 0.6), thigh, thigh, shin, shin, thigh, thigh,
+	_give_way(BUCKLED, knees, [Quaternion(Vector3.RIGHT, -back), Quaternion(Vector3.RIGHT, back * 0.6), thigh, thigh, shin, shin, thigh, thigh,
 		Quaternion.from_euler(Vector3(back, 0.0, -back)), Quaternion.from_euler(Vector3(back, 0.0, back))])
 
 
-func _give_way(bones: Array, sinks: float, to: Array[Quaternion]) -> void:
+func _give_way(bones: Array, knees: float, to: Array[Quaternion]) -> void:
 	if _jolt > 0.0:
 		_jolt = 0.0001
 		_jolt_on(1.0)  # (the one before is over)
 	_jolt_to = to
 	_jolts = bones
-	_sinks = sinks
+	_sinks = knees
 	_jolt_was.clear()
 	for bone: int in _jolts:
 		_jolt_was.append(_pelvis.get_bone_pose_rotation(bone))
@@ -1460,7 +1471,7 @@ func _jolt_on(delta: float) -> void:
 		var hips := _pelvis.get_bone_pose_position(Body.HIPS)
 		if not hips.is_equal_approx(_hips_is):
 			_hips_was = hips
-		_hips_is = _hips_was + Vector3.DOWN * _sinks * share
+		_hips_is = _hips_was + Vector3.DOWN * (2.0 * 0.42 * (1.0 - cos(_sinks * share)))
 		_pelvis.set_bone_pose_position(Body.HIPS, _hips_is)
 
 
