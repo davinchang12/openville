@@ -507,11 +507,13 @@ func _nobody_parks_there() -> void:
 ## Of the cars along the kerbs few are white, silver or grey, and no street has them all alike.
 func _of_many_colors(parked: Node3D) -> void:
 	var all := {}
-	var streets := {}  # lane -> paint -> how many
+	var streets := {}  # from corner to corner, both its sides -> paint -> how many
 	for bay: Dictionary in parked._bays:
 		var paint: String = bay["paint"]
 		all[paint] = all.get(paint, 0) + 1
-		var street: Dictionary = streets.get_or_add(_main.lanes.nearest_lane(bay["at"].origin), {})
+		var lane: int = _main.lanes.nearest_lane(bay["at"].origin)
+		var back: int = _main.lanes.back(lane)
+		var street: Dictionary = streets.get_or_add(lane if back < 0 else mini(lane, back), {})
 		street[paint] = street.get(paint, 0) + 1
 	var pale := func(paints: Dictionary) -> float:
 		var sum: int = paints.values().reduce(func(a: int, b: int) -> int: return a + b, 0)
