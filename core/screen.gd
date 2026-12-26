@@ -64,8 +64,8 @@ static func _look_through(camera: Camera3D) -> void:
 # Each of them does little in a picture; all of them in the same one are a stumble. So who makes
 # a whole thing asks for the turn, and who builds bit by bit asks for a share of what is left of
 # the picture once everything else in it is done (they go by their process_priority: the city, the
-# ground and rooms, shade), and says how long it took. So a picture that is long as it is has
-# nothing built in it, and one that is short all the more.
+# ground and rooms, shade), and says how long it took. So nothing is built where it would make a
+# picture late, and more in one that is short or late as it is.
 
 ## What building may take of a picture before the next one waits for another; what a whole thing
 ## counts for; and how many pictures anyone waits at most.
@@ -76,6 +76,9 @@ const WAITS := 3
 ## what is missing right in front of you it is a little more.
 const FILLED := 0.8
 const FILLED_IN_FRONT := 0.9
+## A picture that is late waits for the screen's next one, a sixtieth of a second later: so much of
+## that (µs) may be filled as well, for nobody sees it.
+const LATER := 12500.0
 ## No more than so much of it counts as drawing: some devices wait for the screen in there.
 const DRAWN := 0.2
 ## A picture that came after this many times as long as it should: the one before it was late, and
@@ -132,11 +135,13 @@ static func _on_drawn() -> void:
 	_others = lerpf(_others, done - _begun - spent(), 0.1)
 
 
-## So much of this picture (µs) nobody needs, as far as one can tell; less than nothing once it is late.
+## So much of this picture (µs) nobody needs, as far as one can tell: until it would be late, or, where
+## it is late whatever is done, until it would be later still. Less than nothing: none.
 static func left(filled := FILLED) -> float:
 	if not by_the_clock:
 		return between * 1e6 * filled
-	return between * 1e6 * filled - _after - (Time.get_ticks_usec() - _begun)
+	var takes := _after + Time.get_ticks_usec() - _begun
+	return between * 1e6 + LATER - takes if takes > between * 1e6 else between * 1e6 * filled - takes
 
 
 ## How long whoever builds bit by bit may do so in this picture (µs): what is left of it, but no more
@@ -159,7 +164,7 @@ static func my_turn() -> bool:
 	var now := Engine.get_process_frames()
 	if now == _made_in:
 		return false
-	if by_the_clock and now - _made_in <= WAITS and (_is_late or _others > between * 1e6 * (FILLED - TURN)):
+	if by_the_clock and now - _made_in <= WAITS and (_is_late or _others > between * 1e6 * (1.0 - TURN)):
 		return false
 	_made_in = now
 	spend(between * 1e6 * TURN)

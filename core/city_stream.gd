@@ -66,6 +66,9 @@ const FRONT := 45.0
 ## average; and what is missing right in front of you is seen for as long as it is.
 const LEAST := 0.02
 const LEAST_IN_FRONT := 0.06
+## A step that goes on for longer is paid back in the pictures after it, but never more than this
+## (µs): what does is the device standing still for a moment.
+const MOST_OWED := 10000.0
 ## A surface of a block's mesh has about this many vertices at most on a phone, and where
 ## there are no shadows: to hand a big one over takes too long there.
 const PHONE := 85.0  # (a reach of less is one's)
@@ -112,6 +115,7 @@ var _making_solid: CitySolids
 var _held := false  # you stay where you were put, whatever is there (core/player.gd `away`)
 var _went := Vector3.ZERO  # how you go along the ground, about (m/s)
 var _last_at := Vector3.INF
+var _owed := 0.0  # µs: the last step went on so much longer than there was time for
 var _waited := 0  # so many pictures there was no time left for it
 var _solid_wanted: Array[int] = []
 var _wanted: Array[Vector2i] = []  # (number, which layers of it)
@@ -340,12 +344,17 @@ func _process(delta: float) -> void:
 			_work()
 	var allowed := _allowance()
 	_waited = 0 if allowed > 0.0 else _waited + 1
+	var owed := minf(_owed, allowed)
+	_owed -= owed
+	allowed -= owed
 	var began := Time.get_ticks_usec()
 	while Time.get_ticks_usec() - began < allowed:
 		_all_there = not _work()
 		if _all_there or _let_go_in == Engine.get_process_frames():
 			break  # (what is freed is so at the end of the picture, and that takes long as well)
-	Screen.spend(Time.get_ticks_usec() - began)
+	var took := Time.get_ticks_usec() - began
+	_owed += clampf(took - allowed, 0.0, MOST_OWED)
+	Screen.spend(took)
 
 
 ## How long to build in this picture (µs). Where a picture is long as it is there is nothing, for

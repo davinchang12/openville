@@ -451,7 +451,7 @@ func _check_layers(t: Node) -> void:
 	for n in Screen.WAITS + 1:
 		_city._waited = n
 		late.append(_city._allowance())
-	t.check(late.slice(0, -1).max() == 0.0 and late[-1] > 0.0 and late[-1] / late.size() < on_time * 0.3, "in a picture that is late as it is nothing is built, but never for long (%s ms, %.1f on time)" % [late.map(func(one: float) -> float: return snappedf(one / 1000.0, 0.1)), on_time / 1000.0])
+	t.check(late.slice(0, -1).max() == 0.0 and late[-1] > 0.0 and late[-1] / late.size() < on_time * 0.3, "in a picture that is much too late as it is nothing is built, but never for long (%s ms, %.1f on time)" % [late.map(func(one: float) -> float: return snappedf(one / 1000.0, 0.1)), on_time / 1000.0])
 	_city._waited = 0
 	_city.unhurried = true
 	_city._held = true
