@@ -13,6 +13,7 @@ extends RefCounted
 ##   "to"    or a place they are all drawn to
 ##   "from"  they all begin in one place, and spread
 ##   "long", "wide", "thick" (m), "drop" (how soon they fall), "lift" (how far off the head)
+##   "close" how far aside they get at most (m): what is tied stays together
 ##   "keeps" how much of the way what stands off further than that lies down again (0.85)
 ##   "out"   how much they stand up from it, "curl" (m aside, round and round), "every" (how far
 ##           round in a step), "wild" (how unlike each other), "steps", "loose" (seen from
@@ -132,8 +133,8 @@ const FALLS := {
 }
 
 const SIDES := {"rows": [[0.02, 62, 298, 17], [0.24, 58, 302, 17]], "go": Vector3(0.0, -1.0, 0.35), "long": 0.040, "wide": 0.030, "thick": 0.004, "lift": 0.0015, "steps": 2, "low": true}
-const DRAWN := {"rows": [[0.0, 0, 360, 30], [0.34, 0, 360, 18]], "to": Vector3(0.0, 1.712, 0.110), "long": 0.20, "wide": 0.030, "thick": 0.0045, "lift": 0.003, "steps": 5, "low": true}
-const DRAWN_UP := {"rows": [[0.0, 0, 360, 28], [0.34, 0, 360, 18]], "to": Vector3(0.0, 1.776, 0.050), "long": 0.19, "wide": 0.030, "thick": 0.0045, "lift": 0.003, "steps": 6}
+const DRAWN := {"rows": [[0.0, 0, 360, 30], [0.34, 0, 360, 18]], "to": Vector3(0.0, 1.712, 0.110), "long": 0.20, "wide": 0.030, "thick": 0.0045, "lift": 0.0075, "steps": 5, "low": true}
+const DRAWN_UP := {"rows": [[0.0, 0, 360, 28], [0.34, 0, 360, 18]], "to": Vector3(0.0, 1.776, 0.050), "long": 0.19, "wide": 0.030, "thick": 0.0045, "lift": 0.0075, "steps": 6}
 const STYLES := {
 	"short": {"cap": "short", "far": ["short", ""], "combs": [SIDES,
 		{"rows": [[0.50, 40, 320, 13], [0.72, 0, 360, 12], [0.92, 0, 360, 7]], "go": Vector3(0.9, 0.0, -0.25), "part": -0.035, "long": 0.062, "wide": 0.032, "thick": 0.007, "lift": 0.010, "wild": 0.25, "steps": 4},
@@ -179,10 +180,10 @@ const STYLES := {
 	"braids": {"cap": "crop", "far": ["gathered", "long"], "combs": [
 		{"rows": [[0.05, 62, 298, 14], [0.26, 34, 326, 14], [0.50, 0, 360, 13], [0.72, 0, 360, 9], [0.92, 0, 360, 5]], "go": Vector3(1.0, -0.05, 0.55), "long": 0.40, "wide": 0.0135, "thick": 0.010, "drop": 0.60, "lift": 0.010, "wild": 0.12, "steps": 7, "loose": true, "low": true, "blunt": true}]},
 	"tail": {"cap": "gathered", "far": ["gathered", "tail"], "combs": [DRAWN,
-		{"rows": [[0, 0, 360, 11]], "from": Vector3(0.0, 1.712, 0.106), "round": 0.012, "go": Vector3(0.0, 0.25, 1.0), "long": 0.29, "wide": 0.026, "thick": 0.011, "drop": 0.42, "wild": 0.14, "steps": 7, "loose": true, "low": true}]},
+		{"rows": [[0, 0, 360, 11]], "from": Vector3(0.0, 1.712, 0.106), "round": 0.012, "go": Vector3(0.0, 0.25, 1.0), "long": 0.29, "wide": 0.026, "thick": 0.011, "drop": 0.42, "close": 0.034, "wild": 0.14, "steps": 7, "loose": true, "low": true}]},
 	"bun": {"cap": "gathered", "far": ["gathered", "bun"], "combs": [DRAWN]},
 	"plait": {"cap": "gathered", "far": ["gathered", "braid"], "combs": [
-		{"rows": [[0.0, 0, 360, 30], [0.34, 0, 360, 18]], "to": Vector3(0.0, 1.622, 0.104), "long": 0.22, "wide": 0.030, "thick": 0.0045, "lift": 0.003, "steps": 6, "low": true}]},
+		{"rows": [[0.0, 0, 360, 30], [0.34, 0, 360, 18]], "to": Vector3(0.0, 1.622, 0.104), "long": 0.22, "wide": 0.030, "thick": 0.0045, "lift": 0.0075, "steps": 6, "low": true}]},
 }
 
 
@@ -299,6 +300,7 @@ static func _lock(out: RefCounted, comb: Dictionary, root: Vector3, dice: Random
 	var thick: float = comb["thick"]
 	var loose: bool = comb.get("loose", false)
 	var blunt: bool = comb.get("blunt", false)
+	var close: float = comb.get("close", 0.0)
 	var to: Variant = comb.get("to")
 	var out_of := _outward(root) if about == null else (root - (about as Vector3)).normalized()
 	var way: Vector3
@@ -324,6 +326,8 @@ static func _lock(out: RefCounted, comb: Dictionary, root: Vector3, dice: Random
 		else:
 			var on := float(k + 1) / steps
 			var off := lift * sin(PI * minf(on * 0.8 + 0.12, 1.0))
+			if close > 0.0:
+				p.x = close * tanh(p.x / close)
 			p = _clear_of(_down_to(p, off, comb.get("keeps", 0.85)) if to == null else p, off)
 		way = (p - spine[k]).normalized()
 		if about != null:
@@ -451,11 +455,13 @@ static func beard(part_of_body: float) -> RefCounted:
 				var across := down.cross(n).normalized()
 				var held := Loft.hold(TRUNK, 2.0)
 				var first: int = out.points.size()
-				var long := dice.randf_range(0.018, 0.038)
+				# (Towards the ear it runs out into stubble.)
+				var back := smoothstep(0.95, 1.36, turn)
+				var long := dice.randf_range(0.018, 0.038) * (1.0 - 0.5 * back)
 				for k in 3:
 					var on := k / 2.0
 					var at := p + down * long * on + n * (0.001 + 0.007 * sin(PI * minf(1.0, on + 0.25)))
-					var wide := 0.021 * (1.0 - 0.96 * on * on)
+					var wide: float = 0.021 * [0.6, 1.0, 0.05][k] * (1.0 - 0.5 * back)
 					for edge: float in [-0.5, 0.0, 0.5]:
 						out.point(at + across * edge * wide + n * (0.0025 if edge == 0.0 else -0.0015), part_of_body, 0.92, held)
 						out.normals.append((n + across * edge).normalized())
