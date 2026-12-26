@@ -18,8 +18,12 @@ const FAR_BEND_NEAR := 0.12
 const FAR_SECTIONS := 0.16
 const FAR_PART := 0.18
 const FAR_PART_MOST := 0.75
-const FAR_MARK := 0.125
-const FAR_LAMP := 0.035
+const FAR_MARK := 0.142
+const FAR_LAMP := 0.036
+## Nor is anything round there that is narrower than this, nor a frame that shows by no more
+## than this round what is painted on it next.
+const FAR_ROUND := 0.15
+const FAR_FRAME := 0.03
 const TYRE_POINTS := 28
 const TYRE_POINTS_FURTHER := 16
 const TYRE_POINTS_FAR := 12
@@ -131,9 +135,15 @@ static func marks_of(part: Dictionary, far: bool, lining := false) -> Array:
 		return []
 	var out := []
 	for mark: Dictionary in part.get("marks", []):
-		# (From afar no pane in a frame that is dark anyway, and no door in the color it is on.)
+		# (From afar no pane in a frame that is dark anyway, no door in the color it is on, and nothing narrow.)
 		if far and ((mark.get("seen", "") == "close" and not lining) or (Content.PANELS.has(mark.get("role", "")) and finish_of(mark) == finish_of(part))):
 			continue
+		if far and _narrowest(_outline(mark["shape"])) < (FAR_LAMP if mark.has("role") else FAR_MARK):
+			continue
+		if far and not lining:
+			mark = _mark_afar(mark)
+			if not out.is_empty() and _frames(out[-1], mark):
+				out.pop_back()
 		out.append(mark)
 	if not far:
 		for arch: Array in part.get("arches", []):
@@ -191,6 +201,25 @@ static func _worth_it_further(mark: Dictionary, on: Array) -> bool:
 	if Content.PANELS.has(role):
 		return finish_of(mark) != on
 	return _narrowest(_outline(mark["shape"])) >= (FURTHER_LAMP if role == "head_lamp" else FURTHER_MARK)
+
+
+static func _mark_afar(mark: Dictionary) -> Dictionary:
+	var shape: Array = mark["shape"]
+	if shape.size() < 8 or _narrowest(_outline(shape)) >= FAR_ROUND:
+		return mark
+	var box := _box_of(_outline(shape))
+	var out := mark.duplicate()
+	out["shape"] = [[box.position.x, box.position.y], [box.end.x, box.end.y]]
+	return out
+
+
+## Whether a mark is no more than an edge round the one after it.
+static func _frames(mark: Dictionary, next: Dictionary) -> bool:
+	if mark.get("from", "side") != next.get("from", "side") or mark.get("mirror", false) != next.get("mirror", false) or mark.has("role"):
+		return false
+	var box := _box_of(_outline(mark["shape"]))
+	var inner := _box_of(_outline(next["shape"]))
+	return box.encloses(inner) and box.size.x - inner.size.x <= FAR_FRAME * 2.0 and box.size.y - inner.size.y <= FAR_FRAME * 2.0
 
 
 static func _mark_further(mark: Dictionary) -> Dictionary:
@@ -576,8 +605,6 @@ static func paint(faces: Array, mark: Dictionary, far: bool) -> Array:
 		return _lipped(faces, mark["lips"])
 	var seen: Array = SEEN_FROM[String(mark.get("from", "side"))]
 	var shape := _outline(mark.get("shape", []))
-	if far and _narrowest(shape) < (FAR_LAMP if mark.has("role") else FAR_MARK):
-		return faces
 	var finish := finish_of(mark, String(mark.get("role", "")))
 	if finish[1] == "plate":
 		var box := _box_of(shape)
