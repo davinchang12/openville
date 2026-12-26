@@ -23,7 +23,7 @@ const PALE := Color("ede7d8")
 ## What a stall sells: its board, and which of the city's stripes and fruit it has.
 const SELLS := [["HONEY", 2], ["MELONS", 1], ["EGGS", 0], ["CORN", 2], ["ORANGES", 0]]
 ## How far to either side of its middle each reaches along the road, and how deep it is (m).
-const ROOM := {"lay_by": Vector2(12.0, 5.7), "stall": Vector2(7.0, 5.0), "bales": Vector2(11.0, 19.0), "trail": Vector2(2.2, 2.0), "stone": Vector2(1.0, 1.6), "culvert": Vector2(2.0, 1.6)}
+const ROOM := {"lay_by": Vector2(12.0, 5.7), "stall": Vector2(7.0, 5.0), "bales": Vector2(11.0, 19.0), "trail": Vector2(2.2, 2.0), "stone": Vector2(1.0, 1.6), "culvert": Vector2(2.0, 5.6)}
 
 var batch: MeshBatcher
 var body: StaticBody3D
@@ -263,18 +263,22 @@ func gate(half: float, deep: float) -> void:
 		_put(_plank(1.05, 0.045, 0.1), hung * Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(x, 0.76, 0)), WOOD.darkened(0.12))
 
 
-## Where a ditch goes under the road: a wall of stone with a pipe through it.
+## Where a ditch goes under the road: a wall of stone with a pipe through it, where the land
+## has fallen off beside it.
 func culvert() -> void:
-	var foot := _ground(0.0, 1.4)
-	var tall := clampf(0.42 - foot, 1.1, 2.4)
-	_put(CityShapes.keep(["culvert", snappedf(tall, 0.2)], func() -> Array:
-		var line := CityShapes.plan(3.0, 0.42, [0.16, 0.16, 0.16, 0.16], 3)
-		return CityShapes.extrude(line, -snappedf(tall, 0.2) - 0.4, 0.0)), Transform3D(Basis(), Vector3(0, 0.42, 1.0)), STONE, "paint")
-	_put(_plank(3.2, 0.56, 0.13), Transform3D(Basis(), Vector3(0, 0.45, 1.0)), STONE.lightened(0.1), "paint")
-	var pipe := Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, foot + 0.42, 1.24))
-	_put(StreetKit.unit("drum"), pipe * StreetKit.sized(Vector3(1.0, 0.16, 1.0), Vector3.ZERO), STONE.darkened(0.12), "paint")
-	_put(StreetKit.unit("drum"), pipe * StreetKit.sized(Vector3(0.76, 0.18, 0.76), Vector3(0, 0.02, 0)), Color("191a18"), "paint")
-	_solid(Vector3(3.0, 1.0, 0.5), Transform3D(Basis(), Vector3(0, 0.0, 1.0)))
+	var out := 2.4
+	while out < 5.6 and _ground(0.0, out) > -0.45:
+		out += 0.4
+	var top := _ground(0.0, out - 1.0) + 0.3
+	var foot := _ground(0.0, out + 0.7)
+	var tall := snappedf(clampf(top - foot, 0.9, 2.4), 0.2)
+	_put(CityShapes.keep(["culvert", tall], func() -> Array:
+		return CityShapes.extrude(CityShapes.plan(2.6, 0.42, [0.16, 0.16, 0.16, 0.16], 3), -tall - 0.5, 0.0)), Transform3D(Basis(), Vector3(0, top, out)), STONE, "paint")
+	_put(_plank(2.8, 0.56, 0.13), Transform3D(Basis(), Vector3(0, top + 0.03, out)), STONE.lightened(0.1), "paint")
+	var pipe := Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, top - tall + 0.42, out + 0.2))
+	_put(StreetKit.unit("drum"), pipe * StreetKit.sized(Vector3(0.84, 0.16, 0.84), Vector3.ZERO), STONE.darkened(0.12), "paint")
+	_put(StreetKit.unit("drum"), pipe * StreetKit.sized(Vector3(0.62, 0.18, 0.62), Vector3(0, 0.02, 0)), Color("191a18"), "paint")
+	_solid(Vector3(2.6, tall + 0.3, 0.5), Transform3D(Basis(), Vector3(0, top - tall * 0.5, out)))
 
 
 ## Rolled up and left to dry, a few of them, the field they were cut from round them.

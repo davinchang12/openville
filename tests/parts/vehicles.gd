@@ -125,7 +125,7 @@ func _models(t: Node) -> void:
 	# Its shape is its own: a second one shares the first one's meshes.
 	var one := Content.build_model(Content.vehicles["base.hatchback"]["model"])
 	var two := Content.build_model(Content.vehicles["base.hatchback"]["model"])
-	t.check(one.get_child(0).mesh == two.get_child(0).mesh, "two cars of a kind share their meshes")
+	t.check(one._skin.multimesh.mesh == two._skin.multimesh.mesh, "two cars of a kind share their meshes")
 	# Items made of plain parts are drawn as before, one mesh to a material.
 	var bench := Content.build_model(Content.items["base.bench"]["model"])
 	var bottle := Content.build_model(Content.items["base.water_bottle"]["model"])

@@ -59,7 +59,8 @@ void vertex() {
 
 void fragment() {
 	vec4 finish = texture(finishes, UV);
-	vec3 glow = pow(texture(glows, UV).rgb, vec3(2.2));
+	// (A plate does not shine: it reads its signs instead.)
+	vec3 glow = finish.a > 0.9 ? vec3(0.0) : pow(textureLod(glows, UV, 0.0).rgb, vec3(2.2));
 	bool coat = finish.r > 0.75;
 	bool glass = finish.r > 0.37 && !coat;
 	bool lamp = finish.r > 0.12 && finish.r < 0.37;

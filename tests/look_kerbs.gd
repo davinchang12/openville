@@ -166,7 +166,7 @@ func _out_of_town() -> void:
 			if one["what"] == "bales":
 				await _look._shot("kerbs_bales", at * Vector3(-9, 2.4, -4), at * Vector3(1, 0.3, 14), 65)
 			elif one["what"] == "culvert":
-				await _look._shot("kerbs_culvert", at * Vector3(-4, 1.6, 6.5), at * Vector3(0, -0.4, 1), 60)
+				await _look._shot("kerbs_culvert", at * Vector3(-4.5, 1.7, 9.5), at * Vector3(0, -0.4, 3), 60)
 			elif one["what"] == "stone":
 				await _look._shot("kerbs_stone", at * Vector3(-1.3, 0.9, -1.6), at * Vector3(0, 0.3, 1.1), 60)
 			elif one["what"] == "trail":

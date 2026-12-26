@@ -65,8 +65,10 @@ const LEVEL := 0.75
 ## And no more wooded than this, if it is deeper than that: a tree may stand two metres off a road.
 const WOODED := 0.05
 const IN_A_WOOD := 2.1
-## Under a road runs a ditch where the land beside it is so much lower, and no more (m).
-const DITCH := Vector2(0.7, 2.6)
+## Under a road runs a ditch where the land so far off its edge is so much lower on both sides,
+## and no more: at most one for each piece of it (m).
+const DITCH := Vector2(0.45, 2.8)
+const DITCH_AT := 6.0
 const GATE := 4.0  # half the gap it stands in
 const WARNS := 9  # points before a sharp bend
 const STONE_EVERY := 125  # points: a kilometre
@@ -437,13 +439,15 @@ func _things(root: Node3D, batch: MeshBatcher, body: StaticBody3D, points: Packe
 				foot.y = _gen.height(foot.x, foot.z) - IN_THE_GROUND
 				boxes.append(Transform3D(made.frame.basis, foot))
 		_loose(root, "mailbox", boxes)
+	var dug := false
 	for i in last:
 		var k := from + i
 		if k % STONE_EVERY == 0 and k > 0 and _making.clear[side][i] and not _making.railed[side][i] and not _is_taken(i, side):
 			made.frame = _frame(points[k], points, k, side)
 			made.stone(k / STONE_EVERY)
 			there.append({"what": "stone", "at": made.frame})
-		elif k % 19 == 9 and not _is_taken(i, side) and _is_over_a_ditch(points, k, i):
+		elif i > 1 and not dug and not _is_taken(i, side) and _is_over_a_ditch(points, k, i):
+			dug = true
 			for bank: float in [-1.0, 1.0]:
 				made.frame = _frame(points[k], points, k, bank)
 				made.culvert()
@@ -453,7 +457,7 @@ func _things(root: Node3D, batch: MeshBatcher, body: StaticBody3D, points: Packe
 ## Is the land low on both sides of the road there, and no rail along it?
 func _is_over_a_ditch(points: PackedVector3Array, k: int, i: int) -> bool:
 	for side: float in [-1.0, 1.0]:
-		var low := _beside(points, k, side, 2.6)
+		var low := _beside(points, k, side, DITCH_AT)
 		var down: float = points[k].y - _gen.height(low.x, low.z)
 		if not _making.clear[side][i] or _making.railed[side][i] or down < DITCH.x or down > DITCH.y:
 			return false
@@ -575,7 +579,7 @@ func _warnings(root: Node3D, points: PackedVector3Array, from: int, last: int) -
 			if bend < 3 or bend > points.size() - 4 or not _making.clear[side][i] or _making.railed[side][i] or _is_taken(i, side):
 				continue
 			# (The first point of it, for who comes that way: and none on the way to it.)
-			if absf(_bend(points, bend)) > SHARP and range(1, WARNS + 1).all(func(n: int) -> bool: return absf(_bend(points, bend - way * n)) <= SHARP):
+			if absf(_bend(points, bend)) > BEND and range(1, WARNS + 1).all(func(n: int) -> bool: return absf(_bend(points, bend - way * n)) <= BEND):
 				var foot := _beside(points, from + i, side, BOARD_OFF)
 				foot.y = _gen.height(foot.x, foot.z) - IN_THE_GROUND
 				spots.append(Transform3D(Basis.looking_at(_way(points, from + i) * -side, Vector3.UP), foot))

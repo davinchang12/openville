@@ -86,6 +86,7 @@ static func instance(mesh: Mesh, plate := "") -> MultiMeshInstance3D:
 	one.use_colors = true  # (white: in a browser one with data and no colour is drawn black)
 	one.use_custom_data = true
 	one.mesh = mesh
+	one.custom_aabb = mesh.get_aabb()  # (or it is asked of the renderer, and without a screen there is none)
 	one.instance_count = 1
 	one.set_instance_transform(0, Transform3D())
 	one.set_instance_color(0, Color.WHITE)
