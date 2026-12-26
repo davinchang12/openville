@@ -63,6 +63,7 @@ var lines: Array[BusLine] = []
 var crowd: Passengers
 var bodies: Dictionary = {}  # unit -> core/bus.gd
 var late := PackedFloat32Array()
+var _expected := -1  # the unit you wait for, while the time goes by
 
 var _units: Array[Array] = []  # [line, its unit there]
 var _stops: Array[Array] = []  # [line, its stop there]
@@ -174,6 +175,12 @@ func on_time(unit: int) -> void:
 	late[unit] = 0.0
 
 
+## Somebody waits for this one, which goes in one go: it is then as late as it was, as `next_at`
+## has it. (By the timetable it would have come and gone before they look up.)
+func expect(unit: int) -> void:
+	_expected = unit
+
+
 ## The next to come to a stop: {unit, wait}. (One that stands there is leaving.)
 func next_at(stop: int) -> Dictionary:
 	var line: BusLine = _stops[stop][0]
@@ -232,6 +239,8 @@ func _process(delta: float) -> void:
 				_bring_out(unit, false)
 			else:
 				_look = 0.0
+	if jumped:
+		_expected = -1
 	if looking:
 		for stop in _stops.size():
 			if _mind_the_stop(stop, here):
@@ -362,7 +371,7 @@ func _run(unit: int, delta: float, jumped: bool, here: Vector3) -> void:
 	var transit: Node = world.systems["transit"]
 	var is_yours: bool = transit.aboard(self, unit)
 	if jumped:
-		late[unit] = late[unit] if is_yours else 0.0
+		late[unit] = late[unit] if is_yours or unit == _expected else 0.0
 		_as_the_clock_says(unit, state(unit))
 		_seat_them(unit)
 		return
