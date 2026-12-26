@@ -22,6 +22,7 @@ extends Node3D
 ##   "into"      looking in at the shop, not out at the street
 ##   "dry"       not in the rain
 ##   "wet"       only in the rain
+##   "sport"     only in clothes to run in
 ##   "districts" only there
 
 const PersonScript := preload("res://core/person.gd")
@@ -247,7 +248,7 @@ func settle(person: Node3D, at_once := false, here := false) -> bool:
 		var where: Array = by_place.get(what["place"], [])
 		if what["place"] == "front":
 			where = where.filter(func(spot: Dictionary) -> bool: return not what.has("shops") or what["shops"].any(func(shop: String) -> bool: return String(spot["name"]).contains(shop)))
-		if where.is_empty() or (what.has("districts") and not district in what["districts"]):
+		if where.is_empty() or (what.has("districts") and not district in what["districts"]) or (what.get("sport", false) and not person._body.can_run_in_that()):
 			continue
 		could.append({"what": what, "where": where})
 		weights.append(float(what.get("weight", 1.0)))

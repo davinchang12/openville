@@ -548,13 +548,14 @@ static func _behind(kit: RefCounted, made: Dictionary, d: float, own: RandomNumb
 	else:
 		var table := Vector3(mx + own.randf_range(-1.5, 1.5), 0, back + yard * 0.5 + 0.4)
 		var shade: Color = Shophouse.GOODS[own.randi() % Shophouse.GOODS.size()]
-		kit.put(_made(["garden table", shade], func() -> Array:
-			var parts := [_part("box", Vector3(0.07, 2.5, 0.07), Vector3(0, 1.25, 0), WHITE), _part("cone", Vector3(2.8, 0.6, 2.8), Vector3(0, 2.45, 0), shade), _part("drum", Vector3(1.2, 0.07, 1.2), Vector3(0, 0.75, 0), WHITE)]
+		kit.put(_made(["garden table"], func() -> Array:
+			var parts := [_part("box", Vector3(0.07, 2.5, 0.07), Vector3(0, 1.25, 0), WHITE), _part("drum", Vector3(1.2, 0.07, 1.2), Vector3(0, 0.75, 0), WHITE)]
 			for k in 4:
 				var turn := TAU * k / 4.0
 				parts.append(_part("box", Vector3(0.45, 0.06, 0.45), Vector3(cos(turn) * 1.05, 0.45, sin(turn) * 1.05), TIMBER[0]))
 				parts.append(_part("box", Vector3(0.45, 0.45, 0.05), Vector3(cos(turn) * 1.27, 0.7, sin(turn) * 1.27), TIMBER[0], Vector3(0, 90.0 - rad_to_deg(turn), 0)))
 			return parts), _on(table), Color.WHITE)
+		kit.put(CityShapes.parasol(shade, shade), _on(table + Vector3(0, 2.1, 0)), Color.WHITE, "parasol")
 
 
 ## The outline of a pool shaped like a bean.

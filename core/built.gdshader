@@ -16,7 +16,7 @@ shader_type spatial;
 #include "res://core/wind.gdshaderinc"
 
 global uniform float city_night;
-global uniform float city_shut;  // how far the shops have their storm shutters down (core/weather.gd)
+global uniform float city_shut;  // how far the shops have their storm shutters down, and parasols are shut (core/weather.gd)
 
 #ifdef HIGH
 uniform sampler2D grain : filter_linear_mipmap_anisotropic, repeat_enable;  // r fine, g wide, b cracks
@@ -43,6 +43,7 @@ const float FLIES = 7.0;
 const float TRUNK = 8.0;
 const float CANVAS = 9.0;
 const float SHUTTER = 10.0;
+const float PARASOL = 11.0;
 
 varying flat float made;
 varying flat float style;
@@ -79,6 +80,12 @@ void vertex() {
 		vec3 at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 		if (made == SHUTTER) {
 			at = vec3(0.0, max(mix(3.6, 0.0, city_shut) - at.y, 0.0), 0.0);  // (rolled up: there is nothing of it)
+		} else if (made == PARASOL) {
+			// (Its rim comes in to the pole and hangs down it: core/city_shapes.gd, parasol.)
+			vec3 rim = axes * (NORMAL * size);
+			float is_rim = step(0.1, length(rim.xz));
+			at = city_shut * is_rim * vec3(-normalize(rim.xz + vec2(0.0001)) * 1.23, -0.9).xzy;
+			made = 0.0;
 		} else {
 			at = made == TRUNK ? swayed(at) : beaten(at);
 			made = 0.0;

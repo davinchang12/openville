@@ -1,6 +1,7 @@
 {
  "id": "base.jog_at_dusk",
  "place": "round",
+ "sport": true,
  "hours": [
   17,
   21

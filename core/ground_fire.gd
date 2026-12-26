@@ -166,7 +166,7 @@ func _physics_process(delta: float) -> void:
 	for group: StringName in [&"vehicle", &"on_wheels"]:
 		for car: Node3D in Nearby.around(group, global_position, RADIUS + 1.5):
 			if _in_it(car, 1.5) and car.has_method("take_damage"):
-				car.take_damage(HARM)
+				car.take_damage(HARM, by if is_instance_valid(by) else null)
 
 
 ## Petrol near it catches, and grass goes on burning beside it: once each time, outwards.

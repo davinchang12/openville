@@ -503,6 +503,11 @@ func on_time(unit: int) -> void:
 	late[unit] = 0.0
 
 
+## Somebody waits for this one: it comes by the timetable, as `next_at` has it.
+func expect(unit: int) -> void:
+	on_time(unit)
+
+
 ## The next to come to a stop: {unit, wait}.
 func next_at(stop: int) -> Dictionary:
 	return table.next_at(stop, now())

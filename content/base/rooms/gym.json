@@ -5,6 +5,7 @@
   "author": "Openville",
   "hours": [5, 23],
   "deep": 11.4,
+  "wardrobe": "gym",
   "aisle": 0.0,
   "walls": {"color": "#cfd3cf", "dado": "#2f3b46", "dado_look": "plain"},
   "floor": {"color": "#54575c", "look": "cloth"},
