@@ -2,6 +2,7 @@ extends RefCounted
 ## Light, sky, water and surfaces: core/day_night.gd, sky.gd, materials.gd, water.gd.
 
 const MeshBatcher := preload("res://core/mesh_batcher.gd")
+const Leaves := preload("res://core/leaves.gd")
 
 
 func run(t: Node) -> void:
@@ -38,7 +39,13 @@ func _kinds(t: Node) -> void:
 	Materials._asphalt()
 	Materials.waves()
 	Materials.clouds()
-	print("TEXTURES made in %.0f ms" % ((Time.get_ticks_usec() - from) / 1000.0))
+	var leaves_from := Time.get_ticks_usec()
+	Leaves._sheet = null
+	Leaves._ground = null
+	Leaves.sheet()
+	var ground_from := Time.get_ticks_usec()
+	Leaves.ground()
+	print("TEXTURES made in %.0f ms, of leaves in %.0f ms, of the ground in %.0f ms" % [(leaves_from - from) / 1000.0, (ground_from - leaves_from) / 1000.0, (Time.get_ticks_usec() - ground_from) / 1000.0])
 
 
 ## Neon of any color, a lamp brighter than a sign and a dark window, all in one mesh.
@@ -65,18 +72,24 @@ func _glow(t: Node) -> void:
 ## Texture reads a pixel on phones: what a surface may cost (triplanar mapping took three
 ## for each map, six with relief). At night one of them is the street lamps' light, one
 ## of the sea's is for each point of its net, and only you are ever DRESSED piece by piece. The road has three,
-## and on a wet night what a city street mirrors (one line here, read at five places).
+## and on a wet night what a city street mirrors (one line here, read at five places). Of the four of
+## what has leaves a pixel takes one, if it is of a spray, or two, and the lamps' light.
 func _reads(t: Node) -> void:
-	for budget in [["built", 3], ["surface", 3], ["road", 4], ["terrain", 2], ["window", 0], ["car_paint", 3], ["person", 1], ["water", 5], ["sky", 3]]:
+	for budget in [["built", 3], ["surface", 3, "LEAVES"], ["surface", 4], ["road", 4], ["terrain", 2], ["window", 0], ["car_paint", 3], ["person", 1], ["water", 5], ["sky", 3]]:
 		var code := ""
 		for line: String in (load("res://core/%s.gdshader" % budget[0]).code as String).split("\n"):
 			code += ((load(line.get_slice("\"", 1)) as ShaderInclude).code if line.begins_with("#include") else line) + "\n"
 		var reads := 0
-		var high := false
+		var without: Array = ["HIGH", "DRESSED"] + budget.slice(2)
+		var within: Array[bool] = []  # (of each #if one is in, whether this is what it takes)
 		for line in code.split("\n"):
-			if line.begins_with("#"):
-				high = line.begins_with("#ifdef HIGH") or line.begins_with("#ifdef DRESSED")
-			elif not high:
+			if line.begins_with("#if"):
+				within.append((line.get_slice(" ", 1) in without) == line.begins_with("#ifndef"))
+			elif line.begins_with("#else"):
+				within[-1] = not within[-1]
+			elif line.begins_with("#endif"):
+				within.pop_back()
+			elif not false in within:
 				reads += line.count("texture(") + line.count("textureLod(")
 		t.check(reads <= budget[1], "%s reads %d textures a pixel at most on phones" % [budget[0], reads])
 

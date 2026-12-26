@@ -47,6 +47,11 @@ static func _ring() -> ArrayMesh:
 	return made
 
 
+## Another color than a mission's.
+func tint(color: Color) -> void:
+	_paint.albedo_color = Color(color, _paint.albedo_color.a)
+
+
 ## at: on the ground, or Vector3.INF for nowhere. radius: how near is there.
 func show_at(at: Vector3, radius: float) -> void:
 	visible = at != Vector3.INF

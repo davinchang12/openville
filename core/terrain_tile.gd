@@ -481,16 +481,27 @@ func kind_of(nth: int) -> Plants.Grower:
 
 
 ## A plant that gave way: it is so from now on, and is in nobody's way. `i`: where it is in its cell.
-func laid_over(cell: Vector2i, i: int, how: Transform3D) -> void:
+## Gives where it is among the stand-ins, which lie there like it: which square, and the how manieth
+## (less than 0: from afar nothing of it is seen).
+func laid_over(cell: Vector2i, i: int, how: Transform3D) -> Vector2i:
 	var of: PackedFloat32Array = standing[cell]
-	var from := int(of[i + 8]) * 16
-	var square: PackedFloat32Array = plants[_kinds[int(of[i + 6])].id][int(of[i + 7])]
-	for row in 3:
-		for column in 3:
-			square[from + row * 4 + column] = how.basis[column][row]
-	plants[_kinds[int(of[i + 6])].id][int(of[i + 7])] = square
+	var id := _kinds[int(of[i + 6])].id
+	plants[id][int(of[i + 7])] = _lying(plants[id][int(of[i + 7])], int(of[i + 8]), how)
 	of[i + 3] = 0.0
 	standing[cell] = of
+	var far := _square(Vector3(of[i], 0.0, of[i + 1]), FAR_SQUARES)
+	for k in range(0, stand_ins[far].size(), 16):
+		if stand_ins[far][k + 3] == of[i] and stand_ins[far][k + 11] == of[i + 1]:
+			stand_ins[far] = _lying(stand_ins[far], k / 16, how)
+			return Vector2i(far, k / 16)
+	return Vector2i(-1, -1)
+
+
+static func _lying(square: PackedFloat32Array, nth: int, how: Transform3D) -> PackedFloat32Array:
+	for row in 3:
+		for column in 3:
+			square[nth * 16 + row * 4 + column] = how.basis[column][row]
+	return square
 
 
 ## Does any tree on it stand within so many metres of a place?

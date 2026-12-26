@@ -436,7 +436,7 @@ static func _park(kit: StreetKit, middle: Vector3, inner: float) -> void:
 	kit.put(CityShapes.keep(["round bed"], func() -> Array: return CityShapes.extrude(CityShapes.circle(3.6, 16), 0.0, 0.42)), Transform3D(Basis(), middle), Color("e9e2d2"))
 	for k in 7:
 		var out := Vector3(cos(k * TAU / 7.0), 0, sin(k * TAU / 7.0)) * 1.05
-		kit.put(StreetKit.unit("bush"), StreetKit.sized(Vector3(1.1, 0.9, 1.1), middle + out + Vector3(0, 0.55, 0)), [Color("4c8a3d"), Color("e0567a"), Color("5a9a45")][k % 3], "foliage")
+		kit.put(StreetKit.unit("shrub"), StreetKit.sized(Vector3(1.1, 0.9, 1.1), middle + out + Vector3(0, 0.55, 0)), [Color("4c8a3d"), Color("e0567a"), Color("5a9a45")][k % 3], "foliage")
 
 
 ## True when a spot is in the way of a car going from the road into the home's garage:

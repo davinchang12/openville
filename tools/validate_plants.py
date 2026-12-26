@@ -9,7 +9,7 @@ TREES = {"oak", "round", "pine", "cypress", "mangrove", "palm", "sabal", "saplin
 COVERS = {"tuft", "fan", "fern", "flowers", "reeds", "stones"}
 MOSSY = {"oak", "cypress"}
 MOST_TREES = 16  # (core/plants.gd MOST_KINDS)
-RINGS = 8  # (core/plants.gd)
+RINGS = 8
 # What grows low is drawn whole in a window about the eye, whether it grows there or not.
 MOST_SQUARES = 3600
 AHEAD = 1.4  # (core/undergrowth.gd)

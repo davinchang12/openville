@@ -243,7 +243,19 @@ func _through_bushes() -> void:
 		print("  %s: %s, %.2f of its height" % [id, met, up / plant["tall"]])
 		t.check(met["on"] > 4.0 and met["hit"] < 2.5 and met["slowest"] > 8.0 and met["health"] == 100.0, "a car goes through a %s: %.1f m past it, never under %.1f m/s, no dent" % [id, met["on"], met["slowest"]])
 		t.check(all[i + 3] == 0.0 and up < plant["tall"] * 0.5, "and it lies there afterwards (%.0f %% of its height)" % (100.0 * up / plant["tall"]))
+		var afar := _stand_in_of(tile, plant["at"])
+		t.check(afar >= 0.0 and afar < plant["tall"] * 0.5, "and is seen to lie there from down the road as well (%.2f m of %.1f)" % [afar, plant["tall"]])
 		player.exit_vehicle()
+
+
+## How high what stands for a plant from afar is, where there is such a thing and it is drawn (or -1).
+func _stand_in_of(tile: Tile, at: Vector3) -> float:
+	for k in tile.stand_ins.size():
+		var square: PackedFloat32Array = tile.stand_ins[k]
+		for i in range(0, square.size(), 16):
+			if absf(square[i + 3] - at.x) < 0.01 and absf(square[i + 11] - at.z) < 0.01 and main.terrain._draws(tile, Terrain.FROM_AFAR, k):
+				return square[i + 5]
+	return -1.0
 
 
 # --- On foot ---------------------------------------------------------------------------------
