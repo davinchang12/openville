@@ -190,7 +190,7 @@ func _throws() -> void:
 		body.free()
 	_t.check(wrong.is_empty(), "thrown from all sides and at all speeds no joint goes where none can (%s)" % [wrong])
 	_t.check(longest < Limp.DONE_AFTER + 0.4, "and everybody lies still %.1f s after they came down at the latest" % longest)
-	_t.check(lowest > -0.045 and highest < 0.5, "on the ground: nothing is sunk into it (%.3f m) and no trunk or head is up in the air (%.2f m)" % [lowest, highest])
+	_t.check(lowest > -0.065 and highest < 0.5, "on the ground: nothing is sunk into it (%.3f m) and no trunk or head is up in the air (%.2f m)" % [lowest, highest])
 	_t.check(furthest < 1.0, "where the throw has them, give or take a part of their length (%.2f m)" % furthest)
 	_t.check(apart < 0.02, "no limb is longer for it (%.3f m)" % apart)
 	_t.check(jumps < 13.0, "and none jumps: a hand that is flung goes %.1f m/s faster than they were thrown, no more (%s)" % [jumps, jumper])

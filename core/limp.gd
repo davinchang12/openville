@@ -872,10 +872,9 @@ func _twisted(k: int, way: Vector3, goes: Vector3) -> float:
 	return clampf(atan2(front.cross(bent).dot(way), front.dot(bent)), -most, most) * smoothstep(0.08, 0.35, side)
 
 
-## How far a knee (backwards) or an elbow (forwards) is bent, seen along the turn of the limb over it.
+## How far a knee (backwards) or an elbow (forwards) is bent.
 func _folded(k: int, turned: Quaternion, goes: Vector3) -> float:
-	var to := -1.0 if k < 2 else 1.0
-	return clampf(atan2(goes.dot(turned * Vector3.FORWARD) * to, goes.dot(turned * _limb[k])), 0.0, 2.45) * to
+	return minf(goes.angle_to(turned * _limb[k]), 2.45) * (-1.0 if k < 2 else 1.0)
 
 
 ## The feet hang from their ankles, the toes out, and lie on what is there.
