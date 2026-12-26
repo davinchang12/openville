@@ -80,16 +80,18 @@ static func _round(who: Node3D, from: Vector3, at: Vector2, goal: Vector2, middl
 	for turn: int in [1, -1]:
 		var k := here
 		var far := 0.0
+		# (All of the way: one with a wall further on is no way either, and they would turn back.)
+		var open := true
 		while k != there:
 			var next := posmod(k + turn, line.size())
 			far += line[k].distance_to(line[next])
+			open = open and not _walled(who, from.y, line[k], line[next])
 			k = next
-		var first := line[posmod(here + turn, line.size())]
-		if far < least + BLOCKED and _walled(who, from, first):
+		if not open:
 			far += BLOCKED
 		if far < least:
 			least = far
-			best = (first - at).normalized()
+			best = (line[posmod(here + turn, line.size())] - at).normalized()
 	return best
 
 
@@ -100,6 +102,6 @@ static func _gap(a: Vector2, b: Vector2, feet: Vector2, head: Vector2) -> float:
 	return points[0].distance_to(points[1])
 
 
-static func _walled(who: Node3D, from: Vector3, corner: Vector2) -> bool:
-	var up := Vector3.UP * 1.1
-	return not who.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from + up, Vector3(corner.x, from.y, corner.y) + up, 1)).is_empty()
+static func _walled(who: Node3D, height: float, from: Vector2, to: Vector2) -> bool:
+	var up := height + 1.1
+	return not who.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(from.x, up, from.y), Vector3(to.x, up, to.y), 1)).is_empty()
