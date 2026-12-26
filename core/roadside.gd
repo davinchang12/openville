@@ -70,8 +70,9 @@ const IN_A_WOOD := 2.1
 const DITCH := Vector2(0.45, 2.8)
 const DITCH_AT := 6.0
 const GATE := 4.0  # half the gap it stands in
-## A sign says so before a bend that turns this much in 32 m (rad), so many points before it.
-const WINDS := 0.28
+## A sign says so before a bend that turns this much in 16 m (rad; 0.16 is a curve of 100 m),
+## so many points before it.
+const WINDS := 0.16
 const WARNS := 9
 const STONE_EVERY := 125  # points: a kilometre
 
