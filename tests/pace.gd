@@ -61,6 +61,7 @@ var _frames: Array[Array] = []
 var _hitches: Array[Array] = []
 var _drawn := []  # of the picture that is over: _what_is_seen
 var _other: Node3D
+var _walkers: Array[Node3D] = [null, null]  # somebody on foot, an animal
 var _look_to := NAN
 
 
@@ -211,7 +212,11 @@ func _run() -> void:
 	var menu: CanvasLayer = _main.systems["menu"]
 	var hour: float = _main.day_night.time_of_day
 	menu.open_title()
-	await get_tree().create_timer(ON_TITLE).timeout
+	# (By the clock, as whoever reads it: a timer of the game's counts less for a long picture, and
+	# how much less goes by how many steps there may be in one.)
+	var until := Time.get_ticks_msec() + int(ON_TITLE * 1000.0)
+	while Time.get_ticks_msec() < until:
+		await get_tree().process_frame
 	await menu._play(_main.day_night.set_time.bind(hour))
 	for stretch: String in ROUTE:
 		await _play(stretch, float(ROUTE[stretch]) * _share)
@@ -257,24 +262,35 @@ func _play(stretch: String, seconds: float) -> void:
 		one.took.clear()
 	var from := Time.get_ticks_msec()
 	var way := 0.0
-	var still := 0  # steps
+	var still := 0.0
 	var stood := []  # after how many ms the city round you was there, and after how many frames
 	var light := []  # the same of the picture coming back, where it went dark
 	var was := _player.global_position
-	var steps := int(seconds * 60.0)
-	for i in steps:
+	# (By the game's own time: how many steps there are in a second may change on the way, core/screen.gd.)
+	var gone := 0.0
+	var steps := 0
+	var rate := Engine.physics_ticks_per_second
+	var changes := []  # of that: [s into the stretch, how many from there on]
+	while gone < seconds:
 		await get_tree().physics_frame
+		var step := 1.0 / Engine.physics_ticks_per_second
+		var i := steps
+		steps += 1
+		gone += step
+		if Engine.physics_ticks_per_second != rate:
+			rate = Engine.physics_ticks_per_second
+			changes.append([(Time.get_ticks_msec() - from) / 1000.0, rate])
 		if stretch == "arrested" and stood.is_empty() and i > 6 and _is_built():
 			stood = [Time.get_ticks_msec() - from, _frames.size()]
 		if stretch == "arrested" and light.is_empty() and i > 6 and int(_main.systems["menu"].get("_dark")) == 0:
 			light = [Time.get_ticks_msec() - from, _frames.size()]
 		if stood and Time.get_ticks_msec() - from > stood[0] + STOOD_FOR * 1000.0:
 			break
-		if stretch == "changing" and i in [30, steps / 2]:
+		if stretch == "changing" and (_is_now(0.5, gone, step) or _is_now(seconds / 2.0, gone, step)):
 			_change_over()
 		var went := minf(was.distance_to(_player.global_position), 3.0)
 		way += went
-		still += 1 if went < 0.01 else 0
+		still += step if went < 0.01 else 0.0
 		was = _player.global_position
 		if Time.get_ticks_msec() - from > seconds * PATIENCE * 1000.0:
 			break
@@ -285,13 +301,18 @@ func _play(stretch: String, seconds: float) -> void:
 		Input.action_release(action)
 	print("PACE " + JSON.stringify({
 		"stretch": stretch, "page": [page_from, _page_clock()], "yardstick": (yard + _yardstick()) / 2.0,
-		"stood": stood, "light": light, "blocks": _blocks(), "metres": roundi(way if _on_foot or _targets.is_empty() else _came), "still": roundi(still / 60.0), "rescues": _rescues, "taken": _cars, "stars": _main.wanted.stars, "people": get_tree().get_node_count_in_group(&"npc"),
+		"stood": stood, "light": light, "blocks": _blocks(), "metres": roundi(way if _on_foot or _targets.is_empty() else _came), "still": roundi(still), "steps_a_second": steps / gone, "changes": changes, "rescues": _rescues, "taken": _cars, "stars": _main.wanted.stars, "people": get_tree().get_node_count_in_group(&"npc"),
 		"cars": get_tree().get_node_count_in_group(&"traffic") + get_tree().get_node_count_in_group(&"highway_traffic"), "nodes": get_tree().get_node_count(),
 		"draw_calls": RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
 		"frames": _frames, "hitches": _hitches}))
 	print("CENSUS %s %s" % [stretch, JSON.stringify(_census())])
 	for one in _each:
 		one.say(stretch, maxi(_frames.size(), 1))
+
+
+## Is this the step that comes to `when`?
+static func _is_now(when: float, gone: float, step: float) -> bool:
+	return gone >= when and gone - step < when
 
 
 ## How many blocks of the city stand in full, and how many of those wanted do not yet.
@@ -400,8 +421,8 @@ func _on_drawn() -> void:
 
 
 ## When this picture was begun (us), and where in it are (m): the camera, you or what you
-## drive, and a car of the traffic that is seen (one behind the camera is moved only every so
-## often). By these tests/web_pace.py tells how evenly things move.
+## drive, a car of the traffic that is seen (one behind the camera is moved only every so
+## often), somebody on foot and an animal. By these tests/web_pace.py tells how evenly things move.
 func _what_is_seen() -> Array:
 	var you: Node3D = _player.vehicle if _player.vehicle else _player
 	var camera: Camera3D = _main.camera_rig._camera
@@ -416,8 +437,31 @@ func _what_is_seen() -> Array:
 	var out := [_began]
 	for one: Node3D in [camera, you, _other]:
 		var at := one.global_position if one else Vector3.ZERO
+		if one != null and one != camera and one.get("_model"):  # (what is drawn of it: core/onward.gd)
+			at += (one._model.global_position - at) * Vector3(1, 0, 1)
 		out.append_array([snappedf(at.x, 0.0001), snappedf(at.y, 0.0001), snappedf(at.z, 0.0001)])
-	return out + [_number(you), _number(_other)]
+	out.append_array([_number(you), _number(_other)])
+	for k in 2:
+		if not is_instance_valid(_walkers[k]) or not _walkers[k].is_inside_tree() or not camera.is_position_in_frustum(_walkers[k].global_position) or Engine.get_process_frames() % 60 == 0:
+			_walkers[k] = _nearest([&"npc", &"animal"][k], camera)
+		var one: Node3D = _walkers[k]
+		var at := one.global_position if one else Vector3.ZERO
+		out.append_array([snappedf(at.x, 0.0001), snappedf(at.y, 0.0001), snappedf(at.z, 0.0001), _number(one)])
+	return out
+
+
+## The nearest of these that is seen, no further off than 30 m. (Not looked for in every picture.)
+func _nearest(group: StringName, camera: Camera3D) -> Node3D:
+	if Engine.get_process_frames() % 10 != 0:
+		return null
+	var out: Node3D = null
+	var near := 30.0
+	for one: Node3D in get_tree().get_nodes_in_group(group):
+		var off := one.global_position.distance_to(camera.global_position)
+		if off < near and one.visible and camera.is_position_in_frustum(one.global_position):
+			near = off
+			out = one
+	return out
 
 
 static func _number(one: Node3D) -> int:
@@ -513,7 +557,7 @@ func _walk() -> void:
 			_target += 1
 			_line = _main.ways_on_foot.route(at, _targets[_target % _targets.size()])
 			_next = 0
-			_wait = 30
+			_wait = Engine.physics_ticks_per_second / 2
 		return
 	_look_to = _yaw(at, _line[_next])
 	Input.action_press("move_forward")
@@ -563,8 +607,8 @@ func _clock() -> float:
 			break
 		bend = maxf(bend, absf(angle_difference(going, _yaw(_line[k], _line[k + 1]))))
 	var pace := lerpf(CRUISE, CORNER, clampf(bend / 1.2, 0.0, 1.0))
-	_into += pace / 60.0
-	_came += pace / 60.0
+	_into += pace / Engine.physics_ticks_per_second
+	_came += pace / Engine.physics_ticks_per_second
 	while _past + 2 < _line.size() and _into >= _flat(_line[_past], _line[_past + 1]):
 		_into -= _flat(_line[_past], _line[_past + 1])
 		_past += 1
