@@ -102,7 +102,7 @@ core/
   humanoid.gd      a person's body: how they look (core/wardrobe.gd, from their colours and a number of their own), poses, walking, swimming, carrying, and the stages of a climb, a vault, a roll; what the face shows (`show_mood`, `speak`, `watch`: the head and eyes go to whoever they talk to) and how far the hands are closed (`grip`)
   wardrobe.gd      who somebody is to look at when no file says: build, age, hair, and what they wear by where they are met, the hour and the rain
   body_mesh.gd     the skin of a body, bent by a skeleton, put together from pieces that are kept (tops, legs, hands; body_head.gd: faces and hats, body_hair.gd: hair in locks; loft.gd puts the points down). Everybody has two: a light one from afar and a fine one close by; person.gdshader paints both (eyes, brows, mouth and hairline by each one's own `features`, and blinks, glances and talks without a script); after_dark.gdshaderinc lights people and vehicles by the lamps of the yard they are in and, away from all lamps, by the moon
-  up_close.gd      who is drawn with the fine body: you and the few nearest the camera, made a piece at a time; people nearby look at each other
+  up_close.gd      who is drawn with the fine body: you and the few nearest the camera, made a piece at a time; people nearby look at each other; on a phone, which one vehicle has its finest parts
   body_motion.gd   how a body stands, walks (in one of several manners: old, heavy, brisk...) and runs: tables worked out once, from the feet up
   world_item.gd    behaviour for every item, driven by tags
   vehicle.gd       arcade driving from JSON stats; its door (`door`, `door_tried`, `entry_seconds`, `got_in`, as every vehicle has)

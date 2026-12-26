@@ -210,8 +210,8 @@ const Recipe := preload("res://core/recipe.gd")
 ## a door is one on each side.
 const PANELS := {"front_bumper": false, "rear_bumper": false, "hood": false, "door": true}
 
-var _recipes: Dictionary = {}  # [model, paint] -> what Model.setup() takes
-var _begun: Dictionary = {}    # model -> its Recipe, while that is being worked out
+var _recipes: Dictionary = {}  # [model, paint, side] -> what Model.setup() takes
+var _begun: Dictionary = {}    # [model, side] -> its Recipe, while that is being worked out
 
 
 func vehicle_detail() -> float:
@@ -229,7 +229,7 @@ func build_model(model: Dictionary, paint := "") -> Node3D:
 
 ## What a model comes to (core/recipe.gd), worked out now if nobody has asked for it before.
 func recipe(model: Dictionary, paint := "") -> Dictionary:
-	var key := [model, paint]
+	var key := [model, paint, _side()]
 	if not _recipes.has(key):
 		if paint == "":
 			make_ready(model)
@@ -241,16 +241,24 @@ func recipe(model: Dictionary, paint := "") -> Dictionary:
 ## Works out what a model takes to be built, for whoever will ask for it: until it is done
 ## (true) or, given one, until this time (Time.get_ticks_usec()).
 func make_ready(model: Dictionary, until := 0) -> bool:
-	var key := [model, ""]
+	var side := _side()
+	var key := [model, "", side]
 	if _recipes.has(key):
 		return true
-	if not _begun.has(model):
-		_begun[model] = Recipe.new(model)
-	if not _begun[model].advance(until):
+	var its := [model, side]
+	if not _begun.has(its):
+		_begun[its] = Recipe.new(model, side)
+	if not _begun[its].advance(until):
 		return false
-	_recipes[key] = _begun[model].out
-	_begun.erase(model)
+	_recipes[key] = _begun[its].out
+	_begun.erase(its)
 	return true
+
+
+## Which side of a car its driver sits on in this region: 1 on the left, where they keep to the
+## right, else -1.
+func _side() -> float:
+	return -1.0 if String(regions.get(GameState.region_id, {}).get("driving_side", "right")) == "left" else 1.0
 
 
 ## Which of the colors its definition offers ("paints") a vehicle has: by its key, not by
@@ -279,7 +287,7 @@ func bodywork(model: Dictionary) -> String:
 ## The same in another color: only the points of the bodywork change.
 func _painted(model: Dictionary, paint: String) -> Dictionary:
 	make_ready(model)
-	var out: Dictionary = _recipes[[model, ""]].duplicate()
+	var out: Dictionary = _recipes[[model, "", _side()]].duplicate()
 	var tint := color(paint)
 	out["drawn"] = out["drawn"].map(func(drawn: Dictionary) -> Dictionary:
 		if not drawn.has("bodywork"):
@@ -290,7 +298,7 @@ func _painted(model: Dictionary, paint: String) -> Dictionary:
 			tints[i] = tint
 		arrays[Mesh.ARRAY_COLOR] = tints
 		var other := drawn.duplicate()
-		other["mesh"] = Recipe.made_of(arrays)
+		other["mesh"] = Recipe.made_of(arrays, Recipe.further_of(drawn["mesh"]))
 		return other)
 	return out
 

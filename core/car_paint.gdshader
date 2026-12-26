@@ -12,11 +12,33 @@ global uniform float city_night;
 #include "res://core/wet.gdshaderinc"
 #include "res://core/after_dark.gdshaderinc"
 
-uniform sampler2D finishes : filter_nearest, repeat_disable;  // r: clear coat (1), glass with a light on behind it (0.62), glass (0.5), a lamp (0.25) or a cabin with its lights on (0.07), g: roughness, b: metallic
+uniform sampler2D finishes : filter_nearest, repeat_disable;  // r: clear coat (1), glass with a light on behind it (0.62), glass (0.5), a lamp (0.25) or a cabin with its lights on (0.07), g: roughness, b: metallic, a: bars (0.35), a net (0.65) or a number plate (1) is drawn on it
 uniform sampler2D glows : filter_nearest, repeat_disable;  // what a lamp shines with, sRGB
 
 varying vec3 world;
 varying vec3 place;  // on the vehicle itself (m)
+
+// A number plate's letters, three squares wide and five high, a bit for each: OVL 482.
+const int LETTERS[7] = {31599, 23402, 18727, 0, 23497, 31727, 29671};
+
+/** How much of a line of the pattern is here, once it is too fine for the picture the share of it there is. */
+float line_of(float along, float share) {
+	float wide = fwidth(along);
+	float off = abs(fract(along) - 0.5) * 2.0;
+	return mix(smoothstep(share + wide * 2.0, max(share - wide * 2.0, 0.0), off), share, clamp(wide * 2.0 - 0.4, 0.0, 1.0));
+}
+
+/** `up`: 0 to 1 from the plate's lower edge to its upper one, 2 to 3 on a small one. */
+float letters(vec2 at, float up) {
+	float along = (at.y < 0.0 ? -at.x : at.x) / (up > 1.5 ? 0.028 : 0.048) + 3.5;  // (read from ahead or from behind)
+	float row = ((up > 1.5 ? up - 2.0 : up) - 0.2) / 0.6;
+	float column = (fract(along) - 0.14) / 0.72;
+	if (along < 0.0 || along >= 7.0 || row < 0.0 || row >= 1.0 || column < 0.0 || column >= 1.0) {
+		return 0.0;
+	}
+	int bit = (4 - int(row * 5.0)) * 3 + int(column * 3.0);
+	return float((LETTERS[int(along)] >> (14 - bit)) & 1);
+}
 
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -25,7 +47,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 finish = texture(finishes, UV).rgb;
+	vec4 finish = texture(finishes, UV);
 	vec3 glow = pow(texture(glows, UV).rgb, vec3(2.2));
 	bool coat = finish.r > 0.75;
 	bool glass = finish.r > 0.37 && !coat;
@@ -51,6 +73,15 @@ void fragment() {
 	} else {
 		// Dust off the road, up to the sills.
 		color *= mix(vec3(0.8, 0.77, 0.72), vec3(1.0), smoothstep(0.12, 0.62, place.y));
+		if (finish.a > 0.9) {
+			color *= 1.0 - 0.9 * mix(letters(place.xz, UV.y), 0.3, clamp(fwidth(place.x) * 90.0 - 0.6, 0.0, 1.0));
+		} else if (finish.a > 0.5) {
+			// A net of wires, on the dark behind it.
+			vec2 mesh = vec2(place.x + place.y, place.x - place.y) / 0.034;
+			color *= mix(0.12, 1.5, max(line_of(mesh.x, 0.24), line_of(mesh.y, 0.24)));
+		} else if (finish.a > 0.2) {
+			color *= mix(0.12, 1.5, line_of(place.y / 0.036, 0.42));
+		}
 		if (finish.r > 0.03 && finish.r < 0.12) {
 			shine += color * vec3(0.72, 0.65, 0.52) * city_night;
 		}
