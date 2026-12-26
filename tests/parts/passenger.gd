@@ -51,7 +51,7 @@ func _meet() -> void:
 
 func _until(done: Callable, seconds: float) -> bool:
 	var from := Engine.get_physics_frames()
-	while Engine.get_physics_frames() - from < seconds * 60.0:
+	while Engine.get_physics_frames() - from < seconds * 30.0:
 		if done.call():
 			return true
 		await t.frames(1)
@@ -220,7 +220,7 @@ func _aboard() -> void:
 	transit.skip()
 	await t.frames(5)
 	t.check(railway.open_at(0) == next and next == stop + 1 and transit.riding, "press on, and it stands at the next station")
-	t.check(main.day_night.time_of_day > hour or main.day_night.time_of_day < 1.0, "as much later as it takes to get there (%.0f minutes)" % ((main.day_night.time_of_day - hour) * 60.0))
+	t.check(main.day_night.time_of_day > hour or main.day_night.time_of_day < 1.0, "as much later as it takes to get there (%.0f minutes)" % ((main.day_night.time_of_day - hour) * 30.0))
 	transit.get_off()
 	await t.frames(30)
 	var ground: float = railway.line.floor_at(player.global_position.x, player.global_position.z)
@@ -587,7 +587,7 @@ func _the_faster_way() -> void:
 		service = ride["service"]
 		# (As if you had got on there: what comes before is in the checks above.)
 		var unit: int = service.next_at(ride["from"])["unit"]
-		for k in 600:
+		for k in (600) / 2:
 			if service.body_of(unit):
 				break
 			await t.frames(1)

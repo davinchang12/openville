@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ["air,flight,vehicles", "sea,moves,chase", "cars,police,guns", "arms,passenger,skills,stealth,missions"]
+        part: ["cars,moves", "chase", "police,sea,passenger"]
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}

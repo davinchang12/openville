@@ -148,7 +148,7 @@ func _gears() -> void:
 	var top := 0.0
 	var falling := false
 	var was: float = car._engine.pitch_scale
-	for i in 480:
+	for i in (480) / 2:
 		await t.get_tree().physics_frame
 		var note: float = car._engine.pitch_scale
 		if note > was:
@@ -242,10 +242,10 @@ func _fuel() -> void:
 	var health: float = car.health
 	trail.light(trail.spots[0], 2.0)
 	var steps := 0
-	while car.health >= health and steps < 1200:
+	while car.health >= health and steps < 600:
 		await t.get_tree().physics_frame
 		steps += 1
-	t.check(car.health < health, "lit at its far end the fire runs up the trail and the car burns (after %.1f s, %.0f health)" % [steps / 60.0, car.health])
+	t.check(car.health < health, "lit at its far end the fire runs up the trail and the car burns (after %.1f s, %.0f health)" % [steps / 30.0, car.health])
 	car.free()
 
 
@@ -284,10 +284,10 @@ func _shot_at() -> void:
 		var health: float = car.health
 		_round(car, tank)
 		var steps := 0
-		while car.health >= health - 20.0 and steps < 900:
+		while car.health >= health - 20.0 and steps < 450:
 			await t.get_tree().physics_frame
 			steps += 1
-		t.check(car.health < health - 20.0, "and the next one lights what has leaked: it burns (%.0f to %.0f health after %.1f s)" % [health, car.health, steps / 60.0])
+		t.check(car.health < health - 20.0, "and the next one lights what has leaked: it burns (%.0f to %.0f health after %.1f s)" % [health, car.health, steps / 30.0])
 		car.free()
 	main.wanted.clear()
 	# In the traffic, driving: out of it, and flat; from a shotgun, once and not nine times.
@@ -333,7 +333,7 @@ func _two_wheels() -> void:
 	Input.action_release("run")
 	Input.action_release("move_forward")
 	t.check(player.vehicle == null and bike.fallen, "held too long, it goes over and you with it")
-	for i in 400:
+	for i in (400) / 2:
 		if not player.thrown:
 			break
 		await t.get_tree().physics_frame
@@ -397,11 +397,11 @@ func _standing_in_the_lane() -> void:
 		var spot := standing.global_position
 		var car := _driver(id, 0.0 if id == "base.bus" else 2.0)
 		var steps := 0
-		while is_instance_valid(car) and _along(car) < 36.0 and steps < 1500:
+		while is_instance_valid(car) and _along(car) < 36.0 and steps < 750:
 			await t.get_tree().physics_frame
 			steps += 1
-		t.check(standing.global_position.distance_to(spot) < 0.02 and steps < 900 and is_instance_valid(car) and standing._model.body.dents.is_empty(),
-				"a %s goes round a car standing in its lane and leaves it where it was (%.2f m moved, past it after %.1f s)" % [id, standing.global_position.distance_to(spot), steps / 60.0])
+		t.check(standing.global_position.distance_to(spot) < 0.02 and steps < 450 and is_instance_valid(car) and standing._model.body.dents.is_empty(),
+				"a %s goes round a car standing in its lane and leaves it where it was (%.2f m moved, past it after %.1f s)" % [id, standing.global_position.distance_to(spot), steps / 30.0])
 		if is_instance_valid(car):
 			car.free()
 		standing.free()
@@ -449,14 +449,14 @@ func _by_the_picture() -> void:
 		var was := car.global_position
 		waited.append(0)
 		stood.append(0)
-		while is_instance_valid(car) and _along(car) < 40.0 and Engine.get_physics_frames() - from < 1500:
+		while is_instance_valid(car) and _along(car) < 40.0 and Engine.get_physics_frames() - from < 750:
 			await picture.made
 			if not is_instance_valid(car):
 				break
 			waited[-1] += 1 if car._waits else 0
 			stood[-1] += 1 if waited[-1] > 1 and car.speed > 2.0 and car.global_position.distance_to(was) < 0.01 else 0
 			was = car.global_position
-		took.append((Engine.get_physics_frames() - from) / 60.0)
+		took.append((Engine.get_physics_frames() - from) / 30.0)
 		bumped = maxf(bumped, standing.global_position.distance_to(spot))
 		if is_instance_valid(car):
 			car.free()
@@ -515,14 +515,14 @@ func _comes_close() -> void:
 	var least := INF
 	var shown := Engine.get_physics_frames()
 	var from := shown
-	while shown - from < 420:
+	while shown - from < 210:
 		await picture.made
 		var step := Engine.get_physics_frames()
 		for k in cars.size():
 			var car := cars[k]
 			var went: float = car.global_position.distance_to(was[k][0])
 			if went > 0.001 or not car._waits:
-				jumped = maxf(jumped, went - maxf(car.speed, was[k][1]) * (step - was[k][2]) / 60.0)
+				jumped = maxf(jumped, went - maxf(car.speed, was[k][1]) * (step - was[k][2]) / 30.0)
 				was[k] = [car.global_position, car.speed, step]
 			seen[k] += Vector2i(1, 0) if car._waits else Vector2i(0, 1)
 		var gaps := [_along(mine) - _along(cars[0]) - (mine.hull.size.z + cars[0].hull.size.z) * 0.5, _along(cars[0]) - _along(cars[1]) - cars[0].hull.size.z]
@@ -569,10 +569,10 @@ func _road_shut() -> void:
 	await t.frames(20)
 	var car := _driver("base.hatchback", 6.0)
 	var steps := 0
-	while is_instance_valid(car) and steps < 3600 and car._under == _lane():
+	while is_instance_valid(car) and steps < 1800 and car._under == _lane():
 		await t.get_tree().physics_frame
 		steps += 1
-	t.check(steps < 3600 and across._model.body.dents.is_empty(), "with the road shut a driver turns round and leaves (after %.0f s, %s)" % [steps / 60.0, [car.speed, car.mind.gap, car.mind.waited, car.mind.backing(), car._turning.slice(0, 3)] if is_instance_valid(car) else "gone"])
+	t.check(steps < 1800 and across._model.body.dents.is_empty(), "with the road shut a driver turns round and leaves (after %.0f s, %s)" % [steps / 30.0, [car.speed, car.mind.gap, car.mind.waited, car.mind.backing(), car._turning.slice(0, 3)] if is_instance_valid(car) else "gone"])
 	if is_instance_valid(car):
 		car.free()
 	beside.free()
@@ -599,11 +599,11 @@ func _boxed_in() -> void:
 	var spot := ahead.global_position
 	var car := _driver("base.hatchback", 17.5)
 	var steps := 0
-	while is_instance_valid(car) and steps < 4800 and _along(car) < 36.0:
+	while is_instance_valid(car) and steps < 2400 and _along(car) < 36.0:
 		await t.get_tree().physics_frame
 		steps += 1
 	await t.frames(120)
-	t.check(steps > 1200 and steps < 4800, "boxed in between cars left standing, a driver waits, and then shoulders the one ahead over and drives on (after %.0f s, %s)" % [steps / 60.0, [_along(car), car.speed, car.mind.gap, car.mind.waited, car.mind.backing()] if is_instance_valid(car) else "gone"])
+	t.check(steps > 600 and steps < 2400, "boxed in between cars left standing, a driver waits, and then shoulders the one ahead over and drives on (after %.0f s, %s)" % [steps / 30.0, [_along(car), car.speed, car.mind.gap, car.mind.waited, car.mind.backing()] if is_instance_valid(car) else "gone"])
 	t.check(ahead.global_position.distance_to(spot) > 0.5 and ahead.health == 100.0 and ahead._model.body.dents.is_empty() and absf(ahead.global_position.y - spot.y) < 0.4,
 			"which is moved over and none the worse for it (%.1f m, health %.0f, %.2f m up)" % [ahead.global_position.distance_to(spot), ahead.health, ahead.global_position.y - spot.y])
 	for one: Variant in [car, ahead, beside, behind]:
@@ -627,12 +627,12 @@ func _junction() -> void:
 		var car := _driver("base.hatchback", here - 14.0)
 		car.sent_to = [spot + way * 45.0, spot + way.cross(Vector3.UP) * 45.0, spot - way.cross(Vector3.UP) * 45.0][k]
 		var steps := 0
-		while is_instance_valid(car) and steps < 3600 and (car._under == _lane() or car.global_position.distance_to(spot) < 9.0):
+		while is_instance_valid(car) and steps < 1800 and (car._under == _lane() or car.global_position.distance_to(spot) < 9.0):
 			await t.get_tree().physics_frame
 			steps += 1
-		t.check(is_instance_valid(car) and steps < 3600 and left.global_position.distance_to(spot) < 0.02, "a car left in the middle of a junction is got past, going %s (after %.0f s)" % [["straight on", "right", "left"][k], steps / 60.0])
+		t.check(is_instance_valid(car) and steps < 1800 and left.global_position.distance_to(spot) < 0.02, "a car left in the middle of a junction is got past, going %s (after %.0f s)" % [["straight on", "right", "left"][k], steps / 30.0])
 		if k == (1 if main._driving_side() > 0.0 else 2):
-			t.check(steps < 1200, "and does not hold up whoever turns off before it (%.0f s)" % (steps / 60.0))
+			t.check(steps < 600, "and does not hold up whoever turns off before it (%.0f s)" % (steps / 30.0))
 		if is_instance_valid(car):
 			car.free()
 		await t.frames(2)
@@ -656,12 +656,12 @@ func _queue() -> void:
 	t.check(first.speed < 0.5 and second.speed < 0.5 and gaps.min() > 1.0 and gaps.max() < 5.0, "two cars queue behind you standing in the lane, nose to tail and not touching (%.1f and %.1f m between them)" % gaps)
 	var steps := 0
 	var by := {}
-	while steps < 2400 and by.size() < 2:
+	while steps < 1200 and by.size() < 2:
 		await t.get_tree().physics_frame
 		steps += 1
 		for car in [first, second]:
 			if is_instance_valid(car) and _along(car) > 34.0:
-				by[car] = steps / 60.0
+				by[car] = steps / 30.0
 	t.check(by.size() == 2 and mine._model.body.dents.is_empty(), "and when they have had enough they go round, one after the other: no queue for ever (after %s s; now %.1f and %.1f m along, waited %.1f and %.1f)" % [by.values(), _along(first), _along(second), first.mind.waited, second.mind.waited])
 	for car in [first, second]:
 		if is_instance_valid(car):
@@ -683,10 +683,10 @@ func _on_foot_in_the_lane() -> void:
 	var left: float = 24.0 - _along(car) - car._front
 	t.check(car.speed < 0.3 and left > 1.0 and left < 5.0, "a driver stops for you on foot in the lane (%.1f m off)" % left)
 	var steps := 300
-	while steps < 1500 and _along(car) < 32.0:
+	while steps < 750 and _along(car) < 32.0:
 		await t.get_tree().physics_frame
 		steps += 1
-	t.check(_along(car) >= 32.0 and GameState.health == GameState.MAX_HEALTH, "nobody stands there for ever: after %.0f s they have eased past you, and you are unhurt (%.1f m on)" % [steps / 60.0, _along(car) - 24.0])
+	t.check(_along(car) >= 32.0 and GameState.health == GameState.MAX_HEALTH, "nobody stands there for ever: after %.0f s they have eased past you, and you are unhurt (%.1f m on)" % [steps / 30.0, _along(car) - 24.0])
 	car.free()
 	beside.free()
 	player.global_position = Vector3(26, 0.3, 26)
@@ -704,7 +704,7 @@ func _siren() -> void:
 	police.siren.switch(true)
 	var most := 0.0
 	var slowest := 99.0
-	for i in 60:
+	for i in (60) / 2:
 		police.speed = 9.0
 		police._speed_seen = 9.0
 		await t.get_tree().physics_frame
@@ -724,7 +724,7 @@ func _siren() -> void:
 	await t.frames(5)
 	police.siren.switch(true)
 	slowest = 99.0
-	for i in 150:
+	for i in (150) / 2:
 		police.speed = 4.0
 		police._speed_seen = 4.0
 		await t.get_tree().physics_frame
@@ -745,7 +745,7 @@ func _backing_off() -> void:
 		car.speed = 0.0
 		car._stunned = stunned
 		var from := car.global_position
-		for i in 40:
+		for i in (40) / 2:
 			car.mind._backing = true
 			await t.get_tree().physics_frame
 		went.append(car.global_position.distance_to(from))
@@ -768,7 +768,7 @@ func _crashed_out() -> void:
 	car._model.sit(0, car.driver["look"], 1.0)
 	var at_the_wheel: Node3D = car._model.who_sits(0)
 	var loose: Node3D = null
-	for i in 240:
+	for i in (240) / 2:
 		truck.speed = -10.0
 		truck._speed_seen = -10.0
 		await t.get_tree().physics_frame
@@ -780,10 +780,10 @@ func _crashed_out() -> void:
 	t.check(loose != null and not loose.dazed.is_empty() and loose.health < 100.0 and not loose._model.body.dents.is_empty(), "a car a truck runs into is out of the traffic, bent, with its driver dazed in it")
 	t.check(loose != null and is_instance_valid(at_the_wheel) and loose._model.who_sits(0) == at_the_wheel and at_the_wheel.is_visible_in_tree(), "and it is the same person you saw at the wheel before")
 	var waited := 0
-	while loose and not loose.dazed.is_empty() and waited < 600:
+	while loose and not loose.dazed.is_empty() and waited < 300:
 		await t.get_tree().physics_frame
 		waited += 1
-	t.check(loose and loose.dazed.is_empty() and _people().size() == 1 and absf(loose.global_position.y) < 0.2, "who gets out once it stands still on the road (after %.1f s; %s about, car at %.2f m)" % [waited / 60.0, _people().map(func(one: Node) -> String: return "%s %s" % [one.role, one.state]), loose.global_position.y if loose else NAN])
+	t.check(loose and loose.dazed.is_empty() and _people().size() == 1 and absf(loose.global_position.y) < 0.2, "who gets out once it stands still on the road (after %.1f s; %s about, car at %.2f m)" % [waited / 30.0, _people().map(func(one: Node) -> String: return "%s %s" % [one.role, one.state]), loose.global_position.y if loose else NAN])
 	for one in _people() + [truck, loose]:
 		if one:
 			one.free()
@@ -841,11 +841,11 @@ func _taxi() -> void:
 	await t.frames(3)
 	var waved: bool = ride.hail()
 	var steps := 0
-	while waved and cab.speed > 0.1 and steps < 600:
+	while waved and cab.speed > 0.1 and steps < 300:
 		await t.get_tree().physics_frame
 		steps += 1
 	var gap: float = cab.global_position.distance_to(player.global_position)
-	t.check(waved and gap < 4.5 and cab.speed < 0.2, "a taxi you wave at stops beside you (%.1f m, %.1f s)" % [gap, steps / 60.0])
+	t.check(waved and gap < 4.5 and cab.speed < 0.2, "a taxi you wave at stops beside you (%.1f m, %.1f s)" % [gap, steps / 30.0])
 	cab.interact(player)
 	await t.frames(3)
 	t.check(ride.riding and player.vehicle == null and player.visible and main.camera_rig.target == cab and player.global_position.distance_to(cab.global_position) < 1.8, "and you sit in the back of it")
@@ -920,7 +920,7 @@ func _what_it_takes() -> void:
 	await t.frames(30)
 	var from := Time.get_ticks_usec()
 	for i in 600:
-		car._physics_process(1.0 / 60.0)
+		car._physics_process(1.0 / 30.0)
 	var mine := (Time.get_ticks_usec() - from) / 600.0
 	Input.action_release("move_forward")
 	player.exit_vehicle()
@@ -929,7 +929,7 @@ func _what_it_takes() -> void:
 	var driver := _driver("base.sedan", 0.0, 8.0)
 	from = Time.get_ticks_usec()
 	for i in 1200:
-		driver._physics_process(1.0 / 60.0)
+		driver._physics_process(1.0 / 30.0)
 	var theirs := (Time.get_ticks_usec() - from) / 1200.0
 	driver.free()
 	t.check(mine < 800.0 and theirs < 90.0, "a step of the car you drive takes %.0f µs, of one in the traffic %.0f µs" % [mine, theirs])

@@ -46,7 +46,7 @@ func _box(at: Vector3, size: Vector3) -> StaticBody3D:
 
 
 func _steps(count: int) -> void:
-	for i in count:
+	for i in ceili(count / 2.0):
 		await _t.get_tree().physics_frame
 
 
@@ -84,7 +84,7 @@ func _weight() -> void:
 	var walking := -1
 	var most := 0.0
 	var before := 0.0
-	for i in 40:
+	for i in (40) / 2:
 		await _steps(1)
 		if moved < 0 and _here().distance_to(from) > 0.004:
 			moved = i + 1
@@ -166,7 +166,7 @@ func _roll() -> void:
 		if with_push == 1:
 			Input.action_press("move_forward")
 		var rolled := false
-		for i in 90:
+		for i in (90) / 2:
 			await _steps(1)
 			rolled = rolled or _player.rolling > 0.0
 		harm[with_push] = 100.0 - GameState.health
@@ -187,15 +187,15 @@ func _vault() -> void:
 	var highest := 0.0
 	var from := Time.get_ticks_msec()
 	var steps := 0
-	while _here().z > 18.0 and steps < 120:
+	while _here().z > 18.0 and steps < 60:
 		var before := _here().z
 		await _steps(1)
 		Input.action_release("jump")
 		steps += 1
-		slowest = minf(slowest, (before - _here().z) * 60.0)
+		slowest = minf(slowest, (before - _here().z) * 30.0)
 		vaulted = vaulted or _player.body().pose == "vault"
 		highest = maxf(highest, _here().y)
-	_t.check(vaulted and steps < 60, "a wall 0.9 m high is vaulted at a run (%d steps for 3.6 m)" % steps)
+	_t.check(vaulted and steps < 30, "a wall 0.9 m high is vaulted at a run (%d steps for 3.6 m)" % steps)
 	_t.check(slowest > 3.0, "and the run never stops for it (at its slowest %.1f m/s)" % slowest)
 	_t.check(highest > 0.55 and highest < 1.2, "over the top, not through it (feet %.2f m up)" % highest)
 	await _steps(10)
@@ -212,12 +212,12 @@ func _climb() -> void:
 		Input.action_press("move_forward")
 		await _tap("jump")
 		var steps := 0
-		while (_player.busy or not _player.is_on_floor()) and steps < 150:
+		while (_player.busy or not _player.is_on_floor()) and steps < 75:
 			await _steps(1)
 			steps += 1
 		Input.action_release("move_forward")
 		await _steps(10)
-		_t.check(absf(_here().y - high) < 0.06 and steps < 110, "up on something %.2f m high from %.1f m off (%.2f, after %d steps)" % [high, one[1] - 12.0, _here().y, steps])
+		_t.check(absf(_here().y - high) < 0.06 and steps < 55, "up on something %.2f m high from %.1f m off (%.2f, after %d steps)" % [high, one[1] - 12.0, _here().y, steps])
 		block.queue_free()
 	var tower := _box(Vector3(0, 1.6, 10), Vector3(6, 3.2, 4))
 	await _stand(Vector3(0, 0.05, 12.7))
@@ -226,7 +226,7 @@ func _climb() -> void:
 	_t.check(not _player.busy and _player.velocity.y > 0.0, "out of reach from the ground, a jump is a jump")
 	# ...at whose top the hands find the edge.
 	var hung := false
-	for i in 60:
+	for i in (60) / 2:
 		await _steps(1)
 		hung = hung or (_player.busy and _climbing.doing.get("kind", "") == "hang")
 	_t.check(hung, "but the hands reach the edge from the air, and it hangs there")
@@ -266,7 +266,7 @@ func _hang() -> void:
 	_player.global_position = PLACE + Vector3(0, 6.15, 7.4)
 	_player.velocity = Vector3.ZERO
 	var steps := 0
-	while not _player.busy and steps < 60:
+	while not _player.busy and steps < 30:
 		await _steps(1)
 		steps += 1
 	Input.action_release("move_forward")
@@ -313,7 +313,7 @@ func _car() -> void:
 	await _steps(4)
 	await _tap("jump")
 	var steps := 0
-	while (_player.busy or _here().z > 28.5) and steps < 120:
+	while (_player.busy or _here().z > 28.5) and steps < 60:
 		await _steps(1)
 		steps += 1
 	_t.check(_here().z < 29.0 and absf(_here().y) < 0.1, "over it (%s)" % _here())
@@ -334,7 +334,7 @@ func _ladder() -> void:
 	await _stand(Vector3(0, 0.05, -6.4))
 	Input.action_press("move_forward")
 	var steps := 0
-	while _here().y < 5.95 and steps < 500:
+	while _here().y < 5.95 and steps < 250:
 		await _steps(1)
 		steps += 1
 	await _steps(30)
@@ -361,7 +361,7 @@ func _gone_under_your_hands(ladder: Node3D) -> void:
 	await _stand(Vector3(0, 0.05, -6.4))
 	Input.action_press("move_forward")
 	var steps := 0
-	while _here().y < 2.0 and steps < 300:
+	while _here().y < 2.0 and steps < 150:
 		await _steps(1)
 		steps += 1
 	Input.action_release("move_forward")

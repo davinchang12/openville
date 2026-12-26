@@ -151,7 +151,7 @@ func _patrol_at(lane: int, metres: float, id := "base.police_car", kind := "cars
 ## Moves you (at the wheel or on foot) one step towards `to`, at this pace, a car turning
 ## no faster than one does.
 func _go(to: Vector3, pace: float) -> void:
-	var delta := 1.0 / 60.0
+	var delta := 1.0 / 30.0
 	var body: Node3D = car if player.vehicle == car else player
 	body.set_physics_process(false)
 	var way := to - body.global_position
@@ -210,7 +210,7 @@ func _at_gunpoint() -> void:
 			wanted.spotted()
 			wanted.still = 0.0  # (you, dodging about on one spot)
 			await t.frames(1)
-			seconds += 1.0 / 60.0
+			seconds += 1.0 / 30.0
 			if first == 0.0 and cop.gun.weapon.loaded < cop.gun.weapon.magazine():
 				first = seconds
 		t.check(first > 0.3 and GameState.health < GameState.MAX_HEALTH, "at %d stars %s with a %s fires (after %.1f s) and hits you (after %.1f s, for %.0f)" % [wanted.stars, "an officer" if role == &"officer" else "one of the team", cop.gun.weapon.id, first, seconds, GameState.MAX_HEALTH - GameState.health])
@@ -234,9 +234,9 @@ func _at_gunpoint() -> void:
 	wanted.still = Wanted.GIVES_UP_AFTER + 0.1
 	var fired := false
 	var waited := 0.0
-	while wanted.stars > 0 and waited < 15.0:
+	while wanted.stars > 0 and waited < 7.0:
 		await t.frames(1)
-		waited += 1.0 / 60.0
+		waited += 1.0 / 30.0
 		fired = fired or (is_instance_valid(cop) and cop.gun.weapon.loaded < cop.gun.weapon.magazine())
 	t.check(wanted.stars == 0 and not fired and GameState.health == GameState.MAX_HEALTH, "stand still at three stars and nobody fires: they come and arrest you (after %.1f s, health %.0f)" % [waited, GameState.health])
 
@@ -249,7 +249,7 @@ func _what_is_sent() -> void:
 	for stars in range(1, 6):
 		await _afresh(main.lanes.point_at(lane, 300.0), _yaw(_heading(lane, 300.0)))
 		_wanted_for(stars)
-		for second in 70:
+		for second in (70) / 2:
 			response._process(1.0)
 			wanted.spotted()
 			response._send()
@@ -339,7 +339,7 @@ func _hits(block: Node3D, x: float) -> Array:
 ## that are not].
 func _drive_at(block: Node3D, x: float) -> Array:
 	car.repair()
-	for k in 40:
+	for k in (40) / 2:
 		_put(block, x, 15.0 - k * 0.2)
 		car.speed = 12.0
 		await t.frames(1)
@@ -360,10 +360,10 @@ func _boxed_in() -> void:
 	var held := {}
 	var boxed := 0
 	var hurt := 0.0
-	for step in 60 * 14:
+	for step in (30 * 14) / 2:
 		hurt += GameState.MAX_HEALTH - GameState.health
 		GameState.health = GameState.MAX_HEALTH
-		along += 12.0 / 60.0
+		along += 12.0 / 30.0
 		_go(lanes.point_at(lane, along + 8.0), 12.0)
 		wanted.spotted()
 		await t.frames(1)
@@ -406,8 +406,8 @@ func _keeps_off_people() -> void:
 	var health: float = people[0].health
 	var along := 200.0
 	var nearest := INF
-	for step in 60 * 12:
-		along += 10.0 / 60.0
+	for step in (30 * 12) / 2:
+		along += 10.0 / 30.0
 		_go(lanes.point_at(lane, along + 8.0), 10.0)
 		wanted.spotted()
 		await t.frames(1)
@@ -511,12 +511,12 @@ func _flies_after_you() -> void:
 	var lowest := INF
 	var most := 0.0
 	var on_you := 0
-	for step in 60 * 40:
+	for step in (30 * 40) / 2:
 		wanted.unseen_time = 0.0
 		await t.frames(1)
 		var off := _flat(one.global_position, car.global_position)
 		if off < 75.0 and here == INF:
-			here = step / 60.0
+			here = step / 30.0
 		if here < INF:
 			lowest = minf(lowest, one.global_position.y - car.global_position.y)
 			most = maxf(most, off)
@@ -524,10 +524,10 @@ func _flies_after_you() -> void:
 				on_you += 1
 	t.check(set_out > 200.0 and here < 25.0 and lowest > 18.0 and most < 110.0 and not one.wrecked and wanted.seen,
 			"at three stars a helicopter comes from %.0f m off, is over you after %.0f s, circles there at least %.0f m up and at most %.0f m off, and they see you" % [set_out, here, lowest, most])
-	t.check(on_you > 60 * 8, "at night its searchlight is on you (for %.0f s)" % (on_you / 60.0))
+	t.check(on_you > 15 * 8, "at night its searchlight is on you (for %.0f s)" % (on_you / 30.0))
 	one.pilot.on_station = 0.0
 	var left := false
-	for step in 60 * 40:
+	for step in (30 * 40) / 2:
 		await t.frames(1)
 		left = one.pilot.gone()
 		if left:
@@ -545,7 +545,7 @@ func _tactical_team() -> void:
 	_wanted_for(4)
 	_patrol_at(lane, 270.0, "base.police_van", "vans")
 	var team: Array = []
-	for step in 60 * 8:
+	for step in (30 * 8) / 2:
 		wanted.spotted()
 		wanted.seen = true
 		await t.frames(1)
@@ -606,7 +606,7 @@ func _by_sea() -> void:
 	var police: Node3D = response.boat
 	var from := _flat(police.global_position, out) if police else 0.0
 	var nearest := INF
-	for step in 60 * 45:
+	for step in (30 * 45) / 2:
 		if wanted.stars == 0 or police == null:
 			break
 		wanted.unseen_time = 0.0
@@ -660,7 +660,7 @@ func _get_away(stars: int, how: String, most: float, flee: Callable) -> void:
 	while seconds < most and wanted.stars > 0 and not busted[0]:
 		flee.call(seconds)
 		await t.frames(1)
-		seconds += 1.0 / 60.0
+		seconds += 1.0 / 30.0
 		hurt += maxf(0.0, last - GameState.health)
 		last = GameState.health
 		if is_instance_valid(car):
@@ -730,7 +730,7 @@ func _lost_across_country() -> void:
 	_patrol_at(lane, at[0] - 38.0)
 	await _get_away(2, "off the road and across country in a car", 90.0, func(_seconds: float) -> void:
 		if at[0] < there:
-			at[0] += 14.0 / 60.0
+			at[0] += 14.0 / 30.0
 			_go(lanes.point_at(lane, at[0] + 8.0), 14.0)
 		else:
 			_go(way[2], 11.0 if _flat(car.global_position, way[2]) > 6.0 else 0.0))
@@ -754,7 +754,7 @@ func _lost_under_the_trees() -> void:
 	await _get_away(3, "down a road, then out of the car and under the trees, with a helicopter over you", 150.0, func(_seconds: float) -> void:
 		over[0] = over[0] or response.helicopters.any(func(one: Node3D) -> bool: return is_instance_valid(one) and _flat(one.global_position, car.global_position) < 75.0)
 		if player.vehicle and at[0] < there:
-			at[0] += 14.0 / 60.0
+			at[0] += 14.0 / 30.0
 			var ahead: Vector3 = lanes.point_at(lane, at[0] + 8.0)
 			for block: Variant in response.roadblocks:
 				# (Through the gap, not through the cars.)

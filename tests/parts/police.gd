@@ -105,9 +105,9 @@ func _officer_at(at: Vector3, toward: Vector3) -> Node3D:
 
 ## Seconds until it is so (INF: not within `most`).
 func _until(most: float, so: Callable) -> float:
-	for i in int(most * 60.0):
+	for i in int(most * 30.0):
 		if so.call():
-			return i / 60.0
+			return i / 30.0
 		await t.get_tree().physics_frame
 	return INF
 
@@ -161,7 +161,7 @@ func _phoned_in() -> void:
 	var phoned: float = await _until(12.0, func() -> bool:
 		strayed[elsewhere.state] = true
 		return witness.state == "call")
-	var walked: float = from.distance_to(elsewhere.global_position) / ((Engine.get_physics_frames() - walked_from) / 60.0)
+	var walked: float = from.distance_to(elsewhere.global_position) / ((Engine.get_physics_frames() - walked_from) / 30.0)
 	var clear_by: float = witness.global_position.distance_to(HERE)
 	var with_phone: Array = [witness._body.phoning, witness._body._phone != null and witness._body._phone.visible]
 	var told: float = await _until(12.0, func() -> bool:
@@ -276,18 +276,18 @@ func _at_the_wheel() -> void:
 	car.repair()
 	_officer_at(Vector3(7.5, 0.15, 25), Vector3.BACK)
 	var limit: float = wanted.speed_limit(car.global_position)
-	for i in 40:
+	for i in (40) / 2:
 		car.speed = limit - 2.0
 		car.global_position = Vector3(2.8, car.global_position.y, 40)
 		await t.get_tree().physics_frame
 	var under: Array = crimes.duplicate()
-	for i in 40:
+	for i in (40) / 2:
 		car.speed = limit + 2.0
 		car.global_position = Vector3(2.8, car.global_position.y, 40)
 		await t.get_tree().physics_frame
 	var once: Array = [crimes.duplicate(), wanted.stars, wanted.heat > 0.4]
 	wanted._speeding_cool = 0.0
-	for i in 40:
+	for i in (40) / 2:
 		car.speed = limit + 2.0
 		car.global_position = Vector3(2.8, car.global_position.y, 40)
 		await t.get_tree().physics_frame

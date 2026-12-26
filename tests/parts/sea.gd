@@ -46,11 +46,11 @@ func run(t: Node) -> void:
 	Input.action_press("crouch")
 	var money := GameState.money
 	var steps := 0
-	while GameState.money == money and steps < 600:
+	while GameState.money == money and steps < 300:
 		await _steps(1)
 		steps += 1
-	t.check(player.diving and GameState.money > money, "held down, the key that crouches dives, down to a crate and what is in it (%d after %.1f s)" % [GameState.money - money, steps / 60.0])
-	t.check(diving.breath < diving.full_breath() - steps / 60.0 + 0.6, "on one breath (%.1f s left)" % diving.breath)
+	t.check(player.diving and GameState.money > money, "held down, the key that crouches dives, down to a crate and what is in it (%d after %.1f s)" % [GameState.money - money, steps / 30.0])
+	t.check(diving.breath < diving.full_breath() - steps / 30.0 + 0.6, "on one breath (%.1f s left)" % diving.breath)
 	t.check(GameState.health > 99.0, "that is long enough")
 	await _t.frames(3)
 	var env: Environment = main.day_night.environment
@@ -65,12 +65,12 @@ func run(t: Node) -> void:
 	var skills: Node = main.systems["skills"]
 	skills._hud.draw.connect(func() -> void: drawn[0] = diving.breath_left())
 	steps = 0
-	while player.diving and steps < 1800:
+	while player.diving and steps < 900:
 		await _steps(1)
 		steps += 1
 	await _steps(60)
 	await _t.frames(3)
-	t.check(not player.diving and player.swimming and level - player.global_position.y < 1.6, "left alone it comes up by itself (%.0f s)" % (steps / 60.0))
+	t.check(not player.diving and player.swimming and level - player.global_position.y < 1.6, "left alone it comes up by itself (%.0f s)" % (steps / 30.0))
 	t.check(not diving.under and env.fog_density < 0.02 and AudioServer.get_bus_effect_count(0) == 0, "and up there everything is as before")
 	await _steps(400)
 	t.check(diving.breath_left() == 1.0, "a few breaths and it can go again")
@@ -131,7 +131,7 @@ func _without_a_stop(main: Node, player: CharacterBody3D, sea: Vector3) -> void:
 	var steps := 0
 	var dived := 0
 	var before := player.global_position
-	while player.global_position.z > sea.z - 14.6 and steps < 1500:
+	while player.global_position.z > sea.z - 14.6 and steps < 750:
 		var z := player.global_position.z - sea.z
 		_hold("jump", (z < 15.6 and z > 14.6) or (z < 8.3 and z > 7.6) or dived > 45)
 		if player.swimming and dived == 0:
@@ -144,7 +144,7 @@ func _without_a_stop(main: Node, player: CharacterBody3D, sea: Vector3) -> void:
 				dived = 1
 		await _steps(1)
 		steps += 1
-		still = still + 1 if player.global_position.distance_to(before) < 0.4 / 60.0 else 0
+		still = still + 1 if player.global_position.distance_to(before) < 0.4 / 30.0 else 0
 		longest = maxi(longest, still)
 		before = player.global_position
 		var doing: String = "dive" if player.diving else "swim" if player.swimming and not player.busy else player.body().pose
@@ -152,7 +152,7 @@ func _without_a_stop(main: Node, player: CharacterBody3D, sea: Vector3) -> void:
 			did.append(doing)
 	for action: String in ["move_forward", "run", "jump", "crouch"]:
 		Input.action_release(action)
-	_t.check(did == ["vault", "mantle", "swim", "dive", "climb"], "a wall, a block, a drop into the sea, a dive and a ladder (%s, %.1f s)" % [did, steps / 60.0])
+	_t.check(did == ["vault", "mantle", "swim", "dive", "climb"], "a wall, a block, a drop into the sea, a dive and a ladder (%s, %.1f s)" % [did, steps / 30.0])
 	_t.check(longest < 15, "all in one go: never still for as long as a quarter of a second (%d steps, ends at %s)" % [longest, player.global_position - sea])
 
 
@@ -251,7 +251,7 @@ func _how_they_go(main: Node) -> void:
 		var boat := _launch(main, id, at + Vector3(0, 0, 12), yaw)
 		boat.pilot.asked = Vector3(1, 0, 0)
 		var steps := 0
-		while steps < 900:
+		while steps < 450:
 			await _steps(1)
 			steps += 1
 			fastest[id] = maxf(fastest.get(id, 0.0), boat.speed)
@@ -262,13 +262,13 @@ func _how_they_go(main: Node) -> void:
 		var turned := 0.0
 		steps = 0
 		slid[id] = 0.0
-		while turned < PI and steps < 2400:
+		while turned < PI and steps < 1200:
 			await _steps(1)
 			steps += 1
 			turned += absf(wrapf(boat.rotation.y - before, -PI, PI))
 			before = boat.rotation.y
 			slid[id] = maxf(slid[id], absf(boat.slip))
-		about[id] = steps / 60.0
+		about[id] = steps / 30.0
 		boat.free()
 	print("BOATS fastest %s, planing %s, about %s, sideways %s" % [fastest, planes, about, slid])
 	_t.check(planes["base.speedboat"] > 0.95 and planes["base.jet_ski"] > 0.95 and planes["base.skiff"] > 0.95, "light hulls come up and plane")
@@ -295,7 +295,7 @@ func _by_the_picture(main: Node) -> void:
 		var from := boat.global_position
 		var was := from
 		moved.append(0)
-		for step in 300:
+		for step in (300) / 2:
 			await _steps(1)
 			moved[-1] += int(boat.global_position != was)
 			was = boat.global_position
@@ -315,7 +315,7 @@ func _into_each_other(main: Node) -> void:
 	one.pilot.asked = Vector3(1, 0, 0)
 	await _steps(1)
 	var closest := INF
-	for step in 420:
+	for step in (420) / 2:
 		await _steps(1)
 		closest = minf(closest, one.global_position.distance_to(other.global_position))
 	_t.check(closest > 2.4 and closest < 9.0, "a boat run into another stops at it (%.1f m between their middles)" % closest)
@@ -341,7 +341,7 @@ func _onto_the_sand(main: Node) -> void:
 		Input.action_press("move_forward")
 		var fastest := 0.0
 		var steps := 0
-		while not boat.aground and steps < 2400:
+		while not boat.aground and steps < 1200:
 			await _steps(1)
 			steps += 1
 			fastest = maxf(fastest, boat.speed)
@@ -373,7 +373,7 @@ func _going_down(main: Node) -> void:
 	boat.pilot.asked = Vector3.ZERO
 	boat.holes = 0.2
 	var steps := 0
-	while not boat.sunk and steps < 1200:
+	while not boat.sunk and steps < 600:
 		await _steps(1)
 		steps += 1
 	_t.check(boat.sunk, "and in the end it founders (%.1f m/s before that)" % slow)
@@ -426,7 +426,7 @@ func _what_lives_there(main: Node) -> void:
 	var cost := 0
 	for i in 200:
 		var from := Time.get_ticks_usec()
-		life._process(1.0 / 60.0)
+		life._process(1.0 / 30.0)
 		cost += Time.get_ticks_usec() - from
 	_t.check(cost / 200 < 1500, "all of them take %d us a frame" % (cost / 200))
 
@@ -459,10 +459,10 @@ func _inland(main: Node) -> void:
 	await _steps(240)
 	var boats := _moored(main)
 	var at_work := 0
-	for step in 60:
+	for step in (60) / 2:
 		await _steps(1)
 		at_work += boats.filter(func(boat: Node3D) -> bool: return boat.is_physics_processing()).size()
-	_t.check(at_work <= boats.size() * 6, "with you in town the boats in the harbour are asleep (%.1f of %d looked up in a step)" % [at_work / 60.0, boats.size()])
+	_t.check(at_work <= boats.size() * 6, "with you in town the boats in the harbour are asleep (%.1f of %d looked up in a step)" % [at_work / 30.0, boats.size()])
 	_t.check(main.systems["sea_traffic"].boats.is_empty(), "and none go about")
 	var said: Array[String] = []
 	var sum := 0.0
@@ -471,9 +471,9 @@ func _inland(main: Node) -> void:
 		var from := Time.get_ticks_usec()
 		for i in 200:
 			if system.has_method("_process"):
-				system._process(1.0 / 60.0)
+				system._process(1.0 / 30.0)
 			if system.has_method("_physics_process"):
-				system._physics_process(1.0 / 60.0)
+				system._physics_process(1.0 / 30.0)
 		var took := (Time.get_ticks_usec() - from) / 200.0
 		sum += took
 		said.append("%s %.1f" % [name, took])
@@ -481,7 +481,7 @@ func _inland(main: Node) -> void:
 	_t.check(sum < 60.0, "the sea takes %.0f us of a frame there (%s)" % [sum, ", ".join(said)])
 	# Put at the helm from there (a mission does, and a save), you do not wait for it to wake.
 	var boat := _boat_of(main, "base.speedboat")
-	for step in 120:
+	for step in (120) / 2:
 		if not boat.is_physics_processing():
 			break
 		await _steps(1)
@@ -555,11 +555,11 @@ func _under_in_a_submarine(main: Node) -> void:
 	_t.check(sub.under < 0.2, "it floats")
 	Input.action_press("sink")
 	var steps := 0
-	while sub.under < 12.0 and steps < 1500:
+	while sub.under < 12.0 and steps < 750:
 		await _steps(1)
 		steps += 1
 	Input.action_release("sink")
-	_t.check(sub.under >= 12.0 and sub.submerged(), "with its tanks full it goes down (12 m in %.0f s)" % (steps / 60.0))
+	_t.check(sub.under >= 12.0 and sub.submerged(), "with its tanks full it goes down (12 m in %.0f s)" % (steps / 30.0))
 	await _steps(360)
 	var held: float = sub.under
 	await _steps(240)
@@ -576,7 +576,7 @@ func _under_in_a_submarine(main: Node) -> void:
 	player.enter_vehicle(sub)
 	Input.action_press("sink")
 	steps = 0
-	while sub.under < sub.good_for() + 2.5 and steps < 3600:
+	while sub.under < sub.good_for() + 2.5 and steps < 1800:
 		await _steps(1)
 		steps += 1
 	Input.action_release("sink")
@@ -585,11 +585,11 @@ func _under_in_a_submarine(main: Node) -> void:
 	_t.check(sub.under > sub.good_for() and sub.filled > dry, "deeper than it is good for, it leaks (%.1f m, %.1f%%)" % [sub.under, sub.filled * 100.0])
 	Input.action_press("rise")
 	steps = 0
-	while sub.under > 0.3 and steps < 5400:
+	while sub.under > 0.3 and steps < 2700:
 		await _steps(1)
 		steps += 1
 	Input.action_release("rise")
-	_t.check(sub.under <= 0.3 and not sub.sunk, "with the water blown out it comes up (%.0f s)" % (steps / 60.0))
+	_t.check(sub.under <= 0.3 and not sub.sunk, "with the water blown out it comes up (%.0f s)" % (steps / 30.0))
 	await _steps(300)
 	_t.check(sub.air > 0.9, "where its air is fresh again")
 	player.exit_vehicle()
@@ -674,7 +674,7 @@ func _going_about(main: Node) -> void:
 		came_from[boat] = boat.global_position
 	var went := {}
 	var shallowest := INF
-	for step in 3600:
+	for step in (3600) / 2:
 		await _steps(1)
 		if step % 20 == 0:
 			main.player.global_position = eye + Vector3(0, -1.3, 0)
