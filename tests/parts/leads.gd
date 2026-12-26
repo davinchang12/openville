@@ -574,7 +574,7 @@ func _past_an_empty_car() -> void:
 	# (What the lights have her wait is not counted.)
 	var stood := [0]
 	var through := await _until(150.0, func() -> bool:
-		var hers: Node3D = ride.on_road
+		var hers: Variant = ride.on_road
 		stood[0] += int(is_instance_valid(hers) and hers.speed < 0.3 and not hers.mind.at_red)
 		return Places.flat(player.global_position, from) > 24.0)
 	t.quickly(false)
