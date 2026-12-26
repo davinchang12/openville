@@ -266,7 +266,7 @@ def trunk():
     X, Y = f.X, f.Y
     mm = 0.001
     pulls = []
-    for lean in (0.42, -0.42):
+    for lean in (0.34, -0.10):  # (one way round the waist: two that cross make diamonds)
         flow = Flow(f)
         flow.add(np.full((H, W), np.pi / 2), 0.5 + 0.9 * step_up(Y, 1.02, 0.90))
         for side in (0.25, 0.75):

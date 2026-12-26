@@ -183,7 +183,7 @@ func _dressed() -> void:
 			for bag: String in Body.BAGS:
 				var carried: RefCounted = Body._bag(woman, top, bag, true)
 				for p: Vector3 in carried.points:
-					if p.z > 0.0 or p.y > 1.46:
+					if p.z > 0.0 or p.y > 1.42:  # (higher up it goes over the shoulder)
 						continue
 					straps += 1
 					var in_there := Vector3(0, p.y, 0)
