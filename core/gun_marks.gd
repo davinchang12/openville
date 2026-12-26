@@ -101,14 +101,14 @@ func _near(where: Vector3, metres: float) -> bool:
 
 ## A hole in what does not move: a wall, the road, the ground.
 func hole(surface: StringName, where: Vector3, normal: Vector3) -> void:
-	if not (surface == &"stone" or surface == &"earth") or not _near(where, SEEN):
+	if not surface in [&"stone", &"earth", &"wood"] or not _near(where, SEEN):
 		return
 	made += 1
-	var size := 0.085 if surface == &"stone" else 0.14
+	var size := 0.14 if surface == &"earth" else 0.085
 	var flat := Basis.looking_at(-normal, Vector3.UP if absf(normal.y) < 0.9 else Vector3.RIGHT)
 	flat = flat * Basis(Vector3.BACK, made * 2.4) * Basis.from_scale(Vector3(size, size * (0.8 + 0.4 * fposmod(made * 0.618, 1.0)), 1.0))
 	holes.set_instance_transform(_hole, Transform3D(flat, where + normal * 0.012))
-	holes.set_instance_color(_hole, Color(0.9, 0.88, 0.84) if surface == &"stone" else Color(0.34, 0.26, 0.17))
+	holes.set_instance_color(_hole, Color(0.9, 0.88, 0.84) if surface == &"stone" else Color(0.72, 0.56, 0.36) if surface == &"wood" else Color(0.34, 0.26, 0.17))
 	_hole = (_hole + 1) % HOLES
 	(get_child(0) as MultiMeshInstance3D).visible = true
 

@@ -24,6 +24,7 @@ extends RefCounted
 const Weapon := preload("res://core/weapon.gd")
 const WeaponInHand := preload("res://core/weapon_in_hand.gd")
 const HitVolumes := preload("res://core/hit_volumes.gd")
+const Trunks := preload("res://core/trunks.gd")
 const WeaponPickup := preload("res://core/weapon_pickup.gd")
 const ThrownWeapon := preload("res://core/thrown_weapon.gd")
 
@@ -71,6 +72,9 @@ const SHELTER := 1.4
 const SNUG := 0.5
 ## Heights: eyes, a crouching chest, what a crouching one looks over.
 const EYES := 1.6
+## A trunk this thick (m, from its middle) hides someone, who is so wide.
+const HIDES_FROM := 0.19
+const WIDE := 0.3
 const LOW_CHEST := 0.65
 const HIDE := [0.9, 2.1]
 const PEEK := [1.2, 2.6]
@@ -142,6 +146,7 @@ var _turn := 0.0
 var _think := 0.0
 var _wants_cover := false
 var _search := -1
+var _behind: Array[Vector3] = []  # places behind trunks, to be looked at before the rest
 var _best := {}
 var _view := Vector3.INF  # where they go to see round what is in the way
 var _tried := 0  # so many places looked at for that
@@ -236,6 +241,7 @@ func fight(delta: float) -> bool:
 		_wants_cover = false
 		_search = 0
 		_best = {}
+		_trunks_near()
 	match doing:
 		&"to_cover", &"flank":
 			_go(delta)
@@ -625,6 +631,7 @@ func _drop_plan() -> void:
 	_look_again = 0.0
 	_no_way = false
 	_search = -1
+	_behind.clear()
 	_up = false
 	if who:
 		who._body.low = false
@@ -634,6 +641,10 @@ func _drop_plan() -> void:
 ## crouching body, and from which, standing up or with a step to the side, they reach you.
 func _look_for_cover() -> void:
 	for n in PLACES_A_FRAME:
+		if not _behind.is_empty():
+			var trunk: Vector3 = _behind.pop_front()
+			_consider(trunk, _flat(trunk).length())
+			continue
 		if _search >= RINGS.size() * DIRECTIONS:
 			break
 		var at := _on_a_ring(_search)
@@ -648,6 +659,25 @@ func _look_for_cover() -> void:
 		_search = -1
 	elif done:
 		_search = -1
+
+
+## Behind the nearest trunks they would stand better than anywhere round about, and hardly one of
+## the places tried is just there: those come first.
+func _trunks_near() -> void:
+	_behind.clear()
+	var here := who.global_position
+	var them := last_seen if foe.get("vehicle") == null else foe.global_position
+	for one: Array in Trunks.cells(here, float(RINGS[-1])):
+		var all: PackedFloat32Array = one[0].standing[one[1]]
+		for i in range(0, all.size(), Trunks.PLANT):
+			var kind: RefCounted = one[0].kind_of(int(all[i + 6]))
+			var thick: float = kind.solid.x * all[i + 3]
+			if thick < HIDES_FROM or kind.solid.y * all[i + 3] < EYES or _flat(Vector3(all[i], 0.0, all[i + 1])).length() > float(RINGS[-1]):
+				continue
+			var middle := Vector3(all[i], here.y, all[i + 1])
+			_behind.append(middle + ((middle - them) * Vector3(1, 0, 1)).normalized() * (thick + SNUG))
+	_behind.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(here) < b.distance_squared_to(here))
+	_behind = _behind.slice(0, 6)
 
 
 ## The places round them, from the nearest ring out.
@@ -711,9 +741,10 @@ func _can_be_hit_at(at: Vector3) -> bool:
 	return is_instance_valid(foe) and _open(HitVolumes.chest(foe) + Vector3.UP * 0.25, at + Vector3.UP * LOW_CHEST)
 
 
-## Straight there, knee high and chest high, with nothing in between.
+## Straight there, knee high and chest high, with nothing in between but trunks (`_step` goes
+## round those).
 func _walkable(from: Vector3, to: Vector3) -> bool:
-	return _open(from + Vector3.UP * 0.45, to + Vector3.UP * 0.45) and _open(from + Vector3.UP * 1.3, to + Vector3.UP * 1.3)
+	return HitVolumes.clear(world, from + Vector3.UP * 0.45, to + Vector3.UP * 0.45, [], false) and HitVolumes.clear(world, from + Vector3.UP * 1.3, to + Vector3.UP * 1.3, [], false)
 
 
 ## Round to your side: somewhere they can walk to and see you from.
@@ -778,6 +809,11 @@ func _step(to: Vector3, speed: float, delta: float) -> bool:
 		who._body.heading = 0.0
 		who._body.animate(0.0, delta)
 		return false
+	way = Trunks.past(who.global_position, way * minf(speed * delta, far), WIDE, far, who.get_instance_id())
+	if way.is_zero_approx():
+		who._body.animate(0.0, delta)
+		return false
+	next = who.global_position + way
 	next.y = y
 	who.global_position = next
 	who._body.heading = angle_difference(who.global_rotation.y, atan2(-way.x, -way.z))

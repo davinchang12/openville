@@ -94,7 +94,8 @@ func _walk(to: Vector3, how_fast: float, delta: float) -> void:
 	if gap < 0.02:
 		return
 	velocity = way / gap * speed
-	global_position += way / gap * minf(speed * delta, gap)
+	way = Trunks.past(global_position, way / gap * minf(speed * delta, gap), 0.2, gap, get_instance_id())
+	global_position += way
 	global_position.y = move_toward(global_position.y, to.y, 1.5 * delta)
 	_heading = lerp_angle(_heading, atan2(-way.x, -way.z), minf(1.0, 9.0 * delta))
 	rotation = Vector3(0.0, _heading, 0.0)

@@ -2,6 +2,8 @@ extends RigidBody3D
 ## A bumper or a door that has come off a vehicle: it tumbles, lies on the road, and is
 ## gone once nobody is looking. Nothing drives into it (debris, as a knocked-over bin is).
 
+const Trunks := preload("res://core/trunks.gd")
+
 const LIES_FOR := 25.0     # s, at least
 const GONE_AFTER := 90.0   # s, whoever is looking
 const UNSEEN := 40.0       # m from the camera
@@ -18,7 +20,7 @@ static func drop(from: Node3D, mesh: ArrayMesh, at: Transform3D, velocity: Vecto
 	var middle := box.get_center()
 	panel.mass = 8.0
 	panel.collision_layer = 16
-	panel.collision_mask = 1
+	panel.collision_mask = 1 | Trunks.LAYER
 	panel.add_to_group("loose_panel")
 	var drawn := MeshInstance3D.new()
 	drawn.mesh = mesh

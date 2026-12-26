@@ -61,7 +61,7 @@ func could(what: Dictionary) -> bool:
 func in_the_open(at: Vector3) -> bool:
 	var here: Vector3 = world.wanted.player_position()
 	var camera := world.get_viewport().get_camera_3d()
-	return camera != null and camera.is_position_in_frustum(at) and _flat(at, here) < SEEN and world.wanted._clear_line(here, at)
+	return camera != null and camera.is_position_in_frustum(at) and _flat(at, here) < SEEN and world.wanted._clear_line(here, at, false)
 
 
 func _on_the_pavement(what: Dictionary) -> Dictionary:

@@ -10,6 +10,7 @@ extends Node3D
 ## by a shot, however fast they come.
 
 const HitVolumes := preload("res://core/hit_volumes.gd")
+const Trunks := preload("res://core/trunks.gd")
 const Weapon := preload("res://core/weapon.gd")
 const Injury := preload("res://core/injury.gd")
 const VehicleDamage := preload("res://core/vehicle_damage.gd")
@@ -21,6 +22,7 @@ const GunMarks := preload("res://core/gun_marks.gd")
 const PUFFS := {
 	&"stone": [Color(0.72, 0.69, 0.64, 0.75), 9, 0.16, 1.6, -1.5, 0.6],
 	&"earth": [Color(0.42, 0.33, 0.22, 0.85), 10, 0.15, 2.2, -6.0, 0.55],
+	&"wood": [Color(0.56, 0.42, 0.27, 0.9), 9, 0.07, 2.4, -7.0, 0.5],
 	&"metal": [Color(1.0, 0.8, 0.42, 1.0), 9, 0.035, 4.5, -9.0, 0.28],
 	&"glass": [Color(0.82, 0.92, 0.96, 0.9), 14, 0.045, 2.6, -9.0, 0.5],
 	&"rubber": [Color(0.16, 0.16, 0.17, 0.7), 7, 0.12, 1.4, 0.5, 0.6],
@@ -360,7 +362,7 @@ func _blast_share(where: Vector3, at: Vector3, radius: float) -> float:
 	var share := 1.0 - where.distance_to(at) / radius
 	if share <= 0.0:
 		return 0.0
-	var wall := world.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(where + Vector3.UP * 0.4, at, 1))
+	var wall := world.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(where + Vector3.UP * 0.4, at, 1 | Trunks.LAYER))
 	return share if wall.is_empty() else share * SHELTERED
 
 

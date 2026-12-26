@@ -72,6 +72,15 @@ def check_tree(path, plant: dict, err) -> None:
     for what, most in {"needs": 20, "shade": 12, "trunk": 2}.items():
         if not number(plant.get(what)) or not 0 <= plant[what] <= most:
             err(path, f"{what} must be a number from 0 to {most} (m)")
+    # (core/trunks.gd: a thing is in the way, or gives way.)
+    if ("solid" in plant) == ("gives" in plant):
+        err(path, "needs either solid (what of it stops you) or gives (it gives way)")
+    if "solid" in plant and not (isinstance(plant["solid"], list) and len(plant["solid"]) == 2 and all(map(number, plant["solid"])) and 0.1 <= plant["solid"][0] <= 2 and 0.3 <= plant["solid"][1] <= 20):
+        err(path, "solid must be [how thick (0.1 to 2 m, from its middle), up to how high (0.3 to 20 m)]")
+    if "gives" in plant and not (isinstance(plant["gives"], list) and len(plant["gives"]) == 2 and all(map(number, plant["gives"])) and 0.2 <= plant["gives"][0] <= 2 and 0 <= plant["gives"][1] <= 0.3):
+        err(path, "gives must be [how far round it (0.2 to 2 m), what share of its speed it takes a car (0 to 0.3)]")
+    if "lies" in plant and not ("solid" in plant and pair(plant["lies"], -6, 6)):
+        err(path, "lies must be [from, to] along the plant's x, from -6 to 6 m, on one that is solid")
     outline = plant.get("outline")
     if outline is not None and (len(outline) != RINGS or not all(isinstance(ring, list) and len(ring) == 2 and all(map(number, ring)) and ring[0] >= 0 for ring in outline) or outline[-1][0] != 0):
         err(path, f"outline must be {RINGS} rings from the foot up, [how wide, how high]: two of the trunk, five of the crown, its tip (0 wide)")

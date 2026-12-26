@@ -459,7 +459,7 @@ func _come_up_to(who: Node3D) -> void:
 	var facing: float = who.facing() if who.has_method("facing") else who.global_rotation.y
 	var there := who.global_position
 	for turn: float in [0.0, 0.8, -0.8, 1.6, -1.6]:
-		var back := who.global_position + Vector3(0, 0, 3.0).rotated(Vector3.UP, facing + turn)
+		var back := Trunks.beside(who.global_position + Vector3(0, 0, 3.0).rotated(Vector3.UP, facing + turn))
 		back.y = _footing(back)
 		if not is_nan(back.y) and _clear(who.global_position, back):
 			there = back
@@ -536,6 +536,9 @@ func _go(to: Vector3, pace: float, delta: float, near: float) -> bool:
 		_held_up = _held_up + delta if no_way or kept.dot(stride) < stride.length_squared() * 0.3 else maxf(0.0, _held_up - delta)
 		step = step if kept == stride else kept
 		stride = kept
+	var bent := Trunks.past(global_position, stride, SHOULDER, _flat(_line[0], global_position), get_instance_id())
+	step = step if bent == stride else bent.normalized()
+	stride = bent
 	var next := global_position + stride
 	var y := _footing(next)
 	if is_nan(y) or stride == Vector3.ZERO:
@@ -667,8 +670,8 @@ func _leave_seat() -> void:
 	if car.is_inside_tree():
 		var side: Vector3 = car.global_position - car.global_basis.x * 1.7
 		var y := _footing(side)
-		if is_nan(y):
-			side = car.global_position + car.global_basis.x * 1.7
+		if is_nan(y) or Trunks.taken(side):
+			side = Trunks.beside(car.global_position + car.global_basis.x * 1.7)
 			y = _footing(side)
 		global_position = Vector3(side.x, car.global_position.y if is_nan(y) else y, side.z)
 	_line.clear()

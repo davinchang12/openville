@@ -22,6 +22,7 @@ const Body := preload("res://core/animal_body.gd")
 const Injury := preload("res://core/injury.gd")
 const HitVolumes := preload("res://core/hit_volumes.gd")
 const VehicleStrike := preload("res://core/vehicle_strike.gd")
+const Trunks := preload("res://core/trunks.gd")
 
 ## Seconds between two thoughts, and what it does without thinking: how fast it turns
 ## (radians a second: walking, running, flying).
@@ -600,7 +601,7 @@ func _go(delta: float) -> void:
 	if _goal != Vector3.INF:
 		var to := (_goal - global_position) * Vector3(1, 0, 1)
 		var gap := to.length()
-		if gap < maxf(0.25, speed * 0.2):
+		if gap < maxf(0.25, speed * 0.2) or (gap < Trunks.LOOKS + wide() and Trunks.taken(_goal, wide())):
 			_goal = Vector3.INF
 			if state == &"about":
 				_busy = minf(_busy, 0.5)
@@ -626,7 +627,10 @@ func _go(delta: float) -> void:
 			_holds = maxf(GROUND_ON, speed * GROUND_FOR)
 			_rises_to = _heading
 			_rise = (wildlife.stands_at(self, position.x + ahead.x * _holds, position.z + ahead.z * _holds) - _under) / _holds
-		position += velocity * delta
+		var step := Trunks.past(position, velocity * delta, wide(), Trunks.LOOKS, get_instance_id())
+		if step != velocity * delta and step != Vector3.ZERO:
+			_heading = lerp_angle(_heading, atan2(-step.x, -step.z), minf(1.0, TURNS[1] * 2.0 * delta))
+		position += step
 		var on := minf(speed * delta, _holds)
 		_holds -= speed * delta
 		_under += _rise * on
@@ -636,6 +640,11 @@ func _go(delta: float) -> void:
 	position.y = _y
 	rotation = Vector3(_slope, _heading, 0.0)
 	_rests = speed == 0.0 and _y == _under
+
+
+## Half of how broad it is (m).
+func wide() -> float:
+	return body.shape.girth * size
 
 
 func _way_free(way: Vector3, far: float) -> bool:
@@ -723,7 +732,7 @@ func _fly(delta: float) -> void:
 	var climb := clampf((cruise - position.y) * 1.1, -3.4, 4.2)
 	var ahead := Vector3.FORWARD.rotated(Vector3.UP, _heading)
 	velocity = Vector3(ahead.x * speed, move_toward(velocity.y, climb, 9.0 * delta), ahead.z * speed)
-	position += velocity * delta
+	position += Trunks.past(position, velocity * delta, wide())
 	rotation = Vector3(clampf(atan2(velocity.y, maxf(speed, 1.0)), -0.5, 0.6) * 0.7, _heading, clampf(_spin * 0.45, -0.7, 0.7))
 	_y = position.y
 
@@ -1046,6 +1055,8 @@ func heavy() -> bool:
 
 func _tumble(delta: float) -> void:
 	velocity.y -= GRAVITY * delta
+	if Trunks.taken(position + velocity * delta, wide()):
+		velocity = Vector3(0.0, velocity.y, 0.0)
 	position += velocity * delta
 	_heading += _spin * delta
 	rotation = Vector3(0.0, _heading, 0.0)

@@ -227,7 +227,7 @@ func _where_from(where: Vector3) -> Dictionary:
 		var gap := _flat(at, eye)
 		if gap < SETS_OUT.x or gap > SETS_OUT.y or world.traffic._occupied(at):
 			continue
-		if camera and gap < 110.0 and camera.is_position_in_frustum(at) and world.wanted._clear_line(eye, at):
+		if camera and gap < 110.0 and camera.is_position_in_frustum(at) and world.wanted._clear_line(eye, at, false):
 			continue
 		var way: float = lanes.metres_to(lane, at, where)
 		if way < least:

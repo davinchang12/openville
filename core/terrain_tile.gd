@@ -6,6 +6,7 @@ extends RefCounted
 
 const GroundShade := preload("res://core/ground_shade.gd")
 const Plants := preload("res://core/plants.gd")
+const Trunks := preload("res://core/trunks.gd")
 const WorldGen := preload("res://core/world_gen.gd")
 
 ## The sea is not see-through: ground this far under its surface is never drawn (m).
@@ -46,6 +47,10 @@ var plants: Dictionary = {}
 ## The same plants as they are drawn from afar, one buffer for each larger square: the kind is
 ## in the color's alpha (Plants.stand_in).
 var stand_ins: Array[PackedFloat32Array] = []
+## What of them is in the way (core/trunks.gd says how it is kept), by its cells: of trunks in every
+## one they come near to, and of all plants in the one they stand in.
+var trunks: Dictionary = {}
+var standing: Dictionary = {}
 ## For what grows low (core/undergrowth.gd), four numbers for each cell's first corner: how high
 ## it is, how far off anything that is kept clear (m), how thick the wood is, and how wet it is
 ## (less than 0: how sandy). Empty where nothing grows at all.
@@ -58,6 +63,7 @@ var has := PackedByteArray()
 var shades: Array[PackedFloat32Array] = []
 
 var _gen: RefCounted
+var _piece: Rect2
 var _size: float
 var _cells: int
 var _step: float
@@ -74,6 +80,7 @@ var _marshes := PackedFloat32Array()
 var _clear := PackedFloat32Array()  # at each point of the tile, how far off what is kept clear
 var _grows := false  # anything at all
 var _growers: Array[Array] = []
+var _kinds: Array[Plants.Grower] = []
 var _highest := -INF
 var _seen := PackedByteArray()
 var _rng := RandomNumberGenerator.new()
@@ -89,7 +96,8 @@ func _init(gen: RefCounted, p_key: Vector2i, size: float, cells: int, strides: A
 	key = p_key
 	_settled = gen.keeps.size()
 	# (Every point that is asked about: one more all round for the normals, plants look 2 m on.)
-	_gen = gen.around(Rect2(Vector2(key) * size, Vector2.ONE * size).grow(size / cells + 2.0))
+	_piece = Rect2(Vector2(key) * size, Vector2.ONE * size).grow(size / cells + 2.0)
+	_gen = gen.around(_piece)
 	_size = size
 	_cells = cells
 	_step = size / cells
@@ -104,6 +112,7 @@ func _init(gen: RefCounted, p_key: Vector2i, size: float, cells: int, strides: A
 		_clear.resize((cells + 1) * (cells + 1))
 		has.resize(CARD_SQUARES * CARD_SQUARES)
 		_growers = Plants.growers()
+		_kinds = Plants.kinds()
 	_floor.resize(_heights.size())
 	_floor.fill(0)
 	_seen.resize(cells * cells)
@@ -114,7 +123,7 @@ func _init(gen: RefCounted, p_key: Vector2i, size: float, cells: int, strides: A
 
 ## Would it be the same worked out again? (What is kept clear of plants is known late.)
 func is_as_it_would_be(gen: RefCounted) -> bool:
-	return is_same(_gen.bare, gen.bare) and _settled == gen.keeps.size()
+	return is_same(_gen.bare, gen.bare) and _settled == gen.keeps.size() and _gen.cut.size() == gen.cut_in(_piece).size()
 
 
 ## Works until it is done (true) or, given one, until this time (Time.get_ticks_usec()).
@@ -143,6 +152,8 @@ func advance(until := 0) -> bool:
 					_close_up()
 					for strip: Dictionary in _gen.bare if _solid else []:
 						_keep_clear(_strip(strip, strip["from"], strip["to"], strip["wide"]))
+					for one: WorldGen.Keep in _gen.cut if _solid else []:
+						_keep_clear(one)
 					if not _solid:
 						_stage = DONE
 			PLANTS:
@@ -379,7 +390,7 @@ func _plants_of(j: int, piece: int) -> void:
 		var made_of := colors[at].lerp(colors[at + 1], u).lerp(colors[at + wide].lerp(colors[at + wide + 1], u), v)
 		var kind := _which(_place(made_of, x, z), luck, _gen.stand(x, z), over, absf(rise.x) + absf(rise.y), clear)
 		if kind:
-			_plant(kind, Basis(Vector3.UP, turn).scaled(Vector3.ONE * lerpf(kind.size.x, kind.size.y, grown)), Vector3(x, h - 0.12, z), rise)
+			_plant(kind, turn, lerpf(kind.size.x, kind.size.y, grown), Vector3(x, h - 0.12, z), rise)
 
 
 ## Which of Plants.PLACES it is, or -1: too near a street of a town, or a yard.
@@ -412,7 +423,7 @@ func _which(place: int, luck: float, stand: float, over: float, slope: float, cl
 	return null
 
 
-func _plant(kind: Plants.Grower, turn: Basis, at: Vector3, rise: Vector2) -> void:
+func _plant(kind: Plants.Grower, turned: float, big: float, at: Vector3, rise: Vector2) -> void:
 	if not plants.has(kind.id):
 		plants[kind.id] = _buffers(PLANT_SQUARES)
 	if shades.is_empty():
@@ -421,21 +432,65 @@ func _plant(kind: Plants.Grower, turn: Basis, at: Vector3, rise: Vector2) -> voi
 	# No two alike: a little taller or wider, yellower or bluer, by where they stand.
 	var one := absf(fposmod(at.x * 0.731 + at.z * 0.379, 1.0))
 	var two := absf(fposmod(at.x * 0.417 - at.z * 0.863, 1.0))
-	var b := turn.scaled(Vector3(1.0, lerpf(0.88, 1.18, one), 1.0))
+	var tall := lerpf(0.88, 1.18, one)
+	var b := Basis(Vector3.UP, turned).scaled(Vector3(big, big * tall, big))
 	var shade := lerpf(0.78, 1.14, two)
 	var square := _square(at, PLANT_SQUARES)
 	var far := _square(at, FAR_SQUARES)
-	var big := turn.x.length()
 	var wide := kind.shade * big
 	shades[far].append_array(GroundShade.patch(at + Vector3.UP * 0.17, Vector3(1, rise.x, 0) * wide * 0.15,
 			Vector3(0, rise.y, 1) * wide * 0.15, wide * 0.85, 0.5, SHADES_FAR, minf(kind.trunk * 1.5 / kind.shade, 0.55)))
 	var how := PackedFloat32Array([
 		b.x.x, b.y.x, b.z.x, at.x, b.x.y, b.y.y, b.z.y, at.y, b.x.z, b.y.z, b.z.z, at.z,
 		shade * lerpf(0.88, 1.2, one), shade, shade * 0.95, 1.0])
+	_in_the_way(kind, at, big, tall, turned, square, plants[kind.id][square].size() / 16)
 	plants[kind.id][square].append_array(how)
 	if kind.from_afar:
 		how[15] = kind.nth * Plants.KIND_STEP
 		stand_ins[far].append_array(how)
+
+
+func _in_the_way(kind: Plants.Grower, at: Vector3, big: float, tall: float, turned: float, square: int, nth: int) -> void:
+	var home := Vector2i(floori(at.x / Trunks.CELL), floori(at.z / Trunks.CELL))
+	if not standing.has(home):
+		standing[home] = PackedFloat32Array()
+	standing[home].append_array([at.x, at.z, at.y, big, tall, turned, kind.nth, square, nth])
+	if kind.solid.x <= 0.0:
+		return
+	var from := Vector2(at.x, at.z)
+	var to := from
+	if kind.lies != Vector2.ZERO:
+		var along := Vector2(cos(turned), -sin(turned)) * big
+		to = from + along * kind.lies.y
+		from += along * kind.lies.x
+	var thick := kind.solid.x * big
+	var reach := thick + Trunks.NEAR
+	var one := PackedFloat32Array([from.x, from.y, to.x, to.y, thick, at.y, at.y + kind.solid.y * big * tall])
+	var low := ((from.min(to) - Vector2.ONE * reach) / Trunks.CELL).floor()
+	var high := ((from.max(to) + Vector2.ONE * reach) / Trunks.CELL).floor()
+	for i in range(int(low.x), int(high.x) + 1):
+		for j in range(int(low.y), int(high.y) + 1):
+			var cell := Vector2i(i, j)
+			if not trunks.has(cell):
+				trunks[cell] = PackedFloat32Array()
+			trunks[cell].append_array(one)
+
+
+func kind_of(nth: int) -> Plants.Grower:
+	return _kinds[nth]
+
+
+## A plant that gave way: it is so from now on, and is in nobody's way. `i`: where it is in its cell.
+func laid_over(cell: Vector2i, i: int, how: Transform3D) -> void:
+	var of: PackedFloat32Array = standing[cell]
+	var from := int(of[i + 8]) * 16
+	var square: PackedFloat32Array = plants[_kinds[int(of[i + 6])].id][int(of[i + 7])]
+	for row in 3:
+		for column in 3:
+			square[from + row * 4 + column] = how.basis[column][row]
+	plants[_kinds[int(of[i + 6])].id][int(of[i + 7])] = square
+	of[i + 3] = 0.0
+	standing[cell] = of
 
 
 ## Does any tree on it stand within so many metres of a place?

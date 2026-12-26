@@ -18,6 +18,7 @@ const CarCrew := preload("res://core/car_crew.gd")
 const CarWindow := preload("res://core/car_window.gd")
 const Screen := preload("res://core/screen.gd")
 const Weather := preload("res://core/weather.gd")
+const Trunks := preload("res://core/trunks.gd")
 
 ## Crashes: an impact (speed into whatever was hit) above this does damage.
 ## How long it takes to open a door and get in (a scooter or a boat has none).
@@ -25,6 +26,10 @@ const DOOR_SECONDS := 0.5
 const CRASH_FROM := 2.5
 const CRASH_DAMAGE := 5.0       # health lost per m/s above CRASH_FROM (divided by "toughness")
 const HURT_DRIVER_FROM := 12.0  # m/s: hard enough to hurt whoever drives
+## A trunk met with a corner throws the car round no faster than this (rad/s), and a bush or a
+## sapling goes down before one that is this fast (m/s).
+const THROWN_ROUND := 2.6
+const RUNS_DOWN := 1.5
 ## Arcade vehicle driven by values from its JSON definition:
 ## max_speed (m/s), acceleration, braking, steering, and how it holds the road
 ## ("handling", see core/vehicle_handling.gd). Models face -Z.
@@ -215,7 +220,7 @@ func setup(p_vehicle_id: String, p_def: Dictionary, p_key: String) -> void:
 	var on_wheels: bool = not water and not def.get("air", false)
 	# (On wheels and afloat, others of their kind are met by mass: `_meet`, core/boat.gd. What
 	# flies bumps into things as the engine has it.)
-	collision_mask = (1 | 4 | 8) if def.get("air", false) else (1 | 8)
+	collision_mask = ((1 | 4 | 8) if def.get("air", false) else (1 | 8)) | Trunks.LAYER
 	floor_snap_length = 0.3
 	mass = float(def.get("mass", USUAL_MASS))
 	two_wheels = def.get("two_wheels", {})
@@ -801,6 +806,7 @@ func _step(delta: float) -> void:
 	suspension.animate(global_position.y, delta)
 	_skid()
 	_crashes(before)
+	_brush(before)
 	_run_into(was_at, delta)
 	if two_wheels and driver:
 		_stay_up()
@@ -845,6 +851,8 @@ func _crashes(before: Vector3) -> void:
 				_ram(Vector2(before.x, before.z).length())
 				speed *= 0.9  # a bin or a sign barely slows a car down
 			continue
+		if collider and collider.has_meta(&"trunks"):
+			normal = _off_the_bark(collider, c.get_collider_shape_index(), normal)
 		var impact := -Vector3(before.x, 0, before.z).dot(normal)
 		if impact > hardest:
 			hardest = impact
@@ -853,12 +861,53 @@ func _crashes(before: Vector3) -> void:
 			way = normal
 	if hardest <= 0.5:
 		return
+	if hit and hit.has_meta(&"trunks") and handling:
+		# (It stands where it stands, and is thin: what does not meet it square on goes round it.)
+		hardest = VehicleContact.post(self, where, Vector3(way.x, 0.0, way.z).normalized(), before, THROWN_ROUND)
+		if hardest <= 0.5:
+			return
+		last_impact = maxf(last_impact, hardest)
+		_crash(hardest, hit, before, where, way)
+		return
 	last_impact = maxf(last_impact, hardest)
 	var flat_speed := Vector2(before.x, before.z).length()
 	var head_on := clampf(hardest / maxf(flat_speed, 0.01), 0.0, 1.0)
 	# Glancing blows scrape along; head-on ones stop the car dead and bounce it back a bit.
 	speed = -speed * 0.15 if head_on > 0.8 else speed * (1.0 - 0.8 * head_on)
 	_crash(hardest, hit, before, where, way)
+
+
+## Which way a trunk is met: from its middle to the nearest of the box. (The engine says whichever
+## way out is the shortest, and for one met with the car's edge that is to the side.)
+func _off_the_bark(trunks: StaticBody3D, shape: int, normal: Vector3) -> Vector3:
+	var stands := trunks.shape_owner_get_transform(trunks.shape_find_owner(shape))
+	if stands.basis.y.y < 0.9:
+		return normal  # (it lies)
+	var at := global_transform.affine_inverse() * (trunks.global_transform * stands.origin)
+	var half: Vector3 = (_collider.shape as BoxShape3D).size * 0.5
+	var out := Vector3(clampf(at.x, _box_center.x - half.x, _box_center.x + half.x) - at.x, 0.0, clampf(at.z, _box_center.z - half.z, _box_center.z + half.z) - at.z)
+	return (global_basis * out).normalized() if out.length() > 0.02 else normal
+
+
+## Bushes and saplings give way: they go down, and each takes a little of the speed.
+func _brush(before: Vector3) -> void:
+	var going := Vector2(before.x, before.z).length()
+	if going < RUNS_DOWN or not on_ground or sunk:
+		return
+	var inside := global_transform.affine_inverse()
+	for one: Array in Trunks.cells(global_position, _reach_radius):
+		var all: PackedFloat32Array = one[0].standing[one[1]]
+		for i in range(0, all.size(), Trunks.PLANT):
+			var gives: Vector2 = one[0].kind_of(int(all[i + 6])).gives
+			if gives.x <= 0.0 or all[i + 3] <= 0.0:
+				continue
+			var at := inside * Vector3(all[i], all[i + 2], all[i + 1])
+			var reach := gives.x * all[i + 3] * 0.6
+			if absf(at.y) > 1.5 or at.x < hull.position.x - reach or at.x > hull.end.x + reach or at.z < hull.position.z - reach or at.z > hull.end.z + reach:
+				continue
+			speed *= 1.0 - gives.y * all[i + 3]
+			Audio.play_at("sounds/swish.wav", global_position, clampf(-16.0 + going * 0.5, -16.0, -4.0), randf_range(0.5, 0.65))
+			get_tree().call_group("terrain", "run_down", one[0], one[1], i, before)
 
 
 ## A crash at `hardest` m/s, into a wall, another car (`hit`) or the ground: the dent, the

@@ -11,6 +11,7 @@ const Places := preload("res://core/places.gd")
 const Lanes := preload("res://core/lanes.gd")
 const CityPlan := preload("res://core/city_plan.gd")
 const CityBlock := preload("res://core/city_block.gd")
+const WorldGen := preload("res://core/world_gen.gd")
 
 ## Points of the line are this far apart (m, or a little less, so that they come out even).
 const STEP := 5.0
@@ -232,6 +233,20 @@ func pace_at(pace: PackedFloat32Array, metres: float) -> float:
 
 func _point(k: int) -> Vector3:
 	return line[posmod(k, line.size() - 1) if closed else clampi(k, 0, line.size() - 1)]
+
+
+## Where it goes off the roads, as strips no tree stands on: all the room there is beside the line.
+func strips() -> Array:
+	var out := []
+	for k in range(0, line.size() - 1, 2):
+		var leg := leg_at((k + 0.5) * step)
+		if leg["way"] == "country" or leg["way"] == "straight":
+			var from := line[k]
+			var to := line[mini(k + 2, line.size() - 1)]
+			var way := Vector2(to.x - from.x, to.z - from.z)
+			var room: Vector2 = leg["room"]
+			out.append(WorldGen.Keep.new(Vector2(from.x + to.x, from.z + to.z) * 0.5, way.normalized(), Vector2(way.length() * 0.5 + 1.0, maxf(room.y, -room.x)), -INF))
+	return out
 
 
 # --- Laying it ------------------------------------------------------------------------------
