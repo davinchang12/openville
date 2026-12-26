@@ -349,16 +349,17 @@ func _draw() -> void:
 			for k in many.instance_count:
 				many.set_instance_color(k, Color.WHITE)
 				many.set_instance_custom_data(k, Plates.packed("", true))
-		_stand(_drawn[kind], there)
+		_put(_drawn[kind], there)
 	for id: String in _shades:
 		var there: Array = standing.get(id, [])
 		_shades[id].visible = not there.is_empty()
 		if _shades[id].multimesh.instance_count < there.size():
 			_shades[id].multimesh.instance_count = there.size() + 8
-		_stand(_shades[id], there)
+		_put(_shades[id], there)
 
 
-func _stand(those: MultiMeshInstance3D, there: Array) -> void:
+## All those of a kind, where they are.
+func _put(those: MultiMeshInstance3D, there: Array) -> void:
 	var many := those.multimesh
 	many.visible_instance_count = there.size()
 	var box := AABB()
