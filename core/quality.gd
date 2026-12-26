@@ -333,7 +333,7 @@ func _process(delta: float) -> void:
 			_start_judging()
 			_remember()
 	_last_frame = now
-	if _world.systems["menu"].is_played():
+	if _world.systems["menu"].is_played() and Engine.time_scale >= 1.0:  # (slowed, a picture has fewer steps to take)
 		Screen.played(_is_quiet(_world.player))
 	_pace_timer -= delta
 	if _pace_timer <= 0.0 and OS.has_feature("web"):

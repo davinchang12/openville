@@ -17,10 +17,10 @@ const CARS: Array[String] = ["base.sedan", "base.supercar", "base.bus", "base.sc
 class Eye extends Node:
 	var car: Node3D
 	var rig: Node3D
-	var seen: Array[Array] = []  # [s since the last, where the car stands, is drawn, the camera, its speed]
+	var seen: Array[Array] = []  # [s since the last, where the car stands, is drawn, the camera, its speed, µs: when]
 
 	func _process(delta: float) -> void:
-		seen.append([delta, car.global_position, car._model.global_position, rig.global_position, car.speed])
+		seen.append([delta, car.global_position, car._model.global_position, rig.global_position, car.speed, Time.get_ticks_usec()])
 
 	## How far what is seen went off its speed in this picture, by the five about it (a share).
 	func off(what: int, i: int) -> float:
@@ -329,6 +329,7 @@ func _others_evenly(sparing: bool) -> void:
 
 
 ## From sixty steps to thirty and back at the wheel, thirty pictures a second: nothing seen jumps.
+## (Where the machine itself held a picture up meanwhile that would be seen too: once more, then.)
 func _at_the_change(quarters: int) -> void:
 	Screen.steps = Screen.STEPS
 	Engine.max_fps = 60
@@ -342,20 +343,29 @@ func _at_the_change(quarters: int) -> void:
 	eye.rig = main.camera_rig
 	main.add_child(eye)
 	await _for(2.0)
-	for i in 120:
-		await t.get_tree().process_frame
-		if absf(Engine.get_physics_interpolation_fraction() - quarters / 4.0 - 0.125) < 0.125:
-			break
-		OS.delay_usec(20000)  # (longer than a picture has: the next one is at another place)
-	await _for(0.5)
-	var place := Engine.get_physics_interpolation_fraction()
+	var place := 0.0
 	var at: Array[int] = []
-	for rate: int in [Screen.STEPS_HALVED, Screen.STEPS]:
-		await t.get_tree().process_frame  # (as in play: once the steps of a picture are done)
-		at.append(eye.seen.size())
-		Screen.steps = rate
-		Screen._step_at(rate * 2)
-		await _for(1.0)
+	var longest := INF  # s, between two of the pictures looked at
+	for go in 5:
+		for i in 120:
+			await t.get_tree().process_frame
+			if absf(Engine.get_physics_interpolation_fraction() - quarters / 4.0 - 0.125) < 0.125:
+				break
+			OS.delay_usec(20000)  # (longer than a picture has: the next one is at another place)
+		await _for(0.5)
+		place = Engine.get_physics_interpolation_fraction()
+		at.clear()
+		longest = 0.0
+		for rate: int in [Screen.STEPS_HALVED, Screen.STEPS]:
+			await t.get_tree().process_frame  # (as in play: once the steps of a picture are done)
+			at.append(eye.seen.size())
+			Screen.steps = rate
+			Screen._step_at(rate * 2)
+			await _for(1.0)
+			for i in range(at[-1] - 5, at[-1] + 22):
+				longest = maxf(longest, (eye.seen[i][5] - eye.seen[i - 1][5]) / 1e6)
+		if longest < 1.5 / 60.0:
+			break
 	Engine.time_scale = FASTER
 	Engine.physics_ticks_per_second = Screen.steps * FASTER
 	Engine.max_fps = 0
@@ -367,7 +377,7 @@ func _at_the_change(quarters: int) -> void:
 			worst[2] = maxf(worst[2], absf(eye.seen[i][4] - eye.seen[i - 1][4]))
 	eye.free()
 	t.check(Engine.physics_jitter_fix == 0.5, "and the engine evens out steps again")
-	t.check(worst[0] < 0.25 and worst[1] < 0.25 and worst[2] < 0.5, "from sixty steps to thirty and back, %.2f into a step, the car is seen %.2f off its speed at most, the camera %.2f, and its speed changes by %.2f m/s a picture" % ([place] + worst))
+	t.check(worst[0] < 0.25 and worst[1] < 0.25 and worst[2] < 0.5, "from sixty steps to thirty and back, %.2f into a step, the car is seen %.2f off its speed at most, the camera %.2f, and its speed changes by %.2f m/s a picture (no two pictures further apart than %.0f ms)" % ([place] + worst + [longest * 1000.0]))
 	await _leave(car)
 
 

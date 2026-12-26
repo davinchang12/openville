@@ -362,10 +362,6 @@ static func played(quiet: bool) -> void:
 static func step_by_the_picture() -> void:
 	steps = STEPS_HALVED if between * STEPS >= 1.5 and _step_judge.halved else STEPS
 	_step_at(steps)
-	if OS.has_feature("web") or OS.has_feature("mobile"):
-		# With fewer than 20 pictures a second (15 where 30 are the most) the game goes slower. Were
-		# it to catch up, the steps it has to catch up with would themselves cost it more pictures.
-		Engine.max_physics_steps_per_frame = 3 if steps == STEPS else 2
 
 
 static func _step_at(rate: int) -> void:
