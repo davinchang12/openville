@@ -5547,7 +5547,6 @@ func _run() -> void:
 	seam_walker.queue_free()
 	seam_onlooker.queue_free()
 	_main.wanted.clear()
-	_back_again(seam_others)
 
 	# You, on foot, and a car rolling down the street with nobody in it. (The street filled
 	# up again during that phone call: a car standing there would stop your tumble.)
@@ -5556,10 +5555,16 @@ func _run() -> void:
 	player.velocity = Vector3.ZERO
 	GameState.health = GameState.MAX_HEALTH
 	await frames(5)
+	seam_others += _nobody_around(Vector3(0, 0, 30), 60.0)
 	seam_run = await _run_at(null, seam_car, Vector3(-3, 0, 44), Vector3(0, 0, -1), 12.0, player, false)
-	check(seam_run["struck"] and player.thrown and _main.wanted.stars == 0 and absf((GameState.MAX_HEALTH - seam_run["health"]) - RunInjury.hit(seam_run["blow"])) < 0.01,
-			"a car rolling by itself knocks you down too, and is nobody's crime (%.0f health gone at %.1f m/s)" % [GameState.MAX_HEALTH - seam_run["health"], seam_run["blow"]])
+	GameState.crime.disconnect(seam_note)
+	check(seam_run["struck"] and player.thrown and _main.wanted.stars == 0 and seam_crimes.is_empty() and absf((GameState.MAX_HEALTH - seam_run["health"]) - RunInjury.hit(seam_run["blow"])) < 0.01,
+			"a car rolling by itself knocks you down too, and is nobody's crime (%.2f health gone at %.2f m/s, thrown %s, %d stars, crimes %s)" % [GameState.MAX_HEALTH - seam_run["health"], seam_run["blow"], player.thrown, _main.wanted.stars, seam_crimes])
+	_back_again(seam_others)
 	var seam_health: float = GameState.health
+	var seam_crimes: Array[String] = []
+	var seam_note := func(kind: String, _where: Vector3, _by: Node) -> void: seam_crimes.append(kind)
+	GameState.crime.connect(seam_note)
 	seam_wait = 0
 	var seam_hit := {}
 	while player.thrown and seam_wait < 600:
@@ -7485,6 +7490,10 @@ func _back_again(them: Array) -> void:
 
 func _stander(at: Vector3) -> Node3D:
 	var someone: Node3D = preload("res://core/person.gd").new()
+				# (Nor do they phone about what they saw before.)
+				if someone.get("reports"):
+					someone.reports.clear()
+					someone._back_to_walking()
 	someone.setup(&"pedestrian", _main.region.get("city", {}), Vector2i.ZERO, 0, 1)
 	_main.npc_root.add_child(someone)
 	someone.set_process(false)
