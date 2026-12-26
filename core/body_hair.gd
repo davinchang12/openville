@@ -172,10 +172,10 @@ const STYLES := {
 		{"rows": [[0.06, 78, 282, 13], [0.34, 58, 302, 16], [0.70, 0, 360, 16], [0.93, 0, 360, 8]], "go": Vector3(0.9, -0.5, 0.35), "long": 0.36, "wide": 0.040, "thick": 0.008, "drop": 0.48, "lift": 0.012, "wild": 0.08, "steps": 7, "loose": true, "low": true},
 		{"rows": [[0.40, -50, 50, 11]], "go": Vector3(0.06, -0.4, -1.0), "long": 0.078, "wide": 0.026, "thick": 0.006, "drop": 0.30, "lift": 0.011, "wild": 0.08, "steps": 4, "loose": true}]},
 	"waves": {"cap": "full", "far": ["full", "long"], "combs": [
-		{"rows": [[0.08, 78, 282, 12], [0.34, 52, 308, 15], [0.62, 26, 334, 13]], "go": Vector3(0.9, -0.1, 0.45), "part": -0.02, "long": 0.37, "wide": 0.036, "thick": 0.010, "drop": 0.36, "lift": 0.020, "curl": 0.011, "every": 1.15, "wild": 0.25, "steps": 8, "loose": true, "low": true},
+		{"rows": [[0.08, 78, 282, 12], [0.34, 52, 308, 15], [0.62, 26, 334, 13]], "go": Vector3(0.9, -0.1, 0.45), "part": -0.02, "long": 0.37, "wide": 0.036, "thick": 0.010, "drop": 0.36, "lift": 0.020, "curl": 0.011, "every": 1.15, "wild": 0.25, "steps": 7, "loose": true, "low": true},
 		{"rows": [[0.46, -40, 40, 7], [0.90, 0, 360, 9]], "go": Vector3(1.0, 0.3, 0.45), "part": -0.02, "long": 0.33, "wide": 0.034, "thick": 0.010, "drop": 0.30, "lift": 0.022, "curl": 0.010, "every": 1.15, "wild": 0.25, "steps": 9, "loose": true}]},
 	"ringlets": {"cap": "curls", "far": ["afro", "bob"], "combs": [
-		{"rows": [[0.05, 62, 298, 13], [0.26, 30, 330, 16], [0.50, 0, 360, 16], [0.72, 0, 360, 11], [0.92, 0, 360, 7]], "go": Vector3(1.0, 0.0, 0.1), "long": 0.205, "wide": 0.026, "thick": 0.014, "drop": 0.60, "lift": 0.030, "out": 0.2, "curl": 0.010, "every": 1.35, "wild": 0.5, "steps": 8, "loose": true, "low": true}]},
+		{"rows": [[0.05, 62, 298, 13], [0.26, 30, 330, 16], [0.50, 0, 360, 16], [0.72, 0, 360, 11], [0.92, 0, 360, 7]], "go": Vector3(1.0, 0.0, 0.1), "long": 0.205, "wide": 0.026, "thick": 0.014, "drop": 0.60, "lift": 0.030, "out": 0.2, "curl": 0.010, "every": 1.45, "wild": 0.5, "steps": 7, "loose": true, "low": true}]},
 	"braids": {"cap": "crop", "far": ["gathered", "long"], "combs": [
 		{"rows": [[0.05, 62, 298, 14], [0.26, 34, 326, 14], [0.50, 0, 360, 13], [0.72, 0, 360, 9], [0.92, 0, 360, 5]], "go": Vector3(1.0, -0.05, 0.55), "long": 0.40, "wide": 0.0135, "thick": 0.010, "drop": 0.60, "lift": 0.010, "wild": 0.12, "steps": 7, "loose": true, "low": true, "blunt": true}]},
 	"tail": {"cap": "gathered", "far": ["gathered", "tail"], "combs": [DRAWN,
@@ -399,8 +399,10 @@ static func piece(style: String, which: int, hat: bool, part_of_body: float) -> 
 	out.note = 1.0
 	if which == 0:
 		if how["cap"] != "":
-			var rows: Array = Loft.finer(CAPS[how["cap"]])
-			out.tube(rows.slice(0, 5) if hat else rows, 32 if (how["combs"] as Array).is_empty() else 24, part_of_body, TRUNK, {"high": "" if hat else "round", "sets": 1})
+			# (Beneath curls there is little to be seen of it.)
+			var rough: bool = style in ["ringlets", "curls", "afro"]
+			var rows: Array = CAPS[how["cap"]] if rough else Loft.finer(CAPS[how["cap"]])
+			out.tube(rows.slice(0, 3 if rough else 5) if hat else rows, 32 if (how["combs"] as Array).is_empty() else 24, part_of_body, TRUNK, {"high": "" if hat else "round", "sets": 1})
 		if style == "bun":
 			out.tube(Loft.finer(FALLS["bun"]), 14, part_of_body, TRUNK, {"low": "round", "high": "round", "sets": 1})
 		elif style == "plait":
