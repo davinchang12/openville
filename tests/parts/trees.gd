@@ -139,10 +139,10 @@ func _yaw(way: Vector3) -> float:
 # --- At the wheel ----------------------------------------------------------------------------
 
 ## Off it goes at a tree, at this speed and so far to its right, until something has happened to it.
-func _drive_at(tree: Dictionary, pace: float, aside: float, seconds := 2.6) -> Dictionary:
+func _drive_at(tree: Dictionary, pace: float, aside: float, seconds := 2.6, before := 20.0) -> Dictionary:
 	var way: Vector3 = tree["way"]
 	var right := way.cross(Vector3.UP)
-	var from: Vector3 = tree["at"] - way * 20.0 + right * aside
+	var from: Vector3 = tree["at"] - way * before + right * aside
 	car.repair()
 	if player.vehicle != car:
 		player.enter_vehicle(car)
@@ -161,8 +161,11 @@ func _drive_at(tree: Dictionary, pace: float, aside: float, seconds := 2.6) -> D
 	car.rotation.y = _yaw(way)
 	car.speed = pace
 	var since := 0
-	Input.action_press("move_forward")
 	for i in int(seconds * 60.0):
+		if out["hit"] > 2.5 or car.speed > pace + 1.0:
+			Input.action_release("move_forward")
+		else:
+			Input.action_press("move_forward")
 		await t.frames(1)
 		var to: Vector3 = car.global_position - tree["at"]
 		out["on"] = maxf(out["on"], to.dot(way))
@@ -170,8 +173,6 @@ func _drive_at(tree: Dictionary, pace: float, aside: float, seconds := 2.6) -> D
 		out["hit"] = maxf(out["hit"], car.last_impact)
 		out["shook"] = maxf(out["shook"], main.camera_rig._shake)
 		out["crashes"] = maxi(out["crashes"], t._sounds(Audio.stream("sounds/crash.wav")))
-		if car.last_impact > 2.5:
-			Input.action_release("move_forward")
 		if out["hit"] > 2.5 or to.dot(way) > 0.0:
 			since += 1
 			out["slowest"] = minf(out["slowest"], absf(car.speed))
@@ -199,11 +200,11 @@ func _by_car() -> void:
 	var corner := await _drive_at(tree, 17.0, half * 0.72)
 	print("  with a corner: %s" % corner)
 	t.check(corner["hit"] > 6.0 and corner["turned"] > 0.35 and corner["turned"] > met["turned"] + 0.2, "met with a corner it is thrown round (%.2f rad; square on %.2f)" % [corner["turned"], met["turned"]])
-	var scraped := await _drive_at(tree, 17.0, half + tree["thick"] * 0.7)
+	var scraped := await _drive_at(tree, 17.0, half * 0.94)
 	print("  with its side: %s" % scraped)
 	t.check(scraped["hit"] > 2.5 and scraped["on"] > 2.0 and scraped["after"] > 6.0, "met with its edge it goes on, thrown aside (%.1f m past it, still %.1f m/s)" % [scraped["on"], scraped["after"]])
-	var slow := await _drive_at(tree, 2.0, 0.0, 9.0)
-	t.check(slow["on"] < 0.0 and slow["you"] == 100.0, "rolled up to slowly it stops the car and hurts nobody (health %.0f)" % slow["you"])
+	var slow := await _drive_at(tree, 2.0, 0.0, 5.0, 7.0)
+	t.check(slow["on"] < 0.0 and slow["on"] > -4.0 and slow["you"] == 100.0, "rolled up to slowly it stops the car and hurts nobody (%.1f m short of its middle, health %.0f)" % [-slow["on"], slow["you"]])
 	player.exit_vehicle()
 
 
@@ -365,7 +366,8 @@ func _round(at: Vector3, within: float) -> Array[Dictionary]:
 # --- The camera ------------------------------------------------------------------------------
 
 func _with_the_camera() -> void:
-	main.camera_rig.style = &"follow"
+	var rig: Node3D = main.camera_rig
+	rig.style = &"follow"
 	for how: String in ["walking", "running", "driving"]:
 		var worst := {"in": 0, "crown": 0, "jump": 0.0, "steps": 0, "gone": 0.0, "near": INF}
 		var from := _in_a_wood()
@@ -382,6 +384,8 @@ func _with_the_camera() -> void:
 		await t.frames(20)
 		var began: Vector3 = player.global_position
 		var last := Vector3.INF
+		var where := ""
+		rig.set_process(false)  # (a picture each step, however fast this machine is)
 		if how == "driving":
 			player.enter_vehicle(car)
 			car.set_physics_process(false)
@@ -402,8 +406,8 @@ func _with_the_camera() -> void:
 				car.speed = 9.0
 				car.velocity = way * 9.0
 			await t.frames(1)
-			await t.get_tree().process_frame
-			var eye: Vector3 = main.camera_rig._camera.get_camera_transform().origin
+			rig._process(1.0 / 60.0)
+			var eye: Vector3 = rig._camera.get_camera_transform().origin
 			var you: Vector3 = main.camera_rig.global_position
 			worst["steps"] += 1
 			for plant in _round(eye, 7.0):
@@ -414,7 +418,10 @@ func _with_the_camera() -> void:
 					worst["in"] += int(off < plant["thick"] + 0.05)
 				worst["crown"] += int(_in_its_crown(plant, off, up))
 			if last != Vector3.INF:
-				worst["jump"] = maxf(worst["jump"], (eye - you).distance_to(last))
+				var gone := (eye - you).distance_to(last)
+				if gone > worst["jump"]:
+					worst["jump"] = gone
+					where = "step %d, %.1f m back of %.1f, room %.1f, lid %.1f, aside %s" % [i, rig._spring.get_hit_length(), rig._spring.spring_length, rig._room.room, rig._wood.lid, rig._wood.aside]
 			last = eye - you
 		worst["gone"] = _flat(began, main.camera_rig.global_position)
 		Input.action_release("move_forward")
@@ -424,7 +431,8 @@ func _with_the_camera() -> void:
 			car.velocity = Vector3.ZERO
 			car.set_physics_process(true)
 			player.exit_vehicle()
-		print("  the camera, %s: %s" % [how, worst])
+		rig.set_process(true)
+		print("  the camera, %s: %s, most at %s" % [how, worst, where])
 		t.check(worst["gone"] > 25.0 and worst["in"] == 0, "%s %.0f m through a wood the camera is never in a trunk (%d of %d steps; %.2f m from one at the nearest)" % [how, worst["gone"], worst["in"], worst["steps"], worst["near"]])
 		t.check(worst["crown"] < worst["steps"] * 0.01, "nor among the leaves of a crown (%d steps)" % worst["crown"])
 		t.check(worst["jump"] < 0.3, "and it does not jump (%.2f m in a sixtieth of a second at most)" % worst["jump"])

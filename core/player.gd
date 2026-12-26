@@ -262,7 +262,8 @@ func _physics_process(delta: float) -> void:
 			GameState.drain_energy(RUN_ENERGY_PER_SECOND * run_cost * delta)
 
 	var was := Vector2(velocity.x, velocity.z)
-	_gather(Vector2(direction.x, direction.z), move_speed, delta)
+	var goes := Trunks.along(global_position, direction, 0.45) if moving and is_on_floor() else direction
+	_gather(Vector2(goes.x, goes.z), move_speed, delta)
 	if swimming:
 		# Afloat: no gravity and no jumping. The body is drawn to where it floats, fast
 		# enough to come up from the bottom and soft enough to bob after a plunge.

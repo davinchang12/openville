@@ -42,6 +42,8 @@ const LOOKS_ALONG := 7.0  # past the end of one that lies
 const SLOWS := 3.0
 const KEEPS_TO := 90  # steps of the physics engine
 const BRUSH := 0.02
+## Who walks straight at a trunk goes on along it with this share of their pace at least.
+const SLIDES := 0.45
 
 static var _tiles: Dictionary = {}  # Vector2i -> core/terrain_tile.gd
 static var _stood: Dictionary = {}  # Vector2i (in squares) -> StaticBody3D, or null where there are none
@@ -92,7 +94,9 @@ static func about(x: float, z: float) -> PackedFloat32Array:
 	var j := posmod(cell.y, side + 1)
 	if i == 0 or j == 0 or i == side or j == side:
 		var by := Vector2i(-1 if i == 0 else 1 if i == side else 0, -1 if j == 0 else 1 if j == side else 0)
-		var others: Array[Vector2i] = [by] if by.x == 0 or by.y == 0 else [Vector2i(by.x, 0), Vector2i(0, by.y), by]
+		var others: Array[Vector2i] = [by]
+		if by.x != 0 and by.y != 0:
+			others = [Vector2i(by.x, 0), Vector2i(0, by.y), by]
 		for next in others:
 			var other: RefCounted = _tiles.get(key + next)
 			if other and other.trunks.has(cell):
@@ -177,6 +181,24 @@ static func _open(near: PackedFloat32Array, blocks: PackedInt32Array, at: Vector
 			if points[0].distance_squared_to(points[1]) < room * room:
 				return false
 	return true
+
+
+## Which way you go who walk against a trunk, `way` being where you want to: along its bark, and
+## the more slowly the squarer you met it.
+static func along(at: Vector3, way: Vector3, wide: float) -> Vector3:
+	var near := about(at.x, at.z)
+	for i in range(0, near.size(), FLOATS):
+		if near[i] != near[i + 2] or near[i + 1] != near[i + 3] or at.y > near[i + 6] - STEPPED_OVER or at.y + TALL < near[i + 5]:
+			continue
+		var out := Vector2(at.x - near[i], at.z - near[i + 1])
+		var into := -out.normalized().dot(Vector2(way.x, way.z).normalized())
+		if out.length() > near[i + 4] + wide or into < 0.2:
+			continue
+		var side := out.orthogonal().normalized()
+		if side.dot(Vector2(way.x, way.z)) < 0.0:
+			side = -side
+		return Vector3(side.x, 0.0, side.y) * way.length() * maxf(sqrt(1.0 - into * into), SLIDES)
+	return way
 
 
 ## Is there a trunk where someone so wide would stand?
