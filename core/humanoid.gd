@@ -458,7 +458,7 @@ func _ready() -> void:
 	_way = ways[_own(13, ways.size())]
 	_choose_stand()
 	if _dressed.is_empty():
-		_manner = Motion.OLD if _by_nature["age"] > 0.72 else Motion.HEAVY if weight > 0.6 else Motion.ANYHOW if uniform else [Motion.ANYHOW, Motion.BRISK, Motion.SWAYING if _by_nature["woman"] else Motion.SLOUCHED, Motion.SLOUCHED if wardrobe in ["night", "beach"] else Motion.BRISK, Motion.ANYHOW][_own(32, 5)]
+		_manner = Motion.OLD if _by_nature["age"] > 0.72 else Motion.HEAVY if weight > 0.6 else Motion.ANYHOW if uniform else [Motion.ANYHOW, Motion.BRISK, Motion.SWAYING if _by_nature["woman"] else Motion.SLOUCHED, Motion.SLOUCHED if wardrobe in ["night", "beach"] else Motion.BRISK, Motion.STROLLING, Motion.TRIM][_own(32, 6)]
 
 	_pelvis = Skeleton3D.new()
 	# (Its bones are put here. Left to itself it goes through all of them again in every picture,

@@ -17,6 +17,8 @@ func run(t: Node) -> void:
 	_outlines()
 	_stances()
 	_walks()
+	_crowd()
+	_comes_round()
 	_arms()
 	await _poses()
 	_busy()
@@ -173,56 +175,153 @@ func _stances() -> void:
 	body.free()
 
 
-## The lowest point of a foot's sole (heel or toes), seen from the person: they face -Z.
-func _sole(body: Node3D, which: int) -> Vector3:
+## Along the sole of a foot, from the heel over the ball to the tip of the toes, which is a
+## little up, seen from the person: they face -Z.
+func _along(body: Node3D, which: int) -> Array[Vector3]:
 	var foot: Transform3D = body.foot(which)
-	var heel := foot * Vector3(0, -Body.ANKLE, 0.06)
-	var toes := foot * Vector3(0, -Body.ANKLE, -0.15)
-	return heel if heel.y < toes.y else toes
+	var out: Array[Vector3] = []
+	for k in 13:
+		out.append(foot * Vector3(0, -Body.ANKLE, lerpf(0.068, -0.14, k / 12.0)))
+	for k in 3:
+		out.append(foot * Vector3(0, -Body.ANKLE + 0.011 * (k + 1) / 3.0, -0.14 - 0.04 * (k + 1) / 3.0))
+	return out
 
 
-## Walks someone on for a few cycles: how far a planted foot slips over the ground during a
-## stance at the most (m), how far they step, the share of the time with a foot down, and
-## the lowest a foot goes.
-func _walked(speed: float, pose := "stand") -> Dictionary:
+## The lowest point of it.
+func _sole(body: Node3D, which: int) -> Vector3:
+	var lowest := Vector3.INF
+	for point in _along(body, which):
+		if point.y < lowest.y:
+			lowest = point
+	return lowest
+
+
+## How far a knee is bent (degrees).
+func _knee(body: Node3D, which: int) -> float:
+	var knee := _joint(body, Body.SHIN_L + which)
+	return rad_to_deg((knee - _joint(body, Body.THIGH_L + which)).angle_to(_joint(body, Body.FOOT_L + which) - knee))
+
+
+## Walks someone on for a few cycles: how far what is on the ground of a foot goes over it in
+## a step (m), how far they step, for how many frames a foot is down, the lowest a foot goes,
+## how often the heel is first to come down and the toes last to leave, how far the knee is
+## bent that carries, with the body over it (degrees), and how far the shoulders are turned
+## from the hips at the most (degrees).
+func _walked(speed: float, pose := "stand", manner := -1) -> Dictionary:
 	var body := _made()
+	if manner >= 0:
+		body._manner = manner
 	body.set_pose(pose)
 	body.settle()
 	for i in 90:
 		body.animate(speed, STEP)
-	var out := {"slip": 0.0, "step": 0.0, "down": 0, "low": 0.0, "both": 0}
-	var began := [NAN, NAN]
-	var at := 0.0
+	var out := {"slip": 0.0, "step": 0.0, "down": 0, "low": 0.0, "both": 0, "came": 0, "heel": 0, "left": 0, "toe": 0, "knee": 0.0, "wrung": 0.0}
+	var was := [[], []]
+	var ahead := [0.0, 0.0]
 	for i in 240:
 		body.animate(speed, STEP)
-		at += speed * STEP
 		var down := 0
 		for which in 2:
-			var sole := _sole(body, which)
-			out["low"] = minf(out["low"], sole.y)
-			var ground: float = at - sole.z  # where on the ground it is
-			if sole.y < 0.006 * body._size:
-				down += 1
-				if is_nan(began[which]) or absf(ground - began[which]) > 0.15:
-					began[which] = ground  # (down again, or over from the heel onto the toes)
-				out["slip"] = maxf(out["slip"], absf(ground - began[which]))
-			else:
-				began[which] = NAN
+			var now := _along(body, which)
+			var low := _sole(body, which).y
+			var before: Array = was[which]
+			out["low"] = minf(out["low"], low)
+			down += 1 if low < 0.006 * body._size else 0
+			if not before.is_empty():
+				var under: float = before.reduce(func(least: float, point: Vector3) -> float: return minf(least, point.y), INF)
+				if under < 0.002:
+					var slid := INF
+					for k in now.size():
+						if before[k].y < under + 0.002:
+							slid = minf(slid, absf(now[k].z - before[k].z - speed * STEP))
+					out["slip"] += slid
+				if under >= 0.004 and low < 0.004:
+					out["came"] += 1
+					out["heel"] += 1 if now[0].y < now[12].y else 0
+				if under < 0.004 and low >= 0.004:
+					out["left"] += 1
+					out["toe"] += 1 if before[0].y > before[12].y + 0.05 else 0
+			was[which] = now
+			var gone: float = _joint(body, Body.FOOT_L + which).z - _joint(body, Body.THIGH_L + which).z
+			if i > 0 and ahead[which] < 0.0 and gone >= 0.0 and low < 0.006:
+				out["knee"] = maxf(out["knee"], _knee(body, which))
+			ahead[which] = gone
 		out["down"] += 1 if down > 0 else 0
 		out["both"] += 1 if down == 2 else 0
 		out["step"] = maxf(out["step"], absf(body.foot(0).origin.z - body.foot(1).origin.z))
+		var across: Vector3 = _joint(body, Body.THIGH_R) - _joint(body, Body.THIGH_L)
+		var shoulders: Vector3 = _joint(body, Body.ARM_R) - _joint(body, Body.ARM_L)
+		out["wrung"] = maxf(out["wrung"], absf(rad_to_deg(Vector2(across.x, across.z).angle_to(Vector2(shoulders.x, shoulders.z)))))
+	out["slip"] /= maxi(1, out["came"])
 	body.free()
 	return out
 
 
 func _walks() -> void:
 	var walk := _walked(1.4)
+	var jog := _walked(2.8)
 	var run := _walked(4.5)
 	var sprint := _walked(8.0)
-	_t.check(walk["slip"] < 0.05 and run["slip"] < 0.09, "a planted foot stays where it is (slips %.3f m walking, %.3f running, %.3f flat out)" % [walk["slip"], run["slip"], sprint["slip"]])
+	_t.check(walk["slip"] < 0.04 and jog["slip"] < 0.06 and run["slip"] < 0.07 and sprint["slip"] < 0.09, "a foot on the ground stays where it is (it slides %.1f cm a step walking, %.1f jogging, %.1f running, %.1f flat out)" % [walk["slip"] * 100.0, jog["slip"] * 100.0, run["slip"] * 100.0, sprint["slip"] * 100.0])
 	_t.check(walk["down"] == 240 and walk["both"] > 20 and run["down"] < 200 and run["both"] == 0, "walking there is always a foot down and at times both; running at times none (%d and %d frames of 240, %d with both)" % [walk["down"], run["down"], walk["both"]])
 	_t.check(walk["step"] > 0.45 and run["step"] > walk["step"] and sprint["step"] > run["step"], "the faster the longer the step (%.2f, %.2f, %.2f m)" % [walk["step"], run["step"], sprint["step"]])
-	_t.check(minf(walk["low"], minf(run["low"], sprint["low"])) > -0.04, "no foot goes into the ground (%.3f m)" % minf(walk["low"], minf(run["low"], sprint["low"])))
+	_t.check(minf(walk["low"], minf(run["low"], sprint["low"])) > -0.012, "no foot goes into the ground (%.3f m)" % minf(walk["low"], minf(run["low"], sprint["low"])))
+	_t.check(walk["knee"] < 12.0 and jog["knee"] > 25.0, "walking, the leg that carries is all but straight with the body over it, and gives when they jog (the knee bent %.0f and %.0f degrees)" % [walk["knee"], jog["knee"]])
+	_t.check(walk["came"] > 5 and walk["heel"] == walk["came"] and walk["toe"] == walk["left"], "the heel comes down first and the toes leave last (%d of %d, %d of %d)" % [walk["heel"], walk["came"], walk["toe"], walk["left"]])
+	_t.check(walk["wrung"] > 8.0 and walk["wrung"] < 25.0, "the shoulders turn against the hips (%.0f degrees at the most)" % walk["wrung"])
+	var stiff: Array[String] = []
+	for manner in Motion.MANNERS.size():
+		var one := _walked(1.3, "stand", manner)
+		if one["low"] < -0.015 or one["slip"] > 0.06 or one["heel"] < one["came"] or one["knee"] > (22.0 if manner == Motion.OLD else 14.0):
+			stiff.append("%d: %.3f m, %.3f m, %d of %d, %.0f degrees" % [manner, one["low"], one["slip"], one["heel"], one["came"], one["knee"]])
+	_t.check(stiff.is_empty(), "and so it is however somebody walks (not %s)" % [stiff])
+
+
+## Twenty people who set off together are not in step, nor do they walk alike.
+func _crowd() -> void:
+	var manners := {}
+	var ahead := 0
+	var spread := {}
+	var people := 0
+	for shirt in ["red", "blue", "white", "mustard", "navy"]:
+		for skin in ["skin_light", "skin_tan", "skin_medium", "skin_dark"]:
+			var one := _made(shirt, "denim", skin)
+			for i in 100:
+				one.animate(1.2, STEP)
+			manners[one._manner] = int(manners.get(one._manner, 0)) + 1
+			ahead += 1 if _joint(one, Body.FOOT_L).z < _joint(one, Body.FOOT_R).z else 0
+			spread[floori(one._phase * 8.0)] = int(spread.get(floori(one._phase * 8.0), 0)) + 1
+			people += 1
+			one.free()
+	_t.check(manners.size() >= 4 and manners.values().max() <= people / 2 and spread.size() >= 5 and ahead > 3 and ahead < people - 3,
+			"%d people who set off together walk in %d ways, and not in step (%d with the left foot ahead, spread over %d eighths of a stride)" % [people, manners.size(), ahead, spread.size()])
+
+
+## Whoever looks another way from one moment to the next comes round to it on their feet.
+func _comes_round() -> void:
+	var whose := Node3D.new()
+	_t.add_child(whose)
+	var body: Node3D = Humanoid.new()
+	body.configure("red", "denim", "skin", false)
+	body.comes_round = true
+	whose.add_child(body)
+	for i in 30:
+		body.animate(0.0, STEP)
+	whose.rotation.y = PI * 0.5
+	var at: Array[float] = []
+	var up := 0.0
+	for i in 60:
+		body.animate(0.0, STEP)
+		at.append(rad_to_deg(whose.rotation.y + body.rotation.y))
+		for which in 2:
+			up = maxf(up, _sole(body, which).y)
+	_t.check(at[0] < 12.0 and at[8] < 70.0 and at[45] > 89.0 and up > 0.015,
+			"somebody who looks round does not do it in one picture: %.0f degrees in the first, %.0f after an eighth of a second, %.0f in the end, with a foot %.1f cm up on the way" % [at[0], at[8], at[45], up * 100.0])
+	whose.rotation.y = 0.0
+	body.set_pose("aim_one")
+	body.animate(0.0, STEP)
+	_t.check(absf(body.rotation.y) < 0.01, "whoever aims looks there at once")
+	whose.free()
 
 
 ## Where the palm of a hand is, seen from the person.
