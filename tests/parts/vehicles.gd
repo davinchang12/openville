@@ -217,6 +217,14 @@ func _on_the_road(t: Node) -> void:
 	var taken: Node3D = main.spawn_taken_vehicle("base.hatchback", high + Vector3(20, 0, 0), 0.0, "red")
 	var saved: Dictionary = main.build_save_data()["world"]["vehicles"][taken.key]
 	t.check(taken.paint == "red" and saved["paint"] == "red" and car.paint == "navy", "a car you took is saved in its color")
+	# On a phone only the nearest car in the picture is drawn with all there is to it.
+	taken.set_physics_process(false)
+	var with_all: Array = []
+	for beside: Node3D in [car, taken, car]:
+		camera.global_position = beside.global_position + Vector3(0, 2, 7)
+		main.systems["up_close"].pick_vehicle()
+		with_all.append([car._model.is_close(), taken._model.is_close()])
+	t.check(with_all == [[true, false], [false, true], [true, false]], "of two cars the nearer one has what is only seen close by (%s)" % [with_all])
 	# The streets have more kinds of car than the dice pick from.
 	var kinds := {}
 	for i in 60:

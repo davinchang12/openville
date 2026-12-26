@@ -2,8 +2,10 @@ extends Node
 ## Who is drawn as somebody close by (core/body_mesh.gd): you, and the few nearest to the
 ## camera. The finer body of whoever comes up is made a piece at a time, in turn with all else
 ## that is made while the game goes on, before they are near enough for it to be missed.
+## On a phone one vehicle, the nearest, is drawn with all there is to it.
 ## People here also have eyes for each other: now and then one looks at whoever is near.
 
+const Model := preload("res://core/model.gd")
 const Screen := preload("res://core/screen.gd")
 
 ## Up to so far from the camera (m, for a camera as wide as WIDE degrees; through a longer lens
@@ -12,6 +14,8 @@ const UP_TO := 5.5
 const UP_TO_HIGH := 8.5
 const UNTIL := 1.18
 const WIDE := 70.0
+## A vehicle whose middle is nearer than this (m) may be in the picture though that is behind it.
+const NEXT_TO := 4.0
 ## So many of them at once, and on a graphics card for games.
 const MANY := 2
 const MANY_HIGH := 14
@@ -42,6 +46,8 @@ func _process(delta: float) -> void:
 	if _wait <= 0.0:
 		_wait = EVERY
 		_look_round()
+		if _plain:
+			pick_vehicle()
 	while not _coming.is_empty() and not _may_come(_coming[0]):
 		_coming.pop_front()
 	if not _coming.is_empty() and Screen.my_turn():
@@ -57,6 +63,31 @@ func settle() -> void:
 	_look_round()
 	for one in _coming:
 		one.be_close(true)
+
+
+## The nearest vehicle in the picture has what is only seen close by, no other does. (On a card
+## for games all have it that are near enough: the engine sees to that.)
+func pick_vehicle() -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	var eye := camera.global_position
+	var ahead := -camera.global_basis.z
+	var nearest: Model = null
+	var least := INF
+	var all := get_tree().get_nodes_in_group(Model.FINER)
+	for one: Model in all:
+		var to := one.global_position + Vector3.UP * 0.7 - eye
+		var far := to.length()
+		if not one.is_visible_in_tree() or (far > NEXT_TO and to.dot(ahead) < 0.0):
+			continue
+		# (Whichever has it already keeps it before one that is as near.)
+		far = maxf(far - (one.get_meta("aabb") as AABB).size.z * 0.5, 0.0) * (0.8 if one.is_close() else 1.0)
+		if far < least:
+			least = far
+			nearest = one
+	for one: Model in all:
+		one.be_close(one == nearest)
 
 
 ## (Freed since we looked round, perhaps.)

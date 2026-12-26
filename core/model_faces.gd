@@ -32,9 +32,9 @@ const ARCH_DEEP := 0.3
 ## From further off a skin has no mark narrower than this (m), a lamp's than that, and nothing
 ## in its cross-section that stands out by less than this share of it. Of other parts, what is
 ## rounded and no larger than that (m) is a box, and so is a rod no thicker than this.
-const FURTHER_MARK := 0.05
+const FURTHER_MARK := 0.06
 const FURTHER_LAMP := 0.016
-const FURTHER_BEND := 0.018
+const FURTHER_BEND := 0.028
 const FURTHER_PART := 0.8
 const FURTHER_ROD := 0.07
 ## A face's finish is [color name, material kind, role], and where it matters a fourth: seen
@@ -123,21 +123,21 @@ static func bare(part: Dictionary, far: bool) -> Array:
 
 
 ## What is painted on a part. (Only skins can be painted on.) Its wheel arches are cut out
-## first, from afar not at all. An open hull is hollowed out once it is painted: what is on its
+## after that, from afar not at all, and then an open hull is hollowed out: what is on its
 ## sides is not on the inside of them. lining: the inside is made from this, so its windows
 ## count one by one.
 static func marks_of(part: Dictionary, far: bool, lining := false) -> Array:
 	if part.get("type", "box") != "loft":
 		return []
 	var out := []
-	if not far:
-		for arch: Array in part.get("arches", []):
-			out.append({"opens": part, "arch": arch})
 	for mark: Dictionary in part.get("marks", []):
 		# (From afar no pane in a frame that is dark anyway, and no door in the color it is on.)
 		if far and ((mark.get("seen", "") == "close" and not lining) or (Content.PANELS.has(mark.get("role", "")) and finish_of(mark) == finish_of(part))):
 			continue
 		out.append(mark)
+	if not far:
+		for arch: Array in part.get("arches", []):
+			out.append({"opens": part, "arch": arch})
 	if part.has("well"):
 		out.append({"hollows": part})
 	if part.has("lip") and not far:

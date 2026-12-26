@@ -5,6 +5,7 @@ extends Node3D
 
 const Body := preload("res://core/vehicle_body.gd")
 const Humanoid := preload("res://core/humanoid.gd")
+const Recipe := preload("res://core/recipe.gd")
 
 ## Its wheels at rest: {"center": Vector3, "radius": float}, in the order of the parts,
 ## the left one of a pair first.
@@ -21,6 +22,14 @@ var seats: Array = []
 var _roles: Dictionary = {}
 var _people: Dictionary = {}  # seat -> who is drawn there
 var _flat := {}  # the wheels whose tyre is flat
+var _finer: Array[GeometryInstance3D] = []  # what has fewer triangles from further off
+var _close := true
+
+## In this group are the models that have more to them close by (core/up_close.gd).
+const FINER := &"finer"
+## How much sooner than its size asks for a model gives up what is only seen close by, when
+## another is the one that has it.
+const NOT_CLOSE := 0.05
 
 ## Rolling and steering, worked out from how the model itself moves over the ground, so
 ## whatever drives it needs to know nothing about it.
@@ -57,6 +66,8 @@ func setup(recipe: Dictionary) -> void:
 		instance.visibility_range_end = drawn["to"]
 		instance.custom_aabb = recipe["bounds"]
 		add_child(instance)
+		if not Recipe.further_of(drawn["mesh"]).is_empty():
+			_finer.append(instance)
 		match drawn["what"]:
 			"brakes":
 				brake_lamps = instance
@@ -78,6 +89,8 @@ func setup(recipe: Dictionary) -> void:
 		instance.custom_aabb = recipe["bounds"]
 		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # (lost in the body's)
 		add_child(instance)
+		if not Recipe.further_of(kind["mesh"]).is_empty():
+			_finer.append(instance)
 		for center in kind["centers"]:
 			_slots.append(Vector2i(_turning.size(), wheels.size() - _first_of(_turning.size())))
 			wheels.append({"center": center, "radius": kind["radius"]})
@@ -90,6 +103,22 @@ func setup(recipe: Dictionary) -> void:
 	_place_wheels()
 	set_notify_transform(not wheels.is_empty())
 	set_process(false)
+	if not _finer.is_empty():
+		add_to_group(FINER)
+
+
+## Whether it may be drawn with all there is to it from close by, or as from a little further
+## off however near it is.
+func be_close(close: bool) -> void:
+	if close == _close:
+		return
+	_close = close
+	for instance in _finer:
+		instance.lod_bias = 1.0 if close else NOT_CLOSE
+
+
+func is_close() -> bool:
+	return _close
 
 
 ## Not drawn from further off than this (m), for what walls hide or is too small to miss.

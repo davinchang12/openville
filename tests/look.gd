@@ -64,6 +64,8 @@ func _shot(shot_name: String, from: Vector3, at: Vector3, fov := 60.0) -> void:
 	_camera.look_at(at)
 	_camera.make_current()
 	_settle(from)
+	if not Materials.high_quality:
+		_main.systems["up_close"].pick_vehicle()
 	await _wait(4)
 	await _drawn(shot_name)
 	# The same view without the city's own meshes: the difference is what the city costs.
