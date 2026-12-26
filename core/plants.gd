@@ -86,7 +86,7 @@ const STEMS := {
 
 const SHADER := """
 shader_type spatial;
-render_mode cull_disabled, diffuse_lambert_wrap, world_vertex_coords;
+render_mode cull_disabled, diffuse_lambert_wrap, world_vertex_coords/*LIT*/;
 //DEFINES
 
 #include "res://core/screen_color.gdshaderinc"
@@ -110,6 +110,7 @@ void vertex() {
 		float luck = fract(dot(middle, vec3(0.731, 0.417, 0.379)));
 		VERTEX += drawn_out(UV, steps * 0.0625 * length(MODEL_MATRIX[0].xyz), luck, VERTEX, normalize(NORMAL), CAMERA_POSITION_WORLD);
 	}
+	ROUGHNESS = 0.85;
 	cut = UV.y < 0.5 ? cut_at(distance(middle, CAMERA_POSITION_WORLD)) : -1.0;  // (there are no holes in bark)
 #ifdef SWAPS
 	VERTEX = mix(foot, VERTEX, step(distance(foot.xz, eye_now.xz), swaps_at(foot.xz)));
@@ -136,7 +137,7 @@ void fragment() {
 ## which of its three rings.
 const STAND_IN := """
 shader_type spatial;
-render_mode cull_disabled, diffuse_lambert_wrap, world_vertex_coords;
+render_mode cull_disabled, diffuse_lambert_wrap, world_vertex_coords/*LIT*/;
 
 #include "res://core/screen_color.gdshaderinc"
 #include "res://core/wind.gdshaderinc"
@@ -198,6 +199,7 @@ void vertex() {
 		cut = -1.0;
 	}
 	tint *= COLOR.rgb;
+	ROUGHNESS = 0.9;
 }
 
 void fragment() {
@@ -359,7 +361,10 @@ static func _material(called: String, code: String) -> ShaderMaterial:
 	if not _materials.has(called):
 		var made := ShaderMaterial.new()
 		made.shader = Shader.new()
-		made.shader.code = code
+		# (A spray is lit as one thing: on phones that is worked out for its corners, not for every
+		# pixel of it. Not where shadows fall into the crowns.)
+		var by_corner := RenderingServer.get_current_rendering_method() == "gl_compatibility"
+		made.shader.code = code.replace("/*LIT*/", ", vertex_lighting, specular_disabled" if by_corner else "")
 		made.set_shader_parameter("leaves", Leaves.sheet())
 		_materials[called] = made
 	return _materials[called]
@@ -413,7 +418,7 @@ static func _lobes_of(def: Dictionary) -> Array[Array]:
 		"pine":
 			for clump: Array in PINE_CLUMPS:
 				var turn: float = clump[2] * TAU
-				out.append([Vector3(cos(turn) * clump[1] + 0.05, clump[0], sin(turn) * clump[1]), clump[3] * 1.35, clump[4] * 1.46, Leaves.AFAR + Leaves.SMALL, _pine_light(clump) * 0.85, 0.0])
+				out.append([Vector3(cos(turn) * clump[1] + 0.05, clump[0], sin(turn) * clump[1]), clump[3] * 1.24, clump[4] * 1.46, Leaves.AFAR + Leaves.SMALL, _pine_light(clump) * 0.85, 0.0])
 		"palm":
 			for k in 10:
 				var way := Vector3(cos(k * TAU / 10.0), 0, sin(k * TAU / 10.0))
