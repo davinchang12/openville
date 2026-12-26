@@ -474,10 +474,10 @@ def stuff():
 
 def main():
     made = [face(), trunk(), sleeve(), leg(), drape(), strands(), curls(), stuff()]
-    sheet = np.concatenate([one[1] for one in made], 0)
+    # (Where much goes on, four steps in 256 are not to be seen, and half as much to fetch. On calm
+    # cloth and on a face they are: as lines round a hill on a map.)
+    sheet = np.concatenate([one[1] // k * k + k // 2 for one, k in zip(made, (2, 1, 3, 3, 2, 4, 4, 4))], 0)
     raw = io.BytesIO()
-    # (Two steps in 256 are not to be seen, and half as much to fetch.)
-    sheet = (sheet // 4) * 4 + 2
     Image.fromarray(sheet, "RGBA").save(raw, "WEBP", lossless=True, quality=100, method=6, exact=True)
     OUT.write_bytes(raw.getvalue())
     print("%s: %d bytes" % (OUT.name, len(raw.getvalue())))

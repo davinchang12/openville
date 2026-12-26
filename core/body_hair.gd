@@ -150,7 +150,7 @@ const STYLES := {
 		{"rows": [[0.05, 62, 298, 14], [0.26, 34, 326, 14], [0.50, 0, 360, 13], [0.72, 0, 360, 9], [0.92, 0, 360, 5]], "go": Vector3(1.0, -0.05, 0.55), "long": 0.40, "wide": 0.0135, "thick": 0.010, "drop": 0.60, "lift": 0.010, "wild": 0.12, "steps": 7, "loose": true, "low": true, "blunt": true}]},
 	"tail": {"cap": "gathered", "far": ["gathered", "tail"], "lies": 1, "combs": [DRAWN,
 		{"rows": [[0, 0, 360, 8], [0.7, 0, 360, 4]], "from": Vector3(0.0, 1.712, 0.110), "round": 0.012, "go": Vector3(0.0, 0.25, 1.0), "long": 0.29, "wide": 0.032, "thick": 0.011, "drop": 0.42, "close": 0.013, "wild": 0.14, "steps": 7, "loose": true, "low": true},
-		{"rows": [[0.07, 52, 62, 2], [0.07, 298, 308, 2]], "go": Vector3(0.0, -1.0, -0.15), "long": 0.135, "wide": 0.0095, "thick": 0.004, "lift": 0.014, "out": 0.12, "drop": 0.3, "wild": 0.18, "steps": 6, "loose": true, "low": true}]},
+		{"rows": [[0.06, 62, 74, 2], [0.06, 286, 298, 2]], "go": Vector3(0.0, -1.0, -0.12), "long": 0.112, "wide": 0.0080, "thick": 0.003, "lift": 0.010, "drop": 0.3, "wild": 0.12, "steps": 6, "loose": true, "low": true}]},
 	"bun": {"cap": "gathered", "far": ["gathered", "bun"], "lies": 1, "combs": [DRAWN]},
 	"plait": {"cap": "gathered", "far": ["gathered", "braid"], "lies": 1, "combs": [
 		{"rows": [[0.0, 0, 360, 30], [0.34, 0, 360, 18]], "to": Vector3(0.0, 1.622, 0.104), "long": 0.22, "wide": 0.030, "thick": 0.0045, "base": -0.005, "lift": 0.006, "steps": 6, "low": true}]},

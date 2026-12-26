@@ -73,13 +73,13 @@ const EAR := [
 ## shoulders.
 const HIJAB := [
 	[1.310, 0, 0.000, 0.226, 0.152, 0.156, 1.0, 2, 0.26, 0.8],
-	[1.385, 0, 0.000, 0.206, 0.140, 0.146, 1.0, 1, 0.12, 0.9],
-	[1.448, 0, 0.002, 0.152, 0.108, 0.121, 1.15, 1],
+	[1.385, 0, 0.000, 0.211, 0.143, 0.150, 1.12, 1, 0.12, 0.9],
+	[1.448, 0, 0.002, 0.160, 0.110, 0.124, 1.4, 1],
 	[1.492, 0, 0.006, 0.099, 0.092, 0.098, 1.5, 0, 0.0, 0.85],
 	[1.522, 0, 0.006, 0.075, 0.098, 0.086, 1.9, 2, 0.14, 0.72],
-	[1.556, 0, 0.008, 0.078, 0.070, 0.094, 2.0, 0, 0.1, 0.78],
-	[1.622, 0, 0.010, 0.091, 0.050, 0.116, 2.0, 2],
-	[1.690, 0, 0.008, 0.090, 0.076, 0.116, 2.0, 2, -0.1],
+	[1.556, 0, 0.008, 0.077, 0.070, 0.090, 2.0, 0, 0.1, 0.78],
+	[1.622, 0, 0.010, 0.090, 0.050, 0.121, 2.0, 2],
+	[1.690, 0, 0.008, 0.090, 0.076, 0.124, 2.0, 2, -0.1],
 	[1.716, 0, 0.006, 0.085, 0.104, 0.110, 2.0, 0, -0.08],
 	[1.754, 0, 0.006, 0.068, 0.083, 0.090, 2.0, 2],
 	[1.780, 0, 0.006, 0.035, 0.044, 0.048, 2.0, 1]]
@@ -293,17 +293,17 @@ static func scarf(near: bool, part: float) -> RefCounted:
 	var out := Loft.new()
 	out.note = 1.0 if near else 0.0
 	out.tube(Loft.finer(HIJAB) if near else Loft.fewer(HIJAB), 24 if near else ROUND_FAR, part, TRUNK, {"low": "hollow", "high": "round", "least": 8})
-	# (Its edge goes up over the shoulders, and comes down to a corner before and behind.)
+	# (Its edge goes up over the shoulders, and comes down to a corner before and behind: person.gdshader's scarf_ends.)
 	for i in out.points.size():
 		var at: Vector3 = out.points[i]
 		if at.y < 1.44:
-			at.y += (0.062 * smoothstep(0.08, 0.20, absf(at.x)) - 0.030 * exp(-pow(at.x / 0.07, 2.0))) * smoothstep(1.44, 1.33, at.y)
+			at.y += (0.050 * smoothstep(0.08, 0.20, absf(at.x)) - 0.030 * exp(-pow(at.x / 0.07, 2.0))) * smoothstep(1.44, 1.33, at.y)
 			out.points[i] = at
 	if near:
 		# (It falls in folds from the chin, and crosses over on the chest.)
 		for i in out.points.size():
 			var p: Vector3 = out.points[i]
-			var low := smoothstep(1.53, 1.42, p.y)
+			var low := smoothstep(1.53, 1.42, p.y) if p.z < 0.0 else smoothstep(1.61, 1.46, p.y)
 			if low > 0.0:
 				var round_it := atan2(p.x, -p.z)
 				var fold := 0.0068 * sin(round_it * 8.0 + p.y * 16.0) + 0.002 * sin(round_it * 3.0 - p.y * 34.0)

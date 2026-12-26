@@ -39,7 +39,7 @@ uniform vec4 mood = vec4(0.0);
 uniform vec4 eyes = vec4(0.0);
 uniform float hairline = 1.0; // 0: there is no hair for the forehead to go over into
 // How the hair lies: x 0 down from the crown, 1 drawn back, 2 in curls, 3 matted; y how far the
-// temples have gone back, 1: the crown as well; z how much its locks stand out.
+// temples have gone back, 1: the crown as well; z how much its locks stand out; w 1: under a headscarf.
 uniform vec4 hair = vec4(0.0, 0.0, 1.0, 0.0);
 // How deep it folds: x the top, y what is below; what each is made of: z the top, w what is below (0
 // smooth, 1 twill, 2 knitted, 3 linen, 4 leather).
@@ -328,6 +328,11 @@ vec3 printed(vec3 color, vec3 p, float pixel) {
 }
 #endif
 
+// Where a headscarf ends on a body standing still (body_head.gd's scarf).
+float scarf_ends(float aside) {
+	return 1.310 + 0.050 * smoothstep(0.08, 0.20, aside) - 0.030 * exp(-pow(aside / 0.07, 2.0));
+}
+
 void fragment() {
 	float part = floor(UV.x);
 	float shade = clamp((fract(UV.x) - 0.05) / 0.9, 0.0, 1.0);
@@ -342,6 +347,10 @@ void fragment() {
 	float pixel = max(length(vec2(px.y, py.y)) + length(vec2(px.x, py.x)), 0.0002);
 	vec2 front = vec2(abs(p.x), p.y);
 	bool ahead = p.z < 0.0;
+	if (part == TOP && hair.w > 0.5 && p.y > scarf_ends(front.x) + 0.006) {
+		part = CLOTH; // (what of the top comes through a headscarf, as they move, is of the scarf)
+		sleeve = false;
+	}
 	vec3 color = skin_color.rgb;
 	float rough = 0.64;
 	float woman = step(0.5, looks.z);
@@ -366,7 +375,7 @@ void fragment() {
 		at = clamp(vec2((front.x + max(0.0, p.z + 0.055)) / 0.18, (1.80 - p.y) / 0.40), 0.003, 0.997);
 		across = vec3(sign(p.x), 0.0, step(-0.055, p.z));
 		depth = p.y > 1.5 ? 1.0 - 0.35 * woman : 1.0; // (a woman's is less deeply cut)
-	} else if (part == TOP || part == BOTTOM || (part == CLOTH && p.y < 1.60)) {
+	} else if (part == TOP || part == BOTTOM || (part == CLOTH && p.y < 1.68)) {
 		bool limb = sleeve || (part == BOTTOM && figure.w < 0.5);
 		bool hangs = part == CLOTH || (figure.w > 0.5 && p.y < 0.93);
 		vec2 from = p.xz - vec2(limb ? sign(p.x) * (sleeve ? 0.2 - 0.019 * woman : 0.093) : 0.0, 0.0);
@@ -379,7 +388,7 @@ void fragment() {
 			at.y = -p.y;
 			at.x += part == CLOTH ? 0.35 * p.y : 0.0;
 			grain = 0.0028;
-			depth *= part == CLOTH ? smoothstep(1.57, 1.45, p.y) : smoothstep(0.93, 0.72, p.y);
+			depth *= part == CLOTH ? (ahead ? smoothstep(1.57, 1.45, p.y) : smoothstep(1.67, 1.50, p.y)) : smoothstep(0.93, 0.72, p.y);
 		} else if (sleeve) {
 			picture = OF_SLEEVE;
 			at.y = clamp((1.42 - p.y) / 0.54, 0.003, 0.997);
@@ -657,9 +666,9 @@ void fragment() {
 				} else if (style == 1.0 || style == 3.0 || style == 7.0 || style == 11.0 || style == 17.0 || style == 19.0 || style == 20.0) {
 					// A collar, open at the neck, and buttons down the front.
 					float collar = p.y - (ahead ? 1.428 + 0.85 * abs(front.x - 0.036) : 1.466);
-					float low = style == 7.0 ? 1.385 : 1.418;
+					float low = style == 7.0 ? 1.385 : 1.412;
 					if (ahead) {
-						float neck = front.x - clamp((p.y - low) * (style == 7.0 ? 0.55 : 0.36), 0.0, 0.0285 - 0.004 * woman); // (no wider than the collar is open)
+						float neck = front.x - clamp((p.y - low) * (style == 7.0 ? 0.55 : 0.62), 0.0, 0.0325 - 0.004 * woman); // (no wider than the collar is open)
 						color = mix(color, style == 3.0 ? vec3(0.02) : bare * mix(0.86, 0.56, smoothstep(1.440, 1.474, p.y)), inside(neck, pixel) * step(low, p.y) * step(style, 19.5));
 						float buttoned = style == 11.0 ? step(1.330, p.y) : 1.0;
 						color *= 1.0 - 0.28 * inside(abs(front.x - 0.014) - 0.0010, pixel) * step(p.y, 1.42) * buttoned;

@@ -265,7 +265,7 @@ func _pavement() -> void:
 		for step in 50 + i * 13:
 			body.animate([1.4, 1.2, 0.0, 1.3][i % 4] if walks else 0.0, 1.0 / 60.0)
 		made.append(body)
-	await _look._wait(30)
+	await _look._wait(44)
 	var from := at + Vector3(-0.3, 1.70, -9.8)
 	for hour: float in [14.0, 20.5]:
 		_main.day_night.set_time(hour)

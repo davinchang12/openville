@@ -928,8 +928,8 @@ static func _top(woman: bool, top: String, tucked: bool, near: bool) -> Loft:
 				# (Behind the skin of the neck, which is round.)
 				# Only as wide as it is open there: beside that the cloth lies before the neck.
 				var throat := minf(0.0, 10.5 * p.x * p.x - 0.028)
-				var wide: float = minf((p.y - 1.385) * 0.55 if how["collar"] == "camp" else (p.y - 1.418) * 0.36, 0.0285)
-				p.z = lerpf(p.z, maxf(p.z, lerpf(throat, -0.076, smoothstep(1.472, 1.446, p.y))), smoothstep(wide + 0.009, wide + 0.002, absf(p.x)))
+				var wide: float = minf((p.y - 1.385) * 0.55 if how["collar"] == "camp" else (p.y - 1.412) * 0.62, 0.0325 - 0.004 * float(woman))
+				p.z = lerpf(p.z, maxf(p.z, lerpf(throat, -0.076, smoothstep(1.472, 1.446, p.y))), smoothstep(wide + 0.001, wide - 0.009, absf(p.x)))
 				out.points[n] = p
 	if open:
 		_opened(out, first, rows.size(), around, how["collar"] == "lapel")
@@ -1144,7 +1144,7 @@ static func _folded(out: Loft, neck: Array, kind: String) -> void:
 		var side := signf(wrapf(turn, -PI, PI))
 		# (Its ends lie against the neck: nobody looks in behind them.)
 		var close := Vector3(0, 0, 0.011) * smoothstep(1.05, 0.55, to_front)
-		lines[0].append(_at_neck(neck, turn, 0.95, -0.006) + close)
+		lines[0].append(_at_neck(neck, turn, 0.95, lerpf(-0.006, -0.022, tip)) + close)
 		lines[1].append(_at_neck(neck, turn, 0.93, stands * lerpf(1.0, 0.75, tip)) + close)
 		lines[2].append(_at_neck(neck, turn, 1.03, stands * lerpf(1.10, 0.82, tip)) + close * 0.6)
 		lines[3].append(_at_neck(neck, turn, 1.24, lerpf(-0.002, -0.006, tip)) + Vector3(side * 0.010, -0.004, -0.004) * tip)
