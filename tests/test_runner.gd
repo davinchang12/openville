@@ -3833,16 +3833,14 @@ func _run() -> void:
 	player.struck(Vector3(0, 0, 14), null)
 	await frames(5)
 	var inj_held_in_air: bool = GameState.carrying == "base.parcel_box"
-	while player.thrown and player._flying:
-		await get_tree().physics_frame
+	await _on_your_feet(true)
 	await frames(3)
 	var inj_parcel: Node3D = null
 	for item in get_tree().get_nodes_in_group("world_item"):
 		if String(item.key).begins_with("dyn:") and not item.is_queued_for_deletion() and _flat_distance(item.global_position, player.global_position) < 2.0:
 			inj_parcel = item
 	check(inj_held_in_air and GameState.carrying == "" and _count_dynamic_items() == inj_loose + 1 and inj_parcel != null and absf(inj_parcel.global_position.y - player.global_position.y) < 0.1, "what you carried lies on the ground where you landed")
-	while player.thrown:
-		await get_tree().physics_frame
+	await _on_your_feet()
 	GameState.put_down()
 	for item in get_tree().get_nodes_in_group("world_item"):
 		if String(item.key).begins_with("dyn:") and not inj_before.has(item):
@@ -3869,8 +3867,7 @@ func _run() -> void:
 	player._unhandled_input(inj_use)
 	await frames(3)
 	check(inj_reach and player.vehicle == null and player.focus == null, "tumbling you reach for nothing and get on nothing")
-	while player.thrown:
-		await get_tree().physics_frame
+	await _on_your_feet()
 	player.enter_vehicle(inj_scooter)
 	await frames(3)
 	player.struck(Vector3(14, 0, 0), null)
@@ -7389,6 +7386,18 @@ func _clear_ahead(who: Node3D, kept: String, aside := 7.0) -> void:
 		var along := to.dot(forward)
 		if other == who or along < -4.0 or along > 45.0 or (to - forward * along).length() > aside:
 			continue
+## Until you have got up from where you were thrown (or only landed). One long run never ended
+## and nobody knows where: a fall without an end is a failure that says so, not a wait.
+func _on_your_feet(landed := false) -> void:
+	var player: Node3D = _main.player
+	for i in 1200:
+		if not player.thrown or (landed and not player._flying):
+			return
+		await get_tree().physics_frame
+	check(false, "thrown, you come down and get up (%s after 20 s at %s, %s)" % ["still in the air" if player._flying else "still lying", player.global_position, player.velocity])
+	player.get_up()
+
+
 		if other.is_in_group("traffic"):
 			other.remove_from_group("traffic")
 			other.queue_free()
