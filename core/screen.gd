@@ -79,6 +79,9 @@ const FILLED_IN_FRONT := 0.85
 ## A picture that is late waits for the screen's next one, a sixtieth of a second later: so much of
 ## that (µs) may be filled as well, for nobody sees it. (Not all: past that it is later still.)
 const LATER := 5000.0
+## But that is for one that is late by itself. Where they take this many times as long as they should,
+## on average over the last ten or so, each makes the next one longer, and has to be got out of.
+const LATE_ON_AVERAGE := 1.05
 ## No more than so much of it counts as drawing: some devices wait for the screen in there.
 const DRAWN := 0.2
 ## A picture that came after this many times as long as it should: the one before it was late, and
@@ -88,6 +91,7 @@ const LATE := 1.25
 static var _begun := 0  # µs: when this picture was
 static var _begun_in := -1
 static var _is_late := false
+static var _behind := 1.0  # how many times as long pictures take as they should, on average
 static var _built := 0  # µs: when the last of those who build was done with this picture, or was told there is nothing left
 static var _drawing := 0  # µs: when that began to be drawn
 static var _after := 4000.0  # µs: how long all that comes after that takes, mostly the drawing
@@ -120,6 +124,7 @@ static func _on_begun() -> void:
 		return
 	var now := Time.get_ticks_usec()
 	_is_late = now - _begun > between * 1e6 * LATE
+	_behind = lerpf(_behind, minf((now - _begun) / (between * 1e6), 2.0), 0.1)
 	_begun = now
 	_begun_in = picture
 
@@ -141,7 +146,9 @@ static func left(filled := FILLED) -> float:
 	if not by_the_clock:
 		return between * 1e6 * filled
 	var takes := _after + Time.get_ticks_usec() - _begun
-	return between * 1e6 + LATER - takes if takes > between * 1e6 else between * 1e6 * filled - takes
+	if takes > between * 1e6 and not _is_late and _behind < LATE_ON_AVERAGE:
+		return between * 1e6 + LATER - takes
+	return between * 1e6 * filled - takes
 
 
 ## How long whoever builds bit by bit may do so in this picture (µs): what is left of it, but no more
