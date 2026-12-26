@@ -10,6 +10,13 @@ const EARLY := 0.004
 ## How far apart the pictures come for now (s).
 static var between := 1.0 / 60.0
 
+## How many steps the game takes in a second: a picture shows no more than the last of those
+## since the one before it, so where there are half as many pictures half as many steps will do.
+## (tests/parts/steps.gd: what is driven and who walks and jumps end up where they did.)
+const STEPS := 60
+const STEPS_HALVED := 30
+static var steps := STEPS
+
 ## Whether whoever is too far off for anyone to tell does less often what they do (cars
 ## between two pictures, people in every other one): on the steps of core/quality.gd for
 ## devices that need it.
@@ -252,11 +259,23 @@ static func pace(most: int) -> float:
 		Engine.max_fps = 0
 		between = apart(most, float(JavaScriptBridge.eval("window.openville ? openville.refresh() : 60", true)))
 		JavaScriptBridge.eval("window.openville && (openville.apart = %f)" % (between * 1000.0), true)
+		step_by_the_picture()
 		return between
 	Engine.max_fps = most
 	var screen := DisplayServer.screen_get_refresh_rate()
 	between = maxf(1.0 / most, 1.0 / (screen if screen > 0.0 else 60.0))
+	step_by_the_picture()
 	return between
+
+
+## As many steps as go with pictures so far apart.
+static func step_by_the_picture() -> void:
+	steps = STEPS if between * STEPS < 1.5 else STEPS_HALVED
+	Engine.physics_ticks_per_second = steps
+	if OS.has_feature("web") or OS.has_feature("mobile"):
+		# With fewer than 20 pictures a second (15 where 30 are the most) the game goes slower. Were
+		# it to catch up, the steps it has to catch up with would themselves cost it more pictures.
+		Engine.max_physics_steps_per_frame = 3 if steps == STEPS else 2
 
 
 ## A page can only make a picture at every turn of the screen, or at every second, third...
