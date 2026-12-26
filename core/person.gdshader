@@ -307,14 +307,15 @@ void fragment() {
 		// Cloth creases where the body bends: at the waist and an elbow, at a knee, over a shoe.
 		float bend = part == TOP ? exp(-pow((p.y - 1.09) / 0.07, 2.0)) + step(0.15, front.x) * exp(-pow((p.y - 1.15) / 0.05, 2.0))
 				: exp(-pow((p.y - 0.48) / 0.06, 2.0)) + exp(-pow((p.y - 0.11) / 0.05, 2.0)) + 0.8 * exp(-pow((p.y - 0.87) / 0.035, 2.0));
-		float crease = 1.0 - abs(sin(p.y * 47.0 - p.x * 19.0 + p.z * 26.0 + 1.1 * sin(p.x * 23.0 + p.y * 9.0)));
+		float own = dot(top_color.rgb + skin_color.rgb, vec3(17.0, 29.0, 11.0)) + figure.x * 300.0; // (nobody's creases are another's)
+		float crease = 1.0 - abs(sin(p.y * (41.0 + 9.0 * sin(own)) - p.x * 19.0 * cos(own * 3.0) + p.z * 26.0 + own + 1.1 * sin(p.x * 23.0 + p.y * 9.0 + own * 2.0)));
 		color *= 1.0 - 0.15 * crease * crease * min(bend, 1.0);
 		if (part == BOTTOM) {
 			color *= 1.0 + 0.14 * exp(-pow((p.y - 0.70) / 0.12, 2.0)) * smoothstep(0.02, 0.07, -p.z);
 			color *= 1.0 - 0.3 * inside(abs(p.y - 0.075) - 0.0012, pixel);
 			// The seam down the side, and a pocket.
 			color *= 1.0 - 0.14 * inside(abs(p.z - 0.004) - 0.0011, pixel) * step(0.120, front.x);
-			color *= 1.0 - (ahead ? 0.28 * fold(front, vec2(0.092, 1.020), vec2(0.150, 0.925), max(pixel, 0.0026)) : 0.0);
+			color *= 1.0 - (ahead && !(looks.x < 0.5 && cut.z > 0.0) ? 0.28 * fold(front, vec2(0.092, 1.020), vec2(0.150, 0.925), max(pixel, 0.0026)) : 0.0);
 #ifndef DRESSED
 			if (looks.x > 4.5 && looks.x < 6.5) {
 				// A band that shines back in a headlight, round each shin.

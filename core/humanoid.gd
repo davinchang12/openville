@@ -61,6 +61,9 @@ var heading := 0.0
 ## and turning have weight. For whoever has a speed of their own that changes: the player.
 var lean := Vector2.ZERO
 var twist := 0.0
+## Leans and turns of itself with how it goes, seen close by. (Not you: your weight is
+## core/player.gd's.)
+var weighs := true
 ## How fast the legs take up a new speed (m/s each second).
 var pick_up := PICK_UP
 ## Arms held forward, holding something in front of the chest.
@@ -250,6 +253,10 @@ var _how := {}
 ## Whether they are drawn as somebody close by, and what is still being made of that.
 var _close := false
 var _nearer: Body.Near
+## Which way they faced and how fast they went a moment ago, and the push of a start or a stop.
+var _faced := NAN
+var _went := 0.0
+var _push := 0.0
 
 
 func configure(p_shirt: String, p_pants: String, p_skin: String, p_hijab := false) -> void:
@@ -351,6 +358,10 @@ func be_close(on: bool) -> void:
 		return
 	_close = on
 	_nearer = null
+	if not on and weighs:
+		lean = Vector2.ZERO
+		twist = 0.0
+		_faced = NAN
 	if _mesh:
 		_show_mesh()
 
@@ -917,6 +928,8 @@ func animate(speed: float, delta: float) -> void:
 		var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
 		var far := camera.get_global_position().distance_to(get_global_position()) if camera else 0.0
 		_every = 1 if far < FAR[0] else (2 if far < FAR[1] else 3)
+	if _close and weighs:
+		_carry_weight(speed, delta)
 	_pace = move_toward(_pace, speed, pick_up * delta)
 	if (_pace > RUNS) != _runs:
 		_runs = not _runs
@@ -1005,6 +1018,20 @@ func animate(speed: float, delta: float) -> void:
 		_to[Body.HEAD] = _to[Body.HEAD] * Quaternion(Vector3.UP, twist * 0.45)
 	_hold()
 	_show()
+
+
+## Into a turn with the shoulders first, forward into the first step, back on the heels to stop.
+func _carry_weight(speed: float, delta: float) -> void:
+	var faces := global_rotation.y
+	var rate := 0.0 if is_nan(_faced) else clampf(wrapf(faces - _faced, -PI, PI) / delta, -5.0, 5.0)
+	_faced = faces
+	_push = clampf(_push * exp(-delta * 5.0) + (_went - speed) * 0.075, -0.13, 0.11)
+	_went = speed
+	var to := Vector2(_push, clampf(rate * speed * 0.030, -0.13, 0.13))
+	lean = lean.move_toward(to, delta * 0.9)
+	if to.length() < 0.004 and lean.length() < 0.004:
+		lean = Vector2.ZERO
+	twist = move_toward(twist, clampf(rate * 0.15, -0.45, 0.45), delta * 2.2)
 
 
 ## Posed for this picture already (you take several steps in one), or out of it: the time goes

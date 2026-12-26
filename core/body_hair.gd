@@ -137,11 +137,11 @@ const DRAWN_UP := {"rows": [[0.0, 0, 360, 28], [0.34, 0, 360, 18]], "to": Vector
 const STYLES := {
 	"short": {"cap": "short", "far": ["short", ""], "combs": [SIDES,
 		{"rows": [[0.50, 40, 320, 13], [0.72, 0, 360, 12], [0.92, 0, 360, 7]], "go": Vector3(0.9, 0.0, -0.25), "part": -0.035, "long": 0.062, "wide": 0.032, "thick": 0.007, "lift": 0.010, "wild": 0.25, "steps": 4},
-		{"rows": [[0.06, -52, 52, 9], [0.30, -46, 46, 8]], "go": Vector3(0.75, 0.75, 0.15), "part": -0.035, "long": 0.060, "wide": 0.027, "thick": 0.008, "lift": 0.013, "wild": 0.25, "steps": 4}]},
+		{"rows": [[0.03, -56, 56, 15], [0.20, -50, 50, 11], [0.38, -46, 46, 8]], "go": Vector3(0.75, 0.75, 0.15), "part": -0.035, "long": 0.058, "wide": 0.021, "thick": 0.007, "lift": 0.012, "wild": 0.45, "steps": 4}]},
 	"crop": {"cap": "crop", "far": ["crop", ""], "combs": []},
 	"textured": {"cap": "short", "far": ["short", ""], "combs": [SIDES,
 		{"rows": [[0.46, 30, 330, 13], [0.68, 0, 360, 13], [0.90, 0, 360, 8]], "go": Vector3(0.1, 0.25, -0.8), "long": 0.058, "wide": 0.024, "thick": 0.009, "lift": 0.017, "wild": 0.7, "out": 0.25, "keeps": 0.75, "steps": 4},
-		{"rows": [[0.16, -58, 58, 11], [0.36, -50, 50, 9]], "go": Vector3(0.25, -0.35, -0.8), "long": 0.052, "wide": 0.023, "thick": 0.008, "lift": 0.014, "drop": 0.22, "wild": 0.5, "steps": 4, "loose": true}]},
+		{"rows": [[0.14, -58, 58, 13], [0.36, -50, 50, 9]], "go": Vector3(0.25, -0.35, -0.8), "long": 0.052, "wide": 0.023, "thick": 0.008, "lift": 0.014, "drop": 0.22, "wild": 0.5, "steps": 4, "loose": true}]},
 	"swept": {"cap": "swept", "far": ["swept", ""], "combs": [
 		{"rows": [[0.02, 62, 298, 15], [0.26, 52, 308, 15]], "go": Vector3(0.0, -0.35, 1.0), "long": 0.058, "wide": 0.030, "thick": 0.005, "lift": 0.004, "steps": 4, "low": true},
 		{"rows": [[0.04, -56, 56, 10], [0.28, -50, 50, 9], [0.55, -60, 60, 8], [0.80, -90, 90, 6]], "go": Vector3(0.12, 0.65, 0.8), "long": 0.105, "wide": 0.031, "thick": 0.009, "lift": 0.024, "wild": 0.12, "steps": 6}]},
@@ -449,11 +449,11 @@ static func beard(part_of_body: float) -> RefCounted:
 				var across := down.cross(n).normalized()
 				var held := Loft.hold(TRUNK, 2.0)
 				var first: int = out.points.size()
-				var long := dice.randf_range(0.022, 0.032)
+				var long := dice.randf_range(0.022, 0.034)
 				for k in 3:
 					var on := k / 2.0
 					var at := p + down * long * on + n * (0.001 + 0.007 * sin(PI * minf(1.0, on + 0.25)))
-					var wide := 0.020 * (1.0 - 0.55 * on)
+					var wide := 0.021 * (1.0 - 0.80 * on * on)
 					for edge: float in [-0.5, 0.0, 0.5]:
 						out.point(at + across * edge * wide + n * (0.0025 if edge == 0.0 else -0.0015), part_of_body, 0.92, held)
 						out.normals.append((n + across * edge).normalized())
