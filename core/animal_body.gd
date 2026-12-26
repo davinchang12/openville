@@ -154,7 +154,10 @@ func act(what: StringName, speed: float, delta: float, close := true) -> void:
 		_now = _now.duplicate()  # (it was the table's own)
 		_spread_wings(what == &"fly" or what == &"glide")
 	if _slackens():
-		_share = minf(_share + delta / SLACKENS, 0.999)
+		# (Only once it is out of what it did: joints half way there roll each by another turn, and it
+		# would leave the ground.)
+		if _changing <= 0.0:
+			_share = minf(_share + delta / SLACKENS, 0.999)
 	elif what == &"fly":
 		_share = fposmod(_share + delta * motion.beats, 1.0)
 	else:
