@@ -17,7 +17,7 @@ class Shapes extends EditorExportPlugin:
 		if went != 0 or not FileAccess.file_exists(made):
 			push_error("The shapes were not made, so the game works them out as it is played:\n" + "\n".join(said))
 			return
-		print("\n".join(said).strip_edges().get_slice("[shapes]", 1))
+		print("[shapes]" + "\n".join(said).strip_edges().get_slice("[shapes]", 1))  # (pages.yml looks for it)
 		add_file(FILE, FileAccess.get_file_as_bytes(made), false)
 		DirAccess.remove_absolute(made)
 

@@ -7,6 +7,7 @@ const CarPaint := preload("res://core/car_paint.gd")
 const Plants := preload("res://core/plants.gd")
 const KeptShapes := preload("res://core/kept_shapes.gd")
 const Recipe := preload("res://core/recipe.gd")
+const Model := preload("res://core/model.gd")
 const ShaderWarmth := preload("res://core/shader_warmth.gd")
 const VehicleSecurity := preload("res://core/vehicle_security.gd")
 
@@ -70,10 +71,32 @@ func _kept(t: Node) -> void:
 			done = recipe.advance(1)
 			longest = maxi(longest, Time.get_ticks_usec() - clock)
 		var off := _difference(worked_out[i].out, recipe.out)
+		var shadow := _shadow_of(worked_out[i].out)
+		t.check(_shadow_of(recipe.out) == shadow and (shadow[0] > 0) == (Content.bodywork(models[i]) != ""), "and throws the same shadow where there are any (%s, worked out %s)" % [_shadow_of(recipe.out), shadow])
 		t.check(not kept.is_empty() and off == "", "a model that was worked out before is the same read from the file (%d bytes, the longest piece %.1f ms) %s" % [kept.size(), longest / 1000.0, off])
 	t.check(KeptShapes.of(Content.vehicles["base.van"]["model"], 1.0).is_empty() and KeptShapes.of(models[0], -1.0).is_empty(), "and nobody is given the shape of another model, or of one with its driver on the other side")
 	KeptShapes.open(KeptShapes.FILE)
 	DirAccess.remove_absolute(FILE)
+
+
+## What throws the shadow of a model on the high tier: [how many points it has, up to how far off it is
+## there, the box round it, and how many of its other meshes throw one of their own].
+func _shadow_of(recipe: Dictionary) -> Array:
+	var high := Materials.high_quality
+	Materials.high_quality = true
+	var model := Model.new()
+	model.setup(recipe)
+	Materials.high_quality = high
+	var out := [0, 0.0, AABB(), 0]
+	for one: GeometryInstance3D in model.get_children():
+		if one.name == "Shade":
+			out[0] = Recipe.points_of(one.mesh)[Mesh.ARRAY_VERTEX].size()
+			out[1] = one.visibility_range_end
+			out[2] = one.custom_aabb
+		elif one.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			out[3] += 1
+	model.free()
+	return out
 
 
 ## In what two recipes differ, in words. "": in nothing.

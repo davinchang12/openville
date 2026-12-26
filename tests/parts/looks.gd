@@ -130,6 +130,8 @@ func _parked(world: Node) -> void:
 	parked.forget_bays()
 	for k in 3:
 		parked.add_bay(Transform3D(Basis(), Vector3(56.95, 0, 18.0 + k * 6.0)), "base.hatchback", "red", "bay:test%d" % k)
+	var high := Materials.high_quality
+	Materials.high_quality = true  # (where they throw shadows)
 	var many := func() -> int:
 		return parked._drawn.values().reduce(func(sum: int, one: MultiMeshInstance3D) -> int: return sum + one.multimesh.visible_instance_count, 0)
 	while not parked.make_next():
@@ -137,6 +139,9 @@ func _parked(world: Node) -> void:
 	_t.check(parked._drawn.size() == 1 and many.call() == 0, "what parked cars look like from afar is made before there are any to be seen (%d, %d to be seen)" % [parked._drawn.size(), many.call()])
 	parked.settle(Vector3(56.95, 2.0, 104.0))
 	_t.check(parked._real.is_empty() and many.call() == 3 and parked._drawn.size() == 1, "from afar parked cars are one draw (%d in %d)" % [many.call(), parked._drawn.size()])
+	var shades: Array = parked._shades.values().map(func(one: MultiMeshInstance3D) -> int: return one.multimesh.visible_instance_count if one.visible else 0)
+	_t.check(parked._shades.keys() == ["base.hatchback"] and shades == [3], "and all of a kind throw their shadows in one, also those made before they were to be seen (%s: %s)" % [parked._shades.keys(), shades])
+	Materials.high_quality = high
 	parked.settle(Vector3(56.95, 2.0, 24.0))
 	var cars: Array = parked._real.values()
 	_t.check(cars.size() == 3 and many.call() == 0 and cars.all(func(car: Node3D) -> bool: return car.parked_by_owner()), "and near you vehicles, somebody else's (%d, %d still drawn)" % [cars.size(), many.call()])
