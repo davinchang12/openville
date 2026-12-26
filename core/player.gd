@@ -56,6 +56,7 @@ const DROWN_PER_SECOND := 8.0
 const WADE_SLOWEST := 0.45
 const Humanoid := preload("res://core/humanoid.gd")
 const Injury := preload("res://core/injury.gd")
+const Trunks := preload("res://core/trunks.gd")
 const Boat := preload("res://core/boat.gd")
 const Screen := preload("res://core/screen.gd")
 const HEIGHT := 1.8
@@ -158,6 +159,7 @@ var _jump_asked := 10.0  # seconds since
 var _sprang := false  # off the ground by a jump, not over an edge
 var _sea: Node3D
 var _sea_looked := false
+var _in_leaves := false
 var phone: Control  # core/phone.gd: open, a gamepad's buttons are for it
 static var _glow: StandardMaterial3D
 
@@ -165,7 +167,7 @@ static var _glow: StandardMaterial3D
 func _ready() -> void:
 	add_to_group("player")
 	collision_layer = 2
-	collision_mask = 1 | 4 | 8
+	collision_mask = 1 | 4 | 8 | Trunks.LAYER
 	floor_snap_length = 0.3
 
 	var capsule := CapsuleShape3D.new()
@@ -256,12 +258,13 @@ func _physics_process(delta: float) -> void:
 		elif aiming:
 			move_speed = AIM_SPEED
 		# Wading: the deeper the water, the slower the going.
-		move_speed *= lerpf(1.0, WADE_SLOWEST, clampf(deep / SWIM_DEPTH, 0.0, 1.0))
+		move_speed *= lerpf(1.0, WADE_SLOWEST, clampf(deep / SWIM_DEPTH, 0.0, 1.0)) * _through_leaves(moving)
 		if running:
 			GameState.drain_energy(RUN_ENERGY_PER_SECOND * run_cost * delta)
 
 	var was := Vector2(get_velocity().x, get_velocity().z)
-	_gather(Vector2(direction.x, direction.z), move_speed, delta)
+	var goes := Trunks.along(get_global_position(), direction, 0.45) if moving and is_on_floor() else direction
+	_gather(Vector2(goes.x, goes.z), move_speed, delta)
 	if swimming:
 		# Afloat: no gravity and no jumping. The body is drawn to where it floats, fast
 		# enough to come up from the bottom and soft enough to bob after a plunge.
@@ -305,6 +308,15 @@ func _physics_process(delta: float) -> void:
 			_model.animate(ground_speed, delta)
 	_footsteps(ground_speed if deep < 0.3 else 0.0, delta)
 	update_focus()
+
+
+## Through a bush or a sapling you go more slowly: what share of your pace is left.
+func _through_leaves(moving: bool) -> float:
+	var left := Trunks.through(global_position)
+	if left < 1.0 and moving and not _in_leaves:
+		Audio.play_at("sounds/swish.wav", global_position, -18.0, randf_range(0.55, 0.7))
+	_in_leaves = left < 1.0
+	return left
 
 
 ## Where the keys or the stick want to go, as the camera sees it: flat, up to 1 long.
@@ -429,7 +441,7 @@ func fits(feet: Vector3, height := HEIGHT) -> bool:
 	body.height = height - 0.35
 	query.shape = body
 	query.transform = Transform3D(Basis.IDENTITY, feet + Vector3.UP * (0.35 + body.height * 0.5))
-	query.collision_mask = 1 | 4
+	query.collision_mask = 1 | 4 | Trunks.LAYER
 	query.exclude = [get_rid()]
 	return get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
 
@@ -1075,7 +1087,7 @@ func exit_vehicle() -> void:
 		# side into the water.
 		var landing := _landing_near(v)
 		if landing != Vector3.INF:
-			step_off = landing
+			step_off = Trunks.beside(landing)
 		else:
 			# Afloat where it is deep enough; in the shallows, on the bottom (1.35 m
 			# down would be inside the sea floor there).
@@ -1084,9 +1096,12 @@ func exit_vehicle() -> void:
 			var bottom := get_world_3d().direct_space_state.intersect_ray(query)
 			if not bottom.is_empty():
 				step_off.y = bottom["position"].y + 0.1
+	elif Trunks.taken(step_off):
+		var other: Vector3 = v.global_position - v.global_transform.basis.x * clear + Vector3.UP * 0.2
+		step_off = Trunks.beside(step_off) if Trunks.taken(other) else other
 	v.driver = null
 	vehicle = null
-	# Step off on the right-hand side of the vehicle.
+	# Step off on the right-hand side of the vehicle (the other one, where a tree is there).
 	global_position = step_off
 	_model.rotation = Vector3(0.0, v.rotation.y, 0.0)
 	_model.set_pose("stand")

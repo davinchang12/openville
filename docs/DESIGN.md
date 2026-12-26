@@ -56,6 +56,8 @@ A region can ask for level yards beside those roads (`"world.yards"`: `{id: {"si
 
 Terrain streams in 256 m tiles: a coarse version of every tile (one vertex every 16 m) is built at start for the horizon; the 3x3 tiles around the player are rebuilt in detail (one vertex every 4 m) with collision and trees, computed on a worker thread.
 
+What grows there is in the way (`core/trunks.gd`). A plant's file says how: `"solid"` (how thick its trunk is, and up to where), `"lies"` (a fallen one: from where to where along it), `"gives"` (how wide a bush or a sapling is, and what share of the speed it costs to run it down). A trunk has a shape only while something that moves is near it; for shots, looks and whoever walks, the list of where they stand will do. No tree stands on the line of a race once it is laid.
+
 ## Architecture
 
 ```text
@@ -140,6 +142,7 @@ core/
   terrain.gd       terrain streaming: coarse tiles everywhere, detailed tiles near the player, and a patch of ground at once where one of those is late
   terrain_tile.gd  one tile of the ground being worked out: whole on a worker thread, or a few rows a frame in the browser
   plants.gd        what grows on the island, from content/base/plants: a kind of tree is one mesh close by, and from afar all kinds together are one draw
+  trunks.gd        which trunks, fallen ones and boulders are in the way of whom: shapes near what moves, a way round them for whoever walks or drives off the road, and what a shot or a look meets
   undergrowth.gd   grass, ferns, palmettos, flowers, reeds and stones about you: a fixed number of each in a window that goes with the eye, put in their places by the graphics card
   roadside.gd      beside the roads out of town: rails at bends and drops, reflector posts, a power line, fences along fields, boards that say where a road goes
   quality.gd       how much is drawn: a table of steps from an old phone to a good laptop, the step a device starts on, and going down or up by how long its frames take
@@ -223,6 +226,7 @@ core/
   description.gd   someone as seen from outside (shirt, on foot or in which vehicle, which way): what an officer sees, and what the police know
   person.gd        everyone on foot who is not you: one script, a role each (pedestrian, officer, clerk) that is data: how they start out and what they may do after what; a clerk has a place of their own, behind a till; a driver is data on their car until they get out
   camera_rig.gd    the camera: styles (behind, aim, first person, cinematic) and the views one key goes through
+  camera_wood.gd   the camera behind you in a wood: past the trunks, under the crowns, and bushes it stands in are drawn in
   cockpit.gd       a car from its driver's seat, measured from its shell and there only while the camera is in it
   systems.gd       what the world runs besides itself, by name: `setup(world)`, and `save()`/`restore()` where there is something to keep
   climbing.gd      over, up and down things, found by rays against the shapes there are: vault, climb, hang, ladders

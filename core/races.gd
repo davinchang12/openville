@@ -154,6 +154,8 @@ func course_of(id: String) -> RefCounted:
 	if not _courses.has(id):
 		var made := Course.new()
 		_courses[id] = made if made.lay(world, Content.kinds("races")[id]) else null
+		if _courses[id] and world.terrain:
+			world.terrain.cut(made.strips())
 	return _courses[id]
 
 

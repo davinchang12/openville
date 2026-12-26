@@ -175,7 +175,7 @@ func _stand_somewhere() -> void:
 			var gap := _flat(spot["at"], here)
 			if spot["place"] != "corner" or gap < SET_UP.x or gap > SET_UP.y or turf_at(spot["at"], person.block) != gang:
 				continue
-			if camera and camera.is_position_in_frustum(spot["at"]) and gap < 75.0 and world.wanted._clear_line(here, spot["at"]):
+			if camera and camera.is_position_in_frustum(spot["at"]) and gap < 75.0 and world.wanted._clear_line(here, spot["at"], false):
 				continue
 			stand_at(gang, spot["at"], scenarios._inward(person._ring_points(person.block), spot["side"]), false)
 			return

@@ -25,6 +25,7 @@ extends Node3D
 
 const Humanoid := preload("res://core/humanoid.gd")
 const CityPlan := preload("res://core/city_plan.gd")
+const Trunks := preload("res://core/trunks.gd")
 const Injury := preload("res://core/injury.gd")
 const Crimes := preload("res://core/crimes.gd")
 const PierBuilder := preload("res://core/pier_builder.gd")
@@ -640,21 +641,27 @@ func _look_there() -> void:
 		rotation.y = float(face)
 
 
-## A step towards a point. True: there. Where there is nothing to stand on ahead (deep
-## water) this is as far as they get.
+## From the middle of someone to their shoulder, as a trunk has it (m).
+const WIDE := 0.3
+
+
+## A step towards a point, round the trunks on the way. True: there. Where there is nothing to
+## stand on ahead (deep water) this is as far as they get.
 func _step_to(point: Vector3, pace: float, delta: float) -> bool:
 	var to := Vector3(point.x - get_position().x, 0.0, point.z - get_position().z)
 	var gap := to.length()
 	var step := pace * delta
 	_body.animate(pace, delta)
-	if gap <= maxf(step, 0.03):
-		return true
-	var next := get_position() + to / gap * step
+	if gap <= maxf(step, 0.03) or (gap < Trunks.LOOKS and Trunks.taken(point, WIDE)):
+		return true  # (or as near as a trunk that stands there lets them)
+	to = Trunks.past(get_position(), to / gap * step, WIDE, gap, get_instance_id())
+	var next := get_position() + to
 	var ground := _footing(next)
 	if is_nan(ground):
 		return true
 	position = Vector3(next.x, ground, next.z)
-	rotation.y = atan2(-to.x, -to.z)
+	if to != Vector3.ZERO:
+		rotation.y = atan2(-to.x, -to.z)
 	return false
 
 
@@ -703,7 +710,7 @@ func hear(where: Vector3, called := false) -> void:
 		return
 	var to := Vector3(where.x - position.x, 0.0, where.z - position.z)
 	var nearer := position + to.normalized() * clampf(to.length() - 2.0, 0.0, 3.0)
-	do({"way": [nearer] if _wanted._clear_line(global_position, nearer) else [], "face": where, "seconds": 2.5})
+	do({"way": [nearer] if _wanted._clear_line(global_position, nearer, false) else [], "face": where, "seconds": 2.5})
 
 
 ## Whoever answers for what people do about what they see, or null.
@@ -931,7 +938,7 @@ func _short_of_walls(toss: Vector3) -> Vector3:
 		return toss
 	var from := global_position + Vector3.UP * 0.9
 	var along := flat.normalized()
-	var wall := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + along * (reach + 0.5), 1))
+	var wall := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + along * (reach + 0.5), 1 | Trunks.LAYER))
 	if wall.is_empty():
 		return toss
 	var room := maxf(0.0, from.distance_to(wall["position"]) - 0.5)
@@ -1083,7 +1090,7 @@ func _brawl(delta: float) -> bool:
 				if _swing <= 0.0 and to_foe.length() < BLOW_REACH:
 					_land_a_blow()
 			if to_foe.length() > 1.1:
-				var next := position + to_foe.normalized() * 3.5 * delta
+				var next := position + Trunks.past(position, to_foe.normalized() * 3.5 * delta, WIDE, to_foe.length(), get_instance_id())
 				var y := _footing(next)
 				if is_nan(y):
 					_body.animate(0.0, delta)  # the water's edge: shout from here
@@ -1313,8 +1320,10 @@ func _process(delta: float) -> void:
 					plan_crossing(options[randi() % options.size()])
 		here = get_position()
 	else:
-		here += to_target.normalized() * step
-		rotation.y = atan2(-to_target.x, -to_target.z)
+		to_target = to_target.normalized() * step if not _abroad else Trunks.past(was, to_target.normalized() * step, WIDE, to_target.length(), get_instance_id())
+		here += to_target
+		if to_target != Vector3.ZERO:
+			rotation.y = atan2(-to_target.x, -to_target.z)
 	here.y = _ground_y(here)
 	position = here
 	# (Left out of town, by a chase or a fight or a throw or a car, the way home is over
@@ -1442,9 +1451,11 @@ func _chase(delta: float) -> void:
 			_body.animate(0.0, delta)
 		return
 	var step := minf(CHASE_SPEED * delta, to_next.length())
-	var next := get_position() + to_next.normalized() * step
+	to_next = Trunks.past(get_position(), to_next.normalized() * step, WIDE, to_next.length(), get_instance_id())
+	var next := get_position() + to_next
 	var y := _footing(next)
-	_face(to_next)
+	if to_next != Vector3.ZERO:
+		_face(to_next.normalized())
 	if is_nan(y):
 		_body.animate(0.0, delta)  # the water's edge: as far as an officer goes
 		return
@@ -1479,7 +1490,7 @@ func _search_spot_now(delta: float) -> Vector3:
 			var out: float = _wanted.search_radius() * sqrt(float((dice / 3600) % 1000) / 1000.0)
 			var spot := at + Vector3(cos(turn), 0.0, sin(turn)) * out
 			if _can_go(at, spot):
-				_search_spot = spot
+				_search_spot = Trunks.beside(spot)
 				break
 		_search_left = SEARCH_EACH
 	return _search_spot
@@ -1511,7 +1522,7 @@ func _arrest(delta: float, player: Node3D) -> void:
 ## the pier. So an officer goes round a building, and round water by the bridge.
 func _plan_route(goal: Vector3) -> Array[Vector3]:
 	_asked_the_ways = false
-	var clear: bool = _wanted._clear_line(global_position, goal)
+	var clear: bool = _wanted._clear_line(global_position, goal, false)
 	var ahead := _as_far_as(global_position, goal) if clear else global_position
 	var ways: RefCounted = _wanted.world.get("ways_on_foot")
 	if ways == null or (clear and (ahead == goal or _flat(global_position, ahead) > SIGHT - WALK_CHECK)):
@@ -1553,7 +1564,7 @@ func _plan_route(goal: Vector3) -> Array[Vector3]:
 ## them at head height, and something to stand on at every step. Further than SIGHT the
 ## answer is no, unlooked: the points of a way are closer together than that.
 func _can_go(from: Vector3, to: Vector3) -> bool:
-	return _flat(from, to) <= SIGHT and _wanted._clear_line(from, to) and _as_far_as(from, to) == to
+	return _flat(from, to) <= SIGHT and _wanted._clear_line(from, to, false) and _as_far_as(from, to) == to
 
 
 ## How far along the straight line from one place to another there is something to

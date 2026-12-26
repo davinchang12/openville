@@ -9,6 +9,7 @@ const MeshBatcher := preload("res://core/mesh_batcher.gd")
 const CityShapes := preload("res://core/city_shapes.gd")
 const StreetKit := preload("res://core/street_kit.gd")
 const Posters := preload("res://core/posters.gd")
+const Trunks := preload("res://core/trunks.gd")
 
 ## "box": how big it is for bumping into, standing on the ground.
 const KINDS := {
@@ -34,7 +35,7 @@ func setup(p_kind: String, pos: Vector3, yaw: float) -> void:
 	name = kind.capitalize()
 	add_to_group("prop")
 	collision_layer = 8
-	collision_mask = 1 | 4 | 8
+	collision_mask = 1 | 4 | 8 | Trunks.LAYER
 	var looks: Dictionary = KINDS.get(kind, KINDS["bin"])
 	mass = float(looks["mass"])
 	freeze = true
@@ -150,6 +151,6 @@ func knock(velocity: Vector3, at: Vector3) -> void:
 		# Debris from now on: it tumbles on the ground but nothing drives into it again.
 		# (A car resting on a tumbling bin pushed it, and it the car, up into the sky.)
 		collision_layer = 16
-		collision_mask = 1
+		collision_mask = 1 | Trunks.LAYER
 		Audio.play_at("sounds/crash.wav", global_position, -14.0, 1.6)
 	apply_impulse(flat * mass * 0.5 + Vector3.UP * mass * 2.0, at - global_position + Vector3.UP * 0.6)

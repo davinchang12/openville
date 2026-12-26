@@ -5,6 +5,8 @@ extends Node
 ## up to is a move of its own, as the moment offers: a kick that sends them off, a throw past
 ## you when another is close, a knee when there is a wall at their back.
 
+const Trunks := preload("res://core/trunks.gd")
+
 const REACH := 7.0
 ## With nobody after you, whom you look at this near (m).
 const PICKS := 4.5
@@ -101,7 +103,7 @@ func ends(target: Node3D, harm: float) -> bool:
 func finish(target: Node3D, armed: bool) -> void:
 	var away := ((target.global_position - player.global_position) * Vector3(1, 0, 1)).normalized()
 	var chest := target.global_position + Vector3.UP * 1.1
-	var wall := not player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(chest, chest + away * WALL, 1)).is_empty()
+	var wall := not player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(chest, chest + away * WALL, 1 | Trunks.LAYER)).is_empty()
 	var others := _after_you().size() > 1
 	ended_with = "swing" if armed else "knee" if wall else "throw" if others and ended_with != "throw" else "kick"
 	if not armed:

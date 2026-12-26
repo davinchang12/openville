@@ -9,7 +9,7 @@ extends "res://tests/test_runner.gd"
 ## Those that take long (s, on a machine of CI's), so that no share gets all of them. The others
 ## take about OTHERS. Rough will do: with a new one a share is only a little longer.
 const LONG := {"games": 350, "pastimes": 320, "street_life": 230, "air": 215, "sea": 215, "passenger": 170, "with_city": 170, "story": 140,
-		"police": 135, "wild": 130, "camera": 115, "weather": 105, "city": 110, "events": 105, "chase": 100, "cars": 90, "guns": 85, "arms": 85, "leads": 80, "missions": 70}
+		"police": 135, "wild": 130, "camera": 115, "weather": 105, "city": 110, "events": 105, "chase": 100, "trees": 100, "cars": 90, "guns": 85, "arms": 85, "leads": 80, "missions": 70}
 const OTHERS := 20
 
 func _run() -> void:

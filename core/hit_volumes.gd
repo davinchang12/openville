@@ -9,9 +9,10 @@ extends RefCounted
 ## line costs nothing, and someone lying down is hit lying down.
 
 const Body := preload("res://core/body_mesh.gd")
+const Trunks := preload("res://core/trunks.gd")
 
-## Buildings, terrain and items; what stands on the pavement.
-const SOLID := 1 | 8
+## Buildings, terrain and items; what stands on the pavement; trunks.
+const SOLID := 1 | 8 | Trunks.LAYER
 ## [the bone, from and to along it (m), how thick, which part of someone that is].
 const CAPSULES := [
 	[Body.HEAD, Vector3(0, 0.055, -0.004), Vector3(0, 0.185, -0.002), 0.108, &"head"],
@@ -51,6 +52,9 @@ static func ray(world: Node3D, from: Vector3, to: Vector3, except: Array = []) -
 	if not solid.is_empty():
 		far = from.distance_to(solid["position"])
 		found = {"at": solid["position"], "far": far, "normal": solid["normal"], "who": null, "part": &"", "surface": surface_of(world, solid)}
+	if Trunks.hide(from, from + aim * far):  # (one so far off that it has no shape)
+		far = Trunks.first(from, from + aim * far)
+		found = {"at": from + aim * far, "far": far, "normal": -aim, "who": null, "part": &"", "surface": &"wood"}
 	var sea: Node3D = world.get("water")
 	if sea and aim.y < 0.0 and from.y > sea.level:
 		var down: float = (from.y - sea.level) / -aim.y
@@ -94,13 +98,13 @@ static func ray(world: Node3D, from: Vector3, to: Vector3, except: Array = []) -
 
 
 ## Is there nothing solid between two places: no wall, no car, nothing on the pavement?
-## (`except`: but for these.)
-static func clear(world: Node3D, from: Vector3, to: Vector3, except: Array = []) -> bool:
+## (`except`: but for these. `trunks`: not so for whoever walks there, and goes round them.)
+static func clear(world: Node3D, from: Vector3, to: Vector3, except: Array = [], trunks := true) -> bool:
 	var past: Array[RID] = []
 	for one: Variant in except:
 		if one is CollisionObject3D:
 			past.append(one.get_rid())
-	return world.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, SOLID | 4, past)).is_empty()
+	return world.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, SOLID | 4 if trunks else SOLID & ~Trunks.LAYER | 4, past)).is_empty() and not (trunks and Trunks.hide(from, to))
 
 
 ## Someone's middle, as they stand, crouch or lie: what others aim at.
@@ -323,6 +327,8 @@ static func _part_at(shape: Dictionary, p: Vector3) -> StringName:
 static func surface_of(world: Node3D, solid: Dictionary) -> StringName:
 	if solid["collider"] is RigidBody3D:
 		return &"metal"
+	if solid["collider"] and (solid["collider"] as Object).has_meta(&"trunks"):
+		return &"stone" if solid["collider"].get_meta(&"trunks").has(solid["shape"]) else &"wood"
 	var at: Vector3 = solid["position"]
 	var gen: RefCounted = world.get("world_gen")
 	if gen and not gen.in_city(at.x, at.z) and (solid["normal"] as Vector3).y > 0.6:

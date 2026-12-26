@@ -5,12 +5,14 @@ extends RefCounted
 ## stop. It never drives into you: it closes up, and the way out is the place nobody has
 ## taken yet. Where people stand about it stays behind, further off.
 ##
-## It goes no further from the lanes than their verge (OFF_THE_ROAD). Drive off across
+## Trunks beside the road it drives round, and where there is no way between them it stops. It goes
+## no further from the lanes than their verge (OFF_THE_ROAD). Drive off across
 ## country and it stops at the edge of the road: what follows you there is on foot, or in
 ## the air. Out of its sight or its reach, it goes back to the lanes and searches as the
 ## others do (core/traffic_car.gd).
 
 const Around := preload("res://core/around.gd")
+const Trunks := preload("res://core/trunks.gd")
 
 ## Nearer than this (m) it leaves its lane, and further than LOST it goes back to one.
 const FROM := 38.0
@@ -33,6 +35,13 @@ const SLOWS_YOU := 3.5
 ## How near its place anyone on foot may stand (m) before it keeps off.
 const CLEAR_OF_PEOPLE := 5.0
 
+## Among trees it looks for a way between the trunks so often (s): straight there, or so far to a
+## side of that (radians), with room for half its width, and its nose so far ahead of it (m).
+const FEELS := 0.12
+const BENDS := [0.0, 0.2, -0.2, 0.45, -0.45, 0.8, -0.8, 1.2, -1.2]
+const HALF := 1.1
+const NOSE := 2.6
+
 ## Who has which place round you now.
 static var _taken := {}
 
@@ -42,6 +51,9 @@ var _world: Node
 var _look := 0.0
 var _people := false
 var _in_the_way := 0.0
+var _feel := 0.0
+var _bend := 0.0
+var _free := INF
 
 
 ## One step of it, for whoever is after you: the police (core/wanted.gd) or others
@@ -136,10 +148,11 @@ func _go(delta: float, you: Node3D) -> void:
 	# It steers for a point ahead of its place, so that it comes into line with you.
 	var lead := maxf(5.0, car.speed * 0.55)
 	var ahead := maxf(goal.y, -here.z) + lead
-	var toward := _flat(frame * Vector3(goal.x, 0.0, -ahead) - car.global_position)
+	var toward := _round_trunks(_flat(frame * Vector3(goal.x, 0.0, -ahead) - car.global_position), delta)
 	var wrong := wrapf(atan2(-toward.x, -toward.z) - car.rotation.y, -PI, PI)
 	if absf(wrong) > 1.2:
 		want = minf(want, 5.0)
+	want = minf(want, sqrt(2.0 * car.BRAKING * maxf(_free - NOSE, 0.0)) + 1.0)
 	if _something_ahead(you):
 		want = minf(want, maxf(0.0, car.speed - 14.0 * delta))
 		_in_the_way += delta
@@ -151,6 +164,10 @@ func _go(delta: float, you: Node3D) -> void:
 	car.rotation.y += clampf(wrong * 4.0, -turns, turns) * delta
 	var step: Vector3 = _flat(-car.global_basis.z).normalized() * car.speed * delta
 	step += _keep_clear(here, frame) * delta
+	if Trunks.taken(car.global_position + step + _flat(-car.global_basis.z) * NOSE * 0.5, HALF - 0.25) or Trunks.taken(car.global_position + step, HALF - 0.25):
+		step = Vector3.ZERO
+		car.speed = 0.0
+		_in_the_way += delta * 2.0
 	var next: Vector3 = car.global_position + step
 	next.y = Around.ground(_world, next)
 	car.global_position = next
@@ -163,6 +180,27 @@ func _keep_clear(here: Vector3, frame: Transform3D) -> Vector3:
 	if absf(here.z) > 4.8 or absf(here.x) > 2.2:
 		return Vector3.ZERO
 	return frame.basis.x * (signf(here.x) if here.x != 0.0 else 1.0) * (2.2 - absf(here.x)) * 4.0
+
+
+## Which way to steer so as to pass between the trunks: there where that is free, or the least to a
+## side of it that is, or where it is free the furthest.
+func _round_trunks(toward: Vector3, delta: float) -> Vector3:
+	_feel -= delta
+	if _feel <= 0.0:
+		_feel = FEELS
+		_bend = 0.0
+		var from := car.global_position
+		var look: float = 6.0 + car.speed * 1.1
+		var most := -1.0
+		for turn: float in BENDS:
+			var free := Trunks.first(from, from + toward.normalized().rotated(Vector3.UP, turn) * look, HALF)
+			if free > most:
+				most = free
+				_bend = turn
+			if free == INF:
+				break
+		_free = Trunks.first(from, from + _flat(-car.global_basis.z).normalized() * look, HALF)
+	return toward.rotated(Vector3.UP, _bend)
 
 
 ## A wall, a car or anyone on foot in front of it (not you: that is what the place is for).

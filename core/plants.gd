@@ -165,6 +165,7 @@ static var _materials: Dictionary = {}
 static var _of := ""
 static var _trees: Dictionary = {}
 static var _growers: Array[Array] = []
+static var _kinds: Array[Grower] = []
 
 
 ## Who may grow in a place, one after the other, and all a tile must know of it (it asks from
@@ -181,6 +182,12 @@ class Grower extends RefCounted:
 	var needs := 3.0      # so far from roads, rails and walls (m)
 	var shade := 2.0
 	var trunk := 0.0      # its radius (m)
+	# What of it is in the way (core/trunks.gd), all of it for one as big as it is drawn (m):
+	var solid := Vector2.ZERO  # how thick, and up to where; 0: nothing
+	var lies := Vector2.ZERO   # a fallen one: from where to where along its x
+	var gives := Vector2.ZERO  # one that gives way: how far round it, and what share of its speed it takes a car
+	var stone := false
+	var under := Vector3.ZERO  # its crown: how wide, where it begins and how high it is widest
 
 
 ## Every kind of tree there is, by id, in the order that counts them.
@@ -193,6 +200,12 @@ static func trees() -> Dictionary:
 static func growers() -> Array[Array]:
 	_read()
 	return _growers
+
+
+## Each kind of tree once, by its `nth`.
+static func kinds() -> Array[Grower]:
+	_read()
+	return _kinds
 
 
 ## The kinds of what grows low, by id (core/undergrowth.gd).
@@ -212,6 +225,7 @@ static func _read() -> void:
 	_materials.erase("stand_in")
 	var found := {}
 	var by_place: Array[Array] = []
+	var once: Array[Grower] = []
 	for place in PLACES:
 		by_place.append([])
 	var all := Content.kinds("plants")
@@ -234,10 +248,28 @@ static func _read() -> void:
 			one.needs = def["needs"]
 			one.shade = def["shade"]
 			one.trunk = def["trunk"]
+			one.solid = _pair(def, "solid", one.solid)
+			one.lies = _pair(def, "lies", one.lies)
+			one.gives = _pair(def, "gives", one.gives)
+			one.stone = def["shape"] == "boulder"
+			if def.has("outline") and one.lies == Vector2.ZERO:
+				one.under = _crown_of(def["outline"])
+			if once.size() == one.nth:
+				once.append(one)
 			by_place[PLACES.find(how["in"])].append(one)
 		found[id] = def
 	_trees = found
 	_growers = by_place
+	_kinds = once
+
+
+## Of the rings of an outline those of its crown: the widest, the lowest, and the widest's height.
+static func _crown_of(rings: Array) -> Vector3:
+	var out := Vector3(0.0, rings[2][1], rings[2][1])
+	for k in range(2, rings.size()):
+		if rings[k][0] > out.x:
+			out = Vector3(rings[k][0], out.y, rings[k][1])
+	return out
 
 
 static func _pair(from: Dictionary, key: String, otherwise: Vector2) -> Vector2:

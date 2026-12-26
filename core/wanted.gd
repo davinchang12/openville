@@ -25,6 +25,7 @@ signal backup_called
 
 const Crimes := preload("res://core/crimes.gd")
 const Description := preload("res://core/description.gd")
+const Trunks := preload("res://core/trunks.gd")
 const Around := preload("res://core/around.gd")
 const Screen := preload("res://core/screen.gd")
 
@@ -576,15 +577,16 @@ func speed_limit(at: Vector3) -> float:
 	return float(place.get("traffic", {}).get("speed", [7, 11])[1]) * OVER_TRAFFIC
 
 
-## Nothing solid (a building, a wall) between two points at head height.
-func _clear_line(from: Vector3, to: Vector3) -> bool:
+## Nothing solid (a building, a wall, a trunk) between two points at head height. `trunks`: not so
+## for whoever asks whether one could walk there, or whether you would see a thing appear.
+func _clear_line(from: Vector3, to: Vector3, trunks := true) -> bool:
 	var space: PhysicsDirectSpaceState3D = world.get_world_3d().direct_space_state
-	var query := PhysicsRayQueryParameters3D.create(from + Vector3.UP * 1.5, to + Vector3.UP * 1.5, 1)
+	var query := PhysicsRayQueryParameters3D.create(from + Vector3.UP * 1.5, to + Vector3.UP * 1.5, (1 | Trunks.LAYER) if trunks else 1)
 	var player: CollisionObject3D = world.player
 	query.exclude = [player.get_rid()]
 	if player.vehicle is CollisionObject3D:
 		query.exclude.append(player.vehicle.get_rid())
-	return space.intersect_ray(query).is_empty()
+	return space.intersect_ray(query).is_empty() and not (trunks and Trunks.hide(query.from, query.to))
 
 
 ## More officers join the chase as the stars go up, arriving from out of sight.

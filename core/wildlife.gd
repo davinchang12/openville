@@ -19,6 +19,7 @@ const Wind := preload("res://core/wind.gd")
 const CityPlan := preload("res://core/city_plan.gd")
 const Quality := preload("res://core/quality.gd")
 const Screen := preload("res://core/screen.gd")
+const Trunks := preload("res://core/trunks.gd")
 
 const LOOK := 0.2
 ## You have been put somewhere else if you went this far between two looks (m).
@@ -439,6 +440,7 @@ func _bring_one(herd: Dictionary, unseen: bool) -> bool:
 		spot = place_for(one, at + Vector3.FORWARD.rotated(Vector3.UP, _dice.randf() * TAU) * lerpf(0.8, _spread(def, herd["count"]), _dice.randf()))
 		if spot == Vector3.INF:
 			spot = at
+	spot = Trunks.beside(spot, one.wide())
 	spot.y = stands_at(one, spot.x, spot.z)
 	if unseen and not out_of_sight(spot, float(def["seen"])):
 		one.free()
@@ -517,7 +519,7 @@ func place_for(one: Animal, to: Vector3) -> Vector3:
 		to = Vector3(p.x, 0.0, p.y)
 	var home: Vector3 = one.herd.get("home", to)
 	for share: float in [1.0, 0.5, 0.0]:
-		var spot := home.lerp(to, share)
+		var spot := Trunks.beside(home.lerp(to, share), one.wide())
 		if suits(one, spot):
 			spot.y = stands_at(one, spot.x, spot.z)
 			return spot
