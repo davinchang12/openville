@@ -47,6 +47,10 @@ const LIMBS := [7, 8, 9, 10]
 const EASY := [0.945, 0.985, 0.88, 0.965]
 const THEIRS := [0.042, -0.06, 0.085, -0.10]
 const SOFTLY := 0.12
+## On their front no shin stays up in the air: from hip to ankle it is no less than this (m), pushed
+## there so softly.
+const PRONE_LEG := 0.68
+const FALLS_OPEN := 0.3
 
 ## How far a thigh goes back and out, in, and up (of its length, seen from the hips); an upper arm
 ## back, and across the chest and behind the back; the back backwards, and any other way (the cosine
@@ -514,6 +518,9 @@ func _keep_room(p: PackedVector3Array, eased: float) -> void:
 		var most := mosts[k]
 		var limb := k - 7
 		var is_limb := limb >= 0 and limb < 4
+		var falls_open := prone and down_for >= 0.0 and (limb == 0 or limb == 1)
+		if falls_open:
+			least = PRONE_LEG * _size
 		if is_limb:
 			most = lerpf(most, _drawn_up[limb], eased if limb > 1 or not prone else 0.0)
 		if far >= least * least and far <= most * most:
@@ -522,6 +529,8 @@ func _keep_room(p: PackedVector3Array, eased: float) -> void:
 		var off := far - least if far < least else far - most
 		if is_limb and off > 0.0:
 			off *= SOFTLY
+		elif falls_open:
+			off *= FALLS_OPEN
 		way *= off / maxf(far, 0.0001)
 		p[a] += way * _room_shares[k * 2]
 		p[b] -= way * _room_shares[k * 2 + 1]
