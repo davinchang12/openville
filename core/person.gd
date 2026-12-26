@@ -187,6 +187,7 @@ var _going := 0.0
 var _went_in := -1
 ## Two thirds of a second to any pace; back to a slower one, and to a stop (m/s²).
 const PULLS := 1.6
+const BOLTS := 10.0  # (whoever is frightened)
 const SLOWS := 8.0
 const BRAKES := 2.2
 const UNSEEN := 0.12  # s, out of the picture
@@ -1368,7 +1369,7 @@ func _eased(pace: float, room: float, delta: float) -> float:
 	if now - _went_in > 10 and delta < 0.1:
 		_going = 0.0  # (they stood)
 	_went_in = now
-	_going = move_toward(_going, pace, (pace * PULLS if _going < pace else SLOWS) * delta)
+	_going = move_toward(_going, pace, (maxf(pace * PULLS, BOLTS if state == "flee" else 0.0) if _going < pace else SLOWS) * delta)
 	if room < 2.0:
 		_going = minf(_going, sqrt(2.0 * BRAKES * maxf(room, 0.0)) + 0.25)
 	return _going

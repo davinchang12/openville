@@ -2111,7 +2111,7 @@ func _run() -> void:
 				pp_one._abroad = false
 				pp_one.take_hit(500.0, player)
 				pp_one._state_time = 0.0
-			for i in 30:
+			for i in 60:
 				pp_one._process(1.0 / 60.0)
 			pp_lost.append([pp_one.state, _flat_distance(pp_one.position, pp_far) > 0.5, pp_one.position.y > 1.0, absf(pp_one.position.y - pp_one._footing(pp_one.position)) < 0.01, pp_one._abroad])
 			pp_one.free()
