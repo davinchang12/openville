@@ -193,6 +193,7 @@ var _space: PhysicsDirectSpaceState3D
 ## Whom it goes after: where they were, the way they were sent and when they come down (s; 0: it
 ## goes where they go), and for how long they have stood still.
 var _at := Vector3.ZERO
+var _began := Vector3.ZERO
 var _sent := Vector3.ZERO
 var _lands := 0.0
 var _stood := 0.0
@@ -308,6 +309,7 @@ func _send(going: Vector3, own: float) -> void:
 		low = minf(low, at.y)
 	var half := maxf(0.5, middle.y - low)
 	_at = Vector3(middle.x, low, middle.z)
+	_began = _at
 	_sent = Vector3(going.x, 0.0, going.z)
 	var fast := _sent.length()
 	var legs: float = _how["legs"]
@@ -435,7 +437,9 @@ func _step(going: Vector3) -> void:
 	_let_no_more_out(p, q, had)
 	_grip(p, q)
 	_come_to_rest(p)
-	_mend(p, q)
+	_mend(p, q, _mended)
+	_mend(p, q, _mended + 2)
+	_mended = 1 - _mended
 	for k in (FEELS_SPARING if Screen.sparing else FEELS):
 		_feel(_turn)
 		_turn = (_turn + 1) % POINTS
@@ -450,6 +454,11 @@ func _pull(going: Vector3) -> Vector3:
 	var to := _at
 	var goes := Vector3(going.x, 0.0, going.z)
 	if _lands > 0.0:
+		# (Where they are to be now, unless something has stopped them: the picture they come down in
+		# is not the same one on every device.)
+		var meant := _began + _sent * minf(time, _lands)
+		if Vector2(to.x - meant.x, to.z - meant.z).length_squared() < 0.16:
+			to = meant
 		var over := minf(STOPS_IN, _lands * 2.0)
 		var from := _lands - over * 0.5
 		var on := clampf(time - from, 0.0, over)
@@ -668,11 +677,10 @@ func _come_to_rest(p: PackedVector3Array) -> void:
 			_car_at = on_car.global_position
 
 
-## A hand or a foot that has come to be where its joints do not let it be drawn is brought there, one
-## in each step: or it would be seen in the wall it lies against.
-func _mend(p: PackedVector3Array, q: PackedVector3Array) -> void:
-	var k := _mended
-	_mended = (k + 1) % 4
+## A hand or a foot that has come to be where its joints do not let it be drawn is brought there, or it
+## would be seen in the wall it lies against. (`k`: the left and the right leg, the left and the right
+## arm; two of them in each step, by turns.)
+func _mend(p: PackedVector3Array, q: PackedVector3Array, k: int) -> void:
 	var i := k % 2
 	var leg := k < 2
 	var top := HIP_L + i if leg else SHOULDER_L + i
@@ -868,7 +876,9 @@ func _twisted(k: int, way: Vector3, goes: Vector3) -> float:
 		bent = -bent
 	var front := _swung(k, way) * Vector3.FORWARD
 	front = (front - way * front.dot(way)).normalized()
-	var most := TURNS.x if k < 2 else lerpf(TURNS.y, PI, smoothstep(0.4, 0.9, -way.dot(_limb[k])))
+	# (The further up a limb goes, the less there is of a front to count that from.)
+	var up := -way.dot(_limb[k])
+	var most := lerpf(TURNS.x, 2.6, smoothstep(-0.5, 0.3, up)) if k < 2 else lerpf(TURNS.y, PI, smoothstep(0.4, 0.9, up))
 	return clampf(atan2(front.cross(bent).dot(way), front.dot(bent)), -most, most) * smoothstep(0.08, 0.35, side)
 
 
