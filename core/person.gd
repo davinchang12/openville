@@ -1030,9 +1030,14 @@ func _on_crime(kind: String, where: Vector3, by: Node) -> void:
 		flee(where)
 
 
+## Is it for them to phone the police about what they see? (Not an ambulance's crew, nor a gang.)
+func phones() -> bool:
+	return _may.has("call")
+
+
 ## They saw it, and the police don't know yet (see core/wanted.gd).
 func witness(incident: Dictionary) -> void:
-	if _may.has("call"):
+	if phones():
 		reports.append(incident)
 
 
